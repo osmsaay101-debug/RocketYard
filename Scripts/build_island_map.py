@@ -10,7 +10,7 @@ def get_project_dir() -> str:
 
 
 def to_world(nx: float, ny: float) -> tuple[float, float]:
-    return ((nx - 35.0) * 320.0, (ny - 50.0) * 320.0)
+    return ((nx - 35.0) * 576.0, (ny - 50.0) * 576.0)
 
 
 def import_textures(tex_dir: str, dest_path: str) -> dict[str, unreal.Texture2D]:
@@ -173,7 +173,7 @@ def build_map() -> None:
     mats = {
         "grass": create_textured_material("M_Grass_Tex", mat_folder, textures["T_Grass_Stylized"], tiling=2.0, roughness=0.90),
         "sand": create_textured_material("M_Sand_Tex", mat_folder, textures["T_Sand_Stylized"], tiling=2.0, roughness=0.88),
-        "ocean": create_textured_material("M_Ocean_Tex", mat_folder, textures["T_Ocean_Stylized"], tiling=140.0, roughness=0.14),
+        "ocean": create_textured_material("M_Ocean_Tex", mat_folder, textures["T_Ocean_Stylized"], tiling=240.0, roughness=0.14),
         "wood": create_textured_material("M_Wood_Tex", mat_folder, textures["T_Wood_Planks"], tiling=1.5, roughness=0.78),
         "rock": create_textured_material("M_Rock_Tex", mat_folder, textures["T_Rock_Detailed"], tiling=2.0, roughness=0.88),
         "bark": create_textured_material("M_Bark_Tex", mat_folder, textures["T_TreeBark_Detailed"], tiling=2.0, roughness=0.90),
@@ -199,7 +199,7 @@ def build_map() -> None:
     # Massive Surrounding Ocean at Z = 65 (laps onto sandy shores)
     plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
     if plane_mesh:
-        spawn_mesh_actor("Ocean_Water", plane_mesh, [mats["ocean"]], (0, 0, 65), (0, 0, 0), (2500, 2500, 1))
+        spawn_mesh_actor("Ocean_Water", plane_mesh, [mats["ocean"]], (0, 0, 65), (0, 0, 0), (4500, 4500, 1))
 
     # Drawn Main Island & Mini Dormitory Island
     for mesh_key, mat_key in [
@@ -211,37 +211,37 @@ def build_map() -> None:
         if mesh_key in meshes:
             spawn_mesh_actor(mesh_key, meshes[mesh_key], [mats[mat_key]], (0, 0, 0))
 
-    # Bridge + Detector Gate
+    # Bridge + Detector Gate (extended +1100cm on both ends so it anchors into both islands)
     b0 = to_world(*layout["bridge"][0])
     b1 = to_world(*layout["bridge"][1])
     b_mid_x = (b0[0] + b1[0]) * 0.5
     b_mid_y = (b0[1] + b1[1]) * 0.5
-    b_len = math.hypot(b1[0] - b0[0], b1[1] - b0[1])
+    b_len = math.hypot(b1[0] - b0[0], b1[1] - b0[1]) + 2200.0
     b_yaw = math.degrees(math.atan2(b1[1] - b0[1], b1[0] - b0[0]))
 
     if "SM_WoodenBridge" in meshes:
-        spawn_mesh_actor("IslandBridge", meshes["SM_WoodenBridge"], [mats["wood"]], (b_mid_x, b_mid_y, 240), (0, 0, b_yaw), (max(0.4, b_len / 5500.0), 1.0, 1.0))
+        spawn_mesh_actor("IslandBridge", meshes["SM_WoodenBridge"], [mats["wood"], mats["bark"]], (b_mid_x, b_mid_y, 335), (0, 0, b_yaw), (max(0.5, b_len / 5500.0), 1.0, 1.0))
     if "SM_DetectorGate" in meshes:
-        spawn_mesh_actor("DetectorGate_Mesh", meshes["SM_DetectorGate"], [mats["detector"]], (b_mid_x, b_mid_y, 260), (0, 0, b_yaw))
-    spawn_cpp_actor("BridgeDetectorGate", "/Script/RocketYard.BridgeDetectorGate", (b_mid_x, b_mid_y, 260), (0, 0, b_yaw))
+        spawn_mesh_actor("DetectorGate_Mesh", meshes["SM_DetectorGate"], [mats["detector"]], (b_mid_x, b_mid_y, 355), (0, 0, b_yaw))
+    spawn_cpp_actor("BridgeDetectorGate", "/Script/RocketYard.BridgeDetectorGate", (b_mid_x, b_mid_y, 355), (0, 0, b_yaw))
 
     pins = layout["pins"]
 
     # Campfire + 5 Wooden Cabins on Mini Dorm Island
     cf_x, cf_y = to_world(*pins["campfire"])
     if "SM_Campfire" in meshes:
-        spawn_mesh_actor("DormCampfire", meshes["SM_Campfire"], [mats["fire"]], (cf_x, cf_y, 355))
-    fire_light = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PointLight, unreal.Vector(cf_x, cf_y, 500))
+        spawn_mesh_actor("DormCampfire", meshes["SM_Campfire"], [mats["rock"], mats["wood"], mats["fire"]], (cf_x, cf_y, 355))
+    fire_light = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PointLight, unreal.Vector(cf_x, cf_y, 540))
     fire_light.set_actor_label("Campfire_Light")
     fire_light.point_light_component.set_light_color(unreal.LinearColor(1.0, 0.55, 0.15, 1.0))
-    fire_light.point_light_component.set_intensity(15000.0)
+    fire_light.point_light_component.set_intensity(20000.0)
 
     if "SM_WoodenCabin" in meshes:
         for i in range(5):
             ang = 2.0 * math.pi * i / 5.0
-            cx = cf_x + 1050.0 * math.cos(ang)
-            cy = cf_y + 1050.0 * math.sin(ang)
-            spawn_mesh_actor(f"DormCabin_{i+1}", meshes["SM_WoodenCabin"], [mats["wood"]], (cx, cy, 350), (0, 0, math.degrees(ang) + 180.0))
+            cx = cf_x + 1650.0 * math.cos(ang)
+            cy = cf_y + 1650.0 * math.sin(ang)
+            spawn_mesh_actor(f"DormCabin_{i+1}", meshes["SM_WoodenCabin"], [mats["wood"], mats["bark"]], (cx, cy, 350), (0, 0, math.degrees(ang) + 180.0))
 
     # Night Boat
     nb_x, nb_y = to_world(*pins["nightboat"])
@@ -256,13 +256,13 @@ def build_map() -> None:
     spawn_cpp_actor("GuardShip_UnderwaterVolume", "/Script/RocketYard.UnderwaterVolume", (gs_x, gs_y, -140))
     spawn_cpp_actor("GuardShip_BlackMarket", "/Script/RocketYard.BlackMarketShipBase", (gs_x - 900, gs_y, -40))
 
-    # Dense Varied Forest (36 Pine Trees + 16 Coastal Palm Trees = 52 Trees)
+    # Dense Varied Forest (48 Pine Trees + 20 Coastal Palm Trees = 68 Trees)
     fx, fy = to_world(*pins["forest"])
     if "SM_PineTree" in meshes:
-        for i in range(36):
+        for i in range(48):
             ang = i * 2.39996
-            rad = 380.0 + math.sqrt(i + 1) * 580.0
-            sc = 0.85 + (i % 5) * 0.12
+            rad = 520.0 + math.sqrt(i + 1) * 760.0
+            sc = 0.90 + (i % 5) * 0.14
             spawn_mesh_actor(
                 f"PineTree_{i+1}",
                 meshes["SM_PineTree"],
@@ -273,20 +273,20 @@ def build_map() -> None:
             )
 
     if "SM_PalmTree" in meshes:
-        for idx, pt in enumerate(layout["main"][::2] + layout["dorm"][::3]):
+        for idx, pt in enumerate(layout["main"][::2] + layout["dorm"][::2]):
             px_w, py_w = to_world(pt[0], pt[1])
-            sc = 0.90 + (idx % 3) * 0.14
+            sc = 0.95 + (idx % 3) * 0.16
             spawn_mesh_actor(
                 f"PalmTree_{idx+1}",
                 meshes["SM_PalmTree"],
                 [mats["bark"], mats["foliage"]],
-                (px_w * 0.92, py_w * 0.92, 160),
+                (px_w * 0.93, py_w * 0.93, 155),
                 (0, 0, (idx * 73) % 360),
                 (sc, sc, sc),
             )
     spawn_cpp_actor("WorkNode_Woodcutting", "/Script/RocketYard.WorkNodeBase", (fx, fy, 420))
 
-    # Underground Mine Cave + Richer Rock Formations (26+ Rocks/Cliffs)
+    # Underground Mine Cave + Richer Rock Formations (34 Rocks/Cliffs)
     mx, my = to_world(*pins["mine"])
     if "SM_MineCaveEntrance" in meshes:
         spawn_mesh_actor("MineCave_Underground", meshes["SM_MineCaveEntrance"], [mats["rock"], mats["wood"]], (mx, my, 320), (0, 0, 25))
@@ -294,29 +294,28 @@ def build_map() -> None:
             ml = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PointLight, unreal.Vector(lx, ly, lz))
             ml.set_actor_label(name)
             ml.point_light_component.set_light_color(unreal.LinearColor(1.0, 0.72, 0.30, 1.0))
-            ml.point_light_component.set_intensity(12000.0)
+            ml.point_light_component.set_intensity(14000.0)
 
     if "SM_MineRock" in meshes:
-        # 12 surface & perimeter ore rocks + 4 deep cave ore veins
-        for i in range(16):
+        for i in range(18):
             if i < 4:
                 rx_m = mx - 250.0 - i * 160.0
                 ry_m = my - 80.0 + ((i % 2) * 140.0 - 70.0)
                 rz_m = 80.0 - i * 45.0
             else:
                 ang = i * 2.39996
-                rad = 520.0 + (i % 3) * 480.0
+                rad = 780.0 + (i % 3) * 720.0
                 rx_m = mx + rad * math.cos(ang)
                 ry_m = my + rad * math.sin(ang)
                 rz_m = 335.0
-            sc = 0.8 + (i % 4) * 0.18
+            sc = 0.85 + (i % 4) * 0.20
             spawn_mesh_actor(f"MineRock_{i+1}", meshes["SM_MineRock"], [mats["rock"], mats["ore"]], (rx_m, ry_m, rz_m), (0, 0, (i * 53) % 360), (sc, sc, sc))
 
     if "SM_CliffRock" in meshes:
-        for i in range(14):
+        for i in range(16):
             ang = i * 2.1
-            rad = 750.0 + (i % 3) * 650.0
-            sc = 0.85 + (i % 3) * 0.25
+            rad = 1150.0 + (i % 3) * 950.0
+            sc = 0.95 + (i % 3) * 0.28
             spawn_mesh_actor(f"CliffRock_{i+1}", meshes["SM_CliffRock"], [mats["rock"]], (mx + rad * math.cos(ang), my + rad * math.sin(ang), 240), (0, 0, (i * 61) % 360), (sc, sc, sc))
 
     spawn_cpp_actor("WorkNode_Mining", "/Script/RocketYard.WorkNodeBase", (mx, my, 420))
@@ -324,8 +323,8 @@ def build_map() -> None:
     # Farm
     ax, ay = to_world(*pins["farm"])
     if "SM_FarmPlot" in meshes:
-        for dx, dy in [(-320, -220), (320, -220), (-320, 220), (320, 220)]:
-            spawn_mesh_actor(f"FarmPlot_{dx}_{dy}", meshes["SM_FarmPlot"], [mats["wood"]], (ax + dx, ay + dy, 355))
+        for dx, dy in [(-560, -340), (0, -340), (560, -340), (-560, 340), (0, 340), (560, 340)]:
+            spawn_mesh_actor(f"FarmPlot_{dx}_{dy}", meshes["SM_FarmPlot"], [mats["wood"], mats["grass"]], (ax + dx, ay + dy, 355))
     spawn_cpp_actor("WorkNode_Farming", "/Script/RocketYard.WorkNodeBase", (ax, ay, 420))
 
     # Fishing Pier

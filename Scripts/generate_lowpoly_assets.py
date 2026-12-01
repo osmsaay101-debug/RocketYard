@@ -7,7 +7,7 @@ import zlib
 
 
 def to_world(nx: float, ny: float) -> tuple[float, float]:
-    return ((nx - 35.0) * 320.0, (ny - 50.0) * 320.0)
+    return ((nx - 35.0) * 576.0, (ny - 50.0) * 576.0)
 
 
 def write_png(path: str, width: int, height: int, rgba_bytes: bytes) -> None:
@@ -187,7 +187,7 @@ class ObjMesh:
             else:
                 self.add_tri(bot_ring[i], bot_ring[nxt], c_top)
 
-    def add_polygon_terrace(self, poly_world: list[tuple[float, float]], scale_outer: float, scale_inner: float, z_outer: float, z_inner: float, z_center: float, uv_scale: float = 0.0008) -> None:
+    def add_polygon_terrace(self, poly_world: list[tuple[float, float]], scale_outer: float, scale_inner: float, z_outer: float, z_inner: float, z_center: float, uv_scale: float = 0.0005) -> None:
         pts = list(poly_world)
         n = len(pts)
         area = sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))
@@ -257,30 +257,43 @@ def build_all_assets(out_dir: str, layout_path: str) -> list[str]:
     m.add_polygon_terrace(dorm_poly, scale_outer=0.94, scale_inner=0.70, z_outer=120.0, z_inner=340.0, z_center=355.0)
     generated.append(m.save(out_dir))
 
-    # 3. Wooden Bridge
+    # 3. Wooden Bridge (deck + railings + sloped anchor ramps + ocean pilings)
     m = ObjMesh("SM_WoodenBridge")
-    m.add_box(0.0, 0.0, 0.0, 5500.0, 500.0, 40.0)
-    for x in range(-2500, 2600, 500):
-        m.add_box(float(x), -230.0, 75.0, 30.0, 30.0, 140.0)
-        m.add_box(float(x), 230.0, 75.0, 30.0, 30.0, 140.0)
-    m.add_box(0.0, -230.0, 130.0, 5500.0, 25.0, 25.0)
-    m.add_box(0.0, 230.0, 130.0, 5500.0, 25.0, 25.0)
+    m.set_material("Wood")
+    m.add_box(0.0, 0.0, 0.0, 5500.0, 560.0, 50.0)
+    m.add_box(-2900.0, 0.0, -35.0, 420.0, 560.0, 45.0)
+    m.add_box(2900.0, 0.0, -35.0, 420.0, 560.0, 45.0)
+    for x in range(-2600, 2700, 520):
+        m.add_box(float(x), -255.0, 80.0, 34.0, 34.0, 150.0)
+        m.add_box(float(x), 255.0, 80.0, 34.0, 34.0, 150.0)
+    m.add_box(0.0, -255.0, 145.0, 5500.0, 28.0, 28.0)
+    m.add_box(0.0, 255.0, 145.0, 5500.0, 28.0, 28.0)
+    m.set_material("Bark")
+    for x in range(-2200, 2300, 1100):
+        m.add_cone(float(x), -230.0, -550.0, 0.0, 42.0, 34.0, sides=6, uv_scale=0.006)
+        m.add_cone(float(x), 230.0, -550.0, 0.0, 42.0, 34.0, sides=6, uv_scale=0.006)
     generated.append(m.save(out_dir))
 
-    # 4. Wooden Cabin
+    # 4. Wooden Cabin (Wood walls + Bark pitched roof & frame)
     m = ObjMesh("SM_WoodenCabin")
-    m.add_box(0.0, 0.0, 130.0, 400.0, 450.0, 260.0)
-    m.add_cone(0.0, 0.0, 260.0, 410.0, 330.0, 10.0, sides=4)
+    m.set_material("Wood")
+    m.add_box(0.0, 0.0, 140.0, 440.0, 480.0, 280.0)
+    m.set_material("Bark")
+    m.add_cone(0.0, 0.0, 280.0, 440.0, 360.0, 12.0, sides=4)
+    m.add_box(225.0, 0.0, 110.0, 24.0, 130.0, 220.0)
     generated.append(m.save(out_dir))
 
-    # 5. Campfire
+    # 5. Campfire (Rock ring + Wood logs + Fire crystal)
     m = ObjMesh("SM_Campfire")
+    m.set_material("Rock")
     for i in range(8):
         ang = 2.0 * math.pi * i / 8.0
-        m.add_box(110.0 * math.cos(ang), 110.0 * math.sin(ang), 20.0, 55.0, 55.0, 40.0)
-    m.add_box(0.0, 0.0, 25.0, 160.0, 28.0, 28.0)
-    m.add_box(0.0, 0.0, 25.0, 28.0, 160.0, 28.0)
-    m.add_cone(0.0, 0.0, 35.0, 150.0, 45.0, 0.0, sides=6)
+        m.add_box(125.0 * math.cos(ang), 125.0 * math.sin(ang), 22.0, 62.0, 62.0, 44.0)
+    m.set_material("Wood")
+    m.add_box(0.0, 0.0, 28.0, 180.0, 32.0, 32.0)
+    m.add_box(0.0, 0.0, 28.0, 32.0, 180.0, 32.0)
+    m.set_material("Fire")
+    m.add_cone(0.0, 0.0, 38.0, 165.0, 52.0, 0.0, sides=6)
     generated.append(m.save(out_dir))
 
     # 6. Detector Gate
@@ -375,9 +388,12 @@ def build_all_assets(out_dir: str, layout_path: str) -> list[str]:
         m.add_cone(float(x), 170.0, -220.0, 120.0, 28.0, 24.0, sides=6)
     generated.append(m.save(out_dir))
 
-    # 15. Farm Plot
+    # 15. Farm Plot (Wood frame + Grass crop bed)
     m = ObjMesh("SM_FarmPlot")
-    m.add_box(0.0, 0.0, 25.0, 420.0, 260.0, 50.0)
+    m.set_material("Wood")
+    m.add_box(0.0, 0.0, 25.0, 480.0, 300.0, 50.0)
+    m.set_material("Grass")
+    m.add_box(0.0, 0.0, 52.0, 430.0, 250.0, 16.0)
     generated.append(m.save(out_dir))
 
     return generated
