@@ -282,12 +282,14 @@ def build_map() -> None:
         "fire": create_solid_material("M_Fire", mat_folder, (1.0, 0.45, 0.08), roughness=0.4, emissive=True),
     }
 
-    # Delete existing level first so ZERO legacy actors remain
+    # Create fresh level or clear all actors if already loaded
     level_path = "/Game/Maps/Main/Map_Island_Main"
-    if unreal.EditorAssetLibrary.does_asset_exist(level_path):
-        unreal.EditorAssetLibrary.delete_asset(level_path)
     level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
-    level_sys.new_level(level_path)
+    if not level_sys.new_level(level_path):
+        level_sys.load_level(level_path)
+        for old_actor in unreal.EditorLevelLibrary.get_all_level_actors():
+            if old_actor:
+                old_actor.destroy_actor()
 
     # Warm Schedule 1 / How to Fish Lighting
     sun = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), unreal.Rotator(-42, -35, 0))
