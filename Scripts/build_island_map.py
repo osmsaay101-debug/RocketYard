@@ -1,4 +1,4 @@
-"""UE5 Editor Python script: imports detailed 512px textures, multi-material meshes, ocean, dense forest & underground mine cave."""
+"""UE5 Editor Python script: Schedule 1 / How to Fish detailed smooth islands, normal maps, Oak/Pine/Palm forest & mine cave."""
 import json
 import math
 import os
@@ -34,8 +34,13 @@ def import_textures(tex_dir: str, dest_path: str) -> dict[str, unreal.Texture2D]
     if tasks:
         asset_tools.import_asset_tasks([t for _, t in tasks])
         for asset_name, _ in tasks:
-            tex = unreal.EditorAssetLibrary.load_asset(f"{dest_path}/{asset_name}")
+            full = f"{dest_path}/{asset_name}"
+            tex = unreal.EditorAssetLibrary.load_asset(full)
             if isinstance(tex, unreal.Texture2D):
+                if asset_name.endswith("_Normal"):
+                    tex.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP)
+                    tex.set_editor_property("srgb", False)
+                    unreal.EditorAssetLibrary.save_asset(full)
                 imported[asset_name] = tex
     return imported
 
@@ -75,7 +80,7 @@ def import_obj_meshes(obj_dir: str, dest_path: str) -> dict[str, unreal.StaticMe
     return imported
 
 
-def create_textured_material(mat_name: str, folder: str, tex: unreal.Texture2D, tiling: float = 1.0, roughness: float = 0.88, emissive_boost: float = 0.0) -> unreal.Material:
+def create_textured_material(mat_name: str, folder: str, tex: unreal.Texture2D, normal_tex: unreal.Texture2D | None = None, tiling: float = 1.0, roughness: float = 0.85, emissive_boost: float = 0.0) -> unreal.Material:
     full_path = f"{folder}/{mat_name}"
     if unreal.EditorAssetLibrary.does_asset_exist(full_path):
         unreal.EditorAssetLibrary.delete_asset(full_path)
@@ -83,11 +88,11 @@ def create_textured_material(mat_name: str, folder: str, tex: unreal.Texture2D, 
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
     mat = asset_tools.create_asset(mat_name, folder, unreal.Material, unreal.MaterialFactoryNew())
 
-    tex_coord = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -550, 0)
+    tex_coord = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -600, 0)
     tex_coord.set_editor_property("u_tiling", tiling)
     tex_coord.set_editor_property("v_tiling", tiling)
 
-    tex_sample = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -300, 0)
+    tex_sample = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -320, -60)
     tex_sample.set_editor_property("texture", tex)
     unreal.MaterialEditingLibrary.connect_material_expressions(tex_coord, "", tex_sample, "UVs")
     unreal.MaterialEditingLibrary.connect_material_property(tex_sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
@@ -95,7 +100,14 @@ def create_textured_material(mat_name: str, folder: str, tex: unreal.Texture2D, 
     if emissive_boost > 0.0:
         unreal.MaterialEditingLibrary.connect_material_property(tex_sample, "RGB", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
-    rough_node = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 180)
+    if normal_tex:
+        nrm_sample = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -320, 200)
+        nrm_sample.set_editor_property("texture", normal_tex)
+        nrm_sample.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)
+        unreal.MaterialEditingLibrary.connect_material_expressions(tex_coord, "", nrm_sample, "UVs")
+        unreal.MaterialEditingLibrary.connect_material_property(nrm_sample, "RGB", unreal.MaterialProperty.MP_NORMAL)
+
+    rough_node = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant, -320, 420)
     rough_node.set_editor_property("r", roughness)
     unreal.MaterialEditingLibrary.connect_material_property(rough_node, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
@@ -171,14 +183,14 @@ def build_map() -> None:
 
     mat_folder = "/Game/Art/Materials"
     mats = {
-        "grass": create_textured_material("M_Grass_Tex", mat_folder, textures["T_Grass_Stylized"], tiling=2.0, roughness=0.90),
-        "sand": create_textured_material("M_Sand_Tex", mat_folder, textures["T_Sand_Stylized"], tiling=2.0, roughness=0.88),
-        "ocean": create_textured_material("M_Ocean_Tex", mat_folder, textures["T_Ocean_Stylized"], tiling=240.0, roughness=0.14),
-        "wood": create_textured_material("M_Wood_Tex", mat_folder, textures["T_Wood_Planks"], tiling=1.5, roughness=0.78),
-        "rock": create_textured_material("M_Rock_Tex", mat_folder, textures["T_Rock_Detailed"], tiling=2.0, roughness=0.88),
-        "bark": create_textured_material("M_Bark_Tex", mat_folder, textures["T_TreeBark_Detailed"], tiling=2.0, roughness=0.90),
-        "foliage": create_textured_material("M_Foliage_Tex", mat_folder, textures["T_Foliage_Detailed"], tiling=2.0, roughness=0.80),
-        "ore": create_textured_material("M_Ore_Tex", mat_folder, textures["T_OreCrystal"], tiling=1.0, roughness=0.25, emissive_boost=1.0),
+        "grass": create_textured_material("M_Grass_Tex", mat_folder, textures["T_Grass_Stylized"], textures.get("T_Grass_Normal"), tiling=3.0, roughness=0.86),
+        "sand": create_textured_material("M_Sand_Tex", mat_folder, textures["T_Sand_Stylized"], textures.get("T_Sand_Normal"), tiling=3.0, roughness=0.85),
+        "ocean": create_textured_material("M_Ocean_Tex", mat_folder, textures["T_Ocean_Stylized"], textures.get("T_Ocean_Normal"), tiling=240.0, roughness=0.14),
+        "wood": create_textured_material("M_Wood_Tex", mat_folder, textures["T_Wood_Planks"], None, tiling=1.5, roughness=0.76),
+        "rock": create_textured_material("M_Rock_Tex", mat_folder, textures["T_Rock_Detailed"], textures.get("T_Rock_Normal"), tiling=2.0, roughness=0.84),
+        "bark": create_textured_material("M_Bark_Tex", mat_folder, textures["T_TreeBark_Detailed"], textures.get("T_Bark_Normal"), tiling=2.5, roughness=0.88),
+        "foliage": create_textured_material("M_Foliage_Tex", mat_folder, textures["T_Foliage_Detailed"], textures.get("T_Foliage_Normal"), tiling=2.0, roughness=0.78),
+        "ore": create_textured_material("M_Ore_Tex", mat_folder, textures["T_OreCrystal"], None, tiling=1.0, roughness=0.22, emissive_boost=1.0),
         "fire": create_solid_material("M_Fire", mat_folder, (1.0, 0.45, 0.08), roughness=0.4, emissive=True),
         "detector": create_solid_material("M_Detector", mat_folder, (0.22, 0.26, 0.32), roughness=0.5),
         "guardship": create_solid_material("M_GuardShip", mat_folder, (0.18, 0.22, 0.28)),
@@ -189,19 +201,26 @@ def build_map() -> None:
     level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level_sys.new_level(level_path)
 
-    # Atmosphere & Lighting
-    sun = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), unreal.Rotator(-45, -35, 0))
+    # Warm Schedule 1 / How to Fish Atmosphere & Lighting
+    sun = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 2000), unreal.Rotator(-42, -35, 0))
     sun.set_actor_label("SunLight")
+    sun.light_component.set_intensity(6.5)
+    sun.light_component.set_light_color(unreal.LinearColor(1.0, 0.95, 0.86, 1.0))
+
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0)).set_actor_label("SkyAtmosphere")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1000)).set_actor_label("SkyLight")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 200)).set_actor_label("HeightFog")
 
-    # Massive Surrounding Ocean at Z = 65 (laps onto sandy shores)
+    ppv = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 500))
+    ppv.set_actor_label("Schedule1_PostProcess")
+    ppv.set_editor_property("unbound", True)
+
+    # Surrounding Ocean at Z = 65
     plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
     if plane_mesh:
         spawn_mesh_actor("Ocean_Water", plane_mesh, [mats["ocean"]], (0, 0, 65), (0, 0, 0), (4500, 4500, 1))
 
-    # Drawn Main Island & Mini Dormitory Island
+    # Smooth SDF-Sculpted Main & Dorm Islands (Beach + Grass)
     for mesh_key, mat_key in [
         ("SM_MainIsland_Beach", "sand"),
         ("SM_MainIsland_Grass", "grass"),
@@ -211,7 +230,7 @@ def build_map() -> None:
         if mesh_key in meshes:
             spawn_mesh_actor(mesh_key, meshes[mesh_key], [mats[mat_key]], (0, 0, 0))
 
-    # Bridge + Detector Gate (extended +1100cm on both ends so it anchors into both islands)
+    # Grounded Bridge + Detector Gate
     b0 = to_world(*layout["bridge"][0])
     b1 = to_world(*layout["bridge"][1])
     b_mid_x = (b0[0] + b1[0]) * 0.5
@@ -243,29 +262,30 @@ def build_map() -> None:
             cy = cf_y + 1650.0 * math.sin(ang)
             spawn_mesh_actor(f"DormCabin_{i+1}", meshes["SM_WoodenCabin"], [mats["wood"], mats["bark"]], (cx, cy, 350), (0, 0, math.degrees(ang) + 180.0))
 
-    # Night Boat
+    # Night Boat & Guard Ship + Underwater Black Market
     nb_x, nb_y = to_world(*pins["nightboat"])
     if "SM_NightBoat" in meshes:
         spawn_mesh_actor("NightBoat_Mesh", meshes["SM_NightBoat"], [mats["nightboat"]], (nb_x, nb_y, 65), (0, 0, -35))
     spawn_cpp_actor("PirateBoat_NightBuyer", "/Script/RocketYard.PirateBoatBase", (nb_x, nb_y, 120))
 
-    # Guard Ship + Underwater Black Market
     gs_x, gs_y = to_world(*pins["guardship"])
     if "SM_GuardShip" in meshes:
         spawn_mesh_actor("GuardShip_Mesh", meshes["SM_GuardShip"], [mats["guardship"]], (gs_x, gs_y, 75))
     spawn_cpp_actor("GuardShip_UnderwaterVolume", "/Script/RocketYard.UnderwaterVolume", (gs_x, gs_y, -140))
     spawn_cpp_actor("GuardShip_BlackMarket", "/Script/RocketYard.BlackMarketShipBase", (gs_x - 900, gs_y, -40))
 
-    # Dense Varied Forest (48 Pine Trees + 20 Coastal Palm Trees = 68 Trees)
+    # Detailed Lush Forest: 26 Branching Oak + 26 Smooth Pine + 20 Arching Coastal Palms (72 Trees)
     fx, fy = to_world(*pins["forest"])
-    if "SM_PineTree" in meshes:
-        for i in range(48):
-            ang = i * 2.39996
-            rad = 520.0 + math.sqrt(i + 1) * 760.0
-            sc = 0.90 + (i % 5) * 0.14
+    for i in range(52):
+        ang = i * 2.39996
+        rad = 520.0 + math.sqrt(i + 1) * 760.0
+        sc = 0.90 + (i % 5) * 0.13
+        use_oak = (i % 2 == 0) and ("SM_OakTree" in meshes)
+        mesh_to_use = meshes["SM_OakTree"] if use_oak else meshes.get("SM_PineTree")
+        if mesh_to_use:
             spawn_mesh_actor(
-                f"PineTree_{i+1}",
-                meshes["SM_PineTree"],
+                f"{'OakTree' if use_oak else 'PineTree'}_{i+1}",
+                mesh_to_use,
                 [mats["bark"], mats["foliage"]],
                 (fx + rad * math.cos(ang), fy + rad * math.sin(ang), 340),
                 (0, 0, (i * 47) % 360),
@@ -275,7 +295,7 @@ def build_map() -> None:
     if "SM_PalmTree" in meshes:
         for idx, pt in enumerate(layout["main"][::2] + layout["dorm"][::2]):
             px_w, py_w = to_world(pt[0], pt[1])
-            sc = 0.95 + (idx % 3) * 0.16
+            sc = 0.95 + (idx % 3) * 0.15
             spawn_mesh_actor(
                 f"PalmTree_{idx+1}",
                 meshes["SM_PalmTree"],
@@ -286,7 +306,7 @@ def build_map() -> None:
             )
     spawn_cpp_actor("WorkNode_Woodcutting", "/Script/RocketYard.WorkNodeBase", (fx, fy, 420))
 
-    # Underground Mine Cave + Richer Rock Formations (34 Rocks/Cliffs)
+    # Underground Mine Cave + Smooth Boulders (34 Rocks)
     mx, my = to_world(*pins["mine"])
     if "SM_MineCaveEntrance" in meshes:
         spawn_mesh_actor("MineCave_Underground", meshes["SM_MineCaveEntrance"], [mats["rock"], mats["wood"]], (mx, my, 320), (0, 0, 25))
@@ -308,26 +328,25 @@ def build_map() -> None:
                 rx_m = mx + rad * math.cos(ang)
                 ry_m = my + rad * math.sin(ang)
                 rz_m = 335.0
-            sc = 0.85 + (i % 4) * 0.20
+            sc = 0.85 + (i % 4) * 0.18
             spawn_mesh_actor(f"MineRock_{i+1}", meshes["SM_MineRock"], [mats["rock"], mats["ore"]], (rx_m, ry_m, rz_m), (0, 0, (i * 53) % 360), (sc, sc, sc))
 
     if "SM_CliffRock" in meshes:
         for i in range(16):
             ang = i * 2.1
             rad = 1150.0 + (i % 3) * 950.0
-            sc = 0.95 + (i % 3) * 0.28
+            sc = 0.95 + (i % 3) * 0.25
             spawn_mesh_actor(f"CliffRock_{i+1}", meshes["SM_CliffRock"], [mats["rock"]], (mx + rad * math.cos(ang), my + rad * math.sin(ang), 240), (0, 0, (i * 61) % 360), (sc, sc, sc))
 
     spawn_cpp_actor("WorkNode_Mining", "/Script/RocketYard.WorkNodeBase", (mx, my, 420))
 
-    # Farm
+    # Farm & Fishing Pier
     ax, ay = to_world(*pins["farm"])
     if "SM_FarmPlot" in meshes:
         for dx, dy in [(-560, -340), (0, -340), (560, -340), (-560, 340), (0, 340), (560, 340)]:
             spawn_mesh_actor(f"FarmPlot_{dx}_{dy}", meshes["SM_FarmPlot"], [mats["wood"], mats["grass"]], (ax + dx, ay + dy, 355))
     spawn_cpp_actor("WorkNode_Farming", "/Script/RocketYard.WorkNodeBase", (ax, ay, 420))
 
-    # Fishing Pier
     px, py = to_world(*pins["pier"])
     if "SM_FishingPier" in meshes:
         spawn_mesh_actor("FishingPier_Mesh", meshes["SM_FishingPier"], [mats["wood"]], (px, py - 400, 100), (0, 0, 90))
@@ -343,7 +362,7 @@ def build_map() -> None:
     spawn_cpp_actor("GuardPatrol_Main", "/Script/RocketYard.AI_GuardPatrol", (rx + 500, ry + 1000, 480))
 
     level_sys.save_current_level()
-    unreal.log("ROCKETYARD: Detailed Map_Island_Main (dense forest, underground mine, ocean) saved!")
+    unreal.log("ROCKETYARD: Schedule 1 / How to Fish style Map_Island_Main saved!")
 
 
 if __name__ == "__main__":
