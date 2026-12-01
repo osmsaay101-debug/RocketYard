@@ -6,6 +6,7 @@
 #include "PC_PrisonerController.generated.h"
 
 class APlayerState;
+class AWorkNodeBase;
 
 UCLASS()
 class ROCKETYARD_API APC_PrisonerController : public APlayerController
@@ -33,6 +34,9 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Security")
 	void Server_ReportDetectorResult(bool bHitGreenSpot);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
+	void Server_CompleteWorkNode(AWorkNodeBase* WorkNode, bool bIsCoopAssisted);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);

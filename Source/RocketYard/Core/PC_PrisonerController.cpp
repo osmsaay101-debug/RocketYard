@@ -2,6 +2,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/WorkNodeBase.h"
 #include "GameFramework/PlayerState.h"
 
 void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
@@ -79,6 +80,20 @@ void APC_PrisonerController::Server_ReportDetectorResult_Implementation(bool bHi
 		{
 			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör uyarısı! Şüphen arttı.")));
 		}
+	}
+}
+
+void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBase* WorkNode, bool bIsCoopAssisted)
+{
+	APawn* MyPawn = GetPawn();
+	if (!WorkNode || !MyPawn)
+	{
+		return;
+	}
+
+	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) <= 400.f)
+	{
+		WorkNode->CompleteWorkMiniGame(this, bIsCoopAssisted);
 	}
 }
 
