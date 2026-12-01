@@ -1,4 +1,5 @@
-"""UE5 Editor Python script: imports low-poly assets, creates stylized materials, and builds Map_Island_Main."""
+"""UE5 Editor Python script: imports textured low-poly assets from island_layout.json and builds Map_Island_Main."""
+import json
 import math
 import os
 import unreal
@@ -6,6 +7,37 @@ import unreal
 
 def get_project_dir() -> str:
     return unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+
+
+def to_world(nx: float, ny: float) -> tuple[float, float]:
+    return ((nx - 35.0) * 320.0, (ny - 50.0) * 320.0)
+
+
+def import_textures(tex_dir: str, dest_path: str) -> dict[str, unreal.Texture2D]:
+    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
+    imported: dict[str, unreal.Texture2D] = {}
+    tasks = []
+
+    for fname in sorted(os.listdir(tex_dir)):
+        if not fname.lower().endswith(".png"):
+            continue
+        asset_name = os.path.splitext(fname)[0]
+        task = unreal.AssetImportTask()
+        task.filename = os.path.join(tex_dir, fname)
+        task.destination_path = dest_path
+        task.destination_name = asset_name
+        task.automated = True
+        task.save = True
+        task.replace_existing = True
+        tasks.append((asset_name, task))
+
+    if tasks:
+        asset_tools.import_asset_tasks([t for _, t in tasks])
+        for asset_name, _ in tasks:
+            tex = unreal.EditorAssetLibrary.load_asset(f"{dest_path}/{asset_name}")
+            if isinstance(tex, unreal.Texture2D):
+                imported[asset_name] = tex
+    return imported
 
 
 def import_obj_meshes(obj_dir: str, dest_path: str) -> dict[str, unreal.StaticMesh]:
@@ -17,13 +49,6 @@ def import_obj_meshes(obj_dir: str, dest_path: str) -> dict[str, unreal.StaticMe
         if not fname.lower().endswith(".obj"):
             continue
         asset_name = os.path.splitext(fname)[0]
-        target_obj_path = f"{dest_path}/{asset_name}"
-        if unreal.EditorAssetLibrary.does_asset_exist(target_obj_path):
-            mesh = unreal.EditorAssetLibrary.load_asset(target_obj_path)
-            if isinstance(mesh, unreal.StaticMesh):
-                imported[asset_name] = mesh
-                continue
-
         task = unreal.AssetImportTask()
         task.filename = os.path.join(obj_dir, fname)
         task.destination_path = dest_path
@@ -47,8 +72,33 @@ def import_obj_meshes(obj_dir: str, dest_path: str) -> dict[str, unreal.StaticMe
             mesh = unreal.EditorAssetLibrary.load_asset(f"{dest_path}/{asset_name}")
             if isinstance(mesh, unreal.StaticMesh):
                 imported[asset_name] = mesh
-
     return imported
+
+
+def create_textured_material(mat_name: str, folder: str, tex: unreal.Texture2D, tiling: float = 1.0, roughness: float = 0.88) -> unreal.Material:
+    full_path = f"{folder}/{mat_name}"
+    if unreal.EditorAssetLibrary.does_asset_exist(full_path):
+        unreal.EditorAssetLibrary.delete_asset(full_path)
+
+    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
+    mat = asset_tools.create_asset(mat_name, folder, unreal.Material, unreal.MaterialFactoryNew())
+
+    tex_coord = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureCoordinate, -550, 0)
+    tex_coord.set_editor_property("u_tiling", tiling)
+    tex_coord.set_editor_property("v_tiling", tiling)
+
+    tex_sample = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionTextureSample, -300, 0)
+    tex_sample.set_editor_property("texture", tex)
+    unreal.MaterialEditingLibrary.connect_material_expressions(tex_coord, "", tex_sample, "UVs")
+    unreal.MaterialEditingLibrary.connect_material_property(tex_sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR)
+
+    rough_node = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant, -300, 180)
+    rough_node.set_editor_property("r", roughness)
+    unreal.MaterialEditingLibrary.connect_material_property(rough_node, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+    unreal.MaterialEditingLibrary.recompile_material(mat)
+    unreal.EditorAssetLibrary.save_asset(full_path)
+    return mat
 
 
 def create_solid_material(mat_name: str, folder: str, color: tuple[float, float, float], roughness: float = 0.85, emissive: bool = False) -> unreal.Material:
@@ -64,7 +114,6 @@ def create_solid_material(mat_name: str, folder: str, color: tuple[float, float,
     color_node = unreal.MaterialEditingLibrary.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -300, 0)
     color_node.set_editor_property("constant", unreal.LinearColor(color[0], color[1], color[2], 1.0))
     unreal.MaterialEditingLibrary.connect_material_property(color_node, "", unreal.MaterialProperty.MP_BASE_COLOR)
-
     if emissive:
         unreal.MaterialEditingLibrary.connect_material_property(color_node, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
@@ -95,7 +144,7 @@ def spawn_mesh_actor(name: str, mesh: unreal.StaticMesh, mat: unreal.Material, l
 def spawn_cpp_actor(label: str, class_path: str, loc: tuple[float, float, float], rot: tuple[float, float, float] = (0.0, 0.0, 0.0)):
     cls = unreal.load_class(None, class_path)
     if not cls:
-        unreal.log_warning(f"Class not found (compile C++ first): {class_path}")
+        unreal.log_warning(f"Class not found: {class_path}")
         return None
     actor = unreal.EditorLevelLibrary.spawn_actor_from_class(
         cls,
@@ -109,23 +158,25 @@ def spawn_cpp_actor(label: str, class_path: str, loc: tuple[float, float, float]
 
 def build_map() -> None:
     proj_dir = get_project_dir()
-    obj_dir = os.path.join(proj_dir, "Content", "Art", "LowPoly")
-    meshes = import_obj_meshes(obj_dir, "/Game/Art/LowPoly")
+    layout_path = os.path.join(proj_dir, "Scripts", "island_layout.json")
+    with open(layout_path, "r", encoding="utf-8") as f:
+        layout = json.load(f)
+
+    textures = import_textures(os.path.join(proj_dir, "Content", "Art", "Textures"), "/Game/Art/Textures")
+    meshes = import_obj_meshes(os.path.join(proj_dir, "Content", "Art", "LowPoly"), "/Game/Art/LowPoly")
 
     mat_folder = "/Game/Art/Materials"
     mats = {
-        "island": create_solid_material("M_Island", mat_folder, (0.28, 0.56, 0.24)),
-        "dorm": create_solid_material("M_DormIsland", mat_folder, (0.34, 0.58, 0.28)),
-        "ocean": create_solid_material("M_Ocean", mat_folder, (0.06, 0.28, 0.48), roughness=0.25),
-        "wood": create_solid_material("M_Wood", mat_folder, (0.38, 0.22, 0.11)),
-        "cabin": create_solid_material("M_Cabin", mat_folder, (0.48, 0.28, 0.14)),
+        "grass": create_textured_material("M_Grass_Tex", mat_folder, textures["T_Grass_Stylized"], tiling=2.0, roughness=0.90),
+        "sand": create_textured_material("M_Sand_Tex", mat_folder, textures["T_Sand_Stylized"], tiling=2.0, roughness=0.88),
+        "ocean": create_textured_material("M_Ocean_Tex", mat_folder, textures["T_Ocean_Stylized"], tiling=80.0, roughness=0.22),
+        "wood": create_textured_material("M_Wood_Tex", mat_folder, textures["T_Wood_Planks"], tiling=1.5, roughness=0.78),
+        "rock": create_textured_material("M_Rock_Tex", mat_folder, textures["T_Rock_Stylized"], tiling=1.5, roughness=0.88),
         "fire": create_solid_material("M_Fire", mat_folder, (1.0, 0.45, 0.08), roughness=0.4, emissive=True),
-        "detector": create_solid_material("M_Detector", mat_folder, (0.25, 0.28, 0.32), roughness=0.5),
-        "guardship": create_solid_material("M_GuardShip", mat_folder, (0.20, 0.24, 0.28)),
-        "nightboat": create_solid_material("M_NightBoat", mat_folder, (0.42, 0.20, 0.12)),
-        "rocket": create_solid_material("M_Rocket", mat_folder, (0.85, 0.85, 0.88), roughness=0.45),
-        "tree": create_solid_material("M_Tree", mat_folder, (0.14, 0.42, 0.16)),
-        "rock": create_solid_material("M_MineRock", mat_folder, (0.36, 0.38, 0.42)),
+        "detector": create_solid_material("M_Detector", mat_folder, (0.22, 0.26, 0.32), roughness=0.5),
+        "guardship": create_solid_material("M_GuardShip", mat_folder, (0.18, 0.22, 0.28)),
+        "nightboat": create_solid_material("M_NightBoat", mat_folder, (0.45, 0.22, 0.12)),
+        "tree": create_solid_material("M_Tree", mat_folder, (0.12, 0.42, 0.16)),
     }
 
     level_path = "/Game/Maps/Main/Map_Island_Main"
@@ -138,78 +189,109 @@ def build_map() -> None:
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0)).set_actor_label("SkyAtmosphere")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 1000)).set_actor_label("SkyLight")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(0, 0, 200)).set_actor_label("HeightFog")
-    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 540)).set_actor_label("PlayerStart_Main")
 
     # Ocean Plane
     plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
     if plane_mesh:
-        spawn_mesh_actor("Ocean_Water", plane_mesh, mats["ocean"], (0, 0, 0), (0, 0, 0), (600, 600, 1))
+        spawn_mesh_actor("Ocean_Water", plane_mesh, mats["ocean"], (0, 0, 0), (0, 0, 0), (800, 800, 1))
 
-    # Main Island & Mini Dormitory Island + Bridge
-    if "SM_MainIsland" in meshes:
-        spawn_mesh_actor("MainIsland", meshes["SM_MainIsland"], mats["island"], (0, 0, 0))
-    if "SM_DormIsland" in meshes:
-        spawn_mesh_actor("MiniDormIsland", meshes["SM_DormIsland"], mats["dorm"], (-14500, 0, 0))
+    # Drawn Main Island & Mini Dormitory Island (Beach + Grass layers)
+    for mesh_key, mat_key in [
+        ("SM_MainIsland_Beach", "sand"),
+        ("SM_MainIsland_Grass", "grass"),
+        ("SM_DormIsland_Beach", "sand"),
+        ("SM_DormIsland_Grass", "grass"),
+    ]:
+        if mesh_key in meshes:
+            spawn_mesh_actor(mesh_key, meshes[mesh_key], mats[mat_key], (0, 0, 0))
+
+    # Bridge + Detector Gate from exact drawn line
+    b0 = to_world(*layout["bridge"][0])
+    b1 = to_world(*layout["bridge"][1])
+    b_mid_x = (b0[0] + b1[0]) * 0.5
+    b_mid_y = (b0[1] + b1[1]) * 0.5
+    b_len = math.hypot(b1[0] - b0[0], b1[1] - b0[1])
+    b_yaw = math.degrees(math.atan2(b1[1] - b0[1], b1[0] - b0[0]))
+
     if "SM_WoodenBridge" in meshes:
-        spawn_mesh_actor("IslandBridge", meshes["SM_WoodenBridge"], mats["wood"], (-8200, 0, 380))
+        spawn_mesh_actor("IslandBridge", meshes["SM_WoodenBridge"], mats["wood"], (b_mid_x, b_mid_y, 240), (0, 0, b_yaw), (max(0.4, b_len / 5500.0), 1.0, 1.0))
     if "SM_DetectorGate" in meshes:
-        spawn_mesh_actor("DetectorGate_Mesh", meshes["SM_DetectorGate"], mats["detector"], (-8200, 0, 410))
+        spawn_mesh_actor("DetectorGate_Mesh", meshes["SM_DetectorGate"], mats["detector"], (b_mid_x, b_mid_y, 260), (0, 0, b_yaw))
+    spawn_cpp_actor("BridgeDetectorGate", "/Script/RocketYard.BridgeDetectorGate", (b_mid_x, b_mid_y, 260), (0, 0, b_yaw))
 
-    # Campfire + 6 Wooden Cabins around Dorm Island center
+    pins = layout["pins"]
+
+    # Campfire + 5 Wooden Cabins on Mini Dorm Island
+    cf_x, cf_y = to_world(*pins["campfire"])
     if "SM_Campfire" in meshes:
-        spawn_mesh_actor("DormCampfire", meshes["SM_Campfire"], mats["fire"], (-14500, 0, 400))
-    fire_light = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PointLight, unreal.Vector(-14500, 0, 560))
+        spawn_mesh_actor("DormCampfire", meshes["SM_Campfire"], mats["fire"], (cf_x, cf_y, 355))
+    fire_light = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PointLight, unreal.Vector(cf_x, cf_y, 500))
     fire_light.set_actor_label("Campfire_Light")
     fire_light.point_light_component.set_light_color(unreal.LinearColor(1.0, 0.55, 0.15, 1.0))
     fire_light.point_light_component.set_intensity(15000.0)
 
     if "SM_WoodenCabin" in meshes:
-        for i in range(6):
-            ang = 2.0 * math.pi * i / 6.0
-            cx = -14500.0 + 1700.0 * math.cos(ang)
-            cy = 1700.0 * math.sin(ang)
-            yaw = math.degrees(ang) + 180.0
-            spawn_mesh_actor(f"DormCabin_{i+1}", meshes["SM_WoodenCabin"], mats["cabin"], (cx, cy, 400), (0, 0, yaw))
+        for i in range(5):
+            ang = 2.0 * math.pi * i / 5.0
+            cx = cf_x + 1050.0 * math.cos(ang)
+            cy = cf_y + 1050.0 * math.sin(ang)
+            spawn_mesh_actor(f"DormCabin_{i+1}", meshes["SM_WoodenCabin"], mats["wood"], (cx, cy, 350), (0, 0, math.degrees(ang) + 180.0))
 
-    # Guard Ship + Underwater Black Market + Night Boat
-    if "SM_GuardShip" in meshes:
-        spawn_mesh_actor("GuardShip_Mesh", meshes["SM_GuardShip"], mats["guardship"], (0, -9200, 60))
+    # Night Boat
+    nb_x, nb_y = to_world(*pins["nightboat"])
     if "SM_NightBoat" in meshes:
-        spawn_mesh_actor("NightBoat_Mesh", meshes["SM_NightBoat"], mats["nightboat"], (-14500, -3900, 40))
+        spawn_mesh_actor("NightBoat_Mesh", meshes["SM_NightBoat"], mats["nightboat"], (nb_x, nb_y, 40), (0, 0, -35))
+    spawn_cpp_actor("PirateBoat_NightBuyer", "/Script/RocketYard.PirateBoatBase", (nb_x, nb_y, 120))
 
-    # Rocket Pad, Pier, Forest & Mine
-    if "SM_RocketPad" in meshes:
-        spawn_mesh_actor("RocketPad_Mesh", meshes["SM_RocketPad"], mats["rocket"], (0, 7200, 420))
-    if "SM_FishingPier" in meshes:
-        spawn_mesh_actor("FishingPier_Mesh", meshes["SM_FishingPier"], mats["wood"], (8400, 0, 120))
+    # Guard Ship + Underwater Black Market
+    gs_x, gs_y = to_world(*pins["guardship"])
+    if "SM_GuardShip" in meshes:
+        spawn_mesh_actor("GuardShip_Mesh", meshes["SM_GuardShip"], mats["guardship"], (gs_x, gs_y, 60))
+    spawn_cpp_actor("GuardShip_UnderwaterVolume", "/Script/RocketYard.UnderwaterVolume", (gs_x, gs_y, -180))
+    spawn_cpp_actor("GuardShip_BlackMarket", "/Script/RocketYard.BlackMarketShipBase", (gs_x - 900, gs_y, -40))
 
+    # Forest
+    fx, fy = to_world(*pins["forest"])
     if "SM_PineTree" in meshes:
-        for i in range(14):
-            ang = 2.2 + (i * 0.14)
-            rad = 2600.0 + (i % 3) * 1100.0
-            spawn_mesh_actor(f"PineTree_{i+1}", meshes["SM_PineTree"], mats["tree"], (rad * math.cos(ang), rad * math.sin(ang), 420))
+        for i in range(16):
+            ang = i * 2.399
+            rad = 450.0 + (i % 4) * 420.0
+            spawn_mesh_actor(f"PineTree_{i+1}", meshes["SM_PineTree"], mats["tree"], (fx + rad * math.cos(ang), fy + rad * math.sin(ang), 355))
+    spawn_cpp_actor("WorkNode_Woodcutting", "/Script/RocketYard.WorkNodeBase", (fx, fy, 420))
 
+    # Mine
+    mx, my = to_world(*pins["mine"])
     if "SM_MineRock" in meshes:
-        for i in range(8):
-            ang = 0.45 + (i * 0.15)
-            rad = 2800.0 + (i % 2) * 900.0
-            spawn_mesh_actor(f"MineRock_{i+1}", meshes["SM_MineRock"], mats["rock"], (rad * math.cos(ang), rad * math.sin(ang), 420))
+        for i in range(10):
+            ang = i * 2.399
+            rad = 380.0 + (i % 3) * 400.0
+            spawn_mesh_actor(f"MineRock_{i+1}", meshes["SM_MineRock"], mats["rock"], (mx + rad * math.cos(ang), my + rad * math.sin(ang), 355))
+    spawn_cpp_actor("WorkNode_Mining", "/Script/RocketYard.WorkNodeBase", (mx, my, 420))
 
-    # Gameplay C++ Actors
-    spawn_cpp_actor("BridgeDetectorGate", "/Script/RocketYard.BridgeDetectorGate", (-8200, 0, 410))
-    spawn_cpp_actor("PirateBoat_NightBuyer", "/Script/RocketYard.PirateBoatBase", (-14500, -3900, 120))
-    spawn_cpp_actor("GuardShip_UnderwaterVolume", "/Script/RocketYard.UnderwaterVolume", (0, -8600, -180))
-    spawn_cpp_actor("GuardShip_BlackMarket", "/Script/RocketYard.BlackMarketShipBase", (0, -10400, -40))
-    spawn_cpp_actor("RocketSite_NorthCove", "/Script/RocketYard.RocketSiteBase", (0, 7200, 460))
-    spawn_cpp_actor("QuotaDropoff_Courtyard", "/Script/RocketYard.QuotaDropoffActor", (600, 0, 460))
-    spawn_cpp_actor("WorkNode_Fishing", "/Script/RocketYard.WorkNodeBase", (8800, 0, 260))
-    spawn_cpp_actor("WorkNode_Woodcutting", "/Script/RocketYard.WorkNodeBase", (-3200, 3200, 460))
-    spawn_cpp_actor("WorkNode_Mining", "/Script/RocketYard.WorkNodeBase", (3200, 3200, 460))
-    spawn_cpp_actor("WorkNode_Farming", "/Script/RocketYard.WorkNodeBase", (-3200, -3200, 460))
-    spawn_cpp_actor("GuardPatrol_Main", "/Script/RocketYard.AI_GuardPatrol", (0, 1200, 500))
+    # Farm
+    ax, ay = to_world(*pins["farm"])
+    if "SM_FarmPlot" in meshes:
+        for dx, dy in [(-320, -220), (320, -220), (-320, 220), (320, 220)]:
+            spawn_mesh_actor(f"FarmPlot_{dx}_{dy}", meshes["SM_FarmPlot"], mats["wood"], (ax + dx, ay + dy, 355))
+    spawn_cpp_actor("WorkNode_Farming", "/Script/RocketYard.WorkNodeBase", (ax, ay, 420))
+
+    # Fishing Pier
+    px, py = to_world(*pins["pier"])
+    if "SM_FishingPier" in meshes:
+        spawn_mesh_actor("FishingPier_Mesh", meshes["SM_FishingPier"], mats["wood"], (px, py - 400, 90), (0, 0, 90))
+    spawn_cpp_actor("WorkNode_Fishing", "/Script/RocketYard.WorkNodeBase", (px, py - 600, 240))
+
+    # Secret Rocket Site ONLY (NO visible ramp mesh!)
+    rx, ry = to_world(*pins["rocket"])
+    spawn_cpp_actor("RocketSite_SecretClearing", "/Script/RocketYard.RocketSiteBase", (rx, ry, 400))
+
+    # Courtyard PlayerStart, Quota Dropoff & Guard Patrol
+    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(rx - 800, ry + 1200, 520)).set_actor_label("PlayerStart_Main")
+    spawn_cpp_actor("QuotaDropoff_Courtyard", "/Script/RocketYard.QuotaDropoffActor", (rx - 400, ry + 1400, 400))
+    spawn_cpp_actor("GuardPatrol_Main", "/Script/RocketYard.AI_GuardPatrol", (rx + 500, ry + 1000, 480))
 
     level_sys.save_current_level()
-    unreal.log("ROCKETYARD: Map_Island_Main successfully built and saved!")
+    unreal.log("ROCKETYARD: Drawn two-island Map_Island_Main successfully built and saved!")
 
 
 if __name__ == "__main__":
