@@ -5,8 +5,10 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Core/PC_PrisonerController.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "WorkStations/WorkNodeBase.h"
 
 TSharedRef<SWidget> UWBP_WorkMiniGameBase::RebuildWidget()
 {
@@ -101,6 +103,13 @@ void UWBP_WorkMiniGameBase::StartWorkMiniGame(EWorkJobType InJobType, int32 InRe
 	}
 
 	UpdateProgressText();
+}
+
+void UWBP_WorkMiniGameBase::StartWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 InRequiredHits, float InSpeed)
+{
+	ActiveWorkNode = WorkNode;
+	const EWorkJobType Job = WorkNode ? WorkNode->JobType : EWorkJobType::Fishing;
+	StartWorkMiniGame(Job, InRequiredHits, InSpeed);
 }
 
 void UWBP_WorkMiniGameBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -205,6 +214,14 @@ void UWBP_WorkMiniGameBase::UpdateProgressText()
 void UWBP_WorkMiniGameBase::FinishMiniGame(bool bSuccess)
 {
 	bIsActive = false;
+
+	if (bSuccess && ActiveWorkNode.IsValid())
+	{
+		if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
+		{
+			PC->Server_CompleteWorkNode(ActiveWorkNode.Get(), false);
+		}
+	}
 
 	const float AvgAccuracy = SuccessfulHits > 0 ? (AccumulatedAccuracy / static_cast<float>(SuccessfulHits)) : 0.f;
 	OnMiniGameFinished.Broadcast(bSuccess, AvgAccuracy);

@@ -6,6 +6,7 @@
 #include "UI/WBP_DetectorMiniGameBase.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
+#include "UI/WBP_MatchEndBase.h"
 #include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_WorkMiniGameBase.h"
@@ -153,6 +154,21 @@ void APC_PrisonerController_K2::OpenRocketAssembly(ARocketSiteBase* RocketSite)
 	}
 }
 
+void APC_PrisonerController_K2::OpenMatchEndScreen(bool bEscaped, const FText& Reason)
+{
+	if (!IsLocalController() || !MatchEndClass)
+	{
+		return;
+	}
+
+	if (UWBP_MatchEndBase* MatchEndUI = CreateWidget<UWBP_MatchEndBase>(this, MatchEndClass))
+	{
+		MatchEndUI->AddToViewport(30);
+		MatchEndUI->InitMatchResult(bEscaped, Reason);
+		FocusWidgetUI(MatchEndUI, false);
+	}
+}
+
 void APC_PrisonerController_K2::ShowHUDToast(const FText& Message)
 {
 	if (ActiveHUD)
@@ -200,4 +216,9 @@ void APC_PrisonerController_K2::K2_TestMarket()
 void APC_PrisonerController_K2::K2_TestRocket()
 {
 	OpenRocketAssembly(nullptr);
+}
+
+void APC_PrisonerController_K2::K2_TestMatchEnd()
+{
+	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan basariyla kactin!")));
 }

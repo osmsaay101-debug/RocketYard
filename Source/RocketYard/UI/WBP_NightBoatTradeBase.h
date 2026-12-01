@@ -7,6 +7,7 @@
 
 class UButton;
 class UDataTable;
+class UProgressBar;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
@@ -24,8 +25,14 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Trade")
 	int32 BaseOfferAmount = 0;
 
+	UPROPERTY(BlueprintReadWrite, Category = "RocketYard|Trade")
+	float SelectedMarkupPercent = 0.f;
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Trade")
 	void InitWithBoat(AActor* PirateBoatActor, int32 InBaseOffer);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Trade")
+	void SellStash(bool bSendToSharedVault);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Trade")
 	void DepositToSharedVault(int32 Amount);
@@ -48,10 +55,31 @@ protected:
 	TObjectPtr<UTextBlock> Txt_PriceComparison;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_MarkupInfo;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_PersonalCash;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_SharedVault;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> Bar_Patience;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_Markup0;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_Markup15;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_Markup30;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_SellToPersonal;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_SellToVault;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_DepositHalfToVault;
@@ -61,6 +89,21 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Close;
+
+	UFUNCTION()
+	void HandleMarkup0Clicked();
+
+	UFUNCTION()
+	void HandleMarkup15Clicked();
+
+	UFUNCTION()
+	void HandleMarkup30Clicked();
+
+	UFUNCTION()
+	void HandleSellToPersonalClicked();
+
+	UFUNCTION()
+	void HandleSellToVaultClicked();
 
 	UFUNCTION()
 	void HandleDepositHalfClicked();
@@ -73,4 +116,5 @@ protected:
 
 private:
 	void BuildDefaultLayout();
+	void SetMarkup(float NewMarkup);
 };

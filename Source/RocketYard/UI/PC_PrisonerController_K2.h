@@ -11,6 +11,7 @@ class UWBP_ChoicePromptBase;
 class UWBP_DetectorMiniGameBase;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
+class UWBP_MatchEndBase;
 class UWBP_NightBoatTradeBase;
 class UWBP_RocketAssemblyBase;
 class UWBP_WorkMiniGameBase;
@@ -45,6 +46,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_RocketAssemblyBase> RocketAssemblyClass;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_MatchEndBase> MatchEndClass;
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenMainMenu();
 
@@ -65,6 +69,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenRocketAssembly(ARocketSiteBase* RocketSite);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenMatchEndScreen(bool bEscaped, const FText& Reason);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ShowHUDToast(const FText& Message);
@@ -89,6 +96,9 @@ public:
 
 	UFUNCTION(Exec)
 	void K2_TestRocket();
+
+	UFUNCTION(Exec)
+	void K2_TestMatchEnd();
 
 protected:
 	virtual void BeginPlay() override;

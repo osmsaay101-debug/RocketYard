@@ -5,6 +5,7 @@
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Core/PC_PrisonerController.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -20,7 +21,7 @@ TSharedRef<SWidget> UWBP_RocketAssemblyBase::RebuildWidget()
 
 void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(500.f, 320.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 380.f));
 	if (!Box)
 	{
 		return;
@@ -39,7 +40,10 @@ void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 	FRocketYardUIBuilder::AddToVBox(Box, Bar_AssemblyProgress, 8.f);
 
 	Btn_BoltStep = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_BoltStep"), TEXT("[SPACE / E] Parca Monte Et"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_BoltStep, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_BoltStep, 5.f);
+
+	Btn_InstallExtraSeat = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_InstallExtraSeat"), TEXT("Ekstra Koltuk Tak ($150)"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_InstallExtraSeat, 5.f);
 
 	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), FLinearColor(0.55f, 0.22f, 0.22f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 4.f);
@@ -55,6 +59,10 @@ void UWBP_RocketAssemblyBase::NativeConstruct()
 	{
 		Btn_BoltStep->OnClicked.AddDynamic(this, &UWBP_RocketAssemblyBase::HandleBoltStepClicked);
 	}
+	if (Btn_InstallExtraSeat)
+	{
+		Btn_InstallExtraSeat->OnClicked.AddDynamic(this, &UWBP_RocketAssemblyBase::HandleInstallExtraSeatClicked);
+	}
 	if (Btn_Close)
 	{
 		Btn_Close->OnClicked.AddDynamic(this, &UWBP_RocketAssemblyBase::HandleCloseClicked);
@@ -69,6 +77,10 @@ void UWBP_RocketAssemblyBase::NativeDestruct()
 	{
 		Btn_BoltStep->OnClicked.RemoveDynamic(this, &UWBP_RocketAssemblyBase::HandleBoltStepClicked);
 	}
+	if (Btn_InstallExtraSeat)
+	{
+		Btn_InstallExtraSeat->OnClicked.RemoveDynamic(this, &UWBP_RocketAssemblyBase::HandleInstallExtraSeatClicked);
+	}
 	if (Btn_Close)
 	{
 		Btn_Close->OnClicked.RemoveDynamic(this, &UWBP_RocketAssemblyBase::HandleCloseClicked);
@@ -82,6 +94,20 @@ void UWBP_RocketAssemblyBase::InitWithRocketSite(ARocketSiteBase* InRocketSite, 
 	CachedRocketSite = InRocketSite;
 	TotalAssemblySteps = FMath::Max(1, InTotalSteps);
 	CompletedAssemblySteps = 0;
+
+	if (InRocketSite)
+	{
+		static const FName StagePartIds[] = {
+			FName(TEXT("RocketFrame")),
+			FName(TEXT("TitaniumHull")),
+			FName(TEXT("FuelTanks")),
+			FName(TEXT("RocketEngine")),
+			FName(TEXT("NavChip"))
+		};
+		const int32 StageIdx = FMath::Clamp(static_cast<int32>(InRocketSite->CurrentStage), 0, 4);
+		ActivePartId = StagePartIds[StageIdx];
+	}
+
 	UpdateAssemblyWidgets();
 }
 
@@ -97,8 +123,27 @@ void UWBP_RocketAssemblyBase::PerformAssemblyStep()
 
 	if (CompletedAssemblySteps >= TotalAssemblySteps)
 	{
+		if (CachedRocketSite.IsValid())
+		{
+			if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
+			{
+				PC->Server_CompleteRocketAssembly(CachedRocketSite.Get(), ActivePartId);
+			}
+		}
+
 		OnAssemblyComplete.Broadcast(true);
 		CloseAssemblyUI();
+	}
+}
+
+void UWBP_RocketAssemblyBase::InstallExtraSeat()
+{
+	if (CachedRocketSite.IsValid())
+	{
+		if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
+		{
+			PC->Server_InstallRocketSeat(CachedRocketSite.Get());
+		}
 	}
 }
 
@@ -156,6 +201,11 @@ FReply UWBP_RocketAssemblyBase::NativeOnKeyDown(const FGeometry& InGeometry, con
 void UWBP_RocketAssemblyBase::HandleBoltStepClicked()
 {
 	PerformAssemblyStep();
+}
+
+void UWBP_RocketAssemblyBase::HandleInstallExtraSeatClicked()
+{
+	InstallExtraSeat();
 }
 
 void UWBP_RocketAssemblyBase::HandleCloseClicked()

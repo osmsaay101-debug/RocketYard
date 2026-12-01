@@ -8,7 +8,7 @@ Bu rehber; `feat/k2-prototype-ui-minigames` dalında eklenen tüm Kişi 2 C++ ta
 
 `Tools/K2_UE5_Setup.py` scripti UE 5.8'de çalıştırıldığında şunları **tek seferde otomatik üretir**:
 1. `/Game/Data/` altında 4 DataTable (`DT_DailyQuotas`, `DT_NightBoats`, `DT_BlackMarket`, `DT_RocketParts`)
-2. `/Game/UI/` altında 8 Widget Blueprint (`WBP_MainMenu`, `WBP_MainHUD`, `WBP_ChoicePrompt`, `WBP_DetectorMiniGame`, `WBP_WorkMiniGame`, `WBP_NightBoatTrade`, `WBP_BlackMarket`, `WBP_RocketAssembly`)
+2. `/Game/UI/` altında 9 Widget Blueprint (`WBP_MainMenu`, `WBP_MainHUD`, `WBP_ChoicePrompt`, `WBP_DetectorMiniGame`, `WBP_WorkMiniGame`, `WBP_NightBoatTrade`, `WBP_BlackMarket`, `WBP_RocketAssembly`, `WBP_MatchEnd`)
 3. `/Game/Blueprints/WorkStations/` altında `BP_WorkNode_Base` ve 4 iş istasyonu (`BP_WoodNode`, `BP_MineRock`, `BP_FarmPlot`, `BP_FishingSpot`)
 
 ---
@@ -45,16 +45,21 @@ Bu rehber; `feat/k2-prototype-ui-minigames` dalında eklenen tüm Kişi 2 C++ ta
 
 ### H) `WBP_RocketAssembly` → Parent: `UWBP_RocketAssemblyBase` (Faz 5 — Roket Montaj & Koltuklar)
 - `Txt_StageTitle`, `Txt_SeatStatus`, `Txt_LaunchCountdown` (`UTextBlock`), `Bar_AssemblyProgress` (`UProgressBar`)
-- `Btn_BoltStep` (`[Space]`/`[E]`), `Btn_Close` (`UButton`)
-- `InitWithRocketSite(RocketSite, 5)` çağrıldığında aşama ilerlemesini, koltuk doluluğunu (`SeatedPrisoners / MaxSeatCapacity`) ve kalkış geri sayımını canlı gösterir.
+- `Btn_BoltStep` (`[Space]`/`[E]`), `Btn_InstallExtraSeat` (`Server_InstallRocketSeat`), `Btn_Close` (`UButton`)
+- `InitWithRocketSite(RocketSite, 5)` çağrıldığında aşama ilerlemesini, koltuk doluluğunu (`SeatedPrisoners / MaxSeatCapacity`) ve kalkış geri sayımını canlı gösterir; tamamlanınca `Server_CompleteRocketAssembly` RPC'sini gönderir.
+
+### I) `WBP_MatchEnd` → Parent: `UWBP_MatchEndBase` (Faz 5 — Kaçış / Mahsur Sonuç Ekranı)
+- `Txt_ResultTitle`, `Txt_ResultReason` (`UTextBlock`), `Btn_ReturnToMenu` (`UButton`)
+- `BP_OnMatchEnded(bEscaped, Reason)` üzerinden `InitMatchResult(bEscaped, Reason)` çağrılır.
 
 ---
 
-## 3. `BP_PrisonerController` Event Bağlantıları
+## 3. `BP_PrisonerController_K2` Event Bağlantıları
 
-`PC_PrisonerController` alt sınıfı içinde şu event'ler ilgili `WBP_*` widget'larını açar:
-1. `BP_OnOpenContrabandChoiceUI(FoundItem)` → `WBP_ChoicePrompt` (`InitWithItem`)
-2. `BP_OnOpenDetectorMiniGame()` → `WBP_DetectorMiniGame`
-3. `BP_OnOpenPirateHaggleUI(PirateBoatActor, BaseOffer)` → `WBP_NightBoatTrade` (`InitWithBoat`)
-4. `BP_OnOpenBlackMarketUI(MarketShipActor)` → `WBP_BlackMarket` (`InitWithMarketShip`)
-5. `BP_OnShowStatusMessage(Message)` → `WBP_MainHUD::ShowStatusToast(Message, 3.0)`
+`PC_PrisonerController_K2` alt sınıfı içinde şu event'ler ilgili `WBP_*` widget'larını açar:
+1. `BP_OnOpenContrabandChoiceUI(FoundItem)` → `OpenChoicePrompt(FoundItem)`
+2. `BP_OnOpenDetectorMiniGame()` → `OpenDetectorMiniGame()`
+3. `BP_OnOpenPirateHaggleUI(PirateBoatActor, BaseOffer)` → `OpenNightBoatTrade(PirateBoatActor, BaseOffer)`
+4. `BP_OnOpenBlackMarketUI(MarketShipActor)` → `OpenBlackMarket(MarketShipActor)`
+5. `BP_OnShowStatusMessage(Message)` → `ShowHUDToast(Message)`
+6. `BP_OnMatchEnded(bEscaped, Reason)` → `OpenMatchEndScreen(bEscaped, Reason)`

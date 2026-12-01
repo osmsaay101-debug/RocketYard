@@ -18,6 +18,7 @@ WIDGET_BLUEPRINTS = [
     ("WBP_NightBoatTrade", "/Script/RocketYard.WBP_NightBoatTradeBase", "night_boat_trade_class"),
     ("WBP_BlackMarket", "/Script/RocketYard.WBP_BlackMarketBase", "black_market_class"),
     ("WBP_RocketAssembly", "/Script/RocketYard.WBP_RocketAssemblyBase", "rocket_assembly_class"),
+    ("WBP_MatchEnd", "/Script/RocketYard.WBP_MatchEndBase", "match_end_class"),
 ]
 
 
