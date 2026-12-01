@@ -147,7 +147,18 @@ def create_k2_controller_blueprint(widget_classes):
             for prop_name, widget_cls in widget_classes.items():
                 cdo.set_editor_property(prop_name, widget_cls)
         compile_and_save_bp(pc_bp)
-        unreal.log("[K2_UE5_Setup] BP_PrisonerController_K2 uzerine 8 Widget sinifi baglandi.")
+        unreal.log("[K2_UE5_Setup] BP_PrisonerController_K2 uzerine 9 Widget sinifi baglandi.")
+
+
+def make_inventory_item(item_id, display_name, category, base_val, quota_val):
+    item = unreal.InventoryItemData()
+    item.set_editor_property("item_id", item_id)
+    item.set_editor_property("display_name", display_name)
+    item.set_editor_property("category", category)
+    item.set_editor_property("base_value", base_val)
+    item.set_editor_property("quota_value", quota_val)
+    item.set_editor_property("quantity", 1)
+    return item
 
 
 def create_workstation_blueprints():
@@ -155,25 +166,24 @@ def create_workstation_blueprints():
     ensure_dir(ws_dir)
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 
-    base_asset_path = f"{ws_dir}/BP_WorkNode_Base"
-    base_bp = None
-    if unreal.EditorAssetLibrary.does_asset_exist(base_asset_path):
-        base_bp = unreal.EditorAssetLibrary.load_asset(base_asset_path)
-        unreal.log(f"[K2_UE5_Setup] Zaten var: {base_asset_path}")
-    else:
-        cpp_base_cls = unreal.load_class(None, "/Script/RocketYard.WorkNodeBase")
-        if not cpp_base_cls:
-            unreal.log_error("[K2_UE5_Setup] /Script/RocketYard.WorkNodeBase yuklenemedi.")
-            return
-        factory = unreal.BlueprintFactory()
-        factory.set_editor_property("parent_class", cpp_base_cls)
-        base_bp = asset_tools.create_asset("BP_WorkNode_Base", ws_dir, None, factory)
-        if base_bp:
-            compile_and_save_bp(base_bp)
-            unreal.log(f"[K2_UE5_Setup] Olusturuldu: {base_asset_path}")
+    station_names = ["BP_WoodNode", "BP_MineRock", "BP_FarmPlot", "BP_FishingSpot", "BP_WorkNode_Base"]
+    for name in station_names:
+        p = f"{ws_dir}/{name}"
+        if unreal.EditorAssetLibrary.does_asset_exist(p):
+            unreal.EditorAssetLibrary.delete_asset(p)
+    unreal.SystemLibrary.collect_garbage()
 
+    cpp_base_cls = unreal.load_class(None, "/Script/RocketYard.WorkNode_K2")
+    if not cpp_base_cls:
+        unreal.log_error("[K2_UE5_Setup] /Script/RocketYard.WorkNode_K2 yuklenemedi.")
+        return
+
+    factory = unreal.BlueprintFactory()
+    factory.set_editor_property("parent_class", cpp_base_cls)
+    base_bp = asset_tools.create_asset("BP_WorkNode_Base", ws_dir, None, factory)
     if not base_bp:
         return
+    compile_and_save_bp(base_bp)
 
     base_gen_cls = base_bp.generated_class()
     if not base_gen_cls:
@@ -181,35 +191,35 @@ def create_workstation_blueprints():
         return
 
     stations = [
-        ("BP_WoodNode", unreal.WorkJobType.WOODCUTTING, "Wood", "Odun"),
-        ("BP_MineRock", unreal.WorkJobType.MINING, "Stone", "Tas"),
-        ("BP_FarmPlot", unreal.WorkJobType.FARMING, "Hay", "Saman"),
-        ("BP_FishingSpot", unreal.WorkJobType.FISHING, "Fish", "Balik"),
+        ("BP_WoodNode", unreal.WorkJobType.WOODCUTTING, "Wood", "Odun", "GoldPouch", "Altin Kesesi", 300, "/Game/Art/LowPoly/SM_PineTree"),
+        ("BP_MineRock", unreal.WorkJobType.MINING, "Stone", "Tas", "Diamond", "Kacak Elmas", 500, "/Game/Art/LowPoly/SM_MineRock"),
+        ("BP_FarmPlot", unreal.WorkJobType.FARMING, "Hay", "Saman", "ContrabandHerb", "Kacak Bitki", 400, "/Game/Art/LowPoly/SM_FarmPlot"),
+        ("BP_FishingSpot", unreal.WorkJobType.FISHING, "Fish", "Balik", "RarePearl", "Nadir Inci", 450, "/Game/Art/LowPoly/SM_FishingPier"),
     ]
 
-    for bp_name, job_enum, item_id, display_name in stations:
-        asset_path = f"{ws_dir}/{bp_name}"
-        if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
-            unreal.log(f"[K2_UE5_Setup] Zaten var: {asset_path}")
-            continue
-
-        factory = unreal.BlueprintFactory()
-        factory.set_editor_property("parent_class", base_gen_cls)
-        child_bp = asset_tools.create_asset(bp_name, ws_dir, None, factory)
+    for bp_name, job_enum, item_id, display_name, contra_id, contra_name, contra_val, mesh_path in stations:
+        child_factory = unreal.BlueprintFactory()
+        child_factory.set_editor_property("parent_class", base_gen_cls)
+        child_bp = asset_tools.create_asset(bp_name, ws_dir, None, child_factory)
         if child_bp:
             compile_and_save_bp(child_bp)
             cdo = unreal.get_default_object(child_bp.generated_class())
             if cdo:
                 cdo.set_editor_property("job_type", job_enum)
-                drop = cdo.get_editor_property("normal_drop")
-                drop.set_editor_property("item_id", item_id)
-                drop.set_editor_property("display_name", display_name)
-                drop.set_editor_property("category", unreal.ItemCategory.LEGAL_QUOTA)
-                drop.set_editor_property("quota_value", 1)
-                drop.set_editor_property("quantity", 1)
-                cdo.set_editor_property("normal_drop", drop)
+                cdo.set_editor_property("normal_drop", make_inventory_item(item_id, display_name, unreal.ItemCategory.LEGAL_QUOTA, 0, 1))
+                cdo.set_editor_property("contraband_drops", [make_inventory_item(contra_id, contra_name, unreal.ItemCategory.CONTRABAND, contra_val, 3)])
+
+                mesh_asset = unreal.EditorAssetLibrary.load_asset(mesh_path)
+                if mesh_asset:
+                    mesh_comp = cdo.get_editor_property("station_mesh")
+                    if mesh_comp:
+                        mesh_comp.set_static_mesh(mesh_asset)
+                        unreal.log(f"[K2_UE5_Setup] Mesh baglandi: {bp_name} -> {mesh_path}")
+                else:
+                    unreal.log_warning(f"[K2_UE5_Setup] Mesh bulunamadi: {mesh_path}")
+
             compile_and_save_bp(child_bp)
-            unreal.log(f"[K2_UE5_Setup] Olusturuldu: {asset_path} ({item_id})")
+            unreal.log(f"[K2_UE5_Setup] Olusturuldu: {ws_dir}/{bp_name}")
 
 
 if __name__ == "__main__":
@@ -217,4 +227,4 @@ if __name__ == "__main__":
     widgets = create_widget_blueprints()
     create_k2_controller_blueprint(widgets)
     create_workstation_blueprints()
-    unreal.log("[K2_UE5_Setup] Tum K2 DataTable, Widget, Controller ve WorkStation varliklari hazir.")
+    unreal.log("[K2_UE5_Setup] Tum K2 varliklari ve 3D WorkStation'lar hazir.")

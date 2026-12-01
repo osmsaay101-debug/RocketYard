@@ -10,6 +10,7 @@
 #include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_WorkMiniGameBase.h"
+#include "WorkStations/WorkNodeBase.h"
 
 void APC_PrisonerController_K2::BeginPlay()
 {
@@ -23,6 +24,47 @@ void APC_PrisonerController_K2::BeginPlay()
 			ActiveHUD->AddToViewport(0);
 		}
 	}
+}
+
+void APC_PrisonerController_K2::Client_OpenWorkMiniGame_Implementation(AWorkNodeBase* WorkNode)
+{
+	OpenWorkMiniGameForNode(WorkNode);
+}
+
+void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
+{
+	Super::Client_OpenContrabandChoiceUI_Implementation(FoundItem);
+	OpenChoicePrompt(FoundItem);
+}
+
+void APC_PrisonerController_K2::Client_OpenDetectorMiniGame_Implementation()
+{
+	Super::Client_OpenDetectorMiniGame_Implementation();
+	OpenDetectorMiniGame();
+}
+
+void APC_PrisonerController_K2::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
+{
+	Super::Client_OpenPirateHaggleUI_Implementation(PirateBoatActor, BaseOffer);
+	OpenNightBoatTrade(PirateBoatActor, BaseOffer);
+}
+
+void APC_PrisonerController_K2::Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor)
+{
+	Super::Client_OpenBlackMarketUI_Implementation(MarketShipActor);
+	OpenBlackMarket(MarketShipActor);
+}
+
+void APC_PrisonerController_K2::Client_ShowStatusMessage_Implementation(const FText& Message)
+{
+	Super::Client_ShowStatusMessage_Implementation(Message);
+	ShowHUDToast(Message);
+}
+
+void APC_PrisonerController_K2::Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason)
+{
+	Super::Client_OnMatchEnded_Implementation(bEscaped, Reason);
+	OpenMatchEndScreen(bEscaped, Reason);
 }
 
 void APC_PrisonerController_K2::FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI)
@@ -107,6 +149,21 @@ UWBP_WorkMiniGameBase* APC_PrisonerController_K2::OpenWorkMiniGame(EWorkJobType 
 		return Work;
 	}
 	return nullptr;
+}
+
+void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode)
+{
+	if (!IsLocalController() || !WorkMiniGameClass)
+	{
+		return;
+	}
+
+	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
+	{
+		Work->AddToViewport(20);
+		Work->StartWorkMiniGameForNode(WorkNode, 3, 1.1f);
+		FocusWidgetUI(Work, false);
+	}
 }
 
 void APC_PrisonerController_K2::OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer)
