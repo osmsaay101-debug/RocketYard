@@ -1,10 +1,15 @@
 #include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "AI_And_Events/PirateBoatBase.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
+#include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/GS_IslandState.h"
+#include "Core/PC_PrisonerController.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
@@ -22,68 +27,93 @@ TSharedRef<SWidget> UWBP_NightBoatTradeBase::RebuildWidget()
 
 void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(580.f, 440.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(620.f, 540.f));
 	if (!Box)
 	{
 		return;
 	}
 
 	Txt_BoatName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_BoatName"), TEXT("Gece Teknesi"), 22, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_BoatName, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_BoatName, 4.f);
 
-	Txt_PriceComparison = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PriceComparison"), TEXT("Fiyatlar yukleniyor..."), 14);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_PriceComparison, 6.f);
+	Bar_Patience = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Patience"), FLinearColor(0.25f, 0.90f, 0.35f, 1.f), 1.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Bar_Patience, 4.f);
 
-	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("Cep: $0"), 16, FLinearColor(1.f, 0.9f, 0.4f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_PersonalCash, 4.f);
+	Txt_PriceComparison = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PriceComparison"), TEXT("Fiyatlar yukleniyor..."), 13);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_PriceComparison, 4.f);
 
-	Txt_SharedVault = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SharedVault"), TEXT("Ortak Kasa: $0"), 16, FLinearColor(0.4f, 1.f, 0.6f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_SharedVault, 6.f);
+	Txt_MarkupInfo = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_MarkupInfo"), TEXT("Pazarlik Zammi: +%0"), 15, FLinearColor(0.8f, 0.9f, 1.f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_MarkupInfo, 4.f);
 
-	Btn_DepositHalfToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositHalfToVault"), TEXT("Yarisini Ortak Kasaya At"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_DepositHalfToVault, 4.f);
+	UHorizontalBox* MarkupRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Markup"));
+	Btn_Markup0 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup0"), TEXT("+%0"), FLinearColor(0.25f, 0.45f, 0.65f, 1.f));
+	Btn_Markup15 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup15"), TEXT("+%15"), FLinearColor(0.65f, 0.50f, 0.15f, 1.f));
+	Btn_Markup30 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup30"), TEXT("+%30 (Riskli)"), FLinearColor(0.75f, 0.25f, 0.20f, 1.f));
+	for (UButton* B : { Btn_Markup0.Get(), Btn_Markup15.Get(), Btn_Markup30.Get() })
+	{
+		if (UHorizontalBoxSlot* HSlot = MarkupRow->AddChildToHorizontalBox(B))
+		{
+			HSlot->SetPadding(FMargin(4.f, 0.f));
+			HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+	}
+	FRocketYardUIBuilder::AddToVBox(Box, MarkupRow, 4.f);
 
-	Btn_DepositAllToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositAllToVault"), TEXT("Hepsini Ortak Kasaya At"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_DepositAllToVault, 4.f);
+	UHorizontalBox* SellRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Sell"));
+	Btn_SellToPersonal = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellToPersonal"), TEXT("Cebe Sat"), FLinearColor(0.70f, 0.45f, 0.15f, 1.f));
+	Btn_SellToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellToVault"), TEXT("Ortak Kasaya Sat"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+	for (UButton* B : { Btn_SellToPersonal.Get(), Btn_SellToVault.Get() })
+	{
+		if (UHorizontalBoxSlot* HSlot = SellRow->AddChildToHorizontalBox(B))
+		{
+			HSlot->SetPadding(FMargin(4.f, 0.f));
+			HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+	}
+	FRocketYardUIBuilder::AddToVBox(Box, SellRow, 4.f);
+
+	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("Cep: $0"), 15, FLinearColor(1.f, 0.9f, 0.4f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_PersonalCash, 2.f);
+
+	Txt_SharedVault = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SharedVault"), TEXT("Ortak Kasa: $0"), 15, FLinearColor(0.4f, 1.f, 0.6f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_SharedVault, 4.f);
+
+	Btn_DepositHalfToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositHalfToVault"), TEXT("Ceptekinin Yarisini Kasaya At"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_DepositHalfToVault, 3.f);
+
+	Btn_DepositAllToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositAllToVault"), TEXT("Ceptekinin Hepsini Kasaya At"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_DepositAllToVault, 3.f);
 
 	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), FLinearColor(0.55f, 0.22f, 0.22f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 4.f);
 }
 
 void UWBP_NightBoatTradeBase::NativeConstruct()
 {
 	Super::NativeConstruct();
 
-	if (Btn_DepositHalfToVault)
-	{
-		Btn_DepositHalfToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositHalfClicked);
-	}
-	if (Btn_DepositAllToVault)
-	{
-		Btn_DepositAllToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositAllClicked);
-	}
-	if (Btn_Close)
-	{
-		Btn_Close->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
-	}
+	if (Btn_Markup0) Btn_Markup0->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleMarkup0Clicked);
+	if (Btn_Markup15) Btn_Markup15->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleMarkup15Clicked);
+	if (Btn_Markup30) Btn_Markup30->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleMarkup30Clicked);
+	if (Btn_SellToPersonal) Btn_SellToPersonal->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleSellToPersonalClicked);
+	if (Btn_SellToVault) Btn_SellToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleSellToVaultClicked);
+	if (Btn_DepositHalfToVault) Btn_DepositHalfToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositHalfClicked);
+	if (Btn_DepositAllToVault) Btn_DepositAllToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositAllClicked);
+	if (Btn_Close) Btn_Close->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
 
 	RefreshTradeDisplay();
 }
 
 void UWBP_NightBoatTradeBase::NativeDestruct()
 {
-	if (Btn_DepositHalfToVault)
-	{
-		Btn_DepositHalfToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositHalfClicked);
-	}
-	if (Btn_DepositAllToVault)
-	{
-		Btn_DepositAllToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositAllClicked);
-	}
-	if (Btn_Close)
-	{
-		Btn_Close->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
-	}
+	if (Btn_Markup0) Btn_Markup0->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleMarkup0Clicked);
+	if (Btn_Markup15) Btn_Markup15->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleMarkup15Clicked);
+	if (Btn_Markup30) Btn_Markup30->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleMarkup30Clicked);
+	if (Btn_SellToPersonal) Btn_SellToPersonal->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleSellToPersonalClicked);
+	if (Btn_SellToVault) Btn_SellToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleSellToVaultClicked);
+	if (Btn_DepositHalfToVault) Btn_DepositHalfToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositHalfClicked);
+	if (Btn_DepositAllToVault) Btn_DepositAllToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositAllClicked);
+	if (Btn_Close) Btn_Close->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
 
 	Super::NativeDestruct();
 }
@@ -92,6 +122,18 @@ void UWBP_NightBoatTradeBase::InitWithBoat(AActor* PirateBoatActor, int32 InBase
 {
 	ActiveBoatActor = PirateBoatActor;
 	BaseOfferAmount = InBaseOffer;
+	RefreshTradeDisplay();
+}
+
+void UWBP_NightBoatTradeBase::SellStash(bool bSendToSharedVault)
+{
+	if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
+	{
+		if (APirateBoatBase* Boat = Cast<APirateBoatBase>(ActiveBoatActor.Get()))
+		{
+			PC->Server_SellToNightBoat(Boat, bSendToSharedVault, SelectedMarkupPercent);
+		}
+	}
 	RefreshTradeDisplay();
 }
 
@@ -131,6 +173,21 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 		{
 			Txt_BoatName->SetText(FText::FromString(FString::Printf(TEXT("Gece Teknesi (Temel Teklif: $%d)"), BaseOfferAmount)));
 		}
+	}
+
+	if (Bar_Patience)
+	{
+		float PatiencePct = 1.f;
+		if (APirateBoatBase* Boat = Cast<APirateBoatBase>(ActiveBoatActor.Get()))
+		{
+			PatiencePct = Boat->MaxPatience > 0.f ? (Boat->CurrentPatience / Boat->MaxPatience) : 0.f;
+		}
+		Bar_Patience->SetPercent(FMath::Clamp(PatiencePct, 0.f, 1.f));
+	}
+
+	if (Txt_MarkupInfo)
+	{
+		Txt_MarkupInfo->SetText(FText::FromString(FString::Printf(TEXT("Pazarlik Zammi: +%%%d"), FMath::RoundToInt(SelectedMarkupPercent))));
 	}
 
 	if (Txt_SharedVault)
@@ -196,6 +253,18 @@ void UWBP_NightBoatTradeBase::CloseTradeUI()
 	RemoveFromParent();
 }
 
+void UWBP_NightBoatTradeBase::SetMarkup(float NewMarkup)
+{
+	SelectedMarkupPercent = NewMarkup;
+	RefreshTradeDisplay();
+}
+
+void UWBP_NightBoatTradeBase::HandleMarkup0Clicked() { SetMarkup(0.f); }
+void UWBP_NightBoatTradeBase::HandleMarkup15Clicked() { SetMarkup(15.f); }
+void UWBP_NightBoatTradeBase::HandleMarkup30Clicked() { SetMarkup(30.f); }
+void UWBP_NightBoatTradeBase::HandleSellToPersonalClicked() { SellStash(false); }
+void UWBP_NightBoatTradeBase::HandleSellToVaultClicked() { SellStash(true); }
+
 void UWBP_NightBoatTradeBase::HandleDepositHalfClicked()
 {
 	if (APlayerController* PC = GetOwningPlayer())
@@ -204,8 +273,7 @@ void UWBP_NightBoatTradeBase::HandleDepositHalfClicked()
 		{
 			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 			{
-				const int32 HalfAmount = Stash->PersonalBlackMarketCoins / 2;
-				DepositToSharedVault(HalfAmount);
+				DepositToSharedVault(Stash->PersonalBlackMarketCoins / 2);
 			}
 		}
 	}

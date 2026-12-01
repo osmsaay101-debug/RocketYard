@@ -24,6 +24,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
 	TWeakObjectPtr<ARocketSiteBase> CachedRocketSite;
 
+	UPROPERTY(BlueprintReadWrite, Category = "RocketYard|Escape")
+	FName ActivePartId = FName(TEXT("RocketFrame"));
+
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
 	int32 TotalAssemblySteps = 5;
 
@@ -35,6 +38,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void PerformAssemblyStep();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
+	void InstallExtraSeat();
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void CloseAssemblyUI();
@@ -62,10 +68,16 @@ protected:
 	TObjectPtr<UButton> Btn_BoltStep;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_InstallExtraSeat;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Close;
 
 	UFUNCTION()
 	void HandleBoltStepClicked();
+
+	UFUNCTION()
+	void HandleInstallExtraSeatClicked();
 
 	UFUNCTION()
 	void HandleCloseClicked();

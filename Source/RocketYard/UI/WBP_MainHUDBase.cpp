@@ -2,10 +2,12 @@
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/GS_IslandState.h"
+#include "Core/InteractableInterface.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/CH_Prisoner.h"
@@ -73,6 +75,18 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Txt_StatusToast, 3.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Bar_Suspicion, 3.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Bar_Oxygen, 3.f);
+
+	// Orta-alt etkilesim istemi ([E] ...)
+	Txt_InteractPrompt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_InteractPrompt"), TEXT(""), 18, FLinearColor::White);
+	Txt_InteractPrompt->SetJustification(ETextJustify::Center);
+	Txt_InteractPrompt->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* PromptSlot = Canvas->AddChildToCanvas(Txt_InteractPrompt))
+	{
+		PromptSlot->SetAnchors(FAnchors(0.5f, 0.65f, 0.5f, 0.65f));
+		PromptSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		PromptSlot->SetPosition(FVector2D(0.f, 0.f));
+		PromptSlot->SetSize(FVector2D(460.f, 40.f));
+	}
 }
 
 void UWBP_MainHUDBase::NativeConstruct()
@@ -136,6 +150,39 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
+		if (Txt_InteractPrompt)
+		{
+			bool bShowPrompt = false;
+			if (UWorld* World = GetWorld())
+			{
+				FVector CamLoc = FVector::ZeroVector;
+				FRotator CamRot = FRotator::ZeroRotator;
+				PC->GetPlayerViewPoint(CamLoc, CamRot);
+				const FVector TraceEnd = CamLoc + (CamRot.Vector() * 260.f);
+
+				FHitResult Hit;
+				FCollisionQueryParams Params(SCENE_QUERY_STAT(HUDInteractTrace), false);
+				if (APawn* MyPawn = PC->GetPawn())
+				{
+					Params.AddIgnoredActor(MyPawn);
+				}
+
+				if (World->LineTraceSingleByChannel(Hit, CamLoc, TraceEnd, ECC_Visibility, Params))
+				{
+					if (AActor* HitActor = Hit.GetActor())
+					{
+						if (HitActor->GetClass()->ImplementsInterface(UInteractableInterface::StaticClass()))
+						{
+							const FText PromptText = IInteractableInterface::Execute_GetInteractPrompt(HitActor);
+							Txt_InteractPrompt->SetText(PromptText);
+							bShowPrompt = !PromptText.IsEmpty();
+						}
+					}
+				}
+			}
+			Txt_InteractPrompt->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
+
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
 		{
 			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())

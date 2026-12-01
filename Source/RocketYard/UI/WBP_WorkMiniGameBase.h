@@ -5,6 +5,7 @@
 #include "Core/RocketYardTypes.h"
 #include "WBP_WorkMiniGameBase.generated.h"
 
+class AWorkNodeBase;
 class UButton;
 class UProgressBar;
 class UTextBlock;
@@ -19,6 +20,9 @@ class ROCKETYARD_API UWBP_WorkMiniGameBase : public UUserWidget
 public:
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|WorkNode")
 	FOnWorkMiniGameFinished OnMiniGameFinished;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|WorkNode")
+	TWeakObjectPtr<AWorkNodeBase> ActiveWorkNode;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|WorkNode")
 	EWorkJobType CurrentJobType = EWorkJobType::Fishing;
@@ -43,6 +47,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|WorkNode")
 	void StartWorkMiniGame(EWorkJobType InJobType, int32 InRequiredHits = 3, float InSpeed = 1.1f);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|WorkNode")
+	void StartWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 InRequiredHits = 3, float InSpeed = 1.1f);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|WorkNode")
 	void TriggerHit();

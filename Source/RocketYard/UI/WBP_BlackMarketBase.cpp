@@ -1,15 +1,25 @@
 #include "UI/WBP_BlackMarketBase.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "AI_And_Events/BlackMarketShipBase.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/GS_IslandState.h"
+#include "Core/PC_PrisonerController.h"
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+
+void UBlackMarketBuyHandler::HandleClick()
+{
+	if (UWBP_BlackMarketBase* Widget = OwnerWidget.Get())
+	{
+		Widget->PurchaseItem(ItemId, bUseSharedVault);
+	}
+}
 
 TSharedRef<SWidget> UWBP_BlackMarketBase::RebuildWidget()
 {
@@ -22,23 +32,26 @@ TSharedRef<SWidget> UWBP_BlackMarketBase::RebuildWidget()
 
 void UWBP_BlackMarketBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(560.f, 420.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(580.f, 520.f));
 	if (!Box)
 	{
 		return;
 	}
 
 	Txt_MarketHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_MarketHeader"), TEXT("Su Alti Gizli Kara Borsa"), 22, FLinearColor(0.8f, 0.4f, 1.f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_MarketHeader, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_MarketHeader, 4.f);
 
 	Txt_Balances = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Balances"), TEXT("Ortak Kasa: $0 | Cep: $0"), 16, FLinearColor(0.4f, 1.f, 0.6f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_Balances, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_Balances, 4.f);
 
-	Txt_CatalogSummary = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_CatalogSummary"), TEXT("Katalog yukleniyor..."), 15);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_CatalogSummary, 8.f);
+	Txt_CatalogSummary = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_CatalogSummary"), TEXT("Satin almak icin urune tikla:"), 14);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_CatalogSummary, 4.f);
+
+	Box_ItemButtons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Box_ItemButtons"));
+	FRocketYardUIBuilder::AddToVBox(Box, Box_ItemButtons, 6.f);
 
 	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), FLinearColor(0.55f, 0.22f, 0.22f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 8.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 6.f);
 }
 
 void UWBP_BlackMarketBase::NativeConstruct()
@@ -59,6 +72,7 @@ void UWBP_BlackMarketBase::NativeDestruct()
 	{
 		Btn_Close->OnClicked.RemoveDynamic(this, &UWBP_BlackMarketBase::HandleCloseClicked);
 	}
+	BuyHandlers.Empty();
 
 	Super::NativeDestruct();
 }
@@ -66,6 +80,18 @@ void UWBP_BlackMarketBase::NativeDestruct()
 void UWBP_BlackMarketBase::InitWithMarketShip(AActor* InMarketShipActor)
 {
 	MarketShipActor = InMarketShipActor;
+	RefreshMarketDisplay();
+}
+
+void UWBP_BlackMarketBase::PurchaseItem(FName ItemId, bool bUseSharedVault)
+{
+	if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
+	{
+		if (ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get()))
+		{
+			PC->Server_BuyBlackMarketItem(Ship, ItemId, bUseSharedVault);
+		}
+	}
 	RefreshMarketDisplay();
 }
 
@@ -135,16 +161,40 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 	}
 
 	const TArray<FBlackMarketItemRow> Items = GetAvailableItems();
-	if (Txt_CatalogSummary)
+
+	if (Box_ItemButtons && WidgetTree)
 	{
-		TArray<FString> Lines;
+		Box_ItemButtons->ClearChildren();
+		BuyHandlers.Empty();
+
+		int32 Index = 0;
 		for (const FBlackMarketItemRow& Item : Items)
 		{
 			const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
 			const FString PayType = Item.bRequiresSharedVault ? TEXT("Ortak Kasa") : TEXT("Cep");
-			Lines.Add(FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType));
+			const FString BtnLabel = FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType);
+			const FName BtnName(*FString::Printf(TEXT("Btn_Buy_%d_%s"), Index++, *Item.ItemId.ToString()));
+			const FLinearColor BtnColor = Item.bRequiresSharedVault
+				? FLinearColor(0.18f, 0.45f, 0.78f, 1.f)
+				: FLinearColor(0.55f, 0.30f, 0.75f, 1.f);
+
+			UButton* ItemBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, BtnLabel, BtnColor);
+			FRocketYardUIBuilder::AddToVBox(Box_ItemButtons, ItemBtn, 3.f);
+
+			UBlackMarketBuyHandler* Handler = NewObject<UBlackMarketBuyHandler>(this);
+			Handler->ItemId = Item.ItemId;
+			Handler->bUseSharedVault = Item.bRequiresSharedVault;
+			Handler->OwnerWidget = this;
+			BuyHandlers.Add(Handler);
+			ItemBtn->OnClicked.AddDynamic(Handler, &UBlackMarketBuyHandler::HandleClick);
 		}
-		Txt_CatalogSummary->SetText(FText::FromString(Lines.Num() > 0 ? FString::Join(Lines, TEXT("\n")) : TEXT("DT_BlackMarket bagli degil.")));
+	}
+
+	if (Txt_CatalogSummary)
+	{
+		Txt_CatalogSummary->SetText(Items.Num() > 0
+			? FText::FromString(TEXT("Satin almak icin asagidaki urunlere tikla:"))
+			: FText::FromString(TEXT("DT_BlackMarket bagli degil.")));
 	}
 
 	BP_OnCatalogLoaded(Items);

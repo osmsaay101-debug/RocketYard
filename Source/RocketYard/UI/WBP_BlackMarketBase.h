@@ -8,6 +8,22 @@
 class UButton;
 class UDataTable;
 class UTextBlock;
+class UVerticalBox;
+class UWBP_BlackMarketBase;
+
+UCLASS()
+class ROCKETYARD_API UBlackMarketBuyHandler : public UObject
+{
+	GENERATED_BODY()
+
+public:
+	FName ItemId = NAME_None;
+	bool bUseSharedVault = false;
+	TWeakObjectPtr<UWBP_BlackMarketBase> OwnerWidget;
+
+	UFUNCTION()
+	void HandleClick();
+};
 
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_BlackMarketBase : public UUserWidget
@@ -23,6 +39,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
 	void InitWithMarketShip(AActor* InMarketShipActor);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
+	void PurchaseItem(FName ItemId, bool bUseSharedVault);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
 	TArray<FBlackMarketItemRow> GetAvailableItems() const;
@@ -48,7 +67,13 @@ protected:
 	TObjectPtr<UTextBlock> Txt_Balances;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UVerticalBox> Box_ItemButtons;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Close;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBlackMarketBuyHandler>> BuyHandlers;
 
 	UFUNCTION()
 	void HandleCloseClicked();

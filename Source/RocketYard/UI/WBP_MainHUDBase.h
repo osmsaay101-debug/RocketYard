@@ -52,6 +52,9 @@ protected:
 	TObjectPtr<UTextBlock> Txt_StatusToast;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_InteractPrompt;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Suspicion;
 
 	UPROPERTY(meta = (BindWidgetOptional))
