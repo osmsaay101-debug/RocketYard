@@ -17,6 +17,9 @@ public:
 	void Client_OpenContrabandChoiceUI(const FInventoryItemData& FoundItem);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
+	void Client_OpenDetectorMiniGame();
+
+	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenPirateHaggleUI(AActor* PirateBoatActor, int32 BaseOffer);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
@@ -28,11 +31,17 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SubmitContrabandChoice(const FInventoryItemData& Item, bool bHandOverToGuard);
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Security")
+	void Server_ReportDetectorResult(bool bHitGreenSpot);
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnOpenContrabandChoiceUI(const FInventoryItemData& FoundItem);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
+	void BP_OnOpenDetectorMiniGame();
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnOpenPirateHaggleUI(AActor* PirateBoatActor, int32 BaseOffer);

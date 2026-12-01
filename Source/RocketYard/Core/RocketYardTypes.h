@@ -1,15 +1,15 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Engine/DataTable.h"
 #include "RocketYardTypes.generated.h"
 
 UENUM(BlueprintType)
 enum class EDayPhase : uint8
 {
-	Day				UMETA(DisplayName = "1. Gündüz (Zorunlu Çalışma)"),
-	EveningRollCall	UMETA(DisplayName = "2. Akşamüstü (Sayım & Arama)"),
-	Night			UMETA(DisplayName = "3. Gece (Korsan & Borsa)"),
-	LateNight		UMETA(DisplayName = "4. Gece Geç (Hangar & Kaos)")
+	Day					UMETA(DisplayName = "1. Gündüz (12 dk - Zorunlu Çalışma)"),
+	EveningBridgeCheck	UMETA(DisplayName = "2. Akşam Geçişi (Köprü & Dedektör)"),
+	Night				UMETA(DisplayName = "3. Gece (8 dk - Tekneler & Kara Borsa)")
 };
 
 UENUM(BlueprintType)
@@ -17,7 +17,7 @@ enum class EWorkJobType : uint8
 {
 	Fishing		UMETA(DisplayName = "Balıkçılık"),
 	Mining		UMETA(DisplayName = "Madencilik"),
-	Woodcutting	UMETA(DisplayName = "Ormancılık"),
+	Woodcutting	UMETA(DisplayName = "Odunculuk"),
 	Farming		UMETA(DisplayName = "Tarım")
 };
 
@@ -64,4 +64,94 @@ struct ROCKETYARD_API FInventoryItemData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	int32 Quantity = 1;
+};
+
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FResourceQuotaEntry
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Quota")
+	FName ResourceId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Quota")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Quota")
+	int32 CurrentAmount = 0;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Quota")
+	int32 TargetAmount = 20;
+};
+
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FDailyQuotaRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName ResourceId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 BaseTargetAmount = 20;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 PerDayIncrease = 5;
+};
+
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FNightBoatRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName BoatId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FText BoatDisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	TMap<FName, int32> ItemBuyPrices;
+};
+
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FBlackMarketItemRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName ItemId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	EItemCategory Category = EItemCategory::RocketPart;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 CoinPrice = 100;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	bool bRequiresSharedVault = false;
+};
+
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName PartId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	ERocketStage UnlocksStage = ERocketStage::Stage1_FrameAndRamp;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 CoinCost = 200;
 };

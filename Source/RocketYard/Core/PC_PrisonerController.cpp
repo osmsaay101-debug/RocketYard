@@ -9,6 +9,11 @@ void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(const 
 	BP_OnOpenContrabandChoiceUI(FoundItem);
 }
 
+void APC_PrisonerController::Client_OpenDetectorMiniGame_Implementation()
+{
+	BP_OnOpenDetectorMiniGame();
+}
+
 void APC_PrisonerController::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
 {
 	BP_OnOpenPirateHaggleUI(PirateBoatActor, BaseOffer);
@@ -34,17 +39,46 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(const 
 
 	if (bHandOverToGuard)
 	{
+		Prisoner->GetStashComponent()->ReduceSuspicion(20.f);
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{
-			GM->AddDailyQuotaProgress(FMath::Max(1, Item.QuotaValue));
+			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
 		}
-		Client_ShowStatusMessage(FText::FromString(TEXT("Buluntu gardiyana teslim edildi (+Kota).")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Değerli eşya gardiyana teslim edildi (-Şüphe, +Kota).")));
 	}
 	else
 	{
 		Prisoner->GetStashComponent()->AddContrabandItem(Item);
 		Prisoner->GetStashComponent()->AddSuspicion(10.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kaçak mal gizli zulaya eklendi!")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Eşya çalındı ve gizli zulaya eklendi!")));
+	}
+}
+
+void APC_PrisonerController::Server_ReportDetectorResult_Implementation(bool bHitGreenSpot)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (!Prisoner || !Prisoner->GetStashComponent())
+	{
+		return;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	if (bHitGreenSpot)
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Dedektörden fark edilmeden geçtin!")));
+	}
+	else
+	{
+		const int32 Confiscated = Stash->ConfiscateContraband();
+		Stash->AddSuspicion(25.f);
+		if (Confiscated > 0)
+		{
+			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör öttü! Kaçak mallarına el konuldu!")));
+		}
+		else
+		{
+			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör uyarısı! Şüphen arttı.")));
+		}
 	}
 }
 
