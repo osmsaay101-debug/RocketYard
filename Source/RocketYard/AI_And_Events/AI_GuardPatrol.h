@@ -14,6 +14,7 @@ class ROCKETYARD_API AAI_GuardPatrol : public ACharacter
 public:
 	AAI_GuardPatrol();
 
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Guard")
@@ -25,6 +26,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float SightDistance = 1200.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	TArray<FVector> PatrolWaypoints;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float PatrolMoveSpeed = 250.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float NightSpotSuspicionPerSecond = 15.f;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	bool CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const;
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	bool PerformInspectionOnPrisoner(ACH_Prisoner* TargetPrisoner);
+
+private:
+	int32 CurrentWaypointIndex = 0;
 };

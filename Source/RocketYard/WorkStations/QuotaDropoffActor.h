@@ -1,0 +1,24 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Core/InteractableInterface.h"
+#include "QuotaDropoffActor.generated.h"
+
+class UStaticMeshComponent;
+
+UCLASS(Blueprintable)
+class ROCKETYARD_API AQuotaDropoffActor : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	AQuotaDropoffActor();
+
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> DropoffMesh;
+};

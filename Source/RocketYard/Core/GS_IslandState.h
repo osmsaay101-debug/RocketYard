@@ -7,6 +7,8 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIslandPhaseChanged, EDayPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDailyQuotaUpdated, int32, CurrentQuota, int32, TargetQuota);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDailyQuotasUpdated, const TArray<FResourceQuotaEntry>&, Quotas);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnNightBoatChanged, FName, BoatId, const FText&, BoatDisplayName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSharedVaultUpdated, int32, NewVaultCoins);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRocketProgressUpdated, ERocketStage, NewStage, float, NewPercent);
 
@@ -27,13 +29,22 @@ public:
 	EDayPhase CurrentPhase = EDayPhase::Day;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
-	float PhaseTimeRemaining = 300.f;
+	float PhaseTimeRemaining = 720.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_DailyQuota, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 DailyQuotaCurrent = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_DailyQuota, BlueprintReadOnly, Category = "RocketYard|State")
-	int32 DailyQuotaTarget = 30;
+	int32 DailyQuotaTarget = 100;
+
+	UPROPERTY(ReplicatedUsing = OnRep_DailyQuotas, BlueprintReadOnly, Category = "RocketYard|State")
+	TArray<FResourceQuotaEntry> DailyQuotas;
+
+	UPROPERTY(ReplicatedUsing = OnRep_ActiveNightBoat, BlueprintReadOnly, Category = "RocketYard|State")
+	FName ActiveNightBoatId = NAME_None;
+
+	UPROPERTY(ReplicatedUsing = OnRep_ActiveNightBoat, BlueprintReadOnly, Category = "RocketYard|State")
+	FText ActiveNightBoatName;
 
 	UPROPERTY(ReplicatedUsing = OnRep_SharedVaultCoins, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 SharedVaultCoins = 0;
@@ -57,6 +68,12 @@ public:
 	FOnDailyQuotaUpdated OnQuotaUpdated;
 
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
+	FOnDailyQuotasUpdated OnDailyQuotasUpdated;
+
+	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
+	FOnNightBoatChanged OnNightBoatChanged;
+
+	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
 	FOnSharedVaultUpdated OnVaultUpdated;
 
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
@@ -68,6 +85,12 @@ protected:
 
 	UFUNCTION()
 	void OnRep_DailyQuota();
+
+	UFUNCTION()
+	void OnRep_DailyQuotas();
+
+	UFUNCTION()
+	void OnRep_ActiveNightBoat();
 
 	UFUNCTION()
 	void OnRep_SharedVaultCoins();

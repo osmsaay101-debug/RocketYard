@@ -2,11 +2,20 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/WorkNodeBase.h"
+#include "AI_And_Events/PirateBoatBase.h"
+#include "AI_And_Events/BlackMarketShipBase.h"
+#include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerState.h"
 
 void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
 {
 	BP_OnOpenContrabandChoiceUI(FoundItem);
+}
+
+void APC_PrisonerController::Client_OpenDetectorMiniGame_Implementation()
+{
+	BP_OnOpenDetectorMiniGame();
 }
 
 void APC_PrisonerController::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
@@ -24,6 +33,11 @@ void APC_PrisonerController::Client_ShowStatusMessage_Implementation(const FText
 	BP_OnShowStatusMessage(Message);
 }
 
+void APC_PrisonerController::Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason)
+{
+	BP_OnMatchEnded(bEscaped, Reason);
+}
+
 void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(const FInventoryItemData& Item, bool bHandOverToGuard)
 {
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
@@ -34,17 +48,135 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(const 
 
 	if (bHandOverToGuard)
 	{
+		Prisoner->GetStashComponent()->ReduceSuspicion(20.f);
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{
-			GM->AddDailyQuotaProgress(FMath::Max(1, Item.QuotaValue));
+			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
 		}
-		Client_ShowStatusMessage(FText::FromString(TEXT("Buluntu gardiyana teslim edildi (+Kota).")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Değerli eşya gardiyana teslim edildi (-Şüphe, +Kota).")));
 	}
 	else
 	{
 		Prisoner->GetStashComponent()->AddContrabandItem(Item);
 		Prisoner->GetStashComponent()->AddSuspicion(10.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kaçak mal gizli zulaya eklendi!")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Eşya çalındı ve gizli zulaya eklendi!")));
+	}
+}
+
+void APC_PrisonerController::Server_ReportDetectorResult_Implementation(bool bHitGreenSpot)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (!Prisoner || !Prisoner->GetStashComponent())
+	{
+		return;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	if (bHitGreenSpot)
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Dedektörden fark edilmeden geçtin!")));
+	}
+	else
+	{
+		const int32 Confiscated = Stash->ConfiscateContraband();
+		Stash->AddSuspicion(25.f);
+		if (Confiscated > 0)
+		{
+			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör öttü! Kaçak mallarına el konuldu!")));
+		}
+		else
+		{
+			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör uyarısı! Şüphen arttı.")));
+		}
+	}
+}
+
+void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBase* WorkNode, bool bIsCoopAssisted)
+{
+	APawn* MyPawn = GetPawn();
+	if (!WorkNode || !MyPawn)
+	{
+		return;
+	}
+
+	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) <= 400.f)
+	{
+		WorkNode->CompleteWorkMiniGame(this, bIsCoopAssisted);
+	}
+}
+
+void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent)
+{
+	APawn* MyPawn = GetPawn();
+	if (!BoatActor || !MyPawn || !BoatActor->bIsPresent)
+	{
+		return;
+	}
+
+	if (FVector::Dist(MyPawn->GetActorLocation(), BoatActor->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	int32 FinalPrice = 0;
+	if (BoatActor->SellStashToBoat(this, bSendToSharedVault, RequestedMarkupPercent, FinalPrice))
+	{
+		const FString TargetDest = bSendToSharedVault ? TEXT("Ortak Kasaya") : TEXT("Kişisel Cebine");
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Satış tamamlandı: $%d %s eklendi!"), FinalPrice, *TargetDest)));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan teklifi reddetti veya satılacak kaçak mal yok!")));
+	}
+}
+
+void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault)
+{
+	APawn* MyPawn = GetPawn();
+	if (!MarketShip || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), MarketShip->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	if (MarketShip->PurchaseFromBlackMarket(this, ItemId, bUseSharedVault))
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa'dan ürün satın alındı!")));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Satın alma başarısız (yetersiz bakiye veya gemi yok).")));
+	}
+}
+
+void APC_PrisonerController::Server_CompleteRocketAssembly_Implementation(ARocketSiteBase* RocketSite, FName PartId)
+{
+	APawn* MyPawn = GetPawn();
+	if (!RocketSite || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), RocketSite->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	if (RocketSite->CompleteAssemblyStep(this, PartId))
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Roket parçası monte edildi!")));
+	}
+}
+
+void APC_PrisonerController::Server_InstallRocketSeat_Implementation(ARocketSiteBase* RocketSite)
+{
+	APawn* MyPawn = GetPawn();
+	if (!RocketSite || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), RocketSite->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	if (RocketSite->InstallExtraSeat(this))
+	{
+		Client_ShowStatusMessage(FText::Format(FText::FromString(TEXT("Roket koltuk kapasitesi artırıldı: {0} koltuk.")), FText::AsNumber(RocketSite->MaxSeatCapacity)));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Koltuk eklenemedi (maksimum 10 veya yetersiz bakiye).")));
 	}
 }
 

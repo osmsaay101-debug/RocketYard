@@ -5,6 +5,8 @@
 #include "Core/RocketYardTypes.h"
 #include "COMP_PrisonerStash.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnOxygenDepleted);
+
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerStash : public UActorComponent
 {
@@ -33,6 +35,24 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	float CurrentOxygen = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	float MaxOxygen = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	float OxygenDrainRate = 12.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	float OxygenRecoverRate = 25.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	bool bIsUnderwater = false;
+
+	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
+	FOnOxygenDepleted OnOxygenDepleted;
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
 	void AddLegalItem(const FInventoryItemData& NewItem);
 
@@ -41,6 +61,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void AddSuspicion(float Amount);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	void ReduceSuspicion(float Amount);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void ResetSuspicion();
@@ -56,6 +79,15 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	bool SpendPersonalCoins(int32 Amount);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
+	int32 DropPersonalCash(float DropPercent, const FVector& SpawnLocation);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Underwater")
+	void SetUnderwater(bool bNewUnderwater);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Underwater")
+	void TickOxygen(float DeltaTime);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Economy")
 	void Server_DepositToSharedVault(int32 Amount);

@@ -15,6 +15,9 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, PhaseTimeRemaining);
 	DOREPLIFETIME(AGS_IslandState, DailyQuotaCurrent);
 	DOREPLIFETIME(AGS_IslandState, DailyQuotaTarget);
+	DOREPLIFETIME(AGS_IslandState, DailyQuotas);
+	DOREPLIFETIME(AGS_IslandState, ActiveNightBoatId);
+	DOREPLIFETIME(AGS_IslandState, ActiveNightBoatName);
 	DOREPLIFETIME(AGS_IslandState, SharedVaultCoins);
 	DOREPLIFETIME(AGS_IslandState, RocketStage);
 	DOREPLIFETIME(AGS_IslandState, RocketProgressPercent);
@@ -30,6 +33,16 @@ void AGS_IslandState::OnRep_CurrentPhase()
 void AGS_IslandState::OnRep_DailyQuota()
 {
 	OnQuotaUpdated.Broadcast(DailyQuotaCurrent, DailyQuotaTarget);
+}
+
+void AGS_IslandState::OnRep_DailyQuotas()
+{
+	OnDailyQuotasUpdated.Broadcast(DailyQuotas);
+}
+
+void AGS_IslandState::OnRep_ActiveNightBoat()
+{
+	OnNightBoatChanged.Broadcast(ActiveNightBoatId, ActiveNightBoatName);
 }
 
 void AGS_IslandState::OnRep_SharedVaultCoins()

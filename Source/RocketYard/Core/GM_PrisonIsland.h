@@ -5,6 +5,8 @@
 #include "Core/RocketYardTypes.h"
 #include "GM_PrisonIsland.generated.h"
 
+class UDataTable;
+
 UCLASS()
 class ROCKETYARD_API AGM_PrisonIsland : public AGameModeBase
 {
@@ -17,19 +19,22 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float DayDuration = 300.f;
+	float DayDuration = 720.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float EveningDuration = 120.f;
+	float EveningBridgeDuration = 60.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float NightDuration = 180.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float LateNightDuration = 120.f;
+	float NightDuration = 480.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
 	float SuspicionInspectionThreshold = 50.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> DailyQuotasTable;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> NightBoatsTable;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void AdvancePhase();
@@ -38,10 +43,19 @@ public:
 	void StartNewDay();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
+	void InitializeDailyQuotas();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
+	void AddResourceToQuota(FName ResourceId, int32 Amount);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void AddDailyQuotaProgress(int32 Amount);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void ContributeToSharedVault(int32 Amount);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
+	void SelectNightBoat();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void TriggerEveningInspection();
