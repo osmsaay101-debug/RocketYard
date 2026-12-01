@@ -298,7 +298,7 @@ class ObjMesh:
                 nxt = (s + 1) % segs
                 self.add_quad(r0[s], r0[nxt], r1[nxt], r1[s])
 
-    def add_sdf_island_mesh(self, poly_world: list[tuple[float, float]], mode: str, grid_res: int = 72, uv_scale: float = 0.0005) -> None:
+    def add_sdf_island_mesh(self, poly_world: list[tuple[float, float]], mode: str, mine_pos: tuple[float, float] | None = None, grid_res: int = 72, uv_scale: float = 0.0005) -> None:
         xs = [p[0] for p in poly_world]
         ys = [p[1] for p in poly_world]
         pad = 2600.0
@@ -306,14 +306,12 @@ class ObjMesh:
         min_y, max_y = min(ys) - pad, max(ys) + pad
 
         idx_grid = [[-1] * (grid_res + 1) for _ in range(grid_res + 1)]
-        sdf_grid = [[0.0] * (grid_res + 1) for _ in range(grid_res + 1)]
 
         for gy in range(grid_res + 1):
             wy = min_y + (max_y - min_y) * (gy / float(grid_res))
             for gx in range(grid_res + 1):
                 wx = min_x + (max_x - min_x) * (gx / float(grid_res))
                 d = signed_dist_poly(wx, wy, poly_world)
-                sdf_grid[gy][gx] = d
 
                 if mode == "beach":
                     if d < -2100.0:
@@ -328,6 +326,13 @@ class ObjMesh:
                     smooth_t = t * t * (3.0 - 2.0 * t)
                     hills = 38.0 * math.sin(wx * 0.0007) * math.cos(wy * 0.0007) + 18.0 * math.sin(wx * 0.0016 - wy * 0.0013)
                     z = 115.0 + smooth_t * (250.0 + hills * smooth_t)
+
+                if mine_pos is not None:
+                    md = math.hypot(wx - mine_pos[0], wy - mine_pos[1])
+                    if md < 1150.0:
+                        mt = 1.0 - (md / 1150.0)
+                        pit = mt * mt * (3.0 - 2.0 * mt)
+                        z -= pit * 460.0
 
                 idx_grid[gy][gx] = self.add_vert(wx, wy, z, uv_scale)
 
@@ -395,15 +400,17 @@ def build_all_assets(out_dir: str, layout_path: str) -> list[str]:
     dorm_poly = [to_world(x, y) for x, y in layout["dorm"]]
     generated = []
 
-    # 1. Smooth 72x72 SDF-Sculpted Main & Dorm Islands
-    for name, poly, mode in [
-        ("SM_MainIsland_Beach", main_poly, "beach"),
-        ("SM_MainIsland_Grass", main_poly, "grass"),
-        ("SM_DormIsland_Beach", dorm_poly, "beach"),
-        ("SM_DormIsland_Grass", dorm_poly, "grass"),
+    mine_world = to_world(*layout["pins"]["mine"])
+
+    # 1. Smooth 72x72 SDF-Sculpted Main & Dorm Islands (with carved mine pit on Main)
+    for name, poly, mode, mp in [
+        ("SM_MainIsland_Beach", main_poly, "beach", mine_world),
+        ("SM_MainIsland_Grass", main_poly, "grass", mine_world),
+        ("SM_DormIsland_Beach", dorm_poly, "beach", None),
+        ("SM_DormIsland_Grass", dorm_poly, "grass", None),
     ]:
         m = ObjMesh(name)
-        m.add_sdf_island_mesh(poly, mode=mode, grid_res=72)
+        m.add_sdf_island_mesh(poly, mode=mode, mine_pos=mp, grid_res=72)
         generated.append(m.save(out_dir))
 
     # 2. Wooden Bridge
