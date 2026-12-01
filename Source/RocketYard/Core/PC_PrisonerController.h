@@ -7,6 +7,7 @@
 
 class APlayerState;
 class AWorkNodeBase;
+class APirateBoatBase;
 
 UCLASS()
 class ROCKETYARD_API APC_PrisonerController : public APlayerController
@@ -37,6 +38,9 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_CompleteWorkNode(AWorkNodeBase* WorkNode, bool bIsCoopAssisted);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
+	void Server_SellToNightBoat(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);

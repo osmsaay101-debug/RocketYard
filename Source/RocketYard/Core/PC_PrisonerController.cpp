@@ -3,6 +3,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/WorkNodeBase.h"
+#include "AI_And_Events/PirateBoatBase.h"
 #include "GameFramework/PlayerState.h"
 
 void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
@@ -94,6 +95,31 @@ void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBas
 	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) <= 400.f)
 	{
 		WorkNode->CompleteWorkMiniGame(this, bIsCoopAssisted);
+	}
+}
+
+void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent)
+{
+	APawn* MyPawn = GetPawn();
+	if (!BoatActor || !MyPawn || !BoatActor->bIsPresent)
+	{
+		return;
+	}
+
+	if (FVector::Dist(MyPawn->GetActorLocation(), BoatActor->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	int32 FinalPrice = 0;
+	if (BoatActor->SellStashToBoat(this, bSendToSharedVault, RequestedMarkupPercent, FinalPrice))
+	{
+		const FString TargetDest = bSendToSharedVault ? TEXT("Ortak Kasaya") : TEXT("Kişisel Cebine");
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Satış tamamlandı: $%d %s eklendi!"), FinalPrice, *TargetDest)));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan teklifi reddetti veya satılacak kaçak mal yok!")));
 	}
 }
 
