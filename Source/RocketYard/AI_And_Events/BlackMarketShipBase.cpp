@@ -1,7 +1,9 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/GS_IslandState.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Engine/DataTable.h"
 #include "Net/UnrealNetwork.h"
 
 ABlackMarketShipBase::ABlackMarketShipBase()
@@ -35,7 +37,7 @@ FText ABlackMarketShipBase::GetInteractPrompt_Implementation() const
 	return FText::FromString(TEXT("[E] Gemi Altı Kara Borsa"));
 }
 
-bool ABlackMarketShipBase::ProcessPurchase(APC_PrisonerController* Buyer, FName ItemId)
+bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault)
 {
 	if (!HasAuthority() || !bIsDocked || !Buyer)
 	{
@@ -48,27 +50,77 @@ bool ABlackMarketShipBase::ProcessPurchase(APC_PrisonerController* Buyer, FName 
 		return false;
 	}
 
-	for (const FInventoryItemData& Item : MarketCatalog)
-	{
-		if (Item.ItemId == ItemId)
-		{
-			UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-			if (!Stash->SpendPersonalCoins(Item.BaseValue))
-			{
-				return false;
-			}
+	FInventoryItemData FoundItem;
+	bool bFound = false;
+	bool bMustUseSharedVault = bUseSharedVault;
 
-			if (Item.ItemId == FName(TEXT("XRayProofBag")))
+	if (BlackMarketTable)
+	{
+		TArray<FBlackMarketItemRow*> Rows;
+		BlackMarketTable->GetAllRows<FBlackMarketItemRow>(TEXT("PurchaseFromBlackMarket"), Rows);
+		for (const FBlackMarketItemRow* Row : Rows)
+		{
+			if (Row && Row->ItemId == ItemId)
 			{
-				Stash->bHasXRayProofBag = true;
+				FoundItem.ItemId = Row->ItemId;
+				FoundItem.DisplayName = Row->DisplayName;
+				FoundItem.Category = Row->Category;
+				FoundItem.BaseValue = Row->CoinPrice;
+				FoundItem.Quantity = 1;
+				bMustUseSharedVault = bUseSharedVault || Row->bRequiresSharedVault;
+				bFound = true;
+				break;
 			}
-			else
-			{
-				Stash->AddContrabandItem(Item);
-			}
-			return true;
 		}
 	}
 
-	return false;
+	if (!bFound)
+	{
+		for (const FInventoryItemData& Item : MarketCatalog)
+		{
+			if (Item.ItemId == ItemId)
+			{
+				FoundItem = Item;
+				bFound = true;
+				break;
+			}
+		}
+	}
+
+	if (!bFound)
+	{
+		return false;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	if (bMustUseSharedVault)
+	{
+		AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
+		if (!IslandState || IslandState->SharedVaultCoins < FoundItem.BaseValue)
+		{
+			return false;
+		}
+		IslandState->SharedVaultCoins -= FoundItem.BaseValue;
+		IslandState->OnVaultUpdated.Broadcast(IslandState->SharedVaultCoins);
+	}
+	else if (!Stash->SpendPersonalCoins(FoundItem.BaseValue))
+	{
+		return false;
+	}
+
+	if (FoundItem.ItemId == FName(TEXT("XRayProofBag")))
+	{
+		Stash->bHasXRayProofBag = true;
+	}
+	else
+	{
+		Stash->AddContrabandItem(FoundItem);
+	}
+
+	return true;
+}
+
+bool ABlackMarketShipBase::ProcessPurchase(APC_PrisonerController* Buyer, FName ItemId)
+{
+	return PurchaseFromBlackMarket(Buyer, ItemId, false);
 }

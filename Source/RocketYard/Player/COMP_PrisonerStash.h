@@ -5,6 +5,8 @@
 #include "Core/RocketYardTypes.h"
 #include "COMP_PrisonerStash.generated.h"
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnOxygenDepleted);
+
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerStash : public UActorComponent
 {
@@ -47,6 +49,9 @@ public:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	bool bIsUnderwater = false;
+
+	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
+	FOnOxygenDepleted OnOxygenDepleted;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
 	void AddLegalItem(const FInventoryItemData& NewItem);

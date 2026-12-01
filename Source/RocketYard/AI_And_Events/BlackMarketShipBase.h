@@ -7,6 +7,7 @@
 #include "BlackMarketShipBase.generated.h"
 
 class APC_PrisonerController;
+class UDataTable;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API ABlackMarketShipBase : public AActor, public IInteractableInterface
@@ -23,6 +24,12 @@ public:
 
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
 	TArray<FInventoryItemData> MarketCatalog;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> BlackMarketTable;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
+	bool PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
 	bool ProcessPurchase(APC_PrisonerController* Buyer, FName ItemId);

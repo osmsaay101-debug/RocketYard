@@ -8,6 +8,8 @@
 class APlayerState;
 class AWorkNodeBase;
 class APirateBoatBase;
+class ABlackMarketShipBase;
+class ARocketSiteBase;
 
 UCLASS()
 class ROCKETYARD_API APC_PrisonerController : public APlayerController
@@ -30,6 +32,9 @@ public:
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_ShowStatusMessage(const FText& Message);
 
+	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
+	void Client_OnMatchEnded(bool bEscaped, const FText& Reason);
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SubmitContrabandChoice(const FInventoryItemData& Item, bool bHandOverToGuard);
 
@@ -41,6 +46,15 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
 	void Server_SellToNightBoat(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|BlackMarket")
+	void Server_BuyBlackMarketItem(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
+	void Server_CompleteRocketAssembly(ARocketSiteBase* RocketSite, FName PartId);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
+	void Server_InstallRocketSeat(ARocketSiteBase* RocketSite);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);
@@ -59,4 +73,7 @@ public:
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnShowStatusMessage(const FText& Message);
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|Escape")
+	void BP_OnMatchEnded(bool bEscaped, const FText& Reason);
 };

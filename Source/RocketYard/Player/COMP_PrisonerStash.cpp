@@ -162,7 +162,14 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 
 	if (bIsUnderwater)
 	{
-		CurrentOxygen = FMath::Max(0.f, CurrentOxygen - OxygenDrainRate * DeltaTime);
+		if (CurrentOxygen > 0.f)
+		{
+			CurrentOxygen = FMath::Max(0.f, CurrentOxygen - OxygenDrainRate * DeltaTime);
+			if (CurrentOxygen <= 0.f)
+			{
+				OnOxygenDepleted.Broadcast();
+			}
+		}
 	}
 	else
 	{

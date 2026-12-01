@@ -4,6 +4,8 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/WorkNodeBase.h"
 #include "AI_And_Events/PirateBoatBase.h"
+#include "AI_And_Events/BlackMarketShipBase.h"
+#include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerState.h"
 
 void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
@@ -29,6 +31,11 @@ void APC_PrisonerController::Client_OpenBlackMarketUI_Implementation(AActor* Mar
 void APC_PrisonerController::Client_ShowStatusMessage_Implementation(const FText& Message)
 {
 	BP_OnShowStatusMessage(Message);
+}
+
+void APC_PrisonerController::Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason)
+{
+	BP_OnMatchEnded(bEscaped, Reason);
 }
 
 void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(const FInventoryItemData& Item, bool bHandOverToGuard)
@@ -120,6 +127,56 @@ void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBa
 	else
 	{
 		Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan teklifi reddetti veya satılacak kaçak mal yok!")));
+	}
+}
+
+void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault)
+{
+	APawn* MyPawn = GetPawn();
+	if (!MarketShip || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), MarketShip->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	if (MarketShip->PurchaseFromBlackMarket(this, ItemId, bUseSharedVault))
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa'dan ürün satın alındı!")));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Satın alma başarısız (yetersiz bakiye veya gemi yok).")));
+	}
+}
+
+void APC_PrisonerController::Server_CompleteRocketAssembly_Implementation(ARocketSiteBase* RocketSite, FName PartId)
+{
+	APawn* MyPawn = GetPawn();
+	if (!RocketSite || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), RocketSite->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	if (RocketSite->CompleteAssemblyStep(this, PartId))
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Roket parçası monte edildi!")));
+	}
+}
+
+void APC_PrisonerController::Server_InstallRocketSeat_Implementation(ARocketSiteBase* RocketSite)
+{
+	APawn* MyPawn = GetPawn();
+	if (!RocketSite || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), RocketSite->GetActorLocation()) > 500.f)
+	{
+		return;
+	}
+
+	if (RocketSite->InstallExtraSeat(this))
+	{
+		Client_ShowStatusMessage(FText::Format(FText::FromString(TEXT("Roket koltuk kapasitesi artırıldı: {0} koltuk.")), FText::AsNumber(RocketSite->MaxSeatCapacity)));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Koltuk eklenemedi (maksimum 10 veya yetersiz bakiye).")));
 	}
 }
 
