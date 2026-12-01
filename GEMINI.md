@@ -26,4 +26,5 @@
    - Başka bir geliştiricinin üzerinde çalıştığı C++ sınıfının public imzasını bozacak değişiklik yapma; gerekirse arayüz (`UInterface`) kullan.
    - `Map_Island_Main.umap` dosyasına sadece **Kişi 3 (Dünya/Sanat sorumlusu)** dokunur. Kişi 1 ve Kişi 2 kendi test haritalarında (`Content/Maps/TestMaps/`) çalışır.
 4. **Hafif Fizik:** Araçlar ve taşınan kutular için tam fizik simülasyonu yerine `AttachToComponent` (Snap) kullan.
-5. **Git Branch Kuralı:** `main` dalına doğrudan push atılmaz. Herkes kendi feature branch'inde (`feat/...`) çalışır ve Pull Request (PR) ile birleştirir.
+5. **Git Branch Kuralı:** `main` dalına doğrudan push atılmaz. Herkes kendi feature branch'inde (`feat/k1-...`, `feat/k2-...`, `feat/k3-...`) çalışır ve Pull Request (PR) ile birleştirir.
+6. **Veri Odaklı & Modüler Tasarım:** `12 dk` gündüz / `8 dk` gece döngüsü, çoklu kaynak kotaları, gece teknesi fiyatları, Kara Borsa ürünleri ve roket koltuk parametreleri C++/Blueprint içine sabit gömülmez; `DataTable` / `DataAsset` (`DT_*`) üzerinden okunur.

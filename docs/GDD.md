@@ -1,114 +1,77 @@
-# ROCKET YARD — Oyun Tasarım Dokümanı (GDD)
+# ROCKET YARD — Oyun Tasarım Dokümanı (GDD v2.0)
 
-**1–10 Kişilik Co-op Mahkum Adası, Kaçakçılık, Pazarlık ve Roketle Kaçış Simülasyonu**
+**1–10 Kişilik Co-op Mahkum Adası, Kaçakçılık, Gece Teknesi Ticareti ve Roketle Kaçış Simülasyonu**
 
-- **Oyuncu Sayısı:** 1 – 10 Co-op
-- **Oyun Motoru:** Unreal Engine 5
+- **Oyuncu Sayısı:** 1 – 10 Co-op (Listen Server / Steam P2P)
+- **Oyun Motoru:** Unreal Engine 5.8 (`5.8.4`) — C++ Base + Blueprint Child + DataTable Modüler Mimari
 - **Görsel Stil:** Stilize / Low-Poly
 - **İlham Kaynakları:** Schedule 1, Sea of Thieves (SoT), R.E.P.O, Liar's Bar
 
 ---
 
-## 1. Yüksek Konsept (High Concept) ve Amaç
-Oyuncular, tropikal fakat yozlaşmış bir ada hapishanesine atılmış 10 kişilik bir mahkum grubudur. Gardiyanlar mahkumları gündüzleri dört farklı iş kolunda (**balıkçılık, madencilik, ormancılık, tarım**) zorla çalıştırır ve akşamüstü günlük üretim kotasını toplar.
-
-Ancak çalışırken sadece sıradan kaynaklar değil; balığın içinden çıkan altın, madendeki ham elmas veya yasaklı egzotik bitkiler gibi **nadir kaçak buluntular** da ortaya çıkar. Oyuncular bu buluntuları gardiyana teslim edip kotayı doldurmak ile **gizlice zulalayıp** gece gelen korsanlara satmak arasında sürekli bir risk-ödül kararı verir.
-
-> **Ana Hedef:** Gece koya yanaşan korsanlara kaçak malları *Schedule 1* tarzı pazarlıkla satmak, günde 1 kez gelen ikmal gemisinin altındaki gizli **Kara Borsa Marketi**'nden roket parçaları satın almak ve gizli mağara hangarında roketi tamamlayıp adadan kaçmak.
+## 1. Yüksek Konsept ve Temel Döngü (20 Dakikalık Gün)
+Bir oyun günü gerçek zamanda **20 dakika** sürer:
+- **Gündüz (`12 dk` / `720 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
+- **Akşam Geçişi (Köprü & Dedektör):** Gündüz bitiminde oyuncular, ana adaya köprüyle bağlı olan **Mini Koğuş Adası**'na (küçük ahşap evler ve ortada kamp ateşi) geçer. Geçişte dedektörden geçilir.
+- **Gece (`8 dk` / `480 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinin altındaki gizli **Kara Borsa**'dan roket parçası alır.
 
 ---
 
-## 2. Günlük Oyun Döngüsü (4 Fazlı Zaman Çizelgesi)
-Bir oyun günü gerçek zamanda yaklaşık **10–12 dakika** sürer ve her faz ekibi farklı bir gerilime sokar:
+## 2. Dört İş Kolu ve Çoklu Günlük Kota
+Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak bazlıdır** (ör. *50 Odun, 20 Taş, 30 Saman, X Balık* — değerler `DT_DailyQuotas` tablosundan sonradan kolayca değiştirilebilir).
 
-| Faz | Süre | Oynanış Akışı | Gerilim / Risk Unsuru |
+| İş Kolu | Normal Kota Ürünü | Nadir / Kaçak Buluntu (Örnek) | Mini Mekanik |
 | :--- | :--- | :--- | :--- |
-| **1. Gündüz** (Zorunlu Çalışma) | ~5 dk | Oyuncular adanın 4 bölgesine dağılır. Kotayı doldururken nadir buluntu çıkarsa *Teslim Et* veya *Sakla* seçimi yapılır. | Gardiyan devriyesine yakalanmadan nadir malları gizli zulaya taşıma. |
-| **2. Akşamüstü** (Sayım & Arama) | ~2 dk | Siren çalar, herkes avluda toplanır. Gardiyan günlük kotayı alır; şüphe yüksekse üst araması başlar. | Üstünde kaçak mal yakalanırsa hücre cezası veya rüşvet zorunluluğu. |
-| **3. Gece** (Korsan & Borsa) | ~3 dk | Işıklar söner. Koya korsan teknesi gelir (satış/pazarlık). Günde 1 kez gelen büyük geminin altındaki Kara Borsa açılır. | Sahil güvenlik/gardiyan spot ışıklarından kaçarak gizlice iskeleye ulaşma. |
-| **4. Gece Geç** (Hangar & Kaos) | ~2 dk | Gizli mağarada roket parçaları monte edilir. Kalan vakitte koğuşta/barda blöf ve zar oyunları oynanır. | Ortak kasaya mı katkı vereyim, yoksa kendi cebime mi atayım ikilemi. |
+| **Odunculuk** | Odun, kereste | Altın kesesi, nadir reçine | Balta açısı & devrilme yönü |
+| **Madencilik** | Taş, kömür, demir | Elmas, uranyum parçası | Zayıf noktaya ritmik kazma vuruşu |
+| **Tarım** | Saman, patates, mısır | Yasaklı egzotik bitki | Ekim, sulama & hasat zamanlaması |
+| **Balıkçılık** | Sıradan balık, yengeç | Altın yutmuş balık, antik sikke | Olta gerilimi & zamanlama barı |
 
 ---
 
-## 3. Dört İş Kolu ve Kaçak Ganimet Tablosu
-Her iş kolunun kendine özgü kısa bir mini mekaniği, normal kota ürünü ve yüksek değerli kaçak buluntusu vardır:
-
-| İş Kolu | Normal Ürün (Kota) | Nadir / Kaçak Buluntu | Mini Mekanik | Özel Co-op Avantajı |
-| :--- | :--- | :--- | :--- | :--- |
-| **Balıkçılık** | Sıradan balık, yengeç | Altın yutmuş balık, antik sikke, su altı sandığı | Olta gerilimi & zamanlama barı | 2 kişi ağ çekerse nadir buluntu şansı **%20** artar. |
-| **Madencilik** | Taş, kömür, demir cevheri | Ham elmas, uranyum parçası, eski roket valfi | Zayıf noktaya ritmik kazma vuruşu | Büyük kayaları 2–3 kişi aynı anda kırıp paylaşır. |
-| **Ormancılık** | Kütük, kereste | Nadir reçine, ağaç kovuğu kaçakçı zulası | Balta açısı & devrilme yönü | Ağır kütükleri el arabasıyla birlikte taşıma. |
-| **Tarım** | Patates, mısır, pamuk | Yasaklı egzotik bitki (korsanlarda çok değerli) | Ekim, sulama ve hasat zamanlaması | Bitkileri gizlice kurutup değerini katlama. |
+## 3. Değerli Buluntu, Şüphe Barı ve Dedektör Mini-Oyunu
+Çalışırken nadir/değerli bir eşya çıktığında oyuncu anlık karar verir:
+1. **Gardiyana Teslim Et:** Oyuncunun **Şüphe Barı** azalır ve günlük kotaya katkı sağlar.
+2. **Çal / Sakla:** Eşya gizli zulaya alınır. Akşam köprüden Mini Koğuş Adası'na geçerken **Dedektör Kontrolü** başlar:
+   - *Schedule 1* polis arama mekaniğine benzer şekilde, hareketli bir ibrede **yeşil bölgeyi (sweet spot)** tutturma mini-oyunu oynanır.
+   - Başarılı olursa kaçak mal fark edilmeden koğuş adasına geçirilir; başarısız olursa mala el konur ve şüphe artar.
 
 ---
 
-## 4. Korsan Pazarlığı ve Gemi Altı Kara Borsa
-
-### A. Gece Korsan Teknesi (Dinamik Pazarlık — Schedule 1 Tarzı)
-- Gece saatlerinde haritanın belirli koylarından birinde fener yakarak belirir.
-- Mahkumlar zulalarındaki altın, elmas ve yasaklı bitkileri tekneye getirir.
-- **Pazarlık Mekaniği:** Korsan kaptan başlangıç fiyatı sunar. Oyuncu fiyatı **%10–%25** artırabilir veya ekstra mal ekleyerek paket teklif yapabilir. Kaptanın sabır barı taşarsa teklifi reddeder ve fiyatı düşürür.
-
-### B. Büyük Geminin Altındaki Gizli Kara Borsa Marketi
-Günde yalnızca **1 kez** limana yanaşan ikmal gemisinin su seviyesindeki gizli kapağından girilir. Ödemeler sadece korsanlardan kazanılan **Kara Borsa Jetonu** ile yapılır:
-- **Roket Parçaları (Ana İlerleme):** Titanyum gövde plakası, itici motor çekirdeği, yakıt hücresi, navigasyon çipi, fırlatma rampası kabloları.
-- **İllegal Ekipmanlar:** X-Ray geçirmez zula çantası, gardiyanı 30 saniye başka yöne çeken sahte alarm cihazı, gece görüş gözlüğü, hızlı kazma/olta.
-- **Kaos & İhanet Eşyaları:** Arkadaşının cebinden gizlice eşya aşırabilen eldiven, gardiyana sahte ihbar notu.
+## 4. Mini Koğuş Adası & Temalı Gece Tekneleri
+- **Mekan:** Ana adaya bir köprüyle bağlanan küçük bir ada; etrafta küçük ahşap koğuş evleri, ortada toplanma/kamp ateşi bulunur.
+- **Her Gece Farklı Tekne:** Gece boyunca kıyıya her akşam farklı bir alıcı tekne yanaşır ve her teknenin ürün bazlı alış fiyatı farklıdır (`DT_NightBoats` ile yönetilir):
+  - **Mafya Teknesi:** Örneğin elması `$300` karşılığında alır, silah/metal parçalarına yüksek öder.
+  - **Dansöz Teknesi:** Örneğin elması `$500` karşılığında alır, lüks/egzotik ürünlere yüksek öder.
+  - **Esrarkeş Teknesi:** Yasaklı egzotik bitkilere en yüksek fiyatı verir.
+  - **Alkolik Teknesi:** Fermente/tarım ürünlerine ve nadir içeceklere yüksek fiyat verir.
+  - *(Yeni tekneler ve fiyat çarpanları `DT_NightBoats` tablosuna satır eklenerek koda dokunmadan eklenebilir.)*
 
 ---
 
-## 5. Risk, Şüphe Sistemi ve Gardiyan Devriyeleri
-- **Şüphe Barı (Suspicion):** Nadir buluntuları teslim etmemek, gece koğuş dışına çıkmak veya devriye ışığına yakalanmak şüpheyi artırır.
-- **Akşamüstü Üst Araması:** Şüphe eşiği aşıldığında gardiyanlar mahkumları sıraya dizer ve X-Ray/dedektör ile arama yapar. Zula çantası olmayan oyuncuların kaçak mallarına el konur.
-- **Hücre & Kurtarma:** Yakalanan oyuncu bir sonraki gün yarım gün hücrede kalır; ancak diğer mahkumlar gizlice kilit açıcı (*lockpick*) kullanarak arkadaşını gece kurtarabilir.
-- **İspiyonlama (Snitch):** Bir mahkum, arkadaşının kaçak mal sakladığını gardiyana ihbar ederek kendi şüphesini sıfırlayıp ekstra kota puanı alabilir — bu da grup içinde büyük ihanet kavgaları doğurur.
+## 5. Su Altı Gizli Kara Borsa (Gardiyan Gemisi Altı)
+- **Konum:** Sabah adaya gelen **Gardiyan Gemisi**'nin alt gövdesindedir.
+- **Erişim Mekaniği:** Oyuncular suya dalıp **nefes/oksijen barını** yöneterek su altından yüzer ve geminin arkasından gardiyanlara yakalanmadan gizlice içeri girer.
+- **İçerik (`DT_BlackMarket`):** Roket parçaları, koltuk yükseltmeleri ve kaçakçı ekipmanları **Ortak Kasa** (veya kişisel para) ile satın alınır.
 
 ---
 
-## 6. Roket İnşası, Sosyal Kaos ve Final Kaçışı
-Adanın altındaki terk edilmiş deniz mağarası, 10 mahkumun gizli üssüdür. Roket inşası **5 aşamalı** bir süreçtir:
-1. **Aşama 1 — İskelet & Rampa:** Maden ve ormandan toplanan temel malzemelerle kurulur.
-2. **Aşama 2 — Titanyum Gövde:** Kara borsadan alınan plakalarla kaynaklanır.
-3. **Aşama 3 — Yakıt Tankları:** Çift katmanlı tanklar ve basınç valfleri takılır.
-4. **Aşama 4 — Motor & İticiler:** En pahalı parça; tüm ekibin ortak kasaya para atmasını gerektirir.
-5. **Aşama 5 — Navigasyon Çipi & Ateşleme:** Çip takıldığı anda kaçış geri sayımı başlar.
-
-> **Sosyal Kaos & Koltuk Sınırı Opsiyonu:** Herkes kendi cebinde gizli para tutabilir ve koğuşta *Liar's Bar* tarzı zar/kart blöf oyunlarıyla birbirinin parasını alabilir. Finalde eğer roket kapsülü 10 koltuğa yükseltilmediyse, sirenler çalarken ilk oturanlar kaçar, geride kalanlar adada mahsur kalır!
+## 6. Ekonomi, Sosyal Kaos & Vurunca Para Düşürme
+- **Ortak Kasa vs. Kişisel Cep:** Teknelerden kazanılan para ister tüm ekibin roket için kullandığı **Ortak Kasa**'ya, ister oyuncunun kendi **Kişisel Cebine** aktarılabilir.
+- **Kaos Mekaniği (Vurunca Para Düşürme):** Kişisel cebinde para taşıyan bir oyuncuya takım arkadaşı **vurduğunda (melee / itme)** cebindeki paranın bir kısmı veya tamamı yere fiziksel olarak düşer; düşen parayı başka bir oyuncu kapabilir.
 
 ---
 
-## 7. Unreal Engine 5 Teknik Mimari Şablonu
-10 kişilik multiplayer akıcılığı için tüm temel mantık C++ tabanlı `Replicated` sınıflarda, görsel ve etkileşim detayları ise Blueprint alt sınıflarında tutulmalıdır:
-
-```text
-Unreal Engine 5 Proje Yapısı (C++ Base + Blueprint Child)
-├── Core/
-│   ├── GM_PrisonIsland        (Server-only: Gün fazları, kota hesaplama, roket aşamaları)
-│   ├── GS_IslandState         (Replicated: Saat, Faz [Gündüz/Akşam/Gece], Roket %, Ortak Kasa)
-│   └── PC_PrisonerController  (UI yönetimi, Pazarlık/Market arayüzü, Proximity Voice kontrolü)
-├── Player/
-│   ├── CH_Prisoner            (Karakter, Proximity Voice Chat, Fiziksel/Attached eşya taşıma)
-│   └── COMP_PrisonerStash     (Replicated: Yasal envanter vs. Gizli/Kaçak envanter)
-├── WorkStations/
-│   ├── BP_WorkNode_Base       (Ana sınıf: Etkileşim, normal drop + % kaçak drop tablosu)
-│   └── (Child BP'ler: FishingSpot, MineRock, Tree, FarmPlot)
-├── AI_And_Events/
-│   ├── AI_GuardPatrol         (Spline/NavMesh devriyesi, görüş konisi, üst arama kontrolü)
-│   ├── BP_PirateBoat          (Gece spawn, Schedule 1 tarzı Pazarlık UI tetikleyicisi)
-│   └── BP_BlackMarketShip     (Günde 1 kez limana yanaşan gemi + alt güverte dükkanı)
-└── Escape/
-    └── BP_RocketSite          (Replicated: İnşa aşamaları 1->5, Parça teslimi, Kalkış sekansı)
-```
+## 7. Roket İnşası, Montaj Mini-Mekanikleri & Koltuk Kaosu
+- **Parça Montajı:** Kara Borsa'dan alınan roket parçalarını birleştirmek için *Schedule 1* tarzı kısa, tatmin edici montaj mini-mekanikleri (kaynak, vida/kablo bağlama, yakıt doldurma) bulunur.
+- **Ayarlanabilir Koltuk Sayısı:** Roketin koltuk kapasitesi modüler olarak artırılabilir. Örneğin **8 kişilik** bir oyunda ekip sadece **4 koltuk** monte edip ateşlemeyi başlatırsa, ilk oturan 4 kişi roketle kaçar, kalan 4 kişi adada mahsur kalır!
 
 ---
 
-## 8. Üretim Yol Haritası, Süre ve Tahmini Maliyet
-
-| Geliştirme Fazı | Kapsam | Tahmini Süre (2–3 Kişi) | Tamamlama Olasılığı |
-| :--- | :--- | :--- | :--- |
-| **Faz 1: MVP Çekirdek** | 10 kişi Steam lobi, Proximity Voice, küçük ada, Balıkçılık + altın çıkma, Gece korsana satış, 3 aşamalı basit roket. | 1.5 – 2.5 Ay | **%80+** |
-| **Faz 2: Tam Döngü** | Maden, Orman, Tarım eklenmesi; Gardiyan devriye/arama sistemi; Gemi altı Kara Borsa Marketi; Ortak kasa vs. gizli cep. | +2 – 2.5 Ay | **%75** |
-| **Faz 3: Kaos & Cila** | Koğuş/Bar blöf mini oyunları, ihbar mekaniği, roket kalkış final sinematiği, ses ve optimizasyon. | +1 – 1.5 Ay | **%75 – %80** |
-
-- **Toplam Tahmini Süre:** Steam Erken Erişim seviyesine ulaşmak için ortalama **4 – 6 ay**.
-- **Kritik Başarı Kuralı:** Fizik tabanlı araçlarda (el arabası, tekne) tam simülasyon yerine `Attach/Snap` yöntemi kullanın ve ilk 1 ayda sadece MVP çekirdeğini oynanabilir hale getirin.
+## 8. Modüler Veri Odaklı Mimari (Ekleme/Çıkarma Esnekliği)
+İleride oyuna yeni iş kolu, yeni tekne, yeni eşya veya süre değişikliği kolayca yapılabilmesi için tüm sayısal değerler ve içerikler `DataTable` / `DataAsset` yapısında tutulur:
+- `DT_DailyQuotas`: Günlük çoklu kaynak kotaları (odun, taş, saman, balık vb.)
+- `DT_WorkDrops`: İş kollarına göre normal ve kaçak/nadir drop olasılıkları
+- `DT_NightBoats`: Gece tekneleri, spawn ağırlıkları ve ürün bazlı alış fiyatları
+- `DT_BlackMarket`: Gemi altı Kara Borsa ürünleri ve fiyatları
+- `DT_RocketParts`: Roket aşamaları, parça maliyetleri ve koltuk kapasite seçenekleri
