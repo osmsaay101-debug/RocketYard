@@ -3,7 +3,7 @@
 Bu rehber, 3 geliştiricinin de aynı Unreal Engine 5 ortamında çakışma olmadan çalışabilmesi için hazırlanmıştır.
 
 ## 1. Gereksinimler (3 Kişide de Birebir Aynı Olmalı)
-- **Unreal Engine:** `5.4.4` (Epic Games Launcher üzerinden; tüm ekip aynı minor sürümde kalmalıdır)
+- **Unreal Engine:** `5.8.4` (Epic Games Launcher üzerinden; tüm ekip aynı minor sürümde kalmalıdır)
 - **Visual Studio 2022:** *Game development with C++* iş yükü + Windows 10/11 SDK
 - **Git & Git LFS:** Büyük `.uasset` ve `.umap` dosyaları için Git LFS zorunludur
 
