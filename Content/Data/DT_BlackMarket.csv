@@ -1,0 +1,8 @@
+Name,ItemId,DisplayName,Category,CoinPrice,bRequiresSharedVault
+RocketFrame,RocketFrame,"Roket İskeleti",RocketPart,300,True
+TitaniumHull,TitaniumHull,"Titanyum Gövde",RocketPart,450,True
+FuelTanks,FuelTanks,"Yakıt Tankları",RocketPart,600,True
+RocketEngine,RocketEngine,"Roket Motoru",RocketPart,800,True
+NavChip,NavChip,"Navigasyon Çipi",RocketPart,1000,True
+XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False
+OxygenTank,OxygenTank,"Su Altı Oksijen Tüpü",IllegalGear,200,False

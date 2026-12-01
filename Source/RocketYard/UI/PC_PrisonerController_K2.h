@@ -1,0 +1,101 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Core/PC_PrisonerController.h"
+#include "Core/RocketYardTypes.h"
+#include "PC_PrisonerController_K2.generated.h"
+
+class ARocketSiteBase;
+class UWBP_BlackMarketBase;
+class UWBP_ChoicePromptBase;
+class UWBP_DetectorMiniGameBase;
+class UWBP_MainHUDBase;
+class UWBP_MainMenuBase;
+class UWBP_NightBoatTradeBase;
+class UWBP_RocketAssemblyBase;
+class UWBP_WorkMiniGameBase;
+
+UCLASS(Blueprintable)
+class ROCKETYARD_API APC_PrisonerController_K2 : public APC_PrisonerController
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_MainMenuBase> MainMenuClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_MainHUDBase> MainHUDClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_ChoicePromptBase> ChoicePromptClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_DetectorMiniGameBase> DetectorMiniGameClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_WorkMiniGameBase> WorkMiniGameClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_NightBoatTradeBase> NightBoatTradeClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_BlackMarketBase> BlackMarketClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
+	TSubclassOf<UWBP_RocketAssemblyBase> RocketAssemblyClass;
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenMainMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenChoicePrompt(const FInventoryItemData& FoundItem);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenDetectorMiniGame();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	UWBP_WorkMiniGameBase* OpenWorkMiniGame(EWorkJobType JobType);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenBlackMarket(AActor* ShipActor);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenRocketAssembly(ARocketSiteBase* RocketSite);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ShowHUDToast(const FText& Message);
+
+	UFUNCTION(Exec)
+	void K2_TestMenu();
+
+	UFUNCTION(Exec)
+	void K2_TestChoice();
+
+	UFUNCTION(Exec)
+	void K2_TestDetector();
+
+	UFUNCTION(Exec)
+	void K2_TestWork();
+
+	UFUNCTION(Exec)
+	void K2_TestBoat();
+
+	UFUNCTION(Exec)
+	void K2_TestMarket();
+
+	UFUNCTION(Exec)
+	void K2_TestRocket();
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_MainHUDBase> ActiveHUD;
+
+private:
+	void FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI);
+};

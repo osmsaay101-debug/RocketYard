@@ -1,0 +1,203 @@
+#include "UI/PC_PrisonerController_K2.h"
+#include "Blueprint/UserWidget.h"
+#include "Escape/RocketSiteBase.h"
+#include "UI/WBP_BlackMarketBase.h"
+#include "UI/WBP_ChoicePromptBase.h"
+#include "UI/WBP_DetectorMiniGameBase.h"
+#include "UI/WBP_MainHUDBase.h"
+#include "UI/WBP_MainMenuBase.h"
+#include "UI/WBP_NightBoatTradeBase.h"
+#include "UI/WBP_RocketAssemblyBase.h"
+#include "UI/WBP_WorkMiniGameBase.h"
+
+void APC_PrisonerController_K2::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (IsLocalController() && MainHUDClass && !ActiveHUD)
+	{
+		ActiveHUD = CreateWidget<UWBP_MainHUDBase>(this, MainHUDClass);
+		if (ActiveHUD)
+		{
+			ActiveHUD->AddToViewport(0);
+		}
+	}
+}
+
+void APC_PrisonerController_K2::FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI)
+{
+	if (!Widget)
+	{
+		return;
+	}
+
+	if (bGameAndUI)
+	{
+		FInputModeGameAndUI Mode;
+		Mode.SetWidgetToFocus(Widget->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+	}
+	else
+	{
+		FInputModeUIOnly Mode;
+		Mode.SetWidgetToFocus(Widget->TakeWidget());
+		Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		SetInputMode(Mode);
+	}
+	SetShowMouseCursor(true);
+}
+
+void APC_PrisonerController_K2::OpenMainMenu()
+{
+	if (!IsLocalController() || !MainMenuClass)
+	{
+		return;
+	}
+
+	if (UWBP_MainMenuBase* Menu = CreateWidget<UWBP_MainMenuBase>(this, MainMenuClass))
+	{
+		Menu->AddToViewport(10);
+		FocusWidgetUI(Menu, false);
+	}
+}
+
+void APC_PrisonerController_K2::OpenChoicePrompt(const FInventoryItemData& FoundItem)
+{
+	if (!IsLocalController() || !ChoicePromptClass)
+	{
+		return;
+	}
+
+	if (UWBP_ChoicePromptBase* Prompt = CreateWidget<UWBP_ChoicePromptBase>(this, ChoicePromptClass))
+	{
+		Prompt->AddToViewport(20);
+		Prompt->InitWithItem(FoundItem);
+		FocusWidgetUI(Prompt, true);
+	}
+}
+
+void APC_PrisonerController_K2::OpenDetectorMiniGame()
+{
+	if (!IsLocalController() || !DetectorMiniGameClass)
+	{
+		return;
+	}
+
+	if (UWBP_DetectorMiniGameBase* Detector = CreateWidget<UWBP_DetectorMiniGameBase>(this, DetectorMiniGameClass))
+	{
+		Detector->AddToViewport(20);
+		FocusWidgetUI(Detector, false);
+	}
+}
+
+UWBP_WorkMiniGameBase* APC_PrisonerController_K2::OpenWorkMiniGame(EWorkJobType JobType)
+{
+	if (!IsLocalController() || !WorkMiniGameClass)
+	{
+		return nullptr;
+	}
+
+	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
+	{
+		Work->AddToViewport(20);
+		Work->StartWorkMiniGame(JobType, 3, 1.1f);
+		FocusWidgetUI(Work, false);
+		return Work;
+	}
+	return nullptr;
+}
+
+void APC_PrisonerController_K2::OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer)
+{
+	if (!IsLocalController() || !NightBoatTradeClass)
+	{
+		return;
+	}
+
+	if (UWBP_NightBoatTradeBase* BoatUI = CreateWidget<UWBP_NightBoatTradeBase>(this, NightBoatTradeClass))
+	{
+		BoatUI->AddToViewport(15);
+		BoatUI->InitWithBoat(BoatActor, BaseOffer);
+		FocusWidgetUI(BoatUI, false);
+	}
+}
+
+void APC_PrisonerController_K2::OpenBlackMarket(AActor* ShipActor)
+{
+	if (!IsLocalController() || !BlackMarketClass)
+	{
+		return;
+	}
+
+	if (UWBP_BlackMarketBase* MarketUI = CreateWidget<UWBP_BlackMarketBase>(this, BlackMarketClass))
+	{
+		MarketUI->AddToViewport(15);
+		MarketUI->InitWithMarketShip(ShipActor);
+		FocusWidgetUI(MarketUI, false);
+	}
+}
+
+void APC_PrisonerController_K2::OpenRocketAssembly(ARocketSiteBase* RocketSite)
+{
+	if (!IsLocalController() || !RocketAssemblyClass)
+	{
+		return;
+	}
+
+	if (UWBP_RocketAssemblyBase* AssemblyUI = CreateWidget<UWBP_RocketAssemblyBase>(this, RocketAssemblyClass))
+	{
+		AssemblyUI->AddToViewport(20);
+		AssemblyUI->InitWithRocketSite(RocketSite, 5);
+		FocusWidgetUI(AssemblyUI, false);
+	}
+}
+
+void APC_PrisonerController_K2::ShowHUDToast(const FText& Message)
+{
+	if (ActiveHUD)
+	{
+		ActiveHUD->ShowStatusToast(Message, 3.0f);
+	}
+}
+
+void APC_PrisonerController_K2::K2_TestMenu()
+{
+	OpenMainMenu();
+}
+
+void APC_PrisonerController_K2::K2_TestChoice()
+{
+	FInventoryItemData TestItem;
+	TestItem.ItemId = FName(TEXT("Diamond"));
+	TestItem.DisplayName = FText::FromString(TEXT("Kacak Elmas"));
+	TestItem.Category = EItemCategory::Contraband;
+	TestItem.BaseValue = 500;
+	TestItem.QuotaValue = 5;
+	OpenChoicePrompt(TestItem);
+}
+
+void APC_PrisonerController_K2::K2_TestDetector()
+{
+	OpenDetectorMiniGame();
+}
+
+void APC_PrisonerController_K2::K2_TestWork()
+{
+	OpenWorkMiniGame(EWorkJobType::Mining);
+}
+
+void APC_PrisonerController_K2::K2_TestBoat()
+{
+	OpenNightBoatTrade(nullptr, 500);
+}
+
+void APC_PrisonerController_K2::K2_TestMarket()
+{
+	OpenBlackMarket(nullptr);
+}
+
+void APC_PrisonerController_K2::K2_TestRocket()
+{
+	OpenRocketAssembly(nullptr);
+}

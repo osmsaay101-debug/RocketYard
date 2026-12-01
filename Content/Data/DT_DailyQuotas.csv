@@ -1,0 +1,5 @@
+Name,ResourceId,DisplayName,BaseTargetAmount,PerDayIncrease
+Wood,Wood,"Odun",50,10
+Stone,Stone,"Taş",20,5
+Hay,Hay,"Saman",30,5
+Fish,Fish,"Balık",15,5

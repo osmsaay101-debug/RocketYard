@@ -1,0 +1,6 @@
+Name,PartId,DisplayName,UnlocksStage,CoinCost
+Stage1_Frame,RocketFrame,"1. İskelet & Rampa",Stage1_FrameAndRamp,300
+Stage2_Hull,TitaniumHull,"2. Titanyum Gövde",Stage2_TitaniumHull,450
+Stage3_Fuel,FuelTanks,"3. Yakıt Tankları",Stage3_FuelTanks,600
+Stage4_Engine,RocketEngine,"4. Motor & İticiler",Stage4_Engine,800
+Stage5_NavChip,NavChip,"5. Navigasyon Çipi & Ateşleme",Stage5_ReadyToLaunch,1000
