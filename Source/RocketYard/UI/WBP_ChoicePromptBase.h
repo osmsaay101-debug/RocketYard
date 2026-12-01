@@ -1,0 +1,56 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "Core/RocketYardTypes.h"
+#include "WBP_ChoicePromptBase.generated.h"
+
+class UButton;
+class UTextBlock;
+
+UCLASS(Abstract, Blueprintable)
+class ROCKETYARD_API UWBP_ChoicePromptBase : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|UI")
+	FInventoryItemData PendingItem;
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void InitWithItem(const FInventoryItemData& FoundItem);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ChooseHandOverToGuard();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ChooseStealToStash();
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_ItemName;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_ItemValue;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_HandOverToGuard;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_StealToStash;
+
+	UFUNCTION()
+	void HandleHandOverClicked();
+
+	UFUNCTION()
+	void HandleStealClicked();
+
+private:
+	void BuildDefaultLayout();
+	void ResolveChoice(bool bHandOverToGuard);
+};

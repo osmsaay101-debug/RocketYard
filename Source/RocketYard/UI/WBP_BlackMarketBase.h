@@ -1,0 +1,59 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "Core/RocketYardTypes.h"
+#include "WBP_BlackMarketBase.generated.h"
+
+class UButton;
+class UDataTable;
+class UTextBlock;
+
+UCLASS(Abstract, Blueprintable)
+class ROCKETYARD_API UWBP_BlackMarketBase : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
+	TObjectPtr<UDataTable> BlackMarketDataTable;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|BlackMarket")
+	TWeakObjectPtr<AActor> MarketShipActor;
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
+	void InitWithMarketShip(AActor* InMarketShipActor);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
+	TArray<FBlackMarketItemRow> GetAvailableItems() const;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|BlackMarket")
+	void BP_OnCatalogLoaded(const TArray<FBlackMarketItemRow>& Items);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
+	void CloseMarketUI();
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_MarketHeader;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_CatalogSummary;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_Balances;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_Close;
+
+	UFUNCTION()
+	void HandleCloseClicked();
+
+private:
+	void BuildDefaultLayout();
+	void RefreshMarketDisplay();
+};
