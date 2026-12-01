@@ -45,12 +45,16 @@ def signed_dist_poly(x: float, y: float, poly: list[tuple[float, float]]) -> flo
     return d if point_in_poly(x, y, poly) else -d
 
 
-def eval_grass_height(wx: float, wy: float, poly: list[tuple[float, float]], mine_pos: tuple[float, float] | None = None) -> float:
+def eval_grass_height(wx: float, wy: float, poly: list[tuple[float, float]], mine_pos: tuple[float, float] | None = None, hill_scale: float = 1.0) -> float:
     d = signed_dist_poly(wx, wy, poly)
     t = max(0.0, min(1.0, (d + 150.0) / 1400.0))
     smooth_t = t * t * (3.0 - 2.0 * t)
-    hills = 38.0 * math.sin(wx * 0.0007) * math.cos(wy * 0.0007) + 18.0 * math.sin(wx * 0.0016 - wy * 0.0013)
-    z = 115.0 + smooth_t * (250.0 + hills * smooth_t)
+    hills = (
+        380.0 * math.sin(wx * 0.00035 + 0.5) * math.cos(wy * 0.00035 - 0.3)
+        + 190.0 * math.sin(wx * 0.00085 - wy * 0.00072)
+        + 95.0 * math.cos(wx * 0.0017 + wy * 0.0014)
+    ) * hill_scale
+    z = 115.0 + smooth_t * (320.0 + hills * smooth_t)
     if mine_pos is not None:
         md = math.hypot(wx - mine_pos[0], wy - mine_pos[1])
         if md < 1150.0:
@@ -326,8 +330,8 @@ def build_map() -> None:
     b_mid_y = (p_main[1] + p_dorm[1]) * 0.5
     b_len = math.hypot(p_dorm[0] - p_main[0], p_dorm[1] - p_main[1])
     b_yaw = math.degrees(math.atan2(p_dorm[1] - p_main[1], p_dorm[0] - p_main[0]))
-    z_main = eval_grass_height(p_main[0], p_main[1], main_poly, mine_pos)
-    z_dorm = eval_grass_height(p_dorm[0], p_dorm[1], dorm_poly, None)
+    z_main = eval_grass_height(p_main[0], p_main[1], main_poly, mine_pos, 1.0)
+    z_dorm = eval_grass_height(p_dorm[0], p_dorm[1], dorm_poly, None, 0.35)
     b_z = min(z_main, z_dorm) - 8.0
 
     if "SM_WoodenBridge" in meshes:
@@ -404,7 +408,7 @@ def build_map() -> None:
 
     # Mini Dormitory Island: EXACTLY 5 Cabins + 1 Campfire at interior center
     dcx, dcy = find_interior_center(dorm_poly)
-    cf_z = eval_grass_height(dcx, dcy, dorm_poly, None) - 6.0
+    cf_z = eval_grass_height(dcx, dcy, dorm_poly, None, 0.35) - 6.0
     if "SM_Campfire" in meshes:
         spawn_mesh_actor("DormCampfire", meshes["SM_Campfire"], [mats["rock"], mats["wood"], mats["fire"]], (dcx, dcy, cf_z))
     fire_light = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PointLight, unreal.Vector(dcx, dcy, cf_z + 180.0))
@@ -424,8 +428,16 @@ def build_map() -> None:
                 if signed_dist_poly(tx, ty, dorm_poly) >= 350.0:
                     cx, cy = tx, ty
                     break
-            cz = eval_grass_height(cx, cy, dorm_poly, None) - 12.0
+            cz = eval_grass_height(cx, cy, dorm_poly, None, 0.35) - 12.0
             spawn_mesh_actor(f"DormCabin_{i+1}", meshes["SM_WoodenCabin"], [mats["wood"], mats["bark"]], (cx, cy, cz), (0, 0, math.degrees(ang) + 180.0))
+
+    # Numerical Bounds Verification
+    if "SM_MainIsland_Grass" in meshes:
+        b = meshes["SM_MainIsland_Grass"].get_bounding_box()
+        unreal.log(f"VERIFY: MainGrass Min=({b.min.x:.0f},{b.min.y:.0f},{b.min.z:.0f}) Max=({b.max.x:.0f},{b.max.y:.0f},{b.max.z:.0f}) Mine=({mx:.0f},{my:.0f})")
+    if "SM_DormIsland_Grass" in meshes:
+        b = meshes["SM_DormIsland_Grass"].get_bounding_box()
+        unreal.log(f"VERIFY: DormGrass Min=({b.min.x:.0f},{b.min.y:.0f},{b.min.z:.0f}) Max=({b.max.x:.0f},{b.max.y:.0f},{b.max.z:.0f}) Campfire=({dcx:.0f},{dcy:.0f}) Bridge=({b_mid_x:.0f},{b_mid_y:.0f})")
 
     # PlayerStart on Main Island green plateau facing the bridge
     mcx, mcy = find_interior_center(main_poly)

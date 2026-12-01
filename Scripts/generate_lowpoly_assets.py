@@ -298,7 +298,7 @@ class ObjMesh:
                 nxt = (s + 1) % segs
                 self.add_quad(r0[s], r0[nxt], r1[nxt], r1[s])
 
-    def add_sdf_island_mesh(self, poly_world: list[tuple[float, float]], mode: str, mine_pos: tuple[float, float] | None = None, grid_res: int = 72, uv_scale: float = 0.0005) -> None:
+    def add_sdf_island_mesh(self, poly_world: list[tuple[float, float]], mode: str, mine_pos: tuple[float, float] | None = None, hill_scale: float = 1.0, grid_res: int = 72, uv_scale: float = 0.0005) -> None:
         xs = [p[0] for p in poly_world]
         ys = [p[1] for p in poly_world]
         pad = 2600.0
@@ -324,8 +324,12 @@ class ObjMesh:
                         continue
                     t = max(0.0, min(1.0, (d + 150.0) / 1400.0))
                     smooth_t = t * t * (3.0 - 2.0 * t)
-                    hills = 38.0 * math.sin(wx * 0.0007) * math.cos(wy * 0.0007) + 18.0 * math.sin(wx * 0.0016 - wy * 0.0013)
-                    z = 115.0 + smooth_t * (250.0 + hills * smooth_t)
+                    hills = (
+                        380.0 * math.sin(wx * 0.00035 + 0.5) * math.cos(wy * 0.00035 - 0.3)
+                        + 190.0 * math.sin(wx * 0.00085 - wy * 0.00072)
+                        + 95.0 * math.cos(wx * 0.0017 + wy * 0.0014)
+                    ) * hill_scale
+                    z = 115.0 + smooth_t * (320.0 + hills * smooth_t)
 
                 if mine_pos is not None:
                     md = math.hypot(wx - mine_pos[0], wy - mine_pos[1])
@@ -379,15 +383,15 @@ class ObjMesh:
             f.write(f"# Rocket Yard Detailed Smooth Asset: {self.name}\n")
             f.write(f"o {self.name}\n")
             for x, y, z in self.verts:
-                f.write(f"v {x} {y} {z}\n")
+                f.write(f"v {x} {-y} {z}\n")
             for u, v in self.uvs:
                 f.write(f"vt {u} {v}\n")
             for nx, ny, nz in normals:
-                f.write(f"vn {nx} {ny} {nz}\n")
+                f.write(f"vn {nx} {-ny} {nz}\n")
             for mat_name, faces in self.groups.items():
                 f.write(f"usemtl {mat_name}\n")
                 for a, b, c in faces:
-                    f.write(f"f {a}/{a}/{a} {b}/{b}/{b} {c}/{c}/{c}\n")
+                    f.write(f"f {a}/{a}/{a} {c}/{c}/{c} {b}/{b}/{b}\n")
         return path
 
 
@@ -403,14 +407,14 @@ def build_all_assets(out_dir: str, layout_path: str) -> list[str]:
     mine_world = to_world(*layout["pins"]["mine"])
 
     # 1. Smooth 72x72 SDF-Sculpted Main & Dorm Islands (with carved mine pit on Main)
-    for name, poly, mode, mp in [
-        ("SM_MainIsland_Beach", main_poly, "beach", mine_world),
-        ("SM_MainIsland_Grass", main_poly, "grass", mine_world),
-        ("SM_DormIsland_Beach", dorm_poly, "beach", None),
-        ("SM_DormIsland_Grass", dorm_poly, "grass", None),
+    for name, poly, mode, mp, hscale in [
+        ("SM_MainIsland_Beach", main_poly, "beach", mine_world, 1.0),
+        ("SM_MainIsland_Grass", main_poly, "grass", mine_world, 1.0),
+        ("SM_DormIsland_Beach", dorm_poly, "beach", None, 0.35),
+        ("SM_DormIsland_Grass", dorm_poly, "grass", None, 0.35),
     ]:
         m = ObjMesh(name)
-        m.add_sdf_island_mesh(poly, mode=mode, mine_pos=mp, grid_res=72)
+        m.add_sdf_island_mesh(poly, mode=mode, mine_pos=mp, hill_scale=hscale, grid_res=72)
         generated.append(m.save(out_dir))
 
     # 2. Wooden Bridge
