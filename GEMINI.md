@@ -1,0 +1,29 @@
+# Rocket Yard — Proje ve Antigravity Ortak Kuralları
+
+## Proje Özeti
+- **Motor:** Unreal Engine 5 (C++ Base + Blueprint Child mimarisi)
+- **Tür:** 1–10 Kişilik Co-op Mahkum Adası, Kaçakçılık ve Roketle Kaçış Oyunu
+- **Ağ Mimarisi:** Listen Server (Steam P2P). Tüm oynanış mantığı **Server-Authoritative** olmalıdır.
+- **Kamera:** 1st Person (diğer oyuncular 3. şahıs karakter animasyonuyla görünür).
+
+## Zorunlu Kodlama Kuralları (Tüm Geliştiriciler İçin)
+1. **Multiplayer Önceliği:** Yazılan her envanter, zamanlayıcı, ekonomi, pazarlık ve etkileşim kodu `Replicated` ve `Server RPC` kurallarına uygun olmalıdır. Sadece Singleplayer çalışan kod yazma.
+2. **İsimlendirme Standardı:**
+   - **C++ Sınıfları (UE5 Ön Ekli) -> Blueprint Alt Sınıf Eşleşmeleri:**
+     - `AGM_PrisonIsland` -> `GM_PrisonIsland` (GameMode)
+     - `AGS_IslandState` -> `GS_IslandState` (GameState)
+     - `APC_PrisonerController` -> `PC_PrisonerController` (PlayerController)
+     - `ACH_Prisoner` -> `CH_Prisoner` (Character)
+     - `UCOMP_PrisonerStash` -> `COMP_PrisonerStash` (ActorComponent)
+     - `IInteractableInterface` -> `UInteractableInterface` (Etkileşim arayüzü)
+     - `AWorkNodeBase` -> `BP_WorkNode_Base` -> `BP_FishingSpot`, `BP_MineRock`, `BP_TreeNode`, `BP_FarmPlot`
+     - `AAI_GuardPatrol` -> `AI_GuardPatrol`
+     - `APirateBoatBase` -> `BP_PirateBoat`
+     - `ABlackMarketShipBase` -> `BP_BlackMarketShip`
+     - `ARocketSiteBase` -> `BP_RocketSite`
+   - **Widgetlar (UI):** `WBP_MainHUD`, `WBP_PirateHaggle`, `WBP_BlackMarket`, `WBP_ChoicePrompt`
+3. **Sahiplik Sınırları:**
+   - Başka bir geliştiricinin üzerinde çalıştığı C++ sınıfının public imzasını bozacak değişiklik yapma; gerekirse arayüz (`UInterface`) kullan.
+   - `Map_Island_Main.umap` dosyasına sadece **Kişi 3 (Dünya/Sanat sorumlusu)** dokunur. Kişi 1 ve Kişi 2 kendi test haritalarında (`Content/Maps/TestMaps/`) çalışır.
+4. **Hafif Fizik:** Araçlar ve taşınan kutular için tam fizik simülasyonu yerine `AttachToComponent` (Snap) kullan.
+5. **Git Branch Kuralı:** `main` dalına doğrudan push atılmaz. Herkes kendi feature branch'inde (`feat/...`) çalışır ve Pull Request (PR) ile birleştirir.

@@ -1,0 +1,62 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Core/RocketYardTypes.h"
+#include "COMP_PrisonerStash.generated.h"
+
+UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
+class ROCKETYARD_API UCOMP_PrisonerStash : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCOMP_PrisonerStash();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	TArray<FInventoryItemData> LegalBasket;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	TArray<FInventoryItemData> SecretStash;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Economy")
+	int32 PersonalBlackMarketCoins = 0;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
+	float SuspicionLevel = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
+	bool bHasXRayProofBag = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
+	bool bIsInSolitaryCell = false;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
+	void AddLegalItem(const FInventoryItemData& NewItem);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
+	void AddContrabandItem(const FInventoryItemData& NewItem);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	void AddSuspicion(float Amount);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	void ResetSuspicion();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	int32 ConfiscateContraband();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	bool HasContraband() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
+	void AddPersonalCoins(int32 Amount);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
+	bool SpendPersonalCoins(int32 Amount);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Economy")
+	void Server_DepositToSharedVault(int32 Amount);
+};

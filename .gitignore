@@ -1,0 +1,21 @@
+# Unreal Engine otomatik oluşan klasörler (ASLA GitHub'a atılmaz)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Build/
+.vs/
+.idea/
+.vscode/
+*.VC.db
+*.opensdf
+*.opendb
+*.sdf
+*.sln
+*.suo
+*.xcworkspace
+*.xcodeproj
+*.log
+
+# Büyük 3D Asset paketlerini Drive/Fab'dan ortak indirmek isterseniz aşağıdaki satırın başındaki # işaretini kaldırın:
+# Content/ThirdPartyAssets/
