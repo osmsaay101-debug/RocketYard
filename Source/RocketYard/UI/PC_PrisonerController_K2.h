@@ -90,6 +90,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ShowHUDToast(const FText& Message);
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Debug")
+	void Server_DebugAdvancePhase();
+
+	UFUNCTION(Exec)
+	void K2_NextPhase();
+
 	UFUNCTION(Exec)
 	void K2_TestMenu();
 

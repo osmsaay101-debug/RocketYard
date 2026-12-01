@@ -1,5 +1,7 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/GM_PrisonIsland.h"
+#include "Engine/World.h"
 #include "Escape/RocketSiteBase.h"
 #include "UI/WBP_BlackMarketBase.h"
 #include "UI/WBP_ChoicePromptBase.h"
@@ -232,6 +234,22 @@ void APC_PrisonerController_K2::ShowHUDToast(const FText& Message)
 	{
 		ActiveHUD->ShowStatusToast(Message, 3.0f);
 	}
+}
+
+void APC_PrisonerController_K2::Server_DebugAdvancePhase_Implementation()
+{
+	if (UWorld* World = GetWorld())
+	{
+		if (AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>())
+		{
+			GM->AdvancePhase();
+		}
+	}
+}
+
+void APC_PrisonerController_K2::K2_NextPhase()
+{
+	Server_DebugAdvancePhase();
 }
 
 void APC_PrisonerController_K2::K2_TestMenu()

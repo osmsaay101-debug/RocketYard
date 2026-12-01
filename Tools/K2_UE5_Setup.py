@@ -37,6 +37,19 @@ def compile_and_save_bp(bp):
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
 
 
+def create_or_load_bp(folder, name, parent_cls):
+    asset_path = f"{folder}/{name}"
+    if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
+        return unreal.EditorAssetLibrary.load_asset(asset_path)
+    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
+    factory = unreal.BlueprintFactory()
+    factory.set_editor_property("parent_class", parent_cls)
+    bp = asset_tools.create_asset(name, folder, None, factory)
+    if bp:
+        unreal.log(f"[K2_UE5_Setup] Olusturuldu: {asset_path}")
+    return bp
+
+
 def import_k2_datatables():
     project_dir = unreal.Paths.project_dir()
     csv_dir = os.path.join(project_dir, "Content", "Data")
@@ -122,24 +135,13 @@ def create_widget_blueprints():
 def create_k2_controller_blueprint(widget_classes):
     player_dir = "/Game/Blueprints/Player"
     ensure_dir(player_dir)
-    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 
-    pc_path = f"{player_dir}/BP_PrisonerController_K2"
-    pc_bp = None
-    if unreal.EditorAssetLibrary.does_asset_exist(pc_path):
-        pc_bp = unreal.EditorAssetLibrary.load_asset(pc_path)
-        unreal.log(f"[K2_UE5_Setup] Zaten var: {pc_path}")
-    else:
-        cpp_cls = unreal.load_class(None, "/Script/RocketYard.PC_PrisonerController_K2")
-        if not cpp_cls:
-            unreal.log_error("[K2_UE5_Setup] /Script/RocketYard.PC_PrisonerController_K2 yuklenemedi.")
-            return
-        factory = unreal.BlueprintFactory()
-        factory.set_editor_property("parent_class", cpp_cls)
-        pc_bp = asset_tools.create_asset("BP_PrisonerController_K2", player_dir, None, factory)
-        if pc_bp:
-            unreal.log(f"[K2_UE5_Setup] Olusturuldu: {pc_path}")
+    cpp_cls = unreal.load_class(None, "/Script/RocketYard.PC_PrisonerController_K2")
+    if not cpp_cls:
+        unreal.log_error("[K2_UE5_Setup] /Script/RocketYard.PC_PrisonerController_K2 yuklenemedi.")
+        return None
 
+    pc_bp = create_or_load_bp(player_dir, "BP_PrisonerController_K2", cpp_cls)
     if pc_bp:
         compile_and_save_bp(pc_bp)
         cdo = unreal.get_default_object(pc_bp.generated_class())
@@ -148,6 +150,8 @@ def create_k2_controller_blueprint(widget_classes):
                 cdo.set_editor_property(prop_name, widget_cls)
         compile_and_save_bp(pc_bp)
         unreal.log("[K2_UE5_Setup] BP_PrisonerController_K2 uzerine 9 Widget sinifi baglandi.")
+        return pc_bp.generated_class()
+    return None
 
 
 def make_inventory_item(item_id, display_name, category, base_val, quota_val):
@@ -176,19 +180,19 @@ def create_workstation_blueprints():
     cpp_base_cls = unreal.load_class(None, "/Script/RocketYard.WorkNode_K2")
     if not cpp_base_cls:
         unreal.log_error("[K2_UE5_Setup] /Script/RocketYard.WorkNode_K2 yuklenemedi.")
-        return
+        return {}
 
     factory = unreal.BlueprintFactory()
     factory.set_editor_property("parent_class", cpp_base_cls)
     base_bp = asset_tools.create_asset("BP_WorkNode_Base", ws_dir, None, factory)
     if not base_bp:
-        return
+        return {}
     compile_and_save_bp(base_bp)
 
     base_gen_cls = base_bp.generated_class()
     if not base_gen_cls:
         unreal.log_error("[K2_UE5_Setup] BP_WorkNode_Base generated_class bos.")
-        return
+        return {}
 
     stations = [
         ("BP_WoodNode", unreal.WorkJobType.WOODCUTTING, "Wood", "Odun", "GoldPouch", "Altin Kesesi", 300, "/Game/Art/LowPoly/SM_PineTree"),
@@ -197,6 +201,7 @@ def create_workstation_blueprints():
         ("BP_FishingSpot", unreal.WorkJobType.FISHING, "Fish", "Balik", "RarePearl", "Nadir Inci", 450, "/Game/Art/LowPoly/SM_FishingPier"),
     ]
 
+    station_classes = {}
     for bp_name, job_enum, item_id, display_name, contra_id, contra_name, contra_val, mesh_path in stations:
         child_factory = unreal.BlueprintFactory()
         child_factory.set_editor_property("parent_class", base_gen_cls)
@@ -219,12 +224,140 @@ def create_workstation_blueprints():
                     unreal.log_warning(f"[K2_UE5_Setup] Mesh bulunamadi: {mesh_path}")
 
             compile_and_save_bp(child_bp)
+            station_classes[bp_name] = child_bp.generated_class()
             unreal.log(f"[K2_UE5_Setup] Olusturuldu: {ws_dir}/{bp_name}")
+
+    return station_classes
+
+
+def create_mvp_core_blueprints(widget_classes, prisoner_pc_cls):
+    core_dir = "/Game/Blueprints/Core"
+    ensure_dir(core_dir)
+
+    dt_quotas = unreal.EditorAssetLibrary.load_asset("/Game/Data/DT_DailyQuotas")
+    dt_boats = unreal.EditorAssetLibrary.load_asset("/Game/Data/DT_NightBoats")
+
+    # 1. Menu PlayerController BP
+    menu_pc_cls = None
+    cpp_menu_pc = unreal.load_class(None, "/Script/RocketYard.PC_MainMenuController_K2")
+    if cpp_menu_pc:
+        menu_pc_bp = create_or_load_bp(core_dir, "BP_PC_MainMenu_K2", cpp_menu_pc)
+        if menu_pc_bp:
+            compile_and_save_bp(menu_pc_bp)
+            cdo = unreal.get_default_object(menu_pc_bp.generated_class())
+            if cdo and "main_menu_class" in widget_classes:
+                cdo.set_editor_property("main_menu_class", widget_classes["main_menu_class"])
+            compile_and_save_bp(menu_pc_bp)
+            menu_pc_cls = menu_pc_bp.generated_class()
+
+    # 2. Menu GameMode BP
+    gm_menu_cls = None
+    cpp_menu_gm = unreal.load_class(None, "/Script/RocketYard.GM_MainMenu_K2")
+    if cpp_menu_gm:
+        gm_menu_bp = create_or_load_bp(core_dir, "BP_GM_MainMenu_K2", cpp_menu_gm)
+        if gm_menu_bp:
+            compile_and_save_bp(gm_menu_bp)
+            cdo = unreal.get_default_object(gm_menu_bp.generated_class())
+            if cdo and menu_pc_cls:
+                cdo.set_editor_property("player_controller_class", menu_pc_cls)
+            compile_and_save_bp(gm_menu_bp)
+            gm_menu_cls = gm_menu_bp.generated_class()
+            unreal.log("[K2_UE5_Setup] BP_GM_MainMenu_K2 hazir.")
+
+    # 3. Island MVP GameMode BP
+    gm_mvp_cls = None
+    cpp_island_gm = unreal.load_class(None, "/Script/RocketYard.GM_PrisonIsland")
+    if cpp_island_gm:
+        gm_mvp_bp = create_or_load_bp(core_dir, "BP_GM_PrisonIsland_MVP", cpp_island_gm)
+        if gm_mvp_bp:
+            compile_and_save_bp(gm_mvp_bp)
+            cdo = unreal.get_default_object(gm_mvp_bp.generated_class())
+            if cdo:
+                if prisoner_pc_cls:
+                    cdo.set_editor_property("player_controller_class", prisoner_pc_cls)
+                if dt_quotas:
+                    cdo.set_editor_property("daily_quotas_table", dt_quotas)
+                if dt_boats:
+                    cdo.set_editor_property("night_boats_table", dt_boats)
+            compile_and_save_bp(gm_mvp_bp)
+            gm_mvp_cls = gm_mvp_bp.generated_class()
+            unreal.log("[K2_UE5_Setup] BP_GM_PrisonIsland_MVP hazir.")
+
+    return gm_menu_cls, gm_mvp_cls
+
+
+def create_mvp_maps(gm_menu_cls, gm_mvp_cls, station_classes):
+    maps_dir = "/Game/Maps/TestMaps"
+    ensure_dir(maps_dir)
+    level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    ue_sys = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+
+    # 1. Map_MainMenu
+    menu_map = f"{maps_dir}/Map_MainMenu"
+    level_sys.new_level(menu_map)
+    world = ue_sys.get_editor_world()
+    if world and gm_menu_cls:
+        world.get_world_settings().set_editor_property("default_game_mode", gm_menu_cls)
+    level_sys.save_current_level()
+    unreal.log(f"[K2_UE5_Setup] Kaydedildi: {menu_map}")
+
+    # 2. Map_Test_K2 (MVP Sandbox with all stations and island actors)
+    test_map = f"{maps_dir}/Map_Test_K2"
+    level_sys.new_level(test_map)
+    world = ue_sys.get_editor_world()
+    if world and gm_mvp_cls:
+        world.get_world_settings().set_editor_property("default_game_mode", gm_mvp_cls)
+
+    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 800), unreal.Rotator(-45, -35, 0)).set_actor_label("SunLight")
+    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0)).set_actor_label("SkyAtmosphere")
+    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 500)).set_actor_label("SkyLight")
+    unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(0, 0, 120), unreal.Rotator(0, 0, 0)).set_actor_label("PlayerStart")
+
+    plane_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
+    if plane_mesh:
+        floor = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+        floor.set_actor_label("SandboxFloor")
+        floor.static_mesh_component.set_static_mesh(plane_mesh)
+        floor.set_actor_scale3d(unreal.Vector(50.0, 50.0, 1.0))
+
+    # Spawn 4 WorkStations in front of player
+    station_spawns = [
+        ("BP_WoodNode", unreal.Vector(600, -450, 0)),
+        ("BP_MineRock", unreal.Vector(600, -150, 0)),
+        ("BP_FarmPlot", unreal.Vector(600, 150, 0)),
+        ("BP_FishingSpot", unreal.Vector(600, 450, 0)),
+    ]
+    for name, loc in station_spawns:
+        cls = station_classes.get(name)
+        if cls:
+            actor = unreal.EditorLevelLibrary.spawn_actor_from_class(cls, loc, unreal.Rotator(0, 0, 0))
+            if actor:
+                actor.set_actor_label(name)
+
+    # Spawn K1 core island actors so every system can be tested in Map_Test_K2
+    cpp_spawns = [
+        ("QuotaDropoff", "/Script/RocketYard.QuotaDropoffActor", unreal.Vector(300, -300, 60)),
+        ("DetectorGate", "/Script/RocketYard.BridgeDetectorGate", unreal.Vector(300, 300, 60)),
+        ("PirateBoat", "/Script/RocketYard.PirateBoatBase", unreal.Vector(1100, -300, 60)),
+        ("BlackMarketShip", "/Script/RocketYard.BlackMarketShipBase", unreal.Vector(1100, 0, 60)),
+        ("RocketSite", "/Script/RocketYard.RocketSiteBase", unreal.Vector(1100, 300, 60)),
+    ]
+    for label, cls_path, loc in cpp_spawns:
+        cls = unreal.load_class(None, cls_path)
+        if cls:
+            actor = unreal.EditorLevelLibrary.spawn_actor_from_class(cls, loc, unreal.Rotator(0, 0, 0))
+            if actor:
+                actor.set_actor_label(label)
+
+    level_sys.save_current_level()
+    unreal.log(f"[K2_UE5_Setup] Kaydedildi: {test_map}")
 
 
 if __name__ == "__main__":
     import_k2_datatables()
     widgets = create_widget_blueprints()
-    create_k2_controller_blueprint(widgets)
-    create_workstation_blueprints()
-    unreal.log("[K2_UE5_Setup] Tum K2 varliklari ve 3D WorkStation'lar hazir.")
+    prisoner_pc_cls = create_k2_controller_blueprint(widgets)
+    station_classes = create_workstation_blueprints()
+    gm_menu_cls, gm_mvp_cls = create_mvp_core_blueprints(widgets, prisoner_pc_cls)
+    create_mvp_maps(gm_menu_cls, gm_mvp_cls, station_classes)
+    unreal.log("[K2_UE5_Setup] Tum K2 MVP varliklari, GameMode'lar ve test haritalari hazir.")
