@@ -6,6 +6,7 @@
 #include "PC_PrisonerController_K2.generated.h"
 
 class ARocketSiteBase;
+class AWorkNodeBase;
 class UWBP_BlackMarketBase;
 class UWBP_ChoicePromptBase;
 class UWBP_DetectorMiniGameBase;
@@ -49,6 +50,16 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MatchEndBase> MatchEndClass;
 
+	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
+	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode);
+
+	virtual void Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem) override;
+	virtual void Client_OpenDetectorMiniGame_Implementation() override;
+	virtual void Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer) override;
+	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
+	virtual void Client_ShowStatusMessage_Implementation(const FText& Message) override;
+	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenMainMenu();
 
@@ -60,6 +71,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	UWBP_WorkMiniGameBase* OpenWorkMiniGame(EWorkJobType JobType);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer);
