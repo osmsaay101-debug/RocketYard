@@ -1,17 +1,21 @@
+import math
 import os
 import unreal
 
 
 CAVE_MESHES = [
     ("SM_Cave_EntrancePortal.obj", "SM_Cave_EntrancePortal", True, ["M_Rock_Tex", "M_Wood_Tex"]),
+    ("SM_Cave_DarknessVeil.obj", "SM_Cave_DarknessVeil", False, ["M_Cave_PitchBlack"]),
     ("SM_Cave_TunnelWide.obj", "SM_Cave_TunnelWide", True, ["M_Rock_Tex", "M_Wood_Tex"]),
     ("SM_Cave_CentralHall.obj", "SM_Cave_CentralHall", True, ["M_Rock_Tex", "M_Wood_Tex"]),
-    ("SM_Cave_CrystalChamber.obj", "SM_Cave_CrystalChamber", True, ["M_Rock_Tex", "M_Ore_Tex"]),
+    ("SM_Cave_CrystalChamber.obj", "SM_Cave_CrystalChamber", True, ["M_Rock_Tex", "M_Cave_CrystalGlow"]),
     ("SM_Cave_Minecart.obj", "SM_Cave_Minecart", False, ["M_Rock_Tex", "M_Wood_Tex"]),
     ("SM_Cave_RailStraight.obj", "SM_Cave_RailStraight", False, ["M_Wood_Tex", "M_Rock_Tex"]),
-    ("SM_Cave_CrystalVein.obj", "SM_Cave_CrystalVein", False, ["M_Rock_Tex", "M_Ore_Tex"]),
+    ("SM_Cave_CrystalVein.obj", "SM_Cave_CrystalVein", False, ["M_Rock_Tex", "M_Cave_CrystalGlow"]),
     ("SM_Cave_RubbleCollapse.obj", "SM_Cave_RubbleCollapse", False, ["M_Rock_Tex"]),
     ("SM_Cave_LanternPost.obj", "SM_Cave_LanternPost", False, ["M_Wood_Tex", "M_Rock_Tex"]),
+    ("SM_Cave_CrateStack.obj", "SM_Cave_CrateStack", False, ["M_Wood_Tex", "M_Rock_Tex"]),
+    ("SM_Cave_RockPillar.obj", "SM_Cave_RockPillar", True, ["M_Rock_Tex"]),
 ]
 
 
@@ -30,11 +34,68 @@ def compile_and_save_bp(bp):
     unreal.EditorAssetLibrary.save_loaded_asset(bp)
 
 
+def ensure_cave_materials():
+    mat_dir = "/Game/Art/Materials"
+    ensure_dir(mat_dir)
+    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
+    mel = unreal.MaterialEditingLibrary
+
+    def get_or_create_mat(name):
+        path = f"{mat_dir}/{name}"
+        if unreal.EditorAssetLibrary.does_asset_exist(path):
+            return unreal.EditorAssetLibrary.load_asset(path), False
+        mat = asset_tools.create_asset(name, mat_dir, unreal.Material, unreal.MaterialFactoryNew())
+        return mat, True
+
+    pitch_black, pb_created = get_or_create_mat("M_Cave_PitchBlack")
+    if isinstance(pitch_black, unreal.Material) and pb_created:
+        try:
+            pitch_black.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+            pitch_black.set_editor_property("two_sided", True)
+            black_expr = mel.create_material_expression(pitch_black, unreal.MaterialExpressionConstant3Vector, -300, 0)
+            black_expr.set_editor_property("constant", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
+            mel.connect_material_property(black_expr, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+            mel.recompile_material(pitch_black)
+            unreal.EditorAssetLibrary.save_loaded_asset(pitch_black)
+        except Exception as exc:
+            unreal.log_warning(f"[K2_Cave_Setup] M_Cave_PitchBlack setup warning: {exc}")
+
+    crystal_glow, cg_created = get_or_create_mat("M_Cave_CrystalGlow")
+    if isinstance(crystal_glow, unreal.Material) and cg_created:
+        try:
+            base_expr = mel.create_material_expression(crystal_glow, unreal.MaterialExpressionConstant3Vector, -320, -100)
+            base_expr.set_editor_property("constant", unreal.LinearColor(0.14, 0.85, 1.0, 1.0))
+            mel.connect_material_property(base_expr, "", unreal.MaterialProperty.MP_BASE_COLOR)
+
+            emissive_expr = mel.create_material_expression(crystal_glow, unreal.MaterialExpressionConstant3Vector, -320, 80)
+            emissive_expr.set_editor_property("constant", unreal.LinearColor(0.25, 1.35, 1.85, 1.0))
+            mel.connect_material_property(emissive_expr, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+            rough_expr = mel.create_material_expression(crystal_glow, unreal.MaterialExpressionConstant, -320, 220)
+            rough_expr.set_editor_property("r", 0.22)
+            mel.connect_material_property(rough_expr, "", unreal.MaterialProperty.MP_ROUGHNESS)
+
+            mel.recompile_material(crystal_glow)
+            unreal.EditorAssetLibrary.save_loaded_asset(crystal_glow)
+        except Exception as exc:
+            unreal.log_warning(f"[K2_Cave_Setup] M_Cave_CrystalGlow setup warning: {exc}")
+
+    return {
+        "M_Rock_Tex": unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Rock_Tex"),
+        "M_Wood_Tex": unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Wood_Tex"),
+        "M_Ore_Tex": unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Ore_Tex"),
+        "M_Cave_PitchBlack": pitch_black,
+        "M_Cave_CrystalGlow": crystal_glow or unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Ore_Tex"),
+    }
+
+
 def import_cave_meshes():
     proj_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
     obj_dir = os.path.join(proj_dir, "Content", "Art", "Cave")
     dest_path = "/Game/Art/Cave"
     ensure_dir(dest_path)
+
+    mats = ensure_cave_materials()
 
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
     tasks = []
@@ -62,12 +123,6 @@ def import_cave_meshes():
 
     if tasks:
         asset_tools.import_asset_tasks(tasks)
-
-    mats = {
-        "M_Rock_Tex": unreal.EditorAssetLibrary.load_asset("/Game/Art/Materials/M_Rock_Tex"),
-        "M_Wood_Tex": unreal.EditorAssetLibrary.load_asset("/Game/Art/Materials/M_Wood_Tex"),
-        "M_Ore_Tex": unreal.EditorAssetLibrary.load_asset("/Game/Art/Materials/M_Ore_Tex"),
-    }
 
     loaded = {}
     for _, asset_name, use_complex, mat_names in CAVE_MESHES:
@@ -158,11 +213,7 @@ def spawn_point_light(label, loc, color=(1.0, 0.72, 0.30), intensity=18000.0, ra
     return pl
 
 
-def build_cave_test_map(meshes):
-    maps_dir = "/Game/Maps/TestMaps"
-    ensure_dir(maps_dir)
-    map_path = f"{maps_dir}/Map_Test_Cave"
-
+def reset_or_create_level(map_path):
     level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     ue_sys = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
     if not level_sys.new_level(map_path):
@@ -170,15 +221,185 @@ def build_cave_test_map(meshes):
         for old_actor in unreal.EditorLevelLibrary.get_all_level_actors():
             if old_actor:
                 old_actor.destroy_actor()
+    return level_sys, ue_sys.get_editor_world()
 
-    world = ue_sys.get_editor_world()
+
+def tunnel_floor_z(x):
+    """Exact sloped Z along TunnelWide_1 (-300..700: 0->-140) and TunnelWide_2 (700..1700: -140->-280)."""
+    return -0.14 * (x + 300.0)
+
+
+def build_cave_interior_map(meshes):
+    maps_dir = "/Game/Maps/TestMaps"
+    ensure_dir(maps_dir)
+    interior_path = f"{maps_dir}/Map_Cave_Interior"
+
+    level_sys, _ = reset_or_create_level(interior_path)
+
+    # Atmospheric height fog for subterranean depth
+    fog = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(2500, 0, -250), unreal.Rotator(0, 0, 0))
+    if fog:
+        fog.set_actor_label("CaveAtmosphereFog")
+        fog.component.set_editor_property("fog_density", 0.012)
+        fog.component.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.04, 0.07, 0.11, 1.0))
+
+    # Gently downward-sloping cavern chain along +X
+    # TunnelWide_1: X in [-300, 700], Z: 0 -> -140
+    spawn_mesh("Cave_TunnelWide_1", meshes.get("SM_Cave_TunnelWide"), (200, 0, 0))
+    # TunnelWide_2: X in [700, 1700], Z: -140 -> -280
+    spawn_mesh("Cave_TunnelWide_2", meshes.get("SM_Cave_TunnelWide"), (1200, 0, -140))
+    # Central Hall (vaulted cavern, floor Z = -280): X in [1700, 4100]
+    spawn_mesh("Cave_CentralHall", meshes.get("SM_Cave_CentralHall"), (2900, 0, -280))
+    # Connector Tunnel 3: X in [4100, 5100], Z: -280 -> -420
+    spawn_mesh("Cave_TunnelWide_3", meshes.get("SM_Cave_TunnelWide"), (4600, 0, -280))
+    # Deep Crystal Chamber (vaulted cavern, floor Z = -420): X in [5100, 7300]
+    spawn_mesh("Cave_CrystalChamber", meshes.get("SM_Cave_CrystalChamber"), (6200, 0, -420))
+
+    # Sloped Minecart Rails matching exact -7.97 deg descent from Hall into Entrance
+    slope_pitch = math.degrees(math.atan2(-140.0, 1000.0))  # -7.9696 deg
+    for idx, rx in enumerate((-100, 450, 1000, 1450)):
+        spawn_mesh(f"Cave_Rail_Slope_{idx+1}", meshes.get("SM_Cave_RailStraight"), (rx, 0, tunnel_floor_z(rx)), (slope_pitch, 0, 0))
+    spawn_mesh("Cave_Rail_Hall", meshes.get("SM_Cave_RailStraight"), (2000, 0, -280), (0, 0, 0))
+
+    # Interior props: Crate Stacks + Natural Rock Pillars (keeping center wide open for 8 players)
+    crate_mesh = meshes.get("SM_Cave_CrateStack")
+    for idx, (cx, cy, cz, cyaw) in enumerate([
+        (-100, 245, tunnel_floor_z(-100), 18),
+        (950, -245, tunnel_floor_z(950), -25),
+        (1950, -680, -280, 12),
+        (2550, 760, -280, -40),
+        (3680, -620, -280, 35),
+        (5480, 480, -420, -15),
+    ]):
+        spawn_mesh(f"Cave_CrateStack_{idx+1}", crate_mesh, (cx, cy, cz), (0, 0, cyaw))
+
+    pillar_mesh = meshes.get("SM_Cave_RockPillar")
+    for idx, (px, py, pz, pyaw) in enumerate([
+        (2150, -520, -280, 15),
+        (2150, 520, -280, 95),
+        (3550, -520, -280, 200),
+        (3550, 520, -280, -60),
+        (5850, -460, -420, 40),
+        (6550, 460, -420, 140),
+    ]):
+        spawn_mesh(f"Cave_RockPillar_{idx+1}", pillar_mesh, (px, py, pz), (0, 0, pyaw))
+
+    # Warm Lantern Posts & Point Lights along slope, hall & deep tunnel
+    lantern_spots = [
+        (150, 265, tunnel_floor_z(150), 180),
+        (1150, -265, tunnel_floor_z(1150), 0),
+        (2150, -720, -280, 45),
+        (2150, 720, -280, -45),
+        (3650, -720, -280, 135),
+        (3650, 720, -280, -135),
+        (4600, 265, -280 - 0.14 * (4600 - 4100), 180),
+        (5600, -550, -420, 30),
+        (6700, 550, -420, -150),
+    ]
+    for idx, (lx, ly, lz, yaw) in enumerate(lantern_spots):
+        spawn_mesh(f"Cave_LanternPost_{idx+1}", meshes.get("SM_Cave_LanternPost"), (lx, ly, lz), (0, 0, yaw))
+        spawn_point_light(f"Cave_Light_{idx+1}", (lx, ly, lz + 235), (1.0, 0.72, 0.30), 24000.0, 1650.0)
+
+    # Cool cyan crystal glows + eerie green gas glow in Deep Crystal Chamber
+    spawn_point_light("Crystal_Glow_1", (6050, -460, -160), (0.22, 0.88, 1.0), 22000.0, 1700.0)
+    spawn_point_light("Crystal_Glow_2", (6350, 460, -160), (0.22, 0.88, 1.0), 22000.0, 1700.0)
+    spawn_point_light("GasZone_EerieGlow", (6200, 0, -280), (0.25, 0.95, 0.35), 9500.0, 1100.0)
+
+    # Cave Mechanics Actors
+    blocker_cls = unreal.load_class(None, "/Script/RocketYard.CaveRubbleBlocker")
+    blocker = None
+    if blocker_cls:
+        blocker = unreal.EditorLevelLibrary.spawn_actor_from_class(blocker_cls, unreal.Vector(4150, 0, -280), unreal.Rotator(0, 0, 0))
+        if blocker:
+            blocker.set_actor_label("CaveRubble_DeepConnector")
+            rubble_mesh = meshes.get("SM_Cave_RubbleCollapse")
+            if rubble_mesh:
+                blocker.get_editor_property("rubble_mesh").set_static_mesh(rubble_mesh)
+
+    noise_cls = unreal.load_class(None, "/Script/RocketYard.CaveNoiseManager")
+    noise_mgr = None
+    if noise_cls:
+        noise_mgr = unreal.EditorLevelLibrary.spawn_actor_from_class(noise_cls, unreal.Vector(2900, 0, -80), unreal.Rotator(0, 0, 0))
+        if noise_mgr:
+            noise_mgr.set_actor_label("CaveNoiseManager")
+            if blocker:
+                noise_mgr.set_editor_property("linked_blockers", [blocker])
+
+    cart_cls = unreal.load_class(None, "/Script/RocketYard.CaveMinecart")
+    cart = None
+    if cart_cls:
+        cart_start = unreal.Vector(1650, 0, -253)
+        cart_end = unreal.Vector(-300, 0, 20)
+        cart = unreal.EditorLevelLibrary.spawn_actor_from_class(cart_cls, cart_start, unreal.Rotator(slope_pitch, 0, 0))
+        if cart:
+            cart.set_actor_label("CaveMinecart")
+            cart_mesh = meshes.get("SM_Cave_Minecart")
+            if cart_mesh:
+                cart.get_editor_property("cart_mesh").set_static_mesh(cart_mesh)
+            cart.set_editor_property("track_start_location", cart_start)
+            cart.set_editor_property("track_end_location", cart_end)
+
+    gas_cls = unreal.load_class(None, "/Script/RocketYard.CaveGasZone")
+    if gas_cls:
+        gas = unreal.EditorLevelLibrary.spawn_actor_from_class(gas_cls, unreal.Vector(6200, 0, -220), unreal.Rotator(0, 0, 0))
+        if gas:
+            gas.set_actor_label("CaveGasZone_CrystalVault")
+
+    # 6 WeakSpot veins in Central Hall (Z = -280) + 4 PrecisionDiamond veins in Crystal Chamber (Z = -420)
+    vein_cls = unreal.load_class(None, "/Script/RocketYard.CaveWorkNode")
+    rock_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Art/LowPoly/SM_MineRock")
+    crystal_mesh = meshes.get("SM_Cave_CrystalVein")
+
+    if vein_cls:
+        hall_spots = [
+            (2250, -900, 0), (2900, -950, 10), (3550, -900, -15),
+            (2250, 900, 180), (2900, 950, 170), (3550, 900, 195),
+        ]
+        for idx, (vx, vy, vyaw) in enumerate(hall_spots):
+            node = unreal.EditorLevelLibrary.spawn_actor_from_class(vein_cls, unreal.Vector(vx, vy, -280), unreal.Rotator(0, vyaw, 0))
+            if node:
+                node.set_actor_label(f"CaveVein_WeakSpot_{idx+1}")
+                node.set_editor_property("vein_mode", unreal.CaveVeinMode.WEAK_SPOT_CRACK)
+                if noise_mgr:
+                    node.set_editor_property("linked_noise_manager", noise_mgr)
+                if cart:
+                    node.set_editor_property("linked_minecart", cart)
+                if rock_mesh:
+                    node.get_editor_property("station_mesh").set_static_mesh(rock_mesh)
+
+        diamond_spots = [
+            (5650, -620, 20), (6750, -620, -25),
+            (5650, 620, 160), (6750, 620, 205),
+        ]
+        for idx, (vx, vy, vyaw) in enumerate(diamond_spots):
+            node = unreal.EditorLevelLibrary.spawn_actor_from_class(vein_cls, unreal.Vector(vx, vy, -420), unreal.Rotator(0, vyaw, 0))
+            if node:
+                node.set_actor_label(f"CaveVein_Diamond_{idx+1}")
+                node.set_editor_property("vein_mode", unreal.CaveVeinMode.PRECISION_DIAMOND)
+                if noise_mgr:
+                    node.set_editor_property("linked_noise_manager", noise_mgr)
+                if crystal_mesh:
+                    node.get_editor_property("station_mesh").set_static_mesh(crystal_mesh)
+
+    level_sys.save_current_level()
+    unreal.log(f"[K2_Cave_Setup] Egimli ic magara haritasi kaydedildi: {interior_path}")
+    return interior_path
+
+
+def build_cave_test_map(meshes, interior_map_path):
+    maps_dir = "/Game/Maps/TestMaps"
+    ensure_dir(maps_dir)
+    map_path = f"{maps_dir}/Map_Test_Cave"
+
+    level_sys, world = reset_or_create_level(map_path)
+
     gm_bp = unreal.EditorAssetLibrary.load_asset("/Game/Blueprints/Core/BP_GM_PrisonIsland_MVP")
     if world and gm_bp and gm_bp.generated_class():
         world.get_world_settings().set_editor_property("default_game_mode", gm_bp.generated_class())
 
-    # Outer sunlight + staging ground for 10 players outside cave entrance
     sun = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1200), unreal.Rotator(-42, -35, 0))
-    sun.set_actor_label("SunLight")
+    if sun:
+        sun.set_actor_label("SunLight")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0)).set_actor_label("SkyAtmosphere")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 600)).set_actor_label("SkyLight")
 
@@ -198,123 +419,68 @@ def build_cave_test_map(meshes):
         if ps:
             ps.set_actor_label(f"PlayerStart_{i+1}")
 
-    # Quota Dropoff chest near entrance so minecart/players can deliver outside
+    # Quota Dropoff chest near entrance
     dropoff_cls = unreal.load_class(None, "/Script/RocketYard.QuotaDropoffActor")
     if dropoff_cls:
         d = unreal.EditorLevelLibrary.spawn_actor_from_class(dropoff_cls, unreal.Vector(-1100, -450, 40), unreal.Rotator(0, 0, 0))
         if d:
             d.set_actor_label("QuotaDropoff_Cave")
 
-    # Zone 1 -> Zone 2 -> Zone 3 modular 10-player cave chain along +X
-    # Entrance Portal: X in [-900, -300]
-    spawn_mesh("Cave_EntrancePortal", meshes.get("SM_Cave_EntrancePortal"), (-600, 0, 0))
-    # Wide Tunnel 1 & 2: X in [-300, 700] and [700, 1700]
-    spawn_mesh("Cave_TunnelWide_1", meshes.get("SM_Cave_TunnelWide"), (200, 0, 0))
-    spawn_mesh("Cave_TunnelWide_2", meshes.get("SM_Cave_TunnelWide"), (1200, 0, 0))
-    # Central Hall (24m x 24m): X in [1700, 4100] (center 2900)
-    spawn_mesh("Cave_CentralHall", meshes.get("SM_Cave_CentralHall"), (2900, 0, 0))
-    # Connector Tunnel 3 (Hall -> Deep Crystal Vault): X in [4100, 5100]
-    spawn_mesh("Cave_TunnelWide_3", meshes.get("SM_Cave_TunnelWide"), (4600, 0, 0))
-    # Deep Crystal Chamber (22m x 18m): X in [5100, 7300] (center 6200)
-    spawn_mesh("Cave_CrystalChamber", meshes.get("SM_Cave_CrystalChamber"), (6200, 0, 0))
+    # Short exterior minecart rail entering the dark portal mouth
+    spawn_mesh("Cave_Rail_Entrance", meshes.get("SM_Cave_RailStraight"), (-600, 0, 0))
+    spawn_mesh("Cave_LanternPost_Exterior", meshes.get("SM_Cave_LanternPost"), (-920, -320, 0), (0, 0, 15))
+    spawn_point_light("Cave_Light_Exterior", (-880, -320, 235), (1.0, 0.72, 0.30), 18000.0, 1200.0)
 
-    # Minecart Rails from Hall (2300) out to Entrance (-900)
-    for idx, rx in enumerate((-600, 0, 600, 1200, 1800, 2400)):
-        spawn_mesh(f"Cave_Rail_{idx+1}", meshes.get("SM_Cave_RailStraight"), (rx, 0, 0))
+    # Dark Cave Entrance Portal Actor (streams Map_Cave_Interior on entry)
+    portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveEntrancePortalActor")
+    if portal_cls:
+        portal = unreal.EditorLevelLibrary.spawn_actor_from_class(portal_cls, unreal.Vector(-600, 0, 0), unreal.Rotator(0, 0, 0))
+        if portal:
+            portal.set_actor_label("Cave_EntrancePortal")
+            portal_mesh = meshes.get("SM_Cave_EntrancePortal")
+            veil_mesh = meshes.get("SM_Cave_DarknessVeil")
+            if portal_mesh:
+                portal.get_editor_property("portal_mesh").set_static_mesh(portal_mesh)
+            if veil_mesh:
+                portal.get_editor_property("darkness_veil_mesh").set_static_mesh(veil_mesh)
+            portal.set_editor_property("cave_interior_level_name", unreal.Name("Map_Cave_Interior"))
+            portal.set_editor_property("enable_level_streaming", True)
+            portal.set_editor_property("hide_veil_when_inside", True)
+    else:
+        spawn_mesh("Cave_EntrancePortal", meshes.get("SM_Cave_EntrancePortal"), (-600, 0, 0))
 
-    # Lantern Posts + Warm Lights throughout all 3 zones
-    for idx, (lx, ly, yaw) in enumerate([
-        (-550, -260, 0), (150, 260, 180), (1150, -260, 0),
-        (2150, -700, 45), (2150, 700, -45), (3650, -700, 135), (3650, 700, -135),
-        (4600, 260, 180), (5600, -550, 30), (6700, 550, -150),
-    ]):
-        spawn_mesh(f"Cave_LanternPost_{idx+1}", meshes.get("SM_Cave_LanternPost"), (lx, ly, 0), (0, 0, yaw))
-        spawn_point_light(f"Cave_Light_{idx+1}", (lx, ly, 235), (1.0, 0.72, 0.30), 22000.0, 1500.0)
+    # Attach Map_Cave_Interior as a dynamically streamed sublevel (not loaded until player enters)
+    if world:
+        try:
+            streaming = unreal.EditorLevelUtils.add_level_to_world(world, interior_map_path, unreal.LevelStreamingDynamic)
+            if streaming:
+                for prop_name in ("initially_loaded", "initially_visible"):
+                    try:
+                        streaming.set_editor_property(prop_name, False)
+                    except Exception:
+                        pass
+                try:
+                    streaming.set_should_be_loaded(False)
+                    streaming.set_should_be_visible(False)
+                except Exception:
+                    pass
+                unreal.log(f"[K2_Cave_Setup] Streaming sublevel eklendi: {interior_map_path}")
+        except Exception as exc:
+            unreal.log_warning(f"[K2_Cave_Setup] Sublevel ekleme uyarisi: {exc}")
 
-    # Cool cyan ambient lights inside Deep Crystal Chamber
-    spawn_point_light("Crystal_Glow_1", (6100, -450, 260), (0.25, 0.85, 1.0), 18000.0, 1600.0)
-    spawn_point_light("Crystal_Glow_2", (6300, 450, 260), (0.25, 0.85, 1.0), 18000.0, 1600.0)
-
-    # Cave Mechanics Actors
-    blocker_cls = unreal.load_class(None, "/Script/RocketYard.CaveRubbleBlocker")
-    blocker = None
-    if blocker_cls:
-        blocker = unreal.EditorLevelLibrary.spawn_actor_from_class(blocker_cls, unreal.Vector(4150, 0, 0), unreal.Rotator(0, 0, 0))
-        if blocker:
-            blocker.set_actor_label("CaveRubble_DeepConnector")
-            rubble_mesh = meshes.get("SM_Cave_RubbleCollapse")
-            if rubble_mesh:
-                blocker.get_editor_property("rubble_mesh").set_static_mesh(rubble_mesh)
-
-    noise_cls = unreal.load_class(None, "/Script/RocketYard.CaveNoiseManager")
-    noise_mgr = None
-    if noise_cls:
-        noise_mgr = unreal.EditorLevelLibrary.spawn_actor_from_class(noise_cls, unreal.Vector(2900, 0, 200), unreal.Rotator(0, 0, 0))
-        if noise_mgr:
-            noise_mgr.set_actor_label("CaveNoiseManager")
-            if blocker:
-                noise_mgr.set_editor_property("linked_blockers", [blocker])
-
-    cart_cls = unreal.load_class(None, "/Script/RocketYard.CaveMinecart")
-    cart = None
-    if cart_cls:
-        cart = unreal.EditorLevelLibrary.spawn_actor_from_class(cart_cls, unreal.Vector(2400, 0, 20), unreal.Rotator(0, 0, 0))
-        if cart:
-            cart.set_actor_label("CaveMinecart")
-            cart_mesh = meshes.get("SM_Cave_Minecart")
-            if cart_mesh:
-                cart.get_editor_property("cart_mesh").set_static_mesh(cart_mesh)
-            cart.set_editor_property("track_start_location", unreal.Vector(2400, 0, 20))
-            cart.set_editor_property("track_end_location", unreal.Vector(-700, 0, 20))
-
-    gas_cls = unreal.load_class(None, "/Script/RocketYard.CaveGasZone")
-    if gas_cls:
-        gas = unreal.EditorLevelLibrary.spawn_actor_from_class(gas_cls, unreal.Vector(6200, 0, 200), unreal.Rotator(0, 0, 0))
-        if gas:
-            gas.set_actor_label("CaveGasZone_CrystalVault")
-
-    # 6 WeakSpot veins in Central Hall + 4 PrecisionDiamond veins in Deep Crystal Chamber
-    vein_cls = unreal.load_class(None, "/Script/RocketYard.CaveWorkNode")
-    rock_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Art/LowPoly/SM_MineRock")
-    crystal_mesh = meshes.get("SM_Cave_CrystalVein")
-
-    if vein_cls:
-        hall_spots = [
-            (2250, -900, 0), (2900, -950, 10), (3550, -900, -15),
-            (2250, 900, 180), (2900, 950, 170), (3550, 900, 195),
-        ]
-        for idx, (vx, vy, vyaw) in enumerate(hall_spots):
-            node = unreal.EditorLevelLibrary.spawn_actor_from_class(vein_cls, unreal.Vector(vx, vy, 0), unreal.Rotator(0, vyaw, 0))
-            if node:
-                node.set_actor_label(f"CaveVein_WeakSpot_{idx+1}")
-                node.set_editor_property("vein_mode", unreal.CaveVeinMode.WEAK_SPOT_CRACK)
-                if noise_mgr:
-                    node.set_editor_property("linked_noise_manager", noise_mgr)
-                if cart:
-                    node.set_editor_property("linked_minecart", cart)
-                if rock_mesh:
-                    node.get_editor_property("station_mesh").set_static_mesh(rock_mesh)
-
-        diamond_spots = [
-            (5650, -620, 20), (6750, -620, -25),
-            (5650, 620, 160), (6750, 620, 205),
-        ]
-        for idx, (vx, vy, vyaw) in enumerate(diamond_spots):
-            node = unreal.EditorLevelLibrary.spawn_actor_from_class(vein_cls, unreal.Vector(vx, vy, 0), unreal.Rotator(0, vyaw, 0))
-            if node:
-                node.set_actor_label(f"CaveVein_Diamond_{idx+1}")
-                node.set_editor_property("vein_mode", unreal.CaveVeinMode.PRECISION_DIAMOND)
-                if noise_mgr:
-                    node.set_editor_property("linked_noise_manager", noise_mgr)
-                if crystal_mesh:
-                    node.get_editor_property("station_mesh").set_static_mesh(crystal_mesh)
-
+    try:
+        level_sys.set_current_level_by_name("PersistentLevel")
+    except Exception:
+        pass
+    level_sys.save_all_dirty_levels()
     level_sys.save_current_level()
-    unreal.log(f"[K2_Cave_Setup] 10 oyunculu tam magara test haritasi kaydedildi: {map_path}")
+    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
+    unreal.log(f"[K2_Cave_Setup] 8 oyunculu dis magara + streaming haritasi kaydedildi: {map_path}")
 
 
 if __name__ == "__main__":
     loaded_meshes = import_cave_meshes()
     create_cave_widgets_and_bind_controller()
-    build_cave_test_map(loaded_meshes)
-    unreal.log("[K2_Cave_Setup] Magara modelleri, mekanikler, mini-oyunlar ve Map_Test_Cave hazir.")
+    interior_path = build_cave_interior_map(loaded_meshes)
+    build_cave_test_map(loaded_meshes, interior_path)
+    unreal.log("[K2_Cave_Setup] Magara modelleri, WASD/stream portali, egimli ic mekan ve Map_Test_Cave hazir.")
