@@ -1,9 +1,16 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Blueprint/UserWidget.h"
+#include "Cave/CaveMinecart.h"
+#include "Cave/CaveNoiseManager.h"
+#include "Cave/CaveWorkNode.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Engine/World.h"
 #include "Escape/RocketSiteBase.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_BlackMarketBase.h"
+#include "UI/WBP_CaveDiamondExtractMiniGame.h"
+#include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_DetectorMiniGameBase.h"
 #include "UI/WBP_MainHUDBase.h"
@@ -31,6 +38,89 @@ void APC_PrisonerController_K2::BeginPlay()
 void APC_PrisonerController_K2::Client_OpenWorkMiniGame_Implementation(AWorkNodeBase* WorkNode)
 {
 	OpenWorkMiniGameForNode(WorkNode);
+}
+
+void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWorkNode* CaveNode)
+{
+	if (!IsLocalController() || !CaveNode)
+	{
+		return;
+	}
+
+	if (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond && CaveDiamondExtractClass)
+	{
+		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
+		{
+			DiamondUI->AddToViewport(20);
+			DiamondUI->InitForCaveNode(CaveNode);
+			FocusWidgetUI(DiamondUI, false);
+		}
+	}
+	else if (CaveWeakSpotClass)
+	{
+		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
+		{
+			WeakUI->AddToViewport(20);
+			WeakUI->InitForCaveNode(CaveNode);
+			FocusWidgetUI(WeakUI, false);
+		}
+	}
+}
+
+void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(ACaveWorkNode* CaveNode, bool bSuccess, bool bPerfectExtract, int32 MissCount)
+{
+	if (!HasAuthority() || !CaveNode)
+	{
+		return;
+	}
+
+	if (CaveNode->LinkedNoiseManager && MissCount > 0)
+	{
+		CaveNode->LinkedNoiseManager->AddNoise(static_cast<float>(MissCount) * 15.f, this);
+	}
+
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+
+	if (!bSuccess)
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kazi basarisiz oldu! Magarada gurultu cikti.")));
+		return;
+	}
+
+	if (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond)
+	{
+		if (bPerfectExtract && CaveNode->ContrabandDrops.Num() > 0)
+		{
+			Client_OpenContrabandChoiceUI(CaveNode->ContrabandDrops[0]);
+		}
+		else
+		{
+			if (Stash)
+			{
+				Stash->AddLegalItem(CaveNode->NormalDrop);
+			}
+			Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi cikti.")));
+		}
+		return;
+	}
+
+	if (Stash)
+	{
+		Stash->AddLegalItem(CaveNode->NormalDrop);
+	}
+	if (CaveNode->LinkedMinecart)
+	{
+		CaveNode->LinkedMinecart->AddOre(2);
+	}
+	if (CaveNode->ContrabandDrops.Num() > 0 && FMath::FRand() <= 0.25f)
+	{
+		Client_OpenContrabandChoiceUI(CaveNode->ContrabandDrops[0]);
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kaya kirildi! (+Tas & +2 Cevher Arabaya)")));
+	}
 }
 
 void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
@@ -296,4 +386,30 @@ void APC_PrisonerController_K2::K2_TestRocket()
 void APC_PrisonerController_K2::K2_TestMatchEnd()
 {
 	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan basariyla kactin!")));
+}
+
+void APC_PrisonerController_K2::K2_TestWeakSpot()
+{
+	if (IsLocalController() && CaveWeakSpotClass)
+	{
+		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
+		{
+			WeakUI->AddToViewport(20);
+			WeakUI->InitForCaveNode(nullptr);
+			FocusWidgetUI(WeakUI, false);
+		}
+	}
+}
+
+void APC_PrisonerController_K2::K2_TestDiamondExtract()
+{
+	if (IsLocalController() && CaveDiamondExtractClass)
+	{
+		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
+		{
+			DiamondUI->AddToViewport(20);
+			DiamondUI->InitForCaveNode(nullptr);
+			FocusWidgetUI(DiamondUI, false);
+		}
+	}
 }

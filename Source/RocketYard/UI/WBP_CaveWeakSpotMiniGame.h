@@ -1,0 +1,76 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Blueprint/UserWidget.h"
+#include "WBP_CaveWeakSpotMiniGame.generated.h"
+
+class ACaveWorkNode;
+class UButton;
+class UCanvasPanel;
+class UProgressBar;
+class UTextBlock;
+
+UCLASS(Abstract, Blueprintable)
+class ROCKETYARD_API UWBP_CaveWeakSpotMiniGame : public UUserWidget
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
+	TWeakObjectPtr<ACaveWorkNode> ActiveCaveNode;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
+	int32 RequiredHits = 4;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
+	int32 MaxMisses = 3;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
+	float TimePerSpot = 2.6f;
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
+	void InitForCaveNode(ACaveWorkNode* InNode);
+
+protected:
+	virtual TSharedRef<SWidget> RebuildWidget() override;
+	virtual void NativeConstruct() override;
+	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_Title;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_Status;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UProgressBar> Bar_Timer;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> Canvas_RockArea;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_RockMiss;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_WeakSpot;
+
+	UFUNCTION()
+	void HandleWeakSpotClicked();
+
+	UFUNCTION()
+	void HandleRockMissClicked();
+
+private:
+	int32 Hits = 0;
+	int32 Misses = 0;
+	float SpotTimeRemaining = 2.6f;
+	bool bActive = false;
+
+	void BuildDefaultLayout();
+	void SpawnNextWeakSpot();
+	void RegisterMiss();
+	void FinishGame(bool bSuccess);
+	void UpdateStatusText();
+};

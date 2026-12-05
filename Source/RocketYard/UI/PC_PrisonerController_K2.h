@@ -5,9 +5,12 @@
 #include "Core/RocketYardTypes.h"
 #include "PC_PrisonerController_K2.generated.h"
 
+class ACaveWorkNode;
 class ARocketSiteBase;
 class AWorkNodeBase;
 class UWBP_BlackMarketBase;
+class UWBP_CaveDiamondExtractMiniGame;
+class UWBP_CaveWeakSpotMiniGame;
 class UWBP_ChoicePromptBase;
 class UWBP_DetectorMiniGameBase;
 class UWBP_MainHUDBase;
@@ -49,6 +52,18 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MatchEndBase> MatchEndClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|Cave")
+	TSubclassOf<UWBP_CaveWeakSpotMiniGame> CaveWeakSpotClass;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|Cave")
+	TSubclassOf<UWBP_CaveDiamondExtractMiniGame> CaveDiamondExtractClass;
+
+	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
+	void Client_OpenCaveMiniGame(ACaveWorkNode* CaveNode);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
+	void Server_ReportCaveMiniGameResult(ACaveWorkNode* CaveNode, bool bSuccess, bool bPerfectExtract, int32 MissCount);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode);
@@ -119,6 +134,12 @@ public:
 
 	UFUNCTION(Exec)
 	void K2_TestMatchEnd();
+
+	UFUNCTION(Exec)
+	void K2_TestWeakSpot();
+
+	UFUNCTION(Exec)
+	void K2_TestDiamondExtract();
 
 protected:
 	virtual void BeginPlay() override;
