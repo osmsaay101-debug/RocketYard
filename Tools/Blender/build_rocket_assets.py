@@ -7,7 +7,7 @@ import bmesh
 import bpy
 from mathutils import Vector
 
-SRC_GLB = r"c:\Users\Taha\Downloads\071ea606289e2bfcf0aaa770808ecb3e.glb"
+SRC_GLB = r"c:\Users\Taha\Downloads\dd3ce7d97809a6aaca4b41ab147a98e9.glb"
 ROCKET_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket"
 TEX_DIR = os.path.join(ROCKET_DIR, "Textures")
 RIGGED_DIR = os.path.join(ROCKET_DIR, "Rigged")
@@ -144,14 +144,14 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
     m_flame_inner = make_flame_mat("M_Rocket_FlameInner", (1.0, 0.92, 0.35, 1.0), 14.0)
 
     nozzle_pts = [
-        (0.0, 1.5, 1.45),      # Main rear booster / tank nozzle
-        (-0.75, -1.25, 1.80),  # Left shuttle nozzle
-        (0.75, -1.25, 1.80),   # Right shuttle nozzle
+        (-2.05, 0.95, 1.45),   # Left side booster nozzle
+        (2.05, 0.95, 1.45),    # Right side booster nozzle
+        (0.0, -1.05, 1.45),    # Center shuttle nozzle
     ]
     flame_outer_obj = add_flame_cones("FlameOuterMesh", nozzle_pts, radius=0.68, length=3.4, mat=m_flame_outer)
     flame_inner_obj = add_flame_cones("FlameInnerMesh", nozzle_pts, radius=0.38, length=2.2, mat=m_flame_inner)
 
-    # Physically bisect LaunchPad (Z <= 1.30m) from RocketBody (Z >= 1.30m) so zero triangles stretch
+    # Physically bisect LaunchPad (Z <= 1.15m) from RocketBody (Z >= 1.15m) so zero triangles stretch
     pad_obj = rocket_obj.copy()
     pad_obj.data = rocket_obj.data.copy()
     bpy.context.collection.objects.link(pad_obj)
@@ -161,7 +161,7 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
     bmesh.ops.bisect_plane(
         bm_pad,
         geom=bm_pad.verts[:] + bm_pad.edges[:] + bm_pad.faces[:],
-        plane_co=(0.0, 0.0, 1.30),
+        plane_co=(0.0, 0.0, 1.15),
         plane_no=(0.0, 0.0, 1.0),
         clear_outer=True,
     )
@@ -178,7 +178,7 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
     bmesh.ops.bisect_plane(
         bm_body,
         geom=bm_body.verts[:] + bm_body.edges[:] + bm_body.faces[:],
-        plane_co=(0.0, 0.0, 1.30),
+        plane_co=(0.0, 0.0, 1.15),
         plane_no=(0.0, 0.0, 1.0),
         clear_inner=True,
     )
@@ -400,22 +400,9 @@ def main() -> None:
         img.save()
         img.pack()
 
-    # Export Full Static Rocket
+    # Export Full Static Rocket (build stages skipped; separate inner-to-outer models will be supplied later)
     os.makedirs(ROCKET_DIR, exist_ok=True)
     export_static_fbx(rocket, os.path.join(ROCKET_DIR, "SM_Rocket_Full.fbx"))
-
-    # Export 5 Build Stages matching DT_RocketParts.csv
-    stages = [
-        ("SM_Rocket_Stage1_Frame", 2.3),
-        ("SM_Rocket_Stage2_Hull", 5.5),
-        ("SM_Rocket_Stage3_Fuel", 8.2),
-        ("SM_Rocket_Stage4_Engine", 9.8),
-        ("SM_Rocket_Stage5_Full", None),
-    ]
-    for sname, zcut in stages:
-        st_obj = create_sliced_stage(rocket, sname, zcut)
-        export_static_fbx(st_obj, os.path.join(ROCKET_DIR, f"{sname}.fbx"))
-        bpy.data.objects.remove(st_obj, do_unlink=True)
 
     # Export Rigged Launch Skeletal Mesh + Liftoff/Flame Animation
     build_rigged_rocket_and_liftoff(rocket)

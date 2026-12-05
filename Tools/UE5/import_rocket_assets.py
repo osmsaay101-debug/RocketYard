@@ -66,11 +66,6 @@ def run_import() -> None:
 
     static_names = [
         "SM_Rocket_Full",
-        "SM_Rocket_Stage1_Frame",
-        "SM_Rocket_Stage2_Hull",
-        "SM_Rocket_Stage3_Fuel",
-        "SM_Rocket_Stage4_Engine",
-        "SM_Rocket_Stage5_Full",
     ]
     static_tasks = []
     for sname in static_names:
