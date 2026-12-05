@@ -16,6 +16,7 @@ public:
 	AGM_PrisonIsland();
 
 	virtual void BeginPlay() override;
+	virtual void PostLogin(APlayerController* NewPlayer) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
@@ -41,6 +42,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void StartNewDay();
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Scaling")
+	void ApplyPlayerCountScaling();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void InitializeDailyQuotas();

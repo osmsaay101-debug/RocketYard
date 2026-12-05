@@ -1,6 +1,7 @@
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveRubbleBlocker.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RocketYardScaling.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
@@ -50,7 +51,8 @@ void ACaveNoiseManager::AddNoise(float Amount, AController* InstigatorController
 		return;
 	}
 
-	CaveInstability = FMath::Clamp(CaveInstability + Amount, 0.f, 100.f);
+	const float ScaledAmount = Amount * URocketYardScalingLibrary::GetCaveNoiseScale(URocketYardScalingLibrary::GetActivePlayerCount(this));
+	CaveInstability = FMath::Clamp(CaveInstability + ScaledAmount, 0.f, 100.f);
 	if (CaveInstability >= 100.f)
 	{
 		CaveInstability = 35.f;

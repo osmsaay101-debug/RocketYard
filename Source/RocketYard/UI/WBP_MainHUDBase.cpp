@@ -144,7 +144,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 		if (Txt_DayNumber)
 		{
-			Txt_DayNumber->SetText(FText::FromString(FString::Printf(TEXT("Gun %d"), IslandState->CurrentDay)));
+			const int32 PlayerCount = FMath::Max(1, IslandState->PlayerArray.Num());
+			Txt_DayNumber->SetText(FText::FromString(FString::Printf(TEXT("Gun %d | %d Oyuncu"), IslandState->CurrentDay, PlayerCount)));
 		}
 	}
 

@@ -2,6 +2,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RocketYardScaling.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
 
@@ -49,7 +50,7 @@ void ACaveMinecart::Interact_Implementation(AController* Interactor)
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bCoopBoost = (Now - LastPushServerTime <= 2.5) && LastPusher.IsValid() && (LastPusher.Get() != Interactor);
-	const float Step = bCoopBoost ? 0.30f : 0.15f;
+	const float Step = URocketYardScalingLibrary::GetMinecartPushStep(URocketYardScalingLibrary::GetActivePlayerCount(this), bCoopBoost);
 
 	LastPushServerTime = Now;
 	LastPusher = Interactor;

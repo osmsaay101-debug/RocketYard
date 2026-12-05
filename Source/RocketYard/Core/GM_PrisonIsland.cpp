@@ -1,8 +1,11 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
-#include "Player/CH_Prisoner.h"
+#include "Core/RocketYardScaling.h"
 #include "Engine/DataTable.h"
+#include "EngineUtils.h"
+#include "Escape/RocketSiteBase.h"
+#include "Player/CH_Prisoner.h"
 
 AGM_PrisonIsland::AGM_PrisonIsland()
 {
@@ -15,8 +18,44 @@ AGM_PrisonIsland::AGM_PrisonIsland()
 void AGM_PrisonIsland::BeginPlay()
 {
 	Super::BeginPlay();
+	ApplyPlayerCountScaling();
 	InitializeDailyQuotas();
 	ApplyPhaseState(EDayPhase::Day);
+}
+
+void AGM_PrisonIsland::PostLogin(APlayerController* NewPlayer)
+{
+	Super::PostLogin(NewPlayer);
+	ApplyPlayerCountScaling();
+}
+
+void AGM_PrisonIsland::ApplyPlayerCountScaling()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const int32 PlayerCount = URocketYardScalingLibrary::GetActivePlayerCount(this);
+	const int32 TargetSeats = URocketYardScalingLibrary::GetDefaultRocketSeatCapacity(PlayerCount);
+
+	for (TActorIterator<ARocketSiteBase> It(World); It; ++It)
+	{
+		ARocketSiteBase* RocketSite = *It;
+		if (RocketSite && RocketSite->CurrentStage == ERocketStage::Stage0_Empty)
+		{
+			RocketSite->MaxSeatCapacity = TargetSeats;
+		}
+	}
+
+	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
+	{
+		if (IslandState->CurrentDay == 1 && IslandState->DailyQuotaCurrent == 0)
+		{
+			InitializeDailyQuotas();
+		}
+	}
 }
 
 void AGM_PrisonIsland::Tick(float DeltaSeconds)
@@ -86,6 +125,7 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 	IslandState->DailyQuotas.Empty();
 	IslandState->DailyQuotaCurrent = 0;
 	int32 TotalTarget = 0;
+	const float QuotaScale = URocketYardScalingLibrary::GetQuotaMultiplier(URocketYardScalingLibrary::GetActivePlayerCount(this));
 
 	if (DailyQuotasTable)
 	{
@@ -97,11 +137,12 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 			{
 				continue;
 			}
+			const int32 RawTarget = Row->BaseTargetAmount + (IslandState->CurrentDay - 1) * Row->PerDayIncrease;
 			FResourceQuotaEntry Entry;
 			Entry.ResourceId = Row->ResourceId;
 			Entry.DisplayName = Row->DisplayName;
 			Entry.CurrentAmount = 0;
-			Entry.TargetAmount = Row->BaseTargetAmount + (IslandState->CurrentDay - 1) * Row->PerDayIncrease;
+			Entry.TargetAmount = FMath::Max(1, FMath::RoundToInt(static_cast<float>(RawTarget) * QuotaScale));
 			TotalTarget += Entry.TargetAmount;
 			IslandState->DailyQuotas.Add(Entry);
 		}
@@ -109,10 +150,11 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 	else
 	{
 		const int32 DayOffset = IslandState->CurrentDay - 1;
-		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, 50 + DayOffset * 10 });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, 20 + DayOffset * 5 });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Saman")), 0, 30 + DayOffset * 5 });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, 15 + DayOffset * 5 });
+		auto Scaled = [QuotaScale](int32 Val) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Val) * QuotaScale)); };
+		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(50 + DayOffset * 10) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(20 + DayOffset * 5) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Saman")), 0, Scaled(30 + DayOffset * 5) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(15 + DayOffset * 5) });
 
 		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
 		{
