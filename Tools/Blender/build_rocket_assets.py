@@ -284,17 +284,18 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
             lift_z = 0.0
             sx, sy = 0.0, 0.0
             rx, ry = 0.0, 0.0
-            f_y_out = -4.2
-            f_y_in = -3.5
+            f_y_out = 5.5
+            f_y_in = 5.5
         elif f <= 45:
             t_ign = (f - 10) / 35.0
+            t_emerge = min(1.0, (f - 10) / 6.0)
             lift_z = 0.08 * t_ign
             sx = 0.08 * math.sin(f * 2.3)
             sy = 0.07 * math.cos(f * 2.9)
             rx = math.radians(1.4 * math.sin(f * 1.9))
             ry = math.radians(1.2 * math.cos(f * 2.5))
-            f_y_out = -4.2 * (1.0 - t_ign) + 0.35 * math.sin(f * 3.7) * t_ign
-            f_y_in = -3.5 * (1.0 - t_ign) - 0.25 * math.sin(f * 4.3) * t_ign
+            f_y_out = 2.0 * (1.0 - t_emerge) + 0.25 + 0.35 * math.sin(f * 3.7) * t_emerge
+            f_y_in = 2.0 * (1.0 - t_emerge) + 0.15 - 0.25 * math.sin(f * 4.3) * t_emerge
         else:
             t_fly = (f - 45) / 105.0
             lift_z = 0.08 + 45.0 * (t_fly * t_fly)
