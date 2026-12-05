@@ -1,0 +1,145 @@
+#include "Cave/CaveEntrancePortalActor.h"
+#include "Components/BoxComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/LatentActionManager.h"
+#include "Kismet/GameplayStatics.h"
+#include "Player/CH_Prisoner.h"
+
+ACaveEntrancePortalActor::ACaveEntrancePortalActor()
+{
+	bReplicates = true;
+
+	PortalMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PortalMesh"));
+	RootComponent = PortalMesh;
+	PortalMesh->SetCollisionProfileName(TEXT("BlockAll"));
+
+	DarknessVeilMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DarknessVeilMesh"));
+	DarknessVeilMesh->SetupAttachment(PortalMesh);
+	DarknessVeilMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DarknessVeilMesh->SetCastShadow(false);
+
+	EntranceTrigger = CreateDefaultSubobject<UBoxComponent>(TEXT("EntranceTrigger"));
+	EntranceTrigger->SetupAttachment(PortalMesh);
+	EntranceTrigger->SetRelativeLocation(FVector(170.f, 0.f, 180.f));
+	EntranceTrigger->SetBoxExtent(FVector(250.f, 360.f, 260.f));
+	EntranceTrigger->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+	EntranceTrigger->SetGenerateOverlapEvents(true);
+}
+
+void ACaveEntrancePortalActor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (EntranceTrigger)
+	{
+		EntranceTrigger->OnComponentBeginOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleTriggerBeginOverlap);
+		EntranceTrigger->OnComponentEndOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleTriggerEndOverlap);
+	}
+}
+
+void ACaveEntrancePortalActor::HandleTriggerBeginOverlap(
+	UPrimitiveComponent* OverlappedComp,
+	AActor* OtherActor,
+	UPrimitiveComponent* OtherComp,
+	int32 OtherBodyIndex,
+	bool bFromSweep,
+	const FHitResult& SweepResult)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor);
+	if (!Prisoner)
+	{
+		return;
+	}
+
+	PruneInvalidPrisoners();
+	InsidePrisoners.Add(Prisoner);
+
+	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
+	{
+		DarknessVeilMesh->SetVisibility(false, true);
+	}
+
+	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
+	{
+		if (HasAuthority())
+		{
+			if (!bInteriorLoaded)
+			{
+				UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, false, MakeLatentInfo());
+				bInteriorLoaded = true;
+			}
+		}
+		else if (Prisoner->IsLocallyControlled() && !bClientInteriorLoaded)
+		{
+			UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, false, MakeLatentInfo());
+			bClientInteriorLoaded = true;
+		}
+	}
+}
+
+void ACaveEntrancePortalActor::HandleTriggerEndOverlap(
+	UPrimitiveComponent* OverlappedComp,
+	AActor* OtherActor,
+	UPrimitiveComponent* OtherComp,
+	int32 OtherBodyIndex)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor);
+	if (!Prisoner || !EntranceTrigger)
+	{
+		return;
+	}
+
+	// Only treat as exiting outside when the player moves past the exterior (-Forward) face of the trigger.
+	const FVector Delta = Prisoner->GetActorLocation() - EntranceTrigger->GetComponentLocation();
+	const float SideDot = FVector::DotProduct(Delta, GetActorForwardVector());
+	if (SideDot >= 0.f)
+	{
+		return;
+	}
+
+	InsidePrisoners.Remove(Prisoner);
+	PruneInvalidPrisoners();
+
+	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
+	{
+		DarknessVeilMesh->SetVisibility(true, true);
+	}
+
+	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
+	{
+		if (HasAuthority())
+		{
+			if (InsidePrisoners.Num() == 0 && bInteriorLoaded)
+			{
+				UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
+				bInteriorLoaded = false;
+			}
+		}
+		else if (Prisoner->IsLocallyControlled() && bClientInteriorLoaded)
+		{
+			UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
+			bClientInteriorLoaded = false;
+		}
+	}
+}
+
+FLatentActionInfo ACaveEntrancePortalActor::MakeLatentInfo()
+{
+	FLatentActionInfo Info;
+	Info.CallbackTarget = this;
+	Info.ExecutionFunction = NAME_None;
+	Info.Linkage = 0;
+	Info.UUID = ++LatentUUID;
+	return Info;
+}
+
+void ACaveEntrancePortalActor::PruneInvalidPrisoners()
+{
+	for (auto It = InsidePrisoners.CreateIterator(); It; ++It)
+	{
+		if (!It->IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+}

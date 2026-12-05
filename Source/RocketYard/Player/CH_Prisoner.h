@@ -76,6 +76,8 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ShoveAction;
 
+	void EnsureFallbackInputSetup();
+	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
 	void HandleInteract();

@@ -1,4 +1,4 @@
-"""Generate 9 stylized low-poly 10-player cave .obj assets matching Rocket Yard's Scrapyard-DIY scale (1m = 100 UU)."""
+"""Generate 12 stylized low-poly 8-player sloped organic cave .obj assets (1m = 100 UU)."""
 import math
 import os
 
@@ -49,7 +49,65 @@ class CaveObjMesh:
         self.add_quad(v[2], v[3], v[7], v[6])
         self.add_quad(v[3], v[0], v[4], v[7])
 
-    def add_faceted_rock(self, cx: float, cy: float, cz: float, rx: float, ry: float, rz: float, seed: float = 0.0, segs: int = 8, rings: int = 5) -> None:
+    def add_sloped_beam(
+        self,
+        cx: float,
+        cy: float,
+        cz: float,
+        sx: float,
+        sy: float,
+        sz: float,
+        pitch_rad: float,
+        uv_scale: float = 0.005,
+    ) -> None:
+        hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+        cp, sp = math.cos(pitch_rad), math.sin(pitch_rad)
+        corners = [
+            (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
+            (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz),
+        ]
+        v = []
+        for lx, ly, lz in corners:
+            rx = lx * cp - lz * sp
+            rz = lx * sp + lz * cp
+            v.append(self.add_vert(cx + rx, cy + ly, cz + rz, uv_scale))
+        self.add_quad(v[0], v[3], v[2], v[1])
+        self.add_quad(v[4], v[5], v[6], v[7])
+        self.add_quad(v[0], v[1], v[5], v[4])
+        self.add_quad(v[1], v[2], v[6], v[5])
+        self.add_quad(v[2], v[3], v[7], v[6])
+        self.add_quad(v[3], v[0], v[4], v[7])
+
+    def add_sloped_floor_slab(self, x0: float, x1: float, half_y: float, z0: float, z1: float, depth: float = 55.0) -> None:
+        v = [
+            self.add_vert(x0, -half_y, z0 - depth, 0.003),
+            self.add_vert(x1, -half_y, z1 - depth, 0.003),
+            self.add_vert(x1, half_y, z1 - depth, 0.003),
+            self.add_vert(x0, half_y, z0 - depth, 0.003),
+            self.add_vert(x0, -half_y, z0, 0.003),
+            self.add_vert(x1, -half_y, z1, 0.003),
+            self.add_vert(x1, half_y, z1, 0.003),
+            self.add_vert(x0, half_y, z0, 0.003),
+        ]
+        self.add_quad(v[0], v[3], v[2], v[1])
+        self.add_quad(v[4], v[5], v[6], v[7])
+        self.add_quad(v[0], v[1], v[5], v[4])
+        self.add_quad(v[1], v[2], v[6], v[5])
+        self.add_quad(v[2], v[3], v[7], v[6])
+        self.add_quad(v[3], v[0], v[4], v[7])
+
+    def add_faceted_rock(
+        self,
+        cx: float,
+        cy: float,
+        cz: float,
+        rx: float,
+        ry: float,
+        rz: float,
+        seed: float = 0.0,
+        segs: int = 8,
+        rings: int = 5,
+    ) -> None:
         top_v = self.add_vert(cx, cy, cz + rz * 0.95, 0.005)
         bot_v = self.add_vert(cx, cy, cz - rz * 0.85, 0.005)
         rows = []
@@ -60,12 +118,14 @@ class CaveObjMesh:
             for s in range(segs):
                 theta = 2.0 * math.pi * s / segs
                 n = 1.0 + 0.18 * math.sin(theta * 3.0 + phi * 2.0 + seed) + 0.12 * math.cos(theta * 5.0 - seed)
-                row.append(self.add_vert(
-                    cx + rx * n * sp * math.cos(theta),
-                    cy + ry * n * sp * math.sin(theta),
-                    cz + rz * n * cp,
-                    0.005,
-                ))
+                row.append(
+                    self.add_vert(
+                        cx + rx * n * sp * math.cos(theta),
+                        cy + ry * n * sp * math.sin(theta),
+                        cz + rz * n * cp,
+                        0.005,
+                    )
+                )
             rows.append(row)
         for s in range(segs):
             nxt = (s + 1) % segs
@@ -77,19 +137,31 @@ class CaveObjMesh:
                 nxt = (s + 1) % segs
                 self.add_quad(r0[s], r1[s], r1[nxt], r0[nxt])
 
-    def add_crystal_shard(self, bx: float, by: float, bz: float, height: float, rad: float, tilt_x: float = 0.0, tilt_y: float = 0.0, sides: int = 6) -> None:
+    def add_crystal_shard(
+        self,
+        bx: float,
+        by: float,
+        bz: float,
+        height: float,
+        rad: float,
+        tilt_x: float = 0.0,
+        tilt_y: float = 0.0,
+        sides: int = 6,
+    ) -> None:
         base_ring = []
         mid_ring = []
         for i in range(sides):
             ang = 2.0 * math.pi * i / sides
             ca, sa = math.cos(ang), math.sin(ang)
             base_ring.append(self.add_vert(bx + rad * ca, by + rad * sa, bz, 0.01))
-            mid_ring.append(self.add_vert(
-                bx + rad * 0.82 * ca + tilt_x * height * 0.72,
-                by + rad * 0.82 * sa + tilt_y * height * 0.72,
-                bz + height * 0.72,
-                0.01,
-            ))
+            mid_ring.append(
+                self.add_vert(
+                    bx + rad * 0.82 * ca + tilt_x * height * 0.72,
+                    by + rad * 0.82 * sa + tilt_y * height * 0.72,
+                    bz + height * 0.72,
+                    0.01,
+                )
+            )
         tip = self.add_vert(bx + tilt_x * height, by + tilt_y * height, bz + height, 0.01)
         bot_c = self.add_vert(bx, by, bz, 0.01)
         for i in range(sides):
@@ -102,70 +174,85 @@ class CaveObjMesh:
         ring = []
         for i in range(sides):
             ang = 2.0 * math.pi * i / sides
-            ring.append(self.add_vert(bx + rad * math.cos(ang), by + rad * math.sin(ang), z_ceil, 0.006))
-        tip = self.add_vert(bx, by, z_ceil - length, 0.006)
-        top_c = self.add_vert(bx, by, z_ceil, 0.006)
+            ring.append(self.add_vert(bx + rad * math.cos(ang), by + rad * math.sin(ang), z_ceil + 15.0, 0.006))
+        tip = self.add_vert(bx + rad * 0.12, by - rad * 0.08, z_ceil - length, 0.006)
+        top_c = self.add_vert(bx, by, z_ceil + 15.0, 0.006)
         for i in range(sides):
             nxt = (i + 1) % sides
             self.add_tri(top_c, ring[i], ring[nxt])
             self.add_tri(ring[nxt], ring[i], tip)
 
-    def add_hollow_arch_segment(self, x0: float, x1: float, half_w: float, height: float, thickness: float = 95.0, arch_segs: int = 10) -> None:
-        # Walkable floor slab (Z = -40..0)
+    def add_hollow_arch_segment(
+        self,
+        x0: float,
+        x1: float,
+        half_w: float,
+        height: float,
+        thickness: float = 95.0,
+        arch_segs: int = 12,
+        z0: float = 0.0,
+        z1: float = 0.0,
+        mid_widen0: float = 0.0,
+        mid_widen1: float = 0.0,
+        cap_front: bool = True,
+        cap_back: bool = True,
+    ) -> None:
         self.set_material("Rock")
-        self.add_box((x0 + x1) * 0.5, 0.0, -25.0, abs(x1 - x0), (half_w + thickness) * 2.0, 50.0, 0.003)
+        max_hw = half_w + max(mid_widen0, mid_widen1, 0.0) + thickness
+        self.add_sloped_floor_slab(x0, x1, max_hw, z0, z1, depth=55.0)
 
-        # Build thick curved rock arch from right floor (+Y) over top to left floor (-Y)
-        inner_0 = []
-        inner_1 = []
-        outer_0 = []
-        outer_1 = []
-        wall_h = height * 0.45
-        arch_r = half_w
+        def make_profile(x_pos: float, widen: float) -> tuple[list[tuple[float, float]], list[tuple[float, float]]]:
+            eff_w = half_w + widen
+            eff_h = height + widen * 0.35
+            wall_h = eff_h * 0.42
+            pts = [(eff_w, 0.0), (eff_w, wall_h)]
+            for i in range(1, arch_segs):
+                ang = math.pi * i / arch_segs
+                py = eff_w * math.cos(ang)
+                pz = wall_h + (eff_h - wall_h) * math.sin(ang)
+                pts.append((py, pz))
+            pts.append((-eff_w, wall_h))
+            pts.append((-eff_w, 0.0))
 
-        profile_pts = [
-            (half_w, 0.0),
-            (half_w, wall_h),
-        ]
-        for i in range(1, arch_segs):
-            ang = math.pi * i / arch_segs
-            py = arch_r * math.cos(ang)
-            pz = wall_h + (height - wall_h) * math.sin(ang)
-            profile_pts.append((py, pz))
-        profile_pts.append((-half_w, wall_h))
-        profile_pts.append((-half_w, 0.0))
+            in_pts = []
+            out_pts = []
+            for idx, (py, pz) in enumerate(pts):
+                jitter_in = 16.0 * math.sin(idx * 2.1 + x_pos * 0.012)
+                jitter_out = 28.0 * math.cos(idx * 1.7 + x_pos * 0.009)
+                scale_y = 1.0 if (idx == 0 or idx == len(pts) - 1) else (1.0 - jitter_in / max(eff_w, 1.0) * 0.14)
+                iy = py * scale_y
+                iz = max(0.0, pz + (jitter_in if 1 < idx < len(pts) - 2 else 0.0))
 
-        for idx, (py, pz) in enumerate(profile_pts):
-            jitter_in = 14.0 * math.sin(idx * 2.1 + x0 * 0.01)
-            jitter_out = 26.0 * math.cos(idx * 1.7 + x1 * 0.01)
-            scale_y = 1.0 if (idx == 0 or idx == len(profile_pts) - 1) else (1.0 - jitter_in / max(half_w, 1.0) * 0.15)
-            iy = py * scale_y
-            iz = max(0.0, pz + (jitter_in if 1 < idx < len(profile_pts) - 2 else 0.0))
+                norm_y = py / (abs(py) + pz + 1e-5)
+                norm_z = max(0.0, pz - wall_h * 0.45) / (abs(py) + pz + 1e-5)
+                nlen = math.hypot(norm_y, norm_z) + 1e-6
+                oy = py + (norm_y / nlen) * (thickness + abs(jitter_out))
+                oz = pz + (norm_z / nlen) * (thickness + abs(jitter_out))
+                if idx == 0 or idx == len(pts) - 1:
+                    oy = math.copysign(max_hw, py)
+                    oz = 0.0
+                in_pts.append((iy, iz))
+                out_pts.append((oy, oz))
+            return in_pts, out_pts
 
-            norm_y = py / (abs(py) + pz + 1e-5)
-            norm_z = max(0.0, pz - wall_h * 0.5) / (abs(py) + pz + 1e-5)
-            nlen = math.hypot(norm_y, norm_z) + 1e-6
-            oy = py + (norm_y / nlen) * (thickness + abs(jitter_out))
-            oz = pz + (norm_z / nlen) * (thickness + abs(jitter_out))
-            if idx == 0 or idx == len(profile_pts) - 1:
-                oy = math.copysign(half_w + thickness, py)
-                oz = 0.0
+        in0, out0 = make_profile(x0, mid_widen0)
+        in1, out1 = make_profile(x1, mid_widen1)
 
-            inner_0.append(self.add_vert(x0, iy, iz, 0.003))
-            inner_1.append(self.add_vert(x1, iy, iz, 0.003))
-            outer_0.append(self.add_vert(x0, oy, oz, 0.003))
-            outer_1.append(self.add_vert(x1, oy, oz, 0.003))
+        inner_0 = [self.add_vert(x0, iy, z0 + iz, 0.003) for iy, iz in in0]
+        inner_1 = [self.add_vert(x1, iy, z1 + iz, 0.003) for iy, iz in in1]
+        outer_0 = [self.add_vert(x0, oy, z0 + oz, 0.003) for oy, oz in out0]
+        outer_1 = [self.add_vert(x1, oy, z1 + oz, 0.003) for oy, oz in out1]
 
-        for i in range(len(profile_pts) - 1):
-            # Inner ceiling/wall faces (facing inward)
+        for i in range(len(in0) - 1):
             self.add_quad(inner_0[i], inner_1[i], inner_1[i + 1], inner_0[i + 1])
-            # Outer rock shell faces (facing outward)
             self.add_quad(outer_0[i], outer_0[i + 1], outer_1[i + 1], outer_1[i])
 
-        # Cap front (x0) and back (x1) thickness rims
-        for i in range(len(profile_pts) - 1):
-            self.add_quad(inner_0[i], inner_0[i + 1], outer_0[i + 1], outer_0[i])
-            self.add_quad(inner_1[i], outer_1[i], outer_1[i + 1], inner_1[i + 1])
+        if cap_front:
+            for i in range(len(in0) - 1):
+                self.add_quad(inner_0[i], inner_0[i + 1], outer_0[i + 1], outer_0[i])
+        if cap_back:
+            for i in range(len(in0) - 1):
+                self.add_quad(inner_1[i], outer_1[i], outer_1[i + 1], inner_1[i + 1])
 
     def compute_smooth_normals(self) -> list[tuple[float, float, float]]:
         acc = [[0.0, 0.0, 0.0] for _ in range(len(self.verts))]
@@ -216,108 +303,237 @@ class CaveObjMesh:
 
 def build_entrance_portal() -> CaveObjMesh:
     m = CaveObjMesh("SM_Cave_EntrancePortal")
-    m.add_hollow_arch_segment(-300.0, 300.0, 350.0, 460.0, thickness=110.0)
-    # Chunky boulders framing the mouth
+    m.add_hollow_arch_segment(-300.0, 300.0, 340.0, 450.0, thickness=125.0, z0=0.0, z1=0.0)
     m.set_material("Rock")
-    for idx, (bx, by, bz, rx, ry, rz) in enumerate([
-        (-280, -390, 130, 140, 130, 150),
-        (-280, 390, 130, 140, 130, 150),
-        (-260, -240, 440, 150, 160, 110),
-        (-260, 240, 440, 150, 160, 110),
-        (-250, 0, 490, 160, 210, 95),
-    ]):
-        m.add_faceted_rock(bx, by, bz, rx, ry, rz, seed=idx * 1.3)
-    # Heavy timber portal frame
+    # Craggy mountain brow & cliff boulders framing the outside entrance
+    boulders = [
+        (-290, -405, 130, 155, 140, 165),
+        (-290, 405, 130, 155, 140, 165),
+        (-270, -255, 435, 165, 175, 125),
+        (-270, 255, 435, 165, 175, 125),
+        (-255, 0, 505, 185, 230, 115),
+        (-120, -445, 290, 180, 145, 220),
+        (-120, 445, 290, 180, 145, 220),
+        (90, 0, 560, 260, 440, 130),
+    ]
+    for idx, (bx, by, bz, rx, ry, rz) in enumerate(boulders):
+        m.add_faceted_rock(bx, by, bz, rx, ry, rz, seed=idx * 1.4)
+
+    m.add_stalactite(-210.0, -140.0, 440.0, 95.0, 42.0)
+    m.add_stalactite(-200.0, 120.0, 445.0, 105.0, 46.0)
+
+    # Heavy weathered timber portal frame
     m.set_material("Wood")
-    for px in (-240.0, 180.0):
-        m.add_box(px, -315.0, 185.0, 44.0, 44.0, 370.0)
-        m.add_box(px, 315.0, 185.0, 44.0, 44.0, 370.0)
-        m.add_box(px, 0.0, 380.0, 48.0, 690.0, 44.0)
+    for px in (-240.0, 120.0):
+        m.add_box(px, -310.0, 185.0, 44.0, 44.0, 370.0)
+        m.add_box(px, 310.0, 185.0, 44.0, 44.0, 370.0)
+        m.add_box(px, 0.0, 382.0, 48.0, 680.0, 44.0)
+    return m
+
+
+def build_darkness_veil() -> CaveObjMesh:
+    """Black curtain mesh recessed inside the portal mouth so the cave looks pitch-black from outside."""
+    m = CaveObjMesh("SM_Cave_DarknessVeil")
+    m.set_material("Darkness")
+    x = 225.0
+    v = [
+        m.add_vert(x, -365.0, -15.0, 0.002),
+        m.add_vert(x, 365.0, -15.0, 0.002),
+        m.add_vert(x, 365.0, 465.0, 0.002),
+        m.add_vert(x, -365.0, 465.0, 0.002),
+    ]
+    # Double-sided quads to guarantee visibility from outside
+    m.add_quad(v[0], v[1], v[2], v[3])
+    m.add_quad(v[3], v[2], v[1], v[0])
     return m
 
 
 def build_tunnel_wide() -> CaveObjMesh:
+    """Gently downward-sloping organic cave tunnel (X: -500..500, Z: 0 -> -140)."""
     m = CaveObjMesh("SM_Cave_TunnelWide")
-    m.add_hollow_arch_segment(-500.0, 0.0, 325.0, 440.0, thickness=95.0)
-    m.add_hollow_arch_segment(0.0, 500.0, 325.0, 440.0, thickness=95.0)
+    xs = [-500.0, -250.0, 0.0, 250.0, 500.0]
+    zs = [0.0, -35.0, -70.0, -105.0, -140.0]
+    widens = [0.0, 48.0, 72.0, 38.0, 0.0]
+
+    for i in range(4):
+        m.add_hollow_arch_segment(
+            xs[i],
+            xs[i + 1],
+            340.0,
+            450.0,
+            thickness=105.0,
+            arch_segs=12,
+            z0=zs[i],
+            z1=zs[i + 1],
+            mid_widen0=widens[i],
+            mid_widen1=widens[i + 1],
+            cap_front=(i == 0),
+            cap_back=(i == 3),
+        )
+
+    # Organic side wall rocks + ceiling stalactites along the slope
+    m.set_material("Rock")
+    for idx, (rx, ry, rz_off, sx, sy, sz) in enumerate([
+        (-280.0, -335.0, -30.0, 110.0, 95.0, 125.0),
+        (10.0, 345.0, -72.0, 125.0, 100.0, 130.0),
+        (290.0, -330.0, -110.0, 105.0, 90.0, 115.0),
+    ]):
+        m.add_faceted_rock(rx, ry, rz_off + sz * 0.45, sx, sy, sz, seed=idx * 2.3)
+
+    for idx, (sx, sy, z_base, length) in enumerate([
+        (-220.0, -150.0, 435.0, 115.0),
+        (-40.0, 175.0, 415.0, 130.0),
+        (180.0, -140.0, 380.0, 110.0),
+        (360.0, 120.0, 345.0, 95.0),
+    ]):
+        m.add_stalactite(sx, sy, z_base, length, 38.0 + (idx % 2) * 10.0)
+
+    # Mine support timber beams pitched parallel to the -8 deg tunnel slope
     m.set_material("Wood")
-    for px in (-350.0, 0.0, 350.0):
-        m.add_box(px, -295.0, 175.0, 38.0, 38.0, 350.0)
-        m.add_box(px, 295.0, 175.0, 38.0, 38.0, 350.0)
-        m.add_box(px, 0.0, 360.0, 42.0, 630.0, 38.0)
+    pitch_rad = math.atan2(-140.0, 1000.0)
+    for px in (-340.0, 0.0, 340.0):
+        t = (px + 500.0) / 1000.0
+        pz = -140.0 * t
+        m.add_sloped_beam(px, -295.0, pz + 178.0, 38.0, 38.0, 356.0, pitch_rad)
+        m.add_sloped_beam(px, 295.0, pz + 178.0, 38.0, 38.0, 356.0, pitch_rad)
+        m.add_sloped_beam(px, 0.0, pz + 365.0, 42.0, 640.0, 38.0, pitch_rad)
     return m
 
 
-def build_hollow_room(name: str, half_x: float, half_y: float, height: float, wall_t: float, door_half_w: float, door_h: float, openings: tuple[str, ...], add_crystals: bool = False) -> CaveObjMesh:
+def build_cavern_vault(
+    name: str,
+    half_x: float,
+    half_y: float,
+    vault_h: float,
+    openings: tuple[str, ...],
+    add_crystals: bool = False,
+) -> CaveObjMesh:
+    """Organic vaulted cavern (non-boxy) with carved arched tunnel portals along -X / +X."""
     m = CaveObjMesh(name)
     m.set_material("Rock")
-    # Walkable flat floor slab
-    m.add_box(0.0, 0.0, -30.0, (half_x + wall_t) * 2.0, (half_y + wall_t) * 2.0, 60.0, 0.0025)
-    # Ceiling rock slab with stalactites
-    m.add_box(0.0, 0.0, height + wall_t * 0.5, (half_x + wall_t) * 2.0, (half_y + wall_t) * 2.0, wall_t, 0.0025)
 
-    def add_wall_with_optional_door(side: str):
-        has_door = side in openings
-        if side in ("N", "S"):
-            wx = half_x + wall_t * 0.5 if side == "N" else -(half_x + wall_t * 0.5)
-            if not has_door:
-                m.add_box(wx, 0.0, height * 0.5, wall_t, half_y * 2.0 + wall_t * 2.0, height, 0.003)
-            else:
-                seg_w = half_y - door_half_w
-                m.add_box(wx, -(door_half_w + seg_w * 0.5), height * 0.5, wall_t, seg_w, height, 0.003)
-                m.add_box(wx, (door_half_w + seg_w * 0.5), height * 0.5, wall_t, seg_w, height, 0.003)
-                lintel_h = height - door_h
-                m.add_box(wx, 0.0, door_h + lintel_h * 0.5, wall_t, door_half_w * 2.0, lintel_h, 0.003)
+    wall_t = 135.0
+    door_half_w = 345.0
+    door_h = 465.0
+
+    # Walkable rocky slab floor
+    m.add_box(0.0, 0.0, -32.0, (half_x + wall_t) * 2.0, (half_y + wall_t) * 2.0, 64.0, 0.0025)
+
+    # Organic perimeter cavern rock shell + vaulted multi-slice dome ceiling
+    x_slices = 8
+    dx = (half_x * 2.0) / x_slices
+    for s in range(x_slices):
+        sx0 = -half_x + s * dx
+        sx1 = sx0 + dx
+        nx0 = sx0 / half_x
+        nx1 = sx1 / half_x
+        # Belly widens in the middle of the hall and tapers smoothly toward portals
+        widen0 = 260.0 * (1.0 - nx0 * nx0)
+        widen1 = 260.0 * (1.0 - nx1 * nx1)
+        h_dome = vault_h - 110.0
+        m.add_hollow_arch_segment(
+            sx0,
+            sx1,
+            half_y * 0.88,
+            h_dome,
+            thickness=wall_t,
+            arch_segs=14,
+            z0=0.0,
+            z1=0.0,
+            mid_widen0=widen0,
+            mid_widen1=widen1,
+            cap_front=(s == 0),
+            cap_back=(s == x_slices - 1),
+        )
+
+    # End rock walls at -half_x ("S" / west entrance) and +half_x ("N" / east exit) with carved tunnel mouths
+    def add_end_rock_wall(wx: float, has_door: bool, seed_base: float):
+        full_y = half_y + 220.0
+        if not has_door:
+            m.add_box(wx, 0.0, vault_h * 0.5, wall_t, full_y * 2.0, vault_h, 0.003)
+            for idx, by in enumerate((-half_y * 0.55, 0.0, half_y * 0.55)):
+                m.add_faceted_rock(wx - math.copysign(95.0, wx), by, 210.0, 210.0, 320.0, 290.0, seed=seed_base + idx)
         else:
-            wy = half_y + wall_t * 0.5 if side == "E" else -(half_y + wall_t * 0.5)
-            if not has_door:
-                m.add_box(0.0, wy, height * 0.5, half_x * 2.0 + wall_t * 2.0, wall_t, height, 0.003)
-            else:
-                seg_x = half_x - door_half_w
-                m.add_box(-(door_half_w + seg_x * 0.5), wy, height * 0.5, seg_x, wall_t, height, 0.003)
-                m.add_box((door_half_w + seg_x * 0.5), wy, height * 0.5, seg_x, wall_t, height, 0.003)
-                lintel_h = height - door_h
-                m.add_box(0.0, wy, door_h + lintel_h * 0.5, door_half_w * 2.0, wall_t, lintel_h, 0.003)
+            seg_w = full_y - door_half_w
+            m.add_box(wx, -(door_half_w + seg_w * 0.5), vault_h * 0.5, wall_t, seg_w, vault_h, 0.003)
+            m.add_box(wx, (door_half_w + seg_w * 0.5), vault_h * 0.5, wall_t, seg_w, vault_h, 0.003)
+            lintel_h = vault_h - door_h
+            m.add_box(wx, 0.0, door_h + lintel_h * 0.5, wall_t, door_half_w * 2.0, lintel_h, 0.003)
+            # Chunky boulders softening the tunnel mouth inside the cavern
+            inward = -math.copysign(85.0, wx)
+            m.add_faceted_rock(wx + inward, -door_half_w - 110.0, 175.0, 150.0, 165.0, 220.0, seed=seed_base + 1.1)
+            m.add_faceted_rock(wx + inward, door_half_w + 110.0, 175.0, 150.0, 165.0, 220.0, seed=seed_base + 2.2)
+            m.add_faceted_rock(wx + inward, 0.0, door_h + 75.0, 145.0, 265.0, 110.0, seed=seed_base + 3.3)
 
-    for s in ("N", "S", "E", "W"):
-        add_wall_with_optional_door(s)
+    add_end_rock_wall(-(half_x + wall_t * 0.45), "S" in openings, 10.0)
+    add_end_rock_wall((half_x + wall_t * 0.45), "N" in openings, 20.0)
 
-    # Interior faceted corner rock formations so room feels organic & cavernous
-    for idx, (cx, cy) in enumerate([
-        (-half_x * 0.85, -half_y * 0.85),
-        (half_x * 0.85, -half_y * 0.85),
-        (half_x * 0.85, half_y * 0.85),
-        (-half_x * 0.85, half_y * 0.85),
-    ]):
-        m.add_faceted_rock(cx, cy, height * 0.38, 280.0, 280.0, height * 0.48, seed=idx * 2.1)
-        m.add_stalactite(cx * 0.7, cy * 0.7, height, 150.0 + (idx % 2) * 55.0, 75.0)
+    # Organic faceted cliff spurs along left/right cavern walls + varied hanging stalactites
+    perimeter_boulders = [
+        (-half_x * 0.72, -half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
+        (0.0, -half_y * 1.02, 190.0, 280.0, 210.0, 270.0),
+        (half_x * 0.72, -half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
+        (-half_x * 0.72, half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
+        (0.0, half_y * 1.02, 190.0, 280.0, 210.0, 270.0),
+        (half_x * 0.72, half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
+    ]
+    for idx, (bx, by, bz, rx, ry, rz) in enumerate(perimeter_boulders):
+        m.add_faceted_rock(bx, by, bz, rx, ry, rz, seed=idx * 2.4)
+
+    stalactites = [
+        (-half_x * 0.55, -half_y * 0.48, vault_h - 60.0, 185.0, 62.0),
+        (half_x * 0.55, -half_y * 0.48, vault_h - 60.0, 210.0, 68.0),
+        (half_x * 0.55, half_y * 0.48, vault_h - 60.0, 175.0, 58.0),
+        (-half_x * 0.55, half_y * 0.48, vault_h - 60.0, 220.0, 70.0),
+        (0.0, -half_y * 0.35, vault_h + 25.0, 190.0, 65.0),
+        (0.0, half_y * 0.35, vault_h + 25.0, 170.0, 55.0),
+        (-half_x * 0.25, 0.0, vault_h + 35.0, 145.0, 52.0),
+        (half_x * 0.25, 0.0, vault_h + 35.0, 155.0, 54.0),
+    ]
+    for bx, by, zc, length, rad in stalactites:
+        m.add_stalactite(bx, by, zc, length, rad)
 
     if add_crystals:
         m.set_material("Crystal")
-        for idx, (cx, cy) in enumerate([(-650, -650), (650, -650), (650, 650), (-650, 650), (0, 550), (0, -550)]):
-            m.add_crystal_shard(cx, cy, height, -190.0, 48.0, tilt_x=0.12 * (1 if idx % 2 == 0 else -1))
+        clusters = [
+            (-640.0, -640.0, vault_h - 80.0, -210.0, 52.0),
+            (640.0, -640.0, vault_h - 80.0, -225.0, 54.0),
+            (640.0, 640.0, vault_h - 80.0, -205.0, 50.0),
+            (-640.0, 640.0, vault_h - 80.0, -220.0, 52.0),
+            (0.0, -760.0, 40.0, 215.0, 48.0),
+            (0.0, 760.0, 40.0, 215.0, 48.0),
+            (720.0, 0.0, 50.0, 240.0, 54.0),
+        ]
+        for idx, (cx, cy, cz, ch, rad) in enumerate(clusters):
+            tilt = 0.16 * (1 if idx % 2 == 0 else -1)
+            m.add_crystal_shard(cx, cy, cz, ch, rad, tilt_x=tilt, tilt_y=-tilt * 0.7)
+            m.add_crystal_shard(cx + 48.0, cy - 36.0, cz, ch * 0.72, rad * 0.75, tilt_x=-tilt, tilt_y=tilt)
     else:
         m.set_material("Wood")
-        for px, py in [(-half_x * 0.62, -half_y * 0.62), (half_x * 0.62, -half_y * 0.62), (half_x * 0.62, half_y * 0.62), (-half_x * 0.62, half_y * 0.62)]:
-            m.add_box(px, py, height * 0.5, 58.0, 58.0, height)
-
+        for px, py in [
+            (-half_x * 0.58, -half_y * 0.62),
+            (half_x * 0.58, -half_y * 0.62),
+            (half_x * 0.58, half_y * 0.62),
+            (-half_x * 0.58, half_y * 0.62),
+        ]:
+            m.add_box(px, py, vault_h * 0.44, 54.0, 54.0, vault_h * 0.88)
+        # Overhead mining cross-beams spanning the central gallery
+        for bx in (-half_x * 0.58, half_x * 0.58):
+            m.add_box(bx, 0.0, vault_h * 0.82, 48.0, half_y * 1.24, 46.0)
     return m
 
 
 def build_minecart() -> CaveObjMesh:
     m = CaveObjMesh("SM_Cave_Minecart")
     m.set_material("Metal")
-    # Tub walls & bottom
     m.add_box(0.0, 0.0, 32.0, 150.0, 100.0, 16.0)
     m.add_box(-70.0, 0.0, 68.0, 14.0, 100.0, 64.0)
     m.add_box(70.0, 0.0, 68.0, 14.0, 100.0, 64.0)
     m.add_box(0.0, -45.0, 68.0, 150.0, 12.0, 64.0)
     m.add_box(0.0, 45.0, 68.0, 150.0, 12.0, 64.0)
-    # 4 Wheels
     for wx in (-48.0, 48.0):
         for wy in (-48.0, 48.0):
             m.add_box(wx, wy, 16.0, 28.0, 12.0, 28.0)
-    # Timber push handles
     m.set_material("Wood")
     m.add_box(-86.0, 0.0, 88.0, 18.0, 86.0, 14.0)
     m.add_box(86.0, 0.0, 88.0, 18.0, 86.0, 14.0)
@@ -376,23 +592,52 @@ def build_lantern_post() -> CaveObjMesh:
     return m
 
 
+def build_crate_stack() -> CaveObjMesh:
+    """Mining crate & supply barrel cluster for cave interior dressing."""
+    m = CaveObjMesh("SM_Cave_CrateStack")
+    m.set_material("Wood")
+    m.add_box(-35.0, -22.0, 42.0, 82.0, 82.0, 84.0)
+    m.add_box(55.0, 28.0, 36.0, 70.0, 70.0, 72.0)
+    m.add_box(-20.0, -10.0, 114.0, 60.0, 60.0, 60.0)
+    m.set_material("Metal")
+    for z in (12.0, 72.0):
+        m.add_box(-35.0, -22.0, z, 86.0, 86.0, 8.0)
+    m.add_box(55.0, -48.0, 44.0, 52.0, 52.0, 88.0)
+    return m
+
+
+def build_rock_pillar() -> CaveObjMesh:
+    """Natural floor-to-ceiling cavern rock column for organic depth."""
+    m = CaveObjMesh("SM_Cave_RockPillar")
+    m.set_material("Rock")
+    segments = [
+        (0.0, 0.0, 90.0, 130.0, 125.0, 110.0),
+        (12.0, -8.0, 260.0, 92.0, 88.0, 125.0),
+        (-10.0, 10.0, 440.0, 78.0, 82.0, 125.0),
+        (6.0, -4.0, 610.0, 115.0, 110.0, 115.0),
+    ]
+    for idx, (px, py, pz, rx, ry, rz) in enumerate(segments):
+        m.add_faceted_rock(px, py, pz, rx, ry, rz, seed=idx * 3.1)
+    return m
+
+
 def generate_all_cave_assets(out_dir: str) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     builders = [
         build_entrance_portal(),
+        build_darkness_veil(),
         build_tunnel_wide(),
-        build_hollow_room("SM_Cave_CentralHall", 1200.0, 1200.0, 700.0, 120.0, 325.0, 440.0, ("N", "S", "E", "W"), add_crystals=False),
-        build_hollow_room("SM_Cave_CrystalChamber", 1100.0, 900.0, 650.0, 120.0, 325.0, 440.0, ("S", "E"), add_crystals=True),
+        build_cavern_vault("SM_Cave_CentralHall", 1200.0, 1200.0, 760.0, ("N", "S"), add_crystals=False),
+        build_cavern_vault("SM_Cave_CrystalChamber", 1100.0, 900.0, 720.0, ("S",), add_crystals=True),
         build_minecart(),
         build_rail_straight(),
         build_crystal_vein(),
         build_rubble_collapse(),
         build_lantern_post(),
+        build_crate_stack(),
+        build_rock_pillar(),
     ]
-    paths = []
-    for mesh in builders:
-        paths.append(mesh.save(out_dir))
-    return paths
+    return [mesh.save(out_dir) for mesh in builders]
 
 
 if __name__ == "__main__":
