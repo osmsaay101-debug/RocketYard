@@ -188,12 +188,12 @@ def build_cave_test_map(meshes):
         if ground:
             ground.set_actor_scale3d(unreal.Vector(30.0, 30.0, 1.0))
 
-    # 10 PlayerStarts outside entrance (2 rows of 5)
-    for i in range(10):
-        row = i // 5
-        col = i % 5
+    # 8 PlayerStarts outside entrance (2 rows of 4)
+    for i in range(8):
+        row = i // 4
+        col = i % 4
         px = -1400.0 - row * 220.0
-        py = -400.0 + col * 200.0
+        py = -300.0 + col * 200.0
         ps = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PlayerStart, unreal.Vector(px, py, 110.0), unreal.Rotator(0, 0, 0))
         if ps:
             ps.set_actor_label(f"PlayerStart_{i+1}")

@@ -16,7 +16,7 @@ class ROCKETYARD_API UWBP_MainMenuBase : public UUserWidget
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|UI")
-	int32 DefaultMaxPlayers = 10;
+	int32 DefaultMaxPlayers = 8;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void RefreshLobbyPlayerList();
