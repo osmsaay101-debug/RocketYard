@@ -10,7 +10,7 @@ int32 URocketYardScalingLibrary::GetActivePlayerCount(const UObject* WorldContex
 	{
 		return 1;
 	}
-	return FMath::Clamp(GS->PlayerArray.Num(), 1, 10);
+	return FMath::Clamp(GS->PlayerArray.Num(), 1, 8);
 }
 
 float URocketYardScalingLibrary::GetQuotaMultiplier(int32 PlayerCount)
@@ -19,23 +19,23 @@ float URocketYardScalingLibrary::GetQuotaMultiplier(int32 PlayerCount)
 	{
 		return 0.50f;
 	}
-	return 0.35f + 0.15f * static_cast<float>(FMath::Clamp(PlayerCount, 2, 10));
+	return 0.35f + 0.15f * static_cast<float>(FMath::Clamp(PlayerCount, 2, 8));
 }
 
 int32 URocketYardScalingLibrary::GetDefaultRocketSeatCapacity(int32 PlayerCount)
 {
-	return FMath::Max(1, FMath::Clamp(PlayerCount, 1, 10) / 2);
+	return FMath::Max(1, FMath::Clamp(PlayerCount, 1, 8) / 2);
 }
 
 float URocketYardScalingLibrary::GetCaveNoiseScale(int32 PlayerCount)
 {
-	const float Clamped = static_cast<float>(FMath::Clamp(PlayerCount, 1, 10));
+	const float Clamped = static_cast<float>(FMath::Clamp(PlayerCount, 1, 8));
 	return 1.f / FMath::Sqrt(FMath::Max(1.f, Clamped * 0.5f));
 }
 
 int32 URocketYardScalingLibrary::GetRubbleHitsToClear(int32 PlayerCount)
 {
-	return FMath::Clamp(2 + (FMath::Clamp(PlayerCount, 1, 10) / 2), 3, 7);
+	return FMath::Clamp(2 + (FMath::Clamp(PlayerCount, 1, 8) / 2), 3, 6);
 }
 
 float URocketYardScalingLibrary::GetMinecartPushStep(int32 PlayerCount, bool bCoopBoost)

@@ -28,7 +28,7 @@ public:
 	FOnLobbyJoinComplete OnLobbyJoinComplete;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Lobby")
-	void CreateLobby(int32 MaxPlayers = 10, bool bIsLAN = false);
+	void CreateLobby(int32 MaxPlayers = 8, bool bIsLAN = false);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Lobby")
 	void FindAndJoinFirstLobby(bool bIsLAN = false);
