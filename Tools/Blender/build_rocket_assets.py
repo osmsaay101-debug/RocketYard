@@ -144,33 +144,71 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
     m_flame_inner = make_flame_mat("M_Rocket_FlameInner", (1.0, 0.92, 0.35, 1.0), 14.0)
 
     nozzle_pts = [
-        (0.0, -0.3, 1.35),
-        (-1.45, 0.35, 1.35),
-        (1.45, 0.35, 1.35),
+        (0.0, 1.5, 1.45),      # Main rear booster / tank nozzle
+        (-0.75, -1.25, 1.80),  # Left shuttle nozzle
+        (0.75, -1.25, 1.80),   # Right shuttle nozzle
     ]
     flame_outer_obj = add_flame_cones("FlameOuterMesh", nozzle_pts, radius=0.68, length=3.4, mat=m_flame_outer)
     flame_inner_obj = add_flame_cones("FlameInnerMesh", nozzle_pts, radius=0.38, length=2.2, mat=m_flame_inner)
 
-    # Join Rocket + OuterFlame + InnerFlame into one Skeletal Mesh with clean vertex groups
-    rocket_sk = rocket_obj.copy()
-    rocket_sk.data = rocket_obj.data.copy()
-    bpy.context.collection.objects.link(rocket_sk)
-    rocket_sk.name = "SK_Rocket_Launch"
+    # Physically bisect LaunchPad (Z <= 1.30m) from RocketBody (Z >= 1.30m) so zero triangles stretch
+    pad_obj = rocket_obj.copy()
+    pad_obj.data = rocket_obj.data.copy()
+    bpy.context.collection.objects.link(pad_obj)
+    pad_obj.name = "LaunchPadMesh"
+    bm_pad = bmesh.new()
+    bm_pad.from_mesh(pad_obj.data)
+    bmesh.ops.bisect_plane(
+        bm_pad,
+        geom=bm_pad.verts[:] + bm_pad.edges[:] + bm_pad.faces[:],
+        plane_co=(0.0, 0.0, 1.30),
+        plane_no=(0.0, 0.0, 1.0),
+        clear_outer=True,
+    )
+    bm_pad.to_mesh(pad_obj.data)
+    bm_pad.free()
+    pad_obj.data.update()
 
-    for obj, gname in ((rocket_sk, "RocketBody"), (flame_outer_obj, "FlameOuter"), (flame_inner_obj, "FlameInner")):
+    body_obj = rocket_obj.copy()
+    body_obj.data = rocket_obj.data.copy()
+    bpy.context.collection.objects.link(body_obj)
+    body_obj.name = "SK_Rocket_Launch"
+    bm_body = bmesh.new()
+    bm_body.from_mesh(body_obj.data)
+    bmesh.ops.bisect_plane(
+        bm_body,
+        geom=bm_body.verts[:] + bm_body.edges[:] + bm_body.faces[:],
+        plane_co=(0.0, 0.0, 1.30),
+        plane_no=(0.0, 0.0, 1.0),
+        clear_inner=True,
+    )
+    bm_body.to_mesh(body_obj.data)
+    bm_body.free()
+    body_obj.data.update()
+
+    print(f"[Rocket Split] LaunchPad verts={len(pad_obj.data.vertices)}, RocketBody verts={len(body_obj.data.vertices)}")
+
+    for obj, gname in (
+        (pad_obj, "LaunchPad"),
+        (body_obj, "RocketBody"),
+        (flame_outer_obj, "FlameOuter"),
+        (flame_inner_obj, "FlameInner"),
+    ):
         vg = obj.vertex_groups.new(name=gname)
         vg.add(list(range(len(obj.data.vertices))), 1.0, "REPLACE")
 
     bpy.ops.object.select_all(action="DESELECT")
-    rocket_sk.select_set(True)
+    body_obj.select_set(True)
+    pad_obj.select_set(True)
     flame_outer_obj.select_set(True)
     flame_inner_obj.select_set(True)
-    bpy.context.view_layer.objects.active = rocket_sk
+    bpy.context.view_layer.objects.active = body_obj
     bpy.ops.object.join()
+    rocket_sk = bpy.context.active_object
     rocket_sk.name = "SK_Rocket_Launch"
     rocket_sk.data.name = "SK_Rocket_Launch_Mesh"
 
-    # Build 4-bone Armature
+    # Build 5-bone Armature (LaunchPad stays stationary on ground)
     arm_data = bpy.data.armatures.new("Rocket_Skeleton")
     arm_obj = bpy.data.objects.new("Rocket_Armature", arm_data)
     bpy.context.collection.objects.link(arm_obj)
@@ -180,9 +218,10 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
     fwd_vec = Vector((0.0, -1.0, 0.0))
     bone_defs = [
         ("Root", None, (0.0, 0.0, 0.0), (0.0, 0.0, 0.5), False),
+        ("LaunchPad", "Root", (0.0, 0.0, 0.0), (0.0, 0.0, 0.8), True),
         ("RocketBody", "Root", (0.0, 0.0, 0.5), (0.0, 0.0, 3.0), True),
-        ("FlameOuter", "RocketBody", (0.0, 0.0, 1.35), (0.0, 0.0, 0.15), True),
-        ("FlameInner", "RocketBody", (0.0, 0.0, 1.35), (0.0, 0.0, 0.35), True),
+        ("FlameOuter", "RocketBody", (0.0, 0.0, 1.55), (0.0, 0.0, 0.35), True),
+        ("FlameInner", "RocketBody", (0.0, 0.0, 1.55), (0.0, 0.0, 0.55), True),
     ]
     ebones = {}
     for bname, pname, head, tail, deform in bone_defs:
@@ -236,14 +275,17 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
     scene.frame_end = 150
 
     pb = arm_obj.pose.bones
+    for bname in ("LaunchPad", "RocketBody", "FlameOuter", "FlameInner"):
+        pb[bname].scale = (1.0, 1.0, 1.0)
+
     for f in range(0, 151, 2):
-        # Rocket lift & shake
+        # Rocket lift & shake + pure-translation flame flicker (keeps scale strictly 1.0)
         if f <= 10:
             lift_z = 0.0
             sx, sy = 0.0, 0.0
             rx, ry = 0.0, 0.0
-            f_len_out, f_w_out = 0.01, 0.01
-            f_len_in, f_w_in = 0.01, 0.01
+            f_y_out = -4.2
+            f_y_in = -3.5
         elif f <= 45:
             t_ign = (f - 10) / 35.0
             lift_z = 0.08 * t_ign
@@ -251,11 +293,8 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
             sy = 0.07 * math.cos(f * 2.9)
             rx = math.radians(1.4 * math.sin(f * 1.9))
             ry = math.radians(1.2 * math.cos(f * 2.5))
-            flicker = 0.25 * math.sin(f * 3.7)
-            f_len_out = 0.75 + 0.65 * t_ign + flicker
-            f_w_out = 0.85 + 0.25 * t_ign
-            f_len_in = 0.70 + 0.60 * t_ign - flicker * 0.7
-            f_w_in = 0.85 + 0.25 * t_ign
+            f_y_out = -4.2 * (1.0 - t_ign) + 0.35 * math.sin(f * 3.7) * t_ign
+            f_y_in = -3.5 * (1.0 - t_ign) - 0.25 * math.sin(f * 4.3) * t_ign
         else:
             t_fly = (f - 45) / 105.0
             lift_z = 0.08 + 45.0 * (t_fly * t_fly)
@@ -263,22 +302,22 @@ def build_rigged_rocket_and_liftoff(rocket_obj: bpy.types.Object) -> None:
             sy = 0.04 * math.cos(f * 2.7)
             rx = math.radians(0.8 * math.sin(f * 1.7))
             ry = math.radians(0.8 * math.cos(f * 2.2))
-            flicker = 0.30 * math.sin(f * 4.1)
-            f_len_out = 1.95 + flicker
-            f_w_out = 1.15 + 0.12 * math.cos(f * 3.3)
-            f_len_in = 2.05 - flicker * 0.8
-            f_w_in = 1.15 + 0.12 * math.sin(f * 3.1)
+            f_y_out = 0.25 + 0.45 * math.sin(f * 4.1)
+            f_y_in = 0.15 - 0.35 * math.sin(f * 4.7)
 
-        # Remember bone local +Y points world +Z on RocketBody!
+        # Remember bone local +Y points world +Z on RocketBody, and world -Z on FlameOuter/Inner!
+        pb["LaunchPad"].location = (0.0, 0.0, 0.0)
+        pb["LaunchPad"].rotation_euler = (0.0, 0.0, 0.0)
         pb["RocketBody"].location = (sx, lift_z, sy)
         pb["RocketBody"].rotation_euler = (rx, 0.0, ry)
-        pb["FlameOuter"].scale = (f_w_out, max(0.01, f_len_out), f_w_out)
-        pb["FlameInner"].scale = (f_w_in, max(0.01, f_len_in), f_w_in)
+        pb["FlameOuter"].location = (0.0, f_y_out, 0.0)
+        pb["FlameOuter"].rotation_euler = (0.0, 0.0, 0.0)
+        pb["FlameInner"].location = (0.0, f_y_in, 0.0)
+        pb["FlameInner"].rotation_euler = (0.0, 0.0, 0.0)
 
-        for bname in ("RocketBody", "FlameOuter", "FlameInner"):
+        for bname in ("LaunchPad", "RocketBody", "FlameOuter", "FlameInner"):
             pb[bname].keyframe_insert(data_path="location", frame=f)
             pb[bname].keyframe_insert(data_path="rotation_euler", frame=f)
-            pb[bname].keyframe_insert(data_path="scale", frame=f)
 
     bpy.ops.object.select_all(action="DESELECT")
     arm_obj.select_set(True)
