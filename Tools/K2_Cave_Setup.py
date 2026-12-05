@@ -60,19 +60,20 @@ def ensure_cave_materials():
         except Exception as exc:
             unreal.log_warning(f"[K2_Cave_Setup] M_Cave_PitchBlack setup warning: {exc}")
 
-    crystal_glow, cg_created = get_or_create_mat("M_Cave_CrystalGlow")
-    if isinstance(crystal_glow, unreal.Material) and cg_created:
+    crystal_glow, _ = get_or_create_mat("M_Cave_CrystalGlow")
+    if isinstance(crystal_glow, unreal.Material):
         try:
+            mel.delete_all_material_expressions(crystal_glow)
             base_expr = mel.create_material_expression(crystal_glow, unreal.MaterialExpressionConstant3Vector, -320, -100)
-            base_expr.set_editor_property("constant", unreal.LinearColor(0.14, 0.85, 1.0, 1.0))
+            base_expr.set_editor_property("constant", unreal.LinearColor(0.14, 0.72, 0.88, 1.0))
             mel.connect_material_property(base_expr, "", unreal.MaterialProperty.MP_BASE_COLOR)
 
             emissive_expr = mel.create_material_expression(crystal_glow, unreal.MaterialExpressionConstant3Vector, -320, 80)
-            emissive_expr.set_editor_property("constant", unreal.LinearColor(0.25, 1.35, 1.85, 1.0))
+            emissive_expr.set_editor_property("constant", unreal.LinearColor(0.10, 0.48, 0.68, 1.0))
             mel.connect_material_property(emissive_expr, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
 
             rough_expr = mel.create_material_expression(crystal_glow, unreal.MaterialExpressionConstant, -320, 220)
-            rough_expr.set_editor_property("r", 0.22)
+            rough_expr.set_editor_property("r", 0.26)
             mel.connect_material_property(rough_expr, "", unreal.MaterialProperty.MP_ROUGHNESS)
 
             mel.recompile_material(crystal_glow)
@@ -191,7 +192,7 @@ def spawn_mesh(label, mesh, loc, rot=(0.0, 0.0, 0.0)):
     actor = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.StaticMeshActor,
         unreal.Vector(loc[0], loc[1], loc[2]),
-        unreal.Rotator(rot[0], rot[1], rot[2]),
+        unreal.Rotator(roll=rot[0], pitch=rot[1], yaw=rot[2]),
     )
     if actor:
         actor.set_actor_label(label)
@@ -199,7 +200,16 @@ def spawn_mesh(label, mesh, loc, rot=(0.0, 0.0, 0.0)):
     return actor
 
 
-def spawn_point_light(label, loc, color=(1.0, 0.72, 0.30), intensity=18000.0, radius=1400.0):
+def spawn_point_light(
+    label,
+    loc,
+    color=(1.0, 0.78, 0.50),
+    intensity=3.2,
+    radius=1250.0,
+    cast_shadows=True,
+    use_inverse_squared=False,
+    falloff_exponent=2.0,
+):
     pl = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.PointLight,
         unreal.Vector(loc[0], loc[1], loc[2]),
@@ -207,19 +217,34 @@ def spawn_point_light(label, loc, color=(1.0, 0.72, 0.30), intensity=18000.0, ra
     )
     if pl:
         pl.set_actor_label(label)
-        pl.point_light_component.set_light_color(unreal.LinearColor(color[0], color[1], color[2], 1.0))
-        pl.point_light_component.set_intensity(intensity)
-        pl.point_light_component.set_attenuation_radius(radius)
+        comp = pl.point_light_component
+        comp.set_light_color(unreal.LinearColor(color[0], color[1], color[2], 1.0))
+        comp.set_intensity(intensity)
+        comp.set_attenuation_radius(radius)
+        comp.set_editor_property("use_inverse_squared_falloff", use_inverse_squared)
+        comp.set_editor_property("light_falloff_exponent", falloff_exponent)
+        comp.set_editor_property("cast_shadows", cast_shadows)
+        comp.set_editor_property("source_radius", 24.0)
     return pl
 
 
 def reset_or_create_level(map_path):
     level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     ue_sys = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem)
+    actor_sys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     if not level_sys.new_level(map_path):
         level_sys.load_level(map_path)
-        for old_actor in unreal.EditorLevelLibrary.get_all_level_actors():
-            if old_actor:
+        all_actors = actor_sys.get_all_level_actors() if actor_sys else unreal.EditorLevelLibrary.get_all_level_actors()
+        for old_actor in all_actors:
+            if not old_actor:
+                continue
+            outer = old_actor.get_outer()
+            # Never destroy actors belonging to already-attached streaming sublevels
+            if outer and outer.get_name() != "PersistentLevel":
+                continue
+            if actor_sys:
+                actor_sys.destroy_actor(old_actor)
+            else:
                 old_actor.destroy_actor()
     return level_sys, ue_sys.get_editor_world()
 
@@ -236,12 +261,12 @@ def build_cave_interior_map(meshes):
 
     level_sys, _ = reset_or_create_level(interior_path)
 
-    # Atmospheric height fog for subterranean depth
+    # Atmospheric height fog for subterranean depth (subtle so interior stays readable)
     fog = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(2500, 0, -250), unreal.Rotator(0, 0, 0))
     if fog:
         fog.set_actor_label("CaveAtmosphereFog")
-        fog.component.set_editor_property("fog_density", 0.012)
-        fog.component.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.04, 0.07, 0.11, 1.0))
+        fog.component.set_editor_property("fog_density", 0.0055)
+        fog.component.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.03, 0.05, 0.08, 1.0))
 
     # Gently downward-sloping cavern chain along +X
     # TunnelWide_1: X in [-300, 700], Z: 0 -> -140
@@ -255,10 +280,15 @@ def build_cave_interior_map(meshes):
     # Deep Crystal Chamber (vaulted cavern, floor Z = -420): X in [5100, 7300]
     spawn_mesh("Cave_CrystalChamber", meshes.get("SM_Cave_CrystalChamber"), (6200, 0, -420))
 
-    # Sloped Minecart Rails matching exact -7.97 deg descent from Hall into Entrance
+    # Seamless Sloped Minecart Rails (Rotator uses roll=0, pitch=slope_pitch, yaw=0)
     slope_pitch = math.degrees(math.atan2(-140.0, 1000.0))  # -7.9696 deg
-    for idx, rx in enumerate((-100, 450, 1000, 1450)):
-        spawn_mesh(f"Cave_Rail_Slope_{idx+1}", meshes.get("SM_Cave_RailStraight"), (rx, 0, tunnel_floor_z(rx)), (slope_pitch, 0, 0))
+    for idx, rx in enumerate((-3.0, 591.0, 1185.0, 1403.0)):
+        spawn_mesh(
+            f"Cave_Rail_Slope_{idx+1}",
+            meshes.get("SM_Cave_RailStraight"),
+            (rx, 0, tunnel_floor_z(rx) + 2.0),
+            (0.0, slope_pitch, 0.0),
+        )
     spawn_mesh("Cave_Rail_Hall", meshes.get("SM_Cave_RailStraight"), (2000, 0, -280), (0, 0, 0))
 
     # Interior props: Crate Stacks + Natural Rock Pillars (keeping center wide open for 8 players)
@@ -298,12 +328,30 @@ def build_cave_interior_map(meshes):
     ]
     for idx, (lx, ly, lz, yaw) in enumerate(lantern_spots):
         spawn_mesh(f"Cave_LanternPost_{idx+1}", meshes.get("SM_Cave_LanternPost"), (lx, ly, lz), (0, 0, yaw))
-        spawn_point_light(f"Cave_Light_{idx+1}", (lx, ly, lz + 235), (1.0, 0.72, 0.30), 24000.0, 1650.0)
+        spawn_point_light(f"Cave_Light_{idx+1}", (lx, ly, lz + 235), (1.0, 0.78, 0.50), 3.2, 1250.0, cast_shadows=True)
 
     # Cool cyan crystal glows + eerie green gas glow in Deep Crystal Chamber
-    spawn_point_light("Crystal_Glow_1", (6050, -460, -160), (0.22, 0.88, 1.0), 22000.0, 1700.0)
-    spawn_point_light("Crystal_Glow_2", (6350, 460, -160), (0.22, 0.88, 1.0), 22000.0, 1700.0)
-    spawn_point_light("GasZone_EerieGlow", (6200, 0, -280), (0.25, 0.95, 0.35), 9500.0, 1100.0)
+    spawn_point_light("Crystal_Glow_1", (6050, -460, -160), (0.28, 0.82, 0.95), 2.8, 1400.0, cast_shadows=False)
+    spawn_point_light("Crystal_Glow_2", (6350, 460, -160), (0.28, 0.82, 0.95), 2.8, 1400.0, cast_shadows=False)
+    spawn_point_light("GasZone_EerieGlow", (6200, 0, -280), (0.30, 0.85, 0.40), 1.6, 900.0, cast_shadows=False)
+
+    # Wide shadowless ambient bounce fill lights so shadows never crush to black
+    for idx, (ax, ay, az) in enumerate([
+        (700, 0, 120),
+        (2900, 0, 220),
+        (4600, 0, -40),
+        (6200, 0, 40),
+    ]):
+        spawn_point_light(
+            f"Cave_AmbientFill_{idx+1}",
+            (ax, ay, az),
+            (0.62, 0.70, 0.82),
+            intensity=1.15,
+            radius=2400.0,
+            cast_shadows=False,
+            use_inverse_squared=False,
+            falloff_exponent=1.5,
+        )
 
     # Cave Mechanics Actors
     blocker_cls = unreal.load_class(None, "/Script/RocketYard.CaveRubbleBlocker")
@@ -330,7 +378,11 @@ def build_cave_interior_map(meshes):
     if cart_cls:
         cart_start = unreal.Vector(1650, 0, -253)
         cart_end = unreal.Vector(-300, 0, 20)
-        cart = unreal.EditorLevelLibrary.spawn_actor_from_class(cart_cls, cart_start, unreal.Rotator(slope_pitch, 0, 0))
+        cart = unreal.EditorLevelLibrary.spawn_actor_from_class(
+            cart_cls,
+            cart_start,
+            unreal.Rotator(roll=0.0, pitch=slope_pitch, yaw=0.0),
+        )
         if cart:
             cart.set_actor_label("CaveMinecart")
             cart_mesh = meshes.get("SM_Cave_Minecart")
@@ -397,11 +449,36 @@ def build_cave_test_map(meshes, interior_map_path):
     if world and gm_bp and gm_bp.generated_class():
         world.get_world_settings().set_editor_property("default_game_mode", gm_bp.generated_class())
 
-    sun = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.DirectionalLight, unreal.Vector(0, 0, 1200), unreal.Rotator(-42, -35, 0))
+    sun = unreal.EditorLevelLibrary.spawn_actor_from_class(
+        unreal.DirectionalLight,
+        unreal.Vector(0, 0, 1200),
+        unreal.Rotator(roll=0.0, pitch=-42.0, yaw=-35.0),
+    )
     if sun:
         sun.set_actor_label("SunLight")
+        try:
+            sun.light_component.set_intensity(4.5)
+        except Exception:
+            pass
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyAtmosphere, unreal.Vector(0, 0, 0)).set_actor_label("SkyAtmosphere")
     unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.SkyLight, unreal.Vector(0, 0, 600)).set_actor_label("SkyLight")
+
+    # Clamp Auto Exposure & Bloom globally across exterior + streamed interior
+    ppv = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.PostProcessVolume, unreal.Vector(0, 0, 0), unreal.Rotator(0, 0, 0))
+    if ppv:
+        ppv.set_actor_label("CaveExposureControlPPV")
+        ppv.set_editor_property("unbound", True)
+        try:
+            settings = ppv.get_editor_property("settings")
+            settings.set_editor_property("override_auto_exposure_min_brightness", True)
+            settings.set_editor_property("auto_exposure_min_brightness", 0.35)
+            settings.set_editor_property("override_auto_exposure_max_brightness", True)
+            settings.set_editor_property("auto_exposure_max_brightness", 1.40)
+            settings.set_editor_property("override_bloom_intensity", True)
+            settings.set_editor_property("bloom_intensity", 0.22)
+            ppv.set_editor_property("settings", settings)
+        except Exception as exc:
+            unreal.log_warning(f"[K2_Cave_Setup] PostProcessVolume ayari uyarisi: {exc}")
 
     plane = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
     if plane:
@@ -429,7 +506,7 @@ def build_cave_test_map(meshes, interior_map_path):
     # Short exterior minecart rail entering the dark portal mouth
     spawn_mesh("Cave_Rail_Entrance", meshes.get("SM_Cave_RailStraight"), (-600, 0, 0))
     spawn_mesh("Cave_LanternPost_Exterior", meshes.get("SM_Cave_LanternPost"), (-920, -320, 0), (0, 0, 15))
-    spawn_point_light("Cave_Light_Exterior", (-880, -320, 235), (1.0, 0.72, 0.30), 18000.0, 1200.0)
+    spawn_point_light("Cave_Light_Exterior", (-880, -320, 235), (1.0, 0.78, 0.50), 2.8, 950.0, cast_shadows=True)
 
     # Dark Cave Entrance Portal Actor (streams Map_Cave_Interior on entry)
     portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveEntrancePortalActor")
@@ -452,7 +529,14 @@ def build_cave_test_map(meshes, interior_map_path):
     # Attach Map_Cave_Interior as a dynamically streamed sublevel (not loaded until player enters)
     if world:
         try:
-            streaming = unreal.EditorLevelUtils.add_level_to_world(world, interior_map_path, unreal.LevelStreamingDynamic)
+            streaming = None
+            for existing in world.get_editor_property("streaming_levels"):
+                pkg_name = str(existing.get_world_asset_package_name()) if existing else ""
+                if "Map_Cave_Interior" in pkg_name:
+                    streaming = existing
+                    break
+            if streaming is None:
+                streaming = unreal.EditorLevelUtils.add_level_to_world(world, interior_map_path, unreal.LevelStreamingDynamic)
             if streaming:
                 for prop_name in ("initially_loaded", "initially_visible"):
                     try:
@@ -464,7 +548,7 @@ def build_cave_test_map(meshes, interior_map_path):
                     streaming.set_should_be_visible(False)
                 except Exception:
                     pass
-                unreal.log(f"[K2_Cave_Setup] Streaming sublevel eklendi: {interior_map_path}")
+                unreal.log(f"[K2_Cave_Setup] Streaming sublevel hazir: {interior_map_path}")
         except Exception as exc:
             unreal.log_warning(f"[K2_Cave_Setup] Sublevel ekleme uyarisi: {exc}")
 
@@ -472,9 +556,7 @@ def build_cave_test_map(meshes, interior_map_path):
         level_sys.set_current_level_by_name("PersistentLevel")
     except Exception:
         pass
-    level_sys.save_all_dirty_levels()
     level_sys.save_current_level()
-    unreal.EditorLoadingAndSavingUtils.save_dirty_packages(True, True)
     unreal.log(f"[K2_Cave_Setup] 8 oyunculu dis magara + streaming haritasi kaydedildi: {map_path}")
 
 
