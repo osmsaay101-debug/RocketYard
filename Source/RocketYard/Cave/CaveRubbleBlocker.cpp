@@ -1,6 +1,7 @@
 #include "Cave/CaveRubbleBlocker.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RocketYardScaling.h"
 #include "Net/UnrealNetwork.h"
 
 ACaveRubbleBlocker::ACaveRubbleBlocker()
@@ -31,7 +32,8 @@ void ACaveRubbleBlocker::SetCollapsed(bool bCollapsed)
 	}
 
 	bIsBlocking = bCollapsed;
-	HitsRemaining = bCollapsed ? FMath::Max(1, HitsToClear) : 0;
+	const int32 ScaledHits = URocketYardScalingLibrary::GetRubbleHitsToClear(URocketYardScalingLibrary::GetActivePlayerCount(this));
+	HitsRemaining = bCollapsed ? FMath::Max(1, ScaledHits) : 0;
 	ApplyRubbleVisuals();
 }
 
