@@ -23,9 +23,9 @@ Bu plan; 3 geliştiricinin GitHub üzerinde birbirini bloklamadan paralel çalı
 
 | Geliştirici | Sorumluluk Alanı | Sahip Olduğu Dosyalar / Sistemler |
 | :--- | :--- | :--- |
-| **Kişi 1 (Sistem, Multiplayer & C++)** | Ağ, zaman döngüsü, ekonomi, sunucu doğrulaması | `GM_PrisonIsland`, `GS_IslandState` (20 dk döngü: 12dk/8dk), `COMP_PrisonerStash` (çoklu kota, ortak/cep para, melee vurunca para düşürme), `CH_Prisoner` (su altı nefes/yüzme + melee itme), `PirateBoatBase` (`DT_NightBoats` dinamik tekne & fiyatlama), `BlackMarketShipBase` (su altı giriş & satın alma RPC), `RocketSiteBase` (ayarlanabilir koltuk & kaçış) |
-| **Kişi 2 (Gameplay, Mini-Oyunlar & UI)** | Etkileşim, mini-oyunlar, Blueprint alt sınıfları, HUD/Widgetlar | `BP_WorkNode_Base` ve 4 iş istasyonu (`BP_WoodNode`, `BP_MineRock`, `BP_FarmPlot`, `BP_FishingSpot`), Değerli buluntu seçim UI'ı (`Gardiyana Ver` / `Çal`), *Schedule 1* tarzı **Dedektör Yeşil-Spot** mini-oyunu UI, Su altı nefes barı UI, Gece teknesi satış UI (`Mafya/Dansöz/Esrarkeş/Alkolik`), Kara Borsa market UI, *Schedule 1* tarzı Roket montaj mini-oyunları, `WBP_MainHUD` |
-| **Kişi 3 (Dünya, 3D Asset & Atmosfer)** | Harita, binalar, tekneler, ışıklandırma, ses/efekt | `Map_Island_Main.umap`: Ana Ada + **Köprü + Mini Koğuş Adası** (küçük ahşap evler + ortada kamp ateşi), Dedektör kapısı, **Gardiyan Gemisi** + su altı gizli giriş tüneli + gemi altı Kara Borsa içi, 4 temalı gece teknesi modelleri, Roket hangarı/rampası + koltuk modülleri, 12dk Gündüz / 8dk Gece ışık & atmosfer geçişleri |
+| **Kişi 1 (Sistem, Multiplayer & C++)** | Ağ, zaman döngüsü, ekonomi, sunucu doğrulaması | `GM_PrisonIsland`, `GS_IslandState` (20 dk döngü: 12dk/8dk), `COMP_PrisonerStash` (çoklu kota, ortak/cep para, melee vurunca para düşürme), `CH_Prisoner` (hareket + melee itme), `PirateBoatBase` (`DT_NightBoats` dinamik tekne & fiyatlama), `BlackMarketShipBase` (bağımsız Kara Borsa Teknesi etkileşim & satın alma RPC), `RocketSiteBase` (ayarlanabilir koltuk & kaçış) |
+| **Kişi 2 (Gameplay, Mini-Oyunlar & UI)** | Etkileşim, mini-oyunlar, Blueprint alt sınıfları, HUD/Widgetlar | `BP_WorkNode_Base` ve 4 iş istasyonu (`BP_WoodNode`, `BP_MineRock`, `BP_FarmPlot`, `BP_FishingSpot`), Değerli buluntu seçim UI'ı (`Gardiyana Ver` / `Çal`), *Schedule 1* tarzı **Dedektör Yeşil-Spot** mini-oyunu UI, Gece teknesi satış UI (`Mafya/Dansöz/Esrarkeş/Alkolik`), Kara Borsa Teknesi market UI, *Schedule 1* tarzı Roket montaj mini-oyunları, `WBP_MainHUD` |
+| **Kişi 3 (Dünya, 3D Asset & Atmosfer)** | Harita, binalar, tekneler, ışıklandırma, ses/efekt | `Map_Island_Main.umap`: Ana Ada + **Köprü + Mini Koğuş Adası**, Gardiyan X-Ray kontrol binası, **Gardiyan Gemisi**, Gardiyan Gemisinden bağımsız **Kara Borsa Teknesi** modeli, 4+ temalı gece teknesi modelleri, Roket hangarı/rampası + koltuk modülleri, 12dk Gündüz / 8dk Gece ışık & atmosfer geçişleri |
 
 ---
 
@@ -55,11 +55,11 @@ Bu plan; 3 geliştiricinin GitHub üzerinde birbirini bloklamadan paralel çalı
 - **Kişi 3 (`feat/k3-themed-boats`):** Mafya, Dansöz, Esrarkeş ve Alkolik teknesi modelleri + gece iskele ışıkları.
 - **PR & Test Kriteri:** Her gece farklı tekne gelmeli; aynı elmas farklı teknede farklı fiyata satılmalı; cebinde para olan arkadaşa vurulunca yere para düşmeli.
 
-### Faz 4: Gardiyan Gemisi Altı Su Altı Gizli Kara Borsa (Hafta 8–9)
-- **Kişi 1 (`feat/k1-underwater-blackmarket`):** Su altı yüzme + nefes/oksijen barı (`Replicated`), geminin arkasından yakalanmadan giriş kontrolü ve Kara Borsa satın alma doğrulaması.
-- **Kişi 2 (`feat/k2-oxygen-and-market-ui`):** Su altı nefes barı UI'ı ve `DT_BlackMarket` tabanlı Kara Borsa alışveriş arayüzü.
-- **Kişi 3 (`feat/k3-guard-ship-underwater`):** Gardiyan gemisi dış/iç tasarımı, su altı gizli giriş tüneli ve gemi altı Kara Borsa dükkanı.
-- **PR & Test Kriteri:** Oyuncu nefesini tutarak su altından gemi arkasına yüzüp gardiyana yakalanmadan Kara Borsa'dan ortak parayla roket parçası alabilmeli.
+### Faz 4: Bağımsız Kara Borsa Teknesi (Hafta 8–9)
+- **Kişi 1 (`feat/k1-blackmarket-boat`):** Gardiyan gemisinden bağımsız `BlackMarketShipBase` tekne spawn/etkileşim kontrolü ve Kara Borsa satın alma sunucu doğrulaması (`Replicated`).
+- **Kişi 2 (`feat/k2-blackmarket-boat-ui`):** `DT_BlackMarket` tabanlı Kara Borsa Teknesi alışveriş arayüzü ve etkileşim entegrasyonu.
+- **Kişi 3 (`feat/k3-blackmarket-boat`):** Gardiyan gemisi dış tasarımı + Gardiyan gemisinden bağımsız **Kara Borsa Teknesi** 3D modeli, yanaşma noktası ve ışıklandırması.
+- **PR & Test Kriteri:** Oyuncu bağımsız Kara Borsa Teknesi'ne ulaşıp Ortak Kasa (veya kişisel para) ile roket parçası ve koltuk yükseltmesi satın alabilmeli.
 
 ### Faz 5: Roket Montaj Mini-Mekanikleri, Koltuk Kaosu & Cila (Hafta 10–12)
 - **Kişi 1 (`feat/k1-rocket-seats-escape`):** `DT_RocketParts` aşamaları, ayarlanabilir koltuk sayısı (`MaxSeatCapacity`: ör. 8 kişide 4 koltuk) ve ilk oturanların kaçıp kalanların adada mahsur kalması.

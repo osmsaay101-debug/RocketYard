@@ -13,7 +13,7 @@
 Bir oyun günü gerçek zamanda **20 dakika** sürer:
 - **Gündüz (`12 dk` / `720 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
 - **Akşam Geçişi (Köprü & Dedektör):** Gündüz bitiminde oyuncular, ana adaya köprüyle bağlı olan **Mini Koğuş Adası**'na (küçük ahşap evler ve ortada kamp ateşi) geçer. Geçişte dedektörden geçilir.
-- **Gece (`8 dk` / `480 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinin altındaki gizli **Kara Borsa**'dan roket parçası alır.
+- **Gece (`8 dk` / `480 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
 
 ---
 
@@ -49,9 +49,9 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 
 ---
 
-## 5. Su Altı Gizli Kara Borsa (Gardiyan Gemisi Altı)
-- **Konum:** Sabah adaya gelen **Gardiyan Gemisi**'nin alt gövdesindedir.
-- **Erişim Mekaniği:** Oyuncular suya dalıp **nefes/oksijen barını** yöneterek su altından yüzer ve geminin arkasından gardiyanlara yakalanmadan gizlice içeri girer.
+## 5. Bağımsız Kara Borsa Teknesi (Black Market Boat)
+- **Konum:** Gardiyan Gemisi'nden tamamen bağımsız, kıyıya yanaşan ayrı bir **Kara Borsa Teknesi**'dir.
+- **Erişim Mekaniği:** Oyuncular doğrudan Kara Borsa Teknesi'ne giderek tekneyle etkileşime girer ve gardiyanlara yakalanmadan alışveriş yapar *(su altı tüneli kaldırıldı)*.
 - **İçerik (`DT_BlackMarket`):** Roket parçaları, koltuk yükseltmeleri ve kaçakçı ekipmanları **Ortak Kasa** (veya kişisel para) ile satın alınır.
 
 ---
@@ -73,5 +73,5 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 - `DT_DailyQuotas`: Günlük çoklu kaynak kotaları (odun, taş, saman, balık vb.)
 - `DT_WorkDrops`: İş kollarına göre normal ve kaçak/nadir drop olasılıkları
 - `DT_NightBoats`: Gece tekneleri, spawn ağırlıkları ve ürün bazlı alış fiyatları
-- `DT_BlackMarket`: Gemi altı Kara Borsa ürünleri ve fiyatları
+- `DT_BlackMarket`: Bağımsız Kara Borsa Teknesi ürünleri ve fiyatları
 - `DT_RocketParts`: Roket aşamaları, parça maliyetleri ve koltuk kapasite seçenekleri
