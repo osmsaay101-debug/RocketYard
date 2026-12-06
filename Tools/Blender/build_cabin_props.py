@@ -100,6 +100,15 @@ def process_glb_prop(
         mod.use_collapse_triangulate = True
         bpy.ops.object.modifier_apply(modifier="Decimate")
 
+    # Ensure outward consistent normals so zero backface triangular holes appear in UE5
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.mesh.normals_make_consistent(inside=False)
+    bpy.ops.object.mode_set(mode="OBJECT")
+
     after_tris = sum(max(0, len(p.vertices) - 2) for p in obj.data.polygons)
     mn_f, mx_f = world_bounds(obj)
     dims_f = mx_f - mn_f
@@ -286,7 +295,7 @@ def main() -> None:
 
     chair_fbx, chair_tex = process_glb_prop(
         yellow_glb, "SM_Cabin_Chair", INTERIOR_DIR, INTERIOR_TEX_DIR,
-        target_tris=4000, target_tex_size=1024, scale_axis="Z", target_size_m=0.95, rot_z_deg=90.0
+        target_tris=12000, target_tex_size=1024, scale_axis="Z", target_size_m=0.95, rot_z_deg=90.0
     )
     blue_tex = os.path.join(INTERIOR_TEX_DIR, "T_SM_Cabin_Chair_Blue_BaseColor.png")
     green_tex = os.path.join(INTERIOR_TEX_DIR, "T_SM_Cabin_Chair_Green_BaseColor.png")
@@ -295,12 +304,12 @@ def main() -> None:
 
     console_fbx, _ = process_glb_prop(
         console_glb, "SM_Cabin_ControlConsole", INTERIOR_DIR, INTERIOR_TEX_DIR,
-        target_tris=10000, target_tex_size=2048, scale_axis="Y", target_size_m=2.35, rot_z_deg=90.0
+        target_tris=12000, target_tex_size=2048, scale_axis="Y", target_size_m=2.35, rot_z_deg=90.0
     )
 
     process_glb_prop(
         toilet_glb, "SM_Toilet_Chair", PROPS_DIR, PROPS_TEX_DIR,
-        target_tris=4000, target_tex_size=1024, scale_axis="Z", target_size_m=0.95, rot_z_deg=90.0
+        target_tris=12000, target_tex_size=1024, scale_axis="Z", target_size_m=0.95, rot_z_deg=90.0
     )
 
     render_verifications(chair_fbx, blue_tex, green_tex, console_fbx)

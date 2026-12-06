@@ -244,7 +244,7 @@ def build_cabin() -> bpy.types.Object:
     m_yellow = add_mat_slot(None, obj, make_pbr_mat("M_Cabin_YellowCorrugated", "#E2B82E", 0.25, 0.65))
     m_teal = add_mat_slot(None, obj, make_pbr_mat("M_Cabin_TealCorrugated", "#3E9B95", 0.25, 0.65))
     m_tape = add_mat_slot(None, obj, make_pbr_mat("M_Cabin_DuctTape", "#B8B5AE", 0.10, 0.55))
-    m_lamp = add_mat_slot(None, obj, make_pbr_mat("M_Cabin_LampGlow", "#FFD066", 0.0, 0.20, emission_strength=14.0))
+    m_lamp = add_mat_slot(None, obj, make_pbr_mat("M_Cabin_LampGlow", "#FFD066", 0.0, 0.25, emission_strength=3.5))
 
     bm = bmesh.new()
 
