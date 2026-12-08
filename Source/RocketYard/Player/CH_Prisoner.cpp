@@ -6,7 +6,11 @@
 #include "Components/CapsuleComponent.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
 #include "InputActionValue.h"
+#include "InputCoreTypes.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
 #include "GameFramework/PlayerController.h"
 #include "Net/UnrealNetwork.h"
 
@@ -31,19 +35,8 @@ void ACH_Prisoner::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (IsLocallyControlled())
-	{
-		if (APlayerController* PC = Cast<APlayerController>(GetController()))
-		{
-			if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
-			{
-				if (DefaultMappingContext)
-				{
-					Subsystem->AddMappingContext(DefaultMappingContext, 0);
-				}
-			}
-		}
-	}
+	EnsureFallbackInputSetup();
+	ApplyDefaultInputMappingContext();
 }
 
 void ACH_Prisoner::Tick(float DeltaSeconds)
@@ -59,6 +52,9 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
 {
 	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	EnsureFallbackInputSetup();
+	ApplyDefaultInputMappingContext();
 
 	if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent))
 	{
@@ -83,6 +79,103 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(ShoveAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleShove);
 		}
+	}
+}
+
+void ACH_Prisoner::EnsureFallbackInputSetup()
+{
+	if (!MoveAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Axis2D;
+		MoveAction = Action;
+	}
+	if (!LookAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Axis2D;
+		LookAction = Action;
+	}
+	if (!JumpAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		JumpAction = Action;
+	}
+	if (!InteractAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		InteractAction = Action;
+	}
+	if (!ShoveAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		ShoveAction = Action;
+	}
+
+	if (!DefaultMappingContext)
+	{
+		UInputMappingContext* Context = NewObject<UInputMappingContext>(this);
+
+		auto AddSwizzle = [Context](FEnhancedActionKeyMapping& Mapping)
+		{
+			UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(Context);
+			Swizzle->Order = EInputAxisSwizzle::YXZ;
+			Mapping.Modifiers.Add(Swizzle);
+		};
+		auto AddNegate = [Context](FEnhancedActionKeyMapping& Mapping, bool bX = true, bool bY = true, bool bZ = true)
+		{
+			UInputModifierNegate* Negate = NewObject<UInputModifierNegate>(Context);
+			Negate->bX = bX;
+			Negate->bY = bY;
+			Negate->bZ = bZ;
+			Mapping.Modifiers.Add(Negate);
+		};
+
+		FEnhancedActionKeyMapping& WMap = Context->MapKey(MoveAction, EKeys::W);
+		AddSwizzle(WMap);
+
+		FEnhancedActionKeyMapping& SMap = Context->MapKey(MoveAction, EKeys::S);
+		AddSwizzle(SMap);
+		AddNegate(SMap);
+
+		Context->MapKey(MoveAction, EKeys::D);
+
+		FEnhancedActionKeyMapping& AMap = Context->MapKey(MoveAction, EKeys::A);
+		AddNegate(AMap);
+
+		FEnhancedActionKeyMapping& LookMap = Context->MapKey(LookAction, EKeys::Mouse2D);
+		AddNegate(LookMap, false, true, false);
+
+		Context->MapKey(JumpAction, EKeys::SpaceBar);
+		Context->MapKey(InteractAction, EKeys::E);
+		Context->MapKey(ShoveAction, EKeys::F);
+
+		DefaultMappingContext = Context;
+	}
+}
+
+void ACH_Prisoner::ApplyDefaultInputMappingContext()
+{
+	if (!IsLocallyControlled() || !DefaultMappingContext)
+	{
+		return;
+	}
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			if (!Subsystem->HasMappingContext(DefaultMappingContext))
+			{
+				Subsystem->AddMappingContext(DefaultMappingContext, 0);
+			}
+		}
+
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
 	}
 }
 
