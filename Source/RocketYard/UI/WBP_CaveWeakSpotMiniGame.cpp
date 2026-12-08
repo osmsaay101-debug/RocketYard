@@ -23,7 +23,7 @@ TSharedRef<SWidget> UWBP_CaveWeakSpotMiniGame::RebuildWidget()
 
 void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(560.f, 430.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(560.f, 470.f));
 	if (!Box)
 	{
 		return;
@@ -33,7 +33,7 @@ void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 	Txt_Title->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Title, 4.f);
 
-	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Catlak: 0 / 4 | Hata: 0 / 3"), 15);
+	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Catlak: 0 / 4 | Gurultu Hata: 0 / 3"), 14);
 	Txt_Status->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Status, 4.f);
 
@@ -43,7 +43,7 @@ void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 	Canvas_RockArea = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Canvas_RockArea"));
 	FRocketYardUIBuilder::AddToVBox(Box, Canvas_RockArea, 6.f);
 
-	Btn_RockMiss = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_RockMiss"), TEXT("KAYA YUZEYI (TIKLAMA!)"), FLinearColor(0.24f, 0.25f, 0.28f, 1.f));
+	Btn_RockMiss = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_RockMiss"), TEXT("KAYA YUZEYI (ISKA = +15 GURULTU)"), FLinearColor(0.20f, 0.21f, 0.24f, 1.f));
 	if (UCanvasPanelSlot* RockSlot = Canvas_RockArea->AddChildToCanvas(Btn_RockMiss))
 	{
 		RockSlot->SetPosition(FVector2D(0.f, 0.f));
@@ -56,6 +56,9 @@ void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 		SpotSlot->SetPosition(FVector2D(200.f, 100.f));
 		SpotSlot->SetSize(FVector2D(110.f, 52.f));
 	}
+
+	Btn_Cancel = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] Kaziyi Iptal Et"), FLinearColor(0.45f, 0.18f, 0.18f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_Cancel, 4.f);
 }
 
 void UWBP_CaveWeakSpotMiniGame::NativeConstruct()
@@ -70,6 +73,10 @@ void UWBP_CaveWeakSpotMiniGame::NativeConstruct()
 	if (Btn_RockMiss)
 	{
 		Btn_RockMiss->OnClicked.AddDynamic(this, &UWBP_CaveWeakSpotMiniGame::HandleRockMissClicked);
+	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.AddDynamic(this, &UWBP_CaveWeakSpotMiniGame::HandleCancelClicked);
 	}
 
 	if (!bActive)
@@ -88,6 +95,10 @@ void UWBP_CaveWeakSpotMiniGame::NativeDestruct()
 	{
 		Btn_RockMiss->OnClicked.RemoveDynamic(this, &UWBP_CaveWeakSpotMiniGame::HandleRockMissClicked);
 	}
+	if (Btn_Cancel)
+	{
+		Btn_Cancel->OnClicked.RemoveDynamic(this, &UWBP_CaveWeakSpotMiniGame::HandleCancelClicked);
+	}
 
 	Super::NativeDestruct();
 }
@@ -99,7 +110,7 @@ void UWBP_CaveWeakSpotMiniGame::InitForCaveNode(ACaveWorkNode* InNode)
 	Misses = 0;
 	bActive = true;
 	SpawnNextWeakSpot();
-	UpdateStatusText();
+	UpdateStatusText(TEXT("Hatasiz bitirirsen +1 bonus cevher!"));
 }
 
 void UWBP_CaveWeakSpotMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -112,14 +123,19 @@ void UWBP_CaveWeakSpotMiniGame::NativeTick(const FGeometry& MyGeometry, float In
 	}
 
 	SpotTimeRemaining -= InDeltaTime;
+	const float Pct = FMath::Clamp(SpotTimeRemaining / FMath::Max(0.1f, CurrentSpotLimit), 0.f, 1.f);
 	if (Bar_Timer)
 	{
-		Bar_Timer->SetPercent(FMath::Clamp(SpotTimeRemaining / FMath::Max(0.1f, TimePerSpot), 0.f, 1.f));
+		Bar_Timer->SetPercent(Pct);
+		const FLinearColor BarColor = (SpotTimeRemaining < 0.7f)
+			? FLinearColor(0.95f, 0.22f, 0.16f, 1.f)
+			: FLinearColor(0.95f, 0.65f, 0.15f, 1.f);
+		Bar_Timer->SetFillColorAndOpacity(BarColor);
 	}
 
 	if (SpotTimeRemaining <= 0.f)
 	{
-		RegisterMiss();
+		RegisterMiss(TEXT("SURE DOLDU! +15 Gurultu"));
 		if (bActive)
 		{
 			SpawnNextWeakSpot();
@@ -129,9 +145,9 @@ void UWBP_CaveWeakSpotMiniGame::NativeTick(const FGeometry& MyGeometry, float In
 
 FReply UWBP_CaveWeakSpotMiniGame::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
-	if (InKeyEvent.GetKey() == EKeys::SpaceBar)
+	if (InKeyEvent.GetKey() == EKeys::Escape)
 	{
-		HandleWeakSpotClicked();
+		CancelGame();
 		return FReply::Handled();
 	}
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
@@ -145,13 +161,14 @@ void UWBP_CaveWeakSpotMiniGame::HandleWeakSpotClicked()
 	}
 
 	Hits++;
-	UpdateStatusText();
 	if (Hits >= RequiredHits)
 	{
+		UpdateStatusText(TEXT("KAYA KIRILDI!"));
 		FinishGame(true);
 		return;
 	}
 	SpawnNextWeakSpot();
+	UpdateStatusText(TEXT("ISABET!"));
 }
 
 void UWBP_CaveWeakSpotMiniGame::HandleRockMissClicked()
@@ -161,27 +178,44 @@ void UWBP_CaveWeakSpotMiniGame::HandleRockMissClicked()
 		return;
 	}
 
-	RegisterMiss();
+	RegisterMiss(TEXT("ISKA! +15 Gurultu"));
+}
+
+void UWBP_CaveWeakSpotMiniGame::HandleCancelClicked()
+{
+	CancelGame();
 }
 
 void UWBP_CaveWeakSpotMiniGame::SpawnNextWeakSpot()
 {
-	SpotTimeRemaining = TimePerSpot;
+	// Progressive difficulty: slightly tighter time and smaller crack target per hit
+	CurrentSpotLimit = FMath::Max(1.45f, TimePerSpot - Hits * 0.22f);
+	SpotTimeRemaining = CurrentSpotLimit;
+
 	if (Btn_WeakSpot)
 	{
+		const float SpotW = FMath::Max(74.f, 110.f - Hits * 11.f);
+		const float SpotH = FMath::Max(38.f, 52.f - Hits * 4.f);
 		if (UCanvasPanelSlot* SpotSlot = Cast<UCanvasPanelSlot>(Btn_WeakSpot->Slot))
 		{
-			const float RandX = FMath::FRandRange(20.f, 385.f);
-			const float RandY = FMath::FRandRange(16.f, 180.f);
-			SpotSlot->SetPosition(FVector2D(RandX, RandY));
+			const float MaxX = FMath::Max(40.f, 500.f - SpotW);
+			const float MaxY = FMath::Max(40.f, 234.f - SpotH);
+			SpotSlot->SetSize(FVector2D(SpotW, SpotH));
+			SpotSlot->SetPosition(FVector2D(FMath::FRandRange(18.f, MaxX), FMath::FRandRange(14.f, MaxY)));
 		}
+
+		const FLinearColor SpotColor = FMath::Lerp(
+			FLinearColor(0.95f, 0.55f, 0.10f, 1.f),
+			FLinearColor(1.0f, 0.28f, 0.08f, 1.f),
+			FMath::Clamp(static_cast<float>(Hits) / FMath::Max(1.f, static_cast<float>(RequiredHits)), 0.f, 1.f));
+		Btn_WeakSpot->SetBackgroundColor(SpotColor);
 	}
 }
 
-void UWBP_CaveWeakSpotMiniGame::RegisterMiss()
+void UWBP_CaveWeakSpotMiniGame::RegisterMiss(const FString& Reason)
 {
 	Misses++;
-	UpdateStatusText();
+	UpdateStatusText(Reason);
 	if (Misses >= MaxMisses)
 	{
 		FinishGame(false);
@@ -205,10 +239,32 @@ void UWBP_CaveWeakSpotMiniGame::FinishGame(bool bSuccess)
 	RemoveFromParent();
 }
 
-void UWBP_CaveWeakSpotMiniGame::UpdateStatusText()
+void UWBP_CaveWeakSpotMiniGame::CancelGame()
+{
+	if (!bActive)
+	{
+		return;
+	}
+	bActive = false;
+
+	if (APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>())
+	{
+		if (ActiveCaveNode.IsValid())
+		{
+			PC->Server_CancelCaveMiniGame(ActiveCaveNode.Get());
+		}
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+
+	RemoveFromParent();
+}
+
+void UWBP_CaveWeakSpotMiniGame::UpdateStatusText(const FString& ExtraNote)
 {
 	if (Txt_Status)
 	{
-		Txt_Status->SetText(FText::FromString(FString::Printf(TEXT("Catlak: %d / %d | Gurultu Hata: %d / %d (Turuncu Catlaga Tikla!)"), Hits, RequiredHits, Misses, MaxMisses)));
+		const FString Suffix = ExtraNote.IsEmpty() ? TEXT("") : FString::Printf(TEXT(" | %s"), *ExtraNote);
+		Txt_Status->SetText(FText::FromString(FString::Printf(TEXT("Catlak: %d / %d | Hata: %d / %d%s"), Hits, RequiredHits, Misses, MaxMisses, *Suffix)));
 	}
 }

@@ -10,6 +10,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 
 TSharedRef<SWidget> UWBP_CaveDiamondExtractMiniGame::RebuildWidget()
 {
@@ -22,7 +23,7 @@ TSharedRef<SWidget> UWBP_CaveDiamondExtractMiniGame::RebuildWidget()
 
 void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(580.f, 470.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(580.f, 510.f));
 	if (!Box)
 	{
 		return;
@@ -32,7 +33,7 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	Txt_Title->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Title, 4.f);
 
-	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Ibre %25-%75 arasindayken 4 dis kilidi kir! Ortaya dokunma!"), 14);
+	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Bar YESILKEN (%25-%75) 4 dis kilidi kir! Ortaya dokunma!"), 14);
 	Txt_Status->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Status, 4.f);
 
@@ -62,17 +63,22 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	PlaceBtn(Btn_Lock_2, 20.f, 105.f, 130.f, 44.f);
 	PlaceBtn(Btn_Lock_3, 390.f, 105.f, 130.f, 44.f);
 	PlaceBtn(Btn_DiamondCore, 185.f, 92.f, 170.f, 70.f);
+
+	Btn_Cancel = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] Sokmeyi Iptal Et"), FLinearColor(0.45f, 0.18f, 0.18f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_Cancel, 4.f);
 }
 
 void UWBP_CaveDiamondExtractMiniGame::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	SetIsFocusable(true);
 	if (Btn_Lock_0) Btn_Lock_0->OnClicked.AddDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleLock0);
 	if (Btn_Lock_1) Btn_Lock_1->OnClicked.AddDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleLock1);
 	if (Btn_Lock_2) Btn_Lock_2->OnClicked.AddDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleLock2);
 	if (Btn_Lock_3) Btn_Lock_3->OnClicked.AddDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleLock3);
 	if (Btn_DiamondCore) Btn_DiamondCore->OnClicked.AddDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleDiamondCoreClicked);
+	if (Btn_Cancel) Btn_Cancel->OnClicked.AddDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleCancelClicked);
 
 	if (!bActive)
 	{
@@ -87,6 +93,7 @@ void UWBP_CaveDiamondExtractMiniGame::NativeDestruct()
 	if (Btn_Lock_2) Btn_Lock_2->OnClicked.RemoveDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleLock2);
 	if (Btn_Lock_3) Btn_Lock_3->OnClicked.RemoveDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleLock3);
 	if (Btn_DiamondCore) Btn_DiamondCore->OnClicked.RemoveDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleDiamondCoreClicked);
+	if (Btn_Cancel) Btn_Cancel->OnClicked.RemoveDynamic(this, &UWBP_CaveDiamondExtractMiniGame::HandleCancelClicked);
 
 	Super::NativeDestruct();
 }
@@ -103,7 +110,7 @@ void UWBP_CaveDiamondExtractMiniGame::InitForCaveNode(ACaveWorkNode* InNode)
 	NeedlePosition = 0.f;
 	NeedleDir = 1;
 	bActive = true;
-	UpdateStatusText();
+	UpdateStatusText(TEXT("Bar YESILKEN tikla!"));
 }
 
 void UWBP_CaveDiamondExtractMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -115,7 +122,8 @@ void UWBP_CaveDiamondExtractMiniGame::NativeTick(const FGeometry& MyGeometry, fl
 		return;
 	}
 
-	NeedlePosition += NeedleDir * NeedleSpeed * InDeltaTime;
+	const float CurrentSpeed = NeedleSpeed * (1.f + 0.15f * static_cast<float>(ClearedCount));
+	NeedlePosition += NeedleDir * CurrentSpeed * InDeltaTime;
 	if (NeedlePosition >= 1.f)
 	{
 		NeedlePosition = 1.f;
@@ -130,7 +138,21 @@ void UWBP_CaveDiamondExtractMiniGame::NativeTick(const FGeometry& MyGeometry, fl
 	if (Bar_Precision)
 	{
 		Bar_Precision->SetPercent(NeedlePosition);
+		const bool bInSafeZone = (NeedlePosition >= 0.25f && NeedlePosition <= 0.75f);
+		Bar_Precision->SetFillColorAndOpacity(bInSafeZone
+			? FLinearColor(0.18f, 0.92f, 0.45f, 1.f)
+			: FLinearColor(0.95f, 0.28f, 0.18f, 1.f));
 	}
+}
+
+FReply UWBP_CaveDiamondExtractMiniGame::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		CancelExtract();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UWBP_CaveDiamondExtractMiniGame::HandleLock0() { TryUnlock(0, Btn_Lock_0); }
@@ -145,7 +167,13 @@ void UWBP_CaveDiamondExtractMiniGame::HandleDiamondCoreClicked()
 		return;
 	}
 	MissCount++;
+	UpdateStatusText(TEXT("ELMASA VURDUN! KIRILDI!"));
 	FinishExtract(false);
+}
+
+void UWBP_CaveDiamondExtractMiniGame::HandleCancelClicked()
+{
+	CancelExtract();
 }
 
 void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
@@ -164,7 +192,7 @@ void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
 			Btn->SetBackgroundColor(FLinearColor(0.16f, 0.68f, 0.30f, 1.f));
 			Btn->SetIsEnabled(false);
 		}
-		UpdateStatusText();
+		UpdateStatusText(TEXT("KILIT ACILDI!"));
 
 		if (ClearedCount >= 4)
 		{
@@ -174,7 +202,7 @@ void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
 	else
 	{
 		MissCount++;
-		UpdateStatusText();
+		UpdateStatusText(TEXT("ZAMANLAMA KACTI! +15 Gurultu"));
 		if (MissCount >= 3)
 		{
 			FinishExtract(false);
@@ -199,10 +227,32 @@ void UWBP_CaveDiamondExtractMiniGame::FinishExtract(bool bPerfectExtract)
 	RemoveFromParent();
 }
 
-void UWBP_CaveDiamondExtractMiniGame::UpdateStatusText()
+void UWBP_CaveDiamondExtractMiniGame::CancelExtract()
+{
+	if (!bActive)
+	{
+		return;
+	}
+	bActive = false;
+
+	if (APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>())
+	{
+		if (ActiveCaveNode.IsValid())
+		{
+			PC->Server_CancelCaveMiniGame(ActiveCaveNode.Get());
+		}
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+
+	RemoveFromParent();
+}
+
+void UWBP_CaveDiamondExtractMiniGame::UpdateStatusText(const FString& ExtraNote)
 {
 	if (Txt_Status)
 	{
-		Txt_Status->SetText(FText::FromString(FString::Printf(TEXT("Kilit: %d / 4 | Hata: %d / 3 | Guvenli: %%25-%%75 (Ortaya Dokunma!)"), ClearedCount, MissCount)));
+		const FString Suffix = ExtraNote.IsEmpty() ? TEXT("") : FString::Printf(TEXT(" | %s"), *ExtraNote);
+		Txt_Status->SetText(FText::FromString(FString::Printf(TEXT("Kilit: %d / 4 | Hata: %d / 3%s"), ClearedCount, MissCount, *Suffix)));
 	}
 }

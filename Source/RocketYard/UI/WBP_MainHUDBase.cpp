@@ -1,6 +1,7 @@
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
+#include "Cave/CaveNoiseManager.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/ProgressBar.h"
@@ -9,6 +10,7 @@
 #include "Core/GS_IslandState.h"
 #include "Core/InteractableInterface.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -70,8 +72,12 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		FVector2D(0.f, -20.f), FVector2D(480.f, 115.f), &BottomCenter);
 	Txt_StatusToast = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_StatusToast"), TEXT(""), 16, FLinearColor(1.f, 0.85f, 0.2f, 1.f));
 	Txt_StatusToast->SetJustification(ETextJustify::Center);
+	Txt_CaveAlert = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_CaveAlert"), TEXT(""), 14, FLinearColor(1.f, 0.45f, 0.18f, 1.f));
+	Txt_CaveAlert->SetJustification(ETextJustify::Center);
+	Txt_CaveAlert->SetVisibility(ESlateVisibility::Collapsed);
 	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), FLinearColor(0.95f, 0.35f, 0.15f, 1.f), 0.f);
 	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), FLinearColor(0.25f, 0.75f, 1.f, 1.f), 1.f);
+	FRocketYardUIBuilder::AddToVBox(BottomCenter, Txt_CaveAlert, 2.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Txt_StatusToast, 3.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Bar_Suspicion, 3.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Bar_Oxygen, 3.f);
@@ -213,6 +219,46 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		if (ToastTimeRemaining <= 0.f && Txt_StatusToast)
 		{
 			Txt_StatusToast->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	if (Txt_CaveAlert)
+	{
+		NoiseLookupTimer -= InDeltaTime;
+		if (!CachedNoiseManager.IsValid() && NoiseLookupTimer <= 0.f)
+		{
+			NoiseLookupTimer = 1.0f;
+			if (UWorld* World = GetWorld())
+			{
+				for (TActorIterator<ACaveNoiseManager> It(World); It; ++It)
+				{
+					CachedNoiseManager = *It;
+					break;
+				}
+			}
+		}
+
+		if (ACaveNoiseManager* NoiseMgr = CachedNoiseManager.Get())
+		{
+			if (NoiseMgr->bCaveInActive)
+			{
+				Txt_CaveAlert->SetText(FText::FromString(TEXT("GOCUK AKTIF! Cikisi kazarak ac!")));
+				Txt_CaveAlert->SetVisibility(ESlateVisibility::Visible);
+			}
+			else if (NoiseMgr->CaveInstability >= 5.f)
+			{
+				const int32 Pct = FMath::RoundToInt(NoiseMgr->CaveInstability);
+				Txt_CaveAlert->SetText(FText::FromString(FString::Printf(TEXT("Magara Dengesizligi: %%%d"), Pct)));
+				Txt_CaveAlert->SetVisibility(ESlateVisibility::Visible);
+			}
+			else
+			{
+				Txt_CaveAlert->SetVisibility(ESlateVisibility::Collapsed);
+			}
+		}
+		else
+		{
+			Txt_CaveAlert->SetVisibility(ESlateVisibility::Collapsed);
 		}
 	}
 }

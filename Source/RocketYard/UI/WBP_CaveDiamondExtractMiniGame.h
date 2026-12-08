@@ -30,6 +30,7 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_Title;
@@ -58,6 +59,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_DiamondCore;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_Cancel;
+
 	UFUNCTION()
 	void HandleLock0();
 
@@ -73,6 +77,9 @@ protected:
 	UFUNCTION()
 	void HandleDiamondCoreClicked();
 
+	UFUNCTION()
+	void HandleCancelClicked();
+
 private:
 	bool bLockCleared[4] = { false, false, false, false };
 	int32 ClearedCount = 0;
@@ -84,5 +91,6 @@ private:
 	void BuildDefaultLayout();
 	void TryUnlock(int32 Index, UButton* Btn);
 	void FinishExtract(bool bPerfectExtract);
-	void UpdateStatusText();
+	void CancelExtract();
+	void UpdateStatusText(const FString& ExtraNote = FString());
 };

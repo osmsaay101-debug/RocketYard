@@ -65,6 +65,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
 	void Server_ReportCaveMiniGameResult(ACaveWorkNode* CaveNode, bool bSuccess, bool bPerfectExtract, int32 MissCount);
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
+	void Server_CancelCaveMiniGame(ACaveWorkNode* CaveNode);
+
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode);
 

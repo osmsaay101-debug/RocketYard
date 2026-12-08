@@ -56,21 +56,29 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_WeakSpot;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_Cancel;
+
 	UFUNCTION()
 	void HandleWeakSpotClicked();
 
 	UFUNCTION()
 	void HandleRockMissClicked();
 
+	UFUNCTION()
+	void HandleCancelClicked();
+
 private:
 	int32 Hits = 0;
 	int32 Misses = 0;
 	float SpotTimeRemaining = 2.6f;
+	float CurrentSpotLimit = 2.6f;
 	bool bActive = false;
 
 	void BuildDefaultLayout();
 	void SpawnNextWeakSpot();
-	void RegisterMiss();
+	void RegisterMiss(const FString& Reason);
 	void FinishGame(bool bSuccess);
-	void UpdateStatusText();
+	void CancelGame();
+	void UpdateStatusText(const FString& ExtraNote = FString());
 };

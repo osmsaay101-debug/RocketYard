@@ -433,6 +433,29 @@ def build_cave_interior_map(meshes):
                 if crystal_mesh:
                     node.get_editor_property("station_mesh").set_static_mesh(crystal_mesh)
 
+    # Secret Rocket Silo Passage at the back wall of Deep Crystal Chamber (X = 7120, Y = 0, Z = -420)
+    # Default target matches K3's Secret Rocket Mine Silo +X tunnel mouth in Map_Island_Main: (5050, 11050, 180)
+    silo_portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveRocketSiloPortal")
+    if silo_portal_cls:
+        silo_exit = unreal.EditorLevelLibrary.spawn_actor_from_class(
+            silo_portal_cls,
+            unreal.Vector(7120.0, 0.0, -420.0),
+            unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0),
+        )
+        if silo_exit:
+            silo_exit.set_actor_label("Cave_RocketSiloExitPortal")
+            portal_mesh = meshes.get("SM_Cave_EntrancePortal")
+            veil_mesh = meshes.get("SM_Cave_DarknessVeil")
+            if portal_mesh:
+                silo_exit.get_editor_property("portal_mesh").set_static_mesh(portal_mesh)
+            if veil_mesh:
+                silo_exit.get_editor_property("darkness_veil_mesh").set_static_mesh(veil_mesh)
+            silo_exit.set_editor_property("is_return_to_cave_portal", False)
+            # Coordinates of K3's Rocket Silo +X timber tunnel mouth in Map_Island_Main (PR #14)
+            silo_exit.set_editor_property("target_world_location", unreal.Vector(5050.0, 11050.0, 180.0))
+            silo_exit.set_editor_property("target_world_rotation", unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
+            spawn_point_light("RocketSiloPassage_Glow", (6940.0, 0.0, -210.0), (1.0, 0.56, 0.18), 3.6, 1100.0, cast_shadows=False)
+
     level_sys.save_current_level()
     unreal.log(f"[K2_Cave_Setup] Egimli ic magara haritasi kaydedildi: {interior_path}")
     return interior_path
@@ -530,11 +553,12 @@ def build_cave_test_map(meshes, interior_map_path):
     if world:
         try:
             streaming = None
-            for existing in world.get_editor_property("streaming_levels"):
-                pkg_name = str(existing.get_world_asset_package_name()) if existing else ""
-                if "Map_Cave_Interior" in pkg_name:
-                    streaming = existing
-                    break
+            try:
+                existing_levels = unreal.GameplayStatics.get_streaming_level(world, unreal.Name("Map_Cave_Interior"))
+                if existing_levels:
+                    streaming = existing_levels
+            except Exception:
+                pass
             if streaming is None:
                 streaming = unreal.EditorLevelUtils.add_level_to_world(world, interior_map_path, unreal.LevelStreamingDynamic)
             if streaming:
@@ -551,6 +575,34 @@ def build_cave_test_map(meshes, interior_map_path):
                 unreal.log(f"[K2_Cave_Setup] Streaming sublevel hazir: {interior_map_path}")
         except Exception as exc:
             unreal.log_warning(f"[K2_Cave_Setup] Sublevel ekleme uyarisi: {exc}")
+
+    # Rocket Silo Test Bay in Map_Test_Cave so the full Mine -> Silo -> Rocket Assembly loop is testable immediately
+    rocket_cls = unreal.load_class(None, "/Script/RocketYard.RocketSiteBase")
+    if rocket_cls:
+        rocket_site = unreal.EditorLevelLibrary.spawn_actor_from_class(rocket_cls, unreal.Vector(-1100.0, 1600.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
+        if rocket_site:
+            rocket_site.set_actor_label("RocketSite_SiloTestBay")
+
+    silo_portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveRocketSiloPortal")
+    if silo_portal_cls:
+        ret_portal = unreal.EditorLevelLibrary.spawn_actor_from_class(
+            silo_portal_cls,
+            unreal.Vector(-700.0, 1600.0, 0.0),
+            unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0),
+        )
+        if ret_portal:
+            ret_portal.set_actor_label("Cave_RocketSiloReturnPortal")
+            portal_mesh = meshes.get("SM_Cave_EntrancePortal")
+            veil_mesh = meshes.get("SM_Cave_DarknessVeil")
+            if portal_mesh:
+                ret_portal.get_editor_property("portal_mesh").set_static_mesh(portal_mesh)
+            if veil_mesh:
+                ret_portal.get_editor_property("darkness_veil_mesh").set_static_mesh(veil_mesh)
+            ret_portal.set_editor_property("is_return_to_cave_portal", True)
+            ret_portal.set_editor_property("target_world_location", unreal.Vector(6820.0, 0.0, -320.0))
+            ret_portal.set_editor_property("target_world_rotation", unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
+            ret_portal.set_editor_property("cave_interior_level_name", unreal.Name("Map_Cave_Interior"))
+            ret_portal.set_editor_property("stream_cave_on_return", True)
 
     try:
         level_sys.set_current_level_by_name("PersistentLevel")

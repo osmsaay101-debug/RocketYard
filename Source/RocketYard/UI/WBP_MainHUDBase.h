@@ -8,6 +8,7 @@
 class UTextBlock;
 class UProgressBar;
 class AGS_IslandState;
+class ACaveNoiseManager;
 
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_MainHUDBase : public UUserWidget
@@ -55,6 +56,9 @@ protected:
 	TObjectPtr<UTextBlock> Txt_InteractPrompt;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_CaveAlert;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Suspicion;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -81,6 +85,8 @@ protected:
 private:
 	void BuildDefaultLayout();
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
+	TWeakObjectPtr<ACaveNoiseManager> CachedNoiseManager;
+	float NoiseLookupTimer = 0.f;
 	float ToastTimeRemaining = 0.f;
 
 	void RefreshAllFromIslandState();
