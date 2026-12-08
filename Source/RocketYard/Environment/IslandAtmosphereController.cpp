@@ -6,6 +6,7 @@
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SpotLight.h"
 #include "Engine/PointLight.h"
+#include "Engine/StaticMeshActor.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -31,24 +32,44 @@ void AIslandAtmosphereController::CacheLevelActors()
 	{
 		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
 		{
-			SunLight = *It;
-			break;
+			if (It->GetLevel() == GetLevel() && !It->ActorHasTag(FName("MoonLight")))
+			{
+				SunLight = *It;
+				break;
+			}
+		}
+	}
+	if (!MoonLight)
+	{
+		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+		{
+			if (It->GetLevel() == GetLevel() && It->ActorHasTag(FName("MoonLight")))
+			{
+				MoonLight = *It;
+				break;
+			}
 		}
 	}
 	if (!SkyLight)
 	{
 		for (TActorIterator<ASkyLight> It(World); It; ++It)
 		{
-			SkyLight = *It;
-			break;
+			if (It->GetLevel() == GetLevel())
+			{
+				SkyLight = *It;
+				break;
+			}
 		}
 	}
 	if (!HeightFog)
 	{
 		for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
 		{
-			HeightFog = *It;
-			break;
+			if (It->GetLevel() == GetLevel())
+			{
+				HeightFog = *It;
+				break;
+			}
 		}
 	}
 
@@ -83,6 +104,7 @@ void AIslandAtmosphereController::OnConstruction(const FTransform& Transform)
 	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
 	{
 		ApplyAtmosphere(ComputeTargetForPreset(PreviewPreset), 1.0f, true);
+		UpdateSearchlights(0.0f, CurrentState.NightLightAlpha);
 	}
 }
 
@@ -130,48 +152,74 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 	switch (Preset)
 	{
 	case EIslandAtmospherePreset::Day_Morning:
-		T.SunRot = FRotator(-24.f, -92.f, 0.f);
-		T.SunIntensity = 4.1f;
-		T.SunColor = FLinearColor(1.0f, 0.88f, 0.72f);
-		T.SkyIntensity = 0.95f;
-		T.SkyTint = FLinearColor(0.86f, 0.91f, 1.0f);
-		T.FogDensity = 0.009f;
-		T.FogColor = FLinearColor(0.55f, 0.68f, 0.84f);
-		T.NightLightAlpha = 0.25f;
+		// Sun low on East horizon, fresh golden-pink dawn!
+		T.SunRot = FRotator(-11.f, -110.f, 0.f);
+		T.SunIntensity = 3.8f;
+		T.SunColor = FLinearColor(1.0f, 0.78f, 0.56f);
+		T.MoonRot = FRotator(16.f, 70.f, 0.f);
+		T.MoonIntensity = 0.0f;
+		T.SkyIntensity = 0.90f;
+		T.SkyTint = FLinearColor(0.88f, 0.86f, 0.98f);
+		T.FogDensity = 0.010f;
+		T.FogColor = FLinearColor(0.72f, 0.68f, 0.76f);
+		T.NightLightAlpha = 0.28f;
+		T.bShowSun = true;
+		T.bShowMoon = false;
+		T.bShowStars = false;
 		break;
 
 	case EIslandAtmospherePreset::Evening_Sunset:
-		T.SunRot = FRotator(-9.f, -12.f, 0.f);
-		T.SunIntensity = 2.4f;
-		T.SunColor = FLinearColor(1.0f, 0.48f, 0.22f);
-		T.SkyIntensity = 0.65f;
-		T.SkyTint = FLinearColor(0.85f, 0.56f, 0.52f);
-		T.FogDensity = 0.011f;
-		T.FogColor = FLinearColor(0.62f, 0.36f, 0.30f);
-		T.NightLightAlpha = 0.85f;
+		// Big fiery sun right on the West horizon, Moon just peeking up in East!
+		T.SunRot = FRotator(-5.f, -8.f, 0.f);
+		T.SunIntensity = 2.6f;
+		T.SunColor = FLinearColor(1.0f, 0.42f, 0.16f);
+		T.MoonRot = FRotator(-14.f, 165.f, 0.f);
+		T.MoonIntensity = 0.25f;
+		T.SkyIntensity = 0.58f;
+		T.SkyTint = FLinearColor(0.88f, 0.50f, 0.46f);
+		T.FogDensity = 0.0115f;
+		T.FogColor = FLinearColor(0.68f, 0.34f, 0.26f);
+		T.NightLightAlpha = 0.88f;
+		T.bShowSun = true;
+		T.bShowMoon = true;
+		T.bShowStars = true;
 		break;
 
 	case EIslandAtmospherePreset::Night_Moon:
-		T.SunRot = FRotator(-42.f, 135.f, 0.f);
-		T.SunIntensity = 1.15f;
-		T.SunColor = FLinearColor(0.45f, 0.62f, 0.96f);
-		T.SkyIntensity = 0.42f;
-		T.SkyTint = FLinearColor(0.24f, 0.34f, 0.56f);
-		T.FogDensity = 0.013f;
-		T.FogColor = FLinearColor(0.06f, 0.10f, 0.19f);
+		// CRITICAL: Sun pitched ABOVE +14 deg (BELOW horizon!) so UE5 SkyAtmosphere turns TRUE DARK NIGHT!
+		// MoonLight casts crisp silver-blue moonlight & big glowing Moon shines high in the starry sky!
+		T.SunRot = FRotator(16.f, 25.f, 0.f);
+		T.SunIntensity = 0.0f;
+		T.SunColor = FLinearColor(0.1f, 0.15f, 0.3f);
+		T.MoonRot = FRotator(-44.f, 130.f, 0.f);
+		T.MoonIntensity = 1.55f;
+		T.MoonColor = FLinearColor(0.48f, 0.68f, 1.0f);
+		T.SkyIntensity = 0.26f;
+		T.SkyTint = FLinearColor(0.14f, 0.22f, 0.42f);
+		T.FogDensity = 0.0135f;
+		T.FogColor = FLinearColor(0.03f, 0.06f, 0.14f);
 		T.NightLightAlpha = 1.0f;
+		T.bShowSun = false;
+		T.bShowMoon = true;
+		T.bShowStars = true;
 		break;
 
 	case EIslandAtmospherePreset::Day_Noon:
 	default:
-		T.SunRot = FRotator(-46.f, -52.f, 0.f);
-		T.SunIntensity = 4.8f;
-		T.SunColor = FLinearColor(1.0f, 0.94f, 0.84f);
-		T.SkyIntensity = 1.08f;
+		// High bright tropical sun overhead!
+		T.SunRot = FRotator(-60.f, -55.f, 0.f);
+		T.SunIntensity = 5.2f;
+		T.SunColor = FLinearColor(1.0f, 0.96f, 0.88f);
+		T.MoonRot = FRotator(20.f, 125.f, 0.f);
+		T.MoonIntensity = 0.0f;
+		T.SkyIntensity = 1.15f;
 		T.SkyTint = FLinearColor(0.88f, 0.95f, 1.0f);
-		T.FogDensity = 0.0075f;
-		T.FogColor = FLinearColor(0.45f, 0.66f, 0.86f);
-		T.NightLightAlpha = 0.18f;
+		T.FogDensity = 0.007f;
+		T.FogColor = FLinearColor(0.44f, 0.68f, 0.90f);
+		T.NightLightAlpha = 0.12f;
+		T.bShowSun = true;
+		T.bShowMoon = false;
+		T.bShowStars = false;
 		break;
 	}
 	return T;
@@ -181,25 +229,31 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 {
 	if (Phase == EDayPhase::Night)
 	{
-		return ComputeTargetForPreset(EIslandAtmospherePreset::Night_Moon);
+		// Moon rises in East (t=0 -> pitch -14), peaks overhead (t=0.5 -> pitch -56), sets in West (t=1 -> pitch -14)!
+		const float P = FMath::Clamp(1.0f - (TimeRemaining / 480.0f), 0.0f, 1.0f);
+		FAtmosphereTarget T = ComputeTargetForPreset(EIslandAtmospherePreset::Night_Moon);
+		const float MoonPitch = -14.0f - 44.0f * FMath::Sin(P * PI);
+		const float MoonYaw   = FMath::Lerp(175.0f, 65.0f, P);
+		T.MoonRot = FRotator(MoonPitch, MoonYaw, 0.0f);
+		return T;
 	}
 	if (Phase == EDayPhase::EveningBridgeCheck)
 	{
 		return ComputeTargetForPreset(EIslandAtmospherePreset::Evening_Sunset);
 	}
 
-	// Day phase (720s -> 0s): smoothly progress Morning -> Noon -> Golden Sunset!
-	const float Progress = FMath::Clamp(1.0f - (TimeRemaining / 720.0f), 0.0f, 1.0f);
+	// Day phase (720s -> 0s): Real rising & setting Sun arc!
+	const float P = FMath::Clamp(1.0f - (TimeRemaining / 720.0f), 0.0f, 1.0f);
 	const FAtmosphereTarget Morning = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Morning);
 	const FAtmosphereTarget Noon    = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Noon);
 	const FAtmosphereTarget Sunset  = ComputeTargetForPreset(EIslandAtmospherePreset::Evening_Sunset);
 
-	auto LerpTarget = [](const FAtmosphereTarget& A, const FAtmosphereTarget& B, float Alpha) -> FAtmosphereTarget
+	auto LerpT = [](const FAtmosphereTarget& A, const FAtmosphereTarget& B, float Alpha) -> FAtmosphereTarget
 	{
-		FAtmosphereTarget R;
-		R.SunRot          = FMath::Lerp(A.SunRot, B.SunRot, Alpha);
+		FAtmosphereTarget R = (Alpha < 0.5f) ? A : B;
 		R.SunIntensity    = FMath::Lerp(A.SunIntensity, B.SunIntensity, Alpha);
 		R.SunColor        = FMath::Lerp(A.SunColor, B.SunColor, Alpha);
+		R.MoonIntensity   = FMath::Lerp(A.MoonIntensity, B.MoonIntensity, Alpha);
 		R.SkyIntensity    = FMath::Lerp(A.SkyIntensity, B.SkyIntensity, Alpha);
 		R.SkyTint         = FMath::Lerp(A.SkyTint, B.SkyTint, Alpha);
 		R.FogDensity      = FMath::Lerp(A.FogDensity, B.FogDensity, Alpha);
@@ -208,15 +262,18 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		return R;
 	};
 
-	if (Progress < 0.35f)
-	{
-		return LerpTarget(Morning, Noon, Progress / 0.35f);
-	}
-	if (Progress < 0.78f)
-	{
-		return Noon;
-	}
-	return LerpTarget(Noon, Sunset, (Progress - 0.78f) / 0.22f);
+	FAtmosphereTarget Out = (P < 0.40f)
+		? LerpT(Morning, Noon, P / 0.40f)
+		: (P < 0.78f ? Noon : LerpT(Noon, Sunset, (P - 0.78f) / 0.22f));
+
+	// Continuous smooth parabolic Sun arc from East (-115) -> Overhead -> West (-5)!
+	const float SunPitch = -6.0f - 58.0f * FMath::Sin(P * PI);
+	const float SunYaw   = FMath::Lerp(-115.0f, -5.0f, P);
+	Out.SunRot = FRotator(SunPitch, SunYaw, 0.0f);
+	Out.bShowSun = true;
+	Out.bShowMoon = (P > 0.88f);
+	Out.bShowStars = (P > 0.90f);
+	return Out;
 }
 
 void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Target, float DeltaTime, bool bInstant)
@@ -232,11 +289,17 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		CurrentState.SunRot          = FMath::RInterpTo(CurrentState.SunRot, Target.SunRot, DeltaTime, TransitionSpeed);
 		CurrentState.SunIntensity    = FMath::Lerp(CurrentState.SunIntensity, Target.SunIntensity, Alpha);
 		CurrentState.SunColor        = FMath::Lerp(CurrentState.SunColor, Target.SunColor, Alpha);
+		CurrentState.MoonRot         = FMath::RInterpTo(CurrentState.MoonRot, Target.MoonRot, DeltaTime, TransitionSpeed);
+		CurrentState.MoonIntensity   = FMath::Lerp(CurrentState.MoonIntensity, Target.MoonIntensity, Alpha);
+		CurrentState.MoonColor       = FMath::Lerp(CurrentState.MoonColor, Target.MoonColor, Alpha);
 		CurrentState.SkyIntensity    = FMath::Lerp(CurrentState.SkyIntensity, Target.SkyIntensity, Alpha);
 		CurrentState.SkyTint         = FMath::Lerp(CurrentState.SkyTint, Target.SkyTint, Alpha);
 		CurrentState.FogDensity      = FMath::Lerp(CurrentState.FogDensity, Target.FogDensity, Alpha);
 		CurrentState.FogColor        = FMath::Lerp(CurrentState.FogColor, Target.FogColor, Alpha);
 		CurrentState.NightLightAlpha = FMath::Lerp(CurrentState.NightLightAlpha, Target.NightLightAlpha, Alpha);
+		CurrentState.bShowSun        = Target.bShowSun;
+		CurrentState.bShowMoon       = Target.bShowMoon;
+		CurrentState.bShowStars      = Target.bShowStars;
 	}
 
 	if (SunLight)
@@ -246,6 +309,50 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		{
 			DLC->SetIntensity(CurrentState.SunIntensity);
 			DLC->SetLightColor(CurrentState.SunColor);
+		}
+	}
+
+	if (MoonLight)
+	{
+		MoonLight->SetActorRotation(CurrentState.MoonRot);
+		if (UDirectionalLightComponent* MLC = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
+		{
+			MLC->SetVisibility(CurrentState.MoonIntensity > 0.05f);
+			MLC->SetIntensity(CurrentState.MoonIntensity);
+			MLC->SetLightColor(CurrentState.MoonColor);
+		}
+	}
+
+	// Position visible glowing Sun & Moon discs in the sky along the exact light direction!
+	const FVector Anchor(0.0f, -4000.0f, 500.0f);
+	if (CelestialSun)
+	{
+		const FVector SunDir = -CurrentState.SunRot.Vector();
+		CelestialSun->SetActorLocation(Anchor + SunDir * CelestialOrbitDistance);
+		CelestialSun->SetActorHiddenInGame(!CurrentState.bShowSun);
+		if (CelestialSun->GetStaticMeshComponent())
+		{
+			CelestialSun->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowSun);
+		}
+	}
+
+	if (CelestialMoon)
+	{
+		const FVector MoonDir = -CurrentState.MoonRot.Vector();
+		CelestialMoon->SetActorLocation(Anchor + MoonDir * (CelestialOrbitDistance * 0.90f));
+		CelestialMoon->SetActorHiddenInGame(!CurrentState.bShowMoon);
+		if (CelestialMoon->GetStaticMeshComponent())
+		{
+			CelestialMoon->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowMoon);
+		}
+	}
+
+	if (NightStarDome)
+	{
+		NightStarDome->SetActorHiddenInGame(!CurrentState.bShowStars);
+		if (NightStarDome->GetStaticMeshComponent())
+		{
+			NightStarDome->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowStars);
 		}
 	}
 
