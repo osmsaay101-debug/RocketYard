@@ -75,8 +75,12 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	Txt_CaveAlert = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_CaveAlert"), TEXT(""), 14, FLinearColor(1.f, 0.45f, 0.18f, 1.f));
 	Txt_CaveAlert->SetJustification(ETextJustify::Center);
 	Txt_CaveAlert->SetVisibility(ESlateVisibility::Collapsed);
+	Txt_VoiceEffect = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_VoiceEffect"), TEXT(""), 14, FLinearColor(0.45f, 0.92f, 1.f, 1.f));
+	Txt_VoiceEffect->SetJustification(ETextJustify::Center);
+	Txt_VoiceEffect->SetVisibility(ESlateVisibility::Collapsed);
 	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), FLinearColor(0.95f, 0.35f, 0.15f, 1.f), 0.f);
 	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), FLinearColor(0.25f, 0.75f, 1.f, 1.f), 1.f);
+	FRocketYardUIBuilder::AddToVBox(BottomCenter, Txt_VoiceEffect, 2.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Txt_CaveAlert, 2.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Txt_StatusToast, 3.f);
 	FRocketYardUIBuilder::AddToVBox(BottomCenter, Bar_Suspicion, 3.f);
@@ -208,6 +212,26 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					Bar_Oxygen->SetVisibility(bShowOxygen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 					const float OxyPercent = Stash->MaxOxygen > 0.f ? (Stash->CurrentOxygen / Stash->MaxOxygen) : 1.f;
 					Bar_Oxygen->SetPercent(FMath::Clamp(OxyPercent, 0.f, 1.f));
+				}
+				if (Txt_VoiceEffect)
+				{
+					if (Stash->VoiceEffectTimeRemaining > 0.5f && FMath::Abs(Stash->VoicePitchSemitones) > 0.5f)
+					{
+						const int32 Secs = FMath::CeilToInt(Stash->VoiceEffectTimeRemaining);
+						const int32 M = Secs / 60;
+						const int32 S = Secs % 60;
+						const bool bHelium = Stash->VoicePitchSemitones > 0.f;
+						const FString Label = bHelium
+							? FString::Printf(TEXT("SES: HELYUM (+%.0f st) %02d:%02d%s"), Stash->VoicePitchSemitones, M, S, Stash->bIsInsideCave ? TEXT("") : TEXT(" [Disarda 2x Hizli]"))
+							: FString::Printf(TEXT("SES: SF6 KALIN (%.0f st) %02d:%02d%s"), Stash->VoicePitchSemitones, M, S, Stash->bIsInsideCave ? TEXT("") : TEXT(" [Disarda 2x Hizli]"));
+						Txt_VoiceEffect->SetText(FText::FromString(Label));
+						Txt_VoiceEffect->SetColorAndOpacity(FSlateColor(bHelium ? FLinearColor(0.35f, 0.95f, 1.f, 1.f) : FLinearColor(0.82f, 0.50f, 1.f, 1.f)));
+						Txt_VoiceEffect->SetVisibility(ESlateVisibility::Visible);
+					}
+					else
+					{
+						Txt_VoiceEffect->SetVisibility(ESlateVisibility::Collapsed);
+					}
 				}
 			}
 		}

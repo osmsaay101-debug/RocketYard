@@ -61,14 +61,22 @@ void ACaveGasZone::Tick(float DeltaSeconds)
 		{
 			continue;
 		}
+		bool bFullyPoisoned = false;
 		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 		{
-			Stash->CurrentOxygen = FMath::Max(0.f, Stash->CurrentOxygen - 8.f);
+			Stash->SetInsideCave(true);
+			Stash->CurrentOxygen = FMath::Max(0.f, Stash->CurrentOxygen - 10.f);
 			Stash->AddSuspicion(4.f);
+			bFullyPoisoned = (Stash->CurrentOxygen <= 10.f);
+			// Helium squeaky voice: 6 min on partial exposure, 10 min (600s) when fully poisoned!
+			Stash->ApplyVoicePitchEffect(7.0f, bFullyPoisoned ? 600.f : 360.f);
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Zehirli gaz! Oksuruyorsun - hemen uzaklas!")));
+			const FText Msg = bFullyPoisoned
+				? FText::FromString(TEXT("TAM ZEHIRLENME! Sesin 10 dk helyum gibi kalacak (disarda 2x hizli gecer)!"))
+				: FText::FromString(TEXT("Zehirli gaz! Oksijen dusuyor & sesin inceliyor!"));
+			PC->Client_ShowStatusMessage(Msg);
 		}
 	}
 }

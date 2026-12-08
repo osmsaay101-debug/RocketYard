@@ -4,6 +4,7 @@
 #include "Engine/LatentActionManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 
 ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 {
@@ -53,6 +54,13 @@ void ACaveEntrancePortalActor::HandleTriggerBeginOverlap(
 
 	PruneInvalidPrisoners();
 	InsidePrisoners.Add(Prisoner);
+	if (HasAuthority())
+	{
+		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+		{
+			Stash->SetInsideCave(true);
+		}
+	}
 
 	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
 	{
@@ -99,6 +107,13 @@ void ACaveEntrancePortalActor::HandleTriggerEndOverlap(
 
 	InsidePrisoners.Remove(Prisoner);
 	PruneInvalidPrisoners();
+	if (HasAuthority())
+	{
+		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+		{
+			Stash->SetInsideCave(false);
+		}
+	}
 
 	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
 	{

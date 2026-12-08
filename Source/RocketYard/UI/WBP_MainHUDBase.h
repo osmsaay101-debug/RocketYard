@@ -59,6 +59,9 @@ protected:
 	TObjectPtr<UTextBlock> Txt_CaveAlert;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_VoiceEffect;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Suspicion;
 
 	UPROPERTY(meta = (BindWidgetOptional))

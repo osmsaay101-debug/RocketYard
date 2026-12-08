@@ -162,6 +162,48 @@ def import_cave_meshes():
     return loaded
 
 
+def import_cave_audio():
+    proj_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
+    wav_dir = os.path.join(proj_dir, "Content", "Audio", "Radio")
+    dest_path = "/Game/Audio/Radio"
+    ensure_dir(dest_path)
+
+    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
+    tasks = []
+    for fname, asset_name, is_loop in [
+        ("SFX_Radio_IslandHarborLoop.wav", "SFX_Radio_IslandHarborLoop", True),
+        ("SFX_Prop_RustyAirhorn.wav", "SFX_Prop_RustyAirhorn", False),
+    ]:
+        src = os.path.join(wav_dir, fname)
+        if not os.path.exists(src):
+            unreal.log_warning(f"[K2_Cave_Setup] WAV bulunamadi: {src}")
+            continue
+        t = unreal.AssetImportTask()
+        t.filename = src
+        t.destination_path = dest_path
+        t.destination_name = asset_name
+        t.automated = True
+        t.save = True
+        t.replace_existing = True
+        tasks.append(t)
+
+    if tasks:
+        asset_tools.import_asset_tasks(tasks)
+
+    radio_wave = unreal.EditorAssetLibrary.load_asset(f"{dest_path}/SFX_Radio_IslandHarborLoop")
+    if radio_wave:
+        try:
+            radio_wave.set_editor_property("looping", True)
+            unreal.EditorAssetLibrary.save_loaded_asset(radio_wave)
+        except Exception:
+            pass
+    airhorn_wave = unreal.EditorAssetLibrary.load_asset(f"{dest_path}/SFX_Prop_RustyAirhorn")
+    if airhorn_wave:
+        unreal.EditorAssetLibrary.save_loaded_asset(airhorn_wave)
+    unreal.log("[K2_Cave_Setup] Radyo & Korna sesleri hazir: /Game/Audio/Radio")
+    return radio_wave, airhorn_wave
+
+
 def create_cave_widgets_and_bind_controller():
     ui_dir = "/Game/UI"
     ensure_dir(ui_dir)
@@ -407,50 +449,63 @@ def build_cave_interior_map(meshes):
         if gas:
             gas.set_actor_label("CaveGasZone_CrystalVault")
 
-    # 6 WeakSpot veins in Central Hall (Z = -280) + 4 PrecisionDiamond veins in Crystal Chamber (Z = -420)
-    vein_cls = unreal.load_class(None, "/Script/RocketYard.CaveWorkNode")
-    rock_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Art/LowPoly/SM_MineRock")
-    crystal_mesh = meshes.get("SM_Cave_CrystalVein")
+    # Y-JUNCTION INSIDE CAVE:
+    # 1) LEFT BRANCH (CentralHall South Side Y = -920): Breakable hidden dirt wall -> permanently opens to Rocket Silo Passage!
+    dig_cls = unreal.load_class(None, "/Script/RocketYard.CaveDiggableGrid")
+    if dig_cls:
+        secret_wall = unreal.EditorLevelLibrary.spawn_actor_from_class(
+            dig_cls,
+            unreal.Vector(2900.0, -780.0, -280.0),
+            unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0),
+        )
+        if secret_wall:
+            secret_wall.set_actor_label("Cave_SecretSiloWall")
+            secret_wall.set_editor_property("is_secret_passage_wall", True)
+            secret_wall.set_editor_property("grid_size_x", 2)
+            secret_wall.set_editor_property("grid_size_y", 3)
+            secret_wall.set_editor_property("grid_size_z", 2)
+            secret_wall.set_editor_property("block_size", 150.0)
+            if noise_mgr:
+                secret_wall.set_editor_property("linked_noise_manager", noise_mgr)
 
-    if vein_cls:
-        hall_spots = [
-            (2250, -900, 0), (2900, -950, 10), (3550, -900, -15),
-            (2250, 900, 180), (2900, 950, 170), (3550, 900, 195),
-        ]
-        for idx, (vx, vy, vyaw) in enumerate(hall_spots):
-            node = unreal.EditorLevelLibrary.spawn_actor_from_class(vein_cls, unreal.Vector(vx, vy, -280), unreal.Rotator(0, vyaw, 0))
-            if node:
-                node.set_actor_label(f"CaveVein_WeakSpot_{idx+1}")
-                node.set_editor_property("vein_mode", unreal.CaveVeinMode.WEAK_SPOT_CRACK)
-                if noise_mgr:
-                    node.set_editor_property("linked_noise_manager", noise_mgr)
-                if cart:
-                    node.set_editor_property("linked_minecart", cart)
-                if rock_mesh:
-                    node.get_editor_property("station_mesh").set_static_mesh(rock_mesh)
+        # 2) RIGHT/FORWARD BRANCH (Deep Crystal Chamber): Large 3D Diggable Wall Grid with unbreakable Bedrock outer shell!
+        deep_grid = unreal.EditorLevelLibrary.spawn_actor_from_class(
+            dig_cls,
+            unreal.Vector(5400.0, 0.0, -420.0),
+            unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0),
+        )
+        if deep_grid:
+            deep_grid.set_actor_label("Cave_DeepDiggableMine")
+            deep_grid.set_editor_property("is_secret_passage_wall", False)
+            deep_grid.set_editor_property("grid_size_x", 10)
+            deep_grid.set_editor_property("grid_size_y", 8)
+            deep_grid.set_editor_property("grid_size_z", 3)
+            deep_grid.set_editor_property("block_size", 150.0)
+            if noise_mgr:
+                deep_grid.set_editor_property("linked_noise_manager", noise_mgr)
+            if cart:
+                deep_grid.set_editor_property("linked_minecart", cart)
 
-        diamond_spots = [
-            (5650, -620, 20), (6750, -620, -25),
-            (5650, 620, 160), (6750, 620, 205),
-        ]
-        for idx, (vx, vy, vyaw) in enumerate(diamond_spots):
-            node = unreal.EditorLevelLibrary.spawn_actor_from_class(vein_cls, unreal.Vector(vx, vy, -420), unreal.Rotator(0, vyaw, 0))
-            if node:
-                node.set_actor_label(f"CaveVein_Diamond_{idx+1}")
-                node.set_editor_property("vein_mode", unreal.CaveVeinMode.PRECISION_DIAMOND)
-                if noise_mgr:
-                    node.set_editor_property("linked_noise_manager", noise_mgr)
-                if crystal_mesh:
-                    node.get_editor_property("station_mesh").set_static_mesh(crystal_mesh)
+    # Starter showcase absurd props in CentralHall (OldPrisonRadio + SF6Canister) so player can test Rust Harbor music & SF6 deep voice right away
+    prop_cls = unreal.load_class(None, "/Script/RocketYard.CaveAbsurdPropActor")
+    if prop_cls:
+        radio = unreal.EditorLevelLibrary.spawn_actor_from_class(prop_cls, unreal.Vector(2550.0, 680.0, -240.0), unreal.Rotator(0.0, -30.0, 0.0))
+        if radio:
+            radio.set_actor_label("CaveProp_OldPrisonRadio")
+            radio.set_editor_property("prop_type", unreal.CaveAbsurdPropType.OLD_PRISON_RADIO)
+        sf6 = unreal.EditorLevelLibrary.spawn_actor_from_class(prop_cls, unreal.Vector(2720.0, 650.0, -240.0), unreal.Rotator(0.0, 15.0, 0.0))
+        if sf6:
+            sf6.set_actor_label("CaveProp_SF6Canister")
+            sf6.set_editor_property("prop_type", unreal.CaveAbsurdPropType.SF6_CANISTER)
 
-    # Secret Rocket Silo Passage at the back wall of Deep Crystal Chamber (X = 7120, Y = 0, Z = -420)
+    # Secret Rocket Silo Passage behind the breakable Left Branch wall at Y-Junction (stays permanently open once dug!)
     # Default target matches K3's Secret Rocket Mine Silo +X tunnel mouth in Map_Island_Main: (5050, 11050, 180)
     silo_portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveRocketSiloPortal")
     if silo_portal_cls:
         silo_exit = unreal.EditorLevelLibrary.spawn_actor_from_class(
             silo_portal_cls,
-            unreal.Vector(7120.0, 0.0, -420.0),
-            unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0),
+            unreal.Vector(2900.0, -1180.0, -280.0),
+            unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0),
         )
         if silo_exit:
             silo_exit.set_actor_label("Cave_RocketSiloExitPortal")
@@ -464,7 +519,7 @@ def build_cave_interior_map(meshes):
             # Coordinates of K3's Rocket Silo +X timber tunnel mouth in Map_Island_Main (PR #14)
             silo_exit.set_editor_property("target_world_location", unreal.Vector(5050.0, 11050.0, 180.0))
             silo_exit.set_editor_property("target_world_rotation", unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
-            spawn_point_light("RocketSiloPassage_Glow", (6940.0, 0.0, -210.0), (1.0, 0.56, 0.18), 3.6, 1100.0, cast_shadows=False)
+            spawn_point_light("RocketSiloPassage_Glow", (2900.0, -1040.0, -90.0), (1.0, 0.56, 0.18), 3.6, 950.0, cast_shadows=False)
 
     level_sys.save_current_level()
     unreal.log(f"[K2_Cave_Setup] Egimli ic magara haritasi kaydedildi: {interior_path}")
@@ -629,6 +684,7 @@ def build_cave_test_map(meshes, interior_map_path):
 
 if __name__ == "__main__":
     loaded_meshes = import_cave_meshes()
+    import_cave_audio()
     create_cave_widgets_and_bind_controller()
     interior_path = build_cave_interior_map(loaded_meshes)
     build_cave_test_map(loaded_meshes, interior_path)
