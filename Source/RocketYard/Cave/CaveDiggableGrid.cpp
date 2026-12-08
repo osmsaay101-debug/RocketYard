@@ -58,42 +58,56 @@ void ACaveDiggableGrid::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Ou
 
 void ACaveDiggableGrid::ResolveMaterials()
 {
-	// Prefer K3's custom dig-block meshes if present under /Game/Art/CaveProps/
+	// Prefer K3's custom 150cm dig-block meshes (which already carry their own Hurda-Pop PBR materials!)
+	bool bHasCustomDirt = false;
+	bool bHasCustomRock = false;
+	bool bHasCustomBedrock = false;
+
 	if (UStaticMesh* CustomDirt = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/CaveProps/SM_Cave_DigBlock_Dirt.SM_Cave_DigBlock_Dirt")))
 	{
 		DirtISM->SetStaticMesh(CustomDirt);
+		bHasCustomDirt = true;
 	}
 	if (UStaticMesh* CustomRock = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/CaveProps/SM_Cave_DigBlock_Rock.SM_Cave_DigBlock_Rock")))
 	{
 		RockISM->SetStaticMesh(CustomRock);
+		bHasCustomRock = true;
 	}
 	if (UStaticMesh* CustomBedrock = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/CaveProps/SM_Cave_DigBlock_Bedrock.SM_Cave_DigBlock_Bedrock")))
 	{
 		BedrockISM->SetStaticMesh(CustomBedrock);
+		bHasCustomBedrock = true;
 	}
 
-	if (UMaterialInterface* DirtMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/WorkZones/Materials/M_Work_TilledSoil.M_Work_TilledSoil")))
+	if (!bHasCustomDirt)
 	{
-		DirtISM->SetMaterial(0, DirtMat);
+		if (UMaterialInterface* DirtMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/WorkZones/Materials/M_Work_TilledSoil.M_Work_TilledSoil")))
+		{
+			DirtISM->SetMaterial(0, DirtMat);
+		}
 	}
-	else if (UMaterialInterface* WoodFallback = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_WoodWorn.M_Dorm_WoodWorn")))
+	if (!bHasCustomRock)
 	{
-		DirtISM->SetMaterial(0, WoodFallback);
+		if (UMaterialInterface* RockMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Nature_CliffRock.M_Nature_CliffRock")))
+		{
+			RockISM->SetMaterial(0, RockMat);
+		}
 	}
-
-	if (UMaterialInterface* RockMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Nature_CliffRock.M_Nature_CliffRock")))
+	if (!bHasCustomBedrock)
 	{
-		RockISM->SetMaterial(0, RockMat);
-	}
-
-	if (UMaterialInterface* BedrockMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_ConcreteDark.M_Dorm_ConcreteDark")))
-	{
-		BedrockISM->SetMaterial(0, BedrockMat);
+		if (UMaterialInterface* BedrockMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_ConcreteDark.M_Dorm_ConcreteDark")))
+		{
+			BedrockISM->SetMaterial(0, BedrockMat);
+		}
 	}
 
 	if (!CrystalVeinMesh)
 	{
-		CrystalVeinMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Cave/SM_Cave_CrystalVein.SM_Cave_CrystalVein"));
+		CrystalVeinMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/CaveProps/SM_Ore_DiamondCluster.SM_Ore_DiamondCluster"));
+		if (!CrystalVeinMesh)
+		{
+			CrystalVeinMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Cave/SM_Cave_CrystalVein.SM_Cave_CrystalVein"));
+		}
 	}
 }
 
@@ -217,7 +231,20 @@ void ACaveDiggableGrid::RebuildISMVisuals()
 	RockISM->ClearInstances();
 	BedrockISM->ClearInstances();
 
-	const float CubeUnitScale = BlockSize / 100.f; // UE BasicShapes/Cube is 100cm
+	// Compute scale dynamically from each mesh's actual bounding box so both 100cm Cube and K3's 150cm custom blocks fit BlockSize cleanly!
+	auto ComputeUnitScale = [this](UInstancedStaticMeshComponent* ISM) -> float
+	{
+		if (ISM && ISM->GetStaticMesh())
+		{
+			const FVector Size = ISM->GetStaticMesh()->GetBoundingBox().GetSize();
+			const float MaxDim = FMath::Max(1.f, FMath::Max3(Size.X, Size.Y, Size.Z));
+			return BlockSize / MaxDim;
+		}
+		return BlockSize / 100.f;
+	};
+	const float DirtScale = ComputeUnitScale(DirtISM);
+	const float RockScale = ComputeUnitScale(RockISM);
+	const float BedrockScale = ComputeUnitScale(BedrockISM);
 
 	for (int32 Z = 0; Z < GridSizeZ; ++Z)
 	{
@@ -234,7 +261,8 @@ void ACaveDiggableGrid::RebuildISMVisuals()
 
 				const FVector LocalCenter = CoordsToLocalCenter(X, Y, Z);
 				const float DamageShrink = (Type == ECaveBlockType::Rock && CellHealth[Idx] == 1) ? 0.90f : 1.0f;
-				const FTransform Xf(FRotator::ZeroRotator, LocalCenter, FVector(CubeUnitScale * DamageShrink));
+				const float BaseS = (Type == ECaveBlockType::Dirt) ? DirtScale : ((Type == ECaveBlockType::Rock) ? RockScale : BedrockScale);
+				const FTransform Xf(FRotator::ZeroRotator, LocalCenter, FVector(BaseS * DamageShrink));
 
 				if (Type == ECaveBlockType::Dirt)
 				{

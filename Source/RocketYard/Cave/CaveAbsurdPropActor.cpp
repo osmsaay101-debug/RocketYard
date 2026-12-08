@@ -84,7 +84,12 @@ void ACaveAbsurdPropActor::ResolveDefaultAssets()
 	}
 	if (CustomMeshPath)
 	{
-		if (UStaticMesh* LoadedMesh = LoadObject<UStaticMesh>(nullptr, CustomMeshPath))
+		UStaticMesh* LoadedMesh = LoadObject<UStaticMesh>(nullptr, CustomMeshPath);
+		if (!LoadedMesh && PropType == ECaveAbsurdPropType::SF6Canister)
+		{
+			LoadedMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/CaveProps/SM_Prop_HeliumCanister.SM_Prop_HeliumCanister"));
+		}
+		if (LoadedMesh)
 		{
 			PropMesh->SetStaticMesh(LoadedMesh);
 			PropMesh->SetRelativeScale3D(FVector::OneVector);
