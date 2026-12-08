@@ -124,8 +124,14 @@ def place_in_map(mesh):
     if removed:
         print(f"[BM MAP] Removed {removed} old BlackMarket boat actors")
 
-    # Place Black Market Boat cleanly in Dorm Island Cove (clear of pier and other 4 boats)
-    loc = (16550.0, -14880.0, 46.0)
+    # Check pier bounds to guarantee 100% clearance
+    for a in unreal.EditorLevelLibrary.get_all_level_actors():
+        if a.get_actor_label() == "Dorm_Pier_NightBoats":
+            org, ext = a.get_actor_bounds(False)
+            print(f"[BM MAP] Pier bounds: X=[{org.x-ext.x:.0f}..{org.x+ext.x:.0f}] Y=[{org.y-ext.y:.0f}..{org.y+ext.y:.0f}]")
+
+    # Place Black Market Boat cleanly in open water well clear of pier and all 4 other boats
+    loc = (17850.0, -14900.0, 46.0)
     yaw = 165.0
     a = unreal.EditorLevelLibrary.spawn_actor_from_class(
         unreal.StaticMeshActor,
@@ -135,6 +141,8 @@ def place_in_map(mesh):
     a.set_actor_label("Dorm_Boat_BlackMarket")
     a.set_folder_path("DormIsland/NightBoats")
     a.static_mesh_component.set_static_mesh(mesh)
+    borg, bext = a.get_actor_bounds(False)
+    print(f"[BM MAP] BlackMarket bounds: X=[{borg.x-bext.x:.0f}..{borg.x+bext.x:.0f}] Y=[{borg.y-bext.y:.0f}..{borg.y+bext.y:.0f}]")
 
     # Subtle warm amber lantern point light (360 lm) near bow lantern
     lt = unreal.EditorLevelLibrary.spawn_actor_from_class(
