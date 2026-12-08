@@ -133,6 +133,30 @@ void UWBP_CaveWeakSpotMiniGame::NativeTick(const FGeometry& MyGeometry, float In
 		Bar_Timer->SetFillColorAndOpacity(BarColor);
 	}
 
+	// Game-feel: decaying trauma shake (summed sines) + subtle hit pop settle
+	if (ShakeTrauma > 0.f)
+	{
+		ShakeTrauma = FMath::Max(0.f, ShakeTrauma - 2.4f * InDeltaTime);
+		ShakeClock += InDeltaTime * 34.f;
+		const float Shake = ShakeTrauma * ShakeTrauma;
+		SetRenderTranslation(FVector2D(10.f * Shake * FMath::Sin(ShakeClock * 1.7f), 6.f * Shake * FMath::Sin(ShakeClock * 2.3f)));
+		if (ShakeTrauma <= 0.f)
+		{
+			SetRenderTranslation(FVector2D::ZeroVector);
+		}
+	}
+	if (PopTimer > 0.f)
+	{
+		PopTimer = FMath::Max(0.f, PopTimer - InDeltaTime);
+		const float Alpha = PopTimer / 0.14f;
+		const float Scale = 1.f + 0.045f * Alpha;
+		SetRenderScale(FVector2D(Scale, Scale));
+		if (PopTimer <= 0.f)
+		{
+			SetRenderScale(FVector2D::UnitVector);
+		}
+	}
+
 	if (SpotTimeRemaining <= 0.f)
 	{
 		RegisterMiss(TEXT("SURE DOLDU! +15 Gurultu"));
@@ -161,6 +185,7 @@ void UWBP_CaveWeakSpotMiniGame::HandleWeakSpotClicked()
 	}
 
 	Hits++;
+	PopTimer = 0.14f;
 	if (Hits >= RequiredHits)
 	{
 		UpdateStatusText(TEXT("KAYA KIRILDI!"));
@@ -215,6 +240,7 @@ void UWBP_CaveWeakSpotMiniGame::SpawnNextWeakSpot()
 void UWBP_CaveWeakSpotMiniGame::RegisterMiss(const FString& Reason)
 {
 	Misses++;
+	ShakeTrauma = FMath::Clamp(ShakeTrauma + 0.65f, 0.f, 1.f);
 	UpdateStatusText(Reason);
 	if (Misses >= MaxMisses)
 	{
@@ -225,18 +251,23 @@ void UWBP_CaveWeakSpotMiniGame::RegisterMiss(const FString& Reason)
 void UWBP_CaveWeakSpotMiniGame::FinishGame(bool bSuccess)
 {
 	bActive = false;
+	SetRenderTranslation(FVector2D::ZeroVector);
+	SetRenderScale(FVector2D::UnitVector);
 
-	if (APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>())
+	APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>();
+	ACaveWorkNode* NodeToReport = ActiveCaveNode.Get();
+	RemoveFromParent();
+
+	// Reset input BEFORE calling Server RPC so a newly opened ChoicePrompt keeps mouse + keyboard focus!
+	if (PC)
 	{
-		if (ActiveCaveNode.IsValid())
-		{
-			PC->Server_ReportCaveMiniGameResult(ActiveCaveNode.Get(), bSuccess, false, Misses);
-		}
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
+		if (NodeToReport)
+		{
+			PC->Server_ReportCaveMiniGameResult(NodeToReport, bSuccess, false, Misses);
+		}
 	}
-
-	RemoveFromParent();
 }
 
 void UWBP_CaveWeakSpotMiniGame::CancelGame()

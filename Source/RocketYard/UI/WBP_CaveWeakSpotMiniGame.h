@@ -73,6 +73,9 @@ private:
 	int32 Misses = 0;
 	float SpotTimeRemaining = 2.6f;
 	float CurrentSpotLimit = 2.6f;
+	float ShakeTrauma = 0.f;
+	float ShakeClock = 0.f;
+	float PopTimer = 0.f;
 	bool bActive = false;
 
 	void BuildDefaultLayout();

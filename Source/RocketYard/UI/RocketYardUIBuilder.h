@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Styling/SlateBrush.h"
 
 class UBorder;
 class UButton;
@@ -14,9 +15,11 @@ class UWidgetTree;
 
 struct FRocketYardUIBuilder
 {
-	static UBorder* MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint = FLinearColor(0.06f, 0.08f, 0.11f, 0.90f));
+	static FSlateBrush MakeRoundedBrush(const FLinearColor& FillColor, const FLinearColor& OutlineColor, float CornerRadius = 8.f, float OutlineWidth = 1.5f);
+	static UBorder* MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint = FLinearColor(0.06f, 0.08f, 0.11f, 0.94f), const FLinearColor& BorderColor = FLinearColor(0.84f, 0.58f, 0.18f, 0.85f));
 	static UTextBlock* MakeText(UWidgetTree* Tree, FName Name, const FString& InitialText, int32 FontSize = 18, const FLinearColor& Color = FLinearColor::White);
 	static UButton* MakeButton(UWidgetTree* Tree, FName Name, const FString& Label, const FLinearColor& BgColor = FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	static void StyleButton(UButton* Btn, const FLinearColor& BgColor, const FLinearColor& OutlineColor = FLinearColor(1.f, 1.f, 1.f, 0.22f));
 	static UProgressBar* MakeProgressBar(UWidgetTree* Tree, FName Name, const FLinearColor& FillColor, float InitialPercent = 0.f);
 	static UCheckBox* MakeCheckBox(UWidgetTree* Tree, FName Name, bool bDefaultChecked = false);
 	static UVerticalBox* AddCenteredModal(UWidgetTree* Tree, const FVector2D& Size, UCanvasPanel** OutCanvas = nullptr);

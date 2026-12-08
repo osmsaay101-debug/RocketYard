@@ -5,6 +5,7 @@
 #include "WBP_CaveDiamondExtractMiniGame.generated.h"
 
 class ACaveWorkNode;
+class UBorder;
 class UButton;
 class UCanvasPanel;
 class UProgressBar;
@@ -20,7 +21,7 @@ public:
 	TWeakObjectPtr<ACaveWorkNode> ActiveCaveNode;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
-	float NeedleSpeed = 1.25f;
+	float NeedleSpeed = 1.15f;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
 	void InitForCaveNode(ACaveWorkNode* InNode);
@@ -37,6 +38,18 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_Status;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_ZoneBadge;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UCanvasPanel> Canvas_PrecisionTrack;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> Border_SafeZone;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UBorder> Border_Needle;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Precision;
@@ -86,11 +99,20 @@ private:
 	int32 MissCount = 0;
 	float NeedlePosition = 0.f;
 	int32 NeedleDir = 1;
+	float ShakeTrauma = 0.f;
+	float ShakeClock = 0.f;
+	float PopTimer = 0.f;
 	bool bActive = false;
 
+	static constexpr float TrackWidth = 540.f;
+	static constexpr float SafeMin = 0.30f;
+	static constexpr float SafeMax = 0.70f;
+
 	void BuildDefaultLayout();
+	void RefreshLockVisuals();
 	void TryUnlock(int32 Index, UButton* Btn);
 	void FinishExtract(bool bPerfectExtract);
 	void CancelExtract();
 	void UpdateStatusText(const FString& ExtraNote = FString());
+	UButton* GetLockButton(int32 Index) const;
 };

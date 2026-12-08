@@ -4,18 +4,18 @@ import unreal
 
 
 CAVE_MESHES = [
-    ("SM_Cave_EntrancePortal.obj", "SM_Cave_EntrancePortal", True, ["M_Rock_Tex", "M_Wood_Tex"]),
+    ("SM_Cave_EntrancePortal.obj", "SM_Cave_EntrancePortal", True, ["M_Nature_CliffRock", "M_Dorm_WoodWorn"]),
     ("SM_Cave_DarknessVeil.obj", "SM_Cave_DarknessVeil", False, ["M_Cave_PitchBlack"]),
-    ("SM_Cave_TunnelWide.obj", "SM_Cave_TunnelWide", True, ["M_Rock_Tex", "M_Wood_Tex"]),
-    ("SM_Cave_CentralHall.obj", "SM_Cave_CentralHall", True, ["M_Rock_Tex", "M_Wood_Tex"]),
-    ("SM_Cave_CrystalChamber.obj", "SM_Cave_CrystalChamber", True, ["M_Rock_Tex", "M_Cave_CrystalGlow"]),
-    ("SM_Cave_Minecart.obj", "SM_Cave_Minecart", False, ["M_Rock_Tex", "M_Wood_Tex"]),
-    ("SM_Cave_RailStraight.obj", "SM_Cave_RailStraight", False, ["M_Wood_Tex", "M_Rock_Tex"]),
-    ("SM_Cave_CrystalVein.obj", "SM_Cave_CrystalVein", False, ["M_Rock_Tex", "M_Cave_CrystalGlow"]),
-    ("SM_Cave_RubbleCollapse.obj", "SM_Cave_RubbleCollapse", False, ["M_Rock_Tex"]),
-    ("SM_Cave_LanternPost.obj", "SM_Cave_LanternPost", False, ["M_Wood_Tex", "M_Rock_Tex"]),
-    ("SM_Cave_CrateStack.obj", "SM_Cave_CrateStack", False, ["M_Wood_Tex", "M_Rock_Tex"]),
-    ("SM_Cave_RockPillar.obj", "SM_Cave_RockPillar", True, ["M_Rock_Tex"]),
+    ("SM_Cave_TunnelWide.obj", "SM_Cave_TunnelWide", True, ["M_Nature_CliffRock", "M_Dorm_WoodWorn"]),
+    ("SM_Cave_CentralHall.obj", "SM_Cave_CentralHall", True, ["M_Nature_CliffRock", "M_Dorm_WoodWorn"]),
+    ("SM_Cave_CrystalChamber.obj", "SM_Cave_CrystalChamber", True, ["M_Nature_CliffRock", "M_Cave_CrystalGlow"]),
+    ("SM_Cave_Minecart.obj", "SM_Cave_Minecart", False, ["M_Dorm_RustyIron", "M_Dorm_WoodWorn"]),
+    ("SM_Cave_RailStraight.obj", "SM_Cave_RailStraight", False, ["M_Dorm_WoodWorn", "M_Dorm_RustyIron"]),
+    ("SM_Cave_CrystalVein.obj", "SM_Cave_CrystalVein", False, ["M_Nature_CliffRock", "M_Cave_CrystalGlow"]),
+    ("SM_Cave_RubbleCollapse.obj", "SM_Cave_RubbleCollapse", False, ["M_Nature_CliffRock"]),
+    ("SM_Cave_LanternPost.obj", "SM_Cave_LanternPost", False, ["M_Dorm_WoodWorn", "M_Dorm_RustyIron"]),
+    ("SM_Cave_CrateStack.obj", "SM_Cave_CrateStack", False, ["M_Dorm_WoodWorn", "M_Dorm_RustyIron"]),
+    ("SM_Cave_RockPillar.obj", "SM_Cave_RockPillar", True, ["M_Nature_CliffRock"]),
 ]
 
 
@@ -81,9 +81,19 @@ def ensure_cave_materials():
         except Exception as exc:
             unreal.log_warning(f"[K2_Cave_Setup] M_Cave_CrystalGlow setup warning: {exc}")
 
+    pbr_dir = "/Game/Art/DormIsland/Materials"
+    rock_fallback = unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Rock_Tex")
+    wood_fallback = unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Wood_Tex")
+    cliff_rock = unreal.EditorAssetLibrary.load_asset(f"{pbr_dir}/M_Nature_CliffRock") or rock_fallback
+    wood_worn = unreal.EditorAssetLibrary.load_asset(f"{pbr_dir}/M_Dorm_WoodWorn") or wood_fallback
+    rusty_iron = unreal.EditorAssetLibrary.load_asset(f"{pbr_dir}/M_Dorm_RustyIron") or rock_fallback
+
     return {
-        "M_Rock_Tex": unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Rock_Tex"),
-        "M_Wood_Tex": unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Wood_Tex"),
+        "M_Nature_CliffRock": cliff_rock,
+        "M_Dorm_WoodWorn": wood_worn,
+        "M_Dorm_RustyIron": rusty_iron,
+        "M_Rock_Tex": cliff_rock,
+        "M_Wood_Tex": wood_worn,
         "M_Ore_Tex": unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Ore_Tex"),
         "M_Cave_PitchBlack": pitch_black,
         "M_Cave_CrystalGlow": crystal_glow or unreal.EditorAssetLibrary.load_asset(f"{mat_dir}/M_Ore_Tex"),
@@ -576,10 +586,15 @@ def build_cave_test_map(meshes, interior_map_path):
         except Exception as exc:
             unreal.log_warning(f"[K2_Cave_Setup] Sublevel ekleme uyarisi: {exc}")
 
-    # Rocket Silo Test Bay in Map_Test_Cave so the full Mine -> Silo -> Rocket Assembly loop is testable immediately
+    # Rocket Silo Test Bay placed far from spawn (4500, 4500, 0) on its own platform so spawn only sees ONE cave entrance
+    if plane:
+        silo_floor = spawn_mesh("RocketSiloTestBay_Floor", plane, (4500.0, 4500.0, -2.0), (0.0, 0.0, 0.0))
+        if silo_floor:
+            silo_floor.set_actor_scale3d(unreal.Vector(14.0, 14.0, 1.0))
+
     rocket_cls = unreal.load_class(None, "/Script/RocketYard.RocketSiteBase")
     if rocket_cls:
-        rocket_site = unreal.EditorLevelLibrary.spawn_actor_from_class(rocket_cls, unreal.Vector(-1100.0, 1600.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
+        rocket_site = unreal.EditorLevelLibrary.spawn_actor_from_class(rocket_cls, unreal.Vector(4200.0, 4500.0, 0.0), unreal.Rotator(0.0, 0.0, 0.0))
         if rocket_site:
             rocket_site.set_actor_label("RocketSite_SiloTestBay")
 
@@ -587,7 +602,7 @@ def build_cave_test_map(meshes, interior_map_path):
     if silo_portal_cls:
         ret_portal = unreal.EditorLevelLibrary.spawn_actor_from_class(
             silo_portal_cls,
-            unreal.Vector(-700.0, 1600.0, 0.0),
+            unreal.Vector(4750.0, 4500.0, 0.0),
             unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0),
         )
         if ret_portal:

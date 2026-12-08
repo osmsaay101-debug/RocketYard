@@ -10,12 +10,26 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
+#include "Styling/SlateTypes.h"
 
-UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint)
+FSlateBrush FRocketYardUIBuilder::MakeRoundedBrush(const FLinearColor& FillColor, const FLinearColor& OutlineColor, float CornerRadius, float OutlineWidth)
+{
+	FSlateBrush Brush;
+	Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
+	Brush.TintColor = FSlateColor(FillColor);
+	Brush.OutlineSettings.CornerRadii = FVector4(CornerRadius, CornerRadius, CornerRadius, CornerRadius);
+	Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+	Brush.OutlineSettings.Color = FSlateColor(OutlineColor);
+	Brush.OutlineSettings.Width = OutlineWidth;
+	Brush.OutlineSettings.bUseBrushTransparency = false;
+	return Brush;
+}
+
+UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint, const FLinearColor& BorderColor)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	Panel->SetBrushColor(Tint);
-	Panel->SetPadding(FMargin(16.f, 12.f, 16.f, 12.f));
+	Panel->SetBrush(MakeRoundedBrush(Tint, BorderColor, 10.f, 2.f));
+	Panel->SetPadding(FMargin(18.f, 14.f, 18.f, 14.f));
 	return Panel;
 }
 
@@ -25,6 +39,8 @@ UTextBlock* FRocketYardUIBuilder::MakeText(UWidgetTree* Tree, FName Name, const 
 	Txt->SetText(FText::FromString(InitialText));
 	Txt->SetColorAndOpacity(FSlateColor(Color));
 	Txt->SetAutoWrapText(true);
+	Txt->SetShadowOffset(FVector2D(1.f, 1.5f));
+	Txt->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.78f));
 
 	FSlateFontInfo FontInfo = Txt->GetFont();
 	FontInfo.Size = FontSize;
@@ -32,10 +48,40 @@ UTextBlock* FRocketYardUIBuilder::MakeText(UWidgetTree* Tree, FName Name, const 
 	return Txt;
 }
 
+void FRocketYardUIBuilder::StyleButton(UButton* Btn, const FLinearColor& BgColor, const FLinearColor& OutlineColor)
+{
+	if (!Btn)
+	{
+		return;
+	}
+
+	const FLinearColor HoverColor(
+		FMath::Clamp(BgColor.R * 1.20f + 0.05f, 0.f, 1.f),
+		FMath::Clamp(BgColor.G * 1.20f + 0.05f, 0.f, 1.f),
+		FMath::Clamp(BgColor.B * 1.20f + 0.05f, 0.f, 1.f),
+		BgColor.A);
+	const FLinearColor PressedColor(
+		BgColor.R * 0.78f,
+		BgColor.G * 0.78f,
+		BgColor.B * 0.78f,
+		BgColor.A);
+	const FLinearColor DisabledColor(0.18f, 0.21f, 0.25f, 0.72f);
+
+	FButtonStyle Style = Btn->GetStyle();
+	Style.Normal = MakeRoundedBrush(BgColor, OutlineColor, 7.f, 1.5f);
+	Style.Hovered = MakeRoundedBrush(HoverColor, FLinearColor(1.f, 0.86f, 0.38f, 0.95f), 7.f, 2.f);
+	Style.Pressed = MakeRoundedBrush(PressedColor, FLinearColor(1.f, 0.78f, 0.20f, 1.f), 7.f, 2.f);
+	Style.Disabled = MakeRoundedBrush(DisabledColor, FLinearColor(0.30f, 0.34f, 0.40f, 0.45f), 7.f, 1.f);
+	Style.NormalPadding = FMargin(12.f, 8.f);
+	Style.PressedPadding = FMargin(12.f, 10.f, 12.f, 6.f);
+	Btn->SetStyle(Style);
+	Btn->SetBackgroundColor(FLinearColor::White);
+}
+
 UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const FString& Label, const FLinearColor& BgColor)
 {
 	UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-	Btn->SetBackgroundColor(BgColor);
+	StyleButton(Btn, BgColor);
 
 	const FName LabelName(*FString::Printf(TEXT("%s_Label"), *Name.ToString()));
 	UTextBlock* LabelWidget = MakeText(Tree, LabelName, Label, 16, FLinearColor::White);
@@ -43,7 +89,7 @@ UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const F
 
 	if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(Btn->AddChild(LabelWidget)))
 	{
-		BtnSlot->SetPadding(FMargin(12.f, 8.f));
+		BtnSlot->SetPadding(FMargin(10.f, 6.f));
 		BtnSlot->SetHorizontalAlignment(HAlign_Center);
 		BtnSlot->SetVerticalAlignment(VAlign_Center);
 	}
@@ -53,6 +99,10 @@ UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const F
 UProgressBar* FRocketYardUIBuilder::MakeProgressBar(UWidgetTree* Tree, FName Name, const FLinearColor& FillColor, float InitialPercent)
 {
 	UProgressBar* Bar = Tree->ConstructWidget<UProgressBar>(UProgressBar::StaticClass(), Name);
+	FProgressBarStyle Style = Bar->GetWidgetStyle();
+	Style.BackgroundImage = MakeRoundedBrush(FLinearColor(0.03f, 0.05f, 0.07f, 0.95f), FLinearColor(0.32f, 0.38f, 0.46f, 0.65f), 5.f, 1.2f);
+	Style.FillImage = MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 4.f, 0.f);
+	Bar->SetWidgetStyle(Style);
 	Bar->SetFillColorAndOpacity(FillColor);
 	Bar->SetPercent(InitialPercent);
 	return Bar;
@@ -79,6 +129,15 @@ UVerticalBox* FRocketYardUIBuilder::AddCenteredModal(UWidgetTree* Tree, const FV
 		*OutCanvas = Canvas;
 	}
 
+	// Fullscreen soft backdrop dimmer to frame the modal cleanly (game-ui-ux focus hierarchy)
+	UBorder* Backdrop = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ModalBackdrop"));
+	Backdrop->SetBrushColor(FLinearColor(0.01f, 0.02f, 0.04f, 0.54f));
+	if (UCanvasPanelSlot* BgSlot = Canvas->AddChildToCanvas(Backdrop))
+	{
+		BgSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		BgSlot->SetOffsets(FMargin(0.f, 0.f, 0.f, 0.f));
+	}
+
 	UVerticalBox* InnerVBox = nullptr;
 	AddAnchoredPanel(
 		Canvas,
@@ -90,6 +149,16 @@ UVerticalBox* FRocketYardUIBuilder::AddCenteredModal(UWidgetTree* Tree, const FV
 		FVector2D(0.f, 0.f),
 		Size,
 		&InnerVBox);
+
+	// Top industrial amber accent stripe
+	if (InnerVBox)
+	{
+		UBorder* Accent = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("ModalAccentBar"));
+		Accent->SetBrush(MakeRoundedBrush(FLinearColor(0.92f, 0.62f, 0.16f, 0.95f), FLinearColor::Transparent, 2.f, 0.f));
+		Accent->SetPadding(FMargin(0.f, 2.f));
+		AddToVBox(InnerVBox, Accent, 2.f);
+	}
+
 	return InnerVBox;
 }
 
