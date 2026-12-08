@@ -1,0 +1,434 @@
+#include "Environment/IslandAtmosphereController.h"
+
+#include "Core/GS_IslandState.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/SkyLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/SpotLight.h"
+#include "Engine/PointLight.h"
+#include "Engine/StaticMeshActor.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
+#include "Components/SpotLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "EngineUtils.h"
+
+AIslandAtmosphereController::AIslandAtmosphereController()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.0f;
+}
+
+void AIslandAtmosphereController::CacheLevelActors()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	if (!SunLight)
+	{
+		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+		{
+			if (It->GetLevel() == GetLevel() && !It->ActorHasTag(FName("MoonLight")))
+			{
+				SunLight = *It;
+				break;
+			}
+		}
+	}
+	if (!MoonLight)
+	{
+		for (TActorIterator<ADirectionalLight> It(World); It; ++It)
+		{
+			if (It->GetLevel() == GetLevel() && It->ActorHasTag(FName("MoonLight")))
+			{
+				MoonLight = *It;
+				break;
+			}
+		}
+	}
+	if (!SkyLight)
+	{
+		for (TActorIterator<ASkyLight> It(World); It; ++It)
+		{
+			if (It->GetLevel() == GetLevel())
+			{
+				SkyLight = *It;
+				break;
+			}
+		}
+	}
+	if (!HeightFog)
+	{
+		for (TActorIterator<AExponentialHeightFog> It(World); It; ++It)
+		{
+			if (It->GetLevel() == GetLevel())
+			{
+				HeightFog = *It;
+				break;
+			}
+		}
+	}
+
+	WatchtowerSpotLights.Reset();
+	SearchlightBaseRots.Reset();
+	for (TActorIterator<ASpotLight> It(World); It; ++It)
+	{
+		if (It->ActorHasTag(FName("WatchtowerSearchlight")))
+		{
+			WatchtowerSpotLights.Add(*It);
+			SearchlightBaseRots.Add(It->GetActorRotation());
+		}
+	}
+
+	NightPointLights.Reset();
+	NightLightBaseIntensities.Reset();
+	for (TActorIterator<APointLight> It(World); It; ++It)
+	{
+		if (It->ActorHasTag(FName("NightGlowLight")))
+		{
+			NightPointLights.Add(*It);
+			const float BaseInt = It->PointLightComponent ? It->PointLightComponent->Intensity : 400.0f;
+			NightLightBaseIntensities.Add(BaseInt);
+		}
+	}
+}
+
+void AIslandAtmosphereController::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	CacheLevelActors();
+	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
+	{
+		ApplyAtmosphere(ComputeTargetForPreset(PreviewPreset), 1.0f, true);
+		UpdateSearchlights(0.0f, CurrentState.NightLightAlpha);
+	}
+}
+
+void AIslandAtmosphereController::BeginPlay()
+{
+	Super::BeginPlay();
+	CacheLevelActors();
+	bStateInitialized = false;
+
+	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
+	{
+		ApplyAtmosphere(ComputeTargetForPreset(PreviewPreset), 1.0f, true);
+	}
+	else if (const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+	{
+		ApplyAtmosphere(ComputeTargetForState(GS->CurrentPhase, GS->PhaseTimeRemaining), 1.0f, true);
+	}
+}
+
+void AIslandAtmosphereController::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	FAtmosphereTarget Target;
+	if (bFastForwardTestCycle)
+	{
+		FastForwardClock = FMath::Fmod(FastForwardClock + DeltaTime, FMath::Max(FastForwardCycleSeconds, 8.0f));
+		const float CycleNorm = FastForwardClock / FMath::Max(FastForwardCycleSeconds, 8.0f);
+		if (CycleNorm < 0.56f)
+		{
+			// 0.00..0.56 -> 12m Day (720s -> 0s)
+			const float DayP = CycleNorm / 0.56f;
+			Target = ComputeTargetForState(EDayPhase::Day, (1.0f - DayP) * 720.0f);
+		}
+		else if (CycleNorm < 0.64f)
+		{
+			// 0.56..0.64 -> Evening Sunset transition
+			Target = ComputeTargetForState(EDayPhase::EveningBridgeCheck, 0.0f);
+		}
+		else
+		{
+			// 0.64..1.00 -> 8m Starry Night (480s -> 0s)
+			const float NightP = (CycleNorm - 0.64f) / 0.36f;
+			Target = ComputeTargetForState(EDayPhase::Night, (1.0f - NightP) * 480.0f);
+		}
+		ApplyAtmosphere(Target, DeltaTime * 3.5f, !bStateInitialized);
+		UpdateSearchlights(DeltaTime, CurrentState.NightLightAlpha);
+		return;
+	}
+
+	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
+	{
+		Target = ComputeTargetForPreset(PreviewPreset);
+	}
+	else if (const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+	{
+		Target = ComputeTargetForState(GS->CurrentPhase, GS->PhaseTimeRemaining);
+	}
+	else
+	{
+		Target = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Noon);
+	}
+
+	ApplyAtmosphere(Target, DeltaTime, !bStateInitialized);
+	UpdateSearchlights(DeltaTime, CurrentState.NightLightAlpha);
+}
+
+AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::ComputeTargetForPreset(EIslandAtmospherePreset Preset) const
+{
+	FAtmosphereTarget T;
+	switch (Preset)
+	{
+	case EIslandAtmospherePreset::Day_Morning:
+		// Sun low on East horizon, fresh golden-pink dawn!
+		T.SunRot = FRotator(-11.f, -110.f, 0.f);
+		T.SunIntensity = 3.8f;
+		T.SunColor = FLinearColor(1.0f, 0.78f, 0.56f);
+		T.MoonRot = FRotator(16.f, 70.f, 0.f);
+		T.MoonIntensity = 0.0f;
+		T.SkyIntensity = 0.90f;
+		T.SkyTint = FLinearColor(0.88f, 0.86f, 0.98f);
+		T.FogDensity = 0.010f;
+		T.FogColor = FLinearColor(0.72f, 0.68f, 0.76f);
+		T.NightLightAlpha = 0.28f;
+		T.bShowSun = true;
+		T.bShowMoon = false;
+		T.bShowStars = false;
+		break;
+
+	case EIslandAtmospherePreset::Evening_Sunset:
+		// Big fiery sun right on the West horizon, Moon just peeking up in East!
+		T.SunRot = FRotator(-5.f, -8.f, 0.f);
+		T.SunIntensity = 2.6f;
+		T.SunColor = FLinearColor(1.0f, 0.42f, 0.16f);
+		T.MoonRot = FRotator(-14.f, 165.f, 0.f);
+		T.MoonIntensity = 0.25f;
+		T.SkyIntensity = 0.58f;
+		T.SkyTint = FLinearColor(0.88f, 0.50f, 0.46f);
+		T.FogDensity = 0.0115f;
+		T.FogColor = FLinearColor(0.68f, 0.34f, 0.26f);
+		T.NightLightAlpha = 0.88f;
+		T.bShowSun = true;
+		T.bShowMoon = false;
+		T.bShowStars = false;
+		break;
+
+	case EIslandAtmospherePreset::Night_Moon:
+		// CRITICAL: Sun pitched ABOVE +14 deg (BELOW horizon!) so UE5 SkyAtmosphere turns TRUE DARK NIGHT!
+		// MoonLight casts crisp silver-blue moonlight & big glowing Moon shines high in the starry sky!
+		T.SunRot = FRotator(16.f, 25.f, 0.f);
+		T.SunIntensity = 0.0f;
+		T.SunColor = FLinearColor(0.1f, 0.15f, 0.3f);
+		T.MoonRot = FRotator(-44.f, 130.f, 0.f);
+		T.MoonIntensity = 1.55f;
+		T.MoonColor = FLinearColor(0.48f, 0.68f, 1.0f);
+		T.SkyIntensity = 0.26f;
+		T.SkyTint = FLinearColor(0.14f, 0.22f, 0.42f);
+		T.FogDensity = 0.0135f;
+		T.FogColor = FLinearColor(0.03f, 0.06f, 0.14f);
+		T.NightLightAlpha = 1.0f;
+		T.bShowSun = false;
+		T.bShowMoon = true;
+		T.bShowStars = true;
+		break;
+
+	case EIslandAtmospherePreset::Day_Noon:
+	default:
+		// High bright tropical sun overhead!
+		T.SunRot = FRotator(-60.f, -55.f, 0.f);
+		T.SunIntensity = 5.2f;
+		T.SunColor = FLinearColor(1.0f, 0.96f, 0.88f);
+		T.MoonRot = FRotator(20.f, 125.f, 0.f);
+		T.MoonIntensity = 0.0f;
+		T.SkyIntensity = 1.15f;
+		T.SkyTint = FLinearColor(0.88f, 0.95f, 1.0f);
+		T.FogDensity = 0.007f;
+		T.FogColor = FLinearColor(0.44f, 0.68f, 0.90f);
+		T.NightLightAlpha = 0.12f;
+		T.bShowSun = true;
+		T.bShowMoon = false;
+		T.bShowStars = false;
+		break;
+	}
+	return T;
+}
+
+AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::ComputeTargetForState(EDayPhase Phase, float TimeRemaining) const
+{
+	if (Phase == EDayPhase::Night)
+	{
+		// Moon rises in East (t=0 -> pitch -14), peaks overhead (t=0.5 -> pitch -56), sets in West (t=1 -> pitch -14)!
+		const float P = FMath::Clamp(1.0f - (TimeRemaining / 480.0f), 0.0f, 1.0f);
+		FAtmosphereTarget T = ComputeTargetForPreset(EIslandAtmospherePreset::Night_Moon);
+		const float MoonPitch = -14.0f - 44.0f * FMath::Sin(P * PI);
+		const float MoonYaw   = FMath::Lerp(175.0f, 65.0f, P);
+		T.MoonRot = FRotator(MoonPitch, MoonYaw, 0.0f);
+		return T;
+	}
+	if (Phase == EDayPhase::EveningBridgeCheck)
+	{
+		return ComputeTargetForPreset(EIslandAtmospherePreset::Evening_Sunset);
+	}
+
+	// Day phase (720s -> 0s): Real rising & setting Sun arc!
+	const float P = FMath::Clamp(1.0f - (TimeRemaining / 720.0f), 0.0f, 1.0f);
+	const FAtmosphereTarget Morning = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Morning);
+	const FAtmosphereTarget Noon    = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Noon);
+	const FAtmosphereTarget Sunset  = ComputeTargetForPreset(EIslandAtmospherePreset::Evening_Sunset);
+
+	auto LerpT = [](const FAtmosphereTarget& A, const FAtmosphereTarget& B, float Alpha) -> FAtmosphereTarget
+	{
+		FAtmosphereTarget R = (Alpha < 0.5f) ? A : B;
+		R.SunIntensity    = FMath::Lerp(A.SunIntensity, B.SunIntensity, Alpha);
+		R.SunColor        = FMath::Lerp(A.SunColor, B.SunColor, Alpha);
+		R.MoonIntensity   = FMath::Lerp(A.MoonIntensity, B.MoonIntensity, Alpha);
+		R.SkyIntensity    = FMath::Lerp(A.SkyIntensity, B.SkyIntensity, Alpha);
+		R.SkyTint         = FMath::Lerp(A.SkyTint, B.SkyTint, Alpha);
+		R.FogDensity      = FMath::Lerp(A.FogDensity, B.FogDensity, Alpha);
+		R.FogColor        = FMath::Lerp(A.FogColor, B.FogColor, Alpha);
+		R.NightLightAlpha = FMath::Lerp(A.NightLightAlpha, B.NightLightAlpha, Alpha);
+		return R;
+	};
+
+	FAtmosphereTarget Out = (P < 0.40f)
+		? LerpT(Morning, Noon, P / 0.40f)
+		: (P < 0.78f ? Noon : LerpT(Noon, Sunset, (P - 0.78f) / 0.22f));
+
+	// Continuous smooth parabolic Sun arc from East (-115) -> Overhead -> West (-5)!
+	const float SunPitch = -6.0f - 58.0f * FMath::Sin(P * PI);
+	const float SunYaw   = FMath::Lerp(-115.0f, -5.0f, P);
+	Out.SunRot = FRotator(SunPitch, SunYaw, 0.0f);
+	Out.bShowSun = true;
+	Out.bShowMoon = false;
+	Out.bShowStars = false;
+	return Out;
+}
+
+void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Target, float DeltaTime, bool bInstant)
+{
+	const float Alpha = bInstant ? 1.0f : FMath::Clamp(DeltaTime * TransitionSpeed, 0.0f, 1.0f);
+	if (bInstant)
+	{
+		CurrentState = Target;
+		bStateInitialized = true;
+	}
+	else
+	{
+		CurrentState.SunRot          = FMath::RInterpTo(CurrentState.SunRot, Target.SunRot, DeltaTime, TransitionSpeed);
+		CurrentState.SunIntensity    = FMath::Lerp(CurrentState.SunIntensity, Target.SunIntensity, Alpha);
+		CurrentState.SunColor        = FMath::Lerp(CurrentState.SunColor, Target.SunColor, Alpha);
+		CurrentState.MoonRot         = FMath::RInterpTo(CurrentState.MoonRot, Target.MoonRot, DeltaTime, TransitionSpeed);
+		CurrentState.MoonIntensity   = FMath::Lerp(CurrentState.MoonIntensity, Target.MoonIntensity, Alpha);
+		CurrentState.MoonColor       = FMath::Lerp(CurrentState.MoonColor, Target.MoonColor, Alpha);
+		CurrentState.SkyIntensity    = FMath::Lerp(CurrentState.SkyIntensity, Target.SkyIntensity, Alpha);
+		CurrentState.SkyTint         = FMath::Lerp(CurrentState.SkyTint, Target.SkyTint, Alpha);
+		CurrentState.FogDensity      = FMath::Lerp(CurrentState.FogDensity, Target.FogDensity, Alpha);
+		CurrentState.FogColor        = FMath::Lerp(CurrentState.FogColor, Target.FogColor, Alpha);
+		CurrentState.NightLightAlpha = FMath::Lerp(CurrentState.NightLightAlpha, Target.NightLightAlpha, Alpha);
+		CurrentState.bShowSun        = Target.bShowSun;
+		CurrentState.bShowMoon       = Target.bShowMoon;
+		CurrentState.bShowStars      = Target.bShowStars;
+	}
+
+	if (SunLight)
+	{
+		SunLight->SetActorRotation(CurrentState.SunRot);
+		if (UDirectionalLightComponent* DLC = Cast<UDirectionalLightComponent>(SunLight->GetLightComponent()))
+		{
+			DLC->SetIntensity(CurrentState.SunIntensity);
+			DLC->SetLightColor(CurrentState.SunColor);
+		}
+	}
+
+	if (MoonLight)
+	{
+		MoonLight->SetActorRotation(CurrentState.MoonRot);
+		if (UDirectionalLightComponent* MLC = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
+		{
+			MLC->SetVisibility(CurrentState.MoonIntensity > 0.05f);
+			MLC->SetIntensity(CurrentState.MoonIntensity);
+			MLC->SetLightColor(CurrentState.MoonColor);
+		}
+	}
+
+	// Position visible glowing Sun & Moon discs in the sky along the exact light direction!
+	const FVector Anchor(0.0f, -4000.0f, 500.0f);
+	if (CelestialSun)
+	{
+		const FVector SunDir = -CurrentState.SunRot.Vector();
+		CelestialSun->SetActorLocation(Anchor + SunDir * CelestialOrbitDistance);
+		CelestialSun->SetActorHiddenInGame(!CurrentState.bShowSun);
+		if (CelestialSun->GetStaticMeshComponent())
+		{
+			CelestialSun->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowSun);
+		}
+	}
+
+	if (CelestialMoon)
+	{
+		const FVector MoonDir = -CurrentState.MoonRot.Vector();
+		CelestialMoon->SetActorLocation(Anchor + MoonDir * (CelestialOrbitDistance * 0.90f));
+		CelestialMoon->SetActorHiddenInGame(!CurrentState.bShowMoon);
+		if (CelestialMoon->GetStaticMeshComponent())
+		{
+			CelestialMoon->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowMoon);
+		}
+	}
+
+	if (NightStarDome)
+	{
+		NightStarDome->SetActorHiddenInGame(!CurrentState.bShowStars);
+		if (NightStarDome->GetStaticMeshComponent())
+		{
+			NightStarDome->GetStaticMeshComponent()->SetVisibility(CurrentState.bShowStars);
+		}
+	}
+
+	if (SkyLight && SkyLight->GetLightComponent())
+	{
+		SkyLight->GetLightComponent()->SetIntensity(CurrentState.SkyIntensity);
+		SkyLight->GetLightComponent()->SetLightColor(CurrentState.SkyTint);
+	}
+
+	if (HeightFog && HeightFog->GetComponent())
+	{
+		HeightFog->GetComponent()->SetFogDensity(CurrentState.FogDensity);
+		HeightFog->GetComponent()->SetFogInscatteringColor(CurrentState.FogColor);
+	}
+
+	for (int32 i = 0; i < NightPointLights.Num(); ++i)
+	{
+		if (APointLight* PL = NightPointLights[i])
+		{
+			if (PL->PointLightComponent)
+			{
+				PL->PointLightComponent->SetIntensity(NightLightBaseIntensities[i] * CurrentState.NightLightAlpha);
+			}
+		}
+	}
+}
+
+void AIslandAtmosphereController::UpdateSearchlights(float DeltaTime, float NightAlpha)
+{
+	SweepClock += DeltaTime * SearchlightSweepSpeed;
+	const bool bActive = NightAlpha > 0.45f;
+	const float SpotScale = FMath::Clamp((NightAlpha - 0.40f) / 0.60f, 0.0f, 1.0f);
+
+	for (int32 i = 0; i < WatchtowerSpotLights.Num(); ++i)
+	{
+		ASpotLight* SL = WatchtowerSpotLights[i];
+		if (!SL || !SL->SpotLightComponent)
+		{
+			continue;
+		}
+		SL->SpotLightComponent->SetVisibility(bActive);
+		SL->SpotLightComponent->SetIntensity(SearchlightNightIntensity * SpotScale);
+
+		if (bActive && SearchlightBaseRots.IsValidIndex(i))
+		{
+			const float PhaseOffset = static_cast<float>(i) * 1.9f;
+			const float YawOffset = FMath::Sin(SweepClock + PhaseOffset) * SearchlightSweepAngle;
+			FRotator NewRot = SearchlightBaseRots[i];
+			NewRot.Yaw += YawOffset;
+			SL->SetActorRotation(NewRot);
+		}
+	}
+}
