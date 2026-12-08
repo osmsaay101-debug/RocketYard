@@ -39,7 +39,7 @@ Bu rehber; `feat/k2-prototype-ui-minigames` dalında eklenen tüm Kişi 2 C++ ta
 - `Btn_DepositHalfToVault`, `Btn_DepositAllToVault`, `Btn_Close` (`UButton`)
 - `NightBoatsDataTable` özelliğine `DT_NightBoats` atanınca 4 teknenin fiyat karşılaştırmasını gösterir.
 
-### G) `WBP_BlackMarket` → Parent: `UWBP_BlackMarketBase` (Faz 4 — Su Altı Kara Borsa)
+### G) `WBP_BlackMarket` → Parent: `UWBP_BlackMarketBase` (Faz 4 — Bağımsız Kara Borsa Teknesi)
 - `Txt_MarketHeader`, `Txt_CatalogSummary`, `Txt_Balances` (`UTextBlock`), `Btn_Close` (`UButton`)
 - `BlackMarketDataTable` özelliğine `DT_BlackMarket` atanınca roket parçaları ve kaçak ekipmanları listeler (`BP_OnCatalogLoaded` event'ini tetikler).
 
