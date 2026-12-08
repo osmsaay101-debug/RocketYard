@@ -205,8 +205,12 @@ def update_map(imported):
         except Exception as exc:
             print(f"[MINE WARN] Streaming sublevel note: {exc}")
 
-    unreal.EditorLevelLibrary.save_current_level()
-    print("=== Closed Volcano + Flat Mine Road + Sloped Secret Tunnel SAVED OK! ===")
+    # CRITICAL: Save Map_Island_Main.umap explicitly (both save_all_dirty_levels AND direct save_asset!)
+    level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
+    level_sys.set_current_level_by_name("Map_Island_Main")
+    s1 = level_sys.save_all_dirty_levels()
+    s2 = unreal.EditorAssetLibrary.save_asset(MAP_PATH, only_if_is_dirty=False)
+    print(f"=== Closed Volcano + Flat Mine Road + Sloped Secret Tunnel SAVED=(dirty={s1}, direct={s2})! ===")
 
 
 if __name__ == "__main__":
