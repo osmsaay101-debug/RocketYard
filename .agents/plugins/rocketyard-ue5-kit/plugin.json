@@ -1,0 +1,11 @@
+{
+  "name": "rocketyard-ue5-kit",
+  "displayName": "Rocket Yard UE5 & Blender Kit",
+  "description": "Curated Unreal Engine 5 C++, Multiplayer/Replication, AI, UMG, Steam Voice, and Low-Poly Blender skill bundle for building Rocket Yard.",
+  "suggestedPrompts": [
+    "Implement GM_PrisonIsland day-night phase state machine with replicated GS_IslandState",
+    "Create COMP_PrisonerStash with OwnerOnly hidden stash replication and legal basket",
+    "Configure OnlineSubsystemSteam AppID 480 and VOIPTalker proximity voice chat",
+    "Scaffold a new AWorkNodeBase fishing/mining station with [E] Deliver and [F] Stash prompt"
+  ]
+}
