@@ -79,14 +79,15 @@ def update_map(imported):
     unreal.EditorLevelLibrary.load_level(MAP_PATH)
     world = unreal.EditorLevelLibrary.get_editor_world()
 
-    # Clean previous VolcanoMine_ actors
+    # Clean previous VolcanoMine_ actors AND floating slope boulders (MapV2_Volcano_Rock*)
     removed = 0
     for a in list(unreal.EditorLevelLibrary.get_all_level_actors()):
-        if a.get_actor_label().startswith("VolcanoMine_"):
+        lbl = a.get_actor_label()
+        if lbl.startswith(("VolcanoMine_", "MapV2_Volcano_Rock")):
             unreal.EditorLevelLibrary.destroy_actor(a)
             removed += 1
     if removed:
-        print(f"[MINE] Removed {removed} previous VolcanoMine_ actors")
+        print(f"[MINE] Removed {removed} previous VolcanoMine_ & floating volcano slope rocks")
 
     # Re-center RocketMineSilo actors to X = -1800, Z = +260 (dry crater floor 2m above sea!)
     silo_dx, silo_dz = 0.0, 0.0
@@ -126,8 +127,8 @@ def update_map(imported):
     # Spans X=-1800, Y=1350..4350, descending smoothly Z=480 -> Z=140 cm!
     spawn_mesh(imported["SM_Volcano_SlopedMineTunnel"], "VolcanoMine_SlopedTunnel", (0.0, 0.0, 0.0), yaw=0.0)
 
-    # 2) Place K2's CaveEntrancePortalActor at X=-1800, Y=+1380, Z=+480 (DEAD-ALIGNED with Logging Camp!)
-    PX, PY, PZ = -1800.0, 1380.0, 480.0
+    # 2) Place K2's CaveEntrancePortalActor cleanly UNOBSTRUCTED at X=-1800, Y=+1260, Z=+480!
+    PX, PY, PZ = -1800.0, 1260.0, 480.0
     portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveEntrancePortalActor")
     portal_sm  = load_cave("SM_Cave_EntrancePortal")
     veil_sm    = load_cave("SM_Cave_DarknessVeil")
@@ -146,25 +147,19 @@ def update_map(imported):
             portal.set_editor_property("cave_interior_level_name", unreal.Name("Map_Cave_Interior"))
             portal.set_editor_property("enable_level_streaming", True)
             portal.set_editor_property("hide_veil_when_inside", True)
-            print("[MINE OK] Placed K2 CaveEntrancePortalActor flush at (-1800, 1380, 480)!")
+            porg, pext = portal.get_actor_bounds(False)
+            print(f"[MINE OK] Portal bounds: X=[{porg.x-pext.x:.0f}..{porg.x+pext.x:.0f}] Y=[{porg.y-pext.y:.0f}..{porg.y+pext.y:.0f}] Z=[{porg.z-pext.z:.0f}..{porg.z+pext.z:.0f}]")
     else:
         spawn_mesh(portal_sm, "VolcanoMine_EntrancePortal", (PX, PY, PZ), yaw=90.0)
 
-    # 3) Exterior Flat Staging Yard aligned straight with Logging Camp Road!
-    spawn_mesh(load_cave("SM_Cave_RailStraight"), "VolcanoMine_Rail_01",   (PX, PY - 240.0, PZ + 4.0),  yaw=90.0)
-    spawn_mesh(load_cave("SM_Cave_RailStraight"), "VolcanoMine_Rail_02",   (PX, PY - 820.0, PZ + 4.0),  yaw=90.0)
-    spawn_mesh(load_cave("SM_Cave_Minecart"),     "VolcanoMine_Cart_Ext",  (PX, PY - 500.0, PZ + 14.0), yaw=90.0)
-    spawn_mesh(load_cave("SM_Cave_LanternPost"),  "VolcanoMine_Lantern_L", (PX - 360.0, PY - 260.0, PZ), yaw=75.0)
-    spawn_mesh(load_cave("SM_Cave_LanternPost"),  "VolcanoMine_Lantern_R", (PX + 360.0, PY - 260.0, PZ), yaw=105.0)
-    spawn_mesh(load_cave("SM_Cave_CrateStack"),   "VolcanoMine_Crates_L",  (PX - 440.0, PY - 540.0, PZ), yaw=18.0)
-    spawn_mesh(load_cave("SM_Cave_CrateStack"),   "VolcanoMine_Crates_R",  (PX + 430.0, PY - 620.0, PZ), yaw=-28.0)
-
-    # Rock boulders seamlessly blending the tunnel entrance arch into the closed volcano slope!
-    rockA = unreal.EditorAssetLibrary.load_asset("/Game/Art/DormIsland/SM_Dorm_CliffRock_A")
-    rockB = unreal.EditorAssetLibrary.load_asset("/Game/Art/DormIsland/SM_Dorm_CliffRock_B")
-    spawn_mesh(rockA, "VolcanoMine_RoofRock_L", (PX - 420.0, PY + 140.0, PZ + 180.0), yaw=25.0,  scale=(1.4, 1.4, 1.4))
-    spawn_mesh(rockB, "VolcanoMine_RoofRock_R", (PX + 420.0, PY + 140.0, PZ + 180.0), yaw=-35.0, scale=(1.4, 1.4, 1.4))
-    spawn_mesh(rockA, "VolcanoMine_RoofRock_T", (PX,         PY + 260.0, PZ + 460.0), yaw=80.0,  scale=(1.8, 1.3, 1.1))
+    # 3) Exterior Flat Staging Yard aligned straight with Logging Camp Road (ZERO blocking boulders!)
+    spawn_mesh(load_cave("SM_Cave_RailStraight"), "VolcanoMine_Rail_01",   (PX, PY - 260.0, PZ + 4.0),  yaw=90.0)
+    spawn_mesh(load_cave("SM_Cave_RailStraight"), "VolcanoMine_Rail_02",   (PX, PY - 840.0, PZ + 4.0),  yaw=90.0)
+    spawn_mesh(load_cave("SM_Cave_Minecart"),     "VolcanoMine_Cart_Ext",  (PX, PY - 520.0, PZ + 14.0), yaw=90.0)
+    spawn_mesh(load_cave("SM_Cave_LanternPost"),  "VolcanoMine_Lantern_L", (PX - 380.0, PY - 220.0, PZ), yaw=75.0)
+    spawn_mesh(load_cave("SM_Cave_LanternPost"),  "VolcanoMine_Lantern_R", (PX + 380.0, PY - 220.0, PZ), yaw=105.0)
+    spawn_mesh(load_cave("SM_Cave_CrateStack"),   "VolcanoMine_Crates_L",  (PX - 470.0, PY - 480.0, PZ), yaw=18.0)
+    spawn_mesh(load_cave("SM_Cave_CrateStack"),   "VolcanoMine_Crates_R",  (PX + 460.0, PY - 560.0, PZ), yaw=-28.0)
 
     # 4) Partially-Hidden Secret Passage Concealment Props at bottom of tunnel (Y = 4080..4280, Z = 260)!
     spawn_mesh(load_cave("SM_Cave_CrateStack"),     "VolcanoMine_SecretCrates", (PX - 175.0, 4000.0, 260.0), yaw=12.0,   scale=(1.05, 1.05, 1.15))
