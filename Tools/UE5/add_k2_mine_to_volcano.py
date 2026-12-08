@@ -88,20 +88,22 @@ def update_map(imported):
     if removed:
         print(f"[MINE] Removed {removed} previous VolcanoMine_ actors")
 
-    # Re-center RocketMineSilo actors to X = -1800 (matching Logging Camp & Volcano Crater center!)
-    silo_dx = 0.0
+    # Re-center RocketMineSilo actors to X = -1800, Z = +260 (dry crater floor 2m above sea!)
+    silo_dx, silo_dz = 0.0, 0.0
     for a in unreal.EditorLevelLibrary.get_all_level_actors():
         if a.get_actor_label() == "RocketSilo_Workshop":
-            silo_dx = -1800.0 - a.get_actor_location().x
+            p = a.get_actor_location()
+            silo_dx = -1800.0 - p.x
+            silo_dz = 260.0 - p.z
             break
-    if abs(silo_dx) > 5.0:
+    if abs(silo_dx) > 5.0 or abs(silo_dz) > 5.0:
         cnt = 0
         for a in unreal.EditorLevelLibrary.get_all_level_actors():
             if str(a.get_folder_path()) == "RocketMineSilo":
                 p = a.get_actor_location()
-                a.set_actor_location(unreal.Vector(p.x + silo_dx, p.y, p.z), False, False)
+                a.set_actor_location(unreal.Vector(p.x + silo_dx, p.y, p.z + silo_dz), False, False)
                 cnt += 1
-        print(f"[MINE] Aligned {cnt} RocketMineSilo actors to X=-1800 (dx={silo_dx:+.0f})")
+        print(f"[MINE] Aligned {cnt} RocketMineSilo actors to X=-1800, Z=260 (dx={silo_dx:+.0f}, dz={silo_dz:+.0f})")
 
     def load_cave(name):
         return unreal.EditorAssetLibrary.load_asset(f"/Game/Art/Cave/{name}")
@@ -164,18 +166,18 @@ def update_map(imported):
     spawn_mesh(rockB, "VolcanoMine_RoofRock_R", (PX + 420.0, PY + 140.0, PZ + 180.0), yaw=-35.0, scale=(1.4, 1.4, 1.4))
     spawn_mesh(rockA, "VolcanoMine_RoofRock_T", (PX,         PY + 260.0, PZ + 460.0), yaw=80.0,  scale=(1.8, 1.3, 1.1))
 
-    # 4) Partially-Hidden Secret Passage Concealment Props at bottom of tunnel (Y = 4080..4280, Z = 140)!
-    spawn_mesh(load_cave("SM_Cave_CrateStack"),     "VolcanoMine_SecretCrates", (PX - 175.0, 4000.0, 140.0), yaw=12.0,  scale=(1.05, 1.05, 1.15))
-    spawn_mesh(load_cave("SM_Cave_RubbleCollapse"), "VolcanoMine_SecretRubble", (PX + 215.0, 4340.0, 140.0), yaw=-160.0, scale=(0.85, 0.85, 0.95))
+    # 4) Partially-Hidden Secret Passage Concealment Props at bottom of tunnel (Y = 4080..4280, Z = 260)!
+    spawn_mesh(load_cave("SM_Cave_CrateStack"),     "VolcanoMine_SecretCrates", (PX - 175.0, 4000.0, 260.0), yaw=12.0,   scale=(1.05, 1.05, 1.15))
+    spawn_mesh(load_cave("SM_Cave_RubbleCollapse"), "VolcanoMine_SecretRubble", (PX + 215.0, 4340.0, 260.0), yaw=-160.0, scale=(0.85, 0.85, 0.95))
 
-    # 5) Warm Amber Lights: Entrance + 4 Descending Tunnel Lights + Subtle Secret Passage Glow!
+    # 5) Warm Amber Lights: Entrance + 3 Descending Tunnel Lights + Subtle Secret Passage Glow!
     lights = [
         ("Ext_L",  PX - 320.0, PY - 260.0, PZ + 250.0, 460.0),
         ("Ext_R",  PX + 320.0, PY - 260.0, PZ + 250.0, 460.0),
-        ("Tun_01", PX,         2000.0,     405.0 + 260.0, 360.0),
-        ("Tun_02", PX,         2700.0,     325.0 + 260.0, 360.0),
-        ("Tun_03", PX,         3400.0,     245.0 + 260.0, 360.0),
-        ("Secret", PX + 60.0,  4180.0,     140.0 + 230.0, 290.0),
+        ("Tun_01", PX,         2000.0,     430.0 + 260.0, 360.0),
+        ("Tun_02", PX,         2700.0,     380.0 + 260.0, 360.0),
+        ("Tun_03", PX,         3400.0,     330.0 + 260.0, 360.0),
+        ("Secret", PX + 60.0,  4180.0,     260.0 + 230.0, 290.0),
     ]
     for tag, lx, ly, lz, lm in lights:
         lt = unreal.EditorLevelLibrary.spawn_actor_from_class(
@@ -199,7 +201,7 @@ def update_map(imported):
                 streaming.set_editor_property(
                     "level_transform",
                     unreal.Transform(
-                        location=unreal.Vector(PX, PY + 600.0, PZ),
+                        location=unreal.Vector(PX, PY + 600.0, PZ + 40.0),
                         rotation=unreal.Rotator(0.0, 0.0, 90.0),
                         scale=unreal.Vector(1.0, 1.0, 1.0),
                     ),
