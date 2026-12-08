@@ -38,6 +38,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere")
 	EIslandAtmospherePreset PreviewPreset = EIslandAtmospherePreset::AutoRuntime;
 
+	/** Tick this & press Play (Alt+P) to watch the full Day -> Sunset -> Night cycle in fast-forward! */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Test")
+	bool bFastForwardTestCycle = false;
+
+	/** Full Day+Night loop duration in seconds when bFastForwardTestCycle is enabled (default: 30s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Test", meta = (ClampMin = "8.0", ClampMax = "180.0"))
+	float FastForwardCycleSeconds = 30.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere", meta = (ClampMin = "0.1", ClampMax = "5.0"))
 	float TransitionSpeed = 1.0f;
 
@@ -113,4 +121,5 @@ private:
 	FAtmosphereTarget CurrentState;
 	bool bStateInitialized = false;
 	float SweepClock = 0.0f;
+	float FastForwardClock = 0.0f;
 };

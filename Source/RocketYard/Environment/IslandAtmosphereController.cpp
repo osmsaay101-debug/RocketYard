@@ -129,6 +129,32 @@ void AIslandAtmosphereController::Tick(float DeltaTime)
 	Super::Tick(DeltaTime);
 
 	FAtmosphereTarget Target;
+	if (bFastForwardTestCycle)
+	{
+		FastForwardClock = FMath::Fmod(FastForwardClock + DeltaTime, FMath::Max(FastForwardCycleSeconds, 8.0f));
+		const float CycleNorm = FastForwardClock / FMath::Max(FastForwardCycleSeconds, 8.0f);
+		if (CycleNorm < 0.56f)
+		{
+			// 0.00..0.56 -> 12m Day (720s -> 0s)
+			const float DayP = CycleNorm / 0.56f;
+			Target = ComputeTargetForState(EDayPhase::Day, (1.0f - DayP) * 720.0f);
+		}
+		else if (CycleNorm < 0.64f)
+		{
+			// 0.56..0.64 -> Evening Sunset transition
+			Target = ComputeTargetForState(EDayPhase::EveningBridgeCheck, 0.0f);
+		}
+		else
+		{
+			// 0.64..1.00 -> 8m Starry Night (480s -> 0s)
+			const float NightP = (CycleNorm - 0.64f) / 0.36f;
+			Target = ComputeTargetForState(EDayPhase::Night, (1.0f - NightP) * 480.0f);
+		}
+		ApplyAtmosphere(Target, DeltaTime * 3.5f, !bStateInitialized);
+		UpdateSearchlights(DeltaTime, CurrentState.NightLightAlpha);
+		return;
+	}
+
 	if (PreviewPreset != EIslandAtmospherePreset::AutoRuntime)
 	{
 		Target = ComputeTargetForPreset(PreviewPreset);
@@ -181,8 +207,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		T.FogColor = FLinearColor(0.68f, 0.34f, 0.26f);
 		T.NightLightAlpha = 0.88f;
 		T.bShowSun = true;
-		T.bShowMoon = true;
-		T.bShowStars = true;
+		T.bShowMoon = false;
+		T.bShowStars = false;
 		break;
 
 	case EIslandAtmospherePreset::Night_Moon:
@@ -271,8 +297,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 	const float SunYaw   = FMath::Lerp(-115.0f, -5.0f, P);
 	Out.SunRot = FRotator(SunPitch, SunYaw, 0.0f);
 	Out.bShowSun = true;
-	Out.bShowMoon = (P > 0.88f);
-	Out.bShowStars = (P > 0.90f);
+	Out.bShowMoon = false;
+	Out.bShowStars = false;
 	return Out;
 }
 
