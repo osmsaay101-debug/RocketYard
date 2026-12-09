@@ -7,6 +7,9 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -68,6 +71,29 @@ ACH_Prisoner::ACH_Prisoner()
 		PickaxeHeadMesh->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
 		PickaxeHeadMesh->SetRelativeScale3D(FVector(0.36f, 0.055f, 0.075f));
 	}
+
+	if (USkeletalMeshComponent* CharMesh = GetMesh())
+	{
+		CharMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+		CharMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		CharMesh->SetOwnerNoSee(true);
+		CharMesh->bCastHiddenShadow = true;
+
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> PrisonerMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V2.SK_Prisoner_V2"));
+		if (PrisonerMeshFinder.Succeeded())
+		{
+			CharMesh->SetSkeletalMesh(PrisonerMeshFinder.Object);
+		}
+	}
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Idle.Anim_Prisoner_V2_Idle"));
+	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Walk.Anim_Prisoner_V2_Walk"));
+	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Run.Anim_Prisoner_V2_Run"));
+	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 }
 
 void ACH_Prisoner::BeginPlay()
@@ -77,18 +103,34 @@ void ACH_Prisoner::BeginPlay()
 	EnsureFallbackInputSetup();
 	ApplyDefaultInputMappingContext();
 
-	if (PickaxeHandleMesh)
+	// Prefer K3's real stylized PBR SM_Tool_PickAxe when available under /Game/Art/Tools/
+	UStaticMesh* RealPickaxe = LoadObject<UStaticMesh>(nullptr, TEXT("/Game/Art/Tools/SM_Tool_PickAxe.SM_Tool_PickAxe"));
+	if (RealPickaxe && PickaxeHeadMesh)
 	{
-		if (UMaterialInterface* WoodMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_WoodWorn.M_Dorm_WoodWorn")))
+		PickaxeHeadMesh->SetStaticMesh(RealPickaxe);
+		PickaxeHeadMesh->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
+		PickaxeHeadMesh->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
+		PickaxeHeadMesh->SetRelativeScale3D(FVector(0.85f));
+		if (PickaxeHandleMesh)
 		{
-			PickaxeHandleMesh->SetMaterial(0, WoodMat);
+			PickaxeHandleMesh->SetVisibility(false, true);
 		}
 	}
-	if (PickaxeHeadMesh)
+	else
 	{
-		if (UMaterialInterface* IronMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_RustyIron.M_Dorm_RustyIron")))
+		if (PickaxeHandleMesh)
 		{
-			PickaxeHeadMesh->SetMaterial(0, IronMat);
+			if (UMaterialInterface* WoodMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_WoodWorn.M_Dorm_WoodWorn")))
+			{
+				PickaxeHandleMesh->SetMaterial(0, WoodMat);
+			}
+		}
+		if (PickaxeHeadMesh)
+		{
+			if (UMaterialInterface* IronMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_RustyIron.M_Dorm_RustyIron")))
+			{
+				PickaxeHeadMesh->SetMaterial(0, IronMat);
+			}
 		}
 	}
 }
@@ -103,6 +145,33 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	UpdatePickaxeAnimation(DeltaSeconds);
+	UpdateLocomotionAnimation();
+}
+
+void ACH_Prisoner::UpdateLocomotionAnimation()
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (!CharMesh || !CharMesh->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+
+	const float Speed2D = GetVelocity().Size2D();
+	UAnimSequence* DesiredAnim = IdleAnim;
+	if (Speed2D >= 420.f && RunAnim)
+	{
+		DesiredAnim = RunAnim;
+	}
+	else if (Speed2D >= 15.f && WalkAnim)
+	{
+		DesiredAnim = WalkAnim;
+	}
+
+	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
+	{
+		ActiveLocomotionAnim = DesiredAnim;
+		CharMesh->PlayAnimation(DesiredAnim, true);
+	}
 }
 
 void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)

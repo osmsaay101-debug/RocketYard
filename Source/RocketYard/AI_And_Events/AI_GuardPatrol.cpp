@@ -4,6 +4,10 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 
 AAI_GuardPatrol::AAI_GuardPatrol()
@@ -15,6 +19,27 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	{
 		MoveComp->MaxWalkSpeed = PatrolMoveSpeed;
 	}
+
+	if (USkeletalMeshComponent* GuardMesh = GetMesh())
+	{
+		GuardMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+		GuardMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Guard_V2.SK_Guard_V2"));
+		if (GuardMeshFinder.Succeeded())
+		{
+			GuardMesh->SetSkeletalMesh(GuardMeshFinder.Object);
+		}
+	}
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V2_Idle.Anim_Guard_V2_Idle"));
+	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V2_Walk.Anim_Guard_V2_Walk"));
+	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V2_Run.Anim_Guard_V2_Run"));
+	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 }
 
 void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -27,6 +52,8 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 void AAI_GuardPatrol::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	UpdateLocomotionAnimation();
 
 	if (!HasAuthority() || !GetWorld())
 	{
@@ -75,6 +102,32 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			}
 			bIsAlerted = bSpottedAny;
 		}
+	}
+}
+
+void AAI_GuardPatrol::UpdateLocomotionAnimation()
+{
+	USkeletalMeshComponent* GuardMesh = GetMesh();
+	if (!GuardMesh || !GuardMesh->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+
+	const float Speed2D = GetVelocity().Size2D();
+	UAnimSequence* DesiredAnim = IdleAnim;
+	if (Speed2D >= 340.f && RunAnim)
+	{
+		DesiredAnim = RunAnim;
+	}
+	else if (Speed2D >= 15.f && WalkAnim)
+	{
+		DesiredAnim = WalkAnim;
+	}
+
+	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
+	{
+		ActiveLocomotionAnim = DesiredAnim;
+		GuardMesh->PlayAnimation(DesiredAnim, true);
 	}
 }
 

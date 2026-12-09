@@ -5,6 +5,7 @@
 #include "AI_GuardPatrol.generated.h"
 
 class ACH_Prisoner;
+class UAnimSequence;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API AAI_GuardPatrol : public ACharacter
@@ -41,6 +42,20 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	bool PerformInspectionOnPrisoner(ACH_Prisoner* TargetPrisoner);
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TObjectPtr<UAnimSequence> IdleAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TObjectPtr<UAnimSequence> WalkAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TObjectPtr<UAnimSequence> RunAnim;
+
 private:
+	void UpdateLocomotionAnimation();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
+
 	int32 CurrentWaypointIndex = 0;
 };
