@@ -74,15 +74,67 @@ def run():
     m_smoke = make_mat(asset_tools, mat_factory, mel, "M_VFX_RocketSmoke",      (0.76, 0.74, 0.70), unlit=False)
     unreal.EditorAssetLibrary.save_directory(VFX_UE, only_if_is_dirty=False, recursive=True)
 
+    # 2b) Import split SM_Rocket_LaunchPad & SM_Rocket_Flyer and assign M_SM_Rocket
+    rocket_mat = unreal.EditorAssetLibrary.load_asset("/Game/Art/Rocket/M_SM_Rocket")
+    rocket_dir = os.path.join(unreal.Paths.project_content_dir(), "Art", "Rocket")
+    fbx_tasks = []
+    for rname in ("SM_Rocket_LaunchPad", "SM_Rocket_Flyer"):
+        f_path = os.path.join(rocket_dir, f"{rname}.fbx")
+        if os.path.exists(f_path):
+            t = unreal.AssetImportTask()
+            t.filename = f_path
+            t.destination_path = "/Game/Art/Rocket"
+            t.destination_name = rname
+            t.replace_existing = True
+            t.automated = True
+            t.save = False
+            opts = unreal.FbxImportUI()
+            opts.import_mesh = True
+            opts.import_textures = False
+            opts.import_materials = False
+            opts.import_as_skeletal = False
+            opts.static_mesh_import_data.combine_meshes = True
+            t.options = opts
+            fbx_tasks.append(t)
+    if fbx_tasks:
+        asset_tools.import_asset_tasks(fbx_tasks)
+    pad_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Art/Rocket/SM_Rocket_LaunchPad")
+    flyer_mesh = unreal.EditorAssetLibrary.load_asset("/Game/Art/Rocket/SM_Rocket_Flyer")
+    for rm in (pad_mesh, flyer_mesh):
+        if rm and rocket_mat:
+            rm.set_material(0, rocket_mat)
+            unreal.EditorAssetLibrary.save_asset(rm.get_path_name(), only_if_is_dirty=False)
+    print(f"[VFX] Split rocket meshes ready: pad={bool(pad_mesh)} flyer={bool(flyer_mesh)}")
+
     # 3) Open Map_Island_Main & clean previous Audio/LaunchFX actors
     unreal.EditorLevelLibrary.load_level(MAP_PATH)
     rocket_actor = None
     for a in list(unreal.EditorLevelLibrary.get_all_level_actors()):
         lbl = a.get_actor_label()
-        if lbl.startswith(("MapV2_Amb_", "MapV2_RocketLaunchFX")):
+        if lbl.startswith(("MapV2_Amb_", "MapV2_RocketLaunchFX", "RocketSilo_LaunchPadBase")):
             unreal.EditorLevelLibrary.destroy_actor(a)
         elif lbl == "RocketSilo_Rocket_Preview":
             rocket_actor = a
+
+    # Replace single RocketSilo_Rocket_Preview mesh with split Flyer (Movable) + LaunchPadBase (Static)
+    if rocket_actor and flyer_mesh and pad_mesh:
+        rloc = rocket_actor.get_actor_location()
+        rrot = rocket_actor.get_actor_rotation()
+        rscl = rocket_actor.get_actor_scale3d()
+        rocket_actor.static_mesh_component.set_static_mesh(flyer_mesh)
+        if rocket_mat:
+            rocket_actor.static_mesh_component.set_material(0, rocket_mat)
+        rocket_actor.static_mesh_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
+
+        pad_actor = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.StaticMeshActor, rloc, rrot)
+        pad_actor.set_actor_label("RocketSilo_LaunchPadBase")
+        pad_actor.set_folder_path("RocketMineSilo")
+        pad_actor.set_actor_scale3d(rscl)
+        pad_actor.static_mesh_component.set_static_mesh(pad_mesh)
+        if rocket_mat:
+            pad_actor.static_mesh_component.set_material(0, rocket_mat)
+        pad_actor.static_mesh_component.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
+        print("[VFX] Split RocketSilo_Rocket_Preview -> Movable Flyer + Static LaunchPadBase!")
 
     # 4) Spawn 11 Spatialized Island AmbientSound Emitters
     def spawn_amb(lbl, sound_key, loc, vol, inner_r, falloff_d):
