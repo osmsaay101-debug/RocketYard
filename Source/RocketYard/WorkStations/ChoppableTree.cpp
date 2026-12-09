@@ -147,6 +147,44 @@ AChoppableTree::AChoppableTree()
 	TreeMesh->SetupAttachment(RootPivot);
 	TreeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	StumpMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StumpMesh"));
+	StumpMesh->SetupAttachment(RootPivot);
+	StumpMesh->SetRelativeLocation(FVector(0.f, 0.f, 26.f));
+	StumpMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.54f));
+	StumpMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	StumpMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StumpMesh->SetVisibility(false);
+
+	StumpTopMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StumpTopMesh"));
+	StumpTopMesh->SetupAttachment(RootPivot);
+	StumpTopMesh->SetRelativeLocation(FVector(0.f, 0.f, 53.5f));
+	StumpTopMesh->SetRelativeScale3D(FVector(0.90f, 0.90f, 0.03f));
+	StumpTopMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	StumpTopMesh->SetVisibility(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StumpCylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (StumpCylFinder.Succeeded())
+	{
+		StumpMesh->SetStaticMesh(StumpCylFinder.Object);
+		StumpTopMesh->SetStaticMesh(StumpCylFinder.Object);
+	}
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StumpBarkFinder(TEXT("/Game/Art/Materials/M_Bark_Tex.M_Bark_Tex"));
+	if (StumpBarkFinder.Succeeded())
+	{
+		StumpMesh->SetMaterial(0, StumpBarkFinder.Object);
+	}
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StumpCutFinder(TEXT("/Game/Art/WorkZones/Materials/M_Work_CutLogEnd.M_Work_CutLogEnd"));
+	if (StumpCutFinder.Succeeded())
+	{
+		StumpTopMesh->SetMaterial(0, StumpCutFinder.Object);
+	}
+	else if (StumpBarkFinder.Succeeded())
+	{
+		StumpTopMesh->SetMaterial(0, StumpBarkFinder.Object);
+	}
+
 	WeakSpotMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeakSpotMarker"));
 	WeakSpotMarker->SetupAttachment(RootPivot);
 	WeakSpotMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -232,11 +270,11 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 		else if (bIsCritical)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KRITIK VURUS (2x)! Kalan: %d"), CurrentHealth)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KRITIK VURUS (2x)! Kalan: %d/%d"), CurrentHealth, MaxHealth)));
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan vurus: %d (Sari noktaya vur = 2x!)"), CurrentHealth)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan: %d/%d (Sari noktaya vur = 2x!)"), CurrentHealth, MaxHealth)));
 		}
 	}
 
@@ -285,6 +323,16 @@ void AChoppableTree::Multicast_StartTreeFall_Implementation(const FVector& FallD
 	if (TrunkCollider)
 	{
 		TrunkCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	// Reveal freshly cut stump at the base while the tree tips over and waits to regrow
+	if (StumpMesh)
+	{
+		StumpMesh->SetVisibility(true);
+		StumpMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	}
+	if (StumpTopMesh)
+	{
+		StumpTopMesh->SetVisibility(true);
 	}
 	if (TreeFallSound)
 	{
@@ -383,11 +431,23 @@ void AChoppableTree::Tick(float DeltaTime)
 		}
 	}
 
-	// 2) Springy regrowth pop-in
+	// 2) Springy regrowth pop-in (sprouts right out of the stump, then hides stump once trunk covers it)
 	if (RegrowScaleAlpha < 1.f && TreeMesh && !bIsFalling && !bIsDown)
 	{
-		RegrowScaleAlpha = FMath::Min(1.f, RegrowScaleAlpha + DeltaTime * 1.4f);
+		RegrowScaleAlpha = FMath::Min(1.f, RegrowScaleAlpha + DeltaTime * 1.1f);
 		TreeMesh->SetRelativeScale3D(SavedInitialScale * RegrowScaleAlpha);
+		if (RegrowScaleAlpha >= 0.48f)
+		{
+			if (StumpMesh && StumpMesh->IsVisible())
+			{
+				StumpMesh->SetVisibility(false);
+				StumpMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+			if (StumpTopMesh && StumpTopMesh->IsVisible())
+			{
+				StumpTopMesh->SetVisibility(false);
+			}
+		}
 	}
 
 	// 3) Accelerating physical timber fall (0 -> 86 deg over 1.25s!)

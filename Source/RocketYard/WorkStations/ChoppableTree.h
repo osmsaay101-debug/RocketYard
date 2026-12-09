@@ -61,6 +61,14 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UStaticMeshComponent> TreeMesh;
 
+	/** Remaining tree stump visible while felled and during early regrowth */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	TObjectPtr<UStaticMeshComponent> StumpMesh;
+
+	/** Freshly cut wood ring cap on top of the stump */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	TObjectPtr<UStaticMeshComponent> StumpTopMesh;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UCapsuleComponent> TrunkCollider;
 
@@ -69,10 +77,10 @@ public:
 	TObjectPtr<UStaticMeshComponent> WeakSpotMarker;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	int32 MaxHealth = 5;
+	int32 MaxHealth = 12;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	int32 CurrentHealth = 5;
+	int32 CurrentHealth = 12;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 LogsToSpawn = 3;
@@ -81,7 +89,7 @@ public:
 	float RespawnDelaySeconds = 95.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	float WeakSpotRadius = 68.f;
+	float WeakSpotRadius = 54.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> ChopHitSound;

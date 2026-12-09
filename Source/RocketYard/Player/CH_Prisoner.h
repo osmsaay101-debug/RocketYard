@@ -57,6 +57,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_SwingTool();
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_FlipPickAxeMode();
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
 	void ToggleCameraPerspective();
 
@@ -65,6 +68,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	int32 GetEquippedToolSlot() const { return EquippedToolSlot; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
+	bool IsPickAxeInAxeMode() const { return bPickAxeInAxeMode; }
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
@@ -109,17 +115,27 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
 	bool bFlashlightOn = false;
 
+	/** true = Axe blade forward (woodcutting), false = Pick spike forward (mining) */
+	UPROPERTY(ReplicatedUsing = OnRep_PickAxeMode, BlueprintReadOnly, Category = "RocketYard|Tools")
+	bool bPickAxeInAxeMode = true;
+
 	UFUNCTION()
 	void OnRep_EquippedTool();
 
 	UFUNCTION()
 	void OnRep_FlashlightOn();
 
+	UFUNCTION()
+	void OnRep_PickAxeMode();
+
 	void RefreshEquippedToolVisuals();
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
 
 	float ToolSwingTimer = 0.f;
+	float ToolFlipTimer = 0.f;
+	float FlipStartYaw = -14.f;
+	float FlipTargetYaw = -14.f;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
 	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 
@@ -170,6 +186,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> PrimaryUseAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> FlipToolAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
 	float WalkSpeed = 340.f;
@@ -223,6 +242,7 @@ protected:
 	void HandleHolster();
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
+	void HandleFlipTool();
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();
