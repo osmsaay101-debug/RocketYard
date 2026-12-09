@@ -1,0 +1,285 @@
+"""Custom Hurda-Pop stylized Idle, Walk & Run animations directly on AccuRIG's 118-bone UE5 skeleton."""
+
+import math
+import os
+import bpy
+from mathutils import Matrix, Vector
+
+ACCURIG_FBX = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\accurig_prisoner\Actor\SK_Prisoner_V2\autorig_actor.fbx"
+OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\AccuRIG"
+PREVIEW_PATH = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\accurig_custom_anims.png"
+FPS = 30
+
+os.makedirs(OUT_DIR, exist_ok=True)
+
+
+def set_world_delta_rot(arm_obj, bone_name, rx_deg=0.0, ry_deg=0.0, rz_deg=0.0, rest_cache=None):
+    """Apply an intuitive world-space rotation delta (X=pitch forward/back, Y=roll side-to-side, Z=yaw twist)
+    relative to the bone's rest pose! Zero gimbal confusion across AccuRIG's bone rolls."""
+    pb = arm_obj.pose.bones.get(bone_name)
+    if not pb:
+        return
+    pb.rotation_mode = "QUATERNION"
+    dst_rest = rest_cache[bone_name]
+    delta_w = (
+        Matrix.Rotation(math.radians(rz_deg), 3, "Z")
+        @ Matrix.Rotation(math.radians(ry_deg), 3, "Y")
+        @ Matrix.Rotation(math.radians(rx_deg), 3, "X")
+    )
+    target_w = delta_w @ dst_rest
+
+    if pb.parent:
+        parent_cur_w = (arm_obj.matrix_world @ pb.parent.matrix).to_3x3().normalized()
+        parent_rest_w = (arm_obj.matrix_world @ pb.parent.bone.matrix_local).to_3x3().normalized()
+        rest_rel = parent_rest_w.inverted() @ dst_rest
+        local_rot = (parent_cur_w @ rest_rel).inverted() @ target_w
+    else:
+        local_rot = dst_rest.inverted() @ target_w
+
+    pb.rotation_quaternion = local_rot.to_quaternion()
+
+
+def set_pelvis_z(arm_obj, dz_meters):
+    pb = arm_obj.pose.bones.get("pelvis")
+    if not pb:
+        return
+    rest_w = (arm_obj.matrix_world @ pb.bone.matrix_local).to_3x3().normalized()
+    pb.location = rest_w.inverted() @ Vector((0.0, 0.0, dz_meters))
+
+
+def curl_fists(arm_obj, amount_deg=35.0):
+    """Curl AccuRIG's 5-finger joints slightly into expressive grumpy cartoon fists."""
+    for side in ("l", "r"):
+        sign = 1.0 if side == "l" else -1.0
+        for finger in ("index", "middle", "ring", "pinky"):
+            for seg in ("01", "02", "03"):
+                pb = arm_obj.pose.bones.get(f"{finger}_{seg}_{side}")
+                if pb:
+                    pb.rotation_mode = "XYZ"
+                    pb.rotation_euler = (0.0, 0.0, math.radians(amount_deg * sign))
+
+
+def reset_all(arm_obj):
+    for pb in arm_obj.pose.bones:
+        pb.rotation_mode = "QUATERNION"
+        pb.location = (0.0, 0.0, 0.0)
+        pb.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+
+
+def key_used_bones(arm_obj, frame):
+    for pb in arm_obj.pose.bones:
+        pb.keyframe_insert(data_path="rotation_quaternion", frame=frame)
+        if pb.name == "pelvis":
+            pb.keyframe_insert(data_path="location", frame=frame)
+
+
+def build_rest_cache(arm_obj):
+    cache = {}
+    for b in arm_obj.data.bones:
+        cache[b.name] = (arm_obj.matrix_world @ b.matrix_local).to_3x3().normalized()
+    return cache
+
+
+def apply_pose(arm_obj, rest_cache, pelvis_dz, rot_dict, fist_deg=35.0):
+    """Apply rotations in parent-to-child order with view_layer updates."""
+    reset_all(arm_obj)
+    set_pelvis_z(arm_obj, pelvis_dz)
+
+    order = [
+        "pelvis", "spine_01", "spine_02", "spine_03", "neck_01", "head",
+        "clavicle_l", "upperarm_l", "lowerarm_l", "hand_l",
+        "clavicle_r", "upperarm_r", "lowerarm_r", "hand_r",
+        "thigh_l", "calf_l", "foot_l", "ball_l",
+        "thigh_r", "calf_r", "foot_r", "ball_r",
+    ]
+    for bname in order:
+        if bname in rot_dict:
+            rx, ry, rz = rot_dict[bname]
+            set_world_delta_rot(arm_obj, bname, rx, ry, rz, rest_cache)
+            bpy.context.view_layer.update()
+
+    curl_fists(arm_obj, fist_deg)
+    bpy.context.view_layer.update()
+
+
+def build_idle(arm_obj, rc):
+    """Grumpy stubborn breathing + suspicious side-to-side glance (0..60 @ 30fps = 2.0s)."""
+    arm_obj.animation_data_clear()
+    # Left arm (+X) drops down by +34 deg around Y; Right arm (-X) drops down by -34 deg around Y!
+    for f in (0, 15, 30, 45, 60):
+        t = (f / 60.0) * 2.0 * math.pi
+        breath = math.sin(t * 2.0)  # 2 breaths per 2s
+        glance = math.sin(t) * 14.0
+        pose = {
+            "pelvis":     (0.0, 0.0, math.sin(t) * 2.0),
+            "spine_01":   (-1.5 + breath * 1.5, 0.0, 0.0),
+            "spine_03":   (-1.0 + breath * 1.5, 0.0, 0.0),
+            "head":       (2.0 - breath * 1.5, 0.0, glance),
+            "upperarm_l": (4.0,  34.0 - breath * 2.0,  4.0),
+            "lowerarm_l": (14.0, 32.0,  6.0),
+            "hand_l":     (14.0, 30.0,  6.0),
+            "upperarm_r": (4.0, -34.0 + breath * 2.0, -4.0),
+            "lowerarm_r": (14.0, -32.0, -6.0),
+            "hand_r":     (14.0, -30.0, -6.0),
+        }
+        apply_pose(arm_obj, rc, breath * 0.008, pose, fist_deg=38.0)
+        key_used_bones(arm_obj, f)
+    return 0, 60
+
+
+def build_walk(arm_obj, rc):
+    """Snappy cartoon grumpy-swagger prison walk (0..28 @ 30fps = 0.93s loop)."""
+    arm_obj.animation_data_clear()
+    N = 28
+    for f in range(0, N + 1, 2):
+        phase = (f / float(N)) * 2.0 * math.pi
+        s = math.sin(phase)          # +1: Left leg fwd, Right arm fwd | -1: Right leg fwd, Left arm fwd
+        c = math.cos(phase)
+        bounce = abs(math.cos(phase)) * 0.028 - 0.010
+
+        # Legs: forward swing bends knee slightly, back push bends knee on lift
+        l_thigh =  s * 28.0
+        r_thigh = -s * 28.0
+        l_calf  =  max(0.0, -c) * 34.0 + 6.0
+        r_calf  =  max(0.0,  c) * 34.0 + 6.0
+        l_foot  =  -s * 12.0
+        r_foot  =   s * 12.0
+
+        # Arms: crisp opposite swing with arms hanging naturally at sides (+34 / -34 Y)
+        l_arm = -s * 24.0
+        r_arm =  s * 24.0
+        l_fore = l_arm + 16.0 + max(0.0, -s) * 14.0
+        r_fore = r_arm + 16.0 + max(0.0,  s) * 14.0
+
+        pose = {
+            "pelvis":     (3.0,  s * 5.0,  -s * 6.0),
+            "spine_01":   (4.0, -s * 3.0,   s * 5.0),
+            "spine_03":   (2.0, -s * 2.0,   s * 5.0),
+            "head":       (-3.0, s * 2.0,  -s * 4.0),
+            "upperarm_l": (l_arm,   34.0,  0.0),
+            "lowerarm_l": (l_fore,  32.0,  0.0),
+            "hand_l":     (l_fore,  30.0,  0.0),
+            "upperarm_r": (r_arm,  -34.0,  0.0),
+            "lowerarm_r": (r_fore, -32.0,  0.0),
+            "hand_r":     (r_fore, -30.0,  0.0),
+            "thigh_l":    (l_thigh, 0.0, 0.0),
+            "calf_l":     (l_thigh - l_calf, 0.0, 0.0),
+            "foot_l":     (l_foot,  0.0, 0.0),
+            "thigh_r":    (r_thigh, 0.0, 0.0),
+            "calf_r":     (r_thigh - r_calf, 0.0, 0.0),
+            "foot_r":     (r_foot,  0.0, 0.0),
+        }
+        apply_pose(arm_obj, rc, bounce, pose, fist_deg=42.0)
+        key_used_bones(arm_obj, f)
+    return 0, N
+
+
+def build_run(arm_obj, rc):
+    """Frantic comedic prison-escape sprint (0..18 @ 30fps = 0.60s loop)."""
+    arm_obj.animation_data_clear()
+    N = 18
+    for f in range(0, N + 1, 2):
+        phase = (f / float(N)) * 2.0 * math.pi
+        s = math.sin(phase)
+        c = math.cos(phase)
+        bounce = abs(math.cos(phase)) * 0.048 - 0.016
+
+        l_thigh =  s * 42.0
+        r_thigh = -s * 42.0
+        l_calf  =  max(0.0, -c) * 58.0 + 12.0
+        r_calf  =  max(0.0,  c) * 58.0 + 12.0
+
+        # Energetic bent-elbow cartoon sprint arms!
+        l_arm = -s * 42.0
+        r_arm =  s * 42.0
+        l_fore = l_arm + 58.0
+        r_fore = r_arm + 58.0
+
+        pose = {
+            "pelvis":     (10.0,  s * 6.5, -s * 9.0),
+            "spine_01":   (12.0, -s * 3.5,  s * 7.0),
+            "spine_03":   (10.0, -s * 2.5,  s * 7.0),
+            "head":       (-8.0,  s * 2.0, -s * 5.0),
+            "upperarm_l": (l_arm,   26.0,  0.0),
+            "lowerarm_l": (l_fore,  22.0,  0.0),
+            "hand_l":     (l_fore,  20.0,  0.0),
+            "upperarm_r": (r_arm,  -26.0,  0.0),
+            "lowerarm_r": (r_fore, -22.0,  0.0),
+            "hand_r":     (r_fore, -20.0,  0.0),
+            "thigh_l":    (l_thigh, 0.0, 0.0),
+            "calf_l":     (l_thigh - l_calf, 0.0, 0.0),
+            "foot_l":     (-s * 18.0, 0.0, 0.0),
+            "thigh_r":    (r_thigh, 0.0, 0.0),
+            "calf_r":     (r_thigh - r_calf, 0.0, 0.0),
+            "foot_r":     ( s * 18.0, 0.0, 0.0),
+        }
+        apply_pose(arm_obj, rc, bounce, pose, fist_deg=55.0)
+        key_used_bones(arm_obj, f)
+    return 0, N
+
+
+def export_anim_fbx(arm_obj, out_path, f_start, f_end):
+    scene = bpy.context.scene
+    scene.frame_start = f_start
+    scene.frame_end = f_end
+    bpy.ops.object.select_all(action="DESELECT")
+    arm_obj.select_set(True)
+    bpy.ops.export_scene.fbx(
+        filepath=out_path,
+        use_selection=True,
+        object_types={"ARMATURE"},
+        add_leaf_bones=False,
+        bake_anim=True,
+        bake_anim_use_all_bones=True,
+        bake_anim_use_nla_strips=False,
+        bake_anim_use_all_actions=False,
+        bake_anim_simplify_factor=0.0,
+        axis_forward="-Y",
+        axis_up="Z",
+        apply_scale_options="FBX_SCALE_ALL",
+    )
+
+
+def run():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    scene = bpy.context.scene
+    scene.unit_settings.system = "METRIC"
+    scene.unit_settings.scale_length = 1.0
+    scene.render.fps = FPS
+
+    bpy.ops.import_scene.fbx(filepath=ACCURIG_FBX)
+    objs = list(bpy.context.selected_objects)
+    arm = next(o for o in objs if o.type == "ARMATURE")
+    arm.animation_data_clear()
+    rc = build_rest_cache(arm)
+
+    for suffix, fn in (("Idle", build_idle), ("Walk", build_walk), ("Run", build_run)):
+        f0, f1 = fn(arm, rc)
+        out_fbx = os.path.join(OUT_DIR, f"Anim_Prisoner_AccuRIG_{suffix}.fbx")
+        export_anim_fbx(arm, out_fbx, f0, f1)
+        print(f"[CUSTOM_ANIM_OK] {suffix} ({f0}..{f1}) -> {out_fbx}")
+
+    # Render mid-stride Walk check (3/4 angle) so we visually verify arm & leg directions!
+    build_walk(arm, rc)
+    scene.frame_set(7)
+    bpy.context.view_layer.update()
+
+    cam_d = bpy.data.cameras.new("Cam")
+    cam_d.type = "ORTHO"
+    cam_d.ortho_scale = 2.1
+    cam = bpy.data.objects.new("Cam", cam_d)
+    bpy.context.collection.objects.link(cam)
+    cam.location = (1.8, -3.5, 0.90)
+    cam.rotation_euler = (math.radians(90.0), 0.0, math.radians(28.0))
+    scene.camera = cam
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.color_type = "TEXTURE"
+    scene.render.resolution_x = 960
+    scene.render.resolution_y = 960
+    scene.render.filepath = PREVIEW_PATH
+    bpy.ops.render.render(write_still=True)
+    print(f"[CUSTOM_PREVIEW_OK] {PREVIEW_PATH}")
+
+
+if __name__ == "__main__":
+    run()

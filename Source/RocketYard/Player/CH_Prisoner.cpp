@@ -90,7 +90,7 @@ ACH_Prisoner::ACH_Prisoner()
 		CharMesh->SetOwnerNoSee(true);
 		CharMesh->bCastHiddenShadow = true;
 
-		static ConstructorHelpers::FObjectFinder<USkeletalMesh> PrisonerMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V2.SK_Prisoner_V2"));
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> PrisonerMeshFinder(TEXT("/Game/Art/Characters/AccuRIG/SK_Prisoner_AccuRIG.SK_Prisoner_AccuRIG"));
 		if (PrisonerMeshFinder.Succeeded())
 		{
 			CharMesh->SetSkeletalMesh(PrisonerMeshFinder.Object);
@@ -102,13 +102,13 @@ ACH_Prisoner::ACH_Prisoner()
 		}
 	}
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Idle.Anim_Prisoner_V2_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Idle.Anim_Prisoner_AccuRIG_Idle"));
 	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Walk.Anim_Prisoner_V2_Walk"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Walk.Anim_Prisoner_AccuRIG_Walk"));
 	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Run.Anim_Prisoner_V2_Run"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Run.Anim_Prisoner_AccuRIG_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 }
 
