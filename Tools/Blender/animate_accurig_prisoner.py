@@ -98,122 +98,125 @@ def apply_pose(arm_obj, rest_cache, pelvis_dz, rot_dict, fist_deg=35.0):
             set_world_delta_rot(arm_obj, bname, rx, ry, rz, rest_cache)
             bpy.context.view_layer.update()
 
-    curl_fists(arm_obj, fist_deg)
+    # Keep AccuRIG's naturally relaxed clean hands (no finger twist!)
     bpy.context.view_layer.update()
 
 
 def build_idle(arm_obj, rc):
-    """Grumpy stubborn breathing + suspicious side-to-side glance (0..60 @ 30fps = 2.0s)."""
+    """Natural upright grumpy breathing + subtle look around (0..60 @ 30fps = 2.0s)."""
     arm_obj.animation_data_clear()
-    # Left arm (+X) drops down by +34 deg around Y; Right arm (-X) drops down by -34 deg around Y!
     for f in (0, 15, 30, 45, 60):
         t = (f / 60.0) * 2.0 * math.pi
-        breath = math.sin(t * 2.0)  # 2 breaths per 2s
-        glance = math.sin(t) * 14.0
+        breath = math.sin(t * 2.0)
+        glance = math.sin(t) * 10.0
         pose = {
-            "pelvis":     (0.0, 0.0, math.sin(t) * 2.0),
-            "spine_01":   (-1.5 + breath * 1.5, 0.0, 0.0),
-            "spine_03":   (-1.0 + breath * 1.5, 0.0, 0.0),
-            "head":       (2.0 - breath * 1.5, 0.0, glance),
-            "upperarm_l": (4.0,  34.0 - breath * 2.0,  4.0),
-            "lowerarm_l": (14.0, 32.0,  6.0),
-            "hand_l":     (14.0, 30.0,  6.0),
-            "upperarm_r": (4.0, -34.0 + breath * 2.0, -4.0),
-            "lowerarm_r": (14.0, -32.0, -6.0),
-            "hand_r":     (14.0, -30.0, -6.0),
+            "pelvis":     (0.0, 0.0, math.sin(t) * 1.5),
+            "spine_01":   (1.5 - breath * 1.0, 0.0, 0.0),
+            "spine_03":   (1.0 - breath * 1.0, 0.0, 0.0),
+            "head":       (-1.5 + breath * 1.0, 0.0, glance),
+            # Arms hang naturally at sides; elbows bend slightly FORWARD (-X)
+            "upperarm_l": (2.0,   36.0 - breath * 1.5,  0.0),
+            "lowerarm_l": (-10.0, 34.0,  0.0),
+            "hand_l":     (-10.0, 32.0,  0.0),
+            "upperarm_r": (2.0,  -36.0 + breath * 1.5,  0.0),
+            "lowerarm_r": (-10.0, -34.0, 0.0),
+            "hand_r":     (-10.0, -32.0, 0.0),
         }
-        apply_pose(arm_obj, rc, breath * 0.008, pose, fist_deg=38.0)
+        apply_pose(arm_obj, rc, breath * 0.006, pose, fist_deg=32.0)
         key_used_bones(arm_obj, f)
     return 0, 60
 
 
 def build_walk(arm_obj, rc):
-    """Snappy cartoon grumpy-swagger prison walk (0..28 @ 30fps = 0.93s loop)."""
+    """Clean, natural human-biomechanics walk cycle (0..28 @ 30fps = 0.93s loop).
+    Right-hand rule (-Y forward, +X left):
+      - Negative rx swings leg/arm FORWARD (-Y), Positive rx swings BACKWARD (+Y)
+      - Positive knee bend bends calf BACKWARD (+Y)
+      - Negative elbow bend bends forearm FORWARD (-Y)
+    """
     arm_obj.animation_data_clear()
     N = 28
     for f in range(0, N + 1, 2):
         phase = (f / float(N)) * 2.0 * math.pi
-        s = math.sin(phase)          # +1: Left leg fwd, Right arm fwd | -1: Right leg fwd, Left arm fwd
+        s = math.sin(phase)   # +1: Left leg FORWARD (-X), Right leg BACK (+X), Right arm FORWARD (-X)
         c = math.cos(phase)
-        bounce = abs(math.cos(phase)) * 0.028 - 0.010
+        bounce = abs(math.cos(phase)) * 0.022 - 0.008
 
-        # Legs: forward swing bends knee slightly, back push bends knee on lift
-        l_thigh =  s * 28.0
-        r_thigh = -s * 28.0
-        l_calf  =  max(0.0, -c) * 34.0 + 6.0
-        r_calf  =  max(0.0,  c) * 34.0 + 6.0
-        l_foot  =  -s * 12.0
-        r_foot  =   s * 12.0
+        # Legs: negative = forward, positive = backward; knee bend is POSITIVE (+X)
+        l_thigh = -s * 24.0
+        r_thigh =  s * 24.0
+        l_knee  =  max(0.0, -c) * 30.0 + 6.0
+        r_knee  =  max(0.0,  c) * 30.0 + 6.0
 
-        # Arms: crisp opposite swing with arms hanging naturally at sides (+34 / -34 Y)
-        l_arm = -s * 24.0
-        r_arm =  s * 24.0
-        l_fore = l_arm + 16.0 + max(0.0, -s) * 14.0
-        r_fore = r_arm + 16.0 + max(0.0,  s) * 14.0
+        # Arms: opposite to legs! Left arm BACK (+X) when Left leg FORWARD (-X)
+        l_arm =  s * 20.0
+        r_arm = -s * 20.0
+        l_elb =  12.0 + max(0.0, -s) * 14.0  # Elbow bends FORWARD (-X) more on forward swing
+        r_elb =  12.0 + max(0.0,  s) * 14.0
 
         pose = {
-            "pelvis":     (3.0,  s * 5.0,  -s * 6.0),
-            "spine_01":   (4.0, -s * 3.0,   s * 5.0),
-            "spine_03":   (2.0, -s * 2.0,   s * 5.0),
-            "head":       (-3.0, s * 2.0,  -s * 4.0),
-            "upperarm_l": (l_arm,   34.0,  0.0),
-            "lowerarm_l": (l_fore,  32.0,  0.0),
-            "hand_l":     (l_fore,  30.0,  0.0),
-            "upperarm_r": (r_arm,  -34.0,  0.0),
-            "lowerarm_r": (r_fore, -32.0,  0.0),
-            "hand_r":     (r_fore, -30.0,  0.0),
-            "thigh_l":    (l_thigh, 0.0, 0.0),
-            "calf_l":     (l_thigh - l_calf, 0.0, 0.0),
-            "foot_l":     (l_foot,  0.0, 0.0),
-            "thigh_r":    (r_thigh, 0.0, 0.0),
-            "calf_r":     (r_thigh - r_calf, 0.0, 0.0),
-            "foot_r":     (r_foot,  0.0, 0.0),
+            "pelvis":     (2.0,  s * 2.5,  -s * 4.5),
+            "spine_01":   (2.0, -s * 1.5,   s * 3.5),
+            "spine_03":   (1.5, -s * 1.0,   s * 3.5),
+            "head":       (-2.0, s * 1.0,  -s * 2.5),
+            "upperarm_l": (l_arm,          36.0, 0.0),
+            "lowerarm_l": (l_arm - l_elb,  34.0, 0.0),
+            "hand_l":     (l_arm - l_elb,  32.0, 0.0),
+            "upperarm_r": (r_arm,         -36.0, 0.0),
+            "lowerarm_r": (r_arm - r_elb, -34.0, 0.0),
+            "hand_r":     (r_arm - r_elb, -32.0, 0.0),
+            "thigh_l":    (l_thigh,          0.0, 0.0),
+            "calf_l":     (l_thigh + l_knee, 0.0, 0.0),
+            "foot_l":     (s * 10.0,         0.0, 0.0),
+            "thigh_r":    (r_thigh,          0.0, 0.0),
+            "calf_r":     (r_thigh + r_knee, 0.0, 0.0),
+            "foot_r":     (-s * 10.0,        0.0, 0.0),
         }
-        apply_pose(arm_obj, rc, bounce, pose, fist_deg=42.0)
+        apply_pose(arm_obj, rc, bounce, pose, fist_deg=35.0)
         key_used_bones(arm_obj, f)
     return 0, N
 
 
 def build_run(arm_obj, rc):
-    """Frantic comedic prison-escape sprint (0..18 @ 30fps = 0.60s loop)."""
+    """Energetic natural sprint cycle (0..18 @ 30fps = 0.60s loop)."""
     arm_obj.animation_data_clear()
     N = 18
     for f in range(0, N + 1, 2):
         phase = (f / float(N)) * 2.0 * math.pi
         s = math.sin(phase)
         c = math.cos(phase)
-        bounce = abs(math.cos(phase)) * 0.048 - 0.016
+        bounce = abs(math.cos(phase)) * 0.042 - 0.014
 
-        l_thigh =  s * 42.0
-        r_thigh = -s * 42.0
-        l_calf  =  max(0.0, -c) * 58.0 + 12.0
-        r_calf  =  max(0.0,  c) * 58.0 + 12.0
+        l_thigh = -s * 40.0
+        r_thigh =  s * 40.0
+        l_knee  =  max(0.0, -c) * 58.0 + 12.0
+        r_knee  =  max(0.0,  c) * 58.0 + 12.0
 
-        # Energetic bent-elbow cartoon sprint arms!
-        l_arm = -s * 42.0
-        r_arm =  s * 42.0
-        l_fore = l_arm + 58.0
-        r_fore = r_arm + 58.0
+        # Bent-elbow sprint arms swinging opposite to legs (elbow bends FORWARD = negative X!)
+        l_arm =  s * 38.0
+        r_arm = -s * 38.0
+        l_elb =  62.0
+        r_elb =  62.0
 
         pose = {
-            "pelvis":     (10.0,  s * 6.5, -s * 9.0),
-            "spine_01":   (12.0, -s * 3.5,  s * 7.0),
-            "spine_03":   (10.0, -s * 2.5,  s * 7.0),
-            "head":       (-8.0,  s * 2.0, -s * 5.0),
-            "upperarm_l": (l_arm,   26.0,  0.0),
-            "lowerarm_l": (l_fore,  22.0,  0.0),
-            "hand_l":     (l_fore,  20.0,  0.0),
-            "upperarm_r": (r_arm,  -26.0,  0.0),
-            "lowerarm_r": (r_fore, -22.0,  0.0),
-            "hand_r":     (r_fore, -20.0,  0.0),
-            "thigh_l":    (l_thigh, 0.0, 0.0),
-            "calf_l":     (l_thigh - l_calf, 0.0, 0.0),
-            "foot_l":     (-s * 18.0, 0.0, 0.0),
-            "thigh_r":    (r_thigh, 0.0, 0.0),
-            "calf_r":     (r_thigh - r_calf, 0.0, 0.0),
-            "foot_r":     ( s * 18.0, 0.0, 0.0),
+            "pelvis":     (8.0,  s * 3.5, -s * 7.0),
+            "spine_01":   (8.0, -s * 2.0,  s * 5.5),
+            "spine_03":   (6.0, -s * 1.5,  s * 5.5),
+            "head":       (-6.0, s * 1.0, -s * 4.0),
+            "upperarm_l": (l_arm,          30.0, 0.0),
+            "lowerarm_l": (l_arm - l_elb,  26.0, 0.0),
+            "hand_l":     (l_arm - l_elb,  24.0, 0.0),
+            "upperarm_r": (r_arm,         -30.0, 0.0),
+            "lowerarm_r": (r_arm - r_elb, -26.0, 0.0),
+            "hand_r":     (r_arm - r_elb, -24.0, 0.0),
+            "thigh_l":    (l_thigh,          0.0, 0.0),
+            "calf_l":     (l_thigh + l_knee, 0.0, 0.0),
+            "foot_l":     (s * 16.0,         0.0, 0.0),
+            "thigh_r":    (r_thigh,          0.0, 0.0),
+            "calf_r":     (r_thigh + r_knee, 0.0, 0.0),
+            "foot_r":     (-s * 16.0,        0.0, 0.0),
         }
-        apply_pose(arm_obj, rc, bounce, pose, fist_deg=55.0)
+        apply_pose(arm_obj, rc, bounce, pose, fist_deg=50.0)
         key_used_bones(arm_obj, f)
     return 0, N
 
@@ -259,9 +262,9 @@ def run():
         export_anim_fbx(arm, out_fbx, f0, f1)
         print(f"[CUSTOM_ANIM_OK] {suffix} ({f0}..{f1}) -> {out_fbx}")
 
-    # Render mid-stride Walk check (3/4 angle) so we visually verify arm & leg directions!
-    build_walk(arm, rc)
-    scene.frame_set(7)
+    # Render SIDE-PROFILE Run check (so knees & elbows bend direction is 100% obvious!)
+    build_run(arm, rc)
+    scene.frame_set(4)
     bpy.context.view_layer.update()
 
     cam_d = bpy.data.cameras.new("Cam")
@@ -269,8 +272,8 @@ def run():
     cam_d.ortho_scale = 2.1
     cam = bpy.data.objects.new("Cam", cam_d)
     bpy.context.collection.objects.link(cam)
-    cam.location = (1.8, -3.5, 0.90)
-    cam.rotation_euler = (math.radians(90.0), 0.0, math.radians(28.0))
+    cam.location = (3.5, -0.6, 0.90)
+    cam.rotation_euler = (math.radians(90.0), 0.0, math.radians(80.0))
     scene.camera = cam
     scene.render.engine = "BLENDER_WORKBENCH"
     scene.display.shading.color_type = "TEXTURE"

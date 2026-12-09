@@ -20,12 +20,18 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 
 ACH_Prisoner::ACH_Prisoner()
 {
 	bReplicates = true;
 	PrimaryActorTick.bCanEverTick = true;
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->MaxWalkSpeed = WalkSpeed;
+	}
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
@@ -145,7 +151,7 @@ void ACH_Prisoner::UpdateLocomotionAnimation()
 
 	const float Speed2D = GetVelocity().Size2D();
 	UAnimSequence* DesiredAnim = IdleAnim;
-	if (Speed2D >= 420.f && RunAnim)
+	if (Speed2D >= 460.f && RunAnim)
 	{
 		DesiredAnim = RunAnim;
 	}
@@ -223,6 +229,11 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(CameraToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleCamera);
 		}
+		if (SprintAction)
+		{
+			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleSprintStart);
+			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ACH_Prisoner::HandleSprintStop);
+		}
 	}
 }
 
@@ -275,6 +286,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(FlashlightToggleAction);
 	EnsureBoolAction(PrimaryUseAction);
 	EnsureBoolAction(CameraToggleAction);
+	EnsureBoolAction(SprintAction);
 
 	if (!DefaultMappingContext)
 	{
@@ -321,6 +333,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(FlashlightToggleAction, EKeys::T);
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
 		Context->MapKey(CameraToggleAction, EKeys::V);
+		Context->MapKey(SprintAction, EKeys::LeftShift);
 
 		DefaultMappingContext = Context;
 	}
@@ -443,6 +456,32 @@ void ACH_Prisoner::OnRep_FlashlightOn()
 void ACH_Prisoner::HandleToggleCamera()
 {
 	ToggleCameraPerspective();
+}
+
+void ACH_Prisoner::HandleSprintStart()
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->MaxWalkSpeed = SprintSpeed;
+	}
+	Server_SetSprinting(true);
+}
+
+void ACH_Prisoner::HandleSprintStop()
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->MaxWalkSpeed = WalkSpeed;
+	}
+	Server_SetSprinting(false);
+}
+
+void ACH_Prisoner::Server_SetSprinting_Implementation(bool bNewSprinting)
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->MaxWalkSpeed = bNewSprinting ? SprintSpeed : WalkSpeed;
+	}
 }
 
 void ACH_Prisoner::ToggleCameraPerspective()

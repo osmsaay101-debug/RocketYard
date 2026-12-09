@@ -165,8 +165,20 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> PrimaryUseAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float WalkSpeed = 340.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float SprintSpeed = 640.f;
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
+	void Server_SetSprinting(bool bNewSprinting);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> CameraToggleAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> SprintAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> IdleAnim;
@@ -195,5 +207,7 @@ protected:
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
 	void HandleToggleCamera();
+	void HandleSprintStart();
+	void HandleSprintStop();
 	void ApplyCameraPerspective();
 };
