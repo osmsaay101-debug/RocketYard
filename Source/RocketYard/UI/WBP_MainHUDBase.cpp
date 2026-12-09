@@ -206,7 +206,9 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			if (Txt_HotbarStrip)
 			{
 				const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
-				const FString S1 = (ToolSlot == 1) ? TEXT(">>[1] KAZMA<<") : TEXT("[1] Kazma");
+				const FString S1 = (ToolSlot == 1)
+					? (Prisoner->IsPickAxeInAxeMode() ? TEXT(">>[1] BALTA [R:Cevir]<<") : TEXT(">>[1] KAZMA [R:Cevir]<<"))
+					: TEXT("[1] Balta/Kazma");
 				const FString S2 = (ToolSlot == 2) ? TEXT(">>[2] CAPA<<")  : TEXT("[2] Capa");
 				const FString S3 = (ToolSlot == 3) ? TEXT(">>[3] OLTA<<")  : TEXT("[3] Olta");
 				const FString S4 = (ToolSlot == 4) ? TEXT(">>[4] FENER<<") : TEXT("[4] Fener");

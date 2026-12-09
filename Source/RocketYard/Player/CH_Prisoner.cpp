@@ -2,6 +2,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/ChoppableTree.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -253,6 +254,10 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandlePrimaryUse);
 		}
+		if (FlipToolAction)
+		{
+			EnhancedInput->BindAction(FlipToolAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleFlipTool);
+		}
 		if (CameraToggleAction)
 		{
 			EnhancedInput->BindAction(CameraToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleCamera);
@@ -313,6 +318,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolHolsterAction);
 	EnsureBoolAction(FlashlightToggleAction);
 	EnsureBoolAction(PrimaryUseAction);
+	EnsureBoolAction(FlipToolAction);
 	EnsureBoolAction(CameraToggleAction);
 	EnsureBoolAction(SprintAction);
 
@@ -360,6 +366,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
 		Context->MapKey(FlashlightToggleAction, EKeys::T);
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
+		Context->MapKey(FlipToolAction, EKeys::R);
 		Context->MapKey(CameraToggleAction, EKeys::V);
 		Context->MapKey(SprintAction, EKeys::LeftShift);
 
@@ -396,6 +403,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, CarriedActor);
 	DOREPLIFETIME(ACH_Prisoner, EquippedToolSlot);
 	DOREPLIFETIME(ACH_Prisoner, bFlashlightOn);
+	DOREPLIFETIME(ACH_Prisoner, bPickAxeInAxeMode);
 }
 
 void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
@@ -452,9 +460,80 @@ void ACH_Prisoner::HandlePrimaryUse()
 	{
 		Server_ToggleFlashlight();
 	}
-	else if (EquippedToolSlot > 0)
+	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f && ToolFlipTimer <= 0.02f)
 	{
 		TriggerToolSwing();
+		Server_SwingTool();
+	}
+}
+
+void ACH_Prisoner::HandleFlipTool()
+{
+	if (EquippedToolSlot == 1 && ToolFlipTimer <= 0.02f)
+	{
+		Server_FlipPickAxeMode();
+	}
+}
+
+void ACH_Prisoner::Server_FlipPickAxeMode_Implementation()
+{
+	if (EquippedToolSlot != 1)
+	{
+		return;
+	}
+	bPickAxeInAxeMode = !bPickAxeInAxeMode;
+	OnRep_PickAxeMode();
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+	{
+		const FString ModeMsg = bPickAxeInAxeMode
+			? TEXT("Alet cevrildi: BALTA (Agac Kesme)")
+			: TEXT("Alet cevrildi: KAZMA (Maden Kazma)");
+		PC->Client_ShowStatusMessage(FText::FromString(ModeMsg));
+	}
+}
+
+void ACH_Prisoner::OnRep_PickAxeMode()
+{
+	if (EquippedToolSlot == 1)
+	{
+		FlipStartYaw = bPickAxeInAxeMode ? 166.f : -14.f;
+		FlipTargetYaw = bPickAxeInAxeMode ? -14.f : 166.f;
+		BaseToolRelRot = bPickAxeInAxeMode
+			? FRotator(14.f, -14.f, -8.f)
+			: FRotator(-14.f, 166.f, 8.f);
+		ToolFlipTimer = 0.22f;
+	}
+}
+
+void ACH_Prisoner::Server_SwingTool_Implementation()
+{
+	if (EquippedToolSlot != 1 || !FirstPersonCamera || !GetWorld())
+	{
+		return;
+	}
+
+	const FVector Start = FirstPersonCamera->GetComponentLocation();
+	const FVector Dir = GetControlRotation().Vector();
+	const FVector End = Start + (Dir * 290.f);
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		if (AChoppableTree* Tree = Cast<AChoppableTree>(Hit.GetActor()))
+		{
+			if (bPickAxeInAxeMode)
+			{
+				Tree->ApplyAxeHit(this, Hit.ImpactPoint, Dir);
+			}
+			else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")));
+			}
+		}
 	}
 }
 
@@ -565,7 +644,9 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			case 1:
 				TargetMesh = ToolMesh_PickAxe;
 				BaseToolRelLoc = FVector(42.f, 22.f, -26.f);
-				BaseToolRelRot = FRotator(14.f, -14.f, -8.f);
+				BaseToolRelRot = bPickAxeInAxeMode
+					? FRotator(14.f, -14.f, -8.f)
+					: FRotator(-14.f, 166.f, 8.f);
 				EquippedToolMesh->SetRelativeScale3D(FVector(0.34f));
 				break;
 			case 2:
@@ -609,16 +690,39 @@ void ACH_Prisoner::TriggerToolSwing()
 
 void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 {
-	if (!EquippedToolMesh || ToolSwingTimer <= 0.f)
+	if (!EquippedToolMesh)
+	{
+		return;
+	}
+
+	// 1) Smooth 180-deg flip animation between Axe blade & Pick spike ([R])
+	if (ToolFlipTimer > 0.f)
+	{
+		ToolFlipTimer = FMath::Max(0.f, ToolFlipTimer - DeltaSeconds);
+		const float Alpha = 1.f - (ToolFlipTimer / 0.22f);
+		const float Smooth = FMath::SmoothStep(0.f, 1.f, Alpha);
+		const float Toss = FMath::Sin(Alpha * PI);
+
+		FRotator FlipRot = BaseToolRelRot;
+		FlipRot.Yaw = FMath::Lerp(FlipStartYaw, FlipTargetYaw, Smooth);
+		FlipRot.Roll += Toss * 14.f;
+		FVector FlipLoc = BaseToolRelLoc + FVector(0.f, 0.f, Toss * 6.5f);
+		EquippedToolMesh->SetRelativeLocation(FlipLoc);
+		EquippedToolMesh->SetRelativeRotation(FlipRot);
+		return;
+	}
+
+	// 2) Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
+	if (ToolSwingTimer <= 0.f)
 	{
 		return;
 	}
 	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);
 	const float Alpha = 1.f - (ToolSwingTimer / 0.28f);
-	// Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
 	const float Swing = FMath::Sin(Alpha * PI);
+	const float PitchDir = (EquippedToolSlot == 1 && !bPickAxeInAxeMode) ? 1.f : -1.f;
 	FRotator SwingRot = BaseToolRelRot;
-	SwingRot.Pitch -= Swing * 58.f;
+	SwingRot.Pitch += PitchDir * Swing * 58.f;
 	SwingRot.Yaw   -= Swing * 18.f;
 	FVector SwingLoc = BaseToolRelLoc + FVector(Swing * 14.f, -Swing * 6.f, -Swing * 8.f);
 	EquippedToolMesh->SetRelativeLocation(SwingLoc);
