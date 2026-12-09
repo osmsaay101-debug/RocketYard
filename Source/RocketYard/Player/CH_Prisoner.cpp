@@ -5,8 +5,11 @@
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/SpotLightComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -33,6 +36,36 @@ ACH_Prisoner::ACH_Prisoner()
 	CarryAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CarryAttachPoint"));
 	CarryAttachPoint->SetupAttachment(FirstPersonCamera);
 	CarryAttachPoint->SetRelativeLocation(FVector(90.f, 0.f, -20.f));
+
+	EquippedToolMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("EquippedToolMesh"));
+	EquippedToolMesh->SetupAttachment(FirstPersonCamera);
+	EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);
+	EquippedToolMesh->SetRelativeRotation(BaseToolRelRot);
+	EquippedToolMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	EquippedToolMesh->SetCastShadow(false);
+
+	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
+	FlashlightBeam->SetupAttachment(FirstPersonCamera);
+	FlashlightBeam->SetRelativeLocation(FVector(42.f, 18.f, -12.f));
+	FlashlightBeam->SetIntensityUnits(ELightUnits::Lumens);
+	FlashlightBeam->SetIntensity(18000.f);
+	FlashlightBeam->SetAttenuationRadius(3400.f);
+	FlashlightBeam->SetInnerConeAngle(18.f);
+	FlashlightBeam->SetOuterConeAngle(36.f);
+	FlashlightBeam->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
+	FlashlightBeam->SetVisibility(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PickAxeFinder(TEXT("/Game/Art/Tools/SM_Tool_PickAxe.SM_Tool_PickAxe"));
+	if (PickAxeFinder.Succeeded()) { ToolMesh_PickAxe = PickAxeFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HoeFinder(TEXT("/Game/Art/Tools/SM_Tool_Hoe.SM_Tool_Hoe"));
+	if (HoeFinder.Succeeded()) { ToolMesh_Hoe = HoeFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RodFinder(TEXT("/Game/Art/Tools/SM_Tool_FishingRod.SM_Tool_FishingRod"));
+	if (RodFinder.Succeeded()) { ToolMesh_FishingRod = RodFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FlashFinder(TEXT("/Game/Art/Tools/SM_Tool_Flashlight.SM_Tool_Flashlight"));
+	if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
 
 	if (USkeletalMeshComponent* CharMesh = GetMesh())
 	{
@@ -64,6 +97,7 @@ void ACH_Prisoner::BeginPlay()
 
 	EnsureFallbackInputSetup();
 	ApplyDefaultInputMappingContext();
+	RefreshEquippedToolVisuals();
 }
 
 void ACH_Prisoner::Tick(float DeltaSeconds)
@@ -76,6 +110,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	UpdateLocomotionAnimation();
+	UpdateToolSwing(DeltaSeconds);
 }
 
 void ACH_Prisoner::UpdateLocomotionAnimation()
@@ -134,6 +169,34 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(ShoveAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleShove);
 		}
+		if (ToolSlot1Action)
+		{
+			EnhancedInput->BindAction(ToolSlot1Action, ETriggerEvent::Started, this, &ACH_Prisoner::HandleEquipSlot1);
+		}
+		if (ToolSlot2Action)
+		{
+			EnhancedInput->BindAction(ToolSlot2Action, ETriggerEvent::Started, this, &ACH_Prisoner::HandleEquipSlot2);
+		}
+		if (ToolSlot3Action)
+		{
+			EnhancedInput->BindAction(ToolSlot3Action, ETriggerEvent::Started, this, &ACH_Prisoner::HandleEquipSlot3);
+		}
+		if (ToolSlot4Action)
+		{
+			EnhancedInput->BindAction(ToolSlot4Action, ETriggerEvent::Started, this, &ACH_Prisoner::HandleEquipSlot4);
+		}
+		if (ToolHolsterAction)
+		{
+			EnhancedInput->BindAction(ToolHolsterAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleHolster);
+		}
+		if (FlashlightToggleAction)
+		{
+			EnhancedInput->BindAction(FlashlightToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleFlashlight);
+		}
+		if (PrimaryUseAction)
+		{
+			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandlePrimaryUse);
+		}
 	}
 }
 
@@ -169,6 +232,22 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Action->ValueType = EInputActionValueType::Boolean;
 		ShoveAction = Action;
 	}
+	auto EnsureBoolAction = [this](TObjectPtr<UInputAction>& Slot)
+	{
+		if (!Slot)
+		{
+			UInputAction* Action = NewObject<UInputAction>(this);
+			Action->ValueType = EInputActionValueType::Boolean;
+			Slot = Action;
+		}
+	};
+	EnsureBoolAction(ToolSlot1Action);
+	EnsureBoolAction(ToolSlot2Action);
+	EnsureBoolAction(ToolSlot3Action);
+	EnsureBoolAction(ToolSlot4Action);
+	EnsureBoolAction(ToolHolsterAction);
+	EnsureBoolAction(FlashlightToggleAction);
+	EnsureBoolAction(PrimaryUseAction);
 
 	if (!DefaultMappingContext)
 	{
@@ -207,6 +286,13 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(JumpAction, EKeys::SpaceBar);
 		Context->MapKey(InteractAction, EKeys::E);
 		Context->MapKey(ShoveAction, EKeys::F);
+		Context->MapKey(ToolSlot1Action, EKeys::One);
+		Context->MapKey(ToolSlot2Action, EKeys::Two);
+		Context->MapKey(ToolSlot3Action, EKeys::Three);
+		Context->MapKey(ToolSlot4Action, EKeys::Four);
+		Context->MapKey(ToolHolsterAction, EKeys::Zero);
+		Context->MapKey(FlashlightToggleAction, EKeys::T);
+		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
 
 		DefaultMappingContext = Context;
 	}
@@ -239,6 +325,8 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(ACH_Prisoner, CarriedActor);
+	DOREPLIFETIME(ACH_Prisoner, EquippedToolSlot);
+	DOREPLIFETIME(ACH_Prisoner, bFlashlightOn);
 }
 
 void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
@@ -269,6 +357,128 @@ void ACH_Prisoner::HandleInteract()
 void ACH_Prisoner::HandleShove()
 {
 	Server_MeleeShove();
+}
+
+void ACH_Prisoner::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }
+void ACH_Prisoner::HandleEquipSlot2() { Server_EquipToolSlot(EquippedToolSlot == 2 ? 0 : 2); }
+void ACH_Prisoner::HandleEquipSlot3() { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); }
+void ACH_Prisoner::HandleEquipSlot4() { Server_EquipToolSlot(EquippedToolSlot == 4 ? 0 : 4); }
+void ACH_Prisoner::HandleHolster()    { Server_EquipToolSlot(0); }
+void ACH_Prisoner::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
+
+void ACH_Prisoner::HandlePrimaryUse()
+{
+	if (EquippedToolSlot == 4)
+	{
+		Server_ToggleFlashlight();
+	}
+	else if (EquippedToolSlot > 0)
+	{
+		TriggerToolSwing();
+	}
+}
+
+void ACH_Prisoner::Server_EquipToolSlot_Implementation(int32 NewSlot)
+{
+	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 4);
+	if (EquippedToolSlot == 4)
+	{
+		bFlashlightOn = true;
+	}
+	else if (EquippedToolSlot == 0)
+	{
+		bFlashlightOn = false;
+	}
+	RefreshEquippedToolVisuals();
+}
+
+void ACH_Prisoner::Server_ToggleFlashlight_Implementation()
+{
+	bFlashlightOn = !bFlashlightOn;
+	if (bFlashlightOn && EquippedToolSlot == 0)
+	{
+		EquippedToolSlot = 4;
+	}
+	RefreshEquippedToolVisuals();
+}
+
+void ACH_Prisoner::OnRep_EquippedTool()
+{
+	RefreshEquippedToolVisuals();
+}
+
+void ACH_Prisoner::OnRep_FlashlightOn()
+{
+	RefreshEquippedToolVisuals();
+}
+
+void ACH_Prisoner::RefreshEquippedToolVisuals()
+{
+	if (EquippedToolMesh)
+	{
+		UStaticMesh* TargetMesh = nullptr;
+		switch (EquippedToolSlot)
+		{
+		case 1:
+			TargetMesh = ToolMesh_PickAxe;
+			BaseToolRelLoc = FVector(48.f, 24.f, -44.f);
+			BaseToolRelRot = FRotator(14.f, -12.f, -8.f);
+			EquippedToolMesh->SetRelativeScale3D(FVector(0.72f));
+			break;
+		case 2:
+			TargetMesh = ToolMesh_Hoe;
+			BaseToolRelLoc = FVector(52.f, 24.f, -54.f);
+			BaseToolRelRot = FRotator(16.f, -10.f, -6.f);
+			EquippedToolMesh->SetRelativeScale3D(FVector(0.65f));
+			break;
+		case 3:
+			TargetMesh = ToolMesh_FishingRod;
+			BaseToolRelLoc = FVector(50.f, 24.f, -48.f);
+			BaseToolRelRot = FRotator(-24.f, 0.f, -4.f);
+			EquippedToolMesh->SetRelativeScale3D(FVector(0.62f));
+			break;
+		case 4:
+			TargetMesh = ToolMesh_Flashlight;
+			BaseToolRelLoc = FVector(42.f, 20.f, -20.f);
+			BaseToolRelRot = FRotator(-84.f, 0.f, 0.f);
+			EquippedToolMesh->SetRelativeScale3D(FVector(0.85f));
+			break;
+		default:
+			TargetMesh = nullptr;
+			break;
+		}
+		EquippedToolMesh->SetStaticMesh(TargetMesh);
+		EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
+		EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);
+		EquippedToolMesh->SetRelativeRotation(BaseToolRelRot);
+	}
+	if (FlashlightBeam)
+	{
+		FlashlightBeam->SetVisibility(bFlashlightOn);
+	}
+}
+
+void ACH_Prisoner::TriggerToolSwing()
+{
+	ToolSwingTimer = 0.28f;
+}
+
+void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
+{
+	if (!EquippedToolMesh || ToolSwingTimer <= 0.f)
+	{
+		return;
+	}
+	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);
+	const float Alpha = 1.f - (ToolSwingTimer / 0.28f);
+	// Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
+	const float Swing = FMath::Sin(Alpha * PI);
+	FRotator SwingRot = BaseToolRelRot;
+	SwingRot.Pitch -= Swing * 58.f;
+	SwingRot.Yaw   -= Swing * 18.f;
+	FVector SwingLoc = BaseToolRelLoc + FVector(Swing * 14.f, -Swing * 6.f, -Swing * 8.f);
+	EquippedToolMesh->SetRelativeLocation(SwingLoc);
+	EquippedToolMesh->SetRelativeRotation(SwingRot);
 }
 
 void ACH_Prisoner::Server_TryInteract_Implementation()
