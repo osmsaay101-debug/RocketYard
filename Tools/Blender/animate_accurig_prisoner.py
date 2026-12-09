@@ -221,6 +221,113 @@ def build_run(arm_obj, rc):
     return 0, N
 
 
+def build_jump(arm_obj, rc):
+    """Energetic cartoon prison jump arc: crouch -> airborne tuck -> landing brace (0..24 @ 30fps)."""
+    arm_obj.animation_data_clear()
+    keyframes = [
+        # (frame, pelvis_dz, spine_p, l_th, l_kn, r_th, r_kn, arm_p, elb_b, arm_out)
+        (0,  -0.06,  14.0, -28.0, 48.0, -28.0, 48.0,  22.0, 28.0, 32.0),  # Anticipation crouch
+        (5,   0.04,   6.0, -18.0, 22.0,   8.0, 28.0, -58.0, 34.0, 22.0),  # Explosive takeoff
+        (12,  0.07,   4.0, -34.0, 56.0, -20.0, 52.0, -68.0, 44.0, 18.0),  # Mid-air cartoon tuck
+        (19, -0.02,  10.0, -22.0, 34.0, -22.0, 34.0, -24.0, 26.0, 28.0),  # Landing descent
+        (24, -0.05,  12.0, -24.0, 42.0, -24.0, 42.0,  10.0, 20.0, 34.0),  # Landing absorb
+    ]
+    for f, dz, sp, lth, lkn, rth, rkn, ap, eb, aout in keyframes:
+        pose = {
+            "pelvis":     (sp * 0.5, 0.0, 0.0),
+            "spine_01":   (sp * 0.5, 0.0, 0.0),
+            "spine_03":   (sp * 0.4, 0.0, 0.0),
+            "head":       (-sp * 0.4, 0.0, 0.0),
+            "upperarm_l": (ap,       aout, 0.0),
+            "lowerarm_l": (ap - eb,  aout - 4.0, 0.0),
+            "hand_l":     (ap - eb,  aout - 6.0, 0.0),
+            "upperarm_r": (ap,      -aout, 0.0),
+            "lowerarm_r": (ap - eb, -(aout - 4.0), 0.0),
+            "hand_r":     (ap - eb, -(aout - 6.0), 0.0),
+            "thigh_l":    (lth,        0.0, 0.0),
+            "calf_l":     (lth + lkn,  0.0, 0.0),
+            "foot_l":     (14.0,       0.0, 0.0),
+            "thigh_r":    (rth,        0.0, 0.0),
+            "calf_r":     (rth + rkn,  0.0, 0.0),
+            "foot_r":     (14.0,       0.0, 0.0),
+        }
+        apply_pose(arm_obj, rc, dz, pose)
+        key_used_bones(arm_obj, f)
+    return 0, 24
+
+
+def build_carry(arm_obj, rc):
+    """Heavy loot carry loop: arms outstretched forward cradling load, torso leaning back (0..28 @ 30fps)."""
+    arm_obj.animation_data_clear()
+    N = 28
+    for f in range(0, N + 1, 2):
+        phase = (f / float(N)) * 2.0 * math.pi
+        s = math.sin(phase)
+        c = math.cos(phase)
+        bounce = abs(math.cos(phase)) * 0.018 - 0.012
+
+        l_thigh = -s * 20.0
+        r_thigh =  s * 20.0
+        l_knee  =  max(0.0, -c) * 26.0 + 10.0
+        r_knee  =  max(0.0,  c) * 26.0 + 10.0
+
+        pose = {
+            "pelvis":     (-4.0,  s * 3.5, -s * 4.0),
+            "spine_01":   (-5.0, -s * 2.0,  s * 2.5),
+            "spine_03":   (-4.0, -s * 1.5,  s * 2.5),
+            "head":       ( 6.0,  s * 1.0, -s * 2.0),
+            # Both arms forward cradling heavy crate/rocket part!
+            "upperarm_l": (-52.0 + c * 3.0,  26.0, -14.0),
+            "lowerarm_l": (-82.0 + c * 3.0,  16.0, -24.0),
+            "hand_l":     (-82.0,            14.0, -24.0),
+            "upperarm_r": (-52.0 + c * 3.0, -26.0,  14.0),
+            "lowerarm_r": (-82.0 + c * 3.0, -16.0,  24.0),
+            "hand_r":     (-82.0,           -14.0,  24.0),
+            "thigh_l":    (l_thigh,          0.0, 0.0),
+            "calf_l":     (l_thigh + l_knee, 0.0, 0.0),
+            "foot_l":     (s * 8.0,          0.0, 0.0),
+            "thigh_r":    (r_thigh,          0.0, 0.0),
+            "calf_r":     (r_thigh + r_knee, 0.0, 0.0),
+            "foot_r":     (-s * 8.0,         0.0, 0.0),
+        }
+        apply_pose(arm_obj, rc, bounce, pose)
+        key_used_bones(arm_obj, f)
+    return 0, N
+
+
+def build_shove(arm_obj, rc):
+    """Punchy two-handed melee shove: fast wind-up -> explosive push -> settle (0..18 @ 30fps)."""
+    arm_obj.animation_data_clear()
+    keyframes = [
+        # (frame, dz, spine_p, arm_p, elb_b, arm_out, leg_stagger)
+        (0,   0.00,   2.0,   4.0, 14.0, 34.0,  0.0),   # Start
+        (4,  -0.02,  -8.0,  28.0, 68.0, 28.0,  8.0),   # Wind-up anticipation (elbows pulled back)
+        (8,   0.01,  16.0, -82.0, 12.0, 22.0, -16.0),  # Explosive two-handed SHOVE!
+        (11,  0.01,  14.0, -76.0, 16.0, 24.0, -14.0),  # Overshoot hold
+        (18,  0.00,   2.0,   4.0, 14.0, 34.0,  0.0),   # Settle back to neutral
+    ]
+    for f, dz, sp, ap, eb, aout, stg in keyframes:
+        pose = {
+            "pelvis":     (sp * 0.4, 0.0, 0.0),
+            "spine_01":   (sp * 0.6, 0.0, 0.0),
+            "spine_03":   (sp * 0.5, 0.0, 0.0),
+            "head":       (-sp * 0.4, 0.0, 0.0),
+            "upperarm_l": (ap,       aout,  0.0),
+            "lowerarm_l": (ap - eb,  aout - 6.0, 0.0),
+            "hand_l":     (ap - eb,  aout - 8.0, 0.0),
+            "upperarm_r": (ap,      -aout,  0.0),
+            "lowerarm_r": (ap - eb, -(aout - 6.0), 0.0),
+            "hand_r":     (ap - eb, -(aout - 8.0), 0.0),
+            "thigh_l":    (stg,         0.0, 0.0),
+            "calf_l":     (stg + 14.0,  0.0, 0.0),
+            "thigh_r":    (-stg * 0.8,  0.0, 0.0),
+            "calf_r":     (-stg * 0.8 + 12.0, 0.0, 0.0),
+        }
+        apply_pose(arm_obj, rc, dz, pose)
+        key_used_bones(arm_obj, f)
+    return 0, 18
+
+
 def export_anim_fbx(arm_obj, out_path, f_start, f_end):
     scene = bpy.context.scene
     scene.frame_start = f_start
@@ -256,15 +363,22 @@ def run():
     arm.animation_data_clear()
     rc = build_rest_cache(arm)
 
-    for suffix, fn in (("Idle", build_idle), ("Walk", build_walk), ("Run", build_run)):
+    for suffix, fn in (
+        ("Idle", build_idle),
+        ("Walk", build_walk),
+        ("Run",  build_run),
+        ("Jump", build_jump),
+        ("Carry", build_carry),
+        ("Shove", build_shove),
+    ):
         f0, f1 = fn(arm, rc)
         out_fbx = os.path.join(OUT_DIR, f"Anim_Prisoner_AccuRIG_{suffix}.fbx")
         export_anim_fbx(arm, out_fbx, f0, f1)
         print(f"[CUSTOM_ANIM_OK] {suffix} ({f0}..{f1}) -> {out_fbx}")
 
-    # Render SIDE-PROFILE Run check (so knees & elbows bend direction is 100% obvious!)
-    build_run(arm, rc)
-    scene.frame_set(4)
+    # Render SIDE-PROFILE Shove peak (frame 8) so we visually verify clean shove pose!
+    build_shove(arm, rc)
+    scene.frame_set(8)
     bpy.context.view_layer.update()
 
     cam_d = bpy.data.cameras.new("Cam")

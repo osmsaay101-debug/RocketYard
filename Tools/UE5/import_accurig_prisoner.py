@@ -49,9 +49,9 @@ def run():
     if skeleton:
         unreal.EditorAssetLibrary.save_asset(skeleton.get_path_name(), only_if_is_dirty=False)
 
-    # 2) Import Idle, Walk & Run Animations onto SK_Prisoner_AccuRIG_Skeleton
+    # 2) Import Idle, Walk, Run, Jump, Carry & Shove Animations onto SK_Prisoner_AccuRIG_Skeleton
     imported = []
-    for suffix in ("Idle", "Walk", "Run"):
+    for suffix in ("Idle", "Walk", "Run", "Jump", "Carry", "Shove"):
         anim_name = f"Anim_Prisoner_AccuRIG_{suffix}"
         anim_fbx = os.path.join(ACC_DIR, f"{anim_name}.fbx")
         if not os.path.exists(anim_fbx):
