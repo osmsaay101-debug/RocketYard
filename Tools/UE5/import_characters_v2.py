@@ -108,12 +108,22 @@ def import_skeletal_and_anims(asset_tools, sk_name, anim_prefix, mat):
     if not sk:
         raise RuntimeError(f"Failed to import SkeletalMesh {sk_name}")
 
-    # Assign our clean PBR material to slot 0
+    # Assign our clean PBR material properly by rebuilding the FSkeletalMaterial array!
     if mat:
-        mats = sk.get_editor_property("materials")
-        if mats and len(mats) > 0:
-            mats[0].material_interface = mat
-            sk.set_editor_property("materials", mats)
+        old_mats = list(sk.get_editor_property("materials") or [])
+        new_mats = []
+        if old_mats:
+            for om in old_mats:
+                sm_slot = unreal.SkeletalMaterial()
+                sm_slot.set_editor_property("material_interface", mat)
+                sm_slot.set_editor_property("material_slot_name", om.get_editor_property("material_slot_name"))
+                new_mats.append(sm_slot)
+        else:
+            sm_slot = unreal.SkeletalMaterial()
+            sm_slot.set_editor_property("material_interface", mat)
+            new_mats.append(sm_slot)
+        sk.set_editor_property("materials", new_mats)
+        sk.modify()
     unreal.EditorAssetLibrary.save_asset(sk.get_path_name(), only_if_is_dirty=False)
 
     skeleton = sk.get_editor_property("skeleton")
