@@ -104,33 +104,41 @@ def build_armature(base_name, h, w_x, is_chubby):
     bpy.context.view_layer.objects.active = arm_obj
     bpy.ops.object.mode_set(mode="EDIT")
 
-    # Proportional bone layout for Slim Prisoner vs Chubby Guard
+    # Proportional bone layout for Slim Prisoner vs Chubby Guard (pelvis strictly BELOW belt!)
     if is_chubby:
-        pelvis_z = h * 0.28
-        spine_z = h * 0.36
+        pelvis_z = h * 0.20
+        spine_z = h * 0.34
         neck_z = h * 0.62
         head_top = h * 0.96
-        sh_z = h * 0.56
-        el_z = h * 0.42
-        wr_z = h * 0.28
-        sh_x = w_x * 0.28
+        sh_z = h * 0.54
+        el_z = h * 0.40
+        wr_z = h * 0.25
+        torso_half_x = w_x * 0.29
+        sh_x = w_x * 0.30
         el_x = w_x * 0.40
-        wr_x = w_x * 0.48
-        leg_x = w_x * 0.14
-        knee_z = h * 0.15
+        wr_x = w_x * 0.47
+        leg_x = w_x * 0.13
+        knee_z = h * 0.11
     else:
-        pelvis_z = h * 0.38
-        spine_z = h * 0.46
+        pelvis_z = h * 0.33
+        spine_z = h * 0.45
         neck_z = h * 0.66
         head_top = h * 0.96
-        sh_z = h * 0.61
-        el_z = h * 0.47
-        wr_z = h * 0.34
-        sh_x = w_x * 0.20
+        sh_z = h * 0.59
+        el_z = h * 0.44
+        wr_z = h * 0.29
+        torso_half_x = w_x * 0.18
+        sh_x = w_x * 0.19
         el_x = w_x * 0.34
         wr_x = w_x * 0.46
-        leg_x = w_x * 0.10
-        knee_z = h * 0.20
+        leg_x = w_x * 0.095
+        knee_z = h * 0.18
+
+    layout = {
+        "h": h, "w_x": w_x, "pelvis_z": pelvis_z, "spine_z": spine_z, "neck_z": neck_z,
+        "sh_z": sh_z, "el_z": el_z, "wr_z": wr_z, "torso_half_x": torso_half_x,
+        "sh_x": sh_x, "el_x": el_x, "wr_x": wr_x, "leg_x": leg_x, "knee_z": knee_z,
+    }
 
     bone_specs = [
         ("Root", None, (0.0, 0.0, 0.0), (0.0, 0.0, h * 0.08), False),
@@ -163,25 +171,18 @@ def build_armature(base_name, h, w_x, is_chubby):
             bone_segments[bname] = (Vector(head), Vector(tail))
 
     bpy.ops.object.mode_set(mode="OBJECT")
-    return arm_obj, bone_segments, pelvis_z
+    return arm_obj, bone_segments, layout
 
 
-def skin_mesh(mesh_obj, arm_obj, bone_segments, pelvis_z):
-    bpy.ops.object.select_all(action="DESELECT")
-    mesh_obj.select_set(True)
-    arm_obj.select_set(True)
-    bpy.context.view_layer.objects.active = arm_obj
+def smoothstep(edge0, edge1, x):
+    if abs(edge1 - edge0) < 1e-6:
+        return 1.0 if x >= edge1 else 0.0
+    t = max(0.0, min(1.0, (x - edge0) / (edge1 - edge0)))
+    return t * t * (3.0 - 2.0 * t)
 
-    try:
-        bpy.ops.object.parent_set(type="ARMATURE_AUTO")
-        total_v = len(mesh_obj.data.vertices)
-        unweighted = sum(1 for v in mesh_obj.data.vertices if len(v.groups) == 0)
-        if total_v > 0 and (unweighted / float(total_v)) <= 0.05:
-            return "ARMATURE_AUTO"
-    except Exception:
-        pass
 
-    # Clean distance-weighted fallback
+def skin_mesh(mesh_obj, arm_obj, bone_segments, layout):
+    """Strict anatomical region skinning: ZERO cross-limb contamination (hands stay 100% rigid!)."""
     bpy.ops.object.select_all(action="DESELECT")
     mesh_obj.select_set(True)
     bpy.context.view_layer.objects.active = mesh_obj
@@ -198,34 +199,86 @@ def skin_mesh(mesh_obj, arm_obj, bone_segments, pelvis_z):
 
     vgroups = {bname: mesh_obj.vertex_groups.new(name=bname) for bname in bone_segments}
     mw = mesh_obj.matrix_world
-    seg_items = list(bone_segments.items())
+
+    pelvis_z = layout["pelvis_z"]
+    spine_z = layout["spine_z"]
+    neck_z = layout["neck_z"]
+    sh_z = layout["sh_z"]
+    el_z = layout["el_z"]
+    torso_half_x = layout["torso_half_x"]
+    sh_x = layout["sh_x"]
+    el_x = layout["el_x"]
+    knee_z = layout["knee_z"]
+    h = layout["h"]
 
     for idx, v in enumerate(mesh_obj.data.vertices):
         p = mw @ v.co
-        scored = []
-        for bname, (a, b) in seg_items:
-            d = point_to_segment_dist(p, a, b)
-            if bname.endswith("_L") and p.x > 0.03:
-                d += 1.5
-            elif bname.endswith("_R") and p.x < -0.03:
-                d += 1.5
-            if bname.startswith(("Thigh", "Calf")) and p.z > pelvis_z + 0.14:
-                d += 0.9
-            if bname.startswith(("UpperArm", "LowerArm")) and p.z < pelvis_z - 0.08:
-                d += 0.9
-            scored.append((d, bname))
-        scored.sort(key=lambda item: item[0])
-        d0, b0 = scored[0]
-        d1, b1 = scored[1]
-        if d0 < 1e-5:
-            vgroups[b0].add([idx], 1.0, "REPLACE")
-        else:
-            w0 = 1.0 / (d0 * d0 + 1e-5)
-            w1 = 1.0 / (d1 * d1 + 1e-5)
-            tot = w0 + w1
-            vgroups[b0].add([idx], w0 / tot, "REPLACE")
-            vgroups[b1].add([idx], w1 / tot, "REPLACE")
-    return "DISTANCE_FALLBACK"
+        ax = abs(p.x)
+        side = "L" if p.x < 0.0 else "R"
+
+        # 1) HEAD REGION (strictly above neck)
+        if p.z >= neck_z - 0.02:
+            w_head = smoothstep(neck_z - 0.02, neck_z + 0.06, p.z)
+            if w_head > 0.001:
+                vgroups["Head"].add([idx], w_head, "REPLACE")
+            if 1.0 - w_head > 0.001:
+                vgroups["Spine"].add([idx], 1.0 - w_head, "REPLACE")
+            continue
+
+        # 2) ARM & HAND REGION (outside torso width -> NEVER touches legs or pelvis!)
+        # Armpit slopes slightly outward from shoulder down to hand
+        arm_boundary_x = torso_half_x * (0.92 if p.z > el_z else 1.02)
+        if ax > arm_boundary_x and p.z > h * 0.16:
+            ua = f"UpperArm_{side}"
+            la = f"LowerArm_{side}"
+            # Smooth shoulder blend only right next to torso
+            sh_blend = smoothstep(arm_boundary_x, arm_boundary_x + 0.06, ax)
+            # Blend UpperArm -> LowerArm around elbow (outermost forearm + hand = 100% LowerArm!)
+            dist_along = (ax - sh_x) / max(el_x - sh_x, 0.05)
+            w_lower = smoothstep(0.72, 1.15, dist_along)
+            w_upper = (1.0 - w_lower) * sh_blend
+            w_spine = (1.0 - sh_blend)
+            w_la_final = w_lower * sh_blend
+            tot = w_spine + w_upper + w_la_final
+            if tot < 1e-6:
+                vgroups[la].add([idx], 1.0, "REPLACE")
+            else:
+                if w_spine > 0.001:
+                    vgroups["Spine"].add([idx], w_spine / tot, "REPLACE")
+                if w_upper > 0.001:
+                    vgroups[ua].add([idx], w_upper / tot, "REPLACE")
+                if w_la_final > 0.001:
+                    vgroups[la].add([idx], w_la_final / tot, "REPLACE")
+            continue
+
+        # 3) LEG REGION (strictly below belt/pelvis & inside torso width -> NEVER touches belt or arms!)
+        if p.z < pelvis_z:
+            th = f"Thigh_{side}"
+            cf = f"Calf_{side}"
+            w_hip_leg = smoothstep(pelvis_z, pelvis_z - 0.05, p.z)
+            w_calf = smoothstep(knee_z + 0.035, knee_z - 0.035, p.z)
+            w_pelvis = 1.0 - w_hip_leg
+            w_thigh = w_hip_leg * (1.0 - w_calf)
+            w_calf_final = w_hip_leg * w_calf
+            if ax < 0.025 and p.z > pelvis_z - 0.06:
+                vgroups["Pelvis"].add([idx], 1.0, "REPLACE")
+            else:
+                if w_pelvis > 0.001:
+                    vgroups["Pelvis"].add([idx], w_pelvis, "REPLACE")
+                if w_thigh > 0.001:
+                    vgroups[th].add([idx], w_thigh, "REPLACE")
+                if w_calf_final > 0.001:
+                    vgroups[cf].add([idx], w_calf_final, "REPLACE")
+            continue
+
+        # 4) TORSO REGION (Pelvis <-> Spine only)
+        w_spine = smoothstep(pelvis_z, spine_z + 0.08, p.z)
+        if w_spine > 0.001:
+            vgroups["Spine"].add([idx], w_spine, "REPLACE")
+        if 1.0 - w_spine > 0.001:
+            vgroups["Pelvis"].add([idx], 1.0 - w_spine, "REPLACE")
+
+    return "ANATOMICAL_STRICT"
 
 
 def reset_pose(arm_obj):
@@ -336,60 +389,62 @@ def build_walk_action(arm_obj, is_chubby):
 
 def build_run_action(arm_obj, is_chubby):
     arm_obj.animation_data_clear()
-    waddle = 8.0 if is_chubby else 5.0
+    waddle = 7.5 if is_chubby else 5.0
+    leg_f = 28.0 if is_chubby else 38.0
+    leg_b = 24.0 if is_chubby else 34.0
     for f in (0, 5, 10, 15, 20):
         reset_pose(arm_obj)
         pb = arm_obj.pose.bones
         if f in (0, 20):
             pb["Pelvis"].location = (0.0, -0.015, 0.0)
             pb["Pelvis"].rotation_euler = deg_xyz(0.0, 0.0, -waddle)
-            pb["Spine"].rotation_euler = deg_xyz(14.0, 8.0, 3.0)
-            pb["Head"].rotation_euler = deg_xyz(-10.0, 0.0, 0.0)
-            pb["Thigh_L"].rotation_euler = deg_xyz(-44.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(24.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(38.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(42.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(42.0, 0.0, -10.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(-42.0, 0.0, 10.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-45.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-55.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(10.0, 7.0, 3.0)
+            pb["Head"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
+            pb["Thigh_L"].rotation_euler = deg_xyz(-leg_f, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(18.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(leg_b, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(32.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(34.0, 0.0, -8.0)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(-34.0, 0.0, 8.0)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-36.0, 0.0, 0.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-44.0, 0.0, 0.0)
         elif f == 5:
-            pb["Pelvis"].location = (0.0, 0.055, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(16.0, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(-12.0, 0.0, 0.0)
-            pb["Thigh_L"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(10.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(52.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -10.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 10.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-48.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-48.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.045, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(12.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(-9.0, 0.0, 0.0)
+            pb["Thigh_L"].rotation_euler = deg_xyz(-6.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(8.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(38.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -8.0)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 8.0)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
         elif f == 10:
             pb["Pelvis"].location = (0.0, -0.015, 0.0)
             pb["Pelvis"].rotation_euler = deg_xyz(0.0, 0.0, waddle)
-            pb["Spine"].rotation_euler = deg_xyz(14.0, -8.0, -3.0)
-            pb["Head"].rotation_euler = deg_xyz(-10.0, 0.0, 0.0)
-            pb["Thigh_L"].rotation_euler = deg_xyz(38.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(42.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(-44.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(24.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(-42.0, 0.0, -10.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(42.0, 0.0, 10.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-55.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-45.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(10.0, -7.0, -3.0)
+            pb["Head"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
+            pb["Thigh_L"].rotation_euler = deg_xyz(leg_b, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(32.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(-leg_f, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(18.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(-34.0, 0.0, -8.0)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(34.0, 0.0, 8.0)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-44.0, 0.0, 0.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-36.0, 0.0, 0.0)
         elif f == 15:
-            pb["Pelvis"].location = (0.0, 0.055, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(16.0, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(-12.0, 0.0, 0.0)
-            pb["Thigh_L"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(52.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(10.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -10.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 10.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-48.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-48.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.045, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(12.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(-9.0, 0.0, 0.0)
+            pb["Thigh_L"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(38.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(-6.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(8.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -8.0)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 8.0)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
         key_all_bones(arm_obj, f)
     return 20
 
@@ -473,8 +528,8 @@ def process_character(cfg):
     w_x = max(xs2) - min(xs2)
     h = max(zs2) - min(zs2)
 
-    arm_obj, bone_segments, pelvis_z = build_armature(cfg["name"], h, w_x, cfg["is_chubby"])
-    skin_mode = skin_mesh(obj, arm_obj, bone_segments, pelvis_z)
+    arm_obj, bone_segments, layout = build_armature(cfg["name"], h, w_x, cfg["is_chubby"])
+    skin_mode = skin_mesh(obj, arm_obj, bone_segments, layout)
 
     # Export Bind-Pose SkeletalMesh FBX
     sk_fbx = os.path.join(RIGGED_DIR, f"{cfg['name']}.fbx")
@@ -496,24 +551,28 @@ def process_character(cfg):
     print(f"[CHAR_V2_OK] {cfg['name']}: {cur_tris}->{final_tris} tris, H={h:.2f}m, skin={skin_mode}, tex={list(tex_map.keys())}")
 
 
-def render_preview():
+def render_walk_check():
     reset_scene()
     for cfg, xoff in zip(CHARACTERS, (-0.85, 0.85)):
         bpy.ops.import_scene.fbx(filepath=os.path.join(RIGGED_DIR, f"{cfg['name']}.fbx"))
-        meshes = [o for o in bpy.context.selected_objects if o.type == "MESH"]
-        for o in bpy.context.selected_objects:
-            if o.parent is None:
-                o.location.x = xoff
+        sel = list(bpy.context.selected_objects)
+        arm = next((o for o in sel if o.type == "ARMATURE"), None)
+        mesh = next((o for o in sel if o.type == "MESH"), None)
+        if arm:
+            arm.location.x = xoff
+            # Pose mid-stride Run frame 0 to verify ZERO hand stretching!
+            build_run_action(arm, cfg["is_chubby"])
+            bpy.context.scene.frame_set(0)
         bc_path = os.path.join(TEX_DIR, f"T_{cfg['name']}_BaseColor.png")
-        if meshes and os.path.exists(bc_path):
+        if mesh and os.path.exists(bc_path):
             mat = bpy.data.materials.new(f"M_{cfg['name']}")
             mat.use_nodes = True
             bsdf = mat.node_tree.nodes.get("Principled BSDF")
             tex = mat.node_tree.nodes.new("ShaderNodeTexImage")
             tex.image = bpy.data.images.load(bc_path)
             mat.node_tree.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
-            meshes[0].data.materials.clear()
-            meshes[0].data.materials.append(mat)
+            mesh.data.materials.clear()
+            mesh.data.materials.append(mat)
 
     cam_d = bpy.data.cameras.new("Cam")
     cam_d.type = "ORTHO"
@@ -530,10 +589,10 @@ def render_preview():
     bpy.context.scene.render.resolution_y = 720
     bpy.context.scene.render.filepath = PREVIEW_PATH
     bpy.ops.render.render(write_still=True)
-    print(f"[CHAR_PREVIEW_OK] {PREVIEW_PATH}")
+    print(f"[CHAR_RUN_CHECK_OK] {PREVIEW_PATH}")
 
 
 if __name__ == "__main__":
     for cfg in CHARACTERS:
         process_character(cfg)
-    render_preview()
+    render_walk_check()
