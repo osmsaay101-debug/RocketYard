@@ -8,6 +8,7 @@
 #include "Components/SphereComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
@@ -138,7 +139,7 @@ AChoppableTree::AChoppableTree()
 	// Solid trunk capsule — ONLY trunk blocks player & catches axe swings (zero canopy invisible walls!)
 	TrunkCollider = CreateDefaultSubobject<UCapsuleComponent>(TEXT("TrunkCollider"));
 	TrunkCollider->SetupAttachment(RootPivot);
-	TrunkCollider->InitCapsuleSize(54.f, 220.f);
+	TrunkCollider->InitCapsuleSize(34.f, 220.f);
 	TrunkCollider->SetRelativeLocation(FVector(0.f, 0.f, 210.f));
 	TrunkCollider->SetCollisionProfileName(TEXT("BlockAll"));
 	TrunkCollider->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -191,17 +192,26 @@ AChoppableTree::AChoppableTree()
 	WeakSpotMarker->SetCastShadow(false);
 	WeakSpotMarker->SetVisibility(false);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	if (SphereFinder.Succeeded())
+	WeakSpotInner = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeakSpotInner"));
+	WeakSpotInner->SetupAttachment(WeakSpotMarker);
+	WeakSpotInner->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	WeakSpotInner->SetCastShadow(false);
+	WeakSpotInner->SetRelativeLocation(FVector(0.f, 0.f, 0.65f));
+	WeakSpotInner->SetRelativeScale3D(FVector(0.52f, 0.52f, 1.05f));
+	WeakSpotInner->SetVisibility(false);
+
+	if (StumpCylFinder.Succeeded())
 	{
-		WeakSpotMarker->SetStaticMesh(SphereFinder.Object);
-		WeakSpotMarker->SetRelativeScale3D(FVector(0.28f, 0.28f, 0.28f));
+		WeakSpotMarker->SetStaticMesh(StumpCylFinder.Object);
+		WeakSpotMarker->SetRelativeScale3D(FVector(0.24f, 0.24f, 0.03f));
+		WeakSpotInner->SetStaticMesh(StumpCylFinder.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GlowMatFinder(TEXT("/Game/Art/MapOverhaul/VFX/M_VFX_RocketFlameInner.M_VFX_RocketFlameInner"));
-	if (GlowMatFinder.Succeeded())
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicShapeMatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	if (BasicShapeMatFinder.Succeeded())
 	{
-		WeakSpotMarker->SetMaterial(0, GlowMatFinder.Object);
+		WeakSpotMarker->SetMaterial(0, BasicShapeMatFinder.Object);
+		WeakSpotInner->SetMaterial(0, BasicShapeMatFinder.Object);
 	}
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> ChopSfx(TEXT("/Game/Audio/Environment/SFX_Wood_Chop.SFX_Wood_Chop"));
@@ -231,22 +241,66 @@ void AChoppableTree::BeginPlay()
 	SavedInitialScale = TreeMesh ? TreeMesh->GetRelativeScale3D() : FVector::OneVector;
 	SavedInitialRot = TreeMesh ? TreeMesh->GetRelativeRotation() : FRotator::ZeroRotator;
 
+	// Compute tight trunk radius matching this tree's scale so target sits flush ON the bark!
+	const float ScaleXY = 0.5f * (SavedInitialScale.X + SavedInitialScale.Y);
+	TrunkSurfaceRadius = FMath::Clamp(27.f * ScaleXY, 18.f, 40.f);
+	if (TrunkCollider)
+	{
+		TrunkCollider->SetCapsuleRadius(TrunkSurfaceRadius + 4.f, true);
+	}
+
+	// Matte Hurda-Pop bullseye colors (Mustard Yellow outer + Faded Red inner, zero blinding bloom!)
+	if (WeakSpotMarker)
+	{
+		if (UMaterialInstanceDynamic* OuterMID = WeakSpotMarker->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			OuterMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.89f, 0.70f, 0.14f, 1.f));
+		}
+	}
+	if (WeakSpotInner)
+	{
+		if (UMaterialInstanceDynamic* InnerMID = WeakSpotInner->CreateAndSetMaterialInstanceDynamic(0))
+		{
+			InnerMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.78f, 0.18f, 0.14f, 1.f));
+		}
+	}
+
 	if (HasAuthority())
 	{
 		RandomizeWeakSpot();
 	}
+	ApplyWeakSpotTransform();
+}
+
+void AChoppableTree::ApplyWeakSpotTransform()
+{
 	if (WeakSpotMarker)
 	{
 		WeakSpotMarker->SetRelativeLocation(WeakSpotRelLoc);
+		WeakSpotMarker->SetRelativeRotation(WeakSpotRelRot);
 	}
 }
 
-void AChoppableTree::RandomizeWeakSpot()
+void AChoppableTree::RandomizeWeakSpot(const FVector& PreferredWorldDir)
 {
-	const float Angle = FMath::FRandRange(0.f, 2.f * PI);
-	const float Height = FMath::FRandRange(95.f, 155.f);
-	const float Radius = 56.f;
-	WeakSpotRelLoc = FVector(FMath::Cos(Angle) * Radius, FMath::Sin(Angle) * Radius, Height);
+	float BaseAngle = FMath::FRandRange(0.f, 2.f * PI);
+	if (!PreferredWorldDir.IsNearlyZero())
+	{
+		const FVector LocalDir = GetActorTransform().InverseTransformVectorNoScale(PreferredWorldDir).GetSafeNormal2D();
+		if (!LocalDir.IsNearlyZero())
+		{
+			// Place on the chopper's side of the trunk (+/- 65 deg) so it stays reachable & fun to aim at
+			BaseAngle = FMath::Atan2(LocalDir.Y, LocalDir.X) + FMath::FRandRange(-1.12f, 1.12f);
+		}
+	}
+
+	const float Height = FMath::FRandRange(92.f, 152.f);
+	const float R = TrunkSurfaceRadius + 1.0f;
+	const FVector OutNormal(FMath::Cos(BaseAngle), FMath::Sin(BaseAngle), 0.f);
+
+	WeakSpotRelLoc = FVector(OutNormal.X * R, OutNormal.Y * R, Height);
+	// Orient cylinder's +Z axis outward along trunk normal so bullseye lies flat on the bark
+	WeakSpotRelRot = FRotationMatrix::MakeFromZ(OutNormal).Rotator();
 }
 
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
@@ -278,8 +332,9 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 	}
 
-	RandomizeWeakSpot();
-	Multicast_OnTreeHit(ImpactPoint, bIsCritical, WeakSpotRelLoc);
+	const FVector ToChopper = Chopper->GetActorLocation() - GetActorLocation();
+	RandomizeWeakSpot(ToChopper);
+	Multicast_OnTreeHit(ImpactPoint, bIsCritical, WeakSpotRelLoc, WeakSpotRelRot);
 
 	if (CurrentHealth <= 0)
 	{
@@ -294,14 +349,19 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	}
 }
 
-void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc)
+void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot)
 {
 	HitWobbleTimer = 0.28f;
 	WeakSpotRelLoc = NewWeakSpotRelLoc;
+	WeakSpotRelRot = NewWeakSpotRelRot;
+	ApplyWeakSpotTransform();
 	if (WeakSpotMarker)
 	{
-		WeakSpotMarker->SetRelativeLocation(WeakSpotRelLoc);
 		WeakSpotMarker->SetVisibility(true);
+	}
+	if (WeakSpotInner)
+	{
+		WeakSpotInner->SetVisibility(true);
 	}
 	if (ChopHitSound)
 	{
@@ -319,6 +379,10 @@ void AChoppableTree::Multicast_StartTreeFall_Implementation(const FVector& FallD
 	if (WeakSpotMarker)
 	{
 		WeakSpotMarker->SetVisibility(false);
+	}
+	if (WeakSpotInner)
+	{
+		WeakSpotInner->SetVisibility(false);
 	}
 	if (TrunkCollider)
 	{
@@ -360,6 +424,10 @@ void AChoppableTree::Multicast_RespawnTree_Implementation()
 	if (WeakSpotMarker)
 	{
 		WeakSpotMarker->SetVisibility(false);
+	}
+	if (WeakSpotInner)
+	{
+		WeakSpotInner->SetVisibility(false);
 	}
 }
 

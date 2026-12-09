@@ -72,9 +72,12 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UCapsuleComponent> TrunkCollider;
 
-	/** Glowing yellow weak-spot ring on trunk — hitting near it deals 2x CRITICAL damage! */
+	/** Painted Hurda-Pop bullseye target flush on the trunk bark — hitting near it deals 2x CRITICAL damage! */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UStaticMeshComponent> WeakSpotMarker;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	TObjectPtr<UStaticMeshComponent> WeakSpotInner;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 MaxHealth = 12;
@@ -101,7 +104,7 @@ public:
 	void ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir);
 
 	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_OnTreeHit(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc);
+	void Multicast_OnTreeHit(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_StartTreeFall(const FVector& FallDirection);
@@ -110,7 +113,8 @@ public:
 	void Multicast_RespawnTree();
 
 private:
-	void RandomizeWeakSpot();
+	void RandomizeWeakSpot(const FVector& PreferredWorldDir = FVector::ZeroVector);
+	void ApplyWeakSpotTransform();
 	void SpawnFallenLogs();
 	void CheckFallingTreeKnockback();
 
@@ -121,9 +125,11 @@ private:
 	float RespawnTimer = 0.f;
 	float HitWobbleTimer = 0.f;
 	float RegrowScaleAlpha = 1.f;
+	float TrunkSurfaceRadius = 30.f;
 
 	FVector SavedInitialScale = FVector::OneVector;
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
 	FVector FallDirWorld = FVector(1.f, 0.f, 0.f);
-	FVector WeakSpotRelLoc = FVector(52.f, 0.f, 115.f);
+	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
+	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
 };
