@@ -3,6 +3,7 @@
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
 #include "Camera/CameraComponent.h"
+#include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -30,6 +31,21 @@ ACH_Prisoner::ACH_Prisoner()
 	FirstPersonCamera->SetupAttachment(GetCapsuleComponent());
 	FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
 	FirstPersonCamera->bUsePawnControlRotation = true;
+	FirstPersonCamera->SetAutoActivate(false);
+
+	ThirdPersonBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("ThirdPersonBoom"));
+	ThirdPersonBoom->SetupAttachment(GetCapsuleComponent());
+	ThirdPersonBoom->SetRelativeLocation(FVector(0.f, 0.f, 48.f));
+	ThirdPersonBoom->TargetArmLength = 320.f;
+	ThirdPersonBoom->SocketOffset = FVector(0.f, 48.f, 32.f);
+	ThirdPersonBoom->bUsePawnControlRotation = true;
+	ThirdPersonBoom->bDoCollisionTest = true;
+	ThirdPersonBoom->ProbeSize = 14.f;
+
+	ThirdPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("ThirdPersonCamera"));
+	ThirdPersonCamera->SetupAttachment(ThirdPersonBoom, USpringArmComponent::SocketName);
+	ThirdPersonCamera->bUsePawnControlRotation = false;
+	ThirdPersonCamera->SetAutoActivate(true);
 
 	StashComponent = CreateDefaultSubobject<UCOMP_PrisonerStash>(TEXT("StashComponent"));
 
@@ -97,6 +113,7 @@ void ACH_Prisoner::BeginPlay()
 
 	EnsureFallbackInputSetup();
 	ApplyDefaultInputMappingContext();
+	ApplyCameraPerspective();
 	RefreshEquippedToolVisuals();
 }
 
@@ -197,6 +214,10 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandlePrimaryUse);
 		}
+		if (CameraToggleAction)
+		{
+			EnhancedInput->BindAction(CameraToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleCamera);
+		}
 	}
 }
 
@@ -248,6 +269,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolHolsterAction);
 	EnsureBoolAction(FlashlightToggleAction);
 	EnsureBoolAction(PrimaryUseAction);
+	EnsureBoolAction(CameraToggleAction);
 
 	if (!DefaultMappingContext)
 	{
@@ -293,6 +315,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
 		Context->MapKey(FlashlightToggleAction, EKeys::T);
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
+		Context->MapKey(CameraToggleAction, EKeys::V);
 
 		DefaultMappingContext = Context;
 	}
@@ -412,41 +435,112 @@ void ACH_Prisoner::OnRep_FlashlightOn()
 	RefreshEquippedToolVisuals();
 }
 
+void ACH_Prisoner::HandleToggleCamera()
+{
+	ToggleCameraPerspective();
+}
+
+void ACH_Prisoner::ToggleCameraPerspective()
+{
+	bIsThirdPerson = !bIsThirdPerson;
+	ApplyCameraPerspective();
+	RefreshEquippedToolVisuals();
+}
+
+void ACH_Prisoner::ApplyCameraPerspective()
+{
+	if (FirstPersonCamera)
+	{
+		FirstPersonCamera->SetActive(!bIsThirdPerson);
+	}
+	if (ThirdPersonCamera)
+	{
+		ThirdPersonCamera->SetActive(bIsThirdPerson);
+	}
+	if (USkeletalMeshComponent* CharMesh = GetMesh())
+	{
+		// In 3rd person show own body; in 1st person hide own head/body from own camera
+		CharMesh->SetOwnerNoSee(!bIsThirdPerson);
+	}
+}
+
 void ACH_Prisoner::RefreshEquippedToolVisuals()
 {
 	if (EquippedToolMesh)
 	{
 		UStaticMesh* TargetMesh = nullptr;
-		switch (EquippedToolSlot)
+		const bool bAttachToHand = bIsThirdPerson || !IsLocallyControlled();
+
+		if (bAttachToHand && GetMesh() && GetMesh()->GetSkeletalMeshAsset())
 		{
-		case 1:
-			TargetMesh = ToolMesh_PickAxe;
-			BaseToolRelLoc = FVector(48.f, 24.f, -44.f);
-			BaseToolRelRot = FRotator(14.f, -12.f, -8.f);
-			EquippedToolMesh->SetRelativeScale3D(FVector(0.72f));
-			break;
-		case 2:
-			TargetMesh = ToolMesh_Hoe;
-			BaseToolRelLoc = FVector(52.f, 24.f, -54.f);
-			BaseToolRelRot = FRotator(16.f, -10.f, -6.f);
-			EquippedToolMesh->SetRelativeScale3D(FVector(0.65f));
-			break;
-		case 3:
-			TargetMesh = ToolMesh_FishingRod;
-			BaseToolRelLoc = FVector(50.f, 24.f, -48.f);
-			BaseToolRelRot = FRotator(-24.f, 0.f, -4.f);
-			EquippedToolMesh->SetRelativeScale3D(FVector(0.62f));
-			break;
-		case 4:
-			TargetMesh = ToolMesh_Flashlight;
-			BaseToolRelLoc = FVector(42.f, 20.f, -20.f);
-			BaseToolRelRot = FRotator(-84.f, 0.f, 0.f);
-			EquippedToolMesh->SetRelativeScale3D(FVector(0.85f));
-			break;
-		default:
-			TargetMesh = nullptr;
-			break;
+			EquippedToolMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, FName(TEXT("LowerArm_R")));
+			switch (EquippedToolSlot)
+			{
+			case 1:
+				TargetMesh = ToolMesh_PickAxe;
+				BaseToolRelLoc = FVector(0.f, 22.f, 0.f);
+				BaseToolRelRot = FRotator(0.f, 0.f, 90.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.75f));
+				break;
+			case 2:
+				TargetMesh = ToolMesh_Hoe;
+				BaseToolRelLoc = FVector(0.f, 22.f, 0.f);
+				BaseToolRelRot = FRotator(0.f, 0.f, 90.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.68f));
+				break;
+			case 3:
+				TargetMesh = ToolMesh_FishingRod;
+				BaseToolRelLoc = FVector(0.f, 22.f, 0.f);
+				BaseToolRelRot = FRotator(0.f, 0.f, 75.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.65f));
+				break;
+			case 4:
+				TargetMesh = ToolMesh_Flashlight;
+				BaseToolRelLoc = FVector(0.f, 20.f, 0.f);
+				BaseToolRelRot = FRotator(0.f, 0.f, 0.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.85f));
+				break;
+			default:
+				TargetMesh = nullptr;
+				break;
+			}
 		}
+		else if (FirstPersonCamera)
+		{
+			EquippedToolMesh->AttachToComponent(FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			// Compact, unobtrusive 1st-person viewmodel scale & placement
+			switch (EquippedToolSlot)
+			{
+			case 1:
+				TargetMesh = ToolMesh_PickAxe;
+				BaseToolRelLoc = FVector(42.f, 22.f, -26.f);
+				BaseToolRelRot = FRotator(14.f, -14.f, -8.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.34f));
+				break;
+			case 2:
+				TargetMesh = ToolMesh_Hoe;
+				BaseToolRelLoc = FVector(44.f, 22.f, -30.f);
+				BaseToolRelRot = FRotator(16.f, -12.f, -6.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.28f));
+				break;
+			case 3:
+				TargetMesh = ToolMesh_FishingRod;
+				BaseToolRelLoc = FVector(44.f, 22.f, -28.f);
+				BaseToolRelRot = FRotator(-20.f, 0.f, -4.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.26f));
+				break;
+			case 4:
+				TargetMesh = ToolMesh_Flashlight;
+				BaseToolRelLoc = FVector(38.f, 18.f, -16.f);
+				BaseToolRelRot = FRotator(-84.f, 0.f, 0.f);
+				EquippedToolMesh->SetRelativeScale3D(FVector(0.55f));
+				break;
+			default:
+				TargetMesh = nullptr;
+				break;
+			}
+		}
+
 		EquippedToolMesh->SetStaticMesh(TargetMesh);
 		EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 		EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);

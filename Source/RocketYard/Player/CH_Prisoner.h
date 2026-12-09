@@ -5,6 +5,7 @@
 #include "CH_Prisoner.generated.h"
 
 class UCameraComponent;
+class USpringArmComponent;
 class UCOMP_PrisonerStash;
 class USceneComponent;
 class UStaticMeshComponent;
@@ -50,12 +51,27 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_ToggleFlashlight();
 
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
+	void ToggleCameraPerspective();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Camera")
+	bool IsThirdPerson() const { return bIsThirdPerson; }
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	int32 GetEquippedToolSlot() const { return EquippedToolSlot; }
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
+	TObjectPtr<USpringArmComponent> ThirdPersonBoom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
+	TObjectPtr<UCameraComponent> ThirdPersonCamera;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Camera")
+	bool bIsThirdPerson = true;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerStash> StashComponent;
@@ -149,6 +165,9 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> PrimaryUseAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> CameraToggleAction;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> IdleAnim;
 
@@ -175,4 +194,6 @@ protected:
 	void HandleHolster();
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
+	void HandleToggleCamera();
+	void ApplyCameraPerspective();
 };
