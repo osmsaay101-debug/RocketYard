@@ -14,10 +14,12 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 {
 	bReplicates = true;
 	PrimaryActorTick.bCanEverTick = true;
+	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->MaxWalkSpeed = PatrolMoveSpeed;
+		MoveComp->bRunPhysicsWithNoController = true;
 	}
 
 	if (USkeletalMeshComponent* GuardMesh = GetMesh())
@@ -29,6 +31,11 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 		if (GuardMeshFinder.Succeeded())
 		{
 			GuardMesh->SetSkeletalMesh(GuardMeshFinder.Object);
+		}
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> GuardMatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Guard_V2.M_SK_Guard_V2"));
+		if (GuardMatFinder.Succeeded())
+		{
+			GuardMesh->SetMaterial(0, GuardMatFinder.Object);
 		}
 	}
 
@@ -73,8 +80,18 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		else
 		{
 			const FVector Dir = ToTarget.GetSafeNormal();
-			AddMovementInput(Dir, 1.f);
-			SetActorRotation(Dir.Rotation());
+			if (Controller)
+			{
+				AddMovementInput(Dir, 1.f);
+			}
+			else
+			{
+				// Guaranteed smooth ground movement even if no AIController is spawned
+				const FVector Step = Dir * (PatrolMoveSpeed * DeltaSeconds);
+				FHitResult SweepHit;
+				AddActorWorldOffset(Step, true, &SweepHit);
+			}
+			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 6.f));
 		}
 	}
 
@@ -114,12 +131,13 @@ void AAI_GuardPatrol::UpdateLocomotionAnimation()
 	}
 
 	const float Speed2D = GetVelocity().Size2D();
+	const bool bIsPatrollingFallback = (!Controller && PatrolWaypoints.Num() > 0);
 	UAnimSequence* DesiredAnim = IdleAnim;
 	if (Speed2D >= 340.f && RunAnim)
 	{
 		DesiredAnim = RunAnim;
 	}
-	else if (Speed2D >= 15.f && WalkAnim)
+	else if ((Speed2D >= 15.f || bIsPatrollingFallback) && WalkAnim)
 	{
 		DesiredAnim = WalkAnim;
 	}

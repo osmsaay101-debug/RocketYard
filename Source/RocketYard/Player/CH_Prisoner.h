@@ -71,7 +71,7 @@ protected:
 	TObjectPtr<UCameraComponent> ThirdPersonCamera;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Camera")
-	bool bIsThirdPerson = true;
+	bool bIsThirdPerson = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerStash> StashComponent;

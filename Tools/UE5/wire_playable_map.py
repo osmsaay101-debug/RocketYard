@@ -102,24 +102,24 @@ def run():
     uw = spawn(uw_cls, "K1_UnderwaterVolume_Ocean", (2000.0, -6000.0, -350.0))
     uw.set_actor_scale3d(unreal.Vector(280.0, 280.0, 12.0))
 
-    # 9) 3 Animated Chubby Guard Patrols (SK_Guard_V2) with patrol routes!
+    # 9) 3 Animated Chubby Guard Patrols (SK_Guard_V2) spawned safely ABOVE ground (Z=660) so gravity lands them cleanly!
     guard_cls = load_cls("/Script/RocketYard.AI_GuardPatrol")
     guard_routes = [
-        ("K1_GuardPatrol_Bridge",   (xray_loc.x + 200.0, xray_loc.y, 490.0), [
-            unreal.Vector(xray_loc.x + 200.0, xray_loc.y, 490.0),
-            unreal.Vector(xray_loc.x + 1800.0, xray_loc.y - 600.0, 490.0),
-            unreal.Vector(xray_loc.x - 900.0, xray_loc.y + 400.0, 490.0),
+        ("K1_GuardPatrol_Bridge",   (xray_loc.x + 250.0, xray_loc.y, 620.0), [
+            unreal.Vector(xray_loc.x + 250.0, xray_loc.y, 520.0),
+            unreal.Vector(xray_loc.x + 1800.0, xray_loc.y, 520.0),
+            unreal.Vector(xray_loc.x - 800.0, xray_loc.y + 300.0, 520.0),
         ]),
-        ("K1_GuardPatrol_DormYard", (12300.0, -15800.0, 520.0), [
-            unreal.Vector(11600.0, -15800.0, 520.0),
-            unreal.Vector(13200.0, -15800.0, 520.0),
-            unreal.Vector(13200.0, -17200.0, 520.0),
-            unreal.Vector(11600.0, -17200.0, 520.0),
+        ("K1_GuardPatrol_DormYard", (12300.0, -15800.0, 680.0), [
+            unreal.Vector(11600.0, -15800.0, 580.0),
+            unreal.Vector(13000.0, -15800.0, 580.0),
+            unreal.Vector(13000.0, -17000.0, 580.0),
+            unreal.Vector(11600.0, -17000.0, 580.0),
         ]),
-        ("K1_GuardPatrol_MainRoad", (-1800.0, -6800.0, 480.0), [
-            unreal.Vector(-1800.0, -8600.0, 480.0),
-            unreal.Vector(-1800.0, -3600.0, 480.0),
-            unreal.Vector(-4600.0, -6400.0, 460.0),
+        ("K1_GuardPatrol_MainRoad", (-1800.0, -6800.0, 680.0), [
+            unreal.Vector(-1800.0, -8400.0, 560.0),
+            unreal.Vector(-1800.0, -3800.0, 560.0),
+            unreal.Vector(-4200.0, -6400.0, 560.0),
         ]),
     ]
     for lbl, start_loc, waypoints in guard_routes:
