@@ -116,6 +116,15 @@ ACH_Prisoner::ACH_Prisoner()
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Run.Anim_Prisoner_AccuRIG_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Jump.Anim_Prisoner_AccuRIG_Jump"));
+	if (JumpFinder.Succeeded()) { JumpAnim = JumpFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> CarryFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Carry.Anim_Prisoner_AccuRIG_Carry"));
+	if (CarryFinder.Succeeded()) { CarryAnim = CarryFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> ShoveFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Shove.Anim_Prisoner_AccuRIG_Shove"));
+	if (ShoveFinder.Succeeded()) { ShoveAnim = ShoveFinder.Object; }
 }
 
 void ACH_Prisoner::BeginPlay()
@@ -137,11 +146,11 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		StashComponent->TickOxygen(DeltaSeconds);
 	}
 
-	UpdateLocomotionAnimation();
+	UpdateLocomotionAnimation(DeltaSeconds);
 	UpdateToolSwing(DeltaSeconds);
 }
 
-void ACH_Prisoner::UpdateLocomotionAnimation()
+void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
 {
 	USkeletalMeshComponent* CharMesh = GetMesh();
 	if (!CharMesh || !CharMesh->GetSkeletalMeshAsset())
@@ -149,9 +158,28 @@ void ACH_Prisoner::UpdateLocomotionAnimation()
 		return;
 	}
 
+	// Let one-shot Shove animation finish cleanly before resuming locomotion
+	if (ShoveAnimTimer > 0.f)
+	{
+		ShoveAnimTimer = FMath::Max(0.f, ShoveAnimTimer - DeltaSeconds);
+		return;
+	}
+
+	const bool bIsFalling = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
 	const float Speed2D = GetVelocity().Size2D();
 	UAnimSequence* DesiredAnim = IdleAnim;
-	if (Speed2D >= 460.f && RunAnim)
+	bool bShouldLoop = true;
+
+	if (bIsFalling && JumpAnim)
+	{
+		DesiredAnim = JumpAnim;
+		bShouldLoop = false;
+	}
+	else if (CarriedActor != nullptr && CarryAnim)
+	{
+		DesiredAnim = CarryAnim;
+	}
+	else if (Speed2D >= 460.f && RunAnim)
 	{
 		DesiredAnim = RunAnim;
 	}
@@ -163,7 +191,7 @@ void ACH_Prisoner::UpdateLocomotionAnimation()
 	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
 	{
 		ActiveLocomotionAnim = DesiredAnim;
-		CharMesh->PlayAnimation(DesiredAnim, true);
+		CharMesh->PlayAnimation(DesiredAnim, bShouldLoop);
 	}
 }
 
@@ -400,6 +428,17 @@ void ACH_Prisoner::HandleShove()
 	Server_MeleeShove();
 }
 
+void ACH_Prisoner::Multicast_PlayShoveAnim_Implementation()
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (CharMesh && ShoveAnim)
+	{
+		ActiveLocomotionAnim = ShoveAnim;
+		ShoveAnimTimer = 0.60f;
+		CharMesh->PlayAnimation(ShoveAnim, false);
+	}
+}
+
 void ACH_Prisoner::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }
 void ACH_Prisoner::HandleEquipSlot2() { Server_EquipToolSlot(EquippedToolSlot == 2 ? 0 : 2); }
 void ACH_Prisoner::HandleEquipSlot3() { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); }
@@ -612,6 +651,8 @@ void ACH_Prisoner::Server_TryInteract_Implementation()
 
 void ACH_Prisoner::Server_MeleeShove_Implementation()
 {
+	Multicast_PlayShoveAnim();
+
 	if (!FirstPersonCamera)
 	{
 		return;

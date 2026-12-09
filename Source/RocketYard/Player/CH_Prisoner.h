@@ -38,6 +38,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Chaos")
 	void Server_MeleeShove();
 
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayShoveAnim();
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
 	void Server_AttachCarriedActor(AActor* TargetActor);
 
@@ -189,10 +192,21 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> RunAnim;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> JumpAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> CarryAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> ShoveAnim;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
 
-	void UpdateLocomotionAnimation();
+	float ShoveAnimTimer = 0.f;
+
+	void UpdateLocomotionAnimation(float DeltaSeconds);
 	void EnsureFallbackInputSetup();
 	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);
