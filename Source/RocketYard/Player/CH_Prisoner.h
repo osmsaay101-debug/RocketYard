@@ -54,6 +54,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_ToggleFlashlight();
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_SwingTool();
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
 	void ToggleCameraPerspective();
 

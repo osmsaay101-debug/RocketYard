@@ -2,6 +2,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/ChoppableTree.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -452,9 +453,34 @@ void ACH_Prisoner::HandlePrimaryUse()
 	{
 		Server_ToggleFlashlight();
 	}
-	else if (EquippedToolSlot > 0)
+	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f)
 	{
 		TriggerToolSwing();
+		Server_SwingTool();
+	}
+}
+
+void ACH_Prisoner::Server_SwingTool_Implementation()
+{
+	if (EquippedToolSlot != 1 || !FirstPersonCamera || !GetWorld())
+	{
+		return;
+	}
+
+	const FVector Start = FirstPersonCamera->GetComponentLocation();
+	const FVector Dir = GetControlRotation().Vector();
+	const FVector End = Start + (Dir * 290.f);
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		if (AChoppableTree* Tree = Cast<AChoppableTree>(Hit.GetActor()))
+		{
+			Tree->ApplyAxeHit(this, Hit.ImpactPoint, Dir);
+		}
 	}
 }
 
