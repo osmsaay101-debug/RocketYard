@@ -1,18 +1,38 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "Core/RocketYardScaling.h"
 #include "Engine/DataTable.h"
 #include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
+#include "UObject/ConstructorHelpers.h"
 
 AGM_PrisonIsland::AGM_PrisonIsland()
 {
 	PrimaryActorTick.bCanEverTick = true;
 	GameStateClass = AGS_IslandState::StaticClass();
-	PlayerControllerClass = APC_PrisonerController::StaticClass();
+	PlayerControllerClass = APC_PrisonerController_K2::StaticClass();
 	DefaultPawnClass = ACH_Prisoner::StaticClass();
+
+	static ConstructorHelpers::FClassFinder<APlayerController> PCBPFinder(TEXT("/Game/Blueprints/Player/BP_PrisonerController_K2.BP_PrisonerController_K2_C"));
+	if (PCBPFinder.Succeeded())
+	{
+		PlayerControllerClass = PCBPFinder.Class;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> QuotasFinder(TEXT("/Game/Data/DT_DailyQuotas.DT_DailyQuotas"));
+	if (QuotasFinder.Succeeded())
+	{
+		DailyQuotasTable = QuotasFinder.Object;
+	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> BoatsFinder(TEXT("/Game/Data/DT_NightBoats.DT_NightBoats"));
+	if (BoatsFinder.Succeeded())
+	{
+		NightBoatsTable = BoatsFinder.Object;
+	}
 }
 
 void AGM_PrisonIsland::BeginPlay()
