@@ -66,3 +66,30 @@ Bu plan; 3 geliştiricinin GitHub üzerinde birbirini bloklamadan paralel çalı
 - **Kişi 2 (`feat/k2-rocket-assembly-minigames`):** *Schedule 1* tarzı roket parçası birleştirme mini-mekanikleri ve kalkış geri sayım UI'ı.
 - **Kişi 3 (`feat/k3-rocket-and-polish`):** Roket aşama modelleri, koltuk modülleri, kalkış sinematiği/efektleri ve ses/performans optimizasyonu.
 - **PR & Test Kriteri:** Kara Borsa'dan alınan parçalar mini-oyunla monte edilip 4 koltuklu roket ateşlendiğinde ilk oturan 4 kişi kaçabilmeli.
+
+---
+
+## 4. Güncel İlerleme Özeti (`main` — PR #28 itibarıyla)
+
+> **Not:** Tüm PR'lar `main` dalına birleştirilmiştir (`0` açık PR). Ekip arkadaşları `git pull origin main` yaptıktan sonra doğrudan `Map_Island_Main.umap` içinde oynanabilir sürümü test edebilir.
+
+### Tamamlananlar
+- **Kişi 3 — Dünya, 3D Asset, Atmosfer & Performans (%100 Tamamlandı):**
+  - `Map_Island_Main.umap`: Ana Ada, Köprü + Mini Koğuş Adası, Volkanik Krater Roket Alanı, 2 odalı Maden + gizli roket geçidi, Tarla/Bahçe, Balıkçı İskelesi, Orman & Odunculuk Kampı, Gardiyan Gemisi, Bağımsız Kara Borsa Teknesi ve 4 Temalı Gece Teknesi (Mafya, Dansöz, Esrarkeş, Alkolik).
+  - 20 dakikalık dinamik Gündüz/Akşam/Gece atmosferi, gerçek Güneş/Ay yörüngesi, akşam sireni ve ada çevresel sesleri.
+  - Roket fırlatma efektleri (`RocketLaunchFXController`) + `SM_Rocket_LaunchPad` / `SM_Rocket_Flyer` ayrımı (roket rampadan bağımsız yükselir).
+  - 4 stilize 2K PBR el aleti (`SM_Tool_PickAxe`, `SM_Tool_Hoe`, `SM_Tool_FishingRod`, `SM_Tool_Flashlight`).
+  - Otomatik LOD + Draw Distance + gece feneri gölge optimizasyonu (%89.4 uzak üçgen azaltımı).
+- **Karakterler & Animasyonlar:**
+  - Yeni stilize Mahkum (`SK_Prisoner_AccuRIG`, 118 kemikli AccuRIG UE5 iskeleti + özel `Idle / Walk / Run / Jump / Carry / Shove` animasyonları) ve Gardiyan (`SK_Guard_V2`, devriye AI aktif).
+  - Köprü / bina / iskele çarpışma (`ComplexAsSimple`) ve görünmez duvar temizliği.
+- **Kişi 1 & Kişi 2 Entegrasyonu + Oynanış İyileştirmeleri (PR #25–#28):**
+  - Tüm `DataTable` bağlantıları (`DT_DailyQuotas`, `DT_NightBoats`, `DT_RocketParts`, `DT_BlackMarket`) ve `BP_GM_PrisonIsland_MVP` / `BP_PrisonerController_K2` haritaya bağlandı.
+  - Özel 9-slice **Hurda-Pop Perçinli Sac UI Teması** (`RocketYardUIBuilder.cpp` + `Content/UI/Theme/`) — Kişi 2'nin `WBP_*.uasset` Blueprint'lerine dokunmadan tüm 11 arayüze uygulandı; HUD'a nişangah, canlı `Sepet / Gizli Zula` sayacı ve el aleti hotbar'ı eklendi.
+  - **Fiziksel Odunculuk (`AChoppableTree` / `AFallenLogPickup`):** Haritada **160 kesilebilir ağaç**, 12 vuruş dayanıklılık, gövdeye yapışık mat Hurda-Pop hedef işareti (**2× kritik**), fiziksel devrilme + oyuncuya çarpma, kesilince kalan ağaç kökü + `95 sn` sonra kökten yeniden büyüme, yerden toplanabilir kütükler.
+  - **Çift Taraflı Kazma/Balta (`[R]`):** `[1]` slotundayken **`R`** ile **BALTA** ↔ **KAZMA** çevirme animasyonu; sadece Balta tarafı ağaç keser, Kazma tarafı ağaca etki etmez.
+
+### Sıradaki Önerilen İşler
+- **Maden / Tarla / Balıkçılık:** Odunculuktaki gibi fiziksel/etkileşimli oynanışa geçiş (Kazma modu ile maden damarı kırma, Çapa ile tarla ekme/biçme, Olta ile balık tutma).
+- **Gardiyan AccuRIG Yükseltmesi:** `SK_Guard_V2` karakterini de AccuRIG iskeletine geçirip devriye/kovalama animasyonlarını güçlendirme.
+- **Steam Co-op Çoklu Oyuncu Testi:** 2+ bilgisayar arasında Steam (`AppID 480`) lobi, sesli sohbet ve akşam köprü dedektör / gece teknesi akışı testi.
