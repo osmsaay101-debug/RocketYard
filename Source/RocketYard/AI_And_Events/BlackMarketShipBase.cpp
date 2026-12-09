@@ -1,4 +1,6 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
+#include "Engine/DataTable.h"
+#include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
 #include "Player/CH_Prisoner.h"
@@ -9,6 +11,12 @@
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
 	bReplicates = true;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> BMTableFinder(TEXT("/Game/Data/DT_BlackMarket.DT_BlackMarket"));
+	if (BMTableFinder.Succeeded())
+	{
+		BlackMarketTable = BMTableFinder.Object;
+	}
 }
 
 void ABlackMarketShipBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

@@ -83,5 +83,11 @@ private:
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
 	float ToastTimeRemaining = 0.f;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_BackpackSummary;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_HotbarStrip;
+
 	void RefreshAllFromIslandState();
 };

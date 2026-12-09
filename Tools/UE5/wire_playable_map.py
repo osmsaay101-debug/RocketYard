@@ -15,12 +15,13 @@ def run():
     level_sys = unreal.get_editor_subsystem(unreal.LevelEditorSubsystem)
     level_sys.set_current_level_by_name("Map_Island_Main")
 
-    # 1) Set DefaultGameMode = AGM_PrisonIsland on WorldSettings
-    gm_cls = load_cls("/Script/RocketYard.GM_PrisonIsland")
+    # 1) Set DefaultGameMode = BP_GM_PrisonIsland_MVP (falls back to GM_PrisonIsland C++ with full HUD & DataTables)
+    gm_bp = unreal.EditorAssetLibrary.load_blueprint_class("/Game/Blueprints/Core/BP_GM_PrisonIsland_MVP")
+    gm_cls = gm_bp if gm_bp else load_cls("/Script/RocketYard.GM_PrisonIsland")
     world = unreal.EditorLevelLibrary.get_editor_world()
     ws = world.get_world_settings()
     ws.set_editor_property("default_game_mode", gm_cls)
-    print("[WIRE] WorldSettings.DefaultGameMode = GM_PrisonIsland")
+    print(f"[WIRE] WorldSettings.DefaultGameMode = {gm_cls.get_name()}")
 
     # Clean previously wired K1 gameplay actors + collect landmark positions dynamically
     landmarks = {}
@@ -60,20 +61,28 @@ def run():
     xray_loc = landmarks.get("Checkpoint") or landmarks.get("XRay") or unreal.Vector(4200.0, -12200.0, 410.0)
     spawn(det_cls, "K1_BridgeDetectorGate", (xray_loc.x, xray_loc.y, xray_loc.z + 40.0), (0.0, 0.0, 0.0))
 
-    # 4) Daily Quota Dropoff Actor (near X-Ray / East Guard Pier)
+    # 4) Daily Quota Dropoff Actor (near X-Ray / East Guard Pier) with visible interactable crate mesh!
     quota_cls = load_cls("/Script/RocketYard.QuotaDropoffActor")
-    spawn(quota_cls, "K1_QuotaDropoff_Main", (xray_loc.x - 520.0, xray_loc.y + 420.0, 420.0))
+    quota_actor = spawn(quota_cls, "K1_QuotaDropoff_Main", (xray_loc.x - 520.0, xray_loc.y + 420.0, 420.0))
+    cube_mesh = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Cube")
+    if cube_mesh:
+        dm = quota_actor.get_editor_property("dropoff_mesh")
+        if dm:
+            dm.set_static_mesh(cube_mesh)
+            dm.set_relative_scale3d(unreal.Vector(1.4, 1.4, 1.1))
+            dm.set_collision_enabled(unreal.CollisionEnabled.QUERY_AND_PHYSICS)
 
-    # 5) 4 WorkNodeBase Stations (Logging, Farm, Fishing, Mine)
-    wn_cls = load_cls("/Script/RocketYard.WorkNodeBase")
+    # 5) 4 Interactive K2 Blueprint WorkStations (Logging, Farm, Fishing, Mine -> open WBP_WorkMiniGame on [E]!)
+    fallback_wn = load_cls("/Script/RocketYard.WorkNodeBase")
     work_spots = [
-        ("K1_WorkNode_Logging", (-2400.0, -3200.0, 480.0)),
-        ("K1_WorkNode_Farming", (-6100.0, -10400.0, 420.0)),
-        ("K1_WorkNode_Fishing", (-8800.0, -6400.0, 180.0)),
-        ("K1_WorkNode_Mining",  (-1800.0,    200.0, 540.0)),
+        ("K1_WorkNode_Logging", "/Game/Blueprints/WorkStations/BP_WoodNode",    (-2400.0, -3200.0, 480.0)),
+        ("K1_WorkNode_Farming", "/Game/Blueprints/WorkStations/BP_FarmPlot",    (-6100.0, -10400.0, 420.0)),
+        ("K1_WorkNode_Fishing", "/Game/Blueprints/WorkStations/BP_FishingSpot", (-8800.0, -6400.0, 180.0)),
+        ("K1_WorkNode_Mining",  "/Game/Blueprints/WorkStations/BP_MineRock",    (-1800.0,    200.0, 540.0)),
     ]
-    for lbl, loc in work_spots:
-        spawn(wn_cls, lbl, loc)
+    for lbl, bp_path, loc in work_spots:
+        bp_cls = unreal.EditorAssetLibrary.load_blueprint_class(bp_path)
+        spawn(bp_cls if bp_cls else fallback_wn, lbl, loc)
 
     # 6) 4 Night Pirate Boats + Black Market Ship
     pirate_cls = load_cls("/Script/RocketYard.PirateBoatBase")
