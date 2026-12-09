@@ -6,7 +6,9 @@
 #include "WBP_WorkMiniGameBase.generated.h"
 
 class AWorkNodeBase;
+class UBorder;
 class UButton;
+class UCanvasPanel;
 class UProgressBar;
 class UTextBlock;
 
@@ -78,7 +80,19 @@ protected:
 
 private:
 	void BuildDefaultLayout();
-	float NeedleSpeed = 1.1f;
+	void UpdateTargetVisuals();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> TargetZoneBorder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> NeedleBorder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_Feedback;
+
+	float TrackWidth = 440.f;
+	float NeedleSpeed = 0.85f;
 	int32 NeedleDirection = 1;
 	bool bIsActive = false;
 	float AccumulatedAccuracy = 0.f;

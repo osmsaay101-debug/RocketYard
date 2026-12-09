@@ -1,8 +1,12 @@
 #include "UI/WBP_WorkMiniGameBase.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/ProgressBar.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/PC_PrisonerController.h"
@@ -21,25 +25,60 @@ TSharedRef<SWidget> UWBP_WorkMiniGameBase::RebuildWidget()
 
 void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(480.f, 240.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 270.f));
 	if (!Box)
 	{
 		return;
 	}
 
-	Txt_JobTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_JobTitle"), TEXT("CALISMA"), 22, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
+	Txt_JobTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_JobTitle"), TEXT("CALISMA"), 24, FLinearColor(0.89f, 0.72f, 0.18f, 1.f));
 	Txt_JobTitle->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_JobTitle, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_JobTitle, 4.f);
 
-	Txt_HitsProgress = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HitsProgress"), TEXT("Isabet: 0 / 3"), 16);
+	Txt_HitsProgress = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HitsProgress"), TEXT("Yesil Bolgede Vur!  Isabet: 0 / 3"), 15, FLinearColor(0.88f, 0.93f, 0.96f, 1.f));
 	Txt_HitsProgress->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_HitsProgress, 6.f);
 
-	Bar_TimingNeedle = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_TimingNeedle"), FLinearColor(0.20f, 0.72f, 0.98f, 1.f), 0.f);
-	FRocketYardUIBuilder::AddToVBox(Box, Bar_TimingNeedle, 10.f);
+	// Real Visual Timing Track: Dark Track + Bright GREEN Target Zone + Bright YELLOW Moving Needle
+	USizeBox* TrackSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TimingTrackSizer"));
+	TrackSizer->SetWidthOverride(TrackWidth);
+	TrackSizer->SetHeightOverride(42.f);
 
-	Btn_ActionHit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("[SPACE / E] Vur"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_ActionHit, 8.f);
+	UCanvasPanel* TrackCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("TimingTrackCanvas"));
+	TrackSizer->AddChild(TrackCanvas);
+
+	UBorder* TrackBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TimingTrackBg"));
+	TrackBg->SetBrushColor(FLinearColor(0.08f, 0.11f, 0.15f, 0.95f));
+	if (UCanvasPanelSlot* BgSlot = TrackCanvas->AddChildToCanvas(TrackBg))
+	{
+		BgSlot->SetPosition(FVector2D(0.f, 6.f));
+		BgSlot->SetSize(FVector2D(TrackWidth, 30.f));
+	}
+
+	TargetZoneBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TargetZoneBorder"));
+	TargetZoneBorder->SetBrushColor(FLinearColor(0.18f, 0.80f, 0.44f, 0.95f));
+	if (UCanvasPanelSlot* ZSlot = TrackCanvas->AddChildToCanvas(TargetZoneBorder))
+	{
+		ZSlot->SetPosition(FVector2D(TrackWidth * 0.35f, 6.f));
+		ZSlot->SetSize(FVector2D(TrackWidth * 0.30f, 30.f));
+	}
+
+	NeedleBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NeedleBorder"));
+	NeedleBorder->SetBrushColor(FLinearColor(1.f, 0.92f, 0.25f, 1.f));
+	if (UCanvasPanelSlot* NSlot = TrackCanvas->AddChildToCanvas(NeedleBorder))
+	{
+		NSlot->SetPosition(FVector2D(0.f, 1.f));
+		NSlot->SetSize(FVector2D(10.f, 40.f));
+	}
+
+	FRocketYardUIBuilder::AddToVBox(Box, TrackSizer, 10.f);
+
+	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yesilde vur  |  [ESC] Cikis"), 13, FLinearColor(0.68f, 0.78f, 0.84f, 1.f));
+	Txt_Feedback->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_Feedback, 6.f);
+
+	Btn_ActionHit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR! [SPACE / TIKLA]"), FLinearColor(0.24f, 0.61f, 0.58f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_ActionHit, 6.f);
 }
 
 void UWBP_WorkMiniGameBase::NativeConstruct()
@@ -77,6 +116,8 @@ void UWBP_WorkMiniGameBase::StartWorkMiniGame(EWorkJobType InJobType, int32 InRe
 	bIsActive = true;
 
 	RandomizeTargetWindow();
+	UpdateTargetVisuals();
+	SetKeyboardFocus();
 
 	if (Txt_JobTitle)
 	{
@@ -137,6 +178,25 @@ void UWBP_WorkMiniGameBase::NativeTick(const FGeometry& MyGeometry, float InDelt
 	{
 		Bar_TimingNeedle->SetPercent(NeedlePosition);
 	}
+	if (NeedleBorder)
+	{
+		if (UCanvasPanelSlot* NSlot = Cast<UCanvasPanelSlot>(NeedleBorder->Slot))
+		{
+			NSlot->SetPosition(FVector2D(NeedlePosition * (TrackWidth - 10.f), 1.f));
+		}
+	}
+}
+
+void UWBP_WorkMiniGameBase::UpdateTargetVisuals()
+{
+	if (TargetZoneBorder)
+	{
+		if (UCanvasPanelSlot* ZSlot = Cast<UCanvasPanelSlot>(TargetZoneBorder->Slot))
+		{
+			ZSlot->SetPosition(FVector2D(TargetStart * TrackWidth, 6.f));
+			ZSlot->SetSize(FVector2D(FMath::Max(20.f, (TargetEnd - TargetStart) * TrackWidth), 30.f));
+		}
+	}
 }
 
 void UWBP_WorkMiniGameBase::TriggerHit()
@@ -155,6 +215,11 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 		AccumulatedAccuracy += HitAccuracy;
 		SuccessfulHits++;
 		UpdateProgressText();
+		if (Txt_Feedback)
+		{
+			Txt_Feedback->SetText(FText::FromString(FString::Printf(TEXT("ISABET! (%d / %d)"), SuccessfulHits, RequiredHits)));
+			Txt_Feedback->SetColorAndOpacity(FSlateColor(FLinearColor(0.22f, 0.92f, 0.48f, 1.f)));
+		}
 
 		if (SuccessfulHits >= RequiredHits)
 		{
@@ -163,11 +228,17 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 		}
 
 		RandomizeTargetWindow();
+		UpdateTargetVisuals();
 	}
 	else
 	{
 		MissedHits++;
 		UpdateProgressText();
+		if (Txt_Feedback)
+		{
+			Txt_Feedback->SetText(FText::FromString(TEXT("KACIRDIN! Yesil bolgeyi bekle!")));
+			Txt_Feedback->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.30f, 0.24f, 1.f)));
+		}
 
 		if (MissedHits >= RequiredHits)
 		{
@@ -184,6 +255,11 @@ FReply UWBP_WorkMiniGameBase::NativeOnKeyDown(const FGeometry& InGeometry, const
 		TriggerHit();
 		return FReply::Handled();
 	}
+	if (PressedKey == EKeys::Escape)
+	{
+		FinishMiniGame(false);
+		return FReply::Handled();
+	}
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
@@ -195,8 +271,8 @@ void UWBP_WorkMiniGameBase::HandleActionHitClicked()
 
 void UWBP_WorkMiniGameBase::RandomizeTargetWindow()
 {
-	const float Width = 0.25f;
-	const float Center = FMath::FRandRange(0.25f, 0.75f);
+	const float Width = 0.28f;
+	const float Center = FMath::FRandRange(0.24f, 0.76f);
 	TargetStart = FMath::Clamp(Center - (Width * 0.5f), 0.f, 1.f - Width);
 	TargetEnd = TargetStart + Width;
 }
@@ -205,9 +281,7 @@ void UWBP_WorkMiniGameBase::UpdateProgressText()
 {
 	if (Txt_HitsProgress)
 	{
-		const int32 StartPct = FMath::RoundToInt(TargetStart * 100.f);
-		const int32 EndPct = FMath::RoundToInt(TargetEnd * 100.f);
-		Txt_HitsProgress->SetText(FText::FromString(FString::Printf(TEXT("Hedef: %%%d-%%%d | Isabet: %d/%d (Hata: %d)"), StartPct, EndPct, SuccessfulHits, RequiredHits, MissedHits)));
+		Txt_HitsProgress->SetText(FText::FromString(FString::Printf(TEXT("Isabet: %d / %d   |   Hata: %d / %d"), SuccessfulHits, RequiredHits, MissedHits, RequiredHits)));
 	}
 }
 
