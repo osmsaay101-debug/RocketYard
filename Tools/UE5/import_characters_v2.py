@@ -53,10 +53,17 @@ def build_pbr_mat(asset_tools, mat_factory, mel, sk_name):
     mat_name = f"M_{sk_name}"
     mat_path = f"{UE_RIGGED}/{mat_name}"
     mat = unreal.EditorAssetLibrary.load_asset(mat_path)
-    if not mat:
-        mat = asset_tools.create_asset(mat_name, UE_RIGGED, unreal.Material, mat_factory)
-    mel.delete_all_material_expressions(mat)
+    if mat:
+        # Already exists (may be referenced by C++ CDO) -> just ensure flags & recompile!
+        mat.set_editor_property("two_sided", True)
+        mat.set_editor_property("used_with_skeletal_mesh", True)
+        mel.recompile_material(mat)
+        unreal.EditorAssetLibrary.save_asset(mat_path, only_if_is_dirty=False)
+        return mat
+
+    mat = asset_tools.create_asset(mat_name, UE_RIGGED, unreal.Material, mat_factory)
     mat.set_editor_property("two_sided", True)
+    mat.set_editor_property("used_with_skeletal_mesh", True)
 
     bc = unreal.EditorAssetLibrary.load_asset(f"{UE_TEX}/T_{sk_name}_BaseColor")
     orm = unreal.EditorAssetLibrary.load_asset(f"{UE_TEX}/T_{sk_name}_ORM")

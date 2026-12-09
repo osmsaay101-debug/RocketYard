@@ -1,4 +1,6 @@
 #include "Escape/RocketSiteBase.h"
+#include "Environment/RocketLaunchFXController.h"
+#include "EngineUtils.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
 #include "Player/CH_Prisoner.h"
@@ -183,6 +185,8 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 	bHasLaunched = true;
 	bLaunchCountdownActive = false;
 
+	Multicast_TriggerLaunchFX();
+
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
@@ -193,5 +197,17 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 				: FText::FromString(TEXT("Koltuk doldu veya yetişemedin — adada mahsur kaldın!"));
 			PC->Client_OnMatchEnded(bEscaped, Reason);
 		}
+	}
+}
+
+void ARocketSiteBase::Multicast_TriggerLaunchFX_Implementation()
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	for (TActorIterator<ARocketLaunchFXController> It(GetWorld()); It; ++It)
+	{
+		It->TriggerRocketLaunch();
 	}
 }

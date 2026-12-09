@@ -5,8 +5,12 @@
 #include "CH_Prisoner.generated.h"
 
 class UCameraComponent;
+class USpringArmComponent;
 class UCOMP_PrisonerStash;
 class USceneComponent;
+class UStaticMeshComponent;
+class UStaticMesh;
+class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
 class UAnimSequence;
@@ -40,15 +44,78 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
 	void Server_DropCarriedActor();
 
+	/** 0=Empty, 1=PickAxe, 2=Hoe, 3=FishingRod, 4=Flashlight */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_EquipToolSlot(int32 NewSlot);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_ToggleFlashlight();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
+	void ToggleCameraPerspective();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Camera")
+	bool IsThirdPerson() const { return bIsThirdPerson; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
+	int32 GetEquippedToolSlot() const { return EquippedToolSlot; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
+	TObjectPtr<USpringArmComponent> ThirdPersonBoom;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
+	TObjectPtr<UCameraComponent> ThirdPersonCamera;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Camera")
+	bool bIsThirdPerson = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerStash> StashComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMeshComponent> EquippedToolMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<USpotLightComponent> FlashlightBeam;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_PickAxe;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_Hoe;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_FishingRod;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
+
+	UPROPERTY(ReplicatedUsing = OnRep_EquippedTool, BlueprintReadOnly, Category = "RocketYard|Tools")
+	int32 EquippedToolSlot = 1;
+
+	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
+	bool bFlashlightOn = false;
+
+	UFUNCTION()
+	void OnRep_EquippedTool();
+
+	UFUNCTION()
+	void OnRep_FlashlightOn();
+
+	void RefreshEquippedToolVisuals();
+	void TriggerToolSwing();
+	void UpdateToolSwing(float DeltaSeconds);
+
+	float ToolSwingTimer = 0.f;
+	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
+	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<AActor> CarriedActor;
@@ -77,6 +144,42 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ShoveAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolSlot1Action;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolSlot2Action;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolSlot3Action;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolSlot4Action;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolHolsterAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> FlashlightToggleAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> PrimaryUseAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float WalkSpeed = 340.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float SprintSpeed = 640.f;
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
+	void Server_SetSprinting(bool bNewSprinting);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> CameraToggleAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> SprintAction;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> IdleAnim;
 
@@ -96,4 +199,15 @@ protected:
 	void HandleLook(const FInputActionValue& Value);
 	void HandleInteract();
 	void HandleShove();
+	void HandleEquipSlot1();
+	void HandleEquipSlot2();
+	void HandleEquipSlot3();
+	void HandleEquipSlot4();
+	void HandleHolster();
+	void HandleToggleFlashlight();
+	void HandlePrimaryUse();
+	void HandleToggleCamera();
+	void HandleSprintStart();
+	void HandleSprintStop();
+	void ApplyCameraPerspective();
 };

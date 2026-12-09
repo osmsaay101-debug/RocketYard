@@ -21,7 +21,7 @@ CHARACTERS = [
         "anim_prefix": "Anim_Prisoner_V2",
         "glb": r"c:\Users\Taha\Downloads\20261209212357_8ce51caf.glb",
         "target_h": 1.70,
-        "target_tris": 13500,
+        "target_tris": 22000,
         "is_chubby": False,
     },
     {
@@ -29,7 +29,7 @@ CHARACTERS = [
         "anim_prefix": "Anim_Guard_V2",
         "glb": r"c:\Users\Taha\Downloads\20261209212546_1d5ea823.glb",
         "target_h": 1.78,
-        "target_tris": 14000,
+        "target_tris": 22000,
         "is_chubby": True,
     },
 ]
@@ -298,153 +298,161 @@ def deg_xyz(rx=0.0, ry=0.0, rz=0.0):
     return (math.radians(rx), math.radians(ry), math.radians(rz))
 
 
-def build_idle_action(arm_obj):
+def build_idle_action(arm_obj, is_chubby=False):
     arm_obj.animation_data_clear()
+    # Lower A-pose arms naturally down close to legs!
+    drop = 24.0 if is_chubby else 34.0
     for f in (0, 15, 30, 45, 60):
         reset_pose(arm_obj)
         pb = arm_obj.pose.bones
         if f in (0, 60):
-            pb["Spine"].rotation_euler = deg_xyz(2.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(1.5, 0.0, 0.0)
             pb["Head"].rotation_euler = deg_xyz(0.0, -4.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(3.0, 0.0, -5.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(3.0, 0.0, 5.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(2.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(2.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-10.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-10.0, 0.0, -4.0)
         elif f == 15:
-            pb["Pelvis"].location = (0.0, 0.012, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(-1.5, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(-2.0, 10.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -8.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 8.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.010, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(-1.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(-2.0, 9.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, drop - 2.0)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, -(drop - 2.0))
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-14.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-14.0, 0.0, -4.0)
         elif f == 30:
-            pb["Spine"].rotation_euler = deg_xyz(2.5, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(2.0, -10.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(4.0, 0.0, -5.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(4.0, 0.0, 5.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(2.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(1.5, -9.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(3.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(3.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-10.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-10.0, 0.0, -4.0)
         elif f == 45:
-            pb["Pelvis"].location = (0.0, 0.012, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(-1.5, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(-1.0, 6.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -8.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 8.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.010, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(-1.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(-1.0, 5.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, drop - 2.0)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, -(drop - 2.0))
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-14.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-14.0, 0.0, -4.0)
         key_all_bones(arm_obj, f)
     return 60
 
 
 def build_walk_action(arm_obj, is_chubby):
     arm_obj.animation_data_clear()
-    waddle = 6.5 if is_chubby else 3.5
+    waddle = 5.5 if is_chubby else 3.0
+    drop = 22.0 if is_chubby else 32.0
     for f in (0, 8, 15, 23, 30):
         reset_pose(arm_obj)
         pb = arm_obj.pose.bones
         if f in (0, 30):
             pb["Pelvis"].rotation_euler = deg_xyz(0.0, 0.0, -waddle)
-            pb["Spine"].rotation_euler = deg_xyz(4.0, 5.0, waddle * 0.6)
-            pb["Thigh_L"].rotation_euler = deg_xyz(-28.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(12.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(24.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(18.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(22.0, 0.0, -6.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(-22.0, 0.0, 6.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-24.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(3.0, 4.0, waddle * 0.5)
+            pb["Thigh_L"].rotation_euler = deg_xyz(-24.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(10.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(22.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(16.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(18.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(-18.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-14.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-20.0, 0.0, -4.0)
         elif f == 8:
-            pb["Pelvis"].location = (0.0, 0.035, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(6.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.025, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(4.0, 0.0, 0.0)
             pb["Thigh_L"].rotation_euler = deg_xyz(-4.0, 0.0, 0.0)
             pb["Calf_L"].rotation_euler = deg_xyz(6.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(-10.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(30.0, 0.0, 0.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-20.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-20.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(24.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-16.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-16.0, 0.0, -4.0)
         elif f == 15:
             pb["Pelvis"].rotation_euler = deg_xyz(0.0, 0.0, waddle)
-            pb["Spine"].rotation_euler = deg_xyz(4.0, -5.0, -waddle * 0.6)
-            pb["Thigh_L"].rotation_euler = deg_xyz(24.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(18.0, 0.0, 0.0)
-            pb["Thigh_R"].rotation_euler = deg_xyz(-28.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(12.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(-22.0, 0.0, -6.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(22.0, 0.0, 6.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-24.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-18.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(3.0, -4.0, -waddle * 0.5)
+            pb["Thigh_L"].rotation_euler = deg_xyz(22.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(16.0, 0.0, 0.0)
+            pb["Thigh_R"].rotation_euler = deg_xyz(-24.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(10.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(-18.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(18.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-20.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-14.0, 0.0, -4.0)
         elif f == 23:
-            pb["Pelvis"].location = (0.0, 0.035, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(6.0, 0.0, 0.0)
-            pb["Thigh_L"].rotation_euler = deg_xyz(-10.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(30.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.025, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(4.0, 0.0, 0.0)
+            pb["Thigh_L"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(24.0, 0.0, 0.0)
             pb["Thigh_R"].rotation_euler = deg_xyz(-4.0, 0.0, 0.0)
             pb["Calf_R"].rotation_euler = deg_xyz(6.0, 0.0, 0.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-20.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-20.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-16.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-16.0, 0.0, -4.0)
         key_all_bones(arm_obj, f)
     return 30
 
 
 def build_run_action(arm_obj, is_chubby):
     arm_obj.animation_data_clear()
-    waddle = 7.5 if is_chubby else 5.0
-    leg_f = 28.0 if is_chubby else 38.0
-    leg_b = 24.0 if is_chubby else 34.0
+    waddle = 6.5 if is_chubby else 4.5
+    leg_f = 28.0 if is_chubby else 36.0
+    leg_b = 24.0 if is_chubby else 32.0
+    drop = 20.0 if is_chubby else 28.0
     for f in (0, 5, 10, 15, 20):
         reset_pose(arm_obj)
         pb = arm_obj.pose.bones
         if f in (0, 20):
-            pb["Pelvis"].location = (0.0, -0.015, 0.0)
+            pb["Pelvis"].location = (0.0, -0.012, 0.0)
             pb["Pelvis"].rotation_euler = deg_xyz(0.0, 0.0, -waddle)
-            pb["Spine"].rotation_euler = deg_xyz(10.0, 7.0, 3.0)
-            pb["Head"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(10.0, 6.0, 2.5)
+            pb["Head"].rotation_euler = deg_xyz(-7.0, 0.0, 0.0)
             pb["Thigh_L"].rotation_euler = deg_xyz(-leg_f, 0.0, 0.0)
             pb["Calf_L"].rotation_euler = deg_xyz(18.0, 0.0, 0.0)
             pb["Thigh_R"].rotation_euler = deg_xyz(leg_b, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(32.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(34.0, 0.0, -8.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(-34.0, 0.0, 8.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-36.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-44.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(30.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(30.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(-30.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-32.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-40.0, 0.0, -4.0)
         elif f == 5:
-            pb["Pelvis"].location = (0.0, 0.045, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(12.0, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(-9.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.038, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(11.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
             pb["Thigh_L"].rotation_euler = deg_xyz(-6.0, 0.0, 0.0)
             pb["Calf_L"].rotation_euler = deg_xyz(8.0, 0.0, 0.0)
             pb["Thigh_R"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
-            pb["Calf_R"].rotation_euler = deg_xyz(38.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -8.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 8.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
+            pb["Calf_R"].rotation_euler = deg_xyz(34.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-34.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-34.0, 0.0, -4.0)
         elif f == 10:
-            pb["Pelvis"].location = (0.0, -0.015, 0.0)
+            pb["Pelvis"].location = (0.0, -0.012, 0.0)
             pb["Pelvis"].rotation_euler = deg_xyz(0.0, 0.0, waddle)
-            pb["Spine"].rotation_euler = deg_xyz(10.0, -7.0, -3.0)
-            pb["Head"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(10.0, -6.0, -2.5)
+            pb["Head"].rotation_euler = deg_xyz(-7.0, 0.0, 0.0)
             pb["Thigh_L"].rotation_euler = deg_xyz(leg_b, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(32.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(30.0, 0.0, 0.0)
             pb["Thigh_R"].rotation_euler = deg_xyz(-leg_f, 0.0, 0.0)
             pb["Calf_R"].rotation_euler = deg_xyz(18.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(-34.0, 0.0, -8.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(34.0, 0.0, 8.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-44.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-36.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(-30.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(30.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-40.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-32.0, 0.0, -4.0)
         elif f == 15:
-            pb["Pelvis"].location = (0.0, 0.045, 0.0)
-            pb["Spine"].rotation_euler = deg_xyz(12.0, 0.0, 0.0)
-            pb["Head"].rotation_euler = deg_xyz(-9.0, 0.0, 0.0)
+            pb["Pelvis"].location = (0.0, 0.038, 0.0)
+            pb["Spine"].rotation_euler = deg_xyz(11.0, 0.0, 0.0)
+            pb["Head"].rotation_euler = deg_xyz(-8.0, 0.0, 0.0)
             pb["Thigh_L"].rotation_euler = deg_xyz(-14.0, 0.0, 0.0)
-            pb["Calf_L"].rotation_euler = deg_xyz(38.0, 0.0, 0.0)
+            pb["Calf_L"].rotation_euler = deg_xyz(34.0, 0.0, 0.0)
             pb["Thigh_R"].rotation_euler = deg_xyz(-6.0, 0.0, 0.0)
             pb["Calf_R"].rotation_euler = deg_xyz(8.0, 0.0, 0.0)
-            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, -8.0)
-            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, 8.0)
-            pb["LowerArm_L"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
-            pb["LowerArm_R"].rotation_euler = deg_xyz(-38.0, 0.0, 0.0)
+            pb["UpperArm_L"].rotation_euler = deg_xyz(0.0, 0.0, drop)
+            pb["UpperArm_R"].rotation_euler = deg_xyz(0.0, 0.0, -drop)
+            pb["LowerArm_L"].rotation_euler = deg_xyz(-34.0, 0.0, 4.0)
+            pb["LowerArm_R"].rotation_euler = deg_xyz(-34.0, 0.0, -4.0)
         key_all_bones(arm_obj, f)
     return 20
 
@@ -538,7 +546,7 @@ def process_character(cfg):
     # Export Idle / Walk / Run Animation FBXs
     scene = bpy.context.scene
     for anim_name, fn in (
-        ("Idle", lambda: build_idle_action(arm_obj)),
+        ("Idle", lambda: build_idle_action(arm_obj, cfg["is_chubby"])),
         ("Walk", lambda: build_walk_action(arm_obj, cfg["is_chubby"])),
         ("Run",  lambda: build_run_action(arm_obj, cfg["is_chubby"])),
     ):
@@ -560,8 +568,8 @@ def render_walk_check():
         mesh = next((o for o in sel if o.type == "MESH"), None)
         if arm:
             arm.location.x = xoff
-            # Pose mid-stride Run frame 0 to verify ZERO hand stretching!
-            build_run_action(arm, cfg["is_chubby"])
+            # Pose Idle frame 0 to verify arms hang naturally close to the legs!
+            build_idle_action(arm, cfg["is_chubby"])
             bpy.context.scene.frame_set(0)
         bc_path = os.path.join(TEX_DIR, f"T_{cfg['name']}_BaseColor.png")
         if mesh and os.path.exists(bc_path):
