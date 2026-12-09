@@ -87,6 +87,7 @@ private:
 	TArray<TObjectPtr<UStaticMeshComponent>> SmokePlumes;
 
 	FVector InitialRocketLoc = FVector::ZeroVector;
+	FRotator InitialRocketRot = FRotator::ZeroRotator;
 	bool bHasInitialLoc = false;
 	bool bIsLaunching = false;
 	float LaunchElapsed = 0.0f;

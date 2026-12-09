@@ -75,7 +75,12 @@ void ARocketLaunchFXController::BeginPlay()
 
 	if (TargetRocketActor)
 	{
+		if (USceneComponent* TargetRoot = TargetRocketActor->GetRootComponent())
+		{
+			TargetRoot->SetMobility(EComponentMobility::Movable);
+		}
 		InitialRocketLoc = TargetRocketActor->GetActorLocation();
+		InitialRocketRot = TargetRocketActor->GetActorRotation();
 		bHasInitialLoc = true;
 	}
 
@@ -149,10 +154,18 @@ void ARocketLaunchFXController::TriggerRocketLaunch()
 		return;
 	}
 
-	if (TargetRocketActor && !bHasInitialLoc)
+	if (TargetRocketActor)
 	{
-		InitialRocketLoc = TargetRocketActor->GetActorLocation();
-		bHasInitialLoc = true;
+		if (USceneComponent* TargetRoot = TargetRocketActor->GetRootComponent())
+		{
+			TargetRoot->SetMobility(EComponentMobility::Movable);
+		}
+		if (!bHasInitialLoc)
+		{
+			InitialRocketLoc = TargetRocketActor->GetActorLocation();
+			InitialRocketRot = TargetRocketActor->GetActorRotation();
+			bHasInitialLoc = true;
+		}
 	}
 
 	bIsLaunching = true;
@@ -177,7 +190,7 @@ void ARocketLaunchFXController::ResetRocket()
 
 	if (TargetRocketActor && bHasInitialLoc)
 	{
-		TargetRocketActor->SetActorLocation(InitialRocketLoc);
+		TargetRocketActor->SetActorLocationAndRotation(InitialRocketLoc, InitialRocketRot, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	ThrusterGlowLight->SetVisibility(false);
 	ThrusterGlowLight->SetIntensity(0.0f);
@@ -267,7 +280,15 @@ void ARocketLaunchFXController::Tick(float DeltaTime)
 	const FVector RocketPos = PadLoc + FVector(0.0f, 0.0f, ClimbZ) + ShakeOffset;
 	if (TargetRocketActor)
 	{
-		TargetRocketActor->SetActorLocation(RocketPos);
+		FRotator RocketRot = InitialRocketRot;
+		if (LaunchElapsed >= 2.2f)
+		{
+			const float FlightT = LaunchElapsed - 2.2f;
+			const float Wobble = FMath::Clamp(1.0f - FlightT * 0.12f, 0.15f, 1.0f);
+			RocketRot.Pitch += FMath::Sin(FlightT * 5.2f) * 2.2f * Wobble;
+			RocketRot.Roll  += FMath::Cos(FlightT * 4.4f) * 2.2f * Wobble;
+		}
+		TargetRocketActor->SetActorLocationAndRotation(RocketPos, RocketRot, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 
 	// Blazing flickering thruster flames & crater-illuminating orange glow!

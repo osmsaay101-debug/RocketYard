@@ -135,7 +135,9 @@ def run():
     fx.set_actor_label("MapV2_RocketLaunchFX")
     fx.set_folder_path("RocketMineSilo")
     if rocket_actor:
+        rocket_actor.static_mesh_component.set_editor_property("mobility", unreal.ComponentMobility.MOVABLE)
         fx.set_editor_property("target_rocket_actor", rocket_actor)
+        print("[VFX] Set RocketSilo_Rocket_Preview Mobility=MOVABLE so it lifts off cleanly!")
     if "SFX_Rocket_LaunchRoar" in sounds:
         fx.set_editor_property("launch_roar_sound", sounds["SFX_Rocket_LaunchRoar"])
     if "SFX_Guard_EveningSiren" in sounds:
