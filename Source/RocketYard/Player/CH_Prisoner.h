@@ -14,6 +14,7 @@ class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
 class UAnimSequence;
+class AFishingBobber;
 struct FInputActionValue;
 
 UCLASS()
@@ -59,6 +60,15 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_FlipPickAxeMode();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_CastFishingLine(float ChargeAlpha);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_ReelFishingLine();
+
+	FVector GetFishingRodTipWorldLocation() const;
+	void ClearActiveBobber(AFishingBobber* Bobber);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
 	void ToggleCameraPerspective();
@@ -119,6 +129,9 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_PickAxeMode, BlueprintReadOnly, Category = "RocketYard|Tools")
 	bool bPickAxeInAxeMode = true;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<AFishingBobber> ActiveFishingBobber;
+
 	UFUNCTION()
 	void OnRep_EquippedTool();
 
@@ -136,6 +149,8 @@ protected:
 	float ToolFlipTimer = 0.f;
 	float FlipStartYaw = -14.f;
 	float FlipTargetYaw = -14.f;
+	bool bChargingCast = false;
+	float CastChargeAlpha = 0.f;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
 	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 
@@ -242,6 +257,7 @@ protected:
 	void HandleHolster();
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
+	void HandlePrimaryUseRelease();
 	void HandleFlipTool();
 	void HandleToggleCamera();
 	void HandleSprintStart();
