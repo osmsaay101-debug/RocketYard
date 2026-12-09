@@ -4,6 +4,10 @@
 #include "Core/PC_PrisonerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Animation/AnimSequence.h"
+#include "Engine/SkeletalMesh.h"
+#include "UObject/ConstructorHelpers.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -29,6 +33,29 @@ ACH_Prisoner::ACH_Prisoner()
 	CarryAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CarryAttachPoint"));
 	CarryAttachPoint->SetupAttachment(FirstPersonCamera);
 	CarryAttachPoint->SetRelativeLocation(FVector(90.f, 0.f, -20.f));
+
+	if (USkeletalMeshComponent* CharMesh = GetMesh())
+	{
+		CharMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+		CharMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		CharMesh->SetOwnerNoSee(true);
+		CharMesh->bCastHiddenShadow = true;
+
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> PrisonerMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V2.SK_Prisoner_V2"));
+		if (PrisonerMeshFinder.Succeeded())
+		{
+			CharMesh->SetSkeletalMesh(PrisonerMeshFinder.Object);
+		}
+	}
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Idle.Anim_Prisoner_V2_Idle"));
+	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Walk.Anim_Prisoner_V2_Walk"));
+	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V2_Run.Anim_Prisoner_V2_Run"));
+	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 }
 
 void ACH_Prisoner::BeginPlay()
@@ -46,6 +73,34 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	if (HasAuthority() && StashComponent)
 	{
 		StashComponent->TickOxygen(DeltaSeconds);
+	}
+
+	UpdateLocomotionAnimation();
+}
+
+void ACH_Prisoner::UpdateLocomotionAnimation()
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (!CharMesh || !CharMesh->GetSkeletalMeshAsset())
+	{
+		return;
+	}
+
+	const float Speed2D = GetVelocity().Size2D();
+	UAnimSequence* DesiredAnim = IdleAnim;
+	if (Speed2D >= 420.f && RunAnim)
+	{
+		DesiredAnim = RunAnim;
+	}
+	else if (Speed2D >= 15.f && WalkAnim)
+	{
+		DesiredAnim = WalkAnim;
+	}
+
+	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
+	{
+		ActiveLocomotionAnim = DesiredAnim;
+		CharMesh->PlayAnimation(DesiredAnim, true);
 	}
 }
 
