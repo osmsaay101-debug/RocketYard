@@ -9,6 +9,7 @@ class UCOMP_PrisonerStash;
 class USceneComponent;
 class UInputMappingContext;
 class UInputAction;
+class UAnimSequence;
 struct FInputActionValue;
 
 UCLASS()
@@ -76,6 +77,19 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ShoveAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> IdleAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> WalkAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> RunAnim;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
+
+	void UpdateLocomotionAnimation();
 	void EnsureFallbackInputSetup();
 	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);
