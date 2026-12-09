@@ -7,6 +7,7 @@
 class UCameraComponent;
 class UCOMP_PrisonerStash;
 class USceneComponent;
+class UStaticMeshComponent;
 class UInputMappingContext;
 class UInputAction;
 struct FInputActionValue;
@@ -30,6 +31,12 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Interaction")
 	void Server_TryInteract();
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Mining")
+	void Server_PickaxeSwing();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayPickaxeSwing();
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Chaos")
 	void Server_MeleeShove();
 
@@ -48,6 +55,21 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Mining")
+	TObjectPtr<USceneComponent> PickaxePivot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Mining")
+	TObjectPtr<UStaticMeshComponent> PickaxeHandleMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Mining")
+	TObjectPtr<UStaticMeshComponent> PickaxeHeadMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mining")
+	float PickaxeRange = 320.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mining")
+	float PickaxeCooldown = 0.34f;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<AActor> CarriedActor;
@@ -76,10 +98,22 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ShoveAction;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> DigSwingAction;
+
 	void EnsureFallbackInputSetup();
 	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
 	void HandleInteract();
 	void HandleShove();
+	void HandleDigSwing();
+	void UpdatePickaxeAnimation(float DeltaSeconds);
+
+private:
+	float PickaxeSwingAnimTimer = 0.f;
+	float PickaxeSwingDuration = 0.30f;
+	double LastPickaxeSwingTime = -10.0;
+	FVector PickaxeRestLocation = FVector(46.f, 24.f, -22.f);
+	FRotator PickaxeRestRotation = FRotator(-12.f, -18.f, 8.f);
 };

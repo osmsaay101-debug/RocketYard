@@ -313,128 +313,72 @@ def build_cave_interior_map(meshes):
 
     level_sys, _ = reset_or_create_level(interior_path)
 
-    # Atmospheric height fog for subterranean depth (subtle so interior stays readable)
-    fog = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(2500, 0, -250), unreal.Rotator(0, 0, 0))
+    # Atmospheric height fog for subterranean depth
+    fog = unreal.EditorLevelLibrary.spawn_actor_from_class(unreal.ExponentialHeightFog, unreal.Vector(1500, 0, 150), unreal.Rotator(0, 0, 0))
     if fog:
         fog.set_actor_label("CaveAtmosphereFog")
-        fog.component.set_editor_property("fog_density", 0.0055)
+        fog.component.set_editor_property("fog_density", 0.0045)
         fog.component.set_editor_property("fog_inscattering_luminance", unreal.LinearColor(0.03, 0.05, 0.08, 1.0))
 
-    # Gently downward-sloping cavern chain along +X
-    # TunnelWide_1: X in [-300, 700], Z: 0 -> -140
-    spawn_mesh("Cave_TunnelWide_1", meshes.get("SM_Cave_TunnelWide"), (200, 0, 0))
-    # TunnelWide_2: X in [700, 1700], Z: -140 -> -280
-    spawn_mesh("Cave_TunnelWide_2", meshes.get("SM_Cave_TunnelWide"), (1200, 0, -140))
-    # Central Hall (vaulted cavern, floor Z = -280): X in [1700, 4100]
-    spawn_mesh("Cave_CentralHall", meshes.get("SM_Cave_CentralHall"), (2900, 0, -280))
-    # Connector Tunnel 3: X in [4100, 5100], Z: -280 -> -420
-    spawn_mesh("Cave_TunnelWide_3", meshes.get("SM_Cave_TunnelWide"), (4600, 0, -280))
-    # Deep Crystal Chamber (vaulted cavern, floor Z = -420): X in [5100, 7300]
-    spawn_mesh("Cave_CrystalChamber", meshes.get("SM_Cave_CrystalChamber"), (6200, 0, -420))
+    # Solid NON-DIGGABLE Floor (Z = 0) & Ceiling (Z = 450) spanning the entire 36m x 24m diggable mine!
+    plane = unreal.EditorAssetLibrary.load_asset("/Engine/BasicShapes/Plane")
+    rock_mat = unreal.EditorAssetLibrary.load_asset("/Game/Art/DormIsland/Materials/M_Nature_CliffRock") or unreal.EditorAssetLibrary.load_asset("/Game/Art/Materials/M_Rock_Tex")
+    if plane:
+        floor_actor = spawn_mesh("Cave_SolidFloor", plane, (1500.0, 0.0, 0.0), (0.0, 0.0, 0.0))
+        if floor_actor:
+            floor_actor.set_actor_scale3d(unreal.Vector(42.0, 30.0, 1.0))
+            if rock_mat:
+                floor_actor.static_mesh_component.set_material(0, rock_mat)
 
-    # Seamless Sloped Minecart Rails (Rotator uses roll=0, pitch=slope_pitch, yaw=0)
-    slope_pitch = math.degrees(math.atan2(-140.0, 1000.0))  # -7.9696 deg
-    for idx, rx in enumerate((-3.0, 591.0, 1185.0, 1403.0)):
-        spawn_mesh(
-            f"Cave_Rail_Slope_{idx+1}",
-            meshes.get("SM_Cave_RailStraight"),
-            (rx, 0, tunnel_floor_z(rx) + 2.0),
-            (0.0, slope_pitch, 0.0),
-        )
-    spawn_mesh("Cave_Rail_Hall", meshes.get("SM_Cave_RailStraight"), (2000, 0, -280), (0, 0, 0))
+        ceil_actor = spawn_mesh("Cave_SolidCeiling", plane, (1500.0, 0.0, 452.0), (180.0, 0.0, 0.0))
+        if ceil_actor:
+            ceil_actor.set_actor_scale3d(unreal.Vector(42.0, 30.0, 1.0))
+            if rock_mat:
+                ceil_actor.static_mesh_component.set_material(0, rock_mat)
 
-    # Interior props: Crate Stacks + Natural Rock Pillars (keeping center wide open for 8 players)
-    crate_mesh = meshes.get("SM_Cave_CrateStack")
-    for idx, (cx, cy, cz, cyaw) in enumerate([
-        (-100, 245, tunnel_floor_z(-100), 18),
-        (950, -245, tunnel_floor_z(950), -25),
-        (1950, -680, -280, 12),
-        (2550, 760, -280, -40),
-        (3680, -620, -280, 35),
-        (5480, 480, -420, -15),
+    # Minecart rails along the pre-carved starter corridor (X: -300..750, Y=0, Z=0)
+    for idx, rx in enumerate((-150.0, 350.0)):
+        spawn_mesh(f"Cave_Rail_{idx+1}", meshes.get("SM_Cave_RailStraight"), (rx, 0.0, 2.0), (0.0, 0.0, 0.0))
+
+    # Warm lantern lights along the starter corridor + ambient bounce fills so newly dug tunnels stay readable
+    for idx, (lx, ly, lz) in enumerate([
+        (-50.0, -110.0, 280.0),
+        (350.0, 110.0, 280.0),
+        (700.0, -110.0, 280.0),
     ]):
-        spawn_mesh(f"Cave_CrateStack_{idx+1}", crate_mesh, (cx, cy, cz), (0, 0, cyaw))
+        spawn_point_light(f"Cave_CorridorLight_{idx+1}", (lx, ly, lz), (1.0, 0.78, 0.48), 3.4, 1450.0, cast_shadows=False)
 
-    pillar_mesh = meshes.get("SM_Cave_RockPillar")
-    for idx, (px, py, pz, pyaw) in enumerate([
-        (2150, -520, -280, 15),
-        (2150, 520, -280, 95),
-        (3550, -520, -280, 200),
-        (3550, 520, -280, -60),
-        (5850, -460, -420, 40),
-        (6550, 460, -420, 140),
-    ]):
-        spawn_mesh(f"Cave_RockPillar_{idx+1}", pillar_mesh, (px, py, pz), (0, 0, pyaw))
-
-    # Warm Lantern Posts & Point Lights along slope, hall & deep tunnel
-    lantern_spots = [
-        (150, 265, tunnel_floor_z(150), 180),
-        (1150, -265, tunnel_floor_z(1150), 0),
-        (2150, -720, -280, 45),
-        (2150, 720, -280, -45),
-        (3650, -720, -280, 135),
-        (3650, 720, -280, -135),
-        (4600, 265, -280 - 0.14 * (4600 - 4100), 180),
-        (5600, -550, -420, 30),
-        (6700, 550, -420, -150),
-    ]
-    for idx, (lx, ly, lz, yaw) in enumerate(lantern_spots):
-        spawn_mesh(f"Cave_LanternPost_{idx+1}", meshes.get("SM_Cave_LanternPost"), (lx, ly, lz), (0, 0, yaw))
-        spawn_point_light(f"Cave_Light_{idx+1}", (lx, ly, lz + 235), (1.0, 0.78, 0.50), 3.2, 1250.0, cast_shadows=True)
-
-    # Cool cyan crystal glows + eerie green gas glow in Deep Crystal Chamber
-    spawn_point_light("Crystal_Glow_1", (6050, -460, -160), (0.28, 0.82, 0.95), 2.8, 1400.0, cast_shadows=False)
-    spawn_point_light("Crystal_Glow_2", (6350, 460, -160), (0.28, 0.82, 0.95), 2.8, 1400.0, cast_shadows=False)
-    spawn_point_light("GasZone_EerieGlow", (6200, 0, -280), (0.30, 0.85, 0.40), 1.6, 900.0, cast_shadows=False)
-
-    # Wide shadowless ambient bounce fill lights so shadows never crush to black
     for idx, (ax, ay, az) in enumerate([
-        (700, 0, 120),
-        (2900, 0, 220),
-        (4600, 0, -40),
-        (6200, 0, 40),
+        (600.0, 0.0, 340.0),
+        (1650.0, -550.0, 340.0),
+        (1650.0, 550.0, 340.0),
+        (2600.0, 0.0, 340.0),
     ]):
         spawn_point_light(
             f"Cave_AmbientFill_{idx+1}",
             (ax, ay, az),
-            (0.62, 0.70, 0.82),
-            intensity=1.15,
-            radius=2400.0,
+            (0.68, 0.75, 0.86),
+            intensity=1.45,
+            radius=2600.0,
             cast_shadows=False,
             use_inverse_squared=False,
-            falloff_exponent=1.5,
+            falloff_exponent=1.4,
         )
 
     # Cave Mechanics Actors
-    blocker_cls = unreal.load_class(None, "/Script/RocketYard.CaveRubbleBlocker")
-    blocker = None
-    if blocker_cls:
-        blocker = unreal.EditorLevelLibrary.spawn_actor_from_class(blocker_cls, unreal.Vector(4150, 0, -280), unreal.Rotator(0, 0, 0))
-        if blocker:
-            blocker.set_actor_label("CaveRubble_DeepConnector")
-            rubble_mesh = meshes.get("SM_Cave_RubbleCollapse")
-            if rubble_mesh:
-                blocker.get_editor_property("rubble_mesh").set_static_mesh(rubble_mesh)
-
     noise_cls = unreal.load_class(None, "/Script/RocketYard.CaveNoiseManager")
     noise_mgr = None
     if noise_cls:
-        noise_mgr = unreal.EditorLevelLibrary.spawn_actor_from_class(noise_cls, unreal.Vector(2900, 0, -80), unreal.Rotator(0, 0, 0))
+        noise_mgr = unreal.EditorLevelLibrary.spawn_actor_from_class(noise_cls, unreal.Vector(600.0, 0.0, 180.0), unreal.Rotator(0, 0, 0))
         if noise_mgr:
             noise_mgr.set_actor_label("CaveNoiseManager")
-            if blocker:
-                noise_mgr.set_editor_property("linked_blockers", [blocker])
 
     cart_cls = unreal.load_class(None, "/Script/RocketYard.CaveMinecart")
     cart = None
     if cart_cls:
-        cart_start = unreal.Vector(1650, 0, -253)
-        cart_end = unreal.Vector(-300, 0, 20)
-        cart = unreal.EditorLevelLibrary.spawn_actor_from_class(
-            cart_cls,
-            cart_start,
-            unreal.Rotator(roll=0.0, pitch=slope_pitch, yaw=0.0),
-        )
+        cart_start = unreal.Vector(550.0, 0.0, 10.0)
+        cart_end = unreal.Vector(-300.0, 0.0, 10.0)
+        cart = unreal.EditorLevelLibrary.spawn_actor_from_class(cart_cls, cart_start, unreal.Rotator(0.0, 0.0, 0.0))
         if cart:
             cart.set_actor_label("CaveMinecart")
             cart_mesh = meshes.get("SM_Cave_Minecart")
@@ -443,68 +387,55 @@ def build_cave_interior_map(meshes):
             cart.set_editor_property("track_start_location", cart_start)
             cart.set_editor_property("track_end_location", cart_end)
 
+    # Toxic Gas Pocket deeper inside the diggable mine (triggers Helium voice up to 10m!)
     gas_cls = unreal.load_class(None, "/Script/RocketYard.CaveGasZone")
     if gas_cls:
-        gas = unreal.EditorLevelLibrary.spawn_actor_from_class(gas_cls, unreal.Vector(6200, 0, -220), unreal.Rotator(0, 0, 0))
+        gas = unreal.EditorLevelLibrary.spawn_actor_from_class(gas_cls, unreal.Vector(2150.0, 150.0, 180.0), unreal.Rotator(0, 0, 0))
         if gas:
-            gas.set_actor_label("CaveGasZone_CrystalVault")
+            gas.set_actor_label("CaveGasZone_DeepMine")
+            spawn_point_light("GasZone_EerieGlow", (2150.0, 150.0, 260.0), (0.30, 0.90, 0.42), 2.2, 1000.0, cast_shadows=False)
 
-    # Y-JUNCTION INSIDE CAVE:
-    # 1) LEFT BRANCH (CentralHall South Side Y = -920): Breakable hidden dirt wall -> permanently opens to Rocket Silo Passage!
+    # UNIFIED FULL-CAVERN 3D DIGGABLE SIDE-WALL GRID (24x16x3 = 36m x 24m x 4.5m, Bedrock outer boundary!)
+    # Every side wall around the starter corridor is 100% diggable with Left-Click pickaxe swings!
     dig_cls = unreal.load_class(None, "/Script/RocketYard.CaveDiggableGrid")
     if dig_cls:
-        secret_wall = unreal.EditorLevelLibrary.spawn_actor_from_class(
+        full_grid = unreal.EditorLevelLibrary.spawn_actor_from_class(
             dig_cls,
-            unreal.Vector(2900.0, -780.0, -280.0),
-            unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0),
-        )
-        if secret_wall:
-            secret_wall.set_actor_label("Cave_SecretSiloWall")
-            secret_wall.set_editor_property("is_secret_passage_wall", True)
-            secret_wall.set_editor_property("grid_size_x", 2)
-            secret_wall.set_editor_property("grid_size_y", 3)
-            secret_wall.set_editor_property("grid_size_z", 2)
-            secret_wall.set_editor_property("block_size", 150.0)
-            if noise_mgr:
-                secret_wall.set_editor_property("linked_noise_manager", noise_mgr)
-
-        # 2) RIGHT/FORWARD BRANCH (Deep Crystal Chamber): Large 3D Diggable Wall Grid with unbreakable Bedrock outer shell!
-        deep_grid = unreal.EditorLevelLibrary.spawn_actor_from_class(
-            dig_cls,
-            unreal.Vector(5400.0, 0.0, -420.0),
+            unreal.Vector(-300.0, 0.0, 0.0),
             unreal.Rotator(roll=0.0, pitch=0.0, yaw=0.0),
         )
-        if deep_grid:
-            deep_grid.set_actor_label("Cave_DeepDiggableMine")
-            deep_grid.set_editor_property("is_secret_passage_wall", False)
-            deep_grid.set_editor_property("grid_size_x", 10)
-            deep_grid.set_editor_property("grid_size_y", 8)
-            deep_grid.set_editor_property("grid_size_z", 3)
-            deep_grid.set_editor_property("block_size", 150.0)
+        if full_grid:
+            full_grid.set_actor_label("Cave_FullDiggableMine")
+            full_grid.set_editor_property("full_cavern_mode", True)
+            full_grid.set_editor_property("is_secret_passage_wall", False)
+            full_grid.set_editor_property("grid_size_x", 24)
+            full_grid.set_editor_property("grid_size_y", 16)
+            full_grid.set_editor_property("grid_size_z", 3)
+            full_grid.set_editor_property("block_size", 150.0)
             if noise_mgr:
-                deep_grid.set_editor_property("linked_noise_manager", noise_mgr)
+                full_grid.set_editor_property("linked_noise_manager", noise_mgr)
             if cart:
-                deep_grid.set_editor_property("linked_minecart", cart)
+                full_grid.set_editor_property("linked_minecart", cart)
 
-    # Starter showcase absurd props in CentralHall (OldPrisonRadio + SF6Canister) so player can test Rust Harbor music & SF6 deep voice right away
+    # Starter showcase absurd props in the entry corridor (OldPrisonRadio + SF6Canister)
     prop_cls = unreal.load_class(None, "/Script/RocketYard.CaveAbsurdPropActor")
     if prop_cls:
-        radio = unreal.EditorLevelLibrary.spawn_actor_from_class(prop_cls, unreal.Vector(2550.0, 680.0, -240.0), unreal.Rotator(0.0, -30.0, 0.0))
+        radio = unreal.EditorLevelLibrary.spawn_actor_from_class(prop_cls, unreal.Vector(180.0, 115.0, 30.0), unreal.Rotator(0.0, -30.0, 0.0))
         if radio:
             radio.set_actor_label("CaveProp_OldPrisonRadio")
             radio.set_editor_property("prop_type", unreal.CaveAbsurdPropType.OLD_PRISON_RADIO)
-        sf6 = unreal.EditorLevelLibrary.spawn_actor_from_class(prop_cls, unreal.Vector(2720.0, 650.0, -240.0), unreal.Rotator(0.0, 15.0, 0.0))
+        sf6 = unreal.EditorLevelLibrary.spawn_actor_from_class(prop_cls, unreal.Vector(320.0, 115.0, 30.0), unreal.Rotator(0.0, 15.0, 0.0))
         if sf6:
             sf6.set_actor_label("CaveProp_SF6Canister")
             sf6.set_editor_property("prop_type", unreal.CaveAbsurdPropType.SF6_CANISTER)
 
-    # Secret Rocket Silo Passage behind the breakable Left Branch wall at Y-Junction (stays permanently open once dug!)
-    # Default target matches K3's Secret Rocket Mine Silo +X tunnel mouth in Map_Island_Main: (5050, 11050, 180)
+    # Hidden Secret Rocket Silo Passage tucked inside the Left Alcove (X=4..6, Y=1..2 -> world X=450, Y=-900, Z=0)
+    # Hidden behind 4 layers of diggable dirt/rock walls — stays permanently open once dug through!
     silo_portal_cls = unreal.load_class(None, "/Script/RocketYard.CaveRocketSiloPortal")
     if silo_portal_cls:
         silo_exit = unreal.EditorLevelLibrary.spawn_actor_from_class(
             silo_portal_cls,
-            unreal.Vector(2900.0, -1180.0, -280.0),
+            unreal.Vector(450.0, -900.0, 0.0),
             unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0),
         )
         if silo_exit:
@@ -519,10 +450,10 @@ def build_cave_interior_map(meshes):
             # Coordinates of K3's Rocket Silo +X timber tunnel mouth in Map_Island_Main (PR #14)
             silo_exit.set_editor_property("target_world_location", unreal.Vector(5050.0, 11050.0, 180.0))
             silo_exit.set_editor_property("target_world_rotation", unreal.Rotator(roll=0.0, pitch=0.0, yaw=180.0))
-            spawn_point_light("RocketSiloPassage_Glow", (2900.0, -1040.0, -90.0), (1.0, 0.56, 0.18), 3.6, 950.0, cast_shadows=False)
+            spawn_point_light("RocketSiloPassage_Glow", (450.0, -820.0, 220.0), (1.0, 0.56, 0.18), 3.6, 850.0, cast_shadows=False)
 
     level_sys.save_current_level()
-    unreal.log(f"[K2_Cave_Setup] Egimli ic magara haritasi kaydedildi: {interior_path}")
+    unreal.log(f"[K2_Cave_Setup] Tamamen kazilabilir yan duvarli maden haritasi kaydedildi: {interior_path}")
     return interior_path
 
 

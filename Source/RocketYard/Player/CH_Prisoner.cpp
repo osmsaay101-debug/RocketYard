@@ -1,9 +1,13 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Cave/CaveDiggableGrid.h"
+#include "Cave/CaveRubbleBlocker.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
 #include "InputAction.h"
@@ -12,7 +16,9 @@
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "GameFramework/PlayerController.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
 
 ACH_Prisoner::ACH_Prisoner()
 {
@@ -29,6 +35,39 @@ ACH_Prisoner::ACH_Prisoner()
 	CarryAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CarryAttachPoint"));
 	CarryAttachPoint->SetupAttachment(FirstPersonCamera);
 	CarryAttachPoint->SetRelativeLocation(FVector(90.f, 0.f, -20.f));
+
+	// First-person 3D Pickaxe held in right hand for swinging at mine side walls with Left Click
+	PickaxePivot = CreateDefaultSubobject<USceneComponent>(TEXT("PickaxePivot"));
+	PickaxePivot->SetupAttachment(FirstPersonCamera);
+	PickaxePivot->SetRelativeLocation(PickaxeRestLocation);
+	PickaxePivot->SetRelativeRotation(PickaxeRestRotation);
+
+	PickaxeHandleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PickaxeHandleMesh"));
+	PickaxeHandleMesh->SetupAttachment(PickaxePivot);
+	PickaxeHandleMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PickaxeHandleMesh->SetCastShadow(false);
+
+	PickaxeHeadMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PickaxeHeadMesh"));
+	PickaxeHeadMesh->SetupAttachment(PickaxePivot);
+	PickaxeHeadMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	PickaxeHeadMesh->SetCastShadow(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	if (CylMesh.Succeeded())
+	{
+		PickaxeHandleMesh->SetStaticMesh(CylMesh.Object);
+		PickaxeHandleMesh->SetRelativeLocation(FVector(0.f, 0.f, 12.f));
+		PickaxeHandleMesh->SetRelativeScale3D(FVector(0.04f, 0.04f, 0.56f));
+	}
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (CubeMesh.Succeeded())
+	{
+		PickaxeHeadMesh->SetStaticMesh(CubeMesh.Object);
+		PickaxeHeadMesh->SetRelativeLocation(FVector(4.f, 0.f, 38.f));
+		PickaxeHeadMesh->SetRelativeRotation(FRotator(0.f, 0.f, 0.f));
+		PickaxeHeadMesh->SetRelativeScale3D(FVector(0.36f, 0.055f, 0.075f));
+	}
 }
 
 void ACH_Prisoner::BeginPlay()
@@ -37,6 +76,21 @@ void ACH_Prisoner::BeginPlay()
 
 	EnsureFallbackInputSetup();
 	ApplyDefaultInputMappingContext();
+
+	if (PickaxeHandleMesh)
+	{
+		if (UMaterialInterface* WoodMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_WoodWorn.M_Dorm_WoodWorn")))
+		{
+			PickaxeHandleMesh->SetMaterial(0, WoodMat);
+		}
+	}
+	if (PickaxeHeadMesh)
+	{
+		if (UMaterialInterface* IronMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/DormIsland/Materials/M_Dorm_RustyIron.M_Dorm_RustyIron")))
+		{
+			PickaxeHeadMesh->SetMaterial(0, IronMat);
+		}
+	}
 }
 
 void ACH_Prisoner::Tick(float DeltaSeconds)
@@ -47,6 +101,8 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	{
 		StashComponent->TickOxygen(DeltaSeconds);
 	}
+
+	UpdatePickaxeAnimation(DeltaSeconds);
 }
 
 void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
@@ -78,6 +134,10 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		if (ShoveAction)
 		{
 			EnhancedInput->BindAction(ShoveAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleShove);
+		}
+		if (DigSwingAction)
+		{
+			EnhancedInput->BindAction(DigSwingAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleDigSwing);
 		}
 	}
 }
@@ -113,6 +173,12 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		UInputAction* Action = NewObject<UInputAction>(this);
 		Action->ValueType = EInputActionValueType::Boolean;
 		ShoveAction = Action;
+	}
+	if (!DigSwingAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		DigSwingAction = Action;
 	}
 
 	if (!DefaultMappingContext)
@@ -152,6 +218,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(JumpAction, EKeys::SpaceBar);
 		Context->MapKey(InteractAction, EKeys::E);
 		Context->MapKey(ShoveAction, EKeys::F);
+		Context->MapKey(DigSwingAction, EKeys::LeftMouseButton);
 
 		DefaultMappingContext = Context;
 	}
@@ -214,6 +281,114 @@ void ACH_Prisoner::HandleInteract()
 void ACH_Prisoner::HandleShove()
 {
 	Server_MeleeShove();
+}
+
+void ACH_Prisoner::HandleDigSwing()
+{
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (Now - LastPickaxeSwingTime < PickaxeCooldown)
+	{
+		return;
+	}
+	LastPickaxeSwingTime = Now;
+	PickaxeSwingAnimTimer = PickaxeSwingDuration;
+	Server_PickaxeSwing();
+}
+
+void ACH_Prisoner::UpdatePickaxeAnimation(float DeltaSeconds)
+{
+	if (!PickaxePivot)
+	{
+		return;
+	}
+
+	if (PickaxeSwingAnimTimer > 0.f)
+	{
+		PickaxeSwingAnimTimer = FMath::Max(0.f, PickaxeSwingAnimTimer - DeltaSeconds);
+		const float Progress = 1.f - (PickaxeSwingAnimTimer / FMath::Max(0.01f, PickaxeSwingDuration));
+
+		// Snappy 3-stage pickaxe chop: quick wind-up (0..0.22), fast downward strike (0.22..0.52), ease-out recover (0.52..1.0)
+		float PitchOffset = 0.f;
+		float FwdOffset = 0.f;
+		if (Progress < 0.22f)
+		{
+			const float T = Progress / 0.22f;
+			PitchOffset = FMath::Lerp(0.f, 34.f, T);
+			FwdOffset = FMath::Lerp(0.f, -8.f, T);
+		}
+		else if (Progress < 0.52f)
+		{
+			const float T = (Progress - 0.22f) / 0.30f;
+			PitchOffset = FMath::Lerp(34.f, -62.f, T * T);
+			FwdOffset = FMath::Lerp(-8.f, 18.f, T);
+		}
+		else
+		{
+			const float T = (Progress - 0.52f) / 0.48f;
+			const float Ease = 1.f - FMath::Pow(1.f - T, 2.f);
+			PitchOffset = FMath::Lerp(-62.f, 0.f, Ease);
+			FwdOffset = FMath::Lerp(18.f, 0.f, Ease);
+		}
+
+		PickaxePivot->SetRelativeLocation(PickaxeRestLocation + FVector(FwdOffset, 0.f, FwdOffset * -0.25f));
+		PickaxePivot->SetRelativeRotation(PickaxeRestRotation + FRotator(PitchOffset, 0.f, 0.f));
+	}
+	else
+	{
+		PickaxePivot->SetRelativeLocation(PickaxeRestLocation);
+		PickaxePivot->SetRelativeRotation(PickaxeRestRotation);
+	}
+}
+
+void ACH_Prisoner::Multicast_PlayPickaxeSwing_Implementation()
+{
+	if (!IsLocallyControlled())
+	{
+		PickaxeSwingAnimTimer = PickaxeSwingDuration;
+	}
+}
+
+void ACH_Prisoner::Server_PickaxeSwing_Implementation()
+{
+	if (!FirstPersonCamera || !GetWorld())
+	{
+		return;
+	}
+
+	Multicast_PlayPickaxeSwing();
+
+	const FVector Start = FirstPersonCamera->GetComponentLocation();
+	const FVector End = Start + (GetControlRotation().Vector() * PickaxeRange);
+
+	FHitResult HitResult;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PickaxeSwingTrace), false);
+	Params.AddIgnoredActor(this);
+
+	if (!GetWorld()->LineTraceSingleByChannel(HitResult, Start, End, ECC_Visibility, Params))
+	{
+		return;
+	}
+
+	AActor* HitActor = HitResult.GetActor();
+	if (ACaveDiggableGrid* Grid = Cast<ACaveDiggableGrid>(HitActor))
+	{
+		// Only side walls are diggable! Reject floor & ceiling hits (|Normal.Z| > 0.65)
+		if (FMath::Abs(HitResult.ImpactNormal.Z) > 0.65f)
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Zemin ve tavan kazilamaz — sadece yan duvarlari kaz!")));
+			}
+			return;
+		}
+		Grid->HandlePickaxeHit(GetController(), HitResult.ImpactPoint, HitResult.ImpactNormal);
+		return;
+	}
+
+	if (ACaveRubbleBlocker* Rubble = Cast<ACaveRubbleBlocker>(HitActor))
+	{
+		IInteractableInterface::Execute_Interact(Rubble, GetController());
+	}
 }
 
 void ACH_Prisoner::Server_TryInteract_Implementation()

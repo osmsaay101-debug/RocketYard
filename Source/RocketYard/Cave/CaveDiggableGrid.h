@@ -49,10 +49,10 @@ public:
 	TObjectPtr<UInstancedStaticMeshComponent> BedrockISM;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DigGrid")
-	int32 GridSizeX = 10;
+	int32 GridSizeX = 24;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DigGrid")
-	int32 GridSizeY = 8;
+	int32 GridSizeY = 16;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DigGrid")
 	int32 GridSizeZ = 3;
@@ -63,6 +63,10 @@ public:
 	/** Deterministic seed so all clients build the exact same initial Dirt/Rock/Bedrock grid. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DigGrid")
 	int32 LayoutSeed = 2026;
+
+	/** If true, carves the full starter mine corridor + hidden left Rocket Silo alcove inside this single grid. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DigGrid")
+	bool bFullCavernMode = true;
 
 	/** If true, builds a thin 2-layer breakable secret wall (stays permanently open once dug through!). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DigGrid")
@@ -84,6 +88,10 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_BrokenCells, BlueprintReadOnly, Category = "RocketYard|DigGrid")
 	TArray<int32> BrokenCellIndices;
 
+	/** Called by CH_Prisoner::Server_PickaxeSwing when the player swings their pickaxe at a side wall block. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|DigGrid")
+	void HandlePickaxeHit(AController* Interactor, const FVector& ImpactPoint, const FVector& ImpactNormal);
+
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
@@ -100,7 +108,7 @@ private:
 	void BuildInitialGrid();
 	void RebuildISMVisuals();
 	void ResolveMaterials();
-	void SpawnBlockLoot(AController* Interactor, const FVector& BreakWorldPos, float DepthRatio);
+	void SpawnBlockLoot(AController* Interactor, const FVector& BreakWorldPos, const FVector& ImpactNormal, float DepthRatio);
 
 	TArray<ECaveBlockType> Cells;
 	TArray<int32> CellHealth;

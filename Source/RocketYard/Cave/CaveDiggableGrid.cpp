@@ -1,5 +1,6 @@
 #include "Cave/CaveDiggableGrid.h"
 #include "Cave/CaveAbsurdPropActor.h"
+#include "Cave/CaveEmbeddedFindActor.h"
 #include "Cave/CaveMinecart.h"
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
@@ -175,8 +176,11 @@ void ACaveDiggableGrid::BuildInitialGrid()
 					continue;
 				}
 
+				const int32 CenterY = GridSizeY / 2;
+				const bool bIsEntryMouth = (X == 0 && (Y == CenterY - 1 || Y == CenterY));
+
 				// Outer boundary shell = unbreakable Bedrock (Katman Kayasi) so players can never dig forever!
-				const bool bIsOuterBoundary = (Y == 0 || Y == GridSizeY - 1 || X == GridSizeX - 1);
+				const bool bIsOuterBoundary = (Y == 0 || Y == GridSizeY - 1 || X == GridSizeX - 1 || (X == 0 && !bIsEntryMouth));
 				if (bIsOuterBoundary)
 				{
 					Cells[Idx] = ECaveBlockType::Bedrock;
@@ -184,9 +188,20 @@ void ACaveDiggableGrid::BuildInitialGrid()
 					continue;
 				}
 
-				// Carve a small starting entry pocket at X == 0 center so players immediately see diggable walls
-				const int32 CenterY = GridSizeY / 2;
-				if (X == 0 && FMath::Abs(Y - CenterY) <= 1 && Z <= 1)
+				if (bFullCavernMode)
+				{
+					// Pre-carved main entry corridor (X=0..6, Y=CenterY-1..CenterY) — all side walls around it are 100% diggable!
+					const bool bInStarterCorridor = (X <= 6 && (Y == CenterY - 1 || Y == CenterY));
+					// Pre-carved hidden Rocket Silo alcove on the Left side (X=4..6, Y=1..2), separated by 4 layers of diggable walls!
+					const bool bInHiddenSiloAlcove = (X >= 4 && X <= 6 && Y >= 1 && Y <= 2);
+					if (bInStarterCorridor || bInHiddenSiloAlcove)
+					{
+						Cells[Idx] = ECaveBlockType::Empty;
+						CellHealth[Idx] = 0;
+						continue;
+					}
+				}
+				else if (X == 0 && FMath::Abs(Y - CenterY) <= 1 && Z <= 1)
 				{
 					Cells[Idx] = ECaveBlockType::Empty;
 					CellHealth[Idx] = 0;
@@ -296,30 +311,32 @@ void ACaveDiggableGrid::OnRep_BrokenCells()
 
 void ACaveDiggableGrid::Interact_Implementation(AController* Interactor)
 {
+	if (!HasAuthority() || !Interactor)
+	{
+		return;
+	}
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazmak icin SOL TIK ile elindeki kazmayi duvara vur!")));
+	}
+}
+
+void ACaveDiggableGrid::HandlePickaxeHit(AController* Interactor, const FVector& ImpactPoint, const FVector& ImpactNormal)
+{
 	if (!HasAuthority() || !Interactor || !GetWorld())
 	{
 		return;
 	}
 
-	FVector ViewLoc = FVector::ZeroVector;
-	FRotator ViewRot = FRotator::ZeroRotator;
-	Interactor->GetPlayerViewPoint(ViewLoc, ViewRot);
-
-	FHitResult Hit;
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(CaveDigTrace), false);
-	if (APawn* P = Interactor->GetPawn())
-	{
-		Params.AddIgnoredActor(P);
-	}
-
-	const FVector TraceEnd = ViewLoc + ViewRot.Vector() * MaxDigDistance;
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, TraceEnd, ECC_Visibility, Params) || Hit.GetActor() != this)
+	// Reject floor/ceiling hits — only side walls can be dug!
+	if (FMath::Abs(ImpactNormal.Z) > 0.65f)
 	{
 		return;
 	}
 
 	// Step slightly inside the hit block along the inward normal to get its exact grid coordinates
-	const FVector SampleWorld = Hit.ImpactPoint - Hit.ImpactNormal * (BlockSize * 0.25f);
+	const FVector SampleWorld = ImpactPoint - ImpactNormal * (BlockSize * 0.25f);
 	int32 GX = 0, GY = 0, GZ = 0;
 	if (!WorldToCoords(SampleWorld, GX, GY, GZ))
 	{
@@ -353,7 +370,7 @@ void ACaveDiggableGrid::Interact_Implementation(AController* Interactor)
 		RebuildISMVisuals();
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaya catladi! Bir vurus daha!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaya catladi! Bir kazma darbesi daha!")));
 		}
 		return;
 	}
@@ -375,103 +392,87 @@ void ACaveDiggableGrid::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	SpawnBlockLoot(Interactor, BreakWorldPos, DepthRatio);
+	SpawnBlockLoot(Interactor, BreakWorldPos, ImpactNormal, DepthRatio);
 }
 
-void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& BreakWorldPos, float DepthRatio)
+void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& BreakWorldPos, const FVector& ImpactNormal, float DepthRatio)
 {
 	ACH_Prisoner* Prisoner = Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
 
 	const float Roll = FMath::FRand();
-	const float DiamondChance = FMath::Lerp(0.05f, 0.14f, DepthRatio);
-	const float AbsurdPropChance = 0.10f;
-	const float GoldChance = FMath::Lerp(0.08f, 0.14f, DepthRatio);
+	const float DiamondChance = FMath::Lerp(0.06f, 0.16f, DepthRatio);
+	const float AbsurdPropChance = 0.12f;
+	const float GoldChance = FMath::Lerp(0.10f, 0.16f, DepthRatio);
 	const float IronChance = 0.22f;
 
-	// 1. Rare 3D Diamond Vein uncovered right inside the wall -> triggers Precision Diamond minigame on [E]!
+	// Helper: spawn a HALF-BURIED / EMBEDDED object peeking out of the freshly excavated wall face!
+	auto SpawnEmbedded = [this, &BreakWorldPos, &ImpactNormal](ECaveEmbeddedFindKind Kind, ECaveAbsurdPropType PropType = ECaveAbsurdPropType::OldPrisonRadio)
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		// Slightly recessed toward the newly exposed cavity face, tilted naturally like stuck in soil
+		const FVector EmbeddedPos = BreakWorldPos - ImpactNormal * 24.f - FVector(0.f, 0.f, 18.f);
+		FRotator EmbeddedRot = ImpactNormal.Rotation();
+		EmbeddedRot.Pitch += FMath::FRandRange(-18.f, 18.f);
+		EmbeddedRot.Roll += FMath::FRandRange(-20.f, 20.f);
+
+		if (ACaveEmbeddedFindActor* Find = GetWorld()->SpawnActor<ACaveEmbeddedFindActor>(ACaveEmbeddedFindActor::StaticClass(), EmbeddedPos, EmbeddedRot, Params))
+		{
+			Find->FindKind = Kind;
+			Find->EmbeddedPropType = PropType;
+			Find->LinkedNoiseManager = LinkedNoiseManager;
+			Find->LinkedMinecart = LinkedMinecart;
+		}
+	};
+
+	// 1. Half-buried Diamond Cluster -> player plays Precision Diamond Extract minigame to free it!
 	if (Roll < DiamondChance)
 	{
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		if (ACaveWorkNode* Vein = GetWorld()->SpawnActor<ACaveWorkNode>(ACaveWorkNode::StaticClass(), BreakWorldPos - FVector(0.f, 0.f, BlockSize * 0.35f), FRotator::ZeroRotator, Params))
-		{
-			Vein->VeinMode = ECaveVeinMode::PrecisionDiamond;
-			Vein->LinkedNoiseManager = LinkedNoiseManager;
-			Vein->LinkedMinecart = LinkedMinecart;
-			if (CrystalVeinMesh && Vein->StationMesh)
-			{
-				Vein->StationMesh->SetStaticMesh(CrystalVeinMesh);
-			}
-		}
+		SpawnEmbedded(ECaveEmbeddedFindKind::DiamondCluster);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("NADIR BULUNTU! Duvarda PARLAYAN ELMAS DAMARI cikti! ([E] ile hassas sok)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS gorundu! [E] ile mini oyunla cikar!")));
 		}
 		return;
 	}
 
-	// 2. Goofy / Absurd Multiplayer Prop unearthed right in the dirt!
+	// 2. Half-buried Absurd Multiplayer Prop -> player plays extraction minigame to pull it out and use it!
 	if (Roll < DiamondChance + AbsurdPropChance)
 	{
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		if (ACaveAbsurdPropActor* Prop = GetWorld()->SpawnActor<ACaveAbsurdPropActor>(ACaveAbsurdPropActor::StaticClass(), BreakWorldPos - FVector(0.f, 0.f, BlockSize * 0.25f), FRotator::ZeroRotator, Params))
-		{
-			const int32 Pick = FMath::RandRange(0, 5);
-			Prop->PropType = static_cast<ECaveAbsurdPropType>(Pick);
-			Prop->LinkedNoiseManager = LinkedNoiseManager;
-		}
+		const ECaveAbsurdPropType Pick = static_cast<ECaveAbsurdPropType>(FMath::RandRange(0, 5));
+		SpawnEmbedded(ECaveEmbeddedFindKind::AbsurdProp, Pick);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topragin icinden garip bir cisim cikti! ([E] ile incele)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu GARIP BIR CISIM cikti! [E] ile cikar!")));
 		}
 		return;
 	}
 
-	// 3. Raw Gold Nugget (Deliver to Guard vs Steal to Stash)
+	// 3. Half-buried Raw Gold Nugget -> player plays extraction minigame, then chooses Deliver vs Stash!
 	if (Roll < DiamondChance + AbsurdPropChance + GoldChance)
 	{
+		SpawnEmbedded(ECaveEmbeddedFindKind::GoldNugget);
 		if (PC)
 		{
-			FInventoryItemData Gold;
-			Gold.ItemId = FName(TEXT("GoldNugget"));
-			Gold.DisplayName = FText::FromString(TEXT("Ham Altin Kulcesi"));
-			Gold.Category = EItemCategory::Contraband;
-			Gold.BaseValue = 220;
-			Gold.QuotaValue = 3;
-			Gold.Quantity = 1;
-			PC->Client_OpenContrabandChoiceUI(Gold);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu ALTIN KULCESI buldun! [E] ile cikar!")));
 		}
 		return;
 	}
 
-	// 4. Iron Ore (Legal Quota + Minecart)
+	// 4. Half-buried Iron Ore -> player plays extraction minigame for quota + minecart!
 	if (Roll < DiamondChance + AbsurdPropChance + GoldChance + IronChance)
 	{
-		if (Stash)
-		{
-			FInventoryItemData Iron;
-			Iron.ItemId = FName(TEXT("Iron"));
-			Iron.DisplayName = FText::FromString(TEXT("Demir Cevheri"));
-			Iron.Category = EItemCategory::LegalQuota;
-			Iron.QuotaValue = 3;
-			Iron.Quantity = 1;
-			Stash->AddLegalItem(Iron);
-		}
-		if (LinkedMinecart)
-		{
-			LinkedMinecart->AddOre(2);
-		}
+		SpawnEmbedded(ECaveEmbeddedFindKind::IronOre);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Demir cevheri cikti! (+3 Kota & +2 Cevher Arabaya)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu DEMIR CEVHERI cikti! [E] ile cikar!")));
 		}
 		return;
 	}
 
-	// 5. Common Stone/Dirt
+	// 5. Common Dirt/Stone -> breaks cleanly without interrupting flow!
 	if (Stash)
 	{
 		FInventoryItemData Stone;
@@ -486,15 +487,9 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 	{
 		LinkedMinecart->AddOre(1);
 	}
-	if (PC)
-	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Duvar kazildi (+Tas)")));
-	}
 }
 
 FText ACaveDiggableGrid::GetInteractPrompt_Implementation() const
 {
-	return bIsSecretPassageWall
-		? FText::FromString(TEXT("[E] Gevsek Toprak Duvari Kaz"))
-		: FText::FromString(TEXT("[E] Duvari / Topragi Kaz"));
+	return FText::FromString(TEXT("[SOL TIK] Kazma ile Yan Duvari Kaz"));
 }

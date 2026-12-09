@@ -1,5 +1,6 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Blueprint/UserWidget.h"
+#include "Cave/CaveEmbeddedFindActor.h"
 #include "Cave/CaveMinecart.h"
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
@@ -99,6 +100,12 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	if (CaveNode->LinkedNoiseManager && ClampedMisses > 0)
 	{
 		CaveNode->LinkedNoiseManager->AddNoise(static_cast<float>(ClampedMisses) * 15.f, this);
+	}
+
+	if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(CaveNode))
+	{
+		EmbeddedFind->HandleExtractionComplete(this, bSuccess, bPerfectExtract, ClampedMisses);
+		return;
 	}
 
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
