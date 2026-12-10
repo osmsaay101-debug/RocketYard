@@ -681,6 +681,23 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 	FCollisionQueryParams Params;
 	Params.AddIgnoredActor(this);
 
+	// Check Pawn sweep first so hitting Guards works reliably (ACharacter capsules ignore ECC_Visibility by default!)
+	FHitResult PawnHit;
+	FCollisionObjectQueryParams PawnObjParams;
+	PawnObjParams.AddObjectTypesToQuery(ECC_Pawn);
+	if (GetWorld()->SweepSingleByObjectType(PawnHit, Start, End, FQuat::Identity, PawnObjParams, FCollisionShape::MakeSphere(32.f), Params))
+	{
+		if (AAI_GuardPatrol* Guard = Cast<AAI_GuardPatrol>(PawnHit.GetActor()))
+		{
+			Guard->ProvokeByPrisoner(this);
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")));
+			}
+			return;
+		}
+	}
+
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
 		AActor* HitActor = Hit.GetActor();

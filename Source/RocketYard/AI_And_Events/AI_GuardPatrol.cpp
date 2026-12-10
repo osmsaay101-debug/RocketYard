@@ -26,6 +26,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
 	{
 		Capsule->InitCapsuleSize(44.f, 90.f);
+		Capsule->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	}
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
