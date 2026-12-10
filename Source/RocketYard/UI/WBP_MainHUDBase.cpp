@@ -209,7 +209,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				const FString S1 = (ToolSlot == 1)
 					? (Prisoner->IsPickAxeInAxeMode() ? TEXT(">>[1] BALTA [R:Cevir]<<") : TEXT(">>[1] KAZMA [R:Cevir]<<"))
 					: TEXT("[1] Balta/Kazma");
-				const FString S2 = (ToolSlot == 2) ? TEXT(">>[2] CAPA<<")  : TEXT("[2] Capa");
+				const FString S2 = (ToolSlot == 2) ? TEXT(">>[2] CAPA [SolTik:Bic/Sur]<<")  : TEXT("[2] Capa");
 				const FString S3 = (ToolSlot == 3) ? TEXT(">>[3] OLTA [SolTik:At/Cek]<<") : TEXT("[3] Olta");
 				const FString S4 = (ToolSlot == 4) ? TEXT(">>[4] FENER<<") : TEXT("[4] Fener");
 				Txt_HotbarStrip->SetText(FText::FromString(FString::Printf(TEXT("%s   %s   %s   %s   [T] Isik"), *S1, *S2, *S3, *S4)));
