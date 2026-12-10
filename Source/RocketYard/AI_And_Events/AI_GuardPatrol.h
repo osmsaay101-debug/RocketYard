@@ -64,6 +64,12 @@ public:
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
 
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_PlayTripAndFall();
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_PlayStandUp();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
 	TObjectPtr<UStaticMeshComponent> TaserMesh;
 
@@ -81,6 +87,12 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
 	TObjectPtr<UAnimSequence> RunAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TObjectPtr<UAnimSequence> TripAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TObjectPtr<UAnimSequence> StandUpAnim;
 
 private:
 	UFUNCTION()
@@ -102,6 +114,10 @@ private:
 	float ChaseGiveUpTimer = 0.f;
 	float TaseCooldownTimer = 0.f;
 	float TaserFlashTimer = 0.f;
+	float NextTripCheckTimer = 4.2f;
+	float TripPhaseTimer = 0.f;
+	float StandUpPhaseTimer = 0.f;
+	bool bHasTrippedThisChase = false;
 	FVector LastProgressLocation = FVector::ZeroVector;
 	bool bMovedThisTick = false;
 };

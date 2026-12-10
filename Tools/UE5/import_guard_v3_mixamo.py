@@ -118,9 +118,9 @@ def run():
     if skeleton:
         unreal.EditorAssetLibrary.save_asset(skeleton.get_path_name(), only_if_is_dirty=False)
 
-    # 3) Import Idle, Walk (Strut Walking), Run (Fast Run) onto SK_Guard_V3_Clean_Skeleton
+    # 3) Import Idle, Walk (Strut Walking), Run (Fast Run), Trip & StandUp onto SK_Guard_V3_Clean_Skeleton
     imported = []
-    for suffix in ("Idle", "Walk", "Run"):
+    for suffix in ("Idle", "Walk", "Run", "Trip", "StandUp"):
         anim_name = f"Anim_Guard_V3_{suffix}"
         anim_fbx = os.path.join(RIG_DIR, f"{anim_name}.fbx")
         if not os.path.exists(anim_fbx):

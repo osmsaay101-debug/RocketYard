@@ -64,6 +64,12 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Run.Anim_Guard_V3_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> TripFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Trip.Anim_Guard_V3_Trip"));
+	if (TripFinder.Succeeded()) { TripAnim = TripFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> StandUpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_StandUp.Anim_Guard_V3_StandUp"));
+	if (StandUpFinder.Succeeded()) { StandUpAnim = StandUpFinder.Object; }
+
 	// Taser attached to Guard's right hand (Mixamo bone name, shown when alerted / chasing)
 	TaserMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TaserMesh"));
 	TaserMesh->SetupAttachment(GetMesh(), TEXT("mixamorig:RightHand"));
@@ -171,10 +177,16 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 		return;
 	}
 
+	const bool bWasAlreadyAlerted = bIsAlerted;
 	bIsAlerted = true;
 	ChaseTarget = Offender;
-	ChaseGiveUpTimer = 18.f;
+	ChaseGiveUpTimer = 22.f;
 	WaypointPauseTimer = 0.f;
+	if (!bWasAlreadyAlerted)
+	{
+		bHasTrippedThisChase = false;
+		NextTripCheckTimer = 3.5f;
+	}
 	RefreshTaserVisuals();
 }
 
@@ -186,6 +198,38 @@ void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
 	if (TaserSound && GetWorld())
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, TaserSound, GetActorLocation(), 1.0f, 1.0f);
+	}
+}
+
+void AAI_GuardPatrol::Multicast_PlayTripAndFall_Implementation()
+{
+	TripPhaseTimer = 2.60f;
+	StandUpPhaseTimer = 0.f;
+
+	if (USkeletalMeshComponent* GuardMesh = GetMesh())
+	{
+		if (TripAnim)
+		{
+			ActiveLocomotionAnim = TripAnim;
+			GuardMesh->PlayAnimation(TripAnim, false);
+			GuardMesh->SetPlayRate(1.05f);
+		}
+	}
+}
+
+void AAI_GuardPatrol::Multicast_PlayStandUp_Implementation()
+{
+	TripPhaseTimer = 0.f;
+	StandUpPhaseTimer = 3.90f;
+
+	if (USkeletalMeshComponent* GuardMesh = GetMesh())
+	{
+		if (StandUpAnim)
+		{
+			ActiveLocomotionAnim = StandUpAnim;
+			GuardMesh->PlayAnimation(StandUpAnim, false);
+			GuardMesh->SetPlayRate(2.85f);
+		}
 	}
 }
 
@@ -215,6 +259,42 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		const float IdleSpark = (FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 28.f) > 0.4f) ? 2400.f : 400.f;
 		TaserSparkLight->SetVisibility(true);
 		TaserSparkLight->SetIntensity(IdleSpark);
+	}
+
+	// Handle Trip -> StandUp comedic stumble sequence on both server & clients
+	if (TripPhaseTimer > 0.f)
+	{
+		TripPhaseTimer -= DeltaSeconds;
+		if (HasAuthority() && TripPhaseTimer > 2.10f)
+		{
+			// Slight forward tumble momentum at the start of the trip (with sweep collision)
+			FHitResult SlideHit;
+			AddActorWorldOffset(GetActorForwardVector() * (140.f * DeltaSeconds), true, &SlideHit);
+		}
+		if (TripPhaseTimer <= 0.f)
+		{
+			TripPhaseTimer = 0.f;
+			if (HasAuthority())
+			{
+				Multicast_PlayStandUp();
+			}
+		}
+		return;
+	}
+
+	if (StandUpPhaseTimer > 0.f)
+	{
+		StandUpPhaseTimer -= DeltaSeconds;
+		if (StandUpPhaseTimer <= 0.f)
+		{
+			StandUpPhaseTimer = 0.f;
+			if (USkeletalMeshComponent* GuardMesh = GetMesh())
+			{
+				GuardMesh->SetPlayRate(1.0f);
+			}
+			ActiveLocomotionAnim = nullptr;
+		}
+		return;
 	}
 
 	if (HasAuthority() && GetWorld())
@@ -265,6 +345,29 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			}
 			else
 			{
+				// Check if the chubby guard trips over his own feet while sprinting!
+				NextTripCheckTimer -= DeltaSeconds;
+				if (NextTripCheckTimer <= 0.f && Dist2D > TaseRange + 40.f && TripAnim)
+				{
+					const bool bShouldTrip = (!bHasTrippedThisChase) || (FMath::FRand() < 0.45f);
+					if (bShouldTrip)
+					{
+						bHasTrippedThisChase = true;
+						NextTripCheckTimer = FMath::FRandRange(6.0f, 9.0f);
+						if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+						{
+							MoveComp->StopMovementImmediately();
+						}
+						Multicast_PlayTripAndFall();
+						if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Target->GetController()))
+						{
+							PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyan ayagina takilip dustu! Simdi kac!")));
+						}
+						return;
+					}
+					NextTripCheckTimer = FMath::FRandRange(4.5f, 7.0f);
+				}
+
 				const FVector Dir = ToTarget.GetSafeNormal();
 				if (Controller)
 				{
@@ -376,6 +479,11 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 
 void AAI_GuardPatrol::UpdateLocomotionAnimation()
 {
+	if (TripPhaseTimer > 0.f || StandUpPhaseTimer > 0.f)
+	{
+		return;
+	}
+
 	USkeletalMeshComponent* GuardMesh = GetMesh();
 	if (!GuardMesh || !GuardMesh->GetSkeletalMeshAsset())
 	{
@@ -397,6 +505,7 @@ void AAI_GuardPatrol::UpdateLocomotionAnimation()
 	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
 	{
 		ActiveLocomotionAnim = DesiredAnim;
+		GuardMesh->SetPlayRate(1.0f);
 		GuardMesh->PlayAnimation(DesiredAnim, true);
 	}
 }
