@@ -43,30 +43,30 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 		GuardMesh->SetRelativeLocation(FVector(0.f, 0.f, -90.f));
 		GuardMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 
-		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/AccuRIG/SK_Guard_AccuRIG.SK_Guard_AccuRIG"));
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Guard_V3_Clean.SK_Guard_V3_Clean"));
 		if (GuardMeshFinder.Succeeded())
 		{
 			GuardMesh->SetSkeletalMesh(GuardMeshFinder.Object);
 		}
-		static ConstructorHelpers::FObjectFinder<UMaterialInterface> GuardMatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Guard_V2.M_SK_Guard_V2"));
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> GuardMatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Guard_V3.M_SK_Guard_V3"));
 		if (GuardMatFinder.Succeeded())
 		{
 			GuardMesh->SetMaterial(0, GuardMatFinder.Object);
 		}
 	}
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Idle.Anim_Guard_AccuRIG_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Idle.Anim_Guard_V3_Idle"));
 	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Walk.Anim_Guard_AccuRIG_Walk"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Walk.Anim_Guard_V3_Walk"));
 	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Run.Anim_Guard_AccuRIG_Run"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Run.Anim_Guard_V3_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 
-	// Taser attached to Guard's right hand (shown when alerted / chasing)
+	// Taser attached to Guard's right hand (Mixamo bone name, shown when alerted / chasing)
 	TaserMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TaserMesh"));
-	TaserMesh->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	TaserMesh->SetupAttachment(GetMesh(), TEXT("mixamorig:RightHand"));
 	TaserMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TaserMesh->SetRelativeLocation(FVector(6.f, 4.f, 2.f));
 	TaserMesh->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));

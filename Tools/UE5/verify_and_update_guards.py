@@ -34,11 +34,11 @@ def run():
 
     level_sys.load_level(MAP_PATH)
 
-    sk = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/AccuRIG/SK_Guard_AccuRIG")
-    mat = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/Rigged/M_SK_Guard_V2")
-    anim_idle = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Idle")
-    anim_walk = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Walk")
-    anim_run = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Run")
+    sk = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/Rigged/SK_Guard_V3_Clean")
+    mat = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/Rigged/M_SK_Guard_V3")
+    anim_idle = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/Rigged/Anim_Guard_V3_Idle")
+    anim_walk = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/Rigged/Anim_Guard_V3_Walk")
+    anim_run = unreal.EditorAssetLibrary.load_asset("/Game/Art/Characters/Rigged/Anim_Guard_V3_Run")
 
     hs = HeightSampler(TERRAIN_JSON) if os.path.exists(TERRAIN_JSON) else None
 
