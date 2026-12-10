@@ -3,6 +3,7 @@
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/ChoppableTree.h"
+#include "WorkStations/FishingBobber.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -253,6 +254,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		if (PrimaryUseAction)
 		{
 			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandlePrimaryUse);
+			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Completed, this, &ACH_Prisoner::HandlePrimaryUseRelease);
 		}
 		if (FlipToolAction)
 		{
@@ -404,6 +406,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, EquippedToolSlot);
 	DOREPLIFETIME(ACH_Prisoner, bFlashlightOn);
 	DOREPLIFETIME(ACH_Prisoner, bPickAxeInAxeMode);
+	DOREPLIFETIME(ACH_Prisoner, ActiveFishingBobber);
 }
 
 void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
@@ -460,10 +463,90 @@ void ACH_Prisoner::HandlePrimaryUse()
 	{
 		Server_ToggleFlashlight();
 	}
+	else if (EquippedToolSlot == 3)
+	{
+		if (ActiveFishingBobber != nullptr)
+		{
+			TriggerToolSwing();
+			Server_ReelFishingLine();
+		}
+		else
+		{
+			bChargingCast = true;
+			CastChargeAlpha = 0.25f;
+		}
+	}
 	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f && ToolFlipTimer <= 0.02f)
 	{
 		TriggerToolSwing();
 		Server_SwingTool();
+	}
+}
+
+void ACH_Prisoner::HandlePrimaryUseRelease()
+{
+	if (bChargingCast)
+	{
+		bChargingCast = false;
+		const float Power = FMath::Clamp(CastChargeAlpha, 0.25f, 1.f);
+		CastChargeAlpha = 0.f;
+		if (EquippedToolSlot == 3 && ActiveFishingBobber == nullptr)
+		{
+			TriggerToolSwing();
+			Server_CastFishingLine(Power);
+		}
+	}
+}
+
+void ACH_Prisoner::Server_CastFishingLine_Implementation(float ChargeAlpha)
+{
+	if (EquippedToolSlot != 3 || ActiveFishingBobber != nullptr || !GetWorld())
+	{
+		return;
+	}
+
+	const FVector SpawnLoc = GetFishingRodTipWorldLocation();
+	const FVector AimDir = GetControlRotation().Vector();
+	const float Speed = FMath::Lerp(680.f, 1480.f, FMath::Clamp(ChargeAlpha, 0.f, 1.f));
+	const FVector LaunchVel = AimDir * Speed + FVector(0.f, 0.f, 320.f);
+
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	if (AFishingBobber* Bobber = GetWorld()->SpawnActor<AFishingBobber>(AFishingBobber::StaticClass(), SpawnLoc, FRotator::ZeroRotator, Params))
+	{
+		ActiveFishingBobber = Bobber;
+		Bobber->LaunchFromCaster(this, LaunchVel);
+	}
+}
+
+void ACH_Prisoner::Server_ReelFishingLine_Implementation()
+{
+	if (ActiveFishingBobber)
+	{
+		ActiveFishingBobber->HandleReelInput();
+	}
+}
+
+FVector ACH_Prisoner::GetFishingRodTipWorldLocation() const
+{
+	if (EquippedToolMesh && EquippedToolMesh->IsVisible())
+	{
+		return EquippedToolMesh->GetComponentTransform().TransformPosition(FVector(0.f, 0.f, 155.f));
+	}
+	if (FirstPersonCamera)
+	{
+		return FirstPersonCamera->GetComponentLocation() + GetControlRotation().Vector() * 75.f + FVector(0.f, 0.f, 10.f);
+	}
+	return GetActorLocation() + GetActorForwardVector() * 75.f + FVector(0.f, 0.f, 60.f);
+}
+
+void ACH_Prisoner::ClearActiveBobber(AFishingBobber* Bobber)
+{
+	if (ActiveFishingBobber == Bobber)
+	{
+		ActiveFishingBobber = nullptr;
 	}
 }
 
@@ -540,6 +623,11 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 void ACH_Prisoner::Server_EquipToolSlot_Implementation(int32 NewSlot)
 {
 	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 4);
+	if (EquippedToolSlot != 3 && ActiveFishingBobber)
+	{
+		ActiveFishingBobber->Destroy();
+		ActiveFishingBobber = nullptr;
+	}
 	if (EquippedToolSlot == 4)
 	{
 		bFlashlightOn = true;
@@ -709,6 +797,18 @@ void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 		FVector FlipLoc = BaseToolRelLoc + FVector(0.f, 0.f, Toss * 6.5f);
 		EquippedToolMesh->SetRelativeLocation(FlipLoc);
 		EquippedToolMesh->SetRelativeRotation(FlipRot);
+		return;
+	}
+
+	// 1.5) Fishing rod charge wind-up while holding Left Click
+	if (bChargingCast && EquippedToolSlot == 3)
+	{
+		CastChargeAlpha = FMath::Min(1.f, CastChargeAlpha + DeltaSeconds * 0.95f);
+		FRotator ChargeRot = BaseToolRelRot;
+		ChargeRot.Pitch += CastChargeAlpha * 32.f;
+		FVector ChargeLoc = BaseToolRelLoc + FVector(-CastChargeAlpha * 8.f, 0.f, CastChargeAlpha * 6.f);
+		EquippedToolMesh->SetRelativeLocation(ChargeLoc);
+		EquippedToolMesh->SetRelativeRotation(ChargeRot);
 		return;
 	}
 
