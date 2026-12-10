@@ -69,7 +69,7 @@ Bu plan; 3 geliştiricinin GitHub üzerinde birbirini bloklamadan paralel çalı
 
 ---
 
-## 4. Güncel İlerleme Özeti (`main` — PR #28 itibarıyla)
+## 4. Güncel İlerleme Özeti (`main` — PR #32 itibarıyla)
 
 > **Not:** Tüm PR'lar `main` dalına birleştirilmiştir (`0` açık PR). Ekip arkadaşları `git pull origin main` yaptıktan sonra doğrudan `Map_Island_Main.umap` içinde oynanabilir sürümü test edebilir.
 
@@ -78,18 +78,21 @@ Bu plan; 3 geliştiricinin GitHub üzerinde birbirini bloklamadan paralel çalı
   - `Map_Island_Main.umap`: Ana Ada, Köprü + Mini Koğuş Adası, Volkanik Krater Roket Alanı, 2 odalı Maden + gizli roket geçidi, Tarla/Bahçe, Balıkçı İskelesi, Orman & Odunculuk Kampı, Gardiyan Gemisi, Bağımsız Kara Borsa Teknesi ve 4 Temalı Gece Teknesi (Mafya, Dansöz, Esrarkeş, Alkolik).
   - 20 dakikalık dinamik Gündüz/Akşam/Gece atmosferi, gerçek Güneş/Ay yörüngesi, akşam sireni ve ada çevresel sesleri.
   - Roket fırlatma efektleri (`RocketLaunchFXController`) + `SM_Rocket_LaunchPad` / `SM_Rocket_Flyer` ayrımı (roket rampadan bağımsız yükselir).
-  - 4 stilize 2K PBR el aleti (`SM_Tool_PickAxe`, `SM_Tool_Hoe`, `SM_Tool_FishingRod`, `SM_Tool_Flashlight`).
+  - 4 stilize 2K PBR el aleti (`SM_Tool_PickAxe`, `SM_Tool_Hoe`, `SM_Tool_FishingRod`, `SM_Tool_Flashlight`) + Gardiyan Elektroşok Cihazı (`SM_Tool_Taser`).
   - Otomatik LOD + Draw Distance + gece feneri gölge optimizasyonu (%89.4 uzak üçgen azaltımı).
-- **Karakterler & Animasyonlar:**
-  - Yeni stilize Mahkum (`SK_Prisoner_AccuRIG`, 118 kemikli AccuRIG UE5 iskeleti + özel `Idle / Walk / Run / Jump / Carry / Shove` animasyonları) ve Gardiyan (`SK_Guard_V2`, devriye AI aktif).
-  - Köprü / bina / iskele çarpışma (`ComplexAsSimple`) ve görünmez duvar temizliği.
-- **Kişi 1 & Kişi 2 Entegrasyonu + Oynanış İyileştirmeleri (PR #25–#28):**
+- **Karakterler & Animasyonlar (PR #25, #32):**
+  - **Mahkum (`SK_Prisoner_AccuRIG`):** 118 kemikli AccuRIG UE5 iskeleti + özel `Idle / Walk / Run / Jump / Carry / Shove` animasyonları.
+  - **Gardiyan (`SK_Guard_AccuRIG` — PR #32):** 118 kemikli AccuRIG UE5 iskeleti + `M_SK_Guard_V2` materyali + özel `Idle / Walk / Run` animasyonları, zemine otomatik oturan devriye (`SnapToGroundSafe`), durak noktası beklemesi ve takılma kurtarma.
+  - **Gardiyan Kızdırma & Elektroşok (PR #32):** Aletle vurulan gardiyan sinirlenip sağ elinde mavi kıvılcımlı elektroşok (`SM_Tool_Taser` + `SFX_Guard_Taser`) ile koşarak kovalar; yakalarsa oyuncuya **3.5 sn elektroşok** verir (kamera yere yatar + titrer, hareket kilitlenir).
+  - Köprü / bina / iskele / tarla çarpışma (`ComplexAsSimple` + gereksiz convex hull temizliği) ve görünmez duvar düzeltmeleri.
+- **Kişi 1 & Kişi 2 Entegrasyonu + Fiziksel İş Mekanikleri (PR #25–#31):**
   - Tüm `DataTable` bağlantıları (`DT_DailyQuotas`, `DT_NightBoats`, `DT_RocketParts`, `DT_BlackMarket`) ve `BP_GM_PrisonIsland_MVP` / `BP_PrisonerController_K2` haritaya bağlandı.
   - Özel 9-slice **Hurda-Pop Perçinli Sac UI Teması** (`RocketYardUIBuilder.cpp` + `Content/UI/Theme/`) — Kişi 2'nin `WBP_*.uasset` Blueprint'lerine dokunmadan tüm 11 arayüze uygulandı; HUD'a nişangah, canlı `Sepet / Gizli Zula` sayacı ve el aleti hotbar'ı eklendi.
-  - **Fiziksel Odunculuk (`AChoppableTree` / `AFallenLogPickup`):** Haritada **160 kesilebilir ağaç**, 12 vuruş dayanıklılık, gövdeye yapışık mat Hurda-Pop hedef işareti (**2× kritik**), fiziksel devrilme + oyuncuya çarpma, kesilince kalan ağaç kökü + `95 sn` sonra kökten yeniden büyüme, yerden toplanabilir kütükler.
-  - **Çift Taraflı Kazma/Balta (`[R]`):** `[1]` slotundayken **`R`** ile **BALTA** ↔ **KAZMA** çevirme animasyonu; sadece Balta tarafı ağaç keser, Kazma tarafı ağaca etki etmez.
+  - **Fiziksel Odunculuk (`AChoppableTree` / `AFallenLogPickup` — PR #28):** Haritada **160 kesilebilir ağaç**, 12 vuruş dayanıklılık, gövdeye yapışık mat Hurda-Pop hedef işareti (**2× kritik**), fiziksel devrilme + oyuncuya çarpma, kesilince kalan ağaç kökü + `95 sn` sonra kökten yeniden büyüme, yerden toplanabilir kütükler.
+  - **Çift Taraflı Kazma/Balta (`[R]` — PR #28):** `[1]` slotundayken **`R`** ile **BALTA** ↔ **KAZMA** çevirme animasyonu; sadece Balta tarafı ağaç keser.
+  - **Fiziksel Balıkçılık (`AFishingBobber` — PR #30):** `[3]` Olta ile basılı tutup şarj ederek suya atma, görünür olta ipi, şamandıra + ısırma/çekme sistemi, büyük balık / kaçak ganimet (Altın Saat, Kaçakçı Sandığı) ve co-op'ta takım arkadaşını oltayla çekebilme; özel `SFX_Fish_Splash / Bite / Catch`.
+  - **Fiziksel Tarla (`AFarmCropPlot` / `AHarvestBundlePickup` / `AFarmMole` — PR #31):** `[2]` Çapa ile **28 ekilebilir/biçilebilir tarla parseli** (3 vuruşta 2 Saman demeti + çapalama ile `48 sn`'de yeniden büyüme), %25 şansla çıkan **köstebek vurma** (+3 bonus Saman), kaçak eşya yok; tarla görünmez duvar/collision sorunu kalıcı olarak çözüldü; özel `SFX_Farm_Hoe / Mole_Pop / Mole_Whack`.
 
 ### Sıradaki Önerilen İşler
-- **Maden / Tarla / Balıkçılık:** Odunculuktaki gibi fiziksel/etkileşimli oynanışa geçiş (Kazma modu ile maden damarı kırma, Çapa ile tarla ekme/biçme, Olta ile balık tutma).
-- **Gardiyan AccuRIG Yükseltmesi:** `SK_Guard_V2` karakterini de AccuRIG iskeletine geçirip devriye/kovalama animasyonlarını güçlendirme.
-- **Steam Co-op Çoklu Oyuncu Testi:** 2+ bilgisayar arasında Steam (`AppID 480`) lobi, sesli sohbet ve akşam köprü dedektör / gece teknesi akışı testi.
+- **Fiziksel Madencilik:** 4 işten popup minigame'i kalan tek iş — Volkan madeninde `[1]` Kazma modu (`[R]` ile çevrilen uç) ile kırılabilir maden damarları.
+- **Steam Co-op Çoklu Oyuncu Testi:** 2+ bilgisayar arasında Steam (`AppID 480`) lobi, sesli sohbet, fiziksel işler ve gardiyan elektroşok senkronizasyon testi.
