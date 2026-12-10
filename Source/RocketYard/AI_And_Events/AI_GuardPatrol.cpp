@@ -4,6 +4,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
@@ -15,19 +16,28 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	bReplicates = true;
 	PrimaryActorTick.bCanEverTick = true;
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
+	bUseControllerRotationYaw = false;
+
+	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
+	{
+		Capsule->InitCapsuleSize(44.f, 90.f);
+	}
 
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->MaxWalkSpeed = PatrolMoveSpeed;
 		MoveComp->bRunPhysicsWithNoController = true;
+		MoveComp->MaxStepHeight = 55.f;
+		MoveComp->SetWalkableFloorAngle(52.f);
+		MoveComp->bOrientRotationToMovement = false;
 	}
 
 	if (USkeletalMeshComponent* GuardMesh = GetMesh())
 	{
-		GuardMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
+		GuardMesh->SetRelativeLocation(FVector(0.f, 0.f, -90.f));
 		GuardMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
 
-		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Guard_V2.SK_Guard_V2"));
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> GuardMeshFinder(TEXT("/Game/Art/Characters/AccuRIG/SK_Guard_AccuRIG.SK_Guard_AccuRIG"));
 		if (GuardMeshFinder.Succeeded())
 		{
 			GuardMesh->SetSkeletalMesh(GuardMeshFinder.Object);
@@ -39,14 +49,51 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 		}
 	}
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V2_Idle.Anim_Guard_V2_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Idle.Anim_Guard_AccuRIG_Idle"));
 	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V2_Walk.Anim_Guard_V2_Walk"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Walk.Anim_Guard_AccuRIG_Walk"));
 	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V2_Run.Anim_Guard_V2_Run"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Run.Anim_Guard_AccuRIG_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
+}
+
+void AAI_GuardPatrol::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		SnapToGroundSafe();
+		LastProgressLocation = GetActorLocation();
+	}
+
+	UpdateLocomotionAnimation();
+}
+
+void AAI_GuardPatrol::SnapToGroundSafe()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	const FVector CurLoc = GetActorLocation();
+	const FVector TraceStart(CurLoc.X, CurLoc.Y, CurLoc.Z + 1200.f);
+	const FVector TraceEnd(CurLoc.X, CurLoc.Y, CurLoc.Z - 2000.f);
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+
+	if (World->LineTraceSingleByChannel(Hit, TraceStart, TraceEnd, ECC_WorldStatic, Params))
+	{
+		const float HalfHeight = GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+		const FVector SafeLoc(CurLoc.X, CurLoc.Y, Hit.ImpactPoint.Z + HalfHeight + 4.f);
+		SetActorLocation(SafeLoc, false, nullptr, ETeleportType::TeleportPhysics);
+	}
 }
 
 void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -60,66 +107,100 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	UpdateLocomotionAnimation();
+	bMovedThisTick = false;
 
-	if (!HasAuthority() || !GetWorld())
+	if (HasAuthority() && GetWorld())
 	{
-		return;
-	}
-
-	if (PatrolWaypoints.Num() > 0)
-	{
-		const FVector TargetPoint = PatrolWaypoints[CurrentWaypointIndex];
-		FVector ToTarget = TargetPoint - GetActorLocation();
-		ToTarget.Z = 0.f;
-
-		if (ToTarget.SizeSquared() <= FMath::Square(100.f))
+		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 		{
-			CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
+			MoveComp->MaxWalkSpeed = bIsAlerted ? ChaseMoveSpeed : PatrolMoveSpeed;
 		}
-		else
+
+		if (PatrolWaypoints.Num() > 0)
 		{
-			const FVector Dir = ToTarget.GetSafeNormal();
-			if (Controller)
+			if (WaypointPauseTimer > 0.f)
 			{
-				AddMovementInput(Dir, 1.f);
+				WaypointPauseTimer -= DeltaSeconds;
 			}
 			else
 			{
-				// Guaranteed smooth ground movement even if no AIController is spawned
-				const FVector Step = Dir * (PatrolMoveSpeed * DeltaSeconds);
-				FHitResult SweepHit;
-				AddActorWorldOffset(Step, true, &SweepHit);
-			}
-			SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 6.f));
-		}
-	}
+				const FVector CurLoc = GetActorLocation();
+				const FVector TargetPoint = PatrolWaypoints[CurrentWaypointIndex];
+				FVector ToTarget = TargetPoint - CurLoc;
+				ToTarget.Z = 0.f;
 
-	if (const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>())
-	{
-		if (IslandState->CurrentPhase == EDayPhase::Night)
-		{
-			bool bSpottedAny = false;
-			for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-			{
-				if (const APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+				if (ToTarget.SizeSquared() <= FMath::Square(120.f))
 				{
-					if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+					CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
+					WaypointPauseTimer = WaypointPauseSeconds;
+					StuckTimer = 0.f;
+					LastProgressLocation = CurLoc;
+				}
+				else
+				{
+					const FVector Dir = ToTarget.GetSafeNormal();
+					if (Controller)
 					{
-						if (CanSeePrisoner(Prisoner))
+						AddMovementInput(Dir, 1.f);
+						bMovedThisTick = true;
+					}
+					else
+					{
+						const FVector Step = Dir * ((bIsAlerted ? ChaseMoveSpeed : PatrolMoveSpeed) * DeltaSeconds);
+						FHitResult SweepHit;
+						AddActorWorldOffset(Step, true, &SweepHit);
+						bMovedThisTick = !SweepHit.bBlockingHit;
+					}
+					SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 6.f));
+
+					// Stuck detection: if blocked for >2.5s, skip to next waypoint
+					if (FVector::DistSquared2D(CurLoc, LastProgressLocation) > FMath::Square(30.f))
+					{
+						LastProgressLocation = CurLoc;
+						StuckTimer = 0.f;
+					}
+					else
+					{
+						StuckTimer += DeltaSeconds;
+						if (StuckTimer >= 2.5f)
 						{
-							bSpottedAny = true;
-							if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
-							{
-								Stash->AddSuspicion(NightSpotSuspicionPerSecond * DeltaSeconds);
-							}
+							CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
+							StuckTimer = 0.f;
+							LastProgressLocation = CurLoc;
 						}
 					}
 				}
 			}
-			bIsAlerted = bSpottedAny;
+		}
+
+		if (const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>())
+		{
+			if (IslandState->CurrentPhase == EDayPhase::Night)
+			{
+				bool bSpottedAny = false;
+				for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+				{
+					if (const APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+					{
+						if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+						{
+							if (CanSeePrisoner(Prisoner))
+							{
+								bSpottedAny = true;
+								if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+								{
+									Stash->AddSuspicion(NightSpotSuspicionPerSecond * DeltaSeconds);
+								}
+							}
+						}
+					}
+				}
+				bIsAlerted = bSpottedAny;
+			}
 		}
 	}
+
+	UpdateLocomotionAnimation();
 }
 
 void AAI_GuardPatrol::UpdateLocomotionAnimation()
@@ -131,13 +212,13 @@ void AAI_GuardPatrol::UpdateLocomotionAnimation()
 	}
 
 	const float Speed2D = GetVelocity().Size2D();
-	const bool bIsPatrollingFallback = (!Controller && PatrolWaypoints.Num() > 0);
+	const bool bIsMovingFallback = (!Controller && bMovedThisTick);
 	UAnimSequence* DesiredAnim = IdleAnim;
-	if (Speed2D >= 340.f && RunAnim)
+	if ((Speed2D >= 320.f || (bIsAlerted && bIsMovingFallback)) && RunAnim)
 	{
 		DesiredAnim = RunAnim;
 	}
-	else if ((Speed2D >= 15.f || bIsPatrollingFallback) && WalkAnim)
+	else if ((Speed2D >= 15.f || bIsMovingFallback) && WalkAnim)
 	{
 		DesiredAnim = WalkAnim;
 	}

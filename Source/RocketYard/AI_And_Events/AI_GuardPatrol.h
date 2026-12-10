@@ -15,6 +15,7 @@ class ROCKETYARD_API AAI_GuardPatrol : public ACharacter
 public:
 	AAI_GuardPatrol();
 
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -31,7 +32,13 @@ public:
 	TArray<FVector> PatrolWaypoints;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float PatrolMoveSpeed = 250.f;
+	float PatrolMoveSpeed = 240.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float ChaseMoveSpeed = 380.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float WaypointPauseSeconds = 1.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float NightSpotSuspicionPerSecond = 15.f;
@@ -53,9 +60,14 @@ public:
 
 private:
 	void UpdateLocomotionAnimation();
+	void SnapToGroundSafe();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
 
 	int32 CurrentWaypointIndex = 0;
+	float WaypointPauseTimer = 0.f;
+	float StuckTimer = 0.f;
+	FVector LastProgressLocation = FVector::ZeroVector;
+	bool bMovedThisTick = false;
 };
