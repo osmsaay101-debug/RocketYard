@@ -82,6 +82,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	bool IsPickAxeInAxeMode() const { return bPickAxeInAxeMode; }
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Combat")
+	void ApplyTaserStun(float DurationSeconds = 3.5f);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Combat")
+	bool IsTased() const { return bIsTased; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -153,6 +159,15 @@ protected:
 	float CastChargeAlpha = 0.f;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
 	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
+
+	UPROPERTY(ReplicatedUsing = OnRep_IsTased, BlueprintReadOnly, Category = "RocketYard|Combat")
+	bool bIsTased = false;
+
+	UFUNCTION()
+	void OnRep_IsTased();
+
+	float TaseStunTimer = 0.f;
+	float TaseCameraAlpha = 0.f;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<AActor> CarriedActor;

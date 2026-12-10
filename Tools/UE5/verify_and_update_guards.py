@@ -63,7 +63,7 @@ def run():
             if mat:
                 smc.set_material(0, mat)
             smc.set_relative_location(unreal.Vector(0.0, 0.0, -90.0), False, False)
-            smc.set_relative_rotation(unreal.Rotator(0.0, -90.0, 0.0), False, False)
+            smc.set_relative_rotation(unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0), False, False)
 
         # Ensure guard spawns cleanly above terrain (capsule half-height 90 + 20cm margin; BeginPlay also snaps to exact ground)
         safe_z = max(loc.z, tz + 115.0)

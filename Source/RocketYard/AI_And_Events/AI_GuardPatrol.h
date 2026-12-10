@@ -6,6 +6,9 @@
 
 class ACH_Prisoner;
 class UAnimSequence;
+class UStaticMeshComponent;
+class UPointLightComponent;
+class USoundBase;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API AAI_GuardPatrol : public ACharacter
@@ -19,7 +22,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Guard")
+	UPROPERTY(ReplicatedUsing = OnRep_IsAlerted, BlueprintReadOnly, Category = "RocketYard|Guard")
 	bool bIsAlerted = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
@@ -35,10 +38,16 @@ public:
 	float PatrolMoveSpeed = 240.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float ChaseMoveSpeed = 380.f;
+	float ChaseMoveSpeed = 410.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float WaypointPauseSeconds = 1.5f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float TaseRange = 195.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float TaseStunDuration = 3.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float NightSpotSuspicionPerSecond = 15.f;
@@ -48,6 +57,21 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	bool PerformInspectionOnPrisoner(ACH_Prisoner* TargetPrisoner);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
+	void ProvokeByPrisoner(ACH_Prisoner* Offender);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_PlayTaserZap();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
+	TObjectPtr<UStaticMeshComponent> TaserMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
+	TObjectPtr<UPointLightComponent> TaserSparkLight;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Audio")
+	TObjectPtr<USoundBase> TaserSound;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
 	TObjectPtr<UAnimSequence> IdleAnim;
@@ -59,15 +83,25 @@ public:
 	TObjectPtr<UAnimSequence> RunAnim;
 
 private:
+	UFUNCTION()
+	void OnRep_IsAlerted();
+
+	void RefreshTaserVisuals();
 	void UpdateLocomotionAnimation();
 	void SnapToGroundSafe();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
 
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> ChaseTarget;
+
 	int32 CurrentWaypointIndex = 0;
 	float WaypointPauseTimer = 0.f;
 	float StuckTimer = 0.f;
+	float ChaseGiveUpTimer = 0.f;
+	float TaseCooldownTimer = 0.f;
+	float TaserFlashTimer = 0.f;
 	FVector LastProgressLocation = FVector::ZeroVector;
 	bool bMovedThisTick = false;
 };

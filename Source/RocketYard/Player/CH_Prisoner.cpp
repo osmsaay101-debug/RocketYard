@@ -5,6 +5,7 @@
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/FarmCropPlot.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -147,6 +148,38 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	if (HasAuthority() && StashComponent)
 	{
 		StashComponent->TickOxygen(DeltaSeconds);
+	}
+
+	if (HasAuthority() && bIsTased)
+	{
+		TaseStunTimer -= DeltaSeconds;
+		if (TaseStunTimer <= 0.f)
+		{
+			bIsTased = false;
+			if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+			{
+				MoveComp->SetMovementMode(MOVE_Walking);
+			}
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayaga kalktin! Gardiyandan uzaklas!")));
+			}
+		}
+	}
+
+	// Smoothly drop camera to ground with electric shake when tased, then stand back up
+	const float TargetTaseAlpha = bIsTased ? 1.f : 0.f;
+	if (!FMath::IsNearlyEqual(TaseCameraAlpha, TargetTaseAlpha, 0.001f) || bIsTased)
+	{
+		TaseCameraAlpha = FMath::FInterpTo(TaseCameraAlpha, TargetTaseAlpha, DeltaSeconds, bIsTased ? 10.f : 5.f);
+		if (FirstPersonCamera)
+		{
+			const float TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+			const float Jitter = bIsTased ? (FMath::Sin(TimeSec * 52.f) * 3.8f) : 0.f;
+			const float CamZ = FMath::Lerp(64.f, -34.f, TaseCameraAlpha);
+			FirstPersonCamera->SetRelativeLocation(FVector(0.f, Jitter * 0.5f, CamZ));
+			FirstPersonCamera->SetRelativeRotation(FRotator(0.f, 0.f, FMath::Lerp(0.f, 52.f, TaseCameraAlpha) + Jitter));
+		}
 	}
 
 	UpdateLocomotionAnimation(DeltaSeconds);
@@ -408,6 +441,45 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, bFlashlightOn);
 	DOREPLIFETIME(ACH_Prisoner, bPickAxeInAxeMode);
 	DOREPLIFETIME(ACH_Prisoner, ActiveFishingBobber);
+	DOREPLIFETIME(ACH_Prisoner, bIsTased);
+}
+
+void ACH_Prisoner::ApplyTaserStun(float DurationSeconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	bIsTased = true;
+	TaseStunTimer = FMath::Max(1.0f, DurationSeconds);
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->StopMovementImmediately();
+		MoveComp->DisableMovement();
+	}
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROSOK YEDIN! (%.1f sn yerde kaldin!)"), TaseStunTimer)));
+	}
+}
+
+void ACH_Prisoner::OnRep_IsTased()
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		if (bIsTased)
+		{
+			MoveComp->StopMovementImmediately();
+			MoveComp->DisableMovement();
+		}
+		else
+		{
+			MoveComp->SetMovementMode(MOVE_Walking);
+		}
+	}
 }
 
 void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
@@ -460,6 +532,10 @@ void ACH_Prisoner::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
 
 void ACH_Prisoner::HandlePrimaryUse()
 {
+	if (bIsTased)
+	{
+		return;
+	}
 	if (EquippedToolSlot == 4)
 	{
 		Server_ToggleFlashlight();
@@ -608,6 +684,16 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
 		AActor* HitActor = Hit.GetActor();
+
+		if (AAI_GuardPatrol* Guard = Cast<AAI_GuardPatrol>(HitActor))
+		{
+			Guard->ProvokeByPrisoner(this);
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")));
+			}
+			return;
+		}
 
 		if (EquippedToolSlot == 1)
 		{

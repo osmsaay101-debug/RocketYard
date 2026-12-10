@@ -6,8 +6,13 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Sound/SoundBase.h"
+#include "Kismet/GameplayStatics.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 
@@ -57,11 +62,47 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Guard_AccuRIG_Run.Anim_Guard_AccuRIG_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
+
+	// Taser attached to Guard's right hand (shown when alerted / chasing)
+	TaserMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TaserMesh"));
+	TaserMesh->SetupAttachment(GetMesh(), TEXT("hand_r"));
+	TaserMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	TaserMesh->SetRelativeLocation(FVector(6.f, 4.f, 2.f));
+	TaserMesh->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
+	TaserMesh->SetRelativeScale3D(FVector(1.3f));
+	TaserMesh->SetVisibility(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> TaserFinder(TEXT("/Game/Art/Tools/SM_Tool_Taser.SM_Tool_Taser"));
+	if (TaserFinder.Succeeded())
+	{
+		TaserMesh->SetStaticMesh(TaserFinder.Object);
+	}
+
+	TaserSparkLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("TaserSparkLight"));
+	TaserSparkLight->SetupAttachment(TaserMesh);
+	TaserSparkLight->SetRelativeLocation(FVector(22.f, 0.f, 3.f));
+	TaserSparkLight->SetLightColor(FLinearColor(0.25f, 0.78f, 1.0f));
+	TaserSparkLight->SetIntensity(0.f);
+	TaserSparkLight->SetAttenuationRadius(240.f);
+	TaserSparkLight->SetVisibility(false);
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> TaserSfxFinder(TEXT("/Game/Audio/Environment/SFX_Guard_Taser.SFX_Guard_Taser"));
+	if (TaserSfxFinder.Succeeded())
+	{
+		TaserSound = TaserSfxFinder.Object;
+	}
 }
 
 void AAI_GuardPatrol::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// Enforce exact upright forward orientation (clears any stale map-instance rotation)
+	if (USkeletalMeshComponent* GuardMesh = GetMesh())
+	{
+		GuardMesh->SetRelativeLocation(FVector(0.f, 0.f, -90.f));
+		GuardMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	}
 
 	if (HasAuthority())
 	{
@@ -69,6 +110,7 @@ void AAI_GuardPatrol::BeginPlay()
 		LastProgressLocation = GetActorLocation();
 	}
 
+	RefreshTaserVisuals();
 	UpdateLocomotionAnimation();
 }
 
@@ -103,21 +145,149 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AAI_GuardPatrol, bIsAlerted);
 }
 
+void AAI_GuardPatrol::OnRep_IsAlerted()
+{
+	RefreshTaserVisuals();
+}
+
+void AAI_GuardPatrol::RefreshTaserVisuals()
+{
+	if (TaserMesh)
+	{
+		TaserMesh->SetVisibility(bIsAlerted || TaserFlashTimer > 0.f);
+	}
+	if (TaserSparkLight && !bIsAlerted && TaserFlashTimer <= 0.f)
+	{
+		TaserSparkLight->SetIntensity(0.f);
+		TaserSparkLight->SetVisibility(false);
+	}
+}
+
+void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
+{
+	if (!HasAuthority() || !Offender)
+	{
+		return;
+	}
+
+	bIsAlerted = true;
+	ChaseTarget = Offender;
+	ChaseGiveUpTimer = 18.f;
+	WaypointPauseTimer = 0.f;
+	RefreshTaserVisuals();
+}
+
+void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
+{
+	TaserFlashTimer = 1.15f;
+	RefreshTaserVisuals();
+
+	if (TaserSound && GetWorld())
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, TaserSound, GetActorLocation(), 1.0f, 1.0f);
+	}
+}
+
 void AAI_GuardPatrol::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
 	bMovedThisTick = false;
 
+	// Electric blue spark flicker on taser when chasing or firing
+	if (TaserFlashTimer > 0.f)
+	{
+		TaserFlashTimer = FMath::Max(0.f, TaserFlashTimer - DeltaSeconds);
+		if (TaserSparkLight)
+		{
+			const float Flicker = (FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 65.f) > 0.f) ? 9500.f : 2500.f;
+			TaserSparkLight->SetVisibility(true);
+			TaserSparkLight->SetIntensity(Flicker);
+		}
+		if (TaserFlashTimer <= 0.f)
+		{
+			RefreshTaserVisuals();
+		}
+	}
+	else if (bIsAlerted && TaserSparkLight)
+	{
+		const float IdleSpark = (FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 28.f) > 0.4f) ? 2400.f : 400.f;
+		TaserSparkLight->SetVisibility(true);
+		TaserSparkLight->SetIntensity(IdleSpark);
+	}
+
 	if (HasAuthority() && GetWorld())
 	{
+		if (TaseCooldownTimer > 0.f)
+		{
+			TaseCooldownTimer = FMath::Max(0.f, TaseCooldownTimer - DeltaSeconds);
+		}
+
 		if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 		{
 			MoveComp->MaxWalkSpeed = bIsAlerted ? ChaseMoveSpeed : PatrolMoveSpeed;
 		}
 
-		if (PatrolWaypoints.Num() > 0)
+		// 1) Angry Chase & Taser mode
+		if (bIsAlerted && ChaseTarget.IsValid())
 		{
+			ACH_Prisoner* Target = ChaseTarget.Get();
+			ChaseGiveUpTimer -= DeltaSeconds;
+
+			const FVector CurLoc = GetActorLocation();
+			const FVector TargetLoc = Target->GetActorLocation();
+			FVector ToTarget = TargetLoc - CurLoc;
+			ToTarget.Z = 0.f;
+			const float Dist2D = ToTarget.Size();
+
+			if (Target->IsTased() || ChaseGiveUpTimer <= 0.f || Dist2D > 2800.f)
+			{
+				bIsAlerted = false;
+				ChaseTarget = nullptr;
+				RefreshTaserVisuals();
+			}
+			else if (Dist2D <= TaseRange && TaseCooldownTimer <= 0.f)
+			{
+				// Zap the prisoner!
+				const FVector Dir = ToTarget.GetSafeNormal();
+				if (!Dir.IsNearlyZero())
+				{
+					SetActorRotation(Dir.Rotation());
+				}
+				Target->ApplyTaserStun(TaseStunDuration);
+				Multicast_PlayTaserZap();
+				TaseCooldownTimer = 5.0f;
+				bIsAlerted = false;
+				ChaseTarget = nullptr;
+				WaypointPauseTimer = 1.6f;
+				RefreshTaserVisuals();
+			}
+			else
+			{
+				const FVector Dir = ToTarget.GetSafeNormal();
+				if (Controller)
+				{
+					AddMovementInput(Dir, 1.f);
+					bMovedThisTick = true;
+				}
+				else
+				{
+					const FVector Step = Dir * (ChaseMoveSpeed * DeltaSeconds);
+					FHitResult SweepHit;
+					AddActorWorldOffset(Step, true, &SweepHit);
+					bMovedThisTick = !SweepHit.bBlockingHit;
+				}
+				SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 9.f));
+			}
+		}
+		else if (PatrolWaypoints.Num() > 0)
+		{
+			if (bIsAlerted && !ChaseTarget.IsValid())
+			{
+				bIsAlerted = false;
+				RefreshTaserVisuals();
+			}
+
 			if (WaypointPauseTimer > 0.f)
 			{
 				WaypointPauseTimer -= DeltaSeconds;
@@ -146,7 +316,7 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 					}
 					else
 					{
-						const FVector Step = Dir * ((bIsAlerted ? ChaseMoveSpeed : PatrolMoveSpeed) * DeltaSeconds);
+						const FVector Step = Dir * (PatrolMoveSpeed * DeltaSeconds);
 						FHitResult SweepHit;
 						AddActorWorldOffset(Step, true, &SweepHit);
 						bMovedThisTick = !SweepHit.bBlockingHit;
