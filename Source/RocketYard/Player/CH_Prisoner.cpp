@@ -4,6 +4,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/FishingBobber.h"
+#include "WorkStations/FarmCropPlot.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -591,14 +592,14 @@ void ACH_Prisoner::OnRep_PickAxeMode()
 
 void ACH_Prisoner::Server_SwingTool_Implementation()
 {
-	if (EquippedToolSlot != 1 || !FirstPersonCamera || !GetWorld())
+	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !FirstPersonCamera || !GetWorld())
 	{
 		return;
 	}
 
 	const FVector Start = FirstPersonCamera->GetComponentLocation();
 	const FVector Dir = GetControlRotation().Vector();
-	const FVector End = Start + (Dir * 290.f);
+	const FVector End = Start + (Dir * 300.f);
 
 	FHitResult Hit;
 	FCollisionQueryParams Params;
@@ -606,15 +607,45 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
-		if (AChoppableTree* Tree = Cast<AChoppableTree>(Hit.GetActor()))
+		AActor* HitActor = Hit.GetActor();
+
+		if (EquippedToolSlot == 1)
 		{
-			if (bPickAxeInAxeMode)
+			if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
 			{
-				Tree->ApplyAxeHit(this, Hit.ImpactPoint, Dir);
+				if (bPickAxeInAxeMode)
+				{
+					Tree->ApplyAxeHit(this, Hit.ImpactPoint, Dir);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")));
+				}
 			}
-			else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+			else if (Cast<AFarmCropPlot>(HitActor) || Cast<AFarmMole>(HitActor))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")));
+				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tarla icin [2] CAPA kullan!")));
+				}
+			}
+		}
+		else if (EquippedToolSlot == 2)
+		{
+			if (AFarmMole* Mole = Cast<AFarmMole>(HitActor))
+			{
+				Mole->ApplyHoeWhack(this);
+			}
+			else if (AFarmCropPlot* Plot = Cast<AFarmCropPlot>(HitActor))
+			{
+				Plot->ApplyHoeHit(this, Hit.ImpactPoint);
+			}
+			else if (Cast<AChoppableTree>(HitActor))
+			{
+				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Agac kesmek icin [1] BALTA kullan!")));
+				}
 			}
 		}
 	}
