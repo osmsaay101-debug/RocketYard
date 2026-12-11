@@ -11,6 +11,7 @@ class UPointLightComponent;
 class USoundBase;
 class UMaterialInterface;
 class AMineElevator;
+class AVoxelMineGrid;
 class ACH_Prisoner;
 
 /**
@@ -215,6 +216,10 @@ public:
 	/** Target Z offset (0 = top, -DugDepthCm = deepest excavated bottom). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|MineElevator")
 	float TargetCageZ = 0.f;
+
+	/** Linked 9x9x3 Voxel Mine Grid beneath this elevator. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineElevator")
+	TObjectPtr<AVoxelMineGrid> LinkedVoxelMine;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")

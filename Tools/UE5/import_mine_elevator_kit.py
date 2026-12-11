@@ -125,8 +125,12 @@ def run():
         ("SM_ShaftTimber_Post",   True,  False),
         ("SM_ShaftTimber_Beam",   True,  False),
         ("SM_ShaftTimber_XBrace", True,  False),
-        ("SM_ShaftTimber_Ladder", True,  True),
-        ("SM_ShaftRock_Plug",     True,  False),
+        ("SM_ShaftTimber_Ladder",   True,  True),
+        ("SM_ShaftRock_Plug",       True,  False),
+        ("SM_MineBlock_Dirt",       True,  False),
+        ("SM_MineBlock_Ore",        True,  False),
+        ("SM_MineBlock_TimberFrame",True,  False),
+        ("SM_Ocean_WithMineCutout", False, False),
     ]
     imported = []
     for name, imp_mats, complex_col in mesh_specs:

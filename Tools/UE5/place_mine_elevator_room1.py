@@ -1,6 +1,7 @@
 """Place AMineElevator (Concept A suspended cage + spinning pulley + stretching cable)
-and modular 1-floor AMineShaftFloorModule (12 separate buildable wooden pieces)
-into Room 1 of the Volcano Mine on Map_Island_Main.
+and AVoxelMineGrid (9X x 9X x X, 3 underground layers, timber shoring & cave-in physics)
+into Room 1 of Map_Island_Main, AND swap Ocean_Water to SM_Ocean_WithMineCutout so
+ZERO ocean water appears inside the underground mine!
 """
 
 import unreal
@@ -13,64 +14,61 @@ def run():
     actor_sys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     level_sys.load_level(MAP_PATH)
 
-    # Remove any previous K1_MineElevator / K1_MineShaftModule / K1_MineShaftRock actors
+    # 1) Swap Ocean_Water mesh to SM_Ocean_WithMineCutout (preserves exact ocean material, removes water under volcano mine!)
+    ocean_sm = unreal.EditorAssetLibrary.load_asset("/Game/Art/MineElevator/SM_Ocean_WithMineCutout")
+    if ocean_sm:
+        for a in actor_sys.get_all_level_actors():
+            if a.get_actor_label() == "Ocean_Water":
+                smc = a.get_component_by_class(unreal.StaticMeshComponent)
+                if smc:
+                    old_mat = smc.get_material(0)
+                    a.modify()
+                    smc.modify()
+                    smc.set_static_mesh(ocean_sm)
+                    if old_mat:
+                        smc.set_material(0, old_mat)
+                    smc.set_collision_profile_name("NoCollision")
+                    a.set_actor_scale3d(unreal.Vector(1.0, 1.0, 1.0))
+                    print(f"[OCEAN_FIXED] Ocean_Water swapped to SM_Ocean_WithMineCutout (mat={old_mat.get_name() if old_mat else None}, dry cutout under mine!)")
+                break
+
+    # 2) Clean up previous elevator / shaft / rock / old popup mining node actors
     removed = 0
     for a in list(actor_sys.get_all_level_actors()):
         lbl = a.get_actor_label()
-        if lbl.startswith(("K1_MineElevator_", "K1_MineShaftModule_", "K1_MineShaftRock_")):
+        if lbl.startswith(("K1_MineElevator_", "K1_MineShaftModule_", "K1_MineShaftRock_", "K1_VoxelMineGrid_")) or lbl == "K1_WorkNode_Mining":
             actor_sys.destroy_actor(a)
             removed += 1
     if removed:
-        print(f"[MINE_PLACE] Removed {removed} previous elevator/shaft/rock actors")
+        print(f"[MINE_PLACE] Removed {removed} previous elevator/mine/popup actors")
 
     elev_cls = unreal.load_class(None, "/Script/RocketYard.MineElevator")
-    shaft_cls = unreal.load_class(None, "/Script/RocketYard.MineShaftFloorModule")
-    rock_cls = unreal.load_class(None, "/Script/RocketYard.MineShaftRockLayer")
-    if not elev_cls or not shaft_cls or not rock_cls:
-        raise RuntimeError(f"Failed to load C++ classes: elev={elev_cls}, shaft={shaft_cls}, rock={rock_cls}")
+    grid_cls = unreal.load_class(None, "/Script/RocketYard.VoxelMineGrid")
+    if not elev_cls or not grid_cls:
+        raise RuntimeError(f"Failed to load C++ classes: elev={elev_cls}, grid={grid_cls}")
 
-    # Room 1 (Hall) center is along X = -1800, Y = +2500..+4900, Z = +260
-    # Yaw = -90 so the elevator's +X open front faces -Y (straight toward players entering Room 1!)
-    elev_loc = unreal.Vector(-1800.0, 3700.0, 260.0)
-    elev_rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0)
+    # Room 1 (Hall) center: (-1800, 3700, 260); Yaw = -90 so elevator open front faces -Y (Room 1 entry!)
+    mine_loc = unreal.Vector(-1800.0, 3700.0, 260.0)
+    mine_rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=-90.0)
 
-    elev = actor_sys.spawn_actor_from_class(elev_cls, elev_loc, elev_rot)
+    elev = actor_sys.spawn_actor_from_class(elev_cls, mine_loc, mine_rot)
     elev.set_actor_label("K1_MineElevator_Main")
     elev.set_folder_path("WorkZones/Mine/Elevator")
-    elev.set_editor_property("max_unlocked_floor", 1)  # Floor 1 ready to test ride immediately; Floor 2 unlocks via shaft build!
-    elev.set_editor_property("floor_spacing_cm", 500.0)
+    elev.set_editor_property("floor_spacing_cm", 520.0)
+    elev.set_editor_property("max_unlocked_floor", 3)
 
-    # Floor 1 Wooden Shaft Module (right around Room 1 / Floor 0-1 shaft, 12 separate attachable timber pieces!)
-    mod1 = actor_sys.spawn_actor_from_class(shaft_cls, elev_loc, elev_rot)
-    mod1.set_actor_label("K1_MineShaftModule_Floor1")
-    mod1.set_folder_path("WorkZones/Mine/Elevator")
-    mod1.set_editor_property("floor_index", 1)
-    mod1.set_editor_property("built_piece_count", 0)
-    mod1.set_editor_property("linked_elevator", elev)
+    grid = actor_sys.spawn_actor_from_class(grid_cls, mine_loc, unreal.Rotator(0.0, 0.0, 0.0))
+    grid.set_actor_label("K1_VoxelMineGrid_Main")
+    grid.set_folder_path("WorkZones/Mine/VoxelGrid")
+    grid.set_editor_property("block_size_cm", 260.0)
+    grid.set_editor_property("linked_elevator", elev)
 
-    # Floor 2 Wooden Shaft Module directly beneath Floor 1 (-500cm) showing the modular stackable design
-    mod2 = actor_sys.spawn_actor_from_class(shaft_cls, unreal.Vector(-1800.0, 3700.0, 260.0 - 500.0), elev_rot)
-    mod2.set_actor_label("K1_MineShaftModule_Floor2")
-    mod2.set_folder_path("WorkZones/Mine/Elevator")
-    mod2.set_editor_property("floor_index", 2)
-    mod2.set_editor_property("built_piece_count", 0)
-    mod2.set_editor_property("linked_elevator", elev)
-
-    # 8 stacked diggable rock layers directly beneath the elevator's exact 259x259cm footprint (10.0m total diggable depth!)
-    slab_h = 125.0
-    for idx in range(8):
-        rz = 260.0 - (idx * slab_h)
-        rock = actor_sys.spawn_actor_from_class(rock_cls, unreal.Vector(-1800.0, 3700.0, rz), elev_rot)
-        rock.set_actor_label(f"K1_MineShaftRock_L{idx + 1:02d}")
-        rock.set_folder_path("WorkZones/Mine/ShaftRock")
-        rock.set_editor_property("layer_index", idx)
-        rock.set_editor_property("slab_thickness_cm", slab_h)
-        rock.set_editor_property("linked_elevator", elev)
+    elev.set_editor_property("linked_voxel_mine", grid)
 
     level_sys.set_current_level_by_name("Map_Island_Main")
     s1 = level_sys.save_all_dirty_levels()
     s2 = unreal.EditorAssetLibrary.save_asset(MAP_PATH, only_if_is_dirty=False)
-    print(f"[MINE_ELEVATOR_PLACED] Elevator + 2 Modular Shaft Modules + 8 Exact-Width Diggable Rock Layers placed at (-1800, 3700, 260) | SAVED=({s1},{s2})")
+    print(f"[VOXEL_MINE_PLACED] Concept A Elevator + 9x9x3 VoxelMineGrid + Dry Ocean Cutout saved! SAVED=({s1},{s2})")
 
 
 if __name__ == "__main__":

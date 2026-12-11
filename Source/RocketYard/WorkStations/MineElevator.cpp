@@ -1,4 +1,5 @@
 #include "WorkStations/MineElevator.h"
+#include "WorkStations/VoxelMineGrid.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
@@ -605,7 +606,13 @@ bool AMineElevator::DigRockUnderCage(ACH_Prisoner* Miner, const FVector& HitLoca
 		return false;
 	}
 
-	// Find the highest unbroken AMineShaftRockLayer directly beneath this elevator
+	// Priority 1: Dig the center elevator shaft column (4,4) of the linked 9x9x3 VoxelMineGrid!
+	if (LinkedVoxelMine)
+	{
+		return LinkedVoxelMine->DigNextShaftBlockUnderElevator(Miner);
+	}
+
+	// Fallback: Find the highest unbroken AMineShaftRockLayer directly beneath this elevator
 	AMineShaftRockLayer* TopLayer = nullptr;
 	int32 BestLayerIdx = INT32_MAX;
 	for (TActorIterator<AMineShaftRockLayer> It(GetWorld()); It; ++It)
@@ -670,21 +677,48 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// Toggle cleanly between Top (Z=0) and Deepest Excavated Bottom (-DugDepthCm)
-	const bool bGoingUp = (TargetCageZ < -10.f);
-	TargetCageZ = bGoingUp ? 0.f : -DugDepthCm;
-	TargetFloor = bGoingUp ? 0 : FMath::Max(1, FMath::CeilToInt(DugDepthCm / FloorSpacingCm));
+	// Build clean vertical stops: 0 (Room 1 Top), -520 (Layer 1), -1040 (Layer 2), -1560 (Layer 3), and deepest dug Z
+	TArray<float> Stops;
+	Stops.Add(0.f);
+	for (float LayerZ : { 520.f, 1040.f, 1560.f })
+	{
+		if (DugDepthCm >= LayerZ - 10.f)
+		{
+			Stops.Add(-LayerZ);
+		}
+	}
+	if (FMath::Abs(Stops.Last() - (-DugDepthCm)) > 30.f)
+	{
+		Stops.Add(-DugDepthCm);
+	}
+
+	// Find current stop index and advance cleanly (when at deepest stop, ALWAYS return UP to Room 1 Top = 0!)
+	int32 BestIdx = 0;
+	float BestDiff = FLT_MAX;
+	for (int32 i = 0; i < Stops.Num(); ++i)
+	{
+		const float Diff = FMath::Abs(TargetCageZ - Stops[i]);
+		if (Diff < BestDiff)
+		{
+			BestDiff = Diff;
+			BestIdx = i;
+		}
+	}
+
+	const int32 NextIdx = (BestIdx + 1) % Stops.Num();
+	TargetCageZ = Stops[NextIdx];
+	TargetFloor = NextIdx;
 	Multicast_PlayWinchSFX(false);
 
 	if (PC)
 	{
-		if (bGoingUp)
+		if (NextIdx == 0)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor YUKARI cikiyor -> Oda 1 (Giris)")));
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor ASAGI iniyor -> -%.1f m derinlik"), DugDepthCm / 100.f)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor hareket ediyor -> Kat %d (-%.1f m)"), NextIdx, -TargetCageZ / 100.f)));
 		}
 	}
 }
