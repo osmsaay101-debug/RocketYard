@@ -5,6 +5,8 @@
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/FarmCropPlot.h"
+#include "WorkStations/MineElevator.h"
+#include "WorkStations/VoxelMineGrid.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Camera/CameraComponent.h"
 #include "GameFramework/SpringArmComponent.h"
@@ -714,7 +716,43 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 
 		if (EquippedToolSlot == 1)
 		{
-			if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
+			if (AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor))
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					MineGrid->HandlePickaxeHit(this, Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")));
+				}
+			}
+			else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					RockLayer->ApplyPickaxeHit(this, Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")));
+				}
+			}
+			else if (AMineElevator* Elevator = Cast<AMineElevator>(HitActor))
+			{
+				if (Dir.Z < -0.25f)
+				{
+					if (!bPickAxeInAxeMode)
+					{
+						Elevator->DigRockUnderCage(this, Hit.ImpactPoint);
+					}
+					else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+					{
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor tabanini kazmak icin [R] ile KAZMA tarafina cevir!")));
+					}
+				}
+			}
+			else if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
 			{
 				if (bPickAxeInAxeMode)
 				{
