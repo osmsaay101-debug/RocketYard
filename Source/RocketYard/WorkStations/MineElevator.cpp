@@ -9,8 +9,191 @@
 #include "Materials/MaterialInterface.h"
 #include "Sound/SoundBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
+
+// ============================================================================
+// AMineShaftRockLayer (Exact 259cm x 259cm Cage-Width Diggable Rock Plug)
+// ============================================================================
+
+AMineShaftRockLayer::AMineShaftRockLayer()
+{
+	bReplicates = true;
+	PrimaryActorTick.bCanEverTick = false;
+
+	RockMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RockMesh"));
+	RootComponent = RockMesh;
+	RockMesh->SetCollisionProfileName(TEXT("BlockAll"));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> RockAsset(TEXT("/Game/Art/MineElevator/SM_ShaftRock_Plug.SM_ShaftRock_Plug"));
+	if (RockAsset.Succeeded())
+	{
+		RockMesh->SetStaticMesh(RockAsset.Object);
+	}
+
+	// Exact cage-width dig hitbox (259cm x 259cm x 125cm, strictly matching SM_MineElevator_Cage footprint!)
+	DigBoundsBox = CreateDefaultSubobject<UBoxComponent>(TEXT("DigBoundsBox"));
+	DigBoundsBox->SetupAttachment(RockMesh);
+	DigBoundsBox->SetBoxExtent(FVector(129.5f, 129.5f, 62.5f));
+	DigBoundsBox->SetRelativeLocation(FVector(0.f, 0.f, -62.5f));
+	DigBoundsBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	DigBoundsBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	DigBoundsBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitSfx(TEXT("/Game/Audio/Environment/SFX_Mine_PickHit.SFX_Mine_PickHit"));
+	if (HitSfx.Succeeded()) { PickHitSound = HitSfx.Object; }
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> BreakSfx(TEXT("/Game/Audio/Environment/SFX_Mine_RockBreak.SFX_Mine_RockBreak"));
+	if (BreakSfx.Succeeded()) { RockBreakSound = BreakSfx.Object; }
+}
+
+void AMineShaftRockLayer::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		MaxHealth = 6 + (LayerIndex / 2) * 2;
+		CurrentHealth = MaxHealth;
+	}
+	RefreshRockVisuals();
+}
+
+void AMineShaftRockLayer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AMineShaftRockLayer, CurrentHealth);
+	DOREPLIFETIME(AMineShaftRockLayer, bIsBroken);
+}
+
+void AMineShaftRockLayer::OnRep_RockState()
+{
+	RefreshRockVisuals();
+}
+
+void AMineShaftRockLayer::RefreshRockVisuals()
+{
+	if (!RockMesh)
+	{
+		return;
+	}
+
+	if (bIsBroken)
+	{
+		RockMesh->SetVisibility(false, true);
+		RockMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		if (DigBoundsBox)
+		{
+			DigBoundsBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
+	else
+	{
+		RockMesh->SetVisibility(true, true);
+		RockMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		// Visually erode/sink the top of the rock slab slightly as it takes pickaxe hits!
+		const float DamageRatio = (MaxHealth > 0) ? (1.f - (static_cast<float>(CurrentHealth) / static_cast<float>(MaxHealth))) : 0.f;
+		const float ScaleZ = FMath::Lerp(1.0f, 0.55f, DamageRatio);
+		RockMesh->SetRelativeScale3D(FVector(1.f, 1.f, ScaleZ));
+	}
+}
+
+void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocation)
+{
+	if (!HasAuthority() || bIsBroken || !Miner)
+	{
+		return;
+	}
+
+	// Strictly enforce that the hit is inside the elevator's exact footprint width (259cm x 259cm)!
+	const FVector LocalHit = GetActorTransform().InverseTransformPosition(HitLocation);
+	if (FMath::Abs(LocalHit.X) > FootprintHalfExtentCm.X + 18.f || FMath::Abs(LocalHit.Y) > FootprintHalfExtentCm.Y + 18.f)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sadece asansor tabani genisligi icinde asagi kazabilirsin!")));
+		}
+		return;
+	}
+
+	CurrentHealth = FMath::Max(0, CurrentHealth - 1);
+	const bool bJustBroke = (CurrentHealth <= 0);
+	if (bJustBroke)
+	{
+		bIsBroken = true;
+	}
+
+	RefreshRockVisuals();
+	Multicast_PlayRockHitFX(HitLocation, bJustBroke);
+
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController());
+
+	if (bJustBroke)
+	{
+		// Award Stone for daily quota + escalating chance of Contraband Volcanic Gems on deeper layers!
+		if (UCOMP_PrisonerStash* Stash = Miner->GetStashComponent())
+		{
+			FInventoryItemData StoneItem;
+			StoneItem.ItemId = FName(TEXT("Stone"));
+			StoneItem.DisplayName = FText::FromString(TEXT("Tas"));
+			StoneItem.Category = EItemCategory::LegalQuota;
+			StoneItem.BaseValue = 12;
+			StoneItem.QuotaValue = 1;
+			StoneItem.Quantity = 2 + (LayerIndex / 3);
+			Stash->AddLegalItem(StoneItem);
+
+			// Deeper layers have higher chance of rare contraband gems!
+			const float GemChance = FMath::Clamp(0.10f + (LayerIndex * 0.12f), 0.10f, 0.80f);
+			if (FMath::FRand() < GemChance)
+			{
+				FInventoryItemData GemItem;
+				const bool bDiamond = (LayerIndex >= 4);
+				GemItem.ItemId = bDiamond ? FName(TEXT("VolcanoDiamond")) : FName(TEXT("MineRuby"));
+				GemItem.DisplayName = FText::FromString(bDiamond ? TEXT("Volkan Elmasi") : TEXT("Maden Yakutu"));
+				GemItem.Category = EItemCategory::Contraband;
+				GemItem.BaseValue = bDiamond ? 360 : 190;
+				GemItem.QuotaValue = 0;
+				GemItem.Quantity = 1;
+				Stash->AddContrabandItem(GemItem);
+
+				if (PC)
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kirildi! +%d Tas + KACAK %s buldun! Asansor derinlestirildi!"), LayerIndex + 1, StoneItem.Quantity, bDiamond ? TEXT("VOLKAN ELMASI") : TEXT("MADEN YAKUTU"))));
+				}
+			}
+			else if (PC)
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kazildi! +%d Tas! Asansor artik %.1fm asagi inebilir!"), LayerIndex + 1, StoneItem.Quantity, (LayerIndex + 1) * (SlabThicknessCm / 100.f))));
+			}
+		}
+
+		if (LinkedElevator)
+		{
+			LinkedElevator->AddDugDepthCm(SlabThicknessCm);
+		}
+	}
+	else if (PC)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Taban kayasi kaziliyor... (%d / %d)"), MaxHealth - CurrentHealth, MaxHealth)));
+	}
+}
+
+void AMineShaftRockLayer::Multicast_PlayRockHitFX_Implementation(const FVector& HitLocation, bool bShattered)
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	if (PickHitSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, PickHitSound, HitLocation, 1.0f, FMath::FRandRange(0.90f, 1.12f));
+	}
+	if (bShattered && RockBreakSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, RockBreakSound, GetActorLocation(), 1.0f, 1.0f);
+	}
+}
 
 // ============================================================================
 // AMineShaftFloorModule (1-Floor 12-Piece Modular Wooden Shaft Skeleton)
@@ -322,7 +505,7 @@ void AMineElevator::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CurrentCageZ = -static_cast<float>(TargetFloor) * FloorSpacingCm;
+	CurrentCageZ = TargetCageZ;
 	if (CageMesh)
 	{
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
@@ -335,13 +518,15 @@ void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMineElevator, TargetFloor);
 	DOREPLIFETIME(AMineElevator, MaxUnlockedFloor);
+	DOREPLIFETIME(AMineElevator, DugDepthCm);
+	DOREPLIFETIME(AMineElevator, TargetCageZ);
 }
 
 void AMineElevator::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	const float DesiredZ = -static_cast<float>(TargetFloor) * FloorSpacingCm;
+	const float DesiredZ = TargetCageZ;
 	const float PrevZ = CurrentCageZ;
 
 	if (!FMath::IsNearlyEqual(CurrentCageZ, DesiredZ, 0.5f))
@@ -401,6 +586,56 @@ void AMineElevator::UnlockFloor(int32 NewFloorIndex)
 	MaxUnlockedFloor = FMath::Max(MaxUnlockedFloor, NewFloorIndex);
 }
 
+void AMineElevator::AddDugDepthCm(float ExtraDepthCm)
+{
+	if (!HasAuthority() || ExtraDepthCm <= 0.f)
+	{
+		return;
+	}
+	DugDepthCm += ExtraDepthCm;
+	// Automatically lower the elevator smoothly down onto the freshly dug floor!
+	TargetCageZ = -DugDepthCm;
+	Multicast_PlayWinchSFX(false);
+}
+
+bool AMineElevator::DigRockUnderCage(ACH_Prisoner* Miner, const FVector& HitLocation)
+{
+	if (!HasAuthority() || !Miner || !GetWorld())
+	{
+		return false;
+	}
+
+	// Find the highest unbroken AMineShaftRockLayer directly beneath this elevator
+	AMineShaftRockLayer* TopLayer = nullptr;
+	int32 BestLayerIdx = INT32_MAX;
+	for (TActorIterator<AMineShaftRockLayer> It(GetWorld()); It; ++It)
+	{
+		AMineShaftRockLayer* Layer = *It;
+		if (Layer && !Layer->IsBroken() && (Layer->LinkedElevator == this || FVector::Dist2D(Layer->GetActorLocation(), GetActorLocation()) < 160.f))
+		{
+			if (Layer->LayerIndex < BestLayerIdx)
+			{
+				BestLayerIdx = Layer->LayerIndex;
+				TopLayer = Layer;
+			}
+		}
+	}
+
+	if (TopLayer)
+	{
+		// Pass a point centered inside the elevator footprint so downward digging through the floor grate always registers
+		const FVector UnderCagePt(GetActorLocation().X, GetActorLocation().Y, TopLayer->GetActorLocation().Z);
+		TopLayer->ApplyPickaxeHit(Miner, UnderCagePt);
+		return true;
+	}
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("En derin maden tabanina ulastin!")));
+	}
+	return false;
+}
+
 void AMineElevator::CommandMoveToFloor(int32 DesiredFloor)
 {
 	if (!HasAuthority())
@@ -408,9 +643,12 @@ void AMineElevator::CommandMoveToFloor(int32 DesiredFloor)
 		return;
 	}
 	const int32 Clamped = FMath::Clamp(DesiredFloor, 0, MaxUnlockedFloor);
-	if (Clamped != TargetFloor)
+	const float MaxAllowedDepth = FMath::Max(DugDepthCm, 0.f);
+	const float DesiredZ = -FMath::Min(static_cast<float>(Clamped) * FloorSpacingCm, MaxAllowedDepth);
+	if (!FMath::IsNearlyEqual(DesiredZ, TargetCageZ, 1.f))
 	{
 		TargetFloor = Clamped;
+		TargetCageZ = DesiredZ;
 		Multicast_PlayWinchSFX(false);
 	}
 }
@@ -422,30 +660,46 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	const int32 NextFloor = (MaxUnlockedFloor > 0) ? ((TargetFloor + 1) % (MaxUnlockedFloor + 1)) : 0;
-	CommandMoveToFloor(NextFloor);
-
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	if (DugDepthCm <= 1.f)
 	{
-		if (NextFloor == 0)
+		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor YUKARI cikiyor -> Giris Kati (Oda 1)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asagi inmek icin once [1] KAZMA ([R]) ile asansorun tabanini kaz!")));
+		}
+		return;
+	}
+
+	// Toggle cleanly between Top (Z=0) and Deepest Excavated Bottom (-DugDepthCm)
+	const bool bGoingUp = (TargetCageZ < -10.f);
+	TargetCageZ = bGoingUp ? 0.f : -DugDepthCm;
+	TargetFloor = bGoingUp ? 0 : FMath::Max(1, FMath::CeilToInt(DugDepthCm / FloorSpacingCm));
+	Multicast_PlayWinchSFX(false);
+
+	if (PC)
+	{
+		if (bGoingUp)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor YUKARI cikiyor -> Oda 1 (Giris)")));
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor ASAGI iniyor -> Kat %d"), NextFloor)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor ASAGI iniyor -> -%.1f m derinlik"), DugDepthCm / 100.f)));
 		}
 	}
 }
 
 FText AMineElevator::GetInteractPrompt_Implementation() const
 {
-	const int32 NextFloor = (MaxUnlockedFloor > 0) ? ((TargetFloor + 1) % (MaxUnlockedFloor + 1)) : 0;
-	if (NextFloor == 0)
+	if (DugDepthCm <= 1.f)
 	{
-		return FText::FromString(TEXT("[E] Asansor Kolu: Yukari Cik (Giris Kati)"));
+		return FText::FromString(TEXT("Asansor Tabanini [1] KAZMA ile Kaz (Asagi Ac)"));
 	}
-	return FText::FromString(FString::Printf(TEXT("[E] Asansor Kolu: Asagi In (Kat %d / %d)"), NextFloor, MaxUnlockedFloor));
+	if (TargetCageZ < -10.f)
+	{
+		return FText::FromString(TEXT("[E] Asansor Kolu: Yukari Cik (Oda 1)"));
+	}
+	return FText::FromString(FString::Printf(TEXT("[E] Asansor Kolu: Asagi In (-%.1f m)"), DugDepthCm / 100.f));
 }
 
 void AMineElevator::Multicast_PlayWinchSFX_Implementation(bool bArrivedBell)

@@ -126,6 +126,7 @@ def run():
         ("SM_ShaftTimber_Beam",   True,  False),
         ("SM_ShaftTimber_XBrace", True,  False),
         ("SM_ShaftTimber_Ladder", True,  True),
+        ("SM_ShaftRock_Plug",     True,  False),
     ]
     imported = []
     for name, imp_mats, complex_col in mesh_specs:
@@ -162,9 +163,9 @@ def run():
             unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
             imported.append(name)
 
-    # 3) Import 3 Mine Elevator SFX
+    # 3) Import Mine Elevator & Rock Digging SFX
     sfx_ok = []
-    for sfx_name in ("SFX_Mine_WinchMove", "SFX_Mine_TimberHammer", "SFX_Mine_ElevatorBell"):
+    for sfx_name in ("SFX_Mine_WinchMove", "SFX_Mine_TimberHammer", "SFX_Mine_ElevatorBell", "SFX_Mine_PickHit", "SFX_Mine_RockBreak"):
         wav = os.path.join(AUDIO_DISK_DIR, f"{sfx_name}.wav")
         if os.path.exists(wav):
             st = unreal.AssetImportTask()

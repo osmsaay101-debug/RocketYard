@@ -11,6 +11,76 @@ class UPointLightComponent;
 class USoundBase;
 class UMaterialInterface;
 class AMineElevator;
+class ACH_Prisoner;
+
+/**
+ * Diggable Volcanic Rock Layer matching the EXACT elevator cage hitbox footprint (259cm x 259cm).
+ * Stacked vertically straight down beneath the elevator base; ONLY diggable within this exact width
+ * using [1] Pickaxe mode (!bPickAxeInAxeMode). Breaking a layer drops Stone (+ deeper rare gems)
+ * and deepens the linked elevator's DugDepthCm!
+ */
+UCLASS(Blueprintable)
+class ROCKETYARD_API AMineShaftRockLayer : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	AMineShaftRockLayer();
+
+	virtual void BeginPlay() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|MineShaft")
+	void ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocation);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineShaft")
+	bool IsBroken() const { return bIsBroken; }
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayRockHitFX(const FVector& HitLocation, bool bShattered);
+
+	/** Vertical layer index (0 = directly under elevator base, 1 = next 125cm down, etc.). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
+	int32 LayerIndex = 0;
+
+	/** Vertical thickness of this rock slab (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
+	float SlabThicknessCm = 125.f;
+
+	/** Exact half-width/half-depth matching elevator cage footprint (129.5cm -> 259cm wide). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
+	FVector2D FootprintHalfExtentCm = FVector2D(129.5f, 129.5f);
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
+	int32 MaxHealth = 6;
+
+	UPROPERTY(ReplicatedUsing = OnRep_RockState, BlueprintReadOnly, Category = "RocketYard|MineShaft")
+	int32 CurrentHealth = 6;
+
+	UPROPERTY(ReplicatedUsing = OnRep_RockState, BlueprintReadOnly, Category = "RocketYard|MineShaft")
+	bool bIsBroken = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
+	TObjectPtr<AMineElevator> LinkedElevator;
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineShaft")
+	TObjectPtr<UStaticMeshComponent> RockMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineShaft")
+	TObjectPtr<UBoxComponent> DigBoundsBox;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|MineShaft|Audio")
+	TObjectPtr<USoundBase> PickHitSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|MineShaft|Audio")
+	TObjectPtr<USoundBase> RockBreakSound;
+
+	UFUNCTION()
+	void OnRep_RockState();
+
+	void RefreshRockVisuals();
+};
 
 /**
  * 1-Floor Modular Wooden Mine Shaft Skeleton.
@@ -108,6 +178,13 @@ public:
 	void UnlockFloor(int32 NewFloorIndex);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|MineElevator")
+	void AddDugDepthCm(float ExtraDepthCm);
+
+	/** Routes a downward pickaxe swing inside the elevator cage directly to the top unbroken rock slab beneath the cage. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|MineElevator")
+	bool DigRockUnderCage(ACH_Prisoner* Miner, const FVector& HitLocation);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|MineElevator")
 	void CommandMoveToFloor(int32 DesiredFloor);
 
 	UFUNCTION(NetMulticast, Unreliable)
@@ -130,6 +207,14 @@ public:
 
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineElevator")
 	int32 MaxUnlockedFloor = 1;
+
+	/** Total vertical depth (cm) excavated straight down beneath the elevator's exact footprint. */
+	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineElevator")
+	float DugDepthCm = 0.f;
+
+	/** Target Z offset (0 = top, -DugDepthCm = deepest excavated bottom). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|MineElevator")
+	float TargetCageZ = 0.f;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")

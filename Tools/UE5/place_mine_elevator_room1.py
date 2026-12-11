@@ -13,20 +13,21 @@ def run():
     actor_sys = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
     level_sys.load_level(MAP_PATH)
 
-    # Remove any previous K1_MineElevator / K1_MineShaftModule actors for clean idempotency
+    # Remove any previous K1_MineElevator / K1_MineShaftModule / K1_MineShaftRock actors
     removed = 0
     for a in list(actor_sys.get_all_level_actors()):
         lbl = a.get_actor_label()
-        if lbl.startswith(("K1_MineElevator_", "K1_MineShaftModule_")):
+        if lbl.startswith(("K1_MineElevator_", "K1_MineShaftModule_", "K1_MineShaftRock_")):
             actor_sys.destroy_actor(a)
             removed += 1
     if removed:
-        print(f"[MINE_PLACE] Removed {removed} previous elevator/shaft actors")
+        print(f"[MINE_PLACE] Removed {removed} previous elevator/shaft/rock actors")
 
     elev_cls = unreal.load_class(None, "/Script/RocketYard.MineElevator")
     shaft_cls = unreal.load_class(None, "/Script/RocketYard.MineShaftFloorModule")
-    if not elev_cls or not shaft_cls:
-        raise RuntimeError(f"Failed to load C++ classes: elev={elev_cls}, shaft={shaft_cls}")
+    rock_cls = unreal.load_class(None, "/Script/RocketYard.MineShaftRockLayer")
+    if not elev_cls or not shaft_cls or not rock_cls:
+        raise RuntimeError(f"Failed to load C++ classes: elev={elev_cls}, shaft={shaft_cls}, rock={rock_cls}")
 
     # Room 1 (Hall) center is along X = -1800, Y = +2500..+4900, Z = +260
     # Yaw = -90 so the elevator's +X open front faces -Y (straight toward players entering Room 1!)
@@ -55,10 +56,21 @@ def run():
     mod2.set_editor_property("built_piece_count", 0)
     mod2.set_editor_property("linked_elevator", elev)
 
+    # 8 stacked diggable rock layers directly beneath the elevator's exact 259x259cm footprint (10.0m total diggable depth!)
+    slab_h = 125.0
+    for idx in range(8):
+        rz = 260.0 - (idx * slab_h)
+        rock = actor_sys.spawn_actor_from_class(rock_cls, unreal.Vector(-1800.0, 3700.0, rz), elev_rot)
+        rock.set_actor_label(f"K1_MineShaftRock_L{idx + 1:02d}")
+        rock.set_folder_path("WorkZones/Mine/ShaftRock")
+        rock.set_editor_property("layer_index", idx)
+        rock.set_editor_property("slab_thickness_cm", slab_h)
+        rock.set_editor_property("linked_elevator", elev)
+
     level_sys.set_current_level_by_name("Map_Island_Main")
     s1 = level_sys.save_all_dirty_levels()
     s2 = unreal.EditorAssetLibrary.save_asset(MAP_PATH, only_if_is_dirty=False)
-    print(f"[MINE_ELEVATOR_PLACED] Elevator + 2 Modular 12-Piece Wooden Shaft Modules placed at (-1800, 3700, 260) | SAVED=({s1},{s2})")
+    print(f"[MINE_ELEVATOR_PLACED] Elevator + 2 Modular Shaft Modules + 8 Exact-Width Diggable Rock Layers placed at (-1800, 3700, 260) | SAVED=({s1},{s2})")
 
 
 if __name__ == "__main__":
