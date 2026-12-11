@@ -201,13 +201,22 @@ void AVoxelMineGrid::BuildBedrockShell()
 	}
 	BedrockWallISM->ClearInstances();
 
+	// Helper: deterministic organic 90-deg rock rotation per grid coord so adjacent cave blocks never look repetitive!
+	auto OrganicRockXform = [this](int32 Slice, int32 X, int32 Y) -> FTransform
+	{
+		const uint32 Hash = static_cast<uint32>((Slice + 7) * 73856093u ^ (X + 19) * 19349663u ^ (Y + 31) * 83492791u);
+		const float Yaw = static_cast<float>((Hash % 4u) * 90u);
+		const float Roll = ((Hash >> 2u) & 1u) ? 180.f : 0.f;
+		const float SclXY = 1.0f + static_cast<float>((Hash >> 4u) % 5u) * 0.01f;
+		return FTransform(FRotator(0.f, Yaw, Roll), CellLocalCenter(Slice, X, Y), FVector(SclXY, SclXY, 1.0f));
+	};
+
 	// 1) Solid bedrock floor underneath Layer 3 (Slice 6) so players can never fall into the void!
 	for (int32 y = 0; y < GridXY; ++y)
 	{
 		for (int32 x = 0; x < GridXY; ++x)
 		{
-			const FVector Loc = CellLocalCenter(NumSlices, x, y);
-			BedrockWallISM->AddInstance(FTransform(FRotator::ZeroRotator, Loc, FVector::OneVector));
+			BedrockWallISM->AddInstance(OrganicRockXform(NumSlices, x, y));
 		}
 	}
 
@@ -216,13 +225,13 @@ void AVoxelMineGrid::BuildBedrockShell()
 	{
 		for (int32 i = -1; i <= GridXY; ++i)
 		{
-			BedrockWallISM->AddInstance(FTransform(FRotator::ZeroRotator, CellLocalCenter(s, i, -1), FVector::OneVector));
-			BedrockWallISM->AddInstance(FTransform(FRotator::ZeroRotator, CellLocalCenter(s, i, GridXY), FVector::OneVector));
+			BedrockWallISM->AddInstance(OrganicRockXform(s, i, -1));
+			BedrockWallISM->AddInstance(OrganicRockXform(s, i, GridXY));
 		}
 		for (int32 j = 0; j < GridXY; ++j)
 		{
-			BedrockWallISM->AddInstance(FTransform(FRotator::ZeroRotator, CellLocalCenter(s, -1, j), FVector::OneVector));
-			BedrockWallISM->AddInstance(FTransform(FRotator::ZeroRotator, CellLocalCenter(s, GridXY, j), FVector::OneVector));
+			BedrockWallISM->AddInstance(OrganicRockXform(s, -1, j));
+			BedrockWallISM->AddInstance(OrganicRockXform(s, GridXY, j));
 		}
 	}
 }
@@ -262,14 +271,18 @@ void AVoxelMineGrid::RebuildVisualInstances()
 
 		if (State == EVoxelCellState::Solid)
 		{
+			const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
+			const float Yaw = static_cast<float>((Hash % 4u) * 90u);
+			const float Roll = ((Hash >> 2u) & 1u) ? 180.f : 0.f;
+			const FTransform RockXform(FRotator(0.f, Yaw, Roll), CellLocalCenter(s, x, y), FVector::OneVector);
 			if (CellIsOre[Idx] != 0)
 			{
-				OreBlockISM->AddInstance(Xform);
+				OreBlockISM->AddInstance(RockXform);
 				OreInstanceToCell.Add(Idx);
 			}
 			else
 			{
-				DirtBlockISM->AddInstance(Xform);
+				DirtBlockISM->AddInstance(RockXform);
 				DirtInstanceToCell.Add(Idx);
 			}
 		}
