@@ -243,6 +243,22 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")
 	TObjectPtr<UBoxComponent> CageInteractBox;
 
+	/** 4 Control Panel Buttons inside the cage: Top-Left (^ Up 1), Bot-Left (v Down 1), Top-Right (^^^ Top), Bot-Right (vvv Bottom) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Buttons")
+	TObjectPtr<UStaticMeshComponent> Btn_Up1;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Buttons")
+	TObjectPtr<UStaticMeshComponent> Btn_Down1;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Buttons")
+	TObjectPtr<UStaticMeshComponent> Btn_UpTop;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Buttons")
+	TObjectPtr<UStaticMeshComponent> Btn_DownBot;
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PressButtonAnim(int32 ButtonIdx);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|MineElevator|Audio")
 	TObjectPtr<USoundBase> WinchMoveSound;
 
@@ -251,8 +267,12 @@ protected:
 
 private:
 	void UpdateCableAndPulleyVisuals(float DeltaZ);
+	void BuildValidFloorStops(TArray<float>& OutStops) const;
+	int32 ResolveAimedButton(AController* Interactor) const;
 
 	float CurrentCageZ = 0.f;
 	float PulleySpinAngleDeg = 0.f;
 	bool bWasMovingLastTick = false;
+	float ButtonPressTimers[4] = { 0.f, 0.f, 0.f, 0.f };
+	FVector ButtonBaseLocs[4];
 };

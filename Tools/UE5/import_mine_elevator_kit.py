@@ -15,7 +15,7 @@ UE_DIR = "/Game/Art/MineElevator"
 UE_TEX = f"{UE_DIR}/Textures"
 UE_AUDIO = "/Game/Audio/Environment"
 
-TRIPO_TEX_SRC = r"C:\Users\Taha\Downloads\Compressed\8809867d-d207-4200-93d9-a459ba83dc87\tripo_convert_fe8b406a-5055-457e-84ab-bf9c46e95e17.fbm"
+TRIPO_TEX_SRC = r"C:\Users\Taha\Downloads\Compressed\elevator\tripo_convert_2c7ed99d-c2e6-44c4-aba5-c8dc399ed99d.fbm"
 
 
 def import_tex(asset_tools, src_file, dest_name, srgb=True, is_normal=False):
@@ -107,11 +107,11 @@ def build_ghost_material():
 def run():
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
 
-    # 1) Cage PBR Textures & Material
-    bc = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "8809867d-d207-4200-93d9-a459ba83dc87_basecolor.jpg"), "T_MineCage_BaseColor", True, False)
-    nm = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "8809867d-d207-4200-93d9-a459ba83dc87_normal.jpg"), "T_MineCage_Normal", False, True)
-    rough = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "8809867d-d207-4200-93d9-a459ba83dc87_roughness.jpg"), "T_MineCage_Roughness", False, False)
-    metal = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "8809867d-d207-4200-93d9-a459ba83dc87_metallic.jpg"), "T_MineCage_Metallic", False, False)
+    # 1) Cage PBR Textures & Material (new 4-button elevator)
+    bc = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "elevator_basecolor.jpg"), "T_MineCage_BaseColor", True, False)
+    nm = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "elevator_normal.jpg"), "T_MineCage_Normal", False, True)
+    rough = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "elevator_roughness.jpg"), "T_MineCage_Roughness", False, False)
+    metal = import_tex(asset_tools, os.path.join(TRIPO_TEX_SRC, "elevator_metallic.jpg"), "T_MineCage_Metallic", False, False)
     cage_mat = build_cage_material(bc, nm, rough, metal)
     build_ghost_material()
 
@@ -131,6 +131,10 @@ def run():
         ("SM_MineBlock_Ore",        True,  False),
         ("SM_MineBlock_TimberFrame",True,  False),
         ("SM_Ocean_WithMineCutout", False, False),
+        ("SM_ElevatorBtn_Up1",      True,  False),
+        ("SM_ElevatorBtn_Down1",    True,  False),
+        ("SM_ElevatorBtn_UpTop",    True,  False),
+        ("SM_ElevatorBtn_DownBot",  True,  False),
     ]
     imported = []
     for name, imp_mats, complex_col in mesh_specs:

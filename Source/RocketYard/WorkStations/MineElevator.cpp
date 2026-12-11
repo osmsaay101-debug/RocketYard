@@ -492,14 +492,43 @@ AMineElevator::AMineElevator()
 	CageWorkLamp->SetAttenuationRadius(480.f);
 	CageWorkLamp->SetCastShadows(false);
 
-	// 6) Interact Trigger Box inside the cage (lever & depth dial)
+	// 6) Interact Trigger Box covering ONLY the rear control panel (so player crosshair cleanly hits individual buttons!)
 	CageInteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CageInteractBox"));
 	CageInteractBox->SetupAttachment(CageMesh);
-	CageInteractBox->SetBoxExtent(FVector(120.f, 120.f, 130.f));
-	CageInteractBox->SetRelativeLocation(FVector(0.f, 0.f, 135.f));
+	CageInteractBox->SetBoxExtent(FVector(14.f, 28.f, 32.f));
+	CageInteractBox->SetRelativeLocation(FVector(-94.f, 0.f, 124.f));
 	CageInteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	CageInteractBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	CageInteractBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+	// 7) 4 Modeled 3D Chevron Buttons mounted on the rear control panel (facing +X into the cage)
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Up1Mesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_Up1.SM_ElevatorBtn_Up1"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Down1Mesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_Down1.SM_ElevatorBtn_Down1"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> UpTopMesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_UpTop.SM_ElevatorBtn_UpTop"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> DownBotMesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_DownBot.SM_ElevatorBtn_DownBot"));
+
+	auto SetupBtn = [this](const TCHAR* CompName, UStaticMesh* Mesh, const FVector& Loc) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* B = CreateDefaultSubobject<UStaticMeshComponent>(CompName);
+		B->SetupAttachment(CageMesh);
+		B->SetRelativeLocation(Loc);
+		B->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		B->SetCollisionResponseToAllChannels(ECR_Ignore);
+		B->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		if (Mesh) { B->SetStaticMesh(Mesh); }
+		return B;
+	};
+
+	// Looking at the back (-X) wall from inside the cage: Left = +Y, Right = -Y!
+	ButtonBaseLocs[0] = FVector(-93.5f,  10.5f, 134.f); // 0: Sol Ust  (^   1 Kat Yukari)
+	ButtonBaseLocs[1] = FVector(-93.5f,  10.5f, 114.f); // 1: Sol Alt  (v   1 Kat Asagi)
+	ButtonBaseLocs[2] = FVector(-93.5f, -10.5f, 134.f); // 2: Sag Ust  (^^^ En Yukari / Zemin)
+	ButtonBaseLocs[3] = FVector(-93.5f, -10.5f, 114.f); // 3: Sag Alt  (vvv En Asagi)
+
+	Btn_Up1     = SetupBtn(TEXT("Btn_Up1"),     Up1Mesh.Object,     ButtonBaseLocs[0]);
+	Btn_Down1   = SetupBtn(TEXT("Btn_Down1"),   Down1Mesh.Object,   ButtonBaseLocs[1]);
+	Btn_UpTop   = SetupBtn(TEXT("Btn_UpTop"),   UpTopMesh.Object,   ButtonBaseLocs[2]);
+	Btn_DownBot = SetupBtn(TEXT("Btn_DownBot"), DownBotMesh.Object, ButtonBaseLocs[3]);
 }
 
 void AMineElevator::BeginPlay()
@@ -526,6 +555,21 @@ void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 void AMineElevator::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// Animate tactile button push-in / spring-back on the 4 control buttons
+	UStaticMeshComponent* Btns[4] = { Btn_Up1.Get(), Btn_Down1.Get(), Btn_UpTop.Get(), Btn_DownBot.Get() };
+	for (int32 i = 0; i < 4; ++i)
+	{
+		if (ButtonPressTimers[i] > 0.f)
+		{
+			ButtonPressTimers[i] = FMath::Max(0.f, ButtonPressTimers[i] - DeltaSeconds);
+			if (Btns[i])
+			{
+				const float Alpha = FMath::Sin((ButtonPressTimers[i] / 0.22f) * PI);
+				Btns[i]->SetRelativeLocation(ButtonBaseLocs[i] + FVector(-2.5f * Alpha, 0.f, 0.f));
+			}
+		}
+	}
 
 	const float DesiredZ = TargetCageZ;
 	const float PrevZ = CurrentCageZ;
@@ -660,6 +704,96 @@ void AMineElevator::CommandMoveToFloor(int32 DesiredFloor)
 	}
 }
 
+void AMineElevator::BuildValidFloorStops(TArray<float>& OutStops) const
+{
+	OutStops.Reset();
+	OutStops.Add(0.f); // Floor 0 = Zemin (Oda 1)
+	for (float LayerZ : { 520.f, 1040.f, 1560.f })
+	{
+		if (DugDepthCm >= LayerZ - 10.f)
+		{
+			OutStops.Add(-LayerZ);
+		}
+	}
+	if (DugDepthCm > 10.f && FMath::Abs(OutStops.Last() - (-DugDepthCm)) > 30.f)
+	{
+		OutStops.Add(-DugDepthCm);
+	}
+}
+
+int32 AMineElevator::ResolveAimedButton(AController* Interactor) const
+{
+	UStaticMeshComponent* Btns[4] = { Btn_Up1.Get(), Btn_Down1.Get(), Btn_UpTop.Get(), Btn_DownBot.Get() };
+	if (!Interactor || !GetWorld())
+	{
+		return 0;
+	}
+
+	FVector ViewLoc;
+	FRotator ViewRot;
+	Interactor->GetPlayerViewPoint(ViewLoc, ViewRot);
+	const FVector ViewDir = ViewRot.Vector();
+
+	// 1) Direct line trace against the 4 button meshes
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	if (APawn* P = Interactor->GetPawn()) { Params.AddIgnoredActor(P); }
+	if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewDir * 350.f, ECC_Visibility, Params))
+	{
+		for (int32 i = 0; i < 4; ++i)
+		{
+			if (Hit.GetComponent() == Btns[i])
+			{
+				return i;
+			}
+		}
+		// 2) Closest button to the exact impact point on the panel (very forgiving & intuitive!)
+		int32 BestIdx = 0;
+		float BestDistSq = FLT_MAX;
+		for (int32 i = 0; i < 4; ++i)
+		{
+			if (Btns[i])
+			{
+				const float DSq = FVector::DistSquared(Hit.ImpactPoint, Btns[i]->GetComponentLocation());
+				if (DSq < BestDistSq)
+				{
+					BestDistSq = DSq;
+					BestIdx = i;
+				}
+			}
+		}
+		return BestIdx;
+	}
+
+	// 3) Closest button to the player's view ray
+	int32 BestIdx = 0;
+	float BestRayDistSq = FLT_MAX;
+	for (int32 i = 0; i < 4; ++i)
+	{
+		if (Btns[i])
+		{
+			const FVector ToBtn = Btns[i]->GetComponentLocation() - ViewLoc;
+			const float Proj = FMath::Max(0.f, FVector::DotProduct(ToBtn, ViewDir));
+			const FVector ClosestOnRay = ViewLoc + ViewDir * Proj;
+			const float DSq = FVector::DistSquared(ClosestOnRay, Btns[i]->GetComponentLocation());
+			if (DSq < BestRayDistSq)
+			{
+				BestRayDistSq = DSq;
+				BestIdx = i;
+			}
+		}
+	}
+	return BestIdx;
+}
+
+void AMineElevator::Multicast_PressButtonAnim_Implementation(int32 ButtonIdx)
+{
+	if (ButtonIdx >= 0 && ButtonIdx < 4)
+	{
+		ButtonPressTimers[ButtonIdx] = 0.22f;
+	}
+}
+
 void AMineElevator::Interact_Implementation(AController* Interactor)
 {
 	if (!HasAuthority())
@@ -677,23 +811,10 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// Build clean vertical stops: 0 (Room 1 Top), -520 (Layer 1), -1040 (Layer 2), -1560 (Layer 3), and deepest dug Z
 	TArray<float> Stops;
-	Stops.Add(0.f);
-	for (float LayerZ : { 520.f, 1040.f, 1560.f })
-	{
-		if (DugDepthCm >= LayerZ - 10.f)
-		{
-			Stops.Add(-LayerZ);
-		}
-	}
-	if (FMath::Abs(Stops.Last() - (-DugDepthCm)) > 30.f)
-	{
-		Stops.Add(-DugDepthCm);
-	}
+	BuildValidFloorStops(Stops);
 
-	// Find current stop index and advance cleanly (when at deepest stop, ALWAYS return UP to Room 1 Top = 0!)
-	int32 BestIdx = 0;
+	int32 CurIdx = 0;
 	float BestDiff = FLT_MAX;
 	for (int32 i = 0; i < Stops.Num(); ++i)
 	{
@@ -701,39 +822,61 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 		if (Diff < BestDiff)
 		{
 			BestDiff = Diff;
-			BestIdx = i;
+			CurIdx = i;
 		}
 	}
 
-	const int32 NextIdx = (BestIdx + 1) % Stops.Num();
-	TargetCageZ = Stops[NextIdx];
-	TargetFloor = NextIdx;
-	Multicast_PlayWinchSFX(false);
+	const int32 BtnIdx = ResolveAimedButton(Interactor);
+	Multicast_PressButtonAnim(BtnIdx);
 
-	if (PC)
+	int32 NextIdx = CurIdx;
+	FString ActionMsg;
+
+	switch (BtnIdx)
 	{
-		if (NextIdx == 0)
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor YUKARI cikiyor -> Oda 1 (Giris)")));
-		}
-		else
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor hareket ediyor -> Kat %d (-%.1f m)"), NextIdx, -TargetCageZ / 100.f)));
-		}
+	case 0: // Sol Ust (^): 1 Kat Yukari
+		NextIdx = FMath::Max(0, CurIdx - 1);
+		ActionMsg = (NextIdx == CurIdx) ? TEXT("Zaten en ust kattasin (Zemin)!")
+		          : (NextIdx == 0)      ? TEXT("^ 1 Kat Yukari -> Zemin (Oda 1)")
+		                                : FString::Printf(TEXT("^ 1 Kat Yukari -> Kat %d"), NextIdx);
+		break;
+
+	case 1: // Sol Alt (v): 1 Kat Asagi
+		NextIdx = FMath::Min(Stops.Num() - 1, CurIdx + 1);
+		ActionMsg = (NextIdx == CurIdx) ? TEXT("Zaten en asagi acik kattasin!")
+		                                : FString::Printf(TEXT("v 1 Kat Asagi -> Kat %d"), NextIdx);
+		break;
+
+	case 2: // Sag Ust (^^^): En Yukari (Zemin / Oda 1)
+		NextIdx = 0;
+		ActionMsg = (CurIdx == 0) ? TEXT("Zaten Zemin kattasin (Oda 1)!")
+		                          : TEXT("^^^ En Yukari -> Zemin (Oda 1)");
+		break;
+
+	case 3: // Sag Alt (vvv): En Asagi (En Derin Kat)
+	default:
+		NextIdx = Stops.Num() - 1;
+		ActionMsg = (CurIdx == NextIdx) ? TEXT("Zaten en derin kattasin!")
+		                                : FString::Printf(TEXT("vvv En Asagi -> Kat %d (-%.1f m)"), NextIdx, -Stops[NextIdx] / 100.f);
+		break;
+	}
+
+	if (NextIdx != CurIdx)
+	{
+		TargetCageZ = Stops[NextIdx];
+		TargetFloor = NextIdx;
+		Multicast_PlayWinchSFX(false);
+	}
+
+	if (PC && !ActionMsg.IsEmpty())
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(ActionMsg));
 	}
 }
 
 FText AMineElevator::GetInteractPrompt_Implementation() const
 {
-	if (DugDepthCm <= 1.f)
-	{
-		return FText::FromString(TEXT("Asansor Tabanini [1] KAZMA ile Kaz (Asagi Ac)"));
-	}
-	if (TargetCageZ < -10.f)
-	{
-		return FText::FromString(TEXT("[E] Asansor Kolu: Yukari Cik (Oda 1)"));
-	}
-	return FText::FromString(FString::Printf(TEXT("[E] Asansor Kolu: Asagi In (-%.1f m)"), DugDepthCm / 100.f));
+	return FText::FromString(TEXT("[E] Dugmeye Bas (^:1 Yukari | v:1 Asagi | ^^^:Zemin | vvv:En Alt)"));
 }
 
 void AMineElevator::Multicast_PlayWinchSFX_Implementation(bool bArrivedBell)
