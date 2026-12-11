@@ -105,6 +105,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ShowHUDToast(const FText& Message);
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	UWBP_MainHUDBase* GetActiveHUD() const { return ActiveHUD; }
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ToggleInventoryUI();
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Debug")
 	void Server_DebugAdvancePhase();
 

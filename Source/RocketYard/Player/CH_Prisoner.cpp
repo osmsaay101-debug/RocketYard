@@ -2,6 +2,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/FarmCropPlot.h"
@@ -186,6 +187,41 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 
 	UpdateLocomotionAnimation(DeltaSeconds);
 	UpdateToolSwing(DeltaSeconds);
+
+	// Stamina drain while sprinting & smooth regen when resting
+	{
+		const float Speed2D = GetVelocity().Size2D();
+		const bool bActivelySprinting = bWantsToSprint && !bStaminaExhausted && !bIsTased && Speed2D > 80.f;
+		if (bActivelySprinting)
+		{
+			CurrentStamina = FMath::Max(0.f, CurrentStamina - StaminaDrainRate * DeltaSeconds);
+			if (CurrentStamina <= 0.f)
+			{
+				bStaminaExhausted = true;
+				if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+				{
+					MoveComp->MaxWalkSpeed = WalkSpeed;
+				}
+				Server_SetSprinting(false);
+			}
+		}
+		else
+		{
+			CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + StaminaRegenRate * DeltaSeconds);
+			if (bStaminaExhausted && CurrentStamina >= MaxStamina * 0.20f)
+			{
+				bStaminaExhausted = false;
+				if (bWantsToSprint && !bIsTased)
+				{
+					if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+					{
+						MoveComp->MaxWalkSpeed = SprintSpeed;
+					}
+					Server_SetSprinting(true);
+				}
+			}
+		}
+	}
 }
 
 void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
@@ -305,6 +341,10 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleSprintStart);
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ACH_Prisoner::HandleSprintStop);
 		}
+		if (InventoryToggleAction)
+		{
+			EnhancedInput->BindAction(InventoryToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleInventory);
+		}
 	}
 }
 
@@ -359,6 +399,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(FlipToolAction);
 	EnsureBoolAction(CameraToggleAction);
 	EnsureBoolAction(SprintAction);
+	EnsureBoolAction(InventoryToggleAction);
 
 	if (!DefaultMappingContext)
 	{
@@ -407,6 +448,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(FlipToolAction, EKeys::R);
 		Context->MapKey(CameraToggleAction, EKeys::V);
 		Context->MapKey(SprintAction, EKeys::LeftShift);
+		Context->MapKey(InventoryToggleAction, EKeys::Tab);
 
 		DefaultMappingContext = Context;
 	}
@@ -444,6 +486,16 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, bPickAxeInAxeMode);
 	DOREPLIFETIME(ACH_Prisoner, ActiveFishingBobber);
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
+	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
+}
+
+void ACH_Prisoner::ApplyHealthDamage(float Amount)
+{
+	if (!HasAuthority() || Amount <= 0.f)
+	{
+		return;
+	}
+	CurrentHealth = FMath::Clamp(CurrentHealth - Amount, 0.f, MaxHealth);
 }
 
 void ACH_Prisoner::ApplyTaserStun(float DurationSeconds)
@@ -838,6 +890,11 @@ void ACH_Prisoner::HandleToggleCamera()
 
 void ACH_Prisoner::HandleSprintStart()
 {
+	bWantsToSprint = true;
+	if (bStaminaExhausted || CurrentStamina <= 2.f || bIsTased)
+	{
+		return;
+	}
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->MaxWalkSpeed = SprintSpeed;
@@ -847,11 +904,20 @@ void ACH_Prisoner::HandleSprintStart()
 
 void ACH_Prisoner::HandleSprintStop()
 {
+	bWantsToSprint = false;
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->MaxWalkSpeed = WalkSpeed;
 	}
 	Server_SetSprinting(false);
+}
+
+void ACH_Prisoner::HandleToggleInventory()
+{
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
+	{
+		PC->ToggleInventoryUI();
+	}
 }
 
 void ACH_Prisoner::Server_SetSprinting_Implementation(bool bNewSprinting)
