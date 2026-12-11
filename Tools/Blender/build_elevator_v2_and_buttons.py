@@ -104,29 +104,30 @@ def build_chevron_button(name, count, point_up, body_rgba, arrow_rgba):
     mat_arr = make_mat(f"M_{name}_Arrow", arrow_rgba, metallic=0.10, roughness=0.35, emission=arrow_rgba, em_strength=2.2)
 
     parts = []
-    # Metal housing bezel (cylindrical, centered at origin, extends +X)
-    parts.append(add_cyl("Bezel", (0.012, 0.0, 0.0), 0.072, 0.024, mat_rim, rot=(0.0, math.radians(90.0), 0.0), verts=24))
-    # Colored button cap sticking out toward +X
-    parts.append(add_cyl("Cap", (0.030, 0.0, 0.0), 0.060, 0.026, mat_cap, rot=(0.0, math.radians(90.0), 0.0), verts=24))
+    # Metal housing bezel (deep & wide enough to 100% swallow/cover the Tripo panel bumps!)
+    parts.append(add_cyl("Bezel", (0.028, 0.0, 0.0), 0.084, 0.056, mat_rim, rot=(0.0, math.radians(90.0), 0.0), verts=24))
+    # Colored button cap sticking out toward +X cleanly past the bezel
+    parts.append(add_cyl("Cap", (0.056, 0.0, 0.0), 0.068, 0.028, mat_cap, rot=(0.0, math.radians(90.0), 0.0), verts=24))
 
-    # Build 1 or 3 crisp '<'-style chevron arrows (^ or v) raised on the front face (x = 0.045)
-    sign = 1.0 if point_up else -1.0
+    # Build 1 or 3 crisp '<'-style chevron arrows (^ or v) raised on the front face (x = 0.072)
+    # Note: Looking from +X toward -X: +Y is LEFT, -Y is RIGHT.
+    # For UP (^): Left bar (+Y) slopes UP-RIGHT -> tilts -42 deg around X!
+    sign = -1.0 if point_up else 1.0
     if count == 1:
         z_offsets = [0.0]
-        bar_len = 0.056
-        bar_thick = 0.015
+        bar_len = 0.060
+        bar_thick = 0.016
     else:
-        z_offsets = [-0.027, 0.0, 0.027]
-        bar_len = 0.044
-        bar_thick = 0.010
+        z_offsets = [-0.028, 0.0, 0.028]
+        bar_len = 0.048
+        bar_thick = 0.011
 
     tilt = math.radians(42.0) * sign
     for idx, zo in enumerate(z_offsets):
-        # Left leg and right leg meeting at center tip to form a crisp '^' or 'v' chevron!
         half_span = bar_len * 0.34
-        z_mid = zo - (0.008 * sign)
-        parts.append(add_box(f"ChevL_{idx}", (0.046,  half_span, z_mid), (0.014, bar_len, bar_thick), mat_arr, rot=( tilt, 0.0, 0.0)))
-        parts.append(add_box(f"ChevR_{idx}", (0.046, -half_span, z_mid), (0.014, bar_len, bar_thick), mat_arr, rot=(-tilt, 0.0, 0.0)))
+        z_mid = zo + (0.008 * sign)
+        parts.append(add_box(f"ChevL_{idx}", (0.072,  half_span, z_mid), (0.014, bar_len, bar_thick), mat_arr, rot=( tilt, 0.0, 0.0)))
+        parts.append(add_box(f"ChevR_{idx}", (0.072, -half_span, z_mid), (0.014, bar_len, bar_thick), mat_arr, rot=(-tilt, 0.0, 0.0)))
 
     bpy.ops.object.select_all(action="DESELECT")
     for p in parts:

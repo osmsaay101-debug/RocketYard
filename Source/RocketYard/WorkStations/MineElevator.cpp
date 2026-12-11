@@ -492,16 +492,16 @@ AMineElevator::AMineElevator()
 	CageWorkLamp->SetAttenuationRadius(480.f);
 	CageWorkLamp->SetCastShadows(false);
 
-	// 6) Interact Trigger Box covering ONLY the rear control panel (so player crosshair cleanly hits individual buttons!)
+	// 6) Interact Trigger Box covering ONLY the rear control panel (exact measured center Z=116cm)
 	CageInteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CageInteractBox"));
 	CageInteractBox->SetupAttachment(CageMesh);
-	CageInteractBox->SetBoxExtent(FVector(14.f, 28.f, 32.f));
-	CageInteractBox->SetRelativeLocation(FVector(-94.f, 0.f, 124.f));
+	CageInteractBox->SetBoxExtent(FVector(16.f, 26.f, 28.f));
+	CageInteractBox->SetRelativeLocation(FVector(-94.f, 0.f, 116.f));
 	CageInteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	CageInteractBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	CageInteractBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
-	// 7) 4 Modeled 3D Chevron Buttons mounted on the rear control panel (facing +X into the cage)
+	// 7) 4 Modeled 3D Chevron Buttons mounted directly over the 4 exact Tripo panel sockets (facing +X into cage)
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Up1Mesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_Up1.SM_ElevatorBtn_Up1"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Down1Mesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_Down1.SM_ElevatorBtn_Down1"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> UpTopMesh(TEXT("/Game/Art/MineElevator/SM_ElevatorBtn_UpTop.SM_ElevatorBtn_UpTop"));
@@ -519,11 +519,11 @@ AMineElevator::AMineElevator()
 		return B;
 	};
 
-	// Looking at the back (-X) wall from inside the cage: Left = +Y, Right = -Y!
-	ButtonBaseLocs[0] = FVector(-93.5f,  10.5f, 134.f); // 0: Sol Ust  (^   1 Kat Yukari)
-	ButtonBaseLocs[1] = FVector(-93.5f,  10.5f, 114.f); // 1: Sol Alt  (v   1 Kat Asagi)
-	ButtonBaseLocs[2] = FVector(-93.5f, -10.5f, 134.f); // 2: Sag Ust  (^^^ En Yukari / Zemin)
-	ButtonBaseLocs[3] = FVector(-93.5f, -10.5f, 114.f); // 3: Sag Alt  (vvv En Asagi)
+	// Exact measured socket coordinates on SM_MineElevator_Cage (X=-97.5 so 5.6cm deep bezel swallows bumps cleanly!)
+	ButtonBaseLocs[0] = FVector(-97.5f,  9.3f, 126.6f); // 0: Sol Ust  (^   1 Kat Yukari)
+	ButtonBaseLocs[1] = FVector(-97.5f,  9.3f, 105.5f); // 1: Sol Alt  (v   1 Kat Asagi)
+	ButtonBaseLocs[2] = FVector(-97.5f, -9.3f, 126.6f); // 2: Sag Ust  (^^^ En Yukari / Zemin)
+	ButtonBaseLocs[3] = FVector(-97.5f, -9.3f, 105.5f); // 3: Sag Alt  (vvv En Asagi)
 
 	Btn_Up1     = SetupBtn(TEXT("Btn_Up1"),     Up1Mesh.Object,     ButtonBaseLocs[0]);
 	Btn_Down1   = SetupBtn(TEXT("Btn_Down1"),   Down1Mesh.Object,   ButtonBaseLocs[1]);
