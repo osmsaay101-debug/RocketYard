@@ -88,6 +88,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Combat")
 	bool IsTased() const { return bIsTased; }
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
+	float GetHealthPercent() const { return MaxHealth > 0.f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.f, 1.f) : 1.f; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
+	float GetStaminaPercent() const { return MaxStamina > 0.f ? FMath::Clamp(CurrentStamina / MaxStamina, 0.f, 1.f) : 1.f; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
+	bool IsStaminaExhausted() const { return bStaminaExhausted; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
+	void ApplyHealthDamage(float Amount);
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -226,6 +238,27 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
 	float SprintSpeed = 640.f;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float CurrentHealth = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float MaxHealth = 100.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float CurrentStamina = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float MaxStamina = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float StaminaDrainRate = 24.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float StaminaRegenRate = 18.f;
+
+	bool bWantsToSprint = false;
+	bool bStaminaExhausted = false;
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
 	void Server_SetSprinting(bool bNewSprinting);
 
@@ -234,6 +267,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> SprintAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> InventoryToggleAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> IdleAnim;
@@ -277,5 +313,6 @@ protected:
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();
+	void HandleToggleInventory();
 	void ApplyCameraPerspective();
 };

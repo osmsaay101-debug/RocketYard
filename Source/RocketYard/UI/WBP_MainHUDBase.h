@@ -5,9 +5,37 @@
 #include "Core/RocketYardTypes.h"
 #include "WBP_MainHUDBase.generated.h"
 
-class UTextBlock;
+class UBorder;
+class UButton;
+class UImage;
+class UMaterialInstanceDynamic;
+class UMaterialInterface;
 class UProgressBar;
+class USlider;
+class UTextBlock;
+class UTexture2D;
+class UUniformGridPanel;
+class UWidget;
 class AGS_IslandState;
+class UCOMP_PrisonerStash;
+
+USTRUCT()
+struct FInventorySlotWidgets
+{
+	GENERATED_BODY()
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> RootWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> IconImage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> QtyText;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> NameText;
+};
 
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_MainHUDBase : public UUserWidget
@@ -18,6 +46,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ShowStatusToast(const FText& Message, float Duration = 3.0f);
 
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ToggleInventoryOverlay();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void SetInventoryOpen(bool bOpen);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	bool IsInventoryOpen() const { return bIsInventoryOpen; }
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnQuotasRefreshed(const TArray<FResourceQuotaEntry>& Quotas);
 
@@ -26,6 +63,10 @@ protected:
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnPreviewMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_DayNumber;
@@ -78,16 +119,194 @@ protected:
 	UFUNCTION()
 	void HandleRocketProgressUpdated(ERocketStage NewStage, float NewPercent);
 
+	UFUNCTION()
+	void HandleCloseInventoryClicked();
+
+	UFUNCTION()
+	void HandleSplitSliderChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleSplitMinusClicked();
+
+	UFUNCTION()
+	void HandleSplitPlusClicked();
+
+	UFUNCTION()
+	void HandleSplitHalfClicked();
+
+	UFUNCTION()
+	void HandleSplitPickUpClicked();
+
+	UFUNCTION()
+	void HandleSplitDropClicked();
+
+	UFUNCTION()
+	void HandleSplitCancelClicked();
+
 private:
 	void BuildDefaultLayout();
+	void LoadConceptCAssets();
+	void RefreshAllFromIslandState();
+	void RefreshInventoryGrid(UCOMP_PrisonerStash* Stash);
+	UTexture2D* ResolveItemIcon(const FInventoryItemData& Item) const;
+	UCOMP_PrisonerStash* GetOwningPrisonerStash() const;
+
+	bool FindSlotUnderScreenPos(const FVector2D& ScreenPos, bool& OutIsContraband, int32& OutSlotIndex) const;
+	bool IsScreenPosInsideInventoryCard(const FVector2D& ScreenPos) const;
+	void StartDraggingStack(bool bIsContraband, int32 SlotIndex, int32 Quantity, const FInventoryItemData& Item, bool bHoldMode, const FVector2D& ScreenPos);
+	void UpdateDragGhostPosition(const FVector2D& ScreenPos);
+	void CompleteDragAtScreenPos(const FVector2D& ScreenPos);
+	void CancelActiveDrag();
+	void OpenSplitPopup(bool bIsContraband, int32 SlotIndex, const FInventoryItemData& Item);
+	void CloseSplitPopup();
+	void UpdateSplitPopupLabels();
+
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
 	float ToastTimeRemaining = 0.f;
+	bool bIsInventoryOpen = false;
+	int32 CachedEquippedSlot = -1;
+	bool CachedAxeMode = true;
+	float InventoryRefreshTimer = 0.f;
+
+	// Drag / Split-Hold State
+	bool bIsDraggingItem = false;
+	bool bDragIsClickHoldMode = false; // true after Split->PickUp so user clicks destination slot or outside
+	bool bDragSourceContraband = false;
+	int32 DragSourceSlot = -1;
+	int32 DragQuantity = 0;
+
+	// Split Popup State
+	bool bIsSplitPopupOpen = false;
+	bool bSplitSourceContraband = false;
+	int32 SplitSourceSlot = -1;
+	int32 SplitMaxQuantity = 1;
+	int32 SplitSelectedQuantity = 1;
+	FInventoryItemData SplitSourceItemData;
+
+	// Concept C UI Widgets
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> CrosshairDot;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_BackpackSummary;
+	TObjectPtr<UBorder> ToastContainer;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_HotbarStrip;
+	TObjectPtr<UImage> Img_DualRingFill;
 
-	void RefreshAllFromIslandState();
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_DualRingFrame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> DualRingMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_RingCenterAlert;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> HotbarSlotBgs;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_Slot1ModeBadge;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_TabBadgeCount;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> InventoryOverlayRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> InvCardRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_LegalHeaderCount;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_ContrabandHeaderCount;
+
+	UPROPERTY(Transient)
+	TArray<FInventorySlotWidgets> LegalSlots;
+
+	UPROPERTY(Transient)
+	TArray<FInventorySlotWidgets> ContrabandSlots;
+
+	// Drag Ghost Widgets
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> DragGhostRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> DragGhostIcon;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DragGhostQty;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> DragGhostHint;
+
+	// Split Popup Widgets
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> SplitPopupRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SplitTitle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SplitAmount;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USlider> Slider_SplitAmount;
+
+	// Loaded Concept C Assets
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> Mat_DualRing;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_RingFrame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_SlotNormal;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_SlotActive;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_SlotLegal;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_PocketContraband;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconPickAxe;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconHoe;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconFishingRod;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconFlashlight;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconWood;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconStone;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconHay;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconFish;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconGoldWatch;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconRuby;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconDiamond;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconCoin;
 };
