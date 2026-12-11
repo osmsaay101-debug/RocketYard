@@ -30,6 +30,7 @@
 #include "Materials/MaterialInterface.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/VoxelMineGrid.h"
 
 namespace
 {
@@ -1382,9 +1383,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						{
 							if (HitActor->GetClass()->ImplementsInterface(UInteractableInterface::StaticClass()))
 							{
-								const FText PromptText = IInteractableInterface::Execute_GetInteractPrompt(HitActor);
-								Txt_InteractPrompt->SetText(PromptText);
-								bShowPrompt = !PromptText.IsEmpty();
+								const AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor);
+								if (!MineGrid || MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
+								{
+									const FText PromptText = IInteractableInterface::Execute_GetInteractPrompt(HitActor);
+									Txt_InteractPrompt->SetText(PromptText);
+									bShowPrompt = !PromptText.IsEmpty();
+								}
 							}
 						}
 					}
