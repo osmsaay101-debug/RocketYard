@@ -174,9 +174,19 @@ void AVoxelMineGrid::InitializeGridData()
 			for (int32 x = 0; x < GridXY; ++x)
 			{
 				const int32 Idx = CellIdx(s, x, y);
-				CellStates[Idx] = static_cast<uint8>(EVoxelCellState::Solid);
 				const bool bCenter = (x == CenterIdx && y == CenterIdx);
-				CellIsOre[Idx] = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance) ? 1 : 0;
+				if (bStartEmptyHollow)
+				{
+					// Leave all 3 9x9 mine layers and center elevator shaft completely EMPTY/OPEN; keep separator rock slices solid!
+					const bool bOpen = bCenter || IsMineLayerSlice(s);
+					CellStates[Idx] = static_cast<uint8>(bOpen ? EVoxelCellState::DugSupported : EVoxelCellState::Solid);
+					CellIsOre[Idx] = 0;
+				}
+				else
+				{
+					CellStates[Idx] = static_cast<uint8>(EVoxelCellState::Solid);
+					CellIsOre[Idx] = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance) ? 1 : 0;
+				}
 				CellHealth[Idx] = BaseHP;
 			}
 		}
@@ -265,7 +275,11 @@ void AVoxelMineGrid::RebuildVisualInstances()
 		}
 		else if (State == EVoxelCellState::DugSupported)
 		{
-			TimberSupportISM->AddInstance(Xform);
+			// In bStartEmptyHollow mode, keep the 3 mine layers completely empty/open without auto-filling timber everywhere
+			if (!bStartEmptyHollow)
+			{
+				TimberSupportISM->AddInstance(Xform);
+			}
 		}
 		else if (State == EVoxelCellState::DugUnsupported)
 		{
@@ -300,7 +314,15 @@ void AVoxelMineGrid::SyncElevatorDepthFromShaft()
 	const float NewDugDepth = static_cast<float>(ContiguousShaftDug) * BlockSizeCm;
 	if (NewDugDepth > LinkedElevator->DugDepthCm + 1.f)
 	{
-		LinkedElevator->AddDugDepthCm(NewDugDepth - LinkedElevator->DugDepthCm);
+		if (bStartEmptyHollow)
+		{
+			// Unlock all 3 floors immediately without auto-dropping the elevator at BeginPlay!
+			LinkedElevator->DugDepthCm = NewDugDepth;
+		}
+		else
+		{
+			LinkedElevator->AddDugDepthCm(NewDugDepth - LinkedElevator->DugDepthCm);
+		}
 	}
 }
 

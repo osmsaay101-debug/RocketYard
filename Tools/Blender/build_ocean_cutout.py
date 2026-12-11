@@ -17,11 +17,12 @@ def run():
     sc.unit_settings.system = "METRIC"
     sc.unit_settings.scale_length = 1.0
 
-    # 4 rectangles surrounding the volcano mine hole: X in [-32, -4], Y in [22, 52]
-    # Total ocean extent: [-2250, +2250] m in X and Y (= 450,000 cm = matches Plane * 4500!)
+    # Blender FBX export (-Y forward) negates Y in UE5 (Y_UE5 = -Y_Blender)!
+    # Target UE5 mine dry cutout: X in [-3400, -200] cm (-34..-2m), Y in [+2000, +5400] cm (+20..+54m)
+    # -> In Blender space: X in [-34, -2], Y in [-54, -20]!
     E = 2250.0
-    hx0, hx1 = -32.0, -4.0
-    hy0, hy1 =  22.0, 52.0
+    hx0, hx1 = -34.0, -2.0
+    hy0, hy1 = -54.0, -20.0
 
     rects = [
         # (x0, x1, y0, y1)

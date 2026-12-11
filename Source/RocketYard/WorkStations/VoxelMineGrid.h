@@ -82,6 +82,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	bool bRequireWoodForSupport = true;
 
+	/** When true, all 3 9x9xX mine layers and center elevator shaft start completely open/empty (no diggable blocks yet). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
+	bool bStartEmptyHollow = true;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<USceneComponent> RootScene;
