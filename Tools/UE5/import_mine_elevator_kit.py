@@ -164,6 +164,25 @@ def run():
                 bs = sm.get_editor_property("body_setup")
                 if bs:
                     bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+            elif name in ("SM_MineBlock_Dirt", "SM_MineBlock_Ore"):
+                # Exact 260x260x260cm simple Box collision while visual rock overlaps to 306cm for zero gaps!
+                bs = sm.get_editor_property("body_setup")
+                if bs:
+                    bs.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
+                    agg = bs.get_editor_property("agg_geom")
+                    if agg:
+                        for attr in ("sphere_elems", "sphyl_elems", "convex_elems"):
+                            if hasattr(agg, attr):
+                                agg.set_editor_property(attr, [])
+                        box = unreal.KBoxElem()
+                        box.set_editor_property("center", unreal.Vector(0.0, 0.0, 0.0))
+                        box.set_editor_property("rotation", unreal.Rotator(0.0, 0.0, 0.0))
+                        box.set_editor_property("x", 260.0)
+                        box.set_editor_property("y", 260.0)
+                        box.set_editor_property("z", 260.0)
+                        agg.set_editor_property("box_elems", [box])
+                        bs.set_editor_property("agg_geom", agg)
+                    bs.modify()
             unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
             imported.append(name)
 
