@@ -12,6 +12,7 @@
 #include "Components/OverlaySlot.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
+#include "Components/Slider.h"
 #include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
@@ -22,6 +23,7 @@
 #include "Core/InteractableInterface.h"
 #include "Engine/Texture2D.h"
 #include "Engine/World.h"
+#include "Framework/Application/SlateApplication.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -37,6 +39,7 @@ namespace
 	const FLinearColor Col_RocketTeal   (0.24f, 0.61f, 0.58f, 1.00f);
 	const FLinearColor Col_MustardGold  (0.89f, 0.72f, 0.18f, 1.00f);
 	const FLinearColor Col_FadedRed     (0.78f, 0.20f, 0.16f, 1.00f);
+	const FLinearColor Col_ScrapOrange  (0.85f, 0.42f, 0.15f, 1.00f);
 	const FLinearColor Col_WarmCream    (0.95f, 0.93f, 0.87f, 1.00f);
 	const FLinearColor Col_SoftSilver   (0.76f, 0.80f, 0.82f, 1.00f);
 	const FLinearColor Col_CashGreen    (0.35f, 0.86f, 0.48f, 1.00f);
@@ -124,7 +127,6 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		BLSlot->SetAutoSize(true);
 	}
 
-	// Dual-Ring Container (124x124)
 	USizeBox* RingSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DualRingSizeBox"));
 	RingSizeBox->SetWidthOverride(124.f);
 	RingSizeBox->SetHeightOverride(124.f);
@@ -323,6 +325,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		ToastSlot->SetAlignment(FVector2D(0.5f, 0.f));
 		ToastSlot->SetPosition(FVector2D(0.f, 22.f));
 		ToastSlot->SetAutoSize(true);
+		ToastSlot->SetZOrder(30);
 	}
 
 	Txt_StatusToast = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_StatusToast"), TEXT(""), 14, Col_MustardGold);
@@ -364,6 +367,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	{
 		BackSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 		BackSlot->SetOffsets(FMargin(0.f));
+		BackSlot->SetZOrder(10);
 	}
 
 	UOverlay* InvCenterAlign = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("InvCenterAlign"));
@@ -372,6 +376,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	UBorder* InvOuterRim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InvOuterRim"));
 	InvOuterRim->SetBrushColor(Col_SteelRim);
 	InvOuterRim->SetPadding(FMargin(3.f));
+	InvCardRoot = InvOuterRim;
 	if (UOverlaySlot* RimSlot = InvCenterAlign->AddChildToOverlay(InvOuterRim))
 	{
 		RimSlot->SetHorizontalAlignment(HAlign_Center);
@@ -428,7 +433,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	LegalGrid->SetSlotPadding(FMargin(4.f));
 	FRocketYardUIBuilder::AddToVBox(LegalCol, LegalGrid, 4.f);
 
-	for (int32 i = 0; i < 12; ++i)
+	for (int32 i = 0; i < UCOMP_PrisonerStash::MaxLegalSlots; ++i)
 	{
 		USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("LegalCellSize_%d"), i));
 		CellSize->SetWidthOverride(88.f);
@@ -472,6 +477,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		}
 
 		FInventorySlotWidgets SlotW;
+		SlotW.RootWidget = CellSize;
 		SlotW.IconImage = CellIcon;
 		SlotW.NameText = CellName;
 		SlotW.QtyText = CellQty;
@@ -497,7 +503,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	ContrabandGrid->SetSlotPadding(FMargin(4.f));
 	FRocketYardUIBuilder::AddToVBox(ContrabandCol, ContrabandGrid, 4.f);
 
-	for (int32 i = 0; i < 9; ++i)
+	for (int32 i = 0; i < UCOMP_PrisonerStash::MaxContrabandSlots; ++i)
 	{
 		USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SecretCellSize_%d"), i));
 		CellSize->SetWidthOverride(88.f);
@@ -541,17 +547,26 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		}
 
 		FInventorySlotWidgets SlotW;
+		SlotW.RootWidget = CellSize;
 		SlotW.IconImage = CellIcon;
 		SlotW.NameText = CellName;
 		SlotW.QtyText = CellQty;
 		ContrabandSlots.Add(SlotW);
 	}
 
+	// Controls Hint Strip
+	UTextBlock* InvHintTxt = FRocketYardUIBuilder::MakeText(
+		WidgetTree, TEXT("InvHintTxt"),
+		TEXT("Surukle & Birak: Yuvaya Tasi  |  Kenara Birak: Yere Dusur  |  Ctrl + Sol Tik: Adet Sec & Bol"),
+		10, Col_SoftSilver);
+	InvHintTxt->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(InvMainVBox, InvHintTxt, 4.f);
+
 	// --- BOTTOM FOOTER BAR: SHARED VAULT, NIGHT BOAT, ROCKET PROGRESS & PERSONAL COINS ---
 	UBorder* FooterDivider = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FooterDivider"));
 	FooterDivider->SetBrushColor(FLinearColor(0.28f, 0.30f, 0.32f, 0.8f));
 	FooterDivider->SetPadding(FMargin(0.f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(InvMainVBox, FooterDivider, 6.f);
+	FRocketYardUIBuilder::AddToVBox(InvMainVBox, FooterDivider, 4.f);
 
 	UHorizontalBox* FooterRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InvFooterRow"));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, FooterRow, 4.f);
@@ -572,7 +587,6 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	Bar_RocketProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_RocketProgress"), Col_RocketTeal, 0.f);
 	FRocketYardUIBuilder::AddToVBox(FooterLeft, Bar_RocketProgress, 3.f);
 
-	// Bottom-Right Gold Coin Badge
 	UBorder* CoinBadge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("CoinBadge"));
 	CoinBadge->SetBrushColor(FLinearColor(0.10f, 0.08f, 0.06f, 1.f));
 	CoinBadge->SetPadding(FMargin(14.f, 8.f));
@@ -600,6 +614,141 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	{
 		CashSlot->SetVerticalAlignment(VAlign_Center);
 	}
+
+	// =========================================================================
+	// 6. CTRL + CLICK SPLIT QUANTITY POPUP
+	// =========================================================================
+	SplitPopupRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SplitPopupRoot"));
+	SplitPopupRoot->SetBrushColor(Col_MustardGold);
+	SplitPopupRoot->SetPadding(FMargin(3.f));
+	SplitPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* SplitSlot = Canvas->AddChildToCanvas(SplitPopupRoot))
+	{
+		SplitSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		SplitSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		SplitSlot->SetPosition(FVector2D(0.f, 0.f));
+		SplitSlot->SetAutoSize(true);
+		SplitSlot->SetZOrder(25);
+	}
+
+	UBorder* SplitInner = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SplitPopupInner"));
+	SplitInner->SetBrushColor(Col_ScrapCard);
+	SplitInner->SetPadding(FMargin(18.f, 14.f));
+	SplitPopupRoot->AddChild(SplitInner);
+
+	UVerticalBox* SplitVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SplitPopupVBox"));
+	SplitInner->AddChild(SplitVBox);
+
+	Txt_SplitTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SplitTitle"), TEXT("ADET SEC"), 15, Col_WarmCream);
+	Txt_SplitTitle->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(SplitVBox, Txt_SplitTitle, 4.f);
+
+	Txt_SplitAmount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SplitAmount"), TEXT("1 / 1"), 22, Col_MustardGold);
+	Txt_SplitAmount->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(SplitVBox, Txt_SplitAmount, 4.f);
+
+	// Slider + Quick Step Buttons
+	UHorizontalBox* SliderRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SplitSliderRow"));
+	FRocketYardUIBuilder::AddToVBox(SplitVBox, SliderRow, 6.f);
+
+	UButton* MinusBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitMinus"), TEXT(" - "), Col_SteelRim);
+	MinusBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitMinusClicked);
+	if (UHorizontalBoxSlot* S = SliderRow->AddChildToHorizontalBox(MinusBtn))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	}
+
+	USizeBox* SliderBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SplitSliderBox"));
+	SliderBox->SetWidthOverride(200.f);
+	if (UHorizontalBoxSlot* S = SliderRow->AddChildToHorizontalBox(SliderBox))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+
+	Slider_SplitAmount = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), TEXT("Slider_SplitAmount"));
+	Slider_SplitAmount->SetMinValue(1.f);
+	Slider_SplitAmount->SetMaxValue(10.f);
+	Slider_SplitAmount->SetStepSize(1.f);
+	Slider_SplitAmount->SetValue(1.f);
+	Slider_SplitAmount->OnValueChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitSliderChanged);
+	SliderBox->AddChild(Slider_SplitAmount);
+
+	UButton* PlusBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitPlus"), TEXT(" + "), Col_SteelRim);
+	PlusBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitPlusClicked);
+	if (UHorizontalBoxSlot* S = SliderRow->AddChildToHorizontalBox(PlusBtn))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(8.f, 0.f, 8.f, 0.f));
+	}
+
+	UButton* HalfBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitHalf"), TEXT("YARISI"), Col_ScrapOrange);
+	HalfBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitHalfClicked);
+	if (UHorizontalBoxSlot* S = SliderRow->AddChildToHorizontalBox(HalfBtn))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+
+	// Action Buttons Row
+	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SplitActionRow"));
+	FRocketYardUIBuilder::AddToVBox(SplitVBox, ActionRow, 8.f);
+
+	UButton* PickBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitPickUp"), TEXT("YUVAYA KOY"), Col_RocketTeal);
+	PickBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitPickUpClicked);
+	if (UHorizontalBoxSlot* S = ActionRow->AddChildToHorizontalBox(PickBtn))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	}
+
+	UButton* DropBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitDrop"), TEXT("YERE BIRAK"), Col_FadedRed);
+	DropBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitDropClicked);
+	if (UHorizontalBoxSlot* S = ActionRow->AddChildToHorizontalBox(DropBtn))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	}
+
+	UButton* CancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitCancel"), TEXT("IPTAL"), Col_SteelRim);
+	CancelBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitCancelClicked);
+	ActionRow->AddChildToHorizontalBox(CancelBtn);
+
+	// =========================================================================
+	// 7. FLOATING DRAG / SPLIT-HOLD GHOST ICON
+	// =========================================================================
+	DragGhostRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DragGhostRoot"));
+	DragGhostRoot->SetBrushColor(FLinearColor(0.12f, 0.10f, 0.08f, 0.88f));
+	DragGhostRoot->SetPadding(FMargin(6.f));
+	DragGhostRoot->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* GhostSlot = Canvas->AddChildToCanvas(DragGhostRoot))
+	{
+		GhostSlot->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+		GhostSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		GhostSlot->SetAutoSize(true);
+		GhostSlot->SetZOrder(40);
+	}
+
+	UVerticalBox* GhostVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("DragGhostVBox"));
+	DragGhostRoot->AddChild(GhostVBox);
+
+	UOverlay* GhostIconOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("DragGhostIconOv"));
+	FRocketYardUIBuilder::AddToVBox(GhostVBox, GhostIconOv, 0.f);
+
+	DragGhostIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("DragGhostIcon"));
+	if (UOverlaySlot* S = GhostIconOv->AddChildToOverlay(DragGhostIcon))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+
+	DragGhostQty = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("DragGhostQty"), TEXT("x1"), 13, Col_MustardGold);
+	if (UOverlaySlot* S = GhostIconOv->AddChildToOverlay(DragGhostQty))
+	{
+		S->SetHorizontalAlignment(HAlign_Right);
+		S->SetVerticalAlignment(VAlign_Bottom);
+	}
+
+	DragGhostHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("DragGhostHint"), TEXT(""), 10, Col_FadedRed);
+	DragGhostHint->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(GhostVBox, DragGhostHint, 2.f);
 }
 
 void UWBP_MainHUDBase::NativeConstruct()
@@ -645,12 +794,371 @@ void UWBP_MainHUDBase::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+UCOMP_PrisonerStash* UWBP_MainHUDBase::GetOwningPrisonerStash() const
+{
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+		{
+			return Prisoner->GetStashComponent();
+		}
+	}
+	return nullptr;
+}
+
+bool UWBP_MainHUDBase::FindSlotUnderScreenPos(const FVector2D& ScreenPos, bool& OutIsContraband, int32& OutSlotIndex) const
+{
+	for (int32 i = 0; i < LegalSlots.Num(); ++i)
+	{
+		if (LegalSlots[i].RootWidget && LegalSlots[i].RootWidget->GetCachedGeometry().IsUnderLocation(ScreenPos))
+		{
+			OutIsContraband = false;
+			OutSlotIndex = i;
+			return true;
+		}
+	}
+	for (int32 i = 0; i < ContrabandSlots.Num(); ++i)
+	{
+		if (ContrabandSlots[i].RootWidget && ContrabandSlots[i].RootWidget->GetCachedGeometry().IsUnderLocation(ScreenPos))
+		{
+			OutIsContraband = true;
+			OutSlotIndex = i;
+			return true;
+		}
+	}
+	return false;
+}
+
+bool UWBP_MainHUDBase::IsScreenPosInsideInventoryCard(const FVector2D& ScreenPos) const
+{
+	return InvCardRoot && InvCardRoot->GetCachedGeometry().IsUnderLocation(ScreenPos);
+}
+
+void UWBP_MainHUDBase::StartDraggingStack(bool bIsContraband, int32 SlotIndex, int32 Quantity, const FInventoryItemData& Item, bool bHoldMode, const FVector2D& ScreenPos)
+{
+	bIsDraggingItem = true;
+	bDragIsClickHoldMode = bHoldMode;
+	bDragSourceContraband = bIsContraband;
+	DragSourceSlot = SlotIndex;
+	DragQuantity = FMath::Max(1, Quantity);
+
+	if (DragGhostIcon)
+	{
+		if (UTexture2D* IconTex = ResolveItemIcon(Item))
+		{
+			FSlateBrush Brush;
+			Brush.SetResourceObject(IconTex);
+			Brush.ImageSize = FVector2D(52.f, 52.f);
+			Brush.DrawAs = ESlateBrushDrawType::Image;
+			DragGhostIcon->SetBrush(Brush);
+		}
+	}
+	if (DragGhostQty)
+	{
+		DragGhostQty->SetText(FText::FromString(FString::Printf(TEXT("x%d"), DragQuantity)));
+	}
+	if (DragGhostRoot)
+	{
+		DragGhostRoot->SetVisibility(ESlateVisibility::HitTestInvisible);
+	}
+	UpdateDragGhostPosition(ScreenPos);
+}
+
+void UWBP_MainHUDBase::UpdateDragGhostPosition(const FVector2D& ScreenPos)
+{
+	if (!DragGhostRoot || !bIsDraggingItem)
+	{
+		return;
+	}
+
+	const FVector2D LocalPos = GetCachedGeometry().AbsoluteToLocal(ScreenPos);
+	if (UCanvasPanelSlot* GhostSlot = Cast<UCanvasPanelSlot>(DragGhostRoot->Slot))
+	{
+		GhostSlot->SetPosition(LocalPos);
+	}
+
+	if (DragGhostHint)
+	{
+		const bool bOutside = !IsScreenPosInsideInventoryCard(ScreenPos);
+		DragGhostHint->SetText(bOutside
+			? FText::FromString(TEXT("YERE BIRAK"))
+			: (bDragIsClickHoldMode ? FText::FromString(TEXT("YUVAYA TIKLA")) : FText::GetEmpty()));
+		DragGhostHint->SetColorAndOpacity(FSlateColor(bOutside ? Col_FadedRed : Col_RocketTeal));
+	}
+}
+
+void UWBP_MainHUDBase::CompleteDragAtScreenPos(const FVector2D& ScreenPos)
+{
+	if (!bIsDraggingItem)
+	{
+		return;
+	}
+
+	UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash();
+	bool bTargetContraband = false;
+	int32 TargetSlot = -1;
+
+	if (Stash)
+	{
+		if (FindSlotUnderScreenPos(ScreenPos, bTargetContraband, TargetSlot))
+		{
+			if (bTargetContraband == bDragSourceContraband && TargetSlot != DragSourceSlot)
+			{
+				Stash->Server_MoveOrSplitItem(bDragSourceContraband, DragSourceSlot, TargetSlot, DragQuantity);
+			}
+		}
+		else if (!IsScreenPosInsideInventoryCard(ScreenPos))
+		{
+			Stash->Server_DropItemFromSlot(bDragSourceContraband, DragSourceSlot, DragQuantity);
+		}
+	}
+
+	CancelActiveDrag();
+	if (Stash)
+	{
+		RefreshInventoryGrid(Stash);
+	}
+}
+
+void UWBP_MainHUDBase::CancelActiveDrag()
+{
+	bIsDraggingItem = false;
+	bDragIsClickHoldMode = false;
+	DragSourceSlot = -1;
+	DragQuantity = 0;
+	if (DragGhostRoot)
+	{
+		DragGhostRoot->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UWBP_MainHUDBase::OpenSplitPopup(bool bIsContraband, int32 SlotIndex, const FInventoryItemData& Item)
+{
+	CancelActiveDrag();
+
+	bIsSplitPopupOpen = true;
+	bSplitSourceContraband = bIsContraband;
+	SplitSourceSlot = SlotIndex;
+	SplitSourceItemData = Item;
+	SplitMaxQuantity = FMath::Max(1, Item.Quantity);
+	SplitSelectedQuantity = FMath::Max(1, SplitMaxQuantity / 2);
+
+	if (Slider_SplitAmount)
+	{
+		Slider_SplitAmount->SetMinValue(1.f);
+		Slider_SplitAmount->SetMaxValue(static_cast<float>(FMath::Max(1, SplitMaxQuantity)));
+		Slider_SplitAmount->SetStepSize(1.f);
+		Slider_SplitAmount->SetValue(static_cast<float>(SplitSelectedQuantity));
+	}
+
+	UpdateSplitPopupLabels();
+
+	if (SplitPopupRoot)
+	{
+		SplitPopupRoot->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UWBP_MainHUDBase::CloseSplitPopup()
+{
+	bIsSplitPopupOpen = false;
+	SplitSourceSlot = -1;
+	if (SplitPopupRoot)
+	{
+		SplitPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UWBP_MainHUDBase::UpdateSplitPopupLabels()
+{
+	if (Txt_SplitTitle)
+	{
+		const FString Label = SplitSourceItemData.DisplayName.IsEmpty()
+			? SplitSourceItemData.ItemId.ToString()
+			: SplitSourceItemData.DisplayName.ToString();
+		Txt_SplitTitle->SetText(FText::FromString(FString::Printf(TEXT("ADET SEC: %s"), *Label)));
+	}
+	if (Txt_SplitAmount)
+	{
+		Txt_SplitAmount->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), SplitSelectedQuantity, SplitMaxQuantity)));
+	}
+}
+
+void UWBP_MainHUDBase::HandleSplitSliderChanged(float NewValue)
+{
+	SplitSelectedQuantity = FMath::Clamp(FMath::RoundToInt(NewValue), 1, SplitMaxQuantity);
+	UpdateSplitPopupLabels();
+}
+
+void UWBP_MainHUDBase::HandleSplitMinusClicked()
+{
+	SplitSelectedQuantity = FMath::Clamp(SplitSelectedQuantity - 1, 1, SplitMaxQuantity);
+	if (Slider_SplitAmount) Slider_SplitAmount->SetValue(static_cast<float>(SplitSelectedQuantity));
+	UpdateSplitPopupLabels();
+}
+
+void UWBP_MainHUDBase::HandleSplitPlusClicked()
+{
+	SplitSelectedQuantity = FMath::Clamp(SplitSelectedQuantity + 1, 1, SplitMaxQuantity);
+	if (Slider_SplitAmount) Slider_SplitAmount->SetValue(static_cast<float>(SplitSelectedQuantity));
+	UpdateSplitPopupLabels();
+}
+
+void UWBP_MainHUDBase::HandleSplitHalfClicked()
+{
+	SplitSelectedQuantity = FMath::Clamp(FMath::Max(1, SplitMaxQuantity / 2), 1, SplitMaxQuantity);
+	if (Slider_SplitAmount) Slider_SplitAmount->SetValue(static_cast<float>(SplitSelectedQuantity));
+	UpdateSplitPopupLabels();
+}
+
+void UWBP_MainHUDBase::HandleSplitPickUpClicked()
+{
+	if (!bIsSplitPopupOpen || SplitSourceSlot < 0)
+	{
+		return;
+	}
+	const bool bContraband = bSplitSourceContraband;
+	const int32 SourceSlot = SplitSourceSlot;
+	const int32 Qty = SplitSelectedQuantity;
+	const FInventoryItemData ItemCopy = SplitSourceItemData;
+	CloseSplitPopup();
+
+	const FVector2D CursorPos = FSlateApplication::IsInitialized()
+		? FSlateApplication::Get().GetCursorPos()
+		: FVector2D::ZeroVector;
+	StartDraggingStack(bContraband, SourceSlot, Qty, ItemCopy, true, CursorPos);
+}
+
+void UWBP_MainHUDBase::HandleSplitDropClicked()
+{
+	if (!bIsSplitPopupOpen || SplitSourceSlot < 0)
+	{
+		return;
+	}
+	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
+	{
+		Stash->Server_DropItemFromSlot(bSplitSourceContraband, SplitSourceSlot, SplitSelectedQuantity);
+		RefreshInventoryGrid(Stash);
+	}
+	CloseSplitPopup();
+}
+
+void UWBP_MainHUDBase::HandleSplitCancelClicked()
+{
+	CloseSplitPopup();
+}
+
+FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (!bIsInventoryOpen)
+	{
+		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+	}
+
+	const FVector2D ScreenPos = InMouseEvent.GetScreenSpacePosition();
+
+	// Right click cancels any active drag/split-hold
+	if (InMouseEvent.GetEffectingButton() == EKeys::RightMouseButton)
+	{
+		if (bIsDraggingItem)
+		{
+			CancelActiveDrag();
+			return FReply::Handled();
+		}
+		if (bIsSplitPopupOpen)
+		{
+			CloseSplitPopup();
+			return FReply::Handled();
+		}
+		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+	}
+
+	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		// If split popup is open, let buttons/slider inside SplitPopupRoot handle clicks normally
+		if (bIsSplitPopupOpen)
+		{
+			if (SplitPopupRoot && SplitPopupRoot->GetCachedGeometry().IsUnderLocation(ScreenPos))
+			{
+				return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+			}
+			CloseSplitPopup();
+			return FReply::Handled();
+		}
+
+		// If currently holding a split stack (after "YUVAYA KOY"), clicking places or drops it!
+		if (bIsDraggingItem && bDragIsClickHoldMode)
+		{
+			CompleteDragAtScreenPos(ScreenPos);
+			return FReply::Handled();
+		}
+
+		// Check if user clicked on a populated inventory slot
+		bool bSlotContraband = false;
+		int32 SlotIdx = -1;
+		if (FindSlotUnderScreenPos(ScreenPos, bSlotContraband, SlotIdx))
+		{
+			if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
+			{
+				if (const FInventoryItemData* Item = Stash->FindItemAtSlot(bSlotContraband, SlotIdx))
+				{
+					if (InMouseEvent.IsControlDown())
+					{
+						OpenSplitPopup(bSlotContraband, SlotIdx, *Item);
+						return FReply::Handled();
+					}
+
+					StartDraggingStack(bSlotContraband, SlotIdx, FMath::Max(1, Item->Quantity), *Item, false, ScreenPos);
+					return FReply::Handled().CaptureMouse(TakeWidget());
+				}
+			}
+		}
+	}
+
+	return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+}
+
+FReply UWBP_MainHUDBase::NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bIsInventoryOpen && bIsDraggingItem)
+	{
+		UpdateDragGhostPosition(InMouseEvent.GetScreenSpacePosition());
+		return FReply::Handled();
+	}
+	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
+}
+
+FReply UWBP_MainHUDBase::NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
+{
+	if (bIsInventoryOpen && bIsDraggingItem && !bDragIsClickHoldMode && InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
+	{
+		CompleteDragAtScreenPos(InMouseEvent.GetScreenSpacePosition());
+		return FReply::Handled().ReleaseMouseCapture();
+	}
+	return Super::NativeOnMouseButtonUp(InGeometry, InMouseEvent);
+}
+
 FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	if (bIsInventoryOpen)
 	{
 		const FKey Key = InKeyEvent.GetKey();
-		if (Key == EKeys::Tab || Key == EKeys::Escape)
+		if (Key == EKeys::Escape)
+		{
+			if (bIsSplitPopupOpen)
+			{
+				CloseSplitPopup();
+				return FReply::Handled();
+			}
+			if (bIsDraggingItem)
+			{
+				CancelActiveDrag();
+				return FReply::Handled();
+			}
+			SetInventoryOpen(false);
+			return FReply::Handled();
+		}
+		if (Key == EKeys::Tab)
 		{
 			SetInventoryOpen(false);
 			return FReply::Handled();
@@ -668,6 +1176,12 @@ void UWBP_MainHUDBase::SetInventoryOpen(bool bOpen)
 {
 	bIsInventoryOpen = bOpen;
 
+	if (!bIsInventoryOpen)
+	{
+		CancelActiveDrag();
+		CloseSplitPopup();
+	}
+
 	if (InventoryOverlayRoot)
 	{
 		InventoryOverlayRoot->SetVisibility(bIsInventoryOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -681,9 +1195,9 @@ void UWBP_MainHUDBase::SetInventoryOpen(bool bOpen)
 	{
 		if (bIsInventoryOpen)
 		{
-			if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+			if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
 			{
-				RefreshInventoryGrid(Prisoner->GetStashComponent());
+				RefreshInventoryGrid(Stash);
 			}
 			FInputModeGameAndUI Mode;
 			Mode.SetWidgetToFocus(TakeWidget());
@@ -747,8 +1261,9 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		return;
 	}
 
-	auto PopulateSlots = [this](const TArray<FInventoryItemData>& Items, TArray<FInventorySlotWidgets>& Slots, bool bShowValue) -> int32
+	auto PopulateSlots = [this, Stash](bool bIsContraband, TArray<FInventorySlotWidgets>& Slots, bool bShowValue) -> int32
 	{
+		const TArray<FInventoryItemData>& Items = bIsContraband ? Stash->SecretStash : Stash->LegalBasket;
 		int32 TotalCount = 0;
 		for (const FInventoryItemData& It : Items)
 		{
@@ -758,12 +1273,12 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		for (int32 i = 0; i < Slots.Num(); ++i)
 		{
 			FInventorySlotWidgets& W = Slots[i];
-			if (i < Items.Num())
+			const FInventoryItemData* Item = Stash->FindItemAtSlot(bIsContraband, i);
+			if (Item)
 			{
-				const FInventoryItemData& Item = Items[i];
 				if (W.IconImage)
 				{
-					if (UTexture2D* IconTex = ResolveItemIcon(Item))
+					if (UTexture2D* IconTex = ResolveItemIcon(*Item))
 					{
 						FSlateBrush Brush;
 						Brush.SetResourceObject(IconTex);
@@ -775,7 +1290,7 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 				}
 				if (W.NameText)
 				{
-					FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
+					FString Label = Item->DisplayName.IsEmpty() ? Item->ItemId.ToString() : Item->DisplayName.ToString();
 					if (Label.Len() > 11)
 					{
 						Label = Label.Left(10) + TEXT(".");
@@ -784,9 +1299,9 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 				}
 				if (W.QtyText)
 				{
-					const int32 Qty = FMath::Max(1, Item.Quantity);
-					const FString QtyStr = (bShowValue && Item.BaseValue > 0 && Qty == 1)
-						? FString::Printf(TEXT("$%d"), Item.BaseValue)
+					const int32 Qty = FMath::Max(1, Item->Quantity);
+					const FString QtyStr = (bShowValue && Item->BaseValue > 0 && Qty == 1)
+						? FString::Printf(TEXT("$%d"), Item->BaseValue)
 						: FString::Printf(TEXT("x%d"), Qty);
 					W.QtyText->SetText(FText::FromString(QtyStr));
 				}
@@ -801,8 +1316,8 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		return TotalCount;
 	};
 
-	const int32 LegalTotal = PopulateSlots(Stash->LegalBasket, LegalSlots, false);
-	const int32 SecretTotal = PopulateSlots(Stash->SecretStash, ContrabandSlots, true);
+	const int32 LegalTotal = PopulateSlots(false, LegalSlots, false);
+	const int32 SecretTotal = PopulateSlots(true, ContrabandSlots, true);
 
 	if (Txt_LegalHeaderCount)
 	{
@@ -817,6 +1332,11 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	if (bIsInventoryOpen && bIsDraggingItem && bDragIsClickHoldMode && FSlateApplication::IsInitialized())
+	{
+		UpdateDragGhostPosition(FSlateApplication::Get().GetCursorPos());
+	}
 
 	if (AGS_IslandState* IslandState = CachedIslandState.Get())
 	{
@@ -978,7 +1498,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					InventoryRefreshTimer -= InDeltaTime;
 					if (InventoryRefreshTimer <= 0.f)
 					{
-						InventoryRefreshTimer = 0.25f;
+						InventoryRefreshTimer = 0.20f;
 						RefreshInventoryGrid(Stash);
 					}
 				}

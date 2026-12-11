@@ -91,4 +91,17 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Economy")
 	void Server_DepositToSharedVault(int32 Amount);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_MoveOrSplitItem(bool bIsContraband, int32 FromSlot, int32 ToSlot, int32 QuantityToMove);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_DropItemFromSlot(bool bIsContraband, int32 FromSlot, int32 QuantityToDrop);
+
+	static constexpr int32 MaxLegalSlots = 12;
+	static constexpr int32 MaxContrabandSlots = 9;
+
+	static int32 FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots);
+	static void EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots);
+	const FInventoryItemData* FindItemAtSlot(bool bIsContraband, int32 SlotIndex) const;
 };

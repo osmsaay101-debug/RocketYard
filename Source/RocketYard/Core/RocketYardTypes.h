@@ -64,6 +64,9 @@ struct ROCKETYARD_API FInventoryItemData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	int32 Quantity = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
+	int32 SlotIndex = -1;
 };
 
 USTRUCT(BlueprintType)
