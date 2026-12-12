@@ -103,34 +103,34 @@ ACH_Prisoner::ACH_Prisoner()
 		CharMesh->SetOwnerNoSee(true);
 		CharMesh->bCastHiddenShadow = true;
 
-		static ConstructorHelpers::FObjectFinder<USkeletalMesh> PrisonerMeshFinder(TEXT("/Game/Art/Characters/AccuRIG/SK_Prisoner_AccuRIG.SK_Prisoner_AccuRIG"));
+		static ConstructorHelpers::FObjectFinder<USkeletalMesh> PrisonerMeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V3_Clean.SK_Prisoner_V3_Clean"));
 		if (PrisonerMeshFinder.Succeeded())
 		{
 			CharMesh->SetSkeletalMesh(PrisonerMeshFinder.Object);
 		}
-		static ConstructorHelpers::FObjectFinder<UMaterialInterface> PrisonerMatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Prisoner_V2.M_SK_Prisoner_V2"));
+		static ConstructorHelpers::FObjectFinder<UMaterialInterface> PrisonerMatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Prisoner_V3.M_SK_Prisoner_V3"));
 		if (PrisonerMatFinder.Succeeded())
 		{
 			CharMesh->SetMaterial(0, PrisonerMatFinder.Object);
 		}
 	}
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Idle.Anim_Prisoner_AccuRIG_Idle"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"));
 	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Walk.Anim_Prisoner_AccuRIG_Walk"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk.Anim_Prisoner_V3_Walk"));
 	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Run.Anim_Prisoner_AccuRIG_Run"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run.Anim_Prisoner_V3_Run"));
 	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Jump.Anim_Prisoner_AccuRIG_Jump"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump.Anim_Prisoner_V3_Jump"));
 	if (JumpFinder.Succeeded()) { JumpAnim = JumpFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> CarryFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Carry.Anim_Prisoner_AccuRIG_Carry"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> CarryFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Carry.Anim_Prisoner_V3_Carry"));
 	if (CarryFinder.Succeeded()) { CarryAnim = CarryFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> ShoveFinder(TEXT("/Game/Art/Characters/AccuRIG/Anim_Prisoner_AccuRIG_Shove.Anim_Prisoner_AccuRIG_Shove"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> ShoveFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Shove.Anim_Prisoner_V3_Shove"));
 	if (ShoveFinder.Succeeded()) { ShoveAnim = ShoveFinder.Object; }
 }
 

@@ -439,11 +439,12 @@ void AVoxelMineGrid::ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVe
 
 		const FVector PushDir = (Miner->GetActorLocation() - HitWorldLoc).GetSafeNormal2D();
 		Miner->LaunchCharacter(PushDir * 420.f + FVector(0.f, 0.f, 220.f), true, true);
-		Miner->ApplyTaserStun(1.5f); // Brief cave-in stun / collapse impact!
+		Miner->ApplyHealthDamage(25.f);
+		Miner->ApplyTaserStun(1.2f); // Brief cave-in stun / collapse impact!
 
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU! Desteksiz bloktan sonra yeni blok actin! Once [E] ile TAHTA DESTEK koy!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra yeni blok actin! Once [E] ile TAHTA DESTEK koy!")));
 		}
 		return;
 	}
@@ -592,6 +593,11 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
 	return FText::FromString(TEXT("[E] Tahta Destek Kur [1 Odun] (Gocugu Onler)"));
+}
+
+bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const
+{
+	return Comp != nullptr && Comp == GhostSupportISM.Get();
 }
 
 void AVoxelMineGrid::Multicast_PlayMineFX_Implementation(const FVector& WorldLoc, uint8 FXType)

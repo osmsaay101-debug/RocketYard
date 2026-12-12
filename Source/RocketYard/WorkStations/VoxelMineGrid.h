@@ -84,7 +84,10 @@ public:
 
 	/** When true, all 3 9x9xX mine layers and center elevator shaft start completely open/empty (no diggable blocks yet). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
-	bool bStartEmptyHollow = true;
+	bool bStartEmptyHollow = false;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
+	bool IsGhostSupportComponent(const UPrimitiveComponent* Comp) const;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
