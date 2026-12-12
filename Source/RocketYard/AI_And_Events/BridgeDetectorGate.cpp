@@ -1,13 +1,15 @@
 #include "AI_And_Events/BridgeDetectorGate.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "GameFramework/CharacterMovementComponent.h"
+#include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
 #include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -48,6 +50,12 @@ ABridgeDetectorGate::ABridgeDetectorGate()
 	}
 }
 
+void ABridgeDetectorGate::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ABridgeDetectorGate, bIsPowerDisabled);
+}
+
 void ABridgeDetectorGate::BeginPlay()
 {
 	Super::BeginPlay();
@@ -58,11 +66,44 @@ void ABridgeDetectorGate::BeginPlay()
 	}
 }
 
+void ABridgeDetectorGate::DisablePowerForSeconds(float Duration)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	bIsPowerDisabled = true;
+	PowerRestoreTimer = FMath::Max(PowerRestoreTimer, Duration);
+}
+
 void ABridgeDetectorGate::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	if (BeaconFeedbackTimer > 0.f && BeaconLight)
+	if (HasAuthority() && bIsPowerDisabled && PowerRestoreTimer > 0.f)
+	{
+		PowerRestoreTimer -= DeltaSeconds;
+		if (PowerRestoreTimer <= 0.f)
+		{
+			bIsPowerDisabled = false;
+			PowerRestoreTimer = 0.f;
+		}
+	}
+
+	if (!BeaconLight)
+	{
+		return;
+	}
+
+	if (bIsPowerDisabled)
+	{
+		BeaconLight->SetLightColor(FLinearColor(0.85f, 0.42f, 0.10f));
+		const float DimFlicker = (FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 32.f) > 0.75f) ? 600.f : 0.f;
+		BeaconLight->SetIntensity(DimFlicker);
+		return;
+	}
+
+	if (BeaconFeedbackTimer > 0.f)
 	{
 		BeaconFeedbackTimer = FMath::Max(0.f, BeaconFeedbackTimer - DeltaSeconds);
 		if (bBeaconAlarmActive)
@@ -83,6 +124,11 @@ void ABridgeDetectorGate::Tick(float DeltaSeconds)
 			BeaconLight->SetLightColor(FLinearColor(0.16f, 0.78f, 0.88f));
 			BeaconLight->SetIntensity(3200.f);
 		}
+	}
+	else
+	{
+		BeaconLight->SetLightColor(FLinearColor(0.16f, 0.78f, 0.88f));
+		BeaconLight->SetIntensity(3200.f);
 	}
 }
 
@@ -107,7 +153,7 @@ void ABridgeDetectorGate::NotifyScanResult(ACH_Prisoner* Prisoner, bool bHitGree
 		if (APlayerState* PS = Prisoner->GetPlayerState())
 		{
 			const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-			PlayerCooldownEndTime.FindOrAdd(PS) = Now + 16.f;
+			PlayerCooldownEndTime.FindOrAdd(PS) = Now + 12.f;
 		}
 	}
 
@@ -163,25 +209,54 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 		}
 	}
 
-	if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
-	{
-		// Lock short scan cooldown while player completes the X-Ray Green-Spot mini-game
-		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 20.f;
-
-		if (UCharacterMovementComponent* MoveComp = Prisoner->GetCharacterMovement())
-		{
-			MoveComp->StopMovementImmediately();
-		}
-
-		PC->Client_OpenDetectorMiniGame();
-	}
-	else
+	// 1) Sabotaged Fuse Box -> X-Ray is dead, walk straight through undetected!
+	if (bIsPowerDisabled)
 	{
 		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
-		Multicast_PlayGateFeedback(false);
 		PC->Client_ShowStatusMessage(FText::FromString(
-			Stash->bHasXRayProofBag
-				? TEXT("X-Ray korumali canta devrede — dedektorden temiz gectin.")
-				: TEXT("Dedektor temiz, kogus adasina gecebilirsin.")));
+			Stash->HasContraband()
+				? TEXT("X-Ray kapali! Kacak mallarla fark edilmeden gectin!")
+				: TEXT("X-Ray kapali — hizlica gec!")));
+		return;
 	}
+
+	// 2) Powered X-Ray + Exposed Contraband -> Instant Physical Alarm (no boring minigame!)
+	if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
+	{
+		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 10.f;
+		const int32 Confiscated = Stash->ConfiscateContraband();
+		Stash->AddSuspicion(25.f);
+		Multicast_PlayGateFeedback(true);
+
+		bool bGuardAlerted = false;
+		AAI_GuardPatrol* NearestGuard = nullptr;
+		float BestGuardDistSq = FMath::Square(3200.f);
+		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+		{
+			const float DSq = FVector::DistSquared(Prisoner->GetActorLocation(), It->GetActorLocation());
+			if (DSq < BestGuardDistSq)
+			{
+				BestGuardDistSq = DSq;
+				NearestGuard = *It;
+			}
+		}
+		if (NearestGuard)
+		{
+			NearestGuard->ProvokeByPrisoner(Prisoner);
+			bGuardAlerted = true;
+		}
+
+		PC->Client_ShowStatusMessage(FText::FromString(bGuardAlerted
+			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Baliga gizle, korkuluktan at veya sigortayi indir!)"), Confiscated)
+			: FString::Printf(TEXT("X-RAY ALARMI! %d kacak esyaya el konuldu (+25%% Suphe)!"), Confiscated)));
+		return;
+	}
+
+	// 3) Clean pass (or contraband safely hidden inside a StuffedFish in LegalBasket!)
+	PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
+	Multicast_PlayGateFeedback(false);
+	PC->Client_ShowStatusMessage(FText::FromString(
+		Stash->bHasXRayProofBag
+			? TEXT("X-Ray korumali canta devrede — dedektorden temiz gectin.")
+			: TEXT("X-Ray temiz! Kogus adasina gecebilirsin.")));
 }

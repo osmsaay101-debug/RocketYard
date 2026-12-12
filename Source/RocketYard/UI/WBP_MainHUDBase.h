@@ -150,6 +150,12 @@ protected:
 	void HandleFishGutClicked();
 
 	UFUNCTION()
+	void HandleFishHideContrabandClicked();
+
+	UFUNCTION()
+	void HandleFishExtractContrabandClicked();
+
+	UFUNCTION()
 	void HandleFishCancelClicked();
 
 private:
@@ -373,12 +379,24 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USlider> Slider_SplitAmount;
 
-	// Fish Gutting Action Popup Widgets
+	// Fish Gutting & Smuggling Action Popup Widgets
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> FishPopupRoot;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_FishPopupTitle;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_FishPopupHint;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_FishGut;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_FishHideContraband;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_FishExtractContraband;
 
 	// Loaded Concept C Assets
 	UPROPERTY(Transient)

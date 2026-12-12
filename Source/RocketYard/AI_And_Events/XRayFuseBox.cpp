@@ -1,0 +1,184 @@
+#include "AI_And_Events/XRayFuseBox.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/BridgeDetectorGate.h"
+#include "Core/PC_PrisonerController.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "EngineUtils.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
+#include "UObject/ConstructorHelpers.h"
+
+AXRayFuseBox::AXRayFuseBox()
+{
+	bReplicates = true;
+	PrimaryActorTick.bCanEverTick = true;
+
+	BoxMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoxMesh"));
+	BoxMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	RootComponent = BoxMesh;
+
+	LeverMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LeverMesh"));
+	LeverMesh->SetupAttachment(BoxMesh);
+	LeverMesh->SetRelativeLocation(FVector(14.f, 0.f, -2.f));
+	LeverMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	StatusLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StatusLight"));
+	StatusLight->SetupAttachment(BoxMesh);
+	StatusLight->SetRelativeLocation(FVector(24.f, 0.f, 24.f));
+	StatusLight->SetIntensityUnits(ELightUnits::Lumens);
+	StatusLight->SetIntensity(1800.f);
+	StatusLight->SetAttenuationRadius(260.f);
+	StatusLight->SetLightColor(FLinearColor(0.18f, 0.95f, 0.34f));
+	StatusLight->SetCastShadows(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BoxFinder(TEXT("/Game/Art/Security/SM_XRay_FuseBox.SM_XRay_FuseBox"));
+	if (BoxFinder.Succeeded()) { BoxMesh->SetStaticMesh(BoxFinder.Object); }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LeverFinder(TEXT("/Game/Art/Security/SM_XRay_FuseLever.SM_XRay_FuseLever"));
+	if (LeverFinder.Succeeded()) { LeverMesh->SetStaticMesh(LeverFinder.Object); }
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> SparkFinder(TEXT("/Game/Audio/Environment/SFX_Guard_Taser.SFX_Guard_Taser"));
+	if (SparkFinder.Succeeded()) { SparkSound = SparkFinder.Object; }
+}
+
+void AXRayFuseBox::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AXRayFuseBox, bIsSabotaged);
+	DOREPLIFETIME(AXRayFuseBox, CooldownRemaining);
+}
+
+void AXRayFuseBox::OnRep_FuseState()
+{
+	RefreshVisuals();
+}
+
+void AXRayFuseBox::RefreshVisuals()
+{
+	if (LeverMesh)
+	{
+		LeverMesh->SetRelativeRotation(FRotator(bIsSabotaged ? -115.f : -15.f, 0.f, 0.f));
+	}
+	if (StatusLight)
+	{
+		StatusLight->SetLightColor(bIsSabotaged
+			? FLinearColor(1.0f, 0.20f, 0.12f)
+			: FLinearColor(0.18f, 0.95f, 0.34f));
+	}
+}
+
+void AXRayFuseBox::Multicast_PlayBreakerFX_Implementation(bool bTrippedOff)
+{
+	RefreshVisuals();
+	if (SparkSound && GetWorld())
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SparkSound, GetActorLocation(), bTrippedOff ? 0.85f : 0.45f, bTrippedOff ? 0.78f : 1.25f);
+	}
+}
+
+void AXRayFuseBox::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (HasAuthority())
+	{
+		if (CooldownRemaining > 0.f)
+		{
+			CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaSeconds);
+		}
+		if (bIsSabotaged && PowerRestoreTimer > 0.f)
+		{
+			PowerRestoreTimer -= DeltaSeconds;
+			if (PowerRestoreTimer <= 0.f)
+			{
+				bIsSabotaged = false;
+				RefreshVisuals();
+				Multicast_PlayBreakerFX(false);
+			}
+		}
+	}
+
+	if (bIsSabotaged && StatusLight)
+	{
+		const float Flicker = 0.5f + 0.5f * FMath::Sin((GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f) * 24.f);
+		StatusLight->SetIntensity(800.f + Flicker * 2400.f);
+	}
+}
+
+void AXRayFuseBox::Interact_Implementation(AController* Interactor)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	if (bIsSabotaged)
+	{
+		if (PC) { PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray zaten kapali! Hemen gec!"))); }
+		return;
+	}
+
+	if (CooldownRemaining > 0.f)
+	{
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("Sigorta henuz resetleniyor (%d sn bekle)."), FMath::CeilToInt(CooldownRemaining))));
+		}
+		return;
+	}
+
+	bIsSabotaged = true;
+	PowerRestoreTimer = PowerDisableDuration;
+	CooldownRemaining = SabotageCooldownDuration;
+	RefreshVisuals();
+	Multicast_PlayBreakerFX(true);
+
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ABridgeDetectorGate> It(World); It; ++It)
+		{
+			It->DisablePowerForSeconds(PowerDisableDuration);
+		}
+
+		// Draw the nearest guard over to inspect & reset the fuse box!
+		AAI_GuardPatrol* NearestGuard = nullptr;
+		float BestDistSq = FMath::Square(3500.f);
+		for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+		{
+			const float DSq = FVector::DistSquared(GetActorLocation(), It->GetActorLocation());
+			if (DSq < BestDistSq)
+			{
+				BestDistSq = DSq;
+				NearestGuard = *It;
+			}
+		}
+		if (NearestGuard)
+		{
+			NearestGuard->DirectToLocation(GetActorLocation() + GetActorForwardVector() * 110.f, PowerDisableDuration + 1.5f);
+		}
+	}
+
+	if (PC)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali — Gardiyan kutuya bakiyor, hemen gec!"), PowerDisableDuration)));
+	}
+}
+
+FText AXRayFuseBox::GetInteractPrompt_Implementation() const
+{
+	if (bIsSabotaged)
+	{
+		return FText::FromString(TEXT("X-Ray Kapali (Gec!)"));
+	}
+	if (CooldownRemaining > 0.f)
+	{
+		return FText::FromString(FString::Printf(TEXT("Sigorta Hazirlaniyor (%dsn)"), FMath::CeilToInt(CooldownRemaining)));
+	}
+	return FText::FromString(TEXT("Sigortayi Indir (X-Ray Kapat)"));
+}

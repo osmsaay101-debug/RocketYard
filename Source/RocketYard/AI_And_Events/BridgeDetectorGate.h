@@ -12,6 +12,13 @@ class USoundBase;
 class APlayerState;
 class ACH_Prisoner;
 
+/**
+ * Physical X-Ray Detector Gate at the Main Island bridge checkpoint.
+ * - Powered ON: Instantly alarms if prisoner carries exposed contraband in SecretStash
+ *   (confiscates + +25% Suspicion + alerts nearest guard with taser).
+ *   Contraband hidden inside a StuffedFish (LegalBasket) or tossed over the railing passes clean!
+ * - Powered OFF (via XRayFuseBox sabotage): Any prisoner crosses undetected for ~6.5s.
+ */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ABridgeDetectorGate : public AActor
 {
@@ -22,11 +29,18 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
+	bool bIsPowerDisabled = false;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void ResetDailyChecks();
 
-	/** Server: Called by PC_PrisonerController when a prisoner finishes the X-Ray mini-game */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	void DisablePowerForSeconds(float Duration);
+
+	/** Server: Optional external feedback hook */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void NotifyScanResult(ACH_Prisoner* Prisoner, bool bHitGreenSpot);
 
@@ -54,6 +68,7 @@ protected:
 
 	TMap<TWeakObjectPtr<APlayerState>, float> PlayerCooldownEndTime;
 
+	float PowerRestoreTimer = 0.f;
 	float BeaconFeedbackTimer = 0.f;
 	bool bBeaconAlarmActive = false;
 
