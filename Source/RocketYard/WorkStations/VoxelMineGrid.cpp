@@ -22,7 +22,8 @@ AVoxelMineGrid::AVoxelMineGrid()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> DirtMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_Dirt.SM_MineBlock_Dirt"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> OreMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_Ore.SM_MineBlock_Ore"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> TimberMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_TimberFrame.SM_MineBlock_TimberFrame"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PostMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Post.SM_MineTimber_Post"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BeamMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Beam.SM_MineTimber_Beam"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMat(TEXT("/Game/Art/MineElevator/M_Shaft_GhostPreview.M_Shaft_GhostPreview"));
 	if (GhostMat.Succeeded()) { GhostMaterial = GhostMat.Object; }
 
@@ -48,17 +49,28 @@ AVoxelMineGrid::AVoxelMineGrid()
 	TimberSupportISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("TimberSupportISM"));
 	TimberSupportISM->SetupAttachment(RootScene);
 	TimberSupportISM->SetCollisionEnabled(ECollisionEnabled::NoCollision); // Walkable open frame, zero snagging!
-	if (TimberMesh.Succeeded()) { TimberSupportISM->SetStaticMesh(TimberMesh.Object); }
+	if (PostMesh.Succeeded()) { TimberSupportISM->SetStaticMesh(PostMesh.Object); }
+
+	TimberBeamISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("TimberBeamISM"));
+	TimberBeamISM->SetupAttachment(RootScene);
+	TimberBeamISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (BeamMesh.Succeeded()) { TimberBeamISM->SetStaticMesh(BeamMesh.Object); }
 
 	GhostSupportISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GhostSupportISM"));
 	GhostSupportISM->SetupAttachment(RootScene);
 	GhostSupportISM->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	GhostSupportISM->SetCollisionResponseToAllChannels(ECR_Ignore);
-	GhostSupportISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block); // Allows [E] interact ray to target ghost!
-	if (TimberMesh.Succeeded())
-	{
-		GhostSupportISM->SetStaticMesh(TimberMesh.Object);
-	}
+	GhostSupportISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	GhostSupportISM->SetCastShadow(false);
+	if (PostMesh.Succeeded()) { GhostSupportISM->SetStaticMesh(PostMesh.Object); }
+
+	GhostBeamISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GhostBeamISM"));
+	GhostBeamISM->SetupAttachment(RootScene);
+	GhostBeamISM->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	GhostBeamISM->SetCollisionResponseToAllChannels(ECR_Ignore);
+	GhostBeamISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	GhostBeamISM->SetCastShadow(false);
+	if (BeamMesh.Succeeded()) { GhostBeamISM->SetStaticMesh(BeamMesh.Object); }
 
 	BedrockWallISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("BedrockWallISM"));
 	BedrockWallISM->SetupAttachment(RootScene);
@@ -70,15 +82,20 @@ void AVoxelMineGrid::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Apply translucent ghost preview material to all slots of GhostSupportISM
-	if (GhostSupportISM && GhostMaterial)
+	// Apply translucent The Forest-style ghost preview material to all slots of GhostSupportISM & GhostBeamISM
+	auto ApplyGhostMat = [this](UInstancedStaticMeshComponent* Comp)
 	{
-		const int32 NumMats = FMath::Max(1, GhostSupportISM->GetNumMaterials());
-		for (int32 m = 0; m < NumMats; ++m)
+		if (Comp && GhostMaterial)
 		{
-			GhostSupportISM->SetMaterial(m, GhostMaterial);
+			const int32 NumMats = FMath::Max(1, Comp->GetNumMaterials());
+			for (int32 m = 0; m < NumMats; ++m)
+			{
+				Comp->SetMaterial(m, GhostMaterial);
+			}
 		}
-	}
+	};
+	ApplyGhostMat(GhostSupportISM);
+	ApplyGhostMat(GhostBeamISM);
 
 	if (HasAuthority())
 	{
@@ -94,6 +111,7 @@ void AVoxelMineGrid::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AVoxelMineGrid, CellStates);
+	DOREPLIFETIME(AVoxelMineGrid, CellTimberCount);
 	DOREPLIFETIME(AVoxelMineGrid, CellIsOre);
 }
 
@@ -159,6 +177,7 @@ bool AVoxelMineGrid::HasAdjacentSupport(int32 Slice, int32 X, int32 Y) const
 void AVoxelMineGrid::InitializeGridData()
 {
 	CellStates.SetNum(TotalCells);
+	CellTimberCount.SetNumZeroed(TotalCells);
 	CellIsOre.SetNum(TotalCells);
 	CellHealth.SetNum(TotalCells);
 
@@ -243,7 +262,7 @@ void AVoxelMineGrid::OnRep_CellStates()
 
 void AVoxelMineGrid::RebuildVisualInstances()
 {
-	if (!DirtBlockISM || !OreBlockISM || !TimberSupportISM || !GhostSupportISM)
+	if (!DirtBlockISM || !OreBlockISM || !TimberSupportISM || !TimberBeamISM || !GhostSupportISM || !GhostBeamISM)
 	{
 		return;
 	}
@@ -251,7 +270,9 @@ void AVoxelMineGrid::RebuildVisualInstances()
 	DirtBlockISM->ClearInstances();
 	OreBlockISM->ClearInstances();
 	TimberSupportISM->ClearInstances();
+	TimberBeamISM->ClearInstances();
 	GhostSupportISM->ClearInstances();
+	GhostBeamISM->ClearInstances();
 
 	DirtInstanceToCell.Reset();
 	OreInstanceToCell.Reset();
@@ -262,11 +283,26 @@ void AVoxelMineGrid::RebuildVisualInstances()
 		return;
 	}
 
+	// Local offsets (cm) inside each 260cm cell matching build_mine_timber_parts.py
+	static const FVector PostOffsets[4] = {
+		FVector(-94.f, -94.f, -12.f),
+		FVector( 94.f, -94.f, -12.f),
+		FVector(-94.f,  94.f, -12.f),
+		FVector( 94.f,  94.f, -12.f)
+	};
+	static const FVector BeamOffsets[4] = {
+		FVector(  0.f, -94.f,  94.f),
+		FVector(  0.f,  94.f,  94.f),
+		FVector(-94.f,   0.f,  94.f),
+		FVector( 94.f,   0.f,  94.f)
+	};
+	static const float BeamYaws[4] = { 0.f, 0.f, 90.f, 90.f };
+
 	for (int32 Idx = 0; Idx < TotalCells; ++Idx)
 	{
 		int32 s, x, y;
 		IndexToCoords(Idx, s, x, y);
-		const FTransform Xform(FRotator::ZeroRotator, CellLocalCenter(s, x, y), FVector::OneVector);
+		const FVector Center = CellLocalCenter(s, x, y);
 		const EVoxelCellState State = static_cast<EVoxelCellState>(CellStates[Idx]);
 
 		if (State == EVoxelCellState::Solid)
@@ -274,7 +310,7 @@ void AVoxelMineGrid::RebuildVisualInstances()
 			const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
 			const float Yaw = static_cast<float>((Hash % 4u) * 90u);
 			const float Roll = ((Hash >> 2u) & 1u) ? 180.f : 0.f;
-			const FTransform RockXform(FRotator(0.f, Yaw, Roll), CellLocalCenter(s, x, y), FVector::OneVector);
+			const FTransform RockXform(FRotator(0.f, Yaw, Roll), Center, FVector::OneVector);
 			if (CellIsOre[Idx] != 0)
 			{
 				OreBlockISM->AddInstance(RockXform);
@@ -288,16 +324,47 @@ void AVoxelMineGrid::RebuildVisualInstances()
 		}
 		else if (State == EVoxelCellState::DugSupported)
 		{
-			// In bStartEmptyHollow mode, keep the 3 mine layers completely empty/open without auto-filling timber everywhere
 			if (!bStartEmptyHollow)
 			{
-				TimberSupportISM->AddInstance(Xform);
+				for (int32 p = 0; p < 4; ++p)
+				{
+					TimberSupportISM->AddInstance(FTransform(FRotator::ZeroRotator, Center + PostOffsets[p], FVector::OneVector));
+				}
+				for (int32 b = 0; b < 4; ++b)
+				{
+					TimberBeamISM->AddInstance(FTransform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector));
+				}
 			}
 		}
 		else if (State == EVoxelCellState::DugUnsupported)
 		{
-			GhostSupportISM->AddInstance(Xform);
+			const int32 BuiltCount = CellTimberCount.IsValidIndex(Idx) ? static_cast<int32>(CellTimberCount[Idx]) : 0;
 			GhostInstanceToCell.Add(Idx);
+
+			for (int32 p = 0; p < 4; ++p)
+			{
+				const FTransform PXform(FRotator::ZeroRotator, Center + PostOffsets[p], FVector::OneVector);
+				if (p < BuiltCount)
+				{
+					TimberSupportISM->AddInstance(PXform);
+				}
+				else
+				{
+					GhostSupportISM->AddInstance(PXform);
+				}
+			}
+			for (int32 b = 0; b < 4; ++b)
+			{
+				const FTransform BXform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector);
+				if ((4 + b) < BuiltCount)
+				{
+					TimberBeamISM->AddInstance(BXform);
+				}
+				else
+				{
+					GhostBeamISM->AddInstance(BXform);
+				}
+			}
 		}
 	}
 }
@@ -449,9 +516,13 @@ void AVoxelMineGrid::ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVe
 		return;
 	}
 
-	// Safe excavation! Center shaft (4,4) auto-supports with wooden shaft timber; tunnel blocks become DugUnsupported!
+	// Safe excavation! Center shaft (4,4) auto-supports with wooden shaft timber; tunnel blocks become DugUnsupported (0/8)!
 	const bool bCenterShaft = (x == CenterIdx && y == CenterIdx);
 	CellStates[Idx] = static_cast<uint8>(bCenterShaft ? EVoxelCellState::DugSupported : EVoxelCellState::DugUnsupported);
+	if (CellTimberCount.IsValidIndex(Idx))
+	{
+		CellTimberCount[Idx] = bCenterShaft ? static_cast<uint8>(PiecesPerCell) : 0;
+	}
 	RebuildVisualInstances();
 	Multicast_PlayMineFX(HitWorldLoc, 1);
 
@@ -577,7 +648,17 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		}
 	}
 
-	CellStates[TargetCell] = static_cast<uint8>(EVoxelCellState::DugSupported);
+	if (CellTimberCount.Num() != TotalCells)
+	{
+		CellTimberCount.SetNumZeroed(TotalCells);
+	}
+	CellTimberCount[TargetCell] = static_cast<uint8>(FMath::Min(PiecesPerCell, static_cast<int32>(CellTimberCount[TargetCell]) + 1));
+	const int32 NewCount = static_cast<int32>(CellTimberCount[TargetCell]);
+	const bool bCompleted = (NewCount >= PiecesPerCell);
+	if (bCompleted)
+	{
+		CellStates[TargetCell] = static_cast<uint8>(EVoxelCellState::DugSupported);
+	}
 	RebuildVisualInstances();
 
 	int32 s, x, y;
@@ -586,18 +667,32 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 
 	if (PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tahta destek kuruldu! Artik bu blogun ilerisini guvenle kazabilirsin.")));
+		if (bCompleted)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tahta destek TAMAMLANDI (8/8)! Artik bu blogun ilerisini guvenle kazabilirsin.")));
+		}
+		else
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Tahta parca yerlestirildi (%d/%d Odun)!"), NewCount, PiecesPerCell)));
+		}
 	}
 }
 
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Tahta Destek Kur [1 Odun] (Gocugu Onler)"));
+	return FText::FromString(TEXT("[E] Tahta Destek Ekle [1 Odun] (8 Parca)"));
 }
 
 bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const
 {
-	return Comp != nullptr && Comp == GhostSupportISM.Get();
+	return Comp != nullptr && (Comp == GhostSupportISM.Get() || Comp == GhostBeamISM.Get());
+}
+
+FText AVoxelMineGrid::GetGhostInteractPromptForLocation(const FVector& ViewerWorldLoc) const
+{
+	const int32 Closest = FindClosestUnsupportedCell(ViewerWorldLoc, 400.f);
+	const int32 Built = (Closest != INDEX_NONE && CellTimberCount.IsValidIndex(Closest)) ? static_cast<int32>(CellTimberCount[Closest]) : 0;
+	return FText::FromString(FString::Printf(TEXT("[E] Tahta Destek Ekle (%d/%d Odun)"), Built, PiecesPerCell));
 }
 
 void AVoxelMineGrid::Multicast_PlayMineFX_Implementation(const FVector& WorldLoc, uint8 FXType)

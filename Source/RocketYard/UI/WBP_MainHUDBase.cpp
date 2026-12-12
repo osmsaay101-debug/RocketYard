@@ -1384,9 +1384,15 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 							if (HitActor->GetClass()->ImplementsInterface(UInteractableInterface::StaticClass()))
 							{
 								const AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor);
-								if (!MineGrid || MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
+								if (!MineGrid)
 								{
 									const FText PromptText = IInteractableInterface::Execute_GetInteractPrompt(HitActor);
+									Txt_InteractPrompt->SetText(PromptText);
+									bShowPrompt = !PromptText.IsEmpty();
+								}
+								else if (MineGrid->IsGhostSupportComponent(Hit.GetComponent()))
+								{
+									const FText PromptText = MineGrid->GetGhostInteractPromptForLocation(CamLoc);
 									Txt_InteractPrompt->SetText(PromptText);
 									bShowPrompt = !PromptText.IsEmpty();
 								}
