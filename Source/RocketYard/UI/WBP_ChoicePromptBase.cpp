@@ -2,9 +2,12 @@
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
+#include "Components/Image.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
+#include "Components/VerticalBoxSlot.h"
 #include "Core/PC_PrisonerController.h"
+#include "Engine/Texture2D.h"
 #include "InputCoreTypes.h"
 
 TSharedRef<SWidget> UWBP_ChoicePromptBase::RebuildWidget()
@@ -18,29 +21,45 @@ TSharedRef<SWidget> UWBP_ChoicePromptBase::RebuildWidget()
 
 void UWBP_ChoicePromptBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(460.f, 270.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(480.f, 330.f));
 	if (!Box)
 	{
 		return;
 	}
 
-	UTextBlock* Header = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Header"), TEXT("DEGERLI BULUNTU!"), 22, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
+	UTextBlock* Header = FRocketYardUIBuilder::MakeText(
+		WidgetTree, TEXT("Txt_Header"),
+		TEXT("DEGERLI KACAK BULUNTU!"),
+		21, FLinearColor(0.98f, 0.80f, 0.22f, 1.f));
 	Header->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Header, 6.f);
 
-	Txt_ItemName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemName"), TEXT("Esya"), 18);
+	Img_ItemIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_ItemIcon"));
+	if (UVerticalBoxSlot* IconSlot = Box->AddChildToVerticalBox(Img_ItemIcon))
+	{
+		IconSlot->SetHorizontalAlignment(HAlign_Center);
+		IconSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 6.f));
+	}
+
+	Txt_ItemName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemName"), TEXT("Esya"), 18, FLinearColor(0.96f, 0.93f, 0.85f, 1.f));
 	Txt_ItemName->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemName, 4.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemName, 2.f);
 
-	Txt_ItemValue = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemValue"), TEXT("Deger: $0"), 16, FLinearColor(0.5f, 1.f, 0.6f, 1.f));
+	Txt_ItemValue = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemValue"), TEXT("Kara Borsa Degeri: $0"), 15, FLinearColor(0.42f, 0.94f, 0.56f, 1.f));
 	Txt_ItemValue->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemValue, 8.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemValue, 10.f);
 
-	Btn_HandOverToGuard = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_HandOverToGuard"), TEXT("[E] Gardiyana Teslim Et (-Suphe)"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+	Btn_HandOverToGuard = FRocketYardUIBuilder::MakeButton(
+		WidgetTree, TEXT("Btn_HandOverToGuard"),
+		TEXT("[E] GARDIYANA TESLIM ET  (-20% SUPHE, +KOTA)"),
+		FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_HandOverToGuard, 6.f);
 
-	Btn_StealToStash = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_StealToStash"), TEXT("[F] Gizli Zulaya Cal (+Suphe)"), FLinearColor(0.72f, 0.22f, 0.22f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_StealToStash, 6.f);
+	Btn_StealToStash = FRocketYardUIBuilder::MakeButton(
+		WidgetTree, TEXT("Btn_StealToStash"),
+		TEXT("[F] GIZLI ZULAYA CAL  (+10% SUPHE, GECE SAT)"),
+		FLinearColor(0.76f, 0.20f, 0.18f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_StealToStash, 4.f);
 }
 
 void UWBP_ChoicePromptBase::NativeConstruct()
@@ -87,7 +106,34 @@ void UWBP_ChoicePromptBase::InitWithItem(const FInventoryItemData& FoundItem)
 
 	if (Txt_ItemValue)
 	{
-		Txt_ItemValue->SetText(FText::FromString(FString::Printf(TEXT("Deger: $%d"), FoundItem.BaseValue)));
+		Txt_ItemValue->SetText(FText::FromString(FString::Printf(TEXT("Kara Borsa Degeri: $%d"), FoundItem.BaseValue)));
+	}
+
+	if (Img_ItemIcon)
+	{
+		const FString IdLow = FoundItem.ItemId.ToString().ToLower();
+		const TCHAR* IconPath = TEXT("/Game/UI/Theme/ConceptC/T_Icon_GoldWatch.T_Icon_GoldWatch");
+		if (IdLow.Contains(TEXT("necklace")))
+		{
+			IconPath = TEXT("/Game/UI/Theme/ConceptC/T_Icon_GoldNecklace.T_Icon_GoldNecklace");
+		}
+		else if (IdLow.Contains(TEXT("diamond")))
+		{
+			IconPath = TEXT("/Game/UI/Theme/ConceptC/T_Icon_Diamond.T_Icon_Diamond");
+		}
+		else if (IdLow.Contains(TEXT("ruby")))
+		{
+			IconPath = TEXT("/Game/UI/Theme/ConceptC/T_Icon_Ruby.T_Icon_Ruby");
+		}
+		if (UTexture2D* Tex = LoadObject<UTexture2D>(nullptr, IconPath))
+		{
+			FSlateBrush Brush;
+			Brush.SetResourceObject(Tex);
+			Brush.ImageSize = FVector2D(64.f, 64.f);
+			Brush.DrawAs = ESlateBrushDrawType::Image;
+			Img_ItemIcon->SetBrush(Brush);
+			Img_ItemIcon->SetVisibility(ESlateVisibility::Visible);
+		}
 	}
 }
 

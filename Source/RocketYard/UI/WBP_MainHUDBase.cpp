@@ -1,5 +1,10 @@
 #include "UI/WBP_MainHUDBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "AudioDevice.h"
+#include "GameFramework/GameUserSettings.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -93,6 +98,8 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_IconFishMeat)      Tex_IconFishMeat      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_FishMeat.T_Icon_FishMeat"));
 	if (!Tex_UI_FishDialFrame)  Tex_UI_FishDialFrame  = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialFrame.T_UI_FishDialFrame"));
 	if (!Tex_UI_FishDialNeedle) Tex_UI_FishDialNeedle = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialNeedle.T_UI_FishDialNeedle"));
+	if (!Tex_UI_PauseCardBg)    Tex_UI_PauseCardBg    = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_PauseCardBg.T_UI_PauseCardBg"));
+	if (!Tex_UI_PauseDivider)   Tex_UI_PauseDivider   = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_PauseDivider.T_UI_PauseDivider"));
 	if (!Tex_IconHeart)        Tex_IconHeart        = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Heart.T_Icon_Heart"));
 	if (!Tex_IconBolt)         Tex_IconBolt         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Bolt.T_Icon_Bolt"));
 	if (!Tex_SlotNormal)       Tex_SlotNormal       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_SlotNormal.T_UI_SlotNormal"));
@@ -447,6 +454,11 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
+
+	Txt_SuspicionLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SuspicionLabel"), TEXT("SUPHE: %0"), 11, Col_FadedRed);
+	Txt_SuspicionLabel->SetJustification(ETextJustify::Right);
+	Txt_SuspicionLabel->SetVisibility(ESlateVisibility::Collapsed);
+	FRocketYardUIBuilder::AddToVBox(TopRightStack, Txt_SuspicionLabel, 2.f);
 
 	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), Col_FadedRed, 0.f);
 	Bar_Suspicion->SetVisibility(ESlateVisibility::Collapsed);
@@ -1079,18 +1091,34 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	Txt_FishPopupTitle->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(FishPopVBox, Txt_FishPopupTitle, 4.f);
 
-	UTextBlock* FishYieldHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishYieldHint"), TEXT("Kazanim: +1 Ic Yagi  &  +1 Balik Eti"), 12, Col_MustardGold);
-	FishYieldHint->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(FishPopVBox, FishYieldHint, 10.f);
+	Txt_FishPopupHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishPopupHint"), TEXT("Kazanim: +1 Ic Yagi  &  +1 Balik Eti"), 12, Col_MustardGold);
+	Txt_FishPopupHint->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(FishPopVBox, Txt_FishPopupHint, 10.f);
 
 	UHorizontalBox* FishBtnRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("FishPopupBtnRow"));
 	FRocketYardUIBuilder::AddToVBox(FishPopVBox, FishBtnRow, 2.f);
 
-	UButton* GutBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishGut"), TEXT("ICINI CIKAR"), Col_RocketTeal);
-	GutBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishGutClicked);
-	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(GutBtn))
+	Btn_FishGut = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishGut"), TEXT("ICINI CIKAR"), Col_RocketTeal);
+	Btn_FishGut->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishGutClicked);
+	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(Btn_FishGut))
 	{
-		S->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	}
+
+	Btn_FishHideContraband = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishHideContraband"), TEXT("KACAK GIZLE"), Col_ScrapOrange);
+	Btn_FishHideContraband->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishHideContrabandClicked);
+	Btn_FishHideContraband->SetVisibility(ESlateVisibility::Collapsed);
+	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(Btn_FishHideContraband))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+	}
+
+	Btn_FishExtractContraband = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishExtractContraband"), TEXT("BALIKTAN CIKAR"), Col_CashGreen);
+	Btn_FishExtractContraband->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishExtractContrabandClicked);
+	Btn_FishExtractContraband->SetVisibility(ESlateVisibility::Collapsed);
+	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(Btn_FishExtractContraband))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 	}
 
 	UButton* FishCancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishCancel"), TEXT("IPTAL"), Col_SteelRim);
@@ -1135,6 +1163,302 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	DragGhostHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("DragGhostHint"), TEXT(""), 10, Col_FadedRed);
 	DragGhostHint->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(GhostVBox, DragGhostHint, 2.f);
+
+	// =========================================================================
+	// 8. MODERN 2-COLUMN ROCKET YARD PAUSE & SETTINGS CONTROL PANEL [ESC / P]
+	// =========================================================================
+	UBorder* PauseBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseBackdrop"));
+	PauseBackdrop->SetBrushColor(FLinearColor(0.01f, 0.015f, 0.02f, 0.78f));
+	PauseBackdrop->SetVisibility(ESlateVisibility::Collapsed);
+	PauseOverlayRoot = PauseBackdrop;
+	if (UCanvasPanelSlot* PSlot = Canvas->AddChildToCanvas(PauseBackdrop))
+	{
+		PSlot->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		PSlot->SetOffsets(FMargin(0.f));
+		PSlot->SetZOrder(45);
+	}
+
+	UOverlay* PauseCenterOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseCenterOv"));
+	PauseBackdrop->AddChild(PauseCenterOv);
+
+	USizeBox* PauseShellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PauseShellSize"));
+	PauseShellSize->SetWidthOverride(760.f);
+	PauseShellSize->SetHeightOverride(520.f);
+	if (UOverlaySlot* S = PauseCenterOv->AddChildToOverlay(PauseShellSize))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UOverlay* PauseCardOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseCardOv"));
+	PauseShellSize->AddChild(PauseCardOv);
+
+	UImage* PauseBgImg = MakeTexImage(WidgetTree, TEXT("Img_PauseCardBg"), Tex_UI_PauseCardBg, FVector2D(760.f, 520.f));
+	if (UOverlaySlot* S = PauseCardOv->AddChildToOverlay(PauseBgImg))
+	{
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	UVerticalBox* PauseMasterVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PauseMasterVBox"));
+	if (UOverlaySlot* S = PauseCardOv->AddChildToOverlay(PauseMasterVBox))
+	{
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Fill);
+		S->SetPadding(FMargin(22.f, 16.f, 22.f, 18.f));
+	}
+
+	// --- TOP HEADER BAR (aligns over top 64px steel header band) ---
+	UHorizontalBox* HeaderRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PauseHeaderRow"));
+	if (UVerticalBoxSlot* HS = PauseMasterVBox->AddChildToVerticalBox(HeaderRow))
+	{
+		HS->SetPadding(FMargin(14.f, 0.f, 14.f, 22.f));
+	}
+
+	UTextBlock* BrandTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PauseTitle"), TEXT("ROCKET YARD"), 22, Col_MustardGold);
+	if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(BrandTitle))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
+	}
+
+	UTextBlock* BrandSub = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PauseSub"), TEXT("// KACIS PROTOKOLU"), 12, Col_RocketTeal);
+	if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(BrandSub))
+	{
+		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+
+	UBorder* PhaseBadgeBox = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PausePhaseBadgeBox"));
+	PhaseBadgeBox->SetBrushColor(FLinearColor(0.08f, 0.12f, 0.15f, 0.95f));
+	PhaseBadgeBox->SetPadding(FMargin(12.f, 5.f));
+	if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(PhaseBadgeBox))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	Txt_PausePhaseBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PausePhaseBadge"), TEXT("GUN 1  •  GUNDUZ"), 12, Col_WarmCream);
+	PhaseBadgeBox->AddChild(Txt_PausePhaseBadge);
+
+	// --- 2-COLUMN BODY: LEFT NAV RAIL + RIGHT DYNAMIC PANE ---
+	UHorizontalBox* BodyRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PauseBodyRow"));
+	if (UVerticalBoxSlot* BS = PauseMasterVBox->AddChildToVerticalBox(BodyRow))
+	{
+		BS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	// LEFT NAV RAIL (216px)
+	USizeBox* NavRailSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PauseNavRailSize"));
+	NavRailSize->SetWidthOverride(212.f);
+	if (UHorizontalBoxSlot* S = BodyRow->AddChildToHorizontalBox(NavRailSize))
+	{
+		S->SetVerticalAlignment(VAlign_Fill);
+		S->SetPadding(FMargin(0.f, 4.f, 22.f, 4.f));
+	}
+
+	UVerticalBox* NavVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PauseNavVBox"));
+	NavRailSize->AddChild(NavVBox);
+
+	UButton* BtnResume = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseResume"), TEXT(">  DEVAM ET"), Col_RocketTeal);
+	BtnResume->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseResumeClicked);
+	FRocketYardUIBuilder::AddToVBox(NavVBox, BtnResume, 6.f);
+
+	UButton* BtnDossier = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseDossier"), TEXT("*  DURUM & TUSLAR"), Col_SteelRim);
+	BtnDossier->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseShowDossierClicked);
+	FRocketYardUIBuilder::AddToVBox(NavVBox, BtnDossier, 6.f);
+
+	UButton* BtnSettings = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseSettings"), TEXT("#  AYARLAR"), Col_ScrapOrange);
+	BtnSettings->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseOpenSettingsClicked);
+	FRocketYardUIBuilder::AddToVBox(NavVBox, BtnSettings, 6.f);
+
+	UButton* BtnLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseLobby"), TEXT("+  CO-OP LOBI"), Col_SteelRim);
+	BtnLobby->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseOpenLobbyClicked);
+	FRocketYardUIBuilder::AddToVBox(NavVBox, BtnLobby, 6.f);
+
+	USpacer* NavSpacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("PauseNavSpacer"));
+	if (UVerticalBoxSlot* SS = NavVBox->AddChildToVerticalBox(NavSpacer))
+	{
+		SS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("X  OYUNDAN CIK"), Col_FadedRed);
+	BtnQuit->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseQuitClicked);
+	FRocketYardUIBuilder::AddToVBox(NavVBox, BtnQuit, 2.f);
+
+	// RIGHT CONTENT PANE
+	UOverlay* RightPaneOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseRightPaneOv"));
+	if (UHorizontalBoxSlot* S = BodyRow->AddChildToHorizontalBox(RightPaneOv))
+	{
+		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		S->SetVerticalAlignment(VAlign_Fill);
+		S->SetPadding(FMargin(6.f, 4.f, 4.f, 4.f));
+	}
+
+	// --- RIGHT PANE A: PRISONER DOSSIER & CONTROLS (DEFAULT) ---
+	UVerticalBox* DossierVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PauseDossierVBox"));
+	PauseMainVBox = DossierVBox;
+	if (UOverlaySlot* S = RightPaneOv->AddChildToOverlay(DossierVBox))
+	{
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	UTextBlock* DossierHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DossierHdr"), TEXT("MAHKUM DOSYASI & CANLI DURUM"), 14, Col_MustardGold);
+	FRocketYardUIBuilder::AddToVBox(DossierVBox, DossierHdr, 3.f);
+
+	UImage* Div1 = MakeTexImage(WidgetTree, TEXT("Img_PauseDiv1"), Tex_UI_PauseDivider, FVector2D(460.f, 10.f));
+	FRocketYardUIBuilder::AddToVBox(DossierVBox, Div1, 6.f);
+
+	UHorizontalBox* StatCardsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PauseStatCardsRow"));
+	FRocketYardUIBuilder::AddToVBox(DossierVBox, StatCardsRow, 10.f);
+
+	auto AddStatMiniCard = [&](const TCHAR* Name, const TCHAR* Title, const FLinearColor& ValCol, TObjectPtr<UTextBlock>& OutVal)
+	{
+		UBorder* Card = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+		Card->SetBrushColor(FLinearColor(0.08f, 0.10f, 0.13f, 0.92f));
+		Card->SetPadding(FMargin(10.f, 8.f));
+		if (UHorizontalBoxSlot* S = StatCardsRow->AddChildToHorizontalBox(Card))
+		{
+			S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
+		}
+		UVerticalBox* CV = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("%s_V"), Name));
+		Card->AddChild(CV);
+		UTextBlock* T = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_T"), Name), Title, 10, Col_SoftSilver);
+		T->SetJustification(ETextJustify::Center);
+		FRocketYardUIBuilder::AddToVBox(CV, T, 2.f);
+		OutVal = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), Name), TEXT("-"), 16, ValCol);
+		OutVal->SetJustification(ETextJustify::Center);
+		FRocketYardUIBuilder::AddToVBox(CV, OutVal, 0.f);
+	};
+	AddStatMiniCard(TEXT("StatCardVault"), TEXT("ORTAK KASA"), Col_CashGreen, Txt_PauseStatVault);
+	AddStatMiniCard(TEXT("StatCardSusp"), TEXT("SUPHE SEVIYESI"), Col_FadedRed, Txt_PauseStatSuspicion);
+	AddStatMiniCard(TEXT("StatCardStash"), TEXT("CANTA / ZULA"), Col_RocketTeal, Txt_PauseStatStash);
+
+	UTextBlock* KeysHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_KeysHdr"), TEXT("HIZLI KONTROL REHBERI"), 14, Col_MustardGold);
+	FRocketYardUIBuilder::AddToVBox(DossierVBox, KeysHdr, 3.f);
+
+	UImage* Div2 = MakeTexImage(WidgetTree, TEXT("Img_PauseDiv2"), Tex_UI_PauseDivider, FVector2D(460.f, 10.f));
+	FRocketYardUIBuilder::AddToVBox(DossierVBox, Div2, 6.f);
+
+	UUniformGridPanel* KeyGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("PauseKeyGrid"));
+	KeyGrid->SetSlotPadding(FMargin(4.f, 3.f));
+	FRocketYardUIBuilder::AddToVBox(DossierVBox, KeyGrid, 4.f);
+
+	const TPair<const TCHAR*, const TCHAR*> KeyList[8] = {
+		{ TEXT("[1 - 4]"),  TEXT("Alet Secimi") },
+		{ TEXT("[R]"),      TEXT("Balta / Kazma Cevir") },
+		{ TEXT("[TAB]"),    TEXT("Canta & Balik Isle") },
+		{ TEXT("[E]"),      TEXT("Etkilesim / Teslim") },
+		{ TEXT("[SOL TIK]"),TEXT("Vur / Olta Cek") },
+		{ TEXT("[SHIFT]"),  TEXT("Hizli Kosu") },
+		{ TEXT("[F]"),      TEXT("El Feneri") },
+		{ TEXT("[ESC / P]"),TEXT("Duraklatma Menusu") },
+	};
+	for (int32 i = 0; i < 8; ++i)
+	{
+		UBorder* KB = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("KeyPill_%d"), i));
+		KB->SetBrushColor(FLinearColor(0.08f, 0.10f, 0.13f, 0.86f));
+		KB->SetPadding(FMargin(8.f, 5.f));
+		KeyGrid->AddChildToUniformGrid(KB, i / 2, i % 2);
+
+		UHorizontalBox* KRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("KeyRow_%d"), i));
+		KB->AddChild(KRow);
+
+		UTextBlock* KT = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("KeyK_%d"), i), KeyList[i].Key, 11, Col_MustardGold);
+		if (UHorizontalBoxSlot* S = KRow->AddChildToHorizontalBox(KT))
+		{
+			S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+		UTextBlock* DT = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("KeyD_%d"), i), KeyList[i].Value, 11, Col_WarmCream);
+		if (UHorizontalBoxSlot* S = KRow->AddChildToHorizontalBox(DT))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+	}
+
+	// --- RIGHT PANE B: GRAPHICS / AUDIO / MOUSE SETTINGS ---
+	UVerticalBox* SetVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PauseSettingsVBox"));
+	SetVBox->SetVisibility(ESlateVisibility::Collapsed);
+	PauseSettingsVBox = SetVBox;
+	if (UOverlaySlot* S = RightPaneOv->AddChildToOverlay(SetVBox))
+	{
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	UTextBlock* SetTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SetTitle"), TEXT("SISTEM & GRAFIK AYARLARI"), 14, Col_MustardGold);
+	FRocketYardUIBuilder::AddToVBox(SetVBox, SetTitle, 3.f);
+
+	UImage* Div3 = MakeTexImage(WidgetTree, TEXT("Img_PauseDiv3"), Tex_UI_PauseDivider, FVector2D(460.f, 10.f));
+	FRocketYardUIBuilder::AddToVBox(SetVBox, Div3, 6.f);
+
+	auto AddSettingCycleRow = [&](const TCHAR* RowName, const TCHAR* Label, TObjectPtr<UTextBlock>& OutValText, const TCHAR* BtnName) -> UButton*
+	{
+		UBorder* RowBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("%s_Bg"), RowName));
+		RowBg->SetBrushColor(FLinearColor(0.08f, 0.10f, 0.13f, 0.88f));
+		RowBg->SetPadding(FMargin(10.f, 5.f));
+		FRocketYardUIBuilder::AddToVBox(SetVBox, RowBg, 4.f);
+
+		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
+		RowBg->AddChild(Row);
+
+		UTextBlock* Lbl = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Lbl"), RowName), Label, 12, Col_WarmCream);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Lbl))
+		{
+			S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+
+		OutValText = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), RowName), TEXT("-"), 12, Col_MustardGold);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(OutValText))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+			S->SetPadding(FMargin(8.f, 0.f, 10.f, 0.f));
+		}
+
+		UButton* CycleBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, TEXT("< >"), Col_SteelRim);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(CycleBtn))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+		return CycleBtn;
+	};
+
+	AddSettingCycleRow(TEXT("Row_Quality"), TEXT("Grafik Kalitesi"), Txt_SettingsQuality, TEXT("Btn_SetQuality"))
+		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsCycleQualityClicked);
+	AddSettingCycleRow(TEXT("Row_WinMode"), TEXT("Ekran Modu"), Txt_SettingsWindowMode, TEXT("Btn_SetWinMode"))
+		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsCycleWindowModeClicked);
+	AddSettingCycleRow(TEXT("Row_Res"), TEXT("Cozunurluk"), Txt_SettingsResolution, TEXT("Btn_SetRes"))
+		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsCycleResolutionClicked);
+	AddSettingCycleRow(TEXT("Row_VSync"), TEXT("VSync"), Txt_SettingsVSync, TEXT("Btn_SetVSync"))
+		->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsToggleVSyncClicked);
+
+	Txt_SettingsSensitivity = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SetSens"), TEXT("Fare Hassasiyeti: 1.00x"), 12, Col_WarmCream);
+	FRocketYardUIBuilder::AddToVBox(SetVBox, Txt_SettingsSensitivity, 3.f);
+
+	Slider_SettingsSensitivity = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), TEXT("Slider_SetSens"));
+	Slider_SettingsSensitivity->SetMinValue(0.2f);
+	Slider_SettingsSensitivity->SetMaxValue(2.5f);
+	Slider_SettingsSensitivity->SetStepSize(0.05f);
+	Slider_SettingsSensitivity->SetValue(1.0f);
+	Slider_SettingsSensitivity->OnValueChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsSensitivityChanged);
+	FRocketYardUIBuilder::AddToVBox(SetVBox, Slider_SettingsSensitivity, 6.f);
+
+	Txt_SettingsVolume = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SetVol"), TEXT("Ana Ses Seviyesi: %100"), 12, Col_WarmCream);
+	FRocketYardUIBuilder::AddToVBox(SetVBox, Txt_SettingsVolume, 3.f);
+
+	Slider_SettingsVolume = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), TEXT("Slider_SetVol"));
+	Slider_SettingsVolume->SetMinValue(0.0f);
+	Slider_SettingsVolume->SetMaxValue(1.0f);
+	Slider_SettingsVolume->SetStepSize(0.05f);
+	Slider_SettingsVolume->SetValue(1.0f);
+	Slider_SettingsVolume->OnValueChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsVolumeChanged);
+	FRocketYardUIBuilder::AddToVBox(SetVBox, Slider_SettingsVolume, 8.f);
+
+	UButton* BtnApply = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SetApply"), TEXT("UYGULA & KAYDET"), Col_CashGreen);
+	BtnApply->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsApplyClicked);
+	FRocketYardUIBuilder::AddToVBox(SetVBox, BtnApply, 2.f);
 }
 
 void UWBP_MainHUDBase::NativeConstruct()
@@ -1147,6 +1471,7 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (InteractCardRoot)   InteractCardRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (FishingGaugeRoot)   FishingGaugeRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (FishPopupRoot)      FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
+	if (PauseOverlayRoot)   PauseOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 
 	UWorld* World = GetWorld();
 	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
@@ -1298,9 +1623,10 @@ void UWBP_MainHUDBase::CompleteDragAtScreenPos(const FVector2D& ScreenPos)
 	{
 		const FString IdLow = DraggedItemSnapshot.ItemId.ToString().ToLower();
 		const FString NameLow = DraggedItemSnapshot.DisplayName.ToString().ToLower();
+		const bool bIsStuffedFish = (IdLow == TEXT("stuffedfish") || DraggedItemSnapshot.HiddenContrabandId != NAME_None);
 		const bool bIsWholeFish = (IdLow == TEXT("fish") || NameLow.Contains(TEXT("uskumru")) || NameLow.Contains(TEXT("mercan")))
 			&& !IdLow.Contains(TEXT("fishmeat"));
-		if (bIsWholeFish)
+		if (bIsWholeFish || bIsStuffedFish)
 		{
 			const int32 ClickedSlot = DragSourceSlot;
 			const FInventoryItemData ClickedItem = DraggedItemSnapshot;
@@ -1354,11 +1680,51 @@ void UWBP_MainHUDBase::OpenFishActionPopup(int32 SlotIndex, const FInventoryItem
 	FishActionSlot = SlotIndex;
 	FishActionItemData = Item;
 
+	const bool bIsStuffed = (Item.HiddenContrabandId != NAME_None || Item.ItemId == FName(TEXT("StuffedFish")));
+	UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash();
+	const bool bHasContraband = (Stash && Stash->HasContraband());
+
 	if (Txt_FishPopupTitle)
 	{
 		const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-		Txt_FishPopupTitle->SetText(FText::FromString(FString::Printf(TEXT("BALIK ISLEME: %s"), *Label)));
+		Txt_FishPopupTitle->SetText(FText::FromString(bIsStuffed
+			? FString::Printf(TEXT("DOLU BALIK: %s"), *Label)
+			: FString::Printf(TEXT("BALIK ISLEME: %s"), *Label)));
 	}
+	if (Txt_FishPopupHint)
+	{
+		if (bIsStuffed)
+		{
+			const FString HiddenName = Item.HiddenContrabandName.IsEmpty()
+				? Item.HiddenContrabandId.ToString()
+				: Item.HiddenContrabandName.ToString();
+			Txt_FishPopupHint->SetText(FText::FromString(FString::Printf(
+				TEXT("Icinde gizli: %s (X-Ray'den temiz gecer!)"), *HiddenName)));
+		}
+		else if (bHasContraband)
+		{
+			Txt_FishPopupHint->SetText(FText::FromString(
+				TEXT("Icini cikar (+1 Ic Yagi, +1 Balik Eti) veya Kacak Esyayi Baliga Gizle!")));
+		}
+		else
+		{
+			Txt_FishPopupHint->SetText(FText::FromString(TEXT("Kazanim: +1 Ic Yagi  &  +1 Balik Eti")));
+		}
+	}
+
+	if (Btn_FishGut)
+	{
+		Btn_FishGut->SetVisibility(bIsStuffed ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+	}
+	if (Btn_FishHideContraband)
+	{
+		Btn_FishHideContraband->SetVisibility((!bIsStuffed && bHasContraband) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+	if (Btn_FishExtractContraband)
+	{
+		Btn_FishExtractContraband->SetVisibility(bIsStuffed ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+
 	if (FishPopupRoot)
 	{
 		FishPopupRoot->SetVisibility(ESlateVisibility::Visible);
@@ -1384,6 +1750,34 @@ void UWBP_MainHUDBase::HandleFishGutClicked()
 	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
 	{
 		Stash->Server_GutFishFromSlot(FishActionSlot);
+		RefreshInventoryGrid(Stash);
+	}
+	CloseFishActionPopup();
+}
+
+void UWBP_MainHUDBase::HandleFishHideContrabandClicked()
+{
+	if (!bIsFishPopupOpen || FishActionSlot < 0)
+	{
+		return;
+	}
+	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
+	{
+		Stash->Server_HideContrabandInFish(FishActionSlot);
+		RefreshInventoryGrid(Stash);
+	}
+	CloseFishActionPopup();
+}
+
+void UWBP_MainHUDBase::HandleFishExtractContrabandClicked()
+{
+	if (!bIsFishPopupOpen || FishActionSlot < 0)
+	{
+		return;
+	}
+	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
+	{
+		Stash->Server_ExtractContrabandFromFish(FishActionSlot);
 		RefreshInventoryGrid(Stash);
 	}
 	CloseFishActionPopup();
@@ -1629,9 +2023,26 @@ FReply UWBP_MainHUDBase::NativeOnMouseButtonUp(const FGeometry& InGeometry, cons
 
 FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+	const FKey Key = InKeyEvent.GetKey();
+	if (bIsPauseOpen)
+	{
+		if (Key == EKeys::Escape || Key == EKeys::P)
+		{
+			if (bShowingSettingsPanel)
+			{
+				HandleSettingsBackClicked();
+			}
+			else
+			{
+				SetPauseOpen(false);
+			}
+			return FReply::Handled();
+		}
+		return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+	}
+
 	if (bIsInventoryOpen)
 	{
-		const FKey Key = InKeyEvent.GetKey();
 		if (Key == EKeys::Escape)
 		{
 			if (bIsFishPopupOpen)
@@ -1659,6 +2070,241 @@ FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 		}
 	}
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+void UWBP_MainHUDBase::TogglePauseOverlay()
+{
+	SetPauseOpen(!bIsPauseOpen);
+}
+
+void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
+{
+	if (bOpen && bIsInventoryOpen)
+	{
+		SetInventoryOpen(false);
+	}
+
+	bIsPauseOpen = bOpen;
+	bShowingSettingsPanel = false;
+
+	if (PauseMainVBox)     PauseMainVBox->SetVisibility(ESlateVisibility::Visible);
+	if (PauseSettingsVBox) PauseSettingsVBox->SetVisibility(ESlateVisibility::Collapsed);
+	if (PauseOverlayRoot)  PauseOverlayRoot->SetVisibility(bIsPauseOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	if (CrosshairDot)      CrosshairDot->SetVisibility((bIsPauseOpen || bIsInventoryOpen) ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
+
+	if (bIsPauseOpen)
+	{
+		// Populate live Prisoner Dossier snapshot when opening pause panel
+		if (AGS_IslandState* GS = CachedIslandState.Get())
+		{
+			if (Txt_PausePhaseBadge)
+			{
+				const TCHAR* PhaseStr = (GS->CurrentPhase == EDayPhase::Day)
+					? TEXT("GUNDUZ")
+					: (GS->CurrentPhase == EDayPhase::EveningBridgeCheck ? TEXT("AKSAM GECISI") : TEXT("GECE"));
+				Txt_PausePhaseBadge->SetText(FText::FromString(FString::Printf(TEXT("GUN %d  •  %s"), GS->CurrentDay, PhaseStr)));
+			}
+			if (Txt_PauseStatVault)
+			{
+				Txt_PauseStatVault->SetText(FText::FromString(FString::Printf(TEXT("$%d"), GS->SharedVaultCoins)));
+			}
+		}
+		if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
+		{
+			if (Txt_PauseStatSuspicion)
+			{
+				Txt_PauseStatSuspicion->SetText(FText::FromString(FString::Printf(TEXT("%%%d"), FMath::RoundToInt(Stash->SuspicionLevel))));
+			}
+			if (Txt_PauseStatStash)
+			{
+				int32 LegalCnt = 0, SecretCnt = 0;
+				for (const FInventoryItemData& It : Stash->LegalBasket) LegalCnt += FMath::Max(1, It.Quantity);
+				for (const FInventoryItemData& It : Stash->SecretStash) SecretCnt += FMath::Max(1, It.Quantity);
+				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), LegalCnt, SecretCnt)));
+			}
+		}
+	}
+
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (bIsPauseOpen)
+		{
+			FInputModeGameAndUI Mode;
+			Mode.SetWidgetToFocus(TakeWidget());
+			Mode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			PC->SetInputMode(Mode);
+			PC->SetShowMouseCursor(true);
+		}
+		else if (!bIsInventoryOpen)
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+			PC->SetShowMouseCursor(false);
+		}
+	}
+}
+
+void UWBP_MainHUDBase::HandlePauseResumeClicked()
+{
+	SetPauseOpen(false);
+}
+
+void UWBP_MainHUDBase::HandlePauseShowDossierClicked()
+{
+	HandleSettingsBackClicked();
+}
+
+void UWBP_MainHUDBase::HandlePauseOpenSettingsClicked()
+{
+	bShowingSettingsPanel = true;
+
+	if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		PendingQualityLevel = FMath::Clamp(Settings->GetOverallScalabilityLevel(), 0, 3);
+		const EWindowMode::Type WM = Settings->GetFullscreenMode();
+		PendingWindowModeIdx = (WM == EWindowMode::Fullscreen) ? 0 : (WM == EWindowMode::Windowed ? 2 : 1);
+		const FIntPoint Res = Settings->GetScreenResolution();
+		if (Res.X <= 1366) PendingResolutionIdx = 0;
+		else if (Res.X <= 1680) PendingResolutionIdx = 1;
+		else if (Res.X <= 2048) PendingResolutionIdx = 2;
+		else PendingResolutionIdx = 3;
+		bPendingVSync = Settings->IsVSyncEnabled();
+	}
+
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+		{
+			PendingSensitivity = Prisoner->GetMouseSensitivity();
+		}
+	}
+	if (GConfig)
+	{
+		float SavedVol = 1.0f;
+		if (GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), SavedVol, GGameUserSettingsIni))
+		{
+			PendingMasterVolume = FMath::Clamp(SavedVol, 0.f, 1.f);
+		}
+	}
+
+	if (Slider_SettingsSensitivity) Slider_SettingsSensitivity->SetValue(PendingSensitivity);
+	if (Slider_SettingsVolume)      Slider_SettingsVolume->SetValue(PendingMasterVolume);
+	RefreshSettingsMenuLabels();
+
+	if (PauseMainVBox)     PauseMainVBox->SetVisibility(ESlateVisibility::Collapsed);
+	if (PauseSettingsVBox) PauseSettingsVBox->SetVisibility(ESlateVisibility::Visible);
+}
+
+void UWBP_MainHUDBase::HandlePauseOpenLobbyClicked()
+{
+	SetPauseOpen(false);
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetOwningPlayer()))
+	{
+		PC->OpenMainMenu();
+	}
+}
+
+void UWBP_MainHUDBase::HandlePauseQuitClicked()
+{
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void UWBP_MainHUDBase::RefreshSettingsMenuLabels()
+{
+	static const TCHAR* QualNames[4] = { TEXT("DUSUK"), TEXT("ORTA"), TEXT("YUKSEK"), TEXT("EPIK") };
+	static const TCHAR* WinNames[3]  = { TEXT("TAM EKRAN"), TEXT("CERCEVESIZ"), TEXT("PENCERELI") };
+	static const TCHAR* ResNames[4]  = { TEXT("1280x720"), TEXT("1600x900"), TEXT("1920x1080"), TEXT("2560x1440") };
+
+	if (Txt_SettingsQuality)     Txt_SettingsQuality->SetText(FText::FromString(QualNames[FMath::Clamp(PendingQualityLevel, 0, 3)]));
+	if (Txt_SettingsWindowMode)  Txt_SettingsWindowMode->SetText(FText::FromString(WinNames[FMath::Clamp(PendingWindowModeIdx, 0, 2)]));
+	if (Txt_SettingsResolution)  Txt_SettingsResolution->SetText(FText::FromString(ResNames[FMath::Clamp(PendingResolutionIdx, 0, 3)]));
+	if (Txt_SettingsVSync)       Txt_SettingsVSync->SetText(FText::FromString(bPendingVSync ? TEXT("ACIK") : TEXT("KAPALI")));
+	if (Txt_SettingsSensitivity) Txt_SettingsSensitivity->SetText(FText::FromString(FString::Printf(TEXT("Fare Hassasiyeti: %.2fx"), PendingSensitivity)));
+	if (Txt_SettingsVolume)      Txt_SettingsVolume->SetText(FText::FromString(FString::Printf(TEXT("Ana Ses Seviyesi: %%%d"), FMath::RoundToInt(PendingMasterVolume * 100.f))));
+}
+
+void UWBP_MainHUDBase::HandleSettingsCycleQualityClicked()
+{
+	PendingQualityLevel = (PendingQualityLevel + 1) % 4;
+	RefreshSettingsMenuLabels();
+}
+
+void UWBP_MainHUDBase::HandleSettingsCycleWindowModeClicked()
+{
+	PendingWindowModeIdx = (PendingWindowModeIdx + 1) % 3;
+	RefreshSettingsMenuLabels();
+}
+
+void UWBP_MainHUDBase::HandleSettingsCycleResolutionClicked()
+{
+	PendingResolutionIdx = (PendingResolutionIdx + 1) % 4;
+	RefreshSettingsMenuLabels();
+}
+
+void UWBP_MainHUDBase::HandleSettingsToggleVSyncClicked()
+{
+	bPendingVSync = !bPendingVSync;
+	RefreshSettingsMenuLabels();
+}
+
+void UWBP_MainHUDBase::HandleSettingsSensitivityChanged(float NewValue)
+{
+	PendingSensitivity = FMath::Clamp(NewValue, 0.2f, 2.5f);
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+		{
+			Prisoner->SetMouseSensitivity(PendingSensitivity);
+		}
+	}
+	RefreshSettingsMenuLabels();
+}
+
+void UWBP_MainHUDBase::HandleSettingsVolumeChanged(float NewValue)
+{
+	PendingMasterVolume = FMath::Clamp(NewValue, 0.f, 1.f);
+	if (UWorld* World = GetWorld())
+	{
+		if (FAudioDeviceHandle AudioDev = World->GetAudioDevice())
+		{
+			AudioDev->SetTransientPrimaryVolume(PendingMasterVolume);
+		}
+	}
+	if (GConfig)
+	{
+		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), PendingMasterVolume, GGameUserSettingsIni);
+	}
+	RefreshSettingsMenuLabels();
+}
+
+void UWBP_MainHUDBase::HandleSettingsApplyClicked()
+{
+	static const FIntPoint ResList[4] = { FIntPoint(1280, 720), FIntPoint(1600, 900), FIntPoint(1920, 1080), FIntPoint(2560, 1440) };
+	static const EWindowMode::Type ModeList[3] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
+
+	if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	{
+		Settings->SetOverallScalabilityLevel(FMath::Clamp(PendingQualityLevel, 0, 3));
+		Settings->SetFullscreenMode(ModeList[FMath::Clamp(PendingWindowModeIdx, 0, 2)]);
+		Settings->SetScreenResolution(ResList[FMath::Clamp(PendingResolutionIdx, 0, 3)]);
+		Settings->SetVSyncEnabled(bPendingVSync);
+		Settings->ApplySettings(false);
+		Settings->SaveSettings();
+	}
+	if (GConfig)
+	{
+		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MouseSensitivity"), PendingSensitivity, GGameUserSettingsIni);
+		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), PendingMasterVolume, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	ShowStatusToast(FText::FromString(TEXT("Ayarlar uygulandi ve kaydedildi!")), 2.5f);
+	HandleSettingsBackClicked();
+}
+
+void UWBP_MainHUDBase::HandleSettingsBackClicked()
+{
+	bShowingSettingsPanel = false;
+	if (PauseSettingsVBox) PauseSettingsVBox->SetVisibility(ESlateVisibility::Collapsed);
+	if (PauseMainVBox)     PauseMainVBox->SetVisibility(ESlateVisibility::Visible);
 }
 
 void UWBP_MainHUDBase::ToggleInventoryOverlay()
@@ -2149,8 +2795,21 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Bar_Suspicion)
 				{
 					const float SuspPct = FMath::Clamp(Stash->SuspicionLevel / 100.f, 0.f, 1.f);
+					const bool bShowSusp = SuspPct > 0.01f;
 					Bar_Suspicion->SetPercent(SuspPct);
-					Bar_Suspicion->SetVisibility(SuspPct > 0.01f ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					Bar_Suspicion->SetVisibility(bShowSusp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					if (Txt_SuspicionLabel)
+					{
+						Txt_SuspicionLabel->SetVisibility(bShowSusp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+						if (bShowSusp)
+						{
+							const int32 SuspInt = FMath::RoundToInt(Stash->SuspicionLevel);
+							Txt_SuspicionLabel->SetText(FText::FromString(SuspInt >= 50
+								? FString::Printf(TEXT("YUKSEK SUPHE: %%%d!"), SuspInt)
+								: FString::Printf(TEXT("SUPHE: %%%d"), SuspInt)));
+							Txt_SuspicionLabel->SetColorAndOpacity(FSlateColor(SuspInt >= 50 ? Col_FadedRed : Col_MustardGold));
+						}
+					}
 				}
 
 				if (Bar_Oxygen)

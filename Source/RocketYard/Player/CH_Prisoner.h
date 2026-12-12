@@ -118,6 +118,12 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
 	void ApplyHealthDamage(float Amount);
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Settings")
+	float GetMouseSensitivity() const { return MouseSensitivity; }
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Settings")
+	void SetMouseSensitivity(float NewSensitivity);
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -347,5 +353,8 @@ protected:
 	void HandleSprintStart();
 	void HandleSprintStop();
 	void HandleToggleInventory();
+	void HandleTogglePauseMenu();
+
+	float MouseSensitivity = 1.0f;
 	void ApplyCameraPerspective();
 };

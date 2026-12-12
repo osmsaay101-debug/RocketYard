@@ -61,6 +61,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	void ProvokeByPrisoner(ACH_Prisoner* Offender);
 
+	/** Server: Send guard to inspect a specific location (e.g. sabotaged fuse box or evening bridge gate) */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
+	void DirectToLocation(const FVector& TargetLoc, float HoldSeconds = 6.f);
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
 
@@ -97,6 +101,9 @@ public:
 private:
 	UFUNCTION()
 	void OnRep_IsAlerted();
+
+	FVector DirectedTargetLocation = FVector::ZeroVector;
+	float DirectedTimer = 0.f;
 
 	void RefreshTaserVisuals();
 	void UpdateLocomotionAnimation();

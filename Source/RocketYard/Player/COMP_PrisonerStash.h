@@ -102,6 +102,14 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
 	void Server_GutFishFromSlot(int32 FromSlot);
 
+	/** Stuffs 1 contraband item from SecretStash inside 1 Fish at FishSlot -> creates X-Ray-safe StuffedFish in LegalBasket */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_HideContrabandInFish(int32 FishSlot);
+
+	/** Extracts hidden contraband out of a StuffedFish at FishSlot back into SecretStash */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_ExtractContrabandFromFish(int32 FishSlot);
+
 	static constexpr int32 MaxLegalSlots = 12;
 	static constexpr int32 MaxContrabandSlots = 9;
 

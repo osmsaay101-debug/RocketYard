@@ -190,6 +190,17 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 	RefreshTaserVisuals();
 }
 
+void AAI_GuardPatrol::DirectToLocation(const FVector& TargetLoc, float HoldSeconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	DirectedTargetLocation = TargetLoc;
+	DirectedTimer = FMath::Max(2.f, HoldSeconds);
+	WaypointPauseTimer = 0.f;
+}
+
 void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
 {
 	TaserFlashTimer = 1.15f;
@@ -382,6 +393,30 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 					bMovedThisTick = !SweepHit.bBlockingHit;
 				}
 				SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 9.f));
+			}
+		}
+		else if (DirectedTimer > 0.f)
+		{
+			DirectedTimer = FMath::Max(0.f, DirectedTimer - DeltaSeconds);
+			const FVector CurLoc = GetActorLocation();
+			FVector ToTarget = DirectedTargetLocation - CurLoc;
+			ToTarget.Z = 0.f;
+			if (ToTarget.SizeSquared() > FMath::Square(110.f))
+			{
+				const FVector Dir = ToTarget.GetSafeNormal();
+				if (Controller)
+				{
+					AddMovementInput(Dir, 1.f);
+					bMovedThisTick = true;
+				}
+				else
+				{
+					const FVector Step = Dir * (PatrolMoveSpeed * 1.15f * DeltaSeconds);
+					FHitResult SweepHit;
+					AddActorWorldOffset(Step, true, &SweepHit);
+					bMovedThisTick = !SweepHit.bBlockingHit;
+				}
+				SetActorRotation(FMath::RInterpTo(GetActorRotation(), Dir.Rotation(), DeltaSeconds, 7.f));
 			}
 		}
 		else if (PatrolWaypoints.Num() > 0)

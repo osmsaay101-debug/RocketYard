@@ -3,8 +3,11 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/WorkNodeBase.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
+#include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerState.h"
 
@@ -71,22 +74,76 @@ void APC_PrisonerController::Server_ReportDetectorResult_Implementation(bool bHi
 		return;
 	}
 
+	// Trigger visual beacon + audio feedback on the nearest BridgeDetectorGate
+	if (UWorld* World = GetWorld())
+	{
+		ABridgeDetectorGate* NearestGate = nullptr;
+		float BestGateDistSq = TNumericLimits<float>::Max();
+		for (TActorIterator<ABridgeDetectorGate> It(World); It; ++It)
+		{
+			const float DSq = FVector::DistSquared(Prisoner->GetActorLocation(), It->GetActorLocation());
+			if (DSq < BestGateDistSq)
+			{
+				BestGateDistSq = DSq;
+				NearestGate = *It;
+			}
+		}
+		if (NearestGate)
+		{
+			NearestGate->NotifyScanResult(Prisoner, bHitGreenSpot);
+		}
+	}
+
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	if (bHitGreenSpot)
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Dedektörden fark edilmeden geçtin!")));
+		if (Stash->SuspicionLevel >= 50.f)
+		{
+			Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("Dedektorden gectin! Dikkat: Suphen yuksek (%%%d), gardiyanlar seni izliyor."),
+				FMath::RoundToInt(Stash->SuspicionLevel))));
+		}
+		else
+		{
+			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektorden fark edilmeden gectin!")));
+		}
 	}
 	else
 	{
 		const int32 Confiscated = Stash->ConfiscateContraband();
 		Stash->AddSuspicion(25.f);
+
+		// Alert the nearest patrolling guard within 32m to rush the prisoner with taser!
+		bool bGuardAlerted = false;
+		if (UWorld* World = GetWorld())
+		{
+			AAI_GuardPatrol* NearestGuard = nullptr;
+			float BestGuardDistSq = FMath::Square(3200.f);
+			for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+			{
+				const float DSq = FVector::DistSquared(Prisoner->GetActorLocation(), It->GetActorLocation());
+				if (DSq < BestGuardDistSq)
+				{
+					BestGuardDistSq = DSq;
+					NearestGuard = *It;
+				}
+			}
+			if (NearestGuard)
+			{
+				NearestGuard->ProvokeByPrisoner(Prisoner);
+				bGuardAlerted = true;
+			}
+		}
+
 		if (Confiscated > 0)
 		{
-			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör öttü! Kaçak mallarına el konuldu!")));
+			Client_ShowStatusMessage(FText::FromString(bGuardAlerted
+				? TEXT("DEDEKTOR ALARMI! Kacak mallara el konuldu (+25% Suphe) - Gardiyan geliyor!")
+				: TEXT("DEDEKTOR ALARMI! Kacak mallarina el konuldu (+25% Suphe)!")));
 		}
 		else
 		{
-			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektör uyarısı! Şüphen arttı.")));
+			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektor uyarisi! Suphen artti (+25%).")));
 		}
 	}
 }
