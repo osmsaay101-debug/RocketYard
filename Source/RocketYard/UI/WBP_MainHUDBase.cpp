@@ -88,6 +88,8 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_IconRuby)         Tex_IconRuby         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Ruby.T_Icon_Ruby"));
 	if (!Tex_IconDiamond)      Tex_IconDiamond      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Diamond.T_Icon_Diamond"));
 	if (!Tex_IconCoin)         Tex_IconCoin         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Coin.T_Icon_Coin"));
+	if (!Tex_IconIronOre)      Tex_IconIronOre      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_IronOre.T_Icon_IronOre"));
+	if (!Tex_IconMetalSupport) Tex_IconMetalSupport = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_MetalSupport.T_Icon_MetalSupport"));
 }
 
 TSharedRef<SWidget> UWBP_MainHUDBase::RebuildWidget()
@@ -1227,6 +1229,14 @@ UTexture2D* UWBP_MainHUDBase::ResolveItemIcon(const FInventoryItemData& Item) co
 	if (IdLower.Contains(TEXT("wood")) || IdLower.Contains(TEXT("log")) || NameLower.Contains(TEXT("odun")))
 	{
 		return Tex_IconWood;
+	}
+	if (IdLower.Contains(TEXT("metalsupport")) || NameLower.Contains(TEXT("metal destek")))
+	{
+		return Tex_IconMetalSupport;
+	}
+	if (IdLower.Contains(TEXT("ironore")) || IdLower.Contains(TEXT("iron")) || NameLower.Contains(TEXT("demir")))
+	{
+		return Tex_IconIronOre;
 	}
 	if (IdLower.Contains(TEXT("stone")) || IdLower.Contains(TEXT("rock")) || IdLower.Contains(TEXT("ore")) || NameLower.Contains(TEXT("tas")))
 	{

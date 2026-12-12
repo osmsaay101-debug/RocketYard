@@ -309,4 +309,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconCoin;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconIronOre;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconMetalSupport;
 };

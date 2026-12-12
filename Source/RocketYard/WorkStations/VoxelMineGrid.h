@@ -75,7 +75,9 @@ public:
 	 */
 	static constexpr int32 NumSlices = 6;
 	static constexpr int32 TotalCells = NumSlices * GridXY * GridXY; // 486 cells
-	static constexpr int32 PiecesPerCell = 8; // 4 corner posts + 4 overhead crossbeams (1 Wood each)
+	static constexpr int32 WoodPiecesPerCell = 8;  // 4 corner posts + 4 overhead crossbeams (1 Wood each)
+	static constexpr int32 MetalPiecesPerCell = 4; // 4 diagonal riveted steel braces (1 MetalSupport each)
+	static constexpr int32 PiecesPerCell = WoodPiecesPerCell + MetalPiecesPerCell; // 12 total pieces!
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	TObjectPtr<AMineElevator> LinkedElevator;
@@ -113,6 +115,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> TimberBeamISM;
 
+	/** Installed solid steel diagonal braces (4 per cell, crafted in Stone Furnace). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UInstancedStaticMeshComponent> TimberMetalISM;
+
 	/** Translucent The Forest-style ghost corner posts (interactable with [E]). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostSupportISM;
@@ -120,6 +126,10 @@ protected:
 	/** Translucent The Forest-style ghost overhead beams (interactable with [E]). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostBeamISM;
+
+	/** Translucent The Forest-style ghost steel braces (interactable with [E]). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UInstancedStaticMeshComponent> GhostMetalISM;
 
 	/** Solid outer bedrock enclosure around the 9x9 mine + bottom bedrock floor. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
@@ -141,9 +151,13 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
 	TArray<uint8> CellStates;
 
-	/** Replicated installed timber piece count per cell (0..8). */
+	/** Replicated installed support piece count per cell (0..12: 0..7 Wood, 8..11 MetalSupport). */
 	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
 	TArray<uint8> CellTimberCount;
+
+	/** Replicated 2x2x2 sub-voxel bitmask per cell (0xFF = all 8 soil chunks intact; carving removes only hit chunk!). */
+	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
+	TArray<uint8> CellSubVoxelMask;
 
 	/** Deterministic ore flag per cell (1 = ore-rich block, 0 = normal dirt/stone). */
 	UPROPERTY(Replicated)
@@ -167,10 +181,11 @@ private:
 	void BuildBedrockShell();
 	void SyncElevatorDepthFromShaft();
 	int32 FindClosestUnsupportedCell(const FVector& WorldLoc, float MaxDistCm) const;
-	void ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc);
+	void ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc, int32 HitSubBit = -1);
 
-	/** Maps ISM instance index -> flat CellIdx for instant O(1) Hit.Item lookup! */
+	/** Maps ISM instance index -> flat CellIdx (and sub-voxel bit 0..7 for DirtBlockISM) for O(1) Hit.Item lookup! */
 	TArray<int32> DirtInstanceToCell;
+	TArray<uint8> DirtInstanceToSubBit;
 	TArray<int32> OreInstanceToCell;
 	TArray<int32> GhostInstanceToCell;
 };

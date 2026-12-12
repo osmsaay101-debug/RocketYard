@@ -81,6 +81,17 @@ void AItemPickupActor::RefreshVisuals()
 		Tint = FLinearColor(0.42f, 0.24f, 0.11f, 1.f);
 		Scale = FVector(0.18f, 0.18f, 0.44f);
 	}
+	else if (IdLower.Contains(TEXT("metalsupport")) || IdLower.Contains(TEXT("metal")))
+	{
+		Tint = FLinearColor(0.32f, 0.36f, 0.40f, 1.f);
+		Scale = FVector(0.42f, 0.14f, 0.14f);
+	}
+	else if (IdLower.Contains(TEXT("ironore")) || IdLower.Contains(TEXT("iron")))
+	{
+		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+		Tint = FLinearColor(0.68f, 0.42f, 0.22f, 1.f);
+		Scale = FVector(0.28f, 0.24f, 0.22f);
+	}
 	else if (IdLower.Contains(TEXT("stone")) || IdLower.Contains(TEXT("rock")) || IdLower.Contains(TEXT("ore")))
 	{
 		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
