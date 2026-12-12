@@ -77,6 +77,14 @@ ACH_Prisoner::ACH_Prisoner()
 	EquippedToolMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	EquippedToolMesh->SetCastShadow(false);
 
+	ToolReelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolReelMesh"));
+	ToolReelMesh->SetupAttachment(EquippedToolMesh);
+	ToolReelMesh->SetRelativeLocation(FVector(-15.5f, 0.1f, 44.3f));
+	ToolReelMesh->SetRelativeRotation(FRotator::ZeroRotator);
+	ToolReelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ToolReelMesh->SetCastShadow(false);
+	ToolReelMesh->SetVisibility(false);
+
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
 	FlashlightBeam->SetRelativeLocation(FVector(42.f, 18.f, -12.f));
@@ -96,6 +104,9 @@ ACH_Prisoner::ACH_Prisoner()
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> RodFinder(TEXT("/Game/Art/Tools/SM_Tool_FishingRod.SM_Tool_FishingRod"));
 	if (RodFinder.Succeeded()) { ToolMesh_FishingRod = RodFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ReelFinder(TEXT("/Game/Art/Tools/SM_FishingRod_Reel.SM_FishingRod_Reel"));
+	if (ReelFinder.Succeeded()) { ToolMesh_FishingReel = ReelFinder.Object; }
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FlashFinder(TEXT("/Game/Art/Tools/SM_Tool_Flashlight.SM_Tool_Flashlight"));
 	if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
@@ -1119,6 +1130,10 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 		if (bIsThirdPerson || HeldFloppingFish != nullptr)
 		{
 			EquippedToolMesh->SetVisibility(false);
+			if (ToolReelMesh)
+			{
+				ToolReelMesh->SetVisibility(false);
+			}
 		}
 		else if (FirstPersonCamera)
 		{
@@ -1160,6 +1175,19 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);
 			EquippedToolMesh->SetRelativeRotation(BaseToolRelRot);
+
+			if (ToolReelMesh)
+			{
+				const bool bShowReel = (EquippedToolSlot == 3 && TargetMesh != nullptr && ToolMesh_FishingReel != nullptr);
+				if (bShowReel)
+				{
+					ToolReelMesh->SetStaticMesh(ToolMesh_FishingReel);
+					ToolReelMesh->SetRelativeLocation(FVector(-15.5f, 0.1f, 44.3f));
+					ToolReelMesh->SetRelativeScale3D(FVector::OneVector);
+					ToolReelMesh->SetRelativeRotation(FRotator(0.f, 0.f, ReelSpinAngle));
+				}
+				ToolReelMesh->SetVisibility(bShowReel);
+			}
 		}
 	}
 	if (FlashlightBeam)
@@ -1178,6 +1206,38 @@ void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 	if (!EquippedToolMesh)
 	{
 		return;
+	}
+
+	// 0) Spin the fishing rod reel & crank during cast charge, flight payout, and reeling
+	if (ToolReelMesh && EquippedToolSlot == 3 && ToolReelMesh->IsVisible())
+	{
+		float SpinRateDegPerSec = 0.f;
+		if (bChargingCast)
+		{
+			SpinRateDegPerSec = -160.f;
+		}
+		else if (ActiveFishingBobber)
+		{
+			switch (ActiveFishingBobber->BobberState)
+			{
+			case EFishingBobberState::Flying:
+				SpinRateDegPerSec = -1140.f;
+				break;
+			case EFishingBobberState::Reeling:
+				SpinRateDegPerSec = ActiveFishingBobber->bIsReelHeld
+					? (280.f + ActiveFishingBobber->ReelSpeed * 980.f)
+					: (ActiveFishingBobber->ReelSpeed * 420.f);
+				break;
+			default:
+				break;
+			}
+		}
+
+		if (!FMath::IsNearlyZero(SpinRateDegPerSec))
+		{
+			ReelSpinAngle = FMath::Fmod(ReelSpinAngle + SpinRateDegPerSec * DeltaSeconds, 360.f);
+			ToolReelMesh->SetRelativeRotation(FRotator(0.f, 0.f, ReelSpinAngle));
+		}
 	}
 
 	// 1) Smooth 180-deg flip animation between Axe blade & Pick spike ([R])
@@ -1212,6 +1272,18 @@ void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 	// 2) Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
 	if (ToolSwingTimer <= 0.f)
 	{
+		// Gentle rod pull wobble while reeling a hooked catch in first-person
+		if (EquippedToolSlot == 3 && ActiveFishingBobber && ActiveFishingBobber->BobberState == EFishingBobberState::Reeling)
+		{
+			const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
+			const float Tension = ActiveFishingBobber->ReelSpeed;
+			const float TugFreq = 12.f + Tension * 10.f;
+			FRotator ReelRot = BaseToolRelRot;
+			ReelRot.Pitch += -4.f + Tension * 10.f + FMath::Sin(T * TugFreq) * (1.2f + Tension * 2.8f);
+			ReelRot.Roll += FMath::Cos(T * (TugFreq * 0.7f)) * (1.0f + Tension * 2.0f);
+			EquippedToolMesh->SetRelativeRotation(ReelRot);
+			EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc + FVector(-Tension * 3.5f, 0.f, Tension * 2.0f));
+		}
 		return;
 	}
 	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);

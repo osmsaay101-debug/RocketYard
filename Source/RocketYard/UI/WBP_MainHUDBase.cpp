@@ -78,14 +78,21 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	{
 		Mat_RadialProgress = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/ConceptC/M_UI_RadialProgress.M_UI_RadialProgress"));
 	}
-	if (!Tex_RingFrame)        Tex_RingFrame        = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_HUD_RingFrame.T_HUD_RingFrame"));
-	if (!Tex_RivetedPanel)     Tex_RivetedPanel     = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_RivetedPanel.T_UI_RivetedPanel"));
-	if (!Tex_HazardStamp)      Tex_HazardStamp      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_HazardStamp.T_UI_HazardStamp"));
-	if (!Tex_KeycapE)          Tex_KeycapE          = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_KeycapE.T_UI_KeycapE"));
-	if (!Tex_IconBackpack)     Tex_IconBackpack     = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Backpack.T_Icon_Backpack"));
-	if (!Tex_IconTallow)       Tex_IconTallow       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Tallow.T_Icon_Tallow"));
-	if (!Tex_IconYellowBoot)   Tex_IconYellowBoot   = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_YellowBoot.T_Icon_YellowBoot"));
-	if (!Tex_IconGoldNecklace) Tex_IconGoldNecklace = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_GoldNecklace.T_Icon_GoldNecklace"));
+	if (!Mat_FishTensionDial)
+	{
+		Mat_FishTensionDial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/ConceptC/M_UI_FishTensionDial.M_UI_FishTensionDial"));
+	}
+	if (!Tex_RingFrame)         Tex_RingFrame         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_HUD_RingFrame.T_HUD_RingFrame"));
+	if (!Tex_RivetedPanel)      Tex_RivetedPanel      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_RivetedPanel.T_UI_RivetedPanel"));
+	if (!Tex_HazardStamp)       Tex_HazardStamp       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_HazardStamp.T_UI_HazardStamp"));
+	if (!Tex_KeycapE)           Tex_KeycapE           = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_KeycapE.T_UI_KeycapE"));
+	if (!Tex_IconBackpack)      Tex_IconBackpack      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Backpack.T_Icon_Backpack"));
+	if (!Tex_IconTallow)        Tex_IconTallow        = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Tallow.T_Icon_Tallow"));
+	if (!Tex_IconYellowBoot)    Tex_IconYellowBoot    = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_YellowBoot.T_Icon_YellowBoot"));
+	if (!Tex_IconGoldNecklace)  Tex_IconGoldNecklace  = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_GoldNecklace.T_Icon_GoldNecklace"));
+	if (!Tex_IconFishMeat)      Tex_IconFishMeat      = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_FishMeat.T_Icon_FishMeat"));
+	if (!Tex_UI_FishDialFrame)  Tex_UI_FishDialFrame  = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialFrame.T_UI_FishDialFrame"));
+	if (!Tex_UI_FishDialNeedle) Tex_UI_FishDialNeedle = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialNeedle.T_UI_FishDialNeedle"));
 	if (!Tex_IconHeart)        Tex_IconHeart        = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Heart.T_Icon_Heart"));
 	if (!Tex_IconBolt)         Tex_IconBolt         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Bolt.T_Icon_Bolt"));
 	if (!Tex_SlotNormal)       Tex_SlotNormal       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_SlotNormal.T_UI_SlotNormal"));
@@ -603,54 +610,73 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		CardSlot->SetZOrder(20);
 	}
 
-	// 3D. Concept C Fishing Medium-Speed Tension Gauge (below Crosshair during Reeling)
+	// 3D. Concept C Modern Speedometer Fishing Tension Dial (below Crosshair during Reeling)
 	UVerticalBox* FishVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FishingGaugeVBox"));
-	Txt_FishingGaugeHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishingGaugeHeader"), TEXT("ORTA HIZDA TUT  •  [SOL TIK]"), 12, Col_WarmCream);
+	Txt_FishingGaugeHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishingGaugeHeader"), TEXT("ORTA HIZDA TUT  •  [SOL TIK]"), 13, Col_WarmCream);
 	Txt_FishingGaugeHeader->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(FishVBox, Txt_FishingGaugeHeader, 4.f);
 
-	USizeBox* SpeedTrackBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FishSpeedTrackBox"));
-	SpeedTrackBox->SetWidthOverride(260.f);
-	SpeedTrackBox->SetHeightOverride(18.f);
-	FRocketYardUIBuilder::AddToVBox(FishVBox, SpeedTrackBox, 4.f);
+	USizeBox* DialBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FishDialBox"));
+	DialBox->SetWidthOverride(300.f);
+	DialBox->SetHeightOverride(169.f);
+	FRocketYardUIBuilder::AddToVBox(FishVBox, DialBox, 4.f);
 
-	UOverlay* SpeedOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("FishSpeedOv"));
-	SpeedTrackBox->AddChild(SpeedOv);
+	UOverlay* DialOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("FishDialOv"));
+	DialBox->AddChild(DialOv);
 
-	UHorizontalBox* ZoneRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("FishZoneRow"));
-	if (UOverlaySlot* S = SpeedOv->AddChildToOverlay(ZoneRow))
+	Img_FishDialArc = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_FishDialArc"));
+	if (Mat_FishTensionDial)
+	{
+		FishDialMID = UMaterialInstanceDynamic::Create(Mat_FishTensionDial, this);
+		if (FishDialMID)
+		{
+			FishDialMID->SetScalarParameterValue(TEXT("NeedleVal"), 0.5f);
+			FishDialMID->SetScalarParameterValue(TEXT("DangerPct"), 0.f);
+			FSlateBrush DialBrush;
+			DialBrush.SetResourceObject(FishDialMID);
+			DialBrush.ImageSize = FVector2D(300.f, 169.f);
+			DialBrush.DrawAs = ESlateBrushDrawType::Image;
+			Img_FishDialArc->SetBrush(DialBrush);
+		}
+	}
+	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishDialArc))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
 		S->SetVerticalAlignment(VAlign_Fill);
-		S->SetPadding(FMargin(0.f, 3.f));
 	}
 
-	auto AddSpeedZone = [&](const TCHAR* ZName, float Weight, const FLinearColor& Col)
+	Img_FishDialFrame = MakeTexImage(WidgetTree, TEXT("Img_FishDialFrame"), Tex_UI_FishDialFrame, FVector2D(300.f, 169.f));
+	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishDialFrame))
 	{
-		UBorder* ZB = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), ZName);
-		ZB->SetBrushColor(Col);
-		if (UHorizontalBoxSlot* HS = ZoneRow->AddChildToHorizontalBox(ZB))
-		{
-			FSlateChildSize SZ(ESlateSizeRule::Fill);
-			SZ.Value = Weight;
-			HS->SetSize(SZ);
-		}
-	};
-	AddSpeedZone(TEXT("FishZoneSlow"),  0.32f, FLinearColor(0.75f, 0.18f, 0.15f, 0.90f));
-	AddSpeedZone(TEXT("FishZoneSweet"), 0.36f, FLinearColor(0.20f, 0.80f, 0.34f, 0.95f));
-	AddSpeedZone(TEXT("FishZoneFast"),  0.32f, FLinearColor(0.75f, 0.18f, 0.15f, 0.90f));
-
-	FishingNeedleWidget = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FishingNeedleWidget"));
-	FishingNeedleWidget->SetBrushColor(Col_MustardGold);
-	if (UOverlaySlot* S = SpeedOv->AddChildToOverlay(FishingNeedleWidget))
-	{
-		S->SetHorizontalAlignment(HAlign_Left);
+		S->SetHorizontalAlignment(HAlign_Fill);
 		S->SetVerticalAlignment(VAlign_Fill);
 	}
-	USizeBox* NeedleSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FishingNeedleSizer"));
-	NeedleSizer->SetWidthOverride(7.f);
-	NeedleSizer->SetHeightOverride(18.f);
-	FishingNeedleWidget->AddChild(NeedleSizer);
+
+	Img_FishCatchBadge = MakeTexImage(WidgetTree, TEXT("Img_FishCatchBadge"), Tex_IconFish, FVector2D(34.f, 34.f));
+	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishCatchBadge))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Bottom);
+		S->SetPadding(FMargin(0.f, 0.f, 0.f, 52.f));
+	}
+
+	Img_FishDialNeedle = MakeTexImage(WidgetTree, TEXT("Img_FishDialNeedle"), Tex_UI_FishDialNeedle, FVector2D(36.f, 144.f));
+	Img_FishDialNeedle->SetRenderTransformPivot(FVector2D(0.5f, 0.8515f));
+	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Img_FishDialNeedle))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Bottom);
+		S->SetPadding(FMargin(0.f, 0.f, 0.f, 4.5f));
+	}
+
+	Txt_FishZoneBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishZoneBadge"), TEXT("DENGE"), 11, Col_MustardGold);
+	Txt_FishZoneBadge->SetJustification(ETextJustify::Center);
+	if (UOverlaySlot* S = DialOv->AddChildToOverlay(Txt_FishZoneBadge))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Bottom);
+		S->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f));
+	}
 
 	Bar_FishingProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_FishingProgress"), Col_RocketTeal, 0.f);
 	FRocketYardUIBuilder::AddToVBox(FishVBox, Bar_FishingProgress, 3.f);
@@ -665,7 +691,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	{
 		FishSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
 		FishSlot->SetAlignment(FVector2D(0.5f, 0.f));
-		FishSlot->SetPosition(FVector2D(0.f, 74.f));
+		FishSlot->SetPosition(FVector2D(0.f, 54.f));
 		FishSlot->SetAutoSize(true);
 		FishSlot->SetZOrder(22);
 	}
@@ -871,7 +897,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	// Controls Hint Strip
 	UTextBlock* InvHintTxt = FRocketYardUIBuilder::MakeText(
 		WidgetTree, TEXT("InvHintTxt"),
-		TEXT("Surukle & Birak: Yuvaya Tasi  |  Kenara Birak: Yere Dusur  |  Ctrl + Sol Tik: Adet Sec & Bol"),
+		TEXT("Surukle & Birak: Yuvaya Tasi  |  Kenara Birak: Yere Dusur  |  Ctrl+Sol Tik: Bol  |  Baliga Sol Tik: Icini Cikar"),
 		10, Col_SoftSilver);
 	InvHintTxt->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, InvHintTxt, 4.f);
@@ -1026,6 +1052,52 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	ActionRow->AddChildToHorizontalBox(CancelBtn);
 
 	// =========================================================================
+	// 6B. FISH GUTTING POPUP (LEFT-CLICK ON FISH IN INVENTORY)
+	// =========================================================================
+	FishPopupRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FishPopupRoot"));
+	FishPopupRoot->SetBrushColor(Col_MustardGold);
+	FishPopupRoot->SetPadding(FMargin(3.f));
+	FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* FishPopSlot = Canvas->AddChildToCanvas(FishPopupRoot))
+	{
+		FishPopSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		FishPopSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		FishPopSlot->SetPosition(FVector2D(0.f, 0.f));
+		FishPopSlot->SetAutoSize(true);
+		FishPopSlot->SetZOrder(26);
+	}
+
+	UBorder* FishPopInner = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FishPopupInner"));
+	FishPopInner->SetBrushColor(Col_ScrapCard);
+	FishPopInner->SetPadding(FMargin(20.f, 16.f));
+	FishPopupRoot->AddChild(FishPopInner);
+
+	UVerticalBox* FishPopVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FishPopupVBox"));
+	FishPopInner->AddChild(FishPopVBox);
+
+	Txt_FishPopupTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishPopupTitle"), TEXT("BALIK ISLEME"), 15, Col_WarmCream);
+	Txt_FishPopupTitle->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(FishPopVBox, Txt_FishPopupTitle, 4.f);
+
+	UTextBlock* FishYieldHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishYieldHint"), TEXT("Kazanim: +1 Ic Yagi  &  +1 Balik Eti"), 12, Col_MustardGold);
+	FishYieldHint->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(FishPopVBox, FishYieldHint, 10.f);
+
+	UHorizontalBox* FishBtnRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("FishPopupBtnRow"));
+	FRocketYardUIBuilder::AddToVBox(FishPopVBox, FishBtnRow, 2.f);
+
+	UButton* GutBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishGut"), TEXT("ICINI CIKAR"), Col_RocketTeal);
+	GutBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishGutClicked);
+	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(GutBtn))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+	}
+
+	UButton* FishCancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishCancel"), TEXT("IPTAL"), Col_SteelRim);
+	FishCancelBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishCancelClicked);
+	FishBtnRow->AddChildToHorizontalBox(FishCancelBtn);
+
+	// =========================================================================
 	// 7. FLOATING DRAG / SPLIT-HOLD GHOST ICON
 	// =========================================================================
 	DragGhostRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DragGhostRoot"));
@@ -1074,6 +1146,7 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (LootPopRoot)        LootPopRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (InteractCardRoot)   InteractCardRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (FishingGaugeRoot)   FishingGaugeRoot->SetVisibility(ESlateVisibility::Collapsed);
+	if (FishPopupRoot)      FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
 
 	UWorld* World = GetWorld();
 	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
@@ -1149,6 +1222,9 @@ void UWBP_MainHUDBase::StartDraggingStack(bool bIsContraband, int32 SlotIndex, i
 {
 	bIsDraggingItem = true;
 	bDragIsClickHoldMode = bHoldMode;
+	bHasMovedBeyondClickThreshold = bHoldMode;
+	DragStartScreenPos = ScreenPos;
+	DraggedItemSnapshot = Item;
 	bDragSourceContraband = bIsContraband;
 	DragSourceSlot = SlotIndex;
 	DragQuantity = FMath::Max(1, Quantity);
@@ -1170,9 +1246,12 @@ void UWBP_MainHUDBase::StartDraggingStack(bool bIsContraband, int32 SlotIndex, i
 	}
 	if (DragGhostRoot)
 	{
-		DragGhostRoot->SetVisibility(ESlateVisibility::HitTestInvisible);
+		DragGhostRoot->SetVisibility(bHoldMode ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 	}
-	UpdateDragGhostPosition(ScreenPos);
+	if (bHoldMode)
+	{
+		UpdateDragGhostPosition(ScreenPos);
+	}
 }
 
 void UWBP_MainHUDBase::UpdateDragGhostPosition(const FVector2D& ScreenPos)
@@ -1208,10 +1287,32 @@ void UWBP_MainHUDBase::CompleteDragAtScreenPos(const FVector2D& ScreenPos)
 	UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash();
 	bool bTargetContraband = false;
 	int32 TargetSlot = -1;
+	const bool bHitSlot = FindSlotUnderScreenPos(ScreenPos, bTargetContraband, TargetSlot);
+
+	// Detect quick Left-Click (without drag) on a Fish in LegalBasket -> open Gut Fish menu!
+	const bool bIsQuickClickSameSlot = !bDragIsClickHoldMode && !bHasMovedBeyondClickThreshold
+		&& FVector2D::Distance(ScreenPos, DragStartScreenPos) <= 10.f
+		&& bHitSlot && !bDragSourceContraband && !bTargetContraband && TargetSlot == DragSourceSlot;
+
+	if (bIsQuickClickSameSlot)
+	{
+		const FString IdLow = DraggedItemSnapshot.ItemId.ToString().ToLower();
+		const FString NameLow = DraggedItemSnapshot.DisplayName.ToString().ToLower();
+		const bool bIsWholeFish = (IdLow == TEXT("fish") || NameLow.Contains(TEXT("uskumru")) || NameLow.Contains(TEXT("mercan")))
+			&& !IdLow.Contains(TEXT("fishmeat"));
+		if (bIsWholeFish)
+		{
+			const int32 ClickedSlot = DragSourceSlot;
+			const FInventoryItemData ClickedItem = DraggedItemSnapshot;
+			CancelActiveDrag();
+			OpenFishActionPopup(ClickedSlot, ClickedItem);
+			return;
+		}
+	}
 
 	if (Stash)
 	{
-		if (FindSlotUnderScreenPos(ScreenPos, bTargetContraband, TargetSlot))
+		if (bHitSlot)
 		{
 			if (bTargetContraband == bDragSourceContraband && TargetSlot != DragSourceSlot)
 			{
@@ -1235,12 +1336,62 @@ void UWBP_MainHUDBase::CancelActiveDrag()
 {
 	bIsDraggingItem = false;
 	bDragIsClickHoldMode = false;
+	bHasMovedBeyondClickThreshold = false;
 	DragSourceSlot = -1;
 	DragQuantity = 0;
 	if (DragGhostRoot)
 	{
 		DragGhostRoot->SetVisibility(ESlateVisibility::Collapsed);
 	}
+}
+
+void UWBP_MainHUDBase::OpenFishActionPopup(int32 SlotIndex, const FInventoryItemData& Item)
+{
+	CancelActiveDrag();
+	CloseSplitPopup();
+
+	bIsFishPopupOpen = true;
+	FishActionSlot = SlotIndex;
+	FishActionItemData = Item;
+
+	if (Txt_FishPopupTitle)
+	{
+		const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
+		Txt_FishPopupTitle->SetText(FText::FromString(FString::Printf(TEXT("BALIK ISLEME: %s"), *Label)));
+	}
+	if (FishPopupRoot)
+	{
+		FishPopupRoot->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UWBP_MainHUDBase::CloseFishActionPopup()
+{
+	bIsFishPopupOpen = false;
+	FishActionSlot = -1;
+	if (FishPopupRoot)
+	{
+		FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
+	}
+}
+
+void UWBP_MainHUDBase::HandleFishGutClicked()
+{
+	if (!bIsFishPopupOpen || FishActionSlot < 0)
+	{
+		return;
+	}
+	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
+	{
+		Stash->Server_GutFishFromSlot(FishActionSlot);
+		RefreshInventoryGrid(Stash);
+	}
+	CloseFishActionPopup();
+}
+
+void UWBP_MainHUDBase::HandleFishCancelClicked()
+{
+	CloseFishActionPopup();
 }
 
 void UWBP_MainHUDBase::OpenSplitPopup(bool bIsContraband, int32 SlotIndex, const FInventoryItemData& Item)
@@ -1381,11 +1532,26 @@ FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeome
 			CloseSplitPopup();
 			return FReply::Handled();
 		}
+		if (bIsFishPopupOpen)
+		{
+			CloseFishActionPopup();
+			return FReply::Handled();
+		}
 		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 	}
 
 	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
+		if (bIsFishPopupOpen)
+		{
+			if (FishPopupRoot && FishPopupRoot->GetCachedGeometry().IsUnderLocation(ScreenPos))
+			{
+				return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
+			}
+			CloseFishActionPopup();
+			return FReply::Handled();
+		}
+
 		// If split popup is open, let buttons/slider inside SplitPopupRoot handle clicks normally
 		if (bIsSplitPopupOpen)
 		{
@@ -1433,7 +1599,19 @@ FReply UWBP_MainHUDBase::NativeOnMouseMove(const FGeometry& InGeometry, const FP
 {
 	if (bIsInventoryOpen && bIsDraggingItem)
 	{
-		UpdateDragGhostPosition(InMouseEvent.GetScreenSpacePosition());
+		const FVector2D ScreenPos = InMouseEvent.GetScreenSpacePosition();
+		if (!bHasMovedBeyondClickThreshold && FVector2D::Distance(ScreenPos, DragStartScreenPos) > 8.f)
+		{
+			bHasMovedBeyondClickThreshold = true;
+			if (DragGhostRoot)
+			{
+				DragGhostRoot->SetVisibility(ESlateVisibility::HitTestInvisible);
+			}
+		}
+		if (bHasMovedBeyondClickThreshold)
+		{
+			UpdateDragGhostPosition(ScreenPos);
+		}
 		return FReply::Handled();
 	}
 	return Super::NativeOnMouseMove(InGeometry, InMouseEvent);
@@ -1456,6 +1634,11 @@ FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 		const FKey Key = InKeyEvent.GetKey();
 		if (Key == EKeys::Escape)
 		{
+			if (bIsFishPopupOpen)
+			{
+				CloseFishActionPopup();
+				return FReply::Handled();
+			}
 			if (bIsSplitPopupOpen)
 			{
 				CloseSplitPopup();
@@ -1491,6 +1674,7 @@ void UWBP_MainHUDBase::SetInventoryOpen(bool bOpen)
 	{
 		CancelActiveDrag();
 		CloseSplitPopup();
+		CloseFishActionPopup();
 	}
 
 	if (InventoryOverlayRoot)
@@ -1565,6 +1749,10 @@ UTexture2D* UWBP_MainHUDBase::ResolveItemIcon(const FInventoryItemData& Item) co
 	if (IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")) || NameLower.Contains(TEXT("saman")) || NameLower.Contains(TEXT("bugday")))
 	{
 		return Tex_IconHay;
+	}
+	if (IdLower.Contains(TEXT("fishmeat")) || NameLower.Contains(TEXT("balik eti")))
+	{
+		return Tex_IconFishMeat;
 	}
 	if (IdLower.Contains(TEXT("fish")) || NameLower.Contains(TEXT("balik")))
 	{
@@ -1796,7 +1984,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			InteractCardRoot->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
-		// Concept C Fishing Reel Tension Gauge while pulling a catch
+		// Concept C Modern Speedometer Fishing Tension Dial while pulling a catch
 		if (FishingGaugeRoot)
 		{
 			bool bShowFishing = false;
@@ -1808,30 +1996,63 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					{
 						bShowFishing = true;
 						const float Spd = FMath::Clamp(Bobber->ReelSpeed, 0.f, 1.f);
-						if (FishingNeedleWidget)
+						const float Danger = FMath::Clamp(Bobber->EscapeDanger, 0.f, 1.f);
+
+						if (FishDialMID)
 						{
-							FishingNeedleWidget->SetRenderTranslation(FVector2D(Spd * 253.f, 0.f));
+							FishDialMID->SetScalarParameterValue(TEXT("NeedleVal"), Spd);
+							FishDialMID->SetScalarParameterValue(TEXT("DangerPct"), Danger);
 						}
-						if (Txt_FishingGaugeHeader)
+						if (Img_FishDialNeedle)
+						{
+							Img_FishDialNeedle->SetRenderTransformAngle((Spd - 0.5f) * 168.f);
+						}
+						if (Img_FishCatchBadge)
+						{
+							UTexture2D* CatchTex = Tex_IconFish;
+							if (Bobber->RolledCatchType == ESeaCatchType::YellowBoot && Tex_IconYellowBoot)
+							{
+								CatchTex = Tex_IconYellowBoot;
+							}
+							else if (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace && Tex_IconGoldNecklace)
+							{
+								CatchTex = Tex_IconGoldNecklace;
+							}
+							if (CatchTex)
+							{
+								FSlateBrush CB;
+								CB.SetResourceObject(CatchTex);
+								CB.ImageSize = FVector2D(34.f, 34.f);
+								CB.DrawAs = ESlateBrushDrawType::Image;
+								Img_FishCatchBadge->SetBrush(CB);
+							}
+						}
+						if (Txt_FishingGaugeHeader && Txt_FishZoneBadge)
 						{
 							if (Spd < 0.32f)
 							{
 								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("COK YAVAS! [SOL TIK] BAS!")));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
+								Txt_FishZoneBadge->SetText(FText::FromString(TEXT("YAVAS!")));
+								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 							}
 							else if (Spd > 0.68f)
 							{
 								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("COK HIZLI! [SOL TIK] BIRAK!")));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
+								Txt_FishZoneBadge->SetText(FText::FromString(TEXT("GERGIN!")));
+								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 							}
 							else
 							{
 								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("ORTA HIZ • DENGEYI KORU!")));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen));
+								Txt_FishZoneBadge->SetText(FText::FromString(TEXT("DENGE")));
+								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen));
 							}
 						}
 						if (Bar_FishingProgress) { Bar_FishingProgress->SetPercent(Bobber->ReelProgress); }
-						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(Bobber->EscapeDanger); }
+						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(Danger); }
 					}
 				}
 			}

@@ -98,6 +98,10 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
 	void Server_DropItemFromSlot(bool bIsContraband, int32 FromSlot, int32 QuantityToDrop);
 
+	/** Converts 1 Fish at FromSlot into 1 Tallow (Ic Yagi) + 1 FishMeat (Balik Eti) */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_GutFishFromSlot(int32 FromSlot);
+
 	static constexpr int32 MaxLegalSlots = 12;
 	static constexpr int32 MaxContrabandSlots = 9;
 

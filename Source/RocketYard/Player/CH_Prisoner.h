@@ -141,6 +141,9 @@ protected:
 	TObjectPtr<UStaticMeshComponent> EquippedToolMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
@@ -151,6 +154,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> ToolMesh_FishingRod;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_FishingReel;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
@@ -193,6 +199,7 @@ protected:
 	float FlipTargetYaw = -14.f;
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;
+	float ReelSpinAngle = 0.f;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
 	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 
