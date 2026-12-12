@@ -75,6 +75,7 @@ public:
 	 */
 	static constexpr int32 NumSlices = 6;
 	static constexpr int32 TotalCells = NumSlices * GridXY * GridXY; // 486 cells
+	static constexpr int32 PiecesPerCell = 8; // 4 corner posts + 4 overhead crossbeams (1 Wood each)
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	TObjectPtr<AMineElevator> LinkedElevator;
@@ -89,6 +90,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
 	bool IsGhostSupportComponent(const UPrimitiveComponent* Comp) const;
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
+	FText GetGhostInteractPromptForLocation(const FVector& ViewerWorldLoc) const;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<USceneComponent> RootScene;
@@ -101,13 +105,21 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> OreBlockISM;
 
-	/** Installed solid wooden tunnel support frames (brown shoring beams & posts!). */
+	/** Installed solid wooden corner posts (4 per cell). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> TimberSupportISM;
 
-	/** Translucent ghost support frames inside DugUnsupported cells (interactable with [E]!). */
+	/** Installed solid wooden overhead beams with knee braces (4 per cell). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UInstancedStaticMeshComponent> TimberBeamISM;
+
+	/** Translucent The Forest-style ghost corner posts (interactable with [E]). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostSupportISM;
+
+	/** Translucent The Forest-style ghost overhead beams (interactable with [E]). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UInstancedStaticMeshComponent> GhostBeamISM;
 
 	/** Solid outer bedrock enclosure around the 9x9 mine + bottom bedrock floor. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
@@ -128,6 +140,10 @@ protected:
 	/** Compact replicated state array (486 bytes!). */
 	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
 	TArray<uint8> CellStates;
+
+	/** Replicated installed timber piece count per cell (0..8). */
+	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
+	TArray<uint8> CellTimberCount;
 
 	/** Deterministic ore flag per cell (1 = ore-rich block, 0 = normal dirt/stone). */
 	UPROPERTY(Replicated)
