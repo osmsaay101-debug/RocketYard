@@ -163,13 +163,20 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		B.OutlineSettings.bUseBrushTransparency = false;
 		return B;
 	};
-	const FLinearColor C2_Cyan(0.22f, 0.80f, 0.83f, 1.f);
-	const FLinearColor C2_Amber(0.91f, 0.65f, 0.24f, 1.f);
-	const FLinearColor C2_Crimson(0.84f, 0.24f, 0.26f, 1.f);
-	const FLinearColor C2_SlotFill(0.12f, 0.15f, 0.18f, 0.86f);
-	const FLinearColor C2_SlotRim(0.30f, 0.36f, 0.41f, 0.90f);
-	const FLinearColor C2_SecretSlotFill(0.20f, 0.12f, 0.14f, 0.86f);
-	const FLinearColor C2_SecretSlotRim(0.56f, 0.21f, 0.23f, 0.92f);
+	auto SRGB = [](uint8 R, uint8 G, uint8 B, uint8 A = 255) -> FLinearColor
+	{
+		return FLinearColor::FromSRGBColor(FColor(R, G, B, A));
+	};
+	const FLinearColor C2_Cyan           = SRGB(64, 224, 232, 255);
+	const FLinearColor C2_Amber          = SRGB(242, 172, 58, 255);
+	const FLinearColor C2_Crimson        = SRGB(224, 72, 74, 255);
+	const FLinearColor C2_SlotFill       = SRGB(26, 33, 40, 235);
+	const FLinearColor C2_SlotRim        = SRGB(62, 74, 86, 235);
+	const FLinearColor C2_SlotActiveFill = SRGB(24, 48, 54, 242);
+	const FLinearColor C2_SecretSlotFill = SRGB(44, 26, 30, 235);
+	const FLinearColor C2_SecretSlotRim  = SRGB(124, 52, 56, 235);
+	const FLinearColor C2_TabKeyFill     = SRGB(24, 30, 36, 240);
+	const FLinearColor C2_TabKeyRim      = SRGB(98, 114, 128, 240);
 
 	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUDCanvas"));
 	WidgetTree->RootWidget = Canvas;
@@ -191,7 +198,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	auto WrapInRivetedPanel = [this, &MakeNineBoxImage](const FString& Prefix, UWidget* Content, FMargin ContentPadding, UTexture2D* PanelTex) -> UOverlay*
 	{
 		UOverlay* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("%s_Ov"), *Prefix));
-		UTexture2D* UseTex = Tex_C2_SteelPanel ? Tex_C2_SteelPanel.Get() : (PanelTex ? PanelTex : Tex_RivetedPanel.Get());
+		UTexture2D* UseTex = PanelTex ? PanelTex : (Tex_C2_SteelPanel ? Tex_C2_SteelPanel.Get() : Tex_RivetedPanel.Get());
 		UImage* Bg = MakeNineBoxImage(*FString::Printf(TEXT("%s_Bg"), *Prefix), UseTex, 0.14f);
 		if (UOverlaySlot* S = Ov->AddChildToOverlay(Bg))
 		{
@@ -209,9 +216,10 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 
 	// =========================================================================
 	// 1. BOTTOM-LEFT: CONCEPT 2 SPLIT DUAL-ARC GAUGE + CONNECTED STEEL HOTBAR DOCK
+	//    Built in a Canvas Overlay so the Circular Gauge overlaps cleanly ON TOP of the Dock's left edge!
 	// =========================================================================
-	UHorizontalBox* BottomLeftRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("BottomLeftRow"));
-	if (UCanvasPanelSlot* BLSlot = Canvas->AddChildToCanvas(BottomLeftRow))
+	UOverlay* BottomLeftCluster = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("BottomLeftCluster"));
+	if (UCanvasPanelSlot* BLSlot = Canvas->AddChildToCanvas(BottomLeftCluster))
 	{
 		BLSlot->SetAnchors(FAnchors(0.f, 1.f, 0.f, 1.f));
 		BLSlot->SetAlignment(FVector2D(0.f, 1.f));
@@ -219,13 +227,87 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		BLSlot->SetAutoSize(true);
 	}
 
-	USizeBox* RingSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DualRingSizeBox"));
-	RingSizeBox->SetWidthOverride(148.f);
-	RingSizeBox->SetHeightOverride(148.f);
-	if (UHorizontalBoxSlot* RSlot = BottomLeftRow->AddChildToHorizontalBox(RingSizeBox))
+	// Connected Brushed-Steel Hotbar Dock (added FIRST so Circular Gauge sits cleanly in front of its left edge)
+	UHorizontalBox* DockRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
+
+	// Compact [TAB] Keycap Badge (exact Concept 2 look — clean horizontal keycap, no clutter below)
+	UBorder* TabCap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DockTabCap"));
+	TabCap->SetBrush(MakeC2TileBrush(C2_TabKeyFill, C2_TabKeyRim, 4.f, 1.2f));
+	TabCap->SetPadding(FMargin(10.f, 4.f));
+	if (UHorizontalBoxSlot* S = DockRow->AddChildToHorizontalBox(TabCap))
 	{
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(24.f, 0.f, 10.f, 0.f));
+	}
+	UTextBlock* TabCapTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("TabKeyTxt"), TEXT("TAB"), 12, Col_WarmCream);
+	TabCap->AddChild(TabCapTxt);
+
+	Txt_TabBadgeCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_TabBadgeCount"), TEXT(""), 1, FLinearColor::Transparent);
+	Txt_TabBadgeCount->SetVisibility(ESlateVisibility::Collapsed);
+
+	UTexture2D* ToolIcons[4] = { Tex_IconPickAxe, Tex_IconHoe, Tex_IconFishingRod, Tex_IconFlashlight };
+	const TCHAR* ToolKeys[4] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("4") };
+
+	for (int32 Idx = 0; Idx < 4; ++Idx)
+	{
+		USizeBox* SlotBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("HotbarSlotBox_%d"), Idx + 1));
+		SlotBox->SetWidthOverride(64.f);
+		SlotBox->SetHeightOverride(64.f);
+		if (UHorizontalBoxSlot* HSlot = DockRow->AddChildToHorizontalBox(SlotBox))
+		{
+			HSlot->SetVerticalAlignment(VAlign_Center);
+			HSlot->SetPadding(FMargin(0.f, 0.f, (Idx < 3) ? 7.f : 0.f, 0.f));
+		}
+
+		UBorder* SlotTile = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("HotbarSlotTile_%d"), Idx + 1));
+		SlotTile->SetBrush(MakeC2TileBrush(Idx == 0 ? C2_SlotActiveFill : C2_SlotFill, Idx == 0 ? C2_Cyan : C2_SlotRim, 4.f, Idx == 0 ? 1.8f : 1.f));
+		SlotTile->SetPadding(FMargin(0.f));
+		SlotBox->AddChild(SlotTile);
+		HotbarSlotBorders.Add(SlotTile);
+
+		UOverlay* SlotOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("HotbarSlotOverlay_%d"), Idx + 1));
+		SlotTile->AddChild(SlotOverlay);
+
+		UImage* IconImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotIcon_%d"), Idx + 1), ToolIcons[Idx], FVector2D(42.f, 42.f));
+		if (UOverlaySlot* IconSlot = SlotOverlay->AddChildToOverlay(IconImg))
+		{
+			IconSlot->SetHorizontalAlignment(HAlign_Center);
+			IconSlot->SetVerticalAlignment(VAlign_Center);
+			IconSlot->SetPadding(FMargin(6.f));
+		}
+
+		UTextBlock* KeyNum = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("HotbarKey_%d"), Idx + 1), ToolKeys[Idx], 11, Col_SoftSilver);
+		if (UOverlaySlot* KeySlot = SlotOverlay->AddChildToOverlay(KeyNum))
+		{
+			KeySlot->SetHorizontalAlignment(HAlign_Left);
+			KeySlot->SetVerticalAlignment(VAlign_Top);
+			KeySlot->SetPadding(FMargin(6.f, 2.f, 0.f, 0.f));
+		}
+
+		if (Idx == 0)
+		{
+			// Keep Slot 1 clean inside like Concept 2 (hidden badge, pointer kept valid for mode updates)
+			Txt_Slot1ModeBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Slot1ModeBadge"), TEXT(""), 8, C2_Cyan);
+			Txt_Slot1ModeBadge->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+
+	UOverlay* HotbarDockPanel = WrapInRivetedPanel(TEXT("HotbarDock"), DockRow, FMargin(14.f, 11.f), Tex_C2_SteelPanel);
+	if (UOverlaySlot* DockSlot = BottomLeftCluster->AddChildToOverlay(HotbarDockPanel))
+	{
+		DockSlot->SetHorizontalAlignment(HAlign_Left);
+		DockSlot->SetVerticalAlignment(VAlign_Bottom);
+		DockSlot->SetPadding(FMargin(140.f, 0.f, 0.f, 10.f));
+	}
+
+	// Circular Brushed-Steel Dual-Arc Gauge (172x172, layered cleanly ON TOP of the Dock's left edge)
+	USizeBox* RingSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DualRingSizeBox"));
+	RingSizeBox->SetWidthOverride(172.f);
+	RingSizeBox->SetHeightOverride(172.f);
+	if (UOverlaySlot* RSlot = BottomLeftCluster->AddChildToOverlay(RingSizeBox))
+	{
+		RSlot->SetHorizontalAlignment(HAlign_Left);
 		RSlot->SetVerticalAlignment(VAlign_Bottom);
-		RSlot->SetPadding(FMargin(0.f, 0.f, -14.f, 0.f));
 	}
 
 	UOverlay* RingOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("DualRingOverlay"));
@@ -241,7 +323,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 			DualRingMID->SetScalarParameterValue(TEXT("StaminaPct"), 1.0f);
 			FSlateBrush RingBrush;
 			RingBrush.SetResourceObject(DualRingMID);
-			RingBrush.ImageSize = FVector2D(148.f, 148.f);
+			RingBrush.ImageSize = FVector2D(172.f, 172.f);
 			RingBrush.DrawAs = ESlateBrushDrawType::Image;
 			Img_DualRingFill->SetBrush(RingBrush);
 		}
@@ -253,22 +335,24 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	}
 
 	// Left Cyan Heart & Right Amber Bolt on outer ring bezel (matching Concept 2)
-	UImage* Img_HeartIcon = MakeTexImage(WidgetTree, TEXT("Img_HeartIcon"), Tex_IconHeart, FVector2D(14.f, 14.f));
+	UImage* Img_HeartIcon = MakeTexImage(WidgetTree, TEXT("Img_HeartIcon"), Tex_IconHeart, FVector2D(13.f, 13.f));
+	Img_HeartIcon->SetColorAndOpacity(C2_Cyan);
 	if (UOverlaySlot* HeartSlot = RingOverlay->AddChildToOverlay(Img_HeartIcon))
 	{
 		HeartSlot->SetHorizontalAlignment(HAlign_Left);
 		HeartSlot->SetVerticalAlignment(VAlign_Center);
-		HeartSlot->SetPadding(FMargin(5.f, 0.f, 0.f, 0.f));
+		HeartSlot->SetPadding(FMargin(6.f, 0.f, 0.f, 0.f));
 	}
-	UImage* Img_BoltIcon = MakeTexImage(WidgetTree, TEXT("Img_BoltIcon"), Tex_IconBolt, FVector2D(14.f, 14.f));
+	UImage* Img_BoltIcon = MakeTexImage(WidgetTree, TEXT("Img_BoltIcon"), Tex_IconBolt, FVector2D(13.f, 13.f));
+	Img_BoltIcon->SetColorAndOpacity(C2_Amber);
 	if (UOverlaySlot* BoltSlot = RingOverlay->AddChildToOverlay(Img_BoltIcon))
 	{
 		BoltSlot->SetHorizontalAlignment(HAlign_Right);
 		BoltSlot->SetVerticalAlignment(VAlign_Center);
-		BoltSlot->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
+		BoltSlot->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
 	}
 
-	// Center Dark Circle Live Readouts: HEALTH (100%) / divider / STAMINA (100%)
+	// Center Obsidian Circle Live Readouts: CAN (100%) / divider / STAMINA (100%)
 	UVerticalBox* RingCenterVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("RingCenterVBox"));
 	if (UOverlaySlot* CenterSlot = RingOverlay->AddChildToOverlay(RingCenterVBox))
 	{
@@ -276,102 +360,22 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		CenterSlot->SetVerticalAlignment(VAlign_Center);
 	}
 
-	Txt_RingHealthPct = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RingHealthPct"), TEXT("CAN\n(100%)"), 10, C2_Cyan);
+	Txt_RingHealthPct = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RingHealthPct"), TEXT("CAN\n(100%)"), 12, C2_Cyan);
 	Txt_RingHealthPct->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(RingCenterVBox, Txt_RingHealthPct, 2.f);
+	FRocketYardUIBuilder::AddToVBox(RingCenterVBox, Txt_RingHealthPct, 3.f);
 
 	UBorder* RingMidDiv = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("RingMidDiv"));
-	RingMidDiv->SetBrushColor(FLinearColor(0.32f, 0.38f, 0.44f, 0.70f));
-	RingMidDiv->SetPadding(FMargin(24.f, 0.5f));
-	FRocketYardUIBuilder::AddToVBox(RingCenterVBox, RingMidDiv, 2.f, HAlign_Center);
+	RingMidDiv->SetBrushColor(SRGB(68, 82, 94, 180));
+	RingMidDiv->SetPadding(FMargin(30.f, 0.5f));
+	FRocketYardUIBuilder::AddToVBox(RingCenterVBox, RingMidDiv, 3.f, HAlign_Center);
 
-	Txt_RingStaminaPct = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RingStaminaPct"), TEXT("STAMINA\n(100%)"), 10, C2_Amber);
+	Txt_RingStaminaPct = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RingStaminaPct"), TEXT("STAMINA\n(100%)"), 12, C2_Amber);
 	Txt_RingStaminaPct->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(RingCenterVBox, Txt_RingStaminaPct, 1.f);
 
 	Txt_RingCenterAlert = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RingCenterAlert"), TEXT(""), 9, C2_Crimson);
 	Txt_RingCenterAlert->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(RingCenterVBox, Txt_RingCenterAlert, 0.f);
-
-	// Connected Brushed-Steel Hotbar Dock: [TAB] + 4 Clean Square Tool Slots (1-4)
-	UHorizontalBox* DockRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
-
-	// Compact [TAB] Keycap Badge (exact Concept 2 look)
-	UVerticalBox* TabCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("DockTabCol"));
-	if (UHorizontalBoxSlot* S = DockRow->AddChildToHorizontalBox(TabCol))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(10.f, 0.f, 8.f, 0.f));
-	}
-	UBorder* TabCap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DockTabCap"));
-	TabCap->SetBrush(MakeC2TileBrush(FLinearColor(0.14f, 0.17f, 0.21f, 0.92f), FLinearColor(0.44f, 0.52f, 0.58f, 0.95f), 4.f, 1.2f));
-	TabCap->SetPadding(FMargin(8.f, 4.f));
-	FRocketYardUIBuilder::AddToVBox(TabCol, TabCap, 2.f, HAlign_Center);
-	UTextBlock* TabCapTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("TabKeyTxt"), TEXT("TAB"), 11, Col_WarmCream);
-	TabCap->AddChild(TabCapTxt);
-
-	Txt_TabBadgeCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_TabBadgeCount"), TEXT("0"), 10, C2_Cyan);
-	Txt_TabBadgeCount->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(TabCol, Txt_TabBadgeCount, 0.f, HAlign_Center);
-
-	UTexture2D* ToolIcons[4] = { Tex_IconPickAxe, Tex_IconHoe, Tex_IconFishingRod, Tex_IconFlashlight };
-	const TCHAR* ToolKeys[4] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("4") };
-
-	for (int32 Idx = 0; Idx < 4; ++Idx)
-	{
-		USizeBox* SlotBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("HotbarSlotBox_%d"), Idx + 1));
-		SlotBox->SetWidthOverride(58.f);
-		SlotBox->SetHeightOverride(58.f);
-		if (UHorizontalBoxSlot* HSlot = DockRow->AddChildToHorizontalBox(SlotBox))
-		{
-			HSlot->SetVerticalAlignment(VAlign_Center);
-			HSlot->SetPadding(FMargin(0.f, 0.f, (Idx < 3) ? 6.f : 0.f, 0.f));
-		}
-
-		UBorder* SlotTile = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("HotbarSlotTile_%d"), Idx + 1));
-		SlotTile->SetBrush(MakeC2TileBrush(C2_SlotFill, C2_SlotRim, 4.f, 1.f));
-		SlotTile->SetPadding(FMargin(0.f));
-		SlotBox->AddChild(SlotTile);
-		HotbarSlotBorders.Add(SlotTile);
-
-		UOverlay* SlotOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("HotbarSlotOverlay_%d"), Idx + 1));
-		SlotTile->AddChild(SlotOverlay);
-
-		UImage* IconImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotIcon_%d"), Idx + 1), ToolIcons[Idx], FVector2D(38.f, 38.f));
-		if (UOverlaySlot* IconSlot = SlotOverlay->AddChildToOverlay(IconImg))
-		{
-			IconSlot->SetHorizontalAlignment(HAlign_Center);
-			IconSlot->SetVerticalAlignment(VAlign_Center);
-			IconSlot->SetPadding(FMargin(6.f, 8.f, 6.f, 6.f));
-		}
-
-		UTextBlock* KeyNum = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("HotbarKey_%d"), Idx + 1), ToolKeys[Idx], 10, Col_SoftSilver);
-		if (UOverlaySlot* KeySlot = SlotOverlay->AddChildToOverlay(KeyNum))
-		{
-			KeySlot->SetHorizontalAlignment(HAlign_Left);
-			KeySlot->SetVerticalAlignment(VAlign_Top);
-			KeySlot->SetPadding(FMargin(5.f, 2.f, 0.f, 0.f));
-		}
-
-		if (Idx == 0)
-		{
-			Txt_Slot1ModeBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Slot1ModeBadge"), TEXT("[R] BALTA"), 8, C2_Cyan);
-			Txt_Slot1ModeBadge->SetJustification(ETextJustify::Center);
-			if (UOverlaySlot* ModeSlot = SlotOverlay->AddChildToOverlay(Txt_Slot1ModeBadge))
-			{
-				ModeSlot->SetHorizontalAlignment(HAlign_Center);
-				ModeSlot->SetVerticalAlignment(VAlign_Bottom);
-				ModeSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 2.f));
-			}
-		}
-	}
-
-	UOverlay* HotbarDockPanel = WrapInRivetedPanel(TEXT("HotbarDock"), DockRow, FMargin(14.f, 9.f), Tex_C2_SteelPanel);
-	if (UHorizontalBoxSlot* DockSlot = BottomLeftRow->AddChildToHorizontalBox(HotbarDockPanel))
-	{
-		DockSlot->SetVerticalAlignment(VAlign_Bottom);
-		DockSlot->SetPadding(FMargin(0.f, 0.f, 0.f, 10.f));
-	}
 
 	// Rising Loot Pop-up above Hotbar
 	UHorizontalBox* LootContent = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("LootPopContent"));
@@ -412,22 +416,22 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 
 	UHorizontalBox* UnifiedTopRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UnifiedTopRow"));
 
-	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GUN 1"), 14, Col_WarmCream);
+	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GUN 1"), 17, Col_WarmCream);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_DayNumber))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UTextBlock* PipeSep1 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe1"), TEXT("  |  "), 14, Col_SoftSilver);
+	UTextBlock* PipeSep1 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe1"), TEXT("  |  "), 17, Col_SoftSilver);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(PipeSep1))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	Txt_PhaseTimer = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseTimer"), TEXT("12:00"), 14, C2_Cyan);
+	Txt_PhaseTimer = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseTimer"), TEXT("12:00"), 17, Col_WarmCream);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_PhaseTimer))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UTextBlock* PipeSep2 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe2"), TEXT("   |   "), 14, Col_SoftSilver);
+	UTextBlock* PipeSep2 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe2"), TEXT("   |   "), 17, Col_SoftSilver);
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(PipeSep2))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -437,25 +441,25 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 
 	auto AddQuotaIconCell = [&](const FString& Tag, UTexture2D* IconTex, TObjectPtr<UTextBlock>& OutTxt, float RightPad)
 	{
-		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("QuotaIcon_%s"), *Tag), IconTex, FVector2D(20.f, 20.f));
+		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("QuotaIcon_%s"), *Tag), IconTex, FVector2D(26.f, 26.f));
 		if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Ic))
 		{
 			S->SetVerticalAlignment(VAlign_Center);
-			S->SetPadding(FMargin(0.f, 0.f, 5.f, 0.f));
+			S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
 		}
-		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("QuotaVal_%s"), *Tag), TEXT("0/0"), 14, Col_WarmCream);
+		OutTxt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("QuotaVal_%s"), *Tag), TEXT("0/0"), 16, Col_WarmCream);
 		if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(OutTxt))
 		{
 			S->SetVerticalAlignment(VAlign_Center);
 			S->SetPadding(FMargin(0.f, 0.f, RightPad, 0.f));
 		}
 	};
-	AddQuotaIconCell(TEXT("Wood"),  Tex_IconWood,  Txt_QuotaWood,  14.f);
-	AddQuotaIconCell(TEXT("Stone"), Tex_IconStone, Txt_QuotaStone, 14.f);
-	AddQuotaIconCell(TEXT("Hay"),   Tex_IconHay,   Txt_QuotaHay,   14.f);
-	AddQuotaIconCell(TEXT("Fish"),  Tex_IconFish,  Txt_QuotaFish,   2.f);
+	AddQuotaIconCell(TEXT("Wood"),  Tex_IconWood,  Txt_QuotaWood,  18.f);
+	AddQuotaIconCell(TEXT("Stone"), Tex_IconStone, Txt_QuotaStone, 18.f);
+	AddQuotaIconCell(TEXT("Hay"),   Tex_IconHay,   Txt_QuotaHay,   18.f);
+	AddQuotaIconCell(TEXT("Fish"),  Tex_IconFish,  Txt_QuotaFish,   4.f);
 
-	UOverlay* UnifiedTopPill = WrapInRivetedPanel(TEXT("UnifiedTopPill"), UnifiedTopRow, FMargin(16.f, 9.f), Tex_C2_SteelPanel);
+	UOverlay* UnifiedTopPill = WrapInRivetedPanel(TEXT("UnifiedTopPill"), UnifiedTopRow, FMargin(22.f, 11.f), Tex_C2_SteelPanel);
 	FRocketYardUIBuilder::AddToVBox(TopRightStack, UnifiedTopPill, 4.f);
 
 	Txt_SuspicionLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SuspicionLabel"), TEXT("SUPHE: %0"), 11, Col_FadedRed);
@@ -760,7 +764,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	AddCyanLine(TEXT("InvHdrLineL"));
 
 	UBorder* InvTabBadge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InvTabBadge"));
-	InvTabBadge->SetBrush(MakeC2TileBrush(FLinearColor(0.14f, 0.17f, 0.21f, 0.92f), FLinearColor(0.45f, 0.53f, 0.60f, 0.95f), 4.f, 1.2f));
+	InvTabBadge->SetBrush(MakeC2TileBrush(C2_TabKeyFill, C2_TabKeyRim, 4.f, 1.2f));
 	InvTabBadge->SetPadding(FMargin(8.f, 2.f));
 	if (UHorizontalBoxSlot* S = InvTitleRow->AddChildToHorizontalBox(InvTabBadge))
 	{
@@ -2805,14 +2809,14 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						FSlateBrush B;
 						B.DrawAs = ESlateBrushDrawType::RoundedBox;
 						B.TintColor = FSlateColor(bActive
-							? FLinearColor(0.14f, 0.24f, 0.27f, 0.94f)
-							: FLinearColor(0.12f, 0.15f, 0.18f, 0.86f));
+							? FLinearColor::FromSRGBColor(FColor(24, 48, 54, 242))
+							: FLinearColor::FromSRGBColor(FColor(26, 33, 40, 235)));
 						B.OutlineSettings.CornerRadii = FVector4(4.f, 4.f, 4.f, 4.f);
 						B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-						B.OutlineSettings.Width = bActive ? 2.0f : 1.0f;
+						B.OutlineSettings.Width = bActive ? 1.8f : 1.0f;
 						B.OutlineSettings.Color = FSlateColor(bActive
-							? FLinearColor(0.22f, 0.80f, 0.83f, 1.f)
-							: FLinearColor(0.30f, 0.36f, 0.41f, 0.90f));
+							? FLinearColor::FromSRGBColor(FColor(64, 224, 232, 255))
+							: FLinearColor::FromSRGBColor(FColor(62, 74, 86, 235)));
 						B.OutlineSettings.bUseBrushTransparency = false;
 						Tile->SetBrush(B);
 					}
@@ -2820,8 +2824,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 				if (Txt_Slot1ModeBadge)
 				{
-					Txt_Slot1ModeBadge->SetText(FText::FromString(bAxeMode ? TEXT("BALTA [R]") : TEXT("KAZMA [R]")));
-					Txt_Slot1ModeBadge->SetVisibility(ToolSlot == 1 ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					Txt_Slot1ModeBadge->SetVisibility(ESlateVisibility::Collapsed);
 				}
 			}
 

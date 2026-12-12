@@ -54,51 +54,59 @@ float2 p = UV - float2(0.5, 0.5);
 float r = length(p);
 // UI UV: +Y is down, -Y is up. Angle from bottom (6 o'clock, +Y):
 // Left half has p.x < 0, Right half has p.x >= 0.
-// Compute angle from bottom (0 deg at 6 o'clock, 180 deg at 12 o'clock)
 float angFromBottom = degrees(atan2(abs(p.x), p.y)); // 0 at bottom, 90 at sides, 180 at top
 
-// Arc spans from 34 deg (bottom gap for icons) up to 174 deg (top 12-o'clock gap)
-float spanLo = 34.0;
+// Arc spans from 36 deg (bottom gap) up to 174 deg (top 12-o'clock gap)
+float spanLo = 36.0;
 float spanHi = 174.0;
 float t = saturate((angFromBottom - spanLo) / (spanHi - spanLo));
-float arcAngMask = smoothstep(spanLo - 1.5, spanLo + 1.5, angFromBottom) * (1.0 - smoothstep(spanHi - 1.5, spanHi + 1.5, angFromBottom));
+float arcAngMask = smoothstep(spanLo - 1.2, spanLo + 1.2, angFromBottom) * (1.0 - smoothstep(spanHi - 1.2, spanHi + 1.2, angFromBottom));
 
-// Radial zones
-float outerDisc  = 1.0 - smoothstep(0.486, 0.496, r);
-float steelRim   = smoothstep(0.432, 0.440, r) * outerDisc;
-float outerEdge  = smoothstep(0.478, 0.488, r) * outerDisc;
-float arcRing    = smoothstep(0.352, 0.362, r) * (1.0 - smoothstep(0.422, 0.432, r)) * arcAngMask;
-float innerRim   = smoothstep(0.340, 0.348, r) * (1.0 - smoothstep(0.354, 0.360, r));
-float centerDisc = 1.0 - smoothstep(0.340, 0.348, r);
+// Radial zones matching Concept 2 proportions:
+// Thick dark gunmetal outer housing + recessed track + sleek glowing arc + thin metallic inner ring + deep obsidian center disc
+float outerDisc    = 1.0 - smoothstep(0.490, 0.498, r);
+float outerRimDark = smoothstep(0.480, 0.490, r) * outerDisc;
+float outerHiBevel = smoothstep(0.466, 0.476, r) * (1.0 - smoothstep(0.478, 0.486, r));
+float steelHousing = smoothstep(0.422, 0.432, r) * outerDisc;
+float trackZone    = smoothstep(0.354, 0.362, r) * (1.0 - smoothstep(0.424, 0.432, r));
+float arcCore      = smoothstep(0.372, 0.380, r) * (1.0 - smoothstep(0.408, 0.416, r)) * arcAngMask;
+float arcGlow      = exp(-pow((r - 0.394) / 0.032, 2.0)) * arcAngMask;
+float innerRim     = smoothstep(0.344, 0.352, r) * (1.0 - smoothstep(0.356, 0.364, r));
+float centerDisc   = 1.0 - smoothstep(0.344, 0.352, r);
 
-// Metallic shading on outer bezel
-float sheen = 0.80 + 0.25 * saturate(0.5 - p.y * 1.4);
-float3 steelCol = float3(0.28, 0.33, 0.38) * sheen;
-float3 darkEdge = float3(0.07, 0.09, 0.11);
-float3 trackCol = float3(0.11, 0.14, 0.17);
-float3 centerCol = float3(0.10, 0.13, 0.16);
+// Metallic brushed sheen (top-left light source) in sRGB space
+float sheen = 0.78 + 0.30 * saturate(0.55 - p.y * 1.15 - p.x * 0.45);
+float3 srgbSteel   = float3(0.16, 0.195, 0.23) * sheen;
+float3 srgbBevelHi = float3(0.36, 0.42, 0.48) * saturate(0.65 - p.y * 1.4);
+float3 srgbDarkRim = float3(0.05, 0.065, 0.08);
+float3 srgbTrack   = float3(0.065, 0.085, 0.105);
+float3 srgbCenter  = float3(0.070, 0.092, 0.115) * (0.90 + 0.16 * saturate(0.4 - p.y));
+float3 srgbInRim   = float3(0.24, 0.29, 0.34);
 
-// Left = Health (Cyan-Teal), Right = Stamina (Warm Amber)
+// Left = Health (Vibrant Cyan-Teal), Right = Stamina (Rich Warm Amber)
 float isLeft = step(p.x, 0.0);
-float hpOn = step(t, HealthPct);
-float stOn = step(t, StaminaPct);
+float hpOn = 1.0 - smoothstep(HealthPct - 0.012, HealthPct + 0.004, t);
+float stOn = 1.0 - smoothstep(StaminaPct - 0.012, StaminaPct + 0.004, t);
 
-float3 cyanCol  = lerp(float3(0.18, 0.72, 0.78), float3(0.36, 0.92, 0.96), t);
-float3 amberCol = lerp(float3(0.84, 0.54, 0.16), float3(0.98, 0.76, 0.30), t);
+float3 srgbCyan  = lerp(float3(0.14, 0.78, 0.82), float3(0.34, 0.95, 0.98), t);
+float3 srgbAmber = lerp(float3(0.86, 0.52, 0.12), float3(0.98, 0.74, 0.24), t);
 
-float3 leftArcCol  = lerp(trackCol, cyanCol, hpOn);
-float3 rightArcCol = lerp(trackCol, amberCol, stOn);
-float3 arcCol = lerp(rightArcCol, leftArcCol, isLeft);
+float activeMask = lerp(stOn, hpOn, isLeft);
+float3 activeSrgb = lerp(srgbAmber, srgbCyan, isLeft);
 
-// Combine layers cleanly
-float3 rgb = lerp(trackCol, steelCol, steelRim);
-rgb = lerp(rgb, darkEdge, outerEdge);
-rgb = lerp(rgb, centerCol, centerDisc);
-rgb = lerp(rgb, float3(0.34, 0.40, 0.46), innerRim);
-rgb = lerp(rgb, arcCol, arcRing);
+// Combine in sRGB then convert accurately to Linear (pow 2.2) so UE5 UI renders exact Concept 2 dark gunmetal!
+float3 srgb = lerp(srgbTrack, srgbSteel, steelHousing);
+srgb = lerp(srgb, srgbBevelHi, outerHiBevel * 0.65);
+srgb = lerp(srgb, srgbDarkRim, outerRimDark);
+srgb = lerp(srgb, srgbCenter, centerDisc);
+srgb = lerp(srgb, srgbInRim, innerRim);
+// Soft neon glow inside track + crisp core arc
+srgb += activeSrgb * (arcGlow * activeMask * 0.28 * trackZone);
+srgb = lerp(srgb, activeSrgb, arcCore * activeMask);
 
-float alpha = outerDisc * lerp(0.92, 0.98, steelRim);
-return float4(rgb, alpha);
+float3 linearRgb = pow(saturate(srgb), 2.2);
+float alpha = outerDisc * lerp(0.95, 0.99, steelHousing);
+return float4(linearRgb, alpha);
 """
     cust = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -320, 0)
     cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
@@ -143,7 +151,7 @@ def run():
         t.save = False
         tasks.append(t)
 
-    if os.path.exists(FONT_TTF):
+    if os.path.exists(FONT_TTF) and not unreal.EditorAssetLibrary.does_asset_exist(f"{UE_FONTS}/FF_RocketYard_Clean"):
         ft = unreal.AssetImportTask()
         ft.filename = FONT_TTF
         ft.destination_path = UE_FONTS
