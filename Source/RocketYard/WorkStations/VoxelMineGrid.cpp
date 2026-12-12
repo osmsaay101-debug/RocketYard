@@ -5,6 +5,8 @@
 #include "Player/ItemPickupActor.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "ProceduralMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
@@ -42,6 +44,11 @@ AVoxelMineGrid::AVoxelMineGrid()
 
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SoilMat(TEXT("/Game/Art/MineElevator/M_MineSoil_PBR.M_MineSoil_PBR"));
 	if (SoilMat.Succeeded()) { SoilMaterial = SoilMat.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BarrierMat(TEXT("/Game/Art/MineElevator/M_Shaft_NoEntryBarrier.M_Shaft_NoEntryBarrier"));
+	if (BarrierMat.Succeeded()) { BarrierMaterial = BarrierMat.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> HitSfx(TEXT("/Game/Audio/Environment/SFX_Mine_PickHit.SFX_Mine_PickHit"));
 	if (HitSfx.Succeeded()) { PickHitSound = HitSfx.Object; }
@@ -105,6 +112,39 @@ AVoxelMineGrid::AVoxelMineGrid()
 	BedrockWallISM->SetupAttachment(RootScene);
 	BedrockWallISM->SetCollisionProfileName(TEXT("BlockAll"));
 	if (DirtMesh.Succeeded()) { BedrockWallISM->SetStaticMesh(DirtMesh.Object); }
+
+	auto CreateBarrierMesh = [this](const TCHAR* Name, float LocZ) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* M = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		M->SetupAttachment(RootScene);
+		M->SetRelativeLocation(FVector(0.f, 0.f, LocZ));
+		M->SetRelativeScale3D(FVector(2.56f, 2.56f, 0.08f));
+		M->SetCollisionProfileName(TEXT("BlockAll"));
+		M->SetCastShadow(false);
+		if (CubeMesh.Succeeded()) { M->SetStaticMesh(CubeMesh.Object); }
+		if (BarrierMaterial) { M->SetMaterial(0, BarrierMaterial); }
+		return M;
+	};
+
+	auto CreateBarrierText = [this](const TCHAR* Name, float LocZ, const TCHAR* InitialTxt) -> UTextRenderComponent*
+	{
+		UTextRenderComponent* T = CreateDefaultSubobject<UTextRenderComponent>(Name);
+		T->SetupAttachment(RootScene);
+		T->SetRelativeLocation(FVector(0.f, 0.f, LocZ));
+		T->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
+		T->SetHorizontalAlignment(EHTA_Center);
+		T->SetVerticalAlignment(EVRTA_TextCenter);
+		T->SetWorldSize(34.f);
+		T->SetTextRenderColor(FColor(255, 225, 220));
+		T->SetText(FText::FromString(InitialTxt));
+		return T;
+	};
+
+	// Floor of -1. Kat (top of 3rd shaft cell Slice 2) and Floor of -2. Kat (top of Slice 4)
+	ShaftBarrierLayer1Mesh = CreateBarrierMesh(TEXT("ShaftBarrierLayer1Mesh"), -518.f);
+	ShaftBarrierLayer1Text = CreateBarrierText(TEXT("ShaftBarrierLayer1Text"), -512.f, TEXT("GIRILMEZ\n-1. KAT: 0 / 81"));
+	ShaftBarrierLayer2Mesh = CreateBarrierMesh(TEXT("ShaftBarrierLayer2Mesh"), -1038.f);
+	ShaftBarrierLayer2Text = CreateBarrierText(TEXT("ShaftBarrierLayer2Text"), -1032.f, TEXT("GIRILMEZ\n-2. KAT: 0 / 81"));
 }
 
 void AVoxelMineGrid::BeginPlay()
@@ -136,6 +176,7 @@ void AVoxelMineGrid::BeginPlay()
 	BuildBedrockShell();
 	RebuildAllSoilChunks();
 	RebuildVisualInstances();
+	RefreshShaftBarriers();
 	SyncElevatorDepthFromShaft();
 }
 
@@ -618,8 +659,15 @@ void AVoxelMineGrid::ApplyCarveSphereLocal(const FVector& LocalCenter, float Rad
 	const int32 IZMin = FMath::Clamp(FMath::FloorToInt((-LocalCenter.Z - RadiusCm) / Step),             1, DensNZ - 2);
 	const int32 IZMax = FMath::Clamp(FMath::CeilToInt((-LocalCenter.Z + RadiusCm) / Step),              1, DensNZ - 2);
 
+	const bool bLockSlice2Plus = !bRefill && !IsLayerCompleted(1);
+	const bool bLockSlice4Plus = !bRefill && !IsLayerCompleted(2);
+
 	for (int32 iz = IZMin; iz <= IZMax; ++iz)
 	{
+		if ((bLockSlice2Plus && iz >= 2 * SubPerBlock) || (bLockSlice4Plus && iz >= 4 * SubPerBlock))
+		{
+			continue;
+		}
 		for (int32 iy = IYMin; iy <= IYMax; ++iy)
 		{
 			for (int32 ix = IXMin; ix <= IXMax; ++ix)
@@ -775,7 +823,63 @@ void AVoxelMineGrid::BuildBedrockShell()
 void AVoxelMineGrid::OnRep_CellStates()
 {
 	RebuildVisualInstances();
+	RefreshShaftBarriers();
 	RebuildAllSoilChunks();
+}
+
+int32 AVoxelMineGrid::CountCompletedCellsInLayer(int32 LayerNum) const
+{
+	const int32 TargetSlice = (LayerNum == 1) ? 1 : (LayerNum == 2) ? 3 : -1;
+	if (TargetSlice < 0 || CellStates.Num() != TotalCells)
+	{
+		return GridXY * GridXY;
+	}
+
+	int32 Done = 0;
+	for (int32 y = 0; y < GridXY; ++y)
+	{
+		for (int32 x = 0; x < GridXY; ++x)
+		{
+			const int32 Idx = CellIdx(TargetSlice, x, y);
+			if (CellStates.IsValidIndex(Idx) && CellStates[Idx] == static_cast<uint8>(EVoxelCellState::DugSupported))
+			{
+				++Done;
+			}
+		}
+	}
+	return Done;
+}
+
+bool AVoxelMineGrid::IsLayerCompleted(int32 LayerNum) const
+{
+	return bStartEmptyHollow || CountCompletedCellsInLayer(LayerNum) >= (GridXY * GridXY);
+}
+
+void AVoxelMineGrid::RefreshShaftBarriers()
+{
+	const int32 TotalLayerCells = GridXY * GridXY;
+
+	auto UpdateBarrierPair = [TotalLayerCells](UStaticMeshComponent* Mesh, UTextRenderComponent* Text, int32 LayerNum, int32 DoneCount, bool bLocked)
+	{
+		if (Mesh)
+		{
+			Mesh->SetVisibility(bLocked);
+			Mesh->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		}
+		if (Text)
+		{
+			Text->SetVisibility(bLocked);
+			Text->SetText(FText::FromString(FString::Printf(TEXT("GIRILMEZ\n-%d. KAT: %d / %d"), LayerNum, DoneCount, TotalLayerCells)));
+		}
+	};
+
+	const int32 Done1 = CountCompletedCellsInLayer(1);
+	const bool bLocked1 = !IsLayerCompleted(1);
+	UpdateBarrierPair(ShaftBarrierLayer1Mesh.Get(), ShaftBarrierLayer1Text.Get(), 1, Done1, bLocked1);
+
+	const int32 Done2 = CountCompletedCellsInLayer(2);
+	const bool bLocked2 = !IsLayerCompleted(2);
+	UpdateBarrierPair(ShaftBarrierLayer2Mesh.Get(), ShaftBarrierLayer2Text.Get(), 2, Done2, bLocked2);
 }
 
 void AVoxelMineGrid::RebuildVisualInstances()
@@ -885,6 +989,8 @@ void AVoxelMineGrid::RebuildVisualInstances()
 			}
 		}
 	}
+
+	RefreshShaftBarriers();
 }
 
 void AVoxelMineGrid::SyncElevatorDepthFromShaft()
@@ -936,6 +1042,19 @@ bool AVoxelMineGrid::DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner)
 	{
 		if (DensityField[DensIdx(CX, CY, iz)] >= 0.f)
 		{
+			const int32 VoxelSlice = iz / SubPerBlock;
+			if ((VoxelSlice >= 2 && !IsLayerCompleted(1)) || (VoxelSlice >= 4 && !IsLayerCompleted(2)))
+			{
+				const int32 LockedLayer = (VoxelSlice >= 4 && !IsLayerCompleted(2)) ? 2 : 1;
+				const int32 Done = CountCompletedCellsInLayer(LockedLayer);
+				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+						TEXT("GIRILMEZ! -%d. Kattaki tum hucreler tamamlanmadan asagi kazamazsin! (%d / %d)"),
+						LockedLayer, Done, GridXY * GridXY)));
+				}
+				return false;
+			}
 			const FVector LocalHit = VoxelLocalPos(CX, CY, iz);
 			const FVector WorldPos = GetActorTransform().TransformPosition(LocalHit);
 			Multicast_ApplyCarveSphere(LocalHit, 96.f, false);
@@ -962,6 +1081,20 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 	if (HitComp == OreBlockISM && OreInstanceToCell.IsValidIndex(HitInstanceIndex))
 	{
 		HandleOreBlockHit(Miner, OreInstanceToCell[HitInstanceIndex], HitWorldLoc);
+		return;
+	}
+
+	if (HitComp == ShaftBarrierLayer1Mesh || HitComp == ShaftBarrierLayer2Mesh)
+	{
+		const int32 LockedLayer = (HitComp == ShaftBarrierLayer1Mesh) ? 1 : 2;
+		const int32 Done = CountCompletedCellsInLayer(LockedLayer);
+		Multicast_PlayMineFX(HitWorldLoc, 0);
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("GIRILMEZ! -%d. Kattaki tum hucreler tamamlanmadan asagi kazamazsin! (%d / %d)"),
+				LockedLayer, Done, GridXY * GridXY)));
+		}
 		return;
 	}
 
@@ -1315,7 +1448,17 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 	{
 		if (bCompleted)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal)! Artik ilerisini guvenle kazabilirsin.")));
+			const int32 LayerNum = (s == 1) ? 1 : (s == 3) ? 2 : 0;
+			if (LayerNum > 0 && IsLayerCompleted(LayerNum))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+					TEXT("-%d. Kat tamamen tamamlandi (%d/%d)! Alt kata giden GIRILMEZ bariyeri acildi!"),
+					LayerNum, GridXY * GridXY, GridXY * GridXY)));
+			}
+			else
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal)! Artik ilerisini guvenle kazabilirsin.")));
+			}
 		}
 		else
 		{

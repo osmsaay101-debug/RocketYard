@@ -7,6 +7,8 @@
 
 class UInstancedStaticMeshComponent;
 class UProceduralMeshComponent;
+class UStaticMeshComponent;
+class UTextRenderComponent;
 class UPointLightComponent;
 class USoundBase;
 class UMaterialInterface;
@@ -96,6 +98,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
 	FText GetGhostInteractPromptForLocation(const FVector& ViewerWorldLoc) const;
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
+	int32 CountCompletedCellsInLayer(int32 LayerNum) const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
+	bool IsLayerCompleted(int32 LayerNum) const;
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<USceneComponent> RootScene;
@@ -136,6 +144,19 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> BedrockWallISM;
 
+	/** Translucent red shaft barriers blocking vertical digging below Layer 1 / Layer 2 until 81/81 cells complete. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UStaticMeshComponent> ShaftBarrierLayer1Mesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UTextRenderComponent> ShaftBarrierLayer1Text;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UStaticMeshComponent> ShaftBarrierLayer2Mesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UTextRenderComponent> ShaftBarrierLayer2Text;
+
 	/** Smooth Marching Tetrahedra soil chunks (27 layer chunks + 1 center shaft chunk = 28 fast chunks). */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProceduralMeshComponent>> SoilChunks;
@@ -154,6 +175,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UMaterialInterface> SoilMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UMaterialInterface> BarrierMaterial;
 
 	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
 	TArray<uint8> CellStates;
@@ -196,6 +220,7 @@ private:
 	void HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc);
 
 	void RebuildVisualInstances();
+	void RefreshShaftBarriers();
 	void BuildBedrockShell();
 	void SyncElevatorDepthFromShaft();
 	int32 FindClosestUnsupportedCell(const FVector& WorldLoc, float MaxDistCm) const;
