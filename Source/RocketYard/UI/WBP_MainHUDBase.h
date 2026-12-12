@@ -172,6 +172,9 @@ protected:
 	void HandlePauseResumeClicked();
 
 	UFUNCTION()
+	void HandlePauseShowDossierClicked();
+
+	UFUNCTION()
 	void HandlePauseOpenSettingsClicked();
 
 	UFUNCTION()
@@ -462,6 +465,24 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> PauseSettingsVBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_PausePhaseBadge;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_PauseStatVault;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_PauseStatSuspicion;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_PauseStatStash;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_UI_PauseCardBg;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_UI_PauseDivider;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_SettingsQuality;

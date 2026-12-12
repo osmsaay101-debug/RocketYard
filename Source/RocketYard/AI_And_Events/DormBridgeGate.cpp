@@ -79,6 +79,14 @@ void ADormBridgeGate::BeginPlay()
 	}
 
 	DoorOpenAlpha = bIsLocked ? 0.f : 1.f;
+	if (DoorLeftMesh)
+	{
+		DoorLeftMesh->SetRelativeRotation(FRotator(0.f, -DoorOpenAlpha * 92.f, 0.f));
+	}
+	if (DoorRightMesh)
+	{
+		DoorRightMesh->SetRelativeRotation(FRotator(0.f, DoorOpenAlpha * 92.f, 0.f));
+	}
 	ApplyLockCollisionAndChains();
 }
 
@@ -149,9 +157,18 @@ void ADormBridgeGate::OnRep_LockState()
 
 void ADormBridgeGate::ApplyLockCollisionAndChains()
 {
+	const ECollisionEnabled::Type DoorCol = bIsLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision;
 	if (GateBlocker)
 	{
-		GateBlocker->SetCollisionEnabled(bIsLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		GateBlocker->SetCollisionEnabled(DoorCol);
+	}
+	if (DoorLeftMesh)
+	{
+		DoorLeftMesh->SetCollisionEnabled(DoorCol);
+	}
+	if (DoorRightMesh)
+	{
+		DoorRightMesh->SetCollisionEnabled(DoorCol);
 	}
 	if (ChainsMesh)
 	{
