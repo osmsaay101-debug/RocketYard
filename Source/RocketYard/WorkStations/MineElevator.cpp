@@ -483,11 +483,11 @@ AMineElevator::AMineElevator()
 	CageMesh->SetMobility(EComponentMobility::Movable);
 	if (CageAsset.Succeeded()) { CageMesh->SetStaticMesh(CageAsset.Object); }
 
-	// 4.5) Hinged Grate Floor Hatch mounted flush atop the 136x136cm cage floor opening (Z=24cm clears the 24cm floor rim cleanly)
+	// 4.5) Hinged Solid Armored Floor Hatch mounted flush atop the 136x136cm cage floor opening (Z=24.5cm clears perimeter collar cleanly)
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatchAsset(TEXT("/Game/Art/MineElevator/SM_MineElevator_FloorHatch.SM_MineElevator_FloorHatch"));
 	FloorHatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FloorHatchMesh"));
 	FloorHatchMesh->SetupAttachment(CageMesh);
-	FloorHatchMesh->SetRelativeLocation(FVector(-71.f, 0.f, 24.0f));
+	FloorHatchMesh->SetRelativeLocation(FVector(-72.f, 0.f, 24.5f));
 	FloorHatchMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	FloorHatchMesh->SetMobility(EComponentMobility::Movable);
 	FloorHatchMesh->SetCollisionProfileName(TEXT("BlockAll"));

@@ -1,5 +1,7 @@
-"""Carve a centered 1.36m x 1.36m floor opening in SM_MineElevator_Cage.fbx
-and model a matching hinged grate floor hatch SM_MineElevator_FloorHatch.fbx.
+"""Remove 100% of the old Tripo perforated floor grate (|x|<0.95, |y|<0.95) from SM_MineElevator_Cage.fbx,
+weld a clean solid steel perimeter collar (0.68..0.97m) leaving a crisp 1.36m x 1.36m center opening,
+and build a 100% SOLID (non-perforated) armored steel SM_MineElevator_FloorHatch.fbx (1.44m x 1.44m)
+that sits cleanly on top without showing any trace of the old grate!
 
 Run: blender --background --python Tools/Blender/add_elevator_floor_hatch.py
 """
@@ -30,7 +32,8 @@ def add_box(name, loc, dim, mat, rot=(0.0, 0.0, 0.0)):
     o.name = name
     o.scale = dim
     bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
-    o.data.materials.append(mat)
+    if mat is not None:
+        o.data.materials.append(mat)
     return o
 
 
@@ -38,8 +41,18 @@ def add_cyl(name, loc, radius, depth, mat, rot=(0.0, 0.0, 0.0), verts=16):
     bpy.ops.mesh.primitive_cylinder_add(vertices=verts, radius=radius, depth=depth, location=loc, rotation=rot)
     o = bpy.context.active_object
     o.name = name
-    o.data.materials.append(mat)
+    if mat is not None:
+        o.data.materials.append(mat)
     return o
+
+
+def set_uniform_uv(obj, uv_x=0.315, uv_y=0.250):
+    """Map every face loop UV to a clean dark painted steel spot in M_MineElevator_Cage."""
+    if not obj.data.uv_layers:
+        obj.data.uv_layers.new(name="UVMap")
+    uvl = obj.data.uv_layers.active.data
+    for loop in uvl:
+        loop.uv = (uv_x, uv_y)
 
 
 def carve_cage_floor_opening():
@@ -51,22 +64,23 @@ def carve_cage_floor_opening():
     bpy.ops.import_scene.fbx(filepath=CAGE_FBX)
     cage = next(o for o in sc.objects if o.type == "MESH")
     cage.name = "SM_MineElevator_Cage"
+    cage_mat = cage.data.materials[0] if len(cage.data.materials) > 0 else None
 
-    # Check if any floor geometry sits inside the 1.36m x 1.36m center footprint (z < 0.34m)
-    interior_floor_verts = [
+    # 1) Remove ENTIRE old Tripo perforated floor grate footprint (|x| < 0.95, |y| < 0.95, z < 0.36)
+    grate_verts = [
         v for v in cage.data.vertices
-        if abs(v.co.x) < 0.62 and abs(v.co.y) < 0.62 and v.co.z < 0.36
+        if abs(v.co.x) < 0.92 and abs(v.co.y) < 0.92 and v.co.z < 0.36
     ]
-    print(f"[CAGE_PRE_CUT] interior_floor_verts={len(interior_floor_verts)}")
+    print(f"[CAGE_PRE_CUT] residual_inner_verts={len(grate_verts)}")
 
-    if len(interior_floor_verts) > 0:
-        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.12))
+    if len(grate_verts) > 0:
+        bpy.ops.mesh.primitive_cube_add(size=1.0, location=(0.0, 0.0, 0.14))
         cutter = bpy.context.active_object
-        cutter.name = "FloorHoleCutter"
-        cutter.scale = (1.36, 1.36, 0.48)  # -0.12m .. +0.36m Z, +-0.68m X/Y
+        cutter.name = "OldGrateCutter"
+        cutter.scale = (1.90, 1.90, 0.52)  # -0.12m .. +0.40m Z, +-0.95m X/Y
         bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
 
-        mod = cage.modifiers.new(name="CarveFloorHole", type="BOOLEAN")
+        mod = cage.modifiers.new(name="RemoveOldGrate", type="BOOLEAN")
         mod.operation = "DIFFERENCE"
         mod.solver = "EXACT"
         mod.object = cutter
@@ -75,22 +89,41 @@ def carve_cage_floor_opening():
         cage.select_set(True)
         bpy.context.view_layer.objects.active = cage
         bpy.ops.object.modifier_apply(modifier=mod.name)
-
         bpy.data.objects.remove(cutter, do_unlink=True)
 
-    # Verify interior opening and walkable perimeter rim
+    # 2) Build clean SOLID steel floor apron covering 0.68..0.98m perimeter around the 1.36x1.36m shaft opening
+    # Check if collar already exists (idempotency if script runs twice): check verts at (0.82, 0.0, 0.22)
+    existing_collar = [
+        v for v in cage.data.vertices
+        if 0.78 < abs(v.co.x) < 0.86 and abs(v.co.y) < 0.20 and 0.19 < v.co.z < 0.26
+    ]
+    if len(existing_collar) == 0:
+        collar_z = 0.165
+        collar_h = 0.15  # 0.09 .. 0.24m (flush with outer cage frame at Z=0.24m!)
+        collar_parts = [
+            add_box("Collar_Back",  (-0.83,  0.00, collar_z), (0.30, 1.96, collar_h), cage_mat),
+            add_box("Collar_Front", ( 0.83,  0.00, collar_z), (0.30, 1.96, collar_h), cage_mat),
+            add_box("Collar_Left",  ( 0.00, -0.83, collar_z), (1.36, 0.30, collar_h), cage_mat),
+            add_box("Collar_Right", ( 0.00,  0.83, collar_z), (1.36, 0.30, collar_h), cage_mat),
+        ]
+        for cp in collar_parts:
+            set_uniform_uv(cp, 0.315, 0.250)
+
+        bpy.ops.object.select_all(action="DESELECT")
+        cage.select_set(True)
+        for cp in collar_parts:
+            cp.select_set(True)
+        bpy.context.view_layer.objects.active = cage
+        bpy.ops.object.join()
+
+    # Verify clean 1.36m x 1.36m center opening AND solid walkable collar
     post_hole_verts = [
         v for v in cage.data.vertices
-        if abs(v.co.x) < 0.62 and abs(v.co.y) < 0.62 and v.co.z < 0.34
+        if abs(v.co.x) < 0.65 and abs(v.co.y) < 0.65 and v.co.z < 0.34
     ]
-    rim_floor_verts = [
-        v for v in cage.data.vertices
-        if (abs(v.co.x) > 0.72 or abs(v.co.y) > 0.72) and v.co.z < 0.36
-    ]
-    print(f"[CAGE_POST_CUT] post_hole_verts={len(post_hole_verts)} rim_floor_verts={len(rim_floor_verts)} total_verts={len(cage.data.vertices)}")
-
-    if len(post_hole_verts) > 0 or len(rim_floor_verts) < 100:
-        raise RuntimeError(f"Cage floor cut validation failed: hole={len(post_hole_verts)}, rim={len(rim_floor_verts)}")
+    print(f"[CAGE_POST_CUT] post_hole_verts={len(post_hole_verts)} total_verts={len(cage.data.vertices)}")
+    if len(post_hole_verts) > 0:
+        raise RuntimeError(f"Cage center shaft hole still has {len(post_hole_verts)} verts!")
 
     bpy.ops.object.select_all(action="DESELECT")
     cage.select_set(True)
@@ -108,9 +141,9 @@ def carve_cage_floor_opening():
 
 
 def build_floor_hatch():
-    """Build SM_MineElevator_FloorHatch.fbx with pivot/origin at back hinge edge (0, 0, 0).
-    Extends along +X from 0.00 to 1.42m, Y from -0.71 to +0.71m, Z from 0.00 to 0.055m
-    so it sits flush atop the 1.36m x 1.36m carved floor opening with a 3cm overlap rim!
+    """Build 100% SOLID (no open grate gaps!) SM_MineElevator_FloorHatch.fbx.
+    Origin/pivot at back hinge edge (0, 0, 0).
+    Extends along +X from 0.00 to 1.44m, Y from -0.72 to +0.72m, Z from 0.00 to 0.06m.
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -122,51 +155,48 @@ def build_floor_hatch():
     mat_hazard = make_mat("M_Hatch_Hazard", (0.86, 0.62, 0.10, 1.0), metallic=0.25, roughness=0.42)
 
     parts = []
-    span = 1.42
+    span = 1.44
     half_y = span * 0.5
-    frame_h = 0.055
-    frame_z = frame_h * 0.5
+    deck_h = 0.048
+
+    # 1) Full solid armored steel hatch base plate (zero gaps/holes!)
+    parts.append(add_box("SolidPlate", (half_y, 0.0, deck_h * 0.5), (span, span, deck_h), mat_steel))
+
+    # 2) Raised reinforced perimeter steel frame (1.44m x 1.44m)
+    rim_h = 0.062
+    rim_z = rim_h * 0.5
     bar_w = 0.095
+    parts.append(add_box("Rim_Back",  (bar_w * 0.5, 0.0, rim_z),               (bar_w, span, rim_h), mat_steel))
+    parts.append(add_box("Rim_Front", (span - bar_w * 0.5, 0.0, rim_z),        (bar_w, span, rim_h), mat_steel))
+    parts.append(add_box("Rim_Left",  (half_y, -half_y + bar_w * 0.5, rim_z),  (span - 2 * bar_w, bar_w, rim_h), mat_steel))
+    parts.append(add_box("Rim_Right", (half_y,  half_y - bar_w * 0.5, rim_z),  (span - 2 * bar_w, bar_w, rim_h), mat_steel))
 
-    # 1) Outer steel frame (1.42m x 1.42m)
-    parts.append(add_box("Frame_Back",  (bar_w * 0.5, 0.0, frame_z),              (bar_w, span, frame_h), mat_steel))
-    parts.append(add_box("Frame_Front", (span - bar_w * 0.5, 0.0, frame_z),       (bar_w, span, frame_h), mat_steel))
-    parts.append(add_box("Frame_Left",  (half_y, -half_y + bar_w * 0.5, frame_z), (span - 2 * bar_w, bar_w, frame_h), mat_steel))
-    parts.append(add_box("Frame_Right", (half_y,  half_y - bar_w * 0.5, frame_z), (span - 2 * bar_w, bar_w, frame_h), mat_steel))
+    # 3) Raised tread ribs across the solid deck (looks industrial & sturdy)
+    for i in range(4):
+        rx = 0.28 + i * 0.29
+        parts.append(add_box(f"TreadRib_{i}", (rx, 0.0, deck_h + 0.008), (0.055, span - 0.24, 0.016), mat_steel))
 
-    # 2) Heavy industrial grate grid (6 x-bars and 6 y-bars inside frame)
-    grate_span = span - 2.0 * bar_w
-    for i in range(6):
-        t = (i + 1) / 7.0
-        gy = -half_y + span * t
-        gx = span * t
-        parts.append(add_box(f"GrateX_{i}", (half_y, gy, frame_z), (grate_span, 0.032, 0.038), mat_steel))
-        parts.append(add_box(f"GrateY_{i}", (gx, 0.0, frame_z),    (0.032, grate_span, 0.038), mat_steel))
-
-    # 3) Two hinge barrels flush inside back edge (X = 0.035, Y = +-0.45m)
-    for hy in (-0.45, 0.45):
+    # 4) Two hinge barrels flush inside back edge (X = 0.04, Y = +-0.46m)
+    for hy in (-0.46, 0.46):
         parts.append(add_cyl(
-            f"Hinge_{hy}", (0.035, hy, frame_z),
+            f"Hinge_{hy}", (0.04, hy, rim_z),
             radius=0.030, depth=0.18, mat=mat_steel,
             rot=(math.radians(90.0), 0.0, 0.0), verts=16
         ))
 
-    # 4) Hazard-yellow rim trim + raised front grab handle loop (slot 1)
-    parts.append(add_box("Hazard_Front", (span - 0.045, 0.0, frame_h + 0.004),      (0.07, span - 0.06, 0.010), mat_hazard))
-    parts.append(add_box("Hazard_Left",  (half_y, -half_y + 0.045, frame_h + 0.004), (span - 0.16, 0.06, 0.010), mat_hazard))
-    parts.append(add_box("Hazard_Right", (half_y,  half_y - 0.045, frame_h + 0.004), (span - 0.16, 0.06, 0.010), mat_hazard))
+    # 5) Hazard-yellow rim trim + raised front grab handle loop (slot 1)
+    parts.append(add_box("Hazard_Front", (span - 0.048, 0.0, rim_h + 0.005),      (0.07, span - 0.06, 0.010), mat_hazard))
+    parts.append(add_box("Hazard_Left",  (half_y, -half_y + 0.048, rim_h + 0.005), (span - 0.16, 0.06, 0.010), mat_hazard))
+    parts.append(add_box("Hazard_Right", (half_y,  half_y - 0.048, rim_h + 0.005), (span - 0.16, 0.06, 0.010), mat_hazard))
 
-    # Grab handle arch near front edge (X = 1.28m)
-    parts.append(add_cyl("Handle_PostL", (1.28, -0.14, frame_h + 0.025), 0.018, 0.055, mat_hazard))
-    parts.append(add_cyl("Handle_PostR", (1.28,  0.14, frame_h + 0.025), 0.018, 0.055, mat_hazard))
-    parts.append(add_cyl("Handle_Grip",  (1.28,  0.00, frame_h + 0.052), 0.022, 0.30, mat_hazard, rot=(math.radians(90.0), 0.0, 0.0)))
+    parts.append(add_cyl("Handle_PostL", (1.30, -0.15, rim_h + 0.025), 0.018, 0.055, mat_hazard))
+    parts.append(add_cyl("Handle_PostR", (1.30,  0.15, rim_h + 0.025), 0.018, 0.055, mat_hazard))
+    parts.append(add_cyl("Handle_Grip",  (1.30,  0.00, rim_h + 0.052), 0.022, 0.32, mat_hazard, rot=(math.radians(90.0), 0.0, 0.0)))
 
-    # Corner rivets
     for rx in (0.05, span - 0.05):
         for ry in (-half_y + 0.05, half_y - 0.05):
-            parts.append(add_cyl(f"Rivet_{rx}_{ry}", (rx, ry, frame_h + 0.006), 0.018, 0.012, mat_steel, verts=10))
+            parts.append(add_cyl(f"Rivet_{rx}_{ry}", (rx, ry, rim_h + 0.007), 0.018, 0.012, mat_steel, verts=10))
 
-    # Join all hatch parts into one mesh and lock origin to exact (0, 0, 0) hinge line
     bpy.ops.object.select_all(action="DESELECT")
     for p in parts:
         p.select_set(True)

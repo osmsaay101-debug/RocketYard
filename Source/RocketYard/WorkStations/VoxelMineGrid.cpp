@@ -706,6 +706,36 @@ float AVoxelMineGrid::ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y
 	return TotalPts > 0 ? (static_cast<float>(AirPts) / static_cast<float>(TotalPts)) : 0.f;
 }
 
+float AVoxelMineGrid::ComputeCellCoreExcavatedFraction(int32 Slice, int32 X, int32 Y) const
+{
+	if (DensityField.Num() != (DensNX * DensNY * DensNZ))
+	{
+		return 0.f;
+	}
+
+	const int32 XStart = X * SubPerBlock;
+	const int32 YStart = Y * SubPerBlock;
+	const int32 ZStart = Slice * SubPerBlock;
+
+	int32 CoreTotal = 0;
+	int32 CoreAir = 0;
+	for (int32 dz = 1; dz <= SubPerBlock - 1; ++dz)
+	{
+		for (int32 dy = 1; dy <= SubPerBlock - 1; ++dy)
+		{
+			for (int32 dx = 1; dx <= SubPerBlock - 1; ++dx)
+			{
+				++CoreTotal;
+				if (DensityField[DensIdx(XStart + dx, YStart + dy, ZStart + dz)] < 0.f)
+				{
+					++CoreAir;
+				}
+			}
+		}
+	}
+	return CoreTotal > 0 ? (static_cast<float>(CoreAir) / static_cast<float>(CoreTotal)) : 0.f;
+}
+
 void AVoxelMineGrid::BuildBedrockShell()
 {
 	if (!BedrockWallISM)
@@ -1110,16 +1140,17 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 					continue;
 				}
 
-				const float ExcavatedFrac = ComputeCellExcavatedFraction(s, x, y);
-				if (ExcavatedFrac < 0.62f)
+				const float CoreFrac = ComputeCellCoreExcavatedFraction(s, x, y);
+				const float WholeFrac = ComputeCellExcavatedFraction(s, x, y);
+				if (CoreFrac < 0.13f && WholeFrac < 0.25f)
 				{
 					continue;
 				}
 
-				// Cell crossed excavation threshold -> enforce Cave-In / Shoring Rule!
+				// Cell breached -> IMMEDIATELY show ghost shoring or trigger Cave-In if previous cell lacks support!
 				if (!HasAdjacentSupport(s, x, y))
 				{
-					Multicast_ApplyCarveSphere(CellLocalCenter(s, x, y), 195.f, true);
+					Multicast_ApplyCarveSphere(CellLocalCenter(s, x, y), 210.f, true);
 					Multicast_PlayMineFX(HitWorldLoc, 3);
 
 					const FVector PushDir = (Miner->GetActorLocation() - HitWorldLoc).GetSafeNormal2D();

@@ -191,6 +191,7 @@ private:
 	void RebuildChunksOverlappingLocalBounds(const FVector& LocalMin, const FVector& LocalMax);
 	void ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill);
 	float ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
+	float ComputeCellCoreExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
 	void EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVector& LocalCenter, float RadiusCm, const FVector& HitWorldLoc);
 	void HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc);
 
