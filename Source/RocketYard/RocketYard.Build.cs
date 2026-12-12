@@ -20,7 +20,8 @@ public class RocketYard : ModuleRules
 			"OnlineSubsystemUtils",
 			"AIModule",
 			"NavigationSystem",
-			"UMG"
+			"UMG",
+			"ProceduralMeshComponent"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]
