@@ -238,11 +238,8 @@ void AVoxelMineGrid::InitializeGridData()
 				}
 				else
 				{
-					// Leave center shaft plugs (Slices 0, 2, 4) solid until dug under elevator,
-					// while center landings of mine layers (Slices 1, 3, 5) start as open supported chambers
-					// so smooth organic soil walls are immediately visible and diggable in every layer!
-					const bool bLayerLanding = (bCenter && IsMineLayerSlice(s));
-					CellStates[Idx] = static_cast<uint8>(bLayerLanding ? EVoxelCellState::DugSupported : EVoxelCellState::Solid);
+					// All center shaft column cells (Slices 0..5) start Solid so each 95% shaft dig lowers the elevator by 1 cell (260cm).
+					CellStates[Idx] = static_cast<uint8>(EVoxelCellState::Solid);
 					const bool bIsOre = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance);
 					CellIsOre[Idx] = bIsOre ? 1 : 0;
 					CellHealth[Idx] = bIsOre ? 5 : 1;
@@ -284,25 +281,6 @@ void AVoxelMineGrid::InitializeDensityField()
 				if (ix == 0 || ix == DensNX - 1 || iy == 0 || iy == DensNY - 1 || iz == DensNZ - 1)
 				{
 					DensityField[DIdx] = 1.0f;
-					continue;
-				}
-
-				const int32 sx = FMath::Clamp(ix / SubPerBlock, 0, GridXY - 1);
-				const int32 sy = FMath::Clamp(iy / SubPerBlock, 0, GridXY - 1);
-				const int32 sz = FMath::Clamp(iz / SubPerBlock, 0, NumSlices - 1);
-				const int32 lx = ix % SubPerBlock;
-				const int32 ly = iy % SubPerBlock;
-				const int32 lz = iz % SubPerBlock;
-				const bool bCenterLandingCavity =
-					(sx == CenterIdx && sy == CenterIdx && IsMineLayerSlice(sz)) &&
-					(lx >= 1 && lx <= SubPerBlock - 1) &&
-					(ly >= 1 && ly <= SubPerBlock - 1) &&
-					(lz >= 1 && lz <= SubPerBlock - 1);
-
-				if (bCenterLandingCavity)
-				{
-					// Open interior chamber at center of Layers 1, 2, 3 so surrounding smooth soil walls render cleanly
-					DensityField[DIdx] = -1.0f;
 				}
 				else
 				{
