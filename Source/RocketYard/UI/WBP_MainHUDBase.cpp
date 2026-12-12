@@ -6,6 +6,7 @@
 #include "Kismet/KismetSystemLibrary.h"
 #include "Misc/ConfigCacheIni.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/BackgroundBlur.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
@@ -224,6 +225,15 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	{
 		FillSlot->SetHorizontalAlignment(HAlign_Fill);
 		FillSlot->SetVerticalAlignment(VAlign_Fill);
+		FillSlot->SetPadding(FMargin(8.f));
+	}
+
+	// Hand-painted riveted iron & brass circular bezel frame around the Dual-Ring
+	Img_DualRingFrame = MakeTexImage(WidgetTree, TEXT("Img_DualRingFrame"), Tex_RingFrame, FVector2D(146.f, 146.f));
+	if (UOverlaySlot* FrameSlot = RingOverlay->AddChildToOverlay(Img_DualRingFrame))
+	{
+		FrameSlot->SetHorizontalAlignment(HAlign_Fill);
+		FrameSlot->SetVerticalAlignment(VAlign_Fill);
 	}
 
 	// Swapped icon positions matching actual arcs:
@@ -709,10 +719,10 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	}
 
 	// =========================================================================
-	// 5. CENTER [TAB] INVENTORY OVERLAY (CONCEPT C: LEGAL BASKET + SECRET STASH)
+	// 5. CENTER [TAB] INVENTORY OVERLAY (REAL PAINTED CONCEPT C + BACKGROUND BLUR)
 	// =========================================================================
 	UBorder* InvBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InventoryBackdrop"));
-	InvBackdrop->SetBrushColor(FLinearColor(0.02f, 0.02f, 0.03f, 0.58f));
+	InvBackdrop->SetBrushColor(FLinearColor(0.01f, 0.015f, 0.02f, 0.52f));
 	InvBackdrop->SetVisibility(ESlateVisibility::Collapsed);
 	InventoryOverlayRoot = InvBackdrop;
 	if (UCanvasPanelSlot* BackSlot = Canvas->AddChildToCanvas(InvBackdrop))
@@ -722,26 +732,21 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		BackSlot->SetZOrder(10);
 	}
 
-	UOverlay* InvCenterAlign = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("InvCenterAlign"));
-	InvBackdrop->AddChild(InvCenterAlign);
+	UBackgroundBlur* InvBlur = WidgetTree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), TEXT("InventoryBlur"));
+	InvBlur->SetBlurStrength(7.5f);
+	InvBackdrop->AddChild(InvBlur);
 
-	UBorder* InvOuterRim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InvOuterRim"));
-	InvOuterRim->SetBrushColor(Col_SteelRim);
-	InvOuterRim->SetPadding(FMargin(3.f));
-	InvCardRoot = InvOuterRim;
-	if (UOverlaySlot* RimSlot = InvCenterAlign->AddChildToOverlay(InvOuterRim))
+	UOverlay* InvCenterAlign = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("InvCenterAlign"));
+	InvBlur->AddChild(InvCenterAlign);
+
+	UVerticalBox* InvMainVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InvMainVBox"));
+	UOverlay* InvPaintedCard = WrapInRivetedPanel(TEXT("InvPaintedCard"), InvMainVBox, FMargin(28.f, 24.f), Tex_RivetedPanel);
+	InvCardRoot = InvPaintedCard;
+	if (UOverlaySlot* RimSlot = InvCenterAlign->AddChildToOverlay(InvPaintedCard))
 	{
 		RimSlot->SetHorizontalAlignment(HAlign_Center);
 		RimSlot->SetVerticalAlignment(VAlign_Center);
 	}
-
-	UBorder* InvCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InvCard"));
-	InvCard->SetBrushColor(Col_ScrapCard);
-	InvCard->SetPadding(FMargin(18.f, 14.f));
-	InvOuterRim->AddChild(InvCard);
-
-	UVerticalBox* InvMainVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InvMainVBox"));
-	InvCard->AddChild(InvMainVBox);
 
 	// Top Title Row
 	UHorizontalBox* InvTitleRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InvTitleRow"));
@@ -1178,8 +1183,12 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		PSlot->SetZOrder(45);
 	}
 
+	UBackgroundBlur* PauseBlur = WidgetTree->ConstructWidget<UBackgroundBlur>(UBackgroundBlur::StaticClass(), TEXT("PauseBlur"));
+	PauseBlur->SetBlurStrength(8.5f);
+	PauseBackdrop->AddChild(PauseBlur);
+
 	UOverlay* PauseCenterOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseCenterOv"));
-	PauseBackdrop->AddChild(PauseCenterOv);
+	PauseBlur->AddChild(PauseCenterOv);
 
 	USizeBox* PauseShellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PauseShellSize"));
 	PauseShellSize->SetWidthOverride(760.f);
