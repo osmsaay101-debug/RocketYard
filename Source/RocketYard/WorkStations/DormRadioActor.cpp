@@ -32,7 +32,7 @@ ADormRadioActor::ADormRadioActor()
 
 	MusicAudio = CreateDefaultSubobject<UAudioComponent>(TEXT("MusicAudio"));
 	MusicAudio->SetupAttachment(RadioMesh);
-	MusicAudio->SetRelativeLocation(FVector(12.f, 0.f, 78.f));
+	MusicAudio->SetRelativeLocation(FVector(6.f, 0.f, 8.f));
 	MusicAudio->bAutoActivate = false;
 	MusicAudio->bOverrideAttenuation = true;
 	MusicAudio->AttenuationOverrides.bAttenuate = true;
@@ -42,11 +42,11 @@ ADormRadioActor::ADormRadioActor()
 
 	DialLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("DialLight"));
 	DialLight->SetupAttachment(RadioMesh);
-	DialLight->SetRelativeLocation(FVector(24.f, 12.f, 82.f));
+	DialLight->SetRelativeLocation(FVector(10.f, 6.f, 10.f));
 	DialLight->SetIntensityUnits(ELightUnits::Lumens);
 	DialLight->SetIntensity(0.f);
-	DialLight->SetAttenuationRadius(260.f);
-	DialLight->SetLightColor(FLinearColor(1.0f, 0.78f, 0.24f));
+	DialLight->SetAttenuationRadius(75.f);
+	DialLight->SetLightColor(FLinearColor(1.0f, 0.76f, 0.28f));
 	DialLight->SetCastShadows(false);
 }
 
@@ -119,7 +119,7 @@ void ADormRadioActor::RefreshPlaybackState()
 
 	if (DialLight)
 	{
-		DialLight->SetIntensity(bIsPlaying ? 180.f : 0.f);
+		DialLight->SetIntensity(bIsPlaying ? 14.f : 0.f);
 	}
 }
 
