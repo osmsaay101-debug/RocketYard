@@ -2,6 +2,7 @@
 #include "WorkStations/MineElevator.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/ItemPickupActor.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -21,9 +22,11 @@ AVoxelMineGrid::AVoxelMineGrid()
 	RootComponent = RootScene;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> DirtMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_Dirt.SM_MineBlock_Dirt"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SoilChunkMesh(TEXT("/Game/Art/MineElevator/SM_MineSoilChunk.SM_MineSoilChunk"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> OreMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_Ore.SM_MineBlock_Ore"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PostMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Post.SM_MineTimber_Post"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BeamMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Beam.SM_MineTimber_Beam"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MetalMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_MetalBrace.SM_MineTimber_MetalBrace"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMat(TEXT("/Game/Art/MineElevator/M_Shaft_GhostPreview.M_Shaft_GhostPreview"));
 	if (GhostMat.Succeeded()) { GhostMaterial = GhostMat.Object; }
 
@@ -39,7 +42,8 @@ AVoxelMineGrid::AVoxelMineGrid()
 	DirtBlockISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("DirtBlockISM"));
 	DirtBlockISM->SetupAttachment(RootScene);
 	DirtBlockISM->SetCollisionProfileName(TEXT("BlockAll"));
-	if (DirtMesh.Succeeded()) { DirtBlockISM->SetStaticMesh(DirtMesh.Object); }
+	if (SoilChunkMesh.Succeeded()) { DirtBlockISM->SetStaticMesh(SoilChunkMesh.Object); }
+	else if (DirtMesh.Succeeded()) { DirtBlockISM->SetStaticMesh(DirtMesh.Object); }
 
 	OreBlockISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("OreBlockISM"));
 	OreBlockISM->SetupAttachment(RootScene);
@@ -56,6 +60,11 @@ AVoxelMineGrid::AVoxelMineGrid()
 	TimberBeamISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (BeamMesh.Succeeded()) { TimberBeamISM->SetStaticMesh(BeamMesh.Object); }
 
+	TimberMetalISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("TimberMetalISM"));
+	TimberMetalISM->SetupAttachment(RootScene);
+	TimberMetalISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (MetalMesh.Succeeded()) { TimberMetalISM->SetStaticMesh(MetalMesh.Object); }
+
 	GhostSupportISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GhostSupportISM"));
 	GhostSupportISM->SetupAttachment(RootScene);
 	GhostSupportISM->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -71,6 +80,14 @@ AVoxelMineGrid::AVoxelMineGrid()
 	GhostBeamISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	GhostBeamISM->SetCastShadow(false);
 	if (BeamMesh.Succeeded()) { GhostBeamISM->SetStaticMesh(BeamMesh.Object); }
+
+	GhostMetalISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GhostMetalISM"));
+	GhostMetalISM->SetupAttachment(RootScene);
+	GhostMetalISM->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	GhostMetalISM->SetCollisionResponseToAllChannels(ECR_Ignore);
+	GhostMetalISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	GhostMetalISM->SetCastShadow(false);
+	if (MetalMesh.Succeeded()) { GhostMetalISM->SetStaticMesh(MetalMesh.Object); }
 
 	BedrockWallISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("BedrockWallISM"));
 	BedrockWallISM->SetupAttachment(RootScene);
@@ -96,6 +113,7 @@ void AVoxelMineGrid::BeginPlay()
 	};
 	ApplyGhostMat(GhostSupportISM);
 	ApplyGhostMat(GhostBeamISM);
+	ApplyGhostMat(GhostMetalISM);
 
 	if (HasAuthority())
 	{
@@ -112,6 +130,7 @@ void AVoxelMineGrid::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AVoxelMineGrid, CellStates);
 	DOREPLIFETIME(AVoxelMineGrid, CellTimberCount);
+	DOREPLIFETIME(AVoxelMineGrid, CellSubVoxelMask);
 	DOREPLIFETIME(AVoxelMineGrid, CellIsOre);
 }
 
@@ -178,6 +197,7 @@ void AVoxelMineGrid::InitializeGridData()
 {
 	CellStates.SetNum(TotalCells);
 	CellTimberCount.SetNumZeroed(TotalCells);
+	CellSubVoxelMask.SetNum(TotalCells);
 	CellIsOre.SetNum(TotalCells);
 	CellHealth.SetNum(TotalCells);
 
@@ -186,7 +206,6 @@ void AVoxelMineGrid::InitializeGridData()
 	{
 		// Deeper mine layers have much higher glowing ore-block probability!
 		const float OreChance = (s == 1) ? 0.14f : (s == 3) ? 0.30f : (s == 5) ? 0.48f : 0.08f;
-		const uint8 BaseHP = static_cast<uint8>(3 + (s / 2)); // 3..5 pickaxe hits per block!
 
 		for (int32 y = 0; y < GridXY; ++y)
 		{
@@ -196,17 +215,21 @@ void AVoxelMineGrid::InitializeGridData()
 				const bool bCenter = (x == CenterIdx && y == CenterIdx);
 				if (bStartEmptyHollow)
 				{
-					// Leave all 3 9x9 mine layers and center elevator shaft completely EMPTY/OPEN; keep separator rock slices solid!
 					const bool bOpen = bCenter || IsMineLayerSlice(s);
 					CellStates[Idx] = static_cast<uint8>(bOpen ? EVoxelCellState::DugSupported : EVoxelCellState::Solid);
 					CellIsOre[Idx] = 0;
+					CellSubVoxelMask[Idx] = bOpen ? 0x00 : 0xFF;
+					CellHealth[Idx] = 5;
 				}
 				else
 				{
 					CellStates[Idx] = static_cast<uint8>(EVoxelCellState::Solid);
-					CellIsOre[Idx] = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance) ? 1 : 0;
+					const bool bIsOre = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance);
+					CellIsOre[Idx] = bIsOre ? 1 : 0;
+					CellSubVoxelMask[Idx] = 0xFF; // All 8 (2x2x2) sub-voxel soil chunks intact!
+					// Ore blocks always take 5 pickaxe hits (Rust-style); soil blocks are carved chunk-by-chunk!
+					CellHealth[Idx] = bIsOre ? 5 : 8;
 				}
-				CellHealth[Idx] = BaseHP;
 			}
 		}
 	}
@@ -253,6 +276,22 @@ void AVoxelMineGrid::BuildBedrockShell()
 			BedrockWallISM->AddInstance(OrganicRockXform(s, GridXY, j));
 		}
 	}
+
+	// 3) Solid separator slabs between layers (Slices 0, 2, 4, excluding center shaft 4,4)
+	for (int32 s : { 0, 2, 4 })
+	{
+		for (int32 y = 0; y < GridXY; ++y)
+		{
+			for (int32 x = 0; x < GridXY; ++x)
+			{
+				if (x == CenterIdx && y == CenterIdx)
+				{
+					continue;
+				}
+				BedrockWallISM->AddInstance(OrganicRockXform(s, x, y));
+			}
+		}
+	}
 }
 
 void AVoxelMineGrid::OnRep_CellStates()
@@ -262,7 +301,7 @@ void AVoxelMineGrid::OnRep_CellStates()
 
 void AVoxelMineGrid::RebuildVisualInstances()
 {
-	if (!DirtBlockISM || !OreBlockISM || !TimberSupportISM || !TimberBeamISM || !GhostSupportISM || !GhostBeamISM)
+	if (!DirtBlockISM || !OreBlockISM || !TimberSupportISM || !TimberBeamISM || !TimberMetalISM || !GhostSupportISM || !GhostBeamISM || !GhostMetalISM)
 	{
 		return;
 	}
@@ -271,10 +310,13 @@ void AVoxelMineGrid::RebuildVisualInstances()
 	OreBlockISM->ClearInstances();
 	TimberSupportISM->ClearInstances();
 	TimberBeamISM->ClearInstances();
+	TimberMetalISM->ClearInstances();
 	GhostSupportISM->ClearInstances();
 	GhostBeamISM->ClearInstances();
+	GhostMetalISM->ClearInstances();
 
 	DirtInstanceToCell.Reset();
+	DirtInstanceToSubBit.Reset();
 	OreInstanceToCell.Reset();
 	GhostInstanceToCell.Reset();
 
@@ -283,7 +325,7 @@ void AVoxelMineGrid::RebuildVisualInstances()
 		return;
 	}
 
-	// Local offsets (cm) inside each 260cm cell matching build_mine_timber_parts.py
+	// Local offsets (cm) inside each 260cm cell matching build_mine_timber_parts.py & build_mine_smelting_kit.py
 	static const FVector PostOffsets[4] = {
 		FVector(-94.f, -94.f, -12.f),
 		FVector( 94.f, -94.f, -12.f),
@@ -298,6 +340,27 @@ void AVoxelMineGrid::RebuildVisualInstances()
 	};
 	static const float BeamYaws[4] = { 0.f, 0.f, 90.f, 90.f };
 
+	// 4 Diagonal Steel Braces (1 per corner, connecting vertical post to overhead beam)
+	static const FVector MetalOffsets[4] = {
+		FVector(-60.f, -94.f,  58.f),
+		FVector( 60.f, -94.f,  58.f),
+		FVector(-60.f,  94.f,  58.f),
+		FVector( 60.f,  94.f,  58.f)
+	};
+	static const float MetalYaws[4] = { 0.f, 180.f, 0.f, 180.f };
+
+	// 2x2x2 sub-voxel soil chunk local offsets (half of 130cm = +/-65cm)
+	static const FVector SubOffsets[8] = {
+		FVector(-65.f, -65.f, -65.f),
+		FVector( 65.f, -65.f, -65.f),
+		FVector(-65.f,  65.f, -65.f),
+		FVector( 65.f,  65.f, -65.f),
+		FVector(-65.f, -65.f,  65.f),
+		FVector( 65.f, -65.f,  65.f),
+		FVector(-65.f,  65.f,  65.f),
+		FVector( 65.f,  65.f,  65.f)
+	};
+
 	for (int32 Idx = 0; Idx < TotalCells; ++Idx)
 	{
 		int32 s, x, y;
@@ -307,19 +370,37 @@ void AVoxelMineGrid::RebuildVisualInstances()
 
 		if (State == EVoxelCellState::Solid)
 		{
+			// Non-diggable separator slices are already rendered via BedrockWallISM!
+			if (!IsCellDiggable(s, x, y))
+			{
+				continue;
+			}
+
 			const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
-			const float Yaw = static_cast<float>((Hash % 4u) * 90u);
-			const float Roll = ((Hash >> 2u) & 1u) ? 180.f : 0.f;
-			const FTransform RockXform(FRotator(0.f, Yaw, Roll), Center, FVector::OneVector);
 			if (CellIsOre[Idx] != 0)
 			{
+				const float Yaw = static_cast<float>((Hash % 4u) * 90u);
+				const float Roll = ((Hash >> 2u) & 1u) ? 180.f : 0.f;
+				const float HpRatio = CellHealth.IsValidIndex(Idx) ? FMath::Clamp(static_cast<float>(CellHealth[Idx]) / 5.f, 0.55f, 1.0f) : 1.0f;
+				const FTransform RockXform(FRotator(0.f, Yaw, Roll), Center, FVector(FMath::Lerp(0.76f, 1.0f, HpRatio)));
 				OreBlockISM->AddInstance(RockXform);
 				OreInstanceToCell.Add(Idx);
 			}
 			else
 			{
-				DirtBlockISM->AddInstance(RockXform);
-				DirtInstanceToCell.Add(Idx);
+				const uint8 Mask = CellSubVoxelMask.IsValidIndex(Idx) ? CellSubVoxelMask[Idx] : 0xFF;
+				for (uint8 bit = 0; bit < 8; ++bit)
+				{
+					if ((Mask & (1u << bit)) != 0)
+					{
+						const uint32 SHash = Hash ^ (static_cast<uint32>(bit + 3) * 2654435761u);
+						const float SYaw = static_cast<float>((SHash % 4u) * 90u);
+						const FTransform ChunkXform(FRotator(0.f, SYaw, 0.f), Center + SubOffsets[bit], FVector::OneVector);
+						DirtBlockISM->AddInstance(ChunkXform);
+						DirtInstanceToCell.Add(Idx);
+						DirtInstanceToSubBit.Add(bit);
+					}
+				}
 			}
 		}
 		else if (State == EVoxelCellState::DugSupported)
@@ -334,6 +415,10 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				{
 					TimberBeamISM->AddInstance(FTransform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector));
 				}
+				for (int32 m = 0; m < 4; ++m)
+				{
+					TimberMetalISM->AddInstance(FTransform(FRotator(0.f, MetalYaws[m], 0.f), Center + MetalOffsets[m], FVector::OneVector));
+				}
 			}
 		}
 		else if (State == EVoxelCellState::DugUnsupported)
@@ -344,26 +429,20 @@ void AVoxelMineGrid::RebuildVisualInstances()
 			for (int32 p = 0; p < 4; ++p)
 			{
 				const FTransform PXform(FRotator::ZeroRotator, Center + PostOffsets[p], FVector::OneVector);
-				if (p < BuiltCount)
-				{
-					TimberSupportISM->AddInstance(PXform);
-				}
-				else
-				{
-					GhostSupportISM->AddInstance(PXform);
-				}
+				if (p < BuiltCount) TimberSupportISM->AddInstance(PXform);
+				else                GhostSupportISM->AddInstance(PXform);
 			}
 			for (int32 b = 0; b < 4; ++b)
 			{
 				const FTransform BXform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector);
-				if ((4 + b) < BuiltCount)
-				{
-					TimberBeamISM->AddInstance(BXform);
-				}
-				else
-				{
-					GhostBeamISM->AddInstance(BXform);
-				}
+				if ((4 + b) < BuiltCount) TimberBeamISM->AddInstance(BXform);
+				else                      GhostBeamISM->AddInstance(BXform);
+			}
+			for (int32 m = 0; m < 4; ++m)
+			{
+				const FTransform MXform(FRotator(0.f, MetalYaws[m], 0.f), Center + MetalOffsets[m], FVector::OneVector);
+				if ((8 + m) < BuiltCount) TimberMetalISM->AddInstance(MXform);
+				else                      GhostMetalISM->AddInstance(MXform);
 			}
 		}
 	}
@@ -439,9 +518,14 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 	}
 
 	int32 TargetCell = INDEX_NONE;
+	int32 HitSubBit = -1;
 	if (HitComp == DirtBlockISM && DirtInstanceToCell.IsValidIndex(HitInstanceIndex))
 	{
 		TargetCell = DirtInstanceToCell[HitInstanceIndex];
+		if (DirtInstanceToSubBit.IsValidIndex(HitInstanceIndex))
+		{
+			HitSubBit = static_cast<int32>(DirtInstanceToSubBit[HitInstanceIndex]);
+		}
 	}
 	else if (HitComp == OreBlockISM && OreInstanceToCell.IsValidIndex(HitInstanceIndex))
 	{
@@ -472,10 +556,10 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 		return;
 	}
 
-	ApplyDamageToCell(Miner, TargetCell, HitWorldLoc);
+	ApplyDamageToCell(Miner, TargetCell, HitWorldLoc, HitSubBit);
 }
 
-void AVoxelMineGrid::ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc)
+void AVoxelMineGrid::ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc, int32 HitSubBit)
 {
 	if (!CellStates.IsValidIndex(Idx) || CellStates[Idx] != static_cast<uint8>(EVoxelCellState::Solid))
 	{
@@ -485,89 +569,173 @@ void AVoxelMineGrid::ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVe
 	int32 s, x, y;
 	IndexToCoords(Idx, s, x, y);
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController());
+	const bool bOre = (CellIsOre.IsValidIndex(Idx) && CellIsOre[Idx] != 0);
+	const bool bCenterShaft = (x == CenterIdx && y == CenterIdx);
 
-	if (CellHealth[Idx] > 1)
+	// A) ORE BLOCK: Rust-style 5 hits -> shatters & drops physical Ore pickup onto the floor!
+	if (bOre)
 	{
-		CellHealth[Idx] -= 1;
-		Multicast_PlayMineFX(HitWorldLoc, 0);
-		if (PC)
+		if (CellHealth[Idx] > 1)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Blok kaziliyor... (Kalan vurus: %d)"), CellHealth[Idx])));
+			CellHealth[Idx] -= 1;
+			RebuildVisualInstances();
+			Multicast_PlayMineFX(HitWorldLoc, 0);
+			if (PC)
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Cevher kaziliyor... (%d / 5)"), 5 - CellHealth[Idx])));
+			}
+			return;
 		}
-		return;
+	}
+	else
+	{
+		// B) SOIL BLOCK: Localized carving! Remove ONLY the exact sub-voxel soil chunk you struck!
+		if (CellSubVoxelMask.Num() != TotalCells)
+		{
+			CellSubVoxelMask.Init(0xFF, TotalCells);
+		}
+		uint8& Mask = CellSubVoxelMask[Idx];
+
+		if (HitSubBit >= 0 && HitSubBit < 8 && (Mask & (1u << HitSubBit)) != 0)
+		{
+			Mask &= ~(1u << HitSubBit);
+		}
+		else
+		{
+			// Elevator downward dig: carve 2 top chunks at a time so shaft digging feels snappy!
+			int32 ToCarve = bCenterShaft ? 2 : 1;
+			for (int32 b = 7; b >= 0 && ToCarve > 0; --b)
+			{
+				if ((Mask & (1u << b)) != 0)
+				{
+					Mask &= ~(1u << b);
+					--ToCarve;
+				}
+			}
+		}
+
+		// Count remaining soil chunks in this block
+		int32 Remaining = 0;
+		for (int32 b = 0; b < 8; ++b)
+		{
+			if ((Mask & (1u << b)) != 0) { ++Remaining; }
+		}
+
+		if (Remaining > 0)
+		{
+			RebuildVisualInstances();
+			Multicast_PlayMineFX(HitWorldLoc, 0);
+			if (PC)
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Toprak oyuldu! (Kalan toprak parcasi: %d / 8)"), Remaining)));
+			}
+			return;
+		}
 	}
 
-	// Block is broken! Check TIMBER SUPPORT / CAVE-IN RULE!
+	// Entire cell is now excavated! Check SUPPORT / CAVE-IN RULE!
 	if (!HasAdjacentSupport(s, x, y))
 	{
-		// CAVE-IN (GOCUK)! Refill block back to Solid, knock back & briefly stun/injure miner!
-		CellHealth[Idx] = static_cast<uint8>(3 + (s / 2));
+		// CAVE-IN (GOCUK)! Refill block back to Solid, knock back & injure miner (-25 Health)!
+		CellHealth[Idx] = bOre ? 5 : 8;
+		if (CellSubVoxelMask.IsValidIndex(Idx)) { CellSubVoxelMask[Idx] = 0xFF; }
+		RebuildVisualInstances();
 		Multicast_PlayMineFX(HitWorldLoc, 3);
 
 		const FVector PushDir = (Miner->GetActorLocation() - HitWorldLoc).GetSafeNormal2D();
 		Miner->LaunchCharacter(PushDir * 420.f + FVector(0.f, 0.f, 220.f), true, true);
 		Miner->ApplyHealthDamage(25.f);
-		Miner->ApplyTaserStun(1.2f); // Brief cave-in stun / collapse impact!
+		Miner->ApplyTaserStun(1.2f);
 
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra yeni blok actin! Once [E] ile TAHTA DESTEK koy!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra yeni blok actin! Once [E] ile iskeleti tamamla (8 Odun + 4 Metal)!")));
 		}
 		return;
 	}
 
-	// Safe excavation! Center shaft (4,4) auto-supports with wooden shaft timber; tunnel blocks become DugUnsupported (0/8)!
-	const bool bCenterShaft = (x == CenterIdx && y == CenterIdx);
+	// Safe excavation! Center shaft (4,4) auto-supports; tunnel blocks become DugUnsupported (0/12)!
 	CellStates[Idx] = static_cast<uint8>(bCenterShaft ? EVoxelCellState::DugSupported : EVoxelCellState::DugUnsupported);
 	if (CellTimberCount.IsValidIndex(Idx))
 	{
 		CellTimberCount[Idx] = bCenterShaft ? static_cast<uint8>(PiecesPerCell) : 0;
 	}
+	if (CellSubVoxelMask.IsValidIndex(Idx))
+	{
+		CellSubVoxelMask[Idx] = 0x00;
+	}
 	RebuildVisualInstances();
 	Multicast_PlayMineFX(HitWorldLoc, 1);
 
-	// Award Stone + escalating Contraband Gems based on depth layer & ore block!
-	if (UCOMP_PrisonerStash* Stash = Miner->GetStashComponent())
-	{
-		const bool bOre = (CellIsOre[Idx] != 0);
-		const int32 LayerNum = (s <= 1) ? 1 : (s <= 3) ? 2 : 3;
+	const int32 LayerNum = (s <= 1) ? 1 : (s <= 3) ? 2 : 3;
 
+	// Ore blocks drop physical Ore pickup onto the floor (Rust-style!)
+	if (bOre && GetWorld())
+	{
+		FInventoryItemData OreDrop;
+		bool bContraband = false;
+		if (LayerNum == 1)
+		{
+			OreDrop.ItemId = FName(TEXT("IronOre"));
+			OreDrop.DisplayName = FText::FromString(TEXT("Demir Cevheri"));
+			OreDrop.Category = EItemCategory::LegalQuota;
+			OreDrop.BaseValue = 35;
+			OreDrop.Quantity = 2;
+		}
+		else if (LayerNum == 2)
+		{
+			OreDrop.ItemId = FName(TEXT("MineRuby"));
+			OreDrop.DisplayName = FText::FromString(TEXT("Maden Yakutu Cevheri"));
+			OreDrop.Category = EItemCategory::Contraband;
+			OreDrop.BaseValue = 210;
+			OreDrop.Quantity = 1;
+			bContraband = true;
+		}
+		else
+		{
+			OreDrop.ItemId = FName(TEXT("VolcanoDiamond"));
+			OreDrop.DisplayName = FText::FromString(TEXT("Volkan Elmasi Cevheri"));
+			OreDrop.Category = EItemCategory::Contraband;
+			OreDrop.BaseValue = 400;
+			OreDrop.Quantity = 1;
+			bContraband = true;
+		}
+
+		const FVector DropLoc = GetActorTransform().TransformPosition(CellLocalCenter(s, x, y));
+		const FVector TossDir = (Miner->GetActorLocation() - DropLoc).GetSafeNormal2D();
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		if (AItemPickupActor* Pickup = GetWorld()->SpawnActor<AItemPickupActor>(AItemPickupActor::StaticClass(), DropLoc, FRotator::ZeroRotator, Params))
+		{
+			Pickup->InitDroppedItem(OreDrop, bContraband, TossDir * 120.f + FVector(0.f, 0.f, 140.f));
+		}
+
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet icin 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity)));
+		}
+	}
+	else if (UCOMP_PrisonerStash* Stash = Miner->GetStashComponent())
+	{
 		FInventoryItemData StoneItem;
 		StoneItem.ItemId = FName(TEXT("Stone"));
 		StoneItem.DisplayName = FText::FromString(TEXT("Tas"));
 		StoneItem.Category = EItemCategory::LegalQuota;
 		StoneItem.BaseValue = 12;
 		StoneItem.QuotaValue = 1;
-		StoneItem.Quantity = bOre ? (2 + LayerNum) : 2;
+		StoneItem.Quantity = 2;
 		Stash->AddLegalItem(StoneItem);
 
-		const float GemChance = bOre ? (0.30f + LayerNum * 0.22f) : (LayerNum * 0.06f);
-		if (FMath::FRand() < GemChance)
-		{
-			const bool bDiamond = (LayerNum >= 3 || (LayerNum == 2 && bOre && FMath::FRand() < 0.45f));
-			FInventoryItemData Gem;
-			Gem.ItemId = bDiamond ? FName(TEXT("VolcanoDiamond")) : FName(TEXT("MineRuby"));
-			Gem.DisplayName = FText::FromString(bDiamond ? TEXT("Volkan Elmasi") : TEXT("Maden Yakutu"));
-			Gem.Category = EItemCategory::Contraband;
-			Gem.BaseValue = bDiamond ? 380 : 195;
-			Gem.QuotaValue = 0;
-			Gem.Quantity = 1;
-			Stash->AddContrabandItem(Gem);
-
-			if (PC)
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Tas + KACAK %s! Simdi [E] ile tahta destek koy!"), StoneItem.Quantity, bDiamond ? TEXT("VOLKAN ELMASI") : TEXT("MADEN YAKUTU"))));
-			}
-		}
-		else if (PC)
+		if (PC)
 		{
 			if (bCenterShaft)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Saft acildi! +%d Tas! Asansor asagi iniyor..."), StoneItem.Quantity)));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft acildi! (+2 Tas) Asansor artik bir alt kata inebilir!")));
 			}
 			else
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Blok kazildi (+%d Tas)! Ilerlemeden once [E] ile TAHTA DESTEK koy!"), StoneItem.Quantity)));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Blok tamamen oyuldu (+2 Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")));
 			}
 		}
 	}
@@ -617,42 +785,49 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// Consume 1 Wood from LegalBasket
+	if (CellTimberCount.Num() != TotalCells)
+	{
+		CellTimberCount.SetNumZeroed(TotalCells);
+	}
+	const int32 CurCount = static_cast<int32>(CellTimberCount[TargetCell]);
+	const bool bNeedsMetal = (CurCount >= WoodPiecesPerCell);
+	const FName RequiredItemId = bNeedsMetal ? FName(TEXT("MetalSupport")) : FName(TEXT("Wood"));
+
+	// Consume 1 Wood (pieces 0..7) or 1 MetalSupport (pieces 8..11) from LegalBasket
 	if (bRequireWoodForSupport)
 	{
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-		bool bHasWood = false;
+		bool bHasItem = false;
 		if (Stash)
 		{
 			for (int32 i = 0; i < Stash->LegalBasket.Num(); ++i)
 			{
-				if (Stash->LegalBasket[i].ItemId == FName(TEXT("Wood")) && Stash->LegalBasket[i].Quantity > 0)
+				if (Stash->LegalBasket[i].ItemId == RequiredItemId && Stash->LegalBasket[i].Quantity > 0)
 				{
 					Stash->LegalBasket[i].Quantity -= 1;
 					if (Stash->LegalBasket[i].Quantity <= 0)
 					{
 						Stash->LegalBasket.RemoveAt(i);
 					}
-					bHasWood = true;
+					bHasItem = true;
 					break;
 				}
 			}
 		}
-		if (!bHasWood)
+		if (!bHasItem)
 		{
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tahta destek icin 1 ODUN lazim! Ormandan agac kes.")));
+				const FString Msg = bNeedsMetal
+					? TEXT("Metal iskelet destegi icin 1 METAL DESTEK lazim! Oda 2'den demir kazip Tas Ocaginda erit.")
+					: TEXT("Tahta destek icin 1 ODUN lazim! Ormandan agac kes.");
+				PC->Client_ShowStatusMessage(FText::FromString(Msg));
 			}
 			return;
 		}
 	}
 
-	if (CellTimberCount.Num() != TotalCells)
-	{
-		CellTimberCount.SetNumZeroed(TotalCells);
-	}
-	CellTimberCount[TargetCell] = static_cast<uint8>(FMath::Min(PiecesPerCell, static_cast<int32>(CellTimberCount[TargetCell]) + 1));
+	CellTimberCount[TargetCell] = static_cast<uint8>(FMath::Min(PiecesPerCell, CurCount + 1));
 	const int32 NewCount = static_cast<int32>(CellTimberCount[TargetCell]);
 	const bool bCompleted = (NewCount >= PiecesPerCell);
 	if (bCompleted)
@@ -669,30 +844,40 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 	{
 		if (bCompleted)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tahta destek TAMAMLANDI (8/8)! Artik bu blogun ilerisini guvenle kazabilirsin.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal)! Artik bu blogun ilerisini guvenle kazabilirsin.")));
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Tahta parca yerlestirildi (%d/%d Odun)!"), NewCount, PiecesPerCell)));
+			const int32 WoodDone = FMath::Min(NewCount, WoodPiecesPerCell);
+			const int32 MetalDone = FMath::Max(0, NewCount - WoodPiecesPerCell);
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("%s yerlestirildi! (Odun: %d/8 | Metal: %d/4)"),
+				bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parca"), WoodDone, MetalDone)));
 		}
 	}
 }
 
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Tahta Destek Ekle [1 Odun] (8 Parca)"));
+	return FText::FromString(TEXT("[E] Iskelet Destegi Ekle (8 Odun + 4 Metal)"));
 }
 
 bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const
 {
-	return Comp != nullptr && (Comp == GhostSupportISM.Get() || Comp == GhostBeamISM.Get());
+	return Comp != nullptr && (Comp == GhostSupportISM.Get() || Comp == GhostBeamISM.Get() || Comp == GhostMetalISM.Get());
 }
 
 FText AVoxelMineGrid::GetGhostInteractPromptForLocation(const FVector& ViewerWorldLoc) const
 {
 	const int32 Closest = FindClosestUnsupportedCell(ViewerWorldLoc, 400.f);
 	const int32 Built = (Closest != INDEX_NONE && CellTimberCount.IsValidIndex(Closest)) ? static_cast<int32>(CellTimberCount[Closest]) : 0;
-	return FText::FromString(FString::Printf(TEXT("[E] Tahta Destek Ekle (%d/%d Odun)"), Built, PiecesPerCell));
+	const int32 WoodDone = FMath::Min(Built, WoodPiecesPerCell);
+	const int32 MetalDone = FMath::Max(0, Built - WoodPiecesPerCell);
+	if (Built < WoodPiecesPerCell)
+	{
+		return FText::FromString(FString::Printf(TEXT("[E] Tahta Destek Ekle (Odun: %d/8 | Metal: %d/4)"), WoodDone, MetalDone));
+	}
+	return FText::FromString(FString::Printf(TEXT("[E] Metal Destek Ekle (Odun: 8/8 | Metal: %d/4)"), MetalDone));
 }
 
 void AVoxelMineGrid::Multicast_PlayMineFX_Implementation(const FVector& WorldLoc, uint8 FXType)

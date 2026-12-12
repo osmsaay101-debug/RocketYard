@@ -7,6 +7,7 @@
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/MineElevator.h"
+#include "WorkStations/MineOreNode.h"
 #include "WorkStations/VoxelMineGrid.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Camera/CameraComponent.h"
@@ -777,6 +778,17 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")));
+				}
+			}
+			else if (AMineOreNode* OreNode = Cast<AMineOreNode>(HitActor))
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					OreNode->ApplyPickaxeHit(this, Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi cevheri kazmaz! [R] ile KAZMA tarafina cevir!")));
 				}
 			}
 			else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
