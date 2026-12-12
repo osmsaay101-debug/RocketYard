@@ -444,3 +444,77 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(bool bIsContrab
 		}
 	}
 }
+
+void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+
+	if (FromSlot < 0 || FromSlot >= MaxLegalSlots)
+	{
+		return;
+	}
+
+	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
+
+	int32 FoundIdx = INDEX_NONE;
+	for (int32 i = 0; i < LegalBasket.Num(); ++i)
+	{
+		if (LegalBasket[i].SlotIndex == FromSlot)
+		{
+			FoundIdx = i;
+			break;
+		}
+	}
+
+	if (FoundIdx == INDEX_NONE)
+	{
+		return;
+	}
+
+	const FString IdLower = LegalBasket[FoundIdx].ItemId.ToString().ToLower();
+	const FString NameLower = LegalBasket[FoundIdx].DisplayName.ToString().ToLower();
+	const bool bIsWholeFish = (IdLower == TEXT("fish") || NameLower.Contains(TEXT("uskumru")) || NameLower.Contains(TEXT("mercan"))) && !IdLower.Contains(TEXT("fishmeat"));
+	if (!bIsWholeFish)
+	{
+		return;
+	}
+
+	const int32 CurrentQty = FMath::Max(1, LegalBasket[FoundIdx].Quantity);
+	if (CurrentQty <= 1)
+	{
+		LegalBasket.RemoveAt(FoundIdx);
+	}
+	else
+	{
+		LegalBasket[FoundIdx].Quantity = CurrentQty - 1;
+	}
+
+	FInventoryItemData TallowItem;
+	TallowItem.ItemId = FName(TEXT("Tallow"));
+	TallowItem.DisplayName = FText::FromString(TEXT("Ic Yagi"));
+	TallowItem.Category = EItemCategory::LegalQuota;
+	TallowItem.BaseValue = 18;
+	TallowItem.QuotaValue = 0;
+	TallowItem.Quantity = 1;
+	AddLegalItem(TallowItem);
+
+	FInventoryItemData MeatItem;
+	MeatItem.ItemId = FName(TEXT("FishMeat"));
+	MeatItem.DisplayName = FText::FromString(TEXT("Balik Eti"));
+	MeatItem.Category = EItemCategory::LegalQuota;
+	MeatItem.BaseValue = 30;
+	MeatItem.QuotaValue = 1;
+	MeatItem.Quantity = 1;
+	AddLegalItem(MeatItem);
+
+	if (APawn* OwnerPawn = Cast<APawn>(GetOwner()))
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")));
+		}
+	}
+}

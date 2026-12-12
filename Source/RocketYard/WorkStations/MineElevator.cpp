@@ -483,6 +483,16 @@ AMineElevator::AMineElevator()
 	CageMesh->SetMobility(EComponentMobility::Movable);
 	if (CageAsset.Succeeded()) { CageMesh->SetStaticMesh(CageAsset.Object); }
 
+	// 4.5) Hinged Solid Armored Floor Hatch mounted flush atop the 136x136cm cage floor opening (Z=24.5cm clears perimeter collar cleanly)
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HatchAsset(TEXT("/Game/Art/MineElevator/SM_MineElevator_FloorHatch.SM_MineElevator_FloorHatch"));
+	FloorHatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FloorHatchMesh"));
+	FloorHatchMesh->SetupAttachment(CageMesh);
+	FloorHatchMesh->SetRelativeLocation(FVector(-72.f, 0.f, 24.5f));
+	FloorHatchMesh->SetRelativeRotation(FRotator::ZeroRotator);
+	FloorHatchMesh->SetMobility(EComponentMobility::Movable);
+	FloorHatchMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	if (HatchAsset.Succeeded()) { FloorHatchMesh->SetStaticMesh(HatchAsset.Object); }
+
 	// 5) Warm Yellow Caged Work Lamp inside ceiling
 	CageWorkLamp = CreateDefaultSubobject<UPointLightComponent>(TEXT("CageWorkLamp"));
 	CageWorkLamp->SetupAttachment(CageMesh);
@@ -540,7 +550,29 @@ void AMineElevator::BeginPlay()
 	{
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
 	}
+	SetHatchPawnCollisionSolid(!bIsHatchOpen);
 	UpdateCableAndPulleyVisuals(0.f);
+}
+
+void AMineElevator::SetHatchPawnCollisionSolid(bool bSolid)
+{
+	bHatchCollisionSolid = bSolid;
+	if (!FloorHatchMesh)
+	{
+		return;
+	}
+	if (bSolid)
+	{
+		FloorHatchMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	else
+	{
+		// Keep ECC_Visibility blocking so players can still aim and press [E] to close,
+		// while ignoring Pawn/Physics so swinging hatch NEVER flings players through the cage!
+		FloorHatchMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		FloorHatchMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+		FloorHatchMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	}
 }
 
 void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -550,11 +582,54 @@ void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AMineElevator, MaxUnlockedFloor);
 	DOREPLIFETIME(AMineElevator, DugDepthCm);
 	DOREPLIFETIME(AMineElevator, TargetCageZ);
+	DOREPLIFETIME(AMineElevator, bIsHatchOpen);
+}
+
+void AMineElevator::OnRep_HatchState()
+{
+	// Immediately drop Pawn collision when opening (or keep non-solid while closing back down)
+	if (bIsHatchOpen)
+	{
+		SetHatchPawnCollisionSolid(false);
+	}
 }
 
 void AMineElevator::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+
+	// Animate hinged floor hatch smoothly swinging open (+88 deg Pitch up) or shut (0 deg)
+	const float TargetHatchAlpha = bIsHatchOpen ? 1.f : 0.f;
+	if (!FMath::IsNearlyEqual(HatchOpenAlpha, TargetHatchAlpha, 0.002f))
+	{
+		HatchOpenAlpha = FMath::FInterpTo(HatchOpenAlpha, TargetHatchAlpha, DeltaSeconds, 7.f);
+		if (FloorHatchMesh)
+		{
+			FloorHatchMesh->SetRelativeRotation(FRotator(HatchOpenAlpha * 88.f, 0.f, 0.f));
+		}
+	}
+	else if (FloorHatchMesh && HatchOpenAlpha != TargetHatchAlpha)
+	{
+		HatchOpenAlpha = TargetHatchAlpha;
+		FloorHatchMesh->SetRelativeRotation(FRotator(HatchOpenAlpha * 88.f, 0.f, 0.f));
+	}
+
+	// Restore solid walkable collision ONLY once hatch is completely flat shut and no pawn overlaps the opening
+	if (!bIsHatchOpen && HatchOpenAlpha <= 0.02f && !bHatchCollisionSolid && FloorHatchMesh && GetWorld())
+	{
+		FCollisionObjectQueryParams PawnObjParams;
+		PawnObjParams.AddObjectTypesToQuery(ECC_Pawn);
+		const FVector HatchWorldCenter = FloorHatchMesh->GetComponentTransform().TransformPosition(FVector(72.f, 0.f, 3.f));
+		const bool bPawnInOpening = GetWorld()->OverlapAnyTestByObjectType(
+			HatchWorldCenter,
+			FloorHatchMesh->GetComponentQuat(),
+			PawnObjParams,
+			FCollisionShape::MakeBox(FVector(64.f, 64.f, 18.f)));
+		if (!bPawnInOpening)
+		{
+			SetHatchPawnCollisionSolid(true);
+		}
+	}
 
 	// Animate tactile button push-in / spring-back on the 4 control buttons
 	UStaticMeshComponent* Btns[4] = { Btn_Up1.Get(), Btn_Down1.Get(), Btn_UpTop.Get(), Btn_DownBot.Get() };
@@ -647,6 +722,15 @@ bool AMineElevator::DigRockUnderCage(ACH_Prisoner* Miner, const FVector& HitLoca
 {
 	if (!HasAuthority() || !Miner || !GetWorld())
 	{
+		return false;
+	}
+
+	if (!bIsHatchOpen)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asagiyi kazmak icin once [E] ile zemin kapagini ac!")));
+		}
 		return false;
 	}
 
@@ -794,6 +878,63 @@ void AMineElevator::Multicast_PressButtonAnim_Implementation(int32 ButtonIdx)
 	}
 }
 
+bool AMineElevator::IsFloorHatchComponent(const UPrimitiveComponent* Comp) const
+{
+	return Comp != nullptr && Comp == FloorHatchMesh.Get();
+}
+
+bool AMineElevator::IsAimingAtFloorHatch(AController* Interactor) const
+{
+	if (!Interactor || !GetWorld() || !FloorHatchMesh)
+	{
+		return false;
+	}
+
+	FVector ViewLoc;
+	FRotator ViewRot;
+	Interactor->GetPlayerViewPoint(ViewLoc, ViewRot);
+	const FVector ViewDir = ViewRot.Vector();
+
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	if (APawn* P = Interactor->GetPawn()) { Params.AddIgnoredActor(P); }
+	if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewDir * 350.f, ECC_Visibility, Params))
+	{
+		if (Hit.GetComponent() == FloorHatchMesh.Get())
+		{
+			return true;
+		}
+	}
+
+	// Forgiving downward-gaze fallback when looking down inside cage with hatch open
+	return (ViewDir.Z < -0.45f && FVector::Dist2D(ViewLoc, GetActorLocation()) < 140.f);
+}
+
+FText AMineElevator::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const
+{
+	if (HitComp == FloorHatchMesh.Get())
+	{
+		return FText::FromString(bIsHatchOpen ? TEXT("[E] Zemin Kapagini Kapat") : TEXT("[E] Zemin Kapagini Ac"));
+	}
+	if (HitComp == Btn_Up1.Get())
+	{
+		return FText::FromString(TEXT("[E] 1 Kat Yukari (^)"));
+	}
+	if (HitComp == Btn_Down1.Get())
+	{
+		return FText::FromString(TEXT("[E] 1 Kat Asagi (v)"));
+	}
+	if (HitComp == Btn_UpTop.Get())
+	{
+		return FText::FromString(TEXT("[E] En Yukari / Zemin (^^^)"));
+	}
+	if (HitComp == Btn_DownBot.Get())
+	{
+		return FText::FromString(TEXT("[E] En Asagi (vvv)"));
+	}
+	return GetInteractPrompt_Implementation();
+}
+
 void AMineElevator::Interact_Implementation(AController* Interactor)
 {
 	if (!HasAuthority())
@@ -802,6 +943,20 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 	}
 
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+
+	if (IsAimingAtFloorHatch(Interactor))
+	{
+		bIsHatchOpen = !bIsHatchOpen;
+		OnRep_HatchState();
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(bIsHatchOpen
+				? TEXT("Zemin kapagi acildi! Asagi bakip [1] KAZMA ([R]) ile topragi kaz!")
+				: TEXT("Zemin kapagi kapatildi.")));
+		}
+		return;
+	}
+
 	if (DugDepthCm <= 1.f)
 	{
 		if (PC)

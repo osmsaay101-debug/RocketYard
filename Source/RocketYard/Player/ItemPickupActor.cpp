@@ -71,6 +71,58 @@ void AItemPickupActor::RefreshVisuals()
 	}
 
 	const FString IdLower = ItemData.ItemId.ToString().ToLower();
+	const FString NameLower = ItemData.DisplayName.ToString().ToLower();
+
+	// Authored 3D drop meshes matching ground pickups (keep native multi-slot PBR materials)
+	const TCHAR* AuthoredMeshPath = nullptr;
+	FVector AuthoredScale(1.f);
+	FVector AuthoredRelLoc(0.f, 0.f, -14.f);
+
+	if (IdLower.Contains(TEXT("fishmeat")) || NameLower.Contains(TEXT("balik eti")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Item_FishMeat.SM_Item_FishMeat");
+		AuthoredScale = FVector(1.30f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -12.f);
+	}
+	else if (IdLower.Contains(TEXT("tallow")) || NameLower.Contains(TEXT("ic yagi")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Item_Tallow.SM_Item_Tallow");
+		AuthoredScale = FVector(1.35f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -16.f);
+	}
+	else if (IdLower.Contains(TEXT("boot")) || NameLower.Contains(TEXT("cizme")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot");
+		AuthoredScale = FVector(1.25f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -18.f);
+	}
+	else if (IdLower.Contains(TEXT("necklace")) || NameLower.Contains(TEXT("kolye")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace");
+		AuthoredScale = FVector(1.55f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -14.f);
+	}
+	else if (IdLower.Contains(TEXT("fish")) || NameLower.Contains(TEXT("uskumru")) || NameLower.Contains(TEXT("mercan")) || NameLower.Contains(TEXT("balik")))
+	{
+		AuthoredMeshPath = NameLower.Contains(TEXT("mercan"))
+			? TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper")
+			: TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel");
+		AuthoredScale = FVector(1.35f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -6.f);
+	}
+
+	if (AuthoredMeshPath)
+	{
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, AuthoredMeshPath))
+		{
+			ItemMesh->SetStaticMesh(Mesh);
+			ItemMesh->EmptyOverrideMaterials();
+			ItemMesh->SetRelativeScale3D(AuthoredScale);
+			ItemMesh->SetRelativeLocation(AuthoredRelLoc);
+			return;
+		}
+	}
+
 	FLinearColor Tint(0.58f, 0.56f, 0.52f, 1.f);
 	FVector Scale(0.30f, 0.30f, 0.22f);
 	const TCHAR* MeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
@@ -103,12 +155,6 @@ void AItemPickupActor::RefreshVisuals()
 		Tint = FLinearColor(0.85f, 0.70f, 0.22f, 1.f);
 		Scale = FVector(0.36f, 0.26f, 0.24f);
 	}
-	else if (IdLower.Contains(TEXT("fish")))
-	{
-		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
-		Tint = FLinearColor(0.22f, 0.62f, 0.68f, 1.f);
-		Scale = FVector(0.38f, 0.14f, 0.18f);
-	}
 	else if (IdLower.Contains(TEXT("diamond")))
 	{
 		Tint = FLinearColor(0.32f, 0.88f, 1.0f, 1.f);
@@ -130,6 +176,7 @@ void AItemPickupActor::RefreshVisuals()
 		ItemMesh->SetStaticMesh(Mesh);
 	}
 	ItemMesh->SetRelativeScale3D(Scale);
+	ItemMesh->SetRelativeLocation(FVector::ZeroVector);
 
 	if (UMaterialInterface* BaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
 	{

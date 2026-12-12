@@ -2,6 +2,8 @@
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/LatentActionManager.h"
+#include "Engine/LevelStreaming.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
 
@@ -34,6 +36,72 @@ void ACaveEntrancePortalActor::BeginPlay()
 	{
 		EntranceTrigger->OnComponentBeginOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleTriggerBeginOverlap);
 		EntranceTrigger->OnComponentEndOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleTriggerEndOverlap);
+	}
+
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+		{
+			EnsureInteriorLoadedForPrisoner(*It);
+		}
+	}
+}
+
+void ACaveEntrancePortalActor::EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Prisoner)
+{
+	if (!Prisoner)
+	{
+		return;
+	}
+
+	const FVector Loc = Prisoner->GetActorLocation();
+	const FVector Delta = Loc - GetActorLocation();
+	const float SideDot = FVector::DotProduct(Delta, GetActorForwardVector());
+	const float Lateral = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));
+	const bool bInsideCaveZone = (SideDot >= -100.f && SideDot <= 9500.f && Lateral <= 2800.f && Loc.Z <= 950.f);
+
+	if (!bInsideCaveZone)
+	{
+		return;
+	}
+
+	PruneInvalidPrisoners();
+	InsidePrisoners.Add(Prisoner);
+
+	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
+	{
+		DarknessVeilMesh->SetVisibility(false, true);
+	}
+
+	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
+	{
+		const bool bNeedsLoad = HasAuthority() ? !bInteriorLoaded : (Prisoner->IsLocallyControlled() && !bClientInteriorLoaded);
+		if (bNeedsLoad)
+		{
+			// Synchronous load + flush so cave floor & walls exist immediately for Alt+P / inside spawns!
+			if (ULevelStreaming* StreamingLevel = UGameplayStatics::GetStreamingLevel(this, CaveInteriorLevelName))
+			{
+				StreamingLevel->bShouldBlockOnLoad = true;
+				StreamingLevel->SetShouldBeLoaded(true);
+				StreamingLevel->SetShouldBeVisible(true);
+			}
+			else
+			{
+				UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, true, MakeLatentInfo());
+			}
+			if (UWorld* World = GetWorld())
+			{
+				World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
+			}
+			if (HasAuthority())
+			{
+				bInteriorLoaded = true;
+			}
+			else
+			{
+				bClientInteriorLoaded = true;
+			}
+		}
 	}
 }
 

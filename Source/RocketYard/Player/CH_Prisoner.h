@@ -14,6 +14,7 @@ class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
 class UAnimSequence;
+class ACaughtSeaActor;
 class AFishingBobber;
 struct FInputActionValue;
 
@@ -27,6 +28,7 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void Jump() override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -66,6 +68,22 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_ReelFishingLine();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
+	void Server_SetFishingReelHeld(bool bHeld);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
+	void Server_SlapHeldFish();
+
+	void PickupFloppingFish(ACaughtSeaActor* Fish);
+	void AttachCatchMeshToView(ACaughtSeaActor* Fish);
+	void ClearHeldFloppingFish(ACaughtSeaActor* Fish);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
 	FVector GetFishingRodTipWorldLocation() const;
 	void ClearActiveBobber(AFishingBobber* Bobber);
@@ -123,6 +141,9 @@ protected:
 	TObjectPtr<UStaticMeshComponent> EquippedToolMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
@@ -133,6 +154,9 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> ToolMesh_FishingRod;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_FishingReel;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
@@ -149,6 +173,12 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<AFishingBobber> ActiveFishingBobber;
+
+	UPROPERTY(ReplicatedUsing = OnRep_HeldFloppingFish, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
+
+	UFUNCTION()
+	void OnRep_HeldFloppingFish();
 
 	UFUNCTION()
 	void OnRep_EquippedTool();
@@ -169,6 +199,7 @@ protected:
 	float FlipTargetYaw = -14.f;
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;
+	float ReelSpinAngle = 0.f;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
 	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 
@@ -258,6 +289,8 @@ protected:
 
 	bool bWantsToSprint = false;
 	bool bStaminaExhausted = false;
+	float TimeSinceLastDamage = 999.f;
+	float StaminaRegenDelayTimer = 0.f;
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
 	void Server_SetSprinting(bool bNewSprinting);

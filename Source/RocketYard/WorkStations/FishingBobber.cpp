@@ -1,7 +1,5 @@
 #include "WorkStations/FishingBobber.h"
-
 #include "Player/CH_Prisoner.h"
-#include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -22,7 +20,6 @@ AFishingBobber::AFishingBobber()
 	BobberRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BobberRoot"));
 	SetRootComponent(BobberRoot);
 
-	// Classic red-and-cream Hurda-Pop fishing bobber
 	BobberTopMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BobberTopMesh"));
 	BobberTopMesh->SetupAttachment(BobberRoot);
 	BobberTopMesh->SetRelativeLocation(FVector(0.f, 0.f, 4.5f));
@@ -37,7 +34,6 @@ AFishingBobber::AFishingBobber()
 	BobberBottomMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	BobberBottomMesh->SetCastShadow(false);
 
-	// Expanding white water splash ring around bobber
 	SplashRingMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SplashRingMesh"));
 	SplashRingMesh->SetupAttachment(BobberRoot);
 	SplashRingMesh->SetRelativeLocation(FVector(0.f, 0.f, 0.f));
@@ -46,11 +42,16 @@ AFishingBobber::AFishingBobber()
 	SplashRingMesh->SetCastShadow(false);
 	SplashRingMesh->SetVisibility(false);
 
-	// Visible stretched fishing line from rod tip to bobber
 	FishingLineMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FishingLineMesh"));
 	FishingLineMesh->SetupAttachment(BobberRoot);
 	FishingLineMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	FishingLineMesh->SetCastShadow(false);
+
+	HookedCatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HookedCatchMesh"));
+	HookedCatchMesh->SetupAttachment(BobberRoot);
+	HookedCatchMesh->SetRelativeLocation(FVector(0.f, 0.f, -18.f));
+	HookedCatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HookedCatchMesh->SetVisibility(false);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereFinder.Succeeded())
@@ -75,6 +76,18 @@ AFishingBobber::AFishingBobber()
 		FishingLineMesh->SetMaterial(0, BasicMatFinder.Object);
 	}
 
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MackerelFinder(TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel"));
+	if (MackerelFinder.Succeeded()) { Mesh_Mackerel = MackerelFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SnapperFinder(TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper"));
+	if (SnapperFinder.Succeeded()) { Mesh_Snapper = SnapperFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BootFinder(TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot"));
+	if (BootFinder.Succeeded()) { Mesh_YellowBoot = BootFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> NeckFinder(TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"));
+	if (NeckFinder.Succeeded()) { Mesh_GoldNecklace = NeckFinder.Object; }
+
 	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Splash.SFX_Fish_Splash"));
 	if (SplashSfx.Succeeded()) { SplashSound = SplashSfx.Object; }
 
@@ -90,13 +103,17 @@ void AFishingBobber::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AFishingBobber, CasterPrisoner);
 	DOREPLIFETIME(AFishingBobber, BobberState);
+	DOREPLIFETIME(AFishingBobber, RolledCatchType);
+	DOREPLIFETIME(AFishingBobber, ReelSpeed);
+	DOREPLIFETIME(AFishingBobber, ReelProgress);
+	DOREPLIFETIME(AFishingBobber, EscapeDanger);
+	DOREPLIFETIME(AFishingBobber, bIsReelHeld);
 }
 
 void AFishingBobber::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Apply Hurda-Pop matte colors (Faded Red top, Cream White bottom, Foam White ring, Grey-White line)
 	if (BobberTopMesh)
 	{
 		if (UMaterialInstanceDynamic* RedMID = BobberTopMesh->CreateAndSetMaterialInstanceDynamic(0))
@@ -126,7 +143,43 @@ void AFishingBobber::BeginPlay()
 		}
 	}
 
-	SetLifeSpan(45.f);
+	RefreshHookedCatchVisual();
+	SetLifeSpan(60.f);
+}
+
+void AFishingBobber::OnRep_BobberState()
+{
+	RefreshHookedCatchVisual();
+}
+
+void AFishingBobber::RefreshHookedCatchVisual()
+{
+	if (!HookedCatchMesh)
+	{
+		return;
+	}
+
+	const bool bShowCatch = (BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::Biting);
+	HookedCatchMesh->SetVisibility(bShowCatch);
+	if (!bShowCatch)
+	{
+		return;
+	}
+
+	UStaticMesh* MeshToUse = Mesh_Mackerel;
+	FVector ScaleToUse(1.35f);
+	switch (RolledCatchType)
+	{
+	case ESeaCatchType::Mackerel:     MeshToUse = Mesh_Mackerel;     ScaleToUse = FVector(1.35f); break;
+	case ESeaCatchType::Snapper:      MeshToUse = Mesh_Snapper;      ScaleToUse = FVector(1.35f); break;
+	case ESeaCatchType::YellowBoot:   MeshToUse = Mesh_YellowBoot;   ScaleToUse = FVector(1.15f); break;
+	case ESeaCatchType::GoldNecklace: MeshToUse = Mesh_GoldNecklace; ScaleToUse = FVector(1.45f); break;
+	}
+	if (MeshToUse)
+	{
+		HookedCatchMesh->SetStaticMesh(MeshToUse);
+		HookedCatchMesh->SetRelativeScale3D(ScaleToUse);
+	}
 }
 
 void AFishingBobber::LaunchFromCaster(ACH_Prisoner* InCaster, const FVector& InitialVelocity)
@@ -135,7 +188,7 @@ void AFishingBobber::LaunchFromCaster(ACH_Prisoner* InCaster, const FVector& Ini
 	Velocity = InitialVelocity;
 	BobberState = EFishingBobberState::Flying;
 	StateTimer = 0.f;
-	BiteWaitDuration = FMath::FRandRange(2.8f, 6.2f);
+	BiteWaitDuration = FMath::FRandRange(2.4f, 5.2f);
 }
 
 void AFishingBobber::Multicast_PlayFishingSFX_Implementation(int32 SfxType, const FVector& Location)
@@ -185,8 +238,16 @@ void AFishingBobber::UpdateFishingLineVisual()
 	const FRotator LineRot = FRotationMatrix::MakeFromZ(Delta.GetSafeNormal()).Rotator();
 	FishingLineMesh->SetWorldLocation(MidPoint);
 	FishingLineMesh->SetWorldRotation(LineRot);
-	// Default UE cylinder is 100cm tall, 100cm wide -> scale Z = Dist/100, XY = 0.006 (~6mm visible line)
 	FishingLineMesh->SetWorldScale3D(FVector(0.006f, 0.006f, Dist / 100.f));
+}
+
+void AFishingBobber::SetReelHeld(bool bHeld)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	bIsReelHeld = bHeld;
 }
 
 void AFishingBobber::HandleReelInput()
@@ -196,45 +257,23 @@ void AFishingBobber::HandleReelInput()
 		return;
 	}
 
-	if (BobberState == EFishingBobberState::Biting)
+	if (BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::Biting)
 	{
-		PullsRemaining = FMath::Max(0, PullsRemaining - 1);
-		if (PullsRemaining <= 0)
-		{
-			AwardCatchAndFinish();
-		}
-		else
-		{
-			// Big catch tug-of-war! Extend escape window and notify player
-			BiteEscapeTimer = 1.6f;
-			Multicast_PlayFishingSFX(0, GetActorLocation());
-			if (CasterPrisoner)
-			{
-				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
-				{
-					const int32 DonePulls = RequiredPulls - PullsRemaining;
-					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("BUYUK BALIK! Cekmeye devam et! (%d/%d)"), DonePulls, RequiredPulls)));
-				}
-			}
-		}
+		bIsReelHeld = true;
 		return;
 	}
 
-	// Reeling back while floating, flying, or on ground cancels cleanly
+	// Reeling back while floating, flying, or on ground cancels cast cleanly
 	if (CasterPrisoner)
 	{
-		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Olta geri cekildi.")));
-		}
 		CasterPrisoner->ClearActiveBobber(this);
 	}
 	Destroy();
 }
 
-void AFishingBobber::AwardCatchAndFinish()
+void AFishingBobber::SpawnShoreCatchAndFinish()
 {
-	if (!HasAuthority() || !CasterPrisoner)
+	if (!HasAuthority() || !CasterPrisoner || !GetWorld())
 	{
 		Destroy();
 		return;
@@ -242,80 +281,35 @@ void AFishingBobber::AwardCatchAndFinish()
 
 	Multicast_PlayFishingSFX(2, GetActorLocation());
 
-	UCOMP_PrisonerStash* Stash = CasterPrisoner->GetStashComponent();
-	APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController());
+	const FVector CasterLoc = CasterPrisoner->GetActorLocation();
+	const FVector Forward2D = CasterPrisoner->GetActorForwardVector().GetSafeNormal2D();
+	const FVector RodTip = CasterPrisoner->GetFishingRodTipWorldLocation();
 
-	if (Stash)
+	// Resolve dry shore ground point right in front of the angler so catch lands cleanly on pier/beach
+	FVector ShoreTarget = CasterLoc + Forward2D * 85.f - FVector(0.f, 0.f, 75.f);
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	Params.AddIgnoredActor(CasterPrisoner);
+
+	FHitResult ShoreHit;
+	const FVector FrontStart = CasterLoc + Forward2D * 105.f + FVector(0.f, 0.f, 120.f);
+	const FVector FrontEnd = CasterLoc + Forward2D * 105.f - FVector(0.f, 0.f, 180.f);
+	if (GetWorld()->LineTraceSingleByChannel(ShoreHit, FrontStart, FrontEnd, ECC_Visibility, Params) && ShoreHit.ImpactPoint.Z > WaterSurfaceZ + 8.f)
 	{
-		const float Roll = FMath::FRand();
-		if (bIsBigCatch)
-		{
-			// Big catch: 55% Giant Golden Fish (+2 Fish), 45% Smuggled Underwater Contraband!
-			if (Roll < 0.55f)
-			{
-				FInventoryItemData BigFish;
-				BigFish.ItemId = FName(TEXT("Fish"));
-				BigFish.DisplayName = FText::FromString(TEXT("Dev Altin Balik"));
-				BigFish.Quantity = 2;
-				BigFish.QuotaValue = 1;
-				Stash->AddLegalItem(BigFish);
-				if (PC)
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("DEV ALTIN BALIK TUTTUN! (+2 Balik -> Sepet)")));
-				}
-			}
-			else
-			{
-				const bool bIsWatch = FMath::RandBool();
-				FInventoryItemData Loot;
-				Loot.ItemId = bIsWatch ? FName(TEXT("SunkenGoldWatch")) : FName(TEXT("SmugglerCasket"));
-				Loot.DisplayName = FText::FromString(bIsWatch ? TEXT("Batik Altin Saat") : TEXT("Batik Kacak Kasa"));
-				Loot.Quantity = 1;
-				Loot.QuotaValue = 0;
-				Loot.Category = EItemCategory::Contraband;
-				Loot.BaseValue = bIsWatch ? 220 : 340;
-				Stash->AddContrabandItem(Loot);
-				if (PC)
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-						TEXT("KACAK GANIMET! %s Gizli Zulaya alindi! (Gece teknesine sat!)"),
-						*Loot.DisplayName.ToString())));
-				}
-			}
-		}
-		else
-		{
-			// Normal catch: 78% Fresh Fish (+1 Fish), 22% Comedic Junk (Old Boot / Rusty Can)!
-			if (Roll < 0.78f)
-			{
-				FInventoryItemData Fish;
-				Fish.ItemId = FName(TEXT("Fish"));
-				Fish.DisplayName = FText::FromString(TEXT("Balik"));
-				Fish.Quantity = 1;
-				Fish.QuotaValue = 1;
-				Stash->AddLegalItem(Fish);
+		ShoreTarget = ShoreHit.ImpactPoint + FVector(0.f, 0.f, 8.f);
+	}
+	else if (GetWorld()->LineTraceSingleByChannel(ShoreHit, CasterLoc + FVector(0.f, 0.f, 80.f), CasterLoc - FVector(0.f, 0.f, 160.f), ECC_Visibility, Params) && ShoreHit.ImpactPoint.Z > WaterSurfaceZ + 4.f)
+	{
+		ShoreTarget = ShoreHit.ImpactPoint + Forward2D * 28.f + FVector(0.f, 0.f, 8.f);
+	}
 
-				int32 TotalLegal = 0;
-				for (const FInventoryItemData& Entry : Stash->LegalBasket)
-				{
-					TotalLegal += FMath::Max(1, Entry.Quantity);
-				}
-				if (PC)
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 Balik tutuldu! (Sepet: %d)"), TotalLegal)));
-				}
-			}
-			else
-			{
-				const bool bIsBoot = FMath::RandBool();
-				if (PC)
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(bIsBoot
-						? TEXT("Eski yirtik cizme cikti... (Geri attin!)")
-						: TEXT("Pasli konserve kutusu cikti... (Isine yaramaz!)")));
-				}
-			}
-		}
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.Owner = CasterPrisoner;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	if (ACaughtSeaActor* CatchActor = GetWorld()->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), RodTip, FRotator::ZeroRotator, SpawnParams))
+	{
+		CatchActor->InitCatch(RolledCatchType, RodTip, ShoreTarget, WaterHookLoc, WaterSurfaceZ, CasterPrisoner);
 	}
 
 	CasterPrisoner->ClearActiveBobber(this);
@@ -329,10 +323,9 @@ void AFishingBobber::Tick(float DeltaTime)
 	WaveClock += DeltaTime;
 	UpdateFishingLineVisual();
 
-	// Animate expanding water splash ring on all clients
 	if (SplashRingMesh)
 	{
-		if (BobberState == EFishingBobberState::Biting)
+		if (BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::Biting)
 		{
 			SplashRingMesh->SetVisibility(true);
 			const float Pulse = 0.55f + 0.55f * FMath::Abs(FMath::Sin(WaveClock * 11.f));
@@ -351,7 +344,6 @@ void AFishingBobber::Tick(float DeltaTime)
 		}
 	}
 
-	// Visual bobbing / biting plunge on meshes
 	if (BobberTopMesh && BobberBottomMesh)
 	{
 		float OffsetZ = 0.f;
@@ -360,13 +352,20 @@ void AFishingBobber::Tick(float DeltaTime)
 		{
 			OffsetZ = FMath::Sin(WaveClock * 3.2f) * 3.5f;
 		}
-		else if (BobberState == EFishingBobberState::Biting)
+		else if (BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::Biting)
 		{
-			OffsetZ = -12.f + FMath::Sin(WaveClock * 24.f) * 5.f;
-			ShakeX = FMath::Sin(WaveClock * 32.f) * 4.5f;
+			OffsetZ = -10.f + FMath::Sin(WaveClock * 22.f) * 5.f;
+			ShakeX = FMath::Sin(WaveClock * 28.f) * 5.5f;
 		}
 		BobberTopMesh->SetRelativeLocation(FVector(ShakeX, 0.f, 4.5f + OffsetZ));
 		BobberBottomMesh->SetRelativeLocation(FVector(ShakeX, 0.f, -3.5f + OffsetZ));
+	}
+
+	if (HookedCatchMesh && HookedCatchMesh->IsVisible() && CasterPrisoner)
+	{
+		const FVector ToRod = (CasterPrisoner->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+		const float TailWiggle = FMath::Sin(WaveClock * 18.f) * 26.f;
+		HookedCatchMesh->SetWorldRotation(FRotator(0.f, ToRod.Rotation().Yaw + TailWiggle, FMath::Sin(WaveClock * 12.f) * 16.f));
 	}
 
 	if (!HasAuthority())
@@ -374,8 +373,7 @@ void AFishingBobber::Tick(float DeltaTime)
 		return;
 	}
 
-	// Auto-cancel if caster died or walked too far (> 28m)
-	if (!CasterPrisoner || FVector::Dist(CasterPrisoner->GetActorLocation(), GetActorLocation()) > 2800.f)
+	if (!CasterPrisoner || FVector::Dist(CasterPrisoner->GetActorLocation(), GetActorLocation()) > 3000.f)
 	{
 		if (CasterPrisoner)
 		{
@@ -391,7 +389,7 @@ void AFishingBobber::Tick(float DeltaTime)
 		Velocity.Z -= 980.f * DeltaTime;
 		const FVector NextLoc = PrevLoc + Velocity * DeltaTime;
 
-		// 1) Co-op Troll (Secenek C): Check if hook hits another prisoner in flight!
+		// Co-op Teammate Hook Yank
 		if (GetWorld())
 		{
 			for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
@@ -406,18 +404,8 @@ void AFishingBobber::Tick(float DeltaTime)
 				{
 					FVector PullDir = (CasterPrisoner->GetActorLocation() - Target->GetActorLocation());
 					PullDir.Z = 0.f;
-					PullDir = PullDir.GetSafeNormal();
-					Target->LaunchCharacter(PullDir * 520.f + FVector(0.f, 0.f, 250.f), true, true);
-
+					Target->LaunchCharacter(PullDir.GetSafeNormal() * 520.f + FVector(0.f, 0.f, 250.f), true, true);
 					Multicast_PlayFishingSFX(2, TargetCenter);
-					if (APC_PrisonerController* CasterPC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
-					{
-						CasterPC->Client_ShowStatusMessage(FText::FromString(TEXT("Oltayi arkadasina taktin! Kendine cekiyorsun!")));
-					}
-					if (APC_PrisonerController* VictimPC = Cast<APC_PrisonerController>(Target->GetController()))
-					{
-						VictimPC->Client_ShowStatusMessage(FText::FromString(TEXT("Biri seni oltayla cekti!")));
-					}
 					CasterPrisoner->ClearActiveBobber(this);
 					Destroy();
 					return;
@@ -425,7 +413,7 @@ void AFishingBobber::Tick(float DeltaTime)
 			}
 		}
 
-		// 2) Check ocean water surface hit (Z <= WaterSurfaceZ)
+		// Ocean water hit
 		if (NextLoc.Z <= WaterSurfaceZ)
 		{
 			SetActorLocation(FVector(NextLoc.X, NextLoc.Y, WaterSurfaceZ));
@@ -433,14 +421,10 @@ void AFishingBobber::Tick(float DeltaTime)
 			BobberState = EFishingBobberState::Floating;
 			StateTimer = 0.f;
 			Multicast_PlayFishingSFX(0, GetActorLocation());
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Olta suya dustu... Balik bekleniyor...")));
-			}
 			return;
 		}
 
-		// 3) Check solid ground/pier collision
+		// Solid ground hit
 		FHitResult Hit;
 		FCollisionQueryParams Params;
 		Params.AddIgnoredActor(this);
@@ -451,10 +435,6 @@ void AFishingBobber::Tick(float DeltaTime)
 			Velocity = FVector::ZeroVector;
 			BobberState = EFishingBobberState::LandedOnGround;
 			StateTimer = 0.f;
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Olta karaya dustu! Denize dogru at.")));
-			}
 			return;
 		}
 
@@ -465,34 +445,80 @@ void AFishingBobber::Tick(float DeltaTime)
 		StateTimer += DeltaTime;
 		if (StateTimer >= BiteWaitDuration)
 		{
-			BobberState = EFishingBobberState::Biting;
-			bIsBigCatch = (FMath::FRand() < 0.33f);
-			RequiredPulls = bIsBigCatch ? 3 : 1;
-			PullsRemaining = RequiredPulls;
-			BiteEscapeTimer = bIsBigCatch ? 3.5f : 3.0f;
+			// Roll sea catch: 42% Mackerel, 32% Snapper, 16% YellowBoot, 10% GoldNecklace
+			const float R = FMath::FRand();
+			if (R < 0.42f)      RolledCatchType = ESeaCatchType::Mackerel;
+			else if (R < 0.74f) RolledCatchType = ESeaCatchType::Snapper;
+			else if (R < 0.90f) RolledCatchType = ESeaCatchType::YellowBoot;
+			else                RolledCatchType = ESeaCatchType::GoldNecklace;
 
-			Multicast_PlayFishingSFX(1, GetActorLocation());
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(bIsBigCatch
-					? TEXT("BUYUK BIR SEY VURDU! [SOL TIK] ile hizli cek!")
-					: TEXT("BALIK VURDU! [SOL TIK] ile cek!")));
-			}
+			WaterHookLoc = GetActorLocation();
+			ReelSpeed = 0.48f; // Start gracefully inside sweet spot so player has reaction time!
+			ReelProgress = 0.f;
+			EscapeDanger = 0.f;
+			bIsReelHeld = false;
+			BobberState = EFishingBobberState::Reeling;
+			RefreshHookedCatchVisual();
+			Multicast_PlayFishingSFX(1, WaterHookLoc);
 		}
 	}
-	else if (BobberState == EFishingBobberState::Biting)
+	else if (BobberState == EFishingBobberState::Reeling)
 	{
-		BiteEscapeTimer -= DeltaTime;
-		if (BiteEscapeTimer <= 0.f)
+		// Update reel tension/speed from Left Click hold vs release
+		if (bIsReelHeld)
 		{
-			// Fish escaped — go back to floating so player can keep fishing without recasting!
-			BobberState = EFishingBobberState::Floating;
-			StateTimer = 0.f;
-			BiteWaitDuration = FMath::FRandRange(2.8f, 5.8f);
+			ReelSpeed = FMath::Clamp(ReelSpeed + DeltaTime * 0.85f, 0.f, 1.f);
+		}
+		else
+		{
+			ReelSpeed = FMath::Clamp(ReelSpeed - DeltaTime * 0.68f, 0.f, 1.f);
+		}
+
+		// Evaluate speed zone: Sweet Spot = [0.32 .. 0.68]
+		if (ReelSpeed >= 0.32f && ReelSpeed <= 0.68f)
+		{
+			EscapeDanger = FMath::Max(0.f, EscapeDanger - DeltaTime * 0.45f);
+			ReelProgress = FMath::Min(1.f, ReelProgress + DeltaTime * 0.27f); // ~3.7s steady reeling
+		}
+		else if (ReelSpeed < 0.32f)
+		{
+			EscapeDanger += DeltaTime * 0.30f;
+			ReelProgress = FMath::Max(0.f, ReelProgress - DeltaTime * 0.04f);
+		}
+		else
+		{
+			EscapeDanger += DeltaTime * 0.38f;
+			ReelProgress = FMath::Min(0.94f, ReelProgress + DeltaTime * 0.08f);
+		}
+
+		// Physically drag bobber + hooked 3D catch across water surface toward the caster's rod!
+		const FVector RodTip = CasterPrisoner->GetFishingRodTipWorldLocation();
+		FVector PullEnd(RodTip.X, RodTip.Y, WaterSurfaceZ + 4.f);
+		const FVector PullDir = (PullEnd - WaterHookLoc).GetSafeNormal2D();
+		const FVector SideVec(-PullDir.Y, PullDir.X, 0.f);
+		FVector PulledPos = FMath::Lerp(WaterHookLoc, PullEnd, ReelProgress);
+		PulledPos.Z = FMath::Lerp(WaterSurfaceZ, RodTip.Z - 35.f, FMath::Max(0.f, (ReelProgress - 0.75f) / 0.25f));
+		PulledPos += SideVec * (FMath::Sin(WaveClock * 9.f) * 28.f * (1.f - ReelProgress));
+		SetActorLocation(PulledPos);
+
+		if (EscapeDanger >= 1.f)
+		{
+			Multicast_PlayFishingSFX(0, GetActorLocation());
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balik kacti! Tekrar bekle...")));
+				const TCHAR* Reason = (ReelSpeed > 0.68f)
+					? TEXT("BALIK KACTI! (COK HIZLI CEKTIN!)")
+					: TEXT("BALIK KACTI! (COK YAVAS CEKTIN!)");
+				PC->Client_ShowStatusMessage(FText::FromString(Reason));
 			}
+			CasterPrisoner->ClearActiveBobber(this);
+			Destroy();
+			return;
+		}
+
+		if (ReelProgress >= 1.f)
+		{
+			SpawnShoreCatchAndFinish();
 		}
 	}
 	else if (BobberState == EFishingBobberState::LandedOnGround)
