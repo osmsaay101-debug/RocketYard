@@ -30,22 +30,42 @@ namespace
 			return CachedFont.Get();
 		}
 
-		if (UFontFace* Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Bold.FF_RocketYard_Bold")))
+		// Prefer sleek condensed Concept 2 font (BarlowCondensed-SemiBold), fallback to RussoOne
+		UFontFace* Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Clean.FF_RocketYard_Clean"));
+		if (!Face)
 		{
-			UFont* RuntimeFont = NewObject<UFont>(GetTransientPackage(), TEXT("RocketYardRuntimeBoldFont"));
+			Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Bold.FF_RocketYard_Bold"));
+		}
+		if (Face)
+		{
+			UFont* RuntimeFont = NewObject<UFont>(GetTransientPackage(), TEXT("RocketYardRuntimeCleanFont"));
 			if (RuntimeFont)
 			{
 				RuntimeFont->FontCacheType = EFontCacheType::Runtime;
-				RuntimeFont->CompositeFont.DefaultTypeface.Fonts.Empty();
+				FCompositeFont& CompFont = RuntimeFont->GetMutableInternalCompositeFont();
+				CompFont.DefaultTypeface.Fonts.Empty();
 				FTypefaceEntry Entry(FName(TEXT("Regular")));
 				Entry.Font = FFontData(Face);
-				RuntimeFont->CompositeFont.DefaultTypeface.Fonts.Add(Entry);
+				CompFont.DefaultTypeface.Fonts.Add(Entry);
 				RuntimeFont->AddToRoot();
 				CachedFont = RuntimeFont;
 				return RuntimeFont;
 			}
 		}
 		return nullptr;
+	}
+
+	FSlateBrush MakeSleekRoundedBrush(const FLinearColor& FillCol, const FLinearColor& BorderCol, float CornerRad = 4.f, float BorderWidth = 1.f)
+	{
+		FSlateBrush Brush;
+		Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
+		Brush.TintColor = FSlateColor(FillCol);
+		Brush.OutlineSettings.CornerRadii = FVector4(CornerRad, CornerRad, CornerRad, CornerRad);
+		Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+		Brush.OutlineSettings.Width = BorderWidth;
+		Brush.OutlineSettings.Color = FSlateColor(BorderCol);
+		Brush.OutlineSettings.bUseBrushTransparency = false;
+		return Brush;
 	}
 
 	FSlateBrush MakeNineSliceBrush(UTexture2D* Tex, const FMargin& Margin, const FLinearColor& Tint = FLinearColor::White)
@@ -71,16 +91,16 @@ namespace
 UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/ConceptC/T_UI_RivetedPanel.T_UI_RivetedPanel")))
+	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/ConceptC/T_UI_C2_SteelPanel.T_UI_C2_SteelPanel")))
 	{
-		Panel->SetBrush(MakeNineSliceBrush(PanelTex, FMargin(0.18f), FLinearColor::White));
+		Panel->SetBrush(MakeNineSliceBrush(PanelTex, FMargin(0.14f), FLinearColor::White));
 		Panel->SetBrushColor(FLinearColor::White);
 	}
 	else
 	{
 		Panel->SetBrushColor(Tint);
 	}
-	Panel->SetPadding(FMargin(24.f, 22.f, 24.f, 20.f));
+	Panel->SetPadding(FMargin(20.f, 18.f, 20.f, 16.f));
 	return Panel;
 }
 
@@ -90,8 +110,8 @@ UTextBlock* FRocketYardUIBuilder::MakeText(UWidgetTree* Tree, FName Name, const 
 	Txt->SetText(FText::FromString(InitialText));
 	Txt->SetColorAndOpacity(FSlateColor(Color));
 	Txt->SetAutoWrapText(true);
-	Txt->SetShadowOffset(FVector2D(1.5f, 2.0f));
-	Txt->SetShadowColorAndOpacity(FLinearColor(0.02f, 0.01f, 0.01f, 0.90f));
+	Txt->SetShadowOffset(FVector2D(1.0f, 1.2f));
+	Txt->SetShadowColorAndOpacity(FLinearColor(0.0f, 0.0f, 0.0f, 0.72f));
 
 	FSlateFontInfo FontInfo = Txt->GetFont();
 	if (UFont* CustomFont = GetRocketYardBoldFont())
@@ -104,8 +124,7 @@ UTextBlock* FRocketYardUIBuilder::MakeText(UWidgetTree* Tree, FName Name, const 
 		FontInfo.TypefaceFontName = FName(TEXT("Bold"));
 	}
 	FontInfo.Size = FontSize;
-	FontInfo.OutlineSettings.OutlineSize = (FontSize >= 14) ? 2 : 1;
-	FontInfo.OutlineSettings.OutlineColor = FLinearColor(0.06f, 0.04f, 0.03f, 0.95f);
+	FontInfo.OutlineSettings.OutlineSize = 0;
 	Txt->SetFont(FontInfo);
 	return Txt;
 }
@@ -114,34 +133,24 @@ UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const F
 {
 	UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
 
-	UTexture2D* BtnTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/ConceptC/T_UI_PaintedButton.T_UI_PaintedButton"));
-	if (!BtnTex)
-	{
-		BtnTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/T_UI_ScrapButton.T_UI_ScrapButton"));
-	}
+	const FLinearColor NormalFill(BgColor.R * 0.82f, BgColor.G * 0.82f, BgColor.B * 0.82f, 0.92f);
+	const FLinearColor HoverFill(
+		FMath::Min(1.f, BgColor.R * 1.15f + 0.06f),
+		FMath::Min(1.f, BgColor.G * 1.15f + 0.06f),
+		FMath::Min(1.f, BgColor.B * 1.15f + 0.06f),
+		0.98f);
+	const FLinearColor PressFill(BgColor.R * 0.62f, BgColor.G * 0.62f, BgColor.B * 0.62f, 0.95f);
+	const FLinearColor RimNormal(0.45f, 0.52f, 0.58f, 0.85f);
+	const FLinearColor RimHover(0.24f, 0.84f, 0.88f, 1.0f);
 
-	if (BtnTex)
-	{
-		FButtonStyle Style = Btn->GetStyle();
-		const FLinearColor HoverTint = FLinearColor(
-			FMath::Min(1.f, BgColor.R * 1.28f + 0.08f),
-			FMath::Min(1.f, BgColor.G * 1.28f + 0.08f),
-			FMath::Min(1.f, BgColor.B * 1.28f + 0.06f),
-			1.f);
-		const FLinearColor PressTint = FLinearColor(BgColor.R * 0.72f, BgColor.G * 0.72f, BgColor.B * 0.72f, 1.f);
-
-		Style.SetNormal(MakeNineSliceBrush(BtnTex, FMargin(0.16f, 0.25f), BgColor));
-		Style.SetHovered(MakeNineSliceBrush(BtnTex, FMargin(0.16f, 0.25f), HoverTint));
-		Style.SetPressed(MakeNineSliceBrush(BtnTex, FMargin(0.16f, 0.25f), PressTint));
-		Style.SetNormalPadding(FMargin(16.f, 9.f));
-		Style.SetPressedPadding(FMargin(16.f, 11.f, 16.f, 7.f));
-		Btn->SetStyle(Style);
-		Btn->SetBackgroundColor(FLinearColor::White);
-	}
-	else
-	{
-		Btn->SetBackgroundColor(BgColor);
-	}
+	FButtonStyle Style = Btn->GetStyle();
+	Style.SetNormal(MakeSleekRoundedBrush(NormalFill, RimNormal, 4.f, 1.2f));
+	Style.SetHovered(MakeSleekRoundedBrush(HoverFill, RimHover, 4.f, 1.5f));
+	Style.SetPressed(MakeSleekRoundedBrush(PressFill, RimNormal, 4.f, 1.2f));
+	Style.SetNormalPadding(FMargin(14.f, 8.f));
+	Style.SetPressedPadding(FMargin(14.f, 9.f, 14.f, 7.f));
+	Btn->SetStyle(Style);
+	Btn->SetBackgroundColor(FLinearColor::White);
 
 	const FName LabelName(*FString::Printf(TEXT("%s_Label"), *Name.ToString()));
 	UTextBlock* LabelWidget = MakeText(Tree, LabelName, Label, 16, FLinearColor::White);

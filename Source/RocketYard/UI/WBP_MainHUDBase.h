@@ -385,6 +385,15 @@ private:
 	TObjectPtr<UTextBlock> Txt_RingCenterAlert;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_RingHealthPct;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_RingStaminaPct;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UBorder>> HotbarSlotBorders;
+
+	UPROPERTY(Transient)
 	TArray<TObjectPtr<UImage>> HotbarSlotBgs;
 
 	UPROPERTY(Transient)
@@ -483,6 +492,19 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_UI_PauseDivider;
+
+	// Concept 2 Industrial Steel & Glass Textures
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_C2_SteelPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_C2_SubFrame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_C2_TealHeader;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_C2_CrimsonHeader;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_SettingsQuality;
