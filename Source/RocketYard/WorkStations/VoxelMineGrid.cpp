@@ -40,7 +40,7 @@ AVoxelMineGrid::AVoxelMineGrid()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMat(TEXT("/Game/Art/MineElevator/M_Shaft_GhostPreview.M_Shaft_GhostPreview"));
 	if (GhostMat.Succeeded()) { GhostMaterial = GhostMat.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SoilMat(TEXT("/Game/Art/MineElevator/M_MineBlock_Dirt.M_MineBlock_Dirt"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SoilMat(TEXT("/Game/Art/MineElevator/M_MineSoil_PBR.M_MineSoil_PBR"));
 	if (SoilMat.Succeeded()) { SoilMaterial = SoilMat.Object; }
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> HitSfx(TEXT("/Game/Audio/Environment/SFX_Mine_PickHit.SFX_Mine_PickHit"));
@@ -829,7 +829,7 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
 				const float Yaw = static_cast<float>(Hash % 360u);
 				const float HpRatio = CellHealth.IsValidIndex(Idx) ? FMath::Clamp(static_cast<float>(CellHealth[Idx]) / 5.f, 0.f, 1.0f) : 1.0f;
-				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 55.f), FVector(FMath::Lerp(0.85f, 1.35f, HpRatio)));
+				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 118.f), FVector(FMath::Lerp(0.75f, 1.15f, HpRatio)));
 				OreBlockISM->AddInstance(RockXform);
 				OreInstanceToCell.Add(Idx);
 			}

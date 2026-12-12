@@ -109,7 +109,8 @@ def carve_cage_floor_opening():
 
 def build_floor_hatch():
     """Build SM_MineElevator_FloorHatch.fbx with pivot/origin at back hinge edge (0, 0, 0).
-    Extends along +X from 0.00 to 1.38m, Y from -0.69 to +0.69m, Z from 0.00 to 0.065m.
+    Extends along +X from 0.00 to 1.42m, Y from -0.71 to +0.71m, Z from 0.00 to 0.055m
+    so it sits flush atop the 1.36m x 1.36m carved floor opening with a 3cm overlap rim!
     """
     bpy.ops.wm.read_factory_settings(use_empty=True)
     sc = bpy.context.scene
@@ -121,49 +122,51 @@ def build_floor_hatch():
     mat_hazard = make_mat("M_Hatch_Hazard", (0.86, 0.62, 0.10, 1.0), metallic=0.25, roughness=0.42)
 
     parts = []
-    frame_h = 0.065
+    span = 1.42
+    half_y = span * 0.5
+    frame_h = 0.055
     frame_z = frame_h * 0.5
-    bar_w = 0.09
+    bar_w = 0.095
 
-    # 1) Outer steel frame (1.38m x 1.38m)
-    parts.append(add_box("Frame_Back",  (bar_w * 0.5, 0.0, frame_z),          (bar_w, 1.38, frame_h), mat_steel))
-    parts.append(add_box("Frame_Front", (1.38 - bar_w * 0.5, 0.0, frame_z),   (bar_w, 1.38, frame_h), mat_steel))
-    parts.append(add_box("Frame_Left",  (0.69, -0.69 + bar_w * 0.5, frame_z), (1.38 - 2 * bar_w, bar_w, frame_h), mat_steel))
-    parts.append(add_box("Frame_Right", (0.69,  0.69 - bar_w * 0.5, frame_z), (1.38 - 2 * bar_w, bar_w, frame_h), mat_steel))
+    # 1) Outer steel frame (1.42m x 1.42m)
+    parts.append(add_box("Frame_Back",  (bar_w * 0.5, 0.0, frame_z),              (bar_w, span, frame_h), mat_steel))
+    parts.append(add_box("Frame_Front", (span - bar_w * 0.5, 0.0, frame_z),       (bar_w, span, frame_h), mat_steel))
+    parts.append(add_box("Frame_Left",  (half_y, -half_y + bar_w * 0.5, frame_z), (span - 2 * bar_w, bar_w, frame_h), mat_steel))
+    parts.append(add_box("Frame_Right", (half_y,  half_y - bar_w * 0.5, frame_z), (span - 2 * bar_w, bar_w, frame_h), mat_steel))
 
     # 2) Heavy industrial grate grid (6 x-bars and 6 y-bars inside frame)
-    grate_span = 1.38 - 2.0 * bar_w
+    grate_span = span - 2.0 * bar_w
     for i in range(6):
         t = (i + 1) / 7.0
-        gy = -0.69 + 1.38 * t
-        gx = 1.38 * t
-        parts.append(add_box(f"GrateX_{i}", (0.69, gy, frame_z), (grate_span, 0.032, 0.042), mat_steel))
-        parts.append(add_box(f"GrateY_{i}", (gx, 0.0, frame_z), (0.032, grate_span, 0.042), mat_steel))
+        gy = -half_y + span * t
+        gx = span * t
+        parts.append(add_box(f"GrateX_{i}", (half_y, gy, frame_z), (grate_span, 0.032, 0.038), mat_steel))
+        parts.append(add_box(f"GrateY_{i}", (gx, 0.0, frame_z),    (0.032, grate_span, 0.038), mat_steel))
 
-    # 3) Two hinge barrels along X = 0.0 (Y = +-0.45m)
+    # 3) Two hinge barrels flush inside back edge (X = 0.035, Y = +-0.45m)
     for hy in (-0.45, 0.45):
         parts.append(add_cyl(
-            f"Hinge_{hy}", (0.0, hy, frame_z),
-            radius=0.042, depth=0.18, mat=mat_steel,
+            f"Hinge_{hy}", (0.035, hy, frame_z),
+            radius=0.030, depth=0.18, mat=mat_steel,
             rot=(math.radians(90.0), 0.0, 0.0), verts=16
         ))
 
     # 4) Hazard-yellow rim trim + raised front grab handle loop (slot 1)
-    parts.append(add_box("Hazard_Front", (1.335, 0.0, 0.068), (0.07, 1.32, 0.012), mat_hazard))
-    parts.append(add_box("Hazard_Left",  (0.69, -0.645, 0.068), (1.22, 0.06, 0.012), mat_hazard))
-    parts.append(add_box("Hazard_Right", (0.69,  0.645, 0.068), (1.22, 0.06, 0.012), mat_hazard))
+    parts.append(add_box("Hazard_Front", (span - 0.045, 0.0, frame_h + 0.004),      (0.07, span - 0.06, 0.010), mat_hazard))
+    parts.append(add_box("Hazard_Left",  (half_y, -half_y + 0.045, frame_h + 0.004), (span - 0.16, 0.06, 0.010), mat_hazard))
+    parts.append(add_box("Hazard_Right", (half_y,  half_y - 0.045, frame_h + 0.004), (span - 0.16, 0.06, 0.010), mat_hazard))
 
-    # Grab handle arch near front edge (X = 1.24m)
-    parts.append(add_cyl("Handle_PostL", (1.24, -0.14, 0.090), 0.018, 0.06, mat_hazard))
-    parts.append(add_cyl("Handle_PostR", (1.24,  0.14, 0.090), 0.018, 0.06, mat_hazard))
-    parts.append(add_cyl("Handle_Grip",  (1.24,  0.00, 0.118), 0.022, 0.30, mat_hazard, rot=(math.radians(90.0), 0.0, 0.0)))
+    # Grab handle arch near front edge (X = 1.28m)
+    parts.append(add_cyl("Handle_PostL", (1.28, -0.14, frame_h + 0.025), 0.018, 0.055, mat_hazard))
+    parts.append(add_cyl("Handle_PostR", (1.28,  0.14, frame_h + 0.025), 0.018, 0.055, mat_hazard))
+    parts.append(add_cyl("Handle_Grip",  (1.28,  0.00, frame_h + 0.052), 0.022, 0.30, mat_hazard, rot=(math.radians(90.0), 0.0, 0.0)))
 
     # Corner rivets
-    for rx in (0.05, 1.33):
-        for ry in (-0.64, 0.64):
-            parts.append(add_cyl(f"Rivet_{rx}_{ry}", (rx, ry, 0.070), 0.018, 0.014, mat_steel, verts=10))
+    for rx in (0.05, span - 0.05):
+        for ry in (-half_y + 0.05, half_y - 0.05):
+            parts.append(add_cyl(f"Rivet_{rx}_{ry}", (rx, ry, frame_h + 0.006), 0.018, 0.012, mat_steel, verts=10))
 
-    # Join all hatch parts into one mesh keeping origin at (0, 0, 0)
+    # Join all hatch parts into one mesh and lock origin to exact (0, 0, 0) hinge line
     bpy.ops.object.select_all(action="DESELECT")
     for p in parts:
         p.select_set(True)
@@ -171,6 +174,9 @@ def build_floor_hatch():
     bpy.ops.object.join()
     hatch = bpy.context.active_object
     hatch.name = "SM_MineElevator_FloorHatch"
+
+    sc.cursor.location = (0.0, 0.0, 0.0)
+    bpy.ops.object.origin_set(type="ORIGIN_CURSOR")
 
     bpy.ops.object.mode_set(mode="EDIT")
     bpy.ops.mesh.select_all(action="SELECT")
@@ -186,7 +192,8 @@ def build_floor_hatch():
         apply_scale_options="FBX_SCALE_ALL",
         mesh_smooth_type="FACE",
     )
-    print(f"[HATCH_EXPORTED] {HATCH_FBX} verts={len(hatch.data.vertices)} faces={len(hatch.data.polygons)}")
+    vw = [hatch.matrix_world @ v.co for v in hatch.data.vertices]
+    print(f"[HATCH_EXPORTED] {HATCH_FBX} verts={len(hatch.data.vertices)} faces={len(hatch.data.polygons)} bb=({min(v.x for v in vw):.3f},{min(v.y for v in vw):.3f},{min(v.z for v in vw):.3f})->({max(v.x for v in vw):.3f},{max(v.y for v in vw):.3f},{max(v.z for v in vw):.3f})")
 
 
 if __name__ == "__main__":
