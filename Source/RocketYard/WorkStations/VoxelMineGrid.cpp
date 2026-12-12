@@ -1123,6 +1123,8 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 	bool bVisualsDirty = false;
 	bool bShaftDirty = false;
+	bool bShowedBreakMsg = false;
+	int32 ShaftProgressPct = -1;
 
 	for (int32 s = SMin; s <= SMax; ++s)
 	{
@@ -1140,9 +1142,23 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 					continue;
 				}
 
+				const bool bCenterShaft = (x == CenterIdx && y == CenterIdx);
 				const float CoreFrac = ComputeCellCoreExcavatedFraction(s, x, y);
 				const float WholeFrac = ComputeCellExcavatedFraction(s, x, y);
-				if (CoreFrac < 0.13f && WholeFrac < 0.25f)
+
+				if (bCenterShaft)
+				{
+					// Shaft plugs directly beneath the elevator must be excavated >= 95% before elevator descends!
+					if (CoreFrac < 0.95f)
+					{
+						if (CoreFrac >= 0.03f)
+						{
+							ShaftProgressPct = FMath::Max(ShaftProgressPct, FMath::Clamp(FMath::RoundToInt(CoreFrac * 100.f), 1, 94));
+						}
+						continue;
+					}
+				}
+				else if (CoreFrac < 0.13f && WholeFrac < 0.25f)
 				{
 					continue;
 				}
@@ -1161,11 +1177,11 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 					if (PC)
 					{
 						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")));
+						bShowedBreakMsg = true;
 					}
 					continue;
 				}
 
-				const bool bCenterShaft = (x == CenterIdx && y == CenterIdx);
 				CellStates[Idx] = static_cast<uint8>(bCenterShaft ? EVoxelCellState::DugSupported : EVoxelCellState::DugUnsupported);
 				if (CellTimberCount.IsValidIndex(Idx))
 				{
@@ -1194,9 +1210,10 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 				if (PC)
 				{
+					bShowedBreakMsg = true;
 					if (bCenterShaft)
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft acildi! (+2 Tas) Asansor artik bir alt kata inebilir!")));
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft %95+ acildi! (+2 Tas) Asansor artik bir alt kata inebilir!")));
 					}
 					else
 					{
@@ -1205,6 +1222,12 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 				}
 			}
 		}
+	}
+
+	if (!bShowedBreakMsg && ShaftProgressPct > 0 && PC)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+			TEXT("Asansor alti kaziliyor... (%%%d / %%95)"), ShaftProgressPct)));
 	}
 
 	if (bVisualsDirty)
