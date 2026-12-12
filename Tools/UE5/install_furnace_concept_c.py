@@ -49,8 +49,8 @@ def run():
         "M_Furnace_Steel":   make_mat(at, "M_Furnace_Steel",   (0.46, 0.48, 0.52, 1.0), 0.88, 0.32),
         "M_Furnace_Wood":    make_mat(at, "M_Furnace_Wood",    (0.35, 0.21, 0.10, 1.0), 0.00, 0.86),
         "M_Furnace_Coal":    make_mat(at, "M_Furnace_Coal",    (0.05, 0.05, 0.05, 1.0), 0.08, 0.92),
-        "M_Furnace_Ember":   make_mat(at, "M_Furnace_Ember",   (1.00, 0.40, 0.05, 1.0), 0.00, 0.35, (3.0, 0.95, 0.08, 1.0)),
-        "M_Furnace_Molten":  make_mat(at, "M_Furnace_Molten",  (1.00, 0.68, 0.12, 1.0), 0.00, 0.25, (4.2, 2.20, 0.22, 1.0)),
+        "M_Furnace_Ember":   make_mat(at, "M_Furnace_Ember",   (0.95, 0.36, 0.05, 1.0), 0.00, 0.40, (0.95, 0.30, 0.03, 1.0)),
+        "M_Furnace_Molten":  make_mat(at, "M_Furnace_Molten",  (0.98, 0.62, 0.10, 1.0), 0.00, 0.30, (1.35, 0.68, 0.08, 1.0)),
     }
 
     # 2) Re-import SM_MineFurnace.fbx

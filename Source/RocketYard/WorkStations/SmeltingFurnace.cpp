@@ -28,11 +28,11 @@ ASmeltingFurnace::ASmeltingFurnace()
 
 	FireLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FireLight"));
 	FireLight->SetupAttachment(FurnaceMesh);
-	FireLight->SetRelativeLocation(FVector(95.f, 0.f, 80.f));
+	FireLight->SetRelativeLocation(FVector(55.f, 0.f, 115.f));
 	FireLight->SetIntensityUnits(ELightUnits::Lumens);
-	FireLight->SetIntensity(900.f);
-	FireLight->SetAttenuationRadius(750.f);
-	FireLight->SetLightColor(FLinearColor(1.0f, 0.42f, 0.08f));
+	FireLight->SetIntensity(180.f);
+	FireLight->SetAttenuationRadius(420.f);
+	FireLight->SetLightColor(FLinearColor(1.0f, 0.46f, 0.12f));
 	FireLight->SetCastShadows(false);
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> BellSfx(TEXT("/Game/Audio/Environment/SFX_Mine_TimberHammer.SFX_Mine_TimberHammer"));
@@ -66,13 +66,13 @@ void ASmeltingFurnace::Tick(float DeltaSeconds)
 		}
 	}
 
-	// Flickering warm forge light (brighter while actively smelting!)
+	// Subtle warm flickering forge light (never blows out the cave!)
 	if (FireLight)
 	{
 		const float TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-		const float Flicker = FMath::Sin(TimeSec * 14.f) * 120.f + FMath::Cos(TimeSec * 23.f) * 65.f;
-		const float BaseLumens = (QueuedIronOre > 0) ? 2200.f : 850.f;
-		FireLight->SetIntensity(FMath::Max(200.f, BaseLumens + Flicker));
+		const float Flicker = FMath::Sin(TimeSec * 12.f) * 22.f + FMath::Cos(TimeSec * 19.f) * 14.f;
+		const float BaseLumens = (QueuedIronOre > 0) ? 340.f : 170.f;
+		FireLight->SetIntensity(FMath::Max(60.f, BaseLumens + Flicker));
 	}
 }
 
