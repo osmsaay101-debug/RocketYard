@@ -5,6 +5,7 @@
 #include "Player/ItemPickupActor.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -39,6 +40,7 @@ AVoxelMineGrid::AVoxelMineGrid()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PostMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Post.SM_MineTimber_Post"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BeamMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Beam.SM_MineTimber_Beam"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> MetalMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_MetalBrace.SM_MineTimber_MetalBrace"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LampMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Lamp.SM_MineTimber_Lamp"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> GhostMat(TEXT("/Game/Art/MineElevator/M_Shaft_GhostPreview.M_Shaft_GhostPreview"));
 	if (GhostMat.Succeeded()) { GhostMaterial = GhostMat.Object; }
 
@@ -84,6 +86,11 @@ AVoxelMineGrid::AVoxelMineGrid()
 	TimberMetalISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	if (MetalMesh.Succeeded()) { TimberMetalISM->SetStaticMesh(MetalMesh.Object); }
 
+	TimberLampISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("TimberLampISM"));
+	TimberLampISM->SetupAttachment(RootScene);
+	TimberLampISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (LampMesh.Succeeded()) { TimberLampISM->SetStaticMesh(LampMesh.Object); }
+
 	GhostSupportISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GhostSupportISM"));
 	GhostSupportISM->SetupAttachment(RootScene);
 	GhostSupportISM->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
@@ -107,6 +114,14 @@ AVoxelMineGrid::AVoxelMineGrid()
 	GhostMetalISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	GhostMetalISM->SetCastShadow(false);
 	if (MetalMesh.Succeeded()) { GhostMetalISM->SetStaticMesh(MetalMesh.Object); }
+
+	GhostLampISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("GhostLampISM"));
+	GhostLampISM->SetupAttachment(RootScene);
+	GhostLampISM->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	GhostLampISM->SetCollisionResponseToAllChannels(ECR_Ignore);
+	GhostLampISM->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	GhostLampISM->SetCastShadow(false);
+	if (LampMesh.Succeeded()) { GhostLampISM->SetStaticMesh(LampMesh.Object); }
 
 	BedrockWallISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("BedrockWallISM"));
 	BedrockWallISM->SetupAttachment(RootScene);
@@ -165,6 +180,7 @@ void AVoxelMineGrid::BeginPlay()
 	ApplyGhostMat(GhostSupportISM);
 	ApplyGhostMat(GhostBeamISM);
 	ApplyGhostMat(GhostMetalISM);
+	ApplyGhostMat(GhostLampISM);
 
 	if (HasAuthority())
 	{
@@ -894,9 +910,11 @@ void AVoxelMineGrid::RebuildVisualInstances()
 	TimberSupportISM->ClearInstances();
 	TimberBeamISM->ClearInstances();
 	TimberMetalISM->ClearInstances();
+	if (TimberLampISM) { TimberLampISM->ClearInstances(); }
 	GhostSupportISM->ClearInstances();
 	GhostBeamISM->ClearInstances();
 	GhostMetalISM->ClearInstances();
+	if (GhostLampISM) { GhostLampISM->ClearInstances(); }
 
 	OreInstanceToCell.Reset();
 	GhostInstanceToCell.Reset();
@@ -962,6 +980,26 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				{
 					TimberMetalISM->AddInstance(FTransform(FRotator(0.f, MetalYaws[m], 0.f), Center + MetalOffsets[m], FVector::OneVector));
 				}
+
+				const FVector LampOffset(0.f, -86.f, 88.f);
+				if (TimberLampISM)
+				{
+					TimberLampISM->AddInstance(FTransform(FRotator::ZeroRotator, Center + LampOffset, FVector::OneVector));
+				}
+				if (!CompletedCellLights.Contains(Idx))
+				{
+					const FName LightName(*FString::Printf(TEXT("ShoringLampLight_%d"), Idx));
+					UPointLightComponent* LampLight = NewObject<UPointLightComponent>(this, LightName);
+					LampLight->SetupAttachment(RootScene);
+					LampLight->SetRelativeLocation(Center + LampOffset + FVector(0.f, 0.f, -20.f));
+					LampLight->SetIntensityUnits(ELightUnits::Lumens);
+					LampLight->SetIntensity(420.f);
+					LampLight->SetAttenuationRadius(620.f);
+					LampLight->SetLightColor(FLinearColor(1.0f, 0.70f, 0.28f));
+					LampLight->SetCastShadows(false);
+					LampLight->RegisterComponent();
+					CompletedCellLights.Add(Idx, LampLight);
+				}
 			}
 		}
 		else if (State == EVoxelCellState::DugUnsupported)
@@ -987,6 +1025,9 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				if ((8 + m) < BuiltCount) TimberMetalISM->AddInstance(MXform);
 				else                      GhostMetalISM->AddInstance(MXform);
 			}
+			const FTransform LXform(FRotator::ZeroRotator, Center + FVector(0.f, -86.f, 88.f), FVector::OneVector);
+			if (12 < BuiltCount) { if (TimberLampISM) TimberLampISM->AddInstance(LXform); }
+			else                 { if (GhostLampISM)  GhostLampISM->AddInstance(LXform); }
 		}
 	}
 
@@ -1395,8 +1436,9 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		CellTimberCount.SetNumZeroed(TotalCells);
 	}
 	const int32 CurCount = static_cast<int32>(CellTimberCount[TargetCell]);
-	const bool bNeedsMetal = (CurCount >= WoodPiecesPerCell);
-	const FName RequiredItemId = bNeedsMetal ? FName(TEXT("MetalSupport")) : FName(TEXT("Wood"));
+	const bool bNeedsTallow = (CurCount >= WoodPiecesPerCell + MetalPiecesPerCell);
+	const bool bNeedsMetal = (!bNeedsTallow && CurCount >= WoodPiecesPerCell);
+	const FName RequiredItemId = bNeedsTallow ? FName(TEXT("Tallow")) : (bNeedsMetal ? FName(TEXT("MetalSupport")) : FName(TEXT("Wood")));
 
 	if (bRequireWoodForSupport)
 	{
@@ -1422,9 +1464,11 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		{
 			if (PC)
 			{
-				const FString Msg = bNeedsMetal
-					? TEXT("Metal iskelet destegi icin 1 METAL DESTEK lazim! Oda 2'den demir kazip Tas Ocaginda erit.")
-					: TEXT("Tahta destek icin 1 ODUN lazim! Ormandan agac kes.");
+				const FString Msg = bNeedsTallow
+					? TEXT("Maden feneri icin 1 IC YAGI lazim!")
+					: bNeedsMetal
+						? TEXT("Metal iskelet destegi icin 1 METAL DESTEK lazim!")
+						: TEXT("Tahta destek icin 1 ODUN lazim!");
 				PC->Client_ShowStatusMessage(FText::FromString(Msg));
 			}
 			return;
@@ -1457,41 +1501,51 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 			}
 			else
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal)! Artik ilerisini guvenle kazabilirsin.")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal + 1 Ic Yagi)!")));
 			}
 		}
 		else
 		{
 			const int32 WoodDone = FMath::Min(NewCount, WoodPiecesPerCell);
-			const int32 MetalDone = FMath::Max(0, NewCount - WoodPiecesPerCell);
+			const int32 MetalDone = FMath::Clamp(NewCount - WoodPiecesPerCell, 0, MetalPiecesPerCell);
+			const int32 TallowDone = FMath::Max(0, NewCount - WoodPiecesPerCell - MetalPiecesPerCell);
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("%s yerlestirildi! (Odun: %d/8 | Metal: %d/4)"),
-				bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parca"), WoodDone, MetalDone)));
+				TEXT("%s yerlestirildi! (Odun: %d/8 | Metal: %d/4 | Ic Yagi: %d/1)"),
+				bNeedsTallow ? TEXT("Yag feneri") : (bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parca")), WoodDone, MetalDone, TallowDone)));
 		}
 	}
 }
 
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Iskelet Destegi Ekle (8 Odun + 4 Metal)"));
+	return FText::FromString(TEXT("ISKELET KUR"));
 }
 
 bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const
 {
-	return Comp != nullptr && (Comp == GhostSupportISM.Get() || Comp == GhostBeamISM.Get() || Comp == GhostMetalISM.Get());
+	return Comp != nullptr && (Comp == GhostSupportISM.Get() || Comp == GhostBeamISM.Get() || Comp == GhostMetalISM.Get() || Comp == GhostLampISM.Get());
+}
+
+bool AVoxelMineGrid::GetClosestGhostCellProgress(const FVector& ViewerWorldLoc, int32& OutWoodDone, int32& OutMetalDone, int32& OutTallowDone) const
+{
+	const int32 Closest = FindClosestUnsupportedCell(ViewerWorldLoc, 400.f);
+	if (Closest == INDEX_NONE)
+	{
+		OutWoodDone = 0; OutMetalDone = 0; OutTallowDone = 0;
+		return false;
+	}
+	const int32 Built = CellTimberCount.IsValidIndex(Closest) ? static_cast<int32>(CellTimberCount[Closest]) : 0;
+	OutWoodDone = FMath::Min(Built, WoodPiecesPerCell);
+	OutMetalDone = FMath::Clamp(Built - WoodPiecesPerCell, 0, MetalPiecesPerCell);
+	OutTallowDone = FMath::Clamp(Built - WoodPiecesPerCell - MetalPiecesPerCell, 0, TallowPiecesPerCell);
+	return true;
 }
 
 FText AVoxelMineGrid::GetGhostInteractPromptForLocation(const FVector& ViewerWorldLoc) const
 {
-	const int32 Closest = FindClosestUnsupportedCell(ViewerWorldLoc, 400.f);
-	const int32 Built = (Closest != INDEX_NONE && CellTimberCount.IsValidIndex(Closest)) ? static_cast<int32>(CellTimberCount[Closest]) : 0;
-	const int32 WoodDone = FMath::Min(Built, WoodPiecesPerCell);
-	const int32 MetalDone = FMath::Max(0, Built - WoodPiecesPerCell);
-	if (Built < WoodPiecesPerCell)
-	{
-		return FText::FromString(FString::Printf(TEXT("[E] Tahta Destek Ekle (Odun: %d/8 | Metal: %d/4)"), WoodDone, MetalDone));
-	}
-	return FText::FromString(FString::Printf(TEXT("[E] Metal Destek Ekle (Odun: 8/8 | Metal: %d/4)"), MetalDone));
+	int32 WoodDone = 0, MetalDone = 0, TallowDone = 0;
+	GetClosestGhostCellProgress(ViewerWorldLoc, WoodDone, MetalDone, TallowDone);
+	return FText::FromString(FString::Printf(TEXT("[E] ISKELET KUR (Odun: %d/8 | Metal: %d/4 | Ic Yagi: %d/1)"), WoodDone, MetalDone, TallowDone));
 }
 
 void AVoxelMineGrid::Multicast_PlayMineFX_Implementation(const FVector& WorldLoc, uint8 FXType)

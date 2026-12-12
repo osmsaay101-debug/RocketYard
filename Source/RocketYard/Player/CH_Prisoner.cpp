@@ -143,6 +143,24 @@ void ACH_Prisoner::BeginPlay()
 	ApplyDefaultInputMappingContext();
 	ApplyCameraPerspective();
 	RefreshEquippedToolVisuals();
+
+	// DEV STARTER KIT - active until release: 100 Wood, 100 MetalSupport, 100 Tallow
+	if (HasAuthority() && StashComponent)
+	{
+		auto GrantDevItem = [this](const TCHAR* Id, const TCHAR* Name, int32 Qty)
+		{
+			FInventoryItemData Item;
+			Item.ItemId = FName(Id);
+			Item.DisplayName = FText::FromString(Name);
+			Item.Category = EItemCategory::LegalQuota;
+			Item.BaseValue = 10;
+			Item.Quantity = Qty;
+			StashComponent->AddLegalItem(Item);
+		};
+		GrantDevItem(TEXT("Wood"), TEXT("Odun"), 100);
+		GrantDevItem(TEXT("MetalSupport"), TEXT("Metal Destek"), 100);
+		GrantDevItem(TEXT("Tallow"), TEXT("Ic Yagi"), 100);
+	}
 }
 
 void ACH_Prisoner::Tick(float DeltaSeconds)
@@ -189,13 +207,24 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	UpdateLocomotionAnimation(DeltaSeconds);
 	UpdateToolSwing(DeltaSeconds);
 
-	// Stamina drain while sprinting & smooth regen when resting
+	if (HasAuthority())
 	{
+		TimeSinceLastDamage += DeltaSeconds;
+		if (TimeSinceLastDamage >= 4.0f && CurrentHealth < MaxHealth && !bIsTased)
+		{
+			CurrentHealth = FMath::Min(MaxHealth, CurrentHealth + 3.5f * DeltaSeconds);
+		}
+	}
+
+	// Stamina drain while sprinting & smooth regen after short recovery delay
+	{
+		StaminaRegenDelayTimer = FMath::Max(0.f, StaminaRegenDelayTimer - DeltaSeconds);
 		const float Speed2D = GetVelocity().Size2D();
 		const bool bActivelySprinting = bWantsToSprint && !bStaminaExhausted && !bIsTased && Speed2D > 80.f;
 		if (bActivelySprinting)
 		{
 			CurrentStamina = FMath::Max(0.f, CurrentStamina - StaminaDrainRate * DeltaSeconds);
+			StaminaRegenDelayTimer = 0.75f;
 			if (CurrentStamina <= 0.f)
 			{
 				bStaminaExhausted = true;
@@ -206,7 +235,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 				Server_SetSprinting(false);
 			}
 		}
-		else
+		else if (StaminaRegenDelayTimer <= 0.f)
 		{
 			CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + StaminaRegenRate * DeltaSeconds);
 			if (bStaminaExhausted && CurrentStamina >= MaxStamina * 0.20f)
@@ -223,6 +252,25 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			}
 		}
 	}
+}
+
+void ACH_Prisoner::Jump()
+{
+	if (!bIsTased && !bStaminaExhausted && CanJump())
+	{
+		CurrentStamina = FMath::Max(0.f, CurrentStamina - 10.f);
+		StaminaRegenDelayTimer = 0.65f;
+		if (CurrentStamina <= 0.f)
+		{
+			bStaminaExhausted = true;
+			if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+			{
+				MoveComp->MaxWalkSpeed = WalkSpeed;
+			}
+			Server_SetSprinting(false);
+		}
+	}
+	Super::Jump();
 }
 
 void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
@@ -496,6 +544,7 @@ void ACH_Prisoner::ApplyHealthDamage(float Amount)
 	{
 		return;
 	}
+	TimeSinceLastDamage = 0.f;
 	CurrentHealth = FMath::Clamp(CurrentHealth - Amount, 0.f, MaxHealth);
 }
 
@@ -610,6 +659,11 @@ void ACH_Prisoner::HandlePrimaryUse()
 	}
 	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f && ToolFlipTimer <= 0.02f)
 	{
+		if (EquippedToolSlot == 1 || EquippedToolSlot == 2)
+		{
+			CurrentStamina = FMath::Max(0.f, CurrentStamina - 7.f);
+			StaminaRegenDelayTimer = 0.65f;
+		}
 		TriggerToolSwing();
 		Server_SwingTool();
 	}

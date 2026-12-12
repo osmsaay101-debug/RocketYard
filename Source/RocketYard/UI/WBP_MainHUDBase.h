@@ -160,9 +160,15 @@ private:
 	void OpenSplitPopup(bool bIsContraband, int32 SlotIndex, const FInventoryItemData& Item);
 	void CloseSplitPopup();
 	void UpdateSplitPopupLabels();
+	void TrackInventoryChangesForLootPop(UCOMP_PrisonerStash* Stash);
+	void TriggerLootPopup(const FInventoryItemData& Item, int32 AddedQty);
 
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
-	float ToastTimeRemaining = 0.f;
+	float RadialTimeRemaining = 0.f;
+	float HazardTimeRemaining = 0.f;
+	float LootPopTimeRemaining = 0.f;
+	bool bItemTotalsInitialized = false;
+	TMap<FName, int32> CachedItemTotals;
 	bool bIsInventoryOpen = false;
 	int32 CachedEquippedSlot = -1;
 	bool CachedAxeMode = true;
@@ -187,8 +193,67 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CrosshairDot;
 
+	// Concept C Center Radial Progress Ring
 	UPROPERTY(Transient)
-	TObjectPtr<UBorder> ToastContainer;
+	TObjectPtr<UWidget> RadialProgressRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_RadialProgress;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> RadialProgressMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_RadialProgressLabel;
+
+	// Concept C Red Hazard-Striped Warning Stamp
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> HazardStampRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_HazardStamp;
+
+	// Concept A Riveted [E] Interaction Card beside Crosshair
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> InteractCardRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> InteractMatRow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_InteractWood;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_InteractMetal;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_InteractTallow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> Bar_InteractProgress;
+
+	// Top-Right Icon Quota Texts (Wood, Stone, Hay, Fish)
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_QuotaWood;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_QuotaStone;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_QuotaHay;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_QuotaFish;
+
+	// Concept C Rising Loot Pop-up above [TAB]
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> LootPopRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_LootPopIcon;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_LootPopQty;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UImage> Img_DualRingFill;
@@ -260,7 +325,31 @@ private:
 	TObjectPtr<UMaterialInterface> Mat_DualRing;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> Mat_RadialProgress;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_RingFrame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_RivetedPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_HazardStamp;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_KeycapE;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconBackpack;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconTallow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconHeart;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconBolt;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_SlotNormal;

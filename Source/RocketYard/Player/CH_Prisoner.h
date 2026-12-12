@@ -27,6 +27,7 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void Jump() override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -258,6 +259,8 @@ protected:
 
 	bool bWantsToSprint = false;
 	bool bStaminaExhausted = false;
+	float TimeSinceLastDamage = 999.f;
+	float StaminaRegenDelayTimer = 0.f;
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
 	void Server_SetSprinting(bool bNewSprinting);

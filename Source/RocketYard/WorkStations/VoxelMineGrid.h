@@ -73,7 +73,8 @@ public:
 	static constexpr int32 TotalCells = NumSlices * GridXY * GridXY; // 486 logical cells
 	static constexpr int32 WoodPiecesPerCell = 8;  // 4 corner posts + 4 overhead crossbeams (1 Wood each)
 	static constexpr int32 MetalPiecesPerCell = 4; // 4 diagonal riveted steel braces (1 MetalSupport each)
-	static constexpr int32 PiecesPerCell = WoodPiecesPerCell + MetalPiecesPerCell; // 12 total pieces!
+	static constexpr int32 TallowPiecesPerCell = 1; // 1 hanging oil lantern (1 Tallow / Ic Yagi)
+	static constexpr int32 PiecesPerCell = WoodPiecesPerCell + MetalPiecesPerCell + TallowPiecesPerCell; // 13 total pieces!
 
 	// Smooth 3D Scalar Density Field resolution: 5 voxels per 260cm cell -> 52cm smooth Marching Tetrahedra grid!
 	static constexpr int32 SubPerBlock = 5;
@@ -97,6 +98,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
 	FText GetGhostInteractPromptForLocation(const FVector& ViewerWorldLoc) const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
+	bool GetClosestGhostCellProgress(const FVector& ViewerWorldLoc, int32& OutWoodDone, int32& OutMetalDone, int32& OutTallowDone) const;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
 	int32 CountCompletedCellsInLayer(int32 LayerNum) const;
@@ -128,6 +132,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> TimberMetalISM;
 
+	/** Installed solid hanging oil lanterns (1 per completed cell, requires 1 Tallow). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UInstancedStaticMeshComponent> TimberLampISM;
+
 	/** Translucent The Forest-style ghost corner posts (interactable with [E]). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostSupportISM;
@@ -139,6 +147,14 @@ protected:
 	/** Translucent The Forest-style ghost steel braces (interactable with [E]). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostMetalISM;
+
+	/** Translucent The Forest-style ghost hanging lantern (interactable with [E]). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UInstancedStaticMeshComponent> GhostLampISM;
+
+	/** Warm point lights attached inside every completed shoring frame with a lit oil lantern. */
+	UPROPERTY(Transient)
+	TMap<int32, TObjectPtr<UPointLightComponent>> CompletedCellLights;
 
 	/** Solid outer bedrock enclosure around the 9x9 mine + layer separators + bottom floor. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
