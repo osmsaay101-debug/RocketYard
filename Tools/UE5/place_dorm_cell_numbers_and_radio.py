@@ -111,12 +111,12 @@ def run():
     # 3) Place compact Retro Prison Radio DIRECTLY on the metal shelf under the mirror inside Cell #1!
     if cell1_sink:
         sl = cell1_sink.get_actor_location()
-        # SM_PrisonSinkMirror shelf top is at local Z=+125.8cm, X=+8.0cm (+Y world for yaw=90)
-        radio_loc = unreal.Vector(sl.x, sl.y + 8.5, sl.z + 125.8)
+        # Shelf top surface sits at local Z=+116.0cm, X=+8.5cm (+Y world for yaw=90)
+        radio_loc = unreal.Vector(sl.x, sl.y + 8.5, sl.z + 116.0)
         radio_rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0)
         unreal.log(f"[DORM_REF] Dorm_Cell01_SinkMirror at ({sl.x:.1f}, {sl.y:.1f}, {sl.z:.1f}) -> Radio on shelf at ({radio_loc.x:.1f}, {radio_loc.y:.1f}, {radio_loc.z:.1f})")
     else:
-        radio_loc = cb_world(-8.4 + 0.20, -2.75, 1.258)
+        radio_loc = cb_world(-8.4 + 0.20, -2.75, 1.160)
         radio_rot = unreal.Rotator(roll=0.0, pitch=0.0, yaw=90.0)
 
     radio = actor_sys.spawn_actor_from_class(radio_cls, radio_loc, radio_rot)

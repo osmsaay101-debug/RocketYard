@@ -1,6 +1,7 @@
 #include "WorkStations/DormRadioActor.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/AudioComponent.h"
+#include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -17,6 +18,14 @@ ADormRadioActor::ADormRadioActor()
 	RadioMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("RadioMesh"));
 	RadioMesh->SetCollisionProfileName(TEXT("BlockAll"));
 	RootComponent = RadioMesh;
+
+	InteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractBox"));
+	InteractBox->SetupAttachment(RadioMesh);
+	InteractBox->SetRelativeLocation(FVector(16.f, 0.f, 10.f));
+	InteractBox->SetBoxExtent(FVector(34.f, 28.f, 22.f));
+	InteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	InteractBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	InteractBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> MeshFinder(TEXT("/Game/Art/DormIsland/SM_PrisonRadio.SM_PrisonRadio"));
 	if (MeshFinder.Succeeded())
@@ -45,8 +54,7 @@ ADormRadioActor::ADormRadioActor()
 	DialLight->SetRelativeLocation(FVector(10.f, 6.f, 10.f));
 	DialLight->SetIntensityUnits(ELightUnits::Lumens);
 	DialLight->SetIntensity(0.f);
-	DialLight->SetAttenuationRadius(75.f);
-	DialLight->SetLightColor(FLinearColor(1.0f, 0.76f, 0.28f));
+	DialLight->SetVisibility(false);
 	DialLight->SetCastShadows(false);
 }
 
@@ -74,15 +82,20 @@ void ADormRadioActor::Tick(float DeltaSeconds)
 
 	if (RadioMesh)
 	{
+		FRotator CurRot = RadioMesh->GetRelativeRotation();
 		if (bIsPlaying)
 		{
 			const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-			const float Pulse = 1.0f + FMath::Abs(FMath::Sin(T * 10.5f)) * 0.022f;
-			RadioMesh->SetRelativeScale3D(FVector(Pulse, Pulse, 1.0f + (Pulse - 1.0f) * 0.6f));
+			const float Pulse = 1.0f + FMath::Abs(FMath::Sin(T * 10.5f)) * 0.045f;
+			CurRot.Roll = FMath::Sin(T * 10.5f) * 4.5f;
+			RadioMesh->SetRelativeScale3D(FVector(Pulse, Pulse, 1.0f + (Pulse - 1.0f) * 0.7f));
+			RadioMesh->SetRelativeRotation(CurRot);
 		}
 		else
 		{
+			CurRot.Roll = 0.f;
 			RadioMesh->SetRelativeScale3D(FVector::OneVector);
+			RadioMesh->SetRelativeRotation(CurRot);
 		}
 	}
 }
@@ -119,7 +132,8 @@ void ADormRadioActor::RefreshPlaybackState()
 
 	if (DialLight)
 	{
-		DialLight->SetIntensity(bIsPlaying ? 14.f : 0.f);
+		DialLight->SetIntensity(0.f);
+		DialLight->SetVisibility(false);
 	}
 }
 

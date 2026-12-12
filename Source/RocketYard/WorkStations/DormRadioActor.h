@@ -6,6 +6,7 @@
 #include "DormRadioActor.generated.h"
 
 class UStaticMeshComponent;
+class UBoxComponent;
 class UAudioComponent;
 class UPointLightComponent;
 class USoundWave;
@@ -39,6 +40,9 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|DormRadio")
 	TObjectPtr<UStaticMeshComponent> RadioMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|DormRadio")
+	TObjectPtr<UBoxComponent> InteractBox;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|DormRadio")
 	TObjectPtr<UAudioComponent> MusicAudio;

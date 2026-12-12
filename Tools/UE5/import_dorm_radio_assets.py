@@ -97,7 +97,7 @@ def run():
         "M_Radio_Body":         make_mat(at, "M_Radio_Body",         (0.24, 0.56, 0.54, 1.0), 0.25, 0.58),
         "M_Radio_Grille":       make_mat(at, "M_Radio_Grille",       (0.12, 0.11, 0.10, 1.0), 0.75, 0.45),
         "M_Radio_Chrome":       make_mat(at, "M_Radio_Chrome",       (0.78, 0.80, 0.82, 1.0), 0.90, 0.25),
-        "M_Radio_Dial":         make_mat(at, "M_Radio_Dial",         (0.85, 0.68, 0.24, 1.0), 0.05, 0.35, (0.32, 0.22, 0.05, 1.0)),
+        "M_Radio_Dial":         make_mat(at, "M_Radio_Dial",         (0.82, 0.74, 0.52, 1.0), 0.05, 0.55, None),
         "M_CellPlaque_Steel":   make_mat(at, "M_CellPlaque_Steel",   (0.14, 0.15, 0.16, 1.0), 0.72, 0.50),
         "M_CellPlaque_Mustard": make_mat(at, "M_CellPlaque_Mustard", (0.86, 0.68, 0.16, 1.0), 0.30, 0.55),
     }
