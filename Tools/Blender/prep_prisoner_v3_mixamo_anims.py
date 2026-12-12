@@ -94,7 +94,7 @@ def set_rot(arm, bname, rx, ry, rz):
         pb.rotation_euler = Euler((math.radians(rx), math.radians(ry), math.radians(rz)), "XYZ")
 
 
-def build_idle(out_fbx):
+def build_idle(out_fbx, preview_dir):
     arm = load_clean_armature()
     N = 90
     for f in range(0, N + 1, 6):
@@ -104,14 +104,34 @@ def build_idle(out_fbx):
         set_rot(arm, "mixamorig:Spine", -1.5 - breath * 1.2, 0.0, 0.0)
         set_rot(arm, "mixamorig:Spine1", -1.0 - breath * 1.0, glance * 0.2, 0.0)
         set_rot(arm, "mixamorig:Head", 1.0 + breath * 0.8, glance * 0.8, 0.0)
-        # Relax arms down from T-pose toward sides
-        set_rot(arm, "mixamorig:LeftArm", 6.0, 0.0, 62.0 - breath * 1.2)
-        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 14.0, 0.0)
-        set_rot(arm, "mixamorig:RightArm", 6.0, 0.0, -62.0 + breath * 1.2)
-        set_rot(arm, "mixamorig:RightForeArm", 0.0, -14.0, 0.0)
+        # LeftArm: -X lowers arm down to side, +Z brings slightly forward
+        set_rot(arm, "mixamorig:LeftArm", -64.0 + breath * 1.5, 0.0, 6.0)
+        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 0.0, 12.0)
+        # RightArm: -X lowers arm down to side, -Z brings slightly forward
+        set_rot(arm, "mixamorig:RightArm", -64.0 + breath * 1.5, 0.0, -6.0)
+        set_rot(arm, "mixamorig:RightForeArm", -12.0, 0.0, 0.0)
         for pb in arm.pose.bones:
             pb.keyframe_insert(data_path="rotation_euler", frame=f)
     export_armature_anim(arm, out_fbx, 0, N)
+
+    # Render front & 3/4 preview of Idle to verify arms hang naturally at sides
+    scene = bpy.context.scene
+    scene.frame_set(15)
+    bpy.context.view_layer.update()
+    cam_d = bpy.data.cameras.new("Cam")
+    cam_d.type = "ORTHO"
+    cam_d.ortho_scale = 2.2
+    cam = bpy.data.objects.new("Cam", cam_d)
+    bpy.context.collection.objects.link(cam)
+    scene.camera = cam
+    scene.render.engine = "BLENDER_WORKBENCH"
+    scene.display.shading.color_type = "TEXTURE"
+    scene.render.resolution_x = 512
+    scene.render.resolution_y = 512
+    cam.location = (2.6, -2.8, 0.92)
+    cam.rotation_euler = (math.radians(90.0), 0.0, math.radians(42.0))
+    scene.render.filepath = os.path.join(preview_dir, "idle_fixed_preview.png")
+    bpy.ops.render.render(write_still=True)
     print(f"[IDLE_OK] {out_fbx}")
 
 
@@ -125,8 +145,11 @@ def build_jump(out_fbx):
         set_rot(arm, "mixamorig:LeftLeg", 52.0 * a, 0.0, 0.0)
         set_rot(arm, "mixamorig:RightUpLeg", -20.0 * a, 0.0, 0.0)
         set_rot(arm, "mixamorig:RightLeg", 38.0 * a, 0.0, 0.0)
-        set_rot(arm, "mixamorig:LeftArm", -25.0 * a, 0.0, 35.0 - 45.0 * a)
-        set_rot(arm, "mixamorig:RightArm", -25.0 * a, 0.0, -35.0 + 45.0 * a)
+        # Arms start down and lift slightly outward/up during jump
+        set_rot(arm, "mixamorig:LeftArm", -55.0 + 40.0 * a, 0.0, 18.0 * a)
+        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 0.0, 24.0 * a)
+        set_rot(arm, "mixamorig:RightArm", -55.0 + 40.0 * a, 0.0, -18.0 * a)
+        set_rot(arm, "mixamorig:RightForeArm", -24.0 * a, 0.0, 0.0)
         for pb in arm.pose.bones:
             pb.keyframe_insert(data_path="rotation_euler", frame=f)
     export_armature_anim(arm, out_fbx, 0, N)
@@ -140,10 +163,11 @@ def build_carry(out_fbx):
         t = (f / float(N)) * 2.0 * math.pi
         bob = math.sin(t) * 2.0
         set_rot(arm, "mixamorig:Spine", -5.0 + bob, 0.0, 0.0)
-        set_rot(arm, "mixamorig:LeftArm", -52.0, 0.0, 48.0)
-        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 58.0, 0.0)
-        set_rot(arm, "mixamorig:RightArm", -52.0, 0.0, -48.0)
-        set_rot(arm, "mixamorig:RightForeArm", 0.0, -58.0, 0.0)
+        # Arms down & forward holding crate in front of chest
+        set_rot(arm, "mixamorig:LeftArm", -42.0, 0.0, 52.0)
+        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 0.0, 45.0)
+        set_rot(arm, "mixamorig:RightArm", -42.0, 0.0, -52.0)
+        set_rot(arm, "mixamorig:RightForeArm", -45.0, 0.0, 0.0)
         for pb in arm.pose.bones:
             pb.keyframe_insert(data_path="rotation_euler", frame=f)
     export_armature_anim(arm, out_fbx, 0, N)
@@ -156,10 +180,10 @@ def build_shove(out_fbx):
     for f in range(0, N + 1, 3):
         a = math.sin((f / float(N)) * math.pi)
         set_rot(arm, "mixamorig:Spine", 18.0 * a, 0.0, 0.0)
-        set_rot(arm, "mixamorig:LeftArm", -68.0 * a, 0.0, 58.0 - 40.0 * a)
-        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 30.0 * (1.0 - a), 0.0)
-        set_rot(arm, "mixamorig:RightArm", -68.0 * a, 0.0, -58.0 + 40.0 * a)
-        set_rot(arm, "mixamorig:RightForeArm", 0.0, -30.0 * (1.0 - a), 0.0)
+        set_rot(arm, "mixamorig:LeftArm", -58.0 + 38.0 * a, 0.0, 72.0 * a)
+        set_rot(arm, "mixamorig:LeftForeArm", 0.0, 0.0, 35.0 * (1.0 - a))
+        set_rot(arm, "mixamorig:RightArm", -58.0 + 38.0 * a, 0.0, -72.0 * a)
+        set_rot(arm, "mixamorig:RightForeArm", -35.0 * (1.0 - a), 0.0, 0.0)
         for pb in arm.pose.bones:
             pb.keyframe_insert(data_path="rotation_euler", frame=f)
     export_armature_anim(arm, out_fbx, 0, N)
@@ -170,7 +194,7 @@ def run():
     os.makedirs(PREVIEW_DIR, exist_ok=True)
     convert_mixamo_inplace(MIXAMO_WALK, os.path.join(OUT_DIR, "Anim_Prisoner_V3_Walk.fbx"))
     convert_mixamo_inplace(MIXAMO_RUN, os.path.join(OUT_DIR, "Anim_Prisoner_V3_Run.fbx"))
-    build_idle(os.path.join(OUT_DIR, "Anim_Prisoner_V3_Idle.fbx"))
+    build_idle(os.path.join(OUT_DIR, "Anim_Prisoner_V3_Idle.fbx"), PREVIEW_DIR)
     build_jump(os.path.join(OUT_DIR, "Anim_Prisoner_V3_Jump.fbx"))
     build_carry(os.path.join(OUT_DIR, "Anim_Prisoner_V3_Carry.fbx"))
     build_shove(os.path.join(OUT_DIR, "Anim_Prisoner_V3_Shove.fbx"))
