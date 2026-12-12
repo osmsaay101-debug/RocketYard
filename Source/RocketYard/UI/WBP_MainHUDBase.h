@@ -98,6 +98,9 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Suspicion;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SuspicionLabel;
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Oxygen;
 

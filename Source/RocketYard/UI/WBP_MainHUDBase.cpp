@@ -448,6 +448,11 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
+	Txt_SuspicionLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SuspicionLabel"), TEXT("SUPHE: %0"), 11, Col_FadedRed);
+	Txt_SuspicionLabel->SetJustification(ETextJustify::Right);
+	Txt_SuspicionLabel->SetVisibility(ESlateVisibility::Collapsed);
+	FRocketYardUIBuilder::AddToVBox(TopRightStack, Txt_SuspicionLabel, 2.f);
+
 	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), Col_FadedRed, 0.f);
 	Bar_Suspicion->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(TopRightStack, Bar_Suspicion, 3.f);
@@ -2149,8 +2154,21 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Bar_Suspicion)
 				{
 					const float SuspPct = FMath::Clamp(Stash->SuspicionLevel / 100.f, 0.f, 1.f);
+					const bool bShowSusp = SuspPct > 0.01f;
 					Bar_Suspicion->SetPercent(SuspPct);
-					Bar_Suspicion->SetVisibility(SuspPct > 0.01f ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					Bar_Suspicion->SetVisibility(bShowSusp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					if (Txt_SuspicionLabel)
+					{
+						Txt_SuspicionLabel->SetVisibility(bShowSusp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+						if (bShowSusp)
+						{
+							const int32 SuspInt = FMath::RoundToInt(Stash->SuspicionLevel);
+							Txt_SuspicionLabel->SetText(FText::FromString(SuspInt >= 50
+								? FString::Printf(TEXT("YUKSEK SUPHE: %%%d!"), SuspInt)
+								: FString::Printf(TEXT("SUPHE: %%%d"), SuspInt)));
+							Txt_SuspicionLabel->SetColorAndOpacity(FSlateColor(SuspInt >= 50 ? Col_FadedRed : Col_MustardGold));
+						}
+					}
 				}
 
 				if (Bar_Oxygen)

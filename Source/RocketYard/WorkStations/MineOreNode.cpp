@@ -131,6 +131,19 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	RefreshVisuals();
 	Multicast_PlayHitFX(HitLocation, true);
 
+	if (bIsContrabandOre && PC)
+	{
+		FInventoryItemData DropData;
+		DropData.ItemId = OreItemId;
+		DropData.DisplayName = OreDisplayName;
+		DropData.Category = EItemCategory::Contraband;
+		DropData.BaseValue = OreBaseValue;
+		DropData.QuotaValue = 1;
+		DropData.Quantity = FMath::Max(1, DropQuantity);
+		PC->Client_OpenContrabandChoiceUI(DropData);
+		return;
+	}
+
 	if (UWorld* World = GetWorld())
 	{
 		FInventoryItemData DropData;

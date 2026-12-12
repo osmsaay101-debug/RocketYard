@@ -346,6 +346,22 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 		FallDir.Normalize();
 		Multicast_StartTreeFall(FallDir);
+
+		// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
+		if (FMath::FRand() <= 0.18f)
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
+			{
+				FInventoryItemData HiddenWatch;
+				HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
+				HiddenWatch.DisplayName = FText::FromString(TEXT("Kacak Altin Saat"));
+				HiddenWatch.Category = EItemCategory::Contraband;
+				HiddenWatch.BaseValue = 180;
+				HiddenWatch.QuotaValue = 1;
+				HiddenWatch.Quantity = 1;
+				PC->Client_OpenContrabandChoiceUI(HiddenWatch);
+			}
+		}
 	}
 }
 

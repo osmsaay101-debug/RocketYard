@@ -336,8 +336,16 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 				Necklace.DisplayName = FText::FromString(TEXT("Altin Kolye"));
 				Necklace.Category = EItemCategory::Contraband;
 				Necklace.BaseValue = 280;
+				Necklace.QuotaValue = 1;
 				Necklace.Quantity = 1;
-				Stash->AddContrabandItem(Necklace);
+				if (PC)
+				{
+					PC->Client_OpenContrabandChoiceUI(Necklace);
+				}
+				else
+				{
+					Stash->AddContrabandItem(Necklace);
+				}
 			}
 		}
 		Multicast_PlayCatchSFX(0, GetActorLocation());

@@ -4,8 +4,10 @@
 #include "Blueprint/UserWidget.h"
 #include "WBP_DetectorMiniGameBase.generated.h"
 
+class UBorder;
 class UButton;
 class UProgressBar;
+class USizeBox;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
@@ -15,13 +17,13 @@ class ROCKETYARD_API UWBP_DetectorMiniGameBase : public UUserWidget
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Detector")
-	float BaseNeedleSpeed = 1.35f;
+	float BaseNeedleSpeed = 1.25f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Detector")
-	float BaseGreenZoneWidth = 0.24f;
+	float BaseGreenZoneWidth = 0.26f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Detector")
-	float MinGreenZoneWidth = 0.08f;
+	float MinGreenZoneWidth = 0.09f;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Detector")
 	float NeedlePosition = 0.f;
@@ -60,10 +62,25 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_StopNeedle;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SuspicionInfo;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> GreenZoneWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USizeBox> GreenZoneSizer;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> ScannerNeedleWidget;
+
 	UFUNCTION()
 	void HandleStopClicked();
 
 private:
 	void BuildDefaultLayout();
 	int32 NeedleDirection = 1;
+	float ActiveNeedleSpeed = 1.25f;
+	static constexpr float TrackPixelWidth = 460.f;
+	static constexpr float NeedlePixelWidth = 8.f;
 };
