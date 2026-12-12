@@ -63,7 +63,7 @@ public:
 
 	/** Smooth spherical carve radius per pickaxe hit (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
-	float PickaxeCarveRadiusCm = 82.f;
+	float PickaxeCarveRadiusCm = 86.f;
 
 	static constexpr int32 GridXY = 9;
 	static constexpr int32 CenterIdx = 4;

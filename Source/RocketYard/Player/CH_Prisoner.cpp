@@ -730,7 +730,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 
 	const FVector Start = FirstPersonCamera->GetComponentLocation();
 	const FVector Dir = GetControlRotation().Vector();
-	const FVector End = Start + (Dir * 300.f);
+	const FVector End = Start + (Dir * 360.f);
 
 	FHitResult Hit;
 	FCollisionQueryParams Params;

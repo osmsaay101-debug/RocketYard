@@ -175,6 +175,15 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
+	bool IsFloorHatchOpen() const { return bIsHatchOpen; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
+	bool IsFloorHatchComponent(const UPrimitiveComponent* Comp) const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
+	FText GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const;
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|MineElevator")
 	void UnlockFloor(int32 NewFloorIndex);
 
@@ -217,6 +226,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|MineElevator")
 	float TargetCageZ = 0.f;
 
+	/** Openable floor trapdoor state; when open players can look down and dig directly beneath the cage. */
+	UPROPERTY(ReplicatedUsing = OnRep_HatchState, BlueprintReadOnly, Category = "RocketYard|MineElevator")
+	bool bIsHatchOpen = false;
+
 	/** Linked 9x9x3 Voxel Mine Grid beneath this elevator. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineElevator")
 	TObjectPtr<AVoxelMineGrid> LinkedVoxelMine;
@@ -236,6 +249,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")
 	TObjectPtr<UStaticMeshComponent> CageMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")
+	TObjectPtr<UStaticMeshComponent> FloorHatchMesh;
+
+	UFUNCTION()
+	void OnRep_HatchState();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")
 	TObjectPtr<UPointLightComponent> CageWorkLamp;
@@ -269,10 +288,12 @@ private:
 	void UpdateCableAndPulleyVisuals(float DeltaZ);
 	void BuildValidFloorStops(TArray<float>& OutStops) const;
 	int32 ResolveAimedButton(AController* Interactor) const;
+	bool IsAimingAtFloorHatch(AController* Interactor) const;
 
 	float CurrentCageZ = 0.f;
 	float PulleySpinAngleDeg = 0.f;
 	bool bWasMovingLastTick = false;
+	float HatchOpenAlpha = 0.f;
 	float ButtonPressTimers[4] = { 0.f, 0.f, 0.f, 0.f };
 	FVector ButtonBaseLocs[4];
 };

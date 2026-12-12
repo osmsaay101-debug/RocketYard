@@ -33,7 +33,7 @@ AVoxelMineGrid::AVoxelMineGrid()
 	RootComponent = RootScene;
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> DirtMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_Dirt.SM_MineBlock_Dirt"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> OreMesh(TEXT("/Game/Art/MineElevator/SM_MineBlock_Ore.SM_MineBlock_Ore"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> OreMesh(TEXT("/Game/Art/MineElevator/SM_MineOreNode_Iron.SM_MineOreNode_Iron"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PostMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Post.SM_MineTimber_Post"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BeamMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_Beam.SM_MineTimber_Beam"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> MetalMesh(TEXT("/Game/Art/MineElevator/SM_MineTimber_MetalBrace.SM_MineTimber_MetalBrace"));
@@ -238,7 +238,11 @@ void AVoxelMineGrid::InitializeGridData()
 				}
 				else
 				{
-					CellStates[Idx] = static_cast<uint8>(EVoxelCellState::Solid);
+					// Leave center shaft plugs (Slices 0, 2, 4) solid until dug under elevator,
+					// while center landings of mine layers (Slices 1, 3, 5) start as open supported chambers
+					// so smooth organic soil walls are immediately visible and diggable in every layer!
+					const bool bLayerLanding = (bCenter && IsMineLayerSlice(s));
+					CellStates[Idx] = static_cast<uint8>(bLayerLanding ? EVoxelCellState::DugSupported : EVoxelCellState::Solid);
 					const bool bIsOre = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance);
 					CellIsOre[Idx] = bIsOre ? 1 : 0;
 					CellHealth[Idx] = bIsOre ? 5 : 1;
@@ -277,10 +281,28 @@ void AVoxelMineGrid::InitializeDensityField()
 					continue;
 				}
 
-				// Solid bumpy soil throughout; outer boundary locked solid (+1.0f)
 				if (ix == 0 || ix == DensNX - 1 || iy == 0 || iy == DensNY - 1 || iz == DensNZ - 1)
 				{
 					DensityField[DIdx] = 1.0f;
+					continue;
+				}
+
+				const int32 sx = FMath::Clamp(ix / SubPerBlock, 0, GridXY - 1);
+				const int32 sy = FMath::Clamp(iy / SubPerBlock, 0, GridXY - 1);
+				const int32 sz = FMath::Clamp(iz / SubPerBlock, 0, NumSlices - 1);
+				const int32 lx = ix % SubPerBlock;
+				const int32 ly = iy % SubPerBlock;
+				const int32 lz = iz % SubPerBlock;
+				const bool bCenterLandingCavity =
+					(sx == CenterIdx && sy == CenterIdx && IsMineLayerSlice(sz)) &&
+					(lx >= 1 && lx <= SubPerBlock - 1) &&
+					(ly >= 1 && ly <= SubPerBlock - 1) &&
+					(lz >= 1 && lz <= SubPerBlock - 1);
+
+				if (bCenterLandingCavity)
+				{
+					// Open interior chamber at center of Layers 1, 2, 3 so surrounding smooth soil walls render cleanly
+					DensityField[DIdx] = -1.0f;
 				}
 				else
 				{
@@ -364,17 +386,6 @@ void AVoxelMineGrid::RebuildSoilChunk(int32 ChunkIndex)
 
 	auto AddVoxelCube = [&](int32 ix, int32 iy, int32 iz)
 	{
-		// Skip solid ore cells (rendered via glowing OreBlockISM boulder)
-		const int32 CellS = FMath::Clamp(iz / SubPerBlock, 0, NumSlices - 1);
-		const int32 CellX = FMath::Clamp(ix / SubPerBlock, 0, GridXY - 1);
-		const int32 CellY = FMath::Clamp(iy / SubPerBlock, 0, GridXY - 1);
-		const int32 CIdx = CellIdx(CellS, CellX, CellY);
-		if (CellIsOre.IsValidIndex(CIdx) && CellIsOre[CIdx] != 0 &&
-		    CellStates.IsValidIndex(CIdx) && CellStates[CIdx] == static_cast<uint8>(EVoxelCellState::Solid))
-		{
-			return;
-		}
-
 		static const int32 OffX[8] = { 0, 1, 1, 0, 0, 1, 1, 0 };
 		static const int32 OffY[8] = { 0, 0, 1, 1, 0, 0, 1, 1 };
 		static const int32 OffZ[8] = { 0, 0, 0, 0, 1, 1, 1, 1 };
@@ -816,10 +827,9 @@ void AVoxelMineGrid::RebuildVisualInstances()
 			if (CellIsOre[Idx] != 0 && IsCellDiggable(s, x, y))
 			{
 				const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
-				const float Yaw = static_cast<float>((Hash % 4u) * 90u);
-				const float Roll = ((Hash >> 2u) & 1u) ? 180.f : 0.f;
+				const float Yaw = static_cast<float>(Hash % 360u);
 				const float HpRatio = CellHealth.IsValidIndex(Idx) ? FMath::Clamp(static_cast<float>(CellHealth[Idx]) / 5.f, 0.f, 1.0f) : 1.0f;
-				const FTransform RockXform(FRotator(0.f, Yaw, Roll), Center, FVector(FMath::Lerp(0.72f, 1.0f, HpRatio)));
+				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 55.f), FVector(FMath::Lerp(0.85f, 1.35f, HpRatio)));
 				OreBlockISM->AddInstance(RockXform);
 				OreInstanceToCell.Add(Idx);
 			}
@@ -960,10 +970,14 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 	{
 		if (SoilChunks.Contains(HitPMC))
 		{
+			const FVector AimDir = (HitWorldLoc - Miner->GetPawnViewLocation()).GetSafeNormal();
 			const FVector LocalHit = GetActorTransform().InverseTransformPosition(HitWorldLoc);
-			Multicast_ApplyCarveSphere(LocalHit, PickaxeCarveRadiusCm, false);
+			const FVector LocalDir = GetActorTransform().InverseTransformVectorNoScale(AimDir).GetSafeNormal();
+			const FVector LocalCarveCenter = LocalHit + LocalDir * 24.f;
+
+			Multicast_ApplyCarveSphere(LocalCarveCenter, PickaxeCarveRadiusCm, false);
 			Multicast_PlayMineFX(HitWorldLoc, 0);
-			EvaluateCellsInCarveRadius(Miner, LocalHit, PickaxeCarveRadiusCm, HitWorldLoc);
+			EvaluateCellsInCarveRadius(Miner, LocalCarveCenter, PickaxeCarveRadiusCm, HitWorldLoc);
 		}
 	}
 }
