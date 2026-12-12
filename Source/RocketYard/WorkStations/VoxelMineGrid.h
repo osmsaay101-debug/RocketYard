@@ -6,6 +6,7 @@
 #include "VoxelMineGrid.generated.h"
 
 class UInstancedStaticMeshComponent;
+class UProceduralMeshComponent;
 class UPointLightComponent;
 class USoundBase;
 class UMaterialInterface;
@@ -21,14 +22,11 @@ enum class EVoxelCellState : uint8
 };
 
 /**
- * 9X x 9X x X Layered Voxel Mine Grid (3 underground mine layers + vertical elevator shaft).
- * - Block size X = 260cm (matches Concept A elevator cage footprint!).
- * - Center column (4,4) is the vertical elevator shaft.
- * - Each of the 3 mine layers is a 9x9 grid of diggable dirt/ore blocks.
- * - Timber Support & Cave-In Rule:
- *     Every dug block must be shored up with wooden timber ([E], costs 1 Wood) before digging
- *     past it! If a prisoner digs a new block that has NO adjacent Supported cell (or shaft),
- *     the newly dug block IMMEDIATELY COLLAPSES back with dirt (cave-in!) and injures/knocks back the miner!
+ * 9X x 9X x X Layered Smooth-Sculptable Voxel Mine Grid (Marching Tetrahedra + 3D Density Field).
+ * - Striking soil with [1] Pickaxe carves a smooth organic spherical pit at the EXACT impact point (zero blocky deletion!).
+ * - Once a 260cm logical cell is >65% excavated, it reveals the 12-piece (8 Wood + 4 MetalSupport) The Forest ghost shoring frame.
+ * - Digging past an unsupported cell triggers an immediate cave-in (refills the smooth soil + -25 Health damage).
+ * - Embedded Ore blocks take 5 hits and physically drop raw Ore pickups onto the cave floor.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AVoxelMineGrid : public AActor, public IInteractableInterface
@@ -44,13 +42,16 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
-	/** Called by CH_Prisoner when swinging [1] Pickaxe at this grid (either directly on a block ISM or downward from elevator). */
+	/** Called by CH_Prisoner when swinging [1] Pickaxe at this grid (either smooth soil chunk or ore block). */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|VoxelMine")
 	void HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* HitComp, int32 HitInstanceIndex, const FVector& HitWorldLoc);
 
-	/** Called by AMineElevator when swinging Pickaxe downward inside the cage to dig the next shaft level down. */
+	/** Called by AMineElevator when swinging Pickaxe downward inside the cage to carve the shaft beneath. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|VoxelMine")
 	bool DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_ApplyCarveSphere(const FVector& LocalCenter, float RadiusCm, bool bRefill);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayMineFX(const FVector& WorldLoc, uint8 FXType);
@@ -60,24 +61,25 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	float BlockSizeCm = 260.f;
 
-	/** Horizontal grid dimensions (9x9 -> indices 0..8, center elevator shaft at 4,4). */
+	/** Smooth spherical carve radius per pickaxe hit (cm). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
+	float PickaxeCarveRadiusCm = 82.f;
+
 	static constexpr int32 GridXY = 9;
 	static constexpr int32 CenterIdx = 4;
-
-	/**
-	 * Vertical slices (Z index 0..5, going downward from Room 1 floor Z=0):
-	 *   Slice 0 (Z = -130): Shaft entry plug (only center 4,4 diggable)
-	 *   Slice 1 (Z = -390): MINE LAYER 1 (full 9x9 diggable!)
-	 *   Slice 2 (Z = -650): Separator 1->2 (only center 4,4 diggable)
-	 *   Slice 3 (Z = -910): MINE LAYER 2 (full 9x9 diggable, richer ore!)
-	 *   Slice 4 (Z = -1170): Separator 2->3 (only center 4,4 diggable)
-	 *   Slice 5 (Z = -1430): MINE LAYER 3 (full 9x9 diggable, highest contraband diamond chance!)
-	 */
 	static constexpr int32 NumSlices = 6;
-	static constexpr int32 TotalCells = NumSlices * GridXY * GridXY; // 486 cells
+	static constexpr int32 TotalCells = NumSlices * GridXY * GridXY; // 486 logical cells
 	static constexpr int32 WoodPiecesPerCell = 8;  // 4 corner posts + 4 overhead crossbeams (1 Wood each)
 	static constexpr int32 MetalPiecesPerCell = 4; // 4 diagonal riveted steel braces (1 MetalSupport each)
 	static constexpr int32 PiecesPerCell = WoodPiecesPerCell + MetalPiecesPerCell; // 12 total pieces!
+
+	// Smooth 3D Scalar Density Field resolution: 5 voxels per 260cm cell -> 52cm smooth Marching Tetrahedra grid!
+	static constexpr int32 SubPerBlock = 5;
+	static constexpr int32 DensNX = GridXY * SubPerBlock + 1;    // 46
+	static constexpr int32 DensNY = GridXY * SubPerBlock + 1;    // 46
+	static constexpr int32 DensNZ = NumSlices * SubPerBlock + 1; // 31
+	static constexpr int32 ChunkCellsXY = 3; // 3x3 logical cells per ProceduralMesh chunk (15x15x5 voxels)
+	static constexpr int32 NumChunksXY = GridXY / ChunkCellsXY; // 3
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	TObjectPtr<AMineElevator> LinkedElevator;
@@ -85,7 +87,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	bool bRequireWoodForSupport = true;
 
-	/** When true, all 3 9x9xX mine layers and center elevator shaft start completely open/empty (no diggable blocks yet). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	bool bStartEmptyHollow = false;
 
@@ -99,11 +100,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<USceneComponent> RootScene;
 
-	/** Solid normal dirt/stone diggable blocks (1 draw call!). */
+	/** Legacy ISM kept for compatibility (unused in smooth density mode). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> DirtBlockISM;
 
-	/** Solid glowing ore-veined diggable blocks (1 draw call!). */
+	/** Solid glowing ore-veined diggable boulders embedded inside the smooth soil (5 hits -> drops physical Ore!). */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> OreBlockISM;
 
@@ -131,9 +132,13 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostMetalISM;
 
-	/** Solid outer bedrock enclosure around the 9x9 mine + bottom bedrock floor. */
+	/** Solid outer bedrock enclosure around the 9x9 mine + layer separators + bottom floor. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> BedrockWallISM;
+
+	/** Smooth Marching Tetrahedra soil chunks (27 layer chunks + 1 center shaft chunk = 28 fast chunks). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProceduralMeshComponent>> SoilChunks;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|VoxelMine|Audio")
 	TObjectPtr<USoundBase> PickHitSound;
@@ -147,45 +152,53 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UMaterialInterface> GhostMaterial;
 
-	/** Compact replicated state array (486 bytes!). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
+	TObjectPtr<UMaterialInterface> SoilMaterial;
+
 	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
 	TArray<uint8> CellStates;
 
-	/** Replicated installed support piece count per cell (0..12: 0..7 Wood, 8..11 MetalSupport). */
 	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
 	TArray<uint8> CellTimberCount;
 
-	/** Replicated 2x2x2 sub-voxel bitmask per cell (0xFF = all 8 soil chunks intact; carving removes only hit chunk!). */
-	UPROPERTY(ReplicatedUsing = OnRep_CellStates)
-	TArray<uint8> CellSubVoxelMask;
-
-	/** Deterministic ore flag per cell (1 = ore-rich block, 0 = normal dirt/stone). */
 	UPROPERTY(Replicated)
 	TArray<uint8> CellIsOre;
 
-	/** Server-side hit points remaining per cell. */
 	TArray<uint8> CellHealth;
+
+	/** 3D smooth scalar density field: > 0 = solid soil, < 0 = excavated air! */
+	TArray<float> DensityField;
 
 	UFUNCTION()
 	void OnRep_CellStates();
 
 private:
 	FORCEINLINE int32 CellIdx(int32 Slice, int32 X, int32 Y) const { return (Slice * GridXY * GridXY) + (Y * GridXY) + X; }
+	FORCEINLINE int32 DensIdx(int32 ix, int32 iy, int32 iz) const { return (iz * DensNY + iy) * DensNX + ix; }
+	FORCEINLINE float VoxelStepCm() const { return BlockSizeCm / static_cast<float>(SubPerBlock); }
+	FVector VoxelLocalPos(int32 ix, int32 iy, int32 iz) const;
 	void IndexToCoords(int32 Idx, int32& OutSlice, int32& OutX, int32& OutY) const;
 	FVector CellLocalCenter(int32 Slice, int32 X, int32 Y) const;
 	bool IsMineLayerSlice(int32 Slice) const { return (Slice == 1 || Slice == 3 || Slice == 5); }
 	bool IsCellDiggable(int32 Slice, int32 X, int32 Y) const;
 	bool HasAdjacentSupport(int32 Slice, int32 X, int32 Y) const;
+
 	void InitializeGridData();
+	void InitializeDensityField();
+	void CreateSoilChunkComponents();
+	void RebuildAllSoilChunks();
+	void RebuildSoilChunk(int32 ChunkIndex);
+	void RebuildChunksOverlappingLocalBounds(const FVector& LocalMin, const FVector& LocalMax);
+	void ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill);
+	float ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
+	void EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVector& LocalCenter, float RadiusCm, const FVector& HitWorldLoc);
+	void HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc);
+
 	void RebuildVisualInstances();
 	void BuildBedrockShell();
 	void SyncElevatorDepthFromShaft();
 	int32 FindClosestUnsupportedCell(const FVector& WorldLoc, float MaxDistCm) const;
-	void ApplyDamageToCell(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc, int32 HitSubBit = -1);
 
-	/** Maps ISM instance index -> flat CellIdx (and sub-voxel bit 0..7 for DirtBlockISM) for O(1) Hit.Item lookup! */
-	TArray<int32> DirtInstanceToCell;
-	TArray<uint8> DirtInstanceToSubBit;
 	TArray<int32> OreInstanceToCell;
 	TArray<int32> GhostInstanceToCell;
 };
