@@ -1,0 +1,427 @@
+#include "WorkStations/CaughtSeaActor.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "Core/PC_PrisonerController.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
+#include "Net/UnrealNetwork.h"
+#include "Sound/SoundBase.h"
+#include "UObject/ConstructorHelpers.h"
+
+ACaughtSeaActor::ACaughtSeaActor()
+{
+	bReplicates = true;
+	SetReplicateMovement(true);
+	PrimaryActorTick.bCanEverTick = true;
+
+	CatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CatchMesh"));
+	SetRootComponent(CatchMesh);
+	CatchMesh->SetMobility(EComponentMobility::Movable);
+	CatchMesh->SetCollisionProfileName(TEXT("BlockAll"));
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MackerelFinder(TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel"));
+	if (MackerelFinder.Succeeded()) { Mesh_Mackerel = MackerelFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SnapperFinder(TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper"));
+	if (SnapperFinder.Succeeded()) { Mesh_Snapper = SnapperFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BootFinder(TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot"));
+	if (BootFinder.Succeeded()) { Mesh_YellowBoot = BootFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> NeckFinder(TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"));
+	if (NeckFinder.Succeeded()) { Mesh_GoldNecklace = NeckFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> CatchSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Catch.SFX_Fish_Catch"));
+	if (CatchSfx.Succeeded()) { CatchSound = CatchSfx.Object; }
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Splash.SFX_Fish_Splash"));
+	if (SplashSfx.Succeeded()) { SplashSound = SplashSfx.Object; }
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> SlapSfx(TEXT("/Game/Audio/Environment/SFX_Mole_Whack.SFX_Mole_Whack"));
+	if (SlapSfx.Succeeded()) { SlapSound = SlapSfx.Object; }
+}
+
+void ACaughtSeaActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ACaughtSeaActor, CatchType);
+	DOREPLIFETIME(ACaughtSeaActor, CatchState);
+	DOREPLIFETIME(ACaughtSeaActor, SlapsRemaining);
+	DOREPLIFETIME(ACaughtSeaActor, HoldingPrisoner);
+}
+
+void ACaughtSeaActor::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshMeshAndCollision();
+	SetLifeSpan(60.f);
+}
+
+void ACaughtSeaActor::InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster)
+{
+	CatchType = InType;
+	LaunchStartLoc = InLaunchStart;
+	ShoreTargetLoc = InShoreTarget;
+	SeaReturnLoc = InSeaReturnLoc;
+	WaterSurfaceZ = InWaterZ;
+	OriginalCaster = InOriginalCaster;
+	CatchState = ECaughtSeaState::FlyingToShore;
+	SlapsRemaining = IsLivingFish() ? 2 : 0;
+	FlightAlpha = 0.f;
+	FlopTotalTime = 0.f;
+
+	SetActorLocation(LaunchStartLoc);
+	RefreshMeshAndCollision();
+}
+
+void ACaughtSeaActor::OnRep_CatchVisuals()
+{
+	RefreshMeshAndCollision();
+
+	if (CatchState == ECaughtSeaState::HeldInHand && HoldingPrisoner)
+	{
+		HoldingPrisoner->AttachCatchMeshToView(this);
+	}
+}
+
+void ACaughtSeaActor::RefreshMeshAndCollision()
+{
+	if (!CatchMesh)
+	{
+		return;
+	}
+
+	UStaticMesh* DesiredMesh = nullptr;
+	FVector DesiredScale = FVector::OneVector;
+
+	switch (CatchType)
+	{
+	case ESeaCatchType::Mackerel:
+		DesiredMesh = Mesh_Mackerel;
+		DesiredScale = FVector(1.35f);
+		break;
+	case ESeaCatchType::Snapper:
+		DesiredMesh = Mesh_Snapper;
+		DesiredScale = FVector(1.35f);
+		break;
+	case ESeaCatchType::YellowBoot:
+		DesiredMesh = Mesh_YellowBoot;
+		DesiredScale = FVector(1.25f);
+		break;
+	case ESeaCatchType::GoldNecklace:
+		DesiredMesh = Mesh_GoldNecklace;
+		DesiredScale = FVector(1.55f);
+		break;
+	}
+
+	if (DesiredMesh && CatchMesh->GetStaticMesh() != DesiredMesh)
+	{
+		CatchMesh->SetStaticMesh(DesiredMesh);
+	}
+
+	if (CatchState == ECaughtSeaState::HeldInHand)
+	{
+		CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CatchMesh->SetCastShadow(false);
+		SetActorScale3D(FVector(0.82f));
+	}
+	else if (CatchState == ECaughtSeaState::FlyingToShore)
+	{
+		CatchMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CatchMesh->SetCastShadow(true);
+		SetActorScale3D(DesiredScale);
+	}
+	else
+	{
+		CatchMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		CatchMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+		CatchMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		CatchMesh->SetCastShadow(true);
+		SetActorScale3D(DesiredScale);
+	}
+}
+
+void ACaughtSeaActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	FlopClock += DeltaTime;
+	if (SlapRecoilTimer > 0.f)
+	{
+		SlapRecoilTimer = FMath::Max(0.f, SlapRecoilTimer - DeltaTime);
+	}
+
+	// Visual wriggling while held in first-person view
+	if (CatchState == ECaughtSeaState::HeldInHand)
+	{
+		if (HoldingPrisoner)
+		{
+			const float WriggleYaw = FMath::Sin(FlopClock * 16.f) * 14.f;
+			const float WriggleRoll = FMath::Cos(FlopClock * 21.f) * 18.f;
+			const float SlapKick = (SlapRecoilTimer > 0.f) ? FMath::Sin((SlapRecoilTimer / 0.25f) * PI) * 48.f : 0.f;
+			SetActorRelativeRotation(FRotator(SlapKick, -85.f + WriggleYaw, WriggleRoll));
+		}
+		return;
+	}
+
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	if (CatchState == ECaughtSeaState::FlyingToShore)
+	{
+		FlightAlpha = FMath::Min(1.f, FlightAlpha + DeltaTime / 0.52f);
+		FVector Pos = FMath::Lerp(LaunchStartLoc, ShoreTargetLoc, FlightAlpha);
+		Pos.Z += FMath::Sin(FlightAlpha * PI) * 115.f;
+		SetActorLocation(Pos);
+		SetActorRotation(FRotator(FlightAlpha * 180.f, FlopClock * 320.f, 0.f));
+
+		if (FlightAlpha >= 1.f)
+		{
+			SetActorLocation(ShoreTargetLoc);
+			if (IsLivingFish())
+			{
+				CatchState = ECaughtSeaState::FloppingOnGround;
+				if (ACH_Prisoner* Caster = OriginalCaster.Get())
+				{
+					if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
+					{
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balik yere dustu! [E] ile eline al, kacmadan yakala!")));
+					}
+				}
+			}
+			else
+			{
+				CatchState = ECaughtSeaState::RestingOnGround;
+				SetActorRotation(FRotator(0.f, FMath::FRandRange(0.f, 360.f), (CatchType == ESeaCatchType::YellowBoot) ? 0.f : 0.f));
+			}
+			RefreshMeshAndCollision();
+		}
+		return;
+	}
+
+	if (CatchState == ECaughtSeaState::FloppingOnGround)
+	{
+		FlopTotalTime += DeltaTime;
+
+		FVector CurLoc = GetActorLocation();
+		FVector ToSea = (SeaReturnLoc - CurLoc);
+		ToSea.Z = 0.f;
+		const float DistToSea2D = ToSea.Size();
+
+		if (DistToSea2D <= 85.f || CurLoc.Z <= WaterSurfaceZ + 8.f || FlopTotalTime >= 16.f)
+		{
+			Multicast_PlayCatchSFX(1, CurLoc);
+			if (ACH_Prisoner* Caster = OriginalCaster.Get())
+			{
+				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")));
+				}
+			}
+			Destroy();
+			return;
+		}
+
+		const FVector MoveDir = ToSea / DistToSea2D;
+		const float HopCycle = FMath::Abs(FMath::Sin(FlopClock * 9.5f));
+		const float StepDist = (32.f + HopCycle * 46.f) * DeltaTime;
+		FVector NextXY = CurLoc + MoveDir * StepDist;
+
+		// Trace ground height so flopping fish hugs beach slopes & wooden piers cleanly
+		float SurfaceZ = ShoreTargetLoc.Z;
+		if (GetWorld())
+		{
+			FHitResult GroundHit;
+			FCollisionQueryParams Params;
+			Params.AddIgnoredActor(this);
+			if (GetWorld()->LineTraceSingleByChannel(GroundHit, FVector(NextXY.X, NextXY.Y, CurLoc.Z + 90.f), FVector(NextXY.X, NextXY.Y, CurLoc.Z - 180.f), ECC_Visibility, Params))
+			{
+				SurfaceZ = GroundHit.ImpactPoint.Z;
+			}
+		}
+
+		// If the slope dropped straight into the sea, the fish escaped!
+		if (SurfaceZ <= WaterSurfaceZ + 4.f)
+		{
+			Multicast_PlayCatchSFX(1, NextXY);
+			if (ACH_Prisoner* Caster = OriginalCaster.Get())
+			{
+				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")));
+				}
+			}
+			Destroy();
+			return;
+		}
+
+		NextXY.Z = SurfaceZ + 8.f + HopCycle * 22.f;
+		SetActorLocation(NextXY);
+
+		const float YawFacingSea = MoveDir.Rotation().Yaw;
+		const float FlopRoll = FMath::Sin(FlopClock * 15.f) * 65.f;
+		const float FlopPitch = FMath::Cos(FlopClock * 11.f) * 26.f;
+		SetActorRotation(FRotator(FlopPitch, YawFacingSea, FlopRoll));
+	}
+}
+
+void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
+{
+	if (!HasAuthority() || !Interactor)
+	{
+		return;
+	}
+
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
+	if (!Prisoner)
+	{
+		return;
+	}
+
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+
+	if (IsLivingFish())
+	{
+		if (CatchState == ECaughtSeaState::HeldInHand && HoldingPrisoner == Prisoner)
+		{
+			ApplySlapFromHolder(Prisoner);
+			return;
+		}
+		if (CatchState == ECaughtSeaState::FloppingOnGround)
+		{
+			if (Prisoner->GetHeldFloppingFish() != nullptr)
+			{
+				if (PC)
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elindeki baligi once iki kere tokatla!")));
+				}
+				return;
+			}
+			CatchState = ECaughtSeaState::HeldInHand;
+			HoldingPrisoner = Prisoner;
+			SlapsRemaining = 2;
+			SetLifeSpan(0.f); // Never despawn while held in hand!
+			RefreshMeshAndCollision();
+			Prisoner->PickupFloppingFish(this);
+			if (PC)
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baligi yakaladin! Cirpiniyor: [SOL TIK] veya [E] ile 2 kez tokatla!")));
+			}
+		}
+		return;
+	}
+
+	// Non-living catch (YellowBoot or GoldNecklace): collect straight to inventory!
+	if (CatchState == ECaughtSeaState::RestingOnGround)
+	{
+		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+		{
+			if (CatchType == ESeaCatchType::YellowBoot)
+			{
+				FInventoryItemData Boot;
+				Boot.ItemId = FName(TEXT("YellowBoot"));
+				Boot.DisplayName = FText::FromString(TEXT("Sari Cizme"));
+				Boot.Category = EItemCategory::LegalQuota;
+				Boot.BaseValue = 15;
+				Boot.Quantity = 1;
+				Stash->AddLegalItem(Boot);
+			}
+			else
+			{
+				FInventoryItemData Necklace;
+				Necklace.ItemId = FName(TEXT("GoldNecklace"));
+				Necklace.DisplayName = FText::FromString(TEXT("Altin Kolye"));
+				Necklace.Category = EItemCategory::Contraband;
+				Necklace.BaseValue = 280;
+				Necklace.Quantity = 1;
+				Stash->AddContrabandItem(Necklace);
+			}
+		}
+		Multicast_PlayCatchSFX(0, GetActorLocation());
+		Destroy();
+	}
+}
+
+void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
+{
+	if (!HasAuthority() || !Holder || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
+	{
+		return;
+	}
+
+	SlapsRemaining = FMath::Max(0, SlapsRemaining - 1);
+	SlapRecoilTimer = 0.25f;
+	Multicast_PlayCatchSFX(2, Holder->GetActorLocation());
+
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Holder->GetController());
+
+	if (SlapsRemaining > 0)
+	{
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIGA TOKAT ATTIN! (1/2) Bir kez daha vur!")));
+		}
+		return;
+	}
+
+	// Second slap knocked the fish out -> turn into clean Fish inventory item!
+	if (UCOMP_PrisonerStash* Stash = Holder->GetStashComponent())
+	{
+		FInventoryItemData FishItem;
+		FishItem.ItemId = FName(TEXT("Fish"));
+		FishItem.DisplayName = FText::FromString(CatchType == ESeaCatchType::Snapper ? TEXT("Mercan Baligi") : TEXT("Uskumru Baligi"));
+		FishItem.Category = EItemCategory::LegalQuota;
+		FishItem.BaseValue = (CatchType == ESeaCatchType::Snapper) ? 45 : 28;
+		FishItem.QuotaValue = 1;
+		FishItem.Quantity = 1;
+		Stash->AddLegalItem(FishItem);
+	}
+
+	Multicast_PlayCatchSFX(0, Holder->GetActorLocation());
+	Holder->ClearHeldFloppingFish(this);
+	Destroy();
+}
+
+FText ACaughtSeaActor::GetInteractPrompt_Implementation() const
+{
+	if (CatchState == ECaughtSeaState::HeldInHand)
+	{
+		return FText::FromString(FString::Printf(TEXT("BALIGI TOKATLA (%d/2)"), 2 - SlapsRemaining));
+	}
+	if (IsLivingFish())
+	{
+		return FText::FromString(TEXT("[E] BALIGI YAKALA"));
+	}
+	if (CatchType == ESeaCatchType::YellowBoot)
+	{
+		return FText::FromString(TEXT("[E] SARI CIZME AL"));
+	}
+	return FText::FromString(TEXT("[E] ALTIN KOLYE AL"));
+}
+
+void ACaughtSeaActor::Multicast_PlayCatchSFX_Implementation(uint8 SfxMode, const FVector& Loc)
+{
+	if (!GetWorld())
+	{
+		return;
+	}
+	if (SfxMode == 2)
+	{
+		SlapRecoilTimer = 0.25f;
+		if (SlapSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, SlapSound, Loc, 1.0f, FMath::FRandRange(1.15f, 1.35f));
+		}
+	}
+	else if (SfxMode == 1 && SplashSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SplashSound, Loc, 1.0f, 0.9f);
+	}
+	else if (SfxMode == 0 && CatchSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, CatchSound, Loc, 1.0f, 1.0f);
+	}
+}

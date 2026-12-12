@@ -6,6 +6,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "WorkStations/ChoppableTree.h"
+#include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/MineElevator.h"
@@ -548,6 +549,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, bFlashlightOn);
 	DOREPLIFETIME(ACH_Prisoner, bPickAxeInAxeMode);
 	DOREPLIFETIME(ACH_Prisoner, ActiveFishingBobber);
+	DOREPLIFETIME(ACH_Prisoner, HeldFloppingFish);
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
 	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
 }
@@ -622,6 +624,11 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 
 void ACH_Prisoner::HandleInteract()
 {
+	if (HeldFloppingFish != nullptr)
+	{
+		Server_SlapHeldFish();
+		return;
+	}
 	Server_TryInteract();
 }
 
@@ -654,6 +661,11 @@ void ACH_Prisoner::HandlePrimaryUse()
 	{
 		return;
 	}
+	if (HeldFloppingFish != nullptr)
+	{
+		Server_SlapHeldFish();
+		return;
+	}
 	if (EquippedToolSlot == 4)
 	{
 		Server_ToggleFlashlight();
@@ -662,8 +674,15 @@ void ACH_Prisoner::HandlePrimaryUse()
 	{
 		if (ActiveFishingBobber != nullptr)
 		{
-			TriggerToolSwing();
-			Server_ReelFishingLine();
+			if (ActiveFishingBobber->BobberState == EFishingBobberState::Reeling || ActiveFishingBobber->BobberState == EFishingBobberState::Biting)
+			{
+				Server_SetFishingReelHeld(true);
+			}
+			else
+			{
+				TriggerToolSwing();
+				Server_ReelFishingLine();
+			}
 		}
 		else
 		{
@@ -685,6 +704,10 @@ void ACH_Prisoner::HandlePrimaryUse()
 
 void ACH_Prisoner::HandlePrimaryUseRelease()
 {
+	if (ActiveFishingBobber != nullptr)
+	{
+		Server_SetFishingReelHeld(false);
+	}
 	if (bChargingCast)
 	{
 		bChargingCast = false;
@@ -727,6 +750,62 @@ void ACH_Prisoner::Server_ReelFishingLine_Implementation()
 	{
 		ActiveFishingBobber->HandleReelInput();
 	}
+}
+
+void ACH_Prisoner::Server_SetFishingReelHeld_Implementation(bool bHeld)
+{
+	if (ActiveFishingBobber)
+	{
+		ActiveFishingBobber->SetReelHeld(bHeld);
+	}
+}
+
+void ACH_Prisoner::Server_SlapHeldFish_Implementation()
+{
+	if (HeldFloppingFish)
+	{
+		HeldFloppingFish->ApplySlapFromHolder(this);
+	}
+}
+
+void ACH_Prisoner::PickupFloppingFish(ACaughtSeaActor* Fish)
+{
+	if (!HasAuthority() || !Fish)
+	{
+		return;
+	}
+	HeldFloppingFish = Fish;
+	AttachCatchMeshToView(Fish);
+	RefreshEquippedToolVisuals();
+}
+
+void ACH_Prisoner::AttachCatchMeshToView(ACaughtSeaActor* Fish)
+{
+	if (!Fish || !FirstPersonCamera)
+	{
+		return;
+	}
+	Fish->AttachToComponent(FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	Fish->SetActorRelativeLocation(FVector(46.f, 8.f, -14.f));
+	Fish->SetActorRelativeRotation(FRotator(0.f, -85.f, 0.f));
+}
+
+void ACH_Prisoner::ClearHeldFloppingFish(ACaughtSeaActor* Fish)
+{
+	if (HeldFloppingFish == Fish)
+	{
+		HeldFloppingFish = nullptr;
+		RefreshEquippedToolVisuals();
+	}
+}
+
+void ACH_Prisoner::OnRep_HeldFloppingFish()
+{
+	if (HeldFloppingFish)
+	{
+		AttachCatchMeshToView(HeldFloppingFish);
+	}
+	RefreshEquippedToolVisuals();
 }
 
 FVector ACH_Prisoner::GetFishingRodTipWorldLocation() const
@@ -1036,8 +1115,8 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 {
 	if (EquippedToolMesh)
 	{
-		// In dev 3rd-person preview mode, hide held tools completely
-		if (bIsThirdPerson)
+		// In dev 3rd-person preview mode or while holding a flopping fish, hide held tools completely
+		if (bIsThirdPerson || HeldFloppingFish != nullptr)
 		{
 			EquippedToolMesh->SetVisibility(false);
 		}

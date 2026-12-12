@@ -232,6 +232,9 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UProgressBar> Bar_InteractProgress;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_InteractKeyLabel;
+
 	// Top-Right Icon Quota Texts (Wood, Stone, Hay, Fish)
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_QuotaWood;
@@ -254,6 +257,22 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_LootPopQty;
+
+	// Concept C Fishing Medium-Speed Reel Tension Gauge
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> FishingGaugeRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_FishingGaugeHeader;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> FishingNeedleWidget;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> Bar_FishingProgress;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> Bar_FishingDanger;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UImage> Img_DualRingFill;
@@ -344,6 +363,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconTallow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconYellowBoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconGoldNecklace;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconHeart;

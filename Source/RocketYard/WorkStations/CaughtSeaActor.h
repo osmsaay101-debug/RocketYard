@@ -1,0 +1,122 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Core/InteractableInterface.h"
+#include "CaughtSeaActor.generated.h"
+
+class UStaticMesh;
+class UStaticMeshComponent;
+class USoundBase;
+class ACH_Prisoner;
+
+UENUM(BlueprintType)
+enum class ESeaCatchType : uint8
+{
+	Mackerel     = 0,
+	Snapper      = 1,
+	YellowBoot   = 2,
+	GoldNecklace = 3
+};
+
+UENUM(BlueprintType)
+enum class ECaughtSeaState : uint8
+{
+	FlyingToShore,
+	FloppingOnGround,
+	RestingOnGround,
+	HeldInHand
+};
+
+/**
+ * Physical catch spawned on shore when reeling succeeds:
+ * - Living fish (Mackerel / Snapper) flop toward the ocean and escape if not picked up in time.
+ * - Pressing [E] picks up the wriggling fish in-hand; slapping it twice ([LMB] or [E]) turns it into an inventory Fish item.
+ * - Non-living catches (YellowBoot, GoldNecklace) rest on shore for direct [E] pickup.
+ */
+UCLASS(Blueprintable)
+class ROCKETYARD_API ACaughtSeaActor : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	ACaughtSeaActor();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+	void InitCatch(ESeaCatchType InType, const FVector& InLaunchStart, const FVector& InShoreTarget, const FVector& InSeaReturnLoc, float InWaterZ, ACH_Prisoner* InOriginalCaster);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
+	void ApplySlapFromHolder(ACH_Prisoner* Holder);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	bool IsLivingFish() const { return CatchType == ESeaCatchType::Mackerel || CatchType == ESeaCatchType::Snapper; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	int32 GetSlapsRemaining() const { return SlapsRemaining; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	ECaughtSeaState GetCatchState() const { return CatchState; }
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayCatchSFX(uint8 SfxMode, const FVector& Loc);
+	// SfxMode: 0 = Catch, 1 = SplashEscape, 2 = FishSlap
+
+	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	ESeaCatchType CatchType = ESeaCatchType::Mackerel;
+
+	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	ECaughtSeaState CatchState = ECaughtSeaState::FlyingToShore;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	int32 SlapsRemaining = 2;
+
+	UPROPERTY(ReplicatedUsing = OnRep_CatchVisuals, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<ACH_Prisoner> HoldingPrisoner;
+
+protected:
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<UStaticMeshComponent> CatchMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<UStaticMesh> Mesh_Mackerel;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<UStaticMesh> Mesh_Snapper;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<UStaticMesh> Mesh_YellowBoot;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<UStaticMesh> Mesh_GoldNecklace;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Audio")
+	TObjectPtr<USoundBase> CatchSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Audio")
+	TObjectPtr<USoundBase> SplashSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Audio")
+	TObjectPtr<USoundBase> SlapSound;
+
+	UFUNCTION()
+	void OnRep_CatchVisuals();
+
+private:
+	void RefreshMeshAndCollision();
+
+	FVector LaunchStartLoc = FVector::ZeroVector;
+	FVector ShoreTargetLoc = FVector::ZeroVector;
+	FVector SeaReturnLoc = FVector::ZeroVector;
+	float WaterSurfaceZ = 65.f;
+	float FlightAlpha = 0.f;
+	float FlopClock = 0.f;
+	float FlopTotalTime = 0.f;
+	float SlapRecoilTimer = 0.f;
+	TWeakObjectPtr<ACH_Prisoner> OriginalCaster;
+};

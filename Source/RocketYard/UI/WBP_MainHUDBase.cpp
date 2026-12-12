@@ -30,6 +30,8 @@
 #include "Materials/MaterialInterface.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/CaughtSeaActor.h"
+#include "WorkStations/FishingBobber.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/VoxelMineGrid.h"
 
@@ -82,6 +84,8 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_KeycapE)          Tex_KeycapE          = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_KeycapE.T_UI_KeycapE"));
 	if (!Tex_IconBackpack)     Tex_IconBackpack     = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Backpack.T_Icon_Backpack"));
 	if (!Tex_IconTallow)       Tex_IconTallow       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Tallow.T_Icon_Tallow"));
+	if (!Tex_IconYellowBoot)   Tex_IconYellowBoot   = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_YellowBoot.T_Icon_YellowBoot"));
+	if (!Tex_IconGoldNecklace) Tex_IconGoldNecklace = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_GoldNecklace.T_Icon_GoldNecklace"));
 	if (!Tex_IconHeart)        Tex_IconHeart        = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Heart.T_Icon_Heart"));
 	if (!Tex_IconBolt)         Tex_IconBolt         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_Icon_Bolt.T_Icon_Bolt"));
 	if (!Tex_SlotNormal)       Tex_SlotNormal       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_SlotNormal.T_UI_SlotNormal"));
@@ -545,6 +549,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	}
 	UTextBlock* KeyELetter = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_KeycapELetter"), TEXT("E"), 14, FLinearColor(0.08f, 0.07f, 0.06f, 1.f));
 	KeyELetter->SetJustification(ETextJustify::Center);
+	Txt_InteractKeyLabel = KeyELetter;
 	if (UOverlaySlot* S = KeyEOv->AddChildToOverlay(KeyELetter))
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
@@ -596,6 +601,73 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		CardSlot->SetPosition(FVector2D(28.f, 0.f));
 		CardSlot->SetAutoSize(true);
 		CardSlot->SetZOrder(20);
+	}
+
+	// 3D. Concept C Fishing Medium-Speed Tension Gauge (below Crosshair during Reeling)
+	UVerticalBox* FishVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FishingGaugeVBox"));
+	Txt_FishingGaugeHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishingGaugeHeader"), TEXT("ORTA HIZDA TUT  •  [SOL TIK]"), 12, Col_WarmCream);
+	Txt_FishingGaugeHeader->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(FishVBox, Txt_FishingGaugeHeader, 4.f);
+
+	USizeBox* SpeedTrackBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FishSpeedTrackBox"));
+	SpeedTrackBox->SetWidthOverride(260.f);
+	SpeedTrackBox->SetHeightOverride(18.f);
+	FRocketYardUIBuilder::AddToVBox(FishVBox, SpeedTrackBox, 4.f);
+
+	UOverlay* SpeedOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("FishSpeedOv"));
+	SpeedTrackBox->AddChild(SpeedOv);
+
+	UHorizontalBox* ZoneRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("FishZoneRow"));
+	if (UOverlaySlot* S = SpeedOv->AddChildToOverlay(ZoneRow))
+	{
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Fill);
+		S->SetPadding(FMargin(0.f, 3.f));
+	}
+
+	auto AddSpeedZone = [&](const TCHAR* ZName, float Weight, const FLinearColor& Col)
+	{
+		UBorder* ZB = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), ZName);
+		ZB->SetBrushColor(Col);
+		if (UHorizontalBoxSlot* HS = ZoneRow->AddChildToHorizontalBox(ZB))
+		{
+			FSlateChildSize SZ(ESlateSizeRule::Fill);
+			SZ.Value = Weight;
+			HS->SetSize(SZ);
+		}
+	};
+	AddSpeedZone(TEXT("FishZoneSlow"),  0.32f, FLinearColor(0.75f, 0.18f, 0.15f, 0.90f));
+	AddSpeedZone(TEXT("FishZoneSweet"), 0.36f, FLinearColor(0.20f, 0.80f, 0.34f, 0.95f));
+	AddSpeedZone(TEXT("FishZoneFast"),  0.32f, FLinearColor(0.75f, 0.18f, 0.15f, 0.90f));
+
+	FishingNeedleWidget = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FishingNeedleWidget"));
+	FishingNeedleWidget->SetBrushColor(Col_MustardGold);
+	if (UOverlaySlot* S = SpeedOv->AddChildToOverlay(FishingNeedleWidget))
+	{
+		S->SetHorizontalAlignment(HAlign_Left);
+		S->SetVerticalAlignment(VAlign_Fill);
+	}
+	USizeBox* NeedleSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("FishingNeedleSizer"));
+	NeedleSizer->SetWidthOverride(7.f);
+	NeedleSizer->SetHeightOverride(18.f);
+	FishingNeedleWidget->AddChild(NeedleSizer);
+
+	Bar_FishingProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_FishingProgress"), Col_RocketTeal, 0.f);
+	FRocketYardUIBuilder::AddToVBox(FishVBox, Bar_FishingProgress, 3.f);
+
+	Bar_FishingDanger = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_FishingDanger"), Col_FadedRed, 0.f);
+	FRocketYardUIBuilder::AddToVBox(FishVBox, Bar_FishingDanger, 0.f);
+
+	UOverlay* FishGaugePanel = WrapInRivetedPanel(TEXT("FishingGauge"), FishVBox, FMargin(14.f, 10.f), Tex_RivetedPanel);
+	FishGaugePanel->SetVisibility(ESlateVisibility::Collapsed);
+	FishingGaugeRoot = FishGaugePanel;
+	if (UCanvasPanelSlot* FishSlot = Canvas->AddChildToCanvas(FishGaugePanel))
+	{
+		FishSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		FishSlot->SetAlignment(FVector2D(0.5f, 0.f));
+		FishSlot->SetPosition(FVector2D(0.f, 74.f));
+		FishSlot->SetAutoSize(true);
+		FishSlot->SetZOrder(22);
 	}
 
 	// =========================================================================
@@ -1001,6 +1073,7 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (HazardStampRoot)    HazardStampRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (LootPopRoot)        LootPopRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (InteractCardRoot)   InteractCardRoot->SetVisibility(ESlateVisibility::Collapsed);
+	if (FishingGaugeRoot)   FishingGaugeRoot->SetVisibility(ESlateVisibility::Collapsed);
 
 	UWorld* World = GetWorld();
 	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
@@ -1473,6 +1546,14 @@ UTexture2D* UWBP_MainHUDBase::ResolveItemIcon(const FInventoryItemData& Item) co
 	{
 		return Tex_IconTallow;
 	}
+	if (IdLower.Contains(TEXT("boot")) || NameLower.Contains(TEXT("cizme")))
+	{
+		return Tex_IconYellowBoot;
+	}
+	if (IdLower.Contains(TEXT("necklace")) || NameLower.Contains(TEXT("kolye")))
+	{
+		return Tex_IconGoldNecklace;
+	}
 	if (IdLower.Contains(TEXT("ironore")) || IdLower.Contains(TEXT("iron")) || NameLower.Contains(TEXT("demir")))
 	{
 		return Tex_IconIronOre;
@@ -1606,15 +1687,28 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		// Concept A Riveted [E] Interact Card Trace (hidden while inventory is open)
+		// Concept A Riveted [E] Interact Card Trace (or Held Flopping Fish double-slap prompt!)
 		if (InteractCardRoot && Txt_InteractPrompt)
 		{
 			bool bShowPrompt = false;
 			bool bShowMatRow = false;
+			bool bForceBarOnly = false;
 			float MatProgress = 0.f;
 			FText RawPrompt;
 
-			if (!bIsInventoryOpen)
+			if (ACH_Prisoner* MyPrisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+			{
+				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
+				{
+					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
+					RawPrompt = FText::FromString(FString::Printf(TEXT("BALIGI TOKATLA (%d/2)"), DoneSlaps));
+					bShowPrompt = true;
+					bForceBarOnly = true;
+					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
+				}
+			}
+
+			if (!bShowPrompt && !bIsInventoryOpen)
 			{
 				if (UWorld* World = GetWorld())
 				{
@@ -1697,9 +1791,51 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			if (Bar_InteractProgress)
 			{
 				Bar_InteractProgress->SetPercent(MatProgress);
-				Bar_InteractProgress->SetVisibility(bShowMatRow ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+				Bar_InteractProgress->SetVisibility((bShowMatRow || bForceBarOnly) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			}
 			InteractCardRoot->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
+
+		// Concept C Fishing Reel Tension Gauge while pulling a catch
+		if (FishingGaugeRoot)
+		{
+			bool bShowFishing = false;
+			if (ACH_Prisoner* MyPrisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+			{
+				if (AFishingBobber* Bobber = MyPrisoner->GetActiveFishingBobber())
+				{
+					if (Bobber->BobberState == EFishingBobberState::Reeling && !bIsInventoryOpen)
+					{
+						bShowFishing = true;
+						const float Spd = FMath::Clamp(Bobber->ReelSpeed, 0.f, 1.f);
+						if (FishingNeedleWidget)
+						{
+							FishingNeedleWidget->SetRenderTranslation(FVector2D(Spd * 253.f, 0.f));
+						}
+						if (Txt_FishingGaugeHeader)
+						{
+							if (Spd < 0.32f)
+							{
+								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("COK YAVAS! [SOL TIK] BAS!")));
+								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
+							}
+							else if (Spd > 0.68f)
+							{
+								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("COK HIZLI! [SOL TIK] BIRAK!")));
+								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
+							}
+							else
+							{
+								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("ORTA HIZ • DENGEYI KORU!")));
+								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen));
+							}
+						}
+						if (Bar_FishingProgress) { Bar_FishingProgress->SetPercent(Bobber->ReelProgress); }
+						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(Bobber->EscapeDanger); }
+					}
+				}
+			}
+			FishingGaugeRoot->SetVisibility(bShowFishing ? ESlateVisibility::HitTestInvisible : ESlateVisibility::Collapsed);
 		}
 
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
@@ -1989,6 +2125,8 @@ void UWBP_MainHUDBase::ShowStatusToast(const FText& Message, float Duration)
 		Raw.Contains(TEXT("GOCUK"))    ||
 		Raw.Contains(TEXT("SOK"))      ||
 		Raw.Contains(TEXT("GARDIYAN")) ||
+		Raw.Contains(TEXT("BALIK KACTI")) ||
+		Raw.Contains(TEXT("BALIK DENIZE KACTI")) ||
 		Raw.Contains(TEXT("LAZIM"), ESearchCase::IgnoreCase)  ||
 		Raw.Contains(TEXT("CEVIR"), ESearchCase::IgnoreCase)  ||
 		Raw.Contains(TEXT("KAPAGINI AC"), ESearchCase::IgnoreCase) ||

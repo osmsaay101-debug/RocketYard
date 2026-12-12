@@ -14,6 +14,7 @@ class USpotLightComponent;
 class UInputMappingContext;
 class UInputAction;
 class UAnimSequence;
+class ACaughtSeaActor;
 class AFishingBobber;
 struct FInputActionValue;
 
@@ -67,6 +68,22 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_ReelFishingLine();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
+	void Server_SetFishingReelHeld(bool bHeld);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
+	void Server_SlapHeldFish();
+
+	void PickupFloppingFish(ACaughtSeaActor* Fish);
+	void AttachCatchMeshToView(ACaughtSeaActor* Fish);
+	void ClearHeldFloppingFish(ACaughtSeaActor* Fish);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
 	FVector GetFishingRodTipWorldLocation() const;
 	void ClearActiveBobber(AFishingBobber* Bobber);
@@ -150,6 +167,12 @@ protected:
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<AFishingBobber> ActiveFishingBobber;
+
+	UPROPERTY(ReplicatedUsing = OnRep_HeldFloppingFish, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
+
+	UFUNCTION()
+	void OnRep_HeldFloppingFish();
 
 	UFUNCTION()
 	void OnRep_EquippedTool();
