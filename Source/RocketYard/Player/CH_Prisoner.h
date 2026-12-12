@@ -11,6 +11,8 @@ class USceneComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
 class USpotLightComponent;
+class USoundAttenuation;
+class UVOIPTalker;
 class UInputMappingContext;
 class UInputAction;
 class UAnimSequence;
@@ -27,6 +29,8 @@ public:
 	ACH_Prisoner();
 
 	virtual void BeginPlay() override;
+	virtual void PossessedBy(AController* NewController) override;
+	virtual void OnRep_PlayerState() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void Jump() override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
@@ -124,6 +128,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Settings")
 	void SetMouseSensitivity(float NewSensitivity);
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
+	bool IsOpenMicEnabled() const { return bOpenMicEnabled; }
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Voice")
+	void SetOpenMicEnabled(bool bEnableOpenMic);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
+	bool IsVoiceTransmitting() const { return bOpenMicEnabled || bVoicePTTActive; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
@@ -151,6 +164,12 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Voice")
+	TObjectPtr<UVOIPTalker> ProximityVOIPTalker;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> ProximityVoiceAttenuation;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> ToolMesh_PickAxe;
@@ -354,7 +373,12 @@ protected:
 	void HandleSprintStop();
 	void HandleToggleInventory();
 	void HandleTogglePauseMenu();
+	void HandleVoicePTTStart();
+	void HandleVoicePTTStop();
+	void SetupProximityVoice();
 
 	float MouseSensitivity = 1.0f;
+	bool bOpenMicEnabled = false;
+	bool bVoicePTTActive = false;
 	void ApplyCameraPerspective();
 };

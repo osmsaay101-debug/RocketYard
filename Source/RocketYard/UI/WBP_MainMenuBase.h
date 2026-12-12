@@ -6,6 +6,7 @@
 
 class UButton;
 class UCheckBox;
+class UEditableTextBox;
 class UTextBlock;
 class USteamLobbySubsystem;
 
@@ -25,6 +26,8 @@ protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
+	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
+	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_HostLobby;
@@ -44,14 +47,47 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_PlayerList;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_InviteFriends;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_ToggleVoiceMode;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_JoinByIP;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_CloseLobby;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UEditableTextBox> Edit_DirectIP;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_OnlineModeBadge;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_VoiceModeStatus;
+
 	UFUNCTION()
 	void HandleHostClicked();
+
+	UFUNCTION()
+	void HandleInviteFriendsClicked();
 
 	UFUNCTION()
 	void HandleJoinClicked();
 
 	UFUNCTION()
+	void HandleJoinByIPClicked();
+
+	UFUNCTION()
 	void HandleLeaveClicked();
+
+	UFUNCTION()
+	void HandleToggleVoiceModeClicked();
+
+	UFUNCTION()
+	void HandleCloseLobbyClicked();
 
 	UFUNCTION()
 	void HandleLobbyCreateComplete(bool bSuccess);
@@ -59,9 +95,15 @@ protected:
 	UFUNCTION()
 	void HandleLobbyJoinComplete(bool bSuccess);
 
+	UFUNCTION()
+	void HandleLobbyStatusMessage(const FText& Message);
+
 private:
 	void BuildDefaultLayout();
+	void RefreshVoiceModeLabel();
 	USteamLobbySubsystem* GetLobbySubsystem() const;
 	bool IsLANChecked() const;
 	void SetStatusText(const FText& Status);
+
+	float PlayerListRefreshTimer = 0.f;
 };
