@@ -1,6 +1,8 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Cave/CaveEntrancePortalActor.h"
 #include "Core/InteractableInterface.h"
+#include "EngineUtils.h"
 #include "Core/PC_PrisonerController.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "WorkStations/ChoppableTree.h"
@@ -143,6 +145,18 @@ void ACH_Prisoner::BeginPlay()
 	ApplyDefaultInputMappingContext();
 	ApplyCameraPerspective();
 	RefreshEquippedToolVisuals();
+
+	// Ensure cave streaming sublevel loads immediately if spawning inside the cave (e.g. Alt+P in editor)
+	if (UWorld* World = GetWorld())
+	{
+		for (TActorIterator<ACaveEntrancePortalActor> It(World); It; ++It)
+		{
+			if (*It)
+			{
+				It->EnsureInteriorLoadedForPrisoner(this);
+			}
+		}
+	}
 
 	// DEV STARTER KIT - active until release: 100 Wood, 100 MetalSupport, 100 Tallow
 	if (HasAuthority() && StashComponent)

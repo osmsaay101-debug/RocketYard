@@ -289,10 +289,12 @@ private:
 	void BuildValidFloorStops(TArray<float>& OutStops) const;
 	int32 ResolveAimedButton(AController* Interactor) const;
 	bool IsAimingAtFloorHatch(AController* Interactor) const;
+	void SetHatchPawnCollisionSolid(bool bSolid);
 
 	float CurrentCageZ = 0.f;
 	float PulleySpinAngleDeg = 0.f;
 	bool bWasMovingLastTick = false;
+	bool bHatchCollisionSolid = true;
 	float HatchOpenAlpha = 0.f;
 	float ButtonPressTimers[4] = { 0.f, 0.f, 0.f, 0.f };
 	FVector ButtonBaseLocs[4];

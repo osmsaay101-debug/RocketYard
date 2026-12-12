@@ -550,7 +550,29 @@ void AMineElevator::BeginPlay()
 	{
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
 	}
+	SetHatchPawnCollisionSolid(!bIsHatchOpen);
 	UpdateCableAndPulleyVisuals(0.f);
+}
+
+void AMineElevator::SetHatchPawnCollisionSolid(bool bSolid)
+{
+	bHatchCollisionSolid = bSolid;
+	if (!FloorHatchMesh)
+	{
+		return;
+	}
+	if (bSolid)
+	{
+		FloorHatchMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	}
+	else
+	{
+		// Keep ECC_Visibility blocking so players can still aim and press [E] to close,
+		// while ignoring Pawn/Physics so swinging hatch NEVER flings players through the cage!
+		FloorHatchMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		FloorHatchMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+		FloorHatchMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	}
 }
 
 void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -565,7 +587,11 @@ void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 
 void AMineElevator::OnRep_HatchState()
 {
-	// Hatch opens/closes silently so it does not reuse the elevator winch travel sound.
+	// Immediately drop Pawn collision when opening (or keep non-solid while closing back down)
+	if (bIsHatchOpen)
+	{
+		SetHatchPawnCollisionSolid(false);
+	}
 }
 
 void AMineElevator::Tick(float DeltaSeconds)
@@ -586,6 +612,23 @@ void AMineElevator::Tick(float DeltaSeconds)
 	{
 		HatchOpenAlpha = TargetHatchAlpha;
 		FloorHatchMesh->SetRelativeRotation(FRotator(HatchOpenAlpha * 88.f, 0.f, 0.f));
+	}
+
+	// Restore solid walkable collision ONLY once hatch is completely flat shut and no pawn overlaps the opening
+	if (!bIsHatchOpen && HatchOpenAlpha <= 0.02f && !bHatchCollisionSolid && FloorHatchMesh && GetWorld())
+	{
+		FCollisionObjectQueryParams PawnObjParams;
+		PawnObjParams.AddObjectTypesToQuery(ECC_Pawn);
+		const FVector HatchWorldCenter = FloorHatchMesh->GetComponentTransform().TransformPosition(FVector(72.f, 0.f, 3.f));
+		const bool bPawnInOpening = GetWorld()->OverlapAnyTestByObjectType(
+			HatchWorldCenter,
+			FloorHatchMesh->GetComponentQuat(),
+			PawnObjParams,
+			FCollisionShape::MakeBox(FVector(64.f, 64.f, 18.f)));
+		if (!bPawnInOpening)
+		{
+			SetHatchPawnCollisionSolid(true);
+		}
 	}
 
 	// Animate tactile button push-in / spring-back on the 4 control buttons

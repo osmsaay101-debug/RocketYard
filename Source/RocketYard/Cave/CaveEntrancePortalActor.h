@@ -23,6 +23,10 @@ public:
 
 	virtual void BeginPlay() override;
 
+	/** Synchronously loads cave interior if a prisoner spawns inside the cave (e.g. PIE Alt+P Play From Here). */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
+	void EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Prisoner);
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
 	TObjectPtr<UStaticMeshComponent> PortalMesh;
 
