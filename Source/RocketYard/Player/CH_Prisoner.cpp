@@ -6,6 +6,8 @@
 #include "Core/PC_PrisonerController.h"
 #include "Misc/ConfigCacheIni.h"
 #include "AudioDevice.h"
+#include "Net/VoiceConfig.h"
+#include "Sound/SoundAttenuation.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/CaughtSeaActor.h"
@@ -98,6 +100,8 @@ ACH_Prisoner::ACH_Prisoner()
 	FlashlightBeam->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
 	FlashlightBeam->SetVisibility(false);
 
+	ProximityVOIPTalker = CreateDefaultSubobject<UVOIPTalker>(TEXT("ProximityVOIPTalker"));
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PickAxeFinder(TEXT("/Game/Art/Tools/SM_Tool_PickAxe.SM_Tool_PickAxe"));
 	if (PickAxeFinder.Succeeded()) { ToolMesh_PickAxe = PickAxeFinder.Object; }
 
@@ -160,7 +164,7 @@ void ACH_Prisoner::BeginPlay()
 	ApplyCameraPerspective();
 	RefreshEquippedToolVisuals();
 
-	// Load saved client MouseSensitivity & MasterVolume from GameUserSettings.ini
+	// Load saved client MouseSensitivity, MasterVolume & OpenMic from GameUserSettings.ini
 	if (GConfig)
 	{
 		float SavedSens = 1.0f;
@@ -178,6 +182,20 @@ void ACH_Prisoner::BeginPlay()
 					AudioDev->SetTransientPrimaryVolume(FMath::Clamp(SavedVol, 0.f, 1.f));
 				}
 			}
+		}
+		bool SavedOpenMic = false;
+		if (GConfig->GetBool(TEXT("/Script/RocketYard.Settings"), TEXT("OpenMic"), SavedOpenMic, GGameUserSettingsIni))
+		{
+			bOpenMicEnabled = SavedOpenMic;
+		}
+	}
+
+	SetupProximityVoice();
+	if (bOpenMicEnabled)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->StartTalking();
 		}
 	}
 
@@ -445,11 +463,97 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		}
 	}
 
-	// Bind ESC and P (PIE-safe fallback) for Pause & Settings Menu
+	// Bind ESC and P (PIE-safe fallback) for Pause & Settings Menu + [V] for Proximity Voice Push-to-Talk
 	if (PlayerInputComponent)
 	{
 		PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
 		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
+		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, this, &ACH_Prisoner::HandleVoicePTTStart);
+		PlayerInputComponent->BindKey(EKeys::V, IE_Released, this, &ACH_Prisoner::HandleVoicePTTStop);
+	}
+}
+
+void ACH_Prisoner::PossessedBy(AController* NewController)
+{
+	Super::PossessedBy(NewController);
+	SetupProximityVoice();
+}
+
+void ACH_Prisoner::OnRep_PlayerState()
+{
+	Super::OnRep_PlayerState();
+	SetupProximityVoice();
+}
+
+void ACH_Prisoner::SetupProximityVoice()
+{
+	if (!ProximityVOIPTalker)
+	{
+		return;
+	}
+
+	if (!ProximityVoiceAttenuation)
+	{
+		ProximityVoiceAttenuation = NewObject<USoundAttenuation>(this, TEXT("ProximityVoiceAttenuation"));
+		if (ProximityVoiceAttenuation)
+		{
+			ProximityVoiceAttenuation->Attenuation.bAttenuate = true;
+			ProximityVoiceAttenuation->Attenuation.bSpatialize = true;
+			ProximityVoiceAttenuation->Attenuation.AttenuationShape = EAttenuationShape::Sphere;
+			ProximityVoiceAttenuation->Attenuation.AttenuationShapeExtents = FVector(320.f, 0.f, 0.f);
+			ProximityVoiceAttenuation->Attenuation.FalloffDistance = 1650.f;
+			ProximityVoiceAttenuation->Attenuation.DistanceAlgorithm = EAttenuationDistanceModel::Logarithmic;
+		}
+	}
+
+	ProximityVOIPTalker->Settings.ComponentToAttachTo = GetRootComponent();
+	ProximityVOIPTalker->Settings.AttenuationSettings = ProximityVoiceAttenuation;
+
+	if (APlayerState* PS = GetPlayerState())
+	{
+		ProximityVOIPTalker->RegisterWithPlayerState(PS);
+	}
+}
+
+void ACH_Prisoner::SetOpenMicEnabled(bool bEnableOpenMic)
+{
+	bOpenMicEnabled = bEnableOpenMic;
+	if (GConfig)
+	{
+		GConfig->SetBool(TEXT("/Script/RocketYard.Settings"), TEXT("OpenMic"), bOpenMicEnabled, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (bOpenMicEnabled)
+		{
+			PC->StartTalking();
+		}
+		else if (!bVoicePTTActive)
+		{
+			PC->StopTalking();
+		}
+	}
+}
+
+void ACH_Prisoner::HandleVoicePTTStart()
+{
+	bVoicePTTActive = true;
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->StartTalking();
+	}
+}
+
+void ACH_Prisoner::HandleVoicePTTStop()
+{
+	bVoicePTTActive = false;
+	if (!bOpenMicEnabled)
+	{
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->StopTalking();
+		}
 	}
 }
 

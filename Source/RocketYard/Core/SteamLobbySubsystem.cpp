@@ -1,8 +1,23 @@
 #include "Core/SteamLobbySubsystem.h"
 #include "OnlineSubsystem.h"
 #include "OnlineSessionSettings.h"
+#include "Online/OnlineSessionNames.h"
+#include "Interfaces/OnlineExternalUIInterface.h"
+#include "Engine/GameInstance.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+
+void USteamLobbySubsystem::Initialize(FSubsystemCollectionBase& Collection)
+{
+	Super::Initialize(Collection);
+
+	if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
+	{
+		InviteAcceptedHandle = SessionInterface->AddOnSessionUserInviteAcceptedDelegate_Handle(
+			FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &USteamLobbySubsystem::OnSessionUserInviteAccepted));
+	}
+}
 
 void USteamLobbySubsystem::Deinitialize()
 {
@@ -12,6 +27,7 @@ void USteamLobbySubsystem::Deinitialize()
 		SessionInterface->ClearOnFindSessionsCompleteDelegate_Handle(FindSessionsHandle);
 		SessionInterface->ClearOnJoinSessionCompleteDelegate_Handle(JoinSessionHandle);
 		SessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(DestroySessionHandle);
+		SessionInterface->ClearOnSessionUserInviteAcceptedDelegate_Handle(InviteAcceptedHandle);
 	}
 	Super::Deinitialize();
 }
@@ -25,7 +41,60 @@ IOnlineSessionPtr USteamLobbySubsystem::GetSessionInterface() const
 	return nullptr;
 }
 
+bool USteamLobbySubsystem::IsSteamSubsystemActive() const
+{
+	if (IOnlineSubsystem* Subsystem = IOnlineSubsystem::Get())
+	{
+		return Subsystem->GetSubsystemName() == FName(TEXT("STEAM"));
+	}
+	return false;
+}
+
+bool USteamLobbySubsystem::IsInActiveLobby() const
+{
+	if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
+	{
+		return SessionInterface->GetNamedSession(NAME_GameSession) != nullptr;
+	}
+	return false;
+}
+
+FString USteamLobbySubsystem::GetOnlineStatusLabel() const
+{
+	if (IsSteamSubsystemActive())
+	{
+		return IsInActiveLobby()
+			? TEXT("STEAM AKTIF (AppID 480)  •  LOBI ACIK")
+			: TEXT("STEAM AKTIF (AppID 480)");
+	}
+	return IsInActiveLobby()
+		? TEXT("YEREL LAN MODU  •  LOBI ACIK")
+		: TEXT("YEREL LAN MODU (Steam Kapali)");
+}
+
 void USteamLobbySubsystem::CreateLobby(int32 MaxPlayers, bool bIsLAN)
+{
+	IOnlineSessionPtr SessionInterface = GetSessionInterface();
+	if (!SessionInterface.IsValid())
+	{
+		OnLobbyCreateComplete.Broadcast(false);
+		return;
+	}
+
+	// Safely tear down any stale session before creating a fresh one
+	if (SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
+	{
+		bPendingCreateAfterDestroy = true;
+		PendingCreateMaxPlayers = MaxPlayers;
+		bPendingCreateLAN = bIsLAN;
+		DestroyCurrentLobby();
+		return;
+	}
+
+	CreateSessionInternal(MaxPlayers, bIsLAN);
+}
+
+void USteamLobbySubsystem::CreateSessionInternal(int32 MaxPlayers, bool bIsLAN)
 {
 	IOnlineSessionPtr SessionInterface = GetSessionInterface();
 	if (!SessionInterface.IsValid())
@@ -38,13 +107,18 @@ void USteamLobbySubsystem::CreateLobby(int32 MaxPlayers, bool bIsLAN)
 	CreateSessionHandle = SessionInterface->AddOnCreateSessionCompleteDelegate_Handle(
 		FOnCreateSessionCompleteDelegate::CreateUObject(this, &USteamLobbySubsystem::OnCreateSessionComplete));
 
+	const bool bUseLAN = bIsLAN || !IsSteamSubsystemActive();
+
 	FOnlineSessionSettings SessionSettings;
-	SessionSettings.bIsLANMatch = bIsLAN;
+	SessionSettings.bIsLANMatch = bUseLAN;
 	SessionSettings.NumPublicConnections = FMath::Clamp(MaxPlayers, 1, 10);
 	SessionSettings.bShouldAdvertise = true;
 	SessionSettings.bUsesPresence = true;
 	SessionSettings.bUseLobbiesIfAvailable = true;
 	SessionSettings.bAllowJoinInProgress = true;
+	SessionSettings.bAllowInvites = true;
+	SessionSettings.bAllowJoinViaPresence = true;
+	SessionSettings.bAllowJoinViaPresenceFriendsOnly = false;
 	SessionSettings.bIsDedicated = false;
 	SessionSettings.Set(FName(TEXT("ROCKETYARD_VER")), FString(TEXT("v2")), EOnlineDataAdvertisementType::ViaOnlineServiceAndPing);
 
@@ -69,16 +143,67 @@ void USteamLobbySubsystem::FindAndJoinFirstLobby(bool bIsLAN)
 	FindSessionsHandle = SessionInterface->AddOnFindSessionsCompleteDelegate_Handle(
 		FOnFindSessionsCompleteDelegate::CreateUObject(this, &USteamLobbySubsystem::OnFindSessionsComplete));
 
+	const bool bUseLAN = bIsLAN || !IsSteamSubsystemActive();
+
 	SessionSearch = MakeShared<FOnlineSessionSearch>();
-	SessionSearch->MaxSearchResults = 20;
-	SessionSearch->bIsLanQuery = bIsLAN;
+	SessionSearch->MaxSearchResults = 50;
+	SessionSearch->bIsLanQuery = bUseLAN;
 	SessionSearch->QuerySettings.Set(FName(TEXT("PRESENCE")), true, EOnlineComparisonOp::Equals);
+	SessionSearch->QuerySettings.Set(SEARCH_LOBBIES, true, EOnlineComparisonOp::Equals);
 
 	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
 	if (!LocalPlayer || !SessionInterface->FindSessions(*LocalPlayer->GetPreferredUniqueNetId(), SessionSearch.ToSharedRef()))
 	{
 		SessionInterface->ClearOnFindSessionsCompleteDelegate_Handle(FindSessionsHandle);
 		OnLobbyJoinComplete.Broadcast(false);
+	}
+}
+
+bool USteamLobbySubsystem::OpenSteamInviteFriendsUI()
+{
+	IOnlineSubsystem* Subsystem = IOnlineSubsystem::Get();
+	if (!Subsystem)
+	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Online alt sistem bulunamadi.")));
+		return false;
+	}
+
+	if (!IsInActiveLobby())
+	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Arkadas davet etmek icin once 'Oda Kur' ile lobi ac!")));
+		return false;
+	}
+
+	IOnlineExternalUIPtr ExternalUI = Subsystem->GetExternalUIInterface();
+	if (!ExternalUI.IsValid())
+	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Steam Overlay kapali — Steam uzerinden oyunu baslat.")));
+		return false;
+	}
+
+	const bool bOpened = ExternalUI->ShowInviteUI(0, NAME_GameSession);
+	if (bOpened)
+	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Steam Arkadas Davet ekrani acildi!")));
+	}
+	else
+	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Steam Overlay acilamadi (Steam calisiyor olmali).")));
+	}
+	return bOpened;
+}
+
+void USteamLobbySubsystem::JoinByIPAddress(const FString& IpAddress)
+{
+	const FString CleanIP = IpAddress.TrimStartAndEnd();
+	if (CleanIP.IsEmpty())
+	{
+		return;
+	}
+	if (APlayerController* PC = GetGameInstance() ? GetGameInstance()->GetFirstLocalPlayerController() : nullptr)
+	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(FString::Printf(TEXT("Baglaniliyor: %s ..."), *CleanIP)));
+		PC->ClientTravel(CleanIP, TRAVEL_Absolute);
 	}
 }
 
@@ -126,16 +251,62 @@ void USteamLobbySubsystem::OnFindSessionsComplete(bool bWasSuccessful)
 		return;
 	}
 
+	// Prefer sessions advertising ROCKETYARD_VER == "v2"
+	int32 ChosenIdx = 0;
+	for (int32 i = 0; i < SessionSearch->SearchResults.Num(); ++i)
+	{
+		FString VerStr;
+		if (SessionSearch->SearchResults[i].Session.SessionSettings.Get(FName(TEXT("ROCKETYARD_VER")), VerStr) && VerStr == TEXT("v2"))
+		{
+			ChosenIdx = i;
+			break;
+		}
+	}
+
+	JoinSessionResultInternal(SessionSearch->SearchResults[ChosenIdx]);
+}
+
+void USteamLobbySubsystem::JoinSessionResultInternal(const FOnlineSessionSearchResult& SearchResult)
+{
+	IOnlineSessionPtr SessionInterface = GetSessionInterface();
+	if (!SessionInterface.IsValid())
+	{
+		OnLobbyJoinComplete.Broadcast(false);
+		return;
+	}
+
 	SessionInterface->ClearOnJoinSessionCompleteDelegate_Handle(JoinSessionHandle);
 	JoinSessionHandle = SessionInterface->AddOnJoinSessionCompleteDelegate_Handle(
 		FOnJoinSessionCompleteDelegate::CreateUObject(this, &USteamLobbySubsystem::OnJoinSessionComplete));
 
 	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
-	if (!LocalPlayer || !SessionInterface->JoinSession(*LocalPlayer->GetPreferredUniqueNetId(), NAME_GameSession, SessionSearch->SearchResults[0]))
+	if (!LocalPlayer || !SessionInterface->JoinSession(*LocalPlayer->GetPreferredUniqueNetId(), NAME_GameSession, SearchResult))
 	{
 		SessionInterface->ClearOnJoinSessionCompleteDelegate_Handle(JoinSessionHandle);
 		OnLobbyJoinComplete.Broadcast(false);
 	}
+}
+
+void USteamLobbySubsystem::OnSessionUserInviteAccepted(const bool bWasSuccessful, const int32 ControllerId, FUniqueNetIdPtr UserId, const FOnlineSessionSearchResult& InviteResult)
+{
+	if (!bWasSuccessful || !InviteResult.IsValid())
+	{
+		OnLobbyJoinComplete.Broadcast(false);
+		return;
+	}
+
+	OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Steam daveti kabul edildi — odaya baglaniliyor...")));
+
+	IOnlineSessionPtr SessionInterface = GetSessionInterface();
+	if (SessionInterface.IsValid() && SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
+	{
+		bPendingJoinInviteAfterDestroy = true;
+		PendingInviteResult = InviteResult;
+		DestroyCurrentLobby();
+		return;
+	}
+
+	JoinSessionResultInternal(InviteResult);
 }
 
 void USteamLobbySubsystem::OnJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result)
@@ -171,5 +342,16 @@ void USteamLobbySubsystem::OnDestroySessionComplete(FName SessionName, bool bWas
 	if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
 	{
 		SessionInterface->ClearOnDestroySessionCompleteDelegate_Handle(DestroySessionHandle);
+	}
+
+	if (bPendingCreateAfterDestroy)
+	{
+		bPendingCreateAfterDestroy = false;
+		CreateSessionInternal(PendingCreateMaxPlayers, bPendingCreateLAN);
+	}
+	else if (bPendingJoinInviteAfterDestroy)
+	{
+		bPendingJoinInviteAfterDestroy = false;
+		JoinSessionResultInternal(PendingInviteResult);
 	}
 }
