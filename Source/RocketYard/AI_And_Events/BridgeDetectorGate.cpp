@@ -16,6 +16,7 @@
 ABridgeDetectorGate::ABridgeDetectorGate()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 	PrimaryActorTick.bCanEverTick = true;
 
 	DetectorTrigger = CreateDefaultSubobject<UBoxComponent>(TEXT("DetectorTrigger"));
@@ -37,7 +38,7 @@ ABridgeDetectorGate::ABridgeDetectorGate()
 	BeaconLight->SetLightColor(FLinearColor(0.16f, 0.78f, 0.88f));
 	BeaconLight->SetCastShadows(false);
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> AlarmSfx(TEXT("/Game/Audio/Environment/SFX_Evening_Siren.SFX_Evening_Siren"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> AlarmSfx(TEXT("/Game/Audio/Environment/SFX_Guard_EveningSiren.SFX_Guard_EveningSiren"));
 	if (AlarmSfx.Succeeded())
 	{
 		AlarmSound = AlarmSfx.Object;

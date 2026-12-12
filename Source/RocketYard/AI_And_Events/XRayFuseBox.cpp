@@ -14,6 +14,7 @@
 AXRayFuseBox::AXRayFuseBox()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 	PrimaryActorTick.bCanEverTick = true;
 
 	BoxMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("BoxMesh"));

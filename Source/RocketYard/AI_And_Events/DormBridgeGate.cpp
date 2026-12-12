@@ -14,6 +14,7 @@
 ADormBridgeGate::ADormBridgeGate()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 	PrimaryActorTick.bCanEverTick = true;
 
 	GateFrameMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("GateFrameMesh"));

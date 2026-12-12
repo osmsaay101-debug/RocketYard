@@ -334,6 +334,14 @@ void APC_PrisonerController_K2::ToggleInventoryUI()
 	}
 }
 
+void APC_PrisonerController_K2::TogglePauseMenuUI()
+{
+	if (ActiveHUD)
+	{
+		ActiveHUD->TogglePauseOverlay();
+	}
+}
+
 void APC_PrisonerController_K2::Server_DebugAdvancePhase_Implementation()
 {
 	if (UWorld* World = GetWorld())

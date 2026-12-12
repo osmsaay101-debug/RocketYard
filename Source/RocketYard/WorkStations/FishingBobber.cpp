@@ -15,6 +15,7 @@ AFishingBobber::AFishingBobber()
 {
 	bReplicates = true;
 	SetReplicateMovement(true);
+	SetNetUpdateFrequency(30.f);
 	PrimaryActorTick.bCanEverTick = true;
 
 	BobberRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BobberRoot"));

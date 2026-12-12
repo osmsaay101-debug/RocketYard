@@ -4,6 +4,8 @@
 #include "Core/InteractableInterface.h"
 #include "EngineUtils.h"
 #include "Core/PC_PrisonerController.h"
+#include "Misc/ConfigCacheIni.h"
+#include "AudioDevice.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/CaughtSeaActor.h"
@@ -157,6 +159,27 @@ void ACH_Prisoner::BeginPlay()
 	ApplyDefaultInputMappingContext();
 	ApplyCameraPerspective();
 	RefreshEquippedToolVisuals();
+
+	// Load saved client MouseSensitivity & MasterVolume from GameUserSettings.ini
+	if (GConfig)
+	{
+		float SavedSens = 1.0f;
+		if (GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MouseSensitivity"), SavedSens, GGameUserSettingsIni))
+		{
+			MouseSensitivity = FMath::Clamp(SavedSens, 0.2f, 2.5f);
+		}
+		float SavedVol = 1.0f;
+		if (GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), SavedVol, GGameUserSettingsIni))
+		{
+			if (UWorld* World = GetWorld())
+			{
+				if (FAudioDeviceHandle AudioDev = World->GetAudioDevice())
+				{
+					AudioDev->SetTransientPrimaryVolume(FMath::Clamp(SavedVol, 0.f, 1.f));
+				}
+			}
+		}
+	}
 
 	// Ensure cave streaming sublevel loads immediately if spawning inside the cave (e.g. Alt+P in editor)
 	if (UWorld* World = GetWorld())
@@ -421,6 +444,13 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 			EnhancedInput->BindAction(InventoryToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleInventory);
 		}
 	}
+
+	// Bind ESC and P (PIE-safe fallback) for Pause & Settings Menu
+	if (PlayerInputComponent)
+	{
+		PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
+		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
+	}
 }
 
 void ACH_Prisoner::EnsureFallbackInputSetup()
@@ -628,8 +658,18 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	if (Controller)
 	{
-		AddControllerYawInput(LookAxisVector.X);
-		AddControllerPitchInput(LookAxisVector.Y);
+		AddControllerYawInput(LookAxisVector.X * MouseSensitivity);
+		AddControllerPitchInput(LookAxisVector.Y * MouseSensitivity);
+	}
+}
+
+void ACH_Prisoner::SetMouseSensitivity(float NewSensitivity)
+{
+	MouseSensitivity = FMath::Clamp(NewSensitivity, 0.2f, 2.5f);
+	if (GConfig)
+	{
+		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }
 
@@ -1087,6 +1127,14 @@ void ACH_Prisoner::HandleToggleInventory()
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
 	{
 		PC->ToggleInventoryUI();
+	}
+}
+
+void ACH_Prisoner::HandleTogglePauseMenu()
+{
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
+	{
+		PC->TogglePauseMenuUI();
 	}
 }
 

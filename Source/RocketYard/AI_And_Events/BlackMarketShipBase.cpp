@@ -11,6 +11,7 @@
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> BMTableFinder(TEXT("/Game/Data/DT_BlackMarket.DT_BlackMarket"));
 	if (BMTableFinder.Succeeded())

@@ -30,6 +30,7 @@ namespace
 AVoxelMineGrid::AVoxelMineGrid()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 	PrimaryActorTick.bCanEverTick = false;
 
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));

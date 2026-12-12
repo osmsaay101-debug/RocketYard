@@ -440,6 +440,8 @@ void AMineShaftFloorModule::Multicast_PlayTimberInstallFX_Implementation(bool bF
 AMineElevator::AMineElevator()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
+	SetNetUpdateFrequency(30.f);
 	PrimaryActorTick.bCanEverTick = true;
 
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));

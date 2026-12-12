@@ -52,6 +52,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void SetInventoryOpen(bool bOpen);
 
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void TogglePauseOverlay();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void SetPauseOpen(bool bOpen);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	bool IsPauseOpen() const { return bIsPauseOpen; }
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	bool IsInventoryOpen() const { return bIsInventoryOpen; }
 
@@ -158,6 +167,43 @@ protected:
 	UFUNCTION()
 	void HandleFishCancelClicked();
 
+	// Pause & Settings Menu Callbacks
+	UFUNCTION()
+	void HandlePauseResumeClicked();
+
+	UFUNCTION()
+	void HandlePauseOpenSettingsClicked();
+
+	UFUNCTION()
+	void HandlePauseOpenLobbyClicked();
+
+	UFUNCTION()
+	void HandlePauseQuitClicked();
+
+	UFUNCTION()
+	void HandleSettingsCycleQualityClicked();
+
+	UFUNCTION()
+	void HandleSettingsCycleWindowModeClicked();
+
+	UFUNCTION()
+	void HandleSettingsCycleResolutionClicked();
+
+	UFUNCTION()
+	void HandleSettingsToggleVSyncClicked();
+
+	UFUNCTION()
+	void HandleSettingsSensitivityChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleSettingsVolumeChanged(float NewValue);
+
+	UFUNCTION()
+	void HandleSettingsApplyClicked();
+
+	UFUNCTION()
+	void HandleSettingsBackClicked();
+
 private:
 	void BuildDefaultLayout();
 	void LoadConceptCAssets();
@@ -177,6 +223,7 @@ private:
 	void UpdateSplitPopupLabels();
 	void OpenFishActionPopup(int32 SlotIndex, const FInventoryItemData& Item);
 	void CloseFishActionPopup();
+	void RefreshSettingsMenuLabels();
 	void TrackInventoryChangesForLootPop(UCOMP_PrisonerStash* Stash);
 	void TriggerLootPopup(const FInventoryItemData& Item, int32 AddedQty);
 
@@ -187,6 +234,14 @@ private:
 	bool bItemTotalsInitialized = false;
 	TMap<FName, int32> CachedItemTotals;
 	bool bIsInventoryOpen = false;
+	bool bIsPauseOpen = false;
+	bool bShowingSettingsPanel = false;
+	int32 PendingQualityLevel = 2;
+	int32 PendingWindowModeIdx = 1; // 0=Fullscreen, 1=WindowedFullscreen, 2=Windowed
+	int32 PendingResolutionIdx = 2; // 0=1280x720, 1=1600x900, 2=1920x1080, 3=2560x1440
+	bool bPendingVSync = true;
+	float PendingSensitivity = 1.0f;
+	float PendingMasterVolume = 1.0f;
 	int32 CachedEquippedSlot = -1;
 	bool CachedAxeMode = true;
 	float InventoryRefreshTimer = 0.f;
@@ -397,6 +452,40 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> Btn_FishExtractContraband;
+
+	// Pause & Settings Overlay Widgets
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> PauseOverlayRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> PauseMainVBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> PauseSettingsVBox;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SettingsQuality;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SettingsWindowMode;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SettingsResolution;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SettingsVSync;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SettingsSensitivity;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_SettingsVolume;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USlider> Slider_SettingsSensitivity;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USlider> Slider_SettingsVolume;
 
 	// Loaded Concept C Assets
 	UPROPERTY(Transient)

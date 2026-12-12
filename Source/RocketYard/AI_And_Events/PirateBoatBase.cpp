@@ -10,6 +10,7 @@
 APirateBoatBase::APirateBoatBase()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 }
 
 void APirateBoatBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

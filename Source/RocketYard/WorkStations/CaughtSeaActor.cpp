@@ -13,6 +13,7 @@ ACaughtSeaActor::ACaughtSeaActor()
 {
 	bReplicates = true;
 	SetReplicateMovement(true);
+	SetNetUpdateFrequency(30.f);
 	PrimaryActorTick.bCanEverTick = true;
 
 	CatchMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CatchMesh"));
