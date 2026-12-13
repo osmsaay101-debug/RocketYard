@@ -1,5 +1,6 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Cave/CaveCarvableWall.h"
 #include "Cave/CaveDiggableGrid.h"
 #include "Cave/CaveRubbleBlocker.h"
 #include "Core/InteractableInterface.h"
@@ -439,6 +440,12 @@ void ACH_Prisoner::Server_PickaxeSwing_Implementation()
 	}
 
 	AActor* HitActor = HitResult.GetActor();
+	if (ACaveCarvableWall* CarveWall = Cast<ACaveCarvableWall>(HitActor))
+	{
+		CarveWall->HandlePickaxeCarve(GetController(), HitResult.ImpactPoint, HitResult.ImpactNormal);
+		return;
+	}
+
 	if (ACaveDiggableGrid* Grid = Cast<ACaveDiggableGrid>(HitActor))
 	{
 		// Only side walls are diggable! Reject floor & ceiling hits (|Normal.Z| > 0.65)
