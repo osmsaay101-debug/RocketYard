@@ -104,6 +104,33 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	bool IsPickAxeInAxeMode() const { return bPickAxeInAxeMode; }
 
+	/** Tool Upgrade System (LV. 1 -> LV. 5): 0=PickAxe, 1=Hoe, 2=FishingRod, 3=Flashlight */
+	static constexpr int32 MaxToolLevel = 5;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	int32 GetToolLevel(int32 ToolIndex) const;
+
+	static void GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash);
+
+	bool CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWood, int32& OutHaveMetal, int32& OutHaveCash) const;
+
+	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
+	void Server_UpgradeTool(int32 ToolIndex);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(0) - 1) * 0.30f; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetFishingSweetSpotBonus() const { return (GetToolLevel(2) - 1) * 0.04f; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(3) - 1) * 0.35f; }
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Combat")
 	void ApplyTaserStun(float DurationSeconds = 3.5f);
 
@@ -161,6 +188,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TArray<TObjectPtr<UStaticMeshComponent>> EquippedUpgradeAttachments;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
@@ -293,6 +323,14 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
 	float SprintSpeed = 640.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
+	TArray<int32> ToolLevels;
+
+	UFUNCTION()
+	void OnRep_ToolLevels();
+
+	void ApplyToolLevelEffects();
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float CurrentHealth = 100.f;

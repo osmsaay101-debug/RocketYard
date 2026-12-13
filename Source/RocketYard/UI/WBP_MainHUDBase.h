@@ -18,6 +18,7 @@ class UUniformGridPanel;
 class UWidget;
 class AGS_IslandState;
 class UCOMP_PrisonerStash;
+class AItemUpgradePreviewStage;
 
 USTRUCT()
 struct FInventorySlotWidgets
@@ -64,6 +65,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	bool IsInventoryOpen() const { return bIsInventoryOpen; }
 
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenUpgradeMenu();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void CloseUpgradeMenu();
+
+	bool IsUpgradeMenuOpen() const { return bIsUpgradeOpen; }
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnQuotasRefreshed(const TArray<FResourceQuotaEntry>& Quotas);
 
@@ -76,6 +85,7 @@ protected:
 	virtual FReply NativeOnPreviewMouseButtonDown(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseMove(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 	virtual FReply NativeOnMouseButtonUp(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
+	virtual FReply NativeOnMouseWheel(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_DayNumber;
@@ -207,6 +217,34 @@ protected:
 	UFUNCTION()
 	void HandleSettingsBackClicked();
 
+	// 360-Degree Upgrade Workbench Callbacks
+	UFUNCTION()
+	void HandleOpenUpgradesFromInvClicked();
+
+	UFUNCTION()
+	void HandleUpgradeCloseClicked();
+
+	UFUNCTION()
+	void HandleUpgradeTabItemsClicked();
+
+	UFUNCTION()
+	void HandleUpgradeTabCharClicked();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool0();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool1();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool2();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool3();
+
+	UFUNCTION()
+	void HandleUpgradeActionClicked();
+
 private:
 	void BuildDefaultLayout();
 	void LoadConceptCAssets();
@@ -229,6 +267,9 @@ private:
 	void RefreshSettingsMenuLabels();
 	void TrackInventoryChangesForLootPop(UCOMP_PrisonerStash* Stash);
 	void TriggerLootPopup(const FInventoryItemData& Item, int32 AddedQty);
+	void EnsureUpgradePreviewStage();
+	void SelectUpgradeTool(int32 ToolIdx);
+	void RefreshUpgradeWorkbenchUI();
 
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
 	float RadialTimeRemaining = 0.f;
@@ -237,6 +278,11 @@ private:
 	bool bItemTotalsInitialized = false;
 	TMap<FName, int32> CachedItemTotals;
 	bool bIsInventoryOpen = false;
+	bool bIsUpgradeOpen = false;
+	bool bUpgradeShowingCharTab = false;
+	int32 SelectedUpgradeTool = 0;
+	bool bIsRotatingUpgrade3D = false;
+	FVector2D UpgradeDragLastPos = FVector2D::ZeroVector;
 	bool bIsPauseOpen = false;
 	bool bShowingSettingsPanel = false;
 	int32 PendingQualityLevel = 2;
@@ -539,6 +585,75 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Mat_FishTensionDial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> Mat_ItemPreview3D;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> UpgradePreviewMID;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IB_UpgradeBackdrop;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AItemUpgradePreviewStage> UpgradePreviewStage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> UpgradeOverlayRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> UpgradeItemColumnsRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> UpgradeCharPlaceholderRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_UpgradePreview3D;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UImage>> UpgToolSlotBgs;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> UpgToolLvTexts;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_UpgCurHeader;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_UpgNewHeader;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> Txt_UpgCurLabels;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> Txt_UpgCurVals;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProgressBar>> Bar_UpgCurStats;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> Txt_UpgNewLabels;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UTextBlock>> Txt_UpgNewVals;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProgressBar>> Bar_UpgNewStats;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_UpgCostWood;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_UpgCostMetal;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_UpgCostCash;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_UpgAction;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_UpgActionLabel;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_RingFrame;

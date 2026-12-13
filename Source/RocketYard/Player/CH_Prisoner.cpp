@@ -1,4 +1,5 @@
 #include "Player/CH_Prisoner.h"
+#include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Core/InteractableInterface.h"
@@ -88,6 +89,19 @@ ACH_Prisoner::ACH_Prisoner()
 	ToolReelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ToolReelMesh->SetCastShadow(false);
 	ToolReelMesh->SetVisibility(false);
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("EquippedUpgAttach_Lv%d"), i + 2));
+		Att->SetupAttachment(EquippedToolMesh);
+		Att->SetRelativeLocation(FVector::ZeroVector);
+		Att->SetRelativeRotation(FRotator::ZeroRotator);
+		Att->SetRelativeScale3D(FVector(1.f));
+		Att->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Att->SetCastShadow(false);
+		Att->SetVisibility(false);
+		EquippedUpgradeAttachments.Add(Att);
+	}
 
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
@@ -211,7 +225,16 @@ void ACH_Prisoner::BeginPlay()
 		}
 	}
 
-	// DEV STARTER KIT - active until release: 100 Wood, 100 MetalSupport, 100 Tallow
+	if (HasAuthority())
+	{
+		if (ToolLevels.Num() < 4)
+		{
+			ToolLevels = { 1, 1, 1, 1 };
+		}
+		ApplyToolLevelEffects();
+	}
+
+	// DEV STARTER KIT - active until release: 100 Wood, 100 MetalSupport, 100 Tallow, $500
 	if (HasAuthority() && StashComponent)
 	{
 		auto GrantDevItem = [this](const TCHAR* Id, const TCHAR* Name, int32 Qty)
@@ -227,6 +250,7 @@ void ACH_Prisoner::BeginPlay()
 		GrantDevItem(TEXT("Wood"), TEXT("Odun"), 100);
 		GrantDevItem(TEXT("MetalSupport"), TEXT("Metal Destek"), 100);
 		GrantDevItem(TEXT("Tallow"), TEXT("Ic Yagi"), 100);
+		StashComponent->PersonalBlackMarketCoins = FMath::Max(StashComponent->PersonalBlackMarketCoins, 500);
 	}
 }
 
@@ -697,6 +721,132 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, HeldFloppingFish);
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
 	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
+	DOREPLIFETIME(ACH_Prisoner, ToolLevels);
+}
+
+int32 ACH_Prisoner::GetToolLevel(int32 ToolIndex) const
+{
+	if (ToolLevels.IsValidIndex(ToolIndex))
+	{
+		return FMath::Clamp(ToolLevels[ToolIndex], 1, MaxToolLevel);
+	}
+	return 1;
+}
+
+void ACH_Prisoner::GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash)
+{
+	switch (CurrentLevel)
+	{
+	case 1:  OutWood = 10; OutMetal = 4;  OutCash = 50;  break;
+	case 2:  OutWood = 20; OutMetal = 8;  OutCash = 120; break;
+	case 3:  OutWood = 30; OutMetal = 14; OutCash = 250; break;
+	case 4:  OutWood = 45; OutMetal = 22; OutCash = 450; break;
+	default: OutWood = 0;  OutMetal = 0;  OutCash = 0;   break;
+	}
+}
+
+bool ACH_Prisoner::CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWood, int32& OutHaveMetal, int32& OutHaveCash) const
+{
+	OutHaveWood = 0;
+	OutHaveMetal = 0;
+	OutHaveCash = 0;
+	const int32 CurLv = GetToolLevel(ToolIndex);
+	if (CurLv >= MaxToolLevel || !StashComponent)
+	{
+		return false;
+	}
+	for (const FInventoryItemData& It : StashComponent->LegalBasket)
+	{
+		if (It.ItemId == FName(TEXT("Wood")))         { OutHaveWood  += FMath::Max(1, It.Quantity); }
+		if (It.ItemId == FName(TEXT("MetalSupport"))) { OutHaveMetal += FMath::Max(1, It.Quantity); }
+	}
+	OutHaveCash = StashComponent->PersonalBlackMarketCoins;
+
+	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
+	GetUpgradeCostForNextLevel(CurLv, ReqWood, ReqMetal, ReqCash);
+	return (OutHaveWood >= ReqWood && OutHaveMetal >= ReqMetal && OutHaveCash >= ReqCash);
+}
+
+UStaticMesh* ACH_Prisoner::GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const
+{
+	OutOptionalReelMesh = nullptr;
+	switch (ToolIndex)
+	{
+	case 0: return ToolMesh_PickAxe.Get();
+	case 1: return ToolMesh_Hoe.Get();
+	case 2:
+		OutOptionalReelMesh = ToolMesh_FishingReel.Get();
+		return ToolMesh_FishingRod.Get();
+	case 3: return ToolMesh_Flashlight.Get();
+	default: return ToolMesh_PickAxe.Get();
+	}
+}
+
+void ACH_Prisoner::Server_UpgradeTool_Implementation(int32 ToolIndex)
+{
+	if (!HasAuthority() || ToolIndex < 0 || ToolIndex >= 4 || !StashComponent)
+	{
+		return;
+	}
+	if (ToolLevels.Num() < 4)
+	{
+		ToolLevels = { 1, 1, 1, 1 };
+	}
+	const int32 CurLv = GetToolLevel(ToolIndex);
+	if (CurLv >= MaxToolLevel)
+	{
+		return;
+	}
+
+	int32 HaveWood = 0, HaveMetal = 0, HaveCash = 0;
+	if (!CanAffordToolUpgrade(ToolIndex, HaveWood, HaveMetal, HaveCash))
+	{
+		return;
+	}
+
+	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
+	GetUpgradeCostForNextLevel(CurLv, ReqWood, ReqMetal, ReqCash);
+
+	auto ConsumeLegal = [this](const FName ItemId, int32 Needed)
+	{
+		for (int32 i = StashComponent->LegalBasket.Num() - 1; i >= 0 && Needed > 0; --i)
+		{
+			if (StashComponent->LegalBasket[i].ItemId == ItemId)
+			{
+				const int32 Take = FMath::Min(StashComponent->LegalBasket[i].Quantity, Needed);
+				StashComponent->LegalBasket[i].Quantity -= Take;
+				Needed -= Take;
+				if (StashComponent->LegalBasket[i].Quantity <= 0)
+				{
+					StashComponent->LegalBasket.RemoveAt(i);
+				}
+			}
+		}
+	};
+
+	ConsumeLegal(FName(TEXT("Wood")), ReqWood);
+	ConsumeLegal(FName(TEXT("MetalSupport")), ReqMetal);
+	StashComponent->PersonalBlackMarketCoins = FMath::Max(0, StashComponent->PersonalBlackMarketCoins - ReqCash);
+
+	ToolLevels[ToolIndex] = FMath::Clamp(CurLv + 1, 1, MaxToolLevel);
+	ApplyToolLevelEffects();
+}
+
+void ACH_Prisoner::OnRep_ToolLevels()
+{
+	ApplyToolLevelEffects();
+}
+
+void ACH_Prisoner::ApplyToolLevelEffects()
+{
+	if (FlashlightBeam)
+	{
+		const float Mult = GetFlashlightRangeMultiplier();
+		FlashlightBeam->SetIntensity(18000.f * Mult);
+		FlashlightBeam->SetAttenuationRadius(1200.f * Mult);
+		FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
+	}
+	RefreshEquippedToolVisuals();
 }
 
 void ACH_Prisoner::ApplyHealthDamage(float Amount)
@@ -1286,6 +1436,10 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			{
 				ToolReelMesh->SetVisibility(false);
 			}
+			for (UStaticMeshComponent* Att : EquippedUpgradeAttachments)
+			{
+				if (Att) { Att->SetVisibility(false); }
+			}
 		}
 		else if (FirstPersonCamera)
 		{
@@ -1327,6 +1481,28 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);
 			EquippedToolMesh->SetRelativeRotation(BaseToolRelRot);
+
+			// Show cumulative LV.2..LV.5 3D upgrade attachments directly on the held tool!
+			const int32 ToolIdx = EquippedToolSlot - 1;
+			const int32 ToolLv = (ToolIdx >= 0 && ToolIdx < 4) ? GetToolLevel(ToolIdx) : 1;
+			for (int32 i = 0; i < EquippedUpgradeAttachments.Num(); ++i)
+			{
+				if (UStaticMeshComponent* Att = EquippedUpgradeAttachments[i])
+				{
+					const int32 TierLv = i + 2;
+					const bool bShowAtt = (TargetMesh != nullptr && ToolIdx >= 0 && ToolIdx < 4 && ToolLv >= TierLv);
+					if (bShowAtt)
+					{
+						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(ToolIdx, TierLv);
+						Att->SetStaticMesh(AttMesh);
+						Att->SetVisibility(AttMesh != nullptr);
+					}
+					else
+					{
+						Att->SetVisibility(false);
+					}
+				}
+			}
 
 			if (ToolReelMesh)
 			{
