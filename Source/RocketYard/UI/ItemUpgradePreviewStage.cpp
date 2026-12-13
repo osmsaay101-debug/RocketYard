@@ -97,7 +97,7 @@ void AItemUpgradePreviewStage::SetStageActive(bool bActive)
 		if (RenderTarget)
 		{
 			RenderTarget->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA16f;
-			RenderTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 1.f);
+			RenderTarget->ClearColor = FLinearColor(0.f, 0.f, 0.f, 65000.f);
 			RenderTarget->bAutoGenerateMips = false;
 			RenderTarget->InitAutoFormat(768, 768);
 			RenderTarget->UpdateResourceImmediate(true);

@@ -33,13 +33,18 @@ def build_item_preview_mat(asset_tools):
     tex_param = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -560, 0)
     tex_param.set_editor_property("parameter_name", unreal.Name("PreviewRT"))
     tex_param.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    default_tex = unreal.EditorAssetLibrary.load_asset("/Engine/EngineResources/DefaultTexture")
+    if not default_tex:
+        default_tex = unreal.EditorAssetLibrary.load_asset(f"{UE_IB}/T_UI_IB_SlotNormal")
+    if default_tex:
+        tex_param.set_editor_property("texture", default_tex)
+        print(f"[UPGRADE_MAT_DEFAULTTEX] {default_tex.get_path_name()}")
 
     # SCS_SceneColorSceneDepth writes RGB = lit HDR color, A = SceneDepth in cm!
-    # Our 3D tool sits at ~70..200cm from camera; empty background has depth > 5000cm (65504).
+    # Our 3D tool sits at ~50..250cm from camera; empty background has depth > 5000cm (65504).
     hlsl = """
-float depth = RGBA.a;
-float op = step(0.1, depth) * (1.0 - smoothstep(420.0, 520.0, depth));
-float3 hdr = max(RGBA.rgb, 0.0);
+float op = step(5.0, DepthCm) * (1.0 - smoothstep(420.0, 520.0, DepthCm));
+float3 hdr = max(ColorRGB, 0.0);
 float3 mapped = hdr / (hdr + 0.50);
 mapped = pow(saturate(mapped * 1.45), 0.95);
 return float4(mapped, op);
@@ -48,10 +53,15 @@ return float4(mapped, op);
     cust.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT4)
     cust.set_editor_property("code", hlsl.strip())
 
-    in_rgba = unreal.CustomInput()
-    in_rgba.set_editor_property("input_name", unreal.Name("RGBA"))
-    cust.set_editor_property("inputs", [in_rgba])
-    mel.connect_material_expressions(tex_param, "RGBA", cust, "RGBA")
+    in_rgb = unreal.CustomInput()
+    in_rgb.set_editor_property("input_name", unreal.Name("ColorRGB"))
+    in_a = unreal.CustomInput()
+    in_a.set_editor_property("input_name", unreal.Name("DepthCm"))
+    cust.set_editor_property("inputs", [in_rgb, in_a])
+
+    c1 = mel.connect_material_expressions(tex_param, "", cust, "ColorRGB")
+    c2 = mel.connect_material_expressions(tex_param, "A", cust, "DepthCm")
+    print(f"[UPGRADE_MAT_CONNECT] RGB={c1} A={c2}")
 
     mask_rgb = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -100, -60)
     mask_rgb.set_editor_property("r", True); mask_rgb.set_editor_property("g", True); mask_rgb.set_editor_property("b", True); mask_rgb.set_editor_property("a", False)
