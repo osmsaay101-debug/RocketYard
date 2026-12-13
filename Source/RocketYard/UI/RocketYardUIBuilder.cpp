@@ -93,7 +93,9 @@ UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name, cons
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
 	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_PanelFrame.T_UI_IB_PanelFrame")))
 	{
-		Panel->SetBrush(MakeNineSliceBrush(PanelTex, FMargin(0.18f, 0.24f), FLinearColor::White));
+		FSlateBrush B = MakeNineSliceBrush(PanelTex, FMargin(0.18f, 0.24f), FLinearColor::White);
+		B.ImageSize = FVector2D(120.f, 75.f);
+		Panel->SetBrush(B);
 		Panel->SetBrushColor(FLinearColor::White);
 	}
 	else
@@ -133,32 +135,42 @@ UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const F
 {
 	UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
 
-	const FLinearColor NormalFill(BgColor.R * 0.82f, BgColor.G * 0.82f, BgColor.B * 0.82f, 0.92f);
-	const FLinearColor HoverFill(
-		FMath::Min(1.f, BgColor.R * 1.15f + 0.06f),
-		FMath::Min(1.f, BgColor.G * 1.15f + 0.06f),
-		FMath::Min(1.f, BgColor.B * 1.15f + 0.06f),
-		0.98f);
-	const FLinearColor PressFill(BgColor.R * 0.62f, BgColor.G * 0.62f, BgColor.B * 0.62f, 0.95f);
-	const FLinearColor RimNormal(0.45f, 0.52f, 0.58f, 0.85f);
-	const FLinearColor RimHover(0.24f, 0.84f, 0.88f, 1.0f);
-
 	FButtonStyle Style = Btn->GetStyle();
-	Style.SetNormal(MakeSleekRoundedBrush(NormalFill, RimNormal, 4.f, 1.2f));
-	Style.SetHovered(MakeSleekRoundedBrush(HoverFill, RimHover, 4.f, 1.5f));
-	Style.SetPressed(MakeSleekRoundedBrush(PressFill, RimNormal, 4.f, 1.2f));
-	Style.SetNormalPadding(FMargin(14.f, 8.f));
-	Style.SetPressedPadding(FMargin(14.f, 9.f, 14.f, 7.f));
+	if (UTexture2D* BtnTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_HeaderSteel.T_UI_IB_HeaderSteel")))
+	{
+		FSlateBrush Norm = MakeNineSliceBrush(BtnTex, FMargin(0.12f, 0.22f), FLinearColor::FromSRGBColor(FColor(215, 212, 204, 255)));
+		Norm.ImageSize = FVector2D(128.f, 40.f);
+		FSlateBrush Hov = MakeNineSliceBrush(BtnTex, FMargin(0.12f, 0.22f), FLinearColor::FromSRGBColor(FColor(255, 224, 152, 255)));
+		Hov.ImageSize = FVector2D(128.f, 40.f);
+		FSlateBrush Prs = MakeNineSliceBrush(BtnTex, FMargin(0.12f, 0.22f), FLinearColor::FromSRGBColor(FColor(168, 152, 124, 255)));
+		Prs.ImageSize = FVector2D(128.f, 40.f);
+		Style.SetNormal(Norm);
+		Style.SetHovered(Hov);
+		Style.SetPressed(Prs);
+	}
+	else
+	{
+		const FLinearColor NormalFill = FLinearColor::FromSRGBColor(FColor(38, 42, 46, 240));
+		const FLinearColor HoverFill  = FLinearColor::FromSRGBColor(FColor(58, 54, 46, 250));
+		const FLinearColor PressFill  = FLinearColor::FromSRGBColor(FColor(28, 30, 34, 245));
+		const FLinearColor RimNormal  = FLinearColor::FromSRGBColor(FColor(110, 102, 86, 220));
+		const FLinearColor RimHover   = FLinearColor::FromSRGBColor(FColor(218, 172, 68, 255));
+		Style.SetNormal(MakeSleekRoundedBrush(NormalFill, RimNormal, 4.f, 1.2f));
+		Style.SetHovered(MakeSleekRoundedBrush(HoverFill, RimHover, 4.f, 1.5f));
+		Style.SetPressed(MakeSleekRoundedBrush(PressFill, RimNormal, 4.f, 1.2f));
+	}
+	Style.SetNormalPadding(FMargin(14.f, 7.f));
+	Style.SetPressedPadding(FMargin(14.f, 8.f, 14.f, 6.f));
 	Btn->SetStyle(Style);
 	Btn->SetBackgroundColor(FLinearColor::White);
 
 	const FName LabelName(*FString::Printf(TEXT("%s_Label"), *Name.ToString()));
-	UTextBlock* LabelWidget = MakeText(Tree, LabelName, Label, 16, FLinearColor::White);
+	UTextBlock* LabelWidget = MakeText(Tree, LabelName, Label, 15, FLinearColor::FromSRGBColor(FColor(242, 236, 222, 255)));
 	LabelWidget->SetJustification(ETextJustify::Center);
 
 	if (UButtonSlot* BtnSlot = Cast<UButtonSlot>(Btn->AddChild(LabelWidget)))
 	{
-		BtnSlot->SetPadding(FMargin(18.f, 10.f));
+		BtnSlot->SetPadding(FMargin(16.f, 9.f));
 		BtnSlot->SetHorizontalAlignment(HAlign_Center);
 		BtnSlot->SetVerticalAlignment(VAlign_Center);
 	}
