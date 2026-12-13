@@ -632,4 +632,19 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconMetalSupport;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IB_PanelFrame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IB_HeaderSteel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IB_HeaderCrimson;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IB_TabPlate;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconSafe;
 };

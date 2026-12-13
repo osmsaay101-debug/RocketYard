@@ -91,16 +91,16 @@ namespace
 UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/ConceptC/T_UI_C2_SteelPanel.T_UI_C2_SteelPanel")))
+	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_PanelFrame.T_UI_IB_PanelFrame")))
 	{
-		Panel->SetBrush(MakeNineSliceBrush(PanelTex, FMargin(0.14f), FLinearColor::White));
+		Panel->SetBrush(MakeNineSliceBrush(PanelTex, FMargin(0.18f, 0.24f), FLinearColor::White));
 		Panel->SetBrushColor(FLinearColor::White);
 	}
 	else
 	{
 		Panel->SetBrushColor(Tint);
 	}
-	Panel->SetPadding(FMargin(20.f, 18.f, 20.f, 16.f));
+	Panel->SetPadding(FMargin(22.f, 20.f, 22.f, 18.f));
 	return Panel;
 }
 
