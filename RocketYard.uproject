@@ -21,6 +21,10 @@
 			"Enabled": true
 		},
 		{
+			"Name": "SteamSockets",
+			"Enabled": true
+		},
+		{
 			"Name": "EnhancedInput",
 			"Enabled": true
 		},
