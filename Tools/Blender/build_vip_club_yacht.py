@@ -264,15 +264,15 @@ def build_clean_hull():
         for v in hull.data.vertices:
             v.co.z -= min_z
 
-    # Remove the single bow sofa (Y in [-9.2, -4.6]) and any blobby Tripo center lumps (Y in [-4.6, +1.55])
-    # while preserving outer gunwales, bow rail, rear bar bulkhead, and overhead canopy (Z >= 4.70m)!
+    # Remove the single bow sofa (Y in [-9.2, -4.6]), blobby Tripo center lumps, and rear bar floor hump
+    # up to Y = +3.30 so the bartender has a clean, flat walkable aisle behind the bar counter!
     flattened = 0
     for v in hull.data.vertices:
         x, y, z = v.co.x, v.co.y, v.co.z
-        if -9.15 <= y <= 1.55 and 2.60 < z < 4.55:
+        if -9.15 <= y <= 3.30 and 2.60 < z < 4.55:
             # Compute safe inner deck half-width that stays strictly inside the gunwale walls
             if y >= -5.0:
-                inner_half_x = 2.92
+                inner_half_x = 2.92 if y <= 1.55 else 2.60
             else:
                 # Smoothly tapers along the bow from 2.92m at Y=-5.0 to 1.45m at Y=-9.15
                 t = (-5.0 - y) / 4.15  # 0 at -5.0, 1 at -9.15
@@ -322,10 +322,14 @@ def build_clean_hull():
 # Step 2: Build Detailed Concept A VIP Club Interior (4 Corner Booths, Stage, Pole,
 #         Disco Ball, Spotlights, Rear Neon Bar, Bottles, Stools, Speakers, Bow Deck)
 # ---------------------------------------------------------------------------
-def add_vip_booth(mb, cx, cy, angle_start_deg, angle_end_deg, table_offset_dir, r_seat=1.05):
-    """Build a detailed curved red-velvet VIP lounge booth + round cocktail table + ice bucket & glasses."""
-    a0 = math.radians(angle_start_deg)
-    a1 = math.radians(angle_end_deg)
+def add_vip_booth(mb, cx, cy, target_xy, half_arc_deg=64.0, r_seat=1.02):
+    """Build a detailed curved red-velvet VIP lounge booth aimed dead-center at target_xy (the dance pole)."""
+    # Compute exact facing direction toward the dance pole; backrest curves behind the booth
+    face_ang = math.atan2(target_xy[1] - cy, target_xy[0] - cx)
+    back_ang = face_ang + math.pi
+    half_arc = math.radians(half_arc_deg)
+    a0 = back_ang - half_arc
+    a1 = back_ang + half_arc
     z0 = DECK_Z
 
     # 1. Dark wood & antique brass curved plinth base
@@ -351,9 +355,9 @@ def add_vip_booth(mb, cx, cy, angle_start_deg, angle_end_deg, table_offset_dir, 
         mb.cylinder((rx, ry, z0 + 0.69), 0.10, 0.54, "velvet", segments=10, smooth=True)
         mb.sphere((rx, ry, z0 + 0.95), 0.10, "velvet", u_seg=10, v_seg=6, smooth=True)
 
-    # 4. Round VIP Cocktail Table in front of the booth
-    tx = cx + table_offset_dir[0]
-    ty = cy + table_offset_dir[1]
+    # 4. Round VIP Cocktail Table centered in front of the booth along the pole sightline
+    tx = cx + 0.28 * math.cos(face_ang)
+    ty = cy + 0.28 * math.sin(face_ang)
     mb.cylinder((tx, ty, z0 + 0.04), 0.28, 0.06, "brass", segments=18)         # Base plate
     mb.cylinder((tx, ty, z0 + 0.38), 0.06, 0.64, "brass", segments=14)         # Pedestal stem
     mb.cylinder((tx, ty, z0 + 0.72), 0.44, 0.05, "wood", segments=22)          # Mahogany tabletop
@@ -406,7 +410,7 @@ def build_interior():
     # ------------------------------------------------------------------
     # 1. Clean Varnished Teak Plank Deck Overlay (covers flattened bow sofa & main deck)
     # ------------------------------------------------------------------
-    # Tapered bow-to-mid deck slab from Y = -8.60 to Y = +1.70 at Z = DECK_Z
+    # Tapered bow-to-bar deck slab from Y = -8.60 to Y = +3.35 at Z = DECK_Z (includes bartender standing floor!)
     deck_slices = [
         (-8.60, 1.55),
         (-7.50, 2.05),
@@ -415,6 +419,7 @@ def build_interior():
         (-2.50, 3.00),
         ( 0.00, 2.98),
         ( 1.65, 2.94),
+        ( 3.35, 2.65),
     ]
     z_top = DECK_Z
     z_bot = DECK_Z - 0.08
@@ -448,20 +453,15 @@ def build_interior():
         mb.cylinder((bx, by, DECK_Z + 0.52), 0.19, 0.08, "brass", segments=16)
 
     # ------------------------------------------------------------------
-    # 2. 4 Curved Red-Velvet VIP Corner Lounge Booths (Concept A!)
+    # 2. 4 Curved Red-Velvet VIP Corner Lounge Booths — ALL aimed directly at the dance pole (0, -2.55)!
     # ------------------------------------------------------------------
-    # Forward-Port (X < 0, Y < 0) - curves around (-X, -Y) corner facing stage at (0, -2.55)
-    add_vip_booth(mb, cx=-1.68, cy=-5.35, angle_start_deg=115, angle_end_deg=255,
-                  table_offset_dir=(0.28, 0.28), r_seat=1.02)
-    # Forward-Starboard (X > 0, Y < 0) - mirrored facing stage
-    add_vip_booth(mb, cx=1.68, cy=-5.35, angle_start_deg=-75, angle_end_deg=65,
-                  table_offset_dir=(-0.28, 0.28), r_seat=1.02)
-    # Aft-Port (X < 0, Y > 0) - sits cleanly behind the side boarding gate (Y=-1.5) facing stage
-    add_vip_booth(mb, cx=-1.75, cy=0.35, angle_start_deg=105, angle_end_deg=245,
-                  table_offset_dir=(0.28, -0.26), r_seat=1.02)
-    # Aft-Starboard (X > 0, Y > 0) - mirrored facing stage
-    add_vip_booth(mb, cx=1.75, cy=0.35, angle_start_deg=-65, angle_end_deg=75,
-                  table_offset_dir=(-0.28, -0.26), r_seat=1.02)
+    pole_xy = (0.0, -2.55)
+    # Forward-Port & Forward-Starboard (bow corners, angled directly toward the center pole)
+    add_vip_booth(mb, cx=-1.68, cy=-5.25, target_xy=pole_xy, half_arc_deg=64.0, r_seat=1.00)
+    add_vip_booth(mb, cx= 1.68, cy=-5.25, target_xy=pole_xy, half_arc_deg=64.0, r_seat=1.00)
+    # Aft-Port & Aft-Starboard (rear corners beside bar approach, angled directly toward the center pole)
+    add_vip_booth(mb, cx=-1.82, cy= 0.10, target_xy=pole_xy, half_arc_deg=62.0, r_seat=0.98)
+    add_vip_booth(mb, cx= 1.82, cy= 0.10, target_xy=pole_xy, half_arc_deg=62.0, r_seat=0.98)
 
     # ------------------------------------------------------------------
     # 3. Center Raised Circular Illuminated Dance Stage + Dance Pole
@@ -520,46 +520,48 @@ def build_interior():
         mb.cylinder((spx, spy - 0.10, spz - 0.10), 0.095, 0.04, lens_mat, segments=14, rot_euler=(rx, ry, 0.0))
 
     # ------------------------------------------------------------------
-    # 5. Rear Neon Cocktail Bar, Backlit Bottle Wall, 3 Bar Stools & Twin Speaker Towers
+    # 5. Rear Neon Cocktail Bar (with spacious 1.15m bartender standing aisle behind counter!),
+    #    Backlit Bottle Wall, 3 Bar Stools & Twin Speaker Towers
     # ------------------------------------------------------------------
-    bar_y = 1.95
-    # Curved bar counter
-    mb.box((0.0, bar_y, DECK_Z + 0.52), (2.90, 0.62, 1.04), "wood")
-    mb.box((0.0, bar_y, DECK_Z + 1.06), (3.06, 0.74, 0.07), "brass")           # Brass bar top
-    mb.box((0.0, bar_y - 0.32, DECK_Z + 0.96), (2.86, 0.04, 0.04), "neon_gold")  # Under-counter LED
-    mb.cylinder((0.0, bar_y - 0.44, DECK_Z + 0.18), 0.024, 2.80, "brass", segments=12,
+    bar_y = 1.65
+    # Bar counter (2.40m wide so there's also a clear entry gap on both sides to walk behind the bar!)
+    mb.box((0.0, bar_y, DECK_Z + 0.52), (2.40, 0.58, 1.04), "wood")
+    mb.box((0.0, bar_y, DECK_Z + 1.06), (2.56, 0.70, 0.07), "brass")           # Brass bar top
+    mb.box((0.0, bar_y - 0.30, DECK_Z + 0.96), (2.36, 0.04, 0.04), "neon_gold")  # Under-counter LED
+    mb.cylinder((0.0, bar_y - 0.42, DECK_Z + 0.18), 0.024, 2.30, "brass", segments=12,
                 rot_euler=(0.0, math.pi / 2.0, 0.0))  # Foot rail
 
     # 3 Crimson-Velvet Brass-Pedestal Bar Stools in front of bar
-    for stx in (-0.90, 0.0, 0.90):
-        sty = bar_y - 0.68
+    for stx in (-0.78, 0.0, 0.78):
+        sty = bar_y - 0.66
         mb.cylinder((stx, sty, DECK_Z + 0.03), 0.20, 0.04, "brass", segments=14)
         mb.cylinder((stx, sty, DECK_Z + 0.37), 0.035, 0.66, "brass", segments=12)
         mb.ring_tube((stx, sty, DECK_Z + 0.22), 0.15, 0.015, "brass", major_seg=14, minor_seg=6)
         mb.cylinder((stx, sty, DECK_Z + 0.74), 0.20, 0.10, "velvet", segments=16)
 
-    # Tall Arched Backlit Liquor Display Wall (Y = +2.68m)
-    wall_y = 2.68
-    mb.box((0.0, wall_y, DECK_Z + 1.45), (3.10, 0.26, 2.90), "wood")
+    # Tall Arched Backlit Liquor Display Wall pushed back to Y = +3.18m
+    # -> Leaves a spacious 1.12m deep x 2.5m wide bartender workspace (Y = 1.94m .. 3.05m)!
+    wall_y = 3.18
+    mb.box((0.0, wall_y, DECK_Z + 1.45), (3.00, 0.26, 2.90), "wood")
     # Glowing Neon-Pink display frame border
-    mb.box((-1.48, wall_y - 0.14, DECK_Z + 1.65), (0.05, 0.05, 1.90), "neon_pink")
-    mb.box(( 1.48, wall_y - 0.14, DECK_Z + 1.65), (0.05, 0.05, 1.90), "neon_pink")
-    mb.box(( 0.00, wall_y - 0.14, DECK_Z + 2.60), (3.00, 0.05, 0.05), "neon_pink")
+    mb.box((-1.43, wall_y - 0.14, DECK_Z + 1.65), (0.05, 0.05, 1.90), "neon_pink")
+    mb.box(( 1.43, wall_y - 0.14, DECK_Z + 1.65), (0.05, 0.05, 1.90), "neon_pink")
+    mb.box(( 0.00, wall_y - 0.14, DECK_Z + 2.60), (2.90, 0.05, 0.05), "neon_pink")
     # 3 Backlit Liquor Shelves + 24 Colorful Stylized Bottles
     bottle_mats = ["bottle_green", "bottle_amber", "bottle_cyan", "bottle_pink", "neon_gold"]
     for row_i, shelf_z in enumerate([DECK_Z + 1.20, DECK_Z + 1.68, DECK_Z + 2.14]):
-        mb.box((0.0, wall_y - 0.16, shelf_z), (2.86, 0.24, 0.04), "brass")
-        mb.box((0.0, wall_y - 0.10, shelf_z + 0.03), (2.80, 0.03, 0.03), "neon_gold")
+        mb.box((0.0, wall_y - 0.16, shelf_z), (2.76, 0.24, 0.04), "brass")
+        mb.box((0.0, wall_y - 0.10, shelf_z + 0.03), (2.70, 0.03, 0.03), "neon_gold")
         for bi in range(8):
-            bx = -1.22 + bi * 0.35
+            bx = -1.18 + bi * 0.337
             bm_key = bottle_mats[(bi + row_i * 2) % len(bottle_mats)]
             bh = 0.24 + ((bi * 7 + row_i * 3) % 3) * 0.04
             mb.cylinder((bx, wall_y - 0.17, shelf_z + 0.02 + bh * 0.5), 0.048, bh, bm_key, segments=10)
             mb.cylinder((bx, wall_y - 0.17, shelf_z + 0.02 + bh + 0.045), 0.018, 0.09, bm_key, segments=8)
 
-    # Twin Stacked Dual-Woofer Speaker Towers flanking the bar
-    add_speaker_tower(mb, -2.18, 2.15, DECK_Z, rot_z= 0.22, stacked=True)
-    add_speaker_tower(mb,  2.18, 2.15, DECK_Z, rot_z=-0.22, stacked=True)
+    # Twin Stacked Dual-Woofer Speaker Towers flanking the rear bar wall (clear of bartender entry!)
+    add_speaker_tower(mb, -2.28, 2.75, DECK_Z, rot_z= 0.24, stacked=True)
+    add_speaker_tower(mb,  2.28, 2.75, DECK_Z, rot_z=-0.24, stacked=True)
 
     # 2 Smaller Floor Monitor Speakers beside mid-deck gunwales (Concept A detail!)
     add_speaker_tower(mb, -2.62, -3.55, DECK_Z, rot_z=-1.35, stacked=False)
