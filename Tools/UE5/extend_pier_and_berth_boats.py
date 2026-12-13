@@ -152,26 +152,31 @@ def run():
             plc.set_cast_shadows(False)
 
     # 7. Position & Scale ALL 5 non-guard boats cleanly along North & South berths of the extended pier!
-    #    (Main_Boat_GuardShip is left untouched at the Guard Pier!)
+    #    Ocean_Water is at Z=65 -> keel at Z=38 sits naturally in the water with hull & deck proudly above water!
+    #    NOTE: Use explicit .yaw property (unreal.Rotator(a,b,c) takes roll,pitch,yaw!)
     BOAT_BERTHS = {
         # North Side (Left walking out along +X):
-        "Dorm_Boat_Casino_CoveN":             ((3.20, 3.20, 3.20), (17600.0, -15640.0, 22.0),  (0.0, 180.0, 0.0)),
-        "Dorm_Boat_Antique_CoveNE":           ((2.00, 2.00, 2.00), (20250.0, -15560.0, 28.0),  (0.0, 180.0, 0.0)),
-        "Dorm_Boat_BlackMarket":              ((1.55, 1.55, 1.55), (22600.0, -15760.0, 26.0),  (0.0,   0.0, 0.0)),
-        "Dorm_Boat_BlackMarket_LanternLight": ((1.00, 1.00, 1.00), (22600.0, -15760.0, 520.0), (0.0,   0.0, 0.0)),
+        "Dorm_Boat_Casino_CoveN":             ((3.20, 3.20, 3.20), (17600.0, -15620.0, 38.0),  180.0),
+        "Dorm_Boat_Antique_CoveNE":           ((2.00, 2.00, 2.00), (20250.0, -15560.0, 40.0),  180.0),
+        "Dorm_Boat_BlackMarket":              ((1.55, 1.55, 1.55), (22600.0, -15760.0, 38.0),    0.0),
+        "Dorm_Boat_BlackMarket_LanternLight": ((1.00, 1.00, 1.00), (22600.0, -15760.0, 530.0),   0.0),
         # South Side (Right walking out along +X):
-        "Dorm_Boat_Rich_Docked":              ((2.10, 2.10, 2.10), (17500.0, -14220.0, 28.0),  (0.0, 180.0, 0.0)),
-        "Dorm_Boat_Weed_CoveSE":              ((1.80, 1.80, 1.80), (19750.0, -14200.0, 30.0),  (0.0, 180.0, 0.0)),
+        "Dorm_Boat_Rich_Docked":              ((2.10, 2.10, 2.10), (17500.0, -14220.0, 40.0),  180.0),
+        "Dorm_Boat_Weed_CoveSE":              ((1.80, 1.80, 1.80), (19750.0, -14200.0, 40.0),  180.0),
         # South Far End (X=21100..23685, Y=-14700..-13200): WIDE OPEN RESERVED BERTH FOR STRIP CLUB BOAT!
     }
 
     for a in unreal.EditorLevelLibrary.get_all_level_actors():
         lbl = a.get_actor_label()
         if lbl in BOAT_BERTHS:
-            sc, loc, rot = BOAT_BERTHS[lbl]
+            sc, loc, yaw_deg = BOAT_BERTHS[lbl]
+            r = unreal.Rotator()
+            r.pitch = 0.0
+            r.yaw = yaw_deg
+            r.roll = 0.0
             a.set_actor_scale3d(unreal.Vector(sc[0], sc[1], sc[2]))
             a.set_actor_location(unreal.Vector(loc[0], loc[1], loc[2]), False, False)
-            a.set_actor_rotation(unreal.Rotator(rot[0], rot[1], rot[2]), False)
+            a.set_actor_rotation(r, False)
 
     unreal.EditorLevelLibrary.save_current_level()
     unreal.log("[PIER_EXTENDED_AND_BOATS_BERTHED_OK]")
