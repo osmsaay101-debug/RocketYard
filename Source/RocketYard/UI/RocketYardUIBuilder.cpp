@@ -270,3 +270,34 @@ UBorder* FRocketYardUIBuilder::AddAnchoredPanel(
 	}
 	return Panel;
 }
+
+FSlateBrush FRocketYardUIBuilder::MakeRoundedBrush(const FLinearColor& FillColor, const FLinearColor& OutlineColor, float CornerRadius, float OutlineWidth)
+{
+	FSlateBrush Brush;
+	Brush.DrawAs = ESlateBrushDrawType::RoundedBox;
+	Brush.TintColor = FSlateColor(FillColor);
+	Brush.OutlineSettings.CornerRadii = FVector4(CornerRadius, CornerRadius, CornerRadius, CornerRadius);
+	Brush.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
+	Brush.OutlineSettings.Color = FSlateColor(OutlineColor);
+	Brush.OutlineSettings.Width = OutlineWidth;
+	return Brush;
+}
+
+void FRocketYardUIBuilder::StyleButton(UButton* Btn, const FLinearColor& BgColor, const FLinearColor& OutlineColor)
+{
+	if (!Btn)
+	{
+		return;
+	}
+	FButtonStyle Style = Btn->GetStyle();
+	const FLinearColor HoverCol(
+		FMath::Clamp(BgColor.R * 1.18f, 0.f, 1.f),
+		FMath::Clamp(BgColor.G * 1.18f, 0.f, 1.f),
+		FMath::Clamp(BgColor.B * 1.18f, 0.f, 1.f),
+		BgColor.A);
+	const FLinearColor PressCol(BgColor.R * 0.80f, BgColor.G * 0.80f, BgColor.B * 0.80f, BgColor.A);
+	Style.Normal = MakeRoundedBrush(BgColor, OutlineColor, 7.f, 1.5f);
+	Style.Hovered = MakeRoundedBrush(HoverCol, FLinearColor(1.f, 0.85f, 0.45f, 0.9f), 7.f, 2.f);
+	Style.Pressed = MakeRoundedBrush(PressCol, FLinearColor(1.f, 0.72f, 0.25f, 1.f), 7.f, 1.5f);
+	Btn->SetStyle(Style);
+}

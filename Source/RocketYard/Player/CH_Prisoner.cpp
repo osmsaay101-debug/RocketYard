@@ -1250,7 +1250,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 			{
 				if (!bPickAxeInAxeMode)
 				{
-					DigGrid->HandlePickaxeHit(GetController(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+					DigGrid->HandlePickaxeHit(GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{

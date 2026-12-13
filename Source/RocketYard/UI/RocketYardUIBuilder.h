@@ -16,7 +16,7 @@ class UWidgetTree;
 struct FRocketYardUIBuilder
 {
 	static FSlateBrush MakeRoundedBrush(const FLinearColor& FillColor, const FLinearColor& OutlineColor, float CornerRadius = 8.f, float OutlineWidth = 1.5f);
-	static UBorder* MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint = FLinearColor(0.06f, 0.08f, 0.11f, 0.94f), const FLinearColor& BorderColor = FLinearColor(0.84f, 0.58f, 0.18f, 0.85f));
+	static UBorder* MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint = FLinearColor(0.06f, 0.08f, 0.11f, 0.90f));
 	static UTextBlock* MakeText(UWidgetTree* Tree, FName Name, const FString& InitialText, int32 FontSize = 18, const FLinearColor& Color = FLinearColor::White);
 	static UButton* MakeButton(UWidgetTree* Tree, FName Name, const FString& Label, const FLinearColor& BgColor = FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
 	static void StyleButton(UButton* Btn, const FLinearColor& BgColor, const FLinearColor& OutlineColor = FLinearColor(1.f, 1.f, 1.f, 0.22f));
