@@ -3589,7 +3589,7 @@ void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
 			{
 				UStaticMesh* OptionalReel = nullptr;
 				UStaticMesh* MainMesh = Prisoner->GetToolPreviewMesh(SelectedUpgradeTool, OptionalReel);
-				UpgradePreviewStage->ShowToolMesh(SelectedUpgradeTool, MainMesh, OptionalReel);
+				UpgradePreviewStage->ShowToolMesh(SelectedUpgradeTool, Prisoner->GetToolLevel(SelectedUpgradeTool), MainMesh, OptionalReel);
 			}
 		}
 	}
@@ -3786,6 +3786,9 @@ void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 				Prisoner->Server_UpgradeTool(SelectedUpgradeTool);
 				if (UpgradePreviewStage)
 				{
+					// Immediately snap on the new tier's 3D attachment + trigger golden flash!
+					const int32 PreviewNextLv = FMath::Min(Prisoner->GetToolLevel(SelectedUpgradeTool) + (Prisoner->HasAuthority() ? 0 : 1), ACH_Prisoner::MaxToolLevel);
+					UpgradePreviewStage->UpdateToolUpgradeAttachments(SelectedUpgradeTool, PreviewNextLv);
 					UpgradePreviewStage->TriggerUpgradeFlash();
 				}
 				RefreshUpgradeWorkbenchUI();

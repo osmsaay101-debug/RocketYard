@@ -6,6 +6,19 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 
+UStaticMesh* AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(int32 ToolIndex, int32 TierLevel)
+{
+	if (TierLevel < 2 || TierLevel > 5 || ToolIndex < 0 || ToolIndex > 3)
+	{
+		return nullptr;
+	}
+	static const TCHAR* ToolPrefixes[4] = { TEXT("PickAxe"), TEXT("Hoe"), TEXT("Rod"), TEXT("Flash") };
+	const FString AssetPath = FString::Printf(
+		TEXT("/Game/Art/Tools/Upgrades/SM_Upg_%s_Lv%d.SM_Upg_%s_Lv%d"),
+		ToolPrefixes[ToolIndex], TierLevel, ToolPrefixes[ToolIndex], TierLevel);
+	return LoadObject<UStaticMesh>(nullptr, *AssetPath);
+}
+
 AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 {
 	PrimaryActorTick.bCanEverTick = true;
@@ -15,12 +28,18 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
 	RootComponent = RootScene;
 
+	// Outer turntable pivot: rotates purely in centered Yaw & Pitch around (0,0,0) -> ZERO wobble!
 	ItemPivot = CreateDefaultSubobject<USceneComponent>(TEXT("ItemPivot"));
 	ItemPivot->SetupAttachment(RootScene);
 	ItemPivot->SetRelativeLocation(FVector::ZeroVector);
 
+	// Clean upright display tilt applied around the mesh's TRUE geometric center
+	MeshCenterTilt = CreateDefaultSubobject<USceneComponent>(TEXT("MeshCenterTilt"));
+	MeshCenterTilt->SetupAttachment(ItemPivot);
+	MeshCenterTilt->SetRelativeLocation(FVector::ZeroVector);
+
 	PreviewMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("PreviewMesh"));
-	PreviewMesh->SetupAttachment(ItemPivot);
+	PreviewMesh->SetupAttachment(MeshCenterTilt);
 	PreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PreviewMesh->SetCastShadow(false);
 	PreviewMesh->SetBoundsScale(10.f);
@@ -32,13 +51,27 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	SecondaryReelMesh->SetBoundsScale(10.f);
 	SecondaryReelMesh->SetVisibility(false);
 
+	// 4 cumulative 3D upgrade attachment slots (LV.2, LV.3, LV.4, LV.5) attached at exact local origin of PreviewMesh
+	for (int32 i = 0; i < 4; ++i)
+	{
+		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("UpgradeAttach_Lv%d"), i + 2));
+		Att->SetupAttachment(PreviewMesh);
+		Att->SetRelativeLocation(FVector::ZeroVector);
+		Att->SetRelativeRotation(FRotator::ZeroRotator);
+		Att->SetRelativeScale3D(FVector(1.f));
+		Att->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Att->SetCastShadow(false);
+		Att->SetBoundsScale(10.f);
+		Att->SetVisibility(false);
+		UpgradeAttachMeshes.Add(Att);
+	}
+
 	SceneCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("SceneCapture"));
 	SceneCapture->SetupAttachment(RootScene);
-	SceneCapture->SetRelativeLocation(FVector(-118.f, 0.f, 4.f));
-	SceneCapture->SetRelativeRotation(FRotator(-2.f, 0.f, 0.f));
+	SceneCapture->SetRelativeLocation(FVector(-118.f, 0.f, 2.f));
+	SceneCapture->SetRelativeRotation(FRotator(-1.f, 0.f, 0.f));
 	SceneCapture->FOVAngle = 38.f;
 	SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-	// SCS_SceneColorSceneDepth writes exact SceneDepth (cm) into Alpha so M_UI_ItemPreview3D cuts out background with 100% reliability!
 	SceneCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorSceneDepth;
 	SceneCapture->bCaptureEveryFrame = false;
 	SceneCapture->bCaptureOnMovement = false;
@@ -48,7 +81,7 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	SceneCapture->ShowFlags.SetSkyLighting(false);
 	SceneCapture->ShowFlags.SetMotionBlur(false);
 
-	// 3-Point Warm Forge Studio Lighting (non-inverse-squared so brightness is consistent & rich!)
+	// 3-Point Warm Forge Studio Lighting (non-inverse-squared for consistent rich illumination)
 	KeyLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(RootScene);
 	KeyLight->SetRelativeLocation(FVector(-110.f, -95.f, 95.f));
@@ -86,6 +119,30 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	UpgradeFlashLight->SetCastShadows(false);
 }
 
+void AItemUpgradePreviewStage::RefreshShowOnlyList()
+{
+	if (!SceneCapture)
+	{
+		return;
+	}
+	SceneCapture->ShowOnlyComponents.Empty();
+	if (PreviewMesh)
+	{
+		SceneCapture->ShowOnlyComponents.Add(PreviewMesh);
+	}
+	if (SecondaryReelMesh && SecondaryReelMesh->IsVisible())
+	{
+		SceneCapture->ShowOnlyComponents.Add(SecondaryReelMesh);
+	}
+	for (UStaticMeshComponent* Att : UpgradeAttachMeshes)
+	{
+		if (Att && Att->IsVisible())
+		{
+			SceneCapture->ShowOnlyComponents.Add(Att);
+		}
+	}
+}
+
 void AItemUpgradePreviewStage::SetStageActive(bool bActive)
 {
 	bStageActive = bActive;
@@ -107,15 +164,7 @@ void AItemUpgradePreviewStage::SetStageActive(bool bActive)
 	if (SceneCapture)
 	{
 		SceneCapture->TextureTarget = bActive ? RenderTarget.Get() : nullptr;
-		SceneCapture->ShowOnlyComponents.Empty();
-		if (PreviewMesh)
-		{
-			SceneCapture->ShowOnlyComponents.Add(PreviewMesh);
-		}
-		if (SecondaryReelMesh && SecondaryReelMesh->IsVisible())
-		{
-			SceneCapture->ShowOnlyComponents.Add(SecondaryReelMesh);
-		}
+		RefreshShowOnlyList();
 		SceneCapture->bCaptureEveryFrame = bActive;
 		if (bActive)
 		{
@@ -124,7 +173,37 @@ void AItemUpgradePreviewStage::SetStageActive(bool bActive)
 	}
 }
 
-void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, UStaticMesh* MainMesh, UStaticMesh* OptionalReelMesh)
+void AItemUpgradePreviewStage::UpdateToolUpgradeAttachments(int32 ToolIndex, int32 ToolLevel)
+{
+	for (int32 i = 0; i < UpgradeAttachMeshes.Num(); ++i)
+	{
+		UStaticMeshComponent* Att = UpgradeAttachMeshes[i];
+		if (!Att)
+		{
+			continue;
+		}
+		const int32 TierLv = i + 2; // 2..5
+		const bool bUnlocked = (ToolLevel >= TierLv);
+		if (bUnlocked)
+		{
+			UStaticMesh* AttMesh = LoadUpgradeAttachmentMesh(ToolIndex, TierLv);
+			Att->SetStaticMesh(AttMesh);
+			Att->SetVisibility(AttMesh != nullptr);
+		}
+		else
+		{
+			Att->SetStaticMesh(nullptr);
+			Att->SetVisibility(false);
+		}
+	}
+	RefreshShowOnlyList();
+	if (bStageActive && SceneCapture)
+	{
+		SceneCapture->CaptureScene();
+	}
+}
+
+void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, int32 ToolLevel, UStaticMesh* MainMesh, UStaticMesh* OptionalReelMesh)
 {
 	if (!PreviewMesh)
 	{
@@ -133,7 +212,7 @@ void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, UStaticMesh* MainMe
 
 	PreviewMesh->SetStaticMesh(MainMesh);
 
-	// Auto-center and normalize scale so every tool fills the 360-degree hero frame cleanly
+	// Center the mesh's EXACT bounding midpoint onto MeshCenterTilt's (0,0,0) BEFORE applying any display tilt -> ZERO wobble!
 	if (MainMesh)
 	{
 		const FBoxSphereBounds Bounds = MainMesh->GetBounds();
@@ -142,16 +221,15 @@ void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, UStaticMesh* MainMe
 		const float UniformScale = (MaxExtent > 1.f) ? FMath::Clamp(DesiredHalfExtent / MaxExtent, 0.12f, 4.0f) : 1.0f;
 
 		PreviewMesh->SetRelativeScale3D(FVector(UniformScale));
-		// Center mesh geometric midpoint directly onto ItemPivot origin
+		PreviewMesh->SetRelativeRotation(FRotator::ZeroRotator);
 		PreviewMesh->SetRelativeLocation(-Bounds.Origin * UniformScale);
 
-		// Heroic diagonal display angle matching Concept Artwork
-		FRotator BaseMeshRot(0.f, 0.f, 0.f);
-		if (ToolIndex == 0)      BaseMeshRot = FRotator(22.f, 0.f, -24.f);  // PickAxe
-		else if (ToolIndex == 1) BaseMeshRot = FRotator(18.f, 0.f, -22.f);  // Hoe / Axe
-		else if (ToolIndex == 2) BaseMeshRot = FRotator(14.f, 20.f, -32.f); // Fishing Rod
-		else                     BaseMeshRot = FRotator(18.f, -15.f, -26.f);// Flashlight
-		PreviewMesh->SetRelativeRotation(BaseMeshRot);
+		// Clean subtle display cant around the true center (no eccentric orbit!)
+		if (MeshCenterTilt)
+		{
+			const float TiltRoll = (ToolIndex == 3) ? 0.f : -16.f;
+			MeshCenterTilt->SetRelativeRotation(FRotator(0.f, 0.f, TiltRoll));
+		}
 	}
 
 	if (SecondaryReelMesh)
@@ -167,24 +245,12 @@ void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, UStaticMesh* MainMe
 		}
 	}
 
-	UserYawDeg = -24.f;
-	UserPitchDeg = 8.f;
+	UserYawDeg = -20.f;
+	UserPitchDeg = 6.f;
 	CameraDistCm = 118.f;
 	DragCooldownTimer = 0.f;
 
-	if (SceneCapture)
-	{
-		SceneCapture->ShowOnlyComponents.Empty();
-		SceneCapture->ShowOnlyComponents.Add(PreviewMesh);
-		if (SecondaryReelMesh && SecondaryReelMesh->IsVisible())
-		{
-			SceneCapture->ShowOnlyComponents.Add(SecondaryReelMesh);
-		}
-		if (bStageActive)
-		{
-			SceneCapture->CaptureScene();
-		}
-	}
+	UpdateToolUpgradeAttachments(ToolIndex, ToolLevel);
 }
 
 void AItemUpgradePreviewStage::AddDragRotation(float DeltaYawDeg, float DeltaPitchDeg)
@@ -219,8 +285,7 @@ void AItemUpgradePreviewStage::Tick(float DeltaSeconds)
 	}
 	else
 	{
-		// Gentle cinematic turntable spin when player isn't dragging
-		UserYawDeg = FMath::Fmod(UserYawDeg + DeltaSeconds * 16.f, 360.f);
+		UserYawDeg = FMath::Fmod(UserYawDeg + DeltaSeconds * 18.f, 360.f);
 	}
 
 	if (UpgradeFlashTimer > 0.f)
@@ -240,13 +305,14 @@ void AItemUpgradePreviewStage::Tick(float DeltaSeconds)
 
 	if (ItemPivot)
 	{
-		const float BobZ = FMath::Sin(IdleTime * 2.1f) * 2.2f;
+		const float BobZ = FMath::Sin(IdleTime * 2.1f) * 1.8f;
 		ItemPivot->SetRelativeLocation(FVector(0.f, 0.f, BobZ));
+		// Pure centered Yaw turntable + Pitch tilt (no Roll wobble!)
 		ItemPivot->SetRelativeRotation(FRotator(UserPitchDeg, UserYawDeg, 0.f));
 	}
 
 	if (SceneCapture)
 	{
-		SceneCapture->SetRelativeLocation(FVector(-CameraDistCm, 0.f, 3.f));
+		SceneCapture->SetRelativeLocation(FVector(-CameraDistCm, 0.f, 2.f));
 	}
 }

@@ -1,4 +1,5 @@
 #include "Player/CH_Prisoner.h"
+#include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Core/InteractableInterface.h"
@@ -88,6 +89,19 @@ ACH_Prisoner::ACH_Prisoner()
 	ToolReelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ToolReelMesh->SetCastShadow(false);
 	ToolReelMesh->SetVisibility(false);
+
+	for (int32 i = 0; i < 4; ++i)
+	{
+		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("EquippedUpgAttach_Lv%d"), i + 2));
+		Att->SetupAttachment(EquippedToolMesh);
+		Att->SetRelativeLocation(FVector::ZeroVector);
+		Att->SetRelativeRotation(FRotator::ZeroRotator);
+		Att->SetRelativeScale3D(FVector(1.f));
+		Att->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Att->SetCastShadow(false);
+		Att->SetVisibility(false);
+		EquippedUpgradeAttachments.Add(Att);
+	}
 
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
@@ -832,6 +846,7 @@ void ACH_Prisoner::ApplyToolLevelEffects()
 		FlashlightBeam->SetAttenuationRadius(1200.f * Mult);
 		FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
 	}
+	RefreshEquippedToolVisuals();
 }
 
 void ACH_Prisoner::ApplyHealthDamage(float Amount)
@@ -1421,6 +1436,10 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			{
 				ToolReelMesh->SetVisibility(false);
 			}
+			for (UStaticMeshComponent* Att : EquippedUpgradeAttachments)
+			{
+				if (Att) { Att->SetVisibility(false); }
+			}
 		}
 		else if (FirstPersonCamera)
 		{
@@ -1462,6 +1481,28 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);
 			EquippedToolMesh->SetRelativeRotation(BaseToolRelRot);
+
+			// Show cumulative LV.2..LV.5 3D upgrade attachments directly on the held tool!
+			const int32 ToolIdx = EquippedToolSlot - 1;
+			const int32 ToolLv = (ToolIdx >= 0 && ToolIdx < 4) ? GetToolLevel(ToolIdx) : 1;
+			for (int32 i = 0; i < EquippedUpgradeAttachments.Num(); ++i)
+			{
+				if (UStaticMeshComponent* Att = EquippedUpgradeAttachments[i])
+				{
+					const int32 TierLv = i + 2;
+					const bool bShowAtt = (TargetMesh != nullptr && ToolIdx >= 0 && ToolIdx < 4 && ToolLv >= TierLv);
+					if (bShowAtt)
+					{
+						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(ToolIdx, TierLv);
+						Att->SetStaticMesh(AttMesh);
+						Att->SetVisibility(AttMesh != nullptr);
+					}
+					else
+					{
+						Att->SetVisibility(false);
+					}
+				}
+			}
 
 			if (ToolReelMesh)
 			{

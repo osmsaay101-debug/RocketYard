@@ -190,6 +190,9 @@ protected:
 	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TArray<TObjectPtr<UStaticMeshComponent>> EquippedUpgradeAttachments;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Voice")
