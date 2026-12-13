@@ -169,38 +169,39 @@ def main():
     hip_ratio = dst_hips_rest_z / max(src_hips_rest_z, 0.1)
     print(f"[RETARGET] Hip rest Z: src={src_hips_rest_z:.3f}m, dst={dst_hips_rest_z:.3f}m, ratio={hip_ratio:.3f}")
 
-    # 4. Pre-pass: sample raw hip world XY across all frames to compute smooth drift center
-    raw_hip_xy = []
+    # 4. Pre-pass: sample raw Hips + LeftHand + RightHand world positions to track the TRUE pole center!
+    # In pole dancing, the HANDS hold the pole while the HIPS orbit OUTSIDE the pole!
+    raw_hip_xyz = []
+    raw_pole_xy = []
     for f in range(frame_start, frame_end + 1):
         bpy.context.scene.frame_set(f)
-        p = src_arm.matrix_world @ src_arm.pose.bones["hips_JNT"].head
-        raw_hip_xy.append((p.x, p.y, p.z))
+        hp = src_arm.matrix_world @ src_arm.pose.bones["hips_JNT"].head
+        lh = src_arm.matrix_world @ src_arm.pose.bones["l_hand_JNT"].head
+        rh = src_arm.matrix_world @ src_arm.pose.bones["r_hand_JNT"].head
+        raw_hip_xyz.append((hp.x, hp.y, hp.z))
+        # Hand midpoint tracks the pole axis (NOT the hips!)
+        raw_pole_xy.append(((lh.x + rh.x) * 0.5, (lh.y + rh.y) * 0.5))
 
-    # Moving-window average (window=121 frames ~4s) removes slow mocap XY drift while preserving 360-deg pole spins!
-    n_frames = len(raw_hip_xy)
-    half_win = 60
+    # Very slow moving window (window=201 frames ~6.7s) removes only DeepMotion's slow global drift
+    # while keeping 100% of the dancer's true circular orbit, leans, and spins around the pole!
+    n_frames = len(raw_hip_xyz)
+    half_win = 100
     centered_xy = []
     for i in range(n_frames):
         i0 = max(0, i - half_win)
         i1 = min(n_frames, i + half_win + 1)
-        ax = sum(raw_hip_xy[k][0] for k in range(i0, i1)) / (i1 - i0)
-        ay = sum(raw_hip_xy[k][1] for k in range(i0, i1)) / (i1 - i0)
-        # Relative hip position scaled by hip_ratio
-        rx = (raw_hip_xy[i][0] - ax) * hip_ratio
-        ry = (raw_hip_xy[i][1] - ay) * hip_ratio
-        # Enforce pole clearance ring [POLE_MIN_RADIUS .. POLE_MAX_RADIUS] so body hugs pole with ZERO clipping!
+        px = sum(raw_pole_xy[k][0] for k in range(i0, i1)) / (i1 - i0)
+        py = sum(raw_pole_xy[k][1] for k in range(i0, i1)) / (i1 - i0)
+        rx = (raw_hip_xyz[i][0] - px) * hip_ratio
+        ry = (raw_hip_xyz[i][1] - py) * hip_ratio
+        # Keep dancer cleanly on the 1.52m stage radius
         dist = math.hypot(rx, ry)
-        if dist < 1e-4:
-            rx, ry = 0.0, -POLE_MIN_RADIUS
-        elif dist < POLE_MIN_RADIUS:
-            rx = rx / dist * POLE_MIN_RADIUS
-            ry = ry / dist * POLE_MIN_RADIUS
-        elif dist > POLE_MAX_RADIUS:
-            rx = rx / dist * POLE_MAX_RADIUS
-            ry = ry / dist * POLE_MAX_RADIUS
-        centered_xy.append((rx, ry))
+        if dist > 0.95:
+            rx = rx / dist * 0.95
+            ry = ry / dist * 0.95
+        centered_xy.append([rx, ry])
 
-    # 5. Retarget every frame onto dst_arm pose bones!
+    # 5. Retarget every frame onto dst_arm pose bones + FULL-BODY MULTI-BONE POLE ANTI-CLIPPING!
     dst_arm.animation_data_create()
     dst_action = bpy.data.actions.new(name="Anim_ClubDancer_PoleDance")
     dst_arm.animation_data.action = dst_action
@@ -210,18 +211,30 @@ def main():
         pb.rotation_mode = 'QUATERNION'
 
     foot_bones = ["mixamorig:LeftFoot", "mixamorig:RightFoot", "mixamorig:LeftToeBase", "mixamorig:RightToeBase"]
+    # Clearance radii (in meters) around pole center (0,0) for every torso/head/leg bone
+    # Pole radius is 0.034m; Showgirl's stylized head is ~0.22m radius, torso ~0.16m radius
+    body_clear_radii = [
+        ("mixamorig:Hips",       0.26),
+        ("mixamorig:Spine",      0.25),
+        ("mixamorig:Spine1",     0.25),
+        ("mixamorig:Spine2",     0.26),
+        ("mixamorig:Neck",       0.24),
+        ("mixamorig:Head",       0.31),
+        ("mixamorig:LeftUpLeg",  0.22),
+        ("mixamorig:RightUpLeg", 0.22),
+    ]
     hips_pb = dst_arm.pose.bones["mixamorig:Hips"]
     hips_rest_inv = dst_arm.data.bones["mixamorig:Hips"].matrix_local.inverted()
 
-    # Store pose snapshots so we can smoothly blend the last LOOP_BLEND_FRAMES into frame 1
-    pose_cache = []  # list of (hips_loc, {db_name: quat})
+    # Pass 5A: compute exact bone rotations + initial world hip position + required pole push per frame
+    frame_quats_list = []
+    world_hip_list = []   # [rx, ry, rz]
+    prev_out_dir = Vector((0.0, -1.0))
 
     for idx, f in enumerate(range(frame_start, frame_end + 1)):
         bpy.context.scene.frame_set(f)
 
-        # First compute all bone rotations in parent-to-child order
         frame_quats = {}
-        # Cache current world rotation of each dst bone as we go down hierarchy
         dst_cur_w = {}
         for sb_name, db_name in valid_pairs:
             src_pb = src_arm.pose.bones[sb_name]
@@ -231,42 +244,107 @@ def main():
             target_w = delta_w @ dst_rest_w[db_name]
             dst_cur_w[db_name] = target_w
 
-            # Convert target_w to local pose quaternion relative to parent bone
             db = dst_arm.data.bones[db_name]
             if db.parent and db.parent.name in dst_cur_w:
                 parent_pose_w = dst_cur_w[db.parent.name]
                 parent_rest_w = dst_rest_w[db.parent.name]
-                # Local rest matrix of child relative to parent
                 local_rest = parent_rest_w.inverted() @ dst_rest_w[db_name]
                 local_pose = parent_pose_w.inverted() @ target_w
                 q = (local_rest.inverted() @ local_pose).to_quaternion()
             else:
                 q = (dst_rest_w[db_name].inverted() @ target_w).to_quaternion()
 
-            # Keep quaternion continuity with previous frame
-            if idx > 0 and db_name in pose_cache[-1][1]:
-                prev_q = pose_cache[-1][1][db_name]
+            if idx > 0 and db_name in frame_quats_list[-1]:
+                prev_q = frame_quats_list[-1][db_name]
                 if q.dot(prev_q) < 0.0:
                     q = -q
             dst_pb.rotation_quaternion = q
             frame_quats[db_name] = q.copy()
 
-        # Position Hips in world space (centered around pole at (0,0) with scaled Z)
         rx, ry = centered_xy[idx]
-        rz = raw_hip_xy[idx][2] * hip_ratio
-        # Convert desired world hip position to Hips pose bone local location
+        rz = raw_hip_xyz[idx][2] * hip_ratio
         hips_pb.location = (hips_rest_inv @ Vector((rx, ry, rz)))
         bpy.context.view_layer.update()
 
-        # Ground check: ensure lowest foot/toe never sinks below stage Z = 0.055 (heel sole clearance)
-        min_foot_z = min((dst_arm.matrix_world @ dst_arm.pose.bones[fb].head).z for fb in foot_bones)
-        if min_foot_z < 0.055:
-            lift = 0.055 - min_foot_z
-            rz += lift
+        # Multi-bone pole anti-clipping: iteratively push body radially outside the pole (0,0)
+        # along the dancer's current side of the pole (using smooth prev_out_dir when very close to 0,0)
+        for _iter in range(3):
+            worst_pen = 0.0
+            worst_dir = prev_out_dir
+            for bname, min_r in body_clear_radii:
+                bp = dst_arm.matrix_world @ dst_arm.pose.bones[bname].head
+                d = math.hypot(bp.x, bp.y)
+                pen = min_r - d
+                if pen > worst_pen:
+                    worst_pen = pen
+                    if d > 0.04:
+                        worst_dir = Vector((bp.x / d, bp.y / d))
+                    else:
+                        worst_dir = prev_out_dir
+            if worst_pen <= 0.001:
+                break
+            rx += worst_dir.x * (worst_pen + 0.01)
+            ry += worst_dir.y * (worst_pen + 0.01)
+            prev_out_dir = worst_dir
             hips_pb.location = (hips_rest_inv @ Vector((rx, ry, rz)))
             bpy.context.view_layer.update()
 
+        # Update stable outward direction if hips are clearly outside pole
+        hd = math.hypot(rx, ry)
+        if hd > 0.12:
+            prev_out_dir = Vector((rx / hd, ry / hd))
+
+        # Floor grounding: keep lowest foot/toe cleanly on stage floor Z >= 0.055m
+        min_foot_z = min((dst_arm.matrix_world @ dst_arm.pose.bones[fb].head).z for fb in foot_bones)
+        if min_foot_z < 0.055:
+            rz += (0.055 - min_foot_z)
+
+        frame_quats_list.append(frame_quats)
+        world_hip_list.append([rx, ry, rz])
+
+    # Pass 5B: gentle 5-frame smoothing on world hip XY so radial pole pushes are silky smooth!
+    smooth_hip = []
+    for i in range(n_frames):
+        s_x, s_y, s_z, w_sum = 0.0, 0.0, 0.0, 0.0
+        for k in (-2, -1, 0, 1, 2):
+            j = max(0, min(n_frames - 1, i + k))
+            w = 3.0 - abs(k)
+            s_x += world_hip_list[j][0] * w
+            s_y += world_hip_list[j][1] * w
+            s_z += world_hip_list[j][2] * w
+            w_sum += w
+        smooth_hip.append([s_x / w_sum, s_y / w_sum, s_z / w_sum])
+
+    # Re-verify pole clearance after smoothing and build pose_cache
+    pose_cache = []
+    min_head_d = 999.0
+    min_hips_d = 999.0
+    for idx in range(n_frames):
+        rx, ry, rz = smooth_hip[idx]
+        frame_quats = frame_quats_list[idx]
+        for db_name, q in frame_quats.items():
+            dst_arm.pose.bones[db_name].rotation_quaternion = q
+        hips_pb.location = (hips_rest_inv @ Vector((rx, ry, rz)))
+        bpy.context.view_layer.update()
+        # Final micro-check so smoothing never dips back inside pole
+        for bname, min_r in body_clear_radii:
+            bp = dst_arm.matrix_world @ dst_arm.pose.bones[bname].head
+            d = math.hypot(bp.x, bp.y)
+            if d < min_r - 0.01:
+                dx = (bp.x / d) if d > 0.02 else (rx / max(math.hypot(rx, ry), 0.01))
+                dy = (bp.y / d) if d > 0.02 else (ry / max(math.hypot(rx, ry), 0.01))
+                push = (min_r - d)
+                rx += dx * push
+                ry += dy * push
+                hips_pb.location = (hips_rest_inv @ Vector((rx, ry, rz)))
+                bpy.context.view_layer.update()
+        hp_w = dst_arm.matrix_world @ dst_arm.pose.bones["mixamorig:Hips"].head
+        hd_w = dst_arm.matrix_world @ dst_arm.pose.bones["mixamorig:Head"].head
+        min_hips_d = min(min_hips_d, math.hypot(hp_w.x, hp_w.y))
+        min_head_d = min(min_head_d, math.hypot(hd_w.x, hd_w.y))
         pose_cache.append((hips_pb.location.copy(), frame_quats))
+
+    print(f"[VERIFY] Min pole clearance across all {n_frames} frames: Hips={min_hips_d*100:.1f}cm, Head={min_head_d*100:.1f}cm (pole radius=3.4cm)")
 
     # 6. Smoothly blend last LOOP_BLEND_FRAMES back into frame 0 for a 100% seamless loop!
     first_loc, first_quats = pose_cache[0]
