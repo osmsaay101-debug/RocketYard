@@ -61,14 +61,16 @@ bool USteamLobbySubsystem::IsInActiveLobby() const
 
 FString USteamLobbySubsystem::GetOnlineStatusLabel() const
 {
+	const bool bHostingListen = GetWorld() && GetWorld()->GetNetMode() == NM_ListenServer;
+	const bool bLobbyOpen = IsInActiveLobby() || bHostingListen;
 	if (IsSteamSubsystemActive())
 	{
-		return IsInActiveLobby()
-			? TEXT("STEAM AKTIF (AppID 480)  •  LOBI ACIK")
+		return bLobbyOpen
+			? TEXT("STEAM AKTIF (AppID 480)  •  ODA ACIK (HOST)")
 			: TEXT("STEAM AKTIF (AppID 480)");
 	}
-	return IsInActiveLobby()
-		? TEXT("YEREL LAN MODU  •  LOBI ACIK")
+	return bLobbyOpen
+		? TEXT("YEREL LAN MODU  •  ODA ACIK (HOST)")
 		: TEXT("YEREL LAN MODU (Steam Kapali)");
 }
 
