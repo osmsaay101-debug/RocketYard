@@ -64,6 +64,19 @@ struct ROCKETYARD_API FInventoryItemData
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	int32 Quantity = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
+	int32 SlotIndex = -1;
+
+	/** Optional hidden contraband smuggled inside a StuffedFish (passes X-Ray undetected!) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
+	FName HiddenContrabandId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
+	FText HiddenContrabandName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
+	int32 HiddenContrabandValue = 0;
 };
 
 USTRUCT(BlueprintType)

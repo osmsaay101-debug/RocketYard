@@ -34,6 +34,12 @@ void AUnderwaterVolume::OnWaterBeginOverlap(UPrimitiveComponent* OverlappedComp,
 
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor))
 	{
+		// Keep underground Volcano Mine shaft dry so inmates riding the elevator below ocean Z=65 don't drown!
+		const FVector Loc = Prisoner->GetActorLocation();
+		if (Loc.X >= -3600.f && Loc.X <= 0.f && Loc.Y >= 2000.f && Loc.Y <= 9000.f)
+		{
+			return;
+		}
 		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 		{
 			Stash->SetUnderwater(true);

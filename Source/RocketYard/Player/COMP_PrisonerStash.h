@@ -117,6 +117,31 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
 	float GetVoicePitchMultiplier() const;
 
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_MoveOrSplitItem(bool bIsContraband, int32 FromSlot, int32 ToSlot, int32 QuantityToMove);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_DropItemFromSlot(bool bIsContraband, int32 FromSlot, int32 QuantityToDrop);
+
+	/** Converts 1 Fish at FromSlot into 1 Tallow (Ic Yagi) + 1 FishMeat (Balik Eti) */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_GutFishFromSlot(int32 FromSlot);
+
+	/** Stuffs 1 contraband item from SecretStash inside 1 Fish at FishSlot -> creates X-Ray-safe StuffedFish in LegalBasket */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_HideContrabandInFish(int32 FishSlot);
+
+	/** Extracts hidden contraband out of a StuffedFish at FishSlot back into SecretStash */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
+	void Server_ExtractContrabandFromFish(int32 FishSlot);
+
+	static constexpr int32 MaxLegalSlots = 12;
+	static constexpr int32 MaxContrabandSlots = 9;
+
+	static int32 FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots);
+	static void EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots);
+	const FInventoryItemData* FindItemAtSlot(bool bIsContraband, int32 SlotIndex) const;
+
 protected:
 	UFUNCTION()
 	void OnRep_VoicePitchState();

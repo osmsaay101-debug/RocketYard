@@ -42,5 +42,41 @@ void AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, bool bI
 		return;
 	}
 
-	Prisoner->GetStashComponent()->AddLegalItem(NormalDrop);
+	FInventoryItemData Drop = NormalDrop;
+	if (Drop.ItemId.IsNone())
+	{
+		switch (JobType)
+		{
+		case EWorkJobType::Woodcutting:
+			Drop.ItemId = FName(TEXT("Wood"));
+			Drop.DisplayName = FText::FromString(TEXT("Odun"));
+			break;
+		case EWorkJobType::Mining:
+			Drop.ItemId = FName(TEXT("IronOre"));
+			Drop.DisplayName = FText::FromString(TEXT("Maden Cevheri"));
+			break;
+		case EWorkJobType::Farming:
+			Drop.ItemId = FName(TEXT("Crop"));
+			Drop.DisplayName = FText::FromString(TEXT("Tarla Mahsulu"));
+			break;
+		case EWorkJobType::Fishing:
+		default:
+			Drop.ItemId = FName(TEXT("Fish"));
+			Drop.DisplayName = FText::FromString(TEXT("Balik"));
+			break;
+		}
+		Drop.Quantity = 1;
+		Drop.QuotaValue = 1;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	Stash->AddLegalItem(Drop);
+
+	int32 TotalLegal = 0;
+	for (const FInventoryItemData& Entry : Stash->LegalBasket)
+	{
+		TotalLegal += FMath::Max(1, Entry.Quantity);
+	}
+	const FString ItemLabel = Drop.DisplayName.IsEmpty() ? Drop.ItemId.ToString() : Drop.DisplayName.ToString();
+	Worker->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s toplandi! (Sepet: %d)"), FMath::Max(1, Drop.Quantity), *ItemLabel, TotalLegal)));
 }

@@ -1,0 +1,226 @@
+#include "Player/ItemPickupActor.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "Core/PC_PrisonerController.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Net/UnrealNetwork.h"
+
+AItemPickupActor::AItemPickupActor()
+{
+	bReplicates = true;
+	SetReplicateMovement(true);
+
+	PickupCollision = CreateDefaultSubobject<USphereComponent>(TEXT("PickupCollision"));
+	PickupCollision->InitSphereRadius(24.f);
+	PickupCollision->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	PickupCollision->SetCollisionObjectType(ECC_PhysicsBody);
+	PickupCollision->SetCollisionResponseToAllChannels(ECR_Block);
+	PickupCollision->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	PickupCollision->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	PickupCollision->SetSimulatePhysics(true);
+	PickupCollision->SetLinearDamping(1.2f);
+	PickupCollision->SetAngularDamping(2.0f);
+	RootComponent = PickupCollision;
+
+	ItemMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ItemMesh"));
+	ItemMesh->SetupAttachment(RootComponent);
+	ItemMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	ItemMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 0.24f));
+
+	if (UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	{
+		ItemMesh->SetStaticMesh(CubeMesh);
+	}
+}
+
+void AItemPickupActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME(AItemPickupActor, ItemData);
+	DOREPLIFETIME(AItemPickupActor, bIsContraband);
+}
+
+void AItemPickupActor::InitDroppedItem(const FInventoryItemData& InItem, bool bInIsContraband, const FVector& TossVelocity)
+{
+	ItemData = InItem;
+	ItemData.SlotIndex = -1;
+	bIsContraband = bInIsContraband;
+
+	RefreshVisuals();
+
+	if (PickupCollision && PickupCollision->IsSimulatingPhysics())
+	{
+		PickupCollision->SetPhysicsLinearVelocity(TossVelocity);
+	}
+}
+
+void AItemPickupActor::OnRep_ItemData()
+{
+	RefreshVisuals();
+}
+
+void AItemPickupActor::RefreshVisuals()
+{
+	if (!ItemMesh)
+	{
+		return;
+	}
+
+	const FString IdLower = ItemData.ItemId.ToString().ToLower();
+	const FString NameLower = ItemData.DisplayName.ToString().ToLower();
+
+	// Authored 3D drop meshes matching ground pickups (keep native multi-slot PBR materials)
+	const TCHAR* AuthoredMeshPath = nullptr;
+	FVector AuthoredScale(1.f);
+	FVector AuthoredRelLoc(0.f, 0.f, -14.f);
+
+	if (IdLower.Contains(TEXT("fishmeat")) || NameLower.Contains(TEXT("balik eti")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Item_FishMeat.SM_Item_FishMeat");
+		AuthoredScale = FVector(1.30f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -12.f);
+	}
+	else if (IdLower.Contains(TEXT("tallow")) || NameLower.Contains(TEXT("ic yagi")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Item_Tallow.SM_Item_Tallow");
+		AuthoredScale = FVector(1.35f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -16.f);
+	}
+	else if (IdLower.Contains(TEXT("boot")) || NameLower.Contains(TEXT("cizme")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot");
+		AuthoredScale = FVector(1.25f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -18.f);
+	}
+	else if (IdLower.Contains(TEXT("necklace")) || NameLower.Contains(TEXT("kolye")))
+	{
+		AuthoredMeshPath = TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace");
+		AuthoredScale = FVector(1.55f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -14.f);
+	}
+	else if (IdLower.Contains(TEXT("fish")) || NameLower.Contains(TEXT("uskumru")) || NameLower.Contains(TEXT("mercan")) || NameLower.Contains(TEXT("balik")))
+	{
+		AuthoredMeshPath = NameLower.Contains(TEXT("mercan"))
+			? TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper")
+			: TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel");
+		AuthoredScale = FVector(1.35f);
+		AuthoredRelLoc = FVector(0.f, 0.f, -6.f);
+	}
+
+	if (AuthoredMeshPath)
+	{
+		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, AuthoredMeshPath))
+		{
+			ItemMesh->SetStaticMesh(Mesh);
+			ItemMesh->EmptyOverrideMaterials();
+			ItemMesh->SetRelativeScale3D(AuthoredScale);
+			ItemMesh->SetRelativeLocation(AuthoredRelLoc);
+			return;
+		}
+	}
+
+	FLinearColor Tint(0.58f, 0.56f, 0.52f, 1.f);
+	FVector Scale(0.30f, 0.30f, 0.22f);
+	const TCHAR* MeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+
+	if (IdLower.Contains(TEXT("wood")) || IdLower.Contains(TEXT("log")))
+	{
+		MeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+		Tint = FLinearColor(0.42f, 0.24f, 0.11f, 1.f);
+		Scale = FVector(0.18f, 0.18f, 0.44f);
+	}
+	else if (IdLower.Contains(TEXT("metalsupport")) || IdLower.Contains(TEXT("metal")))
+	{
+		Tint = FLinearColor(0.32f, 0.36f, 0.40f, 1.f);
+		Scale = FVector(0.42f, 0.14f, 0.14f);
+	}
+	else if (IdLower.Contains(TEXT("ironore")) || IdLower.Contains(TEXT("iron")))
+	{
+		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+		Tint = FLinearColor(0.68f, 0.42f, 0.22f, 1.f);
+		Scale = FVector(0.28f, 0.24f, 0.22f);
+	}
+	else if (IdLower.Contains(TEXT("stone")) || IdLower.Contains(TEXT("rock")) || IdLower.Contains(TEXT("ore")))
+	{
+		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+		Tint = FLinearColor(0.45f, 0.48f, 0.50f, 1.f);
+		Scale = FVector(0.28f, 0.24f, 0.22f);
+	}
+	else if (IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")))
+	{
+		Tint = FLinearColor(0.85f, 0.70f, 0.22f, 1.f);
+		Scale = FVector(0.36f, 0.26f, 0.24f);
+	}
+	else if (IdLower.Contains(TEXT("diamond")))
+	{
+		Tint = FLinearColor(0.32f, 0.88f, 1.0f, 1.f);
+		Scale = FVector(0.20f, 0.20f, 0.20f);
+	}
+	else if (IdLower.Contains(TEXT("ruby")))
+	{
+		Tint = FLinearColor(0.88f, 0.16f, 0.22f, 1.f);
+		Scale = FVector(0.20f, 0.20f, 0.20f);
+	}
+	else if (bIsContraband || IdLower.Contains(TEXT("watch")) || IdLower.Contains(TEXT("gold")))
+	{
+		Tint = FLinearColor(0.92f, 0.74f, 0.18f, 1.f);
+		Scale = FVector(0.26f, 0.20f, 0.14f);
+	}
+
+	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+	{
+		ItemMesh->SetStaticMesh(Mesh);
+	}
+	ItemMesh->SetRelativeScale3D(Scale);
+	ItemMesh->SetRelativeLocation(FVector::ZeroVector);
+
+	if (UMaterialInterface* BaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	{
+		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, this);
+		if (MID)
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), Tint);
+			ItemMesh->SetMaterial(0, MID);
+		}
+	}
+}
+
+void AItemPickupActor::Interact_Implementation(AController* Interactor)
+{
+	if (!HasAuthority() || !Interactor)
+	{
+		return;
+	}
+
+	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn()))
+	{
+		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+		{
+			if (bIsContraband)
+			{
+				Stash->AddContrabandItem(ItemData);
+			}
+			else
+			{
+				Stash->AddLegalItem(ItemData);
+			}
+
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+			{
+				const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yerden alindi: %s x%d"), *Label, FMath::Max(1, ItemData.Quantity))));
+			}
+			Destroy();
+		}
+	}
+}
+
+FText AItemPickupActor::GetInteractPrompt_Implementation() const
+{
+	const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
+	return FText::FromString(FString::Printf(TEXT("[E] %s (x%d) Al"), *Label, FMath::Max(1, ItemData.Quantity)));
+}

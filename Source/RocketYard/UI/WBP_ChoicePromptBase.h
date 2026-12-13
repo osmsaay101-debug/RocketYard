@@ -6,6 +6,7 @@
 #include "WBP_ChoicePromptBase.generated.h"
 
 class UButton;
+class UImage;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
@@ -37,6 +38,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_ItemValue;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_ItemIcon;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_HandOverToGuard;

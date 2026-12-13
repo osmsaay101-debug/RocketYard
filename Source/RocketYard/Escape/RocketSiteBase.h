@@ -60,6 +60,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void ExecuteRocketLaunch();
 
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_TriggerLaunchFX();
+
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 };
