@@ -34,13 +34,14 @@ def build_item_preview_mat(asset_tools):
     tex_param.set_editor_property("parameter_name", unreal.Name("PreviewRT"))
     tex_param.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
 
-    # Soft HDR tonemap + invert SceneColorHDR alpha (1.0=background -> 0.0 opacity, 0.0=mesh -> 1.0 opacity)
+    # SCS_SceneColorSceneDepth writes RGB = lit HDR color, A = SceneDepth in cm!
+    # Our 3D tool sits at ~70..200cm from camera; empty background has depth > 5000cm (65504).
     hlsl = """
+float depth = RGBA.a;
+float op = step(0.1, depth) * (1.0 - smoothstep(420.0, 520.0, depth));
 float3 hdr = max(RGBA.rgb, 0.0);
-// Gentle filmic shoulder so studio key/rim highlights look rich & punchy
-float3 mapped = hdr / (hdr + 0.65);
-mapped = pow(saturate(mapped * 1.35), 1.05);
-float op = saturate(1.0 - RGBA.a);
+float3 mapped = hdr / (hdr + 0.50);
+mapped = pow(saturate(mapped * 1.45), 0.95);
 return float4(mapped, op);
 """
     cust = mel.create_material_expression(mat, unreal.MaterialExpressionCustom, -280, 0)

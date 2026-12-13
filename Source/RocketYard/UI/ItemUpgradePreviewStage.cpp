@@ -23,11 +23,13 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	PreviewMesh->SetupAttachment(ItemPivot);
 	PreviewMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	PreviewMesh->SetCastShadow(false);
+	PreviewMesh->SetBoundsScale(10.f);
 
 	SecondaryReelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SecondaryReelMesh"));
 	SecondaryReelMesh->SetupAttachment(PreviewMesh);
 	SecondaryReelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	SecondaryReelMesh->SetCastShadow(false);
+	SecondaryReelMesh->SetBoundsScale(10.f);
 	SecondaryReelMesh->SetVisibility(false);
 
 	SceneCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("SceneCapture"));
@@ -36,45 +38,49 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	SceneCapture->SetRelativeRotation(FRotator(-2.f, 0.f, 0.f));
 	SceneCapture->FOVAngle = 38.f;
 	SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-	SceneCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorHDR;
+	// SCS_SceneColorSceneDepth writes exact SceneDepth (cm) into Alpha so M_UI_ItemPreview3D cuts out background with 100% reliability!
+	SceneCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorSceneDepth;
 	SceneCapture->bCaptureEveryFrame = false;
 	SceneCapture->bCaptureOnMovement = false;
 	SceneCapture->bAlwaysPersistRenderingState = true;
 	SceneCapture->ShowFlags.SetAtmosphere(false);
 	SceneCapture->ShowFlags.SetFog(false);
 	SceneCapture->ShowFlags.SetSkyLighting(false);
-	SceneCapture->ShowFlags.SetPostProcessing(false);
 	SceneCapture->ShowFlags.SetMotionBlur(false);
 
-	// 3-Point Warm Forge Studio Lighting
+	// 3-Point Warm Forge Studio Lighting (non-inverse-squared so brightness is consistent & rich!)
 	KeyLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(RootScene);
-	KeyLight->SetRelativeLocation(FVector(-95.f, -85.f, 90.f));
-	KeyLight->SetLightColor(FLinearColor(1.0f, 0.90f, 0.76f));
-	KeyLight->SetIntensity(14000.f);
+	KeyLight->SetRelativeLocation(FVector(-110.f, -95.f, 95.f));
+	KeyLight->SetLightColor(FLinearColor(1.0f, 0.92f, 0.78f));
+	KeyLight->bUseInverseSquaredFalloff = false;
+	KeyLight->SetIntensity(8.5f);
 	KeyLight->SetAttenuationRadius(600.f);
 	KeyLight->SetCastShadows(false);
 
 	RimLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RimLight"));
 	RimLight->SetupAttachment(RootScene);
-	RimLight->SetRelativeLocation(FVector(95.f, 80.f, 75.f));
+	RimLight->SetRelativeLocation(FVector(105.f, 85.f, 80.f));
 	RimLight->SetLightColor(FLinearColor(1.0f, 0.62f, 0.22f));
-	RimLight->SetIntensity(18000.f);
+	RimLight->bUseInverseSquaredFalloff = false;
+	RimLight->SetIntensity(11.0f);
 	RimLight->SetAttenuationRadius(600.f);
 	RimLight->SetCastShadows(false);
 
 	FillLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FillLight"));
 	FillLight->SetupAttachment(RootScene);
-	FillLight->SetRelativeLocation(FVector(-80.f, 95.f, -35.f));
-	FillLight->SetLightColor(FLinearColor(0.55f, 0.74f, 0.96f));
-	FillLight->SetIntensity(6500.f);
+	FillLight->SetRelativeLocation(FVector(-90.f, 105.f, -35.f));
+	FillLight->SetLightColor(FLinearColor(0.62f, 0.78f, 0.98f));
+	FillLight->bUseInverseSquaredFalloff = false;
+	FillLight->SetIntensity(4.5f);
 	FillLight->SetAttenuationRadius(600.f);
 	FillLight->SetCastShadows(false);
 
 	UpgradeFlashLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("UpgradeFlashLight"));
 	UpgradeFlashLight->SetupAttachment(RootScene);
-	UpgradeFlashLight->SetRelativeLocation(FVector(-60.f, 0.f, 20.f));
-	UpgradeFlashLight->SetLightColor(FLinearColor(1.0f, 0.82f, 0.30f));
+	UpgradeFlashLight->SetRelativeLocation(FVector(-70.f, 0.f, 20.f));
+	UpgradeFlashLight->SetLightColor(FLinearColor(1.0f, 0.84f, 0.32f));
+	UpgradeFlashLight->bUseInverseSquaredFalloff = false;
 	UpgradeFlashLight->SetIntensity(0.f);
 	UpgradeFlashLight->SetAttenuationRadius(500.f);
 	UpgradeFlashLight->SetCastShadows(false);
@@ -224,7 +230,7 @@ void AItemUpgradePreviewStage::Tick(float DeltaSeconds)
 		UserYawDeg = FMath::Fmod(UserYawDeg + DeltaSeconds * 220.f * Pulse, 360.f);
 		if (UpgradeFlashLight)
 		{
-			UpgradeFlashLight->SetIntensity(45000.f * Pulse);
+			UpgradeFlashLight->SetIntensity(24.0f * Pulse);
 		}
 	}
 	else if (UpgradeFlashLight)

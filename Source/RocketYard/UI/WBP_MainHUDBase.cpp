@@ -3490,7 +3490,7 @@ void UWBP_MainHUDBase::EnsureUpgradePreviewStage()
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 		UpgradePreviewStage = World->SpawnActor<AItemUpgradePreviewStage>(
 			AItemUpgradePreviewStage::StaticClass(),
-			FVector(0.f, 0.f, -45000.f),
+			FVector(0.f, 0.f, -2500.f),
 			FRotator::ZeroRotator,
 			Params);
 	}
