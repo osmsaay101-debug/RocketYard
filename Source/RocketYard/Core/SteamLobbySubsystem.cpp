@@ -74,12 +74,26 @@ FString USteamLobbySubsystem::GetOnlineStatusLabel() const
 
 void USteamLobbySubsystem::CreateLobby(int32 MaxPlayers, bool bIsLAN)
 {
+	if (bIsCreatingSession)
+	{
+		return;
+	}
+
 	IOnlineSessionPtr SessionInterface = GetSessionInterface();
 	if (!SessionInterface.IsValid())
 	{
 		OnLobbyCreateComplete.Broadcast(false);
 		return;
 	}
+
+	// If we are already hosting a live Listen Server with an active session, never re-travel onto vport 7777!
+	if (GetWorld() && GetWorld()->GetNetMode() == NM_ListenServer && SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
+	{
+		OnLobbyCreateComplete.Broadcast(true);
+		return;
+	}
+
+	bIsCreatingSession = true;
 
 	// Safely tear down any stale session before creating a fresh one
 	if (SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
@@ -125,6 +139,7 @@ void USteamLobbySubsystem::CreateSessionInternal(int32 MaxPlayers, bool bIsLAN)
 	const ULocalPlayer* LocalPlayer = GetGameInstance() ? GetGameInstance()->GetFirstGamePlayer() : nullptr;
 	if (!LocalPlayer || !SessionInterface->CreateSession(*LocalPlayer->GetPreferredUniqueNetId(), NAME_GameSession, SessionSettings))
 	{
+		bIsCreatingSession = false;
 		SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionHandle);
 		OnLobbyCreateComplete.Broadcast(false);
 	}
@@ -224,6 +239,8 @@ void USteamLobbySubsystem::DestroyCurrentLobby()
 
 void USteamLobbySubsystem::OnCreateSessionComplete(FName SessionName, bool bWasSuccessful)
 {
+	bIsCreatingSession = false;
+
 	if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
 	{
 		SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionHandle);
@@ -231,7 +248,7 @@ void USteamLobbySubsystem::OnCreateSessionComplete(FName SessionName, bool bWasS
 
 	OnLobbyCreateComplete.Broadcast(bWasSuccessful);
 
-	if (bWasSuccessful && GetWorld())
+	if (bWasSuccessful && GetWorld() && GetWorld()->GetNetMode() != NM_ListenServer)
 	{
 		GetWorld()->ServerTravel(LobbyMapPath);
 	}

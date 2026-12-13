@@ -74,6 +74,7 @@ private:
 	TSharedPtr<FOnlineSessionSearch> SessionSearch;
 
 	// Pending chained actions when an old session must be destroyed first
+	bool bIsCreatingSession = false;
 	bool bPendingCreateAfterDestroy = false;
 	int32 PendingCreateMaxPlayers = 8;
 	bool bPendingCreateLAN = false;
