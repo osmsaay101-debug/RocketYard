@@ -32,7 +32,7 @@ def build_item_preview_mat(asset_tools):
 
     tex_param = mel.create_material_expression(mat, unreal.MaterialExpressionTextureSampleParameter2D, -560, 0)
     tex_param.set_editor_property("parameter_name", unreal.Name("PreviewRT"))
-    tex_param.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+    tex_param.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     default_tex = unreal.EditorAssetLibrary.load_asset("/Engine/EngineResources/DefaultTexture")
     if not default_tex:
         default_tex = unreal.EditorAssetLibrary.load_asset(f"{UE_IB}/T_UI_IB_SlotNormal")
