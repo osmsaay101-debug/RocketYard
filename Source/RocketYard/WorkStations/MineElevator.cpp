@@ -504,11 +504,12 @@ AMineElevator::AMineElevator()
 	CageWorkLamp->SetAttenuationRadius(480.f);
 	CageWorkLamp->SetCastShadows(false);
 
-	// 6) Interact Trigger Box covering ONLY the rear control panel (exact measured center Z=116cm)
+	// 6) Interact Trigger Box placed slightly BEHIND the 4 button fronts (buttons sit at X=-97.5 facing +X)
+	//    so direct crosshair traces hit the exact 3D button mesh first instead of getting swallowed by the box!
 	CageInteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("CageInteractBox"));
 	CageInteractBox->SetupAttachment(CageMesh);
-	CageInteractBox->SetBoxExtent(FVector(16.f, 26.f, 28.f));
-	CageInteractBox->SetRelativeLocation(FVector(-94.f, 0.f, 116.f));
+	CageInteractBox->SetBoxExtent(FVector(3.f, 24.f, 24.f));
+	CageInteractBox->SetRelativeLocation(FVector(-101.f, 0.f, 116.f));
 	CageInteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	CageInteractBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	CageInteractBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
@@ -651,23 +652,82 @@ void AMineElevator::Tick(float DeltaSeconds)
 	const float DesiredZ = TargetCageZ;
 	const float PrevZ = CurrentCageZ;
 
+	auto CarryRidersInCage = [this](float DeltaZ, float PrevCageLocalZ, float NewCageLocalZ)
+	{
+		if (!GetWorld() || FMath::IsNearlyZero(DeltaZ, 0.001f))
+		{
+			return;
+		}
+		const FVector ActorLoc = GetActorLocation();
+		const float PrevFloorWorldZ = ActorLoc.Z + PrevCageLocalZ + 24.5f;
+		const float NewFloorWorldZ  = ActorLoc.Z + NewCageLocalZ  + 24.5f;
+
+		for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+		{
+			ACharacter* Char = *It;
+			if (!Char || !Char->IsValidLowLevel())
+			{
+				continue;
+			}
+			const FVector CharLoc = Char->GetActorLocation();
+			const FVector LocalPos = GetActorTransform().InverseTransformPosition(CharLoc);
+			// Inside the 259x259cm elevator cage footprint?
+			if (FMath::Abs(LocalPos.X) <= 135.f && FMath::Abs(LocalPos.Y) <= 135.f)
+			{
+				const float CapsuleHalfH = Char->GetSimpleCollisionHalfHeight();
+				const float FeetWorldZ = CharLoc.Z - CapsuleHalfH;
+				// Standing on or just above/inside the cage floor (generous tolerance so fast motion never drops riders!)
+				if (FeetWorldZ >= PrevFloorWorldZ - 45.f && FeetWorldZ <= PrevFloorWorldZ + 260.f)
+				{
+					FVector NewCharLoc = CharLoc + FVector(0.f, 0.f, DeltaZ);
+					// When moving upward, guarantee feet never slip below the solid cage floor
+					if (DeltaZ > 0.f && (NewCharLoc.Z - CapsuleHalfH) < NewFloorWorldZ + 2.f)
+					{
+						NewCharLoc.Z = NewFloorWorldZ + CapsuleHalfH + 2.f;
+					}
+					Char->SetActorLocation(NewCharLoc, false, nullptr, ETeleportType::None);
+				}
+			}
+		}
+	};
+
 	if (!FMath::IsNearlyEqual(CurrentCageZ, DesiredZ, 0.5f))
 	{
 		CurrentCageZ = FMath::FInterpConstantTo(CurrentCageZ, DesiredZ, DeltaSeconds, TravelSpeedCmPerSec);
+		const float StepDeltaZ = CurrentCageZ - PrevZ;
+		if (StepDeltaZ > 0.f)
+		{
+			// Lift riders BEFORE moving the cage floor upward so the floor never clips through their feet!
+			CarryRidersInCage(StepDeltaZ, PrevZ, CurrentCageZ);
+		}
 		if (CageMesh)
 		{
 			CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
 		}
-		UpdateCableAndPulleyVisuals(CurrentCageZ - PrevZ);
+		if (StepDeltaZ < 0.f)
+		{
+			// Lower riders smoothly with the cage floor when descending
+			CarryRidersInCage(StepDeltaZ, PrevZ, CurrentCageZ);
+		}
+		UpdateCableAndPulleyVisuals(StepDeltaZ);
 		bWasMovingLastTick = true;
 	}
 	else if (bWasMovingLastTick)
 	{
 		bWasMovingLastTick = false;
+		const float FinalDeltaZ = DesiredZ - CurrentCageZ;
 		CurrentCageZ = DesiredZ;
+		if (FinalDeltaZ > 0.f)
+		{
+			CarryRidersInCage(FinalDeltaZ, PrevZ, CurrentCageZ);
+		}
 		if (CageMesh)
 		{
 			CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
+		}
+		if (FinalDeltaZ < 0.f)
+		{
+			CarryRidersInCage(FinalDeltaZ, PrevZ, CurrentCageZ);
 		}
 		UpdateCableAndPulleyVisuals(0.f);
 		if (HasAuthority())
@@ -820,10 +880,11 @@ int32 AMineElevator::ResolveAimedButton(AController* Interactor) const
 	Interactor->GetPlayerViewPoint(ViewLoc, ViewRot);
 	const FVector ViewDir = ViewRot.Vector();
 
-	// 1) Direct line trace against the 4 button meshes
+	// 1) Direct line trace against the 4 button meshes (ignore CageInteractBox so buttons are hit directly)
 	FHitResult Hit;
 	FCollisionQueryParams Params;
 	if (APawn* P = Interactor->GetPawn()) { Params.AddIgnoredActor(P); }
+	if (CageInteractBox) { Params.AddIgnoredComponent(CageInteractBox.Get()); }
 	if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewDir * 350.f, ECC_Visibility, Params))
 	{
 		for (int32 i = 0; i < 4; ++i)
@@ -833,25 +894,9 @@ int32 AMineElevator::ResolveAimedButton(AController* Interactor) const
 				return i;
 			}
 		}
-		// 2) Closest button to the exact impact point on the panel (very forgiving & intuitive!)
-		int32 BestIdx = 0;
-		float BestDistSq = FLT_MAX;
-		for (int32 i = 0; i < 4; ++i)
-		{
-			if (Btns[i])
-			{
-				const float DSq = FVector::DistSquared(Hit.ImpactPoint, Btns[i]->GetComponentLocation());
-				if (DSq < BestDistSq)
-				{
-					BestDistSq = DSq;
-					BestIdx = i;
-				}
-			}
-		}
-		return BestIdx;
 	}
 
-	// 3) Closest button to the player's view ray
+	// 2) Closest button to the player's exact view ray (works cleanly from any angle inside the cage!)
 	int32 BestIdx = 0;
 	float BestRayDistSq = FLT_MAX;
 	for (int32 i = 0; i < 4; ++i)
@@ -902,14 +947,20 @@ bool AMineElevator::IsAimingAtFloorHatch(AController* Interactor) const
 	if (APawn* P = Interactor->GetPawn()) { Params.AddIgnoredActor(P); }
 	if (GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewDir * 350.f, ECC_Visibility, Params))
 	{
-		if (Hit.GetComponent() == FloorHatchMesh.Get())
+		UPrimitiveComponent* HitComp = Hit.GetComponent();
+		// Never hijack elevator button presses as floor hatch toggles!
+		if (HitComp == Btn_Up1.Get() || HitComp == Btn_Down1.Get() || HitComp == Btn_UpTop.Get() || HitComp == Btn_DownBot.Get() || HitComp == CageInteractBox.Get())
+		{
+			return false;
+		}
+		if (HitComp == FloorHatchMesh.Get())
 		{
 			return true;
 		}
 	}
 
-	// Forgiving downward-gaze fallback when looking down inside cage with hatch open
-	return (ViewDir.Z < -0.45f && FVector::Dist2D(ViewLoc, GetActorLocation()) < 140.f);
+	// Only treat as hatch fallback when looking sharply straight down at the floor (> 53 deg down)
+	return (ViewDir.Z < -0.80f && FVector::Dist2D(ViewLoc, GetActorLocation()) < 140.f);
 }
 
 FText AMineElevator::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const
@@ -1020,6 +1071,12 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 
 	if (NextIdx != CurIdx)
 	{
+		// Auto-close floor hatch before moving so riders can never fall through the floor opening!
+		if (bIsHatchOpen)
+		{
+			bIsHatchOpen = false;
+			OnRep_HatchState();
+		}
 		TargetCageZ = Stops[NextIdx];
 		TargetFloor = NextIdx;
 		Multicast_PlayWinchSFX(false);
