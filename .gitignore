@@ -1,5 +1,9 @@
-# Unreal Engine otomatik oluşan klasörler (ASLA GitHub'a atılmaz)
-Binaries/
+# Unreal Engine otomatik oluşan klasörler (sadece Co-op DLL + modules ekip senkronu icin acik)
+Binaries/*
+!Binaries/Win64/
+Binaries/Win64/*
+!Binaries/Win64/UnrealEditor-RocketYard.dll
+!Binaries/Win64/UnrealEditor.modules
 DerivedDataCache/
 Intermediate/
 Saved/
