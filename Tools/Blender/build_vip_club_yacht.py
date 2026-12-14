@@ -501,11 +501,9 @@ def build_interior():
     # plus a brass truss arm bridging forward to the pole top at (0, -2.55, 5.95)!
     mb.box((0.0, -1.75, 5.95), (0.14, 1.80, 0.10), "brass")  # Brass canopy extension beam to pole
     mb.ring_tube((0.0, -2.55, 5.95), 0.24, 0.035, "brass", major_seg=20, minor_seg=8)
-    # Faceted Mirror Disco Ball right under the canopy front rim
+    # Faceted Mirror Disco Ball mount stem (actual spinning glowing disco ball is exported separately as SM_Boat_StripClub_DiscoBall!)
     db_x, db_y, db_z = 0.0, -1.15, 5.32
     mb.cylinder((db_x, db_y, db_z + 0.45), 0.025, 0.35, "brass", segments=10)
-    mb.sphere((db_x, db_y, db_z), 0.38, "chrome", u_seg=18, v_seg=12, smooth=False)  # Flat-shaded facets!
-    mb.ring_tube((db_x, db_y, db_z), 0.385, 0.016, "neon_pink", major_seg=24, minor_seg=6)
 
     # 4 Angled Club Spotlight Housings under canopy rim
     spot_specs = [
@@ -699,8 +697,52 @@ def build_gangplank():
     print(f"[EXPORT] Gangplank ({len(gp_obj.data.vertices)} verts) -> {gp_fbx}")
 
 
+def build_disco_ball():
+    """Export standalone centered faceted glowing disco ball for spinning ADiscoBallActor."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats = create_club_materials()
+    mb = MeshBuilder("SM_Boat_StripClub_DiscoBall", mats)
+
+    # Core faceted mirror sphere (radius 0.40m = 40cm)
+    mb.sphere((0.0, 0.0, 0.0), 0.40, "chrome", u_seg=20, v_seg=12, smooth=False)
+    # Brass top collar + equator ring
+    mb.cylinder((0.0, 0.0, 0.40), 0.09, 0.06, "brass", segments=14)
+    mb.ring_tube((0.0, 0.0, 0.0), 0.405, 0.014, "neon_pink", major_seg=24, minor_seg=6)
+    # Glowing colored mirror-tile accents studded around 3 latitude rings so spin is super vivid!
+    glow_keys = ["neon_pink", "neon_gold", "neon_purple"]
+    for row_i, lat_deg in enumerate([-36.0, 0.0, 36.0]):
+        lat = math.radians(lat_deg)
+        r_ring = 0.402 * math.cos(lat)
+        z_ring = 0.402 * math.sin(lat)
+        count = 12 if row_i == 1 else 9
+        for k in range(count):
+            ang = 2.0 * math.pi * k / count + row_i * 0.35
+            tx = r_ring * math.cos(ang)
+            ty = r_ring * math.sin(ang)
+            mb.box((tx, ty, z_ring), (0.042, 0.068, 0.068), glow_keys[(k + row_i) % 3],
+                   rot_euler=(0.0, -lat, ang))
+
+    db_obj = mb.finish(rot_z_deg=0.0)
+    db_fbx = os.path.join(OUT_DIR, "SM_Boat_StripClub_DiscoBall.fbx")
+    bpy.ops.object.select_all(action='DESELECT')
+    db_obj.select_set(True)
+    bpy.context.view_layer.objects.active = db_obj
+    bpy.ops.export_scene.fbx(
+        filepath=db_fbx,
+        use_selection=True,
+        global_scale=1.0,
+        apply_unit_scale=True,
+        apply_scale_options='FBX_SCALE_ALL',
+        axis_forward='-Z',
+        axis_up='Y',
+        mesh_smooth_type='FACE',
+    )
+    print(f"[EXPORT] DiscoBall ({len(db_obj.data.vertices)} verts) -> {db_fbx}")
+
+
 if __name__ == "__main__":
     build_clean_hull()
     build_interior()
     build_gangplank()
+    build_disco_ball()
     print("[DONE] VIP Club Yacht build complete!")
