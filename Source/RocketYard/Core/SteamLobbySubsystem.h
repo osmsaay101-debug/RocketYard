@@ -68,13 +68,15 @@ private:
 	void OnJoinSessionComplete(FName SessionName, EOnJoinSessionCompleteResult::Type Result);
 	void OnDestroySessionComplete(FName SessionName, bool bWasSuccessful);
 	void OnSessionUserInviteAccepted(const bool bWasSuccessful, const int32 ControllerId, FUniqueNetIdPtr UserId, const FOnlineSessionSearchResult& InviteResult);
+	void OnPostLoadMapWithWorld(UWorld* LoadedWorld);
 
 	IOnlineSessionPtr GetSessionInterface() const;
 
 	TSharedPtr<FOnlineSessionSearch> SessionSearch;
 
-	// Pending chained actions when an old session must be destroyed first
+	// Pending chained actions when an old session must be destroyed first or after traveling to Listen Server
 	bool bIsCreatingSession = false;
+	bool bPendingHostAfterMapLoad = false;
 	bool bPendingCreateAfterDestroy = false;
 	int32 PendingCreateMaxPlayers = 8;
 	bool bPendingCreateLAN = false;
@@ -87,4 +89,5 @@ private:
 	FDelegateHandle JoinSessionHandle;
 	FDelegateHandle DestroySessionHandle;
 	FDelegateHandle InviteAcceptedHandle;
+	FDelegateHandle PostLoadMapHandle;
 };
