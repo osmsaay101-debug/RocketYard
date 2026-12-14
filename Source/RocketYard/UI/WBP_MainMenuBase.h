@@ -68,6 +68,9 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_VoiceModeStatus;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_PlayersHdr;
+
 	UFUNCTION()
 	void HandleHostClicked();
 
@@ -100,6 +103,7 @@ protected:
 
 private:
 	void BuildDefaultLayout();
+	void RefreshLobbyStateUI(bool bOverwriteStatusText = false);
 	void RefreshVoiceModeLabel();
 	USteamLobbySubsystem* GetLobbySubsystem() const;
 	bool IsLANChecked() const;
