@@ -179,8 +179,8 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		S->SetPadding(FMargin(6.f, 4.f, 4.f, 4.f));
 	}
 
-	UTextBlock* PlayersHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PlayersHdr"), TEXT("ODADAKI MAHKUMLAR"), 13, LobbyCol_MustardGold);
-	FRocketYardUIBuilder::AddToVBox(RightCol, PlayersHdr, 4.f);
+	Txt_PlayersHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PlayersHdr"), TEXT("ODADAKI MAHKUMLAR (0 / 8)"), 13, LobbyCol_MustardGold);
+	FRocketYardUIBuilder::AddToVBox(RightCol, Txt_PlayersHdr, 4.f);
 
 	UBorder* PlayersCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PlayersCard"));
 	PlayersCard->SetBrushColor(FLinearColor(0.08f, 0.10f, 0.13f, 0.90f));
@@ -287,6 +287,7 @@ void UWBP_MainMenuBase::NativeConstruct()
 		}
 	}
 
+	RefreshLobbyStateUI(true);
 	RefreshLobbyPlayerList();
 	RefreshVoiceModeLabel();
 }
@@ -316,17 +317,11 @@ void UWBP_MainMenuBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTim
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	PlayerListRefreshTimer += InDeltaTime;
-	if (PlayerListRefreshTimer >= 1.0f)
+	if (PlayerListRefreshTimer >= 0.75f)
 	{
 		PlayerListRefreshTimer = 0.f;
+		RefreshLobbyStateUI(false);
 		RefreshLobbyPlayerList();
-		if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
-		{
-			if (Txt_OnlineModeBadge)
-			{
-				Txt_OnlineModeBadge->SetText(FText::FromString(LobbySub->GetOnlineStatusLabel()));
-			}
-		}
 	}
 }
 
@@ -340,6 +335,73 @@ FReply UWBP_MainMenuBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKe
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
+void UWBP_MainMenuBase::RefreshLobbyStateUI(bool bOverwriteStatusText)
+{
+	UWorld* World = GetWorld();
+	const ENetMode NetMode = World ? World->GetNetMode() : NM_Standalone;
+	USteamLobbySubsystem* LobbySub = GetLobbySubsystem();
+
+	const bool bSteamActive = LobbySub && LobbySub->IsSteamSubsystemActive();
+	const bool bHasSession = LobbySub && LobbySub->IsInActiveLobby();
+	const bool bIsHost = (NetMode == NM_ListenServer) || (bHasSession && NetMode != NM_Client);
+	const bool bIsClient = (NetMode == NM_Client);
+
+	const FString NetTag = bSteamActive ? TEXT("STEAM (AppID 480)") : TEXT("YEREL LAN");
+
+	if (Txt_OnlineModeBadge)
+	{
+		if (bIsHost)
+		{
+			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("● ODA ACIK (HOST)  •  %s"), *NetTag)));
+			Txt_OnlineModeBadge->SetColorAndOpacity(FSlateColor(LobbyCol_CashGreen));
+		}
+		else if (bIsClient)
+		{
+			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("● ODAYA BAGLI (OYUNCU)  •  %s"), *NetTag)));
+			Txt_OnlineModeBadge->SetColorAndOpacity(FSlateColor(LobbyCol_RocketTeal));
+		}
+		else
+		{
+			Txt_OnlineModeBadge->SetText(FText::FromString(FString::Printf(TEXT("○ ODA KAPALI  •  %s"), *NetTag)));
+			Txt_OnlineModeBadge->SetColorAndOpacity(FSlateColor(LobbyCol_MustardGold));
+		}
+	}
+
+	// Enable/disable buttons dynamically so player always sees exact allowed actions
+	if (Btn_HostLobby)     Btn_HostLobby->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_JoinLobby)     Btn_JoinLobby->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_JoinByIP)      Btn_JoinByIP->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_InviteFriends) Btn_InviteFriends->SetIsEnabled(bIsHost && bHasSession);
+	if (Btn_LeaveLobby)    Btn_LeaveLobby->SetIsEnabled(bIsHost || bIsClient || bHasSession);
+
+	if (bOverwriteStatusText && Txt_LobbyStatus)
+	{
+		if (bIsHost)
+		{
+			if (bHasSession)
+			{
+				Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODA KURULDU VE ACIK!  'Arkadas Davet Et' ile Steam'den arkadaslarini cagirabilirsin.")));
+				Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(LobbyCol_CashGreen));
+			}
+			else
+			{
+				Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODA KURULUYOR...  Steam lobisi hazirlaniyor (1-2 saniye).")));
+				Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(LobbyCol_MustardGold));
+			}
+		}
+		else if (bIsClient)
+		{
+			Txt_LobbyStatus->SetText(FText::FromString(TEXT("ODAYA BAGLANDIN!  Sunucudasin, [ESC] ile oyuna donebilirsin.")));
+			Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(LobbyCol_RocketTeal));
+		}
+		else
+		{
+			Txt_LobbyStatus->SetText(FText::FromString(TEXT("Oda su an KAPALI. 'Oda Kur' ile yeni oda ac veya 'Odaya Katil' ile baglan.")));
+			Txt_LobbyStatus->SetColorAndOpacity(FSlateColor(LobbyCol_WarmCream));
+		}
+	}
+}
+
 void UWBP_MainMenuBase::RefreshLobbyPlayerList()
 {
 	if (!Txt_PlayerList)
@@ -348,20 +410,34 @@ void UWBP_MainMenuBase::RefreshLobbyPlayerList()
 	}
 
 	UWorld* World = GetWorld();
+	const ENetMode NetMode = World ? World->GetNetMode() : NM_Standalone;
 	AGameStateBase* GameState = World ? World->GetGameState() : nullptr;
-	if (!GameState)
+
+	if (!GameState || (NetMode == NM_Standalone && !(GetLobbySubsystem() && GetLobbySubsystem()->IsInActiveLobby())))
 	{
-		Txt_PlayerList->SetText(FText::FromString(TEXT("Bagli oyuncu yok")));
+		if (Txt_PlayersHdr)
+		{
+			Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKI MAHKUMLAR  (ODA KAPALI)"))));
+		}
+		Txt_PlayerList->SetText(FText::FromString(TEXT("• Oda acik degil — 'Oda Kur' veya 'Odaya Katil' secin.")));
 		return;
 	}
 
 	TArray<FString> Names;
-	for (APlayerState* PS : GameState->PlayerArray)
+	const int32 PlayerCount = GameState->PlayerArray.Num();
+	for (int32 i = 0; i < PlayerCount; ++i)
 	{
-		if (PS)
+		if (APlayerState* PS = GameState->PlayerArray[i])
 		{
-			Names.Add(FString::Printf(TEXT("• %s"), *PS->GetPlayerName()));
+			const bool bRowIsHost = (i == 0);
+			const TCHAR* RoleTag = bRowIsHost ? TEXT("[HOST]") : TEXT("[OYUNCU]");
+			Names.Add(FString::Printf(TEXT("• %s   %s"), *PS->GetPlayerName(), RoleTag));
 		}
+	}
+
+	if (Txt_PlayersHdr)
+	{
+		Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKI MAHKUMLAR  (%d / %d)"), PlayerCount, DefaultMaxPlayers)));
 	}
 
 	const FString Combined = Names.Num() > 0 ? FString::Join(Names, TEXT("\n")) : TEXT("Henuz oyuncu yok");
@@ -428,8 +504,10 @@ void UWBP_MainMenuBase::HandleLeaveClicked()
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
 		LobbySub->DestroyCurrentLobby();
-		SetStatusText(FText::FromString(TEXT("Lobi kapatildi.")));
+		SetStatusText(FText::FromString(TEXT("Oda kapatildi / lobiden ayrildin.")));
 	}
+	RefreshLobbyStateUI(false);
+	RefreshLobbyPlayerList();
 }
 
 void UWBP_MainMenuBase::HandleToggleVoiceModeClicked()
@@ -456,13 +534,18 @@ void UWBP_MainMenuBase::HandleCloseLobbyClicked()
 
 void UWBP_MainMenuBase::HandleLobbyCreateComplete(bool bSuccess)
 {
-	SetStatusText(bSuccess
-		? FText::FromString(TEXT("Oda kuruldu! Artik 'Arkadas Davet Et' ile Steam'den davet gonderebilirsin."))
-		: FText::FromString(TEXT("Oda kurulamadi (Steam acik degilse LAN Modunu isaretle).")));
+	RefreshLobbyStateUI(true);
+	RefreshLobbyPlayerList();
+	if (!bSuccess)
+	{
+		SetStatusText(FText::FromString(TEXT("Oda kurulamadi (Steam acik degilse LAN Modunu isaretle).")));
+	}
 }
 
 void UWBP_MainMenuBase::HandleLobbyJoinComplete(bool bSuccess)
 {
+	RefreshLobbyStateUI(false);
+	RefreshLobbyPlayerList();
 	SetStatusText(bSuccess
 		? FText::FromString(TEXT("Odaya baglanildi!"))
 		: FText::FromString(TEXT("Uygun acik oda bulunamadi.")));

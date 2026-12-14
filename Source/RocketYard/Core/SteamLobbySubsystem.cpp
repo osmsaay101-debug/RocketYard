@@ -7,6 +7,8 @@
 #include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
+#include "UObject/UObjectGlobals.h"
 
 void USteamLobbySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 {
@@ -17,10 +19,14 @@ void USteamLobbySubsystem::Initialize(FSubsystemCollectionBase& Collection)
 		InviteAcceptedHandle = SessionInterface->AddOnSessionUserInviteAcceptedDelegate_Handle(
 			FOnSessionUserInviteAcceptedDelegate::CreateUObject(this, &USteamLobbySubsystem::OnSessionUserInviteAccepted));
 	}
+
+	PostLoadMapHandle = FCoreUObjectDelegates::PostLoadMapWithWorld.AddUObject(
+		this, &USteamLobbySubsystem::OnPostLoadMapWithWorld);
 }
 
 void USteamLobbySubsystem::Deinitialize()
 {
+	FCoreUObjectDelegates::PostLoadMapWithWorld.Remove(PostLoadMapHandle);
 	if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
 	{
 		SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionHandle);
@@ -76,7 +82,7 @@ FString USteamLobbySubsystem::GetOnlineStatusLabel() const
 
 void USteamLobbySubsystem::CreateLobby(int32 MaxPlayers, bool bIsLAN)
 {
-	if (bIsCreatingSession)
+	if (bIsCreatingSession || bPendingHostAfterMapLoad)
 	{
 		return;
 	}
@@ -88,16 +94,39 @@ void USteamLobbySubsystem::CreateLobby(int32 MaxPlayers, bool bIsLAN)
 		return;
 	}
 
+	UWorld* World = GetWorld();
 	// If we are already hosting a live Listen Server with an active session, never re-travel onto vport 7777!
-	if (GetWorld() && GetWorld()->GetNetMode() == NM_ListenServer && SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
+	if (World && World->GetNetMode() == NM_ListenServer && SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
 	{
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Oda zaten acik! Arkadaslarini davet edebilirsin.")));
 		OnLobbyCreateComplete.Broadcast(true);
+		return;
+	}
+
+	// If we are on Map_MainMenu (NM_Standalone), FIRST open Map_Island_Main?listen,
+	// THEN create the Steam Lobby in OnPostLoadMapWithWorld AFTER CleanupWorld(Map_MainMenu) finishes!
+	// This prevents CleanupWorld(bSessionEnded=true) from wiping GameSession during map transition!
+	if (World && World->GetNetMode() != NM_ListenServer)
+	{
+		bPendingHostAfterMapLoad = true;
+		PendingCreateMaxPlayers = MaxPlayers;
+		bPendingCreateLAN = bIsLAN;
+		OnLobbyStatusMessage.Broadcast(FText::FromString(TEXT("Ada sunucusu aciliyor...")));
+
+		// Strip ?listen suffix for OpenLevel's MapName parameter and pass "listen" in Options
+		FString MapOnly = LobbyMapPath;
+		int32 QIdx = INDEX_NONE;
+		if (MapOnly.FindChar(TEXT('?'), QIdx))
+		{
+			MapOnly = MapOnly.Left(QIdx);
+		}
+		UGameplayStatics::OpenLevel(World, FName(*MapOnly), true, TEXT("listen"));
 		return;
 	}
 
 	bIsCreatingSession = true;
 
-	// Safely tear down any stale session before creating a fresh one
+	// Safely tear down any stale session before creating a fresh one on the active Listen Server
 	if (SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
 	{
 		bPendingCreateAfterDestroy = true;
@@ -108,6 +137,33 @@ void USteamLobbySubsystem::CreateLobby(int32 MaxPlayers, bool bIsLAN)
 	}
 
 	CreateSessionInternal(MaxPlayers, bIsLAN);
+}
+
+void USteamLobbySubsystem::OnPostLoadMapWithWorld(UWorld* LoadedWorld)
+{
+	if (!bPendingHostAfterMapLoad || !LoadedWorld)
+	{
+		return;
+	}
+
+	if (LoadedWorld->GetNetMode() != NM_ListenServer)
+	{
+		bPendingHostAfterMapLoad = false;
+		return;
+	}
+
+	bPendingHostAfterMapLoad = false;
+	bIsCreatingSession = true;
+
+	IOnlineSessionPtr SessionInterface = GetSessionInterface();
+	if (SessionInterface.IsValid() && SessionInterface->GetNamedSession(NAME_GameSession) != nullptr)
+	{
+		bPendingCreateAfterDestroy = true;
+		DestroyCurrentLobby();
+		return;
+	}
+
+	CreateSessionInternal(PendingCreateMaxPlayers, bPendingCreateLAN);
 }
 
 void USteamLobbySubsystem::CreateSessionInternal(int32 MaxPlayers, bool bIsLAN)
@@ -246,14 +302,13 @@ void USteamLobbySubsystem::OnCreateSessionComplete(FName SessionName, bool bWasS
 	if (IOnlineSessionPtr SessionInterface = GetSessionInterface())
 	{
 		SessionInterface->ClearOnCreateSessionCompleteDelegate_Handle(CreateSessionHandle);
+		if (bWasSuccessful)
+		{
+			SessionInterface->StartSession(SessionName);
+		}
 	}
 
 	OnLobbyCreateComplete.Broadcast(bWasSuccessful);
-
-	if (bWasSuccessful && GetWorld() && GetWorld()->GetNetMode() != NM_ListenServer)
-	{
-		GetWorld()->ServerTravel(LobbyMapPath);
-	}
 }
 
 void USteamLobbySubsystem::OnFindSessionsComplete(bool bWasSuccessful)

@@ -55,17 +55,21 @@ echo [OK] Proje : %UPROJECT%
 echo [OK] Motor : %UE_EXE%
 echo.
 
-:: 4. C++ guncel mi kontrol et (git pull sonrasi eski DLL ile baglanip 3sn sonra dusmeyi engeller)
+:: 4. C++ guncel mi kontrol et (eski DLL ile baglanip BitReader crash yemeyi %100 engeller)
 for %%I in ("%UE_EXE%\..\..\..\..") do set "UE_ROOT=%%~fI"
 set "BUILD_BAT=%UE_ROOT%\Engine\Build\BatchFiles\Build.bat"
 if exist "%BUILD_BAT%" (
     echo [BUILD] C++ kodlari kontrol ediliyor / derleniyor - guncelse 2 saniye surer...
-    call "%BUILD_BAT%" RocketYardEditor Win64 Development "%UPROJECT%" -WaitMutex -FromMsBuild >nul 2>&1
+    call "%BUILD_BAT%" RocketYardEditor Win64 Development "%UPROJECT%" -WaitMutex -FromMsBuild
     if errorlevel 1 (
-        echo [UYARI] Otomatik derleme atlandi veya editorde acik. Mevcut DLL ile devam ediliyor...
-    ) else (
-        echo [OK] C++ guncel!
+        echo.
+        echo [HATA] C++ derlemesi BASARISIZ oldu!
+        echo        - UE5 Editor aciksa kapatip tekrar deneyin.
+        echo        - Farkli C++ DLL surumu ile baglanirsaniz oyun CRASH yer!
+        pause
+        exit /b 1
     )
+    echo [OK] C++ guncel!
 )
 echo.
 echo [INFO] Oyun Steam Lobi (Map_MainMenu) ekraninda Standalone olarak baslatiliyor...
