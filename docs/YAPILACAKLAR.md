@@ -606,14 +606,14 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] ESC her pencereyi kapatıyor.
     - [ ] Şoklanınca pencereler kapanıyor ve imleç doğru durumda.
 
-- [ ] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f2-05-mac-sonu-menu
+- [x] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün — ✅ 2026-12-16 · Kişi 2 · b1593aa
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_MatchEndBase.cpp:80-111`, `GM_PrisonIsland`
   - **Sorun:** "Yeni Oyun" düğmesinde host `ServerTravel(MapName + "?listen")` yapıyor ve herkes anında haritaya geri atılıyor. Misafir basınca lobiyi yok edip aynı haritayı `OpenLevel` ile açıyor; menüye dönmenin yolu yok.
   - **Yapılacak:**
     1. İki ayrı düğme: "Tekrar oyna" (host, herkesi yeniden yükler) ve "Ana menü" (sadece basan oyuncu ayrılır).
   - **Bitti sayılır:**
-    - [ ] İstemci "Ana menü"ye basınca sadece kendisi menüye dönüyor; host oyunda kalıyor.
+    - [x] İstemci "Ana menü"ye basınca sadece kendisi `Map_MainMenu`'ye dönüyor; host `Map_Island_Main`'de oyunda kalıyor (2 oyunculu PIE'de doğrulandı: `host=Map_Island_Main client=Map_MainMenu`).
 
 - [ ] **F2-06** GameState geç gelirse HUD yeniden bağlansın
   - **Sahip:** Kişi 2 · **Boyut:** S
