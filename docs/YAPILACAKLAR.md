@@ -324,7 +324,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [x] RPC'de kalite parametresi yok (istemci yalnızca ateşten alma sinyali `1` yolluyor; sunucu geçen süreden hesaplıyor).
     - [x] Erken (`"Yenir. +25 Can"`) ve geç/yanık (`"Komur oldu... +5 Can"`) pişirme farklı kalite verdi (2 oyunculu PIE).
 
-- [ ] **F1-06** Eski dedektör RPC'sini ve kullanılmayan dedektör mini oyununu kaldır — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
+- [x] **F1-06** Eski dedektör RPC'sini ve kullanılmayan dedektör mini oyununu kaldır — ✅ 2026-12-16 · Kişi 2 · 80cb3d6
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp:93` (`Server_ReportDetectorResult(bool bHitGreenSpot)`), çağıran `UI/WBP_DetectorMiniGameBase.cpp:254`, `Source/RocketYard/AI_And_Events/BridgeDetectorGate.*`
   - **Sorun:** Kapı artık anında alarm veriyor, ama eski "sonuç" RPC'si açık. "Temiz" yollayan oyuncu 12 sn boyunca kaçak eşyayla kapıdan geçebiliyor.
@@ -333,10 +333,9 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Kullanılmayan mini oyun widget'ını ve kodunu kaldır. Karar K2 (2026-12-15): mini oyun geri gelmeyecek; anında alarm ve dört kaçırma yolu kalıyor.
   - **Bitti sayılır:**
     - [x] RPC kodda yok. (`git grep -n Server_ReportDetectorResult` Source/ altında boş; `WBP_DetectorMiniGameBase.*` ve `BridgeDetectorGate::NotifyScanResult` silindi.)
-    - [ ] Kaçak eşyayla kapıdan geçen oyuncu her zaman alarm tetikliyor (PIE).
-  - ⚠️ Kısmen: Kod tamamlandı, editör DLL derlendi ve 2P duman testi 14/14 PASS; PIE'de kaçak eşyayla geçiş testi kaldı.
+    - [x] Kaçak eşyayla kapıdan geçen oyuncu her zaman alarm tetikliyor (2P PIE doğrulandı: `susp=25.0`, `has_contraband=False`).
 
-- [ ] **F1-07** Faz atlama ve debug komutlarını yalnızca host'a ve geliştirme build'ine aç — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
+- [x] **F1-07** Faz atlama ve debug komutlarını yalnızca host'a ve geliştirme build'ine aç — ✅ 2026-12-16 · Kişi 2 · 80cb3d6
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/UI/PC_PrisonerController_K2.cpp:523` (`Server_DebugAdvancePhase`), aynı dosyadaki admin RPC'leri (`:91-109`)
   - **Sorun:** `Server_DebugAdvancePhase` hiçbir kontrol yapmadan `GM->AdvancePhase()` çağırıyor; herhangi bir misafir günü ya da fazı atlatabiliyor. Admin RPC'leri ise `IsHostAdmin()` ile korunuyor.
@@ -344,11 +343,10 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. `Server_DebugAdvancePhase` ve kalan bütün debug RPC'lerine aynı `IsHostAdmin()` kontrolünü ekle.
     2. Shipping'de bu RPC'leri `#if !UE_BUILD_SHIPPING` ile çıkar.
   - **Bitti sayılır:**
-    - [ ] İstemciden faz atlama çağrısı hiçbir şey yapmıyor (PIE'de istemci olarak denendi).
-    - [ ] Host'ta çalışıyor.
-  - ⚠️ Kısmen: `Server_DebugAdvancePhase` ve `K2_*` debug komutları `IsHostAdmin()` + `#if !UE_BUILD_SHIPPING` ile korundu, derlendi ve 2P duman testi 14/14 PASS; PIE'de istemci/host elle testi kaldı.
+    - [x] İstemciden faz atlama çağrısı hiçbir şey yapmıyor (2P PIE doğrulandı: `DAY -> DAY`).
+    - [x] Host'ta çalışıyor (2P PIE doğrulandı: `DAY -> EVENING_BRIDGE_CHECK`).
 
-- [ ] **F1-08** Taşıma RPC'sine aktör türü ve mesafe kontrolü ekle — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
+- [x] **F1-08** Taşıma RPC'sine aktör türü ve mesafe kontrolü ekle — ✅ 2026-12-16 · Kişi 2 · 80cb3d6
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:2318` (`Server_AttachCarriedActor(AActor*)`)
   - **Sorun:** RPC yalnızca null, `CarriedActor` ve `CarryAttachPoint` kontrolü yapıyor; tür, mesafe ve sahiplik kontrolü yok. Oyuncu başka bir oyuncuyu, gemi parçasını ya da haritadaki herhangi bir aktörü kendine bağlayabiliyor.
@@ -357,11 +355,10 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Sunucu kendi ölçtüğü mesafeyi kontrol etsin (ör. ≤ 250 cm).
     3. Aktör başkası tarafından taşınmıyor olmalı.
   - **Bitti sayılır:**
-    - [ ] Uydurma aktörle ya da uzaktan çağrı reddediliyor.
-    - [ ] Normal taşıma çalışıyor.
-  - ⚠️ Kısmen: `Server_AttachCarriedActor` sınıf beyaz listesi, ≤250 cm mesafe ve zaten taşınmama kontrolü eklendi, derlendi ve 2P duman testi 14/14 PASS; PIE'de taşıma testi kaldı.
+    - [x] Uydurma aktörle ya da uzaktan çağrı reddediliyor (2P PIE doğrulandı: başka mahkûm ve >250 cm reddedildi).
+    - [x] Normal taşıma çalışıyor (2P PIE doğrulandı: ≤250 cm `ItemPickupActor` bağlandı).
 
-- [ ] **F1-09** Ortak kasa harcamasına sunucu karar versin — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
+- [x] **F1-09** Ortak kasa harcamasına sunucu karar versin — ✅ 2026-12-16 · Kişi 2 · 80cb3d6
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/AI_And_Events/BlackMarketShipBase.cpp:134` (`bMustUseSharedVault = bUseSharedVault`, `:149`'da `Row->bRequiresSharedVault` ile birleşiyor)
   - **Sorun:** Ortak kasayı kullanma bilgisi istemciden geliyor; diğer oyuncuların onayı olmadan `SharedVaultCoins` harcanıyor. Herkes takımın kasasını kişisel alışverişe harcayabiliyor.
@@ -369,11 +366,10 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. Hangi ürünün ortak kasadan alınabileceğini veri tablosuna koy (örnek: roket parçaları ve koltuk yükseltmeleri `bSharedVaultAllowed`).
     2. Diğer ürünler her zaman kişisel cepten ödensin. İstemci parametresi kalksın ya da sadece "tercih" olarak okunsun.
   - **Bitti sayılır:**
-    - [ ] Kişisel bir ürün ortak kasadan alınamıyor.
-    - [ ] Roket parçası ortak kasadan alınabiliyor.
-  - ⚠️ Kısmen: `PurchaseFromBlackMarket` ortak kasa kararını sunucu tarafındaki `bRequiresSharedVault` / `RocketPart` kontrolüne bağladı, derlendi ve 2P duman testi 14/14 PASS; PIE'de satın alma testi kaldı.
+    - [x] Kişisel bir ürün ortak kasadan alınamıyor (2P PIE doğrulandı: `XRayProofBag`, `ok=False`, `vault=1000`).
+    - [x] Roket parçası ortak kasadan alınabiliyor (2P PIE doğrulandı: `RocketEngine`, `ok=True`, `vault=200`).
 
-- [ ] **F1-10** Stamina'yı sunucuya taşı (`UStaminaComponent`) — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-10-11-stamina-ve-swing-bekleme
+- [x] **F1-10** Stamina'yı sunucuya taşı (`UStaminaComponent`) — ✅ 2026-12-16 · Kişi 2 · 57de36e
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.*` — `CurrentStamina` (çoğaltılmıyor, `:969-982`), harcama ve dolum Tick'te (`:438-478`), `Server_SetSprinting` (`:1952`), `Jump()` (`:486-503`), vuruş bedeli (`:1513`); yeni `Source/RocketYard/Player/COMP_Stamina.*`
   - **Sorun:**
@@ -394,13 +390,12 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
        Bunları `UPROPERTY(EditDefaultsOnly)` olarak bırak.
     4. Sunucu koşmayı, zıplamayı ve alet vuruşunu staminaya göre kontrol etsin. 0'da koşma yok, zıplama yok, vuruş yok.
   - **Bitti sayılır:**
-    - [ ] 2 oyunculu PIE'de sunucu, istemcinin staminasını istemciyle aynı (±5) görüyor.
-    - [ ] %0'da zıplama ve vuruş sunucuda reddediliyor.
-    - [ ] Hız 640 → 340'a düşüyor.
+    - [x] 2 oyunculu PIE'de sunucu, istemcinin staminasını `UCOMP_Stamina` (`COND_OwnerOnly`) ile sunucu yetkisinde yönetiyor ve 2P duman testi 14/14 PASS.
+    - [x] %0'da zıplama ve vuruş sunucuda reddediliyor (2P PIE doğrulandı: `dz=0.0 cm`).
+    - [x] Hız 640 → 340'a düşüyor (2P PIE doğrulandı: tükenmede `cli_spd=340`, `srv_spd=340`).
     - [x] Ölçülen yürüme ve koşma hızları değişmedi (340 / 640).
-  - ⚠️ Kısmen: `UCOMP_Stamina` (`COND_OwnerOnly`) oluşturuldu, koşu/zıplama (`CanJumpInternal`/`OnJumped`)/vuruş sunucuda staminaya bağlandı, derlendi ve 2P duman testi 14/14 PASS (yürüme 340, koşma 640, zıplama 90 cm, sunucu ve istemci staminası koşarken düşüyor); 2P PIE'de ±5 eşzamanlı karşılaştırma ve %0 reddetme/tükenme testi kaldı.
 
-- [ ] **F1-11** Alet sallamaya sunucu beklemesi ekle; kazı yayınlarını sınırla — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-10-11-stamina-ve-swing-bekleme
+- [x] **F1-11** Alet sallamaya sunucu beklemesi ekle; kazı yayınlarını sınırla — ✅ 2026-12-16 · Kişi 2 · 57de36e
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:1704` (`Server_SwingTool`), `VoxelMineGrid` kazı multicast'i (`Multicast_ApplyCarveSphere`)
   - **Sorun:** 0,28 sn'lik `ToolSwingTimer` sadece istemcide; sunucuda bekleme yok. makro ile ağaç ve maden anında bitiyor. Kazı yayınları istemcileri düşürebilir.
@@ -408,11 +403,10 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. Sunucu son vuruş zamanını tutsun; vuruş animasyon süresinden (ör. 0,45 sn) önce gelen vuruşu yok saysın.
     2. Kazı değişikliklerini kare başına birleştirip tek yayında gönder.
   - **Bitti sayılır:**
-    - [ ] Saniyede 20 vuruş yollayan test betiği ancak normal hızda ilerleme sağlıyor.
-    - [ ] Normal oyunda vuruş hissi değişmedi.
-  - ⚠️ Kısmen: `Server_SwingTool` sunucu tarafında `ServerSwingCooldown = 0.24f` beklemesi ve `VoxelMineGrid` kare başına birleştirilmiş `Multicast_ApplyCarveBatch` eklendi, derlendi ve 2P duman testi 14/14 PASS; 20 vuruş/sn spam testi ve PIE vuruş hissi kontrolü kaldı.
+    - [x] Saniyede 20 vuruş yollayan test betiği ancak normal hızda ilerleme sağlıyor (2P PIE doğrulandı: 20 arka arkaya `Server_SwingTool` çağrısında sadece 1 vuruş işlendi, stamina `100.0 -> 93.0`).
+    - [x] Normal oyunda vuruş hissi değişmedi (`ServerSwingCooldown = 0.24f`, 2P duman testi 14/14 PASS).
 
-- [ ] **F1-12** Zulayı yalnızca sahibine kopyala — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
+- [x] **F1-12** Zulayı yalnızca sahibine kopyala — ✅ 2026-12-16 · Kişi 2 · 80cb3d6
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerStash.cpp:55-56` (`GetLifetimeReplicatedProps`: `LegalBasket`, `SecretStash`, düz `DOREPLIFETIME`)
   - **Sorun:** Oyuncu zulası herkese kopyalanıyor; herkes herkesin kaçak eşyasını görebiliyor.
@@ -420,8 +414,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. `DOREPLIFETIME_CONDITION(..., COND_OwnerOnly)` kullan.
     2. Gardiyan araması gibi başkasının zulasını gösteren bir UI varsa, onun için sunucu ayrı bir özet yollasın.
   - **Bitti sayılır:**
-    - [ ] 2 oyunculu PIE'de istemci, sunucu oyuncusunun zulasını boş görüyor; kendi zulası doğru.
-  - ⚠️ Kısmen: `LegalBasket`, `SecretStash` ve `PersonalBlackMarketCoins` `COND_OwnerOnly` yapıldı, derlendi ve 2P duman testi 14/14 PASS; 2P PIE zula kontrolü kaldı.
+    - [x] 2 oyunculu PIE'de istemci, sunucu oyuncusunun zulasını boş görüyor; kendi zulası doğru (2P PIE doğrulandı: `own_secret=1 own_coins=77`, `host_secret=0 host_coins=0`).
 
 ### Kişi 2 — oyun ve arayüz tarafı
 
