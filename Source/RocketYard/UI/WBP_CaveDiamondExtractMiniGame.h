@@ -20,11 +20,14 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
 	TWeakObjectPtr<ACaveWorkNode> ActiveCaveNode;
 
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
+	int32 ActiveSessionId = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
 	float NeedleSpeed = 1.15f;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
-	void InitForCaveNode(ACaveWorkNode* InNode);
+	void InitForCaveNode(ACaveWorkNode* InNode, int32 InSessionId = 0);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -95,6 +98,7 @@ protected:
 
 private:
 	bool bLockCleared[4] = { false, false, false, false };
+	TArray<uint8> RecordedInputs;
 	int32 ClearedCount = 0;
 	int32 MissCount = 0;
 	float NeedlePosition = 0.f;

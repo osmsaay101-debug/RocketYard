@@ -27,6 +27,9 @@ public:
 	TWeakObjectPtr<AWorkNodeBase> ActiveWorkNode;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|WorkNode")
+	int32 ActiveSessionId = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|WorkNode")
 	EWorkJobType CurrentJobType = EWorkJobType::Fishing;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|WorkNode")
@@ -51,7 +54,7 @@ public:
 	void StartWorkMiniGame(EWorkJobType InJobType, int32 InRequiredHits = 3, float InSpeed = 1.1f);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|WorkNode")
-	void StartWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 InRequiredHits = 3, float InSpeed = 1.1f);
+	void StartWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 InSessionId = 0, int32 InRequiredHits = 3, float InSpeed = 1.1f);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|WorkNode")
 	void TriggerHit();

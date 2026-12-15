@@ -1,5 +1,6 @@
 #include "UI/WBP_PrisonMiniGame.h"
 #include "Activities/ArmWrestleTable.h"
+#include "Activities/CookingSpot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -99,8 +100,16 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 		StartPin(0);
 		break;
 	case EPrisonMiniGame::Cooking:
-		NeedleSpeed = FMath::FRandRange(0.28f, 0.42f);
-		PlaceZone(FMath::FRandRange(0.55f, 0.78f), 0.14f);
+		if (const ACookingSpot* Spot = Cast<ACookingSpot>(Source.Get()))
+		{
+			NeedleSpeed = Spot->GetCurrentNeedleSpeed();
+			PlaceZone(Spot->GetCurrentZoneStart(), Spot->GetCurrentZoneWidth());
+		}
+		else
+		{
+			NeedleSpeed = FMath::FRandRange(0.28f, 0.42f);
+			PlaceZone(FMath::FRandRange(0.55f, 0.78f), 0.14f);
+		}
 		break;
 	case EPrisonMiniGame::ArmWrestle:
 		// Green half = my side, red half = the opponent's
@@ -230,11 +239,13 @@ void UWBP_PrisonMiniGame::PressAction()
 		if (!bInZone)
 		{
 			ShowFeedback(TEXT("Tel kaydi, pimler geri dustu!"), false, false);
+			SendInput(0);
 			StartPin(0);
 		}
 		else if (Pin + 1 < NumPins)
 		{
 			ShowFeedback(TEXT("Tik! Pim oturdu."), true, false);
+			SendInput(1);
 			StartPin(Pin + 1);
 		}
 		else
@@ -247,9 +258,8 @@ void UWBP_PrisonMiniGame::PressAction()
 	case EPrisonMiniGame::Cooking:
 	{
 		bRunning = false;
-		const bool bPerfect = FMath::Abs(NeedlePosition - (ZoneStart + ZoneWidth * 0.5f)) < ZoneWidth * 0.25f;
-		// Taken off early it is raw but edible, too late it is coal
-		SendInput(bPerfect ? 2 : ((bInZone || NeedlePosition < ZoneStart) ? 1 : 0));
+		// Client only signals "take off fire now"; server computes quality from elapsed time
+		SendInput(1);
 		break;
 	}
 
@@ -411,7 +421,7 @@ FReply UWBP_PrisonMiniGame::NativeOnMouseButtonDown(const FGeometry& InGeometry,
 
 void UWBP_PrisonMiniGame::GiveUp()
 {
-	if (Mode == EPrisonMiniGame::ArmWrestle && bRunning)
+	if ((Mode == EPrisonMiniGame::ArmWrestle || Mode == EPrisonMiniGame::LockPick || Mode == EPrisonMiniGame::Cooking) && bRunning)
 	{
 		SendInput(-1);
 	}

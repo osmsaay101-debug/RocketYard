@@ -131,8 +131,9 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	ActiveMiner = Interactor;
 	bIsBeingMined = true;
 	MineSessionStartTime = Now;
+	ActiveSessionId = RocketYardSessions::AllocateSessionId();
 
-	PC->Client_OpenCaveMiniGame(this);
+	PC->Client_OpenCaveMiniGame(this, ActiveSessionId);
 }
 
 void ACaveWorkNode::FinishMiningSession(AController* Interactor, bool bDepleteNode)
@@ -148,6 +149,7 @@ void ACaveWorkNode::FinishMiningSession(AController* Interactor, bool bDepleteNo
 	}
 
 	ActiveMiner.Reset();
+	ActiveSessionId = 0;
 	bIsBeingMined = false;
 
 	if (bDepleteNode)

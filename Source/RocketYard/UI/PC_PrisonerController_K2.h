@@ -59,18 +59,18 @@ public:
 	TSubclassOf<UWBP_CaveDiamondExtractMiniGame> CaveDiamondExtractClass;
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
-	void Client_OpenCaveMiniGame(ACaveWorkNode* CaveNode);
+	void Client_OpenCaveMiniGame(ACaveWorkNode* CaveNode, int32 SessionId);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
-	void Server_ReportCaveMiniGameResult(ACaveWorkNode* CaveNode, bool bSuccess, bool bPerfectExtract, int32 MissCount);
+	void Server_ReportCaveMiniGameResult(ACaveWorkNode* CaveNode, int32 SessionId, const TArray<uint8>& HitResults);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
 	void Server_CancelCaveMiniGame(ACaveWorkNode* CaveNode);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
-	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode);
+	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode, int32 SessionId);
 
-	virtual void Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem) override;
+	virtual void Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem) override;
 	virtual void Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer) override;
 	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
@@ -83,13 +83,13 @@ public:
 	void OpenMainMenu();
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenChoicePrompt(const FInventoryItemData& FoundItem);
+	void OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	UWBP_WorkMiniGameBase* OpenWorkMiniGame(EWorkJobType JobType);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode);
+	void OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 SessionId = 0);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer);

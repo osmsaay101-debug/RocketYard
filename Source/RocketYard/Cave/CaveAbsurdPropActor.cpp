@@ -233,7 +233,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 			Tooth.BaseValue = 350;
 			Tooth.QuotaValue = 3;
 			Tooth.Quantity = 1;
-			PC->Client_OpenContrabandChoiceUI(Tooth);
+			PC->OfferContrabandFind(Tooth, this);
 		}
 		Destroy();
 		break;

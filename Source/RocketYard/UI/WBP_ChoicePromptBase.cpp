@@ -92,6 +92,12 @@ void UWBP_ChoicePromptBase::NativeDestruct()
 	Super::NativeDestruct();
 }
 
+void UWBP_ChoicePromptBase::InitWithOffer(int32 OfferId, const FInventoryItemData& FoundItem)
+{
+	PendingOfferId = OfferId;
+	InitWithItem(FoundItem);
+}
+
 void UWBP_ChoicePromptBase::InitWithItem(const FInventoryItemData& FoundItem)
 {
 	PendingItem = FoundItem;
@@ -178,10 +184,11 @@ void UWBP_ChoicePromptBase::ResolveChoice(bool bHandOverToGuard)
 {
 	if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
 	{
-		PC->Server_SubmitContrabandChoice(PendingItem, bHandOverToGuard);
+		PC->Server_SubmitContrabandChoice(PendingOfferId, bHandOverToGuard);
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
 	}
 
+	PendingOfferId = 0;
 	RemoveFromParent();
 }

@@ -140,7 +140,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		DropData.BaseValue = OreBaseValue;
 		DropData.QuotaValue = 1;
 		DropData.Quantity = FMath::Max(1, DropQuantity);
-		PC->Client_OpenContrabandChoiceUI(DropData);
+		PC->OfferContrabandFind(DropData, this);
 		return;
 	}
 
