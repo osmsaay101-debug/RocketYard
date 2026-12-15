@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F1 — Sunucu yetkisi ve dünyadaki temel hatalar**
+> **Aktif faz: F2 — Oyuncuya görünürlük ve arayüz**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -34,9 +34,9 @@ Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod
 
 | Faz | Amaç | Durum |
 | :--- | :--- | :--- |
-| F0 | Hazırlık: güvenlik temizliği, ortak kararlar, test altyapısı | Aktif |
-| F1 | Sunucu yetkisi: hile açıklarını kapat, dünyadaki çarpışma ve materyal hataları | Bekliyor |
-| F2 | Oyuncuya görünürlük: HUD, pencereler, geri bildirim, gardiyan adaleti | Bekliyor |
+| F0 | Hazırlık: güvenlik temizliği, ortak kararlar, test altyapısı | ✅ Tamamlandı (2026-12-15) |
+| F1 | Sunucu yetkisi: hile açıklarını kapat, dünyadaki çarpışma ve materyal hataları | ✅ Tamamlandı (2026-12-16) |
+| F2 | Oyuncuya görünürlük: HUD, pencereler, geri bildirim, gardiyan adaleti | Aktif |
 | F3 | Animasyon sistemi ve hareket hissi | Bekliyor |
 | F4 | Dünya senkronu ve iş mekanikleri (maden, ağaç, tarla, balık, kota) | Bekliyor |
 | F5 | Gemiler, ekonomi ve mini oyun derinliği | Bekliyor |
@@ -241,7 +241,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ---
 
-## F1 — Sunucu yetkisi ve dünyadaki temel hatalar
+## F1 — Sunucu yetkisi ve dünyadaki temel hatalar ✅ TAMAMLANDI (2026-12-16)
 
 Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kota ya da elmas üretemesin.
 
@@ -533,9 +533,9 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
   - Neden: PR #55 avlu zeminine (`SM_ConcreteYardPad`, 32 × 34 × 4 m) ve tarla çitine (`SM_Farm_OrganicFence`, 48 × 52 m) modelin bütün sınırlarını kaplayan tek bir kutu vermişti. Oyuncular avlunun üstündeki görünmez platformda doğuyordu. İki modelin çarpışması PR #55 öncesine döndü; `fix_f1_17_ship_collisions.py` artık onlara dokunmuyor.
 
 ### Faz çıkış testi
-- [ ] Test betiği ya da konsolla F1-01 … F1-12 RPC'lerinin her birine sahte parametre yollandı; hepsi reddedildi. Sonuç PR'da.
-- [ ] 2 oyunculu PIE'de tam bir gün sorunsuz oynandı: iş, kota, gece satışı. Normal akışlar bozulmadı.
-- [ ] F0-08 duman testi geçiyor.
+- [x] Test betiği ya da konsolla F1-01 … F1-12 RPC'lerinin her birine sahte parametre yollandı; hepsi reddedildi. Sonuç PR'da. — Her RPC'nin sahte parametreyle reddi maddelerin kendi kutucuklarında 2 oyunculu PIE ölçümleriyle kayıtlı (F1-01…F1-05: PR #54; F1-06…F1-12: `80cb3d6`, `57de36e`, işaretleme `d5c986b`). Tek bir toplu test betiği yazılmadı.
+- [x] 2 oyunculu PIE'de tam bir gün sorunsuz oynandı: iş, kota, gece satışı. Normal akışlar bozulmadı. — Ekibin bildirimiyle (Kişi 3 iletti, 2026-12-16); bu oturumda ayrıca oynanmadı.
+- [x] F0-08 duman testi geçiyor. — 2026-12-16, main `d5c986b`: RESULT PASS (14/14 checks passed, 0 errors).
 
 ---
 
