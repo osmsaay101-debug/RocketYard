@@ -1,10 +1,23 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/CashPickupActor.h"
+#include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
+
+namespace
+{
+	bool IsHeadBelowSea(const FVector& PawnLocation)
+	{
+		constexpr float SeaLevel = 65.f;
+		constexpr float EyeHeight = 64.f;
+		// The volcano mine goes below sea level but stays dry
+		const bool bInMine = PawnLocation.X >= -3600.f && PawnLocation.X <= 0.f && PawnLocation.Y >= 2000.f && PawnLocation.Y <= 9000.f;
+		return !bInMine && PawnLocation.Z + EyeHeight < SeaLevel;
+	}
+}
 
 UCOMP_PrisonerStash::UCOMP_PrisonerStash()
 {
@@ -20,6 +33,8 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, PersonalBlackMarketCoins);
 	DOREPLIFETIME(UCOMP_PrisonerStash, SuspicionLevel);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasXRayProofBag);
+	DOREPLIFETIME(UCOMP_PrisonerStash, bHasOxygenTank);
+	DOREPLIFETIME(UCOMP_PrisonerStash, MaxOxygen);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInSolitaryCell);
 	DOREPLIFETIME(UCOMP_PrisonerStash, CurrentOxygen);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsUnderwater);
@@ -151,6 +166,93 @@ void UCOMP_PrisonerStash::AddLegalItem(const FInventoryItemData& NewItem)
 	{
 		LegalBasket.Add(Copy);
 	}
+	else
+	{
+		DropOverflow(Copy, false);
+	}
+}
+
+void UCOMP_PrisonerStash::TellOwner(const FString& Message) const
+{
+	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
+	if (APC_PrisonerController* PC = OwnerPawn ? Cast<APC_PrisonerController>(OwnerPawn->GetController()) : nullptr)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(Message));
+	}
+}
+
+void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item, bool bContraband)
+{
+	AActor* OwnerActor = GetOwner();
+	UWorld* World = GetWorld();
+	if (!OwnerActor || !World)
+	{
+		return;
+	}
+
+	FActorSpawnParameters SpawnParams;
+	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	const FVector SpawnLoc = OwnerActor->GetActorLocation() + OwnerActor->GetActorForwardVector() * 70.f;
+	if (AItemPickupActor* Pickup = World->SpawnActor<AItemPickupActor>(AItemPickupActor::StaticClass(), SpawnLoc, FRotator::ZeroRotator, SpawnParams))
+	{
+		Pickup->InitDroppedItem(Item, bContraband, OwnerActor->GetActorForwardVector() * 60.f);
+	}
+
+	const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
+	TellOwner(FString::Printf(TEXT("%s dolu! Yere dustu: %s x%d"), bContraband ? TEXT("Gizli zula") : TEXT("Sepet"), *Label, Item.Quantity));
+}
+
+void UCOMP_PrisonerStash::EquipOxygenTank()
+{
+	if (GetOwner() && GetOwner()->HasAuthority() && !bHasOxygenTank)
+	{
+		bHasOxygenTank = true;
+		MaxOxygen *= 2.f;
+		CurrentOxygen = MaxOxygen;
+	}
+}
+
+int32 UCOMP_PrisonerStash::CountItem(bool bContraband, FName ItemId) const
+{
+	int32 Total = 0;
+	for (const FInventoryItemData& Item : bContraband ? SecretStash : LegalBasket)
+	{
+		if (Item.ItemId == ItemId)
+		{
+			Total += FMath::Max(1, Item.Quantity);
+		}
+	}
+	return Total;
+}
+
+int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return 0;
+	}
+
+	TArray<FInventoryItemData>& Items = bContraband ? SecretStash : LegalBasket;
+	int32 Taken = 0;
+	for (int32 i = Items.Num() - 1; i >= 0 && Taken < Count; --i)
+	{
+		if (Items[i].ItemId != ItemId)
+		{
+			continue;
+		}
+		const int32 Have = FMath::Max(1, Items[i].Quantity);
+		const int32 Take = FMath::Min(Have, Count - Taken);
+		Taken += Take;
+		if (Take >= Have)
+		{
+			Items.RemoveAt(i);
+		}
+		else
+		{
+			Items[i].Quantity = Have - Take;
+		}
+	}
+	return Taken;
 }
 
 void UCOMP_PrisonerStash::AddContrabandItem(const FInventoryItemData& NewItem)
@@ -178,10 +280,20 @@ void UCOMP_PrisonerStash::AddContrabandItem(const FInventoryItemData& NewItem)
 	{
 		SecretStash.Add(Copy);
 	}
+	else
+	{
+		DropOverflow(Copy, true);
+	}
 }
 
 void UCOMP_PrisonerStash::AddSuspicion(float Amount)
 {
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
+	if (Prisoner && Prisoner->HasAdminCheat(EAdminCheat::NoSuspicion))
+	{
+		return;
+	}
+
 	if (GetOwner() && GetOwner()->HasAuthority())
 	{
 		SuspicionLevel = FMath::Clamp(SuspicionLevel + Amount, 0.f, 100.f);
@@ -269,7 +381,7 @@ void UCOMP_PrisonerStash::SetUnderwater(bool bNewUnderwater)
 {
 	if (GetOwner() && GetOwner()->HasAuthority())
 	{
-		bIsUnderwater = bNewUnderwater;
+		bInWaterVolume = bNewUnderwater;
 	}
 }
 
@@ -280,7 +392,9 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 		return;
 	}
 
-	if (bIsUnderwater)
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
+	bIsUnderwater = bInWaterVolume && IsHeadBelowSea(GetOwner()->GetActorLocation());
+	if (bIsUnderwater && !(Prisoner && Prisoner->HasAdminCheat(EAdminCheat::InfiniteOxygen)))
 	{
 		if (CurrentOxygen > 0.f)
 		{
@@ -288,7 +402,12 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 			if (CurrentOxygen <= 0.f)
 			{
 				OnOxygenDepleted.Broadcast();
+				TellOwner(TEXT("OKSIJEN BITTI! Hemen yuzeye cik, bogulursun!"));
 			}
+		}
+		else if (Prisoner)
+		{
+			Prisoner->ApplyHealthDamage(DrownDamagePerSecond * DeltaTime);
 		}
 	}
 	else
@@ -521,11 +640,26 @@ void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
 	MeatItem.Quantity = 1;
 	AddLegalItem(MeatItem);
 
+	// Now and then there is a pearl inside
+	const bool bFoundPearl = FMath::FRand() < 0.10f;
+	if (bFoundPearl)
+	{
+		FInventoryItemData Pearl;
+		Pearl.ItemId = FName(TEXT("RarePearl"));
+		Pearl.DisplayName = FText::FromString(TEXT("Nadir Inci"));
+		Pearl.Category = EItemCategory::Contraband;
+		Pearl.BaseValue = 120;
+		Pearl.QuotaValue = 2;
+		AddContrabandItem(Pearl);
+	}
+
 	if (APawn* OwnerPawn = Cast<APawn>(GetOwner()))
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")));
+			PC->Client_ShowStatusMessage(FText::FromString(bFoundPearl
+				? TEXT("Baligin icinden NADIR INCI cikti! Gizli zulaya eklendi.")
+				: TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")));
 		}
 	}
 }

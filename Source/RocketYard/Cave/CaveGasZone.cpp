@@ -63,7 +63,10 @@ void ACaveGasZone::Tick(float DeltaSeconds)
 		}
 		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 		{
-			Stash->CurrentOxygen = FMath::Max(0.f, Stash->CurrentOxygen - 8.f);
+			if (!Prisoner->HasAdminCheat(EAdminCheat::InfiniteOxygen))
+			{
+				Stash->CurrentOxygen = FMath::Max(0.f, Stash->CurrentOxygen - 8.f);
+			}
 			Stash->AddSuspicion(4.f);
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))

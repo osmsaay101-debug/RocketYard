@@ -10,6 +10,7 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 
@@ -92,7 +93,29 @@ void UWBP_BlackMarketBase::PurchaseItem(FName ItemId, bool bUseSharedVault)
 			PC->Server_BuyBlackMarketItem(Ship, ItemId, bUseSharedVault);
 		}
 	}
-	RefreshMarketDisplay();
+	// The buttons must survive this call: one of them is in the middle of its own click
+}
+
+void UWBP_BlackMarketBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+	RefreshBalances();
+
+	const ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get());
+	if (Ship && !Ship->bIsDocked)
+	{
+		CloseMarketUI();
+	}
+}
+
+FReply UWBP_BlackMarketBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		CloseMarketUI();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 TArray<FBlackMarketItemRow> UWBP_BlackMarketBase::GetAvailableItems() const
@@ -132,13 +155,8 @@ void UWBP_BlackMarketBase::HandleCloseClicked()
 	CloseMarketUI();
 }
 
-void UWBP_BlackMarketBase::RefreshMarketDisplay()
+void UWBP_BlackMarketBase::RefreshBalances()
 {
-	if (Txt_MarketHeader)
-	{
-		Txt_MarketHeader->SetText(FText::FromString(TEXT("Su Alti Gizli Kara Borsa")));
-	}
-
 	UWorld* World = GetWorld();
 	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
 	const int32 VaultCoins = IslandState ? IslandState->SharedVaultCoins : 0;
@@ -159,6 +177,16 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 	{
 		Txt_Balances->SetText(FText::FromString(FString::Printf(TEXT("Ortak Kasa: $%d | Cep: $%d"), VaultCoins, PersonalCoins)));
 	}
+
+}
+
+void UWBP_BlackMarketBase::RefreshMarketDisplay()
+{
+	if (Txt_MarketHeader)
+	{
+		Txt_MarketHeader->SetText(FText::FromString(TEXT("Su Alti Gizli Kara Borsa")));
+	}
+	RefreshBalances();
 
 	const TArray<FBlackMarketItemRow> Items = GetAvailableItems();
 

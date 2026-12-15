@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/AdminTypes.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RocketYardTypes.h"
 #include "PC_PrisonerController_K2.generated.h"
@@ -8,6 +9,7 @@
 class ACaveWorkNode;
 class ARocketSiteBase;
 class AWorkNodeBase;
+class UWBP_AdminPanel;
 class UWBP_BlackMarketBase;
 class UWBP_CaveDiamondExtractMiniGame;
 class UWBP_CaveWeakSpotMiniGame;
@@ -17,6 +19,7 @@ class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
 class UWBP_MatchEndBase;
 class UWBP_NightBoatTradeBase;
+class UWBP_PrisonMiniGame;
 class UWBP_RocketAssemblyBase;
 class UWBP_WorkMiniGameBase;
 
@@ -72,6 +75,9 @@ public:
 	virtual void Client_OpenDetectorMiniGame_Implementation() override;
 	virtual void Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer) override;
 	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
+	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
+	virtual void Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source) override;
+	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose) override;
 	virtual void Client_ShowStatusMessage_Implementation(const FText& Message) override;
 	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;
 
@@ -114,6 +120,23 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void TogglePauseMenuUI();
 
+	/** Opens or closes the admin panel (F10, or "ToggleAdminPanel" in the console). Host only. */
+	UFUNCTION(Exec, BlueprintCallable, Category = "RocketYard|Admin")
+	void ToggleAdminPanel();
+
+	/** The listen-server host or a solo player; joined clients never are */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Admin")
+	bool IsHostAdmin() const { return HasAuthority() && IsLocalController(); }
+
+	UFUNCTION(Server, Reliable, Category = "RocketYard|Admin")
+	void Server_AdminSetGameMode(EAdminGameMode NewMode);
+
+	UFUNCTION(Server, Reliable, Category = "RocketYard|Admin")
+	void Server_AdminSetCheat(EAdminCheat Cheat, bool bEnable);
+
+	UFUNCTION(Server, Reliable, Category = "RocketYard|Admin")
+	void Server_AdminAction(EAdminAction Action);
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Debug")
 	void Server_DebugAdvancePhase();
 
@@ -152,9 +175,16 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
+	virtual void SetupInputComponent() override;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_MainHUDBase> ActiveHUD;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_AdminPanel> AdminPanel;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_PrisonMiniGame> MiniGame;
 
 private:
 	void FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI);

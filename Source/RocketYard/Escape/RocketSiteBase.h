@@ -8,7 +8,11 @@
 
 class APC_PrisonerController;
 class APlayerState;
+class UBoxComponent;
 class UDataTable;
+class UPointLightComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface
@@ -18,10 +22,11 @@ class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterf
 public:
 	ARocketSiteBase();
 
+	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Escape")
+	UPROPERTY(ReplicatedUsing = OnRep_CurrentStage, BlueprintReadOnly, Category = "RocketYard|Escape")
 	ERocketStage CurrentStage = ERocketStage::Stage0_Empty;
 
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
@@ -65,4 +70,33 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+
+	/** The part the next assembly step needs; NAME_None once the rocket is complete */
+	FName GetNextPartId() const;
+	static FString GetPartLabel(FName PartId);
+
+protected:
+	UFUNCTION()
+	void OnRep_CurrentStage();
+
+	void ShowMatchResults();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> ConsoleMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UPointLightComponent> ConsoleLight;
+
+	/** The half-built rocket on the pad; the finished one is the rocket placed in the map */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> StageMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> FrameMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> HullMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<AActor> FinishedRocket;
 };

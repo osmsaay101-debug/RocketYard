@@ -3,7 +3,9 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
+#include "UObject/ConstructorHelpers.h"
 
 ACashPickupActor::ACashPickupActor()
 {
@@ -11,13 +13,44 @@ ACashPickupActor::ACashPickupActor()
 	SetReplicateMovement(true);
 
 	PickupCollision = CreateDefaultSubobject<USphereComponent>(TEXT("PickupCollision"));
+	// Only the [E] trace hits the cash: players walk over it, and it must not push a lying body around
 	PickupCollision->InitSphereRadius(40.f);
-	PickupCollision->SetCollisionProfileName(TEXT("BlockAllDynamic"));
+	PickupCollision->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	PickupCollision->SetCollisionResponseToAllChannels(ECR_Ignore);
+	PickupCollision->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 	RootComponent = PickupCollision;
 
 	CashMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CashMesh"));
 	CashMesh->SetupAttachment(RootComponent);
 	CashMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CashMesh->SetRelativeLocation(FVector(0.f, 0.f, -12.f));
+	CashMesh->SetRelativeScale3D(FVector(1.5f));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CashFinder(TEXT("/Game/Art/Props/Gameplay/SM_CashWad.SM_CashWad"));
+	if (CashFinder.Succeeded())
+	{
+		CashMesh->SetStaticMesh(CashFinder.Object);
+	}
+}
+
+void ACashPickupActor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// Cash is dropped at chest height; let it land
+	if (HasAuthority() && GetWorld())
+	{
+		const FVector Start = GetActorLocation() + FVector(0.f, 0.f, 20.f);
+		FHitResult Ground;
+		FCollisionQueryParams Params;
+		Params.AddIgnoredActor(this);
+		FCollisionObjectQueryParams Objects;
+		Objects.AddObjectTypesToQuery(ECC_WorldStatic);
+		Objects.AddObjectTypesToQuery(ECC_WorldDynamic);
+		if (GetWorld()->LineTraceSingleByObjectType(Ground, Start, Start - FVector(0.f, 0.f, 1500.f), Objects, Params))
+		{
+			SetActorLocation(Ground.ImpactPoint + FVector(0.f, 0.f, 14.f));
+		}
+	}
 }
 
 void ACashPickupActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

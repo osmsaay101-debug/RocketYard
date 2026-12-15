@@ -16,6 +16,7 @@ class ROCKETYARD_API ACashPickupActor : public AActor, public IInteractableInter
 public:
 	ACashPickupActor();
 
+	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Economy")

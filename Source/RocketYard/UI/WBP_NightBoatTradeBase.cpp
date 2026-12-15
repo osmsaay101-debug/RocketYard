@@ -13,8 +13,27 @@
 #include "Engine/DataTable.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "InputCoreTypes.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+
+namespace
+{
+	constexpr float MaxMarkup = 25.f; // The captain never pays more than this
+
+	FString GetGoodsLabel(FName ItemId)
+	{
+		static const TMap<FName, FString> Labels = {
+			{ FName(TEXT("Diamond")),         TEXT("Elmas/yakut") },
+			{ FName(TEXT("GoldPouch")),       TEXT("Altin") },
+			{ FName(TEXT("ContrabandRum")),   TEXT("Kacak rom") },
+			{ FName(TEXT("ContrabandHerb")),  TEXT("Kacak ot") },
+			{ FName(TEXT("RarePearl")),       TEXT("Nadir inci") },
+		};
+		const FString* Label = Labels.Find(ItemId);
+		return Label ? *Label : ItemId.ToString();
+	}
+}
 
 TSharedRef<SWidget> UWBP_NightBoatTradeBase::RebuildWidget()
 {
@@ -48,7 +67,7 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 	UHorizontalBox* MarkupRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Markup"));
 	Btn_Markup0 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup0"), TEXT("+%0"), FLinearColor(0.25f, 0.45f, 0.65f, 1.f));
 	Btn_Markup15 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup15"), TEXT("+%15"), FLinearColor(0.65f, 0.50f, 0.15f, 1.f));
-	Btn_Markup30 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup30"), TEXT("+%30 (Riskli)"), FLinearColor(0.75f, 0.25f, 0.20f, 1.f));
+	Btn_Markup30 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup30"), TEXT("+%25 (Riskli)"), FLinearColor(0.75f, 0.25f, 0.20f, 1.f));
 	for (UButton* B : { Btn_Markup0.Get(), Btn_Markup15.Get(), Btn_Markup30.Get() })
 	{
 		if (UHorizontalBoxSlot* HSlot = MarkupRow->AddChildToHorizontalBox(B))
@@ -102,6 +121,30 @@ void UWBP_NightBoatTradeBase::NativeConstruct()
 	if (Btn_Close) Btn_Close->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
 
 	RefreshTradeDisplay();
+}
+
+void UWBP_NightBoatTradeBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
+{
+	Super::NativeTick(MyGeometry, InDeltaTime);
+
+	// The sale happens on the server; show its effect as soon as it replicates
+	RefreshTradeDisplay();
+
+	const APirateBoatBase* Boat = Cast<APirateBoatBase>(ActiveBoatActor.Get());
+	if (Boat && !Boat->bIsPresent)
+	{
+		CloseTradeUI();
+	}
+}
+
+FReply UWBP_NightBoatTradeBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::Escape)
+	{
+		CloseTradeUI();
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
 void UWBP_NightBoatTradeBase::NativeDestruct()
@@ -162,6 +205,12 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 {
 	UWorld* World = GetWorld();
 	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
+
+	if (const APirateBoatBase* OpenBoat = Cast<APirateBoatBase>(ActiveBoatActor.Get()))
+	{
+		const APlayerController* Seller = GetOwningPlayer();
+		BaseOfferAmount = OpenBoat->CalculateTotalStashOffer(Seller ? Cast<ACH_Prisoner>(Seller->GetPawn()) : nullptr);
+	}
 
 	if (Txt_BoatName)
 	{
@@ -228,7 +277,7 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 				TArray<FString> PricePairs;
 				for (const TPair<FName, int32>& Pair : Row->ItemBuyPrices)
 				{
-					PricePairs.Add(FString::Printf(TEXT("%s: $%d"), *Pair.Key.ToString(), Pair.Value));
+					PricePairs.Add(FString::Printf(TEXT("%s: $%d"), *GetGoodsLabel(Pair.Key), Pair.Value));
 				}
 				const FString BoatLabel = Row->BoatDisplayName.IsEmpty() ? Row->BoatId.ToString() : Row->BoatDisplayName.ToString();
 				BoatLines.Add(FString::Printf(TEXT("%s -> %s"), *BoatLabel, *FString::Join(PricePairs, TEXT(", "))));
@@ -261,7 +310,7 @@ void UWBP_NightBoatTradeBase::SetMarkup(float NewMarkup)
 
 void UWBP_NightBoatTradeBase::HandleMarkup0Clicked() { SetMarkup(0.f); }
 void UWBP_NightBoatTradeBase::HandleMarkup15Clicked() { SetMarkup(15.f); }
-void UWBP_NightBoatTradeBase::HandleMarkup30Clicked() { SetMarkup(30.f); }
+void UWBP_NightBoatTradeBase::HandleMarkup30Clicked() { SetMarkup(MaxMarkup); }
 void UWBP_NightBoatTradeBase::HandleSellToPersonalClicked() { SellStash(false); }
 void UWBP_NightBoatTradeBase::HandleSellToVaultClicked() { SellStash(true); }
 

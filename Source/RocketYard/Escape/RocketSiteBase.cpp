@@ -1,7 +1,13 @@
 #include "Escape/RocketSiteBase.h"
+#include "AI_And_Events/DockNpc.h"
 #include "Environment/RocketLaunchFXController.h"
 #include "EngineUtils.h"
-#include "Engine/DataTable.h"
+#include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
@@ -10,6 +16,16 @@
 #include "GameFramework/PlayerState.h"
 #include "Engine/DataTable.h"
 #include "Net/UnrealNetwork.h"
+
+namespace
+{
+	// In front of the launch pad, facing the cave passage the prisoners arrive through
+	const FVector ConsoleSpot(-1800.f, 9560.f, 120.f);
+	constexpr float ConsoleYaw = -90.f;
+
+	// Time to watch the launch before the result screen covers it
+	constexpr float ResultDelay = 9.f;
+}
 
 ARocketSiteBase::ARocketSiteBase()
 {
@@ -22,6 +38,100 @@ ARocketSiteBase::ARocketSiteBase()
 	{
 		RocketPartsTable = PartsFinder.Object;
 	}
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+
+	ConsoleMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ConsoleMesh"));
+	ConsoleMesh->SetupAttachment(Root);
+	ConsoleMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ConsoleFinder(TEXT("/Game/Art/Props/Gameplay/SM_RocketConsole.SM_RocketConsole"));
+	if (ConsoleFinder.Succeeded())
+	{
+		ConsoleMesh->SetStaticMesh(ConsoleFinder.Object);
+	}
+
+	ConsoleLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("ConsoleLight"));
+	ConsoleLight->SetupAttachment(Root);
+	ConsoleLight->SetRelativeLocation(FVector(70.f, 0.f, 210.f));
+	ConsoleLight->SetIntensityUnits(ELightUnits::Lumens);
+	ConsoleLight->SetIntensity(700.f);
+	ConsoleLight->SetAttenuationRadius(700.f);
+	ConsoleLight->SetLightColor(FLinearColor(0.55f, 0.85f, 1.f));
+	ConsoleLight->SetCastShadows(false);
+
+	FDockNpc::CreateInteractBox(this, Root, FVector(-5.f, 0.f, 75.f), FVector(42.f, 92.f, 75.f));
+
+	StageMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StageMesh"));
+	StageMesh->SetupAttachment(Root);
+	StageMesh->SetUsingAbsoluteLocation(true);
+	StageMesh->SetUsingAbsoluteRotation(true);
+	StageMesh->SetUsingAbsoluteScale(true);
+	StageMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FrameFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage1_Frame.SM_Rocket_Stage1_Frame"));
+	FrameMesh = FrameFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage2_Hull.SM_Rocket_Stage2_Hull"));
+	HullMesh = HullFinder.Object;
+}
+
+void ARocketSiteBase::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// The map instance has no placement of its own
+	if (GetActorLocation().IsNearlyZero(10.f))
+	{
+		SetActorLocationAndRotation(ConsoleSpot, FRotator(0.f, ConsoleYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		const UStaticMesh* Mesh = It->GetStaticMeshComponent() ? It->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+		if (Mesh && Mesh->GetFName() == FName(TEXT("SM_Rocket_Flyer")))
+		{
+			FinishedRocket = *It;
+			StageMesh->SetWorldTransform(It->GetActorTransform());
+			break;
+		}
+	}
+	OnRep_CurrentStage();
+}
+
+void ARocketSiteBase::OnRep_CurrentStage()
+{
+	const bool bFinished = CurrentStage == ERocketStage::Stage5_ReadyToLaunch;
+	if (FinishedRocket)
+	{
+		FinishedRocket->SetActorHiddenInGame(!bFinished);
+		FinishedRocket->SetActorEnableCollision(bFinished);
+	}
+
+	const bool bHasHull = CurrentStage >= ERocketStage::Stage2_TitaniumHull;
+	StageMesh->SetStaticMesh(bHasHull ? HullMesh : FrameMesh);
+	StageMesh->SetVisibility(!bFinished && CurrentStage != ERocketStage::Stage0_Empty);
+}
+
+FName ARocketSiteBase::GetNextPartId() const
+{
+	static const FName StagePartIds[] = {
+		FName(TEXT("RocketFrame")), FName(TEXT("TitaniumHull")), FName(TEXT("FuelTanks")), FName(TEXT("RocketEngine")), FName(TEXT("NavChip"))
+	};
+	const int32 StageIdx = static_cast<int32>(CurrentStage);
+	return StageIdx < UE_ARRAY_COUNT(StagePartIds) ? StagePartIds[StageIdx] : NAME_None;
+}
+
+FString ARocketSiteBase::GetPartLabel(FName PartId)
+{
+	static const TMap<FName, FString> Labels = {
+		{ FName(TEXT("RocketFrame")),  TEXT("Roket Iskeleti") },
+		{ FName(TEXT("TitaniumHull")), TEXT("Titanyum Govde") },
+		{ FName(TEXT("FuelTanks")),    TEXT("Yakit Tanklari") },
+		{ FName(TEXT("RocketEngine")), TEXT("Roket Motoru") },
+		{ FName(TEXT("NavChip")),      TEXT("Navigasyon Cipi") },
+	};
+	const FString* Label = Labels.Find(PartId);
+	return Label ? *Label : PartId.ToString();
 }
 
 void ARocketSiteBase::Tick(float DeltaSeconds)
@@ -54,12 +164,27 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 {
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	if (!PC || bHasLaunched)
 	{
-		if (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
-		{
-			BoardRocket(PC);
-		}
+		return;
+	}
+
+	if (CurrentStage != ERocketStage::Stage5_ReadyToLaunch)
+	{
+		PC->Client_OpenRocketAssemblyUI(this);
+	}
+	else if (SeatedPrisoners.Contains(PC->PlayerState))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Koltugun hazir. Kalkisa %d saniye, roketin yaninda kal!"), FMath::CeilToInt(LaunchCountdownRemaining))));
+	}
+	else if (SeatedPrisoners.Num() >= MaxSeatCapacity)
+	{
+		PC->Client_OpenRocketAssemblyUI(this); // Full: the same screen sells an extra seat
+	}
+	else if (BoardRocket(PC))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Rokete bindin! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))));
 	}
 }
 
@@ -67,7 +192,7 @@ FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 {
 	return (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
 		? FText::FromString(TEXT("[E] Rokete Bin"))
-		: FText::FromString(TEXT("[E] Roket Parçası Monte Et"));
+		: FText::FromString(TEXT("[E] Roket Montaji: ") + GetPartLabel(GetNextPartId()));
 }
 
 bool ARocketSiteBase::CompleteAssemblyStep(APC_PrisonerController* Player, FName PartId)
@@ -77,23 +202,11 @@ bool ARocketSiteBase::CompleteAssemblyStep(APC_PrisonerController* Player, FName
 		return false;
 	}
 
-	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn()))
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!Stash || PartId != GetNextPartId() || Stash->TakeItem(true, PartId, 1) == 0)
 	{
-		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
-		{
-			for (int32 i = 0; i < Stash->SecretStash.Num(); ++i)
-			{
-				if (Stash->SecretStash[i].ItemId == PartId)
-				{
-					Stash->SecretStash[i].Quantity -= 1;
-					if (Stash->SecretStash[i].Quantity <= 0)
-					{
-						Stash->SecretStash.RemoveAt(i);
-					}
-					break;
-				}
-			}
-		}
+		return false;
 	}
 
 	return DeliverRocketPart(Player, PartId);
@@ -113,11 +226,7 @@ bool ARocketSiteBase::DeliverRocketPart(APC_PrisonerController* Player, FName Pa
 	}
 
 	CurrentStage = static_cast<ERocketStage>(NextStageIndex);
-
-	if (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
-	{
-		bLaunchCountdownActive = true;
-	}
+	OnRep_CurrentStage();
 
 	if (AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>())
 	{
@@ -181,6 +290,19 @@ bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player)
 	}
 
 	SeatedPrisoners.Add(Player->PlayerState);
+
+	// The clock starts with the first passenger, so the rocket never leaves empty
+	if (!bLaunchCountdownActive)
+	{
+		bLaunchCountdownActive = true;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Silodaki konsola kos ve bin!"), FMath::CeilToInt(LaunchCountdownRemaining))));
+			}
+		}
+	}
 	return true;
 }
 
@@ -196,6 +318,12 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 
 	Multicast_TriggerLaunchFX();
 
+	FTimerHandle ResultTimer;
+	GetWorldTimerManager().SetTimer(ResultTimer, this, &ARocketSiteBase::ShowMatchResults, ResultDelay, false);
+}
+
+void ARocketSiteBase::ShowMatchResults()
+{
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
