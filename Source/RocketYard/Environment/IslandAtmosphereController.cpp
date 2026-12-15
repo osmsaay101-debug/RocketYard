@@ -1,6 +1,7 @@
 #include "Environment/IslandAtmosphereController.h"
 
 #include "Core/GS_IslandState.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -13,6 +14,23 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/PointLightComponent.h"
 #include "EngineUtils.h"
+
+namespace
+{
+	// Phase lengths come from the game mode (DayDuration / NightDuration), so the sun and moon stay in step when the
+	// schedule changes. Clients have no game mode, so read its class defaults through the replicated GameModeClass.
+	float GetScheduledPhaseLength(const UWorld* World, EDayPhase Phase)
+	{
+		const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+		const AGM_PrisonIsland* GM = (GS && GS->GameModeClass) ? Cast<AGM_PrisonIsland>(GS->GameModeClass->GetDefaultObject()) : nullptr;
+		if (!GM)
+		{
+			GM = GetDefault<AGM_PrisonIsland>();
+		}
+		return FMath::Max(1.f, Phase == EDayPhase::Night ? GM->NightDuration : GM->DayDuration);
+	}
+}
+
 
 AIslandAtmosphereController::AIslandAtmosphereController()
 {
@@ -135,9 +153,9 @@ void AIslandAtmosphereController::Tick(float DeltaTime)
 		const float CycleNorm = FastForwardClock / FMath::Max(FastForwardCycleSeconds, 8.0f);
 		if (CycleNorm < 0.56f)
 		{
-			// 0.00..0.56 -> 12m Day (720s -> 0s)
+			// 0.00..0.56 -> Day (DayDuration -> 0s)
 			const float DayP = CycleNorm / 0.56f;
-			Target = ComputeTargetForState(EDayPhase::Day, (1.0f - DayP) * 720.0f);
+			Target = ComputeTargetForState(EDayPhase::Day, (1.0f - DayP) * GetScheduledPhaseLength(GetWorld(), EDayPhase::Day));
 		}
 		else if (CycleNorm < 0.64f)
 		{
@@ -146,9 +164,9 @@ void AIslandAtmosphereController::Tick(float DeltaTime)
 		}
 		else
 		{
-			// 0.64..1.00 -> 8m Starry Night (480s -> 0s)
+			// 0.64..1.00 -> Starry Night (NightDuration -> 0s)
 			const float NightP = (CycleNorm - 0.64f) / 0.36f;
-			Target = ComputeTargetForState(EDayPhase::Night, (1.0f - NightP) * 480.0f);
+			Target = ComputeTargetForState(EDayPhase::Night, (1.0f - NightP) * GetScheduledPhaseLength(GetWorld(), EDayPhase::Night));
 		}
 		ApplyAtmosphere(Target, DeltaTime * 3.5f, !bStateInitialized);
 		UpdateSearchlights(DeltaTime, CurrentState.NightLightAlpha);
@@ -256,7 +274,7 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 	if (Phase == EDayPhase::Night)
 	{
 		// Moon rises in East (t=0 -> pitch -14), peaks overhead (t=0.5 -> pitch -56), sets in West (t=1 -> pitch -14)!
-		const float P = FMath::Clamp(1.0f - (TimeRemaining / 480.0f), 0.0f, 1.0f);
+		const float P = FMath::Clamp(1.0f - (TimeRemaining / GetScheduledPhaseLength(GetWorld(), EDayPhase::Night)), 0.0f, 1.0f);
 		FAtmosphereTarget T = ComputeTargetForPreset(EIslandAtmospherePreset::Night_Moon);
 		const float MoonPitch = -14.0f - 44.0f * FMath::Sin(P * PI);
 		const float MoonYaw   = FMath::Lerp(175.0f, 65.0f, P);
@@ -268,8 +286,8 @@ AIslandAtmosphereController::FAtmosphereTarget AIslandAtmosphereController::Comp
 		return ComputeTargetForPreset(EIslandAtmospherePreset::Evening_Sunset);
 	}
 
-	// Day phase (720s -> 0s): Real rising & setting Sun arc!
-	const float P = FMath::Clamp(1.0f - (TimeRemaining / 720.0f), 0.0f, 1.0f);
+	// Day phase (DayDuration -> 0s): Real rising & setting Sun arc!
+	const float P = FMath::Clamp(1.0f - (TimeRemaining / GetScheduledPhaseLength(GetWorld(), EDayPhase::Day)), 0.0f, 1.0f);
 	const FAtmosphereTarget Morning = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Morning);
 	const FAtmosphereTarget Noon    = ComputeTargetForPreset(EIslandAtmospherePreset::Day_Noon);
 	const FAtmosphereTarget Sunset  = ComputeTargetForPreset(EIslandAtmospherePreset::Evening_Sunset);

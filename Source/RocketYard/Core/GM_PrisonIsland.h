@@ -28,7 +28,7 @@ public:
 	float EveningBridgeDuration = 60.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
-	float NightDuration = 480.f;
+	float NightDuration = 420.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
 	float SuspicionInspectionThreshold = 50.f;

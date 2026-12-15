@@ -116,7 +116,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 2
 
-- [ ] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
+- [x] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu — ✅ 2026-12-15 · Kişi 3 · 13a71e5 · PR #48
   - **Sahip:** Kişi 2 (3 kişi onaylar) · **Boyut:** S
   - **Dosyalar:** yeni `docs/DIKEY_DILIM.md`
   - **Sorun:** Oyunda çok sayıda yarım sistem var. Neyin "bitmiş" sayılacağının ortak tanımı yok.
@@ -125,10 +125,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Her adım için "ölçülebilir" kabul kriterleri yaz. Örnek: "kota çubuğu her teslimde güncellenir", "satış sonucu ekranda 3 sn görünür".
     3. 3 kişi PR'da onaylasın.
   - **Bitti sayılır:**
-    - [ ] `docs/DIKEY_DILIM.md` main'de.
-    - [ ] 3 kişinin onayı PR'da var.
+    - [x] `docs/DIKEY_DILIM.md` main'de (PR #48 ile).
+    - [x] 3 kişinin onayı PR'da var. Kişi 1 ve Kişi 2'nin onayı Kişi 3 tarafından iletildi ve PR #48'e yorum olarak yazıldı; K1–K4 kararları olduğu gibi kabul edildi.
 
-- [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
+- [x] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — ✅ 2026-12-15 · Kişi 3 · 13a71e5 · PR #48
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `.github/pull_request_template.md` (eklendi), `AGENTS.md`
   - **Yapılacak:**
@@ -136,8 +136,9 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Eksik soru varsa ekle.
     3. İlk 2 PR'da gerçekten doldurulduğunu kontrol et.
   - **Bitti sayılır:**
-    - [ ] Şablon üzerinde 3 kişi anlaştı.
-    - [ ] F0 içindeki en az bir PR şablonla açıldı.
+    - [x] Şablon üzerinde 3 kişi anlaştı (onaylar PR #48'de).
+    - [x] F0 içindeki en az bir PR şablonla açıldı. PR #47 ve #48 şablonun bölümleriyle açıldı.
+  - Şablon gözden geçirildi ve eksik sorular eklendi (PR #48): faz kilidi, çoğaltma, proje kuralları, Shipping, test edilmeyenler.
 
 ### Kişi 3
 
@@ -189,6 +190,31 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 - [x] **F0-10** Göğüs kartına her oyuncu için farklı mahkûm numarası — ✅ 2026-12-15 · Kişi 3 · d4a39e8 · PR #45
   - [x] Sunucu 1000–9999 arası benzersiz numara veriyor, yeniden doğunca aynı kalıyor.
   - [x] 2 oyunculu PIE: sunucu ve istemci her piyonda aynı numarayı görüyor, yürürken kartın üstünde kalıyor.
+
+### Karar sonrası eklenenler (2026-12-15)
+
+- [x] **F0-11** Gece süresini 7 dk yap; atmosfer süreleri GameMode'dan okusun (Karar K1) — ✅ 2026-12-15 · Kişi 3 · d4d36c0 · PR #48
+  - **Sahip:** Kişi 3 (K1 kararı üzerine) · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Core/GM_PrisonIsland.h:31` (`NightDuration`), `Source/RocketYard/Environment/IslandAtmosphereController.cpp` (sabit 720 / 480)
+  - **Sorun:** Gün 21 dk (12 + 1 + 8); karar 20 dk. Atmosfer kodu gündüz ve gece sürelerini ayrıca sabit yazıyor, bu yüzden gece kısalınca ay yanlış yerden başlar.
+  - **Yapılacak:**
+    1. `NightDuration` 480 → 420.
+    2. Atmosfer gündüz ve gece uzunluğunu `GM_PrisonIsland`'ın varsayılanlarından okusun. İstemcide GameMode olmadığı için çoğaltılan `GameModeClass` üzerinden okunur.
+  - **Bitti sayılır:**
+    - [x] 2 oyunculu PIE'de gece 420 sn ile başlıyor; sunucu ve istemci aynı süreyi görüyor. Gece başladıktan 1,5 sn sonra ikisinde de 418,5 sn kaldı.
+    - [x] İstemcide ay gece boyunca hareket ediyor; sabit 480 kalmadı. İstemcideki ışık açısı 3 sn içinde değişti, `GameModeClass` istemciye geliyor.
+    - [x] Editör modülü derlendi; DLL commitlendi.
+
+- [x] **F0-12** Lacivert gemiyi haritada gardiyan gemisi olarak adlandır (Karar K4) — ✅ 2026-12-15 · Kişi 3 · 0d19a55 · PR #48
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Content/Maps/Main/Map_Island_Main.umap`, `Content/Art/Ships/GuardShip/SM_Boat_GuardShip`
+  - **Sorun:** Ana kara tarafındaki lacivert gemi gardiyan gemisi, ama haritada adı yok. Kod (F5-01) onu bulamaz.
+  - **Yapılacak:**
+    1. Aktörün etiketini (label) `GuardShip` yap.
+    2. `GuardShip` tag'i ekle; kod onu bu tag ile bulsun.
+  - **Bitti sayılır:**
+    - [x] Haritada `GuardShip` adlı ve tag'li tek aktör var; harita kaydedildi. Aktörün eski adı `Main_Boat_GuardShip` (StaticMeshActor_351, konum 5650 / -6800).
+    - [x] Oyunda (PIE) aktör `GuardShip` tag'iyle bulunabiliyor. 2 oyunculu PIE'de sunucuda da istemcide de 1 aktör bulundu.
 
 ### Acil düzeltmeler
 <!-- Fn-Hm biçiminde eklenir -->
@@ -288,7 +314,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
   - **Sorun:** Kapı artık anında alarm veriyor, ama eski "sonuç" RPC'si açık. "Temiz" yollayan oyuncu 12 sn boyunca kaçak eşyayla kapıdan geçebiliyor.
   - **Yapılacak:**
     1. RPC'yi ve ona bağlı durumu (12 sn muafiyet) sil.
-    2. Kullanılmayan mini oyun widget'ını ve kodunu kaldır, ya da bilinçli olarak geri getir. İkincisi seçilirse sonucu sunucu hesaplasın.
+    2. Kullanılmayan mini oyun widget'ını ve kodunu kaldır. Karar K2 (2026-12-15): mini oyun geri gelmeyecek; anında alarm ve dört kaçırma yolu kalıyor.
   - **Bitti sayılır:**
     - [ ] RPC kodda yok.
     - [ ] Kaçak eşyayla kapıdan geçen oyuncu her zaman alarm tetikliyor (PIE).
@@ -607,6 +633,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
   - **Bitti sayılır:**
     - [ ] Gecikmeli istemcide akşam sireni çalıyor.
     - [ ] `DayDuration` değiştirilince güneş ve ay buna uyuyor.
+  - ℹ️ Atmosferin gündüz ve gece uzunluğunu `GM_PrisonIsland`'dan okuması F0-11'de yapıldı (PR #48). Sirenin bağlanması ve bu kutucuğun doğrulanması hâlâ bu maddede.
 
 ### Kişi 3 — dünya
 
@@ -1026,7 +1053,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     1. Gemi gece başında açık denizden spline boyunca gelsin, iskeleye demirlesin ve sabaha karşı gitsin.
     2. Tezgah gemiyle birlikte gelsin ya da gemi demirleyince açılsın.
     3. Hafif dalga sallanmasını sadece görsel olarak ve istemcide uygula.
-    4. Gardiyan gemisi sabah gelsin.
+    4. Gardiyan gemisi sabah gelsin. Gardiyan gemisi, ana kara tarafındaki lacivert gemi: haritada `GuardShip` adlı ve tag'li aktör (Karar K4, F0-12).
   - **Bitti sayılır:**
     - [ ] 2 oyunculu PIE'de iki tarafta da gemi geliyor ve gidiyor; satış yalnızca demirliyken açık.
 
@@ -1177,12 +1204,13 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
   - **Sahip:** Kişi 1 (+ Kişi 2 menü) · **Boyut:** M
   - **Dosyalar:** yeni `RY_SaveGame`, `GM_PrisonIsland`, `GS_IslandState`
   - **Sorun:**
-    - Kayıt yok: gün, kasa ve roket ilerlemesi oyun kapanınca siliniyor. 21 dakikalık günlerden oluşan bir oyun için bu büyük eksik.
+    - Kayıt yok: gün, kasa ve roket ilerlemesi oyun kapanınca siliniyor. 20 dakikalık günlerden oluşan bir oyun için bu büyük eksik.
     - Kaybetme durumu yok: tek `Client_OnMatchEnded` çağrısı roket kalkışında (`RocketSiteBase.cpp:335`). Kota tutmazsa ya da herkes yakalanırsa ne olacağı tanımlı değil.
   - **Yapılacak:**
     1. Her sabah otomatik kaydet: gün, ortak kasa, roket aşaması ve parçaları, oyuncu başına kalıcı veri.
     2. Host menüden kaydı yükleyebilsin.
-    3. Kaybetme durumlarını GDD'ye yaz ve uygula (ör. 3 gün üst üste kota tutmazsa).
+    3. Kota cezalarını uygula (Karar K3, `docs/GDD.md` bölüm 2): 1 gün tutmazsa açık ertesi güne eklenir; 2 gün üst üste ödül kesilir; 3 gün üst üste maksimum enerji düşer. Ödülün nasıl kesileceğini, enerjinin ne kadar düşeceğini ve serinin ne zaman sıfırlanacağını ekiple netleştir. Değerler `DT_*` tablosunda olsun.
+    4. Başka kaybetme durumları (ör. herkes yakalanırsa) GDD'ye yazılsın.
   - **Bitti sayılır:**
     - [ ] Oyunu kapatıp açınca kaldığı günden devam ediyor.
     - [ ] Kaybetme durumu tetiklenebiliyor ve ekranı var.
