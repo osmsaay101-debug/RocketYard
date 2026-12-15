@@ -619,14 +619,15 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
   - **Bitti sayılır:**
     - [x] İstemci "Ana menü"ye basınca sadece kendisi `Map_MainMenu`'ye dönüyor; host `Map_Island_Main`'de oyunda kalıyor (2 oyunculu PIE'de doğrulandı: `host=Map_Island_Main client=Map_MainMenu`).
 
-- [ ] **F2-06** GameState geç gelirse HUD yeniden bağlansın — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-06** GameState geç gelirse HUD yeniden bağlansın — ✅ 2026-12-16 · Kişi 3 · fa6b307 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp:1714-1726` (`NativeConstruct` içindeki GameState bağlantısı)
   - **Sorun:** GameState geç gelirse HUD ona hiç bağlanmıyor ve tekrar denemiyor.
   - **Yapılacak:**
     1. GameState yoksa kısa aralıklarla (ör. 0,25 sn) yeniden dene, ya da `OnGameStateSet` olayına bağlan.
   - **Bitti sayılır:**
-    - [ ] Net emülasyonu açıkken (`NetEmulation.PktLag 300`) istemci HUD'ı saati ve kotayı gösteriyor.
+    - [x] Net emülasyonu açıkken (`NetEmulation.PktLag 300`) istemci HUD'ı saati ve kotayı gösteriyor.
+  - Not: UI/WBP_MainHUDBase.cpp TryBindIslandState: GameState yoksa 0,25 sn arayla yeniden deniyor. 2 oyunculu PIE, -PktLag=300 ile Tools/Tests/test_f2_06_late_gamestate.py 19/19 (docs/test/f2_06/report.txt). Gecikme gercek: istemci kota guncellemesi 0,3 sn'den gec geliyor. Istemci HUD'i saati, faz adini ve kotayi gosteriyor. Normal acilista GameState HUD'dan once geldigi icin gec gelme durumu ayrica zorlandi: istemci HUD'i GameState yokken yeniden kuruldu, GameState 1 sn sonra geri verildi. HUD 4 denemede kendisi baglandi; saat, kota ve sonraki kota olaylari geldi. Ayrica duzeltildi: HUD ekrandan kaldirilip geri eklenince yeniden baglanmiyordu.
 
 - [ ] **F2-07** Düşme hasarı ve yorgunluk geri bildirimi — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
