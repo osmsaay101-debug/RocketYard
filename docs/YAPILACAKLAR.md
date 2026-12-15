@@ -547,7 +547,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Kişi 2 — HUD ve pencereler
 
-- [ ] **F2-01** HUD sınıfını alt widget'lara böl — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f2-01-hud-bolme
+- [x] **F2-01** HUD sınıfını alt widget'lara böl — ✅ 2026-12-16 · Kişi 3 · 31470a4 · PR #62
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Source/RocketYard/UI/WBP_MainHUDBase.cpp` (3.801 satır)
   - **Sorun:** Envanter, duraklatma, ayarlar, yükseltme tezgahı, mesajlar ve mini oyunlar hepsi tek sınıfta. Her yeni özellik bu dosyayı büyütüyor; iki kişi aynı anda çalışamıyor.
@@ -555,8 +555,9 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     1. En az şu parçalara ayır: `HUD_Status` (saat, faz, kota, roket), `HUD_Notifications`, `HUD_Hotbar`, `HUD_Stamina`, `Window_Inventory`, `Window_Pause`, `Window_Settings`, `Window_Upgrade`, `Window_Trade`, `Window_Choice`.
     2. Davranış değişmesin; bu bir taşıma işi.
   - **Bitti sayılır:**
-    - [ ] Hiçbir dosya 1.000 satırı geçmiyor.
-    - [ ] Tüm pencereler eskisi gibi açılıyor (PIE kontrol listesi PR'da).
+    - [x] Hiçbir dosya 1.000 satırı geçmiyor.
+    - [x] Tüm pencereler eskisi gibi açılıyor (PIE kontrol listesi PR'da).
+  - Not: Bölme dosya düzeyinde yapıldı: sınıf yine tek (`UWBP_MainHUDBase`), kod `UI/WBP_MainHUD_*.cpp` dosyalarına taşındı. En büyük dosya 648 satır. Window_Trade (`WBP_NightBoatTradeBase`) ve Window_Choice (`WBP_ChoicePromptBase`) zaten ayrı sınıflardı. Diğer maddelerdeki `WBP_MainHUDBase.cpp:<satır>` numaraları artık eski; kod aynı adla ilgili parça dosyasında. Test: `Tools/Tests/test_f2_01_hud_windows.py`.
 
 - [ ] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir
   - **Sahip:** Kişi 3 · **Boyut:** M

@@ -253,6 +253,18 @@ protected:
 
 private:
 	void BuildDefaultLayout();
+	// F2-01: BuildDefaultLayout calls these in order; each lives in the WBP_MainHUD_*.cpp file of its part.
+	void BuildLayout_HotbarAndStamina(class UCanvasPanel* Canvas);
+	void BuildLayout_StatusTop(class UCanvasPanel* Canvas);
+	void BuildLayout_CenterPrompts(class UCanvasPanel* Canvas);
+	void BuildLayout_InventoryWindow(class UCanvasPanel* Canvas);
+	void BuildLayout_SplitPopup(class UCanvasPanel* Canvas);
+	void BuildLayout_FishPopup(class UCanvasPanel* Canvas);
+	void BuildLayout_DragGhost(class UCanvasPanel* Canvas);
+	void BuildLayout_PauseAndSettings(class UCanvasPanel* Canvas);
+	void BuildLayout_UpgradeWindow(class UCanvasPanel* Canvas);
+	class UOverlay* WrapInRivetedPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, UTexture2D* PanelTex);
+	UButton* MakeBrassActionBtn(const FName BtnName, const TCHAR* LabelStr, int32 FontSz, float MinH, TObjectPtr<UTextBlock>* OutLblPtr = nullptr);
 	void LoadConceptCAssets();
 	void RefreshAllFromIslandState();
 	void RefreshInventoryGrid(UCOMP_PrisonerStash* Stash);
