@@ -1,0 +1,35 @@
+34 static meshes without collision
+SM_MineTimber_Lamp                           CTF_USE_DEFAULT        tris    624 size [24, 24, 35]       uses   2 (collision on   1) /Game/Art/MineElevator/SM_MineTimber_Lamp | K1_VoxelMineGrid_Main/TimberLampISM(NO_COLLISION); K1_VoxelMineGrid_Main/GhostLampISM(QUERY_ONLY)
+SM_Prisoner_V3_FPArm                         CTF_USE_DEFAULT        tris   4004 size [109, 25, 24]      uses   0 (collision on   0) /Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm | 
+SM_Prisoner_V3_FPArm_Flash                   CTF_USE_DEFAULT        tris   4004 size [48, 25, 102]      uses   0 (collision on   0) /Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm_Flash | 
+SM_Farm_DenseCornCluster                     CTF_USE_DEFAULT        tris    985 size [257, 243, 285]    uses   1 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_DenseCornCluster | DenseCornfieldManager_Main/DenseCornISM(NO_COLLISION)
+SM_Farm_DroopingCornCob                      CTF_USE_DEFAULT        tris    153 size [38, 47, 53]       uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_DroopingCornCob | 
+SM_Farm_ExoticPlant_Detailed                 CTF_USE_SIMPLE_AS_COMPLEX tris    744 size [100, 101, 192]    uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_ExoticPlant_Detailed | 
+SM_Farm_OrganicCornCrops                     CTF_USE_SIMPLE_AS_COMPLEX tris  21684 size [4858, 5198, 571]  uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_OrganicCornCrops | 
+SM_Farm_OrganicSoilField                     CTF_USE_SIMPLE_AS_COMPLEX tris    966 size [4800, 5200, 322]  uses   1 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_OrganicSoilField | Farm_Organic_SoilField/StaticMeshComponent0(NO_COLLISION)
+SM_Farm_PumpkinPatch                         CTF_USE_SIMPLE_AS_COMPLEX tris    656 size [205, 186, 63]     uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_PumpkinPatch | 
+SM_Farm_Weed_Gold                            CTF_USE_DEFAULT        tris  50000 size [88, 101, 92]      uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Gold | 
+SM_Farm_Weed_Green                           CTF_USE_DEFAULT        tris  50000 size [88, 97, 91]       uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Green | 
+SM_Farm_Weed_Purple                          CTF_USE_DEFAULT        tris  50000 size [89, 96, 92]       uses   0 (collision on   0) /Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Purple | 
+SM_Sky_StarDome                              CTF_USE_DEFAULT        tris    840 size [87334, 86700, 39097] uses   1 (collision on   0) /Game/Art/MapOverhaul/Sky/SM_Sky_StarDome | MapV2_NightStarDome/StaticMeshComponent0(NO_COLLISION)
+SM_DormBridgeGate_Chains                     CTF_USE_DEFAULT        tris   8256 size [44, 130, 47]      uses   1 (collision on   0) /Game/Art/Security/SM_DormBridgeGate_Chains | K1_DormBridgeGate/ChainsMesh(NO_COLLISION)
+SM_XRay_FuseLever                            CTF_USE_DEFAULT        tris     64 size [8, 14, 26]        uses   1 (collision on   0) /Game/Art/Security/SM_XRay_FuseLever | K1_XRayFuseBox/LeverMesh(NO_COLLISION)
+SM_Boat_StripClub_DiscoBall                  CTF_USE_DEFAULT        tris   1140 size [85, 85, 83]       uses   1 (collision on   0) /Game/Art/Ships/Boat_StripClub/SM_Boat_StripClub_DiscoBall | Dorm_Boat_StripClub_DiscoBall/BallMesh(NO_COLLISION)
+SM_FishingRod_Reel                           CTF_USE_DEFAULT        tris   1072 size [14, 20, 23]       uses   0 (collision on   0) /Game/Art/Tools/SM_FishingRod_Reel | 
+SM_Upg_Flash_Lv2                             CTF_USE_DEFAULT        tris   3348 size [12, 12, 22]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Flash_Lv2 | 
+SM_Upg_Flash_Lv3                             CTF_USE_DEFAULT        tris   2480 size [19, 19, 12]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Flash_Lv3 | 
+SM_Upg_Flash_Lv4                             CTF_USE_DEFAULT        tris   2784 size [7, 9, 16]         uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Flash_Lv4 | 
+SM_Upg_Flash_Lv5                             CTF_USE_DEFAULT        tris   2068 size [21, 21, 27]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Flash_Lv5 | 
+SM_Upg_Hoe_Lv2                               CTF_USE_DEFAULT        tris   4044 size [7, 7, 82]         uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Hoe_Lv2 | 
+SM_Upg_Hoe_Lv3                               CTF_USE_DEFAULT        tris    740 size [32, 9, 23]        uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Hoe_Lv3 | 
+SM_Upg_Hoe_Lv4                               CTF_USE_DEFAULT        tris    516 size [24, 13, 6]        uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Hoe_Lv4 | 
+SM_Upg_Hoe_Lv5                               CTF_USE_DEFAULT        tris   1916 size [12, 12, 9]        uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Hoe_Lv5 | 
+SM_Upg_PickAxe_Lv2                           CTF_USE_DEFAULT        tris   4604 size [8, 8, 58]         uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_PickAxe_Lv2 | 
+SM_Upg_PickAxe_Lv3                           CTF_USE_DEFAULT        tris   1280 size [21, 15, 24]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_PickAxe_Lv3 | 
+SM_Upg_PickAxe_Lv4                           CTF_USE_DEFAULT        tris   1748 size [28, 4, 31]        uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_PickAxe_Lv4 | 
+SM_Upg_PickAxe_Lv5                           CTF_USE_DEFAULT        tris   2596 size [13, 10, 25]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_PickAxe_Lv5 | 
+SM_Upg_Rod_Lv2                               CTF_USE_DEFAULT        tris   2112 size [6, 6, 36]         uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Rod_Lv2 | 
+SM_Upg_Rod_Lv3                               CTF_USE_DEFAULT        tris   4272 size [10, 7, 106]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Rod_Lv3 | 
+SM_Upg_Rod_Lv4                               CTF_USE_DEFAULT        tris   1396 size [13, 10, 17]       uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Rod_Lv4 | 
+SM_Upg_Rod_Lv5                               CTF_USE_DEFAULT        tris   2124 size [11, 11, 134]      uses   0 (collision on   0) /Game/Art/Tools/Upgrades/SM_Upg_Rod_Lv5 | 
+SM_Farm_CornFieldCrops                       CTF_USE_DEFAULT        tris  25360 size [1597, 1368, 290]  uses   0 (collision on   0) /Game/Art/WorkZones/SM_Farm_CornFieldCrops | 

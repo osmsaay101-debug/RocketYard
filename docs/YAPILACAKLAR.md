@@ -480,7 +480,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
       - Köprü dedektörü çevresi, mağaradaki fırın: oyuncu bakışından gri kutu ya da beyaz şerit görünmüyor.
       - Fırın yakınındaki `MapV2_Coast_Rock_15`: dağın yüzeyinde duruyor; dağın çarpışması olmadığı için tarama onu havada sanıyor.
 
-- [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f1-16-carpisma
+- [x] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle — ✅ 2026-12-16 · Kişi 3 · 8b8dc49 · PR #56
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Content/Art/**/SM_*` (disko topu, köprü zincirleri, ekinler, balkabakları, korkuluk, sigorta kolu, olta makarası, alet yükseltme modelleri…)
   - **Sorun:** 31 modelin hiç çarpışması yok; içlerinden geçiliyor.
@@ -489,8 +489,8 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Oyuncunun içinden geçmesi gerekenler (ekin, süs) `NoCollision` kalsın, ama bu bilinçli olsun ve rehbere yazılsın.
     3. Geri kalanlara kutu, kapsül ya da birkaç convex ekle.
   - **Bitti sayılır:**
-    - [ ] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor.
-    - [ ] Oyunda korkuluk ve köprüden geçilmiyor.
+    - [x] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor. Bugün 36 model; 2'sine eklendi, 34'ü bilinçli olarak yok (`docs/STIL_REHBERI.md` → "Bilinçli olarak çarpışmasız modeller").
+    - [x] Oyunda korkuluk ve köprüden geçilmiyor. PIE yürüme testi 15/15 (`Tools/UE5/test_f1_16_walkthrough.py`, `docs/img/f1_16/`): korkuluk (`SM_Farm_Scarecrow`) ve saman arabası 4 yönden durduruyor; köprü kafesinin zemininde duruluyor, yan duvarlarından çıkılmıyor.
 
 - [x] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir — ✅ 2026-12-15 · Kişi 2 · c29f6bc · PR #55
   - **Sahip:** Kişi 3 · **Boyut:** M
@@ -509,7 +509,33 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [x] 7 gemi (+ iç mekân, oyun masaları, eski gardiyan gemisi), 2 rampa, 3 iskele ve 19 basit prop `CTF_USE_DEFAULT` + basit `KBoxElem` kutularına çevrildi (toplam 34 mesh; denetimde 15/15 gemi/rampa/iskelede 0 complex-as-simple, `Tools/UE5/fix_f1_17_ship_collisions.py`).
     - [x] PIE'de oyuncu striptiz yatı rampası+güvertesinde (`715.5 cm`, `Z: 306.0→306.2`) ve kumarhane gemisi güvertesinde (`503.9 cm`, `Z: 298.0→281.8`) takılmadan yürüdü.
 
+- [ ] **F1-18** Haritadaki ağaçların ve palmiyelerin gövdesine çarpışma ver
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `SM_Dorm_PalmTree`, `SM_Dorm_CoastalTree`, `Map_Island_Main.umap` (`Dorm_Nature_Palm_*`, `Dorm_Nature_Tree_*`, `ForestDense_Tree_*`)
+  - **Sorun:** F1-16'daki taramada bulundu (2026-12-15).
+    - Yatakhane adasındaki ve sık ormandaki ağaçların haritadaki bileşenleri `NoCollision`; içlerinden geçiliyor.
+    - Modellerin tek basit şekli var: yaprakları da içine alan büyük bir kutu, yaklaşık 9 m × 9 m. Çarpışmayı açmak ağacın çevresinde görünmez bir duvar yapar.
+  - **Yapılacak:**
+    1. Modellerin çarpışmasını gövdeye oturan bir kapsülle (ya da birkaç convex) değiştir.
+    2. Haritadaki bileşenleri `BlockAll` yap.
+    3. Kesilebilen ağaçlara (`ChoppableTree`) dokunma; onların kendi gövde çarpışması var.
+  - **Bitti sayılır:**
+    - [ ] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE).
+
 ### Acil düzeltmeler
+- [ ] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** `Tools/UE5/fix_f1_17_ship_collisions.py` ve bu betiğin değiştirdiği gemi dışı modeller (`SM_ConcreteYardPad`, `SM_PrisonFenceSection`, `SM_Farm_OrganicFence` ve diğerleri)
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F1-16 sırasında).
+    - Temiz main'de (`ea0c3af`) duman testi 10/14. "sprints faster than walking" ve "stamina drops while sprinting" sunucuda ve istemcide düşüyor. Oyuncu yürüme aşamasında ortalama 62 ve 16 cm/s ilerleyip duruyor (PR #55'ten önce 324 cm/s); koşu aşamasında hiç ilerlemiyor (0 cm/s).
+    - Doğma yeri yatakhane avlusu (11740, −16200, 733). PR #55 avlunun beton zemininin ve çitlerin çarpışmasını da kutularla değiştirmiş.
+    - Tarla çitinin (`Farm_Organic_Fence`) doğu kenarından artık dışarı çıkılabiliyor. `Tools/UE5/test_f1_16_walkthrough.py` testinde çit testi PR #55'ten önce geçiyordu, şimdi düşüyor.
+  - **Yapılacak:**
+    1. Oyuncunun takıldığı nesneyi bul. Aday: avlu zeminine verilen yeni kutu.
+    2. Gemi dışındaki modellerin yeni kutularını onların şekline göre düzelt ya da önceki çarpışmayı geri getir.
+  - **Bitti sayılır:**
+    - [ ] Duman testi 14/14.
+    - [ ] `test_f1_16_walkthrough.py` 15/15.
 
 ### Faz çıkış testi
 - [ ] Test betiği ya da konsolla F1-01 … F1-12 RPC'lerinin her birine sahte parametre yollandı; hepsi reddedildi. Sonuç PR'da.
