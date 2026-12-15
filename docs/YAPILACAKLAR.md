@@ -324,7 +324,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] RPC'de kalite parametresi yok.
     - [ ] Erken, zamanında ve geç pişirme farklı kalite veriyor.
 
-- [ ] **F1-06** Eski dedektör RPC'sini ve kullanılmayan dedektör mini oyununu kaldır
+- [ ] **F1-06** Eski dedektör RPC'sini ve kullanılmayan dedektör mini oyununu kaldır — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp:93` (`Server_ReportDetectorResult(bool bHitGreenSpot)`), çağıran `UI/WBP_DetectorMiniGameBase.cpp:254`, `Source/RocketYard/AI_And_Events/BridgeDetectorGate.*`
   - **Sorun:** Kapı artık anında alarm veriyor, ama eski "sonuç" RPC'si açık. "Temiz" yollayan oyuncu 12 sn boyunca kaçak eşyayla kapıdan geçebiliyor.
@@ -335,7 +335,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] RPC kodda yok.
     - [ ] Kaçak eşyayla kapıdan geçen oyuncu her zaman alarm tetikliyor (PIE).
 
-- [ ] **F1-07** Faz atlama ve debug komutlarını yalnızca host'a ve geliştirme build'ine aç
+- [ ] **F1-07** Faz atlama ve debug komutlarını yalnızca host'a ve geliştirme build'ine aç — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/UI/PC_PrisonerController_K2.cpp:523` (`Server_DebugAdvancePhase`), aynı dosyadaki admin RPC'leri (`:91-109`)
   - **Sorun:** `Server_DebugAdvancePhase` hiçbir kontrol yapmadan `GM->AdvancePhase()` çağırıyor; herhangi bir misafir günü ya da fazı atlatabiliyor. Admin RPC'leri ise `IsHostAdmin()` ile korunuyor.
@@ -346,7 +346,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] İstemciden faz atlama çağrısı hiçbir şey yapmıyor (PIE'de istemci olarak denendi).
     - [ ] Host'ta çalışıyor.
 
-- [ ] **F1-08** Taşıma RPC'sine aktör türü ve mesafe kontrolü ekle
+- [ ] **F1-08** Taşıma RPC'sine aktör türü ve mesafe kontrolü ekle — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:2318` (`Server_AttachCarriedActor(AActor*)`)
   - **Sorun:** RPC yalnızca null, `CarriedActor` ve `CarryAttachPoint` kontrolü yapıyor; tür, mesafe ve sahiplik kontrolü yok. Oyuncu başka bir oyuncuyu, gemi parçasını ya da haritadaki herhangi bir aktörü kendine bağlayabiliyor.
@@ -358,7 +358,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Uydurma aktörle ya da uzaktan çağrı reddediliyor.
     - [ ] Normal taşıma çalışıyor.
 
-- [ ] **F1-09** Ortak kasa harcamasına sunucu karar versin
+- [ ] **F1-09** Ortak kasa harcamasına sunucu karar versin — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/AI_And_Events/BlackMarketShipBase.cpp:134` (`bMustUseSharedVault = bUseSharedVault`, `:149`'da `Row->bRequiresSharedVault` ile birleşiyor)
   - **Sorun:** Ortak kasayı kullanma bilgisi istemciden geliyor; diğer oyuncuların onayı olmadan `SharedVaultCoins` harcanıyor. Herkes takımın kasasını kişisel alışverişe harcayabiliyor.
@@ -406,7 +406,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Saniyede 20 vuruş yollayan test betiği ancak normal hızda ilerleme sağlıyor.
     - [ ] Normal oyunda vuruş hissi değişmedi.
 
-- [ ] **F1-12** Zulayı yalnızca sahibine kopyala
+- [ ] **F1-12** Zulayı yalnızca sahibine kopyala — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerStash.cpp:55-56` (`GetLifetimeReplicatedProps`: `LegalBasket`, `SecretStash`, düz `DOREPLIFETIME`)
   - **Sorun:** Oyuncu zulası herkese kopyalanıyor; herkes herkesin kaçak eşyasını görebiliyor.
