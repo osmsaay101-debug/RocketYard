@@ -429,7 +429,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Beş akışın beşi de istemci olarak oynanabiliyor (PIE).
     - [ ] Reddedilme durumunda mesaj görünüyor.
 
-- [ ] **F1-14** Sabotaj (sigorta kutusu) ve kumar gibi sunucuda doğru kurulu akışlarda reddetme mesajları
+- [ ] **F1-14** Sabotaj (sigorta kutusu) ve kumar gibi sunucuda doğru kurulu akışlarda reddetme mesajları — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-14-kumar-sabotaj-mesaj
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Activities/DiceDealer.*`, `ArmWrestleTable.*`, sigorta kutusu sınıfı
   - **Sorun:**
