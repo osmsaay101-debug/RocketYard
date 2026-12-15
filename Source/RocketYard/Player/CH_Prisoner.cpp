@@ -38,6 +38,15 @@
 #include "InputAction.h"
 #include "InputActionValue.h"
 #include "InputCoreTypes.h"
+#include "HAL/IConsoleManager.h"
+
+#if !UE_BUILD_SHIPPING
+static TAutoConsoleVariable<int32> CVarDevStarterKit(
+	TEXT("ry.DevStarterKit"),
+	0,
+	TEXT("1 = each prisoner spawns with the dev starter kit (100 Wood, 100 MetalSupport, 100 Tallow, 500 coins). Server only; not in Shipping."),
+	ECVF_Default);
+#endif
 #include "InputMappingContext.h"
 #include "InputModifiers.h"
 #include "GameFramework/PlayerController.h"
@@ -338,8 +347,10 @@ void ACH_Prisoner::BeginPlay()
 		ApplyToolLevelEffects();
 	}
 
-	// DEV STARTER KIT - active until release: 100 Wood, 100 MetalSupport, 100 Tallow, $500
-	if (HasAuthority() && StashComponent)
+#if !UE_BUILD_SHIPPING
+	// DEV STARTER KIT (100 Wood, 100 MetalSupport, 100 Tallow, $500): off by default so the real
+	// economy is what gets tested. Turn on with "ry.DevStarterKit 1" before the prisoners spawn.
+	if (HasAuthority() && StashComponent && CVarDevStarterKit.GetValueOnGameThread() > 0)
 	{
 		auto GrantDevItem = [this](const TCHAR* Id, const TCHAR* Name, int32 Qty)
 		{
@@ -356,6 +367,7 @@ void ACH_Prisoner::BeginPlay()
 		GrantDevItem(TEXT("Tallow"), TEXT("Ic Yagi"), 100);
 		StashComponent->PersonalBlackMarketCoins = FMath::Max(StashComponent->PersonalBlackMarketCoins, 500);
 	}
+#endif
 }
 
 void ACH_Prisoner::Tick(float DeltaSeconds)
