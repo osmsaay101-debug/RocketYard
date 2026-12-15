@@ -141,7 +141,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 3
 
-- [ ] **F0-07** Sanat yönü kararı ve stil rehberi
+- [ ] **F0-07** Sanat yönü kararı ve stil rehberi — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-07-08-stil-duman-testi
   - **Sahip:** Kişi 3 (3 kişi onaylar) · **Boyut:** M
   - **Dosyalar:** yeni `docs/STIL_REHBERI.md`, örnek sahne `Content/Maps/TestMaps/Map_StyleTest.umap`
   - **Sorun:** İki sanat tarzı karışık; oyunun "ucuz" görünmesinin en büyük nedeni bu.
@@ -163,7 +163,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [ ] Test sahnesi main'de.
     - [ ] 3 kişinin onayı PR'da.
 
-- [ ] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle
+- [ ] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-07-08-stil-duman-testi
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** yeni `Tools/Tests/` (Python editör betiği + çalıştırma talimatı)
   - **Sorun:** İncelemede kullanılan 2 oyunculu PIE testi yerel bir geçici klasörde duruyor. Ekipte kimse aynı testi çalıştıramıyor.
