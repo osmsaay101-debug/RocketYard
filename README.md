@@ -1,6 +1,6 @@
 # Rocket Yard
 
-**1–10 Kişilik Co-op Mahkum Adası, Kaçakçılık, Pazarlık ve Roketle Kaçış Simülasyonu (Unreal Engine 5)**
+**1–8 Kişilik Co-op Mahkum Adası, Kaçakçılık, Pazarlık ve Roketle Kaçış Simülasyonu (Unreal Engine 5)**
 
 ## Ekip Rolleri
 - **Kişi 1 (Sistem & Multiplayer / C++):** `GM_PrisonIsland`, `GS_IslandState`, Steam Lobi, `COMP_PrisonerStash`, `AI_GuardPatrol`, RPC & Replication.

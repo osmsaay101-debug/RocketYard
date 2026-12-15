@@ -1,8 +1,8 @@
 # ROCKET YARD — Oyun Tasarım Dokümanı (GDD v2.0)
 
-**1–10 Kişilik Co-op Mahkum Adası, Kaçakçılık, Gece Teknesi Ticareti ve Roketle Kaçış Simülasyonu**
+**1–8 Kişilik Co-op Mahkum Adası, Kaçakçılık, Gece Teknesi Ticareti ve Roketle Kaçış Simülasyonu**
 
-- **Oyuncu Sayısı:** 1 – 10 Co-op (Listen Server / Steam P2P)
+- **Oyuncu Sayısı:** 1 – 8 Co-op (Listen Server / Steam P2P)
 - **Oyun Motoru:** Unreal Engine 5.8 (`5.8.4`) — C++ Base + Blueprint Child + DataTable Modüler Mimari
 - **Görsel Stil:** Stilize / Low-Poly
 - **İlham Kaynakları:** Schedule 1, Sea of Thieves (SoT), R.E.P.O, Liar's Bar

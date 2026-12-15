@@ -559,7 +559,7 @@ void UWBP_MainMenuBase::RefreshLobbyPlayerList()
 
 	if (Txt_PlayersHdr)
 	{
-		Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKI MAHKUMLAR  (%d / %d)"), PlayerCount, DefaultMaxPlayers)));
+		Txt_PlayersHdr->SetText(FText::FromString(FString::Printf(TEXT("ODADAKI MAHKUMLAR  (%d / %d)"), PlayerCount, FMath::Clamp(DefaultMaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers))));
 	}
 
 	const FString Combined = Names.Num() > 0 ? FString::Join(Names, TEXT("\n")) : TEXT("Henuz oyuncu yok");
@@ -591,7 +591,7 @@ void UWBP_MainMenuBase::HandleHostClicked()
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
 		SetStatusText(FText::FromString(TEXT("Oda kuruluyor...")));
-		LobbySub->CreateLobby(DefaultMaxPlayers, IsLANChecked());
+		LobbySub->CreateLobby(FMath::Clamp(DefaultMaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers), IsLANChecked());
 	}
 }
 
