@@ -559,7 +559,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [x] Tüm pencereler eskisi gibi açılıyor (PIE kontrol listesi PR'da).
   - Not: Bölme dosya düzeyinde yapıldı: sınıf yine tek (`UWBP_MainHUDBase`), kod `UI/WBP_MainHUD_*.cpp` dosyalarına taşındı. En büyük dosya 648 satır. Window_Trade (`WBP_NightBoatTradeBase`) ve Window_Choice (`WBP_ChoicePromptBase`) zaten ayrı sınıflardı. Diğer maddelerdeki `WBP_MainHUDBase.cpp:<satır>` numaraları artık eski; kod aynı adla ilgili parça dosyasında. Test: `Tools/Tests/test_f2_01_hud_windows.py`.
 
-- [ ] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir
+- [ ] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`Txt_PhaseName = nullptr` `:487`; `Txt_ActiveNightBoat`, `Bar_RocketProgress = nullptr` `:1043-1044`; kota paneli `:492-515`; `HandleDailyQuotasUpdated` `:3409`), `GS_IslandState`
   - **Sorun:**
