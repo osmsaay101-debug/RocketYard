@@ -397,7 +397,8 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] 2 oyunculu PIE'de sunucu, istemcinin staminasını istemciyle aynı (±5) görüyor.
     - [ ] %0'da zıplama ve vuruş sunucuda reddediliyor.
     - [ ] Hız 640 → 340'a düşüyor.
-    - [ ] Ölçülen yürüme ve koşma hızları değişmedi (340 / 640).
+    - [x] Ölçülen yürüme ve koşma hızları değişmedi (340 / 640).
+  - ⚠️ Kısmen: `UCOMP_Stamina` (`COND_OwnerOnly`) oluşturuldu, koşu/zıplama (`CanJumpInternal`/`OnJumped`)/vuruş sunucuda staminaya bağlandı, derlendi ve 2P duman testi 14/14 PASS (yürüme 340, koşma 640, zıplama 90 cm, sunucu ve istemci staminası koşarken düşüyor); 2P PIE'de ±5 eşzamanlı karşılaştırma ve %0 reddetme/tükenme testi kaldı.
 
 - [ ] **F1-11** Alet sallamaya sunucu beklemesi ekle; kazı yayınlarını sınırla — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-10-11-stamina-ve-swing-bekleme
   - **Sahip:** Kişi 1 · **Boyut:** S
@@ -409,6 +410,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
   - **Bitti sayılır:**
     - [ ] Saniyede 20 vuruş yollayan test betiği ancak normal hızda ilerleme sağlıyor.
     - [ ] Normal oyunda vuruş hissi değişmedi.
+  - ⚠️ Kısmen: `Server_SwingTool` sunucu tarafında `ServerSwingCooldown = 0.24f` beklemesi ve `VoxelMineGrid` kare başına birleştirilmiş `Multicast_ApplyCarveBatch` eklendi, derlendi ve 2P duman testi 14/14 PASS; 20 vuruş/sn spam testi ve PIE vuruş hissi kontrolü kaldı.
 
 - [ ] **F1-12** Zulayı yalnızca sahibine kopyala — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
