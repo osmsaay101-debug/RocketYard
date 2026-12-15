@@ -5,6 +5,7 @@
 #include "Misc/OutputDeviceNull.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/PC_PrisonerController.h"
+#include "GameFramework/GameStateBase.h"
 #include "InputCoreTypes.h"
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
@@ -98,6 +99,40 @@ void URYTestLibrary::OfferContrabandLater(APC_PrisonerController* Player, const 
 		{
 			P->OfferContrabandFind(Item, nullptr);
 		}
+	});
+#endif
+}
+
+void URYTestLibrary::RebuildWidgetWithLateGameState(UUserWidget* Widget, float HideSeconds)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Widget ? Widget->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakWidget = TWeakObjectPtr<UUserWidget>(Widget), HideSeconds]()
+	{
+		UUserWidget* W = WeakWidget.Get();
+		UWorld* Wld = W ? W->GetWorld() : nullptr;
+		if (!Wld)
+		{
+			return;
+		}
+		TWeakObjectPtr<AGameStateBase> Saved = Wld->GetGameState();
+		Wld->SetGameState(nullptr);
+		W->RemoveFromParent();
+		W->AddToViewport(0);
+		RunLater(Wld, HideSeconds, [WeakWorld = TWeakObjectPtr<UWorld>(Wld), Saved]()
+		{
+			if (UWorld* Back = WeakWorld.Get())
+			{
+				if (!Back->GetGameState() && Saved.IsValid())
+				{
+					Back->SetGameState(Saved.Get());
+				}
+			}
+		});
 	});
 #endif
 }

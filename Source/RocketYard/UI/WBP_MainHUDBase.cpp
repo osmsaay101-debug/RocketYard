@@ -181,24 +181,59 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (PauseOverlayRoot)   PauseOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UpgradeOverlayRoot) UpgradeOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 
+	if (!TryBindIslandState())
+	{
+		// The GameState has not replicated to this client yet: keep looking until it arrives
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(IslandStateRetryTimer, FTimerDelegate::CreateWeakLambda(this, [this]()
+			{
+				++IslandStateBindRetries;
+				TryBindIslandState();
+			}), IslandStateRetrySeconds, true);
+		}
+	}
+}
+
+bool UWBP_MainHUDBase::TryBindIslandState()
+{
+	if (CachedIslandState.IsValid())
+	{
+		return true;
+	}
+
 	UWorld* World = GetWorld();
 	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
-	CachedIslandState = IslandState;
-
-	if (IslandState)
+	if (!IslandState)
 	{
-		IslandState->OnPhaseChanged.AddDynamic(this, &UWBP_MainHUDBase::HandlePhaseChanged);
-		IslandState->OnDailyQuotasUpdated.AddDynamic(this, &UWBP_MainHUDBase::HandleDailyQuotasUpdated);
-		IslandState->OnVaultUpdated.AddDynamic(this, &UWBP_MainHUDBase::HandleSharedVaultUpdated);
-		IslandState->OnNightBoatChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleNightBoatChanged);
-		IslandState->OnRocketProgressUpdated.AddDynamic(this, &UWBP_MainHUDBase::HandleRocketProgressUpdated);
-
-		RefreshAllFromIslandState();
+		return false;
 	}
+
+	CachedIslandState = IslandState;
+	World->GetTimerManager().ClearTimer(IslandStateRetryTimer);
+
+	IslandState->OnPhaseChanged.AddDynamic(this, &UWBP_MainHUDBase::HandlePhaseChanged);
+	IslandState->OnDailyQuotasUpdated.AddDynamic(this, &UWBP_MainHUDBase::HandleDailyQuotasUpdated);
+	IslandState->OnVaultUpdated.AddDynamic(this, &UWBP_MainHUDBase::HandleSharedVaultUpdated);
+	IslandState->OnNightBoatChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleNightBoatChanged);
+	IslandState->OnRocketProgressUpdated.AddDynamic(this, &UWBP_MainHUDBase::HandleRocketProgressUpdated);
+
+	RefreshAllFromIslandState();
+
+	if (IslandStateBindRetries > 0)
+	{
+		UE_LOG(LogTemp, Log, TEXT("HUD: GameState arrived late, bound after %d retries"), IslandStateBindRetries);
+	}
+	return true;
 }
 
 void UWBP_MainHUDBase::NativeDestruct()
 {
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(IslandStateRetryTimer);
+	}
+
 	if (AGS_IslandState* IslandState = CachedIslandState.Get())
 	{
 		IslandState->OnPhaseChanged.RemoveDynamic(this, &UWBP_MainHUDBase::HandlePhaseChanged);
@@ -207,6 +242,8 @@ void UWBP_MainHUDBase::NativeDestruct()
 		IslandState->OnNightBoatChanged.RemoveDynamic(this, &UWBP_MainHUDBase::HandleNightBoatChanged);
 		IslandState->OnRocketProgressUpdated.RemoveDynamic(this, &UWBP_MainHUDBase::HandleRocketProgressUpdated);
 	}
+	CachedIslandState = nullptr; // so a later NativeConstruct (HUD added back) binds again
+	IslandStateBindRetries = 0;
 
 	if (UpgradePreviewStage)
 	{

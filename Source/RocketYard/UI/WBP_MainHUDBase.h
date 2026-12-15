@@ -111,7 +111,7 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnQuotasRefreshed(const TArray<FResourceQuotaEntry>& Quotas);
 
-protected:
+private:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
 	virtual void NativeDestruct() override;
@@ -302,6 +302,24 @@ private:
 	UButton* MakeBrassActionBtn(const FName BtnName, const TCHAR* LabelStr, int32 FontSz, float MinH, TObjectPtr<UTextBlock>* OutLblPtr = nullptr);
 	void LoadConceptCAssets();
 	void RefreshAllFromIslandState();
+
+	/** Binds to the island GameState. On a client it can replicate after the HUD is built; then this
+	 *  retries every IslandStateRetrySeconds until it is there. Returns true once bound. */
+	bool TryBindIslandState();
+	FTimerHandle IslandStateRetryTimer;
+	int32 IslandStateBindRetries = 0;
+	static constexpr float IslandStateRetrySeconds = 0.25f;
+
+public:
+	/** Test/diagnostics: true once the HUD listens to the island GameState */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	bool IsBoundToIslandState() const { return CachedIslandState.IsValid(); }
+
+	/** Test/diagnostics: how many retries it took to find the GameState (0 = it was there at once) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	int32 GetIslandStateBindRetries() const { return IslandStateBindRetries; }
+
+private:
 	void RefreshInventoryGrid(UCOMP_PrisonerStash* Stash);
 	UTexture2D* ResolveItemIcon(const FInventoryItemData& Item) const;
 	UCOMP_PrisonerStash* GetOwningPrisonerStash() const;

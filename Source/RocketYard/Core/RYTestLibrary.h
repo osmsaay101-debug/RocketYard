@@ -37,6 +37,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void OfferContrabandLater(APC_PrisonerController* Player, const FInventoryItemData& Item);
 
+	/** Client test for a late GameState: hides the world's GameState, takes the widget off the viewport and adds it
+	 *  back (so it is built while there is no GameState), then gives the GameState back after HideSeconds. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void RebuildWidgetWithLateGameState(UUserWidget* Widget, float HideSeconds = 1.f);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };

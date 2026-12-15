@@ -1,0 +1,31 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_024907_f2_06_late_gamestate
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  test runs with network lag (-PktLag=300)  realEd.LevelEditorPlaySettings]:PlayNumberOfClients=2,[/Script/UnrealEd.LevelEditorPlaySettings]:RunUnderOneProcess=True
+server: HUD bound=True after 0 retries
+client: HUD bound=True after 0 retries
+PASS  client: HUD is bound to the GameState  
+PASS  client: clock is shown  '11:52'
+PASS  client: phase name is shown  'GUNDUZ'
+PASS  server has quota rows  4
+PASS  client: quota row Wood  '0 / 33' want '0 / 33'
+PASS  client: quota row Stone  '0 / 13' want '0 / 13'
+PASS  client: quota row Hay  '0 / 20' want '0 / 20'
+PASS  client: quota row Fish  '0 / 10' want '0 / 10'
+until 'client wood' met after 0.44 s
+PASS  client: quota keeps updating (and the lag is real: >= 0.3 s)  0.44 s
+PASS  client: clock is running  '11:52' -> '11:50'
+screenshot requested: client_hud_lagged
+client: HUD rebuilt with no GameState, GameState back in 1 s
+PASS  client: rebuilt HUD has no GameState yet  
+until 'client rebind' met after 0.62 s
+PASS  client: HUD binds to the late GameState by itself  after 4 retries, 0.62 s
+PASS  client: clock shown after the late GameState  '11:48'
+PASS  client: quota row Wood after the late GameState  '5 / 33' want '5 / 33'
+PASS  client: quota row Stone after the late GameState  '0 / 13' want '0 / 13'
+PASS  client: quota row Hay after the late GameState  '0 / 20' want '0 / 20'
+PASS  client: quota row Fish after the late GameState  '0 / 10' want '0 / 10'
+PASS  client: quota events still reach the rebuilt HUD  '10 / 33'
+screenshot requested: client_hud_late_gamestate
+screenshots saved: 2 (requested 2)
+RESULT PASS  (19/19 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_024907_f2_06_late_gamestate
