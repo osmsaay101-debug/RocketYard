@@ -619,7 +619,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
   - **Bitti sayılır:**
     - [x] İstemci "Ana menü"ye basınca sadece kendisi `Map_MainMenu`'ye dönüyor; host `Map_Island_Main`'de oyunda kalıyor (2 oyunculu PIE'de doğrulandı: `host=Map_Island_Main client=Map_MainMenu`).
 
-- [ ] **F2-06** GameState geç gelirse HUD yeniden bağlansın
+- [ ] **F2-06** GameState geç gelirse HUD yeniden bağlansın — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp:1714-1726` (`NativeConstruct` içindeki GameState bağlantısı)
   - **Sorun:** GameState geç gelirse HUD ona hiç bağlanmıyor ve tekrar denemiyor.
