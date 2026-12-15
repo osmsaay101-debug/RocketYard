@@ -8,6 +8,7 @@
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Core/RocketYardScaling.h"
 #include "UObject/UObjectGlobals.h"
 
 void USteamLobbySubsystem::Initialize(FSubsystemCollectionBase& Collection)
@@ -183,7 +184,7 @@ void USteamLobbySubsystem::CreateSessionInternal(int32 MaxPlayers, bool bIsLAN)
 
 	FOnlineSessionSettings SessionSettings;
 	SessionSettings.bIsLANMatch = bUseLAN;
-	SessionSettings.NumPublicConnections = FMath::Clamp(MaxPlayers, 1, 10);
+	SessionSettings.NumPublicConnections = FMath::Clamp(MaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers);
 	SessionSettings.bShouldAdvertise = true;
 	SessionSettings.bUsesPresence = true;
 	SessionSettings.bUseLobbiesIfAvailable = true;

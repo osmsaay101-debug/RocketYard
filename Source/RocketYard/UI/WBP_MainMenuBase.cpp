@@ -22,6 +22,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Core/SteamLobbySubsystem.h"
+#include "Core/RocketYardScaling.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -90,7 +91,7 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERI GOR"), LobbyCol_BtnBg), 0.22f, 0.61f, 0.46f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), LobbyCol_FadedRed), 0.22f, 0.81f, 0.46f, 0.89f, 12);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), TEXT("ODADAKI MAHKUMLAR (0 / 8)"), 13, LobbyCol_Text), 0.49f, 0.20f, 0.78f, 0.25f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKI MAHKUMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, LobbyCol_Text), 0.49f, 0.20f, 0.78f, 0.25f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayerList"), TEXT("Oyuncular: -"), 12, LobbyCol_Text), 0.49f, 0.26f, 0.78f, 0.39f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_VoiceModeStatus"), TEXT("Mod: BAS-KONUS [V] (16m)"), 11, LobbyCol_RocketTeal), 0.49f, 0.43f, 0.68f, 0.51f, 10);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ToggleVoiceMode"), TEXT("DEGISTIR"), LobbyCol_BtnBg), 0.69f, 0.43f, 0.78f, 0.51f, 12);
@@ -251,7 +252,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		S->SetPadding(FMargin(6.f, 4.f, 4.f, 4.f));
 	}
 
-	Txt_PlayersHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PlayersHdr"), TEXT("ODADAKI MAHKUMLAR (0 / 8)"), 13, LobbyCol_MustardGold);
+	Txt_PlayersHdr = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKI MAHKUMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, LobbyCol_MustardGold);
 	FRocketYardUIBuilder::AddToVBox(RightCol, Txt_PlayersHdr, 4.f);
 
 	UBorder* PlayersCard = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PlayersCard"));

@@ -60,7 +60,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 1
 
-- [ ] **F0-01** Repodaki AndroidFileServer güvenlik anahtarını kaldır — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
+- [x] **F0-01** Repodaki AndroidFileServer güvenlik anahtarını kaldır — ✅ 2026-12-15 · Kişi 3 · b2b8d75 · PR #47
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Config/DefaultEngine.ini:40` (`SecurityToken=…`)
   - **Sorun:** `/Script/AndroidFileServerEditor.AndroidFileServerRuntimeSettings` altındaki `SecurityToken` repoya commitlenmiş. Repo görülebilen herkes bu anahtarı kullanabilir.
@@ -69,10 +69,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Editör açılınca yeni anahtar üretirse `Saved/` altına yazıldığından emin ol, repoya girmesin.
     3. Git geçmişinden temizlemek gerekmiyor (yeni anahtar üretilince eskisi işe yaramaz), ama yeni anahtarın commitlenmediğini kontrol et.
   - **Bitti sayılır:**
-    - [ ] `git grep -n SecurityToken` boş dönüyor.
-    - [ ] Editör açılıp kapandıktan sonra `git status` temiz.
+    - [x] `git grep -n SecurityToken` boş dönüyor. Ini ve kod temiz; kelime yalnızca bu listenin kendi metninde geçiyor, anahtar değeri repoda yok.
+    - [x] Editör açılıp kapandıktan sonra `git status` temiz. Editör + 2 oyunculu PIE sonrası `DefaultEngine.ini` değişmedi. Not: eklenti `.uproject` içinde kapatılmadan önce editör her açılışta yeni anahtar yazıyordu.
 
-- [ ] **F0-02** Geliştirici başlangıç paketini sadece geliştirme build'inde ver — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
+- [x] **F0-02** Geliştirici başlangıç paketini sadece geliştirme build'inde ver — ✅ 2026-12-15 · Kişi 3 · 2a465f5 · PR #47
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:341-358` (`BeginPlay`, `HasAuthority()` bloğu)
   - **Sorun:** Her `BeginPlay`'de oyuncuya 100 tahta, 100 metal destek, 100 içyağı ve en az 500 coin veriliyor (testte doğrulandı). Kodda shipping koruması yok. Bu, oyunun gerçek dengesinin test edilmesini engelliyor.
@@ -81,9 +81,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Ayrıca bir konsol değişkeniyle aç/kapa yap. Örnek: `ry.DevStarterKit 0/1`, varsayılan 0.
     3. Yönetici panelinde (admin) "başlangıç paketi ver" düğmesi varsa ona bağla.
   - **Bitti sayılır:**
-    - [ ] Varsayılan ayarla yeni oyunda zula boş başlıyor (PIE'de kontrol).
-    - [ ] `ry.DevStarterKit 1` ile paket geliyor.
-    - [ ] Shipping derlemesinde kod hiç yok.
+    - [x] Varsayılan ayarla yeni oyunda zula boş başlıyor (PIE'de kontrol). 2 oyunculu PIE'de iki oyuncu da 0 eşya ve 0 coin ile başladı.
+    - [x] `ry.DevStarterKit 1` ile paket geliyor. İki oyuncuya da 100/100/100 ve 500 coin geldi.
+    - [x] Shipping derlemesinde kod hiç yok. Shipping derlendi; exe içinde `ry.DevStarterKit` yazısı yok.
+    - Not: yönetici panelinde "başlangıç paketi" düğmesi yok, bu yüzden adım 3 uygulanmadı.
 
 - [ ] **F0-03** Oyuncu sayısını her yerde 10 yap — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
   - **Sahip:** Kişi 1 · **Boyut:** S
@@ -94,9 +95,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Lobi, oturum ayarları ve ölçekleme kodu bu sabiti kullansın.
     3. `RocketYardScaling` içindeki koltuk ve kota ölçekleme tablolarının 9 ve 10 oyuncu için değer verdiğini kontrol et.
   - **Bitti sayılır:**
-    - [ ] Kodda ve ini'de 8 kişilik sınır kalmadı.
+    - [x] Kodda ve ini'de 8 kişilik sınır kalmadı. Tek sabit `URocketYardScalingLibrary::MaxPlayers = 10` kullanılıyor; grep temiz.
     - [ ] Lobi 10 slotla açılıyor (log ya da Steam lobi bilgisi).
-    - [ ] Ölçekleme fonksiyonları 10 oyuncu için anlamlı değer döndürüyor.
+    - [x] Ölçekleme fonksiyonları 10 oyuncu için anlamlı değer döndürüyor: koltuk 5, kota çarpanı 1,85.
+  - ⚠️ Kısmen: kod tarafı bitti (PR #47). Ana menünün lobi başlığı PIE'de "(2 / 10)" gösteriyor. Ama Steam lobisinin gerçekten 10 slotla açıldığı görülmedi, çünkü PIE'de Steam açılmıyor. 2 bilgisayarla Steam testi gerekiyor.
 
 - [ ] **F0-04** ini düzeltmeleri — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
   - **Sahip:** Kişi 1 · **Boyut:** S
@@ -107,6 +109,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Ses sohbetinin açık mikrofon / bas-konuş davranışını, oyunun kendi ayarıyla (`OpenMic`) çakışmadan doğrula.
   - **Bitti sayılır:**
     - [ ] İki oyunculu testte bas-konuş ve açık mikrofon ayarları beklenen şekilde çalışıyor.
+  - ⚠️ Kısmen: ayar `DefaultGame.ini`'ye taşındı (PR #47).
+    - Motorun kendi varsayılanı da `true` olduğu için davranış değişmedi.
+    - PIE girişinde iki oyuncu için de "Stopping networked voice" logu çıktı.
+    - Gerçek mikrofonla 2 bilgisayar testi yapılmadı.
 
 ### Kişi 2
 
