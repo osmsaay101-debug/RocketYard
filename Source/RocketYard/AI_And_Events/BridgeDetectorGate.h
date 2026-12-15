@@ -40,10 +40,6 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void DisablePowerForSeconds(float Duration);
 
-	/** Server: Optional external feedback hook */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
-	void NotifyScanResult(ACH_Prisoner* Prisoner, bool bHitGreenSpot);
-
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayGateFeedback(bool bAlarmTriggered);
 
