@@ -509,7 +509,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [x] 7 gemi (+ iç mekân, oyun masaları, eski gardiyan gemisi), 2 rampa, 3 iskele ve 19 basit prop `CTF_USE_DEFAULT` + basit `KBoxElem` kutularına çevrildi (toplam 34 mesh; denetimde 15/15 gemi/rampa/iskelede 0 complex-as-simple, `Tools/UE5/fix_f1_17_ship_collisions.py`).
     - [x] PIE'de oyuncu striptiz yatı rampası+güvertesinde (`715.5 cm`, `Z: 306.0→306.2`) ve kumarhane gemisi güvertesinde (`503.9 cm`, `Z: 298.0→281.8`) takılmadan yürüdü.
 
-- [ ] **F1-18** Haritadaki ağaçların ve palmiyelerin gövdesine çarpışma ver — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f1-18-agac-govde
+- [x] **F1-18** Haritadaki ağaçların ve palmiyelerin gövdesine çarpışma ver — ✅ 2026-12-16 · Kişi 3 · 8e27ded · PR #58
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `SM_Dorm_PalmTree`, `SM_Dorm_CoastalTree`, `Map_Island_Main.umap` (`Dorm_Nature_Palm_*`, `Dorm_Nature_Tree_*`, `ForestDense_Tree_*`)
   - **Sorun:** F1-16'daki taramada bulundu (2026-12-15).
@@ -520,7 +520,8 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Haritadaki bileşenleri `BlockAll` yap.
     3. Kesilebilen ağaçlara (`ChoppableTree`) dokunma; onların kendi gövde çarpışması var.
   - **Bitti sayılır:**
-    - [ ] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE).
+    - [x] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE). Yürüme testi 40/40 (`docs/img/f1_18/yurume_testi.txt`).
+  - **Düzeltme notu (2026-12-16, Kişi 3):** Yukarıdaki "Sorun" yanlıştı ve değişiklik gerekmedi. Bu ağaçlar `ChoppableTree` aktörleri: model bilerek çarpışmasız, gövdeyi ayrı bir kapsül (`TrunkCollider`, `ChoppableTree.cpp:140`) durduruyor. F1-16 taraması yalnızca model bileşenlerine baktığı için bu kapsülü görmedi.
 
 ### Acil düzeltmeler
 - [x] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14 — ✅ 2026-12-16 · Kişi 3 · 11d1a7b · PR #57
