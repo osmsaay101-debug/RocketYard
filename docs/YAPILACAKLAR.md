@@ -444,7 +444,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
 
 ### Kişi 3 — dünya
 
-- [ ] **F1-15** Materyalsiz ve varsayılan materyalli modelleri düzelt
+- [ ] **F1-15** Materyalsiz ve varsayılan materyalli modelleri düzelt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f1-15-materyal
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Map_Island_Main.umap` (sadece Kişi 3), ilgili `SM_*`
   - **Sorun:** 15 model materyalsiz ya da varsayılan materyalli görünüyor:
