@@ -6,7 +6,9 @@
 #include "Components/VerticalBox.h"
 #include "Core/SteamLobbySubsystem.h"
 #include "Engine/GameInstance.h"
+#include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
+#include "Kismet/GameplayStatics.h"
 
 TSharedRef<SWidget> UWBP_MatchEndBase::RebuildWidget()
 {
@@ -33,7 +35,7 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 	Txt_ResultReason->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ResultReason, 10.f);
 
-	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Lobiye / Menuye Don"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Yeni Oyun"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ReturnToMenu, 10.f);
 }
 
@@ -77,21 +79,36 @@ void UWBP_MatchEndBase::InitMatchResult(bool bEscaped, const FText& Reason)
 
 void UWBP_MatchEndBase::ReturnToMenu()
 {
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (USteamLobbySubsystem* LobbySub = GI->GetSubsystem<USteamLobbySubsystem>())
-		{
-			LobbySub->DestroyCurrentLobby();
-		}
-	}
+	UWorld* World = GetWorld();
+	const bool bIsHost = World && World->GetNetMode() == NM_ListenServer;
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
 	}
-
 	RemoveFromParent();
+
+	if (!World)
+	{
+		return;
+	}
+
+	// The match is over. The host restarts the island and takes everyone along; a guest leaves to an island of their own.
+	const FString MapName = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
+	if (bIsHost)
+	{
+		World->ServerTravel(MapName + TEXT("?listen"));
+		return;
+	}
+	if (UGameInstance* GI = World->GetGameInstance())
+	{
+		if (USteamLobbySubsystem* LobbySub = GI->GetSubsystem<USteamLobbySubsystem>())
+		{
+			LobbySub->DestroyCurrentLobby();
+		}
+	}
+	UGameplayStatics::OpenLevel(World, FName(*MapName));
 }
 
 void UWBP_MatchEndBase::HandleReturnClicked()

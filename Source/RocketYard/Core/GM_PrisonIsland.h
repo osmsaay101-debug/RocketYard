@@ -5,6 +5,8 @@
 #include "Core/RocketYardTypes.h"
 #include "GM_PrisonIsland.generated.h"
 
+class ACH_Prisoner;
+class ASolitaryCell;
 class UDataTable;
 
 UCLASS()
@@ -55,14 +57,39 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void AddDailyQuotaProgress(int32 Amount);
 
+	/** How much of a delivered item today's quota still needs (0 for items it does not ask for) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
+	int32 GetRemainingQuota(FName ItemId) const;
+
+	/** Paid to every prisoner when the daily quota is complete at nightfall */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Economy")
+	int32 QuotaRewardCash = 150;
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void ContributeToSharedVault(int32 Amount);
+
+	/** Locks a prisoner into the solitary cell of the dorm */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	void SendToSolitary(ACH_Prisoner* Prisoner);
+
+	/** Free spot in the dorm corridor where a fainted prisoner wakes up */
+	FVector GetDormWakeLocation() const;
+
+	/** The dorm buildings, where a prisoner is allowed to be at night */
+	static bool IsInsideCellblock(const FVector& Location);
+
+	/** The whole dorm island with its yard and pier */
+	static bool IsOnDormIsland(const FVector& Location);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void SelectNightBoat();
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void TriggerEveningInspection();
+
+	/** Admin panel: stops the day/night clock until switched back on */
+	UPROPERTY(BlueprintReadWrite, Category = "RocketYard|Admin")
+	bool bPhaseTimerFrozen = false;
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|Events")
 	void BP_OnPhaseStarted(EDayPhase NewPhase);
@@ -71,6 +98,18 @@ public:
 	void BP_OnEveningInspectionTriggered();
 
 private:
+	UPROPERTY(Transient)
+	TObjectPtr<ASolitaryCell> SolitaryCell;
+
+	/** Places the traders and mini-game spots that the map does not contain */
+	void SetupIslandActivities();
+	void SpawnWashedBarrel();
+	void RefreshTraders(EDayPhase Phase);
+	void EvaluateDailyQuota();
+	void RunNightRollCall();
+	void RecountQuota();
+	void TellEveryone(const FString& Message) const;
+
 	float GetDurationForPhase(EDayPhase Phase) const;
 	void ApplyPhaseState(EDayPhase NewPhase);
 };

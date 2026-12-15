@@ -10,6 +10,7 @@ class AWorkNodeBase;
 class APirateBoatBase;
 class ABlackMarketShipBase;
 class ARocketSiteBase;
+class APrisonMiniGameActor;
 
 UCLASS()
 class ROCKETYARD_API APC_PrisonerController : public APlayerController
@@ -28,6 +29,21 @@ public:
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenBlackMarketUI(AActor* MarketShipActor);
+
+	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
+	void Client_OpenRocketAssemblyUI(ARocketSiteBase* RocketSite);
+
+	/** Opens the mini-game screen that belongs to Source */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
+	void Client_OpenMiniGame(APrisonMiniGameActor* Source);
+
+	/** Outcome for an open mini-game screen */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
+	void Client_MiniGameFeedback(const FString& Message, bool bGood, bool bClose);
+
+	/** Player input of a mini-game; what Value means is up to Source */
+	UFUNCTION(Server, Reliable, Category = "RocketYard|MiniGame")
+	void Server_MiniGameInput(APrisonMiniGameActor* Source, int32 Value);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_ShowStatusMessage(const FText& Message);

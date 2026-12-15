@@ -65,7 +65,10 @@ void ARocketLaunchFXController::BeginPlay()
 	{
 		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
 		{
-			if (It->GetActorLabel().Contains(TEXT("Rocket_Preview")) || It->GetActorLabel().Contains(TEXT("RocketSilo_Rocket")))
+			// Actor labels exist only in the editor, so recognise the rocket by its mesh
+			const UStaticMeshComponent* RocketMesh = It->GetStaticMeshComponent();
+			const UStaticMesh* Mesh = RocketMesh ? RocketMesh->GetStaticMesh() : nullptr;
+			if (Mesh && Mesh->GetFName() == FName(TEXT("SM_Rocket_Flyer")))
 			{
 				TargetRocketActor = *It;
 				break;

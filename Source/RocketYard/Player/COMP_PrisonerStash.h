@@ -32,14 +32,22 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bHasXRayProofBag = false;
 
+	/** Diving tank from the black market: twice the air */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	bool bHasOxygenTank = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	float CurrentOxygen = 100.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	float MaxOxygen = 100.f;
+
+	/** Health lost per second once the air has run out */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
+	float DrownDamagePerSecond = 14.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	float OxygenDrainRate = 12.f;
@@ -73,6 +81,14 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasContraband() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Underwater")
+	void EquipOxygenTank();
+
+	/** Server: removes up to Count pieces of an item and returns how many were there */
+	int32 TakeItem(bool bContraband, FName ItemId, int32 Count);
+
+	int32 CountItem(bool bContraband, FName ItemId) const;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void AddPersonalCoins(int32 Amount);
@@ -116,4 +132,13 @@ public:
 	static int32 FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots);
 	static void EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots);
 	const FInventoryItemData* FindItemAtSlot(bool bIsContraband, int32 SlotIndex) const;
+
+private:
+	/** Inside the ocean volume; air only runs out while the head is below the surface */
+	bool bInWaterVolume = false;
+
+	/** No free slot left: the item lands at the owner's feet instead of disappearing */
+	void DropOverflow(const FInventoryItemData& Item, bool bContraband);
+
+	void TellOwner(const FString& Message) const;
 };

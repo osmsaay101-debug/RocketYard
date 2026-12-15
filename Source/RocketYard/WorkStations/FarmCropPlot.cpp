@@ -147,6 +147,19 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	HayItem.QuotaValue = 1;
 	Stash->AddLegalItem(HayItem);
 
+	// Somebody has been growing more than hay here
+	const bool bFoundHerb = FMath::FRand() < 0.12f;
+	if (bFoundHerb)
+	{
+		FInventoryItemData Herb;
+		Herb.ItemId = FName(TEXT("ContrabandHerb"));
+		Herb.DisplayName = FText::FromString(TEXT("Kacak Ot"));
+		Herb.Category = EItemCategory::Contraband;
+		Herb.BaseValue = 60;
+		Herb.QuotaValue = 1;
+		Stash->AddContrabandItem(Herb);
+	}
+
 	int32 TotalLegal = 0;
 	for (const FInventoryItemData& Entry : Stash->LegalBasket)
 	{
@@ -155,7 +168,9 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Saman toplandi! (Sepet: %d)"), HayItem.Quantity, TotalLegal)));
+		PC->Client_ShowStatusMessage(FText::FromString(bFoundHerb
+			? FString::Printf(TEXT("+%d Saman (Sepet: %d) ve arasinda KACAK OT! Gizli zulaya eklendi."), HayItem.Quantity, TotalLegal)
+			: FString::Printf(TEXT("+%d Saman toplandi! (Sepet: %d)"), HayItem.Quantity, TotalLegal)));
 	}
 
 	Destroy();

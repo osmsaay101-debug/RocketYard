@@ -1,0 +1,51 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Activities/PrisonMiniGameActor.h"
+#include "SolitaryCell.generated.h"
+
+class UStaticMeshComponent;
+
+/** The last cell of the dorm. Caught prisoners sit here until the time is up or somebody picks the lock. */
+UCLASS()
+class ROCKETYARD_API ASolitaryCell : public APrisonMiniGameActor
+{
+	GENERATED_BODY()
+
+public:
+	ASolitaryCell();
+
+	/** Where the actor belongs in the map: the hinge of the cell's doorway */
+	static const FVector DoorHinge;
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** Server: searches the prisoner, puts them in the cell and starts the clock */
+	void LockUp(ACH_Prisoner* Prisoner);
+
+	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::LockPick; }
+	virtual bool CanPlay(const APC_PrisonerController* Player) const override;
+	virtual void HandleInput(APC_PrisonerController* Player, int32 Value) override;
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+protected:
+	void OpenDoor(const FString& MessageToInmates);
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> DoorMesh;
+
+	UPROPERTY(Replicated)
+	bool bLocked = false;
+
+	/** Whole seconds left, for the prompt */
+	UPROPERTY(Replicated)
+	int32 SecondsLeft = 0;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<ACH_Prisoner>> Inmates;
+
+	float TimeLeft = 0.f;
+	float DoorYaw = -90.f;
+};

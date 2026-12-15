@@ -8,7 +8,11 @@
 
 class APC_PrisonerController;
 class ACH_Prisoner;
+class UBoxComponent;
 class UDataTable;
+class UPointLightComponent;
+class USkeletalMeshComponent;
+class UStaticMeshComponent;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API APirateBoatBase : public AActor, public IInteractableInterface
@@ -18,9 +22,10 @@ class ROCKETYARD_API APirateBoatBase : public AActor, public IInteractableInterf
 public:
 	APirateBoatBase();
 
+	virtual void BeginPlay() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Pirate")
+	UPROPERTY(ReplicatedUsing = OnRep_Presence, BlueprintReadOnly, Category = "RocketYard|Pirate")
 	bool bIsPresent = false;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Pirate")
@@ -31,6 +36,16 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> NightBoatsTable;
+
+	/** Server: gives this trader its own boat and its place on the dorm pier (0..NumBoatSpots-1) */
+	void AssignBoat(int32 NewBoatIndex);
+
+	/** Server: the trader shows up only on the night its boat is the active one */
+	void SetPresentTonight(bool bPresent);
+
+	FName GetBoatId() const;
+
+	static constexpr int32 NumBoatSpots = 4;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
 	int32 GetBuyPriceForItem(FName BoatId, const FInventoryItemData& Item) const;
@@ -46,4 +61,26 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+
+protected:
+	UPROPERTY(ReplicatedUsing = OnRep_BoatIndex)
+	int32 BoatIndex = INDEX_NONE;
+
+	UFUNCTION()
+	void OnRep_BoatIndex();
+
+	UFUNCTION()
+	void OnRep_Presence();
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> TradeCrate;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<USkeletalMeshComponent> CaptainMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UBoxComponent> InteractBox;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UPointLightComponent> SignalLight;
 };
