@@ -8,7 +8,7 @@ What it does:
   2. Starts PIE, waits so runtime actors spawn, scans the PIE world too.
   3. Flags a static mesh component when it uses an engine mesh (/Engine/BasicShapes ...),
      has an empty material slot, or a material from /Engine/ (WorldGrid, DefaultMaterial, BasicShapeMaterial).
-  4. Flags rock-like actors whose bottom floats more than FLOAT_CM above the ground.
+  4. Flags rock-like actors whose bottom floats more than FLOAT_CM above the highest ground under them.
   5. Takes a screenshot of each flagged actor and writes report.json + report.txt
      to Saved/MaterialAudit/<stamp>/.
 Environment variable AUDIT_TAG (optional) is added to the folder name, e.g. "before" / "after".
@@ -39,9 +39,13 @@ SPOTS = [
     ("furnace_in_cave", (-1650, 4150, 520), (-1078, 4660, 450)),
     ("cave_hall", (-1800, 3100, 600), (-1800, 4300, 350)),
     ("cave_props", (-2465, 3050, 450), (-2465, 3435, 330)),
-    ("rocket_fx", (-1800, 7600, 2600), (-1800, 10000, 400)),
     ("dorm_stone_02", (14300, -14600, 420), (14743, -14094, 230)),
     ("dorm_stone_06", (15000, -17150, 420), (15410, -16693, 230)),
+]
+LAUNCH_WAIT_S = 2.5
+LAUNCH_SPOTS = [
+    ("rocket_launch", (-1800, 5600, 1400), (-1800, 10000, 900)),
+    ("rocket_launch_side", (1600, 10000, 1200), (-1800, 10000, 700)),
 ]
 ROCK_WORDS = ("rock", "kaya", "boulder", "weakpoint", "weak_point", "stone")
 
@@ -137,18 +141,23 @@ def floating(world, actors):
         if ext.z <= 1:
             continue
         bottom = o.z - ext.z
-        start = unreal.Vector(o.x, o.y, bottom - 2.0)
-        end = unreal.Vector(o.x, o.y, bottom - 5000.0)
-        hit = unreal.SystemLibrary.line_trace_single(world, start, end, TRACE_VISIBILITY, False, [a], unreal.DrawDebugTrace.NONE, True)
-        if not hit:
-            continue
-        h = hit.to_tuple()
-        if not h[0]:
+        # Ground under the centre and 4 points half-way to the edges; the highest one is where the
+        # object would rest, so a stone on a slope that touches the ground on one side is not "floating".
+        grounds = []
+        for dx, dy in ((0, 0), (1, 0), (-1, 0), (0, 1), (0, -1)):
+            x, y = o.x + dx * ext.x * 0.5, o.y + dy * ext.y * 0.5
+            hit = unreal.SystemLibrary.line_trace_single(world, unreal.Vector(x, y, o.z + ext.z + 50.0), unreal.Vector(x, y, bottom - 5000.0),
+                                                         TRACE_VISIBILITY, False, [a], unreal.DrawDebugTrace.NONE, True)
+            h = hit.to_tuple() if hit else None
+            if h and h[0]:
+                grounds.append((h[4].z, h[9].get_name() if h[9] else None))
+        if not grounds:
             out.append({"actor": name, "gap_cm": None, "loc": [round(o.x), round(o.y), round(bottom)]})
             continue
-        gap = bottom - h[4].z
+        gz, gname = max(grounds)
+        gap = bottom - gz
         if gap > FLOAT_CM:
-            out.append({"actor": name, "gap_cm": round(gap), "loc": [round(o.x), round(o.y), round(bottom)], "ground_actor": h[9].get_name() if h[9] else None})
+            out.append({"actor": name, "gap_cm": round(gap), "loc": [round(o.x), round(o.y), round(bottom)], "ground_actor": gname})
     REPORT["floating"] = out
     log("floating rock-like actors: %d" % len(out))
     return out
@@ -240,7 +249,7 @@ def spots(world, actors):
         comps = [c for c in g.get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("Taser")]
         if comps:
             o = comps[0].get_world_location()
-            shot_at(world, (o.x - 90, o.y - 90, o.z + 40), (o.x, o.y, o.z), "spot_taser")
+            shot_at(world, (o.x - 45, o.y - 45, o.z + 12), (o.x, o.y, o.z), "spot_taser")
     log("spot shots done")
 
 
@@ -316,6 +325,17 @@ def tick(dt):
                 spots(w, acts)
                 for i, r in enumerate(fl):
                     shot(w, r["loc"], [150, 150, 150], "float_%02d_%s" % (i, safe(r["actor"])))
+                for a in acts:
+                    if a.get_class().get_name().startswith("RocketLaunchFXController"):
+                        a.trigger_rocket_launch()
+                        log("rocket launch triggered for the photo")
+                ST["world"] = w
+            ST["phase"], ST["t"] = "launch", 0.0
+        elif ST["phase"] == "launch" and ST["t"] > LAUNCH_WAIT_S:
+            w = ST.get("world")
+            if w:
+                for name, eye, target in LAUNCH_SPOTS:
+                    shot_at(w, eye, target, "spot_" + name)
             ST["phase"] = "done"
         elif ST["phase"] == "done":
             ST["phase"] = "quit"
