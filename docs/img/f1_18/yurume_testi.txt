@@ -1,0 +1,41 @@
+PASS Farm_Detailed_Scarecrow_px: stopped 62 cm from the centre
+PASS Farm_Detailed_Scarecrow_nx: stopped 127 cm from the centre
+PASS Farm_Detailed_Scarecrow_py: stopped 89 cm from the centre
+PASS Farm_Detailed_Scarecrow_ny: stopped 69 cm from the centre
+PASS WorkFarm_HayCart_01_px: stopped 185 cm from the centre
+PASS WorkFarm_HayCart_01_nx: stopped 179 cm from the centre
+PASS WorkFarm_HayCart_01_py: stopped 173 cm from the centre
+PASS WorkFarm_HayCart_01_ny: stopped 161 cm from the centre
+PASS Dorm_BridgeCage_03_floor: dropped from 612, rests at 503 (deck 412, cage bottom 400)
+PASS Dorm_BridgeCage_03_railing_left: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Dorm_BridgeCage_03_railing_right: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Dorm_BridgeCage_06_floor: dropped from 612, rests at 503 (deck 412, cage bottom 400)
+PASS Dorm_BridgeCage_06_railing_left: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Dorm_BridgeCage_06_railing_right: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Farm_Organic_Fence_east: pushed outwards, stopped at x -4644 (fence line x -4591)
+PASS Dorm_Nature_Palm_01_trunk_px: stopped 157 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Palm_01_trunk_nx: stopped 252 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Palm_01_trunk_py: stopped 296 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Palm_01_trunk_ny: stopped 96 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Palm_01_under_leaves: walked past the trunk at 183 cm, nothing in the way
+PASS Dorm_Nature_Palm_05_trunk_px: stopped 212 cm from the trunk axis (trunk radius 35)
+PASS Dorm_Nature_Palm_05_trunk_nx: stopped 250 cm from the trunk axis (trunk radius 35)
+PASS Dorm_Nature_Palm_05_trunk_py: stopped 300 cm from the trunk axis (trunk radius 35)
+PASS Dorm_Nature_Palm_05_trunk_ny: stopped 116 cm from the trunk axis (trunk radius 35)
+PASS Dorm_Nature_Palm_05_under_leaves: walked past the trunk at 185 cm, nothing in the way
+PASS Dorm_Nature_Tree_01_trunk_px: stopped 71 cm from the trunk axis (trunk radius 36)
+PASS Dorm_Nature_Tree_01_trunk_nx: stopped 71 cm from the trunk axis (trunk radius 36)
+PASS Dorm_Nature_Tree_01_trunk_py: stopped 69 cm from the trunk axis (trunk radius 36)
+PASS Dorm_Nature_Tree_01_trunk_ny: stopped 300 cm from the trunk axis (trunk radius 36)
+PASS Dorm_Nature_Tree_01_under_leaves: walked past the trunk at 186 cm, stopped by Dorm_Nature_Cliff_12
+PASS Dorm_Nature_Tree_09_trunk_px: stopped 68 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Tree_09_trunk_nx: stopped 68 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Tree_09_trunk_py: stopped 68 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Tree_09_trunk_ny: stopped 68 cm from the trunk axis (trunk radius 33)
+PASS Dorm_Nature_Tree_09_under_leaves: walked past the trunk at 183 cm, nothing in the way
+PASS ForestDense_Tree_001_trunk_px: stopped 185 cm from the trunk axis (trunk radius 39)
+PASS ForestDense_Tree_001_trunk_nx: stopped 98 cm from the trunk axis (trunk radius 39)
+PASS ForestDense_Tree_001_trunk_py: stopped 130 cm from the trunk axis (trunk radius 39)
+PASS ForestDense_Tree_001_trunk_ny: stopped 98 cm from the trunk axis (trunk radius 39)
+PASS ForestDense_Tree_001_under_leaves: walked past the trunk at 189 cm, nothing in the way
+RESULT PASS (40/40)
