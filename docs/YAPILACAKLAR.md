@@ -228,10 +228,11 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Menü ve lobi alt sistemindeki varsayılan 10'lar sabitten okunsun; ini'deki `MaxPlayers` 8 olsun.
     3. GDD, README ve proje özetinde "1–10" → "1–8".
   - **Bitti sayılır:**
-    - [ ] Kodda ve ini'de 10 kişilik sınır kalmadı; grep temiz.
-    - [ ] Ölçekleme 8 oyuncuda anlamlı değer veriyor (koltuk 4, kota çarpanı 1,55) ve 9–10 oyuncu 8'e kısılıyor.
-    - [ ] Editör modülü derlendi; duman testi geçiyor.
+    - [x] Kodda ve ini'de 10 kişilik sınır kalmadı; grep temiz. Menü Blueprint'i (`WBP_MainMenu`) de `DefaultMaxPlayers=8` okuyor.
+    - [x] Ölçekleme 8 oyuncuda anlamlı değer veriyor (koltuk 4, kota çarpanı 1,55) ve 9–10 oyuncu 8'e kısılıyor. Değerler derlenmiş modülden Python ile okundu.
+    - [x] Editör modülü derlendi; duman testi geçiyor (14/14 PASS).
     - [ ] Steam lobisinin 8 slotla açıldığı F0-03'ün Steam testinde görülecek.
+  - ⚠️ Kısmen: kod, ini ve belgeler 8'e çekildi (PR #50). Steam lobisinde 8 slot, iki bilgisayarla yapılacak Steam testinde (F0-03, F0-04 ile birlikte) görülecek.
 
 ### Acil düzeltmeler
 <!-- Fn-Hm biçiminde eklenir -->
