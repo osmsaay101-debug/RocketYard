@@ -255,7 +255,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
 
 ### Kişi 1 — sunucu
 
-- [ ] **F1-01** Kaçak eşya seçimini sunucudaki bekleyen teklife bağla
+- [ ] **F1-01** Kaçak eşya seçimini sunucudaki bekleyen teklife bağla — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-01-05-13-sunucu-oturumlari
   - **Sahip:** Kişi 1 (+ Kişi 2 seçim penceresi) · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp:68` (`Server_SubmitContrabandChoice(const FInventoryItemData& Item, bool bHandOverToGuard)`), çağıran `UI/WBP_ChoicePromptBase.cpp:181`, buluntuyu üreten yerler (iş noktaları, mağara, maden)
   - **Sorun:** Kaçak eşya seçim RPC'si eşyanın tamamını istemciden alıyor: kimlik, adet, değer. Değiştirilmiş bir istemci istediği eşyayı, istediği adette ve değerde yaratıyor. Kota anında doluyor, gemiye satılıp sınırsız para kazanılıyor.
@@ -272,7 +272,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Uydurma `Id` ile ya da aynı `Id` ile ikinci kez çağrı hiçbir şey vermiyor (konsoldan ya da test betiğiyle denendi).
     - [ ] Normal akış çalışıyor: odundan altın kesesi çıkıyor, "Sakla" deyince zulaya giriyor, "Ver" deyince şüphe düşüyor. 2 oyunculu PIE'de istemci tarafından da denendi.
 
-- [ ] **F1-02** İş noktası tamamlamasına sunucu oturumu ekle; co-op bonusunu sunucu hesaplasın
+- [ ] **F1-02** İş noktası tamamlamasına sunucu oturumu ekle; co-op bonusunu sunucu hesaplasın — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-01-05-13-sunucu-oturumlari
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp` (~175, iş noktası tamamlama RPC'si), `Source/RocketYard/WorkStations/*`
   - **Sorun:** Tamamlama RPC'si (`PC_PrisonerController.cpp:175`) sadece `Dist <= 400` kontrol edip `CompleteWorkMiniGame(this, bIsCoopAssisted)` çağırıyor. Arka arkaya gönderilip sınırsız ürün alınabiliyor. Co-op bonusu istemciden geliyor; istemci de hep `false` yolluyor (`UI/WBP_WorkMiniGameBase.cpp:296`).
@@ -288,7 +288,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] İki oyuncu aynı iş noktasında çalışınca bonus görülüyor, tek oyuncuda görülmüyor.
     - [ ] 4 iş kolunda normal akış bozulmadı.
 
-- [ ] **F1-03** Mağara mini oyunu sonucuna sunucu oturumu ekle
+- [ ] **F1-03** Mağara mini oyunu sonucuna sunucu oturumu ekle — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-01-05-13-sunucu-oturumlari
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/UI/PC_PrisonerController_K2.cpp:180` (`Server_ReportCaveMiniGameResult(CaveNode, bSuccess, bPerfectExtract, MissCount)`), `Source/RocketYard/Cave/CaveWorkNode.*`
   - **Sorun (kısmen düzeltilmiş):**
@@ -302,7 +302,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Oturum açılır açılmaz "mükemmel, 0 ıska" yollamak reddediliyor.
     - [ ] Normal mağara akışı çalışıyor (PIE).
 
-- [ ] **F1-04** Hücre kilit açmaya sunucu oturumu ve zamanlama kontrolü ekle
+- [ ] **F1-04** Hücre kilit açmaya sunucu oturumu ve zamanlama kontrolü ekle — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-01-05-13-sunucu-oturumlari
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Activities/SolitaryCell.cpp:142` (`HandleInput`), giriş yolu `PC_PrisonerController.cpp:50` (`Server_MiniGameInput`)
   - **Sorun:** `Value > 0` olan tek bir girdi kapıyı açıyor; tek kontrol `PlayRange` mesafesi. Hücreden anında kaçılıyor.
@@ -313,7 +313,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Tek RPC ile kilit açılmıyor.
     - [ ] Normal kilit açma oynanabiliyor (PIE).
 
-- [ ] **F1-05** Yemek kalitesini sunucu hesaplasın
+- [ ] **F1-05** Yemek kalitesini sunucu hesaplasın — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-01-05-13-sunucu-oturumlari
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Activities/CookingSpot.cpp:44`
   - **Sorun:** İyileşme `Value >= 2 ? 45 : Value == 1 ? 25 : 5` ile hesaplanıyor ve `Value` istemciden geliyor; her yemek "mükemmel" olabiliyor.
@@ -423,7 +423,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
 
 ### Kişi 2 — oyun ve arayüz tarafı
 
-- [ ] **F1-13** F1-01 … F1-05 için istemci tarafını yeni RPC imzalarına göre güncelle
+- [ ] **F1-13** F1-01 … F1-05 için istemci tarafını yeni RPC imzalarına göre güncelle — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-01-05-13-sunucu-oturumlari
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** HUD sınıfı (seçim penceresi, mağara, kilit, yemek pencereleri), `WBP_*` Blueprint'ler
   - **Yapılacak:**
