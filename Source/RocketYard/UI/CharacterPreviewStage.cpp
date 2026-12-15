@@ -6,6 +6,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Materials/MaterialInterface.h"
 
 ACharacterPreviewStage::ACharacterPreviewStage()
 {
@@ -86,9 +87,13 @@ void ACharacterPreviewStage::SetStageActive(bool bActive)
 
 		if (CharacterMesh && !CharacterMesh->GetSkeletalMeshAsset())
 		{
-			if (USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/Characters/Prisoner/SK_Prisoner.SK_Prisoner")))
+			if (USkeletalMesh* Sk = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V3_Clean.SK_Prisoner_V3_Clean")))
 			{
 				CharacterMesh->SetSkeletalMesh(Sk);
+				if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/Characters/Rigged/M_SK_Prisoner_V3.M_SK_Prisoner_V3")))
+				{
+					CharacterMesh->SetMaterial(0, Mat);
+				}
 				const FBoxSphereBounds Bounds = Sk->GetBounds();
 				const float TargetHeight = 175.f;
 				const float MeshHeight = FMath::Max(1.f, Bounds.BoxExtent.Z * 2.f);
@@ -123,18 +128,18 @@ FString ACharacterPreviewStage::CycleAnimation()
 	CurrentAnimIndex = (CurrentAnimIndex + 1) % 5;
 	ApplyAnimationByIndex(CurrentAnimIndex);
 
-	static const TCHAR* Labels[5] = { TEXT("IDLE"), TEXT("YURUME"), TEXT("KOSMA"), TEXT("ZIPLAMA"), TEXT("YUZME") };
+	static const TCHAR* Labels[5] = { TEXT("IDLE"), TEXT("YURUME"), TEXT("KOSMA"), TEXT("ZIPLAMA"), TEXT("TASIMA") };
 	return Labels[CurrentAnimIndex];
 }
 
 void ACharacterPreviewStage::ApplyAnimationByIndex(int32 Index)
 {
 	static const TCHAR* Paths[5] = {
-		TEXT("/Game/Art/Characters/Prisoner/Animations/Anim_Idle.Anim_Idle"),
-		TEXT("/Game/Art/Characters/Prisoner/Animations/Anim_Walk.Anim_Walk"),
-		TEXT("/Game/Art/Characters/Prisoner/Animations/Anim_Run.Anim_Run"),
-		TEXT("/Game/Art/Characters/Prisoner/Animations/Anim_Jump.Anim_Jump"),
-		TEXT("/Game/Art/Characters/Prisoner/Animations/Anim_Swim.Anim_Swim")
+		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"),
+		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk.Anim_Prisoner_V3_Walk"),
+		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run.Anim_Prisoner_V3_Run"),
+		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump.Anim_Prisoner_V3_Jump"),
+		TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Carry.Anim_Prisoner_V3_Carry")
 	};
 
 	if (CharacterMesh)
