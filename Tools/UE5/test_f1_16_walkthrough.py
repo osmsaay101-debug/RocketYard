@@ -10,6 +10,8 @@ The local prisoner pawn is moved with a sweep (its capsule stops at anything tha
   - bridge floor: dropped from above onto two cage sections; pass when it stays on the bridge, not under it.
   - railing: from the bridge centre line pushed sideways both ways; pass when it stays inside the cage.
   - farm fence: pushed outwards across the east fence line; pass when it stops before the line.
+  - trees (F1-18, ChoppableTree): pushed at the trunk collider from 4 sides, pass when it stops short of the trunk axis; then walked past the
+    trunk under the leaves, pass when the tree does not stop it.
 Writes Saved/CollisionAudit/walk_<stamp>_<tag>/report.txt and a shot from the pawn camera at every stop.
 """
 import math
@@ -26,6 +28,7 @@ PROP_START_CM = 300.0
 PROP_MIN_CM = 40.0
 BRIDGE_SECTIONS = ("Dorm_BridgeCage_03", "Dorm_BridgeCage_06")
 FARM_FENCE = "Farm_Organic_Fence"
+TREES = ("Dorm_Nature_Palm_01", "Dorm_Nature_Palm_05", "Dorm_Nature_Tree_01", "Dorm_Nature_Tree_09", "ForestDense_Tree_001")  # F1-18
 
 TAG = os.environ.get("WALK_TAG", "")
 STAMP = time.strftime("%Y%m%d_%H%M%S") + ("_" + TAG if TAG else "")
@@ -143,6 +146,48 @@ def test_fence(world, pawn, by_label):
     shot(world, pawn, "%s_east" % FARM_FENCE, unreal.Vector(line_x + 300.0, o.y, z))
 
 
+def trunk_axis(a):
+    """Centre and radius of the tree's trunk collider. ChoppableTree blocks with a capsule (TrunkCollider); its TreeMesh
+    has no collision, so the leaves never make an invisible wall."""
+    for c in a.get_components_by_class(unreal.CapsuleComponent):
+        if str(c.get_collision_enabled()).find("NO_COLLISION") < 0:
+            return c.get_world_location(), c.get_scaled_capsule_radius()
+    return None, 0.0
+
+
+def test_trees(world, pawn, by_label):
+    half = 96.0
+    for label in TREES:
+        a = by_label.get(label)
+        if a is None:
+            result(label, False, "actor not found")
+            continue
+        axis, r = trunk_axis(a)
+        if axis is None:
+            result(label, False, "no blocking trunk capsule")
+            continue
+        for side, dx, dy in (("px", -1, 0), ("nx", 1, 0), ("py", 0, -1), ("ny", 0, 1)):
+            sx, sy = axis.x + dx * 300.0, axis.y + dy * 300.0
+            gz = ground_z(world, sx, sy, axis.z + 1500.0, [pawn, a])
+            z = (gz if gz is not None else axis.z) + half + 5.0
+            stop = sweep(pawn, unreal.Vector(sx, sy, z), unreal.Vector(axis.x, axis.y, z))
+            dist = math.hypot(stop.x - axis.x, stop.y - axis.y)
+            result("%s_trunk_%s" % (label, side), dist >= r, "stopped %.0f cm from the trunk axis (trunk radius %.0f)" % (dist, r))
+        shot(world, pawn, "%s_trunk" % label, unreal.Vector(axis.x, axis.y, z))
+        # walk past the trunk, 150 cm beside it: only the leaves are above, nothing of this tree should stop the player
+        off = r + 150.0
+        gz = ground_z(world, axis.x - 400.0, axis.y + off, axis.z + 1500.0, [pawn, a])
+        z = (gz if gz is not None else axis.z) + half + 25.0
+        start = unreal.Vector(axis.x - 400.0, axis.y + off, z)
+        end = unreal.Vector(axis.x + 400.0, axis.y + off, z)
+        pawn.set_actor_location(start, False, True)
+        ret = pawn.set_actor_location(end, True, True)
+        hit = ret[1] if isinstance(ret, tuple) and len(ret) > 1 else ret
+        hit_actor = hit.to_tuple()[9] if hit is not None and hasattr(hit, "to_tuple") else None
+        result("%s_under_leaves" % label, hit_actor != a,
+               "walked past the trunk at %.0f cm, %s" % (off, "stopped by " + hit_actor.get_actor_label() if hit_actor else "nothing in the way"))
+
+
 def finish():
     passed = sum(1 for _n, ok in RESULTS if ok)
     LINES.append("RESULT %s (%d/%d)" % ("PASS" if RESULTS and passed == len(RESULTS) else "FAIL", passed, len(RESULTS)))
@@ -174,6 +219,7 @@ def tick(dt):
                 test_props(w, pawn, by_label)
                 test_bridge(w, pawn, by_label)
                 test_fence(w, pawn, by_label)
+                test_trees(w, pawn, by_label)
             ST["phase"] = "done"
         elif ST["phase"] == "done":
             ST["phase"] = "quit"
