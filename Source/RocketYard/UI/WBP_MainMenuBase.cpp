@@ -2,6 +2,9 @@
 #include "UI/CharacterPreviewStage.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
 #include "Components/CanvasPanel.h"
@@ -601,7 +604,23 @@ void UWBP_MainMenuBase::HandlePreviewCharacterClicked()
 		if (Img_CharacterPreview && PreviewStage->GetRenderTarget())
 		{
 			FSlateBrush Brush;
-			Brush.SetResourceObject(PreviewStage->GetRenderTarget());
+			if (!CharacterPreviewMID)
+			{
+				if (UMaterialInterface* BaseUIMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/M_UI_CharacterPreview.M_UI_CharacterPreview")))
+				{
+					CharacterPreviewMID = UMaterialInstanceDynamic::Create(BaseUIMat, this);
+				}
+			}
+			if (CharacterPreviewMID)
+			{
+				CharacterPreviewMID->SetTextureParameterValue(TEXT("PreviewRT"), PreviewStage->GetRenderTarget());
+				Brush.SetResourceObject(CharacterPreviewMID);
+			}
+			else
+			{
+				Brush.SetResourceObject(PreviewStage->GetRenderTarget());
+			}
+			Brush.DrawAs = ESlateBrushDrawType::Image;
 			Brush.ImageSize = FVector2D(410.f, 450.f);
 			Img_CharacterPreview->SetBrush(Brush);
 		}

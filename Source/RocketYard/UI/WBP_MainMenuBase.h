@@ -84,6 +84,9 @@ protected:
 	TObjectPtr<ACharacterPreviewStage> PreviewStage;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CharacterPreviewMID;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UEditableTextBox> Edit_DirectIP;
 
 	UPROPERTY(Transient)

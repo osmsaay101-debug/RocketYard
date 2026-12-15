@@ -7,6 +7,8 @@ DEST_PKG_PATH = "/Game/Art/Characters/Prisoner/Textures"
 MAT_PKG_PATH = "/Game/Art/Characters/Prisoner"
 MAT_NAME = "M_Prisoner_Master"
 SK_PATH = "/Game/Art/Characters/Prisoner/SK_Prisoner"
+UI_MAT_PKG_PATH = "/Game/UI"
+UI_MAT_NAME = "M_UI_CharacterPreview"
 
 
 def import_texture(file_name, asset_name, is_normal=False, is_srgb=True):
@@ -57,6 +59,22 @@ def get_or_create_material(pkg_path, mat_name):
     return mat, full_path
 
 
+def setup_ui_preview_material(sample_rt_fallback):
+    ui_mat, ui_mat_path = get_or_create_material(UI_MAT_PKG_PATH, UI_MAT_NAME)
+    ui_mat.set_editor_property("material_domain", unreal.MaterialDomain.MD_UI)
+    ui_mat.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+
+    mel = unreal.MaterialEditingLibrary
+    param = mel.create_material_expression(ui_mat, unreal.MaterialExpressionTextureSampleParameter2D, -300, 0)
+    param.set_editor_property("parameter_name", "PreviewRT")
+    param.texture = sample_rt_fallback
+    mel.connect_material_property(param, "RGB", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+
+    mel.recompile_material(ui_mat)
+    unreal.EditorAssetLibrary.save_asset(ui_mat_path, only_if_is_dirty=False)
+    unreal.log(f"ROCKETYARD_UI_MAT_OK path={ui_mat_path}")
+
+
 def main():
     tex_base = import_texture("T_Prisoner_BaseColor.jpg", "T_Prisoner_BaseColor", is_normal=False, is_srgb=True)
     tex_normal = import_texture("T_Prisoner_Normal.jpeg", "T_Prisoner_Normal", is_normal=True, is_srgb=False)
@@ -90,18 +108,28 @@ def main():
     mel.recompile_material(mat)
     unreal.EditorAssetLibrary.save_asset(mat_full_path, only_if_is_dirty=False)
 
+    setup_ui_preview_material(tex_base)
+
     sk_mesh = unreal.EditorAssetLibrary.load_asset(SK_PATH)
     if sk_mesh is None:
         raise RuntimeError(f"Failed to load skeletal mesh: {SK_PATH}")
 
-    materials = sk_mesh.get_editor_property("materials")
-    slot_count = len(materials)
-    for idx in range(slot_count):
-        materials[idx].set_editor_property("material_interface", mat)
-    sk_mesh.set_editor_property("materials", materials)
+    old_materials = sk_mesh.get_editor_property("materials")
+    new_materials = []
+    for old_slot in old_materials:
+        slot_name = old_slot.get_editor_property("material_slot_name")
+        new_slot = unreal.SkeletalMaterial()
+        new_slot.set_editor_property("material_interface", mat)
+        new_slot.set_editor_property("material_slot_name", slot_name)
+        new_materials.append(new_slot)
+    sk_mesh.set_editor_property("materials", new_materials)
 
     unreal.EditorAssetLibrary.save_asset(SK_PATH, only_if_is_dirty=False)
-    unreal.log(f"ROCKETYARD_PBR_OK slots={slot_count}")
+
+    verify_sk = unreal.EditorAssetLibrary.load_asset(SK_PATH)
+    verify_mats = verify_sk.get_editor_property("materials")
+    assigned = [m.get_editor_property("material_interface").get_path_name() for m in verify_mats]
+    unreal.log(f"ROCKETYARD_PBR_OK slots={len(verify_mats)} assigned={assigned}")
 
 
 if __name__ == "__main__":
