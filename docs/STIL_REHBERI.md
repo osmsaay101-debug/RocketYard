@@ -1,6 +1,6 @@
 # Rocket Yard — Sanat Stil Rehberi
 
-> **Madde:** F0-07 · **Durum:** taslak, 3 kişinin onayını bekliyor
+> **Madde:** F0-07 · **Durum:** onaylandı (2026-12-15) — karar **B, stilize low-poly**
 > Bu rehber oyunun tek bir görsel dil konuşması için yazıldı. F7'deki sanat maddeleri bu karara göre yapılır. Yeni bir model, doku ya da malzeme oyuna girmeden önce buradaki kurallara uymalı.
 
 ## 1. Sorun: iki tarz karışık
@@ -34,7 +34,7 @@ Harita: `Content/Maps/TestMaps/Map_StyleTest.umap`. Aynı 9 nesne üç sıra hâ
 
 İnce ayrıntı gereken birkaç kahraman nesne için (roket, gemiler, karakter yüzü) B'nin üstüne **küçük bir palet atlası** eklenebilir. Bu, 256 px'lik tek bir doku ve UV'leri renk karelerine oturtmak demek.
 
-> **Karar (3 kişi):** ☐ A · ☐ B · ☐ C · ☐ başka: ______  — PR'da "Onaylıyorum (Kişi N): B" biçiminde yazın.
+> **Karar (3 kişi, 2026-12-15):** ☐ A · ☑ **B** · ☐ C — Kişi 1, 2 ve 3 onayladı (PR #49). Kahraman nesneler için 256 px palet atlası da kabul edildi.
 
 ## 3. Renk paleti
 Doğal renkler mevcut dokulardan ölçüldü: baskın renk, k-means ile. "Önerilen" diye işaretlenenler ölçülmedi, seçildi. `build_style_test_map.py` içindeki `PALETTE` ile aynı.
@@ -145,4 +145,4 @@ Hunyuan3D, Meshy ve benzeri araçlardan gelen her model bu listeden geçer. PR'd
 10. **Kaynak notu:** PR'a hangi araçla üretildiğini ve hangi referanstan geldiğini yaz.
 
 ## 10. Onay
-PR'da her kişi "Onaylıyorum (Kişi N): <A/B/C>" yazar. Üç onay tamamlanınca F0-07 maddesi `[x]` yapılır ve F7 maddeleri bu karara göre güncellenir.
+Üç kişi PR #49'da **B**'yi onayladı. Bu rehber artık bağlayıcı: F7'deki sanat maddeleri ve yeni eklenen her nesne bu kurallara göre yapılır. Kural değişikliği yeni bir PR ve 3 kişinin onayıyla olur.
