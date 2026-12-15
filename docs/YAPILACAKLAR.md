@@ -444,7 +444,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
 
 ### Kişi 3 — dünya
 
-- [ ] **F1-15** Materyalsiz ve varsayılan materyalli modelleri düzelt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f1-15-materyal
+- [x] **F1-15** Materyalsiz ve varsayılan materyalli modelleri düzelt — ✅ 2026-12-15 · Kişi 3 · 9f77190 · PR #53
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Map_Island_Main.umap` (sadece Kişi 3), ilgili `SM_*`
   - **Sorun:** 15 model materyalsiz ya da varsayılan materyalli görünüyor:
@@ -460,19 +460,18 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Kota kutusu için tanınır bir model yap (ör. kilitli sandık ve tabela).
     3. Havada duran kayaları yere oturt.
   - **Bitti sayılır:**
-    - [ ] Listedeki her öğenin önce/sonra ekran görüntüsü PR'da.
+    - [x] Listedeki her öğenin önce/sonra ekran görüntüsü PR'da (`docs/img/f1_15/`, PR #53).
     - [x] Kota kutusuna yaklaşınca ekran beyazlamıyor. PIE'de oyuncu 4 yönden kutuya yürütüldü: önceden bir yönden kutunun içine girip kamera sandığın içinde kalıyordu; şimdi her yönde 85 cm ya da daha uzakta duruyor. Görüntüler `docs/img/f1_15/`.
-  - ⚠️ Kısmen (PR'da ayrıntı, tarama betiği `Tools/UE5/audit_default_materials.py`, düzeltme betiği `Tools/UE5/fix_f1_15_materials.py`):
+  - Yapılanlar (PR'da ayrıntı, tarama betiği `Tools/UE5/audit_default_materials.py`, düzeltme betiği `Tools/UE5/fix_f1_15_materials.py`):
     - Düzeltildi:
       - Kota kutusu: haritada beyaz motor küpü (`WorldGridMaterial`) yerine `SM_QuotaBin` kayıtlı ve zeminde duruyor. Önceden yarısı zemine gömülüydü.
       - Gardiyan taser'ı: 4 boş yuvası vardı, kod motorun gri `BasicShapeMaterial`'ını boyuyordu. Artık stil B malzemeleri (`M_Prop_Flat` ve `MI_Prop_Flat_*`).
       - Havada duran iki taş (`Dorm_Nature_Stone_03` 39 cm, `_06` 66 cm) yere oturtuldu.
+      - Yatakhane bariyerleri (`Dorm_StraitBarrier_*`): oyunda gizli görünmez duvarlar; motorun WorldGrid malzemesi yerine `MI_Prop_Flat_Metal` verildi; oyunda yine görünmüyorlar.
     - Değişiklik gerekmedi; şimdiki görüntüsü PR'da:
       - Roket kalkış konileri: kalkışta kendi VFX malzemeleriyle parıltı olarak görünüyor.
       - Köprü dedektörü çevresi, mağaradaki fırın: oyuncu bakışından gri kutu ya da beyaz şerit görünmüyor.
       - Fırın yakınındaki `MapV2_Coast_Rock_15`: dağın yüzeyinde duruyor; dağın çarpışması olmadığı için tarama onu havada sanıyor.
-    - Kalanlar:
-      - Yatakhane bariyerleri (`Dorm_StraitBarrier_*`): motor küpü, ama oyunda gizli (görünmez duvar). Malzeme verilmedi; çarpışması F1-16'da ele alınabilir.
 
 - [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle
   - **Sahip:** Kişi 3 · **Boyut:** M
