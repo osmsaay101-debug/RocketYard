@@ -638,7 +638,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Kişi 1 — gardiyan ve sunucu
 
-- [ ] **F2-08** HUD ve sunucu etkileşim menzilini eşitle
+- [ ] **F2-08** HUD ve sunucu etkileşim menzilini eşitle — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 (+ Kişi 2) · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner.h:369` (`InteractRange = 250`, kullanım `CH_Prisoner.cpp:2253`), `UI/WBP_MainHUDBase.cpp:2844` (HUD izi 260)
   - **Sorun:** Etkileşim menzili HUD'da 260, sunucuda 250; izlerin başlangıç noktası da farklı. Üçüncü şahıs kamerada "E" yazısı çıkıyor ama basınca bir şey olmuyor, ya da tersi.
@@ -648,7 +648,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
   - **Bitti sayılır:**
     - [ ] Birinci ve üçüncü şahısta "E" görünen her nesneyle etkileşim çalışıyor; görünmeyenle çalışmıyor.
 
-- [ ] **F2-09** Gardiyan: elektrik şoku ve alarm çağrıları için görüş hattı
+- [ ] **F2-09** Gardiyan: elektrik şoku ve alarm çağrıları için görüş hattı — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/AI_And_Events/AI_GuardPatrol.cpp:519,534` (şok), `AI_GuardPatrol.h:80` (`TaseRange = 195`); en yakın gardiyanı çağıran yerler: `PC_PrisonerController.cpp:144` (3200), `BridgeDetectorGate.cpp:246`, `CookingSpot.cpp:51` (3000), `ArmWrestleTable.cpp:130` (2500)
   - **Sorun:**
@@ -664,7 +664,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Alarm, duvarla ayrılmış ve uzak yoldan gelmesi gereken gardiyanı çağırmıyor.
     - [ ] Açık alanda eski davranış aynı.
 
-- [ ] **F2-10** Havada şoklanan oyuncu düşsün; yerdeki oyuncu itilemesin
+- [ ] **F2-10** Havada şoklanan oyuncu düşsün; yerdeki oyuncu itilemesin — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner.cpp:1358` ve `:1395` (`OnRep_IsTased`, `DisableMovement()`), `:2296-2300` (itme)
   - **Sorun:**
@@ -677,7 +677,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Zıplarken şoklanan oyuncu yere düşüyor.
     - [ ] Yerdeki oyuncuya itme para düşürmüyor.
 
-- [ ] **F2-11** Siren bağlanması ve atmosfer süreleri GameState'ten gelsin
+- [ ] **F2-11** Siren bağlanması ve atmosfer süreleri GameState'ten gelsin — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `RocketLaunchFXController.cpp:102-105` (`OnPhaseChanged` bağlantısı), `Source/RocketYard/Environment/IslandAtmosphereController.cpp:140,151,259` (720 / 480)
   - **Sorun:**
