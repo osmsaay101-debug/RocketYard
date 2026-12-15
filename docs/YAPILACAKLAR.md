@@ -127,6 +127,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
   - **Bitti sayılır:**
     - [ ] `docs/DIKEY_DILIM.md` main'de.
     - [ ] 3 kişinin onayı PR'da var.
+  - ⚠️ Kısmen: belge yazıldı (9 adım, ölçülebilir kriterler, 4 karar sorusu K1–K4) ve PR #48'de. Kişi 1 ve Kişi 2'nin onayı bekleniyor. Onaylar gelip PR merge edilince iki kutucuk da işaretlenir.
 
 - [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
   - **Sahip:** Kişi 2 · **Boyut:** S
@@ -137,7 +138,8 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     3. İlk 2 PR'da gerçekten doldurulduğunu kontrol et.
   - **Bitti sayılır:**
     - [ ] Şablon üzerinde 3 kişi anlaştı.
-    - [ ] F0 içindeki en az bir PR şablonla açıldı.
+    - [x] F0 içindeki en az bir PR şablonla açıldı. PR #47 ve #48 şablonun bölümleriyle açıldı.
+  - ⚠️ Kısmen: şablon gözden geçirildi ve eksik sorular eklendi (PR #48): faz kilidi, çoğaltma, proje kuralları, Shipping, test edilmeyenler. Kişi 1 ve Kişi 2'nin onayı bekleniyor.
 
 ### Kişi 3
 
