@@ -373,7 +373,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Roket parçası ortak kasadan alınabiliyor.
   - ⚠️ Kısmen: `PurchaseFromBlackMarket` ortak kasa kararını sunucu tarafındaki `bRequiresSharedVault` / `RocketPart` kontrolüne bağladı, derlendi ve 2P duman testi 14/14 PASS; PIE'de satın alma testi kaldı.
 
-- [ ] **F1-10** Stamina'yı sunucuya taşı (`UStaminaComponent`)
+- [ ] **F1-10** Stamina'yı sunucuya taşı (`UStaminaComponent`) — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-10-11-stamina-ve-swing-bekleme
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.*` — `CurrentStamina` (çoğaltılmıyor, `:969-982`), harcama ve dolum Tick'te (`:438-478`), `Server_SetSprinting` (`:1952`), `Jump()` (`:486-503`), vuruş bedeli (`:1513`); yeni `Source/RocketYard/Player/COMP_Stamina.*`
   - **Sorun:**
@@ -399,7 +399,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Hız 640 → 340'a düşüyor.
     - [ ] Ölçülen yürüme ve koşma hızları değişmedi (340 / 640).
 
-- [ ] **F1-11** Alet sallamaya sunucu beklemesi ekle; kazı yayınlarını sınırla
+- [ ] **F1-11** Alet sallamaya sunucu beklemesi ekle; kazı yayınlarını sınırla — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-10-11-stamina-ve-swing-bekleme
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:1704` (`Server_SwingTool`), `VoxelMineGrid` kazı multicast'i (`Multicast_ApplyCarveSphere`)
   - **Sorun:** 0,28 sn'lik `ToolSwingTimer` sadece istemcide; sunucuda bekleme yok. makro ile ağaç ve maden anında bitiyor. Kazı yayınları istemcileri düşürebilir.
