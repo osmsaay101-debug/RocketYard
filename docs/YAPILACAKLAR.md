@@ -492,7 +492,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor.
     - [ ] Oyunda korkuluk ve köprüden geçilmiyor.
 
-- [ ] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-17-gemi-basit-carpisma
+- [x] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir — ✅ 2026-12-15 · Kişi 2 · c29f6bc · PR #55
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** 7 gemi modeli (striptiz kulübü gövde + iç mekân, kara borsa, gardiyan gemisi, kumarhane + oyun masaları, antika, zengin, ot), iskele rampaları
   - **Sorun:**
@@ -506,8 +506,8 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Collision Complexity'yi "Use Simple Collision As Complex" ya da "Default" yap.
     3. Diğer complex-as-simple modelleri gözden geçir; zemin ve arazi kalabilir.
   - **Bitti sayılır:**
-    - [ ] 7 gemi ve rampaların hiçbiri complex-as-simple değil.
-    - [ ] Oyuncu güvertede takılmadan yürüyor ve rampadan çıkabiliyor (PIE).
+    - [x] 7 gemi (+ iç mekân, oyun masaları, eski gardiyan gemisi), 2 rampa, 3 iskele ve 19 basit prop `CTF_USE_DEFAULT` + basit `KBoxElem` kutularına çevrildi (toplam 34 mesh; denetimde 15/15 gemi/rampa/iskelede 0 complex-as-simple, `Tools/UE5/fix_f1_17_ship_collisions.py`).
+    - [x] PIE'de oyuncu striptiz yatı rampası+güvertesinde (`715.5 cm`, `Z: 306.0→306.2`) ve kumarhane gemisi güvertesinde (`503.9 cm`, `Z: 298.0→281.8`) takılmadan yürüdü.
 
 ### Acil düzeltmeler
 
