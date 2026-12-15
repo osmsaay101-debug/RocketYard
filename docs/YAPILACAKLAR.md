@@ -480,7 +480,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
       - Köprü dedektörü çevresi, mağaradaki fırın: oyuncu bakışından gri kutu ya da beyaz şerit görünmüyor.
       - Fırın yakınındaki `MapV2_Coast_Rock_15`: dağın yüzeyinde duruyor; dağın çarpışması olmadığı için tarama onu havada sanıyor.
 
-- [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f1-16-carpisma
+- [x] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle — ✅ 2026-12-16 · Kişi 3 · 8b8dc49 · PR #56
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Content/Art/**/SM_*` (disko topu, köprü zincirleri, ekinler, balkabakları, korkuluk, sigorta kolu, olta makarası, alet yükseltme modelleri…)
   - **Sorun:** 31 modelin hiç çarpışması yok; içlerinden geçiliyor.
@@ -489,8 +489,8 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Oyuncunun içinden geçmesi gerekenler (ekin, süs) `NoCollision` kalsın, ama bu bilinçli olsun ve rehbere yazılsın.
     3. Geri kalanlara kutu, kapsül ya da birkaç convex ekle.
   - **Bitti sayılır:**
-    - [ ] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor.
-    - [ ] Oyunda korkuluk ve köprüden geçilmiyor.
+    - [x] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor. Bugün 36 model; 2'sine eklendi, 34'ü bilinçli olarak yok (`docs/STIL_REHBERI.md` → "Bilinçli olarak çarpışmasız modeller").
+    - [x] Oyunda korkuluk ve köprüden geçilmiyor. PIE yürüme testi 15/15 (`Tools/UE5/test_f1_16_walkthrough.py`, `docs/img/f1_16/`): korkuluk (`SM_Farm_Scarecrow`) ve saman arabası 4 yönden durduruyor; köprü kafesinin zemininde duruluyor, yan duvarlarından çıkılmıyor.
 
 - [ ] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir
   - **Sahip:** Kişi 3 · **Boyut:** M
