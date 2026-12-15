@@ -256,10 +256,6 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		US->SetHorizontalAlignment(HAlign_Center);
 		US->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
 	}
-
-	// Keep hidden pointers valid for IslandState updates
-	Txt_ActiveNightBoat = nullptr;
-	Bar_RocketProgress = nullptr;
 }
 
 void UWBP_MainHUDBase::BuildLayout_DragGhost(UCanvasPanel* Canvas)

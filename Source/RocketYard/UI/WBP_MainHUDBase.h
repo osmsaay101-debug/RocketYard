@@ -382,18 +382,32 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_InteractKeyLabel;
 
-	// Top-Right Icon Quota Texts (Wood, Stone, Hay, Fish)
+	// F2-02: top-right island status panel. Quota rows are built from GameState's DailyQuotas (DT_DailyQuotas).
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_QuotaWood;
+	TObjectPtr<class UVerticalBox> QuotaRowsBox;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_QuotaStone;
+	TArray<TObjectPtr<UProgressBar>> QuotaRowBars;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_QuotaHay;
+	TArray<TObjectPtr<UTextBlock>> QuotaRowValues;
+
+	TArray<FName> QuotaRowIds;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_QuotaFish;
+	TObjectPtr<UTextBlock> Txt_RocketStage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_RocketNext;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UDataTable> RocketPartsTable;
+
+	EDayPhase LastHudPhase = EDayPhase::Day;
+	FText LastNightBoatName;
+
+	void RebuildQuotaRows(const TArray<FResourceQuotaEntry>& Quotas);
+	void RefreshNightBoatLine();
 
 	// Concept C Rising Loot Pop-up above [TAB]
 	UPROPERTY(Transient)

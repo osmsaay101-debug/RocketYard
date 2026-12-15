@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Engine/DataTable.h"
 
 void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 {
@@ -67,35 +68,84 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	Txt_PhaseName = nullptr;
+	// F2-02: phase name between the day and the timer ("GUN 1 | GUNDUZ | 11:32")
+	UnifiedTopRow->RemoveChild(Txt_PhaseTimer);
+	Txt_PhaseName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseName"), TEXT("GUNDUZ"), 16, Col_MustardGold);
+	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_PhaseName))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	UTextBlock* PipeSep2 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe2"), TEXT("  |  "), 16, FLinearColor(0.75f, 0.80f, 0.86f, 1.f));
+	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(PipeSep2))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_PhaseTimer))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	// The row is auto-sized: wrapping made "GUN 1" break into two lines
+	for (UTextBlock* T : { Txt_DayNumber.Get(), PipeSep1, Txt_PhaseName.Get(), PipeSep2, Txt_PhaseTimer.Get() })
+	{
+		if (T)
+		{
+			T->SetAutoWrapText(false);
+		}
+	}
 
 	// =========================================================================
-	// 2C. TOP-RIGHT: DAILY QUOTA PANEL (x:76%, y:3%, w:22%, h:14%)
+	// 2C. TOP-RIGHT: ISLAND STATUS PANEL (F2-02): daily quota bars, night boat, rocket stage
 	// =========================================================================
 	UBorder* QuotaBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudQuotaBorder"));
 	QuotaBorder->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.95f));
 	QuotaBorder->SetPadding(FMargin(1.5f));
 	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBorder))
 	{
-		QS->SetAnchors(FAnchors(0.76f, 0.03f, 0.98f, 0.17f));
-		QS->SetOffsets(FMargin(0.f));
+		QS->SetAnchors(FAnchors(0.98f, 0.03f, 0.98f, 0.03f));
+		QS->SetAlignment(FVector2D(1.f, 0.f));
+		QS->SetAutoSize(true);
 	}
 	UBorder* QuotaBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudQuotaBg"));
 	QuotaBg->SetBrushColor(FLinearColor(0.118f, 0.161f, 0.231f, 0.92f));
-	QuotaBg->SetPadding(FMargin(10.f, 8.f));
+	QuotaBg->SetPadding(FMargin(12.f, 9.f));
 	QuotaBorder->AddChild(QuotaBg);
 
+	USizeBox* QuotaWidth = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudQuotaWidth"));
+	QuotaWidth->SetWidthOverride(300.f);
+	QuotaBg->AddChild(QuotaWidth);
+
 	UVerticalBox* QuotaVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudQuotaVBox"));
-	QuotaBg->AddChild(QuotaVBox);
+	QuotaWidth->AddChild(QuotaVBox);
 	FRocketYardUIBuilder::AddToVBox(QuotaVBox, FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaHdr"), TEXT("GUNLUK KOTA"), 11, FLinearColor(0.945f, 0.961f, 0.976f, 1.f)), 3.f);
-	Txt_QuotaWood  = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaWood"),  TEXT("Odun: 0 / 50"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
-	Txt_QuotaStone = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaStone"), TEXT("Tas: 0 / 20"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
-	Txt_QuotaHay   = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaHay"),   TEXT("Saman: 0 / 30"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
-	Txt_QuotaFish  = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaFish"),  TEXT("Balik: 0 / 10"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaWood, 1.f);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaStone, 1.f);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaHay, 1.f);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaFish, 0.f);
+
+	QuotaRowsBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudQuotaRows"));
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, QuotaRowsBox, 2.f);
+	QuotaRowBars.Empty();
+	QuotaRowValues.Empty();
+	QuotaRowIds.Empty();
+
+	UBorder* StatusDivider = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudStatusDivider"));
+	StatusDivider->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.8f));
+	StatusDivider->SetPadding(FMargin(0.f, 0.5f));
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, StatusDivider, 5.f);
+
+	Txt_ActiveNightBoat = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ActiveNightBoat"), TEXT("GECE TEKNESI: gece belli olur"), 11, Col_SoftSilver);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_ActiveNightBoat, 2.f);
+
+	Txt_RocketStage = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RocketStage"), TEXT("ROKET 0/5"), 11, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_RocketStage, 2.f);
+	Bar_RocketProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_RocketProgress"), Col_ScrapOrange, 0.f);
+	USizeBox* RocketBarBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RocketBarBox"));
+	RocketBarBox->SetHeightOverride(8.f);
+	RocketBarBox->AddChild(Bar_RocketProgress);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, RocketBarBox, 2.f);
+	Txt_RocketNext = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RocketNext"), TEXT("SONRAKI PARCA: -"), 10, Col_SoftSilver);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_RocketNext, 0.f);
+
+	if (!RocketPartsTable)
+	{
+		RocketPartsTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_RocketParts.DT_RocketParts"));
+	}
 }
 
 void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
@@ -342,53 +392,117 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 
 void UWBP_MainHUDBase::HandlePhaseChanged(EDayPhase NewPhase)
 {
+	LastHudPhase = NewPhase;
+	RefreshNightBoatLine();
 	if (!Txt_PhaseName)
 	{
 		return;
 	}
 
 	FString PhaseLabel;
+	FLinearColor PhaseColor = Col_MustardGold;
 	switch (NewPhase)
 	{
 	case EDayPhase::Day:
-		PhaseLabel = TEXT("Gunduz");
+		PhaseLabel = TEXT("GUNDUZ");
 		break;
 	case EDayPhase::EveningBridgeCheck:
-		PhaseLabel = TEXT("Aksam Kontrol");
+		PhaseLabel = TEXT("AKSAM KONTROLU");
+		PhaseColor = Col_ScrapOrange;
 		break;
 	case EDayPhase::Night:
-		PhaseLabel = TEXT("Gece");
+		PhaseLabel = TEXT("GECE");
+		PhaseColor = Col_RocketTeal;
 		break;
 	default:
-		PhaseLabel = TEXT("Faz");
+		PhaseLabel = TEXT("FAZ");
 		break;
 	}
 	Txt_PhaseName->SetText(FText::FromString(PhaseLabel));
+	Txt_PhaseName->SetColorAndOpacity(FSlateColor(PhaseColor));
+}
+
+void UWBP_MainHUDBase::RebuildQuotaRows(const TArray<FResourceQuotaEntry>& Quotas)
+{
+	if (!QuotaRowsBox || !WidgetTree)
+	{
+		return;
+	}
+
+	QuotaRowsBox->ClearChildren();
+	QuotaRowBars.Empty();
+	QuotaRowValues.Empty();
+	QuotaRowIds.Empty();
+
+	for (int32 i = 0; i < Quotas.Num(); ++i)
+	{
+		const FResourceQuotaEntry& Entry = Quotas[i];
+		const FString Tag = Entry.ResourceId.ToString();
+
+		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("QuotaRow_%s"), *Tag));
+
+		USizeBox* LabelBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("QuotaLabelBox_%s"), *Tag));
+		LabelBox->SetWidthOverride(70.f);
+		UTextBlock* Label = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_QuotaLabel_%s"), *Tag), Entry.DisplayName.ToString(), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
+		LabelBox->AddChild(Label);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(LabelBox))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+
+		USizeBox* BarBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("QuotaBarBox_%s"), *Tag));
+		BarBox->SetHeightOverride(10.f);
+		UProgressBar* Bar = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("Bar_Quota_%s"), *Tag), Col_CashGreen, 0.f);
+		BarBox->AddChild(Bar);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(BarBox))
+		{
+			S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+
+		USizeBox* ValueBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("QuotaValueBox_%s"), *Tag));
+		ValueBox->SetWidthOverride(64.f);
+		UTextBlock* Value = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_QuotaValue_%s"), *Tag), TEXT("0 / 0"), 11, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
+		Value->SetJustification(ETextJustify::Right);
+		ValueBox->AddChild(Value);
+		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(ValueBox))
+		{
+			S->SetVerticalAlignment(VAlign_Center);
+		}
+
+		FRocketYardUIBuilder::AddToVBox(QuotaRowsBox, Row, 2.f);
+		QuotaRowBars.Add(Bar);
+		QuotaRowValues.Add(Value);
+		QuotaRowIds.Add(Entry.ResourceId);
+	}
 }
 
 void UWBP_MainHUDBase::HandleDailyQuotasUpdated(const TArray<FResourceQuotaEntry>& Quotas)
 {
-	for (const FResourceQuotaEntry& Entry : Quotas)
+	// Rows follow the GameState list (filled from DT_DailyQuotas); rebuild only when the set of resources changes
+	bool bSameRows = QuotaRowIds.Num() == Quotas.Num();
+	for (int32 i = 0; bSameRows && i < Quotas.Num(); ++i)
 	{
-		const FString IdLower = Entry.ResourceId.ToString().ToLower();
-		const FString NameLower = Entry.DisplayName.ToString().ToLower();
-		const FText ValTxt = FText::FromString(FString::Printf(TEXT("%d/%d"), Entry.CurrentAmount, Entry.TargetAmount));
+		bSameRows = QuotaRowIds[i] == Quotas[i].ResourceId;
+	}
+	if (!bSameRows)
+	{
+		RebuildQuotaRows(Quotas);
+	}
 
-		if ((IdLower.Contains(TEXT("wood")) || IdLower.Contains(TEXT("log")) || NameLower.Contains(TEXT("odun"))) && Txt_QuotaWood)
+	for (int32 i = 0; i < Quotas.Num() && i < QuotaRowBars.Num(); ++i)
+	{
+		const FResourceQuotaEntry& Entry = Quotas[i];
+		const bool bDone = Entry.TargetAmount > 0 && Entry.CurrentAmount >= Entry.TargetAmount;
+		if (UProgressBar* Bar = QuotaRowBars[i])
 		{
-			Txt_QuotaWood->SetText(ValTxt);
+			Bar->SetPercent(Entry.TargetAmount > 0 ? FMath::Clamp(static_cast<float>(Entry.CurrentAmount) / Entry.TargetAmount, 0.f, 1.f) : 0.f);
+			Bar->SetFillColorAndOpacity(bDone ? Col_MustardGold : Col_CashGreen);
 		}
-		else if ((IdLower.Contains(TEXT("stone")) || IdLower.Contains(TEXT("rock")) || NameLower.Contains(TEXT("tas"))) && Txt_QuotaStone)
+		if (UTextBlock* Value = QuotaRowValues[i])
 		{
-			Txt_QuotaStone->SetText(ValTxt);
-		}
-		else if ((IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("corn")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")) || NameLower.Contains(TEXT("saman")) || NameLower.Contains(TEXT("misir"))) && Txt_QuotaHay)
-		{
-			Txt_QuotaHay->SetText(ValTxt);
-		}
-		else if ((IdLower.Contains(TEXT("fish")) || NameLower.Contains(TEXT("balik"))) && Txt_QuotaFish)
-		{
-			Txt_QuotaFish->SetText(ValTxt);
+			Value->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Entry.CurrentAmount, Entry.TargetAmount)));
+			Value->SetColorAndOpacity(FSlateColor(bDone ? Col_MustardGold : FLinearColor(0.945f, 0.961f, 0.976f, 1.f)));
 		}
 	}
 
@@ -405,20 +519,78 @@ void UWBP_MainHUDBase::HandleSharedVaultUpdated(int32 NewVaultCoins)
 
 void UWBP_MainHUDBase::HandleNightBoatChanged(FName BoatId, const FText& BoatDisplayName)
 {
-	if (Txt_ActiveNightBoat)
+	LastNightBoatName = BoatId.IsNone() ? FText::GetEmpty() : BoatDisplayName;
+	RefreshNightBoatLine();
+}
+
+void UWBP_MainHUDBase::RefreshNightBoatLine()
+{
+	if (!Txt_ActiveNightBoat)
 	{
-		const FText Display = BoatId.IsNone()
-			? FText::FromString(TEXT("Gece Teknesi: Yok"))
-			: FText::FromString(FString::Printf(TEXT("Gece Teknesi: %s"), *BoatDisplayName.ToString()));
-		Txt_ActiveNightBoat->SetText(Display);
+		return;
 	}
+	const bool bNight = LastHudPhase == EDayPhase::Night;
+	// The game mode picks the boat when the night starts: before that the HUD only says it is still unknown
+	FString Line;
+	if (LastNightBoatName.IsEmpty())
+	{
+		Line = bNight ? TEXT("ISKELEDE: tekne yok") : TEXT("GECE TEKNESI: gece belli olur");
+	}
+	else
+	{
+		Line = FString::Printf(TEXT("%s %s"), bNight ? TEXT("ISKELEDE:") : TEXT("BU GECE:"), *LastNightBoatName.ToString());
+	}
+	Txt_ActiveNightBoat->SetText(FText::FromString(Line));
+	Txt_ActiveNightBoat->SetColorAndOpacity(FSlateColor(bNight ? Col_RocketTeal : Col_SoftSilver));
 }
 
 void UWBP_MainHUDBase::HandleRocketProgressUpdated(ERocketStage NewStage, float NewPercent)
 {
+	const int32 StageIdx = static_cast<int32>(NewStage);
+	const int32 StageCount = static_cast<int32>(ERocketStage::Stage5_ReadyToLaunch);
 	if (Bar_RocketProgress)
 	{
 		Bar_RocketProgress->SetPercent(FMath::Clamp(NewPercent / 100.f, 0.f, 1.f));
+	}
+
+	// Stage name and the next part come from DT_RocketParts (UnlocksStage = the stage the part opens)
+	FString CurrentName, NextName;
+	int32 NextCost = 0;
+	if (RocketPartsTable)
+	{
+		TArray<FRocketPartRow*> Rows;
+		RocketPartsTable->GetAllRows<FRocketPartRow>(TEXT("HUD_Rocket"), Rows);
+		for (const FRocketPartRow* Row : Rows)
+		{
+			if (!Row)
+			{
+				continue;
+			}
+			const int32 Unlocks = static_cast<int32>(Row->UnlocksStage);
+			if (Unlocks == StageIdx)
+			{
+				CurrentName = Row->DisplayName.ToString();
+			}
+			else if (Unlocks == StageIdx + 1)
+			{
+				NextName = Row->DisplayName.ToString();
+				NextCost = Row->CoinCost;
+			}
+		}
+	}
+
+	if (Txt_RocketStage)
+	{
+		Txt_RocketStage->SetText(FText::FromString(StageIdx == 0
+			? FString::Printf(TEXT("ROKET 0/%d: baslanmadi"), StageCount)
+			: FString::Printf(TEXT("ROKET %d/%d: %s"), StageIdx, StageCount, *CurrentName)));
+	}
+	if (Txt_RocketNext)
+	{
+		Txt_RocketNext->SetText(FText::FromString(StageIdx >= StageCount
+			? FString(TEXT("ROKET HAZIR: rokete binin"))
+			: FString::Printf(TEXT("SONRAKI PARCA: %s ($%d)"), NextName.IsEmpty() ? TEXT("-") : *NextName, NextCost)));
+		Txt_RocketNext->SetColorAndOpacity(FSlateColor(StageIdx >= StageCount ? Col_CashGreen : Col_SoftSilver));
 	}
 }
 

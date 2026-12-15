@@ -1,0 +1,56 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_013759_f2_02_hud_status
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server has quota rows from DT_DailyQuotas  Wood:33, Stone:13, Hay:20, Fish:10
+PASS  server: quota row Wood  Wood value='0 / 33' want='0 / 33'
+PASS  server: quota label Wood  'Odun'
+PASS  server: quota row Stone  Stone value='0 / 13' want='0 / 13'
+PASS  server: quota label Stone  'Taş'
+PASS  server: quota row Hay  Hay value='0 / 20' want='0 / 20'
+PASS  server: quota label Hay  'Saman'
+PASS  server: quota row Fish  Fish value='0 / 10' want='0 / 10'
+PASS  server: quota label Fish  'Balık'
+PASS  server: phase name  'GUNDUZ'
+PASS  server: timer still shown  '11:56'
+PASS  server: tonight's boat line  'GECE TEKNESI: gece belli olur'
+PASS  server: rocket stage  'ROKET 0/5: baslanmadi'
+PASS  server: rocket next part  'SONRAKI PARCA: 1. İskelet & Rampa ($300)'
+PASS  client: quota row Wood  Wood value='0 / 33' want='0 / 33'
+PASS  client: quota label Wood  'Odun'
+PASS  client: quota row Stone  Stone value='0 / 13' want='0 / 13'
+PASS  client: quota label Stone  'Taş'
+PASS  client: quota row Hay  Hay value='0 / 20' want='0 / 20'
+PASS  client: quota label Hay  'Saman'
+PASS  client: quota row Fish  Fish value='0 / 10' want='0 / 10'
+PASS  client: quota label Fish  'Balık'
+PASS  client: phase name  'GUNDUZ'
+PASS  client: timer still shown  '11:56'
+PASS  client: tonight's boat line  'GECE TEKNESI: gece belli olur'
+PASS  client: rocket stage  'ROKET 0/5: baslanmadi'
+PASS  client: rocket next part  'SONRAKI PARCA: 1. İskelet & Rampa ($300)'
+screenshot requested: 1_start
+server: AddResourceToQuota(Wood, 7)
+until 'client wood bar' met after 0.05 s
+PASS  client quota updates within 1 s of the drop-off  0.05 s
+PASS  server: wood row after drop-off  Wood value='7 / 33' want='7 / 33'
+PASS  client: wood row after drop-off  Wood value='7 / 33' want='7 / 33'
+screenshot requested: 2_after_wood_drop_off
+PASS  server has a rocket site  1
+server: DeliverRocketPart(RocketFrame) -> True
+PASS  server: rocket stage 1  'ROKET 1/5: 1. İskelet & Rampa'
+PASS  server: rocket next part 2  'SONRAKI PARCA: 2. Titanyum Gövde ($450)'
+PASS  server: rocket bar 20%  0.20
+PASS  client: rocket stage 1  'ROKET 1/5: 1. İskelet & Rampa'
+PASS  client: rocket next part 2  'SONRAKI PARCA: 2. Titanyum Gövde ($450)'
+PASS  client: rocket bar 20%  0.20
+server: AdvancePhase
+PASS  server: phase name evening  'AKSAM KONTROLU'
+PASS  client: phase name evening  'AKSAM KONTROLU'
+screenshot requested: 3_evening
+PASS  server: phase name night  'GECE'
+PASS  server: boat at the pier  'ISKELEDE: Mafya Teknesi'
+PASS  client: phase name night  'GECE'
+PASS  client: boat at the pier  'ISKELEDE: Mafya Teknesi'
+screenshot requested: 4_night
+screenshots saved: 4 (requested 4)
+RESULT PASS  (43/43 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_013759_f2_02_hud_status

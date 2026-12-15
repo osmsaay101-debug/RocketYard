@@ -1,0 +1,232 @@
+# Rocket Yard - shared helpers for 2 player PIE tests (listen server + 1 client).
+#
+# A test file builds a list of steps and calls run(). Each step is (wait_seconds, function) or
+# ("until", timeout_seconds, condition_function, label): the runner waits until the condition returns True.
+# Results go to Saved/PieTests/<time>_<name>/report.txt (+ screenshots). The editor quits at the end.
+#
+# Start a test from the repo root (Git Bash) with Tools/Tests/run_pie_test.sh <test file>.
+
+import unreal, os, sys, time, glob, shutil, traceback
+
+G = unreal.GameplayStatics
+MAP = "/Game/Maps/Main/Map_Island_Main"
+VISIBLE = ("VISIBLE", "HIT_TEST_INVISIBLE", "SELF_HIT_TEST_INVISIBLE")
+
+LINES, CHECKS, ERRORS = [], [], []
+CTX = {"out": None, "name": "test", "shots": 0}
+
+
+def log(msg):
+    LINES.append(str(msg))
+    unreal.log("RYPIE " + str(msg))
+
+
+def check(name, ok, detail=""):
+    CHECKS.append((name, bool(ok), detail))
+    log("%s  %s  %s" % ("PASS" if ok else "FAIL", name, detail))
+    return bool(ok)
+
+
+def ename(v):
+    return str(v).split(".")[-1].split(":")[0].strip("<> ")
+
+
+def side(k):
+    return "server" if k == 0 else "client"
+
+
+def worlds():
+    return list(unreal.EditorLevelLibrary.get_pie_worlds(False))
+
+
+def world(k):
+    return worlds()[k]
+
+
+def pc(k):
+    return G.get_player_controller(world(k), 0)
+
+
+def pawn(k):
+    p = pc(k)
+    return p.get_controlled_pawn() if p else None
+
+
+def gm():
+    return G.get_game_mode(world(0))
+
+
+def gs(k):
+    return G.get_game_state(world(k))
+
+
+def actors(k, cls):
+    return list(G.get_all_actors_of_class(world(k), cls))
+
+
+# ---------------------------------------------------------------- HUD access
+
+def hud(k):
+    w = world(k)
+    found = []
+    for h in unreal.ObjectIterator(unreal.WBP_MainHUDBase):
+        try:
+            if h.get_world() == w and "Default__" not in h.get_name():
+                found.append(h)
+        except Exception:
+            pass
+    on_screen = [h for h in found if h.is_in_viewport()]
+    return (on_screen or found or [None])[0]
+
+
+def widget(k, name, user_widget=None):
+    """Find a widget by name under a user widget (default: the HUD of world k). Not cached: rows can be rebuilt."""
+    root = user_widget or hud(k)
+    if not root:
+        return None
+    key = root.get_path_name() + "."
+    for x in unreal.ObjectIterator(unreal.Widget):
+        try:
+            if x.get_name() == name and x.get_path_name().startswith(key):
+                return x
+        except Exception:
+            pass
+    return None
+
+
+def text(k, name, user_widget=None):
+    w = widget(k, name, user_widget)
+    return str(w.get_text()) if w else None
+
+
+def shown(k, name, user_widget=None):
+    w = widget(k, name, user_widget)
+    return bool(w) and ename(w.get_visibility()) in VISIBLE
+
+
+def press(k, name, user_widget=None):
+    b = widget(k, name, user_widget)
+    if not b:
+        raise RuntimeError("button not found: " + name)
+    b.on_clicked.broadcast()
+
+
+# ---------------------------------------------------------------- screenshots (with UI)
+
+def shot(k, name):
+    """Asks the viewport of world k for a screenshot with UI. The file is copied into the output folder later."""
+    unreal.SystemLibrary.execute_console_command(world(k), "shot showui")
+    CTX["shots"] += 1
+    CTX.setdefault("shot_names", []).append(name)
+    log("screenshot requested: %s" % name)
+
+
+def _collect_shots():
+    src = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.screen_shot_dir()))
+    files = sorted(glob.glob(os.path.join(src, "**", "*.png"), recursive=True), key=os.path.getmtime)
+    files = [f for f in files if os.path.getmtime(f) >= CTX["t0"]]
+    names = CTX.get("shot_names", [])
+    for i, f in enumerate(files):
+        dst = os.path.join(CTX["out"], "%02d_%s.png" % (i, names[i] if i < len(names) else "extra"))
+        shutil.copyfile(f, dst)
+    log("screenshots saved: %d (requested %d)" % (len(files), CTX["shots"]))
+
+
+# ---------------------------------------------------------------- runner
+
+ST = {"phase": "boot", "t": 0.0, "i": 0, "steps": [], "handle": None}
+
+
+def _finish():
+    try:
+        _collect_shots()
+    except Exception:
+        log("could not collect screenshots: " + traceback.format_exc()[-200:])
+    ok = bool(CHECKS) and all(c[1] for c in CHECKS) and not ERRORS
+    log("RESULT %s  (%d/%d checks passed, %d errors)  -> %s" % (
+        "PASS" if ok else "FAIL", sum(c[1] for c in CHECKS), len(CHECKS), len(ERRORS), CTX["out"]))
+    for e in ERRORS:
+        log("error: " + e)
+    with open(os.path.join(CTX["out"], "report.txt"), "w", encoding="utf-8") as f:
+        f.write("\n".join(LINES) + "\n")
+
+
+def _tick(dt):
+    try:
+        ST["t"] += dt
+        ph = ST["phase"]
+        if ph == "boot":
+            if ST["t"] > 8.0:
+                ST["phase"], ST["t"] = "starting", 0.0
+                log("starting 2 player PIE")
+                unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_request_begin_play()
+            return
+        if ph == "starting":
+            ws = worlds()
+            if len(ws) >= 2 and all(G.get_player_controller(w, 0) and G.get_player_controller(w, 0).get_controlled_pawn()
+                                    for w in ws) and all(hud(k) for k in range(len(ws))):
+                ST["phase"], ST["t"] = "run", 0.0
+                log("PIE ready: %d worlds" % len(ws))
+            elif ST["t"] > 180.0:
+                ERRORS.append("PIE did not start 2 worlds with a HUD in 180 s (worlds=%d)" % len(ws))
+                ST["phase"] = "done"
+            return
+        if ph == "run":
+            if ST["i"] >= len(ST["steps"]):
+                ST["phase"], ST["t"] = "settle", 0.0
+                return
+            step = ST["steps"][ST["i"]]
+            if step[0] == "until":
+                _, timeout, cond, label = step
+                if cond():
+                    log("until '%s' met after %.2f s" % (label, ST["t"]))
+                    CTX.setdefault("until", {})[label] = ST["t"]
+                    ST["i"] += 1
+                    ST["t"] = 0.0
+                elif ST["t"] >= timeout:
+                    check("until '%s'" % label, False, "not met in %.1f s" % timeout)
+                    ST["i"] += 1
+                    ST["t"] = 0.0
+                return
+            wait, fn = step
+            if ST["t"] >= wait:
+                ST["i"] += 1
+                ST["t"] = 0.0
+                fn()
+            return
+        if ph == "settle":
+            if ST["t"] > 1.5:  # let the last screenshots reach the disk
+                ST["phase"] = "done"
+            return
+        if ph == "done":
+            ST["phase"] = "quit"
+            _finish()
+            unreal.unregister_slate_post_tick_callback(ST["handle"])
+            unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
+    except Exception:
+        ERRORS.append(traceback.format_exc().replace("\n", " | ")[-600:])
+        log("exception: " + ERRORS[-1])
+        ST["phase"] = "settle"
+        ST["t"] = 0.0
+
+
+def waited(label):
+    return CTX.get("until", {}).get(label)
+
+
+def run(name, steps, map_path=MAP):
+    CTX["name"] = name
+    CTX["t0"] = time.time()
+    stamp = time.strftime("%Y%m%d_%H%M%S")
+    CTX["out"] = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_saved_dir()),
+                              "PieTests", stamp + "_" + name).replace("\\", "/")
+    os.makedirs(CTX["out"], exist_ok=True)
+    ST["steps"] = steps
+    try:
+        log("output folder: " + CTX["out"])
+        unreal.EditorLoadingAndSavingUtils.load_map(map_path)
+        ST["handle"] = unreal.register_slate_post_tick_callback(_tick)
+    except Exception:
+        ERRORS.append("setup: " + traceback.format_exc().replace("\n", " | ")[-600:])
+        _finish()
+        unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
