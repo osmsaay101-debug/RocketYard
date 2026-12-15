@@ -337,7 +337,7 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 		auto Scaled = [QuotaScale](int32 Val) { return FMath::Max(1, FMath::RoundToInt(static_cast<float>(Val) * QuotaScale)); };
 		IslandState->DailyQuotas.Add({ FName(TEXT("Wood")), FText::FromString(TEXT("Odun")), 0, Scaled(50 + DayOffset * 10) });
 		IslandState->DailyQuotas.Add({ FName(TEXT("Stone")), FText::FromString(TEXT("Taş")), 0, Scaled(20 + DayOffset * 5) });
-		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Saman")), 0, Scaled(30 + DayOffset * 5) });
+		IslandState->DailyQuotas.Add({ FName(TEXT("Hay")), FText::FromString(TEXT("Mısır")), 0, Scaled(30 + DayOffset * 5) });
 		IslandState->DailyQuotas.Add({ FName(TEXT("Fish")), FText::FromString(TEXT("Balık")), 0, Scaled(15 + DayOffset * 5) });
 
 		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)

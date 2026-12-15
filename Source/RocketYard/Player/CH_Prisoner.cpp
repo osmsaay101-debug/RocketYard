@@ -1,6 +1,9 @@
 #include "Player/CH_Prisoner.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Cave/CaveCarvableWall.h"
+#include "Cave/CaveDiggableGrid.h"
+#include "Cave/CaveEmbeddedFindActor.h"
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Core/InteractableInterface.h"
 #include "EngineUtils.h"
@@ -1697,6 +1700,32 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")));
 				}
 			}
+			else if (ACaveCarvableWall* CarveWall = Cast<ACaveCarvableWall>(HitActor))
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					CarveWall->HandlePickaxeCarve(GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")));
+				}
+			}
+			else if (ACaveDiggableGrid* DigGrid = Cast<ACaveDiggableGrid>(HitActor))
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					DigGrid->HandlePickaxeHit(GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")));
+				}
+			}
+			else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))
+			{
+				EmbeddedFind->Interact_Implementation(GetController());
+			}
 			else if (AMineOreNode* OreNode = Cast<AMineOreNode>(HitActor))
 			{
 				if (!bPickAxeInAxeMode)
@@ -1744,7 +1773,11 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")));
 				}
 			}
-			else if (Cast<AFarmCropPlot>(HitActor) || Cast<AFarmMole>(HitActor))
+			else if (AFarmMole* Mole = Cast<AFarmMole>(HitActor))
+			{
+				Mole->ApplyHoeWhack(this);
+			}
+			else if (Cast<AFarmCropPlot>(HitActor))
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{

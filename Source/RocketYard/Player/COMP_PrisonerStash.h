@@ -6,6 +6,7 @@
 #include "COMP_PrisonerStash.generated.h"
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnOxygenDepleted);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnVoicePitchChanged, float, Semitones, float, TimeRemaining);
 
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerStash : public UActorComponent
@@ -15,6 +16,7 @@ class ROCKETYARD_API UCOMP_PrisonerStash : public UActorComponent
 public:
 	UCOMP_PrisonerStash();
 
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
@@ -58,8 +60,22 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	bool bIsUnderwater = false;
 
+	/** Replicated VOIP voice pitch shift in semitones (+7 = Helium squeaky, -6 = SF6 deep giant, 0 = normal). */
+	UPROPERTY(ReplicatedUsing = OnRep_VoicePitchState, BlueprintReadOnly, Category = "RocketYard|Voice")
+	float VoicePitchSemitones = 0.f;
+
+	/** Remaining duration in seconds (decays 2x faster outdoors in fresh oxygen air). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Voice")
+	float VoiceEffectTimeRemaining = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Voice")
+	bool bIsInsideCave = false;
+
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
 	FOnOxygenDepleted OnOxygenDepleted;
+
+	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
+	FOnVoicePitchChanged OnVoicePitchChanged;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
 	void AddLegalItem(const FInventoryItemData& NewItem);
@@ -108,6 +124,15 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Economy")
 	void Server_DepositToSharedVault(int32 Amount);
 
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voice")
+	void ApplyVoicePitchEffect(float Semitones, float DurationSeconds);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voice")
+	void SetInsideCave(bool bNewInsideCave);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
+	float GetVoicePitchMultiplier() const;
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
 	void Server_MoveOrSplitItem(bool bIsContraband, int32 FromSlot, int32 ToSlot, int32 QuantityToMove);
 
@@ -132,6 +157,10 @@ public:
 	static int32 FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots);
 	static void EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots);
 	const FInventoryItemData* FindItemAtSlot(bool bIsContraband, int32 SlotIndex) const;
+
+protected:
+	UFUNCTION()
+	void OnRep_VoicePitchState();
 
 private:
 	/** Inside the ocean volume; air only runs out while the head is below the surface */

@@ -407,48 +407,113 @@ def build_cavern_vault(
     vault_h: float,
     openings: tuple[str, ...],
     add_crystals: bool = False,
+    open_side_walls: bool = True,
+    open_back_wall: bool = False,
 ) -> CaveObjMesh:
-    """Organic vaulted cavern (non-boxy) with carved arched tunnel portals along -X / +X."""
+    """Organic vaulted cavern with open side bays so full-height ACaveCarvableWall actors form the real walls."""
     m = CaveObjMesh(name)
     m.set_material("Rock")
 
     wall_t = 135.0
     door_half_w = 345.0
     door_h = 465.0
+    carve_ceiling_z = 380.0
+    dig_floor_ext = 920.0  # Extends floor & tunnel roof 9.2m beyond side/back walls for 4.5m-6.5m deep digging
 
-    # Walkable rocky slab floor
-    m.add_box(0.0, 0.0, -32.0, (half_x + wall_t) * 2.0, (half_y + wall_t) * 2.0, 64.0, 0.0025)
+    # Extended walkable rocky slab floor (covers the main room + full deep-carve zones so players never fall out)
+    floor_min_x = -(half_x + wall_t)
+    floor_max_x = (half_x + (dig_floor_ext if open_back_wall else wall_t))
+    floor_cx = 0.5 * (floor_min_x + floor_max_x)
+    floor_sx = floor_max_x - floor_min_x
+    floor_sy = (half_y + (dig_floor_ext if open_side_walls else wall_t)) * 2.0
+    m.add_box(floor_cx, 0.0, -32.0, floor_sx, floor_sy, 64.0, 0.0042)
 
-    # Organic perimeter cavern rock shell + vaulted multi-slice dome ceiling
+    # Vaulted multi-slice dome ceiling (starts at carve_ceiling_z when side walls are open, leaving Z=0..380 open for carvable walls)
     x_slices = 8
     dx = (half_x * 2.0) / x_slices
+    arch_segs = 14
     for s in range(x_slices):
         sx0 = -half_x + s * dx
         sx1 = sx0 + dx
         nx0 = sx0 / half_x
         nx1 = sx1 / half_x
-        # Belly widens in the middle of the hall and tapers smoothly toward portals
-        widen0 = 260.0 * (1.0 - nx0 * nx0)
-        widen1 = 260.0 * (1.0 - nx1 * nx1)
+        widen0 = 140.0 * (1.0 - nx0 * nx0) if open_side_walls else 260.0 * (1.0 - nx0 * nx0)
+        widen1 = 140.0 * (1.0 - nx1 * nx1) if open_side_walls else 260.0 * (1.0 - nx1 * nx1)
         h_dome = vault_h - 110.0
-        m.add_hollow_arch_segment(
-            sx0,
-            sx1,
-            half_y * 0.88,
-            h_dome,
-            thickness=wall_t,
-            arch_segs=14,
-            z0=0.0,
-            z1=0.0,
-            mid_widen0=widen0,
-            mid_widen1=widen1,
-            cap_front=(s == 0),
-            cap_back=(s == x_slices - 1),
+
+        if not open_side_walls:
+            m.add_hollow_arch_segment(
+                sx0,
+                sx1,
+                half_y * 0.88,
+                h_dome,
+                thickness=wall_t,
+                arch_segs=arch_segs,
+                z0=0.0,
+                z1=0.0,
+                mid_widen0=widen0,
+                mid_widen1=widen1,
+                cap_front=(s == 0),
+                cap_back=(s == x_slices - 1),
+            )
+        else:
+            # Upper vaulted dome ONLY (from Z = carve_ceiling_z up to vault_h) so Z = 0..carve_ceiling_z is open for carvable walls
+            def make_dome_profile(x_pos: float, widen: float):
+                eff_w = half_y + 20.0
+                eff_h = h_dome + widen * 0.35
+                in_pts = []
+                out_pts = []
+                for i in range(arch_segs + 1):
+                    ang = math.pi * i / arch_segs
+                    py = eff_w * math.cos(ang)
+                    pz = carve_ceiling_z + (eff_h - carve_ceiling_z) * math.sin(ang)
+                    jitter = 16.0 * math.sin(i * 2.1 + x_pos * 0.012) if (0 < i < arch_segs) else 0.0
+                    in_pts.append((py, pz + jitter))
+                    out_pts.append((py * 1.08, pz + wall_t + abs(jitter)))
+                return in_pts, out_pts
+
+            in0, out0 = make_dome_profile(sx0, widen0)
+            in1, out1 = make_dome_profile(sx1, widen1)
+            inner_0 = [m.add_vert(sx0, iy, iz, 0.003) for iy, iz in in0]
+            inner_1 = [m.add_vert(sx1, iy, iz, 0.003) for iy, iz in in1]
+            outer_0 = [m.add_vert(sx0, oy, oz, 0.003) for oy, oz in out0]
+            outer_1 = [m.add_vert(sx1, oy, oz, 0.003) for oy, oz in out1]
+            for i in range(len(in0) - 1):
+                m.add_quad(inner_0[i], inner_1[i], inner_1[i + 1], inner_0[i + 1])
+                m.add_quad(outer_0[i], outer_0[i + 1], outer_1[i + 1], outer_1[i])
+
+    # Solid rock ceiling overhang above the deep-carve side & back zones (prevents ever seeing outside void when digging 4.5m-6.5m!)
+    if open_side_walls:
+        overhang_y_w = dig_floor_ext + 40.0
+        for sign_y in (-1.0, 1.0):
+            m.add_box(
+                floor_cx,
+                sign_y * (half_y + overhang_y_w * 0.5 - 20.0),
+                carve_ceiling_z + 40.0,
+                floor_sx,
+                overhang_y_w,
+                80.0,
+                0.0025,
+            )
+    if open_back_wall:
+        m.add_box(
+            half_x + dig_floor_ext * 0.5 - 20.0,
+            0.0,
+            carve_ceiling_z + 40.0,
+            dig_floor_ext + 40.0,
+            (half_y + 80.0) * 2.0,
+            80.0,
+            0.0025,
         )
 
     # End rock walls at -half_x ("S" / west entrance) and +half_x ("N" / east exit) with carved tunnel mouths
-    def add_end_rock_wall(wx: float, has_door: bool, seed_base: float):
-        full_y = half_y + 220.0
+    def add_end_rock_wall(wx: float, has_door: bool, seed_base: float, leave_open_carve: bool = False):
+        full_y = half_y + 180.0
+        if leave_open_carve:
+            # Leave Z = 0..carve_ceiling_z open for the carvable back wall; keep upper arch lintel + corner piers
+            lintel_h = vault_h - carve_ceiling_z + 60.0
+            m.add_box(wx, 0.0, carve_ceiling_z + lintel_h * 0.5, wall_t, full_y * 2.0, lintel_h, 0.003)
+            return
         if not has_door:
             m.add_box(wx, 0.0, vault_h * 0.5, wall_t, full_y * 2.0, vault_h, 0.003)
             for idx, by in enumerate((-half_y * 0.55, 0.0, half_y * 0.55)):
@@ -465,20 +530,18 @@ def build_cavern_vault(
             m.add_faceted_rock(wx + inward, door_half_w + 110.0, 175.0, 150.0, 165.0, 220.0, seed=seed_base + 2.2)
             m.add_faceted_rock(wx + inward, 0.0, door_h + 75.0, 145.0, 265.0, 110.0, seed=seed_base + 3.3)
 
-    add_end_rock_wall(-(half_x + wall_t * 0.45), "S" in openings, 10.0)
-    add_end_rock_wall((half_x + wall_t * 0.45), "N" in openings, 20.0)
+    add_end_rock_wall(-(half_x + wall_t * 0.45), "S" in openings, 10.0, leave_open_carve=False)
+    add_end_rock_wall((half_x + wall_t * 0.45), "N" in openings, 20.0, leave_open_carve=open_back_wall)
 
-    # Organic faceted cliff spurs along left/right cavern walls + varied hanging stalactites
-    perimeter_boulders = [
-        (-half_x * 0.72, -half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
-        (0.0, -half_y * 1.02, 190.0, 280.0, 210.0, 270.0),
-        (half_x * 0.72, -half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
-        (-half_x * 0.72, half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
-        (0.0, half_y * 1.02, 190.0, 280.0, 210.0, 270.0),
-        (half_x * 0.72, half_y * 0.96, 170.0, 240.0, 220.0, 260.0),
+    # Corner rock buttresses cleanly framing the ends of the carvable side walls (zero seams!)
+    corner_buttresses = [
+        (-half_x + 40.0, -half_y - 10.0, 200.0, 150.0, 140.0, 230.0),
+        (half_x - 40.0, -half_y - 10.0, 200.0, 150.0, 140.0, 230.0),
+        (-half_x + 40.0, half_y + 10.0, 200.0, 150.0, 140.0, 230.0),
+        (half_x - 40.0, half_y + 10.0, 200.0, 150.0, 140.0, 230.0),
     ]
-    for idx, (bx, by, bz, rx, ry, rz) in enumerate(perimeter_boulders):
-        m.add_faceted_rock(bx, by, bz, rx, ry, rz, seed=idx * 2.4)
+    for idx, (bx, by, bz, rx, ry, rz) in enumerate(corner_buttresses):
+        m.add_faceted_rock(bx, by, bz, rx, ry, rz, seed=idx * 3.7)
 
     stalactites = [
         (-half_x * 0.55, -half_y * 0.48, vault_h - 60.0, 185.0, 62.0),
@@ -495,14 +558,14 @@ def build_cavern_vault(
 
     if add_crystals:
         m.set_material("Crystal")
+        # Hanging ceiling crystal clusters (clear of the carvable side & back walls!)
         clusters = [
-            (-640.0, -640.0, vault_h - 80.0, -210.0, 52.0),
-            (640.0, -640.0, vault_h - 80.0, -225.0, 54.0),
-            (640.0, 640.0, vault_h - 80.0, -205.0, 50.0),
-            (-640.0, 640.0, vault_h - 80.0, -220.0, 52.0),
-            (0.0, -760.0, 40.0, 215.0, 48.0),
-            (0.0, 760.0, 40.0, 215.0, 48.0),
-            (720.0, 0.0, 50.0, 240.0, 54.0),
+            (-640.0, -560.0, vault_h - 80.0, -210.0, 52.0),
+            (640.0, -560.0, vault_h - 80.0, -225.0, 54.0),
+            (640.0, 560.0, vault_h - 80.0, -205.0, 50.0),
+            (-640.0, 560.0, vault_h - 80.0, -220.0, 52.0),
+            (0.0, -340.0, vault_h - 40.0, -185.0, 48.0),
+            (0.0, 340.0, vault_h - 40.0, -185.0, 48.0),
         ]
         for idx, (cx, cy, cz, ch, rad) in enumerate(clusters):
             tilt = 0.16 * (1 if idx % 2 == 0 else -1)
@@ -621,14 +684,67 @@ def build_rock_pillar() -> CaveObjMesh:
     return m
 
 
+def build_stalagmite_cluster() -> CaveObjMesh:
+    """Natural rising cave stalagmite spires + rocky base mound for floor dressing."""
+    m = CaveObjMesh("SM_Cave_StalagmiteCluster")
+    m.set_material("Rock")
+    # Rocky base mound
+    m.add_faceted_rock(0.0, 0.0, 22.0, 125.0, 115.0, 42.0, seed=5.1)
+    # 4 tapered rising stalagmite spires (negative length in add_stalactite? No, use crystal_shard with Rock mat for crisp upward spires!)
+    spires = [
+        (0.0, 0.0, 28.0, 210.0, 46.0, 0.06, -0.04),
+        (-52.0, 38.0, 22.0, 145.0, 36.0, -0.10, 0.08),
+        (58.0, -30.0, 20.0, 165.0, 38.0, 0.09, -0.09),
+        (-18.0, -58.0, 18.0, 110.0, 30.0, -0.05, -0.12),
+    ]
+    for bx, by, bz, h, rad, tx, ty in spires:
+        m.add_crystal_shard(bx, by, bz, h, rad, tilt_x=tx, tilt_y=ty, sides=7)
+    return m
+
+
+def build_floor_boulders() -> CaveObjMesh:
+    """Low rocky debris & boulder cluster to break up flat cave floors without blocking paths."""
+    m = CaveObjMesh("SM_Cave_FloorBoulders")
+    m.set_material("Rock")
+    rocks = [
+        (0.0, 0.0, 34.0, 105.0, 88.0, 52.0, 1.3),
+        (-95.0, 48.0, 24.0, 68.0, 62.0, 36.0, 2.7),
+        (88.0, -42.0, 28.0, 76.0, 70.0, 42.0, 4.1),
+        (24.0, 82.0, 18.0, 52.0, 46.0, 26.0, 5.5),
+        (-55.0, -68.0, 20.0, 58.0, 52.0, 28.0, 6.9),
+    ]
+    for bx, by, bz, rx, ry, rz, sd in rocks:
+        m.add_faceted_rock(bx, by, bz, rx, ry, rz, seed=sd)
+    return m
+
+
+def build_timber_arch() -> CaveObjMesh:
+    """Heavy mine-support wooden beam arch with diagonal braces & rusty iron plates."""
+    m = CaveObjMesh("SM_Cave_TimberArch")
+    m.set_material("Wood")
+    # Left and right vertical posts
+    m.add_box(0.0, -320.0, 195.0, 42.0, 42.0, 390.0)
+    m.add_box(0.0, 320.0, 195.0, 42.0, 42.0, 390.0)
+    # Overhead main crossbeam
+    m.add_box(0.0, 0.0, 392.0, 48.0, 710.0, 44.0)
+    # Angled knee braces
+    m.add_box(0.0, -255.0, 330.0, 32.0, 110.0, 32.0)
+    m.add_box(0.0, 255.0, 330.0, 32.0, 110.0, 32.0)
+    m.set_material("Metal")
+    # Rusty iron bracket plates at corners
+    m.add_box(0.0, -320.0, 378.0, 52.0, 52.0, 52.0)
+    m.add_box(0.0, 320.0, 378.0, 52.0, 52.0, 52.0)
+    return m
+
+
 def generate_all_cave_assets(out_dir: str) -> list[str]:
     os.makedirs(out_dir, exist_ok=True)
     builders = [
         build_entrance_portal(),
         build_darkness_veil(),
         build_tunnel_wide(),
-        build_cavern_vault("SM_Cave_CentralHall", 1200.0, 1200.0, 760.0, ("N", "S"), add_crystals=False),
-        build_cavern_vault("SM_Cave_CrystalChamber", 1100.0, 900.0, 720.0, ("S",), add_crystals=True),
+        build_cavern_vault("SM_Cave_CentralHall", 1200.0, 980.0, 760.0, ("N", "S"), add_crystals=False, open_side_walls=True, open_back_wall=False),
+        build_cavern_vault("SM_Cave_CrystalChamber", 1100.0, 800.0, 720.0, ("S",), add_crystals=True, open_side_walls=True, open_back_wall=True),
         build_minecart(),
         build_rail_straight(),
         build_crystal_vein(),
@@ -636,6 +752,9 @@ def generate_all_cave_assets(out_dir: str) -> list[str]:
         build_lantern_post(),
         build_crate_stack(),
         build_rock_pillar(),
+        build_stalagmite_cluster(),
+        build_floor_boulders(),
+        build_timber_arch(),
     ]
     return [mesh.save(out_dir) for mesh in builders]
 

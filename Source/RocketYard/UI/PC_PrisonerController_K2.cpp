@@ -1,6 +1,7 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Blueprint/UserWidget.h"
 #include "Activities/PrisonMiniGameActor.h"
+#include "Cave/CaveEmbeddedFindActor.h"
 #include "Cave/CaveMinecart.h"
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
@@ -167,6 +168,15 @@ void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWork
 	}
 }
 
+void APC_PrisonerController_K2::Server_CancelCaveMiniGame_Implementation(ACaveWorkNode* CaveNode)
+{
+	if (!HasAuthority() || !CaveNode)
+	{
+		return;
+	}
+	CaveNode->CancelMiningSession(this);
+}
+
 void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(ACaveWorkNode* CaveNode, bool bSuccess, bool bPerfectExtract, int32 MissCount)
 {
 	if (!HasAuthority() || !CaveNode)
@@ -174,24 +184,49 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 		return;
 	}
 
-	if (CaveNode->LinkedNoiseManager && MissCount > 0)
+	if (!CaveNode->IsActiveMiner(this))
 	{
-		CaveNode->LinkedNoiseManager->AddNoise(static_cast<float>(MissCount) * 15.f, this);
+		return;
 	}
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))
+	{
+		CaveNode->CancelMiningSession(this);
+		return;
+	}
+
+	const int32 ClampedMisses = FMath::Clamp(MissCount, 0, 10);
+	if (CaveNode->LinkedNoiseManager && ClampedMisses > 0)
+	{
+		CaveNode->LinkedNoiseManager->AddNoise(static_cast<float>(ClampedMisses) * 15.f, this);
+	}
+
+	if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(CaveNode))
+	{
+		EmbeddedFind->HandleExtractionComplete(this, bSuccess, bPerfectExtract, ClampedMisses);
+		return;
+	}
+
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 
 	if (!bSuccess)
 	{
+		CaveNode->FinishMiningSession(this, false);
 		Client_ShowStatusMessage(FText::FromString(TEXT("Kazi basarisiz oldu! Magarada gurultu cikti.")));
 		return;
 	}
+
+	CaveNode->FinishMiningSession(this, true);
 
 	if (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond)
 	{
 		if (bPerfectExtract && CaveNode->ContrabandDrops.Num() > 0)
 		{
+			if (ClampedMisses == 0)
+			{
+				Client_ShowStatusMessage(FText::FromString(TEXT("Kusursuz sokum! Saf Kacak Elmas cikti!")));
+			}
 			Client_OpenContrabandChoiceUI(CaveNode->ContrabandDrops[0]);
 		}
 		else
@@ -211,15 +246,21 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	}
 	if (CaveNode->LinkedMinecart)
 	{
-		CaveNode->LinkedMinecart->AddOre(2);
+		const int32 OreGain = (ClampedMisses == 0) ? 3 : 2;
+		CaveNode->LinkedMinecart->AddOre(OreGain);
 	}
-	if (CaveNode->ContrabandDrops.Num() > 0 && FMath::FRand() <= 0.25f)
+
+	const float ContrabandChance = (ClampedMisses == 0) ? 0.35f : 0.25f;
+	if (CaveNode->ContrabandDrops.Num() > 0 && FMath::FRand() <= ContrabandChance)
 	{
 		Client_OpenContrabandChoiceUI(CaveNode->ContrabandDrops[0]);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kaya kirildi! (+Tas & +2 Cevher Arabaya)")));
+		const FString BonusText = (ClampedMisses == 0)
+			? TEXT("Temiz vurus! (+Tas & +3 Cevher Arabaya)")
+			: TEXT("Kaya kirildi! (+Tas & +2 Cevher Arabaya)");
+		Client_ShowStatusMessage(FText::FromString(BonusText));
 	}
 }
 
