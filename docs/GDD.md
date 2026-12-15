@@ -12,8 +12,10 @@
 ## 1. Yüksek Konsept ve Temel Döngü (20 Dakikalık Gün)
 Bir oyun günü gerçek zamanda **20 dakika** sürer:
 - **Gündüz (`12 dk` / `720 sn`):** Sabah gardiyanlar büyük bir gemiyle adaya gelir. Mahkumlar 4 iş kolunda çalışarak günlük kaynak kotasını doldurur ve nadir/kaçak eşyalar bulur.
-- **Akşam Geçişi (Köprü & Dedektör):** Gündüz bitiminde oyuncular, ana adaya köprüyle bağlı olan **Mini Koğuş Adası**'na (küçük ahşap evler ve ortada kamp ateşi) geçer. Geçişte dedektörden geçilir.
-- **Gece (`8 dk` / `480 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
+- **Akşam Geçişi (`1 dk` / `60 sn`, Köprü & Dedektör):** Gündüz bitiminde oyuncular, ana adaya köprüyle bağlı olan **Mini Koğuş Adası**'na (küçük ahşap evler ve ortada kamp ateşi) geçer. Geçişte dedektörden geçilir.
+- **Gece (`7 dk` / `420 sn`):** Mini koğuş adasına her gece farklı bir temalı tekne yanaşır. Oyuncular çaldıkları kaçak malları tekneye satar, parayı **Ortak Kasa**'ya veya **Kişisel Cep**'e atar ve gardiyan gemisinden bağımsız olarak gelen **Kara Borsa Teknesi**'nden roket parçası alır.
+- *Karar (2026-12-15, K1):* gün toplam 20 dk = gündüz 12 + akşam geçişi 1 + gece 7. Akşam geçişinin 1 dakikası geceden düşüldü.
+- *Karar (K4):* gardiyan gemisi, ana kara tarafındaki lacivert gemidir (haritada `GuardShip`).
 
 ---
 
@@ -27,14 +29,21 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 | **Tarım** | Saman, patates, mısır | Yasaklı egzotik bitki | Ekim, sulama & hasat zamanlaması |
 | **Balıkçılık** | Sıradan balık, yengeç | Altın yutmuş balık, antik sikke | Olta gerilimi & zamanlama barı |
 
+### Kota tutmazsa (Karar 2026-12-15, K3)
+- Kota tutmayan her gün herkese **+%15 şüphe** (şu anki davranış).
+- **1 gün tutmazsa:** eksik kalan miktar (açık) ertesi günün kotasına eklenir.
+- **2 gün üst üste tutmazsa:** ödül kesilir: o gece gece gemisi daha az öder ya da Kara Borsa fiyatları artar. Hangisi olacağı ve oranı F6-02 yapılırken netleşir.
+- **3 gün üst üste tutmazsa:** ertesi gün herkesin maksimum enerjisi düşer.
+- Varsayım (onay bekliyor): kota bir kez tutunca seri sıfırlanır.
+
 ---
 
 ## 3. Değerli Buluntu, Şüphe Barı ve Dedektör Mini-Oyunu
 Çalışırken nadir/değerli bir eşya çıktığında oyuncu anlık karar verir:
 1. **Gardiyana Teslim Et:** Oyuncunun **Şüphe Barı** azalır ve günlük kotaya katkı sağlar.
 2. **Çal / Sakla:** Eşya gizli zulaya alınır. Akşam köprüden Mini Koğuş Adası'na geçerken **Dedektör Kontrolü** başlar:
-   - *Schedule 1* polis arama mekaniğine benzer şekilde, hareketli bir ibrede **yeşil bölgeyi (sweet spot)** tutturma mini-oyunu oynanır.
-   - Başarılı olursa kaçak mal fark edilmeden koğuş adasına geçirilir; başarısız olursa mala el konur ve şüphe artar.
+   - *Karar (2026-12-15, K2):* ibreli mini oyun yok. X-ray kapısı **anında** karar verir: açıkta kaçak varsa alarm çalar, mala el konur, şüphe +%25 artar ve yakındaki gardiyan uyarılır.
+   - Kaçağı geçirmenin dört yolu var: **X-ray'e dayanıklı çanta**, kaçağı **balığın içine saklamak**, köprüden **korkuluğun üstünden atmak** ve **sigortayı indirip** X-ray'i kapatmak (sabotaj).
 
 ---
 

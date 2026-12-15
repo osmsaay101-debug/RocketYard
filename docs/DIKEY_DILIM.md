@@ -24,8 +24,8 @@
 | :--- | :--- | :--- |
 | Gündüz | `EDayPhase::Day` | 720 sn (12 dk) |
 | Akşam geçişi | `EDayPhase::EveningBridgeCheck` | 60 sn (1 dk) |
-| Gece | `EDayPhase::Night` | 480 sn (8 dk) |
-| **Toplam** | | **21 dk** (GDD "20 dk" diyor; bkz. Karar K1) |
+| Gece | `EDayPhase::Night` | 420 sn (7 dk) |
+| **Toplam** | | **20 dk** (Karar K1) |
 
 - **1. gün kotası:**
   - Taban değerler `DT_DailyQuotas`: Odun 50, Taş 20, Saman 30, Balık 15. Her gün sırasıyla +10 / +5 / +5 / +5 artar.
@@ -44,18 +44,19 @@
 **Oyuncu ne görür, duyar, ne kazanır**
 - Oyuncu koğuşta uyanır ve ekranda "1. GÜN — GÜNDÜZ" yazısını, kalan süreyle birlikte görür.
 - Günlük kota dört satır olarak görünür: kaynak adı, mevcut / hedef ve çubuk.
-- Sabah gardiyan gemisinin geldiğini duyar ve görür (GDD 1).
+- Sabah gardiyan gemisinin geldiğini duyar ve görür. Gardiyan gemisi, ana kara tarafındaki lacivert gemidir (`GuardShip`, Karar K4).
 - Kısa bir ipucu, dört iş bölgesinin yönünü gösterir.
 
 **Şu an**
 - Gün ve saat sağ üstte görünüyor.
 - Kota paneli "GUNLUK KOTA" metni olarak geri geldi, ama sayılar etiketsiz ("0/33" gibi; F2-02).
 - Faz adı gizli (`Txt_PhaseName = nullptr`).
-- Gardiyan gemisinin gelişi için kod yok (F5-01).
+- Lacivert gemi haritada duruyor, ama adı yoktu (F0-12 ile `GuardShip` adını aldı). Gelip gitmesi için kod yok (F5-01).
 
 **Kabul kriterleri**
 - [ ] HUD'da faz adı ve kalan süre var. Sunucu ile istemci arasındaki fark 1 sn'yi geçmiyor. (F2-02, F6-04)
 - [ ] HUD'da dört kota satırı var: kaynak adı, mevcut / hedef ve çubuk. Hedefler yukarıdaki tabloya uyuyor. (F2-02)
+- [ ] Haritada gardiyan gemisi `GuardShip` adıyla ve etiketiyle bulunuyor. (F0-12)
 - [ ] Gardiyan gemisi sabah iskeleye geliyor ve bunu iki oyuncu da görüyor. (F5-01)
 - [ ] Yeni oyuncu ilk 30 sn içinde en az bir iş bölgesinin yönünü ekranda görüyor: tabela, işaret ya da ipucu. (F2-13)
 
@@ -135,7 +136,7 @@
 
 **Şu an**
 - Siren ve X-ray kapısı çalışıyor.
-- Kapı artık mini oyun oynatmadan anında alarm veriyor; GDD'de ibre mini oyunu var (Karar K2).
+- Kapı mini oyun oynatmadan anında alarm veriyor. Bu, Karar K2 ile kalıcı oldu; GDD güncellendi. Kullanılmayan eski mini oyun F1-06'da silinecek.
 - Eski dedektör RPC'si hâlâ açık; hile açığı (F1-06).
 - "X-ray temiz" mesajı HUD'da görünmüyor (F2-03).
 - Sabotajın şüphe bedeli yok (F5-10).
@@ -153,20 +154,24 @@
 **Oyuncu ne görür, duyar, ne kazanır**
 - Gece başlayınca kota sonucu herkese gösterilir:
   - **Tutarsa:** herkese +$150 ve −%20 şüphe.
-  - **Tutmazsa:** herkese +%15 şüphe.
+  - **Tutmazsa:** herkese +%15 şüphe. Ayrıca seriye göre ceza (Karar K3, GDD 2):
+    - 1. gün: eksik kalan miktar ertesi günün kotasına eklenir.
+    - 2 gün üst üste: ödül kesilir (gece gemisi daha az öder ya da Kara Borsa pahalanır).
+    - 3 gün üst üste: ertesi gün herkesin maksimum enerjisi düşer.
 - Yoklamada koğuş adasında olmayan oyuncu +%30 şüphe alır ve bunu ekranda görür.
 
 **Şu an**
 - Hesap doğru ve sunucuda (`EvaluateDailyQuota`, `RunNightRollCall`).
 - "Kota tutmadı" ve "kota tamam" mesajları kelime filtresine takılıp görünmeyebilir (F2-03).
-- Kota tutmamanın şüpheden başka bir sonucu yok (Karar K3, F6-02).
+- Kota tutmamanın şüpheden başka bir sonucu yok. K3 cezaları F6-02'de yapılacak.
 
 **Kabul kriterleri**
 - [ ] Kota sonucu ve ödül ya da ceza, bütün oyuncuların ekranında en az 4 sn görünüyor. (F2-03)
+- [ ] Kota tutmayınca ekranda kaçıncı gün olduğu ve ertesi günün cezası yazıyor. (F6-02)
 - [ ] Yoklamada adada olmayan oyuncuya kişisel uyarı gidiyor ve şüphesi 30 artıyor. Bu, istemci tarafında da görülüyor.
 - [ ] Şüphe değeri HUD'da görülebiliyor; değiştiğinde oyuncu fark ediyor.
 
-## Adım 7 — Gece gemisi: satış (8 dk)
+## Adım 7 — Gece gemisi: satış (7 dk)
 
 **Oyuncu ne görür, duyar, ne kazanır**
 - O gecenin teması belli bir gemi (Mafya, Dansöz, Esrarkeş, Alkolik) açık denizden gelir ve ışıklarıyla uzaktan görülür.
@@ -224,14 +229,14 @@
 - Sonradan katılan oyuncu dünyanın durumunu yanlış görüyor (F4-01, F4-03).
 
 **Kabul kriterleri**
-- [ ] 2. gün kotası `(taban + PerDayIncrease) × çarpan` değerine eşit (2 oyuncuda Odun 39, Taş 16, Saman 23, Balık 13). HUD'da doğru görünüyor.
+- [ ] 1. gün kota tuttuysa 2. gün kotası `(taban + PerDayIncrease) × çarpan` değerine eşit (2 oyuncuda Odun 39, Taş 16, Saman 23, Balık 13). Tutmadıysa buna 1. günün açığı ekleniyor (K3). HUD'da doğru görünüyor.
 - [ ] Gece katılan bir istemci, sabah kesilmiş ağaçları, kazılmış madeni ve biçilmiş tarlayı sunucuyla aynı görüyor. (F4-01, F4-03, F4-13)
 - [ ] Gün geçişinde oyuncuya ne olduğunu anlatan bir ekran ya da yazı var.
 
 ---
 
 ## Bütün gün boyunca geçerli kriterler
-- [ ] 2 oyunculu tam bir günde (21 dk) çökme yok, `Ensure` / `Error` logu yok, istemci kopması yok.
+- [ ] 2 oyunculu tam bir günde (20 dk) çökme yok, `Ensure` / `Error` logu yok, istemci kopması yok.
 - [ ] Oyuncu her an şunları HUD'dan öğrenebiliyor: faz ve kalan süre, kota durumu, kendi parası ve şüphesi, gece gemisi, roket ilerlemesi.
 - [ ] Oyuncu can ya da para kaybettiğinde nedenini ekranda görüyor: düşme, itme, el koyma, yoklama. (F2-03, F2-07)
 - [ ] Hiçbir pencere başka bir pencereyle üst üste açılmıyor. Bütün pencereler ESC ile kapanıyor. (F2-04)
@@ -244,13 +249,17 @@
 - Kayıt ve yeniden bağlanma (F6), gamepad, yerelleştirme (F8).
 - Sanat birliği (F7); dilimde sadece materyalsiz ve kırık görünüm aranır (F1-15).
 
-## 3 kişinin karar vermesi gerekenler
-Bu belge onaylanırken aşağıdakiler de karara bağlanır. Karar buraya ve gerekiyorsa `docs/GDD.md` dosyasına yazılır.
+## Alınan kararlar (2026-12-15, Kişi 3; diğer ikisinin onayı PR'da)
+Kararlar `docs/GDD.md` dosyasına da yazıldı.
 
-- **K1 — Gün uzunluğu:** GDD 20 dk diyor; kod 12 + 1 + 8 = 21 dk. Hangisi doğru?
-- **K2 — Dedektör:** GDD'de ibreli "yeşil bölge" mini oyunu var; kodda anında alarm ve dört kaçırma yolu (çanta, balık, korkuluk, sabotaj) var. Hangisi kalacak? Mini oyun kaldırılacaksa GDD güncellenmeli ve F1-06 eski mini oyunu siler.
-- **K3 — Kota tutmazsa:** Şu an tek sonuç +%15 şüphe. Daha ağır bir sonuç olacak mı (ör. ertesi gün daha yüksek kota, yemek kesilmesi, üst üste 3 günde kaybetme)? F6-02 buna göre yapılır.
-- **K4 — Gardiyan gemisi:** GDD'de "sabah gelir"; kodda hiç yok. Dilimde olacak mı, yoksa F5'e mi bırakılacak?
+- **K1 — Gün uzunluğu:** Gün 20 dakika: gündüz 12 dk, akşam köprü geçişi 1 dk, gece 7 dk. Köprünün 1 dakikası geceden düşüldü. Kodda `NightDuration` 480'den 420'ye indi (F0-11).
+- **K2 — Dedektör:** Anında alarm ve dört kaçırma yolu kalıyor: çanta, balık, korkuluk, sabotaj. İbreli mini oyun yok; eski kodu F1-06 siler.
+- **K3 — Kota tutmazsa:** Ceza var ve seriye göre artıyor:
+  - 1 gün: açık ertesi güne eklenir.
+  - 2 gün üst üste: ödül kesilir.
+  - 3 gün üst üste: maksimum enerji düşer.
+  - Ayrıntılar F6-02'de netleşecek: ödülün nasıl kesileceği, enerji ne kadar düşer, seri ne zaman sıfırlanır.
+- **K4 — Gardiyan gemisi:** Ana kara tarafındaki lacivert gemi gardiyan gemisi. Haritada `GuardShip` adını ve etiketini aldı (F0-12). Hareketi F5-01'de.
 
 ## Onay
 PR'da her kişi onayını "Onaylıyorum (Kişi N)" diye yorum ya da review olarak yazar. Üç onay tamamlanınca F0-05 maddesi `[x]` yapılır.
