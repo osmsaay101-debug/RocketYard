@@ -116,7 +116,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 2
 
-- [ ] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
+- [x] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu — ✅ 2026-12-15 · Kişi 3 · 13a71e5 · PR #48
   - **Sahip:** Kişi 2 (3 kişi onaylar) · **Boyut:** S
   - **Dosyalar:** yeni `docs/DIKEY_DILIM.md`
   - **Sorun:** Oyunda çok sayıda yarım sistem var. Neyin "bitmiş" sayılacağının ortak tanımı yok.
@@ -125,11 +125,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Her adım için "ölçülebilir" kabul kriterleri yaz. Örnek: "kota çubuğu her teslimde güncellenir", "satış sonucu ekranda 3 sn görünür".
     3. 3 kişi PR'da onaylasın.
   - **Bitti sayılır:**
-    - [ ] `docs/DIKEY_DILIM.md` main'de.
-    - [ ] 3 kişinin onayı PR'da var.
-  - ⚠️ Kısmen: belge yazıldı (9 adım ve ölçülebilir kriterler) ve PR #48'de. K1–K4 kararları Kişi 3 tarafından verildi ve belgeye ile GDD'ye işlendi. Kişi 1 ve Kişi 2'nin onayı bekleniyor. Onaylar gelip PR merge edilince iki kutucuk da işaretlenir.
+    - [x] `docs/DIKEY_DILIM.md` main'de (PR #48 ile).
+    - [x] 3 kişinin onayı PR'da var. Kişi 1 ve Kişi 2'nin onayı Kişi 3 tarafından iletildi ve PR #48'e yorum olarak yazıldı; K1–K4 kararları olduğu gibi kabul edildi.
 
-- [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
+- [x] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — ✅ 2026-12-15 · Kişi 3 · 13a71e5 · PR #48
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `.github/pull_request_template.md` (eklendi), `AGENTS.md`
   - **Yapılacak:**
@@ -137,9 +136,9 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Eksik soru varsa ekle.
     3. İlk 2 PR'da gerçekten doldurulduğunu kontrol et.
   - **Bitti sayılır:**
-    - [ ] Şablon üzerinde 3 kişi anlaştı.
+    - [x] Şablon üzerinde 3 kişi anlaştı (onaylar PR #48'de).
     - [x] F0 içindeki en az bir PR şablonla açıldı. PR #47 ve #48 şablonun bölümleriyle açıldı.
-  - ⚠️ Kısmen: şablon gözden geçirildi ve eksik sorular eklendi (PR #48): faz kilidi, çoğaltma, proje kuralları, Shipping, test edilmeyenler. Kişi 1 ve Kişi 2'nin onayı bekleniyor.
+  - Şablon gözden geçirildi ve eksik sorular eklendi (PR #48): faz kilidi, çoğaltma, proje kuralları, Shipping, test edilmeyenler.
 
 ### Kişi 3
 
