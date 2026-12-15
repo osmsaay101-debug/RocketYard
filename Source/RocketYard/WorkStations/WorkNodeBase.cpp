@@ -21,25 +21,91 @@ FText AWorkNodeBase::GetInteractPrompt_Implementation() const
 	return FText::FromString(TEXT("[E] Çalış"));
 }
 
-void AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, bool bIsCoopAssisted)
+int32 AWorkNodeBase::BeginWorkSession(APC_PrisonerController* Worker)
 {
-	if (!HasAuthority() || !Worker)
+	if (!HasAuthority() || !Worker || !GetWorld())
 	{
-		return;
+		return 0;
 	}
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Worker->GetPawn());
-	if (!Prisoner || !Prisoner->GetStashComponent())
+	if (!Prisoner || Prisoner->IsTased())
 	{
-		return;
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken calisamazsin.")));
+		return 0;
 	}
+	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 420.f)
+	{
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasina cok uzaksin.")));
+		return 0;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	ActiveWorkSessions.PruneExpired(Now);
+
+	if (const double* CooldownUntil = PlayerCooldownEndTimes.Find(Worker))
+	{
+		if (Now < *CooldownUntil)
+		{
+			Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Biraz bekle, yeni ise hemen baslanamaz.")));
+			return 0;
+		}
+	}
+
+	ActiveWorkSessions.RemoveByOwner(Worker, this);
+	return ActiveWorkSessions.Create(Worker, this, Now, MinWorkDuration, WorkSessionTimeout);
+}
+
+void AWorkNodeBase::CancelWorkSession(APC_PrisonerController* Worker)
+{
+	if (HasAuthority() && Worker)
+	{
+		ActiveWorkSessions.RemoveByOwner(Worker, this);
+	}
+}
+
+bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 SessionId)
+{
+	if (!HasAuthority() || !Worker || !GetWorld())
+	{
+		return false;
+	}
+
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Worker->GetPawn());
+	if (!Prisoner || !Prisoner->GetStashComponent() || Prisoner->IsTased())
+	{
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Su an bu isi tamamlayamazsin.")));
+		return false;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	ActiveWorkSessions.PruneExpired(Now);
+
+	RocketYardSessions::FWorkNodeSession* SessionPtr = nullptr;
+	const RocketYardSessions::ERejectReason Reason = ActiveWorkSessions.Validate(SessionId, Worker, this, Now, SessionPtr);
+	if (Reason != RocketYardSessions::ERejectReason::None)
+	{
+		Worker->Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)));
+		return false;
+	}
+
+	const bool bIsCoopAssisted = ActiveWorkSessions.CountActiveForSource(this, Worker, Now) > 0;
+
+	RocketYardSessions::FWorkNodeSession Consumed;
+	if (!ActiveWorkSessions.Consume(SessionId, Consumed))
+	{
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Oturum zaten tamamlandi.")));
+		return false;
+	}
+
+	PlayerCooldownEndTimes.Add(Worker, Now + static_cast<double>(WorkCooldownSeconds));
 
 	const float TotalChance = BaseContrabandChance + (bIsCoopAssisted ? CoopBonusChance : 0.f);
 	if (ContrabandDrops.Num() > 0 && FMath::FRand() <= TotalChance)
 	{
 		const int32 Index = FMath::RandRange(0, ContrabandDrops.Num() - 1);
-		Worker->Client_OpenContrabandChoiceUI(ContrabandDrops[Index]);
-		return;
+		Worker->OfferContrabandFind(ContrabandDrops[Index], this);
+		return true;
 	}
 
 	FInventoryItemData Drop = NormalDrop;
@@ -69,6 +135,11 @@ void AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, bool bI
 		Drop.QuotaValue = 1;
 	}
 
+	if (bIsCoopAssisted)
+	{
+		Drop.Quantity = FMath::Max(1, Drop.Quantity) + 1;
+	}
+
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	Stash->AddLegalItem(Drop);
 
@@ -78,5 +149,8 @@ void AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, bool bI
 		TotalLegal += FMath::Max(1, Entry.Quantity);
 	}
 	const FString ItemLabel = Drop.DisplayName.IsEmpty() ? Drop.ItemId.ToString() : Drop.DisplayName.ToString();
-	Worker->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s toplandi! (Sepet: %d)"), FMath::Max(1, Drop.Quantity), *ItemLabel, TotalLegal)));
+	const FString CoopSuffix = bIsCoopAssisted ? TEXT(" [CO-OP BONUSU!]") : TEXT("");
+	Worker->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+		TEXT("+%d %s toplandi!%s (Sepet: %d)"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix, TotalLegal)));
+	return true;
 }

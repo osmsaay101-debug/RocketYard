@@ -18,6 +18,12 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|UI")
 	FInventoryItemData PendingItem;
 
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|UI")
+	int32 PendingOfferId = 0;
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void InitWithOffer(int32 OfferId, const FInventoryItemData& FoundItem);
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void InitWithItem(const FInventoryItemData& FoundItem);
 

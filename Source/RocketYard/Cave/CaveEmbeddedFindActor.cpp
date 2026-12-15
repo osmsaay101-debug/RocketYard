@@ -152,7 +152,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 			Gold.BaseValue = 250;
 			Gold.QuotaValue = 3;
 			Gold.Quantity = 1;
-			PC->Client_OpenContrabandChoiceUI(Gold);
+			PC->OfferContrabandFind(Gold, this);
 		}
 		break;
 
@@ -168,7 +168,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 				Diamond.BaseValue = 550;
 				Diamond.QuotaValue = 5;
 				Diamond.Quantity = 1;
-				PC->Client_OpenContrabandChoiceUI(Diamond);
+				PC->OfferContrabandFind(Diamond, this);
 			}
 		}
 		else

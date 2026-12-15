@@ -42,6 +42,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
 	float MaxMineDistance = 420.f;
 
+	/** Minimum seconds required before a cave mining result is accepted by the server. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
+	float MinMineDuration = 1.5f;
+
+	double GetMineSessionStartTime() const { return MineSessionStartTime; }
+	int32 GetActiveSessionId() const { return ActiveSessionId; }
+
 	UPROPERTY(ReplicatedUsing = OnRep_VeinState, BlueprintReadOnly, Category = "RocketYard|Cave")
 	bool bIsDepleted = false;
 
@@ -74,6 +81,7 @@ private:
 	double GetCurrentWorldTime() const;
 
 	TWeakObjectPtr<AController> ActiveMiner;
+	int32 ActiveSessionId = 0;
 	double MineSessionStartTime = 0.0;
 	FVector BaseMeshScale = FVector::OneVector;
 	FTimerHandle RespawnTimerHandle;

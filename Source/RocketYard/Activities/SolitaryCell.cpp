@@ -123,6 +123,7 @@ void ASolitaryCell::OpenDoor(const FString& MessageToInmates)
 		}
 	}
 	Inmates.Reset();
+	ActiveAttempts.Reset();
 }
 
 bool ASolitaryCell::CanPlay(const APC_PrisonerController* Player) const
@@ -133,21 +134,84 @@ bool ASolitaryCell::CanPlay(const APC_PrisonerController* Player) const
 void ASolitaryCell::Interact_Implementation(AController* Interactor)
 {
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
-	if (CanPlay(Player))
+	if (!HasAuthority())
 	{
-		Player->Client_OpenMiniGame(this);
+		return;
 	}
+	if (!CanPlay(Player))
+	{
+		if (Player)
+		{
+			Tell(Player, bLocked ? TEXT("Hucre kapisina yaklasmalisin veya sok halindesin.") : TEXT("Hucre kapisi zaten acik."));
+		}
+		return;
+	}
+
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	FLockPickAttempt& Attempt = ActiveAttempts.FindOrAdd(Player);
+	Attempt.StartTime = Now;
+	Attempt.LastStepTime = Now;
+	Attempt.PinsCleared = 0;
+
+	Player->Client_OpenMiniGame(this);
 }
 
 void ASolitaryCell::HandleInput(APC_PrisonerController* Player, int32 Value)
 {
-	if (Value <= 0)
+	if (!HasAuthority() || !Player || !GetWorld())
 	{
 		return;
 	}
 
-	const bool bFromInside = Inmates.Contains(GetPrisoner(Player));
-	GetPrisoner(Player)->GetStashComponent()->AddSuspicion(10.f);
+	if (Value < 0)
+	{
+		ActiveAttempts.Remove(Player);
+		return;
+	}
+
+	FLockPickAttempt* Attempt = ActiveAttempts.Find(Player);
+	if (!Attempt)
+	{
+		Player->Client_MiniGameFeedback(TEXT("Kilit acma oturumu bulunamadi."), false, true);
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Value == 0)
+	{
+		Attempt->PinsCleared = 0;
+		Attempt->LastStepTime = Now;
+		return;
+	}
+
+	if ((Now - Attempt->LastStepTime) < static_cast<double>(MinPinIntervalSeconds))
+	{
+		Player->Client_MiniGameFeedback(TEXT("Cok hizli! Pimleri sirayla oturt."), false, false);
+		return;
+	}
+
+	Attempt->PinsCleared++;
+	Attempt->LastStepTime = Now;
+
+	if (Attempt->PinsCleared < RequiredLockPins)
+	{
+		return;
+	}
+
+	if ((Now - Attempt->StartTime) < static_cast<double>(MinUnlockSeconds))
+	{
+		Attempt->PinsCleared = FMath::Max(0, RequiredLockPins - 1);
+		Player->Client_MiniGameFeedback(TEXT("Cok hizli! Kilidi normal suresinde ac."), false, false);
+		return;
+	}
+
+	ACH_Prisoner* Prisoner = GetPrisoner(Player);
+	const bool bFromInside = Inmates.Contains(Prisoner);
+	if (Prisoner && Prisoner->GetStashComponent())
+	{
+		Prisoner->GetStashComponent()->AddSuspicion(10.f);
+	}
+	ActiveAttempts.Reset();
 	Player->Client_MiniGameFeedback(bFromInside
 		? TEXT("Kilit acildi! Gardiyana yakalanmadan kac (+%10 suphe)")
 		: TEXT("Arkadasini kurtardin! (+%10 suphe)"), true, true);

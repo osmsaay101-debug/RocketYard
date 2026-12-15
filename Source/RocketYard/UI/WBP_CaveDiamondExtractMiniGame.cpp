@@ -180,9 +180,14 @@ void UWBP_CaveDiamondExtractMiniGame::RefreshLockVisuals()
 	}
 }
 
-void UWBP_CaveDiamondExtractMiniGame::InitForCaveNode(ACaveWorkNode* InNode)
+void UWBP_CaveDiamondExtractMiniGame::InitForCaveNode(ACaveWorkNode* InNode, int32 InSessionId)
 {
 	ActiveCaveNode = InNode;
+	if (InSessionId > 0)
+	{
+		ActiveSessionId = InSessionId;
+	}
+	RecordedInputs.Reset();
 	for (int32 i = 0; i < 4; ++i)
 	{
 		bLockCleared[i] = false;
@@ -306,6 +311,7 @@ void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
 	{
 		bLockCleared[Index] = true;
 		ClearedCount++;
+		RecordedInputs.Add(1);
 		PopTimer = 0.14f;
 		RefreshLockVisuals();
 		UpdateStatusText(TEXT("KILIT KIRILDI!"));
@@ -318,6 +324,7 @@ void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
 	else
 	{
 		MissCount++;
+		RecordedInputs.Add(0);
 		ShakeTrauma = FMath::Clamp(ShakeTrauma + 0.70f, 0.f, 1.f);
 		UpdateStatusText(TEXT("ISKA! +15 Gurultu"));
 		if (MissCount >= 3)
@@ -344,7 +351,7 @@ void UWBP_CaveDiamondExtractMiniGame::FinishExtract(bool bPerfectExtract)
 		PC->SetShowMouseCursor(false);
 		if (NodeToReport)
 		{
-			PC->Server_ReportCaveMiniGameResult(NodeToReport, true, bPerfectExtract, MissCount);
+			PC->Server_ReportCaveMiniGameResult(NodeToReport, ActiveSessionId, RecordedInputs);
 		}
 	}
 }

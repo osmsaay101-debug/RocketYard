@@ -46,6 +46,24 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ACH_Prisoner>> Inmates;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	int32 RequiredLockPins = 3;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	float MinPinIntervalSeconds = 0.22f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	float MinUnlockSeconds = 0.75f;
+
+	struct FLockPickAttempt
+	{
+		double StartTime = 0.0;
+		double LastStepTime = 0.0;
+		int32 PinsCleared = 0;
+	};
+
+	TMap<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt> ActiveAttempts;
+
 	float TimeLeft = 0.f;
 	float DoorYaw = -90.f;
 };

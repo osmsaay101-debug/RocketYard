@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/PlayerController.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/ServerSessions.h"
 #include "PC_PrisonerController.generated.h"
 
 class APlayerState;
@@ -18,8 +19,11 @@ class ROCKETYARD_API APC_PrisonerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	/** Server-only: registers a pending contraband offer (30s timeout) and opens choice UI on owning client. */
+	void OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor = nullptr);
+
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
-	void Client_OpenContrabandChoiceUI(const FInventoryItemData& FoundItem);
+	void Client_OpenContrabandChoiceUI(int32 OfferId, const FInventoryItemData& FoundItem);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenPirateHaggleUI(AActor* PirateBoatActor, int32 BaseOffer);
@@ -49,10 +53,13 @@ public:
 	void Client_OnMatchEnded(bool bEscaped, const FText& Reason);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
-	void Server_SubmitContrabandChoice(const FInventoryItemData& Item, bool bHandOverToGuard);
+	void Server_SubmitContrabandChoice(int32 OfferId, bool bHandOverToGuard);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
-	void Server_CompleteWorkNode(AWorkNodeBase* WorkNode, bool bIsCoopAssisted);
+	void Server_CompleteWorkNode(AWorkNodeBase* WorkNode, int32 SessionId);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
+	void Server_CancelWorkNode(AWorkNodeBase* WorkNode);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
 	void Server_SellToNightBoat(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent);
@@ -70,7 +77,7 @@ public:
 	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
-	void BP_OnOpenContrabandChoiceUI(const FInventoryItemData& FoundItem);
+	void BP_OnOpenContrabandChoiceUI(int32 OfferId, const FInventoryItemData& FoundItem);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnOpenPirateHaggleUI(AActor* PirateBoatActor, int32 BaseOffer);
@@ -83,4 +90,11 @@ public:
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|Escape")
 	void BP_OnMatchEnded(bool bEscaped, const FText& Reason);
+
+protected:
+	void ResolveContrabandFindInternal(const FInventoryItemData& Item, bool bHandOverToGuard, bool bTimedOut);
+	void ExpirePendingContrabandFinds();
+
+	RocketYardSessions::TSessionStore<RocketYardSessions::FPendingContrabandFind> PendingContrabandFinds;
+	FTimerHandle ContrabandExpireTimerHandle;
 };

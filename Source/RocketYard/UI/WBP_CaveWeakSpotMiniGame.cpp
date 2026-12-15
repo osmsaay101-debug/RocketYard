@@ -103,9 +103,14 @@ void UWBP_CaveWeakSpotMiniGame::NativeDestruct()
 	Super::NativeDestruct();
 }
 
-void UWBP_CaveWeakSpotMiniGame::InitForCaveNode(ACaveWorkNode* InNode)
+void UWBP_CaveWeakSpotMiniGame::InitForCaveNode(ACaveWorkNode* InNode, int32 InSessionId)
 {
 	ActiveCaveNode = InNode;
+	if (InSessionId > 0)
+	{
+		ActiveSessionId = InSessionId;
+	}
+	RecordedInputs.Reset();
 	Hits = 0;
 	Misses = 0;
 	bActive = true;
@@ -185,6 +190,7 @@ void UWBP_CaveWeakSpotMiniGame::HandleWeakSpotClicked()
 	}
 
 	Hits++;
+	RecordedInputs.Add(1);
 	PopTimer = 0.14f;
 	if (Hits >= RequiredHits)
 	{
@@ -240,6 +246,7 @@ void UWBP_CaveWeakSpotMiniGame::SpawnNextWeakSpot()
 void UWBP_CaveWeakSpotMiniGame::RegisterMiss(const FString& Reason)
 {
 	Misses++;
+	RecordedInputs.Add(0);
 	ShakeTrauma = FMath::Clamp(ShakeTrauma + 0.65f, 0.f, 1.f);
 	UpdateStatusText(Reason);
 	if (Misses >= MaxMisses)
@@ -265,7 +272,7 @@ void UWBP_CaveWeakSpotMiniGame::FinishGame(bool bSuccess)
 		PC->SetShowMouseCursor(false);
 		if (NodeToReport)
 		{
-			PC->Server_ReportCaveMiniGameResult(NodeToReport, bSuccess, false, Misses);
+			PC->Server_ReportCaveMiniGameResult(NodeToReport, ActiveSessionId, RecordedInputs);
 		}
 	}
 }
