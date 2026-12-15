@@ -1,4 +1,5 @@
 #include "UI/WBP_MatchEndBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -116,8 +117,7 @@ void UWBP_MatchEndBase::PlayAgain()
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 	RemoveFromParent();
 
@@ -139,8 +139,7 @@ void UWBP_MatchEndBase::ReturnToMenu()
 
 	if (PC)
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 	RemoveFromParent();
 
@@ -179,4 +178,9 @@ void UWBP_MatchEndBase::HandlePlayAgainClicked()
 void UWBP_MatchEndBase::HandleReturnClicked()
 {
 	ReturnToMenu();
+}
+
+void UWBP_MatchEndBase::CloseWindow(ERYWindowCloseReason Reason)
+{
+	// The end screen stays until the player picks "Tekrar oyna" or "Ana menu"
 }

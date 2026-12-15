@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "Core/RocketYardTypes.h"
 #include "WBP_RocketAssemblyBase.generated.h"
 
@@ -13,9 +14,13 @@ class UTextBlock;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRocketAssemblyComplete, bool, bSuccess);
 
 UCLASS(Abstract, Blueprintable)
-class ROCKETYARD_API UWBP_RocketAssemblyBase : public UUserWidget
+class ROCKETYARD_API UWBP_RocketAssemblyBase : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Escape")

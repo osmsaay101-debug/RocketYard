@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "WBP_CaveDiamondExtractMiniGame.generated.h"
 
 class ACaveWorkNode;
@@ -12,9 +13,13 @@ class UProgressBar;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
-class ROCKETYARD_API UWBP_CaveDiamondExtractMiniGame : public UUserWidget
+class ROCKETYARD_API UWBP_CaveDiamondExtractMiniGame : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")

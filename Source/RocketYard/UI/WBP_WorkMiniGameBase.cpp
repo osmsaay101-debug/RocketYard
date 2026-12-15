@@ -1,4 +1,5 @@
 #include "UI/WBP_WorkMiniGameBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -311,9 +312,14 @@ void UWBP_WorkMiniGameBase::FinishMiniGame(bool bSuccess)
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 
 	RemoveFromParent();
+}
+
+void UWBP_WorkMiniGameBase::CloseWindow(ERYWindowCloseReason Reason)
+{
+	// Cancels the work session on the server and closes
+	FinishMiniGame(false);
 }

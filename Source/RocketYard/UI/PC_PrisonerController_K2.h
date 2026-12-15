@@ -4,6 +4,7 @@
 #include "Core/AdminTypes.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RocketYardTypes.h"
+#include "UI/RYWindow.h"
 #include "PC_PrisonerController_K2.generated.h"
 
 class ACaveWorkNode;
@@ -79,6 +80,43 @@ public:
 	virtual void Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity) override;
 	virtual void Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction) override;
 	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;
+
+	// ---- F2-04 window manager (PC_PrisonerController_K2_Windows.cpp) ----
+
+	/** Shows Window if no other window is open. Only the manager sets input mode and cursor.
+	 *  TimeoutSeconds > 0 closes it by itself (ERYWindowCloseReason::Timeout). */
+	bool OpenWindow(UUserWidget* Window, int32 ZOrder, bool bGameAndUI = false, float TimeoutSeconds = 0.f);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	bool IsWindowOpen() const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	int32 GetOpenWindowCount() const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	int32 GetPendingWindowCount() const { return PendingWindows.Num(); }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	UUserWidget* GetTopWindow() const;
+
+	/** What ESC does while a window is open */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void CloseTopWindow();
+
+	/** Shock, knockdown or match end: closes every window (each tells the server it was cancelled) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void CloseAllWindows();
+
+	/** Called by a window when it closes; sets input mode and cursor for what is left */
+	void NotifyWindowClosed(UUserWidget* Window);
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void RefreshWindowInput();
+
+	/** For window code: tells the manager (or, without one, goes back to game input) */
+	static void ReleaseWindow(APlayerController* PC, UUserWidget* Window);
+
+	virtual void PlayerTick(float DeltaTime) override;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenMainMenu();
@@ -181,4 +219,20 @@ protected:
 
 private:
 	void FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI);
+
+	struct FOpenWindow
+	{
+		TWeakObjectPtr<UUserWidget> Widget;
+		bool bGameAndUI = false;
+		double Deadline = 0.0;
+	};
+	TArray<FOpenWindow> OpenWindows;
+	TArray<TFunction<void()>> PendingWindows;
+	bool bWasStunned = false;
+
+	/** True (and Open kept for later) when another window is open */
+	bool QueueWindowIfBusy(TFunction<void()>&& Open);
+	void CloseWindowEntry(UUserWidget* Window, ERYWindowCloseReason Reason);
+	void PruneWindows();
+	void OpenChoicePromptAt(int32 OfferId, const FInventoryItemData& FoundItem, double ArrivedAt);
 };

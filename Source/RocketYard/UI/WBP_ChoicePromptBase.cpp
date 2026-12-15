@@ -1,4 +1,5 @@
 #include "UI/WBP_ChoicePromptBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -156,6 +157,11 @@ void UWBP_ChoicePromptBase::ChooseStealToStash()
 FReply UWBP_ChoicePromptBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey PressedKey = InKeyEvent.GetKey();
+	if (PressedKey == EKeys::Escape)
+	{
+		CloseWindow(ERYWindowCloseReason::Escape);
+		return FReply::Handled();
+	}
 	if (PressedKey == EKeys::E)
 	{
 		ChooseHandOverToGuard();
@@ -185,10 +191,23 @@ void UWBP_ChoicePromptBase::ResolveChoice(bool bHandOverToGuard)
 	if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
 	{
 		PC->Server_SubmitContrabandChoice(PendingOfferId, bHandOverToGuard);
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 
 	PendingOfferId = 0;
 	RemoveFromParent();
+}
+
+void UWBP_ChoicePromptBase::CloseWindow(ERYWindowCloseReason Reason)
+{
+	if (Reason == ERYWindowCloseReason::Timeout)
+	{
+		// No answer: the server hands the item to the guard itself when the offer runs out
+		PendingOfferId = 0;
+		RemoveFromParent();
+		APC_PrisonerController_K2::ReleaseWindow(GetOwningPlayer(), this);
+		return;
+	}
+	// ESC, shock or knockdown: the safe answer, hand it to the guard now
+	ResolveChoice(true);
 }

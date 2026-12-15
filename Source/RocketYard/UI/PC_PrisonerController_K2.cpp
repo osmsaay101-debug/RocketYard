@@ -69,8 +69,8 @@ void APC_PrisonerController_K2::ToggleAdminPanel()
 		ShowHUDToast(FText::FromString(TEXT("Admin panelini sadece oyunu kuran (host) acabilir.")), ENotifySeverity::Warning);
 		return;
 	}
-	// A visible cursor means another screen is open, and closing the panel would take the cursor away from it
-	if (ShouldShowMouseCursor())
+	// Only one window at a time (F2-04)
+	if (IsWindowOpen() || (ActiveHUD && ActiveHUD->IsAnyPanelOpen()))
 	{
 		return;
 	}
@@ -82,8 +82,7 @@ void APC_PrisonerController_K2::ToggleAdminPanel()
 	}
 	if (AdminPanel)
 	{
-		AdminPanel->AddToViewport(25);
-		FocusWidgetUI(AdminPanel, false);
+		OpenWindow(AdminPanel, 25);
 	}
 }
 
@@ -146,23 +145,35 @@ void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWork
 	{
 		return;
 	}
+	if (QueueWindowIfBusy([this, WeakNode = TWeakObjectPtr<ACaveWorkNode>(CaveNode), SessionId]()
+		{
+			if (WeakNode.IsValid())
+			{
+				Client_OpenCaveMiniGame_Implementation(WeakNode.Get(), SessionId);
+			}
+		}))
+	{
+		return;
+	}
 
 	if (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond && CaveDiamondExtractClass)
 	{
 		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
 		{
-			DiamondUI->AddToViewport(20);
-			DiamondUI->InitForCaveNode(CaveNode, SessionId);
-			FocusWidgetUI(DiamondUI, false);
+			if (OpenWindow(DiamondUI, 20))
+			{
+				DiamondUI->InitForCaveNode(CaveNode, SessionId);
+			}
 		}
 	}
 	else if (CaveWeakSpotClass)
 	{
 		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
 		{
-			WeakUI->AddToViewport(20);
-			WeakUI->InitForCaveNode(CaveNode, SessionId);
-			FocusWidgetUI(WeakUI, false);
+			if (OpenWindow(WeakUI, 20))
+			{
+				WeakUI->InitForCaveNode(CaveNode, SessionId);
+			}
 		}
 	}
 }
@@ -297,7 +308,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem)
 {
 	Super::Client_OpenContrabandChoiceUI_Implementation(OfferId, FoundItem);
-	OpenChoicePrompt(OfferId, FoundItem);
+	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
 }
 
 void APC_PrisonerController_K2::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
@@ -327,13 +338,22 @@ void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGa
 	{
 		MiniGame->CloseMiniGame();
 	}
+	if (QueueWindowIfBusy([this, WeakSource = TWeakObjectPtr<APrisonMiniGameActor>(Source)]()
+		{
+			if (WeakSource.IsValid())
+			{
+				Client_OpenMiniGame_Implementation(WeakSource.Get());
+			}
+		}))
+	{
+		return;
+	}
 
 	MiniGame = CreateWidget<UWBP_PrisonMiniGame>(this, UWBP_PrisonMiniGame::StaticClass());
 	if (MiniGame)
 	{
 		MiniGame->StartMiniGame(Source);
-		MiniGame->AddToViewport(20);
-		FocusWidgetUI(MiniGame, false);
+		OpenWindow(MiniGame, 20);
 	}
 }
 
@@ -402,23 +422,41 @@ void APC_PrisonerController_K2::OpenMainMenu()
 
 	if (UWBP_MainMenuBase* Menu = CreateWidget<UWBP_MainMenuBase>(this, MainMenuClass))
 	{
-		Menu->AddToViewport(10);
-		FocusWidgetUI(Menu, false);
+		OpenWindow(Menu, 10);
 	}
 }
 
 void APC_PrisonerController_K2::OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem)
 {
+	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
+}
+
+void APC_PrisonerController_K2::OpenChoicePromptAt(int32 OfferId, const FInventoryItemData& FoundItem, double ArrivedAt)
+{
 	if (!IsLocalController() || !ChoicePromptClass)
+	{
+		return;
+	}
+	if (QueueWindowIfBusy([this, OfferId, FoundItem, ArrivedAt]() { OpenChoicePromptAt(OfferId, FoundItem, ArrivedAt); }))
+	{
+		return;
+	}
+	// The server gives an offer 30 s, then hands the item to the guard itself; close a little before that.
+	// A prompt that waited in the queue only gets the time that is left.
+	const double Waited = GetWorld() ? GetWorld()->GetTimeSeconds() - ArrivedAt : 0.0;
+	const float TimeLeft = 29.5f - static_cast<float>(Waited);
+	if (TimeLeft < 1.f)
 	{
 		return;
 	}
 
 	if (UWBP_ChoicePromptBase* Prompt = CreateWidget<UWBP_ChoicePromptBase>(this, ChoicePromptClass))
 	{
-		Prompt->AddToViewport(20);
-		Prompt->InitWithOffer(OfferId, FoundItem);
-		FocusWidgetUI(Prompt, true);
+		// UI only: E and F answer the prompt and no longer also reach the world behind it
+		if (OpenWindow(Prompt, 20, false, TimeLeft))
+		{
+			Prompt->InitWithOffer(OfferId, FoundItem);
+		}
 	}
 }
 
@@ -429,12 +467,17 @@ UWBP_WorkMiniGameBase* APC_PrisonerController_K2::OpenWorkMiniGame(EWorkJobType 
 		return nullptr;
 	}
 
+	if (IsWindowOpen())
+	{
+		return nullptr;
+	}
 	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
 	{
-		Work->AddToViewport(20);
-		Work->StartWorkMiniGame(JobType, 3, 1.1f);
-		FocusWidgetUI(Work, false);
-		return Work;
+		if (OpenWindow(Work, 20))
+		{
+			Work->StartWorkMiniGame(JobType, 3, 1.1f);
+			return Work;
+		}
 	}
 	return nullptr;
 }
@@ -445,12 +488,23 @@ void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode,
 	{
 		return;
 	}
+	if (QueueWindowIfBusy([this, WeakNode = TWeakObjectPtr<AWorkNodeBase>(WorkNode), SessionId]()
+		{
+			if (WeakNode.IsValid())
+			{
+				OpenWorkMiniGameForNode(WeakNode.Get(), SessionId);
+			}
+		}))
+	{
+		return;
+	}
 
 	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
 	{
-		Work->AddToViewport(20);
-		Work->StartWorkMiniGameForNode(WorkNode, SessionId, 3, 1.1f);
-		FocusWidgetUI(Work, false);
+		if (OpenWindow(Work, 20))
+		{
+			Work->StartWorkMiniGameForNode(WorkNode, SessionId, 3, 1.1f);
+		}
 	}
 }
 
@@ -460,12 +514,23 @@ void APC_PrisonerController_K2::OpenNightBoatTrade(AActor* BoatActor, int32 Base
 	{
 		return;
 	}
+	if (QueueWindowIfBusy([this, WeakBoat = TWeakObjectPtr<AActor>(BoatActor), BaseOffer]()
+		{
+			if (WeakBoat.IsValid())
+			{
+				OpenNightBoatTrade(WeakBoat.Get(), BaseOffer);
+			}
+		}))
+	{
+		return;
+	}
 
 	if (UWBP_NightBoatTradeBase* BoatUI = CreateWidget<UWBP_NightBoatTradeBase>(this, NightBoatTradeClass))
 	{
-		BoatUI->AddToViewport(15);
-		BoatUI->InitWithBoat(BoatActor, BaseOffer);
-		FocusWidgetUI(BoatUI, false);
+		if (OpenWindow(BoatUI, 15))
+		{
+			BoatUI->InitWithBoat(BoatActor, BaseOffer);
+		}
 	}
 }
 
@@ -475,12 +540,23 @@ void APC_PrisonerController_K2::OpenBlackMarket(AActor* ShipActor)
 	{
 		return;
 	}
+	if (QueueWindowIfBusy([this, WeakShip = TWeakObjectPtr<AActor>(ShipActor)]()
+		{
+			if (WeakShip.IsValid())
+			{
+				OpenBlackMarket(WeakShip.Get());
+			}
+		}))
+	{
+		return;
+	}
 
 	if (UWBP_BlackMarketBase* MarketUI = CreateWidget<UWBP_BlackMarketBase>(this, BlackMarketClass))
 	{
-		MarketUI->AddToViewport(15);
-		MarketUI->InitWithMarketShip(ShipActor);
-		FocusWidgetUI(MarketUI, false);
+		if (OpenWindow(MarketUI, 15))
+		{
+			MarketUI->InitWithMarketShip(ShipActor);
+		}
 	}
 }
 
@@ -490,12 +566,23 @@ void APC_PrisonerController_K2::OpenRocketAssembly(ARocketSiteBase* RocketSite)
 	{
 		return;
 	}
+	if (QueueWindowIfBusy([this, WeakSite = TWeakObjectPtr<ARocketSiteBase>(RocketSite)]()
+		{
+			if (WeakSite.IsValid())
+			{
+				OpenRocketAssembly(WeakSite.Get());
+			}
+		}))
+	{
+		return;
+	}
 
 	if (UWBP_RocketAssemblyBase* AssemblyUI = CreateWidget<UWBP_RocketAssemblyBase>(this, RocketAssemblyClass))
 	{
-		AssemblyUI->AddToViewport(20);
-		AssemblyUI->InitWithRocketSite(RocketSite, 5);
-		FocusWidgetUI(AssemblyUI, false);
+		if (OpenWindow(AssemblyUI, 20))
+		{
+			AssemblyUI->InitWithRocketSite(RocketSite, 5);
+		}
 	}
 }
 
@@ -505,12 +592,15 @@ void APC_PrisonerController_K2::OpenMatchEndScreen(bool bEscaped, const FText& R
 	{
 		return;
 	}
+	// The end screen takes over from whatever was open
+	CloseAllWindows();
 
 	if (UWBP_MatchEndBase* MatchEndUI = CreateWidget<UWBP_MatchEndBase>(this, MatchEndClass))
 	{
-		MatchEndUI->AddToViewport(30);
-		MatchEndUI->InitMatchResult(bEscaped, Reason);
-		FocusWidgetUI(MatchEndUI, false);
+		if (OpenWindow(MatchEndUI, 30))
+		{
+			MatchEndUI->InitMatchResult(bEscaped, Reason);
+		}
 	}
 }
 
@@ -524,7 +614,7 @@ void APC_PrisonerController_K2::ShowHUDToast(const FText& Message, ENotifySeveri
 
 void APC_PrisonerController_K2::ToggleInventoryUI()
 {
-	if (ActiveHUD)
+	if (ActiveHUD && !IsWindowOpen())
 	{
 		ActiveHUD->ToggleInventoryOverlay();
 	}
@@ -532,6 +622,12 @@ void APC_PrisonerController_K2::ToggleInventoryUI()
 
 void APC_PrisonerController_K2::TogglePauseMenuUI()
 {
+	// ESC reached the game (the window lost keyboard focus): close the window instead of pausing
+	if (IsWindowOpen())
+	{
+		CloseTopWindow();
+		return;
+	}
 	if (ActiveHUD)
 	{
 		ActiveHUD->TogglePauseOverlay();
@@ -644,11 +740,10 @@ void APC_PrisonerController_K2::K2_TestWeakSpot()
 	if (!IsHostAdmin()) { return; }
 	if (IsLocalController() && CaveWeakSpotClass)
 	{
-		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
+		UWBP_CaveWeakSpotMiniGame* WeakUI = IsWindowOpen() ? nullptr : CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass);
+		if (WeakUI && OpenWindow(WeakUI, 20))
 		{
-			WeakUI->AddToViewport(20);
 			WeakUI->InitForCaveNode(nullptr);
-			FocusWidgetUI(WeakUI, false);
 		}
 	}
 #endif
@@ -660,11 +755,10 @@ void APC_PrisonerController_K2::K2_TestDiamondExtract()
 	if (!IsHostAdmin()) { return; }
 	if (IsLocalController() && CaveDiamondExtractClass)
 	{
-		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
+		UWBP_CaveDiamondExtractMiniGame* DiamondUI = IsWindowOpen() ? nullptr : CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass);
+		if (DiamondUI && OpenWindow(DiamondUI, 20))
 		{
-			DiamondUI->AddToViewport(20);
 			DiamondUI->InitForCaveNode(nullptr);
-			FocusWidgetUI(DiamondUI, false);
 		}
 	}
 #endif

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "Core/RocketYardTypes.h"
 #include "WBP_WorkMiniGameBase.generated.h"
 
@@ -15,9 +16,13 @@ class UTextBlock;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnWorkMiniGameFinished, bool, bSuccess, float, Accuracy);
 
 UCLASS(Abstract, Blueprintable)
-class ROCKETYARD_API UWBP_WorkMiniGameBase : public UUserWidget
+class ROCKETYARD_API UWBP_WorkMiniGameBase : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|WorkNode")

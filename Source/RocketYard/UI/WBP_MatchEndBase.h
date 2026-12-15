@@ -2,15 +2,21 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "WBP_MatchEndBase.generated.h"
 
 class UButton;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
-class ROCKETYARD_API UWBP_MatchEndBase : public UUserWidget
+class ROCKETYARD_API UWBP_MatchEndBase : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
+	virtual bool CanEscapeClose() const override { return false; }
 
 public:
 	/** Level opened when a player chooses "Ana Menu" from the match-end screen. */

@@ -365,8 +365,12 @@ void UWBP_AdminPanel::ClosePanel()
 {
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 	RemoveFromParent();
+}
+
+void UWBP_AdminPanel::CloseWindow(ERYWindowCloseReason Reason)
+{
+	ClosePanel();
 }

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "Core/RocketYardTypes.h"
 #include "RYTestLibrary.generated.h"
 
 /**
@@ -10,6 +11,9 @@
  * on the server instead of being sent. CallLater runs the call on a later world tick, outside that
  * guard, so the test exercises the same network path as real input. Does nothing in Shipping builds.
  */
+class UUserWidget;
+class APC_PrisonerController;
+
 UCLASS()
 class ROCKETYARD_API URYTestLibrary : public UBlueprintFunctionLibrary
 {
@@ -23,6 +27,15 @@ public:
 	/** Moves Target to Location (no sweep, so overlaps fire) after DelaySeconds (0 = next tick) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void MoveLater(AActor* Target, FVector Location, float DelaySeconds = 0.f);
+
+	/** On the next tick, gives Target a key press as if it had keyboard focus (runs its own key handler).
+	 *  A real key press through Slate is not used: in PIE the editor takes ESC to stop the session. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressKeyOn(UUserWidget* Target, FName KeyName);
+
+	/** Server, next tick: offers Player a contraband find (the choice prompt the game shows after a dig) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void OfferContrabandLater(APC_PrisonerController* Player, const FInventoryItemData& Item);
 
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);

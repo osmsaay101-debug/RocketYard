@@ -100,6 +100,14 @@ public:
 
 	bool IsUpgradeMenuOpen() const { return bIsUpgradeOpen; }
 
+	/** Inventory, pause or upgrade bench is open (F2-04: counts as the one open window) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	bool IsAnyPanelOpen() const { return bIsInventoryOpen || bIsPauseOpen || bIsUpgradeOpen; }
+
+	/** Closes inventory, pause and upgrade bench (a window opens, or the player is knocked down) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void CloseAllPanels();
+
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnQuotasRefreshed(const TArray<FResourceQuotaEntry>& Quotas);
 

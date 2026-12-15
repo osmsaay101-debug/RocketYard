@@ -497,8 +497,7 @@ void UWBP_MainHUDBase::SetInventoryOpen(bool bOpen)
 		}
 		else
 		{
-			PC->SetInputMode(FInputModeGameOnly());
-			PC->SetShowMouseCursor(false);
+			APC_PrisonerController_K2::ReleaseWindow(PC, nullptr);
 		}
 	}
 }

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "Core/RocketYardTypes.h"
 #include "WBP_ChoicePromptBase.generated.h"
 
@@ -10,9 +11,13 @@ class UImage;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
-class ROCKETYARD_API UWBP_ChoicePromptBase : public UUserWidget
+class ROCKETYARD_API UWBP_ChoicePromptBase : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|UI")

@@ -3,6 +3,30 @@
 #include "GameFramework/Actor.h"
 #include "TimerManager.h"
 #include "Misc/OutputDeviceNull.h"
+#include "Blueprint/UserWidget.h"
+#include "Core/PC_PrisonerController.h"
+#include "InputCoreTypes.h"
+
+void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Target ? Target->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakTarget = TWeakObjectPtr<UUserWidget>(Target), KeyName]()
+	{
+		if (UUserWidget* Widget = WeakTarget.Get())
+		{
+			const TSharedRef<SWidget> Slate = Widget->TakeWidget();
+			const FKeyEvent Event(FKey(KeyName), FModifierKeysState(), 0, false, 0, 0);
+			Slate->OnKeyDown(Slate->GetTickSpaceGeometry(), Event);
+			Slate->OnKeyUp(Slate->GetTickSpaceGeometry(), Event);
+		}
+	});
+#endif
+}
 
 void URYTestLibrary::RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn)
 {
@@ -55,6 +79,24 @@ void URYTestLibrary::MoveLater(AActor* Target, FVector Location, float DelaySeco
 		if (AActor* Actor = WeakTarget.Get())
 		{
 			Actor->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	});
+#endif
+}
+
+void URYTestLibrary::OfferContrabandLater(APC_PrisonerController* Player, const FInventoryItemData& Item)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Player ? Player->GetWorld() : nullptr;
+	if (!World || !Player->HasAuthority())
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakPlayer = TWeakObjectPtr<APC_PrisonerController>(Player), Item]()
+	{
+		if (APC_PrisonerController* P = WeakPlayer.Get())
+		{
+			P->OfferContrabandFind(Item, nullptr);
 		}
 	});
 #endif

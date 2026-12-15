@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "Core/RocketYardTypes.h"
 #include "WBP_NightBoatTradeBase.generated.h"
 
@@ -11,9 +12,13 @@ class UProgressBar;
 class UTextBlock;
 
 UCLASS(Abstract, Blueprintable)
-class ROCKETYARD_API UWBP_NightBoatTradeBase : public UUserWidget
+class ROCKETYARD_API UWBP_NightBoatTradeBase : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Trade")

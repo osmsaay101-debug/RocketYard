@@ -347,8 +347,7 @@ void UWBP_CaveDiamondExtractMiniGame::FinishExtract(bool bPerfectExtract)
 	// Reset input BEFORE calling Server RPC so WBP_ChoicePrompt keeps focus & mouse cursor!
 	if (PC)
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 		if (NodeToReport)
 		{
 			PC->Server_ReportCaveMiniGameResult(NodeToReport, ActiveSessionId, RecordedInputs);
@@ -372,8 +371,7 @@ void UWBP_CaveDiamondExtractMiniGame::CancelExtract()
 
 	if (PC)
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 		if (NodeToReport)
 		{
 			PC->Server_CancelCaveMiniGame(NodeToReport);
@@ -388,4 +386,15 @@ void UWBP_CaveDiamondExtractMiniGame::UpdateStatusText(const FString& ExtraNote)
 		const FString Suffix = ExtraNote.IsEmpty() ? TEXT("") : FString::Printf(TEXT(" | %s"), *ExtraNote);
 		Txt_Status->SetText(FText::FromString(FString::Printf(TEXT("Kilit: %d / 4 | Hata: %d / 3%s"), ClearedCount, MissCount, *Suffix)));
 	}
+}
+
+void UWBP_CaveDiamondExtractMiniGame::CloseWindow(ERYWindowCloseReason Reason)
+{
+	if (bActive)
+	{
+		CancelExtract(); // tells the server the dig was cancelled
+		return;
+	}
+	RemoveFromParent();
+	APC_PrisonerController_K2::ReleaseWindow(GetOwningPlayer(), this);
 }

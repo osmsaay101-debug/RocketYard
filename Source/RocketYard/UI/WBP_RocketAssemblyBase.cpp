@@ -1,4 +1,5 @@
 #include "UI/WBP_RocketAssemblyBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
@@ -152,8 +153,7 @@ void UWBP_RocketAssemblyBase::CloseAssemblyUI()
 {
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 
 	RemoveFromParent();
@@ -247,4 +247,9 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 			Txt_StageTitle->SetText(FText::FromString(FString::Printf(TEXT("Roket Montaji (%d/%d)"), CompletedAssemblySteps, TotalAssemblySteps)));
 		}
 	}
+}
+
+void UWBP_RocketAssemblyBase::CloseWindow(ERYWindowCloseReason Reason)
+{
+	CloseAssemblyUI();
 }

@@ -352,6 +352,14 @@ void UWBP_MainHUDBase::EnsureUpgradePreviewStage()
 
 void UWBP_MainHUDBase::OpenUpgradeMenu()
 {
+	// Only one window at a time (F2-04)
+	if (const APC_PrisonerController_K2* Manager = GetOwningPlayer<APC_PrisonerController_K2>())
+	{
+		if (Manager->IsWindowOpen())
+		{
+			return;
+		}
+	}
 	if (bIsInventoryOpen)
 	{
 		SetInventoryOpen(false);
@@ -406,8 +414,7 @@ void UWBP_MainHUDBase::CloseUpgradeMenu()
 	}
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, nullptr);
 	}
 }
 

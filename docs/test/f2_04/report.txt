@@ -1,0 +1,96 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_023738_f2_04_windows
+starting 2 player PIE
+PIE ready: 2 worlds
+taser immunity True
+PASS  night  
+PASS  server: Kara Borsa opens as the one window  count=1 top=WBP_BlackMarket_C
+PASS  server: Kara Borsa shows the cursor  
+PASS  server: ESC closes Kara Borsa  count=0 top=None
+PASS  server: cursor hidden after Kara Borsa  
+PASS  server: Gece teknesi opens as the one window  count=1 top=WBP_NightBoatTrade_C
+PASS  server: Gece teknesi shows the cursor  
+PASS  server: ESC closes Gece teknesi  count=0 top=None
+PASS  server: cursor hidden after Gece teknesi  
+PASS  server: Roket montaji opens as the one window  count=1 top=WBP_RocketAssembly_C
+PASS  server: Roket montaji shows the cursor  
+PASS  server: ESC closes Roket montaji  count=0 top=None
+PASS  server: cursor hidden after Roket montaji  
+PASS  server: Secim penceresi opens as the one window  count=1 top=WBP_ChoicePrompt_C
+PASS  server: Secim penceresi shows the cursor  
+PASS  server: ESC closes Secim penceresi  count=0 top=None
+PASS  server: cursor hidden after Secim penceresi  
+PASS  server: Is mini oyunu opens as the one window  count=1 top=WBP_WorkMiniGame_C
+PASS  server: Is mini oyunu shows the cursor  
+PASS  server: ESC closes Is mini oyunu  count=0 top=None
+PASS  server: cursor hidden after Is mini oyunu  
+PASS  server: Zar masasi opens as the one window  count=1 top=WBP_PrisonMiniGame
+PASS  server: Zar masasi shows the cursor  
+PASS  server: ESC closes Zar masasi  count=0 top=None
+PASS  server: cursor hidden after Zar masasi  
+PASS  server: Admin paneli opens as the one window  count=1 top=WBP_AdminPanel_C
+PASS  server: Admin paneli shows the cursor  
+PASS  server: ESC closes Admin paneli  count=0 top=None
+PASS  server: cursor hidden after Admin paneli  
+PASS  server: Magara catlak oyunu opens as the one window  count=1 top=WBP_CaveWeakSpot_C
+PASS  server: Magara catlak oyunu shows the cursor  
+PASS  server: ESC closes Magara catlak oyunu  count=0 top=None
+PASS  server: cursor hidden after Magara catlak oyunu  
+PASS  server: second window does not open on top  count=1 top=WBP_BlackMarket_C
+PASS  server: second window waits in the queue  1
+PASS  server: inventory does not open over a window  
+screenshot requested: server_one_window
+PASS  server: queued window opens after ESC  count=1 top=WBP_RocketAssembly_C
+PASS  server: ESC from the game closes the window, not opens pause  count=0 cursor=False pause=False
+PASS  server: inventory open  
+PASS  server: a window closes the inventory first  inv=False count=1
+PASS  server: closed again  
+PASS  server: ESC closes the inventory  
+PASS  client: Kara Borsa opens as the one window  count=1 top=WBP_BlackMarket_C
+PASS  client: Kara Borsa shows the cursor  
+PASS  client: ESC closes Kara Borsa  count=0 top=None
+PASS  client: cursor hidden after Kara Borsa  
+PASS  client: Gece teknesi opens as the one window  count=1 top=WBP_NightBoatTrade_C
+PASS  client: Gece teknesi shows the cursor  
+PASS  client: ESC closes Gece teknesi  count=0 top=None
+PASS  client: cursor hidden after Gece teknesi  
+PASS  client: Roket montaji opens as the one window  count=1 top=WBP_RocketAssembly_C
+PASS  client: Roket montaji shows the cursor  
+PASS  client: ESC closes Roket montaji  count=0 top=None
+PASS  client: cursor hidden after Roket montaji  
+PASS  client: Secim penceresi opens as the one window  count=1 top=WBP_ChoicePrompt_C
+PASS  client: Secim penceresi shows the cursor  
+PASS  client: ESC closes Secim penceresi  count=0 top=None
+PASS  client: cursor hidden after Secim penceresi  
+PASS  client: Is mini oyunu opens as the one window  count=1 top=WBP_WorkMiniGame_C
+PASS  client: Is mini oyunu shows the cursor  
+PASS  client: ESC closes Is mini oyunu  count=0 top=None
+PASS  client: cursor hidden after Is mini oyunu  
+PASS  client: Zar masasi opens as the one window  count=1 top=WBP_PrisonMiniGame
+PASS  client: Zar masasi shows the cursor  
+PASS  client: ESC closes Zar masasi  count=0 top=None
+PASS  client: cursor hidden after Zar masasi  
+PASS  client: second window does not open on top  count=1 top=WBP_BlackMarket_C
+PASS  client: second window waits in the queue  1
+PASS  client: inventory does not open over a window  
+PASS  client: queued window opens after ESC  count=1 top=WBP_RocketAssembly_C
+PASS  client: ESC from the game closes the window, not opens pause  count=0 cursor=False pause=False
+PASS  client: inventory open  
+PASS  client: a window closes the inventory first  inv=False count=1
+PASS  client: closed again  
+PASS  client: ESC closes the inventory  
+taser immunity False
+server offers the client a find
+until 'offer window' met after 0.02 s
+PASS  client: choice prompt opened by the server  top=WBP_ChoicePrompt_C
+server shocks the client
+PASS  client: shock closes the window  count=0 top=None
+PASS  client: cursor hidden after the shock  
+PASS  server: got the answer at once (hand-over message, not the 30 s timeout)  
+PASS  server: inventory open before the shock  
+PASS  server: shock closes the inventory  
+PASS  server: cursor hidden after the shock  
+PASS  client: choice prompt open  
+PASS  client: choice prompt closes by itself after its time  count=0
+PASS  client: ESC does not close the match end screen  top=WBP_MatchEnd_C
+screenshots saved: 1 (requested 1)
+RESULT PASS  (85/85 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_023738_f2_04_windows

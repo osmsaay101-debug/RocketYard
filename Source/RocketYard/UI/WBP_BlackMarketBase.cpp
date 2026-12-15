@@ -1,4 +1,5 @@
 #include "UI/WBP_BlackMarketBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "Blueprint/WidgetTree.h"
@@ -143,8 +144,7 @@ void UWBP_BlackMarketBase::CloseMarketUI()
 {
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 
 	RemoveFromParent();
@@ -226,4 +226,9 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 	}
 
 	BP_OnCatalogLoaded(Items);
+}
+
+void UWBP_BlackMarketBase::CloseWindow(ERYWindowCloseReason Reason)
+{
+	CloseMarketUI();
 }

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "Core/AdminTypes.h"
 #include "WBP_AdminPanel.generated.h"
 
@@ -25,9 +26,13 @@ public:
 
 /** Host-only admin screen: game mode, cheats and quick actions. Opened with F10. */
 UCLASS()
-class ROCKETYARD_API UWBP_AdminPanel : public UUserWidget
+class ROCKETYARD_API UWBP_AdminPanel : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	void ClosePanel();

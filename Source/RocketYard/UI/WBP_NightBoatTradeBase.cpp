@@ -1,4 +1,5 @@
 #include "UI/WBP_NightBoatTradeBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Blueprint/WidgetTree.h"
@@ -295,8 +296,7 @@ void UWBP_NightBoatTradeBase::CloseTradeUI()
 {
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 
 	RemoveFromParent();
@@ -343,6 +343,11 @@ void UWBP_NightBoatTradeBase::HandleDepositAllClicked()
 }
 
 void UWBP_NightBoatTradeBase::HandleCloseClicked()
+{
+	CloseTradeUI();
+}
+
+void UWBP_NightBoatTradeBase::CloseWindow(ERYWindowCloseReason Reason)
 {
 	CloseTradeUI();
 }

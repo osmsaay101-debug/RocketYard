@@ -1,4 +1,5 @@
 #include "UI/WBP_PrisonMiniGame.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "Activities/ArmWrestleTable.h"
 #include "Activities/CookingSpot.h"
 #include "Blueprint/WidgetTree.h"
@@ -432,8 +433,13 @@ void UWBP_PrisonMiniGame::CloseMiniGame()
 {
 	if (APlayerController* Player = GetOwningPlayer())
 	{
-		Player->SetInputMode(FInputModeGameOnly());
-		Player->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(Player, this);
 	}
 	RemoveFromParent();
+}
+
+void UWBP_PrisonMiniGame::CloseWindow(ERYWindowCloseReason Reason)
+{
+	// Gives up a running round (the server is told) and closes
+	GiveUp();
 }

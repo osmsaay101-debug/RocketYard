@@ -1,4 +1,5 @@
 #include "UI/WBP_MainMenuBase.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UI/CharacterPreviewStage.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
@@ -648,8 +649,7 @@ void UWBP_MainMenuBase::HandleCloseLobbyClicked()
 {
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 	RemoveFromParent();
 }

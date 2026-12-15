@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Blueprint/UserWidget.h"
+#include "UI/RYWindow.h"
 #include "WBP_PrisonMiniGame.generated.h"
 
 class UAdminPanelClick;
@@ -13,9 +14,13 @@ class UVerticalBox;
 
 /** One screen for every prison mini-game: a track with a needle, a line of feedback and a few buttons */
 UCLASS()
-class ROCKETYARD_API UWBP_PrisonMiniGame : public UUserWidget
+class ROCKETYARD_API UWBP_PrisonMiniGame : public UUserWidget, public IRYWindow
 {
 	GENERATED_BODY()
+
+public:
+	/** IRYWindow (F2-04) */
+	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
 	/** Call before the widget is shown */

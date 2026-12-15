@@ -224,8 +224,7 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 		}
 		else if (!bIsInventoryOpen)
 		{
-			PC->SetInputMode(FInputModeGameOnly());
-			PC->SetShowMouseCursor(false);
+			APC_PrisonerController_K2::ReleaseWindow(PC, nullptr);
 		}
 	}
 }
@@ -293,4 +292,20 @@ void UWBP_MainHUDBase::HandlePauseOpenLobbyClicked()
 void UWBP_MainHUDBase::HandlePauseQuitClicked()
 {
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
+void UWBP_MainHUDBase::CloseAllPanels()
+{
+	if (bIsUpgradeOpen)
+	{
+		CloseUpgradeMenu();
+	}
+	if (bIsPauseOpen)
+	{
+		SetPauseOpen(false);
+	}
+	if (bIsInventoryOpen)
+	{
+		SetInventoryOpen(false);
+	}
 }

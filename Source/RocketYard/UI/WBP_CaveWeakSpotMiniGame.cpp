@@ -268,8 +268,7 @@ void UWBP_CaveWeakSpotMiniGame::FinishGame(bool bSuccess)
 	// Reset input BEFORE calling Server RPC so a newly opened ChoicePrompt keeps mouse + keyboard focus!
 	if (PC)
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 		if (NodeToReport)
 		{
 			PC->Server_ReportCaveMiniGameResult(NodeToReport, ActiveSessionId, RecordedInputs);
@@ -291,8 +290,7 @@ void UWBP_CaveWeakSpotMiniGame::CancelGame()
 		{
 			PC->Server_CancelCaveMiniGame(ActiveCaveNode.Get());
 		}
-		PC->SetInputMode(FInputModeGameOnly());
-		PC->SetShowMouseCursor(false);
+		APC_PrisonerController_K2::ReleaseWindow(PC, this);
 	}
 
 	RemoveFromParent();
@@ -305,4 +303,15 @@ void UWBP_CaveWeakSpotMiniGame::UpdateStatusText(const FString& ExtraNote)
 		const FString Suffix = ExtraNote.IsEmpty() ? TEXT("") : FString::Printf(TEXT(" | %s"), *ExtraNote);
 		Txt_Status->SetText(FText::FromString(FString::Printf(TEXT("Catlak: %d / %d | Hata: %d / %d%s"), Hits, RequiredHits, Misses, MaxMisses, *Suffix)));
 	}
+}
+
+void UWBP_CaveWeakSpotMiniGame::CloseWindow(ERYWindowCloseReason Reason)
+{
+	if (bActive)
+	{
+		CancelGame(); // tells the server the dig was cancelled
+		return;
+	}
+	RemoveFromParent();
+	APC_PrisonerController_K2::ReleaseWindow(GetOwningPlayer(), this);
 }
