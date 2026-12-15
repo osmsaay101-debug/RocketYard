@@ -576,7 +576,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [x] Teslim yapınca kota çubuğu 1 sn içinde güncelleniyor (PIE ekran görüntüsü).
   - Not: Test: `Tools/Tests/test_f2_02_hud_status.py` (2P PIE, 43/43). İstemcide kota teslimden 0,05 sn sonra güncellendi. Ekran görüntüleri `docs/img/f2_02/` (sunucu görünümü; editör yalnızca ana pencereyi kaydediyor). Gündüz tekne henüz seçilmediği için "GECE TEKNESI: gece belli olur" yazıyor; tekne gece başında seçiliyor.
 
-- [ ] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir
+- [ ] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 (+ Kişi 1 mesaj gönderen yerler) · **Boyut:** M
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`ShowStatusToast` `:3282`, kritik kelime listesi `:3338-3349`), `Client_*Message` RPC'leri
   - **Sorun:**
