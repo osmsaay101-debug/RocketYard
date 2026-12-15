@@ -123,6 +123,12 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_Oxygen;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UProgressBar> Bar_HudStamina;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_HudCash;
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_RocketProgress;
 

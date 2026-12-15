@@ -250,76 +250,39 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 		BLSlot->SetAutoSize(true);
 	}
 
-	// 1A. Floating 270-degree Concentric Dual-Arc Gauge (196x196, 6 o'clock -> 3 o'clock clockwise, bottom-right quadrant OPEN!)
+	// 1A. Dual-arc ring hidden (replaced by centered Yard Run Schedule-1 stamina bar + centered hotbar)
 	USizeBox* RingSizeBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("DualRingSizeBox"));
-	RingSizeBox->SetWidthOverride(196.f);
-	RingSizeBox->SetHeightOverride(196.f);
-	if (UOverlaySlot* RSlot = BottomLeftCluster->AddChildToOverlay(RingSizeBox))
-	{
-		RSlot->SetHorizontalAlignment(HAlign_Left);
-		RSlot->SetVerticalAlignment(VAlign_Bottom);
-	}
-
-	UOverlay* RingOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("DualRingOverlay"));
-	RingSizeBox->AddChild(RingOverlay);
-
-	Img_DualRingFill = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_DualRingFill"));
-	if (Mat_DualRing)
-	{
-		DualRingMID = UMaterialInstanceDynamic::Create(Mat_DualRing, this);
-		if (DualRingMID)
-		{
-			DualRingMID->SetScalarParameterValue(TEXT("HealthPct"), 1.0f);
-			DualRingMID->SetScalarParameterValue(TEXT("StaminaPct"), 1.0f);
-			FSlateBrush RingBrush;
-			RingBrush.SetResourceObject(DualRingMID);
-			RingBrush.ImageSize = FVector2D(196.f, 196.f);
-			RingBrush.DrawAs = ESlateBrushDrawType::Image;
-			Img_DualRingFill->SetBrush(RingBrush);
-		}
-	}
-	if (UOverlaySlot* FillSlot = RingOverlay->AddChildToOverlay(Img_DualRingFill))
-	{
-		FillSlot->SetHorizontalAlignment(HAlign_Fill);
-		FillSlot->SetVerticalAlignment(VAlign_Fill);
-	}
-
-	// Yellow Lightning Bolt right at the Inner Yellow Arc's 6 o'clock start point (above Heart)
-	UImage* Img_BoltIcon = MakeTexImage(WidgetTree, TEXT("Img_BoltIcon"), Tex_IconBolt, FVector2D(22.f, 22.f));
-	if (UOverlaySlot* BoltSlot = RingOverlay->AddChildToOverlay(Img_BoltIcon))
-	{
-		BoltSlot->SetHorizontalAlignment(HAlign_Left);
-		BoltSlot->SetVerticalAlignment(VAlign_Bottom);
-		BoltSlot->SetPadding(FMargin(102.f, 0.f, 0.f, 32.f));
-	}
-
-	// Green Heart right at the Outer Green Arc's 6 o'clock start point (below Bolt)
-	UImage* Img_HeartIcon = MakeTexImage(WidgetTree, TEXT("Img_HeartIcon"), Tex_IconHeart, FVector2D(22.f, 22.f));
-	if (UOverlaySlot* HeartSlot = RingOverlay->AddChildToOverlay(Img_HeartIcon))
-	{
-		HeartSlot->SetHorizontalAlignment(HAlign_Left);
-		HeartSlot->SetVerticalAlignment(VAlign_Bottom);
-		HeartSlot->SetPadding(FMargin(102.f, 0.f, 0.f, 6.f));
-	}
-
-	// Alert label in open center of ring (only visible when Tased / Exhausted)
-	Txt_RingCenterAlert = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RingCenterAlert"), TEXT(""), 11, C2_Crimson);
-	Txt_RingCenterAlert->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* AlertSlot = RingOverlay->AddChildToOverlay(Txt_RingCenterAlert))
-	{
-		AlertSlot->SetHorizontalAlignment(HAlign_Center);
-		AlertSlot->SetVerticalAlignment(VAlign_Center);
-	}
+	RingSizeBox->SetVisibility(ESlateVisibility::Collapsed);
+	Img_DualRingFill = nullptr;
+	DualRingMID = nullptr;
+	Txt_RingCenterAlert = nullptr;
 	Txt_RingHealthPct = nullptr;
 	Txt_RingStaminaPct = nullptr;
 
-	// 1B. Floating Individual Iron-Brass Hotbar Slots (1-4 + divider + TAB Backpack) TUCKED INTO OPEN BOTTOM-RIGHT QUADRANT!
-	UHorizontalBox* HotbarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
-	if (UOverlaySlot* DockSlot = BottomLeftCluster->AddChildToOverlay(HotbarRow))
+	// 1B. Bottom-Center Schedule-1 Style Stamina Bar (x:40%, y:79%, w:22%, h:4%)
+	UBorder* StaminaBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudStaminaBorder"));
+	StaminaBorder->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.95f));
+	StaminaBorder->SetPadding(FMargin(1.5f));
+	if (UCanvasPanelSlot* SS = Canvas->AddChildToCanvas(StaminaBorder))
 	{
-		DockSlot->SetHorizontalAlignment(HAlign_Left);
-		DockSlot->SetVerticalAlignment(VAlign_Bottom);
-		DockSlot->SetPadding(FMargin(132.f, 0.f, 0.f, 4.f));
+		SS->SetAnchors(FAnchors(0.40f, 0.79f, 0.62f, 0.825f));
+		SS->SetOffsets(FMargin(0.f));
+	}
+	UBorder* StaminaBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudStaminaBg"));
+	StaminaBg->SetBrushColor(FLinearColor(0.149f, 0.188f, 0.239f, 0.95f));
+	StaminaBg->SetPadding(FMargin(3.f));
+	StaminaBorder->AddChild(StaminaBg);
+	Bar_HudStamina = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_HudStamina"), FLinearColor(0.918f, 0.702f, 0.031f, 1.f), 1.f);
+	StaminaBg->AddChild(Bar_HudStamina);
+
+	// 1C. Bottom-Center Individual Schedule-1 Hotbar Slots (1-4 + divider + TAB Backpack)
+	UHorizontalBox* HotbarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
+	if (UCanvasPanelSlot* DockSlot = Canvas->AddChildToCanvas(HotbarRow))
+	{
+		DockSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));
+		DockSlot->SetAlignment(FVector2D(0.5f, 1.f));
+		DockSlot->SetPosition(FVector2D(0.f, -24.f));
+		DockSlot->SetAutoSize(true);
 	}
 
 	UTexture2D* ToolIcons[4] = { Tex_IconPickAxe, Tex_IconHoe, Tex_IconFishingRod, Tex_IconFlashlight };
@@ -460,67 +423,96 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	}
 
 	// =========================================================================
-	// 2. TOP-RIGHT: COMPACT IRON-BRASS DAY & TIME PLATE ONLY (GUN 1 | 11:40)
+	// 2A. TOP-LEFT: CASH PILL (x:1%, y:3%) + SUSPICION BAR (x:2%, y:10%)
 	// =========================================================================
-	UVerticalBox* TopRightStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TopRightStack"));
-	if (UCanvasPanelSlot* TRSlot = Canvas->AddChildToCanvas(TopRightStack))
+	UBorder* TopLeftCashBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudCashBorder"));
+	TopLeftCashBorder->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.95f));
+	TopLeftCashBorder->SetPadding(FMargin(1.5f));
+	if (UCanvasPanelSlot* CS = Canvas->AddChildToCanvas(TopLeftCashBorder))
 	{
-		TRSlot->SetAnchors(FAnchors(1.f, 0.f, 1.f, 0.f));
-		TRSlot->SetAlignment(FVector2D(1.f, 0.f));
-		TRSlot->SetPosition(FVector2D(-24.f, 18.f));
-		TRSlot->SetAutoSize(true);
+		CS->SetAnchors(FAnchors(0.01f, 0.03f, 0.24f, 0.085f));
+		CS->SetOffsets(FMargin(0.f));
 	}
+	UBorder* TopLeftCashBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudCashBg"));
+	TopLeftCashBg->SetBrushColor(FLinearColor(0.149f, 0.188f, 0.239f, 0.95f));
+	TopLeftCashBg->SetPadding(FMargin(12.f, 4.f));
+	TopLeftCashBorder->AddChild(TopLeftCashBg);
+	Txt_HudCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HudCash"), TEXT("CEP: $0   |   KASA: $0"), 12, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
+	Txt_HudCash->SetJustification(ETextJustify::Center);
+	TopLeftCashBg->AddChild(Txt_HudCash);
 
+	UVerticalBox* TopLeftSuspBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TopLeftSuspBox"));
+	if (UCanvasPanelSlot* SS = Canvas->AddChildToCanvas(TopLeftSuspBox))
+	{
+		SS->SetAnchors(FAnchors(0.02f, 0.10f, 0.22f, 0.15f));
+		SS->SetOffsets(FMargin(0.f));
+	}
+	Txt_SuspicionLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SuspicionLabel"), TEXT("SUPHE: %0"), 11, FLinearColor(0.976f, 0.451f, 0.086f, 1.f));
+	Txt_SuspicionLabel->SetVisibility(ESlateVisibility::Collapsed);
+	FRocketYardUIBuilder::AddToVBox(TopLeftSuspBox, Txt_SuspicionLabel, 2.f);
+
+	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), FLinearColor(0.976f, 0.451f, 0.086f, 1.f), 0.f);
+	Bar_Suspicion->SetVisibility(ESlateVisibility::Collapsed);
+	FRocketYardUIBuilder::AddToVBox(TopLeftSuspBox, Bar_Suspicion, 3.f);
+
+	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), Col_RocketTeal, 1.f);
+	Bar_Oxygen->SetVisibility(ESlateVisibility::Collapsed);
+	FRocketYardUIBuilder::AddToVBox(TopLeftSuspBox, Bar_Oxygen, 2.f);
+
+	// =========================================================================
+	// 2B. TOP-CENTER: CLEAN TEXT-ONLY DAY & TIME (hasBg=false, borderWidth=0)
+	// =========================================================================
 	UHorizontalBox* UnifiedTopRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UnifiedTopRow"));
-
-	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GUN 1"), 19, Col_WarmCream);
+	if (UCanvasPanelSlot* TCS = Canvas->AddChildToCanvas(UnifiedTopRow))
+	{
+		TCS->SetAnchors(FAnchors(0.50f, 0.03f, 0.50f, 0.03f));
+		TCS->SetAlignment(FVector2D(0.5f, 0.f));
+		TCS->SetAutoSize(true);
+	}
+	Txt_DayNumber = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_DayNumber"), TEXT("GUN 1"), 16, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_DayNumber))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UTextBlock* PipeSep1 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe1"), TEXT("   |   "), 19, Col_SoftSilver);
+	UTextBlock* PipeSep1 = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Pipe1"), TEXT("  |  "), 16, FLinearColor(0.75f, 0.80f, 0.86f, 1.f));
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(PipeSep1))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	Txt_PhaseTimer = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseTimer"), TEXT("12:00"), 19, Col_WarmCream);
+	Txt_PhaseTimer = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PhaseTimer"), TEXT("12:00"), 16, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
 	if (UHorizontalBoxSlot* S = UnifiedTopRow->AddChildToHorizontalBox(Txt_PhaseTimer))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-
-	// Keep quota pointers null/collapsed so only Day | Time is shown top-right
 	Txt_PhaseName = nullptr;
-	Txt_QuotaWood = nullptr;
-	Txt_QuotaStone = nullptr;
-	Txt_QuotaHay = nullptr;
-	Txt_QuotaFish = nullptr;
 
-	UOverlay* TopRowCenter = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("TopRowCenter"));
-	if (UOverlaySlot* CS = TopRowCenter->AddChildToOverlay(UnifiedTopRow))
+	// =========================================================================
+	// 2C. TOP-RIGHT: DAILY QUOTA PANEL (x:76%, y:3%, w:22%, h:14%)
+	// =========================================================================
+	UBorder* QuotaBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudQuotaBorder"));
+	QuotaBorder->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.95f));
+	QuotaBorder->SetPadding(FMargin(1.5f));
+	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBorder))
 	{
-		CS->SetHorizontalAlignment(HAlign_Center);
-		CS->SetVerticalAlignment(VAlign_Center);
+		QS->SetAnchors(FAnchors(0.76f, 0.03f, 0.98f, 0.17f));
+		QS->SetOffsets(FMargin(0.f));
 	}
-	UOverlay* UnifiedTopPill = WrapInRivetedPanel(TEXT("UnifiedTopPill"), TopRowCenter, FMargin(20.f, 8.f), Tex_IB_PanelFrame);
-	USizeBox* TopPillSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TopPillSize"));
-	TopPillSize->SetMinDesiredWidth(182.f);
-	TopPillSize->SetHeightOverride(50.f);
-	TopPillSize->AddChild(UnifiedTopPill);
-	FRocketYardUIBuilder::AddToVBox(TopRightStack, TopPillSize, 4.f, HAlign_Right);
+	UBorder* QuotaBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudQuotaBg"));
+	QuotaBg->SetBrushColor(FLinearColor(0.118f, 0.161f, 0.231f, 0.92f));
+	QuotaBg->SetPadding(FMargin(10.f, 8.f));
+	QuotaBorder->AddChild(QuotaBg);
 
-	Txt_SuspicionLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SuspicionLabel"), TEXT("SUPHE: %0"), 11, Col_FadedRed);
-	Txt_SuspicionLabel->SetJustification(ETextJustify::Right);
-	Txt_SuspicionLabel->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(TopRightStack, Txt_SuspicionLabel, 2.f);
-
-	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), Col_FadedRed, 0.f);
-	Bar_Suspicion->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(TopRightStack, Bar_Suspicion, 3.f);
-
-	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), Col_RocketTeal, 1.f);
-	Bar_Oxygen->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(TopRightStack, Bar_Oxygen, 2.f);
+	UVerticalBox* QuotaVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudQuotaVBox"));
+	QuotaBg->AddChild(QuotaVBox);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaHdr"), TEXT("GUNLUK KOTA"), 11, FLinearColor(0.945f, 0.961f, 0.976f, 1.f)), 3.f);
+	Txt_QuotaWood  = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaWood"),  TEXT("Odun: 0 / 50"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
+	Txt_QuotaStone = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaStone"), TEXT("Tas: 0 / 20"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
+	Txt_QuotaHay   = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaHay"),   TEXT("Saman: 0 / 30"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
+	Txt_QuotaFish  = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaFish"),  TEXT("Balik: 0 / 10"), 11, FLinearColor(0.85f, 0.90f, 0.95f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaWood, 1.f);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaStone, 1.f);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaHay, 1.f);
+	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_QuotaFish, 0.f);
 
 	// =========================================================================
 	// 3. CENTER: CROSSHAIR DOT + CONCEPT C RADIAL PROGRESS + CONCEPT C HAZARD STAMP
@@ -3008,6 +3000,17 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
 		{
 			// 1. Update Dual-Ring Material (Left = Health/Oxygen, Right = Stamina)
+			if (Bar_HudStamina)
+			{
+				Bar_HudStamina->SetPercent(Prisoner->GetStaminaPercent());
+			}
+			if (Txt_HudCash)
+			{
+				const int32 Pocket = Prisoner->GetStashComponent() ? Prisoner->GetStashComponent()->PersonalBlackMarketCoins : 0;
+				const AGS_IslandState* GS = CachedIslandState.Get();
+				const int32 Shared = GS ? GS->SharedVaultCoins : 0;
+				Txt_HudCash->SetText(FText::FromString(FString::Printf(TEXT("CEP: $%d   |   KASA: $%d"), Pocket, Shared)));
+			}
 			if (DualRingMID)
 			{
 				float LeftPct = Prisoner->GetHealthPercent();
