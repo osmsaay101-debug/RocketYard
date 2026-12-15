@@ -523,6 +523,19 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE).
 
 ### Acil düzeltmeler
+- [ ] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** `Tools/UE5/fix_f1_17_ship_collisions.py` ve bu betiğin değiştirdiği gemi dışı modeller (`SM_ConcreteYardPad`, `SM_PrisonFenceSection`, `SM_Farm_OrganicFence` ve diğerleri)
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F1-16 sırasında).
+    - Temiz main'de (`ea0c3af`) duman testi 10/14. "sprints faster than walking" ve "stamina drops while sprinting" sunucuda ve istemcide düşüyor. Oyuncu yürüme aşamasında ortalama 62 ve 16 cm/s ilerleyip duruyor (PR #55'ten önce 324 cm/s); koşu aşamasında hiç ilerlemiyor (0 cm/s).
+    - Doğma yeri yatakhane avlusu (11740, −16200, 733). PR #55 avlunun beton zemininin ve çitlerin çarpışmasını da kutularla değiştirmiş.
+    - Tarla çitinin (`Farm_Organic_Fence`) doğu kenarından artık dışarı çıkılabiliyor. `Tools/UE5/test_f1_16_walkthrough.py` testinde çit testi PR #55'ten önce geçiyordu, şimdi düşüyor.
+  - **Yapılacak:**
+    1. Oyuncunun takıldığı nesneyi bul. Aday: avlu zeminine verilen yeni kutu.
+    2. Gemi dışındaki modellerin yeni kutularını onların şekline göre düzelt ya da önceki çarpışmayı geri getir.
+  - **Bitti sayılır:**
+    - [ ] Duman testi 14/14.
+    - [ ] `test_f1_16_walkthrough.py` 15/15.
 
 ### Faz çıkış testi
 - [ ] Test betiği ya da konsolla F1-01 … F1-12 RPC'lerinin her birine sahte parametre yollandı; hepsi reddedildi. Sonuç PR'da.
