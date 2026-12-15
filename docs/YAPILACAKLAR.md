@@ -628,7 +628,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
   - **Bitti sayılır:**
     - [ ] Net emülasyonu açıkken (`NetEmulation.PktLag 300`) istemci HUD'ı saati ve kotayı gösteriyor.
 
-- [ ] **F2-07** Düşme hasarı ve yorgunluk geri bildirimi
+- [ ] **F2-07** Düşme hasarı ve yorgunluk geri bildirimi — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner` (düşme hasarı), HUD, ses
   - **Sorun:**
