@@ -28,3 +28,10 @@
 4. **Hafif Fizik:** Araçlar ve taşınan kutular için tam fizik simülasyonu yerine `AttachToComponent` (Snap) kullan.
 5. **Git Branch Kuralı:** `main` dalına doğrudan push atılmaz. Herkes kendi feature branch'inde (`feat/k1-...`, `feat/k2-...`, `feat/k3-...`) çalışır ve Pull Request (PR) ile birleştirir.
 6. **Veri Odaklı & Modüler Tasarım:** `12 dk` gündüz / `8 dk` gece döngüsü, çoklu kaynak kotaları, gece teknesi fiyatları, Kara Borsa ürünleri ve roket koltuk parametreleri C++/Blueprint içine sabit gömülmez; `DataTable` / `DataAsset` (`DT_*`) üzerinden okunur.
+
+## Yapay Zeka Ajanları: Yapılacaklar Listesi, Faz Kilidi ve Push Kuralı
+Tam metin `AGENTS.md` içinde; her işten önce o dosyayı ve `docs/YAPILACAKLAR.md` dosyasını oku. Özeti:
+7. **Tek kaynak:** Yapılacak her iş `docs/YAPILACAKLAR.md` içinde numaralı bir madde (`F1-03` gibi). Listede olmayan iş önce maddeye dönüştürülür.
+8. **Faz kilidi:** Sadece **aktif fazın** (tüm maddeleri `[x]` olmayan ilk faz) maddelerine başlanır. Sonraki fazın maddesi kullanıcı istese bile başlatılmaz. Tek istisna derlemeyi bozan veya oyunu çökerten hatadır; o da önce aktif faza `Fn-Hm` maddesi olarak eklenir.
+9. **İşaretleme:** Başlarken madde satırına `— 🚧 Kişi N · tarih · branch` eklenip yalnızca o satır main'e push'lanır (main'e doğrudan push yasağının tek istisnası). Bitince, "Bitti sayılır" kutucuklarının hepsi gerçekten doğrulandıktan sonra `[x]` yapılır ve `— ✅ tarih · Kişi N · commit · PR #n` yazılır. Doğrulanmayan şey işaretlenmez.
+10. **Her değişiklikten sonra push:** Her anlamlı adımdan sonra commit ve kendi feature branch'ine `git push`. Oturum push'lanmamış değişiklikle bitirilmez. Derlenmeyen ara durum `wip` türüyle push'lanır, merge edilmez.
