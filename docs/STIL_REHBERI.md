@@ -54,6 +54,7 @@ Doğal renkler mevcut dokulardan ölçüldü: baskın renk, k-means ile. "Öneri
 | toprak | `#553822` | ölçüldü (`T_Farm_SoilFurrow`) | tarla, toprak |
 | mısır | `#D8A82A` | ölçüldü (`T_Farm_CornGold`) | mısır, saman |
 | metal | `#7C8790` | önerilen | sac, makine |
+| koyu metal | `#34383C` | önerilen (F1-15) | alet gövdesi, siyah plastik |
 | pas | `#9A5B34` | önerilen | eski metal, varil |
 | mahkûm turuncu | `#E0662A` | önerilen | mahkûm üniforması (oyuncu her yerde seçilsin) |
 | gardiyan lacivert | `#2F4B71` | ölçüldü (`T_SK_Guard_V3`) | gardiyan, gardiyan gemisi |

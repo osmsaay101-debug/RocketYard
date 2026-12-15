@@ -27,7 +27,7 @@ TRACE_VISIBILITY = getattr(unreal.TraceTypeQuery, "ECC_VISIBILITY", None) or unr
 PIE_WAIT_S = 25.0
 MAX_SHOTS = int(os.environ.get("AUDIT_MAX_SHOTS", "12"))
 # Actors from the F1-15 list: always photographed in PIE, flagged or not.
-WATCH_CLASSES = ("QuotaDropoffActor", "BridgeDetectorGate", "SmeltingFurnace", "RocketLaunchFXController", "AI_GuardPatrol", "VoxelMineGrid")
+WATCH_CLASSES = ("CaveCarvableWall", "CaveEmbeddedFindActor", "QuotaDropoffActor", "BridgeDetectorGate", "SmeltingFurnace", "RocketLaunchFXController", "AI_GuardPatrol", "VoxelMineGrid")
 WATCH_WORDS = ("barrier", "bariyer", "weak", "detector", "smelt", "furnace", "quota")
 # Fixed cameras on the F1-15 spots (eye, target), shot in noon light so before/after match.
 SPOTS = [
@@ -250,10 +250,38 @@ def spots(world, actors):
         if comps:
             o = comps[0].get_world_location()
             shot_at(world, (o.x - 45, o.y - 45, o.z + 12), (o.x, o.y, o.z), "spot_taser")
+    walk_into_quota(world, actors)
     log("spot shots done")
 
 
-def shot_at(world, eye, target, name):
+def walk_into_quota(world, actors):
+    """Push the local prisoner into the quota bin from 4 sides (sweep stops at the bin) and shoot from his camera."""
+    pawn = G.get_player_pawn(world, 0)
+    bins = [a for a in actors if a.get_class().get_name().startswith("QuotaDropoffActor")]
+    if not pawn or not bins:
+        log("walk-in test skipped (pawn %s, bins %d)" % (bool(pawn), len(bins)))
+        return
+    o, e = bins[0].get_actor_bounds(False)
+    cam = pawn.get_component_by_class(unreal.CameraComponent)
+    z = pawn.get_actor_location().z
+    for name, dx, dy in (("px", -1, 0), ("nx", 1, 0), ("py", 0, -1), ("ny", 0, 1)):
+        start = unreal.Vector(o.x + dx * 320.0, o.y + dy * 320.0, max(z, o.z - e.z + 95.0))
+        pawn.set_actor_location(start, False, True)
+        pawn.set_actor_location(unreal.Vector(o.x, o.y, start.z), True, True)
+        stop = pawn.get_actor_location()
+        dist = math.hypot(stop.x - o.x, stop.y - o.y)
+        if cam:
+            eye = cam.get_world_location()
+            target = unreal.Vector(o.x, o.y, eye.z - 20.0)
+        else:
+            eye = unreal.Vector(stop.x, stop.y, stop.z + 65.0)
+            target = unreal.Vector(o.x, o.y, eye.z - 20.0)
+        shot_at(world, (eye.x, eye.y, eye.z), (target.x, target.y, target.z), "spot_quota_walkin_" + name, hide=[pawn])
+        REPORT.setdefault("walkin", []).append({"side": name, "stop_dist_cm": round(dist), "eye": [round(eye.x), round(eye.y), round(eye.z)]})
+        log("walk-in %s: stopped %.0f cm from bin centre" % (name, dist))
+
+
+def shot_at(world, eye, target, name, hide=None):
     caps = list(G.get_all_actors_with_tag(world, "AuditCapture"))
     if not caps:
         return
@@ -264,11 +292,13 @@ def shot_at(world, eye, target, name):
     rt = unreal.RenderingLibrary.create_render_target2d(world, 1280, 720, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
     cc = c.capture_component2d
     cc.set_editor_property("texture_target", rt)
-    cc.set_editor_property("fov_angle", 70.0)
+    cc.set_editor_property("fov_angle", 90.0 if hide else 70.0)
+    cc.set_editor_property("hidden_actors", list(hide or []))
     cc.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
     for _ in range(3):
         cc.capture_scene()
     unreal.RenderingLibrary.export_render_target(world, rt, OUT, name + ".png")
+    cc.set_editor_property("hidden_actors", [])
 
 
 def finish():
