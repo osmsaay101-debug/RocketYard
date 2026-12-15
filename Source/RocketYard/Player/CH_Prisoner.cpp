@@ -28,6 +28,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/SpotLightComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
@@ -64,6 +65,8 @@ namespace
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
 	// The imported skeleton carries a x100 bone scale, hence the tiny offset and the 0.01 scale.
 	const FName RightHandBone(TEXT("RightHand"));
+	// The chest bone the white inmate card sits on
+	const FName ChestCardBone(TEXT("Spine1"));
 	const FTransform HandGrip(FQuat(0.40571f, -0.35477f, -0.56961f, 0.62055f).GetNormalized(),
 		FVector(-0.041553f, -0.105708f, -0.080088f), FVector(0.01f));
 
@@ -202,6 +205,17 @@ ACH_Prisoner::ACH_Prisoner()
 		{
 			CharMesh->SetMaterial(0, PrisonerMatFinder.Object);
 		}
+
+		ChestCardText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("ChestCardText"));
+		ChestCardText->SetupAttachment(CharMesh, ChestCardBone);
+		ChestCardText->SetHorizontalAlignment(EHTA_Center);
+		ChestCardText->SetVerticalAlignment(EVRTA_TextCenter);
+		ChestCardText->SetWorldSize(2.6f);
+		ChestCardText->SetTextRenderColor(FColor::Black);
+		ChestCardText->SetText(FText::GetEmpty());
+		ChestCardText->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		ChestCardText->SetCastShadow(false);
+		ChestCardText->SetOwnerNoSee(true);
 	}
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"));
@@ -266,6 +280,7 @@ void ACH_Prisoner::BeginPlay()
 	ApplyDefaultInputMappingContext();
 	ApplyCameraPerspective();
 	RefreshEquippedToolVisuals();
+	RefreshChestCard();
 
 	// Load saved client MouseSensitivity, MasterVolume & OpenMic from GameUserSettings.ini
 	if (GConfig)
@@ -694,6 +709,51 @@ void ACH_Prisoner::PossessedBy(AController* NewController)
 {
 	Super::PossessedBy(NewController);
 	SetupProximityVoice();
+
+	if (AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr)
+	{
+		PrisonerNumber = GM->GetPrisonerNumber(GetPlayerState());
+		RefreshChestCard();
+	}
+}
+
+void ACH_Prisoner::OnRep_PrisonerNumber()
+{
+	RefreshChestCard();
+}
+
+void ACH_Prisoner::RefreshChestCard()
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (!ChestCardText || !CharMesh)
+	{
+		return;
+	}
+	ChestCardText->SetText(PrisonerNumber > 0 ? FText::FromString(FString::FromInt(PrisonerNumber)) : FText::GetEmpty());
+
+	// The card in the mesh's rest pose (measured on the texture), turned into an offset from the chest bone so
+	// the number rides along with every animation.
+	const USkeletalMesh* Asset = CharMesh->GetSkeletalMeshAsset();
+	if (!Asset)
+	{
+		return;
+	}
+	const FReferenceSkeleton& RefSkeleton = Asset->GetRefSkeleton();
+	int32 BoneIndex = RefSkeleton.FindBoneIndex(ChestCardBone);
+	if (BoneIndex == INDEX_NONE)
+	{
+		return;
+	}
+	FTransform BoneInMesh = FTransform::Identity;
+	for (; BoneIndex != INDEX_NONE; BoneIndex = RefSkeleton.GetParentIndex(BoneIndex))
+	{
+		BoneInMesh = BoneInMesh * RefSkeleton.GetRefBonePose()[BoneIndex];
+	}
+	const FVector CardNormal = FVector(0.317f, 0.872f, 0.372f).GetSafeNormal();
+	const FVector CardUp = FVector(-0.03f, -0.432f, 0.901f).GetSafeNormal();
+	const FTransform CardInMesh(FRotationMatrix::MakeFromXZ(CardNormal, CardUp).ToQuat(),
+		FVector(16.0f, 8.53f, 93.46f) + CardNormal * 0.25f);
+	ChestCardText->SetRelativeTransform(CardInMesh.GetRelativeTransform(BoneInMesh));
 }
 
 void ACH_Prisoner::OnRep_PlayerState()
@@ -919,6 +979,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, ToolLevels);
 	DOREPLIFETIME(ACH_Prisoner, AdminGameMode);
 	DOREPLIFETIME(ACH_Prisoner, AdminCheatFlags);
+	DOREPLIFETIME(ACH_Prisoner, PrisonerNumber);
 }
 
 int32 ACH_Prisoner::GetToolLevel(int32 ToolIndex) const
@@ -1914,6 +1975,10 @@ void ACH_Prisoner::ApplyCameraPerspective()
 	{
 		// In 3rd person show own body; in 1st person hide own head/body from own camera
 		CharMesh->SetOwnerNoSee(!bIsThirdPerson);
+	}
+	if (ChestCardText)
+	{
+		ChestCardText->SetOwnerNoSee(!bIsThirdPerson);
 	}
 }
 

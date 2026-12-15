@@ -13,6 +13,7 @@
 #include "Activities/WashedBarrel.h"
 #include "Engine/DataTable.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerState.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -195,6 +196,28 @@ void AGM_PrisonIsland::SendToSolitary(ACH_Prisoner* Prisoner)
 	{
 		SolitaryCell->LockUp(Prisoner);
 	}
+}
+
+int32 AGM_PrisonIsland::GetPrisonerNumber(const APlayerState* PlayerState)
+{
+	if (!PlayerState)
+	{
+		return 0;
+	}
+	if (const int32* Existing = PrisonerNumbers.Find(PlayerState->GetPlayerId()))
+	{
+		return *Existing;
+	}
+	TArray<int32> Taken;
+	PrisonerNumbers.GenerateValueArray(Taken);
+	int32 Number = 0;
+	do
+	{
+		Number = FMath::RandRange(1000, 9999);
+	}
+	while (Taken.Contains(Number));
+	PrisonerNumbers.Add(PlayerState->GetPlayerId(), Number);
+	return Number;
 }
 
 void AGM_PrisonIsland::PostLogin(APlayerController* NewPlayer)

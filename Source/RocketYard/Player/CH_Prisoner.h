@@ -11,6 +11,7 @@ class UCOMP_PrisonerStash;
 class USceneComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
+class UTextRenderComponent;
 class USpotLightComponent;
 class USoundAttenuation;
 class UVOIPTalker;
@@ -202,9 +203,26 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
 	bool IsVoiceTransmitting() const { return bOpenMicEnabled || bVoicePTTActive; }
 
+	/** 4-digit inmate number on the chest card (0 until the server has given one) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	int32 GetPrisonerNumber() const { return PrisonerNumber; }
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
+
+	/** The inmate number, printed on the white card on the chest */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UTextRenderComponent> ChestCardText;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PrisonerNumber, BlueprintReadOnly, Category = "RocketYard|Player")
+	int32 PrisonerNumber = 0;
+
+	UFUNCTION()
+	void OnRep_PrisonerNumber();
+
+	/** Puts the number on the card and pins the text to the chest bone */
+	void RefreshChestCard();
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<USpringArmComponent> ThirdPersonBoom;

@@ -13,6 +13,7 @@ import os
 import sys
 
 import bpy
+import numpy as np
 from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -38,7 +39,98 @@ def blend(p0, p1, t):
     return {n: (p0[n][0].slerp(p1[n][0], t), p0[n][1].lerp(p1[n][1], t)) for n in p0}
 
 
-def play(arm, name, keys, last, ease=smooth):
+def apply_pose(arm, pose):
+    for pb in arm.pose.bones:
+        q, loc = pose[pb.name]
+        pb.matrix_basis = Matrix.Translation(loc) @ q.to_matrix().to_4x4()
+    bpy.context.view_layer.update()
+
+
+def head(arm, name):
+    return arm.matrix_world @ bone(arm, name).head
+
+
+def planted(arm, p0, p1, arms=None, legs=None, t=0.5):
+    """The halfway pose between p0 and p1, but with the given wrists / ankles lifted to stay above the floor.
+    Blending local rotations swings limbs through the ground (the getup hands went 21 cm under it)."""
+    apply_pose(arm, blend(p0, p1, t))
+    targets = {}
+    for side, (floor, elbow, fingers, palm, finger_curl) in (arms or {}).items():
+        apply_pose(arm, p0); a = head(arm, side + "Hand")
+        apply_pose(arm, p1); b = head(arm, side + "Hand")
+        w = a.lerp(b, t); w.z = max(w.z, floor)
+        targets[("arm", side)] = (w, elbow, fingers, palm, finger_curl)
+    for side, (floor, knee, toes) in (legs or {}).items():
+        apply_pose(arm, p0); a = head(arm, side + "Foot")
+        apply_pose(arm, p1); b = head(arm, side + "Foot")
+        w = a.lerp(b, t); w.z = max(w.z, floor)
+        targets[("leg", side)] = (w, knee, toes)
+    apply_pose(arm, blend(p0, p1, t))
+    for (kind, side), v in targets.items():
+        if kind == "arm":
+            limb_arm(arm, side, v[0], v[1], v[2], v[3], v[4])
+        else:
+            limb_leg(arm, side, v[0], v[1], v[2])
+    return snapshot(arm)
+
+
+LIMBS = {
+    "Left arm": ("LeftArm", "LeftForeArm", "LeftHand", FWD), "Right arm": ("RightArm", "RightForeArm", "RightHand", FWD),
+    "Left leg": ("LeftUpLeg", "LeftLeg", "LeftFoot", -FWD), "Right leg": ("RightUpLeg", "RightLeg", "RightFoot", -FWD),
+}
+
+
+def keep_above_floor(arm, last, floor=0.0):
+    """Goes over every keyed frame and lifts whatever skin dips under the floor: the hips for the body,
+    two-bone IK for a hand or foot (planted hands and feet stay where they are when the hips rise)."""
+    scene = bpy.context.scene
+    mesh = next(o for o in scene.objects if o.type == "MESH")
+    names = {g.index: g.name[len(base.PRE):] for g in mesh.vertex_groups}
+    owner = []
+    for v in mesh.data.vertices:
+        n = names[max(v.groups, key=lambda g: g.weight).group]
+        part = next((k for k, (u, lo, en, _) in LIMBS.items()
+                     if n.startswith(lo) or n.startswith(en) or (k.endswith("leg") and n.startswith(en.replace("Foot", "Toe")))), "body")
+        owner.append(part)
+    owner = np.array(owner)
+
+    def lowest():
+        bpy.context.view_layer.update()
+        ev = mesh.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        m = ev.to_mesh()
+        co = np.empty(len(m.vertices) * 3, np.float32)
+        m.vertices.foreach_get("co", co)
+        ev.to_mesh_clear()
+        z = (co.reshape(-1, 3) @ np.array(mesh.matrix_world)[:3, :3].T)[:, 2] + mesh.matrix_world.translation.z
+        return {part: float(z[owner == part].min()) for part in ("body", *LIMBS)}
+
+    worst = 0.0
+    for f in range(last + 1):
+        scene.frame_set(f)
+        low = lowest()
+        worst = min(worst, *low.values())
+        if min(low.values()) >= floor - 0.005:
+            continue
+        ends = {}
+        for k, (u, lo, en, _) in LIMBS.items():
+            pu, pl, pe = bone(arm, u), bone(arm, lo), bone(arm, en)
+            ends[k] = (pe.head.copy(), pe.matrix.to_3x3().normalized(), pl.head - (pu.head + pe.head) * 0.5)
+        if low["body"] < floor:
+            move_hips(arm, (0, 0, floor - low["body"]))
+        for k, (u, lo, en, bend) in LIMBS.items():
+            target, rot, hint = ends[k]
+            target = target + Vector((0, 0, max(0.0, floor - low[k])))
+            solve_limb(arm, u, lo, en, target, hint, bend)
+            set_world_rot(arm, bone(arm, en), rot)
+        key_pose(arm, snapshot(arm), f)
+    after = 0.0
+    for f in range(last + 1):
+        scene.frame_set(f)
+        after = min(after, *lowest().values())
+    print(f"[GROUND] lowest skin under the floor: {worst * 100:.1f} cm before, {after * 100:.1f} cm after")
+
+
+def play(arm, name, keys, last, ease=smooth, ground=False):
     """Key every frame between the given (frame, pose) pairs."""
     reset(arm)
     poses = {}
@@ -47,6 +139,8 @@ def play(arm, name, keys, last, ease=smooth):
             poses[f] = blend(p0, p1, ease((f - f0) / (f1 - f0)))
     for f in range(last + 1):
         key_pose(arm, poses[f], f)
+    if ground:
+        keep_above_floor(arm, last)
     finish(arm, name, last)
 
 
@@ -95,7 +189,7 @@ def lying(arm, t=0.0, shake=0.0):
     """Flat on the back, head away from the attacker, limbs jerking with the current."""
     s = lambda k, a: math.sin(2.0 * math.pi * (t * k + a)) * shake
     reset(arm)
-    move_hips(arm, (0.0, 0.16, -0.575 + 0.035 * abs(s(3, 0.0))))
+    move_hips(arm, (0.0, 0.16, -0.50 + 0.035 * abs(s(3, 0.0))))  # -0.575 sank the back 7.5 cm into the floor
     lean(arm, "Hips", -88.0)
     lean(arm, "Spine", 4.0 - 7.0 * s(3, 0.1))
     lean(arm, "Spine2", 6.0 - 5.0 * s(3, 0.3))
@@ -140,7 +234,11 @@ def build_tased():
     idle = idle_pose(arm)
     hit, top, down = struck(arm), toppling(arm), lying(arm)
     bounce = lying(arm, 0.12, 0.8)
-    play(arm, "Anim_Prisoner_V3_Tased_Fall", [(0, idle), (3, hit), (11, top), (17, down), (20, bounce), (24, down)], 24)
+    # Halfway down the feet must stay on the floor (blending struck -> toppling pushed them 7 cm into it)
+    legs = {"Left": (0.095, (0.2, -1, 0.6), (0.1, -1, 0.5)), "Right": (0.095, (-0.2, -1, 0.6), (-0.1, -1, 0.5))}
+    sag = planted(arm, hit, top, legs=legs)
+    play(arm, "Anim_Prisoner_V3_Tased_Fall", [(0, idle), (3, hit), (7, sag), (11, top), (17, down), (20, bounce), (24, down)], 24,
+         ground=True)
 
     arm = load_armature()
     last = 30
@@ -149,6 +247,7 @@ def build_tased():
     reset(arm)
     for f in range(last + 1):
         key_pose(arm, poses[f % last], f)
+    keep_above_floor(arm, last)
     finish(arm, "Anim_Prisoner_V3_Tased_Loop", last)
 
     arm = load_armature()
@@ -165,6 +264,9 @@ def build_tased():
     limb_arm(arm, "Left", (0.36, 0.44, 0.11), (0.5, 0.8, 0.4), (0.5, 0.8, -0.2), (0, 0.2, -1), 6.0)
     limb_arm(arm, "Right", (-0.30, 0.44, 0.11), (-0.5, 0.8, 0.4), (-0.5, 0.8, -0.2), (0, 0.2, -1), 6.0)
     sit = snapshot(arm)
+    hands = {"Left": (0.12, (0.5, 0.8, 0.4), (0.5, 0.8, -0.2), (0, 0.2, -1), 6.0),
+             "Right": (0.12, (-0.5, 0.8, 0.4), (-0.5, 0.8, -0.2), (0, 0.2, -1), 6.0)}
+    push = planted(arm, down, sit, arms=hands)
     reset(arm)  # crouched over the feet, one hand on the knee
     move_hips(arm, (0.0, 0.10, -0.36))
     lean(arm, "Spine", 26.0)
@@ -174,7 +276,7 @@ def build_tased():
     limb_arm(arm, "Left", (0.20, -0.24, 0.46), (0.7, 0.3, 0.3), (-0.2, -0.8, -0.5), (-0.2, 0, -1), 14.0)
     limb_arm(arm, "Right", (-0.32, -0.12, 0.30), (-0.6, 0.6, 0.2), (-0.1, -0.5, -0.8), (0.2, 0.6, -0.6), 14.0)
     crouch = snapshot(arm)
-    play(arm, "Anim_Prisoner_V3_Tased_GetUp", [(0, down), (12, sit), (24, crouch), (36, idle)], 36)
+    play(arm, "Anim_Prisoner_V3_Tased_GetUp", [(0, down), (6, push), (12, sit), (24, crouch), (36, idle)], 36, ground=True)
 
 
 def build_hands_up():
