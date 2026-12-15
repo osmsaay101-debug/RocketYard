@@ -559,7 +559,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [x] Tüm pencereler eskisi gibi açılıyor (PIE kontrol listesi PR'da).
   - Not: Bölme dosya düzeyinde yapıldı: sınıf yine tek (`UWBP_MainHUDBase`), kod `UI/WBP_MainHUD_*.cpp` dosyalarına taşındı. En büyük dosya 648 satır. Window_Trade (`WBP_NightBoatTradeBase`) ve Window_Choice (`WBP_ChoicePromptBase`) zaten ayrı sınıflardı. Diğer maddelerdeki `WBP_MainHUDBase.cpp:<satır>` numaraları artık eski; kod aynı adla ilgili parça dosyasında. Test: `Tools/Tests/test_f2_01_hud_windows.py`.
 
-- [ ] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir — ✅ 2026-12-16 · Kişi 3 · 63342ee · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`Txt_PhaseName = nullptr` `:487`; `Txt_ActiveNightBoat`, `Bar_RocketProgress = nullptr` `:1043-1044`; kota paneli `:492-515`; `HandleDailyQuotasUpdated` `:3409`), `GS_IslandState`
   - **Sorun:**
@@ -572,8 +572,9 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     4. Roket: aşama ve sonraki aşama için gereken parça.
     5. Değerler GameState olaylarıyla (OnRep / delegate) güncellensin, her karede değil.
   - **Bitti sayılır:**
-    - [ ] Dört bilgi de sunucu ve istemci ekranında doğru görünüyor.
-    - [ ] Teslim yapınca kota çubuğu 1 sn içinde güncelleniyor (PIE ekran görüntüsü).
+    - [x] Dört bilgi de sunucu ve istemci ekranında doğru görünüyor.
+    - [x] Teslim yapınca kota çubuğu 1 sn içinde güncelleniyor (PIE ekran görüntüsü).
+  - Not: Test: `Tools/Tests/test_f2_02_hud_status.py` (2P PIE, 43/43). İstemcide kota teslimden 0,05 sn sonra güncellendi. Ekran görüntüleri `docs/img/f2_02/` (sunucu görünümü; editör yalnızca ana pencereyi kaydediyor). Gündüz tekne henüz seçilmediği için "GECE TEKNESI: gece belli olur" yazıyor; tekne gece başında seçiliyor.
 
 - [ ] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir
   - **Sahip:** Kişi 3 (+ Kişi 1 mesaj gönderen yerler) · **Boyut:** M
