@@ -51,6 +51,125 @@ void UAdminPanelClick::HandleClicked()
 	}
 }
 
+#if WITH_EDITOR
+bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
+{
+	UWidgetTree* WT = WidgetBlueprintObj ? FindObject<UWidgetTree>(WidgetBlueprintObj, TEXT("WidgetTree")) : nullptr;
+	if (!WT || WT->RootWidget)
+	{
+		return false;
+	}
+
+	UCanvasPanel* Canvas = WT->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("AdminRootCanvas"));
+	WT->RootWidget = Canvas;
+
+	auto Place = [&](UWidget* W, float X1, float Y1, float X2, float Y2, int32 Z = 10)
+	{
+		if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(W))
+		{
+			S->SetAnchors(FAnchors(X1, Y1, X2, Y2));
+			S->SetOffsets(FMargin(0.f));
+			S->SetZOrder(Z);
+		}
+	};
+
+	UBorder* Bg = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("AdminPanelBg"));
+	Bg->SetBrushColor(Col_PanelBg);
+	Place(Bg, 0.10f, 0.05f, 0.90f, 0.95f, 2);
+
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 20, Col_Header), 0.13f, 0.07f, 0.45f, 0.14f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"), 13, Col_Header), 0.13f, 0.15f, 0.35f, 0.20f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode0"), TEXT("NORMAL"), Col_BtnBg), 0.13f, 0.21f, 0.36f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode1"), TEXT("YARATICI"), Col_BtnBg), 0.38f, 0.21f, 0.61f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode2"), TEXT("IZLEYICI"), Col_BtnBg), 0.63f, 0.21f, 0.87f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_ModeHint"), TEXT("Normal oyun kurallari."), 11, Col_Hint), 0.13f, 0.29f, 0.87f, 0.34f, 10);
+
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionCheats"), TEXT("HILELER"), 13, Col_Header), 0.13f, 0.35f, 0.35f, 0.40f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("CAN GITMESIN"), Col_BtnBg), 0.13f, 0.41f, 0.49f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat1"), TEXT("STAMINA BITMESIN"), Col_BtnBg), 0.51f, 0.41f, 0.87f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROSOK ETKILEMESIN"), Col_BtnBg), 0.13f, 0.49f, 0.49f, 0.56f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN"), Col_BtnBg), 0.51f, 0.49f, 0.87f, 0.56f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN"), Col_BtnBg), 0.13f, 0.57f, 0.49f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ"), Col_BtnBg), 0.51f, 0.57f, 0.87f, 0.64f, 12);
+
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, 0.66f, 0.35f, 0.71f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("CANI DOLDUR"), Col_BtnBg), 0.13f, 0.72f, 0.36f, 0.80f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, 0.72f, 0.61f, 0.80f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, 0.72f, 0.87f, 0.80f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, 0.82f, 0.36f, 0.90f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, 0.82f, 0.61f, 0.90f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), 0.63f, 0.82f, 0.87f, 0.90f, 12);
+
+	WidgetBlueprintObj->MarkPackageDirty();
+	return true;
+}
+#endif
+
+void UWBP_AdminPanel::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SetIsFocusable(true);
+
+	// If designed in UMG Designer (ModeLabels empty), bind the BindWidgetOptional buttons here
+	if (ModeLabels.Num() == 0)
+	{
+		auto BindBtn = [this](UButton* Btn, TFunction<void()> OnClick) -> UTextBlock*
+		{
+			if (!Btn) return nullptr;
+			UAdminPanelClick* Handler = NewObject<UAdminPanelClick>(this);
+			Handler->Callback = MoveTemp(OnClick);
+			ClickHandlers.Add(Handler);
+			Btn->OnClicked.AddDynamic(Handler, &UAdminPanelClick::HandleClicked);
+			return Cast<UTextBlock>(Btn->GetChildAt(0));
+		};
+
+		UButton* ModeBtns[3] = { Btn_Mode0, Btn_Mode1, Btn_Mode2 };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			const EAdminGameMode Mode = ModeRows[i].Mode;
+			ModeLabels.Add(BindBtn(ModeBtns[i], [this, Mode]()
+			{
+				if (APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>())
+				{
+					PC->Server_AdminSetGameMode(Mode);
+				}
+			}));
+		}
+
+		UButton* CheatBtns[6] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5 };
+		for (int32 i = 0; i < 6; ++i)
+		{
+			const EAdminCheat Cheat = CheatRows[i].Cheat;
+			CheatLabels.Add(BindBtn(CheatBtns[i], [this, Cheat]()
+			{
+				APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>();
+				const ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+				if (Prisoner)
+				{
+					PC->Server_AdminSetCheat(Cheat, !Prisoner->IsAdminCheatToggled(Cheat));
+				}
+			}));
+		}
+
+		UButton* ActBtns[5] = { Btn_Action0, Btn_Action1, Btn_Action2, Btn_Action3, Btn_Action4 };
+		const EAdminAction Acts[5] = { EAdminAction::RefillVitals, EAdminAction::ResetSuspicion, EAdminAction::GiveCash, EAdminAction::NextPhase, EAdminAction::ToggleTimeFreeze };
+		for (int32 i = 0; i < 5; ++i)
+		{
+			const EAdminAction Act = Acts[i];
+			UTextBlock* Lbl = BindBtn(ActBtns[i], [this, Act]()
+			{
+				if (APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>())
+				{
+					PC->Server_AdminAction(Act);
+				}
+			});
+			if (i == 4 && !Txt_TimeFreeze) Txt_TimeFreeze = Lbl;
+		}
+		BindBtn(Btn_Close, [this]() { ClosePanel(); });
+		RefreshState();
+	}
+}
+
 TSharedRef<SWidget> UWBP_AdminPanel::RebuildWidget()
 {
 	SetIsFocusable(true);

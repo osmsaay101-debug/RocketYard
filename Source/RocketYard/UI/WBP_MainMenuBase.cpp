@@ -50,6 +50,80 @@ namespace
 	const FLinearColor LobbyCol_SoftSilver(0.750f, 0.800f, 0.860f, 1.00f);
 }
 
+#if WITH_EDITOR
+bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
+{
+	UWidgetTree* WT = WidgetBlueprintObj ? FindObject<UWidgetTree>(WidgetBlueprintObj, TEXT("WidgetTree")) : nullptr;
+	if (!WT || WT->RootWidget)
+	{
+		return false;
+	}
+
+	UCanvasPanel* Canvas = WT->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("LobbyCanvas"));
+	WT->RootWidget = Canvas;
+
+	auto Place = [&](UWidget* W, float X1, float Y1, float X2, float Y2, int32 Z = 10)
+	{
+		if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(W))
+		{
+			S->SetAnchors(FAnchors(X1, Y1, X2, Y2));
+			S->SetOffsets(FMargin(0.f));
+			S->SetZOrder(Z);
+		}
+	};
+
+	UBorder* Backdrop = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyBackdrop"));
+	Backdrop->SetBrushColor(FLinearColor(0.01f, 0.015f, 0.02f, 0.78f));
+	Place(Backdrop, 0.f, 0.f, 1.f, 1.f, 0);
+
+	UBorder* Card = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyCardBg"));
+	Card->SetBrushColor(LobbyCol_PanelBg);
+	Place(Card, 0.20f, 0.05f, 0.80f, 0.95f, 2);
+
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_Title"), TEXT("CO-OP LOBI  //  YARD RUN"), 20, LobbyCol_Text), 0.22f, 0.08f, 0.50f, 0.14f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESI"), 11, LobbyCol_Text), 0.52f, 0.08f, 0.78f, 0.13f, 10);
+
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), LobbyCol_BtnBg), 0.22f, 0.21f, 0.46f, 0.29f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAS DAVET ET"), LobbyCol_BtnBg), 0.22f, 0.31f, 0.46f, 0.39f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinLobby"), TEXT("*  ODAYA KATIL"), LobbyCol_BtnBg), 0.22f, 0.41f, 0.46f, 0.49f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LeaveLobby"), TEXT("LOBIDEN AYRIL"), LobbyCol_BtnBg), 0.22f, 0.51f, 0.46f, 0.59f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERI GOR"), LobbyCol_BtnBg), 0.22f, 0.61f, 0.46f, 0.69f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), LobbyCol_FadedRed), 0.22f, 0.81f, 0.46f, 0.89f, 12);
+
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), TEXT("ODADAKI MAHKUMLAR (0 / 8)"), 13, LobbyCol_Text), 0.49f, 0.20f, 0.78f, 0.25f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayerList"), TEXT("Oyuncular: -"), 12, LobbyCol_Text), 0.49f, 0.26f, 0.78f, 0.39f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_VoiceModeStatus"), TEXT("Mod: BAS-KONUS [V] (16m)"), 11, LobbyCol_RocketTeal), 0.49f, 0.43f, 0.68f, 0.51f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ToggleVoiceMode"), TEXT("DEGISTIR"), LobbyCol_BtnBg), 0.69f, 0.43f, 0.78f, 0.51f, 12);
+
+	UEditableTextBox* IpBox = WT->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), TEXT("Edit_DirectIP"));
+	IpBox->SetHintText(FText::FromString(TEXT("127.0.0.1")));
+	Place(IpBox, 0.49f, 0.55f, 0.68f, 0.62f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinByIP"), TEXT("IP BAGLAN"), LobbyCol_BtnBg), 0.69f, 0.55f, 0.78f, 0.62f, 12);
+
+	Place(FRocketYardUIBuilder::MakeCheckBox(WT, TEXT("Chk_LANMode"), false), 0.49f, 0.64f, 0.52f, 0.69f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LANLabel"), TEXT("LAN Modu (Yerel Test)"), 11, LobbyCol_SoftSilver), 0.52f, 0.64f, 0.78f, 0.69f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LobbyStatus"), TEXT("Hazir."), 11, LobbyCol_Text), 0.49f, 0.73f, 0.78f, 0.89f, 10);
+
+	UBorder* PrevBorder = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_CharacterPreview"));
+	PrevBorder->SetBrushColor(FLinearColor(0.05f, 0.07f, 0.10f, 0.95f));
+	PrevBorder->SetVisibility(ESlateVisibility::Collapsed);
+	Place(PrevBorder, 0.30f, 0.10f, 0.70f, 0.90f, 50);
+
+	UVerticalBox* PrevVBox = WT->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PreviewVBox"));
+	PrevBorder->AddChild(PrevVBox);
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PreviewAnimName"), TEXT("MAHKUM ONIZLEME [IDLE]"), 15, LobbyCol_Text), 6.f);
+	UImage* PrevImg = WT->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_CharacterPreview"));
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevImg, 8.f, HAlign_Center);
+	UHorizontalBox* PrevRow = WT->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PreviewBtnRow"));
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevRow, 4.f, HAlign_Center);
+	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CyclePreviewAnim"), TEXT("ANIMASYON DEGISTIR"), LobbyCol_BtnBg));
+	PrevRow->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_ClosePreview"), TEXT("KAPAT"), LobbyCol_FadedRed));
+
+	WidgetBlueprintObj->MarkPackageDirty();
+	return true;
+}
+#endif
+
 TSharedRef<SWidget> UWBP_MainMenuBase::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)

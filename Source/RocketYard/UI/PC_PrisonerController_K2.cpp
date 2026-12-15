@@ -77,7 +77,8 @@ void APC_PrisonerController_K2::ToggleAdminPanel()
 
 	if (!AdminPanel)
 	{
-		AdminPanel = CreateWidget<UWBP_AdminPanel>(this, UWBP_AdminPanel::StaticClass());
+		UClass* AdminCls = LoadClass<UWBP_AdminPanel>(nullptr, TEXT("/Game/UI/WBP_AdminPanel.WBP_AdminPanel_C"));
+		AdminPanel = CreateWidget<UWBP_AdminPanel>(this, AdminCls ? AdminCls : UWBP_AdminPanel::StaticClass());
 	}
 	if (AdminPanel)
 	{
