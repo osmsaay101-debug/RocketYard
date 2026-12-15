@@ -523,7 +523,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE).
 
 ### Acil düzeltmeler
-- [ ] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14 — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f1-h1-takilma
+- [x] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14 — ✅ 2026-12-16 · Kişi 3 · 11d1a7b · PR #57
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `Tools/UE5/fix_f1_17_ship_collisions.py` ve bu betiğin değiştirdiği gemi dışı modeller (`SM_ConcreteYardPad`, `SM_PrisonFenceSection`, `SM_Farm_OrganicFence` ve diğerleri)
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F1-16 sırasında).
@@ -534,8 +534,9 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. Oyuncunun takıldığı nesneyi bul. Aday: avlu zeminine verilen yeni kutu.
     2. Gemi dışındaki modellerin yeni kutularını onların şekline göre düzelt ya da önceki çarpışmayı geri getir.
   - **Bitti sayılır:**
-    - [ ] Duman testi 14/14.
-    - [ ] `test_f1_16_walkthrough.py` 15/15.
+    - [x] Duman testi 14/14 (önce 10/14).
+    - [x] `test_f1_16_walkthrough.py` 15/15 (önce 14/15).
+  - Neden: PR #55 avlu zeminine (`SM_ConcreteYardPad`, 32 × 34 × 4 m) ve tarla çitine (`SM_Farm_OrganicFence`, 48 × 52 m) modelin bütün sınırlarını kaplayan tek bir kutu vermişti. Oyuncular avlunun üstündeki görünmez platformda doğuyordu. İki modelin çarpışması PR #55 öncesine döndü; `fix_f1_17_ship_collisions.py` artık onlara dokunmuyor.
 
 ### Faz çıkış testi
 - [ ] Test betiği ya da konsolla F1-01 … F1-12 RPC'lerinin her birine sahte parametre yollandı; hepsi reddedildi. Sonuç PR'da.

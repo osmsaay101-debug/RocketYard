@@ -231,9 +231,11 @@ simple_props = [
     "/Game/Art/Rocket/Interior/SM_Cabin_ControlConsole",
     "/Game/Art/MapOverhaul/Farm/SM_Farm_WaterTank",
     "/Game/Art/WorkZones/SM_Farm_WoodFence",
-    "/Game/Art/MapOverhaul/Farm/SM_Farm_OrganicFence",
     "/Game/Art/DormIsland/SM_PrisonFenceSection",
-    "/Game/Art/DormIsland/SM_ConcreteYardPad",
+    # F1-H1: not here any more, they keep their own (complex) collision:
+    #   SM_Farm_OrganicFence - a 48 x 52 m ring fence; one bounding box filled the whole farm.
+    #   SM_ConcreteYardPad   - walkable ground; one bounding box put a 4 m high invisible floor over the dorm yard,
+    #                          players spawned on top of it and got stuck (smoke test 10/14).
 ]
 for p in simple_props:
     m = unreal.EditorAssetLibrary.load_asset(p)
