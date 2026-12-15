@@ -541,12 +541,14 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
 
 ## F2 — Oyuncuya görünürlük ve arayüz
 
+> **Sahip dağılımı (2026-12-16, Kişi 3'ün isteğiyle):** büyük maddeler Kişi 3'te (F2-01 L; F2-02, F2-03, F2-04, F2-12 M). Kalan S maddeler Kişi 1 (F2-08…F2-11) ve Kişi 2 (F2-05, F2-06, F2-07, F2-13) arasında 4'er madde. Önceden F2-01…F2-04 Kişi 2'deydi, F2-13 Kişi 3'teydi.
+
 Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, neden satış olmadı. Gardiyan adil davransın. Bu faz dikey dilimin ilk yarısıdır.
 
 ### Kişi 2 — HUD ve pencereler
 
 - [ ] **F2-01** HUD sınıfını alt widget'lara böl
-  - **Sahip:** Kişi 2 · **Boyut:** L
+  - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Source/RocketYard/UI/WBP_MainHUDBase.cpp` (3.801 satır)
   - **Sorun:** Envanter, duraklatma, ayarlar, yükseltme tezgahı, mesajlar ve mini oyunlar hepsi tek sınıfta. Her yeni özellik bu dosyayı büyütüyor; iki kişi aynı anda çalışamıyor.
   - **Yapılacak:**
@@ -557,7 +559,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Tüm pencereler eskisi gibi açılıyor (PIE kontrol listesi PR'da).
 
 - [ ] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir
-  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`Txt_PhaseName = nullptr` `:487`; `Txt_ActiveNightBoat`, `Bar_RocketProgress = nullptr` `:1043-1044`; kota paneli `:492-515`; `HandleDailyQuotasUpdated` `:3409`), `GS_IslandState`
   - **Sorun:**
     - Faz adı, gece gemisi ve roket ilerlemesi kodda bilerek kapatılmış (`nullptr`).
@@ -573,7 +575,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Teslim yapınca kota çubuğu 1 sn içinde güncelleniyor (PIE ekran görüntüsü).
 
 - [ ] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir
-  - **Sahip:** Kişi 2 (+ Kişi 1 mesaj gönderen yerler) · **Boyut:** M
+  - **Sahip:** Kişi 3 (+ Kişi 1 mesaj gönderen yerler) · **Boyut:** M
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`ShowStatusToast` `:3282`, kritik kelime listesi `:3338-3349`), `Client_*Message` RPC'leri
   - **Sorun:**
     - `ShowStatusToast` normal mesajları hiç göstermiyor. Görünenler: kazı halkası ("Asansor alti kaziliyor", "Cevher kaziliyor") ve kritik kelime içerenler (GIRILMEZ, GOCUK, SOK, GARDIYAN, BALIK KACTI, LAZIM, CEVIR, KAPAGINI AC, SERT, SINIR).
@@ -588,7 +590,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Satış, eşya alma, X-ray, ceza ve teslim mesajlarının beşi de doğru renkte görünüyor.
 
 - [ ] **F2-04** Pencere yöneticisi: tek pencere, ESC, süre aşımı, vurulunca kapanma
-  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `UI/PC_PrisonerController_K2.cpp:389` (`OpenChoicePrompt`, GameAndUI), `UI/WBP_ChoicePromptBase.cpp:150,182`, diğer `WBP_*Base` pencereleri, `CH_Prisoner.cpp:1343` (`StartKnockdown`)
   - **Sorun:**
     - Açık pencere kontrolü yok. Seçim penceresi GameAndUI modunda açıldığı için E dünyaya da gidiyor ve ikinci bir pencere açılabiliyor.
@@ -706,7 +708,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Hareketli ışık sayısı artmadı.
 
 - [ ] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir
-  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `Map_Island_Main.umap`
   - **Sorun:** Haritada 16 TextRender (düz yazı) aktörü var; prototip gibi duruyor.
   - **Yapılacak:**
