@@ -1,4 +1,5 @@
 #include "UI/WBP_MainMenuBase.h"
+#include "UI/CharacterPreviewStage.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
@@ -20,6 +21,7 @@
 #include "Core/SteamLobbySubsystem.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
@@ -161,6 +163,9 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	Btn_LeaveLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LeaveLobby"), TEXT("!  LOBIDEN AYRIL"), LobbyCol_SteelRim);
 	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LeaveLobby, 6.f);
 
+	Btn_PreviewCharacter = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PreviewCharacter"), TEXT("@  KARAKTERI GOR"), LobbyCol_MustardGold);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_PreviewCharacter, 6.f);
+
 	USpacer* RailSpacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("LobbyRailSpacer"));
 	if (UVerticalBoxSlot* SS = LeftCol->AddChildToVerticalBox(RailSpacer))
 	{
@@ -256,6 +261,43 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 
 	Txt_LobbyStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LobbyStatus"), TEXT("Hazir. Steam uzerinden Oda Kur veya Arkadas Davet Et."), 12, LobbyCol_WarmCream);
 	StatusBox->AddChild(Txt_LobbyStatus);
+
+	// --- CHARACTER PREVIEW OVERLAY (Hidden by default) ---
+	Border_CharacterPreview = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_CharacterPreview"));
+	Border_CharacterPreview->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.04f, 0.94f));
+	Border_CharacterPreview->SetVisibility(ESlateVisibility::Collapsed);
+	if (UCanvasPanelSlot* PS = Canvas->AddChildToCanvas(Border_CharacterPreview))
+	{
+		PS->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		PS->SetAlignment(FVector2D(0.5f, 0.5f));
+		PS->SetSize(FVector2D(460.f, 560.f));
+	}
+
+	UVerticalBox* PrevVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PreviewVBox"));
+	Border_CharacterPreview->AddChild(PrevVBox);
+
+	Txt_PreviewAnimName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PreviewAnimName"), TEXT("MAHKUM ONIZLEME [IDLE]"), 15, LobbyCol_MustardGold);
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, Txt_PreviewAnimName, 6.f, HAlign_Center);
+
+	USizeBox* ImgSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("PreviewImgSize"));
+	ImgSize->SetWidthOverride(410.f);
+	ImgSize->SetHeightOverride(450.f);
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, ImgSize, 8.f, HAlign_Center);
+
+	Img_CharacterPreview = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_CharacterPreview"));
+	ImgSize->AddChild(Img_CharacterPreview);
+
+	UHorizontalBox* PrevBtnRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("PreviewBtnRow"));
+	FRocketYardUIBuilder::AddToVBox(PrevVBox, PrevBtnRow, 4.f, HAlign_Center);
+
+	Btn_CyclePreviewAnim = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_CyclePreviewAnim"), TEXT("ANIMASYON DEGISTIR"), LobbyCol_RocketTeal);
+	if (UHorizontalBoxSlot* S = PrevBtnRow->AddChildToHorizontalBox(Btn_CyclePreviewAnim))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+	}
+
+	Btn_ClosePreview = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ClosePreview"), TEXT("KAPAT"), LobbyCol_FadedRed);
+	PrevBtnRow->AddChildToHorizontalBox(Btn_ClosePreview);
 }
 
 void UWBP_MainMenuBase::NativeConstruct()
@@ -270,6 +312,9 @@ void UWBP_MainMenuBase::NativeConstruct()
 	if (Btn_LeaveLobby)      Btn_LeaveLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleLeaveClicked);
 	if (Btn_ToggleVoiceMode) Btn_ToggleVoiceMode->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleToggleVoiceModeClicked);
 	if (Btn_CloseLobby)      Btn_CloseLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleCloseLobbyClicked);
+	if (Btn_PreviewCharacter) Btn_PreviewCharacter->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandlePreviewCharacterClicked);
+	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
+	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
 
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
@@ -301,6 +346,15 @@ void UWBP_MainMenuBase::NativeDestruct()
 	if (Btn_LeaveLobby)      Btn_LeaveLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLeaveClicked);
 	if (Btn_ToggleVoiceMode) Btn_ToggleVoiceMode->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleToggleVoiceModeClicked);
 	if (Btn_CloseLobby)      Btn_CloseLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCloseLobbyClicked);
+	if (Btn_PreviewCharacter) Btn_PreviewCharacter->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandlePreviewCharacterClicked);
+	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
+	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
+
+	if (PreviewStage)
+	{
+		PreviewStage->Destroy();
+		PreviewStage = nullptr;
+	}
 
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
@@ -530,6 +584,54 @@ void UWBP_MainMenuBase::HandleCloseLobbyClicked()
 		PC->SetShowMouseCursor(false);
 	}
 	RemoveFromParent();
+}
+
+void UWBP_MainMenuBase::HandlePreviewCharacterClicked()
+{
+	if (!PreviewStage && GetWorld())
+	{
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		PreviewStage = GetWorld()->SpawnActor<ACharacterPreviewStage>(FVector(0.f, 0.f, -5000.f), FRotator::ZeroRotator, Params);
+	}
+
+	if (PreviewStage)
+	{
+		PreviewStage->SetStageActive(true);
+		if (Img_CharacterPreview && PreviewStage->GetRenderTarget())
+		{
+			FSlateBrush Brush;
+			Brush.SetResourceObject(PreviewStage->GetRenderTarget());
+			Brush.ImageSize = FVector2D(410.f, 450.f);
+			Img_CharacterPreview->SetBrush(Brush);
+		}
+	}
+
+	if (Border_CharacterPreview)
+	{
+		Border_CharacterPreview->SetVisibility(ESlateVisibility::Visible);
+	}
+}
+
+void UWBP_MainMenuBase::HandleCyclePreviewAnimClicked()
+{
+	if (PreviewStage && Txt_PreviewAnimName)
+	{
+		const FString Label = PreviewStage->CycleAnimation();
+		Txt_PreviewAnimName->SetText(FText::FromString(FString::Printf(TEXT("MAHKUM ONIZLEME [%s]"), *Label)));
+	}
+}
+
+void UWBP_MainMenuBase::HandleClosePreviewClicked()
+{
+	if (PreviewStage)
+	{
+		PreviewStage->SetStageActive(false);
+	}
+	if (Border_CharacterPreview)
+	{
+		Border_CharacterPreview->SetVisibility(ESlateVisibility::Collapsed);
+	}
 }
 
 void UWBP_MainMenuBase::HandleLobbyCreateComplete(bool bSuccess)
