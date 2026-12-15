@@ -6,6 +6,7 @@
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Environment/IslandAmbienceDirector.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
 #include "Escape/RocketSiteBase.h"
@@ -38,6 +39,8 @@ void APC_PrisonerController_K2::BeginPlay()
 			ActiveHUD->AddToViewport(0);
 		}
 	}
+
+	AIslandAmbienceDirector::EnsureForLocalPlayer(this);
 }
 
 void APC_PrisonerController_K2::SetupInputComponent()
