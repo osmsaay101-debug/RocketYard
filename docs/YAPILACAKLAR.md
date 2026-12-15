@@ -547,7 +547,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Kişi 2 — HUD ve pencereler
 
-- [ ] **F2-01** HUD sınıfını alt widget'lara böl
+- [ ] **F2-01** HUD sınıfını alt widget'lara böl — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f2-01-hud-bolme
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Source/RocketYard/UI/WBP_MainHUDBase.cpp` (3.801 satır)
   - **Sorun:** Envanter, duraklatma, ayarlar, yükseltme tezgahı, mesajlar ve mini oyunlar hepsi tek sınıfta. Her yeni özellik bu dosyayı büyütüyor; iki kişi aynı anda çalışamıyor.
