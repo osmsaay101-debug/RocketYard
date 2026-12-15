@@ -590,7 +590,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
   - **Bitti sayılır:**
     - [x] Kodda mesajı içeriğine göre süzen kelime araması kalmadı.
     - [x] Satış, eşya alma, X-ray, ceza ve teslim mesajlarının beşi de doğru renkte görünüyor.
-  - Not: Not: ENotifySeverity + 3 satirlik renkli yigin (xN tekrar); kazi halkasi Client_ShowWorkProgress ile, zar reddi bRoundPlayed ile; mesaj metnine bakan kod kalmadi. 2P PIE test_f2_03_notifications 40/40 (iki kez): esya alma, kota teslimi, X-ray alarmi, tekne satisi, hucre cezasi sunucu ve istemcide dogru renkte. Kanit: docs/img/f2_03, docs/test/f2_03.
+  - Not: ENotifySeverity + 3 satirlik renkli yigin (xN tekrar); kazi halkasi Client_ShowWorkProgress ile, zar reddi bRoundPlayed ile; mesaj metnine bakan kod kalmadi. 2P PIE test_f2_03_notifications 40/40 (iki kez): esya alma, kota teslimi, X-ray alarmi, tekne satisi, hucre cezasi sunucu ve istemcide dogru renkte. Kanit: docs/img/f2_03, docs/test/f2_03.
 
 - [ ] **F2-04** Pencere yöneticisi: tek pencere, ESC, süre aşımı, vurulunca kapanma
   - **Sahip:** Kişi 3 · **Boyut:** M
