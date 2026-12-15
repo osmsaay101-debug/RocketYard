@@ -82,6 +82,7 @@ def main():
     tex_metal = import_texture("T_Prisoner_Metallic.jpeg", "T_Prisoner_Metallic", is_normal=False, is_srgb=False)
 
     mat, mat_full_path = get_or_create_material(MAT_PKG_PATH, MAT_NAME)
+    mat.set_editor_property("used_with_skeletal_mesh", True)
 
     mel = unreal.MaterialEditingLibrary
 
