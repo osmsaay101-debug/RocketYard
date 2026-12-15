@@ -222,8 +222,8 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 <!-- Fn-Hm biçiminde eklenir -->
 
 ### Faz çıkış testi
-- [ ] F0-08 duman testi temiz main'de çalıştı; sonuç bir PR'a eklendi.
-- [ ] Stil rehberi ve dikey dilim belgesi main'de; 3 kişi okudu.
+- [x] F0-08 duman testi temiz main'de çalıştı; sonuç bir PR'a eklendi. ✅ 2026-12-15 · Kişi 3 · 1c721d6 · 14/14 PASS, sonuç PR #49 yorumunda
+- [x] Stil rehberi ve dikey dilim belgesi main'de; 3 kişi okudu. ✅ 2026-12-15 · onaylar PR #48 ve #49 yorumlarında
 
 ---
 
