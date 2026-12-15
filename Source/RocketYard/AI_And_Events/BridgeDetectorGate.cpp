@@ -142,25 +142,6 @@ void ABridgeDetectorGate::ResetDailyChecks()
 	}
 }
 
-void ABridgeDetectorGate::NotifyScanResult(ACH_Prisoner* Prisoner, bool bHitGreenSpot)
-{
-	if (!HasAuthority())
-	{
-		return;
-	}
-
-	if (Prisoner)
-	{
-		if (APlayerState* PS = Prisoner->GetPlayerState())
-		{
-			const float Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-			PlayerCooldownEndTime.FindOrAdd(PS) = Now + 12.f;
-		}
-	}
-
-	Multicast_PlayGateFeedback(!bHitGreenSpot);
-}
-
 void ABridgeDetectorGate::Multicast_PlayGateFeedback_Implementation(bool bAlarmTriggered)
 {
 	bBeaconAlarmActive = bAlarmTriggered;

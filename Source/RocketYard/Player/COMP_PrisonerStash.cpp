@@ -52,9 +52,10 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
-	DOREPLIFETIME(UCOMP_PrisonerStash, LegalBasket);
-	DOREPLIFETIME(UCOMP_PrisonerStash, SecretStash);
-	DOREPLIFETIME(UCOMP_PrisonerStash, PersonalBlackMarketCoins);
+	// F1-12: Stash arrays and personal cash replicate strictly to owning client (COND_OwnerOnly)
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, LegalBasket, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, SecretStash, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, PersonalBlackMarketCoins, COND_OwnerOnly);
 	DOREPLIFETIME(UCOMP_PrisonerStash, SuspicionLevel);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasXRayProofBag);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasOxygenTank);

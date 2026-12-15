@@ -332,8 +332,9 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. RPC'yi ve ona bağlı durumu (12 sn muafiyet) sil.
     2. Kullanılmayan mini oyun widget'ını ve kodunu kaldır. Karar K2 (2026-12-15): mini oyun geri gelmeyecek; anında alarm ve dört kaçırma yolu kalıyor.
   - **Bitti sayılır:**
-    - [ ] RPC kodda yok.
+    - [x] RPC kodda yok. (`git grep -n Server_ReportDetectorResult` Source/ altında boş; `WBP_DetectorMiniGameBase.*` ve `BridgeDetectorGate::NotifyScanResult` silindi.)
     - [ ] Kaçak eşyayla kapıdan geçen oyuncu her zaman alarm tetikliyor (PIE).
+  - ⚠️ Kısmen: Kod tamamlandı, editör DLL derlendi ve 2P duman testi 14/14 PASS; PIE'de kaçak eşyayla geçiş testi kaldı.
 
 - [ ] **F1-07** Faz atlama ve debug komutlarını yalnızca host'a ve geliştirme build'ine aç — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
@@ -345,6 +346,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
   - **Bitti sayılır:**
     - [ ] İstemciden faz atlama çağrısı hiçbir şey yapmıyor (PIE'de istemci olarak denendi).
     - [ ] Host'ta çalışıyor.
+  - ⚠️ Kısmen: `Server_DebugAdvancePhase` ve `K2_*` debug komutları `IsHostAdmin()` + `#if !UE_BUILD_SHIPPING` ile korundu, derlendi ve 2P duman testi 14/14 PASS; PIE'de istemci/host elle testi kaldı.
 
 - [ ] **F1-08** Taşıma RPC'sine aktör türü ve mesafe kontrolü ekle — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
@@ -357,6 +359,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
   - **Bitti sayılır:**
     - [ ] Uydurma aktörle ya da uzaktan çağrı reddediliyor.
     - [ ] Normal taşıma çalışıyor.
+  - ⚠️ Kısmen: `Server_AttachCarriedActor` sınıf beyaz listesi, ≤250 cm mesafe ve zaten taşınmama kontrolü eklendi, derlendi ve 2P duman testi 14/14 PASS; PIE'de taşıma testi kaldı.
 
 - [ ] **F1-09** Ortak kasa harcamasına sunucu karar versin — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-06-09-12-sunucu-guvenlik
   - **Sahip:** Kişi 1 · **Boyut:** S
@@ -368,6 +371,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
   - **Bitti sayılır:**
     - [ ] Kişisel bir ürün ortak kasadan alınamıyor.
     - [ ] Roket parçası ortak kasadan alınabiliyor.
+  - ⚠️ Kısmen: `PurchaseFromBlackMarket` ortak kasa kararını sunucu tarafındaki `bRequiresSharedVault` / `RocketPart` kontrolüne bağladı, derlendi ve 2P duman testi 14/14 PASS; PIE'de satın alma testi kaldı.
 
 - [ ] **F1-10** Stamina'yı sunucuya taşı (`UStaminaComponent`)
   - **Sahip:** Kişi 1 · **Boyut:** M
@@ -415,6 +419,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     2. Gardiyan araması gibi başkasının zulasını gösteren bir UI varsa, onun için sunucu ayrı bir özet yollasın.
   - **Bitti sayılır:**
     - [ ] 2 oyunculu PIE'de istemci, sunucu oyuncusunun zulasını boş görüyor; kendi zulası doğru.
+  - ⚠️ Kısmen: `LegalBasket`, `SecretStash` ve `PersonalBlackMarketCoins` `COND_OwnerOnly` yapıldı, derlendi ve 2P duman testi 14/14 PASS; 2P PIE zula kontrolü kaldı.
 
 ### Kişi 2 — oyun ve arayüz tarafı
 
