@@ -509,7 +509,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [x] 7 gemi (+ iç mekân, oyun masaları, eski gardiyan gemisi), 2 rampa, 3 iskele ve 19 basit prop `CTF_USE_DEFAULT` + basit `KBoxElem` kutularına çevrildi (toplam 34 mesh; denetimde 15/15 gemi/rampa/iskelede 0 complex-as-simple, `Tools/UE5/fix_f1_17_ship_collisions.py`).
     - [x] PIE'de oyuncu striptiz yatı rampası+güvertesinde (`715.5 cm`, `Z: 306.0→306.2`) ve kumarhane gemisi güvertesinde (`503.9 cm`, `Z: 298.0→281.8`) takılmadan yürüdü.
 
-- [ ] **F1-18** Haritadaki ağaçların ve palmiyelerin gövdesine çarpışma ver
+- [ ] **F1-18** Haritadaki ağaçların ve palmiyelerin gövdesine çarpışma ver — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f1-18-agac-govde
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `SM_Dorm_PalmTree`, `SM_Dorm_CoastalTree`, `Map_Island_Main.umap` (`Dorm_Nature_Palm_*`, `Dorm_Nature_Tree_*`, `ForestDense_Tree_*`)
   - **Sorun:** F1-16'daki taramada bulundu (2026-12-15).
