@@ -7,6 +7,7 @@
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Core/InteractableInterface.h"
 #include "EngineUtils.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Misc/ConfigCacheIni.h"
 #include "AudioDevice.h"
@@ -41,6 +42,45 @@
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
+
+namespace
+{
+	struct FHeldToolSetup
+	{
+		FVector Grip;        // Point on the handle that sits in the fist, in tool space
+		float BodyScale;     // Tool scale in the body's hand
+		float ViewScale;     // Tool scale in the owner's first-person view
+		FVector ViewGrip;    // Where the fist sits in camera space
+		FVector ViewElbow;   // The first-person forearm leaves the fist toward this point (camera space)
+	};
+
+	const FHeldToolSetup HeldToolSetups[4] = {
+		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // PickAxe
+		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // Hoe
+		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // FishingRod
+		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(40.f, 19.f, -15.f), FVector(40.f, 40.f, 6.f) },  // Flashlight
+	};
+
+	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
+	// The imported skeleton carries a x100 bone scale, hence the tiny offset and the 0.01 scale.
+	const FName RightHandBone(TEXT("RightHand"));
+	const FTransform HandGrip(FQuat(0.40571f, -0.35477f, -0.56961f, 0.62055f).GetNormalized(),
+		FVector(-0.041553f, -0.105708f, -0.080088f), FVector(0.01f));
+
+	constexpr float FlashlightLumens = 3000.f;
+	constexpr float FlashlightRadius = 1800.f;
+
+	// The knocked-down body, see TasedAnims
+	enum EKnockdownPose : uint8 { PoseStanding, PoseFalling, PoseLying, PoseGettingUp };
+	constexpr float FallSeconds = 0.8f;
+	constexpr float GetUpSeconds = 1.2f;
+
+	FVector ViewToolLocation(int32 ToolIdx, const FRotator& ToolRot)
+	{
+		const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
+		return Setup.ViewGrip - ToolRot.RotateVector(Setup.Grip * Setup.ViewScale);
+	}
+}
 
 ACH_Prisoner::ACH_Prisoner()
 {
@@ -93,6 +133,17 @@ ACH_Prisoner::ACH_Prisoner()
 	ToolReelMesh->SetCastShadow(false);
 	ToolReelMesh->SetVisibility(false);
 
+	FirstPersonArmMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FirstPersonArmMesh"));
+	FirstPersonArmMesh->SetupAttachment(FirstPersonCamera);
+	FirstPersonArmMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	FirstPersonArmMesh->SetCastShadow(false);
+	FirstPersonArmMesh->SetOnlyOwnerSee(true);
+	FirstPersonArmMesh->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FPArmFinder(TEXT("/Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm.SM_Prisoner_V3_FPArm"));
+	if (FPArmFinder.Succeeded()) { FirstPersonArm_Shaft = FPArmFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FPArmFlashFinder(TEXT("/Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm_Flash.SM_Prisoner_V3_FPArm_Flash"));
+	if (FPArmFlashFinder.Succeeded()) { FirstPersonArm_Flashlight = FPArmFlashFinder.Object; }
+
 	for (int32 i = 0; i < 4; ++i)
 	{
 		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("EquippedUpgAttach_Lv%d"), i + 2));
@@ -108,10 +159,10 @@ ACH_Prisoner::ACH_Prisoner()
 
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
-	FlashlightBeam->SetRelativeLocation(FVector(42.f, 18.f, -12.f));
+	FlashlightBeam->SetRelativeLocation(FVector(54.f, 16.f, -13.f)); // just past the held flashlight's lens
 	FlashlightBeam->SetIntensityUnits(ELightUnits::Lumens);
-	FlashlightBeam->SetIntensity(18000.f);
-	FlashlightBeam->SetAttenuationRadius(3400.f);
+	FlashlightBeam->SetIntensity(FlashlightLumens);
+	FlashlightBeam->SetAttenuationRadius(FlashlightRadius);
 	FlashlightBeam->SetInnerConeAngle(18.f);
 	FlashlightBeam->SetOuterConeAngle(36.f);
 	FlashlightBeam->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
@@ -170,6 +221,41 @@ ACH_Prisoner::ACH_Prisoner()
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> ShoveFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Shove.Anim_Prisoner_V3_Shove"));
 	if (ShoveFinder.Succeeded()) { ShoveAnim = ShoveFinder.Object; }
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
+	ToolSwingAnim = SwingFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> HandsUpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_HandsUp.Anim_Prisoner_V3_HandsUp"));
+	HandsUpAnim = HandsUpFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> TasedFallFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Tased_Fall.Anim_Prisoner_V3_Tased_Fall"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> TasedLoopFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Tased_Loop.Anim_Prisoner_V3_Tased_Loop"));
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> TasedGetUpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Tased_GetUp.Anim_Prisoner_V3_Tased_GetUp"));
+	TasedAnims = { TasedFallFinder.Object, TasedLoopFinder.Object, TasedGetUpFinder.Object };
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle_Hold.Anim_Prisoner_V3_Idle_Hold"));
+	ToolHoldAnims.Add(IdleHoldFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk_Hold.Anim_Prisoner_V3_Walk_Hold"));
+	ToolHoldAnims.Add(WalkHoldFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run_Hold.Anim_Prisoner_V3_Run_Hold"));
+	ToolHoldAnims.Add(RunHoldFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump_Hold.Anim_Prisoner_V3_Jump_Hold"));
+	ToolHoldAnims.Add(JumpHoldFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle_Flash.Anim_Prisoner_V3_Idle_Flash"));
+	FlashlightHoldAnims.Add(IdleFlashFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk_Flash.Anim_Prisoner_V3_Walk_Flash"));
+	FlashlightHoldAnims.Add(WalkFlashFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run_Flash.Anim_Prisoner_V3_Run_Flash"));
+	FlashlightHoldAnims.Add(RunFlashFinder.Object);
+
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump_Flash.Anim_Prisoner_V3_Jump_Flash"));
+	FlashlightHoldAnims.Add(JumpFlashFinder.Object);
 }
 
 void ACH_Prisoner::BeginPlay()
@@ -266,40 +352,55 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		StashComponent->TickOxygen(DeltaSeconds);
 	}
 
+	// Through a hole in the map: the map's KillZ is far too deep to ever end the fall
+	if (HasAuthority() && GetActorLocation().Z < -5000.f && !IsAdminSpectating())
+	{
+		WakeUpInDorm();
+	}
+
 	if (HasAuthority() && bIsTased)
 	{
 		TaseStunTimer -= DeltaSeconds;
+		bGettingUp = TaseStunTimer <= GetUpSeconds && !bArrestPending && !bFaintPending;
 		if (TaseStunTimer <= 0.f)
 		{
-			bIsTased = false;
-			if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-			{
-				MoveComp->SetMovementMode(MOVE_Walking);
-			}
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayaga kalktin! Gardiyandan uzaklas!")));
-			}
+			FinishKnockdown();
 		}
 	}
 
 	// Smoothly drop camera to ground with electric shake when tased, then stand back up
-	const float TargetTaseAlpha = bIsTased ? 1.f : 0.f;
-	if (!FMath::IsNearlyEqual(TaseCameraAlpha, TargetTaseAlpha, 0.001f) || bIsTased)
+	const bool bOnGround = bIsTased && !bGettingUp;
+	const float TargetTaseAlpha = bOnGround ? 1.f : 0.f;
+	if (!FMath::IsNearlyEqual(TaseCameraAlpha, TargetTaseAlpha, 0.001f) || bOnGround)
 	{
-		TaseCameraAlpha = FMath::FInterpTo(TaseCameraAlpha, TargetTaseAlpha, DeltaSeconds, bIsTased ? 10.f : 5.f);
+		TaseCameraAlpha = FMath::FInterpTo(TaseCameraAlpha, TargetTaseAlpha, DeltaSeconds, bOnGround ? 10.f : 4.f);
 		if (FirstPersonCamera)
 		{
 			const float TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-			const float Jitter = bIsTased ? (FMath::Sin(TimeSec * 52.f) * 3.8f) : 0.f;
-			const float CamZ = FMath::Lerp(64.f, -34.f, TaseCameraAlpha);
+			const float Jitter = bOnGround ? (FMath::Sin(TimeSec * 52.f) * 3.8f) : 0.f;
+			const float CamZ = FMath::Lerp(64.f, -55.f, TaseCameraAlpha);
 			FirstPersonCamera->SetRelativeLocation(FVector(0.f, Jitter * 0.5f, CamZ));
-			FirstPersonCamera->SetRelativeRotation(FRotator(0.f, 0.f, FMath::Lerp(0.f, 52.f, TaseCameraAlpha) + Jitter));
+			// Control rotation overrides the component's own, so the tilt only shows while that is off
+			FirstPersonCamera->bUsePawnControlRotation = TaseCameraAlpha < 0.01f;
+			FRotator LyingView = GetControlRotation();
+			LyingView.Roll = 52.f * TaseCameraAlpha + Jitter;
+			FirstPersonCamera->SetWorldRotation(LyingView);
 		}
 	}
 
 	UpdateLocomotionAnimation(DeltaSeconds);
+	// The replicated attachment is the server's view; on every machine the catch belongs where this viewer expects it
+	if (HeldFloppingFish && HeldFloppingFish->GetRootComponent() && HeldFloppingFish->GetRootComponent()->GetAttachParent() != GetCatchParent())
+	{
+		AttachCatchMeshToView(HeldFloppingFish);
+	}
+	// Possession can arrive after BeginPlay, so switch between hand and camera as soon as it changes
+	if (bToolOnBody != ShouldShowToolOnBody())
+	{
+		RefreshEquippedToolVisuals();
+	}
 	UpdateToolSwing(DeltaSeconds);
+	UpdateFirstPersonArm();
 
 	if (HasAuthority())
 	{
@@ -310,7 +411,31 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		}
 	}
 
+	if (IsAdminFlying() && !bIsTased && IsLocallyControlled())
+	{
+		if (const APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			const float Climb = (PC->IsInputKeyDown(EKeys::SpaceBar) ? 1.f : 0.f) - (PC->IsInputKeyDown(EKeys::LeftControl) ? 1.f : 0.f);
+			AddMovementInput(FVector::UpVector, Climb);
+		}
+	}
+
 	// Stamina drain while sprinting & smooth regen after short recovery delay
+	if (HasAdminCheat(EAdminCheat::InfiniteStamina))
+	{
+		CurrentStamina = MaxStamina;
+		StaminaRegenDelayTimer = 0.f;
+		if (bStaminaExhausted)
+		{
+			bStaminaExhausted = false;
+			if (bWantsToSprint && !bIsTased)
+			{
+				SetMoveSpeed(true);
+				Server_SetSprinting(true);
+			}
+		}
+	}
+	else
 	{
 		StaminaRegenDelayTimer = FMath::Max(0.f, StaminaRegenDelayTimer - DeltaSeconds);
 		const float Speed2D = GetVelocity().Size2D();
@@ -322,10 +447,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			if (CurrentStamina <= 0.f)
 			{
 				bStaminaExhausted = true;
-				if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-				{
-					MoveComp->MaxWalkSpeed = WalkSpeed;
-				}
+				SetMoveSpeed(false);
 				Server_SetSprinting(false);
 			}
 		}
@@ -337,10 +459,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 				bStaminaExhausted = false;
 				if (bWantsToSprint && !bIsTased)
 				{
-					if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-					{
-						MoveComp->MaxWalkSpeed = SprintSpeed;
-					}
+					SetMoveSpeed(true);
 					Server_SetSprinting(true);
 				}
 			}
@@ -350,21 +469,67 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 
 void ACH_Prisoner::Jump()
 {
-	if (!bIsTased && !bStaminaExhausted && CanJump())
+	if (IsAdminFlying())
+	{
+		return; // Space climbs instead, see Tick
+	}
+	if (!bIsTased && !bStaminaExhausted && CanJump() && !HasAdminCheat(EAdminCheat::InfiniteStamina))
 	{
 		CurrentStamina = FMath::Max(0.f, CurrentStamina - 10.f);
 		StaminaRegenDelayTimer = 0.65f;
 		if (CurrentStamina <= 0.f)
 		{
 			bStaminaExhausted = true;
-			if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-			{
-				MoveComp->MaxWalkSpeed = WalkSpeed;
-			}
+			SetMoveSpeed(false);
 			Server_SetSprinting(false);
 		}
 	}
 	Super::Jump();
+}
+
+void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim, float Seconds)
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	if (CharMesh && Anim && KnockdownPose == PoseStanding)
+	{
+		ActiveLocomotionAnim = Anim;
+		ShoveAnimTimer = Seconds;
+		CharMesh->PlayAnimation(Anim, false);
+	}
+}
+
+bool ACH_Prisoner::UpdateKnockdownAnimation(float DeltaSeconds)
+{
+	if (!bIsTased)
+	{
+		KnockdownPose = PoseStanding;
+		return false;
+	}
+
+	KnockdownPoseTimer -= DeltaSeconds;
+	uint8 NewPose = KnockdownPose;
+	if (bGettingUp)
+	{
+		NewPose = PoseGettingUp;
+	}
+	else if (KnockdownPose == PoseStanding || KnockdownPose == PoseGettingUp)
+	{
+		NewPose = PoseFalling;
+		KnockdownPoseTimer = FallSeconds;
+	}
+	else if (KnockdownPose == PoseFalling && KnockdownPoseTimer <= 0.f)
+	{
+		NewPose = PoseLying;
+	}
+
+	if (NewPose != KnockdownPose)
+	{
+		KnockdownPose = NewPose;
+		ShoveAnimTimer = 0.f;
+		ActiveLocomotionAnim = TasedAnims[NewPose - PoseFalling];
+		GetMesh()->PlayAnimation(ActiveLocomotionAnim, NewPose == PoseLying);
+	}
+	return true;
 }
 
 void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
@@ -375,7 +540,12 @@ void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
 		return;
 	}
 
-	// Let one-shot Shove animation finish cleanly before resuming locomotion
+	if (UpdateKnockdownAnimation(DeltaSeconds))
+	{
+		return;
+	}
+
+	// Let a one-shot (shove, tool blow) finish cleanly before resuming locomotion
 	if (ShoveAnimTimer > 0.f)
 	{
 		ShoveAnimTimer = FMath::Max(0.f, ShoveAnimTimer - DeltaSeconds);
@@ -386,23 +556,43 @@ void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
 	const float Speed2D = GetVelocity().Size2D();
 	UAnimSequence* DesiredAnim = IdleAnim;
 	bool bShouldLoop = true;
+	int32 HoldIndex = 0;
 
-	if (bIsFalling && JumpAnim)
+	if (bHandsUp && HandsUpAnim && Speed2D < 15.f)
+	{
+		DesiredAnim = HandsUpAnim;
+		HoldIndex = INDEX_NONE;
+	}
+	else if (bIsFalling && JumpAnim)
 	{
 		DesiredAnim = JumpAnim;
 		bShouldLoop = false;
+		HoldIndex = 3;
 	}
 	else if (CarriedActor != nullptr && CarryAnim)
 	{
 		DesiredAnim = CarryAnim;
+		HoldIndex = INDEX_NONE;
 	}
 	else if (Speed2D >= 460.f && RunAnim)
 	{
 		DesiredAnim = RunAnim;
+		HoldIndex = 2;
 	}
 	else if (Speed2D >= 15.f && WalkAnim)
 	{
 		DesiredAnim = WalkAnim;
+		HoldIndex = 1;
+	}
+
+	// Same clip with the right hand closed around the equipped tool
+	if (EquippedToolSlot > 0 && HeldFloppingFish == nullptr)
+	{
+		const TArray<TObjectPtr<UAnimSequence>>& HoldSet = (EquippedToolSlot == 4) ? FlashlightHoldAnims : ToolHoldAnims;
+		if (HoldSet.IsValidIndex(HoldIndex) && HoldSet[HoldIndex])
+		{
+			DesiredAnim = HoldSet[HoldIndex];
+		}
 	}
 
 	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
@@ -682,7 +872,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(FlashlightToggleAction, EKeys::T);
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
 		Context->MapKey(FlipToolAction, EKeys::R);
-		Context->MapKey(CameraToggleAction, EKeys::V);
+		Context->MapKey(CameraToggleAction, EKeys::C); // V is push-to-talk
 		Context->MapKey(SprintAction, EKeys::LeftShift);
 		Context->MapKey(InventoryToggleAction, EKeys::Tab);
 
@@ -723,8 +913,12 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, ActiveFishingBobber);
 	DOREPLIFETIME(ACH_Prisoner, HeldFloppingFish);
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
+	DOREPLIFETIME(ACH_Prisoner, bGettingUp);
+	DOREPLIFETIME(ACH_Prisoner, bHandsUp);
 	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
 	DOREPLIFETIME(ACH_Prisoner, ToolLevels);
+	DOREPLIFETIME(ACH_Prisoner, AdminGameMode);
+	DOREPLIFETIME(ACH_Prisoner, AdminCheatFlags);
 }
 
 int32 ACH_Prisoner::GetToolLevel(int32 ToolIndex) const
@@ -845,8 +1039,8 @@ void ACH_Prisoner::ApplyToolLevelEffects()
 	if (FlashlightBeam)
 	{
 		const float Mult = GetFlashlightRangeMultiplier();
-		FlashlightBeam->SetIntensity(18000.f * Mult);
-		FlashlightBeam->SetAttenuationRadius(1200.f * Mult);
+		FlashlightBeam->SetIntensity(FlashlightLumens * Mult);
+		FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
 		FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
 	}
 	RefreshEquippedToolVisuals();
@@ -854,33 +1048,279 @@ void ACH_Prisoner::ApplyToolLevelEffects()
 
 void ACH_Prisoner::ApplyHealthDamage(float Amount)
 {
-	if (!HasAuthority() || Amount <= 0.f)
+	if (!HasAuthority() || Amount <= 0.f || HasAdminCheat(EAdminCheat::GodMode))
 	{
 		return;
 	}
 	TimeSinceLastDamage = 0.f;
 	CurrentHealth = FMath::Clamp(CurrentHealth - Amount, 0.f, MaxHealth);
+	if (CurrentHealth <= 0.f)
+	{
+		Faint();
+	}
 }
 
-void ACH_Prisoner::ApplyTaserStun(float DurationSeconds)
+void ACH_Prisoner::Heal(float Amount)
+{
+	if (HasAuthority() && Amount > 0.f)
+	{
+		CurrentHealth = FMath::Min(MaxHealth, CurrentHealth + Amount);
+	}
+}
+
+void ACH_Prisoner::Faint()
+{
+	if (!HasAuthority() || bFaintPending)
+	{
+		return;
+	}
+
+	StashComponent->DropPersonalCash(0.25f, GetActorLocation() + GetActorForwardVector() * 60.f);
+	bFaintPending = true;
+	StartKnockdown(3.f);
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("BAYILDIN! Paranin bir kismi yere sacildi...")));
+	}
+}
+
+void ACH_Prisoner::WakeUpInDorm()
+{
+	const AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
+	if (!GM)
+	{
+		return;
+	}
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->StopMovementImmediately();
+	}
+	TeleportTo(GM->GetDormWakeLocation(), FRotator::ZeroRotator, false, true);
+	CurrentHealth = MaxHealth * 0.5f;
+	StashComponent->CurrentOxygen = StashComponent->MaxOxygen;
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kogusta kendine geldin. Biraz yemek ye, canini topla.")));
+	}
+}
+
+bool ACH_Prisoner::IsAdminCheatFromMode(EAdminCheat Cheat) const
+{
+	switch (Cheat)
+	{
+	case EAdminCheat::GodMode:
+	case EAdminCheat::InfiniteStamina:
+	case EAdminCheat::TaserImmunity:
+	case EAdminCheat::InfiniteOxygen:
+		return AdminGameMode != EAdminGameMode::Normal;
+	case EAdminCheat::NoSuspicion:
+		return AdminGameMode == EAdminGameMode::Spectator;
+	default:
+		return false;
+	}
+}
+
+void ACH_Prisoner::AdminSetGameMode(EAdminGameMode NewMode)
+{
+	if (!HasAuthority() || NewMode == AdminGameMode)
+	{
+		return;
+	}
+
+	const bool bWasSpectating = IsAdminSpectating();
+	if (NewMode == EAdminGameMode::Spectator)
+	{
+		SpectatorReturnLocation = GetActorLocation();
+	}
+
+	AdminGameMode = NewMode;
+	if (HasAdminCheat(EAdminCheat::TaserImmunity))
+	{
+		TaseStunTimer = 0.f;
+	}
+	SetActorHiddenInGame(IsAdminSpectating());
+	ApplyAdminState();
+
+	if (bWasSpectating)
+	{
+		PlaceAfterSpectating();
+	}
+}
+
+void ACH_Prisoner::AdminSetCheat(EAdminCheat Cheat, bool bEnable)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	bIsTased = true;
-	TaseStunTimer = FMath::Max(1.0f, DurationSeconds);
+	const uint8 Bit = 1 << static_cast<uint8>(Cheat);
+	AdminCheatFlags = bEnable ? (AdminCheatFlags | Bit) : (AdminCheatFlags & ~Bit);
+	if (Cheat == EAdminCheat::TaserImmunity && bEnable)
+	{
+		TaseStunTimer = 0.f; // Tick ends a stun that is already running
+	}
+	ApplyAdminState();
+}
 
+void ACH_Prisoner::AdminRefillVitals()
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	CurrentHealth = MaxHealth;
+	CurrentStamina = MaxStamina;
+	TaseStunTimer = 0.f;
+	if (StashComponent)
+	{
+		StashComponent->CurrentOxygen = StashComponent->MaxOxygen;
+	}
+}
+
+void ACH_Prisoner::OnRep_AdminState()
+{
+	ApplyAdminState();
+}
+
+void ACH_Prisoner::ApplyAdminState()
+{
+	SetActorEnableCollision(!IsAdminSpectating());
+
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->bCheatFlying = IsAdminFlying();
+		const bool bIsFlyingNow = MoveComp->MovementMode == MOVE_Flying;
+		if (!bIsTased && bIsFlyingNow != IsAdminFlying())
+		{
+			RestoreMovementMode();
+		}
+	}
+	SetMoveSpeed(bWantsToSprint && !bStaminaExhausted && !bIsTased);
+}
+
+void ACH_Prisoner::RestoreMovementMode()
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		MoveComp->SetMovementMode(IsAdminFlying() ? MOVE_Flying : MOVE_Walking);
+	}
+}
+
+void ACH_Prisoner::SetMoveSpeed(bool bSprinting)
+{
+	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
+	{
+		const float Multiplier = HasAdminCheat(EAdminCheat::DoubleSpeed) ? 2.f : 1.f;
+		MoveComp->MaxWalkSpeed = (bSprinting ? SprintSpeed : WalkSpeed) * Multiplier;
+		MoveComp->MaxFlySpeed = (bSprinting ? 2400.f : 1000.f) * Multiplier;
+	}
+}
+
+void ACH_Prisoner::PlaceAfterSpectating()
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	// Stay here only if there is ground below and the capsule can be nudged out of any wall
+	FVector Spot = GetActorLocation();
+	FHitResult Ground;
+	FCollisionQueryParams Params;
+	Params.AddIgnoredActor(this);
+	const bool bHasGround = World->LineTraceSingleByChannel(Ground, Spot, Spot - FVector(0.f, 0.f, 50000.f), ECC_Pawn, Params);
+	if (!bHasGround || !World->FindTeleportSpot(this, Spot, GetActorRotation()))
+	{
+		Spot = SpectatorReturnLocation;
+	}
+	SetActorLocation(Spot, false, nullptr, ETeleportType::TeleportPhysics);
+}
+
+void ACH_Prisoner::FellOutOfWorld(const UDamageType& DamageType)
+{
+	if (IsAdminSpectating())
+	{
+		// Noclip can dive below KillZ, where the pawn would be destroyed for good
+		if (HasAuthority())
+		{
+			SetActorLocation(SpectatorReturnLocation, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		return;
+	}
+	// A prisoner destroyed here could never come back, so they wake up in the dorm instead
+	if (HasAuthority())
+	{
+		if (GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
+		{
+			WakeUpInDorm();
+		}
+		else
+		{
+			Super::FellOutOfWorld(DamageType);
+		}
+	}
+}
+
+void ACH_Prisoner::ApplyTaserStun(float DurationSeconds)
+{
+	if (!HasAuthority() || HasAdminCheat(EAdminCheat::TaserImmunity))
+	{
+		return;
+	}
+
+	StartKnockdown(DurationSeconds);
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROSOK YEDIN! (%.1f sn yerde kaldin!)"), TaseStunTimer)));
+	}
+}
+
+void ACH_Prisoner::StartKnockdown(float DurationSeconds)
+{
+	bIsTased = true;
+	bGettingUp = false;
+	bHandsUp = false;
+	TaseStunTimer = FMath::Max(FallSeconds + GetUpSeconds + 0.5f, DurationSeconds);
+
+	if (ActiveFishingBobber)
+	{
+		ActiveFishingBobber->Destroy();
+		ActiveFishingBobber = nullptr;
+	}
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->StopMovementImmediately();
 		MoveComp->DisableMovement();
 	}
+}
 
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+void ACH_Prisoner::FinishKnockdown()
+{
+	bIsTased = false;
+	bGettingUp = false;
+	RestoreMovementMode();
+
+	const bool bFainted = bFaintPending;
+	const bool bArrested = bArrestPending;
+	bFaintPending = false;
+	bArrestPending = false;
+
+	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
+	if (bFainted)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROSOK YEDIN! (%.1f sn yerde kaldin!)"), TaseStunTimer)));
+		WakeUpInDorm();
+	}
+	else if (bArrested && GM)
+	{
+		GM->SendToSolitary(this);
+	}
+	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayaga kalktin! Gardiyandan uzaklas!")));
 	}
 }
 
@@ -895,7 +1335,7 @@ void ACH_Prisoner::OnRep_IsTased()
 		}
 		else
 		{
-			MoveComp->SetMovementMode(MOVE_Walking);
+			RestoreMovementMode();
 		}
 	}
 }
@@ -905,7 +1345,7 @@ void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
 	const FVector2D MovementVector = Value.Get<FVector2D>();
 	if (Controller)
 	{
-		AddMovementInput(GetActorForwardVector(), MovementVector.Y);
+		AddMovementInput(IsAdminFlying() ? GetControlRotation().Vector() : GetActorForwardVector(), MovementVector.Y);
 		AddMovementInput(GetActorRightVector(), MovementVector.X);
 	}
 }
@@ -932,6 +1372,10 @@ void ACH_Prisoner::SetMouseSensitivity(float NewSensitivity)
 
 void ACH_Prisoner::HandleInteract()
 {
+	if (IsAdminSpectating() || bIsTased)
+	{
+		return;
+	}
 	if (HeldFloppingFish != nullptr)
 	{
 		Server_SlapHeldFish();
@@ -942,18 +1386,21 @@ void ACH_Prisoner::HandleInteract()
 
 void ACH_Prisoner::HandleShove()
 {
+	if (IsAdminSpectating() || bIsTased)
+	{
+		return;
+	}
 	Server_MeleeShove();
 }
 
 void ACH_Prisoner::Multicast_PlayShoveAnim_Implementation()
 {
-	USkeletalMeshComponent* CharMesh = GetMesh();
-	if (CharMesh && ShoveAnim)
-	{
-		ActiveLocomotionAnim = ShoveAnim;
-		ShoveAnimTimer = 0.60f;
-		CharMesh->PlayAnimation(ShoveAnim, false);
-	}
+	PlayOneShot(ShoveAnim, 0.60f);
+}
+
+void ACH_Prisoner::Multicast_PlayToolSwing_Implementation()
+{
+	PlayOneShot(ToolSwingAnim, 0.50f);
 }
 
 void ACH_Prisoner::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }
@@ -965,7 +1412,7 @@ void ACH_Prisoner::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
 
 void ACH_Prisoner::HandlePrimaryUse()
 {
-	if (bIsTased)
+	if (bIsTased || IsAdminSpectating())
 	{
 		return;
 	}
@@ -1000,7 +1447,7 @@ void ACH_Prisoner::HandlePrimaryUse()
 	}
 	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f && ToolFlipTimer <= 0.02f)
 	{
-		if (EquippedToolSlot == 1 || EquippedToolSlot == 2)
+		if ((EquippedToolSlot == 1 || EquippedToolSlot == 2) && !HasAdminCheat(EAdminCheat::InfiniteStamina))
 		{
 			CurrentStamina = FMath::Max(0.f, CurrentStamina - 7.f);
 			StaminaRegenDelayTimer = 0.65f;
@@ -1031,10 +1478,11 @@ void ACH_Prisoner::HandlePrimaryUseRelease()
 
 void ACH_Prisoner::Server_CastFishingLine_Implementation(float ChargeAlpha)
 {
-	if (EquippedToolSlot != 3 || ActiveFishingBobber != nullptr || !GetWorld())
+	if (EquippedToolSlot != 3 || ActiveFishingBobber != nullptr || !GetWorld() || bIsTased)
 	{
 		return;
 	}
+	Multicast_PlayToolSwing();
 
 	const FVector SpawnLoc = GetFishingRodTipWorldLocation();
 	const FVector AimDir = GetControlRotation().Vector();
@@ -1087,10 +1535,21 @@ void ACH_Prisoner::PickupFloppingFish(ACaughtSeaActor* Fish)
 	RefreshEquippedToolVisuals();
 }
 
+USceneComponent* ACH_Prisoner::GetCatchParent() const
+{
+	return ShouldShowToolOnBody() ? static_cast<USceneComponent*>(GetMesh()) : FirstPersonCamera.Get();
+}
+
 void ACH_Prisoner::AttachCatchMeshToView(ACaughtSeaActor* Fish)
 {
 	if (!Fish || !FirstPersonCamera)
 	{
+		return;
+	}
+	if (ShouldShowToolOnBody())
+	{
+		Fish->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, RightHandBone);
+		Fish->SetActorRelativeLocation(HandGrip.GetLocation());
 		return;
 	}
 	Fish->AttachToComponent(FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -1172,16 +1631,22 @@ void ACH_Prisoner::OnRep_PickAxeMode()
 		BaseToolRelRot = bPickAxeInAxeMode
 			? FRotator(14.f, -14.f, -8.f)
 			: FRotator(-14.f, 166.f, 8.f);
+		BaseToolRelLoc = ViewToolLocation(0, BaseToolRelRot);
 		ToolFlipTimer = 0.22f;
+		if (bToolOnBody)
+		{
+			RefreshEquippedToolVisuals();
+		}
 	}
 }
 
 void ACH_Prisoner::Server_SwingTool_Implementation()
 {
-	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !FirstPersonCamera || !GetWorld())
+	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !FirstPersonCamera || !GetWorld() || bIsTased)
 	{
 		return;
 	}
+	Multicast_PlayToolSwing();
 
 	const FVector Start = FirstPersonCamera->GetComponentLocation();
 	const FVector Dir = GetControlRotation().Vector();
@@ -1339,6 +1804,10 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 
 void ACH_Prisoner::Server_EquipToolSlot_Implementation(int32 NewSlot)
 {
+	if (bIsTased)
+	{
+		return;
+	}
 	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 4);
 	if (EquippedToolSlot != 3 && ActiveFishingBobber)
 	{
@@ -1388,20 +1857,14 @@ void ACH_Prisoner::HandleSprintStart()
 	{
 		return;
 	}
-	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-	{
-		MoveComp->MaxWalkSpeed = SprintSpeed;
-	}
+	SetMoveSpeed(true);
 	Server_SetSprinting(true);
 }
 
 void ACH_Prisoner::HandleSprintStop()
 {
 	bWantsToSprint = false;
-	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-	{
-		MoveComp->MaxWalkSpeed = WalkSpeed;
-	}
+	SetMoveSpeed(false);
 	Server_SetSprinting(false);
 }
 
@@ -1423,10 +1886,7 @@ void ACH_Prisoner::HandleTogglePauseMenu()
 
 void ACH_Prisoner::Server_SetSprinting_Implementation(bool bNewSprinting)
 {
-	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
-	{
-		MoveComp->MaxWalkSpeed = bNewSprinting ? SprintSpeed : WalkSpeed;
-	}
+	SetMoveSpeed(bNewSprinting);
 }
 
 void ACH_Prisoner::ToggleCameraPerspective()
@@ -1453,12 +1913,49 @@ void ACH_Prisoner::ApplyCameraPerspective()
 	}
 }
 
+bool ACH_Prisoner::ShouldShowToolOnBody() const
+{
+	return bIsThirdPerson || !IsLocallyControlled();
+}
+
+void ACH_Prisoner::UpdateFirstPersonArm()
+{
+	if (!FirstPersonArmMesh || !EquippedToolMesh)
+	{
+		return;
+	}
+	const int32 ToolIdx = EquippedToolSlot - 1;
+	const bool bShowArm = !bToolOnBody && ToolIdx >= 0 && ToolIdx < 4 && EquippedToolMesh->IsVisible();
+	FirstPersonArmMesh->SetVisibility(bShowArm);
+	if (!bShowArm)
+	{
+		return;
+	}
+
+	FirstPersonArmMesh->SetStaticMesh(EquippedToolSlot == 4 ? FirstPersonArm_Flashlight : FirstPersonArm_Shaft);
+
+	// Follow the tool's swing, flip and reel motion: fist on the handle, forearm toward the elbow
+	const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
+	const FTransform ToolRel = EquippedToolMesh->GetRelativeTransform();
+	const FVector Grip = ToolRel.TransformPosition(Setup.Grip);
+	const FVector Shaft = ToolRel.GetUnitAxis(EAxis::Z);
+	// The fist follows the handle; when a swing turns the handle toward the elbow that frame degenerates and would
+	// fold the sleeve into the camera, so then the forearm direction takes over
+	const FVector ToGrip = (Grip - Setup.ViewElbow).GetSafeNormal();
+	const FQuat FistOnHandle = FRotationMatrix::MakeFromZX(Shaft, ToGrip).ToQuat();
+	const FQuat ForearmLed = FRotationMatrix::MakeFromXZ(ToGrip, Shaft).ToQuat();
+	const float Degenerate = FMath::SmoothStep(0.55f, 0.9f, static_cast<float>(FMath::Abs(FVector::DotProduct(Shaft, ToGrip))));
+	FirstPersonArmMesh->SetRelativeTransform(FTransform(
+		FQuat::Slerp(FistOnHandle, ForearmLed, Degenerate), Grip, FVector(Setup.ViewScale / Setup.BodyScale)));
+}
+
 void ACH_Prisoner::RefreshEquippedToolVisuals()
 {
+	bToolOnBody = ShouldShowToolOnBody();
 	if (EquippedToolMesh)
 	{
-		// In dev 3rd-person preview mode or while holding a flopping fish, hide held tools completely
-		if (bIsThirdPerson || HeldFloppingFish != nullptr)
+		// Both hands are busy while holding a flopping fish, so hide the tool completely
+		if (HeldFloppingFish != nullptr)
 		{
 			EquippedToolMesh->SetVisibility(false);
 			if (ToolReelMesh)
@@ -1473,34 +1970,25 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 		else if (FirstPersonCamera)
 		{
 			UStaticMesh* TargetMesh = nullptr;
-			EquippedToolMesh->AttachToComponent(FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 			switch (EquippedToolSlot)
 			{
 			case 1:
 				TargetMesh = ToolMesh_PickAxe;
-				BaseToolRelLoc = FVector(42.f, 22.f, -26.f);
 				BaseToolRelRot = bPickAxeInAxeMode
 					? FRotator(14.f, -14.f, -8.f)
 					: FRotator(-14.f, 166.f, 8.f);
-				EquippedToolMesh->SetRelativeScale3D(FVector(0.34f));
 				break;
 			case 2:
 				TargetMesh = ToolMesh_Hoe;
-				BaseToolRelLoc = FVector(44.f, 22.f, -30.f);
 				BaseToolRelRot = FRotator(16.f, -12.f, -6.f);
-				EquippedToolMesh->SetRelativeScale3D(FVector(0.28f));
 				break;
 			case 3:
 				TargetMesh = ToolMesh_FishingRod;
-				BaseToolRelLoc = FVector(44.f, 22.f, -28.f);
 				BaseToolRelRot = FRotator(-20.f, 0.f, -4.f);
-				EquippedToolMesh->SetRelativeScale3D(FVector(0.26f));
 				break;
 			case 4:
 				TargetMesh = ToolMesh_Flashlight;
-				BaseToolRelLoc = FVector(38.f, 18.f, -16.f);
-				BaseToolRelRot = FRotator(-84.f, 0.f, 0.f);
-				EquippedToolMesh->SetRelativeScale3D(FVector(0.55f));
+				BaseToolRelRot = FRotator(-82.f, -14.f, 0.f);
 				break;
 			default:
 				TargetMesh = nullptr;
@@ -1508,11 +1996,29 @@ void ACH_Prisoner::RefreshEquippedToolVisuals()
 			}
 			EquippedToolMesh->SetStaticMesh(TargetMesh);
 			EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
-			EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc);
-			EquippedToolMesh->SetRelativeRotation(BaseToolRelRot);
+
+			const int32 ToolIdx = EquippedToolSlot - 1;
+			if (TargetMesh)
+			{
+				const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
+				if (bToolOnBody)
+				{
+					EquippedToolMesh->AttachToComponent(GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, RightHandBone);
+					// The spike side faces forward in pick mode, the blade in axe mode
+					const FQuat Facing(FVector::UpVector, (ToolIdx == 0 && !bPickAxeInAxeMode) ? PI : 0.f);
+					const FTransform ToolInGrip(Facing, Facing.RotateVector(-Setup.Grip * Setup.BodyScale), FVector(Setup.BodyScale));
+					EquippedToolMesh->SetRelativeTransform(ToolInGrip * HandGrip);
+				}
+				else
+				{
+					EquippedToolMesh->AttachToComponent(FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+					BaseToolRelLoc = ViewToolLocation(ToolIdx, BaseToolRelRot);
+					EquippedToolMesh->SetRelativeTransform(FTransform(BaseToolRelRot, BaseToolRelLoc, FVector(Setup.ViewScale)));
+				}
+				EquippedToolMesh->SetCastShadow(bToolOnBody);
+			}
 
 			// Show cumulative LV.2..LV.5 3D upgrade attachments directly on the held tool!
-			const int32 ToolIdx = EquippedToolSlot - 1;
 			const int32 ToolLv = (ToolIdx >= 0 && ToolIdx < 4) ? GetToolLevel(ToolIdx) : 1;
 			for (int32 i = 0; i < EquippedUpgradeAttachments.Num(); ++i)
 			{
@@ -1597,6 +2103,18 @@ void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 		}
 	}
 
+	// On the body the tool is fixed in the hand; the motions below are for the first-person view only
+	if (bToolOnBody)
+	{
+		ToolFlipTimer = FMath::Max(0.f, ToolFlipTimer - DeltaSeconds);
+		ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);
+		if (bChargingCast && EquippedToolSlot == 3)
+		{
+			CastChargeAlpha = FMath::Min(1.f, CastChargeAlpha + DeltaSeconds * 0.95f);
+		}
+		return;
+	}
+
 	// 1) Smooth 180-deg flip animation between Axe blade & Pick spike ([R])
 	if (ToolFlipTimer > 0.f)
 	{
@@ -1657,7 +2175,7 @@ void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 
 void ACH_Prisoner::Server_TryInteract_Implementation()
 {
-	if (!FirstPersonCamera)
+	if (!FirstPersonCamera || bIsTased)
 	{
 		return;
 	}
@@ -1681,12 +2199,13 @@ void ACH_Prisoner::Server_TryInteract_Implementation()
 
 void ACH_Prisoner::Server_MeleeShove_Implementation()
 {
-	Multicast_PlayShoveAnim();
-
-	if (!FirstPersonCamera)
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!FirstPersonCamera || bIsTased || Now < NextShoveTime)
 	{
 		return;
 	}
+	NextShoveTime = Now + 0.9;
+	Multicast_PlayShoveAnim();
 
 	const FVector Start = FirstPersonCamera->GetComponentLocation();
 	const FVector End = Start + (GetControlRotation().Vector() * ShoveRange);
@@ -1697,8 +2216,16 @@ void ACH_Prisoner::Server_MeleeShove_Implementation()
 
 	if (GetWorld()->LineTraceSingleByChannel(HitResult, Start, End, ECC_Pawn, Params))
 	{
-		if (ACH_Prisoner* TargetPrisoner = Cast<ACH_Prisoner>(HitResult.GetActor()))
+		if (AAI_GuardPatrol* Guard = Cast<AAI_GuardPatrol>(HitResult.GetActor()))
 		{
+			Guard->ProvokeByPrisoner(this);
+		}
+		else if (ACH_Prisoner* TargetPrisoner = Cast<ACH_Prisoner>(HitResult.GetActor()))
+		{
+			if (!TargetPrisoner->IsTased())
+			{
+				TargetPrisoner->LaunchCharacter(GetActorForwardVector() * 520.f + FVector(0.f, 0.f, 190.f), true, true);
+			}
 			if (UCOMP_PrisonerStash* TargetStash = TargetPrisoner->GetStashComponent())
 			{
 				const FVector DropLoc = TargetPrisoner->GetActorLocation() + TargetPrisoner->GetActorForwardVector() * 60.f;

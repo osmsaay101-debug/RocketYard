@@ -160,7 +160,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		}
 		if (NearestGuard)
 		{
-			NearestGuard->DirectToLocation(GetActorLocation() + GetActorForwardVector() * 110.f, PowerDisableDuration + 1.5f);
+			NearestGuard->DirectToLocation(GetActorLocation() + GetActorForwardVector() * 110.f, PowerDisableDuration * 0.7f, GetActorLocation());
 		}
 	}
 

@@ -85,4 +85,5 @@ protected:
 private:
 	void BuildDefaultLayout();
 	void UpdateAssemblyWidgets();
+	bool HasActivePart() const;
 };

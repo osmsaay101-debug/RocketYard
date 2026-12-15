@@ -9,6 +9,8 @@
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 
 TSharedRef<SWidget> UWBP_RocketAssemblyBase::RebuildWidget()
 {
@@ -97,15 +99,7 @@ void UWBP_RocketAssemblyBase::InitWithRocketSite(ARocketSiteBase* InRocketSite, 
 
 	if (InRocketSite)
 	{
-		static const FName StagePartIds[] = {
-			FName(TEXT("RocketFrame")),
-			FName(TEXT("TitaniumHull")),
-			FName(TEXT("FuelTanks")),
-			FName(TEXT("RocketEngine")),
-			FName(TEXT("NavChip"))
-		};
-		const int32 StageIdx = FMath::Clamp(static_cast<int32>(InRocketSite->CurrentStage), 0, 4);
-		ActivePartId = StagePartIds[StageIdx];
+		ActivePartId = InRocketSite->GetNextPartId();
 	}
 
 	UpdateAssemblyWidgets();
@@ -113,7 +107,7 @@ void UWBP_RocketAssemblyBase::InitWithRocketSite(ARocketSiteBase* InRocketSite, 
 
 void UWBP_RocketAssemblyBase::PerformAssemblyStep()
 {
-	if (CompletedAssemblySteps >= TotalAssemblySteps)
+	if (CompletedAssemblySteps >= TotalAssemblySteps || !HasActivePart())
 	{
 		return;
 	}
@@ -134,6 +128,13 @@ void UWBP_RocketAssemblyBase::PerformAssemblyStep()
 		OnAssemblyComplete.Broadcast(true);
 		CloseAssemblyUI();
 	}
+}
+
+bool UWBP_RocketAssemblyBase::HasActivePart() const
+{
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwningPlayerPawn());
+	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	return !ActivePartId.IsNone() && Stash && Stash->CountItem(true, ActivePartId) > 0;
 }
 
 void UWBP_RocketAssemblyBase::InstallExtraSeat()
@@ -168,6 +169,11 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 		return;
 	}
 
+	if (RocketSite->GetNextPartId() != ActivePartId)
+	{
+		InitWithRocketSite(RocketSite, TotalAssemblySteps); // A teammate just finished this step
+	}
+
 	if (Txt_SeatStatus)
 	{
 		Txt_SeatStatus->SetText(FText::FromString(FString::Printf(TEXT("Koltuklar: %d / %d"), RocketSite->SeatedPrisoners.Num(), RocketSite->MaxSeatCapacity)));
@@ -181,7 +187,9 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 		}
 		else
 		{
-			Txt_LaunchCountdown->SetText(FText::FromString(TEXT("Kalkis hazir degil")));
+			Txt_LaunchCountdown->SetText(FText::FromString(HasActivePart()
+				? TEXT("Parca hazir: civatalari sik!")
+				: TEXT("Bu parca sende yok. Iskeledeki Kara Borsa'dan al.")));
 		}
 	}
 }
@@ -189,7 +197,12 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 FReply UWBP_RocketAssemblyBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey PressedKey = InKeyEvent.GetKey();
-	if (PressedKey == EKeys::SpaceBar || PressedKey == EKeys::E)
+	if (PressedKey == EKeys::Escape)
+	{
+		CloseAssemblyUI();
+		return FReply::Handled();
+	}
+	if ((PressedKey == EKeys::SpaceBar || PressedKey == EKeys::E) && !InKeyEvent.IsRepeat())
 	{
 		PerformAssemblyStep();
 		return FReply::Handled();
@@ -227,7 +240,7 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 	{
 		if (ARocketSiteBase* RocketSite = CachedRocketSite.Get())
 		{
-			Txt_StageTitle->SetText(FText::FromString(FString::Printf(TEXT("Roket Montaji - Asama %d (%d/%d)"), static_cast<int32>(RocketSite->CurrentStage), CompletedAssemblySteps, TotalAssemblySteps)));
+			Txt_StageTitle->SetText(FText::FromString(FString::Printf(TEXT("Asama %d/5: %s (%d/%d)"), FMath::Min(5, static_cast<int32>(RocketSite->CurrentStage) + 1), ActivePartId.IsNone() ? TEXT("Roket tamam") : *ARocketSiteBase::GetPartLabel(ActivePartId), CompletedAssemblySteps, TotalAssemblySteps)));
 		}
 		else
 		{

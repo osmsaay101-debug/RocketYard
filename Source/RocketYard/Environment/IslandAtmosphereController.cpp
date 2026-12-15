@@ -343,6 +343,12 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 		MoonLight->SetActorRotation(CurrentState.MoonRot);
 		if (UDirectionalLightComponent* MLC = Cast<UDirectionalLightComponent>(MoonLight->GetLightComponent()))
 		{
+			// Sun and moon would otherwise compete for forward shading, fog and water (an on-screen warning at night)
+			const int32 MoonPriority = CurrentState.MoonIntensity > CurrentState.SunIntensity ? 1 : -1;
+			if (MLC->ForwardShadingPriority != MoonPriority)
+			{
+				MLC->SetForwardShadingPriority(MoonPriority);
+			}
 			MLC->SetVisibility(CurrentState.MoonIntensity > 0.05f);
 			MLC->SetIntensity(CurrentState.MoonIntensity);
 			MLC->SetLightColor(CurrentState.MoonColor);

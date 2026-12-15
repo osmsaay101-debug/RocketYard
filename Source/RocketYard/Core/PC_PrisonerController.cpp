@@ -1,5 +1,6 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Activities/PrisonMiniGameActor.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/WorkNodeBase.h"
@@ -29,6 +30,29 @@ void APC_PrisonerController::Client_OpenPirateHaggleUI_Implementation(AActor* Pi
 void APC_PrisonerController::Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor)
 {
 	BP_OnOpenBlackMarketUI(MarketShipActor);
+}
+
+void APC_PrisonerController::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
+{
+	// The screen lives in the K2 controller
+}
+
+void APC_PrisonerController::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)
+{
+	// The screen lives in the K2 controller
+}
+
+void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose)
+{
+	// The screen lives in the K2 controller
+}
+
+void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGameActor* Source, int32 Value)
+{
+	if (Source && Source->CanPlay(this))
+	{
+		Source->HandleInput(this, Value);
+	}
 }
 
 void APC_PrisonerController::Client_ShowStatusMessage_Implementation(const FText& Message)
@@ -183,7 +207,11 @@ void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBa
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan teklifi reddetti veya satılacak kaçak mal yok!")));
+		Client_ShowStatusMessage(FText::FromString(BoatActor->CurrentPatience <= 0.f
+			? TEXT("Kaptan pazarliktan bikti, bu gece senden mal almiyor!")
+			: (BoatActor->CalculateTotalStashOffer(Cast<ACH_Prisoner>(MyPawn)) > 0
+				? TEXT("Kaptan teklifi reddetti! Daha dusuk zam iste.")
+				: TEXT("Gizli zulanda satilacak kacak mal yok."))));
 	}
 }
 
@@ -201,7 +229,7 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Satın alma başarısız (yetersiz bakiye veya gemi yok).")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Satin alinamadi: para yetmiyor ya da bu esya zaten sende var.")));
 	}
 }
 
@@ -215,7 +243,13 @@ void APC_PrisonerController::Server_CompleteRocketAssembly_Implementation(ARocke
 
 	if (RocketSite->CompleteAssemblyStep(this, PartId))
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Roket parçası monte edildi!")));
+		Client_ShowStatusMessage(FText::FromString(RocketSite->GetNextPartId().IsNone()
+			? FString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz."))
+			: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))));
+	}
+	else
+	{
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Uzerinde '%s' yok. Iskeledeki Kara Borsa'dan al."), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))));
 	}
 }
 

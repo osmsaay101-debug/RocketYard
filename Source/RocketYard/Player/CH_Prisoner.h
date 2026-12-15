@@ -1,6 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Core/AdminTypes.h"
 #include "GameFramework/Character.h"
 #include "CH_Prisoner.generated.h"
 
@@ -33,6 +34,7 @@ public:
 	virtual void OnRep_PlayerState() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void Jump() override;
+	virtual void FellOutOfWorld(const class UDamageType& DamageType) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -47,6 +49,21 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayShoveAnim();
+
+	/** The pickaxe/hoe blow on the body, for everyone who sees this prisoner from outside */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayToolSwing();
+
+	/** Server: hands behind the head while a guard searches this prisoner */
+	void SetHandsUp(bool bNewHandsUp) { bHandsUp = bNewHandsUp; }
+	bool IsHandsUp() const { return bHandsUp; }
+
+	/** Server: a guard takes this prisoner to solitary as soon as the stun is over */
+	void ArrestAfterStun() { bArrestPending = bIsTased; }
+	bool IsArrestPending() const { return bArrestPending; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
+	void Heal(float Amount);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
 	void Server_AttachCarriedActor(AActor* TargetActor);
@@ -149,6 +166,27 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
 	void ApplyHealthDamage(float Amount);
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Admin")
+	EAdminGameMode GetAdminGameMode() const { return AdminGameMode; }
+
+	/** True when the cheat was toggled on, or comes with the current admin game mode */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Admin")
+	bool HasAdminCheat(EAdminCheat Cheat) const { return IsAdminCheatToggled(Cheat) || IsAdminCheatFromMode(Cheat); }
+
+	bool IsAdminCheatToggled(EAdminCheat Cheat) const { return (AdminCheatFlags & (1 << static_cast<uint8>(Cheat))) != 0; }
+	bool IsAdminCheatFromMode(EAdminCheat Cheat) const;
+	bool IsAdminFlying() const { return AdminGameMode != EAdminGameMode::Normal; }
+	bool IsAdminSpectating() const { return AdminGameMode == EAdminGameMode::Spectator; }
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Admin")
+	void AdminSetGameMode(EAdminGameMode NewMode);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Admin")
+	void AdminSetCheat(EAdminCheat Cheat, bool bEnable);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Admin")
+	void AdminRefillVitals();
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Settings")
 	float GetMouseSensitivity() const { return MouseSensitivity; }
 
@@ -188,6 +226,17 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
+
+	/** Owner-only right arm that grips the held tool in first person */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMeshComponent> FirstPersonArmMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> FirstPersonArm_Shaft;
+
+	/** Same arm with a bent wrist, so the flashlight points along the forearm */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> FirstPersonArm_Flashlight;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TArray<TObjectPtr<UStaticMeshComponent>> EquippedUpgradeAttachments;
@@ -245,6 +294,10 @@ protected:
 	void OnRep_PickAxeMode();
 
 	void RefreshEquippedToolVisuals();
+	/** True when the tool sits in the body's hand (other players and 3rd person), false for the owner's 1st-person view */
+	bool ShouldShowToolOnBody() const;
+	void UpdateFirstPersonArm();
+	bool bToolOnBody = false;
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
 
@@ -264,6 +317,30 @@ protected:
 	UFUNCTION()
 	void OnRep_IsTased();
 
+	/** Last part of the stun: the body gets back on its feet, control returns when it stands */
+	UPROPERTY(Replicated)
+	bool bGettingUp = false;
+
+	UPROPERTY(Replicated)
+	bool bHandsUp = false;
+
+	/** Server: what happens when the current stun ends */
+	bool bArrestPending = false;
+	bool bFaintPending = false;
+
+	/** Where the knocked-down body is in fall -> lie -> get up */
+	uint8 KnockdownPose = 0;
+	float KnockdownPoseTimer = 0.f;
+
+	void StartKnockdown(float DurationSeconds);
+	void FinishKnockdown();
+	void Faint();
+	void WakeUpInDorm();
+	bool UpdateKnockdownAnimation(float DeltaSeconds);
+	void PlayOneShot(UAnimSequence* Anim, float Seconds);
+	USceneComponent* GetCatchParent() const;
+
+	double NextShoveTime = 0.0;
 	float TaseStunTimer = 0.f;
 	float TaseCameraAlpha = 0.f;
 
@@ -355,6 +432,24 @@ protected:
 	float TimeSinceLastDamage = 999.f;
 	float StaminaRegenDelayTimer = 0.f;
 
+	UPROPERTY(ReplicatedUsing = OnRep_AdminState, BlueprintReadOnly, Category = "RocketYard|Admin")
+	EAdminGameMode AdminGameMode = EAdminGameMode::Normal;
+
+	UPROPERTY(ReplicatedUsing = OnRep_AdminState, BlueprintReadOnly, Category = "RocketYard|Admin")
+	uint8 AdminCheatFlags = 0;
+
+	UFUNCTION()
+	void OnRep_AdminState();
+
+	/** Where the player entered spectator mode; used when they leave it inside a wall or under the map */
+	FVector SpectatorReturnLocation = FVector::ZeroVector;
+
+	void ApplyAdminState();
+	void PlaceAfterSpectating();
+	/** Walking, or flying while an admin game mode asks for it */
+	void RestoreMovementMode();
+	void SetMoveSpeed(bool bSprinting);
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
 	void Server_SetSprinting(bool bNewSprinting);
 
@@ -384,6 +479,24 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ShoveAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> ToolSwingAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> HandsUpAnim;
+
+	/** Fall, Loop, GetUp */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<TObjectPtr<UAnimSequence>> TasedAnims;
+
+	/** Idle, Walk, Run, Jump with the right hand gripping an upright shaft (pickaxe, hoe, rod) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<TObjectPtr<UAnimSequence>> ToolHoldAnims;
+
+	/** Idle, Walk, Run, Jump with the right hand pointing the flashlight forward */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<TObjectPtr<UAnimSequence>> FlashlightHoldAnims;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;

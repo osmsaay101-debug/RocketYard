@@ -1,5 +1,10 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
-#include "Engine/DataTable.h"
+#include "AI_And_Events/DockNpc.h"
+#include "Components/BoxComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
@@ -7,6 +12,13 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Engine/DataTable.h"
 #include "Net/UnrealNetwork.h"
+
+namespace
+{
+	// On the dorm pier next to the moored black market ship
+	const FVector MarketSpot(22600.f, -15030.f, 155.f);
+	constexpr float MarketYaw = 90.f;
+}
 
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
@@ -17,6 +29,62 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 	if (BMTableFinder.Succeeded())
 	{
 		BlackMarketTable = BMTableFinder.Object;
+	}
+
+	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+	RootComponent = Root;
+
+	StallMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StallMesh"));
+	StallMesh->SetupAttachment(Root);
+	StallMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrateFinder(TEXT("/Game/Art/Cave/SM_Cave_CrateStack.SM_Cave_CrateStack"));
+	if (CrateFinder.Succeeded())
+	{
+		StallMesh->SetStaticMesh(CrateFinder.Object);
+		StallMesh->SetRelativeScale3D(FVector(0.62f));
+	}
+
+	SmugglerMesh = FDockNpc::Create(this, Root, FVector(0.f, 105.f, 0.f));
+	InteractBox = FDockNpc::CreateInteractBox(this, Root, FVector(0.f, 45.f, 85.f), FVector(62.f, 105.f, 90.f));
+
+	StallLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StallLight"));
+	StallLight->SetupAttachment(Root);
+	StallLight->SetRelativeLocation(FVector(35.f, 45.f, 190.f));
+	StallLight->SetIntensityUnits(ELightUnits::Lumens);
+	StallLight->SetIntensity(800.f);
+	StallLight->SetAttenuationRadius(480.f);
+	StallLight->SetLightColor(FLinearColor(0.72f, 0.35f, 1.f));
+	StallLight->SetCastShadows(false);
+}
+
+void ABlackMarketShipBase::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// The map instance has no placement of its own
+	if (GetActorLocation().IsNearlyZero(10.f))
+	{
+		SetActorLocationAndRotation(MarketSpot, FRotator(0.f, MarketYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	OnRep_IsDocked();
+}
+
+void ABlackMarketShipBase::SetDocked(bool bNewDocked)
+{
+	if (HasAuthority())
+	{
+		bIsDocked = bNewDocked;
+		OnRep_IsDocked();
+	}
+}
+
+void ABlackMarketShipBase::OnRep_IsDocked()
+{
+	SmugglerMesh->SetVisibility(bIsDocked);
+	StallLight->SetVisibility(bIsDocked);
+	if (bIsDocked)
+	{
+		FDockNpc::PlayIdle(SmugglerMesh);
 	}
 }
 
@@ -30,20 +98,22 @@ void ABlackMarketShipBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 
 void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 {
-	if (!bIsDocked)
-	{
-		return;
-	}
-
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_OpenBlackMarketUI(this);
+		if (bIsDocked)
+		{
+			PC->Client_OpenBlackMarketUI(this);
+		}
+		else
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kacakci aksam kontrolunde saklaniyor. Gece olunca geri gelir.")));
+		}
 	}
 }
 
 FText ABlackMarketShipBase::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Gemi Altı Kara Borsa"));
+	return FText::FromString(bIsDocked ? TEXT("[E] Kara Borsa") : TEXT("[E] Kara Borsa (Kapali)"));
 }
 
 bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault)
@@ -102,6 +172,13 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	}
 
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	const bool bIsBag = FoundItem.ItemId == FName(TEXT("XRayProofBag"));
+	const bool bIsTank = FoundItem.ItemId == FName(TEXT("OxygenTank"));
+	if ((bIsBag && Stash->bHasXRayProofBag) || (bIsTank && Stash->bHasOxygenTank))
+	{
+		return false; // Already owned
+	}
+
 	if (bMustUseSharedVault)
 	{
 		AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
@@ -117,9 +194,13 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 		return false;
 	}
 
-	if (FoundItem.ItemId == FName(TEXT("XRayProofBag")))
+	if (bIsBag)
 	{
 		Stash->bHasXRayProofBag = true;
+	}
+	else if (bIsTank)
+	{
+		Stash->EquipOxygenTank();
 	}
 	else
 	{

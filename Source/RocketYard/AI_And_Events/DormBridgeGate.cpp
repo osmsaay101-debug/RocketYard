@@ -212,7 +212,7 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 					}
 					if (NearestGuard)
 					{
-						NearestGuard->DirectToLocation(GateApproach, 10.f);
+						NearestGuard->DirectToLocation(GateApproach, 10.f, GetActorLocation());
 					}
 				}
 				if (GS->PhaseTimeRemaining <= 2.5f)

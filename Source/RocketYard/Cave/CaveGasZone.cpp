@@ -65,7 +65,10 @@ void ACaveGasZone::Tick(float DeltaSeconds)
 		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 		{
 			Stash->SetInsideCave(true);
-			Stash->CurrentOxygen = FMath::Max(0.f, Stash->CurrentOxygen - 10.f);
+			if (!Prisoner->HasAdminCheat(EAdminCheat::InfiniteOxygen))
+			{
+				Stash->CurrentOxygen = FMath::Max(0.f, Stash->CurrentOxygen - 10.f);
+			}
 			Stash->AddSuspicion(4.f);
 			bFullyPoisoned = (Stash->CurrentOxygen <= 10.f);
 			// Helium squeaky voice: 6 min on partial exposure, 10 min (600s) when fully poisoned!

@@ -501,11 +501,9 @@ def build_interior():
     # plus a brass truss arm bridging forward to the pole top at (0, -2.55, 5.95)!
     mb.box((0.0, -1.75, 5.95), (0.14, 1.80, 0.10), "brass")  # Brass canopy extension beam to pole
     mb.ring_tube((0.0, -2.55, 5.95), 0.24, 0.035, "brass", major_seg=20, minor_seg=8)
-    # Faceted Mirror Disco Ball right under the canopy front rim
+    # Faceted Mirror Disco Ball mount stem (actual spinning glowing disco ball is exported separately as SM_Boat_StripClub_DiscoBall!)
     db_x, db_y, db_z = 0.0, -1.15, 5.32
     mb.cylinder((db_x, db_y, db_z + 0.45), 0.025, 0.35, "brass", segments=10)
-    mb.sphere((db_x, db_y, db_z), 0.38, "chrome", u_seg=18, v_seg=12, smooth=False)  # Flat-shaded facets!
-    mb.ring_tube((db_x, db_y, db_z), 0.385, 0.016, "neon_pink", major_seg=24, minor_seg=6)
 
     # 4 Angled Club Spotlight Housings under canopy rim
     spot_specs = [
@@ -520,48 +518,89 @@ def build_interior():
         mb.cylinder((spx, spy - 0.10, spz - 0.10), 0.095, 0.04, lens_mat, segments=14, rot_euler=(rx, ry, 0.0))
 
     # ------------------------------------------------------------------
-    # 5. Rear Neon Cocktail Bar (with spacious 1.15m bartender standing aisle behind counter!),
-    #    Backlit Bottle Wall, 3 Bar Stools & Twin Speaker Towers
+    # 5. Rear Neon Cocktail Bar (with spacious bartender aisle + RICH VISIBLE BACK-BAR DISPLAY!),
+    #    Front-Counter Drinks/Shaker, Back-Bar Credenza, Draft Taps, 30+ Bottles, Hanging Glass Rack
     # ------------------------------------------------------------------
-    bar_y = 1.65
-    # Bar counter (2.40m wide so there's also a clear entry gap on both sides to walk behind the bar!)
-    mb.box((0.0, bar_y, DECK_Z + 0.52), (2.40, 0.58, 1.04), "wood")
-    mb.box((0.0, bar_y, DECK_Z + 1.06), (2.56, 0.70, 0.07), "brass")           # Brass bar top
-    mb.box((0.0, bar_y - 0.30, DECK_Z + 0.96), (2.36, 0.04, 0.04), "neon_gold")  # Under-counter LED
-    mb.cylinder((0.0, bar_y - 0.42, DECK_Z + 0.18), 0.024, 2.30, "brass", segments=12,
+    bar_y = 1.48
+    # Front bar counter (2.45m wide with side entry gaps to step behind the bar)
+    mb.box((0.0, bar_y, DECK_Z + 0.52), (2.45, 0.56, 1.04), "wood")
+    mb.box((0.0, bar_y, DECK_Z + 1.06), (2.60, 0.68, 0.07), "brass")            # Brass bar top
+    mb.box((0.0, bar_y - 0.29, DECK_Z + 0.96), (2.40, 0.04, 0.04), "neon_gold") # Under-counter LED
+    mb.cylinder((0.0, bar_y - 0.40, DECK_Z + 0.18), 0.024, 2.35, "brass", segments=12,
                 rot_euler=(0.0, math.pi / 2.0, 0.0))  # Foot rail
+
+    # Props RIGHT ON TOP of the front bar counter (cocktail shaker, 3 served glasses, brass draft beer tap!)
+    ct_z = DECK_Z + 1.095
+    # Chrome cocktail shaker + ice bucket near bartender's right hand
+    mb.cylinder((-0.38, bar_y + 0.04, ct_z + 0.11), 0.042, 0.22, "chrome", segments=14, radius2=0.028)
+    mb.cylinder((-0.38, bar_y + 0.04, ct_z + 0.235), 0.024, 0.04, "brass", segments=12)
+    # 3 served cocktail / martini glasses along the counter
+    for gx, gmat in [(-0.78, "bottle_pink"), (0.42, "bottle_cyan"), (0.86, "bottle_amber")]:
+        mb.cylinder((gx, bar_y - 0.06, ct_z + 0.006), 0.042, 0.012, "glass", segments=12)
+        mb.cylinder((gx, bar_y - 0.06, ct_z + 0.065), 0.008, 0.11, "glass", segments=8)
+        mb.cylinder((gx, bar_y - 0.06, ct_z + 0.155), 0.010, 0.08, gmat, segments=12, radius2=0.056)
+    # Vintage twin brass draft beer tap tower on right corner of front counter
+    mb.cylinder((1.05, bar_y + 0.05, ct_z + 0.16), 0.042, 0.32, "brass", segments=14)
+    mb.box((1.05, bar_y + 0.05, ct_z + 0.32), (0.18, 0.06, 0.05), "brass")
+    for dx in (-0.055, 0.055):
+        mb.cylinder((1.05 + dx, bar_y + 0.05, ct_z + 0.42), 0.014, 0.14, "velvet", segments=10, rot_euler=(0.18, 0, 0))
 
     # 3 Crimson-Velvet Brass-Pedestal Bar Stools in front of bar
     for stx in (-0.78, 0.0, 0.78):
-        sty = bar_y - 0.66
+        sty = bar_y - 0.65
         mb.cylinder((stx, sty, DECK_Z + 0.03), 0.20, 0.04, "brass", segments=14)
         mb.cylinder((stx, sty, DECK_Z + 0.37), 0.035, 0.66, "brass", segments=12)
         mb.ring_tube((stx, sty, DECK_Z + 0.22), 0.15, 0.015, "brass", major_seg=14, minor_seg=6)
         mb.cylinder((stx, sty, DECK_Z + 0.74), 0.20, 0.10, "velvet", segments=16)
 
-    # Tall Arched Backlit Liquor Display Wall pushed back to Y = +3.18m
-    # -> Leaves a spacious 1.12m deep x 2.5m wide bartender workspace (Y = 1.94m .. 3.05m)!
-    wall_y = 3.18
-    mb.box((0.0, wall_y, DECK_Z + 1.45), (3.00, 0.26, 2.90), "wood")
+    # RICH VISIBLE BACK-BAR DISPLAY & CREDENZA placed CLEANLY IN FRONT OF rear bulkhead (Y = 2.68m!)
+    # Leaves a comfortable 0.90m standing aisle for bartender at Y = 2.12m (between 1.76m and 2.50m)!
+    wall_y = 2.68
+    # Back-bar lower wooden credenza cabinet + brass countertop (sits right behind bartender!)
+    mb.box((0.0, wall_y - 0.16, DECK_Z + 0.46), (2.95, 0.44, 0.92), "wood")
+    mb.box((0.0, wall_y - 0.16, DECK_Z + 0.94), (3.04, 0.48, 0.05), "brass")
+    # Decorative oak rum/whiskey mini-barrels & stacked crystal tumblers on the back credenza!
+    for bx in (-1.18, 1.18):
+        mb.cylinder((bx, wall_y - 0.18, DECK_Z + 1.14), 0.16, 0.34, "wood", segments=14, rot_euler=(math.pi / 2, 0, 0))
+        mb.ring_tube((bx, wall_y - 0.18, DECK_Z + 1.14), 0.165, 0.015, "brass", major_seg=14, minor_seg=6)
+    for gi in range(6):
+        gx = -0.75 + gi * 0.14
+        mb.cylinder((gx, wall_y - 0.22, DECK_Z + 1.03), 0.034, 0.12, "glass", segments=10)
+    # Tall Backlit Mirror & Liquor Shelf Unit rising cleanly from credenza (Z = +0.96 .. +2.78m)
+    mb.box((0.0, wall_y, DECK_Z + 1.86), (3.00, 0.18, 1.88), "wood")
+    mb.box((0.0, wall_y - 0.10, DECK_Z + 1.86), (2.78, 0.03, 1.68), "chrome")    # Back-bar mirror panel!
     # Glowing Neon-Pink display frame border
-    mb.box((-1.43, wall_y - 0.14, DECK_Z + 1.65), (0.05, 0.05, 1.90), "neon_pink")
-    mb.box(( 1.43, wall_y - 0.14, DECK_Z + 1.65), (0.05, 0.05, 1.90), "neon_pink")
-    mb.box(( 0.00, wall_y - 0.14, DECK_Z + 2.60), (2.90, 0.05, 0.05), "neon_pink")
-    # 3 Backlit Liquor Shelves + 24 Colorful Stylized Bottles
+    mb.box((-1.43, wall_y - 0.12, DECK_Z + 1.86), (0.05, 0.05, 1.82), "neon_pink")
+    mb.box(( 1.43, wall_y - 0.12, DECK_Z + 1.86), (0.05, 0.05, 1.82), "neon_pink")
+    mb.box(( 0.00, wall_y - 0.12, DECK_Z + 2.76), (2.92, 0.05, 0.05), "neon_pink")
+    # 3 Backlit Brass Liquor Shelves + 30 Colorful Stylized Bottles (10 per row!)
     bottle_mats = ["bottle_green", "bottle_amber", "bottle_cyan", "bottle_pink", "neon_gold"]
-    for row_i, shelf_z in enumerate([DECK_Z + 1.20, DECK_Z + 1.68, DECK_Z + 2.14]):
-        mb.box((0.0, wall_y - 0.16, shelf_z), (2.76, 0.24, 0.04), "brass")
-        mb.box((0.0, wall_y - 0.10, shelf_z + 0.03), (2.70, 0.03, 0.03), "neon_gold")
-        for bi in range(8):
-            bx = -1.18 + bi * 0.337
+    for row_i, shelf_z in enumerate([DECK_Z + 1.24, DECK_Z + 1.68, DECK_Z + 2.12]):
+        mb.box((0.0, wall_y - 0.18, shelf_z), (2.82, 0.26, 0.035), "brass")
+        mb.box((0.0, wall_y - 0.11, shelf_z + 0.028), (2.76, 0.025, 0.025), "neon_gold")
+        for bi in range(10):
+            bx = -1.26 + bi * 0.28
             bm_key = bottle_mats[(bi + row_i * 2) % len(bottle_mats)]
-            bh = 0.24 + ((bi * 7 + row_i * 3) % 3) * 0.04
-            mb.cylinder((bx, wall_y - 0.17, shelf_z + 0.02 + bh * 0.5), 0.048, bh, bm_key, segments=10)
-            mb.cylinder((bx, wall_y - 0.17, shelf_z + 0.02 + bh + 0.045), 0.018, 0.09, bm_key, segments=8)
+            bh = 0.23 + ((bi * 5 + row_i * 3) % 3) * 0.045
+            br = 0.044 if (bi % 3 != 0) else 0.056
+            mb.cylinder((bx, wall_y - 0.20, shelf_z + 0.02 + bh * 0.5), br, bh, bm_key, segments=10)
+            mb.cylinder((bx, wall_y - 0.20, shelf_z + 0.02 + bh + 0.045), 0.017, 0.09, bm_key, segments=8)
+            mb.cylinder((bx, wall_y - 0.20, shelf_z + 0.02 + bh + 0.095), 0.020, 0.02, "brass", segments=8)
 
-    # Twin Stacked Dual-Woofer Speaker Towers flanking the rear bar wall (clear of bartender entry!)
-    add_speaker_tower(mb, -2.28, 2.75, DECK_Z, rot_z= 0.24, stacked=True)
-    add_speaker_tower(mb,  2.28, 2.75, DECK_Z, rot_z=-0.24, stacked=True)
+    # Overhead Brass Hanging Wine-Glass Rack (right above the bartender & bar!) with 10 hanging glasses!
+    rack_z = DECK_Z + 2.58
+    mb.box((0.0, bar_y + 0.12, rack_z), (2.20, 0.42, 0.04), "brass")
+    for rx in (-0.98, 0.98):
+        mb.cylinder((rx, bar_y + 0.12, rack_z + 0.32), 0.018, 0.62, "brass", segments=10)
+    for gi in range(10):
+        gx = -0.95 + gi * 0.21
+        mb.cylinder((gx, bar_y + 0.12, rack_z - 0.04), 0.032, 0.012, "glass", segments=10)
+        mb.cylinder((gx, bar_y + 0.12, rack_z - 0.10), 0.007, 0.11, "glass", segments=8)
+        mb.cylinder((gx, bar_y + 0.12, rack_z - 0.18), 0.042, 0.075, "glass", segments=10, radius2=0.015)
+
+    # Twin Stacked Dual-Woofer Speaker Towers flanking the rear bar wall
+    add_speaker_tower(mb, -2.28, 2.45, DECK_Z, rot_z= 0.24, stacked=True)
+    add_speaker_tower(mb,  2.28, 2.45, DECK_Z, rot_z=-0.24, stacked=True)
 
     # 2 Smaller Floor Monitor Speakers beside mid-deck gunwales (Concept A detail!)
     add_speaker_tower(mb, -2.62, -3.55, DECK_Z, rot_z=-1.35, stacked=False)
@@ -658,8 +697,52 @@ def build_gangplank():
     print(f"[EXPORT] Gangplank ({len(gp_obj.data.vertices)} verts) -> {gp_fbx}")
 
 
+def build_disco_ball():
+    """Export standalone centered faceted glowing disco ball for spinning ADiscoBallActor."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    mats = create_club_materials()
+    mb = MeshBuilder("SM_Boat_StripClub_DiscoBall", mats)
+
+    # Core faceted mirror sphere (radius 0.40m = 40cm)
+    mb.sphere((0.0, 0.0, 0.0), 0.40, "chrome", u_seg=20, v_seg=12, smooth=False)
+    # Brass top collar + equator ring
+    mb.cylinder((0.0, 0.0, 0.40), 0.09, 0.06, "brass", segments=14)
+    mb.ring_tube((0.0, 0.0, 0.0), 0.405, 0.014, "neon_pink", major_seg=24, minor_seg=6)
+    # Glowing colored mirror-tile accents studded around 3 latitude rings so spin is super vivid!
+    glow_keys = ["neon_pink", "neon_gold", "neon_purple"]
+    for row_i, lat_deg in enumerate([-36.0, 0.0, 36.0]):
+        lat = math.radians(lat_deg)
+        r_ring = 0.402 * math.cos(lat)
+        z_ring = 0.402 * math.sin(lat)
+        count = 12 if row_i == 1 else 9
+        for k in range(count):
+            ang = 2.0 * math.pi * k / count + row_i * 0.35
+            tx = r_ring * math.cos(ang)
+            ty = r_ring * math.sin(ang)
+            mb.box((tx, ty, z_ring), (0.042, 0.068, 0.068), glow_keys[(k + row_i) % 3],
+                   rot_euler=(0.0, -lat, ang))
+
+    db_obj = mb.finish(rot_z_deg=0.0)
+    db_fbx = os.path.join(OUT_DIR, "SM_Boat_StripClub_DiscoBall.fbx")
+    bpy.ops.object.select_all(action='DESELECT')
+    db_obj.select_set(True)
+    bpy.context.view_layer.objects.active = db_obj
+    bpy.ops.export_scene.fbx(
+        filepath=db_fbx,
+        use_selection=True,
+        global_scale=1.0,
+        apply_unit_scale=True,
+        apply_scale_options='FBX_SCALE_ALL',
+        axis_forward='-Z',
+        axis_up='Y',
+        mesh_smooth_type='FACE',
+    )
+    print(f"[EXPORT] DiscoBall ({len(db_obj.data.vertices)} verts) -> {db_fbx}")
+
+
 if __name__ == "__main__":
     build_clean_hull()
     build_interior()
     build_gangplank()
+    build_disco_ball()
     print("[DONE] VIP Club Yacht build complete!")

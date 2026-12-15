@@ -2,16 +2,43 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
+#include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
 #include "AI_GuardPatrol.generated.h"
 
 class ACH_Prisoner;
 class UAnimSequence;
 class UStaticMeshComponent;
 class UPointLightComponent;
+class USpotLightComponent;
 class USoundBase;
+class UMaterialInterface;
 
+/** What a standing guard is busy with; picks the clip on every machine */
+UENUM()
+enum class EGuardAct : uint8
+{
+	None,
+	Watch,
+	Point,
+	Search,
+	Inspect
+};
+
+/** Which part of the island a guard looks after, decided by where the map placed them */
+enum class EGuardPost : uint8
+{
+	Bridge,
+	Dorm,
+	Road
+};
+
+/**
+ * Day: patrol, and pat down prisoners with high suspicion. Evening: man the checkpoints and send everyone to the dorm.
+ * Night: curfew patrol with a lamp. Runners and attackers are chased and tased; whoever is caught red-handed goes to solitary.
+ */
 UCLASS(Blueprintable)
-class ROCKETYARD_API AAI_GuardPatrol : public ACharacter
+class ROCKETYARD_API AAI_GuardPatrol : public ACharacter, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -21,6 +48,12 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** A bribe ends a pat-down or lowers suspicion; with a clean record the guard just talks */
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+	static AAI_GuardPatrol* FindNearest(const UWorld* World, const FVector& Location, float MaxDistance);
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsAlerted, BlueprintReadOnly, Category = "RocketYard|Guard")
 	bool bIsAlerted = false;
@@ -61,9 +94,8 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	void ProvokeByPrisoner(ACH_Prisoner* Offender);
 
-	/** Server: Send guard to inspect a specific location (e.g. sabotaged fuse box or evening bridge gate) */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
-	void DirectToLocation(const FVector& TargetLoc, float HoldSeconds = 6.f);
+	/** Server: send the guard to a place (sabotaged fuse box, evening gate, a brawl) and keep them busy there for HoldSeconds */
+	void DirectToLocation(const FVector& TargetLoc, float HoldSeconds, const FVector& LookAt, EGuardAct ArrivalAct = EGuardAct::Inspect);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
@@ -76,6 +108,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
 	TObjectPtr<UStaticMeshComponent> TaserMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> TaserBaseMaterial;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
 	TObjectPtr<UPointLightComponent> TaserSparkLight;
@@ -98,12 +133,62 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
 	TObjectPtr<UAnimSequence> StandUpAnim;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TObjectPtr<UAnimSequence> TaseAnim;
+
+	/** Standing clips, indexed by EGuardAct */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
+	TArray<TObjectPtr<UAnimSequence>> ActAnims;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
+	TObjectPtr<USpotLightComponent> ChestLamp;
+
 private:
 	UFUNCTION()
 	void OnRep_IsAlerted();
 
+	UPROPERTY(Replicated)
+	EGuardAct Act = EGuardAct::None;
+
+	EGuardPost Post = EGuardPost::Road;
+	FVector HomeLocation = FVector::ZeroVector;
+
 	FVector DirectedTargetLocation = FVector::ZeroVector;
+	FVector DirectedLookAt = FVector::ZeroVector;
+	EGuardAct DirectedAct = EGuardAct::Inspect;
 	float DirectedTimer = 0.f;
+	float DirectedTravelTimer = 0.f;
+
+	// Pat-down
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> FriskTarget;
+	bool bSearching = false;
+	float FriskTimer = 0.f;
+	float FriskCooldown = 0.f;
+	float ShoutCooldown = 0.f;
+	FVector FriskSpot = FVector::ZeroVector;
+
+	// Walking
+	FVector MoveGoal = FVector::ZeroVector;
+	float BestGoalDistance = 0.f;
+	float NoProgressTimer = 0.f;
+	float AttackAnimTimer = 0.f;
+
+	EDayPhase GetPhase() const;
+	void TickChase(float DeltaSeconds);
+	void TickFrisk(float DeltaSeconds);
+	void TickDirected(float DeltaSeconds);
+	void TickDuty(float DeltaSeconds);
+	void LookForPrisoners(float DeltaSeconds);
+	void BeginFrisk(ACH_Prisoner* Prisoner);
+	void EndFrisk(float Cooldown);
+	void StopChase();
+
+	/** Walks straight at the goal, stepping around whatever is in the way. Returns true on arrival. */
+	bool WalkTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
+	void FaceTowards(const FVector& Location, float DeltaSeconds);
+	void HoldPost(const FVector& Spot, const FVector& LookAt, float DeltaSeconds);
+	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message);
 
 	void RefreshTaserVisuals();
 	void UpdateLocomotionAnimation();
@@ -117,7 +202,6 @@ private:
 
 	int32 CurrentWaypointIndex = 0;
 	float WaypointPauseTimer = 0.f;
-	float StuckTimer = 0.f;
 	float ChaseGiveUpTimer = 0.f;
 	float TaseCooldownTimer = 0.f;
 	float TaserFlashTimer = 0.f;
@@ -125,6 +209,4 @@ private:
 	float TripPhaseTimer = 0.f;
 	float StandUpPhaseTimer = 0.f;
 	bool bHasTrippedThisChase = false;
-	FVector LastProgressLocation = FVector::ZeroVector;
-	bool bMovedThisTick = false;
 };

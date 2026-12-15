@@ -5,10 +5,13 @@
 #include "WBP_MainMenuBase.generated.h"
 
 class UButton;
+class UBorder;
 class UCheckBox;
 class UEditableTextBox;
+class UImage;
 class UTextBlock;
 class USteamLobbySubsystem;
+class ACharacterPreviewStage;
 
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_MainMenuBase : public UUserWidget
@@ -60,6 +63,30 @@ protected:
 	TObjectPtr<UButton> Btn_CloseLobby;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_PreviewCharacter;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_CyclePreviewAnim;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_ClosePreview;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> Border_CharacterPreview;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_CharacterPreview;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Txt_PreviewAnimName;
+
+	UPROPERTY(Transient)
+	TObjectPtr<ACharacterPreviewStage> PreviewStage;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> CharacterPreviewMID;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UEditableTextBox> Edit_DirectIP;
 
 	UPROPERTY(Transient)
@@ -91,6 +118,15 @@ protected:
 
 	UFUNCTION()
 	void HandleCloseLobbyClicked();
+
+	UFUNCTION()
+	void HandlePreviewCharacterClicked();
+
+	UFUNCTION()
+	void HandleCyclePreviewAnimClicked();
+
+	UFUNCTION()
+	void HandleClosePreviewClicked();
 
 	UFUNCTION()
 	void HandleLobbyCreateComplete(bool bSuccess);

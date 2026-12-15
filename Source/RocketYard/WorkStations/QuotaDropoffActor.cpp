@@ -4,6 +4,8 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "UObject/ConstructorHelpers.h"
 
 AQuotaDropoffActor::AQuotaDropoffActor()
 {
@@ -11,6 +13,31 @@ AQuotaDropoffActor::AQuotaDropoffActor()
 
 	DropoffMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DropoffMesh"));
 	RootComponent = DropoffMesh;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BinFinder(TEXT("/Game/Art/Props/Gameplay/SM_QuotaBin.SM_QuotaBin"));
+	if (BinFinder.Succeeded())
+	{
+		BinMesh = BinFinder.Object;
+		DropoffMesh->SetStaticMesh(BinMesh);
+	}
+}
+
+void AQuotaDropoffActor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	// The map instance still carries the grey placeholder cube, centred on its origin and stretched
+	const UStaticMesh* Current = DropoffMesh->GetStaticMesh();
+	const bool bIsPlaceholder = !Current || Current->GetFName() == FName(TEXT("Cube"));
+	if (BinMesh && bIsPlaceholder)
+	{
+		const float CubeHalfHeight = Current ? DropoffMesh->Bounds.BoxExtent.Z : 0.f;
+		DropoffMesh->SetMobility(EComponentMobility::Movable);
+		DropoffMesh->SetStaticMesh(BinMesh);
+		DropoffMesh->EmptyOverrideMaterials();
+		DropoffMesh->SetWorldScale3D(FVector::OneVector);
+		DropoffMesh->AddWorldOffset(FVector(0.f, 0.f, -CubeHalfHeight));
+	}
 }
 
 void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
@@ -22,36 +49,44 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
-	if (!Prisoner || !PC || !Prisoner->GetStashComponent())
-	{
-		return;
-	}
-
-	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-	if (Stash->LegalBasket.Num() == 0)
-	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Teslim edilecek yasal kaynak yok.")));
-		return;
-	}
-
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
-	int32 TotalDelivered = 0;
+	if (!PC || !Stash || !GM)
+	{
+		return;
+	}
 
+	// Take only what today's quota still needs; tools, supports and spare goods stay in the basket
+	TArray<FName> ItemIds;
 	for (const FInventoryItemData& Item : Stash->LegalBasket)
 	{
-		const int32 Qty = FMath::Max(1, Item.Quantity);
-		TotalDelivered += Qty;
-		if (GM)
+		ItemIds.AddUnique(Item.ItemId);
+	}
+
+	int32 TotalDelivered = 0;
+	for (const FName ItemId : ItemIds)
+	{
+		const int32 Wanted = GM->GetRemainingQuota(ItemId);
+		const int32 Taken = Wanted > 0 ? Stash->TakeItem(false, ItemId, Wanted) : 0;
+		if (Taken > 0)
 		{
-			GM->AddResourceToQuota(Item.ItemId, Qty);
+			GM->AddResourceToQuota(ItemId, Taken);
+			TotalDelivered += Taken;
 		}
 	}
 
-	Stash->LegalBasket.Empty();
-	PC->Client_ShowStatusMessage(FText::Format(FText::FromString(TEXT("{0} adet kaynak günlük kotaya teslim edildi!")), FText::AsNumber(TotalDelivered)));
+	if (TotalDelivered > 0)
+	{
+		Stash->ReduceSuspicion(FMath::Min(10.f, TotalDelivered * 0.5f));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak gunluk kotaya teslim edildi!"), TotalDelivered)));
+	}
+	else
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak yok (odun, tas, saman, balik) ya da kota doldu.")));
+	}
 }
 
 FText AQuotaDropoffActor::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Günlük Kota Kaynaklarını Teslim Et"));
+	return FText::FromString(TEXT("[E] Gunluk Kotayi Teslim Et"));
 }

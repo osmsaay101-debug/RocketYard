@@ -1,14 +1,17 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Blueprint/UserWidget.h"
+#include "Activities/PrisonMiniGameActor.h"
 #include "Cave/CaveEmbeddedFindActor.h"
 #include "Cave/CaveMinecart.h"
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Components/InputComponent.h"
 #include "Engine/World.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "UI/WBP_AdminPanel.h"
 #include "UI/WBP_BlackMarketBase.h"
 #include "UI/WBP_CaveDiamondExtractMiniGame.h"
 #include "UI/WBP_CaveWeakSpotMiniGame.h"
@@ -18,6 +21,7 @@
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
 #include "UI/WBP_NightBoatTradeBase.h"
+#include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 #include "WorkStations/WorkNodeBase.h"
@@ -33,6 +37,98 @@ void APC_PrisonerController_K2::BeginPlay()
 		{
 			ActiveHUD->AddToViewport(0);
 		}
+	}
+}
+
+void APC_PrisonerController_K2::SetupInputComponent()
+{
+	Super::SetupInputComponent();
+
+	if (InputComponent)
+	{
+		InputComponent->BindKey(EKeys::F10, IE_Pressed, this, &APC_PrisonerController_K2::ToggleAdminPanel);
+	}
+}
+
+void APC_PrisonerController_K2::ToggleAdminPanel()
+{
+	if (AdminPanel && AdminPanel->IsInViewport())
+	{
+		AdminPanel->ClosePanel();
+		return;
+	}
+
+	if (!IsLocalController())
+	{
+		return;
+	}
+	if (!IsHostAdmin())
+	{
+		ShowHUDToast(FText::FromString(TEXT("Admin panelini sadece oyunu kuran (host) acabilir.")));
+		return;
+	}
+	// A visible cursor means another screen is open, and closing the panel would take the cursor away from it
+	if (ShouldShowMouseCursor())
+	{
+		return;
+	}
+
+	if (!AdminPanel)
+	{
+		AdminPanel = CreateWidget<UWBP_AdminPanel>(this, UWBP_AdminPanel::StaticClass());
+	}
+	if (AdminPanel)
+	{
+		AdminPanel->AddToViewport(25);
+		FocusWidgetUI(AdminPanel, false);
+	}
+}
+
+void APC_PrisonerController_K2::Server_AdminSetGameMode_Implementation(EAdminGameMode NewMode)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (IsHostAdmin() && Prisoner)
+	{
+		Prisoner->AdminSetGameMode(NewMode);
+	}
+}
+
+void APC_PrisonerController_K2::Server_AdminSetCheat_Implementation(EAdminCheat Cheat, bool bEnable)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (IsHostAdmin() && Prisoner)
+	{
+		Prisoner->AdminSetCheat(Cheat, bEnable);
+	}
+}
+
+void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction Action)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
+	if (!IsHostAdmin() || !Stash || !GM)
+	{
+		return;
+	}
+
+	switch (Action)
+	{
+	case EAdminAction::RefillVitals:
+		Prisoner->AdminRefillVitals();
+		break;
+	case EAdminAction::ResetSuspicion:
+		Stash->ResetSuspicion();
+		break;
+	case EAdminAction::GiveCash:
+		Stash->AddPersonalCoins(500);
+		break;
+	case EAdminAction::NextPhase:
+		GM->AdvancePhase();
+		break;
+	case EAdminAction::ToggleTimeFreeze:
+		GM->bPhaseTimerFrozen = !GM->bPhaseTimerFrozen;
+		break;
 	}
 }
 
@@ -186,6 +282,43 @@ void APC_PrisonerController_K2::Client_OpenBlackMarketUI_Implementation(AActor* 
 {
 	Super::Client_OpenBlackMarketUI_Implementation(MarketShipActor);
 	OpenBlackMarket(MarketShipActor);
+}
+
+void APC_PrisonerController_K2::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
+{
+	OpenRocketAssembly(RocketSite);
+}
+
+void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)
+{
+	if (!IsLocalController() || !Source)
+	{
+		return;
+	}
+	if (MiniGame && MiniGame->IsInViewport())
+	{
+		MiniGame->CloseMiniGame();
+	}
+
+	MiniGame = CreateWidget<UWBP_PrisonMiniGame>(this, UWBP_PrisonMiniGame::StaticClass());
+	if (MiniGame)
+	{
+		MiniGame->StartMiniGame(Source);
+		MiniGame->AddToViewport(20);
+		FocusWidgetUI(MiniGame, false);
+	}
+}
+
+void APC_PrisonerController_K2::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose)
+{
+	if (MiniGame && MiniGame->IsInViewport())
+	{
+		MiniGame->ShowFeedback(Message, bGood, bClose);
+	}
+	else
+	{
+		ShowHUDToast(FText::FromString(Message));
+	}
 }
 
 void APC_PrisonerController_K2::Client_ShowStatusMessage_Implementation(const FText& Message)
