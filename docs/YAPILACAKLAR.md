@@ -1,0 +1,1433 @@
+# Rocket Yard — Yapılacaklar Listesi (Fazlı)
+
+> **Aktif faz: F0 — Hazırlık ve ortak kararlar**
+> Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
+
+Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
+- Eski `IMPLEMENTATION_PLAN.md` içindeki "Faz 0–5" takvimi tarihçe olarak duruyor.
+- **Bundan sonra iş planı bu dosyadır.**
+
+## Nasıl kullanılır (insanlar ve yapay zeka için)
+
+| İşaret | Anlamı |
+| :--- | :--- |
+| `- [ ] **F1-03** …` | Açık, kimse almadı |
+| `- [ ] **F1-03** … — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f1-03-…` | Üzerinde çalışılıyor; başkası almaz |
+| `- [x] **F1-03** … — ✅ 2026-12-17 · Kişi 1 · a1b2c3d · PR #47` | Bitti: main'e merge edildi, "Bitti sayılır" kriterlerinin hepsi doğrulandı |
+| `  - ⚠️ Kısmen: …` | Maddenin altında: ne kaldığı |
+
+- **Aktif faz:** maddelerinin hepsi `[x]` olmayan ilk faz. Sadece onun maddelerine başlanır.
+- **Faz bitişi:** tüm maddeler ve "Faz çıkış testi" `[x]` olunca, faz başlığına `✅ TAMAMLANDI (tarih)` yazılır. En üstteki "Aktif faz" satırı da bir sonraki faza çevrilir.
+- **Acil düzeltme:** derlemeyi bozan ya da oyunu çökerten hata, aktif fazın "Acil düzeltmeler" bölümüne `Fn-Hm` diye eklenip hemen yapılır.
+- **Roller:**
+  - **Kişi 1:** Sistem, Multiplayer, C++.
+  - **Kişi 2:** Gameplay, mini oyunlar, UI.
+  - **Kişi 3:** Dünya, 3D, sanat, animasyon.
+  - Her fazda üç rol için de iş var. Kendi işin bittiyse aynı fazda başka maddeye yardım et ya da PR'ları test et.
+- **Boyut:**
+  - **S:** birkaç saat.
+  - **M:** 1–2 gün.
+  - **L:** 3 gün ve üzeri.
+- **Dosya satırları:** satır numaraları incelemenin yapıldığı tarihteki koddan alındı ve kayabilir. Fonksiyon adı esastır.
+
+## Fazlara genel bakış
+
+| Faz | Amaç | Durum |
+| :--- | :--- | :--- |
+| F0 | Hazırlık: güvenlik temizliği, ortak kararlar, test altyapısı | Aktif |
+| F1 | Sunucu yetkisi: hile açıklarını kapat, dünyadaki çarpışma ve materyal hataları | Bekliyor |
+| F2 | Oyuncuya görünürlük: HUD, pencereler, geri bildirim, gardiyan adaleti | Bekliyor |
+| F3 | Animasyon sistemi ve hareket hissi | Bekliyor |
+| F4 | Dünya senkronu ve iş mekanikleri (maden, ağaç, tarla, balık, kota) | Bekliyor |
+| F5 | Gemiler, ekonomi ve mini oyun derinliği | Bekliyor |
+| F6 | Kalıcılık ve çok oyunculu sağlamlık (PlayerState, kayıt, lobi) | Bekliyor |
+| F7 | Sanat birliği, temizlik ve performans | Bekliyor |
+| F8 | Erişilebilirlik, yerelleştirme ve yayın hazırlığı | Bekliyor |
+
+**Sıranın mantığı:**
+1. Önce oyunun güvenilir olması gerekiyor (F1).
+2. Sonra oyuncunun neler olduğunu görmesi (F2).
+3. Sonra hissinin iyi olması (F3).
+4. Bu üçü olmadan eklenen her içerik, bozuk bir temelin üstüne gelir.
+5. Yeni içerik (F4–F5) ancak bundan sonra gelir.
+6. Kalıcılık (F6) ve cila (F7–F8) en sonda.
+
+---
+
+## F0 — Hazırlık ve ortak kararlar
+
+Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonraki fazların dayandığı iki karar: sanat yönü ve dikey dilim tanımı.
+
+### Kişi 1
+
+- [ ] **F0-01** Repodaki AndroidFileServer güvenlik anahtarını kaldır
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Config/DefaultEngine.ini:40` (`SecurityToken=…`)
+  - **Sorun:** `/Script/AndroidFileServerEditor.AndroidFileServerRuntimeSettings` altındaki `SecurityToken` repoya commitlenmiş. Repo görülebilen herkes bu anahtarı kullanabilir.
+  - **Yapılacak:**
+    1. `SecurityToken=` satırını ini'den sil (ya da `bEnablePlugin=False` yap; mobil hedef yoksa eklentiyi kapat).
+    2. Editör açılınca yeni anahtar üretirse `Saved/` altına yazıldığından emin ol, repoya girmesin.
+    3. Git geçmişinden temizlemek gerekmiyor (yeni anahtar üretilince eskisi işe yaramaz), ama yeni anahtarın commitlenmediğini kontrol et.
+  - **Bitti sayılır:**
+    - [ ] `git grep -n SecurityToken` boş dönüyor.
+    - [ ] Editör açılıp kapandıktan sonra `git status` temiz.
+
+- [ ] **F0-02** Geliştirici başlangıç paketini sadece geliştirme build'inde ver
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:341-358` (`BeginPlay`, `HasAuthority()` bloğu)
+  - **Sorun:** Her `BeginPlay`'de oyuncuya 100 tahta, 100 metal destek, 100 içyağı ve en az 500 coin veriliyor (testte doğrulandı). Kodda shipping koruması yok. Bu, oyunun gerçek dengesinin test edilmesini engelliyor.
+  - **Yapılacak:**
+    1. Paketi veren kodu `#if !UE_BUILD_SHIPPING` içine al.
+    2. Ayrıca bir konsol değişkeniyle aç/kapa yap. Örnek: `ry.DevStarterKit 0/1`, varsayılan 0.
+    3. Yönetici panelinde (admin) "başlangıç paketi ver" düğmesi varsa ona bağla.
+  - **Bitti sayılır:**
+    - [ ] Varsayılan ayarla yeni oyunda zula boş başlıyor (PIE'de kontrol).
+    - [ ] `ry.DevStarterKit 1` ile paket geliyor.
+    - [ ] Shipping derlemesinde kod hiç yok.
+
+- [ ] **F0-03** Oyuncu sayısını her yerde 10 yap
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/UI/WBP_MainMenuBase.h:23` (`DefaultMaxPlayers = 8`), `Source/RocketYard/Core/RocketYardScaling.cpp:13,22,27,32,38` (8'e kısma), `Config/DefaultGame.ini:7` (`MaxPlayers=10`), `docs/GDD.md`
+  - **Sorun:** GDD 10 diyor, ini 10 diyor ve oturum sınırı artık 10 (`SteamLobbySubsystem.cpp:186`). Ama ana menü lobiyi varsayılan 8 slotla açıyor, ölçekleme kodu da her şeyi 8 oyuncuya kısıyor.
+  - **Yapılacak:**
+    1. Tek bir sabit tanımla (örnek: `RocketYard::MaxPlayers = 10`, ya da `URocketYardScalingLibrary` içinde).
+    2. Lobi, oturum ayarları ve ölçekleme kodu bu sabiti kullansın.
+    3. `RocketYardScaling` içindeki koltuk ve kota ölçekleme tablolarının 9 ve 10 oyuncu için değer verdiğini kontrol et.
+  - **Bitti sayılır:**
+    - [ ] Kodda ve ini'de 8 kişilik sınır kalmadı.
+    - [ ] Lobi 10 slotla açılıyor (log ya da Steam lobi bilgisi).
+    - [ ] Ölçekleme fonksiyonları 10 oyuncu için anlamlı değer döndürüyor.
+
+- [ ] **F0-04** ini düzeltmeleri
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Config/*.ini`
+  - **Sorun:** `bRequiresPushToTalk=true` `DefaultEngine.ini:26` içinde duruyor; GameSession bu ayarı `DefaultGame.ini`'den okur, bu yüzden etkisi yok.
+  - **Yapılacak:**
+    1. `bRequiresPushToTalk` ayarını `DefaultGame.ini` içinde `[/Script/Engine.GameSession]` bölümüne taşı.
+    2. Ses sohbetinin açık mikrofon / bas-konuş davranışını, oyunun kendi ayarıyla (`OpenMic`) çakışmadan doğrula.
+  - **Bitti sayılır:**
+    - [ ] İki oyunculu testte bas-konuş ve açık mikrofon ayarları beklenen şekilde çalışıyor.
+
+### Kişi 2
+
+- [ ] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu
+  - **Sahip:** Kişi 2 (3 kişi onaylar) · **Boyut:** S
+  - **Dosyalar:** yeni `docs/DIKEY_DILIM.md`
+  - **Sorun:** Oyunda çok sayıda yarım sistem var. Neyin "bitmiş" sayılacağının ortak tanımı yok.
+  - **Yapılacak:**
+    1. Gündüz iş → akşam kota teslimi ve köprü kontrolü → gece gemi satışı akışını adım adım yaz. Her adım için oyuncunun ne gördüğünü, duyduğunu ve ne kazandığını belirt.
+    2. Her adım için "ölçülebilir" kabul kriterleri yaz. Örnek: "kota çubuğu her teslimde güncellenir", "satış sonucu ekranda 3 sn görünür".
+    3. 3 kişi PR'da onaylasın.
+  - **Bitti sayılır:**
+    - [ ] `docs/DIKEY_DILIM.md` main'de.
+    - [ ] 3 kişinin onayı PR'da var.
+
+- [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `.github/pull_request_template.md` (eklendi), `AGENTS.md`
+  - **Yapılacak:**
+    1. Şablonu ekipçe gözden geçir.
+    2. Eksik soru varsa ekle.
+    3. İlk 2 PR'da gerçekten doldurulduğunu kontrol et.
+  - **Bitti sayılır:**
+    - [ ] Şablon üzerinde 3 kişi anlaştı.
+    - [ ] F0 içindeki en az bir PR şablonla açıldı.
+
+### Kişi 3
+
+- [ ] **F0-07** Sanat yönü kararı ve stil rehberi
+  - **Sahip:** Kişi 3 (3 kişi onaylar) · **Boyut:** M
+  - **Dosyalar:** yeni `docs/STIL_REHBERI.md`, örnek sahne `Content/Maps/TestMaps/Map_StyleTest.umap`
+  - **Sorun:** İki sanat tarzı karışık; oyunun "ucuz" görünmesinin en büyük nedeni bu.
+    - Bir yanda bilgisayarla üretilmiş, düz ve çizgi film tarzı tiling dokular var: çimen, kum, deniz, tahta, oluklu sac.
+    - Öbür yanda AI ile üretilmiş, parçalı ve ışığı içine işlenmiş atlaslar var: roket, kabin, gemiler, aletler, karakterler.
+  - **Yapılacak:**
+    1. 2–3 aday tarzı aynı küçük sahnede dene. Önerilen aday: "stilize low-poly", yani düz renk, hafif gradyan ve küçük bir palet dokusu.
+    2. Rehbere şunları yaz:
+       - renk paleti,
+       - doku çözünürlükleri (karakter 2048, prop 1024, büyük yapı 2048, 4096 yasak),
+       - üçgen bütçeleri (karakter, prop, gemi, bina),
+       - çarpışma kuralı (basit kutu/kapsül; complex-as-simple yalnızca zemin),
+       - LOD kuralı,
+       - adlandırma (`SM_`, `T_`, `M_`, `MI_`),
+       - AI ile üretilen modeli oyuna sokmadan önce yapılacak temizlik listesi.
+    3. 3 kişi karar versin. F7'deki sanat maddeleri bu karara göre yapılacak.
+  - **Bitti sayılır:**
+    - [ ] `docs/STIL_REHBERI.md` main'de.
+    - [ ] Test sahnesi main'de.
+    - [ ] 3 kişinin onayı PR'da.
+
+- [ ] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** yeni `Tools/Tests/` (Python editör betiği + çalıştırma talimatı)
+  - **Sorun:** İncelemede kullanılan 2 oyunculu PIE testi yerel bir geçici klasörde duruyor. Ekipte kimse aynı testi çalıştıramıyor.
+  - **Yapılacak:**
+    1. Sunucu + istemci PIE'yi başlatan bir betik yaz. Betik şunları loglasın:
+       - spawn konumu,
+       - yürüme ve koşma hızı,
+       - stamina,
+       - zıplama yüksekliği,
+       - sunucu/istemci konum farkı,
+       - göğüs kartı numaraları.
+    2. Betik birkaç sabit kameradan ekran görüntüsü alıp `Saved/SmokeTest/` altına koysun.
+    3. `Tools/Tests/README.md` içine tek komutla nasıl çalıştırılacağını yaz (`UnrealEditor.exe … -ExecCmds="py …"`).
+  - **Bitti sayılır:**
+    - [ ] Başka bir geliştirici talimatla testi kendi makinesinde çalıştırabildi.
+    - [ ] Log ve ekran görüntüleri oluşuyor.
+
+### Daha önce bitenler (biçim örneği)
+
+- [x] **F0-09** Mahkûm dokusundaki "yağlı boya" görünümünü gider ve yakadaki beyaz şeridi temizle — ✅ 2026-12-15 · Kişi 3 · d4a39e8 · PR #45
+  - [x] Fırça izleri kenar koruyan filtreyle bastırıldı; çizgiler, kemer ve fermuar keskin kaldı.
+  - [x] Yaka kenarındaki beyaz, tırtıklı şerit gitti (ışıklı ve ışıksız render ile kontrol edildi).
+- [x] **F0-10** Göğüs kartına her oyuncu için farklı mahkûm numarası — ✅ 2026-12-15 · Kişi 3 · d4a39e8 · PR #45
+  - [x] Sunucu 1000–9999 arası benzersiz numara veriyor, yeniden doğunca aynı kalıyor.
+  - [x] 2 oyunculu PIE: sunucu ve istemci her piyonda aynı numarayı görüyor, yürürken kartın üstünde kalıyor.
+
+### Acil düzeltmeler
+<!-- Fn-Hm biçiminde eklenir -->
+
+### Faz çıkış testi
+- [ ] F0-08 duman testi temiz main'de çalıştı; sonuç bir PR'a eklendi.
+- [ ] Stil rehberi ve dikey dilim belgesi main'de; 3 kişi okudu.
+
+---
+
+## F1 — Sunucu yetkisi ve dünyadaki temel hatalar
+
+Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kota ya da elmas üretemesin.
+
+**Ortak çözüm deseni:**
+- Sunucu, açtığı her mini oyun, teklif ya da iş için bir **oturum kaydı** tutar: oyuncu, nesne, başlangıç zamanı, beklenen sonuç aralığı.
+- İstemci yalnızca seçimini ya da girdisini yollar.
+- Sonucu ve ödülü sunucu hesaplar.
+- Debug komutları shipping'den çıkar.
+
+**İlk yapılacak:** F1-01 ile aynı PR'da `Source/RocketYard/Core/ServerSessions.h` gibi ortak bir yardımcı yazılsın. F1-02 … F1-05 bunu kullanır.
+
+### Kişi 1 — sunucu
+
+- [ ] **F1-01** Kaçak eşya seçimini sunucudaki bekleyen teklife bağla
+  - **Sahip:** Kişi 1 (+ Kişi 2 seçim penceresi) · **Boyut:** M
+  - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp:68` (`Server_SubmitContrabandChoice(const FInventoryItemData& Item, bool bHandOverToGuard)`), çağıran `UI/WBP_ChoicePromptBase.cpp:181`, buluntuyu üreten yerler (iş noktaları, mağara, maden)
+  - **Sorun:** Kaçak eşya seçim RPC'si eşyanın tamamını istemciden alıyor: kimlik, adet, değer. Değiştirilmiş bir istemci istediği eşyayı, istediği adette ve değerde yaratıyor. Kota anında doluyor, gemiye satılıp sınırsız para kazanılıyor.
+  - **Yapılacak:**
+    1. Buluntu oluştuğunda sunucu bir `FPendingFind` kaydı tutsun: `Id`, eşya, adet, kaynak aktör, zaman. Pencereyi açan Client RPC'ye yalnızca `Id` ve gösterilecek bilgiler gitsin.
+    2. Seçim RPC'si yalnızca `(Id, Seçim: GardiyanaVer | Sakla)` alsın. Sunucu şunları doğrulasın:
+       - kayıt bu oyuncuya ait,
+       - süresi dolmamış (ör. 30 sn),
+       - daha önce kullanılmamış.
+    3. Eşya, adet ve değer kayıttan alınsın; kayıt silinsin. Süresi dolan kayıt varsayılan seçimle ("gardiyana ver") kapansın.
+    4. Eski imzayı kaldır; Blueprint çağrıları varsa güncelle.
+  - **Bitti sayılır:**
+    - [ ] RPC'nin imzasında eşya, adet ya da değer parametresi yok.
+    - [ ] Uydurma `Id` ile ya da aynı `Id` ile ikinci kez çağrı hiçbir şey vermiyor (konsoldan ya da test betiğiyle denendi).
+    - [ ] Normal akış çalışıyor: odundan altın kesesi çıkıyor, "Sakla" deyince zulaya giriyor, "Ver" deyince şüphe düşüyor. 2 oyunculu PIE'de istemci tarafından da denendi.
+
+- [ ] **F1-02** İş noktası tamamlamasına sunucu oturumu ekle; co-op bonusunu sunucu hesaplasın
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp` (~175, iş noktası tamamlama RPC'si), `Source/RocketYard/WorkStations/*`
+  - **Sorun:** Tamamlama RPC'si (`PC_PrisonerController.cpp:175`) sadece `Dist <= 400` kontrol edip `CompleteWorkMiniGame(this, bIsCoopAssisted)` çağırıyor. Arka arkaya gönderilip sınırsız ürün alınabiliyor. Co-op bonusu istemciden geliyor; istemci de hep `false` yolluyor (`UI/WBP_WorkMiniGameBase.cpp:296`).
+  - **Yapılacak:**
+    1. Mini oyun başlarken sunucu bir oturum kaydı açsın: oyuncu, iş noktası, başlangıç zamanı.
+    2. Tamamlama şu durumlarda reddedilsin:
+       - açık oturum yok,
+       - en kısa süre (ör. 3 vuruş × vuruş süresi) dolmamış,
+       - iş noktası bekleme ya da tükenme durumunda.
+    3. Co-op bonusunu sunucu, aynı iş noktasında açık oturumu olan başka oyuncu sayısından hesaplasın. İstemci parametresi kaldırılsın.
+  - **Bitti sayılır:**
+    - [ ] Oturumsuz ya da çok hızlı tamamlama reddediliyor (test edildi).
+    - [ ] İki oyuncu aynı iş noktasında çalışınca bonus görülüyor, tek oyuncuda görülmüyor.
+    - [ ] 4 iş kolunda normal akış bozulmadı.
+
+- [ ] **F1-03** Mağara mini oyunu sonucuna sunucu oturumu ekle
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/UI/PC_PrisonerController_K2.cpp:180` (`Server_ReportCaveMiniGameResult(CaveNode, bSuccess, bPerfectExtract, MissCount)`), `Source/RocketYard/Cave/CaveWorkNode.*`
+  - **Sorun (kısmen düzeltilmiş):**
+    - Artık `IsActiveMiner(this)`, mesafe (`MaxMineDistance + 120`), 25 sn oturum aşımı ve nokta yeniden doğma beklemesi var.
+    - Ama sonuç hâlâ istemcinin sözüne dayanıyor: `bSuccess`, `bPerfectExtract` ve `MissCount` doğrudan kabul ediliyor, en kısa süre yok. İstemci oturumu açar açmaz "mükemmel, 0 ıska" yollayıp en iyi ödülü alabiliyor.
+  - **Yapılacak:**
+    1. Sunucu oturum başlangıç zamanını tutsun; mini oyunun en kısa süresi dolmadan gelen sonucu reddetsin.
+    2. Sonuç RPC'si bayrak yerine girdi yollasın (tıklama zamanları ya da isabet listesi). "Mükemmel" ve ıska sayısını sunucu bu girdiden hesaplasın.
+  - **Bitti sayılır:**
+    - [ ] Oturumsuz, uzaktan ya da tekrarlı çağrı ödül vermiyor.
+    - [ ] Oturum açılır açılmaz "mükemmel, 0 ıska" yollamak reddediliyor.
+    - [ ] Normal mağara akışı çalışıyor (PIE).
+
+- [ ] **F1-04** Hücre kilit açmaya sunucu oturumu ve zamanlama kontrolü ekle
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Activities/SolitaryCell.cpp:142` (`HandleInput`), giriş yolu `PC_PrisonerController.cpp:50` (`Server_MiniGameInput`)
+  - **Sorun:** `Value > 0` olan tek bir girdi kapıyı açıyor; tek kontrol `PlayRange` mesafesi. Hücreden anında kaçılıyor.
+  - **Yapılacak:**
+    1. Kilit açma denemesini sunucu başlatsın. Gerekli adım sayısını ve süreyi sunucu belirlesin.
+    2. İstemci her adımda girdi yollasın; sunucu zaman pencerelerini kontrol etsin.
+  - **Bitti sayılır:**
+    - [ ] Tek RPC ile kilit açılmıyor.
+    - [ ] Normal kilit açma oynanabiliyor (PIE).
+
+- [ ] **F1-05** Yemek kalitesini sunucu hesaplasın
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Activities/CookingSpot.cpp:44`
+  - **Sorun:** İyileşme `Value >= 2 ? 45 : Value == 1 ? 25 : 5` ile hesaplanıyor ve `Value` istemciden geliyor; her yemek "mükemmel" olabiliyor.
+  - **Yapılacak:**
+    1. İstemci yalnızca "pişir/çevir" zamanlarını yollasın.
+    2. Kaliteyi sunucu, kendi tuttuğu başlangıç zamanına göre hesaplasın.
+  - **Bitti sayılır:**
+    - [ ] RPC'de kalite parametresi yok.
+    - [ ] Erken, zamanında ve geç pişirme farklı kalite veriyor.
+
+- [ ] **F1-06** Eski dedektör RPC'sini ve kullanılmayan dedektör mini oyununu kaldır
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Core/PC_PrisonerController.cpp:93` (`Server_ReportDetectorResult(bool bHitGreenSpot)`), çağıran `UI/WBP_DetectorMiniGameBase.cpp:254`, `Source/RocketYard/AI_And_Events/BridgeDetectorGate.*`
+  - **Sorun:** Kapı artık anında alarm veriyor, ama eski "sonuç" RPC'si açık. "Temiz" yollayan oyuncu 12 sn boyunca kaçak eşyayla kapıdan geçebiliyor.
+  - **Yapılacak:**
+    1. RPC'yi ve ona bağlı durumu (12 sn muafiyet) sil.
+    2. Kullanılmayan mini oyun widget'ını ve kodunu kaldır, ya da bilinçli olarak geri getir. İkincisi seçilirse sonucu sunucu hesaplasın.
+  - **Bitti sayılır:**
+    - [ ] RPC kodda yok.
+    - [ ] Kaçak eşyayla kapıdan geçen oyuncu her zaman alarm tetikliyor (PIE).
+
+- [ ] **F1-07** Faz atlama ve debug komutlarını yalnızca host'a ve geliştirme build'ine aç
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/UI/PC_PrisonerController_K2.cpp:523` (`Server_DebugAdvancePhase`), aynı dosyadaki admin RPC'leri (`:91-109`)
+  - **Sorun:** `Server_DebugAdvancePhase` hiçbir kontrol yapmadan `GM->AdvancePhase()` çağırıyor; herhangi bir misafir günü ya da fazı atlatabiliyor. Admin RPC'leri ise `IsHostAdmin()` ile korunuyor.
+  - **Yapılacak:**
+    1. `Server_DebugAdvancePhase` ve kalan bütün debug RPC'lerine aynı `IsHostAdmin()` kontrolünü ekle.
+    2. Shipping'de bu RPC'leri `#if !UE_BUILD_SHIPPING` ile çıkar.
+  - **Bitti sayılır:**
+    - [ ] İstemciden faz atlama çağrısı hiçbir şey yapmıyor (PIE'de istemci olarak denendi).
+    - [ ] Host'ta çalışıyor.
+
+- [ ] **F1-08** Taşıma RPC'sine aktör türü ve mesafe kontrolü ekle
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:2318` (`Server_AttachCarriedActor(AActor*)`)
+  - **Sorun:** RPC yalnızca null, `CarriedActor` ve `CarryAttachPoint` kontrolü yapıyor; tür, mesafe ve sahiplik kontrolü yok. Oyuncu başka bir oyuncuyu, gemi parçasını ya da haritadaki herhangi bir aktörü kendine bağlayabiliyor.
+  - **Yapılacak:**
+    1. Sadece taşınabilir sınıfları kabul et (taşınabilir arayüz ya da etiket; örnek: kütük, kasa, hasat demeti).
+    2. Sunucu kendi ölçtüğü mesafeyi kontrol etsin (ör. ≤ 250 cm).
+    3. Aktör başkası tarafından taşınmıyor olmalı.
+  - **Bitti sayılır:**
+    - [ ] Uydurma aktörle ya da uzaktan çağrı reddediliyor.
+    - [ ] Normal taşıma çalışıyor.
+
+- [ ] **F1-09** Ortak kasa harcamasına sunucu karar versin
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/AI_And_Events/BlackMarketShipBase.cpp:134` (`bMustUseSharedVault = bUseSharedVault`, `:149`'da `Row->bRequiresSharedVault` ile birleşiyor)
+  - **Sorun:** Ortak kasayı kullanma bilgisi istemciden geliyor; diğer oyuncuların onayı olmadan `SharedVaultCoins` harcanıyor. Herkes takımın kasasını kişisel alışverişe harcayabiliyor.
+  - **Yapılacak:**
+    1. Hangi ürünün ortak kasadan alınabileceğini veri tablosuna koy (örnek: roket parçaları ve koltuk yükseltmeleri `bSharedVaultAllowed`).
+    2. Diğer ürünler her zaman kişisel cepten ödensin. İstemci parametresi kalksın ya da sadece "tercih" olarak okunsun.
+  - **Bitti sayılır:**
+    - [ ] Kişisel bir ürün ortak kasadan alınamıyor.
+    - [ ] Roket parçası ortak kasadan alınabiliyor.
+
+- [ ] **F1-10** Stamina'yı sunucuya taşı (`UStaminaComponent`)
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.*` — `CurrentStamina` (çoğaltılmıyor, `:969-982`), harcama ve dolum Tick'te (`:438-478`), `Server_SetSprinting` (`:1952`), `Jump()` (`:486-503`), vuruş bedeli (`:1513`); yeni `Source/RocketYard/Player/COMP_Stamina.*`
+  - **Sorun:**
+    - Stamina sadece sahibi olan istemcide hesaplanıyor. Testte sunucu istemciyi her an %100 gördü.
+    - Koşma durumu istemciden geliyor: `Server_SetSprinting` doğrudan `SetMoveSpeed` çağırıyor. Hileyle enerji harcamadan koşulabiliyor.
+    - `Jump()` enerji bitince bedeli atlıyor ama yine de `Super::Jump()` çağırıyor; %0 enerjiyle zıplanabiliyor (testte doğrulandı).
+    - Vuruşun 7 enerjilik bedeli sadece istemcide düşülüyor.
+  - **Yapılacak:**
+    1. Stamina mantığını yeni bir bileşene taşı. Bu aynı zamanda `CH_Prisoner`'ı bölmenin ilk adımı.
+    2. Değer sunucuda tutulsun ve `COND_OwnerOnly` ile sahibine kopyalansın. İstemci akıcılık için tahmin etsin; sunucu değeri esas alsın.
+    3. Değerler aynı kalsın:
+       - maksimum 100,
+       - koşu 24/sn,
+       - dolum 18/sn (koşudan 0,75 sn, zıplama ve vuruştan 0,65 sn sonra),
+       - tükenme sonrası %20'de toparlanma,
+       - zıplama 10,
+       - vuruş 7.
+       Bunları `UPROPERTY(EditDefaultsOnly)` olarak bırak.
+    4. Sunucu koşmayı, zıplamayı ve alet vuruşunu staminaya göre kontrol etsin. 0'da koşma yok, zıplama yok, vuruş yok.
+  - **Bitti sayılır:**
+    - [ ] 2 oyunculu PIE'de sunucu, istemcinin staminasını istemciyle aynı (±5) görüyor.
+    - [ ] %0'da zıplama ve vuruş sunucuda reddediliyor.
+    - [ ] Hız 640 → 340'a düşüyor.
+    - [ ] Ölçülen yürüme ve koşma hızları değişmedi (340 / 640).
+
+- [ ] **F1-11** Alet sallamaya sunucu beklemesi ekle; kazı yayınlarını sınırla
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:1704` (`Server_SwingTool`), `VoxelMineGrid` kazı multicast'i (`Multicast_ApplyCarveSphere`)
+  - **Sorun:** 0,28 sn'lik `ToolSwingTimer` sadece istemcide; sunucuda bekleme yok. makro ile ağaç ve maden anında bitiyor. Kazı yayınları istemcileri düşürebilir.
+  - **Yapılacak:**
+    1. Sunucu son vuruş zamanını tutsun; vuruş animasyon süresinden (ör. 0,45 sn) önce gelen vuruşu yok saysın.
+    2. Kazı değişikliklerini kare başına birleştirip tek yayında gönder.
+  - **Bitti sayılır:**
+    - [ ] Saniyede 20 vuruş yollayan test betiği ancak normal hızda ilerleme sağlıyor.
+    - [ ] Normal oyunda vuruş hissi değişmedi.
+
+- [ ] **F1-12** Zulayı yalnızca sahibine kopyala
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerStash.cpp:55-56` (`GetLifetimeReplicatedProps`: `LegalBasket`, `SecretStash`, düz `DOREPLIFETIME`)
+  - **Sorun:** Oyuncu zulası herkese kopyalanıyor; herkes herkesin kaçak eşyasını görebiliyor.
+  - **Yapılacak:**
+    1. `DOREPLIFETIME_CONDITION(..., COND_OwnerOnly)` kullan.
+    2. Gardiyan araması gibi başkasının zulasını gösteren bir UI varsa, onun için sunucu ayrı bir özet yollasın.
+  - **Bitti sayılır:**
+    - [ ] 2 oyunculu PIE'de istemci, sunucu oyuncusunun zulasını boş görüyor; kendi zulası doğru.
+
+### Kişi 2 — oyun ve arayüz tarafı
+
+- [ ] **F1-13** F1-01 … F1-05 için istemci tarafını yeni RPC imzalarına göre güncelle
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** HUD sınıfı (seçim penceresi, mağara, kilit, yemek pencereleri), `WBP_*` Blueprint'ler
+  - **Yapılacak:**
+    1. Pencereler sunucunun verdiği `Id` / oturum bilgisiyle açılsın.
+    2. Sonuçta yalnızca seçim ya da girdi yollansın.
+    3. Sunucu reddederse oyuncuya mesaj gösterilsin. Örnek: "Çok hızlı", "Uzaklaştın".
+  - **Bitti sayılır:**
+    - [ ] Beş akışın beşi de istemci olarak oynanabiliyor (PIE).
+    - [ ] Reddedilme durumunda mesaj görünüyor.
+
+- [ ] **F1-14** Sabotaj (sigorta kutusu) ve kumar gibi sunucuda doğru kurulu akışlarda reddetme mesajları
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Activities/DiceDealer.*`, `ArmWrestleTable.*`, sigorta kutusu sınıfı
+  - **Sorun:**
+    - Geçersiz ya da beklemedeki zar bahsi sessizce reddediliyor (`DiceDealer.cpp:69-71`); oyuncuya mesaj gitmiyor.
+    - Bilek güreşinde bekleyen oyuncu uzaklaşır ya da vurulursa `ClearTable()` çalışıyor ve bahsi iade edilmiyor (`ArmWrestleTable.cpp:178-182`). İade sadece oyuncu kendi isteğiyle kalkınca var (`:157`).
+  - **Yapılacak:**
+    1. Ret nedenlerini Client RPC ile oyuncuya göster.
+    2. Bilek güreşinde rakip gelmeden ayrılan ya da vurulan oyuncunun bahsini iade et.
+  - **Bitti sayılır:**
+    - [ ] Yetersiz parayla zar oynanınca mesaj çıkıyor.
+    - [ ] Bekleyen bilek güreşçisi uzaklaşınca parası geri geliyor.
+
+### Kişi 3 — dünya
+
+- [ ] **F1-15** Materyalsiz ve varsayılan materyalli modelleri düzelt
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Map_Island_Main.umap` (sadece Kişi 3), ilgili `SM_*`
+  - **Sorun:** 15 model materyalsiz ya da varsayılan materyalli görünüyor:
+    - kota teslim kutusu (QuotaDropoff): beyaz küp; yaklaşınca ekranı tamamen beyaz kaplıyor,
+    - yatakhane bariyerleri,
+    - roket kalkış efekti konileri,
+    - gardiyan taser'ı,
+    - 6 zayıf nokta kayası,
+    - köprü dedektör kapısı bölgesindeki gri dokusuz kutular,
+    - eritme fırınının yanındaki beyaz şerit ve havada duran kayalar.
+  - **Yapılacak:**
+    1. Her birine stil rehberine uygun bir materyal ya da model ver.
+    2. Kota kutusu için tanınır bir model yap (ör. kilitli sandık ve tabela).
+    3. Havada duran kayaları yere oturt.
+  - **Bitti sayılır:**
+    - [ ] Listedeki her öğenin önce/sonra ekran görüntüsü PR'da.
+    - [ ] Kota kutusuna yaklaşınca ekran beyazlamıyor.
+
+- [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Content/Art/**/SM_*` (disko topu, köprü zincirleri, ekinler, balkabakları, korkuluk, sigorta kolu, olta makarası, alet yükseltme modelleri…)
+  - **Sorun:** 31 modelin hiç çarpışması yok; içlerinden geçiliyor.
+  - **Yapılacak:**
+    1. Listeyi editörde çıkar: çarpışma primitifi 0 ve "Complex as Simple" kapalı olanlar.
+    2. Oyuncunun içinden geçmesi gerekenler (ekin, süs) `NoCollision` kalsın, ama bu bilinçli olsun ve rehbere yazılsın.
+    3. Geri kalanlara kutu, kapsül ya da birkaç convex ekle.
+  - **Bitti sayılır:**
+    - [ ] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor.
+    - [ ] Oyunda korkuluk ve köprüden geçilmiyor.
+
+- [ ] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** 7 gemi modeli (striptiz kulübü gövde + iç mekân, kara borsa, gardiyan gemisi, kumarhane + oyun masaları, antika, zengin, ot), iskele rampaları
+  - **Sorun:**
+    - Gemiler 25–50 bin üçgenli. Her üçgen çarpışma sayılıyor (complex-as-simple). Fizik pahalı; karakter küçük çıkıntılara takılıyor.
+    - Toplam 77 model complex-as-simple.
+  - **Yapılacak:**
+    1. Her gemiye basit çarpışmalar ekle (UCX ya da editörde kutular):
+       - güverte için düz kutu,
+       - korkuluklar için ince kutular,
+       - kabinler için kutu.
+    2. Collision Complexity'yi "Use Simple Collision As Complex" ya da "Default" yap.
+    3. Diğer complex-as-simple modelleri gözden geçir; zemin ve arazi kalabilir.
+  - **Bitti sayılır:**
+    - [ ] 7 gemi ve rampaların hiçbiri complex-as-simple değil.
+    - [ ] Oyuncu güvertede takılmadan yürüyor ve rampadan çıkabiliyor (PIE).
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] Test betiği ya da konsolla F1-01 … F1-12 RPC'lerinin her birine sahte parametre yollandı; hepsi reddedildi. Sonuç PR'da.
+- [ ] 2 oyunculu PIE'de tam bir gün sorunsuz oynandı: iş, kota, gece satışı. Normal akışlar bozulmadı.
+- [ ] F0-08 duman testi geçiyor.
+
+---
+
+## F2 — Oyuncuya görünürlük ve arayüz
+
+Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, neden satış olmadı. Gardiyan adil davransın. Bu faz dikey dilimin ilk yarısıdır.
+
+### Kişi 2 — HUD ve pencereler
+
+- [ ] **F2-01** HUD sınıfını alt widget'lara böl
+  - **Sahip:** Kişi 2 · **Boyut:** L
+  - **Dosyalar:** `Source/RocketYard/UI/WBP_MainHUDBase.cpp` (3.801 satır)
+  - **Sorun:** Envanter, duraklatma, ayarlar, yükseltme tezgahı, mesajlar ve mini oyunlar hepsi tek sınıfta. Her yeni özellik bu dosyayı büyütüyor; iki kişi aynı anda çalışamıyor.
+  - **Yapılacak:**
+    1. En az şu parçalara ayır: `HUD_Status` (saat, faz, kota, roket), `HUD_Notifications`, `HUD_Hotbar`, `HUD_Stamina`, `Window_Inventory`, `Window_Pause`, `Window_Settings`, `Window_Upgrade`, `Window_Trade`, `Window_Choice`.
+    2. Davranış değişmesin; bu bir taşıma işi.
+  - **Bitti sayılır:**
+    - [ ] Hiçbir dosya 1.000 satırı geçmiyor.
+    - [ ] Tüm pencereler eskisi gibi açılıyor (PIE kontrol listesi PR'da).
+
+- [ ] **F2-02** Günlük kota, faz adı, gece gemisi ve roket ilerlemesini HUD'a geri getir
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`Txt_PhaseName = nullptr` `:487`; `Txt_ActiveNightBoat`, `Bar_RocketProgress = nullptr` `:1043-1044`; kota paneli `:492-515`; `HandleDailyQuotasUpdated` `:3409`), `GS_IslandState`
+  - **Sorun:**
+    - Faz adı, gece gemisi ve roket ilerlemesi kodda bilerek kapatılmış (`nullptr`).
+    - Modern arayüz güncellemesiyle günlük kota "GUNLUK KOTA" metin paneli olarak geri geldi. Ama `HandleDailyQuotasUpdated` yazıları çıplak "%d/%d" ile eziyor ve "Odun:" gibi etiketler kayboluyor. Çubuk yok.
+  - **Yapılacak:**
+    1. Kota: her kaynak için "mevcut / hedef" çubuğu, `DT_DailyQuotas`'tan gelsin.
+    2. Faz adı: Gündüz / Akşam kontrolü / Gece, kalan süreyle birlikte.
+    3. Gece: hangi gemilerin geldiği.
+    4. Roket: aşama ve sonraki aşama için gereken parça.
+    5. Değerler GameState olaylarıyla (OnRep / delegate) güncellensin, her karede değil.
+  - **Bitti sayılır:**
+    - [ ] Dört bilgi de sunucu ve istemci ekranında doğru görünüyor.
+    - [ ] Teslim yapınca kota çubuğu 1 sn içinde güncelleniyor (PIE ekran görüntüsü).
+
+- [ ] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir
+  - **Sahip:** Kişi 2 (+ Kişi 1 mesaj gönderen yerler) · **Boyut:** M
+  - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`ShowStatusToast` `:3282`, kritik kelime listesi `:3338-3349`), `Client_*Message` RPC'leri
+  - **Sorun:**
+    - `ShowStatusToast` normal mesajları hiç göstermiyor. Görünenler: kazı halkası ("Asansor alti kaziliyor", "Cevher kaziliyor") ve kritik kelime içerenler (GIRILMEZ, GOCUK, SOK, GARDIYAN, BALIK KACTI, LAZIM, CEVIR, KAPAGINI AC, SERT, SINIR).
+    - Bu yüzden "satış tamam", "eşya alındı", "X-ray temiz", "ceza bitti" görünmüyor.
+    - `FString::Contains` büyük/küçük harf ayırmıyor. "Gardiyan kutusuna teslim edildi" (`GuardContrabandDropoff.cpp:77`) GARDIYAN'a takılıp kırmızı tehlike mesajı oluyor; "SOK" da "sokum" gibi kelimeleri yakalıyor.
+  - **Yapılacak:**
+    1. Ortak bir `ENotifySeverity { Info, Success, Warning, Danger }` ve `ShowNotification(Text, Severity, Duration)` tanımla.
+    2. Tüm mesaj gönderen yerleri buna çevir.
+    3. Kuyruk en fazla 3 mesajı üst üste göstersin. Aynı mesaj tekrar gelirse "×2" desin.
+  - **Bitti sayılır:**
+    - [ ] Kodda mesajı içeriğine göre süzen kelime araması kalmadı.
+    - [ ] Satış, eşya alma, X-ray, ceza ve teslim mesajlarının beşi de doğru renkte görünüyor.
+
+- [ ] **F2-04** Pencere yöneticisi: tek pencere, ESC, süre aşımı, vurulunca kapanma
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** `UI/PC_PrisonerController_K2.cpp:389` (`OpenChoicePrompt`, GameAndUI), `UI/WBP_ChoicePromptBase.cpp:150,182`, diğer `WBP_*Base` pencereleri, `CH_Prisoner.cpp:1343` (`StartKnockdown`)
+  - **Sorun:**
+    - Açık pencere kontrolü yok. Seçim penceresi GameAndUI modunda açıldığı için E dünyaya da gidiyor ve ikinci bir pencere açılabiliyor.
+    - Her pencere kapanırken diğer açık pencerelere bakmadan `SetInputMode(GameOnly)` yapıp imleci gizliyor.
+    - Seçim penceresi yalnızca E ve F'yi dinliyor; ESC ve süre aşımı yok. Mağara mini oyunlarında ESC artık var.
+    - `StartKnockdown` hiçbir pencereyi kapatmıyor.
+  - **Yapılacak:**
+    1. Tüm pencereler tek bir yığından (stack) açılsın. Fare ve giriş modunu yalnızca yönetici değiştirsin.
+    2. Her pencerenin ESC davranışı ve isteğe bağlı süre aşımı olsun.
+    3. Oyuncu şoklanınca ya da bayılınca yönetici tüm pencereleri kapatsın ve sunucuya "iptal" yollasın.
+  - **Bitti sayılır:**
+    - [ ] İki pencere aynı anda açılamıyor.
+    - [ ] ESC her pencereyi kapatıyor.
+    - [ ] Şoklanınca pencereler kapanıyor ve imleç doğru durumda.
+
+- [ ] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `UI/WBP_MatchEndBase.cpp:80-111`, `GM_PrisonIsland`
+  - **Sorun:** "Yeni Oyun" düğmesinde host `ServerTravel(MapName + "?listen")` yapıyor ve herkes anında haritaya geri atılıyor. Misafir basınca lobiyi yok edip aynı haritayı `OpenLevel` ile açıyor; menüye dönmenin yolu yok.
+  - **Yapılacak:**
+    1. İki ayrı düğme: "Tekrar oyna" (host, herkesi yeniden yükler) ve "Ana menü" (sadece basan oyuncu ayrılır).
+  - **Bitti sayılır:**
+    - [ ] İstemci "Ana menü"ye basınca sadece kendisi menüye dönüyor; host oyunda kalıyor.
+
+- [ ] **F2-06** GameState geç gelirse HUD yeniden bağlansın
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `UI/WBP_MainHUDBase.cpp:1714-1726` (`NativeConstruct` içindeki GameState bağlantısı)
+  - **Sorun:** GameState geç gelirse HUD ona hiç bağlanmıyor ve tekrar denemiyor.
+  - **Yapılacak:**
+    1. GameState yoksa kısa aralıklarla (ör. 0,25 sn) yeniden dene, ya da `OnGameStateSet` olayına bağlan.
+  - **Bitti sayılır:**
+    - [ ] Net emülasyonu açıkken (`NetEmulation.PktLag 300`) istemci HUD'ı saati ve kotayı gösteriyor.
+
+- [ ] **F2-07** Düşme hasarı ve yorgunluk geri bildirimi
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `CH_Prisoner` (düşme hasarı), HUD, ses
+  - **Sorun:**
+    - Yüksekten düşünce can gidiyor (testte 100 → 77), ama iniş sesi ve ekran efekti yok; oyuncu neden can kaybettiğini anlamıyor.
+    - Enerji bitince tek geri bildirim halka.
+  - **Yapılacak:**
+    1. Hasarda kısa kırmızı kenar efekti, kamera sarsıntısı ve iniş sesi.
+    2. Enerji bitince nefes nefese sesi ve halkanın titremesi.
+  - **Bitti sayılır:**
+    - [ ] Her iki durum da PIE'de görülüyor ve duyuluyor.
+
+### Kişi 1 — gardiyan ve sunucu
+
+- [ ] **F2-08** HUD ve sunucu etkileşim menzilini eşitle
+  - **Sahip:** Kişi 1 (+ Kişi 2) · **Boyut:** S
+  - **Dosyalar:** `CH_Prisoner.h:369` (`InteractRange = 250`, kullanım `CH_Prisoner.cpp:2253`), `UI/WBP_MainHUDBase.cpp:2844` (HUD izi 260)
+  - **Sorun:** Etkileşim menzili HUD'da 260, sunucuda 250; izlerin başlangıç noktası da farklı. Üçüncü şahıs kamerada "E" yazısı çıkıyor ama basınca bir şey olmuyor, ya da tersi.
+  - **Yapılacak:**
+    1. Menzil ve iz başlangıç noktası tek bir fonksiyondan gelsin. Örnek: `GetInteractionTrace()`; birinci ve üçüncü şahısta da gövdeden ölçülsün.
+    2. HUD ve sunucu bu fonksiyonu kullansın.
+  - **Bitti sayılır:**
+    - [ ] Birinci ve üçüncü şahısta "E" görünen her nesneyle etkileşim çalışıyor; görünmeyenle çalışmıyor.
+
+- [ ] **F2-09** Gardiyan: elektrik şoku ve alarm çağrıları için görüş hattı
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/AI_And_Events/AI_GuardPatrol.cpp:519,534` (şok), `AI_GuardPatrol.h:80` (`TaseRange = 195`); en yakın gardiyanı çağıran yerler: `PC_PrisonerController.cpp:144` (3200), `BridgeDetectorGate.cpp:246`, `CookingSpot.cpp:51` (3000), `ArmWrestleTable.cpp:130` (2500)
+  - **Sorun:**
+    - Şok `Dist2D <= TaseRange` ile kontrol ediliyor: sadece yatay mesafe, görüş hattı yok. Gardiyan duvarın arkasından, alt kattan ve üst kattan vurabiliyor.
+    - Görme (`CanSeePrisoner`, `:892`) doğru: ışın izi var, 1200 birim, 35° koni.
+    - Ama alarm çağrıları en yakın gardiyanı 2500–3200 birimden duvarlara bakmadan çağırıyor.
+  - **Yapılacak:**
+    1. Şoktan önce gardiyanın göz hizasından hedefin gövdesine `LineTraceSingleByChannel(ECC_Visibility)` at.
+    2. Alarm çağrılarında gardiyanı gidebileceği yola göre seç (NavMesh yol uzunluğu) ya da mesafeyi kısalt.
+    3. Şok mesafesini yatay değil, 3 boyutlu ölç. Yükseklik farkı sınırı ekle (ör. 150 cm).
+  - **Bitti sayılır:**
+    - [ ] Duvarın arkasındaki ya da başka kattaki oyuncu şoklanmıyor.
+    - [ ] Alarm, duvarla ayrılmış ve uzak yoldan gelmesi gereken gardiyanı çağırmıyor.
+    - [ ] Açık alanda eski davranış aynı.
+
+- [ ] **F2-10** Havada şoklanan oyuncu düşsün; yerdeki oyuncu itilemesin
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `CH_Prisoner.cpp:1358` ve `:1395` (`OnRep_IsTased`, `DisableMovement()`), `:2296-2300` (itme)
+  - **Sorun:**
+    - Şoklanan oyuncu `DisableMovement()` ile `MOVE_None`'a alınıyor; havadayken vurulursa havada asılı kalıyor.
+    - Şoklanmış hedefte itme fırlatması atlanıyor ama `DropPersonalCash(0.35f)` yine çalışıyor. Yerdeki oyuncu parasının %35'ini kaybediyor (testte 500 → 325). Bekleme 0,9 sn, menzil 180.
+  - **Yapılacak:**
+    1. Şokta hareketi kilitlemek için `MOVE_None` yerine `MaxWalkSpeed = 0` kullan ve girişi kapat; yerçekimi çalışsın.
+    2. Şoklanmış ya da kalkan oyuncuya itme uygulanmasın.
+  - **Bitti sayılır:**
+    - [ ] Zıplarken şoklanan oyuncu yere düşüyor.
+    - [ ] Yerdeki oyuncuya itme para düşürmüyor.
+
+- [ ] **F2-11** Siren bağlanması ve atmosfer süreleri GameState'ten gelsin
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `RocketLaunchFXController.cpp:102-105` (`OnPhaseChanged` bağlantısı), `Source/RocketYard/Environment/IslandAtmosphereController.cpp:140,151,259` (720 / 480)
+  - **Sorun:**
+    - GameState `BeginPlay`'de henüz yoksa istemcide siren bağlanmıyor.
+    - Atmosfer kodu gün sürelerini (720 / 480) ayrıca sabit yazıyor; süreler değişince ikisi ayrışır.
+  - **Yapılacak:**
+    1. Siren GameState geldiğinde bağlansın (F2-06 ile aynı desen).
+    2. Atmosfer süreleri `GM_PrisonIsland`'ın `DayDuration`, `EveningBridgeDuration` ve `NightDuration` değerlerinden, GameState üzerinden okunsun.
+  - **Bitti sayılır:**
+    - [ ] Gecikmeli istemcide akşam sireni çalıyor.
+    - [ ] `DayDuration` değiştirilince güneş ve ay buna uyuyor.
+
+### Kişi 3 — dünya
+
+- [ ] **F2-12** Gece için yönlendirici ışıklar
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Map_Island_Main.umap`, gemi modelleri (emissive)
+  - **Sorun:**
+    - Roket alanı ve gemiler gece çok karanlık; oyuncu nereye gideceğini görmüyor.
+    - Işığı olmayan gemiler (antika, zengin, ot, gardiyan) neredeyse kapkara.
+  - **Yapılacak:**
+    1. Gemilere fener ve emissive pencereler ekle. Gece maliyeti düşük kalsın: emissive malzeme ve az sayıda gölgesiz ışık.
+    2. İskeleye, köprüye ve roket alanına meşale ya da sokak lambası koy. Gece ana yollar okunsun.
+    3. Toplam hareketli ışık sayısını artırma; mümkünse azalt (F7-10).
+  - **Bitti sayılır:**
+    - [ ] Gece ekran görüntülerinde iskele, gemiler ve roket alanı seçilebiliyor (PR'da önce/sonra).
+    - [ ] Hareketli ışık sayısı artmadı.
+
+- [ ] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Map_Island_Main.umap`
+  - **Sorun:** Haritada 16 TextRender (düz yazı) aktörü var; prototip gibi duruyor.
+  - **Yapılacak:**
+    1. Tabela modeli ve decal ya da yazılı doku ile değiştir.
+    2. Önemli yerlerin (kota kutusu, iskele, maden, roket) tabelası uzaktan okunsun.
+  - **Bitti sayılır:**
+    - [ ] Haritada oyuncuya yön gösteren TextRender aktörü kalmadı.
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] İki kişi `docs/DIKEY_DILIM.md` senaryosunun gündüz ve akşam kısmını oynadı. Her adımda oyuncu ne olduğunu ekranda gördü. Eksikler yeni madde olarak eklendi.
+- [ ] F0-08 duman testi geçiyor.
+
+---
+
+## F3 — Animasyon sistemi ve hareket hissi
+
+Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an Animation Blueprint olmadan, kodun tek bir klibi doğrudan oynatmasıyla (`PlayAnimation`) hareket ediyor.
+- Klipler arasında yumuşak geçiş yok, hıza göre harmanlama yok, ayaklar kayıyor.
+- Mevcut klipler:
+  - **Mahkûm V3:** Idle, Walk, Run, Jump, Carry, Shove, ToolSwing, HandsUp, Tased (Fall / Loop / GetUp), artı Hold ve Flash sürümleri.
+  - **Gardiyan V3:** Idle, Walk, Run, Trip, StandUp, Tase, Watch, Point, Search, Inspect.
+
+### Kişi 3 — animasyon
+
+- [ ] **F3-01** `ABP_Prisoner`: durum makinesi ve yürü/koş blend space
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** yeni `Content/Art/Characters/Animation/ABP_Prisoner`, `BS_Prisoner_Locomotion`; `SK_Prisoner_V3_Clean_Skeleton`
+  - **Yapılacak:**
+    1. Blend space: hız 0 → 340 → 640 (Idle → Walk → Run). Yan ve geri yürüme için 2B blend space, ya da en az yön kayması.
+    2. Durum makinesi: Hareket · Zıplama başlangıcı · Havada (döngü) · İniş · Şoklandı (Fall → Loop → GetUp) · Eller havada.
+    3. Hold (alet) ve Flash (fener) varyantları ayrı durum değil; F3-03'teki üst gövde katmanı olsun.
+    4. Ayak kaymasını önlemek için blend space örnek hızlarını kliplerin gerçek adım hızına eşitle.
+  - **Bitti sayılır:**
+    - [ ] Yürü-koş geçişi yumuşak; ayak kayması gözle fark edilmiyor (video ya da GIF PR'da).
+    - [ ] Zıplamada kalkış, havada ve iniş ayrı görülüyor.
+    - [ ] Yüksekten düşerken havada döngüsü oynuyor.
+
+- [ ] **F3-02** `ABP_Guard`: durum makinesi ve blend space
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** yeni `ABP_Guard`, `BS_Guard_Locomotion`
+  - **Yapılacak:**
+    1. Idle / Walk / Run blend space.
+    2. Durumlar: Trip, StandUp, Tase, Watch, Point, Search, Inspect.
+    3. StandUp klibini 11,4 sn'den oynanabilir bir süreye (≤ 3 sn) kısalt.
+  - **Bitti sayılır:**
+    - [ ] Devriye ve kovalama yumuşak.
+    - [ ] Gardiyan düştükten sonra en geç 3 sn'de kalkıyor.
+
+- [ ] **F3-03** Üst gövde katmanı: alet sallama ve taşıma yürürken oynasın
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `ABP_Prisoner` (Layered blend per bone, `spine_01`'den yukarı)
+  - **Sorun:** Yürürken alet sallanamıyor ya da taşınamıyor; biri diğerini siliyor.
+  - **Yapılacak:**
+    1. Alet sallama, itme, taşıma ve fener tutma üst gövdede montage ya da katman olarak oynasın; alt gövde hareketi sürsün.
+  - **Bitti sayılır:**
+    - [ ] Koşarken alet sallanıyor ve bacaklar koşmaya devam ediyor.
+    - [ ] Kütük taşırken yürüme animasyonu oynuyor.
+
+- [ ] **F3-04** Eksik klipleri V3 iskeletine retarget et
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `Content/Art/Characters/Rigged/Anim_Prisoner_V3_*`, `Anim_Guard_V3_*`
+  - **Eksik klipler:**
+    - düşme döngüsü ve iniş,
+    - çömelme (yürüme ve bekleme),
+    - taşırken yürüme,
+    - bayılma ve ölüm,
+    - darbe alma (hit react),
+    - oturma (gemi ve roket koltuğu),
+    - kazma (aşağı doğru vuruş),
+    - balık tutma (atma, bekleme, çekme),
+    - kilit açma, bilek güreşi, zar atma,
+    - yüzme (F4 su durumu için).
+  - **Yapılacak:**
+    1. Mixamo ya da UE'nin ücretsiz paketlerinden IK Retargeter ile V3 iskeletine aktar.
+    2. Kök hareketi (root motion) kullanılmayacaksa kaldır.
+    3. Her klibe adım ve vuruş notify'larını ekle (F3-07).
+  - **Bitti sayılır:**
+    - [ ] Listedeki her klip `Anim_Prisoner_V3_*` olarak içe aktarıldı.
+    - [ ] Kontrol sayfası (her klipten 1 kare) PR'da.
+
+- [ ] **F3-05** Physics asset ve ayak IK
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** yeni `PHYS_Prisoner_V3`, `PHYS_Guard_V3`; `ABP_*` (Leg IK ya da Control Rig)
+  - **Sorun:**
+    - Karakterlerin physics asset'i yok; ragdoll ve isabet bölgesi kullanılamıyor.
+    - Eğimli zeminde ayaklar havada ya da yerin içinde.
+  - **Yapılacak:**
+    1. Kapsüllerle basit physics asset kur.
+    2. Ayak IK'sını eğim ve merdivende çalışacak şekilde ekle.
+  - **Bitti sayılır:**
+    - [ ] Eğimde iki ayak da zemine değiyor (ekran görüntüsü).
+    - [ ] Bayılmada ragdoll denenebiliyor.
+
+### Kişi 1 — kod tarafı
+
+- [ ] **F3-06** Koddan `PlayAnimation` çağrılarını kaldır; ABP değişkenlerine ve montage'lara geç
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `CH_Prisoner.cpp:512,545,616` (`PlayAnimation`), `AI_GuardPatrol.cpp:297,316,332`, `DockNpc.cpp:25` ve `ArmWrestleTable.cpp:58` (`SetAnimationMode(AnimationSingleNode)`; NPC'ler tek klip kalabilir)
+  - **Yapılacak:**
+    1. Klip seçimini ABP'ye bırak. Kod sadece durumları versin: hız, havada mı, şoklandı mı, alet slotu, taşıyor mu, fener açık mı.
+    2. Tek seferlik hareketler (vuruş, itme, şok) `Multicast` ile montage oynatsın.
+    3. Diğer oyuncuların da gördüğünü kontrol et.
+  - **Bitti sayılır:**
+    - [ ] Mahkûm ve gardiyan kodunda `PlayAnimation` / `SetAnimationMode(SingleNode)` kalmadı.
+    - [ ] 2 oyunculu PIE'de iki taraf da diğerinin animasyonlarını doğru görüyor.
+
+- [ ] **F3-07** Aim offset: diğer oyuncular kimin nereye baktığını görsün
+  - **Sahip:** Kişi 1 (+ Kişi 3 aim offset asset'i) · **Boyut:** S
+  - **Dosyalar:** `CH_Prisoner` (kontrol pitch'i), `ABP_Prisoner`
+  - **Sorun:** Baş ve kollar kameranın baktığı yere dönmüyor.
+  - **Yapılacak:**
+    1. `GetBaseAimRotation()` pitch'ini ABP'ye ver (UE bunu zaten çoğaltır; `RemoteViewPitch`).
+    2. Kişi 3 bir aim offset hazırlasın (yukarı, orta, aşağı).
+  - **Bitti sayılır:**
+    - [ ] İstemci yukarı bakınca sunucu ekranında karakterin başı ve kolları yukarı dönüyor.
+
+- [ ] **F3-08** `CH_Prisoner`'ı bileşenlere böl: alet, taşıma, etkileşim
+  - **Sahip:** Kişi 1 · **Boyut:** L
+  - **Dosyalar:** `CH_Prisoner.*` (`.cpp` 2.340 satır), yeni `COMP_Tool`, `COMP_Carry`, `COMP_Interaction`
+  - **Sorun:** Her yeni özellik bu dosyayı büyütüyor; hata ayıklamak ve birlikte çalışmak giderek zorlaşıyor. Stamina F1-10'da ayrıldı.
+  - **Yapılacak:**
+    1. Kodu bileşenlere taşı; RPC'ler bileşende kalsın.
+    2. Davranış değişmesin. F0-08 duman testi ve F1 testleri tekrar geçsin.
+  - **Bitti sayılır:**
+    - [ ] `CH_Prisoner.cpp` 1.000 satırın altında.
+    - [ ] Duman testi ve F1 çıkış testleri tekrar geçti.
+
+- [ ] **F3-09** Hareket hissi: havada kontrol, coyote time, çömelme
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `CH_Prisoner` (CharacterMovement ayarları)
+  - **Sorun:**
+    - Havada yön değiştirme (air control) ve coyote time ayarı yok.
+    - 90 cm zıplama çit ve kasaların üzerine çıkmaya yetmiyor olabilir.
+    - Çömelme yok.
+  - **Yapılacak:**
+    1. `AirControl` ayarını yap (ör. 0,35).
+    2. 0,1 sn coyote time ekle.
+    3. Çömelmeyi aç (`bCanCrouch`, kapsül 88 → 55).
+    4. Zıplama yüksekliğini seviye tasarımıyla birlikte Kişi 3'le belirle.
+  - **Bitti sayılır:**
+    - [ ] Çömelme çalışıyor ve diğer oyuncu görüyor.
+    - [ ] Zıplama değeri, haritadaki standart engellere göre belgelenmiş.
+
+### Kişi 2 — notify ve ses
+
+- [ ] **F3-10** Adım sesi ve vuruş anı animasyon olaylarına bağlansın
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** ABP notify'ları, ses cue'ları, `CH_Prisoner` vuruş kodu
+  - **Sorun:** Adım sesi ve vuruş anı klibe bağlı değil; zamanlayıcıyla tahmin ediliyor.
+  - **Yapılacak:**
+    1. Adım sesini zemine göre seçilen ses olarak notify'dan çal (çim, tahta, metal, kum).
+    2. Vuruş efekti ve sesi notify anında oynasın.
+    3. Hasarın kendisi sunucuda kalsın (F1-11 beklemesiyle).
+  - **Bitti sayılır:**
+    - [ ] Adım sesleri ayak yere değdiğinde çalıyor.
+    - [ ] Vuruş sesi aletin değdiği anda çalıyor.
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] 2 oyunculu PIE'de her iki tarafta da şunlar düzgün görünüyor: yürü → koş → zıpla → in → alet sallayarak yürü → şoklan → kalk (video PR'da).
+- [ ] F0-08 duman testi geçiyor.
+
+---
+
+## F4 — Dünya senkronu ve iş mekanikleri
+
+Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun dengesi ve hataları düzelsin. Kota, kaçak eşya ve eşya tabloları tutarlı olsun.
+
+### Kişi 1 — senkron ve performans
+
+- [ ] **F4-01** Maden kazılarını sonradan katılanlara gönder; katman kilidini sunucuya taşı
+  - **Sahip:** Kişi 1 · **Boyut:** L
+  - **Dosyalar:** `Source/RocketYard/WorkStations/VoxelMineGrid.*` (ve mağaradaki `CaveDiggableGrid`)
+  - **Sorun:**
+    - `CellStates` ve `CellTimberCount` çoğaltılıyor (`VoxelMineGrid.h:198-204`). Ama kazılmış arazi sadece `Multicast_ApplyCarveSphere` (`:717`) ile gidiyor, `InitializeDensityField` (`:310`) de `CellStates`'e bakmıyor.
+    - Bu yüzden sonradan katılan için maden kazılmamış görünüyor; kazılmış tünelin içinde sıkışıyor ya da geri çekiliyor.
+    - Katman kilidi her makinede ayrı hesaplanıyor (`ApplyCarveSphereLocal` içinde `IsLayerCompleted`, `:679`); istemci, sunucunun reddettiği yeri kazabiliyor.
+  - **Yapılacak:**
+    1. Kazılmış hücre durumunu çoğaltılan bir yapıda tut. Örnek: parça başına bit maskesi ya da `FFastArraySerializer`.
+    2. Katılan oyuncuya tam durum, sonra sadece değişiklikler gitsin.
+    3. Katman kilidini sunucu hesaplasın. İstemci yalnızca sunucunun onayladığı hücreyi görsel olarak kazsın.
+  - **Bitti sayılır:**
+    - [ ] Sunucu madende tünel kazdıktan sonra katılan istemci aynı tüneli görüyor ve içinden geçebiliyor.
+    - [ ] Kilitli katman istemcide de kazılamıyor.
+
+- [ ] **F4-02** Maden yeniden oluşturmayı sadece değişen parçaya indir
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `VoxelMineGrid.cpp`
+  - **Sorun:** `OnRep_CellStates` (`:840`) her değişiklikte `RebuildAllSoilChunks` ile 28 parçanın hepsini yeniden oluşturuyor (`:365`). Parçalar complex-as-simple ve BlockAll çarpışmalı; async pişirme kapalı (`:370`). Her destek tahtası konulduğunda tüm istemcilerde takılma oluyor.
+  - **Yapılacak:**
+    1. Sadece değişen parçayı ve komşusunu yeniden oluştur.
+    2. Çarpışma pişirmeyi async yap (`bUseAsyncCooking`).
+    3. Destek tahtası için mesh'i yeniden oluşturmadan ayrı bir güncelleme yap.
+  - **Bitti sayılır:**
+    - [ ] Tahta koyma ve kazı sırasında kare süresi sıçraması 5 ms altında (`stat unit` ekran görüntüsü PR'da).
+
+- [ ] **F4-03** Ağaç durumunu çoğalt; boştaki ağaçların Tick'ini kapat
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/WorkStations/ChoppableTree.*`
+  - **Sorun:**
+    - Sadece `CurrentHealth` çoğaltılıyor (`ChoppableTree.cpp:233`); devrilme ve büyüme multicast ile gidiyor (`:423`). Sonradan katılan oyuncu kesilmiş ağacı ayakta ve çarpışmalı görüyor.
+    - `bCanEverTick = true` (`:134`) ve Tick hiç kapatılmıyor; 160 ağacın hepsi boşta bile her karede çalışıyor.
+  - **Yapılacak:**
+    1. `TreeState { Standing, Falling, Stump, Regrowing }` ve durum zamanını çoğalt.
+    2. OnRep'te görünümü ve çarpışmayı ayarla.
+    3. Tick'i sadece devrilme ve büyüme sırasında aç; yeniden büyümeyi zamanlayıcıyla yap.
+  - **Bitti sayılır:**
+    - [ ] Kesilmiş ağaç, sonradan katılana kütük olarak görünüyor.
+    - [ ] Boştaki ağaçlar Tick etmiyor (`stat game` / Insights).
+
+- [ ] **F4-04** Maden asansörü kafesi karakterlerin zemini olsun
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/WorkStations/MineElevator.*`
+  - **Sorun:** Asansör her karede, 135 birimlik alandaki karakterlerin konumunu `SetActorLocation` ile zorla değiştiriyor (`MineElevator.cpp:688`); titreme ve geri çekilme oluyor.
+  - **Yapılacak:**
+    1. Kafes zeminini hareketli bir bileşen yap. Karakterler onu `MovementBase` olarak kullansın.
+    2. Konum zorlamasını kaldır.
+  - **Bitti sayılır:**
+    - [ ] İki oyuncu asansörde inip çıkarken titreme yok; istemci tarafında da yok.
+
+- [ ] **F4-05** Mağara kapanması ve maden arabası sıfırlanması hatası
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp:176,197-199`, `Cave/CaveMinecart.cpp:62`
+  - **Sorun:**
+    - Mağara, içeride kimse kalmayınca kapatılıyor ve maden arabasındaki cevher sıfırlanıyor.
+    - `InsidePrisoners` listesinden sadece dış kapıdan çıkınca siliniyor; `PruneInvalidPrisoners` yalnızca geçersiz işaretçileri atıyor. Bayılan ya da ışınlanan oyuncu "içeride" sayılmaya devam ediyor.
+    - `Delivered = FMath::Max(1, StoredOreCount)`: boş maden arabasını itmek bile +1 taş veriyor.
+  - **Yapılacak:**
+    1. "İçeride" sayımını oyuncunun gerçek konumuna göre yap; ölüm ve ışınlanmada güncelle.
+    2. Arabadaki cevheri mağara kapanınca sakla.
+    3. Boş araba ödül vermesin.
+  - **Bitti sayılır:**
+    - [ ] Mağaradan çıkıp girince arabadaki cevher duruyor.
+    - [ ] Boş araba ödül vermiyor.
+
+- [ ] **F4-06** Balık: gerçek su hacmi, ısırma penceresi, misafir için gerginlik tahmini
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Source/RocketYard/WorkStations/FishingBobber.*`, `SeaLevel` sabitleri (`COMP_PrisonerStash.cpp`, `IslandAmbienceDirector.cpp`)
+  - **Sorun:**
+    - Su seviyesi `WaterSurfaceZ = 65` olarak sabit (`FishingBobber.h:76`); maden ve mağara dahil bu yüksekliğin altındaki her yer su sayılıyor.
+    - Isırma, `BiteWaitDuration` (2,4–5,2 sn) sonunda oyuncu bir şey yapmadan kendiliğinden çekme durumuna geçiyor (`:447`); tepki penceresi yok.
+    - Makara gerginliği sunucuda hesaplanıyor; yaklaşık 150 ms gecikmeyle oynayan misafirler için host'tan çok daha zor.
+    - `ACaughtSeaActor::Interact` (`:272`) çırpınan balığı herkese veriyor; `OriginalCaster` sadece mesajda kullanılıyor.
+  - **Yapılacak:**
+    1. Su için bir hacim kullan (Water Body ya da etiketli tetik hacmi). Tüm su kontrolleri tek fonksiyondan geçsin.
+    2. Isırmada 0,8 sn'lik tepki penceresi ekle.
+    3. Gerginliği istemci tahmin etsin; sunucu sonucu sınırlarla doğrulasın.
+    4. Yakalanan balık ilk 10 sn sadece yakalayana ait olsun.
+  - **Bitti sayılır:**
+    - [ ] Maden ve mağarada olta suya düşmüş sayılmıyor.
+    - [ ] Isırmayı kaçıran balığı kaçırıyor.
+    - [ ] `NetEmulation.PktLag 150` ile istemcide balık tutmak host kadar zor (2 deneme × 5 balık karşılaştırması PR'da).
+
+- [ ] **F4-07** Suya düşen oyuncu için durum
+  - **Sahip:** Kişi 1 (+ Kişi 3 yüzme klibi F3-04) · **Boyut:** M
+  - **Dosyalar:** `CH_Prisoner`
+  - **Sorun:** Suya düşen oyuncu için bir durum tanımlı değil.
+  - **Yapılacak:**
+    1. Su hacmine girince yüzme moduna geç (`MOVE_Swimming`). Stamina harcansın.
+    2. Kıyıya çıkış olsun.
+  - **Bitti sayılır:**
+    - [ ] Suya düşen oyuncu yüzüp kıyıya çıkabiliyor; diğer oyuncu bunu görüyor.
+
+### Kişi 2 — denge ve eşyalar
+
+- [ ] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops`
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** `VoxelMineGrid.cpp`, yeni `Content/Data/DT_WorkDrops`, `DT_MineCosts`
+  - **Sorun:**
+    - 2. katman için 9×9 = 81 hücrenin her birine 13 parça gerekiyor: 8 tahta, 4 metal destek, 1 içyağı (`VoxelMineGrid.h:74-76`). Bu yaklaşık 1.040 [E] basışı ve 320 demir demek.
+    - 1. katman ise sadece yaklaşık 22 demir veriyor; 2. katmana pratikte ulaşılamıyor.
+    - Fiyatlar, düşme oranları ve maliyetler kodda sabit.
+  - **Yapılacak:**
+    1. Tüm iş düşme oranlarını ve maden maliyetlerini DataTable'a taşı.
+    2. 2. katmanı 2–3 oyunculu bir ekibin bir gündüzde başlatabileceği maliyete indir. Hesap tablosu PR'da olsun.
+  - **Bitti sayılır:**
+    - [ ] Denge değişikliği derleme gerektirmiyor.
+    - [ ] Hesap tablosu ile 2. katmanın bir gündüzde açılabildiği gösterildi.
+
+- [ ] **F4-09** Kota kutusu eşyanın kota değerini saysın
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `QuotaDropoffActor.cpp:73` (`AddResourceToQuota(ItemId, Taken)`), `GM_PrisonIsland::AddResourceToQuota`
+  - **Sorun:** Kota kutusu eşyanın kota değerine değil adedine bakıyor; mağara eşyalarının "2 kota" değeri boşa gidiyor.
+  - **Bitti sayılır:**
+    - [ ] 2 kota değerli 1 eşya kotayı 2 artırıyor.
+
+- [ ] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** yerdeki kaçak eşya pikabı, maden yakut/elmas, asansör mücevherleri, çiftlik otu (`FarmCropPlot.cpp:1212`, `AddContrabandItem`), yeni `AContrabandWeedPickup`
+  - **Sorun:** Bu kaçak buluntular GDD'deki seçimi atlayıp doğrudan zulaya giriyor.
+  - **Yapılacak:**
+    1. Hepsi F1-01'deki bekleyen teklif akışını kullansın.
+  - **Bitti sayılır:**
+    - [ ] Dört kaynağın dördünde de seçim penceresi açılıyor.
+
+- [ ] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `ItemPickupActor`, `CashPickupActor`, `ChoppableTree` (kütük doğurma)
+  - **Sorun:**
+    - `ItemPickupActor` ve `CashPickupActor` ile yere düşen eşyaların ömrü yok; birikip fizikle çalışmaya devam ediyorlar. (Hasat demetinde artık 120 sn ömür var.)
+    - Kütükler eğimi dikkate almadan, devrilme yönünde 140 + 125·i aralıkla düz bir sırada doğuyor (`ChoppableTree.cpp:491`).
+    - Yakından geçen herkes kütükleri topluyor; `SetLifeSpan(120)` ile uyarısız kayboluyorlar (`:60`).
+  - **Yapılacak:**
+    1. Eşyalara ömür ver (ör. 5 dk); son 10 sn yanıp sönsün.
+    2. Eşya durunca fiziği kapat.
+    3. Kütükleri zemine iz atarak yerleştir.
+    4. Kütüğü kesen oyuncuya 10 sn öncelik ver.
+  - **Bitti sayılır:**
+    - [ ] Eşyalar ömrü dolunca kayboluyor.
+    - [ ] Yamaçta kesilen ağacın kütükleri yamaca oturuyor.
+
+- [ ] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** eşya DataTable'ları, `DT_NightBoats`, `docs/GDD.md`
+  - **Sorun:**
+    - Kodda adı geçen bazı eşyaların tablo karşılığı yok.
+    - Yeni ot türleri (`Weed_Green`, `Weed_Purple`, `Weed_Gold`) `DT_NightBoats.csv`'de yok; tabloda sadece `ContrabandHerb` var ve takma ad tanımlı değil. Yani yeni otlar gemiye satılamayabilir.
+    - GDD'deki kömür, patates ve yengeç yok. Mısır, mısır tarlası işiyle eklendi; tablolarda karşılığı kontrol edilmeli.
+    - `GoldPouch` doğrudan düşmüyor; GoldWatch ve GoldNecklace için 0,6 çarpanlı fiyat takma adı olarak kullanılıyor (`PirateBoatBase.cpp:37-46`). Bu bilinçli mi, karar verilmeli. (RarePearl ve Rum düşüyor; incelemedeki "hiç düşmüyor" tespiti bu ikisi için yanlıştı.)
+  - **Yapılacak:**
+    1. Koddaki her `FName(TEXT("…"))` eşya kimliğini tablolarla karşılaştıran bir editör betiği ya da test yaz.
+    2. Eksikleri ekle ya da koddan çıkar.
+    3. GDD'yi güncelle.
+  - **Bitti sayılır:**
+    - [ ] Betik eksik eşya bulmuyor.
+    - [ ] Her gemi ürününün en az bir kaynağı var.
+    - [ ] Üç ot türü gece gemisine satılabiliyor (PIE).
+
+- [ ] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** `Source/RocketYard/WorkStations/FarmCropPlot.cpp` (`:724` çoğaltma), `ADenseCornfieldManager`, `ACornStalkHarvestActor`
+  - **Sorun:**
+    - Sulama ya da hasat zamanını kaçırma gibi bir başarısızlık yok; döngü vur → sür → 48 sn bekle.
+    - `GrowthElapsed` her makinede yerel sayılıyor; sadece `PlotState` ve `RemainingHits` çoğaltılıyor. İstemcide ekin boyu yanlış görünüyor.
+    - Not: köstebek artık hırsız köstebek (`AFarmMole::TryAmbushPrisoner`; mısırda %20, otta %32, en fazla 2 tane). Sabit dolaşma merkezi sorunu kalmadı.
+  - **Yapılacak:**
+    1. Sulama adımı ekle. Sulanmayan ekin yavaş büyüsün; çok geç hasat edilen ekin çürüsün.
+    2. Büyüme başlangıç zamanını sunucu saatiyle çoğalt; istemci boyu kendisi hesaplasın.
+  - **Bitti sayılır:**
+    - [ ] İstemcide ekin boyu sunucuyla aynı.
+    - [ ] Sulanmayan ekin daha geç büyüyor.
+
+### Kişi 3 — iş bölgeleri görseli
+
+- [ ] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün
+  - **Sahip:** Kişi 3 (+ Kişi 1: cevher canını çoğalt) · **Boyut:** M
+  - **Dosyalar:** `MineOreNode`, `T_OreCrystal`, cevher modelleri
+  - **Sorun:**
+    - `T_OreCrystal` sadece mavi çizgilerden oluşuyor; cevher olarak okunmuyor.
+    - Hücre canı (`CellHealth`, `VoxelMineGrid.h:207`) istemciye gitmiyor; vurulan taşın küçüldüğü görülmüyor.
+    - Biten her hücre için bir `UPointLightComponent` oluşturuluyor (`VoxelMineGrid.cpp:993`; en fazla 243 ışık).
+  - **Yapılacak:**
+    1. Stil rehberine uygun cevher modelleri ve dokuları hazırla.
+    2. Cevher canını çoğalt (Kişi 1); her vuruşta görsel küçülme ya da çatlak.
+    3. Hücre başına ışık yerine emissive malzeme kullan.
+  - **Bitti sayılır:**
+    - [ ] İstemci vurdukça cevher küçülüyor.
+    - [ ] Madende hücre başına ışık oluşturulmuyor.
+
+- [ ] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `T_Grass_Stylized`, `T_Foliage_Detail`, tarla dokuları, `T_Wood_Planks`
+  - **Sorun:**
+    - Çimen, yaprak ve tarla dokularında güçlü çapraz ya da dikey çizgiler var. Geniş alanda tekrar çok belli oluyor; çimen düz yeşil bir ızgara gibi duruyor.
+    - `T_Wood_Planks` vektör çizim gibi, diğer tahtalarla uyumsuz.
+  - **Yapılacak:**
+    1. Stil rehberine göre yenile.
+    2. Geniş zeminlerde makro varyasyon kullan (iki ölçekli karışım ya da vertex color).
+  - **Bitti sayılır:**
+    - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.
+- [ ] Bir gündüz boyunca 2 oyuncu kotayı dört işten doldurabiliyor. Sürenin yeterli olduğu not edildi.
+- [ ] F0-08 duman testi geçiyor.
+
+---
+
+## F5 — Gemiler, ekonomi ve mini oyun derinliği
+
+Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun. Mini oyunlar birbirinden farklılaşsın.
+
+### Kişi 1 — gemi ve ekonomi sistemi
+
+- [ ] **F5-01** Gece gemileri hareketli: gelme, demirleme, gitme, dalga
+  - **Sahip:** Kişi 1 (+ Kişi 3 rota ve iskele noktaları) · **Boyut:** L
+  - **Dosyalar:** `PirateBoatBase`, `BlackMarketShipBase`, `GM_PrisonIsland::SelectNightBoat`, `DT_NightBoats`
+  - **Sorun:**
+    - Gemiler iskelede sabit duran statik modeller; oyun mantığı gemilerde değil, iskeledeki tezgahlarda çalışıyor.
+    - Gece gemileri gelip gitmiyor: sabit `BoatSpots` noktalarına ışınlanıyorlar (`PirateBoatBase.cpp:121`) ve `ActiveNightBoatId` ile seçiliyorlar (`GM_PrisonIsland.cpp:119`). Dalga sallanması yok.
+    - Gardiyan gemisi için hiç kod yok.
+  - **Yapılacak:**
+    1. Gemi gece başında açık denizden spline boyunca gelsin, iskeleye demirlesin ve sabaha karşı gitsin.
+    2. Tezgah gemiyle birlikte gelsin ya da gemi demirleyince açılsın.
+    3. Hafif dalga sallanmasını sadece görsel olarak ve istemcide uygula.
+    4. Gardiyan gemisi sabah gelsin.
+  - **Bitti sayılır:**
+    - [ ] 2 oyunculu PIE'de iki tarafta da gemi geliyor ve gidiyor; satış yalnızca demirliyken açık.
+
+- [ ] **F5-02** Rastgele gemi seçimi ve çıkma olasılığı
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `GM_PrisonIsland::SelectNightBoat`, `DT_NightBoats` (yeni sütun `SpawnWeight`)
+  - **Sorun:** Gece gemisi sayısı 4 slotla sabit; çıkma olasılığı yok.
+  - **Bitti sayılır:**
+    - [ ] 10 gecelik simülasyonda gemiler ağırlıklara uygun dağılıyor (log PR'da).
+
+- [ ] **F5-03** Gemi sabrı oyuncu başına; zuladan tek tek satış
+  - **Sahip:** Kişi 1 (+ Kişi 2 satış penceresi) · **Boyut:** M
+  - **Dosyalar:** `PirateBoatBase` (pazarlık), ticaret penceresi
+  - **Sorun:**
+    - `CurrentPatience` gemi başına tek bir çoğaltılan değer; bir oyuncu fazla pazarlık yaparsa o gece herkesin satışı bitiyor.
+    - Satış `SecretStash.RemoveAll(CanSellToBoat)` ile zulanın tamamını satıyor (`PirateBoatBase.cpp:256`); tek tek seçilemiyor.
+  - **Yapılacak:**
+    1. Sabrı oyuncu başına tut.
+    2. Satış RPC'si seçilen eşya ve adetleri alsın. Sunucu zulada olduğunu doğrulasın.
+  - **Bitti sayılır:**
+    - [ ] Bir oyuncunun pazarlığı diğerinin satışını etkilemiyor.
+    - [ ] Tek eşya satılabiliyor.
+
+- [ ] **F5-04** Roket parçalarını zuladan ayır; `DT_RocketParts`'ı kullan; çift satın almayı engelle
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Escape/RocketSiteBase.*`, `BlackMarketShipBase`, `COMP_PrisonerStash`, `DT_RocketParts`
+  - **Sorun:**
+    - Satın alınan parçalar `AddContrabandItem` ile SecretStash'e giriyor (`BlackMarketShipBase.cpp:207`); gardiyan aramasında ya da teslim kutusunda el konulabiliyor.
+    - Aynı parça iki kez satın alınabiliyor; "zaten var" kontrolü sadece XRayProofBag ve OxygenTank için var (`:177`).
+    - `DT_RocketParts` yükleniyor (`RocketSiteBase.cpp:36-39`) ama `RocketPartsTable` hiç okunmuyor.
+  - **Yapılacak:**
+    1. Parçalar ya alındığı anda roket alanına gitsin, ya da ayrı bir "roket parçası" envanterinde dursun ve aramada el konulmasın.
+    2. Aşama ve parça listesi `DT_RocketParts`'tan gelsin.
+    3. Sahip olunan ya da takılmış parça tekrar satılmasın.
+  - **Bitti sayılır:**
+    - [ ] Gardiyan araması roket parçasını almıyor.
+    - [ ] İkinci satın alma reddediliyor.
+    - [ ] Aşamalar tablodan okunuyor.
+
+- [ ] **F5-05** Gemi ve roket koltuğuna oturan oyuncu koltuğa bağlansın
+  - **Sahip:** Kişi 1 (+ Kişi 3 oturma klibi) · **Boyut:** S
+  - **Dosyalar:** koltuk etkileşimi, `RocketSiteBase`
+  - **Sorun:** Gemi koltuklarına oturan oyuncu gemiye bağlanmıyor.
+  - **Bitti sayılır:**
+    - [ ] Oturan oyuncu koltukla birlikte hareket ediyor ve oturma animasyonu oynuyor.
+
+### Kişi 2 — mini oyunlar
+
+- [ ] **F5-06** Her işe kendi mini oyunu; başarısızlık cezası; co-op bonusu
+  - **Sahip:** Kişi 2 · **Boyut:** L
+  - **Dosyalar:** iş mini oyunu widget'ları, `WorkStations/*`
+  - **Sorun:** Dört işte de aynı zamanlama çubuğu var: 3 vuruş, hız 1,1 (`PC_PrisonerController_K2.cpp:434`), %28 pencere (`WBP_WorkMiniGameBase.cpp:274`). Başarısızlıkta pencere sunucuya hiçbir şey yollamadan kapanıyor, ceza yok. Co-op bonusu hep kapalı.
+  - **Yapılacak:**
+    1. Her işe farklı bir mekanik ver. Öneriler:
+       - **Odun:** ritim.
+       - **Maden:** zayıf noktaya ritmik vuruş (GDD).
+       - **Tarla:** sıra takibi.
+       - **Balık:** F4-06'daki ısırma ve gerginlik.
+    2. Başarısızlık ürünü azaltsın ya da staminayı harcasın.
+    3. Co-op bonusu F1-02'deki sunucu hesabını göstersin.
+  - **Bitti sayılır:**
+    - [ ] Dört iş birbirinden farklı oynanıyor.
+    - [ ] Başarısızlığın sonucu görülüyor.
+    - [ ] İki kişi çalışınca bonus ekranda görünüyor.
+
+- [ ] **F5-07** Mağara zayıf nokta: yeni tıklama mekaniğini doğrula ve sunucuya bağla
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `UI/WBP_CaveWeakSpotMiniGame.cpp`
+  - **Sorun:** İncelemede "boşluk tuşu her yerde isabet sayılıyor" diye tespit edilmişti. Mağara güncellemesiyle mekanik `Btn_WeakSpot` / `Btn_RockMiss` düğmelerine ve nokta başına zamanlayıcıya geçti. Eski sorun büyük olasılıkla kalktı ama oyunda doğrulanmadı.
+  - **Yapılacak:**
+    1. Oyunda dene: yanlış yere tıklamak ıska sayılıyor mu, süre dolunca nokta kaçıyor mu?
+    2. Tıklama sonuçlarını F1-03'teki sunucu doğrulamasına girdi olarak yolla.
+  - **Bitti sayılır:**
+    - [ ] Yanlış yere tıklamak ve geç kalmak ıska sayılıyor (PIE).
+    - [ ] Sonucu sunucu hesaplıyor.
+
+- [ ] **F5-08** Roket montajı: kaynak, cıvata ve yakıt adımları
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** roket montaj mini oyunu, `RocketSiteBase`
+  - **Sorun:** Montaj her adımda Space ya da E'ye basmaktan ibaret (`TotalAssemblySteps = 5`, `WBP_RocketAssemblyBase.cpp:205`); GDD'deki kaynak, cıvata ve yakıt adımları yok.
+  - **Bitti sayılır:**
+    - [ ] Her aşamada en az iki farklı adım var.
+    - [ ] Sonucu sunucu doğruluyor (F1 deseni).
+
+- [ ] **F5-09** Bilek güreşi: otomatik tıklayıcıya karşı koruma
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `ArmWrestleTable.*`
+  - **Sorun:** Otomatik tıklayıcı hep kazanıyor: oyuncu sınırı `MaxPressesPerSecond = 11` (`ArmWrestleTable.cpp:20`), NPC Kemal 5,4–7,2/sn (`:216`).
+  - **Yapılacak:**
+    1. Tıklama hızı yerine ritim ya da dayanıklılık temelli bir mekanik kullan, ya da sınırı insan hızına çek ve düzensizliği ödüllendir.
+  - **Bitti sayılır:**
+    - [ ] 20/sn sabit tıklayan betik kazanamıyor.
+
+- [ ] **F5-10** Sabotajın şüphe bedeli olsun
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** `XRayFuseBox.cpp:136` (şu an `AddSuspicion` çağrısı yok), `COMP_PrisonerStash` (şüphe)
+  - **Sorun:** Sabotajın şüphe bedeli yok.
+  - **Bitti sayılır:**
+    - [ ] Sabotaj yapan oyuncunun şüphesi artıyor.
+    - [ ] Yakında gardiyan varsa daha çok artıyor.
+
+### Kişi 3 — gemiler
+
+- [ ] **F5-11** Antika, zengin ve ot gemilerini görsel olarak ayrıştır
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** gemi modelleri
+  - **Sorun:** Üçü de aynı gövdeden türetilmiş (aynı boy, aynı üçgen sayısı); uzaktan birbirine çok benziyorlar.
+  - **Yapılacak:**
+    1. Siluet, renk ve üst yapıyla her gemiyi uzaktan tanınır yap.
+  - **Bitti sayılır:**
+    - [ ] Gece 50 m'den çekilmiş ekran görüntüsünde üç gemi ayırt ediliyor.
+
+- [ ] **F5-12** Gemi rotaları, iskele noktaları ve kalkış efektleri
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Map_Island_Main.umap`
+  - **Yapılacak:**
+    1. F5-01 için gelme ve gitme spline'larını ve demir noktalarını yerleştir.
+    2. Gemi gelirken ve giderken su köpüğü ya da iz efekti ekle.
+  - **Bitti sayılır:**
+    - [ ] Rotalar karaya ya da diğer gemilere çarpmıyor.
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] 3 oyuncuyla `docs/DIKEY_DILIM.md` senaryosunun tamamı oynandı: gündüz → akşam → gece → sabah. Notlar PR'da.
+- [ ] F0-08 duman testi geçiyor.
+
+---
+
+## F6 — Kalıcılık ve çok oyunculu sağlamlık
+
+Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme silinmesin. Steam lobisi güvenli olsun.
+
+### Kişi 1
+
+- [ ] **F6-01** `APlayerState`'e geç: para, zula, şüphe ve numara oyuncuda kalsın
+  - **Sahip:** Kişi 1 · **Boyut:** L
+  - **Dosyalar:** yeni `Source/RocketYard/Core/PS_Prisoner.*`, `COMP_PrisonerStash`, `CH_Prisoner`, `GM_PrisonIsland` (`GetPrisonerNumber`)
+  - **Sorun:** PlayerState yok; para, zula ve şüphe piyonun üzerinde duruyor. Oyundan düşüp geri gelen oyuncu her şeyini kaybediyor.
+  - **Yapılacak:**
+    1. Kalıcı oyuncu verisini `PS_Prisoner`'a taşı.
+    2. Yeniden bağlanan oyuncuyu Steam kimliğiyle eşleştir; `InactivePlayerState`'ten verisini geri yükle.
+    3. Göğüs kartı numarasını da buraya taşı. Şu an GameMode'da `PlayerId` ile tutuluyor ve yeniden bağlanınca değişiyor.
+  - **Bitti sayılır:**
+    - [ ] İstemci oyundan çıkıp 2 dk içinde geri girince parası, zulası, şüphesi ve numarası aynı.
+
+- [ ] **F6-02** Kayıt sistemi (SaveGame) ve kaybetme durumu
+  - **Sahip:** Kişi 1 (+ Kişi 2 menü) · **Boyut:** M
+  - **Dosyalar:** yeni `RY_SaveGame`, `GM_PrisonIsland`, `GS_IslandState`
+  - **Sorun:**
+    - Kayıt yok: gün, kasa ve roket ilerlemesi oyun kapanınca siliniyor. 21 dakikalık günlerden oluşan bir oyun için bu büyük eksik.
+    - Kaybetme durumu yok: tek `Client_OnMatchEnded` çağrısı roket kalkışında (`RocketSiteBase.cpp:335`). Kota tutmazsa ya da herkes yakalanırsa ne olacağı tanımlı değil.
+  - **Yapılacak:**
+    1. Her sabah otomatik kaydet: gün, ortak kasa, roket aşaması ve parçaları, oyuncu başına kalıcı veri.
+    2. Host menüden kaydı yükleyebilsin.
+    3. Kaybetme durumlarını GDD'ye yaz ve uygula (ör. 3 gün üst üste kota tutmazsa).
+  - **Bitti sayılır:**
+    - [ ] Oyunu kapatıp açınca kaldığı günden devam ediyor.
+    - [ ] Kaybetme durumu tetiklenebiliyor ve ekranı var.
+
+- [ ] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel
+  - **Sahip:** Kişi 1 (+ Kişi 2 ekranlar) · **Boyut:** M
+  - **Dosyalar:** `Source/RocketYard/Core/SteamLobbySubsystem.cpp`, `UI/WBP_MainMenuBase.cpp`, `Config/DefaultEngine.ini`
+  - **Sorun:**
+    - Katılma, ilk "v2" sonucunu, o da yoksa listedeki ilk lobiyi seçiyor (`SteamLobbySubsystem.cpp:328-340`); yani bir yabancıya bağlanılabiliyor.
+    - Bağlantı kopması, host'un çıkması ve zaman aşımı için bir ekran ya da mesaj yok.
+    - Seamless travel kapalı.
+  - **Yapılacak:**
+    1. Arkadaş yoksa "lobi bulunamadı" desin. Herkese açık lobiye katılmak ayrı bir düğme olsun.
+    2. `NetworkFailure` ve `TravelFailure` olaylarını yakala, menüde nedenini göster.
+    3. Seamless travel'ı aç ve bir haritadan diğerine geçişi test et.
+  - **Bitti sayılır:**
+    - [ ] Host oyunu kapatınca istemci "Host ayrıldı" mesajıyla menüye dönüyor.
+    - [ ] Arkadaşsız katılma yabancıya bağlamıyor.
+
+- [ ] **F6-04** Her karede ağa kopyalanan değerleri azalt
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `GS_IslandState.cpp:15` (`PhaseTimeRemaining`), `GM_PrisonIsland.cpp:268` (her karede azaltma), `XRayFuseBox.cpp:52,91` (`CooldownRemaining`)
+  - **Sorun:** Kalan faz süresi ve sigorta kutusunun bekleme süresi her karede değişip ağa kopyalanıyor.
+  - **Yapılacak:**
+    1. Bitiş zamanını sunucu saatine göre bir kez gönder; istemci kalan süreyi kendisi hesaplasın (`GetServerWorldTimeSeconds`).
+  - **Bitti sayılır:**
+    - [ ] `net.ListActorChannels` / Network Insights'ta bu değerler her karede gönderilmiyor.
+    - [ ] Saat iki tarafta aynı.
+
+### Kişi 2
+
+- [ ] **F6-05** Kayıt yükleme, bağlantı hatası ve kaybetme ekranları
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** ana menü, maç sonu widget'ları
+  - **Bitti sayılır:**
+    - [ ] F6-02 ve F6-03'teki her durum için ekran var ve PIE'de görülüyor.
+
+### Kişi 3
+
+- [ ] **F6-06** Mağara girişinde donma olmasın: async yükleme ve geçiş görseli
+  - **Sahip:** Kişi 3 (+ Kişi 1) · **Boyut:** S
+  - **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp:97` (`FlushLevelStreaming(Full)`)
+  - **Sorun:** Mağaraya girişte seviye beklemeli yükleniyor; kısa bir donma oluyor.
+  - **Yapılacak:**
+    1. Seviyeyi oyuncu girişe yaklaşınca async yükle.
+    2. Geçişte kısa bir kararma ya da tünel efekti göster.
+  - **Bitti sayılır:**
+    - [ ] Girişte 100 ms üstü kare yok.
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] Gerçek Steam üzerinden 3 bilgisayarla: lobi kur, katıl, bir oyuncu çık-gir, oyunu kaydet, kapat, yükle. Hepsi çalıştı; notlar PR'da.
+
+---
+
+## F7 — Sanat birliği, temizlik ve performans
+
+Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizliği. 10 oyunculu partide orta sınıf PC'de 60 FPS.
+
+### Kişi 3 — sanat ve asset temizliği
+
+- [ ] **F7-01** AI atlaslarını stil rehberine çevir; 4096 dokuları 2048'e indir
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** roket, kabin, tuvalet sandalyesi, aletler, gemiler, karakterler
+  - **Sorun:**
+    - AI atlaslarında parçalar UV'de dağınık ve bulanık; ışık, gölge ve parlama dokunun içine işlenmiş. Oyunun kendi ışığıyla (gece, fener) çatışıyor.
+    - 22 doku 4096 boyutunda; toplam yaklaşık 918 megateksel.
+    - Antika, zengin, kumarhane ve ot gemilerinde sadece BaseColor ve Normal var, ORM yok.
+  - **Yapılacak:**
+    1. Rehbere göre palet dokusuna geç, ya da ışığı dokudan arındırıp yeniden pişir.
+    2. 4096'ları 2048'e indir (LOD Bias ya da yeniden içe aktarma).
+    3. Eksik ORM'leri ekle.
+  - **Bitti sayılır:**
+    - [ ] 4096 doku kalmadı.
+    - [ ] Gece sahnesinde çift gölge yok (önce/sonra ekran görüntüleri).
+
+- [ ] **F7-02** Tiling dokuların geri kalanını yenile
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `MapOverhaul`, `WorkZones`, `DormIsland`, `CaveProps`, `Art/Textures`
+  - **Sorun:** Oluklu saclar (turuncu, turkuaz, sarı) ve mağara metalleri fırçayla sürülmüş boya gibi duruyor. Mahkûmda düzeltilen "yağlı boya" görünümünün aynısı.
+  - **Bitti sayılır:**
+    - [ ] Listedeki klasörlerde fırça izi görünen doku kalmadı (önce/sonra kontrol sayfası).
+
+- [ ] **F7-03** `.fbm` klasörlerini, eski karakterleri ve yer tutucuları temizle
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:**
+    - 10 `.fbm` klasörü (yaklaşık 120 MB; git'te 20 dosya),
+    - eski AccuRIG ve V2 karakterleri ve 12 kullanılmayan klibi,
+    - LowPoly klasöründeki eski yer tutucu gemiler (`SM_GuardShip`, `SM_NightBoat`).
+  - **Yapılacak:**
+    1. Silmeden önce kodda ve haritada referans arat. Kod bazı yolları çalışma anında kuruyor: `git grep -n "/Game/…"`.
+    2. Asset'leri editörde Reference Viewer ile kontrol et ve sil.
+  - **Bitti sayılır:**
+    - [ ] `.fbm` klasörü kalmadı.
+    - [ ] Oyun ve editör eksik asset uyarısı vermiyor.
+
+- [ ] **F7-04** Ham kaynak dosyaları `Content` dışına taşı; referanssız asset'leri temizle
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Content` içindeki 509 ham png/fbx; yaklaşık 110 referanssız asset (UI/Theme 30, Tools 16, Characters 15, CaveProps 12, LowPoly 11)
+  - **Yapılacak:**
+    1. Ham kaynakları `SourceArt/` klasörüne taşı. İçe aktarma betiklerindeki yolları güncelle.
+    2. Referanssız asset'leri tek tek kontrol edip sil.
+  - **Bitti sayılır:**
+    - [ ] `Content` altında ham png/fbx kalmadı (UE'nin kendi dosyaları hariç).
+    - [ ] İçe aktarma betikleri yeni yoldan çalışıyor.
+
+- [ ] **F7-05** LOD'lar
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** 146 tek LOD'lu model; özellikle striptiz kulübü gövdesi (50 bin üçgen) ve maden asansörü kafesi (43 bin üçgen)
+  - **Sorun:** 188 modelden 146'sının tek LOD'u var; sadece 1 model Nanite.
+  - **Yapılacak:**
+    1. Otomatik LOD (3 seviye) ya da uygun yerlerde Nanite kullan.
+    2. Ekran boyutu eşiklerini ayarla.
+  - **Bitti sayılır:**
+    - [ ] 5.000 üçgen üstü modellerin hepsinde LOD ya da Nanite var.
+
+- [ ] **F7-06** UI dokuları
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Sorun:**
+    - 11 UI dokusu 2'nin kuvveti değil; mipmap ve sıkıştırma sorunu yaratıyor.
+    - 2 UI dokusu "SlotNormal" diye adlandırılmış ama normal map değil.
+  - **Yapılacak:**
+    1. UI dokularını `TEXTUREGROUP_UI` ve `NoMipmaps` yap; boyutları düzelt.
+    2. Yanıltıcı adları değiştir.
+  - **Bitti sayılır:**
+    - [ ] Editörde doku uyarısı yok.
+
+- [ ] **F7-07** Işık sayısını azalt
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Map_Island_Main.umap`
+  - **Sorun:** 93 ışık var: 59'u hareketli point light, 26'sı gölge yapıyor. 10 oyunculu partide ve düşük donanımda kare hızını en çok bu düşürüyor.
+  - **Yapılacak:**
+    1. Sabit olabilecekleri static ya da stationary yap.
+    2. Gölgeyi sadece gerekenlerde bırak.
+    3. Süs ışıklarını emissive ile değiştir.
+  - **Bitti sayılır:**
+    - [ ] Hareketli ışık 20'nin, gölge yapan 8'in altında.
+    - [ ] Gece görüntüsü F2-12'deki kadar okunur.
+
+### Kişi 1 — performans kodu
+
+- [ ] **F7-08** Her karede çalışan kodu azalt; beklemeli yüklemeleri kaldır
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `AI_GuardPatrol` (her karede tüm mahkûmlara ışın izi), `ItemPickupActor.cpp:33,116,174,181` (`LoadObject`)
+  - **Sorun:**
+    - Gardiyan her karede tüm mahkûmlar için ışın izliyor.
+    - Eşya pikapları dokuları beklemeli yüklüyor (`LoadObject`); takılma yapıyor.
+  - **Yapılacak:**
+    1. Gardiyan taramasını 0,2 sn aralıklı yap ve mesafe ön kontrolü ekle.
+    2. Pikap dokularını async yükle (`StreamableManager`) ya da önceden yükle.
+  - **Bitti sayılır:**
+    - [ ] Insights'ta gardiyan Tick'i ve pikap yüklemesi kare süresinde görünmüyor.
+
+- [ ] **F7-09** 10 oyunculu performans ölçümü ve hedef
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Yapılacak:**
+    1. 10 istemcili (ya da bot) bir test oturumunda Unreal Insights ile ölç.
+    2. Hedef: orta sınıf PC'de 60 FPS. Sonuçları `docs/PERFORMANS.md`'ye yaz.
+  - **Bitti sayılır:**
+    - [ ] Ölçüm belgesi main'de.
+    - [ ] Hedefin altında kalan sistemler için yeni maddeler açıldı.
+
+### Kişi 2 — arayüz performansı
+
+- [ ] **F7-10** HUD ve ticaret penceresi her karede çalışmasın
+  - **Sahip:** Kişi 2 · **Boyut:** S
+  - **Dosyalar:** HUD alt widget'ları, gece gemisi ticaret penceresi
+  - **Sorun:** HUD her karede yaklaşık 8 yazıyı yeniden oluşturuyor; ticaret penceresi her karede tabloyu geziyor.
+  - **Yapılacak:**
+    1. Yazıları değer değişince güncelle (OnRep / delegate).
+    2. Tabloyu pencere açılırken bir kez oku.
+  - **Bitti sayılır:**
+    - [ ] HUD Tick'i Insights'ta 0,2 ms altında.
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] F7-09 ölçümü hedefi tutturuyor ya da kalan işler madde olarak açıldı.
+- [ ] Haritanın her bölgesinden alınan kontrol sayfası stil rehberine uyuyor (3 kişi onayı).
+
+---
+
+## F8 — Erişilebilirlik, yerelleştirme ve yayın hazırlığı
+
+Amaç: yabancı bir oyuncu oyunu kendi dilinde, kendi kontrolcüsüyle ve rahat okuyarak oynayabilsin. Shipping build çıkabilsin.
+
+### Kişi 2
+
+- [ ] **F8-01** Yerelleştirme altyapısı ve Türkçe yazım birliği
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** tüm `FText::FromString` ve `TEXT("…")` arayüz yazıları; yeni string table'lar
+  - **Sorun:** Yerelleştirme altyapısı yok (LOCTEXT, NSLOCTEXT ya da string table sıfır). Yaklaşık 320 `FText::FromString(TEXT(…))` satırı var. Yazım tutarsız: "Satış" (`PC_PrisonerController.cpp:206`) ve "Satin" (`:232`, `WBP_BlackMarketBase.cpp:48`).
+  - **Yapılacak:**
+    1. Arayüz yazılarını `LOCTEXT` ya da string table'a taşı.
+    2. Türkçe yazımı birleştir.
+    3. İngilizce çeviri için Localization Dashboard'u kur.
+  - **Bitti sayılır:**
+    - [ ] Arayüzde sabit kodlanmış yazı kalmadı.
+    - [ ] Dil İngilizceye çevrilince menü ve HUD İngilizce görünüyor.
+
+- [ ] **F8-02** Gamepad desteği ve tuş atama ekranı
+  - **Sahip:** Kişi 2 (+ Kişi 1 giriş eşleme) · **Boyut:** L
+  - **Dosyalar:** `CH_Prisoner` (`EnsureFallbackInputSetup`: çalışma anında kurulan Input Mapping), pencereler, yeni `IMC_*` asset'leri
+  - **Sorun:**
+    - Tuşlar kodda kalıcı yazılı; Input Mapping çalışma anında kuruluyor.
+    - Gamepad desteği ve tuş atama ekranı yok.
+    - Tuşlar pencerelerin içine de sabit yazılmış (Space, E, F, Esc, P, Tab).
+  - **Yapılacak:**
+    1. Input Mapping Context'leri asset olarak tanımla.
+    2. Enhanced Input'un kullanıcı ayarlarıyla tuş atama ekranı yap.
+    3. Pencerelerdeki tuş ipuçları aktif eşlemeden gelsin.
+  - **Bitti sayılır:**
+    - [ ] Gamepad ile bir gün baştan sona oynanabiliyor.
+    - [ ] Tuş değiştirilince ipuçları da değişiyor.
+
+- [ ] **F8-03** Renk körü modu, zorluk ve arayüz ölçeği
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Sorun:**
+    - Zamanlama oyunları sadece kırmızı/yeşil renkle ayrılıyor; renk körleri için desen ya da çerçeve yok.
+    - Zorluk ayarı yok.
+    - Ayarlar ekranında arayüz ölçeği ve yazı boyutu seçeneği yok.
+  - **Bitti sayılır:**
+    - [ ] Zamanlama oyunlarında renk dışında desen ya da çerçeve de var.
+    - [ ] Arayüz ölçeği %80–150 arası çalışıyor.
+
+### Kişi 1
+
+- [ ] **F8-04** Shipping paketleme ve kendi Steam AppID'si
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Config/DefaultGame.ini:10` (`BuildConfiguration=PPBC_Development`), `Config/DefaultEngine.ini:16` (`SteamDevAppId=480`)
+  - **Sorun:**
+    - Paketleme ayarı Development.
+    - Steam AppID 480 (Spacewar test kimliği).
+  - **Yapılacak:**
+    1. Shipping yapılandırmasını aç; debug komutlarının çıktığını doğrula (F1-07).
+    2. Kendi AppID alınınca ini'ye koy (insanların kararı ve ödemesi gerekir).
+  - **Bitti sayılır:**
+    - [ ] Shipping paketi açılıyor ve iki bilgisayar arasında oynanıyor.
+
+### Kişi 3
+
+- [ ] **F8-05** Mağaza görselleri ve oyun içi tanıtım sahneleri
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Yapılacak:**
+    1. Steam kapsül görselleri.
+    2. 5 ekran görüntüsü ve kısa bir tanıtım videosu (stil rehberine uygun).
+  - **Bitti sayılır:**
+    - [ ] Görseller `SourceArt/Marketing/` altında; 3 kişi onayladı.
+
+### Acil düzeltmeler
+
+### Faz çıkış testi
+- [ ] 3–4 kişilik gerçek bir oyun testi (playtest) Shipping paketiyle yapıldı. Bulgular yeni maddeler olarak eklendi; kritik olanlar kapatıldı.

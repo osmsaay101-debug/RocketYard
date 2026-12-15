@@ -17,4 +17,6 @@
 - [Kurulum Rehberi (SETUP_GUIDE)](docs/SETUP_GUIDE.md)
 - [Oyun Tasarım Dokümanı (GDD)](docs/GDD.md)
 - [Uygulama Planı (IMPLEMENTATION_PLAN)](docs/IMPLEMENTATION_PLAN.md)
+- [Yapılacaklar Listesi ve Fazlar (YAPILACAKLAR)](docs/YAPILACAKLAR.md)
+- [Yapay Zeka Ajan Kuralları (AGENTS.md)](AGENTS.md)
 - [Kodlama & AI Kuralları (GEMINI.md)](GEMINI.md)
