@@ -1,0 +1,42 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/HudWindowTest/20261216_012148_branch
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server: HUD widget exists  
+WBP_MainHUD_C_0: 470 widgets under /Engine/Transient.UnrealEdEngine_0:GameInstance_0.WBP_MainHUD_C_0
+PASS  server: widget tree built  447 widgets
+PASS  server: all windows closed at start  
+PASS  server: inventory opens  
+PASS  server: upgrade workbench opens from inventory button  
+PASS  server: upgrade items tab shown first  
+PASS  server: upgrade character tab  
+PASS  server: upgrade items tab again  
+PASS  server: upgrade workbench closes  
+PASS  server: inventory closes  
+PASS  server: pause menu opens  
+PASS  server: settings view opens  
+PASS  server: settings back to pause menu  
+PASS  server: resume closes pause menu  
+PASS  server: dig progress toast shows the ring  
+PASS  server: hazard toast shows the stamp  
+PASS  server: OpenUpgradeMenu  
+PASS  server: CloseUpgradeMenu  
+PASS  client: HUD widget exists  
+WBP_MainHUD_C_0: 471 widgets under /Engine/Transient.UnrealEdEngine_0:GameInstance_1.WBP_MainHUD_C_0
+PASS  client: widget tree built  447 widgets
+PASS  client: all windows closed at start  
+PASS  client: inventory opens  
+PASS  client: upgrade workbench opens from inventory button  
+PASS  client: upgrade items tab shown first  
+PASS  client: upgrade character tab  
+PASS  client: upgrade items tab again  
+PASS  client: upgrade workbench closes  
+PASS  client: inventory closes  
+PASS  client: pause menu opens  
+PASS  client: settings view opens  
+PASS  client: settings back to pause menu  
+PASS  client: resume closes pause menu  
+PASS  client: dig progress toast shows the ring  
+PASS  client: hazard toast shows the stamp  
+PASS  client: OpenUpgradeMenu  
+PASS  client: CloseUpgradeMenu  
+RESULT PASS  (36/36 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/HudWindowTest/20261216_012148_branch
