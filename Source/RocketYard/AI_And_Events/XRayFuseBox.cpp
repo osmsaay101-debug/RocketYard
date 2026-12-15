@@ -2,6 +2,7 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "Core/PC_PrisonerController.h"
+#include "Player/CH_Prisoner.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -117,6 +118,22 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	}
 
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+	if (!Prisoner)
+	{
+		return;
+	}
+	if (Prisoner->IsTased())
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken sigortayi indiremezsin.")));
+		return;
+	}
+	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 350.f)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sigorta kutusuna cok uzaksin.")));
+		return;
+	}
+
 	if (bIsSabotaged)
 	{
 		if (PC) { PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray zaten kapali! Hemen gec!"))); }

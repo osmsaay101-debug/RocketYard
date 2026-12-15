@@ -273,10 +273,19 @@ void UWBP_PrisonMiniGame::PlaceBet(int32 Bet)
 
 void UWBP_PrisonMiniGame::ShowFeedback(const FString& Message, bool bGood, bool bClose)
 {
+	if (Mode == EPrisonMiniGame::Dice && !bGood && !Message.StartsWith(TEXT("Sen ")))
+	{
+		// Rejection (insufficient coins, invalid bet, cooldown, closed): show immediately without fake dice roll
+		RollTimer = 0.f;
+	}
 	if (Txt_Feedback)
 	{
 		Txt_Feedback->SetText(FText::FromString(Message));
 		Txt_Feedback->SetColorAndOpacity(FSlateColor(bGood ? TextGood : TextBad));
+		if (RollTimer <= 0.f)
+		{
+			Txt_Feedback->SetVisibility(ESlateVisibility::HitTestInvisible);
+		}
 	}
 	if (bClose)
 	{

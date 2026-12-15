@@ -434,7 +434,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Beş akışın beşi de istemci olarak oynanabiliyor (PIE).
     - [ ] Reddedilme durumunda mesaj görünüyor.
 
-- [ ] **F1-14** Sabotaj (sigorta kutusu) ve kumar gibi sunucuda doğru kurulu akışlarda reddetme mesajları — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-14-kumar-sabotaj-mesaj
+- [x] **F1-14** Sabotaj (sigorta kutusu) ve kumar gibi sunucuda doğru kurulu akışlarda reddetme mesajları — ✅ 2026-12-15 · Kişi 2 · 1712832 · PR #52
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Activities/DiceDealer.*`, `ArmWrestleTable.*`, sigorta kutusu sınıfı
   - **Sorun:**
@@ -444,8 +444,8 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     1. Ret nedenlerini Client RPC ile oyuncuya göster.
     2. Bilek güreşinde rakip gelmeden ayrılan ya da vurulan oyuncunun bahsini iade et.
   - **Bitti sayılır:**
-    - [ ] Yetersiz parayla zar oynanınca mesaj çıkıyor.
-    - [ ] Bekleyen bilek güreşçisi uzaklaşınca parası geri geliyor.
+    - [x] Yetersiz parayla zar oynanınca mesaj çıkıyor. 2 oyunculu PIE'de $0 ile `$25 Bahis` tıklandığında anında `"Cebindeki para bu bahse yetmiyor."` göründü (`Txt_Feedback` görünür, sahte zar animasyonu yok).
+    - [x] Bekleyen bilek güreşçisi uzaklaşınca parası geri geliyor. 2 oyunculu PIE'de $100 → oturunca $50 → 1000 cm uzaklaşınca $100 olarak iade doğrulandı. Sigorta kutusu mesafe reddi (`800 cm` ret / `100 cm` başarı) da doğrulandı.
 
 ### Kişi 3 — dünya
 

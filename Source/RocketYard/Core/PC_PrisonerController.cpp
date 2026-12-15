@@ -44,9 +44,17 @@ void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FStrin
 
 void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGameActor* Source, int32 Value)
 {
-	if (Source && Source->CanPlay(this))
+	if (!Source)
+	{
+		return;
+	}
+	if (Source->CanPlay(this))
 	{
 		Source->HandleInput(this, Value);
+	}
+	else if (Value >= 0)
+	{
+		Client_MiniGameFeedback(TEXT("Masadan uzaklastin veya soklandin."), false, true);
 	}
 }
 
