@@ -492,7 +492,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Liste PR açıklamasında; her model için "eklendi / bilinçli olarak yok" yazıyor.
     - [ ] Oyunda korkuluk ve köprüden geçilmiyor.
 
-- [ ] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir
+- [ ] **F1-17** Gemilerin ve iskele rampalarının complex-as-simple çarpışmasını basit çarpışmayla değiştir — 🚧 Kişi 2 · 2026-12-15 · feat/k2-f1-17-gemi-basit-carpisma
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** 7 gemi modeli (striptiz kulübü gövde + iç mekân, kara borsa, gardiyan gemisi, kumarhane + oyun masaları, antika, zengin, ot), iskele rampaları
   - **Sorun:**
