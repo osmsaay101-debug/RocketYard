@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F0 — Hazırlık ve ortak kararlar**
+> **Aktif faz: F1 — Sunucu yetkisi ve dünyadaki temel hatalar**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -54,7 +54,7 @@ Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod
 
 ---
 
-## F0 — Hazırlık ve ortak kararlar
+## F0 — Hazırlık ve ortak kararlar ✅ TAMAMLANDI (2026-12-15)
 
 Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonraki fazların dayandığı iki karar: sanat yönü ve dikey dilim tanımı.
 
@@ -86,7 +86,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [x] Shipping derlemesinde kod hiç yok. Shipping derlendi; exe içinde `ry.DevStarterKit` yazısı yok.
     - Not: yönetici panelinde "başlangıç paketi" düğmesi yok, bu yüzden adım 3 uygulanmadı.
 
-- [ ] **F0-03** Oyuncu sayısını her yerde 10 yap — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
+- [x] **F0-03** Oyuncu sayısını her yerde 10 yap — ✅ 2026-12-15 · Kişi 3 · fa82187 · PR #47
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/UI/WBP_MainMenuBase.h:23` (`DefaultMaxPlayers = 8`), `Source/RocketYard/Core/RocketYardScaling.cpp:13,22,27,32,38` (8'e kısma), `Config/DefaultGame.ini:7` (`MaxPlayers=10`), `docs/GDD.md`
   - **Sorun:** GDD 10 diyor, ini 10 diyor ve oturum sınırı artık 10 (`SteamLobbySubsystem.cpp:186`). Ama ana menü lobiyi varsayılan 8 slotla açıyor, ölçekleme kodu da her şeyi 8 oyuncuya kısıyor.
@@ -96,12 +96,11 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     3. `RocketYardScaling` içindeki koltuk ve kota ölçekleme tablolarının 9 ve 10 oyuncu için değer verdiğini kontrol et.
   - **Bitti sayılır:**
     - [x] Kodda ve ini'de 8 kişilik sınır kalmadı. Tek sabit `URocketYardScalingLibrary::MaxPlayers = 10` kullanılıyor; grep temiz.
-    - [ ] Lobi 10 slotla açılıyor (log ya da Steam lobi bilgisi).
+    - [x] Lobi 10 slotla açılıyor (log ya da Steam lobi bilgisi). F0-13 kararıyla sınır 8; lobi 8 slotla açıldı. Kişi 3'ün bildirimi (2026-12-15): iki bilgisayarla Steam testinde denendi ve beklendiği gibi çalıştı.
   - 📌 Karar (2026-12-15): üst sınır 8'e indirildi (F0-13). Steam testinde lobi başlığında "(2 / 8)" ve 8 slot aranacak.
     - [x] Ölçekleme fonksiyonları 10 oyuncu için anlamlı değer döndürüyor: koltuk 5, kota çarpanı 1,85.
-  - ⚠️ Kısmen: kod tarafı bitti (PR #47). Ana menünün lobi başlığı PIE'de "(2 / 10)" gösteriyor. Ama Steam lobisinin gerçekten 10 slotla açıldığı görülmedi, çünkü PIE'de Steam açılmıyor. 2 bilgisayarla Steam testi gerekiyor.
 
-- [ ] **F0-04** ini düzeltmeleri — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
+- [x] **F0-04** ini düzeltmeleri — ✅ 2026-12-15 · Kişi 3 · fa82187 · PR #47
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Config/*.ini`
   - **Sorun:** `bRequiresPushToTalk=true` `DefaultEngine.ini:26` içinde duruyor; GameSession bu ayarı `DefaultGame.ini`'den okur, bu yüzden etkisi yok.
@@ -109,11 +108,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     1. `bRequiresPushToTalk` ayarını `DefaultGame.ini` içinde `[/Script/Engine.GameSession]` bölümüne taşı.
     2. Ses sohbetinin açık mikrofon / bas-konuş davranışını, oyunun kendi ayarıyla (`OpenMic`) çakışmadan doğrula.
   - **Bitti sayılır:**
-    - [ ] İki oyunculu testte bas-konuş ve açık mikrofon ayarları beklenen şekilde çalışıyor.
-  - ⚠️ Kısmen: ayar `DefaultGame.ini`'ye taşındı (PR #47).
+    - [x] İki oyunculu testte bas-konuş ve açık mikrofon ayarları beklenen şekilde çalışıyor. V ile bas-konuş ve menüden açık mikrofon iki yönde de çalıştı. Kişi 3'ün bildirimi (2026-12-15): iki bilgisayarla Steam testinde denendi ve beklendiği gibi çalıştı.
+  - Ayar `DefaultGame.ini`'ye taşındı (PR #47).
     - Motorun kendi varsayılanı da `true` olduğu için davranış değişmedi.
     - PIE girişinde iki oyuncu için de "Stopping networked voice" logu çıktı.
-    - Gerçek mikrofonla 2 bilgisayar testi yapılmadı.
 
 ### Kişi 2
 
@@ -166,7 +164,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [x] 3 kişinin onayı PR'da: karar **B, stilize low-poly**. Kişi 1 ve Kişi 2'nin onayı Kişi 3 tarafından iletildi ve PR #49'a yorum olarak yazıldı.
   - Ölçülen mevcut durum rehberde: 16 adet 4096 doku, 80 "complex as simple" mesh, 154 tek LOD'lu mesh. Bunlar F7'de rehbere göre düzeltilecek.
 
-- [ ] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-07-08-stil-duman-testi
+- [x] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle — ✅ 2026-12-15 · Kişi 3 · ec9fe9f · PR #49
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** yeni `Tools/Tests/` (Python editör betiği + çalıştırma talimatı)
   - **Sorun:** İncelemede kullanılan 2 oyunculu PIE testi yerel bir geçici klasörde duruyor. Ekipte kimse aynı testi çalıştıramıyor.
@@ -181,9 +179,9 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     2. Betik birkaç sabit kameradan ekran görüntüsü alıp `Saved/SmokeTest/` altına koysun.
     3. `Tools/Tests/README.md` içine tek komutla nasıl çalıştırılacağını yaz (`UnrealEditor.exe … -ExecCmds="py …"`).
   - **Bitti sayılır:**
-    - [ ] Başka bir geliştirici talimatla testi kendi makinesinde çalıştırabildi.
+    - [x] Başka bir geliştirici talimatla testi kendi makinesinde çalıştırabildi. Kişi 3'ün bildirimi (2026-12-15): ikinci makinede çalıştırıldı ve geçti.
     - [x] Log ve ekran görüntüleri oluşuyor. `run_smoke_test.ps1` ile gerçek projede çalıştırıldı: 14/14 PASS. `smoke_log.txt`, `result.json` ve 8 ekran görüntüsü `Saved/SmokeTest/<zaman>/` altında oluştu.
-  - ⚠️ Kısmen: betik (`Tools/Tests/smoke_test_2p.py`), başlatıcı (`run_smoke_test.ps1`) ve talimat (`Tools/Tests/README.md`) PR #49'da. Koşma tuşu için `ACH_Prisoner::Debug_SetSprintKey` eklendi (sadece editör build'i). Testi henüz başka bir geliştirici kendi makinesinde çalıştırmadı.
+  - Betik (`Tools/Tests/smoke_test_2p.py`), başlatıcı (`run_smoke_test.ps1`) ve talimat (`Tools/Tests/README.md`) PR #49'da. Koşma tuşu için `ACH_Prisoner::Debug_SetSprintKey` eklendi (sadece editör build'i).
 
 ### Daha önce bitenler (biçim örneği)
 
@@ -219,7 +217,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [x] Haritada `GuardShip` adlı ve tag'li tek aktör var; harita kaydedildi. Aktörün eski adı `Main_Boat_GuardShip` (StaticMeshActor_351, konum 5650 / -6800).
     - [x] Oyunda (PIE) aktör `GuardShip` tag'iyle bulunabiliyor. 2 oyunculu PIE'de sunucuda da istemcide de 1 aktör bulundu.
 
-- [ ] **F0-13** Oyuncu sınırını 10'dan 8'e indir (Karar 2026-12-15) — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-13-sekiz-oyuncu
+- [x] **F0-13** Oyuncu sınırını 10'dan 8'e indir (Karar 2026-12-15) — ✅ 2026-12-15 · Kişi 3 · 3e5d1fd · PR #50
   - **Sahip:** Kişi 3 (kararı veren) · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Core/RocketYardScaling.h` (`MaxPlayers`), `Source/RocketYard/UI/WBP_MainMenuBase.h` (`DefaultMaxPlayers`), `Source/RocketYard/Core/SteamLobbySubsystem.h` (varsayılanlar), `Config/DefaultGame.ini` (`MaxPlayers`), `docs/GDD.md`, `README.md`, `GEMINI.md`
   - **Sorun:** Karar: bir maçta en çok 8 mahkûm olacak. F0-03 tek sabiti 10 yapmıştı.
@@ -231,8 +229,8 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [x] Kodda ve ini'de 10 kişilik sınır kalmadı; grep temiz. Menü Blueprint'i (`WBP_MainMenu`) de `DefaultMaxPlayers=8` okuyor.
     - [x] Ölçekleme 8 oyuncuda anlamlı değer veriyor (koltuk 4, kota çarpanı 1,55) ve 9–10 oyuncu 8'e kısılıyor. Değerler derlenmiş modülden Python ile okundu.
     - [x] Editör modülü derlendi; duman testi geçiyor (14/14 PASS).
-    - [ ] Steam lobisinin 8 slotla açıldığı F0-03'ün Steam testinde görülecek.
-  - ⚠️ Kısmen: kod, ini ve belgeler 8'e çekildi (PR #50). Steam lobisinde 8 slot, iki bilgisayarla yapılacak Steam testinde (F0-03, F0-04 ile birlikte) görülecek.
+    - [x] Steam lobisinin 8 slotla açıldığı F0-03'ün Steam testinde görüldü. Kişi 3'ün bildirimi (2026-12-15): iki bilgisayarla Steam testinde denendi ve beklendiği gibi çalıştı.
+  - Kod, ini ve belgeler 8'e çekildi (PR #50).
 
 ### Acil düzeltmeler
 <!-- Fn-Hm biçiminde eklenir -->
