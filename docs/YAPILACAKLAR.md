@@ -60,7 +60,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 1
 
-- [ ] **F0-01** Repodaki AndroidFileServer güvenlik anahtarını kaldır
+- [ ] **F0-01** Repodaki AndroidFileServer güvenlik anahtarını kaldır — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Config/DefaultEngine.ini:40` (`SecurityToken=…`)
   - **Sorun:** `/Script/AndroidFileServerEditor.AndroidFileServerRuntimeSettings` altındaki `SecurityToken` repoya commitlenmiş. Repo görülebilen herkes bu anahtarı kullanabilir.
@@ -72,7 +72,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [ ] `git grep -n SecurityToken` boş dönüyor.
     - [ ] Editör açılıp kapandıktan sonra `git status` temiz.
 
-- [ ] **F0-02** Geliştirici başlangıç paketini sadece geliştirme build'inde ver
+- [ ] **F0-02** Geliştirici başlangıç paketini sadece geliştirme build'inde ver — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Player/CH_Prisoner.cpp:341-358` (`BeginPlay`, `HasAuthority()` bloğu)
   - **Sorun:** Her `BeginPlay`'de oyuncuya 100 tahta, 100 metal destek, 100 içyağı ve en az 500 coin veriliyor (testte doğrulandı). Kodda shipping koruması yok. Bu, oyunun gerçek dengesinin test edilmesini engelliyor.
@@ -85,7 +85,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [ ] `ry.DevStarterKit 1` ile paket geliyor.
     - [ ] Shipping derlemesinde kod hiç yok.
 
-- [ ] **F0-03** Oyuncu sayısını her yerde 10 yap
+- [ ] **F0-03** Oyuncu sayısını her yerde 10 yap — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/UI/WBP_MainMenuBase.h:23` (`DefaultMaxPlayers = 8`), `Source/RocketYard/Core/RocketYardScaling.cpp:13,22,27,32,38` (8'e kısma), `Config/DefaultGame.ini:7` (`MaxPlayers=10`), `docs/GDD.md`
   - **Sorun:** GDD 10 diyor, ini 10 diyor ve oturum sınırı artık 10 (`SteamLobbySubsystem.cpp:186`). Ama ana menü lobiyi varsayılan 8 slotla açıyor, ölçekleme kodu da her şeyi 8 oyuncuya kısıyor.
@@ -98,7 +98,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [ ] Lobi 10 slotla açılıyor (log ya da Steam lobi bilgisi).
     - [ ] Ölçekleme fonksiyonları 10 oyuncu için anlamlı değer döndürüyor.
 
-- [ ] **F0-04** ini düzeltmeleri
+- [ ] **F0-04** ini düzeltmeleri — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-01-04-hazirlik-temizlik
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Config/*.ini`
   - **Sorun:** `bRequiresPushToTalk=true` `DefaultEngine.ini:26` içinde duruyor; GameSession bu ayarı `DefaultGame.ini`'den okur, bu yüzden etkisi yok.
