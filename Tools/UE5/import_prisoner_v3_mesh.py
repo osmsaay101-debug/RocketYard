@@ -1,4 +1,4 @@
-"""Imports the prisoner V3 mesh (fold-cleaned by Tools/Blender/repaint_prisoner_v3.py) over the existing V3 assets.
+"""Imports the prisoner V3 mesh (cleaned by Tools/Blender/texture_prisoner_from_reference.py) over the existing V3 assets.
 
 SK_Prisoner_V3_Clean keeps its skeleton, so every Anim_Prisoner_V3_* clip, the character, the preview stage and
 the arm-wrestling table keep working without a code change. The first-person arms
