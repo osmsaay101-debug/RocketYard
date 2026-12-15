@@ -12,7 +12,9 @@ What it does:
   3. Map_Island_Main, K1_QuotaDropoff_Main: the saved instance used a white engine cube with the
      WorldGrid material (BeginPlay swaps it to SM_QuotaBin and drops it by the cube's half height);
      the map now stores SM_QuotaBin itself, standing on the ground.
-  4. Map_Island_Main, Dorm_Nature_Stone_*: stones whose bottom floats above the ground are lowered
+  4. Map_Island_Main, Dorm_StraitBarrier_*: invisible walls (hidden in game) get MI_Prop_Flat_Metal
+     instead of the engine WorldGrid material, so nothing in the map uses an engine material by mistake.
+  5. Map_Island_Main, Dorm_Nature_Stone_*: stones whose bottom floats above the ground are lowered
      so they sit SINK_CM into it.
 """
 import unreal
@@ -28,6 +30,7 @@ SOURCE_MASTER = "/Game/Art/StyleTest/M_StyleTest_Flat"
 TASER = "/Game/Art/Tools/SM_Tool_Taser"
 QUOTA_BIN = "/Game/Art/Props/Gameplay/SM_QuotaBin"
 STONE_PREFIX = "Dorm_Nature_Stone_"
+BARRIER_PREFIX = "Dorm_StraitBarrier_"   # invisible walls (hidden in game); only the editor shows them
 FLOAT_CM = 15.0
 SINK_CM = 8.0
 
@@ -105,11 +108,25 @@ def ground_z(world, x, y, top, ignore):
     return h[4].z if h[0] else None
 
 
-def fix_map():
+def fix_barriers(actors, mi):
+    for a in actors:
+        if not a.get_actor_label().startswith(BARRIER_PREFIX):
+            continue
+        for c in a.get_components_by_class(unreal.StaticMeshComponent):
+            a.modify()
+            c.modify()
+            for i in range(c.get_num_materials()):
+                c.set_material(i, mi)
+        log("barrier %s: %s, hidden in game %s" % (a.get_actor_label(), mi.get_name(), a.get_editor_property("hidden")))
+
+
+def fix_map(mis):
     unreal.EditorLoadingAndSavingUtils.load_map(MAP)
     world = unreal.EditorLevelLibrary.get_editor_world()
     actors = list(eas.get_all_level_actors())
     ignore = [a for a in actors if a.get_actor_label().startswith(STONE_PREFIX)]
+
+    fix_barriers(actors, mis["Metal"])
 
     bin_mesh = unreal.load_asset(QUOTA_BIN)
     for a in actors:
@@ -158,7 +175,7 @@ try:
     parent = master()
     mis = {k: instance(parent, k) for k in PALETTE}
     fix_taser(mis)
-    fix_map()
+    fix_map(mis)
     log("done")
 except Exception as exc:
     import traceback
