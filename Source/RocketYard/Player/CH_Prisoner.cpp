@@ -1,6 +1,8 @@
 #include "Player/CH_Prisoner.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/ItemPickupActor.h"
+#include "Cave/CaveAbsurdPropActor.h"
 #include "Cave/CaveCarvableWall.h"
 #include "Cave/CaveDiggableGrid.h"
 #include "Cave/CaveEmbeddedFindActor.h"
@@ -2343,7 +2345,29 @@ void ACH_Prisoner::Server_MeleeShove_Implementation()
 
 void ACH_Prisoner::Server_AttachCarriedActor_Implementation(AActor* TargetActor)
 {
-	if (!TargetActor || CarriedActor || !CarryAttachPoint)
+	// F1-08: Server-authoritative validation: class whitelist, distance <= 250cm, and not already carried
+	if (!TargetActor || TargetActor == this || CarriedActor || !CarryAttachPoint)
+	{
+		return;
+	}
+
+	if (TargetActor->GetAttachParentActor() != nullptr)
+	{
+		return;
+	}
+
+	const bool bAllowedCarryable =
+		TargetActor->IsA<AItemPickupActor>()
+		|| TargetActor->IsA<AHarvestBundlePickup>()
+		|| TargetActor->IsA<ACaveAbsurdPropActor>()
+		|| TargetActor->IsA<ACaughtSeaActor>()
+		|| TargetActor->ActorHasTag(FName(TEXT("Carryable")));
+	if (!bAllowedCarryable)
+	{
+		return;
+	}
+
+	if (FVector::DistSquared(GetActorLocation(), TargetActor->GetActorLocation()) > FMath::Square(250.f))
 	{
 		return;
 	}

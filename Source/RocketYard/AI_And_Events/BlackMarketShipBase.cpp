@@ -131,7 +131,8 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 
 	FInventoryItemData FoundItem;
 	bool bFound = false;
-	bool bMustUseSharedVault = bUseSharedVault;
+	// F1-09: Server decides whether SharedVaultCoins may be spent (never trust client's bUseSharedVault for personal items!)
+	bool bSharedVaultAllowed = false;
 
 	if (BlackMarketTable)
 	{
@@ -146,7 +147,7 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 				FoundItem.Category = Row->Category;
 				FoundItem.BaseValue = Row->CoinPrice;
 				FoundItem.Quantity = 1;
-				bMustUseSharedVault = bUseSharedVault || Row->bRequiresSharedVault;
+				bSharedVaultAllowed = Row->bRequiresSharedVault || (Row->Category == EItemCategory::RocketPart);
 				bFound = true;
 				break;
 			}
@@ -160,6 +161,7 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 			if (Item.ItemId == ItemId)
 			{
 				FoundItem = Item;
+				bSharedVaultAllowed = (Item.Category == EItemCategory::RocketPart);
 				bFound = true;
 				break;
 			}
@@ -170,6 +172,8 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	{
 		return false;
 	}
+
+	const bool bMustUseSharedVault = bSharedVaultAllowed && (bUseSharedVault || FoundItem.Category == EItemCategory::RocketPart);
 
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const bool bIsBag = FoundItem.ItemId == FName(TEXT("XRayProofBag"));

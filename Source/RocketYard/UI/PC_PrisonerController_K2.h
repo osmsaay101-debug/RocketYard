@@ -14,7 +14,6 @@ class UWBP_BlackMarketBase;
 class UWBP_CaveDiamondExtractMiniGame;
 class UWBP_CaveWeakSpotMiniGame;
 class UWBP_ChoicePromptBase;
-class UWBP_DetectorMiniGameBase;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
 class UWBP_MatchEndBase;
@@ -37,9 +36,6 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_ChoicePromptBase> ChoicePromptClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
-	TSubclassOf<UWBP_DetectorMiniGameBase> DetectorMiniGameClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_WorkMiniGameBase> WorkMiniGameClass;
@@ -75,7 +71,6 @@ public:
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode);
 
 	virtual void Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem) override;
-	virtual void Client_OpenDetectorMiniGame_Implementation() override;
 	virtual void Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer) override;
 	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
@@ -89,9 +84,6 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenChoicePrompt(const FInventoryItemData& FoundItem);
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenDetectorMiniGame();
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	UWBP_WorkMiniGameBase* OpenWorkMiniGame(EWorkJobType JobType);
@@ -151,9 +143,6 @@ public:
 
 	UFUNCTION(Exec)
 	void K2_TestChoice();
-
-	UFUNCTION(Exec)
-	void K2_TestDetector();
 
 	UFUNCTION(Exec)
 	void K2_TestWork();

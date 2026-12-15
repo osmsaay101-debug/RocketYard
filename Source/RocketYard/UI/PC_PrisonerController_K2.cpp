@@ -17,7 +17,6 @@
 #include "UI/WBP_CaveDiamondExtractMiniGame.h"
 #include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
-#include "UI/WBP_DetectorMiniGameBase.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
@@ -270,12 +269,6 @@ void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(con
 	OpenChoicePrompt(FoundItem);
 }
 
-void APC_PrisonerController_K2::Client_OpenDetectorMiniGame_Implementation()
-{
-	Super::Client_OpenDetectorMiniGame_Implementation();
-	OpenDetectorMiniGame();
-}
-
 void APC_PrisonerController_K2::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
 {
 	Super::Client_OpenPirateHaggleUI_Implementation(PirateBoatActor, BaseOffer);
@@ -387,20 +380,6 @@ void APC_PrisonerController_K2::OpenChoicePrompt(const FInventoryItemData& Found
 		Prompt->AddToViewport(20);
 		Prompt->InitWithItem(FoundItem);
 		FocusWidgetUI(Prompt, true);
-	}
-}
-
-void APC_PrisonerController_K2::OpenDetectorMiniGame()
-{
-	if (!IsLocalController() || !DetectorMiniGameClass)
-	{
-		return;
-	}
-
-	if (UWBP_DetectorMiniGameBase* Detector = CreateWidget<UWBP_DetectorMiniGameBase>(this, DetectorMiniGameClass))
-	{
-		Detector->AddToViewport(20);
-		FocusWidgetUI(Detector, false);
 	}
 }
 
@@ -522,6 +501,12 @@ void APC_PrisonerController_K2::TogglePauseMenuUI()
 
 void APC_PrisonerController_K2::Server_DebugAdvancePhase_Implementation()
 {
+#if !UE_BUILD_SHIPPING
+	// F1-07: Only listen-server host admin may advance phases in non-shipping builds!
+	if (!IsHostAdmin())
+	{
+		return;
+	}
 	if (UWorld* World = GetWorld())
 	{
 		if (AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>())
@@ -529,20 +514,34 @@ void APC_PrisonerController_K2::Server_DebugAdvancePhase_Implementation()
 			GM->AdvancePhase();
 		}
 	}
+#endif
 }
 
 void APC_PrisonerController_K2::K2_NextPhase()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin())
+	{
+		return;
+	}
 	Server_DebugAdvancePhase();
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestMenu()
 {
+#if !UE_BUILD_SHIPPING
 	OpenMainMenu();
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestChoice()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin())
+	{
+		return;
+	}
 	FInventoryItemData TestItem;
 	TestItem.ItemId = FName(TEXT("Diamond"));
 	TestItem.DisplayName = FText::FromString(TEXT("Kacak Elmas"));
@@ -550,40 +549,53 @@ void APC_PrisonerController_K2::K2_TestChoice()
 	TestItem.BaseValue = 500;
 	TestItem.QuotaValue = 5;
 	OpenChoicePrompt(TestItem);
-}
-
-void APC_PrisonerController_K2::K2_TestDetector()
-{
-	OpenDetectorMiniGame();
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestWork()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenWorkMiniGame(EWorkJobType::Mining);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestBoat()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenNightBoatTrade(nullptr, 500);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestMarket()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenBlackMarket(nullptr);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestRocket()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenRocketAssembly(nullptr);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestMatchEnd()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan basariyla kactin!")));
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestWeakSpot()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	if (IsLocalController() && CaveWeakSpotClass)
 	{
 		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
@@ -593,10 +605,13 @@ void APC_PrisonerController_K2::K2_TestWeakSpot()
 			FocusWidgetUI(WeakUI, false);
 		}
 	}
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestDiamondExtract()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	if (IsLocalController() && CaveDiamondExtractClass)
 	{
 		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
@@ -606,4 +621,5 @@ void APC_PrisonerController_K2::K2_TestDiamondExtract()
 			FocusWidgetUI(DiamondUI, false);
 		}
 	}
+#endif
 }
