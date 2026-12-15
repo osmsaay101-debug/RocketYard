@@ -452,7 +452,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - yatakhane bariyerleri,
     - roket kalkış efekti konileri,
     - gardiyan taser'ı,
-    - 6 zayıf nokta kayası,
+    - ~~6 zayıf nokta kayası~~ — 2026-12-15, Kişi 3: ekipte böyle bir öğeden haberi olan yok, haritada da bulunamadı; listeden çıkarıldı.
     - köprü dedektör kapısı bölgesindeki gri dokusuz kutular,
     - eritme fırınının yanındaki beyaz şerit ve havada duran kayalar.
   - **Yapılacak:**
@@ -473,7 +473,6 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
       - Fırın yakınındaki `MapV2_Coast_Rock_15`: dağın yüzeyinde duruyor; dağın çarpışması olmadığı için tarama onu havada sanıyor.
     - Kalanlar:
       - Yatakhane bariyerleri (`Dorm_StraitBarrier_*`): motor küpü, ama oyunda gizli (görünmez duvar). Malzeme verilmedi; çarpışması F1-16'da ele alınabilir.
-      - "6 zayıf nokta kayası" haritada bulunamadı. PIE'de ne bu adla ne de `CaveCarvableWall` / `CaveEmbeddedFindActor` sınıfıyla aktör var. Yerinin tarif edilmesi gerekiyor.
 
 - [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle
   - **Sahip:** Kişi 3 · **Boyut:** M
