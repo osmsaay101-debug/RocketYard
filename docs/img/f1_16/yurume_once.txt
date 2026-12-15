@@ -1,0 +1,16 @@
+FAIL Farm_Detailed_Scarecrow_px: stopped 0 cm from the centre
+PASS Farm_Detailed_Scarecrow_nx: stopped 127 cm from the centre
+FAIL Farm_Detailed_Scarecrow_py: stopped 0 cm from the centre
+FAIL Farm_Detailed_Scarecrow_ny: stopped 0 cm from the centre
+FAIL WorkFarm_HayCart_01_px: stopped 0 cm from the centre
+FAIL WorkFarm_HayCart_01_nx: stopped 0 cm from the centre
+FAIL WorkFarm_HayCart_01_py: stopped 0 cm from the centre
+FAIL WorkFarm_HayCart_01_ny: stopped 0 cm from the centre
+PASS Dorm_BridgeCage_03_floor: dropped from 612, rests at 503 (deck 412, cage bottom 400)
+PASS Dorm_BridgeCage_03_railing_left: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Dorm_BridgeCage_03_railing_right: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Dorm_BridgeCage_06_floor: dropped from 612, rests at 503 (deck 412, cage bottom 400)
+PASS Dorm_BridgeCage_06_railing_left: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Dorm_BridgeCage_06_railing_right: pushed sideways, stopped 205 cm off the centre line (cage half width 286)
+PASS Farm_Organic_Fence_east: pushed outwards, stopped at x -4644 (fence line x -4591)
+RESULT FAIL (8/15)

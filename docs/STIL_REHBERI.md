@@ -106,6 +106,18 @@ Bütçeyi aşan bir nesne için PR'da gerekçe yazılır.
 
 **Şu anki durum (ölçüldü):** 196 static mesh'in 80'i "complex as simple". Bunların arasında yürünmeyen nesneler de var: `SM_TradeCrate`, `SM_QuotaBin`, `SM_WashedBarrel`, `SM_CashWad`, `SM_RocketConsole`, `SM_ArmWrestleTable` ve diğerleri. 36 mesh'te hiç basit çarpışma şekli yok. Liste F7'de düzeltilecek; F1-16 ve F4-04'teki "içinden geçme ve takılma" sorunlarıyla ilgili.
 
+### Bilinçli olarak çarpışmasız modeller (F1-16, 2026-12-15)
+`Tools/UE5/audit_collision.py` hiç basit şekli olmayan ve "complex as simple" de olmayan modelleri listeler. F1-16'da bu listedeki 36 modelin ikisine çarpışma eklendi: `SM_Farm_Scarecrow` (6 convex) ve `SM_Farm_HayAndCart` (8 convex). Haritadaki bileşenleri de `BlockAll` yapıldı. Kalan 34 model **bilerek** çarpışmasız:
+
+| Grup | Modeller | Neden |
+| :--- | :--- | :--- |
+| Ekinler | `SM_Farm_DenseCornCluster`, `SM_Farm_DroopingCornCob`, `SM_Farm_OrganicCornCrops`, `SM_Farm_CornFieldCrops`, `SM_Farm_Weed_Gold/Green/Purple`, `SM_Farm_ExoticPlant_Detailed`, `SM_Farm_PumpkinPatch` | Oyuncu tarlanın içinde yürür ve hasat eder. Tarla kodu bileşenleri `NoCollision` kurar (`FarmCropPlot.cpp`). Vurma için ayrı bir küre kullanılır. |
+| Elde ya da arayüzde | `SM_Prisoner_V3_FPArm`, `SM_Prisoner_V3_FPArm_Flash`, `SM_FishingRod_Reel`, `SM_Upg_*` (16 alet yükseltmesi) | Karakterin elindeki aletler ve yükseltme önizlemesi. Çarpışırlarsa oyuncuyu iter. Kod kapatır (`CH_Prisoner.cpp`, `ItemUpgradePreviewStage.cpp`). |
+| Ana gövdesi çarpışan parçalar | `SM_DormBridgeGate_Chains`, `SM_XRay_FuseLever`, `SM_MineTimber_Lamp` | Kapı ve çerçeve, sigorta kutusu ve maden duvarı zaten çarpışıyor. Kod bu parçaları bilerek kapatır (`DormBridgeGate.cpp`, `XRayFuseBox.cpp`, `VoxelMineGrid.cpp`). |
+| Görsel | `SM_Boat_StripClub_DiscoBall`, `SM_Sky_StarDome`, `SM_Farm_OrganicSoilField` | Disko topu zeminden 185 cm yukarıda dönen bir görsel (`DiscoBallActor.cpp`). Yıldız kubbesi gökyüzü. Tarla toprağı görüntüden ibaret; oyuncu altındaki arazide yürür. |
+
+Yeni bir model bu listeye ancak bir nedenle girer ve neden bu tabloya yazılır.
+
 ## 7. LOD
 - LOD0'ı 2 000 üçgenden fazla olan her mesh'in en az 3 LOD'u olur. Önerilen azaltma: %50, %25, %12.
 - Ekran boyutu eşikleri: 1,0 / 0,5 / 0,25 / 0,1. Gemi ve yapılarda son LOD 500 üçgenin altında olur.

@@ -509,6 +509,19 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] 7 gemi ve rampaların hiçbiri complex-as-simple değil.
     - [ ] Oyuncu güvertede takılmadan yürüyor ve rampadan çıkabiliyor (PIE).
 
+- [ ] **F1-18** Haritadaki ağaçların ve palmiyelerin gövdesine çarpışma ver
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `SM_Dorm_PalmTree`, `SM_Dorm_CoastalTree`, `Map_Island_Main.umap` (`Dorm_Nature_Palm_*`, `Dorm_Nature_Tree_*`, `ForestDense_Tree_*`)
+  - **Sorun:** F1-16'daki taramada bulundu (2026-12-15).
+    - Yatakhane adasındaki ve sık ormandaki ağaçların haritadaki bileşenleri `NoCollision`; içlerinden geçiliyor.
+    - Modellerin tek basit şekli var: yaprakları da içine alan büyük bir kutu, yaklaşık 9 m × 9 m. Çarpışmayı açmak ağacın çevresinde görünmez bir duvar yapar.
+  - **Yapılacak:**
+    1. Modellerin çarpışmasını gövdeye oturan bir kapsülle (ya da birkaç convex) değiştir.
+    2. Haritadaki bileşenleri `BlockAll` yap.
+    3. Kesilebilen ağaçlara (`ChoppableTree`) dokunma; onların kendi gövde çarpışması var.
+  - **Bitti sayılır:**
+    - [ ] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE).
+
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
