@@ -1773,7 +1773,11 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")));
 				}
 			}
-			else if (Cast<AFarmCropPlot>(HitActor) || Cast<AFarmMole>(HitActor))
+			else if (AFarmMole* Mole = Cast<AFarmMole>(HitActor))
+			{
+				Mole->ApplyHoeWhack(this);
+			}
+			else if (Cast<AFarmCropPlot>(HitActor))
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{

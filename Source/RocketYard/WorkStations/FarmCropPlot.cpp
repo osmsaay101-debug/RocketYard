@@ -5,6 +5,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/BoxComponent.h"
 #include "Engine/StaticMesh.h"
@@ -56,6 +57,71 @@ AHarvestBundlePickup::AHarvestBundlePickup()
 		if (CornGoldFinder.Succeeded())
 		{
 			BundleMesh->SetMaterial(0, CornGoldFinder.Object);
+		}
+	}
+}
+
+void AHarvestBundlePickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AHarvestBundlePickup, bUseCustomDroppedItem);
+	DOREPLIFETIME(AHarvestBundlePickup, CustomDroppedItem);
+}
+
+namespace
+{
+	/** Auto-normalizes any Hunyuan3D FBX mesh so its height equals TargetHeightCm and its base sits flush at Z = 0! */
+	void ApplyNormalizedPlantMesh(UStaticMeshComponent* Comp, UStaticMesh* Mesh, float TargetHeightCm, const FVector& BaseOffset = FVector::ZeroVector)
+	{
+		if (!Comp || !Mesh)
+		{
+			return;
+		}
+		Comp->SetStaticMesh(Mesh);
+		const FBox Bounds = Mesh->GetBoundingBox();
+		const FVector Size = Bounds.GetSize();
+		const float RawHeight = FMath::Max(1.f, Size.Z);
+		const float UniformScale = FMath::Clamp(TargetHeightCm / RawHeight, 0.02f, 20.f);
+		Comp->SetRelativeScale3D(FVector(UniformScale));
+		const FVector CenterOffset(
+			-0.5f * (Bounds.Min.X + Bounds.Max.X) * UniformScale,
+			-0.5f * (Bounds.Min.Y + Bounds.Max.Y) * UniformScale,
+			-Bounds.Min.Z * UniformScale);
+		Comp->SetRelativeLocation(BaseOffset + CenterOffset);
+	}
+
+	const TCHAR* ResolveWeedMeshPathFromId(const FString& IdStr)
+	{
+		if (IdStr.Contains(TEXT("Gold")))
+		{
+			return TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Gold.SM_Farm_Weed_Gold");
+		}
+		if (IdStr.Contains(TEXT("Purple")))
+		{
+			return TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Purple.SM_Farm_Weed_Purple");
+		}
+		if (IdStr.Contains(TEXT("Weed")) || IdStr.Contains(TEXT("Herb")) || IdStr.Contains(TEXT("Green")))
+		{
+			return TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Green.SM_Farm_Weed_Green");
+		}
+		return TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_DroopingCornCob.SM_Farm_DroopingCornCob");
+	}
+}
+
+void AHarvestBundlePickup::ConfigureCustomItem(const FInventoryItemData& InItem)
+{
+	CustomDroppedItem = InItem;
+	CustomDroppedItem.Quantity = FMath::Max(1, CustomDroppedItem.Quantity);
+	bUseCustomDroppedItem = true;
+
+	if (BundleMesh)
+	{
+		const FString IdStr = CustomDroppedItem.ItemId.ToString();
+		const TCHAR* MeshPath = ResolveWeedMeshPathFromId(IdStr);
+		if (UStaticMesh* LoadedMesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+		{
+			BundleMesh->SetRelativeRotation(FRotator::ZeroRotator);
+			ApplyNormalizedPlantMesh(BundleMesh, LoadedMesh, 44.f);
 		}
 	}
 }
@@ -122,7 +188,14 @@ void AHarvestBundlePickup::Interact_Implementation(AController* Interactor)
 
 FText AHarvestBundlePickup::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] Saman Demetini Al (+1 Saman)"));
+	if (bUseCustomDroppedItem)
+	{
+		const FString Label = CustomDroppedItem.DisplayName.IsEmpty()
+			? CustomDroppedItem.ItemId.ToString()
+			: CustomDroppedItem.DisplayName.ToString();
+		return FText::FromString(FString::Printf(TEXT("[E] Calinan Esyayi Geri Al (%s)"), *Label));
+	}
+	return FText::FromString(TEXT("[E] Misiri Al (+1 Misir)"));
 }
 
 void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
@@ -139,26 +212,35 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	bCollected = true;
 
-	FInventoryItemData HayItem;
-	HayItem.ItemId = FName(TEXT("Hay"));
-	HayItem.DisplayName = FText::FromString(TEXT("Saman"));
-	HayItem.Category = EItemCategory::LegalQuota;
-	HayItem.Quantity = FMath::Max(1, HayAmount);
-	HayItem.QuotaValue = 1;
-	Stash->AddLegalItem(HayItem);
-
-	// Somebody has been growing more than hay here
-	const bool bFoundHerb = FMath::FRand() < 0.12f;
-	if (bFoundHerb)
+	if (bUseCustomDroppedItem)
 	{
-		FInventoryItemData Herb;
-		Herb.ItemId = FName(TEXT("ContrabandHerb"));
-		Herb.DisplayName = FText::FromString(TEXT("Kacak Ot"));
-		Herb.Category = EItemCategory::Contraband;
-		Herb.BaseValue = 60;
-		Herb.QuotaValue = 1;
-		Stash->AddContrabandItem(Herb);
+		if (CustomDroppedItem.Category == EItemCategory::Contraband)
+		{
+			Stash->AddContrabandItem(CustomDroppedItem);
+		}
+		else
+		{
+			Stash->AddLegalItem(CustomDroppedItem);
+		}
+
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+		{
+			const FString Label = CustomDroppedItem.DisplayName.IsEmpty()
+				? CustomDroppedItem.ItemId.ToString()
+				: CustomDroppedItem.DisplayName.ToString();
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri alindi: %s!"), *Label)));
+		}
+		Destroy();
+		return;
 	}
+
+	FInventoryItemData CornItem;
+	CornItem.ItemId = FName(TEXT("Hay"));
+	CornItem.DisplayName = FText::FromString(TEXT("Misir"));
+	CornItem.Category = EItemCategory::LegalQuota;
+	CornItem.Quantity = FMath::Max(1, HayAmount);
+	CornItem.QuotaValue = 1;
+	Stash->AddLegalItem(CornItem);
 
 	int32 TotalLegal = 0;
 	for (const FInventoryItemData& Entry : Stash->LegalBasket)
@@ -168,9 +250,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(bFoundHerb
-			? FString::Printf(TEXT("+%d Saman (Sepet: %d) ve arasinda KACAK OT! Gizli zulaya eklendi."), HayItem.Quantity, TotalLegal)
-			: FString::Printf(TEXT("+%d Saman toplandi! (Sepet: %d)"), HayItem.Quantity, TotalLegal)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Misir toplandi! (Sepet: %d)"), CornItem.Quantity, TotalLegal)));
 	}
 
 	Destroy();
@@ -215,6 +295,13 @@ AFarmMole::AFarmMole()
 	MoleNoseMesh->SetRelativeLocation(FVector(46.f, 0.f, 4.f));
 	MoleNoseMesh->SetRelativeScale3D(FVector(0.28f, 0.34f, 0.24f));
 	MoleNoseMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	CarriedLootMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CarriedLootMesh"));
+	CarriedLootMesh->SetupAttachment(MoleHeadMesh);
+	CarriedLootMesh->SetRelativeLocation(FVector(58.f, 0.f, -8.f));
+	CarriedLootMesh->SetRelativeScale3D(FVector(0.75f));
+	CarriedLootMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CarriedLootMesh->SetVisibility(false);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereFinder.Succeeded())
@@ -281,6 +368,190 @@ void AFarmMole::Multicast_PlayMoleSFX_Implementation(bool bInWhacked, const FVec
 	}
 }
 
+void AFarmMole::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AFarmMole, bHasStolenLoot);
+	DOREPLIFETIME(AFarmMole, StolenItem);
+}
+
+void AFarmMole::OnRep_StolenLoot()
+{
+	RefreshCarriedLootVisual();
+}
+
+void AFarmMole::RefreshCarriedLootVisual()
+{
+	if (!CarriedLootMesh)
+	{
+		return;
+	}
+	if (!bHasStolenLoot)
+	{
+		CarriedLootMesh->SetVisibility(false);
+		return;
+	}
+
+	const FString IdStr = StolenItem.ItemId.ToString();
+	const TCHAR* MeshPath = ResolveWeedMeshPathFromId(IdStr);
+
+	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+	{
+		ApplyNormalizedPlantMesh(CarriedLootMesh, Mesh, 38.f, FVector(56.f, 0.f, -14.f));
+	}
+	CarriedLootMesh->SetVisibility(true);
+}
+
+void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
+{
+	if (!HasAuthority() || !Victim)
+	{
+		return;
+	}
+
+	VictimPrisoner = Victim;
+	UCOMP_PrisonerStash* Stash = Victim->GetStashComponent();
+	if (!Stash)
+	{
+		return;
+	}
+
+	// Priority 1: Steal highest-value contraband weed from SecretStash!
+	int32 BestSecretIdx = INDEX_NONE;
+	int32 BestValue = -1;
+	for (int32 i = 0; i < Stash->SecretStash.Num(); ++i)
+	{
+		const FInventoryItemData& Entry = Stash->SecretStash[i];
+		const FString IdStr = Entry.ItemId.ToString();
+		if (IdStr.Contains(TEXT("Weed")) || IdStr.Contains(TEXT("Herb")))
+		{
+			if (Entry.BaseValue > BestValue)
+			{
+				BestValue = Entry.BaseValue;
+				BestSecretIdx = i;
+			}
+		}
+	}
+
+	if (BestSecretIdx != INDEX_NONE)
+	{
+		FInventoryItemData& Source = Stash->SecretStash[BestSecretIdx];
+		StolenItem = Source;
+		StolenItem.Quantity = 1;
+		bHasStolenLoot = true;
+		if (Source.Quantity > 1)
+		{
+			Source.Quantity -= 1;
+		}
+		else
+		{
+			Stash->SecretStash.RemoveAt(BestSecretIdx);
+		}
+	}
+	else
+	{
+		// Priority 2: Steal 1 Corn (Misir / ItemId="Hay") from LegalBasket!
+		for (int32 i = 0; i < Stash->LegalBasket.Num(); ++i)
+		{
+			FInventoryItemData& Source = Stash->LegalBasket[i];
+			if (Source.ItemId == FName(TEXT("Hay")))
+			{
+				StolenItem = Source;
+				StolenItem.Quantity = 1;
+				bHasStolenLoot = true;
+				if (Source.Quantity > 1)
+				{
+					Source.Quantity -= 1;
+				}
+				else
+				{
+					Stash->LegalBasket.RemoveAt(i);
+				}
+				break;
+			}
+		}
+	}
+
+	// Sprint AWAY from the victim into the dense cornfield!
+	const FVector Away = (GetActorLocation() - Victim->GetActorLocation()).GetSafeNormal2D();
+	if (!Away.IsNearlyZero())
+	{
+		MoveDir = Away;
+	}
+
+	RefreshCarriedLootVisual();
+
+	if (bHasStolenLoot)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Victim->GetController()))
+		{
+			const FString Label = StolenItem.DisplayName.IsEmpty() ? StolenItem.ItemId.ToString() : StolenItem.DisplayName.ToString();
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("KOSTEBEK AYAGININ DIBINDEN CIKTI! [%s] calip misirlara kacti! Yakalayip OLDUR!"), *Label)));
+		}
+	}
+}
+
+void AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, float Chance)
+{
+	if (!World || !Victim || !Victim->HasAuthority())
+	{
+		return;
+	}
+	if (FMath::FRand() > Chance)
+	{
+		return;
+	}
+
+	// Cap at 2 active thief moles at once
+	int32 ActiveMoles = 0;
+	for (TActorIterator<AFarmMole> It(World); It; ++It)
+	{
+		++ActiveMoles;
+	}
+	if (ActiveMoles >= 2)
+	{
+		return;
+	}
+
+	// Only ambush if the prisoner actually has something harvested to steal!
+	UCOMP_PrisonerStash* Stash = Victim->GetStashComponent();
+	if (!Stash)
+	{
+		return;
+	}
+	bool bHasLoot = false;
+	for (const FInventoryItemData& E : Stash->SecretStash)
+	{
+		const FString IdStr = E.ItemId.ToString();
+		if (IdStr.Contains(TEXT("Weed")) || IdStr.Contains(TEXT("Herb"))) { bHasLoot = true; break; }
+	}
+	if (!bHasLoot)
+	{
+		for (const FInventoryItemData& E : Stash->LegalBasket)
+		{
+			if (E.ItemId == FName(TEXT("Hay"))) { bHasLoot = true; break; }
+		}
+	}
+	if (!bHasLoot)
+	{
+		return;
+	}
+
+	// Burst out right near the prisoner's feet (~105cm in front/side)
+	const FVector Fwd = Victim->GetActorForwardVector().GetSafeNormal2D();
+	const FVector Right = Victim->GetActorRightVector().GetSafeNormal2D();
+	const FVector SpawnOffset = Fwd * FMath::FRandRange(65.f, 115.f) + Right * FMath::FRandRange(-85.f, 85.f);
+	const FVector FeetLoc = Victim->GetActorLocation() + SpawnOffset - FVector(0.f, 0.f, 86.f);
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	if (AFarmMole* Mole = World->SpawnActor<AFarmMole>(AFarmMole::StaticClass(), FeetLoc, FRotator::ZeroRotator, Params))
+	{
+		Mole->InitializeThiefTarget(Victim);
+	}
+}
+
 void AFarmMole::ApplyHoeWhack(ACH_Prisoner* Whacker)
 {
 	if (!HasAuthority() || bWhacked)
@@ -292,19 +563,15 @@ void AFarmMole::ApplyHoeWhack(ACH_Prisoner* Whacker)
 	const FVector Loc = GetActorLocation();
 	Multicast_PlayMoleSFX(true, Loc);
 
-	// Pure legal bonus: burst 3 Saman bundles into the air!
-	if (UWorld* World = GetWorld())
+	// NO extra bonus drops! Drop ONLY the exact stolen item back onto the ground!
+	if (bHasStolenLoot && GetWorld())
 	{
-		for (int32 i = 0; i < 3; ++i)
+		FActorSpawnParameters Params;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+		if (AHarvestBundlePickup* Drop = GetWorld()->SpawnActor<AHarvestBundlePickup>(AHarvestBundlePickup::StaticClass(), Loc + FVector(0.f, 0.f, 34.f), FRotator::ZeroRotator, Params))
 		{
-			const float Ang = (static_cast<float>(i) / 3.f) * 2.f * PI + FMath::FRandRange(-0.35f, 0.35f);
-			const FVector SpawnLoc = Loc + FVector(FMath::Cos(Ang) * 35.f, FMath::Sin(Ang) * 35.f, 38.f);
-			FActorSpawnParameters Params;
-			Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-			if (AHarvestBundlePickup* Bundle = World->SpawnActor<AHarvestBundlePickup>(AHarvestBundlePickup::StaticClass(), SpawnLoc, FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f), Params))
-			{
-				Bundle->LaunchPopVelocity(FVector(FMath::Cos(Ang) * 185.f, FMath::Sin(Ang) * 185.f, 320.f));
-			}
+			Drop->ConfigureCustomItem(StolenItem);
+			Drop->LaunchPopVelocity(FVector(FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-70.f, 70.f), 260.f));
 		}
 	}
 
@@ -312,7 +579,15 @@ void AFarmMole::ApplyHoeWhack(ACH_Prisoner* Whacker)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Whacker->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KOSTEBEGI YAKALADIN! +3 Bonus Saman firladi!")));
+			if (bHasStolenLoot)
+			{
+				const FString Label = StolenItem.DisplayName.IsEmpty() ? StolenItem.ItemId.ToString() : StolenItem.DisplayName.ToString();
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KOSTEBEGI OLDURDUN! Caldigi [%s] yere dustu!"), *Label)));
+			}
+			else
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kostebegi oldurdun!")));
+			}
 		}
 	}
 
@@ -325,10 +600,10 @@ void AFarmMole::Tick(float DeltaTime)
 
 	LifeTimer += DeltaTime;
 
-	// Cute peeking bob animation on all clients
+	// Cute scurrying bob animation on all clients
 	if (MoleHeadMesh)
 	{
-		const float Bob = FMath::Sin(LifeTimer * 12.f) * 6.f;
+		const float Bob = FMath::Sin(LifeTimer * 14.f) * 6.f;
 		MoleHeadMesh->SetRelativeLocation(FVector(0.f, 0.f, 32.f + Bob));
 	}
 
@@ -339,20 +614,43 @@ void AFarmMole::Tick(float DeltaTime)
 
 	if (LifeTimer >= MaxLifeSeconds)
 	{
+		if (bHasStolenLoot && VictimPrisoner.IsValid())
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(VictimPrisoner->GetController()))
+			{
+				const FString Label = StolenItem.DisplayName.IsEmpty() ? StolenItem.ItemId.ToString() : StolenItem.DisplayName.ToString();
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kostebek deligine kacti! Caldigi [%s] gitti!"), *Label)));
+			}
+		}
 		Destroy();
 		return;
 	}
 
-	// Scurry around the farm soil, gently steering back toward farm center if wandering too far
+	// Periodic 3D squeak/rustle so players can track the mole by ear inside the dense corn!
+	SqueakTimer -= DeltaTime;
+	if (SqueakTimer <= 0.f)
+	{
+		SqueakTimer = FMath::FRandRange(1.8f, 2.6f);
+		Multicast_PlayMoleSFX(false, GetActorLocation());
+	}
+
+	// Weave away through the dense cornfield, steering back toward cornfield center if near edges
 	TurnTimer -= DeltaTime;
 	if (TurnTimer <= 0.f)
 	{
-		TurnTimer = FMath::FRandRange(1.2f, 2.4f);
-		const FVector FarmCenter(-5300.f, -10400.f, BaseZ);
+		TurnTimer = FMath::FRandRange(0.9f, 1.8f);
+		const FVector FarmCenter(-7000.f, -11400.f, BaseZ);
 		const FVector ToCenter = (FarmCenter - GetActorLocation());
-		if (ToCenter.Size2D() > 750.f)
+		if (ToCenter.Size2D() > 2600.f)
 		{
 			MoveDir = ToCenter.GetSafeNormal2D();
+		}
+		else if (VictimPrisoner.IsValid())
+		{
+			// Flee roughly away from chasing player with mischievous zigzag!
+			const FVector Away = (GetActorLocation() - VictimPrisoner->GetActorLocation()).GetSafeNormal2D();
+			const float JitterDeg = FMath::FRandRange(-55.f, 55.f);
+			MoveDir = Away.RotateAngleAxis(JitterDeg, FVector::UpVector).GetSafeNormal2D();
 		}
 		else
 		{
@@ -361,7 +659,7 @@ void AFarmMole::Tick(float DeltaTime)
 		}
 	}
 
-	const FVector NewLoc = GetActorLocation() + MoveDir * 175.f * DeltaTime;
+	const FVector NewLoc = GetActorLocation() + MoveDir * 210.f * DeltaTime;
 	SetActorLocation(FVector(NewLoc.X, NewLoc.Y, BaseZ));
 	SetActorRotation(MoveDir.Rotation());
 }
@@ -605,6 +903,544 @@ void AFarmCropPlot::Tick(float DeltaTime)
 			PlotState = EFarmPlotState::ReadyToHarvest;
 			RemainingHits = HitsToHarvest;
 			RefreshVisualState();
+		}
+	}
+}
+
+// ============================================================================
+// ACornStalkHarvestActor (Dense 2.55m Corn Stalk + Drooping Golden Corn Cob)
+// ============================================================================
+
+ACornStalkHarvestActor::ACornStalkHarvestActor()
+{
+	bReplicates = true;
+	PrimaryActorTick.bCanEverTick = true;
+
+	RootComp = CreateDefaultSubobject<USceneComponent>(TEXT("RootComp"));
+	SetRootComponent(RootComp);
+
+	StalkClusterMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StalkClusterMesh"));
+	StalkClusterMesh->SetupAttachment(RootComp);
+	StalkClusterMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	DroopingCobMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DroopingCobMesh"));
+	DroopingCobMesh->SetupAttachment(RootComp);
+	DroopingCobMesh->SetRelativeLocation(FVector(18.f, 0.f, 152.f));
+	DroopingCobMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	CobInteractSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CobInteractSphere"));
+	CobInteractSphere->SetupAttachment(RootComp);
+	CobInteractSphere->InitSphereRadius(58.f);
+	CobInteractSphere->SetRelativeLocation(FVector(24.f, 0.f, 146.f));
+	CobInteractSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	CobInteractSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+	CobInteractSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StalkFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_DenseCornCluster.SM_Farm_DenseCornCluster"));
+	if (StalkFinder.Succeeded())
+	{
+		StalkClusterMesh->SetStaticMesh(StalkFinder.Object);
+	}
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CobFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_DroopingCornCob.SM_Farm_DroopingCornCob"));
+	if (CobFinder.Succeeded())
+	{
+		DroopingCobMesh->SetStaticMesh(CobFinder.Object);
+	}
+}
+
+void ACornStalkHarvestActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ACornStalkHarvestActor, bHasRipeCob);
+}
+
+void ACornStalkHarvestActor::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshCobVisual();
+}
+
+void ACornStalkHarvestActor::OnRep_RipeState()
+{
+	RefreshCobVisual();
+}
+
+void ACornStalkHarvestActor::RefreshCobVisual()
+{
+	if (DroopingCobMesh)
+	{
+		DroopingCobMesh->SetVisibility(bHasRipeCob, true);
+	}
+	if (CobInteractSphere)
+	{
+		CobInteractSphere->SetCollisionEnabled(bHasRipeCob ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	}
+}
+
+void ACornStalkHarvestActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (HasAuthority() && !bHasRipeCob)
+	{
+		RegrowTimer += DeltaTime;
+		if (RegrowTimer >= RegrowSeconds)
+		{
+			RegrowTimer = 0.f;
+			bHasRipeCob = true;
+			RefreshCobVisual();
+		}
+	}
+}
+
+void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
+{
+	if (!HasAuthority() || !bHasRipeCob || !Interactor)
+	{
+		return;
+	}
+
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
+	if (!Prisoner)
+	{
+		return;
+	}
+	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 340.f)
+	{
+		return;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	if (!Stash)
+	{
+		return;
+	}
+
+	bHasRipeCob = false;
+	RegrowTimer = 0.f;
+	RefreshCobVisual();
+
+	FInventoryItemData CornItem;
+	CornItem.ItemId = FName(TEXT("Hay")); // Keeps existing Hay quota slot wired across GS_IslandState & QuotaDropoff!
+	CornItem.DisplayName = FText::FromString(TEXT("Misir"));
+	CornItem.Category = EItemCategory::LegalQuota;
+	CornItem.Quantity = 1;
+	CornItem.QuotaValue = 1;
+	Stash->AddLegalItem(CornItem);
+
+	int32 CornCount = 0;
+	for (const FInventoryItemData& Entry : Stash->LegalBasket)
+	{
+		if (Entry.ItemId == FName(TEXT("Hay")))
+		{
+			CornCount += FMath::Max(1, Entry.Quantity);
+		}
+	}
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 Olgun Misir koparildi! (Misir Sepeti: %d)"), CornCount)));
+	}
+
+	// 20% chance a Thief Mole bursts out at your feet!
+	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.20f);
+}
+
+FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
+{
+	return bHasRipeCob
+		? FText::FromString(TEXT("[E] Olgun Misiri Kopar (+1 Misir)"))
+		: FText::GetEmpty();
+}
+
+// ============================================================================
+// AContrabandWeedPickup (4 Ground Contraband Strains Hidden Between Corn)
+// ============================================================================
+
+AContrabandWeedPickup::AContrabandWeedPickup()
+{
+	bReplicates = true;
+	PrimaryActorTick.bCanEverTick = true;
+
+	RootComp = CreateDefaultSubobject<USceneComponent>(TEXT("RootComp"));
+	SetRootComponent(RootComp);
+
+	WeedMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeedMesh"));
+	WeedMesh->SetupAttachment(RootComp);
+	WeedMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+	InteractSphere = CreateDefaultSubobject<USphereComponent>(TEXT("InteractSphere"));
+	InteractSphere->SetupAttachment(RootComp);
+	InteractSphere->InitSphereRadius(68.f);
+	InteractSphere->SetRelativeLocation(FVector(0.f, 0.f, 28.f));
+	InteractSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	InteractSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+	InteractSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+}
+
+void AContrabandWeedPickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AContrabandWeedPickup, StrainType);
+	DOREPLIFETIME(AContrabandWeedPickup, bIsHarvested);
+}
+
+void AContrabandWeedPickup::BeginPlay()
+{
+	Super::BeginPlay();
+	RefreshWeedVisual();
+}
+
+void AContrabandWeedPickup::OnRep_WeedState()
+{
+	RefreshWeedVisual();
+}
+
+void AContrabandWeedPickup::RefreshWeedVisual()
+{
+	if (WeedMesh)
+	{
+		const TCHAR* MeshPath = TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Green.SM_Farm_Weed_Green");
+		float TargetHeight = 50.f;
+		switch (StrainType)
+		{
+		case EWeedStrainType::PurpleBud:
+			MeshPath = TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Purple.SM_Farm_Weed_Purple");
+			TargetHeight = 56.f;
+			break;
+		case EWeedStrainType::GoldenBud:
+			MeshPath = TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Gold.SM_Farm_Weed_Gold");
+			TargetHeight = 60.f;
+			break;
+		default:
+			break;
+		}
+		if (UStaticMesh* LoadedMesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+		{
+			ApplyNormalizedPlantMesh(WeedMesh, LoadedMesh, TargetHeight);
+		}
+		WeedMesh->SetVisibility(!bIsHarvested, true);
+	}
+	if (InteractSphere)
+	{
+		InteractSphere->SetCollisionEnabled(!bIsHarvested ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+	}
+}
+
+FInventoryItemData AContrabandWeedPickup::MakeWeedItemData(EWeedStrainType Strain)
+{
+	FInventoryItemData Item;
+	Item.Category = EItemCategory::Contraband;
+	Item.Quantity = 1;
+	Item.QuotaValue = 1;
+
+	switch (Strain)
+	{
+	case EWeedStrainType::GreenBud:
+		Item.ItemId = FName(TEXT("Weed_Green"));
+		Item.DisplayName = FText::FromString(TEXT("Yesil Tomurcuk"));
+		Item.BaseValue = 35;
+		break;
+	case EWeedStrainType::PurpleBud:
+		Item.ItemId = FName(TEXT("Weed_Purple"));
+		Item.DisplayName = FText::FromString(TEXT("Mor Tomurcuk"));
+		Item.BaseValue = 110;
+		break;
+	case EWeedStrainType::GoldenBud:
+		Item.ItemId = FName(TEXT("Weed_Gold"));
+		Item.DisplayName = FText::FromString(TEXT("Sari Tomurcuk"));
+		Item.BaseValue = 240;
+		break;
+	}
+	return Item;
+}
+
+EWeedStrainType AContrabandWeedPickup::RollRandomStrain()
+{
+	const float R = FMath::FRand();
+	if (R < 0.15f) return EWeedStrainType::GoldenBud;
+	if (R < 0.45f) return EWeedStrainType::PurpleBud;
+	return EWeedStrainType::GreenBud;
+}
+
+void AContrabandWeedPickup::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	if (HasAuthority() && bIsHarvested)
+	{
+		RespawnTimer += DeltaTime;
+		if (RespawnTimer >= RespawnSeconds)
+		{
+			RespawnTimer = 0.f;
+			StrainType = RollRandomStrain();
+			bIsHarvested = false;
+			RefreshWeedVisual();
+		}
+	}
+}
+
+void AContrabandWeedPickup::Interact_Implementation(AController* Interactor)
+{
+	if (!HasAuthority() || bIsHarvested || !Interactor)
+	{
+		return;
+	}
+
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
+	if (!Prisoner)
+	{
+		return;
+	}
+	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 300.f)
+	{
+		return;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	if (!Stash)
+	{
+		return;
+	}
+
+	const FInventoryItemData WeedItem = MakeWeedItemData(StrainType);
+	bIsHarvested = true;
+	RespawnTimer = 0.f;
+	RefreshWeedVisual();
+
+	Stash->AddContrabandItem(WeedItem);
+
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+			TEXT("Kacak bitki toplandi: %s ($%d) -> Gizli Zulaya eklendi!"),
+			*WeedItem.DisplayName.ToString(), WeedItem.BaseValue)));
+	}
+
+	// 32% chance a Thief Mole pops up right at your feet to steal your stash!
+	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.32f);
+}
+
+FText AContrabandWeedPickup::GetInteractPrompt_Implementation() const
+{
+	if (bIsHarvested)
+	{
+		return FText::GetEmpty();
+	}
+	const FInventoryItemData Info = MakeWeedItemData(StrainType);
+	return FText::FromString(FString::Printf(TEXT("[E] %s Topla (Kacak ~$%d)"), *Info.DisplayName.ToString(), Info.BaseValue));
+}
+
+// ============================================================================
+// ADenseCornfieldManager (Single-Draw-Call ~70m x 70m Dense Corn Maze!)
+// ============================================================================
+
+ADenseCornfieldManager::ADenseCornfieldManager()
+{
+	bReplicates = true;
+	bAlwaysRelevant = true;
+	PrimaryActorTick.bCanEverTick = false;
+
+	FieldRoot = CreateDefaultSubobject<USceneComponent>(TEXT("FieldRoot"));
+	SetRootComponent(FieldRoot);
+
+	DenseCornISM = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("DenseCornISM"));
+	DenseCornISM->SetupAttachment(FieldRoot);
+	DenseCornISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DenseCornISM->SetCastShadow(false);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StalkFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_DenseCornCluster.SM_Farm_DenseCornCluster"));
+	if (StalkFinder.Succeeded())
+	{
+		DenseCornISM->SetStaticMesh(StalkFinder.Object);
+	}
+}
+
+void ADenseCornfieldManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ADenseCornfieldManager, FieldSeed);
+}
+
+void ADenseCornfieldManager::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (HasAuthority())
+	{
+		// Fresh randomized layout every match so players truly explore instead of memorizing spots!
+		FieldSeed = FMath::RandRange(10000, 9999999);
+		BuildCornfieldInstances();
+		SpawnInteractiveFieldActorsServer();
+	}
+	else if (FieldSeed != 0 && !bBuiltInstances)
+	{
+		BuildCornfieldInstances();
+	}
+}
+
+void ADenseCornfieldManager::OnRep_FieldSeed()
+{
+	if (!bBuiltInstances)
+	{
+		BuildCornfieldInstances();
+	}
+}
+
+bool ADenseCornfieldManager::IsInsideAvoidZone(float WorldX, float WorldY) const
+{
+	struct FAvoidCircle { float X, Y, R; };
+	static const FAvoidCircle Avoids[] = {
+		{ -4150.f,  -9450.f, 540.f }, // Farm Shed
+		{ -4050.f, -11050.f, 440.f }, // Hay & Cart
+		{ -5550.f, -10800.f, 200.f }, // Scarecrow
+		{ -4300.f, -11650.f, 400.f }, // Water Tank
+		{ -6800.f, -11800.f, 520.f }, // Secret Clearing
+	};
+	for (const FAvoidCircle& A : Avoids)
+	{
+		if (FMath::Square(WorldX - A.X) + FMath::Square(WorldY - A.Y) < FMath::Square(A.R))
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+bool ADenseCornfieldManager::SampleGroundZ(float WorldX, float WorldY, float& OutZ) const
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	Params.bTraceComplex = true;
+	Params.AddIgnoredActor(this);
+	const FVector Start(WorldX, WorldY, 2600.f);
+	const FVector End(WorldX, WorldY, -400.f);
+	if (World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params))
+	{
+		// Keep corn strictly on the dry SW farm plateau (avoid ocean/steep cliff edges!)
+		if (Hit.ImpactPoint.Z >= 240.f && Hit.ImpactNormal.Z >= 0.72f)
+		{
+			OutZ = Hit.ImpactPoint.Z;
+			return true;
+		}
+	}
+	return false;
+}
+
+void ADenseCornfieldManager::BuildCornfieldInstances()
+{
+	if (!DenseCornISM || bBuiltInstances)
+	{
+		return;
+	}
+	bBuiltInstances = true;
+	DenseCornISM->ClearInstances();
+
+	const FVector Center = GetActorLocation();
+	const float MinX = Center.X - HalfExtentX;
+	const float MaxX = Center.X + HalfExtentX;
+	const float MinY = Center.Y - HalfExtentY;
+	const float MaxY = Center.Y + HalfExtentY;
+	const float Step = FMath::Max(90.f, StalkSpacing);
+
+	FRandomStream Rng(FieldSeed);
+	for (float GX = MinX; GX <= MaxX; GX += Step)
+	{
+		for (float GY = MinY; GY <= MaxY; GY += Step)
+		{
+			const float PX = GX + Rng.FRandRange(-Step * 0.28f, Step * 0.28f);
+			const float PY = GY + Rng.FRandRange(-Step * 0.28f, Step * 0.28f);
+			if (IsInsideAvoidZone(PX, PY))
+			{
+				continue;
+			}
+			float GroundZ = 0.f;
+			if (!SampleGroundZ(PX, PY, GroundZ))
+			{
+				continue;
+			}
+
+			const FVector WorldPos(PX, PY, GroundZ - 4.f);
+			const FRotator WorldRot(0.f, Rng.FRandRange(0.f, 360.f), 0.f);
+			const float ScXY = Rng.FRandRange(1.12f, 1.42f);
+			const float ScZ = Rng.FRandRange(0.96f, 1.16f);
+			const FTransform WorldTf(WorldRot, WorldPos, FVector(ScXY, ScXY, ScZ));
+			DenseCornISM->AddInstance(WorldTf, true);
+		}
+	}
+}
+
+void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	const FVector Center = GetActorLocation();
+	FRandomStream Rng(FieldSeed + 31337);
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+
+	// 1) Spawn ~85 interactive Ripe Corn Stalks (with drooping golden cobs for Mısır Kotası) scattered across the entire field!
+	int32 SpawnedCorn = 0;
+	for (int32 Attempt = 0; Attempt < RipeCornCount * 4 && SpawnedCorn < RipeCornCount; ++Attempt)
+	{
+		const float PX = Center.X + Rng.FRandRange(-HalfExtentX * 0.94f, HalfExtentX * 0.94f);
+		const float PY = Center.Y + Rng.FRandRange(-HalfExtentY * 0.94f, HalfExtentY * 0.94f);
+		if (IsInsideAvoidZone(PX, PY))
+		{
+			continue;
+		}
+		float GroundZ = 0.f;
+		if (!SampleGroundZ(PX, PY, GroundZ))
+		{
+			continue;
+		}
+		if (ACornStalkHarvestActor* Stalk = GetWorld()->SpawnActor<ACornStalkHarvestActor>(
+			ACornStalkHarvestActor::StaticClass(),
+			FVector(PX, PY, GroundZ - 4.f),
+			FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f),
+			Params))
+		{
+			Stalk->bHasRipeCob = true;
+			++SpawnedCorn;
+		}
+	}
+
+	// 2) Spawn ~42 hidden 3-strain Contraband Weed plants COMPLETELY RANDOMLY across the ENTIRE 70m x 70m field!
+	int32 SpawnedWeeds = 0;
+	for (int32 Attempt = 0; Attempt < ContrabandWeedCount * 5 && SpawnedWeeds < ContrabandWeedCount; ++Attempt)
+	{
+		const float PX = Center.X + Rng.FRandRange(-HalfExtentX * 0.94f, HalfExtentX * 0.94f);
+		const float PY = Center.Y + Rng.FRandRange(-HalfExtentY * 0.94f, HalfExtentY * 0.94f);
+		if (IsInsideAvoidZone(PX, PY))
+		{
+			continue;
+		}
+		float GroundZ = 0.f;
+		if (!SampleGroundZ(PX, PY, GroundZ))
+		{
+			continue;
+		}
+		if (AContrabandWeedPickup* Weed = GetWorld()->SpawnActor<AContrabandWeedPickup>(
+			AContrabandWeedPickup::StaticClass(),
+			FVector(PX, PY, GroundZ - 1.f),
+			FRotator(0.f, Rng.FRandRange(0.f, 360.f), 0.f),
+			Params))
+		{
+			const float R = Rng.FRand();
+			Weed->StrainType = (R < 0.15f) ? EWeedStrainType::GoldenBud
+				: (R < 0.45f) ? EWeedStrainType::PurpleBud
+				: EWeedStrainType::GreenBud;
+			Weed->bIsHarvested = false;
+			++SpawnedWeeds;
 		}
 	}
 }

@@ -82,7 +82,7 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	}
 	else
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak yok (odun, tas, saman, balik) ya da kota doldu.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak yok (odun, tas, misir, balik) ya da kota doldu.")));
 	}
 }
 

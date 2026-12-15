@@ -2692,7 +2692,7 @@ UTexture2D* UWBP_MainHUDBase::ResolveItemIcon(const FInventoryItemData& Item) co
 	{
 		return Tex_IconStone;
 	}
-	if (IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")) || NameLower.Contains(TEXT("saman")) || NameLower.Contains(TEXT("bugday")))
+	if (IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("corn")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")) || NameLower.Contains(TEXT("saman")) || NameLower.Contains(TEXT("misir")) || NameLower.Contains(TEXT("bugday")))
 	{
 		return Tex_IconHay;
 	}
@@ -3418,7 +3418,7 @@ void UWBP_MainHUDBase::HandleDailyQuotasUpdated(const TArray<FResourceQuotaEntry
 		{
 			Txt_QuotaStone->SetText(ValTxt);
 		}
-		else if ((IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")) || NameLower.Contains(TEXT("saman"))) && Txt_QuotaHay)
+		else if ((IdLower.Contains(TEXT("hay")) || IdLower.Contains(TEXT("corn")) || IdLower.Contains(TEXT("wheat")) || IdLower.Contains(TEXT("crop")) || NameLower.Contains(TEXT("saman")) || NameLower.Contains(TEXT("misir"))) && Txt_QuotaHay)
 		{
 			Txt_QuotaHay->SetText(ValTxt);
 		}
