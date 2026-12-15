@@ -162,6 +162,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [ ] `docs/STIL_REHBERI.md` main'de.
     - [ ] Test sahnesi main'de.
     - [ ] 3 kişinin onayı PR'da.
+  - ⚠️ Kısmen: rehber (`docs/STIL_REHBERI.md`) ve test sahnesi (`Map_StyleTest`, 3 aday: A mevcut, B düz palet, C palete çekilmiş doku; önerilen B) hazır ve PR #49'da. Ölçülen mevcut durum rehberde: 16 adet 4096 doku, 80 "complex as simple" mesh, 154 tek LOD'lu mesh. 3 kişinin A/B/C kararı ve merge bekleniyor.
 
 - [ ] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-07-08-stil-duman-testi
   - **Sahip:** Kişi 3 · **Boyut:** M
@@ -179,7 +180,8 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     3. `Tools/Tests/README.md` içine tek komutla nasıl çalıştırılacağını yaz (`UnrealEditor.exe … -ExecCmds="py …"`).
   - **Bitti sayılır:**
     - [ ] Başka bir geliştirici talimatla testi kendi makinesinde çalıştırabildi.
-    - [ ] Log ve ekran görüntüleri oluşuyor.
+    - [x] Log ve ekran görüntüleri oluşuyor. `run_smoke_test.ps1` ile gerçek projede çalıştırıldı: 14/14 PASS. `smoke_log.txt`, `result.json` ve 8 ekran görüntüsü `Saved/SmokeTest/<zaman>/` altında oluştu.
+  - ⚠️ Kısmen: betik (`Tools/Tests/smoke_test_2p.py`), başlatıcı (`run_smoke_test.ps1`) ve talimat (`Tools/Tests/README.md`) PR #49'da. Koşma tuşu için `ACH_Prisoner::Debug_SetSprintKey` eklendi (sadece editör build'i). Testi henüz başka bir geliştirici kendi makinesinde çalıştırmadı.
 
 ### Daha önce bitenler (biçim örneği)
 
