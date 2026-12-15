@@ -592,7 +592,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [x] Satış, eşya alma, X-ray, ceza ve teslim mesajlarının beşi de doğru renkte görünüyor.
   - Not: ENotifySeverity + 3 satirlik renkli yigin (xN tekrar); kazi halkasi Client_ShowWorkProgress ile, zar reddi bRoundPlayed ile; mesaj metnine bakan kod kalmadi. 2P PIE test_f2_03_notifications 40/40 (iki kez): esya alma, kota teslimi, X-ray alarmi, tekne satisi, hucre cezasi sunucu ve istemcide dogru renkte. Kanit: docs/img/f2_03, docs/test/f2_03.
 
-- [ ] **F2-04** Pencere yöneticisi: tek pencere, ESC, süre aşımı, vurulunca kapanma — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-04** Pencere yöneticisi: tek pencere, ESC, süre aşımı, vurulunca kapanma — ✅ 2026-12-16 · Kişi 3 · 67b35af · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `UI/PC_PrisonerController_K2.cpp:389` (`OpenChoicePrompt`, GameAndUI), `UI/WBP_ChoicePromptBase.cpp:150,182`, diğer `WBP_*Base` pencereleri, `CH_Prisoner.cpp:1343` (`StartKnockdown`)
   - **Sorun:**
@@ -605,9 +605,10 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     2. Her pencerenin ESC davranışı ve isteğe bağlı süre aşımı olsun.
     3. Oyuncu şoklanınca ya da bayılınca yönetici tüm pencereleri kapatsın ve sunucuya "iptal" yollasın.
   - **Bitti sayılır:**
-    - [ ] İki pencere aynı anda açılamıyor.
-    - [ ] ESC her pencereyi kapatıyor.
-    - [ ] Şoklanınca pencereler kapanıyor ve imleç doğru durumda.
+    - [x] İki pencere aynı anda açılamıyor.
+    - [x] ESC her pencereyi kapatıyor.
+    - [x] Şoklanınca pencereler kapanıyor ve imleç doğru durumda.
+  - Not: Pencere yoneticisi PC_PrisonerController_K2 uzerinde (IRYWindow arayuzu, UI/PC_PrisonerController_K2_Windows.cpp). 2 oyunculu PIE testi Tools/Tests/test_f2_04_windows.py 89/89 (docs/test/f2_04/report.txt). Sunucu ve istemcide sunlar dogrulandi: ikinci pencere ve envanter acik pencerenin ustune acilmiyor, ikinci pencere kuyrukta bekleyip ilki kapaninca aciliyor. ESC Kara Borsa, gece teknesi, roket, secim, is mini oyunu, zar masasi, envanter ve hosta admin paneli ile iki magara oyununu kapatiyor; her kapanista imlec gizleniyor. Sunucunun teklif ettigi secim acikken sok yiyen istemcinin penceresi kapaniyor, imlec gizleniyor ve sunucu cevabi 30 sn beklemeden hemen aliyor. Secim penceresi suresi dolunca kendiliginden kapaniyor. Bilerek istisna: mac sonu ekrani ESC ile kapanmiyor (oyunun son ekrani).
 
 - [x] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün — ✅ 2026-12-16 · Kişi 2 · b1593aa · PR #61
   - **Sahip:** Kişi 2 · **Boyut:** S
