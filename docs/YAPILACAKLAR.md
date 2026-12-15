@@ -142,7 +142,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 3
 
-- [ ] **F0-07** Sanat yönü kararı ve stil rehberi — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-07-08-stil-duman-testi
+- [x] **F0-07** Sanat yönü kararı ve stil rehberi — ✅ 2026-12-15 · Kişi 3 · cc64b74 · PR #49
   - **Sahip:** Kişi 3 (3 kişi onaylar) · **Boyut:** M
   - **Dosyalar:** yeni `docs/STIL_REHBERI.md`, örnek sahne `Content/Maps/TestMaps/Map_StyleTest.umap`
   - **Sorun:** İki sanat tarzı karışık; oyunun "ucuz" görünmesinin en büyük nedeni bu.
@@ -160,9 +160,10 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
        - AI ile üretilen modeli oyuna sokmadan önce yapılacak temizlik listesi.
     3. 3 kişi karar versin. F7'deki sanat maddeleri bu karara göre yapılacak.
   - **Bitti sayılır:**
-    - [ ] `docs/STIL_REHBERI.md` main'de.
-    - [ ] Test sahnesi main'de.
-    - [ ] 3 kişinin onayı PR'da.
+    - [x] `docs/STIL_REHBERI.md` main'de (PR #49 ile).
+    - [x] Test sahnesi main'de: `Map_StyleTest` ve `Tools/UE5/build_style_test_map.py` (PR #49 ile).
+    - [x] 3 kişinin onayı PR'da: karar **B, stilize low-poly**. Kişi 1 ve Kişi 2'nin onayı Kişi 3 tarafından iletildi ve PR #49'a yorum olarak yazıldı.
+  - Ölçülen mevcut durum rehberde: 16 adet 4096 doku, 80 "complex as simple" mesh, 154 tek LOD'lu mesh. Bunlar F7'de rehbere göre düzeltilecek.
 
 - [ ] **F0-08** 2 oyunculu duman testi (smoke test) betiğini repoya ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-07-08-stil-duman-testi
   - **Sahip:** Kişi 3 · **Boyut:** M
@@ -180,7 +181,8 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     3. `Tools/Tests/README.md` içine tek komutla nasıl çalıştırılacağını yaz (`UnrealEditor.exe … -ExecCmds="py …"`).
   - **Bitti sayılır:**
     - [ ] Başka bir geliştirici talimatla testi kendi makinesinde çalıştırabildi.
-    - [ ] Log ve ekran görüntüleri oluşuyor.
+    - [x] Log ve ekran görüntüleri oluşuyor. `run_smoke_test.ps1` ile gerçek projede çalıştırıldı: 14/14 PASS. `smoke_log.txt`, `result.json` ve 8 ekran görüntüsü `Saved/SmokeTest/<zaman>/` altında oluştu.
+  - ⚠️ Kısmen: betik (`Tools/Tests/smoke_test_2p.py`), başlatıcı (`run_smoke_test.ps1`) ve talimat (`Tools/Tests/README.md`) PR #49'da. Koşma tuşu için `ACH_Prisoner::Debug_SetSprintKey` eklendi (sadece editör build'i). Testi henüz başka bir geliştirici kendi makinesinde çalıştırmadı.
 
 ### Daha önce bitenler (biçim örneği)
 

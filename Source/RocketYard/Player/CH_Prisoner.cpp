@@ -1966,6 +1966,20 @@ void ACH_Prisoner::Server_SetSprinting_Implementation(bool bNewSprinting)
 	SetMoveSpeed(bNewSprinting);
 }
 
+#if WITH_EDITOR
+void ACH_Prisoner::Debug_SetSprintKey(bool bPressed)
+{
+	if (bPressed)
+	{
+		HandleSprintStart();
+	}
+	else
+	{
+		HandleSprintStop();
+	}
+}
+#endif
+
 void ACH_Prisoner::ToggleCameraPerspective()
 {
 	bIsThirdPerson = !bIsThirdPerson;
