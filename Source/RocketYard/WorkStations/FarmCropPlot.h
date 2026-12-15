@@ -3,12 +3,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
 #include "FarmCropPlot.generated.h"
 
 class USceneComponent;
 class UStaticMeshComponent;
 class USphereComponent;
 class UBoxComponent;
+class UInstancedStaticMeshComponent;
 class USoundBase;
 class ACH_Prisoner;
 
@@ -20,7 +22,15 @@ enum class EFarmPlotState : uint8
 	Growing
 };
 
-/** Physical golden hay/crop bundle dropped when harvesting or whacking a mole — auto-collects on touch OR [E]! */
+UENUM(BlueprintType)
+enum class EWeedStrainType : uint8
+{
+	GreenBud  UMETA(DisplayName = "Yesil Tomurcuk ($35)"),
+	PurpleBud UMETA(DisplayName = "Mor Tomurcuk ($110)"),
+	GoldenBud UMETA(DisplayName = "Sari Tomurcuk ($240)")
+};
+
+/** Physical pickup dropped when harvesting corn or recovering stolen loot from a killed Thief Mole. */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AHarvestBundlePickup : public AActor, public IInteractableInterface
 {
@@ -28,6 +38,8 @@ class ROCKETYARD_API AHarvestBundlePickup : public AActor, public IInteractableI
 
 public:
 	AHarvestBundlePickup();
+
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> BundleMesh;
@@ -37,6 +49,15 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	int32 HayAmount = 1;
+
+	/** If true, this pickup restores an exact stolen item dropped by a killed Thief Mole. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
+	bool bUseCustomDroppedItem = false;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
+	FInventoryItemData CustomDroppedItem;
+
+	void ConfigureCustomItem(const FInventoryItemData& InItem);
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
@@ -56,7 +77,7 @@ private:
 	bool bIsPopping = false;
 };
 
-/** Cheeky scurrying farm mole (Secenek B): whack with [2] Hoe before it burrows away for +3 Bonus Saman! */
+/** Thief Farm Mole: bursts out at your feet, steals 1 harvested item, flees through the dense corn; kill it to recover ONLY what it stole (no bonus!). */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AFarmMole : public AActor
 {
@@ -67,6 +88,7 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<USceneComponent> MoleRoot;
@@ -83,11 +105,25 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> MoleNoseMesh;
 
+	/** Visual mesh of the stolen weed/corn carried in front of the mole as it flees! */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMeshComponent> CarriedLootMesh;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> PopSound;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> WhackSound;
+
+	UPROPERTY(ReplicatedUsing = OnRep_StolenLoot, BlueprintReadOnly, Category = "RocketYard|Farming")
+	bool bHasStolenLoot = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_StolenLoot, BlueprintReadOnly, Category = "RocketYard|Farming")
+	FInventoryItemData StolenItem;
+
+	/** Called on Server right after spawn to steal 1 item from Victim and start fleeing through the cornfield. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Farming")
+	void InitializeThiefTarget(ACH_Prisoner* Victim);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Farming")
 	void ApplyHoeWhack(ACH_Prisoner* Whacker);
@@ -95,13 +131,110 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayMoleSFX(bool bInWhacked, const FVector& Location);
 
+	/** Static helper to spawn a Thief Mole near a prisoner's feet (capped at 2 active moles). */
+	static void TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, float Chance);
+
 private:
+	UFUNCTION()
+	void OnRep_StolenLoot();
+
+	void RefreshCarriedLootVisual();
+
+	TWeakObjectPtr<ACH_Prisoner> VictimPrisoner;
 	bool bWhacked = false;
 	float LifeTimer = 0.f;
-	float MaxLifeSeconds = 9.5f;
+	float MaxLifeSeconds = 14.5f;
 	float TurnTimer = 0.f;
+	float SqueakTimer = 2.0f;
 	FVector MoveDir = FVector(1.f, 0.f, 0.f);
 	float BaseZ = 0.f;
+};
+
+/** Dense tall corn stalk cluster with a ripe drooping golden corn cob ([E] pick -> +1 Misir for Corn Quota). */
+UCLASS(Blueprintable)
+class ROCKETYARD_API ACornStalkHarvestActor : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	ACornStalkHarvestActor();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USceneComponent> RootComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMeshComponent> StalkClusterMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMeshComponent> DroopingCobMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USphereComponent> CobInteractSphere;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, ReplicatedUsing = OnRep_RipeState, Category = "RocketYard|Farming")
+	bool bHasRipeCob = true;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float RegrowSeconds = 52.f;
+
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+private:
+	UFUNCTION()
+	void OnRep_RipeState();
+
+	void RefreshCobVisual();
+	float RegrowTimer = 0.f;
+};
+
+/** Low-lying contraband weed plant hidden between dense corn stalks (4 strains with different models & cash values). */
+UCLASS(Blueprintable)
+class ROCKETYARD_API AContrabandWeedPickup : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	AContrabandWeedPickup();
+
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USceneComponent> RootComp;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMeshComponent> WeedMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USphereComponent> InteractSphere;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, ReplicatedUsing = OnRep_WeedState, Category = "RocketYard|Farming")
+	EWeedStrainType StrainType = EWeedStrainType::GreenBud;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, ReplicatedUsing = OnRep_WeedState, Category = "RocketYard|Farming")
+	bool bIsHarvested = false;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float RespawnSeconds = 85.f;
+
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+	static FInventoryItemData MakeWeedItemData(EWeedStrainType Strain);
+	static EWeedStrainType RollRandomStrain();
+
+private:
+	UFUNCTION()
+	void OnRep_WeedState();
+
+	void RefreshWeedVisual();
+	float RespawnTimer = 0.f;
 };
 
 /** Interactive farm crop plot (Secenek A): Harvest with [2] Hoe (3 hits -> 2 Saman), then till bare soil with [2] Hoe to regrow! */
@@ -161,4 +294,60 @@ private:
 	float GrowthElapsed = 0.f;
 	float WobbleTimer = 0.f;
 	FVector SavedCropScale = FVector::OneVector;
+};
+
+/**
+ * Single-draw-call InstancedStaticMesh manager for the enlarged ~70m x 70m dense cornfield!
+ * Automatically snaps 1,400+ tall corn clusters, ~85 ripe drooping corn cobs, and ~42 completely randomized
+ * 3-strain contraband weed plants flush onto the real terrain at BeginPlay().
+ */
+UCLASS(Blueprintable)
+class ROCKETYARD_API ADenseCornfieldManager : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	ADenseCornfieldManager();
+
+	virtual void BeginPlay() override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USceneComponent> FieldRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UInstancedStaticMeshComponent> DenseCornISM;
+
+	/** Half-extents of the dense cornfield in cm (default 3500 x 3500 = 70m x 70m!). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float HalfExtentX = 3500.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float HalfExtentY = 3500.f;
+
+	/** Tight spacing between corn clusters (cm) — 135cm gives a dense impenetrable eye-level wall! */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float StalkSpacing = 138.f;
+
+	/** Number of interactive ripe drooping corn stalks spawned for Corn Quota. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	int32 RipeCornCount = 85;
+
+	/** Number of hidden 3-strain contraband weed plants scattered completely randomly across the ENTIRE field. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	int32 ContrabandWeedCount = 42;
+
+	UPROPERTY(ReplicatedUsing = OnRep_FieldSeed, BlueprintReadOnly, Category = "RocketYard|Farming")
+	int32 FieldSeed = 20261215;
+
+private:
+	UFUNCTION()
+	void OnRep_FieldSeed();
+
+	void BuildCornfieldInstances();
+	void SpawnInteractiveFieldActorsServer();
+	bool SampleGroundZ(float WorldX, float WorldY, float& OutZ) const;
+	bool IsInsideAvoidZone(float WorldX, float WorldY) const;
+
+	bool bBuiltInstances = false;
 };

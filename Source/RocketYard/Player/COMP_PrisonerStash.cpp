@@ -11,17 +11,41 @@ namespace
 {
 	bool IsHeadBelowSea(const FVector& PawnLocation)
 	{
-		constexpr float SeaLevel = 65.f;
+		constexpr float StashSeaLevel = 65.f;
 		constexpr float EyeHeight = 64.f;
 		// The volcano mine goes below sea level but stays dry
 		const bool bInMine = PawnLocation.X >= -3600.f && PawnLocation.X <= 0.f && PawnLocation.Y >= 2000.f && PawnLocation.Y <= 9000.f;
-		return !bInMine && PawnLocation.Z + EyeHeight < SeaLevel;
+		return !bInMine && PawnLocation.Z + EyeHeight < StashSeaLevel;
 	}
 }
 
 UCOMP_PrisonerStash::UCOMP_PrisonerStash()
 {
 	SetIsReplicatedByDefault(true);
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.TickInterval = 0.25f;
+}
+
+void UCOMP_PrisonerStash::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+
+	if (VoiceEffectTimeRemaining > 0.f)
+	{
+		// Outdoors in fresh oxygen air, voice pitch effects wear off 2x faster than inside the cave
+		const float DecayMultiplier = bIsInsideCave ? 1.0f : 2.0f;
+		VoiceEffectTimeRemaining = FMath::Max(0.f, VoiceEffectTimeRemaining - DeltaTime * DecayMultiplier);
+		if (VoiceEffectTimeRemaining <= 0.f)
+		{
+			VoicePitchSemitones = 0.f;
+			OnVoicePitchChanged.Broadcast(VoicePitchSemitones, 0.f);
+		}
+	}
 }
 
 void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -38,6 +62,9 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInSolitaryCell);
 	DOREPLIFETIME(UCOMP_PrisonerStash, CurrentOxygen);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsUnderwater);
+	DOREPLIFETIME(UCOMP_PrisonerStash, VoicePitchSemitones);
+	DOREPLIFETIME(UCOMP_PrisonerStash, VoiceEffectTimeRemaining);
+	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInsideCave);
 }
 
 int32 UCOMP_PrisonerStash::FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots)
@@ -801,4 +828,42 @@ void UCOMP_PrisonerStash::Server_ExtractContrabandFromFish_Implementation(int32 
 				TEXT("Baliktan cikarildi: %s (Gizli Zulaya eklendi)"), *Label)));
 		}
 	}
+}
+
+void UCOMP_PrisonerStash::ApplyVoicePitchEffect(float Semitones, float DurationSeconds)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+
+	const bool bSamePolarity = (VoicePitchSemitones * Semitones) > 0.f;
+	VoicePitchSemitones = FMath::Clamp(Semitones, -12.f, 12.f);
+	if (bSamePolarity)
+	{
+		VoiceEffectTimeRemaining = FMath::Max(VoiceEffectTimeRemaining, DurationSeconds);
+	}
+	else
+	{
+		VoiceEffectTimeRemaining = FMath::Max(1.f, DurationSeconds);
+	}
+	OnVoicePitchChanged.Broadcast(VoicePitchSemitones, VoiceEffectTimeRemaining);
+}
+
+void UCOMP_PrisonerStash::SetInsideCave(bool bNewInsideCave)
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		bIsInsideCave = bNewInsideCave;
+	}
+}
+
+float UCOMP_PrisonerStash::GetVoicePitchMultiplier() const
+{
+	return FMath::Pow(2.f, VoicePitchSemitones / 12.f);
+}
+
+void UCOMP_PrisonerStash::OnRep_VoicePitchState()
+{
+	OnVoicePitchChanged.Broadcast(VoicePitchSemitones, VoiceEffectTimeRemaining);
 }

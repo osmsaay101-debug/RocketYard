@@ -32,7 +32,13 @@ class ROCKETYARD_API UWBP_AdminPanel : public UUserWidget
 public:
 	void ClosePanel();
 
+#if WITH_EDITOR
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	static bool PopulateDesignerTemplate(UObject* WidgetBlueprintObj);
+#endif
+
 protected:
+	virtual void NativeConstruct() override;
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
@@ -54,9 +60,25 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UTextBlock>> CheatLabels;
 
-	UPROPERTY(Transient)
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_ModeHint;
 
-	UPROPERTY(Transient)
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_TimeFreeze;
+
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Mode0;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Mode1;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Mode2;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat0;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat1;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat2;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat3;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat4;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat5;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action0;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action1;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action2;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action3;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action4;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Close;
 };
