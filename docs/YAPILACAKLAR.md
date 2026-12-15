@@ -116,7 +116,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Kişi 2
 
-- [ ] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu
+- [ ] **F0-05** Dikey dilim tanımını yaz: "Bir tam gün" kabul senaryosu — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
   - **Sahip:** Kişi 2 (3 kişi onaylar) · **Boyut:** S
   - **Dosyalar:** yeni `docs/DIKEY_DILIM.md`
   - **Sorun:** Oyunda çok sayıda yarım sistem var. Neyin "bitmiş" sayılacağının ortak tanımı yok.
@@ -128,7 +128,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     - [ ] `docs/DIKEY_DILIM.md` main'de.
     - [ ] 3 kişinin onayı PR'da var.
 
-- [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt
+- [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `.github/pull_request_template.md` (eklendi), `AGENTS.md`
   - **Yapılacak:**
