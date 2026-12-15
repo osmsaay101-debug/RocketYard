@@ -23,6 +23,21 @@ enum class EVoxelCellState : uint8
 	DugSupported   = 2
 };
 
+USTRUCT()
+struct FVoxelCarveOp
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FVector_NetQuantize LocalCenter = FVector::ZeroVector;
+
+	UPROPERTY()
+	float RadiusCm = 86.f;
+
+	UPROPERTY()
+	bool bRefill = false;
+};
+
 /**
  * 9X x 9X x X Layered Smooth-Sculptable Voxel Mine Grid (Marching Tetrahedra + 3D Density Field).
  * - Striking soil with [1] Pickaxe carves a smooth organic spherical pit at the EXACT impact point (zero blocky deletion!).
@@ -54,6 +69,9 @@ public:
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_ApplyCarveSphere(const FVector& LocalCenter, float RadiusCm, bool bRefill);
+
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_ApplyCarveBatch(const TArray<FVoxelCarveOp>& Ops);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayMineFX(const FVector& WorldLoc, uint8 FXType);
@@ -229,7 +247,9 @@ private:
 	void RebuildAllSoilChunks();
 	void RebuildSoilChunk(int32 ChunkIndex);
 	void RebuildChunksOverlappingLocalBounds(const FVector& LocalMin, const FVector& LocalMax);
-	void ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill);
+	void ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill, bool bRebuildChunks = true);
+	void QueueCarveSphere(const FVector& LocalCenter, float RadiusCm, bool bRefill);
+	void FlushPendingCarveBatch();
 	float ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
 	float ComputeCellCoreExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
 	void EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVector& LocalCenter, float RadiusCm, const FVector& HitWorldLoc);
@@ -243,4 +263,7 @@ private:
 
 	TArray<int32> OreInstanceToCell;
 	TArray<int32> GhostInstanceToCell;
+
+	TArray<FVoxelCarveOp> PendingCarveBatch;
+	bool bCarveFlushScheduled = false;
 };

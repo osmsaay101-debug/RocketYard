@@ -1,0 +1,208 @@
+#include "Player/COMP_Stamina.h"
+#include "Player/CH_Prisoner.h"
+#include "Net/UnrealNetwork.h"
+
+UCOMP_Stamina::UCOMP_Stamina()
+{
+	PrimaryComponentTick.bCanEverTick = true;
+	SetIsReplicatedByDefault(true);
+}
+
+void UCOMP_Stamina::BeginPlay()
+{
+	Super::BeginPlay();
+
+	CurrentStamina = MaxStamina;
+	bStaminaExhausted = false;
+	RegenDelayTimer = 0.f;
+	SyncOwnerMirror();
+}
+
+void UCOMP_Stamina::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+
+	DOREPLIFETIME_CONDITION(UCOMP_Stamina, CurrentStamina, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_Stamina, bStaminaExhausted, COND_OwnerOnly);
+}
+
+ACH_Prisoner* UCOMP_Stamina::GetPrisonerOwner() const
+{
+	return Cast<ACH_Prisoner>(GetOwner());
+}
+
+bool UCOMP_Stamina::HasInfiniteStamina() const
+{
+	const ACH_Prisoner* Prisoner = GetPrisonerOwner();
+	return Prisoner && Prisoner->HasAdminCheat(EAdminCheat::InfiniteStamina);
+}
+
+void UCOMP_Stamina::SyncOwnerMirror() const
+{
+	if (ACH_Prisoner* Prisoner = GetPrisonerOwner())
+	{
+		Prisoner->SyncStaminaMirror(CurrentStamina, bStaminaExhausted);
+	}
+}
+
+void UCOMP_Stamina::OnRep_StaminaState()
+{
+	SyncOwnerMirror();
+	if (ACH_Prisoner* Prisoner = GetPrisonerOwner())
+	{
+		if (bStaminaExhausted)
+		{
+			Prisoner->SetMoveSpeed(false);
+		}
+	}
+}
+
+void UCOMP_Stamina::SetWantsToSprint(bool bNewWantsToSprint)
+{
+	bWantsToSprint = bNewWantsToSprint;
+}
+
+bool UCOMP_Stamina::CanStartSprint() const
+{
+	if (HasInfiniteStamina())
+	{
+		return true;
+	}
+	return !bStaminaExhausted && CurrentStamina > MinSprintStartStamina;
+}
+
+bool UCOMP_Stamina::CanJump() const
+{
+	if (HasInfiniteStamina())
+	{
+		return true;
+	}
+	return !bStaminaExhausted && CurrentStamina > 0.f;
+}
+
+bool UCOMP_Stamina::CanSwing() const
+{
+	if (HasInfiniteStamina())
+	{
+		return true;
+	}
+	return !bStaminaExhausted && CurrentStamina > 0.f;
+}
+
+bool UCOMP_Stamina::TryConsumeJump()
+{
+	if (!CanJump())
+	{
+		return false;
+	}
+
+	if (!HasInfiniteStamina())
+	{
+		CurrentStamina = FMath::Max(0.f, CurrentStamina - JumpCost);
+		RegenDelayTimer = ActionRegenDelay;
+		if (CurrentStamina <= 0.f)
+		{
+			bStaminaExhausted = true;
+			if (ACH_Prisoner* Prisoner = GetPrisonerOwner())
+			{
+				Prisoner->SetMoveSpeed(false);
+			}
+		}
+		SyncOwnerMirror();
+	}
+	return true;
+}
+
+bool UCOMP_Stamina::TryConsumeSwing()
+{
+	if (!CanSwing())
+	{
+		return false;
+	}
+
+	if (!HasInfiniteStamina())
+	{
+		CurrentStamina = FMath::Max(0.f, CurrentStamina - SwingCost);
+		RegenDelayTimer = ActionRegenDelay;
+		if (CurrentStamina <= 0.f)
+		{
+			bStaminaExhausted = true;
+			if (ACH_Prisoner* Prisoner = GetPrisonerOwner())
+			{
+				Prisoner->SetMoveSpeed(false);
+			}
+		}
+		SyncOwnerMirror();
+	}
+	return true;
+}
+
+void UCOMP_Stamina::RefillFull()
+{
+	CurrentStamina = MaxStamina;
+	bStaminaExhausted = false;
+	RegenDelayTimer = 0.f;
+	SyncOwnerMirror();
+}
+
+void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+{
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	ACH_Prisoner* Prisoner = GetPrisonerOwner();
+	if (!Prisoner)
+	{
+		return;
+	}
+
+	// Only simulate on the authoritative server and the owning client (prediction).
+	if (!Prisoner->HasAuthority() && !Prisoner->IsLocallyControlled())
+	{
+		return;
+	}
+
+	if (HasInfiniteStamina())
+	{
+		CurrentStamina = MaxStamina;
+		RegenDelayTimer = 0.f;
+		if (bStaminaExhausted)
+		{
+			bStaminaExhausted = false;
+			if (bWantsToSprint && !Prisoner->IsTased())
+			{
+				Prisoner->SetMoveSpeed(true);
+			}
+		}
+		SyncOwnerMirror();
+		return;
+	}
+
+	RegenDelayTimer = FMath::Max(0.f, RegenDelayTimer - DeltaTime);
+	const float Speed2D = Prisoner->GetVelocity().Size2D();
+	const bool bActivelySprinting = bWantsToSprint && !bStaminaExhausted && !Prisoner->IsTased() && Speed2D > 80.f;
+
+	if (bActivelySprinting)
+	{
+		CurrentStamina = FMath::Max(0.f, CurrentStamina - SprintDrainRate * DeltaTime);
+		RegenDelayTimer = SprintRegenDelay;
+		if (CurrentStamina <= 0.f)
+		{
+			bStaminaExhausted = true;
+			Prisoner->SetMoveSpeed(false);
+		}
+	}
+	else if (RegenDelayTimer <= 0.f)
+	{
+		CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + RegenRate * DeltaTime);
+		if (bStaminaExhausted && CurrentStamina >= MaxStamina * ExhaustionRecoveryFraction)
+		{
+			bStaminaExhausted = false;
+			if (bWantsToSprint && !Prisoner->IsTased())
+			{
+				Prisoner->SetMoveSpeed(true);
+			}
+		}
+	}
+
+	SyncOwnerMirror();
+}
