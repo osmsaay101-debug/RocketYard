@@ -33,7 +33,7 @@ ACharacterPreviewStage::ACharacterPreviewStage()
 	SceneCapture->SetRelativeRotation(FRotator(-2.f, 0.f, 0.f));
 	SceneCapture->FOVAngle = 40.f;
 	SceneCapture->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
-	SceneCapture->CaptureSource = ESceneCaptureSource::SCS_SceneColorSceneDepth;
+	SceneCapture->CaptureSource = ESceneCaptureSource::SCS_FinalColorLDR;
 	SceneCapture->bCaptureEveryFrame = false;
 	SceneCapture->bCaptureOnMovement = false;
 	SceneCapture->bAlwaysPersistRenderingState = true;
@@ -43,21 +43,27 @@ ACharacterPreviewStage::ACharacterPreviewStage()
 	KeyLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("KeyLight"));
 	KeyLight->SetupAttachment(RootScene);
 	KeyLight->SetRelativeLocation(FVector(-180.f, -120.f, 140.f));
-	KeyLight->SetIntensity(8500.f);
+	KeyLight->bUseInverseSquaredFalloff = false;
+	KeyLight->AttenuationRadius = 1500.f;
+	KeyLight->SetIntensity(10.f);
 	KeyLight->SetLightColor(FLinearColor(1.0f, 0.96f, 0.90f));
 	KeyLight->SetCastShadows(false);
 
 	FillLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FillLight"));
 	FillLight->SetupAttachment(RootScene);
 	FillLight->SetRelativeLocation(FVector(-150.f, 150.f, 60.f));
-	FillLight->SetIntensity(4500.f);
-	FillLight->SetLightColor(FLinearColor(0.80f, 0.90f, 1.0f));
+	FillLight->bUseInverseSquaredFalloff = false;
+	FillLight->AttenuationRadius = 1500.f;
+	FillLight->SetIntensity(5.f);
+	FillLight->SetLightColor(FLinearColor(0.82f, 0.90f, 1.0f));
 	FillLight->SetCastShadows(false);
 
 	RimLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("RimLight"));
 	RimLight->SetupAttachment(RootScene);
 	RimLight->SetRelativeLocation(FVector(150.f, 40.f, 120.f));
-	RimLight->SetIntensity(6500.f);
+	RimLight->bUseInverseSquaredFalloff = false;
+	RimLight->AttenuationRadius = 1500.f;
+	RimLight->SetIntensity(7.f);
 	RimLight->SetLightColor(FLinearColor(1.0f, 0.85f, 0.65f));
 	RimLight->SetCastShadows(false);
 }
@@ -72,7 +78,8 @@ void ACharacterPreviewStage::SetStageActive(bool bActive)
 		if (!RenderTarget)
 		{
 			RenderTarget = NewObject<UTextureRenderTarget2D>(this, TEXT("RT_CharacterPreview"));
-			RenderTarget->ClearColor = FLinearColor(0.05f, 0.07f, 0.09f, 0.0f);
+			RenderTarget->ClearColor = FLinearColor(0.06f, 0.08f, 0.11f, 1.0f);
+			RenderTarget->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA8_SRGB;
 			RenderTarget->InitAutoFormat(512, 640);
 			SceneCapture->TextureTarget = RenderTarget;
 		}
