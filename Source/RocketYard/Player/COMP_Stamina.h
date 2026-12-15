@@ -1,0 +1,97 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "COMP_Stamina.generated.h"
+
+class ACH_Prisoner;
+
+/**
+ * Server-authoritative stamina component for ACH_Prisoner.
+ * Replicates CurrentStamina and bStaminaExhausted strictly with COND_OwnerOnly.
+ * The owning client predicts drain/regen locally for smooth feel while the server
+ * remains authoritative over sprinting, jumping, and tool swings.
+ */
+UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
+class ROCKETYARD_API UCOMP_Stamina : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCOMP_Stamina();
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	float GetCurrentStamina() const { return CurrentStamina; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	float GetMaxStamina() const { return MaxStamina; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	float GetStaminaPercent() const { return MaxStamina > 0.f ? FMath::Clamp(CurrentStamina / MaxStamina, 0.f, 1.f) : 1.f; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	bool IsExhausted() const { return bStaminaExhausted; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	bool WantsToSprint() const { return bWantsToSprint; }
+
+	void SetWantsToSprint(bool bNewWantsToSprint);
+
+	bool CanStartSprint() const;
+	bool CanJump() const;
+	bool CanSwing() const;
+
+	bool TryConsumeJump();
+	bool TryConsumeSwing();
+
+	void RefillFull();
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float MaxStamina = 100.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float SprintDrainRate = 24.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float RegenRate = 18.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float SprintRegenDelay = 0.75f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float ActionRegenDelay = 0.65f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float ExhaustionRecoveryFraction = 0.20f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float JumpCost = 10.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float SwingCost = 7.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float MinSprintStartStamina = 2.f;
+
+protected:
+	UPROPERTY(ReplicatedUsing = OnRep_StaminaState, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float CurrentStamina = 100.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_StaminaState, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	bool bStaminaExhausted = false;
+
+	UFUNCTION()
+	void OnRep_StaminaState();
+
+private:
+	ACH_Prisoner* GetPrisonerOwner() const;
+	bool HasInfiniteStamina() const;
+	void SyncOwnerMirror() const;
+
+	bool bWantsToSprint = false;
+	float RegenDelayTimer = 0.f;
+};

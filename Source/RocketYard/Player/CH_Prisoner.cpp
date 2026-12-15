@@ -1,6 +1,7 @@
 #include "Player/CH_Prisoner.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Stamina.h"
 #include "Player/ItemPickupActor.h"
 #include "Cave/CaveAbsurdPropActor.h"
 #include "Cave/CaveCarvableWall.h"
@@ -127,6 +128,7 @@ ACH_Prisoner::ACH_Prisoner()
 	ThirdPersonCamera->SetAutoActivate(false);
 
 	StashComponent = CreateDefaultSubobject<UCOMP_PrisonerStash>(TEXT("StashComponent"));
+	StaminaComponent = CreateDefaultSubobject<UCOMP_Stamina>(TEXT("StaminaComponent"));
 
 	CarryAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CarryAttachPoint"));
 	CarryAttachPoint->SetupAttachment(FirstPersonCamera);
@@ -448,72 +450,57 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			AddMovementInput(FVector::UpVector, Climb);
 		}
 	}
+}
 
-	// Stamina drain while sprinting & smooth regen after short recovery delay
-	if (HasAdminCheat(EAdminCheat::InfiniteStamina))
-	{
-		CurrentStamina = MaxStamina;
-		StaminaRegenDelayTimer = 0.f;
-		if (bStaminaExhausted)
-		{
-			bStaminaExhausted = false;
-			if (bWantsToSprint && !bIsTased)
-			{
-				SetMoveSpeed(true);
-				Server_SetSprinting(true);
-			}
-		}
-	}
-	else
-	{
-		StaminaRegenDelayTimer = FMath::Max(0.f, StaminaRegenDelayTimer - DeltaSeconds);
-		const float Speed2D = GetVelocity().Size2D();
-		const bool bActivelySprinting = bWantsToSprint && !bStaminaExhausted && !bIsTased && Speed2D > 80.f;
-		if (bActivelySprinting)
-		{
-			CurrentStamina = FMath::Max(0.f, CurrentStamina - StaminaDrainRate * DeltaSeconds);
-			StaminaRegenDelayTimer = 0.75f;
-			if (CurrentStamina <= 0.f)
-			{
-				bStaminaExhausted = true;
-				SetMoveSpeed(false);
-				Server_SetSprinting(false);
-			}
-		}
-		else if (StaminaRegenDelayTimer <= 0.f)
-		{
-			CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + StaminaRegenRate * DeltaSeconds);
-			if (bStaminaExhausted && CurrentStamina >= MaxStamina * 0.20f)
-			{
-				bStaminaExhausted = false;
-				if (bWantsToSprint && !bIsTased)
-				{
-					SetMoveSpeed(true);
-					Server_SetSprinting(true);
-				}
-			}
-		}
-	}
+void ACH_Prisoner::SyncStaminaMirror(float NewCurrentStamina, bool bNewExhausted)
+{
+	CurrentStamina = NewCurrentStamina;
+	(void)bNewExhausted;
+}
+
+float ACH_Prisoner::GetStaminaPercent() const
+{
+	return StaminaComponent ? StaminaComponent->GetStaminaPercent() : 1.f;
+}
+
+bool ACH_Prisoner::IsStaminaExhausted() const
+{
+	return StaminaComponent ? StaminaComponent->IsExhausted() : false;
 }
 
 void ACH_Prisoner::Jump()
 {
-	if (IsAdminFlying())
+	if (IsAdminFlying() || bIsTased)
 	{
-		return; // Space climbs instead, see Tick
+		return; // Space climbs while flying; no jumping while tased
 	}
-	if (!bIsTased && !bStaminaExhausted && CanJump() && !HasAdminCheat(EAdminCheat::InfiniteStamina))
+	if (StaminaComponent && !StaminaComponent->CanJump())
 	{
-		CurrentStamina = FMath::Max(0.f, CurrentStamina - 10.f);
-		StaminaRegenDelayTimer = 0.65f;
-		if (CurrentStamina <= 0.f)
-		{
-			bStaminaExhausted = true;
-			SetMoveSpeed(false);
-			Server_SetSprinting(false);
-		}
+		return;
 	}
 	Super::Jump();
+}
+
+bool ACH_Prisoner::CanJumpInternal_Implementation() const
+{
+	if (bIsTased)
+	{
+		return false;
+	}
+	if (StaminaComponent && !StaminaComponent->CanJump())
+	{
+		return false;
+	}
+	return Super::CanJumpInternal_Implementation();
+}
+
+void ACH_Prisoner::OnJumped_Implementation()
+{
+	Super::OnJumped_Implementation();
+	if (StaminaComponent && (HasAuthority() || IsLocallyControlled()))
+	{
+		StaminaComponent->TryConsumeJump();
+	}
 }
 
 void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim, float Seconds)
@@ -1246,7 +1233,10 @@ void ACH_Prisoner::AdminRefillVitals()
 	}
 
 	CurrentHealth = MaxHealth;
-	CurrentStamina = MaxStamina;
+	if (StaminaComponent)
+	{
+		StaminaComponent->RefillFull();
+	}
 	TaseStunTimer = 0.f;
 	if (StashComponent)
 	{
@@ -1272,7 +1262,8 @@ void ACH_Prisoner::ApplyAdminState()
 			RestoreMovementMode();
 		}
 	}
-	SetMoveSpeed(bWantsToSprint && !bStaminaExhausted && !bIsTased);
+	const bool bCanSprintNow = StaminaComponent ? (StaminaComponent->WantsToSprint() && !StaminaComponent->IsExhausted()) : false;
+	SetMoveSpeed(bCanSprintNow && !bIsTased);
 }
 
 void ACH_Prisoner::RestoreMovementMode()
@@ -1522,10 +1513,17 @@ void ACH_Prisoner::HandlePrimaryUse()
 	}
 	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f && ToolFlipTimer <= 0.02f)
 	{
-		if ((EquippedToolSlot == 1 || EquippedToolSlot == 2) && !HasAdminCheat(EAdminCheat::InfiniteStamina))
+		if (EquippedToolSlot == 1 || EquippedToolSlot == 2)
 		{
-			CurrentStamina = FMath::Max(0.f, CurrentStamina - 7.f);
-			StaminaRegenDelayTimer = 0.65f;
+			if (StaminaComponent && !StaminaComponent->CanSwing())
+			{
+				return;
+			}
+			// Predictive deduction on remote owning client; listen-server host deducts in Server_SwingTool_Implementation.
+			if (!HasAuthority() && StaminaComponent)
+			{
+				StaminaComponent->TryConsumeSwing();
+			}
 		}
 		TriggerToolSwing();
 		Server_SwingTool();
@@ -1721,6 +1719,18 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 	{
 		return;
 	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if ((Now - LastServerSwingTime) < static_cast<double>(ServerSwingCooldown))
+	{
+		return;
+	}
+	if (StaminaComponent && !StaminaComponent->TryConsumeSwing())
+	{
+		return;
+	}
+	LastServerSwingTime = Now;
+
 	Multicast_PlayToolSwing();
 
 	const FVector Start = FirstPersonCamera->GetComponentLocation();
@@ -1931,9 +1941,13 @@ void ACH_Prisoner::HandleToggleCamera()
 
 void ACH_Prisoner::HandleSprintStart()
 {
-	bWantsToSprint = true;
-	if (bStaminaExhausted || CurrentStamina <= 2.f || bIsTased)
+	if (StaminaComponent)
 	{
+		StaminaComponent->SetWantsToSprint(true);
+	}
+	if (bIsTased || (StaminaComponent && !StaminaComponent->CanStartSprint()))
+	{
+		Server_SetSprinting(true);
 		return;
 	}
 	SetMoveSpeed(true);
@@ -1942,7 +1956,10 @@ void ACH_Prisoner::HandleSprintStart()
 
 void ACH_Prisoner::HandleSprintStop()
 {
-	bWantsToSprint = false;
+	if (StaminaComponent)
+	{
+		StaminaComponent->SetWantsToSprint(false);
+	}
 	SetMoveSpeed(false);
 	Server_SetSprinting(false);
 }
@@ -1965,7 +1982,12 @@ void ACH_Prisoner::HandleTogglePauseMenu()
 
 void ACH_Prisoner::Server_SetSprinting_Implementation(bool bNewSprinting)
 {
-	SetMoveSpeed(bNewSprinting);
+	if (StaminaComponent)
+	{
+		StaminaComponent->SetWantsToSprint(bNewSprinting);
+	}
+	const bool bAllowed = bNewSprinting && !bIsTased && (!StaminaComponent || StaminaComponent->CanStartSprint());
+	SetMoveSpeed(bAllowed);
 }
 
 #if WITH_EDITOR
