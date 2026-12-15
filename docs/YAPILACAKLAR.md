@@ -127,7 +127,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
   - **Bitti sayılır:**
     - [ ] `docs/DIKEY_DILIM.md` main'de.
     - [ ] 3 kişinin onayı PR'da var.
-  - ⚠️ Kısmen: belge yazıldı (9 adım, ölçülebilir kriterler, 4 karar sorusu K1–K4) ve PR #48'de. Kişi 1 ve Kişi 2'nin onayı bekleniyor. Onaylar gelip PR merge edilince iki kutucuk da işaretlenir.
+  - ⚠️ Kısmen: belge yazıldı (9 adım ve ölçülebilir kriterler) ve PR #48'de. K1–K4 kararları Kişi 3 tarafından verildi ve belgeye ile GDD'ye işlendi. Kişi 1 ve Kişi 2'nin onayı bekleniyor. Onaylar gelip PR merge edilince iki kutucuk da işaretlenir.
 
 - [ ] **F0-06** Sunucu yetkisi kontrol listesini PR sürecine oturt — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
   - **Sahip:** Kişi 2 · **Boyut:** S
@@ -194,7 +194,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
 
 ### Karar sonrası eklenenler (2026-12-15)
 
-- [ ] **F0-11** Gece süresini 7 dk yap; atmosfer süreleri GameMode'dan okusun (Karar K1) — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
+- [x] **F0-11** Gece süresini 7 dk yap; atmosfer süreleri GameMode'dan okusun (Karar K1) — ✅ 2026-12-15 · Kişi 3 · d4d36c0 · PR #48
   - **Sahip:** Kişi 3 (K1 kararı üzerine) · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/Core/GM_PrisonIsland.h:31` (`NightDuration`), `Source/RocketYard/Environment/IslandAtmosphereController.cpp` (sabit 720 / 480)
   - **Sorun:** Gün 21 dk (12 + 1 + 8); karar 20 dk. Atmosfer kodu gündüz ve gece sürelerini ayrıca sabit yazıyor, bu yüzden gece kısalınca ay yanlış yerden başlar.
@@ -202,20 +202,20 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
     1. `NightDuration` 480 → 420.
     2. Atmosfer gündüz ve gece uzunluğunu `GM_PrisonIsland`'ın varsayılanlarından okusun. İstemcide GameMode olmadığı için çoğaltılan `GameModeClass` üzerinden okunur.
   - **Bitti sayılır:**
-    - [ ] 2 oyunculu PIE'de gece 420 sn ile başlıyor; sunucu ve istemci aynı süreyi görüyor.
-    - [ ] İstemcide ay gece boyunca hareket ediyor; sabit 480 kalmadı.
-    - [ ] Editör modülü derlendi; DLL commitlendi.
+    - [x] 2 oyunculu PIE'de gece 420 sn ile başlıyor; sunucu ve istemci aynı süreyi görüyor. Gece başladıktan 1,5 sn sonra ikisinde de 418,5 sn kaldı.
+    - [x] İstemcide ay gece boyunca hareket ediyor; sabit 480 kalmadı. İstemcideki ışık açısı 3 sn içinde değişti, `GameModeClass` istemciye geliyor.
+    - [x] Editör modülü derlendi; DLL commitlendi.
 
-- [ ] **F0-12** Lacivert gemiyi haritada gardiyan gemisi olarak adlandır (Karar K4) — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-05-06-dikey-dilim-pr-sablonu
+- [x] **F0-12** Lacivert gemiyi haritada gardiyan gemisi olarak adlandır (Karar K4) — ✅ 2026-12-15 · Kişi 3 · 0d19a55 · PR #48
   - **Sahip:** Kişi 3 · **Boyut:** S
-  - **Dosyalar:** `Content/Maps/Map_Island_Main.umap`, `Content/Art/Ships/GuardShip/SM_Boat_GuardShip`
+  - **Dosyalar:** `Content/Maps/Main/Map_Island_Main.umap`, `Content/Art/Ships/GuardShip/SM_Boat_GuardShip`
   - **Sorun:** Ana kara tarafındaki lacivert gemi gardiyan gemisi, ama haritada adı yok. Kod (F5-01) onu bulamaz.
   - **Yapılacak:**
     1. Aktörün etiketini (label) `GuardShip` yap.
     2. `GuardShip` tag'i ekle; kod onu bu tag ile bulsun.
   - **Bitti sayılır:**
-    - [ ] Haritada `GuardShip` adlı ve tag'li tek aktör var; harita kaydedildi.
-    - [ ] Oyunda (PIE) aktör `GuardShip` tag'iyle bulunabiliyor.
+    - [x] Haritada `GuardShip` adlı ve tag'li tek aktör var; harita kaydedildi. Aktörün eski adı `Main_Boat_GuardShip` (StaticMeshActor_351, konum 5650 / -6800).
+    - [x] Oyunda (PIE) aktör `GuardShip` tag'iyle bulunabiliyor. 2 oyunculu PIE'de sunucuda da istemcide de 1 aktör bulundu.
 
 ### Acil düzeltmeler
 <!-- Fn-Hm biçiminde eklenir -->
