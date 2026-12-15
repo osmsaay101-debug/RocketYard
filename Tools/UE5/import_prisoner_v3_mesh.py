@@ -1,12 +1,12 @@
-"""Imports the remodelled prisoner (Tools/Blender/remodel_prisoner_v3.py) over the existing V3 assets.
+"""Imports the prisoner V3 mesh (fold-cleaned by Tools/Blender/repaint_prisoner_v3.py) over the existing V3 assets.
 
 SK_Prisoner_V3_Clean keeps its skeleton, so every Anim_Prisoner_V3_* clip, the character, the preview stage and
 the arm-wrestling table keep working without a code change. The first-person arms
-(Tools/Blender/build_prisoner_v3_tool_hold.py -> export_fp_arm) are cut from the new body and reimported too.
+(Tools/Blender/build_prisoner_v3_tool_hold.py -> export_fp_arm) are cut from the body and reimported too.
 The textures come in through import_prisoner_v3_textures.py, which runs at the end.
 
 Run with the editor closed:
-UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=Tools/UE5/import_prisoner_v3_remodel.py
+UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=Tools/UE5/import_prisoner_v3_mesh.py
 """
 
 import os
@@ -70,14 +70,14 @@ def run():
         m.set_editor_property("material_interface", material)
     sk.set_editor_property("materials", mats)
     LIB.save_asset(f"{UE_RIG}/SK_Prisoner_V3_Clean", only_if_is_dirty=False)
-    unreal.log_warning(f"VV [REMODEL_OK] SK_Prisoner_V3_Clean skeleton={sk.get_editor_property('skeleton').get_name()} "
+    unreal.log_warning(f"VV [MESH_OK] SK_Prisoner_V3_Clean skeleton={sk.get_editor_property('skeleton').get_name()} "
                        f"slots={len(mats)} bounds={sk.get_bounds().box_extent}")
 
     for name in ("SM_Prisoner_V3_FPArm", "SM_Prisoner_V3_FPArm_Flash"):
         arm = import_fbx(name, static_options())
         arm.set_material(0, material)
         LIB.save_asset(f"{UE_RIG}/{name}", only_if_is_dirty=False)
-        unreal.log_warning(f"VV [REMODEL_OK] {name}")
+        unreal.log_warning(f"VV [MESH_OK] {name}")
 
     exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "import_prisoner_v3_textures.py")).read(), {"__name__": "__main__"})
 

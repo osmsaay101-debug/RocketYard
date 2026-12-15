@@ -1,5 +1,5 @@
 """
-Reimports the prisoner V3 textures (baked by Tools/Blender/remodel_prisoner_v3.py) over the existing assets
+Reimports the prisoner V3 textures (repainted by Tools/Blender/repaint_prisoner_v3.py) over the existing assets
 and keeps their texture settings right: base colour sRGB, normal map as a normal map, ORM linear. ORM stays on
 the default compression because M_SK_Prisoner_V3 samples it as Linear Color (Masks would break the material).
 """
