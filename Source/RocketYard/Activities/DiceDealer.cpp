@@ -52,6 +52,10 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
 	if (!CanPlay(Player))
 	{
+		if (Player)
+		{
+			Tell(Player, TEXT("Zar masasina yaklasmalisin veya sok halindesin."));
+		}
 		return;
 	}
 	if (!IsOpen())
@@ -64,14 +68,36 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 
 void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 {
-	const double Now = GetWorld()->GetTimeSeconds();
-	const double* ReadyAt = NextRollTime.Find(Player);
-	if ((Value != 25 && Value != 50 && Value != 100) || !IsOpen() || (ReadyAt && Now < *ReadyAt))
+	if (!Player)
 	{
 		return;
 	}
 
-	UCOMP_PrisonerStash* Stash = GetPrisoner(Player)->GetStashComponent();
+	if (Value != 25 && Value != 50 && Value != 100)
+	{
+		Player->Client_MiniGameFeedback(TEXT("Gecersiz bahis tutari ($25, $50 veya $100 olmali)."), false, false);
+		return;
+	}
+	if (!IsOpen())
+	{
+		Player->Client_MiniGameFeedback(TEXT("Krupiye: Sabah oldu, zar masasi kapandi."), false, true);
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	const double* ReadyAt = NextRollTime.Find(Player);
+	if (ReadyAt && Now < *ReadyAt)
+	{
+		Player->Client_MiniGameFeedback(TEXT("Zarlar henuz durmadi, bir saniye bekle."), false, false);
+		return;
+	}
+
+	ACH_Prisoner* Prisoner = GetPrisoner(Player);
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!Stash)
+	{
+		return;
+	}
 	if (!Stash->SpendPersonalCoins(Value))
 	{
 		Player->Client_MiniGameFeedback(TEXT("Cebindeki para bu bahse yetmiyor."), false, false);
