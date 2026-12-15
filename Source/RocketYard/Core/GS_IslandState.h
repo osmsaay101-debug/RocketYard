@@ -31,6 +31,15 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
 	float PhaseTimeRemaining = 720.f;
 
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	float DayDuration = 720.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	float EveningBridgeDuration = 90.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	float NightDuration = 480.f;
+
 	UPROPERTY(ReplicatedUsing = OnRep_DailyQuota, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 DailyQuotaCurrent = 0;
 

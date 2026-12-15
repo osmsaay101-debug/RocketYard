@@ -18,6 +18,7 @@
 #include "EngineUtils.h"
 #include "Sound/SoundBase.h"
 #include "Kismet/GameplayStatics.h"
+#include "NavigationSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
 
@@ -442,14 +443,57 @@ void AAI_GuardPatrol::Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message)
 
 AAI_GuardPatrol* AAI_GuardPatrol::FindNearest(const UWorld* World, const FVector& Location, float MaxDistance)
 {
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	// F2-09: Prefer actual NavMesh path length so alarm calls do not pull a guard blocked by walls or a long detour.
+	UNavigationSystemV1* NavSys = FNavigationSystem::GetCurrent<UNavigationSystemV1>(const_cast<UWorld*>(World));
+	const bool bHasNavMesh = NavSys && NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate) != nullptr;
+
 	AAI_GuardPatrol* Nearest = nullptr;
-	float BestDistSq = FMath::Square(MaxDistance);
+	double BestCost = static_cast<double>(MaxDistance);
+
 	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
 	{
-		const float DistSq = FVector::DistSquared(Location, It->GetActorLocation());
-		if (DistSq < BestDistSq)
+		const FVector GuardLoc = It->GetActorLocation();
+		const double DirectDist = FVector::Dist(Location, GuardLoc);
+		if (DirectDist > static_cast<double>(MaxDistance))
 		{
-			BestDistSq = DistSq;
+			continue;
+		}
+
+		if (bHasNavMesh)
+		{
+			FNavPathSharedPtr Path;
+			FPathFindingQuery Query(nullptr, *NavSys->GetDefaultNavDataInstance(FNavigationSystem::DontCreate), GuardLoc, Location);
+			const FPathFindingResult PathRes = NavSys->FindPathSync(Query);
+			if (PathRes.IsSuccessful() && PathRes.Path.IsValid() && !PathRes.Path->IsPartial())
+			{
+				const double PathLen = static_cast<double>(PathRes.Path->GetLength());
+				if (PathLen <= static_cast<double>(MaxDistance) && PathLen < BestCost)
+				{
+					BestCost = PathLen;
+					Nearest = *It;
+				}
+			}
+			continue;
+		}
+
+		// Fallback when no NavMesh exists: require line-of-sight or shorter open-area proximity.
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardAlarmLoS), false);
+		Params.AddIgnoredActor(*It);
+		const bool bBlocked = World->LineTraceSingleByChannel(
+			Hit,
+			GuardLoc + FVector(0.f, 0.f, 60.f),
+			Location + FVector(0.f, 0.f, 60.f),
+			ECC_Visibility,
+			Params);
+		if (!bBlocked && DirectDist < BestCost)
+		{
+			BestCost = DirectDist;
 			Nearest = *It;
 		}
 	}
@@ -531,7 +575,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		return;
 	}
 
-	if (Dist2D <= TaseRange && TaseCooldownTimer <= 0.f)
+	if (TaseCooldownTimer <= 0.f && CanTasePrisoner(Target))
 	{
 		const UCOMP_PrisonerStash* Stash = Target->GetStashComponent();
 		const bool bCaughtRedHanded = (Stash->HasContraband() && !Stash->bHasXRayProofBag) || Stash->SuspicionLevel >= FriskSuspicion;
@@ -860,6 +904,38 @@ void AAI_GuardPatrol::UpdateLocomotionAnimation()
 		GuardMesh->SetPlayRate(1.0f);
 		GuardMesh->PlayAnimation(DesiredAnim, true);
 	}
+}
+
+bool AAI_GuardPatrol::CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const
+{
+	if (!TargetPrisoner || TargetPrisoner->IsAdminSpectating() || !GetWorld())
+	{
+		return false;
+	}
+
+	const FVector MyLoc = GetActorLocation();
+	const FVector TargetLoc = TargetPrisoner->GetActorLocation();
+	if (FMath::Abs(TargetLoc.Z - MyLoc.Z) > TaseMaxHeightDiff)
+	{
+		return false;
+	}
+	if (FVector::Dist(MyLoc, TargetLoc) > TaseRange)
+	{
+		return false;
+	}
+
+	const FVector EyeLoc = MyLoc + FVector(0.f, 0.f, 60.f);
+	const FVector TargetBodyLoc = TargetLoc + FVector(0.f, 0.f, 40.f);
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardTaseLoS), false);
+	Params.AddIgnoredActor(this);
+	Params.AddIgnoredActor(TargetPrisoner);
+
+	if (GetWorld()->LineTraceSingleByChannel(Hit, EyeLoc, TargetBodyLoc, ECC_Visibility, Params))
+	{
+		return Hit.GetActor() == TargetPrisoner;
+	}
+	return true;
 }
 
 bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const

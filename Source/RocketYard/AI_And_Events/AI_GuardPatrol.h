@@ -80,6 +80,9 @@ public:
 	float TaseRange = 195.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float TaseMaxHeightDiff = 150.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	float TaseStunDuration = 3.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
@@ -87,6 +90,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
 	bool CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const;
+
+	/** F2-09: 3D distance, <= TaseMaxHeightDiff, and ECC_Visibility line-of-sight check before tasing. */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Guard")
+	bool CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Guard")
 	bool PerformInspectionOnPrisoner(ACH_Prisoner* TargetPrisoner);
