@@ -2,7 +2,10 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
+#include "Components/Border.h"
 #include "Components/Button.h"
+#include "Components/CanvasPanel.h"
+#include "Components/CanvasPanelSlot.h"
 #include "Components/TextBlock.h"
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
@@ -14,10 +17,13 @@
 
 namespace
 {
-	const FLinearColor Col_Idle(0.88f, 0.84f, 0.74f, 1.f);
+	const FLinearColor Col_Idle(0.945f, 0.961f, 0.976f, 1.f);   // #f1f5f9
 	const FLinearColor Col_Active(0.30f, 0.95f, 0.45f, 1.f);
-	const FLinearColor Col_Header(1.f, 0.80f, 0.25f, 1.f);
-	const FLinearColor Col_Hint(0.62f, 0.64f, 0.66f, 1.f);
+	const FLinearColor Col_Header(0.945f, 0.961f, 0.976f, 1.f); // #f1f5f9
+	const FLinearColor Col_Hint(0.68f, 0.74f, 0.80f, 1.f);
+	const FLinearColor Col_PanelBg(0.118f, 0.161f, 0.231f, 0.96f); // #1e293b
+	const FLinearColor Col_PanelBorder(0.278f, 0.333f, 0.412f, 1.f); // #475569
+	const FLinearColor Col_BtnBg(0.200f, 0.255f, 0.333f, 1.f); // #334155
 
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
@@ -70,7 +76,7 @@ UUniformGridPanel* UWBP_AdminPanel::AddGrid(UVerticalBox* Box, const TCHAR* Name
 
 UTextBlock* UWBP_AdminPanel::AddGridButton(UUniformGridPanel* Grid, int32 Column, int32 Row, const FString& Name, const FString& Label, TFunction<void()> OnClick)
 {
-	UButton* Button = FRocketYardUIBuilder::MakeButton(WidgetTree, FName(*Name), Label);
+	UButton* Button = FRocketYardUIBuilder::MakeButton(WidgetTree, FName(*Name), Label, Col_BtnBg);
 
 	UAdminPanelClick* Handler = NewObject<UAdminPanelClick>(this);
 	Handler->Callback = MoveTemp(OnClick);
@@ -93,15 +99,29 @@ UTextBlock* UWBP_AdminPanel::AddGridButton(UUniformGridPanel* Grid, int32 Column
 
 void UWBP_AdminPanel::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(760.f, 640.f));
-	if (!Box)
+	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("AdminRootCanvas"));
+	WidgetTree->RootWidget = RootCanvas;
+
+	UBorder* Border = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("AdminPanelBorder"));
+	Border->SetBrushColor(Col_PanelBorder);
+	Border->SetPadding(FMargin(1.5f));
+	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(Border))
 	{
-		return;
+		S->SetAnchors(FAnchors(0.10f, 0.05f, 0.90f, 0.95f));
+		S->SetOffsets(FMargin(0.f));
 	}
 
-	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 26, Col_Header);
-	Title->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Title, 4.f);
+	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("AdminPanelBg"));
+	Bg->SetBrushColor(Col_PanelBg);
+	Bg->SetPadding(FMargin(28.f, 22.f));
+	Border->AddChild(Bg);
+
+	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("AdminPanelVBox"));
+	Bg->AddChild(Box);
+
+	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 22, Col_Header);
+	Title->SetJustification(ETextJustify::Left);
+	FRocketYardUIBuilder::AddToVBox(Box, Title, 8.f);
 
 	AddSectionTitle(Box, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"));
 	UUniformGridPanel* ModeGrid = AddGrid(Box, TEXT("Grid_Mode"));

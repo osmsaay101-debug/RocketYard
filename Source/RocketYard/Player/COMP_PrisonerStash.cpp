@@ -11,11 +11,11 @@ namespace
 {
 	bool IsHeadBelowSea(const FVector& PawnLocation)
 	{
-		constexpr float SeaLevel = 65.f;
+		constexpr float StashSeaLevel = 65.f;
 		constexpr float EyeHeight = 64.f;
 		// The volcano mine goes below sea level but stays dry
 		const bool bInMine = PawnLocation.X >= -3600.f && PawnLocation.X <= 0.f && PawnLocation.Y >= 2000.f && PawnLocation.Y <= 9000.f;
-		return !bInMine && PawnLocation.Z + EyeHeight < SeaLevel;
+		return !bInMine && PawnLocation.Z + EyeHeight < StashSeaLevel;
 	}
 }
 
