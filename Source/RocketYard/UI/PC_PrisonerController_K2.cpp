@@ -17,7 +17,6 @@
 #include "UI/WBP_CaveDiamondExtractMiniGame.h"
 #include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
-#include "UI/WBP_DetectorMiniGameBase.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
@@ -136,12 +135,12 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 	}
 }
 
-void APC_PrisonerController_K2::Client_OpenWorkMiniGame_Implementation(AWorkNodeBase* WorkNode)
+void APC_PrisonerController_K2::Client_OpenWorkMiniGame_Implementation(AWorkNodeBase* WorkNode, int32 SessionId)
 {
-	OpenWorkMiniGameForNode(WorkNode);
+	OpenWorkMiniGameForNode(WorkNode, SessionId);
 }
 
-void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWorkNode* CaveNode)
+void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWorkNode* CaveNode, int32 SessionId)
 {
 	if (!IsLocalController() || !CaveNode)
 	{
@@ -153,7 +152,7 @@ void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWork
 		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
 		{
 			DiamondUI->AddToViewport(20);
-			DiamondUI->InitForCaveNode(CaveNode);
+			DiamondUI->InitForCaveNode(CaveNode, SessionId);
 			FocusWidgetUI(DiamondUI, false);
 		}
 	}
@@ -162,7 +161,7 @@ void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWork
 		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
 		{
 			WeakUI->AddToViewport(20);
-			WeakUI->InitForCaveNode(CaveNode);
+			WeakUI->InitForCaveNode(CaveNode, SessionId);
 			FocusWidgetUI(WeakUI, false);
 		}
 	}
@@ -177,15 +176,16 @@ void APC_PrisonerController_K2::Server_CancelCaveMiniGame_Implementation(ACaveWo
 	CaveNode->CancelMiningSession(this);
 }
 
-void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(ACaveWorkNode* CaveNode, bool bSuccess, bool bPerfectExtract, int32 MissCount)
+void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(ACaveWorkNode* CaveNode, int32 SessionId, const TArray<uint8>& HitResults)
 {
 	if (!HasAuthority() || !CaveNode)
 	{
 		return;
 	}
 
-	if (!CaveNode->IsActiveMiner(this))
+	if (!CaveNode->IsActiveMiner(this) || SessionId <= 0 || CaveNode->GetActiveSessionId() != SessionId)
 	{
+		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz veya kapanmis magara kazi oturumu.")));
 		return;
 	}
 
@@ -193,10 +193,40 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))
 	{
 		CaveNode->CancelMiningSession(this);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Damardan cok uzaklastin, kazi iptal edildi.")));
 		return;
 	}
 
-	const int32 ClampedMisses = FMath::Clamp(MissCount, 0, 10);
+	// Compute hits, misses, success and perfection purely on the server from raw input list
+	int32 Hits = 0;
+	int32 Misses = 0;
+	const int32 MaxEvents = FMath::Min(HitResults.Num(), 16);
+	for (int32 i = 0; i < MaxEvents; ++i)
+	{
+		if (HitResults[i] != 0)
+		{
+			++Hits;
+		}
+		else
+		{
+			++Misses;
+		}
+	}
+
+	const bool bIsDiamond = (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond);
+	const bool bSuccess = bIsDiamond ? (Hits >= 4 || Misses >= 3) : (Hits >= 4 && Misses < 3);
+	const bool bPerfectExtract = bIsDiamond && (Hits >= 4 && Misses < 3);
+
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	const double Elapsed = Now - CaveNode->GetMineSessionStartTime();
+	if (bSuccess && Elapsed < static_cast<double>(CaveNode->MinMineDuration))
+	{
+		CaveNode->CancelMiningSession(this);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Cok hizli! Magara kazisi normal suresinde tamamlanmali.")));
+		return;
+	}
+
+	const int32 ClampedMisses = FMath::Clamp(Misses, 0, 10);
 	if (CaveNode->LinkedNoiseManager && ClampedMisses > 0)
 	{
 		CaveNode->LinkedNoiseManager->AddNoise(static_cast<float>(ClampedMisses) * 15.f, this);
@@ -219,7 +249,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 
 	CaveNode->FinishMiningSession(this, true);
 
-	if (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond)
+	if (bIsDiamond)
 	{
 		if (bPerfectExtract && CaveNode->ContrabandDrops.Num() > 0)
 		{
@@ -227,7 +257,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 			{
 				Client_ShowStatusMessage(FText::FromString(TEXT("Kusursuz sokum! Saf Kacak Elmas cikti!")));
 			}
-			Client_OpenContrabandChoiceUI(CaveNode->ContrabandDrops[0]);
+			OfferContrabandFind(CaveNode->ContrabandDrops[0], CaveNode);
 		}
 		else
 		{
@@ -253,7 +283,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	const float ContrabandChance = (ClampedMisses == 0) ? 0.35f : 0.25f;
 	if (CaveNode->ContrabandDrops.Num() > 0 && FMath::FRand() <= ContrabandChance)
 	{
-		Client_OpenContrabandChoiceUI(CaveNode->ContrabandDrops[0]);
+		OfferContrabandFind(CaveNode->ContrabandDrops[0], CaveNode);
 	}
 	else
 	{
@@ -264,16 +294,10 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	}
 }
 
-void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
+void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem)
 {
-	Super::Client_OpenContrabandChoiceUI_Implementation(FoundItem);
-	OpenChoicePrompt(FoundItem);
-}
-
-void APC_PrisonerController_K2::Client_OpenDetectorMiniGame_Implementation()
-{
-	Super::Client_OpenDetectorMiniGame_Implementation();
-	OpenDetectorMiniGame();
+	Super::Client_OpenContrabandChoiceUI_Implementation(OfferId, FoundItem);
+	OpenChoicePrompt(OfferId, FoundItem);
 }
 
 void APC_PrisonerController_K2::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
@@ -375,7 +399,7 @@ void APC_PrisonerController_K2::OpenMainMenu()
 	}
 }
 
-void APC_PrisonerController_K2::OpenChoicePrompt(const FInventoryItemData& FoundItem)
+void APC_PrisonerController_K2::OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem)
 {
 	if (!IsLocalController() || !ChoicePromptClass)
 	{
@@ -385,22 +409,8 @@ void APC_PrisonerController_K2::OpenChoicePrompt(const FInventoryItemData& Found
 	if (UWBP_ChoicePromptBase* Prompt = CreateWidget<UWBP_ChoicePromptBase>(this, ChoicePromptClass))
 	{
 		Prompt->AddToViewport(20);
-		Prompt->InitWithItem(FoundItem);
+		Prompt->InitWithOffer(OfferId, FoundItem);
 		FocusWidgetUI(Prompt, true);
-	}
-}
-
-void APC_PrisonerController_K2::OpenDetectorMiniGame()
-{
-	if (!IsLocalController() || !DetectorMiniGameClass)
-	{
-		return;
-	}
-
-	if (UWBP_DetectorMiniGameBase* Detector = CreateWidget<UWBP_DetectorMiniGameBase>(this, DetectorMiniGameClass))
-	{
-		Detector->AddToViewport(20);
-		FocusWidgetUI(Detector, false);
 	}
 }
 
@@ -421,7 +431,7 @@ UWBP_WorkMiniGameBase* APC_PrisonerController_K2::OpenWorkMiniGame(EWorkJobType 
 	return nullptr;
 }
 
-void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode)
+void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 SessionId)
 {
 	if (!IsLocalController() || !WorkMiniGameClass)
 	{
@@ -431,7 +441,7 @@ void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode)
 	if (UWBP_WorkMiniGameBase* Work = CreateWidget<UWBP_WorkMiniGameBase>(this, WorkMiniGameClass))
 	{
 		Work->AddToViewport(20);
-		Work->StartWorkMiniGameForNode(WorkNode, 3, 1.1f);
+		Work->StartWorkMiniGameForNode(WorkNode, SessionId, 3, 1.1f);
 		FocusWidgetUI(Work, false);
 	}
 }
@@ -522,6 +532,12 @@ void APC_PrisonerController_K2::TogglePauseMenuUI()
 
 void APC_PrisonerController_K2::Server_DebugAdvancePhase_Implementation()
 {
+#if !UE_BUILD_SHIPPING
+	// F1-07: Only listen-server host admin may advance phases in non-shipping builds!
+	if (!IsHostAdmin())
+	{
+		return;
+	}
 	if (UWorld* World = GetWorld())
 	{
 		if (AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>())
@@ -529,61 +545,95 @@ void APC_PrisonerController_K2::Server_DebugAdvancePhase_Implementation()
 			GM->AdvancePhase();
 		}
 	}
+#endif
 }
 
 void APC_PrisonerController_K2::K2_NextPhase()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin())
+	{
+		return;
+	}
 	Server_DebugAdvancePhase();
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestMenu()
 {
+#if !UE_BUILD_SHIPPING
 	OpenMainMenu();
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestChoice()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin())
+	{
+		return;
+	}
 	FInventoryItemData TestItem;
 	TestItem.ItemId = FName(TEXT("Diamond"));
 	TestItem.DisplayName = FText::FromString(TEXT("Kacak Elmas"));
 	TestItem.Category = EItemCategory::Contraband;
 	TestItem.BaseValue = 500;
 	TestItem.QuotaValue = 5;
-	OpenChoicePrompt(TestItem);
-}
-
-void APC_PrisonerController_K2::K2_TestDetector()
-{
-	OpenDetectorMiniGame();
+	if (HasAuthority())
+	{
+		OfferContrabandFind(TestItem, this);
+	}
+	else
+	{
+		OpenChoicePrompt(0, TestItem);
+	}
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestWork()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenWorkMiniGame(EWorkJobType::Mining);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestBoat()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenNightBoatTrade(nullptr, 500);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestMarket()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenBlackMarket(nullptr);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestRocket()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenRocketAssembly(nullptr);
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestMatchEnd()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan basariyla kactin!")));
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestWeakSpot()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	if (IsLocalController() && CaveWeakSpotClass)
 	{
 		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
@@ -593,10 +643,13 @@ void APC_PrisonerController_K2::K2_TestWeakSpot()
 			FocusWidgetUI(WeakUI, false);
 		}
 	}
+#endif
 }
 
 void APC_PrisonerController_K2::K2_TestDiamondExtract()
 {
+#if !UE_BUILD_SHIPPING
+	if (!IsHostAdmin()) { return; }
 	if (IsLocalController() && CaveDiamondExtractClass)
 	{
 		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
@@ -606,4 +659,5 @@ void APC_PrisonerController_K2::K2_TestDiamondExtract()
 			FocusWidgetUI(DiamondUI, false);
 		}
 	}
+#endif
 }

@@ -8,6 +8,7 @@
 class UCameraComponent;
 class USpringArmComponent;
 class UCOMP_PrisonerStash;
+class UCOMP_Stamina;
 class USceneComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
@@ -35,12 +36,21 @@ public:
 	virtual void OnRep_PlayerState() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void Jump() override;
+	virtual bool CanJumpInternal_Implementation() const override;
+	virtual void OnJumped_Implementation() override;
 	virtual void FellOutOfWorld(const class UDamageType& DamageType) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_PrisonerStash* GetStashComponent() const { return StashComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_Stamina* GetStaminaComponent() const { return StaminaComponent; }
+
+	/** Syncs the legacy BlueprintReadOnly CurrentStamina mirror from UCOMP_Stamina (used by HUD & 2P smoke test). */
+	void SyncStaminaMirror(float NewCurrentStamina, bool bNewExhausted);
+	void SetMoveSpeed(bool bSprinting);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Interaction")
 	void Server_TryInteract();
@@ -159,10 +169,10 @@ public:
 	float GetHealthPercent() const { return MaxHealth > 0.f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.f, 1.f) : 1.f; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
-	float GetStaminaPercent() const { return MaxStamina > 0.f ? FMath::Clamp(CurrentStamina / MaxStamina, 0.f, 1.f) : 1.f; }
+	float GetStaminaPercent() const;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
-	bool IsStaminaExhausted() const { return bStaminaExhausted; }
+	bool IsStaminaExhausted() const;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
 	void ApplyHealthDamage(float Amount);
@@ -241,6 +251,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerStash> StashComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_Stamina> StaminaComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
@@ -327,6 +340,11 @@ protected:
 
 	float ToolSwingTimer = 0.f;
 	float ToolFlipTimer = 0.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	float ServerSwingCooldown = 0.24f;
+
+	double LastServerSwingTime = -10.0;
 	float FlipStartYaw = -14.f;
 	float FlipTargetYaw = -14.f;
 	bool bChargingCast = false;
@@ -442,19 +460,7 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float CurrentStamina = 100.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float MaxStamina = 100.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float StaminaDrainRate = 24.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float StaminaRegenRate = 18.f;
-
-	bool bWantsToSprint = false;
-	bool bStaminaExhausted = false;
 	float TimeSinceLastDamage = 999.f;
-	float StaminaRegenDelayTimer = 0.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_AdminState, BlueprintReadOnly, Category = "RocketYard|Admin")
 	EAdminGameMode AdminGameMode = EAdminGameMode::Normal;
@@ -472,7 +478,6 @@ protected:
 	void PlaceAfterSpectating();
 	/** Walking, or flying while an admin game mode asks for it */
 	void RestoreMovementMode();
-	void SetMoveSpeed(bool bSprinting);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Movement")
 	void Server_SetSprinting(bool bNewSprinting);

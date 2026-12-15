@@ -359,7 +359,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 				HiddenWatch.BaseValue = 180;
 				HiddenWatch.QuotaValue = 1;
 				HiddenWatch.Quantity = 1;
-				PC->Client_OpenContrabandChoiceUI(HiddenWatch);
+				PC->OfferContrabandFind(HiddenWatch, this);
 			}
 		}
 	}

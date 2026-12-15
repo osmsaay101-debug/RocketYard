@@ -341,7 +341,7 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 				Necklace.Quantity = 1;
 				if (PC)
 				{
-					PC->Client_OpenContrabandChoiceUI(Necklace);
+					PC->OfferContrabandFind(Necklace, this);
 				}
 				else
 				{

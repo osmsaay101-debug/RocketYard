@@ -19,6 +19,9 @@ public:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
 	TWeakObjectPtr<ACaveWorkNode> ActiveCaveNode;
 
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
+	int32 ActiveSessionId = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
 	int32 RequiredHits = 4;
 
@@ -29,7 +32,7 @@ public:
 	float TimePerSpot = 2.6f;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
-	void InitForCaveNode(ACaveWorkNode* InNode);
+	void InitForCaveNode(ACaveWorkNode* InNode, int32 InSessionId = 0);
 
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
@@ -69,6 +72,7 @@ protected:
 	void HandleCancelClicked();
 
 private:
+	TArray<uint8> RecordedInputs;
 	int32 Hits = 0;
 	int32 Misses = 0;
 	float SpotTimeRemaining = 2.6f;

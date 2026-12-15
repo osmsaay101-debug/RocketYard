@@ -12,14 +12,80 @@
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerState.h"
 
-void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(const FInventoryItemData& FoundItem)
+#include "TimerManager.h"
+
+void APC_PrisonerController::OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor)
 {
-	BP_OnOpenContrabandChoiceUI(FoundItem);
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	ExpirePendingContrabandFinds();
+
+	RocketYardSessions::FPendingContrabandFind Entry;
+	Entry.Item = FoundItem;
+	const int32 OfferId = PendingContrabandFinds.Create(this, SourceActor, Now, 0.0, 30.0, MoveTemp(Entry));
+
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(
+			ContrabandExpireTimerHandle,
+			this,
+			&APC_PrisonerController::ExpirePendingContrabandFinds,
+			30.5f,
+			false);
+	}
+
+	Client_OpenContrabandChoiceUI(OfferId, FoundItem);
 }
 
-void APC_PrisonerController::Client_OpenDetectorMiniGame_Implementation()
+void APC_PrisonerController::ExpirePendingContrabandFinds()
 {
-	BP_OnOpenDetectorMiniGame();
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	const TArray<RocketYardSessions::FPendingContrabandFind> Expired = PendingContrabandFinds.PruneExpired(Now);
+	for (const RocketYardSessions::FPendingContrabandFind& Find : Expired)
+	{
+		ResolveContrabandFindInternal(Find.Item, true, true);
+	}
+}
+
+void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemData& Item, bool bHandOverToGuard, bool bTimedOut)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	if (!Prisoner || !Prisoner->GetStashComponent())
+	{
+		return;
+	}
+
+	if (bHandOverToGuard)
+	{
+		Prisoner->GetStashComponent()->ReduceSuspicion(20.f);
+		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
+		{
+			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
+		}
+		Client_ShowStatusMessage(FText::FromString(bTimedOut
+			? TEXT("Secim suresi doldu: esya otomatik gardiyana teslim edildi (-Suphe, +Kota).")
+			: TEXT("Degerli esya gardiyana teslim edildi (-Suphe, +Kota).")));
+	}
+	else
+	{
+		Prisoner->GetStashComponent()->AddContrabandItem(Item);
+		Prisoner->GetStashComponent()->AddSuspicion(10.f);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Esya calindi ve gizli zulaya eklendi!")));
+	}
+}
+
+void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem)
+{
+	BP_OnOpenContrabandChoiceUI(OfferId, FoundItem);
 }
 
 void APC_PrisonerController::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
@@ -49,9 +115,17 @@ void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FStrin
 
 void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGameActor* Source, int32 Value)
 {
-	if (Source && Source->CanPlay(this))
+	if (!Source)
+	{
+		return;
+	}
+	if (Source->CanPlay(this))
 	{
 		Source->HandleInput(this, Value);
+	}
+	else if (Value >= 0)
+	{
+		Client_MiniGameFeedback(TEXT("Masadan uzaklastin veya soklandin."), false, true);
 	}
 }
 
@@ -65,114 +139,35 @@ void APC_PrisonerController::Client_OnMatchEnded_Implementation(bool bEscaped, c
 	BP_OnMatchEnded(bEscaped, Reason);
 }
 
-void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(const FInventoryItemData& Item, bool bHandOverToGuard)
+void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(int32 OfferId, bool bHandOverToGuard)
 {
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	if (!Prisoner || !Prisoner->GetStashComponent())
+	if (!HasAuthority())
 	{
 		return;
 	}
 
-	if (bHandOverToGuard)
-	{
-		Prisoner->GetStashComponent()->ReduceSuspicion(20.f);
-		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
-		{
-			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));
-		}
-		Client_ShowStatusMessage(FText::FromString(TEXT("Değerli eşya gardiyana teslim edildi (-Şüphe, +Kota).")));
-	}
-	else
-	{
-		Prisoner->GetStashComponent()->AddContrabandItem(Item);
-		Prisoner->GetStashComponent()->AddSuspicion(10.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Eşya çalındı ve gizli zulaya eklendi!")));
-	}
-}
+	ExpirePendingContrabandFinds();
 
-void APC_PrisonerController::Server_ReportDetectorResult_Implementation(bool bHitGreenSpot)
-{
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	if (!Prisoner || !Prisoner->GetStashComponent())
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	RocketYardSessions::FPendingContrabandFind* FoundPtr = nullptr;
+	const RocketYardSessions::ERejectReason Reason = PendingContrabandFinds.Validate(OfferId, this, nullptr, Now, FoundPtr);
+	if (Reason != RocketYardSessions::ERejectReason::None)
 	{
+		Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)));
 		return;
 	}
 
-	// Trigger visual beacon + audio feedback on the nearest BridgeDetectorGate
-	if (UWorld* World = GetWorld())
+	RocketYardSessions::FPendingContrabandFind Consumed;
+	if (!PendingContrabandFinds.Consume(OfferId, Consumed))
 	{
-		ABridgeDetectorGate* NearestGate = nullptr;
-		float BestGateDistSq = TNumericLimits<float>::Max();
-		for (TActorIterator<ABridgeDetectorGate> It(World); It; ++It)
-		{
-			const float DSq = FVector::DistSquared(Prisoner->GetActorLocation(), It->GetActorLocation());
-			if (DSq < BestGateDistSq)
-			{
-				BestGateDistSq = DSq;
-				NearestGate = *It;
-			}
-		}
-		if (NearestGate)
-		{
-			NearestGate->NotifyScanResult(Prisoner, bHitGreenSpot);
-		}
+		Client_ShowStatusMessage(FText::FromString(TEXT("Bu teklif zaten kullanildi.")));
+		return;
 	}
 
-	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-	if (bHitGreenSpot)
-	{
-		if (Stash->SuspicionLevel >= 50.f)
-		{
-			Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Dedektorden gectin! Dikkat: Suphen yuksek (%%%d), gardiyanlar seni izliyor."),
-				FMath::RoundToInt(Stash->SuspicionLevel))));
-		}
-		else
-		{
-			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektorden fark edilmeden gectin!")));
-		}
-	}
-	else
-	{
-		const int32 Confiscated = Stash->ConfiscateContraband();
-		Stash->AddSuspicion(25.f);
-
-		// Alert the nearest patrolling guard within 32m to rush the prisoner with taser!
-		bool bGuardAlerted = false;
-		if (UWorld* World = GetWorld())
-		{
-			AAI_GuardPatrol* NearestGuard = nullptr;
-			float BestGuardDistSq = FMath::Square(3200.f);
-			for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
-			{
-				const float DSq = FVector::DistSquared(Prisoner->GetActorLocation(), It->GetActorLocation());
-				if (DSq < BestGuardDistSq)
-				{
-					BestGuardDistSq = DSq;
-					NearestGuard = *It;
-				}
-			}
-			if (NearestGuard)
-			{
-				NearestGuard->ProvokeByPrisoner(Prisoner);
-				bGuardAlerted = true;
-			}
-		}
-
-		if (Confiscated > 0)
-		{
-			Client_ShowStatusMessage(FText::FromString(bGuardAlerted
-				? TEXT("DEDEKTOR ALARMI! Kacak mallara el konuldu (+25% Suphe) - Gardiyan geliyor!")
-				: TEXT("DEDEKTOR ALARMI! Kacak mallarina el konuldu (+25% Suphe)!")));
-		}
-		else
-		{
-			Client_ShowStatusMessage(FText::FromString(TEXT("Dedektor uyarisi! Suphen artti (+25%).")));
-		}
-	}
+	ResolveContrabandFindInternal(Consumed.Item, bHandOverToGuard, false);
 }
 
-void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBase* WorkNode, bool bIsCoopAssisted)
+void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBase* WorkNode, int32 SessionId)
 {
 	APawn* MyPawn = GetPawn();
 	if (!WorkNode || !MyPawn)
@@ -180,9 +175,20 @@ void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBas
 		return;
 	}
 
-	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) <= 400.f)
+	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) > 450.f)
 	{
-		WorkNode->CompleteWorkMiniGame(this, bIsCoopAssisted);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasindan cok uzaklastin.")));
+		return;
+	}
+
+	WorkNode->CompleteWorkMiniGame(this, SessionId);
+}
+
+void APC_PrisonerController::Server_CancelWorkNode_Implementation(AWorkNodeBase* WorkNode)
+{
+	if (WorkNode)
+	{
+		WorkNode->CancelWorkSession(this);
 	}
 }
 

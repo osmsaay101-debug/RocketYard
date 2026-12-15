@@ -15,7 +15,11 @@ void AWorkNode_K2::Interact_Implementation(AController* Interactor)
 
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(Interactor))
 	{
-		PC->Client_OpenWorkMiniGame(this);
+		const int32 SessionId = BeginWorkSession(PC);
+		if (SessionId > 0)
+		{
+			PC->Client_OpenWorkMiniGame(this, SessionId);
+		}
 	}
 }
 

@@ -659,7 +659,7 @@ void AVoxelMineGrid::RebuildChunksOverlappingLocalBounds(const FVector& LocalMin
 	}
 }
 
-void AVoxelMineGrid::ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill)
+void AVoxelMineGrid::ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill, bool bRebuildChunks)
 {
 	if (DensityField.Num() != (DensNX * DensNY * DensNZ))
 	{
@@ -710,13 +710,82 @@ void AVoxelMineGrid::ApplyCarveSphereLocal(const FVector& LocalCenter, float Rad
 		}
 	}
 
-	const FVector Pad(RadiusCm + Step * 1.5f);
-	RebuildChunksOverlappingLocalBounds(LocalCenter - Pad, LocalCenter + Pad);
+	if (bRebuildChunks)
+	{
+		const FVector Pad(RadiusCm + Step * 1.5f);
+		RebuildChunksOverlappingLocalBounds(LocalCenter - Pad, LocalCenter + Pad);
+	}
+}
+
+void AVoxelMineGrid::QueueCarveSphere(const FVector& LocalCenter, float RadiusCm, bool bRefill)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+
+	// Apply immediately on the server so cell-breach evaluation in the same frame reads updated density.
+	ApplyCarveSphereLocal(LocalCenter, RadiusCm, bRefill, true);
+
+	FVoxelCarveOp Op;
+	Op.LocalCenter = LocalCenter;
+	Op.RadiusCm = RadiusCm;
+	Op.bRefill = bRefill;
+	PendingCarveBatch.Add(Op);
+
+	if (!bCarveFlushScheduled)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			bCarveFlushScheduled = true;
+			World->GetTimerManager().SetTimerForNextTick(this, &AVoxelMineGrid::FlushPendingCarveBatch);
+		}
+		else
+		{
+			FlushPendingCarveBatch();
+		}
+	}
+}
+
+void AVoxelMineGrid::FlushPendingCarveBatch()
+{
+	bCarveFlushScheduled = false;
+	if (!HasAuthority() || PendingCarveBatch.Num() == 0)
+	{
+		PendingCarveBatch.Reset();
+		return;
+	}
+
+	TArray<FVoxelCarveOp> BatchToSend = MoveTemp(PendingCarveBatch);
+	PendingCarveBatch.Reset();
+	Multicast_ApplyCarveBatch(BatchToSend);
 }
 
 void AVoxelMineGrid::Multicast_ApplyCarveSphere_Implementation(const FVector& LocalCenter, float RadiusCm, bool bRefill)
 {
-	ApplyCarveSphereLocal(LocalCenter, RadiusCm, bRefill);
+	ApplyCarveSphereLocal(LocalCenter, RadiusCm, bRefill, true);
+}
+
+void AVoxelMineGrid::Multicast_ApplyCarveBatch_Implementation(const TArray<FVoxelCarveOp>& Ops)
+{
+	if (HasAuthority() || Ops.Num() == 0)
+	{
+		return;
+	}
+
+	const float Step = VoxelStepCm();
+	FBox CombinedBounds(ForceInit);
+	for (const FVoxelCarveOp& Op : Ops)
+	{
+		ApplyCarveSphereLocal(Op.LocalCenter, Op.RadiusCm, Op.bRefill, false);
+		const FVector Pad(Op.RadiusCm + Step * 1.5f);
+		CombinedBounds += FBox(Op.LocalCenter - Pad, Op.LocalCenter + Pad);
+	}
+
+	if (CombinedBounds.IsValid)
+	{
+		RebuildChunksOverlappingLocalBounds(CombinedBounds.Min, CombinedBounds.Max);
+	}
 }
 
 float AVoxelMineGrid::ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y) const
@@ -1099,7 +1168,7 @@ bool AVoxelMineGrid::DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner)
 			}
 			const FVector LocalHit = VoxelLocalPos(CX, CY, iz);
 			const FVector WorldPos = GetActorTransform().TransformPosition(LocalHit);
-			Multicast_ApplyCarveSphere(LocalHit, 96.f, false);
+			QueueCarveSphere(LocalHit, 96.f, false);
 			Multicast_PlayMineFX(WorldPos, 0);
 			EvaluateCellsInCarveRadius(Miner, LocalHit, 96.f, WorldPos);
 			return true;
@@ -1158,7 +1227,7 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 			const FVector LocalDir = GetActorTransform().InverseTransformVectorNoScale(AimDir).GetSafeNormal();
 			const FVector LocalCarveCenter = LocalHit + LocalDir * 24.f;
 
-			Multicast_ApplyCarveSphere(LocalCarveCenter, PickaxeCarveRadiusCm, false);
+			QueueCarveSphere(LocalCarveCenter, PickaxeCarveRadiusCm, false);
 			Multicast_PlayMineFX(HitWorldLoc, 0);
 			EvaluateCellsInCarveRadius(Miner, LocalCarveCenter, PickaxeCarveRadiusCm, HitWorldLoc);
 		}
@@ -1209,7 +1278,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 	CellStates[Idx] = static_cast<uint8>(EVoxelCellState::DugUnsupported);
 	if (CellTimberCount.IsValidIndex(Idx)) { CellTimberCount[Idx] = 0; }
 	// Carve out density inside this broken ore cell cleanly
-	Multicast_ApplyCarveSphere(CellLocalCenter(s, x, y), 185.f, false);
+	QueueCarveSphere(CellLocalCenter(s, x, y), 185.f, false);
 	RebuildVisualInstances();
 	Multicast_PlayMineFX(HitWorldLoc, 1);
 
@@ -1319,7 +1388,7 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 				// Cell breached -> IMMEDIATELY show ghost shoring or trigger Cave-In if previous cell lacks support!
 				if (!HasAdjacentSupport(s, x, y))
 				{
-					Multicast_ApplyCarveSphere(CellLocalCenter(s, x, y), 210.f, true);
+					QueueCarveSphere(CellLocalCenter(s, x, y), 210.f, true);
 					Multicast_PlayMineFX(HitWorldLoc, 3);
 
 					const FVector PushDir = (Miner->GetActorLocation() - HitWorldLoc).GetSafeNormal2D();
@@ -1343,7 +1412,7 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 				if (bCenterShaft)
 				{
 					// Clear full 260cm shaft width cleanly so 259cm elevator cage never snags!
-					Multicast_ApplyCarveSphere(CellLocalCenter(s, x, y), 195.f, false);
+					QueueCarveSphere(CellLocalCenter(s, x, y), 195.f, false);
 					bShaftDirty = true;
 				}
 				bVisualsDirty = true;

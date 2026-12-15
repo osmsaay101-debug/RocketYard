@@ -89,8 +89,21 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 {
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
 	ACH_Prisoner* Prisoner = GetPrisoner(Player);
-	if (!HasAuthority() || !CanPlay(Player) || Contestants.Contains(Prisoner))
+	if (!HasAuthority())
 	{
+		return;
+	}
+	if (!CanPlay(Player))
+	{
+		if (Player)
+		{
+			Tell(Player, TEXT("Bilek guresi masasina yaklasmalisin veya sok halindesin."));
+		}
+		return;
+	}
+	if (Contestants.Contains(Prisoner))
+	{
+		Tell(Player, TEXT("Zaten bilek guresi masasindasin."));
 		return;
 	}
 	if (State == EArmWrestleState::Fight)
@@ -154,7 +167,11 @@ void AArmWrestleTable::HandleInput(APC_PrisonerController* Player, int32 Value)
 	}
 	else if (Value < 0)
 	{
-		Contestants[Idx]->GetStashComponent()->AddPersonalCoins(Stake);
+		if (IsValid(Contestants[Idx]) && Contestants[Idx]->GetStashComponent())
+		{
+			Contestants[Idx]->GetStashComponent()->AddPersonalCoins(Stake);
+		}
+		Tell(Player, FString::Printf(TEXT("Bilek guresinden kalktin, $%d bahsin iade edildi."), Stake));
 		ClearTable();
 	}
 }
@@ -179,6 +196,21 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 	{
 		if (!IsStillSitting(0))
 		{
+			if (Contestants.IsValidIndex(0) && IsValid(Contestants[0]))
+			{
+				ACH_Prisoner* WaitingPrisoner = Contestants[0].Get();
+				if (UCOMP_PrisonerStash* Stash = WaitingPrisoner->GetStashComponent())
+				{
+					Stash->AddPersonalCoins(Stake);
+				}
+				if (APC_PrisonerController* WaitingPlayer = Cast<APC_PrisonerController>(WaitingPrisoner->GetController()))
+				{
+					const FString RefundMsg = WaitingPrisoner->IsTased()
+						? FString::Printf(TEXT("Soklandigin icin mac iptal oldu, $%d bahsin iade edildi."), Stake)
+						: FString::Printf(TEXT("Masadan uzaklastigin icin mac iptal oldu, $%d bahsin iade edildi."), Stake);
+					WaitingPlayer->Client_MiniGameFeedback(RefundMsg, true, true);
+				}
+			}
 			ClearTable();
 		}
 		else if (SecondsLeft <= 0.f)
