@@ -47,6 +47,14 @@ void ACaveEntrancePortalActor::BeginPlay()
 	}
 }
 
+bool ACaveEntrancePortalActor::IsInsideCaveZone(const FVector& Location) const
+{
+	const FVector Delta = Location - GetActorLocation();
+	const float SideDot = FVector::DotProduct(Delta, GetActorForwardVector());
+	const float Lateral = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));
+	return SideDot >= -100.f && SideDot <= 9500.f && Lateral <= 2800.f && Location.Z <= 950.f;
+}
+
 void ACaveEntrancePortalActor::EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Prisoner)
 {
 	if (!Prisoner)
@@ -54,13 +62,7 @@ void ACaveEntrancePortalActor::EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Pri
 		return;
 	}
 
-	const FVector Loc = Prisoner->GetActorLocation();
-	const FVector Delta = Loc - GetActorLocation();
-	const float SideDot = FVector::DotProduct(Delta, GetActorForwardVector());
-	const float Lateral = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));
-	const bool bInsideCaveZone = (SideDot >= -100.f && SideDot <= 9500.f && Lateral <= 2800.f && Loc.Z <= 950.f);
-
-	if (!bInsideCaveZone)
+	if (!IsInsideCaveZone(Prisoner->GetActorLocation()))
 	{
 		return;
 	}

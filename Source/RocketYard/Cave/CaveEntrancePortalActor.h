@@ -27,6 +27,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
 	void EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Prisoner);
 
+	/** True for a point inside the cave behind this portal (the tunnel, the mine and the crystal chambers). */
+	bool IsInsideCaveZone(const FVector& Location) const;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
 	TObjectPtr<UStaticMeshComponent> PortalMesh;
 
