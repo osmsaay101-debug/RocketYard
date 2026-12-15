@@ -1,4 +1,4 @@
-output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_023738_f2_04_windows
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_024032_f2_04_windows
 starting 2 player PIE
 PIE ready: 2 worlds
 taser immunity True
@@ -35,6 +35,10 @@ PASS  server: Magara catlak oyunu opens as the one window  count=1 top=WBP_CaveW
 PASS  server: Magara catlak oyunu shows the cursor  
 PASS  server: ESC closes Magara catlak oyunu  count=0 top=None
 PASS  server: cursor hidden after Magara catlak oyunu  
+PASS  server: Magara elmas oyunu opens as the one window  count=1 top=WBP_CaveDiamondExtract_C
+PASS  server: Magara elmas oyunu shows the cursor  
+PASS  server: ESC closes Magara elmas oyunu  count=0 top=None
+PASS  server: cursor hidden after Magara elmas oyunu  
 PASS  server: second window does not open on top  count=1 top=WBP_BlackMarket_C
 PASS  server: second window waits in the queue  1
 PASS  server: inventory does not open over a window  
@@ -93,4 +97,4 @@ PASS  client: choice prompt open
 PASS  client: choice prompt closes by itself after its time  count=0
 PASS  client: ESC does not close the match end screen  top=WBP_MatchEnd_C
 screenshots saved: 1 (requested 1)
-RESULT PASS  (85/85 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_023738_f2_04_windows
+RESULT PASS  (89/89 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_024032_f2_04_windows
