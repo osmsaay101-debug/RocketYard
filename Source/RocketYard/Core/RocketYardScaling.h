@@ -10,8 +10,8 @@ class ROCKETYARD_API URocketYardScalingLibrary : public UBlueprintFunctionLibrar
 	GENERATED_BODY()
 
 public:
-	/** Most prisoners one match supports (GDD: 1-10). Lobby, session and all scaling use this. */
-	static constexpr int32 MaxPlayers = 10;
+	/** Most prisoners one match supports (GDD: 1-8). Lobby, session and all scaling use this. */
+	static constexpr int32 MaxPlayers = 8;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
 	static int32 GetMaxPlayers() { return MaxPlayers; }

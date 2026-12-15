@@ -2,7 +2,7 @@
 
 ## Proje Özeti
 - **Motor:** Unreal Engine 5 (C++ Base + Blueprint Child mimarisi)
-- **Tür:** 1–10 Kişilik Co-op Mahkum Adası, Kaçakçılık ve Roketle Kaçış Oyunu
+- **Tür:** 1–8 Kişilik Co-op Mahkum Adası, Kaçakçılık ve Roketle Kaçış Oyunu
 - **Ağ Mimarisi:** Listen Server (Steam P2P). Tüm oynanış mantığı **Server-Authoritative** olmalıdır.
 - **Kamera:** 1st Person (diğer oyuncular 3. şahıs karakter animasyonuyla görünür).
 

@@ -97,6 +97,7 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
   - **Bitti sayılır:**
     - [x] Kodda ve ini'de 8 kişilik sınır kalmadı. Tek sabit `URocketYardScalingLibrary::MaxPlayers = 10` kullanılıyor; grep temiz.
     - [ ] Lobi 10 slotla açılıyor (log ya da Steam lobi bilgisi).
+  - 📌 Karar (2026-12-15): üst sınır 8'e indirildi (F0-13). Steam testinde lobi başlığında "(2 / 8)" ve 8 slot aranacak.
     - [x] Ölçekleme fonksiyonları 10 oyuncu için anlamlı değer döndürüyor: koltuk 5, kota çarpanı 1,85.
   - ⚠️ Kısmen: kod tarafı bitti (PR #47). Ana menünün lobi başlığı PIE'de "(2 / 10)" gösteriyor. Ama Steam lobisinin gerçekten 10 slotla açıldığı görülmedi, çünkü PIE'de Steam açılmıyor. 2 bilgisayarla Steam testi gerekiyor.
 
@@ -217,6 +218,21 @@ Amaç: kimsenin işini bloklamayacak küçük ama acil temizlikler. Ayrıca sonr
   - **Bitti sayılır:**
     - [x] Haritada `GuardShip` adlı ve tag'li tek aktör var; harita kaydedildi. Aktörün eski adı `Main_Boat_GuardShip` (StaticMeshActor_351, konum 5650 / -6800).
     - [x] Oyunda (PIE) aktör `GuardShip` tag'iyle bulunabiliyor. 2 oyunculu PIE'de sunucuda da istemcide de 1 aktör bulundu.
+
+- [ ] **F0-13** Oyuncu sınırını 10'dan 8'e indir (Karar 2026-12-15) — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f0-13-sekiz-oyuncu
+  - **Sahip:** Kişi 3 (kararı veren) · **Boyut:** S
+  - **Dosyalar:** `Source/RocketYard/Core/RocketYardScaling.h` (`MaxPlayers`), `Source/RocketYard/UI/WBP_MainMenuBase.h` (`DefaultMaxPlayers`), `Source/RocketYard/Core/SteamLobbySubsystem.h` (varsayılanlar), `Config/DefaultGame.ini` (`MaxPlayers`), `docs/GDD.md`, `README.md`, `GEMINI.md`
+  - **Sorun:** Karar: bir maçta en çok 8 mahkûm olacak. F0-03 tek sabiti 10 yapmıştı.
+  - **Yapılacak:**
+    1. Tek sabit `URocketYardScalingLibrary::MaxPlayers` 10 → 8. Lobi, oturum ve ölçekleme bu sabiti kullanıyor.
+    2. Menü ve lobi alt sistemindeki varsayılan 10'lar sabitten okunsun; ini'deki `MaxPlayers` 8 olsun.
+    3. GDD, README ve proje özetinde "1–10" → "1–8".
+  - **Bitti sayılır:**
+    - [x] Kodda ve ini'de 10 kişilik sınır kalmadı; grep temiz. Menü Blueprint'i (`WBP_MainMenu`) de `DefaultMaxPlayers=8` okuyor.
+    - [x] Ölçekleme 8 oyuncuda anlamlı değer veriyor (koltuk 4, kota çarpanı 1,55) ve 9–10 oyuncu 8'e kısılıyor. Değerler derlenmiş modülden Python ile okundu.
+    - [x] Editör modülü derlendi; duman testi geçiyor (14/14 PASS).
+    - [ ] Steam lobisinin 8 slotla açıldığı F0-03'ün Steam testinde görülecek.
+  - ⚠️ Kısmen: kod, ini ve belgeler 8'e çekildi (PR #50). Steam lobisinde 8 slot, iki bilgisayarla yapılacak Steam testinde (F0-03, F0-04 ile birlikte) görülecek.
 
 ### Acil düzeltmeler
 <!-- Fn-Hm biçiminde eklenir -->

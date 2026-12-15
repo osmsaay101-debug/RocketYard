@@ -34,7 +34,7 @@ public:
 	FOnLobbyStatusMessage OnLobbyStatusMessage;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Lobby")
-	void CreateLobby(int32 MaxPlayers = 10, bool bIsLAN = false);
+	void CreateLobby(int32 MaxPlayers = 8, bool bIsLAN = false);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Lobby")
 	void FindAndJoinFirstLobby(bool bIsLAN = false);
@@ -78,7 +78,7 @@ private:
 	bool bIsCreatingSession = false;
 	bool bPendingHostAfterMapLoad = false;
 	bool bPendingCreateAfterDestroy = false;
-	int32 PendingCreateMaxPlayers = 10;
+	int32 PendingCreateMaxPlayers = 8;
 	bool bPendingCreateLAN = false;
 
 	bool bPendingJoinInviteAfterDestroy = false;

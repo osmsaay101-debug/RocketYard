@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/RocketYardScaling.h"
 #include "WBP_MainMenuBase.generated.h"
 
 class UButton;
@@ -20,7 +21,7 @@ class ROCKETYARD_API UWBP_MainMenuBase : public UUserWidget
 
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|UI")
-	int32 DefaultMaxPlayers = 10;
+	int32 DefaultMaxPlayers = URocketYardScalingLibrary::MaxPlayers;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void RefreshLobbyPlayerList();
