@@ -237,36 +237,20 @@ def move_forward():
             p.add_movement_input(p.get_actor_forward_vector(), 1.0, True)
 
 
-def sprint_action():
+def set_sprint(down):
+    # Presses / releases sprint on every local player (host and client) through ACH_Prisoner::Debug_SetSprintKey,
+    # which runs the same code as the sprint key. Python key injection only reaches the focused PIE window.
+    n = 0
     for w in worlds():
         p = local_pawn(w)
-        if p:
-            return p.get_editor_property("sprint_action")
-    return None
-
-
-def input_subsystems():
-    return [sub for sub in unreal.ObjectIterator(unreal.EnhancedInputLocalPlayerSubsystem) if "Default__" not in sub.get_path_name()]
-
-
-def set_sprint(down):
-    # Holds the sprint key through Enhanced Input on every local player (server and client), like a real key press.
-    action = sprint_action()
-    subs = input_subsystems()
-    if not action:
-        RESULT["errors"].append("sprint action not found")
-        return
-    for sub in subs:
-        try:
-            if down:
-                value = unreal.EnhancedInputLibrary.make_input_action_value_of_type(1.0, 0.0, 0.0, unreal.InputActionValueType.BOOLEAN)
-                sub.start_continuous_input_injection_for_action(action, value, [], [])
-            else:
-                sub.stop_continuous_input_injection_for_action(action)
-        except Exception as e:
-            RESULT["errors"].append("sprint input: %s" % str(e)[:200])
+        if not p:
+            continue
+        if not hasattr(p, "debug_set_sprint_key"):
+            RESULT["errors"].append("CH_Prisoner.Debug_SetSprintKey missing: rebuild the editor module")
             return
-    log("sprint key %s on %d local players" % ("down" if down else "up", len(subs)))
+        p.debug_set_sprint_key(bool(down))
+        n += 1
+    log("sprint key %s on %d local players" % ("down" if down else "up", n))
 
 
 def face_open_ground():
@@ -300,8 +284,18 @@ TRACE_VISIBILITY = getattr(unreal.TraceTypeQuery, "ECC_VISIBILITY", None) or unr
 
 # ---------------------------------------------------------------- script steps
 
+def always_animate():
+    # Characters off the main view stop animating and would show a T-pose in the capture screenshots.
+    for w in worlds():
+        for a in G.get_all_actors_of_class(w, unreal.Character):
+            for m in a.get_components_by_class(unreal.SkeletalMeshComponent):
+                m.set_editor_property("visibility_based_anim_tick_option",
+                                      unreal.VisibilityBasedAnimTickOption.ALWAYS_TICK_POSE_AND_REFRESH_BONES)
+
+
 def s_spawn():
     ws = worlds()
+    always_animate()
     RESULT["measurements"]["pie_worlds"] = len(ws)
     check("2 PIE worlds (server + client)", len(ws) >= 2, "worlds=%d" % len(ws))
     data = snapshot("spawn")

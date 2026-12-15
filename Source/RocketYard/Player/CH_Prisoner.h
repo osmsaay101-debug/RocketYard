@@ -207,6 +207,12 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	int32 GetPrisonerNumber() const { return PrisonerNumber; }
 
+#if WITH_EDITOR
+	/** Smoke test hook (Tools/Tests/smoke_test_2p.py): same path as pressing / releasing the sprint key. Editor only. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	void Debug_SetSprintKey(bool bPressed);
+#endif
+
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Camera")
 	TObjectPtr<UCameraComponent> FirstPersonCamera;
