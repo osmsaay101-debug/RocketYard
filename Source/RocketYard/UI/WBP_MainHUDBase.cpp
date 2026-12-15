@@ -99,6 +99,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	BuildLayout_SplitPopup(Canvas);         // WBP_MainHUD_ItemPopups.cpp
 	BuildLayout_FishPopup(Canvas);          // WBP_MainHUD_ItemPopups.cpp
 	BuildLayout_DragGhost(Canvas);          // WBP_MainHUD_Inventory.cpp
+	BuildLayout_Notifications(Canvas);      // WBP_MainHUD_Notifications.cpp
 	BuildLayout_PauseAndSettings(Canvas);   // WBP_MainHUD_Pause.cpp
 	BuildLayout_UpgradeWindow(Canvas);      // WBP_MainHUD_Upgrade.cpp
 }

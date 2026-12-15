@@ -1142,7 +1142,7 @@ void ACH_Prisoner::Faint()
 	StartKnockdown(3.f);
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("BAYILDIN! Paranin bir kismi yere sacildi...")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("BAYILDIN! Paranin bir kismi yere sacildi...")), ENotifySeverity::Danger);
 	}
 }
 
@@ -1341,7 +1341,7 @@ void ACH_Prisoner::ApplyTaserStun(float DurationSeconds)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROSOK YEDIN! (%.1f sn yerde kaldin!)"), TaseStunTimer)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ELEKTROSOK YEDIN! (%.1f sn yerde kaldin!)"), TaseStunTimer)), ENotifySeverity::Danger);
 	}
 }
 
@@ -1765,7 +1765,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 			Guard->ProvokeByPrisoner(this);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")), ENotifySeverity::Danger);
 			}
 			return;
 		}
@@ -1780,7 +1780,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 			Guard->ProvokeByPrisoner(this);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyana vurdun! SINIRLENDI, KAC!!")), ENotifySeverity::Danger);
 			}
 			return;
 		}
@@ -1795,7 +1795,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (ACaveCarvableWall* CarveWall = Cast<ACaveCarvableWall>(HitActor))
@@ -1806,7 +1806,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (ACaveDiggableGrid* DigGrid = Cast<ACaveDiggableGrid>(HitActor))
@@ -1817,7 +1817,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))
@@ -1832,7 +1832,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi cevheri kazmaz! [R] ile KAZMA tarafina cevir!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi cevheri kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
@@ -1843,7 +1843,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (AMineElevator* Elevator = Cast<AMineElevator>(HitActor))
@@ -1856,7 +1856,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 					}
 					else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor tabanini kazmak icin [R] ile KAZMA tarafina cevir!")));
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor tabanini kazmak icin [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 					}
 				}
 			}
@@ -1868,7 +1868,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (AFarmMole* Mole = Cast<AFarmMole>(HitActor))
@@ -1879,7 +1879,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tarla icin [2] CAPA kullan!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tarla icin [2] CAPA kullan!")), ENotifySeverity::Warning);
 				}
 			}
 		}
@@ -1897,7 +1897,7 @@ void ACH_Prisoner::Server_SwingTool_Implementation()
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Agac kesmek icin [1] BALTA kullan!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Agac kesmek icin [1] BALTA kullan!")), ENotifySeverity::Warning);
 				}
 			}
 		}
@@ -2376,11 +2376,11 @@ void ACH_Prisoner::Server_MeleeShove_Implementation()
 				{
 					if (APC_PrisonerController* TargetPC = Cast<APC_PrisonerController>(TargetPrisoner->GetController()))
 					{
-						TargetPC->Client_ShowStatusMessage(FText::FromString(TEXT("Biri sana vurdu! Cebinden para düştü!")));
+						TargetPC->Client_ShowStatusMessage(FText::FromString(TEXT("Biri sana vurdu! Cebinden para düştü!")), ENotifySeverity::Danger);
 					}
 					if (APC_PrisonerController* MyPC = Cast<APC_PrisonerController>(GetController()))
 					{
-						MyPC->Client_ShowStatusMessage(FText::FromString(TEXT("Darbe! Rakibin cebinden para düştü!")));
+						MyPC->Client_ShowStatusMessage(FText::FromString(TEXT("Darbe! Rakibin cebinden para düştü!")), ENotifySeverity::Success);
 					}
 				}
 			}

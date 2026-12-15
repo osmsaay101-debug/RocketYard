@@ -200,12 +200,12 @@ void UCOMP_PrisonerStash::AddLegalItem(const FInventoryItemData& NewItem)
 	}
 }
 
-void UCOMP_PrisonerStash::TellOwner(const FString& Message) const
+void UCOMP_PrisonerStash::TellOwner(const FString& Message, ENotifySeverity Severity) const
 {
 	const APawn* OwnerPawn = Cast<APawn>(GetOwner());
 	if (APC_PrisonerController* PC = OwnerPawn ? Cast<APC_PrisonerController>(OwnerPawn->GetController()) : nullptr)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(Message));
+		PC->Client_ShowStatusMessage(FText::FromString(Message), Severity);
 	}
 }
 
@@ -227,7 +227,7 @@ void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item, bool bCon
 	}
 
 	const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-	TellOwner(FString::Printf(TEXT("%s dolu! Yere dustu: %s x%d"), bContraband ? TEXT("Gizli zula") : TEXT("Sepet"), *Label, Item.Quantity));
+	TellOwner(FString::Printf(TEXT("%s dolu! Yere dustu: %s x%d"), bContraband ? TEXT("Gizli zula") : TEXT("Sepet"), *Label, Item.Quantity), ENotifySeverity::Warning);
 }
 
 void UCOMP_PrisonerStash::EquipOxygenTank()
@@ -430,7 +430,7 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 			if (CurrentOxygen <= 0.f)
 			{
 				OnOxygenDepleted.Broadcast();
-				TellOwner(TEXT("OKSIJEN BITTI! Hemen yuzeye cik, bogulursun!"));
+				TellOwner(TEXT("OKSIJEN BITTI! Hemen yuzeye cik, bogulursun!"), ENotifySeverity::Danger);
 			}
 		}
 		else if (Prisoner)
@@ -687,7 +687,7 @@ void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(bFoundPearl
 				? TEXT("Baligin icinden NADIR INCI cikti! Gizli zulaya eklendi.")
-				: TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")));
+				: TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")), ENotifySeverity::Success);
 		}
 	}
 }
@@ -769,7 +769,7 @@ void UCOMP_PrisonerStash::Server_HideContrabandInFish_Implementation(int32 FishS
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("%s baligin icine gizlendi! Artik X-Ray'den temiz gecebilirsin."), *HiddenLabel)));
+				TEXT("%s baligin icine gizlendi! Artik X-Ray'den temiz gecebilirsin."), *HiddenLabel)), ENotifySeverity::Success);
 		}
 	}
 }
@@ -826,7 +826,7 @@ void UCOMP_PrisonerStash::Server_ExtractContrabandFromFish_Implementation(int32 
 		{
 			const FString Label = Restored.DisplayName.IsEmpty() ? Restored.ItemId.ToString() : Restored.DisplayName.ToString();
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Baliktan cikarildi: %s (Gizli Zulaya eklendi)"), *Label)));
+				TEXT("Baliktan cikarildi: %s (Gizli Zulaya eklendi)"), *Label)), ENotifySeverity::Success);
 		}
 	}
 }

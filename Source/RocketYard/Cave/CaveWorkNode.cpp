@@ -112,7 +112,7 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	if (bIsDepleted && Now < CooldownEndServerTime)
 	{
 		const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(static_cast<float>(CooldownEndServerTime - Now)));
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tukendi! (%d sn sonra yenilenecek)"), SecLeft)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tukendi! (%d sn sonra yenilenecek)"), SecLeft)), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -124,7 +124,7 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 
 	if (bIsBeingMined && ActiveMiner.Get() != Interactor)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baska bir mahkum su an bu damari kaziyor!")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baska bir mahkum su an bu damari kaziyor!")), ENotifySeverity::Warning);
 		return;
 	}
 

@@ -12,6 +12,16 @@ enum class EDayPhase : uint8
 	Night				UMETA(DisplayName = "3. Gece (8 dk - Tekneler & Kara Borsa)")
 };
 
+/** How important an on-screen notification is; the HUD picks its colour from this (F2-03) */
+UENUM(BlueprintType)
+enum class ENotifySeverity : uint8
+{
+	Info		UMETA(DisplayName = "Bilgi"),
+	Success		UMETA(DisplayName = "Basari"),
+	Warning		UMETA(DisplayName = "Uyari"),
+	Danger		UMETA(DisplayName = "Tehlike")
+};
+
 UENUM(BlueprintType)
 enum class EWorkJobType : uint8
 {

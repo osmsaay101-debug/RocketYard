@@ -422,7 +422,7 @@ void ACaveCarvableWall::HandlePickaxeCarve(AController* Interactor, const FVecto
 		OnRep_PassageOpened();
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GIZLI GECIT ACILDI! Artik Roket Silosuna kalici olarak gecebilirsin!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GIZLI GECIT ACILDI! Artik Roket Silosuna kalici olarak gecebilirsin!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -435,7 +435,7 @@ void ACaveCarvableWall::HandlePickaxeCarve(AController* Interactor, const FVecto
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan daha derine kazilamaz.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan daha derine kazilamaz.")), ENotifySeverity::Warning);
 		}
 		return;
 	}

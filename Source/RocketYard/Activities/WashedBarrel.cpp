@@ -59,7 +59,7 @@ void AWashedBarrel::Interact_Implementation(AController* Interactor)
 
 	const int32 Cash = FMath::RandRange(3, 8) * 10;
 	Stash->AddPersonalCoins(Cash);
-	Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Ficidan kacak rom ve islak $%d cikti! Gardiyana gosterme."), Cash)));
+	Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Ficidan kacak rom ve islak $%d cikti! Gardiyana gosterme."), Cash)), ENotifySeverity::Success);
 	Destroy();
 }
 

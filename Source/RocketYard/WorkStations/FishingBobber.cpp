@@ -510,7 +510,7 @@ void AFishingBobber::Tick(float DeltaTime)
 				const TCHAR* Reason = (ReelSpeed > 0.68f)
 					? TEXT("BALIK KACTI! (COK HIZLI CEKTIN!)")
 					: TEXT("BALIK KACTI! (COK YAVAS CEKTIN!)");
-				PC->Client_ShowStatusMessage(FText::FromString(Reason));
+				PC->Client_ShowStatusMessage(FText::FromString(Reason), ENotifySeverity::Warning);
 			}
 			CasterPrisoner->ClearActiveBobber(this);
 			Destroy();

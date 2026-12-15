@@ -281,9 +281,9 @@ void UWBP_PrisonMiniGame::PlaceBet(int32 Bet)
 	}
 }
 
-void UWBP_PrisonMiniGame::ShowFeedback(const FString& Message, bool bGood, bool bClose)
+void UWBP_PrisonMiniGame::ShowFeedback(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed)
 {
-	if (Mode == EPrisonMiniGame::Dice && !bGood && !Message.StartsWith(TEXT("Sen ")))
+	if (Mode == EPrisonMiniGame::Dice && !bRoundPlayed)
 	{
 		// Rejection (insufficient coins, invalid bet, cooldown, closed): show immediately without fake dice roll
 		RollTimer = 0.f;

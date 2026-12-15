@@ -212,7 +212,7 @@ void AItemPickupActor::Interact_Implementation(AController* Interactor)
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 			{
 				const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yerden alindi: %s x%d"), *Label, FMath::Max(1, ItemData.Quantity))));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yerden alindi: %s x%d"), *Label, FMath::Max(1, ItemData.Quantity))), ENotifySeverity::Success);
 			}
 			Destroy();
 		}

@@ -43,7 +43,7 @@ void AGuardContrabandDropoff::Interact_Implementation(AController* Interactor)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Teslim edilecek kacak esyan yok.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Teslim edilecek kacak esyan yok.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -74,7 +74,7 @@ void AGuardContrabandDropoff::Interact_Implementation(AController* Interactor)
 	{
 		const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("Gardiyan kutusuna teslim edildi: %s (-20%% Suphe, +Kota)"), *Label)));
+			TEXT("Gardiyan kutusuna teslim edildi: %s (-20%% Suphe, +Kota)"), *Label)), ENotifySeverity::Success);
 	}
 }
 

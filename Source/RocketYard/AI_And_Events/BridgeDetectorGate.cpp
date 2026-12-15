@@ -198,7 +198,7 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 		PC->Client_ShowStatusMessage(FText::FromString(
 			Stash->HasContraband()
 				? TEXT("X-Ray kapali! Kacak mallarla fark edilmeden gectin!")
-				: TEXT("X-Ray kapali — hizlica gec!")));
+				: TEXT("X-Ray kapali — hizlica gec!")), ENotifySeverity::Success);
 		return;
 	}
 
@@ -219,7 +219,7 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 
 		PC->Client_ShowStatusMessage(FText::FromString(bGuardAlerted
 			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Baliga gizle, korkuluktan at veya sigortayi indir!)"), Confiscated)
-			: FString::Printf(TEXT("X-RAY ALARMI! %d kacak esyaya el konuldu (+25%% Suphe)!"), Confiscated)));
+			: FString::Printf(TEXT("X-RAY ALARMI! %d kacak esyaya el konuldu (+25%% Suphe)!"), Confiscated)), ENotifySeverity::Danger);
 		return;
 	}
 
@@ -229,5 +229,5 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 	PC->Client_ShowStatusMessage(FText::FromString(
 		Stash->bHasXRayProofBag
 			? TEXT("X-Ray korumali canta devrede — dedektorden temiz gectin.")
-			: TEXT("X-Ray temiz! Kogus adasina gecebilirsin.")));
+			: TEXT("X-Ray temiz! Kogus adasina gecebilirsin.")), ENotifySeverity::Success);
 }

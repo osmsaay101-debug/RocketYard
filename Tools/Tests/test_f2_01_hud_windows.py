@@ -2,7 +2,7 @@
 #
 # Opens every HUD window on the server and on the client and records what is visible:
 #   inventory -> upgrade workbench (items tab, character tab, back, close) -> pause -> settings -> back
-#   -> resume, then a status toast and OpenUpgradeMenu / CloseUpgradeMenu called directly.
+#   -> resume, then the work progress ring, a Danger notification and OpenUpgradeMenu / CloseUpgradeMenu called directly.
 # Buttons are pressed by firing their OnClicked event, the same path a mouse click takes.
 # It also writes the full widget tree (name, class, visibility, slot layout, brush, text) of both HUDs.
 #
@@ -300,16 +300,16 @@ def step_resume(k):
     hud = hk(k)
     check("%s: resume closes pause menu" % side(k), not hud.is_pause_open() and not shown(hud, "PauseBackdrop"))
     record(k, hud, "pause closed")
-    # ShowStatusToast only shows two kinds of message: a dig progress ring and a hazard stamp.
-    # Any other text shows nothing (that is how the HUD already behaved before F2-01).
-    hud.show_status_toast(unreal.Text("Asansor alti kaziliyor %40"), 3.0)
+    # Since F2-03 the dig ring has its own call and the hazard stamp comes with a Danger notification
+    # (before, both were picked out of the message text).
+    hud.show_work_progress(unreal.Text("SAFT %40 / %95"), 0.42)
 
 
 def step_toast_radial(k):
     hud = hk(k)
     check("%s: dig progress toast shows the ring" % side(k), shown(hud, "RadialProgressRoot"))
     record(k, hud, "toast dig progress")
-    hud.show_status_toast(unreal.Text("GARDIYAN seni gordu"), 3.0)
+    hud.show_notification(unreal.Text("GARDIYAN seni gordu"), unreal.NotifySeverity.DANGER, 3.0)
 
 
 def step_toast_hazard(k):

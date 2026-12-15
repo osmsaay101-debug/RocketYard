@@ -130,7 +130,7 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 			{
 				if (APC_PrisonerController* OtherPC = Cast<APC_PrisonerController>(It->Get()))
 				{
-					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("BAAAAM!! Biri pasli havali korna caldi! (+30 Magara Gurultusu)")));
+					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("BAAAAM!! Biri pasli havali korna caldi! (+30 Magara Gurultusu)")), ENotifySeverity::Warning);
 				}
 			}
 		}
@@ -267,7 +267,7 @@ void ACaveAbsurdPropActor::HandleOilOverlap(
 		Victim->LaunchCharacter(Fwd * 650.f + FVector(0.f, 0.f, 260.f), true, true);
 		if (APC_PrisonerController* VictimPC = Cast<APC_PrisonerController>(Victim->GetController()))
 		{
-			VictimPC->Client_ShowStatusMessage(FText::FromString(TEXT("Yaga bastin! Kayip savruldun!")));
+			VictimPC->Client_ShowStatusMessage(FText::FromString(TEXT("Yaga bastin! Kayip savruldun!")), ENotifySeverity::Warning);
 		}
 	}
 }

@@ -91,7 +91,7 @@ void UWBP_MainHUDBase::HandleSettingsApplyClicked()
 		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), PendingMasterVolume, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
-	ShowStatusToast(FText::FromString(TEXT("Ayarlar uygulandi ve kaydedildi!")), 2.5f);
+	ShowNotification(FText::FromString(TEXT("Ayarlar uygulandi ve kaydedildi!")), ENotifySeverity::Success, 2.5f);
 	HandleSettingsBackClicked();
 }
 

@@ -31,12 +31,12 @@ int32 AWorkNodeBase::BeginWorkSession(APC_PrisonerController* Worker)
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Worker->GetPawn());
 	if (!Prisoner || Prisoner->IsTased())
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken calisamazsin.")));
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken calisamazsin.")), ENotifySeverity::Warning);
 		return 0;
 	}
 	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 420.f)
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasina cok uzaksin.")));
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasina cok uzaksin.")), ENotifySeverity::Warning);
 		return 0;
 	}
 
@@ -47,7 +47,7 @@ int32 AWorkNodeBase::BeginWorkSession(APC_PrisonerController* Worker)
 	{
 		if (Now < *CooldownUntil)
 		{
-			Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Biraz bekle, yeni ise hemen baslanamaz.")));
+			Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Biraz bekle, yeni ise hemen baslanamaz.")), ENotifySeverity::Warning);
 			return 0;
 		}
 	}
@@ -74,7 +74,7 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Worker->GetPawn());
 	if (!Prisoner || !Prisoner->GetStashComponent() || Prisoner->IsTased())
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Su an bu isi tamamlayamazsin.")));
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Su an bu isi tamamlayamazsin.")), ENotifySeverity::Warning);
 		return false;
 	}
 
@@ -85,7 +85,7 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	const RocketYardSessions::ERejectReason Reason = ActiveWorkSessions.Validate(SessionId, Worker, this, Now, SessionPtr);
 	if (Reason != RocketYardSessions::ERejectReason::None)
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)));
+		Worker->Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)), ENotifySeverity::Warning);
 		return false;
 	}
 
@@ -94,7 +94,7 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	RocketYardSessions::FWorkNodeSession Consumed;
 	if (!ActiveWorkSessions.Consume(SessionId, Consumed))
 	{
-		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Oturum zaten tamamlandi.")));
+		Worker->Client_ShowStatusMessage(FText::FromString(TEXT("Oturum zaten tamamlandi.")), ENotifySeverity::Warning);
 		return false;
 	}
 
@@ -151,6 +151,6 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 	const FString ItemLabel = Drop.DisplayName.IsEmpty() ? Drop.ItemId.ToString() : Drop.DisplayName.ToString();
 	const FString CoopSuffix = bIsCoopAssisted ? TEXT(" [CO-OP BONUSU!]") : TEXT("");
 	Worker->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-		TEXT("+%d %s toplandi!%s (Sepet: %d)"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix, TotalLegal)));
+		TEXT("+%d %s toplandi!%s (Sepet: %d)"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix, TotalLegal)), ENotifySeverity::Success);
 	return true;
 }

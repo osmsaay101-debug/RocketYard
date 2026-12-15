@@ -122,7 +122,7 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 		: bWon ? FString::Printf(TEXT("Kazandin! $%d aldin."), Payout)
 		: Total == House ? FString::Printf(TEXT("Beraberlikte kasa alir: -$%d"), Value)
 		: FString::Printf(TEXT("Kaybettin: -$%d"), Value);
-	Player->Client_MiniGameFeedback(Roll + Outcome, bWon, false);
+	Player->Client_MiniGameFeedback(Roll + Outcome, bWon, false, true);
 }
 
 FText ADiceDealer::GetInteractPrompt_Implementation() const

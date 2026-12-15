@@ -20,10 +20,10 @@ bool APrisonMiniGameActor::CanPlay(const APC_PrisonerController* Player) const
 		&& FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) <= PlayRange;
 }
 
-void APrisonMiniGameActor::Tell(APC_PrisonerController* Player, const FString& Message)
+void APrisonMiniGameActor::Tell(APC_PrisonerController* Player, const FString& Message, ENotifySeverity Severity)
 {
 	if (Player)
 	{
-		Player->Client_ShowStatusMessage(FText::FromString(Message));
+		Player->Client_ShowStatusMessage(FText::FromString(Message), Severity);
 	}
 }

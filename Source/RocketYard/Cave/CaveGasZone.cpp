@@ -79,7 +79,7 @@ void ACaveGasZone::Tick(float DeltaSeconds)
 			const FText Msg = bFullyPoisoned
 				? FText::FromString(TEXT("TAM ZEHIRLENME! Sesin 10 dk helyum gibi kalacak (disarda 2x hizli gecer)!"))
 				: FText::FromString(TEXT("Zehirli gaz! Oksijen dusuyor & sesin inceliyor!"));
-			PC->Client_ShowStatusMessage(Msg);
+			PC->Client_ShowStatusMessage(Msg, ENotifySeverity::Danger);
 		}
 	}
 }

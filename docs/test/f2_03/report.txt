@@ -1,0 +1,76 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_020232_f2_03_notifications
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server: notice stack exists  
+PASS  server: stack starts empty  []
+PASS  client: notice stack exists  
+PASS  client: stack starts empty  []
+server: dropped Wood x3 from slot 0
+PASS  server: dropped item lies on the ground  1 new pickups
+server: picked the Wood back up
+until 'server item pickup' met after 0.02 s
+PASS  server: item pickup shown  'Yerden alindi: Odun x3'
+PASS  server: item pickup colour is Success  got Success (0.3499999940395355, 0.8600000143051147, 0.47999998927116394)
+PASS  map has a quota drop-off box  
+server: interacted with the quota drop-off
+until 'server quota delivery' met after 0.02 s
+PASS  server: quota delivery shown  '3 adet kaynak gunluk kotaya teslim edildi!'
+PASS  server: quota delivery colour is Success  got Success (0.3499999940395355, 0.8600000143051147, 0.47999998927116394)
+client: dropped Wood x3 from slot 0
+PASS  client: dropped item lies on the ground  1 new pickups
+client: picked the Wood back up
+until 'client item pickup' met after 0.02 s
+PASS  client: item pickup shown  'Yerden alindi: Odun x3'
+PASS  client: item pickup colour is Success  got Success (0.3499999940395355, 0.8600000143051147, 0.47999998927116394)
+PASS  map has a quota drop-off box  
+client: interacted with the quota drop-off
+until 'client quota delivery' met after 0.02 s
+PASS  client: quota delivery shown  '3 adet kaynak gunluk kotaya teslim edildi!'
+PASS  client: quota delivery colour is Success  got Success (0.3499999940395355, 0.8600000143051147, 0.47999998927116394)
+screenshot requested: 1_pickup_and_delivery
+PASS  map has an X-ray gate  
+moved guard AI_GuardPatrol_0 away from the gate
+server: walked into the X-ray gate with a diamond (gate <Struct 'Vector' (0x000002935DCF3DF0) {x: 3480.000000, y: -14400.000000, z: 460.000000}>)
+until 'server x-ray alarm' met after 0.02 s
+server pawn at <Struct 'Vector' (0x000002935DCF3DA0) {x: 3512.124999, y: -14344.874994, z: 490.149998}>
+PASS  server: x-ray alarm shown  'X-RAY ALARMI! 1 kacak esyaya el konuldu (+25% Suphe)!'
+PASS  server: x-ray alarm colour is Danger  got Danger (0.7799999713897705, 0.20000000298023224, 0.1599999964237213)
+PASS  map has an X-ray gate  
+client: walked into the X-ray gate with a diamond (gate <Struct 'Vector' (0x000002935DCF3EE0) {x: 3480.000000, y: -14400.000000, z: 460.000000}>)
+until 'client x-ray alarm' met after 0.02 s
+client pawn at <Struct 'Vector' (0x000002935DCF3E40) {x: 3480.000000, y: -14400.000000, z: 460.000000}>
+PASS  client: x-ray alarm shown  'X-RAY ALARMI! 1 kacak esyaya el konuldu (+25% Suphe)!'
+PASS  client: x-ray alarm colour is Danger  got Danger (0.7799999713897705, 0.20000000298023224, 0.1599999964237213)
+screenshot requested: 2_xray_alarm
+until 'stack' met after 0.02 s
+PASS  client: at most 3 notices on screen  ['Yigin testi 3', 'Yigin testi 4', 'Tekrar testi  ×3']
+PASS  client: repeated message counted, not stacked  ('Tekrar testi  ×3', (0.8899999856948853, 0.7200000286102295, 0.18000000715255737))
+PASS  client: repeated message is Warning colour  ('Tekrar testi  ×3', (0.8899999856948853, 0.7200000286102295, 0.18000000715255737))
+PASS  client: oldest notices dropped  ['Yigin testi 3', 'Yigin testi 4', 'Tekrar testi  ×3']
+screenshot requested: 3_stack_and_repeat
+until 'progress' met after 0.02 s
+PASS  client: work progress ring shows the sent label  'CEVHER 3 / 5'
+PASS  client: work progress adds no text notice  [('Yigin testi 3', (0.949999988079071, 0.9300000071525574, 0.8700000047683716)), ('Yigin testi 4', (0.949999988079071, 0.9300000071525574, 0.8700000047683716)), ('Tekrar testi  ×3', (0.8899999856948853, 0.7200000286102295, 0.18000000715255737))]
+PASS  a night boat is at the pier  1 boats present
+server: sold the stash to PirateBoatBase_0
+until 'server boat sale' met after 0.02 s
+PASS  server: boat sale shown  'Satış tamamlandı: $80 Kişisel Cebine eklendi!'
+PASS  server: boat sale colour is Success  got Success (0.3499999940395355, 0.8600000143051147, 0.47999998927116394)
+PASS  a night boat is at the pier  1 boats present
+client: sold the stash to PirateBoatBase_0
+until 'client boat sale' met after 0.02 s
+PASS  client: boat sale shown  'Satış tamamlandı: $80 Kişisel Cebine eklendi!'
+PASS  client: boat sale colour is Success  got Success (0.3499999940395355, 0.8600000143051147, 0.47999998927116394)
+server: sent to solitary
+until 'server solitary penalty' met after 0.02 s
+PASS  server: solitary penalty shown  'HUCREYE ATILDIN! Kilidi kurcala ya da 60 sn bekle.'
+PASS  server: solitary penalty colour is Danger  got Danger (0.7799999713897705, 0.20000000298023224, 0.1599999964237213)
+client: sent to solitary
+until 'client solitary penalty' met after 0.02 s
+PASS  client: solitary penalty shown  'HUCREYE ATILDIN! Kilidi kurcala ya da 60 sn bekle.'
+PASS  client: solitary penalty colour is Danger  got Danger (0.7799999713897705, 0.20000000298023224, 0.1599999964237213)
+screenshot requested: 4_sale_and_penalty
+PASS  server: notices expire  []
+PASS  client: notices expire  []
+screenshots saved: 4 (requested 4)
+RESULT PASS  (40/40 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_020232_f2_03_notifications

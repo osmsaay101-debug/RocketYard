@@ -211,13 +211,13 @@ void APirateBoatBase::Interact_Implementation(AController* Interactor)
 		const bool bNight = IslandState && IslandState->CurrentPhase == EDayPhase::Night;
 		PC->Client_ShowStatusMessage(FText::FromString(bNight
 			? FString::Printf(TEXT("Bu tekne bu gece mal almiyor. Bu gece alan: %s (yesil isikli kasa)"), *IslandState->ActiveNightBoatName.ToString())
-			: FString(TEXT("Teknede kimse yok. Kaptanlar gece olunca iskeleye cikar."))));
+			: FString(TEXT("Teknede kimse yok. Kaptanlar gece olunca iskeleye cikar."))), ENotifySeverity::Warning);
 		return;
 	}
 
 	if (CurrentPatience <= 0.f)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan pazarliktan bikti, bu gece kimseyle konusmuyor!")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan pazarliktan bikti, bu gece kimseyle konusmuyor!")), ENotifySeverity::Warning);
 		return;
 	}
 

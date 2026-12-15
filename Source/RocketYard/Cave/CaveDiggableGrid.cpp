@@ -359,7 +359,7 @@ void ACaveDiggableGrid::HandlePickaxeHit(AController* Interactor, const FVector&
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan otesi kazilamaz.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("KATMAN KAYASI! Buradan otesi kazilamaz.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -387,7 +387,7 @@ void ACaveDiggableGrid::HandlePickaxeHit(AController* Interactor, const FVector&
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gizli gecit duvarini kazdin! Arkasinda bir sey var...")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gizli gecit duvarini kazdin! Arkasinda bir sey var...")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -433,7 +433,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::DiamondCluster);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS gorundu! [E] ile mini oyunla cikar!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS gorundu! [E] ile mini oyunla cikar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -445,7 +445,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::AbsurdProp, Pick);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu GARIP BIR CISIM cikti! [E] ile cikar!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu GARIP BIR CISIM cikti! [E] ile cikar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -456,7 +456,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::GoldNugget);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu ALTIN KULCESI buldun! [E] ile cikar!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu ALTIN KULCESI buldun! [E] ile cikar!")), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -467,7 +467,7 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		SpawnEmbedded(ECaveEmbeddedFindKind::IronOre);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu DEMIR CEVHERI cikti! [E] ile cikar!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Topraga gomulu DEMIR CEVHERI cikti! [E] ile cikar!")), ENotifySeverity::Success);
 		}
 		return;
 	}

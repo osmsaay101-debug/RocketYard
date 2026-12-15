@@ -110,7 +110,7 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Tas Ocagindan +%d METAL DESTEK alindi! (Maden iskeletinde kullan)"), Taken)));
+				TEXT("Tas Ocagindan +%d METAL DESTEK alindi! (Maden iskeletinde kullan)"), Taken)), ENotifySeverity::Success);
 		}
 		return;
 	}
@@ -149,7 +149,7 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Eritmek icin DEMIR CEVHERI lazim! Magara 2. odadan demir kaz.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Eritmek icin DEMIR CEVHERI lazim! Magara 2. odadan demir kaz.")), ENotifySeverity::Warning);
 		}
 	}
 }

@@ -195,7 +195,7 @@ private:
 	bool WalkTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
 	void FaceTowards(const FVector& Location, float DeltaSeconds);
 	void HoldPost(const FVector& Spot, const FVector& LookAt, float DeltaSeconds);
-	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message);
+	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message, ENotifySeverity Severity = ENotifySeverity::Info);
 
 	void RefreshTaserVisuals();
 	void UpdateLocomotionAnimation();

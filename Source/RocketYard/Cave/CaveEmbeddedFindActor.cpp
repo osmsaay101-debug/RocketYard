@@ -112,7 +112,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		FinishMiningSession(Interactor, false);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Cikarma basarisiz! Esya hala toprakta gomulu, tekrar dene.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Cikarma basarisiz! Esya hala toprakta gomulu, tekrar dene.")), ENotifySeverity::Warning);
 		}
 		return true;
 	}
@@ -138,7 +138,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Demir cevheri topraktan cikarildi! (+3 Kota & Arabaya Cevher)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Demir cevheri topraktan cikarildi! (+3 Kota & Arabaya Cevher)")), ENotifySeverity::Success);
 		}
 		break;
 
@@ -179,7 +179,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 			}
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi kaldi.")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi kaldi.")), ENotifySeverity::Warning);
 			}
 		}
 		break;
@@ -198,7 +198,7 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gomulu cisim topraktan cikarildi! Artik [E] ile kullanabilirsin!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gomulu cisim topraktan cikarildi! Artik [E] ile kullanabilirsin!")), ENotifySeverity::Success);
 		}
 		break;
 	}

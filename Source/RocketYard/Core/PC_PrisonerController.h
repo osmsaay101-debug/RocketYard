@@ -38,16 +38,22 @@ public:
 	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
 	void Client_OpenMiniGame(APrisonMiniGameActor* Source);
 
-	/** Outcome for an open mini-game screen */
+	/** Outcome for an open mini-game screen. bRoundPlayed: a round was really played (dice rolled),
+	 *  false for a rejection (no money, cooldown, closed) */
 	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
-	void Client_MiniGameFeedback(const FString& Message, bool bGood, bool bClose);
+	void Client_MiniGameFeedback(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed = false);
 
 	/** Player input of a mini-game; what Value means is up to Source */
 	UFUNCTION(Server, Reliable, Category = "RocketYard|MiniGame")
 	void Server_MiniGameInput(APrisonMiniGameActor* Source, int32 Value);
 
+	/** On-screen notification; Severity sets its colour. The text itself is never inspected (F2-03). */
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
-	void Client_ShowStatusMessage(const FText& Message);
+	void Client_ShowStatusMessage(const FText& Message, ENotifySeverity Severity = ENotifySeverity::Info);
+
+	/** Progress of a multi-hit job (dig, ore, shaft) shown as the ring around the crosshair. Fraction 0..1 */
+	UFUNCTION(Client, Unreliable, BlueprintCallable, Category = "RocketYard|UI")
+	void Client_ShowWorkProgress(const FText& Label, float Fraction);
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
 	void Client_OnMatchEnded(bool bEscaped, const FText& Reason);

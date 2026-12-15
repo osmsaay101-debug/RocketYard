@@ -118,7 +118,7 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Odun toplandi! (Sepet: %d)"), WoodItem.Quantity, TotalLegal)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Odun toplandi! (Sepet: %d)"), WoodItem.Quantity, TotalLegal)), ENotifySeverity::Success);
 	}
 
 	Destroy();
@@ -472,7 +472,7 @@ void AChoppableTree::CheckFallingTreeKnockback()
 			Prisoner->LaunchCharacter(LaunchVel, true, true);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC USTUNE DUSTU!")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC USTUNE DUSTU!")), ENotifySeverity::Danger);
 			}
 		}
 	}

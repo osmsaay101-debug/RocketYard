@@ -219,7 +219,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")), ENotifySeverity::Warning);
 				}
 			}
 			Destroy();
@@ -252,7 +252,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			{
 				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Caster->GetController()))
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("BALIK DENIZE KACTI! Yetisemedin!")), ENotifySeverity::Warning);
 				}
 			}
 			Destroy();
@@ -297,7 +297,7 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 			{
 				if (PC)
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elindeki baligi once iki kere tokatla!")));
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elindeki baligi once iki kere tokatla!")), ENotifySeverity::Warning);
 				}
 				return;
 			}

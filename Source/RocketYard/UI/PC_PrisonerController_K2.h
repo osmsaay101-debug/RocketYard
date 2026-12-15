@@ -75,8 +75,9 @@ public:
 	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source) override;
-	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose) override;
-	virtual void Client_ShowStatusMessage_Implementation(const FText& Message) override;
+	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed) override;
+	virtual void Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity) override;
+	virtual void Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction) override;
 	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
@@ -104,7 +105,7 @@ public:
 	void OpenMatchEndScreen(bool bEscaped, const FText& Reason);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void ShowHUDToast(const FText& Message);
+	void ShowHUDToast(const FText& Message, ENotifySeverity Severity = ENotifySeverity::Info);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	UWBP_MainHUDBase* GetActiveHUD() const { return ActiveHUD; }

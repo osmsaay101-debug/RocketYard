@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
 #include "GameFramework/Actor.h"
 #include "PrisonMiniGameActor.generated.h"
 
@@ -36,7 +37,7 @@ public:
 
 protected:
 	static ACH_Prisoner* GetPrisoner(const APC_PrisonerController* Player);
-	static void Tell(APC_PrisonerController* Player, const FString& Message);
+	static void Tell(APC_PrisonerController* Player, const FString& Message, ENotifySeverity Severity = ENotifySeverity::Info);
 
 	float PlayRange = 450.f;
 };

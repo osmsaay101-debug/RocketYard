@@ -31,7 +31,7 @@ public:
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 protected:
-	void OpenDoor(const FString& MessageToInmates);
+	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success);
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> DoorMesh;

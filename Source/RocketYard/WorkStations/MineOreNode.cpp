@@ -120,8 +120,8 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		Multicast_PlayHitFX(HitLocation, false);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("%s kaziliyor... (%d / %d)"), *OreDisplayName.ToString(), MaxHits - CurrentHits, MaxHits)));
+			PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(
+				TEXT("%s %d / %d"), *OreDisplayName.ToString().ToUpper(), MaxHits - CurrentHits, MaxHits)), MaxHits > 0 ? static_cast<float>(MaxHits - CurrentHits) / MaxHits : 0.f);
 		}
 		return;
 	}
@@ -169,7 +169,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("%s kirildi! Yere x%d cevher dustu ([E] ile topla, Tas Ocaginda erit!)"), *OreDisplayName.ToString(), DropQuantity)));
+			TEXT("%s kirildi! Yere x%d cevher dustu ([E] ile topla, Tas Ocaginda erit!)"), *OreDisplayName.ToString(), DropQuantity)), ENotifySeverity::Success);
 	}
 }
 

@@ -71,7 +71,7 @@ void ACaveMinecart::Interact_Implementation(AController* Interactor)
 
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Maden arabasi teslim edildi! (+%d Tas Kota)"), Delivered)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Maden arabasi teslim edildi! (+%d Tas Kota)"), Delivered)), ENotifySeverity::Success);
 		}
 	}
 	else if (bCoopBoost)

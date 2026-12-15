@@ -176,7 +176,7 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	}
 	else if (SeatedPrisoners.Contains(PC->PlayerState))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Koltugun hazir. Kalkisa %d saniye, roketin yaninda kal!"), FMath::CeilToInt(LaunchCountdownRemaining))));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Koltugun hazir. Kalkisa %d saniye, roketin yaninda kal!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
 	}
 	else if (SeatedPrisoners.Num() >= MaxSeatCapacity)
 	{
@@ -184,7 +184,7 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	}
 	else if (BoardRocket(PC))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Rokete bindin! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Rokete bindin! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
 	}
 }
 
@@ -299,7 +299,7 @@ bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player)
 		{
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Silodaki konsola kos ve bin!"), FMath::CeilToInt(LaunchCountdownRemaining))));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Silodaki konsola kos ve bin!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
 			}
 		}
 	}

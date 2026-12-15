@@ -113,7 +113,7 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sadece asansor tabani genisligi icinde asagi kazabilirsin!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sadece asansor tabani genisligi icinde asagi kazabilirsin!")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -160,12 +160,12 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 
 				if (PC)
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kirildi! +%d Tas + KACAK %s buldun! Asansor derinlestirildi!"), LayerIndex + 1, StoneItem.Quantity, bDiamond ? TEXT("VOLKAN ELMASI") : TEXT("MADEN YAKUTU"))));
+					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kirildi! +%d Tas + KACAK %s buldun! Asansor derinlestirildi!"), LayerIndex + 1, StoneItem.Quantity, bDiamond ? TEXT("VOLKAN ELMASI") : TEXT("MADEN YAKUTU"))), ENotifySeverity::Success);
 				}
 			}
 			else if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kazildi! +%d Tas! Asansor artik %.1fm asagi inebilir!"), LayerIndex + 1, StoneItem.Quantity, (LayerIndex + 1) * (SlabThicknessCm / 100.f))));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kazildi! +%d Tas! Asansor artik %.1fm asagi inebilir!"), LayerIndex + 1, StoneItem.Quantity, (LayerIndex + 1) * (SlabThicknessCm / 100.f))), ENotifySeverity::Success);
 			}
 		}
 
@@ -176,7 +176,7 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 	}
 	else if (PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Taban kayasi kaziliyor... (%d / %d)"), MaxHealth - CurrentHealth, MaxHealth)));
+		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("TABAN %d / %d"), MaxHealth - CurrentHealth, MaxHealth)), MaxHealth > 0 ? static_cast<float>(MaxHealth - CurrentHealth) / MaxHealth : 0.f);
 	}
 }
 
@@ -383,7 +383,7 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 		{
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ahsap parca takmak icin sepetinde 1 ODUN olmali! (Ormandan kes)")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ahsap parca takmak icin sepetinde 1 ODUN olmali! (Ormandan kes)")), ENotifySeverity::Warning);
 			}
 			return;
 		}
@@ -403,7 +403,7 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 		}
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d Ahsap Iskeleti TAMAMLANDI! Asansor artik bu kata inebilir!"), FloorIndex)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kat %d Ahsap Iskeleti TAMAMLANDI! Asansor artik bu kata inebilir!"), FloorIndex)), ENotifySeverity::Success);
 		}
 	}
 	else if (PC)
@@ -791,7 +791,7 @@ bool AMineElevator::DigRockUnderCage(ACH_Prisoner* Miner, const FVector& HitLoca
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asagiyi kazmak icin once [E] ile zemin kapagini ac!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asagiyi kazmak icin once [E] ile zemin kapagini ac!")), ENotifySeverity::Warning);
 		}
 		return false;
 	}
@@ -1014,7 +1014,7 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 	{
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asagi inmek icin once [1] KAZMA ([R]) ile asansorun tabanini kaz!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asagi inmek icin once [1] KAZMA ([R]) ile asansorun tabanini kaz!")), ENotifySeverity::Warning);
 		}
 		return;
 	}

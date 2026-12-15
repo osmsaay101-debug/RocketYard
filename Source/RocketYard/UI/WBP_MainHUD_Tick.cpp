@@ -7,6 +7,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 {
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
+	TickNotifications(InDeltaTime);
+
 	if (bIsInventoryOpen && bIsDraggingItem && bDragIsClickHoldMode && FSlateApplication::IsInitialized())
 	{
 		UpdateDragGhostPosition(FSlateApplication::Get().GetCursorPos());

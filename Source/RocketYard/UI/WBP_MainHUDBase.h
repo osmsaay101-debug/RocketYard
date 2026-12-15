@@ -20,6 +20,24 @@ class AGS_IslandState;
 class UCOMP_PrisonerStash;
 class AItemUpgradePreviewStage;
 
+/** One line of the notification stack (F2-03) */
+USTRUCT()
+struct FHudNotice
+{
+	GENERATED_BODY()
+
+	FText Text;
+	ENotifySeverity Severity = ENotifySeverity::Info;
+	int32 Count = 1;
+	float Remaining = 0.f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> Root;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTextBlock> Label;
+};
+
 USTRUCT()
 struct FInventorySlotWidgets
 {
@@ -44,8 +62,17 @@ class ROCKETYARD_API UWBP_MainHUDBase : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	/** Old entry point: an Info notification */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ShowStatusToast(const FText& Message, float Duration = 3.0f);
+
+	/** Adds a line to the notification stack (max 3 visible; the same message again shows "x2") */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ShowNotification(const FText& Message, ENotifySeverity Severity = ENotifySeverity::Info, float Duration = 3.0f);
+
+	/** Ring around the crosshair for multi-hit jobs (dig, ore, shaft) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void ShowWorkProgress(const FText& Label, float Fraction);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ToggleInventoryOverlay();
@@ -291,6 +318,22 @@ private:
 
 	TWeakObjectPtr<AGS_IslandState> CachedIslandState;
 	float RadialTimeRemaining = 0.f;
+
+	// F2-03 notification stack
+	static constexpr int32 MaxVisibleNotices = 3;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class UVerticalBox> NoticeStack;
+
+	UPROPERTY(Transient)
+	TArray<FHudNotice> Notices;
+
+	int32 NoticeSerial = 0;
+
+	void BuildLayout_Notifications(class UCanvasPanel* Canvas);
+	void TickNotifications(float DeltaTime);
+	void RemoveNotice(int32 Index);
+	void RefreshNoticeLabel(FHudNotice& Notice);
 	float HazardTimeRemaining = 0.f;
 	float LootPopTimeRemaining = 0.f;
 	bool bItemTotalsInitialized = false;

@@ -124,13 +124,13 @@ void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 	}
 }
 
-void AGM_PrisonIsland::TellEveryone(const FString& Message) const
+void AGM_PrisonIsland::TellEveryone(const FString& Message, ENotifySeverity Severity) const
 {
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(Message));
+			PC->Client_ShowStatusMessage(FText::FromString(Message), Severity);
 		}
 	}
 }
@@ -156,7 +156,8 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 	}
 	TellEveryone(bComplete
 		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe."), QuotaRewardCash)
-		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget));
+		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
+		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
 }
 
 void AGM_PrisonIsland::RunNightRollCall()
@@ -169,7 +170,7 @@ void AGM_PrisonIsland::RunNightRollCall()
 			Stash->AddSuspicion(30.f);
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController()))
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! (+%30 suphe) Gardiyanlar seni ariyor.")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("YOKLAMADA YOKTUN! (+%30 suphe) Gardiyanlar seni ariyor.")), ENotifySeverity::Danger);
 			}
 		}
 	}
@@ -432,7 +433,7 @@ void AGM_PrisonIsland::RecountQuota()
 
 	if (!bWasComplete && IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget)
 	{
-		TellEveryone(TEXT("Gunluk kota doldu! Odul gece yoklamasinda dagitilacak."));
+		TellEveryone(TEXT("Gunluk kota doldu! Odul gece yoklamasinda dagitilacak."), ENotifySeverity::Success);
 	}
 }
 

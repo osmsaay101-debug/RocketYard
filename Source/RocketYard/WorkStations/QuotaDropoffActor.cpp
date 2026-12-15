@@ -78,11 +78,11 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	if (TotalDelivered > 0)
 	{
 		Stash->ReduceSuspicion(FMath::Min(10.f, TotalDelivered * 0.5f));
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak gunluk kotaya teslim edildi!"), TotalDelivered)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak gunluk kotaya teslim edildi!"), TotalDelivered)), ENotifySeverity::Success);
 	}
 	else
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak yok (odun, tas, misir, balik) ya da kota doldu.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak yok (odun, tas, misir, balik) ya da kota doldu.")), ENotifySeverity::Warning);
 	}
 }
 

@@ -125,12 +125,12 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	}
 	if (Prisoner->IsTased())
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken sigortayi indiremezsin.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sok halindeyken sigortayi indiremezsin.")), ENotifySeverity::Warning);
 		return;
 	}
 	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 350.f)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sigorta kutusuna cok uzaksin.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sigorta kutusuna cok uzaksin.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -145,7 +145,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Sigorta henuz resetleniyor (%d sn bekle)."), FMath::CeilToInt(CooldownRemaining))));
+				TEXT("Sigorta henuz resetleniyor (%d sn bekle)."), FMath::CeilToInt(CooldownRemaining))), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -184,7 +184,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali — Gardiyan kutuya bakiyor, hemen gec!"), PowerDisableDuration)));
+			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali — Gardiyan kutuya bakiyor, hemen gec!"), PowerDisableDuration)), ENotifySeverity::Success);
 	}
 }
 

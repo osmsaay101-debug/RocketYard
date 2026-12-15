@@ -50,7 +50,7 @@ void ACaveRubbleBlocker::Interact_Implementation(AController* Interactor)
 		SetCollapsed(false);
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gocuk acildi! Yol temiz.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gocuk acildi! Yol temiz.")), ENotifySeverity::Success);
 		}
 	}
 	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))

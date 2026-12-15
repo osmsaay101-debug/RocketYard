@@ -1162,7 +1162,7 @@ bool AVoxelMineGrid::DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner)
 				{
 					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 						TEXT("GIRILMEZ! -%d. Kattaki tum hucreler tamamlanmadan asagi kazamazsin! (%d / %d)"),
-						LockedLayer, Done, GridXY * GridXY)));
+						LockedLayer, Done, GridXY * GridXY)), ENotifySeverity::Warning);
 				}
 				return false;
 			}
@@ -1177,7 +1177,7 @@ bool AVoxelMineGrid::DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("En derin 3. katmana ulastin! Artik yanlara dogru serbestce kazabilirsin!")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("En derin 3. katmana ulastin! Artik yanlara dogru serbestce kazabilirsin!")), ENotifySeverity::Success);
 	}
 	return false;
 }
@@ -1204,7 +1204,7 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 				TEXT("GIRILMEZ! -%d. Kattaki tum hucreler tamamlanmadan asagi kazamazsin! (%d / %d)"),
-				LockedLayer, Done, GridXY * GridXY)));
+				LockedLayer, Done, GridXY * GridXY)), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1213,7 +1213,7 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kaya cok sert (maden siniri)! Yumusak toprak veya cevheri kaz.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kaya cok sert (maden siniri)! Yumusak toprak veya cevheri kaz.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1252,7 +1252,8 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 		Multicast_PlayMineFX(HitWorldLoc, 0);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Cevher kaziliyor... (%d / 5)"), 5 - CellHealth[Idx])));
+			const int32 OreHits = 5 - CellHealth[Idx];
+			PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("CEVHER %d / 5"), OreHits)), OreHits / 5.f);
 		}
 		return;
 	}
@@ -1270,7 +1271,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bolgeden sonra cevher kirdin! Once [E] ile iskeleti kur!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bolgeden sonra cevher kirdin! Once [E] ile iskeleti kur!")), ENotifySeverity::Danger);
 		}
 		return;
 	}
@@ -1326,7 +1327,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity)));
+				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity)), ENotifySeverity::Success);
 		}
 	}
 }
@@ -1398,7 +1399,7 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 					if (PC)
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")));
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Danger);
 						bShowedBreakMsg = true;
 					}
 					continue;
@@ -1435,11 +1436,11 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 					bShowedBreakMsg = true;
 					if (bCenterShaft)
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft %95+ acildi! (+2 Tas) Asansor artik bir alt kata inebilir!")));
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft %95+ acildi! (+2 Tas) Asansor artik bir alt kata inebilir!")), ENotifySeverity::Success);
 					}
 					else
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+2 Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")));
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+2 Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
 					}
 				}
 			}
@@ -1448,8 +1449,7 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 	if (!bShowedBreakMsg && ShaftProgressPct > 0 && PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("Asansor alti kaziliyor... (%%%d / %%95)"), ShaftProgressPct)));
+		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("SAFT %%%d / %%95"), ShaftProgressPct)), FMath::Clamp(ShaftProgressPct / 95.f, 0.f, 1.f));
 	}
 
 	if (bVisualsDirty)
@@ -1539,7 +1539,7 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 					: bNeedsMetal
 						? TEXT("Metal iskelet destegi icin 1 METAL DESTEK lazim!")
 						: TEXT("Tahta destek icin 1 ODUN lazim!");
-				PC->Client_ShowStatusMessage(FText::FromString(Msg));
+				PC->Client_ShowStatusMessage(FText::FromString(Msg), ENotifySeverity::Warning);
 			}
 			return;
 		}
@@ -1567,11 +1567,11 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 			{
 				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 					TEXT("-%d. Kat tamamen tamamlandi (%d/%d)! Alt kata giden GIRILMEZ bariyeri acildi!"),
-					LayerNum, GridXY * GridXY, GridXY * GridXY)));
+					LayerNum, GridXY * GridXY, GridXY * GridXY)), ENotifySeverity::Success);
 			}
 			else
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal + 1 Ic Yagi)!")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal + 1 Ic Yagi)!")), ENotifySeverity::Success);
 			}
 		}
 		else

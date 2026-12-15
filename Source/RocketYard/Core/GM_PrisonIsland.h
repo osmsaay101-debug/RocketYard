@@ -114,7 +114,7 @@ private:
 	void EvaluateDailyQuota();
 	void RunNightRollCall();
 	void RecountQuota();
-	void TellEveryone(const FString& Message) const;
+	void TellEveryone(const FString& Message, ENotifySeverity Severity = ENotifySeverity::Info) const;
 
 	float GetDurationForPhase(EDayPhase Phase) const;
 	void ApplyPhaseState(EDayPhase NewPhase);

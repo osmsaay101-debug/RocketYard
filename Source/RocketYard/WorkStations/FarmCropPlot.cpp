@@ -228,7 +228,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 			const FString Label = CustomDroppedItem.DisplayName.IsEmpty()
 				? CustomDroppedItem.ItemId.ToString()
 				: CustomDroppedItem.DisplayName.ToString();
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri alindi: %s!"), *Label)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri alindi: %s!"), *Label)), ENotifySeverity::Success);
 		}
 		Destroy();
 		return;
@@ -250,7 +250,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Misir toplandi! (Sepet: %d)"), CornItem.Quantity, TotalLegal)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Misir toplandi! (Sepet: %d)"), CornItem.Quantity, TotalLegal)), ENotifySeverity::Success);
 	}
 
 	Destroy();
@@ -487,7 +487,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 		{
 			const FString Label = StolenItem.DisplayName.IsEmpty() ? StolenItem.ItemId.ToString() : StolenItem.DisplayName.ToString();
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("KOSTEBEK AYAGININ DIBINDEN CIKTI! [%s] calip misirlara kacti! Yakalayip OLDUR!"), *Label)));
+				TEXT("KOSTEBEK AYAGININ DIBINDEN CIKTI! [%s] calip misirlara kacti! Yakalayip OLDUR!"), *Label)), ENotifySeverity::Warning);
 		}
 	}
 }
@@ -582,11 +582,11 @@ void AFarmMole::ApplyHoeWhack(ACH_Prisoner* Whacker)
 			if (bHasStolenLoot)
 			{
 				const FString Label = StolenItem.DisplayName.IsEmpty() ? StolenItem.ItemId.ToString() : StolenItem.DisplayName.ToString();
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KOSTEBEGI OLDURDUN! Caldigi [%s] yere dustu!"), *Label)));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KOSTEBEGI OLDURDUN! Caldigi [%s] yere dustu!"), *Label)), ENotifySeverity::Success);
 			}
 			else
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kostebegi oldurdun!")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kostebegi oldurdun!")), ENotifySeverity::Success);
 			}
 		}
 	}
@@ -619,7 +619,7 @@ void AFarmMole::Tick(float DeltaTime)
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(VictimPrisoner->GetController()))
 			{
 				const FString Label = StolenItem.DisplayName.IsEmpty() ? StolenItem.ItemId.ToString() : StolenItem.DisplayName.ToString();
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kostebek deligine kacti! Caldigi [%s] gitti!"), *Label)));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kostebek deligine kacti! Caldigi [%s] gitti!"), *Label)), ENotifySeverity::Warning);
 			}
 		}
 		Destroy();
@@ -844,7 +844,7 @@ void AFarmCropPlot::ApplyHoeHit(ACH_Prisoner* Farmer, const FVector& ImpactPoint
 			TrySpawnFarmMole();
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ekin bicildi (+2 Saman dustu)! Topragi [CAPA] ile tekrar sur!")));
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ekin bicildi (+2 Saman dustu)! Topragi [CAPA] ile tekrar sur!")), ENotifySeverity::Success);
 			}
 		}
 		else if (PC)
@@ -1040,7 +1040,7 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 Olgun Misir koparildi! (Misir Sepeti: %d)"), CornCount)));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 Olgun Misir koparildi! (Misir Sepeti: %d)"), CornCount)), ENotifySeverity::Success);
 	}
 
 	// 20% chance a Thief Mole bursts out at your feet!
@@ -1215,7 +1215,7 @@ void AContrabandWeedPickup::Interact_Implementation(AController* Interactor)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 			TEXT("Kacak bitki toplandi: %s ($%d) -> Gizli Zulaya eklendi!"),
-			*WeedItem.DisplayName.ToString(), WeedItem.BaseValue)));
+			*WeedItem.DisplayName.ToString(), WeedItem.BaseValue)), ENotifySeverity::Success);
 	}
 
 	// 32% chance a Thief Mole pops up right at your feet to steal your stash!

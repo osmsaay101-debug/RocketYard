@@ -22,7 +22,7 @@ public:
 	void StartMiniGame(APrisonMiniGameActor* InSource);
 
 	/** Server answer; bClose leaves it on screen for a moment and then closes */
-	void ShowFeedback(const FString& Message, bool bGood, bool bClose);
+	void ShowFeedback(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed = false);
 
 	void CloseMiniGame();
 

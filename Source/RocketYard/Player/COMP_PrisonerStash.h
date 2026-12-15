@@ -169,5 +169,5 @@ private:
 	/** No free slot left: the item lands at the owner's feet instead of disappearing */
 	void DropOverflow(const FInventoryItemData& Item, bool bContraband);
 
-	void TellOwner(const FString& Message) const;
+	void TellOwner(const FString& Message, ENotifySeverity Severity = ENotifySeverity::Info) const;
 };

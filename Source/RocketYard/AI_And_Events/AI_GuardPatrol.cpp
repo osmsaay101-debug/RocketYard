@@ -433,11 +433,11 @@ EDayPhase AAI_GuardPatrol::GetPhase() const
 	return IslandState ? IslandState->CurrentPhase : EDayPhase::Day;
 }
 
-void AAI_GuardPatrol::Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message)
+void AAI_GuardPatrol::Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message, ENotifySeverity Severity)
 {
 	if (APC_PrisonerController* PC = Prisoner ? Cast<APC_PrisonerController>(Prisoner->GetController()) : nullptr)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(Message));
+		PC->Client_ShowStatusMessage(FText::FromString(Message), Severity);
 	}
 }
 
@@ -570,7 +570,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 	}
 	if (bNight && AGM_PrisonIsland::IsInsideCellblock(Target->GetActorLocation()))
 	{
-		Tell(Target, TEXT("Yatagina yetistin! Gardiyan seni uyuyor sandi."));
+		Tell(Target, TEXT("Yatagina yetistin! Gardiyan seni uyuyor sandi."), ENotifySeverity::Success);
 		StopChase();
 		return;
 	}
@@ -603,7 +603,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 			NextTripCheckTimer = FMath::FRandRange(6.0f, 9.0f);
 			GetCharacterMovement()->StopMovementImmediately();
 			Multicast_PlayTripAndFall();
-			Tell(Target, TEXT("Gardiyan ayagina takilip dustu! Simdi kac!"));
+			Tell(Target, TEXT("Gardiyan ayagina takilip dustu! Simdi kac!"), ENotifySeverity::Success);
 			return;
 		}
 		NextTripCheckTimer = FMath::FRandRange(4.5f, 7.0f);
@@ -617,7 +617,7 @@ void AAI_GuardPatrol::BeginFrisk(ACH_Prisoner* Prisoner)
 	FriskTarget = Prisoner;
 	bSearching = false;
 	FriskTimer = 0.f;
-	Tell(Prisoner, TEXT("DUR! Ust aramasi, kimildama! (Rusvet icin gardiyana [E])"));
+	Tell(Prisoner, TEXT("DUR! Ust aramasi, kimildama! (Rusvet icin gardiyana [E])"), ENotifySeverity::Danger);
 }
 
 void AAI_GuardPatrol::EndFrisk(float Cooldown)
@@ -650,7 +650,7 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 	{
 		EndFrisk(FriskCooldownSeconds);
 		Target->GetStashComponent()->AddSuspicion(20.f);
-		Tell(Target, TEXT("GARDIYANDAN KACIYORSUN! (+%20 suphe)"));
+		Tell(Target, TEXT("GARDIYANDAN KACIYORSUN! (+%20 suphe)"), ENotifySeverity::Danger);
 		ProvokeByPrisoner(Target);
 		return;
 	}
@@ -665,7 +665,7 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 			if (!PerformInspectionOnPrisoner(Target))
 			{
 				Target->GetStashComponent()->ReduceSuspicion(25.f);
-				Tell(Target, TEXT("Temiz ciktin. (-%25 suphe) Yoluna devam et."));
+				Tell(Target, TEXT("Temiz ciktin. (-%25 suphe) Yoluna devam et."), ENotifySeverity::Success);
 			}
 		}
 		return;
@@ -783,12 +783,12 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 			if (ShoutCooldown <= 0.f)
 			{
 				ShoutCooldown = 10.f;
-				Tell(Prisoner, TEXT("Fener isigi ustunde! Saklan, yoksa yakalanirsin."));
+				Tell(Prisoner, TEXT("Fener isigi ustunde! Saklan, yoksa yakalanirsin."), ENotifySeverity::Warning);
 			}
 			Stash->AddSuspicion(NightSpotSuspicionPerSecond * DeltaSeconds);
 			if (Stash->SuspicionLevel >= FriskSuspicion)
 			{
-				Tell(Prisoner, TEXT("GARDIYAN SENI GORDU! Kogusa kac!"));
+				Tell(Prisoner, TEXT("GARDIYAN SENI GORDU! Kogusa kac!"), ENotifySeverity::Danger);
 				ProvokeByPrisoner(Prisoner);
 				return;
 			}
@@ -805,7 +805,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 		if (Phase == EDayPhase::EveningBridgeCheck && ShoutCooldown <= 0.f && !AGM_PrisonIsland::IsOnDormIsland(Prisoner->GetActorLocation()))
 		{
 			ShoutCooldown = 12.f;
-			Tell(Prisoner, TEXT("Gardiyan: Herkes kogusa! Kapi kapanmak uzere!"));
+			Tell(Prisoner, TEXT("Gardiyan: Herkes kogusa! Kapi kapanmak uzere!"), ENotifySeverity::Warning);
 			WaypointPauseTimer = FMath::Max(WaypointPauseTimer, 1.5f);
 			FaceTowards(Prisoner->GetActorLocation(), 1.f);
 		}
@@ -821,7 +821,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 	}
 	if (bIsAlerted || TripPhaseTimer > 0.f || StandUpPhaseTimer > 0.f)
 	{
-		Tell(Prisoner, TEXT("Su an seni dinleyecek halde degil!"));
+		Tell(Prisoner, TEXT("Su an seni dinleyecek halde degil!"), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -831,7 +831,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 	{
 		if (!Stash->SpendPersonalCoins(BribePrice))
 		{
-			Tell(Prisoner, TEXT("Gardiyan: Bos cep konusmaz. ($75 lazim)"));
+			Tell(Prisoner, TEXT("Gardiyan: Bos cep konusmaz. ($75 lazim)"), ENotifySeverity::Warning);
 			return;
 		}
 		Stash->ReduceSuspicion(30.f);
@@ -839,7 +839,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 		{
 			EndFrisk(FriskCooldownSeconds);
 		}
-		Tell(Prisoner, TEXT("Gardiyan parayi cebe atti: Ben bir sey gormedim. (-%30 suphe)"));
+		Tell(Prisoner, TEXT("Gardiyan parayi cebe atti: Ben bir sey gormedim. (-%30 suphe)"), ENotifySeverity::Success);
 		return;
 	}
 

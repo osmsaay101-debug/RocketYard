@@ -107,10 +107,10 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 
 	Tell(Cast<APC_PrisonerController>(Prisoner->GetController()), Confiscated > 0
 		? FString::Printf(TEXT("HUCREYE ATILDIN! %d kacak esyana el konuldu. Kilidi kurcala ya da %d sn bekle."), Confiscated, SecondsLeft)
-		: FString::Printf(TEXT("HUCREYE ATILDIN! Kilidi kurcala ya da %d sn bekle."), SecondsLeft));
+		: FString::Printf(TEXT("HUCREYE ATILDIN! Kilidi kurcala ya da %d sn bekle."), SecondsLeft), ENotifySeverity::Danger);
 }
 
-void ASolitaryCell::OpenDoor(const FString& MessageToInmates)
+void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity)
 {
 	bLocked = false;
 	SecondsLeft = 0;
@@ -119,7 +119,7 @@ void ASolitaryCell::OpenDoor(const FString& MessageToInmates)
 		if (IsValid(Inmate))
 		{
 			Inmate->GetStashComponent()->bIsInSolitaryCell = false;
-			Tell(Cast<APC_PrisonerController>(Inmate->GetController()), MessageToInmates);
+			Tell(Cast<APC_PrisonerController>(Inmate->GetController()), MessageToInmates, Severity);
 		}
 	}
 	Inmates.Reset();
@@ -142,7 +142,7 @@ void ASolitaryCell::Interact_Implementation(AController* Interactor)
 	{
 		if (Player)
 		{
-			Tell(Player, bLocked ? TEXT("Hucre kapisina yaklasmalisin veya sok halindesin.") : TEXT("Hucre kapisi zaten acik."));
+			Tell(Player, bLocked ? TEXT("Hucre kapisina yaklasmalisin veya sok halindesin.") : TEXT("Hucre kapisi zaten acik."), ENotifySeverity::Warning);
 		}
 		return;
 	}

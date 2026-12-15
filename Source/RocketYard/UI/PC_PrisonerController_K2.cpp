@@ -66,7 +66,7 @@ void APC_PrisonerController_K2::ToggleAdminPanel()
 	}
 	if (!IsHostAdmin())
 	{
-		ShowHUDToast(FText::FromString(TEXT("Admin panelini sadece oyunu kuran (host) acabilir.")));
+		ShowHUDToast(FText::FromString(TEXT("Admin panelini sadece oyunu kuran (host) acabilir.")), ENotifySeverity::Warning);
 		return;
 	}
 	// A visible cursor means another screen is open, and closing the panel would take the cursor away from it
@@ -185,7 +185,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 
 	if (!CaveNode->IsActiveMiner(this) || SessionId <= 0 || CaveNode->GetActiveSessionId() != SessionId)
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz veya kapanmis magara kazi oturumu.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz veya kapanmis magara kazi oturumu.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -193,7 +193,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))
 	{
 		CaveNode->CancelMiningSession(this);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Damardan cok uzaklastin, kazi iptal edildi.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Damardan cok uzaklastin, kazi iptal edildi.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -222,7 +222,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	if (bSuccess && Elapsed < static_cast<double>(CaveNode->MinMineDuration))
 	{
 		CaveNode->CancelMiningSession(this);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Cok hizli! Magara kazisi normal suresinde tamamlanmali.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Cok hizli! Magara kazisi normal suresinde tamamlanmali.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -243,7 +243,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	if (!bSuccess)
 	{
 		CaveNode->FinishMiningSession(this, false);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kazi basarisiz oldu! Magarada gurultu cikti.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kazi basarisiz oldu! Magarada gurultu cikti.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -255,7 +255,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 		{
 			if (ClampedMisses == 0)
 			{
-				Client_ShowStatusMessage(FText::FromString(TEXT("Kusursuz sokum! Saf Kacak Elmas cikti!")));
+				Client_ShowStatusMessage(FText::FromString(TEXT("Kusursuz sokum! Saf Kacak Elmas cikti!")), ENotifySeverity::Success);
 			}
 			OfferContrabandFind(CaveNode->ContrabandDrops[0], CaveNode);
 		}
@@ -265,7 +265,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 			{
 				Stash->AddLegalItem(CaveNode->NormalDrop);
 			}
-			Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi cikti.")));
+			Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi cikti.")), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -290,7 +290,7 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 		const FString BonusText = (ClampedMisses == 0)
 			? TEXT("Temiz vurus! (+Tas & +3 Cevher Arabaya)")
 			: TEXT("Kaya kirildi! (+Tas & +2 Cevher Arabaya)");
-		Client_ShowStatusMessage(FText::FromString(BonusText));
+		Client_ShowStatusMessage(FText::FromString(BonusText), ENotifySeverity::Success);
 	}
 }
 
@@ -337,22 +337,30 @@ void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGa
 	}
 }
 
-void APC_PrisonerController_K2::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose)
+void APC_PrisonerController_K2::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed)
 {
 	if (MiniGame && MiniGame->IsInViewport())
 	{
-		MiniGame->ShowFeedback(Message, bGood, bClose);
+		MiniGame->ShowFeedback(Message, bGood, bClose, bRoundPlayed);
 	}
 	else
 	{
-		ShowHUDToast(FText::FromString(Message));
+		ShowHUDToast(FText::FromString(Message), bGood ? ENotifySeverity::Success : ENotifySeverity::Warning);
 	}
 }
 
-void APC_PrisonerController_K2::Client_ShowStatusMessage_Implementation(const FText& Message)
+void APC_PrisonerController_K2::Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity)
 {
-	Super::Client_ShowStatusMessage_Implementation(Message);
-	ShowHUDToast(Message);
+	Super::Client_ShowStatusMessage_Implementation(Message, Severity);
+	ShowHUDToast(Message, Severity);
+}
+
+void APC_PrisonerController_K2::Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction)
+{
+	if (ActiveHUD)
+	{
+		ActiveHUD->ShowWorkProgress(Label, Fraction);
+	}
 }
 
 void APC_PrisonerController_K2::Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason)
@@ -506,11 +514,11 @@ void APC_PrisonerController_K2::OpenMatchEndScreen(bool bEscaped, const FText& R
 	}
 }
 
-void APC_PrisonerController_K2::ShowHUDToast(const FText& Message)
+void APC_PrisonerController_K2::ShowHUDToast(const FText& Message, ENotifySeverity Severity)
 {
 	if (ActiveHUD)
 	{
-		ActiveHUD->ShowStatusToast(Message, 3.0f);
+		ActiveHUD->ShowNotification(Message, Severity, 3.0f);
 	}
 }
 

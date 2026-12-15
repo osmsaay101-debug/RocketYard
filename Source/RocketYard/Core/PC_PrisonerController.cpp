@@ -73,13 +73,13 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 		}
 		Client_ShowStatusMessage(FText::FromString(bTimedOut
 			? TEXT("Secim suresi doldu: esya otomatik gardiyana teslim edildi (-Suphe, +Kota).")
-			: TEXT("Degerli esya gardiyana teslim edildi (-Suphe, +Kota).")));
+			: TEXT("Degerli esya gardiyana teslim edildi (-Suphe, +Kota).")), ENotifySeverity::Success);
 	}
 	else
 	{
 		Prisoner->GetStashComponent()->AddContrabandItem(Item);
 		Prisoner->GetStashComponent()->AddSuspicion(10.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Esya calindi ve gizli zulaya eklendi!")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Esya calindi ve gizli zulaya eklendi!")), ENotifySeverity::Success);
 	}
 }
 
@@ -108,7 +108,7 @@ void APC_PrisonerController::Client_OpenMiniGame_Implementation(APrisonMiniGameA
 	// The screen lives in the K2 controller
 }
 
-void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose)
+void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed)
 {
 	// The screen lives in the K2 controller
 }
@@ -129,9 +129,14 @@ void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGame
 	}
 }
 
-void APC_PrisonerController::Client_ShowStatusMessage_Implementation(const FText& Message)
+void APC_PrisonerController::Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity)
 {
 	BP_OnShowStatusMessage(Message);
+}
+
+void APC_PrisonerController::Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction)
+{
+	// The HUD lives in the K2 controller
 }
 
 void APC_PrisonerController::Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason)
@@ -153,14 +158,14 @@ void APC_PrisonerController::Server_SubmitContrabandChoice_Implementation(int32 
 	const RocketYardSessions::ERejectReason Reason = PendingContrabandFinds.Validate(OfferId, this, nullptr, Now, FoundPtr);
 	if (Reason != RocketYardSessions::ERejectReason::None)
 	{
-		Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)));
+		Client_ShowStatusMessage(FText::FromString(RocketYardSessions::RejectReasonToTurkish(Reason)), ENotifySeverity::Warning);
 		return;
 	}
 
 	RocketYardSessions::FPendingContrabandFind Consumed;
 	if (!PendingContrabandFinds.Consume(OfferId, Consumed))
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Bu teklif zaten kullanildi.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Bu teklif zaten kullanildi.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -177,7 +182,7 @@ void APC_PrisonerController::Server_CompleteWorkNode_Implementation(AWorkNodeBas
 
 	if (FVector::Dist(MyPawn->GetActorLocation(), WorkNode->GetActorLocation()) > 450.f)
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasindan cok uzaklastin.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Is noktasindan cok uzaklastin.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -209,7 +214,7 @@ void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBa
 	if (BoatActor->SellStashToBoat(this, bSendToSharedVault, RequestedMarkupPercent, FinalPrice))
 	{
 		const FString TargetDest = bSendToSharedVault ? TEXT("Ortak Kasaya") : TEXT("Kişisel Cebine");
-		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Satış tamamlandı: $%d %s eklendi!"), FinalPrice, *TargetDest)));
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Satış tamamlandı: $%d %s eklendi!"), FinalPrice, *TargetDest)), ENotifySeverity::Success);
 	}
 	else
 	{
@@ -217,7 +222,7 @@ void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBa
 			? TEXT("Kaptan pazarliktan bikti, bu gece senden mal almiyor!")
 			: (BoatActor->CalculateTotalStashOffer(Cast<ACH_Prisoner>(MyPawn)) > 0
 				? TEXT("Kaptan teklifi reddetti! Daha dusuk zam iste.")
-				: TEXT("Gizli zulanda satilacak kacak mal yok."))));
+				: TEXT("Gizli zulanda satilacak kacak mal yok."))), ENotifySeverity::Warning);
 	}
 }
 
@@ -231,11 +236,11 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 
 	if (MarketShip->PurchaseFromBlackMarket(this, ItemId, bUseSharedVault))
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa'dan ürün satın alındı!")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Satin alinamadi: para yetmiyor ya da bu esya zaten sende var.")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Satin alinamadi: para yetmiyor ya da bu esya zaten sende var.")), ENotifySeverity::Warning);
 	}
 }
 
@@ -251,11 +256,11 @@ void APC_PrisonerController::Server_CompleteRocketAssembly_Implementation(ARocke
 	{
 		Client_ShowStatusMessage(FText::FromString(RocketSite->GetNextPartId().IsNone()
 			? FString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz."))
-			: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))));
+			: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))), ENotifySeverity::Success);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Uzerinde '%s' yok. Iskeledeki Kara Borsa'dan al."), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))));
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Uzerinde '%s' yok. Iskeledeki Kara Borsa'dan al."), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))), ENotifySeverity::Warning);
 	}
 }
 
@@ -269,11 +274,11 @@ void APC_PrisonerController::Server_InstallRocketSeat_Implementation(ARocketSite
 
 	if (RocketSite->InstallExtraSeat(this))
 	{
-		Client_ShowStatusMessage(FText::Format(FText::FromString(TEXT("Roket koltuk kapasitesi artırıldı: {0} koltuk.")), FText::AsNumber(RocketSite->MaxSeatCapacity)));
+		Client_ShowStatusMessage(FText::Format(FText::FromString(TEXT("Roket koltuk kapasitesi artırıldı: {0} koltuk.")), FText::AsNumber(RocketSite->MaxSeatCapacity)), ENotifySeverity::Success);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Koltuk eklenemedi (maksimum 10 veya yetersiz bakiye).")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("Koltuk eklenemedi (maksimum 10 veya yetersiz bakiye).")), ENotifySeverity::Warning);
 	}
 }
 
@@ -299,6 +304,6 @@ void APC_PrisonerController::Server_SnitchOnPlayer_Implementation(APlayerState* 
 			GM->AddDailyQuotaProgress(5);
 		}
 		TargetPrisoner->GetStashComponent()->AddSuspicion(40.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("İhbar başarılı: Şüphen sıfırlandı, +5 Kota!")));
+		Client_ShowStatusMessage(FText::FromString(TEXT("İhbar başarılı: Şüphen sıfırlandı, +5 Kota!")), ENotifySeverity::Success);
 	}
 }
