@@ -211,18 +211,7 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 		Multicast_PlayGateFeedback(true);
 
 		bool bGuardAlerted = false;
-		AAI_GuardPatrol* NearestGuard = nullptr;
-		float BestGuardDistSq = FMath::Square(3200.f);
-		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
-		{
-			const float DSq = FVector::DistSquared(Prisoner->GetActorLocation(), It->GetActorLocation());
-			if (DSq < BestGuardDistSq)
-			{
-				BestGuardDistSq = DSq;
-				NearestGuard = *It;
-			}
-		}
-		if (NearestGuard)
+		if (AAI_GuardPatrol* NearestGuard = AAI_GuardPatrol::FindNearest(GetWorld(), Prisoner->GetActorLocation(), 2400.f))
 		{
 			NearestGuard->ProvokeByPrisoner(Prisoner);
 			bGuardAlerted = true;

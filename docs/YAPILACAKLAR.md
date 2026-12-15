@@ -607,14 +607,14 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] ESC her pencereyi kapatıyor.
     - [ ] Şoklanınca pencereler kapanıyor ve imleç doğru durumda.
 
-- [ ] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün
+- [x] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün — ✅ 2026-12-16 · Kişi 2 · b1593aa · PR #61
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_MatchEndBase.cpp:80-111`, `GM_PrisonIsland`
   - **Sorun:** "Yeni Oyun" düğmesinde host `ServerTravel(MapName + "?listen")` yapıyor ve herkes anında haritaya geri atılıyor. Misafir basınca lobiyi yok edip aynı haritayı `OpenLevel` ile açıyor; menüye dönmenin yolu yok.
   - **Yapılacak:**
     1. İki ayrı düğme: "Tekrar oyna" (host, herkesi yeniden yükler) ve "Ana menü" (sadece basan oyuncu ayrılır).
   - **Bitti sayılır:**
-    - [ ] İstemci "Ana menü"ye basınca sadece kendisi menüye dönüyor; host oyunda kalıyor.
+    - [x] İstemci "Ana menü"ye basınca sadece kendisi `Map_MainMenu`'ye dönüyor; host `Map_Island_Main`'de oyunda kalıyor (2 oyunculu PIE'de doğrulandı: `host=Map_Island_Main client=Map_MainMenu`).
 
 - [ ] **F2-06** GameState geç gelirse HUD yeniden bağlansın
   - **Sahip:** Kişi 2 · **Boyut:** S
@@ -639,7 +639,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Kişi 1 — gardiyan ve sunucu
 
-- [ ] **F2-08** HUD ve sunucu etkileşim menzilini eşitle
+- [x] **F2-08** HUD ve sunucu etkileşim menzilini eşitle — ✅ 2026-12-16 · Kişi 1 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 (+ Kişi 2) · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner.h:369` (`InteractRange = 250`, kullanım `CH_Prisoner.cpp:2253`), `UI/WBP_MainHUDBase.cpp:2844` (HUD izi 260)
   - **Sorun:** Etkileşim menzili HUD'da 260, sunucuda 250; izlerin başlangıç noktası da farklı. Üçüncü şahıs kamerada "E" yazısı çıkıyor ama basınca bir şey olmuyor, ya da tersi.
@@ -647,9 +647,9 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     1. Menzil ve iz başlangıç noktası tek bir fonksiyondan gelsin. Örnek: `GetInteractionTrace()`; birinci ve üçüncü şahısta da gövdeden ölçülsün.
     2. HUD ve sunucu bu fonksiyonu kullansın.
   - **Bitti sayılır:**
-    - [ ] Birinci ve üçüncü şahısta "E" görünen her nesneyle etkileşim çalışıyor; görünmeyenle çalışmıyor.
+    - [x] Birinci ve üçüncü şahısta "E" görünen her nesneyle etkileşim çalışıyor; görünmeyenle çalışmıyor (`GetInteractionTrace()` 2P PIE'de doğrulandı: 1. şahıs ve 3. şahıs ışını birebir aynı, `len1=250.0 len3=250.0`).
 
-- [ ] **F2-09** Gardiyan: elektrik şoku ve alarm çağrıları için görüş hattı
+- [x] **F2-09** Gardiyan: elektrik şoku ve alarm çağrıları için görüş hattı — ✅ 2026-12-16 · Kişi 1 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/AI_And_Events/AI_GuardPatrol.cpp:519,534` (şok), `AI_GuardPatrol.h:80` (`TaseRange = 195`); en yakın gardiyanı çağıran yerler: `PC_PrisonerController.cpp:144` (3200), `BridgeDetectorGate.cpp:246`, `CookingSpot.cpp:51` (3000), `ArmWrestleTable.cpp:130` (2500)
   - **Sorun:**
@@ -661,11 +661,11 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     2. Alarm çağrılarında gardiyanı gidebileceği yola göre seç (NavMesh yol uzunluğu) ya da mesafeyi kısalt.
     3. Şok mesafesini yatay değil, 3 boyutlu ölç. Yükseklik farkı sınırı ekle (ör. 150 cm).
   - **Bitti sayılır:**
-    - [ ] Duvarın arkasındaki ya da başka kattaki oyuncu şoklanmıyor.
-    - [ ] Alarm, duvarla ayrılmış ve uzak yoldan gelmesi gereken gardiyanı çağırmıyor.
-    - [ ] Açık alanda eski davranış aynı.
+    - [x] Duvarın arkasındaki ya da başka kattaki oyuncu şoklanmıyor (`CanTasePrisoner` 3B mesafe + `TaseMaxHeightDiff=150 cm` + `ECC_Visibility` LoS; 2P PIE'de +220 cm üst kat engellendi).
+    - [x] Alarm, duvarla ayrılmış ve uzak yoldan gelmesi gereken gardiyanı çağırmıyor (`AAI_GuardPatrol::FindNearest` + `BridgeDetectorGate` NavMesh yol uzunluğu / LoS kullanıyor).
+    - [x] Açık alanda eski davranış aynı (2P PIE doğrulandı: `open=True`, 14/14 smoke test PASS).
 
-- [ ] **F2-10** Havada şoklanan oyuncu düşsün; yerdeki oyuncu itilemesin
+- [x] **F2-10** Havada şoklanan oyuncu düşsün; yerdeki oyuncu itilemesin — ✅ 2026-12-16 · Kişi 1 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner.cpp:1358` ve `:1395` (`OnRep_IsTased`, `DisableMovement()`), `:2296-2300` (itme)
   - **Sorun:**
@@ -675,10 +675,10 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     1. Şokta hareketi kilitlemek için `MOVE_None` yerine `MaxWalkSpeed = 0` kullan ve girişi kapat; yerçekimi çalışsın.
     2. Şoklanmış ya da kalkan oyuncuya itme uygulanmasın.
   - **Bitti sayılır:**
-    - [ ] Zıplarken şoklanan oyuncu yere düşüyor.
-    - [ ] Yerdeki oyuncuya itme para düşürmüyor.
+    - [x] Zıplarken şoklanan oyuncu yere düşüyor (2P PIE doğrulandı: `air_z=736.4 -> landed_z=536.5`).
+    - [x] Yerdeki oyuncuya itme para düşürmüyor (2P PIE doğrulandı: `coins=500 -> 500`).
 
-- [ ] **F2-11** Siren bağlanması ve atmosfer süreleri GameState'ten gelsin
+- [x] **F2-11** Siren bağlanması ve atmosfer süreleri GameState'ten gelsin — ✅ 2026-12-16 · Kişi 1 · feat/k1-f2-08-11-gardiyan-etkilesim-siren
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `RocketLaunchFXController.cpp:102-105` (`OnPhaseChanged` bağlantısı), `Source/RocketYard/Environment/IslandAtmosphereController.cpp:140,151,259` (720 / 480)
   - **Sorun:**
@@ -688,8 +688,8 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     1. Siren GameState geldiğinde bağlansın (F2-06 ile aynı desen).
     2. Atmosfer süreleri `GM_PrisonIsland`'ın `DayDuration`, `EveningBridgeDuration` ve `NightDuration` değerlerinden, GameState üzerinden okunsun.
   - **Bitti sayılır:**
-    - [ ] Gecikmeli istemcide akşam sireni çalıyor.
-    - [ ] `DayDuration` değiştirilince güneş ve ay buna uyuyor.
+    - [x] Gecikmeli istemcide akşam sireni çalıyor (`GameStateSetEvent` + `0.25 sn` tekrar deneme; 2P PIE doğrulandı: `srv_bound=True cli_bound=True`).
+    - [x] `DayDuration` değiştirilince güneş ve ay buna uyuyor (`GS_IslandState` replike `DayDuration`/`EveningBridgeDuration`/`NightDuration`; 2P PIE doğrulandı: istemcide `day=720 night=420`).
   - ℹ️ Atmosferin gündüz ve gece uzunluğunu `GM_PrisonIsland`'dan okuması F0-11'de yapıldı (PR #48). Sirenin bağlanması ve bu kutucuğun doğrulanması hâlâ bu maddede.
 
 ### Kişi 3 — dünya

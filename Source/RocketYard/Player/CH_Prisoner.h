@@ -55,6 +55,10 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Interaction")
 	void Server_TryInteract();
 
+	/** Shared interaction trace (1st-person, 3rd-person HUD & server all use the exact same body/eye ray and InteractRange). */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Interaction")
+	void GetInteractionTrace(FVector& OutStart, FVector& OutEnd) const;
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Chaos")
 	void Server_MeleeShove();
 
@@ -164,6 +168,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Combat")
 	bool IsTased() const { return bIsTased; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Combat")
+	bool IsGettingUp() const { return bGettingUp; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
 	float GetHealthPercent() const { return MaxHealth > 0.f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.f, 1.f) : 1.f; }

@@ -13,9 +13,18 @@ class ROCKETYARD_API UWBP_MatchEndBase : public UUserWidget
 	GENERATED_BODY()
 
 public:
+	/** Level opened when a player chooses "Ana Menu" from the match-end screen. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Escape")
+	FString MainMenuMapPath = TEXT("/Game/Maps/TestMaps/Map_MainMenu");
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void InitMatchResult(bool bEscaped, const FText& Reason);
 
+	/** Host-only: restarts the current island map for all connected players. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
+	void PlayAgain();
+
+	/** Returns ONLY the clicking player to the main menu (leaves session cleanly). */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void ReturnToMenu();
 
@@ -31,11 +40,18 @@ protected:
 	TObjectPtr<UTextBlock> Txt_ResultReason;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_PlayAgain;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_ReturnToMenu;
+
+	UFUNCTION()
+	void HandlePlayAgainClicked();
 
 	UFUNCTION()
 	void HandleReturnClicked();
 
 private:
 	void BuildDefaultLayout();
+	bool IsHostOrSolo() const;
 };

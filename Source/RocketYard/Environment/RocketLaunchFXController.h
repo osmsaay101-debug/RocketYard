@@ -31,6 +31,9 @@ public:
 	UFUNCTION(BlueprintCallable, CallInEditor, Category = "RocketYard|LaunchFX")
 	void ResetRocket();
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|LaunchFX")
+	bool IsBoundToGameState() const { return bBoundToGameState; }
+
 	/** Tick this in Details panel & hit Play (Alt+P) to watch the full Rocket Launch VFX immediately! */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|LaunchFX|Test")
 	bool bTestLaunchOnBeginPlay = false;
@@ -80,6 +83,9 @@ private:
 	UFUNCTION()
 	void HandlePhaseChanged(EDayPhase NewPhase);
 
+	void HandleGameStateSet(AGameStateBase* GameState);
+	void TryBindGameState();
+
 	void InitSmokePlumes();
 	void UpdateSmokePlumes(float Elapsed);
 
@@ -90,6 +96,8 @@ private:
 	FRotator InitialRocketRot = FRotator::ZeroRotator;
 	bool bHasInitialLoc = false;
 	bool bIsLaunching = false;
+	bool bBoundToGameState = false;
 	float LaunchElapsed = 0.0f;
 	float PendingTestDelay = -1.0f;
+	FTimerHandle GameStateBindTimer;
 };

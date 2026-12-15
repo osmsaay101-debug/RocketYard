@@ -56,9 +56,17 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (UWorld* World = GetWorld())
 				{
 					FVector CamLoc = FVector::ZeroVector;
-					FRotator CamRot = FRotator::ZeroRotator;
-					PC->GetPlayerViewPoint(CamLoc, CamRot);
-					const FVector TraceEnd = CamLoc + (CamRot.Vector() * 260.f);
+					FVector TraceEnd = FVector::ZeroVector;
+					if (const ACH_Prisoner* PrisonerPawn = Cast<ACH_Prisoner>(PC->GetPawn()))
+					{
+						PrisonerPawn->GetInteractionTrace(CamLoc, TraceEnd);
+					}
+					else
+					{
+						FRotator CamRot = FRotator::ZeroRotator;
+						PC->GetPlayerViewPoint(CamLoc, CamRot);
+						TraceEnd = CamLoc + (CamRot.Vector() * 250.f);
+					}
 
 					FHitResult Hit;
 					FCollisionQueryParams Params(SCENE_QUERY_STAT(HUDInteractTrace), false);

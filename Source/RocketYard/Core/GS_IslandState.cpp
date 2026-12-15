@@ -13,6 +13,9 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, CurrentDay);
 	DOREPLIFETIME(AGS_IslandState, CurrentPhase);
 	DOREPLIFETIME(AGS_IslandState, PhaseTimeRemaining);
+	DOREPLIFETIME(AGS_IslandState, DayDuration);
+	DOREPLIFETIME(AGS_IslandState, EveningBridgeDuration);
+	DOREPLIFETIME(AGS_IslandState, NightDuration);
 	DOREPLIFETIME(AGS_IslandState, DailyQuotaCurrent);
 	DOREPLIFETIME(AGS_IslandState, DailyQuotaTarget);
 	DOREPLIFETIME(AGS_IslandState, DailyQuotas);

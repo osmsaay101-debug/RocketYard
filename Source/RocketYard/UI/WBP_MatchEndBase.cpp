@@ -12,8 +12,9 @@
 
 TSharedRef<SWidget> UWBP_MatchEndBase::RebuildWidget()
 {
-	if (WidgetTree && !WidgetTree->RootWidget)
+	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_PlayAgain"))))
 	{
+		WidgetTree->RootWidget = nullptr;
 		BuildDefaultLayout();
 	}
 	return Super::RebuildWidget();
@@ -21,7 +22,7 @@ TSharedRef<SWidget> UWBP_MatchEndBase::RebuildWidget()
 
 void UWBP_MatchEndBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 280.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 320.f));
 	if (!Box)
 	{
 		return;
@@ -35,14 +36,33 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 	Txt_ResultReason->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ResultReason, 10.f);
 
-	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Yeni Oyun"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_ReturnToMenu, 10.f);
+	Btn_PlayAgain = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PlayAgain"), TEXT("Tekrar Oyna"), FLinearColor(0.16f, 0.56f, 0.34f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_PlayAgain, 8.f);
+
+	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Ana Menu"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_ReturnToMenu, 8.f);
+}
+
+bool UWBP_MatchEndBase::IsHostOrSolo() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return false;
+	}
+	const ENetMode NetMode = World->GetNetMode();
+	return NetMode == NM_ListenServer || NetMode == NM_Standalone;
 }
 
 void UWBP_MatchEndBase::NativeConstruct()
 {
 	Super::NativeConstruct();
 
+	if (Btn_PlayAgain)
+	{
+		Btn_PlayAgain->OnClicked.AddDynamic(this, &UWBP_MatchEndBase::HandlePlayAgainClicked);
+		Btn_PlayAgain->SetVisibility(IsHostOrSolo() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
 	if (Btn_ReturnToMenu)
 	{
 		Btn_ReturnToMenu->OnClicked.AddDynamic(this, &UWBP_MatchEndBase::HandleReturnClicked);
@@ -51,6 +71,10 @@ void UWBP_MatchEndBase::NativeConstruct()
 
 void UWBP_MatchEndBase::NativeDestruct()
 {
+	if (Btn_PlayAgain)
+	{
+		Btn_PlayAgain->OnClicked.RemoveDynamic(this, &UWBP_MatchEndBase::HandlePlayAgainClicked);
+	}
 	if (Btn_ReturnToMenu)
 	{
 		Btn_ReturnToMenu->OnClicked.RemoveDynamic(this, &UWBP_MatchEndBase::HandleReturnClicked);
@@ -75,14 +99,45 @@ void UWBP_MatchEndBase::InitMatchResult(bool bEscaped, const FText& Reason)
 	{
 		Txt_ResultReason->SetText(Reason);
 	}
+
+	if (Btn_PlayAgain)
+	{
+		Btn_PlayAgain->SetVisibility(IsHostOrSolo() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+	}
+}
+
+void UWBP_MatchEndBase::PlayAgain()
+{
+	UWorld* World = GetWorld();
+	if (!World || !IsHostOrSolo())
+	{
+		return;
+	}
+
+	if (APlayerController* PC = GetOwningPlayer())
+	{
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+	RemoveFromParent();
+
+	const FString MapName = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
+	if (World->GetNetMode() == NM_ListenServer)
+	{
+		World->ServerTravel(MapName + TEXT("?listen"));
+	}
+	else
+	{
+		UGameplayStatics::OpenLevel(World, FName(*MapName));
+	}
 }
 
 void UWBP_MatchEndBase::ReturnToMenu()
 {
 	UWorld* World = GetWorld();
-	const bool bIsHost = World && World->GetNetMode() == NM_ListenServer;
+	APlayerController* PC = GetOwningPlayer();
 
-	if (APlayerController* PC = GetOwningPlayer())
+	if (PC)
 	{
 		PC->SetInputMode(FInputModeGameOnly());
 		PC->SetShowMouseCursor(false);
@@ -94,13 +149,6 @@ void UWBP_MatchEndBase::ReturnToMenu()
 		return;
 	}
 
-	// The match is over. The host restarts the island and takes everyone along; a guest leaves to an island of their own.
-	const FString MapName = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
-	if (bIsHost)
-	{
-		World->ServerTravel(MapName + TEXT("?listen"));
-		return;
-	}
 	if (UGameInstance* GI = World->GetGameInstance())
 	{
 		if (USteamLobbySubsystem* LobbySub = GI->GetSubsystem<USteamLobbySubsystem>())
@@ -108,7 +156,24 @@ void UWBP_MatchEndBase::ReturnToMenu()
 			LobbySub->DestroyCurrentLobby();
 		}
 	}
-	UGameplayStatics::OpenLevel(World, FName(*MapName));
+
+	const FString TargetMap = MainMenuMapPath.IsEmpty()
+		? FString(TEXT("/Game/Maps/TestMaps/Map_MainMenu"))
+		: MainMenuMapPath;
+
+	// Joined client disconnects ONLY itself and loads the main menu locally; host stays in game.
+	if (World->GetNetMode() == NM_Client && PC)
+	{
+		PC->ClientTravel(TargetMap, TRAVEL_Absolute);
+		return;
+	}
+
+	UGameplayStatics::OpenLevel(World, FName(*TargetMap));
+}
+
+void UWBP_MatchEndBase::HandlePlayAgainClicked()
+{
+	PlayAgain();
 }
 
 void UWBP_MatchEndBase::HandleReturnClicked()
