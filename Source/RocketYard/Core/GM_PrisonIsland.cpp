@@ -547,6 +547,9 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
 	{
 		IslandState->CurrentPhase = NewPhase;
+		IslandState->DayDuration = DayDuration;
+		IslandState->EveningBridgeDuration = EveningBridgeDuration;
+		IslandState->NightDuration = NightDuration;
 		IslandState->PhaseTimeRemaining = GetDurationForPhase(NewPhase);
 		IslandState->bPirateBoatPresent = (NewPhase == EDayPhase::Night);
 		IslandState->bBlackMarketShipDocked = (NewPhase == EDayPhase::Day || NewPhase == EDayPhase::Night);
