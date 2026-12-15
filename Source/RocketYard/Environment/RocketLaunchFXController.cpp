@@ -98,15 +98,45 @@ void ARocketLaunchFXController::BeginPlay()
 
 	InitSmokePlumes();
 
-	// Hook into K1's GS_IslandState to blast the Prison Evening Siren on EveningBridgeCheck!
-	if (AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+	// F2-11: Bind to GS_IslandState immediately if ready, or retry via GameStateSetEvent + 0.25s timer on lagging clients.
+	TryBindGameState();
+	if (!bBoundToGameState)
 	{
-		GS->OnPhaseChanged.AddDynamic(this, &ARocketLaunchFXController::HandlePhaseChanged);
+		if (UWorld* World = GetWorld())
+		{
+			World->GameStateSetEvent.AddUObject(this, &ARocketLaunchFXController::HandleGameStateSet);
+			World->GetTimerManager().SetTimer(GameStateBindTimer, this, &ARocketLaunchFXController::TryBindGameState, 0.25f, true);
+		}
 	}
 
 	if (bTestLaunchOnBeginPlay)
 	{
 		PendingTestDelay = FMath::Max(0.1f, TestLaunchDelaySeconds);
+	}
+}
+
+void ARocketLaunchFXController::HandleGameStateSet(AGameStateBase* /*GameState*/)
+{
+	TryBindGameState();
+}
+
+void ARocketLaunchFXController::TryBindGameState()
+{
+	if (bBoundToGameState)
+	{
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (AGS_IslandState* GS = World ? World->GetGameState<AGS_IslandState>() : nullptr)
+	{
+		GS->OnPhaseChanged.AddUniqueDynamic(this, &ARocketLaunchFXController::HandlePhaseChanged);
+		bBoundToGameState = true;
+		World->GetTimerManager().ClearTimer(GameStateBindTimer);
+		if (GS->CurrentPhase == EDayPhase::EveningBridgeCheck)
+		{
+			HandlePhaseChanged(GS->CurrentPhase);
+		}
 	}
 }
 

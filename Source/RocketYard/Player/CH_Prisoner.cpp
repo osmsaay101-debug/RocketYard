@@ -1359,8 +1359,12 @@ void ACH_Prisoner::StartKnockdown(float DurationSeconds)
 	}
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
-		MoveComp->StopMovementImmediately();
-		MoveComp->DisableMovement();
+		// F2-10: Keep gravity active so mid-air tased players fall to the ground instead of freezing in MOVE_None.
+		MoveComp->Velocity.X = 0.f;
+		MoveComp->Velocity.Y = 0.f;
+		MoveComp->Velocity.Z = FMath::Min(0.f, MoveComp->Velocity.Z);
+		MoveComp->MaxWalkSpeed = 0.f;
+		MoveComp->MaxFlySpeed = 0.f;
 	}
 }
 
@@ -1369,6 +1373,7 @@ void ACH_Prisoner::FinishKnockdown()
 	bIsTased = false;
 	bGettingUp = false;
 	RestoreMovementMode();
+	SetMoveSpeed(false);
 
 	const bool bFainted = bFaintPending;
 	const bool bArrested = bArrestPending;
@@ -1396,18 +1401,26 @@ void ACH_Prisoner::OnRep_IsTased()
 	{
 		if (bIsTased)
 		{
-			MoveComp->StopMovementImmediately();
-			MoveComp->DisableMovement();
+			MoveComp->Velocity.X = 0.f;
+			MoveComp->Velocity.Y = 0.f;
+			MoveComp->Velocity.Z = FMath::Min(0.f, MoveComp->Velocity.Z);
+			MoveComp->MaxWalkSpeed = 0.f;
+			MoveComp->MaxFlySpeed = 0.f;
 		}
 		else
 		{
 			RestoreMovementMode();
+			SetMoveSpeed(false);
 		}
 	}
 }
 
 void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
 {
+	if (bIsTased)
+	{
+		return;
+	}
 	const FVector2D MovementVector = Value.Get<FVector2D>();
 	if (Controller)
 	{
@@ -2292,6 +2305,13 @@ void ACH_Prisoner::UpdateToolSwing(float DeltaSeconds)
 	EquippedToolMesh->SetRelativeRotation(SwingRot);
 }
 
+void ACH_Prisoner::GetInteractionTrace(FVector& OutStart, FVector& OutEnd) const
+{
+	OutStart = FirstPersonCamera ? FirstPersonCamera->GetComponentLocation() : GetPawnViewLocation();
+	const FVector AimDir = Controller ? GetControlRotation().Vector() : GetBaseAimRotation().Vector();
+	OutEnd = OutStart + (AimDir * InteractRange);
+}
+
 void ACH_Prisoner::Server_TryInteract_Implementation()
 {
 	if (!FirstPersonCamera || bIsTased)
@@ -2299,8 +2319,9 @@ void ACH_Prisoner::Server_TryInteract_Implementation()
 		return;
 	}
 
-	const FVector Start = FirstPersonCamera->GetComponentLocation();
-	const FVector End = Start + (GetControlRotation().Vector() * InteractRange);
+	FVector Start = FVector::ZeroVector;
+	FVector End = FVector::ZeroVector;
+	GetInteractionTrace(Start, End);
 
 	FHitResult HitResult;
 	FCollisionQueryParams Params;
@@ -2341,10 +2362,12 @@ void ACH_Prisoner::Server_MeleeShove_Implementation()
 		}
 		else if (ACH_Prisoner* TargetPrisoner = Cast<ACH_Prisoner>(HitResult.GetActor()))
 		{
-			if (!TargetPrisoner->IsTased())
+			// F2-10: Never shove or steal cash from a tased / getting-up prisoner on the ground.
+			if (TargetPrisoner->IsTased() || TargetPrisoner->IsGettingUp())
 			{
-				TargetPrisoner->LaunchCharacter(GetActorForwardVector() * 520.f + FVector(0.f, 0.f, 190.f), true, true);
+				return;
 			}
+			TargetPrisoner->LaunchCharacter(GetActorForwardVector() * 520.f + FVector(0.f, 0.f, 190.f), true, true);
 			if (UCOMP_PrisonerStash* TargetStash = TargetPrisoner->GetStashComponent())
 			{
 				const FVector DropLoc = TargetPrisoner->GetActorLocation() + TargetPrisoner->GetActorForwardVector() * 60.f;

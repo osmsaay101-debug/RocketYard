@@ -17,17 +17,38 @@
 
 namespace
 {
-	// Phase lengths come from the game mode (DayDuration / NightDuration), so the sun and moon stay in step when the
-	// schedule changes. Clients have no game mode, so read its class defaults through the replicated GameModeClass.
+	// F2-11: Read live replicated phase lengths from GS_IslandState so runtime/GM duration changes stay in sync on both server & clients.
 	float GetScheduledPhaseLength(const UWorld* World, EDayPhase Phase)
 	{
+		if (const AGS_IslandState* IslandGS = World ? World->GetGameState<AGS_IslandState>() : nullptr)
+		{
+			switch (Phase)
+			{
+			case EDayPhase::EveningBridgeCheck:
+				return FMath::Max(1.f, IslandGS->EveningBridgeDuration);
+			case EDayPhase::Night:
+				return FMath::Max(1.f, IslandGS->NightDuration);
+			case EDayPhase::Day:
+			default:
+				return FMath::Max(1.f, IslandGS->DayDuration);
+			}
+		}
 		const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
 		const AGM_PrisonIsland* GM = (GS && GS->GameModeClass) ? Cast<AGM_PrisonIsland>(GS->GameModeClass->GetDefaultObject()) : nullptr;
 		if (!GM)
 		{
 			GM = GetDefault<AGM_PrisonIsland>();
 		}
-		return FMath::Max(1.f, Phase == EDayPhase::Night ? GM->NightDuration : GM->DayDuration);
+		switch (Phase)
+		{
+		case EDayPhase::EveningBridgeCheck:
+			return FMath::Max(1.f, GM->EveningBridgeDuration);
+		case EDayPhase::Night:
+			return FMath::Max(1.f, GM->NightDuration);
+		case EDayPhase::Day:
+		default:
+			return FMath::Max(1.f, GM->DayDuration);
+		}
 	}
 }
 
