@@ -97,7 +97,13 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|Events")
 	void BP_OnEveningInspectionTriggered();
 
+	/** The 4-digit inmate number printed on a player's chest card: picked once per player, unique in the session */
+	int32 GetPrisonerNumber(const APlayerState* PlayerState);
+
 private:
+	/** Inmate number per PlayerState player id, kept across respawns */
+	TMap<int32, int32> PrisonerNumbers;
+
 	UPROPERTY(Transient)
 	TObjectPtr<ASolitaryCell> SolitaryCell;
 

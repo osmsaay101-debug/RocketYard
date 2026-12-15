@@ -14,7 +14,7 @@
 
 namespace
 {
-	constexpr float SeaLevel = 65.f;            // SM_Ocean_WithMineCutout, which has no collision
+	constexpr float AmbienceSeaLevel = 65.f;            // SM_Ocean_WithMineCutout, which has no collision
 	constexpr float SampleInterval = 0.2f;
 	constexpr int32 RingDirections = 12;
 	const float RingRadii[3] = { 700.f, 1800.f, 4000.f };
@@ -147,7 +147,7 @@ void AIslandAmbienceDirector::SampleSurroundings(const FVector& Listener)
 			const FVector Point = Listener + FVector(FMath::Cos(Angle), FMath::Sin(Angle), 0.f) * RingRadii[Ring];
 			FHitResult Hit;
 			const bool bLand = World->LineTraceSingleByObjectType(Hit, FVector(Point.X, Point.Y, Listener.Z + 600.f),
-				FVector(Point.X, Point.Y, SeaLevel - 400.f), Objects, Query) && Hit.ImpactPoint.Z > SeaLevel + 35.f;
+				FVector(Point.X, Point.Y, AmbienceSeaLevel - 400.f), Objects, Query) && Hit.ImpactPoint.Z > AmbienceSeaLevel + 35.f;
 			Water += bLand ? 0 : 1;
 		}
 		*Results[Ring] = static_cast<float>(Water) / RingDirections;
@@ -171,7 +171,7 @@ void AIslandAmbienceDirector::UpdateTargets(const FVector& Listener)
 	}
 
 	const bool bIndoors = AGM_PrisonIsland::IsInsideCellblock(Listener) && Listener.Z < 900.f;
-	const bool bUnderwater = Listener.Z < SeaLevel - 10.f;
+	const bool bUnderwater = Listener.Z < AmbienceSeaLevel - 10.f;
 
 	const AGS_IslandState* Island = World->GetGameState<AGS_IslandState>();
 	const EDayPhase Phase = Island ? Island->CurrentPhase : EDayPhase::Day;
@@ -180,7 +180,7 @@ void AIslandAmbienceDirector::UpdateTargets(const FVector& Listener)
 
 	const float Outdoors = (1.f - (CaveAmount >= 1.f ? 1.f : 0.f)) * (bIndoors ? 0.35f : 1.f);
 	const float Openness = FMath::Clamp(0.25f * WaterNear + 0.35f * WaterMid + 0.4f * WaterFar, 0.f, 1.f);
-	const float HeightAboveSea = FMath::Max(0.f, Listener.Z - SeaLevel);
+	const float HeightAboveSea = FMath::Max(0.f, Listener.Z - AmbienceSeaLevel);
 
 	Beds[Sea].Target = Outdoors * FMath::Clamp(0.15f + 1.1f * Openness, 0.f, 1.f);
 	Beds[Wind].Target = Outdoors * FMath::Clamp(0.45f + HeightAboveSea / 2500.f, 0.f, 1.f) * (0.85f + 0.3f * NightAlpha);

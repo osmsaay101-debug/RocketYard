@@ -30,9 +30,14 @@ MESH_FBX = os.path.join(ROOT, "Content", "Art", "Characters", "Rigged", "SK_Pris
 SRC_FBX = os.path.join(ROOT, "Tools", "Blender", "SourceMeshes", "SK_Prisoner_V3_Clean_Raw.fbx")
 REF_DIR = os.path.join(ROOT, "Tools", "Blender", "Reference")
 SIZE = 2048
-SOFTEN = float(os.environ.get("PRISONER_SOFTEN", "0.8"))  # 0 = as projected, 1 = fully softened
+SOFTEN = float(os.environ.get("PRISONER_SOFTEN", "0"))  # 0 = as projected, 1 = fully softened
 CX, CY = 0.0325, 0.0044  # the skeleton's centre line (x) and the head's axis (y)
 EYES = ((0.1425, 1.457), (-0.0775, 1.457))  # eye socket centres (x, z)
+COLLAR_EDGES = (  # (start, end, also on the other side, only on this bone) of collar edges with stray colour
+    ((0.182, -0.050, 1.045), (0.199, 0.030, 1.108), True, None),  # the flaps' outer edges
+    ((0.085, -0.054, 1.066), (0.117, 0.023, 1.155), False, "LeftShoulder"),  # the +x flap's inner edge, by the neck
+)
+COLLAR_RADIUS = 0.02
 # picture -> (world direction of the picture's right edge, direction toward its camera)
 VIEWS = {
     "front": (np.array([1.0, 0, 0]), np.array([0, -1.0, 0])),
@@ -41,6 +46,20 @@ VIEWS = {
     "right": (np.array([0, -1.0, 0]), np.array([-1.0, 0, 0])),
 }
 DARK, WHITE, ORANGE, BROWN, SKIN = range(5)
+# Paint colours (sRGB), starting points: each is nudged toward the pictures' own colour before use.
+PALETTE = {
+    "suit": (212, 104, 50), "skin": (228, 186, 156), "nose": (214, 140, 126), "hair": (104, 78, 62),
+    "brow": (84, 58, 44), "black": (58, 58, 62), "white": (218, 214, 202), "belt": (78, 58, 46),
+    "brass": (166, 132, 72), "eyewhite": (238, 236, 232), "iris": (108, 70, 46), "pupil": (30, 22, 20),
+}
+FLAT_SIGMA = float(os.environ.get("PRISONER_FLAT_SIGMA", "0.03"))  # how softly neighbouring paints blend
+EVEN = float(os.environ.get("PRISONER_EVEN", "1.0"))  # 0 = light and shade as in the pictures, 1 = fully evened
+EVEN_RADIUS = 14  # texels; light and shade broader than this is evened out
+STROKE = float(os.environ.get("PRISONER_STROKE", "0.1"))  # how much of the pictures' brush strokes is kept
+GRAIN = float(os.environ.get("PRISONER_GRAIN", "0.25"))  # extra finest grain (stitching, wear) put back
+STROKE_RADIUS = 7  # texels; brush strokes are about this wide
+STROKE_EDGE = float(os.environ.get("PRISONER_STROKE_EDGE", "22"))  # brightness steps weaker than this are strokes
+AO_FLOOR = 0.86  # brightness of the deepest crease (the pictures hold most of the creases already)
 
 # ----------------------------------------------------------------------------------------------- images
 
@@ -403,7 +422,8 @@ def project(tx):
         depth = -(P @ toward)  # smaller is nearer the camera
         zbuf = np.full((H, W), np.inf, np.float32)
         np.minimum.at(zbuf, (iy, ix), depth)
-        visible = depth <= min_filter(zbuf, 1)[iy, ix] + 0.008
+        near = min_filter(zbuf, 2)[iy, ix]
+        visible = np.clip((near + 0.014 - depth) / 0.008, 0, 1)  # soft, so grazing surfaces do not flicker
         facing = np.clip(N @ toward, 0, 1)
         edge = np.clip(edge_distance(mask)[iy, ix] / 8.0, 0, 1)
         seen = visible * edge * mask[iy, ix]
@@ -414,6 +434,9 @@ def project(tx):
         weights[name] = (facing ** 14 * seen).astype(np.float32)  # detail: the picture that sees it most squarely
         wide[name] = (facing ** 1.5 * seen).astype(np.float32)  # broad colour: every picture that sees it
         print(f"[VIEW] {name}: overlap {iou:.3f}, {sc:.0f} px/m, sees {(weights[name] > 0.05).mean() * 100:.0f}% of the texels")
+    for k in VIEWS:  # smooth the weights a little over the surface: neighbouring texels pick the same pictures
+        weights[k] = uv_blur(tx, weights[k], 3)
+        wide[k] = uv_blur(tx, wide[k], 3)
     # One exposure per picture, from the figure's mean colour in each (the side pictures hold more shade under the
     # arms, so only half the difference is taken).
     for name in VIEWS:
@@ -441,6 +464,15 @@ def project(tx):
     return np.clip(colour, 0, 255), low_w
 
 
+def uv_blur(tx, values, r):
+    """Blurs a per-texel value within the UV layout (texels outside the layout do not count)."""
+    img = np.zeros((SIZE, SIZE), np.float32)
+    has = np.zeros((SIZE, SIZE), np.float32)
+    img[tx.rows, tx.cols] = values
+    has[tx.rows, tx.cols] = 1
+    return (blur(img, r) / np.maximum(blur(has, r), 1e-6))[tx.rows, tx.cols]
+
+
 def spread(tx, num, den, steps=60):
     """Weighted average per vertex, then smoothed over the mesh into a gentle field; back on the texels."""
     m = tx.m
@@ -455,6 +487,28 @@ def spread(tx, num, den, steps=60):
     field = vn / np.maximum(vd, 1e-6)[:, None]
     field[vd < 1e-4] = 0
     return tx.lerp(field).astype(np.float32)
+
+
+def collar_strays(tx, colour):
+    """The collar's edges sit where the pictures, slightly off the mesh, still show the striped shirt and the
+    neck's shade: a pale, ragged strip at the outer edge and a dark one at the inner edge. Texels there that are
+    not suit orange (on the collar's own bone where given, so not the neck or the shirt) are marked, to be filled
+    from the orange around them."""
+    lab = material_of(colour)
+    stray = np.zeros(len(colour), bool)
+    for a, b, mirrored, bone in COLLAR_EDGES:
+        for side in ((1, -1) if mirrored else (1,)):
+            p, q = np.array(a, float), np.array(b, float)
+            if side < 0:
+                p[0], q[0] = 2 * CX - p[0], 2 * CX - q[0]
+            d = q - p
+            t = np.clip(((tx.pos - p) @ d) / (d @ d), 0, 1)
+            near = np.linalg.norm(tx.pos - (p + t[:, None] * d), axis=1) < COLLAR_RADIUS
+            if bone:
+                near &= tx.bone == bone
+            stray |= near & (lab != ORANGE)
+    print(f"[COLLAR] {stray.sum()} stray texels on the collar edges refilled")
+    return stray
 
 
 def fill_unseen(m, tx, colour, total):
@@ -497,10 +551,123 @@ def soften(img, amount, radius=2, sigma_space=1.6, sigma_colour=14.0):
     return img * (1 - amount) + smooth * amount
 
 
+def oklab(rgb):
+    """sRGB 0..255 -> OKLab."""
+    c = np.clip(rgb / 255.0, 0, 1)
+    c = np.where(c <= 0.04045, c / 12.92, ((c + 0.055) / 1.055) ** 2.4)
+    lms = c @ np.array([[0.4122214708, 0.2119034982, 0.0883024619],
+                        [0.5363325363, 0.6806995451, 0.2817188376],
+                        [0.0514459929, 0.1073969566, 0.6299787005]], np.float32)
+    lms = np.cbrt(lms)
+    return lms @ np.array([[0.2104542553, 1.9779984951, 0.0259040371],
+                           [0.7936177850, -2.4285922050, 0.7827717662],
+                           [-0.0040720468, 0.4505937099, -0.8086757660]], np.float32)
+
+
+def blur(img, r):
+    """Roughly Gaussian blur (three box passes) of an H x W (x C) image."""
+    out = img.astype(np.float32)
+    for _ in range(3):
+        for axis in (0, 1):
+            pad = [(0, 0)] * out.ndim
+            pad[axis] = (r + 1, r)
+            c = np.cumsum(np.pad(out, pad, mode="edge"), axis=axis, dtype=np.float32)
+            hi = np.take(c, np.arange(2 * r + 1, c.shape[axis]), axis=axis)
+            lo = np.take(c, np.arange(0, c.shape[axis] - 2 * r - 1), axis=axis)
+            out = (hi - lo) / (2 * r + 1)
+    return out
+
+
+def flatten(img):
+    """Takes only the layout from the projected pictures: every pixel becomes a soft blend of a few clean paint
+    colours (fitted to the pictures), the light and shade baked into the pictures is dropped, and only the fine
+    detail (seams, stitching, creases, wear) is kept, faintly."""
+    H, W = img.shape[:2]
+    names = list(PALETTE)
+    rgb = np.array([PALETTE[n] for n in names], np.float32)
+    scale = np.array([0.8, 2.0, 2.0], np.float32)  # colour matters more than brightness
+    lab = oklab(img.reshape(-1, 3)) * scale
+    sample, sample_rgb = lab[::29], img.reshape(-1, 3)[::29]
+    cents = oklab(rgb) * scale
+    for _ in range(3):  # nudge the palette a little toward the pictures' own (lit, so upper-half) colours
+        nearest = ((sample[:, None] - cents[None]) ** 2).sum(2).argmin(1)
+        for k in range(len(names)):
+            members = nearest == k
+            if members.sum() > 300:
+                cents[k] = 0.7 * cents[k] + 0.3 * np.median(sample[members], 0)
+                rgb[k] = 0.7 * rgb[k] + 0.3 * np.percentile(sample_rgb[members], 65, axis=0)
+    for n, c in zip(names, rgb):
+        print(f"[FLAT] {n:10s} {np.round(c).astype(int)}")
+    d = np.zeros((H * W, len(names)), np.float32)
+    for k in range(len(names)):
+        d[:, k] = ((lab - cents[k]) ** 2).sum(1)
+    w = np.exp(-(d - d.min(1, keepdims=True)) / (2 * FLAT_SIGMA ** 2))
+    w = blur(w.reshape(H, W, -1), 1)  # no single-pixel specks
+    w /= w.sum(2, keepdims=True)
+    flat = (w @ rgb).reshape(H, W, 3)
+    # Pixel by pixel the paint guess is fooled by highlights and shade, but over a few centimetres it is right.
+    # So only the broad light and shade is evened out toward the paint colours; edges and detail stay as projected.
+    luma = np.array([0.299, 0.587, 0.114], np.float32)
+    ratio = (blur(flat, EVEN_RADIUS) + 4) / (blur(img, EVEN_RADIUS) + 4)
+    ratio = np.clip(ratio, 0.7, 1.45) ** EVEN
+    out = img * ratio
+    # The oil-paint look is the pictures' own brush strokes: faint ripples a few texels wide. Real edges (stripes,
+    # belt, brows, eyes, mouth, seams) are strong. An edge-keeping (guided) filter flattens the faint ripples and
+    # leaves the strong edges; then a little of the finest grain (stitching, wear) goes back on.
+    grain = out - blur(out, 1)
+    smooth = guided(out, STROKE_RADIUS, STROKE_EDGE)
+    out = smooth * (1 - STROKE) + out * STROKE + GRAIN * grain
+    return np.clip(out, 0, 255)
+
+
+def guided(img, r, edge):
+    """Edge-keeping smoothing (guided filter, guided by brightness): ripples weaker than about `edge` levels are
+    flattened, stronger edges stay sharp."""
+    I = img @ np.array([0.299, 0.587, 0.114], np.float32)
+    mI = blur(I, r)
+    var = blur(I * I, r) - mI * mI
+    out = np.empty_like(img)
+    for c in range(img.shape[2]):
+        p = img[..., c]
+        mp = blur(p, r)
+        a = (blur(I * p, r) - mI * mp) / (var + edge * edge)
+        b = mp - a * mI
+        out[..., c] = blur(a, r) * I + blur(b, r)
+    return out
+
+
 def roughness_of(c):
     lab = material_of(c)
     rough = np.choose(lab, [0.62, 0.45, 0.85, 0.65, 0.55]).astype(np.float32)
     return rough
+
+
+def bake_ao(obj, size, samples=96, distance=0.08):
+    img = bpy.data.images.new("ao", size, size, alpha=False, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    mat = bpy.data.materials.new("ao")
+    mat.use_nodes = True
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    mat.node_tree.nodes.active = node
+    old = list(obj.data.materials)
+    obj.data.materials.clear()
+    obj.data.materials.append(mat)
+    sc = bpy.context.scene
+    sc.render.engine = "CYCLES"
+    sc.cycles.device = "CPU"
+    sc.cycles.samples = samples
+    sc.world = bpy.data.worlds.new("w")
+    sc.world.light_settings.distance = distance
+    bpy.ops.object.select_all(action="DESELECT")
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.object.bake(type="AO", margin=2, use_clear=True)
+    ao = np.array(img.pixels[:], np.float32).reshape(size, size, 4)[::-1, :, 0]
+    obj.data.materials.clear()
+    for mt in old:
+        obj.data.materials.append(mt)
+    return ao
 
 
 # ----------------------------------------------------------------------------------------------- main
@@ -528,6 +695,7 @@ def main():
     m.co = co
     tx = Texels(m, co, m.uv(), SIZE)
     colour, total = project(tx)
+    total = np.where(collar_strays(tx, colour), 0, total)
     colour = fill_unseen(m, tx, colour, total)
 
     covered = np.zeros((SIZE, SIZE), bool)
@@ -537,7 +705,12 @@ def main():
     orm = np.zeros((SIZE, SIZE, 3), np.float32)
     orm[tx.rows, tx.cols, 0] = 255.0
     orm[tx.rows, tx.cols, 1] = roughness_of(colour) * 255.0
-    base, orm = pad_islands([base, orm], covered)
+    ao = np.zeros((SIZE, SIZE, 3), np.float32)
+    ao[...] = bake_ao(obj, SIZE)[..., None]
+    base, orm, ao = pad_islands([base, orm, ao], covered)
+    base = flatten(base)
+    base = base * (AO_FLOOR + (1 - AO_FLOOR) * np.clip(ao, 0, 1) ** 0.8)
+    orm[..., 1] = (roughness_of(base.reshape(-1, 3)) * 255.0).reshape(SIZE, SIZE)
     if SOFTEN > 0:
         base = soften(base, SOFTEN)
     normal = np.zeros((SIZE, SIZE, 3), np.float32)
