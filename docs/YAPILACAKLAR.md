@@ -523,7 +523,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
     - [ ] Oyuncu gövdeye çarpıyor, yaprakların altından geçebiliyor (PIE).
 
 ### Acil düzeltmeler
-- [ ] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14
+- [ ] **F1-H1** PR #55'ten sonra oyuncular yatakhanedeki doğma yerinin yakınında takılıyor; duman testi 10/14 — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f1-h1-takilma
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `Tools/UE5/fix_f1_17_ship_collisions.py` ve bu betiğin değiştirdiği gemi dışı modeller (`SM_ConcreteYardPad`, `SM_PrisonFenceSection`, `SM_Farm_OrganicFence` ve diğerleri)
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F1-16 sırasında).
