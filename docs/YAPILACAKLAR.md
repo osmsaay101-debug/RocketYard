@@ -576,7 +576,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [x] Teslim yapınca kota çubuğu 1 sn içinde güncelleniyor (PIE ekran görüntüsü).
   - Not: Test: `Tools/Tests/test_f2_02_hud_status.py` (2P PIE, 43/43). İstemcide kota teslimden 0,05 sn sonra güncellendi. Ekran görüntüleri `docs/img/f2_02/` (sunucu görünümü; editör yalnızca ana pencereyi kaydediyor). Gündüz tekne henüz seçilmediği için "GECE TEKNESI: gece belli olur" yazıyor; tekne gece başında seçiliyor.
 
-- [ ] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-03** Kelime aramalı mesaj sistemini önem seviyeli bildirim kuyruğuyla değiştir — ✅ 2026-12-16 · Kişi 3 · 0481bda · main (PR'sız)
   - **Sahip:** Kişi 3 (+ Kişi 1 mesaj gönderen yerler) · **Boyut:** M
   - **Dosyalar:** `UI/WBP_MainHUDBase.cpp` (`ShowStatusToast` `:3282`, kritik kelime listesi `:3338-3349`), `Client_*Message` RPC'leri
   - **Sorun:**
@@ -588,8 +588,9 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     2. Tüm mesaj gönderen yerleri buna çevir.
     3. Kuyruk en fazla 3 mesajı üst üste göstersin. Aynı mesaj tekrar gelirse "×2" desin.
   - **Bitti sayılır:**
-    - [ ] Kodda mesajı içeriğine göre süzen kelime araması kalmadı.
-    - [ ] Satış, eşya alma, X-ray, ceza ve teslim mesajlarının beşi de doğru renkte görünüyor.
+    - [x] Kodda mesajı içeriğine göre süzen kelime araması kalmadı.
+    - [x] Satış, eşya alma, X-ray, ceza ve teslim mesajlarının beşi de doğru renkte görünüyor.
+  - Not: Not: ENotifySeverity + 3 satirlik renkli yigin (xN tekrar); kazi halkasi Client_ShowWorkProgress ile, zar reddi bRoundPlayed ile; mesaj metnine bakan kod kalmadi. 2P PIE test_f2_03_notifications 40/40 (iki kez): esya alma, kota teslimi, X-ray alarmi, tekne satisi, hucre cezasi sunucu ve istemcide dogru renkte. Kanit: docs/img/f2_03, docs/test/f2_03.
 
 - [ ] **F2-04** Pencere yöneticisi: tek pencere, ESC, süre aşımı, vurulunca kapanma
   - **Sahip:** Kişi 3 · **Boyut:** M
