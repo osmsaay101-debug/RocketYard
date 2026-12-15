@@ -606,7 +606,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] ESC her pencereyi kapatıyor.
     - [ ] Şoklanınca pencereler kapanıyor ve imleç doğru durumda.
 
-- [ ] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün
+- [ ] **F2-05** Maç sonu ekranındaki "menü" düğmesi gerçekten menüye dönsün — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f2-05-mac-sonu-menu
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_MatchEndBase.cpp:80-111`, `GM_PrisonIsland`
   - **Sorun:** "Yeni Oyun" düğmesinde host `ServerTravel(MapName + "?listen")` yapıyor ve herkes anında haritaya geri atılıyor. Misafir basınca lobiyi yok edip aynı haritayı `OpenLevel` ile açıyor; menüye dönmenin yolu yok.
