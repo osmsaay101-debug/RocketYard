@@ -480,7 +480,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
       - Köprü dedektörü çevresi, mağaradaki fırın: oyuncu bakışından gri kutu ya da beyaz şerit görünmüyor.
       - Fırın yakınındaki `MapV2_Coast_Rock_15`: dağın yüzeyinde duruyor; dağın çarpışması olmadığı için tarama onu havada sanıyor.
 
-- [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle
+- [ ] **F1-16** Çarpışması olmayan 31 modele basit çarpışma ekle — 🚧 Kişi 3 · 2026-12-15 · feat/k3-f1-16-carpisma
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Content/Art/**/SM_*` (disko topu, köprü zincirleri, ekinler, balkabakları, korkuluk, sigorta kolu, olta makarası, alet yükseltme modelleri…)
   - **Sorun:** 31 modelin hiç çarpışması yok; içlerinden geçiliyor.
