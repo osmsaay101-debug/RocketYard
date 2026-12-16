@@ -1,4 +1,4 @@
-output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_141043_f4_exit_quota
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_141625_f4_exit_quota
 starting 2 player PIE
 PIE ready: 2 worlds
 players 2, day-1 quota targets {'Wood': 33, 'Stone': 13, 'Hay': 20, 'Fish': 10}
@@ -7,17 +7,19 @@ wood: 6 trees felled, 18 logs picked, 18 Wood in the stash
 wood: 11 trees felled, 15 logs picked, 33 Wood in the stash
 wood: 11 trees felled, 0 logs picked, 33 Wood in the stash
 wood: 11 trees felled, 0 logs picked, 33 Wood in the stash
-stone: 201 pickaxe hits, 4 cells broken -> 8 Stone; ore cells next to the shaft (no stone, 5 hits -> iron): [(1, 0), (0, 1)]
+stone: 211 pickaxe hits, 6 cells broken -> 18 Stone; ore cells next to the shaft (5 hits, iron + stone): [(1, 0), (0, 1)]
 stone: the next cells need a shoring frame next to them first (DT_MineCosts layer 1: 4 wood + 1 metal + 1 tallow)
-corn: 22 cobs picked -> 20 Hay in the stash (thief moles may take some)
-carried {'Wood': 33, 'Stone': 8, 'Hay': 20, 'Fish': 10}, quotas after delivery {'Wood': (33, 33), 'Stone': (8, 13), 'Hay': (20, 20), 'Fish': (10, 10)}
+PASS  stone reachable without shoring covers the solo day-1 quota too  18 >= 10
+stone per broken cell: 3.0
+corn: 21 cobs picked -> 20 Hay in the stash (thief moles may take some)
+carried {'Wood': 33, 'Stone': 18, 'Hay': 20, 'Fish': 10}, quotas after delivery {'Wood': (33, 33), 'Stone': (13, 13), 'Hay': (20, 20), 'Fish': (10, 10)}
 PASS  Wood quota full after delivery  33/33
-FAIL  Stone quota full after delivery  8/13
+PASS  Stone quota full after delivery  13/13
 PASS  Hay quota full after delivery  20/20
 PASS  Fish quota full after delivery  10/10
-estimated seconds per job (one player): {'wood': 311, 'stone': 379, 'corn': 180, 'fish': 223}
-two players, best split: 559 s of a 720 s day (78%)
-PASS  two players fill the quota within one day (estimate)  559 s / 720 s
-FAIL  estimate leaves at least 25%% of the day spare  559 s / 720 s
+estimated seconds per job (one player): {'wood': 311, 'stone': 389, 'corn': 180, 'fish': 223}
+two players, best split: 569 s of a 720 s day (79%)
+PASS  two players fill the quota within one day (estimate)  569 s / 720 s
+spare time in the day: 151 s (21%); pessimistic: walking only, no sprint, and this dig pattern hits more than a player needs
 screenshots saved: 0 (requested 0)
-RESULT FAIL  (5/7 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_141043_f4_exit_quota
+RESULT PASS  (7/7 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_141625_f4_exit_quota

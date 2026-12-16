@@ -198,6 +198,10 @@ void AVoxelMineGrid::BeginPlay()
 	{
 		MineCostsTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_MineCosts.DT_MineCosts"));
 	}
+	if (!WorkDropsTable)
+	{
+		WorkDropsTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_WorkDrops.DT_WorkDrops"));
+	}
 
 	if (HasAuthority())
 	{
@@ -1541,6 +1545,9 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 	RebuildVisualInstances();
 	Multicast_PlayMineFX(HitWorldLoc, 1);
 
+	// F4-17: the rock around the ore is stone too (otherwise ore cells next to the shaft leave the day-1 stone quota short)
+	GiveMineStone(Miner);
+
 	const int32 LayerNum = (s <= 1) ? 1 : (s <= 3) ? 2 : 3;
 	if (GetWorld())
 	{
@@ -1588,6 +1595,36 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity)), ENotifySeverity::Success);
 		}
 	}
+}
+
+void AVoxelMineGrid::GiveMineStone(ACH_Prisoner* Miner) const
+{
+	UCOMP_PrisonerStash* Stash = Miner ? Miner->GetStashComponent() : nullptr;
+	if (!HasAuthority() || !Stash)
+	{
+		return;
+	}
+
+	FInventoryItemData StoneItem;
+	StoneItem.ItemId = FName(TEXT("Stone"));
+	StoneItem.DisplayName = FText::FromString(TEXT("Tas"));
+	StoneItem.Category = EItemCategory::LegalQuota;
+	StoneItem.BaseValue = 12;
+	StoneItem.QuotaValue = 1;
+	StoneItem.Quantity = 3;
+	if (WorkDropsTable)
+	{
+		if (const FWorkDropRow* Row = WorkDropsTable->FindRow<FWorkDropRow>(FName(TEXT("MineStone")), TEXT("GiveMineStone"), false))
+		{
+			StoneItem.ItemId = Row->ItemId;
+			StoneItem.DisplayName = Row->DisplayName;
+			StoneItem.Category = Row->Category;
+			StoneItem.BaseValue = Row->BaseValue;
+			StoneItem.QuotaValue = Row->QuotaValue;
+			StoneItem.Quantity = FMath::Max(1, Row->Quantity);
+		}
+	}
+	Stash->AddLegalItem(StoneItem);
 }
 
 void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVector& LocalCenter, float RadiusCm, const FVector& HitWorldLoc)
@@ -1677,28 +1714,18 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 				bVisualsDirty = true;
 				Multicast_PlayMineFX(HitWorldLoc, 1);
 
-				if (UCOMP_PrisonerStash* Stash = Miner->GetStashComponent())
-				{
-					FInventoryItemData StoneItem;
-					StoneItem.ItemId = FName(TEXT("Stone"));
-					StoneItem.DisplayName = FText::FromString(TEXT("Tas"));
-					StoneItem.Category = EItemCategory::LegalQuota;
-					StoneItem.BaseValue = 12;
-					StoneItem.QuotaValue = 1;
-					StoneItem.Quantity = 2;
-					Stash->AddLegalItem(StoneItem);
-				}
+				GiveMineStone(Miner);
 
 				if (PC)
 				{
 					bShowedBreakMsg = true;
 					if (bCenterShaft)
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft %95+ acildi! (+2 Tas) Asansor artik bir alt kata inebilir!")), ENotifySeverity::Success);
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft %95+ acildi! (+Tas) Asansor artik bir alt kata inebilir!")), ENotifySeverity::Success);
 					}
 					else
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+2 Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
 					}
 				}
 			}

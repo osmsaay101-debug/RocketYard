@@ -193,6 +193,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> MineCostsTable;
 
+	/** F4-17: work drops (DT_WorkDrops); the stone a broken mine cell gives comes from its MineStone row. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> WorkDropsTable;
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
 	int32 GetRequiredCellsForLayer(int32 LayerNum) const;
 
@@ -351,6 +355,8 @@ private:
 
 	void RebuildVisualInstances();
 	void RebuildOreInstances();
+	/** F4-17: the stone a broken cell (soil or ore) puts in the miner's stash, from DT_WorkDrops "MineStone". */
+	void GiveMineStone(ACH_Prisoner* Miner) const;
 	void RefreshShaftBarriers();
 	void BuildBedrockShell();
 	void SyncElevatorDepthFromShaft();
