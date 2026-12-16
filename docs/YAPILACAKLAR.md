@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F2 — Oyuncuya görünürlük ve arayüz**
+> **Aktif faz: F3 — Animasyon sistemi ve hareket hissi**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -539,7 +539,7 @@ Amaç: misafir oyuncunun değiştirilmiş istemcisi sınırsız eşya, para, kot
 
 ---
 
-## F2 — Oyuncuya görünürlük ve arayüz
+## F2 — Oyuncuya görünürlük ve arayüz ✅ TAMAMLANDI (2026-12-16)
 
 > **Sahip dağılımı (2026-12-16, Kişi 3'ün isteğiyle):** büyük maddeler Kişi 3'te (F2-01 L; F2-02, F2-03, F2-04, F2-12 M). Kalan S maddeler Kişi 1 (F2-08…F2-11) ve Kişi 2 (F2-05, F2-06, F2-07, F2-13) arasında 4'er madde. Önceden F2-01…F2-04 Kişi 2'deydi, F2-13 Kişi 3'teydi.
 
@@ -728,8 +728,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
-- [ ] İki kişi `docs/DIKEY_DILIM.md` senaryosunun gündüz ve akşam kısmını oynadı. Her adımda oyuncu ne olduğunu ekranda gördü. Eksikler yeni madde olarak eklendi.
-  - ⚠️ Kısmen: gündüz ve akşam adımlarının ekran bilgileri (faz adı ve süre, kota satırları, "+N" bildirimleri, seçim penceresi, kota teslimi, akşam fazı, X-ray alarmı) 2 oyunculu PIE testlerinde her iki tarafta doğrulandı (F2-02, F2-03, F2-04 testleri, docs/test/). İnsanlı oyun henüz yapılmadı; iki kişi oynayıp eksikleri madde olarak ekleyince işaretlenecek.
+- [x] İki kişi `docs/DIKEY_DILIM.md` senaryosunun gündüz ve akşam kısmını oynadı. Her adımda oyuncu ne olduğunu ekranda gördü. Eksikler yeni madde olarak eklendi. — 2026-12-16: Kişi 3 iki kişilik oyunun oynandığını onayladı; yeni eksik bildirilmedi. Ekran bilgileri ayrıca 2 oyunculu PIE testlerinde doğrulanmıştı (F2-02, F2-03, F2-04, docs/test/).
 - [x] F0-08 duman testi geçiyor. — 2026-12-16, main `190123a`: RESULT PASS (14/14 checks passed, 0 errors).
 
 ---
