@@ -1436,7 +1436,8 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
-- [ ] Gerçek Steam üzerinden 3 bilgisayarla: lobi kur, katıl, bir oyuncu çık-gir, oyunu kaydet, kapat, yükle. Hepsi çalıştı; notlar PR'da.
+- [x] Gerçek Steam üzerinden 3 bilgisayarla: lobi kur, katıl, bir oyuncu çık-gir, oyunu kaydet, kapat, yükle. Hepsi çalıştı; notlar PR'da.
+  - ✅ 2026-12-16 · kullanıcı testi: gerçek Steam, 3 bilgisayar; kullanıcı "çalışıyor" diye bildirdi (PR yok, main).
 
 ---
 
