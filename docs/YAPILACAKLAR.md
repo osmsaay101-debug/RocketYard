@@ -1238,12 +1238,13 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] Aşamalar tablodan okunuyor.
   - Not: Satın alınan roket parçası zulaya değil GS_IslandState.RocketPartsOwned'a gidiyor (ekibin, çoğaltılıyor); gardiyan araması ve teslim kutusu zulaya baktığı için alamıyor. Kara Borsa elde olan ya da takılmış parçayı reddediyor, para düşmüyor. GetNextPartId/GetPartLabel DT_RocketParts'tan (UnlocksStage) okuyor. Montaj penceresi ve Server_CompleteRocketAssembly parçayı ekipten alıyor (F5-04 öncesi zulada kalan parça da geçiyor). test_f5_04_rocket_parts 16/16, gecikmesiz ve PktLag 150 (docs/test/f5_04). Smoke 14/14. Not: Python'dan çağrılan Server RPC istemcide yerel çalışıyor; test aynı RPC'yi sunucudaki kopya kontrolcüde çalıştırıyor.
 
-- [ ] **F5-05** Gemi ve roket koltuğuna oturan oyuncu koltuğa bağlansın — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-05** Gemi ve roket koltuğuna oturan oyuncu koltuğa bağlansın — ✅ 2026-12-16 · Kişi 3 · 9186932 · main (PR'sız)
   - **Sahip:** Kişi 1 (+ Kişi 3 oturma klibi) · **Boyut:** S
   - **Dosyalar:** koltuk etkileşimi, `RocketSiteBase`
   - **Sorun:** Gemi koltuklarına oturan oyuncu gemiye bağlanmıyor.
   - **Bitti sayılır:**
-    - [ ] Oturan oyuncu koltukla birlikte hareket ediyor ve oturma animasyonu oynuyor.
+    - [x] Oturan oyuncu koltukla birlikte hareket ediyor ve oturma animasyonu oynuyor.
+  - Not: Roket bitince içinde iki halka hâlinde 10 sandalye (SM_Cabin_Chair) var; roket modeline bağlılar ve onunla kalkıyorlar, MaxSeatCapacity kadarı görünüyor. BoardRocket oyuncuyu kendi sandalyesine oturtuyor: ACH_Prisoner::SitInSeat. Oyuncu koltuğa bağlanıyor, yürümesi ve çarpışması kapanıyor. Durum çoğaltılıyor, her makinede aynı bağlanıyor. Animasyon grafiğine SitRocket/SitBoat durumları eklendi (Anim_Prisoner_V3_Sit_Rocket / _Sit_Boat). Gecikmede gelen konum düzeltmesi oyuncuyu kaydırmasın diye oturan oyuncu her karede koltuktaki yerine sabitleniyor. test_f5_05_rocket_seat 24/24, gecikmesiz ve PktLag 150 (art arda 3 koşu): iki makinede iki oyuncu da kendi sandalyesinde, MOVE_None, SitRocket pozunda; kalkışta roketle ~35 m yükselip sandalyede kalıyorlar. Görseller docs/img/f5_05. Smoke 14/14, f2_02 43/43, f2_04 89/89, f5_04 16/16. Not: oyunda oyuncunun bindiği gemi yok (gece gemileri tüccar NPC); SitInSeat ve SitBoat pozu tekne oturağı gelince kullanılabilir.
 
 ### Kişi 2 — mini oyunlar
 
