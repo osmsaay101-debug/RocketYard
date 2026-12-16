@@ -982,7 +982,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Boş araba ödül vermiyor.
   - Not: 2 oyunculu PIE, test_f4_05_cave 15/15: iki mahkum giris kapisindan gecmeden magaraya isinlandi, sunucu 2 kisi sayip ici yukledi, istemci de kendi icini yukledi. Arabaya 5 cevher kondu, biraz itildi (0.22). Ikisi disari isinlaninca sunucu kimseyi saymadi ve ici bosaltti (araba yok oldu). Geri girince araba iki tarafta da 5 cevher ve 0.22 ilerlemeyle geldi. Bos araba sona itilince kota degismedi; 3 cevherli araba 3 verdi. Ici sayimi her saniye gercek konumdan (bayilma, isinlanma, dogma dahil); araba durumu UCaveStateSubsystem'de saklaniyor. Duman 14/14.
 
-- [ ] **F4-06** Balık: gerçek su hacmi, ısırma penceresi, misafir için gerginlik tahmini — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-06** Balık: gerçek su hacmi, ısırma penceresi, misafir için gerginlik tahmini — ✅ 2026-12-16 · Kişi 3 · 54bae16 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/WorkStations/FishingBobber.*`, `SeaLevel` sabitleri (`COMP_PrisonerStash.cpp`, `IslandAmbienceDirector.cpp`)
   - **Sorun:**
@@ -996,9 +996,10 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     3. Gerginliği istemci tahmin etsin; sunucu sonucu sınırlarla doğrulasın.
     4. Yakalanan balık ilk 10 sn sadece yakalayana ait olsun.
   - **Bitti sayılır:**
-    - [ ] Maden ve mağarada olta suya düşmüş sayılmıyor.
-    - [ ] Isırmayı kaçıran balığı kaçırıyor.
-    - [ ] `NetEmulation.PktLag 150` ile istemcide balık tutmak host kadar zor (2 deneme × 5 balık karşılaştırması PR'da).
+    - [x] Maden ve mağarada olta suya düşmüş sayılmıyor.
+    - [x] Isırmayı kaçıran balığı kaçırıyor.
+    - [x] `NetEmulation.PktLag 150` ile istemcide balık tutmak host kadar zor (2 deneme × 5 balık karşılaştırması PR'da).
+  - Not: Su artik haritadaki dort ASeaWaterVolume kutusu (deniz yuzeyi 65); maden, magara ve gizli gecit cebi kapsanmiyor (cep kenari en alcak zemin 556 cm). Tum su kontrolleri USeaWaterLibrary'den geciyor (olta, cirpinan balik, oksijen, ortam sesi). test_f4_06_rules 26/26 (gecikmesiz) ve 25/25 (PktLag=150): madende kafes deniz seviyesinin altindayken ve magarada olta yere dusuyor, hic yuzmuyor; host ve istemci iki isirmayi basmadan gecirince balik kaciyor, ucuncude 0.40 sn tepkiyle tutuluyor; istemcinin 'makara bitti' yalan raporu sunucuda 0.16'da kirpildi; baskasi avi 2 sn'de alamiyor, 10.5 sn'de alabiliyor. test_f4_06_fishing PktLag=150, 2 tur x 5 balik, ayni bot: once host 3.7 sn / tehlike 0, istemci 6.6 sn / tehlike 0.22; sonra host 3.72 sn, istemci 4.06 sn, ikisi de tehlike 0, hepsi 5/5. F2-04 89/89, F3-10 33/33, duman 14/14.
 
 - [ ] **F4-07** Suya düşen oyuncu için durum
   - **Sahip:** Kişi 1 (+ Kişi 3 yüzme klibi F3-04) · **Boyut:** M
