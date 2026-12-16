@@ -1529,7 +1529,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### Kişi 1 — performans kodu
 
-- [ ] **F7-08** Her karede çalışan kodu azalt; beklemeli yüklemeleri kaldır — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-08** Her karede çalışan kodu azalt; beklemeli yüklemeleri kaldır — ✅ 2026-12-16 · Kişi 1 · 7d89284 · PR'sız (main)
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `AI_GuardPatrol` (her karede tüm mahkûmlara ışın izi), `ItemPickupActor.cpp:33,116,174,181` (`LoadObject`)
   - **Sorun:**
@@ -1539,7 +1539,8 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. Gardiyan taramasını 0,2 sn aralıklı yap ve mesafe ön kontrolü ekle.
     2. Pikap dokularını async yükle (`StreamableManager`) ya da önceden yükle.
   - **Bitti sayılır:**
-    - [ ] Insights'ta gardiyan Tick'i ve pikap yüklemesi kare süresinde görünmüyor.
+    - [x] Insights'ta gardiyan Tick'i ve pikap yüklemesi kare süresinde görünmüyor.
+      - Ölçüm (`docs/test/f7_08/report.txt`): 3 gardiyanın Tick'i karede 0,016 ms (karenin %0,1'i, her karede taramada 0,036 ms); 24 pikapta paket yüklemesi yok, async yüklemenin oyun iş parçacığı payı en çok 0,035 ms.
 
 - [ ] **F7-09** 10 oyunculu performans ölçümü ve hedef — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 1 · **Boyut:** M
@@ -1552,7 +1553,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### Kişi 2 — arayüz performansı
 
-- [ ] **F7-10** HUD ve ticaret penceresi her karede çalışmasın — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-10** HUD ve ticaret penceresi her karede çalışmasın — ✅ 2026-12-16 · Kişi 1 · 8c2695f · PR'sız (main)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** HUD alt widget'ları, gece gemisi ticaret penceresi
   - **Sorun:** HUD her karede yaklaşık 8 yazıyı yeniden oluşturuyor; ticaret penceresi her karede tabloyu geziyor.
@@ -1560,7 +1561,8 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. Yazıları değer değişince güncelle (OnRep / delegate).
     2. Tabloyu pencere açılırken bir kez oku.
   - **Bitti sayılır:**
-    - [ ] HUD Tick'i Insights'ta 0,2 ms altında.
+    - [x] HUD Tick'i Insights'ta 0,2 ms altında.
+      - Ölçüm (`docs/test/f7_10/report.txt`): HUD Tick'i ortalama 0,06 ms; ticaret penceresi açıkken pencerenin Tick'i 0,014 ms; fiyat tablosu pencere açılırken bir kez kuruluyor.
 
 ### Acil düzeltmeler
 
