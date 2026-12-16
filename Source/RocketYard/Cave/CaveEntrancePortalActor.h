@@ -84,6 +84,12 @@ private:
 	/** F4-05 (client): the same check for this machine's own prisoner (load the interior it stands in, drop it once out) */
 	void RefreshLocalInteriorByLocation();
 	FTimerHandle InsideRefreshTimer;
+	/** F4-16: how often the positions are checked. The tunnel floor is only in the interior level, so a prisoner
+	 *  teleported or spawned inside must get it before falling through (a 1 s check let them fall to the dorm). */
+	static constexpr float InsideRefreshInterval = 0.1f;
+	/** F4-16: the interior is dropped only after nobody has been inside this long (no reload for someone on the edge) */
+	static constexpr float UnloadAfterEmptySeconds = 1.5f;
+	float EmptyTime = 0.f;
 
 	TSet<TWeakObjectPtr<ACH_Prisoner>> InsidePrisoners;
 	bool bInteriorLoaded = false;

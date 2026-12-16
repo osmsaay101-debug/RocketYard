@@ -66,6 +66,15 @@ def check_loaded(tag):
         T.check("%s: server counts 2 inside and has the interior loaded" % tag, p.get_inside_prisoner_count() == 2 and p.is_interior_loaded_on_server(), "")
         T.check("%s: the cart exists on both sides" % tag, len(carts(0)) >= 1 and len(carts(1)) >= 1, "%d %d" % (len(carts(0)), len(carts(1))))
         T.check("%s: the client loaded the interior it stands in" % tag, portal_k(1).is_interior_loaded_on_this_client(), "")
+        # F4-16: they landed on the tunnel floor (only in the interior level) instead of falling to the dorm
+        views = [("server's prisoner on the server", T.pawn(0)), ("client's prisoner on the server", server_copy_of_client()),
+                 ("client's prisoner on the client", T.pawn(1))]
+        for label, a in views:
+            loc = a.get_actor_location()
+            mode = a.character_movement.movement_mode.name
+            T.log("%s: %s z %.0f (teleported to z %.0f)" % (tag, label, loc.z, S["inside"].z))
+            T.check("%s: %s stands on the cave floor (not fallen to the dorm)" % (tag, label),
+                    mode == "MOVE_WALKING" and S["inside"].z - 200.0 < loc.z < S["inside"].z + 10.0 and abs(loc.x - S["inside"].x) < 300.0 and abs(loc.y - S["inside"].y) < 400.0, "%s z %.0f" % (mode, loc.z))
     return go
 
 

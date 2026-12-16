@@ -1,0 +1,42 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_123124_f4_05_cave
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  map has the cave entrance  
+portal CaveEntrancePortalActor_0 at <Struct 'Vector' (0x000002A1655D1C30) {x: -1800.000000, y: 200.000000, z: 540.000000}> forward <Struct 'Vector' (0x000002A1655D1C30) {x: 0.000000, y: 1.000000, z: 0.000000}>, streaming True level Map_Cave_Interior
+carts before entering: server 0 client 0; inside 0 loaded False
+teleported in: inside 2, interior loaded True, carts server 1 client 1
+PASS  teleported in: server counts 2 inside and has the interior loaded  
+PASS  teleported in: the cart exists on both sides  1 1
+PASS  teleported in: the client loaded the interior it stands in  
+teleported in: server's prisoner on the server z 571 (teleported to z 690)
+PASS  teleported in: server's prisoner on the server stands on the cave floor (not fallen to the dorm)  MOVE_WALKING z 571
+teleported in: client's prisoner on the server z 554 (teleported to z 690)
+PASS  teleported in: client's prisoner on the server stands on the cave floor (not fallen to the dorm)  MOVE_WALKING z 554
+teleported in: client's prisoner on the client z 554 (teleported to z 690)
+PASS  teleported in: client's prisoner on the client stands on the cave floor (not fallen to the dorm)  MOVE_WALKING z 554
+cart CaveMinecart_0: 5 ore, progress 0.220
+PASS  cart holds 5 ore and moved a bit  
+after leaving by teleport: inside 0, loaded False, carts server 0 client 0
+PASS  teleported out: server counts nobody inside  
+PASS  teleported out: server unloaded the interior (the cart is gone)  0 carts
+PASS  teleported out: the client dropped the interior too  
+back inside: inside 2, interior loaded True, carts server 1 client 1
+PASS  back inside: server counts 2 inside and has the interior loaded  
+PASS  back inside: the cart exists on both sides  1 1
+PASS  back inside: the client loaded the interior it stands in  
+back inside: server's prisoner on the server z 571 (teleported to z 690)
+PASS  back inside: server's prisoner on the server stands on the cave floor (not fallen to the dorm)  MOVE_WALKING z 571
+back inside: client's prisoner on the server z 554 (teleported to z 690)
+PASS  back inside: client's prisoner on the server stands on the cave floor (not fallen to the dorm)  MOVE_WALKING z 554
+back inside: client's prisoner on the client z 554 (teleported to z 690)
+PASS  back inside: client's prisoner on the client stands on the cave floor (not fallen to the dorm)  MOVE_WALKING z 554
+server after coming back: cart (5, 0.22)
+PASS  server: cart is back with its 5 ore and its progress  (5, 0.22)
+client after coming back: cart (5, 0.22)
+PASS  client: cart is back with its 5 ore and its progress  (5, 0.22)
+empty cart pushed: quota 0 -> 0, progress 0.00
+PASS  empty cart pushed to the end gives no quota  
+cart with 3 ore pushed: quota 0 -> 3
+PASS  cart with 3 ore gives 3 quota  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (21/21 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_123124_f4_05_cave
