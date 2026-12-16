@@ -928,7 +928,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Kilitli katman istemcide de kazılamıyor.
   - Not: 2 oyunculu PIE, gercek gec katilma (disconnect + open), test_f4_01_mine 22/22. Kazi bir hizli dizi (FFastArraySerializer) icinde 32'lik sayfalarla tutuluyor; katilan istemci tum sayfalari ayni baslangic yogunluguna sirayla uyguluyor, sonra sadece degisen son sayfa gidiyor. Sunucu istemci yokken yan hucre kazdi ve gocuk tetikledi; katilan istemcinin yogunluk CRC'si ve islem sayisi (213) sunucuyla ayni, istemci o hucrede 193 cm yurudu, sunucu kopyasiyla ayni yerde. Katman kilidini sunucu her kazi isleminin icine yaziyor; kilitli 2. katmana kazma iki tarafta da toprak kaldi (yogunluk 0.72). Haritada CaveDiggableGrid yok; sinifi zaten tohumlu ve kirik hucre listesini cogaltiyor. Duman 14/14.
 
-- [ ] **F4-02** Maden yeniden oluşturmayı sadece değişen parçaya indir
+- [ ] **F4-02** Maden yeniden oluşturmayı sadece değişen parçaya indir — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `VoxelMineGrid.cpp`
   - **Sorun:** `OnRep_CellStates` (`:840`) her değişiklikte `RebuildAllSoilChunks` ile 28 parçanın hepsini yeniden oluşturuyor (`:365`). Parçalar complex-as-simple ve BlockAll çarpışmalı; async pişirme kapalı (`:370`). Her destek tahtası konulduğunda tüm istemcilerde takılma oluyor.
