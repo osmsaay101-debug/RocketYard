@@ -21,7 +21,8 @@ def spawn_s(k):
 
 
 def wav_peak_db(rel):
-    path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), rel)
+    # F7-04: the raw sound files live in SourceArt/ (same folders as under Content/)
+    path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "SourceArt", rel)
     with wave.open(path, "rb") as w:
         data = array.array("h", w.readframes(w.getnframes()))
     peak = max(abs(v) for v in data) / 32768.0

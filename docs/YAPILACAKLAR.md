@@ -1500,7 +1500,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
       - 101 araç betiğinin yolu `SourceArt`'a çevrildi (eski `.gemini\scratch` mutlak yolları dahil, artık repo köküne göre). `f7_04_import_check.py` SourceArt'tan bir mesh, bir doku ve bir sesi aynı `AssetImportTask` ile içe aktarıp siliyor: PASS.
       - Toplam 96 asset silindi: referanssız 96 adaydan 78'i (kodun dinamik yolla yüklediği klipler ve upgrade meshleri önceden ayrıldı), yalnız birbirine bağlı eski karakter iskelet/mesh/malzeme/dokuları, `SM_GuardShip` ve `WBP_DetectorMiniGame`. Silinenlerin 40 kaynak dosyası da kaldırıldı. Bilerek üretilmiş ama henüz bağlanmamış 17 V3 mahkûm klibi (balık, kazma, maymuncuk, ölüm…) ve 1 radyo döngüsü tutuldu.
 
-- [ ] **F7-05** LOD'lar — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-05** LOD'lar — ✅ 2026-12-16 · Kişi 1 · 9d6f6b0 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** 146 tek LOD'lu model; özellikle striptiz kulübü gövdesi (50 bin üçgen) ve maden asansörü kafesi (43 bin üçgen)
   - **Sorun:** 188 modelden 146'sının tek LOD'u var; sadece 1 model Nanite.
@@ -1508,7 +1508,9 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. Otomatik LOD (3 seviye) ya da uygun yerlerde Nanite kullan.
     2. Ekran boyutu eşiklerini ayarla.
   - **Bitti sayılır:**
-    - [ ] 5.000 üçgen üstü modellerin hepsinde LOD ya da Nanite var.
+    - [x] 5.000 üçgen üstü modellerin hepsinde LOD ya da Nanite var.
+      - 5.000 üçgen üstünde 32 model var (F7-03/F7-04 temizliğinden sonra); 18'inde LOD zaten vardı. Kalan 14'üne motorun mesh azaltmasıyla LOD eklendi (`Tools/UE5/f7_05_auto_lods.py`): 9 statik model %50/%25/%12 üçgenle 0,5/0,25/0,1 ekran boyutunda 4 seviye, 5 iskeletli model (mahkûm, gardiyan, barmen, dansçı, fırlatma roketi) 3 seviye. Örnek: kulüp gövdesi 49.984, asansör kafesi 43.384 üçgen. Kontrol: 32/32 (`docs/test/f7_05/`).
+      - Sonra gardiyan, şüphe, F2-07 (ses ile), 3 kişilik tam gün ve duman testleri geçti.
 
 - [x] **F7-06** UI dokuları — ✅ 2026-12-16 · Kişi 1 · 2e901cd · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** S
