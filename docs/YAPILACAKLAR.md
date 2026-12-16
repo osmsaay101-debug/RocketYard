@@ -854,7 +854,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Duman testi ve F1 çıkış testleri tekrar geçti.
   - Not: CH_Prisoner.cpp 826 satir (alet, tasima, etkilesim, ses bilesenlere; girdi CH_Prisoner_Input.cpp). Bolmeden sonra duman testi 14/14; tasinan RPC'lere sahte istek testi test_f3_08_rpc_guards 12/12 (uzaktan/yanlis sinif tasima, slot 99/-5, malzemesiz ve olmayan alet yukseltme, ayni karede 5 vurus); F2/F3 testlerinin hepsi bolmeden onceki gibi geciyor (docs/test/f3_08/all_tests.txt).
 
-- [ ] **F3-09** Hareket hissi: havada kontrol, coyote time, çömelme — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-09** Hareket hissi: havada kontrol, coyote time, çömelme — ✅ 2026-12-16 · Kişi 3 · 20c05b7 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner` (CharacterMovement ayarları)
   - **Sorun:**
@@ -867,8 +867,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     3. Çömelmeyi aç (`bCanCrouch`, kapsül 88 → 55).
     4. Zıplama yüksekliğini seviye tasarımıyla birlikte Kişi 3'le belirle.
   - **Bitti sayılır:**
-    - [ ] Çömelme çalışıyor ve diğer oyuncu görüyor.
-    - [ ] Zıplama değeri, haritadaki standart engellere göre belgelenmiş.
+    - [x] Çömelme çalışıyor ve diğer oyuncu görüyor.
+    - [x] Zıplama değeri, haritadaki standart engellere göre belgelenmiş.
+  - Not: 2 oyunculu PIE (test_f3_09_movement 26/26): istemci comeliyor, ev sahibi 55 cm kapsul ve comelme pozunu goruyor, comelik yurume 170 cm/sn; coyote time 0.07 sn'de ziplatiyor, 0.3 sn'de ziplatmiyor (sunucu da ayni); ziplama 470 cm/sn = 113 cm: 91 cm kasaya cikiliyor, 127 cm varile cikilmiyor. Deger ve engel tablosu docs/tasarim/ziplama.md.
 
 ### Kişi 2 — notify ve ses
 
