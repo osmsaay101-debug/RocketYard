@@ -1220,7 +1220,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [ ] Bir oyuncunun pazarlığı diğerinin satışını etkilemiyor.
     - [ ] Tek eşya satılabiliyor.
 
-- [ ] **F5-04** Roket parçalarını zuladan ayır; `DT_RocketParts`'ı kullan; çift satın almayı engelle — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-04** Roket parçalarını zuladan ayır; `DT_RocketParts`'ı kullan; çift satın almayı engelle — ✅ 2026-12-16 · Kişi 3 · 570bd9d · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Escape/RocketSiteBase.*`, `BlackMarketShipBase`, `COMP_PrisonerStash`, `DT_RocketParts`
   - **Sorun:**
@@ -1232,9 +1232,10 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     2. Aşama ve parça listesi `DT_RocketParts`'tan gelsin.
     3. Sahip olunan ya da takılmış parça tekrar satılmasın.
   - **Bitti sayılır:**
-    - [ ] Gardiyan araması roket parçasını almıyor.
-    - [ ] İkinci satın alma reddediliyor.
-    - [ ] Aşamalar tablodan okunuyor.
+    - [x] Gardiyan araması roket parçasını almıyor.
+    - [x] İkinci satın alma reddediliyor.
+    - [x] Aşamalar tablodan okunuyor.
+  - Not: Satın alınan roket parçası zulaya değil GS_IslandState.RocketPartsOwned'a gidiyor (ekibin, çoğaltılıyor); gardiyan araması ve teslim kutusu zulaya baktığı için alamıyor. Kara Borsa elde olan ya da takılmış parçayı reddediyor, para düşmüyor. GetNextPartId/GetPartLabel DT_RocketParts'tan (UnlocksStage) okuyor. Montaj penceresi ve Server_CompleteRocketAssembly parçayı ekipten alıyor (F5-04 öncesi zulada kalan parça da geçiyor). test_f5_04_rocket_parts 16/16, gecikmesiz ve PktLag 150 (docs/test/f5_04). Smoke 14/14. Not: Python'dan çağrılan Server RPC istemcide yerel çalışıyor; test aynı RPC'yi sunucudaki kopya kontrolcüde çalıştırıyor.
 
 - [ ] **F5-05** Gemi ve roket koltuğuna oturan oyuncu koltuğa bağlansın
   - **Sahip:** Kişi 1 (+ Kişi 3 oturma klibi) · **Boyut:** S
