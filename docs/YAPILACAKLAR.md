@@ -1309,7 +1309,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ### Kişi 3 — gemiler
 
-- [ ] **F5-11** Antika, zengin ve ot gemilerini görsel olarak ayrıştır
+- [ ] **F5-11** Antika, zengin ve ot gemilerini görsel olarak ayrıştır — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** gemi modelleri
   - **Sorun:** Üçü de aynı gövdeden türetilmiş (aynı boy, aynı üçgen sayısı); uzaktan birbirine çok benziyorlar.
