@@ -289,7 +289,7 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 	if (Prisoner()->FlashlightBeam)
 	{
 		const float Mult = GetFlashlightRangeMultiplier();
-		Prisoner()->FlashlightBeam->SetIntensity(FlashlightLumens * Mult);
+		Prisoner()->FlashlightBeam->SetIntensity(FlashlightLumens * Mult * (Prisoner()->IsLocallyControlled() ? 1.f : OtherPlayersFlashlightScale));
 		Prisoner()->FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
 		Prisoner()->FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
 	}
@@ -1069,6 +1069,13 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 		if (Prisoner()->FlashlightBeam->CastShadows != bOwnBeam)
 		{
 			Prisoner()->FlashlightBeam->SetCastShadows(bOwnBeam);
+		}
+		// F7-11: the beam you hold stays at full strength; everyone else's is dimmer on your screen (looks only, guards
+		// react to bFlashlightOn). Checked here because whether the pawn is ours is known only once it is possessed.
+		const float Lumens = FlashlightLumens * GetFlashlightRangeMultiplier() * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
+		if (!FMath::IsNearlyEqual(Prisoner()->FlashlightBeam->Intensity, Lumens))
+		{
+			Prisoner()->FlashlightBeam->SetIntensity(Lumens);
 		}
 	}
 }

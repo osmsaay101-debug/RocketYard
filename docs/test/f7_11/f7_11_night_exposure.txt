@@ -1,0 +1,2 @@
+Schedule1_PostProcess: min brightness (False, 0.029999999329447746) -> (True, 1.0)
+saved True

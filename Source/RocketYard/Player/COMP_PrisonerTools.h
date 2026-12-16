@@ -23,8 +23,11 @@ public:
 	UCOMP_PrisonerTools();
 
 	static constexpr int32 MaxToolLevel = 5;
-	static constexpr float FlashlightLumens = 3000.f;
+	/** F7-11: 3000 before; with the night exposure limit (Map_Island_Main post process) 3000 turned what it lit white */
+	static constexpr float FlashlightLumens = 1200.f;
 	static constexpr float FlashlightRadius = 1800.f;
+	/** F7-11: other prisoners' beams are drawn this much dimmer on each screen, so eight beams on one spot do not wash it out */
+	static constexpr float OtherPlayersFlashlightScale = 0.35f;
 
 	virtual void BeginPlay() override;
 
