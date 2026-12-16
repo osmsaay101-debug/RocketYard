@@ -853,7 +853,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [ ] `CH_Prisoner.cpp` 1.000 satırın altında.
     - [ ] Duman testi ve F1 çıkış testleri tekrar geçti.
 
-- [ ] **F3-09** Hareket hissi: havada kontrol, coyote time, çömelme
+- [ ] **F3-09** Hareket hissi: havada kontrol, coyote time, çömelme — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner` (CharacterMovement ayarları)
   - **Sorun:**
