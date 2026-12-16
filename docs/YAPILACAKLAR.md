@@ -1591,7 +1591,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### F7-09 ölçümünde bulunanlar
 
-- [ ] **F7-11** Gece birçok fener aynı yere düşünce zemin ve karakterler beyaza dönmesin
+- [ ] **F7-11** Gece birçok fener aynı yere düşünce zemin ve karakterler beyaza dönmesin — 🚧 Kişi 1 · 2026-12-17 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner.cpp` / `COMP_PrisonerTools.cpp` (fener ışığı), gerekirse iskele zemini malzemesi ya da gece pozlama ayarı
   - **Sorun:** F7-09 ölçümü sırasında görüldü: gece iskelede 8 oyuncunun feneri açıkken iskele zemini ve karakterler bembeyaz görünüyor (`docs/img/f7_09/single_view_night_pier_8.png`). Tek fenerde bile yakın zemin parlıyor.
