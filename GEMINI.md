@@ -32,6 +32,6 @@
 ## Yapay Zeka Ajanları: Yapılacaklar Listesi, Faz Kilidi ve Push Kuralı
 Tam metin `AGENTS.md` içinde; her işten önce o dosyayı ve `docs/YAPILACAKLAR.md` dosyasını oku. Özeti:
 7. **Tek kaynak:** Yapılacak her iş `docs/YAPILACAKLAR.md` içinde numaralı bir madde (`F1-03` gibi). Listede olmayan iş önce maddeye dönüştürülür.
-8. **Faz kilidi:** Sadece **aktif fazın** (tüm maddeleri `[x]` olmayan ilk faz) maddelerine başlanır. Sonraki fazın maddesi kullanıcı istese bile başlatılmaz. Tek istisna derlemeyi bozan veya oyunu çökerten hatadır; o da önce aktif faza `Fn-Hm` maddesi olarak eklenir.
+8. **Faz kilidi:** Sadece **aktif fazın** (tüm maddeleri `[x]` olmayan ilk faz; ⏸ ERTELENDİ olan faz atlanır) maddelerine başlanır. 2026-12-17'den beri aktif bölüm "G — Sürekli güncellemeler", F8 ertelendi. Sonraki fazın maddesi kullanıcı istese bile başlatılmaz. Tek istisna derlemeyi bozan veya oyunu çökerten hatadır; o da önce aktif faza `Fn-Hm` maddesi olarak eklenir.
 9. **İşaretleme:** Başlarken madde satırına `— 🚧 Kişi N · tarih · branch` eklenip yalnızca o satır main'e push'lanır (main'e doğrudan push yasağının tek istisnası). Bitince, "Bitti sayılır" kutucuklarının hepsi gerçekten doğrulandıktan sonra `[x]` yapılır ve `— ✅ tarih · Kişi N · commit · PR #n` yazılır. Doğrulanmayan şey işaretlenmez.
 10. **Her değişiklikten sonra push:** Her anlamlı adımdan sonra commit ve kendi feature branch'ine `git push`. Oturum push'lanmamış değişiklikle bitirilmez. Derlenmeyen ara durum `wip` türüyle push'lanır, merge edilmez.

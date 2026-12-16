@@ -1,7 +1,7 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F8 — Erişilebilirlik, yerelleştirme ve yayın hazırlığı**
-> Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
+> **Aktif faz: G — Sürekli güncellemeler** (F8 ertelendi, 2026-12-17)
+> Oyun henüz çıkmayacak; mevcut sistemlere sürekli yenilik ve düzeltme ekleniyor. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
 - Eski `IMPLEMENTATION_PLAN.md` içindeki "Faz 0–5" takvimi tarihçe olarak duruyor.
@@ -16,7 +16,7 @@ Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod
 | `- [x] **F1-03** … — ✅ 2026-12-17 · Kişi 1 · a1b2c3d · PR #47` | Bitti: main'e merge edildi, "Bitti sayılır" kriterlerinin hepsi doğrulandı |
 | `  - ⚠️ Kısmen: …` | Maddenin altında: ne kaldığı |
 
-- **Aktif faz:** maddelerinin hepsi `[x]` olmayan ilk faz. Sadece onun maddelerine başlanır.
+- **Aktif faz:** maddelerinin hepsi `[x]` olmayan ilk faz. Sadece onun maddelerine başlanır. Başlığında ⏸ **ERTELENDİ** yazan faz atlanır; şu an aktif olan "G — Sürekli güncellemeler".
 - **Faz bitişi:** tüm maddeler ve "Faz çıkış testi" `[x]` olunca, faz başlığına `✅ TAMAMLANDI (tarih)` yazılır. En üstteki "Aktif faz" satırı da bir sonraki faza çevrilir.
 - **Acil düzeltme:** derlemeyi bozan ya da oyunu çökerten hata, aktif fazın "Acil düzeltmeler" bölümüne `Fn-Hm` diye eklenip hemen yapılır.
 - **Roller:**
@@ -36,13 +36,14 @@ Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod
 | :--- | :--- | :--- |
 | F0 | Hazırlık: güvenlik temizliği, ortak kararlar, test altyapısı | ✅ Tamamlandı (2026-12-15) |
 | F1 | Sunucu yetkisi: hile açıklarını kapat, dünyadaki çarpışma ve materyal hataları | ✅ Tamamlandı (2026-12-16) |
-| F2 | Oyuncuya görünürlük: HUD, pencereler, geri bildirim, gardiyan adaleti | Aktif |
-| F3 | Animasyon sistemi ve hareket hissi | Bekliyor |
-| F4 | Dünya senkronu ve iş mekanikleri (maden, ağaç, tarla, balık, kota) | Bekliyor |
-| F5 | Gemiler, ekonomi ve mini oyun derinliği | Bekliyor |
-| F6 | Kalıcılık ve çok oyunculu sağlamlık (PlayerState, kayıt, lobi) | Bekliyor |
-| F7 | Sanat birliği, temizlik ve performans | Bekliyor |
-| F8 | Erişilebilirlik, yerelleştirme ve yayın hazırlığı | Bekliyor |
+| F2 | Oyuncuya görünürlük: HUD, pencereler, geri bildirim, gardiyan adaleti | ✅ Tamamlandı (2026-12-16) |
+| F3 | Animasyon sistemi ve hareket hissi | ✅ Tamamlandı (2026-12-16) |
+| F4 | Dünya senkronu ve iş mekanikleri (maden, ağaç, tarla, balık, kota) | ✅ Tamamlandı (2026-12-16) |
+| F5 | Gemiler, ekonomi ve mini oyun derinliği | ✅ Tamamlandı (2026-12-16) |
+| F6 | Kalıcılık ve çok oyunculu sağlamlık (PlayerState, kayıt, lobi) | ✅ Tamamlandı (2026-12-16) |
+| F7 | Sanat birliği, temizlik ve performans | ✅ Tamamlandı (2026-12-17) |
+| G | Sürekli güncellemeler: mevcut sistemlere yenilik ve düzeltme | **Aktif** (2026-12-17'den beri, sonu yok) |
+| F8 | Erişilebilirlik, yerelleştirme ve yayın hazırlığı | ⏸ Ertelendi (oyun henüz çıkmayacak) |
 
 **Sıranın mantığı:**
 1. Önce oyunun güvenilir olması gerekiyor (F1).
@@ -1642,7 +1643,26 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ---
 
-## F8 — Erişilebilirlik, yerelleştirme ve yayın hazırlığı
+## G — Sürekli güncellemeler
+
+Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düzeltme ekleniyor. Bu bölümün sonu yok: çıkış testi beklenmez, bölüm kapanmaz.
+- **Kimlik:** `G-01`, `G-02`… sırayla devam eder. Acil düzeltmeler `G-H1`, `G-H2`… olur.
+- **Oyunu bozmamak için her madde:**
+  - Değişiklikten önce temiz main'de ilgili `Tools/Tests/` betiklerini çalıştırır ve sonucu not eder.
+  - Bitirirken aynı betikler ve F0-08 duman testi geçer. Bilerek değişen bir davranış varsa test aynı PR'da güncellenir ve nedeni yazılır.
+- İşaretleme biçimi (🚧, ✅) önceki fazlarla aynıdır.
+
+### Maddeler
+<!-- - [ ] **G-01** Başlık — Sahip · Boyut · Dosyalar · Sorun · Yapılacak · Bitti sayılır (ilgili testler dahil) -->
+
+### Acil düzeltmeler
+<!-- G-Hm biçiminde eklenir -->
+
+---
+
+## F8 — Erişilebilirlik, yerelleştirme ve yayın hazırlığı ⏸ ERTELENDİ (2026-12-17)
+
+> Oyun henüz çıkmayacağı için ertelendi. Ekip yeniden açana kadar bu fazın maddelerine başlanmaz.
 
 Amaç: yabancı bir oyuncu oyunu kendi dilinde, kendi kontrolcüsüyle ve rahat okuyarak oynayabilsin. Shipping build çıkabilsin.
 

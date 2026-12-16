@@ -31,6 +31,8 @@ Projeyi 3 kişi geliştiriyor (Kişi 1 Sistem/C++, Kişi 2 Gameplay/UI, Kişi 3 
 ## 2. Faz kilidi: bir faz bitmeden diğerine geçilmez
 
 - Fazlar sırayla yapılır. **Aktif faz**, maddelerinin hepsi `[x]` olmayan **ilk** fazdır.
+  - Başlığında ⏸ **ERTELENDİ** yazan faz atlanır.
+  - 2026-12-17'den beri F8 ertelendi; aktif bölüm **"G — Sürekli güncellemeler"**. Mevcut sistemler için gelen yenilik ve düzeltme istekleri orada `G-nn` maddesi olarak açılır ve hemen başlanır. Kullanıcıya faz kilidi gerekçesiyle itiraz edilmez.
 - Aktif fazdan sonraki bir fazın maddesine **başlama**. Kodunu yazma, branch'ini açma, "hazırlık" yapma.
   - Bu kural, kullanıcı açıkça istese bile geçerli.
   - Kullanıcı istediğinde nazikçe şunu söyle: *"Bu madde F4'te; aktif faz F2. Faz kilidi kuralı gereği F2 bitmeden başlayamam. F2'de boşta olan maddeler şunlar: …"*
