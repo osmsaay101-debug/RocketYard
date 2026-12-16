@@ -1,0 +1,24 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_111553_f4_04_elevator
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  map has the mine elevator and grid  
+[before_lag150] elevator at <Struct 'Vector' (0x000001560A6BA950) {x: -1800.000000, y: 3700.000000, z: 260.000000}>, dug 0, target cage z 0
+[before_lag150] dug 520, target cage z -520, cage at -520
+[before_lag150] server: cage went from -257 to -260 (min -260, max 260)
+PASS  [before_lag150] server: the cage moved (>= 400 cm)  520
+[before_lag150] server sees M-0115: height above cage 122.9..134.6, worst frame jump 6.73 cm, sideways drift 0.0 cm
+FAIL  [before_lag150] server sees M-0115 ride without jitter (height above cage varies < 3 cm)  11.7 cm
+PASS  [before_lag150] server sees M-0115 not pulled back (sideways drift < 5 cm)  0.0 cm
+[before_lag150] server sees M-2D46: height above cage 128.7..129.6, worst frame jump 0.89 cm, sideways drift 0.0 cm
+PASS  [before_lag150] server sees M-2D46 ride without jitter (height above cage varies < 3 cm)  0.9 cm
+PASS  [before_lag150] server sees M-2D46 not pulled back (sideways drift < 5 cm)  0.0 cm
+[before_lag150] client: cage went from -260 to -260 (min -260, max 260)
+PASS  [before_lag150] client: the cage moved (>= 400 cm)  520
+[before_lag150] client sees M-0115: height above cage 128.7..129.6, worst frame jump 0.89 cm, sideways drift 0.0 cm
+PASS  [before_lag150] client sees M-0115 ride without jitter (height above cage varies < 3 cm)  0.9 cm
+PASS  [before_lag150] client sees M-0115 not pulled back (sideways drift < 5 cm)  0.0 cm
+[before_lag150] client sees M-2D46: height above cage 128.7..129.6, worst frame jump 0.89 cm, sideways drift 0.0 cm
+PASS  [before_lag150] client sees M-2D46 ride without jitter (height above cage varies < 3 cm)  0.9 cm
+PASS  [before_lag150] client sees M-2D46 not pulled back (sideways drift < 5 cm)  0.0 cm
+screenshots saved: 0 (requested 0)
+RESULT FAIL  (10/11 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_111553_f4_04_elevator

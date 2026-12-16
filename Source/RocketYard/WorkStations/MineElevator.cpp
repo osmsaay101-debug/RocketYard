@@ -652,62 +652,16 @@ void AMineElevator::Tick(float DeltaSeconds)
 	const float DesiredZ = TargetCageZ;
 	const float PrevZ = CurrentCageZ;
 
-	auto CarryRidersInCage = [this](float DeltaZ, float PrevCageLocalZ, float NewCageLocalZ)
-	{
-		if (!GetWorld() || FMath::IsNearlyZero(DeltaZ, 0.001f))
-		{
-			return;
-		}
-		const FVector ActorLoc = GetActorLocation();
-		const float PrevFloorWorldZ = ActorLoc.Z + PrevCageLocalZ + 24.5f;
-		const float NewFloorWorldZ  = ActorLoc.Z + NewCageLocalZ  + 24.5f;
-
-		for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
-		{
-			ACharacter* Char = *It;
-			if (!Char || !Char->IsValidLowLevel())
-			{
-				continue;
-			}
-			const FVector CharLoc = Char->GetActorLocation();
-			const FVector LocalPos = GetActorTransform().InverseTransformPosition(CharLoc);
-			// Inside the 259x259cm elevator cage footprint?
-			if (FMath::Abs(LocalPos.X) <= 135.f && FMath::Abs(LocalPos.Y) <= 135.f)
-			{
-				const float CapsuleHalfH = Char->GetSimpleCollisionHalfHeight();
-				const float FeetWorldZ = CharLoc.Z - CapsuleHalfH;
-				// Standing on or just above/inside the cage floor (generous tolerance so fast motion never drops riders!)
-				if (FeetWorldZ >= PrevFloorWorldZ - 45.f && FeetWorldZ <= PrevFloorWorldZ + 260.f)
-				{
-					FVector NewCharLoc = CharLoc + FVector(0.f, 0.f, DeltaZ);
-					// When moving upward, guarantee feet never slip below the solid cage floor
-					if (DeltaZ > 0.f && (NewCharLoc.Z - CapsuleHalfH) < NewFloorWorldZ + 2.f)
-					{
-						NewCharLoc.Z = NewFloorWorldZ + CapsuleHalfH + 2.f;
-					}
-					Char->SetActorLocation(NewCharLoc, false, nullptr, ETeleportType::None);
-				}
-			}
-		}
-	};
-
+	// F4-04: riders are not moved by hand any more. The cage floor (CageMesh and the hatch) is their MovementBase:
+	// the character movement follows the moving base itself (ticking after this actor), and over the network
+	// the position is sent relative to the cage, so the server and the client agree while it moves.
 	if (!FMath::IsNearlyEqual(CurrentCageZ, DesiredZ, 0.5f))
 	{
 		CurrentCageZ = FMath::FInterpConstantTo(CurrentCageZ, DesiredZ, DeltaSeconds, TravelSpeedCmPerSec);
 		const float StepDeltaZ = CurrentCageZ - PrevZ;
-		if (StepDeltaZ > 0.f)
-		{
-			// Lift riders BEFORE moving the cage floor upward so the floor never clips through their feet!
-			CarryRidersInCage(StepDeltaZ, PrevZ, CurrentCageZ);
-		}
 		if (CageMesh)
 		{
 			CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
-		}
-		if (StepDeltaZ < 0.f)
-		{
-			// Lower riders smoothly with the cage floor when descending
-			CarryRidersInCage(StepDeltaZ, PrevZ, CurrentCageZ);
 		}
 		UpdateCableAndPulleyVisuals(StepDeltaZ);
 		bWasMovingLastTick = true;
@@ -715,19 +669,10 @@ void AMineElevator::Tick(float DeltaSeconds)
 	else if (bWasMovingLastTick)
 	{
 		bWasMovingLastTick = false;
-		const float FinalDeltaZ = DesiredZ - CurrentCageZ;
 		CurrentCageZ = DesiredZ;
-		if (FinalDeltaZ > 0.f)
-		{
-			CarryRidersInCage(FinalDeltaZ, PrevZ, CurrentCageZ);
-		}
 		if (CageMesh)
 		{
 			CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
-		}
-		if (FinalDeltaZ < 0.f)
-		{
-			CarryRidersInCage(FinalDeltaZ, PrevZ, CurrentCageZ);
 		}
 		UpdateCableAndPulleyVisuals(0.f);
 		if (HasAuthority())
