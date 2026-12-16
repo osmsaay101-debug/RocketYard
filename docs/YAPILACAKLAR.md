@@ -1135,7 +1135,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - Not: Konum kontrolü 0,1 sn'de bir; iç seviye 1,5 sn boş kalınca boşaltılıyor. test_f4_05_cave 21/21 gecikmesiz ve PktLag 150; ışınlanan iki oyuncu z 554-571'de tünel zeminine iniyor. Raporlar docs/test/f4_16/.
 
 ### Acil düzeltmeler
-- [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor
+- [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior.umap`, `Map_Island_Main` içindeki `Cave_*` modelleri
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-06 sırasında).
