@@ -1266,7 +1266,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [ ] Başarısızlığın sonucu görülüyor.
     - [ ] İki kişi çalışınca bonus ekranda görünüyor.
 
-- [ ] **F5-07** Mağara zayıf nokta: yeni tıklama mekaniğini doğrula ve sunucuya bağla — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-07** Mağara zayıf nokta: yeni tıklama mekaniğini doğrula ve sunucuya bağla — ✅ 2026-12-16 · Kişi 3 · da3c360 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_CaveWeakSpotMiniGame.cpp`
   - **Sorun:** İncelemede "boşluk tuşu her yerde isabet sayılıyor" diye tespit edilmişti. Mağara güncellemesiyle mekanik `Btn_WeakSpot` / `Btn_RockMiss` düğmelerine ve nokta başına zamanlayıcıya geçti. Eski sorun büyük olasılıkla kalktı ama oyunda doğrulanmadı.
@@ -1274,8 +1274,9 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     1. Oyunda dene: yanlış yere tıklamak ıska sayılıyor mu, süre dolunca nokta kaçıyor mu?
     2. Tıklama sonuçlarını F1-03'teki sunucu doğrulamasına girdi olarak yolla.
   - **Bitti sayılır:**
-    - [ ] Yanlış yere tıklamak ve geç kalmak ıska sayılıyor (PIE).
-    - [ ] Sonucu sunucu hesaplıyor.
+    - [x] Yanlış yere tıklamak ve geç kalmak ıska sayılıyor (PIE).
+    - [x] Sonucu sunucu hesaplıyor.
+  - Not: Çatlak vuruşunu artık sunucu yargılıyor. Çatlakların yeri ve boyu oturum kimliğinden üretiliyor (ACaveWorkNode::GetWeakSpotRect), ekran da aynısını çiziyor. İstemci yalnızca tıkladığı noktayı yolluyor (yeni Server_CaveWeakSpotClick, ağdan). İsabet ya da ıskayı sunucu çatlağın sınırına göre veriyor. Her çatlağın süresi sunucu saatinde (+0,4 sn pay): istemci bildirmese de süresi dolan çatlak ıska sayılıyor. Kazı bitince ödülü sunucu veriyor ve ekranı kapatıyor (Client_CaveMiniGameEnded). Eski 'sonuç listesi' RPC'si çatlak kazısında reddediliyor, yalnız elmas söküm için kaldı. Ödül kodu ortak ResolveCaveDig'e taşındı. Ekran iki düğmeyi de imlecin yerine göre değerlendiriyor. test_f5_07_cave_weak_spot 12/12, gecikmesiz ve PktLag 150: kayaya tıklamak ıska, çatlağa tıklamak isabet, süresi dolan çatlak ıska, sahte 'hepsi isabet' listesi reddediliyor, 4 isabetle kazı başarılı ve ekran kapanıyor; ekranı donan istemcinin geç tıklamasında sunucu kendi saatiyle ıskayı sayıyor ve eski çatlağa tıklamayı isabet saymıyor. f2_04 89/89, f4_01 22/22, f4_04 13/13, f4_05 21/21.
 
 - [ ] **F5-08** Roket montajı: kaynak, cıvata ve yakıt adımları
   - **Sahip:** Kişi 2 · **Boyut:** M
