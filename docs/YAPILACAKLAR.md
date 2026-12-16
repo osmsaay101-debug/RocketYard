@@ -1119,6 +1119,19 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - **Bitti sayılır:**
     - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
 
+- [ ] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `CaveEntrancePortalActor`
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-07 regresyonunda, `test_f4_05_cave` main'de de düşüyor).
+    - Mağara girişi tünelinin zemini yalnızca `Map_Cave_Interior` akış seviyesinde var (girişin 9 m içinden aşağı iz düşürünce ana haritada hiçbir şeye çarpmıyor).
+    - F4-05'ten beri iç seviye, girişten geçmeyen oyuncu için konumdan anlaşılıp yükleniyor; ama kontrol sunucuda saniyede bir, istemcide yarım saniyede bir çalışıyor. Arada oyuncu zemini geçiyor, Z -5000'in altına inince yatakhanede uyanıyor.
+  - **Yapılacak:**
+    1. Konum kontrolünü sık yap (her 0,1 sn); iç seviye yüklenene kadar oyuncunun zemini geçmesine izin verme.
+    2. Sınırda gidip gelen oyuncu için iç seviyeyi hemen boşaltma (kısa bekleme).
+  - **Bitti sayılır:**
+    - [ ] Mağaraya ışınlanan iki oyuncu iç seviyenin zeminine iniyor; ne sunucuda ne istemcide yatakhaneye düşüyor (gecikmesiz ve PktLag 150).
+    - [ ] `test_f4_05_cave` geçiyor.
+
 ### Acil düzeltmeler
 - [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor
   - **Sahip:** — · **Boyut:** S
