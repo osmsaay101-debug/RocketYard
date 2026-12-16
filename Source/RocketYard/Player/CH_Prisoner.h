@@ -34,7 +34,7 @@ class ROCKETYARD_API ACH_Prisoner : public ACharacter
 	GENERATED_BODY()
 
 public:
-	ACH_Prisoner();
+	ACH_Prisoner(const FObjectInitializer& ObjectInitializer);
 
 	virtual void BeginPlay() override;
 	virtual void PossessedBy(AController* NewController) override;

@@ -1,0 +1,88 @@
+#include "Player/RYPrisonerMovementComponent.h"
+#include "Environment/SeaWaterVolume.h"
+#include "GameFramework/Character.h"
+#include "GameFramework/PhysicsVolume.h"
+#include "Components/CapsuleComponent.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_Stamina.h"
+
+URYPrisonerMovementComponent::URYPrisonerMovementComponent()
+{
+	NavAgentProps.bCanSwim = true;
+	MaxSwimSpeed = 300.f;
+	// Floats with about 70% of the body under water: the head and the camera stay above the surface
+	Buoyancy = 1.42f;
+	BrakingDecelerationSwimming = 600.f;
+}
+
+float URYPrisonerMovementComponent::ImmersionDepth() const
+{
+	const APhysicsVolume* Volume = GetPhysicsVolume();
+	if (!CharacterOwner || !UpdatedComponent || !Volume || !Volume->bWaterVolume)
+	{
+		return 0.f;
+	}
+	const float HalfHeight = CharacterOwner->GetSimpleCollisionHalfHeight();
+	const FVector Center = UpdatedComponent->GetComponentLocation();
+	float SurfaceZ = 0.f;
+	if (HalfHeight <= 0.f || !USeaWaterLibrary::GetWaterSurfaceAt(this, Center, SurfaceZ))
+	{
+		return 1.f;
+	}
+	return FMath::Clamp((SurfaceZ - (Center.Z - HalfHeight)) / (2.f * HalfHeight), 0.f, 1.f);
+}
+
+float URYPrisonerMovementComponent::GetMaxSpeed() const
+{
+	const float Base = Super::GetMaxSpeed();
+	if (IsSwimming())
+	{
+		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner);
+		if (Prisoner && Prisoner->IsStaminaExhausted())
+		{
+			return Base * ExhaustedSwimSpeedScale;
+		}
+	}
+	return Base;
+}
+
+bool URYPrisonerMovementComponent::CanAttemptJump() const
+{
+	if (IsSwimming())
+	{
+		return IsJumpAllowed() && ImmersionDepth() <= MaxImmersionToJumpOut;
+	}
+	return Super::CanAttemptJump();
+}
+
+bool URYPrisonerMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
+{
+	const bool bFromWater = IsSwimming();
+	if (!Super::DoJump(bReplayingMoves, DeltaTime))
+	{
+		return false;
+	}
+	if (bFromWater)
+	{
+		Velocity.Z = FMath::Max<FVector::FReal>(Velocity.Z, WaterJumpZVelocity);
+		if (!IsFalling())
+		{
+			SetMovementMode(MOVE_Falling);
+		}
+		TimeSinceWaterJump = 0.f;
+	}
+	return true;
+}
+
+void URYPrisonerMovementComponent::OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity)
+{
+	Super::OnMovementUpdated(DeltaSeconds, OldLocation, OldVelocity);
+	TimeSinceWaterJump += DeltaSeconds;
+
+	// Fell back into the water without leaving it (a short jump out that did not reach the edge): swim again
+	const APhysicsVolume* Volume = GetPhysicsVolume();
+	if (IsFalling() && Volume && Volume->bWaterVolume && TimeSinceWaterJump > 0.6f && Velocity.Z <= 0.f && CanEverSwim())
+	{
+		SetMovementMode(MOVE_Swimming);
+	}
+}

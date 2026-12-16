@@ -77,6 +77,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float MinSprintStartStamina = 2.f;
 
+	/** F4-07: stamina per second while swimming (moving) and while treading water (still) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float SwimDrainRate = 7.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float TreadWaterDrainRate = 2.5f;
+
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_StaminaState, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float CurrentStamina = 100.f;

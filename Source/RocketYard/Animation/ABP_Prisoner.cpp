@@ -49,6 +49,7 @@ UABP_Prisoner::UABP_Prisoner()
 	KnockLying = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Tased_Loop"), 0.f, -1.f, true);
 	KnockGetUp = MakeClip(GetUp);
 	HandsUp = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_HandsUp"), 0.f, -1.f, true);
+	Swim = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Swim"), 0.f, -1.f, true);
 
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::ToolHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Flashlight)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Flash");
@@ -66,6 +67,7 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.LocalVelocity = Prisoner->GetActorRotation().UnrotateVector(Prisoner->GetVelocity());
 	const UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement();
 	Out.bInAir = Move && Move->IsFalling();
+	Out.bSwimming = Move && Move->IsSwimming();
 	Out.bCrouched = Prisoner->bIsCrouched;
 	Out.bKnockedDown = Prisoner->IsTased();
 	Out.bGettingUp = Prisoner->IsGettingUp();

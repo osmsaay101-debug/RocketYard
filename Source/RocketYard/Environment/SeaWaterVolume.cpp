@@ -1,5 +1,6 @@
 #include "Environment/SeaWaterVolume.h"
 #include "Components/BoxComponent.h"
+#include "Components/BrushComponent.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 
@@ -7,15 +8,31 @@ ASeaWaterVolume::ASeaWaterVolume()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	bReplicates = false; // placed in the map, so every machine has the same boxes
+	bWaterVolume = true; // F4-07: characters swim in it
+	FluidFriction = 0.3f;
 
 	WaterBox = CreateDefaultSubobject<UBoxComponent>(TEXT("WaterBox"));
 	SetRootComponent(WaterBox);
 	WaterBox->SetBoxExtent(FVector(1000.f, 1000.f, 500.f));
-	WaterBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// Found only by the movement component's physics volume query (pawns); blocks and hides nothing
+	WaterBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	WaterBox->SetCollisionObjectType(ECC_WorldStatic);
+	WaterBox->SetCollisionResponseToAllChannels(ECR_Ignore);
+	WaterBox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 	WaterBox->SetGenerateOverlapEvents(false);
+	if (UBrushComponent* Brush = GetBrushComponent())
+	{
+		Brush->SetupAttachment(WaterBox);
+		Brush->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 	WaterBox->SetHiddenInGame(true);
 	WaterBox->ShapeColor = FColor(40, 120, 255);
 	SetActorHiddenInGame(true);
+}
+
+bool ASeaWaterVolume::IsOverlapInVolume(const USceneComponent& TestComponent) const
+{
+	return ContainsPoint(TestComponent.GetComponentLocation());
 }
 
 bool ASeaWaterVolume::ContainsPoint(const FVector& Location) const

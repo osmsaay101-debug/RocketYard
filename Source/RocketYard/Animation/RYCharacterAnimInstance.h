@@ -133,6 +133,8 @@ enum class ERYAnimState : uint8
 	Act,
 	Trip,
 	StandUp,
+	/** F4-07: in the water */
+	Swim,
 	Count UMETA(Hidden)
 };
 
@@ -151,6 +153,8 @@ struct FRYAnimInputs
 {
 	FVector LocalVelocity = FVector::ZeroVector; // actor space
 	bool bInAir = false;
+	/** F4-07: swimming */
+	bool bSwimming = false;
 	/** F3-09: crouching (prisoners); the locomotion layer crossfades to the crouch idle/walk */
 	bool bCrouched = false;
 	bool bKnockedDown = false;
@@ -225,6 +229,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip StandUp;
+
+	/** F4-07: looped while swimming */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip Swim;
 
 	/** Standing activities picked by FRYAnimInputs::ActIndex (guard watch, point, search, inspect). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")

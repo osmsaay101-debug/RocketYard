@@ -1,6 +1,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Player/CH_Prisoner.h"
 #include "Net/UnrealNetwork.h"
+#include "GameFramework/CharacterMovementComponent.h"
 
 UCOMP_Stamina::UCOMP_Stamina()
 {
@@ -179,9 +180,22 @@ void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 
 	RegenDelayTimer = FMath::Max(0.f, RegenDelayTimer - DeltaTime);
 	const float Speed2D = Prisoner->GetVelocity().Size2D();
-	const bool bActivelySprinting = bWantsToSprint && !bStaminaExhausted && !Prisoner->IsTased() && Speed2D > 80.f;
+	const UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement();
+	const bool bSwimming = Move && Move->IsSwimming();
+	const bool bActivelySprinting = !bSwimming && bWantsToSprint && !bStaminaExhausted && !Prisoner->IsTased() && Speed2D > 80.f;
 
-	if (bActivelySprinting)
+	if (bSwimming)
+	{
+		// F4-07: swimming tires; nothing comes back until out of the water
+		CurrentStamina = FMath::Max(0.f, CurrentStamina - (Speed2D > 40.f ? SwimDrainRate : TreadWaterDrainRate) * DeltaTime);
+		RegenDelayTimer = SprintRegenDelay;
+		if (CurrentStamina <= 0.f && !bStaminaExhausted)
+		{
+			bStaminaExhausted = true;
+			Prisoner->SetMoveSpeed(false);
+		}
+	}
+	else if (bActivelySprinting)
 	{
 		CurrentStamina = FMath::Max(0.f, CurrentStamina - SprintDrainRate * DeltaTime);
 		RegenDelayTimer = SprintRegenDelay;
