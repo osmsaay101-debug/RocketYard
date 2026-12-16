@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F3 — Animasyon sistemi ve hareket hissi**
+> **Aktif faz: F4 — Dünya senkronu ve iş mekanikleri**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -733,7 +733,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ---
 
-## F3 — Animasyon sistemi ve hareket hissi
+## F3 — Animasyon sistemi ve hareket hissi ✅ TAMAMLANDI (2026-12-16)
 
 Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an Animation Blueprint olmadan, kodun tek bir klibi doğrudan oynatmasıyla (`PlayAnimation`) hareket ediyor.
 - Klipler arasında yumuşak geçiş yok, hıza göre harmanlama yok, ayaklar kayıyor.
@@ -901,8 +901,8 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
-- [ ] 2 oyunculu PIE'de her iki tarafta da şunlar düzgün görünüyor: yürü → koş → zıpla → in → alet sallayarak yürü → şoklan → kalk (video PR'da).
-- [ ] F0-08 duman testi geçiyor.
+- [x] 2 oyunculu PIE'de her iki tarafta da şunlar düzgün görünüyor: yürü → koş → zıpla → in → alet sallayarak yürü → şoklan → kalk (video PR'da). — 2026-12-16, `f1467eb` (PR'sız, main): `Tools/Tests/test_f3_exit.py` iki yönde koştu, ikisi de 6/6. Ev sahibi istemcinin mahkumunu, istemci ev sahibinin mahkumunu izledi; her karede animasyon durumu kaydedildi: yürüme 340, koşu 640 cm/sn; Locomotion → JumpStart → InAir → Land → Locomotion; yürürken kazma vuruşunda üst gövde açık, bacaklar yürüyor; şok: KnockFall → KnockLying → KnockGetUp → Locomotion. Videolar `docs/video/f3_exit/host_view.mp4` ve `client_view.mp4`, kare özetleri `docs/img/f3_exit_*_view.png`.
+- [x] F0-08 duman testi geçiyor. — 2026-12-16, main `f1467eb`: RESULT PASS (14/14 checks passed, 0 errors).
 
 ---
 
