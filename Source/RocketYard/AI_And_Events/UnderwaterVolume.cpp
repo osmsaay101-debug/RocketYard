@@ -2,6 +2,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Components/BoxComponent.h"
+#include "Environment/SeaWaterVolume.h"
 
 AUnderwaterVolume::AUnderwaterVolume()
 {
@@ -34,9 +35,9 @@ void AUnderwaterVolume::OnWaterBeginOverlap(UPrimitiveComponent* OverlappedComp,
 
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor))
 	{
-		// Keep underground Volcano Mine shaft dry so inmates riding the elevator below ocean Z=65 don't drown!
-		const FVector Loc = Prisoner->GetActorLocation();
-		if (Loc.X >= -3600.f && Loc.X <= 0.f && Loc.Y >= 2000.f && Loc.Y <= 9000.f)
+		// F4-06: the sea water volumes decide; the volcano mine below sea level is not covered by them
+		float SurfaceZ = 0.f;
+		if (!USeaWaterLibrary::GetWaterSurfaceAt(this, Prisoner->GetActorLocation(), SurfaceZ))
 		{
 			return;
 		}

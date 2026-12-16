@@ -72,8 +72,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
 	TObjectPtr<UStaticMesh> Mesh_GoldNecklace;
 
+	/** Surface of the water the bobber landed in (from the sea water volume it hit) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
 	float WaterSurfaceZ = 65.f;
+
+	/** F4-06: after the bite the angler has this long to press the reel, or the fish takes the bait and is gone */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
+	float BiteWindowSeconds = 0.8f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> SplashSound;
@@ -117,6 +122,25 @@ public:
 	/** Server: Update Left-Click hold state while reeling a hooked catch */
 	void SetReelHeld(bool bHeld);
 
+	/** F4-06, the caster's own client: the left button went down or up. Reacts to the bite and drives the local reel. */
+	void LocalReelInput(bool bPressed);
+
+	/** True while this machine shows the reel gauge: the server is reeling, or the caster's client is already reeling ahead of it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	bool IsReelingForDisplay() const { return BobberState == EFishingBobberState::Reeling || bPredictedReeling; }
+
+	/** Server: reel reports from the caster's client that went past what is possible and were cut down */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	int32 GetClampedReelReports() const { return ClampedReelReports; }
+
+	/** F4-06: the caster's client reacted to the bite, ClientReactionSeconds after it saw it */
+	UFUNCTION(Server, Reliable)
+	void Server_ReactToBite(float ClientReactionSeconds);
+
+	/** F4-06: the caster's client runs the reel itself (so the gauge answers its button at once) and reports it */
+	UFUNCTION(Server, Unreliable)
+	void Server_ReportReel(float InSpeed, float InProgress, float InDanger, bool bHeld);
+
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayFishingSFX(int32 SfxType, const FVector& Location);
 
@@ -125,6 +149,24 @@ protected:
 	void OnRep_BobberState();
 
 private:
+	/** The reel rules, the same on every machine: holding speeds the reel up, letting go slows it down */
+	static void StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger);
+	bool IsCasterLocalHere() const;
+	/** Server: extra time a remote caster gets for the round trip (0 for the host's own prisoner) */
+	float GetRemoteAllowance() const;
+	void ServerTryStartReeling(bool bFromRemote, float ClientReactionSeconds);
+	void ServerFishTookBait();
+	void BeginLocalReel();
+
+	double BiteStartTime = 0.0;
+	double ReelStartTime = 0.0;
+	double LastReelReportTime = 0.0;
+	double LocalBiteSeenTime = -1.0;
+	bool bPredictedReeling = false;
+	bool bLocalReelHeld = false;
+	float ReportClock = 0.f;
+	int32 ClampedReelReports = 0;
+
 	void UpdateFishingLineVisual();
 	void RefreshHookedCatchVisual();
 	void SpawnShoreCatchAndFinish();

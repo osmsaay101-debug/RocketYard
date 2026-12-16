@@ -1,0 +1,33 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_113258_f4_06_fishing
+starting 2 player PIE
+PIE ready: 2 worlds
+[before_lag150] shore spots: [(-10530, -7000, 267), (-9880, -6400, 212)]
+PASS  found two shore spots facing the west sea  
+[before_lag150] server fish 1: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 1: caught (reel 6.6 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 2: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 2: caught (reel 6.4 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 3: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 3: caught (reel 6.6 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 4: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 5: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 4: caught (reel 6.7 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 6: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 5: caught (reel 6.6 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 7: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 8: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 6: caught (reel 6.7 s, max danger 0.20, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 9: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 7: caught (reel 6.5 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] server fish 10: caught (reel 3.7 s, max danger 0.00, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 8: caught (reel 6.7 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 9: caught (reel 6.7 s, max danger 0.22, missed bites 0, states FLYING/FLOATING/REELING)
+[before_lag150] client fish 10: caught (reel 6.6 s, max danger 0.19, missed bites 0, states FLYING/FLOATING/REELING)
+until 'all fish done' met after 133.28 s
+[before_lag150] server: caught per round [5, 5] of 5, missed bites 0, mean reel 3.7 s, results ['caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught']
+PASS  [before_lag150] server finished 10 fish  10
+[before_lag150] client: caught per round [5, 5] of 5, missed bites 0, mean reel 6.6 s, results ['caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught', 'caught']
+PASS  [before_lag150] client finished 10 fish  10
+PASS  [before_lag150] client catches as many as the host (within 1 per round)  host [5, 5] client [5, 5]
+screenshots saved: 0 (requested 0)
+RESULT PASS  (4/4 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_113258_f4_06_fishing

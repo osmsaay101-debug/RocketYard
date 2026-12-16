@@ -158,7 +158,16 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				if (AFishingBobber* Bobber = MyPrisoner->GetActiveFishingBobber())
 				{
-					if (Bobber->BobberState == EFishingBobberState::Reeling && !bIsInventoryOpen)
+					if (Bobber->BobberState == EFishingBobberState::Biting && !Bobber->IsReelingForDisplay() && !bIsInventoryOpen)
+					{
+						// F4-06: the bite only waits a moment
+						bShowFishing = true;
+						if (Txt_FishingGaugeHeader) { Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("ISIRDI! HEMEN [SOL TIK]!"))); Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
+						if (Txt_FishZoneBadge) { Txt_FishZoneBadge->SetText(FText::FromString(TEXT("SIMDI!"))); Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
+						if (Bar_FishingProgress) { Bar_FishingProgress->SetPercent(0.f); }
+						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(0.f); }
+					}
+					else if (Bobber->IsReelingForDisplay() && !bIsInventoryOpen)
 					{
 						bShowFishing = true;
 						const float Spd = FMath::Clamp(Bobber->ReelSpeed, 0.f, 1.f);

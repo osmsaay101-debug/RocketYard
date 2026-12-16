@@ -8,6 +8,7 @@
 #include "GameFramework/GameStateBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_Stamina.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
@@ -151,6 +152,33 @@ void URYTestLibrary::RebuildWidgetWithLateGameState(UUserWidget* Widget, float H
 				}
 			}
 		});
+	});
+#endif
+}
+
+void URYTestLibrary::PressPrimaryUseLater(ACH_Prisoner* Prisoner, bool bPressed)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Prisoner ? Prisoner->GetWorld() : nullptr;
+	if (!World || !Prisoner->IsLocallyControlled())
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakPrisoner = TWeakObjectPtr<ACH_Prisoner>(Prisoner), bPressed]()
+	{
+		ACH_Prisoner* P = WeakPrisoner.Get();
+		UCOMP_PrisonerTools* Tools = P ? P->GetToolsComponent() : nullptr;
+		if (Tools)
+		{
+			if (bPressed)
+			{
+				Tools->HandlePrimaryUse();
+			}
+			else
+			{
+				Tools->HandlePrimaryUseRelease();
+			}
+		}
 	});
 #endif
 }

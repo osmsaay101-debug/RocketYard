@@ -6,6 +6,7 @@
 #include "Core/GS_IslandState.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "Environment/SeaWaterVolume.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Sound/AmbientSound.h"
@@ -14,7 +15,6 @@
 
 namespace
 {
-	constexpr float AmbienceSeaLevel = 65.f;            // SM_Ocean_WithMineCutout, which has no collision
 	constexpr float SampleInterval = 0.2f;
 	constexpr int32 RingDirections = 12;
 	const float RingRadii[3] = { 700.f, 1800.f, 4000.f };
@@ -135,6 +135,7 @@ void AIslandAmbienceDirector::SampleSurroundings(const FVector& Listener)
 	FCollisionObjectQueryParams Objects;
 	Objects.AddObjectTypesToQuery(ECC_WorldStatic);
 	FCollisionQueryParams Query(SCENE_QUERY_STAT(AmbienceWater), false);
+	const float AmbienceSeaLevel = USeaWaterLibrary::GetSeaLevelZ(this);
 
 	float* Results[3] = { &WaterNear, &WaterMid, &WaterFar };
 	for (int32 Ring = 0; Ring < 3; ++Ring)
@@ -171,7 +172,8 @@ void AIslandAmbienceDirector::UpdateTargets(const FVector& Listener)
 	}
 
 	const bool bIndoors = AGM_PrisonIsland::IsInsideCellblock(Listener) && Listener.Z < 900.f;
-	const bool bUnderwater = Listener.Z < AmbienceSeaLevel - 10.f;
+	const bool bUnderwater = USeaWaterLibrary::IsPointInWater(this, Listener + FVector(0.f, 0.f, 10.f));
+	const float AmbienceSeaLevel = USeaWaterLibrary::GetSeaLevelZ(this);
 
 	const AGS_IslandState* Island = World->GetGameState<AGS_IslandState>();
 	const EDayPhase Phase = Island ? Island->CurrentPhase : EDayPhase::Day;

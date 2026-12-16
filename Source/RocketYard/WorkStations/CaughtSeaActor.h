@@ -54,6 +54,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
 	void ApplySlapFromHolder(ACH_Prisoner* Holder);
 
+	/** F4-06: for this long after it is caught, only the angler who caught it can pick it up */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
+	float CatcherOnlySeconds = 10.f;
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	bool IsLivingFish() const { return CatchType == ESeaCatchType::Mackerel || CatchType == ESeaCatchType::Snapper; }
 

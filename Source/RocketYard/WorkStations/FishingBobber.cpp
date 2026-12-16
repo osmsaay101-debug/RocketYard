@@ -10,6 +10,9 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
+#include "Engine/NetConnection.h"
+#include "Environment/SeaWaterVolume.h"
+#include "GameFramework/PlayerState.h"
 
 AFishingBobber::AFishingBobber()
 {
@@ -105,10 +108,11 @@ void AFishingBobber::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AFishingBobber, CasterPrisoner);
 	DOREPLIFETIME(AFishingBobber, BobberState);
 	DOREPLIFETIME(AFishingBobber, RolledCatchType);
-	DOREPLIFETIME(AFishingBobber, ReelSpeed);
-	DOREPLIFETIME(AFishingBobber, ReelProgress);
-	DOREPLIFETIME(AFishingBobber, EscapeDanger);
-	DOREPLIFETIME(AFishingBobber, bIsReelHeld);
+	// F4-06: the caster's own client runs the reel itself, so it does not get these back from the server
+	DOREPLIFETIME_CONDITION(AFishingBobber, ReelSpeed, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(AFishingBobber, ReelProgress, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(AFishingBobber, EscapeDanger, COND_SkipOwner);
+	DOREPLIFETIME_CONDITION(AFishingBobber, bIsReelHeld, COND_SkipOwner);
 }
 
 void AFishingBobber::BeginPlay()
@@ -150,7 +154,174 @@ void AFishingBobber::BeginPlay()
 
 void AFishingBobber::OnRep_BobberState()
 {
+	if (BobberState == EFishingBobberState::Biting)
+	{
+		if (LocalBiteSeenTime < 0.0 && GetWorld())
+		{
+			LocalBiteSeenTime = GetWorld()->GetTimeSeconds();
+		}
+	}
+	else
+	{
+		LocalBiteSeenTime = -1.0;
+	}
+	if (BobberState != EFishingBobberState::Reeling && BobberState != EFishingBobberState::Biting)
+	{
+		bPredictedReeling = false;
+	}
 	RefreshHookedCatchVisual();
+}
+
+void AFishingBobber::StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger)
+{
+	Speed = FMath::Clamp(Speed + (bHeld ? 0.85f : -0.68f) * Dt, 0.f, 1.f);
+
+	// Sweet spot = [0.32 .. 0.68]
+	if (Speed >= 0.32f && Speed <= 0.68f)
+	{
+		Danger = FMath::Max(0.f, Danger - Dt * 0.45f);
+		Progress = FMath::Min(1.f, Progress + Dt * 0.27f); // ~3.7 s of steady reeling
+	}
+	else if (Speed < 0.32f)
+	{
+		Danger += Dt * 0.30f;
+		Progress = FMath::Max(0.f, Progress - Dt * 0.04f);
+	}
+	else
+	{
+		Danger += Dt * 0.38f;
+		Progress = FMath::Min(0.94f, Progress + Dt * 0.08f);
+	}
+}
+
+bool AFishingBobber::IsCasterLocalHere() const
+{
+	return CasterPrisoner && CasterPrisoner->IsLocallyControlled();
+}
+
+float AFishingBobber::GetRemoteAllowance() const
+{
+	if (!CasterPrisoner || IsCasterLocalHere())
+	{
+		return 0.f;
+	}
+	float Rtt = 0.f;
+	if (const APlayerController* PC = Cast<APlayerController>(CasterPrisoner->GetController()))
+	{
+		if (const UNetConnection* Conn = PC->GetNetConnection())
+		{
+			Rtt = Conn->AvgLag;
+		}
+	}
+	if (Rtt <= 0.f)
+	{
+		if (const APlayerState* PS = CasterPrisoner->GetPlayerState())
+		{
+			Rtt = PS->GetPingInMilliseconds() / 1000.f;
+		}
+	}
+	// Never more than 0.6 s extra, whatever the connection claims
+	return FMath::Clamp(Rtt, 0.f, 0.6f) + 0.1f;
+}
+
+void AFishingBobber::ServerTryStartReeling(bool bFromRemote, float ClientReactionSeconds)
+{
+	if (!HasAuthority() || BobberState != EFishingBobberState::Biting || !GetWorld())
+	{
+		return;
+	}
+	// The client says how long it took after it saw the bite; the server only lets that cover the round trip
+	const double Elapsed = GetWorld()->GetTimeSeconds() - BiteStartTime;
+	bool bInTime = Elapsed <= BiteWindowSeconds + (bFromRemote ? GetRemoteAllowance() : 0.f);
+	if (bFromRemote && !(ClientReactionSeconds >= 0.f && ClientReactionSeconds <= BiteWindowSeconds + 0.02f))
+	{
+		bInTime = false;
+	}
+	if (!bInTime)
+	{
+		ServerFishTookBait();
+		return;
+	}
+
+	ReelSpeed = 0.48f; // Start inside the sweet spot so the player has reaction time
+	ReelProgress = 0.f;
+	EscapeDanger = 0.f;
+	bIsReelHeld = true;
+	BobberState = EFishingBobberState::Reeling;
+	ReelStartTime = LastReelReportTime = GetWorld()->GetTimeSeconds();
+	RefreshHookedCatchVisual();
+}
+
+void AFishingBobber::ServerFishTookBait()
+{
+	if (APC_PrisonerController* PC = CasterPrisoner ? Cast<APC_PrisonerController>(CasterPrisoner->GetController()) : nullptr)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("KACIRDIN! Balik yemi kapip kacti, bekle...")), ENotifySeverity::Warning);
+	}
+	Multicast_PlayFishingSFX(0, GetActorLocation());
+	BobberState = EFishingBobberState::Floating;
+	StateTimer = 0.f;
+	BiteWaitDuration = FMath::FRandRange(2.4f, 5.2f);
+	bIsReelHeld = false;
+	RefreshHookedCatchVisual();
+}
+
+void AFishingBobber::BeginLocalReel()
+{
+	bPredictedReeling = true;
+	ReelSpeed = 0.48f;
+	ReelProgress = 0.f;
+	EscapeDanger = 0.f;
+	ReportClock = 0.f;
+	RefreshHookedCatchVisual();
+}
+
+void AFishingBobber::LocalReelInput(bool bPressed)
+{
+	if (HasAuthority() || !IsCasterLocalHere() || !GetWorld())
+	{
+		return;
+	}
+	bLocalReelHeld = bPressed;
+	if (bPressed && BobberState == EFishingBobberState::Biting && !bPredictedReeling)
+	{
+		const float Reaction = LocalBiteSeenTime >= 0.0 ? static_cast<float>(GetWorld()->GetTimeSeconds() - LocalBiteSeenTime) : 0.f;
+		Server_ReactToBite(Reaction);
+		if (Reaction <= BiteWindowSeconds)
+		{
+			BeginLocalReel(); // the server will agree; start reeling now instead of a round trip later
+		}
+	}
+}
+
+void AFishingBobber::Server_ReactToBite_Implementation(float ClientReactionSeconds)
+{
+	// Who: only the caster's own connection can call this (the bobber is owned by its prisoner).
+	// How far / how often: one reaction per bite; it only counts while the server is in the bite.
+	ServerTryStartReeling(true, ClientReactionSeconds);
+}
+
+void AFishingBobber::Server_ReportReel_Implementation(float InSpeed, float InProgress, float InDanger, bool bHeld)
+{
+	// Who: only the caster's connection (owner). How often: any rate, it gains nothing, because the progress the
+	// server accepts is capped by how long it has itself been reeling (0.27 per second, the best possible play).
+	if (BobberState != EFishingBobberState::Reeling || IsCasterLocalHere() || !GetWorld()
+		|| !FMath::IsFinite(InSpeed) || !FMath::IsFinite(InProgress) || !FMath::IsFinite(InDanger))
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	const float Elapsed = static_cast<float>(Now - ReelStartTime);
+	const float MaxProgress = FMath::Min(1.f, 0.27f * (Elapsed + GetRemoteAllowance()) + 0.03f);
+	if (InProgress > MaxProgress + KINDA_SMALL_NUMBER)
+	{
+		++ClampedReelReports;
+	}
+	ReelProgress = FMath::Clamp(InProgress, 0.f, MaxProgress);
+	ReelSpeed = FMath::Clamp(InSpeed, 0.f, 1.f);
+	EscapeDanger = FMath::Clamp(InDanger, 0.f, 1.f);
+	bIsReelHeld = bHeld;
+	LastReelReportTime = Now;
 }
 
 void AFishingBobber::RefreshHookedCatchVisual()
@@ -248,6 +419,15 @@ void AFishingBobber::SetReelHeld(bool bHeld)
 	{
 		return;
 	}
+	if (BobberState == EFishingBobberState::Biting)
+	{
+		// The host's own prisoner reacts here; a remote client reacts through Server_ReactToBite
+		if (bHeld && IsCasterLocalHere())
+		{
+			ServerTryStartReeling(false, 0.f);
+		}
+		return;
+	}
 	bIsReelHeld = bHeld;
 }
 
@@ -258,9 +438,15 @@ void AFishingBobber::HandleReelInput()
 		return;
 	}
 
-	if (BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::Biting)
+	if (BobberState == EFishingBobberState::Reeling)
 	{
 		bIsReelHeld = true;
+		return;
+	}
+	if (BobberState == EFishingBobberState::Biting)
+	{
+		// Clicked as the fish bit, before this player's screen showed it
+		ServerTryStartReeling(!IsCasterLocalHere(), 0.f);
 		return;
 	}
 
@@ -295,11 +481,13 @@ void AFishingBobber::SpawnShoreCatchAndFinish()
 	FHitResult ShoreHit;
 	const FVector FrontStart = CasterLoc + Forward2D * 105.f + FVector(0.f, 0.f, 120.f);
 	const FVector FrontEnd = CasterLoc + Forward2D * 105.f - FVector(0.f, 0.f, 180.f);
-	if (GetWorld()->LineTraceSingleByChannel(ShoreHit, FrontStart, FrontEnd, ECC_Visibility, Params) && ShoreHit.ImpactPoint.Z > WaterSurfaceZ + 8.f)
+	if (GetWorld()->LineTraceSingleByChannel(ShoreHit, FrontStart, FrontEnd, ECC_Visibility, Params)
+		&& !USeaWaterLibrary::IsPointInWater(this, ShoreHit.ImpactPoint - FVector(0.f, 0.f, 8.f)))
 	{
 		ShoreTarget = ShoreHit.ImpactPoint + FVector(0.f, 0.f, 8.f);
 	}
-	else if (GetWorld()->LineTraceSingleByChannel(ShoreHit, CasterLoc + FVector(0.f, 0.f, 80.f), CasterLoc - FVector(0.f, 0.f, 160.f), ECC_Visibility, Params) && ShoreHit.ImpactPoint.Z > WaterSurfaceZ + 4.f)
+	else if (GetWorld()->LineTraceSingleByChannel(ShoreHit, CasterLoc + FVector(0.f, 0.f, 80.f), CasterLoc - FVector(0.f, 0.f, 160.f), ECC_Visibility, Params)
+		&& !USeaWaterLibrary::IsPointInWater(this, ShoreHit.ImpactPoint - FVector(0.f, 0.f, 4.f)))
 	{
 		ShoreTarget = ShoreHit.ImpactPoint + Forward2D * 28.f + FVector(0.f, 0.f, 8.f);
 	}
@@ -371,6 +559,21 @@ void AFishingBobber::Tick(float DeltaTime)
 
 	if (!HasAuthority())
 	{
+		// F4-06: the caster's own client reels locally and tells the server
+		if (IsCasterLocalHere() && (bPredictedReeling || BobberState == EFishingBobberState::Reeling))
+		{
+			if (!bPredictedReeling)
+			{
+				BeginLocalReel();
+			}
+			StepReelSim(DeltaTime, bLocalReelHeld, ReelSpeed, ReelProgress, EscapeDanger);
+			ReportClock += DeltaTime;
+			if (ReportClock >= 1.f / 15.f)
+			{
+				ReportClock = 0.f;
+				Server_ReportReel(ReelSpeed, ReelProgress, EscapeDanger, bLocalReelHeld);
+			}
+		}
 		return;
 	}
 
@@ -414,9 +617,11 @@ void AFishingBobber::Tick(float DeltaTime)
 			}
 		}
 
-		// Ocean water hit
-		if (NextLoc.Z <= WaterSurfaceZ)
+		// Sea water hit (only real sea water volumes: the mine and the cave below sea level are dry)
+		float HitSurfaceZ = 0.f;
+		if (USeaWaterLibrary::GetWaterSurfaceAt(this, NextLoc, HitSurfaceZ) && NextLoc.Z <= HitSurfaceZ && PrevLoc.Z >= HitSurfaceZ - 60.f)
 		{
+			WaterSurfaceZ = HitSurfaceZ;
 			SetActorLocation(FVector(NextLoc.X, NextLoc.Y, WaterSurfaceZ));
 			Velocity = FVector::ZeroVector;
 			BobberState = EFishingBobberState::Floating;
@@ -453,43 +658,32 @@ void AFishingBobber::Tick(float DeltaTime)
 			else if (R < 0.90f) RolledCatchType = ESeaCatchType::YellowBoot;
 			else                RolledCatchType = ESeaCatchType::GoldNecklace;
 
+			// F4-06: the fish bites; the angler has BiteWindowSeconds to press the reel
 			WaterHookLoc = GetActorLocation();
-			ReelSpeed = 0.48f; // Start gracefully inside sweet spot so player has reaction time!
-			ReelProgress = 0.f;
-			EscapeDanger = 0.f;
+			BiteStartTime = GetWorld()->GetTimeSeconds();
 			bIsReelHeld = false;
-			BobberState = EFishingBobberState::Reeling;
+			BobberState = EFishingBobberState::Biting;
 			RefreshHookedCatchVisual();
 			Multicast_PlayFishingSFX(1, WaterHookLoc);
 		}
 	}
+	else if (BobberState == EFishingBobberState::Biting)
+	{
+		if (GetWorld()->GetTimeSeconds() - BiteStartTime > BiteWindowSeconds + GetRemoteAllowance())
+		{
+			ServerFishTookBait();
+			return;
+		}
+	}
 	else if (BobberState == EFishingBobberState::Reeling)
 	{
-		// Update reel tension/speed from Left Click hold vs release
-		if (bIsReelHeld)
+		if (IsCasterLocalHere())
 		{
-			ReelSpeed = FMath::Clamp(ReelSpeed + DeltaTime * 0.85f, 0.f, 1.f);
+			StepReelSim(DeltaTime, bIsReelHeld, ReelSpeed, ReelProgress, EscapeDanger);
 		}
-		else
+		else if (GetWorld()->GetTimeSeconds() - LastReelReportTime > 3.0)
 		{
-			ReelSpeed = FMath::Clamp(ReelSpeed - DeltaTime * 0.68f, 0.f, 1.f);
-		}
-
-		// Evaluate speed zone: Sweet Spot = [0.32 .. 0.68]
-		if (ReelSpeed >= 0.32f && ReelSpeed <= 0.68f)
-		{
-			EscapeDanger = FMath::Max(0.f, EscapeDanger - DeltaTime * 0.45f);
-			ReelProgress = FMath::Min(1.f, ReelProgress + DeltaTime * 0.27f); // ~3.7s steady reeling
-		}
-		else if (ReelSpeed < 0.32f)
-		{
-			EscapeDanger += DeltaTime * 0.30f;
-			ReelProgress = FMath::Max(0.f, ReelProgress - DeltaTime * 0.04f);
-		}
-		else
-		{
-			EscapeDanger += DeltaTime * 0.38f;
-			ReelProgress = FMath::Min(0.94f, ReelProgress + DeltaTime * 0.08f);
+			EscapeDanger = 1.f; // the caster's client stopped reporting: the line goes slack
 		}
 
 		// Physically drag bobber + hooked 3D catch across water surface toward the caster's rod!

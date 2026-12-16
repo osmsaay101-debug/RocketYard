@@ -1,0 +1,276 @@
+{
+ "0": [
+  {
+   "cast_at": 0.4669266976416111,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 4.6832510009408,
+   "result": "caught"
+  },
+  {
+   "cast_at": 10.0835017003119,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 14.283636000007391,
+   "result": "caught"
+  },
+  {
+   "cast_at": 19.683973599225283,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 24.850004099309444,
+   "result": "caught"
+  },
+  {
+   "cast_at": 30.25018759816885,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 35.90017990022898,
+   "result": "caught"
+  },
+  {
+   "cast_at": 41.30016049742699,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 45.650550700724125,
+   "result": "caught"
+  },
+  {
+   "cast_at": 51.050050500780344,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 56.740079898387194,
+   "result": "caught"
+  },
+  {
+   "cast_at": 62.14083470031619,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 66.55742700025439,
+   "result": "caught"
+  },
+  {
+   "cast_at": 71.97331039980054,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 76.00612949952483,
+   "result": "caught"
+  },
+  {
+   "cast_at": 81.40655129775405,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 87.92299750074744,
+   "result": "caught"
+  },
+  {
+   "cast_at": 93.33969799801707,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING",
+    "REELING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 3.72,
+   "missed_bites": 0,
+   "reel_start": 99.42360679805279,
+   "result": "caught"
+  }
+ ],
+ "1": [
+  {
+   "cast_at": 0.4669266976416111,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 6.433234199881554,
+   "result": "caught"
+  },
+  {
+   "cast_at": 12.183802898973227,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 16.950684398412704,
+   "result": "caught"
+  },
+  {
+   "cast_at": 22.683505799621344,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 29.200203400105238,
+   "result": "caught"
+  },
+  {
+   "cast_at": 34.9170456007123,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 39.100094098597765,
+   "result": "caught"
+  },
+  {
+   "cast_at": 44.83430689945817,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 49.21790859848261,
+   "result": "caught"
+  },
+  {
+   "cast_at": 54.93372819945216,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.07,
+   "missed_bites": 0,
+   "reel_start": 60.60661989822984,
+   "result": "caught"
+  },
+  {
+   "cast_at": 66.35631589964032,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.07,
+   "missed_bites": 0,
+   "reel_start": 70.24030569940805,
+   "result": "caught"
+  },
+  {
+   "cast_at": 76.00612949952483,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 81.90734419971704,
+   "result": "caught"
+  },
+  {
+   "cast_at": 87.65645010024309,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.05,
+   "missed_bites": 0,
+   "reel_start": 93.65654549747705,
+   "result": "caught"
+  },
+  {
+   "cast_at": 99.37339039891958,
+   "states": [
+    "FLYING",
+    "FLOATING",
+    "BITING"
+   ],
+   "max_danger": 0.0,
+   "reel_s": 4.07,
+   "missed_bites": 0,
+   "reel_start": 105.6735562980175,
+   "result": "caught"
+  }
+ ]
+}

@@ -6,16 +6,15 @@
 #include "Core/PC_PrisonerController.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
+#include "Environment/SeaWaterVolume.h"
 
 namespace
 {
-	bool IsHeadBelowSea(const FVector& PawnLocation)
+	bool IsHeadBelowSea(const UObject* WorldContext, const FVector& PawnLocation)
 	{
-		constexpr float StashSeaLevel = 65.f;
 		constexpr float EyeHeight = 64.f;
-		// The volcano mine goes below sea level but stays dry
-		const bool bInMine = PawnLocation.X >= -3600.f && PawnLocation.X <= 0.f && PawnLocation.Y >= 2000.f && PawnLocation.Y <= 9000.f;
-		return !bInMine && PawnLocation.Z + EyeHeight < StashSeaLevel;
+		// F4-06: real sea water volumes; the volcano mine goes below sea level but is not covered, so it stays dry
+		return USeaWaterLibrary::IsPointInWater(WorldContext, PawnLocation + FVector(0.f, 0.f, EyeHeight));
 	}
 }
 
@@ -421,7 +420,7 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 	}
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
-	bIsUnderwater = bInWaterVolume && IsHeadBelowSea(GetOwner()->GetActorLocation());
+	bIsUnderwater = IsHeadBelowSea(this, GetOwner()->GetActorLocation());
 	if (bIsUnderwater && !(Prisoner && Prisoner->HasAdminCheat(EAdminCheat::InfiniteOxygen)))
 	{
 		if (CurrentOxygen > 0.f)

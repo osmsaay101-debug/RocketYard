@@ -8,6 +8,8 @@
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Environment/SeaWaterVolume.h"
+#include "GameFramework/PlayerState.h"
 
 ACaughtSeaActor::ACaughtSeaActor()
 {
@@ -212,7 +214,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		ToSea.Z = 0.f;
 		const float DistToSea2D = ToSea.Size();
 
-		if (DistToSea2D <= 85.f || CurLoc.Z <= WaterSurfaceZ + 8.f || FlopTotalTime >= 16.f)
+		if (DistToSea2D <= 85.f || USeaWaterLibrary::IsPointInWater(this, CurLoc - FVector(0.f, 0.f, 8.f)) || FlopTotalTime >= 16.f)
 		{
 			Multicast_PlayCatchSFX(1, CurLoc);
 			if (ACH_Prisoner* Caster = OriginalCaster.Get())
@@ -245,7 +247,7 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 		}
 
 		// If the slope dropped straight into the sea, the fish escaped!
-		if (SurfaceZ <= WaterSurfaceZ + 4.f)
+		if (USeaWaterLibrary::IsPointInWater(this, FVector(NextXY.X, NextXY.Y, SurfaceZ - 4.f)))
 		{
 			Multicast_PlayCatchSFX(1, NextXY);
 			if (ACH_Prisoner* Caster = OriginalCaster.Get())
@@ -283,6 +285,22 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 	}
 
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+
+	// F4-06: for the first CatcherOnlySeconds only the one who caught it can take it
+	if (ACH_Prisoner* Catcher = OriginalCaster.Get())
+	{
+		const float Age = GetGameTimeSinceCreation();
+		if (Catcher != Prisoner && Age < CatcherOnlySeconds)
+		{
+			if (PC)
+			{
+				const FString Who = Catcher->GetPlayerState() ? Catcher->GetPlayerState()->GetPlayerName() : FString(TEXT("baskasinin"));
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu av %s'in! %d sn sonra alabilirsin."), *Who,
+					FMath::CeilToInt(CatcherOnlySeconds - Age))), ENotifySeverity::Warning);
+			}
+			return;
+		}
+	}
 
 	if (IsLivingFish())
 	{

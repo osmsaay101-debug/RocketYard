@@ -1,0 +1,53 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_115047_f4_06_rules
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server: open sea, 1 m under the surface is water  got True
+PASS  server: open sea, 1 m above the surface is dry  got False
+PASS  server: east sea is water  got True
+PASS  server: mine room 1 m under sea level is dry  got False
+PASS  server: deep mine is dry  got False
+PASS  server: cave crystal chamber below sea level is dry  got False
+PASS  server: secret passage to the crater below sea level is dry  got False
+PASS  client: open sea, 1 m under the surface is water  got True
+PASS  client: open sea, 1 m above the surface is dry  got False
+PASS  client: east sea is water  got True
+PASS  client: mine room 1 m under sea level is dry  got False
+PASS  client: deep mine is dry  got False
+PASS  client: cave crystal chamber below sea level is dry  got False
+PASS  client: secret passage to the crater below sea level is dry  got False
+sea level 65.0
+cage floor at z -236 (sea level 65)
+mine (cage under sea level): bobber states ['FLYING', 'LANDED_ON_GROUND']
+PASS  mine (cage under sea level): the bobber lands on the ground  FLYING/LANDED_ON_GROUND
+PASS  mine (cage under sea level): the bobber never floats (not water)  FLYING/LANDED_ON_GROUND
+cave chamber floor at z 119.99999582767487
+cave: bobber states ['FLYING', 'LANDED_ON_GROUND']
+PASS  cave: the bobber lands on the ground  FLYING/LANDED_ON_GROUND
+PASS  cave: the bobber never floats (not water)  FLYING/LANDED_ON_GROUND
+client: bite passed without a press -> fish gone, waiting again (1)
+server: bite passed without a press -> fish gone, waiting again (1)
+client: bite passed without a press -> fish gone, waiting again (2)
+server: bite passed without a press -> fish gone, waiting again (2)
+server, 0.62 s after the client claimed progress 1.0: progress 0.16, clamped reports 1
+PASS  server cuts a client's impossible reel report down (no instant catch)  progress 0.16, clamped 1
+catch by server: SNAPPER
+catch by client: MACKEREL
+until 'both fish reeled in' met after 21.03 s
+server states: FLYING/FLOATING/BITING/FLOATING/BITING/FLOATING/BITING/REELING
+PASS  server: two bites passed without a press, both fish were lost (no reeling)  misses 2
+PASS  server: pressing 0.40 s after seeing the bite hooks the fish and it is reeled in  
+client states: FLYING/FLOATING/BITING/FLOATING/BITING/FLOATING/BITING/REELING
+PASS  client: two bites passed without a press, both fish were lost (no reeling)  misses 2
+PASS  client: pressing 0.40 s after seeing the bite hooks the fish and it is reeled in  
+until 'client catch 1 s old' met after 1.00 s
+the client takes its own catch within 10 s: client tries to take client's MACKEREL at 1.0 s -> taken
+PASS  the client takes its own catch within 10 s  age 1.0 s, taken
+client slapped its own fish twice (hands free again: True)
+until 'host catch 2 s old' met after 0.02 s
+the other player cannot take the host's catch at 2 s: client tries to take server's SNAPPER at 2.2 s -> refused
+PASS  the other player cannot take the host's catch at 2 s  age 2.2 s, refused
+until 'host catch 10.5 s old' met after 8.33 s
+the other player can take it after 10 s: client tries to take server's SNAPPER at 10.5 s -> taken
+PASS  the other player can take it after 10 s  age 10.5 s, taken
+screenshots saved: 0 (requested 0)
+RESULT PASS  (26/26 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_115047_f4_06_rules

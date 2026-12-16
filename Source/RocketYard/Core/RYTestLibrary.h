@@ -51,6 +51,11 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> Class, FVector Location, FRotator Rotation);
 
+	/** Presses (true) or releases (false) the left mouse button for this locally controlled prisoner on the next tick,
+	 *  through the same tool input path as the player (fishing cast/reel, swings). */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressPrimaryUseLater(ACH_Prisoner* Prisoner, bool bPressed);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };

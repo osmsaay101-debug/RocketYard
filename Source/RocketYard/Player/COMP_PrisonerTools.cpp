@@ -322,8 +322,9 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	{
 		if (ActiveFishingBobber != nullptr)
 		{
-			if (ActiveFishingBobber->BobberState == EFishingBobberState::Reeling || ActiveFishingBobber->BobberState == EFishingBobberState::Biting)
+			if (ActiveFishingBobber->IsReelingForDisplay() || ActiveFishingBobber->BobberState == EFishingBobberState::Biting)
 			{
+				ActiveFishingBobber->LocalReelInput(true); // F4-06: the caster's client reacts and reels at once
 				Server_SetFishingReelHeld(true);
 			}
 			else
@@ -361,6 +362,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	if (ActiveFishingBobber != nullptr)
 	{
+		ActiveFishingBobber->LocalReelInput(false);
 		Server_SetFishingReelHeld(false);
 	}
 	if (bChargingCast)
