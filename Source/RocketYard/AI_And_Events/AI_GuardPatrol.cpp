@@ -11,6 +11,7 @@
 #include "Components/PointLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/ABP_Guard.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/Material.h"
@@ -80,30 +81,13 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 		{
 			GuardMesh->SetMaterial(0, GuardMatFinder.Object);
 		}
+		GuardMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		GuardMesh->AnimClass = UABP_Guard::StaticClass();
+		GuardMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	}
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Idle.Anim_Guard_V3_Idle"));
-	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Walk.Anim_Guard_V3_Walk"));
-	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Run.Anim_Guard_V3_Run"));
-	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> TripFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Trip.Anim_Guard_V3_Trip"));
-	if (TripFinder.Succeeded()) { TripAnim = TripFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> StandUpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_StandUp.Anim_Guard_V3_StandUp"));
-	if (StandUpFinder.Succeeded()) { StandUpAnim = StandUpFinder.Object; }
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> TaseFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Tase.Anim_Guard_V3_Tase"));
 	TaseAnim = TaseFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WatchFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Watch.Anim_Guard_V3_Watch"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> PointFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Point.Anim_Guard_V3_Point"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> SearchFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Search.Anim_Guard_V3_Search"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> InspectFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Inspect.Anim_Guard_V3_Inspect"));
-	ActAnims = { nullptr, WatchFinder.Object, PointFinder.Object, SearchFinder.Object, InspectFinder.Object };
 
 	ChestLamp = CreateDefaultSubobject<USpotLightComponent>(TEXT("ChestLamp"));
 	ChestLamp->SetupAttachment(GetCapsuleComponent());
@@ -194,7 +178,14 @@ void AAI_GuardPatrol::BeginPlay()
 	}
 
 	RefreshTaserVisuals();
-	UpdateLocomotionAnimation();
+	// Guards placed in the map before F3-02 saved the old single-clip mode
+	if (USkeletalMeshComponent* GuardMesh = GetMesh())
+	{
+		if (GuardMesh->GetAnimationMode() != EAnimationMode::AnimationBlueprint || GuardMesh->GetAnimClass() != UABP_Guard::StaticClass())
+		{
+			GuardMesh->SetAnimInstanceClass(UABP_Guard::StaticClass());
+		}
+	}
 }
 
 void AAI_GuardPatrol::SnapToGroundSafe()
@@ -292,10 +283,10 @@ void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
 	RefreshTaserVisuals();
 	if (TaseAnim && TripPhaseTimer <= 0.f && StandUpPhaseTimer <= 0.f)
 	{
-		AttackAnimTimer = 1.1f;
-		ActiveLocomotionAnim = TaseAnim;
-		GetMesh()->SetPlayRate(1.f);
-		GetMesh()->PlayAnimation(TaseAnim, false);
+		if (URYCharacterAnimInstance* Anim = Cast<URYCharacterAnimInstance>(GetMesh()->GetAnimInstance()))
+		{
+			Anim->PlayUpperBody(TaseAnim);
+		}
 	}
 
 	if (TaserSound && GetWorld())
@@ -306,41 +297,22 @@ void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
 
 void AAI_GuardPatrol::Multicast_PlayTripAndFall_Implementation()
 {
+	// The animation graph plays the trip while the timer runs (GetDownPhase)
 	TripPhaseTimer = 2.60f;
 	StandUpPhaseTimer = 0.f;
-
-	if (USkeletalMeshComponent* GuardMesh = GetMesh())
-	{
-		if (TripAnim)
-		{
-			ActiveLocomotionAnim = TripAnim;
-			GuardMesh->PlayAnimation(TripAnim, false);
-			GuardMesh->SetPlayRate(1.05f);
-		}
-	}
 }
 
 void AAI_GuardPatrol::Multicast_PlayStandUp_Implementation()
 {
+	// The graph plays the shortened stand-up; the guard stays down exactly as long as it takes
 	TripPhaseTimer = 0.f;
-	StandUpPhaseTimer = 3.90f;
-
-	if (USkeletalMeshComponent* GuardMesh = GetMesh())
-	{
-		if (StandUpAnim)
-		{
-			ActiveLocomotionAnim = StandUpAnim;
-			GuardMesh->PlayAnimation(StandUpAnim, false);
-			GuardMesh->SetPlayRate(2.85f);
-		}
-	}
+	StandUpPhaseTimer = UABP_Guard::GetStandUpSeconds();
 }
 
 void AAI_GuardPatrol::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	AttackAnimTimer = FMath::Max(0.f, AttackAnimTimer - DeltaSeconds);
 	ChestLamp->SetVisibility(GetPhase() == EDayPhase::Night);
 
 	// Electric blue spark flicker on taser when chasing or firing
@@ -389,8 +361,6 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		if (StandUpPhaseTimer <= 0.f)
 		{
 			StandUpPhaseTimer = 0.f;
-			GetMesh()->SetPlayRate(1.0f);
-			ActiveLocomotionAnim = nullptr;
 		}
 		return;
 	}
@@ -423,8 +393,6 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			LookForPrisoners(DeltaSeconds);
 		}
 	}
-
-	UpdateLocomotionAnimation();
 }
 
 EDayPhase AAI_GuardPatrol::GetPhase() const
@@ -595,7 +563,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 
 	// Check if the chubby guard trips over his own feet while sprinting!
 	NextTripCheckTimer -= DeltaSeconds;
-	if (NextTripCheckTimer <= 0.f && Dist2D > TaseRange + 40.f && TripAnim)
+	if (NextTripCheckTimer <= 0.f && Dist2D > TaseRange + 40.f)
 	{
 		if (!bHasTrippedThisChase || FMath::FRand() < 0.45f)
 		{
@@ -868,42 +836,6 @@ FText AAI_GuardPatrol::GetInteractPrompt_Implementation() const
 	const ACH_Prisoner* Prisoner = LocalPlayer ? Cast<ACH_Prisoner>(LocalPlayer->GetPawn()) : nullptr;
 	const bool bBribe = Prisoner && (Prisoner->IsHandsUp() || Prisoner->GetStashComponent()->SuspicionLevel >= BribeWorthSuspicion);
 	return FText::FromString(bBribe ? FString::Printf(TEXT("[E] Rusvet Ver ($%d)"), BribePrice) : TEXT("[E] Gardiyanla Konus"));
-}
-
-void AAI_GuardPatrol::UpdateLocomotionAnimation()
-{
-	if (TripPhaseTimer > 0.f || StandUpPhaseTimer > 0.f || AttackAnimTimer > 0.f)
-	{
-		return;
-	}
-
-	USkeletalMeshComponent* GuardMesh = GetMesh();
-	if (!GuardMesh || !GuardMesh->GetSkeletalMeshAsset())
-	{
-		return;
-	}
-
-	const float Speed2D = GetVelocity().Size2D();
-	UAnimSequence* DesiredAnim = IdleAnim;
-	if (Speed2D >= 320.f && RunAnim)
-	{
-		DesiredAnim = RunAnim;
-	}
-	else if (Speed2D >= 15.f && WalkAnim)
-	{
-		DesiredAnim = WalkAnim;
-	}
-	else if (UAnimSequence* ActAnim = ActAnims[static_cast<int32>(Act)])
-	{
-		DesiredAnim = ActAnim;
-	}
-
-	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
-	{
-		ActiveLocomotionAnim = DesiredAnim;
-		GuardMesh->SetPlayRate(1.0f);
-		GuardMesh->PlayAnimation(DesiredAnim, true);
-	}
 }
 
 bool AAI_GuardPatrol::CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const

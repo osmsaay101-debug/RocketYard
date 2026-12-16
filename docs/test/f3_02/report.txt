@@ -1,0 +1,73 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_081335_f3_02_guard
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  guards are in the map  count=3
+following AI_GuardPatrol_1 at <Struct 'Vector' (0x0000020870F79E10) {x: 11715.417439, y: -15807.722891, z: 538.449997}>
+PASS  guard uses the ABP_Guard graph (server)  ABP_Guard
+PASS  guard uses the ABP_Guard graph (client)  ABP_Guard
+guard strides (cm/s, left/right touch-down): [(72.0, 0.256, 0.756), (401.2, 0.311, 0.811)]
+screenshot requested: patrol_start
+screenshot requested: patrol
+screenshot requested: seq_00
+screenshot requested: seq_01
+screenshot requested: seq_02
+screenshot requested: seq_03
+screenshot requested: seq_04
+screenshot requested: seq_05
+screenshot requested: seq_06
+screenshot requested: seq_07
+screenshot requested: seq_08
+screenshot requested: seq_09
+screenshot requested: seq_10
+screenshot requested: seq_11
+screenshot requested: chase
+screenshot requested: seq_12
+screenshot requested: seq_13
+screenshot requested: seq_14
+screenshot requested: seq_15
+screenshot requested: seq_16
+screenshot requested: seq_17
+screenshot requested: seq_18
+screenshot requested: seq_19
+screenshot requested: seq_20
+screenshot requested: seq_21
+screenshot requested: trip
+screenshot requested: seq_22
+screenshot requested: seq_23
+screenshot requested: seq_24
+screenshot requested: seq_25
+screenshot requested: seq_26
+screenshot requested: seq_27
+screenshot requested: seq_28
+screenshot requested: seq_29
+screenshot requested: seq_30
+screenshot requested: seq_31
+screenshot requested: seq_32
+screenshot requested: seq_33
+screenshot requested: stand_up
+screenshot requested: stand_up_late
+screenshot requested: back_up
+screenshot requested: tase
+patrol on server: 283 of 469 frame pairs moving steadily
+patrol on server: ground 239 cm/s, planted foot median 40 cm/s -> slide 17% (150 planted samples); last: State=Locomotion StateTime=4.96 Speed=240 W=[0.00,0.00,0.43,0.57] Phase=0.996 Backward=0 HipYaw=0.0 Overlay=0/0.00 Upper=0.00 Layers=1
+PASS  patrol on server: planted foot slides < 20% of ground speed  ground 239, foot 40, slide 17%
+patrol on client: 285 of 469 frame pairs moving steadily
+patrol on client: ground 244 cm/s, planted foot median 39 cm/s -> slide 16% (154 planted samples); last: State=Locomotion StateTime=4.97 Speed=240 W=[0.00,0.00,0.43,0.57] Phase=0.569 Backward=0 HipYaw=-0.4 Overlay=0/0.00 Upper=0.00 Layers=1
+PASS  patrol on client: planted foot slides < 20% of ground speed  ground 244, foot 39, slide 16%
+chase on server: 152 of 170 frame pairs moving steadily
+chase on server: ground 410 cm/s, planted foot median 53 cm/s -> slide 13% (54 planted samples); last: State=Locomotion StateTime=4.47 Speed=410 W=[0.00,0.00,0.00,1.00] Phase=0.297 Backward=0 HipYaw=-0.0 Overlay=0/0.00 Upper=0.00 Layers=1
+PASS  chase on server: planted foot slides < 20% of ground speed  ground 410, foot 53, slide 13%
+chase on client: 150 of 170 frame pairs moving steadily
+chase on client: ground 421 cm/s, planted foot median 54 cm/s -> slide 13% (63 planted samples); last: State=Locomotion StateTime=4.56 Speed=410 W=[0.00,0.00,0.00,1.00] Phase=0.885 Backward=0 HipYaw=-0.2 Overlay=0/0.00 Upper=0.00 Layers=1
+PASS  chase on client: planted foot slides < 20% of ground speed  ground 421, foot 54, slide 13%
+trip on server: [('TRIP', -0.85, 3.54), ('STAND_UP', 2.71, 2.39), ('LOCOMOTION', 5.12, 4.64)]
+PASS  trip: Trip -> StandUp -> on its feet (server)  ['TRIP', 'STAND_UP', 'LOCOMOTION']
+PASS  guard is up within 3 s of landing (server)  stand-up 2.39 s
+trip on client: [('TRIP', -0.94, 3.62), ('STAND_UP', 2.69, 2.39), ('LOCOMOTION', 5.1, 4.66)]
+PASS  trip: Trip -> StandUp -> on its feet (client)  ['TRIP', 'STAND_UP', 'LOCOMOTION']
+PASS  guard is up within 3 s of landing (client)  stand-up 2.39 s
+PASS  taser shot plays on the upper body (server)  max Upper weight 1.00
+PASS  taser shot plays on the upper body (client)  max Upper weight 1.00
+states seen: ['ACT', 'LOCOMOTION', 'STAND_UP', 'TRIP']
+screenshots saved: 42 (requested 42)
+RESULT PASS  (13/13 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_081335_f3_02_guard

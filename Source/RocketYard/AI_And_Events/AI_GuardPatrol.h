@@ -125,27 +125,16 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Audio")
 	TObjectPtr<USoundBase> TaserSound;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
-	TObjectPtr<UAnimSequence> IdleAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
-	TObjectPtr<UAnimSequence> WalkAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
-	TObjectPtr<UAnimSequence> RunAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
-	TObjectPtr<UAnimSequence> TripAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
-	TObjectPtr<UAnimSequence> StandUpAnim;
-
+	// Locomotion, trip, stand-up and the standing acts are played by the UABP_Guard animation graph (F3-02).
+	// The taser shot is a one-shot on its upper-body slot.
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
 	TObjectPtr<UAnimSequence> TaseAnim;
 
-	/** Standing clips, indexed by EGuardAct */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Guard|Animation")
-	TArray<TObjectPtr<UAnimSequence>> ActAnims;
+	/** For the animation graph: 0 standing, 1 tripping, 2 getting up */
+	uint8 GetDownPhase() const { return TripPhaseTimer > 0.f ? 1 : (StandUpPhaseTimer > 0.f ? 2 : 0); }
+
+	/** For the animation graph: what a standing guard is busy with */
+	EGuardAct GetAct() const { return Act; }
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
 	TObjectPtr<USpotLightComponent> ChestLamp;
@@ -179,7 +168,6 @@ private:
 	FVector MoveGoal = FVector::ZeroVector;
 	float BestGoalDistance = 0.f;
 	float NoProgressTimer = 0.f;
-	float AttackAnimTimer = 0.f;
 
 	EDayPhase GetPhase() const;
 	void TickChase(float DeltaSeconds);
@@ -198,11 +186,7 @@ private:
 	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message, ENotifySeverity Severity = ENotifySeverity::Info);
 
 	void RefreshTaserVisuals();
-	void UpdateLocomotionAnimation();
 	void SnapToGroundSafe();
-
-	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
 
 	UPROPERTY(Transient)
 	TWeakObjectPtr<ACH_Prisoner> ChaseTarget;
