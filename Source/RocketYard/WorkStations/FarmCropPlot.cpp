@@ -1,4 +1,6 @@
 #include "WorkStations/FarmCropPlot.h"
+#include "WorkStations/RYWorkCoopSubsystem.h"
+#include "Player/COMP_PrisonerTools.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -1085,7 +1087,7 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	}
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
-	if (!Prisoner)
+	if (!Prisoner || !Prisoner->GetStashComponent() || !Prisoner->GetToolsComponent())
 	{
 		return;
 	}
@@ -1094,8 +1096,37 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-	if (!Stash)
+	// F5-06: one harvester per cob; the cob is only picked by following its click order
+	if (ACH_Prisoner* Other = CurrentHarvester.Get())
+	{
+		if (Other != Prisoner && Other->GetToolsComponent() && Other->GetToolsComponent()->HarvestStalkIs(this))
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kocani baskasi kopariyor.")), ENotifySeverity::Warning);
+			}
+			return;
+		}
+		if (Other == Prisoner && Other->GetToolsComponent()->HarvestStalkIs(this))
+		{
+			return; // already on it: the clicks do the work
+		}
+	}
+	if (Prisoner->GetToolsComponent()->BeginCornHarvest(this))
+	{
+		CurrentHarvester = Prisoner;
+	}
+}
+
+void ACornStalkHarvestActor::FinishHarvest(ACH_Prisoner* Harvester, bool bSuccess, const FString& FailReason)
+{
+	if (!HasAuthority() || !Harvester || CurrentHarvester.Get() != Harvester)
+	{
+		return;
+	}
+	CurrentHarvester.Reset();
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Harvester->GetController());
+	if (!bHasRipeCob)
 	{
 		return;
 	}
@@ -1104,13 +1135,36 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	RegrowTimer = 0.f;
 	RefreshCobVisual();
 
+	if (!bSuccess)
+	{
+		// F5-06 failure: the cob is ruined, no corn, it has to regrow
+		LastHarvestYield = -1;
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FailReason + FString::Printf(TEXT(" Misir ziyan oldu (%d sn sonra yeniden olgunlasir)."), FMath::RoundToInt(RegrowSeconds))), ENotifySeverity::Danger);
+		}
+		return;
+	}
+
+	UCOMP_PrisonerStash* Stash = Harvester->GetStashComponent();
+	if (!Stash)
+	{
+		return;
+	}
+
+	// F5-06 co-op (server): another prisoner picking these rows right now -> one more corn
+	AController* Partner = nullptr;
+	const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Harvester->GetController(), EWorkJobType::Farming, GetActorLocation(),
+		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Farming), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Farming), &Partner);
+
 	FInventoryItemData CornItem;
 	CornItem.ItemId = FName(TEXT("Hay")); // Keeps existing Hay quota slot wired across GS_IslandState & QuotaDropoff!
 	CornItem.DisplayName = FText::FromString(TEXT("Misir"));
 	CornItem.Category = EItemCategory::LegalQuota;
-	CornItem.Quantity = 1;
+	CornItem.Quantity = 1 + (bCoop ? FMath::Max(0, CoopExtraCorn) : 0);
 	CornItem.QuotaValue = 1;
 	Stash->AddLegalItem(CornItem);
+	LastHarvestYield = CornItem.Quantity;
 
 	int32 CornCount = 0;
 	for (const FInventoryItemData& Entry : Stash->LegalBasket)
@@ -1121,19 +1175,20 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 		}
 	}
 
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	if (PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+1 Olgun Misir koparildi! (Misir Sepeti: %d)"), CornCount)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Olgun Misir koparildi! (Misir Sepeti: %d)"), CornItem.Quantity, CornCount)
+			+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraCorn, Partner) : FString())), ENotifySeverity::Success);
 	}
 
 	// 20% chance a Thief Mole bursts out at your feet!
-	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.20f);
+	AFarmMole::TryAmbushPrisoner(GetWorld(), Harvester, 0.20f);
 }
 
 FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
 {
 	return bHasRipeCob
-		? FText::FromString(TEXT("[E] Olgun Misiri Kopar (+1 Misir)"))
+		? FText::FromString(TEXT("[E] Olgun Misiri Kopar (sonra SOL/SAG sirasi)"))
 		: FText::GetEmpty();
 }
 

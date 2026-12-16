@@ -11,6 +11,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
+#include "WorkStations/CaughtSeaActor.h"
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
 {
@@ -222,5 +223,46 @@ void URYTestLibrary::ExhaustStaminaLater(ACH_Prisoner* Prisoner)
 			}
 		}
 	});
+#endif
+}
+
+void URYTestLibrary::PressSecondaryUseLater(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Prisoner ? Prisoner->GetWorld() : nullptr;
+	if (!World || !Prisoner->IsLocallyControlled())
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakPrisoner = TWeakObjectPtr<ACH_Prisoner>(Prisoner)]()
+	{
+		ACH_Prisoner* P = WeakPrisoner.Get();
+		if (UCOMP_PrisonerTools* Tools = P ? P->GetToolsComponent() : nullptr)
+		{
+			Tools->HandleSecondaryUse();
+		}
+	});
+#endif
+}
+
+AActor* URYTestLibrary::SpawnLiveFishForTest(ACH_Prisoner* Caster, FVector Location)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Caster ? Caster->GetWorld() : nullptr;
+	if (!World || !Caster->HasAuthority())
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	ACaughtSeaActor* Fish = World->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), Location, FRotator::ZeroRotator, Params);
+	if (Fish)
+	{
+		// lands where it starts; the sea is far off so it does not flop away during the test
+		Fish->InitCatch(ESeaCatchType::Mackerel, Location, Location, Location + FVector(20000.f, 0.f, 0.f), Location.Z - 500.f, Caster);
+	}
+	return Fish;
+#else
+	return nullptr;
 #endif
 }

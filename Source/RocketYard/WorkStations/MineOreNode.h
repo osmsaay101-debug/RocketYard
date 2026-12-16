@@ -49,6 +49,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mining")
 	int32 DropQuantity = 2;
 
+	/** F5-06 (tests): how many ore the last shatter dropped (co-op adds one) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Mining")
+	int32 LastDropQuantity = 0;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mining")
 	int32 OreBaseValue = 35;
 

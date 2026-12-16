@@ -2,6 +2,8 @@
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Stamina.h"
+#include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -474,6 +476,12 @@ void AChoppableTree::RandomizeWeakSpot(const FVector& PreferredWorldDir)
 	WeakSpotRelRot = FRotationMatrix::MakeFromZ(OutNormal).Rotator();
 }
 
+int32 AChoppableTree::GetRhythmComboFor(ACH_Prisoner* Chopper) const
+{
+	const FChopRhythm* R = Rhythm.Find(Chopper);
+	return R ? R->Combo : 0;
+}
+
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
 {
 	if (!HasAuthority() || TreeState != ETreeState::Standing || !Chopper)
@@ -481,26 +489,67 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		return;
 	}
 	LastChopper = Chopper;
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController());
+
+	// F5-06 rhythm, timed on the server clock: rushed swings glance off and cost stamina; swings on the beat stack up
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	FChopRhythm& Beat = Rhythm.FindOrAdd(Chopper);
+	const double Gap = Now - Beat.LastHit;
+	Beat.LastHit = Now;
+	if (Gap < RhythmMinGap)
+	{
+		Beat.Combo = 0;
+		float Lost = 0.f;
+		if (UCOMP_Stamina* Stamina = Chopper->GetStaminaComponent())
+		{
+			Lost = Stamina->DrainStamina(RushStaminaPenalty);
+		}
+		Multicast_OnTreeHit(ImpactPoint, false, WeakSpotRelLoc, WeakSpotRelRot);
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("RITIM BOZULDU! Cok acele vurdun, balta kaydi (-%d dayaniklilik). Tempoyla vur!"), FMath::RoundToInt(Lost > 0.f ? Lost : RushStaminaPenalty))), ENotifySeverity::Warning);
+		}
+		return;
+	}
+	Beat.Combo = (Gap <= RhythmMaxGap) ? Beat.Combo + 1 : 0;
+	const bool bOnBeat = Beat.Combo >= 2;
+
+	// F5-06 co-op (server): another prisoner chopping this same tree right now -> the fall drops an extra log
+	AController* Partner = nullptr;
+	const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Chopper->GetController(), EWorkJobType::Woodcutting, GetActorLocation(),
+		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Woodcutting), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Woodcutting), &Partner);
+	if (bCoop)
+	{
+		bCoopFell = true;
+		CoopChoppers.AddUnique(Chopper);
+		if (ACH_Prisoner* PartnerPawn = Partner ? Cast<ACH_Prisoner>(Partner->GetPawn()) : nullptr)
+		{
+			CoopChoppers.AddUnique(PartnerPawn);
+		}
+	}
 
 	const FVector WeakWorld = RootPivot->GetComponentTransform().TransformPosition(WeakSpotRelLoc);
 	const bool bIsCritical = WeakSpotMarker && WeakSpotMarker->IsVisible() && FVector::Dist(ImpactPoint, WeakWorld) <= WeakSpotRadius;
-	const int32 Damage = bIsCritical ? 2 : 1;
+	const int32 Damage = (bIsCritical ? 2 : 1) + (bOnBeat ? 1 : 0);
 
 	CurrentHealth = FMath::Max(0, CurrentHealth - Damage);
 
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
+	if (PC)
 	{
+		const FString BeatText = bOnBeat ? FString::Printf(TEXT(" RITIM x%d (+1)"), Beat.Combo) : FString();
+		const FString CoopText = bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraLogs, Partner) + TEXT(" devrilince kutuk") : FString();
 		if (CurrentHealth <= 0)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC DEVRILIYOR! Kutukleri topla!")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC DEVRILIYOR! Kutukleri topla!") + CoopText));
 		}
 		else if (bIsCritical)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KRITIK VURUS (2x)! Kalan: %d/%d"), CurrentHealth, MaxHealth)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KRITIK VURUS (2x)! Kalan: %d/%d"), CurrentHealth, MaxHealth) + BeatText + CoopText));
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan: %d/%d (Sari noktaya vur = 2x!)"), CurrentHealth, MaxHealth)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan: %d/%d (Sari nokta = 2x, tempolu vur = +1)"), CurrentHealth, MaxHealth) + BeatText + CoopText));
 		}
 	}
 
@@ -525,7 +574,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
 		if (FMath::FRand() <= 0.18f)
 		{
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
+			if (PC)
 			{
 				FInventoryItemData HiddenWatch;
 				HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
@@ -601,7 +650,23 @@ void AChoppableTree::SpawnFallenLogs()
 	}
 
 	const FVector BaseLoc = GetActorLocation();
-	const int32 Count = FMath::Clamp(LogsToSpawn, 1, 5);
+	const int32 Extra = bCoopFell ? FMath::Max(0, CoopExtraLogs) : 0;
+	const int32 Count = FMath::Clamp(LogsToSpawn + Extra, 1, 6);
+	LastLogsDropped = Count;
+	if (Extra > 0)
+	{
+		for (const TWeakObjectPtr<ACH_Prisoner>& Who : CoopChoppers)
+		{
+			if (APC_PrisonerController* WhoPC = Who.IsValid() ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
+			{
+				WhoPC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+					TEXT("Agaci birlikte devirdiniz! %d kutuk dustu [CO-OP BONUSU! +%d kutuk]"), Count, Extra)), ENotifySeverity::Success);
+			}
+		}
+	}
+	bCoopFell = false;
+	CoopChoppers.Reset();
+	Rhythm.Reset();
 	FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(FallenLogGroundTrace), false);
 	TraceParams.AddIgnoredActor(this);
 	FCollisionObjectQueryParams ObjParams;

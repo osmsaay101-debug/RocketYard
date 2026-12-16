@@ -1,0 +1,48 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_175412_f5_06_work_jobs
+starting 2 player PIE
+PIE ready: 2 worlds
+corn picked for the test, distances from the first: [0, 163, 352, 455, 623]
+legal ore walls: 6
+PASS  test has two trees, five ripe cobs and two legal ore walls  
+PASS  wood: third swing on the beat does 2 (base 1 + rhythm 1): 10 -> 8, beat x2  
+until 'server: rhythm x2 on the hit message' met after 0.02 s
+PASS  wood: a rushed swing (0.2 s) glances off: health 8 -> 8, beat reset to 0  
+PASS  wood: the rushed swing cost stamina 100.0 -> 92.0  
+until 'server: rhythm broken, stamina lost' met after 0.02 s
+PASS  wood: a tree felled alone drops 3 logs (3)  
+until 'client: co-op bonus on the client's chop' met after 0.02 s
+PASS  wood: a tree felled together drops 4 logs (4)  
+until 'client: felled together (+1 log)' met after 0.02 s
+until 'server: felled together (+1 log)' met after 0.02 s
+until 'client got the 4-step click order' met after 0.02 s
+client's order: ['SAG', 'SOL', 'SAG', 'SOL']
+PASS  farm: the client's HUD shows the click order: 'MISIR KOPAR: [SAG] SOL SAG SOL'  
+until 'HUD order after two clicks' met after 0.03 s
+PASS  farm: the client's HUD shows the click order: 'MISIR KOPAR: - - [SAG] SOL'  
+PASS  farm: the client's clicks in order picked cob 0: yield 1, ripe False  
+until 'client: +1 corn' met after 0.02 s
+until 'order for cob 1' met after 0.02 s
+PASS  farm: a wrong click -> cob ruined, no corn (ripe=False, yield=-1, Hay 1 -> 1)  
+until 'client: wrong click ruined the cob' met after 0.02 s
+until 'order for cob 2' met after 0.02 s
+PASS  farm: no clicks for 6 s -> cob ruined, no corn (ripe=False, yield=-1, Hay 1 -> 1)  
+until 'client: ran out of time' met after 0.02 s
+PASS  farm: the host picks cob 3 right after the client picked these rows: co-op for the host too, yield 2  
+until 'order for cob 4' met after 0.02 s
+client's order: ['SAG', 'SOL', 'SAG', 'SAG']
+PASS  farm: picking next to the host gives one more corn: yield 2  
+until 'client: co-op corn bonus' met after 0.02 s
+PASS  mine: host alone breaks ore wall 1: 2 ore (normal 2)  
+PASS  mine: the host breaks ore wall 2 the client helped on: 3 ore (normal 2 + 1)  
+until 'server: co-op ore bonus' met after 0.02 s
+PASS  fish: the client's prisoner holds the fish (<CaughtSeaState.HELD_IN_HAND: 3>)  
+PASS  fish: alone: 1 fish into the basket (want 1)  
+until 'client: +1 fish message' met after 0.02 s
+PASS  fish: the host cast a line next to the client  
+PASS  fish: the client's prisoner holds the fish (<CaughtSeaState.HELD_IN_HAND: 3>)  
+PASS  fish: with the host fishing nearby: 2 fish into the basket (want 2)  
+until 'client: co-op fish bonus' met after 0.02 s
+client notices seen: ['Kut! Kalan: 10/12 (Sari nokta = 2x, tempolu vur = +1) [CO-OP BONUSU! +1, DESKTOP-CG5EGQM-2E01 ile] devrilince kutuk', 'Agaci birlikte devirdiniz! 4 kutuk dustu [CO-OP BONUSU! +1 kutuk]', 'Kocani bukup kopar: sirayla tikla (SOL / SAG fare), 6 sn! Yanlis tik kocani ezer.', '+1 Olgun Misir koparildi! (Misir Sepeti: 1)', 'Yanlis tik (SOL bekleniyordu), kocan ezildi! Misir ziyan oldu (52 sn sonra yeniden olgunlasir).', 'Gec kaldin, kocan kurudu! Misir ziyan oldu (52 sn sonra yeniden olgunlasir).', '+2 Olgun Misir koparildi! (Misir Sepeti: 3) [CO-OP BONUSU! +1, DESKTOP-CG5EGQM-2E01 ile]', 'KOSTEBEK AYAGININ DIBINDEN CIKTI! [Misir] calip misirlara kacti! Yakalayip OLDUR!', 'Baligi yakaladin! Cirpiniyor: [SOL TIK] veya [E] ile 2 kez tokatla!', 'BALIGA TOKAT ATTIN! (1/2) Bir kez daha vur!', '+1 Uskumru Baligi sepete girdi!', '+2 Uskumru Baligi sepete girdi! [CO-OP BONUSU! +1, DESKTOP-CG5EGQM-2E01 ile]']
+host notices seen: ['Kut! Kalan: 11/12 (Sari nokta = 2x, tempolu vur = +1)', 'Kut! Kalan: 10/12 (Sari nokta = 2x, tempolu vur = +1)', 'Kut! Kalan: 8/12 (Sari nokta = 2x, tempolu vur = +1) RITIM x2 (+1)', 'RITIM BOZULDU! Cok acele vurdun, balta kaydi (-8 dayaniklilik). Tempoyla vur!', 'Kut! Kalan: 2/12 (Sari nokta = 2x, tempolu vur = +1) RITIM x4 (+1) [CO-OP BONUSU! +1, DESKTOP-CG5EGQM-AD37 ile] devrilince kutuk', 'AGAC DEVRILIYOR! Kutukleri topla! [CO-OP BONUSU! +1, DESKTOP-CG5EGQM-AD37 ile] devrilince kutuk', 'Agaci birlikte devirdiniz! 4 kutuk dustu [CO-OP BONUSU! +1 kutuk]', 'Demir Cevheri kirildi! Yere x2 cevher dustu ([E] ile topla, Tas Ocaginda erit!)', 'Demir Cevheri kirildi! Yere x3 cevher dustu ([E] ile topla, Tas Ocaginda erit!) [CO-OP BONUSU! +1, DESKTOP-CG5EGQM-AD37 ile]']
+screenshots saved: 0 (requested 0)
+RESULT PASS  (20/20 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_175412_f5_06_work_jobs

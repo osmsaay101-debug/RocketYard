@@ -63,6 +63,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void SendMiniGameInputLater(APC_PrisonerController* Player, APrisonMiniGameActor* Source, int32 Value);
 
+	/** F5-06: presses the right mouse button for this locally controlled prisoner on the next tick (tool input path) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressSecondaryUseLater(ACH_Prisoner* Prisoner);
+
+	/** F5-06 (server): a live fish lands flopping at Location, caught by Caster, as after a good reel */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static AActor* SpawnLiveFishForTest(ACH_Prisoner* Caster, FVector Location);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };

@@ -25,6 +25,7 @@
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/MineOreNode.h"
 #include "WorkStations/VoxelMineGrid.h"
+#include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Animation/RYAnimNotify_ToolContact.h"
 
 namespace RYPrisonerTools
@@ -115,11 +116,21 @@ void UCOMP_PrisonerTools::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerTools, ActiveFishingBobber);
 	DOREPLIFETIME(UCOMP_PrisonerTools, HeldFloppingFish);
 	DOREPLIFETIME(UCOMP_PrisonerTools, ToolLevels);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestStalk, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestSequence, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestStep, COND_OwnerOnly);
 }
 
 void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+
+	// F5-06: the corn order runs out on the server clock
+	if (HarvestStalk && GetOwner() && GetOwner()->HasAuthority() && GetWorld()
+		&& GetWorld()->GetTimeSeconds() - HarvestStartTime > static_cast<double>(HarvestTimeLimit))
+	{
+		EndCornHarvest(false, TEXT("Gec kaldin, kocan kurudu!"));
+	}
 
 	// The replicated attachment is the server's view; on every machine the catch belongs where this viewer expects it
 	if (HeldFloppingFish && HeldFloppingFish->GetRootComponent() && HeldFloppingFish->GetRootComponent()->GetAttachParent() != GetCatchParent())
@@ -303,10 +314,142 @@ void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
 void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
 
+void UCOMP_PrisonerTools::HandleSecondaryUse()
+{
+	if (HarvestStalk != nullptr && !Prisoner()->bIsTased)
+	{
+		Server_HarvestClick(true);
+	}
+}
+
+FText UCOMP_PrisonerTools::GetHarvestLabel() const
+{
+	FString Label = TEXT("MISIR KOPAR:");
+	for (int32 i = 0; i < HarvestSequence.Num(); ++i)
+	{
+		const TCHAR* Name = HarvestSequence[i] ? TEXT("SAG") : TEXT("SOL");
+		if (i < HarvestStep)
+		{
+			Label += TEXT(" -");
+		}
+		else if (i == HarvestStep)
+		{
+			Label += FString::Printf(TEXT(" [%s]"), Name);
+		}
+		else
+		{
+			Label += FString::Printf(TEXT(" %s"), Name);
+		}
+	}
+	return FText::FromString(Label);
+}
+
+bool UCOMP_PrisonerTools::BeginCornHarvest(ACornStalkHarvestActor* Stalk)
+{
+	if (!Stalk || !GetWorld() || !GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return false;
+	}
+	if (HarvestStalk && HarvestStalk != Stalk)
+	{
+		EndCornHarvest(false, TEXT("Baska kocana gectin, yarim kalan kocan ezildi!"));
+	}
+	HarvestStalk = Stalk;
+	HarvestStep = 0;
+	HarvestSequence.Reset();
+	const int32 Len = FMath::Clamp(HarvestSequenceLength, 2, 8);
+	bool bHasLeft = false, bHasRight = false;
+	for (int32 i = 0; i < Len; ++i)
+	{
+		const uint8 B = FMath::RandBool() ? 1 : 0;
+		HarvestSequence.Add(B);
+		(B ? bHasRight : bHasLeft) = true;
+	}
+	// always both buttons in an order, so it has to be followed
+	if (!bHasLeft || !bHasRight)
+	{
+		HarvestSequence[FMath::RandRange(0, Len - 1)] ^= 1;
+	}
+	HarvestStartTime = GetWorld()->GetTimeSeconds();
+	LastHarvestClickTime = -1.0;
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+	{
+		PC->Client_ShowWorkProgress(GetHarvestLabel(), 0.f);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+			TEXT("Kocani bukup kopar: sirayla tikla (SOL / SAG fare), %d sn! Yanlis tik kocani ezer."), FMath::RoundToInt(HarvestTimeLimit))));
+	}
+	GetOwner()->ForceNetUpdate();
+	return true;
+}
+
+void UCOMP_PrisonerTools::EndCornHarvest(bool bSuccess, const FString& FailReason)
+{
+	ACornStalkHarvestActor* Stalk = Cast<ACornStalkHarvestActor>(HarvestStalk);
+	HarvestStalk = nullptr;
+	HarvestSequence.Reset();
+	HarvestStep = 0;
+	if (GetOwner())
+	{
+		GetOwner()->ForceNetUpdate();
+	}
+	if (Stalk)
+	{
+		Stalk->FinishHarvest(Prisoner(), bSuccess, FailReason);
+	}
+}
+
+void UCOMP_PrisonerTools::Server_HarvestClick_Implementation(bool bRightButton)
+{
+	// who: only this prisoner's own order; how far: the cob checks the distance; how often: spam guard + time limit
+	ACornStalkHarvestActor* Stalk = Cast<ACornStalkHarvestActor>(HarvestStalk);
+	if (!Stalk || !GetWorld() || Prisoner()->bIsTased || !HarvestSequence.IsValidIndex(HarvestStep))
+	{
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (LastHarvestClickTime >= 0.0 && Now - LastHarvestClickTime < static_cast<double>(HarvestClickMinInterval))
+	{
+		return;
+	}
+	LastHarvestClickTime = Now;
+	if (Now - HarvestStartTime > static_cast<double>(HarvestTimeLimit))
+	{
+		EndCornHarvest(false, TEXT("Gec kaldin, kocan kurudu!"));
+		return;
+	}
+	if (FVector::Dist(Prisoner()->GetActorLocation(), Stalk->GetActorLocation()) > 420.f)
+	{
+		EndCornHarvest(false, TEXT("Kocandan uzaklastin, yarim kalan kocan dustu!"));
+		return;
+	}
+	const uint8 Want = HarvestSequence[HarvestStep];
+	if ((bRightButton ? 1 : 0) != Want)
+	{
+		EndCornHarvest(false, FString::Printf(TEXT("Yanlis tik (%s bekleniyordu), kocan ezildi!"), Want ? TEXT("SAG") : TEXT("SOL")));
+		return;
+	}
+	++HarvestStep;
+	if (HarvestStep >= HarvestSequence.Num())
+	{
+		EndCornHarvest(true, FString());
+		return;
+	}
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+	{
+		PC->Client_ShowWorkProgress(GetHarvestLabel(), static_cast<float>(HarvestStep) / HarvestSequence.Num());
+	}
+	GetOwner()->ForceNetUpdate();
+}
+
 void UCOMP_PrisonerTools::HandlePrimaryUse()
 {
 	if (Prisoner()->bIsTased || Prisoner()->IsAdminSpectating())
 	{
+		return;
+	}
+	if (HarvestStalk != nullptr)
+	{
+		Server_HarvestClick(false); // F5-06: the left button is the next step of the corn order
 		return;
 	}
 	if (HeldFloppingFish != nullptr)
@@ -399,6 +542,11 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 	{
 		ActiveFishingBobber = Bobber;
 		Bobber->LaunchFromCaster(Prisoner(), LaunchVel);
+		// F5-06: a cast counts as fishing here for the co-op check (server)
+		if (URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this))
+		{
+			Coop->NoteWork(Prisoner()->GetController(), EWorkJobType::Fishing, Prisoner()->GetActorLocation());
+		}
 	}
 }
 

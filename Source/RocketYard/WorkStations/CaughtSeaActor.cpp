@@ -2,6 +2,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
@@ -404,7 +405,22 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 		FishItem.BaseValue = (CatchType == ESeaCatchType::Snapper) ? 45 : 28;
 		FishItem.QuotaValue = 1;
 		FishItem.Quantity = 1;
+
+		// F5-06 co-op (server): another prisoner fishing this shore with you -> one more fish, shown on screen
+		AController* Partner = nullptr;
+		const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Holder->GetController(), EWorkJobType::Fishing, Holder->GetActorLocation(),
+			URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Fishing), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Fishing), &Partner);
+		if (bCoop)
+		{
+			FishItem.Quantity += 1;
+		}
+		LastFishGiven = FishItem.Quantity;
 		Stash->AddLegalItem(FishItem);
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s sepete girdi!"), FishItem.Quantity, *FishItem.DisplayName.ToString())
+				+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(1, Partner) : FString())), ENotifySeverity::Success);
+		}
 	}
 
 	Multicast_PlayCatchSFX(0, Holder->GetActorLocation());

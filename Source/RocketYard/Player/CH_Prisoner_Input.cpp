@@ -106,6 +106,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStart);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
+		// F5-06: right mouse button (the corn harvest order)
+		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 	}
 }
 

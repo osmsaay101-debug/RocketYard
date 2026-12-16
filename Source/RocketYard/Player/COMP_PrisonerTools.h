@@ -60,6 +60,42 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
 	void Server_UpgradeTool(int32 ToolIndex);
 
+	/** F5-06 corn harvest ("follow the order"): the client only says which mouse button it pressed; the server holds
+	 *  the order, the time limit and the result. */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Farming")
+	void Server_HarvestClick(bool bRightButton);
+
+	/** Server: starts the click order for this ripe cob (from the cob's [E]) */
+	bool BeginCornHarvest(class ACornStalkHarvestActor* Stalk);
+	/** Server: ends the harvest; the cob gives corn on success, is ruined on failure */
+	void EndCornHarvest(bool bSuccess, const FString& FailReason);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
+	bool IsHarvesting() const { return HarvestStalk != nullptr; }
+	bool HarvestStalkIs(const AActor* Stalk) const { return Stalk && HarvestStalk == Stalk; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
+	int32 GetHarvestStep() const { return HarvestStep; }
+
+	/** 0 = left button, 1 = right button */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
+	TArray<uint8> GetHarvestSequence() const { return HarvestSequence; }
+
+	/** HUD text for the order: done steps, the next one in brackets */
+	FText GetHarvestLabel() const;
+
+	/** Steps in one cob's order */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	int32 HarvestSequenceLength = 4;
+
+	/** Seconds to finish the order before the cob dries out (server clock) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float HarvestTimeLimit = 6.f;
+
+	/** Clicks closer together than this are dropped (spam guard) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float HarvestClickMinInterval = 0.08f;
+
 	/** Tool swing over the upper body on every machine (the legs keep walking). */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayToolSwing();
@@ -74,6 +110,8 @@ public:
 	void HandlePrimaryUse();
 	void HandlePrimaryUseRelease();
 	void HandleFlipTool();
+	/** F5-06: right mouse button (only used by the corn harvest order for now) */
+	void HandleSecondaryUse();
 
 	void PickupFloppingFish(ACaughtSeaActor* Fish);
 	void AttachCatchMeshToView(ACaughtSeaActor* Fish);
@@ -141,6 +179,19 @@ protected:
 	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
 
 	/** Upgrade level (1..MaxToolLevel) of PickAxe, Hoe, FishingRod, Flashlight */
+	/** F5-06: the cob being harvested and its click order (owner only) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<AActor> HarvestStalk;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TArray<uint8> HarvestSequence;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
+	int32 HarvestStep = 0;
+
+	double HarvestStartTime = 0.0;
+	double LastHarvestClickTime = -1.0;
+
 	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
 	TArray<int32> ToolLevels;
 

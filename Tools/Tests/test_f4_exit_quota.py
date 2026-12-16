@@ -25,6 +25,14 @@ FISH_QUOTA_SHARE = 0.74        # Mackerel 42% + Snapper 32%
 PATH_DETOUR = 1.3              # straight-line distances times this for paths around trees and buildings
 
 
+
+def follow_corn_order(me):
+    """F5-06: a picked cob only gives corn after its SOL/SAG click order (server side, in one frame)."""
+    tools = me.get_tools_component()
+    tools.set_editor_property("harvest_click_min_interval", 0.0)
+    for b in list(tools.get_harvest_sequence()):
+        tools.server_harvest_click(bool(b))
+
 def stash(p):
     return p.get_stash_component()
 
@@ -68,6 +76,8 @@ def chop_next():
         return
     me.set_actor_location(t.get_actor_location() + V(-150, 0, 100), False, True)
     loc = t.get_actor_location()
+    # F5-06: these hits come in one frame; the rhythm rule would call them rushed
+    t.set_editor_property("rhythm_min_gap", 0.0)
     for _ in range(t.get_editor_property("max_health") + 2):
         if t.get_editor_property("tree_state") != ST.STANDING:
             break
@@ -145,6 +155,7 @@ def s_corn():
             break
         me.set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
         c.interact(T.pc(0))
+        follow_corn_order(me)
         S["corn_picks"] += 1
     T.log("corn: %d cobs picked -> %d Hay in the stash (thief moles may take some)" % (S["corn_picks"], basket(me, "Hay")))
 

@@ -123,6 +123,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> TreeFallSound;
 
+	/** F5-06 rhythm: a swing this soon after your last one on this tree is rushed (the axe glances off, stamina lost) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	float RhythmMinGap = 0.6f;
+
+	/** F5-06 rhythm: swings at most this far apart keep the beat; from the second beat on each hit does +1 */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	float RhythmMaxGap = 1.2f;
+
+	/** F5-06: extra stamina a rushed swing costs */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	float RushStaminaPenalty = 8.f;
+
+	/** F5-06 co-op: a tree felled while another prisoner chops it too drops this many extra logs */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	int32 CoopExtraLogs = 1;
+
+	/** F5-06 (tests): this chopper's beat count on this tree */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Woodcutting")
+	int32 GetRhythmComboFor(ACH_Prisoner* Chopper) const;
+
+	/** F5-06 (tests): how many logs the last fall dropped */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Woodcutting")
+	int32 GetLastLogsDropped() const { return LastLogsDropped; }
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Woodcutting")
 	void ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir);
 
@@ -177,4 +201,15 @@ private:
 	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
 	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
 	TWeakObjectPtr<ACH_Prisoner> LastChopper;
+
+	struct FChopRhythm
+	{
+		double LastHit = -100.0;
+		int32 Combo = 0;
+	};
+	TMap<TWeakObjectPtr<ACH_Prisoner>, FChopRhythm> Rhythm;
+	/** F5-06: someone else chopped this tree along with the feller (server) */
+	bool bCoopFell = false;
+	TArray<TWeakObjectPtr<ACH_Prisoner>> CoopChoppers;
+	int32 LastLogsDropped = 0;
 };

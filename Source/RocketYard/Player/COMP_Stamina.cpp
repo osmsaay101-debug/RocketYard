@@ -138,6 +138,27 @@ bool UCOMP_Stamina::TryConsumeSwing()
 	return true;
 }
 
+float UCOMP_Stamina::DrainStamina(float Amount)
+{
+	if (Amount <= 0.f || HasInfiniteStamina())
+	{
+		return 0.f;
+	}
+	const float Taken = FMath::Min(CurrentStamina, Amount);
+	CurrentStamina -= Taken;
+	RegenDelayTimer = ActionRegenDelay;
+	if (CurrentStamina <= 0.f)
+	{
+		bStaminaExhausted = true;
+		if (ACH_Prisoner* Prisoner = GetPrisonerOwner())
+		{
+			Prisoner->SetMoveSpeed(false);
+		}
+	}
+	SyncOwnerMirror();
+	return Taken;
+}
+
 void UCOMP_Stamina::RefillFull()
 {
 	CurrentStamina = MaxStamina;

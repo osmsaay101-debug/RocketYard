@@ -50,6 +50,9 @@ public:
 
 	void RefillFull();
 
+	/** F5-06: a work penalty (a rushed axe swing); server side. Returns how much was taken. */
+	float DrainStamina(float Amount);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float MaxStamina = 100.f;
 

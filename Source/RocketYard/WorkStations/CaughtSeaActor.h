@@ -64,6 +64,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	int32 GetSlapsRemaining() const { return SlapsRemaining; }
 
+	/** F5-06 (tests): fish the last knock-out put in the basket (co-op adds one) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	int32 LastFishGiven = 0;
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	ECaughtSeaState GetCatchState() const { return CatchState; }
 

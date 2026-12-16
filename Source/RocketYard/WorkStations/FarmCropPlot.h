@@ -184,12 +184,25 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
+	/** F5-06 co-op: corn picked while another prisoner picks the same rows gives this much more */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	int32 CoopExtraCorn = 1;
+
+	/** F5-06 (server, from the harvester's order): success gives the corn, failure ruins the cob (it regrows) */
+	void FinishHarvest(ACH_Prisoner* Harvester, bool bSuccess, const FString& FailReason);
+
+	/** F5-06 (tests): corn the last good harvest gave (co-op adds one); -1 after a ruined cob */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Farming")
+	int32 LastHarvestYield = 0;
+
 private:
 	UFUNCTION()
 	void OnRep_RipeState();
 
 	void RefreshCobVisual();
 	float RegrowTimer = 0.f;
+	/** F5-06: who is following this cob's click order now (server) */
+	TWeakObjectPtr<ACH_Prisoner> CurrentHarvester;
 };
 
 /** Low-lying contraband weed plant hidden between dense corn stalks (4 strains with different models & cash values). */

@@ -4,6 +4,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/ItemPickupActor.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -1450,6 +1451,12 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 		return;
 	}
 
+	// F5-06: note the dig for the co-op check (server)
+	if (URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this))
+	{
+		Coop->NoteWork(Miner->GetController(), EWorkJobType::Mining, HitWorldLoc);
+	}
+
 	if (HitComp == OreBlockISM && OreInstanceToCell.IsValidIndex(HitInstanceIndex))
 	{
 		HandleOreBlockHit(Miner, OreInstanceToCell[HitInstanceIndex], HitWorldLoc);
@@ -1561,6 +1568,18 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 			OreDrop.BaseValue = 35;
 			OreDrop.Quantity = 2;
 		}
+		// F5-06 co-op (server): legal ore drops one more when someone else digs here too
+		FString CoopText;
+		if (!bContraband)
+		{
+			const URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this);
+			if (const AController* Partner = Coop ? Coop->FindPartner(Miner->GetController(), EWorkJobType::Mining, Miner->GetActorLocation(),
+				URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Mining), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Mining)) : nullptr)
+			{
+				OreDrop.Quantity += 1;
+				CoopText = URYWorkCoopSubsystem::CoopSuffix(1, Partner);
+			}
+		}
 		else if (LayerNum == 2)
 		{
 			OreDrop.ItemId = FName(TEXT("MineRuby"));
@@ -1592,7 +1611,7 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity)), ENotifySeverity::Success);
+				TEXT("Cevher kirildi! Yere %s x%d dustu! ([E] ile al; iskelet: 8 Odun + 4 Metal)"), *OreDrop.DisplayName.ToString(), OreDrop.Quantity) + CoopText), ENotifySeverity::Success);
 		}
 	}
 }
@@ -1622,6 +1641,19 @@ void AVoxelMineGrid::GiveMineStone(ACH_Prisoner* Miner) const
 			StoneItem.BaseValue = Row->BaseValue;
 			StoneItem.QuotaValue = Row->QuotaValue;
 			StoneItem.Quantity = FMath::Max(1, Row->Quantity);
+		}
+	}
+	// F5-06 co-op (server): another prisoner digging this shaft right now -> one more stone, shown on screen
+	const URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this);
+	const AController* Partner = Coop ? Coop->FindPartner(Miner->GetController(), EWorkJobType::Mining, Miner->GetActorLocation(),
+		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Mining), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Mining)) : nullptr;
+	if (Partner)
+	{
+		StoneItem.Quantity += 1;
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s"), StoneItem.Quantity, *StoneItem.DisplayName.ToString())
+				+ URYWorkCoopSubsystem::CoopSuffix(1, Partner)), ENotifySeverity::Success);
 		}
 	}
 	Stash->AddLegalItem(StoneItem);

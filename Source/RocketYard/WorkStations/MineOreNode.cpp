@@ -1,6 +1,7 @@
 #include "WorkStations/MineOreNode.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
 #include "Components/StaticMeshComponent.h"
@@ -114,6 +115,10 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 
 	CurrentHits = FMath::Max(0, CurrentHits - 1);
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController());
+	// F5-06 co-op (server): someone else is mining this ore wall too -> one more legal ore at the end
+	AController* CoopPartner = nullptr;
+	const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Miner->GetController(), EWorkJobType::Mining, GetActorLocation(),
+		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Mining), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Mining), &CoopPartner);
 
 	if (CurrentHits > 0)
 	{
@@ -155,6 +160,11 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		DropData.BaseValue = OreBaseValue;
 		DropData.QuotaValue = bIsContrabandOre ? 0 : 1;
 		DropData.Quantity = FMath::Max(1, DropQuantity);
+		if (bCoop && !bIsContrabandOre)
+		{
+			DropData.Quantity += 1;
+		}
+		LastDropQuantity = DropData.Quantity;
 
 		const FVector SpawnLoc = GetActorLocation() + FVector(0.f, 0.f, 55.f);
 		const FVector TossDir = (Miner->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
@@ -171,7 +181,8 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("%s kirildi! Yere x%d cevher dustu ([E] ile topla, Tas Ocaginda erit!)"), *OreDisplayName.ToString(), DropQuantity)), ENotifySeverity::Success);
+			TEXT("%s kirildi! Yere x%d cevher dustu ([E] ile topla, Tas Ocaginda erit!)"), *OreDisplayName.ToString(), LastDropQuantity)
+			+ (bCoop && !bIsContrabandOre ? URYWorkCoopSubsystem::CoopSuffix(1, CoopPartner) : FString())), ENotifySeverity::Success);
 	}
 }
 
