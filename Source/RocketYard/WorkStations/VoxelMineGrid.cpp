@@ -16,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
+#include "Misc/Crc.h"
+#include "TimerManager.h"
 
 namespace
 {
@@ -30,6 +32,7 @@ namespace
 AVoxelMineGrid::AVoxelMineGrid()
 {
 	bReplicates = true;
+	CarveHistory.Owner = this;
 	bAlwaysRelevant = true;
 	PrimaryActorTick.bCanEverTick = false;
 
@@ -163,9 +166,16 @@ AVoxelMineGrid::AVoxelMineGrid()
 	ShaftBarrierLayer2Text = CreateBarrierText(TEXT("ShaftBarrierLayer2Text"), -1032.f, TEXT("GIRILMEZ\n-2. KAT: 0 / 81"));
 }
 
+void AVoxelMineGrid::PostInitProperties()
+{
+	Super::PostInitProperties();
+	CarveHistory.Owner = this; // the copy from the archetype would point at the template
+}
+
 void AVoxelMineGrid::BeginPlay()
 {
 	Super::BeginPlay();
+	CarveHistory.Owner = this;
 
 	auto ApplyGhostMat = [this](UInstancedStaticMeshComponent* Comp)
 	{
@@ -189,6 +199,9 @@ void AVoxelMineGrid::BeginPlay()
 	}
 
 	InitializeDensityField();
+	bDensityReady = true;
+	// F4-01: a late joiner replays the server's carve history on the same starting density before the first mesh build
+	ApplyReplicatedCarveHistory(false);
 	CreateSoilChunkComponents();
 	BuildBedrockShell();
 	RebuildAllSoilChunks();
@@ -203,6 +216,149 @@ void AVoxelMineGrid::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AVoxelMineGrid, CellStates);
 	DOREPLIFETIME(AVoxelMineGrid, CellTimberCount);
 	DOREPLIFETIME(AVoxelMineGrid, CellIsOre);
+	DOREPLIFETIME(AVoxelMineGrid, CarveHistory);
+}
+
+void FVoxelCarvePage::PostReplicatedAdd(const FVoxelCarveHistory& InArray)
+{
+	if (InArray.Owner)
+	{
+		InArray.Owner->OnCarvePagesReplicated();
+	}
+}
+
+void FVoxelCarvePage::PostReplicatedChange(const FVoxelCarveHistory& InArray)
+{
+	if (InArray.Owner)
+	{
+		InArray.Owner->OnCarvePagesReplicated();
+	}
+}
+
+void AVoxelMineGrid::OnCarvePagesReplicated()
+{
+	if (HasAuthority() || bCarveApplyScheduled)
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		bCarveApplyScheduled = true;
+		World->GetTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]()
+		{
+			bCarveApplyScheduled = false;
+			ApplyReplicatedCarveHistory(true);
+		}));
+	}
+}
+
+void AVoxelMineGrid::ApplyReplicatedCarveHistory(bool bRebuildChunks)
+{
+	if (HasAuthority() || !bDensityReady)
+	{
+		return;
+	}
+
+	TMap<int32, const FVoxelCarvePage*> ByIndex;
+	for (const FVoxelCarvePage& Page : CarveHistory.Pages)
+	{
+		ByIndex.Add(Page.PageIndex, &Page);
+	}
+
+	const float Step = VoxelStepCm();
+	FBox Bounds(ForceInit);
+	int32 Applied = 0;
+	for (;;)
+	{
+		const int32 PageIdx = AppliedCarveOpCount / FVoxelCarveHistory::OpsPerPage;
+		const int32 Within = AppliedCarveOpCount % FVoxelCarveHistory::OpsPerPage;
+		const FVoxelCarvePage* const* Found = ByIndex.Find(PageIdx);
+		if (!Found || !*Found || (*Found)->Ops.Num() <= Within)
+		{
+			break; // wait for the next op (a page may still be on its way)
+		}
+		const FVoxelCarveOp& Op = (*Found)->Ops[Within];
+		ApplyCarveSphereLocal(Op, false);
+		const FVector Pad(Op.RadiusCm + Step * 1.5f);
+		Bounds += FBox(FVector(Op.LocalCenter) - Pad, FVector(Op.LocalCenter) + Pad);
+		++AppliedCarveOpCount;
+		++Applied;
+	}
+
+	if (Applied > 0 && bRebuildChunks && Bounds.IsValid)
+	{
+		RebuildChunksOverlappingLocalBounds(Bounds.Min, Bounds.Max);
+	}
+}
+
+void AVoxelMineGrid::AppendCarveOp(const FVoxelCarveOp& Op)
+{
+	const int32 PageIdx = ServerCarveOpCount / FVoxelCarveHistory::OpsPerPage;
+	FVoxelCarvePage* Page = CarveHistory.Pages.Num() > 0 && CarveHistory.Pages.Last().PageIndex == PageIdx ? &CarveHistory.Pages.Last() : nullptr;
+	if (!Page)
+	{
+		FVoxelCarvePage& NewPage = CarveHistory.Pages.AddDefaulted_GetRef();
+		NewPage.PageIndex = PageIdx;
+		NewPage.Ops.Reserve(FVoxelCarveHistory::OpsPerPage);
+		Page = &NewPage;
+	}
+	Page->Ops.Add(Op);
+	CarveHistory.MarkItemDirty(*Page);
+	++ServerCarveOpCount;
+	ForceNetUpdate();
+}
+
+void AVoxelMineGrid::Debug_PickaxeCarveAtLocal(ACH_Prisoner* Miner, FVector LocalCenter)
+{
+	if (!HasAuthority() || !Miner || CellStates.Num() != TotalCells)
+	{
+		return;
+	}
+	const FVector HitWorldLoc = GetActorTransform().TransformPosition(LocalCenter);
+	QueueCarveSphere(LocalCenter, PickaxeCarveRadiusCm, false);
+	EvaluateCellsInCarveRadius(Miner, LocalCenter, PickaxeCarveRadiusCm, HitWorldLoc);
+}
+
+int32 AVoxelMineGrid::GetDensityChecksum() const
+{
+	TArray<int8> Q;
+	Q.SetNumUninitialized(DensityField.Num());
+	for (int32 i = 0; i < DensityField.Num(); ++i)
+	{
+		Q[i] = static_cast<int8>(FMath::Clamp(FMath::RoundToInt(DensityField[i] * 100.f), -127, 127));
+	}
+	return static_cast<int32>(FCrc::MemCrc32(Q.GetData(), Q.Num()));
+}
+
+float AVoxelMineGrid::GetDensityAtLocal(FVector LocalPos) const
+{
+	if (DensityField.Num() != (DensNX * DensNY * DensNZ))
+	{
+		return 0.f;
+	}
+	const float HalfWidth = (static_cast<float>(GridXY) * 0.5f) * BlockSizeCm;
+	const float Step = VoxelStepCm();
+	const int32 ix = FMath::Clamp(FMath::RoundToInt((LocalPos.X + HalfWidth) / Step), 0, DensNX - 1);
+	const int32 iy = FMath::Clamp(FMath::RoundToInt((LocalPos.Y + HalfWidth) / Step), 0, DensNY - 1);
+	const int32 iz = FMath::Clamp(FMath::RoundToInt(-LocalPos.Z / Step), 0, DensNZ - 1);
+	return DensityField[DensIdx(ix, iy, iz)];
+}
+
+bool AVoxelMineGrid::IsCellOreAt(int32 Slice, int32 X, int32 Y) const
+{
+	const int32 Idx = CellIdx(Slice, X, Y);
+	return CellIsOre.IsValidIndex(Idx) && CellIsOre[Idx] != 0;
+}
+
+int32 AVoxelMineGrid::GetCellStateAt(int32 Slice, int32 X, int32 Y) const
+{
+	const int32 Idx = CellIdx(Slice, X, Y);
+	return CellStates.IsValidIndex(Idx) ? static_cast<int32>(CellStates[Idx]) : -1;
+}
+
+int32 AVoxelMineGrid::GetCarveOpCount() const
+{
+	return HasAuthority() ? ServerCarveOpCount : AppliedCarveOpCount;
 }
 
 void AVoxelMineGrid::IndexToCoords(int32 Idx, int32& OutSlice, int32& OutX, int32& OutY) const
@@ -659,8 +815,11 @@ void AVoxelMineGrid::RebuildChunksOverlappingLocalBounds(const FVector& LocalMin
 	}
 }
 
-void AVoxelMineGrid::ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill, bool bRebuildChunks)
+void AVoxelMineGrid::ApplyCarveSphereLocal(const FVoxelCarveOp& Op, bool bRebuildChunks)
 {
+	const FVector LocalCenter = Op.LocalCenter;
+	const float RadiusCm = Op.RadiusCm;
+	const bool bRefill = Op.bRefill;
 	if (DensityField.Num() != (DensNX * DensNY * DensNZ))
 	{
 		return;
@@ -676,12 +835,12 @@ void AVoxelMineGrid::ApplyCarveSphereLocal(const FVector& LocalCenter, float Rad
 	const int32 IZMin = FMath::Clamp(FMath::FloorToInt((-LocalCenter.Z - RadiusCm) / Step),             1, DensNZ - 2);
 	const int32 IZMax = FMath::Clamp(FMath::CeilToInt((-LocalCenter.Z + RadiusCm) / Step),              1, DensNZ - 2);
 
-	const bool bLockSlice2Plus = !bRefill && !IsLayerCompleted(1);
-	const bool bLockSlice4Plus = !bRefill && !IsLayerCompleted(2);
+	// F4-01: the lock comes from the server inside the op; no machine decides it on its own
+	const int32 LockFromIz = Op.LockFromSlice > 0 ? static_cast<int32>(Op.LockFromSlice) * SubPerBlock : MAX_int32;
 
 	for (int32 iz = IZMin; iz <= IZMax; ++iz)
 	{
-		if ((bLockSlice2Plus && iz >= 2 * SubPerBlock) || (bLockSlice4Plus && iz >= 4 * SubPerBlock))
+		if (iz >= LockFromIz)
 		{
 			continue;
 		}
@@ -724,68 +883,16 @@ void AVoxelMineGrid::QueueCarveSphere(const FVector& LocalCenter, float RadiusCm
 		return;
 	}
 
-	// Apply immediately on the server so cell-breach evaluation in the same frame reads updated density.
-	ApplyCarveSphereLocal(LocalCenter, RadiusCm, bRefill, true);
-
 	FVoxelCarveOp Op;
-	Op.LocalCenter = LocalCenter;
+	// Rounded the way FVector_NetQuantize sends it, so the server carves exactly what clients replay
+	Op.LocalCenter = FVector(FMath::RoundToFloat(LocalCenter.X), FMath::RoundToFloat(LocalCenter.Y), FMath::RoundToFloat(LocalCenter.Z));
 	Op.RadiusCm = RadiusCm;
 	Op.bRefill = bRefill;
-	PendingCarveBatch.Add(Op);
+	Op.LockFromSlice = bRefill ? 0 : (!IsLayerCompleted(1) ? 2 : (!IsLayerCompleted(2) ? 4 : 0));
 
-	if (!bCarveFlushScheduled)
-	{
-		if (UWorld* World = GetWorld())
-		{
-			bCarveFlushScheduled = true;
-			World->GetTimerManager().SetTimerForNextTick(this, &AVoxelMineGrid::FlushPendingCarveBatch);
-		}
-		else
-		{
-			FlushPendingCarveBatch();
-		}
-	}
-}
-
-void AVoxelMineGrid::FlushPendingCarveBatch()
-{
-	bCarveFlushScheduled = false;
-	if (!HasAuthority() || PendingCarveBatch.Num() == 0)
-	{
-		PendingCarveBatch.Reset();
-		return;
-	}
-
-	TArray<FVoxelCarveOp> BatchToSend = MoveTemp(PendingCarveBatch);
-	PendingCarveBatch.Reset();
-	Multicast_ApplyCarveBatch(BatchToSend);
-}
-
-void AVoxelMineGrid::Multicast_ApplyCarveSphere_Implementation(const FVector& LocalCenter, float RadiusCm, bool bRefill)
-{
-	ApplyCarveSphereLocal(LocalCenter, RadiusCm, bRefill, true);
-}
-
-void AVoxelMineGrid::Multicast_ApplyCarveBatch_Implementation(const TArray<FVoxelCarveOp>& Ops)
-{
-	if (HasAuthority() || Ops.Num() == 0)
-	{
-		return;
-	}
-
-	const float Step = VoxelStepCm();
-	FBox CombinedBounds(ForceInit);
-	for (const FVoxelCarveOp& Op : Ops)
-	{
-		ApplyCarveSphereLocal(Op.LocalCenter, Op.RadiusCm, Op.bRefill, false);
-		const FVector Pad(Op.RadiusCm + Step * 1.5f);
-		CombinedBounds += FBox(Op.LocalCenter - Pad, Op.LocalCenter + Pad);
-	}
-
-	if (CombinedBounds.IsValid)
-	{
-		RebuildChunksOverlappingLocalBounds(CombinedBounds.Min, CombinedBounds.Max);
-	}
+	// Apply immediately on the server so cell-breach evaluation in the same frame reads updated density.
+	ApplyCarveSphereLocal(Op, true);
+	AppendCarveOp(Op);
 }
 
 float AVoxelMineGrid::ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y) const

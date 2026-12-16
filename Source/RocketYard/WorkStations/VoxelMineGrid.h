@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
+#include "Net/Serialization/FastArraySerializer.h"
 #include "VoxelMineGrid.generated.h"
 
 class UInstancedStaticMeshComponent;
@@ -36,6 +37,56 @@ struct FVoxelCarveOp
 
 	UPROPERTY()
 	bool bRefill = false;
+
+	/** F4-01: the server's layer lock when it made this carve: voxels from this slice down are left alone (0 = no lock) */
+	UPROPERTY()
+	uint8 LockFromSlice = 0;
+};
+
+/** F4-01: a page of the mine's carve history (ops are applied in order: page index * OpsPerPage + position) */
+USTRUCT()
+struct FVoxelCarvePage : public FFastArraySerializerItem
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	int32 PageIndex = 0;
+
+	UPROPERTY()
+	TArray<FVoxelCarveOp> Ops;
+
+	void PostReplicatedAdd(const struct FVoxelCarveHistory& InArray);
+	void PostReplicatedChange(const struct FVoxelCarveHistory& InArray);
+};
+
+/**
+ * F4-01: every carve the server made, replicated as a fast array of pages.
+ * A late joiner receives all pages and replays them on the same starting density; afterwards only the changed
+ * (last) page is sent. The mine's shape is the starting noise plus these ops, so both sides end up identical.
+ */
+USTRUCT()
+struct FVoxelCarveHistory : public FFastArraySerializer
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	TArray<FVoxelCarvePage> Pages;
+
+	/** Not replicated: set by the owning grid */
+	class AVoxelMineGrid* Owner = nullptr;
+
+	static constexpr int32 OpsPerPage = 32;
+
+	bool NetDeltaSerialize(FNetDeltaSerializeInfo& DeltaParms)
+	{
+		return FFastArraySerializer::FastArrayDeltaSerialize<FVoxelCarvePage, FVoxelCarveHistory>(Pages, DeltaParms, *this);
+	}
+};
+
+template<>
+struct TStructOpsTypeTraits<FVoxelCarveHistory> : public TStructOpsTypeTraitsBase2<FVoxelCarveHistory>
+{
+	enum { WithNetDeltaSerializer = true };
 };
 
 /**
@@ -54,6 +105,7 @@ public:
 	AVoxelMineGrid();
 
 	virtual void BeginPlay() override;
+	virtual void PostInitProperties() override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual void Interact_Implementation(AController* Interactor) override;
@@ -67,11 +119,32 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|VoxelMine")
 	bool DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner);
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_ApplyCarveSphere(const FVector& LocalCenter, float RadiusCm, bool bRefill);
+	/** F4-01: a client replays carve pages that arrived (next tick, so a late join rebuilds the mesh once) */
+	void OnCarvePagesReplicated();
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_ApplyCarveBatch(const TArray<FVoxelCarveOp>& Ops);
+	/** Test: the server-side pickaxe dig at a local point of the grid (same path as a real soil hit, without the trace) */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Test")
+	void Debug_PickaxeCarveAtLocal(ACH_Prisoner* Miner, FVector LocalCenter);
+
+	/** Test: CRC of the density field quantized to 1/100; equal on two machines = same mine shape */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	int32 GetDensityChecksum() const;
+
+	/** Test: density at the voxel nearest a local point (> 0 solid, < 0 dug) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	float GetDensityAtLocal(FVector LocalPos) const;
+
+	/** Test: whether a logical cell holds an ore boulder */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	bool IsCellOreAt(int32 Slice, int32 X, int32 Y) const;
+
+	/** Test: a logical cell's state (0 solid, 1 dug unsupported, 2 dug supported) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	int32 GetCellStateAt(int32 Slice, int32 X, int32 Y) const;
+
+	/** Test: carve ops made (server) or replayed (client) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	int32 GetCarveOpCount() const;
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayMineFX(const FVector& WorldLoc, uint8 FXType);
@@ -222,6 +295,10 @@ protected:
 	UPROPERTY(Replicated)
 	TArray<uint8> CellIsOre;
 
+	/** F4-01: replicated carve history (full state to a joiner, then only changes) */
+	UPROPERTY(Replicated)
+	FVoxelCarveHistory CarveHistory;
+
 	TArray<uint8> CellHealth;
 
 	/** 3D smooth scalar density field: > 0 = solid soil, < 0 = excavated air! */
@@ -247,9 +324,11 @@ private:
 	void RebuildAllSoilChunks();
 	void RebuildSoilChunk(int32 ChunkIndex);
 	void RebuildChunksOverlappingLocalBounds(const FVector& LocalMin, const FVector& LocalMax);
-	void ApplyCarveSphereLocal(const FVector& LocalCenter, float RadiusCm, bool bRefill, bool bRebuildChunks = true);
+	void ApplyCarveSphereLocal(const FVoxelCarveOp& Op, bool bRebuildChunks = true);
 	void QueueCarveSphere(const FVector& LocalCenter, float RadiusCm, bool bRefill);
-	void FlushPendingCarveBatch();
+	void AppendCarveOp(const FVoxelCarveOp& Op);
+	/** Client: applies the ops after the last applied one, in order, as far as the pages received allow */
+	void ApplyReplicatedCarveHistory(bool bRebuildChunks);
 	float ComputeCellExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
 	float ComputeCellCoreExcavatedFraction(int32 Slice, int32 X, int32 Y) const;
 	void EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVector& LocalCenter, float RadiusCm, const FVector& HitWorldLoc);
@@ -264,6 +343,8 @@ private:
 	TArray<int32> OreInstanceToCell;
 	TArray<int32> GhostInstanceToCell;
 
-	TArray<FVoxelCarveOp> PendingCarveBatch;
-	bool bCarveFlushScheduled = false;
+	int32 ServerCarveOpCount = 0;
+	int32 AppliedCarveOpCount = 0;
+	bool bDensityReady = false;
+	bool bCarveApplyScheduled = false;
 };

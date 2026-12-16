@@ -243,16 +243,19 @@ def disconnect_client(k=1):
 def reconnect_client(k=1, port=17777):
     """Joins the PIE listen server again, as a player who joins late."""
     log("client %d joins again (late join)" % k)
+    CTX["rejoin_from_%d" % k] = world(k).get_path_name() + "@%d" % id(world(k))
+    CTX["rejoin_old_%d" % k] = world(k)
     unreal.SystemLibrary.execute_console_command(world(k), "open 127.0.0.1:%d" % port)
 
 
 def client_joined(k=1):
     """True once client k is connected again with a pawn and its HUD."""
     w = world(k)
-    if w is None or unreal.SystemLibrary.is_server(w):
+    if w is None or unreal.SystemLibrary.is_server(w) or w == CTX.get("rejoin_old_%d" % k):
         return False
     p = G.get_player_controller(w, 0)
-    return bool(p and p.get_controlled_pawn() and hud(k))
+    pawn_ = p.get_controlled_pawn() if p else None
+    return bool(pawn_ and pawn_.player_state and G.get_game_state(w) and hud(k))
 
 
 # ---------------------------------------------------------------- picture from any world (scene capture)

@@ -1,0 +1,66 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_105122_f4_01_mine
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  map has the voxel mine on both sides  
+mine at <Struct 'Vector' (0x0000029D87F9A8B0) {x: -1800.000000, y: 3700.000000, z: 260.000000}>, start hollow False, layer 1 done 0/81
+start: server crc 230835563 ops 0 | client crc 230835563 ops 0
+PASS  start: client mine density identical to the server (CRC)  230835563 vs 230835563
+PASS  start: client replayed every carve (0)  0 vs 0
+cave dig grid: None
+layer 1 cells next to the shaft without ore: [(-1, 0), (0, -1)]
+PASS  two ore-free cells next to the shaft  [(-1, 0), (0, -1)]
+both connected: server crc -1563562928 ops 128 | client crc -1563562928 ops 128
+PASS  both connected: client mine density identical to the server (CRC)  -1563562928 vs -1563562928
+PASS  both connected: client replayed every carve (128)  128 vs 128
+PASS  server: shaft and side cell of layer 1 are dug (cell state 1)  -1.00 -1.00
+PASS  client: shaft and side cell of layer 1 are dug (cell state 1)  -1.00 -1.00
+server: slice 2 density under the shaft 0.72 (before 0.72)
+PASS  server: locked slice 2 is not dug  0.72
+client: slice 2 density under the shaft 0.72 (before 0.72)
+PASS  client: locked slice 2 is not dug  0.72
+after the locked dig: server crc -1563562928 ops 132 | client crc -1563562928 ops 132
+PASS  after the locked dig: client mine density identical to the server (CRC)  -1563562928 vs -1563562928
+PASS  after the locked dig: client replayed every carve (132)  132 vs 132
+client 1 disconnects
+ops while the client was away: 9 (cave-in refill ops are in there)
+client 1 joins again (late join)
+until 'client joined again' met after 0.36 s
+PASS  client joined again  
+after the late join: server crc -997619197 ops 213 | client crc -997619197 ops 213
+PASS  after the late join: client mine density identical to the server (CRC)  -997619197 vs -997619197
+PASS  after the late join: client replayed every carve (213)  213 vs 213
+PASS  late joiner: dug at (0, 0, -390)  -1.00
+PASS  late joiner: dug at (-270, 0, -390)  -1.00
+PASS  late joiner: dug at (0, -270, -390)  -1.00
+PASS  late joiner: solid at (0, 0, -600)  0.72
+client pawn CH_Prisoner_0, player DESKTOP-CG5EGQM-EB6E, at <Struct 'Vector' (0x0000029D87FFB2B0) {x: 11900.000000, y: -16040.000000, z: 536.400000}>
+  server prisoner CH_Prisoner_0 player DESKTOP-CG5EGQM-B6C1 controller BP_PrisonerController_K2_C_0 at <Struct 'Vector' (0x0000029D87FFB2B0) {x: 12170.987745, y: -16365.730573, z: 537.599996}>
+  server prisoner CH_Prisoner_2 player DESKTOP-CG5EGQM-EB6E controller BP_PrisonerController_K2_C_2 at <Struct 'Vector' (0x0000029D87FFB2B0) {x: 11900.000000, y: -16040.000000, z: 536.449999}>
+  drive: server copy <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -284.268334, z: -405.792844}>
+  drive: pos <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -289.935076, z: -405.792844}> vel 340 mode <MovementMode.MOVE_WALKING: 1> tased ? input <Struct 'Vector' (0x0000029D87FBE590) {x: 0.000000, y: -1.000000, z: 0.000000}>
+  drive: server copy <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}>
+  drive: pos <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}> vel 0 mode <MovementMode.MOVE_WALKING: 1> tased ? input <Struct 'Vector' (0x0000029D87FBE590) {x: 0.000000, y: -1.000000, z: 0.000000}>
+  drive: server copy <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}>
+  drive: pos <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}> vel 0 mode <MovementMode.MOVE_WALKING: 1> tased ? input <Struct 'Vector' (0x0000029D87FBE590) {x: 0.000000, y: -1.000000, z: 0.000000}>
+  drive: server copy <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}>
+  drive: pos <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}> vel 0 mode <MovementMode.MOVE_WALKING: 1> tased ? input <Struct 'Vector' (0x0000029D87FBE590) {x: 0.000000, y: -1.000000, z: 0.000000}>
+  drive: server copy <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}>
+  drive: pos <Struct 'Vector' (0x0000029D87FFB300) {x: 0.000000, y: -377.679591, z: -405.298161}> vel 0 mode <MovementMode.MOVE_WALKING: 1> tased ? input <Struct 'Vector' (0x0000029D87FBE590) {x: 0.000000, y: -1.000000, z: 0.000000}>
+  after walk client probe dz -80: hit VoxelMineGrid_1 / SoilChunk_1 at 22 cm
+  after walk client probe dz -40: hit VoxelMineGrid_1 / SoilChunk_1 at 38 cm
+  after walk client probe dz 0: hit VoxelMineGrid_1 / SoilChunk_1 at 38 cm
+  after walk client probe dz 40: hit VoxelMineGrid_1 / SoilChunk_1 at 37 cm
+  after walk client probe dz 80: hit VoxelMineGrid_1 / SoilChunk_1 at 37 cm
+  after walk server probe dz -80: hit VoxelMineGrid_1 / SoilChunk_1 at 22 cm
+  after walk server probe dz -40: hit VoxelMineGrid_1 / SoilChunk_1 at 38 cm
+  after walk server probe dz 0: hit VoxelMineGrid_1 / SoilChunk_1 at 38 cm
+  after walk server probe dz 40: hit VoxelMineGrid_1 / SoilChunk_1 at 37 cm
+  after walk server probe dz 80: hit VoxelMineGrid_1 / SoilChunk_1 at 37 cm
+walk in the tunnel (local): from <Struct 'Vector' (0x0000029D87FFB260) {x: 0.000000, y: -185.000000, z: -408.347569}> to <Struct 'Vector' (0x0000029D87FFB2B0) {x: 0.000000, y: -377.679591, z: -405.298161}>; server copy at <Struct 'Vector' (0x0000029D87FFB530) {x: 0.000000, y: -377.679591, z: -405.298161}>
+PASS  late joiner walks through the cell dug while it was away (>= 150 cm)  193 cm
+PASS  late joiner stays in the tunnel (did not drop or pop up)  dz 3
+PASS  server copy is where the client is (no correction fight)  0 cm apart
+captured warmup from client
+captured client_late_join_tunnel from client
+screenshots saved: 0 (requested 0)
+RESULT PASS  (22/22 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_105122_f4_01_mine
