@@ -1278,7 +1278,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] Sonucu sunucu hesaplıyor.
   - Not: Çatlak vuruşunu artık sunucu yargılıyor. Çatlakların yeri ve boyu oturum kimliğinden üretiliyor (ACaveWorkNode::GetWeakSpotRect), ekran da aynısını çiziyor. İstemci yalnızca tıkladığı noktayı yolluyor (yeni Server_CaveWeakSpotClick, ağdan). İsabet ya da ıskayı sunucu çatlağın sınırına göre veriyor. Her çatlağın süresi sunucu saatinde (+0,4 sn pay): istemci bildirmese de süresi dolan çatlak ıska sayılıyor. Kazı bitince ödülü sunucu veriyor ve ekranı kapatıyor (Client_CaveMiniGameEnded). Eski 'sonuç listesi' RPC'si çatlak kazısında reddediliyor, yalnız elmas söküm için kaldı. Ödül kodu ortak ResolveCaveDig'e taşındı. Ekran iki düğmeyi de imlecin yerine göre değerlendiriyor. test_f5_07_cave_weak_spot 12/12, gecikmesiz ve PktLag 150: kayaya tıklamak ıska, çatlağa tıklamak isabet, süresi dolan çatlak ıska, sahte 'hepsi isabet' listesi reddediliyor, 4 isabetle kazı başarılı ve ekran kapanıyor; ekranı donan istemcinin geç tıklamasında sunucu kendi saatiyle ıskayı sayıyor ve eski çatlağa tıklamayı isabet saymıyor. f2_04 89/89, f4_01 22/22, f4_04 13/13, f4_05 21/21.
 
-- [ ] **F5-08** Roket montajı: kaynak, cıvata ve yakıt adımları
+- [ ] **F5-08** Roket montajı: kaynak, cıvata ve yakıt adımları — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** roket montaj mini oyunu, `RocketSiteBase`
   - **Sorun:** Montaj her adımda Space ya da E'ye basmaktan ibaret (`TotalAssemblySteps = 5`, `WBP_RocketAssemblyBase.cpp:205`); GDD'deki kaynak, cıvata ve yakıt adımları yok.
