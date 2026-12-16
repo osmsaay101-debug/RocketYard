@@ -842,7 +842,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] İstemci yukarı bakınca sunucu ekranında karakterin başı ve kolları yukarı dönüyor.
   - Not: `ABP_Prisoner` `GetBaseAimRotation()` pitch'ini veriyor (diğer makinelerde UE'nin çoğalttığı `RemoteViewPitch`). Aim offset ayrı bir asset yerine ortak animasyon düğümünde prosedürel: ±55° ile sınırlı bakış eğimi Spine, Spine1, Spine2, Neck ve Head arasına bölünüyor (yukarı, orta, aşağı sürekli); kollar göğüsle birlikte dönüyor, yerde yatarken kapalı. 2 oyunculu PIE (`Tools/Tests/test_f3_07_aim.py`, 6/6): istemci +40° bakınca host ekranında baş 37.9°, kollar 19.9° yukarı; −40°'de baş −40°, kollar −20°. Görüntü `docs/img/f3_07/aim_level_up_down.png` (düz, yukarı, aşağı). F3-01 testi yine 16/16.
 
-- [ ] **F3-08** `CH_Prisoner`'ı bileşenlere böl: alet, taşıma, etkileşim — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-08** `CH_Prisoner`'ı bileşenlere böl: alet, taşıma, etkileşim — ✅ 2026-12-16 · Kişi 3 · b941cc8 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** L
   - **Dosyalar:** `CH_Prisoner.*` (`.cpp` 2.340 satır), yeni `COMP_Tool`, `COMP_Carry`, `COMP_Interaction`
   - **Sorun:** Her yeni özellik bu dosyayı büyütüyor; hata ayıklamak ve birlikte çalışmak giderek zorlaşıyor. Stamina F1-10'da ayrıldı.
@@ -850,8 +850,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     1. Kodu bileşenlere taşı; RPC'ler bileşende kalsın.
     2. Davranış değişmesin. F0-08 duman testi ve F1 testleri tekrar geçsin.
   - **Bitti sayılır:**
-    - [ ] `CH_Prisoner.cpp` 1.000 satırın altında.
-    - [ ] Duman testi ve F1 çıkış testleri tekrar geçti.
+    - [x] `CH_Prisoner.cpp` 1.000 satırın altında.
+    - [x] Duman testi ve F1 çıkış testleri tekrar geçti.
+  - Not: CH_Prisoner.cpp 826 satir (alet, tasima, etkilesim, ses bilesenlere; girdi CH_Prisoner_Input.cpp). Bolmeden sonra duman testi 14/14; tasinan RPC'lere sahte istek testi test_f3_08_rpc_guards 12/12 (uzaktan/yanlis sinif tasima, slot 99/-5, malzemesiz ve olmayan alet yukseltme, ayni karede 5 vurus); F2/F3 testlerinin hepsi bolmeden onceki gibi geciyor (docs/test/f3_08/all_tests.txt).
 
 - [ ] **F3-09** Hareket hissi: havada kontrol, coyote time, çömelme — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
