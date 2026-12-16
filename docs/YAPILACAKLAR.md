@@ -1266,7 +1266,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [ ] Başarısızlığın sonucu görülüyor.
     - [ ] İki kişi çalışınca bonus ekranda görünüyor.
 
-- [ ] **F5-07** Mağara zayıf nokta: yeni tıklama mekaniğini doğrula ve sunucuya bağla
+- [ ] **F5-07** Mağara zayıf nokta: yeni tıklama mekaniğini doğrula ve sunucuya bağla — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `UI/WBP_CaveWeakSpotMiniGame.cpp`
   - **Sorun:** İncelemede "boşluk tuşu her yerde isabet sayılıyor" diye tespit edilmişti. Mağara güncellemesiyle mekanik `Btn_WeakSpot` / `Btn_RockMiss` düğmelerine ve nokta başına zamanlayıcıya geçti. Eski sorun büyük olasılıkla kalktı ama oyunda doğrulanmadı.
