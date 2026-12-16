@@ -1,0 +1,16 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_134448_f4_15_ground_after
+starting 2 player PIE
+PIE ready: 2 worlds
+captured after_island_high from server
+captured after_island_top from server
+captured after_grass_medium from server
+captured after_grass_low from server
+captured after_grass_2600 from server
+M_Wood_Tex on StaticMeshActor_5 at <Struct 'Vector' (0x00000277E5D6B850) {x: 6300.000000, y: -14400.000000, z: 191.500000}> (extent <Struct 'Vector' (0x00000277E5D6B940) {x: 2456.334545, y: 280.000000, z: 354.500000}>)
+captured after_M_Wood_Tex from server
+soil field at <Struct 'Vector' (0x00000277E5DABFD0) {x: 0.000000, y: 0.000000, z: 0.000000}>
+captured after_soil from server
+Pier at <Struct 'Vector' (0x00000277E5D6BBC0) {x: 15950.000000, y: -14900.000000, z: 155.000000}> (SM_Dorm_WoodPier)
+captured after_wood_pier from server
+screenshots saved: 0 (requested 0)
+RESULT FAIL  (0/0 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_134448_f4_15_ground_after

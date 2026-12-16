@@ -7,6 +7,11 @@ Materials, rebuilt in place (meshes keep their slots):
                            tiles; times a large-scale tone from T_Ground_MacroNoise (53 m). No normal map (style B).
                            Grass also drifts towards the darker foliage green where the macro noise is low.
   M_Wood_Tex               plank texture on the mesh UVs as before (planks follow the boards), times the macro tone.
+  M_Map_Grass, M_Map_Beach the main island's ground (SM_MainIsland_V2): their samples were on stretched mesh UVs
+                           (streaks); now read in world space (10 m) and times the macro tone. Wired around the
+                           existing samples (deleting expressions asserts on these materials).
+  M_Farm_CornGreen/Gold    were missing the InstancedStaticMeshes usage, so the farm's corn rendered with the
+                           default material in game; flag set.
   M_Farm_SoilFurrow        furrow texture kept (the rows are the field), its contrast halved towards the soil
                            colour, times the macro tone; normal map at half strength.
 Run as a commandlet: UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=<abs path>
@@ -95,7 +100,7 @@ class G:
 
     def macro_tone(self, lo, hi):
         """lerp(lo, hi, macro noise) and the noise itself."""
-        noise = self.tex("/Game/Art/Textures/T_Ground_MacroNoise", self.world_uv(MACRO_M), unreal.MaterialSamplerType.SAMPLERTYPE_GRAYSCALE)
+        noise = self.tex("/Game/Art/Textures/T_Ground_MacroNoise", self.world_uv(MACRO_M), unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_GRAYSCALE)
         l = self.n(unreal.MaterialExpressionLinearInterpolate)
         self.c(self.const(lo), l, "", "A")
         self.c(self.const(hi), l, "", "B")
@@ -109,6 +114,8 @@ class G:
             assert MEL.connect_material_property(normal, "", unreal.MaterialProperty.MP_NORMAL)
         MEL.layout_material_expressions(self.m)
         MEL.recompile_material(self.m)
+        n_err = len(MEL.get_material_compile_errors(self.m)) if hasattr(MEL, "get_material_compile_errors") else -1
+        log("%s compile errors: %d" % (self.m.get_name(), n_err))
         unreal.EditorAssetLibrary.save_asset(self.m.get_path_name(), only_if_is_dirty=False)
         log("%s rebuilt (%d expressions)" % (self.m.get_name(), MEL.get_num_material_expressions(self.m)))
 
@@ -139,7 +146,7 @@ def wood():
 
 
 def soil():
-    # DeleteAllMaterialExpressions asserts (!IsRooted) on this material, so its three texture samples are kept and
+    # DeleteAllMaterialExpressions / DeleteMaterialExpression assert (!IsRooted) on this material, so its three texture samples are kept and
     # the new nodes are wired around them. Running this twice would stack a second tone: it checks for that first.
     mat = unreal.EditorAssetLibrary.load_asset("/Game/Art/MapOverhaul/Farm/Materials/M_Farm_SoilFurrow")
     P = unreal.MaterialProperty
@@ -147,8 +154,11 @@ def soil():
     nrm = MEL.get_material_property_input_node(mat, P.MP_NORMAL)
     rough = MEL.get_material_property_input_node(mat, P.MP_ROUGHNESS)
     if not isinstance(bc, unreal.MaterialExpressionTextureSample):
-        log("M_Farm_SoilFurrow already rebuilt, skipped")
-        return
+        # a previous run: base = Multiply(Lerp(sample, soil colour), tone); normal = Lerp(flat, sample)
+        bc = MEL.get_inputs_for_material_expression(mat, MEL.get_inputs_for_material_expression(mat, bc)[0])[0]
+        nrm = MEL.get_inputs_for_material_expression(mat, nrm)[1]
+        # deleting expressions of this material asserts too: the old nodes are left unconnected (not compiled)
+        log("M_Farm_SoilFurrow: previous tone nodes bypassed (samples %s, %s)" % (bc.get_name(), nrm.get_name()))
     g = G(mat, clear=False)
     l = g.n(unreal.MaterialExpressionLinearInterpolate)
     g.c(bc, l, "RGB", "A")
@@ -163,9 +173,39 @@ def soil():
     g.finish(base, rough, flat)
 
 
+def map_ground(path, size, lo, hi):
+    mat = unreal.EditorAssetLibrary.load_asset(path)
+    P = unreal.MaterialProperty
+    bc = MEL.get_material_property_input_node(mat, P.MP_BASE_COLOR)
+    nrm = MEL.get_material_property_input_node(mat, P.MP_NORMAL)
+    rough = MEL.get_material_property_input_node(mat, P.MP_ROUGHNESS)
+    if not isinstance(bc, unreal.MaterialExpressionTextureSample):
+        bc = MEL.get_inputs_for_material_expression(mat, bc)[0]      # a previous run: Multiply(sample, tone)
+        log("%s: previous tone bypassed" % mat.get_name())
+    g = G(mat, clear=False)
+    uv = g.world_uv(size)
+    for smp in (bc, nrm, rough):
+        g.c(uv, smp, "", "UVs")
+    tone, _ = g.macro_tone(lo, hi)
+    g.finish(g.op(unreal.MaterialExpressionMultiply, bc, tone, aout="RGB"), rough, nrm)
+
+
+def ism_usage(path):
+    mat = unreal.EditorAssetLibrary.load_asset(path)
+    if not mat.get_editor_property("used_with_instanced_static_meshes"):
+        mat.set_editor_property("used_with_instanced_static_meshes", True)
+        MEL.recompile_material(mat)
+        unreal.EditorAssetLibrary.save_asset(mat.get_path_name(), only_if_is_dirty=False)
+    log("%s used_with_instanced_static_meshes=%s" % (mat.get_name(), mat.get_editor_property("used_with_instanced_static_meshes")))
+
+
 import_textures()
 world_ground("/Game/Art/Materials/M_Grass_Tex", "/Game/Art/Textures/T_Grass_Stylized", 0.84, 1.12, "#267A2E", 0.3)
 world_ground("/Game/Art/Materials/M_Sand_Tex", "/Game/Art/Textures/T_Sand_Stylized", 0.9, 1.06)
 wood()
 soil()
+map_ground("/Game/Art/MapOverhaul/Materials/M_Map_Grass", 1000.0, 0.84, 1.12)
+map_ground("/Game/Art/MapOverhaul/Materials/M_Map_Beach", 900.0, 0.92, 1.06)
+ism_usage("/Game/Art/MapOverhaul/Farm/Materials/M_Farm_CornGreen")
+ism_usage("/Game/Art/MapOverhaul/Farm/Materials/M_Farm_CornGold")
 log("done")
