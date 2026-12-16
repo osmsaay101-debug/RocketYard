@@ -5,6 +5,8 @@
 #include "Core/InteractableInterface.h"
 #include "XRayFuseBox.generated.h"
 
+class ACH_Prisoner;
+
 class UPointLightComponent;
 class UStaticMeshComponent;
 class USoundBase;
@@ -30,6 +32,25 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
 	float SabotageCooldownDuration = 22.f;
+
+	/** F5-10: suspicion the saboteur always gets */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
+	float SabotageSuspicion = 12.f;
+
+	/** F5-10: extra suspicion when a guard is within NearGuardRadius of the saboteur */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
+	float NearGuardExtraSuspicion = 15.f;
+
+	/** F5-10: extra suspicion on top when a guard can actually see the saboteur */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
+	float SeenByGuardExtraSuspicion = 15.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
+	float NearGuardRadius = 2500.f;
+
+	/** F5-10 (server): how much suspicion pulling the fuse costs this prisoner right now */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	float ComputeSabotageSuspicion(const ACH_Prisoner* Saboteur, bool& bOutGuardNear, bool& bOutSeen) const;
 
 	UPROPERTY(ReplicatedUsing = OnRep_FuseState, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsSabotaged = false;

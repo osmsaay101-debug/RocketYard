@@ -1,0 +1,17 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_163645_f5_10_sabotage_suspicion
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  a fuse box and guards are on the map  
+alone: +12.0
+PASS  no guard near: sabotage costs the base suspicion (+12)  
+PASS  the X-ray went down  
+PASS  client sees its own suspicion after 'alone' (12.0)  
+near: +27.0
+PASS  guard 15 m away, facing away: costs more (+27)  
+PASS  client sees its own suspicion after 'near' (27.0)  
+seen: +42.0
+PASS  guard right in front, watching: costs the most (+42)  
+PASS  order: alone < near < seen  
+PASS  client sees its own suspicion after 'seen' (42.0)  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (9/9 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_163645_f5_10_sabotage_suspicion

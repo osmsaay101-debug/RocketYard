@@ -3,6 +3,7 @@
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -181,11 +182,42 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		}
 	}
 
+	// F5-10: pulling the fuse costs suspicion, more so with a guard nearby (and more again if one sees it)
+	bool bGuardNear = false;
+	bool bSeen = false;
+	const float Suspicion = ComputeSabotageSuspicion(Prisoner, bGuardNear, bSeen);
+	if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+	{
+		Stash->AddSuspicion(Suspicion);
+	}
+
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
 			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali — Gardiyan kutuya bakiyor, hemen gec!"), PowerDisableDuration)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Supheyi cektin: +%.0f%s"), Suspicion,
+			bSeen ? TEXT(" (gardiyan seni gordu!)") : (bGuardNear ? TEXT(" (yakinda gardiyan vardi)") : TEXT("")))),
+			bGuardNear ? ENotifySeverity::Danger : ENotifySeverity::Warning);
 	}
+}
+
+float AXRayFuseBox::ComputeSabotageSuspicion(const ACH_Prisoner* Saboteur, bool& bOutGuardNear, bool& bOutSeen) const
+{
+	bOutGuardNear = false;
+	bOutSeen = false;
+	if (!Saboteur || !GetWorld())
+	{
+		return 0.f;
+	}
+	for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+	{
+		if (FVector::Dist(It->GetActorLocation(), Saboteur->GetActorLocation()) <= NearGuardRadius)
+		{
+			bOutGuardNear = true;
+			bOutSeen = bOutSeen || It->CanSeePrisoner(Saboteur);
+		}
+	}
+	return SabotageSuspicion + (bOutGuardNear ? NearGuardExtraSuspicion : 0.f) + (bOutSeen ? SeenByGuardExtraSuspicion : 0.f);
 }
 
 FText AXRayFuseBox::GetInteractPrompt_Implementation() const
