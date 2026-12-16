@@ -1,0 +1,305 @@
+// Rocket Yard — native animation graph shared by prisoners and guards.
+//
+// The graph is built in C++ instead of an Animation Blueprint so it can be reviewed and merged as text:
+//   FullBody slot ("DefaultSlot")
+//     └ character node: state machine (locomotion, jump start, in air, land, knockdown, hands up, acts)
+//          · locomotion: idle/walk/run blend with stride-matched play rates (no foot sliding)
+//          · direction warp: hips turn toward the move direction, upper body keeps facing forward
+//          · arm overlays: tool grip, flashlight, carry (layered per bone)
+//          · upper-body slot ("UpperBody") for one-shot montages over the running legs
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Animation/AnimInstance.h"
+#include "Engine/DataAsset.h"
+#include "RYCharacterAnimInstance.generated.h"
+
+class UAnimSequence;
+class UAnimSequenceBase;
+class UAnimMontage;
+struct FRYCharacterAnimProxy;
+
+/** One moving sample of the locomotion blend (walk, run, ...). */
+USTRUCT(BlueprintType)
+struct FRYLocomotionSample
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion")
+	TObjectPtr<UAnimSequence> Anim;
+
+	/** Ground speed (cm/s) at which the planted foot does not slide at play rate 1. 0 = measured from the clip at spawn. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion")
+	float Speed = 0.f;
+
+	/** The clip may play up to this much faster (stride kept) before the next sample takes over, e.g. a slow walk used for a brisk one. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion", meta = (ClampMin = "1.0", ClampMax = "2.0"))
+	float MaxPlayRate = 1.f;
+};
+
+/** Step data measured from a looping locomotion clip. */
+USTRUCT(BlueprintType)
+struct FRYClipStride
+{
+	GENERATED_BODY()
+
+	/** Planted-foot speed in cm/s at play rate 1. */
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	float Speed = 0.f;
+
+	/** Normalized time at which the left foot touches down. */
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	float LeftPlantPhase = 0.f;
+
+	/** Normalized time at which the right foot touches down. */
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	float RightPlantPhase = 0.5f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Locomotion")
+	bool bValid = false;
+};
+
+/** Locomotion blend description: idle plus moving samples ordered by speed (the project's "blend space"). */
+UCLASS(BlueprintType)
+class ROCKETYARD_API URYLocomotionBlendSet : public UDataAsset
+{
+	GENERATED_BODY()
+
+public:
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion")
+	TObjectPtr<UAnimSequence> Idle;
+
+	/** Moving samples, slowest first. Between two samples the blend weight is solved so the planted foot moves exactly at ground speed; above the last sample its play rate rises. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion")
+	TArray<FRYLocomotionSample> Moving;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion")
+	FName LeftFootBone = TEXT("LeftFoot");
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Locomotion")
+	FName RightFootBone = TEXT("RightFoot");
+
+	/** Measures planted-foot speed and the touch-down phases of a looping clip (component space, so mesh import scale is included). */
+	UFUNCTION(BlueprintCallable, Category = "Locomotion")
+	static FRYClipStride MeasureStride(UAnimSequence* Anim, FName LeftFoot, FName RightFoot);
+};
+
+/** A clip or a time range of one, played by a state. */
+USTRUCT(BlueprintType)
+struct FRYClip
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Clip")
+	TObjectPtr<UAnimSequence> Anim;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Clip")
+	float StartTime = 0.f;
+
+	/** Negative = end of the clip. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Clip")
+	float EndTime = -1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Clip")
+	float PlayRate = 1.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Clip")
+	bool bLoop = false;
+
+	/** Loop back and forth instead of wrapping (for a held range such as the top of a jump). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Clip")
+	bool bPingPong = false;
+
+	float GetStart() const;
+	float GetEnd() const;
+	/** Seconds the range takes at its play rate. */
+	float GetDuration() const;
+	/** Clip time for a state that has been active for StateTime seconds. */
+	float TimeAt(float StateTime) const;
+};
+
+UENUM(BlueprintType)
+enum class ERYAnimState : uint8
+{
+	Locomotion,
+	JumpStart,
+	InAir,
+	Land,
+	KnockFall,
+	KnockLying,
+	KnockGetUp,
+	HandsUp,
+	Act,
+	Trip,
+	StandUp,
+	Count UMETA(Hidden)
+};
+
+UENUM(BlueprintType)
+enum class ERYAnimOverlay : uint8
+{
+	None,
+	ToolHold,
+	Flashlight,
+	Carry,
+	Count UMETA(Hidden)
+};
+
+/** What the character tells the graph each frame (game thread). */
+struct FRYAnimInputs
+{
+	FVector LocalVelocity = FVector::ZeroVector; // actor space
+	bool bInAir = false;
+	bool bKnockedDown = false;
+	bool bGettingUp = false;
+	bool bHandsUp = false;
+	int32 ActIndex = INDEX_NONE;
+	/** Guards: 0 none, 1 tripped and lying, 2 standing up. */
+	uint8 DownPhase = 0;
+	ERYAnimOverlay Overlay = ERYAnimOverlay::None;
+	/** Aim pitch in degrees (+ up), used by the aim offset. */
+	float AimPitch = 0.f;
+};
+
+DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
+
+/** Shared native animation graph. Subclasses fill the clips and GatherInputs. */
+UCLASS(Abstract, Transient, NotBlueprintable)
+class ROCKETYARD_API URYCharacterAnimInstance : public UAnimInstance
+{
+	GENERATED_BODY()
+
+public:
+	URYCharacterAnimInstance();
+
+	static const FName UpperBodySlotName;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<URYLocomotionBlendSet> Locomotion;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip JumpStart;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip InAir;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip Land;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip KnockFall;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip KnockLying;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip KnockGetUp;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip HandsUp;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip Trip;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip StandUp;
+
+	/** Standing activities picked by FRYAnimInputs::ActIndex (guard watch, point, search, inspect). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<FRYClip> Acts;
+
+	/** Per-bone overlays, indexed by ERYAnimOverlay. Each is sampled looping and laid over the bones below OverlayRootBones. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<TObjectPtr<UAnimSequence>> OverlayAnims;
+
+	/** Bones whose subtrees each overlay replaces; a leading '-' keeps the named bone itself and only takes its children. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<FString> OverlayRootBones;
+
+	/** Bones that the UpperBody slot drives (subtree roots). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<FName> UpperBodyRootBones;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FName PelvisBone = TEXT("Hips");
+
+	/** Spine chain that takes back the hip turn so shoulders and head keep facing forward, root first. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<FName> SpineBones;
+
+	/** Bones that share the aim pitch (spine to head). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<FName> AimBones;
+
+	/** Seconds a state change crossfades. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float StateBlendTime = 0.2f;
+
+	/** Most the hips turn toward a sideways or backward move direction (degrees). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float MaxHipYaw = 65.f;
+
+	/** Seconds airborne before stepping off a ledge counts as falling. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float FallDelay = 0.22f;
+
+	/** Air time after which touching down plays the landing. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float LandAfterAirTime = 0.3f;
+
+	/** Most aim pitch the spine shows (degrees). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float MaxAimPitch = 55.f;
+
+	/** Fired on the game thread when a foot touches down in the locomotion cycle. */
+	FRYOnFootPlant OnFootPlant;
+
+	/** Plays a one-shot over the upper body; the legs keep their locomotion. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Animation")
+	UAnimMontage* PlayUpperBody(UAnimSequenceBase* Anim, float BlendIn = 0.08f, float BlendOut = 0.15f, float PlayRate = 1.f);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
+	ERYAnimState GetAnimState() const { return DebugState; }
+
+	/** "State=... Speed=... W=[...] Phase=... HipYaw=... Overlay=..." for tests. */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
+	FString GetAnimDebugString() const { return DebugText; }
+
+	/** Every state entered since spawn, oldest first (capped). */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
+	TArray<FString> GetStateHistory() const { return StateHistory; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
+	int32 GetFootPlantCount() const { return FootPlantCount; }
+
+	/** Measured step data of the moving samples, in Locomotion->Moving order. */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
+	TArray<FRYClipStride> GetMeasuredStrides() const { return MeasuredStrides; }
+
+protected:
+	/** Fill this frame's inputs from the owning pawn. */
+	virtual void GatherInputs(FRYAnimInputs& Out) const {}
+
+	virtual void NativeInitializeAnimation() override;
+	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+	virtual void NativePostEvaluateAnimation() override;
+	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
+	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
+
+private:
+	UPROPERTY(Transient)
+	ERYAnimState DebugState = ERYAnimState::Locomotion;
+
+	UPROPERTY(Transient)
+	FString DebugText;
+
+	UPROPERTY(Transient)
+	TArray<FString> StateHistory;
+
+	UPROPERTY(Transient)
+	int32 FootPlantCount = 0;
+
+	UPROPERTY(Transient)
+	TArray<FRYClipStride> MeasuredStrides;
+};

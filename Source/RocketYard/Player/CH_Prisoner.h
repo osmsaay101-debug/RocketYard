@@ -122,6 +122,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
+	/** The log, crate or body this prisoner is carrying, if any. */
+	AActor* GetCarriedActor() const { return CarriedActor.Get(); }
+
 	FVector GetFishingRodTipWorldLocation() const;
 	void ClearActiveBobber(AFishingBobber* Bobber);
 
@@ -389,16 +392,12 @@ protected:
 	bool bArrestPending = false;
 	bool bFaintPending = false;
 
-	/** Where the knocked-down body is in fall -> lie -> get up */
-	uint8 KnockdownPose = 0;
-	float KnockdownPoseTimer = 0.f;
-
 	void StartKnockdown(float DurationSeconds);
 	void FinishKnockdown();
 	void Faint();
 	void WakeUpInDorm();
-	bool UpdateKnockdownAnimation(float DeltaSeconds);
-	void PlayOneShot(UAnimSequence* Anim, float Seconds);
+	/** One-shot over the upper body (ABP_Prisoner's UpperBody slot); the legs keep walking. */
+	void PlayOneShot(UAnimSequence* Anim);
 	USceneComponent* GetCatchParent() const;
 
 	double NextShoveTime = 0.0;
@@ -529,48 +528,13 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> InventoryToggleAction;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> IdleAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> WalkAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> RunAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> JumpAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> CarryAnim;
-
+	/** Upper-body one-shots played through ABP_Prisoner (locomotion, jump, knockdown and hold poses live there). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ShoveAnim;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ToolSwingAnim;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> HandsUpAnim;
-
-	/** Fall, Loop, GetUp */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TArray<TObjectPtr<UAnimSequence>> TasedAnims;
-
-	/** Idle, Walk, Run, Jump with the right hand gripping an upright shaft (pickaxe, hoe, rod) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TArray<TObjectPtr<UAnimSequence>> ToolHoldAnims;
-
-	/** Idle, Walk, Run, Jump with the right hand pointing the flashlight forward */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TArray<TObjectPtr<UAnimSequence>> FlashlightHoldAnims;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UAnimSequence> ActiveLocomotionAnim;
-
-	float ShoveAnimTimer = 0.f;
-
-	void UpdateLocomotionAnimation(float DeltaSeconds);
 	void EnsureFallbackInputSetup();
 	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);

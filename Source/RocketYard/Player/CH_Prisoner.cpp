@@ -33,6 +33,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/ABP_Prisoner.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -85,8 +86,7 @@ namespace
 	constexpr float FlashlightLumens = 3000.f;
 	constexpr float FlashlightRadius = 1800.f;
 
-	// The knocked-down body, see TasedAnims
-	enum EKnockdownPose : uint8 { PoseStanding, PoseFalling, PoseLying, PoseGettingUp };
+	// Knocked-down body timing (ABP_Prisoner plays fall -> lie -> get up from these flags)
 	constexpr float FallSeconds = 0.8f;
 	constexpr float GetUpSeconds = 1.2f;
 
@@ -205,6 +205,8 @@ ACH_Prisoner::ACH_Prisoner()
 	{
 		CharMesh->SetRelativeLocation(FVector(0.f, 0.f, -88.f));
 		CharMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		CharMesh->SetAnimationMode(EAnimationMode::AnimationBlueprint);
+		CharMesh->AnimClass = UABP_Prisoner::StaticClass();
 		CharMesh->SetOwnerNoSee(true);
 		CharMesh->bCastHiddenShadow = true;
 
@@ -231,63 +233,25 @@ ACH_Prisoner::ACH_Prisoner()
 		ChestCardText->SetOwnerNoSee(true);
 	}
 
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"));
-	if (IdleFinder.Succeeded()) { IdleAnim = IdleFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk.Anim_Prisoner_V3_Walk"));
-	if (WalkFinder.Succeeded()) { WalkAnim = WalkFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run.Anim_Prisoner_V3_Run"));
-	if (RunFinder.Succeeded()) { RunAnim = RunFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump.Anim_Prisoner_V3_Jump"));
-	if (JumpFinder.Succeeded()) { JumpAnim = JumpFinder.Object; }
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> CarryFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Carry.Anim_Prisoner_V3_Carry"));
-	if (CarryFinder.Succeeded()) { CarryAnim = CarryFinder.Object; }
-
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> ShoveFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Shove.Anim_Prisoner_V3_Shove"));
 	if (ShoveFinder.Succeeded()) { ShoveAnim = ShoveFinder.Object; }
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> HandsUpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_HandsUp.Anim_Prisoner_V3_HandsUp"));
-	HandsUpAnim = HandsUpFinder.Object;
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> TasedFallFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Tased_Fall.Anim_Prisoner_V3_Tased_Fall"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> TasedLoopFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Tased_Loop.Anim_Prisoner_V3_Tased_Loop"));
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> TasedGetUpFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Tased_GetUp.Anim_Prisoner_V3_Tased_GetUp"));
-	TasedAnims = { TasedFallFinder.Object, TasedLoopFinder.Object, TasedGetUpFinder.Object };
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle_Hold.Anim_Prisoner_V3_Idle_Hold"));
-	ToolHoldAnims.Add(IdleHoldFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk_Hold.Anim_Prisoner_V3_Walk_Hold"));
-	ToolHoldAnims.Add(WalkHoldFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run_Hold.Anim_Prisoner_V3_Run_Hold"));
-	ToolHoldAnims.Add(RunHoldFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpHoldFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump_Hold.Anim_Prisoner_V3_Jump_Hold"));
-	ToolHoldAnims.Add(JumpHoldFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle_Flash.Anim_Prisoner_V3_Idle_Flash"));
-	FlashlightHoldAnims.Add(IdleFlashFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> WalkFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk_Flash.Anim_Prisoner_V3_Walk_Flash"));
-	FlashlightHoldAnims.Add(WalkFlashFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> RunFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Run_Flash.Anim_Prisoner_V3_Run_Flash"));
-	FlashlightHoldAnims.Add(RunFlashFinder.Object);
-
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> JumpFlashFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Jump_Flash.Anim_Prisoner_V3_Jump_Flash"));
-	FlashlightHoldAnims.Add(JumpFlashFinder.Object);
 }
 
 void ACH_Prisoner::BeginPlay()
 {
 	Super::BeginPlay();
+
+	// The Blueprint child may still carry the old single-clip setup: the native graph drives every pose
+	if (USkeletalMeshComponent* CharMesh = GetMesh())
+	{
+		if (CharMesh->GetAnimationMode() != EAnimationMode::AnimationBlueprint || CharMesh->GetAnimClass() != UABP_Prisoner::StaticClass())
+		{
+			CharMesh->SetAnimInstanceClass(UABP_Prisoner::StaticClass());
+		}
+	}
 
 	EnsureFallbackInputSetup();
 	ApplyDefaultInputMappingContext();
@@ -419,7 +383,6 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		}
 	}
 
-	UpdateLocomotionAnimation(DeltaSeconds);
 	// The replicated attachment is the server's view; on every machine the catch belongs where this viewer expects it
 	if (HeldFloppingFish && HeldFloppingFish->GetRootComponent() && HeldFloppingFish->GetRootComponent()->GetAttachParent() != GetCatchParent())
 	{
@@ -503,118 +466,16 @@ void ACH_Prisoner::OnJumped_Implementation()
 	}
 }
 
-void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim, float Seconds)
+void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim)
 {
 	USkeletalMeshComponent* CharMesh = GetMesh();
-	if (CharMesh && Anim && KnockdownPose == PoseStanding)
-	{
-		ActiveLocomotionAnim = Anim;
-		ShoveAnimTimer = Seconds;
-		CharMesh->PlayAnimation(Anim, false);
-	}
-}
-
-bool ACH_Prisoner::UpdateKnockdownAnimation(float DeltaSeconds)
-{
-	if (!bIsTased)
-	{
-		KnockdownPose = PoseStanding;
-		return false;
-	}
-
-	KnockdownPoseTimer -= DeltaSeconds;
-	uint8 NewPose = KnockdownPose;
-	if (bGettingUp)
-	{
-		NewPose = PoseGettingUp;
-	}
-	else if (KnockdownPose == PoseStanding || KnockdownPose == PoseGettingUp)
-	{
-		NewPose = PoseFalling;
-		KnockdownPoseTimer = FallSeconds;
-	}
-	else if (KnockdownPose == PoseFalling && KnockdownPoseTimer <= 0.f)
-	{
-		NewPose = PoseLying;
-	}
-
-	if (NewPose != KnockdownPose)
-	{
-		KnockdownPose = NewPose;
-		ShoveAnimTimer = 0.f;
-		ActiveLocomotionAnim = TasedAnims[NewPose - PoseFalling];
-		GetMesh()->PlayAnimation(ActiveLocomotionAnim, NewPose == PoseLying);
-	}
-	return true;
-}
-
-void ACH_Prisoner::UpdateLocomotionAnimation(float DeltaSeconds)
-{
-	USkeletalMeshComponent* CharMesh = GetMesh();
-	if (!CharMesh || !CharMesh->GetSkeletalMeshAsset())
+	if (!CharMesh || !Anim || bIsTased)
 	{
 		return;
 	}
-
-	if (UpdateKnockdownAnimation(DeltaSeconds))
+	if (URYCharacterAnimInstance* AnimInstance = Cast<URYCharacterAnimInstance>(CharMesh->GetAnimInstance()))
 	{
-		return;
-	}
-
-	// Let a one-shot (shove, tool blow) finish cleanly before resuming locomotion
-	if (ShoveAnimTimer > 0.f)
-	{
-		ShoveAnimTimer = FMath::Max(0.f, ShoveAnimTimer - DeltaSeconds);
-		return;
-	}
-
-	const bool bIsFalling = GetCharacterMovement() && GetCharacterMovement()->IsFalling();
-	const float Speed2D = GetVelocity().Size2D();
-	UAnimSequence* DesiredAnim = IdleAnim;
-	bool bShouldLoop = true;
-	int32 HoldIndex = 0;
-
-	if (bHandsUp && HandsUpAnim && Speed2D < 15.f)
-	{
-		DesiredAnim = HandsUpAnim;
-		HoldIndex = INDEX_NONE;
-	}
-	else if (bIsFalling && JumpAnim)
-	{
-		DesiredAnim = JumpAnim;
-		bShouldLoop = false;
-		HoldIndex = 3;
-	}
-	else if (CarriedActor != nullptr && CarryAnim)
-	{
-		DesiredAnim = CarryAnim;
-		HoldIndex = INDEX_NONE;
-	}
-	else if (Speed2D >= 460.f && RunAnim)
-	{
-		DesiredAnim = RunAnim;
-		HoldIndex = 2;
-	}
-	else if (Speed2D >= 15.f && WalkAnim)
-	{
-		DesiredAnim = WalkAnim;
-		HoldIndex = 1;
-	}
-
-	// Same clip with the right hand closed around the equipped tool
-	if (EquippedToolSlot > 0 && HeldFloppingFish == nullptr)
-	{
-		const TArray<TObjectPtr<UAnimSequence>>& HoldSet = (EquippedToolSlot == 4) ? FlashlightHoldAnims : ToolHoldAnims;
-		if (HoldSet.IsValidIndex(HoldIndex) && HoldSet[HoldIndex])
-		{
-			DesiredAnim = HoldSet[HoldIndex];
-		}
-	}
-
-	if (DesiredAnim && DesiredAnim != ActiveLocomotionAnim)
-	{
-		ActiveLocomotionAnim = DesiredAnim;
-		CharMesh->PlayAnimation(DesiredAnim, bShouldLoop);
+		AnimInstance->PlayUpperBody(Anim);
 	}
 }
 
@@ -1474,12 +1335,12 @@ void ACH_Prisoner::HandleShove()
 
 void ACH_Prisoner::Multicast_PlayShoveAnim_Implementation()
 {
-	PlayOneShot(ShoveAnim, 0.60f);
+	PlayOneShot(ShoveAnim);
 }
 
 void ACH_Prisoner::Multicast_PlayToolSwing_Implementation()
 {
-	PlayOneShot(ToolSwingAnim, 0.50f);
+	PlayOneShot(ToolSwingAnim);
 }
 
 void ACH_Prisoner::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }

@@ -1,0 +1,1086 @@
+#include "Animation/RYCharacterAnimInstance.h"
+
+#include "Animation/AnimInstanceProxy.h"
+#include "Animation/AnimMontage.h"
+#include "Animation/AnimNodeBase.h"
+#include "Animation/AnimSequence.h"
+#include "Animation/Skeleton.h"
+#include "AnimNodes/AnimNode_Slot.h"
+#include "BonePose.h"
+
+const FName URYCharacterAnimInstance::UpperBodySlotName(TEXT("UpperBody"));
+
+// ---------------------------------------------------------------------------------------------------------------------
+// FRYClip
+
+float FRYClip::GetStart() const
+{
+	return Anim ? FMath::Clamp(StartTime, 0.f, Anim->GetPlayLength()) : 0.f;
+}
+
+float FRYClip::GetEnd() const
+{
+	if (!Anim)
+	{
+		return 0.f;
+	}
+	const float Length = Anim->GetPlayLength();
+	return EndTime < 0.f ? Length : FMath::Clamp(EndTime, GetStart(), Length);
+}
+
+float FRYClip::GetDuration() const
+{
+	return (GetEnd() - GetStart()) / FMath::Max(0.01f, FMath::Abs(PlayRate));
+}
+
+float FRYClip::TimeAt(float StateTime) const
+{
+	const float Start = GetStart();
+	const float Range = GetEnd() - Start;
+	if (Range <= KINDA_SMALL_NUMBER)
+	{
+		return Start;
+	}
+	const float T = StateTime * FMath::Max(0.01f, PlayRate);
+	if (bPingPong)
+	{
+		const float P = FMath::Fmod(T, 2.f * Range);
+		return Start + (P <= Range ? P : 2.f * Range - P);
+	}
+	if (bLoop)
+	{
+		return Start + FMath::Fmod(T, Range);
+	}
+	return FMath::Min(Start + T, Start + Range);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Stride measurement
+
+FRYClipStride URYLocomotionBlendSet::MeasureStride(UAnimSequence* Anim, FName LeftFoot, FName RightFoot)
+{
+	FRYClipStride Out;
+	if (!Anim || !Anim->GetSkeleton() || Anim->GetPlayLength() <= KINDA_SMALL_NUMBER)
+	{
+		return Out;
+	}
+
+	// Game thread only (called from NativeInitializeAnimation and editor tools)
+	static TMap<FString, FRYClipStride> Cache;
+	const FString Key = Anim->GetPathName() + TEXT("|") + LeftFoot.ToString() + TEXT("|") + RightFoot.ToString();
+	if (const FRYClipStride* Found = Cache.Find(Key))
+	{
+		return *Found;
+	}
+
+	const FReferenceSkeleton& Ref = Anim->GetSkeleton()->GetReferenceSkeleton();
+	const int32 Feet[2] = { Ref.FindBoneIndex(LeftFoot), Ref.FindBoneIndex(RightFoot) };
+	if (Feet[0] == INDEX_NONE || Feet[1] == INDEX_NONE)
+	{
+		return Out;
+	}
+
+	constexpr int32 NumSamples = 90;
+	const float Length = Anim->GetPlayLength();
+	const float Dt = Length / NumSamples;
+	float Speeds[2] = { 0.f, 0.f };
+	float Phases[2] = { 0.f, 0.5f };
+
+	for (int32 F = 0; F < 2; ++F)
+	{
+		TArray<FVector> Pos;
+		Pos.SetNum(NumSamples);
+		for (int32 K = 0; K < NumSamples; ++K)
+		{
+			const double Time = Length * K / NumSamples;
+			FTransform Acc = FTransform::Identity;
+			for (int32 Bone = Feet[F]; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+			{
+				FTransform Local;
+				Anim->GetBoneTransform(Local, FSkeletonPoseBoneIndex(Bone), FAnimExtractContext(Time), false);
+				Acc = Acc * Local;
+			}
+			Pos[K] = Acc.GetLocation();
+		}
+
+		float ZMin = TNumericLimits<float>::Max();
+		float ZMax = TNumericLimits<float>::Lowest();
+		for (const FVector& P : Pos)
+		{
+			ZMin = FMath::Min(ZMin, static_cast<float>(P.Z));
+			ZMax = FMath::Max(ZMax, static_cast<float>(P.Z));
+		}
+		if (ZMax - ZMin < 1.f)
+		{
+			Cache.Add(Key, Out);
+			return Out; // the foot never lifts: not a stepping clip
+		}
+
+		const float Band = ZMin + 0.08f * (ZMax - ZMin);
+		TArray<float> Velocities;
+		int32 TouchDown = INDEX_NONE;
+		for (int32 K = 0; K < NumSamples; ++K)
+		{
+			const int32 Prev = (K + NumSamples - 1) % NumSamples;
+			const int32 Next = (K + 1) % NumSamples;
+			const bool bPlanted = Pos[K].Z <= Band;
+			if (bPlanted && Pos[Next].Z <= Band)
+			{
+				Velocities.Add(static_cast<float>(FVector::Dist2D(Pos[K], Pos[Next])) / Dt);
+			}
+			if (bPlanted && Pos[Prev].Z > Band && TouchDown == INDEX_NONE)
+			{
+				TouchDown = K;
+			}
+		}
+		if (Velocities.Num() == 0 || TouchDown == INDEX_NONE)
+		{
+			Cache.Add(Key, Out);
+			return Out;
+		}
+		Velocities.Sort();
+		Speeds[F] = Velocities[Velocities.Num() / 2];
+		Phases[F] = static_cast<float>(TouchDown) / NumSamples;
+	}
+
+	Out.Speed = 0.5f * (Speeds[0] + Speeds[1]);
+	Out.LeftPlantPhase = Phases[0];
+	Out.RightPlantPhase = Phases[1];
+	Out.bValid = Out.Speed > 1.f;
+	Cache.Add(Key, Out);
+	return Out;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Graph data
+
+namespace RYAnim
+{
+	constexpr int32 NumStates = static_cast<int32>(ERYAnimState::Count);
+	constexpr int32 NumOverlays = static_cast<int32>(ERYAnimOverlay::Count);
+
+	struct FMoveSample
+	{
+		const UAnimSequence* Anim = nullptr;
+		float Speed = 0.f;
+		/** Seconds per cycle at this sample's play rate (the solver's length). */
+		float Length = 1.f;
+		/** Seconds of the clip itself. */
+		float AnimLength = 1.f;
+		/** Normalized time of this clip's left touch-down, so all samples step together. */
+		float LeftPlant = 0.f;
+	};
+
+	/** Copied from the instance on the game thread, read by the worker thread. */
+	struct FConfig
+	{
+		const UAnimSequence* Idle = nullptr;
+		TArray<FMoveSample> Moving;
+		float RightPlantRel = 0.5f;
+		FRYClip States[NumStates];
+		TArray<FRYClip> Acts;
+		const UAnimSequence* Overlays[NumOverlays] = {};
+		TArray<FString> OverlayRoots;
+		TArray<FName> UpperRoots;
+		FName Pelvis;
+		TArray<FName> Spine;
+		float StateBlend = 0.2f;
+		float MaxHipYaw = 65.f;
+		float FallDelay = 0.22f;
+		float LandAfter = 0.3f;
+	};
+
+	FTransform ComponentSpace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
+	{
+		FTransform Acc = FTransform::Identity;
+		while (Bone.IsValid())
+		{
+			Acc = Acc * Pose[Bone];
+			Bone = Pose.GetParentBoneIndex(Bone);
+		}
+		return Acc;
+	}
+
+	/** Rotates a bone about the component's vertical axis by Degrees, given its parent's component transform. */
+	void YawBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FTransform& ParentCS, float Degrees)
+	{
+		const FTransform Turn(FQuat(FVector::UpVector, FMath::DegreesToRadians(Degrees)));
+		Pose[Bone] = Pose[Bone] * ParentCS * Turn * ParentCS.Inverse();
+		Pose[Bone].NormalizeRotation();
+	}
+
+	void SampleClip(const UAnimSequence* Anim, float Time, bool bLoop, FPoseContext& Out)
+	{
+		if (!Anim)
+		{
+			Out.ResetToRefPose();
+			return;
+		}
+		FAnimationPoseData Data(Out);
+		Anim->GetAnimationPose(Data, FAnimExtractContext(static_cast<double>(Time), false, FDeltaTimeRecord(), bLoop));
+	}
+
+	/** Accumulating blend: Into ends up as the weighted mix of everything added so far. */
+	void AddWeighted(FPoseContext& Into, float& IntoWeight, const FPoseContext& Pose, float Weight)
+	{
+		const float Alpha = Weight / FMath::Max(KINDA_SMALL_NUMBER, IntoWeight + Weight);
+		for (FCompactPoseBoneIndex Bone : Into.Pose.ForEachBoneIndex())
+		{
+			Into.Pose[Bone].BlendWith(Pose.Pose[Bone], Alpha);
+		}
+		IntoWeight += Weight;
+	}
+
+	const TCHAR* StateName(ERYAnimState State)
+	{
+		switch (State)
+		{
+		case ERYAnimState::Locomotion: return TEXT("Locomotion");
+		case ERYAnimState::JumpStart:  return TEXT("JumpStart");
+		case ERYAnimState::InAir:      return TEXT("InAir");
+		case ERYAnimState::Land:       return TEXT("Land");
+		case ERYAnimState::KnockFall:  return TEXT("KnockFall");
+		case ERYAnimState::KnockLying: return TEXT("KnockLying");
+		case ERYAnimState::KnockGetUp: return TEXT("KnockGetUp");
+		case ERYAnimState::HandsUp:    return TEXT("HandsUp");
+		case ERYAnimState::Act:        return TEXT("Act");
+		case ERYAnimState::Trip:       return TEXT("Trip");
+		case ERYAnimState::StandUp:    return TEXT("StandUp");
+		default:                       return TEXT("?");
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// The character node
+
+struct FAnimNode_RYCharacter : public FAnimNode_Base
+{
+	FRYCharacterAnimProxy* Proxy = nullptr;
+
+	virtual void Initialize_AnyThread(const FAnimationInitializeContext& Context) override;
+	virtual void CacheBones_AnyThread(const FAnimationCacheBonesContext& Context) override;
+	virtual void Update_AnyThread(const FAnimationUpdateContext& Context) override;
+	virtual void Evaluate_AnyThread(FPoseContext& Output) override;
+
+private:
+	struct FLayer
+	{
+		ERYAnimState State = ERYAnimState::Locomotion;
+		int32 Act = INDEX_NONE;
+		float Time = 0.f;
+		float Weight = 0.f;
+	};
+
+	TArray<FLayer, TInlineAllocator<4>> Layers;
+	ERYAnimState Current = ERYAnimState::Locomotion;
+	int32 CurrentAct = INDEX_NONE;
+	float StateTime = 0.f;
+	float BlendTime = 0.2f;
+	float AirTime = 0.f;
+	float LastAirTime = 0.f;
+
+	float Speed = 0.f;
+	float IdleTime = 0.f;
+	float Phase = 0.f;
+	float IdleWeight = 1.f;
+	TArray<float> MoveWeights;
+	float HipYaw = 0.f;
+	bool bBackward = false;
+
+	float OverlayWeights[RYAnim::NumOverlays] = {};
+	float OverlayTime = 0.f;
+
+	float UpperSlotWeight = 0.f;
+	float UpperSourceWeight = 1.f;
+	float UpperTotalWeight = 0.f;
+
+	TArray<float> OverlayMasks[RYAnim::NumOverlays];
+	TArray<uint8> UpperMask;
+	FCompactPoseBoneIndex PelvisIndex = FCompactPoseBoneIndex(INDEX_NONE);
+	TArray<FCompactPoseBoneIndex> SpineIndices;
+
+	void SetState(ERYAnimState State, int32 Act, float InBlendTime);
+	void UpdateStateMachine(float DeltaTime);
+	void UpdateLocomotion(float DeltaTime);
+	float LayerWeight(ERYAnimState State) const;
+	void EvaluateLayer(const FLayer& Layer, FPoseContext& Out) const;
+	void EvaluateLocomotion(FPoseContext& Out) const;
+	void ApplyHipYaw(FPoseContext& Out) const;
+	void ApplyOverlays(FPoseContext& Out) const;
+	void ApplyUpperBodySlot(FPoseContext& Out) const;
+};
+
+struct FRYCharacterAnimProxy : public FAnimInstanceProxy
+{
+	explicit FRYCharacterAnimProxy(UAnimInstance* InInstance)
+		: FAnimInstanceProxy(InInstance)
+	{
+		FullBody.SlotName = FName(TEXT("DefaultSlot"));
+		FullBody.bAlwaysUpdateSourcePose = true;
+		FullBody.Source.SetLinkNode(&Character);
+		Character.Proxy = this;
+	}
+
+	virtual FAnimNode_Base* GetCustomRootNode() override { return &FullBody; }
+
+	virtual void GetCustomNodes(TArray<FAnimNode_Base*>& OutNodes) override
+	{
+		OutNodes.Add(&FullBody);
+		OutNodes.Add(&Character);
+	}
+
+	FAnimNode_Slot FullBody;
+	FAnimNode_RYCharacter Character;
+
+	RYAnim::FConfig Config;
+	FRYAnimInputs Inputs;
+
+	// Written by the worker thread, drained on the game thread
+	TArray<bool> PendingPlants;
+	TArray<ERYAnimState> EnteredStates;
+	ERYAnimState State = ERYAnimState::Locomotion;
+	FString Debug;
+};
+
+void FAnimNode_RYCharacter::Initialize_AnyThread(const FAnimationInitializeContext& Context)
+{
+	FAnimNode_Base::Initialize_AnyThread(Context);
+	Context.AnimInstanceProxy->RegisterSlotNodeWithAnimInstance(URYCharacterAnimInstance::UpperBodySlotName);
+
+	Layers.Reset();
+	Layers.Add(FLayer{ ERYAnimState::Locomotion, INDEX_NONE, 0.f, 1.f });
+	Current = ERYAnimState::Locomotion;
+	CurrentAct = INDEX_NONE;
+	StateTime = 0.f;
+	if (Proxy)
+	{
+		Proxy->EnteredStates.Add(Current);
+	}
+}
+
+void FAnimNode_RYCharacter::CacheBones_AnyThread(const FAnimationCacheBonesContext& Context)
+{
+	const FBoneContainer& Bones = Context.AnimInstanceProxy->GetRequiredBones();
+	const FReferenceSkeleton& Ref = Bones.GetReferenceSkeleton();
+	const int32 NumBones = Bones.GetCompactPoseNumBones();
+
+	auto CompactOf = [&](FName Name)
+	{
+		const int32 MeshIndex = Ref.FindBoneIndex(Name);
+		return MeshIndex == INDEX_NONE ? FCompactPoseBoneIndex(INDEX_NONE) : Bones.MakeCompactPoseIndex(FMeshPoseBoneIndex(MeshIndex));
+	};
+	// 1 when MeshBone is Root or below it (bIncludeRoot false: strictly below)
+	auto IsUnder = [&](int32 MeshBone, int32 Root, bool bIncludeRoot)
+	{
+		if (MeshBone == Root)
+		{
+			return bIncludeRoot;
+		}
+		for (int32 B = Ref.GetParentIndex(MeshBone); B != INDEX_NONE; B = Ref.GetParentIndex(B))
+		{
+			if (B == Root)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	auto BuildMask = [&](const TArray<FString>& Roots, TArray<float>& OutMask)
+	{
+		OutMask.Init(0.f, NumBones);
+		for (const FString& RootSpec : Roots)
+		{
+			const bool bChildrenOnly = RootSpec.StartsWith(TEXT("-"));
+			const int32 Root = Ref.FindBoneIndex(FName(*RootSpec.RightChop(bChildrenOnly ? 1 : 0).TrimStartAndEnd()));
+			if (Root == INDEX_NONE)
+			{
+				continue;
+			}
+			for (int32 C = 0; C < NumBones; ++C)
+			{
+				const int32 MeshBone = Bones.MakeMeshPoseIndex(FCompactPoseBoneIndex(C)).GetInt();
+				if (IsUnder(MeshBone, Root, !bChildrenOnly))
+				{
+					OutMask[C] = 1.f;
+				}
+			}
+		}
+	};
+
+	const RYAnim::FConfig& Config = Proxy->Config;
+	for (int32 O = 0; O < RYAnim::NumOverlays; ++O)
+	{
+		TArray<FString> Roots;
+		if (Config.OverlayRoots.IsValidIndex(O))
+		{
+			Config.OverlayRoots[O].ParseIntoArray(Roots, TEXT(","));
+		}
+		BuildMask(Roots, OverlayMasks[O]);
+	}
+
+	TArray<FString> UpperRoots;
+	for (const FName& Name : Config.UpperRoots)
+	{
+		UpperRoots.Add(Name.ToString());
+	}
+	TArray<float> UpperFloat;
+	BuildMask(UpperRoots, UpperFloat);
+	UpperMask.SetNum(NumBones);
+	for (int32 C = 0; C < NumBones; ++C)
+	{
+		UpperMask[C] = UpperFloat[C] > 0.5f ? 1 : 0;
+	}
+
+	PelvisIndex = CompactOf(Config.Pelvis);
+	SpineIndices.Reset();
+	for (const FName& Name : Config.Spine)
+	{
+		const FCompactPoseBoneIndex Index = CompactOf(Name);
+		if (Index.IsValid())
+		{
+			SpineIndices.Add(Index);
+		}
+	}
+}
+
+void FAnimNode_RYCharacter::SetState(ERYAnimState State, int32 Act, float InBlendTime)
+{
+	Current = State;
+	CurrentAct = Act;
+	StateTime = 0.f;
+	BlendTime = FMath::Max(0.01f, InBlendTime);
+	Proxy->EnteredStates.Add(State);
+
+	// Locomotion keeps its cycle when it comes back; clip states restart
+	int32 Existing = INDEX_NONE;
+	if (State == ERYAnimState::Locomotion)
+	{
+		Existing = Layers.IndexOfByPredicate([](const FLayer& L) { return L.State == ERYAnimState::Locomotion; });
+	}
+	FLayer NewLayer{ State, Act, 0.f, 0.f };
+	if (Existing != INDEX_NONE)
+	{
+		NewLayer = Layers[Existing];
+		Layers.RemoveAt(Existing);
+	}
+	Layers.Add(NewLayer);
+
+	// Keep at most three poses in the crossfade: drop the faintest older one
+	while (Layers.Num() > 3)
+	{
+		int32 Faintest = 0;
+		for (int32 I = 1; I < Layers.Num() - 1; ++I)
+		{
+			if (Layers[I].Weight < Layers[Faintest].Weight)
+			{
+				Faintest = I;
+			}
+		}
+		Layers.RemoveAt(Faintest);
+	}
+}
+
+float FAnimNode_RYCharacter::LayerWeight(ERYAnimState State) const
+{
+	float W = 0.f;
+	for (const FLayer& L : Layers)
+	{
+		if (L.State == State)
+		{
+			W += L.Weight;
+		}
+	}
+	return W;
+}
+
+void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
+{
+	const FRYAnimInputs& In = Proxy->Inputs;
+	const RYAnim::FConfig& Config = Proxy->Config;
+	auto Duration = [&](ERYAnimState S) { return Config.States[static_cast<int32>(S)].GetDuration(); };
+	auto Has = [&](ERYAnimState S) { return Config.States[static_cast<int32>(S)].Anim != nullptr; };
+
+	StateTime += DeltaTime;
+	if (In.bInAir)
+	{
+		AirTime += DeltaTime;
+	}
+	else
+	{
+		if (AirTime > 0.f)
+		{
+			LastAirTime = AirTime;
+		}
+		AirTime = 0.f;
+	}
+
+	const bool bStanding = Speed < 15.f;
+	const bool bGroundedState = Current == ERYAnimState::Locomotion || Current == ERYAnimState::Land
+		|| Current == ERYAnimState::HandsUp || Current == ERYAnimState::Act;
+
+	// Knockdown (tased, fainted) wins over everything
+	if (In.bKnockedDown)
+	{
+		if (In.bGettingUp && Has(ERYAnimState::KnockGetUp))
+		{
+			if (Current != ERYAnimState::KnockGetUp)
+			{
+				SetState(ERYAnimState::KnockGetUp, INDEX_NONE, 0.15f);
+			}
+		}
+		else if (Current == ERYAnimState::KnockFall)
+		{
+			if (StateTime >= Duration(ERYAnimState::KnockFall))
+			{
+				SetState(ERYAnimState::KnockLying, INDEX_NONE, 0.15f);
+			}
+		}
+		else if (Current != ERYAnimState::KnockLying && Has(ERYAnimState::KnockFall))
+		{
+			SetState(ERYAnimState::KnockFall, INDEX_NONE, 0.1f);
+		}
+		return;
+	}
+
+	// Guards: tripped on the ground, then standing up
+	if (In.DownPhase == 1 && Has(ERYAnimState::Trip))
+	{
+		if (Current != ERYAnimState::Trip)
+		{
+			SetState(ERYAnimState::Trip, INDEX_NONE, 0.12f);
+		}
+		return;
+	}
+	if (In.DownPhase == 2 && Has(ERYAnimState::StandUp))
+	{
+		if (Current != ERYAnimState::StandUp)
+		{
+			SetState(ERYAnimState::StandUp, INDEX_NONE, 0.2f);
+		}
+		return;
+	}
+
+	// Let a get-up or stand-up finish before moving on
+	if ((Current == ERYAnimState::KnockGetUp && StateTime < Duration(ERYAnimState::KnockGetUp))
+		|| (Current == ERYAnimState::StandUp && StateTime < Duration(ERYAnimState::StandUp)))
+	{
+		return;
+	}
+
+	if (In.bInAir)
+	{
+		if (bGroundedState || Current == ERYAnimState::KnockGetUp || Current == ERYAnimState::StandUp)
+		{
+			if (In.LocalVelocity.Z > 100.f && Has(ERYAnimState::JumpStart))
+			{
+				SetState(ERYAnimState::JumpStart, INDEX_NONE, 0.08f);
+			}
+			else if (AirTime > Config.FallDelay && Has(ERYAnimState::InAir))
+			{
+				SetState(ERYAnimState::InAir, INDEX_NONE, 0.25f);
+			}
+		}
+		else if (Current == ERYAnimState::JumpStart && StateTime >= Duration(ERYAnimState::JumpStart))
+		{
+			SetState(ERYAnimState::InAir, INDEX_NONE, 0.15f);
+		}
+		return;
+	}
+
+	if (Current == ERYAnimState::JumpStart || Current == ERYAnimState::InAir)
+	{
+		if (LastAirTime >= Config.LandAfter && Has(ERYAnimState::Land))
+		{
+			SetState(ERYAnimState::Land, INDEX_NONE, 0.06f);
+		}
+		else
+		{
+			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.15f);
+		}
+		return;
+	}
+	if (Current == ERYAnimState::Land)
+	{
+		if (StateTime >= Duration(ERYAnimState::Land) || (Speed > 250.f && StateTime > 0.12f))
+		{
+			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.2f);
+		}
+		return;
+	}
+
+	ERYAnimState Desired = ERYAnimState::Locomotion;
+	int32 DesiredAct = INDEX_NONE;
+	if (In.bHandsUp && bStanding && Has(ERYAnimState::HandsUp))
+	{
+		Desired = ERYAnimState::HandsUp;
+	}
+	else if (bStanding && Config.Acts.IsValidIndex(In.ActIndex) && Config.Acts[In.ActIndex].Anim)
+	{
+		Desired = ERYAnimState::Act;
+		DesiredAct = In.ActIndex;
+	}
+	if (Desired != Current || DesiredAct != CurrentAct)
+	{
+		const bool bFromGround = Current == ERYAnimState::KnockGetUp || Current == ERYAnimState::StandUp;
+		SetState(Desired, DesiredAct, bFromGround ? 0.3f : 0.25f);
+	}
+}
+
+void FAnimNode_RYCharacter::UpdateLocomotion(float DeltaTime)
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	const int32 NumMoving = Config.Moving.Num();
+	MoveWeights.SetNumZeroed(NumMoving);
+	for (float& W : MoveWeights)
+	{
+		W = 0.f;
+	}
+	IdleWeight = 1.f;
+	IdleTime += DeltaTime;
+	if (NumMoving == 0)
+	{
+		return;
+	}
+
+	// Cycle seconds come from the blend so the planted foot moves at ground speed
+	const float V = Speed;
+	float Cycle = Config.Moving[0].Length;
+	const RYAnim::FMoveSample& First = Config.Moving[0];
+	const RYAnim::FMoveSample& Last = Config.Moving.Last();
+	if (V <= First.Speed)
+	{
+		const float A = V / FMath::Max(1.f, First.Speed);
+		IdleWeight = 1.f - A;
+		MoveWeights[0] = A;
+	}
+	else if (V >= Last.Speed)
+	{
+		IdleWeight = 0.f;
+		MoveWeights.Last() = 1.f;
+		Cycle = Last.Length * Last.Speed / FMath::Max(1.f, V);
+	}
+	else
+	{
+		IdleWeight = 0.f;
+		int32 I = 0;
+		while (I + 2 < NumMoving && V >= Config.Moving[I + 1].Speed)
+		{
+			++I;
+		}
+		const RYAnim::FMoveSample& A = Config.Moving[I];
+		const RYAnim::FMoveSample& B = Config.Moving[I + 1];
+		const float StrideA = A.Speed * A.Length;
+		const float StrideB = B.Speed * B.Length;
+		const float Den = (StrideB - StrideA) - V * (B.Length - A.Length);
+		float WB = Den > 1e-3f ? (V * A.Length - StrideA) / Den : (V - A.Speed) / FMath::Max(1.f, B.Speed - A.Speed);
+		WB = FMath::Clamp(WB, 0.f, 1.f);
+		MoveWeights[I] = 1.f - WB;
+		MoveWeights[I + 1] = WB;
+		Cycle = (1.f - WB) * A.Length + WB * B.Length;
+	}
+
+	if (IdleWeight >= 0.999f)
+	{
+		return;
+	}
+
+	const float PrevPhase = Phase;
+	Phase += (bBackward ? -1.f : 1.f) * DeltaTime / FMath::Max(0.05f, Cycle);
+
+	// Touch-downs in this frame (left at phase 0, right at RightPlantRel)
+	if (IdleWeight < 0.7f && LayerWeight(ERYAnimState::Locomotion) > 0.5f)
+	{
+		const float Marks[2] = { 0.f, Config.RightPlantRel };
+		for (int32 M = 0; M < 2; ++M)
+		{
+			if (FMath::FloorToInt(PrevPhase - Marks[M]) != FMath::FloorToInt(Phase - Marks[M]))
+			{
+				Proxy->PendingPlants.Add(M == 0);
+			}
+		}
+	}
+	Phase -= FMath::FloorToFloat(Phase);
+}
+
+void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Context)
+{
+	const float DeltaTime = Context.GetDeltaTime();
+	const FRYAnimInputs& In = Proxy->Inputs;
+	const RYAnim::FConfig& Config = Proxy->Config;
+
+	// Upper-body slot weights (same bookkeeping as an AnimGraph slot node)
+	Context.AnimInstanceProxy->GetSlotWeight(URYCharacterAnimInstance::UpperBodySlotName, UpperSlotWeight, UpperSourceWeight, UpperTotalWeight);
+	Context.AnimInstanceProxy->UpdateSlotNodeWeight(URYCharacterAnimInstance::UpperBodySlotName, UpperSlotWeight, Context.GetFinalBlendWeight());
+
+	const float Ground = FVector2D(In.LocalVelocity.X, In.LocalVelocity.Y).Size();
+	Speed = FMath::FInterpTo(Speed, Ground, DeltaTime, 12.f);
+	if (Ground < 1.f && Speed < 2.f)
+	{
+		Speed = 0.f;
+	}
+
+	UpdateStateMachine(DeltaTime);
+
+	// Crossfade weights: the newest layer rises, the others share what is left
+	for (FLayer& L : Layers)
+	{
+		L.Time += DeltaTime;
+	}
+	if (Layers.Num() > 0)
+	{
+		FLayer& Active = Layers.Last();
+		Active.Weight = FMath::Min(1.f, Active.Weight + DeltaTime / BlendTime);
+		float Others = 0.f;
+		for (int32 I = 0; I < Layers.Num() - 1; ++I)
+		{
+			Others += Layers[I].Weight;
+		}
+		const float Scale = Others > KINDA_SMALL_NUMBER ? (1.f - Active.Weight) / Others : 0.f;
+		for (int32 I = Layers.Num() - 2; I >= 0; --I)
+		{
+			Layers[I].Weight *= Scale;
+			if (Layers[I].Weight < 0.001f)
+			{
+				Layers.RemoveAt(I);
+			}
+		}
+		if (Layers.Num() == 1)
+		{
+			Layers[0].Weight = 1.f;
+		}
+	}
+
+	// Move direction: forward and sideways turn the hips, mostly-backward plays the cycle in reverse
+	float TargetYaw = 0.f;
+	if (Ground > 30.f)
+	{
+		const float Angle = FMath::RadiansToDegrees(FMath::Atan2(In.LocalVelocity.Y, In.LocalVelocity.X));
+		if (!bBackward && FMath::Abs(Angle) > 115.f)
+		{
+			bBackward = true;
+		}
+		else if (bBackward && FMath::Abs(Angle) < 95.f)
+		{
+			bBackward = false;
+		}
+		TargetYaw = bBackward ? FMath::UnwindDegrees(Angle - 180.f) : Angle;
+		TargetYaw = FMath::Clamp(TargetYaw, -Config.MaxHipYaw, Config.MaxHipYaw);
+	}
+	HipYaw = FMath::FInterpTo(HipYaw, TargetYaw, DeltaTime, 8.f);
+
+	UpdateLocomotion(DeltaTime);
+
+	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
+	const bool bOverlayAllowed = Current == ERYAnimState::Locomotion || Current == ERYAnimState::JumpStart
+		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land;
+	for (int32 O = 1; O < RYAnim::NumOverlays; ++O)
+	{
+		const float Target = (bOverlayAllowed && static_cast<int32>(In.Overlay) == O && Config.Overlays[O]) ? 1.f : 0.f;
+		OverlayWeights[O] = FMath::FInterpConstantTo(OverlayWeights[O], Target, DeltaTime, 5.f);
+	}
+	OverlayTime += DeltaTime;
+
+	Proxy->State = Current;
+	FString Weights = FString::Printf(TEXT("%.2f"), IdleWeight);
+	for (float W : MoveWeights)
+	{
+		Weights += FString::Printf(TEXT(",%.2f"), W);
+	}
+	Proxy->Debug = FString::Printf(TEXT("State=%s StateTime=%.2f Speed=%.0f W=[%s] Phase=%.3f Backward=%d HipYaw=%.1f Overlay=%d/%.2f Upper=%.2f Layers=%d"),
+		RYAnim::StateName(Current), StateTime, Speed, *Weights, Phase, bBackward ? 1 : 0, HipYaw,
+		static_cast<int32>(In.Overlay), OverlayWeights[static_cast<int32>(In.Overlay)], UpperSlotWeight, Layers.Num());
+}
+
+void FAnimNode_RYCharacter::EvaluateLocomotion(FPoseContext& Out) const
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	float Acc = 0.f;
+	FPoseContext Sample(Out);
+	if (IdleWeight > 0.001f && Config.Idle)
+	{
+		RYAnim::SampleClip(Config.Idle, FMath::Fmod(IdleTime, FMath::Max(0.01f, Config.Idle->GetPlayLength())), true, Out);
+		Acc = IdleWeight;
+	}
+	for (int32 I = 0; I < Config.Moving.Num(); ++I)
+	{
+		if (MoveWeights.IsValidIndex(I) && MoveWeights[I] > 0.001f)
+		{
+			const RYAnim::FMoveSample& M = Config.Moving[I];
+			float Norm = Phase + M.LeftPlant;
+			Norm -= FMath::FloorToFloat(Norm);
+			if (Acc <= 0.f)
+			{
+				RYAnim::SampleClip(M.Anim, Norm * M.AnimLength, true, Out);
+				Acc = MoveWeights[I];
+			}
+			else
+			{
+				RYAnim::SampleClip(M.Anim, Norm * M.AnimLength, true, Sample);
+				RYAnim::AddWeighted(Out, Acc, Sample, MoveWeights[I]);
+			}
+		}
+	}
+	if (Acc <= 0.f)
+	{
+		Out.ResetToRefPose();
+	}
+}
+
+void FAnimNode_RYCharacter::EvaluateLayer(const FLayer& Layer, FPoseContext& Out) const
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	if (Layer.State == ERYAnimState::Locomotion)
+	{
+		EvaluateLocomotion(Out);
+		return;
+	}
+	const FRYClip* Clip = Layer.State == ERYAnimState::Act
+		? (Config.Acts.IsValidIndex(Layer.Act) ? &Config.Acts[Layer.Act] : nullptr)
+		: &Config.States[static_cast<int32>(Layer.State)];
+	if (!Clip || !Clip->Anim)
+	{
+		EvaluateLocomotion(Out);
+		return;
+	}
+	RYAnim::SampleClip(Clip->Anim, Clip->TimeAt(Layer.Time), Clip->bLoop || Clip->bPingPong, Out);
+}
+
+void FAnimNode_RYCharacter::ApplyHipYaw(FPoseContext& Out) const
+{
+	const float Yaw = HipYaw * LayerWeight(ERYAnimState::Locomotion) * (1.f - IdleWeight);
+	if (FMath::Abs(Yaw) < 0.5f || !PelvisIndex.IsValid())
+	{
+		return;
+	}
+	FCompactPose& Pose = Out.Pose;
+
+	// Parents' component transforms before any change (see YawBone)
+	const FCompactPoseBoneIndex PelvisParent = Pose.GetParentBoneIndex(PelvisIndex);
+	const FTransform PelvisParentCS = PelvisParent.IsValid() ? RYAnim::ComponentSpace(Pose, PelvisParent) : FTransform::Identity;
+	TArray<FTransform, TInlineAllocator<4>> SpineParentCS;
+	for (const FCompactPoseBoneIndex Spine : SpineIndices)
+	{
+		SpineParentCS.Add(RYAnim::ComponentSpace(Pose, Pose.GetParentBoneIndex(Spine)));
+	}
+
+	RYAnim::YawBone(Pose, PelvisIndex, PelvisParentCS, Yaw);
+	// The spine takes the turn back in steps so shoulders and head face the camera again
+	const float Shares[3] = { 0.3f, 0.3f, 0.4f };
+	float Taken = 0.f;
+	for (int32 I = 0; I < SpineIndices.Num(); ++I)
+	{
+		const float Share = (I == SpineIndices.Num() - 1) ? (1.f - Taken) : Shares[FMath::Min(I, 2)];
+		Taken += Share;
+		RYAnim::YawBone(Pose, SpineIndices[I], SpineParentCS[I], -Yaw * Share);
+	}
+}
+
+void FAnimNode_RYCharacter::ApplyOverlays(FPoseContext& Out) const
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	for (int32 O = 1; O < RYAnim::NumOverlays; ++O)
+	{
+		const float W = OverlayWeights[O];
+		const UAnimSequence* Anim = Config.Overlays[O];
+		if (W <= 0.001f || !Anim || OverlayMasks[O].Num() != Out.Pose.GetNumBones())
+		{
+			continue;
+		}
+		FPoseContext Overlay(Out);
+		RYAnim::SampleClip(Anim, FMath::Fmod(OverlayTime, FMath::Max(0.01f, Anim->GetPlayLength())), true, Overlay);
+		for (FCompactPoseBoneIndex Bone : Out.Pose.ForEachBoneIndex())
+		{
+			const float Mask = OverlayMasks[O][Bone.GetInt()];
+			if (Mask > 0.f)
+			{
+				Out.Pose[Bone].BlendWith(Overlay.Pose[Bone], W * Mask);
+			}
+		}
+	}
+}
+
+void FAnimNode_RYCharacter::ApplyUpperBodySlot(FPoseContext& Out) const
+{
+	if (UpperSlotWeight <= ZERO_ANIMWEIGHT_THRESH || UpperMask.Num() != Out.Pose.GetNumBones())
+	{
+		return;
+	}
+	FPoseContext Slotted(Out);
+	const FAnimationPoseData Source(Out);
+	FAnimationPoseData Result(Slotted);
+	Out.AnimInstanceProxy->SlotEvaluatePose(URYCharacterAnimInstance::UpperBodySlotName, Source, UpperSourceWeight, Result, UpperSlotWeight, UpperTotalWeight);
+	for (FCompactPoseBoneIndex Bone : Out.Pose.ForEachBoneIndex())
+	{
+		if (UpperMask[Bone.GetInt()])
+		{
+			Out.Pose[Bone] = Slotted.Pose[Bone];
+		}
+	}
+}
+
+void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
+{
+	if (Layers.Num() == 0)
+	{
+		Output.ResetToRefPose();
+		return;
+	}
+
+	EvaluateLayer(Layers[0], Output);
+	float Acc = Layers[0].Weight;
+	if (Layers.Num() > 1)
+	{
+		FPoseContext LayerPose(Output);
+		for (int32 I = 1; I < Layers.Num(); ++I)
+		{
+			if (Layers[I].Weight > 0.001f)
+			{
+				EvaluateLayer(Layers[I], LayerPose);
+				RYAnim::AddWeighted(Output, Acc, LayerPose, Layers[I].Weight);
+			}
+		}
+	}
+
+	ApplyHipYaw(Output);
+	ApplyOverlays(Output);
+	ApplyUpperBodySlot(Output);
+	Output.Pose.NormalizeRotations();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Instance
+
+URYCharacterAnimInstance::URYCharacterAnimInstance()
+{
+	OverlayAnims.SetNum(RYAnim::NumOverlays);
+	OverlayRootBones.SetNum(RYAnim::NumOverlays);
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::ToolHold)] = TEXT("-RightHand");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Flashlight)] = TEXT("RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Carry)] = TEXT("LeftShoulder,RightShoulder");
+	UpperBodyRootBones = { TEXT("Spine") };
+	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
+}
+
+FAnimInstanceProxy* URYCharacterAnimInstance::CreateAnimInstanceProxy()
+{
+	return new FRYCharacterAnimProxy(this);
+}
+
+void URYCharacterAnimInstance::DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy)
+{
+	delete static_cast<FRYCharacterAnimProxy*>(InProxy);
+}
+
+void URYCharacterAnimInstance::NativeInitializeAnimation()
+{
+	Super::NativeInitializeAnimation();
+
+	FRYCharacterAnimProxy& Proxy = GetProxyOnGameThread<FRYCharacterAnimProxy>();
+	RYAnim::FConfig& Config = Proxy.Config;
+	Config = RYAnim::FConfig();
+	MeasuredStrides.Reset();
+
+	if (Locomotion)
+	{
+		Config.Idle = Locomotion->Idle;
+		for (const FRYLocomotionSample& Sample : Locomotion->Moving)
+		{
+			if (!Sample.Anim)
+			{
+				continue;
+			}
+			const FRYClipStride Stride = URYLocomotionBlendSet::MeasureStride(Sample.Anim, Locomotion->LeftFootBone, Locomotion->RightFootBone);
+			MeasuredStrides.Add(Stride);
+
+			RYAnim::FMoveSample Move;
+			Move.Anim = Sample.Anim;
+			Move.AnimLength = FMath::Max(0.05f, Sample.Anim->GetPlayLength());
+			Move.Length = Move.AnimLength;
+			Move.Speed = Sample.Speed > 0.f ? Sample.Speed : (Stride.bValid ? Stride.Speed : 150.f * (Config.Moving.Num() + 1));
+			Move.LeftPlant = Stride.bValid ? Stride.LeftPlantPhase : 0.f;
+			if (Config.Moving.Num() == 0 && Stride.bValid)
+			{
+				float Rel = Stride.RightPlantPhase - Stride.LeftPlantPhase;
+				Config.RightPlantRel = Rel - FMath::FloorToFloat(Rel);
+			}
+			Config.Moving.Add(Move);
+			// A faster copy of the same clip: between the two the clip just speeds up, stride unchanged
+			if (Sample.MaxPlayRate > 1.01f)
+			{
+				RYAnim::FMoveSample Fast = Move;
+				Fast.Speed = Move.Speed * Sample.MaxPlayRate;
+				Fast.Length = Move.Length / Sample.MaxPlayRate;
+				Config.Moving.Add(Fast);
+			}
+		}
+		Config.Moving.Sort([](const RYAnim::FMoveSample& A, const RYAnim::FMoveSample& B) { return A.Speed < B.Speed; });
+	}
+
+	auto SetClip = [&](ERYAnimState State, const FRYClip& Clip) { Config.States[static_cast<int32>(State)] = Clip; };
+	SetClip(ERYAnimState::JumpStart, JumpStart);
+	SetClip(ERYAnimState::InAir, InAir);
+	SetClip(ERYAnimState::Land, Land);
+	SetClip(ERYAnimState::KnockFall, KnockFall);
+	SetClip(ERYAnimState::KnockLying, KnockLying);
+	SetClip(ERYAnimState::KnockGetUp, KnockGetUp);
+	SetClip(ERYAnimState::HandsUp, HandsUp);
+	SetClip(ERYAnimState::Trip, Trip);
+	SetClip(ERYAnimState::StandUp, StandUp);
+	Config.Acts = Acts;
+	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)
+	{
+		Config.Overlays[O] = OverlayAnims[O];
+	}
+	Config.OverlayRoots = OverlayRootBones;
+	Config.UpperRoots = UpperBodyRootBones;
+	Config.Pelvis = PelvisBone;
+	Config.Spine = SpineBones;
+	Config.StateBlend = StateBlendTime;
+	Config.MaxHipYaw = MaxHipYaw;
+	Config.FallDelay = FallDelay;
+	Config.LandAfter = LandAfterAirTime;
+}
+
+void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
+{
+	Super::NativeUpdateAnimation(DeltaSeconds);
+
+	// The previous worker update is finished here, so its outputs can be drained
+	FRYCharacterAnimProxy& Proxy = GetProxyOnGameThread<FRYCharacterAnimProxy>();
+	for (const bool bLeft : Proxy.PendingPlants)
+	{
+		++FootPlantCount;
+		OnFootPlant.Broadcast(bLeft);
+	}
+	Proxy.PendingPlants.Reset();
+	for (const ERYAnimState State : Proxy.EnteredStates)
+	{
+		StateHistory.Add(RYAnim::StateName(State));
+	}
+	Proxy.EnteredStates.Reset();
+	if (StateHistory.Num() > 64)
+	{
+		StateHistory.RemoveAt(0, StateHistory.Num() - 64);
+	}
+	DebugState = Proxy.State;
+	DebugText = Proxy.Debug;
+
+	FRYAnimInputs Inputs;
+	GatherInputs(Inputs);
+	Proxy.Inputs = Inputs;
+}
+
+void URYCharacterAnimInstance::NativePostEvaluateAnimation()
+{
+	Super::NativePostEvaluateAnimation();
+}
+
+UAnimMontage* URYCharacterAnimInstance::PlayUpperBody(UAnimSequenceBase* Anim, float BlendIn, float BlendOut, float PlayRate)
+{
+	if (!Anim)
+	{
+		return nullptr;
+	}
+	return PlaySlotAnimationAsDynamicMontage(Anim, UpperBodySlotName, BlendIn, BlendOut, PlayRate);
+}
