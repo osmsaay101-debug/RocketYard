@@ -982,7 +982,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Boş araba ödül vermiyor.
   - Not: 2 oyunculu PIE, test_f4_05_cave 15/15: iki mahkum giris kapisindan gecmeden magaraya isinlandi, sunucu 2 kisi sayip ici yukledi, istemci de kendi icini yukledi. Arabaya 5 cevher kondu, biraz itildi (0.22). Ikisi disari isinlaninca sunucu kimseyi saymadi ve ici bosaltti (araba yok oldu). Geri girince araba iki tarafta da 5 cevher ve 0.22 ilerlemeyle geldi. Bos araba sona itilince kota degismedi; 3 cevherli araba 3 verdi. Ici sayimi her saniye gercek konumdan (bayilma, isinlanma, dogma dahil); araba durumu UCaveStateSubsystem'de saklaniyor. Duman 14/14.
 
-- [ ] **F4-06** Balık: gerçek su hacmi, ısırma penceresi, misafir için gerginlik tahmini
+- [ ] **F4-06** Balık: gerçek su hacmi, ısırma penceresi, misafir için gerginlik tahmini — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/WorkStations/FishingBobber.*`, `SeaLevel` sabitleri (`COMP_PrisonerStash.cpp`, `IslandAmbienceDirector.cpp`)
   - **Sorun:**
