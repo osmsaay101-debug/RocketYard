@@ -698,7 +698,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Kişi 3 — dünya
 
-- [ ] **F2-12** Gece için yönlendirici ışıklar
+- [ ] **F2-12** Gece için yönlendirici ışıklar — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Map_Island_Main.umap`, gemi modelleri (emissive)
   - **Sorun:**
