@@ -1278,13 +1278,14 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] Sonucu sunucu hesaplıyor.
   - Not: Çatlak vuruşunu artık sunucu yargılıyor. Çatlakların yeri ve boyu oturum kimliğinden üretiliyor (ACaveWorkNode::GetWeakSpotRect), ekran da aynısını çiziyor. İstemci yalnızca tıkladığı noktayı yolluyor (yeni Server_CaveWeakSpotClick, ağdan). İsabet ya da ıskayı sunucu çatlağın sınırına göre veriyor. Her çatlağın süresi sunucu saatinde (+0,4 sn pay): istemci bildirmese de süresi dolan çatlak ıska sayılıyor. Kazı bitince ödülü sunucu veriyor ve ekranı kapatıyor (Client_CaveMiniGameEnded). Eski 'sonuç listesi' RPC'si çatlak kazısında reddediliyor, yalnız elmas söküm için kaldı. Ödül kodu ortak ResolveCaveDig'e taşındı. Ekran iki düğmeyi de imlecin yerine göre değerlendiriyor. test_f5_07_cave_weak_spot 12/12, gecikmesiz ve PktLag 150: kayaya tıklamak ıska, çatlağa tıklamak isabet, süresi dolan çatlak ıska, sahte 'hepsi isabet' listesi reddediliyor, 4 isabetle kazı başarılı ve ekran kapanıyor; ekranı donan istemcinin geç tıklamasında sunucu kendi saatiyle ıskayı sayıyor ve eski çatlağa tıklamayı isabet saymıyor. f2_04 89/89, f4_01 22/22, f4_04 13/13, f4_05 21/21.
 
-- [ ] **F5-08** Roket montajı: kaynak, cıvata ve yakıt adımları — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-08** Roket montajı: kaynak, cıvata ve yakıt adımları — ✅ 2026-12-16 · Kişi 3 · 255a16f · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** roket montaj mini oyunu, `RocketSiteBase`
   - **Sorun:** Montaj her adımda Space ya da E'ye basmaktan ibaret (`TotalAssemblySteps = 5`, `WBP_RocketAssemblyBase.cpp:205`); GDD'deki kaynak, cıvata ve yakıt adımları yok.
   - **Bitti sayılır:**
-    - [ ] Her aşamada en az iki farklı adım var.
-    - [ ] Sonucu sunucu doğruluyor (F1 deseni).
+    - [x] Her aşamada en az iki farklı adım var.
+    - [x] Sonucu sunucu doğruluyor (F1 deseni).
+  - Not: Roket montajı artık her aşamada DT_RocketParts'taki AssemblySteps adımlarıyla yapılıyor (yeni sütun). Her aşamada en az iki farklı adım var: İskelet cıvata+kaynak, Gövde kaynak+cıvata, Yakıt tankı cıvata+yakıt, Motor kaynak+cıvata+yakıt, Çip cıvata+kaynak+yakıt. Cıvata: 4 cıvata tek tek; 0,35 sn'den hızlı basılırsa yalama olur ve baştan başlar. Kaynak: tuş 1,0–1,8 sn basılı tutulup bırakılır; kısa tutarsa tutmaz, uzun tutarsa yakar. Yakıt: basılı tutunca saniyede %25 dolar, %80–95 arasında bırakılınca biter; %95'i geçerse taşar ve sıfırlanır, birkaç pompayla doldurulabilir. İstemci yalnızca tuşa basma ve bırakmayı yollar (yeni Server_RocketAssemblyInput: 5 m mesafe, 30 ms sınır). Basılı tutma ve aralık sürelerini sunucu kendi saatiyle ölçer. Son adım bitince parçayı sunucu takar. İlerleme çoğaltılıyor, ekran adımı, ipucunu ve adım çubuğunu gösteriyor. Eski Server_CompleteRocketAssembly kısayolu artık parça takmıyor. test_f5_08_rocket_assembly 17/17, gecikmesiz ve PktLag 150, istemcinin kendi ekranı üzerinden ağdan: hızlı cıvata yalama, 4 cıvata, kısa ve uzun kaynak reddi, eski RPC reddi, iyi kaynakla aşama 1; yakıt taşması, iki pompayla aşama 3. f5_04 test yeni adımlara uyarlandı, 17/17. f2_04 89/89, f5_05 24/24.
 
 - [x] **F5-09** Bilek güreşi: otomatik tıklayıcıya karşı koruma — ✅ 2026-12-16 · Kişi 3 · 9c66119 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
