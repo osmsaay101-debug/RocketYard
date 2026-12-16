@@ -12,6 +12,7 @@ class UEditableTextBox;
 class UImage;
 class UTextBlock;
 class USteamLobbySubsystem;
+class URY_SaveSubsystem;
 class ACharacterPreviewStage;
 class UWBP_ConnectionError;
 
@@ -43,6 +44,9 @@ protected:
 	TObjectPtr<UButton> Btn_HostLobby;
 
 	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_LoadSave;
+
+	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_JoinLobby;
 
 	UPROPERTY(meta = (BindWidgetOptional))
@@ -56,6 +60,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_LobbyStatus;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_SaveSummary;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_PlayerList;
@@ -115,6 +122,9 @@ protected:
 	void HandleHostClicked();
 
 	UFUNCTION()
+	void HandleLoadSaveClicked();
+
+	UFUNCTION()
 	void HandleInviteFriendsClicked();
 
 	UFUNCTION()
@@ -159,9 +169,11 @@ protected:
 private:
 	void BuildDefaultLayout();
 	void RefreshLobbyStateUI(bool bOverwriteStatusText = false);
+	void RefreshSaveUI(bool bIsHost, bool bIsClient);
 	void RefreshVoiceModeLabel();
 	void ShowConnectionErrorModal(const FText& Reason, const FString& Detail);
 	USteamLobbySubsystem* GetLobbySubsystem() const;
+	URY_SaveSubsystem* GetSaveSubsystem() const;
 	bool IsLANChecked() const;
 	void SetStatusText(const FText& Status);
 

@@ -24,6 +24,7 @@
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
 #include "Core/SteamLobbySubsystem.h"
+#include "Core/RY_SaveSubsystem.h"
 #include "Core/RocketYardScaling.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -86,12 +87,13 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_Title"), TEXT("CO-OP LOBI  //  YARD RUN"), 20, LobbyCol_Text), 0.22f, 0.08f, 0.50f, 0.14f, 10);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESI"), 11, LobbyCol_Text), 0.52f, 0.08f, 0.78f, 0.13f, 10);
 
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), LobbyCol_BtnBg), 0.22f, 0.21f, 0.46f, 0.29f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAŞ DAVET ET"), LobbyCol_BtnBg), 0.22f, 0.30f, 0.46f, 0.37f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinLobby"), TEXT("*  ARKADAŞ LOBİSİNE KATIL"), LobbyCol_BtnBg), 0.22f, 0.38f, 0.46f, 0.45f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinPublicLobby"), TEXT("AÇIK LOBİYE KATIL"), LobbyCol_BtnBg), 0.22f, 0.46f, 0.46f, 0.53f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), LobbyCol_BtnBg), 0.22f, 0.54f, 0.46f, 0.61f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), LobbyCol_BtnBg), 0.22f, 0.62f, 0.46f, 0.69f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), LobbyCol_BtnBg), 0.22f, 0.20f, 0.46f, 0.27f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LoadSave"), TEXT("KAYDI YÜKLE"), LobbyCol_BtnBg), 0.22f, 0.28f, 0.46f, 0.34f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAŞ DAVET ET"), LobbyCol_BtnBg), 0.22f, 0.35f, 0.46f, 0.41f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinLobby"), TEXT("*  ARKADAŞ LOBİSİNE KATIL"), LobbyCol_BtnBg), 0.22f, 0.42f, 0.46f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinPublicLobby"), TEXT("AÇIK LOBİYE KATIL"), LobbyCol_BtnBg), 0.22f, 0.49f, 0.46f, 0.55f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), LobbyCol_BtnBg), 0.22f, 0.56f, 0.46f, 0.62f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), LobbyCol_BtnBg), 0.22f, 0.63f, 0.46f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), LobbyCol_FadedRed), 0.22f, 0.81f, 0.46f, 0.89f, 12);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKI MAHKUMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, LobbyCol_Text), 0.49f, 0.20f, 0.78f, 0.25f, 10);
@@ -106,7 +108,8 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 
 	Place(FRocketYardUIBuilder::MakeCheckBox(WT, TEXT("Chk_LANMode"), false), 0.49f, 0.64f, 0.52f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LANLabel"), TEXT("LAN Modu (Yerel Test)"), 11, LobbyCol_SoftSilver), 0.52f, 0.64f, 0.78f, 0.69f, 10);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LobbyStatus"), TEXT("Hazir."), 11, LobbyCol_Text), 0.49f, 0.73f, 0.78f, 0.89f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SaveSummary"), TEXT("Kayıtlı oyun yok."), 11, LobbyCol_SoftSilver), 0.49f, 0.70f, 0.78f, 0.75f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_LobbyStatus"), TEXT("Hazir."), 11, LobbyCol_Text), 0.49f, 0.76f, 0.78f, 0.89f, 10);
 
 	UBorder* PrevBorder = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_CharacterPreview"));
 	PrevBorder->SetBrushColor(FLinearColor(0.05f, 0.07f, 0.10f, 0.95f));
@@ -130,7 +133,7 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 
 TSharedRef<SWidget> UWBP_MainMenuBase::RebuildWidget()
 {
-	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby"))))
+	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby")) || !WidgetTree->FindWidget(TEXT("Btn_LoadSave"))))
 	{
 		WidgetTree->RootWidget = nullptr;
 		BuildDefaultLayout();
@@ -224,22 +227,25 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	RailSize->AddChild(LeftCol);
 
 	Btn_HostLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_HostLobby, 6.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_HostLobby, 5.f);
+
+	Btn_LoadSave = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LoadSave"), TEXT("KAYDI YÜKLE"), LobbyCol_BtnBg);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LoadSave, 5.f);
 
 	Btn_InviteFriends = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAŞ DAVET ET"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_InviteFriends, 6.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_InviteFriends, 5.f);
 
 	Btn_JoinLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_JoinLobby"), TEXT("*  ARKADAŞ LOBİSİNE KATIL"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinLobby, 6.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinLobby, 5.f);
 
 	Btn_JoinPublicLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_JoinPublicLobby"), TEXT("AÇIK LOBİYE KATIL"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinPublicLobby, 6.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinPublicLobby, 5.f);
 
 	Btn_LeaveLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LeaveLobby, 6.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LeaveLobby, 5.f);
 
 	Btn_PreviewCharacter = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_PreviewCharacter, 6.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_PreviewCharacter, 5.f);
 
 	USpacer* RailSpacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("LobbyRailSpacer"));
 	if (UVerticalBoxSlot* SS = LeftCol->AddChildToVerticalBox(RailSpacer))
@@ -326,7 +332,16 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	{
 		S2->SetVerticalAlignment(VAlign_Center);
 	}
-	FRocketYardUIBuilder::AddToVBox(RightCol, LanRow, 8.f, HAlign_Left);
+	FRocketYardUIBuilder::AddToVBox(RightCol, LanRow, 6.f, HAlign_Left);
+
+	// Save Slot Summary Card
+	UBorder* SaveBox = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SaveSummaryBox"));
+	SaveBox->SetBrushColor(FLinearColor(0.08f, 0.10f, 0.13f, 0.90f));
+	SaveBox->SetPadding(FMargin(10.f, 6.f));
+	FRocketYardUIBuilder::AddToVBox(RightCol, SaveBox, 4.f);
+
+	Txt_SaveSummary = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SaveSummary"), TEXT("Kayıtlı oyun yok."), 12, LobbyCol_SoftSilver);
+	SaveBox->AddChild(Txt_SaveSummary);
 
 	// Status Footer
 	UBorder* StatusBox = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyStatusBox"));
@@ -381,6 +396,7 @@ void UWBP_MainMenuBase::NativeConstruct()
 	SetIsFocusable(true);
 
 	if (Btn_HostLobby)       Btn_HostLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleHostClicked);
+	if (Btn_LoadSave)        Btn_LoadSave->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleLoadSaveClicked);
 	if (Btn_InviteFriends)   Btn_InviteFriends->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleInviteFriendsClicked);
 	if (Btn_JoinLobby)       Btn_JoinLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleJoinClicked);
 	if (Btn_JoinPublicLobby) Btn_JoinPublicLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleJoinPublicClicked);
@@ -427,6 +443,7 @@ void UWBP_MainMenuBase::NativeConstruct()
 void UWBP_MainMenuBase::NativeDestruct()
 {
 	if (Btn_HostLobby)       Btn_HostLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleHostClicked);
+	if (Btn_LoadSave)        Btn_LoadSave->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLoadSaveClicked);
 	if (Btn_InviteFriends)   Btn_InviteFriends->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleInviteFriendsClicked);
 	if (Btn_JoinLobby)       Btn_JoinLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleJoinClicked);
 	if (Btn_JoinPublicLobby) Btn_JoinPublicLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleJoinPublicClicked);
@@ -523,6 +540,7 @@ void UWBP_MainMenuBase::RefreshLobbyStateUI(bool bOverwriteStatusText)
 	if (Btn_JoinByIP)        Btn_JoinByIP->SetIsEnabled(!bIsHost && !bIsClient);
 	if (Btn_InviteFriends) Btn_InviteFriends->SetIsEnabled(bIsHost && bHasSession);
 	if (Btn_LeaveLobby)    Btn_LeaveLobby->SetIsEnabled(bIsHost || bIsClient || bHasSession);
+	RefreshSaveUI(bIsHost, bIsClient);
 
 	if (bOverwriteStatusText && Txt_LobbyStatus)
 	{
@@ -614,11 +632,67 @@ void UWBP_MainMenuBase::RefreshVoiceModeLabel()
 	Txt_VoiceModeStatus->SetColorAndOpacity(FSlateColor(bOpenMic ? LobbyCol_CashGreen : LobbyCol_RocketTeal));
 }
 
+void UWBP_MainMenuBase::RefreshSaveUI(bool bIsHost, bool bIsClient)
+{
+	URY_SaveSubsystem* SaveSub = GetSaveSubsystem();
+	const bool bHasSave = SaveSub && SaveSub->HasSave();
+	if (Btn_LoadSave)
+	{
+		Btn_LoadSave->SetIsEnabled(bHasSave && !bIsHost && !bIsClient);
+	}
+	if (Txt_SaveSummary)
+	{
+		const FRYSaveSummary Summary = SaveSub ? SaveSub->GetSaveSummary() : FRYSaveSummary();
+		if (Summary.bValid)
+		{
+			FString Text = FString::Printf(TEXT("Kayıt: Gün %d  •  Kasa: $%d  •  Roket: %d/5"),
+				Summary.Day, Summary.SharedVaultCoins, static_cast<int32>(Summary.RocketStage));
+			if (!Summary.SavedAtText.IsEmpty())
+			{
+				Text += FString::Printf(TEXT("  •  %s"), *Summary.SavedAtText);
+			}
+			Txt_SaveSummary->SetText(FText::FromString(Text));
+			Txt_SaveSummary->SetColorAndOpacity(FSlateColor(LobbyCol_CashGreen));
+		}
+		else
+		{
+			Txt_SaveSummary->SetText(FText::FromString(TEXT("Kayıtlı oyun yok.")));
+			Txt_SaveSummary->SetColorAndOpacity(FSlateColor(LobbyCol_SoftSilver));
+		}
+	}
+}
+
 void UWBP_MainMenuBase::HandleHostClicked()
 {
+	if (URY_SaveSubsystem* SaveSub = GetSaveSubsystem())
+	{
+		SaveSub->SetLoadOnNextHost(false);
+	}
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
 		SetStatusText(FText::FromString(TEXT("Oda kuruluyor...")));
+		LobbySub->CreateLobby(FMath::Clamp(DefaultMaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers), IsLANChecked());
+	}
+}
+
+void UWBP_MainMenuBase::HandleLoadSaveClicked()
+{
+	URY_SaveSubsystem* SaveSub = GetSaveSubsystem();
+	USteamLobbySubsystem* LobbySub = GetLobbySubsystem();
+	UWorld* World = GetWorld();
+	const ENetMode NetMode = World ? World->GetNetMode() : NM_Standalone;
+	const bool bIsHostOrClient = (NetMode == NM_ListenServer) || (NetMode == NM_Client) || (LobbySub && LobbySub->IsInActiveLobby());
+
+	if (!SaveSub || !SaveSub->HasSave() || bIsHostOrClient)
+	{
+		RefreshLobbyStateUI(false);
+		return;
+	}
+
+	SaveSub->SetLoadOnNextHost(true);
+	if (LobbySub)
+	{
+		SetStatusText(FText::FromString(TEXT("Kayıtlı oyun yükleniyor...")));
 		LobbySub->CreateLobby(FMath::Clamp(DefaultMaxPlayers, 1, URocketYardScalingLibrary::MaxPlayers), IsLANChecked());
 	}
 }
@@ -829,6 +903,12 @@ USteamLobbySubsystem* UWBP_MainMenuBase::GetLobbySubsystem() const
 {
 	UGameInstance* GI = GetGameInstance();
 	return GI ? GI->GetSubsystem<USteamLobbySubsystem>() : nullptr;
+}
+
+URY_SaveSubsystem* UWBP_MainMenuBase::GetSaveSubsystem() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return GI ? GI->GetSubsystem<URY_SaveSubsystem>() : nullptr;
 }
 
 bool UWBP_MainMenuBase::IsLANChecked() const

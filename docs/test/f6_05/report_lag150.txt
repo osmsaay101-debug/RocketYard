@@ -1,4 +1,4 @@
-output folder: C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_194755_f6_05_screens
+output folder: C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_211514_f6_05_screens
 starting 2 player PIE
 PIE ready: 2 worlds
 PASS  host MatchEnd visible for loss  
@@ -18,5 +18,21 @@ screenshot requested: escape_screen
 PASS  ConnectionError modal visible  
 PASS  ConnectionError shows Bağlantı zaman aşımı  Bağlantı zaman aşımı
 screenshot requested: connection_error_timeout
-screenshots saved: 3 (requested 3)
-RESULT PASS  (12/12 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_194755_f6_05_screens
+PASS  MainMenu open with no save  
+no-save summary='Kayıtlı oyun yok.' enabled=False
+PASS  Btn_LoadSave disabled without save  
+PASS  Txt_SaveSummary says Kayıtlı oyun yok.  Kayıtlı oyun yok.
+screenshot requested: menu_no_save
+PASS  GM SaveIslandNow succeeded  
+PASS  SaveSubsystem HasSave() is True  
+with-save summary='Kayıt: Gün 1  •  Kasa: $250  •  Roket: 0/5  •  2026-12-16 21:15'
+PASS  Txt_SaveSummary shows Day/Vault/Rocket  Kayıt: Gün 1  •  Kasa: $250  •  Roket: 0/5  •  2026-12-16 21:15
+PASS  Btn_LoadSave disabled on joined client  
+screenshot requested: menu_with_save
+until 'client reaches standalone Map_MainMenu' met after 0.25 s
+PASS  standalone Map_MainMenu open  
+standalone menu Btn_LoadSave enabled=True summary='Kayıt: Gün 1  •  Kasa: $250  •  Roket: 0/5  •  2026-12-16 21:15'
+PASS  Btn_LoadSave enabled on standalone main menu when save exists  
+PASS  standalone menu shows save summary  Kayıt: Gün 1  •  Kasa: $250  •  Roket: 0/5  •  2026-12-16 21:15
+screenshots saved: 5 (requested 5)
+RESULT PASS  (22/22 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_211514_f6_05_screens

@@ -1414,12 +1414,12 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ### Kişi 2
 
-- [ ] **F6-05** Kayıt yükleme, bağlantı hatası ve kaybetme ekranları — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f6-05-ekranlar
+- [x] **F6-05** Kayıt yükleme, bağlantı hatası ve kaybetme ekranları — ✅ 2026-12-16 · Kişi 2 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** ana menü, maç sonu widget'ları
   - **Bitti sayılır:**
-    - [ ] F6-02 ve F6-03'teki her durum için ekran var ve PIE'de görülüyor.
-      - ⚠️ Kısmen: Bağlantı hatası (`WBP_ConnectionError`) ve kaybetme/kaçış ekranları (`WBP_MatchEndBase`: `KAYBETTİNİZ` / `ADADAN KAÇTIN!` / `Menüye Dön`) tamamlandı ve PIE'de doğrulandı (`test_f6_05_screens.py` 12/12 PASS gecikmesiz ve `-PktLag=150`, ekran görüntüleri `docs/test/f6_05/`, duman testi 14/14 PASS). Ana menüdeki "Kaydı yükle" düğmesi Kişi 1'in `RY_SaveSubsystem` API'sini (`F6-02`) `main`'e koymasını bekliyor.
+    - [x] F6-02 ve F6-03'teki her durum için ekran var ve PIE'de görülüyor.
+  - Not: Bağlantı hatası (`WBP_ConnectionError`), kaybetme/kaçış ekranları (`WBP_MatchEndBase`: `KAYBETTİNİZ` / `ADADAN KAÇTIN!` / `Menüye Dön`, `PC_PrisonerController_K2::OpenMatchEndScreen` fallback) ve ana menü kayıt yükleme (`WBP_MainMenuBase`: `Btn_LoadSave` `"KAYDI YÜKLE"` + `Txt_SaveSummary` gün/kasa/roket/tarih özeti; kayıt yoksa ve istemcide pasif, yalnızca standalone host `SetLoadOnNextHost(true)` + `CreateLobby`) tamamlandı. `test_f6_05_screens.py` 22/22 PASS gecikmesiz ve `-PktLag=150` (`docs/test/f6_05/`), duman testi 14/14 PASS.
 
 ### Kişi 3
 
