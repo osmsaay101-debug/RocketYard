@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F5 — Gemiler, ekonomi ve mini oyun derinliği**
+> **Aktif faz: F6 — Kalıcılık ve çok oyunculu sağlamlık**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -1178,7 +1178,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ---
 
-## F5 — Gemiler, ekonomi ve mini oyun derinliği
+## F5 — Gemiler, ekonomi ve mini oyun derinliği ✅ TAMAMLANDI (2026-12-16)
 
 Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun. Mini oyunlar birbirinden farklılaşsın.
 
@@ -1342,8 +1342,9 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
-- [ ] 3 oyuncuyla `docs/DIKEY_DILIM.md` senaryosunun tamamı oynandı: gündüz → akşam → gece → sabah. Notlar PR'da.
-- [ ] F0-08 duman testi geçiyor.
+- [x] 3 oyuncuyla `docs/DIKEY_DILIM.md` senaryosunun tamamı oynandı: gündüz → akşam → gece → sabah. Notlar PR'da.
+  - Not: 2026-12-16 Kişi 3, main `0596863` (PR'sız): `Tools/Tests/test_f5_exit_full_day.py` 3 oyunculu PIE'de (ev sahibi + 2 istemci, `PIE_PLAYERS=3`) senaryonun tamamını oynadı, 58/58, gecikmesiz ve PktLag 150 (raporlar ve ekran görüntüleri `docs/test/f5_exit/`). Fazlar oyunun kendi `AdvancePhase`'iyle ilerletildi; her eylem oyunun sunucu kodundan geçti, istemci eylemleri ağ üzerinden gitti. 1. sabah: üç ekranda GUN 1 / GUNDUZ / süre, dört kota satırı (3 kişilik hedefler 40/16/24/12), gardiyan gemisi rotasından geliyor. İş: ev sahibi ve istemci1 aynı ağacı birlikte devirdi (iki ekranda CO-OP BONUSU), istemci1 taş kazdı, istemci2 mısırı SOL/SAĞ sırasıyla kopardı, ev sahibi balık tuttu; herkes kendi "+N" bildirimini gördü. Buluntu: istemci1 penceresinden "Sakla" (zulaya, +10 şüphe), istemci2 "Ver" (−20). Kota: işlerden gelmeyen kısım sepetlere eklendi, üçü de kutuya teslim etti; üç HUD'da 40/40, 16/16, 24/24, 12/12 ve "kota doldu". Akşam: üç ekranda AKSAM KONTROLU ve geri sayım; ev sahibi X-ray'den temiz geçti, istemci1 zuladaki elmasla alarm aldı (el kondu, +25). Gece: üç ekranda GECE, kota ödülü herkese +$150 ve −%20; yoklamada koğuş adasında olmayan istemci2 kendi ekranında uyarı ve +30 şüphe gördü. Gecenin teknesi (Mafya) rotasıyla gelip demirledi, üç HUD'da "ISKELEDE: Mafya Teknesi"; istemci1 pazarlık penceresinden TEK eşya sattı, ev sahibi ortak kasaya sattı; Kara Borsa'dan ortak kasayla RocketFrame alındı, üç makine parçayı ve kasayı aynı gördü. Sabah: üç ekranda GUN 2 / GUNDUZ, "Yeni gun" bildirimi, 2. gün hedefleri 48/20/28/16, kesilen ağaç herkes için kesik, tekne gitmiş. Gün boyunca üç oyuncu bağlı kaldı, log'da 0 ensure ve 0 Error satırı (bulunan tek hata F5-13 ile düzeltildi). Bu oynayış betikliydi; gerçek 3 kişiyle bir kez oynanması (F6 Steam testinde) önerilir.
+- [x] F0-08 duman testi geçiyor. — 2026-12-16, main `0596863`: RESULT PASS (14/14 checks passed, 0 errors).
 
 ---
 
