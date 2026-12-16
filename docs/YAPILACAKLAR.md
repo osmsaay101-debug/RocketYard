@@ -1285,7 +1285,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [ ] Her aşamada en az iki farklı adım var.
     - [ ] Sonucu sunucu doğruluyor (F1 deseni).
 
-- [ ] **F5-09** Bilek güreşi: otomatik tıklayıcıya karşı koruma
+- [ ] **F5-09** Bilek güreşi: otomatik tıklayıcıya karşı koruma — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `ArmWrestleTable.*`
   - **Sorun:** Otomatik tıklayıcı hep kazanıyor: oyuncu sınırı `MaxPressesPerSecond = 11` (`ArmWrestleTable.cpp:20`), NPC Kemal 5,4–7,2/sn (`:216`).
