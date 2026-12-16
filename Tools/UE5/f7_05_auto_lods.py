@@ -1,7 +1,8 @@
 # F7-05 - every static mesh over 5,000 triangles that has a single LOD gets 3 more, built by the engine's mesh
 # reduction (50 / 25 / 12 % of the triangles at screen size 0.5 / 0.25 / 0.1). Skeletal meshes over the limit get
 # 2 generated LODs. Run with --check to only report. Writes Saved/AssetAudit/f7_05_<check|apply>.txt.
-# UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="<abs>/Tools/UE5/f7_05_auto_lods.py [--check]" -unattended -nullrhi -nosplash
+# Mesh reduction needs the full editor (in a commandlet the mesh editor subsystems are missing):
+#   UnrealEditor.exe RocketYard.uproject "-ExecCmds=py <abs>/Tools/UE5/f7_05_auto_lods.py [--check] --quit" -unattended -RenderOffscreen -nosplash -nosound
 import os, sys, unreal
 
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
@@ -43,7 +44,7 @@ for a in reg.get_assets_by_path("/Game", recursive=True):
     mesh = EAL.load_asset(path)
     if cls == "StaticMesh":
         tris = static_tris(mesh)
-        lods = SMS.get_lod_count(mesh)
+        lods = mesh.get_num_lods()
         nanite = mesh.get_editor_property("nanite_settings").get_editor_property("enabled")
     else:
         # no triangle count is exposed for skeletal meshes: a closed skinned mesh has about as many triangles as vertices
@@ -73,3 +74,5 @@ lines.append("RESULT %s" % ("PASS" if not missing else "FAIL"))
 out = os.path.join(ROOT, "Saved", "AssetAudit", "f7_05_%s.txt" % ("check" if CHECK else "apply"))
 os.makedirs(os.path.dirname(out), exist_ok=True)
 open(out, "w").write("\n".join(lines) + "\n")
+if "--quit" in " ".join(sys.argv):
+    unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
