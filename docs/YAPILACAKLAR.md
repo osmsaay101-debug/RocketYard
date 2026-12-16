@@ -713,7 +713,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Gece ekran görüntülerinde iskele, gemiler ve roket alanı seçilebiliyor (PR'da önce/sonra).
     - [ ] Hareketli ışık sayısı artmadı.
 
-- [ ] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir — ✅ 2026-12-16 · Kişi 3 · a792f84 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `Map_Island_Main.umap`
   - **Sorun:** Haritada 16 TextRender (düz yazı) aktörü var; prototip gibi duruyor.
@@ -721,7 +721,8 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     1. Tabela modeli ve decal ya da yazılı doku ile değiştir.
     2. Önemli yerlerin (kota kutusu, iskele, maden, roket) tabelası uzaktan okunsun.
   - **Bitti sayılır:**
-    - [ ] Haritada oyuncuya yön gösteren TextRender aktörü kalmadı.
+    - [x] Haritada oyuncuya yön gösteren TextRender aktörü kalmadı.
+  - Not: Haritadaki 16 TextRender aktorunun hepsi koğustaki hucre numaralariydi (01-08, dis ve ic). Hepsi Blender'da uretilen kabartma rakam modelleriyle (SM_CellNumber_01..08) degistirildi; dista acik plaka uzerinde koyu demir, icte koyu duvarda hardal. PIE testi Tools/Tests/test_f2_13_cell_signs.py: haritada TextRender kalmadi, 16 tabela var; disaridan ve iceriden ekran goruntuleri docs/img/f2_13/. Madendeki VoxelMineGrid'in 'KAT: n / 81' yazilari ayri aktor degil, canli sayaci gosteren bilesen; madde kapsaminda degil, oldugu gibi kaldi.
 
 ### Acil düzeltmeler
 
