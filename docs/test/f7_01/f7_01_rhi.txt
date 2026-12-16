@@ -1,0 +1,3 @@
+/Game/Art/Rocket/T_SM_Rocket_BaseColor 2048x2048 max 2048
+/Game/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC 2048x2048 max 2048
+/Game/Art/MapOverhaul/Farm/texture_pbr_20260108 32x32 max 2048

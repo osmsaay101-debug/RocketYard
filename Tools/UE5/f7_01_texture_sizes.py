@@ -9,13 +9,28 @@ LIMIT = 2048
 EAL = unreal.EditorAssetLibrary
 reg = unreal.AssetRegistryHelpers.get_asset_registry()
 reg.search_all_assets(True)
+
+
+def built_size(t):
+    """the size the texture is cooked at: the source size, mips dropped for LODBias and until MaxTextureSize fits
+    (a null-RHI commandlet builds no resource, so blueprint_get_size_x gives the source size)"""
+    w, h = t.blueprint_get_size_x(), t.blueprint_get_size_y()
+    cap = t.get_editor_property("max_texture_size")
+    for _ in range(max(0, t.get_editor_property("lod_bias"))):
+        if max(w, h) > 1:
+            w, h = max(1, w // 2), max(1, h // 2)
+    while cap > 0 and max(w, h) > cap:
+        w, h = max(1, w // 2), max(1, h // 2)
+    return w, h
+
+
 lines, over, changed, texels_before, texels_after = [], [], 0, 0, 0
 for a in reg.get_assets_by_path("/Game", recursive=True):
     if str(a.asset_class_path.asset_name) != "Texture2D":
         continue
     path = str(a.package_name)
     t = EAL.load_asset(path)
-    w, h = t.blueprint_get_size_x(), t.blueprint_get_size_y()   # the built size (MaxTextureSize applied)
+    w, h = built_size(t)
     cap = t.get_editor_property("max_texture_size")
     texels_before += w * h
     if max(w, h) > LIMIT:
@@ -23,7 +38,7 @@ for a in reg.get_assets_by_path("/Game", recursive=True):
             t.set_editor_property("max_texture_size", LIMIT)
             EAL.save_asset(path, only_if_is_dirty=False)
             changed += 1
-            w2, h2 = t.blueprint_get_size_x(), t.blueprint_get_size_y()
+            w2, h2 = built_size(t)
             lines.append("capped %s %dx%d -> %dx%d" % (path, w, h, w2, h2))
             w, h = w2, h2
         else:

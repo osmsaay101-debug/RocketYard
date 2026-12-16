@@ -1,0 +1,26 @@
+reimported /Game/Art/Rocket/T_SM_Rocket_BaseColor <- Rocket/Textures/T_SM_Rocket_BaseColor.png
+reimported /Game/Art/Rocket/Rigged/T_SM_Rocket_BaseColor <- Rocket/Textures/T_SM_Rocket_BaseColor.png
+reimported /Game/Art/Rocket/T_SM_Rocket_Stage1_Frame_BaseColor <- Rocket/Textures/T_SM_Rocket_Stage1_Frame_BaseColor.png
+reimported /Game/Art/Rocket/T_SM_Rocket_Stage2_Hull_BaseColor <- Rocket/Textures/T_SM_Rocket_Stage2_Hull_BaseColor.png
+reimported /Game/Art/Rocket/Interior/T_SM_Cabin_Chair_BaseColor <- Rocket/Interior/Textures/T_SM_Cabin_Chair_BaseColor.png
+reimported /Game/Art/Rocket/Interior/T_SM_Cabin_Chair_Blue_BaseColor <- Rocket/Interior/Textures/T_SM_Cabin_Chair_Blue_BaseColor.png
+reimported /Game/Art/Rocket/Interior/T_SM_Cabin_Chair_Green_BaseColor <- Rocket/Interior/Textures/T_SM_Cabin_Chair_Green_BaseColor.png
+reimported /Game/Art/Rocket/Interior/T_SM_Cabin_ControlConsole_BaseColor <- Rocket/Interior/Textures/T_SM_Cabin_ControlConsole_BaseColor.png
+reimported /Game/Art/Props/T_SM_Toilet_Chair_BaseColor <- Props/Textures/T_SM_Toilet_Chair_BaseColor.png
+reimported /Game/Art/Tools/Textures/T_SM_Tool_FishingRod_BaseColor <- Tools/Textures/T_SM_Tool_FishingRod_BaseColor.png
+reimported /Game/Art/Tools/Textures/T_SM_Tool_Flashlight_BaseColor <- Tools/Textures/T_SM_Tool_Flashlight_BaseColor.png
+reimported /Game/Art/Tools/Textures/T_SM_Tool_Hoe_BaseColor <- Tools/Textures/T_SM_Tool_Hoe_BaseColor.png
+reimported /Game/Art/Tools/Textures/T_SM_Tool_PickAxe_BaseColor <- Tools/Textures/T_SM_Tool_PickAxe_BaseColor.png
+reimported /Game/Art/Ships/Boat_Antique/Textures/T_SM_Boat_Antique_BaseColor <- Ships/Boat_Antique/Textures/T_SM_Boat_Antique_BaseColor.png
+reimported /Game/Art/Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_BaseColor <- Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_BaseColor.png
+reimported /Game/Art/Ships/Boat_Casino/Textures/T_SM_Boat_Casino_BaseColor <- Ships/Boat_Casino/Textures/T_SM_Boat_Casino_BaseColor.png
+reimported /Game/Art/Ships/Boat_Rich/Textures/T_SM_Boat_Rich_BaseColor <- Ships/Boat_Rich/Textures/T_SM_Boat_Rich_BaseColor.png
+reimported /Game/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC <- Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC.png
+reimported /Game/Art/Ships/Boat_Weed/Textures/T_SM_Boat_Weed_BaseColor <- Ships/Boat_Weed/Textures/T_SM_Boat_Weed_BaseColor.png
+reimported /Game/Art/Ships/GuardShip/Textures/T_SM_Boat_GuardShip_BaseColor <- Ships/GuardShip/Textures/T_SM_Boat_GuardShip_BaseColor.png
+reimported /Game/Art/Characters/Textures/T_SK_Guard_V3_BaseColor <- Characters/Textures/T_SK_Guard_V3_BaseColor.png
+ORM /Game/Art/Ships/Boat_Antique/Textures/T_SM_Boat_Antique_ORM.T_SM_Boat_Antique_ORM -> /Game/Art/Ships/Boat_Antique/M_SM_Boat_Antique_PBR (roughness was MaterialExpressionTextureSample; normal True)
+ORM /Game/Art/Ships/Boat_Casino/Textures/T_SM_Boat_Casino_ORM.T_SM_Boat_Casino_ORM -> /Game/Art/Ships/Boat_Casino/M_SM_Boat_Casino_PBR (roughness was MaterialExpressionTextureSample; normal True)
+ORM /Game/Art/Ships/Boat_Rich/Textures/T_SM_Boat_Rich_ORM.T_SM_Boat_Rich_ORM -> /Game/Art/Ships/Boat_Rich/M_SM_Boat_Rich_PBR (roughness was MaterialExpressionTextureSample; normal True)
+ORM /Game/Art/Ships/Boat_Weed/Textures/T_SM_Boat_Weed_ORM.T_SM_Boat_Weed_ORM -> /Game/Art/Ships/Boat_Weed/M_SM_Boat_Weed_PBR (roughness was MaterialExpressionTextureSample; normal True)
+ORM /Game/Art/Ships/GuardShip/Textures/T_SM_Boat_GuardShip_ORM.T_SM_Boat_GuardShip_ORM -> /Game/Art/Ships/GuardShip/M_SM_Boat_GuardShip_PBR (roughness was MaterialExpressionTextureSample; normal True)

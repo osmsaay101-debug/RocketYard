@@ -1,0 +1,2 @@
+textures over 2048 now: 0, capped this run: 0, megatexels 440 -> 440
+RESULT PASS

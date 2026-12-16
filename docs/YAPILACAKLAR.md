@@ -1461,8 +1461,12 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     2. 4096'ları 2048'e indir (LOD Bias ya da yeniden içe aktarma).
     3. Eksik ORM'leri ekle.
   - **Bitti sayılır:**
-    - [ ] 4096 doku kalmadı.
+    - [x] 4096 doku kalmadı. 25 dokuya `MaxTextureSize 2048` verildi (`Tools/UE5/f7_01_texture_sizes.py`); derlenmiş boyut gerçek RHI'lı editörde de 2048 ölçüldü. Toplam 740 → 440 megateksel (yeni ORM'ler dahil). `docs/test/f7_01/`.
     - [ ] Gece sahnesinde çift gölge yok (önce/sonra ekran görüntüleri).
+  - ⚠️ Kısmen: dokulara işlenmiş ışık azaldı ama tamamen gitmedi.
+    - 20 AI atlasından (roket ×3, kabin ×4, tuvalet sandalyesi, alet ×4, gemi ×7, gardiyan) orta ölçekli işlenmiş ışık, gölge ve parlama söküldü (`Tools/Blender/f7_01_delight_atlases.py`). Parlaklık sapması örneğin roket 0,125 → 0,078, tuvalet sandalyesi 0,100 → 0,059.
+    - ORM'si olmayan 5 gemiye (Antika, Zengin, Kumarhane, Ot, Gardiyan) ORM üretildi: sökülen gölge AO kanalına gitti (yalnız dolaylı ışığı karartır). Malzemeler BaseColor + ORM + Normal olarak yeniden kuruldu (`Tools/UE5/f7_01_reimport_atlases.py`).
+    - Önce/sonra gece görüntüleri: `docs/img/f7_01/` (`Tools/Tests/test_f7_01_night_atlas.py`). Gardiyan gemisi gövdesindeki boyalı lekeler belirgin azaldı; küçük ölçekli boyalı kenar gölgeleri (25 pikselin altı) duruyor. Tamamen temizlemek için rehberdeki B yolu (palet dokusu, UV'leri renk karelerine oturtmak) gerekiyor.
 
 - [ ] **F7-02** Tiling dokuların geri kalanını yenile — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M

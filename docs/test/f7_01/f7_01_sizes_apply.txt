@@ -1,0 +1,27 @@
+textures over 2048 now: 0, capped this run: 25, megatexels 740 -> 740
+capped /Game/Art/Rocket/Interior/T_SM_Cabin_Chair_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/Interior/T_SM_Cabin_Chair_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/T_SM_Rocket_Stage1_Frame_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/T_SM_Rocket_Stage1_Frame_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/T_SM_Rocket_Stage2_Hull_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/T_SM_Rocket_Stage2_Hull_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/MapOverhaul/Farm/texture_pbr_20260108 4096x4096 -> 4096x4096
+capped /Game/Art/MapOverhaul/Farm/texture_pbr_20260108_normal 4096x4096 -> 4096x4096
+capped /Game/Art/MapOverhaul/Farm/texture_pbr_20260108_roughness 4096x4096 -> 4096x4096
+capped /Game/Art/Props/T_SM_Toilet_Chair_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Props/T_SM_Toilet_Chair_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/T_SM_Rocket_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/T_SM_Rocket_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/Interior/T_SM_Cabin_ControlConsole_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/Interior/T_SM_Cabin_ControlConsole_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/Rigged/T_SM_Rocket_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Rocket/Rigged/T_SM_Rocket_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_Normal 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_ORM 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_N 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_ORM 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/GuardShip/Textures/T_SM_Boat_GuardShip_BaseColor 4096x4096 -> 4096x4096
+capped /Game/Art/Ships/GuardShip/Textures/T_SM_Boat_GuardShip_Normal 4096x4096 -> 4096x4096
+RESULT PASS

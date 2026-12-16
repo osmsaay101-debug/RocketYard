@@ -1,0 +1,25 @@
+Rocket/Textures/T_SM_Rocket_BaseColor.png 2048x2048 brightness spread 0.125 -> 0.078
+Rocket/Textures/T_SM_Rocket_Stage1_Frame_BaseColor.png 2048x2048 brightness spread 0.078 -> 0.050
+Rocket/Textures/T_SM_Rocket_Stage2_Hull_BaseColor.png 2048x2048 brightness spread 0.085 -> 0.049
+Rocket/Interior/Textures/T_SM_Cabin_Chair_BaseColor.png 1024x1024 brightness spread 0.140 -> 0.088
+Rocket/Interior/Textures/T_SM_Cabin_Chair_Blue_BaseColor.png 1024x1024 brightness spread 0.064 -> 0.044
+Rocket/Interior/Textures/T_SM_Cabin_Chair_Green_BaseColor.png 1024x1024 brightness spread 0.090 -> 0.058
+Rocket/Interior/Textures/T_SM_Cabin_ControlConsole_BaseColor.png 2048x2048 brightness spread 0.128 -> 0.098
+Props/Textures/T_SM_Toilet_Chair_BaseColor.png 1024x1024 brightness spread 0.100 -> 0.059
+Tools/Textures/T_SM_Tool_FishingRod_BaseColor.png 2048x2048 brightness spread 0.098 -> 0.067
+Tools/Textures/T_SM_Tool_Flashlight_BaseColor.png 2048x2048 brightness spread 0.167 -> 0.131
+Tools/Textures/T_SM_Tool_Hoe_BaseColor.png 2048x2048 brightness spread 0.111 -> 0.087
+Tools/Textures/T_SM_Tool_PickAxe_BaseColor.png 2048x2048 brightness spread 0.088 -> 0.063
+Ships/Boat_Antique/Textures/T_SM_Boat_Antique_BaseColor.png 2048x2048 brightness spread 0.097 -> 0.076
+  ORM T_SM_Boat_Antique_ORM.png (ao mean 0.91, roughness mean 0.78)
+Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_BaseColor.png 4096x4096 brightness spread 0.101 -> 0.087
+Ships/Boat_Casino/Textures/T_SM_Boat_Casino_BaseColor.png 2048x2048 brightness spread 0.132 -> 0.102
+  ORM T_SM_Boat_Casino_ORM.png (ao mean 0.88, roughness mean 0.78)
+Ships/Boat_Rich/Textures/T_SM_Boat_Rich_BaseColor.png 2048x2048 brightness spread 0.103 -> 0.081
+  ORM T_SM_Boat_Rich_ORM.png (ao mean 0.86, roughness mean 0.78)
+Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC.png 4096x4096 brightness spread 0.169 -> 0.122
+Ships/Boat_Weed/Textures/T_SM_Boat_Weed_BaseColor.png 2048x2048 brightness spread 0.122 -> 0.103
+  ORM T_SM_Boat_Weed_ORM.png (ao mean 0.92, roughness mean 0.78)
+Ships/GuardShip/Textures/T_SM_Boat_GuardShip_BaseColor.png 4096x4096 brightness spread 0.102 -> 0.088
+  ORM T_SM_Boat_GuardShip_ORM.png (ao mean 0.92, roughness mean 0.78)
+Characters/Textures/T_SK_Guard_V3_BaseColor.png 2048x2048 brightness spread 0.172 -> 0.157
