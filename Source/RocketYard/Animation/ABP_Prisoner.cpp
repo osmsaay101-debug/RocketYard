@@ -50,6 +50,9 @@ UABP_Prisoner::UABP_Prisoner()
 	KnockGetUp = MakeClip(GetUp);
 	HandsUp = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_HandsUp"), 0.f, -1.f, true);
 	Swim = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Swim"), 0.f, -1.f, true);
+	// F5-05
+	SitRocket = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Rocket"), 0.f, -1.f, true);
+	SitBoat = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Boat"), 0.f, -1.f, true);
 
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::ToolHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Flashlight)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Flash");
@@ -72,6 +75,7 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.bKnockedDown = Prisoner->IsTased();
 	Out.bGettingUp = Prisoner->IsGettingUp();
 	Out.bHandsUp = Prisoner->IsHandsUp();
+	Out.SeatPose = static_cast<uint8>(Prisoner->GetSeatPose());
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();

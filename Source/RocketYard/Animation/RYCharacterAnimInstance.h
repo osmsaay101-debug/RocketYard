@@ -135,6 +135,9 @@ enum class ERYAnimState : uint8
 	StandUp,
 	/** F4-07: in the water */
 	Swim,
+	/** F5-05: sitting in a rocket seat / on a boat bench */
+	SitRocket,
+	SitBoat,
 	Count UMETA(Hidden)
 };
 
@@ -160,6 +163,8 @@ struct FRYAnimInputs
 	bool bKnockedDown = false;
 	bool bGettingUp = false;
 	bool bHandsUp = false;
+	/** F5-05: 0 standing, 1 rocket seat, 2 boat bench */
+	uint8 SeatPose = 0;
 	int32 ActIndex = INDEX_NONE;
 	/** Guards: 0 none, 1 tripped and lying, 2 standing up. */
 	uint8 DownPhase = 0;
@@ -233,6 +238,13 @@ public:
 	/** F4-07: looped while swimming */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip Swim;
+
+	/** F5-05: looped while seated */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitRocket;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitBoat;
 
 	/** Standing activities picked by FRYAnimInputs::ActIndex (guard watch, point, search, inspect). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")

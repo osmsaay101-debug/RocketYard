@@ -286,6 +286,21 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// F5-05: keep the body in its seat. A late network position update can otherwise shift it on the seat.
+	if (SeatState.Seat)
+	{
+		if (GetRootComponent()->GetAttachParent() != SeatState.Seat)
+		{
+			ApplySeatState();
+		}
+		const FVector SeatSpot(0.f, 0.f, GetCapsuleComponent() ? GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f);
+		if (!GetRootComponent()->GetRelativeLocation().Equals(SeatSpot, 1.f) || !GetRootComponent()->GetRelativeRotation().IsNearlyZero(0.5f))
+		{
+			SetActorRelativeLocation(SeatSpot);
+			SetActorRelativeRotation(FRotator::ZeroRotator);
+		}
+	}
+
 	if (HasAuthority() && StashComponent)
 	{
 		StashComponent->TickOxygen(DeltaSeconds);
@@ -491,6 +506,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, bGettingUp);
 	DOREPLIFETIME(ACH_Prisoner, bRagdoll);
 	DOREPLIFETIME(ACH_Prisoner, bHandsUp);
+	DOREPLIFETIME(ACH_Prisoner, SeatState);
 	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
 	DOREPLIFETIME(ACH_Prisoner, AdminGameMode);
 	DOREPLIFETIME(ACH_Prisoner, AdminCheatFlags);
@@ -801,6 +817,79 @@ void ACH_Prisoner::OnRep_Ragdoll()
 	else
 	{
 		RYRagdoll::Stop(this);
+	}
+}
+
+void ACH_Prisoner::SitInSeat(USceneComponent* Seat, ERYSeatPose Pose)
+{
+	if (!HasAuthority() || !Seat)
+	{
+		return;
+	}
+	SeatState.Seat = Seat;
+	SeatState.Pose = Pose == ERYSeatPose::None ? ERYSeatPose::Rocket : Pose;
+	ApplySeatState();
+	ForceNetUpdate();
+}
+
+void ACH_Prisoner::LeaveSeat()
+{
+	if (!HasAuthority() || !SeatState.Seat)
+	{
+		return;
+	}
+	SeatState = FRYSeatState();
+	ApplySeatState();
+	ForceNetUpdate();
+}
+
+void ACH_Prisoner::OnRep_SeatState()
+{
+	ApplySeatState();
+}
+
+void ACH_Prisoner::ApplySeatState()
+{
+	UCharacterMovementComponent* Move = GetCharacterMovement();
+	UCapsuleComponent* Capsule = GetCapsuleComponent();
+	if (USceneComponent* Seat = SeatState.Seat)
+	{
+		if (GetRootComponent()->GetAttachParent() != Seat)
+		{
+			if (Move)
+			{
+				Move->StopMovementImmediately();
+				Move->DisableMovement();
+				// No moves to the server and no corrections back while riding the seat (with lag a late correction
+				// would put the body back at the seat's origin)
+				Move->SetComponentTickEnabled(false);
+			}
+			if (Capsule)
+			{
+				Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+			AttachToComponent(Seat, FAttachmentTransformRules(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::KeepWorld, false));
+			SetActorRelativeLocation(FVector(0.f, 0.f, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f));
+			SetActorRelativeRotation(FRotator::ZeroRotator);
+			if (AController* C = GetController())
+			{
+				C->SetControlRotation(Seat->GetComponentRotation());
+			}
+		}
+	}
+	else if (GetAttachParentActor() != nullptr)
+	{
+		DetachFromActor(FDetachmentTransformRules(EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, false));
+		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
+		if (Capsule)
+		{
+			Capsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		}
+		if (Move)
+		{
+			Move->SetComponentTickEnabled(true);
+			Move->SetMovementMode(MOVE_Falling);
+		}
 	}
 }
 

@@ -69,6 +69,22 @@ ARocketSiteBase::ARocketSiteBase()
 	StageMesh->SetUsingAbsoluteScale(true);
 	StageMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
+	// F5-05: chairs for the passengers; placed inside the finished rocket in BeginPlay
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ChairFinder(TEXT("/Game/Art/Rocket/Interior/SM_Cabin_Chair.SM_Cabin_Chair"));
+	for (int32 i = 0; i < MaxSeats; ++i)
+	{
+		UStaticMeshComponent* Seat = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Seat_%d"), i));
+		Seat->SetupAttachment(Root);
+		Seat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Seat->SetMobility(EComponentMobility::Movable);
+		Seat->SetVisibility(false);
+		if (ChairFinder.Succeeded())
+		{
+			Seat->SetStaticMesh(ChairFinder.Object);
+		}
+		SeatMeshes.Add(Seat);
+	}
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FrameFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage1_Frame.SM_Rocket_Stage1_Frame"));
 	FrameMesh = FrameFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage2_Hull.SM_Rocket_Stage2_Hull"));
@@ -95,6 +111,7 @@ void ARocketSiteBase::BeginPlay()
 			break;
 		}
 	}
+	AttachSeatsToRocket();
 	OnRep_CurrentStage();
 }
 
@@ -105,6 +122,15 @@ void ARocketSiteBase::OnRep_CurrentStage()
 	{
 		FinishedRocket->SetActorHiddenInGame(!bFinished);
 		FinishedRocket->SetActorEnableCollision(bFinished);
+	}
+
+	// F5-05: the chairs show with the finished rocket, as many as the rocket has seats
+	for (int32 i = 0; i < SeatMeshes.Num(); ++i)
+	{
+		if (SeatMeshes[i])
+		{
+			SeatMeshes[i]->SetVisibility(bFinished && i < MaxSeatCapacity);
+		}
 	}
 
 	const bool bHasHull = CurrentStage >= ERocketStage::Stage2_TitaniumHull;
@@ -141,6 +167,35 @@ namespace
 		}
 		return nullptr;
 	}
+}
+
+void ARocketSiteBase::AttachSeatsToRocket()
+{
+	USceneComponent* RocketRoot = FinishedRocket ? FinishedRocket->GetRootComponent() : nullptr;
+	if (!RocketRoot)
+	{
+		return;
+	}
+	RocketRoot->SetMobility(EComponentMobility::Movable);
+	// Two rings of five inside the hull, each chair facing out to the hull wall
+	for (int32 i = 0; i < SeatMeshes.Num(); ++i)
+	{
+		UStaticMeshComponent* Seat = SeatMeshes[i];
+		if (!Seat)
+		{
+			continue;
+		}
+		const int32 Ring = i / 5;
+		const float Yaw = (i % 5) * 72.f + Ring * 36.f;
+		const FVector Out = FRotator(0.f, Yaw, 0.f).Vector();
+		Seat->AttachToComponent(RocketRoot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+		Seat->SetRelativeLocationAndRotation(Out * 95.f + FVector(0.f, 0.f, 380.f + Ring * 230.f), FRotator(0.f, Yaw, 0.f));
+	}
+}
+
+USceneComponent* ARocketSiteBase::GetSeatComponent(int32 SeatIndex) const
+{
+	return SeatMeshes.IsValidIndex(SeatIndex) ? SeatMeshes[SeatIndex].Get() : nullptr;
 }
 
 FName ARocketSiteBase::GetNextPartId() const
@@ -324,6 +379,7 @@ bool ARocketSiteBase::InstallExtraSeat(APC_PrisonerController* Player, int32 Sea
 		IslandState->SharedVaultCoins -= SeatCost;
 		IslandState->OnVaultUpdated.Broadcast(IslandState->SharedVaultCoins);
 		MaxSeatCapacity += 1;
+		OnRep_CurrentStage(); // F5-05: show the new chair
 		return true;
 	}
 
@@ -334,6 +390,7 @@ bool ARocketSiteBase::InstallExtraSeat(APC_PrisonerController* Player, int32 Sea
 			if (Stash->SpendPersonalCoins(SeatCost))
 			{
 				MaxSeatCapacity += 1;
+				OnRep_CurrentStage(); // F5-05: show the new chair
 				return true;
 			}
 		}
@@ -347,6 +404,7 @@ void ARocketSiteBase::UpgradeSeatCapacity(int32 NewCapacity)
 	if (HasAuthority())
 	{
 		MaxSeatCapacity = FMath::Clamp(NewCapacity, MaxSeatCapacity, 10);
+		OnRep_CurrentStage();
 	}
 }
 
@@ -363,6 +421,12 @@ bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player)
 	}
 
 	SeatedPrisoners.Add(Player->PlayerState);
+
+	// F5-05: the prisoner sits in his chair inside the rocket and rides it from now on
+	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn()))
+	{
+		Prisoner->SitInSeat(GetSeatComponent(SeatedPrisoners.Num() - 1), ERYSeatPose::Rocket);
+	}
 
 	// The clock starts with the first passenger, so the rocket never leaves empty
 	if (!bLaunchCountdownActive)

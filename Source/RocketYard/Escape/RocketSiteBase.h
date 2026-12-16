@@ -29,8 +29,15 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentStage, BlueprintReadOnly, Category = "RocketYard|Escape")
 	ERocketStage CurrentStage = ERocketStage::Stage0_Empty;
 
-	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	UPROPERTY(ReplicatedUsing = OnRep_CurrentStage, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
 	int32 MaxSeatCapacity = 4;
+
+	/** F5-05: one chair per possible seat, fixed inside the finished rocket (they rise with it) */
+	static constexpr int32 MaxSeats = 10;
+
+	/** F5-05: the seat a boarded prisoner sits in (index into SeatedPrisoners); null if there is none */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	USceneComponent* GetSeatComponent(int32 SeatIndex) const;
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Escape")
 	TArray<TObjectPtr<APlayerState>> SeatedPrisoners;
@@ -104,6 +111,12 @@ protected:
 	/** The half-built rocket on the pad; the finished one is the rocket placed in the map */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> StageMesh;
+
+	/** F5-05: rocket seats; attached to the finished rocket at BeginPlay on every machine */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> SeatMeshes;
+
+	void AttachSeatsToRocket();
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> FrameMesh;

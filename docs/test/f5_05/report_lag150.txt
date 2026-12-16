@@ -1,0 +1,33 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_160057_f5_05_rocket_seat
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  rocket finished on the server  <RocketStage.STAGE5_READY_TO_LAUNCH: 5>
+seats for this session: 1; using 4 for the test
+PASS  both prisoners boarded  
+PASS  server: two prisoners on this machine  2
+PASS  server: CH_Prisoner_0 sits in chair 0 (88 cm above it), walking off  <MovementMode.MOVE_NONE: 0>
+PASS  server: CH_Prisoner_0 plays the rocket sitting pose (<RYAnimState.SIT_ROCKET: 12>)  
+PASS  server: chair 0 is visible  
+PASS  server: CH_Prisoner_1 sits in chair 1 (88 cm above it), walking off  <MovementMode.MOVE_NONE: 0>
+PASS  server: CH_Prisoner_1 plays the rocket sitting pose (<RYAnimState.SIT_ROCKET: 12>)  
+PASS  server: chair 1 is visible  
+PASS  server: each prisoner has his own chair [0, 1]  
+PASS  client: two prisoners on this machine  2
+PASS  client: CH_Prisoner_0 sits in chair 1 (88 cm above it), walking off  <MovementMode.MOVE_NONE: 0>
+PASS  client: CH_Prisoner_0 plays the rocket sitting pose (<RYAnimState.SIT_ROCKET: 12>)  
+PASS  client: chair 1 is visible  
+PASS  client: CH_Prisoner_1 sits in chair 0 (88 cm above it), walking off  <MovementMode.MOVE_NONE: 0>
+PASS  client: CH_Prisoner_1 plays the rocket sitting pose (<RYAnimState.SIT_ROCKET: 12>)  
+PASS  client: chair 0 is visible  
+PASS  client: each prisoner has his own chair [1, 0]  
+captured seats_lower_hull_hidden from server
+captured seats_client_hull_hidden from client
+PASS  server: rocket climbed 3670 cm  
+PASS  server: CH_Prisoner_0 rose 3670 cm with it (rocket 3670) and is still in chair 0 (88 cm above it)  
+PASS  server: CH_Prisoner_1 rose 3668 cm with it (rocket 3670) and is still in chair 1 (88 cm above it)  
+PASS  client: rocket climbed 3508 cm  
+PASS  client: CH_Prisoner_0 rose 3507 cm with it (rocket 3508) and is still in chair 1 (88 cm above it)  
+PASS  client: CH_Prisoner_1 rose 3508 cm with it (rocket 3508) and is still in chair 0 (88 cm above it)  
+captured flight_hull_hidden from server
+screenshots saved: 0 (requested 0)
+RESULT PASS  (24/24 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_160057_f5_05_rocket_seat

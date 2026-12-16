@@ -28,6 +28,28 @@ class ACaughtSeaActor;
 class AFishingBobber;
 struct FInputActionValue;
 
+/** F5-05: how a seated prisoner sits */
+UENUM(BlueprintType)
+enum class ERYSeatPose : uint8
+{
+	None,
+	Rocket,
+	Boat
+};
+
+/** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
+USTRUCT(BlueprintType)
+struct FRYSeatState
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Seat")
+	TObjectPtr<USceneComponent> Seat;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Seat")
+	ERYSeatPose Pose = ERYSeatPose::None;
+};
+
 UCLASS()
 class ROCKETYARD_API ACH_Prisoner : public ACharacter
 {
@@ -116,6 +138,21 @@ public:
 	/** Server: hands behind the head while a guard searches this prisoner */
 	void SetHandsUp(bool bNewHandsUp) { bHandsUp = bNewHandsUp; }
 	bool IsHandsUp() const { return bHandsUp; }
+
+	/** F5-05 server: sits the prisoner in Seat. The body is attached to the seat (it moves with whatever the seat is on),
+	 *  walking is off and the sitting pose plays. The capsule's bottom goes to the seat's origin, facing its +X. */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Seat")
+	void SitInSeat(USceneComponent* Seat, ERYSeatPose Pose);
+
+	/** F5-05 server: stands up from the seat */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Seat")
+	void LeaveSeat();
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
+	bool IsSeated() const { return SeatState.Seat != nullptr; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
+	ERYSeatPose GetSeatPose() const { return SeatState.Seat ? SeatState.Pose : ERYSeatPose::None; }
 
 	/** Server: a guard takes this prisoner to solitary as soon as the stun is over */
 	void ArrestAfterStun() { bArrestPending = bIsTased; }
@@ -297,6 +334,16 @@ protected:
 
 	UPROPERTY(Replicated)
 	bool bHandsUp = false;
+
+	/** F5-05 */
+	UPROPERTY(ReplicatedUsing = OnRep_SeatState, BlueprintReadOnly, Category = "RocketYard|Seat")
+	FRYSeatState SeatState;
+
+	UFUNCTION()
+	void OnRep_SeatState();
+
+	/** Attaches to / detaches from SeatState.Seat on this machine */
+	void ApplySeatState();
 
 	/** Server: what happens when the current stun ends */
 	bool bArrestPending = false;

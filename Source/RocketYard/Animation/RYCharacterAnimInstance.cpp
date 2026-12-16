@@ -262,6 +262,8 @@ namespace RYAnim
 		case ERYAnimState::Trip:       return TEXT("Trip");
 		case ERYAnimState::StandUp:    return TEXT("StandUp");
 		case ERYAnimState::Swim:       return TEXT("Swim");
+		case ERYAnimState::SitRocket:  return TEXT("SitRocket");
+		case ERYAnimState::SitBoat:    return TEXT("SitBoat");
 		default:                       return TEXT("?");
 		}
 	}
@@ -598,6 +600,24 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 			SetState(ERYAnimState::KnockFall, INDEX_NONE, 0.1f);
 		}
 		return;
+	}
+
+	// F5-05: seated (attached to a seat, no walking)
+	{
+		const ERYAnimState SitState = In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		if (In.SeatPose != 0 && Has(SitState))
+		{
+			if (Current != SitState)
+			{
+				SetState(SitState, INDEX_NONE, 0.3f);
+			}
+			return;
+		}
+		if (Current == ERYAnimState::SitRocket || Current == ERYAnimState::SitBoat)
+		{
+			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.3f);
+			return;
+		}
 	}
 
 	// Guards: tripped on the ground, then standing up
@@ -1314,6 +1334,8 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::Trip, Trip);
 	SetClip(ERYAnimState::StandUp, StandUp);
 	SetClip(ERYAnimState::Swim, Swim);
+	SetClip(ERYAnimState::SitRocket, SitRocket);
+	SetClip(ERYAnimState::SitBoat, SitBoat);
 	Config.Acts = Acts;
 	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)
 	{
