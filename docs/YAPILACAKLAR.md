@@ -1013,7 +1013,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ### Kişi 2 — denge ve eşyalar
 
-- [ ] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops`
+- [ ] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops` — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-08-13-maden-denge-ve-ciftlik-sulama
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `VoxelMineGrid.cpp`, yeni `Content/Data/DT_WorkDrops`, `DT_MineCosts`
   - **Sorun:**
@@ -1076,7 +1076,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Her gemi ürününün en az bir kaynağı var (`Orphan boat items: []`; `GoldPouch` takma adları: `GoldWatch`, `GoldNecklace`, `GoldNugget`, `GoldenTooth`).
     - [x] Üç ot türü gece gemisine satılabiliyor (`Weed_Green`/`Weed_Purple`/`Weed_Gold` → `ContrabandHerb` takma adı `PirateBoatBase.cpp`'de tanımlı, 2P smoke test 14/14 PASS).
 
-- [ ] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı
+- [ ] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-08-13-maden-denge-ve-ciftlik-sulama
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/WorkStations/FarmCropPlot.cpp` (`:724` çoğaltma), `ADenseCornfieldManager`, `ACornStalkHarvestActor`
   - **Sorun:**
