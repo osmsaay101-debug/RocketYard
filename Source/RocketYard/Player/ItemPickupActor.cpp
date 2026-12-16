@@ -12,6 +12,8 @@ AItemPickupActor::AItemPickupActor()
 {
 	bReplicates = true;
 	SetReplicateMovement(true);
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.25f;
 
 	PickupCollision = CreateDefaultSubobject<USphereComponent>(TEXT("PickupCollision"));
 	PickupCollision->InitSphereRadius(24.f);
@@ -33,6 +35,40 @@ AItemPickupActor::AItemPickupActor()
 	if (UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
 	{
 		ItemMesh->SetStaticMesh(CubeMesh);
+	}
+}
+
+void AItemPickupActor::BeginPlay()
+{
+	Super::BeginPlay();
+	if (LifeSpanSeconds > 0.f)
+	{
+		SetLifeSpan(LifeSpanSeconds);
+	}
+}
+
+void AItemPickupActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	SpawnAge += DeltaTime;
+
+	// F4-11: Disable physics once the dropped item comes to rest so idle drops do not consume physics budget.
+	if (HasAuthority() && !bPhysicsSettled && SpawnAge >= 1.5f && PickupCollision && PickupCollision->IsSimulatingPhysics())
+	{
+		if (GetVelocity().SizeSquared() < 25.f)
+		{
+			PickupCollision->SetSimulatePhysics(false);
+			bPhysicsSettled = true;
+		}
+	}
+
+	// F4-11: Blink during the final BlinkLeadSeconds before despawn.
+	const float Remaining = GetLifeSpan();
+	if (ItemMesh && Remaining > 0.f && Remaining <= BlinkLeadSeconds)
+	{
+		bBlinkVisible = !bBlinkVisible;
+		ItemMesh->SetVisibility(bBlinkVisible);
 	}
 }
 
@@ -200,19 +236,27 @@ void AItemPickupActor::Interact_Implementation(AController* Interactor)
 	{
 		if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 		{
+			APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
 			if (bIsContraband)
 			{
-				Stash->AddContrabandItem(ItemData);
+				// F4-10: Ground contraband pickups (including mined Ruby/Diamond drops) go through the guard/stash choice prompt.
+				if (PC)
+				{
+					PC->OfferContrabandFind(ItemData, this);
+				}
+				else
+				{
+					Stash->AddContrabandItem(ItemData);
+				}
 			}
 			else
 			{
 				Stash->AddLegalItem(ItemData);
-			}
-
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
-			{
-				const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yerden alindi: %s x%d"), *Label, FMath::Max(1, ItemData.Quantity))), ENotifySeverity::Success);
+				if (PC)
+				{
+					const FString Label = ItemData.DisplayName.IsEmpty() ? ItemData.ItemId.ToString() : ItemData.DisplayName.ToString();
+					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yerden alindi: %s x%d"), *Label, FMath::Max(1, ItemData.Quantity))), ENotifySeverity::Success);
+				}
 			}
 			Destroy();
 		}

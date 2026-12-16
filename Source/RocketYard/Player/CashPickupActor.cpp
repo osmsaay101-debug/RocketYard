@@ -11,6 +11,8 @@ ACashPickupActor::ACashPickupActor()
 {
 	bReplicates = true;
 	SetReplicateMovement(true);
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.25f;
 
 	PickupCollision = CreateDefaultSubobject<USphereComponent>(TEXT("PickupCollision"));
 	// Only the [E] trace hits the cash: players walk over it, and it must not push a lying body around
@@ -36,6 +38,11 @@ void ACashPickupActor::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (LifeSpanSeconds > 0.f)
+	{
+		SetLifeSpan(LifeSpanSeconds);
+	}
+
 	// Cash is dropped at chest height; let it land
 	if (HasAuthority() && GetWorld())
 	{
@@ -50,6 +57,18 @@ void ACashPickupActor::BeginPlay()
 		{
 			SetActorLocation(Ground.ImpactPoint + FVector(0.f, 0.f, 14.f));
 		}
+	}
+}
+
+void ACashPickupActor::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	const float Remaining = GetLifeSpan();
+	if (CashMesh && Remaining > 0.f && Remaining <= BlinkLeadSeconds)
+	{
+		bBlinkVisible = !bBlinkVisible;
+		CashMesh->SetVisibility(bBlinkVisible);
 	}
 }
 
