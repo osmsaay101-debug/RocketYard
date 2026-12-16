@@ -1570,8 +1570,9 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [x] Ölçüm belgesi main'de.
       - `docs/PERFORMANS.md`. Ölçüm 8 oyuncuyla yapıldı (oyuncu sınırı 2026-12-15'te 10'dan 8'e indi).
-      - Bir oyuncunun ekranı: i5-12500H + RTX 4050 Laptop, 1920×1080, Epic ayarlar. En kötü sahne gece iskelede 8 kişi ve 8 fener: 13,2 ms (76 FPS), p95 13,8 ms.
-      - 8 oyunculu oturum (Insights): host'un replikasyonu 3,1 ms; host tahmini yaklaşık 7,5 ms.
+      - Bir oyuncunun ekranı: i5-12500H + RTX 4050 Laptop, 1920×1080, Epic ayarlar. En yavaş sahne gündüz iskele ucu: 12,3 ms (81 FPS), p95 12,9 ms. Gece iskelede 8 kişi ve 8 fener: 12,1 ms (83 FPS).
+      - 8 oyunculu oturum (Insights, 7/7 kontrol geçti): host'un replikasyonu 2,3 ms; host tahmini yaklaşık 6,7 ms.
+      - 2026-12-17 düzeltme: ilk sürümdeki gündüz ve gece koğuş ölçümleri iskelenin altından (sudan) alınmıştı. Karada doğrulanmış noktalardan, F7-11 düzeltmesinden sonra yeniden ölçüldü; belge güncellendi.
     - [x] Hedefin altında kalan sistemler için yeni maddeler açıldı.
       - Hedefin altında kalan sistem çıkmadı.
       - Ölçümde bulunan görsel sorun (8 fener iskeleyi beyaza boğuyor) **F7-11** olarak açıldı.
@@ -1591,7 +1592,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### F7-09 ölçümünde bulunanlar
 
-- [ ] **F7-11** Gece birçok fener aynı yere düşünce zemin ve karakterler beyaza dönmesin — 🚧 Kişi 1 · 2026-12-17 · feat/k1-f7
+- [x] **F7-11** Gece birçok fener aynı yere düşünce zemin ve karakterler beyaza dönmesin — ✅ 2026-12-17 · Kişi 1 · 49b22b5 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner.cpp` / `COMP_PrisonerTools.cpp` (fener ışığı), gerekirse iskele zemini malzemesi ya da gece pozlama ayarı
   - **Sorun:** F7-09 ölçümü sırasında görüldü: gece iskelede 8 oyuncunun feneri açıkken iskele zemini ve karakterler bembeyaz görünüyor (`docs/img/f7_09/single_view_night_pier_8.png`). Tek fenerde bile yakın zemin parlıyor.
@@ -1599,8 +1600,15 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. Fenerlerin birbirinin üstüne binince patlamasını önle. Örnek: başka oyuncuların fenerini daha sönük çiz ya da fener gücünü ve yarıçapını düşür.
     2. Gece pozlamasını ve iskele zemininin parlaklığını kontrol et.
   - **Bitti sayılır:**
-    - [ ] Gece iskelede 8 fener açıkken zemin dokusu ve karakterlerin renkleri okunuyor (önce/sonra görüntüsü).
-    - [ ] Tek fenerle gece görüntüsü hâlâ okunur: F2-12 ve F7-07 gece testleri geçiyor.
+    - [x] Gece iskelede 8 fener açıkken zemin dokusu ve karakterlerin renkleri okunuyor (önce/sonra görüntüsü).
+      - `docs/img/f7_11/before_night_pier_8.png` ve `after_night_pier_8.png`. Görüntünün alt yarısındaki neredeyse beyaz piksel (her kanal ≥ 0,85) oranı %36,9'dan %5,6'ya indi; mahkûm üniformaları turuncu, iskele tahtaları seçiliyor.
+    - [x] Tek fenerle gece görüntüsü hâlâ okunur: F2-12 ve F7-07 gece testleri geçiyor.
+      - F2-12 3/3, F7-07 3/3, duman testi PASS (`docs/test/f7_11/`). Gece görüntüleri (iskele, gemiler, gardiyan gemisi, roket alanı) gözle kontrol edildi.
+  - Neden ve çözüm:
+    - Sebep ışığın gücü değildi. Gece karanlık gökyüzü otomatik pozlamayı yaklaşık 270 kat açıyordu, fenerin vurduğu her yüzey beyaza kırpılıyordu. Fener 5 kat kısılınca da görüntü aynı kalıyordu.
+    - Ana haritanın post-process hacmine pozlama alt sınırı kondu: `AutoExposureMinBrightness` 0,03'ten 1,0'a çıktı (`Tools/UE5/f7_11_night_exposure.py`). Gündüz görüntüsü değişmiyor.
+    - Fener 3000 lümenden 1200 lümene indi.
+    - Diğer oyuncuların feneri her ekranda %35 güçle çiziliyor. Yalnızca görüntü değişti; gardiyanlar `bFlashlightOn` bayrağına bakıyor.
 
 ### Acil düzeltmeler
 

@@ -1,7 +1,8 @@
-# F7-09 - what one player's machine draws: the game in a real window (-game, listen server, one player), the same
-# three stretches as test_f7_09_eight_players.py, 15 s each, frame rate uncapped (t.MaxFPS 0, no vsync). In the pier
-# stretch 7 bot prisoners (the same pawn class, flashlights on) stand on the pier in front of the camera, so the view
-# draws what one player sees with 8 people there at night.
+# F7-09 - what one player's machine draws: the game in a real window (-game, listen server, one player), three
+# stretches (day from the pier end, night from the shore with the flashlight on, night on the pier), 15 s each,
+# frame rate uncapped (t.MaxFPS 0, no vsync). In the pier stretch 7 bot prisoners (the same pawn class, flashlights
+# on) stand on the pier in front of the camera, so the view draws what one player sees with 8 people there at night.
+# Player input is ignored, so the real mouse and keys of the machine cannot turn the view.
 # Writes Saved/PieTests/f7_09_single_view/results.txt (frame, game thread, draw thread, GPU: average and 95th
 # percentile, from "stat unit") and quits.
 #   UnrealEditor.exe RocketYard.uproject "/Game/Maps/Main/Map_Island_Main?listen" -game -nosteam -windowed
@@ -12,7 +13,10 @@ ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 OUT = os.path.join(ROOT, "Saved", "PieTests", "f7_09_single_view")
 os.makedirs(OUT, exist_ok=True)
 V = unreal.Vector
-DORM, DORM_LOOK = V(12150, -15400, 220), V(12150, -17900, 400)
+# places from the F2-12 / F7-07 night views (checked on screen): the pier end looking back at the island, the shore end
+# of the pier looking at the boats, the pier looking out to sea
+DAY_AT, DAY_LOOK = V(23350, -14900, 450), V(12000, -15400, 700)
+SHORE, SHORE_LOOK = V(15350, -14450, 450), V(19500, -14700, 260)
 PIER, PIER_LOOK = V(15650, -14900, 520), V(21500, -14900, 260)
 S = {"t": 0.0, "step": 0, "samples": None, "log": []}
 
@@ -53,7 +57,7 @@ def setup():
     log("viewport %s, scalability %d, %s" % (unreal.WidgetLayoutLibrary.get_viewport_size(w),
                                              gus.get_overall_scalability_level(), unreal.SystemLibrary.get_rendering_detail_mode()
                                              if hasattr(unreal.SystemLibrary, "get_rendering_detail_mode") else ""))
-    stand(DORM, DORM_LOOK)
+    stand(DAY_AT, DAY_LOOK)
 
 
 def night():
@@ -120,7 +124,7 @@ def done():
 
 # (seconds to wait before, action)
 STEPS = [(10.0, setup), (4.0, begin("F7_09_Day")), (15.0, end("F7_09_Day")),
-         (0.5, night), (25.0, flashlight), (0.5, lambda: stand(DORM, DORM_LOOK)), (4.0, begin("F7_09_Night")),
+         (0.5, night), (25.0, flashlight), (0.5, lambda: stand(SHORE, SHORE_LOOK)), (4.0, begin("F7_09_Night")),
          (15.0, end("F7_09_Night")), (0.5, lambda: stand(PIER, PIER_LOOK)), (2.0, bots), (4.0, begin("F7_09_NightPier")),
          (15.0, end("F7_09_NightPier")), (1.0, done)]
 

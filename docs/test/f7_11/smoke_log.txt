@@ -1,0 +1,43 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/SmokeTest/20261217_004736
+could not set play_number_of_clients from Python (Object: Failed to find property 'play_number_of_clients' for attribute 'play_number_of_clients' on 'LevelEditorPlaySetti); relying on the -ini override
+could not set run_under_one_process from Python (Object: Failed to find property 'run_under_one_process' for attribute 'run_under_one_process' on 'LevelEditorPlaySetting); relying on the -ini override
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  2 PIE worlds (server + client)  worlds=2
+spawn       w=server CH_Prisoner_0                local=True  card=4356 loc=[11900.0, -16040.0, 536.4] stamina=100.0 maxwalk=340.0
+spawn       w=server CH_Prisoner_1                local=False card=7311 loc=[12060.0, -16200.0, 536.4] stamina=100.0 maxwalk=340.0
+spawn       w=client CH_Prisoner_0                local=True  card=7311 loc=[12060.0, -16200.0, 536.4] stamina=100.0 maxwalk=340.0
+spawn       w=client CH_Prisoner_1                local=False card=4356 loc=[11900.0, -16040.0, 536.5] stamina=100.0 maxwalk=340.0
+PASS  server sees 2 prisoners  count=2
+PASS  client sees 2 prisoners  count=2
+PASS  chest card numbers unique and 1000-9999  [4356, 7311]
+PASS  client sees the same chest card numbers  server=[4356, 7311] client=[4356, 7311]
+screenshot spawn_server_view.png
+screenshot spawn_client_view.png
+CH_Prisoner_0 faces yaw 0 (1500 cm free)
+CH_Prisoner_0 faces yaw 0 (1500 cm free)
+walk: {"server": {"avg_speed_cm_s": 324.5, "max_speed_cm_s": 340.0, "jump_cm": 0.0, "stamina_start": 100.0, "stamina_end": 100.0}, "client": {"avg_speed_cm_s": 324.5, "max_speed_cm_s": 340.0, "jump_cm": 0.0, "stamina_start": 100.0, "stamina_end": 100.0}}
+PASS  server walks  top 340 cm/s (average 324)
+PASS  client walks  top 340 cm/s (average 324)
+sprint key down on 2 local players
+sprint: {"server": {"avg_speed_cm_s": 365.3, "max_speed_cm_s": 640.0, "jump_cm": 26.6, "stamina_start": 100.0, "stamina_end": 66.1}, "client": {"avg_speed_cm_s": 217.7, "max_speed_cm_s": 578.9, "jump_cm": 0.1, "stamina_start": 100.0, "stamina_end": 40.8}}
+sprint key up on 2 local players
+PASS  server sprints faster than walking  top speed walk 340 / sprint 640 cm/s
+PASS  client sprints faster than walking  top speed walk 340 / sprint 579 cm/s
+PASS  server stamina drops while sprinting  100.0 -> 66.1
+PASS  client stamina drops while sprinting  100.0 -> 40.8
+jump: {"server": {"avg_speed_cm_s": 0.0, "max_speed_cm_s": 0.0, "jump_cm": 112.7, "stamina_start": 93.1, "stamina_end": 93.6}, "client": {"avg_speed_cm_s": 0.0, "max_speed_cm_s": 0.0, "jump_cm": 112.7, "stamina_start": 54.6, "stamina_end": 100.0}}
+PASS  server jumps  113 cm
+PASS  client jumps  113 cm
+after_moves w=server CH_Prisoner_0                local=True  card=4356 loc=[13481.1, -16040.0, 531.2] stamina=100.0 maxwalk=340.0
+after_moves w=server CH_Prisoner_1                local=False card=7311 loc=[13240.6, -16358.9, 536.4] stamina=100.0 maxwalk=340.0
+after_moves w=client CH_Prisoner_0                local=True  card=7311 loc=[13240.6, -16358.9, 536.4] stamina=100.0 maxwalk=340.0
+after_moves w=client CH_Prisoner_1                local=False card=4356 loc=[13481.1, -16040.0, 531.1] stamina=100.0 maxwalk=340.0
+pos_diff server/client position difference (cm) by card number: {4356: 0.0, 7311: 0.0}
+PASS  server/client positions agree (< 50 cm)  worst 0.0 cm
+screenshot cam_overview.png
+screenshot cam_dorm_pier.png
+screenshot cam_guard_ship.png
+screenshot end_server_view.png
+screenshot end_client_view.png
+RESULT PASS  (14/14 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/SmokeTest/20261217_004736

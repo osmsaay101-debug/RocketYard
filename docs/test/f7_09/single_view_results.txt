@@ -1,9 +1,9 @@
-viewport <Struct 'Vector2D' (0x000001F93672D2E0) {x: 1920.000000, y: 1080.000000}>, scalability 3, 3
-F7_09_Day starts, player at 12252 -15345 -20
-F7_09_Day: 1466 frames | frame 10.23 ms (98 FPS), p95 10.76 | game 3.28 p95 3.71 | draw 10.17 p95 10.61 | GPU 9.94 p95 10.29
+viewport <Struct 'Vector2D' (0x000001EFD97387E0) {x: 1920.000000, y: 1080.000000}>, scalability 3, 3
+F7_09_Day starts, player at 23350 -14900 249
+F7_09_Day: 1219 frames | frame 12.30 ms (81 FPS), p95 12.92 | game 3.47 p95 3.71 | draw 12.23 p95 12.53 | GPU 11.92 p95 12.02
 flashlight on: True
-F7_09_Night starts, player at 12150 -15400 -86
-F7_09_Night: 1525 frames | frame 9.84 ms (102 FPS), p95 10.52 | game 3.24 p95 3.64 | draw 9.76 p95 10.37 | GPU 9.56 p95 10.12
+F7_09_Night starts, player at 15352 -14496 239
+F7_09_Night: 1281 frames | frame 11.71 ms (85 FPS), p95 12.31 | game 3.38 p95 3.70 | draw 11.62 p95 11.92 | GPU 11.37 p95 11.46
 bots with the flashlight on: 7 of 7
 bot at 16150 -15080 254, drawn True
 bot at 16410 -14720 254, drawn True
@@ -13,4 +13,4 @@ bot at 17190 -15080 254, drawn True
 bot at 17450 -14720 254, drawn True
 bot at 17710 -15080 254, drawn True
 F7_09_NightPier starts, player at 15650 -14900 249
-F7_09_NightPier: 1135 frames | frame 13.22 ms (76 FPS), p95 13.80 | game 3.86 p95 4.24 | draw 13.15 p95 13.66 | GPU 12.90 p95 13.29
+F7_09_NightPier: 1239 frames | frame 12.11 ms (83 FPS), p95 12.76 | game 3.85 p95 4.24 | draw 12.05 p95 12.34 | GPU 11.72 p95 11.81
