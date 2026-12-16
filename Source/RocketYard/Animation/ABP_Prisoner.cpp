@@ -36,11 +36,11 @@ UABP_Prisoner::UABP_Prisoner()
 	UAnimSequence* Jump = RY_PRISONER_CLIP("Anim_Prisoner_V3_Jump");
 	UAnimSequence* GetUp = RY_PRISONER_CLIP("Anim_Prisoner_V3_Tased_GetUp");
 
-	// The jump clip tucks the legs in place: its first 0.3 s is the take-off, the tucked top is held while airborne
+	// The jump clip tucks the legs in place: its first 0.3 s is the take-off
 	JumpStart = MakeClip(Jump, 0.f, 0.30f);
-	InAir = MakeClip(Jump, 0.42f, 0.62f, true, true, 0.6f);
-	// Landing absorbs into the crouch at the end of the get-up and rises out of it
-	Land = MakeClip(GetUp, 1.0f, -1.f, false, false, 1.1f);
+	// F3-04 clips: arms up and legs paddling while falling, an absorbing squat on landing
+	InAir = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_FallLoop"), 0.f, -1.f, true);
+	Land = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Land"));
 
 	KnockFall = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Tased_Fall"));
 	KnockLying = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Tased_Loop"), 0.f, -1.f, true);

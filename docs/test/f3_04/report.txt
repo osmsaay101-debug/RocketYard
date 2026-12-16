@@ -1,0 +1,45 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_083912_f3_04_clips
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x0000029154795A50) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+PASS  FallLoop loads on the V3 skeleton  found, 1.00 s
+screenshot requested: FallLoop
+PASS  Land loads on the V3 skeleton  found, 0.67 s
+screenshot requested: Land
+PASS  Crouch_Idle loads on the V3 skeleton  found, 2.00 s
+screenshot requested: Crouch_Idle
+PASS  Crouch_Walk loads on the V3 skeleton  found, 1.07 s
+screenshot requested: Crouch_Walk
+PASS  Carry_Walk loads on the V3 skeleton  found, 1.07 s
+screenshot requested: Carry_Walk
+PASS  Faint loads on the V3 skeleton  found, 1.73 s
+screenshot requested: Faint
+PASS  Death loads on the V3 skeleton  found, 1.20 s
+screenshot requested: Death
+PASS  HitReact loads on the V3 skeleton  found, 0.53 s
+screenshot requested: HitReact
+PASS  Sit_Boat loads on the V3 skeleton  found, 2.00 s
+screenshot requested: Sit_Boat
+PASS  Sit_Rocket loads on the V3 skeleton  found, 2.00 s
+screenshot requested: Sit_Rocket
+PASS  Dig loads on the V3 skeleton  found, 0.80 s
+screenshot requested: Dig
+PASS  Fish_Cast loads on the V3 skeleton  found, 1.00 s
+screenshot requested: Fish_Cast
+PASS  Fish_Wait loads on the V3 skeleton  found, 2.00 s
+screenshot requested: Fish_Wait
+PASS  Fish_Reel loads on the V3 skeleton  found, 1.00 s
+screenshot requested: Fish_Reel
+PASS  Lockpick loads on the V3 skeleton  found, 1.33 s
+screenshot requested: Lockpick
+PASS  ArmWrestle loads on the V3 skeleton  found, 1.33 s
+screenshot requested: ArmWrestle
+PASS  DiceThrow loads on the V3 skeleton  found, 1.00 s
+screenshot requested: DiceThrow
+PASS  Swim loads on the V3 skeleton  found, 1.33 s
+screenshot requested: Swim
+screenshots saved: 18 (requested 18)
+RESULT PASS  (20/20 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_083912_f3_04_clips
