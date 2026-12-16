@@ -446,6 +446,11 @@ void APC_PrisonerController_K2::FocusWidgetUI(UUserWidget* Widget, bool bGameAnd
 	{
 		return;
 	}
+	// F5-13: a window that gets the focus must be focusable (else UE logs an error and keys go nowhere)
+	if (!Widget->IsFocusable())
+	{
+		Widget->SetIsFocusable(true);
+	}
 
 	if (bGameAndUI)
 	{

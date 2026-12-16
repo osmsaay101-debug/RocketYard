@@ -14,6 +14,7 @@ VISIBLE = ("VISIBLE", "HIT_TEST_INVISIBLE", "SELF_HIT_TEST_INVISIBLE")
 
 LINES, CHECKS, ERRORS = [], [], []
 CTX = {"out": None, "name": "test", "shots": 0}
+PLAYERS = int(os.environ.get("PIE_PLAYERS", "2") or 2)   # host + clients (run_pie_test.sh PIE_PLAYERS)
 
 
 def log(msg):
@@ -32,7 +33,7 @@ def ename(v):
 
 
 def side(k):
-    return "server" if k == 0 else "client"
+    return "server" if k == 0 else ("client" if PLAYERS <= 2 else "client%d" % k)
 
 
 def worlds():
@@ -158,17 +159,17 @@ def _tick(dt):
         if ph == "boot":
             if ST["t"] > 8.0:
                 ST["phase"], ST["t"] = "starting", 0.0
-                log("starting 2 player PIE")
+                log("starting %d player PIE" % PLAYERS)
                 unreal.get_editor_subsystem(unreal.LevelEditorSubsystem).editor_request_begin_play()
             return
         if ph == "starting":
             ws = worlds()
-            if len(ws) >= 2 and all(G.get_player_controller(w, 0) and G.get_player_controller(w, 0).get_controlled_pawn()
+            if len(ws) >= max(2, PLAYERS) and all(G.get_player_controller(w, 0) and G.get_player_controller(w, 0).get_controlled_pawn()
                                     for w in ws) and all(hud(k) for k in range(len(ws))):
                 ST["phase"], ST["t"] = "run", 0.0
                 log("PIE ready: %d worlds" % len(ws))
             elif ST["t"] > 180.0:
-                ERRORS.append("PIE did not start 2 worlds with a HUD in 180 s (worlds=%d)" % len(ws))
+                ERRORS.append("PIE did not start %d worlds with a HUD in 180 s (worlds=%d)" % (max(2, PLAYERS), len(ws)))
                 ST["phase"] = "done"
             return
         if ph == "run":
