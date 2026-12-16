@@ -629,7 +629,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [x] Net emülasyonu açıkken (`NetEmulation.PktLag 300`) istemci HUD'ı saati ve kotayı gösteriyor.
   - Not: UI/WBP_MainHUDBase.cpp TryBindIslandState: GameState yoksa 0,25 sn arayla yeniden deniyor. 2 oyunculu PIE, -PktLag=300 ile Tools/Tests/test_f2_06_late_gamestate.py 19/19 (docs/test/f2_06/report.txt). Gecikme gercek: istemci kota guncellemesi 0,3 sn'den gec geliyor. Istemci HUD'i saati, faz adini ve kotayi gosteriyor. Normal acilista GameState HUD'dan once geldigi icin gec gelme durumu ayrica zorlandi: istemci HUD'i GameState yokken yeniden kuruldu, GameState 1 sn sonra geri verildi. HUD 4 denemede kendisi baglandi; saat, kota ve sonraki kota olaylari geldi. Ayrica duzeltildi: HUD ekrandan kaldirilip geri eklenince yeniden baglanmiyordu.
 
-- [ ] **F2-07** Düşme hasarı ve yorgunluk geri bildirimi — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-07** Düşme hasarı ve yorgunluk geri bildirimi — ✅ 2026-12-16 · Kişi 3 · c81a3ae · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner` (düşme hasarı), HUD, ses
   - **Sorun:**
@@ -639,7 +639,8 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     1. Hasarda kısa kırmızı kenar efekti, kamera sarsıntısı ve iniş sesi.
     2. Enerji bitince nefes nefese sesi ve halkanın titremesi.
   - **Bitti sayılır:**
-    - [ ] Her iki durum da PIE'de görülüyor ve duyuluyor.
+    - [x] Her iki durum da PIE'de görülüyor ve duyuluyor.
+  - Not: Oyunda dusme hasari hic yoktu (15 m ve 30 m dususte can azalmiyordu; maddedeki 100->77 buyuk ihtimalle madendeki gocukten). Sunucuya olculu dusme hasari eklendi (~7 m altinda zararsiz, ~46 m'de tum can) ve 'YUKSEKTEN DUSTUN -N CAN' bildirimi. Sert iniste inis sesi ve kamera sarsintisi, her can kaybinda kirmizi ekran kenari; enerji bitince nefes nefese ses, enerji cubugu toparlanana kadar titriyor ve kirmizi yaniyor (eski halka HUD'da artik bu sari cubuk). 2 oyunculu PIE, sesli: Tools/Tests/test_f2_07_feedback.py 25/25 (docs/test/f2_07/report.txt, ekran goruntusu docs/img/f2_07/). Duyulma, sesin o oyuncunun ses cihazinda gercekten caldigi kontrol edilerek dogrulandi. Kulakla dinlenmedi: bu PIE duzeninde odakta olmayan pencereler sessiz kaldigi icin cikis kaydi bos geliyor. F2-01..F2-04 testleri ve duman testi tekrar gecti.
 
 ### Kişi 1 — gardiyan ve sunucu
 
