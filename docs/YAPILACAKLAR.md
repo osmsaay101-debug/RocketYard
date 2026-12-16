@@ -819,7 +819,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ### Kişi 1 — kod tarafı
 
-- [ ] **F3-06** Koddan `PlayAnimation` çağrılarını kaldır; ABP değişkenlerine ve montage'lara geç
+- [ ] **F3-06** Koddan `PlayAnimation` çağrılarını kaldır; ABP değişkenlerine ve montage'lara geç — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `CH_Prisoner.cpp:512,545,616` (`PlayAnimation`), `AI_GuardPatrol.cpp:297,316,332`, `DockNpc.cpp:25` ve `ArmWrestleTable.cpp:58` (`SetAnimationMode(AnimationSingleNode)`; NPC'ler tek klip kalabilir)
   - **Yapılacak:**
