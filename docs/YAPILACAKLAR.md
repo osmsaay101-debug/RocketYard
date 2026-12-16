@@ -1294,13 +1294,14 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
   - **Bitti sayılır:**
     - [ ] 20/sn sabit tıklayan betik kazanamıyor.
 
-- [ ] **F5-10** Sabotajın şüphe bedeli olsun — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-10** Sabotajın şüphe bedeli olsun — ✅ 2026-12-16 · Kişi 3 · 7ec8e62 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `XRayFuseBox.cpp:136` (şu an `AddSuspicion` çağrısı yok), `COMP_PrisonerStash` (şüphe)
   - **Sorun:** Sabotajın şüphe bedeli yok.
   - **Bitti sayılır:**
-    - [ ] Sabotaj yapan oyuncunun şüphesi artıyor.
-    - [ ] Yakında gardiyan varsa daha çok artıyor.
+    - [x] Sabotaj yapan oyuncunun şüphesi artıyor.
+    - [x] Yakında gardiyan varsa daha çok artıyor.
+  - Not: Sigorta indirmek sabotajcıya şüphe ekliyor: temel +12, 25 m içinde gardiyan varsa +15 daha, gardiyan görüyorsa (CanSeePrisoner) +15 daha. Değerler AXRayFuseBox'ta EditAnywhere. Oyuncuya ne kadar şüphe çektiği bildirim olarak gösteriliyor. test_f5_10_sabotage_suspicion 9/9, gecikmesiz ve PktLag 150: yalnızken +12, yakında arkası dönük gardiyanla +27, gören gardiyanla +42; istemci kendi şüphe değerini görüyor. f4_06 26/26.
 
 ### Kişi 3 — gemiler
 
