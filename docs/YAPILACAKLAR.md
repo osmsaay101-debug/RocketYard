@@ -1207,7 +1207,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] 10 gecelik simülasyonda gemiler ağırlıklara uygun dağılıyor (log PR'da).
   - Not: GM_PrisonIsland::PickNightBoat, DT_NightBoats.SpawnWeight ile ağırlıklı rastgele seçim yapıyor (Mafya 30, Dansöz 25, Esrarkeş 25, Alkolik 20). BoatId'si boş satır o gece gemi gelmemesi demek (NoBoat satırı şimdilik ağırlık 0). test_f5_02_night_boats 17/17: 10 gecede istemci sunucunun gemisini görüyor; 10.000 simülasyonda her gemi ağırlık payının ±2 puanı içinde (29,7 / 25,4 / 24,6 / 20,4). Rapor docs/test/f5_02. Smoke 14/14.
 
-- [ ] **F5-03** Gemi sabrı oyuncu başına; zuladan tek tek satış
+- [ ] **F5-03** Gemi sabrı oyuncu başına; zuladan tek tek satış — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 (+ Kişi 2 satış penceresi) · **Boyut:** M
   - **Dosyalar:** `PirateBoatBase` (pazarlık), ticaret penceresi
   - **Sorun:**
