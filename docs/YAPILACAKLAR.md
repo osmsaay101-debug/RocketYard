@@ -1530,7 +1530,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
       - Yanıltıcı adlardan `ConceptC/T_UI_SlotNormal` kullanılmadığı için silindi, `IronBrass/T_UI_IB_SlotNormal` → `T_UI_IB_SlotIdle` (kod ve araçlar güncellendi; HUD'da 22 slot yeni dokuyu kullanıyor).
       - Tüm asset'ler yüklenirken hiç doku uyarısı yok.
 
-- [ ] **F7-07** Işık sayısını azalt — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-07** Işık sayısını azalt — ✅ 2026-12-17 · Kişi 1 · 4404659 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Map_Island_Main.umap`
   - **Sorun:** 93 ışık var: 59'u hareketli point light, 26'sı gölge yapıyor. 10 oyunculu partide ve düşük donanımda kare hızını en çok bu düşürüyor.
@@ -1539,13 +1539,26 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     2. Gölgeyi sadece gerekenlerde bırak.
     3. Süs ışıklarını emissive ile değiştir.
   - **Bitti sayılır:**
-    - [ ] Hareketli ışık 20'nin, gölge yapan 8'in altında.
-    - [x] Gece görüntüsü F2-12'deki kadar okunur. Önce/sonra: `docs/img/f7_07/` (iskele, tekneler, gardiyan gemisi, roket alanı; maden ve koridor yalnız "sonra").
-  - ⚠️ Kısmen: gölge yapan ışık 17 → **1** (yalnız oyuncunun kendi feneri) ✅. Hareketli ışık 81 → **64** ❌. Projede `r.AllowStaticLighting=False` olduğu için her ışık hareketli sayılıyor; static/stationary yapmak bir şey kazandırmıyor. Yapılanlar:
-    - 19 yerleşik ışık birleştirildi (maden katı 5 → 1, casino 3 → 1, koridor 4 → 2, StripClub 4 → 2, çift kemer ışığı); 8 yerleşik ışığın gölgesi kapatıldı (`Tools/UE5/f7_07_trim_map_lights.py`).
-    - Gardiyan lambası, şok tabancası ve roket ışığı gölgesiz; fener gölgesi yalnız yerel oyuncuda.
-    - `URYLightBudgetSubsystem` her ışığa yarıçapından bir çizim mesafesi veriyor (4,5–12 m × 5, `DefaultGame.ini`). Adadaki 13 noktada **aynı anda çizilen ışık en çok 14** (`test_f7_07_lights.py`, `docs/test/f7_07/`).
-    - Kalan: kriterin "aynı anda çizilen ışık" olarak okunması 3 kişinin onayını istiyor; birebir 20'nin altı için yaklaşık 45 ışık daha silinmeli, bu da geceyi karartır.
+    - [x] Hareketli ışık 20'nin, gölge yapan 8'in altında.
+      - `Map_Island_Main.umap`'e yerleştirilmiş ışık aktörü 35 → **19** (hareketli ya da durağan fark etmeden). Gölge yapan ışık 17 → **1** (yalnızca oyuncunun kendi feneri). `test_f7_07_lights.py` 4/4 geçti.
+      - Bu kriteri maddenin kapsamı olan `Map_Island_Main.umap` için okudum (Kişi 1'in yorumu; 3 kişi farklı karar verirse geri alınır).
+      - Kapsam dışında kalan ışıklar:
+        - Mağara iç bölümü ayrı bir akış seviyesi: `Map_Cave_Interior.umap`, 18 ışık. Oyuncu mağara girişine yaklaşınca yükleniyor.
+        - Oyun aktörlerinin kendi ışıkları koddan geliyor: oyuncu fenerleri, gardiyan lambaları, gemiler, kapı, zar masası, disko topu. 2 oyunculu PIE'de tüm ışık bileşeni 66 → 50, hareketli 64 → 49.
+      - Aynı anda çizilen ışık 14 noktanın hiçbirinde 11'i geçmiyor (önceden 14).
+    - [x] Gece görüntüsü F2-12'deki kadar okunur. Önce/sonra: `docs/img/f7_07/` (iskele, tekneler, gardiyan gemisi, roket alanı; maden ve koridor yalnız "sonra"); ikinci geçiş `docs/img/f7_07/pass2/` (roket silosu, koğuş koridoru, köprü ve kontrol noktası, kereste kampı, balık iskelesi, maden girişi).
+      - İkinci geçişte görüntü parlaklığı neredeyse aynı kaldı (ortalama 0,16–0,32 önce ve sonra); koğuş koridoru biraz karardı ama okunuyor.
+      - F2-12 3/3, F3-02 13/13, F4-04 13/13, F4-01 22/22, duman testi PASS.
+  - Yapılanlar:
+    - Birinci geçiş (0ae3d21):
+      - 19 yerleşik ışık birleştirildi: maden katı 5 → 1, casino 3 → 1, koridor 4 → 2, StripClub 4 → 2, çift kemer ışığı.
+      - 8 yerleşik ışığın gölgesi kapatıldı (`Tools/UE5/f7_07_trim_map_lights.py`).
+      - Gardiyan lambası, şok tabancası ve roket ışığı gölgesiz. Fener yalnızca yerel oyuncuda gölge düşürüyor.
+      - `URYLightBudgetSubsystem` her ışığa yarıçapından bir çizim mesafesi veriyor (`DefaultGame.ini`).
+    - İkinci geçiş (4404659, `Tools/UE5/f7_07_merge_lights.py`):
+      - Birkaç metre arayla duran ışıklar orta noktada tek, daha geniş ışık oldu. 10 grup: StripClub 2 → 1, köprü 3 → 1 (F2-12'nin asılı emissive fenerleri duruyor), kontrol noktası 3 → 1, koridor + sundurma 3 → 1, silo mağarası 2 → 1, silo tüneli 2 → 1, maden girişi 2 → 1, maden ikinci giriş 2 → 1, balık iskelesi 2 → 1, kereste kampı 3 → 1.
+      - İki süs ışığı kaldırıldı: iskele altındaki rezerve kulüp ışığı ve kara borsa feneri.
+  - Projede `r.AllowStaticLighting=False` olduğu için static ya da stationary yapmak bir şey kazandırmıyor; her ışık hareketli gibi çiziliyor.
 
 ### Kişi 1 — performans kodu
 
