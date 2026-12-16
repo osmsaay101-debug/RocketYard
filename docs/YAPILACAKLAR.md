@@ -966,7 +966,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] İki oyuncu asansörde inip çıkarken titreme yok; istemci tarafında da yok.
   - Not: 2 oyunculu PIE, test_f4_04_elevator: iki mahkum kafeste, kafes 520 cm yukari cikip geri iniyor; iki dunyada her karede her mahkumun kafes zeminine gore yuksekligi ve yatay konumu kaydedildi. Once: sunucuda istemcinin mahkumu 5.8 cm (gecikmesiz) ve 11.7 cm (PktLag=150) oynuyordu. Sonra: dort gorunumde de yukseklik farki en fazla 0.1 cm, yatay kayma 0, gecikmesiz ve PktLag=150 ile (11/11 ikisi de). Kafes zemini karakterlerin MovementBase'i; konum zorlamasi kaldirildi. F4-01 22/22, duman 14/14.
 
-- [ ] **F4-05** Mağara kapanması ve maden arabası sıfırlanması hatası — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-05** Mağara kapanması ve maden arabası sıfırlanması hatası — ✅ 2026-12-16 · Kişi 3 · 17ddffa · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp:176,197-199`, `Cave/CaveMinecart.cpp:62`
   - **Sorun:**
@@ -978,8 +978,9 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Arabadaki cevheri mağara kapanınca sakla.
     3. Boş araba ödül vermesin.
   - **Bitti sayılır:**
-    - [ ] Mağaradan çıkıp girince arabadaki cevher duruyor.
-    - [ ] Boş araba ödül vermiyor.
+    - [x] Mağaradan çıkıp girince arabadaki cevher duruyor.
+    - [x] Boş araba ödül vermiyor.
+  - Not: 2 oyunculu PIE, test_f4_05_cave 15/15: iki mahkum giris kapisindan gecmeden magaraya isinlandi, sunucu 2 kisi sayip ici yukledi, istemci de kendi icini yukledi. Arabaya 5 cevher kondu, biraz itildi (0.22). Ikisi disari isinlaninca sunucu kimseyi saymadi ve ici bosaltti (araba yok oldu). Geri girince araba iki tarafta da 5 cevher ve 0.22 ilerlemeyle geldi. Bos araba sona itilince kota degismedi; 3 cevherli araba 3 verdi. Ici sayimi her saniye gercek konumdan (bayilma, isinlanma, dogma dahil); araba durumu UCaveStateSubsystem'de saklaniyor. Duman 14/14.
 
 - [ ] **F4-06** Balık: gerçek su hacmi, ısırma penceresi, misafir için gerginlik tahmini
   - **Sahip:** Kişi 1 · **Boyut:** M
