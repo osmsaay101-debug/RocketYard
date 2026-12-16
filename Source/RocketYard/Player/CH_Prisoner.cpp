@@ -209,6 +209,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 void ACH_Prisoner::BeginPlay()
 {
 	Super::BeginPlay();
+	AItemPickupActor::PreloadAuthoredMeshes(); // F7-08: drop meshes load with the map, not on the first drop
 
 	// The Blueprint child may still carry the old single-clip setup: the native graph drives every pose
 	if (USkeletalMeshComponent* CharMesh = GetMesh())

@@ -141,6 +141,7 @@ void AItemPickupActor::OnRep_ItemData()
 
 void AItemPickupActor::RefreshVisuals()
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(RY_PickupRefreshVisuals); // F7-08: no disk wait should show inside this
 	if (!ItemMesh)
 	{
 		return;

@@ -1,0 +1,13 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_220704_f7_08_perf
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  guards are in the map  count=3
+3 guards; prisoners placed 5 m in front of AI_GuardPatrol_1 and AI_GuardPatrol_0
+PASS  every guard uses the 0.2 s scan interval  
+PASS  24 items were dropped  dropped=24
+PASS  the client sees the dropped items  client pickups=24
+client pickup meshes: ['Cylinder', 'SM_Catch_GoldNecklace', 'SM_Catch_YellowBoot', 'SM_Fish_Mackerel', 'SM_Fish_Snapper', 'SM_Item_FishMeat', 'SM_Item_Tallow', 'Sphere']
+PASS  authored drop meshes arrived on the client (streamed)  ['Cylinder', 'SM_Catch_GoldNecklace', 'SM_Catch_YellowBoot', 'SM_Fish_Mackerel', 'SM_Fish_Snapper', 'SM_Item_FishMeat', 'SM_Item_Tallow', 'Sphere']
+screenshot requested: client_drops
+screenshots saved: 1 (requested 1)
+RESULT PASS  (5/5 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_220704_f7_08_perf

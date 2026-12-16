@@ -1,4 +1,6 @@
 #include "Core/RYTestLibrary.h"
+#include "Player/ItemPickupActor.h"
+#include "ProfilingDebugging/MiscTrace.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -262,6 +264,41 @@ AActor* URYTestLibrary::SpawnLiveFishForTest(ACH_Prisoner* Caster, FVector Locat
 		Fish->InitCatch(ESeaCatchType::Mackerel, Location, Location, Location + FVector(20000.f, 0.f, 0.f), Location.Z - 500.f, Caster);
 	}
 	return Fish;
+#else
+	return nullptr;
+#endif
+}
+
+void URYTestLibrary::TraceRegion(const FString& Name, bool bBegin)
+{
+#if !UE_BUILD_SHIPPING
+	if (bBegin)
+	{
+		TRACE_BEGIN_REGION(*Name);
+	}
+	else
+	{
+		TRACE_END_REGION(*Name);
+	}
+#endif
+}
+
+AActor* URYTestLibrary::DropItemForTest(UObject* WorldContext, const FInventoryItemData& Item, FVector Location)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	AItemPickupActor* Pickup = World->SpawnActor<AItemPickupActor>(AItemPickupActor::StaticClass(), Location, FRotator::ZeroRotator, Params);
+	if (Pickup)
+	{
+		Pickup->InitDroppedItem(Item, false, FVector(0.f, 0.f, 50.f));
+	}
+	return Pickup;
 #else
 	return nullptr;
 #endif

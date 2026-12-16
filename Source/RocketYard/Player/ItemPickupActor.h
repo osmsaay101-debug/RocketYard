@@ -71,6 +71,8 @@ protected:
 	TSharedPtr<FStreamableHandle> MeshLoadHandle;
 	int32 VisualGeneration = 0;
 
-	/** Starts streaming every authored drop mesh once per run, so the first drop does not wait on disk. */
+public:
+	/** F7-08: starts streaming every authored drop mesh once per run (called when the first prisoner spawns),
+	 *  so the first drop during play neither waits on disk nor loads anything. */
 	static void PreloadAuthoredMeshes();
 };

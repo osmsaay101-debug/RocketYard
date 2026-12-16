@@ -316,6 +316,7 @@ void AAI_GuardPatrol::Multicast_PlayStandUp_Implementation()
 
 void AAI_GuardPatrol::Tick(float DeltaSeconds)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(RY_GuardTick); // F7-08: shows the guard's own tick work in Insights
 	Super::Tick(DeltaSeconds);
 
 	ChestLamp->SetVisibility(GetPhase() == EDayPhase::Night);

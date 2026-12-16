@@ -1,0 +1,12 @@
+guard scan every frame (before F7-08): 481 frames, frame 16.63 ms; all guard ticks 0.0363 ms per frame (0.219% of the frame), longest one 0.209 ms
+guard scan 0.2 s interval (F7-08): 481 frames, frame 16.63 ms; all guard ticks 0.0162 ms per frame (0.098% of the frame), longest one 0.062 ms
+PASS  guard ticks cost under 0.05 ms per frame  0.0162 ms
+PASS  the 0.2 s interval makes guard ticks cheaper than scanning every frame  0.0363 -> 0.0162 ms per frame
+PASS  no single guard tick over 0.5 ms  max 0.062 ms
+PASS  drop visuals were built (server and client)  count 48
+PASS  building a drop's visuals never takes 0.5 ms  max 0.117 ms, avg 0.040 ms
+package loading while items dropped: none
+PASS  no package is loaded from disk while items drop (meshes are preloaded with the map)  0.000 ms in total
+PASS  async loading never takes a game thread frame over 1 ms while items drop  max 0.035 ms
+frames while dropping: 555, avg 16.64 ms, longest 22.84 ms
+RESULT PASS  (0 checks failed)
