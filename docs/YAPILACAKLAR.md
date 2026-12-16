@@ -756,7 +756,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [ ] Zıplamada kalkış, havada ve iniş ayrı görülüyor.
     - [ ] Yüksekten düşerken havada döngüsü oynuyor.
 
-- [ ] **F3-02** `ABP_Guard`: durum makinesi ve blend space
+- [ ] **F3-02** `ABP_Guard`: durum makinesi ve blend space — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** yeni `ABP_Guard`, `BS_Guard_Locomotion`
   - **Yapılacak:**
