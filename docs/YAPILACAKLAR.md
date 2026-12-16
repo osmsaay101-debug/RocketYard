@@ -966,7 +966,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] İki oyuncu asansörde inip çıkarken titreme yok; istemci tarafında da yok.
   - Not: 2 oyunculu PIE, test_f4_04_elevator: iki mahkum kafeste, kafes 520 cm yukari cikip geri iniyor; iki dunyada her karede her mahkumun kafes zeminine gore yuksekligi ve yatay konumu kaydedildi. Once: sunucuda istemcinin mahkumu 5.8 cm (gecikmesiz) ve 11.7 cm (PktLag=150) oynuyordu. Sonra: dort gorunumde de yukseklik farki en fazla 0.1 cm, yatay kayma 0, gecikmesiz ve PktLag=150 ile (11/11 ikisi de). Kafes zemini karakterlerin MovementBase'i; konum zorlamasi kaldirildi. F4-01 22/22, duman 14/14.
 
-- [ ] **F4-05** Mağara kapanması ve maden arabası sıfırlanması hatası
+- [ ] **F4-05** Mağara kapanması ve maden arabası sıfırlanması hatası — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp:176,197-199`, `Cave/CaveMinecart.cpp:62`
   - **Sorun:**
