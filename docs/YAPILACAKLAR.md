@@ -1108,7 +1108,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [ ] İstemci vurdukça cevher küçülüyor.
     - [ ] Madende hücre başına ışık oluşturulmuyor.
 
-- [ ] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider
+- [ ] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `T_Grass_Stylized`, `T_Foliage_Detail`, tarla dokuları, `T_Wood_Planks`
   - **Sorun:**
