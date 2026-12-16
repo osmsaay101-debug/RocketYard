@@ -712,7 +712,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     - [ ] Gece ekran görüntülerinde iskele, gemiler ve roket alanı seçilebiliyor (PR'da önce/sonra).
     - [ ] Hareketli ışık sayısı artmadı.
 
-- [ ] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir
+- [ ] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `Map_Island_Main.umap`
   - **Sorun:** Haritada 16 TextRender (düz yazı) aktörü var; prototip gibi duruyor.
