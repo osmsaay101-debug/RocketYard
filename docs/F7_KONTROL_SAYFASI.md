@@ -48,9 +48,11 @@ Her kişi "uyuyor" ya da "uymuyor" kutusunu işaretler. "Uymuyor" denirse, sebeb
 
 | Kişi | Uyuyor | Uymuyor | Not |
 | :--- | :---: | :---: | :--- |
-| Kişi 1 (Sistem/C++) | ☐ | ☐ | |
-| Kişi 2 (Gameplay/UI) | ☐ | ☐ | |
-| Kişi 3 (Dünya/Sanat) | ☐ | ☐ | |
+| Kişi 1 (Sistem/C++) | ☑ | ☐ | |
+| Kişi 2 (Gameplay/UI) | ☑ | ☐ | |
+| Kişi 3 (Dünya/Sanat) | ☑ | ☐ | |
+
+> **Karar (2026-12-17):** Üç kişi kontrol sayfasını onayladı ("tamam onayladık f7yi kapat"). F7-01 kısmi hâliyle ve F7-07 yorumu (`Map_Island_Main.umap` 19 ışık) kabul edildi.
 
 Aynı turda verilecek iki karar daha var (`YAPILACAKLAR.md` içinde):
 - F7-01'deki kısmi düzeltme kabul ediliyor mu?

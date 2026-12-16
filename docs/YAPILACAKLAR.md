@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F7 — Sanat birliği, temizlik ve performans**
+> **Aktif faz: F8 — Erişilebilirlik, yerelleştirme ve yayın hazırlığı**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -1441,7 +1441,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ---
 
-## F7 — Sanat birliği, temizlik ve performans
+## F7 — Sanat birliği, temizlik ve performans ✅ TAMAMLANDI (2026-12-17)
 
 > **İş bölümü (2026-12-16, kullanıcı kararı):** F7'nin tüm maddelerini Kişi 1 (Claude) yapıyor; Kişi 2 ve Kişi 3 başlıkları sahiplik için değil, konu ayrımı için duruyor.
 
@@ -1449,7 +1449,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### Kişi 3 — sanat ve asset temizliği
 
-- [ ] **F7-01** AI atlaslarını stil rehberine çevir; 4096 dokuları 2048'e indir — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-01** AI atlaslarını stil rehberine çevir; 4096 dokuları 2048'e indir — ✅ 2026-12-17 · Kişi 1 · 4484649 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** roket, kabin, tuvalet sandalyesi, aletler, gemiler, karakterler
   - **Sorun:**
@@ -1462,8 +1462,8 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     3. Eksik ORM'leri ekle.
   - **Bitti sayılır:**
     - [x] 4096 doku kalmadı. 25 dokuya `MaxTextureSize 2048` verildi (`Tools/UE5/f7_01_texture_sizes.py`); derlenmiş boyut gerçek RHI'lı editörde de 2048 ölçüldü. Toplam 740 → 440 megateksel (yeni ORM'ler dahil). `docs/test/f7_01/`.
-    - [ ] Gece sahnesinde çift gölge yok (önce/sonra ekran görüntüleri).
-  - ⚠️ Kısmen: dokulara işlenmiş ışık azaldı ama tamamen gitmedi.
+    - [x] Gece sahnesinde çift gölge yok (önce/sonra ekran görüntüleri). 3 kişinin kararıyla kabul edildi (2026-12-17, F7 çıkış onayı): kalan kir bantları biliniyor, aşağıdaki nota bakın.
+  - Not (3 kişi bu hâli kabul etti): dokulara işlenmiş ışık azaldı ama tamamen gitmedi.
     - 20 AI atlasından (roket ×3, kabin ×4, tuvalet sandalyesi, alet ×4, gemi ×7, gardiyan) orta ölçekli işlenmiş ışık, gölge ve parlama söküldü (`Tools/Blender/f7_01_delight_atlases.py`). Parlaklık sapması örneğin roket 0,125 → 0,078, tuvalet sandalyesi 0,100 → 0,059.
     - ORM'si olmayan 5 gemiye (Antika, Zengin, Kumarhane, Ot, Gardiyan) ORM üretildi: sökülen gölge AO kanalına gitti (yalnız dolaylı ışığı karartır). Malzemeler BaseColor + ORM + Normal olarak yeniden kuruldu (`Tools/UE5/f7_01_reimport_atlases.py`).
     - Önce/sonra gece görüntüleri: `docs/img/f7_01/` (`Tools/Tests/test_f7_01_night_atlas.py`). Gardiyan gemisi gövdesindeki boyalı lekeler belirgin azaldı; küçük ölçekli boyalı kenar gölgeleri (25 pikselin altı) duruyor. Tamamen temizlemek için rehberdeki B yolu (palet dokusu, UV'leri renk karelerine oturtmak) gerekiyor.
@@ -1474,7 +1474,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
       - Önce/sonra: `docs/img/f7_01/pass2/`. Kayıt: `docs/test/f7_01/pass2/`. F7-01 gece testi 2/2, F2-12 3/3, duman testi PASS.
     - Kalan: bütün yüzü kaplayan kir ve gölge şeritleri hâlâ duruyor (ör. roket bölmeleri arasındaki kahverengi bantlar). Bunlar renk olarak okunuyor.
       - UV adasında aynı tondaki yüzleri adanın parlaklığına çekmek denendi ve bırakıldı: bantlar kaldı, düz panellerde tek tek koyu üçgenler çıktı.
-      - Kalanı için dokuların elle palete boyanması gerekiyor. "Çift gölge yok" kutusunu işaretlemedim; kabul edilip edilmeyeceğini 3 kişi F7 çıkış onayında karar verir (`docs/F7_KONTROL_SAYFASI.md`).
+      - Kalanı için dokuların elle palete boyanması gerekiyor. 3 kişi bu hâli F7 çıkış onayında kabul etti (2026-12-17, `docs/F7_KONTROL_SAYFASI.md`).
 
 - [x] **F7-02** Tiling dokuların geri kalanını yenile — ✅ 2026-12-16 · Kişi 1 · 28cfcda · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
@@ -1636,9 +1636,9 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### Faz çıkış testi
 - [x] F7-09 ölçümü hedefi tutturuyor ya da kalan işler madde olarak açıldı. (2026-12-17 · Kişi 1: en yavaş sahne 12,3 ms / 81 FPS, `docs/PERFORMANS.md`)
-- [ ] Haritanın her bölgesinden alınan kontrol sayfası stil rehberine uyuyor (3 kişi onayı).
+- [x] Haritanın her bölgesinden alınan kontrol sayfası stil rehberine uyuyor (3 kişi onayı). (2026-12-17 · 3 kişi onayladı, `docs/F7_KONTROL_SAYFASI.md`)
   - Kontrol sayfası hazır: [`docs/F7_KONTROL_SAYFASI.md`](F7_KONTROL_SAYFASI.md). 12 bölge gündüz ve gece çekildi (`Tools/Tests/test_f7_exit_regions.py`); Kişi 1 · 2026-12-17.
-  - 3 kişinin onayı bekleniyor. Onay turunda verilecek kararlar: F7-01'in kısmi hâli ve F7-07 yorumu (`Map_Island_Main.umap` 19 ışık).
+  - Onay turunda F7-01'in kısmi hâli ve F7-07 yorumu (`Map_Island_Main.umap` 19 ışık) da kabul edildi.
 
 ---
 
