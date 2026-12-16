@@ -1,0 +1,17 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_234611_f7_09_eight_players
+starting 8 player PIE
+PIE ready: 8 worlds
+PASS  8 players  8 worlds, 8 prisoners
+server has 8 prisoners
+F7_09_Day: 629 frames, average 31.8 ms (31 FPS), 95th percentile 37.9 ms
+PASS  F7_09_Day measured  629 frames
+PASS  night  
+PASS  all 8 flashlights on  8
+server has 8 prisoners
+F7_09_Night: 623 frames, average 32.1 ms (31 FPS), 95th percentile 37.3 ms
+PASS  F7_09_Night measured  623 frames
+server has 8 prisoners
+F7_09_NightPier: 618 frames, average 32.4 ms (31 FPS), 95th percentile 38.4 ms
+PASS  F7_09_NightPier measured  618 frames
+screenshots saved: 0 (requested 0)
+RESULT PASS  (6/6 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_234611_f7_09_eight_players

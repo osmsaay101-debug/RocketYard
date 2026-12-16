@@ -75,6 +75,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void TraceRegion(const FString& Name, bool bBegin);
 
+	/**
+	 * F7-09: the last frame's "stat unit" times in milliseconds: X game thread, Y draw (render) thread, Z RHI thread,
+	 * W GPU. In a PIE session with several players these are the whole editor process (every world and window).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FVector4 GetUnitTimesMs();
+
 	/** F7-08 (server): drops Item at Location the way a prisoner's drop does (replicated pickup) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* DropItemForTest(UObject* WorldContext, const FInventoryItemData& Item, FVector Location);

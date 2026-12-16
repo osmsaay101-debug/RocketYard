@@ -1,6 +1,8 @@
 #include "Core/RYTestLibrary.h"
 #include "Player/ItemPickupActor.h"
 #include "ProfilingDebugging/MiscTrace.h"
+#include "RenderTimer.h"
+#include "DynamicRHI.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
@@ -267,6 +269,12 @@ AActor* URYTestLibrary::SpawnLiveFishForTest(ACH_Prisoner* Caster, FVector Locat
 #else
 	return nullptr;
 #endif
+}
+
+FVector4 URYTestLibrary::GetUnitTimesMs()
+{
+	const auto Ms = [](uint32 Cycles) { return static_cast<double>(FPlatformTime::ToMilliseconds(Cycles)); };
+	return FVector4(Ms(GGameThreadTime), Ms(GRenderThreadTime), Ms(GRHIThreadTime), Ms(RHIGetGPUFrameCycles(0)));
 }
 
 void URYTestLibrary::TraceRegion(const FString& Name, bool bBegin)

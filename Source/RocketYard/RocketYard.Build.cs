@@ -30,7 +30,9 @@ public class RocketYard : ModuleRules
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
 			"Slate",
-			"SlateCore"
+			"SlateCore",
+			"RenderCore",
+			"RHI"
 		});
 	}
 }

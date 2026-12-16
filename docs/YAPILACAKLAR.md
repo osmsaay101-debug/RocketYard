@@ -1568,8 +1568,13 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. 10 istemcili (ya da bot) bir test oturumunda Unreal Insights ile ölç.
     2. Hedef: orta sınıf PC'de 60 FPS. Sonuçları `docs/PERFORMANS.md`'ye yaz.
   - **Bitti sayılır:**
-    - [ ] Ölçüm belgesi main'de.
-    - [ ] Hedefin altında kalan sistemler için yeni maddeler açıldı.
+    - [x] Ölçüm belgesi main'de.
+      - `docs/PERFORMANS.md`. Ölçüm 8 oyuncuyla yapıldı (oyuncu sınırı 2026-12-15'te 10'dan 8'e indi).
+      - Bir oyuncunun ekranı: i5-12500H + RTX 4050 Laptop, 1920×1080, Epic ayarlar. En kötü sahne gece iskelede 8 kişi ve 8 fener: 13,2 ms (76 FPS), p95 13,8 ms.
+      - 8 oyunculu oturum (Insights): host'un replikasyonu 3,1 ms; host tahmini yaklaşık 7,5 ms.
+    - [x] Hedefin altında kalan sistemler için yeni maddeler açıldı.
+      - Hedefin altında kalan sistem çıkmadı.
+      - Ölçümde bulunan görsel sorun (8 fener iskeleyi beyaza boğuyor) **F7-11** olarak açıldı.
 
 ### Kişi 2 — arayüz performansı
 
@@ -1583,6 +1588,19 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [x] HUD Tick'i Insights'ta 0,2 ms altında.
       - Ölçüm (`docs/test/f7_10/report.txt`): HUD Tick'i ortalama 0,06 ms; ticaret penceresi açıkken pencerenin Tick'i 0,014 ms; fiyat tablosu pencere açılırken bir kez kuruluyor.
+
+### F7-09 ölçümünde bulunanlar
+
+- [ ] **F7-11** Gece birçok fener aynı yere düşünce zemin ve karakterler beyaza dönmesin
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `CH_Prisoner.cpp` / `COMP_PrisonerTools.cpp` (fener ışığı), gerekirse iskele zemini malzemesi ya da gece pozlama ayarı
+  - **Sorun:** F7-09 ölçümü sırasında görüldü: gece iskelede 8 oyuncunun feneri açıkken iskele zemini ve karakterler bembeyaz görünüyor (`docs/img/f7_09/single_view_night_pier_8.png`). Tek fenerde bile yakın zemin parlıyor.
+  - **Yapılacak:**
+    1. Fenerlerin birbirinin üstüne binince patlamasını önle. Örnek: başka oyuncuların fenerini daha sönük çiz ya da fener gücünü ve yarıçapını düşür.
+    2. Gece pozlamasını ve iskele zemininin parlaklığını kontrol et.
+  - **Bitti sayılır:**
+    - [ ] Gece iskelede 8 fener açıkken zemin dokusu ve karakterlerin renkleri okunuyor (önce/sonra görüntüsü).
+    - [ ] Tek fenerle gece görüntüsü hâlâ okunur: F2-12 ve F7-07 gece testleri geçiyor.
 
 ### Acil düzeltmeler
 
