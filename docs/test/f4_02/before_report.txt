@@ -1,0 +1,13 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_110603_f4_02_mine_perf
+starting 2 player PIE
+PIE ready: 2 worlds
+[before] ore-free cells next to the shaft: [(-1, 0), (0, -1)]
+screenshot requested: stat_unit_before
+[before] quiet stretch: 122 frames, median 16.65 ms, p95 17.38 ms
+[before] pickaxe hit: 10 events, spikes over the median (ms): [4.94, 5.07, 5.2, 5.99, 6.02, 6.66, 4.96, 1.74, 1.81, 5.67]
+FAIL  [before] pickaxe hit: worst frame spike under 5 ms  max 6.66 ms
+[before] shoring piece: 13 events, spikes over the median (ms): [11.58, 14.03, 14.11, 13.73, 13.62, 12.01, 108.35, 13.4, 11.99, 14.44, 14.5, 14.11, 25.44]
+FAIL  [before] shoring piece: worst frame spike under 5 ms  max 108.35 ms
+PASS  client mine identical to the server after all of it (CRC)  
+screenshots saved: 1 (requested 1)
+RESULT FAIL  (1/3 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_110603_f4_02_mine_perf

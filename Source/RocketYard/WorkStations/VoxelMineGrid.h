@@ -343,6 +343,12 @@ private:
 	TArray<int32> OreInstanceToCell;
 	TArray<int32> GhostInstanceToCell;
 
+	/** F4-02: chunks touched by this frame's carves are rebuilt once, at the start of the next frame */
+	void MarkChunksDirty(const FBox& LocalBounds);
+	void FlushDirtyChunks();
+	FBox PendingChunkBounds = FBox(ForceInit);
+	bool bChunkFlushScheduled = false;
+
 	int32 ServerCarveOpCount = 0;
 	int32 AppliedCarveOpCount = 0;
 	bool bDensityReady = false;

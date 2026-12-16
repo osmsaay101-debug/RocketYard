@@ -287,7 +287,7 @@ void AVoxelMineGrid::ApplyReplicatedCarveHistory(bool bRebuildChunks)
 
 	if (Applied > 0 && bRebuildChunks && Bounds.IsValid)
 	{
-		RebuildChunksOverlappingLocalBounds(Bounds.Min, Bounds.Max);
+		MarkChunksDirty(Bounds);
 	}
 }
 
@@ -524,6 +524,8 @@ void AVoxelMineGrid::CreateSoilChunkComponents()
 		UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(this, CompName);
 		PMC->SetupAttachment(RootScene);
 		PMC->bUseComplexAsSimpleCollision = true;
+		// F4-02: cook the collision off the game thread; the old collision stays until the new one is ready
+		PMC->bUseAsyncCooking = true;
 		PMC->SetCollisionProfileName(TEXT("BlockAll"));
 		if (SoilMaterial)
 		{
@@ -890,8 +892,11 @@ void AVoxelMineGrid::QueueCarveSphere(const FVector& LocalCenter, float RadiusCm
 	Op.bRefill = bRefill;
 	Op.LockFromSlice = bRefill ? 0 : (!IsLayerCompleted(1) ? 2 : (!IsLayerCompleted(2) ? 4 : 0));
 
-	// Apply immediately on the server so cell-breach evaluation in the same frame reads updated density.
-	ApplyCarveSphereLocal(Op, true);
+	// Apply the density immediately on the server so cell-breach evaluation in the same frame reads it;
+	// the mesh of all of this frame's carves is rebuilt once, next frame (F4-02).
+	ApplyCarveSphereLocal(Op, false);
+	const FVector Pad(Op.RadiusCm + VoxelStepCm() * 1.5f);
+	MarkChunksDirty(FBox(FVector(Op.LocalCenter) - Pad, FVector(Op.LocalCenter) + Pad));
 	AppendCarveOp(Op);
 }
 
@@ -1015,9 +1020,43 @@ void AVoxelMineGrid::BuildBedrockShell()
 
 void AVoxelMineGrid::OnRep_CellStates()
 {
+	// F4-02: cell states only drive the shoring frames and barriers. The soil mesh comes from the carve history
+	// (each replayed carve rebuilds just the chunks it touches), so nothing here rebuilds soil.
 	RebuildVisualInstances();
 	RefreshShaftBarriers();
-	RebuildAllSoilChunks();
+}
+
+void AVoxelMineGrid::MarkChunksDirty(const FBox& LocalBounds)
+{
+	if (!LocalBounds.IsValid)
+	{
+		return;
+	}
+	PendingChunkBounds += LocalBounds;
+	if (bChunkFlushScheduled)
+	{
+		return;
+	}
+	if (UWorld* World = GetWorld())
+	{
+		bChunkFlushScheduled = true;
+		World->GetTimerManager().SetTimerForNextTick(this, &AVoxelMineGrid::FlushDirtyChunks);
+	}
+	else
+	{
+		FlushDirtyChunks();
+	}
+}
+
+void AVoxelMineGrid::FlushDirtyChunks()
+{
+	bChunkFlushScheduled = false;
+	if (PendingChunkBounds.IsValid)
+	{
+		const FBox Bounds = PendingChunkBounds;
+		PendingChunkBounds = FBox(ForceInit);
+		RebuildChunksOverlappingLocalBounds(Bounds.Min, Bounds.Max);
+	}
 }
 
 int32 AVoxelMineGrid::CountCompletedCellsInLayer(int32 LayerNum) const
@@ -1096,6 +1135,9 @@ void AVoxelMineGrid::RebuildVisualInstances()
 	OreInstanceToCell.Reset();
 	GhostInstanceToCell.Reset();
 
+	// F4-02: transforms are gathered first and added with one call per component (one render/physics update each)
+	TArray<FTransform> OreX, PostX, BeamX, MetalX, LampX, GPostX, GBeamX, GMetalX, GLampX;
+
 	if (CellStates.Num() != TotalCells || CellIsOre.Num() != TotalCells)
 	{
 		return;
@@ -1137,7 +1179,7 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				const float Yaw = static_cast<float>(Hash % 360u);
 				const float HpRatio = CellHealth.IsValidIndex(Idx) ? FMath::Clamp(static_cast<float>(CellHealth[Idx]) / 5.f, 0.f, 1.0f) : 1.0f;
 				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 118.f), FVector(FMath::Lerp(0.75f, 1.15f, HpRatio)));
-				OreBlockISM->AddInstance(RockXform);
+				OreX.Add(RockXform);
 				OreInstanceToCell.Add(Idx);
 			}
 		}
@@ -1147,21 +1189,21 @@ void AVoxelMineGrid::RebuildVisualInstances()
 			{
 				for (int32 p = 0; p < 4; ++p)
 				{
-					TimberSupportISM->AddInstance(FTransform(FRotator::ZeroRotator, Center + PostOffsets[p], FVector::OneVector));
+					PostX.Add(FTransform(FRotator::ZeroRotator, Center + PostOffsets[p], FVector::OneVector));
 				}
 				for (int32 b = 0; b < 4; ++b)
 				{
-					TimberBeamISM->AddInstance(FTransform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector));
+					BeamX.Add(FTransform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector));
 				}
 				for (int32 m = 0; m < 4; ++m)
 				{
-					TimberMetalISM->AddInstance(FTransform(FRotator(0.f, MetalYaws[m], 0.f), Center + MetalOffsets[m], FVector::OneVector));
+					MetalX.Add(FTransform(FRotator(0.f, MetalYaws[m], 0.f), Center + MetalOffsets[m], FVector::OneVector));
 				}
 
 				const FVector LampOffset(0.f, -86.f, 88.f);
 				if (TimberLampISM)
 				{
-					TimberLampISM->AddInstance(FTransform(FRotator::ZeroRotator, Center + LampOffset, FVector::OneVector));
+					LampX.Add(FTransform(FRotator::ZeroRotator, Center + LampOffset, FVector::OneVector));
 				}
 				if (!CompletedCellLights.Contains(Idx))
 				{
@@ -1187,26 +1229,43 @@ void AVoxelMineGrid::RebuildVisualInstances()
 			for (int32 p = 0; p < 4; ++p)
 			{
 				const FTransform PXform(FRotator::ZeroRotator, Center + PostOffsets[p], FVector::OneVector);
-				if (p < BuiltCount) TimberSupportISM->AddInstance(PXform);
-				else                GhostSupportISM->AddInstance(PXform);
+				if (p < BuiltCount) PostX.Add(PXform);
+				else                GPostX.Add(PXform);
 			}
 			for (int32 b = 0; b < 4; ++b)
 			{
 				const FTransform BXform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b], FVector::OneVector);
-				if ((4 + b) < BuiltCount) TimberBeamISM->AddInstance(BXform);
-				else                      GhostBeamISM->AddInstance(BXform);
+				if ((4 + b) < BuiltCount) BeamX.Add(BXform);
+				else                      GBeamX.Add(BXform);
 			}
 			for (int32 m = 0; m < 4; ++m)
 			{
 				const FTransform MXform(FRotator(0.f, MetalYaws[m], 0.f), Center + MetalOffsets[m], FVector::OneVector);
-				if ((8 + m) < BuiltCount) TimberMetalISM->AddInstance(MXform);
-				else                      GhostMetalISM->AddInstance(MXform);
+				if ((8 + m) < BuiltCount) MetalX.Add(MXform);
+				else                      GMetalX.Add(MXform);
 			}
 			const FTransform LXform(FRotator::ZeroRotator, Center + FVector(0.f, -86.f, 88.f), FVector::OneVector);
-			if (12 < BuiltCount) { if (TimberLampISM) TimberLampISM->AddInstance(LXform); }
-			else                 { if (GhostLampISM)  GhostLampISM->AddInstance(LXform); }
+			if (12 < BuiltCount) { LampX.Add(LXform); }
+			else                 { GLampX.Add(LXform); }
 		}
 	}
+
+	auto AddAll = [](UInstancedStaticMeshComponent* Comp, const TArray<FTransform>& Xforms)
+	{
+		if (Comp && Xforms.Num() > 0)
+		{
+			Comp->AddInstances(Xforms, false, false, false);
+		}
+	};
+	AddAll(OreBlockISM, OreX);
+	AddAll(TimberSupportISM, PostX);
+	AddAll(TimberBeamISM, BeamX);
+	AddAll(TimberMetalISM, MetalX);
+	AddAll(TimberLampISM, LampX);
+	AddAll(GhostSupportISM, GPostX);
+	AddAll(GhostBeamISM, GBeamX);
+	AddAll(GhostMetalISM, GMetalX);
+	AddAll(GhostLampISM, GLampX);
 
 	RefreshShaftBarriers();
 }
