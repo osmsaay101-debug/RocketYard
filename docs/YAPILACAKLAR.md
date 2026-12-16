@@ -1356,7 +1356,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ### Kişi 1
 
-- [ ] **F6-01** `APlayerState`'e geç: para, zula, şüphe ve numara oyuncuda kalsın — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f6-01-playerstate
+- [x] **F6-01** `APlayerState`'e geç: para, zula, şüphe ve numara oyuncuda kalsın — ✅ 2026-12-16 · Kişi 1 · d31d6d3 · PR'sız (main)
   - **Sahip:** Kişi 1 · **Boyut:** L
   - **Dosyalar:** yeni `Source/RocketYard/Core/PS_Prisoner.*`, `COMP_PrisonerStash`, `CH_Prisoner`, `GM_PrisonIsland` (`GetPrisonerNumber`)
   - **Sorun:** PlayerState yok; para, zula ve şüphe piyonun üzerinde duruyor. Oyundan düşüp geri gelen oyuncu her şeyini kaybediyor.
@@ -1365,7 +1365,8 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     2. Yeniden bağlanan oyuncuyu Steam kimliğiyle eşleştir; `InactivePlayerState`'ten verisini geri yükle.
     3. Göğüs kartı numarasını da buraya taşı. Şu an GameMode'da `PlayerId` ile tutuluyor ve yeniden bağlanınca değişiyor.
   - **Bitti sayılır:**
-    - [ ] İstemci oyundan çıkıp 2 dk içinde geri girince parası, zulası, şüphesi ve numarası aynı.
+    - [x] İstemci oyundan çıkıp 2 dk içinde geri girince parası, zulası, şüphesi ve numarası aynı.
+      - Not: `Tools/Tests/test_f6_01_rejoin.py` 23/23, gecikmesiz ve PktLag 150 (`docs/test/f6_01/`). İstemcide $345, 37 şüphe, 5 Odun, 2 Elmas ve X-ray çantası varken çıktı, 100 sn sonra geri girdi: sunucuda ve kendi ekranında para, iki çanta, şüphe, çanta ve göğüs numarası aynı; "Tekrar hoş geldin" bildirimi geldi; host etkilenmedi. Kalıcı veri `APS_Prisoner`'da (numara replike, kayıt sunucuda); oyun kodunun kullandığı canlı kopya piyonun stash bileşeninde kalıyor, piyon bırakılınca PlayerState'e yazılıyor, yeni piyona geri konuyor. Oyuncu anahtarı Steam id (tür + id); PIE'de NULL id ile denendi, gerçek Steam'de denenmedi (F6 çıkış testi).
 
 - [ ] **F6-02** Kayıt sistemi (SaveGame) ve kaybetme durumu — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f6-02-kayit
   - **Sahip:** Kişi 1 (+ Kişi 2 menü) · **Boyut:** M
