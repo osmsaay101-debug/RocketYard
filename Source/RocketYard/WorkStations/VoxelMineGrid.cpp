@@ -5,7 +5,6 @@
 #include "Player/ItemPickupActor.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/InstancedStaticMeshComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
 #include "ProceduralMeshComponent.h"
@@ -216,6 +215,7 @@ void AVoxelMineGrid::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AVoxelMineGrid, CellStates);
 	DOREPLIFETIME(AVoxelMineGrid, CellTimberCount);
 	DOREPLIFETIME(AVoxelMineGrid, CellIsOre);
+	DOREPLIFETIME(AVoxelMineGrid, CellHealth);
 	DOREPLIFETIME(AVoxelMineGrid, CarveHistory);
 }
 
@@ -348,6 +348,27 @@ bool AVoxelMineGrid::IsCellOreAt(int32 Slice, int32 X, int32 Y) const
 {
 	const int32 Idx = CellIdx(Slice, X, Y);
 	return CellIsOre.IsValidIndex(Idx) && CellIsOre[Idx] != 0;
+}
+
+float AVoxelMineGrid::GetOreInstanceScaleAt(int32 Slice, int32 X, int32 Y) const
+{
+	if (!OreBlockISM)
+	{
+		return 0.f;
+	}
+	const int32 TargetIdx = CellIdx(Slice, X, Y);
+	for (int32 i = 0; i < OreInstanceToCell.Num(); ++i)
+	{
+		if (OreInstanceToCell[i] == TargetIdx)
+		{
+			FTransform Xf;
+			if (OreBlockISM->GetInstanceTransform(i, Xf, false))
+			{
+				return Xf.GetScale3D().X;
+			}
+		}
+	}
+	return 0.f;
 }
 
 int32 AVoxelMineGrid::GetCellStateAt(int32 Slice, int32 X, int32 Y) const
@@ -1026,6 +1047,44 @@ void AVoxelMineGrid::OnRep_CellStates()
 	RefreshShaftBarriers();
 }
 
+void AVoxelMineGrid::OnRep_CellHealth()
+{
+	RebuildOreInstances();
+}
+
+void AVoxelMineGrid::RebuildOreInstances()
+{
+	if (!OreBlockISM || CellStates.Num() != TotalCells || CellIsOre.Num() != TotalCells)
+	{
+		return;
+	}
+
+	OreBlockISM->ClearInstances();
+	OreInstanceToCell.Reset();
+
+	TArray<FTransform> OreX;
+	for (int32 Idx = 0; Idx < TotalCells; ++Idx)
+	{
+		int32 s, x, y;
+		IndexToCoords(Idx, s, x, y);
+		if (static_cast<EVoxelCellState>(CellStates[Idx]) == EVoxelCellState::Solid &&
+			CellIsOre[Idx] != 0 && IsCellDiggable(s, x, y))
+		{
+			const FVector Center = CellLocalCenter(s, x, y);
+			const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
+			const float Yaw = static_cast<float>(Hash % 360u);
+			const float HpRatio = CellHealth.IsValidIndex(Idx) ? FMath::Clamp(static_cast<float>(CellHealth[Idx]) / 5.f, 0.f, 1.0f) : 1.0f;
+			const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 118.f), FVector(FMath::Lerp(0.55f, 1.15f, HpRatio)));
+			OreX.Add(RockXform);
+			OreInstanceToCell.Add(Idx);
+		}
+	}
+	if (OreX.Num() > 0)
+	{
+		OreBlockISM->AddInstances(OreX, false, false, false);
+	}
+}
+
 void AVoxelMineGrid::MarkChunksDirty(const FBox& LocalBounds)
 {
 	if (!LocalBounds.IsValid)
@@ -1178,7 +1237,7 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				const uint32 Hash = static_cast<uint32>((s + 7) * 73856093u ^ (x + 19) * 19349663u ^ (y + 31) * 83492791u);
 				const float Yaw = static_cast<float>(Hash % 360u);
 				const float HpRatio = CellHealth.IsValidIndex(Idx) ? FMath::Clamp(static_cast<float>(CellHealth[Idx]) / 5.f, 0.f, 1.0f) : 1.0f;
-				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 118.f), FVector(FMath::Lerp(0.75f, 1.15f, HpRatio)));
+				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 118.f), FVector(FMath::Lerp(0.55f, 1.15f, HpRatio)));
 				OreX.Add(RockXform);
 				OreInstanceToCell.Add(Idx);
 			}
@@ -1204,20 +1263,6 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				if (TimberLampISM)
 				{
 					LampX.Add(FTransform(FRotator::ZeroRotator, Center + LampOffset, FVector::OneVector));
-				}
-				if (!CompletedCellLights.Contains(Idx))
-				{
-					const FName LightName(*FString::Printf(TEXT("ShoringLampLight_%d"), Idx));
-					UPointLightComponent* LampLight = NewObject<UPointLightComponent>(this, LightName);
-					LampLight->SetupAttachment(RootScene);
-					LampLight->SetRelativeLocation(Center + LampOffset + FVector(0.f, 0.f, -20.f));
-					LampLight->SetIntensityUnits(ELightUnits::Lumens);
-					LampLight->SetIntensity(420.f);
-					LampLight->SetAttenuationRadius(620.f);
-					LampLight->SetLightColor(FLinearColor(1.0f, 0.70f, 0.28f));
-					LampLight->SetCastShadows(false);
-					LampLight->RegisterComponent();
-					CompletedCellLights.Add(Idx, LampLight);
 				}
 			}
 		}
@@ -1414,7 +1459,8 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 	if (CellHealth[Idx] > 1)
 	{
 		CellHealth[Idx] -= 1;
-		RebuildVisualInstances();
+		RebuildOreInstances();
+		ForceNetUpdate();
 		Multicast_PlayMineFX(HitWorldLoc, 0);
 		if (PC)
 		{

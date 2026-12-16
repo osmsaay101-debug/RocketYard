@@ -10,7 +10,6 @@ class UInstancedStaticMeshComponent;
 class UProceduralMeshComponent;
 class UStaticMeshComponent;
 class UTextRenderComponent;
-class UPointLightComponent;
 class USoundBase;
 class UMaterialInterface;
 class AMineElevator;
@@ -138,6 +137,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	bool IsCellOreAt(int32 Slice, int32 X, int32 Y) const;
 
+	/** F4-14: current visual scale of an ore instance at (Slice,X,Y), or 0 if not present */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	float GetOreInstanceScaleAt(int32 Slice, int32 X, int32 Y) const;
+
 	/** Test: a logical cell's state (0 solid, 1 dug unsupported, 2 dug supported) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	int32 GetCellStateAt(int32 Slice, int32 X, int32 Y) const;
@@ -243,10 +246,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> GhostLampISM;
 
-	/** Warm point lights attached inside every completed shoring frame with a lit oil lantern. */
-	UPROPERTY(Transient)
-	TMap<int32, TObjectPtr<UPointLightComponent>> CompletedCellLights;
-
 	/** Solid outer bedrock enclosure around the 9x9 mine + layer separators + bottom floor. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> BedrockWallISM;
@@ -299,6 +298,8 @@ protected:
 	UPROPERTY(Replicated)
 	FVoxelCarveHistory CarveHistory;
 
+	/** F4-14: replicated ore cell health (1..5) so clients see ore shrink on every hit */
+	UPROPERTY(ReplicatedUsing = OnRep_CellHealth)
 	TArray<uint8> CellHealth;
 
 	/** 3D smooth scalar density field: > 0 = solid soil, < 0 = excavated air! */
@@ -306,6 +307,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_CellStates();
+
+	UFUNCTION()
+	void OnRep_CellHealth();
 
 private:
 	FORCEINLINE int32 CellIdx(int32 Slice, int32 X, int32 Y) const { return (Slice * GridXY * GridXY) + (Y * GridXY) + X; }
@@ -335,6 +339,7 @@ private:
 	void HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVector& HitWorldLoc);
 
 	void RebuildVisualInstances();
+	void RebuildOreInstances();
 	void RefreshShaftBarriers();
 	void BuildBedrockShell();
 	void SyncElevatorDepthFromShaft();

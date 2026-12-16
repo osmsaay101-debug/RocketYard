@@ -14,6 +14,7 @@
 AMineOreNode::AMineOreNode()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true;
 	PrimaryActorTick.bCanEverTick = false;
 
 	OreMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OreMesh"));
@@ -99,7 +100,7 @@ void AMineOreNode::RefreshVisuals()
 		OreMesh->SetVisibility(true, true);
 		OreMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		const float Ratio = (MaxHits > 0) ? (static_cast<float>(CurrentHits) / static_cast<float>(MaxHits)) : 1.f;
-		const float VisualScale = FMath::Lerp(0.58f, 1.0f, FMath::Clamp(Ratio, 0.f, 1.f));
+		const float VisualScale = FMath::Lerp(0.48f, 1.0f, FMath::Clamp(Ratio, 0.f, 1.f));
 		OreMesh->SetRelativeScale3D(FVector(VisualScale));
 	}
 }
@@ -117,6 +118,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	if (CurrentHits > 0)
 	{
 		RefreshVisuals();
+		ForceNetUpdate();
 		Multicast_PlayHitFX(HitLocation, false);
 		if (PC)
 		{
