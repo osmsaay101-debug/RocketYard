@@ -19,6 +19,10 @@ class ROCKETYARD_API URY_SaveSubsystem : public UGameInstanceSubsystem
 public:
 	static const FString SlotName;
 
+	/** The save subsystem of the game instance that owns WorldContextObject (Blueprint, Python) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Save", meta = (WorldContext = "WorldContextObject"))
+	static URY_SaveSubsystem* GetSaveSubsystem(const UObject* WorldContextObject);
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Save")
 	bool HasSave() const;
 

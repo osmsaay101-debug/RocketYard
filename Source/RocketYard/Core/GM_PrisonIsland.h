@@ -151,6 +151,7 @@ private:
 	TObjectPtr<URY_SaveGame> PendingLoad;
 
 	bool bLoadedFromSave = false;
+	int32 LoadedDay = 0;
 	int32 NextJoinSlot = 0;
 	float SolitaryCheckTimer = 0.f;
 

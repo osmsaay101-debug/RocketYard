@@ -311,6 +311,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->OnRocketProgressUpdated.Broadcast(GS->RocketStage, GS->RocketProgressPercent);
 	ApplyEnergyCut();
 	bLoadedFromSave = true;
+	LoadedDay = GS->CurrentDay;
 	PendingLoad = nullptr;
 }
 
@@ -623,7 +624,8 @@ void AGM_PrisonIsland::ApplyPlayerCountScaling()
 
 	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
 	{
-		if (IslandState->CurrentDay == 1 && IslandState->DailyQuotaCurrent == 0)
+		// the targets follow the player count until the first delivery of day 1, or of the day a save opened on (F6-02)
+		if ((IslandState->CurrentDay == 1 || IslandState->CurrentDay == LoadedDay) && IslandState->DailyQuotaCurrent == 0)
 		{
 			InitializeDailyQuotas();
 		}

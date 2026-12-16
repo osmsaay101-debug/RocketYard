@@ -32,9 +32,21 @@ Sabah gardiyanların belirlediği günlük teslimat hedefleri **çoklu kaynak ba
 ### Kota tutmazsa (Karar 2026-12-15, K3)
 - Kota tutmayan her gün herkese **+%15 şüphe** (şu anki davranış).
 - **1 gün tutmazsa:** eksik kalan miktar (açık) ertesi günün kotasına eklenir.
-- **2 gün üst üste tutmazsa:** ödül kesilir: o gece gece gemisi daha az öder ya da Kara Borsa fiyatları artar. Hangisi olacağı ve oranı F6-02 yapılırken netleşir.
-- **3 gün üst üste tutmazsa:** ertesi gün herkesin maksimum enerjisi düşer.
-- Varsayım (onay bekliyor): kota bir kez tutunca seri sıfırlanır.
+- **2 gün üst üste tutmazsa:** ödül kesilir: o gece gece tekneleri **%25 daha az öder** (Kara Borsa fiyatları değişmez). Kesinti sabah biter.
+- **3 gün üst üste tutmazsa:** ertesi gün herkesin maksimum enerjisi **%20 düşer** (100 → 80). Kota tutunca bir sonraki gün normale döner.
+- **Seri:** kota bir kez tutunca sıfırlanır. Açık, eksik kalan miktarın tamamıdır; ertesi günün kendi hedefinden fazla olamaz.
+- Değerler `DT_QuotaPenalty` tablosunun `Default` satırında (F6-02). Kodda sabit yok.
+- *Karar notu (2026-12-16, F6-02, Kişi 1):* "Ödül mü, Kara Borsa mı" seçimi ve oranlar ekipçe değiştirilebilir; tabloyu değiştirmek yeterli.
+
+### Kaybetme (Karar 2026-12-16, F6-02)
+Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gelir, saat durur ve kayıt silinir; kaybedilen ada yüklenemez.
+1. **Kota 5 gün üst üste tutmazsa:** müdür adayı kapatır. 4. günün gecesi herkese "SON UYARI" gelir.
+2. **Herkes aynı anda hücredeyse:** en az 2 oyunculu oyunda bütün mahkumlar aynı anda tecrit hücresindeyse kaçış planı çöker. Tek kişilik oyunda bu kural çalışmaz.
+- Değerler `DT_QuotaPenalty` (`LoseStreak`, `AllInSolitaryLoseMinPlayers`); 0 yapılırsa o kural kapanır.
+
+### Kayıt (F6-02)
+- Host her sabah (yeni gün başlarken) adayı otomatik kaydeder: gün, ortak kasa, roket aşaması, koltuklar ve parçalar, kota serisi ve açık, her mahkumun parası, iki çantası, şüphesi ve göğüs numarası. Oyundan çıkmış oyuncular da kayda girer.
+- Ana menüden "Kaydı yükle" ile host aynı günün sabahından devam eder. Oyuncular Steam kimliğiyle eşleşir.
 
 ---
 

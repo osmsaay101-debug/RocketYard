@@ -2,8 +2,18 @@
 #include "Core/RY_SaveGame.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/CommandLine.h"
+#include "Engine/Engine.h"
+#include "Engine/GameInstance.h"
+#include "Engine/World.h"
 
 const FString URY_SaveSubsystem::SlotName = TEXT("RocketYard_Island");
+
+URY_SaveSubsystem* URY_SaveSubsystem::GetSaveSubsystem(const UObject* WorldContextObject)
+{
+	const UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	const UGameInstance* GI = World ? World->GetGameInstance() : nullptr;
+	return GI ? GI->GetSubsystem<URY_SaveSubsystem>() : nullptr;
+}
 
 bool URY_SaveSubsystem::HasSave() const
 {
