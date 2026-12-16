@@ -14,6 +14,38 @@ class UPointLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
+/** F5-08: one prisoner's progress on fitting the next rocket part */
+USTRUCT(BlueprintType)
+struct FRocketAssemblyProgress
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
+	TObjectPtr<APlayerState> Player = nullptr;
+
+	/** The part this progress is for (stale once the part is fitted by anyone) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
+	FName PartId = NAME_None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
+	int32 StepIndex = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
+	int32 BoltsDone = 0;
+
+	/** 0..1 */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
+	float Fuel = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
+	bool bHolding = false;
+
+	// Server only
+	double PressStart = 0.0;
+	double LastBoltTime = -100.0;
+	double LastInputTime = -100.0;
+};
+
 UCLASS(Blueprintable)
 class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface
 {
@@ -56,6 +88,47 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	bool CompleteAssemblyStep(APC_PrisonerController* Player, FName PartId);
+
+	// ---- F5-08: fitting a part is a few real steps (bolts, welding, fuel), judged on the server ----
+	// The client only sends key presses and releases. The server times holds and gaps on its own clock and fits the
+	// part when the last step is done.
+
+	/** The steps that fit this part (DT_RocketParts AssemblySteps) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	static TArray<ERocketAssemblyStep> GetAssemblySteps(FName PartId);
+
+	/** Server: a press (true) or release (false) of the assembly key by this prisoner */
+	void HandleAssemblyInput(APC_PrisonerController* Player, bool bPressed);
+
+	/** This prisoner's progress on the current part; false when it has none */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool GetAssemblyProgressFor(const APlayerState* Player, FRocketAssemblyProgress& OutProgress) const;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	int32 BoltsPerStep = 4;
+
+	/** Bolts tightened faster than this apart strip and start over */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float BoltMinInterval = 0.35f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float WeldMinHold = 1.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float WeldMaxHold = 1.8f;
+
+	/** Share of the tank filled per second of holding */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float FuelPerSecond = 0.25f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float FuelMin = 0.8f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float FuelMax = 0.95f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Escape")
+	TArray<FRocketAssemblyProgress> AssemblyProgress;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	bool DeliverRocketPart(APC_PrisonerController* Player, FName PartId);

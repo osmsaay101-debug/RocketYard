@@ -7,6 +7,7 @@
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/PC_PrisonerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Escape/RocketSiteBase.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -42,7 +43,7 @@ void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 	Bar_AssemblyProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_AssemblyProgress"), FLinearColor(0.2f, 0.85f, 0.95f, 1.f), 0.f);
 	FRocketYardUIBuilder::AddToVBox(Box, Bar_AssemblyProgress, 8.f);
 
-	Btn_BoltStep = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_BoltStep"), TEXT("[SPACE / E] Parca Monte Et"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+	Btn_BoltStep = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_BoltStep"), TEXT("[SPACE / E] Bas / Basili Tut"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_BoltStep, 5.f);
 
 	Btn_InstallExtraSeat = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_InstallExtraSeat"), TEXT("Ekstra Koltuk Tak ($150)"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
@@ -60,7 +61,8 @@ void UWBP_RocketAssemblyBase::NativeConstruct()
 
 	if (Btn_BoltStep)
 	{
-		Btn_BoltStep->OnClicked.AddDynamic(this, &UWBP_RocketAssemblyBase::HandleBoltStepClicked);
+		Btn_BoltStep->OnPressed.AddDynamic(this, &UWBP_RocketAssemblyBase::HandleStepPressed);
+		Btn_BoltStep->OnReleased.AddDynamic(this, &UWBP_RocketAssemblyBase::HandleStepReleased);
 	}
 	if (Btn_InstallExtraSeat)
 	{
@@ -78,7 +80,8 @@ void UWBP_RocketAssemblyBase::NativeDestruct()
 {
 	if (Btn_BoltStep)
 	{
-		Btn_BoltStep->OnClicked.RemoveDynamic(this, &UWBP_RocketAssemblyBase::HandleBoltStepClicked);
+		Btn_BoltStep->OnPressed.RemoveDynamic(this, &UWBP_RocketAssemblyBase::HandleStepPressed);
+		Btn_BoltStep->OnReleased.RemoveDynamic(this, &UWBP_RocketAssemblyBase::HandleStepReleased);
 	}
 	if (Btn_InstallExtraSeat)
 	{
@@ -95,40 +98,49 @@ void UWBP_RocketAssemblyBase::NativeDestruct()
 void UWBP_RocketAssemblyBase::InitWithRocketSite(ARocketSiteBase* InRocketSite, int32 InTotalSteps)
 {
 	CachedRocketSite = InRocketSite;
-	TotalAssemblySteps = FMath::Max(1, InTotalSteps);
 	CompletedAssemblySteps = 0;
+	bKeyDown = false;
 
 	if (InRocketSite)
 	{
 		ActivePartId = InRocketSite->GetNextPartId();
 	}
+	// F5-08: the part's own steps (bolts, welding, fuel)
+	TotalAssemblySteps = ActivePartId.IsNone() ? FMath::Max(1, InTotalSteps) : ARocketSiteBase::GetAssemblySteps(ActivePartId).Num();
 
 	UpdateAssemblyWidgets();
 }
 
 void UWBP_RocketAssemblyBase::PerformAssemblyStep()
 {
-	if (CompletedAssemblySteps >= TotalAssemblySteps || !HasActivePart())
+	SetAssemblyKey(true);
+	SetAssemblyKey(false);
+}
+
+void UWBP_RocketAssemblyBase::SetAssemblyKey(bool bDown)
+{
+	if (bDown == bKeyDown || ActivePartId.IsNone())
 	{
 		return;
 	}
-
-	CompletedAssemblySteps++;
-	UpdateAssemblyWidgets();
-
-	if (CompletedAssemblySteps >= TotalAssemblySteps)
+	bKeyDown = bDown;
+	if (bDown)
 	{
-		if (CachedRocketSite.IsValid())
-		{
-			if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
-			{
-				PC->Server_CompleteRocketAssembly(CachedRocketSite.Get(), ActivePartId);
-			}
-		}
-
-		OnAssemblyComplete.Broadcast(true);
-		CloseAssemblyUI();
+		LocalPressStart = FPlatformTime::Seconds();
 	}
+	if (CachedRocketSite.IsValid())
+	{
+		if (APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>())
+		{
+			PC->Server_RocketAssemblyInput(CachedRocketSite.Get(), bDown);
+		}
+	}
+}
+
+ERocketAssemblyStep UWBP_RocketAssemblyBase::CurrentStepKind() const
+{
+	const TArray<ERocketAssemblyStep> Steps = ARocketSiteBase::GetAssemblySteps(ActivePartId);
+	return Steps[FMath::Clamp(CompletedAssemblySteps, 0, Steps.Num() - 1)];
 }
 
 bool UWBP_RocketAssemblyBase::HasActivePart() const
@@ -179,7 +191,41 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 
 	if (RocketSite->GetNextPartId() != ActivePartId)
 	{
-		InitWithRocketSite(RocketSite, TotalAssemblySteps); // A teammate just finished this step
+		const bool bWasMine = CompletedAssemblySteps > 0 || bKeyDown;
+		InitWithRocketSite(RocketSite, TotalAssemblySteps); // the part was fitted (by me or a teammate)
+		if (bWasMine)
+		{
+			OnAssemblyComplete.Broadcast(true);
+		}
+	}
+	FRocketAssemblyProgress Progress;
+	const bool bHasProgress = RocketSite->GetAssemblyProgressFor(GetOwningPlayerState(), Progress);
+	CompletedAssemblySteps = bHasProgress ? Progress.StepIndex : 0;
+	UpdateAssemblyWidgets();
+	if (Bar_AssemblyProgress && !ActivePartId.IsNone())
+	{
+		// The bar shows the step in hand: bolts tightened, the torch held, the tank filled
+		const float Held = bKeyDown ? static_cast<float>(FPlatformTime::Seconds() - LocalPressStart) : 0.f;
+		float Pct = 0.f;
+		FLinearColor Color(0.2f, 0.85f, 0.95f, 1.f);
+		switch (CurrentStepKind())
+		{
+		case ERocketAssemblyStep::Bolt:
+			Pct = (bHasProgress ? Progress.BoltsDone : 0) / static_cast<float>(FMath::Max(1, RocketSite->BoltsPerStep));
+			break;
+		case ERocketAssemblyStep::Weld:
+			Pct = Held / FMath::Max(0.1f, RocketSite->WeldMaxHold);
+			Color = Held < RocketSite->WeldMinHold ? FLinearColor(0.95f, 0.65f, 0.15f, 1.f)
+				: (Held <= RocketSite->WeldMaxHold ? FLinearColor(0.2f, 0.9f, 0.3f, 1.f) : FLinearColor(0.95f, 0.2f, 0.15f, 1.f));
+			break;
+		case ERocketAssemblyStep::Fuel:
+			Pct = (bHasProgress ? Progress.Fuel : 0.f) + Held * RocketSite->FuelPerSecond;
+			Color = Pct < RocketSite->FuelMin ? FLinearColor(0.95f, 0.65f, 0.15f, 1.f)
+				: (Pct <= RocketSite->FuelMax ? FLinearColor(0.2f, 0.9f, 0.3f, 1.f) : FLinearColor(0.95f, 0.2f, 0.15f, 1.f));
+			break;
+		}
+		Bar_AssemblyProgress->SetPercent(FMath::Clamp(Pct, 0.f, 1.f));
+		Bar_AssemblyProgress->SetFillColorAndOpacity(Color);
 	}
 
 	if (Txt_SeatStatus)
@@ -195,9 +241,24 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 		}
 		else
 		{
-			Txt_LaunchCountdown->SetText(FText::FromString(HasActivePart()
-				? TEXT("Parca hazir: civatalari sik!")
-				: TEXT("Bu parca sende yok. Iskeledeki Kara Borsa'dan al.")));
+			FString Hint = TEXT("Bu parca sende yok. Iskeledeki Kara Borsa'dan al.");
+			if (HasActivePart())
+			{
+				switch (CurrentStepKind())
+				{
+				case ERocketAssemblyStep::Bolt:
+					Hint = FString::Printf(TEXT("CIVATA: %d civatayi tek tek sik (cok hizli = yalama)"), RocketSite->BoltsPerStep);
+					break;
+				case ERocketAssemblyStep::Weld:
+					Hint = FString::Printf(TEXT("KAYNAK: tusu %.1f - %.1f sn basili tut, sonra birak"), RocketSite->WeldMinHold, RocketSite->WeldMaxHold);
+					break;
+				case ERocketAssemblyStep::Fuel:
+					Hint = FString::Printf(TEXT("YAKIT: basili tutup doldur, %%%d - %%%d arasinda birak (tasarsa dokulur)"),
+						FMath::RoundToInt(RocketSite->FuelMin * 100.f), FMath::RoundToInt(RocketSite->FuelMax * 100.f));
+					break;
+				}
+			}
+			Txt_LaunchCountdown->SetText(FText::FromString(Hint));
 		}
 	}
 }
@@ -210,13 +271,36 @@ FReply UWBP_RocketAssemblyBase::NativeOnKeyDown(const FGeometry& InGeometry, con
 		CloseAssemblyUI();
 		return FReply::Handled();
 	}
-	if ((PressedKey == EKeys::SpaceBar || PressedKey == EKeys::E) && !InKeyEvent.IsRepeat())
+	if (PressedKey == EKeys::SpaceBar || PressedKey == EKeys::E)
 	{
-		PerformAssemblyStep();
+		if (!InKeyEvent.IsRepeat())
+		{
+			SetAssemblyKey(true);
+		}
 		return FReply::Handled();
 	}
 
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
+}
+
+FReply UWBP_RocketAssemblyBase::NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
+{
+	if (InKeyEvent.GetKey() == EKeys::SpaceBar || InKeyEvent.GetKey() == EKeys::E)
+	{
+		SetAssemblyKey(false);
+		return FReply::Handled();
+	}
+	return Super::NativeOnKeyUp(InGeometry, InKeyEvent);
+}
+
+void UWBP_RocketAssemblyBase::HandleStepPressed()
+{
+	SetAssemblyKey(true);
+}
+
+void UWBP_RocketAssemblyBase::HandleStepReleased()
+{
+	SetAssemblyKey(false);
 }
 
 void UWBP_RocketAssemblyBase::HandleBoltStepClicked()
@@ -248,7 +332,10 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 	{
 		if (ARocketSiteBase* RocketSite = CachedRocketSite.Get())
 		{
-			Txt_StageTitle->SetText(FText::FromString(FString::Printf(TEXT("Asama %d/5: %s (%d/%d)"), FMath::Min(5, static_cast<int32>(RocketSite->CurrentStage) + 1), ActivePartId.IsNone() ? TEXT("Roket tamam") : *ARocketSiteBase::GetPartLabel(ActivePartId), CompletedAssemblySteps, TotalAssemblySteps)));
+			Txt_StageTitle->SetText(FText::FromString(ActivePartId.IsNone() ? FString(TEXT("Roket tamam"))
+				: FString::Printf(TEXT("Asama %d/5: %s - Adim %d/%d: %s"), FMath::Min(5, static_cast<int32>(RocketSite->CurrentStage) + 1),
+					*ARocketSiteBase::GetPartLabel(ActivePartId), FMath::Min(CompletedAssemblySteps + 1, TotalAssemblySteps), TotalAssemblySteps,
+					*UEnum::GetDisplayValueAsText(CurrentStepKind()).ToString().ToUpper())));
 		}
 		else
 		{

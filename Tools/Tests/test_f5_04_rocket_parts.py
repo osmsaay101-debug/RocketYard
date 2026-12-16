@@ -2,7 +2,7 @@
 # 1) The host buys the frame at the black market (shared vault): it goes to the team's rocket parts (GS), not to
 #    the stash; the client sees it. A guard search (ConfiscateContraband) takes nothing.
 # 2) Buying the frame again is refused and costs nothing.
-# 3) The client's prisoner installs it at the rocket site through Server_CompleteRocketAssembly (run on the server
+# 3) The client's prisoner installs it at the rocket site through the assembly steps (F5-08: Server_RocketAssemblyInput, run on the server
 #    copy of its controller); the stage goes
 #    up; buying the frame now (installed) is refused too.
 # 4) The next part id and every label come from DT_RocketParts, and each stage asks for the row whose UnlocksStage
@@ -89,7 +89,12 @@ def s_install_rpc():
     T.log("client copy is %.0f cm from the console" % S["copy"].get_actor_location().distance(site(0).get_actor_location()))
     # A Server RPC called from Python runs where it is called, so it is run on the server copy of the client's
     # controller: the same server code (distance check, team part, stage) the client's request reaches.
-    S["copy"].get_controller().server_complete_rocket_assembly(site(0), S["parts"][0])
+    # F5-08: the part goes in through its assembly steps (the first part: 4 bolts, then a weld)
+    S["copy"].get_controller().server_complete_rocket_assembly(site(0), S["parts"][0])  # the old shortcut: refused now
+
+
+def key(down):
+    return lambda: S["copy"].get_controller().server_rocket_assembly_input(site(0), down)
 
 
 def check_installed():
@@ -126,5 +131,10 @@ def check_all_stages():
     T.check("a finished rocket asks for no part", last == "None", last)
 
 
-steps = [(3.0, s_setup), (0.3, s_buy), (1.0, check_bought), (0.2, s_install), (1.0, s_install_rpc), (1.5, check_installed), (0.2, check_all_stages)]
+steps = [(3.0, s_setup), (0.3, s_buy), (1.0, check_bought), (0.2, s_install), (1.0, s_install_rpc),
+         (0.3, lambda: T.check("the old 'part done' shortcut is refused", int(site(0).get_editor_property("current_stage").value) == S["stage_before"]))]
+for i in range(4):
+    steps += [(0.5, key(True)), (0.08, key(False))]
+steps += [(0.5, key(True)), (1.4, key(False))]
+steps += [(1.5, check_installed), (0.2, check_all_stages)]
 T.run("f5_04_rocket_parts", steps)

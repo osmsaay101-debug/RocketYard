@@ -1,0 +1,22 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_172034_f5_08_rocket_assembly
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  steps from the table: frame = bolts + weld, fuel tanks = bolts + fuel  [<Array object at 0x000001949E5BA370>, <Array object at 0x000001949E5BA430>]
+PASS  every stage has at least two different steps  
+PASS  the client's assembly screen opened  
+PASS  first bolt tightened: (step, bolts, fuel) = (0, 1, 0.0)  
+PASS  bolts too fast strip, start over: (0, 0, 0.0)  
+PASS  4 bolts one by one: on to the weld (1, 0, 0.0)  
+PASS  weld held 0.4 s: too short, not done (1, 0, 0.0)  
+PASS  weld held 2.4 s: burnt, not done (1, 0, 0.0)  
+PASS  the old 'part done' RPC is refused (stage 0)  
+PASS  a good weld: the server fitted the frame (stage 1)  
+PASS  the team's frame part was used up  
+PASS  client sees stage 1  
+PASS  fuel tanks: 4 bolts done, on to the fuel (1, 0, 0.0)  
+PASS  pumped 4.3 s: the tank overflowed and spilled (1, 0, 0.0)  
+PASS  pumped 2.0 s: half full (1, 0, 0.5)  
+PASS  fuel stopped in the band: the server fitted the fuel tanks (stage 3)  
+PASS  client sees stage 3  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (17/17 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_172034_f5_08_rocket_assembly

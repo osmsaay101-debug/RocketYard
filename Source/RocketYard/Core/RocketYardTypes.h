@@ -165,6 +165,18 @@ struct ROCKETYARD_API FBlackMarketItemRow : public FTableRowBase
 	bool bRequiresSharedVault = false;
 };
 
+/** F5-08: the kinds of work that go into fitting a rocket part */
+UENUM(BlueprintType)
+enum class ERocketAssemblyStep : uint8
+{
+	/** Tighten the bolts one by one; too fast strips them */
+	Bolt	UMETA(DisplayName = "Civata"),
+	/** Hold the torch just long enough */
+	Weld	UMETA(DisplayName = "Kaynak"),
+	/** Pump fuel in and stop before it overflows */
+	Fuel	UMETA(DisplayName = "Yakit")
+};
+
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 {
@@ -181,6 +193,10 @@ struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CoinCost = 200;
+
+	/** F5-08: the steps that fit this part, in order */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	TArray<ERocketAssemblyStep> AssemblySteps;
 };
 
 USTRUCT(BlueprintType)

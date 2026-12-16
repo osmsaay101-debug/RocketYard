@@ -212,6 +212,168 @@ FName ARocketSiteBase::GetNextPartId() const
 	return NAME_None;
 }
 
+TArray<ERocketAssemblyStep> ARocketSiteBase::GetAssemblySteps(FName PartId)
+{
+	if (const FRocketPartRow* Row = FindPartRow([PartId](const FRocketPartRow& R) { return R.PartId == PartId; }))
+	{
+		if (Row->AssemblySteps.Num() > 0)
+		{
+			return Row->AssemblySteps;
+		}
+	}
+	return { ERocketAssemblyStep::Bolt, ERocketAssemblyStep::Weld };
+}
+
+bool ARocketSiteBase::GetAssemblyProgressFor(const APlayerState* Player, FRocketAssemblyProgress& OutProgress) const
+{
+	const FName PartId = GetNextPartId();
+	for (const FRocketAssemblyProgress& Entry : AssemblyProgress)
+	{
+		if (Entry.Player == Player && Entry.PartId == PartId && !PartId.IsNone())
+		{
+			OutProgress = Entry;
+			return true;
+		}
+	}
+	return false;
+}
+
+void ARocketSiteBase::HandleAssemblyInput(APC_PrisonerController* Player, bool bPressed)
+{
+	APlayerState* PS = Player ? Player->PlayerState.Get() : nullptr;
+	const FName PartId = GetNextPartId();
+	if (!HasAuthority() || !PS || PartId.IsNone())
+	{
+		return;
+	}
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
+	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!HasPartReady(PartId) && !(Stash && Stash->CountItem(true, PartId) > 0))
+	{
+		if (bPressed)
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Ekipte '%s' yok. Iskeledeki Kara Borsa'dan al."), *GetPartLabel(PartId))), ENotifySeverity::Warning);
+		}
+		return;
+	}
+
+	FRocketAssemblyProgress* Entry = AssemblyProgress.FindByPredicate([PS](const FRocketAssemblyProgress& E) { return E.Player == PS; });
+	if (!Entry)
+	{
+		Entry = &AssemblyProgress.AddDefaulted_GetRef();
+		Entry->Player = PS;
+	}
+	if (Entry->PartId != PartId)
+	{
+		*Entry = FRocketAssemblyProgress();
+		Entry->Player = PS;
+		Entry->PartId = PartId;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - Entry->LastInputTime < 0.03)
+	{
+		return; // faster than any key can go up and down
+	}
+	Entry->LastInputTime = Now;
+
+	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(PartId);
+	const ERocketAssemblyStep Kind = Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)];
+	auto Tell = [Player](const FString& Msg, ENotifySeverity Severity)
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(Msg), Severity);
+	};
+	bool bStepDone = false;
+
+	switch (Kind)
+	{
+	case ERocketAssemblyStep::Bolt:
+		if (bPressed)
+		{
+			if (Entry->BoltsDone > 0 && Now - Entry->LastBoltTime < BoltMinInterval)
+			{
+				Entry->BoltsDone = 0;
+				Tell(TEXT("Civata yalama oldu! Bastan, tek tek ve yavas sik."), ENotifySeverity::Warning);
+			}
+			else
+			{
+				++Entry->BoltsDone;
+				Entry->LastBoltTime = Now;
+				bStepDone = Entry->BoltsDone >= BoltsPerStep;
+			}
+		}
+		break;
+
+	case ERocketAssemblyStep::Weld:
+	case ERocketAssemblyStep::Fuel:
+		if (bPressed)
+		{
+			if (!Entry->bHolding)
+			{
+				Entry->bHolding = true;
+				Entry->PressStart = Now;
+			}
+		}
+		else if (Entry->bHolding)
+		{
+			Entry->bHolding = false;
+			const float Held = static_cast<float>(Now - Entry->PressStart);
+			if (Kind == ERocketAssemblyStep::Weld)
+			{
+				if (Held < WeldMinHold)
+				{
+					Tell(FString::Printf(TEXT("Kaynak tutmadi (%.1f sn). Biraz daha uzun tut."), Held), ENotifySeverity::Warning);
+				}
+				else if (Held > WeldMaxHold)
+				{
+					Tell(FString::Printf(TEXT("Kaynak yakti (%.1f sn)! Daha kisa tut."), Held), ENotifySeverity::Warning);
+				}
+				else
+				{
+					bStepDone = true;
+				}
+			}
+			else
+			{
+				Entry->Fuel += Held * FuelPerSecond;
+				if (Entry->Fuel > FuelMax)
+				{
+					Entry->Fuel = 0.f;
+					Tell(TEXT("Depo tasti, yakit dokuldu! Bastan doldur."), ENotifySeverity::Warning);
+				}
+				else if (Entry->Fuel >= FuelMin)
+				{
+					bStepDone = true;
+				}
+			}
+		}
+		break;
+	}
+
+	if (!bStepDone)
+	{
+		return;
+	}
+	const int32 Done = Entry->StepIndex + 1;
+	Entry->StepIndex = Done;
+	Entry->BoltsDone = 0;
+	Entry->Fuel = 0.f;
+	Entry->bHolding = false;
+	if (Done < Steps.Num())
+	{
+		Tell(FString::Printf(TEXT("Adim tamam! Siradaki: %s"), *UEnum::GetDisplayValueAsText(Steps[Done]).ToString()), ENotifySeverity::Success);
+		return;
+	}
+
+	AssemblyProgress.RemoveAll([PS](const FRocketAssemblyProgress& E) { return E.Player == PS; });
+	if (CompleteAssemblyStep(Player, PartId))
+	{
+		Tell(GetNextPartId().IsNone()
+			? FString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz."))
+			: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *GetPartLabel(GetNextPartId())), ENotifySeverity::Success);
+	}
+}
+
 FString ARocketSiteBase::GetPartLabel(FName PartId)
 {
 	if (const FRocketPartRow* Row = FindPartRow([PartId](const FRocketPartRow& R) { return R.PartId == PartId; }))
@@ -278,6 +440,7 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, bLaunchCountdownActive);
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
+	DOREPLIFETIME(ARocketSiteBase, AssemblyProgress);
 }
 
 void ARocketSiteBase::Interact_Implementation(AController* Interactor)

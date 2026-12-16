@@ -41,8 +41,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void InitWithRocketSite(ARocketSiteBase* InRocketSite, int32 InTotalSteps = 5);
 
+	/** A quick tap of the assembly key (press and release) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void PerformAssemblyStep();
+
+	/** F5-08: the assembly key goes down / up; the server times it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
+	void SetAssemblyKey(bool bDown);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void InstallExtraSeat();
@@ -56,6 +61,7 @@ protected:
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
+	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_StageTitle;
@@ -82,6 +88,12 @@ protected:
 	void HandleBoltStepClicked();
 
 	UFUNCTION()
+	void HandleStepPressed();
+
+	UFUNCTION()
+	void HandleStepReleased();
+
+	UFUNCTION()
 	void HandleInstallExtraSeatClicked();
 
 	UFUNCTION()
@@ -91,4 +103,8 @@ private:
 	void BuildDefaultLayout();
 	void UpdateAssemblyWidgets();
 	bool HasActivePart() const;
+	/** F5-08 */
+	bool bKeyDown = false;
+	double LocalPressStart = 0.0;
+	ERocketAssemblyStep CurrentStepKind() const;
 };
