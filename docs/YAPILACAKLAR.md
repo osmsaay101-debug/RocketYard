@@ -831,7 +831,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] 2 oyunculu PIE'de iki taraf da diğerinin animasyonlarını doğru görüyor.
   - Not: Mahkûm (`CH_Prisoner`) ve gardiyan (`AI_GuardPatrol`) kodunda `PlayAnimation` ya da `SetAnimationMode(SingleNode)` kalmadı: klipleri `ABP_Prisoner` / `ABP_Guard` seçiyor, kod yalnızca durum veriyor; vuruş, itme ve şok `Multicast` ile `PlayUpperBody` montage'ı oynatıyor (F3-01–03'te yapıldı). Tek klip kalanlar maddede izin verilen NPC'ler (`DockNpc`, `ArmWrestleTable`) ve menüdeki karakter önizlemesi (`CharacterPreviewStage`). 2 oyunculu PIE (`Tools/Tests/test_f3_06_both_sides.py`, 19/19): hostun mahkûmu istemcide, istemcinin mahkûmu hostta yürüyüş, yürürken alet sallama ve zıplama olarak doğru görünüyor; gardiyanların durumu iki makinede aynı; tüm mahkûm ve gardiyanlar iki dünyada anim graph modunda. Rapor `docs/test/f3_06/report.txt`.
 
-- [ ] **F3-07** Aim offset: diğer oyuncular kimin nereye baktığını görsün — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-07** Aim offset: diğer oyuncular kimin nereye baktığını görsün — ✅ 2026-12-16 · Kişi 3 · be201a7 · main (PR'sız)
   - **Sahip:** Kişi 1 (+ Kişi 3 aim offset asset'i) · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner` (kontrol pitch'i), `ABP_Prisoner`
   - **Sorun:** Baş ve kollar kameranın baktığı yere dönmüyor.
@@ -839,7 +839,8 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     1. `GetBaseAimRotation()` pitch'ini ABP'ye ver (UE bunu zaten çoğaltır; `RemoteViewPitch`).
     2. Kişi 3 bir aim offset hazırlasın (yukarı, orta, aşağı).
   - **Bitti sayılır:**
-    - [ ] İstemci yukarı bakınca sunucu ekranında karakterin başı ve kolları yukarı dönüyor.
+    - [x] İstemci yukarı bakınca sunucu ekranında karakterin başı ve kolları yukarı dönüyor.
+  - Not: `ABP_Prisoner` `GetBaseAimRotation()` pitch'ini veriyor (diğer makinelerde UE'nin çoğalttığı `RemoteViewPitch`). Aim offset ayrı bir asset yerine ortak animasyon düğümünde prosedürel: ±55° ile sınırlı bakış eğimi Spine, Spine1, Spine2, Neck ve Head arasına bölünüyor (yukarı, orta, aşağı sürekli); kollar göğüsle birlikte dönüyor, yerde yatarken kapalı. 2 oyunculu PIE (`Tools/Tests/test_f3_07_aim.py`, 6/6): istemci +40° bakınca host ekranında baş 37.9°, kollar 19.9° yukarı; −40°'de baş −40°, kollar −20°. Görüntü `docs/img/f3_07/aim_level_up_down.png` (düz, yukarı, aşağı). F3-01 testi yine 16/16.
 
 - [ ] **F3-08** `CH_Prisoner`'ı bileşenlere böl: alet, taşıma, etkileşim
   - **Sahip:** Kişi 1 · **Boyut:** L
