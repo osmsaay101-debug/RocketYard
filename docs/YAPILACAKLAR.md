@@ -1397,7 +1397,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     - [ ] Host oyunu kapatınca istemci "Host ayrıldı" mesajıyla menüye dönüyor.
     - [ ] Arkadaşsız katılma yabancıya bağlamıyor.
 
-- [ ] **F6-04** Her karede ağa kopyalanan değerleri azalt
+- [ ] **F6-04** Her karede ağa kopyalanan değerleri azalt — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f6-04-faz-suresi-replikasyon
   - **Sahip:** Kişi 3 (F6 iş bölümü) · **Boyut:** S
   - **Dosyalar:** `GS_IslandState.cpp:15` (`PhaseTimeRemaining`), `GM_PrisonIsland.cpp:268` (her karede azaltma), `XRayFuseBox.cpp:52,91` (`CooldownRemaining`)
   - **Sorun:** Kalan faz süresi ve sigorta kutusunun bekleme süresi her karede değişip ağa kopyalanıyor.
