@@ -803,7 +803,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Kontrol sayfası (her klipten 1 kare) PR'da.
   - Not: Mixamo ve Fab giriş istediği için klipler retarget yerine Blender'da V3 iskeleti üzerinde IK ile üretildi (`Tools/Blender/build_missing_anims.py`, içe aktarma `Tools/UE5/import_missing_anims.py`, kök hareketi kapalı). 18 klip: FallLoop, Land, Crouch_Idle, Crouch_Walk, Carry_Walk, Faint, Death, HitReact, Sit_Boat, Sit_Rocket, Dig, Fish_Cast, Fish_Wait, Fish_Reel, Lockpick, ArmWrestle, DiceThrow, Swim. Yürüyen klipler Walk klibinin bacaklarını kullanıyor (adım hızı aynı). Kontrol sayfaları: oyunda karakter üzerinde `docs/img/f3_04/clips_in_game.png` (2 oyunculu PIE, `Tools/Tests/test_f3_04_clips.py` 20/20), Blender önizlemesi `docs/img/f3_04/clips_blender_preview.png`. `ABP_Prisoner` havada ve iniş için artık FallLoop ve Land kliplerini kullanıyor (F3-01 testi yine 16/16). Adım ve vuruş notify'ları F3-10'da.
 
-- [ ] **F3-05** Physics asset ve ayak IK
+- [ ] **F3-05** Physics asset ve ayak IK — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** yeni `PHYS_Prisoner_V3`, `PHYS_Guard_V3`; `ABP_*` (Leg IK ya da Control Rig)
   - **Sorun:**
