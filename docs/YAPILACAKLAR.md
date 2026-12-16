@@ -1120,6 +1120,19 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
 
 ### Acil düzeltmeler
+- [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior.umap`, `Map_Island_Main` içindeki `Cave_*` modelleri
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-06 sırasında).
+    - `Map_Cave_Interior` akış seviyesindeki 63 modelin hepsi (`Cave_CentralHall`, tüneller, raylar, sütunlar, fenerler…) `Map_Island_Main`'de aynı yerde zaten var (`Tools/Tests/probe_shaft_blockers.py`, iz düşürme: iç seviyenin `Cave_CentralHall` kopyası kuyunun üstünü Z≈128'de kapatıyor; ana haritadaki kopyada kuyu deliği var).
+    - İç seviye her mağaraya girişte yükleniyor (F4-05'ten beri ışınlanma ve doğmada da). Yüklüyken asansör yukarı çıkınca binenler bu kopyaya takılıp kuyuya düşüyor: `test_f4_04_elevator` 3/11 (iç seviye yüklü değilken 11/11 geçmişti).
+    - İç seviyede yalnızca oyun aktörleri gerçekten tek: `CaveMinecart`, 7 `CaveCarvableWall`, `CaveRubbleBlocker`, `CaveGasZone`, `CaveNoiseManager` ve diğerleri.
+  - **Yapılacak:**
+    1. İç seviyeden ana haritada ikizi olan modelleri sil (ya da çarpışmalarını kapat); oyun aktörlerini bırak.
+    2. Ana haritadaki kopyanın kuyu deliğinin ve çarpışmasının doğru olduğunu kontrol et.
+  - **Bitti sayılır:**
+    - [ ] İç seviye yüklüyken `test_f4_04_elevator` geçiyor (iki oyuncu, gecikmesiz ve PktLag 150).
+    - [ ] `test_f4_05_cave` geçiyor; mağara içi görsel olarak değişmedi (önce/sonra görüntü).
 
 ### Faz çıkış testi
 - [ ] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.
