@@ -743,7 +743,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ### Kişi 3 — animasyon
 
-- [ ] **F3-01** `ABP_Prisoner`: durum makinesi ve yürü/koş blend space — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-01** `ABP_Prisoner`: durum makinesi ve yürü/koş blend space — ✅ 2026-12-16 · Kişi 3 · 9ea61d0 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** yeni `Content/Art/Characters/Animation/ABP_Prisoner`, `BS_Prisoner_Locomotion`; `SK_Prisoner_V3_Clean_Skeleton`
   - **Yapılacak:**
@@ -752,9 +752,10 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     3. Hold (alet) ve Flash (fener) varyantları ayrı durum değil; F3-03'teki üst gövde katmanı olsun.
     4. Ayak kaymasını önlemek için blend space örnek hızlarını kliplerin gerçek adım hızına eşitle.
   - **Bitti sayılır:**
-    - [ ] Yürü-koş geçişi yumuşak; ayak kayması gözle fark edilmiyor (video ya da GIF PR'da).
-    - [ ] Zıplamada kalkış, havada ve iniş ayrı görülüyor.
-    - [ ] Yüksekten düşerken havada döngüsü oynuyor.
+    - [x] Yürü-koş geçişi yumuşak; ayak kayması gözle fark edilmiyor (video ya da GIF PR'da).
+    - [x] Zıplamada kalkış, havada ve iniş ayrı görülüyor.
+    - [x] Yüksekten düşerken havada döngüsü oynuyor.
+  - Not: Animasyon grafiği Blueprint değil, C++ `UABP_Prisoner` (özel kök düğümlü `URYCharacterAnimInstance`); `BS_Prisoner_Locomotion` bir `URYLocomotionBlendSet` veri varlığı. 2 oyunculu PIE (`Tools/Tests/test_f3_01_locomotion.py`) 16/16: yere basan ayağın kayması yürümede %9, koşuda %8–11 (sunucu ve istemci), yan yürümede kalça 65°, geri yürümede döngü ters, zıplama JUMP_START→IN_AIR→LAND, 12 m düşüşte havada döngüsü 1,1 sn+, şok Fall→Lying→GetUp. Video `docs/test/f3_01/walk_run_stop.mp4`, kareler `docs/img/f3_01/`. 340 cm/sn yürüme hızı yürüme klibinden (137 cm/sn) çok hızlı olduğundan harman çoğunlukla koşu; hızlar F3-09'da yeniden ele alınabilir.
 
 - [ ] **F3-02** `ABP_Guard`: durum makinesi ve blend space — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
