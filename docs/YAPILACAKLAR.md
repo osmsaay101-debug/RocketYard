@@ -1184,7 +1184,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ### Kişi 1 — gemi ve ekonomi sistemi
 
-- [ ] **F5-01** Gece gemileri hareketli: gelme, demirleme, gitme, dalga — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-01** Gece gemileri hareketli: gelme, demirleme, gitme, dalga — ✅ 2026-12-16 · Kişi 3 · 9802e7b · main (PR'sız)
   - **Sahip:** Kişi 1 (+ Kişi 3 rota ve iskele noktaları) · **Boyut:** L
   - **Dosyalar:** `PirateBoatBase`, `BlackMarketShipBase`, `GM_PrisonIsland::SelectNightBoat`, `DT_NightBoats`
   - **Sorun:**
@@ -1197,7 +1197,8 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     3. Hafif dalga sallanmasını sadece görsel olarak ve istemcide uygula.
     4. Gardiyan gemisi sabah gelsin. Gardiyan gemisi, ana kara tarafındaki lacivert gemi: haritada `GuardShip` adlı ve tag'li aktör (Karar K4, F0-12).
   - **Bitti sayılır:**
-    - [ ] 2 oyunculu PIE'de iki tarafta da gemi geliyor ve gidiyor; satış yalnızca demirliyken açık.
+    - [x] 2 oyunculu PIE'de iki tarafta da gemi geliyor ve gidiyor; satış yalnızca demirliyken açık.
+  - Not: Yeni UCOMP_BoatVoyage haritadaki tekne modellerini (SM_Boat_Rich, StripClub gövde/iç/iskele + disko topu, Weed, Antique) tek parça olarak yürütüyor. Durumlar: Away (gizli), Arriving (açık denizden eğriyle gelip demirlemesi), Docked, Leaving (açılıp denize dönmesi). Yalnızca durum ve başlangıç sunucu saati çoğaltılıyor; her makine aynı konumu kendisi hesaplıyor. Dalga sallanması görsel; dedicated server'da kapalı. Tezgah (APirateBoatBase) tekne demirleyince açılıyor; gece bitmeden LeaveSeconds+8 s önce tekne kalkıyor ve satış kapanıyor; yanaşırken ya da ayrılırken etkileşimde ayrı mesaj var. Yeni AGuardShipBase haritadaki GuardShip tag'li gemiyi gündüz başında getiriyor, gece başında götürüyor. test_f5_01_boat_voyage 32/32, gecikmesiz ve PktLag 150 (testte yol süresi 6 s): iki makinede gemi geliyor, demirliyor, sallanıyor, gidiyor ve gizleniyor; satış yalnızca demirliyken geçiyor; gardiyan gemisi gece gidip sabah geri geliyor. Görseller docs/img/f5_01. f2_03 ve f2_04 testleri teknenin yanaşmasını bekleyecek şekilde güncellendi (40/40, 89/89). f2_02 43/43, f2_12 3/3, f5_02 17/17, f5_03 18/18, smoke 14/14. Rota editör spline'ı değil, demir yerinden hesaplanan eğri; Kişi 3 isterse sonra elle rota ekleyebilir.
 
 - [x] **F5-02** Rastgele gemi seçimi ve çıkma olasılığı — ✅ 2026-12-16 · Kişi 3 · 4837e2d · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
