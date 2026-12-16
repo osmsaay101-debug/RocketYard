@@ -1,0 +1,48 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_103455_f4_03_trees
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  map has choppable trees  160
+trees: 160 on the server, 160 on the client
+server: 0 of 160 trees tick while idle
+PASS  server: idle trees do not tick  0 ticking
+client: 0 of 160 trees tick while idle
+PASS  client: idle trees do not tick  0 ticking
+DUMPTICKS BEGIN idle
+DUMPTICKS END idle
+server tree A while falling: {'state': <TreeState.FALLING: 1>, 'tree_visible': True, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': True}
+PASS  server: tree A is falling and ticks  {'state': <TreeState.FALLING: 1>, 'tree_visible': True, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': True}
+client tree A while falling: {'state': <TreeState.FALLING: 1>, 'tree_visible': True, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': True}
+PASS  client: tree A is falling and ticks  {'state': <TreeState.FALLING: 1>, 'tree_visible': True, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': True}
+server tree A: {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+PASS  server: tree A is a stump (tree hidden, no trunk collision, stump solid)  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+PASS  server: stump of tree A does not tick  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+client tree A: {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+PASS  client: tree A is a stump (tree hidden, no trunk collision, stump solid)  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+PASS  client: stump of tree A does not tick  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+client 1 disconnects
+server tree B: {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.1982134262449389, 'ticking': False}
+PASS  server: tree B is a stump (tree hidden, no trunk collision, stump solid)  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.1982134262449389, 'ticking': False}
+PASS  server: stump of tree B does not tick  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.1982134262449389, 'ticking': False}
+client 1 joins again (late join)
+until 'client joined again' met after 0.02 s
+PASS  client joined again  
+after the late join the client has 160 trees
+client tree A: {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+PASS  client: tree A is a stump (tree hidden, no trunk collision, stump solid)  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+PASS  client: stump of tree A does not tick  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.058896008052621, 'ticking': False}
+client tree B: {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.1982134262449389, 'ticking': False}
+PASS  client: tree B is a stump (tree hidden, no trunk collision, stump solid)  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.1982134262449389, 'ticking': False}
+PASS  client: stump of tree B does not tick  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 1.1982134262449389, 'ticking': False}
+PASS  client: tree C (felled before it joined) is not standing  {'state': <TreeState.STUMP: 2>, 'tree_visible': False, 'stump_visible': True, 'trunk_collision': <CollisionEnabled.NO_COLLISION: 0>, 'stump_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'scale': 0.9902319992778756, 'ticking': False}
+captured warmup from client
+captured client_late_join_tree_B_stump from client
+server tree C after regrowth: {'state': <TreeState.STANDING: 0>, 'tree_visible': True, 'stump_visible': False, 'trunk_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'stump_collision': <CollisionEnabled.NO_COLLISION: 0>, 'scale': 0.9902319992778756, 'ticking': False}
+PASS  server: tree C regrew to full size, trunk solid again  {'state': <TreeState.STANDING: 0>, 'tree_visible': True, 'stump_visible': False, 'trunk_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'stump_collision': <CollisionEnabled.NO_COLLISION: 0>, 'scale': 0.9902319992778756, 'ticking': False}
+PASS  server: no tree ticks once all are idle  0 ticking
+client tree C after regrowth: {'state': <TreeState.STANDING: 0>, 'tree_visible': True, 'stump_visible': False, 'trunk_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'stump_collision': <CollisionEnabled.NO_COLLISION: 0>, 'scale': 0.9902319992778756, 'ticking': False}
+PASS  client: tree C regrew to full size, trunk solid again  {'state': <TreeState.STANDING: 0>, 'tree_visible': True, 'stump_visible': False, 'trunk_collision': <CollisionEnabled.QUERY_AND_PHYSICS: 3>, 'stump_collision': <CollisionEnabled.NO_COLLISION: 0>, 'scale': 0.9902319992778756, 'ticking': False}
+PASS  client: no tree ticks once all are idle  0 ticking
+DUMPTICKS BEGIN after regrowth
+DUMPTICKS END after regrowth
+screenshots saved: 0 (requested 0)
+RESULT PASS  (21/21 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_103455_f4_03_trees

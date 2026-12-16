@@ -13,6 +13,8 @@
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
+#include "GameFramework/GameStateBase.h"
+#include "TimerManager.h"
 
 // ============================================================================
 // AFallenLogPickup
@@ -132,6 +134,8 @@ AChoppableTree::AChoppableTree()
 {
 	bReplicates = true;
 	PrimaryActorTick.bCanEverTick = true;
+	// F4-03: idle trees do not tick; Tick is switched on only while falling, wobbling or regrowing
+	PrimaryActorTick.bStartWithTickEnabled = false;
 
 	RootPivot = CreateDefaultSubobject<USceneComponent>(TEXT("RootPivot"));
 	SetRootComponent(RootPivot);
@@ -231,6 +235,9 @@ void AChoppableTree::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AChoppableTree, CurrentHealth);
+	DOREPLIFETIME(AChoppableTree, TreeState);
+	DOREPLIFETIME(AChoppableTree, StateStartServerTime);
+	DOREPLIFETIME(AChoppableTree, FallDirWorld);
 }
 
 void AChoppableTree::BeginPlay()
@@ -270,6 +277,139 @@ void AChoppableTree::BeginPlay()
 		RandomizeWeakSpot();
 	}
 	ApplyWeakSpotTransform();
+
+	// A late joiner may already have a felled tree's state here (replicated before BeginPlay)
+	bVisualsReady = true;
+	ApplyStateVisuals(StateElapsed(), false);
+	UpdateTickNeed();
+}
+
+float AChoppableTree::ServerNow() const
+{
+	const UWorld* World = GetWorld();
+	if (!World)
+	{
+		return 0.f;
+	}
+	if (const AGameStateBase* GS = World->GetGameState())
+	{
+		return static_cast<float>(GS->GetServerWorldTimeSeconds());
+	}
+	return World->GetTimeSeconds();
+}
+
+float AChoppableTree::StateElapsed() const
+{
+	return FMath::Max(0.f, ServerNow() - StateStartServerTime);
+}
+
+void AChoppableTree::SetTreeState(ETreeState NewState)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	TreeState = NewState;
+	StateStartServerTime = ServerNow();
+	ApplyStateVisuals(0.f, true);
+	UpdateTickNeed();
+	ForceNetUpdate();
+}
+
+void AChoppableTree::OnRep_TreeState()
+{
+	if (!bVisualsReady)
+	{
+		return; // BeginPlay applies it
+	}
+	// Effects (fall sound) only when we are seeing the change as it happens, not when joining late
+	const float Elapsed = StateElapsed();
+	ApplyStateVisuals(Elapsed, Elapsed < 1.f);
+	UpdateTickNeed();
+}
+
+void AChoppableTree::UpdateTickNeed()
+{
+	const bool bNeed = TreeState == ETreeState::Falling || TreeState == ETreeState::Regrowing || HitWobbleTimer > 0.f;
+	SetActorTickEnabled(bNeed);
+}
+
+void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
+{
+	const bool bStanding = TreeState == ETreeState::Standing;
+	const bool bStumpShown = TreeState == ETreeState::Falling || TreeState == ETreeState::Stump
+		|| (TreeState == ETreeState::Regrowing && Elapsed < RegrowDuration * 0.48f);
+
+	if (TreeMesh)
+	{
+		TreeMesh->SetVisibility(TreeState != ETreeState::Stump);
+		if (TreeState == ETreeState::Falling)
+		{
+			const float T = FMath::Clamp(Elapsed / FallDuration, 0.f, 1.f);
+			const float FallDeg = T * T * 86.f;
+			const FVector LocalFall = GetActorTransform().InverseTransformVectorNoScale(FallDirWorld);
+			TreeMesh->SetRelativeRotation(SavedInitialRot + FRotator(-LocalFall.X * FallDeg, 0.f, LocalFall.Y * FallDeg));
+			TreeMesh->SetRelativeScale3D(SavedInitialScale);
+		}
+		else if (TreeState == ETreeState::Regrowing)
+		{
+			TreeMesh->SetRelativeRotation(SavedInitialRot);
+			const float A = FMath::Clamp(0.05f + Elapsed / RegrowDuration, 0.05f, 1.f);
+			TreeMesh->SetRelativeScale3D(SavedInitialScale * A);
+		}
+		else if (bStanding)
+		{
+			TreeMesh->SetRelativeRotation(SavedInitialRot);
+			TreeMesh->SetRelativeScale3D(SavedInitialScale);
+		}
+	}
+	if (TrunkCollider)
+	{
+		TrunkCollider->SetCollisionEnabled(bStanding || TreeState == ETreeState::Regrowing ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	}
+	if (StumpMesh)
+	{
+		StumpMesh->SetVisibility(bStumpShown);
+		StumpMesh->SetCollisionEnabled(bStumpShown ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+	}
+	if (StumpTopMesh)
+	{
+		StumpTopMesh->SetVisibility(bStumpShown);
+	}
+	if (!bStanding)
+	{
+		if (WeakSpotMarker)
+		{
+			WeakSpotMarker->SetVisibility(false);
+		}
+		if (WeakSpotInner)
+		{
+			WeakSpotInner->SetVisibility(false);
+		}
+	}
+	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, TreeFallSound, GetActorLocation(), 1.0f);
+	}
+}
+
+void AChoppableTree::ServerFallFinished()
+{
+	SetTreeState(ETreeState::Stump);
+	SpawnFallenLogs();
+	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerStartRegrow, RespawnDelaySeconds, false);
+}
+
+void AChoppableTree::ServerStartRegrow()
+{
+	CurrentHealth = MaxHealth;
+	SetTreeState(ETreeState::Regrowing);
+	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
+}
+
+void AChoppableTree::ServerRegrowFinished()
+{
+	SetTreeState(ETreeState::Standing);
 }
 
 void AChoppableTree::ApplyWeakSpotTransform()
@@ -305,7 +445,7 @@ void AChoppableTree::RandomizeWeakSpot(const FVector& PreferredWorldDir)
 
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
 {
-	if (!HasAuthority() || bIsFalling || bIsDown || !Chopper)
+	if (!HasAuthority() || TreeState != ETreeState::Standing || !Chopper)
 	{
 		return;
 	}
@@ -345,7 +485,10 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 			FallDir = FVector(1.f, 0.f, 0.f);
 		}
 		FallDir.Normalize();
-		Multicast_StartTreeFall(FallDir);
+		FallDirWorld = FallDir;
+		bKnockbackApplied = false;
+		SetTreeState(ETreeState::Falling);
+		GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 
 		// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
 		if (FMath::FRand() <= 0.18f)
@@ -368,6 +511,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot)
 {
 	HitWobbleTimer = 0.28f;
+	UpdateTickNeed();
 	WeakSpotRelLoc = NewWeakSpotRelLoc;
 	WeakSpotRelRot = NewWeakSpotRelRot;
 	ApplyWeakSpotTransform();
@@ -383,68 +527,6 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 	if (ChopHitSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, bWasCritical ? 1.15f : 0.90f, bWasCritical ? 1.22f : 0.96f);
-	}
-}
-
-void AChoppableTree::Multicast_StartTreeFall_Implementation(const FVector& FallDirection)
-{
-	bIsFalling = true;
-	bKnockbackApplied = false;
-	FallElapsed = 0.f;
-	FallDirWorld = FallDirection.GetSafeNormal();
-
-	if (WeakSpotMarker)
-	{
-		WeakSpotMarker->SetVisibility(false);
-	}
-	if (WeakSpotInner)
-	{
-		WeakSpotInner->SetVisibility(false);
-	}
-	if (TrunkCollider)
-	{
-		TrunkCollider->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	}
-	// Reveal freshly cut stump at the base while the tree tips over and waits to regrow
-	if (StumpMesh)
-	{
-		StumpMesh->SetVisibility(true);
-		StumpMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	}
-	if (StumpTopMesh)
-	{
-		StumpTopMesh->SetVisibility(true);
-	}
-	if (TreeFallSound)
-	{
-		UGameplayStatics::PlaySoundAtLocation(this, TreeFallSound, GetActorLocation(), 1.0f);
-	}
-}
-
-void AChoppableTree::Multicast_RespawnTree_Implementation()
-{
-	bIsFalling = false;
-	bIsDown = false;
-	CurrentHealth = MaxHealth;
-	RegrowScaleAlpha = 0.05f;
-
-	if (TreeMesh)
-	{
-		TreeMesh->SetVisibility(true);
-		TreeMesh->SetRelativeRotation(SavedInitialRot);
-		TreeMesh->SetRelativeScale3D(SavedInitialScale * 0.05f);
-	}
-	if (TrunkCollider)
-	{
-		TrunkCollider->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
-	}
-	if (WeakSpotMarker)
-	{
-		WeakSpotMarker->SetVisibility(false);
-	}
-	if (WeakSpotInner)
-	{
-		WeakSpotInner->SetVisibility(false);
 	}
 }
 
@@ -504,71 +586,35 @@ void AChoppableTree::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	// 1) Hit wobble shake
-	if (HitWobbleTimer > 0.f && TreeMesh && !bIsFalling && !bIsDown)
+	// 1) Hit wobble shake (standing only)
+	if (HitWobbleTimer > 0.f)
 	{
 		HitWobbleTimer = FMath::Max(0.f, HitWobbleTimer - DeltaTime);
-		const float Wobble = FMath::Sin(HitWobbleTimer * 55.f) * (HitWobbleTimer / 0.28f) * 4.5f;
-		TreeMesh->SetRelativeRotation(SavedInitialRot + FRotator(Wobble, 0.f, Wobble * 0.7f));
-		if (HitWobbleTimer <= 0.f)
+		if (TreeMesh && TreeState == ETreeState::Standing)
 		{
-			TreeMesh->SetRelativeRotation(SavedInitialRot);
-		}
-	}
-
-	// 2) Springy regrowth pop-in (sprouts right out of the stump, then hides stump once trunk covers it)
-	if (RegrowScaleAlpha < 1.f && TreeMesh && !bIsFalling && !bIsDown)
-	{
-		RegrowScaleAlpha = FMath::Min(1.f, RegrowScaleAlpha + DeltaTime * 1.1f);
-		TreeMesh->SetRelativeScale3D(SavedInitialScale * RegrowScaleAlpha);
-		if (RegrowScaleAlpha >= 0.48f)
-		{
-			if (StumpMesh && StumpMesh->IsVisible())
+			const float Wobble = FMath::Sin(HitWobbleTimer * 55.f) * (HitWobbleTimer / 0.28f) * 4.5f;
+			TreeMesh->SetRelativeRotation(SavedInitialRot + FRotator(Wobble, 0.f, Wobble * 0.7f));
+			if (HitWobbleTimer <= 0.f)
 			{
-				StumpMesh->SetVisibility(false);
-				StumpMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			}
-			if (StumpTopMesh && StumpTopMesh->IsVisible())
-			{
-				StumpTopMesh->SetVisibility(false);
+				TreeMesh->SetRelativeRotation(SavedInitialRot);
 			}
 		}
 	}
 
-	// 3) Accelerating physical timber fall (0 -> 86 deg over 1.25s!)
-	if (bIsFalling && TreeMesh)
+	// 2) Fall and regrowth follow the replicated state clock, so every machine shows the same moment
+	if (TreeState == ETreeState::Falling || TreeState == ETreeState::Regrowing)
 	{
-		FallElapsed += DeltaTime;
-		const float T = FMath::Clamp(FallElapsed / 1.25f, 0.f, 1.f);
-		const float FallDeg = T * T * 86.f;
-
-		// Tilt tree toward FallDirWorld
-		const FVector LocalFall = GetActorTransform().InverseTransformVectorNoScale(FallDirWorld);
-		const FRotator TiltRot(-LocalFall.X * FallDeg, 0.f, LocalFall.Y * FallDeg);
-		TreeMesh->SetRelativeRotation(SavedInitialRot + TiltRot);
-
-		if (FallDeg >= 42.f && !bKnockbackApplied)
+		const float Elapsed = StateElapsed();
+		ApplyStateVisuals(Elapsed, false);
+		if (TreeState == ETreeState::Falling && HasAuthority() && !bKnockbackApplied)
 		{
-			CheckFallingTreeKnockback();
-		}
-
-		if (T >= 1.f)
-		{
-			bIsFalling = false;
-			bIsDown = true;
-			RespawnTimer = RespawnDelaySeconds;
-			TreeMesh->SetVisibility(false);
-			SpawnFallenLogs();
+			const float T = FMath::Clamp(Elapsed / FallDuration, 0.f, 1.f);
+			if (T * T * 86.f >= 42.f)
+			{
+				CheckFallingTreeKnockback();
+			}
 		}
 	}
 
-	// 4) Respawn timer on server
-	if (HasAuthority() && bIsDown)
-	{
-		RespawnTimer -= DeltaTime;
-		if (RespawnTimer <= 0.f)
-		{
-			Multicast_RespawnTree();
-		}
-	}
+	UpdateTickNeed();
 }

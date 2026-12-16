@@ -230,3 +230,54 @@ def run(name, steps, map_path=MAP):
         ERRORS.append("setup: " + traceback.format_exc().replace("\n", " | ")[-600:])
         _finish()
         unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")
+
+
+# ---------------------------------------------------------------- late join (F4)
+
+def disconnect_client(k=1):
+    """Drops client k from the session; its world becomes a standalone copy of the map."""
+    log("client %d disconnects" % k)
+    unreal.SystemLibrary.execute_console_command(world(k), "disconnect")
+
+
+def reconnect_client(k=1, port=17777):
+    """Joins the PIE listen server again, as a player who joins late."""
+    log("client %d joins again (late join)" % k)
+    unreal.SystemLibrary.execute_console_command(world(k), "open 127.0.0.1:%d" % port)
+
+
+def client_joined(k=1):
+    """True once client k is connected again with a pawn and its HUD."""
+    w = world(k)
+    if w is None or unreal.SystemLibrary.is_server(w):
+        return False
+    p = G.get_player_controller(w, 0)
+    return bool(p and p.get_controlled_pawn() and hud(k))
+
+
+# ---------------------------------------------------------------- picture from any world (scene capture)
+
+_CAPS = {}
+
+
+def capture(k, eye, target, name, hide=None, size=(1280, 720)):
+    """Renders what world k shows from `eye` looking at `target` into <out>/<name>.png.
+    Screenshots only see the host's window; this works for the client's world too."""
+    w = world(k)
+    cap = _CAPS.get(k)
+    if cap is None or not unreal.SystemLibrary.is_valid(cap) or cap.get_world() != w:
+        cap = unreal.RYTestLibrary.spawn_actor_for_test(pawn(k) or pawn(0), unreal.SceneCapture2D, eye, unreal.Rotator(0, 0, 0))
+        rt = unreal.RenderingLibrary.create_render_target2d(w, size[0], size[1], unreal.TextureRenderTargetFormat.RTF_RGBA8)
+        c = cap.capture_component2d
+        c.set_editor_property("texture_target", rt)
+        c.set_editor_property("capture_source", unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR)
+        c.set_editor_property("capture_every_frame", True)
+        c.set_editor_property("always_persist_rendering_state", True)
+        _CAPS[k] = cap
+    c = cap.capture_component2d
+    for a in hide or []:
+        c.hide_actor_components(a, True)
+    cap.set_actor_location_and_rotation(eye, unreal.MathLibrary.find_look_at_rotation(eye, target), False, True)
+    c.capture_scene()
+    unreal.RenderingLibrary.export_render_target(w, c.get_editor_property("texture_target"), CTX["out"], name + ".png")
+    log("captured %s from %s" % (name, side(k)))

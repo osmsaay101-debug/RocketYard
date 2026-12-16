@@ -12,6 +12,16 @@ class USoundBase;
 class UMaterialInterface;
 class ACH_Prisoner;
 
+/** F4-03: replicated life cycle of a choppable tree (late joiners rebuild the look from it) */
+UENUM(BlueprintType)
+enum class ETreeState : uint8
+{
+	Standing,
+	Falling,
+	Stump,
+	Regrowing
+};
+
 /** Physical fallen log spawned when a tree crashes down — auto-collects on touch OR [E] interact! */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AFallenLogPickup : public AActor, public IInteractableInterface
@@ -110,30 +120,47 @@ public:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tree")
 	float LastHitFXTime = -1.f;
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_StartTreeFall(const FVector& FallDirection);
+	/** F4-03: where the tree is in its life cycle; replicated with the server time the state began */
+	UPROPERTY(ReplicatedUsing = OnRep_TreeState, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	ETreeState TreeState = ETreeState::Standing;
 
-	UFUNCTION(NetMulticast, Reliable)
-	void Multicast_RespawnTree();
+	/** Server world time (GameState clock) when TreeState was entered */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float StateStartServerTime = 0.f;
+
+	UPROPERTY(Replicated)
+	FVector_NetQuantizeNormal FallDirWorld = FVector(1.f, 0.f, 0.f);
+
+	static constexpr float FallDuration = 1.25f;
+	static constexpr float RegrowDuration = 0.9f;
 
 private:
+	UFUNCTION()
+	void OnRep_TreeState();
+
+	/** Server: enters a state, stamps the time and applies it locally */
+	void SetTreeState(ETreeState NewState);
+	/** Shows the look of the current state, `Elapsed` seconds into it (also used by late joiners) */
+	void ApplyStateVisuals(float Elapsed, bool bPlayEffects);
+	float ServerNow() const;
+	float StateElapsed() const;
+	void UpdateTickNeed();
+	void ServerFallFinished();
+	void ServerStartRegrow();
+	void ServerRegrowFinished();
 	void RandomizeWeakSpot(const FVector& PreferredWorldDir = FVector::ZeroVector);
 	void ApplyWeakSpotTransform();
 	void SpawnFallenLogs();
 	void CheckFallingTreeKnockback();
 
-	bool bIsFalling = false;
-	bool bIsDown = false;
 	bool bKnockbackApplied = false;
-	float FallElapsed = 0.f;
-	float RespawnTimer = 0.f;
+	bool bVisualsReady = false;
 	float HitWobbleTimer = 0.f;
-	float RegrowScaleAlpha = 1.f;
 	float TrunkSurfaceRadius = 30.f;
+	FTimerHandle StateTimer;
 
 	FVector SavedInitialScale = FVector::OneVector;
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
-	FVector FallDirWorld = FVector(1.f, 0.f, 0.f);
 	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
 	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
 };
