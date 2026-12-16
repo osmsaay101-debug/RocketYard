@@ -13,6 +13,7 @@
  */
 class UUserWidget;
 class APC_PrisonerController;
+class ACH_Prisoner;
 
 UCLASS()
 class ROCKETYARD_API URYTestLibrary : public UBlueprintFunctionLibrary
@@ -41,6 +42,10 @@ public:
 	 *  back (so it is built while there is no GameState), then gives the GameState back after HideSeconds. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void RebuildWidgetWithLateGameState(UUserWidget* Widget, float HideSeconds = 1.f);
+
+	/** Server, next tick: uses up the player's stamina the way repeated jumps do, until it runs out */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void ExhaustStaminaLater(ACH_Prisoner* Prisoner);
 
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);

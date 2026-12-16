@@ -1,0 +1,44 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_031453_f2_07_feedback
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  sound file SFX_Player_LandHard.wav is loud enough  peak -2.0 dBFS
+PASS  sound file SFX_Player_ExhaustedBreath.wav is loud enough  peak -4.0 dBFS
+PASS  audio device on (run with PIE_SOUND=1)  
+server: lifted 15 m, health 100
+until '0 landed' met after 1.62 s
+PASS  server: the hard landing is felt (thud + camera jolt played)  
+PASS  server: landing thud is playing on this player's audio device  
+screenshot requested: server_damage_edge
+PASS  server: the fall costs health on the server  19.5
+PASS  server: red screen edge flashed  count 0 -> 1, alpha 0.62
+PASS  server: a notice says why (fell from high)  ['YUKSEKTEN DUSTUN  -20 CAN']
+PASS  server: red edge fades out  
+server: stamina used up on the server
+until '0 exhausted' met after 0.02 s
+PASS  server: breathless sound played  0 -> 1
+PASS  server: breathless sound is playing on this player's audio device  
+PASS  server: stamina bar shakes  
+PASS  server: stamina bar moved off its place  <Struct 'Vector2D' (0x0000021897E5E4D8) {x: -0.862137, y: -0.946079}>
+screenshot requested: server_exhausted
+until '0 recovered' met after 1.44 s
+PASS  server: bar stops shaking and goes back after recovery  <Struct 'Vector2D' (0x0000021897E5E4D8) {x: 0.000000, y: 0.000000}>
+client: lifted 15 m, health 100
+until '1 landed' met after 1.78 s
+PASS  client: the hard landing is felt (thud + camera jolt played)  
+PASS  client: landing thud is playing on this player's audio device  
+screenshot requested: client_damage_edge
+PASS  client: the fall costs health on the server  29.5
+PASS  client: red screen edge flashed  count 0 -> 1, alpha 0.79
+PASS  client: a notice says why (fell from high)  ['YUKSEKTEN DUSTUN  -30 CAN']
+PASS  client: red edge fades out  
+client: stamina used up on the server
+until '1 exhausted' met after 0.02 s
+PASS  client: breathless sound played  0 -> 1
+PASS  client: breathless sound is playing on this player's audio device  
+PASS  client: stamina bar shakes  
+PASS  client: stamina bar moved off its place  <Struct 'Vector2D' (0x00000218994472D8) {x: 1.467306, y: -0.456103}>
+screenshot requested: client_exhausted
+until '1 recovered' met after 1.44 s
+PASS  client: bar stops shaking and goes back after recovery  <Struct 'Vector2D' (0x00000218994472D8) {x: 0.000000, y: 0.000000}>
+screenshots saved: 4 (requested 4)
+RESULT PASS  (25/25 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_031453_f2_07_feedback

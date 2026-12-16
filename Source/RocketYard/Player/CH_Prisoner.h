@@ -39,6 +39,7 @@ public:
 	virtual bool CanJumpInternal_Implementation() const override;
 	virtual void OnJumped_Implementation() override;
 	virtual void FellOutOfWorld(const class UDamageType& DamageType) override;
+	virtual void Landed(const FHitResult& Hit) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -183,6 +184,17 @@ public:
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
 	void ApplyHealthDamage(float Amount);
+
+	/** Local player only: game time of the last hard landing (thud and jolt played), F2-07 */
+	double GetLastHardLandingTime() const { return LastHardLandingTime; }
+
+	/** Test/diagnostics: hard landings this player felt (local player only) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
+	int32 GetHardLandingCount() const { return HardLandingCount; }
+
+	/** Test/diagnostics: the landing thud is playing on this player's audio device right now */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
+	bool IsHardLandingSoundPlaying() const;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Admin")
 	EAdminGameMode GetAdminGameMode() const { return AdminGameMode; }
@@ -463,6 +475,25 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float MaxHealth = 100.f;
+
+	/** Landing faster than this (cm/s, about a 7 m drop) costs health. F2-07 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float FallDamageMinSpeed = 1200.f;
+
+	/** Landing this fast (about a 46 m drop) takes all of MaxHealth; in between it scales */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float FallDamageLethalSpeed = 3000.f;
+
+	/** Landing faster than this (about a 4 m drop) gives the landing thud and camera jolt */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
+	float HardLandingSpeed = 900.f;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class USoundBase> HardLandingSound;
+
+	TWeakObjectPtr<class UAudioComponent> LastHardLandingAudio;
+	double LastHardLandingTime = -100.0;
+	int32 HardLandingCount = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float CurrentStamina = 100.f;

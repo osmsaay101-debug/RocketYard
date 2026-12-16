@@ -6,6 +6,8 @@
 #include "Blueprint/UserWidget.h"
 #include "Core/PC_PrisonerController.h"
 #include "GameFramework/GameStateBase.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_Stamina.h"
 #include "InputCoreTypes.h"
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
@@ -133,6 +135,29 @@ void URYTestLibrary::RebuildWidgetWithLateGameState(UUserWidget* Widget, float H
 				}
 			}
 		});
+	});
+#endif
+}
+
+void URYTestLibrary::ExhaustStaminaLater(ACH_Prisoner* Prisoner)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Prisoner ? Prisoner->GetWorld() : nullptr;
+	if (!World || !Prisoner->HasAuthority())
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakPrisoner = TWeakObjectPtr<ACH_Prisoner>(Prisoner)]()
+	{
+		if (ACH_Prisoner* P = WeakPrisoner.Get())
+		{
+			if (UCOMP_Stamina* Stamina = P->GetStaminaComponent())
+			{
+				for (int32 i = 0; i < 100 && Stamina->TryConsumeJump(); ++i)
+				{
+				}
+			}
+		}
 	});
 #endif
 }

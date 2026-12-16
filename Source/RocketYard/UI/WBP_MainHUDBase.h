@@ -360,6 +360,56 @@ private:
 	void TickNotifications(float DeltaTime);
 	void RemoveNotice(int32 Index);
 	void RefreshNoticeLabel(FHudNotice& Notice);
+
+	// F2-07 damage and fatigue feedback (WBP_MainHUD_Feedback.cpp)
+	UPROPERTY(Transient)
+	TObjectPtr<UImage> Img_DamageEdge;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> HudStaminaBorder;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class USoundBase> ExhaustedBreathSound;
+
+	TWeakObjectPtr<class APawn> FeedbackPawn;
+	float LastHealthPct = -1.f;
+	float PendingHealthDrop = 0.f;
+	float DamageFlash = 0.f;
+	bool bWasExhausted = false;
+	bool bStaminaBarTinted = false;
+	float ExhaustShakeTime = 0.f;
+	double LastBreathTime = -100.0;
+	TWeakObjectPtr<class UAudioComponent> LastBreathAudio;
+	int32 DamageFlashCount = 0;
+	int32 DamageShakeCount = 0;
+	int32 BreathPlayCount = 0;
+
+	void BuildLayout_Feedback(class UCanvasPanel* Canvas);
+	void TickFeedback(float DeltaTime);
+
+public:
+	/** Test/diagnostics (F2-07): current strength of the red screen edge, 0 = hidden */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	float GetDamageFlashAlpha() const { return DamageFlash; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	int32 GetDamageFlashCount() const { return DamageFlashCount; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	int32 GetDamageShakeCount() const { return DamageShakeCount; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	int32 GetBreathPlayCount() const { return BreathPlayCount; }
+
+	/** The breathless sound is playing on this player's audio device right now */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	bool IsBreathSoundPlaying() const;
+
+	/** True while the stamina bar shakes because stamina ran out */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|HUD")
+	bool IsStaminaBarShaking() const { return ExhaustShakeTime > 0.f; }
+
+private:
 	float HazardTimeRemaining = 0.f;
 	float LootPopTimeRemaining = 0.f;
 	bool bItemTotalsInitialized = false;

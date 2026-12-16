@@ -102,6 +102,7 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	BuildLayout_Notifications(Canvas);      // WBP_MainHUD_Notifications.cpp
 	BuildLayout_PauseAndSettings(Canvas);   // WBP_MainHUD_Pause.cpp
 	BuildLayout_UpgradeWindow(Canvas);      // WBP_MainHUD_Upgrade.cpp
+	BuildLayout_Feedback(Canvas);           // WBP_MainHUD_Feedback.cpp (drawn under the rest by z-order)
 }
 
 UOverlay* UWBP_MainHUDBase::WrapInRivetedPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, UTexture2D* PanelTex)
