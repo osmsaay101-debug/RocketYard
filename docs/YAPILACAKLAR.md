@@ -769,7 +769,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Gardiyan düştükten sonra en geç 3 sn'de kalkıyor.
   - Not: C++ `UABP_Guard` (F3-01'deki `URYCharacterAnimInstance` tabanı) + `BS_Guard_Locomotion`; `AAI_GuardPatrol` artık `PlayAnimation` çağırmıyor, durumları `GetDownPhase()`/`GetAct()` ile okunuyor; şok atışı üst gövde slotunda. StandUp klibinin 5,6–8,6 sn kısmı 1,25 hızla: 2,4 sn, gardiyanın yerde kalma süresi de bu değere bağlı. 2 oyunculu PIE (`Tools/Tests/test_f3_02_guard.py`) 13/13: devriyede (240 cm/sn) yere basan ayağın kayması %17, kovalamada (410 cm/sn) %11–14, Trip→StandUp→ayakta, kalkış 2,38 sn (sunucu ve istemci). Video `docs/test/f3_02/patrol_chase_trip.mp4`. Duman testi 14/14.
 
-- [ ] **F3-03** Üst gövde katmanı: alet sallama ve taşıma yürürken oynasın
+- [ ] **F3-03** Üst gövde katmanı: alet sallama ve taşıma yürürken oynasın — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `ABP_Prisoner` (Layered blend per bone, `spine_01`'den yukarı)
   - **Sorun:** Yürürken alet sallanamıyor ya da taşınamıyor; biri diğerini siliyor.
