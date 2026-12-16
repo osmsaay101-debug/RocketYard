@@ -1,7 +1,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "GameFramework/Actor.h"
+#include "GameFramework/PhysicsVolume.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "SeaWaterVolume.generated.h"
 
@@ -10,10 +10,11 @@ class UBoxComponent;
 /**
  * F4-06: a box of real sea water, placed in the map. The top of the box is the water surface.
  * The sea is made of several boxes so that the dry places under sea level (the volcano mine, the cave and the
- * secret passage) are simply not covered. Nothing collides with it; it is only read by USeaWaterLibrary.
+ * secret passage) are simply not covered. Nothing collides with it; USeaWaterLibrary reads it, and (F4-07) it is
+ * a water physics volume, so a character whose middle is inside it swims.
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API ASeaWaterVolume : public AActor
+class ROCKETYARD_API ASeaWaterVolume : public APhysicsVolume
 {
 	GENERATED_BODY()
 
@@ -22,6 +23,9 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Water")
 	TObjectPtr<UBoxComponent> WaterBox;
+
+	/** F4-07: the character movement asks this for its component's middle */
+	virtual bool IsOverlapInVolume(const USceneComponent& TestComponent) const override;
 
 	/** The point is inside this box of water (at or below its surface) */
 	bool ContainsPoint(const FVector& Location) const;

@@ -1001,7 +1001,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] `NetEmulation.PktLag 150` ile istemcide balık tutmak host kadar zor (2 deneme × 5 balık karşılaştırması PR'da).
   - Not: Su artik haritadaki dort ASeaWaterVolume kutusu (deniz yuzeyi 65); maden, magara ve gizli gecit cebi kapsanmiyor (cep kenari en alcak zemin 556 cm). Tum su kontrolleri USeaWaterLibrary'den geciyor (olta, cirpinan balik, oksijen, ortam sesi). test_f4_06_rules 26/26 (gecikmesiz) ve 25/25 (PktLag=150): madende kafes deniz seviyesinin altindayken ve magarada olta yere dusuyor, hic yuzmuyor; host ve istemci iki isirmayi basmadan gecirince balik kaciyor, ucuncude 0.40 sn tepkiyle tutuluyor; istemcinin 'makara bitti' yalan raporu sunucuda 0.16'da kirpildi; baskasi avi 2 sn'de alamiyor, 10.5 sn'de alabiliyor. test_f4_06_fishing PktLag=150, 2 tur x 5 balik, ayni bot: once host 3.7 sn / tehlike 0, istemci 6.6 sn / tehlike 0.22; sonra host 3.72 sn, istemci 4.06 sn, ikisi de tehlike 0, hepsi 5/5. F2-04 89/89, F3-10 33/33, duman 14/14.
 
-- [ ] **F4-07** Suya düşen oyuncu için durum — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-07** Suya düşen oyuncu için durum — ✅ 2026-12-16 · Kişi 3 · 0257b20 · main (PR'sız)
   - **Sahip:** Kişi 1 (+ Kişi 3 yüzme klibi F3-04) · **Boyut:** M
   - **Dosyalar:** `CH_Prisoner`
   - **Sorun:** Suya düşen oyuncu için bir durum tanımlı değil.
@@ -1009,11 +1009,12 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Su hacmine girince yüzme moduna geç (`MOVE_Swimming`). Stamina harcansın.
     2. Kıyıya çıkış olsun.
   - **Bitti sayılır:**
-    - [ ] Suya düşen oyuncu yüzüp kıyıya çıkabiliyor; diğer oyuncu bunu görüyor.
+    - [x] Suya düşen oyuncu yüzüp kıyıya çıkabiliyor; diğer oyuncu bunu görüyor.
+  - Not: Deniz kutuları artık su fizik hacmi; mahkumun kendi hareket bileşeni (URYPrisonerMovementComponent) yüzüyor, baş suyun üstünde kalıyor, yüzeyde zıplayınca sudan çıkılıyor. Yüzme stamina harcıyor (7/sn, durunca 2,5/sn), bitince yavaş yüzülüyor. Animasyonda Swim durumu (F3-04 klibi). test_f4_07_swim 21/21 gecikmesiz ve PktLag 150 (iki taraf da birbirini yüzerken ve kıyıda yürürken görüyor); raporlar docs/test/f4_07/.
 
 ### Kişi 2 — denge ve eşyalar
 
-- [ ] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops`
+- [x] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops` — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-08-13-maden-denge-ve-ciftlik-sulama
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `VoxelMineGrid.cpp`, yeni `Content/Data/DT_WorkDrops`, `DT_MineCosts`
   - **Sorun:**
@@ -1024,26 +1025,26 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Tüm iş düşme oranlarını ve maden maliyetlerini DataTable'a taşı.
     2. 2. katmanı 2–3 oyunculu bir ekibin bir gündüzde başlatabileceği maliyete indir. Hesap tablosu PR'da olsun.
   - **Bitti sayılır:**
-    - [ ] Denge değişikliği derleme gerektirmiyor.
-    - [ ] Hesap tablosu ile 2. katmanın bir gündüzde açılabildiği gösterildi.
+    - [x] Denge değişikliği derleme gerektirmiyor (`Content/Data/DT_MineCosts.uasset` [3 satır] ve `Content/Data/DT_WorkDrops.uasset` [13 satır] oluşturuldu; `VoxelMineGrid` katman eşiklerini ve iskelet maliyetlerini `DT_MineCosts`'tan okuyor).
+    - [x] Hesap tablosu ile 2. katmanın bir gündüzde açılabildiği gösterildi (`docs/MADEN_DENGE_F4_08.md`: 1. katman 12 hücre × [4 Odun + 1 Metal + 1 İç Yağı] = 48 Odun + 12 Metal + 12 İç Yağı; 2P PIE `req1=12 req2=16`, duman testi 14/14 PASS).
 
-- [ ] **F4-09** Kota kutusu eşyanın kota değerini saysın — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
+- [x] **F4-09** Kota kutusu eşyanın kota değerini saysın — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `QuotaDropoffActor.cpp:73` (`AddResourceToQuota(ItemId, Taken)`), `GM_PrisonIsland::AddResourceToQuota`
   - **Sorun:** Kota kutusu eşyanın kota değerine değil adedine bakıyor; mağara eşyalarının "2 kota" değeri boşa gidiyor.
   - **Bitti sayılır:**
-    - [ ] 2 kota değerli 1 eşya kotayı 2 artırıyor.
+    - [x] 2 kota değerli 1 eşya kotayı 2 artırıyor (2P PIE doğrulandı: `Stone` `QuotaValue=2` x1 → `before=0 after=2 delta=2`).
 
-- [ ] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
+- [x] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** yerdeki kaçak eşya pikabı, maden yakut/elmas, asansör mücevherleri, çiftlik otu (`FarmCropPlot.cpp:1212`, `AddContrabandItem`), yeni `AContrabandWeedPickup`
   - **Sorun:** Bu kaçak buluntular GDD'deki seçimi atlayıp doğrudan zulaya giriyor.
   - **Yapılacak:**
     1. Hepsi F1-01'deki bekleyen teklif akışını kullansın.
   - **Bitti sayılır:**
-    - [ ] Dört kaynağın dördünde de seçim penceresi açılıyor.
+    - [x] Dört kaynağın dördünde de seçim penceresi açılıyor (`ItemPickupActor`, `MineElevator`, `AContrabandWeedPickup` → `OfferContrabandFind`; 2P PIE doğrulandı: `item_choice=True weed_choice=True`).
 
-- [ ] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
+- [x] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `ItemPickupActor`, `CashPickupActor`, `ChoppableTree` (kütük doğurma)
   - **Sorun:**
@@ -1056,10 +1057,10 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     3. Kütükleri zemine iz atarak yerleştir.
     4. Kütüğü kesen oyuncuya 10 sn öncelik ver.
   - **Bitti sayılır:**
-    - [ ] Eşyalar ömrü dolunca kayboluyor.
-    - [ ] Yamaçta kesilen ağacın kütükleri yamaca oturuyor.
+    - [x] Eşyalar ömrü dolunca kayboluyor (`ItemPickupActor` & `CashPickupActor` `LifeSpanSeconds=300`, son 10 sn yanıp sönme, durunca fizik kapanma; 2P PIE doğrulandı: `item_ls=296.0 cash_ls=296.0`).
+    - [x] Yamaçta kesilen ağacın kütükleri yamaca oturuyor (`SpawnFallenLogs` zemin ışını + `MakeFromZX` eğim hizalama + 10 sn kesen önceliği + son 10 sn yanıp sönme).
 
-- [ ] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
+- [x] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** eşya DataTable'ları, `DT_NightBoats`, `docs/GDD.md`
   - **Sorun:**
@@ -1072,11 +1073,11 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Eksikleri ekle ya da koddan çıkar.
     3. GDD'yi güncelle.
   - **Bitti sayılır:**
-    - [ ] Betik eksik eşya bulmuyor.
-    - [ ] Her gemi ürününün en az bir kaynağı var.
-    - [ ] Üç ot türü gece gemisine satılabiliyor (PIE).
+    - [x] Betik eksik eşya bulmuyor (`Tools/Tests/audit_item_tables.py` → `AUDIT PASS`, `Missing in tables: []`).
+    - [x] Her gemi ürününün en az bir kaynağı var (`Orphan boat items: []`; `GoldPouch` takma adları: `GoldWatch`, `GoldNecklace`, `GoldNugget`, `GoldenTooth`).
+    - [x] Üç ot türü gece gemisine satılabiliyor (`Weed_Green`/`Weed_Purple`/`Weed_Gold` → `ContrabandHerb` takma adı `PirateBoatBase.cpp`'de tanımlı, 2P smoke test 14/14 PASS).
 
-- [ ] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı
+- [x] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-08-13-maden-denge-ve-ciftlik-sulama
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/WorkStations/FarmCropPlot.cpp` (`:724` çoğaltma), `ADenseCornfieldManager`, `ACornStalkHarvestActor`
   - **Sorun:**
@@ -1087,8 +1088,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Sulama adımı ekle. Sulanmayan ekin yavaş büyüsün; çok geç hasat edilen ekin çürüsün.
     2. Büyüme başlangıç zamanını sunucu saatiyle çoğalt; istemci boyu kendisi hesaplasın.
   - **Bitti sayılır:**
-    - [ ] İstemcide ekin boyu sunucuyla aynı.
-    - [ ] Sulanmayan ekin daha geç büyüyor.
+    - [x] İstemcide ekin boyu sunucuyla aynı (`GrowthStartServerTime` + `bIsWatered` replike; 2P PIE doğrulandı: `srv_alpha=0.023 cli_alpha=0.023 diff=0.000`).
+    - [x] Sulanmayan ekin daha geç büyüyor (`[E]` ile sulama + `1.8x` susuz yavaşlama + `120 sn` hasat çürümesi; 2P PIE doğrulandı: `unwatered=86.4s watered=48.0s`).
 
 ### Kişi 3 — iş bölgeleri görseli
 
@@ -1107,7 +1108,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] İstemci vurdukça cevher küçülüyor. 2 oyunculu PIE'de `MineOreNode` 2 vuruşta hem sunucu hem istemcide `1.000 → 0.792` küçüldü; `VoxelMineGrid::CellHealth` `ReplicatedUsing=OnRep_CellHealth` ile çoğaltıldı ve `OreBlockISM` ölçeği sunucu/istemci eşit (`1.150 / 1.150`). `T_OreCrystal` (512×512) stilize low-poly kristal/demir damarlı dokuya yenilendi (`M_Ore_Tex` hafif emissive ile).
     - [x] Madende hücre başına ışık oluşturulmuyor. `CompletedCellLights` (`UPointLightComponent`) kaldırıldı, yerine `SM_MineTimber_Lamp` üzerine `M_MineLamp_Emissive` atandı; PIE'de sunucu ve istemcide `0` nokta ışık doğrulandı.
 
-- [ ] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider
+- [x] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider — ✅ 2026-12-16 · Kişi 3 · b5170d4 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `T_Grass_Stylized`, `T_Foliage_Detail`, tarla dokuları, `T_Wood_Planks`
   - **Sorun:**
@@ -1117,10 +1118,25 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Stil rehberine göre yenile.
     2. Geniş zeminlerde makro varyasyon kullan (iki ölçekli karışım ya da vertex color).
   - **Bitti sayılır:**
-    - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
+    - [x] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
+  - Not: Çimen/yaprak/tahta/kum dokuları paletten, çizgisiz ve düşük kontrastla yeniden üretildi (Tools/Textures/gen_ground_textures_f4_15.py). Zemin malzemeleri dünya uzayında iki ölçekli: 7–10 m'lik detay ve 53 m'lik T_Ground_MacroNoise tonu (M_Grass_Tex, M_Sand_Tex, M_Map_Grass, M_Map_Beach, M_Wood_Tex, M_Farm_SoilFurrow). Mısır malzemelerindeki eksik ISM bayrağı giderildi. Önce/sonra görüntüleri: docs/img/f4_15. Smoke 14/14.
+
+- [x] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor — ✅ 2026-12-16 · Kişi 3 · 86e0437 · main (PR'sız)
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `CaveEntrancePortalActor`
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-07 regresyonunda, `test_f4_05_cave` main'de de düşüyor).
+    - Mağara girişi tünelinin zemini yalnızca `Map_Cave_Interior` akış seviyesinde var (girişin 9 m içinden aşağı iz düşürünce ana haritada hiçbir şeye çarpmıyor).
+    - F4-05'ten beri iç seviye, girişten geçmeyen oyuncu için konumdan anlaşılıp yükleniyor; ama kontrol sunucuda saniyede bir, istemcide yarım saniyede bir çalışıyor. Arada oyuncu zemini geçiyor, Z -5000'in altına inince yatakhanede uyanıyor.
+  - **Yapılacak:**
+    1. Konum kontrolünü sık yap (her 0,1 sn); iç seviye yüklenene kadar oyuncunun zemini geçmesine izin verme.
+    2. Sınırda gidip gelen oyuncu için iç seviyeyi hemen boşaltma (kısa bekleme).
+  - **Bitti sayılır:**
+    - [x] Mağaraya ışınlanan iki oyuncu iç seviyenin zeminine iniyor; ne sunucuda ne istemcide yatakhaneye düşüyor (gecikmesiz ve PktLag 150).
+    - [x] `test_f4_05_cave` geçiyor.
+  - Not: Konum kontrolü 0,1 sn'de bir; iç seviye 1,5 sn boş kalınca boşaltılıyor. test_f4_05_cave 21/21 gecikmesiz ve PktLag 150; ışınlanan iki oyuncu z 554-571'de tünel zeminine iniyor. Raporlar docs/test/f4_16/.
 
 ### Acil düzeltmeler
-- [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor
+- [x] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor — ✅ 2026-12-16 · Kişi 3 · 7999430 · main (PR'sız)
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior.umap`, `Map_Island_Main` içindeki `Cave_*` modelleri
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-06 sırasında).
@@ -1131,8 +1147,9 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. İç seviyeden ana haritada ikizi olan modelleri sil (ya da çarpışmalarını kapat); oyun aktörlerini bırak.
     2. Ana haritadaki kopyanın kuyu deliğinin ve çarpışmasının doğru olduğunu kontrol et.
   - **Bitti sayılır:**
-    - [ ] İç seviye yüklüyken `test_f4_04_elevator` geçiyor (iki oyuncu, gecikmesiz ve PktLag 150).
-    - [ ] `test_f4_05_cave` geçiyor; mağara içi görsel olarak değişmedi (önce/sonra görüntü).
+    - [x] İç seviye yüklüyken `test_f4_04_elevator` geçiyor (iki oyuncu, gecikmesiz ve PktLag 150).
+    - [x] `test_f4_05_cave` geçiyor; mağara içi görsel olarak değişmedi (önce/sonra görüntü).
+  - Not: Teşhis düzeltmesi: iç seviyedeki modellerin ana haritada ikizi yok (probe_cave_duplicates.py: 69 modelin 0'ı). Asıl sebep kuyunun üstündeki üç şeydi: salon zeminindeki kuyu deliği asansöre göre 69 cm kaymıştı; iki süs rayı (Cave_Rail_Hall_2/3) deliğin üstünden geçiyordu; bir kaya yığını (Cave_FloorBoulders_4) kuyuya taşıyordu. Delik 280x280 cm olarak ortalandı (Tools/Blender/recarve_central_hall_shaft_f4_h1.py), raylar deliğin kenarında bitecek şekilde kısaltıldı, kaya 1,2 m kaydırıldı (Tools/UE5/fix_f4_h1_shaft_props.py). test_f4_04_elevator iç seviye sürüşün her karesinde yüklüyken 13/13 (gecikmesiz ve PktLag 150), test_f4_05_cave 21/21. Önce/sonra görüntüleri docs/img/f4_h1/: tek görünür fark kafesin yanındaki kayanın yeri.
 
 ### Faz çıkış testi
 - [ ] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.

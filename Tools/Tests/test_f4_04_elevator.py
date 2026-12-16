@@ -40,6 +40,11 @@ def per_tick(dt):
         e = elevator(k)
         if not e:
             continue
+        # F4-H1: is the cave interior level (the hall around the top of the shaft) loaded in this world during the ride?
+        portals = T.actors(k, unreal.CaveEntrancePortalActor)
+        if portals and S["phase"] in ("up", "down"):
+            S.setdefault("interior", {0: [], 1: []})[k].append(
+                portals[0].is_interior_loaded_on_server() if k == 0 else portals[0].is_interior_loaded_on_this_client())
         cz = e.get_editor_property("cage_mesh").get_world_location().z
         el = e.get_actor_location()
         for p in prisoners(k):
@@ -87,6 +92,10 @@ def check():
     out = T.CTX.get("out")
     if out:
         json.dump(S["rec"], open(os.path.join(out, "ride_%s.json" % LABEL), "w"))
+    for k in (0, 1):
+        il = S.get("interior", {}).get(k, [])
+        T.log("[%s] %s: cave interior loaded in %d of %d ride frames" % (LABEL, T.side(k), sum(il), len(il)))
+        T.check("[%s] %s: the cave interior was loaded for the whole ride" % (LABEL, T.side(k)), bool(il) and all(il), "%d/%d" % (sum(il), len(il)))
     for k in (0, 1):
         rec = S["rec"][k]
         moving = [r for r in rec if r[1] in ("up", "down")]

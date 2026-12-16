@@ -1,0 +1,44 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "RYPrisonerMovementComponent.generated.h"
+
+/**
+ * F4-07: the prisoners' character movement. Adds swimming in the sea water volumes (ASeaWaterVolume):
+ * - the body floats with its head above the surface (immersion depth from the real water surface),
+ * - swimming tires: stamina drains (COMP_Stamina) and an exhausted swimmer is slower,
+ * - jump at the surface to climb out onto a pier or rocks; beaches can be swum and walked out of.
+ * Everything here is plain movement state, so the server and the owning client predict it the same way.
+ */
+UCLASS()
+class ROCKETYARD_API URYPrisonerMovementComponent : public UCharacterMovementComponent
+{
+	GENERATED_BODY()
+
+public:
+	URYPrisonerMovementComponent();
+
+	virtual float ImmersionDepth() const override;
+	virtual float GetMaxSpeed() const override;
+	virtual bool CanAttemptJump() const override;
+	virtual bool DoJump(bool bReplayingMoves, float DeltaTime) override;
+
+	/** Upward speed of a jump out of the water (higher than on land: a kick and a pull onto the edge) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming")
+	float WaterJumpZVelocity = 640.f;
+
+	/** Swim speed multiplier while stamina is exhausted */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming")
+	float ExhaustedSwimSpeedScale = 0.55f;
+
+	/** A jump out of the water is possible while at most this much of the body is under water */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming")
+	float MaxImmersionToJumpOut = 0.92f;
+
+protected:
+	virtual void OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity) override;
+
+private:
+	float TimeSinceWaterJump = 10.f;
+};

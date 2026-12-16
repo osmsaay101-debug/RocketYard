@@ -178,3 +178,57 @@ struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CoinCost = 200;
 };
+
+USTRUCT(BlueprintType)
+struct FWorkDropRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName WorkType = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FName ItemId = NAME_None;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	FText DisplayName;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	EItemCategory Category = EItemCategory::LegalQuota;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 BaseValue = 10;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 QuotaValue = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 Quantity = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	float DropChance = 1.0f;
+};
+
+USTRUCT(BlueprintType)
+struct FMineCostRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 LayerNum = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 CellsRequiredToUnlockNext = 12;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 WoodPerCell = 4;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 MetalPerCell = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 TallowPerCell = 1;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
+	int32 IronOreDropQty = 3;
+};

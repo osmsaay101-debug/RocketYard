@@ -1,4 +1,5 @@
 #include "Player/CH_Prisoner.h"
+#include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
@@ -73,7 +74,8 @@ namespace
 	constexpr float GetUpSeconds = 1.2f;
 }
 
-ACH_Prisoner::ACH_Prisoner()
+ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer.SetDefaultSubobjectClass<URYPrisonerMovementComponent>(ACharacter::CharacterMovementComponentName))
 {
 	bReplicates = true;
 	PrimaryActorTick.bCanEverTick = true;

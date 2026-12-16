@@ -56,22 +56,33 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// Take only what today's quota still needs; tools, supports and spare goods stay in the basket
+	// F4-09: Count each item's QuotaValue (e.g. cave finds worth 2 quota per unit) instead of raw item count.
 	TArray<FName> ItemIds;
+	TMap<FName, int32> ItemQuotaValues;
 	for (const FInventoryItemData& Item : Stash->LegalBasket)
 	{
 		ItemIds.AddUnique(Item.ItemId);
+		const int32 UnitVal = FMath::Max(1, Item.QuotaValue);
+		int32& BestVal = ItemQuotaValues.FindOrAdd(Item.ItemId);
+		BestVal = FMath::Max(BestVal, UnitVal);
 	}
 
 	int32 TotalDelivered = 0;
 	for (const FName ItemId : ItemIds)
 	{
 		const int32 Wanted = GM->GetRemainingQuota(ItemId);
-		const int32 Taken = Wanted > 0 ? Stash->TakeItem(false, ItemId, Wanted) : 0;
-		if (Taken > 0)
+		if (Wanted <= 0)
 		{
-			GM->AddResourceToQuota(ItemId, Taken);
-			TotalDelivered += Taken;
+			continue;
+		}
+		const int32 UnitQuotaValue = FMath::Max(1, ItemQuotaValues.FindRef(ItemId));
+		const int32 MaxUnitsNeeded = FMath::DivideAndRoundUp(Wanted, UnitQuotaValue);
+		const int32 TakenUnits = Stash->TakeItem(false, ItemId, MaxUnitsNeeded);
+		if (TakenUnits > 0)
+		{
+			const int32 QuotaPoints = TakenUnits * UnitQuotaValue;
+			GM->AddResourceToQuota(ItemId, QuotaPoints);
+			TotalDelivered += QuotaPoints;
 		}
 	}
 

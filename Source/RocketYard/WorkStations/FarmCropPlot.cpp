@@ -13,6 +13,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
+#include "GameFramework/GameStateBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
 
@@ -723,6 +724,73 @@ void AFarmCropPlot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AFarmCropPlot, PlotState);
 	DOREPLIFETIME(AFarmCropPlot, RemainingHits);
+	DOREPLIFETIME(AFarmCropPlot, bIsWatered);
+	DOREPLIFETIME(AFarmCropPlot, GrowthStartServerTime);
+	DOREPLIFETIME(AFarmCropPlot, ReadyStartServerTime);
+}
+
+float AFarmCropPlot::GetServerNow() const
+{
+	if (const UWorld* World = GetWorld())
+	{
+		if (const AGameStateBase* GS = World->GetGameState())
+		{
+			return GS->GetServerWorldTimeSeconds();
+		}
+		return World->GetTimeSeconds();
+	}
+	return 0.f;
+}
+
+float AFarmCropPlot::GetEffectiveGrowthDuration() const
+{
+	const float Base = FMath::Max(1.f, GrowthDurationSeconds);
+	return bIsWatered ? Base : (Base * FMath::Max(1.f, UnwateredGrowthMultiplier));
+}
+
+float AFarmCropPlot::GetCurrentGrowthAlpha() const
+{
+	if (PlotState == EFarmPlotState::ReadyToHarvest)
+	{
+		return 1.f;
+	}
+	if (PlotState != EFarmPlotState::Growing)
+	{
+		return 0.f;
+	}
+	const float Elapsed = FMath::Max(0.f, GetServerNow() - GrowthStartServerTime);
+	return FMath::Clamp(Elapsed / GetEffectiveGrowthDuration(), 0.f, 1.f);
+}
+
+void AFarmCropPlot::Interact_Implementation(AController* Interactor)
+{
+	if (!HasAuthority() || !Interactor || PlotState != EFarmPlotState::Growing)
+	{
+		return;
+	}
+	if (bIsWatered)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu ekin zaten sulandi.")));
+		}
+		return;
+	}
+	bIsWatered = true;
+	RefreshVisualState();
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ekin sulandi! Normal hizda buyuyor.")), ENotifySeverity::Success);
+	}
+}
+
+FText AFarmCropPlot::GetInteractPrompt_Implementation() const
+{
+	if (PlotState == EFarmPlotState::Growing && !bIsWatered)
+	{
+		return FText::FromString(TEXT("[E] Ekini Sula (Hizli Buyur)"));
+	}
+	return FText::GetEmpty();
 }
 
 void AFarmCropPlot::BeginPlay()
@@ -758,7 +826,7 @@ void AFarmCropPlot::RefreshVisualState()
 	else if (PlotState == EFarmPlotState::Growing)
 	{
 		CropMesh->SetVisibility(true);
-		const float Alpha = FMath::Clamp(GrowthElapsed / FMath::Max(1.f, GrowthDurationSeconds), 0.f, 1.f);
+		const float Alpha = GetCurrentGrowthAlpha();
 		const float ScaleFactor = FMath::Lerp(0.22f, 1.0f, Alpha);
 		CropMesh->SetRelativeScale3D(SavedCropScale * ScaleFactor);
 	}
@@ -855,21 +923,26 @@ void AFarmCropPlot::ApplyHoeHit(ACH_Prisoner* Farmer, const FVector& ImpactPoint
 	else if (PlotState == EFarmPlotState::NeedsTilling)
 	{
 		PlotState = EFarmPlotState::Growing;
-		GrowthElapsed = 0.f;
+		bIsWatered = false;
+		GrowthStartServerTime = GetServerNow();
+		ReadyStartServerTime = 0.f;
 		RemainingHits = HitsToHarvest;
 		RefreshVisualState();
 		TrySpawnFarmMole();
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprak capalandi! Yeni ekin buyuyor... (48 sn)")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprak capalandi! [E] ile sularsan daha hizli buyur.")));
 		}
 	}
 	else if (PlotState == EFarmPlotState::Growing)
 	{
-		const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(GrowthDurationSeconds - GrowthElapsed));
+		const float RemainingSec = GetEffectiveGrowthDuration() * (1.f - GetCurrentGrowthAlpha());
+		const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(RemainingSec));
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Ekin hala buyuyor... (~%d sn kaldi)"), SecLeft)));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("Ekin buyuyor (%s)... (~%d sn kaldi)"),
+				bIsWatered ? TEXT("sulandi") : TEXT("susuz - [E] sula"), SecLeft)));
 		}
 	}
 }
@@ -891,17 +964,27 @@ void AFarmCropPlot::Tick(float DeltaTime)
 
 	if (PlotState == EFarmPlotState::Growing)
 	{
-		GrowthElapsed += DeltaTime;
-		const float Alpha = FMath::Clamp(GrowthElapsed / FMath::Max(1.f, GrowthDurationSeconds), 0.f, 1.f);
+		const float Alpha = GetCurrentGrowthAlpha();
 		if (CropMesh)
 		{
 			CropMesh->SetRelativeScale3D(SavedCropScale * FMath::Lerp(0.22f, 1.0f, Alpha));
 		}
 
-		if (HasAuthority() && GrowthElapsed >= GrowthDurationSeconds)
+		if (HasAuthority() && Alpha >= 1.f)
 		{
 			PlotState = EFarmPlotState::ReadyToHarvest;
+			ReadyStartServerTime = GetServerNow();
 			RemainingHits = HitsToHarvest;
+			RefreshVisualState();
+		}
+	}
+	else if (HasAuthority() && PlotState == EFarmPlotState::ReadyToHarvest && ReadyStartServerTime > 0.f && RotAfterReadySeconds > 0.f)
+	{
+		if ((GetServerNow() - ReadyStartServerTime) >= RotAfterReadySeconds)
+		{
+			PlotState = EFarmPlotState::NeedsTilling;
+			bIsWatered = false;
+			ReadyStartServerTime = 0.f;
 			RefreshVisualState();
 		}
 	}
@@ -1209,13 +1292,14 @@ void AContrabandWeedPickup::Interact_Implementation(AController* Interactor)
 	RespawnTimer = 0.f;
 	RefreshWeedVisual();
 
-	Stash->AddContrabandItem(WeedItem);
-
+	// F4-10: Route contraband weed harvest through the server-authoritative guard/stash choice prompt.
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("Kacak bitki toplandi: %s ($%d) -> Gizli Zulaya eklendi!"),
-			*WeedItem.DisplayName.ToString(), WeedItem.BaseValue)), ENotifySeverity::Success);
+		PC->OfferContrabandFind(WeedItem, this);
+	}
+	else
+	{
+		Stash->AddContrabandItem(WeedItem);
 	}
 
 	// 32% chance a Thief Mole pops up right at your feet to steal your stash!

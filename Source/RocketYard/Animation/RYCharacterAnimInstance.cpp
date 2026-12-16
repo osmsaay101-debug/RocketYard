@@ -261,6 +261,7 @@ namespace RYAnim
 		case ERYAnimState::Act:        return TEXT("Act");
 		case ERYAnimState::Trip:       return TEXT("Trip");
 		case ERYAnimState::StandUp:    return TEXT("StandUp");
+		case ERYAnimState::Swim:       return TEXT("Swim");
 		default:                       return TEXT("?");
 		}
 	}
@@ -614,6 +615,21 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 		{
 			SetState(ERYAnimState::StandUp, INDEX_NONE, 0.2f);
 		}
+		return;
+	}
+
+	// F4-07: swimming
+	if (In.bSwimming && Has(ERYAnimState::Swim))
+	{
+		if (Current != ERYAnimState::Swim)
+		{
+			SetState(ERYAnimState::Swim, INDEX_NONE, 0.3f);
+		}
+		return;
+	}
+	if (Current == ERYAnimState::Swim)
+	{
+		SetState(In.bInAir && Has(ERYAnimState::InAir) ? ERYAnimState::InAir : ERYAnimState::Locomotion, INDEX_NONE, 0.25f);
 		return;
 	}
 
@@ -1297,6 +1313,7 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::HandsUp, HandsUp);
 	SetClip(ERYAnimState::Trip, Trip);
 	SetClip(ERYAnimState::StandUp, StandUp);
+	SetClip(ERYAnimState::Swim, Swim);
 	Config.Acts = Acts;
 	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)
 	{

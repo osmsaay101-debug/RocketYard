@@ -48,11 +48,11 @@ void ACaveEntrancePortalActor::BeginPlay()
 		}
 		if (HasAuthority())
 		{
-			World->GetTimerManager().SetTimer(InsideRefreshTimer, this, &ACaveEntrancePortalActor::RefreshInsideByLocation, 1.0f, true, 1.0f);
+			World->GetTimerManager().SetTimer(InsideRefreshTimer, this, &ACaveEntrancePortalActor::RefreshInsideByLocation, InsideRefreshInterval, true, InsideRefreshInterval);
 		}
 		else
 		{
-			World->GetTimerManager().SetTimer(InsideRefreshTimer, this, &ACaveEntrancePortalActor::RefreshLocalInteriorByLocation, 0.5f, true, 0.5f);
+			World->GetTimerManager().SetTimer(InsideRefreshTimer, this, &ACaveEntrancePortalActor::RefreshLocalInteriorByLocation, InsideRefreshInterval, true, InsideRefreshInterval);
 		}
 	}
 }
@@ -71,11 +71,12 @@ void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 		return;
 	}
 	const bool bInside = IsInsideCaveZone(Me->GetActorLocation());
+	EmptyTime = bInside ? 0.f : EmptyTime + InsideRefreshInterval;
 	if (bInside && !bClientInteriorLoaded)
 	{
 		EnsureInteriorLoadedForPrisoner(Me);
 	}
-	else if (!bInside && bClientInteriorLoaded)
+	else if (!bInside && bClientInteriorLoaded && EmptyTime >= UnloadAfterEmptySeconds)
 	{
 		InsidePrisoners.Remove(Me);
 		if (bHideVeilWhenInside && DarknessVeilMesh)
@@ -125,8 +126,10 @@ void ACaveEntrancePortalActor::RefreshInsideByLocation()
 		}
 	}
 	InsidePrisoners = MoveTemp(Now);
+	EmptyTime = InsidePrisoners.Num() > 0 ? 0.f : EmptyTime + InsideRefreshInterval;
 
-	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && bInteriorLoaded)
+	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && bInteriorLoaded
+		&& EmptyTime >= UnloadAfterEmptySeconds)
 	{
 		UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
 		bInteriorLoaded = false;

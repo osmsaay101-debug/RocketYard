@@ -156,11 +156,14 @@ void AMineShaftRockLayer::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& Hi
 				GemItem.BaseValue = bDiamond ? 360 : 190;
 				GemItem.QuotaValue = 0;
 				GemItem.Quantity = 1;
-				Stash->AddContrabandItem(GemItem);
-
+				// F4-10: Route elevator contraband gems through the guard/stash choice prompt.
 				if (PC)
 				{
-					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Katman %d kirildi! +%d Tas + KACAK %s buldun! Asansor derinlestirildi!"), LayerIndex + 1, StoneItem.Quantity, bDiamond ? TEXT("VOLKAN ELMASI") : TEXT("MADEN YAKUTU"))), ENotifySeverity::Success);
+					PC->OfferContrabandFind(GemItem, this);
+				}
+				else
+				{
+					Stash->AddContrabandItem(GemItem);
 				}
 			}
 			else if (PC)

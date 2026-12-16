@@ -14,6 +14,8 @@ class USoundBase;
 class UMaterialInterface;
 class AMineElevator;
 class ACH_Prisoner;
+class UDataTable;
+struct FMineCostRow;
 
 UENUM(BlueprintType)
 enum class EVoxelCellState : uint8
@@ -186,6 +188,15 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	bool bStartEmptyHollow = false;
+
+	/** F4-08: DataTable driving per-layer unlock cell count and wood/metal/tallow shoring costs (no recompile needed). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> MineCostsTable;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
+	int32 GetRequiredCellsForLayer(int32 LayerNum) const;
+
+	void GetCellShoringCostsForLayer(int32 LayerNum, int32& OutWood, int32& OutMetal, int32& OutTallow) const;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|VoxelMine")
 	bool IsGhostSupportComponent(const UPrimitiveComponent* Comp) const;

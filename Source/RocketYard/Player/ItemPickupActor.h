@@ -17,7 +17,15 @@ class ROCKETYARD_API AItemPickupActor : public AActor, public IInteractableInter
 public:
 	AItemPickupActor();
 
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Item")
+	float LifeSpanSeconds = 300.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Item")
+	float BlinkLeadSeconds = 10.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_ItemData, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	FInventoryItemData ItemData;
@@ -41,4 +49,8 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> ItemMesh;
+
+	float SpawnAge = 0.f;
+	bool bPhysicsSettled = false;
+	bool bBlinkVisible = true;
 };
