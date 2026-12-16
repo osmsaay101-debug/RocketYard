@@ -780,7 +780,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Kütük taşırken yürüme animasyonu oynuyor.
   - Not: Üst gövde, F3-01'deki C++ grafikte: alet sallama ve itme `UpperBody` slotunda (`Spine` ve üstü), taşıma ve fener/alet tutma omuz maskeli kaplama katmanı. 2 oyunculu PIE (`Tools/Tests/test_f3_03_upper_body.py`) 24/24: koşarken (640 cm/sn) üç sallama boyunca durum Locomotion kaldı, yere basan ayağın kayması %5; yürürken itmede %8; kütük taşırken Carry kaplaması tam ağırlıkta, bacaklar yürüyor, kayma %8 (sunucu ve istemci). Video `docs/test/f3_03/carry_and_run_swing.mp4`.
 
-- [ ] **F3-04** Eksik klipleri V3 iskeletine retarget et
+- [ ] **F3-04** Eksik klipleri V3 iskeletine retarget et — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Content/Art/Characters/Rigged/Anim_Prisoner_V3_*`, `Anim_Guard_V3_*`
   - **Eksik klipler:**
