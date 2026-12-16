@@ -9,7 +9,8 @@ Rocket Yard - Black Market Boat (SM_Boat_BlackMarket) Importer & Map Placement
 import os
 import unreal
 
-SHIP_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships\Boat_BlackMarket"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SHIP_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships\Boat_BlackMarket")
 DEST_UE   = "/Game/Art/Ships/Boat_BlackMarket"
 TEX_UE    = f"{DEST_UE}/Textures"
 NAME      = "SM_Boat_BlackMarket"

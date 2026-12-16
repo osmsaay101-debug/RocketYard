@@ -20,7 +20,7 @@ import bmesh
 from mathutils import Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OBJ_PATH = os.path.normpath(os.path.join(HERE, "..", "..", "Content", "Art", "Cave", "SM_Cave_CentralHall.obj"))
+OBJ_PATH = os.path.normpath(os.path.join(HERE, "..", "..", "SourceArt", "Art", "Cave", "SM_Cave_CentralHall.obj"))
 H = 140.0                 # new hole half width (259 cm cage + 10 cm a side)
 TOP, BOTTOM = 0.0, -64.0
 OLD_X, OLD_Y0, OLD_Y1 = 131.0, -214.0, 76.0

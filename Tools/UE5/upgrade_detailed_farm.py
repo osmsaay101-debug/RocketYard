@@ -11,7 +11,8 @@ import math
 import os
 import unreal
 
-FARM_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MapOverhaul\Farm"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+FARM_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\MapOverhaul\Farm")
 TEX_DISK  = os.path.join(FARM_DISK, "Textures")
 DEST_UE   = "/Game/Art/MapOverhaul/Farm"
 TEX_UE    = f"{DEST_UE}/Textures"

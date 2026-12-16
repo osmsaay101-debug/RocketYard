@@ -13,7 +13,8 @@ import math
 import os
 import bpy
 
-OUT_PATH = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MineElevator\SM_MineTimber_Lamp.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_PATH = os.path.join(_RY_ROOT, "SourceArt", r"Art\MineElevator\SM_MineTimber_Lamp.fbx")
 
 
 def make_mat(name, rgba, metallic=0.6, roughness=0.45, emission=None, em_strength=3.0):

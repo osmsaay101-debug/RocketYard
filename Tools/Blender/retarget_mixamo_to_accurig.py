@@ -7,7 +7,8 @@ from mathutils import Matrix, Vector
 
 ACCURIG_FBX = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\accurig_prisoner\Actor\SK_Prisoner_V2\autorig_actor.fbx"
 MIXAMO_WALK_FBX = r"c:\Users\Taha\Downloads\Walking.fbx"
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\AccuRIG"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\AccuRIG")
 PREVIEW_PATH = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\accurig_walk_check.png"
 
 os.makedirs(OUT_DIR, exist_ok=True)

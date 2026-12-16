@@ -18,10 +18,10 @@ import bmesh
 import numpy as np
 from mathutils import Vector, Matrix
 
-PROJECT_ROOT = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard"
-TOOLS_DIR = os.path.join(PROJECT_ROOT, "Content", "Art", "Tools")
-FISH_DIR = os.path.join(PROJECT_ROOT, "Content", "Art", "Fishing")
-UI_DIR = os.path.join(PROJECT_ROOT, "Content", "UI", "Theme", "ConceptC")
+PROJECT_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+TOOLS_DIR = os.path.join(PROJECT_ROOT, "SourceArt", "Art", "Tools")
+FISH_DIR = os.path.join(PROJECT_ROOT, "SourceArt", "Art", "Fishing")
+UI_DIR = os.path.join(PROJECT_ROOT, "SourceArt", "UI", "Theme", "ConceptC")
 
 ROD_FBX = os.path.join(TOOLS_DIR, "SM_Tool_FishingRod.fbx")
 ROD_BACKUP_FBX = os.path.join(TOOLS_DIR, "SM_Tool_FishingRod_ORIG_BAK.fbx")

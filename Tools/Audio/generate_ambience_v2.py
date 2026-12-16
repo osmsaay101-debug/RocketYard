@@ -26,7 +26,7 @@ import numpy as np
 
 SR = 44100
 OUT_DIR = sys.argv[1] if len(sys.argv) > 1 else os.path.join(
-    os.path.dirname(os.path.abspath(__file__)), "..", "..", "Content", "Audio", "Environment")
+    os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt", "Audio", "Environment")
 PREVIEW_DIR = sys.argv[2] if len(sys.argv) > 2 else None
 
 

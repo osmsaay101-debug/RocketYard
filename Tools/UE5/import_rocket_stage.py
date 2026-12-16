@@ -3,7 +3,8 @@
 import os
 import unreal
 
-ROCKET_SRC = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+ROCKET_SRC = os.path.join(_RY_ROOT, "SourceArt", r"Art\Rocket")
 DEST_PATH = "/Game/Art/Rocket"
 
 

@@ -13,7 +13,7 @@ single game flush to the millimeter on the 6 casino tables + rear VIP cashier co
   - Ceiling (Z=1.42):                       3 Ornate Brass & Emerald Casino Lamp Chandeliers
 
 Output:
-  - Content/Art/Ships/Boat_Casino/SM_Boat_Casino_Games.fbx
+  - SourceArt/Art/Ships/Boat_Casino/SM_Boat_Casino_Games.fbx
 """
 import math
 import os
@@ -21,7 +21,8 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix
 
-OUT_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships\Boat_Casino\SM_Boat_Casino_Games.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships\Boat_Casino\SM_Boat_Casino_Games.fbx")
 Z_TABLE = 0.792   # Exact measured table-top surface in SM_Boat_Casino raw meters (at 3.2x -> 253.4cm)
 
 

@@ -1,6 +1,6 @@
 """
 Chroma-key (#FF00FF) alpha matting, despill, tight crop, and resize for the 6 hand-painted
-Hurda-Pop UI Sprite Kit assets -> saves crisp RGBA PNGs into Content/UI/Theme/ConceptC/.
+Hurda-Pop UI Sprite Kit assets -> saves crisp RGBA PNGs into SourceArt/UI/Theme/ConceptC/.
 Uses Blender's bundled image loader + numpy.
 """
 
@@ -11,7 +11,8 @@ import bpy
 import numpy as np
 
 ART_DIR = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311"
-UI_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\UI\Theme\ConceptC"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+UI_DIR = os.path.join(_RY_ROOT, "SourceArt", r"UI\Theme\ConceptC")
 os.makedirs(UI_DIR, exist_ok=True)
 
 JOBS = [

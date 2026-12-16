@@ -21,8 +21,9 @@ SRC_NM = os.path.join(SRC_FBM, "prisoner_character_3d_model_normal.jpg")
 SRC_RG = os.path.join(SRC_FBM, "prisoner_character_3d_model_roughness.jpg")
 SRC_MT = os.path.join(SRC_FBM, "prisoner_character_3d_model_metallic.jpg")
 
-TEX_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\Textures"
-OUT_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\Rigged\SK_Prisoner_V3_Clean.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+TEX_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\Textures")
+OUT_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\Rigged\SK_Prisoner_V3_Clean.fbx")
 PREVIEW_DIR = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\prisoner_v3_clean"
 
 OUT_BC = os.path.join(TEX_DIR, "T_SK_Prisoner_V3_BaseColor.png")

@@ -17,7 +17,7 @@ import zlib
 import unreal
 
 REPO = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
-ORE_PNG = os.path.join(REPO, "Content", "Art", "Textures", "T_OreCrystal.png")
+ORE_PNG = os.path.join(REPO, "SourceArt", "Art", "Textures", "T_OreCrystal.png")
 
 
 def write_png_rgb(path, width, height, rgb_bytes):

@@ -1,12 +1,12 @@
 """
 Build the VIP Club Yacht (Boat_StripClub) from the user's Tripo 3D GLB + detailed Concept A interior.
 Outputs:
-  - Content/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC.png
-  - Content/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_ORM.png
-  - Content/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_N.png
-  - Content/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Hull.fbx
-  - Content/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Interior.fbx
-  - Content/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Gangplank.fbx
+  - SourceArt/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC.png
+  - SourceArt/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_ORM.png
+  - SourceArt/Art/Ships/Boat_StripClub/Textures/T_Boat_StripClub_N.png
+  - SourceArt/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Hull.fbx
+  - SourceArt/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Interior.fbx
+  - SourceArt/Art/Ships/Boat_StripClub/SM_Boat_StripClub_Gangplank.fbx
 """
 import math
 import os
@@ -15,7 +15,8 @@ import bmesh
 from mathutils import Vector, Matrix
 
 GLB_PATH = r"c:\Users\Taha\Downloads\20261213222043_788c0488.glb"
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships\Boat_StripClub"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships\Boat_StripClub")
 TEX_DIR = os.path.join(OUT_DIR, "Textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 

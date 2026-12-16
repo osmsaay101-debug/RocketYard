@@ -1,7 +1,7 @@
 """
 Generates bespoke Concept C Hurda-Pop UI textures for the modern Rocket Yard ESC/Pause Menu:
-  - Content/UI/Theme/ConceptC/T_UI_PauseCardBg.png (760x520 RGBA)
-  - Content/UI/Theme/ConceptC/T_UI_PauseDivider.png (512x16 RGBA)
+  - SourceArt/UI/Theme/ConceptC/T_UI_PauseCardBg.png (760x520 RGBA)
+  - SourceArt/UI/Theme/ConceptC/T_UI_PauseDivider.png (512x16 RGBA)
 """
 
 import os
@@ -9,7 +9,8 @@ import zlib
 import struct
 import numpy as np
 
-UI_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\UI\Theme\ConceptC"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+UI_DIR = os.path.join(_RY_ROOT, "SourceArt", r"UI\Theme\ConceptC")
 os.makedirs(UI_DIR, exist_ok=True)
 
 

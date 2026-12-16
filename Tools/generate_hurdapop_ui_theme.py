@@ -5,7 +5,8 @@ import math
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\UI\Theme"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"UI\Theme")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

@@ -3,7 +3,8 @@
 import os
 import unreal
 
-ROCKET_YARD_ART = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+ROCKET_YARD_ART = os.path.join(_RY_ROOT, "SourceArt", r"Art")
 INTERIOR_SRC = os.path.join(ROCKET_YARD_ART, "Rocket", "Interior")
 INTERIOR_TEX = os.path.join(INTERIOR_SRC, "Textures")
 PROPS_SRC = os.path.join(ROCKET_YARD_ART, "Props")

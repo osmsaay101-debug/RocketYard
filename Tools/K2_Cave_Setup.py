@@ -114,7 +114,7 @@ def ensure_cave_materials():
 
     # Import CC0 2K photogrammetry PBR Cave Rock & Bedrock textures and build M_Cave_PBRRock / M_Cave_PBRBedrock
     proj_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    tex_disk_dir = os.path.join(proj_dir, "Content", "Art", "Cave", "Textures")
+    tex_disk_dir = os.path.join(proj_dir, "SourceArt", "Art", "Cave", "Textures")
     tex_game_dir = "/Game/Art/Cave/Textures"
     cave_mat_dir = "/Game/Art/Cave/Materials"
     ensure_dir(tex_game_dir)
@@ -239,7 +239,7 @@ def ensure_cave_materials():
 
 def import_cave_meshes():
     proj_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    obj_dir = os.path.join(proj_dir, "Content", "Art", "Cave")
+    obj_dir = os.path.join(proj_dir, "SourceArt", "Art", "Cave")
     dest_path = "/Game/Art/Cave"
     ensure_dir(dest_path)
 
@@ -301,7 +301,7 @@ def import_cave_meshes():
 
 def import_cave_audio():
     proj_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    wav_dir = os.path.join(proj_dir, "Content", "Audio", "Radio")
+    wav_dir = os.path.join(proj_dir, "SourceArt", "Audio", "Radio")
     dest_path = "/Game/Audio/Radio"
     ensure_dir(dest_path)
 

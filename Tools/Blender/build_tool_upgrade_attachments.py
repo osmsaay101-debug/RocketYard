@@ -6,7 +6,7 @@ precisely fitted to the exact measured local-space geometry of:
   - SM_Tool_FishingRod.fbx(Z=[0.00, 1.65], reel @ Z~0.28)
   - SM_Tool_Flashlight.fbx(Z=[0.00, 0.343], head @ Z~0.27..0.343)
 
-Exports FBX files to Content/Art/Tools/Upgrades/SM_Upg_<Tool>_Lv<2..5>.fbx
+Exports FBX files to SourceArt/Art/Tools/Upgrades/SM_Upg_<Tool>_Lv<2..5>.fbx
 with 5 clean PBR materials (DarkSteel, AntiqueBrass, LeatherGrip, EmissiveAmber, EmissiveCyan).
 """
 
@@ -16,7 +16,8 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector, Euler
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Tools\Upgrades"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Tools\Upgrades")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

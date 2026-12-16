@@ -14,7 +14,8 @@ import math
 import numpy as np
 import bpy
 
-TEX_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\DormIsland\Textures"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+TEX_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\DormIsland\Textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 S = 1024
 

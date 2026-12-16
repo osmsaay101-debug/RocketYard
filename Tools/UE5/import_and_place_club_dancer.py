@@ -11,7 +11,8 @@ ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 EDITOR_ASSET = unreal.EditorAssetLibrary
 MAT_EDIT = unreal.MaterialEditingLibrary
 
-SRC_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\ClubDancer"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SRC_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\ClubDancer")
 TEX_SRC = os.path.join(SRC_DIR, "Textures")
 
 PKG_ROOT = "/Game/Art/Characters/ClubDancer"

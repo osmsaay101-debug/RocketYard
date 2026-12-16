@@ -8,7 +8,8 @@ import bpy
 from mathutils import Vector
 
 SRC_GLB = r"c:\Users\Taha\Downloads\dd3ce7d97809a6aaca4b41ab147a98e9.glb"
-ROCKET_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+ROCKET_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Rocket")
 TEX_DIR = os.path.join(ROCKET_DIR, "Textures")
 RIGGED_DIR = os.path.join(ROCKET_DIR, "Rigged")
 

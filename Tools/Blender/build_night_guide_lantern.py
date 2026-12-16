@@ -13,7 +13,7 @@ import os
 
 import bpy
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Content", "Art", "Lighting")
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt", "Art", "Lighting")
 
 
 def fresh():

@@ -8,8 +8,8 @@ with:
   - Smooth 18-frame loop-end blend back into frame 1 for seamless infinite looping in UE5
 Outputs:
   - Content/Art/Characters/ClubDancer/Textures/T_ClubDancer_*.jpg
-  - Content/Art/Characters/ClubDancer/SK_ClubDancer.fbx
-  - Content/Art/Characters/ClubDancer/Anim_ClubDancer_PoleDance.fbx
+  - SourceArt/Art/Characters/ClubDancer/SK_ClubDancer.fbx
+  - SourceArt/Art/Characters/ClubDancer/Anim_ClubDancer_PoleDance.fbx
 """
 import math
 import os
@@ -21,7 +21,8 @@ DANCE_FBX = r"C:\Users\Taha\Downloads\Compressed\dance2_customModel_hXBrhdpmbtpo
 SHOWGIRL_FBX = r"C:\Users\Taha\Downloads\Compressed\showgirl character 3d model\tripo_convert_79a59e3d-c159-4469-acdf-8e4eb3ce09d1.fbx"
 SHOWGIRL_FBM = r"C:\Users\Taha\Downloads\Compressed\showgirl character 3d model\tripo_convert_79a59e3d-c159-4469-acdf-8e4eb3ce09d1.fbm"
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\ClubDancer"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\ClubDancer")
 TEX_DIR = os.path.join(OUT_DIR, "Textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 

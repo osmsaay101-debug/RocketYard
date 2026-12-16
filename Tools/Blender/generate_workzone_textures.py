@@ -1,6 +1,6 @@
 """
 Rocket Yard - 1024px Hand-Painted Stylized PBR Texture Generator for Main Island Work Zones
-Generates 18 PBR maps (BaseColor, Normal, Roughness) into Content/Art/WorkZones/Textures/:
+Generates 18 PBR maps (BaseColor, Normal, Roughness) into SourceArt/Art/WorkZones/Textures/:
   1. T_Work_TilledSoil   (moist dark plowed soil furrows with pebbles)
   2. T_Work_HayStraw     (golden woven/pressed straw fibers for hay bales)
   3. T_Work_CropGreen    (lush leafy vegetable/corn crop foliage)
@@ -14,7 +14,8 @@ import math
 import numpy as np
 import bpy
 
-TEX_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\WorkZones\Textures"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+TEX_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\WorkZones\Textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 S = 1024
 

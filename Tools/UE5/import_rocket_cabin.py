@@ -3,7 +3,8 @@
 import os
 import unreal
 
-SRC_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket\Interior\SM_Rocket_CabinInterior.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SRC_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\Rocket\Interior\SM_Rocket_CabinInterior.fbx")
 DEST_PATH = "/Game/Art/Rocket/Interior"
 
 

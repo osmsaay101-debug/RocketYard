@@ -1,6 +1,6 @@
 """
 Rocket Yard - Procedural 44.1kHz 16-bit WAV Audio Generator
-Generates 6 rich, seamless-looping / cinematic WAV files in Content/Audio/Environment/:
+Generates 6 rich, seamless-looping / cinematic WAV files in SourceArt/Audio/Environment/:
   1. AMB_Ocean_Waves.wav       (16s seamless loop)
   2. AMB_Forest_Wind.wav       (14s seamless loop)
   3. AMB_Campfire_Crackle.wav  (10s seamless loop)
@@ -14,7 +14,8 @@ import os
 import wave
 import numpy as np
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Audio\Environment"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Audio\Environment")
 os.makedirs(OUT_DIR, exist_ok=True)
 SR = 44100
 

@@ -1,4 +1,4 @@
-"""Model 4 detailed stylized Hurda-Pop sea catches in Content/Art/Fishing/:
+"""Model 4 detailed stylized Hurda-Pop sea catches in SourceArt/Art/Fishing/:
   1. SM_Fish_Mackerel.fbx     (~48 cm streamlined ocean-blue mackerel)
   2. SM_Fish_Snapper.fbx      (~56 cm deep-bodied crimson-orange reef snapper)
   3. SM_Catch_YellowBoot.fbx  (~38 cm chunky weathered mustard-yellow rain boot)
@@ -13,7 +13,8 @@ import bpy
 import bmesh
 from mathutils import Vector
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Fishing"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Fishing")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

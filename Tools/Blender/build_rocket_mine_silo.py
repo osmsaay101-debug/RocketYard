@@ -15,8 +15,9 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\RocketSilo"
-LOWPOLY_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\LowPoly"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\RocketSilo")
+LOWPOLY_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\LowPoly")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 SILO_WORLD_X = 3650.0

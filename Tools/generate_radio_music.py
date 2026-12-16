@@ -14,7 +14,7 @@ import wave
 SAMPLE_RATE = 44100
 OUT_DIR = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-    "Content",
+    "SourceArt",
     "Audio",
     "Radio",
 )

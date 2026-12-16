@@ -13,7 +13,8 @@ import os
 import random
 import unreal
 
-OVERHAUL_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MapOverhaul"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OVERHAUL_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\MapOverhaul")
 TEX_DISK      = os.path.join(OVERHAUL_DISK, "Textures")
 H_JSON        = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\terrain_v2_heights.json"
 

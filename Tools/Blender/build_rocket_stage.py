@@ -5,7 +5,8 @@ import sys
 import bpy
 from mathutils import Vector
 
-ROCKET_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+ROCKET_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Rocket")
 TEX_DIR = os.path.join(ROCKET_DIR, "Textures")
 
 TARGET_PAD_WIDTH_X = 5.42

@@ -1,6 +1,6 @@
 """Generate stylized Hurda-Pop 128x128 RGBA inventory icons for YellowBoot and GoldNecklace:
-  - Content/UI/Theme/ConceptC/T_Icon_YellowBoot.png
-  - Content/UI/Theme/ConceptC/T_Icon_GoldNecklace.png
+  - SourceArt/UI/Theme/ConceptC/T_Icon_YellowBoot.png
+  - SourceArt/UI/Theme/ConceptC/T_Icon_GoldNecklace.png
 
 Run via Blender bundled Python:
   blender --background --python Tools/Blender/generate_fishing_icons.py
@@ -11,7 +11,8 @@ import struct
 import zlib
 import numpy as np
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\UI\Theme\ConceptC"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"UI\Theme\ConceptC")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

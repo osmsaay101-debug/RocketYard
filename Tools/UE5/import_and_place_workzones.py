@@ -13,9 +13,10 @@ import os
 import math
 import unreal
 
-WORK_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\WorkZones"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+WORK_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\WorkZones")
 TEX_DISK  = os.path.join(WORK_DISK, "Textures")
-LOWPOLY_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\LowPoly"
+LOWPOLY_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\LowPoly")
 
 WORK_UE = "/Game/Art/WorkZones"
 TEX_UE  = "/Game/Art/WorkZones/Textures"

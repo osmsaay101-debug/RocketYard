@@ -13,7 +13,8 @@ from mathutils import Vector, Matrix, Euler, Quaternion
 SRC_FBX = r"C:\Users\Taha\Downloads\Compressed\barmen\tripo_convert_64d00502-9035-483f-84a7-d52c1189c12d.fbx"
 SRC_FBM = r"C:\Users\Taha\Downloads\Compressed\barmen\tripo_convert_64d00502-9035-483f-84a7-d52c1189c12d.fbm"
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\ClubBartender"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\ClubBartender")
 TEX_DIR = os.path.join(OUT_DIR, "Textures")
 os.makedirs(TEX_DIR, exist_ok=True)
 

@@ -13,7 +13,8 @@ import os
 import bpy
 
 SRC_FBX = r"C:\Users\Taha\Downloads\Compressed\elevator\tripo_convert_2c7ed99d-c2e6-44c4-aba5-c8dc399ed99d.fbx"
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MineElevator"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\MineElevator")
 PREVIEW_PATH = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\elevator_v2_buttons_check.png"
 os.makedirs(OUT_DIR, exist_ok=True)
 

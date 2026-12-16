@@ -7,7 +7,8 @@ Does NOT touch Map_Island_Main.umap or any C++ files!
 import os
 import unreal
 
-CAVE_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\CaveProps"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+CAVE_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\CaveProps")
 TEX_DISK  = os.path.join(CAVE_DISK, "Textures")
 DEST_UE   = "/Game/Art/CaveProps"
 TEX_UE    = f"{DEST_UE}/Textures"

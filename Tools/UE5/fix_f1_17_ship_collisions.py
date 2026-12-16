@@ -188,7 +188,6 @@ for ship_path in [
     "/Game/Art/Ships/Boat_Antique/SM_Boat_Antique",
     "/Game/Art/Ships/Boat_Rich/SM_Boat_Rich",
     "/Game/Art/Ships/Boat_Weed/SM_Boat_Weed",
-    "/Game/Art/LowPoly/SM_GuardShip",
 ]:
     results.append(apply_boxes(ship_path, make_exterior_boat_boxes(ship_path), category="ship_exterior"))
 

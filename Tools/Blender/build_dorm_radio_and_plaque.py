@@ -9,7 +9,8 @@ import math
 import os
 import bpy
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\DormIsland"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\DormIsland")
 
 
 def make_mat(name, color, metallic=0.0, roughness=0.75, emission=None):

@@ -12,7 +12,8 @@ import math
 import os
 import unreal
 
-OVERHAUL_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MapOverhaul"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OVERHAUL_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\MapOverhaul")
 DEST_UE       = "/Game/Art/MapOverhaul"
 MAT_UE        = f"{DEST_UE}/Materials"
 MAP_PATH      = "/Game/Maps/Main/Map_Island_Main"

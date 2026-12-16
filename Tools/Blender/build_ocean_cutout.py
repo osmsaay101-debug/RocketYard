@@ -7,7 +7,8 @@ Run: blender -b -P build_ocean_cutout.py
 import os
 import bpy
 
-OUT_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MineElevator\SM_Ocean_WithMineCutout.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\MineElevator\SM_Ocean_WithMineCutout.fbx")
 os.makedirs(os.path.dirname(OUT_FBX), exist_ok=True)
 
 

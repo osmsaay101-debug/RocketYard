@@ -9,14 +9,14 @@ repetition showed as a grid over large areas. These are seamless (periodic noise
   T_Sand_Stylized    512  sand #E1C589, soft blotches (the old one had ripple stripes)
   T_Ground_MacroNoise 512 grey, large soft blotches: the ground materials read it at a second, much larger scale to
                           break the repetition of the first (M_Grass_Tex, M_Sand_Tex, M_Wood_Tex, M_Farm_SoilFurrow)
-Writes PNGs next to the existing ones (Content/Art/Textures). Run with any Python 3 that has numpy and Pillow, or
+Writes PNGs next to the existing ones (SourceArt/Art/Textures). Run with any Python 3 that has numpy and Pillow, or
 Blender's Python: blender -b -P Tools/Textures/gen_ground_textures_f4_15.py
 """
 import os
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.normpath(os.path.join(HERE, "..", "..", "Content", "Art", "Textures"))
+OUT = os.path.normpath(os.path.join(HERE, "..", "..", "SourceArt", "Art", "Textures"))
 N = 512
 rng = np.random.default_rng(4015)
 

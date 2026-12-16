@@ -1,6 +1,7 @@
 ﻿import os, unreal
 
-WORK_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\WorkZones"
+_RY_ROOT = __import__("os").path.normpath(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+WORK_DISK = __import__("os").path.join(_RY_ROOT, "SourceArt", r"Art\WorkZones")
 WORK_UE = "/Game/Art/WorkZones"
 
 MAT_MAP = {

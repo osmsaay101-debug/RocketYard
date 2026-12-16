@@ -11,7 +11,8 @@ import os
 import random
 import unreal
 
-FBX_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\DormIsland"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+FBX_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\DormIsland")
 TEX_DIR = os.path.join(FBX_DIR, "Textures")
 DEST_PATH = "/Game/Art/DormIsland"
 TEX_PATH = "/Game/Art/DormIsland/Textures"

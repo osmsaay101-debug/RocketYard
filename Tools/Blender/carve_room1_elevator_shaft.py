@@ -8,7 +8,8 @@ Run: blender -b -P carve_room1_elevator_shaft.py
 import os
 import bpy
 
-OBJ_PATH = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Cave\SM_Cave_CentralHall.obj"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OBJ_PATH = os.path.join(_RY_ROOT, "SourceArt", r"Art\Cave\SM_Cave_CentralHall.obj")
 
 
 def run():

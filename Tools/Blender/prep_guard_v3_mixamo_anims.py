@@ -9,10 +9,11 @@ import os
 import bpy
 from mathutils import Euler, Vector
 
-CLEAN_SK_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\Rigged\SK_Guard_V3_Clean.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+CLEAN_SK_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\Rigged\SK_Guard_V3_Clean.fbx")
 MIXAMO_WALK = r"C:\Users\Taha\Downloads\Strut Walking.fbx"
 MIXAMO_RUN = r"C:\Users\Taha\Downloads\Fast Run.fbx"
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Characters\Rigged"
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Characters\Rigged")
 PREVIEW_DIR = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\guard_v3_mixamo"
 
 

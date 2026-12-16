@@ -25,8 +25,8 @@ import bpy
 import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-TEX_DIR = os.path.join(ROOT, "Content", "Art", "Characters", "Textures")
-MESH_FBX = os.path.join(ROOT, "Content", "Art", "Characters", "Rigged", "SK_Prisoner_V3_Clean.fbx")
+TEX_DIR = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Textures")
+MESH_FBX = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Rigged", "SK_Prisoner_V3_Clean.fbx")
 SRC_FBX = os.path.join(ROOT, "Tools", "Blender", "SourceMeshes", "SK_Prisoner_V3_Clean_Raw.fbx")
 REF_DIR = os.path.join(ROOT, "Tools", "Blender", "Reference")
 SIZE = 2048

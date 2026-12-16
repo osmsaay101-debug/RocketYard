@@ -16,7 +16,8 @@ import os
 import shutil
 import unreal
 
-SHIPS_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SHIPS_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships")
 
 SHIP_SPECS = [
     ("GuardShip",    "SM_Boat_GuardShip"),

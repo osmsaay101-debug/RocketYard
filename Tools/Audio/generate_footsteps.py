@@ -1,7 +1,7 @@
 """
 Rocket Yard - footstep sounds for F3-10, made from noise and resonances (no recordings).
 
-  Content/Audio/Player/Footsteps/SFX_Step_<Surface>_0<n>.wav   mono, 44.1 kHz, about 0.3 s
+  SourceArt/Audio/Player/Footsteps/SFX_Step_<Surface>_0<n>.wav   mono, 44.1 kHz, about 0.3 s
   Surfaces: Grass (soft brush and thud), Wood (hollow knock on planks), Metal (clank with a short ring),
             Sand (gritty crunch), Stone (dry scuff on concrete or rock). Four variations each.
 
@@ -16,7 +16,7 @@ import numpy as np
 
 SR = 44100
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-OUT = os.path.join(ROOT, "Content", "Audio", "Player", "Footsteps")
+OUT = os.path.join(ROOT, "SourceArt", "Audio", "Player", "Footsteps")
 
 
 def band_noise(n, rng, lo, hi):

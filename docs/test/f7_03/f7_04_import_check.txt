@@ -1,0 +1,5 @@
+PASS  SourceArt\Art\Ships\Boat_Casino\SM_Boat_Casino_Games.fbx -> ['/Game/__F7_04_ImportCheck/MI_Casino_EmeraldFelt.MI_Casino_EmeraldFelt']
+PASS  SourceArt\Art\Textures\T_OreCrystal.png -> ['/Game/__F7_04_ImportCheck/T_OreCrystal.T_OreCrystal']
+PASS  SourceArt\Audio\Player\SFX_Player_LandHard.wav -> ['/Game/__F7_04_ImportCheck/SFX_Player_LandHard.SFX_Player_LandHard']
+throwaway folder removed: True
+RESULT PASS

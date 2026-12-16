@@ -8,7 +8,8 @@ Rocket Yard - Clean Night Boats Re-importer (TwoSided Materials + Zero Pier Clip
 import os
 import unreal
 
-SHIPS_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SHIPS_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships")
 
 BOAT_LIST = [
     ("NightBoat_01", "SM_NightBoat_01"),

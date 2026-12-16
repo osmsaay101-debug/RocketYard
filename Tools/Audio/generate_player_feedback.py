@@ -1,10 +1,10 @@
 """
 Rocket Yard - player feedback assets for F2-07 (damage and fatigue feedback).
 
-  Content/Audio/Player/SFX_Player_LandHard.wav          0.7 s mono  body hitting the ground: low thump, dull impact,
+  SourceArt/Audio/Player/SFX_Player_LandHard.wav          0.7 s mono  body hitting the ground: low thump, dull impact,
                                                                     a little grit scattering
-  Content/Audio/Player/SFX_Player_ExhaustedBreath.wav   3.6 s mono  out of breath: four fast in/out breaths that slow down
-  Content/UI/Theme/Feedback/T_UI_DamageEdge.png         1024x576    red screen edge, clear in the middle (RGBA)
+  SourceArt/Audio/Player/SFX_Player_ExhaustedBreath.wav   3.6 s mono  out of breath: four fast in/out breaths that slow down
+  SourceArt/UI/Theme/Feedback/T_UI_DamageEdge.png         1024x576    red screen edge, clear in the middle (RGBA)
 
 Run with any Python that has numpy (Blender ships one), then import with Tools/UE5/import_player_feedback.py:
   "C:/Program Files/Blender Foundation/Blender 5.3/5.3/python/bin/python.exe" Tools/Audio/generate_player_feedback.py
@@ -19,8 +19,8 @@ import numpy as np
 
 SR = 44100
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
-AUDIO_DIR = os.path.join(ROOT, "Content", "Audio", "Player")
-TEX_DIR = os.path.join(ROOT, "Content", "UI", "Theme", "Feedback")
+AUDIO_DIR = os.path.join(ROOT, "SourceArt", "Audio", "Player")
+TEX_DIR = os.path.join(ROOT, "SourceArt", "UI", "Theme", "Feedback")
 
 
 def band_noise(n, rng, lo, hi, tilt=0.0):

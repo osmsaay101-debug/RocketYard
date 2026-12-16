@@ -12,7 +12,8 @@ import bpy
 import numpy as np
 
 ART_DIR = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311"
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\UI\Theme\IronBrass"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"UI\Theme\IronBrass")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

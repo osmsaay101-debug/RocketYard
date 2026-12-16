@@ -16,7 +16,7 @@ import bpy
 from mathutils import Euler, Matrix, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-OUT = os.path.join(ROOT, "Content", "Art", "Props", "Gameplay")
+OUT = os.path.join(ROOT, "SourceArt", "Art", "Props", "Gameplay")
 PREVIEW = sys.argv[sys.argv.index("--preview") + 1] if "--preview" in sys.argv else None
 
 WOOD, IRON, STEEL, BRASS = "M_Dorm_WoodWorn", "M_Dorm_RustyIron", "M_Dorm_Galvanized", "M_Sec_BrassLock"

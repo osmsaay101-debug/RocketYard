@@ -1,6 +1,6 @@
 """
 Rocket Yard - Detailed Main Island Work Zones Kit (Farm, Logging Camp & Fishing Pier)
-Builds 10 high-craft Hurda-Pop FBX assets into Content/Art/WorkZones/:
+Builds 10 high-craft Hurda-Pop FBX assets into SourceArt/Art/WorkZones/:
   FARM:
     1. SM_Farm_TilledPlot    (5.8m x 3.6m raised timber bed, 7 soil furrows, leafy crops & cornstalks, trough)
     2. SM_Farm_Shed          (6.4m x 4.6m x 3.8m faded red barn-wood shed, open interior, bench, barrels, lantern)
@@ -27,8 +27,9 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix, Euler
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\WorkZones"
-LOWPOLY_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\LowPoly"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\WorkZones")
+LOWPOLY_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\LowPoly")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

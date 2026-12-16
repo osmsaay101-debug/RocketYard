@@ -7,7 +7,7 @@ Repair SM_Boat_Casino.fbx:
      with clean dark-wood/brass materials so ZERO gaps, slits, or see-through seams remain!
   4. Detect & log the exact (X, Y, Z) coordinates of the casino tables on the deck.
 Outputs:
-  - Content/Art/Ships/Boat_Casino/SM_Boat_Casino.fbx (overwrites with repaired watertight mesh)
+  - SourceArt/Art/Ships/Boat_Casino/SM_Boat_Casino.fbx (overwrites with repaired watertight mesh)
 """
 import math
 import os
@@ -15,7 +15,8 @@ import bpy
 import bmesh
 from mathutils import Vector, Matrix
 
-CASINO_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships\Boat_Casino\SM_Boat_Casino.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+CASINO_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships\Boat_Casino\SM_Boat_Casino.fbx")
 
 
 def make_mat(name, color, metallic=0.0, roughness=0.5):

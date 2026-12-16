@@ -1,5 +1,5 @@
 Add-Type -AssemblyName System.Drawing
-$outDir = "C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\UI\Theme\ConceptC"
+$outDir = Join-Path $PSScriptRoot "..\..\SourceArt\UI\Theme\ConceptC"  # F7-04
 New-Item -ItemType Directory -Force -Path $outDir | Out-Null
 
 function Make-Icon($name, $drawBlock) {

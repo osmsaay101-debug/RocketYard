@@ -15,7 +15,7 @@ import os
 
 import bpy
 
-OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "Content", "Art", "DormIsland")
+OUT_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt", "Art", "DormIsland")
 HEIGHT_M = 0.22
 DEPTH_M = 0.02
 

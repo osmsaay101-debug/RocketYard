@@ -17,7 +17,8 @@ import bpy
 from mathutils import Vector
 
 TRIPO_CAGE_FBX = r"C:\Users\Taha\Downloads\Compressed\8809867d-d207-4200-93d9-a459ba83dc87\tripo_convert_fe8b406a-5055-457e-84ab-bf9c46e95e17.fbx"
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MineElevator"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\MineElevator")
 PREVIEW_PATH = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\mine_elevator_kit_preview.png"
 
 os.makedirs(OUT_DIR, exist_ok=True)

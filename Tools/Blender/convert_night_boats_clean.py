@@ -1,6 +1,6 @@
 """
 Rocket Yard - Clean UV-Safe Night Boat GLB -> FBX Converter
-Converts Patron's 5 original GLBs in Content/Art/Imported/ cleanly:
+Converts Patron's 5 original GLBs in SourceArt/Art/Imported/ cleanly:
   - Preserves UV seams (delimit={'UV'}) and keeps crisp 24,000-tri detail (no holes!)
   - Recalculates outward consistent normals on every mesh
   - Normalizes pivot to bottom-center (0, 0, 0), +X forward, length = 7.5m
@@ -12,8 +12,9 @@ import math
 import bpy
 from mathutils import Vector
 
-IN_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Imported"
-OUT_BASE = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+IN_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Imported")
+OUT_BASE = os.path.join(_RY_ROOT, "SourceArt", r"Art\Ships")
 
 BOATS = [
     ("20261205181631_70c72d9f.glb", "NightBoat_01", "SM_NightBoat_01"),

@@ -13,7 +13,8 @@ import os
 import math
 import unreal
 
-FBX_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\DormIsland"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+FBX_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\DormIsland")
 DEST_PATH = "/Game/Art/DormIsland"
 MAT_PATH = "/Game/Art/DormIsland/Materials"
 

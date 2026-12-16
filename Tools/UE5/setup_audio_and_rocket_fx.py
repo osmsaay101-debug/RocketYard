@@ -5,7 +5,8 @@ Rocket Yard - Import 6 Island Ambient & Rocket SFX WAVs + Build Launch VFX Mater
 import os
 import unreal
 
-AUDIO_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Audio\Environment"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+AUDIO_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Audio\Environment")
 AUDIO_UE   = "/Game/Audio/Environment"
 VFX_UE     = "/Game/Art/MapOverhaul/VFX"
 MAP_PATH   = "/Game/Maps/Main/Map_Island_Main"

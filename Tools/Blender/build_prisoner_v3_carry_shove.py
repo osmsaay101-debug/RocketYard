@@ -14,7 +14,7 @@ import bpy
 from mathutils import Euler, Matrix, Quaternion, Vector
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
-RIG_DIR = os.path.join(ROOT, "Content", "Art", "Characters", "Rigged")
+RIG_DIR = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Rigged")
 SK_FBX = os.path.join(RIG_DIR, "SK_Prisoner_V3_Clean.fbx")
 PRE = "mixamorig:"
 FWD = Vector((0.0, -1.0, 0.0))

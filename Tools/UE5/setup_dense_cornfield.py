@@ -17,7 +17,7 @@ def ensure_dir(path):
 
 def import_all_farm_assets():
     proj_dir = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
-    disk_dir = os.path.join(proj_dir, "Content", "Art", "MapOverhaul", "Farm")
+    disk_dir = os.path.join(proj_dir, "SourceArt", "Art", "MapOverhaul", "Farm")
     ensure_dir(FARM_DIR_UE)
 
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()

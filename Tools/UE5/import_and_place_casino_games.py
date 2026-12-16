@@ -10,7 +10,8 @@ ASSET_TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 EDITOR_ASSET = unreal.EditorAssetLibrary
 MAT_EDIT = unreal.MaterialEditingLibrary
 
-FBX_PATH = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Ships\Boat_Casino\SM_Boat_Casino_Games.fbx"
+_RY_ROOT = __import__("os").path.normpath(__import__("os").path.join(__import__("os").path.dirname(__import__("os").path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+FBX_PATH = __import__("os").path.join(_RY_ROOT, "SourceArt", r"Art\Ships\Boat_Casino\SM_Boat_Casino_Games.fbx")
 PKG_ROOT = "/Game/Art/Ships/Boat_Casino"
 PKG_MAT = f"{PKG_ROOT}/Materials"
 MAP_PATH = "/Game/Maps/Main/Map_Island_Main"

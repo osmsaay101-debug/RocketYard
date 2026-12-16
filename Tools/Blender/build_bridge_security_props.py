@@ -1,6 +1,6 @@
 """
 RocketYard - Bridge Security 3D Assets Builder
-Exports into Content/Art/Security/:
+Exports into SourceArt/Art/Security/:
   1. SM_DormBridgeGate_Frame.fbx  (560cm wide along Y, 320cm tall, heavy riveted iron prison portal)
   2. SM_DormBridgeGate_DoorL.fbx  (hinge at origin, extends +265cm along +Y)
   3. SM_DormBridgeGate_DoorR.fbx  (hinge at origin, extends -265cm along -Y)
@@ -16,7 +16,8 @@ import bpy
 import bmesh
 from mathutils import Matrix, Vector
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Security"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Security")
 os.makedirs(OUT_DIR, exist_ok=True)
 
 

@@ -7,7 +7,8 @@ import math
 import os
 import bpy
 
-OUT_FBX = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Tools\SM_Tool_Taser.fbx"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_FBX = os.path.join(_RY_ROOT, "SourceArt", r"Art\Tools\SM_Tool_Taser.fbx")
 
 
 def make_mat(name, rgba, metallic=0.1, roughness=0.55):

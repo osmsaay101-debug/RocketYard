@@ -12,7 +12,8 @@ import os
 import unreal
 
 MAP_PATH = "/Game/Maps/Main/Map_Island_Main"
-SKY_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\MapOverhaul\Sky"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SKY_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\MapOverhaul\Sky")
 SKY_UE   = "/Game/Art/MapOverhaul/Sky"
 
 

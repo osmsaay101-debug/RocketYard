@@ -760,7 +760,7 @@ def generate_all_cave_assets(out_dir: str) -> list[str]:
 
 
 if __name__ == "__main__":
-    target_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "Content", "Art", "Cave"))
+    target_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "SourceArt", "Art", "Cave"))
     created = generate_all_cave_assets(target_dir)
     for p in created:
         print(f"Generated: {p} ({os.path.getsize(p)} bytes)")

@@ -18,7 +18,8 @@ import os
 import math
 import shutil
 
-LOWPOLY_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\LowPoly"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+LOWPOLY_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\LowPoly")
 
 
 def smoothstep(edge0, edge1, x):

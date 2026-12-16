@@ -8,9 +8,10 @@ import bpy
 from mathutils import Vector
 
 DOWNLOADS_DIR = r"c:\Users\Taha\Downloads"
-INTERIOR_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket\Interior"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+INTERIOR_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Rocket\Interior")
 INTERIOR_TEX_DIR = os.path.join(INTERIOR_DIR, "Textures")
-PROPS_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Props"
+PROPS_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Props")
 PROPS_TEX_DIR = os.path.join(PROPS_DIR, "Textures")
 SCRATCH_DIR = r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch"
 

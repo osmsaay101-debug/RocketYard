@@ -6,7 +6,8 @@ import bmesh
 import bpy
 from mathutils import Euler, Matrix, Vector
 
-OUT_DIR = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\Rocket\Interior"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+OUT_DIR = os.path.join(_RY_ROOT, "SourceArt", r"Art\Rocket\Interior")
 FBX_PATH = os.path.join(OUT_DIR, "SM_Rocket_CabinInterior.fbx")
 VERIFY_PNG = (
     r"C:\Users\Taha\.gemini\antigravity\brain\ce4b159d-4f6d-4808-b36d-8204120e5311\scratch\cabin_interior_verify.png"

@@ -13,8 +13,9 @@ import math
 import random
 import unreal
 
-SILO_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\RocketSilo"
-LOWPOLY_DISK = r"C:\Users\Taha\.gemini\antigravity\scratch\RocketYard\Content\Art\LowPoly"
+_RY_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))  # F7-04: repo root
+SILO_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\RocketSilo")
+LOWPOLY_DISK = os.path.join(_RY_ROOT, "SourceArt", r"Art\LowPoly")
 SILO_UE = "/Game/Art/RocketSilo"
 
 MAT_LOOKUP = {
