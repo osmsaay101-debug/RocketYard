@@ -1562,7 +1562,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - [x] Insights'ta gardiyan Tick'i ve pikap yüklemesi kare süresinde görünmüyor.
       - Ölçüm (`docs/test/f7_08/report.txt`): 3 gardiyanın Tick'i karede 0,016 ms (karenin %0,1'i, her karede taramada 0,036 ms); 24 pikapta paket yüklemesi yok, async yüklemenin oyun iş parçacığı payı en çok 0,035 ms.
 
-- [ ] **F7-09** 10 oyunculu performans ölçümü ve hedef — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-09** 10 oyunculu performans ölçümü ve hedef — ✅ 2026-12-17 · Kişi 1 · b40ba98 · PR'sız (main)
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Yapılacak:**
     1. 10 istemcili (ya da bot) bir test oturumunda Unreal Insights ile ölç.
