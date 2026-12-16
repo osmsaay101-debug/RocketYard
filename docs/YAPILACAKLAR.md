@@ -1207,7 +1207,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] 10 gecelik simülasyonda gemiler ağırlıklara uygun dağılıyor (log PR'da).
   - Not: GM_PrisonIsland::PickNightBoat, DT_NightBoats.SpawnWeight ile ağırlıklı rastgele seçim yapıyor (Mafya 30, Dansöz 25, Esrarkeş 25, Alkolik 20). BoatId'si boş satır o gece gemi gelmemesi demek (NoBoat satırı şimdilik ağırlık 0). test_f5_02_night_boats 17/17: 10 gecede istemci sunucunun gemisini görüyor; 10.000 simülasyonda her gemi ağırlık payının ±2 puanı içinde (29,7 / 25,4 / 24,6 / 20,4). Rapor docs/test/f5_02. Smoke 14/14.
 
-- [ ] **F5-03** Gemi sabrı oyuncu başına; zuladan tek tek satış — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-03** Gemi sabrı oyuncu başına; zuladan tek tek satış — ✅ 2026-12-16 · Kişi 3 · d0be71f · main (PR'sız)
   - **Sahip:** Kişi 1 (+ Kişi 2 satış penceresi) · **Boyut:** M
   - **Dosyalar:** `PirateBoatBase` (pazarlık), ticaret penceresi
   - **Sorun:**
@@ -1217,8 +1217,9 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     1. Sabrı oyuncu başına tut.
     2. Satış RPC'si seçilen eşya ve adetleri alsın. Sunucu zulada olduğunu doğrulasın.
   - **Bitti sayılır:**
-    - [ ] Bir oyuncunun pazarlığı diğerinin satışını etkilemiyor.
-    - [ ] Tek eşya satılabiliyor.
+    - [x] Bir oyuncunun pazarlığı diğerinin satışını etkilemiyor.
+    - [x] Tek eşya satılabiliyor.
+  - Not: Sabır artık APirateBoatBase.PlayerPatience içinde oyuncu başına tutuluyor (çoğaltılıyor; gemi gelince sıfırlanıyor). Yeni Server_SellItemsToNightBoat seçilen eşya ve adetleri alıyor; sunucu her satırı zulayla doğruluyor, tek bir hatalı satır bütün satışı reddediyor. RPC'de 5 m mesafe ve 0,4 s bekleme kontrolü var. Satış penceresinde < > eşya seçici ve 'Seçiliden 1 Sat' düğmeleri var; sabır çubuğu oyuncunun kendi sabrını gösteriyor. test_f5_03_boat_patience 18/18, gecikmesiz ve PktLag 150: host sabrını bitiriyor, istemcinin sabrı tam kalıyor ve tek elmas satabiliyor; pencere düğmesi gerçek ağ RPC'siyle 1 elmas satıyor. Rapor docs/test/f5_03. Smoke 14/14. Pencere eklemesi Kişi 2'nin satış penceresi kısmı; ileride görsel olarak elden geçirilebilir.
 
 - [x] **F5-04** Roket parçalarını zuladan ayır; `DT_RocketParts`'ı kullan; çift satın almayı engelle — ✅ 2026-12-16 · Kişi 3 · 570bd9d · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** M
