@@ -878,6 +878,17 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [ ] Adım sesleri ayak yere değdiğinde çalıyor.
     - [ ] Vuruş sesi aletin değdiği anda çalıyor.
 
+- [ ] **F3-11** Taşınan fizik nesnesi elde dursun ve herkes görsün — 🚧 Kişi 3 · 2026-12-16 · main
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Player/CH_Prisoner.cpp` (`Server_AttachCarriedActor`, `Server_DropCarriedActor`)
+  - **Sorun:** F3-03 testinde bulundu. `ItemPickupActor`'ın kökü fizik simüle ediyor; bağlandıktan sonra da simüle etmeye devam ettiği için nesne elden düşüp yerde kalıyor. Bağlarken hareket replikasyonu da kapatılıyor, bu yüzden istemciler bağlanmayı göremeyebilir.
+  - **Yapılacak:**
+    1. Bağlarken kökün fiziğini kapat, bırakırken eski hâline getir; bu hem sunucuda hem istemcilerde olsun.
+    2. Bağlı nesnenin hareket replikasyonu açık kalsın, böylece bağlanma bilgisi istemcilere gitsin.
+  - **Bitti sayılır:**
+    - [ ] 2 oyunculu PIE'de taşınan nesne sunucuda ve istemcide taşıyanın önünde kalıyor (yürürken mesafe sabit).
+    - [ ] Bırakınca nesne yere düşüyor.
+
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
