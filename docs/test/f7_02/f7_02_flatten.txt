@@ -1,0 +1,18 @@
+DormIsland/Textures/T_Dorm_CorrugatedOrg_BC.png 512x512, 2 colours (37%, 63%), smear 0.63 -> 0.51
+DormIsland/Textures/T_Dorm_CorrugatedTeal_BC.png 512x512, 2 colours (47%, 53%), smear 0.63 -> 0.39
+DormIsland/Textures/T_Dorm_CorrugatedYellow_BC.png 512x512, 2 colours (34%, 66%), smear 0.72 -> 0.58
+DormIsland/Textures/T_Dorm_RustyIron_BC.png 512x512, 2 colours (67%, 33%), smear 0.47 -> 0.32
+DormIsland/Textures/T_Dorm_DirtySteel_BC.png 512x512, 2 colours (45%, 55%), smear 1.01 -> 0.43
+CaveProps/Textures/T_Cave_DirtySteel_BaseColor.png 1024x1024, 2 colours (25%, 75%), smear 0.57 -> 0.35
+CaveProps/Textures/T_Cave_GasTank_BaseColor.png 1024x1024, 3 colours (27%, 9%, 64%), smear 0.25 -> 0.18
+CaveProps/Textures/T_Cave_OilCan_BaseColor.png 1024x1024, 2 colours (23%, 77%), smear 0.50 -> 0.33
+CaveProps/Textures/T_Cave_RedMetal_BaseColor.png 1024x1024, 2 colours (21%, 79%), smear 0.61 -> 0.32
+CaveProps/Textures/T_Cave_TealMetal_BaseColor.png 1024x1024, 2 colours (27%, 73%), smear 0.57 -> 0.35
+CaveProps/Textures/T_Cave_Gold_BaseColor.png 1024x1024, 2 colours (47%, 53%), smear 0.72 -> 0.37
+CaveProps/Textures/T_Cave_IronOre_BaseColor.png 1024x1024, 2 colours (54%, 46%), smear 0.71 -> 0.36
+WorkZones/Textures/T_Work_RedBarnWood_BC.png 1024x1024, 2 colours (42%, 58%), smear 1.25 -> 0.50
+DormIsland/Textures/T_Dorm_ConcretePeeling_BC.png 1024x1024, 2 colours (28%, 72%), smear 0.43 -> 0.29
+DormIsland/Textures/T_Dorm_EnamelSink_BC.png 512x512, 2 colours (13%, 87%), smear 0.59 -> 0.38
+DormIsland/Textures/T_Dorm_Galvanized_BC.png 512x512, 3 colours (19%, 47%, 33%), smear 0.52 -> 0.34
+DormIsland/Textures/T_Dorm_Mattress_BC.png 512x512, stripes: every row = the mean row, stain spread down the columns 0.046 -> 0.000
+DormIsland/Textures/T_Nature_Bark_BC.png 1024x1024, 3 colours (54%, 36%, 10%), smear 0.43 -> 0.35
