@@ -928,7 +928,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Kilitli katman istemcide de kazılamıyor.
   - Not: 2 oyunculu PIE, gercek gec katilma (disconnect + open), test_f4_01_mine 22/22. Kazi bir hizli dizi (FFastArraySerializer) icinde 32'lik sayfalarla tutuluyor; katilan istemci tum sayfalari ayni baslangic yogunluguna sirayla uyguluyor, sonra sadece degisen son sayfa gidiyor. Sunucu istemci yokken yan hucre kazdi ve gocuk tetikledi; katilan istemcinin yogunluk CRC'si ve islem sayisi (213) sunucuyla ayni, istemci o hucrede 193 cm yurudu, sunucu kopyasiyla ayni yerde. Katman kilidini sunucu her kazi isleminin icine yaziyor; kilitli 2. katmana kazma iki tarafta da toprak kaldi (yogunluk 0.72). Haritada CaveDiggableGrid yok; sinifi zaten tohumlu ve kirik hucre listesini cogaltiyor. Duman 14/14.
 
-- [ ] **F4-02** Maden yeniden oluşturmayı sadece değişen parçaya indir — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-02** Maden yeniden oluşturmayı sadece değişen parçaya indir — ✅ 2026-12-16 · Kişi 3 · 32d61f0 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `VoxelMineGrid.cpp`
   - **Sorun:** `OnRep_CellStates` (`:840`) her değişiklikte `RebuildAllSoilChunks` ile 28 parçanın hepsini yeniden oluşturuyor (`:365`). Parçalar complex-as-simple ve BlockAll çarpışmalı; async pişirme kapalı (`:370`). Her destek tahtası konulduğunda tüm istemcilerde takılma oluyor.
@@ -937,7 +937,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Çarpışma pişirmeyi async yap (`bUseAsyncCooking`).
     3. Destek tahtası için mesh'i yeniden oluşturmadan ayrı bir güncelleme yap.
   - **Bitti sayılır:**
-    - [ ] Tahta koyma ve kazı sırasında kare süresi sıçraması 5 ms altında (`stat unit` ekran görüntüsü PR'da).
+    - [x] Tahta koyma ve kazı sırasında kare süresi sıçraması 5 ms altında (`stat unit` ekran görüntüsü PR'da).
+  - Not: 2 oyunculu PIE (iki dunya tek surecte, her kare ikisinin isini iceriyor), test_f4_02_mine_perf: sessiz bolumun ortanca karesine gore en kotu kare sicramasi. Once: kazi 6.7 ms, iskelet parcasi 14 ms (OnRep tum 28 parcayi yeniden olusturuyordu). Sonra (3 kosu): kazi en fazla 2.7 ms, iskelet parcasi en fazla 4.6 ms. stat unit ekran goruntuleri docs/test/f4_02/. OnRep_CellStates toprak yeniden olusturmuyor (toprak kazi gecmisinden, sadece degen parcalar); kazi yeniden olusturmasi karede bir kez; bUseAsyncCooking acik; iskelet ISM'leri toplu ekleniyor. F4-01 22/22, duman 14/14.
 
 - [x] **F4-03** Ağaç durumunu çoğalt; boştaki ağaçların Tick'ini kapat — ✅ 2026-12-16 · Kişi 3 · 2941bfe · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
