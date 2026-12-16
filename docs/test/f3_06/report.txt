@@ -1,0 +1,28 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_085831_f3_06_both_sides
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x000001EE6FF725E0) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+guard AI_GuardPatrol_0: server {'state': 'Locomotion', 'speed': 240.0, 'upper': 0.0} / client {'state': 'Locomotion', 'speed': 240.0, 'upper': 0.0}
+guard AI_GuardPatrol_1: server {'state': 'Act', 'speed': 0.0, 'upper': 0.0} / client {'state': 'Act', 'speed': 0.0, 'upper': 0.0}
+PASS  guards look the same on both machines  2 of 2 guards agree
+PASS  guard AI_GuardPatrol_0 uses the anim graph (world 0)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  guard AI_GuardPatrol_1 uses the anim graph (world 0)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  guard AI_GuardPatrol_2 uses the anim graph (world 0)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  guard AI_GuardPatrol_0 uses the anim graph (world 1)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  guard AI_GuardPatrol_1 uses the anim graph (world 1)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  guard AI_GuardPatrol_2 uses the anim graph (world 1)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  prisoner CH_Prisoner_0 uses the anim graph (world 0)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  prisoner CH_Prisoner_1 uses the anim graph (world 0)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  prisoner CH_Prisoner_0 uses the anim graph (world 1)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  prisoner CH_Prisoner_1 uses the anim graph (world 1)  <AnimationMode.ANIMATION_BLUEPRINT: 0>
+PASS  host's prisoner seen by the client: walking shows the walk cycle  150 of 150 walking frames
+PASS  host's prisoner seen by the client: tool swing plays on the upper body while walking  23 frames with the swing, speeds [339]
+PASS  host's prisoner seen by the client: the jump is seen  50 airborne frames, states ['InAir', 'JumpStart', 'Land', 'Locomotion']
+PASS  client's prisoner seen by the host: walking shows the walk cycle  151 of 151 walking frames
+PASS  client's prisoner seen by the host: tool swing plays on the upper body while walking  23 frames with the swing, speeds [340]
+PASS  client's prisoner seen by the host: the jump is seen  51 airborne frames, states ['InAir', 'JumpStart', 'Land', 'Locomotion']
+screenshots saved: 0 (requested 0)
+RESULT PASS  (19/19 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_085831_f3_06_both_sides
