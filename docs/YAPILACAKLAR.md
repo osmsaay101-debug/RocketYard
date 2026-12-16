@@ -1613,7 +1613,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
-- [ ] F7-09 ölçümü hedefi tutturuyor ya da kalan işler madde olarak açıldı.
+- [x] F7-09 ölçümü hedefi tutturuyor ya da kalan işler madde olarak açıldı. (2026-12-17 · Kişi 1: en yavaş sahne 12,3 ms / 81 FPS, `docs/PERFORMANS.md`)
 - [ ] Haritanın her bölgesinden alınan kontrol sayfası stil rehberine uyuyor (3 kişi onayı).
 
 ---
