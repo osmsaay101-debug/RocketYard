@@ -955,7 +955,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Boştaki ağaçlar Tick etmiyor (`stat game` / Insights).
   - Not: 2 oyunculu PIE, gercek gec katilma (istemci disconnect + open ile yeniden baglaniyor), test_f4_03_trees 21/21: istemci yokken kesilen agac ve once kesilen agac, katilan istemcide kutuk (govde gizli, govde carpismasi kapali, kutuk kati). Kisa bekleme ile buyuyen agac iki tarafta tam boya donuyor. Bostaki 160 agacin hicbiri Tick etmiyor (iki dunyada sayim 0; sunucuda dumpticks enabled listesinde ChoppableTree yok, docs/test/f4_03/dumpticks_server.txt). Tick sadece devrilme, sallanma ve buyume sirasinda acik. F3-10 33/33, duman 14/14.
 
-- [ ] **F4-04** Maden asansörü kafesi karakterlerin zemini olsun — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-04** Maden asansörü kafesi karakterlerin zemini olsun — ✅ 2026-12-16 · Kişi 3 · f67cc01 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/WorkStations/MineElevator.*`
   - **Sorun:** Asansör her karede, 135 birimlik alandaki karakterlerin konumunu `SetActorLocation` ile zorla değiştiriyor (`MineElevator.cpp:688`); titreme ve geri çekilme oluyor.
@@ -963,7 +963,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Kafes zeminini hareketli bir bileşen yap. Karakterler onu `MovementBase` olarak kullansın.
     2. Konum zorlamasını kaldır.
   - **Bitti sayılır:**
-    - [ ] İki oyuncu asansörde inip çıkarken titreme yok; istemci tarafında da yok.
+    - [x] İki oyuncu asansörde inip çıkarken titreme yok; istemci tarafında da yok.
+  - Not: 2 oyunculu PIE, test_f4_04_elevator: iki mahkum kafeste, kafes 520 cm yukari cikip geri iniyor; iki dunyada her karede her mahkumun kafes zeminine gore yuksekligi ve yatay konumu kaydedildi. Once: sunucuda istemcinin mahkumu 5.8 cm (gecikmesiz) ve 11.7 cm (PktLag=150) oynuyordu. Sonra: dort gorunumde de yukseklik farki en fazla 0.1 cm, yatay kayma 0, gecikmesiz ve PktLag=150 ile (11/11 ikisi de). Kafes zemini karakterlerin MovementBase'i; konum zorlamasi kaldirildi. F4-01 22/22, duman 14/14.
 
 - [ ] **F4-05** Mağara kapanması ve maden arabası sıfırlanması hatası
   - **Sahip:** Kişi 1 · **Boyut:** S
