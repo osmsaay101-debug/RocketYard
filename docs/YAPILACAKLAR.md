@@ -831,7 +831,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] 2 oyunculu PIE'de iki taraf da diğerinin animasyonlarını doğru görüyor.
   - Not: Mahkûm (`CH_Prisoner`) ve gardiyan (`AI_GuardPatrol`) kodunda `PlayAnimation` ya da `SetAnimationMode(SingleNode)` kalmadı: klipleri `ABP_Prisoner` / `ABP_Guard` seçiyor, kod yalnızca durum veriyor; vuruş, itme ve şok `Multicast` ile `PlayUpperBody` montage'ı oynatıyor (F3-01–03'te yapıldı). Tek klip kalanlar maddede izin verilen NPC'ler (`DockNpc`, `ArmWrestleTable`) ve menüdeki karakter önizlemesi (`CharacterPreviewStage`). 2 oyunculu PIE (`Tools/Tests/test_f3_06_both_sides.py`, 19/19): hostun mahkûmu istemcide, istemcinin mahkûmu hostta yürüyüş, yürürken alet sallama ve zıplama olarak doğru görünüyor; gardiyanların durumu iki makinede aynı; tüm mahkûm ve gardiyanlar iki dünyada anim graph modunda. Rapor `docs/test/f3_06/report.txt`.
 
-- [ ] **F3-07** Aim offset: diğer oyuncular kimin nereye baktığını görsün
+- [ ] **F3-07** Aim offset: diğer oyuncular kimin nereye baktığını görsün — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 (+ Kişi 3 aim offset asset'i) · **Boyut:** S
   - **Dosyalar:** `CH_Prisoner` (kontrol pitch'i), `ABP_Prisoner`
   - **Sorun:** Baş ve kollar kameranın baktığı yere dönmüyor.
