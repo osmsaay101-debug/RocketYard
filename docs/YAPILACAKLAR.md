@@ -1471,7 +1471,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [ ] Listedeki klasörlerde fırça izi görünen doku kalmadı (önce/sonra kontrol sayfası).
 
-- [ ] **F7-03** `.fbm` klasörlerini, eski karakterleri ve yer tutucuları temizle — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-03** `.fbm` klasörlerini, eski karakterleri ve yer tutucuları temizle — ✅ 2026-12-16 · Kişi 1 · 02f9633 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:**
     - 10 `.fbm` klasörü (yaklaşık 120 MB; git'te 20 dosya),
@@ -1481,18 +1481,24 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. Silmeden önce kodda ve haritada referans arat. Kod bazı yolları çalışma anında kuruyor: `git grep -n "/Game/…"`.
     2. Asset'leri editörde Reference Viewer ile kontrol et ve sil.
   - **Bitti sayılır:**
-    - [ ] `.fbm` klasörü kalmadı.
-    - [ ] Oyun ve editör eksik asset uyarısı vermiyor.
+    - [x] `.fbm` klasörü kalmadı.
+    - [x] Oyun ve editör eksik asset uyarısı vermiyor.
+      - 13 `.fbm` klasörü (32 dosya), AccuRIG ve V2 karakterleri (15 klip), LowPoly `SM_GuardShip`/`SM_NightBoat` silindi. Silmeden önce `Tools/UE5/audit_asset_references.py` her asset'in referans verenlerini ve kodda adının geçip geçmediğini çıkardı (`docs/test/f7_03/`).
+      - C++ üst sınıfı F1'de kaldırılmış `WBP_DetectorMiniGame` her yüklemede uyarı veriyordu; silindi, `BP_PrisonerController_K2` yeniden kaydedildi.
+      - 873 paketin hepsi uyarısız yükleniyor (`f7_03_missing_check.py`); PIE testlerinde (gardiyan, pencereler, gece tekneleri, 3 kişilik tam gün, duman) eksik asset satırı yok.
 
-- [ ] **F7-04** Ham kaynak dosyaları `Content` dışına taşı; referanssız asset'leri temizle — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-04** Ham kaynak dosyaları `Content` dışına taşı; referanssız asset'leri temizle — ✅ 2026-12-16 · Kişi 1 · 02f9633 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Content` içindeki 509 ham png/fbx; yaklaşık 110 referanssız asset (UI/Theme 30, Tools 16, Characters 15, CaveProps 12, LowPoly 11)
   - **Yapılacak:**
     1. Ham kaynakları `SourceArt/` klasörüne taşı. İçe aktarma betiklerindeki yolları güncelle.
     2. Referanssız asset'leri tek tek kontrol edip sil.
   - **Bitti sayılır:**
-    - [ ] `Content` altında ham png/fbx kalmadı (UE'nin kendi dosyaları hariç).
-    - [ ] İçe aktarma betikleri yeni yoldan çalışıyor.
+    - [x] `Content` altında ham png/fbx kalmadı (UE'nin kendi dosyaları hariç).
+    - [x] İçe aktarma betikleri yeni yoldan çalışıyor.
+      - 622 ham dosya (png, fbx, obj, glb, wav, jpg) aynı klasör yapısıyla `SourceArt/` altına taşındı; `Content`'te yalnız uasset/umap, DataTable csv'leri ve font ttf'leri kaldı.
+      - 101 araç betiğinin yolu `SourceArt`'a çevrildi (eski `.gemini\scratch` mutlak yolları dahil, artık repo köküne göre). `f7_04_import_check.py` SourceArt'tan bir mesh, bir doku ve bir sesi aynı `AssetImportTask` ile içe aktarıp siliyor: PASS.
+      - Toplam 96 asset silindi: referanssız 96 adaydan 78'i (kodun dinamik yolla yüklediği klipler ve upgrade meshleri önceden ayrıldı), yalnız birbirine bağlı eski karakter iskelet/mesh/malzeme/dokuları, `SM_GuardShip` ve `WBP_DetectorMiniGame`. Silinenlerin 40 kaynak dosyası da kaldırıldı. Bilerek üretilmiş ama henüz bağlanmamış 17 V3 mahkûm klibi (balık, kazma, maymuncuk, ölüm…) ve 1 radyo döngüsü tutuldu.
 
 - [ ] **F7-05** LOD'lar — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
@@ -1504,7 +1510,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [ ] 5.000 üçgen üstü modellerin hepsinde LOD ya da Nanite var.
 
-- [ ] **F7-06** UI dokuları — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-06** UI dokuları — ✅ 2026-12-16 · Kişi 1 · 2e901cd · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Sorun:**
     - 11 UI dokusu 2'nin kuvveti değil; mipmap ve sıkıştırma sorunu yaratıyor.
@@ -1513,7 +1519,10 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     1. UI dokularını `TEXTUREGROUP_UI` ve `NoMipmaps` yap; boyutları düzelt.
     2. Yanıltıcı adları değiştir.
   - **Bitti sayılır:**
-    - [ ] Editörde doku uyarısı yok.
+    - [x] Editörde doku uyarısı yok.
+      - `/Game/UI` altındaki 40 dokunun hepsi `TEXTUREGROUP_UI`, mipmapsiz, akışsız ve UserInterface2D sıkıştırmalı (`docs/test/f7_06/`). 2'nin kuvveti olmayan 8 doku mipmap'siz olduğu için boyutu bozulmadan kaldı.
+      - Yanıltıcı adlardan `ConceptC/T_UI_SlotNormal` kullanılmadığı için silindi, `IronBrass/T_UI_IB_SlotNormal` → `T_UI_IB_SlotIdle` (kod ve araçlar güncellendi; HUD'da 22 slot yeni dokuyu kullanıyor).
+      - Tüm asset'ler yüklenirken hiç doku uyarısı yok.
 
 - [ ] **F7-07** Işık sayısını azalt — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
