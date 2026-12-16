@@ -8,6 +8,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
+#include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Engine/DataTable.h"
@@ -183,6 +184,19 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 		return false; // Already owned
 	}
 
+	// F5-04: a rocket part the team already has (waiting or built in) is not sold again
+	const bool bIsRocketPart = FoundItem.Category == EItemCategory::RocketPart || ARocketSiteBase::IsRocketPartId(FoundItem.ItemId);
+	AGS_IslandState* PartsState = GetWorld()->GetGameState<AGS_IslandState>();
+	if (bIsRocketPart)
+	{
+		ERocketStage PartStage;
+		const bool bInstalled = PartsState && ARocketSiteBase::GetStageForPart(FoundItem.ItemId, PartStage) && PartsState->RocketStage >= PartStage;
+		if (!PartsState || bInstalled || PartsState->RocketPartsOwned.Contains(FoundItem.ItemId))
+		{
+			return false;
+		}
+	}
+
 	if (bMustUseSharedVault)
 	{
 		AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
@@ -205,6 +219,11 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	else if (bIsTank)
 	{
 		Stash->EquipOxygenTank();
+	}
+	else if (bIsRocketPart)
+	{
+		PartsState->RocketPartsOwned.Add(FoundItem.ItemId); // F5-04: to the rocket, not to the stash
+		PartsState->ForceNetUpdate();
 	}
 	else
 	{

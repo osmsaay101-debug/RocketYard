@@ -24,6 +24,7 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, SharedVaultCoins);
 	DOREPLIFETIME(AGS_IslandState, RocketStage);
 	DOREPLIFETIME(AGS_IslandState, RocketProgressPercent);
+	DOREPLIFETIME(AGS_IslandState, RocketPartsOwned);
 	DOREPLIFETIME(AGS_IslandState, bBlackMarketShipDocked);
 	DOREPLIFETIME(AGS_IslandState, bPirateBoatPresent);
 }

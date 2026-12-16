@@ -64,6 +64,11 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")
 	float RocketProgressPercent = 0.f;
 
+	/** F5-04: rocket parts the team has bought and not installed yet. They belong to the rocket, not to a prisoner,
+	 *  so no search or quota bin can take them. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	TArray<FName> RocketPartsOwned;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
 	bool bBlackMarketShipDocked = false;
 

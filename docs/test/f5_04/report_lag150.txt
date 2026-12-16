@@ -1,0 +1,24 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_151625_f5_04_rocket_parts
+starting 2 player PIE
+PIE ready: 2 worlds
+DT_RocketParts: [('RocketFrame', 'Stage1_FrameAndRamp'), ('TitaniumHull', 'Stage2_TitaniumHull'), ('FuelTanks', 'Stage3_FuelTanks'), ('RocketEngine', 'Stage4_Engine'), ('NavChip', 'Stage5_ReadyToLaunch')]
+PASS  black market and rocket site on the map  
+PASS  next part comes from DT_RocketParts (stage 0 -> RocketFrame)  RocketFrame
+PASS  first purchase of RocketFrame accepted (vault 5000 -> 4700)  
+PASS  part is in the team's rocket parts on the server  ['RocketFrame']
+PASS  client sees the team's rocket part  ['RocketFrame']
+PASS  part is not in the buyer's stash  []
+PASS  second purchase refused, vault untouched  buy2=False vault 4700
+PASS  guard search takes no rocket part  confiscated 0, owned ['RocketFrame']
+PASS  server copy of the client found  
+client copy is 175 cm from the console
+PASS  client's prisoner installed RocketFrame through the RPC (stage 0 -> 1)  
+PASS  installed part left the team's rocket parts  []
+PASS  client sees the new stage  
+PASS  buying an installed part is refused, vault untouched  False
+PASS  next part from DT_RocketParts (stage 1 -> TitaniumHull)  TitaniumHull
+labels from the table: ['NSLOCTEXT("DT_RocketParts [7505ED999E88153396595D80E01FD6F8]", "Stage1_Frame_DisplayName", "1. İskelet & Rampa")', 'NSLOCTEXT("DT_RocketParts [7505ED999E88153396595D80E01FD6F8]", "Stage2_Hull_DisplayName", "2. Titanyum Gövde")', 'NSLOCTEXT("DT_RocketParts [7505ED999E88153396595D80E01FD6F8]", "Stage3_Fuel_DisplayName", "3. Yakıt Tankları")', 'NSLOCTEXT("DT_RocketParts [7505ED999E88153396595D80E01FD6F8]", "Stage4_Engine_DisplayName", "4. Motor & İticiler")', 'NSLOCTEXT("DT_RocketParts [7505ED999E88153396595D80E01FD6F8]", "Stage5_NavChip_DisplayName", "5. Navigasyon Çipi & Ateşleme")']
+PASS  stages 0-4 ask for the parts in DT_RocketParts order ['RocketFrame', 'TitaniumHull', 'FuelTanks', 'RocketEngine', 'NavChip']  ['RocketFrame', 'TitaniumHull', 'FuelTanks', 'RocketEngine', 'NavChip']
+PASS  a finished rocket asks for no part  None
+screenshots saved: 0 (requested 0)
+RESULT PASS  (16/16 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_151625_f5_04_rocket_parts

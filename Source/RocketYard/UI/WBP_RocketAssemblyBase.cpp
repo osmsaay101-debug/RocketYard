@@ -135,7 +135,15 @@ bool UWBP_RocketAssemblyBase::HasActivePart() const
 {
 	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwningPlayerPawn());
 	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	return !ActivePartId.IsNone() && Stash && Stash->CountItem(true, ActivePartId) > 0;
+	if (ActivePartId.IsNone())
+	{
+		return false;
+	}
+	if (CachedRocketSite.IsValid() && CachedRocketSite->HasPartReady(ActivePartId))
+	{
+		return true; // F5-04: bought parts wait in the team's rocket parts
+	}
+	return Stash && Stash->CountItem(true, ActivePartId) > 0;
 }
 
 void UWBP_RocketAssemblyBase::InstallExtraSeat()

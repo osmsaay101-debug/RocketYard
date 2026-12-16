@@ -71,9 +71,23 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
-	/** The part the next assembly step needs; NAME_None once the rocket is complete */
+	/** The part the next assembly step needs; NAME_None once the rocket is complete (F5-04: from DT_RocketParts) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	FName GetNextPartId() const;
 	static FString GetPartLabel(FName PartId);
+
+	/** F5-04: the part is bought (in the team's rocket parts) or already built into the rocket */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool IsPartOwnedOrInstalled(FName PartId) const;
+
+	/** F5-04: the team has the part waiting to be installed */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool HasPartReady(FName PartId) const;
+
+	/** F5-04: true for an item id that is a rocket part in DT_RocketParts */
+	static bool IsRocketPartId(FName PartId);
+	/** F5-04: the stage a part opens, from DT_RocketParts; false if it is not a rocket part */
+	static bool GetStageForPart(FName PartId, ERocketStage& OutStage);
 
 protected:
 	UFUNCTION()

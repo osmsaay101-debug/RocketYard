@@ -260,7 +260,7 @@ void APC_PrisonerController::Server_CompleteRocketAssembly_Implementation(ARocke
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Uzerinde '%s' yok. Iskeledeki Kara Borsa'dan al."), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))), ENotifySeverity::Warning);
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Ekipte '%s' yok. Iskeledeki Kara Borsa'dan al."), *ARocketSiteBase::GetPartLabel(RocketSite->GetNextPartId()))), ENotifySeverity::Warning);
 	}
 }
 

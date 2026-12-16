@@ -112,26 +112,89 @@ void ARocketSiteBase::OnRep_CurrentStage()
 	StageMesh->SetVisibility(!bFinished && CurrentStage != ERocketStage::Stage0_Empty);
 }
 
+namespace
+{
+	/** F5-04: DT_RocketParts rows; each row's UnlocksStage is the stage its part opens */
+	const UDataTable* RocketPartsData()
+	{
+		static TWeakObjectPtr<UDataTable> Cached;
+		if (!Cached.IsValid())
+		{
+			Cached = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_RocketParts.DT_RocketParts"));
+		}
+		return Cached.Get();
+	}
+
+	const FRocketPartRow* FindPartRow(TFunctionRef<bool(const FRocketPartRow&)> Pred)
+	{
+		if (const UDataTable* Table = RocketPartsData())
+		{
+			TArray<FRocketPartRow*> Rows;
+			Table->GetAllRows<FRocketPartRow>(TEXT("RocketParts"), Rows);
+			for (const FRocketPartRow* Row : Rows)
+			{
+				if (Row && Pred(*Row))
+				{
+					return Row;
+				}
+			}
+		}
+		return nullptr;
+	}
+}
+
 FName ARocketSiteBase::GetNextPartId() const
 {
-	static const FName StagePartIds[] = {
-		FName(TEXT("RocketFrame")), FName(TEXT("TitaniumHull")), FName(TEXT("FuelTanks")), FName(TEXT("RocketEngine")), FName(TEXT("NavChip"))
-	};
-	const int32 StageIdx = static_cast<int32>(CurrentStage);
-	return StageIdx < UE_ARRAY_COUNT(StagePartIds) ? StagePartIds[StageIdx] : NAME_None;
+	if (CurrentStage >= ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return NAME_None;
+	}
+	const ERocketStage Next = static_cast<ERocketStage>(static_cast<uint8>(CurrentStage) + 1);
+	if (const FRocketPartRow* Row = FindPartRow([Next](const FRocketPartRow& R) { return R.UnlocksStage == Next; }))
+	{
+		return Row->PartId;
+	}
+	return NAME_None;
 }
 
 FString ARocketSiteBase::GetPartLabel(FName PartId)
 {
-	static const TMap<FName, FString> Labels = {
-		{ FName(TEXT("RocketFrame")),  TEXT("Roket Iskeleti") },
-		{ FName(TEXT("TitaniumHull")), TEXT("Titanyum Govde") },
-		{ FName(TEXT("FuelTanks")),    TEXT("Yakit Tanklari") },
-		{ FName(TEXT("RocketEngine")), TEXT("Roket Motoru") },
-		{ FName(TEXT("NavChip")),      TEXT("Navigasyon Cipi") },
-	};
-	const FString* Label = Labels.Find(PartId);
-	return Label ? *Label : PartId.ToString();
+	if (const FRocketPartRow* Row = FindPartRow([PartId](const FRocketPartRow& R) { return R.PartId == PartId; }))
+	{
+		return Row->DisplayName.ToString();
+	}
+	return PartId.ToString();
+}
+
+bool ARocketSiteBase::IsRocketPartId(FName PartId)
+{
+	return !PartId.IsNone() && FindPartRow([PartId](const FRocketPartRow& R) { return R.PartId == PartId; }) != nullptr;
+}
+
+bool ARocketSiteBase::GetStageForPart(FName PartId, ERocketStage& OutStage)
+{
+	if (const FRocketPartRow* Row = FindPartRow([PartId](const FRocketPartRow& R) { return R.PartId == PartId; }))
+	{
+		OutStage = Row->UnlocksStage;
+		return true;
+	}
+	return false;
+}
+
+bool ARocketSiteBase::HasPartReady(FName PartId) const
+{
+	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	return IslandState && IslandState->RocketPartsOwned.Contains(PartId);
+}
+
+bool ARocketSiteBase::IsPartOwnedOrInstalled(FName PartId) const
+{
+	ERocketStage Stage;
+	if (GetStageForPart(PartId, Stage) && CurrentStage >= Stage)
+	{
+		return true; // already built into the rocket
+	}
+	return HasPartReady(PartId);
 }
 
 void ARocketSiteBase::Tick(float DeltaSeconds)
@@ -202,13 +265,23 @@ bool ARocketSiteBase::CompleteAssemblyStep(APC_PrisonerController* Player, FName
 		return false;
 	}
 
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!Stash || PartId != GetNextPartId() || Stash->TakeItem(true, PartId, 1) == 0)
+	if (PartId != GetNextPartId())
 	{
 		return false;
 	}
 
+	// F5-04: the part comes from the team's rocket parts; a part still in a stash (bought before F5-04) also works
+	AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
+	if (IslandState && IslandState->RocketPartsOwned.Remove(PartId) > 0)
+	{
+		return DeliverRocketPart(Player, PartId);
+	}
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!Stash || Stash->TakeItem(true, PartId, 1) == 0)
+	{
+		return false;
+	}
 	return DeliverRocketPart(Player, PartId);
 }
 
