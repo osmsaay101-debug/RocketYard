@@ -842,7 +842,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] İstemci yukarı bakınca sunucu ekranında karakterin başı ve kolları yukarı dönüyor.
   - Not: `ABP_Prisoner` `GetBaseAimRotation()` pitch'ini veriyor (diğer makinelerde UE'nin çoğalttığı `RemoteViewPitch`). Aim offset ayrı bir asset yerine ortak animasyon düğümünde prosedürel: ±55° ile sınırlı bakış eğimi Spine, Spine1, Spine2, Neck ve Head arasına bölünüyor (yukarı, orta, aşağı sürekli); kollar göğüsle birlikte dönüyor, yerde yatarken kapalı. 2 oyunculu PIE (`Tools/Tests/test_f3_07_aim.py`, 6/6): istemci +40° bakınca host ekranında baş 37.9°, kollar 19.9° yukarı; −40°'de baş −40°, kollar −20°. Görüntü `docs/img/f3_07/aim_level_up_down.png` (düz, yukarı, aşağı). F3-01 testi yine 16/16.
 
-- [ ] **F3-08** `CH_Prisoner`'ı bileşenlere böl: alet, taşıma, etkileşim
+- [ ] **F3-08** `CH_Prisoner`'ı bileşenlere böl: alet, taşıma, etkileşim — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** L
   - **Dosyalar:** `CH_Prisoner.*` (`.cpp` 2.340 satır), yeni `COMP_Tool`, `COMP_Carry`, `COMP_Interaction`
   - **Sorun:** Her yeni özellik bu dosyayı büyütüyor; hata ayıklamak ve birlikte çalışmak giderek zorlaşıyor. Stamina F1-10'da ayrıldı.
