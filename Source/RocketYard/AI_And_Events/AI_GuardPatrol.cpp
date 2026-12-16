@@ -22,6 +22,7 @@
 #include "NavigationSystem.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
+#include "Audio/COMP_Footsteps.h"
 
 namespace
 {
@@ -49,6 +50,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	PrimaryActorTick.bCanEverTick = true;
 	AutoPossessAI = EAutoPossessAI::PlacedInWorldOrSpawned;
 	bUseControllerRotationYaw = false;
+	FootstepsComponent = CreateDefaultSubobject<UCOMP_Footsteps>(TEXT("FootstepsComponent"));
 
 	if (UCapsuleComponent* Capsule = GetCapsuleComponent())
 	{

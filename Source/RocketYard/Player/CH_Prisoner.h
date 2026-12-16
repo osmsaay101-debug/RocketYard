@@ -13,6 +13,7 @@ class UCameraComponent;
 class USpringArmComponent;
 class UCOMP_PrisonerStash;
 class UCOMP_Stamina;
+class UCOMP_Footsteps;
 class USceneComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
@@ -229,6 +230,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_Stamina> StaminaComponent;
+
+	/** F3-10: footstep sounds from the walk cycle's foot plants */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_Footsteps> FootstepsComponent;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerTools> ToolsComponent;

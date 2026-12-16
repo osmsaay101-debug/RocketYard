@@ -379,6 +379,7 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 	{
 		WeakSpotInner->SetVisibility(true);
 	}
+	LastHitFXTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
 	if (ChopHitSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, bWasCritical ? 1.15f : 0.90f, bWasCritical ? 1.22f : 0.96f);

@@ -33,6 +33,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayHitFX(const FVector& HitLocation, bool bShattered);
 
+	/** F3-10: world time (on this machine) the last hit sound played */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Mining")
+	float LastHitFXTime = -1.f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mining")
 	FName OreItemId = FName(TEXT("IronOre"));
 

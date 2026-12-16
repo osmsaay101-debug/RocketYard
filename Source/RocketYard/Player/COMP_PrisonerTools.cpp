@@ -25,6 +25,7 @@
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/MineOreNode.h"
 #include "WorkStations/VoxelMineGrid.h"
+#include "Animation/RYAnimNotify_ToolContact.h"
 
 namespace RYPrisonerTools
 {
@@ -94,6 +95,7 @@ ACH_Prisoner* UCOMP_PrisonerTools::Prisoner() const
 void UCOMP_PrisonerTools::BeginPlay()
 {
 	Super::BeginPlay();
+	SwingContactTime = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(ToolSwingAnim, SwingContactTime), 0.05f, 0.6f);
 	if (Prisoner()->HasAuthority())
 	{
 		if (ToolLevels.Num() < 4)
@@ -131,6 +133,22 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 	UpdateToolSwing(DeltaTime);
 	UpdateFirstPersonArm();
+
+	// F3-10: accepted swings land when the body clip lands the blow (its ToolContact notify), not when the request arrived
+	if (PendingSwingHits.Num() > 0 && GetWorld())
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		while (PendingSwingHits.Num() > 0 && PendingSwingHits[0] <= Now)
+		{
+			PendingSwingHits.RemoveAt(0);
+			ResolveSwingHit();
+		}
+	}
+}
+
+void UCOMP_PrisonerTools::OnToolContactNotify()
+{
+	LastContactNotifyTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
 }
 
 void UCOMP_PrisonerTools::DestroyActiveBobber()
@@ -269,6 +287,7 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 
 void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation()
 {
+	LastSwingAnimTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
 	Prisoner()->PlayOneShot(ToolSwingAnim);
 }
 
@@ -540,6 +559,16 @@ void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 	LastServerSwingTime = Now;
 
 	Multicast_PlayToolSwing();
+	PendingSwingHits.Add(Now + SwingContactTime);
+}
+
+void UCOMP_PrisonerTools::ResolveSwingHit()
+{
+	// The tool may have been put away or the prisoner knocked down while the blow was coming
+	if ((EquippedToolSlot != 1 && EquippedToolSlot != 2) || !Prisoner()->FirstPersonCamera || !GetWorld() || Prisoner()->bIsTased)
+	{
+		return;
+	}
 
 	const FVector Start = Prisoner()->FirstPersonCamera->GetComponentLocation();
 	const FVector Dir = Prisoner()->GetControlRotation().Vector();
@@ -890,7 +919,8 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 
 void UCOMP_PrisonerTools::TriggerToolSwing()
 {
-	ToolSwingTimer = 0.28f;
+	// The first-person swing peaks when the body clip lands the blow, then settles back
+	ToolSwingTimer = SwingContactTime + FirstPersonSwingRecovery;
 }
 
 void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
@@ -991,8 +1021,10 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		return;
 	}
 	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);
-	const float Alpha = 1.f - (ToolSwingTimer / 0.28f);
-	const float Swing = FMath::Sin(Alpha * PI);
+	const float Elapsed = (SwingContactTime + FirstPersonSwingRecovery) - ToolSwingTimer;
+	const float Swing = Elapsed < SwingContactTime
+		? FMath::Sin(0.5f * PI * Elapsed / FMath::Max(0.01f, SwingContactTime))
+		: FMath::Cos(0.5f * PI * FMath::Min(1.f, (Elapsed - SwingContactTime) / FirstPersonSwingRecovery));
 	const float PitchDir = (EquippedToolSlot == 1 && !bPickAxeInAxeMode) ? 1.f : -1.f;
 	FRotator SwingRot = BaseToolRelRot;
 	SwingRot.Pitch += PitchDir * Swing * 58.f;

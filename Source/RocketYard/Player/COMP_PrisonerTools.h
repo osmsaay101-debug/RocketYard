@@ -27,6 +27,9 @@ public:
 	static constexpr float FlashlightRadius = 1800.f;
 
 	virtual void BeginPlay() override;
+
+	/** Called by URYAnimNotify_ToolContact when the swing clip reaches the blow */
+	void OnToolContactNotify();
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -144,6 +147,18 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	float ServerSwingCooldown = 0.24f;
 
+	/** F3-10: seconds from the start of the swing clip to the blow, read from its ToolContact notify */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
+	float SwingContactTime = 0.233f;
+
+	/** F3-10: world time (on this machine) the body swing started and the tool-contact notify fired */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
+	float LastSwingAnimTime = -1.f;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
+	float LastContactNotifyTime = -1.f;
+
+
 	UFUNCTION()
 	void OnRep_EquippedTool();
 
@@ -167,9 +182,15 @@ private:
 	void UpdateFirstPersonArm();
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
+	/** Server: the swing's trace and its effect on what it hits, run when the blow lands */
+	void ResolveSwingHit();
+
+	/** Server: world times at which accepted swings land */
+	TArray<double> PendingSwingHits;
 
 	bool bToolOnBody = false;
 	float ToolSwingTimer = 0.f;
+	static constexpr float FirstPersonSwingRecovery = 0.1f;
 	float ToolFlipTimer = 0.f;
 	double LastServerSwingTime = -10.0;
 	float FlipStartYaw = -14.f;

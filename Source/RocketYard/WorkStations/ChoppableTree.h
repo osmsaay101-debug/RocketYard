@@ -106,6 +106,10 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_OnTreeHit(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot);
 
+	/** F3-10: world time (on this machine) the last chop sound played */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tree")
+	float LastHitFXTime = -1.f;
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_StartTreeFall(const FVector& FallDirection);
 

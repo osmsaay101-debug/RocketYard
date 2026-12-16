@@ -1,0 +1,64 @@
+// Rocket Yard - F3-10: plays a footstep when the animation plants a foot (URYCharacterAnimInstance::OnFootPlant).
+// Cosmetic only: every machine runs the walk cycle of every character, so each plays its own steps; nothing is replicated.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "COMP_Footsteps.generated.h"
+
+class URYFootstepSet;
+class URYCharacterAnimInstance;
+struct FHitResult;
+
+UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
+class ROCKETYARD_API UCOMP_Footsteps : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCOMP_Footsteps();
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	TObjectPtr<URYFootstepSet> FootstepSet;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	FName LeftFootSocket = TEXT("LeftFoot");
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	FName RightFootSocket = TEXT("RightFoot");
+
+	/** The ground under a point: one of FootstepSet's surface names */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Footsteps")
+	FName GetSurfaceAt(const FVector& WorldLocation) const;
+
+	// What the last step was (read by tests and debugging)
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	int32 StepCount = 0;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	float LastStepTime = -1.f;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	bool bLastStepLeft = false;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	FName LastSurface;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	FString LastHitDescription;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	float LastVolume = 0.f;
+
+private:
+	void BindToAnimInstance();
+	void HandleFootPlant(bool bLeftFoot);
+	bool TraceGround(const FVector& From, FHitResult& OutHit) const;
+	FName ResolveSurface(const FHitResult& Hit, FString* OutDescription) const;
+
+	TWeakObjectPtr<URYCharacterAnimInstance> BoundInstance;
+	FDelegateHandle PlantHandle;
+};

@@ -179,6 +179,7 @@ void AMineOreNode::Multicast_PlayHitFX_Implementation(const FVector& HitLocation
 	{
 		return;
 	}
+	LastHitFXTime = GetWorld()->GetTimeSeconds();
 	if (PickHitSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, PickHitSound, HitLocation, 1.05f, FMath::FRandRange(0.88f, 1.15f));

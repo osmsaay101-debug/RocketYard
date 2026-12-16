@@ -139,6 +139,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
 	TObjectPtr<USpotLightComponent> ChestLamp;
 
+	/** F3-10: guards' footsteps (players can hear a patrol coming) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard")
+	TObjectPtr<class UCOMP_Footsteps> FootstepsComponent;
+
 private:
 	UFUNCTION()
 	void OnRep_IsAlerted();
