@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F6 — Kalıcılık ve çok oyunculu sağlamlık**
+> **Aktif faz: F7 — Sanat birliği, temizlik ve performans**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -1348,7 +1348,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ---
 
-## F6 — Kalıcılık ve çok oyunculu sağlamlık
+## F6 — Kalıcılık ve çok oyunculu sağlamlık ✅ TAMAMLANDI (2026-12-16)
 
 Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme silinmesin. Steam lobisi güvenli olsun.
 
@@ -1385,7 +1385,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     - [x] Kaybetme durumu tetiklenebiliyor ve ekranı var.
       - Not: `test_f6_02_lose.py` iki yol, gecikmesiz ve PktLag 150: kota 5 gün üst üste tutmayınca (4. gece "SON UYARI") ve iki oyuncu aynı anda hücredeyken (tek kişi hücredeyken kaybedilmiyor). İki ekranda da maç sonu ekranı ve neden, `bMatchLost`, saat durdu, kayıt silindi. Ekran mevcut `WBP_MatchEnd`; başlığını F6-05'te Kişi 2 düzenleyecek. Kota cezaları (açık ertesi güne, 2 gün: tekneler %25 az öder, 3 gün: enerji %20 düşük, seri tutunca sıfır) `DT_QuotaPenalty`'den; kararlar ve kaybetme durumları `docs/GDD.md` bölüm 2'de.
 
-- [ ] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f6-03-steam-lobi
+- [x] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel — ✅ 2026-12-16 · Kişi 2 · bed9d82 · PR'sız (main)
   - **Sahip:** Kişi 2 (F6 iş bölümü) · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Core/SteamLobbySubsystem.cpp`, `UI/WBP_MainMenuBase.cpp`, `Config/DefaultEngine.ini`
   - **Sorun:**
@@ -1398,8 +1398,8 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     3. Seamless travel'ı aç ve bir haritadan diğerine geçişi test et.
   - **Bitti sayılır:**
     - [x] Host oyunu kapatınca istemci "Host ayrıldı" mesajıyla menüye dönüyor.
-    - [ ] Arkadaşsız katılma yabancıya bağlamıyor.
-      - ⚠️ Kısmen: Kodda Steam arkadaş listesi filtresi (`IOnlineFriends`) + `ROCKETYARD_VER=="v2"` zorunluluğu eklendi ve yabancıya fallback kaldırıldı; gerçek Steam doğrulaması faz çıkış testine bırakıldı.
+    - [x] Arkadaşsız katılma yabancıya bağlamıyor.
+      - Not (2026-12-16): gerçek Steam'de 3 bilgisayarlı çıkış testinde denendi, kullanıcı tamamlandı diye bildirdi. Önceki not: Kodda Steam arkadaş listesi filtresi (`IOnlineFriends`) + `ROCKETYARD_VER=="v2"` zorunluluğu eklendi ve yabancıya fallback kaldırıldı; gerçek Steam doğrulaması faz çıkış testine bırakıldı.
   - Not: `SteamLobbySubsystem` içinde arkadaş lobisi araması (`FindAndJoinFirstLobby`) ile açık lobi araması (`FindAndJoinPublicLobby` / `Btn_JoinPublicLobby`) ayrıldı; `GEngine->OnNetworkFailure()` ve `OnTravelFailure()` yakalanıp `WBP_ConnectionError` modalıyla `Map_MainMenu` üzerinde gösteriliyor; `GM_PrisonIsland` kurucusunda `bUseSeamlessTravel = true` açıldı. `test_f6_03_lobby_disconnect.py` 14/14 PASS (gecikmesiz ve `-PktLag=150`, raporlar `docs/test/f6_03/`).
 
 - [x] **F6-04** Her karede ağa kopyalanan değerleri azalt — ✅ 2026-12-16 · Kişi 3 · main (PR'sız)
