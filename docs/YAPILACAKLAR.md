@@ -873,7 +873,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ### Kişi 2 — notify ve ses
 
-- [ ] **F3-10** Adım sesi ve vuruş anı animasyon olaylarına bağlansın — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-10** Adım sesi ve vuruş anı animasyon olaylarına bağlansın — ✅ 2026-12-16 · Kişi 3 · a017bd5 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** ABP notify'ları, ses cue'ları, `CH_Prisoner` vuruş kodu
   - **Sorun:** Adım sesi ve vuruş anı klibe bağlı değil; zamanlayıcıyla tahmin ediliyor.
@@ -882,8 +882,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     2. Vuruş efekti ve sesi notify anında oynasın.
     3. Hasarın kendisi sunucuda kalsın (F1-11 beklemesiyle).
   - **Bitti sayılır:**
-    - [ ] Adım sesleri ayak yere değdiğinde çalıyor.
-    - [ ] Vuruş sesi aletin değdiği anda çalıyor.
+    - [x] Adım sesleri ayak yere değdiğinde çalıyor.
+    - [x] Vuruş sesi aletin değdiği anda çalıyor.
+  - Not: 2 oyunculu PIE (test_f3_10_sounds 33/33): yururken ve kosarken her adim sesi o ayak yerdeyken (en alt noktasina en fazla 2.7 cm) caliyor, sol/sag sirayla, kosu sesi daha yuksek; zemin yuzun materyalinden seciliyor (iskele tahta, yatakhane kumsali kum, cimen cim, avlu tas; ana adada kum ve cim yuzleri ayri). Vurus: sunucu isabeti klibin ToolContact notify'inda (0.233 sn) cozuyor; iki makinede de vurus sesi notify ile ayni karede (en fazla 33 ms fark), vurus basina tek isabet (kaya 5->4->3, agac 12->11). Ayak sesleri gardiyanlarda da var. Duman 14/14, F3-01/03/06/08/09 tekrar gecti.
 
 - [x] **F3-11** Taşınan fizik nesnesi elde dursun ve herkes görsün — ✅ 2026-12-16 · Kişi 3 · 41460a2 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** S
