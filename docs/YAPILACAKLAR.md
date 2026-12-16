@@ -699,7 +699,7 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Kişi 3 — dünya
 
-- [ ] **F2-12** Gece için yönlendirici ışıklar — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F2-12** Gece için yönlendirici ışıklar — ✅ 2026-12-16 · Kişi 3 · 190123a · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Map_Island_Main.umap`, gemi modelleri (emissive)
   - **Sorun:**
@@ -710,8 +710,9 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
     2. İskeleye, köprüye ve roket alanına meşale ya da sokak lambası koy. Gece ana yollar okunsun.
     3. Toplam hareketli ışık sayısını artırma; mümkünse azalt (F7-10).
   - **Bitti sayılır:**
-    - [ ] Gece ekran görüntülerinde iskele, gemiler ve roket alanı seçilebiliyor (PR'da önce/sonra).
-    - [ ] Hareketli ışık sayısı artmadı.
+    - [x] Gece ekran görüntülerinde iskele, gemiler ve roket alanı seçilebiliyor (PR'da önce/sonra).
+    - [x] Hareketli ışık sayısı artmadı.
+  - Not: Haritaya 39 fener eklendi: iskele boyunca 15, gardiyan iskelesine 4, isiksiz gemilerin (antika, zengin, ot) guvertesine 6, gardiyan gemisine 2, kopru kafesine 5 asili fener, roket alanina 7. Isik bileseni yok: fenerin cami unlit emissive malzeme (M_NightGuide_Glow), golge dusurmuyor. Hareketli 72 / sabit 8 isik ayni kaldi (test bunu kontrol ediyor). Gemilere pencere degil guverte feneri kondu. Once/sonra goruntuleri ayni karede fenerler gizli ve acik cekildi (docs/img/f2_12/, Tools/Tests/test_f2_12_night_views.py). Harita degisikliginden sonra F2-04 testi 89/89 ve duman testi 14/14 gecti.
 
 - [x] **F2-13** Haritadaki düz yazı tabelaları (16 TextRender) okunur tabela modelleriyle değiştir — ✅ 2026-12-16 · Kişi 3 · a792f84 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
