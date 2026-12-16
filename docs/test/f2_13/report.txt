@@ -1,0 +1,9 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_032542_f2_13_cell_signs
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  no TextRender actor left on the map  []
+PASS  16 cell number signs (01-08, outside and inside)  16: ['SM_CellNumber_01', 'SM_CellNumber_01', 'SM_CellNumber_02', 'SM_CellNumber_02', 'SM_CellNumber_03', 'SM_CellNumber_03', 'SM_CellNumber_04', 'SM_CellNumber_04', 'SM_CellNumber_05', 'SM_CellNumber_05', 'SM_CellNumber_06', 'SM_CellNumber_06', 'SM_CellNumber_07', 'SM_CellNumber_07', 'SM_CellNumber_08', 'SM_CellNumber_08']
+screenshot requested: outside_cell_03
+screenshot requested: inside_cell_03
+screenshots saved: 2 (requested 2)
+RESULT PASS  (2/2 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_032542_f2_13_cell_signs
