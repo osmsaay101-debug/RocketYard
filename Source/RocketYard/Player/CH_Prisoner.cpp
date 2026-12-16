@@ -2279,8 +2279,46 @@ void ACH_Prisoner::Server_AttachCarriedActor_Implementation(AActor* TargetActor)
 	}
 
 	CarriedActor = TargetActor;
-	TargetActor->SetReplicateMovement(false);
+	// Movement replication stays on: for an attached root it sends the attachment, so every client sees the carry
+	SetCarriedPhysics(TargetActor, true);
 	TargetActor->AttachToComponent(CarryAttachPoint, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+}
+
+void ACH_Prisoner::SetCarriedPhysics(AActor* Actor, bool bCarried)
+{
+	static const FName SimulatedTag(TEXT("RY_SimulatesWhenDropped"));
+	UPrimitiveComponent* Root = Actor ? Cast<UPrimitiveComponent>(Actor->GetRootComponent()) : nullptr;
+	if (!Root)
+	{
+		return;
+	}
+	if (bCarried && Root->IsSimulatingPhysics())
+	{
+		Root->SetSimulatePhysics(false);
+		Actor->Tags.AddUnique(SimulatedTag);
+	}
+	else if (!bCarried && Actor->Tags.Remove(SimulatedTag) > 0)
+	{
+		Root->SetSimulatePhysics(true);
+		Root->WakeAllRigidBodies();
+	}
+}
+
+void ACH_Prisoner::OnRep_CarriedActor(AActor* PreviousCarried)
+{
+	if (PreviousCarried && PreviousCarried != CarriedActor)
+	{
+		if (PreviousCarried->GetAttachParentActor() == this)
+		{
+			PreviousCarried->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+		}
+		SetCarriedPhysics(PreviousCarried, false);
+	}
+	if (CarriedActor && CarryAttachPoint)
+	{
+		SetCarriedPhysics(CarriedActor, true);
+		CarriedActor->AttachToComponent(CarryAttachPoint, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+	}
 }
 
 void ACH_Prisoner::Server_DropCarriedActor_Implementation()
@@ -2290,7 +2328,9 @@ void ACH_Prisoner::Server_DropCarriedActor_Implementation()
 		return;
 	}
 
-	CarriedActor->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-	CarriedActor->SetReplicateMovement(true);
+	AActor* Dropped = CarriedActor;
 	CarriedActor = nullptr;
+	Dropped->DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	Dropped->SetReplicateMovement(true);
+	SetCarriedPhysics(Dropped, false);
 }

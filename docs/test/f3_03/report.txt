@@ -1,0 +1,78 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_082831_f3_03_upper_body
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x000001E613DB2810) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+screenshot requested: idle
+carrying: ItemPickupActor_0
+screenshot requested: carry_walk
+screenshot requested: seq_00
+screenshot requested: seq_01
+screenshot requested: seq_02
+screenshot requested: seq_03
+screenshot requested: seq_04
+screenshot requested: seq_05
+screenshot requested: seq_06
+screenshot requested: seq_07
+screenshot requested: seq_08
+screenshot requested: seq_09
+screenshot requested: dropped
+screenshot requested: run_swing_a
+screenshot requested: run_swing_b
+screenshot requested: seq_10
+screenshot requested: seq_11
+screenshot requested: seq_12
+screenshot requested: seq_13
+screenshot requested: seq_14
+screenshot requested: seq_15
+screenshot requested: seq_16
+screenshot requested: seq_17
+screenshot requested: walk_shove
+run_swing on server: 69 of 153 frames with the layer on, states ['Locomotion'], median speed 640
+PASS  run_swing on server: layer on for at least 10 frames  frames=69
+PASS  run_swing on server: legs stay in Locomotion at speed  states ['Locomotion'], median speed 640
+run_swing_on on server: 42 of 68 frame pairs straight along the path
+run_swing_on on server: ground 640 cm/s, planted foot median 30 cm/s -> slide 5% (17 planted samples); last: State=Locomotion StateTime=3.30 Speed=640 W=[0.00,0.00,0.00,1.00] Phase=0.906 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.58 Layers=1
+PASS  run_swing_on on server: planted foot slides < 20% of ground speed  ground 640, foot 30, slide 5%
+run_swing on client: 69 of 153 frames with the layer on, states ['Locomotion'], median speed 640
+PASS  run_swing on client: layer on for at least 10 frames  frames=69
+PASS  run_swing on client: legs stay in Locomotion at speed  states ['Locomotion'], median speed 640
+run_swing_on on client: 42 of 68 frame pairs straight along the path
+run_swing_on on client: ground 640 cm/s, planted foot median 30 cm/s -> slide 5% (17 planted samples); last: State=Locomotion StateTime=3.47 Speed=640 W=[0.00,0.00,0.00,1.00] Phase=0.906 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.58 Layers=1
+PASS  run_swing_on on client: planted foot slides < 20% of ground speed  ground 640, foot 30, slide 5%
+walk_shove on server: 58 of 146 frames with the layer on, states ['Locomotion'], median speed 340
+PASS  walk_shove on server: layer on for at least 10 frames  frames=58
+PASS  walk_shove on server: legs stay in Locomotion at speed  states ['Locomotion'], median speed 340
+walk_shove_on on server: 54 of 57 frame pairs straight along the path
+walk_shove_on on server: ground 340 cm/s, planted foot median 26 cm/s -> slide 8% (36 planted samples); last: State=Locomotion StateTime=10.92 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.233 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.68 Layers=1
+PASS  walk_shove_on on server: planted foot slides < 20% of ground speed  ground 340, foot 26, slide 8%
+walk_shove on client: 58 of 146 frames with the layer on, states ['Locomotion'], median speed 340
+PASS  walk_shove on client: layer on for at least 10 frames  frames=58
+PASS  walk_shove on client: legs stay in Locomotion at speed  states ['Locomotion'], median speed 340
+walk_shove_on on client: 54 of 57 frame pairs straight along the path
+walk_shove_on on client: ground 341 cm/s, planted foot median 26 cm/s -> slide 8% (35 planted samples); last: State=Locomotion StateTime=11.09 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.233 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.58 Layers=1
+PASS  walk_shove_on on client: planted foot slides < 20% of ground speed  ground 341, foot 26, slide 8%
+carry_walk on server: 121 of 121 frames with the layer on, states ['Locomotion'], median speed 340
+PASS  carry_walk on server: layer on for at least 10 frames  frames=121
+PASS  carry_walk on server: legs stay in Locomotion at speed  states ['Locomotion'], median speed 340
+carry_walk_on on server: 119 of 120 frame pairs straight along the path
+carry_walk_on on server: ground 340 cm/s, planted foot median 26 cm/s -> slide 8% (62 planted samples); last: State=Locomotion StateTime=19.15 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.573 Backward=0 HipYaw=0.0 Overlay=3/1.00 Upper=0.00 Layers=1
+PASS  carry_walk_on on server: planted foot slides < 20% of ground speed  ground 340, foot 26, slide 8%
+carry_walk on client: 121 of 121 frames with the layer on, states ['Locomotion'], median speed 340
+PASS  carry_walk on client: layer on for at least 10 frames  frames=121
+PASS  carry_walk on client: legs stay in Locomotion at speed  states ['Locomotion'], median speed 340
+carry_walk_on on client: 119 of 120 frame pairs straight along the path
+carry_walk_on on client: ground 340 cm/s, planted foot median 26 cm/s -> slide 8% (63 planted samples); last: State=Locomotion StateTime=19.34 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.600 Backward=0 HipYaw=0.0 Overlay=3/1.00 Upper=0.00 Layers=1
+PASS  carry_walk_on on client: planted foot slides < 20% of ground speed  ground 340, foot 26, slide 8%
+carry on server: carrier moved 680 cm, log distance 100..100 cm
+PASS  carried log stays in front of the carrier while walking (server)  moved 680, distance mean 100 spread 0
+drop on server: log z 580 -> 470
+PASS  dropped log falls (server)  z 580 -> 470
+carry on client: carrier moved 680 cm, log distance 92..92 cm
+PASS  carried log stays in front of the carrier while walking (client)  moved 680, distance mean 92 spread 0
+drop on client: log z 568 -> 470
+PASS  dropped log falls (client)  z 568 -> 470
+screenshots saved: 24 (requested 24)
+RESULT PASS  (24/24 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_082831_f3_03_upper_body

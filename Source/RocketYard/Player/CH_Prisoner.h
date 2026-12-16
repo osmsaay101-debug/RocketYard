@@ -404,8 +404,14 @@ protected:
 	float TaseStunTimer = 0.f;
 	float TaseCameraAlpha = 0.f;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Carry")
+	UPROPERTY(ReplicatedUsing = OnRep_CarriedActor, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<AActor> CarriedActor;
+
+	UFUNCTION()
+	void OnRep_CarriedActor(AActor* PreviousCarried);
+
+	/** F3-11: a carried actor stops simulating physics (or it would fall out of the hands) and gets it back when dropped */
+	static void SetCarriedPhysics(AActor* Actor, bool bCarried);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Interaction")
 	float InteractRange = 250.f;

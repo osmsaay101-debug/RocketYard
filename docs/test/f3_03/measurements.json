@@ -1,0 +1,50 @@
+{
+ "slide": {
+  "run_swing_on_server": {
+   "ground": 640,
+   "planted_median": 30,
+   "slide": 0.047
+  },
+  "run_swing_on_client": {
+   "ground": 640,
+   "planted_median": 30,
+   "slide": 0.047
+  },
+  "walk_shove_on_server": {
+   "ground": 340,
+   "planted_median": 26,
+   "slide": 0.077
+  },
+  "walk_shove_on_client": {
+   "ground": 341,
+   "planted_median": 26,
+   "slide": 0.075
+  },
+  "carry_walk_on_server": {
+   "ground": 340,
+   "planted_median": 26,
+   "slide": 0.076
+  },
+  "carry_walk_on_client": {
+   "ground": 340,
+   "planted_median": 26,
+   "slide": 0.077
+  }
+ },
+ "states": {
+  "server": [
+   [
+    "LOCOMOTION",
+    0.016724802553653717,
+    39.704936895519495
+   ]
+  ],
+  "client": [
+   [
+    "LOCOMOTION",
+    0.016724802553653717,
+    39.704936895519495
+   ]
+  ]
+ }
+}
