@@ -757,7 +757,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Yüksekten düşerken havada döngüsü oynuyor.
   - Not: Animasyon grafiği Blueprint değil, C++ `UABP_Prisoner` (özel kök düğümlü `URYCharacterAnimInstance`); `BS_Prisoner_Locomotion` bir `URYLocomotionBlendSet` veri varlığı. 2 oyunculu PIE (`Tools/Tests/test_f3_01_locomotion.py`) 16/16: yere basan ayağın kayması yürümede %9, koşuda %8–11 (sunucu ve istemci), yan yürümede kalça 65°, geri yürümede döngü ters, zıplama JUMP_START→IN_AIR→LAND, 12 m düşüşte havada döngüsü 1,1 sn+, şok Fall→Lying→GetUp. Video `docs/test/f3_01/walk_run_stop.mp4`, kareler `docs/img/f3_01/`. 340 cm/sn yürüme hızı yürüme klibinden (137 cm/sn) çok hızlı olduğundan harman çoğunlukla koşu; hızlar F3-09'da yeniden ele alınabilir.
 
-- [ ] **F3-02** `ABP_Guard`: durum makinesi ve blend space — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-02** `ABP_Guard`: durum makinesi ve blend space — ✅ 2026-12-16 · Kişi 3 · e362518 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** yeni `ABP_Guard`, `BS_Guard_Locomotion`
   - **Yapılacak:**
@@ -765,8 +765,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     2. Durumlar: Trip, StandUp, Tase, Watch, Point, Search, Inspect.
     3. StandUp klibini 11,4 sn'den oynanabilir bir süreye (≤ 3 sn) kısalt.
   - **Bitti sayılır:**
-    - [ ] Devriye ve kovalama yumuşak.
-    - [ ] Gardiyan düştükten sonra en geç 3 sn'de kalkıyor.
+    - [x] Devriye ve kovalama yumuşak.
+    - [x] Gardiyan düştükten sonra en geç 3 sn'de kalkıyor.
+  - Not: C++ `UABP_Guard` (F3-01'deki `URYCharacterAnimInstance` tabanı) + `BS_Guard_Locomotion`; `AAI_GuardPatrol` artık `PlayAnimation` çağırmıyor, durumları `GetDownPhase()`/`GetAct()` ile okunuyor; şok atışı üst gövde slotunda. StandUp klibinin 5,6–8,6 sn kısmı 1,25 hızla: 2,4 sn, gardiyanın yerde kalma süresi de bu değere bağlı. 2 oyunculu PIE (`Tools/Tests/test_f3_02_guard.py`) 13/13: devriyede (240 cm/sn) yere basan ayağın kayması %17, kovalamada (410 cm/sn) %11–14, Trip→StandUp→ayakta, kalkış 2,38 sn (sunucu ve istemci). Video `docs/test/f3_02/patrol_chase_trip.mp4`. Duman testi 14/14.
 
 - [ ] **F3-03** Üst gövde katmanı: alet sallama ve taşıma yürürken oynasın
   - **Sahip:** Kişi 3 · **Boyut:** M
