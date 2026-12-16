@@ -1,0 +1,31 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_010939_f7_exit_regions
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  day  <DayPhase.DAY: 0>
+screenshot requested: day_00_pier
+screenshot requested: day_01_boats_from_pier_end
+screenshot requested: day_02_boats_from_shore
+screenshot requested: day_03_guard_ship
+screenshot requested: day_04_rocket_site
+screenshot requested: day_05_mine_layer1
+screenshot requested: day_06_dorm_corridor
+screenshot requested: day_07_bridge_checkpoint
+screenshot requested: day_08_logging_camp
+screenshot requested: day_09_fishing_pier
+screenshot requested: day_10_volcano_mine_door
+captured x_day_11_farm from server
+PASS  night  <DayPhase.NIGHT: 2>
+screenshot requested: night_00_pier
+screenshot requested: night_01_boats_from_pier_end
+screenshot requested: night_02_boats_from_shore
+screenshot requested: night_03_guard_ship
+screenshot requested: night_04_rocket_site
+screenshot requested: night_05_mine_layer1
+screenshot requested: night_06_dorm_corridor
+screenshot requested: night_07_bridge_checkpoint
+screenshot requested: night_08_logging_camp
+screenshot requested: night_09_fishing_pier
+screenshot requested: night_10_volcano_mine_door
+captured x_night_11_farm from server
+screenshots saved: 22 (requested 22)
+RESULT PASS  (2/2 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_010939_f7_exit_regions

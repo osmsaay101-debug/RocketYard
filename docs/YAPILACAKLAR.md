@@ -1622,12 +1622,15 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - Ana haritanın post-process hacmine pozlama alt sınırı kondu: `AutoExposureMinBrightness` 0,03'ten 1,0'a çıktı (`Tools/UE5/f7_11_night_exposure.py`). Gündüz görüntüsü değişmiyor.
     - Fener 3000 lümenden 1200 lümene indi.
     - Diğer oyuncuların feneri her ekranda %35 güçle çiziliyor. Yalnızca görüntü değişti; gardiyanlar `bFlashlightOn` bayrağına bakıyor.
+  - Yan etki: gece artık gerçekten karanlık. Önceden pozlama geceyi gündüz gibi açık mavi gösteriyordu. Uzak gemilerin gövdesi koyu; fenerler ve rehber ışıklar seçiliyor. F7 çıkış testindeki stil onayında bakılacak.
 
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
 - [x] F7-09 ölçümü hedefi tutturuyor ya da kalan işler madde olarak açıldı. (2026-12-17 · Kişi 1: en yavaş sahne 12,3 ms / 81 FPS, `docs/PERFORMANS.md`)
 - [ ] Haritanın her bölgesinden alınan kontrol sayfası stil rehberine uyuyor (3 kişi onayı).
+  - Kontrol sayfası hazır: [`docs/F7_KONTROL_SAYFASI.md`](F7_KONTROL_SAYFASI.md). 12 bölge gündüz ve gece çekildi (`Tools/Tests/test_f7_exit_regions.py`); Kişi 1 · 2026-12-17.
+  - 3 kişinin onayı bekleniyor. Onay turunda verilecek kararlar: F7-01'in kısmi hâli ve F7-07 yorumu (`Map_Island_Main.umap` 19 ışık).
 
 ---
 
