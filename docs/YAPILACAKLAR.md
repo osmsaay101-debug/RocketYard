@@ -1184,7 +1184,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ### Kişi 1 — gemi ve ekonomi sistemi
 
-- [ ] **F5-01** Gece gemileri hareketli: gelme, demirleme, gitme, dalga
+- [ ] **F5-01** Gece gemileri hareketli: gelme, demirleme, gitme, dalga — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 (+ Kişi 3 rota ve iskele noktaları) · **Boyut:** L
   - **Dosyalar:** `PirateBoatBase`, `BlackMarketShipBase`, `GM_PrisonIsland::SelectNightBoat`, `DT_NightBoats`
   - **Sorun:**
