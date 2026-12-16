@@ -13,6 +13,7 @@ class UImage;
 class UTextBlock;
 class USteamLobbySubsystem;
 class ACharacterPreviewStage;
+class UWBP_ConnectionError;
 
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_MainMenuBase : public UUserWidget
@@ -43,6 +44,9 @@ protected:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_JoinLobby;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_JoinPublicLobby;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_LeaveLobby;
@@ -92,6 +96,9 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> CharacterPreviewMID;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_ConnectionError> ActiveConnectionErrorModal;
+
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UEditableTextBox> Edit_DirectIP;
 
@@ -112,6 +119,9 @@ protected:
 
 	UFUNCTION()
 	void HandleJoinClicked();
+
+	UFUNCTION()
+	void HandleJoinPublicClicked();
 
 	UFUNCTION()
 	void HandleJoinByIPClicked();
@@ -143,10 +153,14 @@ protected:
 	UFUNCTION()
 	void HandleLobbyStatusMessage(const FText& Message);
 
+	UFUNCTION()
+	void HandleDisconnectError(const FText& Reason);
+
 private:
 	void BuildDefaultLayout();
 	void RefreshLobbyStateUI(bool bOverwriteStatusText = false);
 	void RefreshVoiceModeLabel();
+	void ShowConnectionErrorModal(const FText& Reason, const FString& Detail);
 	USteamLobbySubsystem* GetLobbySubsystem() const;
 	bool IsLANChecked() const;
 	void SetStatusText(const FText& Status);

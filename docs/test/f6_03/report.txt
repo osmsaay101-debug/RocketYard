@@ -1,0 +1,24 @@
+output folder: C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_193915_f6_03_lobby_disconnect
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  GM_PrisonIsland bUseSeamlessTravel is enabled  
+failure messages: lost='Host ayrıldı' timeout='Bağlantı zaman aşımı' full='Sunucu dolu'
+PASS  ConnectionLost maps to Host ayrıldı  
+PASS  ConnectionTimeout maps to Bağlantı zaman aşımı  
+PASS  Full error maps to Sunucu dolu  
+PASS  server SteamLobbySubsystem found  
+simulating host shutdown via Debug_SimulateHostShutdown()
+until 'client returns to Map_MainMenu with ConnectionError' met after 0.16 s
+PASS  client returned to Map_MainMenu (Map_MainMenu)  
+PASS  MainMenu widget is visible on client  
+PASS  ConnectionError modal is visible on client  
+PASS  MainMenu has separate Btn_JoinLobby and Btn_JoinPublicLobby  
+ConnectionError Txt_ErrorReason='Host ayrıldı'
+PASS  ConnectionError shows Host ayrıldı  
+PASS  subsystem stores pending disconnect error  
+PASS  subsystem pending reason is Host ayrıldı  
+PASS  ConnectionError dismissed on OK click  
+PASS  pending disconnect error cleared  
+screenshot requested: connection_error_host_left
+screenshots saved: 1 (requested 1)
+RESULT PASS  (14/14 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_193915_f6_03_lobby_disconnect

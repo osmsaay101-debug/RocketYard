@@ -2,6 +2,7 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/CharacterPreviewStage.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/WBP_ConnectionError.h"
 #include "Blueprint/WidgetTree.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -86,10 +87,11 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESI"), 11, LobbyCol_Text), 0.52f, 0.08f, 0.78f, 0.13f, 10);
 
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), LobbyCol_BtnBg), 0.22f, 0.21f, 0.46f, 0.29f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAS DAVET ET"), LobbyCol_BtnBg), 0.22f, 0.31f, 0.46f, 0.39f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinLobby"), TEXT("*  ODAYA KATIL"), LobbyCol_BtnBg), 0.22f, 0.41f, 0.46f, 0.49f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LeaveLobby"), TEXT("LOBIDEN AYRIL"), LobbyCol_BtnBg), 0.22f, 0.51f, 0.46f, 0.59f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERI GOR"), LobbyCol_BtnBg), 0.22f, 0.61f, 0.46f, 0.69f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAŞ DAVET ET"), LobbyCol_BtnBg), 0.22f, 0.30f, 0.46f, 0.37f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinLobby"), TEXT("*  ARKADAŞ LOBİSİNE KATIL"), LobbyCol_BtnBg), 0.22f, 0.38f, 0.46f, 0.45f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_JoinPublicLobby"), TEXT("AÇIK LOBİYE KATIL"), LobbyCol_BtnBg), 0.22f, 0.46f, 0.46f, 0.53f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), LobbyCol_BtnBg), 0.22f, 0.54f, 0.46f, 0.61f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), LobbyCol_BtnBg), 0.22f, 0.62f, 0.46f, 0.69f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), LobbyCol_FadedRed), 0.22f, 0.81f, 0.46f, 0.89f, 12);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_PlayersHdr"), FString::Printf(TEXT("ODADAKI MAHKUMLAR (0 / %d)"), URocketYardScalingLibrary::MaxPlayers), 13, LobbyCol_Text), 0.49f, 0.20f, 0.78f, 0.25f, 10);
@@ -128,8 +130,9 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 
 TSharedRef<SWidget> UWBP_MainMenuBase::RebuildWidget()
 {
-	if (WidgetTree && !WidgetTree->RootWidget)
+	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby"))))
 	{
+		WidgetTree->RootWidget = nullptr;
 		BuildDefaultLayout();
 	}
 	return Super::RebuildWidget();
@@ -221,19 +224,22 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	RailSize->AddChild(LeftCol);
 
 	Btn_HostLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_HostLobby"), TEXT("ODA KUR (HOST)"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_HostLobby, 8.f);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_HostLobby, 6.f);
 
-	Btn_InviteFriends = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAS DAVET ET"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_InviteFriends, 8.f);
+	Btn_InviteFriends = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_InviteFriends"), TEXT("+  ARKADAŞ DAVET ET"), LobbyCol_BtnBg);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_InviteFriends, 6.f);
 
-	Btn_JoinLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_JoinLobby"), TEXT("*  ODAYA KATIL"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinLobby, 8.f);
+	Btn_JoinLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_JoinLobby"), TEXT("*  ARKADAŞ LOBİSİNE KATIL"), LobbyCol_BtnBg);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinLobby, 6.f);
 
-	Btn_LeaveLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LeaveLobby"), TEXT("LOBIDEN AYRIL"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LeaveLobby, 8.f);
+	Btn_JoinPublicLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_JoinPublicLobby"), TEXT("AÇIK LOBİYE KATIL"), LobbyCol_BtnBg);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinPublicLobby, 6.f);
 
-	Btn_PreviewCharacter = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERI GOR"), LobbyCol_BtnBg);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_PreviewCharacter, 8.f);
+	Btn_LeaveLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), LobbyCol_BtnBg);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LeaveLobby, 6.f);
+
+	Btn_PreviewCharacter = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), LobbyCol_BtnBg);
+	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_PreviewCharacter, 6.f);
 
 	USpacer* RailSpacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("LobbyRailSpacer"));
 	if (UVerticalBoxSlot* SS = LeftCol->AddChildToVerticalBox(RailSpacer))
@@ -377,6 +383,7 @@ void UWBP_MainMenuBase::NativeConstruct()
 	if (Btn_HostLobby)       Btn_HostLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleHostClicked);
 	if (Btn_InviteFriends)   Btn_InviteFriends->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleInviteFriendsClicked);
 	if (Btn_JoinLobby)       Btn_JoinLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleJoinClicked);
+	if (Btn_JoinPublicLobby) Btn_JoinPublicLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleJoinPublicClicked);
 	if (Btn_JoinByIP)        Btn_JoinByIP->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleJoinByIPClicked);
 	if (Btn_LeaveLobby)      Btn_LeaveLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleLeaveClicked);
 	if (Btn_ToggleVoiceMode) Btn_ToggleVoiceMode->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleToggleVoiceModeClicked);
@@ -390,6 +397,7 @@ void UWBP_MainMenuBase::NativeConstruct()
 		LobbySub->OnLobbyCreateComplete.AddDynamic(this, &UWBP_MainMenuBase::HandleLobbyCreateComplete);
 		LobbySub->OnLobbyJoinComplete.AddDynamic(this, &UWBP_MainMenuBase::HandleLobbyJoinComplete);
 		LobbySub->OnLobbyStatusMessage.AddDynamic(this, &UWBP_MainMenuBase::HandleLobbyStatusMessage);
+		LobbySub->OnDisconnectError.AddDynamic(this, &UWBP_MainMenuBase::HandleDisconnectError);
 
 		if (Chk_LANMode)
 		{
@@ -404,6 +412,16 @@ void UWBP_MainMenuBase::NativeConstruct()
 	RefreshLobbyStateUI(true);
 	RefreshLobbyPlayerList();
 	RefreshVoiceModeLabel();
+
+	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
+	{
+		if (LobbySub->HasPendingDisconnectError())
+		{
+			const FText Reason = LobbySub->GetPendingDisconnectReason();
+			SetStatusText(Reason);
+			ShowConnectionErrorModal(Reason, LobbySub->GetPendingDisconnectDetail());
+		}
+	}
 }
 
 void UWBP_MainMenuBase::NativeDestruct()
@@ -411,6 +429,7 @@ void UWBP_MainMenuBase::NativeDestruct()
 	if (Btn_HostLobby)       Btn_HostLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleHostClicked);
 	if (Btn_InviteFriends)   Btn_InviteFriends->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleInviteFriendsClicked);
 	if (Btn_JoinLobby)       Btn_JoinLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleJoinClicked);
+	if (Btn_JoinPublicLobby) Btn_JoinPublicLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleJoinPublicClicked);
 	if (Btn_JoinByIP)        Btn_JoinByIP->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleJoinByIPClicked);
 	if (Btn_LeaveLobby)      Btn_LeaveLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLeaveClicked);
 	if (Btn_ToggleVoiceMode) Btn_ToggleVoiceMode->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleToggleVoiceModeClicked);
@@ -418,6 +437,12 @@ void UWBP_MainMenuBase::NativeDestruct()
 	if (Btn_PreviewCharacter) Btn_PreviewCharacter->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandlePreviewCharacterClicked);
 	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
 	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
+
+	if (ActiveConnectionErrorModal)
+	{
+		ActiveConnectionErrorModal->RemoveFromParent();
+		ActiveConnectionErrorModal = nullptr;
+	}
 
 	if (PreviewStage)
 	{
@@ -430,6 +455,7 @@ void UWBP_MainMenuBase::NativeDestruct()
 		LobbySub->OnLobbyCreateComplete.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLobbyCreateComplete);
 		LobbySub->OnLobbyJoinComplete.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLobbyJoinComplete);
 		LobbySub->OnLobbyStatusMessage.RemoveDynamic(this, &UWBP_MainMenuBase::HandleLobbyStatusMessage);
+		LobbySub->OnDisconnectError.RemoveDynamic(this, &UWBP_MainMenuBase::HandleDisconnectError);
 	}
 
 	Super::NativeDestruct();
@@ -491,9 +517,10 @@ void UWBP_MainMenuBase::RefreshLobbyStateUI(bool bOverwriteStatusText)
 	}
 
 	// Enable/disable buttons dynamically so player always sees exact allowed actions
-	if (Btn_HostLobby)     Btn_HostLobby->SetIsEnabled(!bIsHost && !bIsClient);
-	if (Btn_JoinLobby)     Btn_JoinLobby->SetIsEnabled(!bIsHost && !bIsClient);
-	if (Btn_JoinByIP)      Btn_JoinByIP->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_HostLobby)       Btn_HostLobby->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_JoinLobby)       Btn_JoinLobby->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_JoinPublicLobby) Btn_JoinPublicLobby->SetIsEnabled(!bIsHost && !bIsClient);
+	if (Btn_JoinByIP)        Btn_JoinByIP->SetIsEnabled(!bIsHost && !bIsClient);
 	if (Btn_InviteFriends) Btn_InviteFriends->SetIsEnabled(bIsHost && bHasSession);
 	if (Btn_LeaveLobby)    Btn_LeaveLobby->SetIsEnabled(bIsHost || bIsClient || bHasSession);
 
@@ -608,8 +635,17 @@ void UWBP_MainMenuBase::HandleJoinClicked()
 {
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
-		SetStatusText(FText::FromString(TEXT("Acik Rocket Yard odasi araniyor...")));
+		SetStatusText(FText::FromString(TEXT("Arkadaş lobisi aranıyor...")));
 		LobbySub->FindAndJoinFirstLobby(IsLANChecked());
+	}
+}
+
+void UWBP_MainMenuBase::HandleJoinPublicClicked()
+{
+	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
+	{
+		SetStatusText(FText::FromString(TEXT("Açık Rocket Yard lobisi aranıyor...")));
+		LobbySub->FindAndJoinPublicLobby(IsLANChecked());
 	}
 }
 
@@ -732,14 +768,61 @@ void UWBP_MainMenuBase::HandleLobbyJoinComplete(bool bSuccess)
 {
 	RefreshLobbyStateUI(false);
 	RefreshLobbyPlayerList();
-	SetStatusText(bSuccess
-		? FText::FromString(TEXT("Odaya baglanildi!"))
-		: FText::FromString(TEXT("Uygun acik oda bulunamadi.")));
+	if (bSuccess)
+	{
+		SetStatusText(FText::FromString(TEXT("Odaya bağlanıldı!")));
+		return;
+	}
+
+	USteamLobbySubsystem* LobbySub = GetLobbySubsystem();
+	if (LobbySub && LobbySub->HasPendingDisconnectError())
+	{
+		const FText Reason = LobbySub->GetPendingDisconnectReason();
+		SetStatusText(Reason);
+		ShowConnectionErrorModal(Reason, LobbySub->GetPendingDisconnectDetail());
+	}
+	else
+	{
+		SetStatusText(FText::FromString(TEXT("Lobi bulunamadı")));
+	}
 }
 
 void UWBP_MainMenuBase::HandleLobbyStatusMessage(const FText& Message)
 {
 	SetStatusText(Message);
+}
+
+void UWBP_MainMenuBase::HandleDisconnectError(const FText& Reason)
+{
+	SetStatusText(Reason);
+	USteamLobbySubsystem* LobbySub = GetLobbySubsystem();
+	ShowConnectionErrorModal(Reason, LobbySub ? LobbySub->GetPendingDisconnectDetail() : FString());
+}
+
+void UWBP_MainMenuBase::ShowConnectionErrorModal(const FText& Reason, const FString& Detail)
+{
+	if (ActiveConnectionErrorModal && ActiveConnectionErrorModal->IsInViewport())
+	{
+		ActiveConnectionErrorModal->InitError(Reason, Detail);
+		return;
+	}
+
+	APlayerController* PC = GetOwningPlayer();
+	if (!PC && GetWorld())
+	{
+		PC = GetWorld()->GetFirstPlayerController();
+	}
+	if (!PC)
+	{
+		return;
+	}
+
+	ActiveConnectionErrorModal = CreateWidget<UWBP_ConnectionError>(PC, UWBP_ConnectionError::StaticClass());
+	if (ActiveConnectionErrorModal)
+	{
+		ActiveConnectionErrorModal->InitError(Reason, Detail);
+		ActiveConnectionErrorModal->AddToViewport(100);
+	}
 }
 
 USteamLobbySubsystem* UWBP_MainMenuBase::GetLobbySubsystem() const

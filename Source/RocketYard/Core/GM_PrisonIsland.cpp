@@ -41,6 +41,7 @@ namespace
 AGM_PrisonIsland::AGM_PrisonIsland()
 {
 	PrimaryActorTick.bCanEverTick = true;
+	bUseSeamlessTravel = true;
 	GameStateClass = AGS_IslandState::StaticClass();
 	PlayerControllerClass = APC_PrisonerController_K2::StaticClass();
 	DefaultPawnClass = ACH_Prisoner::StaticClass();

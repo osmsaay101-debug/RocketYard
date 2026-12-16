@@ -1394,8 +1394,10 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     2. `NetworkFailure` ve `TravelFailure` olaylarını yakala, menüde nedenini göster.
     3. Seamless travel'ı aç ve bir haritadan diğerine geçişi test et.
   - **Bitti sayılır:**
-    - [ ] Host oyunu kapatınca istemci "Host ayrıldı" mesajıyla menüye dönüyor.
+    - [x] Host oyunu kapatınca istemci "Host ayrıldı" mesajıyla menüye dönüyor.
     - [ ] Arkadaşsız katılma yabancıya bağlamıyor.
+      - ⚠️ Kısmen: Kodda Steam arkadaş listesi filtresi (`IOnlineFriends`) + `ROCKETYARD_VER=="v2"` zorunluluğu eklendi ve yabancıya fallback kaldırıldı; gerçek Steam doğrulaması faz çıkış testine bırakıldı.
+  - Not: `SteamLobbySubsystem` içinde arkadaş lobisi araması (`FindAndJoinFirstLobby`) ile açık lobi araması (`FindAndJoinPublicLobby` / `Btn_JoinPublicLobby`) ayrıldı; `GEngine->OnNetworkFailure()` ve `OnTravelFailure()` yakalanıp `WBP_ConnectionError` modalıyla `Map_MainMenu` üzerinde gösteriliyor; `GM_PrisonIsland` kurucusunda `bUseSeamlessTravel = true` açıldı. `test_f6_03_lobby_disconnect.py` 14/14 PASS (gecikmesiz ve `-PktLag=150`, raporlar `docs/test/f6_03/`).
 
 - [ ] **F6-04** Her karede ağa kopyalanan değerleri azalt — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f6-04-faz-suresi-replikasyon
   - **Sahip:** Kişi 3 (F6 iş bölümü) · **Boyut:** S
