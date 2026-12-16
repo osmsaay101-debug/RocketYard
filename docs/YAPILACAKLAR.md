@@ -1092,7 +1092,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ### Kişi 3 — iş bölgeleri görseli
 
-- [ ] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f4-14-cevher-gorsel-can
+- [x] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün — ✅ 2026-12-16 · Kişi 3 · 44af8d8
   - **Sahip:** Kişi 3 (+ Kişi 1: cevher canını çoğalt) · **Boyut:** M
   - **Dosyalar:** `MineOreNode`, `T_OreCrystal`, cevher modelleri
   - **Sorun:**
@@ -1104,8 +1104,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Cevher canını çoğalt (Kişi 1); her vuruşta görsel küçülme ya da çatlak.
     3. Hücre başına ışık yerine emissive malzeme kullan.
   - **Bitti sayılır:**
-    - [ ] İstemci vurdukça cevher küçülüyor.
-    - [ ] Madende hücre başına ışık oluşturulmuyor.
+    - [x] İstemci vurdukça cevher küçülüyor. 2 oyunculu PIE'de `MineOreNode` 2 vuruşta hem sunucu hem istemcide `1.000 → 0.792` küçüldü; `VoxelMineGrid::CellHealth` `ReplicatedUsing=OnRep_CellHealth` ile çoğaltıldı ve `OreBlockISM` ölçeği sunucu/istemci eşit (`1.150 / 1.150`). `T_OreCrystal` (512×512) stilize low-poly kristal/demir damarlı dokuya yenilendi (`M_Ore_Tex` hafif emissive ile).
+    - [x] Madende hücre başına ışık oluşturulmuyor. `CompletedCellLights` (`UPointLightComponent`) kaldırıldı, yerine `SM_MineTimber_Lamp` üzerine `M_MineLamp_Emissive` atandı; PIE'de sunucu ve istemcide `0` nokta ışık doğrulandı.
 
 - [ ] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider
   - **Sahip:** Kişi 3 · **Boyut:** M
