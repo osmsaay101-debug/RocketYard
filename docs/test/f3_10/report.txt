@@ -1,0 +1,80 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_101411_f3_10_sounds
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x00000230FA55A450) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+SM_Dorm_WoodPier: ['Wood', 'Wood', 'Wood', 'Wood', 'Wood', 'Wood']
+PASS  SM_Dorm_WoodPier resolves to Wood  ['Wood', 'Wood', 'Wood', 'Wood', 'Wood', 'Wood']
+SM_DormIsland_Beach: ['Sand', 'Sand', 'Sand', 'Sand', 'Sand', 'Sand']
+PASS  SM_DormIsland_Beach resolves to Sand  ['Sand', 'Sand', 'Sand', 'Sand', 'Sand', 'Sand']
+SM_DormIsland_Grass: ['Grass', 'Grass', 'Grass', 'Grass', 'Grass', 'Grass']
+PASS  SM_DormIsland_Grass resolves to Grass  ['Grass', 'Grass', 'Grass', 'Grass', 'Grass', 'Grass']
+SM_ConcreteYardPad: ['Stone', 'Stone', 'Stone', 'Stone', 'Stone', 'Stone']
+PASS  SM_ConcreteYardPad resolves to stone or metal (concrete pad with iron grates)  ['Stone', 'Stone', 'Stone', 'Stone', 'Stone', 'Stone']
+main island surfaces over a grid: {'Sand': 156, 'Grass': 136, 'Stone': 91}
+PASS  main island: beach and grass faces both recognised (per-face material)  {'Sand': 156, 'Grass': 136, 'Stone': 91}
+host's copy: 12 steps, lowest ankle heights ['6.1', '7.5']
+  t=2.01 RightFoot foot ankle 7.8 (other 36.0) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=2.31 LeftFoot foot ankle 8.7 (other 33.1) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=2.62 RightFoot foot ankle 7.7 (other 36.8) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=2.92 LeftFoot foot ankle 8.5 (other 33.6) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=3.24 RightFoot foot ankle 7.6 (other 37.2) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=3.54 LeftFoot foot ankle 8.3 (other 34.1) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=3.84 RightFoot foot ankle 8.2 (other 35.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.16 LeftFoot foot ankle 8.2 (other 34.6) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.42 RightFoot foot ankle 8.0 (other 45.1) Stone vol 0.90 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.62 LeftFoot foot ankle 8.4 (other 43.1) Stone vol 0.90 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.82 RightFoot foot ankle 8.1 (other 47.4) Stone vol 0.90 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=5.04 LeftFoot foot ankle 8.3 (other 41.8) Stone vol 0.57 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+PASS  footsteps on the host's copy while walking and running (>= 8)  12 steps
+PASS  every footstep on the host's copy comes with that foot down (within 3 cm of its lowest)  worst 2.6 cm
+PASS  left and right alternate (host's copy)  [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
+PASS  running steps are louder than walking ones (host's copy)  walk 0.77, run ['0.90', '0.90', '0.90', '0.57']
+client's own prisoner: 12 steps, lowest ankle heights ['10.5', '10.5']
+  t=1.99 RightFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=2.29 LeftFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=2.61 RightFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=2.91 LeftFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=3.22 RightFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=3.52 LeftFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=3.82 RightFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.14 LeftFoot foot ankle 10.5 (other 10.5) Stone vol 0.77 walk [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.41 RightFoot foot ankle 10.5 (other 10.5) Stone vol 0.90 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.61 LeftFoot foot ankle 10.5 (other 10.5) Stone vol 0.90 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=4.81 RightFoot foot ankle 10.5 (other 10.5) Stone vol 0.90 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+  t=5.02 LeftFoot foot ankle 10.5 (other 10.5) Stone vol 0.57 run [M_Dorm_ConcreteDark | SM_ConcreteYardPad | DefaultPhysicalMaterial | StaticMeshActor_80]
+PASS  footsteps on the client's own prisoner while walking and running (>= 8)  12 steps
+PASS  left and right alternate (client's own prisoner)  [1, 0, 1, 0, 1, 0, 1, 0, 1, 0, 1, 0]
+PASS  running steps are louder than walking ones (client's own prisoner)  walk 0.77, run ['0.90', '0.90', '0.90', '0.57']
+PASS  spawned a MineOreNode for the test  
+PASS  the client has the target too  
+pickaxe on ore host: swing anim at 14.570, contact notify +0.250, hit sound +0.233 (contact time 0.233)
+PASS  pickaxe on ore, host: the swing played and its ToolContact notify fired 0.233 s in  notify +0.250
+PASS  pickaxe on ore, host: hit sound with the notify (within 50 ms), not at the swing start  sound +0.233, notify +0.250
+pickaxe on ore client: swing anim at 14.074, contact notify +0.233, hit sound +0.217 (contact time 0.233)
+PASS  pickaxe on ore, client: the swing played and its ToolContact notify fired 0.233 s in  notify +0.233
+PASS  pickaxe on ore, client: hit sound with the notify (within 50 ms), not at the swing start  sound +0.217, notify +0.233
+PASS  pickaxe on ore: the server counts one hit  5 -> 4
+screenshot requested: pickaxe_on_ore
+pickaxe on ore 2 host: swing anim at 16.389, contact notify +0.250, hit sound +0.233 (contact time 0.233)
+PASS  pickaxe on ore 2, host: the swing played and its ToolContact notify fired 0.233 s in  notify +0.250
+PASS  pickaxe on ore 2, host: hit sound with the notify (within 50 ms), not at the swing start  sound +0.233, notify +0.250
+pickaxe on ore 2 client: swing anim at 15.893, contact notify +0.233, hit sound +0.233 (contact time 0.233)
+PASS  pickaxe on ore 2, client: the swing played and its ToolContact notify fired 0.233 s in  notify +0.233
+PASS  pickaxe on ore 2, client: hit sound with the notify (within 50 ms), not at the swing start  sound +0.233, notify +0.233
+PASS  pickaxe on ore 2: the server counts one hit  4 -> 3
+screenshot requested: pickaxe_on_ore_2
+PASS  spawned a ChoppableTree for the test  
+PASS  the client has the target too  
+axe on tree host: swing anim at 21.958, contact notify +0.250, hit sound +0.233 (contact time 0.233)
+PASS  axe on tree, host: the swing played and its ToolContact notify fired 0.233 s in  notify +0.250
+PASS  axe on tree, host: hit sound with the notify (within 50 ms), not at the swing start  sound +0.233, notify +0.250
+axe on tree client: swing anim at 21.463, contact notify +0.233, hit sound +0.233 (contact time 0.233)
+PASS  axe on tree, client: the swing played and its ToolContact notify fired 0.233 s in  notify +0.233
+PASS  axe on tree, client: hit sound with the notify (within 50 ms), not at the swing start  sound +0.233, notify +0.233
+PASS  axe on tree: the server counts one hit  12 -> 11
+screenshot requested: axe_on_tree
+screenshots saved: 3 (requested 3)
+RESULT PASS  (33/33 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_101411_f3_10_sounds
