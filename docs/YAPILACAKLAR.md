@@ -1199,7 +1199,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
   - **Bitti sayılır:**
     - [ ] 2 oyunculu PIE'de iki tarafta da gemi geliyor ve gidiyor; satış yalnızca demirliyken açık.
 
-- [ ] **F5-02** Rastgele gemi seçimi ve çıkma olasılığı
+- [ ] **F5-02** Rastgele gemi seçimi ve çıkma olasılığı — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `GM_PrisonIsland::SelectNightBoat`, `DT_NightBoats` (yeni sütun `SpawnWeight`)
   - **Sorun:** Gece gemisi sayısı 4 slotla sabit; çıkma olasılığı yok.
