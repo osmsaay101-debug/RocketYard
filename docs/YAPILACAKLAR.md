@@ -1309,14 +1309,15 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ### Kişi 3 — gemiler
 
-- [ ] **F5-11** Antika, zengin ve ot gemilerini görsel olarak ayrıştır — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-11** Antika, zengin ve ot gemilerini görsel olarak ayrıştır — ✅ 2026-12-16 · Kişi 3 · 6af566f · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** gemi modelleri
   - **Sorun:** Üçü de aynı gövdeden türetilmiş (aynı boy, aynı üçgen sayısı); uzaktan birbirine çok benziyorlar.
   - **Yapılacak:**
     1. Siluet, renk ve üst yapıyla her gemiyi uzaktan tanınır yap.
   - **Bitti sayılır:**
-    - [ ] Gece 50 m'den çekilmiş ekran görüntüsünde üç gemi ayırt ediliyor.
+    - [x] Gece 50 m'den çekilmiş ekran görüntüsünde üç gemi ayırt ediliyor.
+  - Not: Üç tekneye kendi gece görünümü eklendi (PirateBoatBase::BuildNightLook, her makinede kurulur, tekneyle birlikte gider). Zengin (mafya): kabin üstünde beyaz radar direği ve tepe ışığı, baştan direğe ve kıça beyaz ampul dizisi, gövdenin iki yanında altın ışık şeritleri, suya soğuk beyaz ışık. Ot (esrarkeş): kıçta uzun direk, büyük parlayan yeşil bayrak (sarı yaprak deseniyle), dört direkte yeşil fener, suya yeşil ışık. Antika (alkolik): uzun ahşap direk, bumba ve gafla geniş kırmızı çizgili kanvas yelken, kırmızı flama, baştan direğe ve kıça kehribar yağ fenerleri, suya kehribar ışık. Striptiz teknesi kendi neonunu koruyor. Yeni malzeme: M_BoatGlow (ışıksız parlama, renk ve güç parametreli). test_f5_11_boat_looks 8/8, gecikmesiz ve PktLag 150: parçalar sunucuda ve istemcide kuruluyor, üç set farklı, tekne kalkınca set de 21–26 m onunla gidiyor. Gece 50 m'den (kameranın teknelere uzaklığı 49/46/60 m) çekilen docs/test/f5_11/night_three_50m.png görüntüsünde üç tekne ayırt ediliyor: soldaki beyaz şeritli zengin, ortadaki yeşil ot, arkadaki çizgili yelkenli antika; gözle kontrol edildi. f5_01 32/32, f5_02 17/17, f5_03 18/18.
 
 - [ ] **F5-12** Gemi rotaları, iskele noktaları ve kalkış efektleri
   - **Sahip:** Kişi 3 · **Boyut:** S
