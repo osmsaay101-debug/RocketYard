@@ -912,7 +912,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ### Kişi 1 — senkron ve performans
 
-- [ ] **F4-01** Maden kazılarını sonradan katılanlara gönder; katman kilidini sunucuya taşı — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-01** Maden kazılarını sonradan katılanlara gönder; katman kilidini sunucuya taşı — ✅ 2026-12-16 · Kişi 3 · d449d28 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** L
   - **Dosyalar:** `Source/RocketYard/WorkStations/VoxelMineGrid.*` (ve mağaradaki `CaveDiggableGrid`)
   - **Sorun:**
@@ -924,8 +924,9 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Katılan oyuncuya tam durum, sonra sadece değişiklikler gitsin.
     3. Katman kilidini sunucu hesaplasın. İstemci yalnızca sunucunun onayladığı hücreyi görsel olarak kazsın.
   - **Bitti sayılır:**
-    - [ ] Sunucu madende tünel kazdıktan sonra katılan istemci aynı tüneli görüyor ve içinden geçebiliyor.
-    - [ ] Kilitli katman istemcide de kazılamıyor.
+    - [x] Sunucu madende tünel kazdıktan sonra katılan istemci aynı tüneli görüyor ve içinden geçebiliyor.
+    - [x] Kilitli katman istemcide de kazılamıyor.
+  - Not: 2 oyunculu PIE, gercek gec katilma (disconnect + open), test_f4_01_mine 22/22. Kazi bir hizli dizi (FFastArraySerializer) icinde 32'lik sayfalarla tutuluyor; katilan istemci tum sayfalari ayni baslangic yogunluguna sirayla uyguluyor, sonra sadece degisen son sayfa gidiyor. Sunucu istemci yokken yan hucre kazdi ve gocuk tetikledi; katilan istemcinin yogunluk CRC'si ve islem sayisi (213) sunucuyla ayni, istemci o hucrede 193 cm yurudu, sunucu kopyasiyla ayni yerde. Katman kilidini sunucu her kazi isleminin icine yaziyor; kilitli 2. katmana kazma iki tarafta da toprak kaldi (yogunluk 0.72). Haritada CaveDiggableGrid yok; sinifi zaten tohumlu ve kirik hucre listesini cogaltiyor. Duman 14/14.
 
 - [ ] **F4-02** Maden yeniden oluşturmayı sadece değişen parçaya indir
   - **Sahip:** Kişi 1 · **Boyut:** M
