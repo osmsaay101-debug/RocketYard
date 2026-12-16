@@ -89,8 +89,8 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		UOverlay* SlotOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("HotbarSlotOverlay_%d"), Idx + 1));
 		SlotBox->AddChild(SlotOverlay);
 
-		// Real painted Iron-Brass Slot PNG (switches between T_UI_IB_SlotActive and T_UI_IB_SlotNormal!)
-		UImage* SlotBgImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotBg_%d"), Idx + 1), (Idx == 0) ? Tex_SlotActive : Tex_SlotNormal, FVector2D(68.f, 68.f));
+		// Real painted Iron-Brass Slot PNG (switches between T_UI_IB_SlotActive and T_UI_IB_SlotIdle!)
+		UImage* SlotBgImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotBg_%d"), Idx + 1), (Idx == 0) ? Tex_SlotActive : Tex_SlotIdle, FVector2D(68.f, 68.f));
 		if (UOverlaySlot* BgS = SlotOverlay->AddChildToOverlay(SlotBgImg))
 		{
 			BgS->SetHorizontalAlignment(HAlign_Fill);
@@ -144,7 +144,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 	UOverlay* TabSlotOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HotbarTabSlotOv"));
 	TabSlotBox->AddChild(TabSlotOv);
-	UImage* TabSlotBg = MakeTexImage(WidgetTree, TEXT("HotbarTabSlotBg"), Tex_SlotNormal, FVector2D(68.f, 68.f));
+	UImage* TabSlotBg = MakeTexImage(WidgetTree, TEXT("HotbarTabSlotBg"), Tex_SlotIdle, FVector2D(68.f, 68.f));
 	if (UOverlaySlot* S = TabSlotOv->AddChildToOverlay(TabSlotBg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);

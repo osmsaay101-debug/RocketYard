@@ -320,7 +320,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					const bool bActive = (ToolSlot == (Idx + 1));
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
-						if (UTexture2D* SlotTex = bActive ? Tex_SlotActive.Get() : Tex_SlotNormal.Get())
+						if (UTexture2D* SlotTex = bActive ? Tex_SlotActive.Get() : Tex_SlotIdle.Get())
 						{
 							FSlateBrush Brush;
 							Brush.SetResourceObject(SlotTex);

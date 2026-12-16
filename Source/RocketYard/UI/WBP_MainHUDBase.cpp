@@ -44,9 +44,9 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_C2_CrimsonHeader)  Tex_C2_CrimsonHeader  = Tex_IB_HeaderCrimson;
 	if (!Tex_IconHeart)         Tex_IconHeart         = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Heart.T_Icon_IB_Heart"));
 	if (!Tex_IconBolt)          Tex_IconBolt          = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Bolt.T_Icon_IB_Bolt"));
-	if (!Tex_SlotNormal)        Tex_SlotNormal        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotNormal.T_UI_IB_SlotNormal"));
+	if (!Tex_SlotIdle)        Tex_SlotIdle        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotIdle.T_UI_IB_SlotIdle"));
 	if (!Tex_SlotActive)        Tex_SlotActive        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotActive.T_UI_IB_SlotActive"));
-	if (!Tex_SlotLegal)         Tex_SlotLegal         = Tex_SlotNormal;
+	if (!Tex_SlotLegal)         Tex_SlotLegal         = Tex_SlotIdle;
 	if (!Tex_PocketContraband)  Tex_PocketContraband  = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotSecret.T_UI_IB_SlotSecret"));
 	if (!Tex_IconPickAxe)       Tex_IconPickAxe       = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_PickAxe.T_Icon_IB_PickAxe"));
 	if (!Tex_IconHoe)           Tex_IconHoe           = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Axe.T_Icon_IB_Axe"));

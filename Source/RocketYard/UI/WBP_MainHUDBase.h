@@ -850,7 +850,7 @@ private:
 	TObjectPtr<UTexture2D> Tex_IconBolt;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_SlotNormal;
+	TObjectPtr<UTexture2D> Tex_SlotIdle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_SlotActive;

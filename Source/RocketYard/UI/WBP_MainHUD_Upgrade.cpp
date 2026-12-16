@@ -137,7 +137,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 			BS->SetPadding(FMargin(0.f));
 		}
 
-		UImage* TBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgToolBg_%d"), t), (t == 0) ? Tex_SlotActive : Tex_SlotNormal, FVector2D(138.f, 124.f));
+		UImage* TBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgToolBg_%d"), t), (t == 0) ? Tex_SlotActive : Tex_SlotIdle, FVector2D(138.f, 124.f));
 		if (UOverlaySlot* S = TOv->AddChildToOverlay(TBg))
 		{
 			S->SetHorizontalAlignment(HAlign_Fill);
@@ -276,7 +276,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		}
 		UOverlay* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("UpgCostOv_%s"), Tag));
 		SB->AddChild(Ov);
-		UImage* Bg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgCostBg_%s"), Tag), Tex_SlotNormal, FVector2D(92.f, 96.f));
+		UImage* Bg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgCostBg_%s"), Tag), Tex_SlotIdle, FVector2D(92.f, 96.f));
 		if (UOverlaySlot* S = Ov->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
 		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgCostIc_%s"), Tag), IcTex, FVector2D(46.f, 46.f));
 		if (UOverlaySlot* S = Ov->AddChildToOverlay(Ic)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f)); }
@@ -449,7 +449,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		const bool bSel = (t == SelectedUpgradeTool);
 		if (UpgToolSlotBgs[t])
 		{
-			if (UTexture2D* Tex = bSel ? Tex_SlotActive.Get() : Tex_SlotNormal.Get())
+			if (UTexture2D* Tex = bSel ? Tex_SlotActive.Get() : Tex_SlotIdle.Get())
 			{
 				FSlateBrush B;
 				B.SetResourceObject(Tex);

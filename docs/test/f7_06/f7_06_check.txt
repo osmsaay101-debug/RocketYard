@@ -1,0 +1,2 @@
+UI textures: 40 (non power of two: 8), changed now: 0, still wrong: 0
+RESULT PASS

@@ -133,7 +133,7 @@ def run():
 
     # 2. Three 1:1 Square Slot Tiles
     for fname, out_name in [
-        ("iron_inventory_slot_1797145201457.jpg", "T_UI_IB_SlotNormal"),
+        ("iron_inventory_slot_1797145201457.jpg", "T_UI_IB_SlotIdle"),
         ("hotbar_slot_active_1797145202689.jpg", "T_UI_IB_SlotActive"),
         ("contraband_inventory_slot_1797145202257.jpg", "T_UI_IB_SlotSecret"),
     ]:

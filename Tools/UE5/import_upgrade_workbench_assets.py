@@ -35,7 +35,7 @@ def build_item_preview_mat(asset_tools):
     tex_param.set_editor_property("sampler_type", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     default_tex = unreal.EditorAssetLibrary.load_asset("/Engine/EngineResources/DefaultTexture")
     if not default_tex:
-        default_tex = unreal.EditorAssetLibrary.load_asset(f"{UE_IB}/T_UI_IB_SlotNormal")
+        default_tex = unreal.EditorAssetLibrary.load_asset(f"{UE_IB}/T_UI_IB_SlotIdle")
     if default_tex:
         tex_param.set_editor_property("texture", default_tex)
         print(f"[UPGRADE_MAT_DEFAULTTEX] {default_tex.get_path_name()}")

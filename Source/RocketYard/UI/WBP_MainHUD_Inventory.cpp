@@ -44,7 +44,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	InvTitleTxt->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, InvTitleTxt, 8.f, HAlign_Center);
 
-	// --- UPPER SECTION: SEPET / LEGAL (4x3 real painted T_UI_IB_SlotNormal tiles) ---
+	// --- UPPER SECTION: SEPET / LEGAL (4x3 real painted T_UI_IB_SlotIdle tiles) ---
 	UOverlay* LegalHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("LegalHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, LegalHdrOv, 6.f);
 	UImage* LegalHdrBg = MakeTexImage(WidgetTree, TEXT("LegalHdrBg"), Tex_IB_HeaderSteel, FVector2D(348.f, 36.f));
@@ -76,7 +76,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		UOverlay* CellOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("LegalCellOv_%d"), i));
 		CellSize->AddChild(CellOverlay);
 
-		UImage* CellBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("LegalCellBg_%d"), i), Tex_SlotNormal, FVector2D(78.f, 78.f));
+		UImage* CellBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("LegalCellBg_%d"), i), Tex_SlotIdle, FVector2D(78.f, 78.f));
 		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellBg))
 		{
 			S->SetHorizontalAlignment(HAlign_Fill);

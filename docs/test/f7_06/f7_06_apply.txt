@@ -1,0 +1,3 @@
+rename /Game/UI/Theme/IronBrass/T_UI_IB_SlotNormal -> /Game/UI/Theme/IronBrass/T_UI_IB_SlotIdle: True
+UI textures: 40 (non power of two: 8), changed now: 40, still wrong: 0
+RESULT PASS
