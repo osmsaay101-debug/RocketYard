@@ -1329,6 +1329,15 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] Rotalar karaya ya da diğer gemilere çarpmıyor.
   - Not: Haritaya beş rota (ABoatRouteActor, gelme ve gitme spline'ı; aktörün yeri ve yönü demir noktası) yerleştirildi: zengin, ot ve kulüp kuzeydoğudan aynı biçimdeki, iskele sırasına göre kaydırılmış rotayla iner, kendi koridorundan güneye düz girer ve yanaşırken yönünü döndürür; antika aynı biçimin aynasıyla kumarhane ile kara borsa gemisinin arasından güneyden girer; gardiyan gemisinin kendi rotası var, demir noktası boğazın son şamandırasının üstünden 2,5 m kaydırıldı. COMP_BoatVoyage rotayı her makinede gövde modeline göre bulup izliyor (rota yoksa F5-01 eğrisi). Tekne seyrederken kıçta çalkantı, pruvada iki yana köpük bırakıyor (M_BoatFoam, yalnızca görsel; ayrılmış sunucuda yok). F5-01 hataları da düzeldi: kulübün öncü parçası artık gövde (iskele tahtası değil); güvertedeki fener direkleri, kulübün dansçısı, barmeni ve 4 ışığı tekneyle gidip geliyor. test_f5_12_boat_routes 30/30, gecikmesiz ve PktLag 150: beş teknenin gövde kutusu iki rota boyunca 51 noktada süpürüldü, kara, iskele, kaya, ağaç ya da gemi değmiyor; birlikte gelen ve giden korsan tekneleri hiç çakışmıyor, yanaşmış tekneye ya da gardiyan gemisinin yollarına girmiyor (en yakın 92 m); geliş bitince tekneler demir noktasında, köpük her iki makinede var ve yanaşınca kayboluyor. Görüntüler docs/test/f5_12. f5_01 32/32, f5_02 17/17, f5_03 18/18, f5_11 8/8, f2_12 3/3 (ışık sayımı F5-11 ve F5-12 ışıklarını ayırıyor), duman testi PASS.
 
+- [ ] **F5-13** Pencere açılırken "odaklanamayan pencere" hata logu — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f5-13-pencere-odak
+  - **Sahip:** Kişi 3 · **Boyut:** XS
+  - **Dosyalar:** `Source/RocketYard/UI/PC_PrisonerController_K2.cpp`
+  - **Sorun:** F5 çıkış testinde gece teknesi pazarlık penceresi açılınca log'a `LogPlayerController: Error: InputMode:UIOnly - Attempting to focus Non-Focusable widget` düşüyor; pencere odaklanabilir değil.
+  - **Yapılacak:**
+    1. Odak verilen her pencere odaklanabilir olsun (`FocusWidgetUI`).
+  - **Bitti sayılır:**
+    - [ ] 3 oyunculu tam gün testinde (`test_f5_exit_full_day.py`) log'da hiç `Error` satırı yok.
+
 ### Acil düzeltmeler
 
 ### Faz çıkış testi
