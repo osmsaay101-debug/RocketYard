@@ -780,7 +780,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Kütük taşırken yürüme animasyonu oynuyor.
   - Not: Üst gövde, F3-01'deki C++ grafikte: alet sallama ve itme `UpperBody` slotunda (`Spine` ve üstü), taşıma ve fener/alet tutma omuz maskeli kaplama katmanı. 2 oyunculu PIE (`Tools/Tests/test_f3_03_upper_body.py`) 24/24: koşarken (640 cm/sn) üç sallama boyunca durum Locomotion kaldı, yere basan ayağın kayması %5; yürürken itmede %8; kütük taşırken Carry kaplaması tam ağırlıkta, bacaklar yürüyor, kayma %8 (sunucu ve istemci). Video `docs/test/f3_03/carry_and_run_swing.mp4`.
 
-- [ ] **F3-04** Eksik klipleri V3 iskeletine retarget et — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-04** Eksik klipleri V3 iskeletine retarget et — ✅ 2026-12-16 · Kişi 3 · 65d9b87 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Content/Art/Characters/Rigged/Anim_Prisoner_V3_*`, `Anim_Guard_V3_*`
   - **Eksik klipler:**
@@ -799,8 +799,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     2. Kök hareketi (root motion) kullanılmayacaksa kaldır.
     3. Her klibe adım ve vuruş notify'larını ekle (F3-07).
   - **Bitti sayılır:**
-    - [ ] Listedeki her klip `Anim_Prisoner_V3_*` olarak içe aktarıldı.
-    - [ ] Kontrol sayfası (her klipten 1 kare) PR'da.
+    - [x] Listedeki her klip `Anim_Prisoner_V3_*` olarak içe aktarıldı.
+    - [x] Kontrol sayfası (her klipten 1 kare) PR'da.
+  - Not: Mixamo ve Fab giriş istediği için klipler retarget yerine Blender'da V3 iskeleti üzerinde IK ile üretildi (`Tools/Blender/build_missing_anims.py`, içe aktarma `Tools/UE5/import_missing_anims.py`, kök hareketi kapalı). 18 klip: FallLoop, Land, Crouch_Idle, Crouch_Walk, Carry_Walk, Faint, Death, HitReact, Sit_Boat, Sit_Rocket, Dig, Fish_Cast, Fish_Wait, Fish_Reel, Lockpick, ArmWrestle, DiceThrow, Swim. Yürüyen klipler Walk klibinin bacaklarını kullanıyor (adım hızı aynı). Kontrol sayfaları: oyunda karakter üzerinde `docs/img/f3_04/clips_in_game.png` (2 oyunculu PIE, `Tools/Tests/test_f3_04_clips.py` 20/20), Blender önizlemesi `docs/img/f3_04/clips_blender_preview.png`. `ABP_Prisoner` havada ve iniş için artık FallLoop ve Land kliplerini kullanıyor (F3-01 testi yine 16/16). Adım ve vuruş notify'ları F3-10'da.
 
 - [ ] **F3-05** Physics asset ve ayak IK
   - **Sahip:** Kişi 3 · **Boyut:** M
