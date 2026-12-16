@@ -160,6 +160,12 @@ struct FRYAnimInputs
 	ERYAnimOverlay Overlay = ERYAnimOverlay::None;
 	/** Aim pitch in degrees (+ up), used by the aim offset. */
 	float AimPitch = 0.f;
+	/** Foot IK (F3-05): ground height under each foot relative to the capsule's bottom (cm, + higher), left then right */
+	float FootGround[2] = { 0.f, 0.f };
+	/** Ground normal under each foot, in the mesh component's space */
+	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
+	/** False when the traces found nothing to stand on (IK fades out) */
+	bool bFootGroundValid = false;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -248,6 +254,22 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	float LandAfterAirTime = 0.3f;
 
+	/** Foot IK (F3-05): feet follow uneven ground and the pelvis drops to reach the lower foot. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|FootIK")
+	bool bFootIK = true;
+
+	/** Left and right foot (ankle) bones; the two parents above each are the knee and the thigh. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|FootIK")
+	TArray<FName> FootIKBones;
+
+	/** Most a foot is moved up or down to meet the ground (cm). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|FootIK")
+	float FootIKMaxOffset = 45.f;
+
+	/** Most a foot tilts to lie flat on a slope (degrees). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|FootIK")
+	float FootIKMaxTilt = 30.f;
+
 	/** Most aim pitch the spine shows (degrees). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	float MaxAimPitch = 55.f;
@@ -283,6 +305,8 @@ protected:
 
 	virtual void NativeInitializeAnimation() override;
 	virtual void NativeUpdateAnimation(float DeltaSeconds) override;
+	/** Ground under each foot for the foot IK (game thread) */
+	void TraceFeet(FRYAnimInputs& Inputs) const;
 	virtual void NativePostEvaluateAnimation() override;
 	virtual FAnimInstanceProxy* CreateAnimInstanceProxy() override;
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;

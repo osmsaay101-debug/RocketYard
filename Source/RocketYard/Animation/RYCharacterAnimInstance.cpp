@@ -7,6 +7,11 @@
 #include "Animation/Skeleton.h"
 #include "AnimNodes/AnimNode_Slot.h"
 #include "BonePose.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Engine/World.h"
+#include "GameFramework/Character.h"
+#include "TwoBoneIK.h"
 
 const FName URYCharacterAnimInstance::UpperBodySlotName(TEXT("UpperBody"));
 
@@ -188,6 +193,10 @@ namespace RYAnim
 		float MaxHipYaw = 65.f;
 		float FallDelay = 0.22f;
 		float LandAfter = 0.3f;
+		bool bFootIK = true;
+		FName Feet[2];
+		float FootMaxOffset = 45.f;
+		float FootMaxTilt = 30.f;
 	};
 
 	FTransform ComponentSpace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
@@ -300,6 +309,15 @@ private:
 	FCompactPoseBoneIndex PelvisIndex = FCompactPoseBoneIndex(INDEX_NONE);
 	TArray<FCompactPoseBoneIndex> SpineIndices;
 
+	// Foot IK: [foot] = ankle, knee, thigh
+	FCompactPoseBoneIndex FootIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	FCompactPoseBoneIndex KneeIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	FCompactPoseBoneIndex ThighIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	float FootOffset[2] = { 0.f, 0.f };
+	FQuat FootTilt[2] = { FQuat::Identity, FQuat::Identity };
+	float PelvisOffset = 0.f;
+	float FootIKWeight = 0.f;
+
 	void SetState(ERYAnimState State, int32 Act, float InBlendTime);
 	void UpdateStateMachine(float DeltaTime);
 	void UpdateLocomotion(float DeltaTime);
@@ -309,6 +327,8 @@ private:
 	void ApplyHipYaw(FPoseContext& Out) const;
 	void ApplyOverlays(FPoseContext& Out) const;
 	void ApplyUpperBodySlot(FPoseContext& Out) const;
+	void UpdateFootIK(float DeltaTime);
+	void ApplyFootIK(FPoseContext& Out) const;
 };
 
 struct FRYCharacterAnimProxy : public FAnimInstanceProxy
@@ -433,6 +453,13 @@ void FAnimNode_RYCharacter::CacheBones_AnyThread(const FAnimationCacheBonesConte
 	}
 
 	PelvisIndex = CompactOf(Config.Pelvis);
+	for (int32 F = 0; F < 2; ++F)
+	{
+		FootIndex[F] = CompactOf(Config.Feet[F]);
+		const FBoneContainer& BC = Bones;
+		KneeIndex[F] = FootIndex[F].IsValid() ? BC.GetParentBoneIndex(FootIndex[F]) : FCompactPoseBoneIndex(INDEX_NONE);
+		ThighIndex[F] = KneeIndex[F].IsValid() ? BC.GetParentBoneIndex(KneeIndex[F]) : FCompactPoseBoneIndex(INDEX_NONE);
+	}
 	SpineIndices.Reset();
 	for (const FName& Name : Config.Spine)
 	{
@@ -770,6 +797,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	HipYaw = FMath::FInterpTo(HipYaw, TargetYaw, DeltaTime, 8.f);
 
 	UpdateLocomotion(DeltaTime);
+	UpdateFootIK(DeltaTime);
 
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
 	const bool bOverlayAllowed = Current == ERYAnimState::Locomotion || Current == ERYAnimState::JumpStart
@@ -787,9 +815,10 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	{
 		Weights += FString::Printf(TEXT(",%.2f"), W);
 	}
-	Proxy->Debug = FString::Printf(TEXT("State=%s StateTime=%.2f Speed=%.0f W=[%s] Phase=%.3f Backward=%d HipYaw=%.1f Overlay=%d/%.2f Upper=%.2f Layers=%d"),
+	Proxy->Debug = FString::Printf(TEXT("State=%s StateTime=%.2f Speed=%.0f W=[%s] Phase=%.3f Backward=%d HipYaw=%.1f Overlay=%d/%.2f Upper=%.2f Layers=%d FootIK=%.2f/%.1f/%.1f/%.1f"),
 		RYAnim::StateName(Current), StateTime, Speed, *Weights, Phase, bBackward ? 1 : 0, HipYaw,
-		static_cast<int32>(In.Overlay), OverlayWeights[static_cast<int32>(In.Overlay)], UpperSlotWeight, Layers.Num());
+		static_cast<int32>(In.Overlay), OverlayWeights[static_cast<int32>(In.Overlay)], UpperSlotWeight, Layers.Num(),
+		FootIKWeight, FootOffset[0], FootOffset[1], PelvisOffset);
 }
 
 void FAnimNode_RYCharacter::EvaluateLocomotion(FPoseContext& Out) const
@@ -919,6 +948,96 @@ void FAnimNode_RYCharacter::ApplyUpperBodySlot(FPoseContext& Out) const
 	}
 }
 
+void FAnimNode_RYCharacter::UpdateFootIK(float DeltaTime)
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	const FRYAnimInputs& In = Proxy->Inputs;
+	// Feet on the ground only while standing or moving; airborne and lying poses keep their own legs
+	const float Standing = LayerWeight(ERYAnimState::Locomotion) + LayerWeight(ERYAnimState::Land) + LayerWeight(ERYAnimState::HandsUp)
+		+ LayerWeight(ERYAnimState::Act);
+	const float Target = (Config.bFootIK && In.bFootGroundValid && !In.bInAir) ? FMath::Clamp(Standing, 0.f, 1.f) : 0.f;
+	FootIKWeight = FMath::FInterpConstantTo(FootIKWeight, Target, DeltaTime, 6.f);
+
+	float Lowest = 0.f;
+	for (int32 F = 0; F < 2; ++F)
+	{
+		const float Goal = In.bFootGroundValid ? FMath::Clamp(In.FootGround[F], -Config.FootMaxOffset, Config.FootMaxOffset) : 0.f;
+		FootOffset[F] = FMath::FInterpTo(FootOffset[F], Goal, DeltaTime, 14.f);
+		Lowest = FMath::Min(Lowest, FootOffset[F]);
+
+		FVector Normal = In.FootNormal[F].GetSafeNormal();
+		if (Normal.Z < 0.2f)
+		{
+			Normal = FVector::UpVector;
+		}
+		FQuat Tilt = FQuat::FindBetweenNormals(FVector::UpVector, Normal);
+		const float Angle = Tilt.GetAngle();
+		const float MaxAngle = FMath::DegreesToRadians(Config.FootMaxTilt);
+		if (Angle > MaxAngle)
+		{
+			Tilt = FQuat::Slerp(FQuat::Identity, Tilt, MaxAngle / Angle);
+		}
+		FootTilt[F] = FQuat::Slerp(FootTilt[F], Tilt, FMath::Clamp(DeltaTime * 12.f, 0.f, 1.f));
+	}
+	// The pelvis only goes down, to let the lower foot reach its ground
+	PelvisOffset = FMath::FInterpTo(PelvisOffset, Lowest, DeltaTime, 10.f);
+}
+
+void FAnimNode_RYCharacter::ApplyFootIK(FPoseContext& Out) const
+{
+	const float W = FootIKWeight;
+	if (W <= 0.01f || !PelvisIndex.IsValid())
+	{
+		return;
+	}
+	for (int32 F = 0; F < 2; ++F)
+	{
+		if (!FootIndex[F].IsValid() || !KneeIndex[F].IsValid() || !ThighIndex[F].IsValid())
+		{
+			return;
+		}
+	}
+
+	FCSPose<FCompactPose> CS;
+	CS.InitPose(Out.Pose);
+
+	// Animated ankle positions before anything moves (component space; its Z is the world's up)
+	FVector Ankle[2];
+	for (int32 F = 0; F < 2; ++F)
+	{
+		Ankle[F] = CS.GetComponentSpaceTransform(FootIndex[F]).GetLocation();
+	}
+
+	FTransform Pelvis = CS.GetComponentSpaceTransform(PelvisIndex);
+	Pelvis.AddToTranslation(FVector(0.f, 0.f, PelvisOffset * W));
+	const FBoneTransform PelvisSet(PelvisIndex, Pelvis);
+	CS.SafeSetCSBoneTransforms(MakeArrayView(&PelvisSet, 1));
+
+	for (int32 F = 0; F < 2; ++F)
+	{
+		FTransform Thigh = CS.GetComponentSpaceTransform(ThighIndex[F]);
+		FTransform Knee = CS.GetComponentSpaceTransform(KneeIndex[F]);
+		FTransform Foot = CS.GetComponentSpaceTransform(FootIndex[F]);
+		const FVector Effector = Ankle[F] + FVector(0.f, 0.f, FootOffset[F] * W);
+		// Keep the knee bending the way the animation bends it
+		const FVector Mid = (Thigh.GetLocation() + Foot.GetLocation()) * 0.5f;
+		FVector Bend = Knee.GetLocation() - Mid;
+		if (Bend.SizeSquared() < 1.f)
+		{
+			Bend = FVector(0.f, -1.f, 0.f);
+		}
+		const FVector Pole = Knee.GetLocation() + Bend.GetSafeNormal() * 40.f;
+		const FQuat FootRot = Foot.GetRotation();
+		AnimationCore::SolveTwoBoneIK(Thigh, Knee, Foot, Pole, Effector, false, 1.0, 1.0);
+		Foot.SetRotation(FQuat::Slerp(FQuat::Identity, FootTilt[F], W) * FootRot);
+
+		const FBoneTransform Leg[3] = { FBoneTransform(ThighIndex[F], Thigh), FBoneTransform(KneeIndex[F], Knee), FBoneTransform(FootIndex[F], Foot) };
+		CS.SafeSetCSBoneTransforms(MakeArrayView(Leg, 3));
+	}
+
+	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Out.Pose);
+}
+
 void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 {
 	if (Layers.Num() == 0)
@@ -946,6 +1065,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyOverlays(Output);
 	ApplyUpperBodySlot(Output);
 	Output.Pose.NormalizeRotations();
+	ApplyFootIK(Output);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -960,6 +1080,7 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Carry)] = TEXT("LeftShoulder,RightShoulder");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
+	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };
 }
 
 FAnimInstanceProxy* URYCharacterAnimInstance::CreateAnimInstanceProxy()
@@ -1040,6 +1161,11 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	Config.MaxHipYaw = MaxHipYaw;
 	Config.FallDelay = FallDelay;
 	Config.LandAfter = LandAfterAirTime;
+	Config.bFootIK = bFootIK && FootIKBones.Num() >= 2;
+	Config.Feet[0] = FootIKBones.IsValidIndex(0) ? FootIKBones[0] : NAME_None;
+	Config.Feet[1] = FootIKBones.IsValidIndex(1) ? FootIKBones[1] : NAME_None;
+	Config.FootMaxOffset = FootIKMaxOffset;
+	Config.FootMaxTilt = FootIKMaxTilt;
 }
 
 void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -1068,7 +1194,40 @@ void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 
 	FRYAnimInputs Inputs;
 	GatherInputs(Inputs);
+	TraceFeet(Inputs);
 	Proxy.Inputs = Inputs;
+}
+
+void URYCharacterAnimInstance::TraceFeet(FRYAnimInputs& Inputs) const
+{
+	Inputs.bFootGroundValid = false;
+	const ACharacter* Character = Cast<ACharacter>(TryGetPawnOwner());
+	const USkeletalMeshComponent* Mesh = GetSkelMeshComponent();
+	UWorld* World = GetWorld();
+	if (!bFootIK || !Character || !Mesh || !World || FootIKBones.Num() < 2 || Inputs.bInAir || !Character->GetCapsuleComponent())
+	{
+		return;
+	}
+	const float Bottom = Character->GetActorLocation().Z - Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(RYFootIK), false, Character);
+	const FTransform& ToComponent = Mesh->GetComponentTransform();
+	int32 Found = 0;
+	for (int32 F = 0; F < 2; ++F)
+	{
+		Inputs.FootGround[F] = 0.f;
+		Inputs.FootNormal[F] = FVector::UpVector;
+		const FVector Foot = Mesh->GetSocketLocation(FootIKBones[F]);
+		const FVector Start(Foot.X, Foot.Y, Bottom + FootIKMaxOffset + 5.f);
+		const FVector End(Foot.X, Foot.Y, Bottom - FootIKMaxOffset - 5.f);
+		FHitResult Hit;
+		if (World->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) && Hit.ImpactNormal.Z > 0.6f)
+		{
+			Inputs.FootGround[F] = Hit.ImpactPoint.Z - Bottom;
+			Inputs.FootNormal[F] = ToComponent.InverseTransformVectorNoScale(Hit.ImpactNormal);
+			++Found;
+		}
+	}
+	Inputs.bFootGroundValid = Found == 2;
 }
 
 void URYCharacterAnimInstance::NativePostEvaluateAnimation()

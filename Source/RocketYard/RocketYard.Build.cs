@@ -22,7 +22,8 @@ public class RocketYard : ModuleRules
 			"NavigationSystem",
 			"UMG",
 			"ProceduralMeshComponent",
-			"AnimGraphRuntime"
+			"AnimGraphRuntime",
+			"AnimationCore"
 		});
 
 		PrivateDependencyModuleNames.AddRange(new string[]

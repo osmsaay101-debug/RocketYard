@@ -34,6 +34,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/ABP_Prisoner.h"
+#include "Animation/RYRagdoll.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -836,6 +837,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, HeldFloppingFish);
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
 	DOREPLIFETIME(ACH_Prisoner, bGettingUp);
+	DOREPLIFETIME(ACH_Prisoner, bRagdoll);
 	DOREPLIFETIME(ACH_Prisoner, bHandsUp);
 	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
 	DOREPLIFETIME(ACH_Prisoner, ToolLevels);
@@ -1001,6 +1003,11 @@ void ACH_Prisoner::Faint()
 	StashComponent->DropPersonalCash(0.25f, GetActorLocation() + GetActorForwardVector() * 60.f);
 	bFaintPending = true;
 	StartKnockdown(3.f);
+	if (bRagdollOnFaint)
+	{
+		bRagdoll = true;
+		OnRep_Ragdoll();
+	}
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("BAYILDIN! Paranin bir kismi yere sacildi...")), ENotifySeverity::Danger);
@@ -1241,6 +1248,12 @@ void ACH_Prisoner::FinishKnockdown()
 	bFaintPending = false;
 	bArrestPending = false;
 
+	if (bRagdoll)
+	{
+		bRagdoll = false;
+		OnRep_Ragdoll();
+	}
+
 	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
 	if (bFainted)
 	{
@@ -1253,6 +1266,18 @@ void ACH_Prisoner::FinishKnockdown()
 	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayaga kalktin! Gardiyandan uzaklas!")));
+	}
+}
+
+void ACH_Prisoner::OnRep_Ragdoll()
+{
+	if (bRagdoll)
+	{
+		RYRagdoll::Start(this);
+	}
+	else
+	{
+		RYRagdoll::Stop(this);
 	}
 }
 

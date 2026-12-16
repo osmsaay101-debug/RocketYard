@@ -381,6 +381,16 @@ protected:
 	UFUNCTION()
 	void OnRep_IsTased();
 
+	/** F3-05: the body goes limp (physics asset ragdoll) while fainted; replicated so late joiners see it too */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Animation")
+	bool bRagdollOnFaint = true;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Ragdoll)
+	bool bRagdoll = false;
+
+	UFUNCTION()
+	void OnRep_Ragdoll();
+
 	/** Last part of the stun: the body gets back on its feet, control returns when it stands */
 	UPROPERTY(Replicated)
 	bool bGettingUp = false;

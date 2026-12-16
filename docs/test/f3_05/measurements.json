@@ -1,0 +1,74 @@
+{
+ "slope 15 deg": {
+  "0": {
+   "gaps": [
+    8.34658682346344,
+    8.346560001373291
+   ],
+   "err": [
+    0.0,
+    0.0
+   ],
+   "debug": "State=Locomotion StateTime=5.05 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/2.1/-7.0/-7.0"
+  },
+  "1": {
+   "gaps": [
+    8.346560001373291,
+    8.346560001373291
+   ],
+   "err": [
+    -2.682209014892578e-05,
+    0.0
+   ],
+   "debug": "State=Locomotion StateTime=5.06 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.2/-2.2/-2.2"
+  }
+ },
+ "slope 25 deg": {
+  "0": {
+   "gaps": [
+    8.346560001373291,
+    8.346560001373291
+   ],
+   "err": [
+    -2.682209014892578e-05,
+    0.0
+   ],
+   "debug": "State=Locomotion StateTime=8.01 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/3.8/-12.0/-12.0"
+  },
+  "1": {
+   "gaps": [
+    8.346560001373291,
+    8.346560001373291
+   ],
+   "err": [
+    -2.682209014892578e-05,
+    0.0
+   ],
+   "debug": "State=Locomotion StateTime=8.21 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.2/-2.2/-2.2"
+  }
+ },
+ "20 cm step": {
+  "0": {
+   "gaps": [
+    8.34658682346344,
+    8.346560001373291
+   ],
+   "err": [
+    0.0,
+    0.0
+   ],
+   "debug": "State=Locomotion StateTime=12.86 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/0.2/-19.8/-19.8"
+  },
+  "1": {
+   "gaps": [
+    8.34658682346344,
+    8.346560001373291
+   ],
+   "err": [
+    0.0,
+    0.0
+   ],
+   "debug": "State=Locomotion StateTime=13.06 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/0.2/-19.8/-19.8"
+  }
+ }
+}

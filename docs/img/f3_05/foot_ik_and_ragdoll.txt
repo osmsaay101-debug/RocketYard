@@ -1,0 +1,4 @@
+1 slope 15 deg (front)
+2 slope 25 deg (front)
+3 20 cm step under the left foot
+4 fainted: ragdoll
