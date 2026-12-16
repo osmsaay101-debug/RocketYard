@@ -1,0 +1,23 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_170516_f5_07_cave_weak_spot
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  dig: a free weak-spot vein is in the loaded cave (41)  
+dig: prisoner 131 cm from the vein
+client: interior loaded True, vein on client ['CaveEmbeddedFindActor_3'], srv vein level PersistentLevel
+being mined True; widgets [('Default__WBP_CaveWeakSpotMiniGame', 'None', False, False), ('Default__SKEL_WBP_CaveWeakSpot_C', 'None', False, False), ('Default__WBP_CaveWeakSpot_C', 'None', False, False), ('WBP_CaveWeakSpot_C_0', "<Object '/Game/Maps/Main/UEDPIE_1_Map_Island_Main.Map_Island_Main:PersistentLevel.BP_PrisonerController_K2_C_0' (0x000001FE18E11800) Class 'BP_PrisonerController_K2_C'>", True, True)]
+PASS  dig: the client's dig screen opened  
+PASS  click on bare rock: the server counts a miss (0, 1)  
+PASS  click on the crack: the server counts a hit (1, 1)  
+PASS  the crack ran out: the server counts a miss (1, 2)  
+PASS  a forged list of hits is refused: no payout, the dig goes on (1, 2)  
+PASS  4 hits: the server judged the dig a success (the find came out of the wall)  
+PASS  the client's screen closed  
+PASS  dig2: a free weak-spot vein is in the loaded cave (40)  
+dig2: prisoner 221 cm from the vein
+client: interior loaded True, vein on client ['CaveEmbeddedFindActor_4'], srv vein level PersistentLevel
+being mined True; widgets [('Default__WBP_CaveWeakSpotMiniGame', 'None', False, False), ('Default__SKEL_WBP_CaveWeakSpot_C', 'None', False, False), ('Default__WBP_CaveWeakSpot_C', 'None', False, False), ('WBP_CaveWeakSpot_C_0', "<Object '/Game/Maps/Main/UEDPIE_1_Map_Island_Main.Map_Island_Main:PersistentLevel.BP_PrisonerController_K2_C_0' (0x000001FE18E11800) Class 'BP_PrisonerController_K2_C'>", False, False), ('WBP_CaveWeakSpot_C_1', "<Object '/Game/Maps/Main/UEDPIE_1_Map_Island_Main.Map_Island_Main:PersistentLevel.BP_PrisonerController_K2_C_0' (0x000001FE18E11800) Class 'BP_PrisonerController_K2_C'>", True, True)]
+PASS  dig2: the client's dig screen opened  
+PASS  test setup: a point on the first crack that is off the second one  
+PASS  silent run-out: the server counted it by its own clock, the late click on the old crack is no hit (0, 2)  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (12/12 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_170516_f5_07_cave_weak_spot

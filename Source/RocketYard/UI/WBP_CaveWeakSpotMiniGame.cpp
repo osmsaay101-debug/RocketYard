@@ -11,6 +11,7 @@
 #include "Components/VerticalBox.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
+#include "Framework/Application/SlateApplication.h"
 
 TSharedRef<SWidget> UWBP_CaveWeakSpotMiniGame::RebuildWidget()
 {
@@ -47,7 +48,7 @@ void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 	if (UCanvasPanelSlot* RockSlot = Canvas_RockArea->AddChildToCanvas(Btn_RockMiss))
 	{
 		RockSlot->SetPosition(FVector2D(0.f, 0.f));
-		RockSlot->SetSize(FVector2D(520.f, 250.f));
+		RockSlot->SetSize(FVector2D(ACaveWorkNode::RockAreaWidth, ACaveWorkNode::RockAreaHeight));
 	}
 
 	Btn_WeakSpot = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_WeakSpot"), TEXT("CATLAK!"), FLinearColor(0.95f, 0.55f, 0.10f, 1.f));
@@ -110,11 +111,18 @@ void UWBP_CaveWeakSpotMiniGame::InitForCaveNode(ACaveWorkNode* InNode, int32 InS
 	{
 		ActiveSessionId = InSessionId;
 	}
-	RecordedInputs.Reset();
+	if (InNode)
+	{
+		RequiredHits = InNode->WeakSpotRequiredHits;
+		MaxMisses = InNode->WeakSpotMaxMisses;
+		TimePerSpot = InNode->WeakSpotTimePerSpot;
+	}
 	Hits = 0;
 	Misses = 0;
+	SpotIndex = 0;
 	bActive = true;
 	SpawnNextWeakSpot();
+	SendClick(FVector2D(ACaveWorkNode::ClickReady, ACaveWorkNode::ClickReady)); // the server starts the first spot's clock now
 	UpdateStatusText(TEXT("Hatasiz bitirirsen +1 bonus cevher!"));
 }
 
@@ -164,6 +172,8 @@ void UWBP_CaveWeakSpotMiniGame::NativeTick(const FGeometry& MyGeometry, float In
 
 	if (SpotTimeRemaining <= 0.f)
 	{
+		SendClick(FVector2D(ACaveWorkNode::ClickTimedOut, ACaveWorkNode::ClickTimedOut));
+		++SpotIndex;
 		RegisterMiss(TEXT("SURE DOLDU! +15 Gurultu"));
 		if (bActive)
 		{
@@ -182,15 +192,75 @@ FReply UWBP_CaveWeakSpotMiniGame::NativeOnKeyDown(const FGeometry& InGeometry, c
 	return Super::NativeOnKeyDown(InGeometry, InKeyEvent);
 }
 
-void UWBP_CaveWeakSpotMiniGame::HandleWeakSpotClicked()
+FVector2D UWBP_CaveWeakSpotMiniGame_CursorInRock(const UCanvasPanel* Canvas)
+{
+	if (!Canvas || !FSlateApplication::IsInitialized())
+	{
+		return FVector2D(-100.f, -100.f);
+	}
+	return Canvas->GetCachedGeometry().AbsoluteToLocal(FSlateApplication::Get().GetCursorPos());
+}
+
+void UWBP_CaveWeakSpotMiniGame::SendClick(const FVector2D& Pos) const
+{
+	APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>();
+	if (PC && ActiveCaveNode.IsValid() && ActiveSessionId > 0)
+	{
+		PC->Server_CaveWeakSpotClick(ActiveCaveNode.Get(), ActiveSessionId, Pos);
+	}
+}
+
+void UWBP_CaveWeakSpotMiniGame::Debug_ClickAt(float X, float Y)
+{
+	HandleClickAt(FVector2D(X, Y));
+}
+
+void UWBP_CaveWeakSpotMiniGame::Debug_SendRawClick(float X, float Y)
+{
+	SendClick(FVector2D(X, Y));
+}
+
+void UWBP_CaveWeakSpotMiniGame::HandleClickAt(const FVector2D& LocalPos)
 {
 	if (!bActive)
 	{
 		return;
 	}
+	// F5-07: the server judges the same point against the same crack; this is only the screen's quick answer
+	SendClick(LocalPos);
+	if (CurrentSpot.IsInside(LocalPos))
+	{
+		RegisterHit();
+	}
+	else
+	{
+		RegisterMiss(TEXT("ISKA! +15 Gurultu"));
+	}
+}
 
+void UWBP_CaveWeakSpotMiniGame::EndFromServer()
+{
+	if (!IsInViewport() && !bActive)
+	{
+		return;
+	}
+	bActive = false;
+	SetRenderTranslation(FVector2D::ZeroVector);
+	SetRenderScale(FVector2D::UnitVector);
+	RemoveFromParent();
+	APC_PrisonerController_K2::ReleaseWindow(GetOwningPlayer(), this);
+}
+
+void UWBP_CaveWeakSpotMiniGame::HandleWeakSpotClicked()
+{
+	// Both buttons send where the mouse is; the crack's own outline decides (as on the server)
+	HandleClickAt(UWBP_CaveWeakSpotMiniGame_CursorInRock(Canvas_RockArea));
+}
+
+void UWBP_CaveWeakSpotMiniGame::RegisterHit()
+{
 	Hits++;
-	RecordedInputs.Add(1);
+	++SpotIndex;
 	PopTimer = 0.14f;
 	if (Hits >= RequiredHits)
 	{
@@ -208,8 +278,7 @@ void UWBP_CaveWeakSpotMiniGame::HandleRockMissClicked()
 	{
 		return;
 	}
-
-	RegisterMiss(TEXT("ISKA! +15 Gurultu"));
+	HandleClickAt(UWBP_CaveWeakSpotMiniGame_CursorInRock(Canvas_RockArea));
 }
 
 void UWBP_CaveWeakSpotMiniGame::HandleCancelClicked()
@@ -220,19 +289,17 @@ void UWBP_CaveWeakSpotMiniGame::HandleCancelClicked()
 void UWBP_CaveWeakSpotMiniGame::SpawnNextWeakSpot()
 {
 	// Progressive difficulty: slightly tighter time and smaller crack target per hit
-	CurrentSpotLimit = FMath::Max(1.45f, TimePerSpot - Hits * 0.22f);
+	CurrentSpotLimit = ActiveCaveNode.IsValid() ? ActiveCaveNode->GetWeakSpotTimeLimit(Hits) : FMath::Max(1.45f, TimePerSpot - Hits * 0.22f);
 	SpotTimeRemaining = CurrentSpotLimit;
+	// F5-07: the same layout the server checks against
+	CurrentSpot = ACaveWorkNode::GetWeakSpotRect(ActiveSessionId > 0 ? ActiveSessionId : FMath::Rand(), SpotIndex, Hits);
 
 	if (Btn_WeakSpot)
 	{
-		const float SpotW = FMath::Max(74.f, 110.f - Hits * 11.f);
-		const float SpotH = FMath::Max(38.f, 52.f - Hits * 4.f);
 		if (UCanvasPanelSlot* SpotSlot = Cast<UCanvasPanelSlot>(Btn_WeakSpot->Slot))
 		{
-			const float MaxX = FMath::Max(40.f, 500.f - SpotW);
-			const float MaxY = FMath::Max(40.f, 234.f - SpotH);
-			SpotSlot->SetSize(FVector2D(SpotW, SpotH));
-			SpotSlot->SetPosition(FVector2D(FMath::FRandRange(18.f, MaxX), FMath::FRandRange(14.f, MaxY)));
+			SpotSlot->SetSize(CurrentSpot.GetSize());
+			SpotSlot->SetPosition(CurrentSpot.Min);
 		}
 
 		const FLinearColor SpotColor = FMath::Lerp(
@@ -246,7 +313,6 @@ void UWBP_CaveWeakSpotMiniGame::SpawnNextWeakSpot()
 void UWBP_CaveWeakSpotMiniGame::RegisterMiss(const FString& Reason)
 {
 	Misses++;
-	RecordedInputs.Add(0);
 	ShakeTrauma = FMath::Clamp(ShakeTrauma + 0.65f, 0.f, 1.f);
 	UpdateStatusText(Reason);
 	if (Misses >= MaxMisses)
@@ -262,17 +328,13 @@ void UWBP_CaveWeakSpotMiniGame::FinishGame(bool bSuccess)
 	SetRenderScale(FVector2D::UnitVector);
 
 	APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>();
-	ACaveWorkNode* NodeToReport = ActiveCaveNode.Get();
 	RemoveFromParent();
 
-	// Reset input BEFORE calling Server RPC so a newly opened ChoicePrompt keeps mouse + keyboard focus!
+	// F5-07: the server has the clicks and pays out on its own; the screen just closes (so a ChoicePrompt the
+	// server opens next keeps mouse and keyboard focus)
 	if (PC)
 	{
 		APC_PrisonerController_K2::ReleaseWindow(PC, this);
-		if (NodeToReport)
-		{
-			PC->Server_ReportCaveMiniGameResult(NodeToReport, ActiveSessionId, RecordedInputs);
-		}
 	}
 }
 

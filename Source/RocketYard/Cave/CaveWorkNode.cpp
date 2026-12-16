@@ -132,8 +132,94 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	bIsBeingMined = true;
 	MineSessionStartTime = Now;
 	ActiveSessionId = RocketYardSessions::AllocateSessionId();
+	WeakHits = WeakMisses = WeakSpotIndex = 0;
+	WeakSpotStart = Now;
+	bWeakSpotReady = false;
 
 	PC->Client_OpenCaveMiniGame(this, ActiveSessionId);
+}
+
+FBox2D ACaveWorkNode::GetWeakSpotRect(int32 SessionId, int32 SpotIndex, int32 HitsSoFar)
+{
+	// Progressive difficulty: the crack shrinks with every hit
+	const float SpotW = FMath::Max(74.f, 110.f - HitsSoFar * 11.f);
+	const float SpotH = FMath::Max(38.f, 52.f - HitsSoFar * 4.f);
+	const float MaxX = FMath::Max(40.f, RockAreaWidth - 20.f - SpotW);
+	const float MaxY = FMath::Max(40.f, RockAreaHeight - 16.f - SpotH);
+	FRandomStream Rng(static_cast<int32>(HashCombine(GetTypeHash(SessionId), GetTypeHash(SpotIndex * 7919 + 13))));
+	const FVector2D Pos(Rng.FRandRange(18.f, MaxX), Rng.FRandRange(14.f, MaxY));
+	return FBox2D(Pos, Pos + FVector2D(SpotW, SpotH));
+}
+
+void ACaveWorkNode::GetWeakSpotRectFor(int32 SessionId, int32 SpotIndex, int32 HitsSoFar, FVector2D& OutMin, FVector2D& OutMax)
+{
+	const FBox2D Rect = GetWeakSpotRect(SessionId, SpotIndex, HitsSoFar);
+	OutMin = Rect.Min;
+	OutMax = Rect.Max;
+}
+
+float ACaveWorkNode::GetWeakSpotTimeLimit(int32 HitsSoFar) const
+{
+	return FMath::Max(1.45f, WeakSpotTimePerSpot - HitsSoFar * 0.22f);
+}
+
+void ACaveWorkNode::ApplyWeakSpotTimeouts(double Now)
+{
+	// Spots the client let run out count as misses even if it never says so
+	while (bWeakSpotReady && WeakMisses < WeakSpotMaxMisses
+		&& Now > WeakSpotStart + GetWeakSpotTimeLimit(WeakHits) + WeakSpotTimeGrace)
+	{
+		WeakSpotStart += GetWeakSpotTimeLimit(WeakHits);
+		++WeakMisses;
+		++WeakSpotIndex;
+	}
+}
+
+bool ACaveWorkNode::HandleWeakSpotClick(AController* Miner, int32 SessionId, FVector2D ClickPos, bool& bOutEnded)
+{
+	bOutEnded = false;
+	if (!HasAuthority() || !IsActiveMiner(Miner) || SessionId <= 0 || SessionId != ActiveSessionId || VeinMode != ECaveVeinMode::WeakSpotCrack)
+	{
+		return false;
+	}
+	const double Now = GetCurrentWorldTime();
+	if (ClickPos.X == ClickReady)
+	{
+		if (!bWeakSpotReady)
+		{
+			bWeakSpotReady = true;
+			WeakSpotStart = Now;
+		}
+		return false;
+	}
+	if (!bWeakSpotReady)
+	{
+		bWeakSpotReady = true;
+		WeakSpotStart = Now;
+	}
+	ApplyWeakSpotTimeouts(Now);
+	if (WeakMisses < WeakSpotMaxMisses && WeakHits < WeakSpotRequiredHits)
+	{
+		if (ClickPos.X == ClickTimedOut)
+		{
+			// The client saw the spot run out (the server may not have yet): a miss, next spot
+			++WeakMisses;
+			++WeakSpotIndex;
+			WeakSpotStart = Now;
+		}
+		else if (GetWeakSpotRect(SessionId, WeakSpotIndex, WeakHits).IsInside(ClickPos))
+		{
+			++WeakHits;
+			++WeakSpotIndex;
+			WeakSpotStart = Now;
+		}
+		else
+		{
+			++WeakMisses; // bare rock: the spot stays where it is
+		}
+	}
+	bOutEnded = WeakHits >= WeakSpotRequiredHits || WeakMisses >= WeakSpotMaxMisses;
+	return bOutEnded && WeakHits >= WeakSpotRequiredHits;
 }
 
 void ACaveWorkNode::FinishMiningSession(AController* Interactor, bool bDepleteNode)

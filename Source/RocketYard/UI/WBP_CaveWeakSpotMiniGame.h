@@ -39,6 +39,24 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
 	void InitForCaveNode(ACaveWorkNode* InNode, int32 InSessionId = 0);
 
+	/** F5-07: the server ended the dig; close without telling it again */
+	void EndFromServer();
+
+	/** Test hook: a click at this point of the rock area, as if the mouse were there */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
+	void Debug_ClickAt(float X, float Y);
+
+	/** Test hook (a cheat): sends a click to the server without the screen's own bookkeeping */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
+	void Debug_SendRawClick(float X, float Y);
+
+	/** Where the current crack is in the rock area (for tests) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
+	FVector2D GetCurrentSpotCenter() const { return CurrentSpot.GetCenter(); }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
+	bool IsDigActive() const { return bActive; }
+
 protected:
 	virtual TSharedRef<SWidget> RebuildWidget() override;
 	virtual void NativeConstruct() override;
@@ -77,7 +95,12 @@ protected:
 	void HandleCancelClicked();
 
 private:
-	TArray<uint8> RecordedInputs;
+	/** F5-07: spots shown so far (hits and run-outs) and the one that is up */
+	int32 SpotIndex = 0;
+	FBox2D CurrentSpot = FBox2D(FVector2D::ZeroVector, FVector2D(110.f, 52.f));
+	void HandleClickAt(const FVector2D& LocalPos);
+	void RegisterHit();
+	void SendClick(const FVector2D& Pos) const;
 	int32 Hits = 0;
 	int32 Misses = 0;
 	float SpotTimeRemaining = 2.6f;

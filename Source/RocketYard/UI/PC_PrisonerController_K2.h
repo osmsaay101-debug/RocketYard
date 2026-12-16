@@ -68,6 +68,15 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
 	void Server_CancelCaveMiniGame(ACaveWorkNode* CaveNode);
 
+	/** F5-07: one click in the weak-spot dig (where, in the rock area), or ACaveWorkNode::ClickReady / ClickTimedOut.
+	 *  The server judges it and pays out when the dig ends. */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
+	void Server_CaveWeakSpotClick(ACaveWorkNode* CaveNode, int32 SessionId, FVector2D ClickPos);
+
+	/** F5-07: the server ended the dig (closes the screen if it is still up) */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|Cave")
+	void Client_CaveMiniGameEnded(ACaveWorkNode* CaveNode);
+
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode, int32 SessionId);
 
@@ -235,4 +244,11 @@ private:
 	void CloseWindowEntry(UUserWidget* Window, ERYWindowCloseReason Reason);
 	void PruneWindows();
 	void OpenChoicePromptAt(int32 OfferId, const FInventoryItemData& FoundItem, double ArrivedAt);
+
+private:
+	/** F5-07: the weak-spot screen that is up, if any */
+	TWeakObjectPtr<UWBP_CaveWeakSpotMiniGame> ActiveCaveWeakUI;
+
+	/** Server: pays out (or punishes) a finished cave dig */
+	void ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses);
 };
