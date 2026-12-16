@@ -743,7 +743,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ### Kişi 3 — animasyon
 
-- [ ] **F3-01** `ABP_Prisoner`: durum makinesi ve yürü/koş blend space
+- [ ] **F3-01** `ABP_Prisoner`: durum makinesi ve yürü/koş blend space — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** yeni `Content/Art/Characters/Animation/ABP_Prisoner`, `BS_Prisoner_Locomotion`; `SK_Prisoner_V3_Clean_Skeleton`
   - **Yapılacak:**
