@@ -8,6 +8,9 @@
 
 class USphereComponent;
 class UStaticMeshComponent;
+class UStaticMesh;
+class UMaterialInterface;
+struct FStreamableHandle;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API AItemPickupActor : public AActor, public IInteractableInterface
@@ -53,4 +56,21 @@ protected:
 	float SpawnAge = 0.f;
 	bool bPhysicsSettled = false;
 	bool bBlinkVisible = true;
+
+	// F7-08: placeholder shapes load with the class, not on spawn
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> CubeMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> CylinderMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> SphereMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> BasicShapeMaterial;
+
+	/** F7-08: authored drop meshes stream in; the placeholder shows until they arrive. */
+	TSharedPtr<FStreamableHandle> MeshLoadHandle;
+	int32 VisualGeneration = 0;
+
+	/** Starts streaming every authored drop mesh once per run, so the first drop does not wait on disk. */
+	static void PreloadAuthoredMeshes();
 };

@@ -204,4 +204,9 @@ private:
 	float TripPhaseTimer = 0.f;
 	float StandUpPhaseTimer = 0.f;
 	bool bHasTrippedThisChase = false;
+
+	/** F7-08: the sight scan (cone + line trace per prisoner) runs on this interval, not every frame. */
+	UPROPERTY(EditAnywhere, Category = "Guard|Performance", meta = (ClampMin = "0.0"))
+	float SightScanInterval = 0.2f;
+	float SightScanTimer = 0.f;
 };

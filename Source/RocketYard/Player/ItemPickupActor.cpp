@@ -7,6 +7,23 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/AssetManager.h"
+#include "Engine/StreamableManager.h"
+#include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	// F7-08: every authored drop mesh, streamed once per run
+	const TCHAR* const GAuthoredDropMeshes[] = {
+		TEXT("/Game/Art/Fishing/SM_Item_FishMeat.SM_Item_FishMeat"),
+		TEXT("/Game/Art/Fishing/SM_Item_Tallow.SM_Item_Tallow"),
+		TEXT("/Game/Art/Fishing/SM_Catch_YellowBoot.SM_Catch_YellowBoot"),
+		TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"),
+		TEXT("/Game/Art/Fishing/SM_Fish_Snapper.SM_Fish_Snapper"),
+		TEXT("/Game/Art/Fishing/SM_Fish_Mackerel.SM_Fish_Mackerel"),
+	};
+	TSharedPtr<FStreamableHandle> GAuthoredDropMeshesHandle;
+}
 
 AItemPickupActor::AItemPickupActor()
 {
@@ -32,15 +49,38 @@ AItemPickupActor::AItemPickupActor()
 	ItemMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ItemMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 0.24f));
 
-	if (UStaticMesh* CubeMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")))
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ShapeMatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	CubeMesh = CubeFinder.Object;
+	CylinderMesh = CylinderFinder.Object;
+	SphereMesh = SphereFinder.Object;
+	BasicShapeMaterial = ShapeMatFinder.Object;
+	if (CubeMesh)
 	{
 		ItemMesh->SetStaticMesh(CubeMesh);
 	}
 }
 
+void AItemPickupActor::PreloadAuthoredMeshes()
+{
+	if (GAuthoredDropMeshesHandle.IsValid() || !UAssetManager::IsInitialized())
+	{
+		return;
+	}
+	TArray<FSoftObjectPath> Paths;
+	for (const TCHAR* Path : GAuthoredDropMeshes)
+	{
+		Paths.Emplace(Path);
+	}
+	GAuthoredDropMeshesHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(Paths, FStreamableDelegate(), FStreamableManager::AsyncLoadHighPriority, true);
+}
+
 void AItemPickupActor::BeginPlay()
 {
 	Super::BeginPlay();
+	PreloadAuthoredMeshes();
 	if (LifeSpanSeconds > 0.f)
 	{
 		SetLifeSpan(LifeSpanSeconds);
@@ -147,25 +187,47 @@ void AItemPickupActor::RefreshVisuals()
 		AuthoredRelLoc = FVector(0.f, 0.f, -6.f);
 	}
 
+	const int32 Generation = ++VisualGeneration;
 	if (AuthoredMeshPath)
 	{
-		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, AuthoredMeshPath))
+		// F7-08: no blocking load. Use the mesh if it is already in memory, else stream it and show the shape meanwhile.
+		const FSoftObjectPath MeshPath(AuthoredMeshPath);
+		auto ApplyAuthored = [this, AuthoredScale, AuthoredRelLoc](UStaticMesh* Mesh)
 		{
 			ItemMesh->SetStaticMesh(Mesh);
 			ItemMesh->EmptyOverrideMaterials();
 			ItemMesh->SetRelativeScale3D(AuthoredScale);
 			ItemMesh->SetRelativeLocation(AuthoredRelLoc);
+		};
+		if (UStaticMesh* Loaded = Cast<UStaticMesh>(MeshPath.ResolveObject()))
+		{
+			ApplyAuthored(Loaded);
 			return;
+		}
+		if (UAssetManager::IsInitialized())
+		{
+			MeshLoadHandle = UAssetManager::GetStreamableManager().RequestAsyncLoad(MeshPath,
+				FStreamableDelegate::CreateWeakLambda(this, [this, MeshPath, Generation, ApplyAuthored]()
+				{
+					if (Generation != VisualGeneration || !ItemMesh)
+					{
+						return; // The item changed while loading
+					}
+					if (UStaticMesh* Mesh = Cast<UStaticMesh>(MeshPath.ResolveObject()))
+					{
+						ApplyAuthored(Mesh);
+					}
+				}));
 		}
 	}
 
 	FLinearColor Tint(0.58f, 0.56f, 0.52f, 1.f);
 	FVector Scale(0.30f, 0.30f, 0.22f);
-	const TCHAR* MeshPath = TEXT("/Engine/BasicShapes/Cube.Cube");
+	UStaticMesh* ShapeMesh = CubeMesh;
 
 	if (IdLower.Contains(TEXT("wood")) || IdLower.Contains(TEXT("log")))
 	{
-		MeshPath = TEXT("/Engine/BasicShapes/Cylinder.Cylinder");
+		ShapeMesh = CylinderMesh;
 		Tint = FLinearColor(0.42f, 0.24f, 0.11f, 1.f);
 		Scale = FVector(0.18f, 0.18f, 0.44f);
 	}
@@ -176,13 +238,13 @@ void AItemPickupActor::RefreshVisuals()
 	}
 	else if (IdLower.Contains(TEXT("ironore")) || IdLower.Contains(TEXT("iron")))
 	{
-		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+		ShapeMesh = SphereMesh;
 		Tint = FLinearColor(0.68f, 0.42f, 0.22f, 1.f);
 		Scale = FVector(0.28f, 0.24f, 0.22f);
 	}
 	else if (IdLower.Contains(TEXT("stone")) || IdLower.Contains(TEXT("rock")) || IdLower.Contains(TEXT("ore")))
 	{
-		MeshPath = TEXT("/Engine/BasicShapes/Sphere.Sphere");
+		ShapeMesh = SphereMesh;
 		Tint = FLinearColor(0.45f, 0.48f, 0.50f, 1.f);
 		Scale = FVector(0.28f, 0.24f, 0.22f);
 	}
@@ -207,14 +269,14 @@ void AItemPickupActor::RefreshVisuals()
 		Scale = FVector(0.26f, 0.20f, 0.14f);
 	}
 
-	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
+	if (ShapeMesh)
 	{
-		ItemMesh->SetStaticMesh(Mesh);
+		ItemMesh->SetStaticMesh(ShapeMesh);
 	}
 	ItemMesh->SetRelativeScale3D(Scale);
 	ItemMesh->SetRelativeLocation(FVector::ZeroVector);
 
-	if (UMaterialInterface* BaseMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial")))
+	if (UMaterialInterface* BaseMat = BasicShapeMaterial.Get())
 	{
 		UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(BaseMat, this);
 		if (MID)

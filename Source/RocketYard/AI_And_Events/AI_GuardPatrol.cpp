@@ -138,6 +138,9 @@ void AAI_GuardPatrol::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// F7-08: spread the guards' sight scans over different frames
+	SightScanTimer = FMath::FRandRange(0.f, SightScanInterval);
+
 	// Enforce exact upright forward orientation (clears any stale map-instance rotation)
 	if (USkeletalMeshComponent* GuardMesh = GetMesh())
 	{
@@ -392,7 +395,14 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			{
 				TickDuty(DeltaSeconds);
 			}
-			LookForPrisoners(DeltaSeconds);
+			// F7-08: scan for prisoners every SightScanInterval; the elapsed time keeps suspicion per second the same
+			SightScanTimer += DeltaSeconds;
+			if (SightScanTimer >= SightScanInterval)
+			{
+				const float Elapsed = SightScanTimer;
+				SightScanTimer = 0.f;
+				LookForPrisoners(Elapsed);
+			}
 		}
 	}
 }
@@ -738,6 +748,10 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		ACH_Prisoner* Prisoner = *It;
+		if (FVector::DistSquared(Prisoner->GetActorLocation(), GetActorLocation()) > FMath::Square(SightDistance + 100.f))
+		{
+			continue; // F7-08: far prisoners cost no trace
+		}
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 		if (!Stash || Stash->bIsInSolitaryCell || Prisoner->IsTased() || !CanSeePrisoner(Prisoner))
 		{
