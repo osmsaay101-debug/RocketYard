@@ -1,0 +1,28 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_140204_f4_exit_latejoin
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  map has choppable trees  160
+PASS  field has ripe corn  90
+PASS  mine grid on both sides  
+tree ChoppableTree_10, corn ['CornStalkHarvestActor_0', 'CornStalkHarvestActor_1'], mine ops 0
+client 1 disconnects
+server: tree <TreeState.FALLING: 1>, mine ops 0 -> 8, corn ripe [False, False]
+PASS  server: tree felled  <TreeState.FALLING: 1>
+PASS  server: mine was dug while the client was away  0 -> 8
+PASS  server: both corn cobs picked  
+client 1 joins again (late join)
+until 'client joined again' met after 1.41 s
+PASS  server copy of the late joiner found  
+late joiner moved next to the field
+PASS  client joined again  
+PASS  late joiner: tree is down (stump or falling), not standing  <TreeState.STUMP: 2>
+PASS  late joiner: tree mesh hidden or falling  
+PASS  late joiner: trunk has no collision  
+PASS  late joiner: mine density identical to the server (CRC)  -327520481 vs -327520481
+PASS  late joiner: replayed every carve  8 vs 8
+PASS  late joiner: shaft top is dug  -0.67
+PASS  late joiner: corn CornStalkHarvestActor_0 picked (no ripe cob, cob hidden)  ripe=False
+PASS  late joiner: corn CornStalkHarvestActor_1 picked (no ripe cob, cob hidden)  ripe=False
+PASS  late joiner: the other ripe cobs are still ripe  88 vs 88
+screenshots saved: 0 (requested 0)
+RESULT PASS  (17/17 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_140204_f4_exit_latejoin
