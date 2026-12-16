@@ -1238,7 +1238,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [x] Aşamalar tablodan okunuyor.
   - Not: Satın alınan roket parçası zulaya değil GS_IslandState.RocketPartsOwned'a gidiyor (ekibin, çoğaltılıyor); gardiyan araması ve teslim kutusu zulaya baktığı için alamıyor. Kara Borsa elde olan ya da takılmış parçayı reddediyor, para düşmüyor. GetNextPartId/GetPartLabel DT_RocketParts'tan (UnlocksStage) okuyor. Montaj penceresi ve Server_CompleteRocketAssembly parçayı ekipten alıyor (F5-04 öncesi zulada kalan parça da geçiyor). test_f5_04_rocket_parts 16/16, gecikmesiz ve PktLag 150 (docs/test/f5_04). Smoke 14/14. Not: Python'dan çağrılan Server RPC istemcide yerel çalışıyor; test aynı RPC'yi sunucudaki kopya kontrolcüde çalıştırıyor.
 
-- [ ] **F5-05** Gemi ve roket koltuğuna oturan oyuncu koltuğa bağlansın
+- [ ] **F5-05** Gemi ve roket koltuğuna oturan oyuncu koltuğa bağlansın — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 (+ Kişi 3 oturma klibi) · **Boyut:** S
   - **Dosyalar:** koltuk etkileşimi, `RocketSiteBase`
   - **Sorun:** Gemi koltuklarına oturan oyuncu gemiye bağlanmıyor.
