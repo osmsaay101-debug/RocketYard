@@ -1027,14 +1027,14 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [ ] Denge değişikliği derleme gerektirmiyor.
     - [ ] Hesap tablosu ile 2. katmanın bir gündüzde açılabildiği gösterildi.
 
-- [ ] **F4-09** Kota kutusu eşyanın kota değerini saysın
+- [ ] **F4-09** Kota kutusu eşyanın kota değerini saysın — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `QuotaDropoffActor.cpp:73` (`AddResourceToQuota(ItemId, Taken)`), `GM_PrisonIsland::AddResourceToQuota`
   - **Sorun:** Kota kutusu eşyanın kota değerine değil adedine bakıyor; mağara eşyalarının "2 kota" değeri boşa gidiyor.
   - **Bitti sayılır:**
     - [ ] 2 kota değerli 1 eşya kotayı 2 artırıyor.
 
-- [ ] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin
+- [ ] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** yerdeki kaçak eşya pikabı, maden yakut/elmas, asansör mücevherleri, çiftlik otu (`FarmCropPlot.cpp:1212`, `AddContrabandItem`), yeni `AContrabandWeedPickup`
   - **Sorun:** Bu kaçak buluntular GDD'deki seçimi atlayıp doğrudan zulaya giriyor.
@@ -1043,7 +1043,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - **Bitti sayılır:**
     - [ ] Dört kaynağın dördünde de seçim penceresi açılıyor.
 
-- [ ] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun
+- [ ] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `ItemPickupActor`, `CashPickupActor`, `ChoppableTree` (kütük doğurma)
   - **Sorun:**
@@ -1059,7 +1059,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [ ] Eşyalar ömrü dolunca kayboluyor.
     - [ ] Yamaçta kesilen ağacın kütükleri yamaca oturuyor.
 
-- [ ] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar
+- [ ] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** eşya DataTable'ları, `DT_NightBoats`, `docs/GDD.md`
   - **Sorun:**
