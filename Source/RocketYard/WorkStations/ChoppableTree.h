@@ -40,7 +40,17 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 WoodAmount = 1;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float LifeSpanSeconds = 120.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float BlinkLeadSeconds = 10.f;
+
+	/** F4-11: Reserves pickup for the tree chopper for PrioritySeconds after falling. */
+	void SetChopperPriority(ACH_Prisoner* InChopper, float PrioritySeconds = 10.f);
+
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaTime) override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
@@ -48,8 +58,11 @@ private:
 	UFUNCTION()
 	void OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
-	void CollectByPrisoner(ACH_Prisoner* Prisoner);
+	void CollectByPrisoner(ACH_Prisoner* Prisoner, bool bExplicitInteract);
 	bool bCollected = false;
+	bool bBlinkVisible = true;
+	TWeakObjectPtr<ACH_Prisoner> PriorityChopper;
+	double PriorityEndTime = 0.0;
 };
 
 /** Interactive choppable forest tree: weak-spot 2x crits, hit wobble, physical falling (knocks players!), spawns logs & regrows! */
@@ -163,4 +176,5 @@ private:
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
 	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
 	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
+	TWeakObjectPtr<ACH_Prisoner> LastChopper;
 };

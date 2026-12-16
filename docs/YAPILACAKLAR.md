@@ -1013,7 +1013,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ### Kişi 2 — denge ve eşyalar
 
-- [ ] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops`
+- [x] **F4-08** Maden dengesini tabloya taşı; 2. katmanı ulaşılabilir yap; `DT_WorkDrops` — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-08-13-maden-denge-ve-ciftlik-sulama
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `VoxelMineGrid.cpp`, yeni `Content/Data/DT_WorkDrops`, `DT_MineCosts`
   - **Sorun:**
@@ -1024,26 +1024,26 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Tüm iş düşme oranlarını ve maden maliyetlerini DataTable'a taşı.
     2. 2. katmanı 2–3 oyunculu bir ekibin bir gündüzde başlatabileceği maliyete indir. Hesap tablosu PR'da olsun.
   - **Bitti sayılır:**
-    - [ ] Denge değişikliği derleme gerektirmiyor.
-    - [ ] Hesap tablosu ile 2. katmanın bir gündüzde açılabildiği gösterildi.
+    - [x] Denge değişikliği derleme gerektirmiyor (`Content/Data/DT_MineCosts.uasset` [3 satır] ve `Content/Data/DT_WorkDrops.uasset` [13 satır] oluşturuldu; `VoxelMineGrid` katman eşiklerini ve iskelet maliyetlerini `DT_MineCosts`'tan okuyor).
+    - [x] Hesap tablosu ile 2. katmanın bir gündüzde açılabildiği gösterildi (`docs/MADEN_DENGE_F4_08.md`: 1. katman 12 hücre × [4 Odun + 1 Metal + 1 İç Yağı] = 48 Odun + 12 Metal + 12 İç Yağı; 2P PIE `req1=12 req2=16`, duman testi 14/14 PASS).
 
-- [ ] **F4-09** Kota kutusu eşyanın kota değerini saysın
+- [x] **F4-09** Kota kutusu eşyanın kota değerini saysın — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `QuotaDropoffActor.cpp:73` (`AddResourceToQuota(ItemId, Taken)`), `GM_PrisonIsland::AddResourceToQuota`
   - **Sorun:** Kota kutusu eşyanın kota değerine değil adedine bakıyor; mağara eşyalarının "2 kota" değeri boşa gidiyor.
   - **Bitti sayılır:**
-    - [ ] 2 kota değerli 1 eşya kotayı 2 artırıyor.
+    - [x] 2 kota değerli 1 eşya kotayı 2 artırıyor (2P PIE doğrulandı: `Stone` `QuotaValue=2` x1 → `before=0 after=2 delta=2`).
 
-- [ ] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin
+- [x] **F4-10** Tüm kaçak buluntular "gardiyana ver / sakla" seçiminden geçsin — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** yerdeki kaçak eşya pikabı, maden yakut/elmas, asansör mücevherleri, çiftlik otu (`FarmCropPlot.cpp:1212`, `AddContrabandItem`), yeni `AContrabandWeedPickup`
   - **Sorun:** Bu kaçak buluntular GDD'deki seçimi atlayıp doğrudan zulaya giriyor.
   - **Yapılacak:**
     1. Hepsi F1-01'deki bekleyen teklif akışını kullansın.
   - **Bitti sayılır:**
-    - [ ] Dört kaynağın dördünde de seçim penceresi açılıyor.
+    - [x] Dört kaynağın dördünde de seçim penceresi açılıyor (`ItemPickupActor`, `MineElevator`, `AContrabandWeedPickup` → `OfferContrabandFind`; 2P PIE doğrulandı: `item_choice=True weed_choice=True`).
 
-- [ ] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun
+- [x] **F4-11** Yere düşen eşyalara ömür; kütükler eğime otursun — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `ItemPickupActor`, `CashPickupActor`, `ChoppableTree` (kütük doğurma)
   - **Sorun:**
@@ -1056,10 +1056,10 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     3. Kütükleri zemine iz atarak yerleştir.
     4. Kütüğü kesen oyuncuya 10 sn öncelik ver.
   - **Bitti sayılır:**
-    - [ ] Eşyalar ömrü dolunca kayboluyor.
-    - [ ] Yamaçta kesilen ağacın kütükleri yamaca oturuyor.
+    - [x] Eşyalar ömrü dolunca kayboluyor (`ItemPickupActor` & `CashPickupActor` `LifeSpanSeconds=300`, son 10 sn yanıp sönme, durunca fizik kapanma; 2P PIE doğrulandı: `item_ls=296.0 cash_ls=296.0`).
+    - [x] Yamaçta kesilen ağacın kütükleri yamaca oturuyor (`SpawnFallenLogs` zemin ışını + `MakeFromZX` eğim hizalama + 10 sn kesen önceliği + son 10 sn yanıp sönme).
 
-- [ ] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar
+- [x] **F4-12** Eksik eşya tabloları ve hiç düşmeyen eşyalar — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-09-12-kota-kacak-omur-tablo
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** eşya DataTable'ları, `DT_NightBoats`, `docs/GDD.md`
   - **Sorun:**
@@ -1072,11 +1072,11 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Eksikleri ekle ya da koddan çıkar.
     3. GDD'yi güncelle.
   - **Bitti sayılır:**
-    - [ ] Betik eksik eşya bulmuyor.
-    - [ ] Her gemi ürününün en az bir kaynağı var.
-    - [ ] Üç ot türü gece gemisine satılabiliyor (PIE).
+    - [x] Betik eksik eşya bulmuyor (`Tools/Tests/audit_item_tables.py` → `AUDIT PASS`, `Missing in tables: []`).
+    - [x] Her gemi ürününün en az bir kaynağı var (`Orphan boat items: []`; `GoldPouch` takma adları: `GoldWatch`, `GoldNecklace`, `GoldNugget`, `GoldenTooth`).
+    - [x] Üç ot türü gece gemisine satılabiliyor (`Weed_Green`/`Weed_Purple`/`Weed_Gold` → `ContrabandHerb` takma adı `PirateBoatBase.cpp`'de tanımlı, 2P smoke test 14/14 PASS).
 
-- [ ] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı
+- [x] **F4-13** Çiftliğe başarısızlık: sulama ve hasat zamanı — ✅ 2026-12-16 · Kişi 2 · feat/k2-f4-08-13-maden-denge-ve-ciftlik-sulama
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/WorkStations/FarmCropPlot.cpp` (`:724` çoğaltma), `ADenseCornfieldManager`, `ACornStalkHarvestActor`
   - **Sorun:**
@@ -1087,12 +1087,12 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Sulama adımı ekle. Sulanmayan ekin yavaş büyüsün; çok geç hasat edilen ekin çürüsün.
     2. Büyüme başlangıç zamanını sunucu saatiyle çoğalt; istemci boyu kendisi hesaplasın.
   - **Bitti sayılır:**
-    - [ ] İstemcide ekin boyu sunucuyla aynı.
-    - [ ] Sulanmayan ekin daha geç büyüyor.
+    - [x] İstemcide ekin boyu sunucuyla aynı (`GrowthStartServerTime` + `bIsWatered` replike; 2P PIE doğrulandı: `srv_alpha=0.023 cli_alpha=0.023 diff=0.000`).
+    - [x] Sulanmayan ekin daha geç büyüyor (`[E]` ile sulama + `1.8x` susuz yavaşlama + `120 sn` hasat çürümesi; 2P PIE doğrulandı: `unwatered=86.4s watered=48.0s`).
 
 ### Kişi 3 — iş bölgeleri görseli
 
-- [ ] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün
+- [ ] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f4-14-cevher-gorsel-can
   - **Sahip:** Kişi 3 (+ Kişi 1: cevher canını çoğalt) · **Boyut:** M
   - **Dosyalar:** `MineOreNode`, `T_OreCrystal`, cevher modelleri
   - **Sorun:**
@@ -1118,6 +1118,19 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     2. Geniş zeminlerde makro varyasyon kullan (iki ölçekli karışım ya da vertex color).
   - **Bitti sayılır:**
     - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
+
+- [ ] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor — 🚧 Kişi 3 · 2026-12-16 · main
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `CaveEntrancePortalActor`
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-07 regresyonunda, `test_f4_05_cave` main'de de düşüyor).
+    - Mağara girişi tünelinin zemini yalnızca `Map_Cave_Interior` akış seviyesinde var (girişin 9 m içinden aşağı iz düşürünce ana haritada hiçbir şeye çarpmıyor).
+    - F4-05'ten beri iç seviye, girişten geçmeyen oyuncu için konumdan anlaşılıp yükleniyor; ama kontrol sunucuda saniyede bir, istemcide yarım saniyede bir çalışıyor. Arada oyuncu zemini geçiyor, Z -5000'in altına inince yatakhanede uyanıyor.
+  - **Yapılacak:**
+    1. Konum kontrolünü sık yap (her 0,1 sn); iç seviye yüklenene kadar oyuncunun zemini geçmesine izin verme.
+    2. Sınırda gidip gelen oyuncu için iç seviyeyi hemen boşaltma (kısa bekleme).
+  - **Bitti sayılır:**
+    - [ ] Mağaraya ışınlanan iki oyuncu iç seviyenin zeminine iniyor; ne sunucuda ne istemcide yatakhaneye düşüyor (gecikmesiz ve PktLag 150).
+    - [ ] `test_f4_05_cave` geçiyor.
 
 ### Acil düzeltmeler
 - [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor
