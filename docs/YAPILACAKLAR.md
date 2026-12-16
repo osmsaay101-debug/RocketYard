@@ -1419,7 +1419,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ### Kişi 3
 
-- [ ] **F6-06** Mağara girişinde donma olmasın: async yükleme ve geçiş görseli
+- [ ] **F6-06** Mağara girişinde donma olmasın: async yükleme ve geçiş görseli — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f6-06-magara-async-yukleme
   - **Sahip:** Kişi 3 (+ Kişi 1) · **Boyut:** S
   - **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp:97` (`FlushLevelStreaming(Full)`)
   - **Sorun:** Mağaraya girişte seviye beklemeli yükleniyor; kısa bir donma oluyor.
