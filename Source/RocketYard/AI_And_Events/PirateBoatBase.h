@@ -107,6 +107,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
 	int32 GetBuyPriceForItem(FName BoatId, const FInventoryItemData& Item) const;
 
+	/** The DT_NightBoats price before the F6-02 reward cut */
+	int32 GetTablePriceForItem(FName BoatId, const FInventoryItemData& Item) const;
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
 	int32 CalculateTotalStashOffer(ACH_Prisoner* Prisoner) const;
 

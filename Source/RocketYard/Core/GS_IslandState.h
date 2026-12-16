@@ -95,6 +95,18 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
 	bool bPirateBoatPresent = false;
 
+	/** F6-02: days in a row the quota was missed (0 after a completed day) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Quota")
+	int32 QuotaFailStreak = 0;
+
+	/** F6-02: what the night boats pay tonight (below 1 while the quota reward is cut) */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Quota")
+	float NightBoatPayMultiplier = 1.f;
+
+	/** F6-02: the island has been lost; the end screen is up */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	bool bMatchLost = false;
+
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
 	FOnIslandPhaseChanged OnPhaseChanged;
 

@@ -53,8 +53,18 @@ public:
 	/** F5-06: a work penalty (a rushed axe swing); server side. Returns how much was taken. */
 	float DrainStamina(float Amount);
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	/** F6-02: server; the maximum energy as a share of the normal one (missed-quota penalty) */
+	void SetMaxStaminaScale(float Scale);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	float GetMaxStaminaScale() const { return BaseMaxStamina > 0.f ? MaxStamina / BaseMaxStamina : 1.f; }
+
+	/** Replicated to the owner so the HUD bar scales with a lowered maximum (F6-02) */
+	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float MaxStamina = 100.f;
+
+	/** MaxStamina before any penalty */
+	float BaseMaxStamina = 0.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float SprintDrainRate = 24.f;

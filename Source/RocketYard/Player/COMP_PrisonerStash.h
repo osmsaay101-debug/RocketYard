@@ -92,6 +92,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void ResetSuspicion();
 
+	/** F6-01: server; puts a player's kept money, bags and suspicion back on a new pawn */
+	void RestoreFromRecord(const struct FRYPrisonerRecord& Record);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	int32 ConfiscateContraband();
 

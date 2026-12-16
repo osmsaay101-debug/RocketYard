@@ -19,6 +19,11 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Stamina.h"
+#include "Core/PS_Prisoner.h"
+#include "Core/RY_SaveGame.h"
+#include "Core/RY_SaveSubsystem.h"
+#include "Engine/GameInstance.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -45,6 +50,7 @@ AGM_PrisonIsland::AGM_PrisonIsland()
 	GameStateClass = AGS_IslandState::StaticClass();
 	PlayerControllerClass = APC_PrisonerController_K2::StaticClass();
 	DefaultPawnClass = ACH_Prisoner::StaticClass();
+	PlayerStateClass = APS_Prisoner::StaticClass(); // F6-01
 
 	static ConstructorHelpers::FClassFinder<APlayerController> PCBPFinder(TEXT("/Game/Blueprints/Player/BP_PrisonerController_K2.BP_PrisonerController_K2_C"));
 	if (PCBPFinder.Succeeded())
@@ -63,6 +69,314 @@ AGM_PrisonIsland::AGM_PrisonIsland()
 	{
 		NightBoatsTable = BoatsFinder.Object;
 	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> PenaltyFinder(TEXT("/Game/Data/DT_QuotaPenalty.DT_QuotaPenalty"));
+	if (PenaltyFinder.Succeeded())
+	{
+		QuotaPenaltyTable = PenaltyFinder.Object;
+	}
+}
+
+void AGM_PrisonIsland::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+
+	// F6-02: read the save before anyone logs in (the host logs in before BeginPlay)
+	UGameInstance* GI = GetGameInstance();
+	URY_SaveSubsystem* Saves = GI ? GI->GetSubsystem<URY_SaveSubsystem>() : nullptr;
+	if (Saves && Saves->ConsumeLoadOnNextHost())
+	{
+		PendingLoad = Saves->LoadSave();
+		if (PendingLoad)
+		{
+			for (const FRYPrisonerRecord& Rec : PendingLoad->Players)
+			{
+				OfflineRecords.Add(Rec.PlayerKey, Rec);
+			}
+			UE_LOG(LogTemp, Log, TEXT("RY save: loading day %d with %d prisoners"), PendingLoad->Day, PendingLoad->Players.Num());
+		}
+		else
+		{
+			UE_LOG(LogTemp, Warning, TEXT("RY save: asked to load but there is no readable save"));
+		}
+	}
+}
+
+FQuotaPenaltyRow AGM_PrisonIsland::GetQuotaPenalty() const
+{
+	if (QuotaPenaltyTable)
+	{
+		if (const FQuotaPenaltyRow* Row = QuotaPenaltyTable->FindRow<FQuotaPenaltyRow>(FName(TEXT("Default")), TEXT("GetQuotaPenalty"), false))
+		{
+			return *Row;
+		}
+	}
+	return FQuotaPenaltyRow();
+}
+
+TArray<FRYPrisonerRecord> AGM_PrisonIsland::GetOfflineRecords() const
+{
+	TArray<FRYPrisonerRecord> Out;
+	OfflineRecords.GenerateValueArray(Out);
+	return Out;
+}
+
+int32 AGM_PrisonIsland::PickFreePrisonerNumber() const
+{
+	TSet<int32> Taken;
+	for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
+	{
+		Taken.Add(Pair.Value.PrisonerNumber);
+	}
+	if (const AGameStateBase* GS = GetGameState<AGameStateBase>())
+	{
+		for (const APlayerState* PS : GS->PlayerArray)
+		{
+			if (const APS_Prisoner* P = Cast<APS_Prisoner>(PS))
+			{
+				Taken.Add(P->PrisonerNumber);
+			}
+		}
+	}
+	int32 Number = 0;
+	do
+	{
+		Number = FMath::RandRange(1000, 9999);
+	}
+	while (Taken.Contains(Number));
+	return Number;
+}
+
+void AGM_PrisonIsland::AttachRecord(APS_Prisoner* PS)
+{
+	if (!PS)
+	{
+		return;
+	}
+	const FString Key = PS->GetPlayerKey();
+	FRYPrisonerRecord Found;
+	bool bFound = false;
+	if (FRYPrisonerRecord* Rec = OfflineRecords.Find(Key))
+	{
+		Found = *Rec;
+		bFound = true;
+		OfflineRecords.Remove(Key);
+	}
+	else if (!PS->HasStableOnlineId())
+	{
+		// No Steam id (PIE, LAN): ids change between launches, so a loaded save matches by join order (host = 0)
+		const int32 Slot = NextJoinSlot;
+		for (auto It = OfflineRecords.CreateIterator(); It; ++It)
+		{
+			if (It.Value().JoinSlot == Slot && It.Value().OfflineSince <= 0.0)
+			{
+				Found = It.Value();
+				bFound = true;
+				It.RemoveCurrent();
+				break;
+			}
+		}
+	}
+
+	if (bFound)
+	{
+		PS->JoinSlot = Found.JoinSlot >= 0 ? Found.JoinSlot : NextJoinSlot;
+		NextJoinSlot = FMath::Max(NextJoinSlot, PS->JoinSlot + 1);
+		if (Found.PrisonerNumber <= 0)
+		{
+			Found.PrisonerNumber = PickFreePrisonerNumber();
+		}
+		Found.PlayerKey = Key;
+		PS->SetPendingRecord(Found);
+		UE_LOG(LogTemp, Log, TEXT("RY rejoin: %s gets back $%d, %d+%d items, %.0f suspicion, #%d"), *Key, Found.Coins,
+			Found.LegalBasket.Num(), Found.SecretStash.Num(), Found.Suspicion, Found.PrisonerNumber);
+	}
+	else
+	{
+		PS->JoinSlot = NextJoinSlot++;
+		PS->PrisonerNumber = PickFreePrisonerNumber();
+	}
+}
+
+void AGM_PrisonIsland::RestorePrisoner(ACH_Prisoner* Prisoner)
+{
+	if (!Prisoner || !Prisoner->HasAuthority())
+	{
+		return;
+	}
+	if (APS_Prisoner* PS = Prisoner->GetPlayerState<APS_Prisoner>())
+	{
+		if (PS->ApplyPendingRecord(Prisoner->GetStashComponent()))
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+			{
+				// a moment later: a joining client builds its HUD after the pawn arrives
+				const FText Msg = FText::FromString(FString::Printf(TEXT("Tekrar hos geldin #%d! Paran, zulan ve suphen yerinde."), PS->PrisonerNumber));
+				FTimerHandle Handle;
+				GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(PC, [PC, Msg]()
+				{
+					PC->Client_ShowStatusMessage(Msg, ENotifySeverity::Info);
+				}), 2.0f, false);
+			}
+		}
+	}
+	if (UCOMP_Stamina* Stamina = Prisoner->GetStaminaComponent())
+	{
+		const AGS_IslandState* GS = GetGameState<AGS_IslandState>();
+		const FQuotaPenaltyRow Pen = GetQuotaPenalty();
+		const bool bCut = GS && Pen.EnergyCutStreak > 0 && GS->QuotaFailStreak >= Pen.EnergyCutStreak;
+		Stamina->SetMaxStaminaScale(bCut ? Pen.EnergyCutMultiplier : 1.f);
+	}
+}
+
+void AGM_PrisonIsland::Logout(AController* Exiting)
+{
+	if (APS_Prisoner* PS = Exiting ? Exiting->GetPlayerState<APS_Prisoner>() : nullptr)
+	{
+		const ACH_Prisoner* Pawn = Cast<ACH_Prisoner>(Exiting->GetPawn());
+		FRYPrisonerRecord Rec = PS->BuildRecord(Pawn ? Pawn->GetStashComponent() : nullptr);
+		Rec.OfflineSince = FMath::Max(0.001, GetWorld()->GetTimeSeconds());
+		OfflineRecords.Add(Rec.PlayerKey, Rec);
+		UE_LOG(LogTemp, Log, TEXT("RY logout: kept %s ($%d, %d+%d items, %.0f suspicion, #%d)"), *Rec.PlayerKey, Rec.Coins,
+			Rec.LegalBasket.Num(), Rec.SecretStash.Num(), Rec.Suspicion, Rec.PrisonerNumber);
+	}
+	Super::Logout(Exiting);
+}
+
+bool AGM_PrisonIsland::SaveIslandNow()
+{
+	const AGS_IslandState* GS = GetGameState<AGS_IslandState>();
+	UGameInstance* GI = GetGameInstance();
+	URY_SaveSubsystem* Saves = GI ? GI->GetSubsystem<URY_SaveSubsystem>() : nullptr;
+	if (!GS || !Saves || GS->bMatchLost)
+	{
+		return false;
+	}
+	URY_SaveGame* Save = NewObject<URY_SaveGame>(this);
+	Save->SavedAt = FDateTime::Now();
+	Save->Day = GS->CurrentDay;
+	Save->SharedVaultCoins = GS->SharedVaultCoins;
+	Save->RocketStage = GS->RocketStage;
+	Save->RocketProgressPercent = GS->RocketProgressPercent;
+	Save->RocketPartsOwned = GS->RocketPartsOwned;
+	Save->QuotaFailStreak = GS->QuotaFailStreak;
+	Save->CarriedDeficit = CarriedDeficit;
+	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
+	{
+		Save->RocketSeatCapacity = It->MaxSeatCapacity;
+		break;
+	}
+	for (const APlayerState* PSBase : GS->PlayerArray)
+	{
+		if (const APS_Prisoner* PS = Cast<APS_Prisoner>(PSBase))
+		{
+			const ACH_Prisoner* Pawn = Cast<ACH_Prisoner>(PS->GetPawn());
+			FRYPrisonerRecord Rec = PS->BuildRecord(Pawn ? Pawn->GetStashComponent() : nullptr);
+			Rec.OfflineSince = 0.0;
+			Save->Players.Add(Rec);
+		}
+	}
+	for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
+	{
+		FRYPrisonerRecord Rec = Pair.Value;
+		Rec.OfflineSince = 0.0;
+		Save->Players.Add(Rec);
+	}
+	const bool bOk = Saves->WriteSave(Save);
+	UE_LOG(LogTemp, Log, TEXT("RY save: day %d, vault $%d, rocket %d, %d prisoners -> %s"), Save->Day, Save->SharedVaultCoins,
+		static_cast<int32>(Save->RocketStage), Save->Players.Num(), bOk ? TEXT("written") : TEXT("FAILED"));
+	return bOk;
+}
+
+void AGM_PrisonIsland::ApplyLoadedSave()
+{
+	AGS_IslandState* GS = GetGameState<AGS_IslandState>();
+	if (!PendingLoad || !GS)
+	{
+		return;
+	}
+	GS->CurrentDay = FMath::Max(1, PendingLoad->Day);
+	GS->SharedVaultCoins = PendingLoad->SharedVaultCoins;
+	GS->RocketStage = PendingLoad->RocketStage;
+	GS->RocketProgressPercent = PendingLoad->RocketProgressPercent;
+	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
+	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
+	CarriedDeficit = PendingLoad->CarriedDeficit;
+	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
+	{
+		It->ApplyLoadedStage(PendingLoad->RocketStage, PendingLoad->RocketSeatCapacity);
+	}
+	InitializeDailyQuotas();
+	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
+	GS->OnRocketProgressUpdated.Broadcast(GS->RocketStage, GS->RocketProgressPercent);
+	ApplyEnergyCut();
+	bLoadedFromSave = true;
+	PendingLoad = nullptr;
+}
+
+void AGM_PrisonIsland::ApplyEnergyCut()
+{
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		if (It->GetController())
+		{
+			RestorePrisoner(*It); // nothing pending: only sets the energy limit
+		}
+	}
+}
+
+void AGM_PrisonIsland::EndMatchLost(const FText& Reason)
+{
+	AGS_IslandState* GS = GetGameState<AGS_IslandState>();
+	if (!GS || GS->bMatchLost)
+	{
+		return;
+	}
+	GS->bMatchLost = true;
+	bPhaseTimerFrozen = true;
+	GS->SetPhaseTimerFrozen(true); // the clock stops on every screen too (F6-04)
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+		{
+			PC->Client_OnMatchEnded(false, Reason);
+		}
+	}
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (URY_SaveSubsystem* Saves = GI->GetSubsystem<URY_SaveSubsystem>())
+		{
+			Saves->DeleteSave(); // a lost island is not loaded again
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("RY lose: %s"), *Reason.ToString());
+}
+
+void AGM_PrisonIsland::CheckAllInSolitary()
+{
+	const FQuotaPenaltyRow Pen = GetQuotaPenalty();
+	if (Pen.AllInSolitaryLoseMinPlayers <= 0)
+	{
+		return;
+	}
+	int32 Active = 0;
+	int32 Locked = 0;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		if (!It->GetController() || It->IsAdminSpectating())
+		{
+			continue;
+		}
+		++Active;
+		if (const UCOMP_PrisonerStash* Stash = It->GetStashComponent())
+		{
+			Locked += Stash->bIsInSolitaryCell ? 1 : 0;
+		}
+	}
+	if (Active >= Pen.AllInSolitaryLoseMinPlayers && Locked == Active)
+	{
+		EndMatchLost(FText::FromString(TEXT("Herkes ayni anda hucrede: kacis plani coktu. Mudur hepinizi ana cezaevine sevk etti.")));
+	}
 }
 
 void AGM_PrisonIsland::BeginPlay()
@@ -73,6 +387,7 @@ void AGM_PrisonIsland::BeginPlay()
 	InitializeDailyQuotas();
 	SetupIslandActivities();
 	ApplyPhaseState(EDayPhase::Day);
+	ApplyLoadedSave(); // F6-02
 }
 
 void AGM_PrisonIsland::SetupIslandActivities()
@@ -154,8 +469,33 @@ void AGM_PrisonIsland::TellEveryone(const FString& Message, ENotifySeverity Seve
 
 void AGM_PrisonIsland::EvaluateDailyQuota()
 {
-	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
 	const bool bComplete = IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget;
+
+	// F6-02: the penalties of a missed quota (GDD section 2, K3); one completed day ends the streak
+	const FQuotaPenaltyRow Pen = GetQuotaPenalty();
+	CarriedDeficit.Empty();
+	if (bComplete)
+	{
+		IslandState->QuotaFailStreak = 0;
+		IslandState->NightBoatPayMultiplier = 1.f;
+	}
+	else
+	{
+		IslandState->QuotaFailStreak += 1;
+		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
+		{
+			const int32 Missing = FMath::Max(0, Entry.TargetAmount - Entry.CurrentAmount);
+			const int32 Carried = FMath::RoundToInt(static_cast<float>(Missing) * FMath::Max(0.f, Pen.CarryOverFraction));
+			if (Carried > 0)
+			{
+				CarriedDeficit.Add(Entry.ResourceId, Carried);
+			}
+		}
+		const bool bRewardCut = Pen.RewardCutStreak > 0 && IslandState->QuotaFailStreak >= Pen.RewardCutStreak;
+		IslandState->NightBoatPayMultiplier = bRewardCut ? FMath::Clamp(Pen.RewardCutBoatPayMultiplier, 0.f, 1.f) : 1.f;
+	}
+
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		if (UCOMP_PrisonerStash* Stash = It->GetStashComponent())
@@ -173,8 +513,32 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 	}
 	TellEveryone(bComplete
 		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe."), QuotaRewardCash)
-		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
+		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe. Eksik kalan yarina eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
 		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
+
+	if (!bComplete)
+	{
+		const int32 Streak = IslandState->QuotaFailStreak;
+		if (Pen.LoseStreak > 0 && Streak >= Pen.LoseStreak)
+		{
+			EndMatchLost(FText::FromString(FString::Printf(TEXT("Kota %d gun ust uste tutmadi. Mudur adayi kapatti, hepiniz ana cezaevine sevk edildiniz."), Streak)));
+			return;
+		}
+		if (IslandState->NightBoatPayMultiplier < 1.f)
+		{
+			TellEveryone(FString::Printf(TEXT("Kota %d gundur tutmuyor: bu gece tekneler %%%d az odeyecek."), Streak,
+				FMath::RoundToInt((1.f - IslandState->NightBoatPayMultiplier) * 100.f)), ENotifySeverity::Warning);
+		}
+		if (Pen.EnergyCutStreak > 0 && Streak >= Pen.EnergyCutStreak)
+		{
+			TellEveryone(FString::Printf(TEXT("Yarin herkesin enerjisi %%%d dusuk olacak (kota %d gundur tutmuyor)."),
+				FMath::RoundToInt((1.f - Pen.EnergyCutMultiplier) * 100.f), Streak), ENotifySeverity::Warning);
+		}
+		if (Pen.LoseStreak > 0 && Streak == Pen.LoseStreak - 1)
+		{
+			TellEveryone(TEXT("SON UYARI: kota yarin da tutmazsa mudur adayi kapatacak!"), ENotifySeverity::Danger);
+		}
+	}
 }
 
 void AGM_PrisonIsland::RunNightRollCall()
@@ -218,28 +582,21 @@ void AGM_PrisonIsland::SendToSolitary(ACH_Prisoner* Prisoner)
 
 int32 AGM_PrisonIsland::GetPrisonerNumber(const APlayerState* PlayerState)
 {
-	if (!PlayerState)
+	APS_Prisoner* PS = const_cast<APS_Prisoner*>(Cast<APS_Prisoner>(PlayerState));
+	if (!PS)
 	{
 		return 0;
 	}
-	if (const int32* Existing = PrisonerNumbers.Find(PlayerState->GetPlayerId()))
+	if (PS->PrisonerNumber <= 0)
 	{
-		return *Existing;
+		PS->PrisonerNumber = PickFreePrisonerNumber();
 	}
-	TArray<int32> Taken;
-	PrisonerNumbers.GenerateValueArray(Taken);
-	int32 Number = 0;
-	do
-	{
-		Number = FMath::RandRange(1000, 9999);
-	}
-	while (Taken.Contains(Number));
-	PrisonerNumbers.Add(PlayerState->GetPlayerId(), Number);
-	return Number;
+	return PS->PrisonerNumber;
 }
 
 void AGM_PrisonIsland::PostLogin(APlayerController* NewPlayer)
 {
+	AttachRecord(NewPlayer ? NewPlayer->GetPlayerState<APS_Prisoner>() : nullptr); // F6-01, before the pawn spawns
 	Super::PostLogin(NewPlayer);
 	ApplyPlayerCountScaling();
 }
@@ -283,6 +640,17 @@ void AGM_PrisonIsland::Tick(float DeltaSeconds)
 		return;
 	}
 
+	SolitaryCheckTimer += DeltaSeconds;
+	if (SolitaryCheckTimer >= 1.f)
+	{
+		SolitaryCheckTimer = 0.f;
+		CheckAllInSolitary(); // F6-02
+		if (IslandState->bMatchLost)
+		{
+			return;
+		}
+	}
+
 	if (IslandState->GetPhaseTimeRemaining() <= 0.f)
 	{
 		AdvancePhase();
@@ -324,8 +692,10 @@ void AGM_PrisonIsland::StartNewDay()
 	IslandState->CurrentDay += 1;
 	IslandState->ActiveNightBoatId = NAME_None;
 	IslandState->ActiveNightBoatName = FText::GetEmpty();
+	IslandState->NightBoatPayMultiplier = 1.f;
 	InitializeDailyQuotas();
 	ApplyPhaseState(EDayPhase::Day);
+	ApplyEnergyCut(); // F6-02: three missed days in a row lower everyone's energy today
 
 	for (TActorIterator<ABridgeDetectorGate> It(GetWorld()); It; ++It)
 	{
@@ -336,6 +706,16 @@ void AGM_PrisonIsland::StartNewDay()
 		SpawnWashedBarrel();
 		TellEveryone(TEXT("Yeni gun! Gece dalgalari kiyiya bir fici vurmus, bulan kapar."));
 	}
+	if (CarriedDeficit.Num() > 0)
+	{
+		FString Parts;
+		for (const TPair<FName, int32>& Pair : CarriedDeficit)
+		{
+			Parts += FString::Printf(TEXT("%s+%d %s"), Parts.IsEmpty() ? TEXT("") : TEXT(", "), Pair.Value, *Pair.Key.ToString());
+		}
+		TellEveryone(FString::Printf(TEXT("Dunun acigi bugunun kotasina eklendi: %s."), *Parts), ENotifySeverity::Warning);
+	}
+	SaveIslandNow(); // F6-02: every morning
 }
 
 void AGM_PrisonIsland::InitializeDailyQuotas()
@@ -367,6 +747,11 @@ void AGM_PrisonIsland::InitializeDailyQuotas()
 			Entry.DisplayName = Row->DisplayName;
 			Entry.CurrentAmount = 0;
 			Entry.TargetAmount = FMath::Max(1, FMath::RoundToInt(static_cast<float>(RawTarget) * QuotaScale));
+			if (const int32* Carried = CarriedDeficit.Find(Entry.ResourceId))
+			{
+				// F6-02: yesterday's missing amount, at most CarryOverCapFraction of today's own target
+				Entry.TargetAmount += FMath::Min(*Carried, FMath::RoundToInt(Entry.TargetAmount * FMath::Max(0.f, GetQuotaPenalty().CarryOverCapFraction)));
+			}
 			TotalTarget += Entry.TargetAmount;
 			IslandState->DailyQuotas.Add(Entry);
 		}

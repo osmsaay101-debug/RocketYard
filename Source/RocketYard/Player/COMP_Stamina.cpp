@@ -25,6 +25,21 @@ void UCOMP_Stamina::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 
 	DOREPLIFETIME_CONDITION(UCOMP_Stamina, CurrentStamina, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_Stamina, bStaminaExhausted, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_Stamina, MaxStamina, COND_OwnerOnly);
+}
+
+void UCOMP_Stamina::SetMaxStaminaScale(float Scale)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	if (BaseMaxStamina <= 0.f)
+	{
+		BaseMaxStamina = MaxStamina;
+	}
+	MaxStamina = BaseMaxStamina * FMath::Clamp(Scale, 0.1f, 1.f);
+	CurrentStamina = FMath::Min(CurrentStamina, MaxStamina);
 }
 
 ACH_Prisoner* UCOMP_Stamina::GetPrisonerOwner() const

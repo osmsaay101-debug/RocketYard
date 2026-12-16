@@ -29,6 +29,9 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, RocketPartsOwned);
 	DOREPLIFETIME(AGS_IslandState, bBlackMarketShipDocked);
 	DOREPLIFETIME(AGS_IslandState, bPirateBoatPresent);
+	DOREPLIFETIME(AGS_IslandState, QuotaFailStreak);
+	DOREPLIFETIME(AGS_IslandState, NightBoatPayMultiplier);
+	DOREPLIFETIME(AGS_IslandState, bMatchLost);
 }
 
 void AGS_IslandState::OnRep_CurrentPhase()

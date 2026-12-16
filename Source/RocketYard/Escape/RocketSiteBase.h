@@ -164,6 +164,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool HasPartReady(FName PartId) const;
 
+	/** F6-02: server; the rocket as the save left it */
+	void ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity);
+
 	/** F5-04: true for an item id that is a rocket part in DT_RocketParts */
 	static bool IsRocketPartId(FName PartId);
 	/** F5-04: the stage a part opens, from DT_RocketParts; false if it is not a rocket part */

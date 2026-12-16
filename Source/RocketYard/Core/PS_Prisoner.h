@@ -1,0 +1,58 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/PlayerState.h"
+#include "Core/RY_PersistTypes.h"
+#include "PS_Prisoner.generated.h"
+
+class UCOMP_PrisonerStash;
+
+/**
+ * F6-01: the prisoner as a player, not as a body. The money, both bags, the suspicion and the chest number belong
+ * here and outlive the pawn: when the player leaves, the game mode keeps this record (by Steam id) and gives it back
+ * when they join again. While a pawn is possessed its stash component is the live copy that the gameplay code uses.
+ */
+UCLASS()
+class ROCKETYARD_API APS_Prisoner : public APlayerState
+{
+	GENERATED_BODY()
+
+public:
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void CopyProperties(APlayerState* PlayerState) override;
+	virtual void OverrideWith(APlayerState* PlayerState) override;
+
+	/** The 4-digit number on the chest card, picked once and kept on rejoin */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Player")
+	int32 PrisonerNumber = 0;
+
+	/** Server: who this player is across reconnects (Steam id, else the player name) */
+	FString GetPlayerKey() const;
+
+	/** Server: true when the online id is stable across launches (Steam) */
+	bool HasStableOnlineId() const;
+
+	/** Server: the record; when bRecordPending it has not been put on a pawn yet */
+	const FRYPrisonerRecord& GetRecord() const { return Record; }
+	bool IsRecordPending() const { return bRecordPending; }
+
+	/** Server: a record (from an earlier visit or the save) to put on the next pawn */
+	void SetPendingRecord(const FRYPrisonerRecord& InRecord);
+
+	/** Server: copies the live stash into the record (the pawn is leaving) */
+	void CaptureFromStash(const UCOMP_PrisonerStash* Stash);
+
+	/** Server: puts a pending record on the stash of the newly possessed pawn; false when nothing was pending */
+	bool ApplyPendingRecord(UCOMP_PrisonerStash* Stash);
+
+	/** Server: the record now, from the live stash when there is a pawn (for the save and for logout) */
+	FRYPrisonerRecord BuildRecord(const UCOMP_PrisonerStash* LiveStash) const;
+
+	int32 JoinSlot = -1;
+
+private:
+	UPROPERTY()
+	FRYPrisonerRecord Record;
+
+	bool bRecordPending = false;
+};

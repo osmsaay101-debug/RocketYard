@@ -1,0 +1,97 @@
+#include "Core/PS_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "Net/UnrealNetwork.h"
+
+void APS_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(APS_Prisoner, PrisonerNumber);
+}
+
+FString APS_Prisoner::GetPlayerKey() const
+{
+	const FUniqueNetIdRepl& Id = GetUniqueId();
+	if (Id.IsValid())
+	{
+		return Id.GetType().ToString() + TEXT(":") + Id->ToString();
+	}
+	return TEXT("NAME:") + GetPlayerName();
+}
+
+bool APS_Prisoner::HasStableOnlineId() const
+{
+	const FUniqueNetIdRepl& Id = GetUniqueId();
+	return Id.IsValid() && Id.GetType() == FName(TEXT("STEAM"));
+}
+
+void APS_Prisoner::SetPendingRecord(const FRYPrisonerRecord& InRecord)
+{
+	Record = InRecord;
+	bRecordPending = true;
+	PrisonerNumber = InRecord.PrisonerNumber;
+}
+
+FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash) const
+{
+	FRYPrisonerRecord Out = Record;
+	Out.PlayerKey = GetPlayerKey();
+	Out.DisplayName = GetPlayerName();
+	Out.JoinSlot = JoinSlot;
+	Out.PrisonerNumber = PrisonerNumber;
+	if (LiveStash && !bRecordPending)
+	{
+		Out.Coins = LiveStash->PersonalBlackMarketCoins;
+		Out.Suspicion = LiveStash->SuspicionLevel;
+		Out.LegalBasket = LiveStash->LegalBasket;
+		Out.SecretStash = LiveStash->SecretStash;
+		Out.bHasXRayProofBag = LiveStash->bHasXRayProofBag;
+		Out.bHasOxygenTank = LiveStash->bHasOxygenTank;
+	}
+	return Out;
+}
+
+void APS_Prisoner::CaptureFromStash(const UCOMP_PrisonerStash* Stash)
+{
+	if (!Stash || bRecordPending)
+	{
+		return; // a pending record was never put on this pawn: it is still the truth
+	}
+	Record = BuildRecord(Stash);
+	bRecordPending = true;
+}
+
+bool APS_Prisoner::ApplyPendingRecord(UCOMP_PrisonerStash* Stash)
+{
+	if (!Stash || !bRecordPending)
+	{
+		return false;
+	}
+	Stash->RestoreFromRecord(Record);
+	bRecordPending = false;
+	return true;
+}
+
+void APS_Prisoner::CopyProperties(APlayerState* PlayerState)
+{
+	Super::CopyProperties(PlayerState);
+	if (APS_Prisoner* Target = Cast<APS_Prisoner>(PlayerState))
+	{
+		// seamless travel (F6-03) and inactive copies keep the prisoner; the pawn's live stash was captured on unpossess
+		Target->Record = Record;
+		Target->bRecordPending = bRecordPending;
+		Target->PrisonerNumber = PrisonerNumber;
+		Target->JoinSlot = JoinSlot;
+	}
+}
+
+void APS_Prisoner::OverrideWith(APlayerState* PlayerState)
+{
+	Super::OverrideWith(PlayerState);
+	if (APS_Prisoner* Source = Cast<APS_Prisoner>(PlayerState))
+	{
+		Record = Source->Record;
+		bRecordPending = Source->bRecordPending;
+		PrisonerNumber = Source->PrisonerNumber;
+		JoinSlot = Source->JoinSlot;
+	}
+}

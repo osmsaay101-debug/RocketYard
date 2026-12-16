@@ -1,0 +1,113 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataTable.h"
+#include "Core/RocketYardTypes.h"
+#include "RY_PersistTypes.generated.h"
+
+/** F6-01: what a prisoner keeps when they leave and come back (and what the morning save writes for them) */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYPrisonerRecord
+{
+	GENERATED_BODY()
+
+	/** Steam id, or the player name when there is no online id (PIE, LAN) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	FString PlayerKey;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	FString DisplayName;
+
+	/** Order of the first join in the session (0 = host); the fallback match when the online id is not stable */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 JoinSlot = -1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 PrisonerNumber = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 Coins = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	float Suspicion = 0.f;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	TArray<FInventoryItemData> LegalBasket;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	TArray<FInventoryItemData> SecretStash;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bHasXRayProofBag = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bHasOxygenTank = false;
+
+	/** Server time it was stored as offline (not saved to disk) */
+	double OfflineSince = 0.0;
+};
+
+/** F6-02: one row of DT_QuotaPenalty (row "Default"); what a missed daily quota costs (GDD section 2, decision K3) */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FQuotaPenaltyRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** Share of the missing amount that is added to the next day's target (1 = all of it) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	float CarryOverFraction = 1.f;
+
+	/** The carried amount is at most this share of the resource's own target that day */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	float CarryOverCapFraction = 1.f;
+
+	/** From this many missed days in a row, the night boats pay less that night */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	int32 RewardCutStreak = 2;
+
+	/** What the night boats pay while the reward is cut (0.75 = 25% less) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	float RewardCutBoatPayMultiplier = 0.75f;
+
+	/** From this many missed days in a row, everyone's maximum energy is lower the next day */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	int32 EnergyCutStreak = 3;
+
+	/** Maximum energy while it is cut (0.8 = 20% less) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	float EnergyCutMultiplier = 0.8f;
+
+	/** This many missed days in a row loses the game (0 = never) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	int32 LoseStreak = 5;
+
+	/** Everyone in the solitary cell at once loses the game, from this many players (0 = never) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Quota")
+	int32 AllInSolitaryLoseMinPlayers = 2;
+};
+
+/** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYSaveSummary
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	bool bValid = false;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	int32 Day = 1;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	int32 SharedVaultCoins = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	ERocketStage RocketStage = ERocketStage::Stage0_Empty;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	int32 PlayerCount = 0;
+
+	/** Local time of the save, "2026-12-16 19:40" */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	FString SavedAtText;
+};

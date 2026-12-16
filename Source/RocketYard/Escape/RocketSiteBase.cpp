@@ -503,6 +503,20 @@ bool ARocketSiteBase::CompleteAssemblyStep(APC_PrisonerController* Player, FName
 	return DeliverRocketPart(Player, PartId);
 }
 
+void ARocketSiteBase::ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	CurrentStage = Stage;
+	if (SeatCapacity > 0)
+	{
+		MaxSeatCapacity = FMath::Clamp(SeatCapacity, 1, MaxSeats);
+	}
+	OnRep_CurrentStage();
+}
+
 bool ARocketSiteBase::DeliverRocketPart(APC_PrisonerController* Player, FName PartId)
 {
 	if (!HasAuthority() || !Player || PartId.IsNone())

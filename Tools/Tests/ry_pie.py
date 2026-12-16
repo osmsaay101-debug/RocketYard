@@ -241,9 +241,22 @@ def disconnect_client(k=1):
     unreal.SystemLibrary.execute_console_command(world(k), "disconnect")
 
 
-def reconnect_client(k=1, port=17777):
+def listen_port(default=17777):
+    """The port the PIE listen server took (17777 is taken when another editor runs a session: then 17778...)."""
+    import re
+    path = os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_log_dir()), "RocketYard.log")
+    try:
+        with open(path, encoding="utf-8", errors="replace") as f:
+            ports = re.findall(r"LogNet: Browse: 127\.0\.0\.1:(\d+)/", f.read())
+        return int(ports[0]) if ports else default
+    except Exception:
+        return default
+
+
+def reconnect_client(k=1, port=None):
     """Joins the PIE listen server again, as a player who joins late."""
-    log("client %d joins again (late join)" % k)
+    port = port or listen_port()
+    log("client %d joins again (late join) on port %d" % (k, port))
     CTX["rejoin_from_%d" % k] = world(k).get_path_name() + "@%d" % id(world(k))
     CTX["rejoin_old_%d" % k] = world(k)
     unreal.SystemLibrary.execute_console_command(world(k), "open 127.0.0.1:%d" % port)

@@ -16,6 +16,7 @@
 #include "Core/InteractableInterface.h"
 #include "EngineUtils.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/PS_Prisoner.h"
 #include "Core/PC_PrisonerController.h"
 #include "Misc/ConfigCacheIni.h"
 #include "AudioDevice.h"
@@ -450,7 +451,21 @@ void ACH_Prisoner::PossessedBy(AController* NewController)
 	{
 		PrisonerNumber = GM->GetPrisonerNumber(GetPlayerState());
 		RefreshChestCard();
+		GM->RestorePrisoner(this); // F6-01: a player coming back gets their money, bags and suspicion
 	}
+}
+
+void ACH_Prisoner::UnPossessed()
+{
+	// F6-01: the body is leaving its player (logout, respawn): the player keeps what this stash holds
+	if (HasAuthority())
+	{
+		if (APS_Prisoner* PS = GetPlayerState<APS_Prisoner>())
+		{
+			PS->CaptureFromStash(StashComponent);
+		}
+	}
+	Super::UnPossessed();
 }
 
 void ACH_Prisoner::OnRep_PrisonerNumber()

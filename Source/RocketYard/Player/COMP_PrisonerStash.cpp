@@ -4,6 +4,7 @@
 #include "Player/ItemPickupActor.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RY_PersistTypes.h"
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Environment/SeaWaterVolume.h"
@@ -340,6 +341,25 @@ void UCOMP_PrisonerStash::ResetSuspicion()
 	if (GetOwner() && GetOwner()->HasAuthority())
 	{
 		SuspicionLevel = 0.f;
+	}
+}
+
+void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	LegalBasket = Record.LegalBasket;
+	SecretStash = Record.SecretStash;
+	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
+	EnsureValidSlotIndices(SecretStash, MaxContrabandSlots);
+	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
+	SuspicionLevel = FMath::Clamp(Record.Suspicion, 0.f, 100.f);
+	bHasXRayProofBag = Record.bHasXRayProofBag;
+	if (Record.bHasOxygenTank)
+	{
+		EquipOxygenTank(); // doubles the air once (a fresh pawn has none)
 	}
 }
 

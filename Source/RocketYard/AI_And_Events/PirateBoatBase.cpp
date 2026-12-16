@@ -418,6 +418,15 @@ void APirateBoatBase::OnRep_Presence()
 
 int32 APirateBoatBase::GetBuyPriceForItem(FName BoatId, const FInventoryItemData& Item) const
 {
+	// F6-02: while the quota reward is cut the night boats pay less (the multiplier is replicated, the UI agrees)
+	const AGS_IslandState* PayState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	const float PayMultiplier = PayState ? FMath::Clamp(PayState->NightBoatPayMultiplier, 0.f, 1.f) : 1.f;
+	const int32 Price = GetTablePriceForItem(BoatId, Item);
+	return PayMultiplier < 1.f ? FMath::Max(1, FMath::RoundToInt(Price * PayMultiplier)) : Price;
+}
+
+int32 APirateBoatBase::GetTablePriceForItem(FName BoatId, const FInventoryItemData& Item) const
+{
 	const FName Alias = GetPriceAlias(Item.ItemId);
 	if (NightBoatsTable)
 	{

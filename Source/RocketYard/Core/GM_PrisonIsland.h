@@ -3,11 +3,14 @@
 #include "CoreMinimal.h"
 #include "GameFramework/GameModeBase.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/RY_PersistTypes.h"
 #include "GM_PrisonIsland.generated.h"
 
 class ACH_Prisoner;
 class ASolitaryCell;
 class UDataTable;
+class APS_Prisoner;
+class URY_SaveGame;
 
 UCLASS()
 class ROCKETYARD_API AGM_PrisonIsland : public AGameModeBase
@@ -17,8 +20,10 @@ class ROCKETYARD_API AGM_PrisonIsland : public AGameModeBase
 public:
 	AGM_PrisonIsland();
 
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 	virtual void BeginPlay() override;
 	virtual void PostLogin(APlayerController* NewPlayer) override;
+	virtual void Logout(AController* Exiting) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Schedule")
@@ -38,6 +43,37 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> NightBoatsTable;
+
+	/** F6-02: what a missed quota costs (row "Default", FQuotaPenaltyRow) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> QuotaPenaltyTable;
+
+	/** F6-01: a player coming back to the island gets what they had (called when their new pawn is possessed) */
+	void RestorePrisoner(ACH_Prisoner* Prisoner);
+
+	/** F6-01 test: records of players who left, by player key */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	TArray<FRYPrisonerRecord> GetOfflineRecords() const;
+
+	/** F6-02: writes the island to the save slot now (done every morning) */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Save")
+	bool SaveIslandNow();
+
+	/** F6-02: true when this island was opened from the save */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Save")
+	bool WasLoadedFromSave() const { return bLoadedFromSave; }
+
+	/** F6-02: the island is lost: every player gets the end screen and the save is deleted */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Lose")
+	void EndMatchLost(const FText& Reason);
+
+	/** F6-02: the penalty values in use */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Quota")
+	FQuotaPenaltyRow GetQuotaPenalty() const;
+
+	/** F6-02 test: the missing amounts that today's targets carry from yesterday */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
+	TMap<FName, int32> GetCarriedDeficit() const { return CarriedDeficit; }
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void AdvancePhase();
@@ -102,12 +138,30 @@ public:
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|Events")
 	void BP_OnEveningInspectionTriggered();
 
-	/** The 4-digit inmate number printed on a player's chest card: picked once per player, unique in the session */
+	/** The 4-digit inmate number printed on a player's chest card: picked once per player, kept on rejoin (F6-01) */
 	int32 GetPrisonerNumber(const APlayerState* PlayerState);
 
 private:
-	/** Inmate number per PlayerState player id, kept across respawns */
-	TMap<int32, int32> PrisonerNumbers;
+	/** F6-01: players who left, by player key; given back when they join again (and written to the save) */
+	UPROPERTY()
+	TMap<FString, FRYPrisonerRecord> OfflineRecords;
+
+	/** F6-02: the save read in InitGame, applied in BeginPlay */
+	UPROPERTY()
+	TObjectPtr<URY_SaveGame> PendingLoad;
+
+	bool bLoadedFromSave = false;
+	int32 NextJoinSlot = 0;
+	float SolitaryCheckTimer = 0.f;
+
+	/** F6-02: missing amounts from the last missed day, added to the next day's targets */
+	TMap<FName, int32> CarriedDeficit;
+
+	void AttachRecord(APS_Prisoner* PS);
+	int32 PickFreePrisonerNumber() const;
+	void ApplyLoadedSave();
+	void ApplyEnergyCut();
+	void CheckAllInSolitary();
 
 	UPROPERTY(Transient)
 	TObjectPtr<ASolitaryCell> SolitaryCell;

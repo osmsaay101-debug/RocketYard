@@ -1,0 +1,38 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_194202_f6_01_rejoin
+starting 2 player PIE
+PIE ready: 2 worlds
+before leaving: server {'coins': 345, 'susp': 37.0, 'wood': 5, 'diamond': 2, 'bag': True, 'number': 4544, 'ps_number': 4544} | client {'coins': 345, 'susp': 37.0, 'wood': 5, 'diamond': 2, 'bag': True, 'number': 4544, 'ps_number': 4544} | host {'coins': 0, 'susp': 0.0, 'wood': 0, 'diamond': 0, 'bag': False, 'number': 6011, 'ps_number': 6011}
+PASS  the client has $345, 37 suspicion, 5 Wood, 2 Diamonds and the proof bag (server)  
+PASS  the client sees the same on its machine (#4544)  
+PASS  the chest number lives on the PlayerState (4544)  
+client 1 disconnects
+until 'the server sees the client leave' met after 0.14 s
+offline records: [('NULL:DESKTOP-CG5EGQM-B09BC5B84ACE654410C7D7A326952B43', 'DESKTOP-CG5EGQM-B09B', 345, 37.0, 4544, 1, 1)]
+PASS  the server kept the leaving client's record  
+PASS  the record holds $345, 37 suspicion, #4544, proof bag True  
+PASS  the host is untouched while the client is away  
+client 1 joins again (late join) on port 17777
+until 'the client is back with a pawn and HUD' met after 0.41 s
+until 'the welcome-back notice' met after 1.83 s
+after joining again: server {'coins': 345, 'susp': 37.0, 'wood': 5, 'diamond': 2, 'bag': True, 'number': 4544, 'ps_number': 4544} | client {'coins': 345, 'susp': 37.0, 'wood': 5, 'diamond': 2, 'bag': True, 'number': 4544, 'ps_number': 4544}
+PASS  same player name after the rejoin (DESKTOP-CG5EGQM-B09B)  
+PASS  server: coins is the same after the rejoin (345 -> 345)  
+PASS  server: susp is the same after the rejoin (37.0 -> 37.0)  
+PASS  server: wood is the same after the rejoin (5 -> 5)  
+PASS  server: diamond is the same after the rejoin (2 -> 2)  
+PASS  server: bag is the same after the rejoin (True -> True)  
+PASS  server: number is the same after the rejoin (4544 -> 4544)  
+PASS  client sees coins the same on its machine (345)  
+PASS  client sees susp the same on its machine (37.0)  
+PASS  client sees wood the same on its machine (5)  
+PASS  client sees diamond the same on its machine (2)  
+PASS  client sees bag the same on its machine (True)  
+PASS  client sees number the same on its machine (4544)  
+client chest card texts: ['4544']
+PASS  client: the chest card shows the same number  
+PASS  the client got a welcome-back notice  ['Tekrar hos geldin #4544! Paran, zulan ve suphen yerinde.']
+PASS  the offline list is empty again  
+PASS  the host is still untouched  
+screenshot requested: rejoin_host_view
+screenshots saved: 1 (requested 1)
+RESULT PASS  (23/23 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_194202_f6_01_rejoin
