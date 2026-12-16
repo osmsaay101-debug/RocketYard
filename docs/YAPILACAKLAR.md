@@ -873,7 +873,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ### Kişi 2 — notify ve ses
 
-- [ ] **F3-10** Adım sesi ve vuruş anı animasyon olaylarına bağlansın
+- [ ] **F3-10** Adım sesi ve vuruş anı animasyon olaylarına bağlansın — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** ABP notify'ları, ses cue'ları, `CH_Prisoner` vuruş kodu
   - **Sorun:** Adım sesi ve vuruş anı klibe bağlı değil; zamanlayıcıyla tahmin ediliyor.
