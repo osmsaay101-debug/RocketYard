@@ -1,0 +1,89 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_080515_f3_01_locomotion
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x00000255F6572220) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+screenshot requested: idle
+screenshot requested: walk
+screenshot requested: run
+screenshot requested: seq_00
+screenshot requested: seq_01
+screenshot requested: seq_02
+screenshot requested: seq_03
+screenshot requested: seq_04
+screenshot requested: seq_05
+screenshot requested: seq_06
+screenshot requested: seq_07
+screenshot requested: seq_08
+screenshot requested: seq_09
+screenshot requested: seq_10
+screenshot requested: seq_11
+screenshot requested: seq_12
+screenshot requested: seq_13
+screenshot requested: seq_14
+screenshot requested: seq_15
+screenshot requested: seq_16
+screenshot requested: seq_17
+screenshot requested: seq_18
+screenshot requested: seq_19
+screenshot requested: seq_20
+screenshot requested: seq_21
+screenshot requested: seq_22
+screenshot requested: seq_23
+screenshot requested: seq_24
+screenshot requested: seq_25
+screenshot requested: seq_26
+screenshot requested: seq_27
+screenshot requested: strafe_right
+screenshot requested: walk_backward
+screenshot requested: jump_takeoff
+screenshot requested: jump_air
+screenshot requested: jump_land
+screenshot requested: fall_in_air
+screenshot requested: tased_fall
+screenshot requested: tased_lying
+screenshot requested: tased_getup
+walk on server: 115 of 115 frame pairs straight along the path
+walk on server: ground 340 cm/s, planted foot median 28 cm/s -> slide 8% (56 planted samples); last: State=Locomotion StateTime=4.75 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.547 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1
+PASS  walk on server: planted foot slides < 20% of ground speed  ground 340, foot 28, slide 8%
+walk on client: 115 of 115 frame pairs straight along the path
+walk on client: ground 340 cm/s, planted foot median 26 cm/s -> slide 8% (57 planted samples); last: State=Locomotion StateTime=4.93 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.574 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1
+PASS  walk on client: planted foot slides < 20% of ground speed  ground 340, foot 26, slide 8%
+run on server: 62 of 85 frame pairs straight along the path
+run on server: ground 640 cm/s, planted foot median 57 cm/s -> slide 9% (23 planted samples); last: State=Locomotion StateTime=10.42 Speed=640 W=[0.00,0.00,0.00,1.00] Phase=0.076 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1
+PASS  run on server: planted foot slides < 20% of ground speed  ground 640, foot 57, slide 9%
+run on client: 61 of 85 frame pairs straight along the path
+run on client: ground 639 cm/s, planted foot median 47 cm/s -> slide 7% (23 planted samples); last: State=Locomotion StateTime=10.59 Speed=640 W=[0.00,0.00,0.00,1.00] Phase=0.076 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1
+PASS  run on client: planted foot slides < 20% of ground speed  ground 639, foot 47, slide 7%
+   strafe server t=22.80 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=22.88 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.915 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe server t=23.09 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=23.18 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.404 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe server t=23.40 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=23.48 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.893 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe server t=23.77 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=23.85 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.500 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe server t=24.07 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=24.15 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.989 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe server t=24.37 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=24.45 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.478 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+PASS  strafing right turns the hips toward the move (server)  avg HipYaw 65.0
+PASS  walking backward plays the cycle in reverse (server)  47/47 frames Backward=1
+   strafe client t=22.80 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=23.06 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.942 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe client t=23.09 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=23.36 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.431 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe client t=23.40 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=23.66 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.920 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe client t=23.77 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=24.03 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.528 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe client t=24.07 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=24.33 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.017 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+   strafe client t=24.37 actor yaw 45, velocity yaw 135 |v| 340: State=Locomotion StateTime=24.63 Speed=340 W=[0.00,0.00,0.35,0.65] Phase=0.506 Backward=0 HipYaw=65.0 Overlay=1/1.00 Upper=0.00 Layers=1
+PASS  strafing right turns the hips toward the move (client)  avg HipYaw 65.0
+PASS  walking backward plays the cycle in reverse (client)  47/47 frames Backward=1
+jump states on server: ['JUMP_START', 'IN_AIR', 'LAND', 'LOCOMOTION']
+PASS  jump plays take-off, air and landing in order (server)  ['JUMP_START', 'IN_AIR', 'LAND', 'LOCOMOTION']
+jump states on client: ['JUMP_START', 'IN_AIR', 'LAND', 'LOCOMOTION']
+PASS  jump plays take-off, air and landing in order (client)  ['JUMP_START', 'IN_AIR', 'LAND', 'LOCOMOTION']
+high fall on server: InAir runs [1.34], states ['IN_AIR', 'LAND', 'LOCOMOTION', 'KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP']
+PASS  high fall holds the in-air loop over 1 s, then lands (server)  InAir [1.34], ['IN_AIR', 'LAND', 'LOCOMOTION', 'KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP']
+high fall on client: InAir runs [1.33], states ['IN_AIR', 'LAND', 'LOCOMOTION', 'KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP']
+PASS  high fall holds the in-air loop over 1 s, then lands (client)  InAir [1.33], ['IN_AIR', 'LAND', 'LOCOMOTION', 'KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP']
+tased on server: ['KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP', 'LOCOMOTION']
+PASS  taser: fall -> lying -> get up -> locomotion (server)  ['KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP', 'LOCOMOTION']
+tased on client: ['KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP', 'LOCOMOTION']
+PASS  taser: fall -> lying -> get up -> locomotion (client)  ['KNOCK_FALL', 'KNOCK_LYING', 'KNOCK_GET_UP', 'LOCOMOTION']
+screenshots saved: 40 (requested 40)
+RESULT PASS  (16/16 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_080515_f3_01_locomotion
