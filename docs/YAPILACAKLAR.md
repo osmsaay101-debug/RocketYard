@@ -938,7 +938,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - **Bitti sayılır:**
     - [ ] Tahta koyma ve kazı sırasında kare süresi sıçraması 5 ms altında (`stat unit` ekran görüntüsü PR'da).
 
-- [ ] **F4-03** Ağaç durumunu çoğalt; boştaki ağaçların Tick'ini kapat
+- [ ] **F4-03** Ağaç durumunu çoğalt; boştaki ağaçların Tick'ini kapat — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/WorkStations/ChoppableTree.*`
   - **Sorun:**
