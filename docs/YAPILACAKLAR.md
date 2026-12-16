@@ -1382,7 +1382,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     - [ ] Oyunu kapatıp açınca kaldığı günden devam ediyor.
     - [ ] Kaybetme durumu tetiklenebiliyor ve ekranı var.
 
-- [ ] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel
+- [ ] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f6-03-steam-lobi
   - **Sahip:** Kişi 2 (F6 iş bölümü) · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Core/SteamLobbySubsystem.cpp`, `UI/WBP_MainMenuBase.cpp`, `Config/DefaultEngine.ini`
   - **Sorun:**
