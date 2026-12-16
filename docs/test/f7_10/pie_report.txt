@@ -1,0 +1,15 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_221442_f7_10_ui_perf
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server copy of the client found  
+PASS  the phase clock still counts down on the client HUD  11:54 -> 11:48
+PASS  the HUD shows the new pocket money  CEP: $123   |   KASA: $0
+PASS  the client sees the boat on the pier  
+PASS  the trade window is open on the client  
+PASS  the price table was built  Mafya Teknesi -> Elmas/yakut: $500, Altin: $300, Kacak rom: $150
+Dansöz Teknesi 
+PASS  the trade window shows the new pocket money  Cep: $456
+PASS  the price table is unchanged  
+screenshot requested: trade_window
+screenshots saved: 1 (requested 1)
+RESULT PASS  (8/8 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_221442_f7_10_ui_perf

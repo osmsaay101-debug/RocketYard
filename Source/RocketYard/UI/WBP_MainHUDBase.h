@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/RocketYardTypes.h"
+#include "UI/RYTextCache.h"
 #include "WBP_MainHUDBase.generated.h"
 
 class UBorder;
@@ -430,6 +431,9 @@ private:
 	float PendingMasterVolume = 1.0f;
 	int32 CachedEquippedSlot = -1;
 	bool CachedAxeMode = true;
+
+	/** F7-10: per-frame HUD texts are only re-set when their value changes */
+	FRYTextCache HudTexts;
 	float InventoryRefreshTimer = 0.f;
 
 	// Drag / Split-Hold State

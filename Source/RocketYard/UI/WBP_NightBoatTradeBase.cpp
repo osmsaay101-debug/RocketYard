@@ -158,6 +158,7 @@ void UWBP_NightBoatTradeBase::NativeConstruct()
 
 void UWBP_NightBoatTradeBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(RY_TradeWindowTick); // F7-10
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	// The sale happens on the server; show its effect as soon as it replicates
@@ -305,11 +306,11 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 	{
 		if (IslandState && !IslandState->ActiveNightBoatId.IsNone())
 		{
-			Txt_BoatName->SetText(FText::FromString(FString::Printf(TEXT("Aktif Tekne: %s (Teklif: $%d)"), *IslandState->ActiveNightBoatName.ToString(), BaseOfferAmount)));
+			TradeTexts.Set(Txt_BoatName, FString::Printf(TEXT("Aktif Tekne: %s (Teklif: $%d)"), *IslandState->ActiveNightBoatName.ToString(), BaseOfferAmount));
 		}
 		else
 		{
-			Txt_BoatName->SetText(FText::FromString(FString::Printf(TEXT("Gece Teknesi (Temel Teklif: $%d)"), BaseOfferAmount)));
+			TradeTexts.Set(Txt_BoatName, FString::Printf(TEXT("Gece Teknesi (Temel Teklif: $%d)"), BaseOfferAmount));
 		}
 	}
 
@@ -344,18 +345,18 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 			Line = FString::Printf(TEXT("Secili: %s x%d  ($%d / adet)"), *Name, Stash->CountItem(true, SelectedItemId),
 				Sample ? Boat->GetBuyPriceForItem(Boat->GetBoatId(), *Sample) : 0);
 		}
-		Txt_SelectedItem->SetText(FText::FromString(Line));
+		TradeTexts.Set(Txt_SelectedItem, Line);
 	}
 
 	if (Txt_MarkupInfo)
 	{
-		Txt_MarkupInfo->SetText(FText::FromString(FString::Printf(TEXT("Pazarlik Zammi: +%%%d"), FMath::RoundToInt(SelectedMarkupPercent))));
+		TradeTexts.Set(Txt_MarkupInfo, FString::Printf(TEXT("Pazarlik Zammi: +%%%d"), FMath::RoundToInt(SelectedMarkupPercent)));
 	}
 
 	if (Txt_SharedVault)
 	{
 		const int32 VaultCoins = IslandState ? IslandState->SharedVaultCoins : 0;
-		Txt_SharedVault->SetText(FText::FromString(FString::Printf(TEXT("Ortak Kasa: $%d"), VaultCoins)));
+		TradeTexts.Set(Txt_SharedVault, FString::Printf(TEXT("Ortak Kasa: $%d"), VaultCoins));
 	}
 
 	if (Txt_PersonalCash)
@@ -371,9 +372,18 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 				}
 			}
 		}
-		Txt_PersonalCash->SetText(FText::FromString(FString::Printf(TEXT("Cep: $%d"), PersonalCoins)));
+		TradeTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("Cep: $%d"), PersonalCoins));
 	}
 
+	if (!bPriceComparisonBuilt)
+	{
+		BuildPriceComparison();
+	}
+}
+
+void UWBP_NightBoatTradeBase::BuildPriceComparison()
+{
+	bPriceComparisonBuilt = true;
 	if (Txt_PriceComparison)
 	{
 		if (NightBoatsDataTable)

@@ -6,6 +6,7 @@
 
 void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
+	TRACE_CPUPROFILER_EVENT_SCOPE(RY_HUDTick); // F7-10: the HUD's own per-frame work in Insights
 	Super::NativeTick(MyGeometry, InDeltaTime);
 
 	TickNotifications(InDeltaTime);
@@ -23,12 +24,12 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const int32 TotalSeconds = FMath::Max(0, FMath::FloorToInt(IslandState->GetPhaseTimeRemaining()));
 			const int32 Minutes = TotalSeconds / 60;
 			const int32 Seconds = TotalSeconds % 60;
-			Txt_PhaseTimer->SetText(FText::FromString(FString::Printf(TEXT("%02d:%02d"), Minutes, Seconds)));
+			HudTexts.Set(Txt_PhaseTimer, FString::Printf(TEXT("%02d:%02d"), Minutes, Seconds));
 		}
 
 		if (Txt_DayNumber)
 		{
-			Txt_DayNumber->SetText(FText::FromString(FString::Printf(TEXT("GUN %d"), IslandState->CurrentDay)));
+			HudTexts.Set(Txt_DayNumber, FString::Printf(TEXT("GUN %d"), IslandState->CurrentDay));
 		}
 	}
 
@@ -108,17 +109,17 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 										bShowMatRow = true;
 										if (Txt_InteractWood)
 										{
-											Txt_InteractWood->SetText(FText::FromString(FString::Printf(TEXT("%d/8"), WoodDone)));
+											HudTexts.Set(Txt_InteractWood, FString::Printf(TEXT("%d/8"), WoodDone));
 											Txt_InteractWood->SetColorAndOpacity(FSlateColor(WoodDone >= 8 ? Col_CashGreen : Col_WarmCream));
 										}
 										if (Txt_InteractMetal)
 										{
-											Txt_InteractMetal->SetText(FText::FromString(FString::Printf(TEXT("%d/4"), MetalDone)));
+											HudTexts.Set(Txt_InteractMetal, FString::Printf(TEXT("%d/4"), MetalDone));
 											Txt_InteractMetal->SetColorAndOpacity(FSlateColor(MetalDone >= 4 ? Col_CashGreen : Col_WarmCream));
 										}
 										if (Txt_InteractTallow)
 										{
-											Txt_InteractTallow->SetText(FText::FromString(FString::Printf(TEXT("%d/1"), TallowDone)));
+											HudTexts.Set(Txt_InteractTallow, FString::Printf(TEXT("%d/1"), TallowDone));
 											Txt_InteractTallow->SetColorAndOpacity(FSlateColor(TallowDone >= 1 ? Col_CashGreen : Col_WarmCream));
 										}
 										MatProgress = static_cast<float>(WoodDone + MetalDone + TallowDone) / 13.f;
@@ -137,7 +138,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				{
 					TitleStr = TitleStr.Mid(4);
 				}
-				Txt_InteractPrompt->SetText(FText::FromString(TitleStr.ToUpper()));
+				HudTexts.Set(Txt_InteractPrompt, TitleStr.ToUpper());
 			}
 			if (InteractMatRow)
 			{
@@ -175,8 +176,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					{
 						// F4-06: the bite only waits a moment
 						bShowFishing = true;
-						if (Txt_FishingGaugeHeader) { Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("ISIRDI! HEMEN [SOL TIK]!"))); Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
-						if (Txt_FishZoneBadge) { Txt_FishZoneBadge->SetText(FText::FromString(TEXT("SIMDI!"))); Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
+						if (Txt_FishingGaugeHeader) { HudTexts.Set(Txt_FishingGaugeHeader, TEXT("ISIRDI! HEMEN [SOL TIK]!")); Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
+						if (Txt_FishZoneBadge) { HudTexts.Set(Txt_FishZoneBadge, TEXT("SIMDI!")); Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen)); }
 						if (Bar_FishingProgress) { Bar_FishingProgress->SetPercent(0.f); }
 						if (Bar_FishingDanger)   { Bar_FishingDanger->SetPercent(0.f); }
 					}
@@ -219,23 +220,23 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						{
 							if (Spd < 0.32f)
 							{
-								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("COK YAVAS! [SOL TIK] BAS!")));
+								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("COK YAVAS! [SOL TIK] BAS!"));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
-								Txt_FishZoneBadge->SetText(FText::FromString(TEXT("YAVAS!")));
+								HudTexts.Set(Txt_FishZoneBadge, TEXT("YAVAS!"));
 								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 							}
 							else if (Spd > 0.68f)
 							{
-								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("COK HIZLI! [SOL TIK] BIRAK!")));
+								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("COK HIZLI! [SOL TIK] BIRAK!"));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
-								Txt_FishZoneBadge->SetText(FText::FromString(TEXT("GERGIN!")));
+								HudTexts.Set(Txt_FishZoneBadge, TEXT("GERGIN!"));
 								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 							}
 							else
 							{
-								Txt_FishingGaugeHeader->SetText(FText::FromString(TEXT("ORTA HIZ • DENGEYI KORU!")));
+								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("ORTA HIZ • DENGEYI KORU!"));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_CashGreen));
-								Txt_FishZoneBadge->SetText(FText::FromString(TEXT("DENGE")));
+								HudTexts.Set(Txt_FishZoneBadge, TEXT("DENGE"));
 								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_CashGreen));
 							}
 						}
@@ -259,7 +260,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				const int32 Pocket = Prisoner->GetStashComponent() ? Prisoner->GetStashComponent()->PersonalBlackMarketCoins : 0;
 				const AGS_IslandState* GS = CachedIslandState.Get();
 				const int32 Shared = GS ? GS->SharedVaultCoins : 0;
-				Txt_HudCash->SetText(FText::FromString(FString::Printf(TEXT("CEP: $%d   |   KASA: $%d"), Pocket, Shared)));
+				HudTexts.Set(Txt_HudCash, FString::Printf(TEXT("CEP: $%d   |   KASA: $%d"), Pocket, Shared));
 			}
 			if (DualRingMID)
 			{
@@ -278,13 +279,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Txt_RingHealthPct)
 				{
 					const bool bOxy = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bIsUnderwater;
-					Txt_RingHealthPct->SetText(FText::FromString(FString::Printf(
-						TEXT("%s\n(%d%%)"), bOxy ? TEXT("OKSIJEN") : TEXT("CAN"), FMath::RoundToInt(LeftPct * 100.f))));
+					HudTexts.Set(Txt_RingHealthPct, FString::Printf(
+						TEXT("%s\n(%d%%)"), bOxy ? TEXT("OKSIJEN") : TEXT("CAN"), FMath::RoundToInt(LeftPct * 100.f)));
 				}
 				if (Txt_RingStaminaPct)
 				{
-					Txt_RingStaminaPct->SetText(FText::FromString(FString::Printf(
-						TEXT("STAMINA\n(%d%%)"), FMath::RoundToInt(StaminaPct * 100.f))));
+					HudTexts.Set(Txt_RingStaminaPct, FString::Printf(
+						TEXT("STAMINA\n(%d%%)"), FMath::RoundToInt(StaminaPct * 100.f)));
 				}
 			}
 
@@ -292,17 +293,17 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				if (Prisoner->IsTased())
 				{
-					Txt_RingCenterAlert->SetText(FText::FromString(TEXT("SOK!")));
+					HudTexts.Set(Txt_RingCenterAlert, TEXT("SOK!"));
 					Txt_RingCenterAlert->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 				}
 				else if (Prisoner->IsStaminaExhausted())
 				{
-					Txt_RingCenterAlert->SetText(FText::FromString(TEXT("YORGUN")));
+					HudTexts.Set(Txt_RingCenterAlert, TEXT("YORGUN"));
 					Txt_RingCenterAlert->SetColorAndOpacity(FSlateColor(Col_MustardGold));
 				}
 				else
 				{
-					Txt_RingCenterAlert->SetText(FText::GetEmpty());
+					HudTexts.Set(Txt_RingCenterAlert, FString());
 				}
 			}
 
@@ -363,7 +364,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				if (Txt_PersonalCash)
 				{
-					Txt_PersonalCash->SetText(FText::FromString(FString::Printf(TEXT("KISISEL: $%d"), Stash->PersonalBlackMarketCoins)));
+					HudTexts.Set(Txt_PersonalCash, FString::Printf(TEXT("KISISEL: $%d"), Stash->PersonalBlackMarketCoins));
 				}
 
 				int32 TotalItems = 0;
@@ -372,7 +373,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 				if (Txt_TabBadgeCount)
 				{
-					Txt_TabBadgeCount->SetText(FText::FromString(FString::Printf(TEXT("%d"), TotalItems)));
+					HudTexts.Set(Txt_TabBadgeCount, FString::Printf(TEXT("%d"), TotalItems));
 				}
 
 				TrackInventoryChangesForLootPop(Stash);
@@ -389,9 +390,9 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						if (bShowSusp)
 						{
 							const int32 SuspInt = FMath::RoundToInt(Stash->SuspicionLevel);
-							Txt_SuspicionLabel->SetText(FText::FromString(SuspInt >= 50
+							HudTexts.Set(Txt_SuspicionLabel, SuspInt >= 50
 								? FString::Printf(TEXT("YUKSEK SUPHE: %%%d!"), SuspInt)
-								: FString::Printf(TEXT("SUPHE: %%%d"), SuspInt)));
+								: FString::Printf(TEXT("SUPHE: %%%d"), SuspInt));
 							Txt_SuspicionLabel->SetColorAndOpacity(FSlateColor(SuspInt >= 50 ? Col_FadedRed : Col_MustardGold));
 						}
 					}

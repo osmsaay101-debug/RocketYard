@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "UI/RYWindow.h"
 #include "Core/RocketYardTypes.h"
+#include "UI/RYTextCache.h"
 #include "WBP_NightBoatTradeBase.generated.h"
 
 class UButton;
@@ -161,5 +162,11 @@ private:
 	void SetMarkup(float NewMarkup);
 	/** Sellable item ids in the owner's secret stash, in stash order */
 	TArray<FName> GetSellableItemIds() const;
+
+	/** F7-10: the price table is built once when the window opens, not every frame */
+	void BuildPriceComparison();
+	bool bPriceComparisonBuilt = false;
+	/** F7-10: texts are only re-set when their value changes */
+	FRYTextCache TradeTexts;
 	void StepSelectedItem(int32 Dir);
 };

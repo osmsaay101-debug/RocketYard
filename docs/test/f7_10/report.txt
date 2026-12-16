@@ -1,0 +1,8 @@
+HUD only: 362 frames, frame 16.60 ms; HUD tick 722 calls (2 HUDs), avg 0.062 ms, median 0.062 ms, longest 0.250 ms
+PASS  HUD tick under 0.2 ms on average (HUD only)  avg 0.062 ms
+trade window open: 362 frames, frame 16.60 ms; HUD tick 722 calls (2 HUDs), avg 0.057 ms, median 0.062 ms, longest 0.197 ms
+PASS  HUD tick under 0.2 ms on average (trade window open)  avg 0.057 ms
+PASS  the trade window ticked while open  calls 361
+PASS  trade window tick under 0.2 ms on average  avg 0.014 ms, longest 0.068 ms
+price table reads while the window was open: none
+RESULT PASS  (0 checks failed)
