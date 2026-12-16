@@ -166,6 +166,8 @@ struct FRYAnimInputs
 	FVector FootNormal[2] = { FVector::UpVector, FVector::UpVector };
 	/** False when the traces found nothing to stand on (IK fades out) */
 	bool bFootGroundValid = false;
+	/** The character's sideways axis in the mesh component's space: aim pitch turns the spine about it (F3-07) */
+	FVector AimAxis = FVector::ForwardVector;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);

@@ -197,6 +197,8 @@ namespace RYAnim
 		FName Feet[2];
 		float FootMaxOffset = 45.f;
 		float FootMaxTilt = 30.f;
+		TArray<FName> AimBones;
+		float MaxAimPitch = 55.f;
 	};
 
 	FTransform ComponentSpace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
@@ -318,6 +320,11 @@ private:
 	float PelvisOffset = 0.f;
 	float FootIKWeight = 0.f;
 
+	// Aim offset: the look pitch spread over the spine, neck and head
+	TArray<FCompactPoseBoneIndex> AimIndices;
+	float AimPitch = 0.f;
+	float AimWeight = 0.f;
+
 	void SetState(ERYAnimState State, int32 Act, float InBlendTime);
 	void UpdateStateMachine(float DeltaTime);
 	void UpdateLocomotion(float DeltaTime);
@@ -329,6 +336,7 @@ private:
 	void ApplyUpperBodySlot(FPoseContext& Out) const;
 	void UpdateFootIK(float DeltaTime);
 	void ApplyFootIK(FPoseContext& Out) const;
+	void ApplyAim(FPoseContext& Out) const;
 };
 
 struct FRYCharacterAnimProxy : public FAnimInstanceProxy
@@ -459,6 +467,15 @@ void FAnimNode_RYCharacter::CacheBones_AnyThread(const FAnimationCacheBonesConte
 		const FBoneContainer& BC = Bones;
 		KneeIndex[F] = FootIndex[F].IsValid() ? BC.GetParentBoneIndex(FootIndex[F]) : FCompactPoseBoneIndex(INDEX_NONE);
 		ThighIndex[F] = KneeIndex[F].IsValid() ? BC.GetParentBoneIndex(KneeIndex[F]) : FCompactPoseBoneIndex(INDEX_NONE);
+	}
+	AimIndices.Reset();
+	for (const FName& Name : Config.AimBones)
+	{
+		const FCompactPoseBoneIndex Index = CompactOf(Name);
+		if (Index.IsValid())
+		{
+			AimIndices.Add(Index);
+		}
 	}
 	SpineIndices.Reset();
 	for (const FName& Name : Config.Spine)
@@ -799,6 +816,12 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	UpdateLocomotion(DeltaTime);
 	UpdateFootIK(DeltaTime);
 
+	// Aim pitch shows while upright (not lying, falling over or getting up)
+	const float Upright = FMath::Clamp(LayerWeight(ERYAnimState::Locomotion) + LayerWeight(ERYAnimState::JumpStart) + LayerWeight(ERYAnimState::InAir)
+		+ LayerWeight(ERYAnimState::Land) + LayerWeight(ERYAnimState::Act), 0.f, 1.f);
+	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright, DeltaTime, 4.f);
+	AimPitch = FMath::FInterpTo(AimPitch, FMath::Clamp(In.AimPitch, -Config.MaxAimPitch, Config.MaxAimPitch), DeltaTime, 15.f);
+
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
 	const bool bOverlayAllowed = Current == ERYAnimState::Locomotion || Current == ERYAnimState::JumpStart
 		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land;
@@ -819,6 +842,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 		RYAnim::StateName(Current), StateTime, Speed, *Weights, Phase, bBackward ? 1 : 0, HipYaw,
 		static_cast<int32>(In.Overlay), OverlayWeights[static_cast<int32>(In.Overlay)], UpperSlotWeight, Layers.Num(),
 		FootIKWeight, FootOffset[0], FootOffset[1], PelvisOffset);
+	Proxy->Debug += FString::Printf(TEXT(" Aim=%.1f/%.2f"), AimPitch, AimWeight);
 }
 
 void FAnimNode_RYCharacter::EvaluateLocomotion(FPoseContext& Out) const
@@ -1038,6 +1062,36 @@ void FAnimNode_RYCharacter::ApplyFootIK(FPoseContext& Out) const
 	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Out.Pose);
 }
 
+void FAnimNode_RYCharacter::ApplyAim(FPoseContext& Out) const
+{
+	const float Pitch = AimPitch * AimWeight;
+	if (FMath::Abs(Pitch) < 0.3f || AimIndices.Num() == 0)
+	{
+		return;
+	}
+	FCompactPose& Pose = Out.Pose;
+	// Each bone turns about the sideways axis through itself; lower bones take less, the head the most
+	const FVector Axis = Proxy->Inputs.AimAxis.GetSafeNormal(KINDA_SMALL_NUMBER, FVector::ForwardVector);
+	const int32 N = AimIndices.Num();
+	float Total = 0.f;
+	for (int32 I = 0; I < N; ++I)
+	{
+		Total += 1.f + I * 0.25f;
+	}
+	for (int32 I = 0; I < N; ++I)
+	{
+		const FCompactPoseBoneIndex Bone = AimIndices[I];
+		const FCompactPoseBoneIndex Parent = Pose.GetParentBoneIndex(Bone);
+		const FTransform ParentCS = Parent.IsValid() ? RYAnim::ComponentSpace(Pose, Parent) : FTransform::Identity;
+		FTransform BoneCS = Pose[Bone] * ParentCS;
+		const float Share = (1.f + I * 0.25f) / Total;
+		// Looking up (+ pitch) leans the chest and head back
+		BoneCS.SetRotation(FQuat(Axis, FMath::DegreesToRadians(-Pitch * Share)) * BoneCS.GetRotation());
+		Pose[Bone] = BoneCS.GetRelativeTransform(ParentCS);
+		Pose[Bone].NormalizeRotation();
+	}
+}
+
 void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 {
 	if (Layers.Num() == 0)
@@ -1064,6 +1118,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyHipYaw(Output);
 	ApplyOverlays(Output);
 	ApplyUpperBodySlot(Output);
+	ApplyAim(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);
 }
@@ -1081,6 +1136,7 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };
+	AimBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2"), TEXT("Neck"), TEXT("Head") };
 }
 
 FAnimInstanceProxy* URYCharacterAnimInstance::CreateAnimInstanceProxy()
@@ -1166,6 +1222,8 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	Config.Feet[1] = FootIKBones.IsValidIndex(1) ? FootIKBones[1] : NAME_None;
 	Config.FootMaxOffset = FootIKMaxOffset;
 	Config.FootMaxTilt = FootIKMaxTilt;
+	Config.AimBones = AimBones;
+	Config.MaxAimPitch = MaxAimPitch;
 }
 
 void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
@@ -1195,6 +1253,10 @@ void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)
 	FRYAnimInputs Inputs;
 	GatherInputs(Inputs);
 	TraceFeet(Inputs);
+	if (const APawn* Pawn = TryGetPawnOwner())
+	{
+		Inputs.AimAxis = GetSkelMeshComponent()->GetComponentTransform().InverseTransformVectorNoScale(Pawn->GetActorRightVector());
+	}
 	Proxy.Inputs = Inputs;
 }
 

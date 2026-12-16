@@ -1,0 +1,19 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_090111_f3_07_aim
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x000002183E53A180) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+level: State=Locomotion StateTime=2.53 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.1/-2.1/-2.1 Aim=0.0/1.00
+screenshot requested: level
+look +40: host sees tilts {'Head': 37.9, 'LeftArm': 19.9, 'RightArm': 19.9}; State=Locomotion StateTime=4.47 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.1/-2.1/-2.1 Aim=40.0/1.00
+PASS  client looks up: head turns up on the host's screen  head 37.9 deg for a +40 deg look
+PASS  client looks up: arms turn with the chest on the host's screen  left 19.9, right 19.9 deg
+screenshot requested: look_up
+look -40: host sees tilts {'Head': -40.0, 'LeftArm': -20.0, 'RightArm': -20.0}; State=Locomotion StateTime=6.22 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.000 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.1/-2.1/-2.1 Aim=-40.0/1.00
+PASS  client looks down: head turns down on the host's screen  head -40.0 deg for a -40 deg look
+PASS  client looks down: arms turn with the chest on the host's screen  left -20.0, right -20.0 deg
+screenshot requested: look_down
+screenshots saved: 3 (requested 3)
+RESULT PASS  (6/6 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_090111_f3_07_aim
