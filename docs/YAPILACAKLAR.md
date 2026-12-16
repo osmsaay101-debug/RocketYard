@@ -1285,14 +1285,15 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [ ] Her aşamada en az iki farklı adım var.
     - [ ] Sonucu sunucu doğruluyor (F1 deseni).
 
-- [ ] **F5-09** Bilek güreşi: otomatik tıklayıcıya karşı koruma — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-09** Bilek güreşi: otomatik tıklayıcıya karşı koruma — ✅ 2026-12-16 · Kişi 3 · 9c66119 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `ArmWrestleTable.*`
   - **Sorun:** Otomatik tıklayıcı hep kazanıyor: oyuncu sınırı `MaxPressesPerSecond = 11` (`ArmWrestleTable.cpp:20`), NPC Kemal 5,4–7,2/sn (`:216`).
   - **Yapılacak:**
     1. Tıklama hızı yerine ritim ya da dayanıklılık temelli bir mekanik kullan, ya da sınırı insan hızına çek ve düzensizliği ödüllendir.
   - **Bitti sayılır:**
-    - [ ] 20/sn sabit tıklayan betik kazanamıyor.
+    - [x] 20/sn sabit tıklayan betik kazanamıyor.
+  - Not: Bilek güreşi artık dayanıklılık temelli. Her basış kavrama harcıyor (0,05), kavrama saniyede 0,36 doluyor, yani sürdürülebilir hız yaklaşık 7/sn. Yorgun kol daha zayıf itiyor (%25–100). Kavrama biterse kol kramp giriyor: 2,5 sn basış sayılmıyor ve kol 0,2 geri kayıyor. İri Kemal'in gücü ×1,1. Ekranda Kavrama % ve KRAMP uyarısı var; kavrama çoğaltılıyor. Değerler AArmWrestleTable'da EditAnywhere. Basışlar ekranın yolladığı gibi 0,15 sn'lik paketlerle Server_MiniGameInput üzerinden geliyor; istemcininki ağdan geçiyor (yeni test yardımcısı RYTestLibrary::SendMiniGameInputLater). test_f5_09_arm_wrestle 6/6, gecikmesiz ve PktLag 150: 20/sn makro Kemal'e kaybediyor ve kramp giriyor (istemcide de görünüyor), düzenli 6,7/sn oyuncu Kemal'i yeniyor, 6,7/sn oyuncu 20/sn makroyu yeniyor. Simülasyonda (200 maç) makronun kazanma oranı %0. f3_04 20/20.
 
 - [x] **F5-10** Sabotajın şüphe bedeli olsun — ✅ 2026-12-16 · Kişi 3 · 7ec8e62 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
