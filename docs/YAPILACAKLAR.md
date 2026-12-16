@@ -1135,6 +1135,22 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] `test_f4_05_cave` geçiyor.
   - Not: Konum kontrolü 0,1 sn'de bir; iç seviye 1,5 sn boş kalınca boşaltılıyor. test_f4_05_cave 21/21 gecikmesiz ve PktLag 150; ışınlanan iki oyuncu z 554-571'de tünel zeminine iniyor. Raporlar docs/test/f4_16/.
 
+- [ ] **F4-17** 1. gün taş kotası destek kurmadan doldurulamıyor
+  - **Sahip:** — (maden dengesi, Kişi 2'nin alanı) · **Boyut:** S
+  - **Dosyalar:** `VoxelMineGrid.cpp:1680` (taş adedi kodda sabit 2), `Content/Data/DT_WorkDrops`, `DT_DailyQuotas`
+  - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4 çıkış testi 2 sırasında; `Tools/Tests/test_f4_exit_quota.py`, rapor `docs/test/f4_exit/report_quota.txt`).
+    - Taşın tek kaynağı maden; kırılan her toprak hücresi +2 Taş veriyor. Göçük taş vermiyor, cevherli hücreler taş değil demir veriyor.
+    - İskelet kurmadan kazılabilenler: şaftın 2 hücresi ve şafta komşu 4 hücre. Bu haritada komşulardan 2'si cevherli, yani en fazla 4 hücre = 8 Taş.
+    - Kota iki oyunculu 1. gün 13 Taş (tek oyuncuda 10). Fazlası için iskelet gerekiyor: 4 odun + 1 metal (demir eritmek) + 1 iç yağı. 1. gün buna pratikte vakit yok.
+    - Ölçüm: odun 33/33, mısır 20/20, balık 10/10 doldu; taş 8/13. Diğer üç işin süre tahmini iki oyuncuyla 559 sn / 720 sn.
+    - `DT_WorkDrops` C++'ta hiç okunmuyor (MineStone `Quantity` 2 tablodan değil koddan geliyor).
+  - **Yapılacak:**
+    1. Taş verimini `DT_WorkDrops`'tan oku.
+    2. Destek kurmadan ulaşılabilen hücrelerin 1. gün taş kotasını karşılayacağı dengeyi kur: örneğin cevherli hücre de taş versin ve hücre başına taş 3 olsun, ya da taş kotası düşsün.
+  - **Bitti sayılır:**
+    - [ ] `test_f4_exit_quota` 2 oyuncuyla dört kotanın hepsini dolduruyor.
+    - [ ] Tek oyunculu 1. gün taş kotası da destek kurmadan doldurulabiliyor.
+
 ### Acil düzeltmeler
 - [x] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor — ✅ 2026-12-16 · Kişi 3 · 7999430 · main (PR'sız)
   - **Sahip:** — · **Boyut:** S
@@ -1152,9 +1168,12 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - Not: Teşhis düzeltmesi: iç seviyedeki modellerin ana haritada ikizi yok (probe_cave_duplicates.py: 69 modelin 0'ı). Asıl sebep kuyunun üstündeki üç şeydi: salon zeminindeki kuyu deliği asansöre göre 69 cm kaymıştı; iki süs rayı (Cave_Rail_Hall_2/3) deliğin üstünden geçiyordu; bir kaya yığını (Cave_FloorBoulders_4) kuyuya taşıyordu. Delik 280x280 cm olarak ortalandı (Tools/Blender/recarve_central_hall_shaft_f4_h1.py), raylar deliğin kenarında bitecek şekilde kısaltıldı, kaya 1,2 m kaydırıldı (Tools/UE5/fix_f4_h1_shaft_props.py). test_f4_04_elevator iç seviye sürüşün her karesinde yüklüyken 13/13 (gecikmesiz ve PktLag 150), test_f4_05_cave 21/21. Önce/sonra görüntüleri docs/img/f4_h1/: tek görünür fark kafesin yanındaki kayanın yeri.
 
 ### Faz çıkış testi
-- [ ] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.
+- [x] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.
+  - Not: `test_f4_exit_latejoin.py` 17/17, gecikmesiz ve PktLag 150 (`docs/test/f4_exit/`). Mısır sapları istemciye ancak yakına gelince gidiyor (varsayılan uzaklık); oyuncu tarlaya yürüyünce doğru görüyor.
 - [ ] Bir gündüz boyunca 2 oyuncu kotayı dört işten doldurabiliyor. Sürenin yeterli olduğu not edildi.
-- [ ] F0-08 duman testi geçiyor.
+  - ⚠️ 2026-12-16 Kişi 3: geçmiyor. Taş 8/13 kalıyor (F4-17). Odun, mısır ve balık doluyor; tahmini süre iki oyuncuyla 559 sn / 720 sn (`test_f4_exit_quota.py`).
+- [x] F0-08 duman testi geçiyor.
+  - Not: 2026-12-16, F4-14 ve F4-15 birleşik hâlde 14/14.
 
 ---
 
