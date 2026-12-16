@@ -1,4 +1,5 @@
 #include "Core/RYTestLibrary.h"
+#include "Activities/PrisonMiniGameActor.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "TimerManager.h"
@@ -99,6 +100,24 @@ void URYTestLibrary::MoveLater(AActor* Target, FVector Location, float DelaySeco
 		if (AActor* Actor = WeakTarget.Get())
 		{
 			Actor->SetActorLocation(Location, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+	});
+#endif
+}
+
+void URYTestLibrary::SendMiniGameInputLater(APC_PrisonerController* Player, APrisonMiniGameActor* Source, int32 Value)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Player ? Player->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	RunLater(World, 0.f, [WeakPlayer = TWeakObjectPtr<APC_PrisonerController>(Player), WeakSource = TWeakObjectPtr<APrisonMiniGameActor>(Source), Value]()
+	{
+		if (APC_PrisonerController* P = WeakPlayer.Get())
+		{
+			P->Server_MiniGameInput(WeakSource.Get(), Value);
 		}
 	});
 #endif

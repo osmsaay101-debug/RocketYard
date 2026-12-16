@@ -1,0 +1,14 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_164754_f5_09_arm_wrestle
+starting 2 player PIE
+PIE ready: 2 worlds
+macro_vs_kemal: sat down ['CH_Prisoner_1']
+PASS  macro_vs_kemal: the macro / loser lost the $50 stake  coins 200 -> 150
+PASS  server: the 20/s macro ran its grip out and cramped (min grip 0.01)  
+PASS  client: its own screen state shows the cramp (replicated)  
+human_vs_kemal: sat down ['CH_Prisoner_0']
+PASS  human_vs_kemal: steady 6.7/s beats Iri Kemal (+$50 net)  coins 200 -> 250
+human_vs_macro: sat down ['CH_Prisoner_0', 'CH_Prisoner_1']
+PASS  human_vs_macro: the steady human wins (+$50 net)  coins 450 -> 500
+PASS  human_vs_macro: the macro / loser lost the $50 stake  coins 350 -> 300
+screenshots saved: 0 (requested 0)
+RESULT PASS  (6/6 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_164754_f5_09_arm_wrestle

@@ -17,7 +17,7 @@ namespace
 {
 	constexpr float WaitSeconds = 6.f;
 	constexpr float FightSeconds = 15.f;
-	constexpr float MaxPressesPerSecond = 11.f;  // Faster than this is a macro
+	constexpr float MaxPressesPerSecond = 11.f;  // Faster than this is a macro (F5-09: and the grip gives out long before)
 	constexpr float PushPerPress = 0.055f;
 }
 
@@ -78,11 +78,31 @@ void AArmWrestleTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AArmWrestleTable, SecondsLeft);
 	DOREPLIFETIME(AArmWrestleTable, Balance);
 	DOREPLIFETIME(AArmWrestleTable, Contestants);
+	DOREPLIFETIME(AArmWrestleTable, Grip);
+	DOREPLIFETIME(AArmWrestleTable, CrampLeft);
 }
 
 float AArmWrestleTable::GetBalanceFor(const ACH_Prisoner* Prisoner) const
 {
 	return Contestants.IsValidIndex(1) && Contestants[1] == Prisoner ? -Balance : Balance;
+}
+
+int32 AArmWrestleTable::IndexOf(const ACH_Prisoner* Prisoner) const
+{
+	const int32 Idx = Contestants.IndexOfByKey(Prisoner);
+	return Idx >= 0 && Idx < 2 ? Idx : INDEX_NONE;
+}
+
+float AArmWrestleTable::GetGripFor(const ACH_Prisoner* Prisoner) const
+{
+	const int32 Idx = IndexOf(Prisoner);
+	return Idx == INDEX_NONE ? 1.f : Grip[Idx];
+}
+
+bool AArmWrestleTable::IsCrampedFor(const ACH_Prisoner* Prisoner) const
+{
+	const int32 Idx = IndexOf(Prisoner);
+	return Idx != INDEX_NONE && CrampLeft[Idx] > 0.f;
 }
 
 void AArmWrestleTable::Interact_Implementation(AController* Interactor)
@@ -136,6 +156,8 @@ void AArmWrestleTable::StartFight()
 	SecondsLeft = FightSeconds;
 	Balance = 0.f;
 	PendingPresses[0] = PendingPresses[1] = 0.f;
+	Grip[0] = Grip[1] = 1.f;
+	CrampLeft[0] = CrampLeft[1] = 0.f;
 	KemalRate = FMath::FRandRange(5.f, 6.f);
 	KemalMoodTimer = 2.f;
 
@@ -232,11 +254,35 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 		return;
 	}
 
-	float Push[2];
+	// F5-09: every press spends grip and a tired arm pushes weaker. Run the grip out and the arm cramps and slips
+	// back, so hammering the key (or a macro at 20/s) loses to a steady, human pace of about 6-8 presses a second.
+	float Push[2] = { 0.f, 0.f };
 	for (int32 i = 0; i < 2; ++i)
 	{
-		Push[i] = FMath::Min(PendingPresses[i], MaxPressesPerSecond * DeltaSeconds);
-		PendingPresses[i] -= Push[i];
+		float Presses = FMath::Min(PendingPresses[i], MaxPressesPerSecond * DeltaSeconds);
+		PendingPresses[i] -= Presses;
+		if (CrampLeft[i] > 0.f)
+		{
+			CrampLeft[i] = FMath::Max(0.f, CrampLeft[i] - DeltaSeconds);
+			Presses = 0.f;
+			PendingPresses[i] = 0.f;
+		}
+		Grip[i] = FMath::Min(1.f, Grip[i] + GripRecoverPerSecond * DeltaSeconds);
+		Push[i] = Presses * (MinGripStrength + (1.f - MinGripStrength) * Grip[i]);
+		Grip[i] -= Presses * GripCostPerPress;
+		if (Grip[i] <= 0.f)
+		{
+			Grip[i] = 0.f;
+			CrampLeft[i] = CrampSeconds;
+			Balance += i == 0 ? -CrampSlip : CrampSlip;
+			if (Contestants.IsValidIndex(i) && IsValid(Contestants[i]))
+			{
+				if (APC_PrisonerController* Cramped = Cast<APC_PrisonerController>(Contestants[i]->GetController()))
+				{
+					Tell(Cramped, TEXT("KOLUN KRAMP GIRDI! Cok hizli bastin, kolun kaydi. Duzenli bas."));
+				}
+			}
+		}
 	}
 	if (bVersusKemal)
 	{
@@ -247,7 +293,7 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 			KemalMoodTimer = FMath::FRandRange(1.2f, 2.2f);
 			KemalRate = KemalRate > 5.f ? FMath::FRandRange(2.6f, 4.2f) : FMath::FRandRange(5.4f, 7.2f);
 		}
-		Push[1] = KemalRate * DeltaSeconds;
+		Push[1] = KemalRate * KemalStrength * DeltaSeconds;
 	}
 
 	Balance = FMath::Clamp(Balance + (Push[0] - Push[1]) * PushPerPress, -1.f, 1.f);

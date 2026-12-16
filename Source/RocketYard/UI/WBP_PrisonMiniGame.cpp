@@ -372,9 +372,13 @@ void UWBP_PrisonMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 		{
 			const bool bFight = Table->GetState() == EArmWrestleState::Fight;
 			const int32 Seconds = FMath::CeilToInt(Table->GetSecondsLeft());
-			SetInfo(bFight
-				? FString::Printf(TEXT("BASTIR! %d sn"), Seconds)
-				: FString::Printf(TEXT("Rakip bekleniyor... %d sn sonra Iri Kemal oturur"), Seconds));
+			// F5-09: the grip shows how hard you can still push; hammering the key cramps the arm
+			const int32 GripPct = FMath::RoundToInt(Table->GetGripFor(Prisoner) * 100.f);
+			SetInfo(!bFight
+				? FString::Printf(TEXT("Rakip bekleniyor... %d sn sonra Iri Kemal oturur"), Seconds)
+				: Table->IsCrampedFor(Prisoner)
+					? FString::Printf(TEXT("KRAMP! Kolun kaydi, bekle...  %d sn"), Seconds)
+					: FString::Printf(TEXT("BASTIR! %d sn   Kavrama %%%d%s"), Seconds, GripPct, GripPct < 35 ? TEXT(" - YAVASLA!") : TEXT("")));
 
 			const float Target = bFight ? 0.5f + 0.5f * Table->GetBalanceFor(Prisoner) : 0.5f;
 			NeedlePosition = FMath::FInterpTo(NeedlePosition, Target, InDeltaTime, 10.f);

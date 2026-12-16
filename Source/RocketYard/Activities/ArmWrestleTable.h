@@ -38,7 +38,38 @@ public:
 	float GetSecondsLeft() const { return SecondsLeft; }
 
 	/** -1 = the given prisoner is pinned, +1 = the opponent is */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	float GetBalanceFor(const ACH_Prisoner* Prisoner) const;
+
+	/** F5-09: the given prisoner's grip, 0..1 (1 when not at the table) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	float GetGripFor(const ACH_Prisoner* Prisoner) const;
+
+	/** F5-09: the given prisoner's arm has cramped up (presses do nothing for a moment) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsCrampedFor(const ACH_Prisoner* Prisoner) const;
+
+	/** F5-09: grip spent per press. Pressing faster than GripRecoverPerSecond / GripCostPerPress (about 7/s) wears it out */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
+	float GripCostPerPress = 0.05f;
+
+	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
+	float GripRecoverPerSecond = 0.36f;
+
+	/** A tired arm still pushes, but weaker: press strength = MinGripStrength .. 1 by grip */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
+	float MinGripStrength = 0.25f;
+
+	/** When the grip runs out the arm cramps: no push for this long, and the arm slips back */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
+	float CrampSeconds = 2.5f;
+
+	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
+	float CrampSlip = 0.2f;
+
+	/** Iri Kemal's push is scaled by this */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
+	float KemalStrength = 1.1f;
 
 	static constexpr int32 Stake = 50;
 
@@ -70,6 +101,16 @@ protected:
 	/** The second entry stays empty while Iri Kemal plays */
 	UPROPERTY(Replicated)
 	TArray<TObjectPtr<ACH_Prisoner>> Contestants;
+
+	/** F5-09: grip of each contestant, 0..1 */
+	UPROPERTY(Replicated)
+	float Grip[2] = { 1.f, 1.f };
+
+	/** F5-09: seconds of cramp left for each contestant */
+	UPROPERTY(Replicated)
+	float CrampLeft[2] = { 0.f, 0.f };
+
+	int32 IndexOf(const ACH_Prisoner* Prisoner) const;
 
 	/** Presses of each contestant not used yet */
 	float PendingPresses[2] = { 0.f, 0.f };

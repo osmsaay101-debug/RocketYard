@@ -5,6 +5,8 @@
 #include "Core/RocketYardTypes.h"
 #include "RYTestLibrary.generated.h"
 
+class APrisonMiniGameActor;
+
 /**
  * Helpers for the automated PIE tests in Tools/Tests (not used by gameplay).
  * Anything a Python test calls runs inside the editor's script guard, where Client RPCs run locally
@@ -55,6 +57,11 @@ public:
 	 *  through the same tool input path as the player (fishing cast/reel, swings). */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PressPrimaryUseLater(ACH_Prisoner* Prisoner, bool bPressed);
+
+	/** Next tick, outside the script guard: sends a mini game input the way the mini game screen does
+	 *  (Server_MiniGameInput). From a client's own controller it goes over the network. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void SendMiniGameInputLater(APC_PrisonerController* Player, APrisonMiniGameActor* Source, int32 Value);
 
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
