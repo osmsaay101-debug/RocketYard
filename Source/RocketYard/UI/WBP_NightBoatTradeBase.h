@@ -39,6 +39,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Trade")
 	void SellStash(bool bSendToSharedVault);
 
+	/** F5-03: sells one of the item picked in the window */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Trade")
+	void SellSelectedItem(bool bSendToSharedVault);
+
+	/** F5-03: the stash item the window has picked (NAME_None when nothing sellable) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Trade")
+	FName SelectedItemId = NAME_None;
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Trade")
 	void DepositToSharedVault(int32 Amount);
 
@@ -97,6 +105,33 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Close;
 
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UTextBlock> Txt_SelectedItem;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_PrevItem;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_NextItem;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_SellOneToPersonal;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_SellOneToVault;
+
+	UFUNCTION()
+	void HandlePrevItemClicked();
+
+	UFUNCTION()
+	void HandleNextItemClicked();
+
+	UFUNCTION()
+	void HandleSellOneToPersonalClicked();
+
+	UFUNCTION()
+	void HandleSellOneToVaultClicked();
+
 	UFUNCTION()
 	void HandleMarkup0Clicked();
 
@@ -124,4 +159,7 @@ protected:
 private:
 	void BuildDefaultLayout();
 	void SetMarkup(float NewMarkup);
+	/** Sellable item ids in the owner's secret stash, in stash order */
+	TArray<FName> GetSellableItemIds() const;
+	void StepSelectedItem(int32 Dir);
 };

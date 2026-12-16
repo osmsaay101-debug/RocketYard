@@ -47,7 +47,7 @@ TSharedRef<SWidget> UWBP_NightBoatTradeBase::RebuildWidget()
 
 void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(620.f, 540.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(620.f, 640.f));
 	if (!Box)
 	{
 		return;
@@ -92,6 +92,34 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 	}
 	FRocketYardUIBuilder::AddToVBox(Box, SellRow, 4.f);
 
+	// F5-03: pick one stash item and sell just one of it
+	UHorizontalBox* ItemRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Item"));
+	Btn_PrevItem = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PrevItem"), TEXT("<"), FLinearColor(0.25f, 0.30f, 0.40f, 1.f));
+	Txt_SelectedItem = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SelectedItem"), TEXT("Secili: -"), 14, FLinearColor(1.f, 0.95f, 0.8f, 1.f));
+	Btn_NextItem = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_NextItem"), TEXT(">"), FLinearColor(0.25f, 0.30f, 0.40f, 1.f));
+	if (UHorizontalBoxSlot* HSlot = ItemRow->AddChildToHorizontalBox(Btn_PrevItem)) { HSlot->SetPadding(FMargin(4.f, 0.f)); }
+	if (UHorizontalBoxSlot* HSlot = ItemRow->AddChildToHorizontalBox(Txt_SelectedItem))
+	{
+		HSlot->SetPadding(FMargin(8.f, 0.f));
+		HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		HSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	if (UHorizontalBoxSlot* HSlot = ItemRow->AddChildToHorizontalBox(Btn_NextItem)) { HSlot->SetPadding(FMargin(4.f, 0.f)); }
+	FRocketYardUIBuilder::AddToVBox(Box, ItemRow, 4.f);
+
+	UHorizontalBox* SellOneRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_SellOne"));
+	Btn_SellOneToPersonal = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellOneToPersonal"), TEXT("Seciliden 1 Cebe Sat"), FLinearColor(0.55f, 0.38f, 0.15f, 1.f));
+	Btn_SellOneToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellOneToVault"), TEXT("Seciliden 1 Kasaya Sat"), FLinearColor(0.14f, 0.45f, 0.26f, 1.f));
+	for (UButton* B : { Btn_SellOneToPersonal.Get(), Btn_SellOneToVault.Get() })
+	{
+		if (UHorizontalBoxSlot* HSlot = SellOneRow->AddChildToHorizontalBox(B))
+		{
+			HSlot->SetPadding(FMargin(4.f, 0.f));
+			HSlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+	}
+	FRocketYardUIBuilder::AddToVBox(Box, SellOneRow, 4.f);
+
 	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("Cep: $0"), 15, FLinearColor(1.f, 0.9f, 0.4f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_PersonalCash, 2.f);
 
@@ -120,6 +148,10 @@ void UWBP_NightBoatTradeBase::NativeConstruct()
 	if (Btn_DepositHalfToVault) Btn_DepositHalfToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositHalfClicked);
 	if (Btn_DepositAllToVault) Btn_DepositAllToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositAllClicked);
 	if (Btn_Close) Btn_Close->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
+	if (Btn_PrevItem) Btn_PrevItem->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandlePrevItemClicked);
+	if (Btn_NextItem) Btn_NextItem->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleNextItemClicked);
+	if (Btn_SellOneToPersonal) Btn_SellOneToPersonal->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleSellOneToPersonalClicked);
+	if (Btn_SellOneToVault) Btn_SellOneToVault->OnClicked.AddDynamic(this, &UWBP_NightBoatTradeBase::HandleSellOneToVaultClicked);
 
 	RefreshTradeDisplay();
 }
@@ -158,6 +190,10 @@ void UWBP_NightBoatTradeBase::NativeDestruct()
 	if (Btn_DepositHalfToVault) Btn_DepositHalfToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositHalfClicked);
 	if (Btn_DepositAllToVault) Btn_DepositAllToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleDepositAllClicked);
 	if (Btn_Close) Btn_Close->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleCloseClicked);
+	if (Btn_PrevItem) Btn_PrevItem->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandlePrevItemClicked);
+	if (Btn_NextItem) Btn_NextItem->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleNextItemClicked);
+	if (Btn_SellOneToPersonal) Btn_SellOneToPersonal->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleSellOneToPersonalClicked);
+	if (Btn_SellOneToVault) Btn_SellOneToVault->OnClicked.RemoveDynamic(this, &UWBP_NightBoatTradeBase::HandleSellOneToVaultClicked);
 
 	Super::NativeDestruct();
 }
@@ -180,6 +216,58 @@ void UWBP_NightBoatTradeBase::SellStash(bool bSendToSharedVault)
 	}
 	RefreshTradeDisplay();
 }
+
+void UWBP_NightBoatTradeBase::SellSelectedItem(bool bSendToSharedVault)
+{
+	APC_PrisonerController* PC = GetOwningPlayer<APC_PrisonerController>();
+	APirateBoatBase* Boat = Cast<APirateBoatBase>(ActiveBoatActor.Get());
+	if (PC && Boat && !SelectedItemId.IsNone())
+	{
+		FBoatSaleLine Line;
+		Line.ItemId = SelectedItemId;
+		Line.Quantity = 1;
+		PC->Server_SellItemsToNightBoat(Boat, { Line }, bSendToSharedVault, SelectedMarkupPercent);
+	}
+	RefreshTradeDisplay();
+}
+
+TArray<FName> UWBP_NightBoatTradeBase::GetSellableItemIds() const
+{
+	TArray<FName> Ids;
+	const APlayerController* PC = GetOwningPlayer();
+	const ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+	if (const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr)
+	{
+		for (const FInventoryItemData& Item : Stash->SecretStash)
+		{
+			if (APirateBoatBase::CanSellItemToBoat(Item))
+			{
+				Ids.AddUnique(Item.ItemId);
+			}
+		}
+	}
+	return Ids;
+}
+
+void UWBP_NightBoatTradeBase::StepSelectedItem(int32 Dir)
+{
+	const TArray<FName> Ids = GetSellableItemIds();
+	if (Ids.Num() == 0)
+	{
+		SelectedItemId = NAME_None;
+	}
+	else
+	{
+		const int32 Cur = Ids.IndexOfByKey(SelectedItemId);
+		SelectedItemId = Ids[((Cur == INDEX_NONE ? 0 : Cur + Dir) % Ids.Num() + Ids.Num()) % Ids.Num()];
+	}
+	RefreshTradeDisplay();
+}
+
+void UWBP_NightBoatTradeBase::HandlePrevItemClicked() { StepSelectedItem(-1); }
+void UWBP_NightBoatTradeBase::HandleNextItemClicked() { StepSelectedItem(1); }
+void UWBP_NightBoatTradeBase::HandleSellOneToPersonalClicked() { SellSelectedItem(false); }
+void UWBP_NightBoatTradeBase::HandleSellOneToVaultClicked() { SellSelectedItem(true); }
 
 void UWBP_NightBoatTradeBase::DepositToSharedVault(int32 Amount)
 {
@@ -230,9 +318,33 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 		float PatiencePct = 1.f;
 		if (APirateBoatBase* Boat = Cast<APirateBoatBase>(ActiveBoatActor.Get()))
 		{
-			PatiencePct = Boat->MaxPatience > 0.f ? (Boat->CurrentPatience / Boat->MaxPatience) : 0.f;
+			const APlayerController* Owner = GetOwningPlayer();
+			PatiencePct = Boat->MaxPatience > 0.f ? (Boat->GetPatienceFor(Owner ? Owner->PlayerState : nullptr) / Boat->MaxPatience) : 0.f; // F5-03: own patience
 		}
 		Bar_Patience->SetPercent(FMath::Clamp(PatiencePct, 0.f, 1.f));
+	}
+
+	if (Txt_SelectedItem)
+	{
+		// Keep the pick on an item the stash still holds
+		const TArray<FName> Ids = GetSellableItemIds();
+		if (!Ids.Contains(SelectedItemId))
+		{
+			SelectedItemId = Ids.Num() > 0 ? Ids[0] : NAME_None;
+		}
+		FString Line = TEXT("Secili: zulada satilacak mal yok");
+		const APirateBoatBase* Boat = Cast<APirateBoatBase>(ActiveBoatActor.Get());
+		const APlayerController* PC = GetOwningPlayer();
+		const ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+		if (Boat && Stash && !SelectedItemId.IsNone())
+		{
+			const FInventoryItemData* Sample = Stash->SecretStash.FindByPredicate([this](const FInventoryItemData& Item) { return Item.ItemId == SelectedItemId; });
+			const FString Name = (Sample && !Sample->DisplayName.IsEmpty()) ? Sample->DisplayName.ToString() : GetGoodsLabel(SelectedItemId);
+			Line = FString::Printf(TEXT("Secili: %s x%d  ($%d / adet)"), *Name, Stash->CountItem(true, SelectedItemId),
+				Sample ? Boat->GetBuyPriceForItem(Boat->GetBoatId(), *Sample) : 0);
+		}
+		Txt_SelectedItem->SetText(FText::FromString(Line));
 	}
 
 	if (Txt_MarkupInfo)

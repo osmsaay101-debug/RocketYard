@@ -1,0 +1,23 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_153537_f5_03_boat_patience
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  boat on the pier and server copy of the client found  
+PASS  host's greedy haggling used up his patience (4 offers)  
+PASS  captain refuses even a fair offer from the host now  None
+PASS  client's patience is untouched on the server (100/100)  
+PASS  client sees its own full patience  100.0
+PASS  client sees the host's patience at 0  
+PASS  client's sale went through despite the host's lost patience: Diamond 3 -> 2  
+PASS  the rest of the stash stays (GoldPouch 2)  
+PASS  coins went up by one diamond's price ($500)  
+PASS  client sees its stash and coins  
+PASS  item not in the stash refused  
+PASS  more than the stash holds refused  
+PASS  one bad line refuses the whole sale, nothing taken  
+PASS  zero quantity refused  
+PASS  coins unchanged by refused requests  
+PASS  trade window open on the client, item picked (Diamond)  
+PASS  'Seciliden 1 Sat' sold exactly one Diamond over the network (2 -> 1)  
+PASS  sell-all still sells every contraband item  1100
+screenshots saved: 0 (requested 0)
+RESULT PASS  (18/18 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_153537_f5_03_boat_patience

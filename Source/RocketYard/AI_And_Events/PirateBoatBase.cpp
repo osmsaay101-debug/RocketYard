@@ -10,6 +10,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Engine/DataTable.h"
+#include "GameFramework/PlayerState.h"
 #include "Engine/StaticMesh.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
@@ -106,6 +107,7 @@ void APirateBoatBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 	DOREPLIFETIME(APirateBoatBase, bIsPresent);
 	DOREPLIFETIME(APirateBoatBase, CurrentPatience);
+	DOREPLIFETIME(APirateBoatBase, PlayerPatience);
 	DOREPLIFETIME(APirateBoatBase, BoatIndex);
 }
 
@@ -142,6 +144,7 @@ void APirateBoatBase::SetPresentTonight(bool bPresent)
 	if (bPresent && !bIsPresent)
 	{
 		CurrentPatience = MaxPatience;
+		PlayerPatience.Reset(); // F5-03: every prisoner starts the night with full patience
 	}
 	bIsPresent = bPresent;
 	OnRep_Presence();
@@ -220,9 +223,9 @@ void APirateBoatBase::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	if (CurrentPatience <= 0.f)
+	if (GetPatienceFor(PC->PlayerState) <= 0.f)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan pazarliktan bikti, bu gece kimseyle konusmuyor!")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan seninle pazarliktan bikti, bu gece senden mal almiyor!")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -237,28 +240,85 @@ FText APirateBoatBase::GetInteractPrompt_Implementation() const
 		: FString::Printf(TEXT("[E] %s (Kapali)"), *Label));
 }
 
-bool APirateBoatBase::SellStashToBoat(APC_PrisonerController* Seller, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice)
+bool APirateBoatBase::CanSellItemToBoat(const FInventoryItemData& Item)
+{
+	return CanSellToBoat(Item);
+}
+
+float APirateBoatBase::GetPatienceFor(const APlayerState* PlayerState) const
+{
+	const int32 Id = PlayerState ? PlayerState->GetPlayerId() : INDEX_NONE;
+	for (const FBoatPatienceEntry& Entry : PlayerPatience)
+	{
+		if (Entry.PlayerId == Id)
+		{
+			return Entry.Patience;
+		}
+	}
+	return MaxPatience;
+}
+
+float& APirateBoatBase::PatienceRef(const APlayerState* PlayerState)
+{
+	const int32 Id = PlayerState ? PlayerState->GetPlayerId() : INDEX_NONE;
+	for (FBoatPatienceEntry& Entry : PlayerPatience)
+	{
+		if (Entry.PlayerId == Id)
+		{
+			return Entry.Patience;
+		}
+	}
+	FBoatPatienceEntry& Added = PlayerPatience.AddDefaulted_GetRef();
+	Added.PlayerId = Id;
+	Added.Patience = MaxPatience;
+	return Added.Patience;
+}
+
+bool APirateBoatBase::SellItemsToBoat(APC_PrisonerController* Seller, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice)
 {
 	OutFinalPrice = 0;
 	ACH_Prisoner* Prisoner = Seller ? Cast<ACH_Prisoner>(Seller->GetPawn()) : nullptr;
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!HasAuthority() || !bIsPresent || !Stash || CurrentPatience <= 0.f)
+	if (!HasAuthority() || !bIsPresent || !Stash || !Seller->PlayerState || Lines.Num() == 0 || Lines.Num() > 64
+		|| GetPatienceFor(Seller->PlayerState) <= 0.f)
 	{
 		return false;
 	}
 
-	const int32 BaseOffer = CalculateTotalStashOffer(Prisoner);
-	if (BaseOffer <= 0)
+	// Merge the lines, then check each against what the stash really holds
+	TMap<FName, int32> Wanted;
+	for (const FBoatSaleLine& Line : Lines)
+	{
+		if (Line.ItemId.IsNone() || Line.Quantity <= 0)
+		{
+			return false;
+		}
+		Wanted.FindOrAdd(Line.ItemId) += Line.Quantity;
+	}
+
+	int32 BaseOffer = 0;
+	for (const TPair<FName, int32>& Want : Wanted)
+	{
+		const FInventoryItemData* Sample = Stash->SecretStash.FindByPredicate([&Want](const FInventoryItemData& Item) { return Item.ItemId == Want.Key; });
+		if (!Sample || !CanSellToBoat(*Sample) || Stash->CountItem(true, Want.Key) < Want.Value)
+		{
+			return false;
+		}
+		BaseOffer += GetBuyPriceForItem(GetBoatId(), *Sample) * Want.Value;
+	}
+
+	float& Patience = PatienceRef(Seller->PlayerState);
+	const bool bAccepted = EvaluateHaggleOffer(Seller, BaseOffer, RequestedMarkupPercent, Patience, OutFinalPrice);
+	ForceNetUpdate();
+	if (!bAccepted)
 	{
 		return false;
 	}
 
-	if (!EvaluateHaggleOffer(Seller, BaseOffer, RequestedMarkupPercent, CurrentPatience, OutFinalPrice))
+	for (const TPair<FName, int32>& Want : Wanted)
 	{
-		return false;
+		Stash->TakeItem(true, Want.Key, Want.Value);
 	}
-
-	Stash->SecretStash.RemoveAll([](const FInventoryItemData& Item) { return CanSellToBoat(Item); });
 
 	if (bSendToSharedVault)
 	{
@@ -272,6 +332,30 @@ bool APirateBoatBase::SellStashToBoat(APC_PrisonerController* Seller, bool bSend
 		Stash->AddPersonalCoins(OutFinalPrice);
 	}
 	return true;
+}
+
+bool APirateBoatBase::SellStashToBoat(APC_PrisonerController* Seller, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice)
+{
+	OutFinalPrice = 0;
+	ACH_Prisoner* Prisoner = Seller ? Cast<ACH_Prisoner>(Seller->GetPawn()) : nullptr;
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!Stash)
+	{
+		return false;
+	}
+
+	// Everything the boat buys, as one sale
+	TArray<FBoatSaleLine> Lines;
+	for (const FInventoryItemData& Item : Stash->SecretStash)
+	{
+		if (CanSellToBoat(Item))
+		{
+			FBoatSaleLine& Line = Lines.AddDefaulted_GetRef();
+			Line.ItemId = Item.ItemId;
+			Line.Quantity = FMath::Max(1, Item.Quantity);
+		}
+	}
+	return SellItemsToBoat(Seller, Lines, bSendToSharedVault, RequestedMarkupPercent, OutFinalPrice);
 }
 
 bool APirateBoatBase::EvaluateHaggleOffer(APC_PrisonerController* Seller, int32 BaseOffer, float RequestedMarkupPercent, float& InOutPatience, int32& OutFinalPrice)

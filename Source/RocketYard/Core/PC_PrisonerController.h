@@ -4,6 +4,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Core/RocketYardTypes.h"
 #include "Core/ServerSessions.h"
+#include "AI_And_Events/PirateBoatBase.h"
 #include "PC_PrisonerController.generated.h"
 
 class APlayerState;
@@ -70,6 +71,10 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
 	void Server_SellToNightBoat(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent);
 
+	/** F5-03: sells only the chosen stash items (the server checks them against the stash) */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
+	void Server_SellItemsToNightBoat(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent);
+
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|BlackMarket")
 	void Server_BuyBlackMarketItem(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault);
 
@@ -98,6 +103,12 @@ public:
 	void BP_OnMatchEnded(bool bEscaped, const FText& Reason);
 
 protected:
+	/** F5-03: last sale request time on the server, so a modified client cannot spam haggles */
+	double LastBoatSaleTime = -1000.0;
+
+	/** Shared checks and the result message of both sale RPCs */
+	void HandleBoatSale(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>* Lines, bool bSendToSharedVault, float RequestedMarkupPercent);
+
 	void ResolveContrabandFindInternal(const FInventoryItemData& Item, bool bHandOverToGuard, bool bTimedOut);
 	void ExpirePendingContrabandFinds();
 

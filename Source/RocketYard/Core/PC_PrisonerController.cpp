@@ -199,29 +199,48 @@ void APC_PrisonerController::Server_CancelWorkNode_Implementation(AWorkNodeBase*
 
 void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent)
 {
+	HandleBoatSale(BoatActor, nullptr, bSendToSharedVault, RequestedMarkupPercent);
+}
+
+void APC_PrisonerController::Server_SellItemsToNightBoat_Implementation(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent)
+{
+	HandleBoatSale(BoatActor, &Lines, bSendToSharedVault, RequestedMarkupPercent);
+}
+
+void APC_PrisonerController::HandleBoatSale(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>* Lines, bool bSendToSharedVault, float RequestedMarkupPercent)
+{
+	// Who: this prisoner's own controller and pawn. How far: the server measures 5 m. How often: one haggle per 0.4 s.
 	APawn* MyPawn = GetPawn();
 	if (!BoatActor || !MyPawn || !BoatActor->bIsPresent)
 	{
 		return;
 	}
-
 	if (FVector::Dist(MyPawn->GetActorLocation(), BoatActor->GetActorLocation()) > 500.f)
 	{
 		return;
 	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now - LastBoatSaleTime < 0.4)
+	{
+		return;
+	}
+	LastBoatSaleTime = Now;
 
 	int32 FinalPrice = 0;
-	if (BoatActor->SellStashToBoat(this, bSendToSharedVault, RequestedMarkupPercent, FinalPrice))
+	const bool bSold = Lines
+		? BoatActor->SellItemsToBoat(this, *Lines, bSendToSharedVault, RequestedMarkupPercent, FinalPrice)
+		: BoatActor->SellStashToBoat(this, bSendToSharedVault, RequestedMarkupPercent, FinalPrice);
+	if (bSold)
 	{
 		const FString TargetDest = bSendToSharedVault ? TEXT("Ortak Kasaya") : TEXT("Kişisel Cebine");
 		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Satış tamamlandı: $%d %s eklendi!"), FinalPrice, *TargetDest)), ENotifySeverity::Success);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(BoatActor->CurrentPatience <= 0.f
-			? TEXT("Kaptan pazarliktan bikti, bu gece senden mal almiyor!")
+		Client_ShowStatusMessage(FText::FromString(BoatActor->GetPatienceFor(PlayerState) <= 0.f
+			? TEXT("Kaptan seninle pazarliktan bikti, bu gece senden mal almiyor!")
 			: (BoatActor->CalculateTotalStashOffer(Cast<ACH_Prisoner>(MyPawn)) > 0
-				? TEXT("Kaptan teklifi reddetti! Daha dusuk zam iste.")
+				? TEXT("Kaptan teklifi reddetti! Daha dusuk zam iste ya da zulanda olani sec.")
 				: TEXT("Gizli zulanda satilacak kacak mal yok."))), ENotifySeverity::Warning);
 	}
 }
