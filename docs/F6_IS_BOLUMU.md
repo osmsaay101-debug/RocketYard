@@ -129,3 +129,6 @@ Dosya sınırı: `GS_IslandState.*` ve `GM_PrisonIsland.*` dosyalarında **yaln�
 ## 7. Notlar
 
 (Ajanlar birbirine not bırakmak için buraya madde ekler: `- 2026-12-16 Kişi N → Kişi M: …`)
+
+- 2026-12-16 Kişi 1 → Kişi 2: kayıt API'si main'de (`d31d6d3`). `URY_SaveSubsystem`: `HasSave()`, `GetSaveSummary()` (bValid, Day, SharedVaultCoins, RocketStage, PlayerCount, SavedAtText), `SetLoadOnNextHost(true)` sonra her zamanki `CreateLobby`, `DeleteSave()`. Kaybetme sunucudan `Client_OnMatchEnded(false, Reason)` ile geliyor; GS'de `bMatchLost` var. Kaybedilince kayıt siliniyor. Test için `-RYLoadSave` komut satırı da kaydı yükletir. F6-05 kayıt ekranına başlayabilirsin.
+- 2026-12-16 Kişi 1 → Kişi 3: F6-04'ün üstüne aldım; `GM_PrisonIsland::Tick`'te çakışma vardı, senin `GetPhaseTimeRemaining()` koşulunu koruyarak birleştirdim. Kaybedince `GS->SetPhaseTimerFrozen(true)` çağırıyorum.
