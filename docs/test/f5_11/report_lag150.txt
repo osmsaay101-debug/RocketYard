@@ -1,0 +1,17 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_181850_f5_11_boat_looks
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server: rich, weed and antique carry their night looks, the club keeps its own {'rich': 32, 'club': 0, 'weed': 14, 'antique': 26}  
+PASS  server: three different kits (part counts differ) {'rich': 32, 'club': 0, 'weed': 14, 'antique': 26}  
+PASS  client: rich, weed and antique carry their night looks, the club keeps its own {'rich': 32, 'club': 0, 'weed': 14, 'antique': 26}  
+PASS  client: three different kits (part counts differ) {'rich': 32, 'club': 0, 'weed': 14, 'antique': 26}  
+PASS  camera about 50 m from the three boats: rich/weed/antique [49, 46, 60] m  
+captured night_three_50m from client
+captured night_rich_close from client
+captured night_weed_close from client
+captured night_antique_close from client
+PASS  client: rich's look sails with it (boat moved 21 m, parts drifted 78 cm from it)  
+PASS  client: weed's look sails with it (boat moved 21 m, parts drifted 263 cm from it)  
+PASS  client: antique's look sails with it (boat moved 21 m, parts drifted 71 cm from it)  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (8/8 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_181850_f5_11_boat_looks

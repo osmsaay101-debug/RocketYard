@@ -107,6 +107,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
 	bool IsBoatShown() const;
 
+	/** F5-11: the first (lead) map actor this boat moves, or null */
+	AActor* GetLeadBoatActor() const { return Boats.Num() > 0 ? Boats[0].Actor.Get() : nullptr; }
+
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Voyage)
 	EBoatVoyageState VoyageState = EBoatVoyageState::Away;

@@ -15,6 +15,9 @@ class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UCOMP_BoatVoyage;
+class UMaterialInterface;
+class UStaticMesh;
+class USceneComponent;
 
 
 class APlayerState;
@@ -150,4 +153,30 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> SignalLight;
+
+	/** F5-11: each trader's boat gets its own night look (colour and silhouette), built on every machine */
+	void BuildNightLook();
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<USceneComponent>> NightLookParts;
+
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> KitCube;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> KitCylinder;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> KitSphere;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> KitGlowMat;
+	UPROPERTY()
+	TObjectPtr<UMaterialInterface> KitPaintMat;
+
+public:
+	/** F5-11 (tests): how many night-look parts this boat carries */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
+	int32 GetNightLookPartCount() const { return NightLookParts.Num(); }
+
+	/** F5-11 (tests): the middle of the night-look parts in the world (they sail with the boat) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
+	FVector GetNightLookCenter() const;
 };

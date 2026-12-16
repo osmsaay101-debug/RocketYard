@@ -14,6 +14,9 @@
 #include "Engine/DataTable.h"
 #include "GameFramework/PlayerState.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -105,6 +108,18 @@ APirateBoatBase::APirateBoatBase()
 	SignalLight->SetLightColor(FLinearColor(0.35f, 1.f, 0.45f));
 	SignalLight->SetCastShadows(false);
 
+	// F5-11: parts for the boats' night looks
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> KitCubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> KitCylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> KitSphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> KitGlowFinder(TEXT("/Game/Art/Ships/Shared/M_BoatGlow.M_BoatGlow"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> KitPaintFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+	KitCube = KitCubeFinder.Object;
+	KitCylinder = KitCylFinder.Object;
+	KitSphere = KitSphereFinder.Object;
+	KitGlowMat = KitGlowFinder.Object;
+	KitPaintMat = KitPaintFinder.Object;
+
 	static ConstructorHelpers::FObjectFinder<UDataTable> BoatsFinder(TEXT("/Game/Data/DT_NightBoats.DT_NightBoats"));
 	if (BoatsFinder.Succeeded())
 	{
@@ -147,8 +162,186 @@ void APirateBoatBase::OnRep_BoatIndex()
 		SetActorLocationAndRotation(Spot.Location, FRotator(0.f, Spot.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 		Voyage->SetBoatActors(GetBoatMeshes(BoatIndex), NAME_None, true);
 		Voyage->AddRidersOfClass({ ADiscoBallActor::StaticClass() }); // the strip-club boat's disco ball sails with it
+		BuildNightLook();
 	}
 	SetActorHiddenInGame(BoatIndex == INDEX_NONE);
+}
+
+FVector APirateBoatBase::GetNightLookCenter() const
+{
+	FVector Sum = FVector::ZeroVector;
+	int32 N = 0;
+	for (const USceneComponent* C : NightLookParts)
+	{
+		if (C)
+		{
+			Sum += C->GetComponentLocation();
+			++N;
+		}
+	}
+	return N > 0 ? Sum / N : FVector::ZeroVector;
+}
+
+void APirateBoatBase::BuildNightLook()
+{
+	for (USceneComponent* Old : NightLookParts)
+	{
+		if (Old)
+		{
+			Old->DestroyComponent();
+		}
+	}
+	NightLookParts.Reset();
+
+	// rich (mafia) = white yacht string lights + radar mast; weed (stoner) = big green glowing flag + green lanterns;
+	// antique (drunkard) = mast with a square sail + amber oil lanterns. The strip club has its own neon already.
+	if (GetNetMode() == NM_DedicatedServer || (BoatIndex != 0 && BoatIndex != 2 && BoatIndex != 3) || !KitCube || !KitCylinder || !KitSphere || !KitGlowMat || !KitPaintMat)
+	{
+		return;
+	}
+	AStaticMeshActor* Lead = Cast<AStaticMeshActor>(Voyage->GetLeadBoatActor());
+	UStaticMeshComponent* Hull = Lead ? Lead->GetStaticMeshComponent() : nullptr;
+	if (!Hull || !Hull->GetStaticMesh())
+	{
+		return;
+	}
+
+	// the hull's frame: long axis, centre, deck and top heights in world units
+	const FBox B = Hull->GetStaticMesh()->GetBoundingBox();
+	const FTransform T = Hull->GetComponentTransform();
+	const FVector Ext = B.GetExtent();
+	const bool bLongX = Ext.X >= Ext.Y;
+	const FVector LongLocal = bLongX ? FVector::ForwardVector : FVector::RightVector;
+	const FVector Fwd = T.TransformVectorNoScale(LongLocal).GetSafeNormal();
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd).GetSafeNormal();
+	const FVector Scale = T.GetScale3D().GetAbs();
+	const float HalfLen = (bLongX ? Ext.X * Scale.X : Ext.Y * Scale.Y);
+	const float HalfWid = (bLongX ? Ext.Y * Scale.Y : Ext.X * Scale.X);
+	const float Height = (B.Max.Z - B.Min.Z) * Scale.Z;
+	const FVector Center = T.TransformPosition(FVector(B.GetCenter().X, B.GetCenter().Y, B.Min.Z));
+	const FVector Keel = Center;                                   // bottom of the hull (about the waterline)
+	const FVector Deck = Center + FVector(0.f, 0.f, Height * 0.42f);
+	const FQuat Yaw = FRotationMatrix::MakeFromXZ(Fwd, FVector::UpVector).ToQuat();
+
+	auto Attach = [this, Hull](USceneComponent* C)
+	{
+		C->SetMobility(EComponentMobility::Movable);
+		C->RegisterComponent();
+		C->AttachToComponent(Hull, FAttachmentTransformRules::KeepWorldTransform);
+		NightLookParts.Add(C);
+	};
+	auto AddPart = [this, &Attach, &Yaw](UStaticMesh* Mesh, bool bGlow, const FLinearColor& Color, float Glow, const FVector& At, const FVector& SizeCm, const FQuat& Rot)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this);
+		C->SetStaticMesh(Mesh);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(!bGlow);
+		C->SetWorldLocationAndRotation(At, Yaw * Rot);
+		C->SetWorldScale3D(SizeCm / 100.f);
+		if (UMaterialInstanceDynamic* MID = UMaterialInstanceDynamic::Create(bGlow ? KitGlowMat.Get() : KitPaintMat.Get(), C))
+		{
+			MID->SetVectorParameterValue(TEXT("Color"), Color);
+			if (bGlow)
+			{
+				MID->SetScalarParameterValue(TEXT("Glow"), Glow);
+			}
+			C->SetMaterial(0, MID);
+		}
+		Attach(C);
+		return C;
+	};
+	auto AddLight = [this, &Attach](const FVector& At, const FLinearColor& Color, float Lumens, float Radius)
+	{
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		L->SetIntensityUnits(ELightUnits::Lumens);
+		L->SetIntensity(Lumens);
+		L->SetAttenuationRadius(Radius);
+		L->SetLightColor(Color);
+		L->SetCastShadows(false);
+		L->SetWorldLocation(At);
+		Attach(L);
+	};
+	// a sagging string of glowing bulbs from A to B
+	auto AddString = [this, &AddPart](const FVector& A, const FVector& Bp, int32 Count, float Sag, const FLinearColor& Color, float Size, float Glow)
+	{
+		for (int32 i = 0; i <= Count; ++i)
+		{
+			const float U = static_cast<float>(i) / FMath::Max(1, Count);
+			FVector P = FMath::Lerp(A, Bp, U);
+			P.Z -= Sag * 4.f * U * (1.f - U);
+			AddPart(KitSphere, true, Color, Glow, P, FVector(Size), FQuat::Identity);
+		}
+	};
+	const FQuat Upright = FQuat::Identity;
+
+	if (BoatIndex == 0)
+	{
+		// RICH: a white radar mast on the cabin roof, white masthead light, white bulbs dressing bow-mast-stern, gold strips
+		const FLinearColor White(1.f, 0.95f, 0.85f);
+		const FLinearColor Gold(1.f, 0.72f, 0.25f);
+		const FVector Roof = Center + FVector(0.f, 0.f, Height) - Fwd * HalfLen * 0.1f;
+		const FVector MastTop = Roof + FVector(0.f, 0.f, 420.f);
+		AddPart(KitCylinder, false, FLinearColor(0.92f, 0.92f, 0.95f), 0.f, Roof + FVector(0.f, 0.f, 210.f), FVector(14.f, 14.f, 420.f), Upright);
+		AddPart(KitCube, false, FLinearColor(0.92f, 0.92f, 0.95f), 0.f, MastTop - FVector(0.f, 0.f, 80.f), FVector(16.f, 220.f, 10.f), Upright);
+		AddPart(KitSphere, false, FLinearColor(0.95f, 0.95f, 0.98f), 0.f, Roof + FVector(0.f, 0.f, 260.f) + Fwd * 40.f, FVector(70.f, 70.f, 45.f), Upright);
+		AddPart(KitSphere, true, White, 6.f, MastTop + FVector(0.f, 0.f, 15.f), FVector(36.f), Upright);
+		AddString(Deck + Fwd * HalfLen * 0.95f + FVector(0.f, 0.f, Height * 0.25f), MastTop, 10, 30.f, White, 24.f, 4.f);
+		AddString(MastTop, Deck - Fwd * HalfLen * 0.95f + FVector(0.f, 0.f, Height * 0.25f), 10, 30.f, White, 24.f, 4.f);
+		for (const float S : { -1.f, 1.f })
+		{
+			// gold light strips along both sides of the hull, the yacht's long bright line
+			AddPart(KitCube, true, Gold, 4.f, Deck + Side * S * HalfWid * 0.98f + FVector(0.f, 0.f, Height * 0.1f), FVector(HalfLen * 1.8f, 5.f, 9.f), Upright);
+			AddPart(KitCube, true, Gold, 3.f, Keel + Side * S * HalfWid * 0.9f + FVector(0.f, 0.f, Height * 0.18f), FVector(HalfLen * 1.6f, 5.f, 6.f), Upright);
+		}
+		AddLight(MastTop, White, 2500.f, 700.f);
+		AddLight(Keel + FVector(0.f, 0.f, 20.f), FLinearColor(0.75f, 0.85f, 1.f), 9000.f, 1100.f);
+	}
+	else if (BoatIndex == 2)
+	{
+		// WEED: a tall pole at the stern with a big glowing green flag, green lanterns at the four corners
+		const FLinearColor Green(0.02f, 1.f, 0.06f);
+		const FVector PoleBase = Deck - Fwd * HalfLen * 0.7f;
+		const float PoleH = 560.f;
+		AddPart(KitCylinder, false, FLinearColor(0.45f, 0.36f, 0.18f), 0.f, PoleBase + FVector(0.f, 0.f, PoleH * 0.5f), FVector(12.f, 12.f, PoleH), Upright);
+		AddPart(KitCube, true, Green, 0.55f, PoleBase + FVector(0.f, 0.f, PoleH - 80.f) + Fwd * 125.f, FVector(240.f, 6.f, 150.f), Upright);
+		AddPart(KitCube, true, FLinearColor(1.f, 0.85f, 0.05f), 0.9f, PoleBase + FVector(0.f, 0.f, PoleH - 80.f) + Fwd * 125.f + Side * 5.f, FVector(90.f, 4.f, 90.f), FQuat(FVector::ForwardVector, PI * 0.25f));
+		AddPart(KitCube, true, FLinearColor(1.f, 0.85f, 0.05f), 0.9f, PoleBase + FVector(0.f, 0.f, PoleH - 80.f) + Fwd * 125.f - Side * 5.f, FVector(90.f, 4.f, 90.f), FQuat(FVector::ForwardVector, PI * 0.25f));
+		for (const float L : { -0.8f, 0.8f })
+		{
+			for (const float S : { -1.f, 1.f })
+			{
+				const FVector Post = Deck + Fwd * HalfLen * L + Side * S * HalfWid * 0.85f;
+				AddPart(KitCylinder, false, FLinearColor(0.3f, 0.25f, 0.15f), 0.f, Post + FVector(0.f, 0.f, 60.f), FVector(6.f, 6.f, 120.f), Upright);
+				AddPart(KitSphere, true, Green, 1.5f, Post + FVector(0.f, 0.f, 130.f), FVector(44.f), Upright);
+			}
+		}
+		AddLight(PoleBase + FVector(0.f, 0.f, PoleH - 80.f) + Fwd * 125.f, Green, 3000.f, 800.f);
+		AddLight(Keel + FVector(0.f, 0.f, 20.f), Green, 9000.f, 1100.f);
+	}
+	else
+	{
+		// ANTIQUE: a tall wooden mast with a yard and a square canvas sail, amber oil lanterns strung bow-mast-stern
+		const FLinearColor Amber(1.f, 0.32f, 0.02f);
+		const FVector MastBase = Deck + Fwd * HalfLen * 0.05f;
+		const float MastH = 680.f;
+		const FVector MastTop = MastBase + FVector(0.f, 0.f, MastH);
+		AddPart(KitCylinder, false, FLinearColor(0.32f, 0.2f, 0.1f), 0.f, MastBase + FVector(0.f, 0.f, MastH * 0.5f), FVector(20.f, 20.f, MastH), Upright);
+		// boom and gaff along the hull, a big canvas sail between them (its shape shows from the side), red stripes
+		const FVector SailMid = MastTop - FVector(0.f, 0.f, 300.f) - Fwd * 190.f;
+		AddPart(KitCylinder, false, FLinearColor(0.32f, 0.2f, 0.1f), 0.f, MastTop - FVector(0.f, 0.f, 70.f) - Fwd * 190.f, FVector(10.f, 10.f, 400.f), FQuat(FVector::RightVector, PI * 0.5f));
+		AddPart(KitCylinder, false, FLinearColor(0.32f, 0.2f, 0.1f), 0.f, MastTop - FVector(0.f, 0.f, 530.f) - Fwd * 190.f, FVector(10.f, 10.f, 400.f), FQuat(FVector::RightVector, PI * 0.5f));
+		AddPart(KitCube, true, FLinearColor(0.85f, 0.55f, 0.3f), 0.25f, SailMid, FVector(380.f, 5.f, 450.f), Upright);
+		AddPart(KitCube, true, FLinearColor(0.75f, 0.06f, 0.02f), 0.6f, SailMid + FVector(0.f, 0.f, 110.f) + Side * 4.f, FVector(382.f, 4.f, 40.f), Upright);
+		AddPart(KitCube, true, FLinearColor(0.75f, 0.06f, 0.02f), 0.6f, SailMid + FVector(0.f, 0.f, 110.f) - Side * 4.f, FVector(382.f, 4.f, 40.f), Upright);
+		AddPart(KitCube, true, FLinearColor(0.75f, 0.06f, 0.02f), 0.6f, SailMid - FVector(0.f, 0.f, 110.f) + Side * 4.f, FVector(382.f, 4.f, 40.f), Upright);
+		AddPart(KitCube, true, FLinearColor(0.75f, 0.06f, 0.02f), 0.6f, SailMid - FVector(0.f, 0.f, 110.f) - Side * 4.f, FVector(382.f, 4.f, 40.f), Upright);
+		AddPart(KitCube, true, FLinearColor(0.8f, 0.05f, 0.02f), 1.0f, MastTop + FVector(0.f, 0.f, 25.f) + Fwd * 60.f, FVector(120.f, 3.f, 30.f), Upright);
+		AddString(Deck + Fwd * HalfLen * 0.95f + FVector(0.f, 0.f, Height * 0.2f), MastTop - FVector(0.f, 0.f, 40.f), 6, 60.f, Amber, 36.f, 1.8f);
+		AddString(MastTop - FVector(0.f, 0.f, 40.f), Deck - Fwd * HalfLen * 0.95f + FVector(0.f, 0.f, Height * 0.2f), 6, 60.f, Amber, 36.f, 1.8f);
+		AddLight(SailMid + Side * 220.f, FLinearColor(1.f, 0.55f, 0.2f), 4500.f, 700.f);
+		AddLight(SailMid - Side * 220.f, FLinearColor(1.f, 0.55f, 0.2f), 4500.f, 700.f);
+		AddLight(Keel + FVector(0.f, 0.f, 20.f), Amber, 8000.f, 1100.f);
+	}
 }
 
 FName APirateBoatBase::GetBoatId() const
