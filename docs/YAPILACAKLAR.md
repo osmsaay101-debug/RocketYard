@@ -1249,7 +1249,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ### Kişi 2 — mini oyunlar
 
-- [ ] **F5-06** Her işe kendi mini oyunu; başarısızlık cezası; co-op bonusu — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F5-06** Her işe kendi mini oyunu; başarısızlık cezası; co-op bonusu — ✅ 2026-12-16 · Kişi 3 · 7ed4846 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** L
   - **Dosyalar:** iş mini oyunu widget'ları, `WorkStations/*`
   - **Sorun:** Dört işte de aynı zamanlama çubuğu var: 3 vuruş, hız 1,1 (`PC_PrisonerController_K2.cpp:434`), %28 pencere (`WBP_WorkMiniGameBase.cpp:274`). Başarısızlıkta pencere sunucuya hiçbir şey yollamadan kapanıyor, ceza yok. Co-op bonusu hep kapalı.
@@ -1262,9 +1262,10 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     2. Başarısızlık ürünü azaltsın ya da staminayı harcasın.
     3. Co-op bonusu F1-02'deki sunucu hesabını göstersin.
   - **Bitti sayılır:**
-    - [ ] Dört iş birbirinden farklı oynanıyor.
-    - [ ] Başarısızlığın sonucu görülüyor.
-    - [ ] İki kişi çalışınca bonus ekranda görünüyor.
+    - [x] Dört iş birbirinden farklı oynanıyor.
+    - [x] Başarısızlığın sonucu görülüyor.
+    - [x] İki kişi çalışınca bonus ekranda görünüyor.
+  - Not: F4'te dört iş zaten dünya mekaniğine dönmüştü; eski ortak zamanlama çubuğu haritada yok. Bu maddede şunlar yapıldı. Odun: ritim. Aynı ağaca 0,6–1,2 sn arayla vurmak tempo tutar, ikinci tempodan sonra her vuruş +1 hasar (RITIM xN); 0,6 sn'den hızlı vurmak baltayı kaydırır: hasar yok, -8 dayanıklılık, ekranda RITIM BOZULDU. Sarı zayıf nokta da sürüyor. Maden: kazı, iskelet kurma, göçük (-25 can, ilerleme kaybı) olduğu gibi. Tarla: sıra takibi (yeni). Olgun koçanda [E], sunucunun verdiği 4 adımlı SOL/SAĞ fare sırasını açar; HUD sırayı ve sıradaki adımı gösteriyor. Yanlış tık ya da 6 sn içinde bitirmemek koçanı ezer: mısır yok, 52 sn'de yeniden olgunlaşır, ekranda sebebiyle yazıyor. İstemci yalnızca hangi tuşa bastığını yollar (Server_HarvestClick; sahiplik, 4,2 m mesafe, 80 ms sınır, süreyi sunucu ölçer). Balık: ısırma, gerginlik ve kovalamaca olduğu gibi; artık sepete girince '+1 balık' yazıyor. Co-op: F1-02'deki sunucu kuralı (aynı işi yakında başka biri yapıyor mu) yeni URYWorkCoopSubsystem ile dört işe bağlandı. Birlikte kesilen ağaç +1 kütük, aynı damarda kazınca +1 cevher ve +1 taş, aynı tarlada +1 mısır, aynı kıyıda balık tutunca +1 balık; hepsi ekranda [CO-OP BONUSU! +1, <oyuncu> ile] yazıyor. test_f5_06_work_jobs 20/20, gecikmesiz ve PktLag 150: ritim +1, acele vuruşun dayanıklılık kaybı, tek başına 3 kütük, birlikte 4 kütük ve istemcide co-op yazısı; istemcinin kendi fare tuşlarıyla doğru sıra +1 mısır ve HUD'da sıra; yanlış tık ve süre aşımında koçan ezildi, mısır yok; yanında biri varken +2 mısır; tek başına 2, birlikte 3 cevher; tek başına 1, birlikte 2 balık ve istemcide yazılar. f4_03 21/21, f4_exit_quota 7/7, f4_exit_latejoin 17/17 (ağaç ve tarla testleri yeni kurallara uyarlandı), f4_14 10/10, f4_01 22/22, f2_03 40/40, f4_06_rules 26/26, f4_06_fishing 6/6, smoke PASS.
 
 - [x] **F5-07** Mağara zayıf nokta: yeni tıklama mekaniğini doğrula ve sunucuya bağla — ✅ 2026-12-16 · Kişi 3 · da3c360 · main (PR'sız)
   - **Sahip:** Kişi 2 · **Boyut:** S
