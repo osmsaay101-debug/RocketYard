@@ -1001,7 +1001,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] `NetEmulation.PktLag 150` ile istemcide balık tutmak host kadar zor (2 deneme × 5 balık karşılaştırması PR'da).
   - Not: Su artik haritadaki dort ASeaWaterVolume kutusu (deniz yuzeyi 65); maden, magara ve gizli gecit cebi kapsanmiyor (cep kenari en alcak zemin 556 cm). Tum su kontrolleri USeaWaterLibrary'den geciyor (olta, cirpinan balik, oksijen, ortam sesi). test_f4_06_rules 26/26 (gecikmesiz) ve 25/25 (PktLag=150): madende kafes deniz seviyesinin altindayken ve magarada olta yere dusuyor, hic yuzmuyor; host ve istemci iki isirmayi basmadan gecirince balik kaciyor, ucuncude 0.40 sn tepkiyle tutuluyor; istemcinin 'makara bitti' yalan raporu sunucuda 0.16'da kirpildi; baskasi avi 2 sn'de alamiyor, 10.5 sn'de alabiliyor. test_f4_06_fishing PktLag=150, 2 tur x 5 balik, ayni bot: once host 3.7 sn / tehlike 0, istemci 6.6 sn / tehlike 0.22; sonra host 3.72 sn, istemci 4.06 sn, ikisi de tehlike 0, hepsi 5/5. F2-04 89/89, F3-10 33/33, duman 14/14.
 
-- [ ] **F4-07** Suya düşen oyuncu için durum
+- [ ] **F4-07** Suya düşen oyuncu için durum — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 (+ Kişi 3 yüzme klibi F3-04) · **Boyut:** M
   - **Dosyalar:** `CH_Prisoner`
   - **Sorun:** Suya düşen oyuncu için bir durum tanımlı değil.
