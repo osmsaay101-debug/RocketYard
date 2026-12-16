@@ -649,7 +649,15 @@ void APC_PrisonerController_K2::OpenRocketAssembly(ARocketSiteBase* RocketSite)
 
 void APC_PrisonerController_K2::OpenMatchEndScreen(bool bEscaped, const FText& Reason)
 {
-	if (!IsLocalController() || !MatchEndClass)
+	if (!IsLocalController())
+	{
+		return;
+	}
+	if (!MatchEndClass)
+	{
+		MatchEndClass = LoadClass<UWBP_MatchEndBase>(nullptr, TEXT("/Game/UI/WBP_MatchEnd.WBP_MatchEnd_C"));
+	}
+	if (!MatchEndClass)
 	{
 		return;
 	}

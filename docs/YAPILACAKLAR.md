@@ -1419,6 +1419,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
   - **Dosyalar:** ana menü, maç sonu widget'ları
   - **Bitti sayılır:**
     - [ ] F6-02 ve F6-03'teki her durum için ekran var ve PIE'de görülüyor.
+      - ⚠️ Kısmen: Bağlantı hatası (`WBP_ConnectionError`) ve kaybetme/kaçış ekranları (`WBP_MatchEndBase`: `KAYBETTİNİZ` / `ADADAN KAÇTIN!` / `Menüye Dön`) tamamlandı ve PIE'de doğrulandı (`test_f6_05_screens.py` 12/12 PASS gecikmesiz ve `-PktLag=150`, ekran görüntüleri `docs/test/f6_05/`, duman testi 14/14 PASS). Ana menüdeki "Kaydı yükle" düğmesi Kişi 1'in `RY_SaveSubsystem` API'sini (`F6-02`) `main`'e koymasını bekliyor.
 
 ### Kişi 3
 

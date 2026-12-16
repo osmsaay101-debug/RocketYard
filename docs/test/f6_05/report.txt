@@ -1,0 +1,22 @@
+output folder: C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_194711_f6_05_screens
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  host MatchEnd visible for loss  
+PASS  client MatchEnd visible for loss  
+host loss screen: title='KAYBETTİNİZ' reason='3 gün üst üste kota tutmadı!' return_btn='Menüye Dön'
+PASS  loss title is KAYBETTİNİZ  KAYBETTİNİZ
+PASS  loss reason matches  3 gün üst üste kota tutmadı!
+PASS  return button text is Menüye Dön  Menüye Dön
+PASS  PlayAgain visible on host  
+PASS  client loss title is KAYBETTİNİZ  KAYBETTİNİZ
+PASS  PlayAgain collapsed on client  
+screenshot requested: loss_screen
+PASS  host MatchEnd visible for escape  
+host escape screen: title='ADADAN KAÇTIN!'
+PASS  escape title preserved (ADADAN KAÇTIN!)  ADADAN KAÇTIN!
+screenshot requested: escape_screen
+PASS  ConnectionError modal visible  
+PASS  ConnectionError shows Bağlantı zaman aşımı  Bağlantı zaman aşımı
+screenshot requested: connection_error_timeout
+screenshots saved: 3 (requested 3)
+RESULT PASS  (12/12 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard_K2/Saved/PieTests/20261216_194711_f6_05_screens

@@ -40,7 +40,7 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 	Btn_PlayAgain = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PlayAgain"), TEXT("Tekrar Oyna"), FLinearColor(0.16f, 0.56f, 0.34f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_PlayAgain, 8.f);
 
-	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Ana Menu"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Menüye Dön"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ReturnToMenu, 8.f);
 }
 
@@ -67,6 +67,10 @@ void UWBP_MatchEndBase::NativeConstruct()
 	if (Btn_ReturnToMenu)
 	{
 		Btn_ReturnToMenu->OnClicked.AddDynamic(this, &UWBP_MatchEndBase::HandleReturnClicked);
+		if (UTextBlock* ReturnLbl = Cast<UTextBlock>(Btn_ReturnToMenu->GetChildAt(0)))
+		{
+			ReturnLbl->SetText(FText::FromString(TEXT("Menüye Dön")));
+		}
 	}
 }
 
@@ -89,8 +93,8 @@ void UWBP_MatchEndBase::InitMatchResult(bool bEscaped, const FText& Reason)
 	if (Txt_ResultTitle)
 	{
 		Txt_ResultTitle->SetText(bEscaped
-			? FText::FromString(TEXT("ADADAN KACTIN!"))
-			: FText::FromString(TEXT("ADADA MAHSUR KALDIN!")));
+			? FText::FromString(TEXT("ADADAN KAÇTIN!"))
+			: FText::FromString(TEXT("KAYBETTİNİZ")));
 		Txt_ResultTitle->SetColorAndOpacity(FSlateColor(bEscaped
 			? FLinearColor(0.25f, 0.95f, 0.45f, 1.f)
 			: FLinearColor(0.95f, 0.25f, 0.25f, 1.f)));
