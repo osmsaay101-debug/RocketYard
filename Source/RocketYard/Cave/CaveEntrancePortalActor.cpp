@@ -1,6 +1,9 @@
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Components/BoxComponent.h"
+#include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/LatentActionManager.h"
 #include "Engine/LevelStreaming.h"
 #include "EngineUtils.h"
@@ -28,12 +31,24 @@ ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 	EntranceTrigger->SetBoxExtent(FVector(250.f, 360.f, 260.f));
 	EntranceTrigger->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
 	EntranceTrigger->SetGenerateOverlapEvents(true);
+
+	// F6-06: Preload sphere attached in C++ (no map save needed) to start async streaming on approach.
+	ApproachPreloadSphere = CreateDefaultSubobject<USphereComponent>(TEXT("ApproachPreloadSphere"));
+	ApproachPreloadSphere->SetupAttachment(PortalMesh);
+	ApproachPreloadSphere->InitSphereRadius(ApproachPreloadRadius);
+	ApproachPreloadSphere->SetCollisionProfileName(TEXT("OverlapAllDynamic"));
+	ApproachPreloadSphere->SetGenerateOverlapEvents(true);
 }
 
 void ACaveEntrancePortalActor::BeginPlay()
 {
 	Super::BeginPlay();
 
+	if (ApproachPreloadSphere)
+	{
+		ApproachPreloadSphere->SetSphereRadius(ApproachPreloadRadius);
+		ApproachPreloadSphere->OnComponentBeginOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleApproachBeginOverlap);
+	}
 	if (EntranceTrigger)
 	{
 		EntranceTrigger->OnComponentBeginOverlap.AddDynamic(this, &ACaveEntrancePortalActor::HandleTriggerBeginOverlap);
@@ -71,12 +86,17 @@ void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
 		return;
 	}
 	const bool bInside = IsInsideCaveZone(Me->GetActorLocation());
-	EmptyTime = bInside ? 0.f : EmptyTime + InsideRefreshInterval;
+	const bool bNear = IsNearCaveEntrance(Me->GetActorLocation());
+	EmptyTime = (bInside || bNear) ? 0.f : EmptyTime + InsideRefreshInterval;
 	if (bInside && !bClientInteriorLoaded)
 	{
 		EnsureInteriorLoadedForPrisoner(Me);
 	}
-	else if (!bInside && bClientInteriorLoaded && EmptyTime >= UnloadAfterEmptySeconds)
+	else if (bNear && !bClientInteriorLoaded)
+	{
+		RequestAsyncInteriorLoad(false);
+	}
+	else if (!bInside && !bNear && bClientInteriorLoaded && EmptyTime >= UnloadAfterEmptySeconds)
 	{
 		InsidePrisoners.Remove(Me);
 		if (bHideVeilWhenInside && DarknessVeilMesh)
@@ -97,10 +117,21 @@ void ACaveEntrancePortalActor::RefreshInsideByLocation()
 	}
 
 	TSet<TWeakObjectPtr<ACH_Prisoner>> Now;
+	bool bAnyNearEntrance = false;
 	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
 	{
 		ACH_Prisoner* Prisoner = *It;
-		if (!IsValid(Prisoner) || !IsInsideCaveZone(Prisoner->GetActorLocation()))
+		if (!IsValid(Prisoner))
+		{
+			continue;
+		}
+		const FVector PLoc = Prisoner->GetActorLocation();
+		if (IsNearCaveEntrance(PLoc))
+		{
+			bAnyNearEntrance = true;
+			RequestAsyncInteriorLoad(true);
+		}
+		if (!IsInsideCaveZone(PLoc))
 		{
 			continue;
 		}
@@ -126,9 +157,9 @@ void ACaveEntrancePortalActor::RefreshInsideByLocation()
 		}
 	}
 	InsidePrisoners = MoveTemp(Now);
-	EmptyTime = InsidePrisoners.Num() > 0 ? 0.f : EmptyTime + InsideRefreshInterval;
+	EmptyTime = (InsidePrisoners.Num() > 0 || bAnyNearEntrance) ? 0.f : EmptyTime + InsideRefreshInterval;
 
-	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && bInteriorLoaded
+	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && !bAnyNearEntrance && bInteriorLoaded
 		&& EmptyTime >= UnloadAfterEmptySeconds)
 	{
 		UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
@@ -142,6 +173,108 @@ bool ACaveEntrancePortalActor::IsInsideCaveZone(const FVector& Location) const
 	const float SideDot = FVector::DotProduct(Delta, GetActorForwardVector());
 	const float Lateral = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));
 	return SideDot >= -100.f && SideDot <= 9500.f && Lateral <= 2800.f && Location.Z <= 950.f;
+}
+
+bool ACaveEntrancePortalActor::IsNearCaveEntrance(const FVector& Location) const
+{
+	return FVector::DistSquared(Location, GetActorLocation()) <= FMath::Square(ApproachPreloadRadius);
+}
+
+bool ACaveEntrancePortalActor::IsInteriorStreamingReady() const
+{
+	if (!bEnableLevelStreaming || CaveInteriorLevelName.IsNone())
+	{
+		return true;
+	}
+	if (const ULevelStreaming* StreamingLevel = UGameplayStatics::GetStreamingLevel(this, CaveInteriorLevelName))
+	{
+		return StreamingLevel->IsLevelLoaded() && StreamingLevel->IsLevelVisible();
+	}
+	return HasAuthority() ? bInteriorLoaded : bClientInteriorLoaded;
+}
+
+void ACaveEntrancePortalActor::RequestAsyncInteriorLoad(bool bForServer)
+{
+	if (!bEnableLevelStreaming || CaveInteriorLevelName.IsNone())
+	{
+		return;
+	}
+	const bool bAlreadyRequested = bForServer ? bInteriorLoaded : bClientInteriorLoaded;
+	if (bAlreadyRequested)
+	{
+		return;
+	}
+
+	// F6-06: Strictly non-blocking async level streaming (never call FlushLevelStreaming(Full)!).
+	if (ULevelStreaming* StreamingLevel = UGameplayStatics::GetStreamingLevel(this, CaveInteriorLevelName))
+	{
+		StreamingLevel->bShouldBlockOnLoad = false;
+		StreamingLevel->SetShouldBeLoaded(true);
+		StreamingLevel->SetShouldBeVisible(true);
+	}
+	else
+	{
+		UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, false, MakeLatentInfo());
+	}
+
+	if (bForServer)
+	{
+		bInteriorLoaded = true;
+	}
+	else
+	{
+		bClientInteriorLoaded = true;
+	}
+}
+
+void ACaveEntrancePortalActor::TriggerLocalTransitionFade(ACH_Prisoner* Prisoner)
+{
+	if (!Prisoner || !Prisoner->IsLocallyControlled())
+	{
+		return;
+	}
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	if ((Now - LastFadeWorldTime) < 1.5)
+	{
+		return;
+	}
+	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
+	{
+		if (APlayerCameraManager* CamMgr = PC->PlayerCameraManager)
+		{
+			CamMgr->StartCameraFade(0.85f, 0.0f, 0.45f, FLinearColor::Black, false, false);
+			LastFadeWorldTime = Now;
+			++LocalFadeCount;
+		}
+	}
+}
+
+void ACaveEntrancePortalActor::HandleApproachBeginOverlap(
+	UPrimitiveComponent* OverlappedComp,
+	AActor* OtherActor,
+	UPrimitiveComponent* OtherComp,
+	int32 OtherBodyIndex,
+	bool bFromSweep,
+	const FHitResult& SweepResult)
+{
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor);
+	if (!Prisoner)
+	{
+		return;
+	}
+	if (HasAuthority())
+	{
+		RequestAsyncInteriorLoad(true);
+	}
+	else if (Prisoner->IsLocallyControlled())
+	{
+		RequestAsyncInteriorLoad(false);
+	}
 }
 
 void ACaveEntrancePortalActor::EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Prisoner)
@@ -166,32 +299,13 @@ void ACaveEntrancePortalActor::EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Pri
 
 	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
 	{
-		const bool bNeedsLoad = HasAuthority() ? !bInteriorLoaded : (Prisoner->IsLocallyControlled() && !bClientInteriorLoaded);
-		if (bNeedsLoad)
+		if (HasAuthority())
 		{
-			// Synchronous load + flush so cave floor & walls exist immediately for Alt+P / inside spawns!
-			if (ULevelStreaming* StreamingLevel = UGameplayStatics::GetStreamingLevel(this, CaveInteriorLevelName))
-			{
-				StreamingLevel->bShouldBlockOnLoad = true;
-				StreamingLevel->SetShouldBeLoaded(true);
-				StreamingLevel->SetShouldBeVisible(true);
-			}
-			else
-			{
-				UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, true, MakeLatentInfo());
-			}
-			if (UWorld* World = GetWorld())
-			{
-				World->FlushLevelStreaming(EFlushLevelStreamingType::Full);
-			}
-			if (HasAuthority())
-			{
-				bInteriorLoaded = true;
-			}
-			else
-			{
-				bClientInteriorLoaded = true;
-			}
+			RequestAsyncInteriorLoad(true);
+		}
+		else if (Prisoner->IsLocallyControlled())
+		{
+			RequestAsyncInteriorLoad(false);
 		}
 	}
 }
@@ -220,25 +334,24 @@ void ACaveEntrancePortalActor::HandleTriggerBeginOverlap(
 		}
 	}
 
-	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
+	if (Prisoner->IsLocallyControlled())
 	{
-		DarknessVeilMesh->SetVisibility(false, true);
+		if (bHideVeilWhenInside && DarknessVeilMesh)
+		{
+			DarknessVeilMesh->SetVisibility(false, true);
+		}
+		TriggerLocalTransitionFade(Prisoner);
 	}
 
 	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())
 	{
 		if (HasAuthority())
 		{
-			if (!bInteriorLoaded)
-			{
-				UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, false, MakeLatentInfo());
-				bInteriorLoaded = true;
-			}
+			RequestAsyncInteriorLoad(true);
 		}
-		else if (Prisoner->IsLocallyControlled() && !bClientInteriorLoaded)
+		else if (Prisoner->IsLocallyControlled())
 		{
-			UGameplayStatics::LoadStreamLevel(this, CaveInteriorLevelName, true, false, MakeLatentInfo());
-			bClientInteriorLoaded = true;
+			RequestAsyncInteriorLoad(false);
 		}
 	}
 }
@@ -273,9 +386,13 @@ void ACaveEntrancePortalActor::HandleTriggerEndOverlap(
 		}
 	}
 
-	if (Prisoner->IsLocallyControlled() && bHideVeilWhenInside && DarknessVeilMesh)
+	if (Prisoner->IsLocallyControlled())
 	{
-		DarknessVeilMesh->SetVisibility(true, true);
+		if (bHideVeilWhenInside && DarknessVeilMesh)
+		{
+			DarknessVeilMesh->SetVisibility(true, true);
+		}
+		TriggerLocalTransitionFade(Prisoner);
 	}
 
 	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone())

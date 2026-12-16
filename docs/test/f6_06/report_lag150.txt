@@ -1,0 +1,10 @@
+output folder: C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261216_195732_f6_06_cave_async
+starting 2 player PIE
+PIE ready: 2 worlds
+approached cave portal at <Struct 'Vector' (0x0000015F347BB940) {x: -1800.000000, y: -700.000000, z: 620.000000}>
+PASS  approach preloaded cave interior on server & client  srv=True cli=True
+PASS  cave interior streamed and ready on both server & client  srv_ready=True cli_ready=True
+PASS  local camera transition fade triggered on host & client  srv_fade=1 cli_fade=1
+PASS  max frame time during cave approach+entry < 100 ms  max_ms=30.8 samples=93
+screenshots saved: 0 (requested 0)
+RESULT PASS  (4/4 checks passed, 0 errors)  -> C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261216_195732_f6_06_cave_async

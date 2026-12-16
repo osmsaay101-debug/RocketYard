@@ -1420,7 +1420,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ### Kişi 3
 
-- [ ] **F6-06** Mağara girişinde donma olmasın: async yükleme ve geçiş görseli — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f6-06-magara-async-yukleme
+- [x] **F6-06** Mağara girişinde donma olmasın: async yükleme ve geçiş görseli — ✅ 2026-12-16 · Kişi 3 · main (PR'sız)
   - **Sahip:** Kişi 3 (+ Kişi 1) · **Boyut:** S
   - **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp:97` (`FlushLevelStreaming(Full)`)
   - **Sorun:** Mağaraya girişte seviye beklemeli yükleniyor; kısa bir donma oluyor.
@@ -1428,7 +1428,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     1. Seviyeyi oyuncu girişe yaklaşınca async yükle.
     2. Geçişte kısa bir kararma ya da tünel efekti göster.
   - **Bitti sayılır:**
-    - [ ] Girişte 100 ms üstü kare yok.
+    - [x] Girişte 100 ms üstü kare yok (`FlushLevelStreaming(Full)` ve `bShouldBlockOnLoad=true` kaldırıldı; 1800 cm yaklaşma ön yükleme küresi + yerel `StartCameraFade` eklendi. `test_f6_06_cave_async.py` 4/4 gecikmesiz `max_ms=36.9 < 100 ms` ve `PktLag=150` 4/4 `max_ms=30.8 < 100 ms`; `test_f4_05_cave.py` 21/21, duman testi 14/14 PASS; raporlar `docs/test/f6_06/`).
 
 ### Acil düzeltmeler
 

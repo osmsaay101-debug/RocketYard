@@ -6,6 +6,7 @@
 
 class ACH_Prisoner;
 class UBoxComponent;
+class USphereComponent;
 class UPrimitiveComponent;
 class UStaticMeshComponent;
 
@@ -33,12 +34,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
 	bool IsInteriorLoadedOnThisClient() const { return bClientInteriorLoaded; }
 
-	/** Synchronously loads cave interior if a prisoner spawns inside the cave (e.g. PIE Alt+P Play From Here). */
+	/** F6-06: True once the streamed cave sublevel is actually loaded & visible (async). */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
+	bool IsInteriorStreamingReady() const;
+
+	/** F6-06: Number of local camera transition fades triggered on this machine. */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
+	int32 GetLocalFadeCount() const { return LocalFadeCount; }
+
+	/** Async-loads cave interior when a prisoner spawns/enters inside the cave (F6-06: no blocking FlushLevelStreaming). */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
 	void EnsureInteriorLoadedForPrisoner(ACH_Prisoner* Prisoner);
 
 	/** True for a point inside the cave behind this portal (the tunnel, the mine and the crystal chambers). */
 	bool IsInsideCaveZone(const FVector& Location) const;
+
+	/** F6-06: True while a prisoner is approaching the entrance (keeps async preload warm until they enter or walk away). */
+	bool IsNearCaveEntrance(const FVector& Location) const;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
 	TObjectPtr<UStaticMeshComponent> PortalMesh;
@@ -48,6 +60,13 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
 	TObjectPtr<UBoxComponent> EntranceTrigger;
+
+	/** F6-06: C++ approach sphere that preloads the cave sublevel asynchronously before the player reaches the portal. */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
+	TObjectPtr<USphereComponent> ApproachPreloadSphere;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
+	float ApproachPreloadRadius = 1800.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Cave")
 	FName CaveInteriorLevelName = FName(TEXT("Map_Cave_Interior"));
@@ -59,6 +78,15 @@ public:
 	bool bHideVeilWhenInside = true;
 
 protected:
+	UFUNCTION()
+	void HandleApproachBeginOverlap(
+		UPrimitiveComponent* OverlappedComp,
+		AActor* OtherActor,
+		UPrimitiveComponent* OtherComp,
+		int32 OtherBodyIndex,
+		bool bFromSweep,
+		const FHitResult& SweepResult);
+
 	UFUNCTION()
 	void HandleTriggerBeginOverlap(
 		UPrimitiveComponent* OverlappedComp,
@@ -91,8 +119,13 @@ private:
 	static constexpr float UnloadAfterEmptySeconds = 1.5f;
 	float EmptyTime = 0.f;
 
+	void RequestAsyncInteriorLoad(bool bForServer);
+	void TriggerLocalTransitionFade(ACH_Prisoner* Prisoner);
+
 	TSet<TWeakObjectPtr<ACH_Prisoner>> InsidePrisoners;
 	bool bInteriorLoaded = false;
 	bool bClientInteriorLoaded = false;
 	int32 LatentUUID = 1000;
+	int32 LocalFadeCount = 0;
+	double LastFadeWorldTime = -10.0;
 };
