@@ -47,6 +47,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void ExhaustStaminaLater(ACH_Prisoner* Prisoner);
 
+	/** Spawns an actor of Class in WorldContext's world right away (Python has no deferred spawn); null in Shipping */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
+	static AActor* SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> Class, FVector Location, FRotator Rotation);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };

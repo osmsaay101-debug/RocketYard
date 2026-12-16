@@ -69,6 +69,22 @@ void URYTestLibrary::CallLater(UObject* Target, const FString& Command, float De
 #endif
 }
 
+AActor* URYTestLibrary::SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> Class, FVector Location, FRotator Rotation)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (!World || !Class)
+	{
+		return nullptr;
+	}
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	return World->SpawnActor<AActor>(Class, Location, Rotation, Params);
+#else
+	return nullptr;
+#endif
+}
+
 void URYTestLibrary::MoveLater(AActor* Target, FVector Location, float DelaySeconds)
 {
 #if !UE_BUILD_SHIPPING

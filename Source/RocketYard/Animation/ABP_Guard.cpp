@@ -11,7 +11,7 @@ namespace
 		static ConstructorHelpers::FObjectFinder<UAnimSequence> Finder(TEXT("/Game/Art/Characters/Rigged/" Name "." Name)); \
 		return Finder.Succeeded() ? Finder.Object : nullptr; }()
 
-	FRYClip MakeClip(UAnimSequence* Anim, float Start = 0.f, float End = -1.f, bool bLoop = false, float Rate = 1.f)
+	FRYClip MakeGuardClip(UAnimSequence* Anim, float Start = 0.f, float End = -1.f, bool bLoop = false, float Rate = 1.f)
 	{
 		FRYClip Clip;
 		Clip.Anim = Anim;
@@ -41,15 +41,15 @@ UABP_Guard::UABP_Guard()
 		Locomotion = LocomotionFinder.Object;
 	}
 
-	Trip = MakeClip(RY_GUARD_CLIP("Anim_Guard_V3_Trip"));
-	StandUp = MakeClip(RY_GUARD_CLIP("Anim_Guard_V3_StandUp"), StandUpStart, StandUpEnd, false, StandUpRate);
+	Trip = MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Trip"));
+	StandUp = MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_StandUp"), StandUpStart, StandUpEnd, false, StandUpRate);
 
 	// EGuardAct order without None: Watch, Point, Search, Inspect
 	Acts = {
-		MakeClip(RY_GUARD_CLIP("Anim_Guard_V3_Watch"), 0.f, -1.f, true),
-		MakeClip(RY_GUARD_CLIP("Anim_Guard_V3_Point"), 0.f, -1.f, true),
-		MakeClip(RY_GUARD_CLIP("Anim_Guard_V3_Search"), 0.f, -1.f, true),
-		MakeClip(RY_GUARD_CLIP("Anim_Guard_V3_Inspect"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Watch"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Point"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Search"), 0.f, -1.f, true),
+		MakeGuardClip(RY_GUARD_CLIP("Anim_Guard_V3_Inspect"), 0.f, -1.f, true),
 	};
 }
 
