@@ -1135,7 +1135,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - Not: Konum kontrolü 0,1 sn'de bir; iç seviye 1,5 sn boş kalınca boşaltılıyor. test_f4_05_cave 21/21 gecikmesiz ve PktLag 150; ışınlanan iki oyuncu z 554-571'de tünel zeminine iniyor. Raporlar docs/test/f4_16/.
 
 ### Acil düzeltmeler
-- [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor — ✅ 2026-12-16 · Kişi 3 · 7999430 · main (PR'sız)
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior.umap`, `Map_Island_Main` içindeki `Cave_*` modelleri
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-06 sırasında).
@@ -1146,8 +1146,9 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. İç seviyeden ana haritada ikizi olan modelleri sil (ya da çarpışmalarını kapat); oyun aktörlerini bırak.
     2. Ana haritadaki kopyanın kuyu deliğinin ve çarpışmasının doğru olduğunu kontrol et.
   - **Bitti sayılır:**
-    - [ ] İç seviye yüklüyken `test_f4_04_elevator` geçiyor (iki oyuncu, gecikmesiz ve PktLag 150).
-    - [ ] `test_f4_05_cave` geçiyor; mağara içi görsel olarak değişmedi (önce/sonra görüntü).
+    - [x] İç seviye yüklüyken `test_f4_04_elevator` geçiyor (iki oyuncu, gecikmesiz ve PktLag 150).
+    - [x] `test_f4_05_cave` geçiyor; mağara içi görsel olarak değişmedi (önce/sonra görüntü).
+  - Not: Teşhis düzeltmesi: iç seviyedeki modellerin ana haritada ikizi yok (probe_cave_duplicates.py: 69 modelin 0'ı). Asıl sebep kuyunun üstündeki üç şeydi: salon zeminindeki kuyu deliği asansöre göre 69 cm kaymıştı; iki süs rayı (Cave_Rail_Hall_2/3) deliğin üstünden geçiyordu; bir kaya yığını (Cave_FloorBoulders_4) kuyuya taşıyordu. Delik 280x280 cm olarak ortalandı (Tools/Blender/recarve_central_hall_shaft_f4_h1.py), raylar deliğin kenarında bitecek şekilde kısaltıldı, kaya 1,2 m kaydırıldı (Tools/UE5/fix_f4_h1_shaft_props.py). test_f4_04_elevator iç seviye sürüşün her karesinde yüklüyken 13/13 (gecikmesiz ve PktLag 150), test_f4_05_cave 21/21. Önce/sonra görüntüleri docs/img/f4_h1/: tek görünür fark kafesin yanındaki kayanın yeri.
 
 ### Faz çıkış testi
 - [ ] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.
