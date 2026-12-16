@@ -1,0 +1,22 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_201826_f6_02_load
+starting 2 player PIE
+PIE ready: 2 worlds
+expected: {'day': 5, 'vault': 777, 'parts': ['RocketFrame'], 'streak': 0, 'targets': {'Wood': 58, 'Stone': 26, 'Hay': 33, 'Fish': 23}, 'host': {'coins': 222, 'number': 1490, 'susp': 25.0}, 'client': {'coins': 111, 'number': 5237, 'susp': 44.0}}
+PASS  the game mode opened the island from the save  
+PASS  server: day 5 (want 5), HUD GUN 5 | GUNDUZ  
+PASS  server: vault $777  
+PASS  server: the rocket parts ['RocketFrame']  
+PASS  server: quota streak 0  
+PASS  server: today's targets {'Wood': 58, 'Stone': 26, 'Hay': 33, 'Fish': 23}  
+PASS  client: day 5 (want 5), HUD GUN 5 | GUNDUZ  
+PASS  client: vault $777  
+PASS  client: the rocket parts ['RocketFrame']  
+PASS  client: quota streak 0  
+PASS  client: today's targets {'Wood': 58, 'Stone': 26, 'Hay': 33, 'Fish': 23}  
+PASS  host gets back {'coins': 222, 'number': 1490, 'susp': 25.0} (want {'coins': 222, 'number': 1490, 'susp': 25.0})  
+PASS  host sees its own money $222 and #1490 on its machine  
+PASS  client gets back {'coins': 111, 'number': 5237, 'susp': 44.0} (want {'coins': 111, 'number': 5237, 'susp': 44.0})  
+PASS  client sees its own money $111 and #5237 on its machine  
+screenshot requested: loaded_day5_host
+screenshots saved: 1 (requested 1)
+RESULT PASS  (15/15 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_201826_f6_02_load

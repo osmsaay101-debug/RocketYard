@@ -1,0 +1,47 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_201736_f6_02_save_penalty
+starting 2 player PIE
+PIE ready: 2 worlds
+table day 1: {'Wood': 33, 'Stone': 13, 'Hay': 20, 'Fish': 10}, rows [['Wood', 'Stone', 'Hay', 'Fish'], ['50', '20', '30', '15'], ['10', '5', '5', '5']]
+PASS  day 1 targets are the plain table targets {'Wood': 33, 'Stone': 13, 'Hay': 20, 'Fish': 10}  
+PASS  no save before the first morning  
+until 'evening' met after 0.02 s
+until 'night' met after 0.02 s
+until 'both see the missed-quota notice' met after 0.02 s
+PASS  day 1 missed: streak 1 on the server and 1 on the client  
+carried deficit: {'Wood': 33, 'Stone': 13, 'Hay': 20, 'Fish': 10}
+PASS  all of day 1's missing amount is carried {'Wood': 33, 'Stone': 13, 'Hay': 20, 'Fish': 10}  
+PASS  everyone +15 suspicion {0: 15, 1: 15}  
+PASS  the boats still pay full after one missed day (1.00)  
+until 'day 2 on both' met after 0.05 s
+until 'both see the carried amount' met after 0.02 s
+PASS  day 2 targets = table + yesterday's missing amount (capped at the day's own target) {'Wood': 72, 'Stone': 29, 'Hay': 43, 'Fish': 23} vs {'Wood': 72, 'Stone': 29, 'Hay': 43, 'Fish': 23}  
+PASS  server HUD shows the bigger targets {'Wood': '0 / 72', 'Stone': '0 / 29', 'Hay': '0 / 43', 'Fish': '0 / 23'}  
+PASS  client HUD shows the bigger targets {'Wood': '0 / 72', 'Stone': '0 / 29', 'Hay': '0 / 43', 'Fish': '0 / 23'}  
+PASS  the island was saved this morning (day 2, 2026-12-16 20:17)  
+until 'evening' met after 0.02 s
+until 'night' met after 0.02 s
+until 'both see the reward cut' met after 0.02 s
+PASS  day 2 missed: streak 2 (client 2)  
+PASS  tonight the boats pay 75% (server 0.75, client 0.75)  
+Diamond on Mafia: table 500, server 375, client 375
+PASS  a Diamond is worth 75% of its price on both machines (375 / 375)  
+until 'day 3 on both' met after 0.12 s
+PASS  the reward cut ends with the night (pay 1.00)  
+until 'evening' met after 0.02 s
+until 'night' met after 0.02 s
+until 'both see the energy cut warning' met after 0.02 s
+PASS  day 3 missed: streak 3  
+until 'day 4 on both' met after 0.05 s
+PASS  day 4: everyone's maximum energy is 80 (host 80.0, client on the server 80.0, client on its machine 80.0)  
+PASS  the client's energy bar is full against the lower maximum (1.00)  
+until 'evening' met after 0.02 s
+until 'night' met after 0.02 s
+PASS  day 4 done: the streak is reset (0) and the boats pay full (1.00)  
+PASS  nothing is carried after a completed day  
+until 'day 5 on both' met after 0.07 s
+PASS  day 5: the energy is back to 100 (host 100.0, client 100.0)  
+PASS  day 5 targets are the plain table targets {'Wood': 58, 'Stone': 26, 'Hay': 33, 'Fish': 23}  
+PASS  the day-5 save: day 5, vault $777, 2 prisoners (2026-12-16 20:18)  
+expected after loading: {'day': 5, 'vault': 777, 'parts': ['RocketFrame'], 'streak': 0, 'targets': {'Wood': 58, 'Stone': 26, 'Hay': 33, 'Fish': 23}, 'host': {'coins': 222, 'number': 1490, 'susp': 25.0}, 'client': {'coins': 111, 'number': 5237, 'susp': 44.0}}
+screenshots saved: 0 (requested 0)
+RESULT PASS  (22/22 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_201736_f6_02_save_penalty

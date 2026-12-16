@@ -1,0 +1,15 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_202234_f6_02_lose_solitary
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  there is a save before losing  
+PASS  one prisoner in the cell does not lose the island  
+until 'both machines show the lost island' met after 0.38 s
+PASS  server: the end screen is up: ADADA MAHSUR KALDIN! | Herkes ayni anda hucrede: kacis plani coktu. Mudur hepinizi ana cezaevine sevk etti.  
+PASS  server: the island is lost on its machine  
+PASS  client: the end screen is up: ADADA MAHSUR KALDIN! | Herkes ayni anda hucrede: kacis plani coktu. Mudur hepinizi ana cezaevine sevk etti.  
+PASS  client: the island is lost on its machine  
+PASS  the save is deleted (a lost island is not loaded again)  
+screenshot requested: lost_solitary_host
+PASS  the clock stopped (712.0 s -> 712.0 s)  
+screenshots saved: 1 (requested 1)
+RESULT PASS  (8/8 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_202234_f6_02_lose_solitary

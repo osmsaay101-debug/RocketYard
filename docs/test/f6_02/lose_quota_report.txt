@@ -1,0 +1,36 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_201859_f6_02_lose_quota
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  there is a save before losing  
+until 'day 1 evening' met after 0.02 s
+until 'day 1 night' met after 0.02 s
+after day 1: streak 1, lost False
+until 'day 2' met after 0.02 s
+until 'day 2 evening' met after 0.02 s
+until 'day 2 night' met after 0.02 s
+after day 2: streak 2, lost False
+until 'day 3' met after 0.02 s
+until 'day 3 evening' met after 0.02 s
+until 'day 3 night' met after 0.02 s
+after day 3: streak 3, lost False
+until 'day 4' met after 0.02 s
+until 'day 4 evening' met after 0.02 s
+until 'day 4 night' met after 0.02 s
+after day 4: streak 4, lost False
+until 'the last warning' met after 0.02 s
+PASS  after 4 missed days both see the last warning  
+PASS  not lost yet after 4 days  
+until 'day 5' met after 0.02 s
+until 'day 5 evening' met after 0.02 s
+until 'day 5 night' met after 0.02 s
+after day 5: streak 5, lost True
+until 'both machines show the lost island' met after 0.02 s
+PASS  server: the end screen is up: ADADA MAHSUR KALDIN! | Kota 5 gun ust uste tutmadi. Mudur adayi kapatti, hepiniz ana cezaevine sevk edildiniz.  
+PASS  server: the island is lost on its machine  
+PASS  client: the end screen is up: ADADA MAHSUR KALDIN! | Kota 5 gun ust uste tutmadi. Mudur adayi kapatti, hepiniz ana cezaevine sevk edildiniz.  
+PASS  client: the island is lost on its machine  
+PASS  the save is deleted (a lost island is not loaded again)  
+screenshot requested: lost_quota_host
+PASS  the clock stopped (420.0 s -> 420.0 s)  
+screenshots saved: 1 (requested 1)
+RESULT PASS  (9/9 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_201859_f6_02_lose_quota
