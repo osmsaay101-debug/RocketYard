@@ -1,0 +1,40 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_161851_f5_01_boat_voyage
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  4 night traders and a guard ship on both machines  
+PASS  server: every trader found its boat model [1, 1, 1, 4]  
+PASS  server: by day all night boats are out at sea, hidden ['AWAY', 'AWAY', 'AWAY', 'AWAY']  
+PASS  server: guard ship model found and coming in / moored (ARRIVING)  
+PASS  client: every trader found its boat model [1, 1, 1, 4]  
+PASS  client: by day all night boats are out at sea, hidden ['AWAY', 'AWAY', 'AWAY', 'AWAY']  
+PASS  client: guard ship model found and coming in / moored (ARRIVING)  
+PASS  night: phase is Night  
+PASS  night: exactly one boat sails in (1)  
+tonight: Drunkard
+PASS  server: boat is sailing in (ARRIVING), 50 m from its mooring, shown  
+PASS  server: trade is shut while it sails  
+PASS  client: boat is sailing in (ARRIVING), 55 m from its mooring, shown  
+PASS  client: trade is shut while it sails  
+PASS  both machines show it at about the same place (5044 vs 5478 cm out)  
+PASS  a sale while it sails is refused  
+PASS  the guard ship left at nightfall (LEAVING)  
+captured client_boat_arriving from client
+PASS  server: boat moored (DOCKED, 0 cm from the mooring)  
+PASS  server: trade is open  
+PASS  client: boat moored (DOCKED, 0 cm from the mooring)  
+PASS  client: trade is open  
+PASS  a sale at the moored boat goes through  
+PASS  guard ship is out at sea by now (AWAY, hidden)  
+captured client_boat_docked from client
+PASS  client: moored boat bobs on the waves (18.0 cm up and down) and stays at its mooring (0 cm)  
+PASS  server: before dawn the boat casts off (LEAVING), trade shut  
+PASS  client: before dawn the boat casts off (LEAVING), trade shut  
+PASS  a sale after it cast off is refused  
+PASS  server: the boat sailed away and is gone (AWAY, hidden)  
+PASS  client: the boat sailed away and is gone (AWAY, hidden)  
+PASS  server: morning: guard ship sails in (ARRIVING, shown)  
+PASS  client: morning: guard ship sails in (ARRIVING, shown)  
+PASS  server: guard ship moored again (DOCKED, 0 cm)  
+PASS  client: guard ship moored again (DOCKED, 0 cm)  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (32/32 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_161851_f5_01_boat_voyage

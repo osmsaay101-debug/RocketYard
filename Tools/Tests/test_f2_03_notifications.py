@@ -236,6 +236,12 @@ def s_expire():
         T.check("%s: notices expire" % T.side(k), notices(k) == [], repr(notices(k)))
 
 
+
+def fast_boats():
+    # F5-01: night boats sail in before trade opens (26 s); the test only needs one at the pier
+    for b in T.actors(0, unreal.PirateBoatBase):
+        b.voyage.set_editor_property("arrive_seconds", 0.5)
+
 steps = [(3.0, s_start)]
 for k in (0, 1):
     steps += [
@@ -252,7 +258,7 @@ steps += [(4.5, s_stack_and_repeat), (0.7, lambda: None), ("until", 3.0, stack_r
           (0.3, lambda: T.shot(0, "3_stack_and_repeat")),
           (0.5, s_progress), ("until", 3.0, progress_shown, "progress"), (0.1, s_after_progress)]
 # night: the boat comes to the pier
-steps += [(1.0, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase())]
+steps += [(0.1, fast_boats), (1.0, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase())]
 for k in (0, 1):
     steps += [(4.5, s_sale(k)), wait_notice(k, "Satış tamamlandı", "boat sale"), (0.1, lambda k=k: expect(k, "boat sale", "Success"))]
 for k in (0, 1):

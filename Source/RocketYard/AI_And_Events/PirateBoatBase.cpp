@@ -1,5 +1,7 @@
 #include "AI_And_Events/PirateBoatBase.h"
 #include "AI_And_Events/DockNpc.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
+#include "Props/DiscoBallActor.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -32,6 +34,19 @@ namespace
 		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f },
 	};
 
+	// F5-01: the map's boat models of each trader (static meshes that sail as one)
+	TArray<FName> GetBoatMeshes(int32 BoatIndex)
+	{
+		switch (BoatIndex)
+		{
+		case 0: return { FName(TEXT("SM_Boat_Rich")) };
+		case 1: return { FName(TEXT("SM_Boat_StripClub_Hull")), FName(TEXT("SM_Boat_StripClub_Interior")), FName(TEXT("SM_Boat_StripClub_Gangplank")) };
+		case 2: return { FName(TEXT("SM_Boat_Weed")) };
+		case 3: return { FName(TEXT("SM_Boat_Antique")) };
+		default: return {};
+		}
+	}
+
 	// The boats list a few headline goods; what prisoners actually find counts as one of those, at a discount
 	FName GetPriceAlias(FName ItemId)
 	{
@@ -62,9 +77,12 @@ APirateBoatBase::APirateBoatBase()
 {
 	bReplicates = true;
 	bAlwaysRelevant = true;
+	PrimaryActorTick.bCanEverTick = true;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
+
+	Voyage = CreateDefaultSubobject<UCOMP_BoatVoyage>(TEXT("Voyage"));
 
 	TradeCrate = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TradeCrate"));
 	TradeCrate->SetupAttachment(Root);
@@ -97,6 +115,7 @@ APirateBoatBase::APirateBoatBase()
 void APirateBoatBase::BeginPlay()
 {
 	Super::BeginPlay();
+	Voyage->OnVoyageChanged.AddDynamic(this, &APirateBoatBase::HandleVoyageChanged);
 	OnRep_BoatIndex();
 	OnRep_Presence();
 }
@@ -126,6 +145,8 @@ void APirateBoatBase::OnRep_BoatIndex()
 	{
 		const FBoatSpot& Spot = BoatSpots[BoatIndex];
 		SetActorLocationAndRotation(Spot.Location, FRotator(0.f, Spot.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		Voyage->SetBoatActors(GetBoatMeshes(BoatIndex), NAME_None, true);
+		Voyage->AddRidersOfClass({ ADiscoBallActor::StaticClass() }); // the strip-club boat's disco ball sails with it
 	}
 	SetActorHiddenInGame(BoatIndex == INDEX_NONE);
 }
@@ -141,13 +162,55 @@ void APirateBoatBase::SetPresentTonight(bool bPresent)
 	{
 		return;
 	}
-	if (bPresent && !bIsPresent)
+	bWantedTonight = bPresent;
+	if (Voyage->GetNumBoatActors() == 0)
+	{
+		// No boat model on this map: the trader just opens and closes
+		HandleVoyageChanged(bPresent ? EBoatVoyageState::Docked : EBoatVoyageState::Away);
+		return;
+	}
+	if (bPresent)
+	{
+		Voyage->StartArrive(); // trade opens when it has moored (HandleVoyageChanged)
+	}
+	else
+	{
+		bIsPresent = false;
+		OnRep_Presence();
+		Voyage->StartLeave();
+	}
+}
+
+void APirateBoatBase::HandleVoyageChanged(EBoatVoyageState NewState)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const bool bOpen = NewState == EBoatVoyageState::Docked && bWantedTonight;
+	if (bOpen && !bIsPresent)
 	{
 		CurrentPatience = MaxPatience;
 		PlayerPatience.Reset(); // F5-03: every prisoner starts the night with full patience
 	}
-	bIsPresent = bPresent;
+	bIsPresent = bOpen;
 	OnRep_Presence();
+}
+
+void APirateBoatBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// F5-01: the boat casts off before dawn, so it is gone when the day starts
+	if (HasAuthority() && bIsPresent && Voyage->GetNumBoatActors() > 0)
+	{
+		const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
+		if (IslandState && IslandState->CurrentPhase == EDayPhase::Night
+			&& IslandState->PhaseTimeRemaining <= Voyage->LeaveSeconds + LeaveBeforeDawnSeconds)
+		{
+			SetPresentTonight(false);
+		}
+	}
 }
 
 void APirateBoatBase::OnRep_Presence()
@@ -213,6 +276,16 @@ void APirateBoatBase::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
+	if (!bIsPresent && Voyage->GetVoyageState() == EBoatVoyageState::Arriving)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tekne iskeleye yanasiyor. Demirleyince ticaret acilir.")), ENotifySeverity::Info);
+		return;
+	}
+	if (!bIsPresent && Voyage->GetVoyageState() == EBoatVoyageState::Leaving)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tekne halati cozdu, bu gecelik ticaret bitti.")), ENotifySeverity::Warning);
+		return;
+	}
 	if (!bIsPresent)
 	{
 		const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();

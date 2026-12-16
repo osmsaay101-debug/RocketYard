@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "PirateBoatBase.generated.h"
 
 class APC_PrisonerController;
@@ -13,6 +14,8 @@ class UDataTable;
 class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class UCOMP_BoatVoyage;
+
 
 class APlayerState;
 
@@ -51,6 +54,7 @@ public:
 	APirateBoatBase();
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Presence, BlueprintReadOnly, Category = "RocketYard|Pirate")
@@ -81,8 +85,17 @@ public:
 	/** Server: gives this trader its own boat and its place on the dorm pier (0..NumBoatSpots-1) */
 	void AssignBoat(int32 NewBoatIndex);
 
-	/** Server: the trader shows up only on the night its boat is the active one */
+	/** Server: the trader shows up only on the night its boat is the active one.
+	 *  F5-01: the boat sails in first; trade opens (bIsPresent) once it has moored, and closes as it pulls away. */
 	void SetPresentTonight(bool bPresent);
+
+	/** F5-01: sails this trader's boat (the map's boat model) in and out */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UCOMP_BoatVoyage> Voyage;
+
+	/** F5-01: the boat leaves this many seconds (plus its sailing time) before the night ends */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Pirate")
+	float LeaveBeforeDawnSeconds = 8.f;
 
 	FName GetBoatId() const;
 
@@ -117,6 +130,12 @@ protected:
 
 	UFUNCTION()
 	void OnRep_Presence();
+
+	/** F5-01: the trader wants to be here tonight (server) */
+	bool bWantedTonight = false;
+
+	UFUNCTION()
+	void HandleVoyageChanged(EBoatVoyageState NewState);
 
 	float& PatienceRef(const APlayerState* PlayerState);
 

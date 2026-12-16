@@ -15,6 +15,8 @@
 #include "EngineUtils.h"
 #include "GameFramework/PlayerState.h"
 #include "Escape/RocketSiteBase.h"
+#include "AI_And_Events/GuardShipBase.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "UObject/ConstructorHelpers.h"
@@ -93,6 +95,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SpawnAt<ACookingSpot>(World, FVector(15580.f, -14760.f, 155.f), 0.f);  // Burn barrel at the head of the pier
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	SpawnAt<ADiceDealer>(World, FVector(17960.f, -15055.f, 155.f), 90.f);
+	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }
 
@@ -122,6 +125,18 @@ void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 	for (TActorIterator<ABlackMarketShipBase> It(GetWorld()); It; ++It)
 	{
 		It->SetDocked(IslandState->bBlackMarketShipDocked);
+	}
+	// F5-01: the guard ship brings the day shift in the morning and leaves when night falls
+	for (TActorIterator<AGuardShipBase> It(GetWorld()); It; ++It)
+	{
+		if (Phase == EDayPhase::Day)
+		{
+			It->Voyage->StartArrive();
+		}
+		else if (Phase == EDayPhase::Night)
+		{
+			It->Voyage->StartLeave();
+		}
 	}
 }
 

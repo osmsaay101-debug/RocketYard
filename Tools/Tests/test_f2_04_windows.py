@@ -237,7 +237,13 @@ def immune(on):
     T.log("taser immunity %s" % on)
 
 
-steps = [(3.0, lambda: immune(True)), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier, dice open
+
+def fast_boats():
+    # F5-01: night boats sail in before trade opens (26 s); the test only needs one at the pier
+    for b in T.actors(0, unreal.PirateBoatBase):
+        b.voyage.set_editor_property("arrive_seconds", 0.5)
+
+steps = [(3.0, lambda: immune(True)), (0.1, fast_boats), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier, dice open
          (2.0, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase"))))]
 for k in (0, 1):
     steps += esc_steps(k)
