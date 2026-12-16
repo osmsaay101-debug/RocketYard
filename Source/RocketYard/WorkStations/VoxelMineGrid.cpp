@@ -16,6 +16,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/DataTable.h"
+#include "Core/RocketYardTypes.h"
 #include "Misc/Crc.h"
 #include "TimerManager.h"
 
@@ -192,6 +194,11 @@ void AVoxelMineGrid::BeginPlay()
 	ApplyGhostMat(GhostBeamISM);
 	ApplyGhostMat(GhostMetalISM);
 	ApplyGhostMat(GhostLampISM);
+
+	if (!MineCostsTable)
+	{
+		MineCostsTable = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_MineCosts.DT_MineCosts"));
+	}
 
 	if (HasAuthority())
 	{
@@ -1082,16 +1089,53 @@ int32 AVoxelMineGrid::CountCompletedCellsInLayer(int32 LayerNum) const
 	return Done;
 }
 
+int32 AVoxelMineGrid::GetRequiredCellsForLayer(int32 LayerNum) const
+{
+	if (MineCostsTable)
+	{
+		TArray<FMineCostRow*> Rows;
+		MineCostsTable->GetAllRows<FMineCostRow>(TEXT("GetRequiredCellsForLayer"), Rows);
+		for (const FMineCostRow* Row : Rows)
+		{
+			if (Row && Row->LayerNum == LayerNum)
+			{
+				return FMath::Clamp(Row->CellsRequiredToUnlockNext, 1, GridXY * GridXY);
+			}
+		}
+	}
+	return (LayerNum == 1) ? 12 : (LayerNum == 2) ? 16 : 20;
+}
+
+void AVoxelMineGrid::GetCellShoringCostsForLayer(int32 LayerNum, int32& OutWood, int32& OutMetal, int32& OutTallow) const
+{
+	if (MineCostsTable)
+	{
+		TArray<FMineCostRow*> Rows;
+		MineCostsTable->GetAllRows<FMineCostRow>(TEXT("GetCellShoringCostsForLayer"), Rows);
+		for (const FMineCostRow* Row : Rows)
+		{
+			if (Row && Row->LayerNum == LayerNum)
+			{
+				OutWood = FMath::Clamp(Row->WoodPerCell, 1, WoodPiecesPerCell);
+				OutMetal = FMath::Clamp(Row->MetalPerCell, 0, MetalPiecesPerCell);
+				OutTallow = FMath::Clamp(Row->TallowPerCell, 0, TallowPiecesPerCell);
+				return;
+			}
+		}
+	}
+	OutWood = 4;
+	OutMetal = (LayerNum <= 1) ? 1 : 2;
+	OutTallow = 1;
+}
+
 bool AVoxelMineGrid::IsLayerCompleted(int32 LayerNum) const
 {
-	return bStartEmptyHollow || CountCompletedCellsInLayer(LayerNum) >= (GridXY * GridXY);
+	return bStartEmptyHollow || CountCompletedCellsInLayer(LayerNum) >= GetRequiredCellsForLayer(LayerNum);
 }
 
 void AVoxelMineGrid::RefreshShaftBarriers()
 {
-	const int32 TotalLayerCells = GridXY * GridXY;
-
-	auto UpdateBarrierPair = [TotalLayerCells](UStaticMeshComponent* Mesh, UTextRenderComponent* Text, int32 LayerNum, int32 DoneCount, bool bLocked)
+	auto UpdateBarrierPair = [](UStaticMeshComponent* Mesh, UTextRenderComponent* Text, int32 LayerNum, int32 DoneCount, int32 ReqCount, bool bLocked)
 	{
 		if (Mesh)
 		{
@@ -1101,17 +1145,19 @@ void AVoxelMineGrid::RefreshShaftBarriers()
 		if (Text)
 		{
 			Text->SetVisibility(bLocked);
-			Text->SetText(FText::FromString(FString::Printf(TEXT("GIRILMEZ\n-%d. KAT: %d / %d"), LayerNum, DoneCount, TotalLayerCells)));
+			Text->SetText(FText::FromString(FString::Printf(TEXT("GIRILMEZ\n-%d. KAT: %d / %d"), LayerNum, DoneCount, ReqCount)));
 		}
 	};
 
 	const int32 Done1 = CountCompletedCellsInLayer(1);
+	const int32 Req1 = GetRequiredCellsForLayer(1);
 	const bool bLocked1 = !IsLayerCompleted(1);
-	UpdateBarrierPair(ShaftBarrierLayer1Mesh.Get(), ShaftBarrierLayer1Text.Get(), 1, Done1, bLocked1);
+	UpdateBarrierPair(ShaftBarrierLayer1Mesh.Get(), ShaftBarrierLayer1Text.Get(), 1, Done1, Req1, bLocked1);
 
 	const int32 Done2 = CountCompletedCellsInLayer(2);
+	const int32 Req2 = GetRequiredCellsForLayer(2);
 	const bool bLocked2 = !IsLayerCompleted(2);
-	UpdateBarrierPair(ShaftBarrierLayer2Mesh.Get(), ShaftBarrierLayer2Text.Get(), 2, Done2, bLocked2);
+	UpdateBarrierPair(ShaftBarrierLayer2Mesh.Get(), ShaftBarrierLayer2Text.Get(), 2, Done2, Req2, bLocked2);
 }
 
 void AVoxelMineGrid::RebuildVisualInstances()
@@ -1671,9 +1717,16 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 	{
 		CellTimberCount.SetNumZeroed(TotalCells);
 	}
+	int32 s, x, y;
+	IndexToCoords(TargetCell, s, x, y);
+	const int32 CellLayerNum = (s <= 1) ? 1 : (s <= 3) ? 2 : 3;
+	int32 ReqWood = 4, ReqMetal = 1, ReqTallow = 1;
+	GetCellShoringCostsForLayer(CellLayerNum, ReqWood, ReqMetal, ReqTallow);
+	const int32 TotalReqPieces = ReqWood + ReqMetal + ReqTallow;
+
 	const int32 CurCount = static_cast<int32>(CellTimberCount[TargetCell]);
-	const bool bNeedsTallow = (CurCount >= WoodPiecesPerCell + MetalPiecesPerCell);
-	const bool bNeedsMetal = (!bNeedsTallow && CurCount >= WoodPiecesPerCell);
+	const bool bNeedsTallow = (ReqTallow > 0 && CurCount >= ReqWood + ReqMetal);
+	const bool bNeedsMetal = (!bNeedsTallow && ReqMetal > 0 && CurCount >= ReqWood);
 	const FName RequiredItemId = bNeedsTallow ? FName(TEXT("Tallow")) : (bNeedsMetal ? FName(TEXT("MetalSupport")) : FName(TEXT("Wood")));
 
 	if (bRequireWoodForSupport)
@@ -1711,17 +1764,15 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		}
 	}
 
-	CellTimberCount[TargetCell] = static_cast<uint8>(FMath::Min(PiecesPerCell, CurCount + 1));
-	const int32 NewCount = static_cast<int32>(CellTimberCount[TargetCell]);
-	const bool bCompleted = (NewCount >= PiecesPerCell);
+	const int32 NextStep = CurCount + 1;
+	const bool bCompleted = (NextStep >= TotalReqPieces);
+	CellTimberCount[TargetCell] = static_cast<uint8>(bCompleted ? PiecesPerCell : FMath::Min(PiecesPerCell, NextStep));
 	if (bCompleted)
 	{
 		CellStates[TargetCell] = static_cast<uint8>(EVoxelCellState::DugSupported);
 	}
 	RebuildVisualInstances();
 
-	int32 s, x, y;
-	IndexToCoords(TargetCell, s, x, y);
 	Multicast_PlayMineFX(GetActorTransform().TransformPosition(CellLocalCenter(s, x, y)), 2);
 
 	if (PC)
@@ -1729,25 +1780,28 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		if (bCompleted)
 		{
 			const int32 LayerNum = (s == 1) ? 1 : (s == 3) ? 2 : 0;
+			const int32 LayerReq = LayerNum > 0 ? GetRequiredCellsForLayer(LayerNum) : 0;
 			if (LayerNum > 0 && IsLayerCompleted(LayerNum))
 			{
 				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-					TEXT("-%d. Kat tamamen tamamlandi (%d/%d)! Alt kata giden GIRILMEZ bariyeri acildi!"),
-					LayerNum, GridXY * GridXY, GridXY * GridXY)), ENotifySeverity::Success);
+					TEXT("-%d. Kat acilis hedefi tamamlandi (%d/%d)! Alt kata giden GIRILMEZ bariyeri acildi!"),
+					LayerNum, CountCompletedCellsInLayer(LayerNum), LayerReq)), ENotifySeverity::Success);
 			}
 			else
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Iskelet TAMAMLANDI (8 Odun + 4 Metal + 1 Ic Yagi)!")), ENotifySeverity::Success);
+				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+					TEXT("Iskelet TAMAMLANDI (%d Odun + %d Metal + %d Ic Yagi)!"), ReqWood, ReqMetal, ReqTallow)), ENotifySeverity::Success);
 			}
 		}
 		else
 		{
-			const int32 WoodDone = FMath::Min(NewCount, WoodPiecesPerCell);
-			const int32 MetalDone = FMath::Clamp(NewCount - WoodPiecesPerCell, 0, MetalPiecesPerCell);
-			const int32 TallowDone = FMath::Max(0, NewCount - WoodPiecesPerCell - MetalPiecesPerCell);
+			const int32 WoodDone = FMath::Min(NextStep, ReqWood);
+			const int32 MetalDone = FMath::Clamp(NextStep - ReqWood, 0, ReqMetal);
+			const int32 TallowDone = FMath::Max(0, NextStep - ReqWood - ReqMetal);
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("%s yerlestirildi! (Odun: %d/8 | Metal: %d/4 | Ic Yagi: %d/1)"),
-				bNeedsTallow ? TEXT("Yag feneri") : (bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parca")), WoodDone, MetalDone, TallowDone)));
+				TEXT("%s yerlestirildi! (Odun: %d/%d | Metal: %d/%d | Ic Yagi: %d/%d)"),
+				bNeedsTallow ? TEXT("Yag feneri") : (bNeedsMetal ? TEXT("Metal destek") : TEXT("Tahta parca")),
+				WoodDone, ReqWood, MetalDone, ReqMetal, TallowDone, ReqTallow)));
 		}
 	}
 }

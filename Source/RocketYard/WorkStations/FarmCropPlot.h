@@ -237,9 +237,9 @@ private:
 	float RespawnTimer = 0.f;
 };
 
-/** Interactive farm crop plot (Secenek A): Harvest with [2] Hoe (3 hits -> 2 Saman), then till bare soil with [2] Hoe to regrow! */
+/** Interactive farm crop plot: Harvest with [2] Hoe, till bare soil, water with [E] for normal speed (unwatered grows 1.8x slower; unharvested rots after 120s). */
 UCLASS(Blueprintable)
-class ROCKETYARD_API AFarmCropPlot : public AActor
+class ROCKETYARD_API AFarmCropPlot : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -249,6 +249,8 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<USceneComponent> PlotRoot;
@@ -274,6 +276,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	float GrowthDurationSeconds = 48.f;
 
+	/** F4-13: Unwatered crops grow slower by this multiplier (e.g. 1.8x = ~86s instead of 48s). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float UnwateredGrowthMultiplier = 1.8f;
+
+	/** F4-13: Ready crops that are not harvested within this window rot back to bare soil. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	float RotAfterReadySeconds = 120.f;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PlotState, BlueprintReadOnly, Category = "RocketYard|Farming")
+	bool bIsWatered = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PlotState, BlueprintReadOnly, Category = "RocketYard|Farming")
+	float GrowthStartServerTime = 0.f;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Farming")
+	float ReadyStartServerTime = 0.f;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
+	float GetCurrentGrowthAlpha() const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
+	float GetEffectiveGrowthDuration() const;
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> HoeSound;
 
@@ -290,8 +315,8 @@ private:
 	void RefreshVisualState();
 	void SpawnHarvestBundles(int32 Count);
 	void TrySpawnFarmMole();
+	float GetServerNow() const;
 
-	float GrowthElapsed = 0.f;
 	float WobbleTimer = 0.f;
 	FVector SavedCropScale = FVector::OneVector;
 };
