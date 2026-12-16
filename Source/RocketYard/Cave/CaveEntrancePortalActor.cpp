@@ -7,6 +7,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "TimerManager.h"
 
 ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 {
@@ -45,6 +46,90 @@ void ACaveEntrancePortalActor::BeginPlay()
 		{
 			EnsureInteriorLoadedForPrisoner(*It);
 		}
+		if (HasAuthority())
+		{
+			World->GetTimerManager().SetTimer(InsideRefreshTimer, this, &ACaveEntrancePortalActor::RefreshInsideByLocation, 1.0f, true, 1.0f);
+		}
+		else
+		{
+			World->GetTimerManager().SetTimer(InsideRefreshTimer, this, &ACaveEntrancePortalActor::RefreshLocalInteriorByLocation, 0.5f, true, 0.5f);
+		}
+	}
+}
+
+void ACaveEntrancePortalActor::RefreshLocalInteriorByLocation()
+{
+	UWorld* World = GetWorld();
+	if (HasAuthority() || !World || !bEnableLevelStreaming || CaveInteriorLevelName.IsNone())
+	{
+		return;
+	}
+	APlayerController* PC = World->GetFirstPlayerController();
+	ACH_Prisoner* Me = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+	if (!Me)
+	{
+		return;
+	}
+	const bool bInside = IsInsideCaveZone(Me->GetActorLocation());
+	if (bInside && !bClientInteriorLoaded)
+	{
+		EnsureInteriorLoadedForPrisoner(Me);
+	}
+	else if (!bInside && bClientInteriorLoaded)
+	{
+		InsidePrisoners.Remove(Me);
+		if (bHideVeilWhenInside && DarknessVeilMesh)
+		{
+			DarknessVeilMesh->SetVisibility(true, true);
+		}
+		UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
+		bClientInteriorLoaded = false;
+	}
+}
+
+void ACaveEntrancePortalActor::RefreshInsideByLocation()
+{
+	UWorld* World = GetWorld();
+	if (!HasAuthority() || !World)
+	{
+		return;
+	}
+
+	TSet<TWeakObjectPtr<ACH_Prisoner>> Now;
+	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+	{
+		ACH_Prisoner* Prisoner = *It;
+		if (!IsValid(Prisoner) || !IsInsideCaveZone(Prisoner->GetActorLocation()))
+		{
+			continue;
+		}
+		Now.Add(Prisoner);
+		if (!InsidePrisoners.Contains(Prisoner))
+		{
+			// Arrived without crossing the entrance (spawned or teleported inside): load the interior for it
+			EnsureInteriorLoadedForPrisoner(Prisoner);
+			if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+			{
+				Stash->SetInsideCave(true);
+			}
+		}
+	}
+	for (const TWeakObjectPtr<ACH_Prisoner>& Old : InsidePrisoners)
+	{
+		if (Old.IsValid() && !Now.Contains(Old))
+		{
+			if (UCOMP_PrisonerStash* Stash = Old->GetStashComponent())
+			{
+				Stash->SetInsideCave(false);
+			}
+		}
+	}
+	InsidePrisoners = MoveTemp(Now);
+
+	if (bEnableLevelStreaming && !CaveInteriorLevelName.IsNone() && InsidePrisoners.Num() == 0 && bInteriorLoaded)
+	{
+		UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
+		bInteriorLoaded = false;
 	}
 }
 

@@ -41,8 +41,12 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
+	/** F4-05: key of this cart in the cave state memory (its level and name; level actors keep their names) */
+	FName GetSaveKey() const;
+
 protected:
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 
 	UFUNCTION()
 	void OnRep_TrackProgress();
