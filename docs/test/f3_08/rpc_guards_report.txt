@@ -1,0 +1,20 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_093725_f3_08_rpc_guards
+starting 2 player PIE
+PIE ready: 2 worlds
+spawned test items at 110 and 900 cm in front of the client's prisoner
+PASS  client sees the far test item  
+PASS  server refuses to carry an item 9 m away  carried=None
+PASS  server refuses to carry a guard (not carryable)  carried=None
+PASS  client sees the near test item  
+PASS  server carries a nearby carryable item (normal use still works)  carried=ItemPickupActor_0
+PASS  the client sees it carried too  client carried=ItemPickupActor_0
+PASS  tool slot 99 is clamped by the server  server slot=4
+PASS  tool slot -5 is clamped by the server  server slot=0
+PASS  upgrade of tool 0 refused (no materials / no such tool)  levels [1, 1, 1, 1] -> [1, 1, 1, 1]
+PASS  upgrade of tool 7 refused (no materials / no such tool)  levels [1, 1, 1, 1] -> [1, 1, 1, 1]
+1 swing request(s) in one frame: server stamina 100.0 -> 93.0 (drop 7.0)
+5 swing request(s) in one frame: server stamina 100.0 -> 93.0 (drop 7.0)
+PASS  one swing costs stamina on the server  drop 7.0
+PASS  five swing requests in one frame count as one (swing cooldown)  one: 7.0, five: 7.0
+screenshots saved: 0 (requested 0)
+RESULT PASS  (12/12 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_093725_f3_08_rpc_guards

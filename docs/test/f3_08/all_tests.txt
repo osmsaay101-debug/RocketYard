@@ -1,0 +1,22 @@
+F3-08 - CH_Prisoner bilesenlere bolundu: tum testler (2026-12-16)
+f2_01 kendi klasorune yazar: Saved/HudWindowTest -> RESULT PASS (36/36), pencere durumlari bolmeden onceki calismayla ayni
+test_f2_01_hud_windows.py :: No report. Look for RYPIE and 'LogPython: Error' in Saved/Logs/RocketYard.log
+test_f2_02_hud_status.py :: RESULT PASS  (43/43 checks passed, 0 errors) 
+test_f2_03_notifications.py :: RESULT PASS  (40/40 checks passed, 0 errors) 
+test_f2_04_windows.py :: RESULT PASS  (89/89 checks passed, 0 errors) 
+test_f2_06_late_gamestate.py :: RESULT FAIL  (17/19 checks passed, 0 errors) 
+test_f2_07_feedback.py :: RESULT FAIL  (20/25 checks passed, 0 errors) 
+test_f2_12_night_views.py :: RESULT PASS  (3/3 checks passed, 0 errors) 
+test_f2_13_cell_signs.py :: RESULT PASS  (2/2 checks passed, 0 errors) 
+test_f3_01_locomotion.py :: RESULT PASS  (16/16 checks passed, 0 errors) 
+test_f3_02_guard.py :: RESULT PASS  (13/13 checks passed, 0 errors) 
+test_f3_03_upper_body.py :: RESULT PASS  (24/24 checks passed, 0 errors) 
+test_f3_04_clips.py :: RESULT PASS  (20/20 checks passed, 0 errors) 
+test_f3_05_foot_ik.py :: RESULT PASS  (15/15 checks passed, 0 errors) 
+test_f3_06_both_sides.py :: RESULT PASS  (19/19 checks passed, 0 errors) 
+test_f3_07_aim.py :: RESULT PASS  (6/6 checks passed, 0 errors) 
+test_f3_08_rpc_guards.py :: RESULT PASS  (12/12 checks passed, 0 errors) 
+smoke :: RESULT PASS  (14/14 checks passed, 0 errors) 
+DONE
+f2_06 lag :: RESULT PASS  (19/19 checks passed, 0 errors) 
+f2_07 sound :: RESULT PASS  (25/25 checks passed, 0 errors) 
