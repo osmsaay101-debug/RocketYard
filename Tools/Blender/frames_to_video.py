@@ -1,48 +1,29 @@
-"""Turns a PIE screenshot sequence into an MP4 (game viewport cropped out of the editor window).
-
-blender -b -P Tools/Blender/frames_to_video.py -- <out.mp4> <fps> <img1.png> [img2.png ...]
-"""
-import bpy, sys, os, tempfile
-import numpy as np
+# Rocket Yard - turns a folder of PNG frames into an H.264 mp4 (Blender's video sequencer, no ffmpeg needed).
+# blender -b -P Tools/Blender/frames_to_video.py -- <out.mp4> <fps> <frame1.png> <frame2.png> ...
+import sys, os, bpy
 
 args = sys.argv[sys.argv.index("--") + 1:]
-out, fps, files = os.path.abspath(args[0]), int(args[1]), [os.path.abspath(f) for f in args[2:]]
-X0, X1, Y0, Y1 = 8, 1016, 138, 680  # game viewport inside the 1280x720 editor screenshot
-tmp = tempfile.mkdtemp(prefix="ry_frames_")
-for i, f in enumerate(files):
-    img = bpy.data.images.load(f)
-    w, h = img.size
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(h, w, 4)
-    bpy.data.images.remove(img)
-    if w >= X1 and h >= Y1:
-        px = px[h - Y1:h - Y0, X0:X1]  # pixel rows are bottom-up
-    ch, cw = px.shape[0] // 2 * 2, px.shape[1] // 2 * 2
-    px = np.ascontiguousarray(px[:ch, :cw])
-    o = bpy.data.images.new("f%03d" % i, cw, ch, alpha=True)
-    o.pixels = px.ravel()
-    o.filepath_raw = os.path.join(tmp, "f%03d.png" % i)
-    o.file_format = "PNG"
-    o.save()
-    bpy.data.images.remove(o)
+out, fps, frames = args[0], int(args[1]), args[2:]
 sc = bpy.context.scene
 sc.sequence_editor_create()
-strips = sc.sequence_editor.strips if hasattr(sc.sequence_editor, "strips") else sc.sequence_editor.sequences
-s = strips.new_image("frames", os.path.join(tmp, "f000.png"), 1, 1)
-for i in range(1, len(files)):
-    s.elements.append("f%03d.png" % i)
-sc.frame_start, sc.frame_end = 1, len(files)
+img = bpy.data.images.load(frames[0])
+w, h = img.size
+strip = sc.sequence_editor.strips.new_image("frames", frames[0], 1, 1) if hasattr(sc.sequence_editor, "strips") else sc.sequence_editor.sequences.new_image("frames", frames[0], 1, 1)
+for f in frames[1:]:
+    strip.elements.append(os.path.basename(f))
+strip.directory = os.path.dirname(frames[0]) + os.sep
+sc.frame_start, sc.frame_end = 1, len(frames)
 sc.render.fps = fps
-sc.render.resolution_x, sc.render.resolution_y = cw, ch
-sc.render.resolution_percentage = 100
+sc.render.resolution_x, sc.render.resolution_y, sc.render.resolution_percentage = w - w % 2, h - h % 2, 100
 r = sc.render.image_settings
 try:
     r.media_type = "VIDEO"
-except (AttributeError, TypeError):
+except Exception:
     pass
 r.file_format = "FFMPEG"
 sc.render.ffmpeg.format = "MPEG4"
 sc.render.ffmpeg.codec = "H264"
-sc.render.ffmpeg.constant_rate_factor = "HIGH"
+sc.render.ffmpeg.constant_rate_factor = "MEDIUM"
 sc.render.filepath = out
 bpy.ops.render.render(animation=True)
-print("VIDEO", out, len(files), "frames", cw, ch)
+print("VIDEO_OK", out, len(frames))

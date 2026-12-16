@@ -1,0 +1,76 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_102309_f3_exit
+starting 2 player PIE
+PIE ready: 2 worlds
+performer: client's prisoner; path yaw 135, 2400 cm free
+PASS  open straight path (>= 1500 cm)  2400
+screenshot requested: f000
+screenshot requested: f001
+screenshot requested: f002
+screenshot requested: f003
+screenshot requested: f004
+screenshot requested: f005
+screenshot requested: f006
+screenshot requested: f007
+screenshot requested: f008
+screenshot requested: f009
+screenshot requested: f010
+screenshot requested: f011
+screenshot requested: f012
+screenshot requested: f013
+screenshot requested: f014
+screenshot requested: f015
+screenshot requested: f016
+screenshot requested: f017
+screenshot requested: f018
+screenshot requested: f019
+screenshot requested: f020
+screenshot requested: f021
+screenshot requested: f022
+screenshot requested: f023
+screenshot requested: f024
+screenshot requested: f025
+screenshot requested: f026
+screenshot requested: f027
+screenshot requested: f028
+screenshot requested: f029
+screenshot requested: f030
+screenshot requested: f031
+screenshot requested: f032
+screenshot requested: f033
+screenshot requested: f034
+screenshot requested: f035
+screenshot requested: f036
+screenshot requested: f037
+screenshot requested: f038
+screenshot requested: f039
+screenshot requested: f040
+screenshot requested: f041
+screenshot requested: f042
+screenshot requested: f043
+screenshot requested: f044
+screenshot requested: f045
+screenshot requested: f046
+screenshot requested: f047
+screenshot requested: f048
+screenshot requested: f049
+screenshot requested: f050
+screenshot requested: f051
+screenshot requested: f052
+screenshot requested: f053
+screenshot requested: f054
+screenshot requested: f055
+screenshot requested: f056
+screenshot requested: f057
+screenshot requested: f058
+screenshot requested: f059
+screenshot requested: f060
+screenshot requested: f061
+PASS  host sees a walk (about 340 cm/s)  median 340.0
+PASS  host sees a run (about 640 cm/s)  median 640.0
+jump states seen on the host: ['Locomotion', 'JumpStart', 'InAir', 'Land', 'Locomotion']
+PASS  host sees jump -> in air -> land -> locomotion  ['Locomotion', 'JumpStart', 'InAir', 'Land', 'Locomotion']
+PASS  host sees the pickaxe swing while walking (upper body on, legs moving)  45 frames
+tased states seen on the host: ['Locomotion', 'KnockFall', 'KnockLying', 'KnockGetUp', 'Locomotion']
+PASS  host sees tased: fall -> lying -> get up -> locomotion  ['Locomotion', 'KnockFall', 'KnockLying', 'KnockGetUp', 'Locomotion']
+screenshots saved: 62 (requested 62)
+RESULT PASS  (6/6 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_102309_f3_exit
