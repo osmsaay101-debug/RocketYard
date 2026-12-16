@@ -88,6 +88,11 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleSprintStart);
 			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ACH_Prisoner::HandleSprintStop);
 		}
+		if (CrouchAction)
+		{
+			EnhancedInput->BindAction(CrouchAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleCrouchStart);
+			EnhancedInput->BindAction(CrouchAction, ETriggerEvent::Completed, this, &ACH_Prisoner::HandleCrouchStop);
+		}
 		if (InventoryToggleAction)
 		{
 			EnhancedInput->BindAction(InventoryToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleInventory);
@@ -155,6 +160,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(FlipToolAction);
 	EnsureBoolAction(CameraToggleAction);
 	EnsureBoolAction(SprintAction);
+	EnsureBoolAction(CrouchAction);
 	EnsureBoolAction(InventoryToggleAction);
 
 	if (!DefaultMappingContext)
@@ -204,6 +210,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(FlipToolAction, EKeys::R);
 		Context->MapKey(CameraToggleAction, EKeys::C); // V is push-to-talk
 		Context->MapKey(SprintAction, EKeys::LeftShift);
+		Context->MapKey(CrouchAction, EKeys::LeftControl); // hold to crouch (C is the camera)
 		Context->MapKey(InventoryToggleAction, EKeys::Tab);
 
 		DefaultMappingContext = Context;

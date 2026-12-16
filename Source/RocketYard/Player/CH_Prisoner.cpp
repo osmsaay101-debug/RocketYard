@@ -80,6 +80,12 @@ ACH_Prisoner::ACH_Prisoner()
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->MaxWalkSpeed = WalkSpeed;
+		// F3-09: movement feel
+		MoveComp->AirControl = AirControlAmount;
+		MoveComp->JumpZVelocity = JumpVelocity;
+		MoveComp->NavAgentProps.bCanCrouch = true;
+		MoveComp->SetCrouchedHalfHeight(CrouchedHalfHeight);
+		MoveComp->MaxWalkSpeedCrouched = CrouchSpeed;
 	}
 
 	FirstPersonCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FirstPersonCamera"));
@@ -297,6 +303,8 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		}
 	}
 
+	UpdateCrouchCamera(DeltaSeconds);
+
 	// Smoothly drop camera to ground with electric shake when tased, then stand back up
 	const bool bOnGround = bIsTased && !bGettingUp;
 	const float TargetTaseAlpha = bOnGround ? 1.f : 0.f;
@@ -375,12 +383,26 @@ bool ACH_Prisoner::CanJumpInternal_Implementation() const
 	{
 		return false;
 	}
-	return Super::CanJumpInternal_Implementation();
+	if (Super::CanJumpInternal_Implementation())
+	{
+		return true;
+	}
+	// F3-09 coyote time: just walked off an edge without jumping. CheckJumpInput already counted this as a jump
+	// (JumpCurrentCount 1 while falling), so one more is not allowed by the base rule.
+	const UCharacterMovementComponent* MoveComp = GetCharacterMovement();
+	if (!MoveComp || !MoveComp->IsFalling() || bWasJumping || JumpCurrentCount > 1 || bIsCrouched)
+	{
+		return false;
+	}
+	// The server replays the client's moves in bunches, so it allows a little more than the client does
+	const double Window = CoyoteTime + (IsLocallyControlled() ? 0.0 : 0.1);
+	return GetWorld() && GetWorld()->GetTimeSeconds() - LeftGroundTime <= Window;
 }
 
 void ACH_Prisoner::OnJumped_Implementation()
 {
 	Super::OnJumped_Implementation();
+	LeftGroundTime = -100.0;
 	if (StaminaComponent && (HasAuthority() || IsLocallyControlled()))
 	{
 		StaminaComponent->TryConsumeJump();
@@ -721,6 +743,7 @@ void ACH_Prisoner::StartKnockdown(float DurationSeconds)
 	TaseStunTimer = FMath::Max(FallSeconds + GetUpSeconds + 0.5f, DurationSeconds);
 
 	ToolsComponent->DestroyActiveBobber();
+	UnCrouch();
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		// F2-10: Keep gravity active so mid-air tased players fall to the ground instead of freezing in MOVE_None.

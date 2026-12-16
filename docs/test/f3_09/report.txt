@@ -1,0 +1,50 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_094618_f3_09_movement
+starting 2 player PIE
+PIE ready: 2 worlds
+path: yaw 135, 2400 cm free, ground varies 5 cm (from <Struct 'Vector' (0x000001F2007B71C0) {x: 11900.000000, y: -16200.000000, z: 520.000000}>)
+PASS  found an open straight path for the test (>= 1500 cm)  free=2400 flat=5
+measured strides (cm/s, left/right touch-down): [(137.0, 0.278, 0.778), (457.4, 0.289, 0.8)]
+PASS  walk and run strides measured from the clips  [(136.96168518066406, True), (457.37847900390625, True)]
+world 0: air control 0.35, jump 470, can crouch True, crouched half height 55, crouch speed 170
+PASS  movement settings on world 0 (air control 0.35, jump 470, crouch on, 55 cm)  
+world 1: air control 0.35, jump 470, can crouch True, crouched half height 55, crouch speed 170
+PASS  movement settings on world 1 (air control 0.35, jump 470, crouch on, 55 cm)  
+jump height: client 112.7 cm, server copy 112.7 cm
+PASS  a jump lifts the feet about 113 cm (client)  112.7
+PASS  the server's copy jumps as high  server 112.7, client 112.7
+jump height: client 112.7 cm, server copy 112.7 cm
+PASS  a jump lifts the feet about 113 cm (client)  112.7
+PASS  the server's copy jumps as high  server 112.7, client 112.7
+91 cm box: jumped=True, feet at 539.4 (client) / 539.4 (server), box top 537.3, ground 446.3
+PASS  walk + jump ends on top of a 91 cm box (client and server)  [539.449997517797, 539.4499951733234]
+screenshot requested: box_91
+127 cm box: jumped=True, feet at 448.4 (client) / 448.4 (server), box top 573.3, ground 446.3
+PASS  a 127 cm box is out of reach (client and server stay below its top)  [448.44999777307294, 448.44999664855084]
+screenshot requested: box_127
+walk off, jump 0.000 s later: rose 111.7 cm (client) / 111.1 cm (server), best upward speed 454
+PASS  coyote time: jump 0.00 s after leaving the edge still jumps (client)  rose 111.7
+PASS  coyote time: the server accepts that jump  server rose 111.1
+walk off, jump 0.067 s later: rose 106.6 cm (client) / 106.2 cm (server), best upward speed 437
+PASS  coyote time: jump 0.07 s after leaving the edge still jumps (client)  rose 106.6
+PASS  coyote time: the server accepts that jump  server rose 106.2
+walk off, jump 0.300 s later: rose 0.0 cm (client) / 0.0 cm (server), best upward speed 0
+PASS  no jump 0.30 s after leaving the edge (client)  rose 0.0
+PASS  no jump on the server either  server rose 0.0
+standing head height 126.2 cm; State=Locomotion StateTime=3.02 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.476 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.1/-2.1/-2.1 Aim=0.0/1.00 Crouch=0.00/0.00
+screenshot requested: standing
+crouch: client True, server copy True, host-side capsule 55, head 96.8 cm, speed 0; State=Locomotion StateTime=4.25 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.476 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.1/-2.1/-2.1 Aim=0.0/1.00 Crouch=1.00/0.00
+PASS  crouch: client crouches  True
+PASS  crouch: the host sees it (crouched, 55 cm capsule)  crouched=True cap=55
+PASS  crouch: the host's copy plays the crouch pose  /-2.1/-2.1 Aim=0.0/1.00 Crouch=1.00/0.00
+PASS  crouch: head clearly lower than standing  head 96.8 vs 126.2
+screenshot requested: crouch_idle
+crouch walking: client True, server copy True, host-side capsule 55, head 92.9 cm, speed 170; State=Locomotion StateTime=5.79 Speed=170 W=[0.00,0.25,0.75,0.00] Phase=0.085 Backward=0 HipYaw=0.0 Overlay=1/1.00 Upper=0.00 Layers=1 FootIK=1.00/-2.1/-2.1/-2.1 Aim=0.0/1.00 Crouch=1.00/1.00
+PASS  crouch walk: client crouches  True
+PASS  crouch walk: the host sees it (crouched, 55 cm capsule)  crouched=True cap=55
+PASS  crouch walk: the host's copy plays the crouch pose  /-2.1/-2.1 Aim=0.0/1.00 Crouch=1.00/1.00
+PASS  crouch walk: head clearly lower than standing  head 92.9 vs 126.2
+PASS  crouch walk: slow (<= 180 cm/s) and the walk cycle plays  speed 170, walk weight 1.00
+screenshot requested: crouch_walk
+PASS  stands up again on both machines  client False, server False, cap 88
+screenshots saved: 5 (requested 5)
+RESULT PASS  (26/26 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_094618_f3_09_movement

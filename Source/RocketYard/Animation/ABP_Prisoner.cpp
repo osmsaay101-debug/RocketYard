@@ -41,6 +41,9 @@ UABP_Prisoner::UABP_Prisoner()
 	// F3-04 clips: arms up and legs paddling while falling, an absorbing squat on landing
 	InAir = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_FallLoop"), 0.f, -1.f, true);
 	Land = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Land"));
+	// F3-09
+	CrouchIdle = RY_PRISONER_CLIP("Anim_Prisoner_V3_Crouch_Idle");
+	CrouchWalk = RY_PRISONER_CLIP("Anim_Prisoner_V3_Crouch_Walk");
 
 	KnockFall = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Tased_Fall"));
 	KnockLying = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Tased_Loop"), 0.f, -1.f, true);
@@ -63,6 +66,7 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.LocalVelocity = Prisoner->GetActorRotation().UnrotateVector(Prisoner->GetVelocity());
 	const UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement();
 	Out.bInAir = Move && Move->IsFalling();
+	Out.bCrouched = Prisoner->bIsCrouched;
 	Out.bKnockedDown = Prisoner->IsTased();
 	Out.bGettingUp = Prisoner->IsGettingUp();
 	Out.bHandsUp = Prisoner->IsHandsUp();

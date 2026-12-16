@@ -1,0 +1,5 @@
+row 1 col 1: 00_box_91.png
+row 1 col 2: 01_box_127.png
+row 1 col 3: 02_standing.png
+row 2 col 1: 03_crouch_idle.png
+row 2 col 2: 04_crouch_walk.png

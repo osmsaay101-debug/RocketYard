@@ -44,6 +44,9 @@ public:
 	virtual void OnJumped_Implementation() override;
 	virtual void FellOutOfWorld(const class UDamageType& DamageType) override;
 	virtual void Landed(const FHitResult& Hit) override;
+	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode = 0) override;
+	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
+	virtual void OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -352,6 +355,31 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
 	float SprintSpeed = 640.f;
 
+	/** F3-09: steering while in the air (0 = none, 1 = full) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement", meta = (ClampMin = "0.0", ClampMax = "1.0"))
+	float AirControlAmount = 0.35f;
+
+	/** F3-09: a jump still works this long after walking off an edge */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement", meta = (ClampMin = "0.0", ClampMax = "0.5"))
+	float CoyoteTime = 0.1f;
+
+	/** F3-09: take-off speed; 470 cm/s with normal gravity lifts the feet 113 cm: crates and beds yes, barrels and fences no (docs/tasarim/ziplama.md) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float JumpVelocity = 470.f;
+
+	/** F3-09: capsule half height while crouching (standing is 88) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float CrouchedHalfHeight = 55.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
+	float CrouchSpeed = 170.f;
+
+	/** World time this prisoner walked off an edge without jumping (coyote time), or a large negative number */
+	double LeftGroundTime = -100.0;
+
+	/** Eye height smoothing: the capsule snaps when crouching, the camera follows over a few frames */
+	float CrouchCameraLag = 0.f;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float CurrentHealth = 100.f;
 
@@ -409,6 +437,9 @@ protected:
 	TObjectPtr<UInputAction> SprintAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> CrouchAction;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> InventoryToggleAction;
 
 	void EnsureFallbackInputSetup();
@@ -418,6 +449,9 @@ protected:
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();
+	void HandleCrouchStart();
+	void HandleCrouchStop();
+	void UpdateCrouchCamera(float DeltaSeconds);
 	void HandleToggleInventory();
 	void HandleTogglePauseMenu();
 

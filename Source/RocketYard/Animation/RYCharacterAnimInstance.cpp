@@ -199,6 +199,10 @@ namespace RYAnim
 		float FootMaxTilt = 30.f;
 		TArray<FName> AimBones;
 		float MaxAimPitch = 55.f;
+		const UAnimSequence* CrouchIdle = nullptr;
+		FMoveSample CrouchMove;
+		bool bCrouchMove = false;
+		float CrouchRightPlantRel = 0.5f;
 	};
 
 	FTransform ComponentSpace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
@@ -325,12 +329,20 @@ private:
 	float AimPitch = 0.f;
 	float AimWeight = 0.f;
 
+	// Crouch (F3-09): crossfade weight, idle-to-walk blend and the walk cycle's own phase
+	float CrouchWeight = 0.f;
+	float CrouchMoveAlpha = 0.f;
+	float CrouchPhase = 0.f;
+	float CrouchIdleTime = 0.f;
+
 	void SetState(ERYAnimState State, int32 Act, float InBlendTime);
 	void UpdateStateMachine(float DeltaTime);
 	void UpdateLocomotion(float DeltaTime);
 	float LayerWeight(ERYAnimState State) const;
 	void EvaluateLayer(const FLayer& Layer, FPoseContext& Out) const;
 	void EvaluateLocomotion(FPoseContext& Out) const;
+	void UpdateCrouch(float DeltaTime);
+	void EvaluateCrouch(FPoseContext& Out) const;
 	void ApplyHipYaw(FPoseContext& Out) const;
 	void ApplyOverlays(FPoseContext& Out) const;
 	void ApplyUpperBodySlot(FPoseContext& Out) const;
@@ -733,7 +745,7 @@ void FAnimNode_RYCharacter::UpdateLocomotion(float DeltaTime)
 	Phase += (bBackward ? -1.f : 1.f) * DeltaTime / FMath::Max(0.05f, Cycle);
 
 	// Touch-downs in this frame (left at phase 0, right at RightPlantRel)
-	if (IdleWeight < 0.7f && LayerWeight(ERYAnimState::Locomotion) > 0.5f)
+	if (IdleWeight < 0.7f && LayerWeight(ERYAnimState::Locomotion) > 0.5f && CrouchWeight < 0.5f)
 	{
 		const float Marks[2] = { 0.f, Config.RightPlantRel };
 		for (int32 M = 0; M < 2; ++M)
@@ -814,6 +826,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	HipYaw = FMath::FInterpTo(HipYaw, TargetYaw, DeltaTime, 8.f);
 
 	UpdateLocomotion(DeltaTime);
+	UpdateCrouch(DeltaTime);
 	UpdateFootIK(DeltaTime);
 
 	// Aim pitch shows while upright (not lying, falling over or getting up)
@@ -842,11 +855,84 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 		RYAnim::StateName(Current), StateTime, Speed, *Weights, Phase, bBackward ? 1 : 0, HipYaw,
 		static_cast<int32>(In.Overlay), OverlayWeights[static_cast<int32>(In.Overlay)], UpperSlotWeight, Layers.Num(),
 		FootIKWeight, FootOffset[0], FootOffset[1], PelvisOffset);
-	Proxy->Debug += FString::Printf(TEXT(" Aim=%.1f/%.2f"), AimPitch, AimWeight);
+	Proxy->Debug += FString::Printf(TEXT(" Aim=%.1f/%.2f Crouch=%.2f/%.2f"), AimPitch, AimWeight, CrouchWeight, CrouchMoveAlpha);
+}
+
+void FAnimNode_RYCharacter::UpdateCrouch(float DeltaTime)
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	const bool bHasCrouch = Config.CrouchIdle || Config.bCrouchMove;
+	CrouchWeight = FMath::FInterpConstantTo(CrouchWeight, (Proxy->Inputs.bCrouched && bHasCrouch) ? 1.f : 0.f, DeltaTime, 5.f);
+	CrouchIdleTime += DeltaTime;
+	if (!Config.bCrouchMove)
+	{
+		CrouchMoveAlpha = 0.f;
+		return;
+	}
+	// Same rule as standing: below the clip's speed it blends with idle at rate 1, above it plays faster
+	const RYAnim::FMoveSample& M = Config.CrouchMove;
+	CrouchMoveAlpha = Config.CrouchIdle ? FMath::Clamp(Speed / FMath::Max(1.f, M.Speed), 0.f, 1.f) : 1.f;
+	if (CrouchMoveAlpha < 0.001f)
+	{
+		return;
+	}
+	const float Cycle = Speed > M.Speed ? M.Length * M.Speed / FMath::Max(1.f, Speed) : M.Length;
+	const float PrevPhase = CrouchPhase;
+	CrouchPhase += (bBackward ? -1.f : 1.f) * DeltaTime / FMath::Max(0.05f, Cycle);
+	if (CrouchMoveAlpha > 0.3f && CrouchWeight >= 0.5f && LayerWeight(ERYAnimState::Locomotion) > 0.5f)
+	{
+		const float Marks[2] = { 0.f, Config.CrouchRightPlantRel };
+		for (int32 Mark = 0; Mark < 2; ++Mark)
+		{
+			if (FMath::FloorToInt(PrevPhase - Marks[Mark]) != FMath::FloorToInt(CrouchPhase - Marks[Mark]))
+			{
+				Proxy->PendingPlants.Add(Mark == 0);
+			}
+		}
+	}
+	CrouchPhase -= FMath::FloorToFloat(CrouchPhase);
+}
+
+void FAnimNode_RYCharacter::EvaluateCrouch(FPoseContext& Out) const
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	float Acc = 0.f;
+	const float IdleW = 1.f - CrouchMoveAlpha;
+	if (Config.CrouchIdle && IdleW > 0.001f)
+	{
+		RYAnim::SampleClip(Config.CrouchIdle, FMath::Fmod(CrouchIdleTime, FMath::Max(0.01f, Config.CrouchIdle->GetPlayLength())), true, Out);
+		Acc = IdleW;
+	}
+	if (Config.bCrouchMove && CrouchMoveAlpha > 0.001f)
+	{
+		const RYAnim::FMoveSample& M = Config.CrouchMove;
+		float Norm = CrouchPhase + M.LeftPlant;
+		Norm -= FMath::FloorToFloat(Norm);
+		if (Acc <= 0.f)
+		{
+			RYAnim::SampleClip(M.Anim, Norm * M.AnimLength, true, Out);
+			Acc = CrouchMoveAlpha;
+		}
+		else
+		{
+			FPoseContext Walk(Out);
+			RYAnim::SampleClip(M.Anim, Norm * M.AnimLength, true, Walk);
+			RYAnim::AddWeighted(Out, Acc, Walk, CrouchMoveAlpha);
+		}
+	}
+	if (Acc <= 0.f)
+	{
+		Out.ResetToRefPose();
+	}
 }
 
 void FAnimNode_RYCharacter::EvaluateLocomotion(FPoseContext& Out) const
 {
+	if (CrouchWeight >= 0.999f)
+	{
+		EvaluateCrouch(Out);
+		return;
+	}
 	const RYAnim::FConfig& Config = Proxy->Config;
 	float Acc = 0.f;
 	FPoseContext Sample(Out);
@@ -877,6 +963,13 @@ void FAnimNode_RYCharacter::EvaluateLocomotion(FPoseContext& Out) const
 	if (Acc <= 0.f)
 	{
 		Out.ResetToRefPose();
+	}
+	if (CrouchWeight > 0.001f)
+	{
+		FPoseContext Crouched(Out);
+		EvaluateCrouch(Crouched);
+		float Standing = 1.f - CrouchWeight;
+		RYAnim::AddWeighted(Out, Standing, Crouched, CrouchWeight);
 	}
 }
 
@@ -1224,6 +1317,27 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	Config.FootMaxTilt = FootIKMaxTilt;
 	Config.AimBones = AimBones;
 	Config.MaxAimPitch = MaxAimPitch;
+
+	Config.CrouchIdle = CrouchIdle;
+	if (CrouchWalk)
+	{
+		const FName LeftFoot = Locomotion ? Locomotion->LeftFootBone : FName(TEXT("LeftFoot"));
+		const FName RightFoot = Locomotion ? Locomotion->RightFootBone : FName(TEXT("RightFoot"));
+		const FRYClipStride Stride = URYLocomotionBlendSet::MeasureStride(CrouchWalk, LeftFoot, RightFoot);
+		RYAnim::FMoveSample& Move = Config.CrouchMove;
+		Move.Anim = CrouchWalk;
+		Move.AnimLength = FMath::Max(0.05f, CrouchWalk->GetPlayLength());
+		Move.Length = Move.AnimLength;
+		Move.Speed = CrouchWalkSpeed > 0.f ? CrouchWalkSpeed : (Stride.bValid ? Stride.Speed : 120.f);
+		Move.LeftPlant = Stride.bValid ? Stride.LeftPlantPhase : 0.f;
+		if (Stride.bValid)
+		{
+			const float Rel = Stride.RightPlantPhase - Stride.LeftPlantPhase;
+			Config.CrouchRightPlantRel = Rel - FMath::FloorToFloat(Rel);
+		}
+		Config.bCrouchMove = true;
+		UE_LOG(LogTemp, Log, TEXT("RYAnim crouch walk %s: %.0f cm/s (stride %s)"), *CrouchWalk->GetName(), Move.Speed, Stride.bValid ? TEXT("measured") : TEXT("fallback"));
+	}
 }
 
 void URYCharacterAnimInstance::NativeUpdateAnimation(float DeltaSeconds)

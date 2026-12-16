@@ -151,6 +151,8 @@ struct FRYAnimInputs
 {
 	FVector LocalVelocity = FVector::ZeroVector; // actor space
 	bool bInAir = false;
+	/** F3-09: crouching (prisoners); the locomotion layer crossfades to the crouch idle/walk */
+	bool bCrouched = false;
 	bool bKnockedDown = false;
 	bool bGettingUp = false;
 	bool bHandsUp = false;
@@ -185,6 +187,17 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<URYLocomotionBlendSet> Locomotion;
+
+	/** F3-09: crouch locomotion (idle and one walk cycle); empty = no crouch pose */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation|Crouch")
+	TObjectPtr<UAnimSequence> CrouchIdle;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation|Crouch")
+	TObjectPtr<UAnimSequence> CrouchWalk;
+
+	/** Ground speed of the crouch walk at play rate 1; 0 = measured from the clip */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Animation|Crouch")
+	float CrouchWalkSpeed = 0.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip JumpStart;
