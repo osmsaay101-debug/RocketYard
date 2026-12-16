@@ -1220,7 +1220,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
     - [ ] Bir oyuncunun pazarlığı diğerinin satışını etkilemiyor.
     - [ ] Tek eşya satılabiliyor.
 
-- [ ] **F5-04** Roket parçalarını zuladan ayır; `DT_RocketParts`'ı kullan; çift satın almayı engelle
+- [ ] **F5-04** Roket parçalarını zuladan ayır; `DT_RocketParts`'ı kullan; çift satın almayı engelle — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Escape/RocketSiteBase.*`, `BlackMarketShipBase`, `COMP_PrisonerStash`, `DT_RocketParts`
   - **Sorun:**
