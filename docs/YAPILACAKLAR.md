@@ -803,7 +803,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Kontrol sayfası (her klipten 1 kare) PR'da.
   - Not: Mixamo ve Fab giriş istediği için klipler retarget yerine Blender'da V3 iskeleti üzerinde IK ile üretildi (`Tools/Blender/build_missing_anims.py`, içe aktarma `Tools/UE5/import_missing_anims.py`, kök hareketi kapalı). 18 klip: FallLoop, Land, Crouch_Idle, Crouch_Walk, Carry_Walk, Faint, Death, HitReact, Sit_Boat, Sit_Rocket, Dig, Fish_Cast, Fish_Wait, Fish_Reel, Lockpick, ArmWrestle, DiceThrow, Swim. Yürüyen klipler Walk klibinin bacaklarını kullanıyor (adım hızı aynı). Kontrol sayfaları: oyunda karakter üzerinde `docs/img/f3_04/clips_in_game.png` (2 oyunculu PIE, `Tools/Tests/test_f3_04_clips.py` 20/20), Blender önizlemesi `docs/img/f3_04/clips_blender_preview.png`. `ABP_Prisoner` havada ve iniş için artık FallLoop ve Land kliplerini kullanıyor (F3-01 testi yine 16/16). Adım ve vuruş notify'ları F3-10'da.
 
-- [ ] **F3-05** Physics asset ve ayak IK — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-05** Physics asset ve ayak IK — ✅ 2026-12-16 · Kişi 3 · 7a99d46 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** yeni `PHYS_Prisoner_V3`, `PHYS_Guard_V3`; `ABP_*` (Leg IK ya da Control Rig)
   - **Sorun:**
@@ -813,8 +813,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     1. Kapsüllerle basit physics asset kur.
     2. Ayak IK'sını eğim ve merdivende çalışacak şekilde ekle.
   - **Bitti sayılır:**
-    - [ ] Eğimde iki ayak da zemine değiyor (ekran görüntüsü).
-    - [ ] Bayılmada ragdoll denenebiliyor.
+    - [x] Eğimde iki ayak da zemine değiyor (ekran görüntüsü).
+    - [x] Bayılmada ragdoll denenebiliyor.
+  - Not: Kapsül physics asset'leri `PHYS_Prisoner_V3` ve `PHYS_Guard_V3` (`Tools/UE5/create_physics_assets.py`) meshlere bağlandı. Ayak IK'si ortak animasyon düğümünde: her ayağın altına iz atılıyor, iki kemikli IK ile ayak zemine iniyor, eğime göre yatıyor, kalça alçaktaki ayağa göre iniyor; havada ve yerde yatarken kapalı. Bayılınca gövde ragdoll'a geçiyor (`bRagdoll` replike, `RYRagdoll`), uyanınca mesh kapsüle geri dönüyor. 2 oyunculu PIE (`Tools/Tests/test_f3_05_foot_ik.py`, 15/15): 15° ve 25° eğimde, ayrıca 20 cm basamakta iki ayak da düz zemindeki bilek yüksekliğinde (fark 0 cm, iki dünyada da); ragdoll iki dünyada açılıp kapanıyor. Görüntüler `docs/img/f3_05/foot_ik_and_ragdoll.png`. F3-01 testi (16/16, kayma %6–8) ve duman testi (14/14) yine geçiyor.
 
 ### Kişi 1 — kod tarafı
 
