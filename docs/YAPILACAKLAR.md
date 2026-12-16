@@ -955,7 +955,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] Boştaki ağaçlar Tick etmiyor (`stat game` / Insights).
   - Not: 2 oyunculu PIE, gercek gec katilma (istemci disconnect + open ile yeniden baglaniyor), test_f4_03_trees 21/21: istemci yokken kesilen agac ve once kesilen agac, katilan istemcide kutuk (govde gizli, govde carpismasi kapali, kutuk kati). Kisa bekleme ile buyuyen agac iki tarafta tam boya donuyor. Bostaki 160 agacin hicbiri Tick etmiyor (iki dunyada sayim 0; sunucuda dumpticks enabled listesinde ChoppableTree yok, docs/test/f4_03/dumpticks_server.txt). Tick sadece devrilme, sallanma ve buyume sirasinda acik. F3-10 33/33, duman 14/14.
 
-- [ ] **F4-04** Maden asansörü kafesi karakterlerin zemini olsun
+- [ ] **F4-04** Maden asansörü kafesi karakterlerin zemini olsun — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Source/RocketYard/WorkStations/MineElevator.*`
   - **Sorun:** Asansör her karede, 135 birimlik alandaki karakterlerin konumunu `SetActorLocation` ile zorla değiştiriyor (`MineElevator.cpp:688`); titreme ve geri çekilme oluyor.
