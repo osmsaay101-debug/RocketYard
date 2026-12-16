@@ -14,16 +14,17 @@ ASeaWaterVolume::ASeaWaterVolume()
 	WaterBox = CreateDefaultSubobject<UBoxComponent>(TEXT("WaterBox"));
 	SetRootComponent(WaterBox);
 	WaterBox->SetBoxExtent(FVector(1000.f, 1000.f, 500.f));
-	// Found only by the movement component's physics volume query (pawns); blocks and hides nothing
+	// Overlaps pawns only, so a character's physics volume query finds it (the query reads the capsule's
+	// overlaps when the capsule generates overlap events); blocks and hides nothing
 	WaterBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	WaterBox->SetCollisionObjectType(ECC_WorldStatic);
 	WaterBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	WaterBox->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
-	WaterBox->SetGenerateOverlapEvents(false);
-	if (UBrushComponent* Brush = GetBrushComponent())
+	WaterBox->SetGenerateOverlapEvents(true);
+	if (UBrushComponent* BrushComp = GetBrushComponent())
 	{
-		Brush->SetupAttachment(WaterBox);
-		Brush->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		BrushComp->SetupAttachment(WaterBox);
+		BrushComp->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	}
 	WaterBox->SetHiddenInGame(true);
 	WaterBox->ShapeColor = FColor(40, 120, 255);

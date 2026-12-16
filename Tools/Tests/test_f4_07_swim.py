@@ -29,7 +29,7 @@ def copy_in(world_k, of_k):
 
 
 def mode(p):
-    return p.get_character_movement().movement_mode.name
+    return p.character_movement.movement_mode.name
 
 
 def anim(p):

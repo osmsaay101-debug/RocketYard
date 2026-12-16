@@ -1,0 +1,35 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_121603_f4_07_swim
+starting 2 player PIE
+PIE ready: 2 worlds
+beach edge at x -10650 (ground 167); sea floor at x -11550: -9999; water surface there 65.0
+PASS  server sees itself swimming (mode MOVE_SWIMMING)  
+PASS  server sees client swimming (mode MOVE_SWIMMING)  
+PASS  server sees client's swim animation  SWIM
+PASS  client sees server swimming (mode MOVE_SWIMMING)  
+PASS  client sees server's swim animation  SWIM
+PASS  client sees itself swimming (mode MOVE_SWIMMING)  
+server floats: centre z 22.4, camera z 86.4 (surface 65)
+PASS  server floats with the head above the water  camera z 86.4
+PASS  server is not under water (no oxygen loss)  
+client floats: centre z 22.6, camera z 86.6 (surface 65)
+PASS  client floats with the head above the water  camera z 86.6
+PASS  client is not under water (no oxygen loss)  
+client water jump: modes ['MOVE_FALLING', 'MOVE_SWIMMING'], highest centre z 232
+PASS  the client jumps out of the water at the surface (rises over 1 m above it)  top 232
+PASS  the client falls back and swims again  MOVE_SWIMMING
+PASS  the host sees the client's jump  
+until 'both on the beach' met after 5.37 s
+server: swam 5.2 s, now MOVE_WALKING at x -9898 z 241
+PASS  server swam to the beach and walked out onto dry land  
+PASS  client sees server on land, walking  MOVE_WALKING LOCOMOTION
+PASS  client saw server swim then walk (Swim and Locomotion animation states)  ['IN_AIR', 'LOCOMOTION', 'SWIM']
+client: swam 4.8 s, now MOVE_WALKING at x -9837 z 265
+PASS  client swam to the beach and walked out onto dry land  
+PASS  server sees client on land, walking  MOVE_WALKING LOCOMOTION
+PASS  server saw client swim then walk (Swim and Locomotion animation states)  ['LOCOMOTION', 'SWIM']
+server stamina: 95.0 in the water -> 54.1 on the beach
+PASS  server: swimming used stamina  
+client stamina: 95.0 in the water -> 56.9 on the beach
+PASS  client: swimming used stamina  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (21/21 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_121603_f4_07_swim
