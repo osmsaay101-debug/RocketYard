@@ -1443,11 +1443,13 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ## F7 — Sanat birliği, temizlik ve performans
 
+> **İş bölümü (2026-12-16, kullanıcı kararı):** F7'nin tüm maddelerini Kişi 1 (Claude) yapıyor; Kişi 2 ve Kişi 3 başlıkları sahiplik için değil, konu ayrımı için duruyor.
+
 Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizliği. 10 oyunculu partide orta sınıf PC'de 60 FPS.
 
 ### Kişi 3 — sanat ve asset temizliği
 
-- [ ] **F7-01** AI atlaslarını stil rehberine çevir; 4096 dokuları 2048'e indir
+- [ ] **F7-01** AI atlaslarını stil rehberine çevir; 4096 dokuları 2048'e indir — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** roket, kabin, tuvalet sandalyesi, aletler, gemiler, karakterler
   - **Sorun:**
@@ -1462,14 +1464,14 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - [ ] 4096 doku kalmadı.
     - [ ] Gece sahnesinde çift gölge yok (önce/sonra ekran görüntüleri).
 
-- [ ] **F7-02** Tiling dokuların geri kalanını yenile
+- [ ] **F7-02** Tiling dokuların geri kalanını yenile — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `MapOverhaul`, `WorkZones`, `DormIsland`, `CaveProps`, `Art/Textures`
   - **Sorun:** Oluklu saclar (turuncu, turkuaz, sarı) ve mağara metalleri fırçayla sürülmüş boya gibi duruyor. Mahkûmda düzeltilen "yağlı boya" görünümünün aynısı.
   - **Bitti sayılır:**
     - [ ] Listedeki klasörlerde fırça izi görünen doku kalmadı (önce/sonra kontrol sayfası).
 
-- [ ] **F7-03** `.fbm` klasörlerini, eski karakterleri ve yer tutucuları temizle
+- [ ] **F7-03** `.fbm` klasörlerini, eski karakterleri ve yer tutucuları temizle — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:**
     - 10 `.fbm` klasörü (yaklaşık 120 MB; git'te 20 dosya),
@@ -1482,7 +1484,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - [ ] `.fbm` klasörü kalmadı.
     - [ ] Oyun ve editör eksik asset uyarısı vermiyor.
 
-- [ ] **F7-04** Ham kaynak dosyaları `Content` dışına taşı; referanssız asset'leri temizle
+- [ ] **F7-04** Ham kaynak dosyaları `Content` dışına taşı; referanssız asset'leri temizle — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Content` içindeki 509 ham png/fbx; yaklaşık 110 referanssız asset (UI/Theme 30, Tools 16, Characters 15, CaveProps 12, LowPoly 11)
   - **Yapılacak:**
@@ -1492,7 +1494,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - [ ] `Content` altında ham png/fbx kalmadı (UE'nin kendi dosyaları hariç).
     - [ ] İçe aktarma betikleri yeni yoldan çalışıyor.
 
-- [ ] **F7-05** LOD'lar
+- [ ] **F7-05** LOD'lar — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** 146 tek LOD'lu model; özellikle striptiz kulübü gövdesi (50 bin üçgen) ve maden asansörü kafesi (43 bin üçgen)
   - **Sorun:** 188 modelden 146'sının tek LOD'u var; sadece 1 model Nanite.
@@ -1502,7 +1504,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [ ] 5.000 üçgen üstü modellerin hepsinde LOD ya da Nanite var.
 
-- [ ] **F7-06** UI dokuları
+- [ ] **F7-06** UI dokuları — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Sorun:**
     - 11 UI dokusu 2'nin kuvveti değil; mipmap ve sıkıştırma sorunu yaratıyor.
@@ -1513,7 +1515,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [ ] Editörde doku uyarısı yok.
 
-- [ ] **F7-07** Işık sayısını azalt
+- [ ] **F7-07** Işık sayısını azalt — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Map_Island_Main.umap`
   - **Sorun:** 93 ışık var: 59'u hareketli point light, 26'sı gölge yapıyor. 10 oyunculu partide ve düşük donanımda kare hızını en çok bu düşürüyor.
@@ -1527,7 +1529,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### Kişi 1 — performans kodu
 
-- [ ] **F7-08** Her karede çalışan kodu azalt; beklemeli yüklemeleri kaldır
+- [ ] **F7-08** Her karede çalışan kodu azalt; beklemeli yüklemeleri kaldır — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `AI_GuardPatrol` (her karede tüm mahkûmlara ışın izi), `ItemPickupActor.cpp:33,116,174,181` (`LoadObject`)
   - **Sorun:**
@@ -1539,7 +1541,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
   - **Bitti sayılır:**
     - [ ] Insights'ta gardiyan Tick'i ve pikap yüklemesi kare süresinde görünmüyor.
 
-- [ ] **F7-09** 10 oyunculu performans ölçümü ve hedef
+- [ ] **F7-09** 10 oyunculu performans ölçümü ve hedef — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Yapılacak:**
     1. 10 istemcili (ya da bot) bir test oturumunda Unreal Insights ile ölç.
@@ -1550,7 +1552,7 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
 
 ### Kişi 2 — arayüz performansı
 
-- [ ] **F7-10** HUD ve ticaret penceresi her karede çalışmasın
+- [ ] **F7-10** HUD ve ticaret penceresi her karede çalışmasın — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** HUD alt widget'ları, gece gemisi ticaret penceresi
   - **Sorun:** HUD her karede yaklaşık 8 yazıyı yeniden oluşturuyor; ticaret penceresi her karede tabloyu geziyor.
