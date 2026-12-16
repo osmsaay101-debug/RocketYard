@@ -1119,7 +1119,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - **Bitti sayılır:**
     - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
 
-- [ ] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor
+- [ ] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `CaveEntrancePortalActor`
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-07 regresyonunda, `test_f4_05_cave` main'de de düşüyor).
