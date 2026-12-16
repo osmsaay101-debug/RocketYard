@@ -1,0 +1,337 @@
+// ACH_Prisoner: input setup and handlers (split out of CH_Prisoner.cpp in F3-08)
+#include "Player/CH_Prisoner.h"
+
+#include "Player/COMP_PrisonerInteraction.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_ProximityVoice.h"
+#include "Player/COMP_Stamina.h"
+#include "UI/PC_PrisonerController_K2.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputAction.h"
+#include "InputActionValue.h"
+#include "InputCoreTypes.h"
+#include "InputMappingContext.h"
+#include "InputModifiers.h"
+#include "Misc/ConfigCacheIni.h"
+#include "GameFramework/PlayerController.h"
+
+void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+
+	EnsureFallbackInputSetup();
+	ApplyDefaultInputMappingContext();
+
+	if (UEnhancedInputComponent* EnhancedInput = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		if (MoveAction)
+		{
+			EnhancedInput->BindAction(MoveAction, ETriggerEvent::Triggered, this, &ACH_Prisoner::HandleMove);
+		}
+		if (LookAction)
+		{
+			EnhancedInput->BindAction(LookAction, ETriggerEvent::Triggered, this, &ACH_Prisoner::HandleLook);
+		}
+		if (JumpAction)
+		{
+			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Started, this, &ACharacter::Jump);
+			EnhancedInput->BindAction(JumpAction, ETriggerEvent::Completed, this, &ACharacter::StopJumping);
+		}
+		if (InteractAction)
+		{
+			EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleInteract);
+		}
+		if (ShoveAction)
+		{
+			EnhancedInput->BindAction(ShoveAction, ETriggerEvent::Started, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleShove);
+		}
+		if (ToolSlot1Action)
+		{
+			EnhancedInput->BindAction(ToolSlot1Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot1);
+		}
+		if (ToolSlot2Action)
+		{
+			EnhancedInput->BindAction(ToolSlot2Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot2);
+		}
+		if (ToolSlot3Action)
+		{
+			EnhancedInput->BindAction(ToolSlot3Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot3);
+		}
+		if (ToolSlot4Action)
+		{
+			EnhancedInput->BindAction(ToolSlot4Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot4);
+		}
+		if (ToolHolsterAction)
+		{
+			EnhancedInput->BindAction(ToolHolsterAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleHolster);
+		}
+		if (FlashlightToggleAction)
+		{
+			EnhancedInput->BindAction(FlashlightToggleAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleToggleFlashlight);
+		}
+		if (PrimaryUseAction)
+		{
+			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandlePrimaryUse);
+			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Completed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandlePrimaryUseRelease);
+		}
+		if (FlipToolAction)
+		{
+			EnhancedInput->BindAction(FlipToolAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleFlipTool);
+		}
+		if (CameraToggleAction)
+		{
+			EnhancedInput->BindAction(CameraToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleCamera);
+		}
+		if (SprintAction)
+		{
+			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleSprintStart);
+			EnhancedInput->BindAction(SprintAction, ETriggerEvent::Completed, this, &ACH_Prisoner::HandleSprintStop);
+		}
+		if (InventoryToggleAction)
+		{
+			EnhancedInput->BindAction(InventoryToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleInventory);
+		}
+	}
+
+	// Bind ESC and P (PIE-safe fallback) for Pause & Settings Menu + [V] for Proximity Voice Push-to-Talk
+	if (PlayerInputComponent)
+	{
+		PlayerInputComponent->BindKey(EKeys::Escape, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
+		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
+		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStart);
+		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
+	}
+}
+
+void ACH_Prisoner::EnsureFallbackInputSetup()
+{
+	if (!MoveAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Axis2D;
+		MoveAction = Action;
+	}
+	if (!LookAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Axis2D;
+		LookAction = Action;
+	}
+	if (!JumpAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		JumpAction = Action;
+	}
+	if (!InteractAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		InteractAction = Action;
+	}
+	if (!ShoveAction)
+	{
+		UInputAction* Action = NewObject<UInputAction>(this);
+		Action->ValueType = EInputActionValueType::Boolean;
+		ShoveAction = Action;
+	}
+	auto EnsureBoolAction = [this](TObjectPtr<UInputAction>& Slot)
+	{
+		if (!Slot)
+		{
+			UInputAction* Action = NewObject<UInputAction>(this);
+			Action->ValueType = EInputActionValueType::Boolean;
+			Slot = Action;
+		}
+	};
+	EnsureBoolAction(ToolSlot1Action);
+	EnsureBoolAction(ToolSlot2Action);
+	EnsureBoolAction(ToolSlot3Action);
+	EnsureBoolAction(ToolSlot4Action);
+	EnsureBoolAction(ToolHolsterAction);
+	EnsureBoolAction(FlashlightToggleAction);
+	EnsureBoolAction(PrimaryUseAction);
+	EnsureBoolAction(FlipToolAction);
+	EnsureBoolAction(CameraToggleAction);
+	EnsureBoolAction(SprintAction);
+	EnsureBoolAction(InventoryToggleAction);
+
+	if (!DefaultMappingContext)
+	{
+		UInputMappingContext* Context = NewObject<UInputMappingContext>(this);
+
+		auto AddSwizzle = [Context](FEnhancedActionKeyMapping& Mapping)
+		{
+			UInputModifierSwizzleAxis* Swizzle = NewObject<UInputModifierSwizzleAxis>(Context);
+			Swizzle->Order = EInputAxisSwizzle::YXZ;
+			Mapping.Modifiers.Add(Swizzle);
+		};
+		auto AddNegate = [Context](FEnhancedActionKeyMapping& Mapping, bool bX = true, bool bY = true, bool bZ = true)
+		{
+			UInputModifierNegate* Negate = NewObject<UInputModifierNegate>(Context);
+			Negate->bX = bX;
+			Negate->bY = bY;
+			Negate->bZ = bZ;
+			Mapping.Modifiers.Add(Negate);
+		};
+
+		FEnhancedActionKeyMapping& WMap = Context->MapKey(MoveAction, EKeys::W);
+		AddSwizzle(WMap);
+
+		FEnhancedActionKeyMapping& SMap = Context->MapKey(MoveAction, EKeys::S);
+		AddSwizzle(SMap);
+		AddNegate(SMap);
+
+		Context->MapKey(MoveAction, EKeys::D);
+
+		FEnhancedActionKeyMapping& AMap = Context->MapKey(MoveAction, EKeys::A);
+		AddNegate(AMap);
+
+		FEnhancedActionKeyMapping& LookMap = Context->MapKey(LookAction, EKeys::Mouse2D);
+		AddNegate(LookMap, false, true, false);
+
+		Context->MapKey(JumpAction, EKeys::SpaceBar);
+		Context->MapKey(InteractAction, EKeys::E);
+		Context->MapKey(ShoveAction, EKeys::F);
+		Context->MapKey(ToolSlot1Action, EKeys::One);
+		Context->MapKey(ToolSlot2Action, EKeys::Two);
+		Context->MapKey(ToolSlot3Action, EKeys::Three);
+		Context->MapKey(ToolSlot4Action, EKeys::Four);
+		Context->MapKey(ToolHolsterAction, EKeys::Zero);
+		Context->MapKey(FlashlightToggleAction, EKeys::T);
+		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
+		Context->MapKey(FlipToolAction, EKeys::R);
+		Context->MapKey(CameraToggleAction, EKeys::C); // V is push-to-talk
+		Context->MapKey(SprintAction, EKeys::LeftShift);
+		Context->MapKey(InventoryToggleAction, EKeys::Tab);
+
+		DefaultMappingContext = Context;
+	}
+}
+
+void ACH_Prisoner::ApplyDefaultInputMappingContext()
+{
+	if (!IsLocallyControlled() || !DefaultMappingContext)
+	{
+		return;
+	}
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PC->GetLocalPlayer()))
+		{
+			if (!Subsystem->HasMappingContext(DefaultMappingContext))
+			{
+				Subsystem->AddMappingContext(DefaultMappingContext, 0);
+			}
+		}
+
+		PC->SetInputMode(FInputModeGameOnly());
+		PC->SetShowMouseCursor(false);
+	}
+}
+
+void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
+{
+	if (bIsTased)
+	{
+		return;
+	}
+	const FVector2D MovementVector = Value.Get<FVector2D>();
+	if (Controller)
+	{
+		AddMovementInput(IsAdminFlying() ? GetControlRotation().Vector() : GetActorForwardVector(), MovementVector.Y);
+		AddMovementInput(GetActorRightVector(), MovementVector.X);
+	}
+}
+
+void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
+{
+	const FVector2D LookAxisVector = Value.Get<FVector2D>();
+	if (Controller)
+	{
+		AddControllerYawInput(LookAxisVector.X * MouseSensitivity);
+		AddControllerPitchInput(LookAxisVector.Y * MouseSensitivity);
+	}
+}
+
+void ACH_Prisoner::SetMouseSensitivity(float NewSensitivity)
+{
+	MouseSensitivity = FMath::Clamp(NewSensitivity, 0.2f, 2.5f);
+	if (GConfig)
+	{
+		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+void ACH_Prisoner::HandleToggleCamera()
+{
+	ToggleCameraPerspective();
+}
+
+void ACH_Prisoner::HandleSprintStart()
+{
+	if (StaminaComponent)
+	{
+		StaminaComponent->SetWantsToSprint(true);
+	}
+	if (bIsTased || (StaminaComponent && !StaminaComponent->CanStartSprint()))
+	{
+		Server_SetSprinting(true);
+		return;
+	}
+	SetMoveSpeed(true);
+	Server_SetSprinting(true);
+}
+
+void ACH_Prisoner::HandleSprintStop()
+{
+	if (StaminaComponent)
+	{
+		StaminaComponent->SetWantsToSprint(false);
+	}
+	SetMoveSpeed(false);
+	Server_SetSprinting(false);
+}
+
+void ACH_Prisoner::HandleToggleInventory()
+{
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
+	{
+		PC->ToggleInventoryUI();
+	}
+}
+
+void ACH_Prisoner::HandleTogglePauseMenu()
+{
+	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
+	{
+		PC->TogglePauseMenuUI();
+	}
+}
+
+void ACH_Prisoner::Server_SetSprinting_Implementation(bool bNewSprinting)
+{
+	if (StaminaComponent)
+	{
+		StaminaComponent->SetWantsToSprint(bNewSprinting);
+	}
+	const bool bAllowed = bNewSprinting && !bIsTased && (!StaminaComponent || StaminaComponent->CanStartSprint());
+	SetMoveSpeed(bAllowed);
+}
+
+#if WITH_EDITOR
+void ACH_Prisoner::Debug_SetSprintKey(bool bPressed)
+{
+	if (bPressed)
+	{
+		HandleSprintStart();
+	}
+	else
+	{
+		HandleSprintStop();
+	}
+}
+#endif

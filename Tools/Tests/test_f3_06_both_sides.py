@@ -69,7 +69,7 @@ def s_setup():
     S["yaw"] = float(yaw)
     T.pc(SUBJECT).set_control_rotation(unreal.Rotator(0.0, 0.0, float(yaw)))
     # The host's empty-handed camera stands beside the path
-    T.pawn(VIEWER).server_equip_tool_slot(0)
+    T.pawn(VIEWER).get_tools_component().server_equip_tool_slot(0)
     s_cam(700.0, 520.0)
     strides = anim(0).get_measured_strides()
     T.log("measured strides (cm/s, left/right touch-down): %s" % [(round(s.speed, 1), round(s.left_plant_phase, 3), round(s.right_plant_phase, 3)) for s in strides])
@@ -159,7 +159,7 @@ def walk():
 
 
 def swing():
-    unreal.RYTestLibrary.call_later(host_in(0), "Multicast_PlayToolSwing", 0.0)
+    unreal.RYTestLibrary.call_later(host_in(0).get_tools_component(), "Multicast_PlayToolSwing", 0.0)
 
 
 def jump():

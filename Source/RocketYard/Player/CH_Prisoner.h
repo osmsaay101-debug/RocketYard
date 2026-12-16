@@ -3,6 +3,10 @@
 #include "CoreMinimal.h"
 #include "Core/AdminTypes.h"
 #include "GameFramework/Character.h"
+#include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_PrisonerInteraction.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_ProximityVoice.h"
 #include "CH_Prisoner.generated.h"
 
 class UCameraComponent;
@@ -49,26 +53,61 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_Stamina* GetStaminaComponent() const { return StaminaComponent; }
 
+	/** F3-08: tools, carrying, the use key and proximity voice live in their own components; their RPCs are there */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_PrisonerTools* GetToolsComponent() const { return ToolsComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_PrisonerCarry* GetCarryComponent() const { return CarryComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_PrisonerInteraction* GetInteractionComponent() const { return InteractionComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_ProximityVoice* GetVoiceComponent() const { return VoiceComponent; }
+
+	// Shortcuts kept for the HUD, work stations and anim graph (forward to the components)
+	static constexpr int32 MaxToolLevel = UCOMP_PrisonerTools::MaxToolLevel;
+	static void GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash) { UCOMP_PrisonerTools::GetUpgradeCostForNextLevel(CurrentLevel, OutWood, OutMetal, OutCash); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
+	int32 GetEquippedToolSlot() const { return ToolsComponent->GetEquippedToolSlot(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
+	bool IsPickAxeInAxeMode() const { return ToolsComponent->IsPickAxeInAxeMode(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	int32 GetToolLevel(int32 ToolIndex) const { return ToolsComponent->GetToolLevel(ToolIndex); }
+	bool CanAffordToolUpgrade(int32 ToolIndex, int32& OutWood, int32& OutMetal, int32& OutCash) const { return ToolsComponent->CanAffordToolUpgrade(ToolIndex, OutWood, OutMetal, OutCash); }
+	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutReel) const { return ToolsComponent->GetToolPreviewMesh(ToolIndex, OutReel); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetPickAxePowerMultiplier() const { return ToolsComponent->GetPickAxePowerMultiplier(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetHoeYieldBonusChance() const { return ToolsComponent->GetHoeYieldBonusChance(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetFishingSweetSpotBonus() const { return ToolsComponent->GetFishingSweetSpotBonus(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
+	float GetFlashlightRangeMultiplier() const { return ToolsComponent->GetFlashlightRangeMultiplier(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	AFishingBobber* GetActiveFishingBobber() const { return ToolsComponent->GetActiveFishingBobber(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	ACaughtSeaActor* GetHeldFloppingFish() const { return ToolsComponent->GetHeldFloppingFish(); }
+	FVector GetFishingRodTipWorldLocation() const { return ToolsComponent->GetFishingRodTipWorldLocation(); }
+	void ClearActiveBobber(AFishingBobber* Bobber) { ToolsComponent->ClearActiveBobber(Bobber); }
+	void PickupFloppingFish(ACaughtSeaActor* Fish) { ToolsComponent->PickupFloppingFish(Fish); }
+	void AttachCatchMeshToView(ACaughtSeaActor* Fish) { ToolsComponent->AttachCatchMeshToView(Fish); }
+	void ClearHeldFloppingFish(ACaughtSeaActor* Fish) { ToolsComponent->ClearHeldFloppingFish(Fish); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Carry")
+	AActor* GetCarriedActor() const { return CarryComponent->GetCarriedActor(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Interaction")
+	void GetInteractionTrace(FVector& OutStart, FVector& OutEnd) const { InteractionComponent->GetInteractionTrace(OutStart, OutEnd); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
+	bool IsOpenMicEnabled() const { return VoiceComponent->IsOpenMicEnabled(); }
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Voice")
+	void SetOpenMicEnabled(bool bEnableOpenMic) { VoiceComponent->SetOpenMicEnabled(bEnableOpenMic); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
+	bool IsVoiceTransmitting() const { return VoiceComponent->IsVoiceTransmitting(); }
+
 	/** Syncs the legacy BlueprintReadOnly CurrentStamina mirror from UCOMP_Stamina (used by HUD & 2P smoke test). */
 	void SyncStaminaMirror(float NewCurrentStamina, bool bNewExhausted);
 	void SetMoveSpeed(bool bSprinting);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Interaction")
-	void Server_TryInteract();
-
-	/** Shared interaction trace (1st-person, 3rd-person HUD & server all use the exact same body/eye ray and InteractRange). */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Interaction")
-	void GetInteractionTrace(FVector& OutStart, FVector& OutEnd) const;
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Chaos")
-	void Server_MeleeShove();
-
-	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_PlayShoveAnim();
-
-	/** The pickaxe/hoe blow on the body, for everyone who sees this prisoner from outside */
-	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_PlayToolSwing();
 
 	/** Server: hands behind the head while a guard searches this prisoner */
 	void SetHandsUp(bool bNewHandsUp) { bHandsUp = bNewHandsUp; }
@@ -81,91 +120,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
 	void Heal(float Amount);
 
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
-	void Server_AttachCarriedActor(AActor* TargetActor);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
-	void Server_DropCarriedActor();
-
-	/** 0=Empty, 1=PickAxe, 2=Hoe, 3=FishingRod, 4=Flashlight */
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_EquipToolSlot(int32 NewSlot);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_ToggleFlashlight();
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_SwingTool();
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_FlipPickAxeMode();
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_CastFishingLine(float ChargeAlpha);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_ReelFishingLine();
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
-	void Server_SetFishingReelHeld(bool bHeld);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
-	void Server_SlapHeldFish();
-
-	void PickupFloppingFish(ACaughtSeaActor* Fish);
-	void AttachCatchMeshToView(ACaughtSeaActor* Fish);
-	void ClearHeldFloppingFish(ACaughtSeaActor* Fish);
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
-	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
-
-	/** The log, crate or body this prisoner is carrying, if any. */
-	AActor* GetCarriedActor() const { return CarriedActor.Get(); }
-
-	FVector GetFishingRodTipWorldLocation() const;
-	void ClearActiveBobber(AFishingBobber* Bobber);
-
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
 	void ToggleCameraPerspective();
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Camera")
 	bool IsThirdPerson() const { return bIsThirdPerson; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
-	int32 GetEquippedToolSlot() const { return EquippedToolSlot; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
-	bool IsPickAxeInAxeMode() const { return bPickAxeInAxeMode; }
-
-	/** Tool Upgrade System (LV. 1 -> LV. 5): 0=PickAxe, 1=Hoe, 2=FishingRod, 3=Flashlight */
-	static constexpr int32 MaxToolLevel = 5;
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	int32 GetToolLevel(int32 ToolIndex) const;
-
-	static void GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash);
-
-	bool CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWood, int32& OutHaveMetal, int32& OutHaveCash) const;
-
-	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
-	void Server_UpgradeTool(int32 ToolIndex);
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(0) - 1) * 0.30f; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	float GetFishingSweetSpotBonus() const { return (GetToolLevel(2) - 1) * 0.04f; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(3) - 1) * 0.35f; }
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Combat")
 	void ApplyTaserStun(float DurationSeconds = 3.5f);
@@ -226,15 +185,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Settings")
 	void SetMouseSensitivity(float NewSensitivity);
 
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
-	bool IsOpenMicEnabled() const { return bOpenMicEnabled; }
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Voice")
-	void SetOpenMicEnabled(bool bEnableOpenMic);
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Voice")
-	bool IsVoiceTransmitting() const { return bOpenMicEnabled || bVoicePTTActive; }
-
 	/** 4-digit inmate number on the chest card (0 until the server has given one) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	int32 GetPrisonerNumber() const { return PrisonerNumber; }
@@ -277,6 +227,24 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_Stamina> StaminaComponent;
 
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_PrisonerTools> ToolsComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_PrisonerCarry> CarryComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_PrisonerInteraction> InteractionComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_ProximityVoice> VoiceComponent;
+
+	// The components work on this prisoner's meshes, camera and state
+	friend class UCOMP_PrisonerTools;
+	friend class UCOMP_PrisonerCarry;
+	friend class UCOMP_PrisonerInteraction;
+	friend class UCOMP_ProximityVoice;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;
 
@@ -290,13 +258,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMeshComponent> FirstPersonArmMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> FirstPersonArm_Shaft;
-
-	/** Same arm with a bent wrist, so the flashlight points along the forearm */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> FirstPersonArm_Flashlight;
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TArray<TObjectPtr<UStaticMeshComponent>> EquippedUpgradeAttachments;
 
@@ -305,75 +266,6 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Voice")
 	TObjectPtr<UVOIPTalker> ProximityVOIPTalker;
-
-	UPROPERTY(Transient)
-	TObjectPtr<USoundAttenuation> ProximityVoiceAttenuation;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_PickAxe;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_Hoe;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_FishingRod;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_FishingReel;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
-
-	UPROPERTY(ReplicatedUsing = OnRep_EquippedTool, BlueprintReadOnly, Category = "RocketYard|Tools")
-	int32 EquippedToolSlot = 1;
-
-	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
-	bool bFlashlightOn = false;
-
-	/** true = Axe blade forward (woodcutting), false = Pick spike forward (mining) */
-	UPROPERTY(ReplicatedUsing = OnRep_PickAxeMode, BlueprintReadOnly, Category = "RocketYard|Tools")
-	bool bPickAxeInAxeMode = true;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<AFishingBobber> ActiveFishingBobber;
-
-	UPROPERTY(ReplicatedUsing = OnRep_HeldFloppingFish, BlueprintReadOnly, Category = "RocketYard|Fishing")
-	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
-
-	UFUNCTION()
-	void OnRep_HeldFloppingFish();
-
-	UFUNCTION()
-	void OnRep_EquippedTool();
-
-	UFUNCTION()
-	void OnRep_FlashlightOn();
-
-	UFUNCTION()
-	void OnRep_PickAxeMode();
-
-	void RefreshEquippedToolVisuals();
-	/** True when the tool sits in the body's hand (other players and 3rd person), false for the owner's 1st-person view */
-	bool ShouldShowToolOnBody() const;
-	void UpdateFirstPersonArm();
-	bool bToolOnBody = false;
-	void TriggerToolSwing();
-	void UpdateToolSwing(float DeltaSeconds);
-
-	float ToolSwingTimer = 0.f;
-	float ToolFlipTimer = 0.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	float ServerSwingCooldown = 0.24f;
-
-	double LastServerSwingTime = -10.0;
-	float FlipStartYaw = -14.f;
-	float FlipTargetYaw = -14.f;
-	bool bChargingCast = false;
-	float CastChargeAlpha = 0.f;
-	float ReelSpinAngle = 0.f;
-	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
-	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsTased, BlueprintReadOnly, Category = "RocketYard|Combat")
 	bool bIsTased = false;
@@ -408,26 +300,9 @@ protected:
 	void WakeUpInDorm();
 	/** One-shot over the upper body (ABP_Prisoner's UpperBody slot); the legs keep walking. */
 	void PlayOneShot(UAnimSequence* Anim);
-	USceneComponent* GetCatchParent() const;
 
-	double NextShoveTime = 0.0;
 	float TaseStunTimer = 0.f;
 	float TaseCameraAlpha = 0.f;
-
-	UPROPERTY(ReplicatedUsing = OnRep_CarriedActor, BlueprintReadOnly, Category = "RocketYard|Carry")
-	TObjectPtr<AActor> CarriedActor;
-
-	UFUNCTION()
-	void OnRep_CarriedActor(AActor* PreviousCarried);
-
-	/** F3-11: a carried actor stops simulating physics (or it would fall out of the hands) and gets it back when dropped */
-	static void SetCarriedPhysics(AActor* Actor, bool bCarried);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Interaction")
-	float InteractRange = 250.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Chaos")
-	float ShoveRange = 180.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputMappingContext> DefaultMappingContext;
@@ -476,14 +351,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
 	float SprintSpeed = 640.f;
-
-	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
-	TArray<int32> ToolLevels;
-
-	UFUNCTION()
-	void OnRep_ToolLevels();
-
-	void ApplyToolLevelEffects();
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float CurrentHealth = 100.f;
@@ -544,39 +411,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> InventoryToggleAction;
 
-	/** Upper-body one-shots played through ABP_Prisoner (locomotion, jump, knockdown and hold poses live there). */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> ShoveAnim;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
-	TObjectPtr<UAnimSequence> ToolSwingAnim;
-
 	void EnsureFallbackInputSetup();
 	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
-	void HandleInteract();
-	void HandleShove();
-	void HandleEquipSlot1();
-	void HandleEquipSlot2();
-	void HandleEquipSlot3();
-	void HandleEquipSlot4();
-	void HandleHolster();
-	void HandleToggleFlashlight();
-	void HandlePrimaryUse();
-	void HandlePrimaryUseRelease();
-	void HandleFlipTool();
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();
 	void HandleToggleInventory();
 	void HandleTogglePauseMenu();
-	void HandleVoicePTTStart();
-	void HandleVoicePTTStop();
-	void SetupProximityVoice();
 
 	float MouseSensitivity = 1.0f;
-	bool bOpenMicEnabled = false;
-	bool bVoicePTTActive = false;
 	void ApplyCameraPerspective();
 };

@@ -1,0 +1,182 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "COMP_PrisonerTools.generated.h"
+
+class ACH_Prisoner;
+class ACaughtSeaActor;
+class AFishingBobber;
+class UAnimSequence;
+class UStaticMesh;
+
+/**
+ * F3-08: the prisoner's tools - equip slots, swing hits, pick/axe flip, flashlight, fishing and tool upgrades.
+ * The meshes it moves (held tool, reel, first-person arm, flashlight beam) stay components of ACH_Prisoner.
+ */
+UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
+class ROCKETYARD_API UCOMP_PrisonerTools : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCOMP_PrisonerTools();
+
+	static constexpr int32 MaxToolLevel = 5;
+	static constexpr float FlashlightLumens = 3000.f;
+	static constexpr float FlashlightRadius = 1800.f;
+
+	virtual void BeginPlay() override;
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_EquipToolSlot(int32 NewSlot);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_ToggleFlashlight();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_SwingTool();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_FlipPickAxeMode();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_CastFishingLine(float ChargeAlpha);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
+	void Server_ReelFishingLine();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
+	void Server_SetFishingReelHeld(bool bHeld);
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
+	void Server_SlapHeldFish();
+
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
+	void Server_UpgradeTool(int32 ToolIndex);
+
+	/** Tool swing over the upper body on every machine (the legs keep walking). */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayToolSwing();
+
+	// Input (owning client)
+	void HandleEquipSlot1();
+	void HandleEquipSlot2();
+	void HandleEquipSlot3();
+	void HandleEquipSlot4();
+	void HandleHolster();
+	void HandleToggleFlashlight();
+	void HandlePrimaryUse();
+	void HandlePrimaryUseRelease();
+	void HandleFlipTool();
+
+	void PickupFloppingFish(ACaughtSeaActor* Fish);
+	void AttachCatchMeshToView(ACaughtSeaActor* Fish);
+	void ClearHeldFloppingFish(ACaughtSeaActor* Fish);
+	void ClearActiveBobber(AFishingBobber* Bobber);
+	/** Removes the line in the water (knocked down, tool put away). */
+	void DestroyActiveBobber();
+	FVector GetFishingRodTipWorldLocation() const;
+	void RefreshEquippedToolVisuals();
+
+	int32 GetEquippedToolSlot() const { return EquippedToolSlot; }
+	bool IsPickAxeInAxeMode() const { return bPickAxeInAxeMode; }
+	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
+	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
+
+	int32 GetToolLevel(int32 ToolIndex) const;
+	static void GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash);
+	bool CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWood, int32& OutHaveMetal, int32& OutHaveCash) const;
+	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;
+	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(0) - 1) * 0.30f; }
+	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
+	float GetFishingSweetSpotBonus() const { return (GetToolLevel(2) - 1) * 0.04f; }
+	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(3) - 1) * 0.35f; }
+
+protected:
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> FirstPersonArm_Shaft;
+
+	/** First-person forearm for the flashlight (held differently). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> FirstPersonArm_Flashlight;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_PickAxe;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_Hoe;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_FishingRod;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_FishingReel;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> ToolSwingAnim;
+
+	UPROPERTY(ReplicatedUsing = OnRep_EquippedTool, BlueprintReadOnly, Category = "RocketYard|Tools")
+	int32 EquippedToolSlot = 1;
+
+	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
+	bool bFlashlightOn = false;
+
+	/** true = axe blade forward (trees), false = pick spike forward (mine) */
+	UPROPERTY(ReplicatedUsing = OnRep_PickAxeMode, BlueprintReadOnly, Category = "RocketYard|Tools")
+	bool bPickAxeInAxeMode = true;
+
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<AFishingBobber> ActiveFishingBobber;
+
+	UPROPERTY(ReplicatedUsing = OnRep_HeldFloppingFish, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
+
+	/** Upgrade level (1..MaxToolLevel) of PickAxe, Hoe, FishingRod, Flashlight */
+	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
+	TArray<int32> ToolLevels;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	float ServerSwingCooldown = 0.24f;
+
+	UFUNCTION()
+	void OnRep_EquippedTool();
+
+	UFUNCTION()
+	void OnRep_FlashlightOn();
+
+	UFUNCTION()
+	void OnRep_PickAxeMode();
+
+	UFUNCTION()
+	void OnRep_HeldFloppingFish();
+
+	UFUNCTION()
+	void OnRep_ToolLevels();
+
+private:
+	ACH_Prisoner* Prisoner() const;
+	void ApplyToolLevelEffects();
+	bool ShouldShowToolOnBody() const;
+	USceneComponent* GetCatchParent() const;
+	void UpdateFirstPersonArm();
+	void TriggerToolSwing();
+	void UpdateToolSwing(float DeltaSeconds);
+
+	bool bToolOnBody = false;
+	float ToolSwingTimer = 0.f;
+	float ToolFlipTimer = 0.f;
+	double LastServerSwingTime = -10.0;
+	float FlipStartYaw = -14.f;
+	float FlipTargetYaw = -14.f;
+	bool bChargingCast = false;
+	float CastChargeAlpha = 0.f;
+	float ReelSpinAngle = 0.f;
+	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
+	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
+};

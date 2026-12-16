@@ -44,7 +44,7 @@ def s_setup():
     strides = g.mesh.get_anim_instance().get_measured_strides()
     T.log("guard strides (cm/s, left/right touch-down): %s" % [(round(s.speed, 1), round(s.left_plant_phase, 3), round(s.right_plant_phase, 3)) for s in strides])
     # Unarmed viewer camera, a little way off the guard
-    viewer.server_equip_tool_slot(0)
+    viewer.get_tools_component().server_equip_tool_slot(0)
     s_cam()
     unreal.register_slate_post_tick_callback(per_tick)
 

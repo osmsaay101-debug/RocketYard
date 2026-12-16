@@ -624,7 +624,7 @@ void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 			int32 HW = 0, HM = 0, HC = 0;
 			if (Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool, HW, HM, HC))
 			{
-				Prisoner->Server_UpgradeTool(SelectedUpgradeTool);
+				Prisoner->GetToolsComponent()->Server_UpgradeTool(SelectedUpgradeTool);
 				if (UpgradePreviewStage)
 				{
 					// Immediately snap on the new tier's 3D attachment + trigger golden flash!

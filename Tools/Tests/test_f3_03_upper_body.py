@@ -71,7 +71,7 @@ def s_setup():
     S["yaw"] = float(yaw)
     T.pc(SUBJECT).set_control_rotation(unreal.Rotator(0.0, 0.0, float(yaw)))
     # The host's empty-handed camera stands beside the path
-    T.pawn(VIEWER).server_equip_tool_slot(0)
+    T.pawn(VIEWER).get_tools_component().server_equip_tool_slot(0)
     s_cam(700.0, 520.0)
     strides = anim(0).get_measured_strides()
     T.log("measured strides (cm/s, left/right touch-down): %s" % [(round(s.speed, 1), round(s.left_plant_phase, 3), round(s.right_plant_phase, 3)) for s in strides])
@@ -235,11 +235,11 @@ def layer_report(name, k, want_upper, min_speed):
 
 
 def s_swing():
-    unreal.RYTestLibrary.call_later(host_in(0), "Multicast_PlayToolSwing", 0.0)
+    unreal.RYTestLibrary.call_later(host_in(0).get_tools_component(), "Multicast_PlayToolSwing", 0.0)
 
 
 def s_shove():
-    unreal.RYTestLibrary.call_later(host_in(0), "Multicast_PlayShoveAnim", 0.0)
+    unreal.RYTestLibrary.call_later(host_in(0).get_interaction_component(), "Multicast_PlayShoveAnim", 0.0)
 
 
 def item_in(k, near):
@@ -286,14 +286,14 @@ def s_pick_up():
         mesh.set_material(0, bark)
     mesh.set_relative_rotation(unreal.Rotator(0.0, 90.0, 0.0), False, False)
     mesh.set_relative_scale3d(unreal.Vector(0.32, 0.32, 1.15))
-    p.server_attach_carried_actor(item)
-    T.log("carrying: %s" % (p.get_editor_property("carried_actor").get_name() if p.get_editor_property("carried_actor") else None))
+    p.get_carry_component().server_attach_carried_actor(item)
+    T.log("carrying: %s" % (p.get_carried_actor().get_name() if p.get_carried_actor() else None))
 
 
 def s_drop():
     # From the client, through the real RPC
     S["watch_drop"] = True
-    unreal.RYTestLibrary.call_later(T.pawn(SUBJECT), "Server_DropCarriedActor", 0.0)
+    unreal.RYTestLibrary.call_later(T.pawn(SUBJECT).get_carry_component(), "Server_DropCarriedActor", 0.0)
 
 
 def s_back_to_start():
