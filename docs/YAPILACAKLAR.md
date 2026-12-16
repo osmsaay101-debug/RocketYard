@@ -1368,7 +1368,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     - [x] İstemci oyundan çıkıp 2 dk içinde geri girince parası, zulası, şüphesi ve numarası aynı.
       - Not: `Tools/Tests/test_f6_01_rejoin.py` 23/23, gecikmesiz ve PktLag 150 (`docs/test/f6_01/`). İstemcide $345, 37 şüphe, 5 Odun, 2 Elmas ve X-ray çantası varken çıktı, 100 sn sonra geri girdi: sunucuda ve kendi ekranında para, iki çanta, şüphe, çanta ve göğüs numarası aynı; "Tekrar hoş geldin" bildirimi geldi; host etkilenmedi. Kalıcı veri `APS_Prisoner`'da (numara replike, kayıt sunucuda); oyun kodunun kullandığı canlı kopya piyonun stash bileşeninde kalıyor, piyon bırakılınca PlayerState'e yazılıyor, yeni piyona geri konuyor. Oyuncu anahtarı Steam id (tür + id); PIE'de NULL id ile denendi, gerçek Steam'de denenmedi (F6 çıkış testi).
 
-- [ ] **F6-02** Kayıt sistemi (SaveGame) ve kaybetme durumu — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f6-02-kayit
+- [x] **F6-02** Kayıt sistemi (SaveGame) ve kaybetme durumu — ✅ 2026-12-16 · Kişi 1 · 251d69b · PR'sız (main)
   - **Sahip:** Kişi 1 (+ Kişi 2 menü) · **Boyut:** M
   - **Dosyalar:** yeni `RY_SaveGame`, `GM_PrisonIsland`, `GS_IslandState`
   - **Sorun:**
@@ -1380,8 +1380,10 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     3. Kota cezalarını uygula (Karar K3, `docs/GDD.md` bölüm 2): 1 gün tutmazsa açık ertesi güne eklenir; 2 gün üst üste ödül kesilir; 3 gün üst üste maksimum enerji düşer. Ödülün nasıl kesileceğini, enerjinin ne kadar düşeceğini ve serinin ne zaman sıfırlanacağını ekiple netleştir. Değerler `DT_*` tablosunda olsun.
     4. Başka kaybetme durumları (ör. herkes yakalanırsa) GDD'ye yazılsın.
   - **Bitti sayılır:**
-    - [ ] Oyunu kapatıp açınca kaldığı günden devam ediyor.
-    - [ ] Kaybetme durumu tetiklenebiliyor ve ekranı var.
+    - [x] Oyunu kapatıp açınca kaldığı günden devam ediyor.
+      - Not: iki ayrı editör açılışı. `test_f6_02_save_penalty.py` (22/22) 5 gün oynayıp her sabah kaydetti; editör kapandı. `test_f6_02_load.py` (15/15) editörü `-RYLoadSave` ile yeniden açtı: iki makinede GUN 5 / GUNDUZ, kasa $777, roket parçası, kota serisi ve 2 kişilik hedefler; host ve istemci parasını, şüphesini ve numarasını geri aldı. Gecikmesiz ve PktLag 150 (`docs/test/f6_02/`). Menüdeki "Kaydı yükle" düğmesi aynı bayrağı `URY_SaveSubsystem::SetLoadOnNextHost` ile kurar (düğme F6-05'te, Kişi 2). PIE'de NULL id her açılışta değiştiği için oyuncular join sırasıyla eşleşti; Steam'de Steam id ile eşleşir, gerçek Steam'de denenmedi (F6 çıkış testi).
+    - [x] Kaybetme durumu tetiklenebiliyor ve ekranı var.
+      - Not: `test_f6_02_lose.py` iki yol, gecikmesiz ve PktLag 150: kota 5 gün üst üste tutmayınca (4. gece "SON UYARI") ve iki oyuncu aynı anda hücredeyken (tek kişi hücredeyken kaybedilmiyor). İki ekranda da maç sonu ekranı ve neden, `bMatchLost`, saat durdu, kayıt silindi. Ekran mevcut `WBP_MatchEnd`; başlığını F6-05'te Kişi 2 düzenleyecek. Kota cezaları (açık ertesi güne, 2 gün: tekneler %25 az öder, 3 gün: enerji %20 düşük, seri tutunca sıfır) `DT_QuotaPenalty`'den; kararlar ve kaybetme durumları `docs/GDD.md` bölüm 2'de.
 
 - [ ] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f6-03-steam-lobi
   - **Sahip:** Kişi 2 (F6 iş bölümü) · **Boyut:** M
