@@ -1108,7 +1108,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [ ] İstemci vurdukça cevher küçülüyor.
     - [ ] Madende hücre başına ışık oluşturulmuyor.
 
-- [ ] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-15** Tiling zemin dokularındaki çizgi ve tekrar sorununu gider — ✅ 2026-12-16 · Kişi 3 · b5170d4 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `T_Grass_Stylized`, `T_Foliage_Detail`, tarla dokuları, `T_Wood_Planks`
   - **Sorun:**
@@ -1118,7 +1118,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Stil rehberine göre yenile.
     2. Geniş zeminlerde makro varyasyon kullan (iki ölçekli karışım ya da vertex color).
   - **Bitti sayılır:**
-    - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
+    - [x] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
+  - Not: Çimen/yaprak/tahta/kum dokuları paletten, çizgisiz ve düşük kontrastla yeniden üretildi (Tools/Textures/gen_ground_textures_f4_15.py). Zemin malzemeleri dünya uzayında iki ölçekli: 7–10 m'lik detay ve 53 m'lik T_Ground_MacroNoise tonu (M_Grass_Tex, M_Sand_Tex, M_Map_Grass, M_Map_Beach, M_Wood_Tex, M_Farm_SoilFurrow). Mısır malzemelerindeki eksik ISM bayrağı giderildi. Önce/sonra görüntüleri: docs/img/f4_15. Smoke 14/14.
 
 - [x] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor — ✅ 2026-12-16 · Kişi 3 · 86e0437 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
