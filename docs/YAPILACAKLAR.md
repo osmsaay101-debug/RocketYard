@@ -1411,7 +1411,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
 
 ### Kişi 2
 
-- [ ] **F6-05** Kayıt yükleme, bağlantı hatası ve kaybetme ekranları
+- [ ] **F6-05** Kayıt yükleme, bağlantı hatası ve kaybetme ekranları — 🚧 Kişi 2 · 2026-12-16 · feat/k2-f6-05-ekranlar
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** ana menü, maç sonu widget'ları
   - **Bitti sayılır:**
