@@ -65,6 +65,7 @@ AGM_PrisonIsland::AGM_PrisonIsland()
 void AGM_PrisonIsland::BeginPlay()
 {
 	Super::BeginPlay();
+	NightBoatRng.Initialize(FMath::Rand());
 	ApplyPlayerCountScaling();
 	InitializeDailyQuotas();
 	SetupIslandActivities();
@@ -484,6 +485,60 @@ void AGM_PrisonIsland::ContributeToSharedVault(int32 Amount)
 	}
 }
 
+bool AGM_PrisonIsland::PickNightBoat(FName& OutBoatId, FText& OutBoatName)
+{
+	if (!NightBoatsTable)
+	{
+		return false;
+	}
+	TArray<FNightBoatRow*> Rows;
+	NightBoatsTable->GetAllRows<FNightBoatRow>(TEXT("PickNightBoat"), Rows);
+	float Total = 0.f;
+	for (const FNightBoatRow* Row : Rows)
+	{
+		Total += Row ? FMath::Max(0.f, Row->SpawnWeight) : 0.f;
+	}
+	if (Total <= 0.f)
+	{
+		return false;
+	}
+	float Roll = NightBoatRng.FRandRange(0.f, Total);
+	const FNightBoatRow* Picked = nullptr;
+	for (const FNightBoatRow* Row : Rows)
+	{
+		const float W = Row ? FMath::Max(0.f, Row->SpawnWeight) : 0.f;
+		if (W <= 0.f)
+		{
+			continue;
+		}
+		Picked = Row;
+		if (Roll < W)
+		{
+			break;
+		}
+		Roll -= W;
+	}
+	if (!Picked)
+	{
+		return false;
+	}
+	OutBoatId = Picked->BoatId;
+	OutBoatName = Picked->BoatDisplayName;
+	return true;
+}
+
+TArray<FName> AGM_PrisonIsland::Debug_SimulateNightBoats(int32 Nights)
+{
+	TArray<FName> Out;
+	for (int32 i = 0; i < FMath::Clamp(Nights, 0, 100000); ++i)
+	{
+		FName Id;
+		FText Name;
+		Out.Add(PickNightBoat(Id, Name) ? Id : NAME_None);
+	}
+	return Out;
+}
+
 void AGM_PrisonIsland::SelectNightBoat()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
@@ -492,21 +547,16 @@ void AGM_PrisonIsland::SelectNightBoat()
 		return;
 	}
 
-	if (NightBoatsTable)
+	// F5-02: the night's boat is a weighted random pick (DT_NightBoats.SpawnWeight); a row without a BoatId means no boat
+	FName BoatId;
+	FText BoatName;
+	if (PickNightBoat(BoatId, BoatName))
 	{
-		TArray<FNightBoatRow*> Rows;
-		NightBoatsTable->GetAllRows<FNightBoatRow>(TEXT("SelectNightBoat"), Rows);
-		if (Rows.Num() > 0)
-		{
-			const int32 Index = (IslandState->CurrentDay - 1) % Rows.Num();
-			if (const FNightBoatRow* Selected = Rows[Index])
-			{
-				IslandState->ActiveNightBoatId = Selected->BoatId;
-				IslandState->ActiveNightBoatName = Selected->BoatDisplayName;
-				IslandState->OnNightBoatChanged.Broadcast(IslandState->ActiveNightBoatId, IslandState->ActiveNightBoatName);
-				return;
-			}
-		}
+		IslandState->ActiveNightBoatId = BoatId;
+		IslandState->ActiveNightBoatName = BoatId.IsNone() ? FText::GetEmpty() : BoatName;
+		UE_LOG(LogTemp, Log, TEXT("[F5-02] night %d boat: %s"), IslandState->CurrentDay, *BoatId.ToString());
+		IslandState->OnNightBoatChanged.Broadcast(IslandState->ActiveNightBoatId, IslandState->ActiveNightBoatName);
+		return;
 	}
 
 	struct FDefaultBoat { FName Id; const TCHAR* Name; };
@@ -517,7 +567,7 @@ void AGM_PrisonIsland::SelectNightBoat()
 		{ FName(TEXT("AlcoholicBoat")), TEXT("Alkolik Teknesi") }
 	};
 
-	const int32 Index = (IslandState->CurrentDay - 1) % 4;
+	const int32 Index = NightBoatRng.RandRange(0, 3);
 	IslandState->ActiveNightBoatId = DefaultBoats[Index].Id;
 	IslandState->ActiveNightBoatName = FText::FromString(DefaultBoats[Index].Name);
 	IslandState->OnNightBoatChanged.Broadcast(IslandState->ActiveNightBoatId, IslandState->ActiveNightBoatName);

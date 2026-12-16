@@ -1,0 +1,25 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_145815_f5_02_night_boats
+starting 2 player PIE
+PIE ready: 2 worlds
+DT_NightBoats weights by BoatId: {'Mafia': 30.0, 'Dancer': 25.0, 'Stoner': 25.0, 'Drunkard': 20.0, 'None': 0.0}
+PASS  table has a SpawnWeight per row  [30.0, 25.0, 25.0, 20.0, 0.0]
+PASS  night 1: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 2: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 3: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 4: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 5: client sees the server's boat (Stoner)  Stoner vs Stoner
+PASS  night 6: client sees the server's boat (Dancer)  Dancer vs Dancer
+PASS  night 7: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 8: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 9: client sees the server's boat (Mafia)  Mafia vs Mafia
+PASS  night 10: client sees the server's boat (Stoner)  Stoner vs Stoner
+10 nights: ['Mafia', 'Mafia', 'Mafia', 'Mafia', 'Stoner', 'Dancer', 'Mafia', 'Mafia', 'Mafia', 'Stoner']
+PASS  every night's boat is a row with weight > 0  ['Mafia', 'Mafia', 'Mafia', 'Mafia', 'Stoner', 'Dancer', 'Mafia', 'Mafia', 'Mafia', 'Stoner']
+10000 simulated nights: {'Dancer': 2535, 'Mafia': 2970, 'Drunkard': 2035, 'Stoner': 2460}
+PASS  Mafia: 29.7% of nights (weight share 30.0%)  
+PASS  Dancer: 25.4% of nights (weight share 25.0%)  
+PASS  Stoner: 24.6% of nights (weight share 25.0%)  
+PASS  Drunkard: 20.4% of nights (weight share 20.0%)  
+PASS  None: 0.0% of nights (weight share 0.0%)  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (17/17 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_145815_f5_02_night_boats

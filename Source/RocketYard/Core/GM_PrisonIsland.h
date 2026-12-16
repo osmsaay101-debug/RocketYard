@@ -84,6 +84,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void SelectNightBoat();
 
+	/** F5-02 test: picks the night boat Nights times with the same weighted roll SelectNightBoat uses, changing nothing.
+	 *  Returns the picked BoatIds (NAME_None = no boat that night). */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Test")
+	TArray<FName> Debug_SimulateNightBoats(int32 Nights);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
 	void TriggerEveningInspection();
 
@@ -117,5 +122,9 @@ private:
 	void TellEveryone(const FString& Message, ENotifySeverity Severity = ENotifySeverity::Info) const;
 
 	float GetDurationForPhase(EDayPhase Phase) const;
+
+	/** F5-02: weighted pick of a DT_NightBoats row by SpawnWeight; false when the table has no row with weight > 0 */
+	bool PickNightBoat(FName& OutBoatId, FText& OutBoatName);
+	FRandomStream NightBoatRng;
 	void ApplyPhaseState(EDayPhase NewPhase);
 };
