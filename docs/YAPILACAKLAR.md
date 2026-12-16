@@ -1468,12 +1468,12 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - ORM'si olmayan 5 gemiye (Antika, Zengin, Kumarhane, Ot, Gardiyan) ORM üretildi: sökülen gölge AO kanalına gitti (yalnız dolaylı ışığı karartır). Malzemeler BaseColor + ORM + Normal olarak yeniden kuruldu (`Tools/UE5/f7_01_reimport_atlases.py`).
     - Önce/sonra gece görüntüleri: `docs/img/f7_01/` (`Tools/Tests/test_f7_01_night_atlas.py`). Gardiyan gemisi gövdesindeki boyalı lekeler belirgin azaldı; küçük ölçekli boyalı kenar gölgeleri (25 pikselin altı) duruyor. Tamamen temizlemek için rehberdeki B yolu (palet dokusu, UV'leri renk karelerine oturtmak) gerekiyor.
 
-- [ ] **F7-02** Tiling dokuların geri kalanını yenile — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f7
+- [x] **F7-02** Tiling dokuların geri kalanını yenile — ✅ 2026-12-16 · Kişi 1 · 28cfcda · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `MapOverhaul`, `WorkZones`, `DormIsland`, `CaveProps`, `Art/Textures`
   - **Sorun:** Oluklu saclar (turuncu, turkuaz, sarı) ve mağara metalleri fırçayla sürülmüş boya gibi duruyor. Mahkûmda düzeltilen "yağlı boya" görünümünün aynısı.
   - **Bitti sayılır:**
-    - [ ] Listedeki klasörlerde fırça izi görünen doku kalmadı (önce/sonra kontrol sayfası).
+    - [x] Listedeki klasörlerde fırça izi görünen doku kalmadı (önce/sonra kontrol sayfası). Kontrol sayfası: `docs/F7_02_KONTROL.md`. 5 klasördeki 54 renk dokusuna tek tek bakıldı; sürülmüş boya lekesi olan 18'i (oluklu sac ×3, mağara metali ×7, paslı demir, kirli çelik, soyulmuş beton, emaye lavabo, galvaniz, şilte, ağaç kabuğu, ahır tahtası) düz renk yamalara çevrildi, oluk ve damar korundu, dokular döşenebilir kaldı (`Tools/Blender/f7_02_flatten_tiling.py`). Maden, gece görüntüleri, gardiyan ve duman testleri geçti.
 
 - [x] **F7-03** `.fbm` klasörlerini, eski karakterleri ve yer tutucuları temizle — ✅ 2026-12-16 · Kişi 1 · 02f9633 · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M
