@@ -819,7 +819,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ### Kişi 1 — kod tarafı
 
-- [ ] **F3-06** Koddan `PlayAnimation` çağrılarını kaldır; ABP değişkenlerine ve montage'lara geç — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-06** Koddan `PlayAnimation` çağrılarını kaldır; ABP değişkenlerine ve montage'lara geç — ✅ 2026-12-16 · Kişi 3 · f96affd · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `CH_Prisoner.cpp:512,545,616` (`PlayAnimation`), `AI_GuardPatrol.cpp:297,316,332`, `DockNpc.cpp:25` ve `ArmWrestleTable.cpp:58` (`SetAnimationMode(AnimationSingleNode)`; NPC'ler tek klip kalabilir)
   - **Yapılacak:**
@@ -827,8 +827,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     2. Tek seferlik hareketler (vuruş, itme, şok) `Multicast` ile montage oynatsın.
     3. Diğer oyuncuların da gördüğünü kontrol et.
   - **Bitti sayılır:**
-    - [ ] Mahkûm ve gardiyan kodunda `PlayAnimation` / `SetAnimationMode(SingleNode)` kalmadı.
-    - [ ] 2 oyunculu PIE'de iki taraf da diğerinin animasyonlarını doğru görüyor.
+    - [x] Mahkûm ve gardiyan kodunda `PlayAnimation` / `SetAnimationMode(SingleNode)` kalmadı.
+    - [x] 2 oyunculu PIE'de iki taraf da diğerinin animasyonlarını doğru görüyor.
+  - Not: Mahkûm (`CH_Prisoner`) ve gardiyan (`AI_GuardPatrol`) kodunda `PlayAnimation` ya da `SetAnimationMode(SingleNode)` kalmadı: klipleri `ABP_Prisoner` / `ABP_Guard` seçiyor, kod yalnızca durum veriyor; vuruş, itme ve şok `Multicast` ile `PlayUpperBody` montage'ı oynatıyor (F3-01–03'te yapıldı). Tek klip kalanlar maddede izin verilen NPC'ler (`DockNpc`, `ArmWrestleTable`) ve menüdeki karakter önizlemesi (`CharacterPreviewStage`). 2 oyunculu PIE (`Tools/Tests/test_f3_06_both_sides.py`, 19/19): hostun mahkûmu istemcide, istemcinin mahkûmu hostta yürüyüş, yürürken alet sallama ve zıplama olarak doğru görünüyor; gardiyanların durumu iki makinede aynı; tüm mahkûm ve gardiyanlar iki dünyada anim graph modunda. Rapor `docs/test/f3_06/report.txt`.
 
 - [ ] **F3-07** Aim offset: diğer oyuncular kimin nereye baktığını görsün
   - **Sahip:** Kişi 1 (+ Kişi 3 aim offset asset'i) · **Boyut:** S
