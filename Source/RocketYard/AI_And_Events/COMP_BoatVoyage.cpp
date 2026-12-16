@@ -2,10 +2,18 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Animation/SkeletalMeshActor.h"
+#include "Engine/Light.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/GameStateBase.h"
 #include "Net/UnrealNetwork.h"
+#include "AI_And_Events/BoatRouteActor.h"
+#include "Components/SplineComponent.h"
+#include "Environment/SeaWaterVolume.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Materials/MaterialInterface.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
@@ -25,6 +33,11 @@ UCOMP_BoatVoyage::UCOMP_BoatVoyage()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 	SetIsReplicatedByDefault(true);
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PlaneFinder(TEXT("/Engine/BasicShapes/Plane.Plane"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FoamFinder(TEXT("/Game/Art/Ships/Shared/M_BoatFoam.M_BoatFoam"));
+	WakeMesh = PlaneFinder.Object;
+	WakeMaterial = FoamFinder.Object;
 }
 
 void UCOMP_BoatVoyage::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -86,6 +99,49 @@ void UCOMP_BoatVoyage::AddRidersOfClass(const TArray<UClass*>& Classes, float Ra
 	FinishBoatSetup(!SeaDir.IsNearlyZero());
 }
 
+void UCOMP_BoatVoyage::AddDeckRiders()
+{
+	// F5-12: what stands on the hull (deck lanterns, the club's dancer, bartender and lights) sails with it. Every
+	// machine finds the same map actors: small static meshes, skeletal meshes and lights whose place is over the
+	// lead hull's mesh box.
+	const AStaticMeshActor* Lead = Cast<AStaticMeshActor>(Boats[0].Actor.Get());
+	const UStaticMesh* LeadMesh = Lead && Lead->GetStaticMeshComponent() ? Lead->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	if (!LeadMesh || !GetWorld())
+	{
+		return;
+	}
+	const FBox Local = LeadMesh->GetBoundingBox();
+	const FVector HullExtent = Local.GetExtent() * Moored.GetScale3D().GetAbs();
+	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
+	{
+		AActor* A = *It;
+		if (!A->GetRootComponent() || !(A->IsA<AStaticMeshActor>() || A->IsA<ASkeletalMeshActor>() || A->IsA<ALight>()))
+		{
+			continue;
+		}
+		if (Boats.ContainsByPredicate([A](const FBoatPiece& P) { return P.Actor.Get() == A; }))
+		{
+			continue;
+		}
+		const FVector L = Moored.InverseTransformPosition(MapPoses.Contains(A) ? MapPoses[A].GetLocation() : A->GetActorLocation());
+		const bool bOver = L.X >= Local.Min.X - 60.f && L.X <= Local.Max.X + 60.f && L.Y >= Local.Min.Y - 60.f && L.Y <= Local.Max.Y + 60.f
+			&& L.Z >= Local.Min.Z - 100.f && L.Z <= Local.Max.Z + 800.f;
+		if (!bOver)
+		{
+			continue;
+		}
+		// only things smaller than the hull (never a pier or the sea under it)
+		const FVector Ext = A->GetComponentsBoundingBox(true).GetExtent();
+		if (!A->IsA<ALight>() && (Ext.X > HullExtent.GetMax() || Ext.Y > HullExtent.GetMax()))
+		{
+			continue;
+		}
+		FBoatPiece& Piece = Boats.AddDefaulted_GetRef();
+		Piece.Actor = A;
+		MapPoses.Add(A, A->GetActorTransform());
+	}
+}
+
 void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 {
 	if (Boats.Num() == 0)
@@ -110,9 +166,11 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 	// The biggest piece leads (the hull); the rest keep their place relative to it
 	Boats.Sort([](const FBoatPiece& A, const FBoatPiece& B)
 	{
-		return A.Actor->GetComponentsBoundingBox().GetVolume() > B.Actor->GetComponentsBoundingBox().GetVolume();
+		// F5-12: non-colliding parts count too (the club's hull has no collision, its gangplank has)
+		return A.Actor->GetComponentsBoundingBox(true).GetVolume() > B.Actor->GetComponentsBoundingBox(true).GetVolume();
 	});
 	Moored = Boats[0].Actor->GetActorTransform();
+	AddDeckRiders();
 	for (FBoatPiece& Piece : Boats)
 	{
 		Piece.RelToLead = Piece.Actor->GetActorTransform().GetRelativeTransform(Moored);
@@ -120,6 +178,18 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 	}
 	const FVector SeaSide = (bSeaSideFromOwner && GetOwner()) ? Moored.GetLocation() - GetOwner()->GetActorLocation() : FVector::ZeroVector;
 	SeaDir = FVector(SeaSide.X, SeaSide.Y, 0.f).GetSafeNormal();
+
+	// F5-12: a route placed on the map for this hull
+	const AStaticMeshActor* LeadSMA = Cast<AStaticMeshActor>(Boats[0].Actor.Get());
+	const UStaticMesh* LeadMesh = LeadSMA && LeadSMA->GetStaticMeshComponent() ? LeadSMA->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	Route = ABoatRouteActor::FindFor(GetWorld(), LeadMesh ? LeadMesh->GetFName() : NAME_None, Moored.GetLocation(), 600.f);
+	if (LeadMesh)
+	{
+		const FVector Ext = LeadMesh->GetBoundingBox().GetExtent() * Moored.GetScale3D().GetAbs();
+		HullHalfLength = FMath::Max(Ext.X, Ext.Y);
+		HullHalfWidth = FMath::Min(Ext.X, Ext.Y);
+	}
+	WaterZ = USeaWaterLibrary::GetSeaLevelZ(this);
 	bShown = true;
 	ApplyPose(ComputeLeadPose(GetStateAge()), VoyageState != EBoatVoyageState::Away);
 }
@@ -200,44 +270,114 @@ void UCOMP_BoatVoyage::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 	{
 		ApplyPose(ComputeLeadPose(GetStateAge()), VoyageState != EBoatVoyageState::Away);
 	}
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		TickWake(DeltaTime);
+	}
+}
+
+bool UCOMP_BoatVoyage::HasPlacedRoute() const
+{
+	const ABoatRouteActor* R = Route.Get();
+	return R && R->ArrivalPath && R->DeparturePath && R->ArrivalPath->GetNumberOfSplinePoints() >= 2 && R->DeparturePath->GetNumberOfSplinePoints() >= 2;
+}
+
+void UCOMP_BoatVoyage::PathPoseNoBob(EBoatVoyageState State, float S, FVector& OutPos, float& OutYaw) const
+{
+	const FVector P = Moored.GetLocation();
+	const float MooredYaw = Moored.Rotator().Yaw;
+	OutPos = P;
+	OutYaw = MooredYaw;
+
+	if (HasPlacedRoute())
+	{
+		// F5-12: follow the placed splines (flat, at the moored height)
+		const ABoatRouteActor* R = Route.Get();
+		if (State == EBoatVoyageState::Arriving || State == EBoatVoyageState::Away)
+		{
+			const USplineComponent* Sp = (State == EBoatVoyageState::Arriving) ? R->ArrivalPath.Get() : R->DeparturePath.Get();
+			const float Len = Sp->GetSplineLength();
+			const float D = (State == EBoatVoyageState::Away) ? Len : S * Len;
+			FVector Loc = Sp->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			const FVector Tan = Sp->GetTangentAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			float PathYaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
+			if (State == EBoatVoyageState::Arriving)
+			{
+				// the last stretch settles exactly on the mooring and its heading
+				const float Settle = FMath::SmoothStep(0.9f, 1.f, S);
+				Loc = FMath::Lerp(Loc, P, Settle);
+				PathYaw = PathYaw + FMath::FindDeltaAngleDegrees(PathYaw, MooredYaw) * FMath::SmoothStep(0.8f, 1.f, S);
+			}
+			OutPos = FVector(Loc.X, Loc.Y, P.Z);
+			OutYaw = PathYaw;
+		}
+		else if (State == EBoatVoyageState::Leaving)
+		{
+			const USplineComponent* Sp = R->DeparturePath.Get();
+			const float D = S * Sp->GetSplineLength();
+			const FVector Loc = Sp->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			const FVector Tan = Sp->GetTangentAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			const float PathYaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
+			OutPos = FVector(Loc.X, Loc.Y, P.Z);
+			OutYaw = MooredYaw + FMath::FindDeltaAngleDegrees(MooredYaw, PathYaw) * FMath::SmoothStep(0.f, 0.2f, S);
+		}
+		return;
+	}
+
+	FVector Fwd = Moored.GetRotation().GetForwardVector();
+	Fwd = FVector(Fwd.X, Fwd.Y, 0.f).GetSafeNormal();
+	const FVector SeaEnd = P - Fwd * TravelLength + SeaDir * OutwardOffset;
+	if (State == EBoatVoyageState::Arriving)
+	{
+		// Slows down as it comes in, ends on the moored heading
+		const FVector Ctrl = P - Fwd * TravelLength * 0.45f;
+		OutPos = Bezier(SeaEnd, Ctrl, P, S);
+		const FVector Tan = BezierTangent(SeaEnd, Ctrl, P, FMath::Max(S, 0.001f));
+		OutYaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
+	}
+	else if (State == EBoatVoyageState::Leaving)
+	{
+		// Pushes off to the sea side while turning around, then speeds away
+		const FVector Ctrl = P + SeaDir * OutwardOffset * 0.8f - Fwd * TravelLength * 0.15f;
+		OutPos = Bezier(P, Ctrl, SeaEnd, S);
+		const FVector Tan = BezierTangent(P, Ctrl, SeaEnd, FMath::Max(S, 0.001f));
+		const float PathYaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
+		// S = T^2 here, so T = sqrt(S)
+		const float Blend = FMath::SmoothStep(0.f, 0.45f, FMath::Sqrt(FMath::Max(S, 0.f)));
+		OutYaw = MooredYaw + FMath::FindDeltaAngleDegrees(MooredYaw, PathYaw) * Blend;
+	}
+	else if (State == EBoatVoyageState::Away)
+	{
+		OutPos = SeaEnd;
+	}
+}
+
+FTransform UCOMP_BoatVoyage::GetPathPose(bool bArriving, float Alpha) const
+{
+	const float T = FMath::Clamp(Alpha, 0.f, 1.f);
+	const float S = bArriving ? 1.f - FMath::Square(1.f - T) : T * T;
+	FVector Pos;
+	float Yaw;
+	PathPoseNoBob(bArriving ? EBoatVoyageState::Arriving : EBoatVoyageState::Leaving, S, Pos, Yaw);
+	return FTransform(FRotator(Moored.Rotator().Pitch, Yaw, Moored.Rotator().Roll), Pos, Moored.GetScale3D());
 }
 
 FTransform UCOMP_BoatVoyage::ComputeLeadPose(float Age) const
 {
-	const FVector P = Moored.GetLocation();
-	FVector Fwd = Moored.GetRotation().GetForwardVector();
-	Fwd = FVector(Fwd.X, Fwd.Y, 0.f).GetSafeNormal();
-	const FVector SeaEnd = P - Fwd * TravelLength + SeaDir * OutwardOffset;
-	const float MooredYaw = Moored.Rotator().Yaw;
-
-	FVector Pos = P;
-	float Yaw = MooredYaw;
+	float S = 1.f;
 	if (VoyageState == EBoatVoyageState::Arriving)
 	{
-		// Slows down as it comes in, ends on the moored heading
 		const float T = FMath::Clamp(Age / FMath::Max(1.f, ArriveSeconds), 0.f, 1.f);
-		const float S = 1.f - FMath::Square(1.f - T);
-		const FVector Ctrl = P - Fwd * TravelLength * 0.45f;
-		Pos = Bezier(SeaEnd, Ctrl, P, S);
-		const FVector Tan = BezierTangent(SeaEnd, Ctrl, P, FMath::Max(S, 0.001f));
-		Yaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
+		S = 1.f - FMath::Square(1.f - T);
 	}
 	else if (VoyageState == EBoatVoyageState::Leaving)
 	{
-		// Pushes off to the sea side while turning around, then speeds away
 		const float T = FMath::Clamp(Age / FMath::Max(1.f, LeaveSeconds), 0.f, 1.f);
-		const float S = T * T;
-		const FVector Ctrl = P + SeaDir * OutwardOffset * 0.8f - Fwd * TravelLength * 0.15f;
-		Pos = Bezier(P, Ctrl, SeaEnd, S);
-		const FVector Tan = BezierTangent(P, Ctrl, SeaEnd, FMath::Max(S, 0.001f));
-		const float PathYaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
-		const float Blend = FMath::SmoothStep(0.f, 0.45f, T);
-		Yaw = MooredYaw + FMath::FindDeltaAngleDegrees(MooredYaw, PathYaw) * Blend;
+		S = T * T;
 	}
-	else if (VoyageState == EBoatVoyageState::Away)
-	{
-		Pos = SeaEnd;
-	}
+	FVector Pos;
+	float Yaw;
+	PathPoseNoBob(VoyageState, S, Pos, Yaw);
 
 	FRotator Rot(Moored.Rotator().Pitch, Yaw, Moored.Rotator().Roll);
 	// Light wave bob, visual only
@@ -250,6 +390,127 @@ FTransform UCOMP_BoatVoyage::ComputeLeadPose(float Age) const
 		Rot.Pitch += FMath::Sin(W * 0.61f + 0.4f) * BobRollDegrees * 0.5f;
 	}
 	return FTransform(Rot, Pos, Moored.GetScale3D());
+}
+
+int32 UCOMP_BoatVoyage::GetActiveWakePuffs() const
+{
+	int32 N = 0;
+	for (const FWakePuff& P : WakePuffs)
+	{
+		N += P.bActive ? 1 : 0;
+	}
+	return N;
+}
+
+void UCOMP_BoatVoyage::SpawnWakePuff(const FVector& At, float StartSize, float EndSize, float Opacity, float Life)
+{
+	if (!WakeMesh || !WakeMaterial || !GetOwner())
+	{
+		return;
+	}
+	FWakePuff* Slot = WakePuffs.FindByPredicate([](const FWakePuff& P) { return !P.bActive; });
+	if (!Slot && WakePuffs.Num() < 48)
+	{
+		FWakePuff& NewPuff = WakePuffs.AddDefaulted_GetRef();
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(GetOwner());
+		M->SetStaticMesh(WakeMesh);
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetCastShadow(false);
+		M->SetMobility(EComponentMobility::Movable);
+		M->SetUsingAbsoluteLocation(true);
+		M->SetUsingAbsoluteRotation(true);
+		M->SetUsingAbsoluteScale(true);
+		M->RegisterComponent();
+		NewPuff.Mesh = M;
+		NewPuff.MID = UMaterialInstanceDynamic::Create(WakeMaterial, M);
+		M->SetMaterial(0, NewPuff.MID);
+		Slot = &NewPuff;
+	}
+	if (!Slot)
+	{
+		// all busy: reuse the oldest
+		Slot = &WakePuffs[0];
+		for (FWakePuff& P : WakePuffs)
+		{
+			if (P.Age / FMath::Max(0.01f, P.Life) > Slot->Age / FMath::Max(0.01f, Slot->Life))
+			{
+				Slot = &P;
+			}
+		}
+	}
+	Slot->bActive = true;
+	Slot->Age = 0.f;
+	Slot->Life = Life;
+	Slot->StartSize = StartSize;
+	Slot->EndSize = EndSize;
+	Slot->StartOpacity = Opacity;
+	Slot->Mesh->SetVisibility(true);
+	Slot->Mesh->SetWorldLocationAndRotation(FVector(At.X, At.Y, WaterZ + 3.f), FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f));
+	Slot->Mesh->SetWorldScale3D(FVector(StartSize / 100.f, StartSize / 100.f, 1.f));
+	if (Slot->MID)
+	{
+		Slot->MID->SetScalarParameterValue(TEXT("Opacity"), Opacity);
+	}
+}
+
+void UCOMP_BoatVoyage::TickWake(float DeltaTime)
+{
+	// age the puffs: they spread out and fade
+	for (FWakePuff& P : WakePuffs)
+	{
+		if (!P.bActive || !P.Mesh)
+		{
+			continue;
+		}
+		P.Age += DeltaTime;
+		const float A = P.Age / FMath::Max(0.01f, P.Life);
+		if (A >= 1.f)
+		{
+			P.bActive = false;
+			P.Mesh->SetVisibility(false);
+			continue;
+		}
+		const float Size = FMath::Lerp(P.StartSize, P.EndSize, FMath::Sqrt(A));
+		P.Mesh->SetWorldScale3D(FVector(Size / 100.f, Size / 100.f, 1.f));
+		if (P.MID)
+		{
+			P.MID->SetScalarParameterValue(TEXT("Opacity"), P.StartOpacity * FMath::Pow(1.f - A, 1.5f));
+		}
+	}
+
+	const bool bSailing = bShown && (VoyageState == EBoatVoyageState::Arriving || VoyageState == EBoatVoyageState::Leaving);
+	const AActor* Lead = Boats.Num() > 0 ? Boats[0].Actor.Get() : nullptr;
+	if (!bSailing || !Lead)
+	{
+		bWakeStarted = false;
+		return;
+	}
+	const FVector Fwd = FVector(Lead->GetActorForwardVector().X, Lead->GetActorForwardVector().Y, 0.f).GetSafeNormal();
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, Fwd);
+	const FVector Stern = Lead->GetActorLocation() - Fwd * HullHalfLength * 0.95f;
+	const FVector Bow = Lead->GetActorLocation() + Fwd * HullHalfLength * 0.8f;
+	if (!bWakeStarted)
+	{
+		bWakeStarted = true;
+		LastWakeStern = Stern;
+		LastWakeBow = Bow;
+		return;
+	}
+	// churned water behind the stern, every WakeSpacing of travel
+	if (FVector::Dist2D(Stern, LastWakeStern) >= WakeSpacing)
+	{
+		LastWakeStern = Stern;
+		SpawnWakePuff(Stern + Side * FMath::FRandRange(-0.3f, 0.3f) * HullHalfWidth, HullHalfWidth * 1.4f, HullHalfWidth * 4.5f, 0.75f, WakeLife);
+	}
+	// the bow wave: foam pushed off to both sides
+	if (FVector::Dist2D(Bow, LastWakeBow) >= WakeSpacing * 1.6f)
+	{
+		LastWakeBow = Bow;
+		for (const float S : { -1.f, 1.f })
+		{
+			SpawnWakePuff(Bow + Side * S * HullHalfWidth * 1.05f, HullHalfWidth * 0.8f, HullHalfWidth * 2.4f, 0.55f, WakeLife * 0.6f);
+		}
+	}
 }
 
 void UCOMP_BoatVoyage::ApplyPose(const FTransform& Lead, bool bShow)

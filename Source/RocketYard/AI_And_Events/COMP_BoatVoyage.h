@@ -20,6 +20,12 @@ enum class EBoatVoyageState : uint8
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBoatVoyageChanged, EBoatVoyageState, NewState);
 
+class ABoatRouteActor;
+class UStaticMeshComponent;
+class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UStaticMesh;
+
 /**
  * F5-01: sails a boat that is placed on the map (one or more static mesh actors that move as one) in from the open
  * sea, moors it and sails it away again, with a light wave bob while it is visible.
@@ -28,9 +34,11 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnBoatVoyageChanged, EBoatVoyageSta
  * the same pose from those two values, so the motion is smooth everywhere and costs no movement replication.
  * The bob is visual only and is skipped on a dedicated server.
  *
- * The mooring is where the boat stands on the map. Arrival comes from behind the boat's stern, TravelLength away,
- * shifted OutwardOffset to the sea side, and curves in to end on the boat's heading. Leaving pushes off to the sea
- * side while turning and goes back out the same way.
+ * The mooring is where the boat stands on the map. F5-12: when the map has a route for the boat (ABoatRouteActor,
+ * matched by the hull mesh) it follows the route's arrival and departure splines. Otherwise arrival comes from behind
+ * the boat's stern, TravelLength away, shifted OutwardOffset to the sea side, and curves in to end on the boat's
+ * heading; leaving pushes off to the sea side while turning and goes back out the same way.
+ * While it sails, every machine but a dedicated server leaves a foam wake on the water (visual only).
  */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_BoatVoyage : public UActorComponent
@@ -97,6 +105,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
 	int32 GetNumBoatActors() const { return Boats.Num(); }
 
+	/** F5-12 (tests): the map actors this boat moves, the lead (hull) first */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	TArray<AActor*> GetBoatActors() const
+	{
+		TArray<AActor*> Out;
+		for (const FBoatPiece& Piece : Boats)
+		{
+			if (AActor* A = Piece.Actor.Get())
+			{
+				Out.Add(A);
+			}
+		}
+		return Out;
+	}
+
 	/** Where the first boat actor is now / where it moors (for tests and markers) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
 	FVector GetBoatLocation() const;
@@ -108,7 +131,32 @@ public:
 	bool IsBoatShown() const;
 
 	/** F5-11: the first (lead) map actor this boat moves, or null */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
 	AActor* GetLeadBoatActor() const { return Boats.Num() > 0 ? Boats[0].Actor.Get() : nullptr; }
+
+	/** F5-12: the lead piece's pose on its trip, without the wave bob. Arrival: Alpha 0 = out at sea, 1 = moored;
+	 *  departure: 0 = moored, 1 = out at sea (eased the way the trip runs). For tests and the wake. */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	FTransform GetPathPose(bool bArriving, float Alpha) const;
+
+	/** F5-12: the boat follows a route placed on the map */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	bool HasPlacedRoute() const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	FTransform GetMooredTransform() const { return Moored; }
+
+	/** F5-12 (tests): foam puffs on the water right now on this machine */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	int32 GetActiveWakePuffs() const;
+
+	/** F5-12: one foam puff every this many cm the boat sails */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Voyage")
+	float WakeSpacing = 190.f;
+
+	/** F5-12: seconds a foam puff lasts */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Voyage")
+	float WakeLife = 3.6f;
 
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Voyage)
@@ -134,6 +182,40 @@ private:
 	FVector SeaDir = FVector::RightVector;
 	EBoatVoyageState LastBroadcast = EBoatVoyageState::Away;
 	bool bShown = true;
+
+	TWeakObjectPtr<ABoatRouteActor> Route;
+
+	/** F5-12: adds the small map actors standing on the lead hull (deck lanterns, people, lights) as pieces */
+	void AddDeckRiders();
+
+	/** Pose without bob: Alpha is already eased */
+	void PathPoseNoBob(EBoatVoyageState State, float S, FVector& OutPos, float& OutYaw) const;
+
+	// F5-12 wake (visual only)
+	struct FWakePuff
+	{
+		TObjectPtr<UStaticMeshComponent> Mesh;
+		TObjectPtr<UMaterialInstanceDynamic> MID;
+		float Age = 0.f;
+		float Life = 0.f;
+		float StartSize = 100.f;
+		float EndSize = 300.f;
+		float StartOpacity = 0.6f;
+		bool bActive = false;
+	};
+	TArray<FWakePuff> WakePuffs;
+	FVector LastWakeStern = FVector::ZeroVector;
+	FVector LastWakeBow = FVector::ZeroVector;
+	bool bWakeStarted = false;
+	float HullHalfLength = 350.f;
+	float HullHalfWidth = 140.f;
+	float WaterZ = 0.f;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> WakeMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInterface> WakeMaterial;
+	void TickWake(float DeltaTime);
+	void SpawnWakePuff(const FVector& At, float StartSize, float EndSize, float Opacity, float Life);
 
 	void SetState(EBoatVoyageState NewState);
 	double ServerNow() const;

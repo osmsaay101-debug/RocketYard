@@ -252,7 +252,7 @@ void APirateBoatBase::BuildNightLook()
 	};
 	auto AddLight = [this, &Attach](const FVector& At, const FLinearColor& Color, float Lumens, float Radius)
 	{
-		UPointLightComponent* L = NewObject<UPointLightComponent>(this);
+		UPointLightComponent* L = NewObject<UPointLightComponent>(this, MakeUniqueObjectName(this, UPointLightComponent::StaticClass(), TEXT("NightLookLight")));
 		L->SetIntensityUnits(ELightUnits::Lumens);
 		L->SetIntensity(Lumens);
 		L->SetAttenuationRadius(Radius);

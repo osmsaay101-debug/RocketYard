@@ -1,0 +1,40 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_185419_f5_12_boat_routes
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  server: every voyaging boat follows a placed route ['Antique', 'GuardShip', 'Rich', 'StripClub_Hull', 'Weed']  
+PASS  client: every voyaging boat follows a placed route ['Antique', 'GuardShip', 'Rich', 'StripClub_Hull', 'Weed']  
+PASS  strip club's lead piece is its hull (not the gangplank)  
+PASS  Antique: the arrival ends on the anchor point (0 cm, 0.0 deg off); starts 115 m out, leaves to 115 m out  
+PASS  GuardShip: the arrival ends on the anchor point (0 cm, 0.0 deg off); starts 101 m out, leaves to 101 m out  
+PASS  Rich: the arrival ends on the anchor point (0 cm, 0.0 deg off); starts 115 m out, leaves to 115 m out  
+PASS  StripClub_Hull: the arrival ends on the anchor point (0 cm, 0.0 deg off); starts 115 m out, leaves to 115 m out  
+PASS  Weed: the arrival ends on the anchor point (0 cm, 0.0 deg off); starts 115 m out, leaves to 115 m out  
+PASS  Antique arrival: hull footprint touches no land, pier or ship   
+PASS  Antique departure: hull footprint touches no land, pier or ship   
+PASS  GuardShip arrival: hull footprint touches no land, pier or ship   
+PASS  GuardShip departure: hull footprint touches no land, pier or ship   
+PASS  Rich arrival: hull footprint touches no land, pier or ship   
+PASS  Rich departure: hull footprint touches no land, pier or ship   
+PASS  StripClub_Hull arrival: hull footprint touches no land, pier or ship   
+PASS  StripClub_Hull departure: hull footprint touches no land, pier or ship   
+PASS  Weed arrival: hull footprint touches no land, pier or ship   
+PASS  Weed departure: hull footprint touches no land, pier or ship   
+PASS  pirate boats arriving and leaving together never overlap []  
+PASS  no boat's trip runs into another boat moored at its anchor point []  
+PASS  the guard ship's trips never cross a pirate boat's []  
+guard ship to pirate boats, closest centres 92 m
+PASS  server: the boats sailing in leave foam on the water {'Rich': 37, 'Weed': 37, 'Antique': 37, 'StripClub_Hull': 37}  
+PASS  client: the boats sailing in leave foam on the water {'Rich': 37, 'Weed': 37, 'Antique': 37, 'StripClub_Hull': 37}  
+captured arrival_wake_rich from client
+captured arrival_wake_antique from client
+PASS  server: moored at the anchor points ({'Rich': 'DOCKED', 'StripClub_Hull': 'DOCKED', 'Weed': 'DOCKED', 'Antique': 'DOCKED'}, cm off {'Rich': 5, 'StripClub_Hull': 5, 'Weed': 5, 'Antique': 5}) and the foam is gone {'Rich': 0, 'StripClub_Hull': 0, 'Weed': 0, 'Antique': 0}  
+PASS  client: moored at the anchor points ({'Rich': 'DOCKED', 'StripClub_Hull': 'DOCKED', 'Weed': 'DOCKED', 'Antique': 'DOCKED'}, cm off {'Rich': 2, 'StripClub_Hull': 2, 'Weed': 2, 'Antique': 2}) and the foam is gone {'Rich': 0, 'StripClub_Hull': 0, 'Weed': 0, 'Antique': 0}  
+riders: {'Rich': ['NightGuide_BoatRich_1', 'NightGuide_BoatRich_2'], 'StripClub_Hull': ['Dorm_Boat_StripClub_Bartender', 'Dorm_Boat_StripClub_Dancer', 'Dorm_Boat_StripClub_DiscoBall', 'Dorm_Boat_StripClub_Gangplank', 'Dorm_Boat_StripClub_Interior', 'Dorm_Boat_StripClub_Light_BarGold', 'Dorm_Boat_StripClub_Light_BowWarm', 'Dorm_Boat_StripClub_Light_DiscoPurple', 'Dorm_Boat_StripClub_Light_StagePink'], 'Weed': ['NightGuide_BoatWeed_1', 'NightGuide_BoatWeed_2'], 'Antique': ['NightGuide_BoatAntique_1', 'NightGuide_BoatAntique_2'], 'GuardShip': ['NightGuide_GuardShip_2', 'NightGuide_GuardShip_3']}
+PASS  client: the deck lanterns sail with their boats {'Rich': 2, 'StripClub_Hull': 0, 'Weed': 2, 'Antique': 2, 'GuardShip': 2}  
+PASS  client: the club's dancer, bartender, disco ball and 4 lights sail with it  
+PASS  client: riders keep their place on the deck while sailing (max 0 cm)  
+PASS  client: the boats pulling away leave foam too {'Rich': 15, 'StripClub_Hull': 14, 'Weed': 15, 'Antique': 15}  
+captured departure_wake_weed from client
+PASS  client: the boats have sailed off, hull and riders hidden []  
+screenshots saved: 0 (requested 0)
+RESULT PASS  (30/30 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261216_185419_f5_12_boat_routes

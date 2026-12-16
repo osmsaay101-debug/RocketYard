@@ -21,9 +21,16 @@ VIEWS = [
 
 
 def count_lights():
+    # F5-11 boats add their own night-look lights (NightLookLight*); F5-12 makes the strip club's 4 lights movable (they
+    # sail with it). Neither is a lantern: the lanterns must add no light, so the map's other lights stay 80.
     movable = stationary = static = 0
+    lantern_lights = 0
     for a in T.actors(0, unreal.Actor):
-        for c in a.get_components_by_class(unreal.LightComponent):
+        comps = [c for c in a.get_components_by_class(unreal.LightComponent) if not c.get_name().startswith("NightLookLight")]
+        if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh and \
+                a.static_mesh_component.static_mesh.get_name().startswith("SM_NightGuide"):
+            lantern_lights += len(comps)
+        for c in comps:
             m = c.get_editor_property("mobility")
             if m == unreal.ComponentMobility.MOVABLE:
                 movable += 1
@@ -32,8 +39,9 @@ def count_lights():
             else:
                 static += 1
     T.log("lights (%s): movable %d, stationary %d, static %d" % (TAG, movable, stationary, static))
-    T.check("no light added: movable 72, stationary 8", movable == 72 and stationary == 8,
-            "movable %d, stationary %d" % (movable, stationary))
+    T.check("no light added: the map keeps its 80 lights (72 movable + 8 stationary before F2-12), none on a lantern",
+            movable + stationary + static == 80 and lantern_lights == 0,
+            "movable %d, stationary %d, static %d, on lanterns %d" % (movable, stationary, static, lantern_lights))
     S["guides"] = [a for a in T.actors(0, unreal.StaticMeshActor) if a.static_mesh_component.static_mesh and
                    a.static_mesh_component.static_mesh.get_name() in ("SM_NightGuide_LanternPost",) or
                    (a.static_mesh_component.get_material(1) and a.static_mesh_component.get_material(1).get_name() == "M_NightGuide_Glow")]

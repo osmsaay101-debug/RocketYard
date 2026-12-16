@@ -47,7 +47,8 @@ def s_day():
                 all(t.voyage.get_voyage_state() == EB.AWAY and not t.voyage.is_boat_shown() for t in tr))
         g = guard(k)
         T.check("%s: guard ship model found and coming in / moored (%s)" % (T.side(k), st(g.voyage.get_voyage_state())),
-                g.voyage.get_num_boat_actors() == 1 and g.voyage.get_voyage_state() in (EB.ARRIVING, EB.DOCKED) and g.voyage.is_boat_shown())
+                g.voyage.get_num_boat_actors() >= 1 and g.voyage.get_lead_boat_actor().static_mesh_component.static_mesh.get_name() == "SM_Boat_GuardShip"
+                and g.voyage.get_voyage_state() in (EB.ARRIVING, EB.DOCKED) and g.voyage.is_boat_shown())
     for t in traders(0) + [guard(0)]:
         t.voyage.set_editor_property("arrive_seconds", FAST)
         t.voyage.set_editor_property("leave_seconds", FAST)
