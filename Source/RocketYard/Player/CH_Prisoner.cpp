@@ -168,6 +168,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	FlashlightBeam->SetInnerConeAngle(18.f);
 	FlashlightBeam->SetOuterConeAngle(36.f);
 	FlashlightBeam->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
+	FlashlightBeam->SetCastShadows(false); // F7-07: only the local player's own beam casts shadows (COMP_PrisonerTools)
 	FlashlightBeam->SetVisibility(false);
 
 	ProximityVOIPTalker = CreateDefaultSubobject<UVOIPTalker>(TEXT("ProximityVOIPTalker"));

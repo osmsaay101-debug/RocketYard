@@ -1536,7 +1536,12 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     3. Süs ışıklarını emissive ile değiştir.
   - **Bitti sayılır:**
     - [ ] Hareketli ışık 20'nin, gölge yapan 8'in altında.
-    - [ ] Gece görüntüsü F2-12'deki kadar okunur.
+    - [x] Gece görüntüsü F2-12'deki kadar okunur. Önce/sonra: `docs/img/f7_07/` (iskele, tekneler, gardiyan gemisi, roket alanı; maden ve koridor yalnız "sonra").
+  - ⚠️ Kısmen: gölge yapan ışık 17 → **1** (yalnız oyuncunun kendi feneri) ✅. Hareketli ışık 81 → **64** ❌. Projede `r.AllowStaticLighting=False` olduğu için her ışık hareketli sayılıyor; static/stationary yapmak bir şey kazandırmıyor. Yapılanlar:
+    - 19 yerleşik ışık birleştirildi (maden katı 5 → 1, casino 3 → 1, koridor 4 → 2, StripClub 4 → 2, çift kemer ışığı); 8 yerleşik ışığın gölgesi kapatıldı (`Tools/UE5/f7_07_trim_map_lights.py`).
+    - Gardiyan lambası, şok tabancası ve roket ışığı gölgesiz; fener gölgesi yalnız yerel oyuncuda.
+    - `URYLightBudgetSubsystem` her ışığa yarıçapından bir çizim mesafesi veriyor (4,5–12 m × 5, `DefaultGame.ini`). Adadaki 13 noktada **aynı anda çizilen ışık en çok 14** (`test_f7_07_lights.py`, `docs/test/f7_07/`).
+    - Kalan: kriterin "aynı anda çizilen ışık" olarak okunması 3 kişinin onayını istiyor; birebir 20'nin altı için yaklaşık 45 ışık daha silinmeli, bu da geceyi karartır.
 
 ### Kişi 1 — performans kodu
 

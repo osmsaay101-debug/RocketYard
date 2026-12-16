@@ -1,0 +1,36 @@
+removed 19, widened 8, shadows off 8, map saved True
+removed K1_MineLayerLight_L1_N
+removed K1_MineLayerLight_L1_S
+removed K1_MineLayerLight_L1_E
+removed K1_MineLayerLight_L1_W
+removed K1_MineLayerLight_L2_N
+removed K1_MineLayerLight_L2_S
+removed K1_MineLayerLight_L2_E
+removed K1_MineLayerLight_L2_W
+removed K1_MineLayerLight_L3_N
+removed K1_MineLayerLight_L3_S
+removed K1_MineLayerLight_L3_E
+removed K1_MineLayerLight_L3_W
+removed WorkFish_Light_ArchR
+removed Dorm_Light_Corridor_2
+removed Dorm_Light_Corridor_4
+removed Dorm_Boat_StripClub_Light_BowWarm
+removed Dorm_Boat_StripClub_Light_BarGold
+removed Dorm_Boat_Casino_Lamp_1
+removed Dorm_Boat_Casino_Lamp_3
+widened K1_MineLayerLight_L1_C -> 1100 / 1900 cm
+widened K1_MineLayerLight_L2_C -> 1100 / 1900 cm
+widened K1_MineLayerLight_L3_C -> 1100 / 1900 cm
+widened Dorm_Boat_Casino_Lamp_2 -> 1000 / 1500 cm
+widened Dorm_Light_Corridor_1 -> 420 / 1300 cm
+widened Dorm_Light_Corridor_3 -> 420 / 1300 cm
+widened Dorm_Boat_StripClub_Light_StagePink -> 330 / 1200 cm
+widened Dorm_Boat_StripClub_Light_DiscoPurple -> 220 / 1200 cm
+shadow off RocketSilo_Light_Tunnel1
+shadow off RocketSilo_Light_Tunnel2
+shadow off RocketSilo_Light_CavernL
+shadow off RocketSilo_Light_CavernR
+shadow off VolcanoMine_Light_Sec_1
+shadow off VolcanoMine_Light_Sec_2
+shadow off MapV2_Searchlight_Hub
+shadow off MapV2_Searchlight_Logging

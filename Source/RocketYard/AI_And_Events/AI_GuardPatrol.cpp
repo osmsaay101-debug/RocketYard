@@ -101,6 +101,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	ChestLamp->SetAttenuationRadius(1500.f);
 	ChestLamp->SetInnerConeAngle(14.f);
 	ChestLamp->SetOuterConeAngle(32.f);
+	ChestLamp->SetCastShadows(false); // F7-07: three moving shadowed lamps were a large part of the night cost
 	ChestLamp->SetVisibility(false);
 
 	// Taser in the guard's right hand, shown when alerted / chasing
@@ -125,6 +126,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	TaserSparkLight->SetLightColor(FLinearColor(0.25f, 0.78f, 1.0f));
 	TaserSparkLight->SetIntensity(0.f);
 	TaserSparkLight->SetAttenuationRadius(240.f);
+	TaserSparkLight->SetCastShadows(false); // F7-07: a 2.4 m spark needs no shadow
 	TaserSparkLight->SetVisibility(false);
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> TaserSfxFinder(TEXT("/Game/Audio/Environment/SFX_Guard_Taser.SFX_Guard_Taser"));

@@ -1064,6 +1064,12 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	if (Prisoner()->FlashlightBeam)
 	{
 		Prisoner()->FlashlightBeam->SetVisibility(bFlashlightOn);
+		// F7-07: eight shadowed beams would cost more than all the island's lights; the beam you hold keeps its shadows
+		const bool bOwnBeam = Prisoner()->IsLocallyControlled();
+		if (Prisoner()->FlashlightBeam->CastShadows != bOwnBeam)
+		{
+			Prisoner()->FlashlightBeam->SetCastShadows(bOwnBeam);
+		}
 	}
 }
 

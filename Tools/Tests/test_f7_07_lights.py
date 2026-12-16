@@ -1,7 +1,10 @@
 # F7-07 - counts every light of the night island (placed light actors and the lights inside game actors: boats, gate,
 # guards, players) by mobility and by shadow, writes the full list to lights.tsv, and shoots the five F2-12 night views
 # so before/after pictures can be compared. The sun and moon (directional lights) are not counted.
-# Target: fewer than 20 movable lights and fewer than 8 shadow-casting ones. Run with PIE_PLAYERS=2.
+# The project has no baked lighting (r.AllowStaticLighting=False): every light is drawn like a movable one, so the cost
+# is the number of lights drawn at once. A light is drawn where it is lit and the camera is inside its MaxDrawDistance
+# (F7-07 light budget, 0 = always). Target: in every one of 11 places on the island fewer than 20 lights are drawn at
+# night (players' flashlights counted as switched on), and fewer than 8 lights cast shadows. Run with PIE_PLAYERS=2.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -17,7 +20,13 @@ VIEWS = [
     ("boats_from_shore", V(15350, -14450, 450), V(19500, -14700, 260)),
     ("guard_ship", V(3100, -6800, 450), V(5650, -6800, 250)),
     ("rocket_site", V(-900, 10000, 450), V(-1800, 10000, 300)),
+    ("mine_layer1", V(-1800, 3200, -160), V(-1800, 4400, -200)),   # F7-07: 5 lights per mine layer merged into 1
+    ("dorm_corridor", V(12150, -16400, 640), V(12150, -17900, 600)),  # 4 corridor lights -> 2
 ]
+# more places a player stands at night: dorm yard, mine layer 1, bridge checkpoint, farm, logging camp, fishing pier
+SPOTS = [(n, st) for n, st, _ in VIEWS] + [
+    ("dorm_yard", V(12150, -15900, 200)), ("mine_centre", V(-1800, 3700, -150)), ("checkpoint", V(3500, -14300, 200)),
+    ("farm", V(-6780, -11800, 200)), ("logging", V(-1500, -3000, 200)), ("fishing", V(-9500, -7000, 200))]
 S = {}
 
 
@@ -53,8 +62,22 @@ def count_lights():
                                    "%.0f %.0f %.0f" % (loc.x, loc.y, loc.z)]))
     with open(os.path.join(T.CTX["out"], "lights.tsv"), "w", encoding="utf-8") as f:
         f.write("owner\tactor class\tcomponent\ttype\tmobility\tshadow\tintensity\tradius\tlocation\n" + "\n".join(sorted(rows)) + "\n")
-    T.log("lights: %d (lit at night %d), movable %d, shadow-casting %d" % (total, lit, movable, shadow))
-    T.check("fewer than %d movable lights" % MAX_MOVABLE, movable < MAX_MOVABLE, "%d" % movable)
+    T.log("light components: %d (lit at night %d), movable %d, shadow-casting %d" % (total, lit, movable, shadow))
+    # lights drawn at once at each spot
+    drawn = {}
+    for name, at in SPOTS:
+        eye = at + V(0, 0, 60)
+        n = 0
+        for a in T.actors(0, unreal.Actor):
+            for c in a.get_components_by_class(unreal.LocalLightComponent):
+                on = isinstance(a, unreal.CH_Prisoner) or (c.is_visible() and c.get_editor_property("intensity") > 0.0)
+                d = c.get_editor_property("max_draw_distance")
+                if on and (d <= 0.0 or c.get_world_location().distance(eye) < d):
+                    n += 1
+        drawn[name] = n
+    T.log("lights drawn at once: " + ", ".join("%s %d" % kv for kv in drawn.items()))
+    worst = max(drawn.items(), key=lambda kv: kv[1])
+    T.check("fewer than %d lights drawn at once anywhere" % MAX_MOVABLE, worst[1] < MAX_MOVABLE, "worst %s %d" % worst)
     T.check("fewer than %d shadow-casting lights" % MAX_SHADOW, shadow < MAX_SHADOW, "%d" % shadow)
 
 

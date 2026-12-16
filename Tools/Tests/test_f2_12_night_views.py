@@ -39,8 +39,9 @@ def count_lights():
             else:
                 static += 1
     T.log("lights (%s): movable %d, stationary %d, static %d" % (TAG, movable, stationary, static))
-    T.check("no light added: the map keeps its 80 lights (72 movable + 8 stationary before F2-12), none on a lantern",
-            movable + stationary + static == 80 and lantern_lights == 0,
+    # F7-07 removed 19 of them (light clusters merged); the check is that the lanterns still add none
+    T.check("no light added: at most the 80 lights from before F2-12 (72 movable + 8 stationary), none on a lantern",
+            movable + stationary + static <= 80 and lantern_lights == 0,
             "movable %d, stationary %d, static %d, on lanterns %d" % (movable, stationary, static, lantern_lights))
     S["guides"] = [a for a in T.actors(0, unreal.StaticMeshActor) if a.static_mesh_component.static_mesh and
                    a.static_mesh_component.static_mesh.get_name() in ("SM_NightGuide_LanternPost",) or

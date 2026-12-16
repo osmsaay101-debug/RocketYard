@@ -22,6 +22,7 @@ ARocketLaunchFXController::ARocketLaunchFXController()
 	ThrusterGlowLight->SetIntensity(0.0f);
 	ThrusterGlowLight->SetAttenuationRadius(4200.0f);
 	ThrusterGlowLight->SetLightColor(FLinearColor(1.0f, 0.52f, 0.14f));
+	ThrusterGlowLight->SetCastShadows(false); // F7-07
 	ThrusterGlowLight->SetVisibility(false);
 
 	FlameOuterCone = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FlameOuterCone"));
