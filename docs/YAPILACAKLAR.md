@@ -1092,7 +1092,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ### Kişi 3 — iş bölgeleri görseli
 
-- [ ] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün
+- [ ] **F4-14** Cevherler okunur görünsün ve vuruldukça küçülsün — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f4-14-cevher-gorsel-can
   - **Sahip:** Kişi 3 (+ Kişi 1: cevher canını çoğalt) · **Boyut:** M
   - **Dosyalar:** `MineOreNode`, `T_OreCrystal`, cevher modelleri
   - **Sorun:**
