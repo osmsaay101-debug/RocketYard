@@ -1,0 +1,23 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_005340_f7_07_lights
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  night  
+light components: 50 (lit at night 39), movable 49, shadow-casting 1
+light actors placed in the map: 19
+PASS  fewer than 20 light actors placed in the map  19
+lights drawn at once: pier 11, boats_from_pier_end 11, boats_from_shore 11, guard_ship 5, rocket_site 7, mine_layer1 10, dorm_corridor 8, bridge_checkpoint 7, logging_camp 8, fishing_pier 5, volcano_mine_door 8, dorm_yard 8, mine_centre 10, checkpoint 8, farm 5, logging 8, fishing 3
+PASS  fewer than 20 lights drawn at once anywhere  worst pier 11
+PASS  fewer than 8 shadow-casting lights  1
+screenshot requested: pier
+screenshot requested: boats_from_pier_end
+screenshot requested: boats_from_shore
+screenshot requested: guard_ship
+screenshot requested: rocket_site
+screenshot requested: mine_layer1
+screenshot requested: dorm_corridor
+screenshot requested: bridge_checkpoint
+screenshot requested: logging_camp
+screenshot requested: fishing_pier
+screenshot requested: volcano_mine_door
+screenshots saved: 11 (requested 11)
+RESULT PASS  (4/4 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_005340_f7_07_lights

@@ -21,7 +21,12 @@ VIEWS = [
     ("guard_ship", V(3100, -6800, 450), V(5650, -6800, 250)),
     ("rocket_site", V(-900, 10000, 450), V(-1800, 10000, 300)),
     ("mine_layer1", V(-1800, 3200, -160), V(-1800, 4400, -200)),   # F7-07: 5 lights per mine layer merged into 1
-    ("dorm_corridor", V(12150, -16400, 640), V(12150, -17900, 600)),  # 4 corridor lights -> 2
+    ("dorm_corridor", V(12150, -16400, 640), V(12150, -17900, 600)),  # 4 corridor lights -> 2 -> 1 (with the porch)
+    # the places where F7-07's second pass merged map lights (shot before and after)
+    ("bridge_checkpoint", V(2600, -14300, 700), V(6600, -14400, 600)),
+    ("logging_camp", V(-1200, -4600, 700), V(-2000, -3200, 650)),
+    ("fishing_pier", V(-8300, -7000, 500), V(-9700, -7000, 300)),
+    ("volcano_mine_door", V(-1800, -1400, 900), V(-1800, 0, 780)),
 ]
 # more places a player stands at night: dorm yard, mine layer 1, bridge checkpoint, farm, logging camp, fishing pier
 SPOTS = [(n, st) for n, st, _ in VIEWS] + [
@@ -63,6 +68,10 @@ def count_lights():
     with open(os.path.join(T.CTX["out"], "lights.tsv"), "w", encoding="utf-8") as f:
         f.write("owner\tactor class\tcomponent\ttype\tmobility\tshadow\tintensity\tradius\tlocation\n" + "\n".join(sorted(rows)) + "\n")
     T.log("light components: %d (lit at night %d), movable %d, shadow-casting %d" % (total, lit, movable, shadow))
+    # F7-07 (the item's scope is Map_Island_Main.umap): light actors placed in the map, whatever their mobility
+    placed = [a for a in T.actors(0, unreal.Light) if not isinstance(a, unreal.DirectionalLight)]
+    T.log("light actors placed in the map: %d" % len(placed))
+    T.check("fewer than %d light actors placed in the map" % MAX_MOVABLE, len(placed) < MAX_MOVABLE, "%d" % len(placed))
     # lights drawn at once at each spot
     drawn = {}
     for name, at in SPOTS:

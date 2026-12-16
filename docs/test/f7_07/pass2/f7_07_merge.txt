@@ -1,0 +1,13 @@
+merged 10 groups, removed 16 lights, placed light actors now 37, map saved True
+merged Dorm_Boat_StripClub_Light_StagePink + Dorm_Boat_StripClub_Light_DiscoPurple -> 22535 -14090 460, 480 / 1300 cm
+merged Dorm_Light_Bridge_5 + Dorm_Light_Bridge_2, Dorm_Light_Bridge_7 -> 6403 -14400 665, 520 / 1900 cm
+merged Dorm_Light_Checkpoint_Booth + Dorm_Light_Checkpoint_Porch, Dorm_Light_Checkpoint_XRay -> 3375 -14230 658, 620 / 1300 cm
+merged Dorm_Light_Corridor_3 + Dorm_Light_Corridor_1, Dorm_Light_Porch -> 12150 -17053 711, 720 / 1700 cm
+merged RocketSilo_Light_CavernL + RocketSilo_Light_CavernR -> -2210 10010 380, 650 / 1450 cm
+merged RocketSilo_Light_Tunnel1 + RocketSilo_Light_Tunnel2 -> -595 10000 380, 520 / 1200 cm
+merged VolcanoMine_Light_Ext_L + VolcanoMine_Light_Ext_R -> -1800 -20 790, 760 / 1250 cm
+merged VolcanoMine_Light_Sec_1 + VolcanoMine_Light_Sec_2 -> -1795 8730 360, 540 / 1200 cm
+merged WorkFish_Light_ArchL + WorkFish_Light_PierTip -> -9550 -6975 295, 460 / 1350 cm
+merged WorkLog_Light_Sawmill1 + WorkLog_Light_Sawmill2, WorkLog_Light_Barrel -> -2150 -3193 690, 900 / 1600 cm
+removed Dorm_Pier_ReservedClub_Light
+removed Dorm_Boat_BlackMarket_LanternLight
