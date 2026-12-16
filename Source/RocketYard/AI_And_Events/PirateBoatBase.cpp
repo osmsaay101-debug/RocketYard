@@ -39,6 +39,11 @@ namespace
 			{ FName(TEXT("VolcanoDiamond")), FName(TEXT("Diamond")) },
 			{ FName(TEXT("GoldWatch")),      FName(TEXT("GoldPouch")) },
 			{ FName(TEXT("GoldNecklace")),   FName(TEXT("GoldPouch")) },
+			{ FName(TEXT("GoldNugget")),     FName(TEXT("GoldPouch")) },
+			{ FName(TEXT("GoldenTooth")),    FName(TEXT("GoldPouch")) },
+			{ FName(TEXT("Weed_Green")),     FName(TEXT("ContrabandHerb")) },
+			{ FName(TEXT("Weed_Purple")),    FName(TEXT("ContrabandHerb")) },
+			{ FName(TEXT("Weed_Gold")),      FName(TEXT("ContrabandHerb")) },
 		};
 		const FName* Alias = Aliases.Find(ItemId);
 		return Alias ? *Alias : NAME_None;

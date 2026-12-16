@@ -23,6 +23,8 @@
 AFallenLogPickup::AFallenLogPickup()
 {
 	bReplicates = true;
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickInterval = 0.25f;
 
 	PickupSphere = CreateDefaultSubobject<USphereComponent>(TEXT("PickupSphere"));
 	PickupSphere->InitSphereRadius(95.f);
@@ -51,6 +53,12 @@ AFallenLogPickup::AFallenLogPickup()
 	}
 }
 
+void AFallenLogPickup::SetChopperPriority(ACH_Prisoner* InChopper, float PrioritySeconds)
+{
+	PriorityChopper = InChopper;
+	PriorityEndTime = (GetWorld() && PrioritySeconds > 0.f) ? (GetWorld()->GetTimeSeconds() + PrioritySeconds) : 0.0;
+}
+
 void AFallenLogPickup::BeginPlay()
 {
 	Super::BeginPlay();
@@ -59,7 +67,19 @@ void AFallenLogPickup::BeginPlay()
 	{
 		PickupSphere->OnComponentBeginOverlap.AddDynamic(this, &AFallenLogPickup::OnPickupOverlap);
 	}
-	SetLifeSpan(120.f);
+	SetLifeSpan(LifeSpanSeconds);
+}
+
+void AFallenLogPickup::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+
+	const float Remaining = GetLifeSpan();
+	if (LogMesh && Remaining > 0.f && Remaining <= BlinkLeadSeconds)
+	{
+		bBlinkVisible = !bBlinkVisible;
+		LogMesh->SetVisibility(bBlinkVisible);
+	}
 }
 
 void AFallenLogPickup::OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
@@ -70,7 +90,7 @@ void AFallenLogPickup::OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AAct
 	}
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor))
 	{
-		CollectByPrisoner(Prisoner);
+		CollectByPrisoner(Prisoner, false);
 	}
 }
 
@@ -82,7 +102,7 @@ void AFallenLogPickup::Interact_Implementation(AController* Interactor)
 	}
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn()))
 	{
-		CollectByPrisoner(Prisoner);
+		CollectByPrisoner(Prisoner, true);
 	}
 }
 
@@ -91,10 +111,21 @@ FText AFallenLogPickup::GetInteractPrompt_Implementation() const
 	return FText::FromString(TEXT("[E] Kutugu Al (+1 Odun)"));
 }
 
-void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
+void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner, bool bExplicitInteract)
 {
 	if (!Prisoner || bCollected)
 	{
+		return;
+	}
+	if (PriorityChopper.IsValid() && Prisoner != PriorityChopper.Get() && GetWorld() && GetWorld()->GetTimeSeconds() < PriorityEndTime)
+	{
+		if (bExplicitInteract)
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kutuk ilk 10 sn agaci kesene ait.")), ENotifySeverity::Warning);
+			}
+		}
 		return;
 	}
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
@@ -449,6 +480,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	{
 		return;
 	}
+	LastChopper = Chopper;
 
 	const FVector WeakWorld = RootPivot->GetComponentTransform().TransformPosition(WeakSpotRelLoc);
 	const bool bIsCritical = WeakSpotMarker && WeakSpotMarker->IsVisible() && FVector::Dist(ImpactPoint, WeakWorld) <= WeakSpotRadius;
@@ -570,15 +602,34 @@ void AChoppableTree::SpawnFallenLogs()
 
 	const FVector BaseLoc = GetActorLocation();
 	const int32 Count = FMath::Clamp(LogsToSpawn, 1, 5);
+	FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(FallenLogGroundTrace), false);
+	TraceParams.AddIgnoredActor(this);
+	FCollisionObjectQueryParams ObjParams;
+	ObjParams.AddObjectTypesToQuery(ECC_WorldStatic);
+	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
+
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const float Dist = 140.f + static_cast<float>(i) * 125.f;
-		const FVector SpawnLoc = BaseLoc + FallDirWorld * Dist + FVector(0.f, 0.f, 45.f);
-		const FRotator SpawnRot = FallDirWorld.Rotation() + FRotator(0.f, FMath::FRandRange(-20.f, 20.f), 0.f);
+		const FVector ProbeXY = BaseLoc + FallDirWorld * Dist;
+		FVector SpawnLoc = ProbeXY + FVector(0.f, 0.f, 45.f);
+		FRotator SpawnRot = FallDirWorld.Rotation() + FRotator(0.f, FMath::FRandRange(-20.f, 20.f), 0.f);
+
+		// F4-11: Trace onto terrain so logs sit flush on slopes instead of floating/clipping in a flat line.
+		FHitResult GroundHit;
+		if (GetWorld()->LineTraceSingleByObjectType(GroundHit, ProbeXY + FVector(0.f, 0.f, 300.f), ProbeXY - FVector(0.f, 0.f, 600.f), ObjParams, TraceParams))
+		{
+			SpawnLoc = GroundHit.ImpactPoint + GroundHit.ImpactNormal * 18.f;
+			const FVector YawDir = FRotator(0.f, FMath::FRandRange(-20.f, 20.f), 0.f).RotateVector(FallDirWorld);
+			SpawnRot = FRotationMatrix::MakeFromZX(GroundHit.ImpactNormal, YawDir).Rotator();
+		}
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), SpawnLoc, SpawnRot, Params);
+		if (AFallenLogPickup* Log = GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), SpawnLoc, SpawnRot, Params))
+		{
+			Log->SetChopperPriority(LastChopper.Get(), 10.f);
+		}
 	}
 }
 

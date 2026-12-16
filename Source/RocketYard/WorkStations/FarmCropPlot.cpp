@@ -1209,13 +1209,14 @@ void AContrabandWeedPickup::Interact_Implementation(AController* Interactor)
 	RespawnTimer = 0.f;
 	RefreshWeedVisual();
 
-	Stash->AddContrabandItem(WeedItem);
-
+	// F4-10: Route contraband weed harvest through the server-authoritative guard/stash choice prompt.
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("Kacak bitki toplandi: %s ($%d) -> Gizli Zulaya eklendi!"),
-			*WeedItem.DisplayName.ToString(), WeedItem.BaseValue)), ENotifySeverity::Success);
+		PC->OfferContrabandFind(WeedItem, this);
+	}
+	else
+	{
+		Stash->AddContrabandItem(WeedItem);
 	}
 
 	// 32% chance a Thief Mole pops up right at your feet to steal your stash!
