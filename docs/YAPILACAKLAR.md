@@ -1294,7 +1294,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
   - **Bitti sayılır:**
     - [ ] 20/sn sabit tıklayan betik kazanamıyor.
 
-- [ ] **F5-10** Sabotajın şüphe bedeli olsun
+- [ ] **F5-10** Sabotajın şüphe bedeli olsun — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** S
   - **Dosyalar:** `XRayFuseBox.cpp:136` (şu an `AddSuspicion` çağrısı yok), `COMP_PrisonerStash` (şüphe)
   - **Sorun:** Sabotajın şüphe bedeli yok.
