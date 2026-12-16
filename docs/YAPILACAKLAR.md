@@ -912,7 +912,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 
 ### Kişi 1 — senkron ve performans
 
-- [ ] **F4-01** Maden kazılarını sonradan katılanlara gönder; katman kilidini sunucuya taşı
+- [ ] **F4-01** Maden kazılarını sonradan katılanlara gönder; katman kilidini sunucuya taşı — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 1 · **Boyut:** L
   - **Dosyalar:** `Source/RocketYard/WorkStations/VoxelMineGrid.*` (ve mağaradaki `CaveDiggableGrid`)
   - **Sorun:**
