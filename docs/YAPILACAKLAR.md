@@ -1467,6 +1467,14 @@ Amaç: F0-07'deki stil rehberine göre tek bir görünüm. Repo ve bellek temizl
     - 20 AI atlasından (roket ×3, kabin ×4, tuvalet sandalyesi, alet ×4, gemi ×7, gardiyan) orta ölçekli işlenmiş ışık, gölge ve parlama söküldü (`Tools/Blender/f7_01_delight_atlases.py`). Parlaklık sapması örneğin roket 0,125 → 0,078, tuvalet sandalyesi 0,100 → 0,059.
     - ORM'si olmayan 5 gemiye (Antika, Zengin, Kumarhane, Ot, Gardiyan) ORM üretildi: sökülen gölge AO kanalına gitti (yalnız dolaylı ışığı karartır). Malzemeler BaseColor + ORM + Normal olarak yeniden kuruldu (`Tools/UE5/f7_01_reimport_atlases.py`).
     - Önce/sonra gece görüntüleri: `docs/img/f7_01/` (`Tools/Tests/test_f7_01_night_atlas.py`). Gardiyan gemisi gövdesindeki boyalı lekeler belirgin azaldı; küçük ölçekli boyalı kenar gölgeleri (25 pikselin altı) duruyor. Tamamen temizlemek için rehberdeki B yolu (palet dokusu, UV'leri renk karelerine oturtmak) gerekiyor.
+    - İkinci geçiş, B yoluna yakın (2026-12-17, `Tools/Blender/f7_01_flatten_atlases.py`):
+      - 19 atlasta modelin her yüzü tek renk oldu: kapladığı dokuların medyanı. Renk dokuya geri pişirildi.
+      - Yüz içindeki boyalı gölge, kir ve küçük kenar gölgeleri gitti; parçaların rengi kaldı.
+      - Kumarhane gemisi dışarıda kaldı: SourceArt'taki FBX'in UV'leri dokusuyla eşleşmiyor.
+      - Önce/sonra: `docs/img/f7_01/pass2/`. Kayıt: `docs/test/f7_01/pass2/`. F7-01 gece testi 2/2, F2-12 3/3, duman testi PASS.
+    - Kalan: bütün yüzü kaplayan kir ve gölge şeritleri hâlâ duruyor (ör. roket bölmeleri arasındaki kahverengi bantlar). Bunlar renk olarak okunuyor.
+      - UV adasında aynı tondaki yüzleri adanın parlaklığına çekmek denendi ve bırakıldı: bantlar kaldı, düz panellerde tek tek koyu üçgenler çıktı.
+      - Kalanı için dokuların elle palete boyanması gerekiyor. "Çift gölge yok" kutusunu işaretlemedim; kabul edilip edilmeyeceğini 3 kişi F7 çıkış onayında karar verir (`docs/F7_KONTROL_SAYFASI.md`).
 
 - [x] **F7-02** Tiling dokuların geri kalanını yenile — ✅ 2026-12-16 · Kişi 1 · 28cfcda · PR'sız (main)
   - **Sahip:** Kişi 3 · **Boyut:** M

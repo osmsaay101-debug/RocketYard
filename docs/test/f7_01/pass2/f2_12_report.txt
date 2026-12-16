@@ -1,0 +1,19 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_012254_f2_12_night_views
+starting 2 player PIE
+PIE ready: 2 worlds
+lights (night): movable 44, stationary 1, static 0
+PASS  no light added: at most the 80 lights from before F2-12 (72 movable + 8 stationary), none on a lantern  movable 44, stationary 1, static 0, on lanterns 0
+PASS  night guide lanterns on the map  39
+PASS  night  
+screenshot requested: pier_before
+screenshot requested: pier_after
+screenshot requested: boats_from_pier_end_before
+screenshot requested: boats_from_pier_end_after
+screenshot requested: boats_from_shore_before
+screenshot requested: boats_from_shore_after
+screenshot requested: guard_ship_before
+screenshot requested: guard_ship_after
+screenshot requested: rocket_site_before
+screenshot requested: rocket_site_after
+screenshots saved: 10 (requested 10)
+RESULT PASS  (3/3 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_012254_f2_12_night_views

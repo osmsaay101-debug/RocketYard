@@ -1,0 +1,15 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_011936_f7_01_night_atlas
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  night  
+screenshot requested: rocket
+captured boat_antique from server
+captured boat_rich from server
+captured boat_casino from server
+captured boat_weed from server
+captured boat_blackmarket from server
+captured guard_ship from server
+screenshot requested: guard
+PASS  flashlight on  
+screenshots saved: 2 (requested 2)
+RESULT PASS  (2/2 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_011936_f7_01_night_atlas

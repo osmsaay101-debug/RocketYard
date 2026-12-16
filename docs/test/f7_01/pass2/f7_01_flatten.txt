@@ -1,0 +1,23 @@
+# Tools/Blender/f7_01_flatten_atlases.py, 2026-12-17 (run over the first-pass, de-lit atlases)
+# brightness spread = std of luminance over the texels the model uses; per-face flattening keeps the colour of each part,
+# so the spread stays near the same, what goes is the shading inside each face
+Rocket/Textures/T_SM_Rocket_BaseColor.png 2048x2048 polygons 35000 covered 79% brightness spread 0.081 -> 0.083, mean 0.312 -> 0.310
+Rocket/Textures/T_SM_Rocket_Stage1_Frame_BaseColor.png 2048x2048 polygons 25000 covered 77% brightness spread 0.051 -> 0.056, mean 0.312 -> 0.309
+Rocket/Textures/T_SM_Rocket_Stage2_Hull_BaseColor.png 2048x2048 polygons 24999 covered 80% brightness spread 0.050 -> 0.054, mean 0.320 -> 0.317
+Rocket/Interior/Textures/T_SM_Cabin_Chair_BaseColor.png 1024x1024 polygons 12000 covered 86% brightness spread 0.088 -> 0.096, mean 0.427 -> 0.424
+Rocket/Interior/Textures/T_SM_Cabin_Chair_Blue_BaseColor.png 1024x1024 polygons 12000 covered 86% brightness spread 0.042 -> 0.041, mean 0.309 -> 0.306
+Rocket/Interior/Textures/T_SM_Cabin_Chair_Green_BaseColor.png 1024x1024 polygons 12000 covered 86% brightness spread 0.057 -> 0.064, mean 0.320 -> 0.317
+Rocket/Interior/Textures/T_SM_Cabin_ControlConsole_BaseColor.png 2048x2048 polygons 12000 covered 81% brightness spread 0.101 -> 0.093, mean 0.233 -> 0.233
+Props/Textures/T_SM_Toilet_Chair_BaseColor.png 1024x1024 polygons 12000 covered 83% brightness spread 0.059 -> 0.063, mean 0.314 -> 0.311
+Tools/Textures/T_SM_Tool_FishingRod_BaseColor.png 2048x2048 polygons 3750 covered 57% brightness spread 0.073 -> 0.063, mean 0.248 -> 0.251
+Tools/Textures/T_SM_Tool_Flashlight_BaseColor.png 2048x2048 polygons 3799 covered 70% brightness spread 0.136 -> 0.122, mean 0.310 -> 0.312
+Tools/Textures/T_SM_Tool_Hoe_BaseColor.png 2048x2048 polygons 3800 covered 71% brightness spread 0.086 -> 0.070, mean 0.302 -> 0.297
+Tools/Textures/T_SM_Tool_PickAxe_BaseColor.png 2048x2048 polygons 4000 covered 72% brightness spread 0.062 -> 0.053, mean 0.293 -> 0.290
+Ships/Boat_Antique/Textures/T_SM_Boat_Antique_BaseColor.png 2048x2048 polygons 24000 covered 88% brightness spread 0.077 -> 0.072, mean 0.202 -> 0.201
+Ships/Boat_BlackMarket/Textures/T_SM_Boat_BlackMarket_BaseColor.png 4096x4096 polygons 44463 covered 78% brightness spread 0.089 -> 0.079, mean 0.205 -> 0.205
+Ships/Boat_Rich/Textures/T_SM_Boat_Rich_BaseColor.png 2048x2048 polygons 24000 covered 87% brightness spread 0.082 -> 0.083, mean 0.163 -> 0.163
+Ships/Boat_StripClub/Textures/T_Boat_StripClub_BC.png 4096x4096 polygons 49984 covered 59% brightness spread 0.127 -> 0.126, mean 0.301 -> 0.298
+Ships/Boat_Weed/Textures/T_SM_Boat_Weed_BaseColor.png 2048x2048 polygons 23999 covered 89% brightness spread 0.104 -> 0.101, mean 0.307 -> 0.310
+Ships/GuardShip/Textures/T_SM_Boat_GuardShip_BaseColor.png 4096x4096 polygons 28000 covered 70% brightness spread 0.091 -> 0.082, mean 0.197 -> 0.198
+Characters/Textures/T_SK_Guard_V3_BaseColor.png 2048x2048 polygons 25550 covered 19% brightness spread 0.123 -> 0.113, mean 0.296 -> 0.294
+# Boat_Casino: left out, SourceArt's SM_Boat_Casino.fbx UVs do not match its atlas (restored to the first pass).
