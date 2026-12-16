@@ -1001,7 +1001,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] `NetEmulation.PktLag 150` ile istemcide balık tutmak host kadar zor (2 deneme × 5 balık karşılaştırması PR'da).
   - Not: Su artik haritadaki dort ASeaWaterVolume kutusu (deniz yuzeyi 65); maden, magara ve gizli gecit cebi kapsanmiyor (cep kenari en alcak zemin 556 cm). Tum su kontrolleri USeaWaterLibrary'den geciyor (olta, cirpinan balik, oksijen, ortam sesi). test_f4_06_rules 26/26 (gecikmesiz) ve 25/25 (PktLag=150): madende kafes deniz seviyesinin altindayken ve magarada olta yere dusuyor, hic yuzmuyor; host ve istemci iki isirmayi basmadan gecirince balik kaciyor, ucuncude 0.40 sn tepkiyle tutuluyor; istemcinin 'makara bitti' yalan raporu sunucuda 0.16'da kirpildi; baskasi avi 2 sn'de alamiyor, 10.5 sn'de alabiliyor. test_f4_06_fishing PktLag=150, 2 tur x 5 balik, ayni bot: once host 3.7 sn / tehlike 0, istemci 6.6 sn / tehlike 0.22; sonra host 3.72 sn, istemci 4.06 sn, ikisi de tehlike 0, hepsi 5/5. F2-04 89/89, F3-10 33/33, duman 14/14.
 
-- [ ] **F4-07** Suya düşen oyuncu için durum — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-07** Suya düşen oyuncu için durum — ✅ 2026-12-16 · Kişi 3 · 0257b20 · main (PR'sız)
   - **Sahip:** Kişi 1 (+ Kişi 3 yüzme klibi F3-04) · **Boyut:** M
   - **Dosyalar:** `CH_Prisoner`
   - **Sorun:** Suya düşen oyuncu için bir durum tanımlı değil.
@@ -1009,7 +1009,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Su hacmine girince yüzme moduna geç (`MOVE_Swimming`). Stamina harcansın.
     2. Kıyıya çıkış olsun.
   - **Bitti sayılır:**
-    - [ ] Suya düşen oyuncu yüzüp kıyıya çıkabiliyor; diğer oyuncu bunu görüyor.
+    - [x] Suya düşen oyuncu yüzüp kıyıya çıkabiliyor; diğer oyuncu bunu görüyor.
+  - Not: Deniz kutuları artık su fizik hacmi; mahkumun kendi hareket bileşeni (URYPrisonerMovementComponent) yüzüyor, baş suyun üstünde kalıyor, yüzeyde zıplayınca sudan çıkılıyor. Yüzme stamina harcıyor (7/sn, durunca 2,5/sn), bitince yavaş yüzülüyor. Animasyonda Swim durumu (F3-04 klibi). test_f4_07_swim 21/21 gecikmesiz ve PktLag 150 (iki taraf da birbirini yüzerken ve kıyıda yürürken görüyor); raporlar docs/test/f4_07/.
 
 ### Kişi 2 — denge ve eşyalar
 
@@ -1119,7 +1120,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
   - **Bitti sayılır:**
     - [ ] Yüksekten çekilmiş ekran görüntüsünde ızgara tekrarı görülmüyor (önce/sonra).
 
-- [ ] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F4-16** Mağaraya ışınlanan ya da içeride doğan oyuncu iç seviye yüklenmeden zeminden düşüyor — ✅ 2026-12-16 · Kişi 3 · 86e0437 · main (PR'sız)
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `CaveEntrancePortalActor`
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4-07 regresyonunda, `test_f4_05_cave` main'de de düşüyor).
@@ -1129,8 +1130,9 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Konum kontrolünü sık yap (her 0,1 sn); iç seviye yüklenene kadar oyuncunun zemini geçmesine izin verme.
     2. Sınırda gidip gelen oyuncu için iç seviyeyi hemen boşaltma (kısa bekleme).
   - **Bitti sayılır:**
-    - [ ] Mağaraya ışınlanan iki oyuncu iç seviyenin zeminine iniyor; ne sunucuda ne istemcide yatakhaneye düşüyor (gecikmesiz ve PktLag 150).
-    - [ ] `test_f4_05_cave` geçiyor.
+    - [x] Mağaraya ışınlanan iki oyuncu iç seviyenin zeminine iniyor; ne sunucuda ne istemcide yatakhaneye düşüyor (gecikmesiz ve PktLag 150).
+    - [x] `test_f4_05_cave` geçiyor.
+  - Not: Konum kontrolü 0,1 sn'de bir; iç seviye 1,5 sn boş kalınca boşaltılıyor. test_f4_05_cave 21/21 gecikmesiz ve PktLag 150; ışınlanan iki oyuncu z 554-571'de tünel zeminine iniyor. Raporlar docs/test/f4_16/.
 
 ### Acil düzeltmeler
 - [ ] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor
