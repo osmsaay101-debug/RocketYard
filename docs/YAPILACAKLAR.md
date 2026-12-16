@@ -729,7 +729,8 @@ Amaç: oyuncu her an şunu bilsin: kota ne kadar, faz ne, neden can kaybetti, ne
 
 ### Faz çıkış testi
 - [ ] İki kişi `docs/DIKEY_DILIM.md` senaryosunun gündüz ve akşam kısmını oynadı. Her adımda oyuncu ne olduğunu ekranda gördü. Eksikler yeni madde olarak eklendi.
-- [ ] F0-08 duman testi geçiyor.
+  - ⚠️ Kısmen: gündüz ve akşam adımlarının ekran bilgileri (faz adı ve süre, kota satırları, "+N" bildirimleri, seçim penceresi, kota teslimi, akşam fazı, X-ray alarmı) 2 oyunculu PIE testlerinde her iki tarafta doğrulandı (F2-02, F2-03, F2-04 testleri, docs/test/). İnsanlı oyun henüz yapılmadı; iki kişi oynayıp eksikleri madde olarak ekleyince işaretlenecek.
+- [x] F0-08 duman testi geçiyor. — 2026-12-16, main `190123a`: RESULT PASS (14/14 checks passed, 0 errors).
 
 ---
 
