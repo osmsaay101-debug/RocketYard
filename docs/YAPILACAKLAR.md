@@ -1352,9 +1352,11 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme silinmesin. Steam lobisi güvenli olsun.
 
+> **İş bölümü (2026-12-16, kullanıcı kararı):** Kişi 1 = F6-01, F6-02 · Kişi 2 = F6-03, F6-05 · Kişi 3 = F6-04, F6-06. Kurallar, dosya sahipliği ve ajan notları: [F6_IS_BOLUMU.md](F6_IS_BOLUMU.md).
+
 ### Kişi 1
 
-- [ ] **F6-01** `APlayerState`'e geç: para, zula, şüphe ve numara oyuncuda kalsın
+- [ ] **F6-01** `APlayerState`'e geç: para, zula, şüphe ve numara oyuncuda kalsın — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f6-01-playerstate
   - **Sahip:** Kişi 1 · **Boyut:** L
   - **Dosyalar:** yeni `Source/RocketYard/Core/PS_Prisoner.*`, `COMP_PrisonerStash`, `CH_Prisoner`, `GM_PrisonIsland` (`GetPrisonerNumber`)
   - **Sorun:** PlayerState yok; para, zula ve şüphe piyonun üzerinde duruyor. Oyundan düşüp geri gelen oyuncu her şeyini kaybediyor.
@@ -1365,7 +1367,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
   - **Bitti sayılır:**
     - [ ] İstemci oyundan çıkıp 2 dk içinde geri girince parası, zulası, şüphesi ve numarası aynı.
 
-- [ ] **F6-02** Kayıt sistemi (SaveGame) ve kaybetme durumu
+- [ ] **F6-02** Kayıt sistemi (SaveGame) ve kaybetme durumu — 🚧 Kişi 1 · 2026-12-16 · feat/k1-f6-02-kayit
   - **Sahip:** Kişi 1 (+ Kişi 2 menü) · **Boyut:** M
   - **Dosyalar:** yeni `RY_SaveGame`, `GM_PrisonIsland`, `GS_IslandState`
   - **Sorun:**
@@ -1381,7 +1383,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     - [ ] Kaybetme durumu tetiklenebiliyor ve ekranı var.
 
 - [ ] **F6-03** Steam lobi: yabancıya bağlanma yok; bağlantı kopması ekranı; seamless travel
-  - **Sahip:** Kişi 1 (+ Kişi 2 ekranlar) · **Boyut:** M
+  - **Sahip:** Kişi 2 (F6 iş bölümü) · **Boyut:** M
   - **Dosyalar:** `Source/RocketYard/Core/SteamLobbySubsystem.cpp`, `UI/WBP_MainMenuBase.cpp`, `Config/DefaultEngine.ini`
   - **Sorun:**
     - Katılma, ilk "v2" sonucunu, o da yoksa listedeki ilk lobiyi seçiyor (`SteamLobbySubsystem.cpp:328-340`); yani bir yabancıya bağlanılabiliyor.
@@ -1396,7 +1398,7 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
     - [ ] Arkadaşsız katılma yabancıya bağlamıyor.
 
 - [ ] **F6-04** Her karede ağa kopyalanan değerleri azalt
-  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Sahip:** Kişi 3 (F6 iş bölümü) · **Boyut:** S
   - **Dosyalar:** `GS_IslandState.cpp:15` (`PhaseTimeRemaining`), `GM_PrisonIsland.cpp:268` (her karede azaltma), `XRayFuseBox.cpp:52,91` (`CooldownRemaining`)
   - **Sorun:** Kalan faz süresi ve sigorta kutusunun bekleme süresi her karede değişip ağa kopyalanıyor.
   - **Yapılacak:**
