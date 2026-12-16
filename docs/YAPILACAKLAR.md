@@ -1249,7 +1249,7 @@ Amaç: gece kısmı yaşayan bir sahne olsun. Ekonomi oyuncu başına adil olsun
 
 ### Kişi 2 — mini oyunlar
 
-- [ ] **F5-06** Her işe kendi mini oyunu; başarısızlık cezası; co-op bonusu
+- [ ] **F5-06** Her işe kendi mini oyunu; başarısızlık cezası; co-op bonusu — 🚧 Kişi 3 · 2026-12-16 · main
   - **Sahip:** Kişi 2 · **Boyut:** L
   - **Dosyalar:** iş mini oyunu widget'ları, `WorkStations/*`
   - **Sorun:** Dört işte de aynı zamanlama çubuğu var: 3 vuruş, hız 1,1 (`PC_PrisonerController_K2.cpp:434`), %28 pencere (`WBP_WorkMiniGameBase.cpp:274`). Başarısızlıkta pencere sunucuya hiçbir şey yollamadan kapanıyor, ceza yok. Co-op bonusu hep kapalı.
