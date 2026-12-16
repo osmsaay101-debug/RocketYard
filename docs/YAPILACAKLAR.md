@@ -1,6 +1,6 @@
 # Rocket Yard — Yapılacaklar Listesi (Fazlı)
 
-> **Aktif faz: F4 — Dünya senkronu ve iş mekanikleri**
+> **Aktif faz: F5 — Gemiler, ekonomi ve mini oyun derinliği**
 > Bir faz bitmeden sonraki faza kimse geçmez. Kurallar: [AGENTS.md](../AGENTS.md).
 
 Bu liste, 15.12.2026 tarihli oyun incelemesinden çıkarıldı. O incelemede kod satır satır okundu, tüm asset'ler tarandı ve 2 oyunculu PIE testi yapıldı. Ardından her madde main'in `4cb1225` hâline göre yeniden kontrol edildi; dosya ve satır numaraları bu hâle aittir.
@@ -906,7 +906,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
 
 ---
 
-## F4 — Dünya senkronu ve iş mekanikleri
+## F4 — Dünya senkronu ve iş mekanikleri ✅ TAMAMLANDI (2026-12-16)
 
 Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun dengesi ve hataları düzelsin. Kota, kaçak eşya ve eşya tabloları tutarlı olsun.
 
@@ -1135,7 +1135,7 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     - [x] `test_f4_05_cave` geçiyor.
   - Not: Konum kontrolü 0,1 sn'de bir; iç seviye 1,5 sn boş kalınca boşaltılıyor. test_f4_05_cave 21/21 gecikmesiz ve PktLag 150; ışınlanan iki oyuncu z 554-571'de tünel zeminine iniyor. Raporlar docs/test/f4_16/.
 
-- [ ] **F4-17** 1. gün taş kotası destek kurmadan doldurulamıyor
+- [x] **F4-17** 1. gün taş kotası destek kurmadan doldurulamıyor — ✅ 2026-12-16 · Kişi 3 · 619157c · main (PR'sız)
   - **Sahip:** — (maden dengesi, Kişi 2'nin alanı) · **Boyut:** S
   - **Dosyalar:** `VoxelMineGrid.cpp:1680` (taş adedi kodda sabit 2), `Content/Data/DT_WorkDrops`, `DT_DailyQuotas`
   - **Sorun:** 2026-12-16'da Kişi 3 buldu (F4 çıkış testi 2 sırasında; `Tools/Tests/test_f4_exit_quota.py`, rapor `docs/test/f4_exit/report_quota.txt`).
@@ -1148,8 +1148,9 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
     1. Taş verimini `DT_WorkDrops`'tan oku.
     2. Destek kurmadan ulaşılabilen hücrelerin 1. gün taş kotasını karşılayacağı dengeyi kur: örneğin cevherli hücre de taş versin ve hücre başına taş 3 olsun, ya da taş kotası düşsün.
   - **Bitti sayılır:**
-    - [ ] `test_f4_exit_quota` 2 oyuncuyla dört kotanın hepsini dolduruyor.
-    - [ ] Tek oyunculu 1. gün taş kotası da destek kurmadan doldurulabiliyor.
+    - [x] `test_f4_exit_quota` 2 oyuncuyla dört kotanın hepsini dolduruyor.
+    - [x] Tek oyunculu 1. gün taş kotası da destek kurmadan doldurulabiliyor.
+  - Not: `VoxelMineGrid::GiveMineStone` taşı `DT_WorkDrops` MineStone satırından veriyor (adet 2 → 3). Kırılan cevherli hücre de demirin yanında taş veriyor. Destek kurmadan 6 hücre = 18 Taş (iki oyunculu kota 13, tek oyunculu 10). `test_f4_exit_quota` 7/7 gecikmesiz ve PktLag 150; `test_f4_01_mine` 22/22, `test_f4_14_ore` 10/10, smoke 14/14. `test_f4_02_mine_perf` bugün bu makinede main'de ve F4-15 öncesi commit'te de 5 ms sınırını aşıyor (arka planda başka uygulamalar açık); bu değişiklikle ilgili değil.
 
 ### Acil düzeltmeler
 - [x] **F4-H1** Mağara iç seviyesi yüklenince asansör kafesi yukarı çıkarken binenler kuyuya düşüyor — ✅ 2026-12-16 · Kişi 3 · 7999430 · main (PR'sız)
@@ -1170,8 +1171,8 @@ Amaç: sonradan katılan oyuncu dünyayı doğru görsün. Dört iş kolunun den
 ### Faz çıkış testi
 - [x] Sonradan katılma testi: sunucu ağaç keser, madende kazar ve tarla biçer. Sonra katılan istemci hepsini doğru görüyor.
   - Not: `test_f4_exit_latejoin.py` 17/17, gecikmesiz ve PktLag 150 (`docs/test/f4_exit/`). Mısır sapları istemciye ancak yakına gelince gidiyor (varsayılan uzaklık); oyuncu tarlaya yürüyünce doğru görüyor.
-- [ ] Bir gündüz boyunca 2 oyuncu kotayı dört işten doldurabiliyor. Sürenin yeterli olduğu not edildi.
-  - ⚠️ 2026-12-16 Kişi 3: geçmiyor. Taş 8/13 kalıyor (F4-17). Odun, mısır ve balık doluyor; tahmini süre iki oyuncuyla 559 sn / 720 sn (`test_f4_exit_quota.py`).
+- [x] Bir gündüz boyunca 2 oyuncu kotayı dört işten doldurabiliyor. Sürenin yeterli olduğu not edildi.
+  - Not: 2026-12-16 Kişi 3, `test_f4_exit_quota.py` 7/7 (gecikmesiz ve PktLag 150; rapor `docs/test/f4_exit/`). 1. gün iki oyunculu kota: Odun 33, Taş 13, Mısır 20, Balık 10; dördü de oyunun sunucu koduyla toplanıp teslim edildi (balık oltayla tutulmadı, sepete eklendi). Süre: ölçülen adetler ve oyunun zamanlamalarıyla (sallama/dayanıklılık, ısırma ve makara süresi, yürüme 3,4 m/sn, koşu yok) iki oyuncu en iyi bölüşümle 612 sn / 720 sn. Tahmin karamsar ama pay az (%15); gerçek oyuncularla bir kez oynanması önerilir.
 - [x] F0-08 duman testi geçiyor.
   - Not: 2026-12-16, F4-14 ve F4-15 birleşik hâlde 14/14.
 
