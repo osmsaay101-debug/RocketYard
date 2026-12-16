@@ -769,15 +769,16 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [x] Gardiyan düştükten sonra en geç 3 sn'de kalkıyor.
   - Not: C++ `UABP_Guard` (F3-01'deki `URYCharacterAnimInstance` tabanı) + `BS_Guard_Locomotion`; `AAI_GuardPatrol` artık `PlayAnimation` çağırmıyor, durumları `GetDownPhase()`/`GetAct()` ile okunuyor; şok atışı üst gövde slotunda. StandUp klibinin 5,6–8,6 sn kısmı 1,25 hızla: 2,4 sn, gardiyanın yerde kalma süresi de bu değere bağlı. 2 oyunculu PIE (`Tools/Tests/test_f3_02_guard.py`) 13/13: devriyede (240 cm/sn) yere basan ayağın kayması %17, kovalamada (410 cm/sn) %11–14, Trip→StandUp→ayakta, kalkış 2,38 sn (sunucu ve istemci). Video `docs/test/f3_02/patrol_chase_trip.mp4`. Duman testi 14/14.
 
-- [ ] **F3-03** Üst gövde katmanı: alet sallama ve taşıma yürürken oynasın — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-03** Üst gövde katmanı: alet sallama ve taşıma yürürken oynasın — ✅ 2026-12-16 · Kişi 3 · 41460a2 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `ABP_Prisoner` (Layered blend per bone, `spine_01`'den yukarı)
   - **Sorun:** Yürürken alet sallanamıyor ya da taşınamıyor; biri diğerini siliyor.
   - **Yapılacak:**
     1. Alet sallama, itme, taşıma ve fener tutma üst gövdede montage ya da katman olarak oynasın; alt gövde hareketi sürsün.
   - **Bitti sayılır:**
-    - [ ] Koşarken alet sallanıyor ve bacaklar koşmaya devam ediyor.
-    - [ ] Kütük taşırken yürüme animasyonu oynuyor.
+    - [x] Koşarken alet sallanıyor ve bacaklar koşmaya devam ediyor.
+    - [x] Kütük taşırken yürüme animasyonu oynuyor.
+  - Not: Üst gövde, F3-01'deki C++ grafikte: alet sallama ve itme `UpperBody` slotunda (`Spine` ve üstü), taşıma ve fener/alet tutma omuz maskeli kaplama katmanı. 2 oyunculu PIE (`Tools/Tests/test_f3_03_upper_body.py`) 24/24: koşarken (640 cm/sn) üç sallama boyunca durum Locomotion kaldı, yere basan ayağın kayması %5; yürürken itmede %8; kütük taşırken Carry kaplaması tam ağırlıkta, bacaklar yürüyor, kayma %8 (sunucu ve istemci). Video `docs/test/f3_03/carry_and_run_swing.mp4`.
 
 - [ ] **F3-04** Eksik klipleri V3 iskeletine retarget et
   - **Sahip:** Kişi 3 · **Boyut:** L
@@ -878,7 +879,7 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     - [ ] Adım sesleri ayak yere değdiğinde çalıyor.
     - [ ] Vuruş sesi aletin değdiği anda çalıyor.
 
-- [ ] **F3-11** Taşınan fizik nesnesi elde dursun ve herkes görsün — 🚧 Kişi 3 · 2026-12-16 · main
+- [x] **F3-11** Taşınan fizik nesnesi elde dursun ve herkes görsün — ✅ 2026-12-16 · Kişi 3 · 41460a2 · main (PR'sız)
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Player/CH_Prisoner.cpp` (`Server_AttachCarriedActor`, `Server_DropCarriedActor`)
   - **Sorun:** F3-03 testinde bulundu. `ItemPickupActor`'ın kökü fizik simüle ediyor; bağlandıktan sonra da simüle etmeye devam ettiği için nesne elden düşüp yerde kalıyor. Bağlarken hareket replikasyonu da kapatılıyor, bu yüzden istemciler bağlanmayı göremeyebilir.
@@ -886,8 +887,9 @@ Amaç: animasyonu klip olarak değil, sistem olarak kurmak. Karakterler şu an A
     1. Bağlarken kökün fiziğini kapat, bırakırken eski hâline getir; bu hem sunucuda hem istemcilerde olsun.
     2. Bağlı nesnenin hareket replikasyonu açık kalsın, böylece bağlanma bilgisi istemcilere gitsin.
   - **Bitti sayılır:**
-    - [ ] 2 oyunculu PIE'de taşınan nesne sunucuda ve istemcide taşıyanın önünde kalıyor (yürürken mesafe sabit).
-    - [ ] Bırakınca nesne yere düşüyor.
+    - [x] 2 oyunculu PIE'de taşınan nesne sunucuda ve istemcide taşıyanın önünde kalıyor (yürürken mesafe sabit).
+    - [x] Bırakınca nesne yere düşüyor.
+  - Not: Bağlarken kökün fiziği kapanıyor, bırakınca açılıyor; `OnRep_CarriedActor` istemcide de aynısını yapıp nesneyi bağlıyor; hareket replikasyonu artık kapatılmıyor. PIE: yürürken nesne sunucuda 100 cm, istemcide 92 cm önde sabit (değişim 0), bırakınca 110 cm düştü. Kalan görsel konu: bağlama noktası kameraya bağlı, bu yüzden diğer oyuncular kütüğü ellerin değil baş hizasında görüyor; F3-05'te (el IK) ele alınabilir.
 
 ### Acil düzeltmeler
 
