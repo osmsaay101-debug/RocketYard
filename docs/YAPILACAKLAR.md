@@ -1399,15 +1399,15 @@ Amaç: oyundan düşen oyuncu her şeyini kaybetmesin. Oyun kapanınca ilerleme 
       - ⚠️ Kısmen: Kodda Steam arkadaş listesi filtresi (`IOnlineFriends`) + `ROCKETYARD_VER=="v2"` zorunluluğu eklendi ve yabancıya fallback kaldırıldı; gerçek Steam doğrulaması faz çıkış testine bırakıldı.
   - Not: `SteamLobbySubsystem` içinde arkadaş lobisi araması (`FindAndJoinFirstLobby`) ile açık lobi araması (`FindAndJoinPublicLobby` / `Btn_JoinPublicLobby`) ayrıldı; `GEngine->OnNetworkFailure()` ve `OnTravelFailure()` yakalanıp `WBP_ConnectionError` modalıyla `Map_MainMenu` üzerinde gösteriliyor; `GM_PrisonIsland` kurucusunda `bUseSeamlessTravel = true` açıldı. `test_f6_03_lobby_disconnect.py` 14/14 PASS (gecikmesiz ve `-PktLag=150`, raporlar `docs/test/f6_03/`).
 
-- [ ] **F6-04** Her karede ağa kopyalanan değerleri azalt — 🚧 Kişi 3 · 2026-12-16 · feat/k3-f6-04-faz-suresi-replikasyon
+- [x] **F6-04** Her karede ağa kopyalanan değerleri azalt — ✅ 2026-12-16 · Kişi 3 · main (PR'sız)
   - **Sahip:** Kişi 3 (F6 iş bölümü) · **Boyut:** S
   - **Dosyalar:** `GS_IslandState.cpp:15` (`PhaseTimeRemaining`), `GM_PrisonIsland.cpp:268` (her karede azaltma), `XRayFuseBox.cpp:52,91` (`CooldownRemaining`)
   - **Sorun:** Kalan faz süresi ve sigorta kutusunun bekleme süresi her karede değişip ağa kopyalanıyor.
   - **Yapılacak:**
     1. Bitiş zamanını sunucu saatine göre bir kez gönder; istemci kalan süreyi kendisi hesaplasın (`GetServerWorldTimeSeconds`).
   - **Bitti sayılır:**
-    - [ ] `net.ListActorChannels` / Network Insights'ta bu değerler her karede gönderilmiyor.
-    - [ ] Saat iki tarafta aynı.
+    - [x] `net.ListActorChannels` / Network Insights'ta bu değerler her karede gönderilmiyor (OnRep sayacıyla doğrulandı: 10 sn normal oyunda `PhaseTimerRepCount` `delta=0`, 3 sn sigorta beklemesinde `CooldownRepCount` `delta=0`; `docs/test/f6_04/`).
+    - [x] Saat iki tarafta aynı (`test_f6_04_timers.py` 8/8 gecikmesiz `diff=0.014s` ve `PktLag=150` 8/8 `diff=0.179s`; `test_f2_02_hud_status` 43/43, `test_f5_01_boat_voyage` 32/32, duman testi 14/14 PASS).
 
 ### Kişi 2
 

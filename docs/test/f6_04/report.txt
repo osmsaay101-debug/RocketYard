@@ -1,0 +1,13 @@
+output folder: C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261216_193706_f6_04_timers
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  initial phase clock agrees (<= 0.3s)  srv=716.17 cli=716.16 diff=0.002
+PASS  after 10s phase clock still agrees (<= 0.3s)  srv=706.15 cli=706.17 diff=0.014
+PASS  phase clock counted down ~10s on both sides  srv_drop=10.01 cli_drop=10.00
+PASS  0 GameState phase timer replications during 10s normal tick  rep_before=1 rep_after=1 delta=0
+PASS  frozen timer holds steady on server & client  expected=705.83 srv=705.83 cli=705.83
+PASS  unfrozen timer resumes cleanly (does not jump/expire)  before=705.83 srv=703.82 cli=703.83 drop=2.02
+PASS  fuse cooldown replicates and agrees (<= 0.3s)  srv=19.40 cli=19.42 diff=0.017
+PASS  fuse cooldown ticks down on client with 0 extra reps  srv=16.38 cli=16.40 rep_delta=0
+screenshots saved: 0 (requested 0)
+RESULT PASS  (8/8 checks passed, 0 errors)  -> C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261216_193706_f6_04_timers

@@ -399,7 +399,7 @@ void APirateBoatBase::Tick(float DeltaSeconds)
 	{
 		const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
 		if (IslandState && IslandState->CurrentPhase == EDayPhase::Night
-			&& IslandState->PhaseTimeRemaining <= Voyage->LeaveSeconds + LeaveBeforeDawnSeconds)
+			&& IslandState->GetPhaseTimeRemaining() <= Voyage->LeaveSeconds + LeaveBeforeDawnSeconds)
 		{
 			SetPresentTonight(false);
 		}

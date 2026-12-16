@@ -12,7 +12,9 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 	DOREPLIFETIME(AGS_IslandState, CurrentDay);
 	DOREPLIFETIME(AGS_IslandState, CurrentPhase);
-	DOREPLIFETIME(AGS_IslandState, PhaseTimeRemaining);
+	DOREPLIFETIME(AGS_IslandState, PhaseEndServerTime);
+	DOREPLIFETIME(AGS_IslandState, bPhaseTimerFrozen);
+	DOREPLIFETIME(AGS_IslandState, FrozenPhaseRemaining);
 	DOREPLIFETIME(AGS_IslandState, DayDuration);
 	DOREPLIFETIME(AGS_IslandState, EveningBridgeDuration);
 	DOREPLIFETIME(AGS_IslandState, NightDuration);
@@ -32,6 +34,53 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 void AGS_IslandState::OnRep_CurrentPhase()
 {
 	OnPhaseChanged.Broadcast(CurrentPhase);
+}
+
+void AGS_IslandState::OnRep_PhaseTimer()
+{
+	++PhaseTimerRepCount;
+}
+
+float AGS_IslandState::GetPhaseTimeRemaining() const
+{
+	if (bPhaseTimerFrozen)
+	{
+		return FMath::Max(0.f, FrozenPhaseRemaining);
+	}
+	if (PhaseEndServerTime <= 0.0)
+	{
+		return FMath::Max(0.f, FrozenPhaseRemaining);
+	}
+	return FMath::Max(0.f, static_cast<float>(PhaseEndServerTime - GetServerWorldTimeSeconds()));
+}
+
+void AGS_IslandState::SetPhaseTimeRemaining(float NewRemainingSeconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const float Clamped = FMath::Max(0.f, NewRemainingSeconds);
+	FrozenPhaseRemaining = Clamped;
+	PhaseEndServerTime = GetServerWorldTimeSeconds() + static_cast<double>(Clamped);
+}
+
+void AGS_IslandState::SetPhaseTimerFrozen(bool bFreeze)
+{
+	if (!HasAuthority() || bPhaseTimerFrozen == bFreeze)
+	{
+		return;
+	}
+	if (bFreeze)
+	{
+		FrozenPhaseRemaining = GetPhaseTimeRemaining();
+		bPhaseTimerFrozen = true;
+	}
+	else
+	{
+		PhaseEndServerTime = GetServerWorldTimeSeconds() + static_cast<double>(FMath::Max(0.f, FrozenPhaseRemaining));
+		bPhaseTimerFrozen = false;
+	}
 }
 
 void AGS_IslandState::OnRep_DailyQuota()

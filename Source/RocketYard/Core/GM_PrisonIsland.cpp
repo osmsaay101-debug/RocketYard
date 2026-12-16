@@ -278,13 +278,12 @@ void AGM_PrisonIsland::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
-	if (!IslandState || bPhaseTimerFrozen)
+	if (!IslandState || bPhaseTimerFrozen || IslandState->bPhaseTimerFrozen)
 	{
 		return;
 	}
 
-	IslandState->PhaseTimeRemaining = FMath::Max(0.f, IslandState->PhaseTimeRemaining - DeltaSeconds);
-	if (IslandState->PhaseTimeRemaining <= 0.f)
+	if (IslandState->GetPhaseTimeRemaining() <= 0.f)
 	{
 		AdvancePhase();
 	}
@@ -617,7 +616,7 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 		IslandState->DayDuration = DayDuration;
 		IslandState->EveningBridgeDuration = EveningBridgeDuration;
 		IslandState->NightDuration = NightDuration;
-		IslandState->PhaseTimeRemaining = GetDurationForPhase(NewPhase);
+		IslandState->SetPhaseTimeRemaining(GetDurationForPhase(NewPhase));
 		IslandState->bPirateBoatPresent = (NewPhase == EDayPhase::Night);
 		IslandState->bBlackMarketShipDocked = (NewPhase == EDayPhase::Day || NewPhase == EDayPhase::Night);
 		RefreshTraders(NewPhase);

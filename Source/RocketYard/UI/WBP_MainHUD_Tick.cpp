@@ -20,7 +20,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 	{
 		if (Txt_PhaseTimer)
 		{
-			const int32 TotalSeconds = FMath::Max(0, FMath::FloorToInt(IslandState->PhaseTimeRemaining));
+			const int32 TotalSeconds = FMath::Max(0, FMath::FloorToInt(IslandState->GetPhaseTimeRemaining()));
 			const int32 Minutes = TotalSeconds / 60;
 			const int32 Seconds = TotalSeconds % 60;
 			Txt_PhaseTimer->SetText(FText::FromString(FString::Printf(TEXT("%02d:%02d"), Minutes, Seconds)));

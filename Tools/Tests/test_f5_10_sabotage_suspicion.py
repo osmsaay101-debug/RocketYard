@@ -35,7 +35,7 @@ def pull(case, guard_at=None, guard_faces=None):
         g = guards()[0]
         g.set_actor_location_and_rotation(spot + guard_at, unreal.Rotator(0, 0, guard_faces), False, True)
     fb.set_editor_property("is_sabotaged", False)
-    fb.set_editor_property("cooldown_remaining", 0.0)
+    fb.set_cooldown_remaining(0.0)
     st = p.get_stash_component()
     st.reset_suspicion()
     fb.interact(p.get_controller())

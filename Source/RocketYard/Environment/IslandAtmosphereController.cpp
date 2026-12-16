@@ -159,7 +159,7 @@ void AIslandAtmosphereController::BeginPlay()
 	}
 	else if (const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 	{
-		ApplyAtmosphere(ComputeTargetForState(GS->CurrentPhase, GS->PhaseTimeRemaining), 1.0f, true);
+		ApplyAtmosphere(ComputeTargetForState(GS->CurrentPhase, GS->GetPhaseTimeRemaining()), 1.0f, true);
 	}
 }
 
@@ -200,7 +200,7 @@ void AIslandAtmosphereController::Tick(float DeltaTime)
 	}
 	else if (const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 	{
-		Target = ComputeTargetForState(GS->CurrentPhase, GS->PhaseTimeRemaining);
+		Target = ComputeTargetForState(GS->CurrentPhase, GS->GetPhaseTimeRemaining());
 	}
 	else
 	{

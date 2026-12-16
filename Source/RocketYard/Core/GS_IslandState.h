@@ -28,8 +28,28 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentPhase, BlueprintReadOnly, Category = "RocketYard|State")
 	EDayPhase CurrentPhase = EDayPhase::Day;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
-	float PhaseTimeRemaining = 720.f;
+	/** F6-04: Replicated server timestamp when the current phase ends (replaces per-tick PhaseTimeRemaining replication). */
+	UPROPERTY(ReplicatedUsing = OnRep_PhaseTimer, BlueprintReadOnly, Category = "RocketYard|State")
+	double PhaseEndServerTime = 0.0;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PhaseTimer, BlueprintReadOnly, Category = "RocketYard|State")
+	bool bPhaseTimerFrozen = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_PhaseTimer, BlueprintReadOnly, Category = "RocketYard|State")
+	float FrozenPhaseRemaining = 720.f;
+
+	/** F6-04: Client-side OnRep counter for verifying phase timer is not replicated per tick. */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|State")
+	int32 PhaseTimerRepCount = 0;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|State")
+	float GetPhaseTimeRemaining() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|State")
+	void SetPhaseTimeRemaining(float NewRemainingSeconds);
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|State")
+	void SetPhaseTimerFrozen(bool bFreeze);
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
 	float DayDuration = 720.f;
@@ -96,6 +116,9 @@ public:
 protected:
 	UFUNCTION()
 	void OnRep_CurrentPhase();
+
+	UFUNCTION()
+	void OnRep_PhaseTimer();
 
 	UFUNCTION()
 	void OnRep_DailyQuota();

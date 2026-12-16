@@ -125,7 +125,7 @@ def check_bob():
 def s_toward_dawn():
     g = gs(0)
     b = S["boat"]
-    g.set_editor_property("phase_time_remaining", b.voyage.get_editor_property("leave_seconds") + b.get_editor_property("leave_before_dawn_seconds") - 1)
+    g.set_phase_time_remaining(b.voyage.get_editor_property("leave_seconds") + b.get_editor_property("leave_before_dawn_seconds") - 1)
 
 
 def check_leaving():

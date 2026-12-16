@@ -55,8 +55,18 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_FuseState, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsSabotaged = false;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
-	float CooldownRemaining = 0.f;
+	/** F6-04: Server timestamp when fuse box sabotage cooldown ends (replaces per-tick CooldownRemaining replication). */
+	UPROPERTY(ReplicatedUsing = OnRep_CooldownEnd, BlueprintReadOnly, Category = "RocketYard|Security")
+	double CooldownEndServerTime = 0.0;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Security")
+	int32 CooldownRepCount = 0;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Security")
+	float GetCooldownRemaining() const;
+
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Security")
+	void SetCooldownRemaining(float Seconds);
 
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayBreakerFX(bool bTrippedOff);
@@ -79,6 +89,9 @@ protected:
 
 	UFUNCTION()
 	void OnRep_FuseState();
+
+	UFUNCTION()
+	void OnRep_CooldownEnd();
 
 private:
 	void RefreshVisuals();

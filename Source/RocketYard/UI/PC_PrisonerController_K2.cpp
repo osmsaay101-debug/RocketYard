@@ -6,6 +6,7 @@
 #include "Cave/CaveNoiseManager.h"
 #include "Cave/CaveWorkNode.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/GS_IslandState.h"
 #include "Environment/IslandAmbienceDirector.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
@@ -130,6 +131,10 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 		break;
 	case EAdminAction::ToggleTimeFreeze:
 		GM->bPhaseTimerFrozen = !GM->bPhaseTimerFrozen;
+		if (AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+		{
+			GS->SetPhaseTimerFrozen(GM->bPhaseTimerFrozen);
+		}
 		break;
 	}
 }

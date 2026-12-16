@@ -10,6 +10,7 @@
 #include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
+#include "GameFramework/GameStateBase.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -51,12 +52,47 @@ void AXRayFuseBox::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AXRayFuseBox, bIsSabotaged);
-	DOREPLIFETIME(AXRayFuseBox, CooldownRemaining);
+	DOREPLIFETIME(AXRayFuseBox, CooldownEndServerTime);
 }
 
 void AXRayFuseBox::OnRep_FuseState()
 {
 	RefreshVisuals();
+}
+
+void AXRayFuseBox::OnRep_CooldownEnd()
+{
+	++CooldownRepCount;
+}
+
+float AXRayFuseBox::GetCooldownRemaining() const
+{
+	if (CooldownEndServerTime <= 0.0)
+	{
+		return 0.f;
+	}
+	const UWorld* World = GetWorld();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	const double ServerNow = GS ? GS->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
+	return FMath::Max(0.f, static_cast<float>(CooldownEndServerTime - ServerNow));
+}
+
+void AXRayFuseBox::SetCooldownRemaining(float Seconds)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const float Clamped = FMath::Max(0.f, Seconds);
+	if (Clamped <= 0.f)
+	{
+		CooldownEndServerTime = 0.0;
+		return;
+	}
+	const UWorld* World = GetWorld();
+	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+	const double ServerNow = GS ? GS->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
+	CooldownEndServerTime = ServerNow + static_cast<double>(Clamped);
 }
 
 void AXRayFuseBox::RefreshVisuals()
@@ -88,10 +124,6 @@ void AXRayFuseBox::Tick(float DeltaSeconds)
 
 	if (HasAuthority())
 	{
-		if (CooldownRemaining > 0.f)
-		{
-			CooldownRemaining = FMath::Max(0.f, CooldownRemaining - DeltaSeconds);
-		}
 		if (bIsSabotaged && PowerRestoreTimer > 0.f)
 		{
 			PowerRestoreTimer -= DeltaSeconds;
@@ -141,19 +173,20 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	if (CooldownRemaining > 0.f)
+	const float RemainingCooldown = GetCooldownRemaining();
+	if (RemainingCooldown > 0.f)
 	{
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Sigorta henuz resetleniyor (%d sn bekle)."), FMath::CeilToInt(CooldownRemaining))), ENotifySeverity::Warning);
+				TEXT("Sigorta henuz resetleniyor (%d sn bekle)."), FMath::CeilToInt(RemainingCooldown))), ENotifySeverity::Warning);
 		}
 		return;
 	}
 
 	bIsSabotaged = true;
 	PowerRestoreTimer = PowerDisableDuration;
-	CooldownRemaining = SabotageCooldownDuration;
+	SetCooldownRemaining(SabotageCooldownDuration);
 	RefreshVisuals();
 	Multicast_PlayBreakerFX(true);
 
@@ -226,9 +259,10 @@ FText AXRayFuseBox::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(TEXT("X-Ray Kapali (Gec!)"));
 	}
-	if (CooldownRemaining > 0.f)
+	const float RemainingCooldown = GetCooldownRemaining();
+	if (RemainingCooldown > 0.f)
 	{
-		return FText::FromString(FString::Printf(TEXT("Sigorta Hazirlaniyor (%dsn)"), FMath::CeilToInt(CooldownRemaining)));
+		return FText::FromString(FString::Printf(TEXT("Sigorta Hazirlaniyor (%dsn)"), FMath::CeilToInt(RemainingCooldown)));
 	}
 	return FText::FromString(TEXT("Sigortayi Indir (X-Ray Kapat)"));
 }

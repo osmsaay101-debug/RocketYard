@@ -195,7 +195,7 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 		{
 			if (GS->CurrentPhase == EDayPhase::EveningBridgeCheck)
 			{
-				if (!bDispatchedEveningGuard && GS->PhaseTimeRemaining <= 16.f)
+				if (!bDispatchedEveningGuard && GS->GetPhaseTimeRemaining() <= 16.f)
 				{
 					bDispatchedEveningGuard = true;
 					AAI_GuardPatrol* NearestGuard = nullptr;
@@ -215,7 +215,7 @@ void ADormBridgeGate::Tick(float DeltaSeconds)
 						NearestGuard->DirectToLocation(GateApproach, 10.f, GetActorLocation());
 					}
 				}
-				if (GS->PhaseTimeRemaining <= 2.5f)
+				if (GS->GetPhaseTimeRemaining() <= 2.5f)
 				{
 					SetGateLocked(true);
 				}
