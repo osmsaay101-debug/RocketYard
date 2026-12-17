@@ -1694,6 +1694,138 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
 
+> **G-02..G-09 uygulama sırası & harita kilidi (2026-12-17, teknik pre-mortem):**
+> - **Dalga 1 (haritaya dokunulmaz, paralel):** `G-04` (hücre kilidi), `G-03` (ağaç kesme 3+ kişi + odun paylaşımı), `G-05` (maden asansörü & animasyon).
+> - **Dalga 2 (harita Pass A → Pass B, tek elde sıralı):** `G-02` (iskele gemileri & hayalet ışıklar), `G-06` (tarla yenileme + GPU WPO mısır), `G-07` (doğal ses paketleri C++/concurrency).
+> - **Dalga 3 (harita Pass C, tek elde sıralı):** `G-09` (gemi içi etkileşimler, `G-02` üstüne oturur), `G-08` (hapishane içi Pişti kart oyunu), `G-07` (WAV trim/normalize & `SoundCue`).
+
+- [ ] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa
+  - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `Core/RY_PersistTypes.h`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_NightBoatTradeBase.cpp`, `Content/Maps/Main/Map_Island_Main.umap`
+  - **Sorun:**
+    - `ABlackMarketShipBase` üzerinde `UCOMP_BoatVoyage` yok (gövde hiç gizlenmiyor/hareket etmiyor) ve `Dorm_Boat_Casino_CoveN` (`SM_Boat_Casino`) hiçbir tekne aktörüne bağlı değil; iskelede 2 statik gemi 7/24 kalıyor.
+    - `APirateBoatBase::BuildNightLook()` ile oluşturulan `NightLookLight` ve `NightLookParts` bileşenleri `APirateBoatBase`'e ait ama `Lead` (`AStaticMeshActor`) üzerine attach edilmiş; `COMP_BoatVoyage::ApplyPose` (`SetActorHiddenInGame`) bu bileşenleri gizlemediği için gemi yokken boş iskelede hayalet ışık kalıyor.
+    - `GS_IslandState` tek `ActiveNightBoatId` tutuyor; her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa garantisi yok.
+  - **Yapılacak:**
+    1. `APirateBoatBase` içindeki `NightLookParts`/`NightLookLight` görünürlüğünü `Voyage` durumuna kilitle (`Away` iken tamamen kapalı/gizli).
+    2. `BlackMarketShipBase` ve `SM_Boat_Casino` teknelerini `UCOMP_BoatVoyage` + `ABoatRouteActor` sistemine geçir; haritada sahipsiz statik tekne/lamba kalmasın.
+    3. `GS_IslandState` ve HUD'u gece başı **tam 2 gemi** (`ActiveNightBoatIds`) gösterecek şekilde güncelle; `GM_PrisonIsland` + `RY_SaveGame` içine `NightsSinceBlackMarket` sayacı ekleyerek **en geç 2 gecede 1** gelen 2 gemiden birinin kesinlikle Kara Borsa olmasını sağla.
+    4. İki aydınlatmalı gemi aynı anda iskeledeyken `F7-07` ışık bütçesini (`<20`) koru (tekne başı maks. 1–2 gölgesiz ışık + emissive).
+  - **Bitti sayılır:**
+    - [ ] Gündüz iskele tamamen boş (statik gemi yok, hayalet ışık/lamba yok).
+    - [ ] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
+    - [ ] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
+
+- [ ] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi
+  - **Sahip:** Kişi 2 · **Boyut:** M
+  - **Dosyalar:** `WorkStations/ChoppableTree.*`, `WorkStations/RYWorkCoopSubsystem.*`, `Player/COMP_PrisonerTools.*`
+  - **Sorun:**
+    - 3 kişi aynı ağacı keserken oyun donuyor (devrilme karesinde çoklu `SpawnFallenLogs` + `CheckFallingTreeKnockback` + `OnPickupOverlap` + `OfferContrabandFind`/HUD patlaması veya Chaos çakışması — kodlamadan önce `PIE_PLAYERS=3..4` + Unreal Insights ile kesin çağrı yığını doğrulanacak).
+    - `AFallenLogPickup::SetChopperPriority(LastChopper, 10.f)` (eski `F4-11` kilidi) yüzünden birinin kestiği odunu başkası yerden toplayamıyor.
+  - **Yapılacak:**
+    1. Önce `PIE_PLAYERS=3..4` ile Unreal Insights (`-trace=cpu,frame`) altında canlı repro alıp donmanın kök nedenini çöz.
+    2. `SetChopperPriority`, `PriorityChopper` ve 10 sn kişi kilidini tamamen kaldır; düşen odunları **herkes toplayabilsin**.
+    3. Kilit kalkınca en yakın tek oyuncunun 6 kütüğü doğduğu karede yutmasını önlemek için kısa `0.45 sn` spawn koruma süresi ve ayrık düşme konumları ekle; `AFallenLogPickup` idle tick'ini ve `Rhythm` haritasını temizle.
+  - **Bitti sayılır:**
+    - [ ] 3–4 oyuncu aynı ağacı aynı anda kesip devirdiğinde sıfır donma/takılma.
+    - [ ] Düşen kütüğü ağacı kesmeyen dahil herhangi bir oyuncu toplayabiliyor.
+    - [ ] `test_f4_03_trees`, `test_f5_06_work_jobs`, `test_f4_exit_quota`, `test_f4_exit_latejoin`, `test_f3_10_sounds`, yeni 3+ kişi ağaç testi (`test_g03_tree_3p`) ve F0-08 duman testi geçiyor (eski F4-11 kişi kilidi testi yeni davranışa güncellenir).
+
+- [ ] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Activities/SolitaryCell.*`, `UI/WBP_PrisonMiniGame.*`, `UI/PC_PrisonerController_K2*`
+  - **Sorun:**
+    - `ASolitaryCell::DoorInteractBox` kapı açıkken (`!bLocked`) bile `ECC_Visibility` bloklayıp "zaten açık" mesajı veriyor.
+    - `CanPlay()` `Inmates` ve `TimeLeft > 0` kontrol etmediği için gardiyan tarafından hücreye atılmamış oyuncular da kilitli kapıda mini oyun açabiliyor (`Inmates` replike değil).
+    - 60 sn süre dolup `OpenDoor()` çalıştığında açık lockpick penceresi hemen kapanmıyor (`CloseTimer = 1.6f` input yakalamaya devam ediyor).
+  - **Yapılacak:**
+    1. Otomatik açılma süresini kesin **1 dakika (`60 sn`)** koru.
+    2. `!bLocked` iken `DoorInteractBox` collision'ını `NoCollision` yap ve boş prompt döndür; normal zamanda hiçbir etkileşim/prompt çıkmasın.
+    3. `CanPlay()` sunucuda `bLocked && TimeLeft > 0 && Stash->bIsInSolitaryCell && Inmates.Contains(Prisoner)`, istemcide replike `bLocked && SecondsLeft > 0 && Stash->bIsInSolitaryCell` doğrulasın (yalnızca gardiyan tarafından hücreye atılan mahkûm kapı kilidine tıklayabilsin).
+    4. 60 sn dolup `OpenDoor()` tetiklendiği **aynı karede** tüm aktif oturumlara `CloseMiniGameImmediately` (`CloseTimer = 0`) yollayıp pencereyi kapatsın ve etkileşimi derhal kessin.
+  - **Bitti sayılır:**
+    - [ ] Normal zamanda (hücreye atılmamışken) sıfır prompt ve sıfır etkileşim.
+    - [ ] Kilitliyken yalnızca içerideki mahkûm kapı kilidine tıklayıp mini oyunla erken çıkabiliyor; oynamazsa 60 sn dolunca kapı otomatik açılıyor ve açık mini oyun penceresi aynı karede kapanıp tekrar etkileşim vermiyor.
+    - [ ] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
+
+- [ ] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi
+  - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `WorkStations/MineElevator.*`, `WorkStations/MineOreNode.*`, `WorkStations/VoxelMineGrid.*`, `Animation/ABP_Prisoner.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Characters/Rigged/*`
+  - **Sorun:**
+    - `AMineElevator::Interact()` taban kapağını kapatmaya başladığı **aynı karede** `TargetCageZ` hareketi başlatıyor; taban çarpışması (`bHatchCollisionSolid`) ~0.5 sn sonra açıldığı için yolcu delikten aşağı düşüyor.
+    - `CurrentCageZ`, `HatchOpenAlpha` ve `bHatchCollisionSolid` replike değil (client/late-join desync); `FloorSpacingCm` (500 vs 520) ile `BuildValidFloorStops` sabitleri uyumsuz.
+    - V3 kazma klibi (`Anim_Prisoner_V3_Dig`) `UCOMP_PrisonerTools`'a bağlı değil; cevher vuruş geri bildirimi zayıf.
+  - **Yapılacak:**
+    1. Asansörü sunucu saatli `Idle / ClosingHatch / Moving` durum makinesine, replike `bHatchCollisionSolid` bayrağına ve `TG_PrePhysics` tick grubuna geçir; kapak tamamen kapanıp kilitlenmeden kafes hareket etmesin (üstünde duran oyuncu nazikçe kenara itilsin).
+    2. Kat duraklarını tek `FloorSpacingCm` (`520 cm`) sabitine eşitle; late-joiner pozisyonunu `BeginPlay`/`OnRep`'te anında hizala.
+    3. `Anim_Prisoner_V3_Dig` klibini `RYAnimNotify_ToolContact` notify'ıyla birlikte kazma moduna bağla; cevher/voxel vuruşlarına sarsıntı/parçacık geri bildirimi ekle (yeni `PointLight` olmadan).
+  - **Bitti sayılır:**
+    - [ ] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
+    - [ ] Kazma 1P/3P animasyonu ve `ToolContact` sesi/vuruşu `50 ms` senkronunda çalışıyor.
+    - [ ] `test_f4_04_elevator`, `test_f4_01_mine`, `test_f4_02_mine_perf`, `test_f4_05_cave`, `test_f4_14_ore`, `test_f5_07_cave_weak_spot`, `test_f3_04_clips`, `test_f3_10_sounds`, `test_f4_exit_latejoin` ve F0-08 duman testi geçiyor.
+
+- [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı
+  - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm/*`, `Content/Maps/Main/Map_Island_Main.umap`
+  - **Sorun:**
+    - ~66x68m tarla büyük ve içinde kulübe/saman arabası/korkuluk/su tankı kayboluyor; çitler yeni sınırla hizalı değil.
+    - ~135 `ACornStalkHarvestActor` ve `AContrabandWeedPickup` aktörü boşta bile her kare Tick atıyor ve senkron `LoadObject` çağırıyor.
+    - Mısırlar statik ve 1. şahısta yürürken görüş açısı boğucu; `AvoidZones` ve `AFarmMole` sınırları C++'ta sabit kodlu.
+  - **Yapılacak:**
+    1. FPS için tarla boyutunu daralt, çitleri yeni sınırlara oturt; yeni sınır içinde kalan tüm yapıları (`Shed`, `HayCart`, `Scarecrow`, `WaterTank`) tarlanın dışına taşı.
+    2. `ADenseCornfieldManager::AvoidZones` dizisini editörden düzenlenebilir yapıp `AFarmMole` sınırını yöneticiye bağla; mısır/ot aktörlerinde idle tick'i kapatıp async/ctor yüklemeye geç.
+    3. `UsedWithInstancedStaticMeshes=true`, Opaque düşük poligon geometri, `SetBoundsScale(1.3f)` ile **GPU WPO** mısır materyali kur: rüzgar salınımı + `MPC_Farm` çok oyunculu yakınlık eğilmesi (tüm yakındaki oyuncular mısırları aralar) + koparma geri bildirimi.
+    4. Mısır yüksekliği ve açılma yarıçapını 1. şahısta ayağın dibindeki otları ve köstebeği rahat aratacak dengeli görüş açısına ayarla.
+  - **Bitti sayılır:**
+    - [ ] Tarla daha kompakt ve FPS bütçesinde (`test_f7_09_eight_players` bozulmuyor); yapılar tarla dışında ve çitler sınıra tam oturuyor.
+    - [ ] Tüm oyuncular yürürken mısırlar GPU WPO ile rüzgarda sallanıp yana aralanıyor; 1. şahıs görüşü ve ot/mısır etkileşimi akıcı.
+    - [ ] `test_f1_16_walkthrough` (yeni çit/yapı konumlarına göre güncellenmiş), `test_f5_06_work_jobs`, `test_f4_exit_latejoin`, `test_f7_07_lights`, `test_f7_08_perf`, `test_f7_09_eight_players`, `test_f7_exit_regions` ve F0-08 duman testi geçiyor.
+
+- [ ] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon
+  - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** M–L
+  - **Dosyalar:** `SourceArt/Audio/*`, `Content/Audio/*`, `Audio/COMP_Footsteps.*`, `Audio/RYFootstepSet.h`, `Player/CH_Prisoner*`, `WorkStations/*`, `Activities/SolitaryCell.cpp`
+  - **Sorun:**
+    - `Content/Audio` ve `SourceArt/Audio` içindeki 45 SFX yapay zeka/sentetik seslerden oluşuyor; yürüme/koşma/zıplama ve cisimlere vurma sesleri doğal değil.
+    - Ayak sesleri dışındaki vuruş/kapı/etkileşim sesleri tekil sabit `USoundBase` yoluna bağlı; zıplama (`OnJumped_Implementation`) ve hücre kapısı/kilit sesleri eksik.
+  - **Yapılacak:**
+    1. Kullanıcının Unreal Marketplace/Fab'dan aldığı paketler + ücretsiz CC0 kaynaklardan doğal sesleri **48 kHz 16-bit MONO (3D) / Stereo (2D UI), baş sessizliği `<5 ms` trim, `-2 dBFS` normalize** işleyip hem `SourceArt/Audio` hem `/Game/Audio` altına al (kullanılmayan paket çöpünü `/Game/Audio`'ya dökme).
+    2. Yürüme, koşma, zıplama, balta/kazma/cisim vurma, kapı ve etkileşimler için 3–5 varyasyonlu `USoundCue` + pitch/volume randomizasyonu + `ATT_*` + 8 oyunculu `USoundConcurrency` (`MaxCount=4`) kur.
+    3. Eksik zıplama (`OnJumped_Implementation`) ve `ASolitaryCell` kapı/kilit seslerini bağla.
+  - **Bitti sayılır:**
+    - [ ] Oyun içi temel SFX'ler doğal ses paketleriyle değişmiş, yüzey/vuruş varyasyonu ve 3D mesafe sönümü düzgün çalışıyor.
+    - [ ] `test_f3_10_sounds` (`PIE_SOUND=1`), `test_f2_07_feedback` (`PIE_SOUND=1`, `SourceArt/Audio` WAV seviye kontrolü), `f7_03_missing_check`, `test_f7_09_eight_players` ve F0-08 duman testi geçiyor.
+
+- [ ] **G-08** Hapishane içi Pişti kart oyunu (2 veya 4 kişi, 1v1 / 2v2, eğlence amaçlı)
+  - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
+  - **Dosyalar:** yeni `Activities/PistiTable.*`, yeni `UI/WBP_PistiGame.*`, `UI/PC_PrisonerController_K2*`, `Content/Art/Props/*`, `Content/UI/Pisti/*`, `Content/Maps/Main/Map_Island_Main.umap`
+  - **Sorun / Amaç:** Koğuş hücrelerinden birine konulacak kart destesi/masasıyla mahkûmlar kendi arasında tamamen eğlence amaçlı (bahissiz, gardiyan yakalanması/şüphesi olmadan) 2 kişi (1v1) veya 4 kişi (2v2 eşli) Pişti oynayabilsin.
+  - **Yapılacak:**
+    1. Koğuş hücrelerinden birine yol/yatak tıkamayan kart masası/destesi + 4 etkileşim noktası koy (yeni `PointLight` ekleme — `F7-07`).
+    2. Tam sunucu yetkili `APistiTable` + Pişti kural motoru yaz: 2 (1v1) veya 4 (2v2) oyuncu, 52'lik deste, 3 kapalı + 1 açık yer, 4'er kart dağıtım, Vale=1, As=1, Karo 10=3, Sinek 2=2, kart çoğunluğu=3, Pişti=10, Çift Vale=20, son el yer kartları.
+    3. **El gizliliği:** Oyuncuların elindeki kartları asla `APistiTable`'da herkese replike etme; yalnızca sahibine `Client_PistiPrivateHand` / `COND_OwnerOnly` ile gönder.
+    4. `UWBP_PistiGame` (`IRYWindow`, sıfır `NativeTick`, tek `TEXTUREGROUP_UI` `NoMipmaps` atlas veya UMG vektör kart) yaz; ESC, Tased veya Disconnect anında sunucu eli temizce sonlandırıp oyuncuları serbest bıraksın.
+  - **Bitti sayılır:**
+    - [ ] 2 (1v1) veya 4 (2v2) oyuncu tam Pişti kurallarıyla oynayıp puanlanıyor; bahis ve gardiyan şüphesi yok.
+    - [ ] Diğer istemcilerin belleğinde rakibin eli bulunmuyor; oyun ortasında ESC/disconnect masayı kilitlemiyor.
+    - [ ] `test_f2_04_windows`, `test_f7_06` UI doku denetimi, `test_f7_07_lights`, `test_f7_10_ui_perf`, yeni `test_g08_pisti` ve F0-08 duman testi geçiyor.
+
+- [ ] **G-09** Yanaşan gemilerin içine girip etkileşim kurma (iç mekan & eşzamanlı istasyonlar)
+  - **Sahip:** Kişi 1 + Kişi 2 + Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `Core/PC_PrisonerController.cpp`, `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, yeni `Activities/BoatStationActor.*`, `UI/WBP_Casino*`, `Content/Art/Ships/*`, `Content/Maps/Main/Map_Island_Main.umap`
+  - **Sorun:**
+    - Etkileşimlerin tamamı gemilerin dışından yapılıyor; `PC_PrisonerController::HandleBoatSale` (`218`) ve `Server_BuyBlackMarketItem` (`251`) aktör merkezine `> 500 cm` mesafeyi reddettiği için 14–23m gemilerin içine girince RPC çalışmıyor.
+    - `SM_Boat_BlackMarket`, `Rich`, `Weed`, `Antique` kabinleri solid box collision ile kapalı; Casino masaları (`SM_Boat_Casino_Games`) tek statik mesh ve eşzamanlı oyun istasyonu yok.
+    - Gemi ayrılırken güvertedeki oyuncular suya düşebilir; rampa seyirde açık kalırsa rota çarpışma testini kırar.
+  - **Yapılacak:** (`G-02` tamamlandıktan sonra üstüne kurulur)
+    1. `PC_PrisonerController` mesafe kontrolünü `Boat->IsPlayerInInteractZone(Pawn)` veya etkileşilen iç istasyona `<= 400 cm` olacak şekilde güncelle.
+    2. Girilebilir teknelere yürünebilir iç collision + yalnızca `VoyageState == Docked` iken görünür/solid olan `Gangplank` rampası ekle (seyirde gizli + `NoCollision`).
+    3. `UCOMP_BoatVoyage::StartLeave()` kalkış anında gemi içindeki tüm oyuncuları güvenle iskeleye (`EvacuateToPier`) taşısın ve açık gemi UI'larını kapatsın; `Docked` iken dalga bob genliğini yürüme konforu için düşük tut.
+    4. Casino gemisinde ayrı ayrı kumar makineleri/masaları (`Blackjack`, `Slot`, `Rulet` vb.) bağımsız server-authoritative istasyonlar olarak çalışsın ki oyuncular dağılıp aynı anda oynayabilsin; diğer gemilerde tüccar/tezgâh iç mekanda konumlandırılsın (yeni harita `PointLight` eklemeden).
+  - **Bitti sayılır:**
+    - [ ] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
+    - [ ] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
+    - [ ] `test_f5_01_boat_voyage`, `test_f5_03_boat_patience`, `test_f5_12_boat_routes`, `test_f7_07_lights`, `test_f7_09_eight_players`, yeni `test_g09_boat_interiors` ve F0-08 duman testi geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
