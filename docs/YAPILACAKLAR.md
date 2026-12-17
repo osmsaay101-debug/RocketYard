@@ -1705,8 +1705,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Kilit kalkınca en yakın tek oyuncunun 6 kütüğü doğduğu karede yutmasını önlemek için kısa `0.45 sn` spawn koruma süresi ve ayrık düşme konumları ekle; `AFallenLogPickup` idle tick'ini ve `Rhythm` haritasını temizle.
   - **Bitti sayılır:**
     - [ ] 3–4 oyuncu aynı ağacı aynı anda kesip devirdiğinde sıfır donma/takılma.
-    - [ ] Düşen kütüğü ağacı kesmeyen dahil herhangi bir oyuncu toplayabiliyor.
-    - [ ] `test_f4_03_trees`, `test_f5_06_work_jobs`, `test_f4_exit_quota`, `test_f4_exit_latejoin`, `test_f3_10_sounds`, yeni 3+ kişi ağaç testi (`test_g03_tree_3p`) ve F0-08 duman testi geçiyor (eski F4-11 kişi kilidi testi yeni davranışa güncellenir).
+      - Tek bilgisayarda 4 oyunculu PIE'de (3 ve 4 kesici, gecikmesiz ve PktLag 150) en kötü kare 33–53 ms; 100 ms'yi geçen kare yok. Ama main'de de donma çıkmadı, yani donma PIE'de yeniden üretilemedi.
+      - Bulunan tek gerçek hata: devrilme anında açılan kütük çarpışması (47 cm) gövdeden (36 cm) genişti. Gövdeye dayanan 3 kesicinin hepsi kütüğün içinde kalıp z +100 yukarı fırlıyordu. Düzeltildi, artık yerlerinden oynamıyorlar.
+      - Steam üzerinden 3–4 ayrı bilgisayarla denenmedi.
+    - [x] Düşen kütüğü ağacı kesmeyen dahil herhangi bir oyuncu toplayabiliyor. (test_g03_tree_3p: hiç kesmeyen 4. oyuncu +1 odun; ilk 0.3 sn'de dokunarak alınmıyor; erişim dışından [E] çalışmıyor; kütükler en az 80 cm arayla)
+    - [x] `test_f4_03_trees`, `test_f5_06_work_jobs`, `test_f4_exit_quota`, `test_f4_exit_latejoin`, `test_f3_10_sounds`, yeni 3+ kişi ağaç testi (`test_g03_tree_3p`) ve F0-08 duman testi geçiyor (eski F4-11 kişi kilidi testi yeni davranışa güncellenir).
+      - Sonuçlar: f4_03 21/21, f5_06 20/20 (üç koşu), quota 7/7, latejoin 17/17, f3_10 33/33, g03 16/16, duman 14/14.
+      - f5_06'nın balık adımı, tarla kıyıdayken balığı denize bıraktığı için ara ara kırılıyordu. Test artık kuru bir nokta seçiyor.
+      - F4-11 kilidini sınayan bir test yoktu.
+  - ⚠️ Kısmen: donma tek bilgisayarlık 4 oyunculu PIE'de görülmedi. Steam ile 3–4 ayrı bilgisayarda denenmeli; bu düzeltmeden sonra donma sürerse Insights izi alınmalı.
 
 - [ ] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-04-hucre-kilidi
   - **Sahip:** Kişi 1 · **Boyut:** S
