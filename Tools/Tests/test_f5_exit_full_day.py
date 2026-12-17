@@ -166,6 +166,9 @@ def s_start():
     for b in T.actors(0, unreal.PirateBoatBase):
         b.voyage.set_editor_property("arrive_seconds", 4.0)
         b.voyage.set_editor_property("leave_seconds", 4.0)
+    for m in T.actors(0, unreal.BlackMarketShipBase):   # G-02: the black market sails in too (the first night has it)
+        m.voyage.set_editor_property("arrive_seconds", 4.0)
+        m.voyage.set_editor_property("leave_seconds", 4.0)
     for g in T.actors(0, unreal.AI_GuardPatrol):
         g.set_actor_location(g.get_actor_location() + V(0, 40000, 0), False, True)   # guards would jail the X-ray runner
     T.shot(0, "1_morning_host")
