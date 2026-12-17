@@ -1798,6 +1798,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Kod: vuruş/kapı yolları `SFX_*` yerine `SC_*`; `UCOMP_Footsteps` hareket modundan zıplama itişi ve iniş (iki ayak, düşüşe göre şiddet) sesi çalar; `ASolitaryCell` kilitlenme, pim tıklaması (replike sayaç) ve kapı açılma seslerini her makinede çalar.
     - Değiştirilmeyenler: TimberHammer, ElevatorBell, WinchMove, Mole_Pop, Fish_Bite, Fish_Catch, EveningSiren, Rocket_LaunchRoar, ExhaustedBreath, Volcano_MineEcho, radyo.
     - Testler: yeni `test_g07_sounds` 50/50 (dosya biçimi, varyasyon, 3D sönüm, 4'lük sınır, zıplama/iniş ve hücre sesleri iki makinede), `test_f3_10_sounds` 39/39, `test_f2_07_feedback` 25/25 (ikisi `PIE_SOUND=1`), `f7_03_missing_check` 929 paket / 0 hata, `test_f7_09_eight_players` 7/7, `test_g04_cell_lock` 21/21, duman testi 14/14. F7-09 kare süreleri bu ölçümde yüksek çıktı (gündüz 46 ms) çünkü makinede League of Legends açıktı; temiz karşılaştırma yapılmadı.
+    - Kulakla seçim (2026-12-18, örnekler tarayıcıda dinlenerek): metal adım çıplak ayak metal (ses 0,65), taş adım spor ayakkabı sert zemin, kum adım makosen çakıl, çimen adım çıplak ayak çimen (ses 0,55), yorgun nefes derin nefes alıp verme (ses 0,25), balta savurup vurma (2 vuruş + 3 hafif perdeli kopya). Oyun içinde dinleme hâlâ yapılmadı.
 
 - [ ] **G-08** Hapishane içi Pişti kart oyunu (2 veya 4 kişi, 1v1 / 2v2, eğlence amaçlı)
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L

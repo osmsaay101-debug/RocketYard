@@ -125,6 +125,13 @@ def s_assets():
                 ", ".join(s.get_name() if s else "None" for s in sounds))
         ok, detail = fade_ok(sounds[0], att)
         T.check("footsteps on %s fade with distance" % e.get_editor_property("name"), ok, detail)
+        want = {"Metal": 0.65, "Grass": 0.55}.get(str(e.get_editor_property("name")))
+        if want:
+            vol = e.get_editor_property("volume")
+            T.check("footsteps on %s play quieter (chosen by ear)" % e.get_editor_property("name"), abs(vol - want) < 0.01, "%.2f" % vol)
+    breath = unreal.load_asset("/Game/Audio/Player/SFX_Player_ExhaustedBreath")
+    vol = breath.get_editor_property("volume") if breath else -1.0
+    T.check("out-of-stamina breath plays very quietly (chosen by ear)", abs(vol - 0.25) < 0.01, "%.2f" % vol)
 
 
 # ------------------------------------------------------------------ jump and land
