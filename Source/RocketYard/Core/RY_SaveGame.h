@@ -42,6 +42,10 @@ public:
 	UPROPERTY()
 	int32 QuotaFailStreak = 0;
 
+	/** G-02: nights in a row without the black market (older saves read 1: it comes the next night) */
+	UPROPERTY()
+	int32 NightsSinceBlackMarket = 1;
+
 	/** Missing amounts carried into this day's targets */
 	UPROPERTY()
 	TMap<FName, int32> CarriedDeficit;

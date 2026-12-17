@@ -100,7 +100,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Pirate")
 	float LeaveBeforeDawnSeconds = 8.f;
 
+	/** The DT_NightBoats BoatId of this trader (G-02: blueprint/test access) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
 	FName GetBoatId() const;
+
+	/** G-02: this boat's name (DT_NightBoats BoatDisplayName); two boats can be at the pier on one night */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
+	FText GetBoatDisplayName() const;
 
 	static constexpr int32 NumBoatSpots = 4;
 

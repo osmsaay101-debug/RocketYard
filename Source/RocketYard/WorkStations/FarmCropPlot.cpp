@@ -18,6 +18,8 @@
 #include "GameFramework/GameStateBase.h"
 #include "UObject/ConstructorHelpers.h"
 #include "EngineUtils.h"
+#include "Materials/MaterialParameterCollection.h"
+#include "Materials/MaterialParameterCollectionInstance.h"
 
 // ============================================================================
 // AHarvestBundlePickup
@@ -642,9 +644,12 @@ void AFarmMole::Tick(float DeltaTime)
 	if (TurnTimer <= 0.f)
 	{
 		TurnTimer = FMath::FRandRange(0.9f, 1.8f);
-		const FVector FarmCenter(-7000.f, -11400.f, BaseZ);
+		// G-06: the leash comes from the cornfield (its centre and size), not from numbers in the code
+		const ADenseCornfieldManager* Field = ADenseCornfieldManager::Find(GetWorld());
+		const FVector FarmCenter = Field ? FVector(Field->GetFieldCenter().X, Field->GetFieldCenter().Y, BaseZ) : FVector(-7000.f, -11400.f, BaseZ);
+		const float Leash = Field ? Field->GetMoleLeashRadius() : 2600.f;
 		const FVector ToCenter = (FarmCenter - GetActorLocation());
-		if (ToCenter.Size2D() > 2600.f)
+		if (ToCenter.Size2D() > Leash)
 		{
 			MoveDir = ToCenter.GetSafeNormal2D();
 		}
@@ -1026,12 +1031,24 @@ ACornStalkHarvestActor::ACornStalkHarvestActor()
 	{
 		StalkClusterMesh->SetStaticMesh(StalkFinder.Object);
 	}
+	// G-06: ticks only while a picked cob regrows (server), not every frame for ~85 idle stalks
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	StalkClusterMesh->SetBoundsScale(1.3f);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CobFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_DroopingCornCob.SM_Farm_DroopingCornCob"));
 	if (CobFinder.Succeeded())
 	{
 		DroopingCobMesh->SetStaticMesh(CobFinder.Object);
 	}
+	// G-06: the cob hangs 152 cm up the stalk, so it sways with the stalk's top (the same wind, HeightOffset 152)
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CobGreenFinder(TEXT("/Game/Art/MapOverhaul/Farm/Materials/MI_Farm_CornGreen_Wind_Cob.MI_Farm_CornGreen_Wind_Cob"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CobGoldFinder(TEXT("/Game/Art/MapOverhaul/Farm/Materials/MI_Farm_CornGold_Wind_Cob.MI_Farm_CornGold_Wind_Cob"));
+	if (CobGreenFinder.Succeeded() && CobGoldFinder.Succeeded())
+	{
+		DroopingCobMesh->SetMaterial(0, CobGreenFinder.Object);
+		DroopingCobMesh->SetMaterial(1, CobGoldFinder.Object);
+	}
+	DroopingCobMesh->SetBoundsScale(1.3f);
 }
 
 void ACornStalkHarvestActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -1061,6 +1078,16 @@ void ACornStalkHarvestActor::RefreshCobVisual()
 	{
 		CobInteractSphere->SetCollisionEnabled(bHasRipeCob ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	}
+	// G-06: a picked cob shakes the corn around it on every machine; the regrow timer is the only tick
+	if (bShownRipe && !bHasRipeCob && HasActorBegunPlay())
+	{
+		if (ADenseCornfieldManager* Field = ADenseCornfieldManager::Find(GetWorld()))
+		{
+			Field->NotifyHarvestPulse(GetActorLocation());
+		}
+	}
+	bShownRipe = bHasRipeCob;
+	SetActorTickEnabled(HasAuthority() && !bHasRipeCob);
 }
 
 void ACornStalkHarvestActor::Tick(float DeltaTime)
@@ -1215,6 +1242,15 @@ AContrabandWeedPickup::AContrabandWeedPickup()
 	InteractSphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
 	InteractSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+	// G-06: the strain models load with the class; the weed ticks only while it regrows (server)
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> GreenFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Green.SM_Farm_Weed_Green"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PurpleFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Purple.SM_Farm_Weed_Purple"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> GoldFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Gold.SM_Farm_Weed_Gold"));
+	StrainMeshes[(uint8)EWeedStrainType::GreenBud] = GreenFinder.Object;
+	StrainMeshes[(uint8)EWeedStrainType::PurpleBud] = PurpleFinder.Object;
+	StrainMeshes[(uint8)EWeedStrainType::GoldenBud] = GoldFinder.Object;
 }
 
 void AContrabandWeedPickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -1239,24 +1275,13 @@ void AContrabandWeedPickup::RefreshWeedVisual()
 {
 	if (WeedMesh)
 	{
-		const TCHAR* MeshPath = TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Green.SM_Farm_Weed_Green");
-		float TargetHeight = 50.f;
-		switch (StrainType)
+		const uint8 Strain = FMath::Min<uint8>((uint8)StrainType, 2);
+		const float TargetHeight = StrainType == EWeedStrainType::GoldenBud ? 60.f : StrainType == EWeedStrainType::PurpleBud ? 56.f : 50.f;
+		// G-06: the model changes only when the strain does
+		if (Strain != AppliedStrain && StrainMeshes[Strain])
 		{
-		case EWeedStrainType::PurpleBud:
-			MeshPath = TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Purple.SM_Farm_Weed_Purple");
-			TargetHeight = 56.f;
-			break;
-		case EWeedStrainType::GoldenBud:
-			MeshPath = TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_Weed_Gold.SM_Farm_Weed_Gold");
-			TargetHeight = 60.f;
-			break;
-		default:
-			break;
-		}
-		if (UStaticMesh* LoadedMesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
-		{
-			ApplyNormalizedPlantMesh(WeedMesh, LoadedMesh, TargetHeight);
+			ApplyNormalizedPlantMesh(WeedMesh, StrainMeshes[Strain], TargetHeight);
+			AppliedStrain = Strain;
 		}
 		WeedMesh->SetVisibility(!bIsHarvested, true);
 	}
@@ -1264,6 +1289,7 @@ void AContrabandWeedPickup::RefreshWeedVisual()
 	{
 		InteractSphere->SetCollisionEnabled(!bIsHarvested ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	}
+	SetActorTickEnabled(HasAuthority() && bIsHarvested);
 }
 
 FInventoryItemData AContrabandWeedPickup::MakeWeedItemData(EWeedStrainType Strain)
@@ -1379,7 +1405,17 @@ ADenseCornfieldManager::ADenseCornfieldManager()
 {
 	bReplicates = true;
 	bAlwaysRelevant = true;
-	PrimaryActorTick.bCanEverTick = false;
+	// G-06: ticks on every machine with a screen, to tell the corn material where the players walk
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.TickGroup = TG_PostUpdateWork;
+
+	// G-06: the shed, the hay cart, the water tank and the scarecrow stand outside the fence now; only the secret
+	// clearing (crates and lamp) stays inside the field. Edit these on the map actor.
+	AvoidZones = {
+		{ FVector2D(-6800.f, -11800.f), 520.f }, // Secret Clearing
+	};
+	static ConstructorHelpers::FObjectFinder<UMaterialParameterCollection> ParamsFinder(TEXT("/Game/Art/MapOverhaul/Farm/MPC_Farm.MPC_Farm"));
+	FarmParams = ParamsFinder.Object;
 
 	FieldRoot = CreateDefaultSubobject<USceneComponent>(TEXT("FieldRoot"));
 	SetRootComponent(FieldRoot);
@@ -1388,6 +1424,7 @@ ADenseCornfieldManager::ADenseCornfieldManager()
 	DenseCornISM->SetupAttachment(FieldRoot);
 	DenseCornISM->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	DenseCornISM->SetCastShadow(false);
+	DenseCornISM->SetBoundsScale(1.3f);
 
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> StalkFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_DenseCornCluster.SM_Farm_DenseCornCluster"));
 	if (StalkFinder.Succeeded())
@@ -1405,6 +1442,8 @@ void ADenseCornfieldManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 void ADenseCornfieldManager::BeginPlay()
 {
 	Super::BeginPlay();
+	DenseCornISM->SetBoundsScale(CornBoundsScale);
+	SetActorTickEnabled(GetNetMode() != NM_DedicatedServer && FarmParams != nullptr);
 
 	if (HasAuthority())
 	{
@@ -1413,14 +1452,16 @@ void ADenseCornfieldManager::BeginPlay()
 		BuildCornfieldInstances();
 		SpawnInteractiveFieldActorsServer();
 	}
-	else if (FieldSeed != 0 && !bBuiltInstances)
+	else if (bSeedReceived && !bBuiltInstances)
 	{
+		// G-06: only with the server's seed; the map's default seed gave the client another field than the server's
 		BuildCornfieldInstances();
 	}
 }
 
 void ADenseCornfieldManager::OnRep_FieldSeed()
 {
+	bSeedReceived = true;
 	if (!bBuiltInstances)
 	{
 		BuildCornfieldInstances();
@@ -1429,22 +1470,61 @@ void ADenseCornfieldManager::OnRep_FieldSeed()
 
 bool ADenseCornfieldManager::IsInsideAvoidZone(float WorldX, float WorldY) const
 {
-	struct FAvoidCircle { float X, Y, R; };
-	static const FAvoidCircle Avoids[] = {
-		{ -4150.f,  -9450.f, 540.f }, // Farm Shed
-		{ -4050.f, -11050.f, 440.f }, // Hay & Cart
-		{ -5550.f, -10800.f, 200.f }, // Scarecrow
-		{ -4300.f, -11650.f, 400.f }, // Water Tank
-		{ -6800.f, -11800.f, 520.f }, // Secret Clearing
-	};
-	for (const FAvoidCircle& A : Avoids)
+	for (const FFarmAvoidZone& A : AvoidZones)
 	{
-		if (FMath::Square(WorldX - A.X) + FMath::Square(WorldY - A.Y) < FMath::Square(A.R))
+		if (FMath::Square(WorldX - A.Center.X) + FMath::Square(WorldY - A.Center.Y) < FMath::Square(A.Radius))
 		{
 			return true;
 		}
 	}
 	return false;
+}
+
+ADenseCornfieldManager* ADenseCornfieldManager::Find(const UWorld* World)
+{
+	if (!World)
+	{
+		return nullptr;
+	}
+	for (TActorIterator<ADenseCornfieldManager> It(const_cast<UWorld*>(World)); It; ++It)
+	{
+		return *It;
+	}
+	return nullptr;
+}
+
+void ADenseCornfieldManager::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	UWorld* World = GetWorld();
+	UMaterialParameterCollectionInstance* Params = (World && FarmParams) ? World->GetParameterCollectionInstance(FarmParams) : nullptr;
+	if (!Params)
+	{
+		return;
+	}
+	// G-06: every prisoner this machine knows (all of them, the field actor is always relevant) parts the corn
+	int32 Slot = 0;
+	for (TActorIterator<ACH_Prisoner> It(World); It && Slot < MaxPushers; ++It)
+	{
+		const FVector P = It->GetActorLocation();
+		Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot), FLinearColor(P.X, P.Y, P.Z, 1.f));
+		++Slot;
+	}
+	for (; Slot < MaxPushers; ++Slot)
+	{
+		Params->SetVectorParameterValue(*FString::Printf(TEXT("Player%d"), Slot), FLinearColor(0.f, 0.f, -100000.f, 0.f));
+	}
+	Params->SetScalarParameterValue(TEXT("FarmTime"), World->GetTimeSeconds());
+}
+
+void ADenseCornfieldManager::NotifyHarvestPulse(const FVector& Location)
+{
+	UWorld* World = GetWorld();
+	if (UMaterialParameterCollectionInstance* Params = (World && FarmParams) ? World->GetParameterCollectionInstance(FarmParams) : nullptr)
+	{
+		Params->SetVectorParameterValue(TEXT("HarvestPulse"), FLinearColor(Location.X, Location.Y, Location.Z, World->GetTimeSeconds()));
+	}
 }
 
 bool ADenseCornfieldManager::SampleGroundZ(float WorldX, float WorldY, float& OutZ) const
@@ -1460,7 +1540,9 @@ bool ADenseCornfieldManager::SampleGroundZ(float WorldX, float WorldY, float& Ou
 	Params.AddIgnoredActor(this);
 	const FVector Start(WorldX, WorldY, 2600.f);
 	const FVector End(WorldX, WorldY, -400.f);
-	if (World->LineTraceSingleByChannel(Hit, Start, End, ECC_WorldStatic, Params))
+	// G-06: only the ground and other static things: a prisoner, a mole or a stalk standing there must not lift a
+	// cluster into the air, nor make the client's field differ from the server's
+	if (World->LineTraceSingleByObjectType(Hit, Start, End, FCollisionObjectQueryParams(ECC_WorldStatic), Params))
 	{
 		// Keep corn strictly on the dry SW farm plateau (avoid ocean/steep cliff edges!)
 		if (Hit.ImpactPoint.Z >= 240.f && Hit.ImpactNormal.Z >= 0.72f)
@@ -1508,7 +1590,7 @@ void ADenseCornfieldManager::BuildCornfieldInstances()
 			const FVector WorldPos(PX, PY, GroundZ - 4.f);
 			const FRotator WorldRot(0.f, Rng.FRandRange(0.f, 360.f), 0.f);
 			const float ScXY = Rng.FRandRange(1.12f, 1.42f);
-			const float ScZ = Rng.FRandRange(0.96f, 1.16f);
+			const float ScZ = Rng.FRandRange(CornHeightScaleMin, FMath::Max(CornHeightScaleMin, CornHeightScaleMax));
 			const FTransform WorldTf(WorldRot, WorldPos, FVector(ScXY, ScXY, ScZ));
 			DenseCornISM->AddInstance(WorldTf, true);
 		}

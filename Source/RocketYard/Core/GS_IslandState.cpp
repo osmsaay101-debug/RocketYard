@@ -22,6 +22,8 @@ void AGS_IslandState::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AGS_IslandState, DailyQuotaTarget);
 	DOREPLIFETIME(AGS_IslandState, DailyQuotas);
 	DOREPLIFETIME(AGS_IslandState, ActiveNightBoatId);
+	DOREPLIFETIME(AGS_IslandState, ActiveNightBoatIds);
+	DOREPLIFETIME(AGS_IslandState, NightsSinceBlackMarket);
 	DOREPLIFETIME(AGS_IslandState, ActiveNightBoatName);
 	DOREPLIFETIME(AGS_IslandState, SharedVaultCoins);
 	DOREPLIFETIME(AGS_IslandState, RocketStage);

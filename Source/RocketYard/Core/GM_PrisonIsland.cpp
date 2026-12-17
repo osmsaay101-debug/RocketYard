@@ -4,6 +4,7 @@
 #include "UI/PC_PrisonerController_K2.h"
 #include "Core/RocketYardScaling.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
+#include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Activities/ArmWrestleTable.h"
@@ -260,6 +261,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->RocketProgressPercent = GS->RocketProgressPercent;
 	Save->RocketPartsOwned = GS->RocketPartsOwned;
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
+	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
@@ -301,6 +303,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->RocketProgressPercent = PendingLoad->RocketProgressPercent;
 	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
 	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
+	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
 	CarriedDeficit = PendingLoad->CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
@@ -410,6 +413,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 
 	SpawnAt<ACookingSpot>(World, FVector(12150.f, -15750.f, 445.f), 0.f);  // Burn barrel in the dorm yard
 	SpawnAt<ACookingSpot>(World, FVector(15580.f, -14760.f, 155.f), 0.f);  // Burn barrel at the head of the pier
+	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-02: the casino ship stays out at sea (G-09)
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	SpawnAt<ADiceDealer>(World, FVector(17960.f, -15055.f, 155.f), 90.f);
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
@@ -435,13 +439,15 @@ void AGM_PrisonIsland::SpawnWashedBarrel()
 void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 {
 	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	// G-02: the night's boats (two of them) sail in at night; by day the pier is empty
+	const bool bNight = Phase == EDayPhase::Night;
 	for (TActorIterator<APirateBoatBase> It(GetWorld()); It; ++It)
 	{
-		It->SetPresentTonight(Phase == EDayPhase::Night && It->GetBoatId() == IslandState->ActiveNightBoatId);
+		It->SetPresentTonight(bNight && IslandState->IsBoatTonight(It->GetBoatId()));
 	}
 	for (TActorIterator<ABlackMarketShipBase> It(GetWorld()); It; ++It)
 	{
-		It->SetDocked(IslandState->bBlackMarketShipDocked);
+		It->SetTonight(bNight && IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId()));
 	}
 	// F5-01: the guard ship brings the day shift in the morning and leaves when night falls
 	for (TActorIterator<AGuardShipBase> It(GetWorld()); It; ++It)
@@ -694,6 +700,7 @@ void AGM_PrisonIsland::StartNewDay()
 	IslandState->CurrentDay += 1;
 	IslandState->ActiveNightBoatId = NAME_None;
 	IslandState->ActiveNightBoatName = FText::GetEmpty();
+	IslandState->ActiveNightBoatIds.Reset();
 	IslandState->NightBoatPayMultiplier = 1.f;
 	InitializeDailyQuotas();
 	ApplyPhaseState(EDayPhase::Day);
@@ -887,56 +894,114 @@ void AGM_PrisonIsland::ContributeToSharedVault(int32 Amount)
 	}
 }
 
-bool AGM_PrisonIsland::PickNightBoat(FName& OutBoatId, FText& OutBoatName)
+void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName>& OutIds, TArray<FText>& OutNames)
 {
-	if (!NightBoatsTable)
+	OutIds.Reset();
+	OutNames.Reset();
+
+	struct FCandidate { FName Id; FText Name; float Weight; };
+	TArray<FCandidate> Traders;
+	if (NightBoatsTable)
 	{
-		return false;
-	}
-	TArray<FNightBoatRow*> Rows;
-	NightBoatsTable->GetAllRows<FNightBoatRow>(TEXT("PickNightBoat"), Rows);
-	float Total = 0.f;
-	for (const FNightBoatRow* Row : Rows)
-	{
-		Total += Row ? FMath::Max(0.f, Row->SpawnWeight) : 0.f;
-	}
-	if (Total <= 0.f)
-	{
-		return false;
-	}
-	float Roll = NightBoatRng.FRandRange(0.f, Total);
-	const FNightBoatRow* Picked = nullptr;
-	for (const FNightBoatRow* Row : Rows)
-	{
-		const float W = Row ? FMath::Max(0.f, Row->SpawnWeight) : 0.f;
-		if (W <= 0.f)
+		TArray<FNightBoatRow*> Rows;
+		NightBoatsTable->GetAllRows<FNightBoatRow>(TEXT("PickNightBoats"), Rows);
+		for (const FNightBoatRow* Row : Rows)
 		{
-			continue;
+			// F5-02: a row without a BoatId (or weight 0) never comes; rows of the same boat add up
+			if (!Row || Row->BoatId.IsNone() || Row->SpawnWeight <= 0.f)
+			{
+				continue;
+			}
+			if (FCandidate* Same = Traders.FindByPredicate([Row](const FCandidate& C) { return C.Id == Row->BoatId; }))
+			{
+				Same->Weight += Row->SpawnWeight;
+			}
+			else
+			{
+				Traders.Add({ Row->BoatId, Row->BoatDisplayName, Row->SpawnWeight });
+			}
 		}
-		Picked = Row;
-		if (Roll < W)
-		{
-			break;
-		}
-		Roll -= W;
 	}
-	if (!Picked)
+	if (Traders.Num() == 0)
 	{
-		return false;
+		// No table: the four traders, alike
+		Traders.Add({ FName(TEXT("Mafia")), FText::FromString(TEXT("Mafya Teknesi")), 1.f });
+		Traders.Add({ FName(TEXT("Dancer")), FText::FromString(TEXT("Dansöz Teknesi")), 1.f });
+		Traders.Add({ FName(TEXT("Stoner")), FText::FromString(TEXT("Esrarkeş Teknesi")), 1.f });
+		Traders.Add({ FName(TEXT("Drunkard")), FText::FromString(TEXT("Alkolik Teknesi")), 1.f });
 	}
-	OutBoatId = Picked->BoatId;
-	OutBoatName = Picked->BoatDisplayName;
-	return true;
+
+	TArray<FCandidate> Pool = Traders;
+	const FCandidate Market{ AGS_IslandState::BlackMarketBoatId(), FText::FromString(TEXT("Kara Borsa")), FMath::Max(0.f, BlackMarketSpawnWeight) };
+	const bool bForceMarket = MaxNightsWithoutBlackMarket >= 0 && NightsSinceBlackMarket >= MaxNightsWithoutBlackMarket;
+	bool bMarket = false;
+	if (bForceMarket)
+	{
+		bMarket = true;
+	}
+	else if (Market.Weight > 0.f)
+	{
+		Pool.Add(Market);
+	}
+
+	const int32 Wanted = FMath::Clamp(BoatsPerNight, 1, Traders.Num() + 1);
+	TArray<FCandidate> Picked;
+	while (Picked.Num() + (bMarket ? 1 : 0) < Wanted && Pool.Num() > 0)
+	{
+		float Total = 0.f;
+		for (const FCandidate& C : Pool)
+		{
+			Total += C.Weight;
+		}
+		float Roll = NightBoatRng.FRandRange(0.f, Total);
+		int32 Index = Pool.Num() - 1;
+		for (int32 k = 0; k < Pool.Num(); ++k)
+		{
+			if (Roll < Pool[k].Weight)
+			{
+				Index = k;
+				break;
+			}
+			Roll -= Pool[k].Weight;
+		}
+		if (Pool[Index].Id == Market.Id)
+		{
+			bMarket = true;
+		}
+		else
+		{
+			Picked.Add(Pool[Index]);
+		}
+		Pool.RemoveAt(Index);
+	}
+
+	for (const FCandidate& C : Picked)
+	{
+		OutIds.Add(C.Id);
+		OutNames.Add(C.Name);
+	}
+	if (bMarket)
+	{
+		OutIds.Add(Market.Id);
+		OutNames.Add(Market.Name);
+	}
 }
 
 TArray<FName> AGM_PrisonIsland::Debug_SimulateNightBoats(int32 Nights)
 {
 	TArray<FName> Out;
+	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	int32 Since = IslandState ? IslandState->NightsSinceBlackMarket : 1;
 	for (int32 i = 0; i < FMath::Clamp(Nights, 0, 100000); ++i)
 	{
-		FName Id;
-		FText Name;
-		Out.Add(PickNightBoat(Id, Name) ? Id : NAME_None);
+		TArray<FName> Ids;
+		TArray<FText> Names;
+		PickNightBoats(Since, Ids, Names);
+		Since = Ids.Contains(AGS_IslandState::BlackMarketBoatId()) ? 0 : Since + 1;
+		for (int32 k = 0; k < BoatsPerNight; ++k)
+		{
+			Out.Add(Ids.IsValidIndex(k) ? Ids[k] : NAME_None);
+		}
 	}
 	return Out;
 }
@@ -949,29 +1014,27 @@ void AGM_PrisonIsland::SelectNightBoat()
 		return;
 	}
 
-	// F5-02: the night's boat is a weighted random pick (DT_NightBoats.SpawnWeight); a row without a BoatId means no boat
-	FName BoatId;
-	FText BoatName;
-	if (PickNightBoat(BoatId, BoatName))
+	// G-02: two boats every night; the black market at most every other night (MaxNightsWithoutBlackMarket)
+	TArray<FName> Ids;
+	TArray<FText> Names;
+	PickNightBoats(IslandState->NightsSinceBlackMarket, Ids, Names);
+	const bool bMarket = Ids.Contains(AGS_IslandState::BlackMarketBoatId());
+	IslandState->NightsSinceBlackMarket = bMarket ? 0 : IslandState->NightsSinceBlackMarket + 1;
+	IslandState->ActiveNightBoatIds = Ids;
+
+	FName FirstTrader = NAME_None;
+	TArray<FString> Parts;
+	for (int32 k = 0; k < Ids.Num(); ++k)
 	{
-		IslandState->ActiveNightBoatId = BoatId;
-		IslandState->ActiveNightBoatName = BoatId.IsNone() ? FText::GetEmpty() : BoatName;
-		UE_LOG(LogTemp, Log, TEXT("[F5-02] night %d boat: %s"), IslandState->CurrentDay, *BoatId.ToString());
-		IslandState->OnNightBoatChanged.Broadcast(IslandState->ActiveNightBoatId, IslandState->ActiveNightBoatName);
-		return;
+		if (FirstTrader.IsNone() && Ids[k] != AGS_IslandState::BlackMarketBoatId())
+		{
+			FirstTrader = Ids[k];
+		}
+		Parts.Add(Names[k].ToString());
 	}
-
-	struct FDefaultBoat { FName Id; const TCHAR* Name; };
-	static const FDefaultBoat DefaultBoats[] = {
-		{ FName(TEXT("MafiaBoat")), TEXT("Mafya Teknesi") },
-		{ FName(TEXT("DancerBoat")), TEXT("Dansöz Teknesi") },
-		{ FName(TEXT("StonerBoat")), TEXT("Esrarkeş Teknesi") },
-		{ FName(TEXT("AlcoholicBoat")), TEXT("Alkolik Teknesi") }
-	};
-
-	const int32 Index = NightBoatRng.RandRange(0, 3);
-	IslandState->ActiveNightBoatId = DefaultBoats[Index].Id;
-	IslandState->ActiveNightBoatName = FText::FromString(DefaultBoats[Index].Name);
+	IslandState->ActiveNightBoatId = FirstTrader;
+	IslandState->ActiveNightBoatName = FText::FromString(FString::Join(Parts, TEXT(" + ")));
+	UE_LOG(LogTemp, Log, TEXT("[G-02] night %d boats: %s"), IslandState->CurrentDay, *FString::Join(Parts, TEXT(", ")));
 	IslandState->OnNightBoatChanged.Broadcast(IslandState->ActiveNightBoatId, IslandState->ActiveNightBoatName);
 }
 
@@ -1005,7 +1068,8 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 		IslandState->NightDuration = NightDuration;
 		IslandState->SetPhaseTimeRemaining(GetDurationForPhase(NewPhase));
 		IslandState->bPirateBoatPresent = (NewPhase == EDayPhase::Night);
-		IslandState->bBlackMarketShipDocked = (NewPhase == EDayPhase::Day || NewPhase == EDayPhase::Night);
+		// G-02: the black market comes only on the nights it is one of the boats
+		IslandState->bBlackMarketShipDocked = NewPhase == EDayPhase::Night && IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId());
 		RefreshTraders(NewPhase);
 		IslandState->OnPhaseChanged.Broadcast(NewPhase);
 

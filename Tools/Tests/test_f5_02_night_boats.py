@@ -1,7 +1,8 @@
 # F5-02 - The night boat is a weighted random pick from DT_NightBoats (SpawnWeight).
 # 1) Ten nights in a row: the server picks the boat each night (SelectNightBoat), the client sees the same boat.
-# 2) 10 000 simulated picks (the same roll, changing nothing) land within 2 points of each row's weight share;
-#    a weight-0 row never comes up.
+# 2) 10 000 simulated nights (the same roll, changing nothing). G-02: two boats a night, drawn without putting back,
+#    so the shares follow the weights in order instead of equalling them: a heavier row comes more often, equal
+#    weights come about as often (within 3 points), a weight-0 row never comes up.
 import os, sys, collections, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -47,14 +48,21 @@ def check_sim():
     T.log("10 nights: %s" % S["nights"])
     allowed = {k for k, w in WEIGHTS.items() if w > 0}
     T.check("every night's boat is a row with weight > 0", all(n in allowed for n in S["nights"]), str(S["nights"]))
-    picks = [str(x) for x in gm().debug_simulate_night_boats(10000)]
+    nights = 10000
+    picks = [str(x) for x in gm().debug_simulate_night_boats(nights)]
     c = collections.Counter(picks)
-    total = sum(w for w in WEIGHTS.values() if w > 0)
-    T.log("10000 simulated nights: %s" % dict(c))
+    T.log("10000 simulated nights (2 boats each): %s" % dict(c))
+    share = {k: 100.0 * c.get(k, 0) / nights for k in WEIGHTS}
     for k, w in WEIGHTS.items():
-        want = 100.0 * w / total
-        got = 100.0 * c.get(k, 0) / len(picks)
-        T.check("%s: %.1f%% of nights (weight share %.1f%%)" % (k, got, want), abs(got - want) <= 2.0 and (w > 0 or c.get(k, 0) == 0), "")
+        if w <= 0:
+            T.check("%s (weight 0) never comes" % k, c.get(k, 0) == 0, str(c.get(k, 0)))
+            continue
+        T.check("%s (weight %.0f) comes on %.1f%% of nights" % (k, w, share[k]), share[k] > 15.0)
+        for o, wo in WEIGHTS.items():
+            if wo > 0 and o != k and w > wo:
+                T.check("%s (weight %.0f) comes more often than %s (%.0f): %.1f%% > %.1f%%" % (k, w, o, wo, share[k], share[o]), share[k] > share[o])
+            elif wo > 0 and o > k and w == wo:
+                T.check("%s and %s (both weight %.0f) about as often: %.1f%% / %.1f%%" % (k, o, w, share[k], share[o]), abs(share[k] - share[o]) <= 3.0)
 
 
 steps = [(3.0, s_setup)]

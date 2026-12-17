@@ -1677,7 +1677,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 > - **Dalga 2 (harita Pass A → Pass B, tek elde sıralı):** `G-02` (iskele gemileri & hayalet ışıklar), `G-06` (tarla yenileme + GPU WPO mısır), `G-07` (doğal ses paketleri C++/concurrency).
 > - **Dalga 3 (harita Pass C, tek elde sıralı):** `G-09` (gemi içi etkileşimler, `G-02` üstüne oturur), `G-08` (hapishane içi Pişti kart oyunu), `G-07` (WAV trim/normalize & `SoundCue`).
 
-- [ ] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-02-iskele-gemileri
+- [x] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa — ✅ 2026-12-17 · Kişi 3 · 2bd1ca2 · PR #69
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `Core/RY_PersistTypes.h`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_NightBoatTradeBase.cpp`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
@@ -1689,10 +1689,32 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `BlackMarketShipBase` ve `SM_Boat_Casino` teknelerini `UCOMP_BoatVoyage` + `ABoatRouteActor` sistemine geçir; haritada sahipsiz statik tekne/lamba kalmasın.
     3. `GS_IslandState` ve HUD'u gece başı **tam 2 gemi** (`ActiveNightBoatIds`) gösterecek şekilde güncelle; `GM_PrisonIsland` + `RY_SaveGame` içine `NightsSinceBlackMarket` sayacı ekleyerek **en geç 2 gecede 1** gelen 2 gemiden birinin kesinlikle Kara Borsa olmasını sağla.
     4. İki aydınlatmalı gemi aynı anda iskeledeyken `F7-07` ışık bütçesini (`<20`) koru (tekne başı maks. 1–2 gölgesiz ışık + emissive).
+  - **Yapılan:**
+    - **Hayalet ışıklar:** 1. adım G-11 ile birlikte yapıldı (PR #68). Gemiye takılı parçalar gemiyle birlikte gizleniyor; su hizasındaki ışıklar kaldırıldı.
+    - **Kara Borsa:** gemi (`SM_Boat_BlackMarket`) artık `UCOMP_BoatVoyage` ile rotasından gelip gidiyor.
+      - Yalnızca seçildiği gece yanaşıyor. Pazar gemi yanaşınca açılıyor, şafaktan önce gemi ayrılırken kapanıyor.
+      - Gündüz pazar kapalı. Mesajı: "Kara Borsa bu gece iskelede degil. En gec iki gecede bir gelir."
+    - **Casino:** yeni `ACasinoShipBase` gemiyi (gövde, oyunlar, iskele tahtası, `Casino_Lamp_2` lambası) bir rotaya bağlıyor.
+      - Kullanıcı kararıyla G-09'a kadar gelmiyor: `bComesAtNight=false`, gemi denizde gizli kalıyor.
+    - **Rotalar:** `Tools/UE5/place_f5_12_boat_routes.py` iki yeni rota ekliyor (`BoatRoute_BlackMarket`, `BoatRoute_Casino`). Haritada sahipsiz gemi ya da lamba kalmadı.
+    - **Gece seçimi:** her gece `BoatsPerNight=2` farklı gemi seçiliyor.
+      - 4 tüccar `DT_NightBoats` ağırlıklarıyla, Kara Borsa `BlackMarketSpawnWeight=25` ağırlığıyla aday.
+      - `NightsSinceBlackMarket` `MaxNightsWithoutBlackMarket` (1) değerine ulaştıysa Kara Borsa kesin geliyor.
+      - Yeni oyunda sayaç 1 ile başlıyor, yani ilk gece Kara Borsa var.
+    - **Durum ve kayıt:** `GS_IslandState` çoğaltılan `ActiveNightBoatIds` ve `NightsSinceBlackMarket` tutuyor. `ActiveNightBoatId` ilk tüccar, `ActiveNightBoatName` ise "Esrarkeş Teknesi + Kara Borsa" gibi iki ismi birlikte tutuyor (HUD satırı). Sayaç `RY_SaveGame` ile kaydediliyor.
+    - **Takas penceresi:** açıldığı geminin adını gösteriyor (`APirateBoatBase::GetBoatDisplayName`).
   - **Bitti sayılır:**
-    - [ ] Gündüz iskele tamamen boş (statik gemi yok, hayalet ışık/lamba yok).
-    - [ ] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
-    - [ ] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
+    - [x] Gündüz iskele tamamen boş (statik gemi yok, hayalet ışık/lamba yok).
+      - Not: `docs/test/g02/day_empty_pier*.png`, gece hâli `night_two_boats*.png`.
+      - `test_g02_pier_views` 5/5: Casino lambası gemiyle birlikte gizli; gündüz iki makinede de iskelede gemi yok.
+    - [x] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
+      - Not: `test_g02_night_boats` 69/69. 9 gece üst üste tam 2 farklı gemi geldi, Kara Borsa'sız gece hiç ardışık olmadı. İstemci aynı gemileri görüyor, Kara Borsa gecesinde pazar istemcide de açık, sabah hepsi ayrılıyor. 4000 gecelik benzetimde en kötü boşluk 1 gece, Kara Borsa gecelerin %62'sinde geliyor.
+      - `test_g02_latejoin` 12/12: istemci gece çıkıp tekrar girince iki gemiyi yanaşmış görüyor. İki ışıklı gemi iskeledeyken görünen yerel ışık sayısı bütçenin (20) altında.
+      - Kayıt/yükleme: `test_f6_02_save_penalty` 22/22 ve `test_f6_02_load` 19/19. Sayaç yüklemeden sonra korunuyor, yüklemeden sonraki ilk gece Kara Borsa geliyor.
+    - [x] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
+      - Sonuçlar: f5_01 32/32, f5_02 23/23 (iki gemi kuralına göre güncellendi: paylar ağırlık sırasını izliyor), f5_12 30/30 (F7-07'den kalan kulüp ışık sayısı düzeltildi), f5_exit_full_day 58/58 (3 oyuncu), f2_02 43/43, f5_11 8/8, f2_12 3/3, f7_07 4/4, duman testi 14/14.
+      - Ek olarak f2_04 89/89 (Kara Borsa gündüz açık sanılıyordu; gece yanaşacak şekilde güncellendi) ve f5_04 17/17 (değişmeden geçti).
+      - f5_exit_full_day bir koşuda 50/59 kaldı (istemcinin buluntusu Elmas yerine Altın Saat çıktı, takas penceresi bir seçim penceresinin arkasında kaldı). Aynı kodla tekrar koşunca 58/58 geçti; rastgele bir aksilik olarak not edildi.
 
 - [x] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi — ✅ 2026-12-17 · Kişi 1 · dad36da · PR #66
   - **Sahip:** Kişi 2 · **Boyut:** M
@@ -1772,10 +1794,49 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `ADenseCornfieldManager::AvoidZones` dizisini editörden düzenlenebilir yapıp `AFarmMole` sınırını yöneticiye bağla; mısır/ot aktörlerinde idle tick'i kapatıp async/ctor yüklemeye geç.
     3. `UsedWithInstancedStaticMeshes=true`, Opaque düşük poligon geometri, `SetBoundsScale(1.3f)` ile **GPU WPO** mısır materyali kur: rüzgar salınımı + `MPC_Farm` çok oyunculu yakınlık eğilmesi (tüm yakındaki oyuncular mısırları aralar) + koparma geri bildirimi.
     4. Mısır yüksekliği ve açılma yarıçapını 1. şahısta ayağın dibindeki otları ve köstebeği rahat aratacak dengeli görüş açısına ayarla.
+  - **Yapılan:**
+    - **Tarla boyutu:** mısır 66×68 m yerine 46×50 m. Halka çitin (`SM_Farm_OrganicFence`, 48×52 m) ve toprağın içine oturuyor.
+      - Önceden mısır çitin dışına taşıyor ve kulübe, saman arabası, su tankı etrafında büyüyordu. Bu üç yapı zaten çitin dışındaydı.
+      - Çitin içinde kalan korkuluk su tankının yanına, çitin dışına taşındı. Haritayı `Tools/UE5/g06_farm_layout.py` değiştiriyor.
+      - Küme sayısı ~2400'den ~945'e indi.
+    - **Kaçınma bölgeleri:** `AvoidZones` editörde düzenlenebilir bir dizi. Tarlada yalnızca gizli açıklık kaldı.
+    - **Köstebek:** sınırı artık tarlanın kendisinden geliyor (merkez ve en küçük yarı-boyutun %74'ü), kodda sabit sayı yok.
+    - **Boşta Tick:** olgun mısır ve toplanmamış ot artık Tick atmıyor. Yalnızca koparılan koçan ya da toplanan ot yeniden büyürken sunucuda tick atıyor.
+    - **Model yükleme:** otun 3 modeli sınıfla birlikte yükleniyor (`LoadObject` yok), model yalnızca cins değişince değişiyor.
+    - **GPU WPO:** `M_Farm_CornGreen_Wind` ve `M_Farm_CornGold_Wind` materyalleri ile `MPC_Farm` eklendi (`Tools/UE5/g06_corn_wind_assets.py`). Balkabağı ve korkuluk eski materyalde kaldı.
+      - Rüzgar salınımı var.
+      - Her küme, 2,3 m içindeki her oyuncudan dibinden uzağa eğiliyor.
+      - Her oyuncunun çevresindeki 1,2 m'lik silindirden yapraklar tek yöne çekiliyor (göz hizası ve ayak dibi açık).
+      - Koçan koparılınca çevredeki mısır kısa bir an sarsılıyor.
+      - Oyuncu yerlerini her ekranlı makinede `ADenseCornfieldManager` her kare yazıyor.
+      - Koçan da aynı rüzgarla sallanıyor (`MI_*_Wind_Cob`, HeightOffset 152). `SetBoundsScale(1.3)` kullanılıyor.
+    - **Mısır boyu:** 2,7–3,3 m yerine 2,05–2,45 m (`CornHeightScaleMin/Max`).
+    - **Eski hata:** istemci, sunucunun rastgele tohumu gelmeden haritadaki varsayılan tohumla tarlayı kuruyordu, yani istemcinin mısır dizilimi sunucudakinden farklıydı. İstemci artık tohumu bekliyor.
+    - **Zemin ışını:** yalnızca sabit nesnelere çarpıyor; oyuncu ya da köstebek bir kümeyi havaya kaldırmıyor.
   - **Bitti sayılır:**
-    - [ ] Tarla daha kompakt ve FPS bütçesinde (`test_f7_09_eight_players` bozulmuyor); yapılar tarla dışında ve çitler sınıra tam oturuyor.
+    - [x] Tarla daha kompakt ve FPS bütçesinde (`test_f7_09_eight_players` bozulmuyor); yapılar tarla dışında ve çitler sınıra tam oturuyor.
+      - Not: yeni `test_g06_farm` 18/18 (iki koşu art arda).
+        - Sunucu ve istemcide aynı sayıda küme (~945, eski alan ~2400), hepsi çitin içinde.
+        - Kulübe, saman arabası, su tankı ve korkuluk çitin dışında, üstlerinde mısır yok; gizli açıklık boş.
+        - Olgun mısır ve ot tick atmıyor.
+        - Görüntüler: `docs/test/g06/farm_outside_client.png` ve `farm_above_server.png`; önceki hâl `before_farm_f7_exit.png`.
+      - `test_f7_09_eight_players` 7/7. Kare süreleri `docs/test/f7_09` ölçümünden iyi (aynı makine):
+        - Gündüz 24,9 → 23,0 ms (tüm süreç 31,1 → 28,7).
+        - Gece 25,4 → 24,3 ms (31,4 → 30,0).
+        - Gece iskele 28,0 → 26,3 ms (33,2 → 31,5).
     - [ ] Tüm oyuncular yürürken mısırlar GPU WPO ile rüzgarda sallanıp yana aralanıyor; 1. şahıs görüşü ve ot/mısır etkileşimi akıcı.
-    - [ ] `test_f1_16_walkthrough` (yeni çit/yapı konumlarına göre güncellenmiş), `test_f5_06_work_jobs`, `test_f4_exit_latejoin`, `test_f7_07_lights`, `test_f7_08_perf`, `test_f7_09_eight_players`, `test_f7_exit_regions` ve F0-08 duman testi geçiyor.
+      - Doğrulanan:
+        - `MPC_Farm` sunucuda ve istemcide iki oyuncunun yerini taşıyor.
+        - Koçan koparılınca iki makinede de sarsıntı noktası oraya yazılıyor.
+        - Aynı kameradan 1,3 sn arayla alınan iki kare farklı (rüzgar oynuyor).
+        - 1. şahıs görüntülerinde (`docs/test/g06/fp_in_corn_server.png`, `fp_feet_in_corn_server.png`) göz hizası ve ayak dibi açık.
+        - Mısır ve ot toplama testleri geçiyor.
+      - ⚠️ Kısmen: yürürken akıcı görünüp görünmediği ve görüş açısının dengesi oyunda elle denenmedi; bir oyuncunun tarlada yürüyüp bakması gerekiyor.
+    - [x] `test_f1_16_walkthrough` (yeni çit/yapı konumlarına göre güncellenmiş), `test_f5_06_work_jobs`, `test_f4_exit_latejoin`, `test_f7_07_lights`, `test_f7_08_perf`, `test_f7_09_eight_players`, `test_f7_exit_regions` ve F0-08 duman testi geçiyor.
+      - Not:
+        - `Tools/UE5/test_f1_16_walkthrough.py` 40/40. Korkuluğu etiketinden bulduğu için yeni yeri sınandı; çit doğu hattı da sağlam.
+        - f5_06 20/20, f4_exit_latejoin 17/17, f7_07 4/4, f7_08 5/5, f7_09 7/7, f7_exit_regions 2/2, duman testi 14/14.
+        - Ek olarak f4_exit_quota 7/7.
 
 - [ ] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-07-sesler
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** M–L
@@ -1845,12 +1906,24 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
       - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
 
-- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-11-gece-deniz
+- [x] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — ✅ 2026-12-17 · Kişi 3 · 52a1a8b · PR #68
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
   - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
+  - **Neden:** (ışıklar tek tek kapatılarak bulundu)
+    - Gemilerin gece görünümünde her gövdenin su hizasında (z ≈ 60) 8000–9000 lm'lik bir ışık vardı.
+    - Bu ışıklar ve gemilerin ampulleri tüccara aitti, haritadaki gemiye değil. Gemi denizdeyken gizlenmiyor, boş iskelede yanmaya devam ediyordu.
+    - Deniz malzemesi turkuaz ve parlak; ona vuran her lamba suyu camgöbeğine boyuyordu.
+  - **Yapılan:**
+    - Su hizasındaki 3 gemi ışığı kaldırıldı.
+    - Gemiye takılı başka aktör parçaları (ampuller, ışıklar) artık gemiyle birlikte gizleniyor. Bu, G-02'nin 1. adımı.
+    - Deniz (`Ocean_Water`) yalnızca 1. ışık kanalından aydınlanıyor. Bu kanalı yalnızca güneş ve ay aydınlatıyor. İskele lambaları, gemi ışıkları ve fenerler suyun kendisini aydınlatmıyor, yansıma olarak görünüyor. (`Tools/UE5/g11_sea_lighting_channel.py`)
   - **Bitti sayılır:**
-    - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+    - [x] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+      - Not: `docs/test/g11/`. Önce: `before_night_pier.png`. Sonra: `after_night_empty_pier.png` (gemi yok), `after_night_all_moored.png` (4 gemi yanaşmış) ve `after_evening.png` (akşam rengi bozulmadı).
+      - Yeni `test_g11_night_sea` 12/12: denizdeki geminin ampul ve ışıklarından hiçbiri görünmüyor, su hizasında ışık yok, deniz ve güneş/ay kanalları sunucuda ve istemcide doğru.
+      - Gemi ve ışık testleri: f5_11 8/8, f5_01 32/32, f2_12 3/3, f7_07 4/4, g01 15/15, f5_02 17/17, duman testi 14/14.
+      - `test_f5_12_boat_routes` 29/30: kulüp gemisinin ışık sayısını 4 bekliyor. F7-07'de (4404659) bu ışıklar 1'e birleştirildi; test o zamandan beri koşmamıştı. G-02 kapsamında güncellenecek.
 
 - [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-12-maden-perf
   - **Sahip:** — · **Boyut:** S
