@@ -1655,7 +1655,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 ### Maddeler
 <!-- - [ ] **G-01** Başlık — Sahip · Boyut · Dosyalar · Sorun · Yapılacak · Bitti sayılır (ilgili testler dahil) -->
 
-- [ ] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-01-fener
+- [x] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — ✅ 2026-12-17 · Kişi 1 · d6da7b9 · PR #63
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Player/COMP_PrisonerTools.cpp/.h`, `Player/CH_Prisoner.cpp` (ışın), `Tools/Tests/test_g01_flashlight.py`
   - **Sorun:** (2026-12-17, kullanıcı bildirdi; `test_g01_flashlight` main'de 8/12)
@@ -1803,7 +1803,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
     - [ ] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_03_boat_patience`, `test_f5_12_boat_routes`, `test_f7_07_lights`, `test_f7_09_eight_players`, yeni `test_g09_boat_interiors` ve F0-08 duman testi geçiyor.
-- [ ] **G-10** Fener üçüncü şahıs pozu: fener kalça hizasında, ışın baştan çıkıyor — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-02-fener-poz
+- [x] **G-10** Fener üçüncü şahıs pozu: fener kalça hizasında, ışın baştan çıkıyor — ✅ 2026-12-17 · Kişi 1 · 729b30a · PR #63
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`, `Player/COMP_PrisonerTools.cpp` (ışının yeri)
   - **Sorun:** (2026-12-17, G-01 sırasında bulundu) Diğer oyuncular feneri tutanı görünce fener göbek altında, kalça hizasında duruyor (`docs/test/g10/before_clip_*.png`, klibin Blender görüntüsü); ışın ise baştan çıkıyor.
