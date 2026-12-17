@@ -225,11 +225,9 @@ bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWo
 	{
 		return false;
 	}
-	for (const FInventoryItemData& It : Prisoner()->StashComponent->LegalBasket)
-	{
-		if (It.ItemId == FName(TEXT("Wood")))         { OutHaveWood  += FMath::Max(1, It.Quantity); }
-		if (It.ItemId == FName(TEXT("MetalSupport"))) { OutHaveMetal += FMath::Max(1, It.Quantity); }
-	}
+	// CountItem also answers for the admin "all items, unlimited" cheat (G-13)
+	OutHaveWood = Prisoner()->StashComponent->CountItem(false, FName(TEXT("Wood")));
+	OutHaveMetal = Prisoner()->StashComponent->CountItem(false, FName(TEXT("MetalSupport")));
 	OutHaveCash = Prisoner()->StashComponent->PersonalBlackMarketCoins;
 
 	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
@@ -277,25 +275,9 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
 	GetUpgradeCostForNextLevel(CurLv, ReqWood, ReqMetal, ReqCash);
 
-	auto ConsumeLegal = [this](const FName ItemId, int32 Needed)
-	{
-		for (int32 i = Prisoner()->StashComponent->LegalBasket.Num() - 1; i >= 0 && Needed > 0; --i)
-		{
-			if (Prisoner()->StashComponent->LegalBasket[i].ItemId == ItemId)
-			{
-				const int32 Take = FMath::Min(Prisoner()->StashComponent->LegalBasket[i].Quantity, Needed);
-				Prisoner()->StashComponent->LegalBasket[i].Quantity -= Take;
-				Needed -= Take;
-				if (Prisoner()->StashComponent->LegalBasket[i].Quantity <= 0)
-				{
-					Prisoner()->StashComponent->LegalBasket.RemoveAt(i);
-				}
-			}
-		}
-	};
-
-	ConsumeLegal(FName(TEXT("Wood")), ReqWood);
-	ConsumeLegal(FName(TEXT("MetalSupport")), ReqMetal);
+	// TakeItem uses nothing up under the admin "all items, unlimited" cheat (G-13)
+	Prisoner()->StashComponent->TakeItem(false, FName(TEXT("Wood")), ReqWood);
+	Prisoner()->StashComponent->TakeItem(false, FName(TEXT("MetalSupport")), ReqMetal);
 	Prisoner()->StashComponent->PersonalBlackMarketCoins = FMath::Max(0, Prisoner()->StashComponent->PersonalBlackMarketCoins - ReqCash);
 
 	ToolLevels[ToolIndex] = FMath::Clamp(CurLv + 1, 1, MaxToolLevel);

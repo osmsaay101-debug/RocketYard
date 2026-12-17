@@ -116,20 +116,7 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 	}
 
 	// 2) Otherwise consume 1 IronOre from LegalBasket and queue smelting
-	bool bConsumedOre = false;
-	for (int32 i = 0; i < Stash->LegalBasket.Num(); ++i)
-	{
-		if (Stash->LegalBasket[i].ItemId == FName(TEXT("IronOre")) && Stash->LegalBasket[i].Quantity > 0)
-		{
-			Stash->LegalBasket[i].Quantity -= 1;
-			if (Stash->LegalBasket[i].Quantity <= 0)
-			{
-				Stash->LegalBasket.RemoveAt(i);
-			}
-			bConsumedOre = true;
-			break;
-		}
-	}
+	const bool bConsumedOre = Stash->TryConsumeItem(false, FName(TEXT("IronOre")), 1);
 
 	if (bConsumedOre)
 	{

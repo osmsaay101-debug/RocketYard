@@ -42,7 +42,14 @@ namespace
 		{ EAdminCheat::InfiniteOxygen,  TEXT("OKSIJEN BITMESIN") },
 		{ EAdminCheat::NoSuspicion,     TEXT("SUPHE ARTMASIN") },
 		{ EAdminCheat::DoubleSpeed,     TEXT("2X HIZ") },
+		{ EAdminCheat::InfiniteItems,   TEXT("TUM ESYALAR SINIRSIZ") },
 	};
+
+	// Designer layout rows (anchor Y) of the actions block, below the 4th cheat row (G-13)
+	constexpr float CheatRow4Y1 = 0.65f, CheatRow4Y2 = 0.72f;
+	constexpr float ActionsTitleY1 = 0.73f, ActionsTitleY2 = 0.77f;
+	constexpr float ActionRow1Y1 = 0.78f, ActionRow1Y2 = 0.85f;
+	constexpr float ActionRow2Y1 = 0.86f, ActionRow2Y2 = 0.93f;
 }
 
 void UAdminPanelClick::HandleClicked()
@@ -93,14 +100,15 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN"), Col_BtnBg), 0.51f, 0.49f, 0.87f, 0.56f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN"), Col_BtnBg), 0.13f, 0.57f, 0.49f, 0.64f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ"), Col_BtnBg), 0.51f, 0.57f, 0.87f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat6"), TEXT("TUM ESYALAR SINIRSIZ"), Col_BtnBg), 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2, 12);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, 0.66f, 0.35f, 0.71f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("CANI DOLDUR"), Col_BtnBg), 0.13f, 0.72f, 0.36f, 0.80f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, 0.72f, 0.61f, 0.80f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, 0.72f, 0.87f, 0.80f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, 0.82f, 0.36f, 0.90f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, 0.82f, 0.61f, 0.90f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), 0.63f, 0.82f, 0.87f, 0.90f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("CANI DOLDUR"), Col_BtnBg), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2, 12);
 
 	WidgetBlueprintObj->MarkPackageDirty();
 	return true;
@@ -134,6 +142,7 @@ void UWBP_AdminPanel::NativeConstruct()
 	// If designed in UMG Designer (ModeLabels empty), bind the BindWidgetOptional buttons here
 	if (ModeLabels.Num() == 0)
 	{
+		AddMissingCheatButton();
 		auto BindBtn = [this](UButton* Btn, TFunction<void()> OnClick) -> UTextBlock*
 		{
 			if (!Btn) return nullptr;
@@ -157,8 +166,9 @@ void UWBP_AdminPanel::NativeConstruct()
 			}));
 		}
 
-		UButton* CheatBtns[6] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5 };
-		for (int32 i = 0; i < 6; ++i)
+		UButton* CheatBtns[] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5, Btn_Cheat6 };
+		static_assert(UE_ARRAY_COUNT(CheatBtns) == UE_ARRAY_COUNT(CheatRows), "one designer button per cheat row");
+		for (int32 i = 0; i < UE_ARRAY_COUNT(CheatBtns); ++i)
 		{
 			const EAdminCheat Cheat = CheatRows[i].Cheat;
 			CheatLabels.Add(BindBtn(CheatBtns[i], [this, Cheat]()
@@ -189,6 +199,40 @@ void UWBP_AdminPanel::NativeConstruct()
 		BindBtn(Btn_Close, [this]() { ClosePanel(); });
 		RefreshState();
 	}
+}
+
+void UWBP_AdminPanel::AddMissingCheatButton()
+{
+	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (Btn_Cheat6 || !Canvas)
+	{
+		return;
+	}
+	auto Anchor = [](UWidget* W, float X1, float Y1, float X2, float Y2)
+	{
+		if (UCanvasPanelSlot* S = W ? Cast<UCanvasPanelSlot>(W->Slot) : nullptr)
+		{
+			S->SetAnchors(FAnchors(X1, Y1, X2, Y2));
+			S->SetOffsets(FMargin(0.f));
+		}
+	};
+	Btn_Cheat6 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cheat6"), CheatRows[6].Label, Col_BtnBg);
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Btn_Cheat6))
+	{
+		S->SetZOrder(12);
+	}
+	Anchor(Btn_Cheat6, 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2);
+	if (UTextBlock* Label = Cast<UTextBlock>(Btn_Cheat6->GetChildAt(0)))
+	{
+		Label->SetAutoWrapText(false);
+	}
+	Anchor(WidgetTree->FindWidget(TEXT("Txt_SectionActions")), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2);
+	Anchor(Btn_Action0, 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2);
+	Anchor(Btn_Action1, 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2);
+	Anchor(Btn_Action2, 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2);
+	Anchor(Btn_Action3, 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2);
+	Anchor(Btn_Action4, 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2);
+	Anchor(Btn_Close, 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2);
 }
 
 TSharedRef<SWidget> UWBP_AdminPanel::RebuildWidget()

@@ -488,14 +488,19 @@ bool ARocketSiteBase::CompleteAssemblyStep(APC_PrisonerController* Player, FName
 		return false;
 	}
 
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	// G-13: the admin "all items, unlimited" cheat fits the part without spending the team's
+	if (Stash && Stash->HasInfiniteItems())
+	{
+		return DeliverRocketPart(Player, PartId);
+	}
 	// F5-04: the part comes from the team's rocket parts; a part still in a stash (bought before F5-04) also works
 	AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
 	if (IslandState && IslandState->RocketPartsOwned.Remove(PartId) > 0)
 	{
 		return DeliverRocketPart(Player, PartId);
 	}
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	if (!Stash || Stash->TakeItem(true, PartId, 1) == 0)
 	{
 		return false;

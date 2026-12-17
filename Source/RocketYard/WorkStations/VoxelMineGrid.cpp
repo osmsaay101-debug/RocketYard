@@ -1838,23 +1838,7 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 	if (bRequireWoodForSupport)
 	{
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-		bool bHasItem = false;
-		if (Stash)
-		{
-			for (int32 i = 0; i < Stash->LegalBasket.Num(); ++i)
-			{
-				if (Stash->LegalBasket[i].ItemId == RequiredItemId && Stash->LegalBasket[i].Quantity > 0)
-				{
-					Stash->LegalBasket[i].Quantity -= 1;
-					if (Stash->LegalBasket[i].Quantity <= 0)
-					{
-						Stash->LegalBasket.RemoveAt(i);
-					}
-					bHasItem = true;
-					break;
-				}
-			}
-		}
+		const bool bHasItem = Stash && Stash->TryConsumeItem(false, RequiredItemId, 1);
 		if (!bHasItem)
 		{
 			if (PC)
