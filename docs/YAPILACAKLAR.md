@@ -1794,10 +1794,49 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `ADenseCornfieldManager::AvoidZones` dizisini editörden düzenlenebilir yapıp `AFarmMole` sınırını yöneticiye bağla; mısır/ot aktörlerinde idle tick'i kapatıp async/ctor yüklemeye geç.
     3. `UsedWithInstancedStaticMeshes=true`, Opaque düşük poligon geometri, `SetBoundsScale(1.3f)` ile **GPU WPO** mısır materyali kur: rüzgar salınımı + `MPC_Farm` çok oyunculu yakınlık eğilmesi (tüm yakındaki oyuncular mısırları aralar) + koparma geri bildirimi.
     4. Mısır yüksekliği ve açılma yarıçapını 1. şahısta ayağın dibindeki otları ve köstebeği rahat aratacak dengeli görüş açısına ayarla.
+  - **Yapılan:**
+    - **Tarla boyutu:** mısır 66×68 m yerine 46×50 m. Halka çitin (`SM_Farm_OrganicFence`, 48×52 m) ve toprağın içine oturuyor.
+      - Önceden mısır çitin dışına taşıyor ve kulübe, saman arabası, su tankı etrafında büyüyordu. Bu üç yapı zaten çitin dışındaydı.
+      - Çitin içinde kalan korkuluk su tankının yanına, çitin dışına taşındı. Haritayı `Tools/UE5/g06_farm_layout.py` değiştiriyor.
+      - Küme sayısı ~2400'den ~945'e indi.
+    - **Kaçınma bölgeleri:** `AvoidZones` editörde düzenlenebilir bir dizi. Tarlada yalnızca gizli açıklık kaldı.
+    - **Köstebek:** sınırı artık tarlanın kendisinden geliyor (merkez ve en küçük yarı-boyutun %74'ü), kodda sabit sayı yok.
+    - **Boşta Tick:** olgun mısır ve toplanmamış ot artık Tick atmıyor. Yalnızca koparılan koçan ya da toplanan ot yeniden büyürken sunucuda tick atıyor.
+    - **Model yükleme:** otun 3 modeli sınıfla birlikte yükleniyor (`LoadObject` yok), model yalnızca cins değişince değişiyor.
+    - **GPU WPO:** `M_Farm_CornGreen_Wind` ve `M_Farm_CornGold_Wind` materyalleri ile `MPC_Farm` eklendi (`Tools/UE5/g06_corn_wind_assets.py`). Balkabağı ve korkuluk eski materyalde kaldı.
+      - Rüzgar salınımı var.
+      - Her küme, 2,3 m içindeki her oyuncudan dibinden uzağa eğiliyor.
+      - Her oyuncunun çevresindeki 1,2 m'lik silindirden yapraklar tek yöne çekiliyor (göz hizası ve ayak dibi açık).
+      - Koçan koparılınca çevredeki mısır kısa bir an sarsılıyor.
+      - Oyuncu yerlerini her ekranlı makinede `ADenseCornfieldManager` her kare yazıyor.
+      - Koçan da aynı rüzgarla sallanıyor (`MI_*_Wind_Cob`, HeightOffset 152). `SetBoundsScale(1.3)` kullanılıyor.
+    - **Mısır boyu:** 2,7–3,3 m yerine 2,05–2,45 m (`CornHeightScaleMin/Max`).
+    - **Eski hata:** istemci, sunucunun rastgele tohumu gelmeden haritadaki varsayılan tohumla tarlayı kuruyordu, yani istemcinin mısır dizilimi sunucudakinden farklıydı. İstemci artık tohumu bekliyor.
+    - **Zemin ışını:** yalnızca sabit nesnelere çarpıyor; oyuncu ya da köstebek bir kümeyi havaya kaldırmıyor.
   - **Bitti sayılır:**
-    - [ ] Tarla daha kompakt ve FPS bütçesinde (`test_f7_09_eight_players` bozulmuyor); yapılar tarla dışında ve çitler sınıra tam oturuyor.
+    - [x] Tarla daha kompakt ve FPS bütçesinde (`test_f7_09_eight_players` bozulmuyor); yapılar tarla dışında ve çitler sınıra tam oturuyor.
+      - Not: yeni `test_g06_farm` 18/18 (iki koşu art arda).
+        - Sunucu ve istemcide aynı sayıda küme (~945, eski alan ~2400), hepsi çitin içinde.
+        - Kulübe, saman arabası, su tankı ve korkuluk çitin dışında, üstlerinde mısır yok; gizli açıklık boş.
+        - Olgun mısır ve ot tick atmıyor.
+        - Görüntüler: `docs/test/g06/farm_outside_client.png` ve `farm_above_server.png`; önceki hâl `before_farm_f7_exit.png`.
+      - `test_f7_09_eight_players` 7/7. Kare süreleri `docs/test/f7_09` ölçümünden iyi (aynı makine):
+        - Gündüz 24,9 → 23,0 ms (tüm süreç 31,1 → 28,7).
+        - Gece 25,4 → 24,3 ms (31,4 → 30,0).
+        - Gece iskele 28,0 → 26,3 ms (33,2 → 31,5).
     - [ ] Tüm oyuncular yürürken mısırlar GPU WPO ile rüzgarda sallanıp yana aralanıyor; 1. şahıs görüşü ve ot/mısır etkileşimi akıcı.
-    - [ ] `test_f1_16_walkthrough` (yeni çit/yapı konumlarına göre güncellenmiş), `test_f5_06_work_jobs`, `test_f4_exit_latejoin`, `test_f7_07_lights`, `test_f7_08_perf`, `test_f7_09_eight_players`, `test_f7_exit_regions` ve F0-08 duman testi geçiyor.
+      - Doğrulanan:
+        - `MPC_Farm` sunucuda ve istemcide iki oyuncunun yerini taşıyor.
+        - Koçan koparılınca iki makinede de sarsıntı noktası oraya yazılıyor.
+        - Aynı kameradan 1,3 sn arayla alınan iki kare farklı (rüzgar oynuyor).
+        - 1. şahıs görüntülerinde (`docs/test/g06/fp_in_corn_server.png`, `fp_feet_in_corn_server.png`) göz hizası ve ayak dibi açık.
+        - Mısır ve ot toplama testleri geçiyor.
+      - ⚠️ Kısmen: yürürken akıcı görünüp görünmediği ve görüş açısının dengesi oyunda elle denenmedi; bir oyuncunun tarlada yürüyüp bakması gerekiyor.
+    - [x] `test_f1_16_walkthrough` (yeni çit/yapı konumlarına göre güncellenmiş), `test_f5_06_work_jobs`, `test_f4_exit_latejoin`, `test_f7_07_lights`, `test_f7_08_perf`, `test_f7_09_eight_players`, `test_f7_exit_regions` ve F0-08 duman testi geçiyor.
+      - Not:
+        - `Tools/UE5/test_f1_16_walkthrough.py` 40/40. Korkuluğu etiketinden bulduğu için yeni yeri sınandı; çit doğu hattı da sağlam.
+        - f5_06 20/20, f4_exit_latejoin 17/17, f7_07 4/4, f7_08 5/5, f7_09 7/7, f7_exit_regions 2/2, duman testi 14/14.
+        - Ek olarak f4_exit_quota 7/7.
 
 - [ ] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-07-sesler
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** M–L

@@ -13,6 +13,8 @@ class UBoxComponent;
 class UInstancedStaticMeshComponent;
 class USoundBase;
 class ACH_Prisoner;
+class UMaterialParameterCollection;
+class ADenseCornfieldManager;
 
 UENUM(BlueprintType)
 enum class EFarmPlotState : uint8
@@ -28,6 +30,19 @@ enum class EWeedStrainType : uint8
 	GreenBud  UMETA(DisplayName = "Yesil Tomurcuk ($35)"),
 	PurpleBud UMETA(DisplayName = "Mor Tomurcuk ($110)"),
 	GoldenBud UMETA(DisplayName = "Sari Tomurcuk ($240)")
+};
+
+/** G-06: a round spot in the cornfield where no corn grows (a building, a clearing) */
+USTRUCT(BlueprintType)
+struct FFarmAvoidZone
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	FVector2D Center = FVector2D::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming", meta = (ClampMin = "0"))
+	float Radius = 300.f;
 };
 
 /** Physical pickup dropped when harvesting corn or recovering stolen loot from a killed Thief Mole. */
@@ -203,6 +218,9 @@ private:
 	float RegrowTimer = 0.f;
 	/** F5-06: who is following this cob's click order now (server) */
 	TWeakObjectPtr<ACH_Prisoner> CurrentHarvester;
+
+	/** G-06: the cob state last shown, so a picked cob shakes the corn around it once */
+	bool bShownRipe = true;
 };
 
 /** Low-lying contraband weed plant hidden between dense corn stalks (4 strains with different models & cash values). */
@@ -248,6 +266,13 @@ private:
 
 	void RefreshWeedVisual();
 	float RespawnTimer = 0.f;
+
+	/** G-06: the three strain models, loaded with the class (no LoadObject when a weed respawns) */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> StrainMeshes[3];
+
+	/** G-06: the strain whose model is on WeedMesh (255 = none yet) */
+	uint8 AppliedStrain = 255;
 };
 
 /** Interactive farm crop plot: Harvest with [2] Hoe, till bare soil, water with [E] for normal speed (unwatered grows 1.8x slower; unharvested rots after 120s). */
@@ -356,12 +381,20 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UInstancedStaticMeshComponent> DenseCornISM;
 
-	/** Half-extents of the dense cornfield in cm (default 3500 x 3500 = 70m x 70m!). */
+	/** Half-extents of the dense cornfield in cm. G-06: 23 x 25 m, inside the farm's ring fence (48 x 52 m). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	float HalfExtentX = 3500.f;
+	float HalfExtentX = 2300.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
-	float HalfExtentY = 3500.f;
+	float HalfExtentY = 2500.f;
+
+	/** G-06: corn height scale (the cluster model is 2.85 m): low enough that a prisoner sees over the parted corn
+	 *  around his feet, high enough that the field still hides what is between the rows */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming", meta = (ClampMin = "0.3"))
+	float CornHeightScaleMin = 0.72f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming", meta = (ClampMin = "0.3"))
+	float CornHeightScaleMax = 0.86f;
 
 	/** Tight spacing between corn clusters (cm) — 135cm gives a dense impenetrable eye-level wall! */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
@@ -378,6 +411,37 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_FieldSeed, BlueprintReadOnly, Category = "RocketYard|Farming")
 	int32 FieldSeed = 20261215;
 
+	/** G-06: spots inside the field where no corn, cob or weed is placed (the farm buildings, the secret clearing) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
+	TArray<FFarmAvoidZone> AvoidZones;
+
+	/** G-06: a fleeing mole turns back once it is this share of the field's smaller half-size from the centre */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming", meta = (ClampMin = "0.1", ClampMax = "1.0"))
+	float MoleLeashFraction = 0.74f;
+
+	/** G-06: the corn material reads the players' places and the last picked cob from here (MPC_Farm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UMaterialParameterCollection> FarmParams;
+
+	/** G-06: the corn's bounds are this much bigger, so swaying stalks at the screen edge are not culled */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming", meta = (ClampMin = "1.0"))
+	float CornBoundsScale = 1.3f;
+
+	virtual void Tick(float DeltaSeconds) override;
+
+	/** G-06: the field's centre and half-size (the mole's leash) */
+	FVector GetFieldCenter() const { return GetActorLocation(); }
+	float GetMoleLeashRadius() const { return FMath::Min(HalfExtentX, HalfExtentY) * MoleLeashFraction; }
+
+	/** G-06 (every machine, cosmetic): the corn around Location shakes for a moment (a cob was picked) */
+	void NotifyHarvestPulse(const FVector& Location);
+
+	/** G-06: the cornfield of this world (there is one), or null */
+	static ADenseCornfieldManager* Find(const UWorld* World);
+
+	/** G-06: the most players the corn material makes room for (MPC_Farm Player0..7) */
+	static constexpr int32 MaxPushers = 8;
+
 private:
 	UFUNCTION()
 	void OnRep_FieldSeed();
@@ -388,4 +452,7 @@ private:
 	bool IsInsideAvoidZone(float WorldX, float WorldY) const;
 
 	bool bBuiltInstances = false;
+
+	/** G-06 (client): the server's FieldSeed has arrived */
+	bool bSeedReceived = false;
 };
