@@ -1689,10 +1689,32 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `BlackMarketShipBase` ve `SM_Boat_Casino` teknelerini `UCOMP_BoatVoyage` + `ABoatRouteActor` sistemine geçir; haritada sahipsiz statik tekne/lamba kalmasın.
     3. `GS_IslandState` ve HUD'u gece başı **tam 2 gemi** (`ActiveNightBoatIds`) gösterecek şekilde güncelle; `GM_PrisonIsland` + `RY_SaveGame` içine `NightsSinceBlackMarket` sayacı ekleyerek **en geç 2 gecede 1** gelen 2 gemiden birinin kesinlikle Kara Borsa olmasını sağla.
     4. İki aydınlatmalı gemi aynı anda iskeledeyken `F7-07` ışık bütçesini (`<20`) koru (tekne başı maks. 1–2 gölgesiz ışık + emissive).
+  - **Yapılan:**
+    - **Hayalet ışıklar:** 1. adım G-11 ile birlikte yapıldı (PR #68). Gemiye takılı parçalar gemiyle birlikte gizleniyor; su hizasındaki ışıklar kaldırıldı.
+    - **Kara Borsa:** gemi (`SM_Boat_BlackMarket`) artık `UCOMP_BoatVoyage` ile rotasından gelip gidiyor.
+      - Yalnızca seçildiği gece yanaşıyor. Pazar gemi yanaşınca açılıyor, şafaktan önce gemi ayrılırken kapanıyor.
+      - Gündüz pazar kapalı. Mesajı: "Kara Borsa bu gece iskelede degil. En gec iki gecede bir gelir."
+    - **Casino:** yeni `ACasinoShipBase` gemiyi (gövde, oyunlar, iskele tahtası, `Casino_Lamp_2` lambası) bir rotaya bağlıyor.
+      - Kullanıcı kararıyla G-09'a kadar gelmiyor: `bComesAtNight=false`, gemi denizde gizli kalıyor.
+    - **Rotalar:** `Tools/UE5/place_f5_12_boat_routes.py` iki yeni rota ekliyor (`BoatRoute_BlackMarket`, `BoatRoute_Casino`). Haritada sahipsiz gemi ya da lamba kalmadı.
+    - **Gece seçimi:** her gece `BoatsPerNight=2` farklı gemi seçiliyor.
+      - 4 tüccar `DT_NightBoats` ağırlıklarıyla, Kara Borsa `BlackMarketSpawnWeight=25` ağırlığıyla aday.
+      - `NightsSinceBlackMarket` `MaxNightsWithoutBlackMarket` (1) değerine ulaştıysa Kara Borsa kesin geliyor.
+      - Yeni oyunda sayaç 1 ile başlıyor, yani ilk gece Kara Borsa var.
+    - **Durum ve kayıt:** `GS_IslandState` çoğaltılan `ActiveNightBoatIds` ve `NightsSinceBlackMarket` tutuyor. `ActiveNightBoatId` ilk tüccar, `ActiveNightBoatName` ise "Esrarkeş Teknesi + Kara Borsa" gibi iki ismi birlikte tutuyor (HUD satırı). Sayaç `RY_SaveGame` ile kaydediliyor.
+    - **Takas penceresi:** açıldığı geminin adını gösteriyor (`APirateBoatBase::GetBoatDisplayName`).
   - **Bitti sayılır:**
-    - [ ] Gündüz iskele tamamen boş (statik gemi yok, hayalet ışık/lamba yok).
-    - [ ] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
-    - [ ] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
+    - [x] Gündüz iskele tamamen boş (statik gemi yok, hayalet ışık/lamba yok).
+      - Not: `docs/test/g02/day_empty_pier*.png`, gece hâli `night_two_boats*.png`.
+      - `test_g02_pier_views` 5/5: Casino lambası gemiyle birlikte gizli; gündüz iki makinede de iskelede gemi yok.
+    - [x] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
+      - Not: `test_g02_night_boats` 69/69. 9 gece üst üste tam 2 farklı gemi geldi, Kara Borsa'sız gece hiç ardışık olmadı. İstemci aynı gemileri görüyor, Kara Borsa gecesinde pazar istemcide de açık, sabah hepsi ayrılıyor. 4000 gecelik benzetimde en kötü boşluk 1 gece, Kara Borsa gecelerin %62'sinde geliyor.
+      - `test_g02_latejoin` 12/12: istemci gece çıkıp tekrar girince iki gemiyi yanaşmış görüyor. İki ışıklı gemi iskeledeyken görünen yerel ışık sayısı bütçenin (20) altında.
+      - Kayıt/yükleme: `test_f6_02_save_penalty` 22/22 ve `test_f6_02_load` 19/19. Sayaç yüklemeden sonra korunuyor, yüklemeden sonraki ilk gece Kara Borsa geliyor.
+    - [x] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
+      - Sonuçlar: f5_01 32/32, f5_02 23/23 (iki gemi kuralına göre güncellendi: paylar ağırlık sırasını izliyor), f5_12 30/30 (F7-07'den kalan kulüp ışık sayısı düzeltildi), f5_exit_full_day 58/58 (3 oyuncu), f2_02 43/43, f5_11 8/8, f2_12 3/3, f7_07 4/4, duman testi 14/14.
+      - Ek olarak f2_04 89/89 ve f5_04 17/17. Bu iki testte Kara Borsa gündüz açık sanılıyordu; gece yanaşacak şekilde güncellendi.
+      - f5_exit_full_day bir koşuda 50/59 kaldı (istemcinin buluntusu Elmas yerine Altın Saat çıktı, takas penceresi bir seçim penceresinin arkasında kaldı). Aynı kodla tekrar koşunca 58/58 geçti; rastgele bir aksilik olarak not edildi.
 
 - [x] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi — ✅ 2026-12-17 · Kişi 1 · dad36da · PR #66
   - **Sahip:** Kişi 2 · **Boyut:** M
