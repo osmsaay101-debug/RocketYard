@@ -40,6 +40,34 @@ namespace
 	// Everything closer than this to the cabin's centre is inside it
 	constexpr float CabinInsideRadius = 450.f;
 
+	/** G-14: moves the prisoner without dropping him inside someone else; if no free spot is found he goes there anyway */
+	void TeleportPrisoner(ACharacter* Prisoner, AController* Controller, const FVector& Where, const FRotator& Facing)
+	{
+		if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+		{
+			Move->StopMovementImmediately();
+		}
+		if (!Prisoner->TeleportTo(Where, Facing, false, false))
+		{
+			Prisoner->TeleportTo(Where, Facing, false, true);
+		}
+		if (Controller)
+		{
+			Controller->ClientSetRotation(Facing);
+		}
+	}
+
+	/** G-14: passengers still in the game (one who left leaves a null behind) */
+	int32 LivePassengers(const TArray<TObjectPtr<APlayerState>>& Seated)
+	{
+		int32 Count = 0;
+		for (const APlayerState* PS : Seated)
+		{
+			Count += PS ? 1 : 0;
+		}
+		return Count;
+	}
+
 	FTransform CabinSeatLocal(int32 Index)
 	{
 		// Two rows along the walls, front to back, every chair facing the windscreen (+X)
@@ -494,9 +522,12 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	// G-14: once the rocket lifts off, the cabin room (and everyone in its chairs) climbs and shakes with it
-	if (bHasLaunched && FinishedRocket)
+	if (bHasLaunched)
 	{
-		CabinRoot->SetWorldLocation(CabinOrigin + (FinishedRocket->GetActorLocation() - RocketRestLocation));
+		if (FinishedRocket)
+		{
+			CabinRoot->SetWorldLocation(CabinOrigin + (FinishedRocket->GetActorLocation() - RocketRestLocation));
+		}
 		if (CabinSpots.Num() > 0 && CabinSpots[0] && CabinSpots[0]->IsUsable())
 		{
 			UpdateCabinSpots(); // clients learn of the launch from bHasLaunched
@@ -540,7 +571,7 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	{
 		PC->Client_OpenRocketAssemblyUI(this);
 	}
-	else if (SeatedPrisoners.Num() >= MaxSeatCapacity)
+	else if (LivePassengers(SeatedPrisoners) >= MaxSeatCapacity)
 	{
 		PC->Client_OpenRocketAssemblyUI(this); // Full: the same screen sells an extra seat
 	}
@@ -680,7 +711,7 @@ void ARocketSiteBase::UseCabinSpot(APC_PrisonerController* Player, ARocketCabinD
 		{
 			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kemerin bagli. Kalkisa %d saniye!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
 		}
-		else if (SeatedPrisoners.Num() >= MaxSeatCapacity || FindFreeSeat(Spot->GetSeatIndex()) == INDEX_NONE)
+		else if (LivePassengers(SeatedPrisoners) >= MaxSeatCapacity || FindFreeSeat(Spot->GetSeatIndex()) == INDEX_NONE)
 		{
 			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Koltuklar dolu. Disaridaki konsoldan yeni koltuk alinabilir.")), ENotifySeverity::Warning);
 		}
@@ -701,12 +732,7 @@ bool ARocketSiteBase::EnterCabin(APC_PrisonerController* Player)
 	}
 	const FRotator Facing(0.f, CabinYaw + CabinArriveYaw, 0.f);
 	const FVector Arrive = CabinRoot->GetComponentTransform().TransformPosition(CabinArriveLocal) + FVector(0.f, 0.f, Prisoner->GetSimpleCollisionHalfHeight() + 5.f);
-	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
-	{
-		Move->StopMovementImmediately();
-	}
-	Prisoner->TeleportTo(Arrive, Facing, false, true);
-	Player->ClientSetRotation(Facing);
+	TeleportPrisoner(Prisoner, Player, Arrive, Facing);
 	Player->Client_ShowStatusMessage(FText::FromString(TEXT("Roketin icindesin. Bir koltuga otur ve kemerini bagla!")), ENotifySeverity::Success);
 	return true;
 }
@@ -724,12 +750,7 @@ bool ARocketSiteBase::ExitCabin(APC_PrisonerController* Player)
 		return false;
 	}
 	const FRotator Facing(0.f, GetActorRotation().Yaw + 180.f, 0.f);
-	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
-	{
-		Move->StopMovementImmediately();
-	}
-	Prisoner->TeleportTo(GetOutsideSpot(), Facing, false, true);
-	Player->ClientSetRotation(Facing);
+	TeleportPrisoner(Prisoner, Player, GetOutsideSpot(), Facing);
 	return true;
 }
 
@@ -890,6 +911,9 @@ bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player, int32 Preferre
 		return false;
 	}
 
+	// A passenger who left the game frees his seat
+	SeatedPrisoners.RemoveAll([](const TObjectPtr<APlayerState>& PS) { return PS == nullptr; });
+
 	if (SeatedPrisoners.Num() >= MaxSeatCapacity || SeatedPrisoners.Contains(Player->PlayerState))
 	{
 		return false;
@@ -941,9 +965,7 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 		ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
 		if (Prisoner && !Prisoner->IsSeated() && IsInCabin(Prisoner))
 		{
-			const FRotator Facing(0.f, GetActorRotation().Yaw + 180.f, 0.f);
-			Prisoner->TeleportTo(GetOutsideSpot(), Facing, false, true);
-			PC->ClientSetRotation(Facing);
+			TeleportPrisoner(Prisoner, PC, GetOutsideSpot(), FRotator(0.f, GetActorRotation().Yaw + 180.f, 0.f));
 		}
 	}
 
