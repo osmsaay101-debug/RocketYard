@@ -13,6 +13,7 @@
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Net/UnrealNetwork.h"
+#include "Engine/OverlapResult.h"
 
 // ============================================================================
 // AMineShaftRockLayer (Exact 259cm x 259cm Cage-Width Diggable Rock Plug)
@@ -446,6 +447,8 @@ AMineElevator::AMineElevator()
 	bAlwaysRelevant = true;
 	SetNetUpdateFrequency(30.f);
 	PrimaryActorTick.bCanEverTick = true;
+	// G-05: the cage moves before physics, so riders standing on it (their MovementBase) follow it the same frame
+	PrimaryActorTick.TickGroup = TG_PrePhysics;
 
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
 	RootComponent = RootScene;
@@ -556,8 +559,36 @@ void AMineElevator::BeginPlay()
 	{
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
 	}
-	SetHatchPawnCollisionSolid(!bIsHatchOpen);
+	if (HasAuthority())
+	{
+		SetHatchPawnCollisionSolid(!bIsHatchOpen);
+		InitialCageZ = CurrentCageZ;
+	}
+	else
+	{
+		OnRep_HatchCollision();
+	}
+	HatchOpenAlpha = bIsHatchOpen ? 1.f : 0.f;
+	if (FloorHatchMesh)
+	{
+		FloorHatchMesh->SetRelativeRotation(FRotator(HatchOpenAlpha * 88.f, 0.f, 0.f));
+	}
 	UpdateCableAndPulleyVisuals(0.f);
+}
+
+void AMineElevator::OnRep_InitialCageZ()
+{
+	CurrentCageZ = InitialCageZ;
+	if (CageMesh)
+	{
+		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, CurrentCageZ));
+	}
+	UpdateCableAndPulleyVisuals(0.f);
+}
+
+void AMineElevator::OnRep_HatchCollision()
+{
+	SetHatchPawnCollisionSolid(bHatchCollisionSolid);
 }
 
 void AMineElevator::SetHatchPawnCollisionSolid(bool bSolid)
@@ -589,6 +620,8 @@ void AMineElevator::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(AMineElevator, DugDepthCm);
 	DOREPLIFETIME(AMineElevator, TargetCageZ);
 	DOREPLIFETIME(AMineElevator, bIsHatchOpen);
+	DOREPLIFETIME_CONDITION(AMineElevator, InitialCageZ, COND_InitialOnly);
+	DOREPLIFETIME_CONDITION_NOTIFY(AMineElevator, bHatchCollisionSolid, COND_None, REPNOTIFY_Always);
 }
 
 void AMineElevator::OnRep_HatchState()
@@ -597,6 +630,99 @@ void AMineElevator::OnRep_HatchState()
 	if (bIsHatchOpen)
 	{
 		SetHatchPawnCollisionSolid(false);
+	}
+}
+
+void AMineElevator::FindPawnsInHatchOpening(TArray<APawn*>& OutPawns) const
+{
+	OutPawns.Reset();
+	if (!FloorHatchMesh || !GetWorld())
+	{
+		return;
+	}
+	FCollisionObjectQueryParams PawnObjParams;
+	PawnObjParams.AddObjectTypesToQuery(ECC_Pawn);
+	// The box the hatch always tested before turning solid finds who is near the opening. G-05: a capsule only touching
+	// the edge stands on the cage floor (the cage is 259 cm, the opening 128, so a rider anywhere touches it); only a
+	// pawn whose centre is over the opening would end up inside the hatch.
+	const FVector OpeningCenter = FloorHatchMesh->GetComponentTransform().TransformPosition(FVector(72.f, 0.f, 3.f));
+	const FQuat HatchQuat = FloorHatchMesh->GetComponentQuat();
+	TArray<FOverlapResult> Hits;
+	GetWorld()->OverlapMultiByObjectType(Hits, OpeningCenter, HatchQuat, PawnObjParams, FCollisionShape::MakeBox(FVector(64.f, 64.f, 18.f)));
+	for (const FOverlapResult& Hit : Hits)
+	{
+		APawn* Pawn = Cast<APawn>(Hit.GetActor());
+		if (!Pawn)
+		{
+			continue;
+		}
+		const FVector Local = HatchQuat.UnrotateVector(Pawn->GetActorLocation() - OpeningCenter);
+		if (FMath::Abs(Local.X) < HatchOpeningHalfCm && FMath::Abs(Local.Y) < HatchOpeningHalfCm)
+		{
+			OutPawns.AddUnique(Pawn);
+		}
+	}
+}
+
+void AMineElevator::RequestCageMove(float NewCageZ, int32 NewFloor)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	if (!bIsHatchOpen && bHatchCollisionSolid)
+	{
+		bMovePending = false;
+		StartCageMove(NewCageZ, NewFloor);
+		return;
+	}
+	// G-05: the cage does not leave with a hole in its floor. Shut the hatch first; Tick starts the move once the
+	// hatch is down and solid under the riders.
+	if (bIsHatchOpen)
+	{
+		bIsHatchOpen = false;
+		OnRep_HatchState();
+	}
+	if (!bMovePending)
+	{
+		PendingSince = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	}
+	bMovePending = true;
+	PendingCageZ = NewCageZ;
+	PendingFloor = NewFloor;
+}
+
+void AMineElevator::StartCageMove(float NewCageZ, int32 NewFloor)
+{
+	TargetFloor = NewFloor;
+	if (!FMath::IsNearlyEqual(NewCageZ, TargetCageZ, 1.f))
+	{
+		TargetCageZ = NewCageZ;
+		Multicast_PlayWinchSFX(false);
+	}
+}
+
+void AMineElevator::NudgePawnsOffHatch()
+{
+	TArray<APawn*> Pawns;
+	FindPawnsInHatchOpening(Pawns);
+	if (!FloorHatchMesh)
+	{
+		return;
+	}
+	const FVector OpeningCenter = FloorHatchMesh->GetComponentTransform().TransformPosition(FVector(72.f, 0.f, 0.f));
+	const FQuat HatchQuat = FloorHatchMesh->GetComponentQuat();
+	for (APawn* Pawn : Pawns)
+	{
+		// Out to the solid ring of the cage floor, across the nearer edge of the opening
+		FVector Local = HatchQuat.UnrotateVector(Pawn->GetActorLocation() - OpeningCenter);
+		const bool bAlongX = FMath::Abs(Local.X) >= FMath::Abs(Local.Y);
+		FVector::FReal& Axis = bAlongX ? Local.X : Local.Y;
+		Axis = (Axis >= 0.f ? 1.f : -1.f) * NudgedRiderOffsetCm;
+		Local.Z = 0.f;
+		FVector Spot = OpeningCenter + HatchQuat.RotateVector(Local);
+		Spot.Z = FMath::Max(Pawn->GetActorLocation().Z, OpeningCenter.Z + 100.f);
+		Pawn->TeleportTo(Spot, Pawn->GetActorRotation(), false, true);
 	}
 }
 
@@ -620,21 +746,32 @@ void AMineElevator::Tick(float DeltaSeconds)
 		FloorHatchMesh->SetRelativeRotation(FRotator(HatchOpenAlpha * 88.f, 0.f, 0.f));
 	}
 
-	// Restore solid walkable collision ONLY once hatch is completely flat shut and no pawn overlaps the opening
-	if (!bIsHatchOpen && HatchOpenAlpha <= 0.02f && !bHatchCollisionSolid && FloorHatchMesh && GetWorld())
+	// Restore solid walkable collision ONLY once hatch is completely flat shut and no pawn overlaps the opening.
+	// G-05: the server decides and sends it (bHatchCollisionSolid), so every machine gets its floor back together.
+	if (HasAuthority() && !bIsHatchOpen && HatchOpenAlpha <= 0.02f && !bHatchCollisionSolid && FloorHatchMesh && GetWorld())
 	{
-		FCollisionObjectQueryParams PawnObjParams;
-		PawnObjParams.AddObjectTypesToQuery(ECC_Pawn);
-		const FVector HatchWorldCenter = FloorHatchMesh->GetComponentTransform().TransformPosition(FVector(72.f, 0.f, 3.f));
-		const bool bPawnInOpening = GetWorld()->OverlapAnyTestByObjectType(
-			HatchWorldCenter,
-			FloorHatchMesh->GetComponentQuat(),
-			PawnObjParams,
-			FCollisionShape::MakeBox(FVector(64.f, 64.f, 18.f)));
-		if (!bPawnInOpening)
+		TArray<APawn*> InOpening;
+		FindPawnsInHatchOpening(InOpening);
+		if (InOpening.Num() == 0)
 		{
 			SetHatchPawnCollisionSolid(true);
 		}
+		else if (bMovePending && GetWorld()->GetTimeSeconds() - PendingSince > 1.5)
+		{
+			// Somebody stands where the hatch goes and the cage is waiting: step them aside onto the cage floor
+			NudgePawnsOffHatch();
+		}
+	}
+
+	// G-05: a move asked for while the hatch was open starts now that the hatch is a floor again
+	if (HasAuthority() && bMovePending && !bIsHatchOpen && bHatchCollisionSolid)
+	{
+		bMovePending = false;
+		StartCageMove(PendingCageZ, PendingFloor);
+	}
+	if (HasAuthority())
+	{
+		InitialCageZ = CurrentCageZ;
 	}
 
 	// Animate tactile button push-in / spring-back on the 4 control buttons
@@ -683,6 +820,63 @@ void AMineElevator::Tick(float DeltaSeconds)
 			Multicast_PlayWinchSFX(true);
 		}
 	}
+	UpdateRiderRockPassThrough(bWasMovingLastTick);
+}
+
+void AMineElevator::UpdateRiderRockPassThrough(bool bCageMoving)
+{
+	AActor* Rock = LinkedVoxelMine.Get();
+	if (!Rock && (bCageMoving || RidersPassingRock.Num() > 0) && GetWorld())
+	{
+		for (TActorIterator<AVoxelMineGrid> It(GetWorld()); It; ++It)
+		{
+			if (It->LinkedElevator == this)
+			{
+				Rock = *It;
+				break;
+			}
+		}
+	}
+	TArray<APawn*> Inside;
+	if (bCageMoving && Rock && CageMesh && GetWorld())
+	{
+		// The cage is 259 cm square; a rider is anyone standing on its floor or just above it
+		const FTransform CageXf = CageMesh->GetComponentTransform();
+		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
+		{
+			const FVector Local = CageXf.InverseTransformPosition(It->GetActorLocation());
+			if (FMath::Abs(Local.X) < 130.f && FMath::Abs(Local.Y) < 130.f && Local.Z > -40.f && Local.Z < 300.f)
+			{
+				Inside.Add(*It);
+			}
+		}
+	}
+	for (int32 i = RidersPassingRock.Num() - 1; i >= 0; --i)
+	{
+		APawn* Rider = RidersPassingRock[i].Get();
+		if (!Rider || !Inside.Contains(Rider))
+		{
+			if (Rider && Rock)
+			{
+				if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Rider->GetRootComponent()))
+				{
+					Body->IgnoreActorWhenMoving(Rock, false);
+				}
+			}
+			RidersPassingRock.RemoveAt(i);
+		}
+	}
+	for (APawn* Rider : Inside)
+	{
+		if (!RidersPassingRock.Contains(Rider))
+		{
+			if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Rider->GetRootComponent()))
+			{
+				Body->IgnoreActorWhenMoving(Rock, true);
+				RidersPassingRock.Add(Rider);
+			}
+		}
+	}
 }
 
 void AMineElevator::UpdateCableAndPulleyVisuals(float DeltaZ)
@@ -723,9 +917,8 @@ void AMineElevator::AddDugDepthCm(float ExtraDepthCm)
 		return;
 	}
 	DugDepthCm += ExtraDepthCm;
-	// Automatically lower the elevator smoothly down onto the freshly dug floor!
-	TargetCageZ = -DugDepthCm;
-	Multicast_PlayWinchSFX(false);
+	// Lower the cage onto the freshly dug floor (G-05: once the hatch is shut under the riders)
+	RequestCageMove(-DugDepthCm, TargetFloor);
 }
 
 bool AMineElevator::DigRockUnderCage(ACH_Prisoner* Miner, const FVector& HitLocation)
@@ -790,11 +983,9 @@ void AMineElevator::CommandMoveToFloor(int32 DesiredFloor)
 	const int32 Clamped = FMath::Clamp(DesiredFloor, 0, MaxUnlockedFloor);
 	const float MaxAllowedDepth = FMath::Max(DugDepthCm, 0.f);
 	const float DesiredZ = -FMath::Min(static_cast<float>(Clamped) * FloorSpacingCm, MaxAllowedDepth);
-	if (!FMath::IsNearlyEqual(DesiredZ, TargetCageZ, 1.f))
+	if (!FMath::IsNearlyEqual(DesiredZ, bMovePending ? PendingCageZ : TargetCageZ, 1.f))
 	{
-		TargetFloor = Clamped;
-		TargetCageZ = DesiredZ;
-		Multicast_PlayWinchSFX(false);
+		RequestCageMove(DesiredZ, Clamped);
 	}
 }
 
@@ -802,8 +993,9 @@ void AMineElevator::BuildValidFloorStops(TArray<float>& OutStops) const
 {
 	OutStops.Reset();
 	OutStops.Add(0.f); // Floor 0 = Zemin (Oda 1)
-	for (float LayerZ : { 520.f, 1040.f, 1560.f })
+	for (int32 Floor = 1; Floor <= 3; ++Floor)
 	{
+		const float LayerZ = Floor * FloorSpacingCm;
 		if (DugDepthCm >= LayerZ - 10.f)
 		{
 			OutStops.Add(-LayerZ);
@@ -947,6 +1139,15 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 
 	if (IsAimingAtFloorHatch(Interactor))
 	{
+		// G-05: no hole in the floor while the cage travels or is about to
+		if (!bIsHatchOpen && (bMovePending || !FMath::IsNearlyEqual(CurrentCageZ, TargetCageZ, 0.5f)))
+		{
+			if (PC)
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor hareket ederken zemin kapagi acilmaz.")), ENotifySeverity::Warning);
+			}
+			return;
+		}
 		bIsHatchOpen = !bIsHatchOpen;
 		OnRep_HatchState();
 		if (PC)
@@ -974,7 +1175,7 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 	float BestDiff = FLT_MAX;
 	for (int32 i = 0; i < Stops.Num(); ++i)
 	{
-		const float Diff = FMath::Abs(TargetCageZ - Stops[i]);
+		const float Diff = FMath::Abs((bMovePending ? PendingCageZ : TargetCageZ) - Stops[i]);
 		if (Diff < BestDiff)
 		{
 			BestDiff = Diff;
@@ -1019,15 +1220,8 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 
 	if (NextIdx != CurIdx)
 	{
-		// Auto-close floor hatch before moving so riders can never fall through the floor opening!
-		if (bIsHatchOpen)
-		{
-			bIsHatchOpen = false;
-			OnRep_HatchState();
-		}
-		TargetCageZ = Stops[NextIdx];
-		TargetFloor = NextIdx;
-		Multicast_PlayWinchSFX(false);
+		// G-05: shut the hatch first; the cage leaves only once the hatch is a solid floor again
+		RequestCageMove(Stops[NextIdx], NextIdx);
 	}
 
 	if (PC && !ActionMsg.IsEmpty())
