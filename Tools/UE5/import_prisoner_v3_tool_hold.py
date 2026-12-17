@@ -2,15 +2,18 @@
 
 Run with the editor closed:
 UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=Tools/UE5/import_prisoner_v3_tool_hold.py
+Set RY_TOOL_HOLD_KINDS=Flash to import only the flashlight clips (G-02); unset imports every clip and both arms.
 """
 
 import os
 import unreal
 
 UE_RIG = "/Game/Art/Characters/Rigged"
+# F7-03 moved the raw FBX files to SourceArt/
 RIG_DIR = os.path.join(
-    unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_content_dir()), "Art", "Characters", "Rigged"
+    unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "SourceArt", "Art", "Characters", "Rigged"
 )
+ONLY = [k for k in os.environ.get("RY_TOOL_HOLD_KINDS", "").split(",") if k]
 LIB = unreal.EditorAssetLibrary
 
 
@@ -59,12 +62,14 @@ def run():
     skeleton = LIB.load_asset(f"{UE_RIG}/SK_Prisoner_V3_Clean_Skeleton")
     for clip in ("Idle", "Walk", "Run", "Jump"):
         for kind in ("Hold", "Flash"):
+            if ONLY and kind not in ONLY:
+                continue
             name = f"Anim_Prisoner_V3_{clip}_{kind}"
             import_fbx(name, anim_options(skeleton))
             LIB.save_asset(f"{UE_RIG}/{name}", only_if_is_dirty=False)
             unreal.log(f"[TOOL_HOLD_OK] {name}")
 
-    for name in ("SM_Prisoner_V3_FPArm", "SM_Prisoner_V3_FPArm_Flash"):
+    for name in () if ONLY else ("SM_Prisoner_V3_FPArm", "SM_Prisoner_V3_FPArm_Flash"):
         arm = import_fbx(name, static_options())
         arm.set_material(0, LIB.load_asset(f"{UE_RIG}/M_SK_Prisoner_V3"))
         LIB.save_asset(f"{UE_RIG}/{name}", only_if_is_dirty=False)
