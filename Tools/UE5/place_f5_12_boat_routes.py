@@ -16,6 +16,9 @@ BOATS = {
     "SM_Boat_Weed": NORTH,
     "SM_Boat_StripClub_Hull": NORTH,
     "SM_Boat_Antique": SOUTH,
+    # G-02: the black-market ship (south of the pier's east end) and the casino ship (south of its west end) sail too
+    "SM_Boat_BlackMarket": SOUTH,
+    "SM_Boat_Casino": SOUTH,
 }
 GUARD_MESH = "SM_Boat_GuardShip"
 GUARD_SHIFT_RIGHT = -250.0     # along the hull's right vector, off the buoy line
@@ -80,3 +83,4 @@ for a in actors:
 
 unreal.EditorLevelLibrary.save_current_level()
 unreal.log_warning("F512ROUTE saved")
+unreal.SystemLibrary.execute_console_command(None, "QUIT_EDITOR")  # G-02: closes the editor when run from the command line

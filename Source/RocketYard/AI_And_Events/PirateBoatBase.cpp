@@ -416,6 +416,24 @@ void APirateBoatBase::OnRep_Presence()
 	}
 }
 
+FText APirateBoatBase::GetBoatDisplayName() const
+{
+	const FName Id = GetBoatId();
+	if (NightBoatsTable && !Id.IsNone())
+	{
+		TArray<FNightBoatRow*> Rows;
+		NightBoatsTable->GetAllRows<FNightBoatRow>(TEXT("GetBoatDisplayName"), Rows);
+		for (const FNightBoatRow* Row : Rows)
+		{
+			if (Row && Row->BoatId == Id && !Row->BoatDisplayName.IsEmpty())
+			{
+				return Row->BoatDisplayName;
+			}
+		}
+	}
+	return (BoatIndex >= 0 && BoatIndex < NumBoatSpots) ? FText::FromString(BoatSpots[BoatIndex].Label) : FText::GetEmpty();
+}
+
 int32 APirateBoatBase::GetBuyPriceForItem(FName BoatId, const FInventoryItemData& Item) const
 {
 	// F6-02: while the quota reward is cut the night boats pay less (the multiplier is replicated, the UI agrees)

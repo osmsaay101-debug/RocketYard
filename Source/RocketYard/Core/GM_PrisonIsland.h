@@ -44,6 +44,18 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> NightBoatsTable;
 
+	/** G-02: boats that come to the dorm pier every night (traders from DT_NightBoats and the black market) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "1", ClampMax = "5"))
+	int32 BoatsPerNight = 2;
+
+	/** G-02: the black market's weight next to the DT_NightBoats SpawnWeights, on a night it is not forced */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
+	float BlackMarketSpawnWeight = 25.f;
+
+	/** G-02: at most this many nights in a row pass without the black market; the next night it is one of the boats */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
+	int32 MaxNightsWithoutBlackMarket = 1;
+
 	/** F6-02: what a missed quota costs (row "Default", FQuotaPenaltyRow) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> QuotaPenaltyTable;
@@ -120,8 +132,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void SelectNightBoat();
 
-	/** F5-02 test: picks the night boat Nights times with the same weighted roll SelectNightBoat uses, changing nothing.
-	 *  Returns the picked BoatIds (NAME_None = no boat that night). */
+	/** F5-02 / G-02 test: picks the night's boats Nights times with the same roll SelectNightBoat uses, carrying the
+	 *  black-market count from night to night but changing nothing in the game. Returns BoatsPerNight BoatIds per
+	 *  night, one night after the other. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Test")
 	TArray<FName> Debug_SimulateNightBoats(int32 Nights);
 
@@ -178,8 +191,10 @@ private:
 
 	float GetDurationForPhase(EDayPhase Phase) const;
 
-	/** F5-02: weighted pick of a DT_NightBoats row by SpawnWeight; false when the table has no row with weight > 0 */
-	bool PickNightBoat(FName& OutBoatId, FText& OutBoatName);
+	/** G-02: the night's boats: BoatsPerNight different ones, weighted (DT_NightBoats SpawnWeight, the black market
+	 *  BlackMarketSpawnWeight); the black market for sure after MaxNightsWithoutBlackMarket nights without it.
+	 *  Traders come first, the black market last. */
+	void PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName>& OutIds, TArray<FText>& OutNames);
 	FRandomStream NightBoatRng;
 	void ApplyPhaseState(EDayPhase NewPhase);
 };

@@ -1,5 +1,6 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/DockNpc.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -25,6 +26,7 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 {
 	bReplicates = true;
 	bAlwaysRelevant = true;
+	PrimaryActorTick.bCanEverTick = true;
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> BMTableFinder(TEXT("/Game/Data/DT_BlackMarket.DT_BlackMarket"));
 	if (BMTableFinder.Succeeded())
@@ -34,6 +36,8 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
+
+	Voyage = CreateDefaultSubobject<UCOMP_BoatVoyage>(TEXT("Voyage"));
 
 	StallMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StallMesh"));
 	StallMesh->SetupAttachment(Root);
@@ -67,7 +71,60 @@ void ABlackMarketShipBase::BeginPlay()
 	{
 		SetActorLocationAndRotation(MarketSpot, FRotator(0.f, MarketYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	}
+	// G-02: the ship moored next to the stall sails in and out (every machine finds the same map actors)
+	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_BlackMarket")) }, NAME_None, true);
+	Voyage->OnVoyageChanged.AddDynamic(this, &ABlackMarketShipBase::HandleVoyageChanged);
 	OnRep_IsDocked();
+}
+
+void ABlackMarketShipBase::SetTonight(bool bTonight)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	bWantedTonight = bTonight;
+	if (Voyage->GetNumBoatActors() == 0)
+	{
+		SetDocked(bTonight); // no ship model on this map: the market just opens and closes
+		return;
+	}
+	if (bTonight)
+	{
+		Voyage->StartArrive(); // the market opens when the ship has moored (HandleVoyageChanged)
+	}
+	else
+	{
+		SetDocked(false);
+		if (Voyage->GetVoyageState() != EBoatVoyageState::Away)
+		{
+			Voyage->StartLeave();
+		}
+	}
+}
+
+void ABlackMarketShipBase::HandleVoyageChanged(EBoatVoyageState NewState)
+{
+	if (HasAuthority())
+	{
+		SetDocked(NewState == EBoatVoyageState::Docked && bWantedTonight);
+	}
+}
+
+void ABlackMarketShipBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	// G-02: the ship casts off before dawn, so the pier is empty when the day starts
+	if (HasAuthority() && bWantedTonight && Voyage->GetNumBoatActors() > 0)
+	{
+		const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
+		if (IslandState && IslandState->CurrentPhase == EDayPhase::Night
+			&& IslandState->GetPhaseTimeRemaining() <= Voyage->LeaveSeconds + LeaveBeforeDawnSeconds)
+		{
+			SetTonight(false);
+		}
+	}
 }
 
 void ABlackMarketShipBase::SetDocked(bool bNewDocked)
@@ -107,7 +164,7 @@ void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kacakci aksam kontrolunde saklaniyor. Gece olunca geri gelir.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa bu gece iskelede degil. En gec iki gecede bir gelir.")));
 		}
 	}
 }

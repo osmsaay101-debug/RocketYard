@@ -197,9 +197,10 @@ def c_riders():
     club = labels["StripClub_Hull"]
     T.check("client: the deck lanterns sail with their boats %s" % posts,
             posts["Rich"] == 2 and posts["Weed"] == 2 and posts["Antique"] == 2 and posts["GuardShip"] >= 2)
-    T.check("client: the club's dancer, bartender, disco ball and 4 lights sail with it",
+    # F7-07 (4404659) merged the club's four lights into one (StagePink)
+    T.check("client: the club's dancer, bartender, disco ball and its light sail with it",
             all(any(w in x for x in club) for w in ("Dancer", "Bartender", "DiscoBall", "Interior", "Gangplank"))
-            and sum(1 for x in club if "Light_" in x) == 4)
+            and sum(1 for x in club if "Light_" in x) >= 1)
     now = rel(1)
     drift = max(abs(now[n][a] - S["rel_moving"][n].get(a, -999)) for n in now if n != "GuardShip" for a in now[n])
     T.check("client: riders keep their place on the deck while sailing (max %d cm)" % drift, drift <= 5)
