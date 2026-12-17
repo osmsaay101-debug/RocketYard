@@ -1655,7 +1655,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 ### Maddeler
 <!-- - [ ] **G-01** Başlık — Sahip · Boyut · Dosyalar · Sorun · Yapılacak · Bitti sayılır (ilgili testler dahil) -->
 
-- [ ] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-01-fener
+- [x] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — ✅ 2026-12-17 · Kişi 1 · d6da7b9 · PR #63
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Player/COMP_PrisonerTools.cpp/.h`, `Player/CH_Prisoner.cpp` (ışın), `Tools/Tests/test_g01_flashlight.py`
   - **Sorun:** (2026-12-17, kullanıcı bildirdi; `test_g01_flashlight` main'de 8/12)
@@ -1667,9 +1667,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Parlaklığı düşür; seviye çarpanı menzile ve koniye gitsin, parlaklığa az.
     3. Birinci şahıs pozu: ön kol aşağıdan gelsin, fener ileri baksın.
   - **Bitti sayılır:**
-    - [ ] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
-    - [ ] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
-    - [ ] Duman testi 14/14; `test_f7_07_lights` ve `test_f7_09_eight_players` geçiyor.
+    - [x] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
+    - [x] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
+      - Not: `docs/test/g01/` (önce: `before_fp_on.png`, sonra: `after_fp_on.png` ve `after_fp_off.png`). Denizin camgöbeği parlaklığı fener kapalıyken de aynı; fenerden değil, G-11'e ayrıldı.
+    - [x] Duman testi 14/14; `test_f7_07_lights` 4/4 ve `test_f7_09_eight_players` 7/7 geçiyor.
 
 > **G-02..G-09 uygulama sırası & harita kilidi (2026-12-17, teknik pre-mortem):**
 > - **Dalga 1 (haritaya dokunulmaz, paralel):** `G-04` (hücre kilidi), `G-03` (ağaç kesme 3+ kişi + odun paylaşımı), `G-05` (maden asansörü & animasyon).
@@ -1802,6 +1803,28 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
     - [ ] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_03_boat_patience`, `test_f5_12_boat_routes`, `test_f7_07_lights`, `test_f7_09_eight_players`, yeni `test_g09_boat_interiors` ve F0-08 duman testi geçiyor.
+- [x] **G-10** Fener üçüncü şahıs pozu: fener kalça hizasında, ışın baştan çıkıyor — ✅ 2026-12-17 · Kişi 1 · 729b30a · PR #63
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`, `Player/COMP_PrisonerTools.cpp` (ışının yeri)
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu) Diğer oyuncular feneri tutanı görünce fener göbek altında, kalça hizasında duruyor (`docs/test/g10/before_clip_*.png`, klibin Blender görüntüsü); ışın ise baştan çıkıyor.
+    - Düzeltme: ilk yazımdaki "parmaklar açık" yanlıştı. `test_g01_flashlight` sahne kamerasının ilk resmi bayat bir kareydi (klipte yumruk kapalı). Test artık önce bir ısınma resmi alıyor.
+  - **Yapılan:**
+    - `Flash` pozu: bilek göğüs önünde (yerden 96 cm, gövdenin 22 cm önünde), fener yatay ileri, başparmak üstte, yumruk biraz daha sıkı. `Hold` pozuna dokunulmadı; yalnızca 4 fener klibi yeniden üretildi (`blender -b -P … -- Flash`).
+    - İçe aktarma betiği F7-03'ten beri boş klasöre bakıyordu; `SourceArt/` yapıldı, `RY_TOOL_HOLD_KINDS=Flash` ile yalnızca fener klipleri alınabiliyor.
+    - Dışarıdan bakan için ışın fenerin ucundan çıkıyor; kendi birinci şahıs görüşünde kamerada kalıyor.
+  - **Bitti sayılır:**
+    - [x] Fener göğüs hizasında, yumruk kapalı, ileri bakıyor (önden ve yandan görüntü).
+      - Not: `docs/test/g10/after_tp_front.png`, `after_tp_side.png`; ölçüm: fener ucu yerden 84 cm (baş 124 cm), gövdenin 41 cm önünde.
+    - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
+      - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
+
+- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız)
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
+  - **Bitti sayılır:**
+    - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
