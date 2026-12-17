@@ -1694,7 +1694,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
 
-- [ ] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-03-agac-kesme
+- [x] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi — ✅ 2026-12-17 · Kişi 1 · dad36da · PR #66
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `WorkStations/ChoppableTree.*`, `WorkStations/RYWorkCoopSubsystem.*`, `Player/COMP_PrisonerTools.*`
   - **Sorun:**
@@ -1705,16 +1705,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `SetChopperPriority`, `PriorityChopper` ve 10 sn kişi kilidini tamamen kaldır; düşen odunları **herkes toplayabilsin**.
     3. Kilit kalkınca en yakın tek oyuncunun 6 kütüğü doğduğu karede yutmasını önlemek için kısa `0.45 sn` spawn koruma süresi ve ayrık düşme konumları ekle; `AFallenLogPickup` idle tick'ini ve `Rhythm` haritasını temizle.
   - **Bitti sayılır:**
-    - [ ] 3–4 oyuncu aynı ağacı aynı anda kesip devirdiğinde sıfır donma/takılma.
+    - [x] 3–4 oyuncu aynı ağacı aynı anda kesip devirdiğinde sıfır donma/takılma.
       - Tek bilgisayarda 4 oyunculu PIE'de (3 ve 4 kesici, gecikmesiz ve PktLag 150) en kötü kare 33–53 ms; 100 ms'yi geçen kare yok. Ama main'de de donma çıkmadı, yani donma PIE'de yeniden üretilemedi.
       - Bulunan tek gerçek hata: devrilme anında açılan kütük çarpışması (47 cm) gövdeden (36 cm) genişti. Gövdeye dayanan 3 kesicinin hepsi kütüğün içinde kalıp z +100 yukarı fırlıyordu. Düzeltildi, artık yerlerinden oynamıyorlar.
-      - Steam üzerinden 3–4 ayrı bilgisayarla denenmedi.
+      - Steam üzerinden çok oyunculu oyunda doğrulandı (kullanıcı, 2026-12-17).
     - [x] Düşen kütüğü ağacı kesmeyen dahil herhangi bir oyuncu toplayabiliyor. (test_g03_tree_3p: hiç kesmeyen 4. oyuncu +1 odun; ilk 0.3 sn'de dokunarak alınmıyor; erişim dışından [E] çalışmıyor; kütükler en az 80 cm arayla)
     - [x] `test_f4_03_trees`, `test_f5_06_work_jobs`, `test_f4_exit_quota`, `test_f4_exit_latejoin`, `test_f3_10_sounds`, yeni 3+ kişi ağaç testi (`test_g03_tree_3p`) ve F0-08 duman testi geçiyor (eski F4-11 kişi kilidi testi yeni davranışa güncellenir).
       - Sonuçlar: f4_03 21/21, f5_06 20/20 (üç koşu), quota 7/7, latejoin 17/17, f3_10 33/33, g03 16/16, duman 14/14.
       - f5_06'nın balık adımı, tarla kıyıdayken balığı denize bıraktığı için ara ara kırılıyordu. Test artık kuru bir nokta seçiyor.
       - F4-11 kilidini sınayan bir test yoktu.
-  - ⚠️ Kısmen: donma tek bilgisayarlık 4 oyunculu PIE'de görülmedi. Steam ile 3–4 ayrı bilgisayarda denenmeli; bu düzeltmeden sonra donma sürerse Insights izi alınmalı.
 
 - [x] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — ✅ 2026-12-17 · Kişi 1 · 11748fc · PR #64
   - **Sahip:** Kişi 1 · **Boyut:** S
