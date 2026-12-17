@@ -44,6 +44,10 @@ public:
 	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
 	void Client_MiniGameFeedback(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed = false);
 
+	/** G-04: closes the screen of Source at once (no closing pause, no more input), e.g. the cell door opened by itself */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
+	void Client_CloseMiniGame(APrisonMiniGameActor* Source);
+
 	/** Player input of a mini-game; what Value means is up to Source */
 	UFUNCTION(Server, Reliable, Category = "RocketYard|MiniGame")
 	void Server_MiniGameInput(APrisonMiniGameActor* Source, int32 Value);

@@ -1709,7 +1709,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Düşen kütüğü ağacı kesmeyen dahil herhangi bir oyuncu toplayabiliyor.
     - [ ] `test_f4_03_trees`, `test_f5_06_work_jobs`, `test_f4_exit_quota`, `test_f4_exit_latejoin`, `test_f3_10_sounds`, yeni 3+ kişi ağaç testi (`test_g03_tree_3p`) ve F0-08 duman testi geçiyor (eski F4-11 kişi kilidi testi yeni davranışa güncellenir).
 
-- [ ] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-04-hucre-kilidi
+- [x] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — ✅ 2026-12-17 · Kişi 1 · 11748fc · PR #64
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Activities/SolitaryCell.*`, `UI/WBP_PrisonMiniGame.*`, `UI/PC_PrisonerController_K2*`
   - **Sorun:**
@@ -1722,9 +1722,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. `CanPlay()` sunucuda `bLocked && TimeLeft > 0 && Stash->bIsInSolitaryCell && Inmates.Contains(Prisoner)`, istemcide replike `bLocked && SecondsLeft > 0 && Stash->bIsInSolitaryCell` doğrulasın (yalnızca gardiyan tarafından hücreye atılan mahkûm kapı kilidine tıklayabilsin).
     4. 60 sn dolup `OpenDoor()` tetiklendiği **aynı karede** tüm aktif oturumlara `CloseMiniGameImmediately` (`CloseTimer = 0`) yollayıp pencereyi kapatsın ve etkileşimi derhal kessin.
   - **Bitti sayılır:**
-    - [ ] Normal zamanda (hücreye atılmamışken) sıfır prompt ve sıfır etkileşim.
-    - [ ] Kilitliyken yalnızca içerideki mahkûm kapı kilidine tıklayıp mini oyunla erken çıkabiliyor; oynamazsa 60 sn dolunca kapı otomatik açılıyor ve açık mini oyun penceresi aynı karede kapanıp tekrar etkileşim vermiyor.
-    - [ ] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
+    - [x] Normal zamanda (hücreye atılmamışken) sıfır prompt ve sıfır etkileşim.
+      - Not: `test_g04_cell_lock`: kapı açıkken kilit kutusunun çarpışması iki makinede de kapalı, kapıya bakan istemcide istem yok, E ne pencere ne mesaj açıyor. Kapı kilitliyken dışarıdaki oyuncu da istem görmüyor ve pencere açamıyor.
+    - [x] Kilitliyken yalnızca içerideki mahkûm kapı kilidine tıklayıp mini oyunla erken çıkabiliyor; oynamazsa 60 sn dolunca kapı otomatik açılıyor ve açık mini oyun penceresi aynı karede kapanıp tekrar etkileşim vermiyor.
+      - Not: `test_g04_cell_lock` 21/21, gecikmesiz ve PktLag 150. Kapı 60 sn'de açılıyor; istemcinin açık kilit penceresi kapı açıldıktan 0,01 sn sonra kapanıyor; sonra E tekrar pencere açmıyor. Dışarıdaki istemcinin ağdan yolladığı kilit girdisi kapıyı açmıyor; içerideki host kilidi açıp çıkıyor.
+      - Değişen davranış: dışarıdan "arkadaşını kurtar" ile kilit açma kalktı (madde yalnızca içerideki mahkûmu istiyor).
+    - [x] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
+      - Not: önce ve sonra aynı: f2_03 40/40, f2_04 89/89, f6_02 9/9 (quota) ve 8/8 (solitary), f6_04 8/8, duman 14/14.
 
 - [ ] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-05-maden-asansor
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
