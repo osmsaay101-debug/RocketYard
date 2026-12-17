@@ -1693,7 +1693,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Ardışık gecelerde her gece tam 2 gemi rotayla yanaşıyor, art arda en fazla 1 gece Kara Borsa'sız geçiyor; late-join ve save/load uyumlu.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
 
-- [ ] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi
+- [ ] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-03-agac-kesme
   - **Sahip:** Kişi 2 · **Boyut:** M
   - **Dosyalar:** `WorkStations/ChoppableTree.*`, `WorkStations/RYWorkCoopSubsystem.*`, `Player/COMP_PrisonerTools.*`
   - **Sorun:**
