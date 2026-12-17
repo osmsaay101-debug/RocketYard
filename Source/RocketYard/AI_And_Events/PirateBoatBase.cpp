@@ -163,6 +163,7 @@ void APirateBoatBase::OnRep_BoatIndex()
 		Voyage->SetBoatActors(GetBoatMeshes(BoatIndex), NAME_None, true);
 		Voyage->AddRidersOfClass({ ADiscoBallActor::StaticClass() }); // the strip-club boat's disco ball sails with it
 		BuildNightLook();
+		Voyage->SyncAttachedVisibility(); // G-02: the new parts take the boat's shown/hidden state
 	}
 	SetActorHiddenInGame(BoatIndex == INDEX_NONE);
 }
@@ -193,6 +194,8 @@ void APirateBoatBase::BuildNightLook()
 	}
 	NightLookParts.Reset();
 
+	// G-11: no light at the waterline any more (8000-9000 lm a few cm over the sea lit the water around the pier cyan);
+	// the hull glow comes from the emissive strips and bulbs.
 	// rich (mafia) = white yacht string lights + radar mast; weed (stoner) = big green glowing flag + green lanterns;
 	// antique (drunkard) = mast with a square sail + amber oil lanterns. The strip club has its own neon already.
 	if (GetNetMode() == NM_DedicatedServer || (BoatIndex != 0 && BoatIndex != 2 && BoatIndex != 3) || !KitCube || !KitCylinder || !KitSphere || !KitGlowMat || !KitPaintMat)
@@ -294,7 +297,6 @@ void APirateBoatBase::BuildNightLook()
 			AddPart(KitCube, true, Gold, 3.f, Keel + Side * S * HalfWid * 0.9f + FVector(0.f, 0.f, Height * 0.18f), FVector(HalfLen * 1.6f, 5.f, 6.f), Upright);
 		}
 		AddLight(MastTop, White, 2500.f, 700.f);
-		AddLight(Keel + FVector(0.f, 0.f, 20.f), FLinearColor(0.75f, 0.85f, 1.f), 9000.f, 1100.f);
 	}
 	else if (BoatIndex == 2)
 	{
@@ -316,7 +318,6 @@ void APirateBoatBase::BuildNightLook()
 			}
 		}
 		AddLight(PoleBase + FVector(0.f, 0.f, PoleH - 80.f) + Fwd * 125.f, Green, 3000.f, 800.f);
-		AddLight(Keel + FVector(0.f, 0.f, 20.f), Green, 9000.f, 1100.f);
 	}
 	else
 	{
@@ -340,7 +341,6 @@ void APirateBoatBase::BuildNightLook()
 		AddString(MastTop - FVector(0.f, 0.f, 40.f), Deck - Fwd * HalfLen * 0.95f + FVector(0.f, 0.f, Height * 0.2f), 6, 60.f, Amber, 36.f, 1.8f);
 		AddLight(SailMid + Side * 220.f, FLinearColor(1.f, 0.55f, 0.2f), 4500.f, 700.f);
 		AddLight(SailMid - Side * 220.f, FLinearColor(1.f, 0.55f, 0.2f), 4500.f, 700.f);
-		AddLight(Keel + FVector(0.f, 0.f, 20.f), Amber, 8000.f, 1100.f);
 	}
 }
 

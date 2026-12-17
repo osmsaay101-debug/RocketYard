@@ -533,7 +533,34 @@ void UCOMP_BoatVoyage::ApplyPose(const FTransform& Lead, bool bShow)
 			A->SetActorEnableCollision(bShow);
 		}
 	}
+	const bool bChanged = bShow != bShown;
 	bShown = bShow;
+	if (bChanged)
+	{
+		SyncAttachedVisibility();
+	}
+}
+
+void UCOMP_BoatVoyage::SyncAttachedVisibility()
+{
+	for (const FBoatPiece& Piece : Boats)
+	{
+		const AActor* A = Piece.Actor.Get();
+		const USceneComponent* Root = A ? A->GetRootComponent() : nullptr;
+		if (!Root)
+		{
+			continue;
+		}
+		TArray<USceneComponent*> Children;
+		Root->GetChildrenComponents(true, Children);
+		for (USceneComponent* C : Children)
+		{
+			if (C && C->GetOwner() != A)
+			{
+				C->SetHiddenInGame(!bShown);
+			}
+		}
+	}
 }
 
 FVector UCOMP_BoatVoyage::GetBoatLocation() const

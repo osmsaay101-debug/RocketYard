@@ -222,5 +222,10 @@ private:
 	/** Pose of the lead piece for the current state and age */
 	FTransform ComputeLeadPose(float Age) const;
 	void ApplyPose(const FTransform& Lead, bool bShow);
+public:
+	/** G-02: shows or hides what other actors attached to the boat pieces (a trader's night-look bulbs and lights):
+	 *  hiding a map actor does not hide components that belong to another actor, so they stayed on the empty pier */
+	void SyncAttachedVisibility();
+private:
 	void FinishBoatSetup(bool bSeaSideFromOwner);
 };
