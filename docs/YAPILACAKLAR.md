@@ -1672,13 +1672,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
       - Not: `docs/test/g01/` (önce: `before_fp_on.png`, sonra: `after_fp_on.png` ve `after_fp_off.png`). Denizin camgöbeği parlaklığı fener kapalıyken de aynı; fenerden değil, G-03'e ayrıldı.
     - [x] Duman testi 14/14; `test_f7_07_lights` 4/4 ve `test_f7_09_eight_players` 7/7 geçiyor.
 
-- [ ] **G-02** Fener üçüncü şahıs pozu: el açık, fener kalça hizasında
-  - **Sahip:** — · **Boyut:** M
-  - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`
-  - **Sorun:** (2026-12-17, G-01 sırasında bulundu; `docs/test/g01/` ve `test_g01_flashlight` `tp_*` görüntüleri) Diğer oyuncular feneri tutanı görünce: kaplama ağırlığı 1,00 olduğu hâlde sağ elin parmakları açık, fener parmak uçlarında, kalça hizasında; ışın ise baştan çıkıyor.
+- [ ] **G-02** Fener üçüncü şahıs pozu: el açık, fener kalça hizasında — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-02-fener-poz
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`, `Player/COMP_PrisonerTools.cpp` (ışının yeri)
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu) Diğer oyuncular feneri tutanı görünce fener göbek altında, kalça hizasında duruyor (`docs/test/g02/before_clip_*.png`, klibin Blender görüntüsü); ışın ise baştan çıkıyor.
+    - Düzeltme: ilk yazımdaki "parmaklar açık" yanlıştı. `test_g01_flashlight` sahne kamerasının ilk resmi bayat bir kareydi (klipte yumruk kapalı). Test artık önce bir ısınma resmi alıyor.
+  - **Yapılan:**
+    - `Flash` pozu: bilek göğüs önünde (yerden 96 cm, gövdenin 22 cm önünde), fener yatay ileri, başparmak üstte, yumruk biraz daha sıkı. `Hold` pozuna dokunulmadı; yalnızca 4 fener klibi yeniden üretildi (`blender -b -P … -- Flash`).
+    - İçe aktarma betiği F7-03'ten beri boş klasöre bakıyordu; `SourceArt/` yapıldı, `RY_TOOL_HOLD_KINDS=Flash` ile yalnızca fener klipleri alınabiliyor.
+    - Dışarıdan bakan için ışın fenerin ucundan çıkıyor; kendi birinci şahıs görüşünde kamerada kalıyor.
   - **Bitti sayılır:**
-    - [ ] Fener göğüs hizasında, yumruk kapalı, ileri bakıyor (önden ve yandan görüntü).
-    - [ ] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
+    - [x] Fener göğüs hizasında, yumruk kapalı, ileri bakıyor (önden ve yandan görüntü).
+      - Not: `docs/test/g02/after_tp_front.png`, `after_tp_side.png`; ölçüm: fener ucu yerden 84 cm (baş 124 cm), gövdenin 41 cm önünde.
+    - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
+      - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
 
 - [ ] **G-03** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız)
   - **Sahip:** — · **Boyut:** S

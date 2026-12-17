@@ -1,0 +1,42 @@
+output folder: C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_132933_g01_flashlight
+starting 2 player PIE
+PIE ready: 2 worlds
+night, host on the shore, hands empty
+took the flashlight: slot=4 on=True beam=True | client sees slot=4 on=True beam=True
+PASS  taking the flashlight out switches it on  slot=4 on=True beam=True (want slot=4 on=True)
+PASS  client sees the beam on  client: slot=4 on=True beam=True, host: slot=4 on=True
+captured tp_front_warmup from client
+captured tp_side_warmup from client
+screenshot requested: fp_on
+host's body in server: State=Locomotion StateTime=4.69 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.555 Backward=0 HipYaw=0.0 Overlay=2/1.00 Upper=0.00 Layers=1 FootIK=1.00/-1.7/-1.8/-1.8 Aim=-3.4/1.00 Crouch=0.00/0.00
+host's body in client: State=Locomotion StateTime=4.71 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.550 Backward=0 HipYaw=0.0 Overlay=2/1.00 Upper=0.00 Layers=1 FootIK=1.00/-1.7/-1.8/-1.8 Aim=-3.4/1.00 Crouch=0.00/0.00
+captured tp_front_on from client
+captured tp_side_on from client
+beam lumens 500 radius 1800 (host's own)
+client sees the host's beam on EquippedToolMesh at 84 cm above the feet (head 124), 41 cm in front of the body
+PASS  others see the beam leave the flashlight  parent EquippedToolMesh
+PASS  the flashlight is held in front of the chest  lens 84 cm, head 124 cm
+host's right hand on the client: 97 cm above the feet, 22 cm in front
+PASS  own first-person beam stays on the camera  parent FirstPersonCamera
+took the pickaxe: slot=1 on=False beam=False | client sees slot=1 on=False beam=False
+PASS  pickaxe in the hand: beam off  slot=1 on=False beam=False (want slot=1 on=False)
+PASS  client sees the beam off with the pickaxe  client: slot=1 on=False beam=False, host: slot=1 on=False
+PASS  flashlight back in the hand: on again (it was on)  slot=4 on=True beam=True (want slot=4 on=True)
+PASS  T switches it off  slot=4 on=False beam=False (want slot=4 on=False)
+captured tp_front_warmup from client
+captured tp_side_warmup from client
+screenshot requested: fp_off
+host's body in server: State=Locomotion StateTime=13.78 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.555 Backward=0 HipYaw=0.0 Overlay=2/1.00 Upper=0.00 Layers=1 FootIK=1.00/-1.7/-1.8/-1.8 Aim=-3.4/1.00 Crouch=0.00/0.00
+host's body in client: State=Locomotion StateTime=13.80 Speed=0 W=[1.00,0.00,0.00,0.00] Phase=0.550 Backward=0 HipYaw=0.0 Overlay=2/1.00 Upper=0.00 Layers=1 FootIK=1.00/-1.7/-1.8/-1.8 Aim=-3.4/1.00 Crouch=0.00/0.00
+captured tp_front_off from client
+captured tp_side_off from client
+beam lumens 500 radius 1800 (host's own)
+PASS  put away off, comes back off  slot=4 on=False beam=False (want slot=4 on=False)
+PASS  T switches it on again  slot=4 on=True beam=True (want slot=4 on=True)
+PASS  T with the rod in the hand takes the flashlight out, on  slot=4 on=True beam=True (want slot=4 on=True)
+PASS  empty hands: beam off  slot=0 on=False beam=False (want slot=0 on=False)
+PASS  T with empty hands takes the flashlight out, on  slot=4 on=True beam=True (want slot=4 on=True)
+PASS  client agrees at the end  client: slot=4 on=True beam=True, host: slot=4 on=True
+end: slot=4 on=True beam=True | client sees slot=4 on=True beam=True
+screenshots saved: 2 (requested 2)
+RESULT PASS  (15/15 checks passed, 0 errors)  -> C:/Users/Taha/Desktop/RocketYard/Saved/PieTests/20261217_132933_g01_flashlight

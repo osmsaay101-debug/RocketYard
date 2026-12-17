@@ -1070,6 +1070,27 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	if (Prisoner()->FlashlightBeam)
 	{
 		Prisoner()->FlashlightBeam->SetVisibility(bFlashlightOn);
+		// G-02: seen from outside (others' screens, third person) the beam leaves the flashlight's lens in the hand;
+		// in your own first-person view it stays on the camera, so it lights where you look
+		UStaticMeshComponent* Tool = Prisoner()->EquippedToolMesh;
+		const bool bBeamOnTool = bToolOnBody && EquippedToolSlot == 4 && Tool && Tool->GetStaticMesh() && HeldFloppingFish == nullptr;
+		USceneComponent* BeamParent = bBeamOnTool ? static_cast<USceneComponent*>(Tool) : static_cast<USceneComponent*>(Prisoner()->FirstPersonCamera);
+		if (BeamParent && Prisoner()->FlashlightBeam->GetAttachParent() != BeamParent)
+		{
+			Prisoner()->FlashlightBeam->AttachToComponent(BeamParent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			Prisoner()->FlashlightBeam->SetAbsolute(false, false, true);
+			Prisoner()->FlashlightBeam->SetWorldScale3D(FVector::OneVector);
+			if (bBeamOnTool)
+			{
+				// The flashlight's lens is the top of the mesh (+Z, the shaft); a spot light shines along its +X
+				Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(
+					FVector(0.f, 0.f, Tool->GetStaticMesh()->GetBoundingBox().Max.Z), FRotator(90.f, 0.f, 0.f));
+			}
+			else
+			{
+				Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(FVector(54.f, 16.f, -13.f), FRotator::ZeroRotator);
+			}
+		}
 		// F7-07: eight shadowed beams would cost more than all the island's lights; the beam you hold keeps its shadows
 		const bool bOwnBeam = Prisoner()->IsLocallyControlled();
 		if (Prisoner()->FlashlightBeam->CastShadows != bOwnBeam)

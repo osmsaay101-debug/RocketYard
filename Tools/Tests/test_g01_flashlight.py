@@ -87,33 +87,66 @@ def client_agrees(name):
     return f
 
 
+def outside_views(tag):
+    """The host seen by the client from the front and from the side."""
+    host = pawn(0).get_actor_location()
+    fwd = pawn(0).get_actor_forward_vector()
+    right = pawn(0).get_actor_right_vector()
+    capture(1, host + fwd * 170.0 + right * 70.0 + V(0, 0, 40), host + V(0, 0, 30), "tp_front_" + tag)
+    capture(1, host + right * 160.0 + fwd * 40.0 + V(0, 0, 50), host + V(0, 0, 40), "tp_side_" + tag)
+
+
+def warm_up():
+    # A scene capture exports what it drew on an earlier frame: the first picture from a new place is stale, so draw
+    # both views once and take the real pictures a moment later
+    outside_views("warmup")
+
+
 def pictures(tag):
     def f():
         shot(0, "fp_" + tag)
         for k in (0, 1):
             a = tools(k, 0).get_owner().mesh.get_anim_instance()
             log("host's body in %s: %s" % (side(k), a.get_anim_debug_string() if a else "no anim instance"))
-        host = pawn(0).get_actor_location()
-        fwd = pawn(0).get_actor_forward_vector()
-        right = pawn(0).get_actor_right_vector()
-        eye = host + fwd * 170.0 + right * 70.0 + V(0, 0, 40)
-        capture(1, eye, host + V(0, 0, 30), "tp_front_" + tag)
-        eye2 = host + right * 160.0 + fwd * 40.0 + V(0, 0, 50)
-        capture(1, eye2, host + V(0, 0, 40), "tp_side_" + tag)
+        outside_views(tag)
         log("beam lumens %.0f radius %.0f (host's own)" % (beam().get_editor_property("intensity"),
                                                          beam().get_editor_property("attenuation_radius")))
     return f
+
+
+def beam_where():
+    """G-02: on the client's screen the host's beam leaves the flashlight in the hand at chest height; on the host's
+    own screen it stays on the first-person camera."""
+    host = tools(1, 0).get_owner()
+    b, tool = beam(1, 0), host.get_editor_property("equipped_tool_mesh")
+    parent = b.get_attach_parent()
+    feet = host.get_actor_location().z - host.capsule_component.get_scaled_capsule_half_height()
+    lens = b.get_world_location()
+    head = host.mesh.get_socket_location("Head")
+    log("client sees the host's beam on %s at %.0f cm above the feet (head %.0f), %.0f cm in front of the body" % (
+        parent.get_name() if parent else None, lens.z - feet, head.z - feet,
+        (lens - host.get_actor_location()).dot(host.get_actor_forward_vector())))
+    check("others see the beam leave the flashlight", parent == tool, "parent %s" % (parent.get_name() if parent else None))
+    check("the flashlight is held in front of the chest", 0.45 * (head.z - feet) < lens.z - feet < 0.85 * (head.z - feet)
+          and (lens - host.get_actor_location()).dot(host.get_actor_forward_vector()) > 15.0,
+          "lens %.0f cm, head %.0f cm" % (lens.z - feet, head.z - feet))
+    hand = host.mesh.get_socket_location("RightHand")
+    log("host's right hand on the client: %.0f cm above the feet, %.0f cm in front" % (
+        hand.z - feet, (hand - host.get_actor_location()).dot(host.get_actor_forward_vector())))
+    own = beam(0, 0).get_attach_parent()
+    check("own first-person beam stays on the camera", own == pawn(0).get_editor_property("first_person_camera"),
+          "parent %s" % (own.get_name() if own else None))
 
 
 steps = [
     (1.0, setup),
     (3.0, equip(4)), (1.0, state("took the flashlight")),
     (0.5, expect("taking the flashlight out switches it on", 4, True)), (0.0, client_agrees("client sees the beam on")),
-    (1.0, pictures("on")),
+    (1.0, warm_up), (0.5, pictures("on")), (0.5, beam_where),
     (2.0, equip(1)), (1.0, state("took the pickaxe")),
     (0.5, expect("pickaxe in the hand: beam off", 1, False)), (0.0, client_agrees("client sees the beam off with the pickaxe")),
     (1.0, equip(4)), (1.0, expect("flashlight back in the hand: on again (it was on)", 4, True)),
-    (0.5, toggle), (1.0, expect("T switches it off", 4, False)), (0.5, pictures("off")),
+    (0.5, toggle), (1.0, expect("T switches it off", 4, False)), (0.5, warm_up), (0.5, pictures("off")),
     (0.5, equip(2)), (1.0, equip(4)), (1.0, expect("put away off, comes back off", 4, False)),
     (0.5, toggle), (1.0, expect("T switches it on again", 4, True)),
     (0.5, equip(3)), (1.0, toggle), (1.0, expect("T with the rod in the hand takes the flashlight out, on", 4, True)),
