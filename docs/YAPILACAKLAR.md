@@ -1737,9 +1737,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kat duraklarını tek `FloorSpacingCm` (`520 cm`) sabitine eşitle; late-joiner pozisyonunu `BeginPlay`/`OnRep`'te anında hizala.
     3. `Anim_Prisoner_V3_Dig` klibini `RYAnimNotify_ToolContact` notify'ıyla birlikte kazma moduna bağla; cevher/voxel vuruşlarına sarsıntı/parçacık geri bildirimi ekle (yeni `PointLight` olmadan).
   - **Bitti sayılır:**
-    - [ ] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
+    - [x] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
+      - Yeni `test_g05_elevator_hatch` 13/13 (gecikmesiz ve `-PktLag=150`). Kapak açıkken gönderilen kafes bekliyor; kapak kapanıp sunucuda ve istemcide katı olunca kalkıyor. Deliğin üstündeki oyuncu 1,5 sn sonra kafes zeminine alınıyor. Yolda kapak açılmıyor. Köşedeki yolcu kafesle birlikte çıkıyor. Geç katılan kafesi yerinde görüyor. `test_f4_04_elevator` 13/13 (gecikmesiz ve `-PktLag=150`).
+      - Bulunan ek hata: kuyu ortadan yuvarlak kazıldığı için kare kafesin köşelerinde kaya kalıyordu; köşedeki yolcu kafes kalkınca geride kalıp düşüyordu. Kafes hareket ederken yolcular kuyu kayasından geçiyor.
+      - Davranış değişikliği: kapak açıkken bir blok kazılınca kapak kapanır ve kafes iner; kazmaya devam etmek için kapak yeniden açılır.
     - [ ] Kazma 1P/3P animasyonu ve `ToolContact` sesi/vuruşu `50 ms` senkronunda çalışıyor.
+      - 3P: kazma modunda gövde `Anim_Prisoner_V3_Dig` oynuyor (host ve istemcide). Vuruş anı salınımla aynı olacak hızda (0,233 sn) oynatılıyor, kazma temposu değişmedi. Notify ve ses 50 ms içinde: `test_f3_10_sounds` 39/39 gecikmesiz. `-PktLag=150` ile 3 koşunun 2'si geçti; birinde istemcide ses-notify farkı 51 ms çıktı.
+      - Vuruşta kendi kamerada küçük sarsıntı ve kaya kırıntısı var; yeni ışık yok.
+      - 1P: birinci şahısta alet hâlâ eski prosedürel salınımı kullanıyor; hareket hâlinde doğrulanmadı.
     - [ ] `test_f4_04_elevator`, `test_f4_01_mine`, `test_f4_02_mine_perf`, `test_f4_05_cave`, `test_f4_14_ore`, `test_f5_07_cave_weak_spot`, `test_f3_04_clips`, `test_f3_10_sounds`, `test_f4_exit_latejoin` ve F0-08 duman testi geçiyor.
+      - Geçenler: f4_04 13/13, f4_01 22/22, f4_05 21/21, f4_14 10/10, f5_07 12/12, f3_04 20/20, f3_10 39/39, f4_exit_latejoin 17/17, duman testi 14/14.
+      - `test_f4_02_mine_perf` 1/3: temiz main'de de aynı iki kontrol kalıyordu. Kazma vuruşu ve destek parçasında en kötü kare 5 ms sınırını aşıyor: main'de 9,28 / 14,43 ms, bu dalda 8,25 / 8,48 ms.
+  - ⚠️ Kısmen: asansör kısmı bitti. Kalanlar: 1P kazma hareketinin oyunda kontrolü ve `test_f4_02_mine_perf` kare sınırı. Sınır bu değişiklikten önce de aşılıyordu.
 
 - [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
