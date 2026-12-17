@@ -55,12 +55,6 @@ AFallenLogPickup::AFallenLogPickup()
 	}
 }
 
-void AFallenLogPickup::SetChopperPriority(ACH_Prisoner* InChopper, float PrioritySeconds)
-{
-	PriorityChopper = InChopper;
-	PriorityEndTime = (GetWorld() && PrioritySeconds > 0.f) ? (GetWorld()->GetTimeSeconds() + PrioritySeconds) : 0.0;
-}
-
 void AFallenLogPickup::BeginPlay()
 {
 	Super::BeginPlay();
@@ -68,8 +62,32 @@ void AFallenLogPickup::BeginPlay()
 	if (HasAuthority() && PickupSphere)
 	{
 		PickupSphere->OnComponentBeginOverlap.AddDynamic(this, &AFallenLogPickup::OnPickupOverlap);
+		if (TouchPickupDelaySeconds > 0.f)
+		{
+			GetWorldTimerManager().SetTimer(TouchTimer, this, &AFallenLogPickup::EnableTouchPickup, TouchPickupDelaySeconds, false);
+		}
+		else
+		{
+			EnableTouchPickup();
+		}
 	}
 	SetLifeSpan(LifeSpanSeconds);
+	// G-03: no ticking while the log just lies there; only its last seconds blink
+	SetActorTickEnabled(false);
+	const float BlinkIn = LifeSpanSeconds - BlinkLeadSeconds;
+	if (BlinkIn > 0.f)
+	{
+		GetWorldTimerManager().SetTimer(BlinkTimer, this, &AFallenLogPickup::StartBlinking, BlinkIn, false);
+	}
+	else
+	{
+		StartBlinking();
+	}
+}
+
+void AFallenLogPickup::StartBlinking()
+{
+	SetActorTickEnabled(true);
 }
 
 void AFallenLogPickup::Tick(float DeltaTime)
@@ -84,15 +102,42 @@ void AFallenLogPickup::Tick(float DeltaTime)
 	}
 }
 
+void AFallenLogPickup::EnableTouchPickup()
+{
+	bTouchPickupOn = true;
+	if (!HasAuthority() || bCollected || !PickupSphere)
+	{
+		return;
+	}
+	// Someone who was already standing here when the log appeared gets no new overlap event: hand it to the nearest
+	TArray<AActor*> Touching;
+	PickupSphere->GetOverlappingActors(Touching, ACH_Prisoner::StaticClass());
+	ACH_Prisoner* Nearest = nullptr;
+	float BestDistSq = TNumericLimits<float>::Max();
+	for (AActor* A : Touching)
+	{
+		const float DistSq = FVector::DistSquared(A->GetActorLocation(), GetActorLocation());
+		if (DistSq < BestDistSq)
+		{
+			BestDistSq = DistSq;
+			Nearest = Cast<ACH_Prisoner>(A);
+		}
+	}
+	if (Nearest)
+	{
+		CollectByPrisoner(Nearest);
+	}
+}
+
 void AFallenLogPickup::OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
 {
-	if (!HasAuthority() || bCollected)
+	if (!HasAuthority() || bCollected || !bTouchPickupOn)
 	{
 		return;
 	}
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor))
 	{
-		CollectByPrisoner(Prisoner, false);
+		CollectByPrisoner(Prisoner);
 	}
 }
 
@@ -102,9 +147,11 @@ void AFallenLogPickup::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn()))
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
+	// [E] is a deliberate pick, so it needs no delay; the server still checks the log is within reach
+	if (Prisoner && FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) <= 400.f)
 	{
-		CollectByPrisoner(Prisoner, true);
+		CollectByPrisoner(Prisoner);
 	}
 }
 
@@ -113,21 +160,11 @@ FText AFallenLogPickup::GetInteractPrompt_Implementation() const
 	return FText::FromString(TEXT("[E] Kutugu Al (+1 Odun)"));
 }
 
-void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner, bool bExplicitInteract)
+void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 {
+	// G-03: a fallen log is anyone's (the F4-11 ten-second claim of the feller is gone)
 	if (!Prisoner || bCollected)
 	{
-		return;
-	}
-	if (PriorityChopper.IsValid() && Prisoner != PriorityChopper.Get() && GetWorld() && GetWorld()->GetTimeSeconds() < PriorityEndTime)
-	{
-		if (bExplicitInteract)
-		{
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kutuk ilk 10 sn agaci kesene ait.")), ENotifySeverity::Warning);
-			}
-		}
 		return;
 	}
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
@@ -288,6 +325,7 @@ void AChoppableTree::BeginPlay()
 	{
 		TrunkCollider->SetCapsuleRadius(TrunkSurfaceRadius + 4.f, true);
 	}
+	FitStumpToTrunk();
 
 	// Matte Hurda-Pop bullseye colors (Mustard Yellow outer + Faded Red inner, zero blinding bloom!)
 	if (WeakSpotMarker)
@@ -315,6 +353,23 @@ void AChoppableTree::BeginPlay()
 	bVisualsReady = true;
 	ApplyStateVisuals(StateElapsed(), false);
 	UpdateTickNeed();
+}
+
+void AChoppableTree::FitStumpToTrunk()
+{
+	// The engine cylinder is 100 cm across: scale 1 = 50 cm radius. The stump takes the trunk collider's radius,
+	// the cut ring sits just inside it.
+	const float TrunkRadius = TrunkCollider ? TrunkCollider->GetUnscaledCapsuleRadius() : TrunkSurfaceRadius + 4.f;
+	if (StumpMesh)
+	{
+		const FVector S = StumpMesh->GetRelativeScale3D();
+		StumpMesh->SetRelativeScale3D(FVector(TrunkRadius / 50.f, TrunkRadius / 50.f, S.Z));
+	}
+	if (StumpTopMesh)
+	{
+		const FVector S = StumpTopMesh->GetRelativeScale3D();
+		StumpTopMesh->SetRelativeScale3D(FVector((TrunkRadius - 2.f) / 50.f, (TrunkRadius - 2.f) / 50.f, S.Z));
+	}
 }
 
 float AChoppableTree::ServerNow() const
@@ -493,6 +548,14 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 
 	// F5-06 rhythm, timed on the server clock: rushed swings glance off and cost stamina; swings on the beat stack up
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	// G-03: drop the beats of prisoners who left the game
+	for (auto It = Rhythm.CreateIterator(); It; ++It)
+	{
+		if (!It->Key.IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
 	FChopRhythm& Beat = Rhythm.FindOrAdd(Chopper);
 	const double Gap = Now - Beat.LastHit;
 	Beat.LastHit = Now;
@@ -568,6 +631,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		FallDir.Normalize();
 		FallDirWorld = FallDir;
 		bKnockbackApplied = false;
+		Rhythm.Reset(); // nobody keeps a beat on a falling tree
 		SetTreeState(ETreeState::Falling);
 		GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 
@@ -673,10 +737,13 @@ void AChoppableTree::SpawnFallenLogs()
 	ObjParams.AddObjectTypesToQuery(ECC_WorldStatic);
 	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
 
+	// G-03: the logs lie apart, along the fallen trunk and a little to either side of it in turn
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, FallDirWorld).GetSafeNormal();
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const float Dist = 140.f + static_cast<float>(i) * 125.f;
-		const FVector ProbeXY = BaseLoc + FallDirWorld * Dist;
+		const float Offset = ((i % 2 == 0) ? 1.f : -1.f) * FMath::FRandRange(35.f, 70.f);
+		const FVector ProbeXY = BaseLoc + FallDirWorld * Dist + Side * Offset;
 		FVector SpawnLoc = ProbeXY + FVector(0.f, 0.f, 45.f);
 		FRotator SpawnRot = FallDirWorld.Rotation() + FRotator(0.f, FMath::FRandRange(-20.f, 20.f), 0.f);
 
@@ -691,10 +758,7 @@ void AChoppableTree::SpawnFallenLogs()
 
 		FActorSpawnParameters Params;
 		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		if (AFallenLogPickup* Log = GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), SpawnLoc, SpawnRot, Params))
-		{
-			Log->SetChopperPriority(LastChopper.Get(), 10.f);
-		}
+		GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), SpawnLoc, SpawnRot, Params);
 	}
 }
 

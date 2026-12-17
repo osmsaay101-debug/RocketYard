@@ -238,6 +238,22 @@ def m_coop():
 
 
 # ----------------------------------------------------------------------------- fish
+def fish_spot():
+    """A dry spot a few metres off the corn for the fish (some cobs grow by the shore: a fish that lands in the sea swims off)."""
+    c = S["corn"][0].get_actor_location()
+    for dx, dy in ((400, 400), (-400, 400), (400, -400), (-400, -400), (600, 0), (-600, 0), (0, 600), (0, -600)):
+        x, y = c.x + dx, c.y + dy
+        h = unreal.SystemLibrary.line_trace_single(T.world(0), V(x, y, c.z + 500), V(x, y, c.z - 1000), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                   False, [S["H"], S["C"]], unreal.DrawDebugTrace.NONE, True)
+        if not h:
+            continue
+        g = h.to_tuple()[4]
+        dry = all(not unreal.SeaWaterLibrary.is_point_in_water(T.world(0), V(x + ox, y + oy, g.z - 4)) for ox in (-150, 0, 150) for oy in (-150, 0, 150))
+        if dry:
+            return V(x, y, g.z + 95)
+    return c + V(0, 0, 90)
+
+
 def f_spawn():
     c = S["C"]
     S["fish"] = unreal.RYTestLibrary.spawn_live_fish_for_test(c, c.get_actor_location() + V(60, 0, -60))
@@ -308,7 +324,7 @@ steps += [(0.8, lambda: T.check("farm: picking next to the host gives one more c
 # mine
 steps += [(0.3, m_solo), (0.3, m_partner), (0.5, m_coop), wait_seen(0, "x3 cevher dustu ([E] ile topla, Tas Ocaginda erit!) [CO-OP BONUSU! +1", "co-op ore bonus")]
 # fish: alone first, then with the host fishing a few metres away
-steps += [(0.3, lambda: move_both(S["corn"][0].get_actor_location() + V(400, 400, 90))), (0.6, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(1, "alone")),
+steps += [(0.3, lambda: move_both(fish_spot())), (0.6, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(1, "alone")),
           wait_seen(1, "sepete girdi", "+1 fish message")]
 steps += [(0.2, h_cast), (0.3, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(2, "with the host fishing nearby")), wait_seen(1, "sepete girdi! [CO-OP BONUSU! +1", "co-op fish bonus")]
 steps += [(0.5, lambda: T.log("client notices seen: %r" % S["seen"][1])), (0.0, lambda: T.log("host notices seen: %r" % S["seen"][0]))]
