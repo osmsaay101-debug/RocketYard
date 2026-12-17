@@ -1677,7 +1677,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 > - **Dalga 2 (harita Pass A → Pass B, tek elde sıralı):** `G-02` (iskele gemileri & hayalet ışıklar), `G-06` (tarla yenileme + GPU WPO mısır), `G-07` (doğal ses paketleri C++/concurrency).
 > - **Dalga 3 (harita Pass C, tek elde sıralı):** `G-09` (gemi içi etkileşimler, `G-02` üstüne oturur), `G-08` (hapishane içi Pişti kart oyunu), `G-07` (WAV trim/normalize & `SoundCue`).
 
-- [ ] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa
+- [ ] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-02-iskele-gemileri
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `Core/RY_PersistTypes.h`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_NightBoatTradeBase.cpp`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
@@ -1760,7 +1760,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
       - Geçenler: f4_04 13/13, f4_01 22/22, f4_05 21/21, f4_14 10/10, f5_07 12/12, f3_04 20/20, f3_10 39/39, f4_exit_latejoin 17/17, duman testi 14/14.
       - `test_f4_02_mine_perf` 1/3: temiz main'de de aynı iki kontrol kalıyordu. Kazma vuruşu ve destek parçasında en kötü kare 5 ms sınırını aşıyor: main'de 9,28 / 14,43 ms, bu dalda 8,25 / 8,48 ms. Bu dalın yol açtığı bir şey değil; ayrı madde: G-12.
 
-- [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı
+- [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-06-tarla
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm/*`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
@@ -1777,7 +1777,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Tüm oyuncular yürürken mısırlar GPU WPO ile rüzgarda sallanıp yana aralanıyor; 1. şahıs görüşü ve ot/mısır etkileşimi akıcı.
     - [ ] `test_f1_16_walkthrough` (yeni çit/yapı konumlarına göre güncellenmiş), `test_f5_06_work_jobs`, `test_f4_exit_latejoin`, `test_f7_07_lights`, `test_f7_08_perf`, `test_f7_09_eight_players`, `test_f7_exit_regions` ve F0-08 duman testi geçiyor.
 
-- [ ] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon
+- [ ] **G-07** Doğal ses paketleri: yapay zeka SFX'lerinin değişimi, yüzey çeşitliliği & randomizasyon — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-07-sesler
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** M–L
   - **Dosyalar:** `SourceArt/Audio/*`, `Content/Audio/*`, `Audio/COMP_Footsteps.*`, `Audio/RYFootstepSet.h`, `Player/CH_Prisoner*`, `WorkStations/*`, `Activities/SolitaryCell.cpp`
   - **Sorun:**
@@ -1836,14 +1836,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
       - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
 
-- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız)
+- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-11-gece-deniz
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
   - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
   - **Bitti sayılır:**
     - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
 
-- [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor
+- [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-12-maden-perf
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `Tools/Tests/test_f4_02_mine_perf.py`
   - **Sorun:** (2026-12-17, G-05 sırasında bulundu) `test_f4_02_mine_perf` temiz main'de de 1/3: kazma vuruşunda ve destek parçası konurken en kötü oyun karesi 9,28 / 14,43 ms (G-05 dalında 8,25 / 8,48 ms), sınır 5 ms.
