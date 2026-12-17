@@ -32,6 +32,16 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
+	// G-07: door and lock sounds this machine played (read by tests)
+	UPROPERTY(Transient, VisibleInstanceOnly, Category = "RocketYard|Solitary")
+	int32 LockUpSoundsPlayed = 0;
+
+	UPROPERTY(Transient, VisibleInstanceOnly, Category = "RocketYard|Solitary")
+	int32 DoorOpenSoundsPlayed = 0;
+
+	UPROPERTY(Transient, VisibleInstanceOnly, Category = "RocketYard|Solitary")
+	int32 PinClickSoundsPlayed = 0;
+
 protected:
 	/** Server. Every open lock pick screen closes at once, except KeepScreenOf's (the one who picked it reads the result) */
 	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* KeepScreenOf = nullptr);
@@ -95,7 +105,7 @@ protected:
 	UFUNCTION()
 	void OnRep_PinClicks();
 
-	void PlayDoorSound(USoundBase* Sound, float Volume = 1.f) const;
+	bool PlayDoorSound(USoundBase* Sound, float Volume = 1.f) const;
 	void UpdateDoorSounds();
 
 	bool bDoorSoundStateKnown = false;

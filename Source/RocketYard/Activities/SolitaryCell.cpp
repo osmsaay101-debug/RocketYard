@@ -47,14 +47,15 @@ ASolitaryCell::ASolitaryCell()
 	LockPickSound = LockPickFinder.Object;
 }
 
-void ASolitaryCell::PlayDoorSound(USoundBase* Sound, float Volume) const
+bool ASolitaryCell::PlayDoorSound(USoundBase* Sound, float Volume) const
 {
 	if (!Sound || !GetWorld() || GetWorld()->GetNetMode() == NM_DedicatedServer)
 	{
-		return;
+		return false;
 	}
 	const FVector At = DoorInteractBox ? DoorInteractBox->GetComponentLocation() : GetActorLocation() + FVector(0.f, 0.f, 110.f);
 	UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume);
+	return true;
 }
 
 void ASolitaryCell::UpdateDoorSounds()
@@ -69,13 +70,19 @@ void ASolitaryCell::UpdateDoorSounds()
 	if (bDoorSoundLocked != bLocked)
 	{
 		bDoorSoundLocked = bLocked;
-		PlayDoorSound(bLocked ? LockUpSound.Get() : DoorOpenSound.Get());
+		if (PlayDoorSound(bLocked ? LockUpSound.Get() : DoorOpenSound.Get()))
+		{
+			++(bLocked ? LockUpSoundsPlayed : DoorOpenSoundsPlayed);
+		}
 	}
 }
 
 void ASolitaryCell::OnRep_PinClicks()
 {
-	PlayDoorSound(LockPickSound, 0.8f);
+	if (PlayDoorSound(LockPickSound, 0.8f))
+	{
+		++PinClickSoundsPlayed;
+	}
 }
 
 void ASolitaryCell::UpdateDoorInteraction()

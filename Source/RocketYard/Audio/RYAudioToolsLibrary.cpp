@@ -107,6 +107,16 @@ static FString DescribeNode(const USoundNode* Node)
 	return FString::Printf(TEXT("%s(%s)"), *Name, *FString::Join(Children, TEXT(",")));
 }
 
+float URYAudioToolsLibrary::EvaluateAttenuation(USoundBase* Sound, float Distance, USoundAttenuation* Override)
+{
+	const FSoundAttenuationSettings* Settings = Override ? &Override->Attenuation : (Sound ? Sound->GetAttenuationSettingsToApply() : nullptr);
+	if (!Settings || !Settings->bAttenuate || !Settings->bSpatialize)
+	{
+		return -1.f;
+	}
+	return Settings->Evaluate(FTransform::Identity, FVector(Distance, 0.f, 0.f));
+}
+
 FString URYAudioToolsLibrary::DescribeCue(USoundCue* Cue)
 {
 	return Cue ? DescribeNode(Cue->FirstNode) : FString(TEXT("no cue"));

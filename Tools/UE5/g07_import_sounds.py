@@ -75,6 +75,7 @@ def attenuation(name, extent, falloff):
     s.set_editor_property("attenuation_shape", unreal.AttenuationShape.SPHERE)
     s.set_editor_property("attenuation_shape_extents", unreal.Vector(extent, 0.0, 0.0))
     s.set_editor_property("falloff_distance", falloff)
+    s.set_editor_property("d_b_attenuation_at_max", -45.0)  # natural fade, still audible across a work area
     att.set_editor_property("attenuation", s)
     return att
 

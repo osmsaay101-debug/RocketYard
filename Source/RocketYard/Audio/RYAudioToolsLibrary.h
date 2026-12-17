@@ -34,5 +34,9 @@ public:
 	/** Node layout of a cue, for the import check: "Modulator(Random(WavePlayer:SFX_A,WavePlayer:SFX_B))" */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Audio Tools")
 	static FString DescribeCue(USoundCue* Cue);
+
+	/** How loud Sound is Distance cm from where it plays (1 = full, 0 = silent); -1 if it has no 3D attenuation */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Audio Tools")
+	static float EvaluateAttenuation(USoundBase* Sound, float Distance, USoundAttenuation* Override = nullptr);
 #endif
 };
