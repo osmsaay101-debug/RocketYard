@@ -1932,6 +1932,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [ ] `test_f4_02_mine_perf` 3/3 geçiyor (ya da sınır ölçüme dayanarak güncellenip gerekçesi yazılıyor).
 
+- [ ] **G-13** F10 admin paneli: yazılar kutucuk çıkıyor; "tüm eşyalar sınırsız" hilesi — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-13-admin-panel
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Player/CH_Prisoner.*`, envanter / eşya kontrol noktaları, `Tools/Tests/test_g13_admin_panel.py`
+  - **Sorun:** (2026-12-18, kullanıcı bildirdi) F10 panelindeki bütün yazılar kutucuk (tofu) çıkıyor. `WBP_AdminPanel` asset'indeki TextBlock'ların fontu boş: tasarım şablonu çalışma anında oluşturulan geçici bir fontla kurulmuş, asset kaydedilince font referansı düşmüş. Panel renkleri sRGB hex değerleri doğrusal renk olarak verildiği için soluk görünüyor.
+  - **Yapılacak:**
+    1. Panel açılırken fontu boş yazılara oyunun fontunu ver; renkleri düzelt.
+    2. Hilelere "tüm eşyalar sınırsız" ekle: açıkken oyuncu oyundaki her eşyaya sınırsız sahipmiş gibi davranılsın (sunucuda; yalnızca host açabilir).
+  - **Bitti sayılır:**
+    - [ ] F10 panelindeki her yazı okunuyor (PIE ekran görüntüsü, font boş değil).
+    - [ ] Hile açıkken eşya isteyen işler (üretim, takas, alet kullanma vb.) eşya harcamadan yapılıyor, kapatınca normale dönüyor; misafir bu hileyi açamıyor (2 oyunculu PIE).
+
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
