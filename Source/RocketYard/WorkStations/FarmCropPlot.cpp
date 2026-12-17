@@ -332,7 +332,7 @@ AFarmMole::AFarmMole()
 	static ConstructorHelpers::FObjectFinder<USoundBase> PopSfx(TEXT("/Game/Audio/Environment/SFX_Mole_Pop.SFX_Mole_Pop"));
 	if (PopSfx.Succeeded()) { PopSound = PopSfx.Object; }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> WhackSfx(TEXT("/Game/Audio/Environment/SFX_Mole_Whack.SFX_Mole_Whack"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> WhackSfx(TEXT("/Game/Audio/Environment/SC_Mole_Whack.SC_Mole_Whack"));
 	if (WhackSfx.Succeeded()) { WhackSound = WhackSfx.Object; }
 }
 
@@ -722,7 +722,7 @@ AFarmCropPlot::AFarmCropPlot()
 		CropMesh->SetStaticMesh(CropDefaultFinder.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> HoeSfx(TEXT("/Game/Audio/Environment/SFX_Farm_Hoe.SFX_Farm_Hoe"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HoeSfx(TEXT("/Game/Audio/Environment/SC_Farm_Hoe.SC_Farm_Hoe"));
 	if (HoeSfx.Succeeded()) { HoeSound = HoeSfx.Object; }
 }
 

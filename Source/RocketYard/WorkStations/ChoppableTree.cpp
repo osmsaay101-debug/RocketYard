@@ -288,13 +288,13 @@ AChoppableTree::AChoppableTree()
 		WeakSpotInner->SetMaterial(0, BasicShapeMatFinder.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> ChopSfx(TEXT("/Game/Audio/Environment/SFX_Wood_Chop.SFX_Wood_Chop"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> ChopSfx(TEXT("/Game/Audio/Environment/SC_Wood_Chop.SC_Wood_Chop"));
 	if (ChopSfx.Succeeded())
 	{
 		ChopHitSound = ChopSfx.Object;
 	}
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> FallSfx(TEXT("/Game/Audio/Environment/SFX_Tree_Fall.SFX_Tree_Fall"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> FallSfx(TEXT("/Game/Audio/Environment/SC_Tree_Fall.SC_Tree_Fall"));
 	if (FallSfx.Succeeded())
 	{
 		TreeFallSound = FallSfx.Object;

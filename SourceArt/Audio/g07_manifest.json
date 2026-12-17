@@ -1,0 +1,777 @@
+[
+ {
+  "file": "Player/Footsteps/SFX_Step_Wood_01.wav",
+  "seconds": 0.354,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.23,
+  "sources": [
+   "1879 - Footsteps - Wooden Stairs - Down - 80 fpm - Loop.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Wood_02.wav",
+  "seconds": 0.329,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.56,
+  "sources": [
+   "wooden floor 1 loop.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Wood_03.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.65,
+  "sources": [
+   "FS Wood Civilian Crouch N03.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Wood_04.wav",
+  "seconds": 0.276,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.17,
+  "sources": [
+   "FS Wood Civilian Crouch N05.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Wood_05.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.33,
+  "sources": [
+   "1879 - Footsteps - Wooden Stairs - Down - 80 fpm - Loop.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Metal_01.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.71,
+  "sources": [
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Metal_02.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.77,
+  "sources": [
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Metal_03.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.88,
+  "sources": [
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Metal_04.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.83,
+  "sources": [
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Metal_05.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.23,
+  "sources": [
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Stone_01.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.9,
+  "sources": [
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Stone_02.wav",
+  "seconds": 0.359,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.83,
+  "sources": [
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Stone_03.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.12,
+  "sources": [
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Stone_04.wav",
+  "seconds": 0.35,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.85,
+  "sources": [
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Stone_05.wav",
+  "seconds": 0.309,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.62,
+  "sources": [
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Sand_01.wav",
+  "seconds": 0.328,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.79,
+  "sources": [
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Sand_02.wav",
+  "seconds": 0.284,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.58,
+  "sources": [
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Sand_03.wav",
+  "seconds": 0.36,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.77,
+  "sources": [
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Sand_04.wav",
+  "seconds": 0.309,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.96,
+  "sources": [
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Sand_05.wav",
+  "seconds": 0.337,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.44,
+  "sources": [
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Grass_01.wav",
+  "seconds": 0.324,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.35,
+  "sources": [
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Grass_02.wav",
+  "seconds": 0.336,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.46,
+  "sources": [
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Grass_03.wav",
+  "seconds": 0.322,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.35,
+  "sources": [
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Grass_04.wav",
+  "seconds": 0.34,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.85,
+  "sources": [
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Grass_05.wav",
+  "seconds": 0.34,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.48,
+  "sources": [
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Wood_Chop.wav",
+  "seconds": 0.29,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.48,
+  "sources": [
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Wood_Chop_02.wav",
+  "seconds": 0.451,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.42,
+  "sources": [
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Wood_Chop_03.wav",
+  "seconds": 0.305,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.5,
+  "sources": [
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Wood_Chop_04.wav",
+  "seconds": 0.431,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.54,
+  "sources": [
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Wood_Chop_05.wav",
+  "seconds": 0.282,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.48,
+  "sources": [
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Tree_Fall.wav",
+  "seconds": 4.57,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "WOODBrk_Tree Crack and Fall-13_MWSFX_TJ.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Tree_Fall_02.wav",
+  "seconds": 7.473,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "WOODBrk_Large Tree Heavy Fall-07_MWSFX_LJ.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_PickHit.wav",
+  "seconds": 0.7,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.15,
+  "sources": [
+   "Bluezone_BC0297_stone_impact_steel_bar_01_010.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_PickHit_02.wav",
+  "seconds": 0.28,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.19,
+  "sources": [
+   "Bluezone_BC0297_stone_impact_hammer_015.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_PickHit_03.wav",
+  "seconds": 0.252,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.23,
+  "sources": [
+   "Bluezone_BC0297_stone_impact_015.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_PickHit_04.wav",
+  "seconds": 0.29,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.1,
+  "sources": [
+   "Bluezone_BC0297_stone_impact_041.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_RockBreak.wav",
+  "seconds": 1.911,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "Crumbling Rock Slide_RBDII 07.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_RockBreak_02.wav",
+  "seconds": 0.805,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "Rock Hit and Bounce Dirt_RBDII 06.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_RockBreak_03.wav",
+  "seconds": 0.718,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "Hit Rock into Gravel_RBDII 06.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mine_RockBreak_04.wav",
+  "seconds": 1.583,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "soil and dirt debris heavy 13.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Farm_Hoe.wav",
+  "seconds": 0.482,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.44,
+  "sources": [
+   "impact_gritty_grit_sandy_dirt_dig_shovel_shingle_roof_02.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Farm_Hoe_02.wav",
+  "seconds": 0.6,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.25,
+  "sources": [
+   "0026_Shovel_Scraping_Dirt.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Farm_Hoe_03.wav",
+  "seconds": 0.6,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.17,
+  "sources": [
+   "0026_Shovel_Scraping_Dirt.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Farm_Hoe_04.wav",
+  "seconds": 0.6,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.23,
+  "sources": [
+   "0026_Shovel_Scraping_Dirt.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Fish_Splash.wav",
+  "seconds": 0.35,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.15,
+  "sources": [
+   "Bluezone_BC0256_water_splash_small_008.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Fish_Splash_02.wav",
+  "seconds": 0.222,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.4,
+  "sources": [
+   "Bluezone_BC0256_water_splash_drop_006.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Fish_Splash_03.wav",
+  "seconds": 2.2,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.25,
+  "sources": [
+   "Bluezone_BC0256_water_splash_008.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mole_Whack.wav",
+  "seconds": 0.205,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.15,
+  "sources": [
+   "IMPACT_LOW_THUD_10.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mole_Whack_02.wav",
+  "seconds": 0.162,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 2.0,
+  "sources": [
+   "PUNCH_PERCUSSIVE_HEAVY_06.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Mole_Whack_03.wav",
+  "seconds": 0.23,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.81,
+  "sources": [
+   "RL_bodyfall_Dirt_M4_Close_Stereo_Hard_Impact_10.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Guard_Taser.wav",
+  "seconds": 0.608,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.27,
+  "sources": [
+   "Damp Electric Shock 8.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Guard_Taser_02.wav",
+  "seconds": 0.614,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.29,
+  "sources": [
+   "Damp Electric Shock 8.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Guard_Taser_03.wav",
+  "seconds": 0.418,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.29,
+  "sources": [
+   "Damp Electric Shock 8.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Guard_Taser_04.wav",
+  "seconds": 1.084,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.1,
+  "sources": [
+   "ELECZap_Bug zapper zapping, electricity, crackle,_RogueWaves_DruidMagic_37.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockUp_01.wav",
+  "seconds": 1.672,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.65,
+  "sources": [
+   "Exterior Metal Door Gate Close, Rattle 2.wav",
+   "Exterior Metal Door Gate Bolt Latch 7.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockUp_02.wav",
+  "seconds": 0.95,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.1,
+  "sources": [
+   "Dungeon Door Open, Close, Locked.wav",
+   "MECHLtch_Click Deep Mechanism Latch Button Nearfield Thunk 02_ESM_HDLM.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockUp_03.wav",
+  "seconds": 2.274,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 1.94,
+  "sources": [
+   "DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav",
+   "Exterior Metal Door Gate Bolt Latch 7.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockPick_01.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.54,
+  "sources": [
+   "METLMvmt_  Tinkering Antique Lock_344 Audio_Antique Small Metals.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockPick_02.wav",
+  "seconds": 0.5,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.1,
+  "sources": [
+   "METLMvmt_  Tinkering Antique Lock_344 Audio_Antique Small Metals.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockPick_03.wav",
+  "seconds": 0.362,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.94,
+  "sources": [
+   "Old Lock Fiddling.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_LockPick_04.wav",
+  "seconds": 0.332,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.42,
+  "sources": [
+   "Old Lock Fiddling.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_DoorOpen_01.wav",
+  "seconds": 2.663,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.5,
+  "sources": [
+   "MECHLtch_Click Deep Mechanism Latch Button Nearfield Thunk 02_ESM_HDLM.wav",
+   "DOORMetl_StairWellDoor01_InMotionAudio_USAHotel.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Cell_DoorOpen_02.wav",
+  "seconds": 2.776,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.58,
+  "sources": [
+   "Exterior Metal Door Gate Bolt Latch 7.wav",
+   "Dungeon Door Open, Close, Locked.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/SFX_Player_LandHard.wav",
+  "seconds": 0.402,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.65,
+  "sources": [
+   "RL_bodyfall_Concrete_Generic_Feet_Mid_Mono_Med_Impact_02.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/SFX_Player_ExhaustedBreath.wav",
+  "seconds": 3.9,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.21,
+  "sources": [
+   "HUMAN BREATH Male_Deep Mouth Inhale and Powerful Strong Exhale with Acceleration_A.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/AMB_Ocean_Waves.wav",
+  "seconds": 60.0,
+  "channels": 2,
+  "peak_db": -2.0,
+  "head_ms": 0.0,
+  "sources": [
+   "WATRWave_Medium Waves at Pebble Beach_JSE_RCoN_Stereo.wav"
+  ],
+  "note": "seamless loop"
+ },
+ {
+  "file": "Environment/AMB_Harbor_Lapping.wav",
+  "seconds": 40.0,
+  "channels": 2,
+  "peak_db": -2.0,
+  "head_ms": 0.0,
+  "sources": [
+   "WATRLap_Summer Tennessee Lake Dock Water Ripples Wake Wave Gentle 05 Distant_ESM_CPS.wav"
+  ],
+  "note": "seamless loop"
+ },
+ {
+  "file": "Environment/AMB_Night_Crickets.wav",
+  "seconds": 41.574,
+  "channels": 2,
+  "peak_db": -2.0,
+  "head_ms": 0.0,
+  "sources": [
+   "AMBTrop_Loop Ambience Jungle Night Humid Birds Bug Chirps 01_ESM_SNLS.wav"
+  ],
+  "note": "loop as recorded"
+ },
+ {
+  "file": "Environment/AMB_Forest_Wind.wav",
+  "seconds": 60.0,
+  "channels": 2,
+  "peak_db": -2.0,
+  "head_ms": 0.02,
+  "sources": [
+   "Wind,Ext,Breeze,Grass,Tall,Rustle,Buffeting.wav"
+  ],
+  "note": "seamless loop"
+ },
+ {
+  "file": "Environment/AMB_Campfire_Crackle.wav",
+  "seconds": 40.0,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.0,
+  "sources": [
+   "24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.wav"
+  ],
+  "note": "seamless loop"
+ }
+]

@@ -92,7 +92,7 @@ AFishingBobber::AFishingBobber()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> NeckFinder(TEXT("/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"));
 	if (NeckFinder.Succeeded()) { Mesh_GoldNecklace = NeckFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Splash.SFX_Fish_Splash"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SC_Fish_Splash.SC_Fish_Splash"));
 	if (SplashSfx.Succeeded()) { SplashSound = SplashSfx.Object; }
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> BiteSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Bite.SFX_Fish_Bite"));

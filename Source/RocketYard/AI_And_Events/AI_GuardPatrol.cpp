@@ -129,7 +129,7 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 	TaserSparkLight->SetCastShadows(false); // F7-07: a 2.4 m spark needs no shadow
 	TaserSparkLight->SetVisibility(false);
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> TaserSfxFinder(TEXT("/Game/Audio/Environment/SFX_Guard_Taser.SFX_Guard_Taser"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> TaserSfxFinder(TEXT("/Game/Audio/Environment/SC_Guard_Taser.SC_Guard_Taser"));
 	if (TaserSfxFinder.Succeeded())
 	{
 		TaserSound = TaserSfxFinder.Object;

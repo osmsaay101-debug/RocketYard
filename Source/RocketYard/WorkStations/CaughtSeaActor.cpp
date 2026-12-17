@@ -39,10 +39,10 @@ ACaughtSeaActor::ACaughtSeaActor()
 	static ConstructorHelpers::FObjectFinder<USoundBase> CatchSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Catch.SFX_Fish_Catch"));
 	if (CatchSfx.Succeeded()) { CatchSound = CatchSfx.Object; }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SFX_Fish_Splash.SFX_Fish_Splash"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SplashSfx(TEXT("/Game/Audio/Environment/SC_Fish_Splash.SC_Fish_Splash"));
 	if (SplashSfx.Succeeded()) { SplashSound = SplashSfx.Object; }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> SlapSfx(TEXT("/Game/Audio/Environment/SFX_Mole_Whack.SFX_Mole_Whack"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SlapSfx(TEXT("/Game/Audio/Environment/SC_Mole_Whack.SC_Mole_Whack"));
 	if (SlapSfx.Succeeded()) { SlapSound = SlapSfx.Object; }
 }
 

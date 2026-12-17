@@ -44,7 +44,7 @@ AXRayFuseBox::AXRayFuseBox()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> LeverFinder(TEXT("/Game/Art/Security/SM_XRay_FuseLever.SM_XRay_FuseLever"));
 	if (LeverFinder.Succeeded()) { LeverMesh->SetStaticMesh(LeverFinder.Object); }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> SparkFinder(TEXT("/Game/Audio/Environment/SFX_Guard_Taser.SFX_Guard_Taser"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> SparkFinder(TEXT("/Game/Audio/Environment/SC_Guard_Taser.SC_Guard_Taser"));
 	if (SparkFinder.Succeeded()) { SparkSound = SparkFinder.Object; }
 }
 

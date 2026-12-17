@@ -4,6 +4,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
+#include "Kismet/GameplayStatics.h"
+#include "Sound/SoundBase.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -36,6 +38,51 @@ ASolitaryCell::ASolitaryCell()
 	}
 	// The look trace would pass between the bars
 	DoorInteractBox = FDockNpc::CreateInteractBox(this, DoorMesh, FVector(0.f, -68.f, 110.f), FVector(8.f, 68.f, 110.f));
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> LockUpFinder(TEXT("/Game/Audio/Environment/SC_Cell_LockUp.SC_Cell_LockUp"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> DoorOpenFinder(TEXT("/Game/Audio/Environment/SC_Cell_DoorOpen.SC_Cell_DoorOpen"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> LockPickFinder(TEXT("/Game/Audio/Environment/SC_Cell_LockPick.SC_Cell_LockPick"));
+	LockUpSound = LockUpFinder.Object;
+	DoorOpenSound = DoorOpenFinder.Object;
+	LockPickSound = LockPickFinder.Object;
+}
+
+bool ASolitaryCell::PlayDoorSound(USoundBase* Sound, float Volume) const
+{
+	if (!Sound || !GetWorld() || GetWorld()->GetNetMode() == NM_DedicatedServer)
+	{
+		return false;
+	}
+	const FVector At = DoorInteractBox ? DoorInteractBox->GetComponentLocation() : GetActorLocation() + FVector(0.f, 0.f, 110.f);
+	UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume);
+	return true;
+}
+
+void ASolitaryCell::UpdateDoorSounds()
+{
+	// The first look is the state the door was in when this machine saw it (a late joiner hears nothing)
+	if (!bDoorSoundStateKnown)
+	{
+		bDoorSoundStateKnown = true;
+		bDoorSoundLocked = bLocked;
+		return;
+	}
+	if (bDoorSoundLocked != bLocked)
+	{
+		bDoorSoundLocked = bLocked;
+		if (PlayDoorSound(bLocked ? LockUpSound.Get() : DoorOpenSound.Get()))
+		{
+			++(bLocked ? LockUpSoundsPlayed : DoorOpenSoundsPlayed);
+		}
+	}
+}
+
+void ASolitaryCell::OnRep_PinClicks()
+{
+	if (PlayDoorSound(LockPickSound, 0.8f))
+	{
+		++PinClickSoundsPlayed;
+	}
 }
 
 void ASolitaryCell::UpdateDoorInteraction()
@@ -62,6 +109,7 @@ void ASolitaryCell::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 
 	DOREPLIFETIME(ASolitaryCell, bLocked);
 	DOREPLIFETIME(ASolitaryCell, SecondsLeft);
+	DOREPLIFETIME(ASolitaryCell, PinClicks);
 }
 
 void ASolitaryCell::Tick(float DeltaSeconds)
@@ -76,6 +124,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 		DoorMesh->SetRelativeRotation(FRotator(0.f, DoorYaw, 0.f));
 	}
 	UpdateDoorInteraction();
+	UpdateDoorSounds();
 
 	if (!HasAuthority() || !bLocked)
 	{
@@ -226,6 +275,8 @@ void ASolitaryCell::HandleInput(APC_PrisonerController* Player, int32 Value)
 
 	Attempt->PinsCleared++;
 	Attempt->LastStepTime = Now;
+	++PinClicks;  // OnRep plays the click on the clients; the host plays its own
+	OnRep_PinClicks();
 
 	if (Attempt->PinsCleared < RequiredLockPins)
 	{

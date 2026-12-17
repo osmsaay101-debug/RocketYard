@@ -55,7 +55,7 @@ ADormBridgeGate::ADormBridgeGate()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ChainsFinder(TEXT("/Game/Art/Security/SM_DormBridgeGate_Chains.SM_DormBridgeGate_Chains"));
 	if (ChainsFinder.Succeeded()) { ChainsMesh->SetStaticMesh(ChainsFinder.Object); }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> ClangFinder(TEXT("/Game/Audio/Environment/SFX_Mine_PickHit.SFX_Mine_PickHit"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> ClangFinder(TEXT("/Game/Audio/Environment/SC_Mine_PickHit.SC_Mine_PickHit"));
 	if (ClangFinder.Succeeded()) { GateClangSound = ClangFinder.Object; }
 }
 
