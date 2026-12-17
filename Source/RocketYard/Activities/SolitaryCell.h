@@ -5,6 +5,7 @@
 #include "SolitaryCell.generated.h"
 
 class UBoxComponent;
+class USoundBase;
 class UStaticMeshComponent;
 
 /** The last cell of the dorm. Caught prisoners sit here until the time is up or somebody picks the lock. */
@@ -76,6 +77,29 @@ protected:
 	};
 
 	TMap<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt> ActiveAttempts;
+
+	// G-07: door and lock sounds, played on every machine from the replicated state
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	TObjectPtr<USoundBase> LockUpSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	TObjectPtr<USoundBase> DoorOpenSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	TObjectPtr<USoundBase> LockPickSound;
+
+	/** Counts the pins the server accepted, so everyone near the door hears each click */
+	UPROPERTY(ReplicatedUsing = OnRep_PinClicks)
+	uint8 PinClicks = 0;
+
+	UFUNCTION()
+	void OnRep_PinClicks();
+
+	void PlayDoorSound(USoundBase* Sound, float Volume = 1.f) const;
+	void UpdateDoorSounds();
+
+	bool bDoorSoundStateKnown = false;
+	bool bDoorSoundLocked = false;
 
 	float TimeLeft = 0.f;
 	float DoorYaw = -90.f;

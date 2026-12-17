@@ -1,11 +1,16 @@
 // Rocket Yard - F3-10: plays a footstep when the animation plants a foot (URYCharacterAnimInstance::OnFootPlant).
 // Cosmetic only: every machine runs the walk cycle of every character, so each plays its own steps; nothing is replicated.
+// G-07: also the push-off of a jump and the feet hitting the ground on landing (from the movement mode, which every
+// machine sees change for every character).
 #pragma once
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/EngineTypes.h"
+#include "Engine/TimerHandle.h"
 #include "COMP_Footsteps.generated.h"
 
+class ACharacter;
 class URYFootstepSet;
 class URYCharacterAnimInstance;
 struct FHitResult;
@@ -53,7 +58,24 @@ public:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
 	float LastVolume = 0.f;
 
+	// Jump and landing sounds (not counted in StepCount)
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	int32 JumpSoundCount = 0;
+
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	int32 LandSoundCount = 0;
+
+	/** A fall shorter than this (stepping off a curb) makes no landing sound */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Footsteps")
+	float MinAirTimeForLandSound = 0.18f;
+
 private:
+	UFUNCTION()
+	void HandleMovementModeChanged(ACharacter* Character, EMovementMode PrevMovementMode, uint8 PreviousCustomMode);
+
+	/** Plays one step of the ground under Location; returns the sound's surface */
+	const struct FRYFootstepSurface* PlaySurfaceStep(const FVector& Location, float Volume, float Pitch, FString* OutDescription = nullptr);
+
 	void BindToAnimInstance();
 	void HandleFootPlant(bool bLeftFoot);
 	bool TraceGround(const FVector& From, FHitResult& OutHit) const;
@@ -61,4 +83,7 @@ private:
 
 	TWeakObjectPtr<URYCharacterAnimInstance> BoundInstance;
 	FDelegateHandle PlantHandle;
+	float FallStartTime = -1.f;
+	float LastJumpLandSoundTime = -10.f;
+	FTimerHandle LandSecondFootTimer;
 };

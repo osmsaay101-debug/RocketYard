@@ -1,6 +1,8 @@
 #include "Audio/COMP_Footsteps.h"
 #include "Animation/RYCharacterAnimInstance.h"
 #include "Audio/RYFootstepSet.h"
+#include "Components/CapsuleComponent.h"
+#include "TimerManager.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -31,6 +33,88 @@ void UCOMP_Footsteps::BeginPlay()
 {
 	Super::BeginPlay();
 	BindToAnimInstance();
+	if (ACharacter* Character = Cast<ACharacter>(GetOwner()))
+	{
+		Character->MovementModeChangedDelegate.AddUniqueDynamic(this, &UCOMP_Footsteps::HandleMovementModeChanged);
+	}
+}
+
+void UCOMP_Footsteps::HandleMovementModeChanged(ACharacter* Character, EMovementMode PrevMovementMode, uint8 PreviousCustomMode)
+{
+	UWorld* World = GetWorld();
+	if (!Character || !FootstepSet || !World || World->GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	const UCharacterMovementComponent* Move = Character->GetCharacterMovement();
+	if (!Move)
+	{
+		return;
+	}
+	const float Now = World->GetTimeSeconds();
+	const bool bWasOnGround = PrevMovementMode == MOVE_Walking || PrevMovementMode == MOVE_NavWalking;
+	const float HalfHeight = Character->GetCapsuleComponent() ? Character->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Feet = Character->GetActorLocation() - FVector(0.f, 0.f, HalfHeight);
+
+	if (bWasOnGround && Move->MovementMode == MOVE_Falling)
+	{
+		FallStartTime = Now;
+		// A jump pushes off the ground; walking off a ledge does not
+		if (Character->GetVelocity().Z > 150.f && Now - LastJumpLandSoundTime > 0.25f)
+		{
+			LastJumpLandSoundTime = Now;
+			++JumpSoundCount;
+			PlaySurfaceStep(Feet, FootstepSet->RunVolume, 1.05f);
+		}
+		return;
+	}
+
+	if (PrevMovementMode == MOVE_Falling && Move->IsMovingOnGround())
+	{
+		const float AirTime = FallStartTime >= 0.f ? Now - FallStartTime : 0.f;
+		FallStartTime = -1.f;
+		if (AirTime < MinAirTimeForLandSound || Now - LastJumpLandSoundTime < 0.25f)
+		{
+			return;
+		}
+		LastJumpLandSoundTime = Now;
+		++LandSoundCount;
+		// Both feet hit the ground a moment apart, harder the longer the fall
+		const float Volume = FootstepSet->RunVolume * FMath::GetMappedRangeValueClamped(FVector2D(0.2f, 1.0f), FVector2D(1.0f, 1.35f), AirTime);
+		PlaySurfaceStep(Feet, Volume, 0.9f);
+		World->GetTimerManager().SetTimer(LandSecondFootTimer, FTimerDelegate::CreateWeakLambda(this, [this, Volume]()
+		{
+			if (const ACharacter* Owner = Cast<ACharacter>(GetOwner()))
+			{
+				const float Half = Owner->GetCapsuleComponent() ? Owner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+				PlaySurfaceStep(Owner->GetActorLocation() - FVector(0.f, 0.f, Half), Volume * 0.7f, 0.95f);
+			}
+		}), 0.045f, false);
+	}
+}
+
+const FRYFootstepSurface* UCOMP_Footsteps::PlaySurfaceStep(const FVector& Location, float Volume, float Pitch, FString* OutDescription)
+{
+	if (!FootstepSet)
+	{
+		return nullptr;
+	}
+	FHitResult Hit;
+	const FName SurfaceName = TraceGround(Location, Hit) ? ResolveSurface(Hit, OutDescription) : FootstepSet->DefaultSurface;
+	const FRYFootstepSurface* Surface = FootstepSet->FindSurface(SurfaceName);
+	if (!Surface)
+	{
+		Surface = FootstepSet->FindSurface(FootstepSet->DefaultSurface);
+	}
+	if (Surface && Surface->Sounds.Num() > 0)
+	{
+		if (USoundBase* Sound = Surface->Sounds[FMath::RandRange(0, Surface->Sounds.Num() - 1)])
+		{
+			const FVector At = Hit.bBlockingHit ? FVector(Hit.ImpactPoint) : Location;
+			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume * Surface->Volume, Pitch * FMath::FRandRange(0.92f, 1.08f), 0.f, FootstepSet->Attenuation);
+		}
+	}
+	return Surface;
 }
 
 void UCOMP_Footsteps::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
@@ -161,19 +245,13 @@ void UCOMP_Footsteps::HandleFootPlant(bool bLeftFoot)
 	const FName Socket = bLeftFoot ? LeftFootSocket : RightFootSocket;
 	const FVector FootLoc = Mesh && Mesh->DoesSocketExist(Socket) ? Mesh->GetSocketLocation(Socket) : Character->GetActorLocation();
 
-	FHitResult Hit;
-	FString Description;
-	const FName SurfaceName = TraceGround(FootLoc, Hit) ? ResolveSurface(Hit, &Description) : FootstepSet->DefaultSurface;
-	const FRYFootstepSurface* Surface = FootstepSet->FindSurface(SurfaceName);
-	if (!Surface)
-	{
-		Surface = FootstepSet->FindSurface(FootstepSet->DefaultSurface);
-	}
-
 	const float Speed = Character->GetVelocity().Size2D();
-	float Volume = Character->bIsCrouched ? FootstepSet->CrouchVolume
+	const float BaseVolume = Character->bIsCrouched ? FootstepSet->CrouchVolume
 		: FMath::GetMappedRangeValueClamped(FVector2D(150.f, FootstepSet->RunSpeed), FVector2D(FootstepSet->WalkVolume, FootstepSet->RunVolume), Speed);
-	Volume *= Surface ? Surface->Volume : 1.f;
+
+	FString Description;
+	const FRYFootstepSurface* Surface = PlaySurfaceStep(FootLoc, BaseVolume, 1.f, &Description);
+	const float Volume = BaseVolume * (Surface ? Surface->Volume : 1.f);
 
 	++StepCount;
 	LastStepTime = GetWorld()->GetTimeSeconds();
@@ -181,13 +259,4 @@ void UCOMP_Footsteps::HandleFootPlant(bool bLeftFoot)
 	LastSurface = Surface ? Surface->Name : NAME_None;
 	LastHitDescription = Description;
 	LastVolume = Volume;
-
-	if (Surface && Surface->Sounds.Num() > 0)
-	{
-		if (USoundBase* Sound = Surface->Sounds[FMath::RandRange(0, Surface->Sounds.Num() - 1)])
-		{
-			const FVector At = Hit.bBlockingHit ? FVector(Hit.ImpactPoint) : FootLoc;
-			UGameplayStatics::PlaySoundAtLocation(this, Sound, At, Volume, FMath::FRandRange(0.92f, 1.08f), 0.f, FootstepSet->Attenuation);
-		}
-	}
 }

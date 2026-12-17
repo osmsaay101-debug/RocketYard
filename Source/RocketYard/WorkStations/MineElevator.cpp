@@ -43,10 +43,10 @@ AMineShaftRockLayer::AMineShaftRockLayer()
 	DigBoundsBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	DigBoundsBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> HitSfx(TEXT("/Game/Audio/Environment/SFX_Mine_PickHit.SFX_Mine_PickHit"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> HitSfx(TEXT("/Game/Audio/Environment/SC_Mine_PickHit.SC_Mine_PickHit"));
 	if (HitSfx.Succeeded()) { PickHitSound = HitSfx.Object; }
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> BreakSfx(TEXT("/Game/Audio/Environment/SFX_Mine_RockBreak.SFX_Mine_RockBreak"));
+	static ConstructorHelpers::FObjectFinder<USoundBase> BreakSfx(TEXT("/Game/Audio/Environment/SC_Mine_RockBreak.SC_Mine_RockBreak"));
 	if (BreakSfx.Succeeded()) { RockBreakSound = BreakSfx.Object; }
 }
 
