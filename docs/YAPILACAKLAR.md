@@ -1836,12 +1836,24 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
       - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
 
-- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-11-gece-deniz
+- [x] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — ✅ 2026-12-17 · Kişi 3 · 52a1a8b · PR #68
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
   - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
+  - **Neden:** (ışıklar tek tek kapatılarak bulundu)
+    - Gemilerin gece görünümünde her gövdenin su hizasında (z ≈ 60) 8000–9000 lm'lik bir ışık vardı.
+    - Bu ışıklar ve gemilerin ampulleri tüccara aitti, haritadaki gemiye değil. Gemi denizdeyken gizlenmiyor, boş iskelede yanmaya devam ediyordu.
+    - Deniz malzemesi turkuaz ve parlak; ona vuran her lamba suyu camgöbeğine boyuyordu.
+  - **Yapılan:**
+    - Su hizasındaki 3 gemi ışığı kaldırıldı.
+    - Gemiye takılı başka aktör parçaları (ampuller, ışıklar) artık gemiyle birlikte gizleniyor. Bu, G-02'nin 1. adımı.
+    - Deniz (`Ocean_Water`) yalnızca 1. ışık kanalından aydınlanıyor. Bu kanalı yalnızca güneş ve ay aydınlatıyor. İskele lambaları, gemi ışıkları ve fenerler suyun kendisini aydınlatmıyor, yansıma olarak görünüyor. (`Tools/UE5/g11_sea_lighting_channel.py`)
   - **Bitti sayılır:**
-    - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+    - [x] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+      - Not: `docs/test/g11/`. Önce: `before_night_pier.png`. Sonra: `after_night_empty_pier.png` (gemi yok), `after_night_all_moored.png` (4 gemi yanaşmış) ve `after_evening.png` (akşam rengi bozulmadı).
+      - Yeni `test_g11_night_sea` 12/12: denizdeki geminin ampul ve ışıklarından hiçbiri görünmüyor, su hizasında ışık yok, deniz ve güneş/ay kanalları sunucuda ve istemcide doğru.
+      - Gemi ve ışık testleri: f5_11 8/8, f5_01 32/32, f2_12 3/3, f7_07 4/4, g01 15/15, f5_02 17/17, duman testi 14/14.
+      - `test_f5_12_boat_routes` 29/30: kulüp gemisinin ışık sayısını 4 bekliyor. F7-07'de (4404659) bu ışıklar 1'e birleştirildi; test o zamandan beri koşmamıştı. G-02 kapsamında güncellenecek.
 
 - [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-12-maden-perf
   - **Sahip:** — · **Boyut:** S
