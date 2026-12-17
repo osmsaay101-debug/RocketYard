@@ -1713,7 +1713,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
       - Kayıt/yükleme: `test_f6_02_save_penalty` 22/22 ve `test_f6_02_load` 19/19. Sayaç yüklemeden sonra korunuyor, yüklemeden sonraki ilk gece Kara Borsa geliyor.
     - [x] `test_f5_01_boat_voyage`, `test_f5_02_night_boats`, `test_f5_12_boat_routes`, `test_f5_exit_full_day`, `test_f2_02_hud_status` (2 gemi kuralına göre güncellenmiş), `test_f5_11_boat_looks`, `test_f2_12_night_views`, `test_f7_07_lights` ve F0-08 duman testi geçiyor.
       - Sonuçlar: f5_01 32/32, f5_02 23/23 (iki gemi kuralına göre güncellendi: paylar ağırlık sırasını izliyor), f5_12 30/30 (F7-07'den kalan kulüp ışık sayısı düzeltildi), f5_exit_full_day 58/58 (3 oyuncu), f2_02 43/43, f5_11 8/8, f2_12 3/3, f7_07 4/4, duman testi 14/14.
-      - Ek olarak f2_04 89/89 ve f5_04 17/17. Bu iki testte Kara Borsa gündüz açık sanılıyordu; gece yanaşacak şekilde güncellendi.
+      - Ek olarak f2_04 89/89 (Kara Borsa gündüz açık sanılıyordu; gece yanaşacak şekilde güncellendi) ve f5_04 17/17 (değişmeden geçti).
       - f5_exit_full_day bir koşuda 50/59 kaldı (istemcinin buluntusu Elmas yerine Altın Saat çıktı, takas penceresi bir seçim penceresinin arkasında kaldı). Aynı kodla tekrar koşunca 58/58 geçti; rastgele bir aksilik olarak not edildi.
 
 - [x] **G-03** Ağaç kesme: 3+ kişi aynı anda keserken donma çözümü & düşen odunu herkesin toplayabilmesi — ✅ 2026-12-17 · Kişi 1 · dad36da · PR #66
