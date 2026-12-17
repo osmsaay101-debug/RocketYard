@@ -46,8 +46,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	float BlinkLeadSeconds = 10.f;
 
-	/** F4-11: Reserves pickup for the tree chopper for PrioritySeconds after falling. */
-	void SetChopperPriority(ACH_Prisoner* InChopper, float PrioritySeconds = 10.f);
+	/** G-03: anyone may take a log, but walking over it only picks it up this long after it appeared, so the one
+	 *  standing where the logs land does not swallow them all in the frame they fall ([E] works at once) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float TouchPickupDelaySeconds = 0.45f;
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
@@ -58,11 +60,17 @@ private:
 	UFUNCTION()
 	void OnPickupOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 
-	void CollectByPrisoner(ACH_Prisoner* Prisoner, bool bExplicitInteract);
+	/** Server: the touch delay is over; whoever already stands on the log gets it (the nearest) */
+	void EnableTouchPickup();
+	/** The last seconds of its life: the log starts blinking (Tick runs only from here on) */
+	void StartBlinking();
+
+	void CollectByPrisoner(ACH_Prisoner* Prisoner);
 	bool bCollected = false;
 	bool bBlinkVisible = true;
-	TWeakObjectPtr<ACH_Prisoner> PriorityChopper;
-	double PriorityEndTime = 0.0;
+	bool bTouchPickupOn = false;
+	FTimerHandle TouchTimer;
+	FTimerHandle BlinkTimer;
 };
 
 /** Interactive choppable forest tree: weak-spot 2x crits, hit wobble, physical falling (knocks players!), spawns logs & regrows! */
@@ -189,6 +197,9 @@ private:
 	void ApplyWeakSpotTransform();
 	void SpawnFallenLogs();
 	void CheckFallingTreeKnockback();
+	/** G-03: the stump and the standing trunk have the same footprint, so the stump that appears when the tree
+	 *  starts to fall does not come up inside the prisoners who stand against the trunk (they were thrown on top) */
+	void FitStumpToTrunk();
 
 	bool bKnockbackApplied = false;
 	bool bVisualsReady = false;
