@@ -113,6 +113,11 @@ void APC_PrisonerController::Client_MiniGameFeedback_Implementation(const FStrin
 	// The screen lives in the K2 controller
 }
 
+void APC_PrisonerController::Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source)
+{
+	// The screen lives in the K2 controller
+}
+
 void APC_PrisonerController::Server_MiniGameInput_Implementation(APrisonMiniGameActor* Source, int32 Value)
 {
 	if (!Source)
