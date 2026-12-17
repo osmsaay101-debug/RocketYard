@@ -1,4 +1,5 @@
 #include "WorkStations/VoxelMineGrid.h"
+#include "WorkStations/RYRockChips.h"
 #include "WorkStations/MineElevator.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -1948,6 +1949,11 @@ void AVoxelMineGrid::Multicast_PlayMineFX_Implementation(const FVector& WorldLoc
 	if (!GetWorld())
 	{
 		return;
+	}
+	if (FXType == 0)
+	{
+		// G-05: grit off the rock face where the pick bites
+		ARYRockChips::Spawn(this, WorldLoc, SoilMaterial, 6);
 	}
 	if (FXType == 0 && PickHitSound)
 	{

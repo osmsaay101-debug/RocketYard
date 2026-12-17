@@ -101,7 +101,10 @@ public:
 
 	/** Tool swing over the upper body on every machine (the legs keep walking). */
 	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_PlayToolSwing();
+	void Multicast_PlayToolSwing(bool bDig);
+
+	/** G-05: the pickaxe with its spike forward digs (mine rock, ore, cave walls); everything else swings */
+	bool IsDigSwing() const { return EquippedToolSlot == 1 && !bPickAxeInAxeMode; }
 
 	// Input (owning client)
 	void HandleEquipSlot1();
@@ -164,6 +167,18 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ToolSwingAnim;
+
+	/** G-05: both hands drive the pick down into the ground (Anim_Prisoner_V3_Dig, its own ToolContact notify) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> DigSwingAnim;
+
+	/** G-05: play rate of the dig clip, so its blow lands at SwingContactTime like the swing's (mining pace unchanged) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float DigClipRate = 1.f;
+
+	/** G-05: the last body swing on this machine was the dig clip */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Animation")
+	bool bLastSwingWasDig = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedTool, BlueprintReadOnly, Category = "RocketYard|Tools")
 	int32 EquippedToolSlot = 1;

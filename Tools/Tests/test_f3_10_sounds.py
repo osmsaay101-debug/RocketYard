@@ -381,6 +381,9 @@ def check_swing(label):
             T.log("%s %s: swing anim at %.3f, contact notify +%.3f, hit sound +%.3f (contact time %.3f)" % (label, who, a, n - a, h - a, ct))
             T.check("%s, %s: the swing played and its ToolContact notify fired %.3f s in" % (label, who, ct),
                     a >= S["sent"][k] - 0.01 and abs((n - a) - ct) <= 0.04, "notify +%.3f" % (n - a))
+            dig = not S["axe_mode"]
+            T.check("%s, %s: the body plays the %s clip (G-05)" % (label, who, "dig" if dig else "tool swing"),
+                    tl.get_editor_property("last_swing_was_dig") == dig)
             T.check("%s, %s: hit sound with the notify (within 50 ms), not at the swing start" % (label, who),
                     h > a + 0.15 and abs(h - n) <= 0.05, "sound +%.3f, notify +%.3f" % (h - a, n - a))
         T.check("%s: the server counts one hit" % label, S["before"] is not None and after == S["before"] - 1, "%s -> %s" % (S["before"], after))
