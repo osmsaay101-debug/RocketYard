@@ -1655,6 +1655,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 ### Maddeler
 <!-- - [ ] **G-01** Başlık — Sahip · Boyut · Dosyalar · Sorun · Yapılacak · Bitti sayılır (ilgili testler dahil) -->
 
+- [ ] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-01-fener
+  - **Sahip:** Kişi 1 · **Boyut:** S
+  - **Dosyalar:** `Player/COMP_PrisonerTools.cpp/.h`, `Player/CH_Prisoner.cpp` (ışın), `Tools/Tests/test_g01_flashlight.py`
+  - **Sorun:** (2026-12-17, kullanıcı bildirdi; `test_g01_flashlight` main'de 8/12)
+    - Fener alınınca yanıyor, ama kazma, çapa ya da olta alınınca sönmüyor. Sol tık feneri açıp kapatıyor. T tuşu başka alet elindeyken ışığı o aletle yakıyor.
+    - 1200 lümen; seviye çarpanı parlaklığa da uygulandığı için 5. seviyede 2880 lümen. Gece deniz camgöbeği beyaza dönüyor.
+    - Birinci şahısta ön kol ekranın sağından yatay çıkıyor; fenerin yalnızca arkası görünüyor.
+  - **Yapılacak:**
+    1. Işın yalnızca fener eldeyken yansın; fener düğmesinin son hâli hatırlansın. T başka aletle basılınca feneri çıkarıp yaksın; sol tık fenere dokunmasın. T'ye sunucuda kısa bekleme.
+    2. Parlaklığı düşür; seviye çarpanı menzile ve koniye gitsin, parlaklığa az.
+    3. Birinci şahıs pozu: ön kol aşağıdan gelsin, fener ileri baksın.
+  - **Bitti sayılır:**
+    - [ ] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
+    - [ ] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
+    - [ ] Duman testi 14/14; `test_f7_07_lights` ve `test_f7_09_eight_players` geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
