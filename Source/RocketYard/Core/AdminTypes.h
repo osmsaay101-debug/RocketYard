@@ -21,7 +21,8 @@ enum class EAdminCheat : uint8
 	TaserImmunity,
 	InfiniteOxygen,
 	NoSuspicion,
-	DoubleSpeed
+	DoubleSpeed,
+	InfiniteItems	// G-13: acts as if every item is held in unlimited amounts; nothing is used up
 };
 
 UENUM(BlueprintType)

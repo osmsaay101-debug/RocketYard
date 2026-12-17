@@ -17,13 +17,15 @@
 
 namespace
 {
-	const FLinearColor Col_Idle(0.945f, 0.961f, 0.976f, 1.f);   // #f1f5f9
-	const FLinearColor Col_Active(0.30f, 0.95f, 0.45f, 1.f);
-	const FLinearColor Col_Header(0.945f, 0.961f, 0.976f, 1.f); // #f1f5f9
-	const FLinearColor Col_Hint(0.68f, 0.74f, 0.80f, 1.f);
-	const FLinearColor Col_PanelBg(0.118f, 0.161f, 0.231f, 0.96f); // #1e293b
-	const FLinearColor Col_PanelBorder(0.278f, 0.333f, 0.412f, 1.f); // #475569
-	const FLinearColor Col_BtnBg(0.200f, 0.255f, 0.333f, 1.f); // #334155
+	// Colours are written as sRGB hex and converted: FLinearColor takes linear values, so passing the hex
+	// fractions straight in washed the panel out to a light grey-blue (G-13)
+	const FLinearColor Col_Idle = FLinearColor(FColor(0xF1, 0xF5, 0xF9));          // #f1f5f9
+	const FLinearColor Col_Active = FLinearColor(FColor(0x4A, 0xDE, 0x80));        // #4ade80
+	const FLinearColor Col_Header = FLinearColor(FColor(0xF1, 0xF5, 0xF9));        // #f1f5f9
+	const FLinearColor Col_Hint = FLinearColor(FColor(0xA8, 0xB6, 0xC8));          // #a8b6c8
+	const FLinearColor Col_PanelBg = FLinearColor(FColor(0x1E, 0x29, 0x3B, 0xF5)); // #1e293b
+	const FLinearColor Col_PanelBorder = FLinearColor(FColor(0x47, 0x55, 0x69));   // #475569
+	const FLinearColor Col_BtnBg = FLinearColor(FColor(0x33, 0x41, 0x55));         // #334155
 
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
@@ -40,7 +42,14 @@ namespace
 		{ EAdminCheat::InfiniteOxygen,  TEXT("OKSIJEN BITMESIN") },
 		{ EAdminCheat::NoSuspicion,     TEXT("SUPHE ARTMASIN") },
 		{ EAdminCheat::DoubleSpeed,     TEXT("2X HIZ") },
+		{ EAdminCheat::InfiniteItems,   TEXT("TUM ESYALAR SINIRSIZ") },
 	};
+
+	// Designer layout rows (anchor Y) of the actions block, below the 4th cheat row (G-13)
+	constexpr float CheatRow4Y1 = 0.65f, CheatRow4Y2 = 0.72f;
+	constexpr float ActionsTitleY1 = 0.73f, ActionsTitleY2 = 0.77f;
+	constexpr float ActionRow1Y1 = 0.78f, ActionRow1Y2 = 0.85f;
+	constexpr float ActionRow2Y1 = 0.86f, ActionRow2Y2 = 0.93f;
 }
 
 void UAdminPanelClick::HandleClicked()
@@ -91,14 +100,15 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN"), Col_BtnBg), 0.51f, 0.49f, 0.87f, 0.56f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN"), Col_BtnBg), 0.13f, 0.57f, 0.49f, 0.64f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ"), Col_BtnBg), 0.51f, 0.57f, 0.87f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat6"), TEXT("TUM ESYALAR SINIRSIZ"), Col_BtnBg), 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2, 12);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, 0.66f, 0.35f, 0.71f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("CANI DOLDUR"), Col_BtnBg), 0.13f, 0.72f, 0.36f, 0.80f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, 0.72f, 0.61f, 0.80f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, 0.72f, 0.87f, 0.80f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, 0.82f, 0.36f, 0.90f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, 0.82f, 0.61f, 0.90f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), 0.63f, 0.82f, 0.87f, 0.90f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("CANI DOLDUR"), Col_BtnBg), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2, 12);
 
 	WidgetBlueprintObj->MarkPackageDirty();
 	return true;
@@ -110,9 +120,29 @@ void UWBP_AdminPanel::NativeConstruct()
 	Super::NativeConstruct();
 	SetIsFocusable(true);
 
+	// The saved WBP_AdminPanel asset lost its font (the game font only exists at run time) and kept the
+	// washed-out background colour: put both right every time the panel is built (G-13)
+	FRocketYardUIBuilder::RepairMissingFonts(WidgetTree);
+	if (WidgetTree)
+	{
+		if (UBorder* Bg = Cast<UBorder>(WidgetTree->FindWidget(TEXT("AdminPanelBg"))))
+		{
+			Bg->SetBrushColor(Col_PanelBg);
+		}
+		WidgetTree->ForEachWidget([](UWidget* W)
+		{
+			// Button labels stay on one line: a wrapped "+$500 VER" took two rows in a wide button
+			if (UTextBlock* Txt = Cast<UTextBlock>(W); Txt && Cast<UButton>(Txt->GetParent()))
+			{
+				Txt->SetAutoWrapText(false);
+			}
+		});
+	}
+
 	// If designed in UMG Designer (ModeLabels empty), bind the BindWidgetOptional buttons here
 	if (ModeLabels.Num() == 0)
 	{
+		AddMissingCheatButton();
 		auto BindBtn = [this](UButton* Btn, TFunction<void()> OnClick) -> UTextBlock*
 		{
 			if (!Btn) return nullptr;
@@ -136,8 +166,9 @@ void UWBP_AdminPanel::NativeConstruct()
 			}));
 		}
 
-		UButton* CheatBtns[6] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5 };
-		for (int32 i = 0; i < 6; ++i)
+		UButton* CheatBtns[] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5, Btn_Cheat6 };
+		static_assert(UE_ARRAY_COUNT(CheatBtns) == UE_ARRAY_COUNT(CheatRows), "one designer button per cheat row");
+		for (int32 i = 0; i < UE_ARRAY_COUNT(CheatBtns); ++i)
 		{
 			const EAdminCheat Cheat = CheatRows[i].Cheat;
 			CheatLabels.Add(BindBtn(CheatBtns[i], [this, Cheat]()
@@ -168,6 +199,40 @@ void UWBP_AdminPanel::NativeConstruct()
 		BindBtn(Btn_Close, [this]() { ClosePanel(); });
 		RefreshState();
 	}
+}
+
+void UWBP_AdminPanel::AddMissingCheatButton()
+{
+	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
+	if (Btn_Cheat6 || !Canvas)
+	{
+		return;
+	}
+	auto Anchor = [](UWidget* W, float X1, float Y1, float X2, float Y2)
+	{
+		if (UCanvasPanelSlot* S = W ? Cast<UCanvasPanelSlot>(W->Slot) : nullptr)
+		{
+			S->SetAnchors(FAnchors(X1, Y1, X2, Y2));
+			S->SetOffsets(FMargin(0.f));
+		}
+	};
+	Btn_Cheat6 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cheat6"), CheatRows[6].Label, Col_BtnBg);
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Btn_Cheat6))
+	{
+		S->SetZOrder(12);
+	}
+	Anchor(Btn_Cheat6, 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2);
+	if (UTextBlock* Label = Cast<UTextBlock>(Btn_Cheat6->GetChildAt(0)))
+	{
+		Label->SetAutoWrapText(false);
+	}
+	Anchor(WidgetTree->FindWidget(TEXT("Txt_SectionActions")), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2);
+	Anchor(Btn_Action0, 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2);
+	Anchor(Btn_Action1, 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2);
+	Anchor(Btn_Action2, 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2);
+	Anchor(Btn_Action3, 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2);
+	Anchor(Btn_Action4, 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2);
+	Anchor(Btn_Close, 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2);
 }
 
 TSharedRef<SWidget> UWBP_AdminPanel::RebuildWidget()

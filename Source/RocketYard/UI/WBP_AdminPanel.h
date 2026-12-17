@@ -51,6 +51,8 @@ protected:
 
 private:
 	void BuildDefaultLayout();
+	/** A saved panel made before G-13 has no Btn_Cheat6: add it and move the actions down to make room */
+	void AddMissingCheatButton();
 	void RefreshState();
 	void AddSectionTitle(UVerticalBox* Box, const TCHAR* Name, const TCHAR* Title);
 	UUniformGridPanel* AddGrid(UVerticalBox* Box, const TCHAR* Name);
@@ -80,6 +82,7 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat3;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat4;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat5;
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Cheat6;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action0;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action1;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action2;

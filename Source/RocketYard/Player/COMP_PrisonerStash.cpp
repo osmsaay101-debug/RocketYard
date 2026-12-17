@@ -240,8 +240,35 @@ void UCOMP_PrisonerStash::EquipOxygenTank()
 	}
 }
 
+bool UCOMP_PrisonerStash::HasInfiniteItems() const
+{
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner());
+	return Prisoner && Prisoner->HasAdminCheat(EAdminCheat::InfiniteItems);
+}
+
+bool UCOMP_PrisonerStash::TryConsumeItem(bool bContraband, FName ItemId, int32 Count)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority() || Count < 0)
+	{
+		return false;
+	}
+	if (Count == 0 || HasInfiniteItems())
+	{
+		return true;
+	}
+	if (CountItem(bContraband, ItemId) < Count)
+	{
+		return false;
+	}
+	return TakeItem(bContraband, ItemId, Count) >= Count;
+}
+
 int32 UCOMP_PrisonerStash::CountItem(bool bContraband, FName ItemId) const
 {
+	if (HasInfiniteItems())
+	{
+		return InfiniteItemCount;
+	}
 	int32 Total = 0;
 	for (const FInventoryItemData& Item : bContraband ? SecretStash : LegalBasket)
 	{
@@ -258,6 +285,11 @@ int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
 	if (!GetOwner() || !GetOwner()->HasAuthority())
 	{
 		return 0;
+	}
+
+	if (HasInfiniteItems())
+	{
+		return Count;
 	}
 
 	TArray<FInventoryItemData>& Items = bContraband ? SecretStash : LegalBasket;
