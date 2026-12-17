@@ -184,6 +184,7 @@ def s_before_day5_save():
     spawn(0).get_stash_component().set_editor_property("personal_black_market_coins", 222)
     spawn(1).get_stash_component().set_editor_property("personal_black_market_coins", 111)
     spawn(1).get_stash_component().set_editor_property("suspicion_level", 44.0)
+    gs().set_editor_property("nights_since_black_market", 1)   # G-02: no black market tonight; saved, it comes the first night after loading
 
 
 def c_day5():
@@ -193,7 +194,7 @@ def c_day5():
     sm = saves(0).get_save_summary()
     T.check("the day-5 save: day %d, vault $%d, %d prisoners (%s)" % (sm.day, sm.shared_vault_coins, sm.player_count, sm.saved_at_text),
             sm.valid and sm.day == 5 and sm.shared_vault_coins == 777 and sm.player_count == 2)
-    exp = {"day": 5, "vault": 777, "parts": ["RocketFrame"], "streak": 0, "targets": targets,
+    exp = {"day": 5, "vault": 777, "parts": ["RocketFrame"], "streak": 0, "targets": targets, "bm_nights": gs().get_editor_property("nights_since_black_market"),
            "host": {"coins": 222, "number": T.pawn(0).get_prisoner_number(), "susp": round(spawn(0).get_stash_component().get_editor_property("suspicion_level"), 1)},
            "client": {"coins": 111, "number": T.pawn(1).get_prisoner_number(), "susp": round(spawn(1).get_stash_component().get_editor_property("suspicion_level"), 1)}}
     with open(EXPECT, "w") as f:

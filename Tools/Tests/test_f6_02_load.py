@@ -38,6 +38,9 @@ def c_loaded():
         T.check("%s: quota streak %d" % (sd, g.get_editor_property("quota_fail_streak")), g.get_editor_property("quota_fail_streak") == e["streak"])
         t = {str(q.resource_id): q.target_amount for q in g.get_editor_property("daily_quotas")}
         T.check("%s: today's targets %s" % (sd, t), t == e["targets"])
+        if "bm_nights" in e:
+            n = g.get_editor_property("nights_since_black_market")
+            T.check("%s: nights without the black market %d (want %d, G-02)" % (sd, n, e["bm_nights"]), n == e["bm_nights"])
     for k, key in ((0, "host"), (1, "client")):
         st = spawn(k).get_stash_component()
         got = {"coins": st.get_editor_property("personal_black_market_coins"), "number": spawn(k).get_prisoner_number(),
@@ -49,4 +52,15 @@ def c_loaded():
     T.shot(0, "loaded_day5_host")
 
 
-T.run("f6_02_load", [(4.0, c_loaded)])
+def s_night():
+    T.gm().advance_phase()
+    T.gm().advance_phase()
+
+
+def c_night():
+    for k in (0, 1):
+        got = [str(x) for x in gs(k).get_editor_property("active_night_boat_ids")]
+        T.check("%s: the first night after loading has 2 boats, one the black market %s (G-02)" % (T.side(k), got), len(got) == 2 and "BlackMarket" in got)
+
+
+T.run("f6_02_load", [(4.0, c_loaded), (0.3, s_night), (1.0, c_night)])
