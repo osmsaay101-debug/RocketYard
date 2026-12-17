@@ -1677,7 +1677,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 > - **Dalga 2 (harita Pass A → Pass B, tek elde sıralı):** `G-02` (iskele gemileri & hayalet ışıklar), `G-06` (tarla yenileme + GPU WPO mısır), `G-07` (doğal ses paketleri C++/concurrency).
 > - **Dalga 3 (harita Pass C, tek elde sıralı):** `G-09` (gemi içi etkileşimler, `G-02` üstüne oturur), `G-08` (hapishane içi Pişti kart oyunu), `G-07` (WAV trim/normalize & `SoundCue`).
 
-- [ ] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-02-iskele-gemileri
+- [x] **G-02** İskele gemileri: 2 statik tekne & hayalet ışık temizliği, her gece 2 gemi ve en geç 2 gecede 1 Kara Borsa — ✅ 2026-12-17 · Kişi 3 · 2bd1ca2 · PR #69
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.*`, `Core/RY_PersistTypes.h`, `UI/WBP_MainHUD_Status.cpp`, `UI/WBP_NightBoatTradeBase.cpp`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
