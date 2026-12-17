@@ -107,12 +107,10 @@ def whole(part, start_s=0.0, end_s=None, channels=None):
 STEP_SOURCES = {
     # surface: recordings the steps are cut from (single steps and walking loops)
     "Wood": ["1879 - Footsteps - Wooden Stairs", "wooden floor 1 loop", "FS Wood Civilian Crouch N03", "FS Wood Civilian Crouch N05"],
-    "Metal": ["1845 - Footsteps - Metal Stairs", "FS Metal Soldier Walk N01", "FS Metal Soldier Walk N05"],
-    "Stone": ["BOOT_CONC CLEAN_WALK", "FS Concrete Soldier Crouch N02", "FS Concrete Soldier Crouch N05"],
-    "Sand": ["PM_SDNG_Stereo_Walk_Seamless_Loop_1", "PM_SDNG_Single_Step_Footstep_19", "PM_SDNG_Single_Step_Footstep_46",
-             "FS Ground Civilian Walk N03", "FS Ground Civilian Walk N05", "mud 1 loop"],
-    # soft swishes first (island grass); the dry-shrub recording adds one crackly step
-    "Grass": [("Bare_Feet_Grass_RUN", 3), "grass 3 single step 3", ("PM_SDGS_186 Footstep", 1)],
+    "Metal": ["Bare_Feet_Metal 1_SLOW_MED_WALK"],  # G-07: chosen by ear (option F)
+    "Stone": ["SNEAKER PLASTIC FLOOR MAT"],  # G-07: chosen by ear (option D)
+    "Sand": ["S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal"],  # G-07: chosen by ear (option C)
+    "Grass": ["Bare_Feet_Grass_RUN"],  # G-07: chosen by ear (option D)
 }
 STEP_LEN = 0.36
 STEPS_PER_SURFACE = 5
@@ -172,15 +170,13 @@ def build_steps():
 # ---------------------------------------------------------------- one-shots (mono, 3D)
 def build_oneshots():
     env = "Environment/"
-    # Axe in a trunk
-    chops = [
-        (nth_hit("WOODImpt_Impact Wood 23", 0, 0.8), "WOODImpt_Impact Wood 23"),
-        (loudest_hit("Wood_Impact_Wood_Sawdust_5", 0.7), "Wood_Impact_Wood_Sawdust_5"),
-        (loudest_hit("Impacts Hard - Short Wobbly Tail 01", 0.6), "Impacts Hard - Short Wobbly Tail 01"),
-        (loudest_hit("Impacts Soft - Short, Crack", 0.6), "Impacts Soft - Short, Crack"),
-        (loudest_hit("WOODImpt_Drops20_InMotionAudio", 0.6), "WOODImpt_Drops20_InMotionAudio"),
-    ]
-    for i, (m, part) in enumerate(chops):
+    # Axe in a trunk: a swing and a hit, chosen by ear (option C). The recording holds two hits;
+    # three slightly pitched copies make five variants (the cue adds its own +-6% on top)
+    part = "mountain_dweller_tool_axe_whoosh_impact_003"
+    hits = sorted(segments(load_mono(part), 0.85, rel_db=-18.0, min_gap=0.22), key=lambda x: -np.abs(x).max())[:2]
+    variants = [hits[0], hits[1]] + [A.resample(hits[k][:, None], int(A.RATE * f))[:, 0]
+                                     for k, f in ((0, 0.95), (1, 1.05), (0, 1.03))]
+    for i, m in enumerate(variants):
         save(env + ("SFX_Wood_Chop.wav" if i == 0 else "SFX_Wood_Chop_%02d.wav" % (i + 1)), finish(m), [os.path.basename(src(part))])
     # A tree coming down
     falls = [(whole("WOODBrk_Tree Crack and Fall-13"), "WOODBrk_Tree Crack and Fall-13"),
@@ -261,6 +257,11 @@ def build_player():
     # Hard landing (2D, the landing player's own ears): both feet slamming down on concrete
     land = nth_hit("RL_bodyfall_Concrete_Generic_Feet", 0, 0.8)
     save("Player/SFX_Player_LandHard.wav", finish(land), [os.path.basename(src("RL_bodyfall_Concrete_Generic_Feet"))])
+    # Out of stamina (2D, once): a deep mouth breath and a strong exhale, chosen by ear (option E); plays very quietly
+    part = "Strong Exhale with Acceleration_A"
+    m = A.highpass(load_mono(part), hz=80.0)
+    breath = m[int(3.9 * A.RATE):int(7.8 * A.RATE)]
+    save("Player/SFX_Player_ExhaustedBreath.wav", finish(breath, tail_db=-50.0, fade_ms=300.0, head_db=-30.0), [os.path.basename(src(part))])
 
 
 # ---------------------------------------------------------------- ambience beds (stereo loops, crossfaded)

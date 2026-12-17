@@ -58,6 +58,11 @@ for t in tasks:
     if t.destination_name.startswith("AMB_"):
         w.set_editor_property("looping", True)
     waves[path] = w
+# Chosen by ear: the out-of-stamina breath plays very quietly (the file stays at -2 dBFS)
+WAVE_VOLUME = {"/Game/Audio/Player/SFX_Player_ExhaustedBreath": 0.25}
+for path, vol in WAVE_VOLUME.items():
+    if path in waves:
+        waves[path].set_editor_property("volume", vol)
 unreal.log_warning("G07IMPORT imported=%d kept_settings=%d" % (len(waves), len(kept)))
 
 
@@ -134,9 +139,13 @@ for cue_name, (stem, att, con, (pmin, pmax)) in CUES.items():
 # Footsteps: every variant of every surface, at most 4 at once
 da = lib.load_asset(STEPS + "/DA_Footsteps")
 step_names = [str(a).split(".")[-1] for a in lib.list_assets(STEPS, recursive=False, include_folder=False)]
+# Chosen by ear: these grounds play quieter (the files stay at -2 dBFS)
+SURFACE_VOLUME = {"Metal": 0.65, "Grass": 0.55}
 surfaces = list(da.get_editor_property("surfaces"))
 for e in surfaces:
     surf = str(e.get_editor_property("name"))
+    if surf in SURFACE_VOLUME:
+        e.set_editor_property("volume", SURFACE_VOLUME[surf])
     names = sorted(n for n in step_names if re.match(r"^SFX_Step_%s_0\d$" % re.escape(surf), n))
     sounds = [lib.load_asset(STEPS + "/" + n) for n in names]
     for s in sounds:

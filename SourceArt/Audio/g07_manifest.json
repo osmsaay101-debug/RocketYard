@@ -56,23 +56,23 @@
  },
  {
   "file": "Player/Footsteps/SFX_Step_Metal_01.wav",
-  "seconds": 0.274,
+  "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.06,
+  "head_ms": 0.71,
   "sources": [
-   "1845 - Footsteps - Metal Stairs - Up - 110 fpm - Loop.wav"
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Metal_02.wav",
-  "seconds": 0.24,
+  "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.48,
+  "head_ms": 1.77,
   "sources": [
-   "FS Metal Soldier Walk N01.wav"
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
   ],
   "note": ""
  },
@@ -81,31 +81,31 @@
   "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.02,
+  "head_ms": 0.88,
   "sources": [
-   "FS Metal Soldier Walk N05.wav"
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Metal_04.wav",
-  "seconds": 0.242,
+  "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.29,
+  "head_ms": 0.83,
   "sources": [
-   "1845 - Footsteps - Metal Stairs - Up - 110 fpm - Loop.wav"
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Metal_05.wav",
-  "seconds": 0.296,
+  "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.69,
+  "head_ms": 0.23,
   "sources": [
-   "1845 - Footsteps - Metal Stairs - Up - 110 fpm - Loop.wav"
+   "Bare_Feet_Metal 1_SLOW_MED_WALK.L.wav"
   ],
   "note": ""
  },
@@ -114,20 +114,20 @@
   "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.29,
+  "head_ms": 0.9,
   "sources": [
-   "BOOT_CONC CLEAN_WALK.R.wav"
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Stone_02.wav",
-  "seconds": 0.36,
+  "seconds": 0.359,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.1,
+  "head_ms": 0.83,
   "sources": [
-   "BOOT_CONC CLEAN_WALK.R.wav"
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
   ],
   "note": ""
  },
@@ -136,53 +136,53 @@
   "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.44,
+  "head_ms": 0.12,
   "sources": [
-   "BOOT_CONC CLEAN_WALK.R.wav"
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Stone_04.wav",
-  "seconds": 0.36,
+  "seconds": 0.35,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.81,
+  "head_ms": 0.85,
   "sources": [
-   "BOOT_CONC CLEAN_WALK.R.wav"
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Stone_05.wav",
-  "seconds": 0.36,
+  "seconds": 0.309,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.44,
+  "head_ms": 1.62,
   "sources": [
-   "BOOT_CONC CLEAN_WALK.R.wav"
+   "SNEAKER PLASTIC FLOOR MAT FOOTSTEP WALKING.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Sand_01.wav",
-  "seconds": 0.282,
+  "seconds": 0.328,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.19,
+  "head_ms": 0.79,
   "sources": [
-   "PM_SDNG_Stereo_Walk_Seamless_Loop_1.wav"
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Sand_02.wav",
-  "seconds": 0.36,
+  "seconds": 0.284,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.4,
+  "head_ms": 0.58,
   "sources": [
-   "PM_SDNG_Single_Step_Footstep_46.wav"
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
   ],
   "note": ""
  },
@@ -191,31 +191,31 @@
   "seconds": 0.36,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.92,
+  "head_ms": 0.77,
   "sources": [
-   "FS Ground Civilian Walk N03.wav"
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Sand_04.wav",
-  "seconds": 0.36,
+  "seconds": 0.309,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.6,
+  "head_ms": 0.96,
   "sources": [
-   "FS Ground Civilian Walk N05.wav"
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
   ],
   "note": ""
  },
  {
   "file": "Player/Footsteps/SFX_Step_Sand_05.wav",
-  "seconds": 0.36,
+  "seconds": 0.337,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.58,
+  "head_ms": 0.44,
   "sources": [
-   "mud 1 loop.wav"
+   "S23_SFX_Footsteps_Gravel_Loafers_Loops_Walk_Normal.wav"
   ],
   "note": ""
  },
@@ -232,28 +232,6 @@
  },
  {
   "file": "Player/Footsteps/SFX_Step_Grass_02.wav",
-  "seconds": 0.36,
-  "channels": 1,
-  "peak_db": -2.0,
-  "head_ms": 0.67,
-  "sources": [
-   "grass 3 single step 3.wav"
-  ],
-  "note": ""
- },
- {
-  "file": "Player/Footsteps/SFX_Step_Grass_03.wav",
-  "seconds": 0.328,
-  "channels": 1,
-  "peak_db": -2.0,
-  "head_ms": 0.85,
-  "sources": [
-   "PM_SDGS_186 Footstep Step Dry Grass Shrubs Pine Needles Meadow .wav"
-  ],
-  "note": ""
- },
- {
-  "file": "Player/Footsteps/SFX_Step_Grass_04.wav",
   "seconds": 0.336,
   "channels": 1,
   "peak_db": -2.0,
@@ -264,7 +242,7 @@
   "note": ""
  },
  {
-  "file": "Player/Footsteps/SFX_Step_Grass_05.wav",
+  "file": "Player/Footsteps/SFX_Step_Grass_03.wav",
   "seconds": 0.322,
   "channels": 1,
   "peak_db": -2.0,
@@ -275,57 +253,79 @@
   "note": ""
  },
  {
-  "file": "Environment/SFX_Wood_Chop.wav",
-  "seconds": 0.8,
+  "file": "Player/Footsteps/SFX_Step_Grass_04.wav",
+  "seconds": 0.34,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.79,
+  "head_ms": 0.85,
   "sources": [
-   "WOODImpt_Impact Wood 23_DDUMAIS_NONE.wav"
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/Footsteps/SFX_Step_Grass_05.wav",
+  "seconds": 0.34,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.48,
+  "sources": [
+   "Bare_Feet_Grass_RUN.R.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Environment/SFX_Wood_Chop.wav",
+  "seconds": 0.29,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.48,
+  "sources": [
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
   ],
   "note": ""
  },
  {
   "file": "Environment/SFX_Wood_Chop_02.wav",
-  "seconds": 0.408,
+  "seconds": 0.451,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.04,
+  "head_ms": 0.42,
   "sources": [
-   "Wood_Impact_Wood_Sawdust_5.wav"
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
   ],
   "note": ""
  },
  {
   "file": "Environment/SFX_Wood_Chop_03.wav",
-  "seconds": 0.292,
+  "seconds": 0.305,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.77,
+  "head_ms": 0.5,
   "sources": [
-   "Impacts Hard - Short Wobbly Tail 01.wav"
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
   ],
   "note": ""
  },
  {
   "file": "Environment/SFX_Wood_Chop_04.wav",
-  "seconds": 0.315,
+  "seconds": 0.431,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 0.33,
+  "head_ms": 0.54,
   "sources": [
-   "Impacts Soft - Short, Crack.wav"
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
   ],
   "note": ""
  },
  {
   "file": "Environment/SFX_Wood_Chop_05.wav",
-  "seconds": 0.51,
+  "seconds": 0.282,
   "channels": 1,
   "peak_db": -2.0,
-  "head_ms": 1.06,
+  "head_ms": 0.48,
   "sources": [
-   "WOODImpt_Drops20_InMotionAudio_Wood.wav"
+   "Bluezone_BC0261_mountain_dweller_tool_axe_whoosh_impact_003.wav"
   ],
   "note": ""
  },
@@ -705,6 +705,17 @@
   "head_ms": 0.65,
   "sources": [
    "RL_bodyfall_Concrete_Generic_Feet_Mid_Mono_Med_Impact_02.wav"
+  ],
+  "note": ""
+ },
+ {
+  "file": "Player/SFX_Player_ExhaustedBreath.wav",
+  "seconds": 3.9,
+  "channels": 1,
+  "peak_db": -2.0,
+  "head_ms": 0.21,
+  "sources": [
+   "HUMAN BREATH Male_Deep Mouth Inhale and Powerful Strong Exhale with Acceleration_A.wav"
   ],
   "note": ""
  },
