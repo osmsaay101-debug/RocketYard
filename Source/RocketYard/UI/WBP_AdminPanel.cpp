@@ -17,13 +17,15 @@
 
 namespace
 {
-	const FLinearColor Col_Idle(0.945f, 0.961f, 0.976f, 1.f);   // #f1f5f9
-	const FLinearColor Col_Active(0.30f, 0.95f, 0.45f, 1.f);
-	const FLinearColor Col_Header(0.945f, 0.961f, 0.976f, 1.f); // #f1f5f9
-	const FLinearColor Col_Hint(0.68f, 0.74f, 0.80f, 1.f);
-	const FLinearColor Col_PanelBg(0.118f, 0.161f, 0.231f, 0.96f); // #1e293b
-	const FLinearColor Col_PanelBorder(0.278f, 0.333f, 0.412f, 1.f); // #475569
-	const FLinearColor Col_BtnBg(0.200f, 0.255f, 0.333f, 1.f); // #334155
+	// Colours are written as sRGB hex and converted: FLinearColor takes linear values, so passing the hex
+	// fractions straight in washed the panel out to a light grey-blue (G-13)
+	const FLinearColor Col_Idle = FLinearColor(FColor(0xF1, 0xF5, 0xF9));          // #f1f5f9
+	const FLinearColor Col_Active = FLinearColor(FColor(0x4A, 0xDE, 0x80));        // #4ade80
+	const FLinearColor Col_Header = FLinearColor(FColor(0xF1, 0xF5, 0xF9));        // #f1f5f9
+	const FLinearColor Col_Hint = FLinearColor(FColor(0xA8, 0xB6, 0xC8));          // #a8b6c8
+	const FLinearColor Col_PanelBg = FLinearColor(FColor(0x1E, 0x29, 0x3B, 0xF5)); // #1e293b
+	const FLinearColor Col_PanelBorder = FLinearColor(FColor(0x47, 0x55, 0x69));   // #475569
+	const FLinearColor Col_BtnBg = FLinearColor(FColor(0x33, 0x41, 0x55));         // #334155
 
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
@@ -109,6 +111,25 @@ void UWBP_AdminPanel::NativeConstruct()
 {
 	Super::NativeConstruct();
 	SetIsFocusable(true);
+
+	// The saved WBP_AdminPanel asset lost its font (the game font only exists at run time) and kept the
+	// washed-out background colour: put both right every time the panel is built (G-13)
+	FRocketYardUIBuilder::RepairMissingFonts(WidgetTree);
+	if (WidgetTree)
+	{
+		if (UBorder* Bg = Cast<UBorder>(WidgetTree->FindWidget(TEXT("AdminPanelBg"))))
+		{
+			Bg->SetBrushColor(Col_PanelBg);
+		}
+		WidgetTree->ForEachWidget([](UWidget* W)
+		{
+			// Button labels stay on one line: a wrapped "+$500 VER" took two rows in a wide button
+			if (UTextBlock* Txt = Cast<UTextBlock>(W); Txt && Cast<UButton>(Txt->GetParent()))
+			{
+				Txt->SetAutoWrapText(false);
+			}
+		});
+	}
 
 	// If designed in UMG Designer (ModeLabels empty), bind the BindWidgetOptional buttons here
 	if (ModeLabels.Num() == 0)

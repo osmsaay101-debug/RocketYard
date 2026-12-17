@@ -24,5 +24,8 @@ struct FRocketYardUIBuilder
 	static UCheckBox* MakeCheckBox(UWidgetTree* Tree, FName Name, bool bDefaultChecked = false);
 	static UVerticalBox* AddCenteredModal(UWidgetTree* Tree, const FVector2D& Size, UCanvasPanel** OutCanvas = nullptr);
 	static void AddToVBox(UVerticalBox* Box, class UWidget* Child, float TopBottomPad = 6.f, EHorizontalAlignment HAlign = HAlign_Fill);
+	/** Gives every TextBlock in Tree whose font object is missing the game's font (keeps size and outline).
+	 *  The game font is created at run time, so a widget asset saved from MakeText loses it on save (G-13). */
+	static int32 RepairMissingFonts(UWidgetTree* Tree);
 	static UBorder* AddAnchoredPanel(UCanvasPanel* Canvas, UWidgetTree* Tree, FName Name, const FVector2D& AnchorMin, const FVector2D& AnchorMax, const FVector2D& Alignment, const FVector2D& Position, const FVector2D& Size, UVerticalBox** OutInnerVBox);
 };
