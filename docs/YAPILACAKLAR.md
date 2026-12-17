@@ -1843,7 +1843,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
 
-- [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-12-maden-perf
+- [x] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — ✅ 2026-12-17 · Kişi 1 · a52d937 · PR #67
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `Tools/Tests/test_f4_02_mine_perf.py`
   - **Sorun:** (2026-12-17, G-05 sırasında bulundu) `test_f4_02_mine_perf` temiz main'de de 1/3: kazma vuruşunda ve destek parçası konurken en kötü oyun karesi 9,28 / 14,43 ms (G-05 dalında 8,25 / 8,48 ms), sınır 5 ms.
