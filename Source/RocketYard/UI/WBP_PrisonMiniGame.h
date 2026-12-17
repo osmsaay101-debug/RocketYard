@@ -26,6 +26,8 @@ public:
 	/** Call before the widget is shown */
 	void StartMiniGame(APrisonMiniGameActor* InSource);
 
+	APrisonMiniGameActor* GetSource() const { return Source.Get(); }
+
 	/** Server answer; bClose leaves it on screen for a moment and then closes */
 	void ShowFeedback(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed = false);
 

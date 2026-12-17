@@ -425,6 +425,14 @@ void APC_PrisonerController_K2::Client_MiniGameFeedback_Implementation(const FSt
 	}
 }
 
+void APC_PrisonerController_K2::Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source)
+{
+	if (MiniGame && MiniGame->IsInViewport() && (!Source || MiniGame->GetSource() == Source))
+	{
+		MiniGame->CloseMiniGame();
+	}
+}
+
 void APC_PrisonerController_K2::Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity)
 {
 	Super::Client_ShowStatusMessage_Implementation(Message, Severity);

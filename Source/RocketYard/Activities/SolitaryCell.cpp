@@ -35,7 +35,25 @@ ASolitaryCell::ASolitaryCell()
 		DoorMesh->SetStaticMesh(DoorFinder.Object);
 	}
 	// The look trace would pass between the bars
-	FDockNpc::CreateInteractBox(this, DoorMesh, FVector(0.f, -68.f, 110.f), FVector(8.f, 68.f, 110.f));
+	DoorInteractBox = FDockNpc::CreateInteractBox(this, DoorMesh, FVector(0.f, -68.f, 110.f), FVector(8.f, 68.f, 110.f));
+}
+
+void ASolitaryCell::UpdateDoorInteraction()
+{
+	// G-04: an open door is not something to look at or use; it must not catch the look trace of whoever passes by
+	if (bInteractionOn == bLocked || !DoorInteractBox)
+	{
+		return;
+	}
+	bInteractionOn = bLocked;
+	DoorInteractBox->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
+}
+
+bool ASolitaryCell::IsLocalPlayerInside() const
+{
+	const APlayerController* Local = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	ACH_Prisoner* Prisoner = Local ? Cast<ACH_Prisoner>(Local->GetPawn()) : nullptr;
+	return Prisoner && Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bIsInSolitaryCell;
 }
 
 void ASolitaryCell::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -57,6 +75,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 		DoorYaw = bLocked ? 0.f : FMath::FInterpConstantTo(DoorYaw, TargetYaw, DeltaSeconds, 120.f);
 		DoorMesh->SetRelativeRotation(FRotator(0.f, DoorYaw, 0.f));
 	}
+	UpdateDoorInteraction();
 
 	if (!HasAuthority() || !bLocked)
 	{
@@ -110,10 +129,19 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 		: FString::Printf(TEXT("HUCREYE ATILDIN! Kilidi kurcala ya da %d sn bekle."), SecondsLeft), ENotifySeverity::Danger);
 }
 
-void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity)
+void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity, const APC_PrisonerController* KeepScreenOf)
 {
 	bLocked = false;
 	SecondsLeft = 0;
+	UpdateDoorInteraction();
+	// G-04: in the same frame, not after the closing pause of the screen: no more lock input once the door is open
+	for (const TPair<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt>& Attempt : ActiveAttempts)
+	{
+		if (Attempt.Key.IsValid() && Attempt.Key.Get() != KeepScreenOf)
+		{
+			const_cast<APC_PrisonerController*>(Attempt.Key.Get())->Client_CloseMiniGame(this);
+		}
+	}
 	for (ACH_Prisoner* Inmate : Inmates)
 	{
 		if (IsValid(Inmate))
@@ -128,22 +156,28 @@ void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Se
 
 bool ASolitaryCell::CanPlay(const APC_PrisonerController* Player) const
 {
-	return bLocked && Super::CanPlay(Player);
+	// G-04: only a prisoner the guards locked in, and only while the sentence runs
+	ACH_Prisoner* Prisoner = GetPrisoner(Player);
+	if (!bLocked || !Prisoner || !Prisoner->GetStashComponent() || !Prisoner->GetStashComponent()->bIsInSolitaryCell)
+	{
+		return false;
+	}
+	const bool bSentenceRuns = HasAuthority() ? (TimeLeft > 0.f && Inmates.Contains(Prisoner)) : SecondsLeft > 0;
+	return bSentenceRuns && Super::CanPlay(Player);
 }
 
 void ASolitaryCell::Interact_Implementation(AController* Interactor)
 {
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
-	if (!HasAuthority())
+	ACH_Prisoner* Prisoner = GetPrisoner(Player);
+	// G-04: an open door, or somebody outside the cell: nothing happens, no message
+	if (!HasAuthority() || !bLocked || !Prisoner || !Inmates.Contains(Prisoner))
 	{
 		return;
 	}
 	if (!CanPlay(Player))
 	{
-		if (Player)
-		{
-			Tell(Player, bLocked ? TEXT("Hucre kapisina yaklasmalisin veya sok halindesin.") : TEXT("Hucre kapisi zaten acik."), ENotifySeverity::Warning);
-		}
+		Tell(Player, TEXT("Sok halindesin, kilidi kurcalayamazsin."), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -206,19 +240,18 @@ void ASolitaryCell::HandleInput(APC_PrisonerController* Player, int32 Value)
 	}
 
 	ACH_Prisoner* Prisoner = GetPrisoner(Player);
-	const bool bFromInside = Inmates.Contains(Prisoner);
 	if (Prisoner && Prisoner->GetStashComponent())
 	{
 		Prisoner->GetStashComponent()->AddSuspicion(10.f);
 	}
-	ActiveAttempts.Reset();
-	Player->Client_MiniGameFeedback(bFromInside
-		? TEXT("Kilit acildi! Gardiyana yakalanmadan kac (+%10 suphe)")
-		: TEXT("Arkadasini kurtardin! (+%10 suphe)"), true, true);
-	OpenDoor(TEXT("Kilit acildi! Sessizce cik."));
+	Player->Client_MiniGameFeedback(TEXT("Kilit acildi! Gardiyana yakalanmadan kac (+%10 suphe)"), true, true);
+	OpenDoor(TEXT("Kilit acildi! Sessizce cik."), ENotifySeverity::Success, Player);
 }
 
 FText ASolitaryCell::GetInteractPrompt_Implementation() const
 {
-	return bLocked ? FText::FromString(FString::Printf(TEXT("[E] Hucre Kilidini Kurcala (%d sn)"), SecondsLeft)) : FText::GetEmpty();
+	// G-04: only the prisoner inside sees the lock; for everybody else the door is just a door
+	return bLocked && SecondsLeft > 0 && IsLocalPlayerInside()
+		? FText::FromString(FString::Printf(TEXT("[E] Hucre Kilidini Kurcala (%d sn)"), SecondsLeft))
+		: FText::GetEmpty();
 }
