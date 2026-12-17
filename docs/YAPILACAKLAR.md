@@ -1836,7 +1836,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
       - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
 
-- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — 🚧 Kişi 3 · 2026-12-17 · feat/k3-g-11-gece-deniz
+- [x] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız) — ✅ 2026-12-17 · Kişi 3 · 52a1a8b · PR #68
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
   - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
