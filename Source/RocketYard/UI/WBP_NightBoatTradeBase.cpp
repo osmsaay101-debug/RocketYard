@@ -304,7 +304,14 @@ void UWBP_NightBoatTradeBase::RefreshTradeDisplay()
 
 	if (Txt_BoatName)
 	{
-		if (IslandState && !IslandState->ActiveNightBoatId.IsNone())
+		// G-02: two boats can be at the pier: the window names the one it was opened at
+		const APirateBoatBase* NamedBoat = Cast<APirateBoatBase>(ActiveBoatActor.Get());
+		const FText BoatName = NamedBoat ? NamedBoat->GetBoatDisplayName() : FText::GetEmpty();
+		if (!BoatName.IsEmpty())
+		{
+			TradeTexts.Set(Txt_BoatName, FString::Printf(TEXT("Aktif Tekne: %s (Teklif: $%d)"), *BoatName.ToString(), BaseOfferAmount));
+		}
+		else if (IslandState && !IslandState->ActiveNightBoatId.IsNone())
 		{
 			TradeTexts.Set(Txt_BoatName, FString::Printf(TEXT("Aktif Tekne: %s (Teklif: $%d)"), *IslandState->ActiveNightBoatName.ToString(), BaseOfferAmount));
 		}

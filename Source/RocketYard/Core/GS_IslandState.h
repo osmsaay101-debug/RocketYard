@@ -75,6 +75,22 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_ActiveNightBoat, BlueprintReadOnly, Category = "RocketYard|State")
 	FText ActiveNightBoatName;
 
+	/** G-02: every boat at the pier tonight (traders' BoatIds and BlackMarketBoatId), picked when the night starts and
+	 *  emptied in the morning. ActiveNightBoatId keeps the first trader; ActiveNightBoatName names them all. */
+	UPROPERTY(ReplicatedUsing = OnRep_ActiveNightBoat, BlueprintReadOnly, Category = "RocketYard|State")
+	TArray<FName> ActiveNightBoatIds;
+
+	/** G-02: nights in a row the black market has not come (saved; it comes for sure once this reaches the game
+	 *  mode's MaxNightsWithoutBlackMarket). A new game starts at 1, so the first night has it. */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
+	int32 NightsSinceBlackMarket = 1;
+
+	/** G-02: the black market's id in ActiveNightBoatIds */
+	static FName BlackMarketBoatId() { return FName(TEXT("BlackMarket")); }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|State")
+	bool IsBoatTonight(FName BoatId) const { return !BoatId.IsNone() && ActiveNightBoatIds.Contains(BoatId); }
+
 	UPROPERTY(ReplicatedUsing = OnRep_SharedVaultCoins, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 SharedVaultCoins = 0;
 

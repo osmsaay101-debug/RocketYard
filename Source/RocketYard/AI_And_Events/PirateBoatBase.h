@@ -102,6 +102,10 @@ public:
 
 	FName GetBoatId() const;
 
+	/** G-02: this boat's name (DT_NightBoats BoatDisplayName); two boats can be at the pier on one night */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
+	FText GetBoatDisplayName() const;
+
 	static constexpr int32 NumBoatSpots = 4;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")

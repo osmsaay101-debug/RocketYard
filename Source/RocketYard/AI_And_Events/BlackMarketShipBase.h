@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "BlackMarketShipBase.generated.h"
 
 class APC_PrisonerController;
@@ -12,6 +13,7 @@ class UDataTable;
 class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class UCOMP_BoatVoyage;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API ABlackMarketShipBase : public AActor, public IInteractableInterface
@@ -22,13 +24,26 @@ public:
 	ABlackMarketShipBase();
 
 	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_IsDocked, BlueprintReadOnly, Category = "RocketYard|BlackMarket")
 	bool bIsDocked = false;
 
-	/** Server: the smuggler hides while guards check the bridge in the evening */
+	/** Server: opens or closes the market at once (tests, and a map without the ship model) */
 	void SetDocked(bool bNewDocked);
+
+	/** G-02 (server): the black market is one of tonight's boats. Its ship sails in; the market opens once it has
+	 *  moored and closes as it pulls away, before dawn. */
+	void SetTonight(bool bTonight);
+
+	/** G-02: sails the map's black-market ship (SM_Boat_BlackMarket) in and out */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UCOMP_BoatVoyage> Voyage;
+
+	/** G-02: the ship leaves this many seconds (plus its sailing time) before the night ends */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
+	float LeaveBeforeDawnSeconds = 8.f;
 
 	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
 	TArray<FInventoryItemData> MarketCatalog;
@@ -48,6 +63,12 @@ public:
 protected:
 	UFUNCTION()
 	void OnRep_IsDocked();
+
+	UFUNCTION()
+	void HandleVoyageChanged(EBoatVoyageState NewState);
+
+	/** G-02: the market wants to be here tonight (server) */
+	bool bWantedTonight = false;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> StallMesh;
