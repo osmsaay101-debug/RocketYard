@@ -248,11 +248,11 @@ bool UCOMP_PrisonerStash::HasInfiniteItems() const
 
 bool UCOMP_PrisonerStash::TryConsumeItem(bool bContraband, FName ItemId, int32 Count)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority())
+	if (!GetOwner() || !GetOwner()->HasAuthority() || Count < 0)
 	{
 		return false;
 	}
-	if (HasInfiniteItems())
+	if (Count == 0 || HasInfiniteItems())
 	{
 		return true;
 	}
