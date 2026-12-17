@@ -1947,6 +1947,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - `EAdminCheat::InfiniteItems`: stash'in `CountItem` / `TakeItem` / yeni `TryConsumeItem` fonksiyonları hileyi tanıyor. Maden desteği, şaft, fırın ve alet yükseltme artık bunları kullanıyor; roket parçası takımın parçası harcanmadan takılıyor. Para eşya sayılmıyor.
     - Testler: `test_g13_admin_panel` 24/24; f2_04, f3_08, f4_01, f4_04, f4_exit_quota, f5_04, f5_08, g05 testleri ve smoke testi geçti.
 
+- [ ] **G-14** Roketin iç odası: roketin kapısından girince oyuncu ayrı bir kabin odasına ışınlanıyor — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-14-roket-ic-oda
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Escape/RocketSiteBase.*`, `Content/Art/Rocket/Interior/SM_Rocket_CabinInterior`, `Tools/Tests/test_g14_rocket_cabin.py`
+  - **Sorun:** (2026-12-18, kullanıcı sordu) 8 kişilik roket iç odası (`SM_Rocket_CabinInterior`, PR #11) hiçbir yere bağlanmadığı için F7-04 temizliğinde referanssız diye silindi. Şu an roket bitince sandalyeler roketin üstünde açıkta duruyor; roketin içine girilmiyor.
+  - **Yapılacak:**
+    1. Kabin modelini ve kaynağını git geçmişinden geri getir.
+    2. Kabini haritanın görünmeyen ayrı bir yerinde oda olarak kur (sandalyeler ve konsol içinde); roket koduna bağla ki bir daha "referanssız" sayılmasın.
+    3. Roketin kapısında [E]: oyuncu kabine ışınlansın; kabin kapısında [E]: roketin yanına geri dönsün (sunucuda, mesafe ve bekleme kontrollü).
+    4. Kalkışta kabindeki oturan oyuncular kaçmış sayılsın; kalkış akışı bozulmasın.
+  - **Bitti sayılır:**
+    - [ ] Roket kapısında [E] ile oyuncu kabin odasına ışınlanıyor, kabin kapısıyla geri çıkıyor; misafir de aynısını yapabiliyor, uzaktan kullanılamıyor (2 oyunculu PIE).
+    - [ ] Kabinde sandalyeye oturulup kalkış yapılınca oturanlar kaçmış sayılıyor (mevcut roket testleri geçiyor).
+
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
