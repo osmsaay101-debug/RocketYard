@@ -145,8 +145,6 @@ def c_screens():
     T.check("the prisoner inside gets the lock pick screen", window(1) is not None)
 
 
-def s_mark_open():
-    S["opened_at"] = G.get_time_seconds(T.world(0))
 
 
 def c_after_time_up():
@@ -192,7 +190,7 @@ steps = [
     (3.0, s_start), (1.5, c_open_door), (1.0, c_open_door_e),
     (0.3, s_lock_client), (0.6, s_aim_locked), (1.0, c_locked), (1.0, c_screens),
     # the sentence is 60 s from the lock up
-    ("until", 70.0, lambda: not box_on(0), "server opened the door"), (0.0, s_mark_open),
+    ("until", 70.0, lambda: not box_on(0), "server opened the door"),
     ("until", 0.5, lambda: window(1) is None, "client lock pick screen closed"),
     (0.0, lambda: T.check("sentence over: the client's screen closed at once (<0.3 s)",
                           (T.waited("client lock pick screen closed") or 9.0) < 0.3,
