@@ -1725,7 +1725,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kilitliyken yalnızca içerideki mahkûm kapı kilidine tıklayıp mini oyunla erken çıkabiliyor; oynamazsa 60 sn dolunca kapı otomatik açılıyor ve açık mini oyun penceresi aynı karede kapanıp tekrar etkileşim vermiyor.
     - [ ] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
 
-- [ ] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi
+- [ ] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-05-maden-asansor
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `WorkStations/MineElevator.*`, `WorkStations/MineOreNode.*`, `WorkStations/VoxelMineGrid.*`, `Animation/ABP_Prisoner.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Characters/Rigged/*`
   - **Sorun:**
