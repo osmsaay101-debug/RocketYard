@@ -1708,7 +1708,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Düşen kütüğü ağacı kesmeyen dahil herhangi bir oyuncu toplayabiliyor.
     - [ ] `test_f4_03_trees`, `test_f5_06_work_jobs`, `test_f4_exit_quota`, `test_f4_exit_latejoin`, `test_f3_10_sounds`, yeni 3+ kişi ağaç testi (`test_g03_tree_3p`) ve F0-08 duman testi geçiyor (eski F4-11 kişi kilidi testi yeni davranışa güncellenir).
 
-- [ ] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış
+- [ ] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-04-hucre-kilidi
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Activities/SolitaryCell.*`, `UI/WBP_PrisonMiniGame.*`, `UI/PC_PrisonerController_K2*`
   - **Sorun:**
