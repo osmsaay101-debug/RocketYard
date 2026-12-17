@@ -1065,6 +1065,43 @@ void AVoxelMineGrid::OnRep_CellHealth()
 	RebuildOreInstances();
 }
 
+// G-12: brings an instance list to the wanted transforms with the least work. Same count: only the instances that
+// moved or were scaled are updated (one ore rock shrinking no longer recreates every rock's collision body).
+// A different count: cleared and added again in one call.
+static void SyncMineInstances(UInstancedStaticMeshComponent* Comp, const TArray<FTransform>& Wanted)
+{
+	if (!Comp)
+	{
+		return;
+	}
+	const int32 Have = Comp->GetInstanceCount();
+	if (Have == Wanted.Num())
+	{
+		TArray<int32, TInlineAllocator<16>> Changed;
+		for (int32 i = 0; i < Have; ++i)
+		{
+			FTransform Current;
+			if (!Comp->GetInstanceTransform(i, Current, false) || !Current.Equals(Wanted[i], 0.01f))
+			{
+				Changed.Add(i);
+			}
+		}
+		for (int32 k = 0; k < Changed.Num(); ++k)
+		{
+			Comp->UpdateInstanceTransform(Changed[k], Wanted[Changed[k]], false, k == Changed.Num() - 1, true);
+		}
+		return;
+	}
+	if (Have > 0)
+	{
+		Comp->ClearInstances();
+	}
+	if (Wanted.Num() > 0)
+	{
+		Comp->AddInstances(Wanted, false, false, false);
+	}
+}
+
 void AVoxelMineGrid::RebuildOreInstances()
 {
 	if (!OreBlockISM || CellStates.Num() != TotalCells || CellIsOre.Num() != TotalCells)
@@ -1072,7 +1109,6 @@ void AVoxelMineGrid::RebuildOreInstances()
 		return;
 	}
 
-	OreBlockISM->ClearInstances();
 	OreInstanceToCell.Reset();
 
 	TArray<FTransform> OreX;
@@ -1092,10 +1128,7 @@ void AVoxelMineGrid::RebuildOreInstances()
 			OreInstanceToCell.Add(Idx);
 		}
 	}
-	if (OreX.Num() > 0)
-	{
-		OreBlockISM->AddInstances(OreX, false, false, false);
-	}
+	SyncMineInstances(OreBlockISM, OreX);
 }
 
 void AVoxelMineGrid::MarkChunksDirty(const FBox& LocalBounds)
@@ -1232,16 +1265,7 @@ void AVoxelMineGrid::RebuildVisualInstances()
 		return;
 	}
 
-	if (DirtBlockISM) { DirtBlockISM->ClearInstances(); }
-	OreBlockISM->ClearInstances();
-	TimberSupportISM->ClearInstances();
-	TimberBeamISM->ClearInstances();
-	TimberMetalISM->ClearInstances();
-	if (TimberLampISM) { TimberLampISM->ClearInstances(); }
-	GhostSupportISM->ClearInstances();
-	GhostBeamISM->ClearInstances();
-	GhostMetalISM->ClearInstances();
-	if (GhostLampISM) { GhostLampISM->ClearInstances(); }
+	if (DirtBlockISM && DirtBlockISM->GetInstanceCount() > 0) { DirtBlockISM->ClearInstances(); }
 
 	OreInstanceToCell.Reset();
 	GhostInstanceToCell.Reset();
@@ -1347,22 +1371,17 @@ void AVoxelMineGrid::RebuildVisualInstances()
 		}
 	}
 
-	auto AddAll = [](UInstancedStaticMeshComponent* Comp, const TArray<FTransform>& Xforms)
-	{
-		if (Comp && Xforms.Num() > 0)
-		{
-			Comp->AddInstances(Xforms, false, false, false);
-		}
-	};
-	AddAll(OreBlockISM, OreX);
-	AddAll(TimberSupportISM, PostX);
-	AddAll(TimberBeamISM, BeamX);
-	AddAll(TimberMetalISM, MetalX);
-	AddAll(TimberLampISM, LampX);
-	AddAll(GhostSupportISM, GPostX);
-	AddAll(GhostBeamISM, GBeamX);
-	AddAll(GhostMetalISM, GMetalX);
-	AddAll(GhostLampISM, GLampX);
+	// G-12: a shoring piece changes two lists (one ghost less, one built more); the rest, the ore rocks with their
+	// collision included, are left as they are
+	SyncMineInstances(OreBlockISM, OreX);
+	SyncMineInstances(TimberSupportISM, PostX);
+	SyncMineInstances(TimberBeamISM, BeamX);
+	SyncMineInstances(TimberMetalISM, MetalX);
+	SyncMineInstances(TimberLampISM, LampX);
+	SyncMineInstances(GhostSupportISM, GPostX);
+	SyncMineInstances(GhostBeamISM, GBeamX);
+	SyncMineInstances(GhostMetalISM, GMetalX);
+	SyncMineInstances(GhostLampISM, GLampX);
 
 	RefreshShaftBarriers();
 }

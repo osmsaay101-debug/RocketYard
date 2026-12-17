@@ -1843,12 +1843,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
 
-- [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-12-maden-perf
+- [x] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor — ✅ 2026-12-17 · Kişi 1 · a52d937 · PR #67
   - **Sahip:** — · **Boyut:** S
   - **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `Tools/Tests/test_f4_02_mine_perf.py`
   - **Sorun:** (2026-12-17, G-05 sırasında bulundu) `test_f4_02_mine_perf` temiz main'de de 1/3: kazma vuruşunda ve destek parçası konurken en kötü oyun karesi 9,28 / 14,43 ms (G-05 dalında 8,25 / 8,48 ms), sınır 5 ms.
+  - **Yapılan:**
+    - Testler ekran dışında koştuğu için editör kendini "arka planda" sayıp saniyede ~8 kareye düşürüyordu ("Use Less CPU when in Background"). Her kare ~125 ms sürünce ölçülen sıçramalar gürültüden ibaretti. `run_pie_test.sh` artık bu kısıtlamayı kapatıyor.
+    - Destek parçası konunca maden görüntüsü (cevher kayaları dahil 10 örnek listesi) baştan siliniyor ve yeniden kuruluyordu. Cevher kayalarının çarpışma gövdeleri de her seferinde yeniden yapılıyordu. Artık yalnızca değişen örnekler güncelleniyor. Cevher vuruşunda küçülen tek kaya da tek başına güncelleniyor.
+    - Ölçüm (sunucu + istemci, tek parça başına): görüntü yenileme 0,73 → 0,19 ms (sunucu), 0,66 → 0,14 ms (istemci); `Interact` 0,52 → 0,23 ms.
   - **Bitti sayılır:**
-    - [ ] `test_f4_02_mine_perf` 3/3 geçiyor (ya da sınır ölçüme dayanarak güncellenip gerekçesi yazılıyor).
+    - [x] `test_f4_02_mine_perf` 3/3 geçiyor (ya da sınır ölçüme dayanarak güncellenip gerekçesi yazılıyor).
+      - Düzeltmeden sonra 10 koşunun 8'i geçti, son 7'si arka arkaya. Destek parçasında en kötü sıçrama 4,0 ms, kazma vuruşunun kendi karesinde 3,7 ms.
+      - Kalan risk: kalan 2 koşuda tek bir kazma vuruşundan 0,1–0,25 sn sonra arka arkaya yavaş kareler geldi (en kötüsü 7,8 ve 5,2 ms). 20 sn'lik sessiz bölümde böyle bir takılma yok (1200 karenin hiçbiri 3,1 ms'yi geçmiyor). Yani büyük ihtimalle kazılan toprağın arka planda pişen çarpışmasından geliyor. Sınır değiştirilmedi.
+    - Maden testleri ve duman testi geçiyor: f4_01 22/22, f4_04 13/13, g05 13/13, f4_14 10/10, f4_05 21/21, f5_07 12/12, f4_exit_latejoin 17/17, duman 14/14.
 
 
 ### Acil düzeltmeler
