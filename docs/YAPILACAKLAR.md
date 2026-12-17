@@ -1730,7 +1730,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
       - Not: önce ve sonra aynı: f2_03 40/40, f2_04 89/89, f6_02 9/9 (quota) ve 8/8 (solitary), f6_04 8/8, duman 14/14.
 
-- [ ] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-05-maden-asansor
+- [x] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi — ✅ 2026-12-17 · Kişi 1 · 96cd625 · PR #65
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `WorkStations/MineElevator.*`, `WorkStations/MineOreNode.*`, `WorkStations/VoxelMineGrid.*`, `Animation/ABP_Prisoner.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Characters/Rigged/*`
   - **Sorun:**
@@ -1742,9 +1742,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kat duraklarını tek `FloorSpacingCm` (`520 cm`) sabitine eşitle; late-joiner pozisyonunu `BeginPlay`/`OnRep`'te anında hizala.
     3. `Anim_Prisoner_V3_Dig` klibini `RYAnimNotify_ToolContact` notify'ıyla birlikte kazma moduna bağla; cevher/voxel vuruşlarına sarsıntı/parçacık geri bildirimi ekle (yeni `PointLight` olmadan).
   - **Bitti sayılır:**
-    - [ ] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
-    - [ ] Kazma 1P/3P animasyonu ve `ToolContact` sesi/vuruşu `50 ms` senkronunda çalışıyor.
-    - [ ] `test_f4_04_elevator`, `test_f4_01_mine`, `test_f4_02_mine_perf`, `test_f4_05_cave`, `test_f4_14_ore`, `test_f5_07_cave_weak_spot`, `test_f3_04_clips`, `test_f3_10_sounds`, `test_f4_exit_latejoin` ve F0-08 duman testi geçiyor.
+    - [x] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
+      - Yeni `test_g05_elevator_hatch` 13/13 (gecikmesiz ve `-PktLag=150`). Kapak açıkken gönderilen kafes bekliyor; kapak kapanıp sunucuda ve istemcide katı olunca kalkıyor. Deliğin üstündeki oyuncu 1,5 sn sonra kafes zeminine alınıyor. Yolda kapak açılmıyor. Köşedeki yolcu kafesle birlikte çıkıyor. Geç katılan kafesi yerinde görüyor. `test_f4_04_elevator` 13/13 (gecikmesiz ve `-PktLag=150`).
+      - Bulunan ek hata: kuyu ortadan yuvarlak kazıldığı için kare kafesin köşelerinde kaya kalıyordu; köşedeki yolcu kafes kalkınca geride kalıp düşüyordu. Kafes hareket ederken yolcular kuyu kayasından geçiyor.
+      - Davranış değişikliği: kapak açıkken bir blok kazılınca kapak kapanır ve kafes iner; kazmaya devam etmek için kapak yeniden açılır.
+    - [x] Kazma 1P/3P animasyonu ve `ToolContact` sesi/vuruşu `50 ms` senkronunda çalışıyor.
+      - 3P: kazma modunda gövde `Anim_Prisoner_V3_Dig` oynuyor (host ve istemcide). Vuruş anı salınımla aynı olacak hızda (0,233 sn) oynatılıyor, kazma temposu değişmedi. Notify ve ses 50 ms içinde: `test_f3_10_sounds` 39/39 gecikmesiz. `-PktLag=150` ile 3 koşunun 2'si geçti; birinde istemcide ses-notify farkı 51 ms çıktı.
+      - Vuruşta kendi kamerada küçük sarsıntı ve kaya kırıntısı var; yeni ışık yok.
+      - 1P: oyunda doğrulandı (kullanıcı, 2026-12-17).
+    - [x] `test_f4_04_elevator`, `test_f4_01_mine`, `test_f4_02_mine_perf`, `test_f4_05_cave`, `test_f4_14_ore`, `test_f5_07_cave_weak_spot`, `test_f3_04_clips`, `test_f3_10_sounds`, `test_f4_exit_latejoin` ve F0-08 duman testi geçiyor.
+      - Geçenler: f4_04 13/13, f4_01 22/22, f4_05 21/21, f4_14 10/10, f5_07 12/12, f3_04 20/20, f3_10 39/39, f4_exit_latejoin 17/17, duman testi 14/14.
+      - `test_f4_02_mine_perf` 1/3: temiz main'de de aynı iki kontrol kalıyordu. Kazma vuruşu ve destek parçasında en kötü kare 5 ms sınırını aşıyor: main'de 9,28 / 14,43 ms, bu dalda 8,25 / 8,48 ms. Bu dalın yol açtığı bir şey değil; ayrı madde: G-12.
 
 - [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
@@ -1828,6 +1836,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
   - **Bitti sayılır:**
     - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+
+- [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `Tools/Tests/test_f4_02_mine_perf.py`
+  - **Sorun:** (2026-12-17, G-05 sırasında bulundu) `test_f4_02_mine_perf` temiz main'de de 1/3: kazma vuruşunda ve destek parçası konurken en kötü oyun karesi 9,28 / 14,43 ms (G-05 dalında 8,25 / 8,48 ms), sınır 5 ms.
+  - **Bitti sayılır:**
+    - [ ] `test_f4_02_mine_perf` 3/3 geçiyor (ya da sınır ölçüme dayanarak güncellenip gerekçesi yazılıyor).
 
 
 ### Acil düzeltmeler

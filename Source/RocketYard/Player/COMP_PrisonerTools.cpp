@@ -27,6 +27,9 @@
 #include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Animation/RYAnimNotify_ToolContact.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/RYImpactCameraShake.h"
 
 namespace RYPrisonerTools
 {
@@ -87,6 +90,8 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> DigFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Dig.Anim_Prisoner_V3_Dig"));
+	DigSwingAnim = DigFinder.Object;
 }
 
 ACH_Prisoner* UCOMP_PrisonerTools::Prisoner() const
@@ -98,6 +103,8 @@ void UCOMP_PrisonerTools::BeginPlay()
 {
 	Super::BeginPlay();
 	SwingContactTime = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(ToolSwingAnim, SwingContactTime), 0.05f, 0.6f);
+	// G-05: the dig clip's pick lands at frame 11 of 30 fps; played faster so the blow comes when the swing's would
+	DigClipRate = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(DigSwingAnim, 11.f / 30.f) / SwingContactTime, 0.5f, 3.f);
 	if (Prisoner()->HasAuthority())
 	{
 		if (ToolLevels.Num() < 4)
@@ -161,6 +168,21 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 void UCOMP_PrisonerTools::OnToolContactNotify()
 {
 	LastContactNotifyTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
+
+	// G-05: the miner feels the pick bite: a small jolt of the own view when the blow meets something in reach
+	ACH_Prisoner* Me = Prisoner();
+	APlayerController* PC = Me ? Cast<APlayerController>(Me->GetController()) : nullptr;
+	if (!IsDigSwing() || !PC || !PC->IsLocalController() || !PC->PlayerCameraManager || !Me->FirstPersonCamera || !GetWorld())
+	{
+		return;
+	}
+	const FVector Start = Me->FirstPersonCamera->GetComponentLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PickBite), false, Me);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Me->GetControlRotation().Vector() * 400.f, ECC_Visibility, Params))
+	{
+		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
+	}
 }
 
 void UCOMP_PrisonerTools::DestroyActiveBobber()
@@ -297,10 +319,18 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 	RefreshEquippedToolVisuals();
 }
 
-void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation()
+void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation(bool bDig)
 {
 	LastSwingAnimTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
-	Prisoner()->PlayOneShot(ToolSwingAnim);
+	bLastSwingWasDig = bDig && DigSwingAnim;
+	if (bLastSwingWasDig)
+	{
+		Prisoner()->PlayOneShot(DigSwingAnim, DigClipRate);
+	}
+	else
+	{
+		Prisoner()->PlayOneShot(ToolSwingAnim);
+	}
 }
 
 void UCOMP_PrisonerTools::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }
@@ -528,7 +558,7 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 	{
 		return;
 	}
-	Multicast_PlayToolSwing();
+	Multicast_PlayToolSwing(false);
 
 	const FVector SpawnLoc = GetFishingRodTipWorldLocation();
 	const FVector AimDir = Prisoner()->GetControlRotation().Vector();
@@ -709,7 +739,7 @@ void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 	}
 	LastServerSwingTime = Now;
 
-	Multicast_PlayToolSwing();
+	Multicast_PlayToolSwing(IsDigSwing());
 	PendingSwingHits.Add(Now + SwingContactTime);
 }
 

@@ -355,7 +355,7 @@ protected:
 	void Faint();
 	void WakeUpInDorm();
 	/** One-shot over the upper body (ABP_Prisoner's UpperBody slot); the legs keep walking. */
-	void PlayOneShot(UAnimSequence* Anim);
+	void PlayOneShot(UAnimSequence* Anim, float PlayRate = 1.f);
 
 	float TaseStunTimer = 0.f;
 	float TaseCameraAlpha = 0.f;

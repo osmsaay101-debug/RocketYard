@@ -431,7 +431,7 @@ void ACH_Prisoner::OnJumped_Implementation()
 	}
 }
 
-void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim)
+void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim, float PlayRate)
 {
 	USkeletalMeshComponent* CharMesh = GetMesh();
 	if (!CharMesh || !Anim || bIsTased)
@@ -440,7 +440,7 @@ void ACH_Prisoner::PlayOneShot(UAnimSequence* Anim)
 	}
 	if (URYCharacterAnimInstance* AnimInstance = Cast<URYCharacterAnimInstance>(CharMesh->GetAnimInstance()))
 	{
-		AnimInstance->PlayUpperBody(Anim);
+		AnimInstance->PlayUpperBody(Anim, 0.08f, 0.15f, PlayRate);
 	}
 }
 
