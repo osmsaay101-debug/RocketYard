@@ -8,6 +8,7 @@
 
 class APC_PrisonerController;
 class APlayerState;
+class ARocketCabinDoor;
 class UBoxComponent;
 class UDataTable;
 class UPointLightComponent;
@@ -64,7 +65,7 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_CurrentStage, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
 	int32 MaxSeatCapacity = 4;
 
-	/** F5-05: one chair per possible seat, fixed inside the finished rocket (they rise with it) */
+	/** F5-05 / G-14: one chair per possible seat, in the cabin room (it rises with the rocket) */
 	static constexpr int32 MaxSeats = 10;
 
 	/** F5-05: the seat a boarded prisoner sits in (index into SeatedPrisoners); null if there is none */
@@ -139,8 +140,40 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void UpgradeSeatCapacity(int32 NewCapacity);
 
+	/** Server: sits the player in a free chair of the cabin (PreferredSeat if it is free) and counts him as a passenger */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool BoardRocket(APC_PrisonerController* Player);
+	bool BoardRocket(APC_PrisonerController* Player, int32 PreferredSeat = -1);
+
+	/** G-14 server: [E] on a cabin spot (rocket door, cabin door, chair). Checks the distance the server measures and the rate */
+	void UseCabinSpot(APC_PrisonerController* Player, ARocketCabinDoor* Spot);
+
+	/** G-14 server: teleports the player into the cabin room (the rocket must be finished and on the pad) */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
+	bool EnterCabin(APC_PrisonerController* Player);
+
+	/** G-14 server: teleports the player out of the cabin, next to the rocket; a seated passenger stays */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
+	bool ExitCabin(APC_PrisonerController* Player);
+
+	/** G-14: the actor is inside the cabin room */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	bool IsInCabin(const AActor* Actor) const;
+
+	/** G-14: where the cabin room is in the world (it follows the rocket up at launch) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	FVector GetCabinLocation() const;
+
+	/** G-14: the [E] spots: 0 rocket door, 1 cabin door, 2.. the chairs */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	ARocketCabinDoor* GetCabinSpot(int32 Index) const;
+
+	/** G-14: how far (cm) from a cabin spot the server still takes its [E] */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float CabinUseDistance = 400.f;
+
+	/** G-14: seconds between two cabin [E]s of one player */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float CabinUseInterval = 0.75f;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void ExecuteRocketLaunch();
@@ -193,6 +226,37 @@ protected:
 	TArray<TObjectPtr<UStaticMeshComponent>> SeatMeshes;
 
 	void AttachSeatsToRocket();
+
+	/** G-14: spawns the [E] spots on this machine and turns them on/off with the rocket's state */
+	void SpawnCabinSpots();
+	void UpdateCabinSpots();
+	/** G-14 server: the free chair to sit in, INDEX_NONE if all are taken */
+	int32 FindFreeSeat(int32 PreferredSeat) const;
+	FVector GetOutsideSpot() const;
+
+	/** G-14: the cabin room, far from the island; the chairs are inside it */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<USceneComponent> CabinRoot;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> CabinMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> CabinConsole;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UBoxComponent> CabinWindowBlock;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UPointLightComponent>> CabinLights;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<ARocketCabinDoor>> CabinSpots;
+
+	/** Server: when each player last used a cabin spot */
+	TMap<TWeakObjectPtr<APlayerState>, double> LastCabinUse;
+
+	FVector RocketRestLocation = FVector::ZeroVector;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMesh> FrameMesh;
