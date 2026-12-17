@@ -33,10 +33,10 @@ def rest_delta(arm, name):
     return pb.matrix.to_3x3().normalized() @ pb.bone.matrix_local.to_3x3().normalized().transposed()
 
 
-def make_fist(arm):
+def make_fist(arm, bend=FINGER_BEND):
     palm = rest_delta(arm, "RightHand") @ -UP
     for finger in ("Index", "Middle", "Ring", "Pinky"):
-        for i, angle in enumerate(FINGER_BEND, 1):
+        for i, angle in enumerate(bend, 1):
             pb = bone(arm, f"RightHand{finger}{i}")
             mid = rest_delta(arm, "RightHand") @ Vector((-1, 0, 0))
             rot = Quaternion(mid.cross(palm).normalized(), math.radians(angle)).to_matrix()
@@ -59,12 +59,15 @@ def tool_matrix(arm):
 # wrist target, elbow hint, shaft direction and knuckle direction, all in the rest-pose body frame
 HOLDS = {
     "Hold": dict(wrist=(-0.335, -0.115, 0.835), elbow=(-0.7, 0.8, -0.6), shaft=(-0.10, -0.34, 1.0), knuckles=(0.10, -1.0, -0.2)),
-    "Flash": dict(wrist=(-0.345, -0.10, 0.800), elbow=(-0.8, 0.9, -0.2), shaft=(0.03, -1.0, 0.02), knuckles=(0.10, -0.15, -1.0)),
+    # G-01/G-02: the flashlight was held at the hip with the beam leaving the head; now the fist is in front of the chest
+    # and the flashlight points ahead, thumb on top
+    "Flash": dict(wrist=(-0.215, -0.215, 0.975), elbow=(-0.55, 0.25, -0.8), shaft=(0.06, -1.0, 0.16), knuckles=(0.0, -0.05, -1.0),
+                  fist=(52.0, 62.0, 56.0)),
 }
 
 
-# The run leans far forward, so lift the hand clear of the thigh.
-CLIP_OFFSET = {"Run": Vector((-0.03, -0.05, 0.16))}
+# The run leans far forward, so lift the hand clear of the thigh (the flashlight is already held high).
+CLIP_OFFSET = {("Run", "Hold"): Vector((-0.03, -0.05, 0.16))}
 
 
 def hold_tool(arm, kind, clip=""):
@@ -76,13 +79,13 @@ def hold_tool(arm, kind, clip=""):
     # Keep the arm mostly upright: take only half of the chest's lean and twist.
     rot = Quaternion().slerp(rot.to_quaternion(), 0.5).to_matrix()
     root = bone(arm, "RightArm").head.copy()
-    target = root + rot @ (Vector(h["wrist"]) + CLIP_OFFSET.get(clip, Vector()) - bone(arm, "RightArm").bone.head_local)
+    target = root + rot @ (Vector(h["wrist"]) + CLIP_OFFSET.get((clip, kind), Vector()) - bone(arm, "RightArm").bone.head_local)
     solve_limb(arm, "RightArm", "RightForeArm", "RightHand", target, rot @ Vector(h["elbow"]), Vector((0, -1, 0)))
     shaft = (rot @ Vector(h["shaft"])).normalized()
     knuckles = rot @ Vector(h["knuckles"])
     knuckles = (knuckles - shaft * knuckles.dot(shaft)).normalized()
     pose_hand(arm, "Right", knuckles, shaft.cross(knuckles))
-    make_fist(arm)
+    make_fist(arm, h.get("fist", FINGER_BEND))
 
 
 def load_with_clip(clip):
@@ -176,8 +179,12 @@ def export_fp_arm(name, wrist_bend):
 
 
 if __name__ == "__main__":
+    # blender -b -P <this> -- Flash   rebuilds only the flashlight clips (no args: every clip and both first-person arms)
+    only = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     for clip_name in ("Idle", "Walk", "Run", "Jump"):
         for hold_kind in HOLDS:
-            build_clip(clip_name, hold_kind)
-    export_fp_arm("SM_Prisoner_V3_FPArm", 0.0)
-    export_fp_arm("SM_Prisoner_V3_FPArm_Flash", 75.0)
+            if not only or hold_kind in only:
+                build_clip(clip_name, hold_kind)
+    if not only:
+        export_fp_arm("SM_Prisoner_V3_FPArm", 0.0)
+        export_fp_arm("SM_Prisoner_V3_FPArm_Flash", 75.0)

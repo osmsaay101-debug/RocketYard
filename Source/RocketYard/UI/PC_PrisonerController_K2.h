@@ -86,6 +86,7 @@ public:
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source) override;
 	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed) override;
+	virtual void Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source) override;
 	virtual void Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity) override;
 	virtual void Client_ShowWorkProgress_Implementation(const FText& Label, float Fraction) override;
 	virtual void Client_OnMatchEnded_Implementation(bool bEscaped, const FText& Reason) override;

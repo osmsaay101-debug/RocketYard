@@ -4,6 +4,7 @@
 #include "Activities/PrisonMiniGameActor.h"
 #include "SolitaryCell.generated.h"
 
+class UBoxComponent;
 class UStaticMeshComponent;
 
 /** The last cell of the dorm. Caught prisoners sit here until the time is up or somebody picks the lock. */
@@ -31,10 +32,22 @@ public:
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 protected:
-	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success);
+	/** Server. Every open lock pick screen closes at once, except KeepScreenOf's (the one who picked it reads the result) */
+	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* KeepScreenOf = nullptr);
+
+	/** G-04: the lock can be looked at and used only while the door is locked (every machine, from bLocked) */
+	void UpdateDoorInteraction();
+
+	/** G-04 (client): the local prisoner is the one locked in */
+	bool IsLocalPlayerInside() const;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> DoorMesh;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UBoxComponent> DoorInteractBox;
+
+	bool bInteractionOn = true;
 
 	UPROPERTY(Replicated)
 	bool bLocked = false;

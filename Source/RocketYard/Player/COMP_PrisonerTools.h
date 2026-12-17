@@ -24,7 +24,9 @@ public:
 
 	static constexpr int32 MaxToolLevel = 5;
 	/** F7-11: 3000 before; with the night exposure limit (Map_Island_Main post process) 3000 turned what it lit white */
-	static constexpr float FlashlightLumens = 1200.f;
+	/** G-01: 1200 still washed the sea and the pier white at night; the level now grows the reach, the brightness only a little */
+	static constexpr float FlashlightLumens = 500.f;
+	static constexpr float FlashlightLumensPerLevel = 0.1f;
 	static constexpr float FlashlightRadius = 1800.f;
 	/** F7-11: other prisoners' beams are drawn this much dimmer on each screen, so eight beams on one spot do not wash it out */
 	static constexpr float OtherPlayersFlashlightScale = 0.35f;
@@ -101,7 +103,10 @@ public:
 
 	/** Tool swing over the upper body on every machine (the legs keep walking). */
 	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_PlayToolSwing();
+	void Multicast_PlayToolSwing(bool bDig);
+
+	/** G-05: the pickaxe with its spike forward digs (mine rock, ore, cave walls); everything else swings */
+	bool IsDigSwing() const { return EquippedToolSlot == 1 && !bPickAxeInAxeMode; }
 
 	// Input (owning client)
 	void HandleEquipSlot1();
@@ -138,6 +143,11 @@ public:
 	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
 	float GetFishingSweetSpotBonus() const { return (GetToolLevel(2) - 1) * 0.04f; }
 	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(3) - 1) * 0.35f; }
+	/** G-01: the beam's lumens on this screen: a little more per level, and other prisoners' beams dimmer (F7-11) */
+	float GetFlashlightLumens(bool bOwnBeam) const
+	{
+		return FlashlightLumens * (1.0f + (GetToolLevel(3) - 1) * FlashlightLumensPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
+	}
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
@@ -165,11 +175,30 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ToolSwingAnim;
 
+	/** G-05: both hands drive the pick down into the ground (Anim_Prisoner_V3_Dig, its own ToolContact notify) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> DigSwingAnim;
+
+	/** G-05: play rate of the dig clip, so its blow lands at SwingContactTime like the swing's (mining pace unchanged) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float DigClipRate = 1.f;
+
+	/** G-05: the last body swing on this machine was the dig clip */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Animation")
+	bool bLastSwingWasDig = false;
+
 	UPROPERTY(ReplicatedUsing = OnRep_EquippedTool, BlueprintReadOnly, Category = "RocketYard|Tools")
 	int32 EquippedToolSlot = 1;
 
 	UPROPERTY(ReplicatedUsing = OnRep_FlashlightOn, BlueprintReadOnly, Category = "RocketYard|Tools")
 	bool bFlashlightOn = false;
+
+	/** G-01: the flashlight's own switch (server only). The beam (bFlashlightOn) burns only while the flashlight is in
+	 *  the hand and this is on, so putting the flashlight away and taking it out again keeps what the player chose. */
+	bool bFlashlightSwitchOn = true;
+	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */
+	double LastFlashlightToggleTime = -1.0;
+	static constexpr double FlashlightToggleCooldown = 0.2;
 
 	/** true = axe blade forward (trees), false = pick spike forward (mine) */
 	UPROPERTY(ReplicatedUsing = OnRep_PickAxeMode, BlueprintReadOnly, Category = "RocketYard|Tools")

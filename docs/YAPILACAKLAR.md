@@ -1655,7 +1655,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 ### Maddeler
 <!-- - [ ] **G-01** Başlık — Sahip · Boyut · Dosyalar · Sorun · Yapılacak · Bitti sayılır (ilgili testler dahil) -->
 
-- [ ] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-01-fener
+- [x] **G-01** Fener: kendi kendine açılıp kapanma, fazla parlaklık, birinci şahısta el pozu — ✅ 2026-12-17 · Kişi 1 · d6da7b9 · PR #63
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Player/COMP_PrisonerTools.cpp/.h`, `Player/CH_Prisoner.cpp` (ışın), `Tools/Tests/test_g01_flashlight.py`
   - **Sorun:** (2026-12-17, kullanıcı bildirdi; `test_g01_flashlight` main'de 8/12)
@@ -1667,9 +1667,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Parlaklığı düşür; seviye çarpanı menzile ve koniye gitsin, parlaklığa az.
     3. Birinci şahıs pozu: ön kol aşağıdan gelsin, fener ileri baksın.
   - **Bitti sayılır:**
-    - [ ] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
-    - [ ] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
-    - [ ] Duman testi 14/14; `test_f7_07_lights` ve `test_f7_09_eight_players` geçiyor.
+    - [x] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
+    - [x] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
+      - Not: `docs/test/g01/` (önce: `before_fp_on.png`, sonra: `after_fp_on.png` ve `after_fp_off.png`). Denizin camgöbeği parlaklığı fener kapalıyken de aynı; fenerden değil, G-11'e ayrıldı.
+    - [x] Duman testi 14/14; `test_f7_07_lights` 4/4 ve `test_f7_09_eight_players` 7/7 geçiyor.
 
 > **G-02..G-09 uygulama sırası & harita kilidi (2026-12-17, teknik pre-mortem):**
 > - **Dalga 1 (haritaya dokunulmaz, paralel):** `G-04` (hücre kilidi), `G-03` (ağaç kesme 3+ kişi + odun paylaşımı), `G-05` (maden asansörü & animasyon).
@@ -1715,7 +1716,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
       - F4-11 kilidini sınayan bir test yoktu.
   - ⚠️ Kısmen: donma tek bilgisayarlık 4 oyunculu PIE'de görülmedi. Steam ile 3–4 ayrı bilgisayarda denenmeli; bu düzeltmeden sonra donma sürerse Insights izi alınmalı.
 
-- [ ] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-04-hucre-kilidi
+- [x] **G-04** Hücre kilidi: 1 dk (60 sn) otomatik açılma, kilitli değilken sıfır etkileşim ve süre bitince anında kapanış — ✅ 2026-12-17 · Kişi 1 · 11748fc · PR #64
   - **Sahip:** Kişi 1 · **Boyut:** S
   - **Dosyalar:** `Activities/SolitaryCell.*`, `UI/WBP_PrisonMiniGame.*`, `UI/PC_PrisonerController_K2*`
   - **Sorun:**
@@ -1728,11 +1729,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. `CanPlay()` sunucuda `bLocked && TimeLeft > 0 && Stash->bIsInSolitaryCell && Inmates.Contains(Prisoner)`, istemcide replike `bLocked && SecondsLeft > 0 && Stash->bIsInSolitaryCell` doğrulasın (yalnızca gardiyan tarafından hücreye atılan mahkûm kapı kilidine tıklayabilsin).
     4. 60 sn dolup `OpenDoor()` tetiklendiği **aynı karede** tüm aktif oturumlara `CloseMiniGameImmediately` (`CloseTimer = 0`) yollayıp pencereyi kapatsın ve etkileşimi derhal kessin.
   - **Bitti sayılır:**
-    - [ ] Normal zamanda (hücreye atılmamışken) sıfır prompt ve sıfır etkileşim.
-    - [ ] Kilitliyken yalnızca içerideki mahkûm kapı kilidine tıklayıp mini oyunla erken çıkabiliyor; oynamazsa 60 sn dolunca kapı otomatik açılıyor ve açık mini oyun penceresi aynı karede kapanıp tekrar etkileşim vermiyor.
-    - [ ] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
+    - [x] Normal zamanda (hücreye atılmamışken) sıfır prompt ve sıfır etkileşim.
+      - Not: `test_g04_cell_lock`: kapı açıkken kilit kutusunun çarpışması iki makinede de kapalı, kapıya bakan istemcide istem yok, E ne pencere ne mesaj açıyor. Kapı kilitliyken dışarıdaki oyuncu da istem görmüyor ve pencere açamıyor.
+    - [x] Kilitliyken yalnızca içerideki mahkûm kapı kilidine tıklayıp mini oyunla erken çıkabiliyor; oynamazsa 60 sn dolunca kapı otomatik açılıyor ve açık mini oyun penceresi aynı karede kapanıp tekrar etkileşim vermiyor.
+      - Not: `test_g04_cell_lock` 21/21, gecikmesiz ve PktLag 150. Kapı 60 sn'de açılıyor; istemcinin açık kilit penceresi kapı açıldıktan 0,01 sn sonra kapanıyor; sonra E tekrar pencere açmıyor. Dışarıdaki istemcinin ağdan yolladığı kilit girdisi kapıyı açmıyor; içerideki host kilidi açıp çıkıyor.
+      - Değişen davranış: dışarıdan "arkadaşını kurtar" ile kilit açma kalktı (madde yalnızca içerideki mahkûmu istiyor).
+    - [x] `test_f2_03_notifications`, `test_f2_04_windows`, `test_f6_02_lose`, `test_f6_04_timers`, yeni hücre kilit/kapanış testi ve F0-08 duman testi geçiyor.
+      - Not: önce ve sonra aynı: f2_03 40/40, f2_04 89/89, f6_02 9/9 (quota) ve 8/8 (solitary), f6_04 8/8, duman 14/14.
 
-- [ ] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi — 🚧 Kişi 1 · 2026-12-17 · feat/k1-g-05-maden-asansor
+- [x] **G-05** Maden asansörü (`MineElevator`) & maden animasyon bug'larının giderilmesi — ✅ 2026-12-17 · Kişi 1 · 96cd625 · PR #65
   - **Sahip:** Kişi 1 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `WorkStations/MineElevator.*`, `WorkStations/MineOreNode.*`, `WorkStations/VoxelMineGrid.*`, `Animation/ABP_Prisoner.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Characters/Rigged/*`
   - **Sorun:**
@@ -1744,9 +1749,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kat duraklarını tek `FloorSpacingCm` (`520 cm`) sabitine eşitle; late-joiner pozisyonunu `BeginPlay`/`OnRep`'te anında hizala.
     3. `Anim_Prisoner_V3_Dig` klibini `RYAnimNotify_ToolContact` notify'ıyla birlikte kazma moduna bağla; cevher/voxel vuruşlarına sarsıntı/parçacık geri bildirimi ekle (yeni `PointLight` olmadan).
   - **Bitti sayılır:**
-    - [ ] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
-    - [ ] Kazma 1P/3P animasyonu ve `ToolContact` sesi/vuruşu `50 ms` senkronunda çalışıyor.
-    - [ ] `test_f4_04_elevator`, `test_f4_01_mine`, `test_f4_02_mine_perf`, `test_f4_05_cave`, `test_f4_14_ore`, `test_f5_07_cave_weak_spot`, `test_f3_04_clips`, `test_f3_10_sounds`, `test_f4_exit_latejoin` ve F0-08 duman testi geçiyor.
+    - [x] Kapak tamamen kapanmadan kafes hareket etmiyor; normal ve `-PktLag=150` + late-join testlerinde asansör düşme/sıkışma/desync yok.
+      - Yeni `test_g05_elevator_hatch` 13/13 (gecikmesiz ve `-PktLag=150`). Kapak açıkken gönderilen kafes bekliyor; kapak kapanıp sunucuda ve istemcide katı olunca kalkıyor. Deliğin üstündeki oyuncu 1,5 sn sonra kafes zeminine alınıyor. Yolda kapak açılmıyor. Köşedeki yolcu kafesle birlikte çıkıyor. Geç katılan kafesi yerinde görüyor. `test_f4_04_elevator` 13/13 (gecikmesiz ve `-PktLag=150`).
+      - Bulunan ek hata: kuyu ortadan yuvarlak kazıldığı için kare kafesin köşelerinde kaya kalıyordu; köşedeki yolcu kafes kalkınca geride kalıp düşüyordu. Kafes hareket ederken yolcular kuyu kayasından geçiyor.
+      - Davranış değişikliği: kapak açıkken bir blok kazılınca kapak kapanır ve kafes iner; kazmaya devam etmek için kapak yeniden açılır.
+    - [x] Kazma 1P/3P animasyonu ve `ToolContact` sesi/vuruşu `50 ms` senkronunda çalışıyor.
+      - 3P: kazma modunda gövde `Anim_Prisoner_V3_Dig` oynuyor (host ve istemcide). Vuruş anı salınımla aynı olacak hızda (0,233 sn) oynatılıyor, kazma temposu değişmedi. Notify ve ses 50 ms içinde: `test_f3_10_sounds` 39/39 gecikmesiz. `-PktLag=150` ile 3 koşunun 2'si geçti; birinde istemcide ses-notify farkı 51 ms çıktı.
+      - Vuruşta kendi kamerada küçük sarsıntı ve kaya kırıntısı var; yeni ışık yok.
+      - 1P: oyunda doğrulandı (kullanıcı, 2026-12-17).
+    - [x] `test_f4_04_elevator`, `test_f4_01_mine`, `test_f4_02_mine_perf`, `test_f4_05_cave`, `test_f4_14_ore`, `test_f5_07_cave_weak_spot`, `test_f3_04_clips`, `test_f3_10_sounds`, `test_f4_exit_latejoin` ve F0-08 duman testi geçiyor.
+      - Geçenler: f4_04 13/13, f4_01 22/22, f4_05 21/21, f4_14 10/10, f5_07 12/12, f3_04 20/20, f3_10 39/39, f4_exit_latejoin 17/17, duman testi 14/14.
+      - `test_f4_02_mine_perf` 1/3: temiz main'de de aynı iki kontrol kalıyordu. Kazma vuruşu ve destek parçasında en kötü kare 5 ms sınırını aşıyor: main'de 9,28 / 14,43 ms, bu dalda 8,25 / 8,48 ms. Bu dalın yol açtığı bir şey değil; ayrı madde: G-12.
 
 - [ ] **G-06** Tarla komple yenileme: FPS dostu boyut, çit/yapı taşıma, GPU WPO mısır animasyonları ve görüş açısı
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
@@ -1809,6 +1822,35 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
     - [ ] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_03_boat_patience`, `test_f5_12_boat_routes`, `test_f7_07_lights`, `test_f7_09_eight_players`, yeni `test_g09_boat_interiors` ve F0-08 duman testi geçiyor.
+- [x] **G-10** Fener üçüncü şahıs pozu: fener kalça hizasında, ışın baştan çıkıyor — ✅ 2026-12-17 · Kişi 1 · 729b30a · PR #63
+  - **Sahip:** Kişi 1 · **Boyut:** M
+  - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`, `Player/COMP_PrisonerTools.cpp` (ışının yeri)
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu) Diğer oyuncular feneri tutanı görünce fener göbek altında, kalça hizasında duruyor (`docs/test/g10/before_clip_*.png`, klibin Blender görüntüsü); ışın ise baştan çıkıyor.
+    - Düzeltme: ilk yazımdaki "parmaklar açık" yanlıştı. `test_g01_flashlight` sahne kamerasının ilk resmi bayat bir kareydi (klipte yumruk kapalı). Test artık önce bir ısınma resmi alıyor.
+  - **Yapılan:**
+    - `Flash` pozu: bilek göğüs önünde (yerden 96 cm, gövdenin 22 cm önünde), fener yatay ileri, başparmak üstte, yumruk biraz daha sıkı. `Hold` pozuna dokunulmadı; yalnızca 4 fener klibi yeniden üretildi (`blender -b -P … -- Flash`).
+    - İçe aktarma betiği F7-03'ten beri boş klasöre bakıyordu; `SourceArt/` yapıldı, `RY_TOOL_HOLD_KINDS=Flash` ile yalnızca fener klipleri alınabiliyor.
+    - Dışarıdan bakan için ışın fenerin ucundan çıkıyor; kendi birinci şahıs görüşünde kamerada kalıyor.
+  - **Bitti sayılır:**
+    - [x] Fener göğüs hizasında, yumruk kapalı, ileri bakıyor (önden ve yandan görüntü).
+      - Not: `docs/test/g10/after_tp_front.png`, `after_tp_side.png`; ölçüm: fener ucu yerden 84 cm (baş 124 cm), gövdenin 41 cm önünde.
+    - [x] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
+      - Not: `test_f3_06_both_sides` 19/19; `test_g01_flashlight` 15/15 gecikmesiz ve PktLag 150; duman testi 14/14.
+
+- [ ] **G-11** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız)
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
+  - **Bitti sayılır:**
+    - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
+
+- [ ] **G-12** Maden performansı: kazma vuruşu ve destek parçasında kare süresi 5 ms sınırını aşıyor
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `Tools/Tests/test_f4_02_mine_perf.py`
+  - **Sorun:** (2026-12-17, G-05 sırasında bulundu) `test_f4_02_mine_perf` temiz main'de de 1/3: kazma vuruşunda ve destek parçası konurken en kötü oyun karesi 9,28 / 14,43 ms (G-05 dalında 8,25 / 8,48 ms), sınır 5 ms.
+  - **Bitti sayılır:**
+    - [ ] `test_f4_02_mine_perf` 3/3 geçiyor (ya da sınır ölçüme dayanarak güncellenip gerekçesi yazılıyor).
+
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

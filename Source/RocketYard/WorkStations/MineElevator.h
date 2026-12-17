@@ -200,9 +200,20 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayWinchSFX(bool bArrivedBell);
 
-	/** Vertical distance between consecutive mine floors (cm). Matches 5.0m shaft module! */
+	/** Vertical distance between consecutive mine floors (cm): one voxel block of the mine grid.
+	 *  G-05: the floor stops and CommandMoveToFloor both use it (was 500 here, 520 in the stops) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineElevator")
-	float FloorSpacingCm = 500.f;
+	float FloorSpacingCm = 520.f;
+
+	/** G-05 (server): a move waits until the floor hatch is shut and solid under the riders */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
+	bool IsCageMovePending() const { return bMovePending; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
+	bool IsHatchCollisionSolid() const { return bHatchCollisionSolid; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
+	float GetCurrentCageZ() const { return CurrentCageZ; }
 
 	/** Height of overhead winch frame base relative to Floor 0 (cm). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineElevator")
@@ -256,6 +267,13 @@ protected:
 	UFUNCTION()
 	void OnRep_HatchState();
 
+	/** G-05: a player who joins late sees the cage where it is, not travelling there from the top */
+	UFUNCTION()
+	void OnRep_InitialCageZ();
+
+	UFUNCTION()
+	void OnRep_HatchCollision();
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator")
 	TObjectPtr<UPointLightComponent> CageWorkLamp;
 
@@ -291,9 +309,40 @@ private:
 	bool IsAimingAtFloorHatch(AController* Interactor) const;
 	void SetHatchPawnCollisionSolid(bool bSolid);
 
+	/** G-05 (server): closes the hatch if needed; the cage starts only once the hatch is shut and solid */
+	void RequestCageMove(float NewCageZ, int32 NewFloor);
+	void StartCageMove(float NewCageZ, int32 NewFloor);
+
+	/** Pawns standing in the hatch opening (they keep the hatch from turning solid) */
+	void FindPawnsInHatchOpening(TArray<APawn*>& OutPawns) const;
+
+	/** G-05 (server): a move has waited long enough; step whoever stands in the opening onto the cage floor */
+	void NudgePawnsOffHatch();
+	/** G-05 (every machine): while the cage travels, the people standing in it pass through the shaft rock. The shaft
+	 *  is carved as a round hole down the middle, so the corners of the square cage still have rock in them, and a
+	 *  rider in a corner would be held back by it and left behind as the cage moves on. */
+	void UpdateRiderRockPassThrough(bool bCageMoving);
+	TArray<TWeakObjectPtr<APawn>> RidersPassingRock;
+
+	/** Half width of the hatch opening (the hatch is 128 cm square, its pivot on one edge) */
+	static constexpr float HatchOpeningHalfCm = 64.f;
+	/** Where a nudged rider goes, from the centre of the opening: on the solid ring of the 259 cm cage floor */
+	static constexpr float NudgedRiderOffsetCm = 94.f;
+
+	bool bMovePending = false;
+	float PendingCageZ = 0.f;
+	int32 PendingFloor = 0;
+	double PendingSince = 0.0;
+
 	float CurrentCageZ = 0.f;
 	float PulleySpinAngleDeg = 0.f;
 	bool bWasMovingLastTick = false;
+	/** G-05: where the server's cage is when this client's channel opens (sent once): a late joiner starts there */
+	UPROPERTY(ReplicatedUsing = OnRep_InitialCageZ)
+	float InitialCageZ = 0.f;
+
+	/** G-05: decided by the server and sent, so the hatch is a floor on every machine at the same moment */
+	UPROPERTY(ReplicatedUsing = OnRep_HatchCollision)
 	bool bHatchCollisionSolid = true;
 	float HatchOpenAlpha = 0.f;
 	float ButtonPressTimers[4] = { 0.f, 0.f, 0.f, 0.f };

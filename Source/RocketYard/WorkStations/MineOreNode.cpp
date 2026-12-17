@@ -1,4 +1,5 @@
 #include "WorkStations/MineOreNode.h"
+#include "WorkStations/RYRockChips.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -197,6 +198,8 @@ void AMineOreNode::Multicast_PlayHitFX_Implementation(const FVector& HitLocation
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, PickHitSound, HitLocation, 1.05f, FMath::FRandRange(0.88f, 1.15f));
 	}
+	// G-05: chips off the ore where the pick bites, a burst when it breaks
+	ARYRockChips::Spawn(this, HitLocation, OreMesh ? OreMesh->GetMaterial(0) : nullptr, bShattered ? 12 : 6);
 	if (bShattered && RockBreakSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, RockBreakSound, GetActorLocation(), 1.2f, 0.92f);

@@ -27,6 +27,9 @@
 #include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Animation/RYAnimNotify_ToolContact.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
+#include "Player/RYImpactCameraShake.h"
 
 namespace RYPrisonerTools
 {
@@ -43,7 +46,8 @@ namespace RYPrisonerTools
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // PickAxe
 		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // Hoe
 		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // FishingRod
-		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(40.f, 19.f, -15.f), FVector(40.f, 40.f, 6.f) },  // Flashlight
+		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
+		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f) }, // Flashlight
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
@@ -86,6 +90,8 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> DigFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Dig.Anim_Prisoner_V3_Dig"));
+	DigSwingAnim = DigFinder.Object;
 }
 
 ACH_Prisoner* UCOMP_PrisonerTools::Prisoner() const
@@ -97,6 +103,8 @@ void UCOMP_PrisonerTools::BeginPlay()
 {
 	Super::BeginPlay();
 	SwingContactTime = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(ToolSwingAnim, SwingContactTime), 0.05f, 0.6f);
+	// G-05: the dig clip's pick lands at frame 11 of 30 fps; played faster so the blow comes when the swing's would
+	DigClipRate = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(DigSwingAnim, 11.f / 30.f) / SwingContactTime, 0.5f, 3.f);
 	if (Prisoner()->HasAuthority())
 	{
 		if (ToolLevels.Num() < 4)
@@ -160,6 +168,21 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 void UCOMP_PrisonerTools::OnToolContactNotify()
 {
 	LastContactNotifyTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
+
+	// G-05: the miner feels the pick bite: a small jolt of the own view when the blow meets something in reach
+	ACH_Prisoner* Me = Prisoner();
+	APlayerController* PC = Me ? Cast<APlayerController>(Me->GetController()) : nullptr;
+	if (!IsDigSwing() || !PC || !PC->IsLocalController() || !PC->PlayerCameraManager || !Me->FirstPersonCamera || !GetWorld())
+	{
+		return;
+	}
+	const FVector Start = Me->FirstPersonCamera->GetComponentLocation();
+	FHitResult Hit;
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(PickBite), false, Me);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Me->GetControlRotation().Vector() * 400.f, ECC_Visibility, Params))
+	{
+		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
+	}
 }
 
 void UCOMP_PrisonerTools::DestroyActiveBobber()
@@ -289,17 +312,25 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 	if (Prisoner()->FlashlightBeam)
 	{
 		const float Mult = GetFlashlightRangeMultiplier();
-		Prisoner()->FlashlightBeam->SetIntensity(FlashlightLumens * Mult * (Prisoner()->IsLocallyControlled() ? 1.f : OtherPlayersFlashlightScale));
+		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightLumens(Prisoner()->IsLocallyControlled()));
 		Prisoner()->FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
 		Prisoner()->FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
 	}
 	RefreshEquippedToolVisuals();
 }
 
-void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation()
+void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation(bool bDig)
 {
 	LastSwingAnimTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
-	Prisoner()->PlayOneShot(ToolSwingAnim);
+	bLastSwingWasDig = bDig && DigSwingAnim;
+	if (bLastSwingWasDig)
+	{
+		Prisoner()->PlayOneShot(DigSwingAnim, DigClipRate);
+	}
+	else
+	{
+		Prisoner()->PlayOneShot(ToolSwingAnim);
+	}
 }
 
 void UCOMP_PrisonerTools::HandleEquipSlot1() { Server_EquipToolSlot(EquippedToolSlot == 1 ? 0 : 1); }
@@ -459,7 +490,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 	if (EquippedToolSlot == 4)
 	{
-		Server_ToggleFlashlight();
+		return; // G-01: left click does not touch the flashlight; T switches it (clicks to work kept switching it)
 	}
 	else if (EquippedToolSlot == 3)
 	{
@@ -527,7 +558,7 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 	{
 		return;
 	}
-	Multicast_PlayToolSwing();
+	Multicast_PlayToolSwing(false);
 
 	const FVector SpawnLoc = GetFishingRodTipWorldLocation();
 	const FVector AimDir = Prisoner()->GetControlRotation().Vector();
@@ -708,7 +739,7 @@ void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 	}
 	LastServerSwingTime = Now;
 
-	Multicast_PlayToolSwing();
+	Multicast_PlayToolSwing(IsDigSwing());
 	PendingSwingHits.Add(Now + SwingContactTime);
 }
 
@@ -890,24 +921,29 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 		ActiveFishingBobber->Destroy();
 		ActiveFishingBobber = nullptr;
 	}
-	if (EquippedToolSlot == 4)
-	{
-		bFlashlightOn = true;
-	}
-	else if (EquippedToolSlot == 0)
-	{
-		bFlashlightOn = false;
-	}
+	// G-01: the beam burns only with the flashlight in the hand; another tool or empty hands put it out
+	bFlashlightOn = (EquippedToolSlot == 4) && bFlashlightSwitchOn;
 	RefreshEquippedToolVisuals();
 }
 
 void UCOMP_PrisonerTools::Server_ToggleFlashlight_Implementation()
 {
-	bFlashlightOn = !bFlashlightOn;
-	if (bFlashlightOn && EquippedToolSlot == 0)
+	// G-01: the client only says "T pressed"; the server decides. One press per cooldown, none while tased.
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (Prisoner()->bIsTased || (LastFlashlightToggleTime >= 0.0 && Now - LastFlashlightToggleTime < FlashlightToggleCooldown))
 	{
-		EquippedToolSlot = 4;
+		return;
 	}
+	LastFlashlightToggleTime = Now;
+	if (EquippedToolSlot != 4)
+	{
+		// Another tool or empty hands: T takes the flashlight out and switches it on
+		bFlashlightSwitchOn = true;
+		Server_EquipToolSlot_Implementation(4);
+		return;
+	}
+	bFlashlightSwitchOn = !bFlashlightSwitchOn;
+	bFlashlightOn = bFlashlightSwitchOn;
 	RefreshEquippedToolVisuals();
 }
 
@@ -1064,6 +1100,27 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	if (Prisoner()->FlashlightBeam)
 	{
 		Prisoner()->FlashlightBeam->SetVisibility(bFlashlightOn);
+		// G-02: seen from outside (others' screens, third person) the beam leaves the flashlight's lens in the hand;
+		// in your own first-person view it stays on the camera, so it lights where you look
+		UStaticMeshComponent* Tool = Prisoner()->EquippedToolMesh;
+		const bool bBeamOnTool = bToolOnBody && EquippedToolSlot == 4 && Tool && Tool->GetStaticMesh() && HeldFloppingFish == nullptr;
+		USceneComponent* BeamParent = bBeamOnTool ? static_cast<USceneComponent*>(Tool) : static_cast<USceneComponent*>(Prisoner()->FirstPersonCamera);
+		if (BeamParent && Prisoner()->FlashlightBeam->GetAttachParent() != BeamParent)
+		{
+			Prisoner()->FlashlightBeam->AttachToComponent(BeamParent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			Prisoner()->FlashlightBeam->SetAbsolute(false, false, true);
+			Prisoner()->FlashlightBeam->SetWorldScale3D(FVector::OneVector);
+			if (bBeamOnTool)
+			{
+				// The flashlight's lens is the top of the mesh (+Z, the shaft); a spot light shines along its +X
+				Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(
+					FVector(0.f, 0.f, Tool->GetStaticMesh()->GetBoundingBox().Max.Z), FRotator(90.f, 0.f, 0.f));
+			}
+			else
+			{
+				Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(FVector(54.f, 16.f, -13.f), FRotator::ZeroRotator);
+			}
+		}
 		// F7-07: eight shadowed beams would cost more than all the island's lights; the beam you hold keeps its shadows
 		const bool bOwnBeam = Prisoner()->IsLocallyControlled();
 		if (Prisoner()->FlashlightBeam->CastShadows != bOwnBeam)
@@ -1072,7 +1129,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 		}
 		// F7-11: the beam you hold stays at full strength; everyone else's is dimmer on your screen (looks only, guards
 		// react to bFlashlightOn). Checked here because whether the pawn is ours is known only once it is possessed.
-		const float Lumens = FlashlightLumens * GetFlashlightRangeMultiplier() * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
+		const float Lumens = GetFlashlightLumens(bOwnBeam);
 		if (!FMath::IsNearlyEqual(Prisoner()->FlashlightBeam->Intensity, Lumens))
 		{
 			Prisoner()->FlashlightBeam->SetIntensity(Lumens);
