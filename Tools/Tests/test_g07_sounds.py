@@ -100,14 +100,14 @@ def fade_ok(sound, override=None):
 
 
 def s_assets():
-    con_tool = lib.load_asset(ENV + "SCON_ToolHits")
-    con_steps = lib.load_asset(STEPS + "SCON_Footsteps")
+    con_tool = unreal.load_asset(ENV + "SCON_ToolHits")
+    con_steps = unreal.load_asset(STEPS + "SCON_Footsteps")
     for con in (con_tool, con_steps):
         c = con.get_editor_property("concurrency")
         T.check("%s: at most 4 at once, the farthest cut first" % con.get_name(),
                 c.get_editor_property("max_count") == 4 and T.ename(c.get_editor_property("resolution_rule")) == "STOP_FARTHEST_THEN_OLDEST")
     for name in TOOL_CUES + OTHER_CUES:
-        cue = lib.load_asset(ENV + name)
+        cue = unreal.load_asset(ENV + name)
         desc = AT.describe_cue(cue) if cue else "missing"
         variants = desc.count("WavePlayer:")
         T.check("%s picks from 2+ variants with pitch/volume change" % name,
@@ -116,7 +116,7 @@ def s_assets():
         T.check("%s fades with distance (3D)" % name, ok, detail)
         if name in TOOL_CUES:
             T.check("%s is in the 4-at-once group" % name, con_tool in list(cue.get_editor_property("concurrency_set")))
-    da = lib.load_asset(STEPS + "DA_Footsteps")
+    da = unreal.load_asset(STEPS + "DA_Footsteps")
     att = da.get_editor_property("attenuation")
     for e in da.get_editor_property("surfaces"):
         sounds = list(e.get_editor_property("sounds"))
