@@ -1789,7 +1789,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Eksik zıplama (`OnJumped_Implementation`) ve `ASolitaryCell` kapı/kilit seslerini bağla.
   - **Bitti sayılır:**
     - [ ] Oyun içi temel SFX'ler doğal ses paketleriyle değişmiş, yüzey/vuruş varyasyonu ve 3D mesafe sönümü düzgün çalışıyor.
-    - [ ] `test_f3_10_sounds` (`PIE_SOUND=1`), `test_f2_07_feedback` (`PIE_SOUND=1`, `SourceArt/Audio` WAV seviye kontrolü), `f7_03_missing_check`, `test_f7_09_eight_players` ve F0-08 duman testi geçiyor.
+    - [x] `test_f3_10_sounds` (`PIE_SOUND=1`), `test_f2_07_feedback` (`PIE_SOUND=1`, `SourceArt/Audio` WAV seviye kontrolü), `f7_03_missing_check`, `test_f7_09_eight_players` ve F0-08 duman testi geçiyor.
+  - ⚠️ Kısmen: sesler oyunda kulakla dinlenmedi (doğallık, seviye dengesi, mesafe hissi). Birinci kutucuk bu dinlemeden sonra işaretlenecek.
+  - **Yapılan (2026-12-18, Kişi 3):**
+    - Kaynak: Sonniss GDC Game Audio Bundle (telifsiz, ticari serbest, isim zorunlu değil; AI eğitimi yasak). Paketin tamamı indirilmedi; 78 zip'in içindekiler listelendi, yalnızca seçilen ~70 kayıt tek tek çekildi. Her dosyanın kaynağı `SourceArt/Audio/CREDITS.md`'de.
+    - `Tools/Audio/g07_build_sounds.py` (Blender'ın Python'u, numpy): adımları yürüme döngülerinden ve tekil kayıtlardan keser (tıkırtı, geç tepe, çift adım elenir), vuruşları/kapıları/yatakları hazırlar; 69 dosya 48 kHz 16-bit, -2 dBFS, baş sessizliği ≤2 ms, 3D olanlar mono, yataklar stereo dikişsiz döngü.
+    - `Tools/UE5/g07_import_sounds.py`: aynı adlarla yeniden içe aktarır (eski ayarlar korunur, harita referansları bozulmaz); 11 `SC_*` cue (Random → Modulator, 2–5 varyasyon), `ATT_ToolHits`/`ATT_LoudEvents`/`ATT_Door` (NaturalSound, -45 dB), `SCON_ToolHits` ve `SCON_Footsteps` (`MaxCount=4`, en uzak önce kesilir), `DA_Footsteps` zemin başına 5 adım. Cue grafiğini `URYAudioToolsLibrary` (yalnız editör) kurar.
+    - Kod: vuruş/kapı yolları `SFX_*` yerine `SC_*`; `UCOMP_Footsteps` hareket modundan zıplama itişi ve iniş (iki ayak, düşüşe göre şiddet) sesi çalar; `ASolitaryCell` kilitlenme, pim tıklaması (replike sayaç) ve kapı açılma seslerini her makinede çalar.
+    - Değiştirilmeyenler: TimberHammer, ElevatorBell, WinchMove, Mole_Pop, Fish_Bite, Fish_Catch, EveningSiren, Rocket_LaunchRoar, ExhaustedBreath, Volcano_MineEcho, radyo.
+    - Testler: yeni `test_g07_sounds` 50/50 (dosya biçimi, varyasyon, 3D sönüm, 4'lük sınır, zıplama/iniş ve hücre sesleri iki makinede), `test_f3_10_sounds` 39/39, `test_f2_07_feedback` 25/25 (ikisi `PIE_SOUND=1`), `f7_03_missing_check` 929 paket / 0 hata, `test_f7_09_eight_players` 7/7, `test_g04_cell_lock` 21/21, duman testi 14/14. F7-09 kare süreleri bu ölçümde yüksek çıktı (gündüz 46 ms) çünkü makinede League of Legends açıktı; temiz karşılaştırma yapılmadı.
 
 - [ ] **G-08** Hapishane içi Pişti kart oyunu (2 veya 4 kişi, 1v1 / 2v2, eğlence amaçlı)
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
