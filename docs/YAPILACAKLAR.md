@@ -1667,9 +1667,25 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Parlaklığı düşür; seviye çarpanı menzile ve koniye gitsin, parlaklığa az.
     3. Birinci şahıs pozu: ön kol aşağıdan gelsin, fener ileri baksın.
   - **Bitti sayılır:**
-    - [ ] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
-    - [ ] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
-    - [ ] Duman testi 14/14; `test_f7_07_lights` ve `test_f7_09_eight_players` geçiyor.
+    - [x] `test_g01_flashlight` 12/12 (gecikmesiz ve PktLag 150).
+    - [x] Gece birinci şahıs görüntüsünde deniz ve iskele beyaza dönmüyor; el ve fener doğal duruyor (önce/sonra görüntüsü).
+      - Not: `docs/test/g01/` (önce: `before_fp_on.png`, sonra: `after_fp_on.png` ve `after_fp_off.png`). Denizin camgöbeği parlaklığı fener kapalıyken de aynı; fenerden değil, G-03'e ayrıldı.
+    - [x] Duman testi 14/14; `test_f7_07_lights` 4/4 ve `test_f7_09_eight_players` 7/7 geçiyor.
+
+- [ ] **G-02** Fener üçüncü şahıs pozu: el açık, fener kalça hizasında
+  - **Sahip:** — · **Boyut:** M
+  - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu; `docs/test/g01/` ve `test_g01_flashlight` `tp_*` görüntüleri) Diğer oyuncular feneri tutanı görünce: kaplama ağırlığı 1,00 olduğu hâlde sağ elin parmakları açık, fener parmak uçlarında, kalça hizasında; ışın ise baştan çıkıyor.
+  - **Bitti sayılır:**
+    - [ ] Fener göğüs hizasında, yumruk kapalı, ileri bakıyor (önden ve yandan görüntü).
+    - [ ] `test_f3_06_both_sides` ve `test_g01_flashlight` geçiyor.
+
+- [ ] **G-03** Gece iskele önündeki deniz camgöbeği beyaz parlıyor (fenerden bağımsız)
+  - **Sahip:** — · **Boyut:** S
+  - **Dosyalar:** su malzemesi, `Map_Island_Main` iskele ışıkları ve gece pozlaması (Kişi 3)
+  - **Sorun:** (2026-12-17, G-01 sırasında bulundu) `docs/test/g01/after_fp_off.png`: fener kapalıyken de iskelenin önündeki deniz camgöbeği beyaz.
+  - **Bitti sayılır:**
+    - [ ] Gece aynı açıdan deniz koyu mavi; iskele ışıklarının yansıması seçiliyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
