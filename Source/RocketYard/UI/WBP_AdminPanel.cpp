@@ -50,6 +50,8 @@ namespace
 	constexpr float ActionsTitleY1 = 0.73f, ActionsTitleY2 = 0.77f;
 	constexpr float ActionRow1Y1 = 0.78f, ActionRow1Y2 = 0.85f;
 	constexpr float ActionRow2Y1 = 0.86f, ActionRow2Y2 = 0.93f;
+	// G-16: the close button sits on the title row, its old place holds "ROKETI KUR"
+	constexpr float CloseX1 = 0.63f, CloseY1 = 0.07f, CloseX2 = 0.87f, CloseY2 = 0.13f;
 }
 
 void UAdminPanelClick::HandleClicked()
@@ -108,7 +110,8 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action5"), TEXT("ROKETI KUR"), Col_BtnBg), 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), CloseX1, CloseY1, CloseX2, CloseY2, 12);
 
 	WidgetBlueprintObj->MarkPackageDirty();
 	return true;
@@ -182,9 +185,10 @@ void UWBP_AdminPanel::NativeConstruct()
 			}));
 		}
 
-		UButton* ActBtns[5] = { Btn_Action0, Btn_Action1, Btn_Action2, Btn_Action3, Btn_Action4 };
-		const EAdminAction Acts[5] = { EAdminAction::RefillVitals, EAdminAction::ResetSuspicion, EAdminAction::GiveCash, EAdminAction::NextPhase, EAdminAction::ToggleTimeFreeze };
-		for (int32 i = 0; i < 5; ++i)
+		UButton* ActBtns[6] = { Btn_Action0, Btn_Action1, Btn_Action2, Btn_Action3, Btn_Action4, Btn_Action5 };
+		const EAdminAction Acts[6] = { EAdminAction::RefillVitals, EAdminAction::ResetSuspicion, EAdminAction::GiveCash, EAdminAction::NextPhase,
+			EAdminAction::ToggleTimeFreeze, EAdminAction::CompleteRocket };
+		for (int32 i = 0; i < 6; ++i)
 		{
 			const EAdminAction Act = Acts[i];
 			UTextBlock* Lbl = BindBtn(ActBtns[i], [this, Act]()
@@ -204,7 +208,7 @@ void UWBP_AdminPanel::NativeConstruct()
 void UWBP_AdminPanel::AddMissingCheatButton()
 {
 	UCanvasPanel* Canvas = WidgetTree ? Cast<UCanvasPanel>(WidgetTree->RootWidget) : nullptr;
-	if (Btn_Cheat6 || !Canvas)
+	if (!Canvas)
 	{
 		return;
 	}
@@ -216,10 +220,28 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 			S->SetOffsets(FMargin(0.f));
 		}
 	};
-	Btn_Cheat6 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cheat6"), CheatRows[6].Label, Col_BtnBg);
-	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Btn_Cheat6))
+	auto AddMissing = [this, Canvas](TObjectPtr<UButton>& Btn, const TCHAR* Name, const FString& Label) -> bool
 	{
-		S->SetZOrder(12);
+		if (Btn)
+		{
+			return false;
+		}
+		Btn = FRocketYardUIBuilder::MakeButton(WidgetTree, Name, Label, Col_BtnBg);
+		if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Btn))
+		{
+			S->SetZOrder(12);
+		}
+		if (UTextBlock* Lbl = Cast<UTextBlock>(Btn->GetChildAt(0)))
+		{
+			Lbl->SetAutoWrapText(false);
+		}
+		return true;
+	};
+	const bool bAddedCheat = AddMissing(Btn_Cheat6, TEXT("Btn_Cheat6"), CheatRows[6].Label);
+	const bool bAddedRocket = AddMissing(Btn_Action5, TEXT("Btn_Action5"), TEXT("ROKETI KUR"));
+	if (!bAddedCheat && !bAddedRocket)
+	{
+		return;	// the saved panel has every button: keep its own layout
 	}
 	Anchor(Btn_Cheat6, 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2);
 	if (UTextBlock* Label = Cast<UTextBlock>(Btn_Cheat6->GetChildAt(0)))
@@ -232,7 +254,8 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 	Anchor(Btn_Action2, 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2);
 	Anchor(Btn_Action3, 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2);
 	Anchor(Btn_Action4, 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2);
-	Anchor(Btn_Close, 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2);
+	Anchor(Btn_Action5, 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2);
+	Anchor(Btn_Close, CloseX1, CloseY1, CloseX2, CloseY2);
 }
 
 TSharedRef<SWidget> UWBP_AdminPanel::RebuildWidget()
@@ -305,7 +328,13 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 
 	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 22, Col_Header);
 	Title->SetJustification(ETextJustify::Left);
-	FRocketYardUIBuilder::AddToVBox(Box, Title, 8.f);
+	// G-16: the title and the close button share the top row, so the actions keep two rows
+	UUniformGridPanel* TitleGrid = AddGrid(Box, TEXT("Grid_Title"));
+	if (UUniformGridSlot* TitleSlot = TitleGrid->AddChildToUniformGrid(Title, 0, 0))
+	{
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	AddGridButton(TitleGrid, 2, 0, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), [this]() { ClosePanel(); });
 
 	AddSectionTitle(Box, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"));
 	UUniformGridPanel* ModeGrid = AddGrid(Box, TEXT("Grid_Mode"));
@@ -356,7 +385,7 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 	AddAction(2, TEXT("+$500 VER"), EAdminAction::GiveCash);
 	AddAction(3, TEXT("SONRAKI FAZ"), EAdminAction::NextPhase);
 	Txt_TimeFreeze = AddAction(4, TEXT("ZAMANI DURDUR"), EAdminAction::ToggleTimeFreeze);
-	AddGridButton(ActionGrid, 2, 1, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), [this]() { ClosePanel(); });
+	AddAction(5, TEXT("ROKETI KUR"), EAdminAction::CompleteRocket);
 
 	RefreshState();
 }

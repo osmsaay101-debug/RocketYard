@@ -32,5 +32,6 @@ enum class EAdminAction : uint8
 	ResetSuspicion,
 	GiveCash,
 	NextPhase,
-	ToggleTimeFreeze
+	ToggleTimeFreeze,
+	CompleteRocket	// G-16: the rocket jumps to its finished state (ready to board and launch)
 };

@@ -408,6 +408,11 @@ public:
 	/** F6-02: server; the rocket as the save left it */
 	void ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity);
 
+	/** G-16 server (admin panel): the rocket is finished at once, like after its last part; the island state shows
+	 *  100 %. False if the rocket is already finished or has launched */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Admin")
+	bool AdminCompleteRocket();
+
 	/** F5-04: true for an item id that is a rocket part in DT_RocketParts */
 	static bool IsRocketPartId(FName PartId);
 	/** F5-04: the stage a part opens, from DT_RocketParts; false if it is not a rocket part */
