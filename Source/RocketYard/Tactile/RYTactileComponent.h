@@ -133,6 +133,7 @@ private:
 	// owning client
 	TWeakObjectPtr<AActor> LocalStation;
 	bool bLockedMovement = false;
+	bool bLocalSessionOpen = false;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> HeldProp;
 	FVector HeldPropBaseLoc = FVector::ZeroVector;

@@ -105,6 +105,9 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayToolSwing(bool bDig);
 
+	/** G-15: the first-person swing of the held tool only (a tactile station judges the blow itself) */
+	void PlayTactileSwing() { TriggerToolSwing(); }
+
 	/** G-05: the pickaxe with its spike forward digs (mine rock, ore, cave walls); everything else swings */
 	bool IsDigSwing() const { return EquippedToolSlot == 1 && !bPickAxeInAxeMode; }
 

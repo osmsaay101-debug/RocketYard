@@ -202,8 +202,8 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	}
 
 	// F5-07: the weak-spot dig is judged click by click (Server_CaveWeakSpotClick); a finished list from the client
-	// is only taken for the diamond extraction
-	if (CaveNode->VeinMode != ECaveVeinMode::PrecisionDiamond)
+	// is only taken for the diamond extraction. G-15: a dig on the rock is judged blow by blow, never from a list.
+	if (CaveNode->VeinMode != ECaveVeinMode::PrecisionDiamond || CaveNode->IsTactileDig())
 	{
 		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz kazi sonucu.")), ENotifySeverity::Warning);
 		return;
@@ -250,6 +250,10 @@ void APC_PrisonerController_K2::Server_CaveWeakSpotClick_Implementation(ACaveWor
 	if (!CaveNode->IsActiveMiner(this) || SessionId <= 0 || CaveNode->GetActiveSessionId() != SessionId)
 	{
 		return; // late clicks of a finished dig
+	}
+	if (CaveNode->IsTactileDig())
+	{
+		return; // G-15: on the rock the server takes the point from its own view of the blow, not a screen click
 	}
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
 	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))

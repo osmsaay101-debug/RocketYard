@@ -270,6 +270,10 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				TS->TactileLocalTick(P, DeltaTime, GetAim());
 			}
 		}
+		else if (bLocalSessionOpen)
+		{
+			LocalBeginOrEnd(); // the station is gone (e.g. a find pulled out of the wall): close, walk again
+		}
 		UpdateHeldProp(DeltaTime);
 	}
 }
@@ -300,7 +304,8 @@ void URYTactileComponent::LocalBeginOrEnd()
 {
 	ACH_Prisoner* P = Prisoner();
 	AActor* Want = (P && P->IsLocallyControlled()) ? ActiveStation.Get() : nullptr;
-	if (LocalStation.Get() == Want)
+	// (a station destroyed mid-session leaves LocalStation null while the local session is still open)
+	if (LocalStation.Get() == Want && (Want || !bLocalSessionOpen))
 	{
 		return;
 	}
@@ -314,6 +319,7 @@ void URYTactileComponent::LocalBeginOrEnd()
 		}
 	}
 	LocalStation = nullptr;
+	bLocalSessionOpen = false;
 	LocalHideHeldProp();
 	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
 	if (bLockedMovement && PC)
@@ -329,6 +335,7 @@ void URYTactileComponent::LocalBeginOrEnd()
 		if (IRYTactileStation* TS = Cast<IRYTactileStation>(Want))
 		{
 			LocalStation = Want;
+			bLocalSessionOpen = true;
 			if (TS->TactileLocksMovement() && PC)
 			{
 				PC->SetIgnoreMoveInput(true);
