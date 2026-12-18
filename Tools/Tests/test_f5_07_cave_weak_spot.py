@@ -105,7 +105,7 @@ def check_open(key):
         T.check("%s: the pickaxe is in hand, pick side forward" % key,
                 srv_copy().get_tools_component().get_editor_property("equipped_tool_slot") == 1 and not srv_copy().get_tools_component().get_editor_property("pick_axe_in_axe_mode"))
         S["sid"] = d.session_id
-        T.log("%s: face scale %.3f cm/unit, ring %.0f, cam client %s server %s" % (key, d.scale, d.ring_radius, cam_loc(T.pawn(1)), cam_loc(srv_copy())))
+        T.log("%s: face scale %.3f cm/unit, cam client %s server %s" % (key, d.scale, cam_loc(T.pawn(1)), cam_loc(srv_copy())))
     return f
 
 

@@ -12,7 +12,7 @@ class UMaterialInstanceDynamic;
 class UNiagaraSystem;
 class USoundBase;
 
-/** G-15: the dig on the rock itself, replicated so every machine draws the same crack / lock stones */
+/** G-15: the dig on the rock itself, replicated so every machine draws the same crack */
 USTRUCT(BlueprintType)
 struct FRYCaveDigState
 {
@@ -35,10 +35,6 @@ struct FRYCaveDigState
 	UPROPERTY(BlueprintReadOnly) FVector FaceRight = FVector::RightVector;
 	UPROPERTY(BlueprintReadOnly) FVector FaceUp = FVector::UpVector;
 	UPROPERTY(BlueprintReadOnly) float Scale = 0.25f;
-	/** Diamond: how far the lock stones sit from the diamond, cm */
-	UPROPERTY(BlueprintReadOnly) float RingRadius = 20.f;
-	/** Diamond: the order the 4 lock stones must break in (stone index per step) */
-	UPROPERTY(BlueprintReadOnly) TArray<uint8> LockOrder;
 };
 
 UENUM(BlueprintType)
@@ -152,16 +148,19 @@ public:
 	// ---- G-15: the dig happens on the rock, with the pickaxe in hand ----
 	// [E] starts a tactile session. Weak spot: a glowing crack shows on the rock face, LMB swings the pickaxe and
 	// the server checks where its own view ray meets the face (the same crack layout and judge as F5-07, the click
-	// position now comes from the server's aim). Diamond: 4 lock stones around the diamond break in a set order;
-	// a blow on the diamond cracks it (a miss), a blow on the wrong stone is a miss too.
+	// position now comes from the server's aim).
+	// G-22: the diamond is freed on a 2D task screen (UI/TaskScreen/RYTaskDiamond): the server runs the same rules, and
+	// everybody else still sees and hears the blows on the rock.
 
+	virtual ERYTask TaskGame() const override;
+	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
+	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
-	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return MaxMineDistance; }
 	virtual FText TactileHint() const override;
-	/** G-18: the dig for the HUD (hits, misses, the crack's time left / lock stones left) from the replicated DigState */
+	/** G-18: the dig for the HUD (hits, misses, the crack's time left) from the replicated DigState; the diamond's screen has its own */
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_DigState, BlueprintReadOnly, Category = "RocketYard|Cave")
@@ -174,14 +173,6 @@ public:
 	/** World point of the current crack's centre (weak spot), for tests and aiming help */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
 	FVector GetWeakSpotWorldCenter() const;
-
-	/** World point of lock stone StoneIndex (0..3), or of the diamond itself with -1 */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
-	FVector GetDiamondPartWorld(int32 StoneIndex) const;
-
-	/** The lock stone that has to break next, -1 when none */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Cave")
-	int32 GetNextLockStone() const;
 
 	/** Dig-area position (the 520 x 250 units F5-07 judges in) of a world point on the face */
 	FVector2D FaceToArea(const FVector& WorldPoint) const;
@@ -203,15 +194,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
 	float TactileHitMargin = 6.f;
 
-	/** Diamond: radius of the diamond and of a lock stone on the face, cm */
+	/** Diamond: longest one screen may stay open (an idle miner is called off TactileMaxSessionSeconds after the last blow) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
-	float DiamondHitRadius = 8.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
-	float LockStoneHitRadius = 8.f;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
-	float LockStoneRingRadius = 20.f;
+	float DiamondMaxSessionSeconds = 120.f;
 
 	/** Optional art: the blow, the crack mark, the diamond crack (null: built-in shapes, bursts and sounds) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
@@ -226,19 +211,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UStaticMesh> CrackMarkMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UStaticMesh> LockStoneMesh;
-
-	/** Optional art: the chisel held for the diamond (null: a steel bar). Its pivot is the grip. */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UStaticMesh> ChiselMesh;
-
-	/** Local counters for tests: physical rock chips thrown here, chisel blows on the diamond */
+	/** Local counter for tests: physical rock chips thrown here */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
 	int32 LocalRockChipBursts = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
-	int32 LocalChiselBlows = 0;
 
 	/** Test/debug counters (server) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
@@ -258,7 +233,11 @@ protected:
 	UFUNCTION()
 	void OnRep_DigState();
 
-	/** One blow's effect for everyone. Kind: 0 crack hit, 1 bare rock, 2 diamond cracked, 3 lock stone broke, 4 wrong stone */
+	/** Diamond: the name of what a clean dig frees (for the result card) */
+	virtual FText DiamondFindName() const;
+
+	/** One blow's effect for everyone. Kind: 0 crack hit, 1 bare rock; the diamond's blows (not played for the miner, whose
+	 *  screen shows them): 2 diamond cracked, 3 lock stone broke, 4 lock stone cracked, 5 a light tap or bare rock */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_StrikeFx(FVector_NetQuantize Loc, FVector_NetQuantizeNormal Normal, uint8 Kind, uint8 Count, APawn* Striker);
 
@@ -286,6 +265,7 @@ private:
 	void SetupDigFace(const APawn* Miner);
 	void SyncDigState(bool bForce = false);
 	void EndTactileDig(APC_PrisonerController* PC, bool bResolve);
+	bool IsDigOverdue() const;
 	void HandleTactileBlow(APC_PrisonerController* PC, const FRYTactileAim& Aim);
 	void UpdateDigVisuals();
 	void HideDigVisuals();
@@ -303,12 +283,6 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> CrackMarks;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> LockStones;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> DigMids;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> CrackMids;

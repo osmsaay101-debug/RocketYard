@@ -8,6 +8,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "TimerManager.h"
 
 ACaveEmbeddedFindActor::ACaveEmbeddedFindActor()
 {
@@ -25,6 +26,30 @@ void ACaveEmbeddedFindActor::BeginPlay()
 {
 	Super::BeginPlay();
 	ApplyEmbeddedVisuals();
+	if (HasAuthority())
+	{
+		// the wall writes FindKind after the spawn, when this has already run with the default kind
+		GetWorldTimerManager().SetTimerForNextTick(FTimerDelegate::CreateWeakLambda(this, [this]() { if (!bIsBeingMined) { ApplyEmbeddedVisuals(); } }));
+	}
+}
+
+void ACaveEmbeddedFindActor::SettleDiamondKind()
+{
+	if (HasAuthority() && FindKind == ECaveEmbeddedFindKind::DiamondCluster && VeinMode != ECaveVeinMode::PrecisionDiamond && !bIsBeingMined)
+	{
+		ApplyEmbeddedVisuals();
+	}
+}
+
+void ACaveEmbeddedFindActor::Interact_Implementation(AController* Interactor)
+{
+	SettleDiamondKind(); // a diamond always opens the diamond's own game
+	Super::Interact_Implementation(Interactor);
+}
+
+FText ACaveEmbeddedFindActor::DiamondFindName() const
+{
+	return FText::FromString(TEXT("Saf Kacak Elmas")); // what HandleExtractionComplete offers
 }
 
 void ACaveEmbeddedFindActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const

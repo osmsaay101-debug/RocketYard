@@ -12,7 +12,7 @@ SPHERE = unreal.load_asset("/Engine/BasicShapes/Sphere.Sphere")
 CYL = unreal.load_asset("/Engine/BasicShapes/Cylinder.Cylinder")
 
 ART = [
-    (unreal.CaveWorkNode, {"crack_mark_mesh": CUBE, "lock_stone_mesh": SPHERE, "chisel_mesh": CYL}),
+    (unreal.CaveWorkNode, {"crack_mark_mesh": CUBE}),
     (unreal.CookingSpot, {"meat_mesh": SPHERE}),
     (unreal.DiceDealer, {"die_mesh": CUBE}),
     (unreal.ArmWrestleTable, {"forearm_mesh": CYL}),

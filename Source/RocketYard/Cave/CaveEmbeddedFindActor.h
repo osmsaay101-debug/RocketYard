@@ -43,12 +43,16 @@ public:
 	/** Called by PC_PrisonerController_K2 when the player completes the extraction minigame. Returns true if handled. */
 	bool HandleExtractionComplete(AController* Interactor, bool bSuccess, bool bPerfectExtract, int32 MissCount);
 
+	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 protected:
 	UFUNCTION()
 	void OnRep_FindSetup();
 
+	virtual FText DiamondFindName() const override;
+
 private:
 	void ApplyEmbeddedVisuals();
+	void SettleDiamondKind();
 };
