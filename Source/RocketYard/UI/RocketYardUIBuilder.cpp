@@ -324,3 +324,167 @@ void FRocketYardUIBuilder::StyleButton(UButton* Btn, const FLinearColor& BgColor
 	Style.Pressed = MakeRoundedBrush(PressCol, FLinearColor(1.f, 0.72f, 0.25f, 1.f), 7.f, 1.5f);
 	Btn->SetStyle(Style);
 }
+
+// ---------------------------------------------------------------- G-18 glass style
+
+UBorder* FRocketYardUIBuilder::MakeGlassPanel(UWidgetTree* Tree, FName Name, const FLinearColor& RimColor, float CornerRadius)
+{
+	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+	Panel->SetBrush(MakeRoundedBrush(RYStyle::GlassFill, RimColor, CornerRadius, 1.f));
+	Panel->SetBrushColor(FLinearColor::White);
+	Panel->SetPadding(FMargin(0.f));
+	return Panel;
+}
+
+UBorder* FRocketYardUIBuilder::MakeAccentStrip(UWidgetTree* Tree, FName Name, const FLinearColor& Color, float Height)
+{
+	UBorder* Strip = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+	FSlateBrush B = MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, Height * 0.5f, 0.f);
+	B.ImageSize = FVector2D(8.f, Height);
+	Strip->SetBrush(B);
+	Strip->SetBrushColor(Color);
+	Strip->SetPadding(FMargin(0.f, Height * 0.5f));
+	return Strip;
+}
+
+UTextBlock* FRocketYardUIBuilder::MakeHeading(UWidgetTree* Tree, FName Name, const FString& InitialText, int32 FontSize, const FLinearColor& Color)
+{
+	UTextBlock* Txt = MakeText(Tree, Name, InitialText, FontSize, Color);
+	Txt->SetAutoWrapText(false);
+	FSlateFontInfo Font = Txt->GetFont();
+	Font.LetterSpacing = 90;
+	Txt->SetFont(Font);
+	Txt->SetShadowOffset(FVector2D(0.f, 1.5f));
+	Txt->SetShadowColorAndOpacity(FLinearColor(0.f, 0.f, 0.f, 0.55f));
+	return Txt;
+}
+
+UBorder* FRocketYardUIBuilder::MakeKeyCap(UWidgetTree* Tree, FName Name, const FString& Key, bool bLit, const FLinearColor& Accent)
+{
+	UBorder* Cap = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
+	Cap->SetPadding(FMargin(7.f, 1.f, 7.f, 2.f));
+	Cap->SetHorizontalAlignment(HAlign_Center);
+	Cap->SetVerticalAlignment(VAlign_Center);
+	UTextBlock* Txt = MakeText(Tree, *FString::Printf(TEXT("%s_Txt"), *Name.ToString()), Key, 12, RYStyle::TextMain);
+	Txt->SetAutoWrapText(false);
+	Txt->SetJustification(ETextJustify::Center);
+	Txt->SetShadowOffset(FVector2D::ZeroVector);
+	Cap->SetContent(Txt);
+	SetKeyCapLit(Cap, bLit, 0.f, Accent);
+	return Cap;
+}
+
+void FRocketYardUIBuilder::SetKeyCapLit(UBorder* Cap, bool bLit, float Glow, const FLinearColor& Accent)
+{
+	if (!Cap)
+	{
+		return;
+	}
+	const float G = FMath::Clamp(Glow, 0.f, 1.f);
+	const FLinearColor Fill = bLit ? FMath::Lerp(Accent * 0.80f, Accent, G) : RYStyle::KeyCapFill;
+	const FLinearColor Rim = bLit ? FLinearColor(1.f, 0.95f, 0.80f, 0.45f + 0.5f * G) : RYStyle::KeyCapRim;
+	FSlateBrush B = MakeRoundedBrush(RYStyle::WithAlpha(Fill, 1.f), Rim, 5.f, 1.f);
+	// a key cap has a darker bottom lip: the outline is thicker at the bottom by drawing it 1.5 px wide
+	B.OutlineSettings.Width = bLit ? 1.5f : 1.f;
+	Cap->SetBrush(B);
+	Cap->SetBrushColor(FLinearColor::White);
+	if (UTextBlock* Txt = Cast<UTextBlock>(Cap->GetContent()))
+	{
+		Txt->SetColorAndOpacity(FSlateColor(bLit ? FLinearColor(0.07f, 0.06f, 0.04f, 1.f) : RYStyle::TextMain));
+	}
+}
+
+void FRocketYardUIBuilder::StyleGlassButton(UButton* Btn, const FLinearColor& Accent)
+{
+	if (!Btn)
+	{
+		return;
+	}
+	FButtonStyle Style = Btn->GetStyle();
+	const FLinearColor Base = RYStyle::GlassFillHi;
+	const FLinearColor Hover(
+		FMath::Lerp(Base.R, Accent.R, 0.22f),
+		FMath::Lerp(Base.G, Accent.G, 0.22f),
+		FMath::Lerp(Base.B, Accent.B, 0.22f),
+		0.95f);
+	const FLinearColor Press(
+		FMath::Lerp(Base.R, Accent.R, 0.35f),
+		FMath::Lerp(Base.G, Accent.G, 0.35f),
+		FMath::Lerp(Base.B, Accent.B, 0.35f),
+		0.98f);
+	Style.SetNormal(MakeRoundedBrush(Base, RYStyle::WithAlpha(Accent, 0.55f), 6.f, 1.f));
+	Style.SetHovered(MakeRoundedBrush(Hover, RYStyle::WithAlpha(Accent, 0.95f), 6.f, 1.5f));
+	Style.SetPressed(MakeRoundedBrush(Press, Accent, 6.f, 1.5f));
+	Style.SetDisabled(MakeRoundedBrush(RYStyle::WithAlpha(Base, 0.6f), RYStyle::GlassRim, 6.f, 1.f));
+	Style.SetNormalPadding(FMargin(14.f, 6.f));
+	Style.SetPressedPadding(FMargin(14.f, 7.f, 14.f, 5.f));
+	Btn->SetStyle(Style);
+	Btn->SetBackgroundColor(FLinearColor::White);
+}
+
+UButton* FRocketYardUIBuilder::MakeGlassButton(UWidgetTree* Tree, FName Name, const FString& Label, const FLinearColor& Accent)
+{
+	UButton* Btn = MakeButton(Tree, Name, Label);
+	StyleGlassButton(Btn, Accent);
+	if (UTextBlock* Txt = Cast<UTextBlock>(Btn->GetContent()))
+	{
+		Txt->SetColorAndOpacity(FSlateColor(RYStyle::TextMain));
+		Txt->SetShadowOffset(FVector2D(0.f, 1.f));
+		FSlateFontInfo Font = Txt->GetFont();
+		Font.LetterSpacing = 40;
+		Txt->SetFont(Font);
+	}
+	return Btn;
+}
+
+void FRocketYardUIBuilder::StyleGlassProgressBar(UProgressBar* Bar, const FLinearColor& FillColor)
+{
+	if (!Bar)
+	{
+		return;
+	}
+	FProgressBarStyle S = Bar->GetWidgetStyle();
+	S.BackgroundImage = MakeRoundedBrush(RYStyle::TrackFill, RYStyle::GlassRim, 4.f, 1.f);
+	S.FillImage = MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 4.f, 0.f);
+	S.MarqueeImage = S.FillImage;
+	Bar->SetWidgetStyle(S);
+	Bar->SetFillColorAndOpacity(FillColor);
+}
+
+UVerticalBox* FRocketYardUIBuilder::AddCenteredGlassModal(UWidgetTree* Tree, const FVector2D& Size, const FLinearColor& Accent, UCanvasPanel** OutCanvas)
+{
+	if (!Tree)
+	{
+		return nullptr;
+	}
+	UCanvasPanel* Canvas = Tree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("RootCanvas"));
+	Tree->RootWidget = Canvas;
+	if (OutCanvas)
+	{
+		*OutCanvas = Canvas;
+	}
+
+	UBorder* Panel = MakeGlassPanel(Tree, TEXT("ModalPanel"), RYStyle::WithAlpha(Accent, 0.30f), 12.f);
+	UVerticalBox* Outer = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ModalPanel_Outer"));
+	Panel->SetContent(Outer);
+	if (UVerticalBoxSlot* StripSlot = Outer->AddChildToVerticalBox(MakeAccentStrip(Tree, TEXT("ModalPanel_Strip"), Accent, 3.f)))
+	{
+		StripSlot->SetPadding(FMargin(18.f, 0.f, 18.f, 0.f));
+		StripSlot->SetHorizontalAlignment(HAlign_Fill);
+	}
+	UVerticalBox* VBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("ModalPanel_VBox"));
+	if (UVerticalBoxSlot* BodySlot = Outer->AddChildToVerticalBox(VBox))
+	{
+		BodySlot->SetPadding(FMargin(26.f, 18.f, 26.f, 20.f));
+		BodySlot->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+	}
+
+	if (UCanvasPanelSlot* CSlot = Canvas->AddChildToCanvas(Panel))
+	{
+		CSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		CSlot->SetAlignment(FVector2D(0.5f, 0.5f));
+		CSlot->SetPosition(FVector2D::ZeroVector);
+		CSlot->SetSize(Size);
+	}
+	return VBox;
+}

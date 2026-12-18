@@ -26,6 +26,7 @@
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
+#include "UI/WBP_TactileHud.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 #include "WorkStations/WorkNodeBase.h"
 
@@ -39,6 +40,16 @@ void APC_PrisonerController_K2::BeginPlay()
 		if (ActiveHUD)
 		{
 			ActiveHUD->AddToViewport(0);
+		}
+	}
+
+	// G-18: the mini-game HUD (shows itself while a station or a tool job is worked)
+	if (IsLocalController() && !TactileHud)
+	{
+		TactileHud = CreateWidget<UWBP_TactileHud>(this, UWBP_TactileHud::StaticClass());
+		if (TactileHud)
+		{
+			TactileHud->AddToViewport(1);
 		}
 	}
 

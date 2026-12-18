@@ -12,6 +12,29 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 #include "Framework/Application/SlateApplication.h"
+#include "Components/SizeBox.h"
+
+namespace
+{
+	/** G-18: the crack is a bright rounded plate; its colour comes from SetBackgroundColor (a white brush tinted per hit) */
+	void StyleCrackButton(UButton* Btn)
+	{
+		if (!Btn)
+		{
+			return;
+		}
+		FButtonStyle Style = Btn->GetStyle();
+		Style.SetNormal(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(1.f, 1.f, 1.f, 0.92f), FLinearColor(1.f, 0.95f, 0.80f, 0.70f), 8.f, 1.5f));
+		Style.SetHovered(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(1.f, 1.f, 1.f, 1.f), FLinearColor(1.f, 0.97f, 0.88f, 1.f), 8.f, 2.5f));
+		Style.SetPressed(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.85f, 0.85f, 0.85f, 1.f), FLinearColor(1.f, 0.97f, 0.88f, 1.f), 8.f, 2.f));
+		Btn->SetStyle(Style);
+		if (UTextBlock* Label = Cast<UTextBlock>(Btn->GetContent()))
+		{
+			Label->SetColorAndOpacity(FSlateColor(FLinearColor(0.07f, 0.05f, 0.03f, 1.f)));
+			Label->SetShadowOffset(FVector2D::ZeroVector);
+		}
+	}
+}
 
 TSharedRef<SWidget> UWBP_CaveWeakSpotMiniGame::RebuildWidget()
 {
@@ -24,27 +47,37 @@ TSharedRef<SWidget> UWBP_CaveWeakSpotMiniGame::RebuildWidget()
 
 void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(560.f, 470.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(580.f, 480.f), RYStyle::Warn);
 	if (!Box)
 	{
 		return;
 	}
 
-	Txt_Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Title"), TEXT("CATLAK VURUSU - ZAYIF NOKTAYI KIR!"), 20, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
+	Txt_Title = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Title"), TEXT("CATLAK VURUSU - ZAYIF NOKTAYI KIR!"), 17, RYStyle::TextMain);
 	Txt_Title->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_Title, 4.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_Title, 3.f);
 
-	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Catlak: 0 / 4 | Gurultu Hata: 0 / 3"), 14);
+	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Catlak: 0 / 4 | Gurultu Hata: 0 / 3"), 13, RYStyle::TextDim);
 	Txt_Status->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_Status, 4.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_Status, 3.f);
 
-	Bar_Timer = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Timer"), FLinearColor(0.95f, 0.65f, 0.15f, 1.f), 1.f);
-	FRocketYardUIBuilder::AddToVBox(Box, Bar_Timer, 6.f);
+	// Slim rounded timer bar (the sizer only sets its height)
+	USizeBox* TimerSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Bar_Timer_Size"));
+	TimerSizer->SetHeightOverride(10.f);
+	Bar_Timer = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Timer"), RYStyle::Warn, 1.f);
+	FRocketYardUIBuilder::StyleGlassProgressBar(Bar_Timer, RYStyle::Warn);
+	TimerSizer->AddChild(Bar_Timer);
+	FRocketYardUIBuilder::AddToVBox(Box, TimerSizer, 7.f);
 
 	Canvas_RockArea = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("Canvas_RockArea"));
 	FRocketYardUIBuilder::AddToVBox(Box, Canvas_RockArea, 6.f);
 
-	Btn_RockMiss = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_RockMiss"), TEXT("KAYA YUZEYI (ISKA = +15 GURULTU)"), FLinearColor(0.20f, 0.21f, 0.24f, 1.f));
+	// The rock face: a dark glass slab with a dim rim
+	Btn_RockMiss = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_RockMiss"), TEXT("KAYA YUZEYI (ISKA = +15 GURULTU)"), RYStyle::TextDim);
+	if (UTextBlock* RockLabel = Cast<UTextBlock>(Btn_RockMiss->GetContent()))
+	{
+		RockLabel->SetColorAndOpacity(FSlateColor(RYStyle::WithAlpha(RYStyle::TextDim, 0.75f)));
+	}
 	if (UCanvasPanelSlot* RockSlot = Canvas_RockArea->AddChildToCanvas(Btn_RockMiss))
 	{
 		RockSlot->SetPosition(FVector2D(0.f, 0.f));
@@ -52,13 +85,14 @@ void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 	}
 
 	Btn_WeakSpot = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_WeakSpot"), TEXT("CATLAK!"), FLinearColor(0.95f, 0.55f, 0.10f, 1.f));
+	StyleCrackButton(Btn_WeakSpot);
 	if (UCanvasPanelSlot* SpotSlot = Canvas_RockArea->AddChildToCanvas(Btn_WeakSpot))
 	{
 		SpotSlot->SetPosition(FVector2D(200.f, 100.f));
 		SpotSlot->SetSize(FVector2D(110.f, 52.f));
 	}
 
-	Btn_Cancel = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] Kaziyi Iptal Et"), FLinearColor(0.45f, 0.18f, 0.18f, 1.f));
+	Btn_Cancel = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] KAZIYI IPTAL ET"), RYStyle::Bad);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Cancel, 4.f);
 }
 
@@ -140,9 +174,7 @@ void UWBP_CaveWeakSpotMiniGame::NativeTick(const FGeometry& MyGeometry, float In
 	if (Bar_Timer)
 	{
 		Bar_Timer->SetPercent(Pct);
-		const FLinearColor BarColor = (SpotTimeRemaining < 0.7f)
-			? FLinearColor(0.95f, 0.22f, 0.16f, 1.f)
-			: FLinearColor(0.95f, 0.65f, 0.15f, 1.f);
+		const FLinearColor BarColor = (SpotTimeRemaining < 0.7f) ? RYStyle::Bad : RYStyle::Warn;
 		Bar_Timer->SetFillColorAndOpacity(BarColor);
 	}
 

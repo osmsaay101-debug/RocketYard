@@ -20,28 +20,29 @@ TSharedRef<SWidget> UWBP_RocketLaunchConfirm::RebuildWidget()
 
 void UWBP_RocketLaunchConfirm::BuildLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(500.f, 290.f));
+	// Red accent: this is the point of no return
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(500.f, 300.f), RYStyle::Bad);
 	if (!Box)
 	{
 		return;
 	}
-	UTextBlock* Header = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Header"), TEXT("ROKET KALKISI"), 22, FLinearColor(0.98f, 0.62f, 0.22f, 1.f));
+	UTextBlock* Header = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Header"), TEXT("ROKET KALKISI"), 20, RYStyle::TextMain);
 	Header->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Header, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Header, 3.f);
 
-	UTextBlock* Question = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Question"), TEXT("Emin misiniz?"), 20, FLinearColor(0.96f, 0.93f, 0.85f, 1.f));
+	UTextBlock* Question = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Question"), TEXT("Emin misiniz?"), 19, RYStyle::Warn);
 	Question->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Question, 4.f);
 
 	UTextBlock* Warning = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Warning"),
-		TEXT("Roket birazdan kalkar. Koltugunda oturmayan herkes adada kalir."), 14, FLinearColor(0.75f, 0.80f, 0.86f, 1.f));
+		TEXT("Roket birazdan kalkar. Koltugunda oturmayan herkes adada kalir."), 13, RYStyle::TextDim);
 	Warning->SetJustification(ETextJustify::Center);
 	Warning->SetAutoWrapText(true);
 	FRocketYardUIBuilder::AddToVBox(Box, Warning, 10.f);
 
-	Btn_Yes = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Yes"), TEXT("[E] EVET, KALKIS!"), FLinearColor(0.70f, 0.24f, 0.14f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_Yes, 6.f);
-	Btn_No = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_No"), TEXT("[ESC] VAZGEC"), FLinearColor(0.20f, 0.27f, 0.36f, 1.f));
+	Btn_Yes = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Yes"), TEXT("[E] EVET, KALKIS!"), RYStyle::Bad);
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_Yes, 5.f);
+	Btn_No = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_No"), TEXT("[ESC] VAZGEC"), RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_No, 4.f);
 }
 

@@ -10,6 +10,7 @@
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "UI/PC_PrisonerController_K2.h"
 #include "UObject/ConstructorHelpers.h"
 
 FVector IRYTactileStation::TactileAnchor() const
@@ -394,8 +395,10 @@ void URYTactileComponent::LocalBeginOrEnd()
 			}
 			LastViewRot = GetAim().ViewRot;
 			TS->TactileLocalBegin(P);
+			// G-18: the mini-game HUD shows the hint as key caps; the toast only where there is no such HUD
 			const FText Hint = TS->TactileHint();
-			if (!Hint.IsEmpty())
+			const APC_PrisonerController_K2* HudPC = Cast<APC_PrisonerController_K2>(PC);
+			if (!Hint.IsEmpty() && !(HudPC && HudPC->GetTactileHud()))
 			{
 				if (APC_PrisonerController* RYPC = Cast<APC_PrisonerController>(PC))
 				{

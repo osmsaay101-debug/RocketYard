@@ -21,6 +21,7 @@ class UWBP_MatchEndBase;
 class UWBP_NightBoatTradeBase;
 class UWBP_PrisonMiniGame;
 class UWBP_RocketAssemblyBase;
+class UWBP_TactileHud;
 class UWBP_WorkMiniGameBase;
 
 UCLASS(Blueprintable)
@@ -162,6 +163,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	UWBP_MainHUDBase* GetActiveHUD() const { return ActiveHUD; }
 
+	/** G-18: the mini-game HUD of the local player (null on a remote controller) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	UWBP_TactileHud* GetTactileHud() const { return TactileHud; }
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ToggleInventoryUI();
 
@@ -224,6 +229,10 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_MainHUDBase> ActiveHUD;
+
+	/** G-18: the mini-game HUD (station / tool job), local player only */
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_TactileHud> TactileHud;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_AdminPanel> AdminPanel;
