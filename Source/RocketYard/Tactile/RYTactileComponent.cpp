@@ -260,6 +260,16 @@ void URYTactileComponent::Server_TactileEnd_Implementation(AActor* InStation)
 {
 	if (InStation && InStation == ActiveStation)
 	{
+		if (ServerTask)
+		{
+			// the server's copy waits behind for late inputs: run what the player already saw (a hit that just landed,
+			// the mistake that broke the diamond) before the leave counts
+			ServerAdvanceTask(static_cast<int32>((GetWorld()->GetTimeSeconds() - ServerTaskStart) / FRYTaskLogic::Dt));
+			if (InStation != ActiveStation || !ServerTask)
+			{
+				return; // the game ended on the way
+			}
+		}
 		ServerEndSession(ERYTactileEndReason::Cancelled);
 	}
 }

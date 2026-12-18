@@ -211,7 +211,7 @@ public:
 
 	/** G-22: a victim busy with another window or job, or stunned: the mole waits about this long, then runs off */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
-	float BusyWaitSeconds = 16.f;
+	float BusyWaitSeconds = 32.f; // longer than the weed's keep-or-hand-over question
 
 	/** G-22: the victim walked on before the screen opened: farther than this, the mole comes up beside them again */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "200"))

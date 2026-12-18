@@ -155,17 +155,21 @@ def c_still_open():
     T.check("three rounds later the screen is still up with no outcome", bool(state(1)) and state(1)[2] == "0", "%s" % state(1))
     st = str(spawn(1).get_tactile_component().debug_server_task_state()).split()
     T.check("the server's copy has no outcome either", len(st) == 4 and st[0] == DICE and st[2] == "0", "%s" % st)
-    tactile(1).local_request_end()
+    unreal.RYTestLibrary.call_later(tactile(1), "LocalRequestEnd", 0.0)
 
 
 def c_left():
     T.check("leaving frees the table", station(1) is None and screen(1) is None)
     set_coins(0, 0)
+    stand(0, V(120, -120, 100))
     interact(0)
 
 
 def s_poor():
-    T.check("now the host can sit down", station(0) == dealer(0) and bool(state(0)) and state(0)[0] == DICE)
+    T.check("now the host can sit down", station(0) == dealer(0) and bool(state(0)) and state(0)[0] == DICE,
+            "dist %.0f, station %s, window open %s, phase %s, tased %s" % (
+                (spawn(0).get_actor_location() - dealer(0).get_actor_location()).length(), station(0), T.pc(0).is_window_open(),
+                T.gs(0).get_editor_property("current_phase"), getattr(spawn(0), "is_tased", "?")))
     S["id"], _, _ = roll()
     screen(0).debug_set_bot(True)  # the bot bets without looking at the pocket: the server must say no
 
@@ -174,7 +178,7 @@ def c_poor():
     T.check("empty pocket: nothing was rolled", roll()[0] == S["id"])
     T.check("empty pocket: no debt", coins(0) == 0, "$%d" % coins(0))
     T.check("the screen stays up and says so (see the picture)", screen(0) is not None)
-    tactile(0).local_request_end()
+    unreal.RYTestLibrary.call_later(tactile(0), "LocalRequestEnd", 0.0)
 
 
 def s_rich():

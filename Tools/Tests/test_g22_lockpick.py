@@ -165,7 +165,7 @@ def c_free(what):
 def s_cancel():
     T.check("[E] again after a broken pick: a new screen", bool(state(1)) and state(1)[2] == "0", "%s" % state(1))
     remember()
-    tactile(1).local_request_end()
+    unreal.RYTestLibrary.call_later(tactile(1), "LocalRequestEnd", 0.0)
 
 
 def s_bot():

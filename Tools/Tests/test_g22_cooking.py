@@ -97,6 +97,7 @@ def watch_free(k=1):
     """Until the grill is free; keeps the health of the tick before (the slow regen is tiny within one tick)"""
     def f():
         if not free():
+            spawn(k).apply_health_damage(max(0.01, health(k) - 40.0))  # no regen meanwhile, room for the +45
             S["hp"] = health(k)
             S["seen_held"] = S.get("seen_held", False) or bool(cook(0, "bHeld"))
             S["max_done"] = max(S.get("max_done", 0.0), cook(1, "doneness"))

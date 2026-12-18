@@ -66,6 +66,7 @@ void UWBP_ChoicePromptBase::BuildDefaultLayout()
 void UWBP_ChoicePromptBase::NativeConstruct()
 {
 	Super::NativeConstruct();
+	OpenedAt = FPlatformTime::Seconds();
 
 	SetIsFocusable(true);
 
@@ -156,6 +157,11 @@ void UWBP_ChoicePromptBase::ChooseStealToStash()
 
 FReply UWBP_ChoicePromptBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
+	// the key that closed the window before this one (a held or double-tapped [E]) must not answer here
+	if (InKeyEvent.IsRepeat() || FPlatformTime::Seconds() - OpenedAt < 0.5)
+	{
+		return FReply::Handled();
+	}
 	const FKey PressedKey = InKeyEvent.GetKey();
 	if (PressedKey == EKeys::Escape)
 	{

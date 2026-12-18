@@ -418,5 +418,5 @@ void UWBP_TaskScreen::Debug_Mouse(int32 Kind, float X, float Y, int32 Button)
 	{
 		View->MouseUp(Button);
 	}
-	FlushInputs(true);
+	// the tick sends it (a call from the tests' Python would run the server RPC right here instead)
 }

@@ -208,7 +208,7 @@ def tap(k):
 steps = [
     (3.0, make(1, True)), (1.0, c_kind), (0.2, interact(1)),
     ("until", 4.0, lambda: screen(1) is not None, "client screen open"), (0.5, c_open), (0.6, c_no_cheat),
-    (0.0, lambda: tactile(1).local_request_end()), ("until", 2.0, lambda: screen(1) is None, "screen closed after leaving"), (0.4, c_left),
+    (0.0, lambda: unreal.RYTestLibrary.call_later(tactile(1), "LocalRequestEnd", 0.0)), ("until", 2.0, lambda: screen(1) is None, "screen closed after leaving"), (0.4, c_left),
     # three mistakes
     (0.3, interact(1)), ("until", 4.0, lambda: screen(1) is not None, "client screen open again"), (0.9, lambda: mouse(1, 0)), (0.6, lambda: None),
 ] + tap(1) + [(0.8, lambda: None)] + tap(1) + [(1.0, c_two_mistakes)] + tap(1) + [
