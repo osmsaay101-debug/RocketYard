@@ -62,7 +62,8 @@ void UWBP_RocketLaunchConfirm::NativeConstruct()
 FReply UWBP_RocketLaunchConfirm::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey Key = InKeyEvent.GetKey();
-	if (Key == EKeys::E || Key == EKeys::Enter)
+	// A held [E] from the console press must not answer the question unread
+	if ((Key == EKeys::E || Key == EKeys::Enter) && !InKeyEvent.IsRepeat())
 	{
 		Confirm();
 		return FReply::Handled();

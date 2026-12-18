@@ -540,6 +540,13 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 		return;
 	}
 
+	// The last passenger left the game: the rocket does not leave empty
+	if (LivePassengers(SeatedPrisoners) == 0)
+	{
+		bLaunchCountdownActive = false;
+		return;
+	}
+
 	LaunchCountdownRemaining = FMath::Max(0.f, LaunchCountdownRemaining - DeltaSeconds);
 	if (LaunchCountdownRemaining <= 0.f)
 	{
@@ -743,7 +750,10 @@ void ARocketSiteBase::UseCabinSpot(APC_PrisonerController* Player, ARocketCabinD
 		}
 		else if (BoardRocket(Player, Spot->GetSeatIndex()))
 		{
-			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Koltuguna oturdun! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
+			const FString Msg = bLaunchCountdownActive
+				? FString::Printf(TEXT("Koltuguna oturdun! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))
+				: FString(TEXT("Koltuguna oturdun. Herkes hazirsa konsoldaki kalkis dugmesine basin."));
+			Player->Client_ShowStatusMessage(FText::FromString(Msg), ENotifySeverity::Success);
 		}
 		break;
 	}
@@ -782,14 +792,23 @@ bool ARocketSiteBase::ExitCabin(APC_PrisonerController* Player)
 
 bool ARocketSiteBase::ConfirmLaunch(APC_PrisonerController* Player)
 {
-	APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	ACH_Prisoner* Pawn = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
 	ARocketCabinDoor* Button = GetCabinSpot(2);
-	// Who: a prisoner in the cabin. How far: at the console, by the server's measure. How often: once, the countdown runs then
-	if (!HasAuthority() || !Pawn || !Button || !IsInCabin(Pawn)
+	// Who: an awake prisoner in the cabin. How far: at the console, by the server's measure
+	if (!HasAuthority() || !Pawn || !Player->PlayerState || !Button || Pawn->IsTased() || !IsInCabin(Pawn)
+		|| bHasLaunched || bLaunchCountdownActive || CurrentStage != ERocketStage::Stage5_ReadyToLaunch
 		|| FVector::DistSquared(Pawn->GetActorLocation(), Button->GetActorLocation()) > FMath::Square(CabinUseDistance))
 	{
 		return false;
 	}
+	// How often: shares the cabin [E] rate
+	const double Now = GetWorld()->GetTimeSeconds();
+	double& Last = LastCabinUse.FindOrAdd(Player->PlayerState, -100.0);
+	if (Now - Last < CabinUseInterval)
+	{
+		return false;
+	}
+	Last = Now;
 	if (LivePassengers(SeatedPrisoners) == 0)
 	{
 		Player->Client_ShowStatusMessage(FText::FromString(TEXT("Once biri koltuguna otursun.")), ENotifySeverity::Warning);
