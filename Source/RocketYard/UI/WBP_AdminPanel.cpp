@@ -220,11 +220,11 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 			S->SetOffsets(FMargin(0.f));
 		}
 	};
-	auto AddMissing = [this, Canvas](TObjectPtr<UButton>& Btn, const TCHAR* Name, const FString& Label)
+	auto AddMissing = [this, Canvas](TObjectPtr<UButton>& Btn, const TCHAR* Name, const FString& Label) -> bool
 	{
 		if (Btn)
 		{
-			return;
+			return false;
 		}
 		Btn = FRocketYardUIBuilder::MakeButton(WidgetTree, Name, Label, Col_BtnBg);
 		if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Btn))
@@ -235,9 +235,14 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 		{
 			Lbl->SetAutoWrapText(false);
 		}
+		return true;
 	};
-	AddMissing(Btn_Cheat6, TEXT("Btn_Cheat6"), CheatRows[6].Label);
-	AddMissing(Btn_Action5, TEXT("Btn_Action5"), TEXT("ROKETI KUR"));
+	const bool bAddedCheat = AddMissing(Btn_Cheat6, TEXT("Btn_Cheat6"), CheatRows[6].Label);
+	const bool bAddedRocket = AddMissing(Btn_Action5, TEXT("Btn_Action5"), TEXT("ROKETI KUR"));
+	if (!bAddedCheat && !bAddedRocket)
+	{
+		return;	// the saved panel has every button: keep its own layout
+	}
 	Anchor(Btn_Cheat6, 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2);
 	if (UTextBlock* Label = Cast<UTextBlock>(Btn_Cheat6->GetChildAt(0)))
 	{
@@ -323,7 +328,13 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 
 	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 22, Col_Header);
 	Title->SetJustification(ETextJustify::Left);
-	FRocketYardUIBuilder::AddToVBox(Box, Title, 8.f);
+	// G-16: the title and the close button share the top row, so the actions keep two rows
+	UUniformGridPanel* TitleGrid = AddGrid(Box, TEXT("Grid_Title"));
+	if (UUniformGridSlot* TitleSlot = TitleGrid->AddChildToUniformGrid(Title, 0, 0))
+	{
+		TitleSlot->SetVerticalAlignment(VAlign_Center);
+	}
+	AddGridButton(TitleGrid, 2, 0, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), [this]() { ClosePanel(); });
 
 	AddSectionTitle(Box, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"));
 	UUniformGridPanel* ModeGrid = AddGrid(Box, TEXT("Grid_Mode"));
@@ -375,7 +386,6 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 	AddAction(3, TEXT("SONRAKI FAZ"), EAdminAction::NextPhase);
 	Txt_TimeFreeze = AddAction(4, TEXT("ZAMANI DURDUR"), EAdminAction::ToggleTimeFreeze);
 	AddAction(5, TEXT("ROKETI KUR"), EAdminAction::CompleteRocket);
-	AddGridButton(ActionGrid, 0, 2, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), [this]() { ClosePanel(); });
 
 	RefreshState();
 }
