@@ -274,7 +274,7 @@ Bütün slotlar `UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)`. Boş bırakıl
 | `AFishingBobber` | LineSegmentMesh | ReelSplashNiagara | LineCreakSound, LineSnapSound |
 
 **Editörde adım adım:**
-1. Content Browser'da ilgili Blueprint'i aç: `BP_RocketSite`, `BP_CaveWorkNode`, `BP_CookingSpot`, `BP_FishingSpot` / şamandıra, ocak, ağaç, cevher. Köstebek, körük ya da şamandıra gibi kodda doğan sınıflar için önce C++ sınıfından bir Blueprint alt sınıfı oluştur.
+1. Sınıfın Blueprint alt sınıfını aç. Varsa var olanı aç (ör. `Content/Blueprints/WorkStations/BP_FishingSpot`). Yoksa Content Browser'da C++ sınıfına sağ tıklayıp **Create Blueprint Class Based On** ile oluştur ve haritadaki örneği onunla değiştir. Haritaya yalnız Kişi 3 dokunur. Köstebek, körük ve şamandıra gibi sınıflar kodda doğduğu için alt sınıfları 3. adımla bağlanır.
 2. Class Defaults'ta **RocketYard|FX** (ya da sınıfın kendi kategorisi) altındaki slotlara mesh, Niagara ve ses ata. Mesh'ler 1 birim = 1 cm, pivot merkezde olmalı.
 3. Kodda doğan sınıflar için alt sınıfı sahibine bağla: `ASmeltingFurnace.BellowsClass` gibi. Bağlanmazsa C++ sınıfı ve yedek görseller kullanılır.
 4. Boş bırakılan slot sorun değil: yedek şekil, efekt ve prosedürel ses devreye girer.
