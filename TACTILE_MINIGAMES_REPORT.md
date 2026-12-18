@@ -320,3 +320,39 @@ agy incelemelerinden bilerek yapılmayanlar. Riskli ya da büyük yeniden yazım
 - `Map_Island_Main` haritasına dokunulmadı.
 - Roket tezgâhı kodda konsolun yanına yerleşiyor. İstenirse harita sahibi `RigOffset` ile kaydırabilir.
 - Mangalın ızgarası varilin üstünde iki ayakla duruyor. Varilin alevi harita asset'i; ızgara alevin üstüne kaldırıldı.
+
+---
+
+## 11. message3 talimatlarının madde madde kontrolü
+
+| Talimat | Durum | Kanıt |
+| :--- | :--- | :--- |
+| Kuralları oku (CLAUDE, AGENTS, GEMINI) | ✅ | Sunucu yetkisi, COND_OwnerOnly ve isimlendirme korundu (bölüm 6) |
+| A1: 15 skill'i proje ve kullanıcı klasörüne kopyala, ezme | ✅ | 2 × 15 `SKILL.md` (bölüm 1); kaynak klasör yoktu, GitHub'dan indirildi |
+| A1: 6 skill'i oku | ✅ | Bölüm 1'deki tablo |
+| Roket kaynak: spline dikiş, LMB basılı, hız ve mesafe, ısınma ve tıslama, ark kesilmesi | ✅ | `WeldSeamSpline`, `WeldHeat`, 6 cm tolerans; g15_rocket_tactile 44/44 |
+| Roket kaynak: kızaran ve 2-4 sn'de soğuyan dikiş, mavi-beyaz ışık, kıvılcım, ark sesi | ✅ | `WeldGlowSeconds` 3, `WeldLight`, WeldSparksFX ve yedek kıvılcım, WeldArcSound ve prosedürel ses |
+| Roket civata: 3D civata, anahtar, gömülme, cırcır sesi, diş sıyırma | ✅ | BoltMinInterval 0,35 sn sıyırma; RatchetSound |
+| Roket yakıt: hortum titrer, ibre, dolum sesi, taşma ve buhar, doğru basınçta bırak | ✅ | FuelMin/FuelMax, GaugeNeedle, FuelSteamFX |
+| Mağara zayıf nokta: 3D kayada parlayan çatlak, kazma, ARYRockChips, kıvılcım, hit-stop, sarsıntı, yükselen ses | ✅ | g15_cave_tactile 17/17, f5_07 22/22 |
+| Mağara elmas: kilit taşları keski/çekiçle sırayla, elmas parlar, yanlışta çatlak ve titreme | ✅ | `ChiselMesh`, `LocalChiselBlows`; g15_cave_tactile |
+| Kilit: maymuncuk + gergi çubuğu, açı ara, titreme, pim oturt, kırılma riski | ✅ | g04 26/26, g15_prison_tactile |
+| Mangal: renk ve duman çiğ → altın → yanık, doğru anda çevir | ✅ | CookState, GradeOf; g15_prison_tactile |
+| Bilek güreşi: stamina, itiş, karşı hamle; kolların eğilmesi ve titreme | ✅ | BraceMask, CounterWindowSeconds, UpdateArmVisuals |
+| Zar: masada 3D zar, yuvarlanma ve ses | ✅ | FRYDiceRoll, DiceClackSound |
+| Balık: misina gerginliği, yön mücadelesi, olta eğilmesi, sıçrama, makara sesi | ✅ | FishPull, LineTension; g15_work_tactile 42/42, f4_06 |
+| Madencilik: parlayan damar, kazma, çatlama, taş sıçraması, hit-stop (AMineOreNode / AVoxelMineGrid) | ✅ | Damar ve güçlü vuruş; kuyuda hit-stop (g15_shaft_hitstop 4/4) |
+| Odunculuk: çentik, talaş, son vuruşta devrilme | ✅ | NotchHeight/NotchYaw; g15_work_tactile |
+| Eritme: körük ve ısı dengesi, kor ışığı, duman ve kıvılcım, erimiş metal döküm tepkisi | ✅ | Heat 0,45–0,82; MoltenIngot dökümü ve soğuma |
+| Tarla: çapalama, ekim ve sulama yok; yalnız toplama | ✅ | Bölüm 4; g06_farm 18/18 |
+| Köstebek: görünür iz, mısır aralama, koş-dur-koş, parlayan eşya ve ses, ani yok olma yok, 2,5-3 sn kazma | ✅ | Bölüm 4; g15_mole_chase 32/32 |
+| Branch `feat/tactile-minigames`, main'e dokunma | ✅ | PR #74 açık, merge edilmedi |
+| HasAuthority, mesafe ve hız denetimleri; tick başına RPC yok; SimulatedProxy görür | ✅ | Bölüm 6 |
+| [E]/[F], COMP_PrisonerStash, GM, GS ve testler bozulmadı | ✅ | Bütün testler ve smoke yeşil; değişen testlerin gerekçesi bölüm 8'de |
+| Her sistem tek tek, her adımda 0 hata derleme ve temiz commit | ✅ | Bölüm 7; editör ve Shipping 0 hata |
+| Asset yoksa null-safe, yedek görsel ve EditDefaultsOnly slotlar | ✅ | Bütün testler asset'siz koştu; bölüm 9 |
+| Final raporu (5 başlık) | ✅ | Bu dosya |
+
+Talimatta istenmeyen, burada da yapılamayan iki şey açıkça bırakıldı:
+- **Gerçek Steam P2P testi:** iki Steam hesabı ve iki makine gerekiyor. Ağ davranışı 2 oyunculu PIE ile ve 150 ms gecikmeyle denendi.
+- **Asset atanmış görünüm:** atanacak asset yok. Haritadaki örneklere slot atamak haritayı değiştirmek demek; asset geldiğinde editörde bölüm 9'daki adımlarla yapılır.
