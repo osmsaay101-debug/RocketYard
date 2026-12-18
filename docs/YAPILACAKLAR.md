@@ -2067,6 +2067,25 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] 2 oyunculu PIE: altı ekran açılıyor, istemcide oynanıp sunucuda sonuçlanıyor, [E]/[Esc], uzaklaşma ve şok ekranı kapatıyor (ekran görüntüleri).
     - [x] Sonucu ve ödülü sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
   - ⚠️ Kısmen: (PR #81) altı ekran oyunda, main'de. Kilit 28/28, eritme 27/27, elmas 29/29 geçti; pişirme 26/28, köstebek 33/36, zar 32/34 (yarıda kesildi) ve son düzeltmelerden sonra yeniden çalıştırılmadı. Zar masasına host'un oturamaması ile şok/uzaklaşma kapanışı doğrulanmadı; oyun içi deneme kullanıcıda.
+- [ ] **G-23** Mısır tek tuşla toplansın, mini oyun kalksın — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Tick.cpp`
+  - **Sorun:** (2026-12-18, kullanıcı) Koparırken kocanın ezilmesi saçma; mısırda mini oyun olmasın.
+  - **Yapılacak:** SOL/SAĞ sırasını, süreyi ve ezilmeyi kaldır; [E] ile koçan hemen sepete girsin. Ortak çalışma bonusu ve köstebek kalır.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [ ] Oyunda [E] ile mısır hemen toplanıyor (host ve istemci).
+- [ ] **G-24** Roket montajı 2D görev ekranı: 4 aşama, her aşamada 3 görev — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `UI/TaskScreen/RYTaskRocket*` (yeni), `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `UI/WBP_RocketAssemblyBase.*`
+  - **Sorun:** (2026-12-18, kullanıcı) Roket yapımı çok kısa; onaylanan konseptteki 4 aşamalı, 12 görevli 2D oyun oyuna girsin.
+  - **Yapılacak:**
+    1. 12 görevi konseptle aynı ayrıntıda taşı; sonucu sunucu versin, biten görev yarıda bırakınca kaybolmasın.
+    2. Son iki parça (motor, navigasyon çipi ve ateşleme) 4. aşamada birlikte takılsın.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [ ] Oyunda dört aşama da oynanıp roket tamamlanıyor (host ve istemci).
+    - [ ] Sonucu sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
