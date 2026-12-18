@@ -1,6 +1,7 @@
 #include "Activities/ArmWrestleTable.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/DockNpc.h"
+#include "Animation/RYRagdoll.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -211,13 +212,26 @@ void AArmWrestleTable::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	ReleaseLocalView(LocalViewPrisoner.Get(), true);
 	RestoreSeatedView();
-	// G-20: a table that goes away (destroyed, level unloaded) leaves nobody sitting on a stool that is gone
-	if (HasAuthority())
+	// G-20 / G-21: a table that goes away mid-game (destroyed, its level streamed out) gives both stakes back (no
+	// payout), ends both sessions and stands both players up behind their stools. A level transition or quitting
+	// tears the whole world down: nothing is moved then.
+	if (HasAuthority() && (EndPlayReason == EEndPlayReason::Destroyed || EndPlayReason == EEndPlayReason::RemovedFromWorld))
 	{
-		for (int32 s = 0; s < 2; ++s)
+		const bool bRefund = State == EArmWrestleState::Fight && bStakesIn;
+		State = EArmWrestleState::Idle; // the sessions ending below find nothing to settle
+		bStakesIn = false;
+		for (int32 i = 0; i < 2; ++i)
 		{
-			StandUpFromSide(GetSidePrisoner(s), s);
+			if (OccupiedMask & (1 << i))
+			{
+				if (bRefund)
+				{
+					PayOut(i, Stake);
+				}
+				TellSide(i, bRefund ? FString::Printf(TEXT("Masa kalkti, $%d bahsin iade edildi."), Stake) : FString(TEXT("Masa kalkti.")), true, true);
+			}
 		}
+		ClearTable();
 	}
 	Super::EndPlay(EndPlayReason);
 }
@@ -466,11 +480,6 @@ bool AArmWrestleTable::PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const
 	{
 		return false; // a prisoner in another seat (the rocket) gets up there first
 	}
-	// stand up first: a crouched joiner would be seated with a crouched capsule
-	if (Prisoner->bIsCrouched)
-	{
-		Prisoner->UnCrouch();
-	}
 	// G-20: nobody is pushed aside: when another body stands where the seated one would be (on the stool, in the
 	// knee room) the join is refused. Seated bodies have no collision: they never block this.
 	const float Radius = Prisoner->GetCapsuleComponent() ? Prisoner->GetCapsuleComponent()->GetScaledCapsuleRadius() : 34.f;
@@ -483,10 +492,12 @@ bool AArmWrestleTable::PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const
 	{
 		return false;
 	}
-	// the character's own replicated seat: attached to the stool, walking off, the sitting pose on every machine
-	Prisoner->SitInSeat(Seat, ERYSeatPose::Boat);
+	// the character's own replicated seat: attached to the stool, walking off, the sitting pose on every machine (a
+	// crouched joiner stands up for it at once)
+	Prisoner->SitInSeat(Seat, ERYSeatPose::Stool);
 	if (!IsSeatedAt(Prisoner, Side))
 	{
+		Prisoner->LeaveSeat(); // nothing half done
 		return false;
 	}
 	// the view is the client's own: the server sets it there too (ClientSetRotation runs locally for the host)
@@ -506,21 +517,75 @@ void AArmWrestleTable::StandUpFromSide(ACH_Prisoner* Prisoner, int32 Side) const
 	{
 		return;
 	}
-	// G-20: up from the stool and a step back behind it, clear of the table (TeleportTo finds a free spot near it
-	// when someone stands there); the stool itself never blocks a walking body
 	Prisoner->LeaveSeat();
-	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
+	// G-21: the view comes back level (the table had turned it down to the hands)
 	const FRotator Face(0.f, GetSideFacingYaw(Side), 0.f);
-	const FVector Behind = GetSideStandLocation(Side) + FVector(0.f, 0.f, HalfHeight + 2.f);
-	const FVector Aside = GetActorTransform().TransformPosition(FVector(Side == 0 ? -StoolDistance : StoolDistance, Side == 0 ? 75.f : -75.f, 0.f))
-		+ FVector(0.f, 0.f, HalfHeight + 2.f);
-	if (!Prisoner->TeleportTo(Behind, Face, false, false) && !Prisoner->TeleportTo(Aside, Face, false, false))
+	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
 	{
-		Prisoner->TeleportTo(Behind + GetActorForwardVector() * (Side == 0 ? -60.f : 60.f), Face, false, true);
+		PC->SetControlRotation(Face);
+		PC->ClientSetRotation(Face, true);
 	}
-	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+	// a stunned / fainted body is a ragdoll: it only leaves the seat (its own recovery puts it back on its feet)
+	if (Prisoner->IsTased() || RYRagdoll::IsActive(Prisoner))
 	{
-		Move->StopMovementImmediately();
+		Prisoner->ForceNetUpdate();
+		return;
+	}
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	// G-21: a step back behind the stool, else beside it or further round: each spot is traced down to the ground
+	// (no stepping off a ledge, no starting inside a slope) and the standing capsule must fit there
+	const UCapsuleComponent* Cap = Prisoner->GetCapsuleComponent();
+	const float Radius = Cap ? Cap->GetScaledCapsuleRadius() : 34.f;
+	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
+	const float Out = Side == 0 ? -1.f : 1.f;   // away from the table on this side (table X)
+	const float Left = Side == 0 ? -1.f : 1.f;  // the player's left (table Y)
+	const FVector2D Spots[] = {
+		{ Out * StandUpDistance, 0.f }, { Out * StoolDistance, Left * 75.f }, { Out * StoolDistance, -Left * 75.f },
+		{ Out * (StandUpDistance - 10.f), Left * 70.f }, { Out * (StandUpDistance - 10.f), -Left * 70.f },
+		{ Out * (StandUpDistance + 45.f), 0.f }, { Out * StoolDistance, Left * 115.f }, { Out * StoolDistance, -Left * 115.f } };
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ArmWrestleStandUp), false, Prisoner);
+	const FCollisionShape Shape = FCollisionShape::MakeCapsule(Radius, HalfHeight);
+	const FTransform& TM = GetActorTransform();
+	const float MaxStep = 45.f; // the ground there may be this much above / below the table's own
+	for (const FVector2D& L : Spots)
+	{
+		const FVector Top = TM.TransformPosition(FVector(L.X, L.Y, MaxStep + HalfHeight * 2.f));
+		const FVector Bottom = TM.TransformPosition(FVector(L.X, L.Y, -MaxStep));
+		FHitResult Ground;
+		if (!World->LineTraceSingleByChannel(Ground, Top, Bottom, ECC_Pawn, Params) || Ground.bStartPenetrating
+			|| Ground.ImpactNormal.Z < 0.7f)
+		{
+			continue;
+		}
+		const FVector Loc = Ground.ImpactPoint + FVector(0.f, 0.f, HalfHeight + 3.f);
+		if (World->OverlapBlockingTestByChannel(Loc, FQuat::Identity, ECC_Pawn, Shape, Params))
+		{
+			continue;
+		}
+		if (Prisoner->TeleportTo(Loc, Face, false, true))
+		{
+			if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+			{
+				Move->StopMovementImmediately();
+			}
+			Prisoner->ForceNetUpdate();
+			return;
+		}
+	}
+	// nowhere fits around the table: up on the stool's own spot, raised until the standing capsule fits
+	const FVector Stool = GetSideStoolLocation(Side);
+	for (float Up = 0.f; Up <= 120.f; Up += 20.f)
+	{
+		const FVector Loc = Stool + FVector(0.f, 0.f, HalfHeight + 3.f + Up);
+		if (!World->OverlapBlockingTestByChannel(Loc, FQuat::Identity, ECC_Pawn, Shape, Params))
+		{
+			Prisoner->TeleportTo(Loc, Face, false, true);
+			break;
+		}
 	}
 	Prisoner->ForceNetUpdate();
 }
@@ -574,6 +639,11 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	if (State == EArmWrestleState::Fight || State == EArmWrestleState::Over)
 	{
 		Tell(Player, TEXT("Masada mac var, bitmesini bekle."));
+		return;
+	}
+	if (Prisoner->IsSeated())
+	{
+		Tell(Player, TEXT("Once oturdugun yerden kalk."));
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
@@ -799,17 +869,7 @@ void AArmWrestleTable::ReleaseSide(int32 Idx)
 		return;
 	}
 	ACH_Prisoner* P = Contestants.IsValidIndex(Idx) ? Contestants[Idx].Get() : nullptr;
-	if (IsValid(P))
-	{
-		// G-20: whoever leaves the side (the match is over, got up, walked off, tased, left) gets up from the stool
-		StandUpFromSide(P, Idx);
-		P->ReceiveControllerChangedDelegate.RemoveDynamic(this, &AArmWrestleTable::OnContestantControllerChanged);
-		URYTactileComponent* T = P->GetTactileComponent();
-		if (T && T->GetActiveStation() == this)
-		{
-			T->ServerEndSession(ERYTactileEndReason::Finished);
-		}
-	}
+	// G-21: the slot is free first: whatever the clean-up below calls back finds a fully released side
 	if (Contestants.IsValidIndex(Idx))
 	{
 		Contestants[Idx] = nullptr;
@@ -818,6 +878,17 @@ void AArmWrestleTable::ReleaseSide(int32 Idx)
 	SideController[Idx].Reset();
 	SidePlayerState[Idx].Reset();
 	PendingPresses[Idx] = 0.f;
+	if (IsValid(P))
+	{
+		P->ReceiveControllerChangedDelegate.RemoveDynamic(this, &AArmWrestleTable::OnContestantControllerChanged);
+		URYTactileComponent* T = P->GetTactileComponent();
+		if (T && T->GetActiveStation() == this)
+		{
+			T->ServerEndSession(ERYTactileEndReason::Finished);
+		}
+		// G-20: whoever leaves the side (the match is over, got up, walked off, tased, left) gets up from the stool
+		StandUpFromSide(P, Idx);
+	}
 }
 
 void AArmWrestleTable::LeaveSide(int32 Idx, const TCHAR* Why)
@@ -833,7 +904,14 @@ void AArmWrestleTable::LeaveSide(int32 Idx, const TCHAR* Why)
 	}
 	if (State == EArmWrestleState::Over)
 	{
-		return; // paid already; the table clears by itself
+		// G-21: paid already: a player who gets up, is tased or leaves during the result goes at once
+		ReleaseSide(Idx);
+		if (OccupiedMask == 0)
+		{
+			ClearTable();
+		}
+		ForceNetUpdate();
+		return;
 	}
 	// waiting: nothing was taken yet, only the side is freed
 	TellSide(Idx, FString::Printf(TEXT("%s. Bahis alinmamisti."), Why), true, true);
@@ -867,14 +945,18 @@ void AArmWrestleTable::HandleInput(APC_PrisonerController* Player, int32 Value)
 	{
 		Idx = SideOfController(Player);
 	}
-	if (Idx == INDEX_NONE || State == EArmWrestleState::Over)
+	if (Idx == INDEX_NONE)
 	{
-		return; // the result is in: nothing changes it
+		return;
 	}
 	if (Value < 0)
 	{
 		LeaveSide(Idx, TEXT("Bilek guresinden kalktin"));
 		return;
+	}
+	if (State == EArmWrestleState::Over)
+	{
+		return; // the result is in: nothing changes it
 	}
 	if (State != EArmWrestleState::Fight || Value == 0)
 	{
@@ -904,8 +986,9 @@ void AArmWrestleTable::AddPress(int32 Idx, float Presses)
 
 bool AArmWrestleTable::IsStillSitting(int32 Idx) const
 {
+	// G-21: still on this table's stool too (a teleport, another seat or an admin mode took him off it: he left)
 	const ACH_Prisoner* Prisoner = GetSidePrisoner(Idx);
-	return Prisoner && Prisoner->GetController() == SideController[Idx].Get()
+	return Prisoner && Prisoner->GetController() == SideController[Idx].Get() && IsSeatedAt(Prisoner, Idx)
 		&& CanPlay(Cast<APC_PrisonerController>(Prisoner->GetController()));
 }
 
@@ -939,7 +1022,15 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 
 	if (State == EArmWrestleState::Over)
 	{
-		if (SecondsLeft <= 0.f)
+		// G-21: tased, fainted or taken away during the result: that side goes at once (it is paid already)
+		for (int32 i = 0; i < 2; ++i)
+		{
+			if ((OccupiedMask & (1 << i)) && !IsStillSitting(i))
+			{
+				ReleaseSide(i);
+			}
+		}
+		if (SecondsLeft <= 0.f || OccupiedMask == 0)
 		{
 			ClearTable();
 		}
@@ -1917,7 +2008,19 @@ void AArmWrestleTable::UpdateSeatedView(ACH_Prisoner* Local, int32 Me)
 	const bool bSeated = Me != INDEX_NONE && IsSeatedAt(Local, Me) && !Local->IsTased();
 	if (!bSeated)
 	{
+		if (IsValid(Local) && Local->IsTased())
+		{
+			SeatedCamera.Reset(); // the knockdown camera owns it now (it ends on the standing eye itself)
+		}
 		RestoreSeatedView();
+		if (bLocalWasSeated && IsValid(Local) && !Local->IsTased())
+		{
+			// G-21: up from the stool: the view comes back level (the server says so too, this is the owner's own)
+			if (APlayerController* PC = Cast<APlayerController>(Local->GetController()); PC && PC->IsLocalController())
+			{
+				PC->SetControlRotation(FRotator(0.f, PC->GetControlRotation().Yaw, 0.f));
+			}
+		}
 		bLocalWasSeated = false;
 		return;
 	}
@@ -1939,7 +2042,15 @@ void AArmWrestleTable::UpdateSeatedView(ACH_Prisoner* Local, int32 Me)
 			return;
 		}
 		SeatedCamera = Cam;
+		// G-21: given back to the character's own default (not whatever a crouch / knockdown blend left in it)
 		SeatedCameraRest = Cam->GetRelativeLocation();
+		if (UObject* Defaults = Local->GetClass()->GetDefaultObject())
+		{
+			if (const UCameraComponent* DefCam = Cast<UCameraComponent>(Defaults->GetDefaultSubobjectByName(TEXT("FirstPersonCamera"))))
+			{
+				SeatedCameraRest = DefCam->GetRelativeLocation();
+			}
+		}
 	}
 	const float HalfHeight = Local->GetCapsuleComponent() ? Local->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
 	const FVector Eye(SeatedEyeForward, 0.f, SeatedEyeHeight - HalfHeight);

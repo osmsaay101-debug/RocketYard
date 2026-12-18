@@ -292,9 +292,9 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	// F5-05: keep the body in its seat. A late network position update can otherwise shift it on the seat.
-	if (SeatState.Seat)
+	if (IsValid(SeatState.Seat))
 	{
-		if (GetRootComponent()->GetAttachParent() != SeatState.Seat)
+		if (!bSeatApplied || GetRootComponent()->GetAttachParent() != SeatState.Seat)
 		{
 			ApplySeatState();
 		}
@@ -304,6 +304,11 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			SetActorRelativeLocation(SeatSpot);
 			SetActorRelativeRotation(FRotator::ZeroRotator);
 		}
+	}
+	else if (bSeatApplied)
+	{
+		// G-21: the seat went away without a replicated "stand up" yet (its actor destroyed first): stand up here
+		ApplySeatState();
 	}
 
 	if (HasAuthority() && StashComponent)
@@ -617,6 +622,11 @@ void ACH_Prisoner::AdminSetGameMode(EAdminGameMode NewMode)
 	{
 		return;
 	}
+	// G-21: flying / spectating starts off the seat
+	if (NewMode != EAdminGameMode::Normal && IsSeated())
+	{
+		LeaveSeat();
+	}
 
 	const bool bWasSpectating = IsAdminSpectating();
 	if (NewMode == EAdminGameMode::Spectator)
@@ -853,13 +863,22 @@ void ACH_Prisoner::SitInSeat(USceneComponent* Seat, ERYSeatPose Pose)
 
 void ACH_Prisoner::LeaveSeat()
 {
-	if (!HasAuthority() || !SeatState.Seat)
+	if (!HasAuthority() || (!SeatState.Seat && !bSeatApplied))
 	{
 		return;
 	}
 	SeatState = FRYSeatState();
 	ApplySeatState();
 	ForceNetUpdate();
+}
+
+bool ACH_Prisoner::TeleportTo(const FVector& DestLocation, const FRotator& DestRotation, bool bIsATest, bool bNoCheck)
+{
+	if (!bIsATest && HasAuthority() && (IsSeated() || bSeatApplied))
+	{
+		LeaveSeat();
+	}
+	return Super::TeleportTo(DestLocation, DestRotation, bIsATest, bNoCheck);
 }
 
 void ACH_Prisoner::OnRep_SeatState()
@@ -869,36 +888,64 @@ void ACH_Prisoner::OnRep_SeatState()
 
 void ACH_Prisoner::ApplySeatState()
 {
+	// G-21: set up / torn down from SeatState alone (not from the current attachment): the replicated attachment may
+	// arrive before or after this state, and a seat whose actor is destroyed first detaches the body on its own
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	UCapsuleComponent* Capsule = GetCapsuleComponent();
-	if (USceneComponent* Seat = SeatState.Seat)
+	USceneComponent* Seat = IsValid(SeatState.Seat) ? SeatState.Seat.Get() : nullptr;
+	if (Seat)
 	{
+		const bool bFirst = !bSeatApplied;
+		bSeatApplied = true;
+		if (bFirst && GetMesh())
+		{
+			bSeatSavedAutonomousTickPose = GetMesh()->bOnlyAllowAutonomousTickPose;
+			GetMesh()->bOnlyAllowAutonomousTickPose = false;
+		}
+		if (Move)
+		{
+			// a crouched body stands up for the seat now (the movement tick that would do it is about to stop)
+			if (bIsCrouched && (HasAuthority() || IsLocallyControlled()))
+			{
+				Move->bWantsToCrouch = false;
+				Move->UnCrouch(false);
+			}
+			Move->bWantsToCrouch = false;
+			Move->StopMovementImmediately();
+			Move->DisableMovement();
+			// No moves to the server and no corrections back while riding the seat (with lag a late correction
+			// would put the body back at the seat's origin)
+			Move->SetComponentTickEnabled(false);
+		}
+		if (Capsule)
+		{
+			Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
 		if (GetRootComponent()->GetAttachParent() != Seat)
 		{
-			if (Move)
-			{
-				Move->StopMovementImmediately();
-				Move->DisableMovement();
-				// No moves to the server and no corrections back while riding the seat (with lag a late correction
-				// would put the body back at the seat's origin)
-				Move->SetComponentTickEnabled(false);
-			}
-			if (Capsule)
-			{
-				Capsule->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			}
 			AttachToComponent(Seat, FAttachmentTransformRules(EAttachmentRule::SnapToTarget, EAttachmentRule::SnapToTarget, EAttachmentRule::KeepWorld, false));
-			SetActorRelativeLocation(FVector(0.f, 0.f, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f));
-			SetActorRelativeRotation(FRotator::ZeroRotator);
+		}
+		SetActorRelativeLocation(FVector(0.f, 0.f, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f));
+		SetActorRelativeRotation(FRotator::ZeroRotator);
+		if (bFirst)
+		{
 			if (AController* C = GetController())
 			{
 				C->SetControlRotation(Seat->GetComponentRotation());
 			}
 		}
 	}
-	else if (GetAttachParentActor() != nullptr)
+	else if (bSeatApplied)
 	{
-		DetachFromActor(FDetachmentTransformRules(EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, false));
+		bSeatApplied = false;
+		if (GetMesh())
+		{
+			GetMesh()->bOnlyAllowAutonomousTickPose = bSeatSavedAutonomousTickPose;
+		}
+		if (GetRootComponent()->GetAttachParent())
+		{
+			DetachFromActor(FDetachmentTransformRules(EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, false));
+		}
 		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
 		if (Capsule)
 		{

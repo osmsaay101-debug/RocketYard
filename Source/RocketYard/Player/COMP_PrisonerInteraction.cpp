@@ -82,6 +82,13 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 	if (GetWorld()->LineTraceSingleByChannel(HitResult, Start, End, ECC_Visibility, Params))
 	{
 		AActor* HitActor = HitResult.GetActor();
+		// G-21: a seated prisoner only reaches what his seat belongs to (the table to get up, the rocket's seat spot)
+		const USceneComponent* Seat = Prisoner()->IsSeated() ? Prisoner()->SeatState.Seat.Get() : nullptr;
+		const AActor* SeatOwner = Seat ? Seat->GetOwner() : nullptr;
+		if (Seat && (!HitActor || (HitActor != SeatOwner && HitActor->GetOwner() != SeatOwner)))
+		{
+			return;
+		}
 		if (HitActor && HitActor->Implements<UInteractableInterface>())
 		{
 			IInteractableInterface::Execute_Interact(HitActor, Prisoner()->GetController());
@@ -92,9 +99,9 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()
 {
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased || Now < NextShoveTime)
+	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased || Prisoner()->IsSeated() || Now < NextShoveTime)
 	{
-		return;
+		return; // G-21: no shoving from a seat
 	}
 	NextShoveTime = Now + 0.9;
 	Multicast_PlayShoveAnim();
