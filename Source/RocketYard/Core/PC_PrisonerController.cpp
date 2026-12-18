@@ -281,24 +281,6 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 	}
 }
 
-void APC_PrisonerController::Server_CompleteRocketAssembly_Implementation(ARocketSiteBase* RocketSite, FName PartId)
-{
-	// F5-08: the server fits the part itself once its steps are done (Server_RocketAssemblyInput)
-	Client_ShowStatusMessage(FText::FromString(TEXT("Parcayi takmak icin montaj adimlarini tamamla.")), ENotifySeverity::Warning);
-}
-
-void APC_PrisonerController::Server_RocketAssemblyInput_Implementation(ARocketSiteBase* RocketSite, bool bPressed)
-{
-	// Who: the prisoner itself. Where: within 5 m of the site, by the server's own measure. How often: the site
-	// drops inputs closer than 30 ms and judges every hold and gap on its own clock.
-	APawn* MyPawn = GetPawn();
-	if (!RocketSite || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), RocketSite->GetActorLocation()) > 500.f)
-	{
-		return;
-	}
-	RocketSite->HandleAssemblyInput(this, bPressed);
-}
-
 void APC_PrisonerController::Server_InstallRocketSeat_Implementation(ARocketSiteBase* RocketSite)
 {
 	APawn* MyPawn = GetPawn();

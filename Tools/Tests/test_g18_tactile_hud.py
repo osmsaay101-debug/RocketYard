@@ -4,10 +4,10 @@
 # key caps. Stepping back ([E] / Esc) or putting the tool away fades it out.
 #   1) a station without HUD state (the G-15 test station): the fallback panel (its name, the hint as key caps)
 #   2) the grill (cooking): G-22, a 2D task screen instead of the panel: it opens and closes
-#   3) the rocket rig: ROKET - ..., the bolt meters
+#   3) the rocket assembly: G-24, a 2D task screen instead of the panel: it opens and closes
 #   4) a tool job: the fishing rod being charged (no station): OLTA ...
 #   5) the cell lock (the client locked up): G-22, a 2D task screen instead of the panel: it opens and closes
-#   6) visual pass: the HOST works the rig, the rod, the arm wrestle table (client on the other
+#   6) visual pass: the HOST works the rod, the arm wrestle table (client on the other
 #      side), so the screenshots (T.shot = the host viewport) show the panel: hud_visual_*.png
 # Screenshots: one per panel, from the client's view.
 import os, sys, time, traceback, unreal
@@ -200,7 +200,7 @@ def s_grill_begin():
     later(grill(0), "Interact %s" % client_ctrl().get_path_name())
 
 
-# ---------------------------------------------------------------- 3) rocket rig
+# ---------------------------------------------------------------- 3) rocket assembly
 
 def site(k=0):
     return T.actors(k, unreal.RocketSiteBase)[0]
@@ -214,19 +214,13 @@ def s_rig():
     owned = list(gs.get_editor_property("rocket_parts_owned"))
     owned.append("RocketFrame")
     gs.set_editor_property("rocket_parts_owned", owned)
-    n = st.get_weld_bead_count()
-    a, b = st.get_weld_bead_location(0), st.get_weld_bead_location(n - 1)
-    d = V(b.x - a.x, b.y - a.y, 0.0)
-    nrm = V(-d.y, d.x, 0.0)
-    ln = max((nrm.x * nrm.x + nrm.y * nrm.y) ** 0.5, 1.0)
-    m = st.get_weld_bead_location(n // 2)
-    S["rig_mid"] = m
-    move_client(V(m.x + nrm.x / ln * 130.0, m.y + nrm.y / ln * 130.0, st.get_actor_location().z + 100.0))
-    spawn(0).set_actor_location(st.get_actor_location() + st.get_actor_forward_vector() * 170.0 + V(0, 0, 100), False, True)
+    at = st.get_actor_location()
+    move_client(at + st.get_actor_forward_vector() * 170.0 + V(0, 0, 100))
+    spawn(0).set_actor_location(at + st.get_actor_forward_vector() * 330.0 + V(0, 0, 100), False, True)
 
 
 def s_rig_begin():
-    look(1, S["rig_mid"])
+    look(1, site(0).get_actor_location() + V(0, 0, 90))
     later(site(0), "Interact %s" % client_ctrl().get_path_name())
 
 
@@ -277,11 +271,6 @@ def host_cancel():
     later(tactile(0), "Debug_LocalInput 4", 0.0)
 
 
-def host_look(target):
-    rot = unreal.MathLibrary.find_look_at_rotation(spawn(0).get_actor_location() + V(0, 0, 64), target)
-    spc(0).set_control_rotation(rot)
-
-
 def soft_until(label, fn, secs):
     """Waits for fn up to secs; on timeout logs a skip instead of failing (the visual pass is for screenshots)"""
     def run():
@@ -306,22 +295,6 @@ def vshot(label, name):
             T.shot(0, "hud_visual_" + name)
     f.__name__ = "vshot_" + name
     return f
-
-
-def v_rig():
-    st = site(0)
-    m = S["rig_mid"]
-    n = st.get_weld_bead_count()
-    a, b = st.get_weld_bead_location(0), st.get_weld_bead_location(n - 1)
-    nrm = V(-(b.y - a.y), b.x - a.x, 0.0)
-    ln = max((nrm.x * nrm.x + nrm.y * nrm.y) ** 0.5, 1.0)
-    spawn(0).set_actor_location(V(m.x + nrm.x / ln * 130.0, m.y + nrm.y / ln * 130.0, st.get_actor_location().z + 100.0), False, True)
-    move_client(st.get_actor_location() + st.get_actor_forward_vector() * 260.0 + V(0, 0, 100))
-
-
-def v_rig_begin():
-    host_look(S["rig_mid"])
-    later(site(0), "Interact %s" % spc(0).get_path_name())
 
 
 def v_rod():
@@ -371,9 +344,6 @@ def host_gone():
 
 
 VISUAL = [
-    (0.5, guard(v_rig)), (1.0, guard(v_rig_begin)),
-    soft_until("rig up", lambda: up(0) and station(0) == site(0), 4.0),
-    (1.0, guard(vshot("rig up", "rocket_rig"))), (0.4, guard(host_cancel)), soft_until("rig gone", host_gone, 4.0),
     (0.5, guard(v_rod)), (1.0, guard(v_rod_charge)),
     soft_until("rod up", lambda: up(0) and thud(0).get_shown_source() == "tool", 4.0),
     (1.0, guard(vshot("rod up", "fishing_rod"))), (0.2, guard(v_rod_away)), soft_until("rod gone", host_gone, 5.0),
@@ -396,12 +366,12 @@ steps = [
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "grill panel gone"), (0.0, guard(hidden_check("grill"))),
     ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "grill screen gone"),
-    # 3) rocket rig
+    # 3) rocket assembly
     (0.5, guard(s_rig)), (1.2, guard(s_rig_begin)),
-    ("until", 4.0, cond(lambda: up(1) and station(1) == site(1)), "rig panel up"),
-    (0.8, guard(panel_checks("rocket rig", "ROKET", 1))),
+    ("until", 4.0, cond(lambda: station(1) == site(1) and tactile(1).get_task_screen() is not None), "rocket screen up"),
     (0.3, guard(cancel)),
-    ("until", 4.0, cond(lambda: gone(1)), "rig panel gone"), (0.0, guard(hidden_check("rocket rig"))),
+    ("until", 4.0, cond(lambda: gone(1)), "rocket panel gone"), (0.0, guard(hidden_check("rocket assembly"))),
+    ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "rocket screen gone"),
     # 4) tool job
     (0.5, guard(s_rod)), (1.0, guard(s_rod_charge)),
     ("until", 4.0, cond(tool_up), "rod panel up"),

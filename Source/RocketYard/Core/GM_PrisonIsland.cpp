@@ -25,6 +25,7 @@
 #include "Core/RY_SaveGame.h"
 #include "Core/RY_SaveSubsystem.h"
 #include "Engine/GameInstance.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -266,6 +267,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		Save->RocketSeatCapacity = It->MaxSeatCapacity;
+		Save->RocketTasksDone = It->StageTasksDone;
 		break;
 	}
 	for (const APlayerState* PSBase : GS->PlayerArray)
@@ -307,7 +309,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	CarriedDeficit = PendingLoad->CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
-		It->ApplyLoadedStage(PendingLoad->RocketStage, PendingLoad->RocketSeatCapacity);
+		It->ApplyLoadedStage(PendingLoad->RocketStage, PendingLoad->RocketSeatCapacity, PendingLoad->RocketTasksDone);
 	}
 	InitializeDailyQuotas();
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);

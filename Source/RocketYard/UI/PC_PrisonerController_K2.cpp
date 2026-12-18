@@ -710,7 +710,7 @@ void APC_PrisonerController_K2::OpenRocketAssembly(ARocketSiteBase* RocketSite)
 	{
 		if (OpenWindow(AssemblyUI, 20))
 		{
-			AssemblyUI->InitWithRocketSite(RocketSite, 5);
+			AssemblyUI->InitWithRocketSite(RocketSite);
 		}
 	}
 }

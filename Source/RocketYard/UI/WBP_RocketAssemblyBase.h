@@ -3,7 +3,6 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "UI/RYWindow.h"
-#include "Core/RocketYardTypes.h"
 #include "WBP_RocketAssemblyBase.generated.h"
 
 class ARocketSiteBase;
@@ -11,8 +10,10 @@ class UButton;
 class UProgressBar;
 class UTextBlock;
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRocketAssemblyComplete, bool, bSuccess);
-
+/**
+ * The rocket panel ([E] at the console without the next part, or with the rocket finished): how far the rocket is, which
+ * part is next and whether it is missing, and the extra seats. The assembly itself is a 2D task screen (G-24).
+ */
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_RocketAssemblyBase : public UUserWidget, public IRYWindow
 {
@@ -23,31 +24,11 @@ public:
 	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
-	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Escape")
-	FOnRocketAssemblyComplete OnAssemblyComplete;
-
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
 	TWeakObjectPtr<ARocketSiteBase> CachedRocketSite;
 
-	UPROPERTY(BlueprintReadWrite, Category = "RocketYard|Escape")
-	FName ActivePartId = FName(TEXT("RocketFrame"));
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 TotalAssemblySteps = 5;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 CompletedAssemblySteps = 0;
-
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
-	void InitWithRocketSite(ARocketSiteBase* InRocketSite, int32 InTotalSteps = 5);
-
-	/** A quick tap of the assembly key (press and release) */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
-	void PerformAssemblyStep();
-
-	/** F5-08: the assembly key goes down / up; the server times it */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
-	void SetAssemblyKey(bool bDown);
+	void InitWithRocketSite(ARocketSiteBase* InRocketSite);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void InstallExtraSeat();
@@ -61,7 +42,6 @@ protected:
 	virtual void NativeDestruct() override;
 	virtual void NativeTick(const FGeometry& MyGeometry, float InDeltaTime) override;
 	virtual FReply NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
-	virtual FReply NativeOnKeyUp(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent) override;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_StageTitle;
@@ -75,6 +55,7 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UProgressBar> Bar_AssemblyProgress;
 
+	/** The old assembly key: a layout that still has it keeps it hidden */
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_BoltStep;
 
@@ -85,15 +66,6 @@ protected:
 	TObjectPtr<UButton> Btn_Close;
 
 	UFUNCTION()
-	void HandleBoltStepClicked();
-
-	UFUNCTION()
-	void HandleStepPressed();
-
-	UFUNCTION()
-	void HandleStepReleased();
-
-	UFUNCTION()
 	void HandleInstallExtraSeatClicked();
 
 	UFUNCTION()
@@ -102,9 +74,4 @@ protected:
 private:
 	void BuildDefaultLayout();
 	void UpdateAssemblyWidgets();
-	bool HasActivePart() const;
-	/** F5-08 */
-	bool bKeyDown = false;
-	double LocalPressStart = 0.0;
-	ERocketAssemblyStep CurrentStepKind() const;
 };

@@ -21,8 +21,7 @@ ART = [
     (unreal.SmeltingBellows, {"bellows_body_mesh": CUBE}),
     (unreal.SmeltingFurnace, {"molten_ingot_mesh": CUBE, "ember_glow_mesh": SPHERE}),
     (unreal.RocketSiteBase, {"rig_frame_mesh": CUBE, "bolt_panel_mesh": CUBE, "bolt_head_mesh": CYL, "weld_plate_mesh": CUBE,
-                             "weld_bead_mesh": SPHERE, "fuel_tank_mesh": CYL, "gauge_dial_mesh": CYL, "gauge_needle_mesh": CUBE,
-                             "wrench_prop_mesh": CUBE, "torch_prop_mesh": CYL, "hose_prop_mesh": CYL}),
+                             "weld_bead_mesh": SPHERE, "fuel_tank_mesh": CYL, "gauge_dial_mesh": CYL, "gauge_needle_mesh": CUBE}),
 ]
 S = {"saved": [], "spawned": []}
 

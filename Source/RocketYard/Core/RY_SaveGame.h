@@ -39,6 +39,10 @@ public:
 	UPROPERTY()
 	int32 RocketSeatCapacity = 0;
 
+	/** G-24: assembly tasks done in the rocket's current stage (older saves read 0) */
+	UPROPERTY()
+	int32 RocketTasksDone = 0;
+
 	UPROPERTY()
 	int32 QuotaFailStreak = 0;
 
