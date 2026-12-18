@@ -1990,6 +1990,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Eksik mesh/Niagara/ses asset'leriyle çökmeden çalışıyor (kodla kurulan yedek görseller).
     - [ ] Mevcut testler geçiyor (tarla testleri yeni kurala göre güncellendi); smoke testi geçiyor.
     - [ ] Köstebek mısırda izlenebiliyor, duraklamalarda vurulabiliyor, bir anda yok olmuyor (PIE).
+- [ ] **G-16** F10 admin paneline "ROKETİ KUR" tuşu: roket tek tıkla bitmiş hâline gelsin — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-16-roketi-kur
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Core/AdminTypes.h`, `UI/PC_PrisonerController_K2.cpp`, `UI/WBP_AdminPanel.*`, `Escape/RocketSiteBase.*`, yeni PIE testi
+  - **Sorun:** (2026-12-18, kullanıcı) Roketi test etmek için her parçayı tek tek almak ve takmak gerekiyor; admin panelinde kısayol yok.
+  - **Yapılacak:**
+    1. `EAdminAction::CompleteRocket` ve panelde "ROKETİ KUR" tuşu.
+    2. Sunucu (yalnız host admin): roket `Stage5_ReadyToLaunch` olur; GameState aşaması ve %100 ilerleme güncellenir, bitmiş roket ve koltuklar görünür.
+    3. Roket kalkmışsa ya da zaten bitmişse hiçbir şey olmaz.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [ ] 2 oyunculu PIE: host tuşa basınca roket sunucuda ve istemcide bitmiş görünüyor, GameState %100; istemcinin isteği reddediliyor.
+    - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
