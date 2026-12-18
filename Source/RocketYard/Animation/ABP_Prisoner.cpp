@@ -75,7 +75,9 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.bKnockedDown = Prisoner->IsTased();
 	Out.bGettingUp = Prisoner->IsGettingUp();
 	Out.bHandsUp = Prisoner->IsHandsUp();
-	Out.SeatPose = static_cast<uint8>(Prisoner->GetSeatPose());
+	// G-21: a stool plays the boat's upright sitting pose
+	const ERYSeatPose Pose = Prisoner->GetSeatPose();
+	Out.SeatPose = static_cast<uint8>(Pose == ERYSeatPose::Stool ? ERYSeatPose::Boat : Pose);
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();

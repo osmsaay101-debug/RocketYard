@@ -2048,13 +2048,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
     - [x] 2 oyunculu PIE: iki oyuncu taburelerde karşılıklı oturuyor, maç oynanıyor (ekran görüntüleri), bilek güreşi testleri geçiyor. (`test_g17_arm_wrestle` 62/62, `test_f5_09_arm_wrestle` 12/12, `test_g19_arm_wrestle_feel` 48/48)
-- [ ] **G-21** Oturma düzeltmeleri: bilek güreşi taburesi ve ortak koltuk kodu (agy incelemesi) — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-21-oturma-duzeltme
+- [x] **G-21** Oturma düzeltmeleri: bilek güreşi taburesi ve ortak koltuk kodu (agy incelemesi) — ✅ 2026-12-18 · Kişi 3 · 045d9c5 · PR #80
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Activities/ArmWrestleTable.*`, `Player/CH_Prisoner*` (koltuk), bilek güreşi testleri
   - **Sorun:** (2026-12-18, agy) G-20 sonrası: masa yok olunca ya da replikasyon sırasına göre istemci çarpışmasız/donuk kalabiliyor; kalkış noktası boşluğa veya duvara düşebiliyor; FP kamera yüksekliği/eğimi geri gelmiyor; çömelik oturma; hücreye ışınlanan oyuncu tabureye geri çekiliyor; masa yok olunca bahis kayboluyor; sonuç anında tazer/E; oturan oyuncu itebiliyor.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
-    - [ ] 2 oyunculu PIE: bilek güreşi ve roket/tekne koltuğu testleri geçiyor; yeni durumlar (masa yok olması, hücreye ışınlama, kalkış sonrası kamera) testte doğrulanıyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [x] 2 oyunculu PIE: bilek güreşi ve roket/tekne koltuğu testleri geçiyor; yeni durumlar (masa yok olması, hücreye ışınlama, kalkış sonrası kamera) testte doğrulanıyor. (`test_g21_seat_fixes` 32/32, `test_f5_05_rocket_seat` 23/23, `test_f5_01_boat_voyage` 32/32, `test_g17` 62/62, `test_g19` 48/48, `test_f5_09` 12/12)
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

@@ -31,9 +31,9 @@ void ACH_Prisoner::OnEndCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdj
 
 void ACH_Prisoner::HandleCrouchStart()
 {
-	if (bIsTased || IsAdminFlying())
+	if (bIsTased || IsAdminFlying() || IsSeated())
 	{
-		return;
+		return; // G-21: no crouch queued on a seat (it would fire on getting up)
 	}
 	// The movement component sends the wish to the server with the next move; bIsCrouched replicates to everyone
 	Crouch();

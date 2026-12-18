@@ -35,7 +35,9 @@ enum class ERYSeatPose : uint8
 {
 	None,
 	Rocket,
-	Boat
+	Boat,
+	/** G-21: a stool (the arm wrestle table): plays the boat's upright sitting pose */
+	Stool
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
@@ -68,6 +70,8 @@ public:
 	virtual bool CanJumpInternal_Implementation() const override;
 	virtual void OnJumped_Implementation() override;
 	virtual void FellOutOfWorld(const class UDamageType& DamageType) override;
+	/** G-21: a move somewhere else (solitary, the dorm, a portal) takes a seated prisoner off his seat first */
+	virtual bool TeleportTo(const FVector& DestLocation, const FRotator& DestRotation, bool bIsATest = false, bool bNoCheck = false) override;
 	virtual void Landed(const FHitResult& Hit) override;
 	virtual void OnMovementModeChanged(EMovementMode PrevMovementMode, uint8 PreviousCustomMode = 0) override;
 	virtual void OnStartCrouch(float HalfHeightAdjust, float ScaledHalfHeightAdjust) override;
@@ -155,10 +159,10 @@ public:
 	void LeaveSeat();
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
-	bool IsSeated() const { return SeatState.Seat != nullptr; }
+	bool IsSeated() const { return IsValid(SeatState.Seat); }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
-	ERYSeatPose GetSeatPose() const { return SeatState.Seat ? SeatState.Pose : ERYSeatPose::None; }
+	ERYSeatPose GetSeatPose() const { return IsValid(SeatState.Seat) ? SeatState.Pose : ERYSeatPose::None; }
 
 	/** Server: a guard takes this prisoner to solitary as soon as the stun is over */
 	void ArrestAfterStun() { bArrestPending = bIsTased; }
@@ -353,6 +357,13 @@ protected:
 
 	/** Attaches to / detaches from SeatState.Seat on this machine */
 	void ApplySeatState();
+
+	/** G-21: this machine has set the body up for a seat (no collision, no movement tick) and owes the teardown; decided
+	 *  from SeatState alone, so a replicated attachment arriving first or a seat that is destroyed first never skips it */
+	bool bSeatApplied = false;
+	/** G-21: the body's pose ticks on its own while seated (a remote client sends no moves from a seat, and the server's
+	 *  copy of its body would otherwise freeze in the last pose); the mesh's own setting comes back on getting up */
+	bool bSeatSavedAutonomousTickPose = false;
 
 	/** Server: what happens when the current stun ends */
 	bool bArrestPending = false;
