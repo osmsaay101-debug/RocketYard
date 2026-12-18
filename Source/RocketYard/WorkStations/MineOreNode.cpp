@@ -5,19 +5,31 @@
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
+#include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	constexpr int32 VeinShardCount = 3;
+	constexpr float VeinVisibleRange = 3500.f; // the pulse only runs for a viewer this close
+}
 
 AMineOreNode::AMineOreNode()
 {
 	bReplicates = true;
 	bAlwaysRelevant = true;
-	PrimaryActorTick.bCanEverTick = false;
+	// G-15: ticks only on machines that show things, to pulse the vein's glow (never on a dedicated server)
+	PrimaryActorTick.bCanEverTick = true;
+	PrimaryActorTick.bStartWithTickEnabled = false;
+	PrimaryActorTick.TickInterval = 0.05f;
 
 	OreMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("OreMesh"));
 	OreMesh->SetCollisionProfileName(TEXT("BlockAll"));
@@ -40,15 +52,19 @@ void AMineOreNode::BeginPlay()
 {
 	Super::BeginPlay();
 	CurrentHits = MaxHits;
-	RefreshVisuals();
 
 	if (HasAuthority())
 	{
+		// G-15: the vein's seed (the spots follow from it on every machine)
+		VeinSeed = FMath::RandRange(1, 0x3FFFFFFF);
+		VeinSpotIndex = 0;
 		if (AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 		{
 			GS->OnPhaseChanged.AddDynamic(this, &AMineOreNode::HandlePhaseChanged);
 		}
 	}
+	RefreshVisuals();
+	SetActorTickEnabled(URYTactileFX::ShowsCosmetics(this));
 }
 
 void AMineOreNode::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -68,6 +84,8 @@ void AMineOreNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AMineOreNode, CurrentHits);
 	DOREPLIFETIME(AMineOreNode, bIsDepleted);
+	DOREPLIFETIME(AMineOreNode, VeinSeed);
+	DOREPLIFETIME(AMineOreNode, VeinSpotIndex);
 }
 
 void AMineOreNode::HandlePhaseChanged(EDayPhase NewPhase)
@@ -76,6 +94,9 @@ void AMineOreNode::HandlePhaseChanged(EDayPhase NewPhase)
 	{
 		bIsDepleted = false;
 		CurrentHits = MaxHits;
+		ServerStrongHits = ServerNormalHits = 0;
+		StrongStreak = 0;
+		++VeinSpotIndex; // a fresh ore, a fresh vein spot
 		RefreshVisuals();
 	}
 }
@@ -83,6 +104,11 @@ void AMineOreNode::HandlePhaseChanged(EDayPhase NewPhase)
 void AMineOreNode::OnRep_NodeState()
 {
 	RefreshVisuals();
+}
+
+void AMineOreNode::OnRep_Vein()
+{
+	UpdateVeinVisual();
 }
 
 void AMineOreNode::RefreshVisuals()
@@ -105,7 +131,185 @@ void AMineOreNode::RefreshVisuals()
 		const float VisualScale = FMath::Lerp(0.48f, 1.0f, FMath::Clamp(Ratio, 0.f, 1.f));
 		OreMesh->SetRelativeScale3D(FVector(VisualScale));
 	}
+	UpdateVeinVisual();
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// G-15: the vein spot
+// ---------------------------------------------------------------------------------------------------------------
+
+void AMineOreNode::EnsureVeinSpot() const
+{
+	const int64 Key = (static_cast<int64>(VeinSeed) << 20) ^ static_cast<int64>(VeinSpotIndex);
+	if (Key == VeinKey || !OreMesh)
+	{
+		return;
+	}
+	// a spent (collision off) rock gives only a rough guess: worked out again once the rock is back
+	VeinKey = OreMesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision ? Key : -1;
+
+	const FTransform& Xf = OreMesh->GetComponentTransform();
+	// the full-size rock (scale 1, RefreshVisuals sets the scale): the open-air check is made there, so it gives the
+	// same answer whatever size this machine shows the rock at
+	FTransform Xf1 = Xf;
+	Xf1.SetScale3D(FVector::OneVector);
+	const FBoxSphereBounds B = OreMesh->CalcBounds(Xf);
+	const FVector Center = B.Origin;
+	const float Radius = FMath::Max(20.f, B.SphereRadius);
+	const UWorld* World = GetWorld();
+
+	// The same stream on every machine: up to 8 candidates on the upper part of the rock, the first one that faces
+	// open air (not a cave wall) wins. World geometry is the same everywhere, so the pick is the same everywhere.
+	FRandomStream Rng(VeinSeed * 7919 + VeinSpotIndex * 104729 + 17);
+	bool bFound = false;
+	FVector FallbackLoc = Center, FallbackNormal = FVector::UpVector;
+	for (int32 Try = 0; Try < 8 && !bFound; ++Try)
+	{
+		const float Yaw = Rng.FRandRange(0.f, 360.f);
+		const float Elev = Rng.FRandRange(8.f, 50.f);
+		const FVector Dir = FRotator(Elev, Yaw, 0.f).Vector();
+		FVector P = Center + Dir * Radius * 0.7f;
+		FVector N = Dir;
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(OreVeinSpot), true);
+		if (OreMesh->GetCollisionEnabled() != ECollisionEnabled::NoCollision
+			&& OreMesh->LineTraceComponent(Hit, Center + Dir * (Radius * 2.f + 30.f), Center, Params))
+		{
+			P = Hit.ImpactPoint;
+			N = Hit.ImpactNormal.GetSafeNormal();
+			if (FVector::DotProduct(N, Dir) < 0.2f)
+			{
+				N = Dir;
+			}
+		}
+		if (Try == 0)
+		{
+			FallbackLoc = P;
+			FallbackNormal = N;
+		}
+		bool bOpen = true;
+		if (World)
+		{
+			FHitResult Block;
+			FCollisionQueryParams WallParams(SCENE_QUERY_STAT(OreVeinOpen), false, this);
+			FCollisionObjectQueryParams Obj;
+			Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+			const FVector P1 = Xf1.TransformPosition(Xf.InverseTransformPosition(P));
+			bOpen = !World->LineTraceSingleByObjectType(Block, P1 + N * 3.f, P1 + N * 75.f, Obj, WallParams);
+		}
+		if (bOpen)
+		{
+			FallbackLoc = P;
+			FallbackNormal = N;
+			bFound = true;
+		}
+	}
+	VeinLocal = Xf.InverseTransformPosition(FallbackLoc);
+	VeinLocalNormal = Xf.InverseTransformVectorNoScale(FallbackNormal).GetSafeNormal();
+}
+
+FVector AMineOreNode::GetVeinSpotWorld() const
+{
+	EnsureVeinSpot();
+	return OreMesh ? OreMesh->GetComponentTransform().TransformPosition(VeinLocal) : GetActorLocation();
+}
+
+FVector AMineOreNode::GetVeinSpotNormal() const
+{
+	EnsureVeinSpot();
+	return OreMesh ? OreMesh->GetComponentTransform().TransformVectorNoScale(VeinLocalNormal).GetSafeNormal() : FVector::UpVector;
+}
+
+void AMineOreNode::UpdateVeinVisual()
+{
+	if (!URYTactileFX::ShowsCosmetics(this) || !OreMesh)
+	{
+		return;
+	}
+	UStaticMesh* Mesh = VeinSpotMesh ? VeinSpotMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	const int32 Want = VeinSpotMesh ? 1 : VeinShardCount;
+	while (VeinMarks.Num() < Want && Mesh)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("VeinMark%d"), VeinMarks.Num()));
+		C->SetStaticMesh(Mesh);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(OreMesh);
+		C->RegisterComponent();
+		C->SetUsingAbsoluteLocation(true);
+		C->SetUsingAbsoluteRotation(true);
+		C->SetUsingAbsoluteScale(true);
+		VeinMarks.Add(C);
+		VeinMids.Add(URYTactileFX::Paint(C, VeinColor, 3.f));
+	}
+	const bool bShow = !bIsDepleted && VeinSeed != 0;
+	const FVector At = GetVeinSpotWorld();
+	const FVector N = GetVeinSpotNormal();
+	FVector Up = FMath::Abs(N.Z) > 0.9f ? FVector::ForwardVector : FVector::UpVector;
+	const FQuat Base = FRotationMatrix::MakeFromXZ(N, Up).ToQuat();
+	// a small star of glowing shards lying on the rock, about the size of the strong-hit circle
+	const float Size = VeinHitRadius * 1.7f;
+	for (int32 i = 0; i < VeinMarks.Num(); ++i)
+	{
+		UStaticMeshComponent* C = VeinMarks[i];
+		if (!C)
+		{
+			continue;
+		}
+		C->SetVisibility(bShow);
+		if (!bShow)
+		{
+			continue;
+		}
+		if (VeinSpotMesh)
+		{
+			C->SetWorldLocationAndRotation(At + N * 0.5f, Base);
+			C->SetWorldScale3D(FVector(1.f));
+			continue;
+		}
+		// a jagged vein: a long glowing slash, a branch off its end and a short spur (like a lit crack in the ore)
+		static const struct { float Along, Up, Len, Thick, Roll; } Parts[VeinShardCount] = {
+			{0.f, 0.f, 1.f, 2.6f, 18.f}, {0.32f, 0.12f, 0.55f, 1.8f, -32.f}, {-0.3f, -0.1f, 0.42f, 1.5f, 64.f}};
+		const auto& Pt = Parts[i % VeinShardCount];
+		const float Spin = 40.f * (VeinSpotIndex % 4);
+		const FQuat Face = Base * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Spin));
+		const FVector Right = Face.GetAxisY();
+		const FVector UpOn = Face.GetAxisZ();
+		const FQuat Rot = Face * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Pt.Roll));
+		C->SetWorldLocationAndRotation(At + Right * (Pt.Along * Size * 0.5f) + UpOn * (Pt.Up * Size * 0.5f) + N * 0.6f, Rot);
+		C->SetWorldScale3D(FVector(0.015f, Size * Pt.Len / 100.f, Pt.Thick / 100.f));
+	}
+}
+
+void AMineOreNode::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+	if (bIsDepleted || VeinMids.Num() == 0)
+	{
+		return;
+	}
+	// only pulse for a viewer close enough to see it
+	const UWorld* World = GetWorld();
+	const APlayerController* LocalPC = World ? World->GetFirstPlayerController() : nullptr;
+	if (LocalPC && LocalPC->PlayerCameraManager
+		&& FVector::DistSquared(LocalPC->PlayerCameraManager->GetCameraLocation(), GetActorLocation()) > FMath::Square(VeinVisibleRange))
+	{
+		return;
+	}
+	VeinFlash = FMath::Max(0.f, VeinFlash - DeltaSeconds * 2.5f);
+	const float T = World ? World->GetTimeSeconds() : 0.f;
+	const float Pulse = 0.5f + 0.5f * FMath::Sin(T * 5.5f + VeinSeed % 7);
+	const float Glow = 1.6f + 3.4f * Pulse + 20.f * VeinFlash;
+	for (UMaterialInstanceDynamic* M : VeinMids)
+	{
+		if (M)
+		{
+			M->SetScalarParameterValue(TEXT("Glow"), Glow);
+		}
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 
 void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocation)
 {
@@ -114,7 +318,32 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		return;
 	}
 
-	CurrentHits = FMath::Max(0, CurrentHits - 1);
+	// G-15: the server judges the blow with its own hit point (the swing trace) against the lit vein spot
+	const FVector Spot = GetVeinSpotWorld();
+	const FVector SpotN = GetVeinSpotNormal();
+	// measured along the rock face (the swing trace meets the simple collision, the mark lies on the drawn rock)
+	const FVector D = HitLocation - Spot;
+	const float Depth = FVector::DotProduct(D, SpotN);
+	const bool bStrong = (D - SpotN * Depth).Size() <= VeinHitRadius && FMath::Abs(Depth) <= 30.f;
+	const int32 Damage = bStrong ? FMath::Max(1, StrongHitDamage) : 1;
+	FVector FxNormal = bStrong ? SpotN : (HitLocation - (OreMesh ? OreMesh->Bounds.Origin : GetActorLocation())).GetSafeNormal();
+	if (FxNormal.IsNearlyZero())
+	{
+		FxNormal = FVector::UpVector;
+	}
+	if (bStrong)
+	{
+		++ServerStrongHits;
+		StrongStreak = FMath::Min(StrongStreak + 1, 8);
+		++VeinSpotIndex; // the vein spot moves after a strong hit
+	}
+	else
+	{
+		++ServerNormalHits;
+		StrongStreak = 0;
+	}
+
+	CurrentHits = FMath::Max(0, CurrentHits - Damage);
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController());
 	// F5-06 co-op (server): someone else is mining this ore wall too -> one more legal ore at the end
 	AController* CoopPartner = nullptr;
@@ -125,11 +354,13 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	{
 		RefreshVisuals();
 		ForceNetUpdate();
-		Multicast_PlayHitFX(HitLocation, false);
+		Multicast_PlayHitFX(HitLocation, FxNormal, bStrong ? 1 : 0, static_cast<uint8>(StrongStreak), Miner);
 		if (PC)
 		{
 			PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(
-				TEXT("%s %d / %d"), *OreDisplayName.ToString().ToUpper(), MaxHits - CurrentHits, MaxHits)), MaxHits > 0 ? static_cast<float>(MaxHits - CurrentHits) / MaxHits : 0.f);
+				TEXT("%s %d / %d%s"), *OreDisplayName.ToString().ToUpper(), MaxHits - CurrentHits, MaxHits,
+				bStrong ? TEXT("  GUCLU VURUS! (damar)") : TEXT("  (parlayan damara vur = 2x)"))),
+				MaxHits > 0 ? static_cast<float>(MaxHits - CurrentHits) / MaxHits : 0.f);
 		}
 		return;
 	}
@@ -137,7 +368,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	// 5th hit: shatter and physically drop raw Ore pickup(s) onto the cave floor!
 	bIsDepleted = true;
 	RefreshVisuals();
-	Multicast_PlayHitFX(HitLocation, true);
+	Multicast_PlayHitFX(HitLocation, FxNormal, 2, static_cast<uint8>(StrongStreak), Miner);
 
 	if (bIsContrabandOre && PC)
 	{
@@ -187,21 +418,68 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	}
 }
 
-void AMineOreNode::Multicast_PlayHitFX_Implementation(const FVector& HitLocation, bool bShattered)
+void AMineOreNode::Multicast_PlayHitFX_Implementation(FVector_NetQuantize HitLocation, FVector_NetQuantizeNormal Normal, uint8 Kind, uint8 Streak, ACH_Prisoner* Miner)
 {
 	if (!GetWorld())
 	{
 		return;
 	}
 	LastHitFXTime = GetWorld()->GetTimeSeconds();
-	if (PickHitSound)
+	PlayHitFxNow(HitLocation, Normal, Kind, Streak, Miner);
+}
+
+void AMineOreNode::PlayHitFxNow(FVector Loc, FVector Normal, uint8 Kind, uint8 Streak, ACH_Prisoner* Miner)
+{
+	const bool bMine = Miner && Miner->IsLocallyControlled();
+	if (Kind == 1)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, PickHitSound, HitLocation, 1.05f, FMath::FRandRange(0.88f, 1.15f));
+		++LocalStrongFx;
 	}
-	// G-05: chips off the ore where the pick bites, a burst when it breaks
-	ARYRockChips::Spawn(this, HitLocation, OreMesh ? OreMesh->GetMaterial(0) : nullptr, bShattered ? 12 : 6);
-	if (bShattered && RockBreakSound)
+	else
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, RockBreakSound, GetActorLocation(), 1.2f, 0.92f);
+		++LocalNormalFx;
+	}
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const FLinearColor OreChip(0.30f, 0.25f, 0.22f);
+	switch (Kind)
+	{
+	case 1: // strong: on the vein. Sparks, bigger chips, a flash, a rising ring, hit-stop and a kick for the miner
+		VeinFlash = 1.f;
+		ARYRockChips::Spawn(this, Loc, OreMesh ? OreMesh->GetMaterial(0) : nullptr, 10);
+		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Sparks(12), StrongHitNiagara);
+		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Chips(VeinColor * 0.8f, 6));
+		URYTactileFX::Flash(this, Loc + Normal * 10.f, VeinColor, 2200.f, 260.f, 0.12f);
+		URYTactileFX::Sound(this, StrongHitSound ? StrongHitSound.Get() : PickHitSound.Get(), ERYProcSfx::Crack, Loc, 1.2f, 1.1f + 0.08f * Streak);
+		if (!StrongHitSound)
+		{
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Click, Loc, 0.8f, 1.4f + 0.1f * Streak);
+		}
+		if (bMine)
+		{
+			URYTactileFX::HitStop(Miner, 0.07f, 0.6f);
+		}
+		break;
+	case 2: // shattered
+		ARYRockChips::Spawn(this, Loc, OreMesh ? OreMesh->GetMaterial(0) : nullptr, 12);
+		URYTactileFX::Burst(this, GetActorLocation() + FVector(0.f, 0.f, 30.f), FVector::UpVector, FRYBurstParams::Dust(FLinearColor(0.36f, 0.32f, 0.27f), 10));
+		URYTactileFX::Sound(this, PickHitSound, ERYProcSfx::Crack, Loc, 1.05f, 1.f);
+		URYTactileFX::Sound(this, RockBreakSound, ERYProcSfx::Thud, GetActorLocation(), 1.2f, 0.92f);
+		if (bMine)
+		{
+			URYTactileFX::HitStop(Miner, 0.05f, 0.5f);
+		}
+		break;
+	default: // a normal hit: small chips
+		ARYRockChips::Spawn(this, Loc, OreMesh ? OreMesh->GetMaterial(0) : nullptr, 5);
+		if (NormalHitNiagara)
+		{
+			URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Chips(OreChip, 4), NormalHitNiagara);
+		}
+		URYTactileFX::Sound(this, PickHitSound, ERYProcSfx::Thud, Loc, 1.0f, FMath::FRandRange(0.88f, 1.05f));
+		// (the miner's view already jolts on the pick's contact, G-05)
+		break;
 	}
 }
