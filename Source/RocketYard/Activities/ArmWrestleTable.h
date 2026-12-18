@@ -15,6 +15,7 @@ class USkeletalMeshComponent;
 class USoundBase;
 class APlayerState;
 class APawn;
+class UCameraComponent;
 
 UENUM()
 enum class EArmWrestleState : uint8
@@ -47,10 +48,11 @@ struct TStructOpsTypeTraits<FArmWrestleVisualTick> : public TStructOpsTypeTraits
 };
 
 /**
- * G-17: an arm wrestling platform in the dorm yard. Two players only, face to face: a raised square platform with a
- * stand-up table in the middle and two marked sides (A at -X, B at +X). [E] takes the nearest free side: the server
- * puts the pawn on the side's floor pad facing the other side and the tactile session locks walking. The first
- * player waits until someone takes the other side; then both stakes are in and the winner takes both.
+ * G-17 / G-20: an arm wrestling table in the dorm yard. Two players only, face to face: a sit-down table with a stool
+ * on each side (A at -X, B at +X, a blue / orange cushion marks the side). [E] takes the nearest free side: the server
+ * sits the pawn on the side's stool facing the other side (the character's replicated seat: everyone sees the sitting
+ * pose) and the tactile session runs. The first player waits until someone takes the other side; then both stakes are
+ * in and the winner takes both. When the side is freed the player stands up behind the stool.
  */
 UCLASS()
 class ROCKETYARD_API AArmWrestleTable : public APrisonMiniGameActor, public IRYTactileStation
@@ -94,9 +96,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	ACH_Prisoner* GetSidePrisoner(int32 Side) const;
 
-	/** G-17: the side's floor pad centre on the platform top, world space */
+	/** G-20: where the side's player stands up when the side is freed (behind the stool, on the ground), world space */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	FVector GetSideStandLocation(int32 Side) const;
+
+	/** G-20: the side's seat (the seated body's capsule bottom sits on it, facing the opponent); null if none */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	USceneComponent* GetSideSeat(int32 Side) const;
+
+	/** G-20: the side's stool centre on the ground, world space */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	FVector GetSideStoolLocation(int32 Side) const;
 
 	/** G-17: the yaw a player on Side faces (towards the other side) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
@@ -231,9 +241,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Feel")
 	float LeanForwardDegrees = 5.f;
 
-	/** How far both bodies lean with the arms towards the pinning side (degrees at a full tilt) */
+	/** How far both bodies lean with the arms towards the pinning side (degrees at a full tilt; G-20: seated, from the hips) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Feel")
-	float LeanSideDegrees = 13.f;
+	float LeanSideDegrees = 9.f;
 
 	/** G-19 (tests): the lean drawn on this machine for the side's body, degrees from upright (0 = untouched) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
@@ -247,60 +257,76 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	FString GetLocalCountdown() const;
 
-	// ---- G-17: the platform (engine BasicShapes when a slot is empty; meshes are scaled as 100 cm shapes) ----
+	// ---- G-20: the table and the two stools (engine BasicShapes when a slot is empty; meshes are scaled as 100 cm shapes)
 
-	/** Half the platform's side, cm */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	float PlatformHalfSize = 140.f;
+	/** The table top's height above the ground (the actor's origin), cm: a sit-down table */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float TableHeight = 76.f;
 
-	/** How far the platform top stands above the actor's origin (the ground), cm */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	float PlatformHeight = 12.f;
+	/** The cushion top of each stool above the ground, cm: where the sitting pose (Sit_Boat, feet on the ground) rests
+	 *  its thighs: a low stool */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float SeatHeight = 32.f;
 
-	/** The table top's height above the platform top, cm (a stand-up arm wrestling table) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	float TableHeight = 90.f;
+	/** How far from the table's centre each stool stands, cm */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float StoolDistance = 68.f;
 
-	/** How far from the table's centre each side's floor pad is, cm (outside the table's collision) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	float SideStandDistance = 80.f;
+	/** The sitting pose's hips sit this far behind the body's origin: the seat is this much nearer the table than the
+	 *  stool's centre so the hips land on the cushion */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float SeatHipsBack = 18.f;
+
+	/** Where a player gets up to when the side is freed: this far from the table's centre (behind the stool), cm */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float StandUpDistance = 125.f;
+
+	/** The first-person eye of a seated player above the ground, cm, and forward of the body's origin (a little above
+	 *  the sitting head: the view looks down past the clasp onto the table) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float SeatedEyeHeight = 134.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float SeatedEyeForward = -12.f;
 
 	/** Where a player at the table looks: degrees below the horizon */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	float SideViewPitch = -20.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	float SideViewPitch = -34.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	TObjectPtr<UStaticMesh> PlatformMesh;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TObjectPtr<UStaticMesh> TableTopMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	TObjectPtr<UStaticMesh> PostMesh;
+	/** The table's post */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TObjectPtr<UStaticMesh> TableBaseMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	TObjectPtr<UMaterialInterface> PlatformMaterial;
+	/** The stool's seat board */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TObjectPtr<UStaticMesh> StoolMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	TObjectPtr<UMaterialInterface> MatMaterial;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TObjectPtr<UStaticMesh> StoolLegMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
-	TObjectPtr<UMaterialInterface> TrimMaterial;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TObjectPtr<UStaticMesh> CushionMesh;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TObjectPtr<UMaterialInterface> TableMaterial;
 
-	/** The floor pads and elbow pads of each side (painted with the side colour when empty) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TObjectPtr<UMaterialInterface> StoolMaterial;
+
+	/** The cushions and elbow pads of each side (painted with the side colour when empty) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TObjectPtr<UMaterialInterface> SideAMaterial;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TObjectPtr<UMaterialInterface> SideBMaterial;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	FLinearColor SideAColor = FLinearColor(0.10f, 0.38f, 0.95f);
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	FLinearColor SideBColor = FLinearColor(0.95f, 0.30f, 0.08f);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
@@ -346,8 +372,12 @@ protected:
 	bool IsSideReady(int32 Idx) const;
 	/** Server: the free side nearest to Prisoner (by the server's own positions); INDEX_NONE if both are taken */
 	int32 PickSide(const ACH_Prisoner* Prisoner) const;
-	/** Server: stands Prisoner on Side's pad facing the opponent (pawn and view); false if the pad is blocked */
+	/** Server: sits Prisoner on Side's stool facing the opponent (pawn and view); false if someone stands there */
 	bool PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const;
+	/** Server: Prisoner gets up from this table's stool (if he sits on it) and stands behind it, clear of the table */
+	void StandUpFromSide(ACH_Prisoner* Prisoner, int32 Side) const;
+	/** Prisoner sits on this table's stool of Side (replicated seat state: true on every machine) */
+	bool IsSeatedAt(const ACH_Prisoner* Prisoner, int32 Side) const;
 	/** Server: the side's player left (got up, walked off, tased, unpossessed, logged out): forfeit in a match,
 	 *  otherwise only the side is freed (no stake is taken before the match starts) */
 	void LeaveSide(int32 Idx, const TCHAR* Why);
@@ -368,6 +398,8 @@ protected:
 	void ApplyPlatformLayout();
 	void PaintPlatform();
 	FVector SideStandLocal(int32 Side) const;
+	/** The seat (the seated capsule's bottom), table space */
+	FVector SideSeatLocal(int32 Side) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> TableMesh;
@@ -376,45 +408,37 @@ protected:
 	TObjectPtr<UBoxComponent> InteractBox;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> PlatformBase;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> PlatformMat;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> TablePedestal;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> TableFoot;
 
-	/** 4 edge trims: -X, +X, -Y, +Y */
+	/** Per side: the stool (seat board, leg, foot, the side-coloured cushion) and the seat the body is attached to */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> Trims;
+	TArray<TObjectPtr<UStaticMeshComponent>> StoolSeats;
 
-	/** 4 corner posts */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> Posts;
+	TArray<TObjectPtr<UStaticMeshComponent>> StoolLegs;
 
-	/** 4 ropes along the -Y and +Y edges (the A and B ends stay open to step in) */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> Ropes;
+	TArray<TObjectPtr<UStaticMeshComponent>> StoolFeet;
 
-	/** Per side: the floor pad, the elbow pad on the table, the grip peg */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> FloorPads;
+	TArray<TObjectPtr<UStaticMeshComponent>> Cushions;
 
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<USceneComponent>> SeatAnchors;
+
+	/** Per side: the elbow pad on the table, the grip peg */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TArray<TObjectPtr<UStaticMeshComponent>> ElbowPads;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TArray<TObjectPtr<UStaticMeshComponent>> GripPegs;
 
-	/** Per side: "A" / "B" on the floor at the open end, and on the table's apron */
+	/** Per side: "A" / "B" on the cushion, readable from behind the stool */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UTextRenderComponent>> FloorLabels;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UTextRenderComponent>> TableLabels;
+	TArray<TObjectPtr<UTextRenderComponent>> SeatLabels;
 
 	UPROPERTY(Replicated)
 	EArmWrestleState State = EArmWrestleState::Idle;
@@ -582,4 +606,11 @@ protected:
 	FRYSoundThrottle StrainThrottle;
 	/** The local player whose view this table changed (stowed tools, feel layer): undone on end / EndPlay */
 	TWeakObjectPtr<ACH_Prisoner> LocalViewPrisoner;
+	/** G-20: the local player's first-person camera lowered to the seated eye, and where it was (given back exactly) */
+	void UpdateSeatedView(ACH_Prisoner* Local, int32 Me);
+	void RestoreSeatedView();
+	TWeakObjectPtr<UCameraComponent> SeatedCamera;
+	FVector SeatedCameraRest = FVector::ZeroVector;
+	/** G-20: the local player sat down at this table this frame (the view turns to the hands once) */
+	bool bLocalWasSeated = false;
 };

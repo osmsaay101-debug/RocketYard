@@ -2038,7 +2038,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
     - [x] 2 oyunculu PIE: maç her iki makinede canlı görünüyor (ekran görüntüleri), bilek güreşi testleri geçiyor. (`test_g19_arm_wrestle_feel` 42/42, `test_g17` 52/52, `test_f5_09` 10/10, `test_g15_prison_tactile` 41/41)
-- [ ] **G-20** Bilek güreşi: ring yok, masa ve iki tabure; oyuncular oturarak güreşir — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-20-bilek-tabure
+- [x] **G-20** Bilek güreşi: ring yok, masa ve iki tabure; oyuncular oturarak güreşir — ✅ 2026-12-18 · Kişi 3 · 39192f1 · PR #79
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Activities/ArmWrestleTable.*`, bilek güreşi testleri
   - **Sorun:** (2026-12-18, kullanıcı) Bilek güreşi için ringe gerek yok; masa ve iki oyuncu için oturak yeterli.
@@ -2046,8 +2046,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Platform, halat, direk ve zemin pedleri kalkar; masa ve iki tarafta birer tabure kalır.
     2. Oyuncu tabureye oturur (oturma pozu), rakibe bakar; kalkınca tabureye takılmaz. Kollar ve his (G-19) oturur boya göre çalışır.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
-    - [ ] 2 oyunculu PIE: iki oyuncu taburelerde karşılıklı oturuyor, maç oynanıyor (ekran görüntüleri), bilek güreşi testleri geçiyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [x] 2 oyunculu PIE: iki oyuncu taburelerde karşılıklı oturuyor, maç oynanıyor (ekran görüntüleri), bilek güreşi testleri geçiyor. (`test_g17_arm_wrestle` 62/62, `test_f5_09_arm_wrestle` 12/12, `test_g19_arm_wrestle_feel` 48/48)
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

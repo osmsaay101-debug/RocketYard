@@ -7,6 +7,7 @@
 #include "Components/TextRenderComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/PS_Prisoner.h"
+#include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -122,31 +123,37 @@ AArmWrestleTable::AArmWrestleTable()
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
-	// G-17: the platform is built from engine shapes so it stands with no art at all; the slots swap the meshes
+	// G-20: the table and the stools are built from engine shapes so they stand with no art at all; the slots swap
+	// the meshes
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	UStaticMesh* Cube = CubeFinder.Succeeded() ? CubeFinder.Object : nullptr;
 	UStaticMesh* Cyl = CylFinder.Succeeded() ? CylFinder.Object : nullptr;
 
-	PlatformBase = MakePart(this, RootComponent, TEXT("PlatformBase"), Cube, true);
-	PlatformMat = MakePart(this, RootComponent, TEXT("PlatformMat"), Cube, false);
 	TableFoot = MakePart(this, RootComponent, TEXT("TableFoot"), Cube, false);
 	TablePedestal = MakePart(this, RootComponent, TEXT("TablePedestal"), Cyl, true);
 	// The table top keeps the old component name so placed copies and the arm visuals still find it
 	TableMesh = MakePart(this, RootComponent, TEXT("TableMesh"), Cube, true);
-	for (int32 i = 0; i < 4; ++i)
-	{
-		Trims.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Trim%d"), i), Cube, false));
-		Posts.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Post%d"), i), Cyl, true));
-		Ropes.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Rope%d"), i), Cube, false));
-	}
 	for (int32 s = 0; s < 2; ++s)
 	{
-		FloorPads.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("FloorPad%s"), SideName(s)), Cube, false));
+		// the stools never block a walking body (a player gets up beside one, others walk around the table); they
+		// still stop traces and props
+		for (UStaticMeshComponent* Part : {
+			StoolSeats.Add_GetRef(MakePart(this, RootComponent, *FString::Printf(TEXT("StoolSeat%s"), SideName(s)), Cyl, true)),
+			StoolLegs.Add_GetRef(MakePart(this, RootComponent, *FString::Printf(TEXT("StoolLeg%s"), SideName(s)), Cyl, true)),
+			StoolFeet.Add_GetRef(MakePart(this, RootComponent, *FString::Printf(TEXT("StoolFoot%s"), SideName(s)), Cyl, true)) })
+		{
+			Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+			Part->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+			Part->SetCanEverAffectNavigation(false);
+		}
+		Cushions.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Cushion%s"), SideName(s)), Cyl, false));
+		USceneComponent* Anchor = CreateDefaultSubobject<USceneComponent>(*FString::Printf(TEXT("Seat%s"), SideName(s)));
+		Anchor->SetupAttachment(RootComponent);
+		SeatAnchors.Add(Anchor);
 		ElbowPads.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("ElbowPad%s"), SideName(s)), Cube, false));
 		GripPegs.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("GripPeg%s"), SideName(s)), Cyl, false));
-		FloorLabels.Add(MakeLabel(this, RootComponent, *FString::Printf(TEXT("FloorLabel%s"), SideName(s)), SideName(s), 22.f));
-		TableLabels.Add(MakeLabel(this, RootComponent, *FString::Printf(TEXT("TableLabel%s"), SideName(s)), SideName(s), 26.f));
+		SeatLabels.Add(MakeLabel(this, RootComponent, *FString::Printf(TEXT("SeatLabel%s"), SideName(s)), SideName(s), 20.f));
 	}
 
 	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(0.f, 0.f, 72.f), FVector(110.f, 55.f, 65.f));
@@ -203,6 +210,15 @@ void AArmWrestleTable::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		RestoreBodyPose(s);
 	}
 	ReleaseLocalView(LocalViewPrisoner.Get(), true);
+	RestoreSeatedView();
+	// G-20: a table that goes away (destroyed, level unloaded) leaves nobody sitting on a stool that is gone
+	if (HasAuthority())
+	{
+		for (int32 s = 0; s < 2; ++s)
+		{
+			StandUpFromSide(GetSidePrisoner(s), s);
+		}
+	}
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -230,52 +246,49 @@ void AArmWrestleTable::BeginPlay()
 
 void AArmWrestleTable::ApplyPlatformLayout()
 {
-	SetMeshIf(PlatformBase, PlatformMesh);
-	SetMeshIf(PlatformMat, PlatformMesh);
 	SetMeshIf(TableMesh, TableTopMesh);
-	for (UStaticMeshComponent* Post : Posts)
+	SetMeshIf(TablePedestal, TableBaseMesh);
+	for (int32 s = 0; s < 2; ++s)
 	{
-		SetMeshIf(Post, PostMesh);
+		SetMeshIf(StoolSeats.IsValidIndex(s) ? StoolSeats[s].Get() : nullptr, StoolMesh);
+		SetMeshIf(StoolLegs.IsValidIndex(s) ? StoolLegs[s].Get() : nullptr, StoolLegMesh);
+		SetMeshIf(Cushions.IsValidIndex(s) ? Cushions[s].Get() : nullptr, CushionMesh);
 	}
 
-	const float H = FMath::Max(PlatformHalfSize, SideStandDistance + 50.f);
-	const float PH = PlatformHeight;
-	const float Top = PH + TableHeight;
-
-	// the base reaches 20 cm under the ground so an uneven yard shows no gap
-	Place(PlatformBase, FVector(0.f, 0.f, (PH - 20.f) * 0.5f), FVector(2.f * H, 2.f * H, PH + 20.f));
-	Place(PlatformMat, FVector(0.f, 0.f, PH + 0.3f), FVector(2.f * (H - 10.f), 2.f * (H - 10.f), 0.6f));
-	const FVector TrimLoc[4] = { FVector(-(H - 4.f), 0.f, PH + 0.5f), FVector(H - 4.f, 0.f, PH + 0.5f), FVector(0.f, -(H - 4.f), PH + 0.5f), FVector(0.f, H - 4.f, PH + 0.5f) };
-	for (int32 i = 0; i < Trims.Num() && i < 4; ++i)
-	{
-		Place(Trims[i], TrimLoc[i], i < 2 ? FVector(8.f, 2.f * H, 5.f) : FVector(2.f * H, 8.f, 5.f));
-	}
-	const float Corner = H - 6.f;
-	for (int32 i = 0; i < Posts.Num() && i < 4; ++i)
-	{
-		const float X = (i & 1) ? Corner : -Corner;
-		const float Y = (i & 2) ? Corner : -Corner;
-		Place(Posts[i], FVector(X, Y, PH + 50.f), FVector(8.f, 8.f, 100.f));
-	}
-	for (int32 i = 0; i < Ropes.Num() && i < 4; ++i)
-	{
-		const float Y = i < 2 ? -Corner : Corner;
-		const float Z = PH + ((i & 1) ? 90.f : 55.f);
-		Place(Ropes[i], FVector(0.f, Y, Z), FVector(2.f * Corner, 2.5f, 2.5f));
-	}
-
-	// a stand-up table: foot plate, steel post, a top long enough for two elbows
-	Place(TableFoot, FVector(0.f, 0.f, PH + 2.f), FVector(50.f, 50.f, 4.f));
-	Place(TablePedestal, FVector(0.f, 0.f, PH + (TableHeight - 6.f) * 0.5f), FVector(20.f, 20.f, TableHeight - 6.f));
-	Place(TableMesh, FVector(0.f, 0.f, Top - 3.f), FVector(60.f, 90.f, 6.f));
+	// G-20: a sit-down table: a heavy foot plate, a thick post, a top long enough for two elbows
+	const float Top = TableHeight;
+	Place(TableFoot, FVector(0.f, 0.f, 2.f), FVector(58.f, 58.f, 4.f));
+	Place(TablePedestal, FVector(0.f, 0.f, (Top - 5.f) * 0.5f), FVector(16.f, 16.f, Top - 5.f));
+	Place(TableMesh, FVector(0.f, 0.f, Top - 2.5f), FVector(64.f, 90.f, 5.f));
 
 	const float ElbowX = ForearmLength * 0.55f;
+	const float Seat = FMath::Max(SeatHeight, 20.f);
 	for (int32 s = 0; s < 2; ++s)
 	{
 		const float Sign = s == 0 ? -1.f : 1.f;
-		if (FloorPads.IsValidIndex(s))
+		const float StoolX = Sign * StoolDistance;
+		// a round stool: foot disc, leg, seat board, the side's cushion on top (its top is SeatHeight)
+		if (StoolFeet.IsValidIndex(s))
 		{
-			Place(FloorPads[s], FVector(Sign * SideStandDistance, 0.f, PH + 0.8f), FVector(64.f, 64.f, 1.f));
+			Place(StoolFeet[s], FVector(StoolX, 0.f, 1.5f), FVector(34.f, 34.f, 3.f));
+		}
+		if (StoolLegs.IsValidIndex(s))
+		{
+			Place(StoolLegs[s], FVector(StoolX, 0.f, (Seat - 9.f) * 0.5f), FVector(9.f, 9.f, Seat - 9.f));
+		}
+		if (StoolSeats.IsValidIndex(s))
+		{
+			Place(StoolSeats[s], FVector(StoolX, 0.f, Seat - 6.5f), FVector(38.f, 38.f, 5.f));
+		}
+		if (Cushions.IsValidIndex(s))
+		{
+			Place(Cushions[s], FVector(StoolX, 0.f, Seat - 2.f), FVector(34.f, 34.f, 4.f));
+		}
+		if (SeatAnchors.IsValidIndex(s) && SeatAnchors[s])
+		{
+			// the seated capsule's bottom (the feet's floor), facing the other side: A looks +X, B looks -X
+			SeatAnchors[s]->SetRelativeLocation(SideSeatLocal(s));
+			SeatAnchors[s]->SetRelativeRotation(FRotator(0.f, s == 0 ? 0.f : 180.f, 0.f));
 		}
 		if (ElbowPads.IsValidIndex(s))
 		{
@@ -286,22 +299,17 @@ void AArmWrestleTable::ApplyPlatformLayout()
 			// the free hand's peg on each player's left (A faces +X: left is -Y; B faces -X: left is +Y)
 			Place(GripPegs[s], FVector(Sign * 12.f, s == 0 ? -38.f : 38.f, Top + 8.f), FVector(4.f, 4.f, 16.f));
 		}
-		// "A" / "B" flat on the floor at the open end, readable from the one stepping in; and on the post
-		if (FloorLabels.IsValidIndex(s) && FloorLabels[s])
+		// "A" / "B" flat on the cushion, readable from behind the stool (where one walks up to sit)
+		if (SeatLabels.IsValidIndex(s) && SeatLabels[s])
 		{
-			FloorLabels[s]->SetRelativeLocation(FVector(Sign * (SideStandDistance + 44.f), 0.f, PH + 1.5f));
-			FloorLabels[s]->SetRelativeRotation(FRotator(90.f, s == 0 ? 180.f : 0.f, 0.f));
-		}
-		if (TableLabels.IsValidIndex(s) && TableLabels[s])
-		{
-			TableLabels[s]->SetRelativeLocation(FVector(Sign * 11.f, 0.f, PH + 55.f));
-			TableLabels[s]->SetRelativeRotation(FRotator(0.f, s == 0 ? 180.f : 0.f, 0.f));
+			SeatLabels[s]->SetRelativeLocation(FVector(StoolX, 0.f, Seat + 0.4f));
+			SeatLabels[s]->SetRelativeRotation(FRotator(90.f, s == 0 ? 180.f : 0.f, 0.f));
 		}
 	}
 	if (InteractBox)
 	{
-		InteractBox->SetRelativeLocation(FVector(0.f, 0.f, PH + 60.f));
-		InteractBox->SetBoxExtent(FVector(SideStandDistance + 30.f, 55.f, 65.f));
+		InteractBox->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
+		InteractBox->SetBoxExtent(FVector(StoolDistance + 24.f, 50.f, 60.f));
 	}
 }
 
@@ -311,20 +319,6 @@ void AArmWrestleTable::PaintPlatform()
 	{
 		return;
 	}
-	Look(PlatformBase, PlatformMaterial, FLinearColor(0.11f, 0.11f, 0.12f));
-	Look(PlatformMat, MatMaterial, FLinearColor(0.07f, 0.09f, 0.13f));
-	for (UStaticMeshComponent* Trim : Trims)
-	{
-		Look(Trim, TrimMaterial, FLinearColor(0.95f, 0.72f, 0.08f), 0.25f);
-	}
-	for (UStaticMeshComponent* Post : Posts)
-	{
-		Look(Post, TrimMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
-	}
-	for (UStaticMeshComponent* Rope : Ropes)
-	{
-		Look(Rope, nullptr, FLinearColor(0.85f, 0.82f, 0.74f));
-	}
 	Look(TableFoot, TableMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
 	Look(TablePedestal, TableMaterial, FLinearColor(0.24f, 0.24f, 0.26f));
 	Look(TableMesh, TableMaterial, FLinearColor(0.42f, 0.28f, 0.16f));
@@ -332,9 +326,21 @@ void AArmWrestleTable::PaintPlatform()
 	{
 		UMaterialInterface* SideMat = s == 0 ? SideAMaterial.Get() : SideBMaterial.Get();
 		const FLinearColor Col = s == 0 ? SideAColor : SideBColor;
-		if (FloorPads.IsValidIndex(s))
+		if (StoolSeats.IsValidIndex(s))
 		{
-			Look(FloorPads[s], SideMat, Col, 0.3f); // readable in the night yard too
+			Look(StoolSeats[s], StoolMaterial, FLinearColor(0.36f, 0.24f, 0.14f));
+		}
+		if (StoolLegs.IsValidIndex(s))
+		{
+			Look(StoolLegs[s], StoolMaterial, FLinearColor(0.22f, 0.22f, 0.24f));
+		}
+		if (StoolFeet.IsValidIndex(s))
+		{
+			Look(StoolFeet[s], StoolMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
+		}
+		if (Cushions.IsValidIndex(s))
+		{
+			Look(Cushions[s], SideMat, Col, 0.3f); // readable in the night yard too
 		}
 		if (ElbowPads.IsValidIndex(s))
 		{
@@ -344,9 +350,9 @@ void AArmWrestleTable::PaintPlatform()
 		{
 			Look(GripPegs[s], nullptr, FLinearColor(0.6f, 0.6f, 0.62f));
 		}
-		if (FloorLabels.IsValidIndex(s) && FloorLabels[s])
+		if (SeatLabels.IsValidIndex(s) && SeatLabels[s])
 		{
-			FloorLabels[s]->SetTextRenderColor(Col.ToFColor(true));
+			SeatLabels[s]->SetTextRenderColor(FColor::White);
 		}
 	}
 }
@@ -401,7 +407,30 @@ ACH_Prisoner* AArmWrestleTable::GetSidePrisoner(int32 Side) const
 
 FVector AArmWrestleTable::SideStandLocal(int32 Side) const
 {
-	return FVector(Side == 0 ? -SideStandDistance : SideStandDistance, 0.f, PlatformHeight);
+	return FVector(Side == 0 ? -StandUpDistance : StandUpDistance, 0.f, 0.f);
+}
+
+FVector AArmWrestleTable::SideSeatLocal(int32 Side) const
+{
+	const float X = FMath::Max(StoolDistance - SeatHipsBack, 10.f);
+	return FVector(Side == 0 ? -X : X, 0.f, 0.f);
+}
+
+USceneComponent* AArmWrestleTable::GetSideSeat(int32 Side) const
+{
+	return SeatAnchors.IsValidIndex(Side) ? SeatAnchors[Side].Get() : nullptr;
+}
+
+FVector AArmWrestleTable::GetSideStoolLocation(int32 Side) const
+{
+	return GetActorTransform().TransformPosition(FVector(Side == 0 ? -StoolDistance : StoolDistance, 0.f, 0.f));
+}
+
+bool AArmWrestleTable::IsSeatedAt(const ACH_Prisoner* Prisoner, int32 Side) const
+{
+	const USceneComponent* Seat = GetSideSeat(Side);
+	return Prisoner && Seat && Prisoner->IsSeated() && Prisoner->GetRootComponent()
+		&& Prisoner->GetRootComponent()->GetAttachParent() == Seat;
 }
 
 FVector AArmWrestleTable::GetSideStandLocation(int32 Side) const
@@ -426,42 +455,74 @@ int32 AArmWrestleTable::PickSide(const ACH_Prisoner* Prisoner) const
 		return bFree[0] ? 0 : 1;
 	}
 	const FVector At = Prisoner->GetActorLocation();
-	return FVector::DistSquared2D(At, GetSideStandLocation(0)) <= FVector::DistSquared2D(At, GetSideStandLocation(1)) ? 0 : 1;
+	return FVector::DistSquared2D(At, GetSideStoolLocation(0)) <= FVector::DistSquared2D(At, GetSideStoolLocation(1)) ? 0 : 1;
 }
 
 bool AArmWrestleTable::PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const
 {
-	if (!Prisoner)
+	USceneComponent* Seat = GetSideSeat(Side);
+	UWorld* World = GetWorld();
+	if (!Prisoner || !Seat || !World || Prisoner->IsSeated())
 	{
-		return false;
+		return false; // a prisoner in another seat (the rocket) gets up there first
 	}
-	// stand up first: a crouched joiner would stare into the table post (placed at the standing height)
+	// stand up first: a crouched joiner would be seated with a crouched capsule
 	if (Prisoner->bIsCrouched)
 	{
 		Prisoner->UnCrouch();
 	}
+	// G-20: nobody is pushed aside: when another body stands where the seated one would be (on the stool, in the
+	// knee room) the join is refused. Seated bodies have no collision: they never block this.
+	const float Radius = Prisoner->GetCapsuleComponent() ? Prisoner->GetCapsuleComponent()->GetScaledCapsuleRadius() : 34.f;
 	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
-	const FVector Loc = GetSideStandLocation(Side) + FVector(0.f, 0.f, HalfHeight + 2.f);
-	const FRotator Face(0.f, GetSideFacingYaw(Side), 0.f);
-	// TeleportTo nudges the capsule out of anything it would sit in; when it finds no free spot (someone stands on
-	// the pad) the join is refused rather than forcing two capsules into each other
-	if (!Prisoner->TeleportTo(Loc, Face, false, false))
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(ArmWrestleSeat), false, Prisoner);
+	Params.AddIgnoredActor(this);
+	const FVector SeatAt = Seat->GetComponentLocation() + FVector(0.f, 0.f, HalfHeight);
+	if (World->OverlapAnyTestByObjectType(SeatAt, FQuat::Identity, FCollisionObjectQueryParams(ECC_Pawn),
+		FCollisionShape::MakeCapsule(Radius * 0.8f, HalfHeight * 0.8f), Params))
 	{
 		return false;
 	}
-	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+	// the character's own replicated seat: attached to the stool, walking off, the sitting pose on every machine
+	Prisoner->SitInSeat(Seat, ERYSeatPose::Boat);
+	if (!IsSeatedAt(Prisoner, Side))
 	{
-		Move->StopMovementImmediately();
+		return false;
 	}
 	// the view is the client's own: the server sets it there too (ClientSetRotation runs locally for the host)
 	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
 	{
-		const FRotator View(SideViewPitch, Face.Yaw, 0.f);
+		const FRotator View(SideViewPitch, GetSideFacingYaw(Side), 0.f);
 		PC->SetControlRotation(View);
 		PC->ClientSetRotation(View, true);
 	}
 	Prisoner->ForceNetUpdate();
 	return true;
+}
+
+void AArmWrestleTable::StandUpFromSide(ACH_Prisoner* Prisoner, int32 Side) const
+{
+	if (!HasAuthority() || !IsValid(Prisoner) || !IsSeatedAt(Prisoner, Side))
+	{
+		return;
+	}
+	// G-20: up from the stool and a step back behind it, clear of the table (TeleportTo finds a free spot near it
+	// when someone stands there); the stool itself never blocks a walking body
+	Prisoner->LeaveSeat();
+	const float HalfHeight = Prisoner->GetDefaultHalfHeight();
+	const FRotator Face(0.f, GetSideFacingYaw(Side), 0.f);
+	const FVector Behind = GetSideStandLocation(Side) + FVector(0.f, 0.f, HalfHeight + 2.f);
+	const FVector Aside = GetActorTransform().TransformPosition(FVector(Side == 0 ? -StoolDistance : StoolDistance, Side == 0 ? 75.f : -75.f, 0.f))
+		+ FVector(0.f, 0.f, HalfHeight + 2.f);
+	if (!Prisoner->TeleportTo(Behind, Face, false, false) && !Prisoner->TeleportTo(Aside, Face, false, false))
+	{
+		Prisoner->TeleportTo(Behind + GetActorForwardVector() * (Side == 0 ? -60.f : 60.f), Face, false, true);
+	}
+	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+	}
+	Prisoner->ForceNetUpdate();
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -502,7 +563,7 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	}
 	if (!CanPlay(Player))
 	{
-		Tell(Player, TEXT("Bilek guresi platformuna yaklasmalisin veya sok halindesin."));
+		Tell(Player, TEXT("Bilek guresi masasina yaklasmalisin veya sok halindesin."));
 		return;
 	}
 	if (IndexOf(Prisoner) != INDEX_NONE)
@@ -526,7 +587,7 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	{
 		if ((OccupiedMask & (1 << i)) && !IsSideReady(i))
 		{
-			LeaveSide(i, TEXT("Platformdan ayrildigin icin bekleme iptal oldu"));
+			LeaveSide(i, TEXT("Masadan ayrildigin icin bekleme iptal oldu"));
 		}
 	}
 	const int32 Side = PickSide(Prisoner);
@@ -544,7 +605,7 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	LastJoinTime.Add(Player, Now);
 	if (!PlaceAtSide(Prisoner, Side))
 	{
-		Tell(Player, TEXT("Taraf dolu/engelli: pedin uzerinde biri duruyor."));
+		Tell(Player, TEXT("Tabure dolu: taburenin yaninda biri duruyor."));
 		return;
 	}
 	if (Contestants.Num() != 2)
@@ -740,6 +801,8 @@ void AArmWrestleTable::ReleaseSide(int32 Idx)
 	ACH_Prisoner* P = Contestants.IsValidIndex(Idx) ? Contestants[Idx].Get() : nullptr;
 	if (IsValid(P))
 	{
+		// G-20: whoever leaves the side (the match is over, got up, walked off, tased, left) gets up from the stool
+		StandUpFromSide(P, Idx);
 		P->ReceiveControllerChangedDelegate.RemoveDynamic(this, &AArmWrestleTable::OnContestantControllerChanged);
 		URYTactileComponent* T = P->GetTactileComponent();
 		if (T && T->GetActiveStation() == this)
@@ -885,13 +948,13 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 
 	if (State == EArmWrestleState::Waiting)
 	{
-		// no clock: the one on the platform waits for an opponent until they step off (nothing was taken yet)
+		// no clock: the one at the table waits for an opponent until they step off (nothing was taken yet)
 		for (int32 i = 0; i < 2; ++i)
 		{
 			if ((OccupiedMask & (1 << i)) && !IsStillSitting(i))
 			{
 				const ACH_Prisoner* Gone = GetSidePrisoner(i);
-				LeaveSide(i, Gone && Gone->IsTased() ? TEXT("Soklandigin icin bekleme iptal oldu") : TEXT("Platformdan uzaklastigin icin bekleme iptal oldu"));
+				LeaveSide(i, Gone && Gone->IsTased() ? TEXT("Soklandigin icin bekleme iptal oldu") : TEXT("Masadan uzaklastigin icin bekleme iptal oldu"));
 				return;
 			}
 		}
@@ -1084,7 +1147,7 @@ FText AArmWrestleTable::GetInteractPrompt_Implementation() const
 	case EArmWrestleState::Over:
 		return FText::FromString(TEXT("Bilek Guresi Suruyor"));
 	default:
-		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresi - Bir Tarafa Gec ($%d)"), Stake));
+		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresi - Tabureye Otur ($%d)"), Stake));
 	}
 }
 
@@ -1479,12 +1542,12 @@ void AArmWrestleTable::OnRep_Counters()
 
 FVector AArmWrestleTable::TableTopLocal() const
 {
-	float Top = PlatformHeight + TableHeight;
+	float Top = TableHeight;
 	if (TableMesh && TableMesh->GetStaticMesh())
 	{
 		const FBox B = TableMesh->GetStaticMesh()->GetBoundingBox();
 		// the layout's place (not the drawn bounce) so the arms do not feed back on the shake
-		Top = (B.Max.Z * TableMesh->GetRelativeScale3D().Z) + (PlatformHeight + TableHeight - 3.f);
+		Top = (B.Max.Z * TableMesh->GetRelativeScale3D().Z) + (TableHeight - 2.5f);
 	}
 	return FVector(0.f, 0.f, Top);
 }
@@ -1518,6 +1581,7 @@ namespace
 
 	const FName RightArmBone(TEXT("RightArm"));
 	const FName LeftArmBone(TEXT("LeftArm"));
+	const FName HipsBone(TEXT("Hips"));
 }
 
 void AArmWrestleTable::BuildArmParts()
@@ -1624,9 +1688,9 @@ FVector AArmWrestleTable::ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft)
 {
 	const FTransform& TM = GetActorTransform();
 	const float Sign = Side == 0 ? -1.f : 1.f;
-	// a guess from the side's pad (A faces +X: right is +Y; B faces -X: right is -Y)
+	// a guess from the side's stool (A faces +X: right is +Y; B faces -X: right is -Y)
 	const float RightY = Side == 0 ? 18.f : -18.f;
-	const FVector Guess(Sign * (SideStandDistance - 14.f), bLeft ? -RightY : RightY, PlatformHeight + 140.f);
+	const FVector Guess(Sign * (StoolDistance - 16.f), bLeft ? -RightY : RightY, SeatHeight + 50.f);
 	if (!IsValid(P))
 	{
 		return Guess;
@@ -1814,8 +1878,9 @@ void AArmWrestleTable::UpdateBodyPose(int32 Side, ACH_Prisoner* P, float DeltaSe
 	const FQuat LeanWorld = FQuat::FindBetweenNormals(Up, UpW);
 	const FQuat ActorQ = P->GetActorQuat();
 	const FQuat LeanActor = ActorQ.Inverse() * LeanWorld * ActorQ;
-	// the feet stay (the mesh pivots at its origin under the capsule); the hips shift a little into the table
-	const FVector Step(FMath::Max(0.f, LeanFwd[Side].Value) * 0.5f, 0.f, 0.f);
+	// G-20: a seated body leans from the hips (the pose's hips bone; the seat height as a guess) and slides a touch
+	// into the table on the cushion
+	const FVector Step(FMath::Max(0.f, LeanFwd[Side].Value) * 0.25f, 0.f, 0.f);
 	// the lean goes into the character's own base mesh offset too: the engine's network smoothing (a listen server
 	// smoothing a remote player, a client smoothing the others) rewrites the mesh from that base, so it keeps the lean.
 	// The true base is taken once, from a body no table has posed (above), and given back exactly in RestoreBodyPose.
@@ -1829,12 +1894,77 @@ void AArmWrestleTable::UpdateBodyPose(int32 Side, ACH_Prisoner* P, float DeltaSe
 	{
 		TrueBaseLoc[Side] += P->GetBaseTranslationOffset() - WrittenBaseLoc[Side];
 	}
-	const FVector NewLoc = TrueBaseLoc[Side] + Step;
+	FVector Pivot = FVector(-SeatHipsBack, 0.f, TrueBaseLoc[Side].Z + SeatHeight + 13.f);
+	if (M->GetBoneIndex(HipsBone) != INDEX_NONE)
+	{
+		// the hips in the body's unleaned frame (component space through the true base offset)
+		const FVector HipsCS = M->GetSocketTransform(HipsBone, RTS_Component).GetLocation() * M->GetRelativeScale3D();
+		Pivot = TrueBaseLoc[Side] + TrueBaseRot[Side].RotateVector(HipsCS);
+	}
+	const FVector NewLoc = Pivot + LeanActor.RotateVector(TrueBaseLoc[Side] - Pivot) + Step;
 	const FQuat NewRot = LeanActor * TrueBaseRot[Side];
 	P->CacheInitialMeshOffset(NewLoc, NewRot.Rotator());
 	WrittenBaseLoc[Side] = P->GetBaseTranslationOffset();
 	M->SetRelativeLocationAndRotation(NewLoc, NewRot);
 	LocalLeanDegrees[Side] = FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(static_cast<float>(UpW.Z), -1.f, 1.f)));
+}
+
+void AArmWrestleTable::UpdateSeatedView(ACH_Prisoner* Local, int32 Me)
+{
+	// G-20: the local player seated at this table sees from a seated eye: the first-person camera goes down to the
+	// sitting head (the character's own camera code only writes it while crouching or tased: that wins, then this
+	// takes over again). Given back exactly when the player gets up.
+	const bool bSeated = Me != INDEX_NONE && IsSeatedAt(Local, Me) && !Local->IsTased();
+	if (!bSeated)
+	{
+		RestoreSeatedView();
+		bLocalWasSeated = false;
+		return;
+	}
+	UCameraComponent* Cam = SeatedCamera.Get();
+	if (!Cam || Cam->GetOwner() != Local)
+	{
+		RestoreSeatedView();
+		TInlineComponentArray<UCameraComponent*> Cams(Local);
+		for (UCameraComponent* C : Cams)
+		{
+			if (C && C->GetFName() == TEXT("FirstPersonCamera"))
+			{
+				Cam = C;
+				break;
+			}
+		}
+		if (!Cam)
+		{
+			return;
+		}
+		SeatedCamera = Cam;
+		SeatedCameraRest = Cam->GetRelativeLocation();
+	}
+	const float HalfHeight = Local->GetCapsuleComponent() ? Local->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Eye(SeatedEyeForward, 0.f, SeatedEyeHeight - HalfHeight);
+	if (!Cam->GetRelativeLocation().Equals(Eye, 0.1f))
+	{
+		Cam->SetRelativeLocation(Eye);
+	}
+	// just sat down: the seat's own facing came in level; the view turns down to the hands once (the owner's view only)
+	if (!bLocalWasSeated)
+	{
+		bLocalWasSeated = true;
+		if (APlayerController* PC = Cast<APlayerController>(Local->GetController()); PC && PC->IsLocalController())
+		{
+			PC->SetControlRotation(FRotator(SideViewPitch, GetSideFacingYaw(Me), 0.f));
+		}
+	}
+}
+
+void AArmWrestleTable::RestoreSeatedView()
+{
+	if (UCameraComponent* Cam = SeatedCamera.Get())
+	{
+		Cam->SetRelativeLocation(SeatedCameraRest);
+	}
+	SeatedCamera.Reset();
 }
 
 void AArmWrestleTable::UpdateMoments(ACH_Prisoner* Local, int32 Me, double Now)
@@ -2022,6 +2152,7 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 
 	UpdateMoments(Local, Me, Now);
 	PrevVisState = State;
+	UpdateSeatedView(Local, Me);
 
 	if (!bShow)
 	{
