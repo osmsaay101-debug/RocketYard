@@ -2063,9 +2063,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Ortak taban: 2D çizim (yol, degrade, kırpma, yazı), görev ekranı penceresi, sunucunun aynı kuralları adım adım yürütüp sonucu kendisinin verdiği oturum.
     2. Altı oyunun onaylanan konsepte göre taşınması; ödül ve cezalar bugünkü kurallarla kalır.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] 2 oyunculu PIE: altı ekran açılıyor, istemcide oynanıp sunucuda sonuçlanıyor, [E]/[Esc], uzaklaşma ve şok ekranı kapatıyor (ekran görüntüleri).
-    - [ ] Sonucu ve ödülü sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
+    - [x] Sonucu ve ödülü sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
+  - ⚠️ Kısmen: (PR #81) altı ekran oyunda, main'de. Kilit 28/28, eritme 27/27, elmas 29/29 geçti; pişirme 26/28, köstebek 33/36, zar 32/34 (yarıda kesildi) ve son düzeltmelerden sonra yeniden çalıştırılmadı. Zar masasına host'un oturamaması ile şok/uzaklaşma kapanışı doğrulanmadı; oyun içi deneme kullanıcıda.
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

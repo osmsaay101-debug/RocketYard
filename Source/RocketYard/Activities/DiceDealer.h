@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Activities/PrisonMiniGameActor.h"
+#include "Tactile/RYTactileStation.h"
 #include "DiceDealer.generated.h"
 
 class UBoxComponent;
@@ -26,9 +27,11 @@ struct FRYDiceRoll
 	UPROPERTY(BlueprintReadOnly) double ServerTime = 0.0;
 };
 
-/** Night-time dice against the house at the casino boat gangway, for in-game cash */
+/** Night-time dice against the house at the casino boat gangway, for in-game cash.
+ *  G-22: one player at a time on a 2D task screen (RYTaskDice). The screen sends the throw; the server takes the stake,
+ *  rolls, pays and answers with the faces; everybody near still sees the 3D dice tumble on the table. */
 UCLASS()
-class ROCKETYARD_API ADiceDealer : public APrisonMiniGameActor
+class ROCKETYARD_API ADiceDealer : public APrisonMiniGameActor, public IRYTactileStation
 {
 	GENERATED_BODY()
 
@@ -37,11 +40,17 @@ public:
 
 	virtual void BeginPlay() override;
 	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::Dice; }
-	virtual void HandleInput(APC_PrisonerController* Player, int32 Value) override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	// IRYTactileStation (G-22)
+	virtual ERYTask TaskGame() const override { return ERYTask::Dice; }
+	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
+	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
+	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
+	virtual float TactileRange() const override { return PlayRange; }
 
 	/** G-15: the last roll on the table (the dice land on these faces on every machine) */
 	UPROPERTY(ReplicatedUsing = OnRep_LastRoll, BlueprintReadOnly, Category = "RocketYard|Dice")
@@ -110,8 +119,26 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UBoxComponent> InteractBox;
 
-	/** The roll animation on the client takes about this long; no second bet before it ends */
-	TMap<TWeakObjectPtr<const APC_PrisonerController>, double> NextRollTime;
-	double TableBusyUntil = 0.0;
 	int32 SeenRollId = 0;
+
+	// ---- server
+	/** Takes the stake, rolls and pays; the answer goes to the player's screen */
+	void ServerRoll(APC_PrisonerController* Player, int32 Bet);
+	/** While somebody plays: the pocket changed, or morning came */
+	void ServerWatchTable();
+	/** Faces null: no roll (a refusal, or only news about the pocket) */
+	void ServerAnswer(APC_PrisonerController* Player, const TArray<uint8>* Faces, int32 Payout, int32 Error);
+	static int32 CoinsOf(const APC_PrisonerController* Player);
+
+	/** Who is at the table */
+	TWeakObjectPtr<APC_PrisonerController> TablePlayer;
+	/** One throw at a time: no second bet while the dice are in the air */
+	double TableBusyUntil = 0.0;
+	double LastRollTime = -1000.0;
+	/** What to tell a player who leaves before the dice have landed on the screen */
+	FString LastRollText;
+	int32 CoinsSent = 0;
+	/** When the player's screen was told that morning came (0: still night) */
+	double ClosedTime = 0.0;
+	double NextWatchTime = 0.0;
 };

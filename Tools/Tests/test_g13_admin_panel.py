@@ -53,7 +53,6 @@ def dump():
 G = unreal.GameplayStatics
 CHEAT = unreal.AdminCheat.INFINITE_ITEMS
 CHEAT_LABEL = "TUM ESYALAR SINIRSIZ"
-SLOW_SMELT = 100000.0   # no ore finishes smelting while the test runs, so the furnace never has metal ready
 
 
 def spc(k):
@@ -170,11 +169,8 @@ def s_prepare_furnace():
     S["furnace"] = f
     # G-15: the furnace [E] now needs the user within 350 cm (server check), so the host stands at its mouth
     T.pawn(0).set_actor_location(f.get_actor_location() + f.get_actor_forward_vector() * 170.0 + unreal.Vector(0.0, 0.0, 100.0), False, True)
-    S["smelt_sec"] = f.get_editor_property("smelt_duration_sec")
-    f.set_editor_property("smelt_duration_sec", SLOW_SMELT)
     q, r = furnace_state(f)
-    T.log("furnace %s at %s: queued=%d ready=%d smelt=%.1fs (slowed to %.0f s for the test)" %
-          (f.get_name(), f.get_actor_location(), q, r, S["smelt_sec"], SLOW_SMELT))
+    T.log("furnace %s at %s: queued=%d ready=%d" % (f.get_name(), f.get_actor_location(), q, r))
     if r > 0:
         T.log("furnace has %d metal ready: one [E] collects it first, so the ore path runs next" % r)
         furnace_interact()
@@ -194,11 +190,16 @@ def s_furnace_with_cheat():
         return
     S["q0"], S["r0"] = furnace_state(f)
     T.check("furnace has no metal ready (the [E] uses ore)", S["r0"] == 0, "ready=%d" % S["r0"])
-    furnace_interact(0.0)
-    furnace_interact(0.3)
+    furnace_interact()
 
 
 def c_furnace_with_cheat():
+    # G-22: [E] opens the smelting screen with one ore in the crucible
+    T.check("cheat on: [E] at the furnace opens the smelting screen without any ore", T.pawn(0).get_tactile_component().get_task_screen() is not None)
+    later(T.pawn(0).get_tactile_component(), "LocalRequestEnd")
+
+
+def c_furnace_left():
     st = stash(T.pawn(0))
     now = basket(st)
     T.check("cheat on: the furnace used nothing from the basket", now == S.get("basket"),
@@ -207,7 +208,7 @@ def c_furnace_with_cheat():
     if not f:
         return
     q, r = furnace_state(f)
-    T.check("cheat on: two [E] at the furnace queue 2 iron ore", q == S["q0"] + 2 and r == S["r0"],
+    T.check("cheat on: stepping back frees the furnace and makes no ore out of nothing", q == S["q0"] and r == S["r0"] and f.get_editor_property("worker") is None,
             "queued %d -> %d, ready %d -> %d" % (S["q0"], q, S["r0"], r))
 
 
@@ -240,12 +241,10 @@ def c_furnace_no_ore():
     f = furnace()
     if f and S.get("no_ore_check"):
         q, r = furnace_state(f)
-        T.check("cheat off, no ore: [E] at the furnace queues nothing", q == S["q1"] and r == S["r1"],
+        T.check("cheat off, no ore: [E] at the furnace opens nothing", q == S["q1"] and r == S["r1"] and f.get_editor_property("worker") is None,
                 "queued %d -> %d, ready %d -> %d" % (S["q1"], q, S["r1"], r))
         now = basket(stash(T.pawn(0)))
         T.check("cheat off, no ore: the basket did not change", now == S["basket1"], "before %s after %s" % (S["basket1"], now))
-    if f and "smelt_sec" in S:
-        f.set_editor_property("smelt_duration_sec", S["smelt_sec"])
 
 
 def s_client_toggle():
@@ -265,9 +264,10 @@ steps = [
     (0.5, c_before_cheat),
     (0.5, s_click_cheat),
     (1.0, c_cheat_on),
-    (0.7, s_prepare_furnace),     # closes the panel, slows the furnace, collects ready metal if any
+    (0.7, s_prepare_furnace),     # closes the panel, collects ready metal if any
     (1.0, s_furnace_with_cheat),
     (1.0, c_furnace_with_cheat),
+    (1.0, c_furnace_left),
     (0.5, s_cheat_off),
     (1.0, c_cheat_off),
     (1.0, c_furnace_no_ore),

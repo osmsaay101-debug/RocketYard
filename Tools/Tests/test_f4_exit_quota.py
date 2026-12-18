@@ -13,6 +13,9 @@ import os, sys, math, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
+# G-22: a thief mole (chance 20%) would open its task screen in the middle of this test: it waits for ever here
+unreal.get_default_object(unreal.FarmMole).set_editor_property("ambush_seconds", 100000.0)
+
 S = {"chops": 0, "carves": 0, "corn_picks": 0}
 V = unreal.Vector
 ST = unreal.TreeState

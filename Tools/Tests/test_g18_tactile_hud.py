@@ -3,12 +3,12 @@
 # client only (the host, standing next to it, sees nothing), with the station's title, its meters and the controls as
 # key caps. Stepping back ([E] / Esc) or putting the tool away fades it out.
 #   1) a station without HUD state (the G-15 test station): the fallback panel (its name, the hint as key caps)
-#   2) the grill (cooking): MANGAL, a doneness meter
+#   2) the grill (cooking): G-22, a 2D task screen instead of the panel: it opens and closes
 #   3) the rocket rig: ROKET - ..., the bolt meters
 #   4) a tool job: the fishing rod being charged (no station): OLTA ...
-#   5) the cell lock (the client locked up): KILIT, the feel and pick meters
-#   6) visual pass: the HOST works the grill, the rig, the rod, the arm wrestle table (client on the other side) and
-#      the cell lock, so the screenshots (T.shot = the host viewport) show the panel: hud_visual_*.png
+#   5) the cell lock (the client locked up): G-22, a 2D task screen instead of the panel: it opens and closes
+#   6) visual pass: the HOST works the rig, the rod, the arm wrestle table (client on the other
+#      side), so the screenshots (T.shot = the host viewport) show the panel: hud_visual_*.png
 # Screenshots: one per panel, from the client's view.
 import os, sys, time, traceback, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -308,22 +308,6 @@ def vshot(label, name):
     return f
 
 
-def v_grill():
-    it = unreal.InventoryItemData()
-    it.set_editor_property("item_id", "FishMeat")
-    it.set_editor_property("display_name", "Balik Eti")
-    it.set_editor_property("quantity", 2)
-    spawn(0).get_stash_component().add_legal_item(it)
-    g = grill(0).get_actor_location()
-    move_client(g + V(-200, 300, 100))
-    spawn(0).set_actor_location(g + V(110, 0, 100), False, True)
-
-
-def v_grill_begin():
-    host_look(grill(0).get_actor_location() + V(0, 0, 90))
-    later(grill(0), "Interact %s" % spc(0).get_path_name())
-
-
 def v_rig():
     st = site(0)
     m = S["rig_mid"]
@@ -382,37 +366,11 @@ def v_arm_end():
     later(tactile(1), "Debug_LocalInput 4", 0.1)
 
 
-def client_released():
-    return not srv_copy().get_stash_component().get_editor_property("is_in_solitary_cell")
-
-
-def v_lock():
-    """The host goes in only once the client's sentence is over (everyone in the cell at once loses the match)"""
-    if S.get("skip_client released"):
-        S["skip_lock up"] = True
-        T.log("visual pass: the client is still in the cell, the host lock shot is skipped")
-        return
-    move_client(spawn(0).get_actor_location())
-    later(T.gm(), "SendToSolitary %s" % spawn(0).get_path_name(), 0.5)
-
-
-def v_lock_stand():
-    spawn(0).set_actor_location(CELL_INSIDE + V(40, -30, 0), False, True)
-
-
-def v_lock_begin():
-    host_look(CELL_DOOR_SHUT)
-    later(cell(0), "Interact %s" % spc(0).get_path_name())
-
-
 def host_gone():
     return gone(0)
 
 
 VISUAL = [
-    (0.5, guard(v_grill)), (1.0, guard(v_grill_begin)),
-    soft_until("grill up", lambda: up(0) and station(0) == grill(0), 4.0),
-    (1.0, guard(vshot("grill up", "grill"))), (0.4, guard(host_cancel)), soft_until("grill gone", host_gone, 4.0),
     (0.5, guard(v_rig)), (1.0, guard(v_rig_begin)),
     soft_until("rig up", lambda: up(0) and station(0) == site(0), 4.0),
     (1.0, guard(vshot("rig up", "rocket_rig"))), (0.4, guard(host_cancel)), soft_until("rig gone", host_gone, 4.0),
@@ -422,13 +380,6 @@ VISUAL = [
     (0.5, guard(v_arm)), (1.2, guard(v_arm_join)),
     soft_until("arm wrestle up", lambda: up(0) and table() is not None and table().is_fight_on(), 5.0),
     (1.0, guard(vshot("arm wrestle up", "arm_wrestle"))), (0.3, guard(v_arm_end)), soft_until("arm wrestle gone", host_gone, 5.0),
-]
-
-VISUAL_LOCK = [
-    soft_until("client released", client_released, 70.0),
-    (0.5, guard(v_lock)), (1.5, guard(v_lock_stand)), (1.0, guard(v_lock_begin)),
-    soft_until("lock up", lambda: up(0) and station(0) == cell(0), 4.0),
-    (1.0, guard(vshot("lock up", "cell_lock"))), (0.4, guard(host_cancel)), soft_until("lock gone", host_gone, 4.0),
 ]
 
 steps = [
@@ -441,10 +392,10 @@ steps = [
     ("until", 4.0, cond(lambda: gone(1)), "test station panel gone"), (0.0, guard(hidden_check("test station"))),
     # 2) grill
     (0.5, guard(s_grill)), (1.2, guard(s_grill_begin)),
-    ("until", 4.0, cond(lambda: up(1) and station(1) == grill(1)), "grill panel up"),
-    (1.0, guard(panel_checks("grill", "MANGAL", 1))),
+    ("until", 4.0, cond(lambda: station(1) == grill(1) and tactile(1).get_task_screen() is not None), "grill screen up"),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "grill panel gone"), (0.0, guard(hidden_check("grill"))),
+    ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "grill screen gone"),
     # 3) rocket rig
     (0.5, guard(s_rig)), (1.2, guard(s_rig_begin)),
     ("until", 4.0, cond(lambda: up(1) and station(1) == site(1)), "rig panel up"),
@@ -461,11 +412,10 @@ steps = [
 ] + VISUAL + [
     # 5) cell lock
     (0.5, guard(s_lock_up)), (1.5, guard(s_cell_stand)), (1.0, guard(s_cell_begin)),
-    ("until", 4.0, cond(lambda: up(1) and station(1) == cell(1)), "lock panel up"),
-    (0.8, guard(panel_checks("cell lock", "KILIT", 1))),
+    ("until", 4.0, cond(lambda: station(1) == cell(1) and tactile(1).get_task_screen() is not None), "lock screen up"),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "lock panel gone"), (0.0, guard(hidden_check("cell lock"))),
-] + VISUAL_LOCK + [
+    ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "lock screen gone"),
 ]
 
 T.run("g18_tactile_hud", steps)

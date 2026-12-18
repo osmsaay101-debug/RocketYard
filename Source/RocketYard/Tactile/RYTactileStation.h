@@ -5,6 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include "UI/TaskScreen/RYTaskGame.h"
 #include "UObject/Interface.h"
 #include "RYTactileStation.generated.h"
 
@@ -164,7 +165,7 @@ class ROCKETYARD_API IRYTactileStation
 
 public:
 	/** Server: an input from a player in this station's session. Owner, range and rate are already checked. */
-	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) = 0;
+	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) {}
 
 	/** Server: the session of PC ended (finished, cancelled, walked off, tased...) */
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) {}
@@ -190,4 +191,24 @@ public:
 	/** G-18, owning client: what the mini-game HUD shows for Local working this station. Read replicated or local
 	 *  state only (never decides anything). False: the HUD shows only the title from GetName and TactileHint. */
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const { return false; }
+
+	// ---- G-22: stations played on a 2D task screen ----
+	// A station whose TaskGame is not None opens that screen on the player's machine when the session begins. The server
+	// runs the same rules (FRYTaskLogic) and replays the player's inputs; only its copy decides.
+
+	/** Which 2D screen this station opens (None: worked in the world) */
+	virtual ERYTask TaskGame() const { return ERYTask::None; }
+
+	/** Server: the numbers the rules start with (the order is the game's own); sent to the player too, so no secrets */
+	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const {}
+
+	/** Server: something happened in the server's rules (a pin set, a mole hit...): sounds for the others, counters */
+	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) {}
+
+	/** Server: the rules ended (Outcome 1 done, 2 failed). Pay out or punish here and write what the result card shows
+	 *  ("+45 Can"). The session ends with Finished right after this call */
+	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) {}
+
+	/** Server: a message of the screen that is not for the rules (the dice bet). Owner, range and rate are already checked */
+	virtual void TaskServerMessage(APC_PrisonerController* PC, int32 Id, int32 Value) {}
 };

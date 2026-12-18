@@ -4,6 +4,8 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
+#include "Tactile/RYTactileFX.h"
+#include "Tactile/RYTactileStation.h"
 #include "FarmCropPlot.generated.h"
 
 class USceneComponent;
@@ -28,20 +30,20 @@ enum class EFarmPlotState : uint8
 	Growing
 };
 
-/** G-15: the thief mole's chase, decided on the server and replicated */
+/** The thief mole above and below the soil, decided on the server and replicated (G-22: it stays near the robbed prisoner) */
 UENUM(BlueprintType)
 enum class EFarmMoleState : uint8
 {
-	/** runs away through the corn (slower than a running prisoner), leaving a dirt trail */
-	Sprinting,
-	/** stops, lifts its head and the glowing loot and looks around: the moment to hit it */
-	PausedPeek,
-	/** end of its life: digs in place (dirt fountain, loud), still hittable: the last chance */
+	/** out of a mound, head and the glowing loot up, looking around */
+	Peeking,
+	/** ducked: a quick dash through the soil to the next mound, leaving a dirt trail */
+	Sneaking,
+	/** the shovel hit it (on the robbed prisoner's task screen): squashed and dizzy */
+	Dazed,
+	/** it leaves: digs in place (dirt fountain, loud) */
 	Burrowing,
-	/** dived in with the loot: the hole closes, then the actor goes */
-	Gone,
-	/** hit: the stolen item lies on the ground, the mole is gone */
-	Whacked
+	/** dived in: the hole closes, then the actor goes */
+	Gone
 };
 
 UENUM(BlueprintType)
@@ -113,15 +115,14 @@ private:
 };
 
 /**
- * Thief Farm Mole: bursts out at your feet, steals 1 harvested item and flees through the corn; hit it to recover ONLY
- * what it stole (no bonus). G-15: a fair chase the players can follow, all decided on the server:
- * Sprinting (2-3 s, slower than a running prisoner) -> PausedPeek (1.2-1.8 s, head and the glowing loot up) -> ...;
- * at the end of its life Burrowing (2.5-3 s, still hittable) -> Gone (dives in with the loot). A hit in any of the
- * three live states drops the exact stolen item. Every machine shows a dirt trail, dust, the corn parting along its
- * path (MPC_Farm Mole0/1 + MoleTrail0..5) and plays squeaks / rustle / dig sounds from the replicated state.
+ * Thief Farm Mole: bursts out at your feet with up to 3 of your harvested things and dares you. G-22: a moment later the
+ * robbed prisoner's 2D task screen opens (RYTaskMole, 7 holes, 30 s); each thing knocked out of its mouth is given back by
+ * the server at once, what is left at the end (or when the prisoner walks off) is the mole's. This actor is the station.
+ * The server decides everything; the others see and hear the mole pop up and down around a few mounds near the victim:
+ * dirt trail, dust, the corn parting along its way (MPC_Farm Mole0/1 + MoleTrail0..5), squeaks and the blows.
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API AFarmMole : public AActor
+class ROCKETYARD_API AFarmMole : public AActor, public IRYTactileStation
 {
 	GENERATED_BODY()
 
@@ -132,11 +133,16 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<USceneComponent> MoleRoot;
+	// IRYTactileStation (G-22)
+	virtual ERYTask TaskGame() const override { return ERYTask::Mole; }
+	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
+	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
+	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
+	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
+	virtual FVector TactileAnchor() const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
-	TObjectPtr<USphereComponent> HitSphere;
+	TObjectPtr<USceneComponent> MoleRoot;
 
 	/** G-15: everything that is seen hangs here; clients smooth it between the server's position updates */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
@@ -155,11 +161,11 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> MoleNoseMesh;
 
-	/** Visual mesh of the stolen weed/corn carried on the mole's back as it flees (big and bobbing) */
+	/** Visual mesh of the stolen weed/corn the mole shows off (big and bobbing) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> CarriedLootMesh;
 
-	/** G-15: a glowing orb over the loot (colour of the item), brighter while the mole peeks */
+	/** G-15: a glowing orb over the loot (colour of the item) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> LootBeaconMesh;
 
@@ -192,21 +198,45 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UNiagaraSystem> WhackNiagara;
 
-	/** G-15 tuning. The prisoner walks at 340 and runs at 640 cm/s: a sprinting mole is faster than a walk, slower than a run */
+	/** G-22: most things one mole takes */
+	static constexpr int32 MaxStolenItems = 3;
+
+	/** G-22: from the burst at the victim's feet to the task screen */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
+	float AmbushSeconds = 0.7f;
+
+	/** G-22: how long the victim has to get the things back (the task screen's clock) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "5"))
+	float PlaySeconds = 30.f;
+
+	/** G-22: a victim busy with another window or job, or stunned: the mole waits about this long, then runs off */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
+	float BusyWaitSeconds = 32.f; // longer than the weed's keep-or-hand-over question
+
+	/** G-22: the victim walked on before the screen opened: farther than this, the mole comes up beside them again */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "200"))
+	float FollowDistance = 300.f;
+
+	/** G-22: farther from the place of the theft than this, the waiting mole gives up and keeps the loot */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "500"))
+	float GiveUpDistance = 2500.f;
+
+	/** G-22: the mounds it uses lie within this distance (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "60"))
+	float MoundRadius = 150.f;
+
+	/** Speed of the dash from mound to mound */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "50"))
 	float SprintSpeed = 400.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.2"))
-	float SprintSecondsMin = 2.0f;
+	float PeekSecondsMin = 0.9f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.2"))
-	float SprintSecondsMax = 3.0f;
+	float PeekSecondsMax = 1.6f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.2"))
-	float PeekSecondsMin = 1.2f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.2"))
-	float PeekSecondsMax = 1.8f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
+	float DazedSeconds = 0.8f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.5"))
 	float BurrowSecondsMin = 2.5f;
@@ -214,35 +244,32 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.5"))
 	float BurrowSecondsMax = 3.0f;
 
-	/** After this long (server) the next state change is the burrow */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
-	float ChaseLifeSeconds = 16.f;
-
 	/** How long the hole takes to close after the dive */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
 	float DiveSeconds = 0.9f;
 
-	/** Most it turns per second while running (a smooth, followable path, no jumps) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "30"))
-	float TurnRateDegrees = 220.f;
-
-	/** A dirt mound is left every this many cm while it runs */
+	/** A dirt mound is left every this many cm while it dashes */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "20"))
 	float TrailSpacing = 75.f;
 
-	/** Farthest a hit may come from (server, from the hitter's own position) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "100"))
-	float MaxWhackDistance = 520.f;
+	/** G-22: how many things the victim won back (a change: the thing flies out of its mouth) */
+	UPROPERTY(ReplicatedUsing = OnRep_ItemsWon, BlueprintReadOnly, Category = "RocketYard|Mole")
+	uint8 ItemsWon = 0;
 
+	/** It still has something, and what it shows off now (the next thing not won back yet) */
 	UPROPERTY(ReplicatedUsing = OnRep_StolenLoot, BlueprintReadOnly, Category = "RocketYard|Farming")
 	bool bHasStolenLoot = false;
 
 	UPROPERTY(ReplicatedUsing = OnRep_StolenLoot, BlueprintReadOnly, Category = "RocketYard|Farming")
 	FInventoryItemData StolenItem;
 
-	/** G-15 replicated chase state: what, since when (server clock) and for how long */
+	/** G-22 (server only): everything it took, one unit each */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Mole")
+	TArray<FInventoryItemData> StolenItems;
+
+	/** Replicated state: what, since when (server clock) and for how long */
 	UPROPERTY(ReplicatedUsing = OnRep_MoleState, BlueprintReadOnly, Category = "RocketYard|Mole")
-	EFarmMoleState MoleState = EFarmMoleState::Sprinting;
+	EFarmMoleState MoleState = EFarmMoleState::Peeking;
 
 	UPROPERTY(ReplicatedUsing = OnRep_MoleState, BlueprintReadOnly, Category = "RocketYard|Mole")
 	float StateStartServerTime = 0.f;
@@ -254,26 +281,16 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_MoleState, BlueprintReadOnly, Category = "RocketYard|Mole")
 	uint8 StateSeq = 0;
 
-	/** Who hit it (the hitter's machine plays the hit-stop) */
-	UPROPERTY(ReplicatedUsing = OnRep_WhackedBy, BlueprintReadOnly, Category = "RocketYard|Mole")
-	TObjectPtr<ACH_Prisoner> WhackedBy;
-
-	/** Called on Server right after spawn to steal 1 item from Victim and start fleeing through the cornfield. */
+	/** Server, right after the spawn: takes up to 3 things from Victim and starts popping up and down near them */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Farming")
 	void InitializeThiefTarget(ACH_Prisoner* Victim);
 
-	/** Server: a tool swing hit it. Works while Sprinting, PausedPeek and Burrowing, once per mole. */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Farming")
-	void ApplyHoeWhack(ACH_Prisoner* Whacker);
-
+	/** The victim's shovel hit the soil (on the task screen): the others hear the thud */
 	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_PlayMoleSFX(bool bInWhacked, const FVector& Location);
+	void Multicast_ShovelMiss();
 
-	/** Static helper to spawn a Thief Mole near a prisoner's feet (capped at 2 live moles). */
+	/** Static helper to spawn a Thief Mole near a prisoner's feet (at most 2 live moles, one per prisoner). */
 	static AFarmMole* TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, float Chance);
-
-	/** G-15 (server): the mole whose hit sphere a swing along the view ray reaches (server's own view), or null */
-	static AFarmMole* FindMoleOnSwingRay(UWorld* World, const FVector& Start, const FVector& Dir, float Range, const AActor* Ignore);
 
 	/** G-15 (tests): the ambush path with a 100% chance; returns the mole (null if nothing to steal / 2 moles out) */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Tests")
@@ -286,9 +303,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
 	float GetStateElapsed() const;
 
-	/** Sprinting, PausedPeek or Burrowing */
+	/** Not gone yet */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
-	bool IsLive() const;
+	bool IsLive() const { return MoleState != EFarmMoleState::Gone; }
 
 	/** Where it is seen on this machine (the smoothed body) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
@@ -308,44 +325,72 @@ private:
 	void OnRep_MoleState();
 
 	UFUNCTION()
-	void OnRep_WhackedBy();
-
-	void PlayHitStopOnce();
+	void OnRep_ItemsWon();
 
 	void RefreshCarriedLootVisual();
 	float GetServerNow() const;
 
-	// server
-	void EnterState(EFarmMoleState NewState, float Duration);
-	void ServerTickChase(float DeltaTime);
-	void PickRunDirection();
+	// ---- server
+	enum class EPhase : uint8
+	{
+		Waiting, // out, the victim's screen is not open yet
+		Playing, // the victim's session is on
+		Leaving
+	};
+	EPhase Phase = EPhase::Waiting;
 
-	// every machine (cosmetic)
-	void OnStateEnteredLocal(bool bFreshChange);
-	void TickCosmetics(float DeltaTime);
-	FLinearColor LootColor() const;
+	void EnterState(EFarmMoleState NewState, float Duration);
+	void EnterPeek();
+	void ServerTickMole();
+	/** Opens the victim's screen, or waits while they are busy, or gives up */
+	void ServerTryBegin();
+	/** Digs away with what it still has */
+	void ServerLeave();
+	/** The mounds around Spot */
+	void ServerSettleAt(const FVector& Spot);
+	/** "2 Misir, 1 Mor Tomurcuk": the things won back, or those it still has */
+	FString ServerLootText(bool bWonBack, const TCHAR* Sign) const;
+	void ServerShowNextLoot();
+	bool IsVictim(const APC_PrisonerController* PC) const;
+	void TellVictim(const FString& Message, ENotifySeverity Severity) const;
 
 	TWeakObjectPtr<ACH_Prisoner> VictimPrisoner;
-	float LifeTimer = 0.f;
-	float TurnTimer = 0.f;
-	float DesiredYaw = 0.f;
-	FVector MoveDir = FVector(1.f, 0.f, 0.f);
-	float BaseZ = 0.f;
-	float GroundZ = 0.f;
-	float GroundSampleTimer = 0.f;
+	/** For each of StolenItems: taken out of the secret stash (else the basket), and given back already */
+	TArray<bool> StolenFromSecret;
+	TArray<bool> StolenGivenBack;
+	TArray<FVector> Mounds;
+	int32 MoundIndex = 0;
+	FVector AmbushLoc = FVector::ZeroVector;
+	FVector HomeLoc = FVector::ZeroVector;
+	FVector DashFrom = FVector::ZeroVector;
+	FVector DashTo = FVector::ZeroVector;
+	float NextTryTime = 0.f;
+	float GiveUpTime = 0.f;
+	float PlayStartTime = 0.f;
 
 	ADenseCornfieldManager* GetField() const;
 	mutable TWeakObjectPtr<ADenseCornfieldManager> CachedField;
 
-	// cosmetic, local
+	// ---- every machine (cosmetic)
+	void OnStateEnteredLocal(bool bFreshChange);
+	void TickCosmetics(float DeltaTime);
+	void PlayItemWon();
+	FLinearColor LootColor() const;
+	/** This machine's player has this mole's task screen open: the screen makes the noises then */
+	bool LocalPlaysHere() const;
+
 	int32 ShownStateSeq = -1;
-	bool bHitStopPlayed = false;
 	bool bHasMound = false;
 	bool bShownAny = false;
+	FName ShownLootId = NAME_None;
+	FLinearColor ShownLootColor = FLinearColor::White;
 	FVector LootRestLoc = FVector(-12.f, 0.f, 34.f);
 	FVector SmoothLoc = FVector::ZeroVector;
 	FRotator SmoothRot = FRotator::ZeroRotator;
 	bool bSmoothInit = false;
+	/** How far out of the soil (0 under, 1 up) and the squash of a blow, with overshoot */
+	FRYSpring UpSpring;
+	FRYSpring SquashSpring;
 	float SqueakTimer = 0.6f;
 	float RustleTimer = 0.f;
 	float DustTimer = 0.f;
@@ -613,10 +658,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	TArray<FFarmAvoidZone> AvoidZones;
 
-	/** G-06: a fleeing mole turns back once it is this share of the field's smaller half-size from the centre */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming", meta = (ClampMin = "0.1", ClampMax = "1.0"))
-	float MoleLeashFraction = 0.74f;
-
 	/** G-06: the corn material reads the players' places and the last picked cob from here (MPC_Farm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UMaterialParameterCollection> FarmParams;
@@ -626,10 +667,6 @@ public:
 	float CornBoundsScale = 1.3f;
 
 	virtual void Tick(float DeltaSeconds) override;
-
-	/** G-06: the field's centre and half-size (the mole's leash) */
-	FVector GetFieldCenter() const { return GetActorLocation(); }
-	float GetMoleLeashRadius() const { return FMath::Min(HalfExtentX, HalfExtentY) * MoleLeashFraction; }
 
 	/** G-06 (every machine, cosmetic): the corn around Location shakes for a moment (a cob was picked) */
 	void NotifyHarvestPulse(const FVector& Location);
@@ -646,7 +683,7 @@ public:
 	/** G-06/G-15: the ground under (X, Y): static things only, on the farm plateau; false if none */
 	bool SampleGroundZ(float WorldX, float WorldY, float& OutZ) const;
 
-	/** G-06/G-15: inside one of the spots where nothing grows (and no mole runs) */
+	/** G-06/G-15: inside one of the spots where nothing grows (and no mole comes up) */
 	bool IsInsideAvoidZone(float WorldX, float WorldY) const;
 
 	/** G-15: the dirt mounds the moles leave (pooled, cosmetic, on every machine with a screen) */

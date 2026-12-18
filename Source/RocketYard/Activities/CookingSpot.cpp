@@ -3,17 +3,18 @@
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Core/GS_IslandState.h"
-#include "GameFramework/GameStateBase.h"
 #include "Core/PC_PrisonerController.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/World.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
+#include "UI/TaskScreen/RYTaskCooking.h"
 
 namespace
 {
@@ -31,9 +32,6 @@ ACookingSpot::ACookingSpot()
 void ACookingSpot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(ACookingSpot, CurrentNeedleSpeed);
-	DOREPLIFETIME(ACookingSpot, CurrentZoneStart);
-	DOREPLIFETIME(ACookingSpot, CurrentZoneWidth);
 	DOREPLIFETIME(ACookingSpot, CookState);
 }
 
@@ -62,112 +60,51 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// G-15: the meat goes on the grill in front of the player (one cook at a time)
+	// The meat goes on the grill and the cook's screen opens (one cook at a time)
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
-	if (Tactile)
+	if (!Tactile)
 	{
-		if (CookState.bActive)
+		return;
+	}
+	if (CookState.bActive)
+	{
+		if (CookState.Cook != GetPrisoner(Player))
 		{
-			if (CookState.Cook != GetPrisoner(Player))
-			{
-				Tell(Player, TEXT("Mangalda baskasi pisiriyor, bekle."));
-			}
-			return;
+			Tell(Player, TEXT("Mangalda baskasi pisiriyor, bekle."));
 		}
-		if (Tactile->GetActiveStation() != nullptr)
-		{
-			return; // busy at another station
-		}
-		// the meat goes on the grill now: stepping away later does not give it back
-		if (GetPrisoner(Player)->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
-		{
-			Tell(Player, TEXT("Pisirecek balik eti yok. Envanterde baligin icini cikar."));
-			return;
-		}
-		const AGameStateBase* GSB = GetWorld()->GetGameState();
-		CookState.bActive = true;
-		CookState.Cook = GetPrisoner(Player);
-		CookState.Side = 0;
-		CookState.FirstGrade = 0; // (Flips keeps counting across cooks: a flip is never missed on a client)
-		CookState.SideStartServerTime = GSB ? GSB->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
-		CookState.Speed = FMath::FRandRange(0.28f, 0.42f);
-		CookState.ZoneStart = FMath::FRandRange(0.55f, 0.78f);
-		CookState.ZoneWidth = 0.14f;
-		CurrentNeedleSpeed = CookState.Speed;
-		CurrentZoneStart = CookState.ZoneStart;
-		CurrentZoneWidth = CookState.ZoneWidth;
-		TactileCook = Player;
-		Tactile->ServerBeginSession(this);
-		SetActorTickEnabled(true);
-		ForceNetUpdate();
-		OnRep_CookState();
 		return;
 	}
-
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	FCookingAttempt Attempt;
-	Attempt.StartTime = Now;
-	Attempt.NeedleSpeed = FMath::FRandRange(0.28f, 0.42f);
-	Attempt.ZoneStart = FMath::FRandRange(0.55f, 0.78f);
-	Attempt.ZoneWidth = 0.14f;
-
-	CurrentNeedleSpeed = Attempt.NeedleSpeed;
-	CurrentZoneStart = Attempt.ZoneStart;
-	CurrentZoneWidth = Attempt.ZoneWidth;
-	ActiveAttempts.Add(Player, Attempt);
-
-	Player->Client_OpenMiniGame(this);
-}
-
-void ACookingSpot::HandleInput(APC_PrisonerController* Player, int32 Value)
-{
-	if (!HasAuthority() || !Player || !GetWorld())
+	if (Tactile->GetActiveStation() != nullptr)
 	{
+		return; // busy at another station
+	}
+	UCOMP_PrisonerStash* Stash = GetPrisoner(Player)->GetStashComponent();
+	if (!Stash || Stash->CountItem(false, FishMeatId) == 0)
+	{
+		Tell(Player, TEXT("Pisirecek balik eti yok. Envanterde baligin icini cikar."));
 		return;
 	}
-
-	if (Value < 0)
+	const int32 Flips = CookState.Flips;
+	CookState = FRYCookState();
+	CookState.bActive = true;
+	CookState.Cook = GetPrisoner(Player);
+	CookState.Flips = Flips;
+	TactileCook = Player;
+	SyncTimer = 0.f;
+	if (!Tactile->ServerBeginSession(this) || !Tactile->IsWorkingAt(this))
 	{
-		ActiveAttempts.Remove(Player);
+		ClearGrill(); // the screen did not open (another window is up): the meat stays in the bag
 		return;
 	}
-
-	FCookingAttempt Attempt;
-	if (!ActiveAttempts.RemoveAndCopyValue(Player, Attempt))
+	// the meat is taken now: stepping away later does not give it back
+	Stash->TakeItem(false, FishMeatId, 1);
+	if (const FRYTaskLogic* Task = Tactile->GetServerTask())
 	{
-		Player->Client_MiniGameFeedback(TEXT("Pisirme oturumu bulunamadi."), false, true);
-		return;
+		SyncCook(*Task);
 	}
-
-	ACH_Prisoner* Prisoner = GetPrisoner(Player);
-	if (!Prisoner || !Prisoner->GetStashComponent() || Prisoner->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
-	{
-		Player->Client_MiniGameFeedback(TEXT("Balik eti kalmamis."), false, true);
-		return;
-	}
-
-	// Server computes cooking quality purely from elapsed time since session start (client Value is ignored)
-	const double Elapsed = FMath::Max(0.0, GetWorld()->GetTimeSeconds() - Attempt.StartTime);
-	const float ServerNeedlePos = FMath::Clamp(static_cast<float>(Elapsed) * Attempt.NeedleSpeed, 0.f, 1.f);
-	const float ZoneCenter = Attempt.ZoneStart + Attempt.ZoneWidth * 0.5f;
-	const bool bPerfect = FMath::Abs(ServerNeedlePos - ZoneCenter) <= Attempt.ZoneWidth * 0.30f;
-	const bool bEdible = ServerNeedlePos <= (Attempt.ZoneStart + Attempt.ZoneWidth);
-
-	const float Healing = bPerfect ? 45.f : (bEdible ? 25.f : 5.f);
-	const bool bGood = bPerfect || bEdible;
-	Prisoner->Heal(Healing);
-	Player->Client_MiniGameFeedback(
-		bPerfect ? TEXT("Nefis oldu! +45 Can") : (bEdible ? TEXT("Yenir. +25 Can") : TEXT("Komur oldu... +5 Can")),
-		bGood, true);
-
-	// After curfew the smell gives the cook away
-	const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
-	AAI_GuardPatrol* Guard = Island && Island->CurrentPhase == EDayPhase::Night ? AAI_GuardPatrol::FindNearest(GetWorld(), GetActorLocation(), 3000.f) : nullptr;
-	if (Guard)
-	{
-		Guard->DirectToLocation(GetActorLocation() + (Guard->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * 150.f, 5.f, GetActorLocation());
-		Tell(Player, TEXT("Koku yayildi, gardiyan mangala bakmaya geliyor. Uzaklas!"));
-	}
+	SetActorTickEnabled(true);
+	ForceNetUpdate();
+	OnRep_CookState();
 }
 
 FText ACookingSpot::GetInteractPrompt_Implementation() const
@@ -176,7 +113,7 @@ FText ACookingSpot::GetInteractPrompt_Implementation() const
 }
 
 // ---------------------------------------------------------------------------------------------------------------
-// G-15: cooking on the grill
+// G-22: the world side of the cooking screen
 // ---------------------------------------------------------------------------------------------------------------
 
 namespace
@@ -186,194 +123,97 @@ namespace
 	const FLinearColor MeatGolden(0.80f, 0.48f, 0.14f);
 	const FLinearColor MeatBurnt(0.05f, 0.04f, 0.035f);
 	constexpr float FlipAnimSeconds = 0.32f;
-}
+	constexpr float SyncSeconds = 0.2f;
+	constexpr float BurntDoneness = 1.25f;
 
-float ACookingSpot::GetDoneness() const
-{
-	if (!CookState.bActive || !GetWorld())
+	/** Raw pink -> pale -> golden -> brown -> coal, at the same points as the screen */
+	FLinearColor MeatColor(float D)
 	{
-		return 0.f;
-	}
-	const AGameStateBase* GSB = GetWorld()->GetGameState();
-	const double Now = GSB ? GSB->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
-	return FMath::Max(0.f, static_cast<float>(Now - CookState.SideStartServerTime) * CookState.Speed);
-}
-
-uint8 ACookingSpot::GradeOf(float Doneness) const
-{
-	// the old screen's rule: near the zone's middle = perfect; taken off before the zone ends = edible
-	const float Center = CookState.ZoneStart + CookState.ZoneWidth * 0.5f;
-	if (FMath::Abs(Doneness - Center) <= CookState.ZoneWidth * 0.30f)
-	{
-		return 2;
-	}
-	// still raw (well short of the zone) is not food; past the zone it is coal
-	if (Doneness < CookState.ZoneStart * 0.6f)
-	{
-		return 0;
-	}
-	return Doneness <= CookState.ZoneStart + CookState.ZoneWidth ? 1 : 0;
-}
-
-FText ACookingSpot::TactileHint() const
-{
-	return FText::FromString(TEXT("[Sol Tik] Altin rengi olunca cevir, sonra tekrar Sol Tik ile al   [E] Birak"));
-}
-
-bool ACookingSpot::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
-{
-	const UWorld* World = GetWorld();
-	if (!World || !CookState.bActive || (Local && CookState.Cook && CookState.Cook.Get() != Local))
-	{
-		return false;
-	}
-	const double Now = World->GetTimeSeconds();
-	// Flips only ever goes up (over every cook on this grill): a change counts as a flip only while the second side is on
-	if (HudFlips < 0 || CookState.Flips < HudFlips || CookState.Side == 0)
-	{
-		HudFlips = CookState.Flips; // first look, or a new cook (its first side)
-		if (CookState.Side == 0)
+		const FLinearColor Brown = MeatGolden * 0.7f;
+		if (D < 0.4f)
 		{
-			HudFlipTime = -100.0;
+			return FLinearColor::LerpUsingHSV(MeatRaw, MeatPale, FMath::Clamp(D / 0.4f, 0.f, 1.f));
 		}
+		if (D < 0.7f)
+		{
+			return FMath::Lerp(MeatPale, MeatGolden, (D - 0.4f) / 0.3f);
+		}
+		if (D < 1.05f)
+		{
+			return FMath::Lerp(MeatGolden, Brown, (D - 0.7f) / 0.35f);
+		}
+		return FMath::Lerp(Brown, MeatBurnt, FMath::Clamp((D - 1.05f) / 0.35f, 0.f, 1.f));
 	}
-	if (CookState.Flips > HudFlips)
-	{
-		HudFlips = CookState.Flips;
-		HudFlipTime = Now;
-	}
-
-	// The bar runs from raw (0) to coal (AutoRemoveDoneness); the perfect band is GradeOf's "near the zone's middle"
-	const float Doneness = GetDoneness();
-	const float Span = FMath::Max(0.1f, AutoRemoveDoneness);
-	const float Center = CookState.ZoneStart + CookState.ZoneWidth * 0.5f;
-	const float PerfectMin = Center - CookState.ZoneWidth * 0.30f;
-	const float PerfectMax = Center + CookState.ZoneWidth * 0.30f;
-	const float ZoneEnd = CookState.ZoneStart + CookState.ZoneWidth;
-	const uint8 Grade = GradeOf(Doneness);
-	const bool bRaw = Doneness < CookState.ZoneStart * 0.6f;
-	const bool bBurnt = Doneness > ZoneEnd;
-	const bool bPastPerfect = Grade == 1 && Doneness > PerfectMax;
-
-	ERYTactileHudTone Tone = ERYTactileHudTone::Neutral;
-	FText Word = INVTEXT("CIG");
-	FText Status = INVTEXT("Cig... bekle");
-	if (Grade == 2)
-	{
-		Tone = ERYTactileHudTone::Good;
-		Word = INVTEXT("ALTIN");
-		Status = CookState.Side == 0 ? INVTEXT("Mukemmel! Simdi cevir!") : INVTEXT("Mukemmel! Simdi al!");
-	}
-	else if (bBurnt)
-	{
-		Tone = ERYTactileHudTone::Bad;
-		Word = INVTEXT("YANIK");
-		Status = INVTEXT("Yandi! Hemen al!");
-	}
-	else if (bPastPerfect)
-	{
-		Tone = ERYTactileHudTone::Warn;
-		Word = INVTEXT("KOYU");
-		Status = INVTEXT("Dikkat: yaniyor!");
-	}
-	else if (!bRaw)
-	{
-		Tone = ERYTactileHudTone::Neutral;
-		Word = INVTEXT("PEMBE");
-		Status = INVTEXT("Kizariyor...");
-	}
-
-	Out.Title = INVTEXT("MANGAL");
-	if (CookState.Side == 0)
-	{
-		Out.Subtitle = INVTEXT("Ilk yuz ateste");
-	}
-	else
-	{
-		// grade 0 is raw or burnt alike (GradeOf): "kotu" covers both
-		Out.Subtitle = CookState.FirstGrade == 2 ? INVTEXT("Ikinci yuz ateste (ilk yuz: mukemmel)")
-			: (CookState.FirstGrade == 1 ? INVTEXT("Ikinci yuz ateste (ilk yuz: yenir)") : INVTEXT("Ikinci yuz ateste (ilk yuz: kotu)"));
-	}
-	Out.Progress = CookState.Side == 0 ? 0.f : 0.5f;
-	Out.ProgressText = CookState.Side == 0 ? INVTEXT("Yuz 1/2") : INVTEXT("Yuz 2/2");
-
-	Out.Meters.Reserve(1);
-	Out.Controls.Reserve(2);
-	FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
-	M.Label = INVTEXT("PISME");
-	M.Value = FMath::Clamp(Doneness / Span, 0.f, 1.f);
-	M.ZoneMin = FMath::Clamp(PerfectMin / Span, 0.f, 1.f);
-	M.ZoneMax = FMath::Clamp(PerfectMax / Span, 0.f, 1.f);
-	M.Tone = Tone;
-	M.ValueText = Word;
-
-	if (Now - HudFlipTime < 0.9)
-	{
-		Out.Status = INVTEXT("Cevrildi!");
-		Out.StatusTone = ERYTactileHudTone::Good;
-	}
-	else
-	{
-		Out.Status = Status;
-		Out.StatusTone = Tone;
-	}
-	Out.Controls.Emplace(INVTEXT("LMB"), CookState.Side == 0 ? INVTEXT("Cevir") : INVTEXT("Atesten al"), Grade == 2 || bBurnt);
-	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
-	return true;
 }
 
-void ACookingSpot::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
+void ACookingSpot::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
 {
-	if (!HasAuthority() || !CookState.bActive || !PC || TactileCook.Get() != PC || Action != ERYTactileAction::Press)
+	// RYCooking::EParam
+	Out = { CookSpeed, CoalDoneness };
+}
+
+void ACookingSpot::SyncCook(const FRYTaskLogic& Logic)
+{
+	const RYCooking::FLogic& Rules = static_cast<const RYCooking::FLogic&>(Logic);
+	CookState.Side = static_cast<uint8>(Rules.Top);
+	CookState.bHeld = !Rules.OnGrate();
+	CookState.Doneness = static_cast<float>(Rules.OnFire());
+	CookState.TopDoneness = static_cast<float>(Rules.Done[Rules.Top]);
+	if (Rules.OnGrate())
+	{
+		const RYCooking::FPoint At = RYCooking::GrateUV(Rules.X, Rules.Y);
+		CookState.GrateU = static_cast<float>(At.X);
+		CookState.GrateV = static_cast<float>(At.Y);
+	}
+}
+
+void ACookingSpot::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
+{
+	if (!HasAuthority() || !CookState.bActive || TactileCook.Get() != PC)
 	{
 		return;
 	}
-	const uint8 Grade = GradeOf(GetDoneness());
-	if (CookState.Side == 0)
+	if (Event.Id == RYCooking::EvFlip)
 	{
-		// flip: the other side goes on the fire (a little faster or slower, a new sweet spot)
-		const AGameStateBase* GSB = GetWorld()->GetGameState();
-		CookState.FirstGrade = Grade;
-		CookState.Side = 1;
 		++CookState.Flips;
-		CookState.SideStartServerTime = GSB ? GSB->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
-		CookState.Speed = FMath::FRandRange(0.30f, 0.46f);
-		CookState.ZoneStart = FMath::FRandRange(0.50f, 0.72f);
-		ForceNetUpdate();
-		OnRep_CookState();
-		Tell(PC, Grade == 2 ? TEXT("Tam kivaminda cevirdin!") : (Grade == 1 ? TEXT("Cevirdin.") : TEXT("Alt tarafi yandi...")));
-		return;
 	}
-	FinishTactileCook(PC, Grade);
-}
-
-void ACookingSpot::FinishTactileCook(APC_PrisonerController* PC, uint8 SecondGrade)
-{
-	const uint8 First = CookState.FirstGrade;
-	CookState.bActive = false;
-	CookState.Cook = nullptr;
+	SyncCook(Logic);
 	ForceNetUpdate();
 	OnRep_CookState();
+}
+
+void ACookingSpot::ClearGrill()
+{
+	CookState.bActive = false;
+	CookState.Cook = nullptr;
 	TactileCook.Reset();
-	if (URYTactileComponent* T = URYTactileComponent::FindFor(PC))
+	ForceNetUpdate();
+	OnRep_CookState();
+}
+
+void ACookingSpot::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
+{
+	if (!HasAuthority() || !CookState.bActive || TactileCook.Get() != PC)
 	{
-		if (T->GetActiveStation() == this)
-		{
-			T->ServerEndSession(ERYTactileEndReason::Finished);
-		}
+		return;
 	}
+	ClearGrill();
+	LastServerGrade = Grade;
 	ACH_Prisoner* Prisoner = GetPrisoner(PC);
-	if (!PC || !Prisoner)
+	if (!Prisoner)
 	{
 		return; // the meat was taken when it went on the grill
 	}
-	const bool bPerfect = First == 2 && SecondGrade == 2;
-	const bool bEdible = First >= 1 && SecondGrade >= 1;
-	LastServerGrade = bPerfect ? 2 : (bEdible ? 1 : 0);
-	Prisoner->Heal(bPerfect ? 45.f : (bEdible ? 25.f : 5.f));
-	Tell(PC, bPerfect ? TEXT("Nefis oldu! +45 Can") : (bEdible ? TEXT("Yenir. +25 Can") : TEXT("Komur oldu... +5 Can")),
-		bEdible ? ENotifySeverity::Success : ENotifySeverity::Warning);
+	const float Healing = Grade >= 2 ? 45.f : (Grade == 1 ? 25.f : 5.f);
+	Prisoner->Heal(Healing);
+	OutReward = FString::Printf(TEXT("+%d Can"), FMath::RoundToInt(Healing));
+	Tell(PC, Grade >= 2 ? TEXT("Nefis oldu! +45 Can") : (Grade == 1 ? TEXT("Yenir. +25 Can") : TEXT("Komur oldu... +5 Can")),
+		Grade >= 1 ? ENotifySeverity::Success : ENotifySeverity::Warning);
+	SmellAtNight(PC);
+}
 
+void ACookingSpot::SmellAtNight(APC_PrisonerController* PC)
+{
 	const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
 	AAI_GuardPatrol* Guard = Island && Island->CurrentPhase == EDayPhase::Night ? AAI_GuardPatrol::FindNearest(GetWorld(), GetActorLocation(), 3000.f) : nullptr;
 	if (Guard)
@@ -389,32 +229,7 @@ void ACookingSpot::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndR
 	{
 		return;
 	}
-	// stepped back: the meat comes off the grill unfinished (still in the bag)
-	CookState.bActive = false;
-	CookState.Cook = nullptr;
-	TactileCook.Reset();
-	ForceNetUpdate();
-	OnRep_CookState();
-}
-
-void ACookingSpot::TactileLocalBegin(ACH_Prisoner* Prisoner)
-{
-	// G-18: the HUD starts from the grill as it is now (no "flipped" left over from an earlier cook)
-	HudFlips = CookState.Flips;
-	HudFlipTime = -100.0;
-	if (URYTactileComponent* T = Prisoner ? Prisoner->GetTactileComponent() : nullptr)
-	{
-		// a spatula in hand
-		T->LocalShowHeldProp(nullptr, URYTactileFX::PaintMaterial(), FVector(42.f, 16.f, -17.f), FRotator(-20.f, 8.f, 0.f), FVector(26.f, 7.f, 1.2f));
-	}
-}
-
-void ACookingSpot::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
-{
-	if (Action == ERYTactileAction::Press && Prisoner && Prisoner->GetTactileComponent())
-	{
-		Prisoner->GetTactileComponent()->LocalKickProp(0.8f);
-	}
+	ClearGrill(); // stepped back: the meat comes off the grill unfinished and is lost
 }
 
 void ACookingSpot::Tick(float DeltaSeconds)
@@ -428,14 +243,13 @@ void ACookingSpot::Tick(float DeltaSeconds)
 		{
 			TactileServerEnded(PC, ERYTactileEndReason::Interrupted);
 		}
-		else if (GetDoneness() > AutoRemoveDoneness)
+		else if ((SyncTimer -= DeltaSeconds) <= 0.f)
 		{
-			// left on the fire: coal, it comes off by itself
-			if (CookState.Side == 0)
+			SyncTimer = SyncSeconds;
+			if (const FRYTaskLogic* Task = T->GetServerTask())
 			{
-				CookState.FirstGrade = 0;
+				SyncCook(*Task);
 			}
-			FinishTactileCook(PC, 0);
 		}
 	}
 	UpdateCookVisuals(DeltaSeconds);
@@ -455,7 +269,10 @@ void ACookingSpot::OnRep_CookState()
 		{
 			const FVector At = GetActorTransform().TransformPosition(GrillOffset);
 			URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Steam(6));
-			URYTactileFX::Sound(this, SizzleSound, ERYProcSfx::Sizzle, At, 0.9f, 1.15f);
+			if (!(CookState.Cook && CookState.Cook->IsLocallyControlled())) // the cook hears it from the screen
+			{
+				URYTactileFX::Sound(this, SizzleSound, ERYProcSfx::Sizzle, At, 0.9f, 1.15f);
+			}
 		}
 	}
 	SeenFlips = CookState.Flips;
@@ -503,6 +320,7 @@ void ACookingSpot::UpdateCookVisuals(float DeltaSeconds)
 		Meat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Meat->SetupAttachment(RootComponent);
 		Meat->RegisterComponent();
+		Meat->SetVisibility(false);
 		MeatMid = URYTactileFX::Paint(Meat, MeatRaw, 0.3f); // its own colour reads through the fire light
 	}
 	if (!Meat)
@@ -513,6 +331,7 @@ void ACookingSpot::UpdateCookVisuals(float DeltaSeconds)
 	{
 		FlipAnim = 0.f;
 	}
+	const bool bWasShown = Meat->IsVisible();
 	Meat->SetVisibility(CookState.bActive);
 	if (Pan)
 	{
@@ -524,35 +343,20 @@ void ACookingSpot::UpdateCookVisuals(float DeltaSeconds)
 		return;
 	}
 
-	const float P = GetDoneness();
-	const float ZoneEnd = CookState.ZoneStart + CookState.ZoneWidth;
-	const float Center = CookState.ZoneStart + CookState.ZoneWidth * 0.5f;
-	FLinearColor Col;
-	// raw pink -> pale -> golden by the time the zone opens (the cue to flip), deeper gold to the zone's end, then coal
-	const float PaleAt = CookState.ZoneStart * 0.6f;
-	if (P < PaleAt)
+	if (!bWasShown)
 	{
-		Col = FLinearColor::LerpUsingHSV(MeatRaw, MeatPale, FMath::Clamp(P / FMath::Max(0.05f, PaleAt), 0.f, 1.f));
+		ShownDoneness = 0.f;
+		ShownLift = 0.f;
+		ShownGrate = FVector2D(CookState.GrateU, CookState.GrateV);
 	}
-	else if (P < CookState.ZoneStart)
-	{
-		Col = FMath::Lerp(MeatPale, MeatGolden, FMath::Clamp((P - PaleAt) / FMath::Max(0.01f, CookState.ZoneStart - PaleAt), 0.f, 1.f));
-	}
-	else if (P < Center)
-	{
-		Col = MeatGolden;
-	}
-	else if (P < ZoneEnd)
-	{
-		Col = FMath::Lerp(MeatGolden, MeatGolden * 0.7f, FMath::Clamp((P - Center) / (ZoneEnd - Center), 0.f, 1.f));
-	}
-	else
-	{
-		Col = FMath::Lerp(MeatGolden * 0.7f, MeatBurnt, FMath::Clamp((P - ZoneEnd) / 0.25f, 0.f, 1.f));
-	}
+	const float P = CookState.Doneness;
+	// from above one sees the top side and some of the browned edge
+	ShownDoneness = FMath::FInterpTo(ShownDoneness, FMath::Max(CookState.TopDoneness, P * 0.75f), DeltaSeconds, 6.f);
+	ShownLift = FMath::FInterpTo(ShownLift, CookState.bHeld ? 7.f : 0.f, DeltaSeconds, 12.f);
+	ShownGrate = FMath::Vector2DInterpTo(ShownGrate, FVector2D(CookState.GrateU, CookState.GrateV), DeltaSeconds, 10.f);
 	if (MeatMid)
 	{
-		MeatMid->SetVectorParameterValue(TEXT("Color"), Col);
+		MeatMid->SetVectorParameterValue(TEXT("Color"), MeatColor(ShownDoneness));
 	}
 
 	// the flip: a hop and a half turn
@@ -565,29 +369,31 @@ void ACookingSpot::UpdateCookVisuals(float DeltaSeconds)
 		Hop = 4.f * A * (1.f - A) * 9.f;
 		Turn = 180.f * A;
 	}
-	const float Sizzle = FMath::Sin(GetWorld()->GetTimeSeconds() * 37.f) * 0.25f * FMath::Clamp(P, 0.f, 1.f);
-	Meat->SetRelativeLocation(GrillOffset + FVector(0.f, 0.f, 2.6f + Hop + Sizzle));
+	const float Sizzle = CookState.bHeld ? 0.f : FMath::Sin(GetWorld()->GetTimeSeconds() * 37.f) * 0.25f * FMath::Clamp(P, 0.f, 1.f);
+	const FVector MeatAt = GrillOffset + FVector((ShownGrate.X - 0.5f) * 30.f, (ShownGrate.Y - 0.5f) * 24.f, 2.6f);
+	Meat->SetRelativeLocation(MeatAt + FVector(0.f, 0.f, ShownLift + Hop + Sizzle));
 	Meat->SetRelativeRotation(FRotator(0.f, 20.f, Turn));
 	Meat->SetRelativeScale3D(FVector(0.30f, 0.16f, 0.05f) * (1.f - 0.08f * FMath::Clamp(P, 0.f, 1.2f)));
 
-	// smoke and sizzle grow as it cooks, black once it burns
-	const FVector At = GetActorTransform().TransformPosition(GrillOffset + FVector(0.f, 0.f, 4.f));
+	// smoke and sizzle grow as it cooks, black once it burns; off the grate it only steams a little
+	const FVector At = GetActorTransform().TransformPosition(MeatAt + FVector(0.f, 0.f, 1.4f));
 	SmokeTimer -= DeltaSeconds;
 	if (DeltaSeconds > 0.f && SmokeTimer <= 0.f)
 	{
-		SmokeTimer = FMath::Clamp(0.55f - 0.35f * P, 0.12f, 0.55f);
+		SmokeTimer = FMath::Clamp(0.55f - 0.3f * P, 0.12f, 0.55f) * (CookState.bHeld ? 2.f : 1.f);
 		++LocalSmokePuffs;
-		const bool bBurning = P > ZoneEnd;
+		const bool bBurning = P > BurntDoneness && !CookState.bHeld;
 		const float Grey = bBurning ? 0.06f : FMath::Lerp(0.75f, 0.35f, FMath::Clamp(P, 0.f, 1.f));
 		URYTactileFX::Burst(this, At, FVector::UpVector,
-			P < 0.25f ? FRYBurstParams::Steam(3) : FRYBurstParams::Smoke(FLinearColor(Grey, Grey, Grey), bBurning ? 6 : 3), SmokeNiagara);
+			P < 0.25f || CookState.bHeld ? FRYBurstParams::Steam(3) : FRYBurstParams::Smoke(FLinearColor(Grey, Grey, Grey), bBurning ? 6 : 3), SmokeNiagara);
 		if (bBurning && FMath::FRand() < 0.4f)
 		{
 			URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Embers(3));
 		}
 	}
 	SizzleTimer -= DeltaSeconds;
-	if (DeltaSeconds > 0.f && SizzleTimer <= 0.f)
+	// the cook's own screen has its own sizzle
+	if (DeltaSeconds > 0.f && SizzleTimer <= 0.f && !CookState.bHeld && !(CookState.Cook && CookState.Cook->IsLocallyControlled()))
 	{
 		SizzleTimer = FMath::FRandRange(0.55f, 0.8f);
 		URYTactileFX::Sound(this, SizzleSound, ERYProcSfx::Sizzle, At, 0.25f + 0.5f * FMath::Clamp(P, 0.f, 1.f), FMath::FRandRange(0.9f, 1.1f));

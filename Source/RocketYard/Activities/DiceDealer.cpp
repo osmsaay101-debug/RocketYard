@@ -6,6 +6,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -13,7 +14,9 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
+#include "UI/TaskScreen/RYTaskDice.h"
 
 ADiceDealer::ADiceDealer()
 {
@@ -57,6 +60,10 @@ bool ADiceDealer::IsOpen() const
 void ADiceDealer::Interact_Implementation(AController* Interactor)
 {
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
+	if (!HasAuthority())
+	{
+		return;
+	}
 	if (!CanPlay(Player))
 	{
 		if (Player)
@@ -70,55 +77,117 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 		Tell(Player, TEXT("Krupiye: Gunduz zar atilmaz. Gece gel."));
 		return;
 	}
-	Player->Client_OpenMiniGame(this);
+
+	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
+	if (!Tactile || Tactile->GetActiveStation())
+	{
+		return; // busy at a station (or already at this one)
+	}
+	const URYTactileComponent* Busy = URYTactileComponent::FindFor(TablePlayer.Get());
+	if (Busy && Busy->IsWorkingAt(this))
+	{
+		Tell(Player, TEXT("Zar masasinda baskasi oynuyor, bekle."));
+		return;
+	}
+	TablePlayer = Player; // before the session: it may end again at once (another window is open)
+	CoinsSent = CoinsOf(Player);
+	ClosedTime = 0.0;
+	NextWatchTime = 0.0;
+	LastRollTime = -1000.0;
+	if (!Tactile->ServerBeginSession(this))
+	{
+		TablePlayer = nullptr;
+		return;
+	}
+	if (TablePlayer.IsValid())
+	{
+		SetActorTickEnabled(true);
+	}
 }
 
-void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
+// ---------------------------------------------------------------------------------------------------------------
+// G-22: the round (server)
+// ---------------------------------------------------------------------------------------------------------------
+
+int32 ADiceDealer::CoinsOf(const APC_PrisonerController* Player)
 {
-	if (!Player)
+	const ACH_Prisoner* Prisoner = GetPrisoner(Player);
+	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	return Stash ? Stash->PersonalBlackMarketCoins : 0;
+}
+
+void ADiceDealer::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
+{
+	Out.SetNumZeroed(2);
+	Out[RYDice::PaCoins] = static_cast<float>(CoinsOf(PC));
+	Out[RYDice::PaOpen] = IsOpen() ? 1.f : 0.f;
+}
+
+void ADiceDealer::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
+{
+	// the rules only say "thrown, with this bet"; owner, station and rate are checked by the component
+	if (HasAuthority() && PC && PC == TablePlayer.Get() && Event.Id == RYDice::EvThrow)
+	{
+		ServerRoll(PC, static_cast<int32>(Event.A));
+	}
+}
+
+void ADiceDealer::ServerAnswer(APC_PrisonerController* Player, const TArray<uint8>* Faces, int32 Payout, int32 Error)
+{
+	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
+	if (!Tactile || !Tactile->IsWorkingAt(this))
 	{
 		return;
 	}
-
-	if (Value != 25 && Value != 50 && Value != 100)
+	CoinsSent = CoinsOf(Player);
+	TArray<int32> Data;
+	Data.SetNumZeroed(RYDice::DaCount);
+	for (int32 i = 0; Faces && i < 4 && i < Faces->Num(); ++i)
 	{
-		Player->Client_MiniGameFeedback(TEXT("Gecersiz bahis tutari ($25, $50 veya $100 olmali)."), false, false);
+		Data[RYDice::DaPlayerA + i] = (*Faces)[i];
+	}
+	Data[RYDice::DaPayout] = Payout;
+	Data[RYDice::DaCoins] = CoinsSent;
+	Data[RYDice::DaError] = Error;
+	Tactile->ServerSendTaskData(Data);
+}
+
+void ADiceDealer::ServerRoll(APC_PrisonerController* Player, int32 Bet)
+{
+	// how far: the server's own measure
+	if (!CanPlay(Player))
+	{
+		if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player))
+		{
+			Tactile->ServerEndSession(ERYTactileEndReason::TooFar);
+		}
+		return;
+	}
+	if (!RYDice::IsBet(Bet))
+	{
+		ServerAnswer(Player, nullptr, 0, RYDice::ErrBadBet);
 		return;
 	}
 	if (!IsOpen())
 	{
-		Player->Client_MiniGameFeedback(TEXT("Krupiye: Sabah oldu, zar masasi kapandi."), false, true);
+		ServerAnswer(Player, nullptr, 0, RYDice::ErrClosed);
 		return;
 	}
-
+	// how often: one throw at a time on the table, no dice reset in the air by the next roll
 	const double Now = GetWorld()->GetTimeSeconds();
-	const double* ReadyAt = NextRollTime.Find(Player);
-	if ((ReadyAt && Now < *ReadyAt) || Now < TableBusyUntil)
+	if (Now < TableBusyUntil)
 	{
-		Player->Client_MiniGameFeedback(TEXT("Zarlar henuz durmadi, bir saniye bekle."), false, false);
+		ServerAnswer(Player, nullptr, 0, RYDice::ErrTooFast);
 		return;
 	}
-
 	ACH_Prisoner* Prisoner = GetPrisoner(Player);
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!Stash)
+	if (!Stash || !Stash->SpendPersonalCoins(Bet))
 	{
+		ServerAnswer(Player, nullptr, 0, RYDice::ErrNoMoney);
 		return;
 	}
-	if (!Stash->SpendPersonalCoins(Value))
-	{
-		Player->Client_MiniGameFeedback(TEXT("Cebindeki para bu bahse yetmiyor."), false, false);
-		return;
-	}
-	NextRollTime.Add(Player, Now + 1.0);
-	TableBusyUntil = Now + 1.6; // one throw at a time on the table: no dice reset in the air by the next roll
-	for (auto It = NextRollTime.CreateIterator(); It; ++It)
-	{
-		if (!It.Key().IsValid())
-		{
-			It.RemoveCurrent();
-		}
-	}
+	TableBusyUntil = Now + 1.6;
 
 	const int32 PlayerA = FMath::RandRange(1, 6);
 	const int32 PlayerB = FMath::RandRange(1, 6);
@@ -128,7 +197,7 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 	const int32 Total = PlayerA + PlayerB;
 	const bool bDoubleSix = Total == 12;
 	const bool bWon = Total > House || bDoubleSix;
-	const int32 Payout = bDoubleSix ? Value * 3 : (bWon ? Value * 2 : 0);
+	const int32 Payout = bDoubleSix ? Bet * 3 : (bWon ? Bet * 2 : 0);
 	if (Payout > 0)
 	{
 		Stash->AddPersonalCoins(Payout);
@@ -137,9 +206,10 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 	const FString Roll = FString::Printf(TEXT("Sen %d+%d=%d, kasa %d. "), PlayerA, PlayerB, Total, House);
 	const FString Outcome = bDoubleSix ? FString::Printf(TEXT("DUSES! $%d aldin!"), Payout)
 		: bWon ? FString::Printf(TEXT("Kazandin! $%d aldin."), Payout)
-		: Total == House ? FString::Printf(TEXT("Beraberlikte kasa alir: -$%d"), Value)
-		: FString::Printf(TEXT("Kaybettin: -$%d"), Value);
-	Player->Client_MiniGameFeedback(Roll + Outcome, bWon, false, true);
+		: Total == House ? FString::Printf(TEXT("Beraberlikte kasa alir: -$%d"), Bet)
+		: FString::Printf(TEXT("Kaybettin: -$%d"), Bet);
+	LastRollText = Roll + Outcome;
+	LastRollTime = Now;
 
 	// G-15: the same four dice tumble across the table on every machine and land on the server's faces
 	LastRoll.RollId++;
@@ -150,8 +220,62 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 	{
 		LastRoll.ServerTime = GSB->GetServerWorldTimeSeconds();
 	}
+	ServerAnswer(Player, &LastRoll.Faces, Payout, RYDice::ErrNone);
 	ForceNetUpdate();
 	OnRep_LastRoll(); // the host
+}
+
+void ADiceDealer::ServerWatchTable()
+{
+	APC_PrisonerController* Player = TablePlayer.Get();
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (!Player || Now < NextWatchTime)
+	{
+		return;
+	}
+	NextWatchTime = Now + 0.25;
+	const URYTactileComponent* At = URYTactileComponent::FindFor(Player);
+	if (!At || !At->IsWorkingAt(this))
+	{
+		TablePlayer = nullptr;
+		return;
+	}
+	if (CoinsOf(Player) != CoinsSent)
+	{
+		ServerAnswer(Player, nullptr, 0, RYDice::ErrCoinsOnly);
+	}
+	if (IsOpen())
+	{
+		ClosedTime = 0.0;
+		return;
+	}
+	if (ClosedTime <= 0.0)
+	{
+		// the screen plays out the dice already thrown, says the table is closed and closes itself
+		ClosedTime = Now;
+		ServerAnswer(Player, nullptr, 0, RYDice::ErrClosed);
+	}
+	else if (Now > FMath::Max(ClosedTime + 8.0, LastRollTime + 26.0))
+	{
+		if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player))
+		{
+			Tactile->ServerEndSession(ERYTactileEndReason::Interrupted); // it did not
+		}
+	}
+}
+
+void ADiceDealer::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
+{
+	if (TablePlayer.IsValid() && TablePlayer.Get() != PC)
+	{
+		return;
+	}
+	TablePlayer = nullptr;
+	if (PC && GetWorld()->GetTimeSeconds() - LastRollTime < 9.0)
+	{
+		Tell(PC, LastRollText); // left before the dice landed on the screen: the money has already moved
+	}
+	LastRollTime = -1000.0;
 }
 
 void ADiceDealer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -356,9 +480,13 @@ void ADiceDealer::AnimateDice(float T)
 void ADiceDealer::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (HasAuthority())
+	{
+		ServerWatchTable();
+	}
 	if (RollClock < 0.f)
 	{
-		SetActorTickEnabled(false);
+		SetActorTickEnabled(TablePlayer.IsValid());
 		return;
 	}
 	RollClock += DeltaSeconds;
@@ -382,7 +510,7 @@ void ADiceDealer::Tick(float DeltaSeconds)
 		}
 		RollClock = -1.f;
 		bLanded = false;
-		SetActorTickEnabled(false);
+		SetActorTickEnabled(TablePlayer.IsValid());
 	}
 }
 
