@@ -1972,6 +1972,25 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Testler: `test_g14_rocket_cabin` 76/76 (üst üste iki koltuk dahil); f5_05 24/24, f5_04, f5_08, f3_08, f5_exit_full_day (3 oyuncu) 58/58 ve smoke testi geçti.
 
 
+- [ ] **G-15** Mini-game'ler dünya içi ve fiziksel: 2D iğne/zamanlama çubukları yerine elde aletle 3D etkileşim; tarlada yalnızca toplama; köstebek kovalamacası — 🚧 Kişi 3 · 2026-12-18 · feat/tactile-minigames
+  - **Sahip:** Kişi 3 · **Boyut:** XL
+  - **Dosyalar:** `Escape/RocketSiteBase.*`, `UI/WBP_RocketAssemblyBase.*`, `Cave/*`, `Activities/*`, `UI/WBP_PrisonMiniGame.*`, `WorkStations/*` (balık, maden, ağaç, eritme, tarla), yeni `Tactile/` altyapısı, ilgili `Tools/Tests/`
+  - **Sorun:** (2026-12-18, kullanıcı) Mini-game'lerin çoğu 2D ekranda "iğneyi doğru yerde durdur" mantığında, yapay ve sıkıcı. Tarlada çapalama ve sulama döngüsü gereksiz. Köstebek sık mısırda iz bırakmadan kaçıyor ve süre bitince bir anda yok oluyor; görülemiyor, yakalanamıyor.
+  - **Yapılacak:**
+    1. Ortak FP tactile altyapısı: aleti dünyadaki hedefe nişan alma, kısıtlı RPC, replike ilerleme, null-safe VFX/ışık/ses/kamera sarsıntısı slotları.
+    2. Roket: kaynak (dikiş boyunca torç, ısınma, kızaran ve soğuyan dikiş), cıvata (3D cıvata gömülüyor, diş sıyırma), yakıt (dünya içi basınç ibresi, buhar uyarısı).
+    3. Tarla: çapalama ve sulama kalkıyor, yalnızca toplama. Köstebek: görünür toprak izi ve mısır aralama, koş-dur-koş ritmi, parlayan çalıntı eşya ve sesler, süre bitince 2,5-3 sn delik kazma.
+    4. Mağara: zayıf noktalar ve elmas kilit taşları 3D kaya üzerinde kazmayla.
+    5. Hapishane: maymuncuk + gergi çubuğu, gerçek zamanlı pişirme, bilek güreşinde itiş/karşı hamle, masada 3D zar.
+    6. İşler: balıkta misina gerginliği ve yön mücadelesi, madende damar noktaları, ağaçta çentik, eritmede körük ve ısı dengesi.
+    7. Kök klasöre `TACTILE_MINIGAMES_REPORT.md`.
+  - **Bitti sayılır:**
+    - [ ] Her sistem ayrı commit; editör modülü her adımda 0 hatayla derleniyor.
+    - [ ] Ödül ve doğrulama sunucuda; tick başına RPC yok; misafir aynı ilerlemeyi görüyor (2 oyunculu PIE).
+    - [ ] Eksik mesh/Niagara/ses asset'leriyle çökmeden çalışıyor (kodla kurulan yedek görseller).
+    - [ ] Mevcut testler geçiyor (tarla testleri yeni kurala göre güncellendi); smoke testi geçiyor.
+    - [ ] Köstebek mısırda izlenebiliyor, duraklamalarda vurulabiliyor, bir anda yok olmuyor (PIE).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
