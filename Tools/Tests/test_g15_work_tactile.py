@@ -524,6 +524,178 @@ SMELT = [(0.5, sm_come), (4.0, sm_setup), (1.0, sm_aim), (0.5, sm_open), (0.8, s
          (1.3, sm_overheat_a), (0.6, sm_overheat_b), (0.4, sm_release), (3.0, sm_cooling), (3.2, sm_done), (0.0, sm_cleanup), (0.6, sm_left)]
 
 
+# ============================================================================ fish: the fish pulls, the angler counters
+def f_trace_z(x, y):
+    hit = unreal.SystemLibrary.line_trace_single(T.world(0), V(x, y, 3000), V(x, y, -500), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                 False, [], unreal.DrawDebugTrace.NONE, True)
+    return hit.to_tuple()[4].z if hit else None
+
+
+def f_setup():
+    spot = None
+    last = None
+    for i in range(140):
+        x = -5000.0 - i * 50.0
+        z = f_trace_z(x, -6400.0)
+        if z is not None and z > 110.0:
+            last = (x, z)
+        elif last is not None and (z is None or z < 70.0):
+            break
+    if last:
+        spot = V(last[0] + 120.0, -6400.0, last[1] + 100.0)
+    T.check("fish: found a shore spot facing the west sea", spot is not None)
+    S["fspot"] = spot
+    move_client(spot)
+    unreal.RYTestLibrary.move_later(T.pawn(0), spot + V(150.0, -500.0, 0.0), 0.0)
+    unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 3", 0.0)
+    S["fbot"] = None
+    S["catch_names"] = set(a.get_name() for a in T.actors(0, unreal.CaughtSeaActor))
+
+
+def f_bobbers():
+    me_c, me_s = T.pawn(1), srv_copy()
+    bc = next((b for b in T.actors(1, unreal.FishingBobber) if b.get_editor_property("caster_prisoner") == me_c), None)
+    bs = next((b for b in T.actors(0, unreal.FishingBobber) if b.get_editor_property("caster_prisoner") == me_s), None)
+    return bc, bs
+
+
+class FishBot:
+    """The client's angler. mode 'counter': looks 30 deg against the pull it sees; 'with': looks along the pull (wrong)."""
+
+    def __init__(self, mode):
+        self.mode, self.phase, self.t0, self.held, self.bite_at, self.seen = mode, "start", 0.0, False, None, None
+        self.r = {"pull_c": 0.0, "pull_s": 0.0, "same_sign": 0, "pull_samples": 0, "max_t_s": 0.0, "max_t_c": 0.0, "splash_c": 0, "splash_s": 0,
+                  "creak_c": 0, "bow": 0.0, "counter_s": [], "reeled": False, "end": None, "shot": False, "forced": False}
+
+    def p(self, on):
+        unreal.RYTestLibrary.press_primary_use_later(T.pawn(1), on)
+        self.held = on
+
+    def tick(self, now):
+        bc, bs = f_bobbers()
+        st = bc.get_editor_property("bobber_state").name if bc else None
+        if st == "BITING" and self.seen != "BITING":
+            self.bite_at = now
+        self.seen = st
+        r = self.r
+        if self.phase == "start":
+            T.pc(1).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=180.0))
+            self.p(True)
+            self.phase, self.t0 = "charge", now
+        elif self.phase == "charge" and now - self.t0 > 0.45:
+            self.p(False)
+            self.phase, self.t0 = "fish", now
+        elif self.phase == "fish":
+            if bc is None and now - self.t0 > 2.0:
+                self.phase, self.t0 = "start", now   # landed on the ground or lost: cast again
+            elif st == "BITING" and now - self.bite_at >= 0.3 and not self.held:
+                self.p(True)
+            elif st == "REELING" or (bc and bc.get_editor_property("reel_progress") > 0.0):
+                self.phase = "reel"
+                r["reeled"] = True
+        elif self.phase == "reel":
+            if bc is None:
+                if self.held:
+                    self.p(False)
+                self.phase = "done"
+                return
+            if self.mode == "with" and bs and not r["forced"] and bs.get_editor_property("bobber_state").name == "REELING":
+                r["forced"] = True
+                unreal.RYTestLibrary.call_later(bs, "Debug_ForcePull 1.0 12.0", 0.0)
+            pc_, ps_ = bc.get_editor_property("fish_pull"), (bs.get_editor_property("fish_pull") if bs else 0.0)
+            r["pull_c"], r["pull_s"] = max(r["pull_c"], abs(pc_)), max(r["pull_s"], abs(ps_))
+            if abs(ps_) > 0.5:
+                r["pull_samples"] += 1
+                r["same_sign"] += 1 if pc_ * ps_ > 0 else 0
+            r["max_t_c"] = max(r["max_t_c"], bc.get_editor_property("line_tension"))
+            if bs:
+                r["max_t_s"] = max(r["max_t_s"], bs.get_editor_property("line_tension"))
+                r["splash_s"] = bs.get_editor_property("local_splashes")
+                if abs(ps_) > 0.5:
+                    r["counter_s"].append(bs.get_editor_property("server_counter"))
+            r["splash_c"] = bc.get_editor_property("local_splashes")
+            r["creak_c"] = bc.get_editor_property("local_creaks")
+            r["bow"] = max(r["bow"], bc.get_editor_property("local_line_bow_cm"))
+            line = unreal.MathLibrary.find_look_at_rotation(T.pawn(1).get_actor_location(), bc.get_actor_location()).yaw
+            off = 0.0
+            if abs(pc_) > 0.15:
+                off = (-30.0 if pc_ > 0 else 30.0) * (1.0 if self.mode == "counter" else -1.0)
+            T.pc(1).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=line + off))
+            spd = bc.get_editor_property("reel_speed")
+            if spd < 0.42 and not self.held:
+                self.p(True)
+            elif spd > 0.58 and self.held:
+                self.p(False)
+            if not r["shot"] and abs(pc_) > 0.5 and bc.get_editor_property("local_line_bow_cm") > 12.0:
+                r["shot"] = True
+                S["shot_" + self.mode] = (cam_loc(1), bc.get_actor_location())
+
+
+def f_tick(dt):
+    S["fclock"] = S.get("fclock", 0.0) + dt
+    if S.get("fbot"):
+        try:
+            S["fbot"].tick(S["fclock"])
+            sh = S.pop("shot_" + S["fbot"].mode, None)
+            if sh:
+                eye, tgt = sh
+                T.capture(1, eye, tgt, "fish_pull_%s_client" % S["fbot"].mode, hide=[T.pawn(1)])
+                side = V(-(tgt - eye).y, (tgt - eye).x, 0).normal()
+                T.capture(0, eye + side * 260.0 + V(0, 0, 120.0), tgt, "fish_pull_%s_host_view" % S["fbot"].mode)
+        except Exception as e:
+            T.log("fish bot error: %s" % e)
+
+
+def f_start(mode):
+    def go():
+        if not S.get("ftick"):
+            S["ftick"] = True
+            unreal.register_slate_post_tick_callback(f_tick)
+        S["catch_names"] = set(a.get_name() for a in T.actors(0, unreal.CaughtSeaActor))
+        S["fbot"] = FishBot(mode)
+    return go
+
+
+def f_done():
+    return S["fbot"] is not None and S["fbot"].phase == "done"
+
+
+def f_new_catch():
+    new = [a for a in T.actors(0, unreal.CaughtSeaActor) if a.get_name() not in S["catch_names"]]
+    for a in new:
+        a.destroy_actor()
+    return len(new)
+
+
+def f_check_counter():
+    r = S["fbot"].r
+    caught = f_new_catch()
+    cs = r["counter_s"]
+    T.log("fish (counter): %s" % {k: (round(v, 2) if isinstance(v, float) else v) for k, v in r.items() if k != "counter_s"})
+    T.check("fish: the hooked fish pulls to the sides on the server and the client sees it (max |pull| server %.2f, client %.2f, same side %d/%d)" %
+            (r["pull_s"], r["pull_c"], r["same_sign"], r["pull_samples"]),
+            r["pull_s"] > 0.5 and r["pull_c"] > 0.5 and r["pull_samples"] > 0 and r["same_sign"] >= 0.7 * r["pull_samples"])
+    T.check("fish: the server judges the client's counter-aim from its own view (mean counter %.2f while surging)" % ((sum(cs) / len(cs)) if cs else -1),
+            bool(cs) and sum(cs) / len(cs) > 0.5)
+    T.check("fish: countering keeps the line from snapping (max tension server %.2f, client sees %.2f) and the fish is landed (%d)" %
+            (r["max_t_s"], r["max_t_c"], caught), r["max_t_s"] < 1.0 and caught == 1)
+    T.check("fish: splashes at the bobber on the client (%d) and on the host (%d); the line bows to the pull on the client (%.0f cm)" %
+            (r["splash_c"], r["splash_s"], r["bow"]), r["splash_c"] >= 3 and r["splash_s"] >= 3 and r["bow"] > 15.0)
+
+
+def f_check_with():
+    r = S["fbot"].r
+    caught = f_new_catch()
+    T.log("fish (with): %s" % {k: (round(v, 2) if isinstance(v, float) else v) for k, v in r.items() if k != "counter_s"})
+    T.check("fish: reeling into the pull without countering tightens the line (server %.2f, client sees %.2f) and it creaks on the client (%d)" %
+            (r["max_t_s"], r["max_t_c"], r["creak_c"]), r["max_t_s"] >= 0.9 and r["max_t_c"] >= 0.6 and r["creak_c"] >= 1)
+    T.check("fish: the line snapped, the fish is gone (no catch: %d)" % caught, r["reeled"] and caught == 0)
+
+
+FISH = [(0.3, f_setup), (1.5, f_start("counter")), ("until", 90.0, f_done, "the countered fish is done"), (1.0, f_check_counter),
+        (1.0, f_start("with")), ("until", 90.0, f_done, "the uncountered fish is done"), (1.0, f_check_with)]
+
+
 steps = [(3.0, lambda: T.log("parts: %s" % PARTS)), (0.0, s_field)]
 if "mine" in PARTS:
     steps += MINE
@@ -531,4 +703,6 @@ if "wood" in PARTS:
     steps += WOOD
 if "smelt" in PARTS:
     steps += SMELT
+if "fish" in PARTS:
+    steps += FISH
 T.run("g15_work_tactile", steps)

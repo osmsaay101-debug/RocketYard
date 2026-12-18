@@ -141,6 +141,15 @@ def find_shore_spots():
     return out
 
 
+
+def counter_aim(k, b):
+    """G-15: the hooked fish pulls to one side; the angler looks against the pull (the server judges that with its own
+    view of the aim), or the line tightens and snaps. The bot looks 30 deg off the line, away from the pull it sees."""
+    line = unreal.MathLibrary.find_look_at_rotation(T.pawn(k).get_actor_location(), b.get_actor_location()).yaw
+    pull = b.get_editor_property("fish_pull")
+    off = -30.0 if pull > 0.15 else (30.0 if pull < -0.15 else 0.0)
+    T.pc(k).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=line + off))
+
 class MissBot:
     """Lets MISS bites pass, then reacts 0.40 s after seeing the next one and reels with the gauge it sees."""
     MISS = 2
@@ -187,6 +196,7 @@ class MissBot:
                     self.p(False)
                 self.phase = "done"
                 return
+            counter_aim(self.k, b)
             spd = b.get_editor_property("reel_speed")
             if spd < 0.42 and not self.held:
                 self.p(True)
