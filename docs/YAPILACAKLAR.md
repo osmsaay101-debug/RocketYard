@@ -2027,7 +2027,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Her mini-game'de HUD görünüyor ve doğru bilgi veriyor (PIE ekran görüntüsü).
   - ⚠️ Kısmen: `test_g18_tactile_hud` 41/41; HUD mangal, roket tezgâhı, olta, bilek güreşi ve hücre kilidinde ekran görüntüsüyle doğrulandı. Mağara, körük/ocak, maden ve ağaç HUD'u ile yeniden boyanan 2D pencereler derleniyor ama PIE'de görüntülenmedi; kullanıcı oyunda test edecek.
-- [ ] **G-19** Mini-game animasyon ve his: örnek oyun bilek güreşi — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-19-mini-game-his
+- [x] **G-19** Mini-game animasyon ve his: örnek oyun bilek güreşi — ✅ 2026-12-18 · Kişi 3 · 81c0886 · PR #78
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Activities/ArmWrestleTable.*`, `Tactile/RYTactileFX.*`, ilgili test
   - **Sorun:** (2026-12-18, kullanıcı) Mini-game'ler daha eğlenceli ve canlı hissettirmeli; önce bir örnek oyunla denenecek.
@@ -2036,8 +2036,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Her basışta hazırlık-vuruş-sonrası hissi: kamera, ses, küçük efekt; maç sonunda masaya çarpma, sarsıntı ve kalabalık sesi.
     3. Prosedürel ve asset'siz çalışır; diğer mini-game'lere uygulanabilecek ortak yardımcılar.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
-    - [ ] 2 oyunculu PIE: maç her iki makinede canlı görünüyor (ekran görüntüleri), bilek güreşi testleri geçiyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [x] 2 oyunculu PIE: maç her iki makinede canlı görünüyor (ekran görüntüleri), bilek güreşi testleri geçiyor. (`test_g19_arm_wrestle_feel` 42/42, `test_g17` 52/52, `test_f5_09` 10/10, `test_g15_prison_tactile` 41/41)
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

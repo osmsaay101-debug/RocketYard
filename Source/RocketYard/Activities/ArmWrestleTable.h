@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Tactile/RYTactileStation.h"
+#include "Tactile/RYTactileFX.h"
 #include "ArmWrestleTable.generated.h"
 
 class UBoxComponent;
@@ -10,6 +11,7 @@ class UStaticMeshComponent;
 class UTextRenderComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class USkeletalMeshComponent;
 class USoundBase;
 class APlayerState;
 class APawn;
@@ -21,6 +23,27 @@ enum class EArmWrestleState : uint8
 	Waiting,  // One side is taken, the stake is on the table; waits for an opponent on the other side
 	Fight,
 	Over,     // G-17: the hands are pinned, the result shows for a moment before both step back
+};
+
+class AArmWrestleTable;
+
+/** G-19: the table's cosmetic tick (arms, leaning bodies, moments), late in the frame after the characters have moved
+ *  and animated; the gameplay tick stays in its own (default) group. Registered only on machines that draw. */
+USTRUCT()
+struct FArmWrestleVisualTick : public FTickFunction
+{
+	GENERATED_BODY()
+
+	AArmWrestleTable* Table = nullptr;
+
+	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent) override;
+	virtual FString DiagnosticMessage() override { return TEXT("FArmWrestleVisualTick"); }
+};
+
+template <>
+struct TStructOpsTypeTraits<FArmWrestleVisualTick> : public TStructOpsTypeTraitsBase2<FArmWrestleVisualTick>
+{
+	enum { WithCopy = false };
 };
 
 /**
@@ -40,6 +63,7 @@ public:
 	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::ArmWrestle; }
@@ -132,6 +156,9 @@ public:
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
+	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual FText TactileHint() const override;
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
@@ -162,8 +189,63 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<USoundBase> StrainSound;
 
+	/** The winner slams the loser's hand on the table (G-19 default: a hard slap) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<USoundBase> SlamSound;
+
+	// ---- G-19: feel (every slot may be empty: a procedural sound plays instead) ----
+
+	/** The body thud under the slam */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> SlamThudSound;
+
+	/** Each push of the local player: a creak of the table, pitch rising with the streak */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> PressSound;
+
+	/** "3", "2", "1" when the hands lock */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> CountdownSound;
+
+	/** The hands clap together at the start */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> LockSound;
+
+	/** The "go" thump after the count */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> GoSound;
+
+	/** A counter-move cracks through */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> CounterSound;
+
+	/** A cramped arm: the gasp */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> CrampSound;
+
+	/** The yard celebrates a pin (heard around the platform) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> WinSound;
+
+	/** How far the contestants' bodies lean into the table during a match (degrees, cosmetic) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Feel")
+	float LeanForwardDegrees = 5.f;
+
+	/** How far both bodies lean with the arms towards the pinning side (degrees at a full tilt) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Feel")
+	float LeanSideDegrees = 13.f;
+
+	/** G-19 (tests): the lean drawn on this machine for the side's body, degrees from upright (0 = untouched) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	float GetLocalLeanDegrees(int32 Side) const { return Side >= 0 && Side < 2 ? LocalLeanDegrees[Side] : 0.f; }
+
+	/** G-19 (tests): this machine has changed the side's body mesh (lean / hidden arm) and will restore it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsBodyPosed(int32 Side) const { return Side >= 0 && Side < 2 && LeanPawn[Side].IsValid(); }
+
+	/** G-19 (tests): the countdown text shown on this machine right now (empty when none) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	FString GetLocalCountdown() const;
 
 	// ---- G-17: the platform (engine BasicShapes when a slot is empty; meshes are scaled as 100 cm shapes) ----
 
@@ -235,6 +317,22 @@ public:
 	/** Counter-moves seen on this machine (tests) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
 	int32 LocalCountersSeen = 0;
+
+	/** G-19 (tests): slams (a pinned hand hitting the table) shown on this machine */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	int32 LocalSlamsSeen = 0;
+
+	/** G-19 (tests): presses the local player felt (camera kick + creak) on this machine */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	int32 LocalPressesFelt = 0;
+
+	/** G-19 (tests): cramps shown on this machine */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	int32 LocalCrampsSeen = 0;
+
+	/** G-19 (tests): first-person meshes put away for the local player at this table */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	int32 LocalStowedViewMeshes = 0;
 
 protected:
 	/** Server: both sides are taken: takes both stakes (each checked) and starts; false if a side could not pay */
@@ -376,6 +474,53 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmMids;
 
+	/** G-19: per side (5 each): upper arm, sleeve, elbow, hand, thumb */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> LimbParts;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LimbMids;
+
+	/** G-19: the free (left) arm per side (4 each): upper arm, sleeve, forearm, fist on the grip peg */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> FreeParts;
+
+	/** G-19: the drawn table top (no collision) that bounces on a slam; the real top (BlockAll) never moves */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> TableTopVisual;
+
+	/** G-19: what rides on the drawn table top (elbow pads, grip pegs) and where it sits at rest */
+	TArray<TWeakObjectPtr<USceneComponent>> BounceParts;
+	TArray<FVector> BounceRest;
+
+	friend struct FArmWrestleVisualTick;
+	FArmWrestleVisualTick VisualTick;
+
+	// G-19 cosmetics, this machine (they never decide anything)
+	ACH_Prisoner* FindLocalPrisoner() const;
+	void BuildArmParts();
+	/** The edges of the replicated state seen on this machine: start, countdown, surge, cramp, end */
+	void UpdateMoments(ACH_Prisoner* Local, int32 Me, double Now);
+	void PlaySlamImpact(ACH_Prisoner* Local, int32 Me);
+	/** Leans the side's third-person body (mesh offset on top of the character's own base offset) and hides its
+	 *  animated right arm (the table draws that arm); restores both exactly when the side leaves the table */
+	void UpdateBodyPose(int32 Side, ACH_Prisoner* P, float DeltaSeconds, float TiltNorm, float Strain);
+	void RestoreBodyPose(int32 Side);
+	/** The side's right shoulder (table space): the local first-person camera, the body's bone, or a guess;
+	 *  bLeft: the left shoulder instead (the free arm) */
+	FVector ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft = false) const;
+	/** Hides one animated arm bone of the posed body and what hangs on it (each primitive on its own, no
+	 *  propagation; lights stay), remembering exactly what it hid */
+	void HideArmBone(int32 Side, USkeletalMeshComponent* M, FName Bone);
+	/** The clasp in world space (the middle of the table before the first visual frame) */
+	FVector ClaspWorld() const;
+	/** Owning client: undoes what this table did to the local player's view (stowed tools, the feel layer) */
+	void ReleaseLocalView(ACH_Prisoner* Prisoner, bool bImmediately);
+	/** Moves the drawn table top and what rides on it by the bounce (cm) */
+	void ApplyBounce(float Bounce);
+	/** +1: side A's win direction for the drawn tilt, -1: side B's */
+	static float WinSign(int32 Side) { return Side == 0 ? 1.f : -1.f; }
+
 	// server
 	double SurgeEndTime[2] = { -10.0, -10.0 };
 	bool bBracedThroughSurge[2] = { false, false };
@@ -398,4 +543,43 @@ protected:
 	uint8 SeenCounters = 0;
 	double LocalCounterTime = -10.0;
 	EArmWrestleState PrevSeenState = EArmWrestleState::Idle;
+
+	FRYSpring TiltSpring;           // the replicated balance, followed smoothly (degrees)
+	FRYSpring NudgeSpring;          // local pushes / surges / counters on top of it (degrees)
+	FRYSpring TableShake;           // the table top's bounce (cm)
+	FRYSpring LeanFwd[2];
+	FRYSpring LeanSide[2];
+	TWeakObjectPtr<ACH_Prisoner> LeanPawn[2];
+	/** The arm bones this machine hid on each side's body, and exactly the components it hid with them */
+	TArray<FName> HiddenBones[2];
+	TArray<TWeakObjectPtr<USceneComponent>> HiddenAttachments[2];
+	/** The posed body's own mesh offset before the lean (given back exactly), and the base this machine last wrote */
+	bool bBaseSaved[2] = { false, false };
+	FVector TrueBaseLoc[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FQuat TrueBaseRot[2] = { FQuat::Identity, FQuat::Identity };
+	FVector WrittenBaseLoc[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	float LocalLeanDegrees[2] = { 0.f, 0.f };
+	float CrampJudder[2] = { 0.f, 0.f };
+	bool bPrevCramp[2] = { false, false };
+	uint8 PrevSurgeMask = 0;
+	double LocalFightStartTime = -10.0;
+	int32 CountdownStep = -1;
+	double OverStartTime = -10.0;
+	bool bSlamPending = false;
+	float FreezeTimer = 0.f;
+	float PendingNudge = 0.f;
+	FRYSoundThrottle PressThrottle;
+	TArray<double> LocalPressTimes;
+	int32 LocalStreak = 0;
+	double LastLocalPressTime = -10.0;
+	float LocalPressRate = 0.f;
+	FVector LastClaspLocal = FVector::ZeroVector;
+	/** The first visual frame only notes the state (a late joiner / newly relevant table plays no old moments) */
+	bool bVisInit = false;
+	/** This machine saw the current fight start live (counters / countdown feel only then) */
+	bool bSawFightStart = false;
+	double LastFovPunchTime = -10.0;
+	FRYSoundThrottle StrainThrottle;
+	/** The local player whose view this table changed (stowed tools, feel layer): undone on end / EndPlay */
+	TWeakObjectPtr<ACH_Prisoner> LocalViewPrisoner;
 };

@@ -110,6 +110,7 @@ namespace
 		S.ProgressText = FText::GetEmpty();
 		S.Meters.Reset();
 		S.Controls.Reset();
+		S.bPanelAside = false;
 	}
 }
 
@@ -554,6 +555,18 @@ bool UWBP_TactileHud::PollState()
 void UWBP_TactileHud::ApplyState()
 {
 	const FRYTactileHudState& S = PolledState;
+
+	// placement: bottom centre (default) or at the right edge, a little below the middle (only set when it changes)
+	if (S.bPanelAside != bPanelAsideApplied && PanelRoot)
+	{
+		if (UCanvasPanelSlot* CS = Cast<UCanvasPanelSlot>(PanelRoot->Slot))
+		{
+			bPanelAsideApplied = S.bPanelAside;
+			CS->SetAnchors(bPanelAsideApplied ? FAnchors(1.f, 0.6f, 1.f, 0.6f) : FAnchors(0.5f, 1.f, 0.5f, 1.f));
+			CS->SetAlignment(bPanelAsideApplied ? FVector2D(1.f, 0.5f) : FVector2D(0.5f, 1.f));
+			CS->SetPosition(bPanelAsideApplied ? FVector2D(-24.f, 0.f) : FVector2D(0.f, -PanelBottomOffset));
+		}
+	}
 
 	// title in caps (only re-cased when it changes)
 	const FString& RawTitle = S.Title.ToString();
