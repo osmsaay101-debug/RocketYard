@@ -89,7 +89,7 @@ def s_start():
         spawn(k).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
     set_coins(1, 200)
     stand(1, V(120, 80, 100))
-    stand(0, V(120, -120, 100))
+    stand(0, V(-120, 80, 100))
 
 
 def c_day():
@@ -100,7 +100,7 @@ def c_day():
 def s_table():
     T.check("it is night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")))
     stand(1, V(120, 80, 100))
-    stand(0, V(120, -120, 100))
+    stand(0, V(-120, 80, 100))
     set_coins(1, 200)
 
 
@@ -161,7 +161,7 @@ def c_still_open():
 def c_left():
     T.check("leaving frees the table", station(1) is None and screen(1) is None)
     set_coins(0, 0)
-    stand(0, V(120, -120, 100))
+    stand(0, V(-120, 80, 100))
     interact(0)
 
 

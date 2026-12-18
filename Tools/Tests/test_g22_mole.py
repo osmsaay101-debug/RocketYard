@@ -332,7 +332,7 @@ steps = [
     ("until", 5.0, until(lambda: screen(1) is not None), "the client's screen is open"), (0.6, c_open),
     ("until", 8.0, until(lambda: all({"PEEKING", "SNEAKING"} <= S["seen"][k] for k in (0, 1))), "both machines saw it move"),
     (0.2, c_world), (0.2, s_bot),
-    ("until", 40.0, until(all_won), "the bot is done"), (0.4, watch), (0.1, c_won), (1.5, c_card),
+    ("until", 40.0, until(all_won), "the bot is done"), (0.4, watch), (0.1, c_won), (0.9, watch), (0.3, watch), (0.3, watch), (1.0, c_card),
     ("until", 10.0, until(no_mole), "the mole is gone"), (0.1, c_gone),
     ("until", 12.0, lambda: screen(1) is None, "the screen closed by itself"),
     (0.5, s_rob_again), ("until", 5.0, lambda: screen(1) is not None, "the screen for the second theft"), (0.5, s_bot_on),

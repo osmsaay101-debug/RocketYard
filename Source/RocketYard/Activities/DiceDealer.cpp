@@ -234,12 +234,19 @@ void ADiceDealer::ServerWatchTable()
 		return;
 	}
 	NextWatchTime = Now + 0.25;
+	const URYTactileComponent* At = URYTactileComponent::FindFor(Player);
+	if (!At || !At->IsWorkingAt(this))
+	{
+		TablePlayer = nullptr;
+		return;
+	}
 	if (CoinsOf(Player) != CoinsSent)
 	{
 		ServerAnswer(Player, nullptr, 0, RYDice::ErrCoinsOnly);
 	}
 	if (IsOpen())
 	{
+		ClosedTime = 0.0;
 		return;
 	}
 	if (ClosedTime <= 0.0)
@@ -259,7 +266,7 @@ void ADiceDealer::ServerWatchTable()
 
 void ADiceDealer::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
 {
-	if (PC && TablePlayer.IsValid() && TablePlayer.Get() != PC)
+	if (TablePlayer.IsValid() && TablePlayer.Get() != PC)
 	{
 		return;
 	}

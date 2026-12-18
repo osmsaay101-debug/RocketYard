@@ -78,8 +78,8 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 	{
 		return; // busy at another station
 	}
-	// the meat is taken now: stepping away later does not give it back
-	if (GetPrisoner(Player)->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
+	UCOMP_PrisonerStash* Stash = GetPrisoner(Player)->GetStashComponent();
+	if (!Stash || Stash->CountItem(false, FishMeatId) == 0)
 	{
 		Tell(Player, TEXT("Pisirecek balik eti yok. Envanterde baligin icini cikar."));
 		return;
@@ -91,7 +91,13 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 	CookState.Flips = Flips;
 	TactileCook = Player;
 	SyncTimer = 0.f;
-	Tactile->ServerBeginSession(this);
+	if (!Tactile->ServerBeginSession(this) || !Tactile->IsWorkingAt(this))
+	{
+		ClearGrill(); // the screen did not open (another window is up): the meat stays in the bag
+		return;
+	}
+	// the meat is taken now: stepping away later does not give it back
+	Stash->TakeItem(false, FishMeatId, 1);
 	if (const FRYTaskLogic* Task = Tactile->GetServerTask())
 	{
 		SyncCook(*Task);

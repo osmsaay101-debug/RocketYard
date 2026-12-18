@@ -612,8 +612,8 @@ void ASmeltingFurnace::PlayPourFx()
 		M->RegisterComponent();
 		return M;
 	};
-	static UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	if (!PourStream)
 	{
 		PourStream = MakePart(TEXT("PourStream"), Cylinder);
@@ -822,7 +822,8 @@ void ASmeltingFurnace::ServerRelease()
 	{
 		// not used up: back where it came from (the queue, if the player left the game or the basket filled up)
 		UCOMP_PrisonerStash* Stash = Was && Was->GetController() ? Was->GetStashComponent() : nullptr;
-		if (Ore == EOre::Basket && BasketHasRoom(Stash, IronOreId))
+		// (an ore with something hidden inside never becomes a plain one in the queue: a full basket drops it at the feet)
+		if (Ore == EOre::Basket && Stash && (BasketHasRoom(Stash, IronOreId) || !BasketOre.HiddenContrabandId.IsNone()))
 		{
 			Stash->AddLegalItem(BasketOre);
 		}
@@ -859,7 +860,7 @@ void ASmeltingFurnace::TaskServerEvent(APC_PrisonerController* PC, const FRYTask
 
 void ASmeltingFurnace::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
 {
-	if (!HasAuthority() || OreInHand == EOre::None)
+	if (!HasAuthority() || OreInHand == EOre::None || !IsValid(Worker) || Worker->GetController() != PC)
 	{
 		return;
 	}
