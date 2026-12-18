@@ -14,13 +14,6 @@ V = unreal.Vector
 
 
 
-def follow_corn_order(me):
-    """F5-06: a picked cob only gives corn after its SOL/SAG click order (server side, in one frame)."""
-    tools = me.get_tools_component()
-    tools.set_editor_property("harvest_click_min_interval", 0.0)
-    for b in list(tools.get_harvest_sequence()):
-        tools.server_harvest_click(bool(b))
-
 def same(k, actor, cls):
     for a in T.actors(k, cls):
         if a.get_name() == actor.get_name():
@@ -94,7 +87,6 @@ def s_work_while_away():
     for c in S["corn"]:
         me.set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
         c.interact(T.pc(0))
-        follow_corn_order(me)
     me.set_actor_location(home, False, True)
     T.log("server: tree %s, mine ops %d -> %d, corn ripe %s" % (t.get_editor_property("tree_state"), S["ops0"], S["ops1"],
                                                              [c.get_editor_property("has_ripe_cob") for c in S["corn"]]))

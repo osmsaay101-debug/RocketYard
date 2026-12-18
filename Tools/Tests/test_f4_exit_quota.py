@@ -29,13 +29,6 @@ PATH_DETOUR = 1.3              # straight-line distances times this for paths ar
 
 
 
-def follow_corn_order(me):
-    """F5-06: a picked cob only gives corn after its SOL/SAG click order (server side, in one frame)."""
-    tools = me.get_tools_component()
-    tools.set_editor_property("harvest_click_min_interval", 0.0)
-    for b in list(tools.get_harvest_sequence()):
-        tools.server_harvest_click(bool(b))
-
 def stash(p):
     return p.get_stash_component()
 
@@ -158,7 +151,6 @@ def s_corn():
             break
         me.set_actor_location(c.get_actor_location() + V(120, 0, 90), False, True)
         c.interact(T.pc(0))
-        follow_corn_order(me)
         S["corn_picks"] += 1
     T.log("corn: %d cobs picked -> %d Hay in the stash (thief moles may take some)" % (S["corn_picks"], basket(me, "Hay")))
 

@@ -17,7 +17,7 @@
 #include <vector>
 
 /** The games, in the order of the concept list (the number goes over the network) */
-enum class ERYTask : uint8_t { None, Cooking, LockPick, Dice, Smelting, Mole, Diamond, Count };
+enum class ERYTask : uint8_t { None, Cooking, LockPick, Dice, Smelting, Mole, Diamond, Rocket, Count };
 
 /** One thing the player's hand did. Id and the meaning of A, B are the game's own; A, B are whole numbers (canvas units or x100) */
 struct FRYTaskInput
@@ -238,6 +238,7 @@ RY_TASK_GAME(Dice)
 RY_TASK_GAME(Smelting)
 RY_TASK_GAME(Mole)
 RY_TASK_GAME(Diamond)
+RY_TASK_GAME(Rocket)
 
 /** By number (RYTaskGames.cpp); null for None */
 std::unique_ptr<FRYTaskLogic> RYMakeTaskLogic(ERYTask Game);

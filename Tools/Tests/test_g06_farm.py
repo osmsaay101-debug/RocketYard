@@ -110,10 +110,6 @@ def s_pick():
     S["stalk"] = s
     me.set_actor_location(s.get_actor_location() + V(-110, 0, 90), False, True)
     s.interact(T.pc(0))
-    tools = me.get_tools_component()
-    tools.set_editor_property("harvest_click_min_interval", 0.0)
-    for b in list(tools.get_harvest_sequence()):
-        tools.server_harvest_click(bool(b))
 
 
 def c_pulse():

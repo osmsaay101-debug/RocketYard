@@ -2,8 +2,7 @@
 # co-op bonus the server works out and shows on screen.
 #   wood : swings on the beat (0.6-1.2 s apart) stack up (+1 from the second beat); a rushed swing glances off and
 #          costs stamina; a tree two prisoners chop drops one more log
-#   farm : [E] on a ripe cob starts a SOL/SAG click order (sent by the client's own mouse buttons); a wrong click or
-#          running out of time ruins the cob (no corn); picking next to a partner gives one more corn
+#   farm : [E] picks a ripe cob at once (G-23); picking next to a partner gives one more corn
 #   mine : an ore wall two prisoners hit drops one more ore
 #   fish : the knocked-out fish goes in the basket with a message; fishing next to a partner gives one more fish
 import os, sys, unreal
@@ -158,62 +157,11 @@ def c_start(i):
     return lambda: unreal.RYTestLibrary.call_later(cob(i), "Interact %s" % S["C"].get_controller().get_path_name(), 0.0)
 
 
-def client_seq():
-    return list(T.pawn(1).get_tools_component().get_harvest_sequence())
-
-
-def c_press(bit):
-    if bit:
-        unreal.RYTestLibrary.press_secondary_use_later(T.pawn(1))
-    else:
-        unreal.RYTestLibrary.press_primary_use_later(T.pawn(1), True)
-
-
-def c_follow():
-    seq = client_seq()
-    S["seq"] = seq
-    T.log("client's order: %s" % ["SAG" if b else "SOL" for b in seq])
-    S["hay0"] = basket(S["C"], "Hay")
-
-
-def c_hud(want_part):
-    def f():
-        w = T.widget(1, "Txt_RadialProgressLabel")
-        txt = str(w.get_text()) if w else None
-        T.check("farm: the client's HUD shows the click order: %r" % txt, txt is not None and want_part(txt))
-    return f
-
-
-def c_click(n):
-    def f():
-        if n < len(S["seq"]):
-            c_press(S["seq"][n])
-    return f
-
-
-def c_wrong():
-    seq = client_seq()
-    S["hay0"] = basket(S["C"], "Hay")
-    c_press(0 if seq[0] else 1)
-
-
-def f_ruined(i, label):
-    def f():
-        c = cob(i)
-        T.check("farm: %s -> cob ruined, no corn (ripe=%s, yield=%d, Hay %d -> %d)" % (label, c.get_editor_property("has_ripe_cob"), c.get_editor_property("last_harvest_yield"), S["hay0"], basket(S["C"], "Hay")),
-                not c.get_editor_property("has_ripe_cob") and c.get_editor_property("last_harvest_yield") == -1 and basket(S["C"], "Hay") == S["hay0"])
-    return f
-
-
 def h_farm():
-    # the host picks cob 3 itself (server side, its own order) -> it now works these rows
+    # the host picks cob 3 itself (server side, one key) -> it now works these rows
     h = S["H"]
     h.set_actor_location(cob(3).get_actor_location() + V(-110, 0, 90), False, True)
     cob(3).interact(T.pc(0))
-    tools = h.get_tools_component()
-    tools.set_editor_property("harvest_click_min_interval", 0.0)
-    for b in list(tools.get_harvest_sequence()):
-        tools.server_harvest_click(bool(b))
     T.check("farm: the host picks cob 3 right after the client picked these rows: co-op for the host too, yield %d" % cob(3).get_editor_property("last_harvest_yield"),
             cob(3).get_editor_property("last_harvest_yield") == 2)
 
@@ -302,28 +250,14 @@ steps += [(0.2, fell("H", "treeA")), (2.2, w_logs("treeA", 3, "a tree felled alo
 steps += [(0.0, w_hit("H", "treeB")), (0.8, w_hit_later("C", "treeB")), wait_seen(1, "devrilince kutuk", "co-op bonus on the client's chop")]
 steps += [(0.8, fell("H", "treeB")), (2.2, w_logs("treeB", 4, "a tree felled together")),
           wait_seen(1, "birlikte devirdiniz", "felled together (+1 log)"), wait_seen(0, "birlikte devirdiniz", "felled together (+1 log)")]
-# farm: the client follows cob 0's order with its own mouse buttons
-steps += [(0.0, c_go(0)), (0.6, c_start(0)), ("until", 3.0, lambda: len(client_seq()) == 4, "client got the 4-step click order"), (0.1, c_follow),
-          (0.1, c_hud(lambda t: t.startswith("MISIR KOPAR: [") and t.count("SOL") + t.count("SAG") == 4))]
-for n in range(4):
-    steps += [(0.3, c_click(n))]
-    if n == 1:
-        steps += [("until", 2.0, lambda: (T.widget(1, "Txt_RadialProgressLabel") is not None and str(T.widget(1, "Txt_RadialProgressLabel").get_text()).startswith("MISIR KOPAR: - - [")), "HUD order after two clicks"),
-                  (0.0, c_hud(lambda t: t.startswith("MISIR KOPAR: - - [")))]
-steps += [(0.8, lambda: T.check("farm: the client's clicks in order picked cob 0: yield %d, ripe %s" % (cob(0).get_editor_property("last_harvest_yield"), cob(0).get_editor_property("has_ripe_cob")),
-                                 cob(0).get_editor_property("last_harvest_yield") == 1 and not cob(0).get_editor_property("has_ripe_cob"))),
+# farm: one key picks the cob at once (G-23); then co-op: the host picks cob 3, the client cob 4 next to it
+steps += [(0.0, c_go(0)), (0.6, c_start(0)),
+          (0.8, lambda: T.check("farm: one key picked cob 0: yield %d, ripe %s" % (cob(0).get_editor_property("last_harvest_yield"), cob(0).get_editor_property("has_ripe_cob")),
+                                cob(0).get_editor_property("last_harvest_yield") == 1 and not cob(0).get_editor_property("has_ripe_cob"))),
           wait_seen(1, "+1 Olgun Misir", "+1 corn")]
-# farm failures: a wrong click, then running out of time
-steps += [(0.3, c_go(1)), (0.6, c_start(1)), ("until", 3.0, lambda: len(client_seq()) == 4, "order for cob 1"), (0.1, c_wrong), (0.8, f_ruined(1, "a wrong click")),
-          wait_seen(1, "kocan ezildi", "wrong click ruined the cob")]
-steps += [(0.3, c_go(2)), (0.6, c_start(2)), ("until", 3.0, lambda: len(client_seq()) == 4, "order for cob 2"), (0.1, lambda: S.__setitem__("hay0", basket(S["C"], "Hay"))),
-          (6.6, f_ruined(2, "no clicks for 6 s")), wait_seen(1, "kurudu", "ran out of time")]
-# farm co-op: the host picks cob 3, then the client picks cob 4 next to it
-steps += [(0.3, h_farm), (0.2, c_go(4)), (0.6, c_start(4)), ("until", 3.0, lambda: len(client_seq()) == 4, "order for cob 4"), (0.1, c_follow)]
-for n in range(4):
-    steps += [(0.3, c_click(n))]
-steps += [(0.8, lambda: T.check("farm: picking next to the host gives one more corn: yield %d" % cob(4).get_editor_property("last_harvest_yield"), cob(4).get_editor_property("last_harvest_yield") == 2)),
-          wait_seen(1, "+2 Olgun Misir koparildi", "co-op corn bonus")]
+steps += [(0.3, h_farm), (0.2, c_go(4)), (0.6, c_start(4)),
+          (0.8, lambda: T.check("farm: picking next to the host gives one more corn: yield %d" % cob(4).get_editor_property("last_harvest_yield"), cob(4).get_editor_property("last_harvest_yield") == 2)),
+          wait_seen(1, "+2 Olgun Misir", "co-op corn bonus")]
 # mine
 steps += [(0.3, m_solo), (0.3, m_partner), (0.5, m_coop), wait_seen(0, "x3 cevher dustu ([E] ile topla, Tas Ocaginda erit!) [CO-OP BONUSU! +1", "co-op ore bonus")]
 # fish: alone first, then with the host fishing a few metres away

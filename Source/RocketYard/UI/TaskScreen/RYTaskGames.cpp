@@ -11,6 +11,7 @@ std::unique_ptr<FRYTaskLogic> RYMakeTaskLogic(ERYTask Game)
 	case ERYTask::Smelting: return RYMakeSmeltingLogic();
 	case ERYTask::Mole: return RYMakeMoleLogic();
 	case ERYTask::Diamond: return RYMakeDiamondLogic();
+	case ERYTask::Rocket: return RYMakeRocketLogic();
 	default: return nullptr;
 	}
 }
@@ -25,6 +26,7 @@ std::unique_ptr<FRYTaskView> RYMakeTaskView(ERYTask Game, FRYTaskLogic& InLogic)
 	case ERYTask::Smelting: return RYMakeSmeltingView(InLogic);
 	case ERYTask::Mole: return RYMakeMoleView(InLogic);
 	case ERYTask::Diamond: return RYMakeDiamondView(InLogic);
+	case ERYTask::Rocket: return RYMakeRocketView(InLogic);
 	default: return nullptr;
 	}
 }
