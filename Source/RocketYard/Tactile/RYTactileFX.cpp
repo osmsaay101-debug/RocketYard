@@ -1,6 +1,7 @@
 #include "Tactile/RYTactileFX.h"
 
 #include "Camera/PlayerCameraManager.h"
+#include "Components/MeshComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -82,6 +83,124 @@ FRYBurstParams FRYBurstParams::Embers(int32 InCount)
 	P.Color = FLinearColor(1.f, 0.35f, 0.08f); P.Glow = 12.f; P.Speed = 110.f; P.ConeDegrees = 30.f; P.Gravity = -60.f;
 	P.Drag = 0.8f; P.Life = 1.4f; P.SizeCm = 1.2f; P.EndSizeScale = 0.3f; P.LightIntensity = 0.f;
 	return P;
+}
+
+FRYBurstParams FRYBurstParams::DustRing(const FLinearColor& Color, int32 InCount)
+{
+	FRYBurstParams P = Dust(Color, InCount);
+	// grit thrown out along the surface (the cone is almost flat); the fallback bits are opaque, so they stay small and
+	// shrink away rather than grow into balls
+	P.ConeDegrees = 86.f; P.Speed = 340.f; P.SpeedJitter = 0.45f; P.Drag = 2.6f; P.Gravity = 200.f; P.Life = 0.55f;
+	P.SizeCm = 2.2f; P.EndSizeScale = 0.2f;
+	return P;
+}
+
+// ---------------------------------------------------------------------------------------------------------- springs
+
+namespace
+{
+	template <typename T>
+	void StepSpring(T& Value, T& Velocity, const T& Target, float DeltaSeconds, float FrequencyHz, float Damping)
+	{
+		// semi-implicit Euler, sub-stepped so a long frame (hitch, hit-stop) cannot blow it up
+		const float Omega = 2.f * PI * FMath::Max(0.05f, FrequencyHz);
+		const float K = Omega * Omega;
+		const float C = 2.f * FMath::Max(0.f, Damping) * Omega;
+		float Left = FMath::Clamp(DeltaSeconds, 0.f, 0.25f);
+		while (Left > 0.f)
+		{
+			const float H = FMath::Min(Left, 1.f / 240.f);
+			Velocity += ((Target - Value) * K - Velocity * C) * H;
+			Value += Velocity * H;
+			Left -= H;
+		}
+	}
+}
+
+float FRYSpring::Update(float Target, float DeltaSeconds, float FrequencyHz, float Damping)
+{
+	StepSpring(Value, Velocity, Target, DeltaSeconds, FrequencyHz, Damping);
+	return Value;
+}
+
+FVector FRYSpringVector::Update(const FVector& Target, float DeltaSeconds, float FrequencyHz, float Damping)
+{
+	StepSpring(Value, Velocity, Target, DeltaSeconds, FrequencyHz, Damping);
+	return Value;
+}
+
+// ---------------------------------------------------------------------------------------------------------- feel camera
+
+namespace
+{
+	// kicks are tuned so the view reaches about the asked offset: the impulse is the offset times this per Hz
+	constexpr float FeelFrequency = 7.f;
+	constexpr float FeelDamping = 0.55f;
+	constexpr float KickToSpeed = 2.f * PI * FeelFrequency * 1.25f;
+}
+
+void URYFeelShakePattern::AddKick(const FVector& LocCm, const FRotator& RotDeg)
+{
+	Loc.Kick(LocCm * KickToSpeed);
+	Rot.Kick(FVector(RotDeg.Pitch, RotDeg.Yaw, RotDeg.Roll) * KickToSpeed);
+}
+
+void URYFeelShakePattern::AddFovPunch(float Degrees)
+{
+	Fov.Kick(Degrees * KickToSpeed * 0.8f);
+}
+
+void URYFeelShakePattern::HoldTremor(float Amount)
+{
+	Tremor = FMath::Max(Tremor, FMath::Clamp(Amount, 0.f, 1.f));
+}
+
+void URYFeelShakePattern::Flash(const FLinearColor& Color, float Strength, float Seconds)
+{
+	FlashColor = Color;
+	FlashStrength = FMath::Clamp(Strength, 0.f, 1.f);
+	FlashSeconds = FMath::Max(0.05f, Seconds);
+	FlashAge = 0.f;
+}
+
+void URYFeelShakePattern::GetShakePatternInfoImpl(FCameraShakeInfo& OutInfo) const
+{
+	OutInfo.Duration = FCameraShakeDuration::Infinite();
+}
+
+void URYFeelShakePattern::UpdateShakePatternImpl(const FCameraShakePatternUpdateParams& Params, FCameraShakePatternUpdateResult& OutResult)
+{
+	const float Dt = Params.DeltaTime;
+	Time += Dt;
+	Loc.Update(FVector::ZeroVector, Dt, FeelFrequency, FeelDamping);
+	Rot.Update(FVector::ZeroVector, Dt, FeelFrequency, FeelDamping);
+	Fov.Update(0.f, Dt, FeelFrequency * 0.6f, 0.7f);
+	// the tremor fades unless it is held every frame
+	const FVector Shiver = URYTactileFX::Tremor(Time * 1.6f, Tremor, 3.f);
+	Tremor = FMath::Max(0.f, Tremor - Dt * 3.f);
+
+	OutResult.Location = Loc.Value + FVector(0.f, Shiver.Y * 0.35f, Shiver.Z * 0.35f);
+	OutResult.Rotation = FRotator(Rot.Value.X + Shiver.X * 0.35f, Rot.Value.Y, Rot.Value.Z + Shiver.Y * 0.25f);
+	OutResult.FOV = Fov.Value;
+
+	FlashAge += Dt;
+	if (FlashAge < FlashSeconds && FlashStrength > 0.f)
+	{
+		const float A = 1.f - FlashAge / FlashSeconds;
+		const float W = FlashStrength * A * A;
+		OutResult.PostProcessSettings.bOverride_SceneColorTint = true;
+		OutResult.PostProcessSettings.SceneColorTint = FMath::Lerp(FLinearColor::White, FlashColor, W);
+		OutResult.PostProcessSettings.bOverride_VignetteIntensity = true;
+		OutResult.PostProcessSettings.VignetteIntensity = 0.4f + 0.9f * W;
+		OutResult.PostProcessBlendWeight = 1.f;
+	}
+}
+
+URYFeelCameraShake::URYFeelCameraShake(const FObjectInitializer& ObjectInitializer)
+	: Super(ObjectInitializer)
+{
+	bSingleInstance = true;
+	SetRootShakePattern(CreateDefaultSubobject<URYFeelShakePattern>(TEXT("FeelPattern")));
 }
 
 // ---------------------------------------------------------------------------------------------------------- burst
@@ -513,4 +632,222 @@ void URYTactileFX::HitStop(ACH_Prisoner* Prisoner, float Seconds, float KickScal
 		T->LocalHitStop(Seconds);
 	}
 	Kick(Prisoner, KickScale);
+}
+
+// ---------------------------------------------------------------------------------------------------------- G-19 feel
+
+URYFeelShakePattern* URYTactileFX::Feel(ACH_Prisoner* Prisoner)
+{
+	if (!Prisoner || !Prisoner->IsLocallyControlled() || !ShowsCosmetics(Prisoner))
+	{
+		return nullptr;
+	}
+	APlayerController* PC = Cast<APlayerController>(Prisoner->GetController());
+	APlayerCameraManager* PCM = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	if (!PCM)
+	{
+		return nullptr;
+	}
+	// one endless feel shake per camera; it is started again if the camera manager dropped it
+	static TMap<TWeakObjectPtr<APlayerCameraManager>, TWeakObjectPtr<UCameraShakeBase>> Running;
+	if (const TWeakObjectPtr<UCameraShakeBase>* Found = Running.Find(PCM))
+	{
+		UCameraShakeBase* Shake = Found->Get();
+		if (Shake && Shake->IsActive())
+		{
+			return Cast<URYFeelShakePattern>(Shake->GetRootShakePattern());
+		}
+	}
+	for (auto It = Running.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	UCameraShakeBase* Shake = PCM->StartCameraShake(URYFeelCameraShake::StaticClass(), 1.f);
+	if (!Shake)
+	{
+		return nullptr;
+	}
+	Running.Add(PCM, Shake);
+	return Cast<URYFeelShakePattern>(Shake->GetRootShakePattern());
+}
+
+void URYTactileFX::CameraKick(ACH_Prisoner* Prisoner, const FVector& LocCm, const FRotator& RotDeg)
+{
+	if (URYFeelShakePattern* F = Feel(Prisoner))
+	{
+		F->AddKick(LocCm, RotDeg);
+	}
+}
+
+void URYTactileFX::FovPunch(ACH_Prisoner* Prisoner, float Degrees)
+{
+	if (URYFeelShakePattern* F = Feel(Prisoner))
+	{
+		F->AddFovPunch(Degrees);
+	}
+}
+
+void URYTactileFX::CameraTremor(ACH_Prisoner* Prisoner, float Amount)
+{
+	if (Amount <= 0.f)
+	{
+		return;
+	}
+	if (URYFeelShakePattern* F = Feel(Prisoner))
+	{
+		F->HoldTremor(Amount);
+	}
+}
+
+void URYTactileFX::ScreenFlash(ACH_Prisoner* Prisoner, const FLinearColor& Color, float Strength, float Seconds)
+{
+	if (URYFeelShakePattern* F = Feel(Prisoner))
+	{
+		F->Flash(Color, Strength, Seconds);
+	}
+}
+
+void URYTactileFX::ShakeNearby(const UObject* WorldContext, const FVector& Loc, float Radius, float Scale, const AActor* Except)
+{
+	if (!ShowsCosmetics(WorldContext) || Radius <= 0.f || Scale <= 0.f)
+	{
+		return;
+	}
+	for (FConstPlayerControllerIterator It = WorldContext->GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APlayerController* PC = It->Get();
+		ACH_Prisoner* P = PC && PC->IsLocalController() ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+		if (!P || P == Except)
+		{
+			continue;
+		}
+		const float D = FVector::Dist(P->GetActorLocation(), Loc);
+		if (D < Radius)
+		{
+			Kick(P, Scale * FMath::Square(1.f - D / Radius));
+		}
+	}
+}
+
+FVector URYTactileFX::Tremor(float Time, float Amount, float Seed)
+{
+	if (Amount <= 0.f)
+	{
+		return FVector::ZeroVector;
+	}
+	// incommensurate frequencies: never visibly repeats, stays smooth
+	const float T = Time + Seed * 7.31f;
+	return FVector(
+		FMath::Sin(T * 37.f) * 0.55f + FMath::Sin(T * 23.3f + 1.1f) * 0.3f + FMath::Sin(T * 61.7f + 2.3f) * 0.15f,
+		FMath::Sin(T * 41.f + 0.7f) * 0.55f + FMath::Sin(T * 19.1f + 2.9f) * 0.3f + FMath::Sin(T * 67.3f + 0.4f) * 0.15f,
+		FMath::Sin(T * 33.f + 1.9f) * 0.55f + FMath::Sin(T * 27.7f + 0.2f) * 0.3f + FMath::Sin(T * 53.9f + 1.6f) * 0.15f) * Amount;
+}
+
+void URYTactileFX::SoundThrottled(const UObject* WorldContext, FRYSoundThrottle& Throttle, float MinInterval, USoundBase* Asset, ERYProcSfx Fallback, const FVector& Loc, float Volume, float Pitch)
+{
+	if (!ShowsCosmetics(WorldContext))
+	{
+		return;
+	}
+	if (Throttle.TryPlay(WorldContext->GetWorld()->GetTimeSeconds(), MinInterval))
+	{
+		Sound(WorldContext, Asset, Fallback, Loc, Volume, Pitch);
+	}
+}
+
+void URYTactileFX::Puff(const UObject* WorldContext, const FVector& Loc, const FVector& SurfaceNormal, const FLinearColor& Color, float Scale)
+{
+	if (!ShowsCosmetics(WorldContext))
+	{
+		return;
+	}
+	const FVector N = SurfaceNormal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector);
+	FRYBurstParams Ring = FRYBurstParams::DustRing(Color, FMath::Clamp(FMath::RoundToInt(14.f * Scale), 4, 28));
+	Ring.SizeCm *= Scale;
+	Ring.Speed *= FMath::Sqrt(Scale);
+	Burst(WorldContext, Loc, N, Ring);
+	FRYBurstParams Rise = FRYBurstParams::Dust(Color * 1.1f, FMath::Clamp(FMath::RoundToInt(5.f * Scale), 2, 12));
+	Rise.ConeDegrees = 30.f;
+	Rise.SizeCm = 2.5f * Scale; // small, shrinking: a puff of grit, not opaque balls
+	Rise.EndSizeScale = 0.3f;
+	Rise.Life = 0.7f;
+	Burst(WorldContext, Loc, N, Rise);
+}
+
+int32 URYTactileFX::StowViewTools(ACH_Prisoner* Prisoner, bool bStow)
+{
+	// what this module hid, per prisoner: only those are shown again
+	static TMap<TWeakObjectPtr<ACH_Prisoner>, TArray<TWeakObjectPtr<USceneComponent>>> Stowed;
+	for (auto It = Stowed.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
+	if (!Prisoner)
+	{
+		return 0;
+	}
+	if (!bStow)
+	{
+		TArray<TWeakObjectPtr<USceneComponent>> Hidden;
+		Stowed.RemoveAndCopyValue(Prisoner, Hidden);
+		for (const TWeakObjectPtr<USceneComponent>& C : Hidden)
+		{
+			if (C.IsValid())
+			{
+				C->SetHiddenInGame(false);
+			}
+		}
+		return 0;
+	}
+	if (!Prisoner->IsLocallyControlled() || Stowed.Contains(Prisoner))
+	{
+		return 0;
+	}
+	USceneComponent* ViewCamera = nullptr;
+	TInlineComponentArray<USceneComponent*> Scene(Prisoner);
+	for (USceneComponent* C : Scene)
+	{
+		if (C && C->GetFName() == TEXT("FirstPersonCamera"))
+		{
+			ViewCamera = C;
+			break;
+		}
+	}
+	if (!ViewCamera)
+	{
+		return 0;
+	}
+	const URYTactileComponent* T = Prisoner->FindComponentByClass<URYTactileComponent>();
+	const UStaticMeshComponent* HeldProp = T ? T->GetHeldProp() : nullptr;
+	TArray<USceneComponent*> Children;
+	ViewCamera->GetChildrenComponents(true, Children);
+	TArray<TWeakObjectPtr<USceneComponent>>& Hidden = Stowed.Add(Prisoner);
+	for (USceneComponent* C : Children)
+	{
+		// only meshes (the flashlight beam keeps lighting), never the station's own prop, and nothing already hidden
+		if (Cast<UMeshComponent>(C) && C != HeldProp && !C->bHiddenInGame)
+		{
+			C->SetHiddenInGame(true);
+			Hidden.Add(C);
+		}
+	}
+	return Hidden.Num();
+}
+
+USoundBase* URYTactileFX::FindSound(const TCHAR* Path)
+{
+	static TMap<FString, TWeakObjectPtr<USoundBase>> Cache;
+	if (const TWeakObjectPtr<USoundBase>* Found = Cache.Find(Path); Found && Found->IsValid())
+	{
+		return Found->Get();
+	}
+	USoundBase* S = LoadObject<USoundBase>(nullptr, Path);
+	Cache.Add(Path, S);
+	return S;
 }
