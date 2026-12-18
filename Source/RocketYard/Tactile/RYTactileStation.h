@@ -83,6 +83,72 @@ struct ROCKETYARD_API FRYTactileAim
 	}
 };
 
+// ---- G-18: what the mini-game HUD shows while a station is worked ----
+
+/** How a line or meter should read: neutral, good (green), warning (amber), bad (red) */
+UENUM(BlueprintType)
+enum class ERYTactileHudTone : uint8
+{
+	Neutral,
+	Good,
+	Warn,
+	Bad
+};
+
+/** One control under the crosshair: a key cap ("LMB", "RMB", "E", "ESC", "W/S", "Mouse") and what it does */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYTactileHudControl
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Key;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Action;
+	/** Lit while this control is the one to use now (e.g. "hold RMB" before the pick can move) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bHighlight = false;
+
+	FRYTactileHudControl() {}
+	FRYTactileHudControl(const FText& InKey, const FText& InAction, bool bInHighlight = false)
+		: Key(InKey), Action(InAction), bHighlight(bInHighlight) {}
+};
+
+/** A bar: heat, tension, pressure, grip, doneness... Value 0..1; an optional sweet zone [ZoneMin, ZoneMax] */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYTactileHudMeter
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Label;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float Value = 0.f;
+	/** The good band on the bar (both < 0: none) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float ZoneMin = -1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float ZoneMax = -1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYTactileHudTone Tone = ERYTactileHudTone::Neutral;
+	/** Short value text at the bar's end ("72%", "3/4", "2.1 bar"); empty: percent */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText ValueText;
+};
+
+/** Everything the HUD draws for one station; filled on the owning client from replicated / local state only */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYTactileHudState
+{
+	GENERATED_BODY()
+
+	/** "ROKET - KAYNAK", "KILIT", "BILEK GURESI"... */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Title;
+	/** Optional second line: the step or the goal ("Dikisi soldan saga izle") */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Subtitle;
+	/** What is happening right now ("Ark kesildi!", "Pim oturdu", "Mukemmel!") */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText Status;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") ERYTactileHudTone StatusTone = ERYTactileHudTone::Neutral;
+	/** Overall progress 0..1 of this job (< 0: hidden) and its short text ("2/4 pim") */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float Progress = -1.f;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") FText ProgressText;
+	/** Up to 3 bars */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") TArray<FRYTactileHudMeter> Meters;
+	/** The controls, in the order they are used */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") TArray<FRYTactileHudControl> Controls;
+};
+
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
 class URYTactileStation : public UInterface
 {
@@ -117,4 +183,8 @@ public:
 
 	/** One line under the crosshair while working, e.g. "[LMB] Sik  [E] Birak" */
 	virtual FText TactileHint() const { return FText::GetEmpty(); }
+
+	/** G-18, owning client: what the mini-game HUD shows for Local working this station. Read replicated or local
+	 *  state only (never decides anything). False: the HUD shows only the title from GetName and TactileHint. */
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const { return false; }
 };

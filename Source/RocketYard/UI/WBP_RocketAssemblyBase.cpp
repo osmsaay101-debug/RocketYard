@@ -4,6 +4,7 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/ProgressBar.h"
+#include "Components/SizeBox.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Core/PC_PrisonerController.h"
@@ -25,31 +26,41 @@ TSharedRef<SWidget> UWBP_RocketAssemblyBase::RebuildWidget()
 
 void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 380.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(540.f, 400.f), RYStyle::Accent);
 	if (!Box)
 	{
 		return;
 	}
 
-	Txt_StageTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_StageTitle"), TEXT("Roket Montaji"), 22, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_StageTitle, 6.f);
+	// The title is long and changes with the part; it may wrap to two lines
+	Txt_StageTitle = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_StageTitle"), TEXT("ROKET MONTAJI"), 17, RYStyle::TextMain);
+	Txt_StageTitle->SetAutoWrapText(true);
+	Txt_StageTitle->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_StageTitle, 3.f);
 
-	Txt_SeatStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SeatStatus"), TEXT("Koltuklar: 0 / 4"), 16, FLinearColor(0.75f, 0.9f, 1.f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_SeatStatus, 4.f);
+	Txt_SeatStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SeatStatus"), TEXT("Koltuklar: 0 / 4"), 15, RYStyle::Accent);
+	Txt_SeatStatus->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_SeatStatus, 3.f);
 
-	Txt_LaunchCountdown = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LaunchCountdown"), TEXT("Kalkis hazir degil"), 16, FLinearColor(1.f, 0.5f, 0.3f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_LaunchCountdown, 6.f);
+	Txt_LaunchCountdown = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LaunchCountdown"), TEXT("Kalkis hazir degil"), 14, RYStyle::Warn);
+	Txt_LaunchCountdown->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_LaunchCountdown, 5.f);
 
-	Bar_AssemblyProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_AssemblyProgress"), FLinearColor(0.2f, 0.85f, 0.95f, 1.f), 0.f);
-	FRocketYardUIBuilder::AddToVBox(Box, Bar_AssemblyProgress, 8.f);
+	// Slim rounded bar (the sizer only sets its height)
+	USizeBox* BarSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Bar_AssemblyProgress_Size"));
+	BarSizer->SetHeightOverride(14.f);
+	Bar_AssemblyProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_AssemblyProgress"), RYStyle::Accent, 0.f);
+	FRocketYardUIBuilder::StyleGlassProgressBar(Bar_AssemblyProgress, RYStyle::Accent);
+	BarSizer->AddChild(Bar_AssemblyProgress);
+	FRocketYardUIBuilder::AddToVBox(Box, BarSizer, 10.f);
 
-	Btn_BoltStep = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_BoltStep"), TEXT("[SPACE / E] Bas / Basili Tut"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_BoltStep, 5.f);
+	Btn_BoltStep = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_BoltStep"), TEXT("[SPACE / E] BAS / BASILI TUT"), RYStyle::Good);
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_BoltStep, 4.f);
 
-	Btn_InstallExtraSeat = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_InstallExtraSeat"), TEXT("Ekstra Koltuk Tak ($150)"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Btn_InstallExtraSeat, 5.f);
+	Btn_InstallExtraSeat = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_InstallExtraSeat"), TEXT("EKSTRA KOLTUK TAK  ($150)"), RYStyle::Accent);
+	FRocketYardUIBuilder::AddToVBox(Box, Btn_InstallExtraSeat, 4.f);
 
-	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), FLinearColor(0.55f, 0.22f, 0.22f, 1.f));
+	Btn_Close = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Close"), TEXT("[ESC] KAPAT"), RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 4.f);
 }
 
@@ -207,7 +218,7 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 		// The bar shows the step in hand: bolts tightened, the torch held, the tank filled
 		const float Held = bKeyDown ? static_cast<float>(FPlatformTime::Seconds() - LocalPressStart) : 0.f;
 		float Pct = 0.f;
-		FLinearColor Color(0.2f, 0.85f, 0.95f, 1.f);
+		FLinearColor Color = RYStyle::Accent;
 		switch (CurrentStepKind())
 		{
 		case ERocketAssemblyStep::Bolt:
@@ -215,13 +226,13 @@ void UWBP_RocketAssemblyBase::NativeTick(const FGeometry& MyGeometry, float InDe
 			break;
 		case ERocketAssemblyStep::Weld:
 			Pct = Held / FMath::Max(0.1f, RocketSite->WeldMaxHold);
-			Color = Held < RocketSite->WeldMinHold ? FLinearColor(0.95f, 0.65f, 0.15f, 1.f)
-				: (Held <= RocketSite->WeldMaxHold ? FLinearColor(0.2f, 0.9f, 0.3f, 1.f) : FLinearColor(0.95f, 0.2f, 0.15f, 1.f));
+			Color = Held < RocketSite->WeldMinHold ? RYStyle::Warn
+				: (Held <= RocketSite->WeldMaxHold ? RYStyle::Good : RYStyle::Bad);
 			break;
 		case ERocketAssemblyStep::Fuel:
 			Pct = (bHasProgress ? Progress.Fuel : 0.f) + Held * RocketSite->FuelPerSecond;
-			Color = Pct < RocketSite->FuelMin ? FLinearColor(0.95f, 0.65f, 0.15f, 1.f)
-				: (Pct <= RocketSite->FuelMax ? FLinearColor(0.2f, 0.9f, 0.3f, 1.f) : FLinearColor(0.95f, 0.2f, 0.15f, 1.f));
+			Color = Pct < RocketSite->FuelMin ? RYStyle::Warn
+				: (Pct <= RocketSite->FuelMax ? RYStyle::Good : RYStyle::Bad);
 			break;
 		}
 		Bar_AssemblyProgress->SetPercent(FMath::Clamp(Pct, 0.f, 1.f));
@@ -332,14 +343,15 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 	{
 		if (ARocketSiteBase* RocketSite = CachedRocketSite.Get())
 		{
-			Txt_StageTitle->SetText(FText::FromString(ActivePartId.IsNone() ? FString(TEXT("Roket tamam"))
-				: FString::Printf(TEXT("Asama %d/5: %s - Adim %d/%d: %s"), FMath::Min(5, static_cast<int32>(RocketSite->CurrentStage) + 1),
-					*ARocketSiteBase::GetPartLabel(ActivePartId), FMath::Min(CompletedAssemblySteps + 1, TotalAssemblySteps), TotalAssemblySteps,
+			// Caps title (G-18 heading style)
+			Txt_StageTitle->SetText(FText::FromString(ActivePartId.IsNone() ? FString(TEXT("ROKET TAMAM"))
+				: FString::Printf(TEXT("ASAMA %d/5: %s - ADIM %d/%d: %s"), FMath::Min(5, static_cast<int32>(RocketSite->CurrentStage) + 1),
+					*ARocketSiteBase::GetPartLabel(ActivePartId).ToUpper(), FMath::Min(CompletedAssemblySteps + 1, TotalAssemblySteps), TotalAssemblySteps,
 					*UEnum::GetDisplayValueAsText(CurrentStepKind()).ToString().ToUpper())));
 		}
 		else
 		{
-			Txt_StageTitle->SetText(FText::FromString(FString::Printf(TEXT("Roket Montaji (%d/%d)"), CompletedAssemblySteps, TotalAssemblySteps)));
+			Txt_StageTitle->SetText(FText::FromString(FString::Printf(TEXT("ROKET MONTAJI (%d/%d)"), CompletedAssemblySteps, TotalAssemblySteps)));
 		}
 	}
 }

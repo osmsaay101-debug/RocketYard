@@ -6,20 +6,29 @@
 #include "ArmWrestleTable.generated.h"
 
 class UBoxComponent;
-class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class UTextRenderComponent;
+class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class USoundBase;
+class APlayerState;
+class APawn;
 
 UENUM()
 enum class EArmWrestleState : uint8
 {
 	Idle,
-	Waiting,  // One player sits down; a friend may join, otherwise Iri Kemal plays
+	Waiting,  // One side is taken, the stake is on the table; waits for an opponent on the other side
 	Fight,
+	Over,     // G-17: the hands are pinned, the result shows for a moment before both step back
 };
 
-/** Arm wrestling for cash in the dorm yard: against a friend, or against the house champion */
+/**
+ * G-17: an arm wrestling platform in the dorm yard. Two players only, face to face: a raised square platform with a
+ * stand-up table in the middle and two marked sides (A at -X, B at +X). [E] takes the nearest free side: the server
+ * puts the pawn on the side's floor pad facing the other side and the tactile session locks walking. The first
+ * player waits until someone takes the other side; then both stakes are in and the winner takes both.
+ */
 UCLASS()
 class ROCKETYARD_API AArmWrestleTable : public APrisonMiniGameActor, public IRYTactileStation
 {
@@ -28,6 +37,7 @@ class ROCKETYARD_API AArmWrestleTable : public APrisonMiniGameActor, public IRYT
 public:
 	AArmWrestleTable();
 
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
@@ -52,6 +62,38 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	bool IsCrampedFor(const ACH_Prisoner* Prisoner) const;
 
+	/** G-17: 0 = side A, 1 = side B, -1 = not at the table (replicated, every machine) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	int32 GetSideOf(const ACH_Prisoner* Prisoner) const;
+
+	/** G-17: who stands on side 0 (A) / 1 (B); null if free (or not relevant on this machine) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	ACH_Prisoner* GetSidePrisoner(int32 Side) const;
+
+	/** G-17: the side's floor pad centre on the platform top, world space */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	FVector GetSideStandLocation(int32 Side) const;
+
+	/** G-17: the yaw a player on Side faces (towards the other side) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	float GetSideFacingYaw(int32 Side) const;
+
+	/** G-17: one side is taken and waits for an opponent (replicated) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsWaitingForOpponent() const { return State == EArmWrestleState::Waiting; }
+
+	/** G-17: a match is being wrestled (replicated) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsFightOn() const { return State == EArmWrestleState::Fight; }
+
+	/** G-17: nobody at the table (replicated) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsTableFree() const { return State == EArmWrestleState::Idle; }
+
+	/** G-17: -1 draw, 0 / 1 the winning side of the last match (shown while Over) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	int32 GetLastWinnerSide() const { return LastWinner; }
+
 	/** F5-09: grip spent per press. Pressing faster than GripRecoverPerSecond / GripCostPerPress (about 7/s) wears it out */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
 	float GripCostPerPress = 0.05f;
@@ -70,21 +112,29 @@ public:
 	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
 	float CrampSlip = 0.2f;
 
-	/** Iri Kemal's push is scaled by this */
-	UPROPERTY(EditAnywhere, Category = "RocketYard|ArmWrestle")
-	float KemalStrength = 1.1f;
+	/** G-17: a side pushing at this many presses a second (smoothed) is surging; it stops below SurgeOffRate */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float SurgeOnRate = 5.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float SurgeOffRate = 3.5f;
+
+	/** G-17: how long the result stays on the table before both step back */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float OverSeconds = 1.2f;
 
 	static constexpr int32 Stake = 50;
 
 	// ---- G-15: the arms on the table ----
-	// [E] sits you down with your hand in the other's (no 2D screen). LMB pushes (a steady pace beats hammering, as
+	// [E] takes a side with your hand in the other's (no 2D screen). LMB pushes (a steady pace beats hammering, as
 	// before: grip and cramp). Hold RMB to brace: you stop pushing and spend grip, but a push against you lands at
-	// BraceFactor. Brace through Iri Kemal's surge and press right after it ends for a counter-move.
+	// BraceFactor. Brace through the opponent's surge and press right after it ends for a counter-move.
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual FText TactileHint() const override;
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	/** A push against a braced arm lands at this much */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
@@ -115,13 +165,70 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<USoundBase> SlamSound;
 
+	// ---- G-17: the platform (engine BasicShapes when a slot is empty; meshes are scaled as 100 cm shapes) ----
+
+	/** Half the platform's side, cm */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	float PlatformHalfSize = 140.f;
+
+	/** How far the platform top stands above the actor's origin (the ground), cm */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	float PlatformHeight = 12.f;
+
+	/** The table top's height above the platform top, cm (a stand-up arm wrestling table) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	float TableHeight = 90.f;
+
+	/** How far from the table's centre each side's floor pad is, cm (outside the table's collision) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	float SideStandDistance = 80.f;
+
+	/** Where a player at the table looks: degrees below the horizon */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	float SideViewPitch = -20.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UStaticMesh> PlatformMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UStaticMesh> TableTopMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UStaticMesh> PostMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UMaterialInterface> PlatformMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UMaterialInterface> MatMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UMaterialInterface> TrimMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UMaterialInterface> TableMaterial;
+
+	/** The floor pads and elbow pads of each side (painted with the side colour when empty) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UMaterialInterface> SideAMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	TObjectPtr<UMaterialInterface> SideBMaterial;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	FLinearColor SideAColor = FLinearColor(0.10f, 0.38f, 0.95f);
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Platform")
+	FLinearColor SideBColor = FLinearColor(0.95f, 0.30f, 0.08f);
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	bool IsBracing(const ACH_Prisoner* Prisoner) const;
 
+	/** G-17: the given prisoner is pushing hard right now (a surge the opponent can brace against) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
-	bool IsKemalSurging() const { return bSurge; }
+	bool IsSurging(const ACH_Prisoner* Prisoner) const;
 
-	/** The hands' tilt drawn on this machine, degrees (+ = contestant 0 winning) */
+	/** The hands' tilt drawn on this machine, degrees (+ = side A winning) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
 	float LocalArmTilt = 0.f;
 
@@ -130,19 +237,86 @@ public:
 	int32 LocalCountersSeen = 0;
 
 protected:
+	/** Server: both sides are taken: takes both stakes (each checked) and starts; false if a side could not pay */
+	bool TryStartFight();
 	void StartFight();
-	void Finish(int32 WinnerIdx);
+	/** Server: pays out and shows the result (Over); a forfeit (got up / walked off / left) clears the table at once */
+	void Finish(int32 WinnerIdx, bool bForfeit = false);
 	void ClearTable();
 	bool IsStillSitting(int32 Idx) const;
+	/** Server: the side's player is still there, in range, awake, connected and in the session at this table */
+	bool IsSideReady(int32 Idx) const;
+	/** Server: the free side nearest to Prisoner (by the server's own positions); INDEX_NONE if both are taken */
+	int32 PickSide(const ACH_Prisoner* Prisoner) const;
+	/** Server: stands Prisoner on Side's pad facing the opponent (pawn and view); false if the pad is blocked */
+	bool PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const;
+	/** Server: the side's player left (got up, walked off, tased, unpossessed, logged out): forfeit in a match,
+	 *  otherwise only the side is freed (no stake is taken before the match starts) */
+	void LeaveSide(int32 Idx, const TCHAR* Why);
+	/** Server: frees the side's slot (unbinds, ends its session) without any money */
+	void ReleaseSide(int32 Idx);
+	/** Server: pays Amount to the side's player: the live pawn's stash; if the pawn is gone (unpossess, respawn,
+	 *  logout) the player's record on the player state, which the next pawn or the logout snapshot takes */
+	void PayOut(int32 Idx, int32 Amount);
+	/** Server: the side of the controller (or its player state), also when its pawn is already gone */
+	int32 SideOfController(const AController* Controller) const;
+	void TellSide(int32 Idx, const FString& Message, bool bGood, bool bFeedback);
+	/** Server: Presses for the side, only during a match (capped as before) */
+	void AddPress(int32 Idx, float Presses);
+
+	/** Server: a contestant's pawn lost its controller (logout, respawn, unpossess): settle before anything else */
+	UFUNCTION()
+	void OnContestantControllerChanged(APawn* Pawn, AController* OldController, AController* NewController);
+	void ApplyPlatformLayout();
+	void PaintPlatform();
+	FVector SideStandLocal(int32 Side) const;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> TableMesh;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TObjectPtr<USkeletalMeshComponent> KemalMesh;
+	TObjectPtr<UBoxComponent> InteractBox;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TObjectPtr<UBoxComponent> InteractBox;
+	TObjectPtr<UStaticMeshComponent> PlatformBase;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> PlatformMat;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> TablePedestal;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> TableFoot;
+
+	/** 4 edge trims: -X, +X, -Y, +Y */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Trims;
+
+	/** 4 corner posts */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Posts;
+
+	/** 4 ropes along the -Y and +Y edges (the A and B ends stay open to step in) */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> Ropes;
+
+	/** Per side: the floor pad, the elbow pad on the table, the grip peg */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> FloorPads;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> ElbowPads;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> GripPegs;
+
+	/** Per side: "A" / "B" on the floor at the open end, and on the table's apron */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UTextRenderComponent>> FloorLabels;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UTextRenderComponent>> TableLabels;
 
 	UPROPERTY(Replicated)
 	EArmWrestleState State = EArmWrestleState::Idle;
@@ -150,13 +324,17 @@ protected:
 	UPROPERTY(Replicated)
 	float SecondsLeft = 0.f;
 
-	/** Positive = contestant 0 is winning */
+	/** Positive = side A (0) is winning */
 	UPROPERTY(Replicated)
 	float Balance = 0.f;
 
-	/** The second entry stays empty while Iri Kemal plays */
+	/** Always two entries: [0] side A, [1] side B (null = free) */
 	UPROPERTY(Replicated)
 	TArray<TObjectPtr<ACH_Prisoner>> Contestants;
+
+	/** G-17: bit i = side i is taken (the pawn pointer may not resolve on far machines) */
+	UPROPERTY(Replicated)
+	uint8 OccupiedMask = 0;
 
 	/** F5-09: grip of each contestant, 0..1 */
 	UPROPERTY(Replicated)
@@ -172,9 +350,16 @@ protected:
 	UPROPERTY(Replicated)
 	uint8 BraceMask = 0;
 
-	/** G-15: Iri Kemal is pushing a fresh wave */
+	/** G-17: bit i = side i is surging (pushing hard) */
 	UPROPERTY(Replicated)
-	bool bSurge = false;
+	uint8 SurgeMask = 0;
+
+	UPROPERTY(Replicated)
+	int8 LastWinner = -1;
+
+	/** The side that made the latest counter-move */
+	UPROPERTY(Replicated)
+	uint8 LastCounterSide = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Counters)
 	uint8 Counters = 0;
@@ -191,15 +376,26 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmMids;
 
-	double SurgeEndTime = -10.0;
+	// server
+	double SurgeEndTime[2] = { -10.0, -10.0 };
 	bool bBracedThroughSurge[2] = { false, false };
+	float PushRate[2] = { 0.f, 0.f };
+	/** Presses of each contestant not used yet */
+	float PendingPresses[2] = { 0.f, 0.f };
+	TMap<TWeakObjectPtr<AController>, double> LastJoinTime;
+	/** Who took each side, as a player (the pawn may go away first) */
+	TWeakObjectPtr<AController> SideController[2];
+	TWeakObjectPtr<APlayerState> SidePlayerState[2];
+	/** Both stakes were taken when the match started (Finish pays only then) */
+	bool bStakesIn = false;
+	/** The old screen's input path: last accepted press per side */
+	double LastLegacyPressTime[2] = { -10.0, -10.0 };
+
+	// cosmetics, this machine
 	float StrainTimer = 0.f;
 	float PrevVisBalance = 0.f;
 	EArmWrestleState PrevVisState = EArmWrestleState::Idle;
 	uint8 SeenCounters = 0;
-
-	/** Presses of each contestant not used yet */
-	float PendingPresses[2] = { 0.f, 0.f };
-	float KemalRate = 6.f;
-	float KemalMoodTimer = 0.f;
+	double LocalCounterTime = -10.0;
+	EArmWrestleState PrevSeenState = EArmWrestleState::Idle;
 };

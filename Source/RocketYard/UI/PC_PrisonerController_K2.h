@@ -21,6 +21,7 @@ class UWBP_MatchEndBase;
 class UWBP_NightBoatTradeBase;
 class UWBP_PrisonMiniGame;
 class UWBP_RocketAssemblyBase;
+class UWBP_TactileHud;
 class UWBP_WorkMiniGameBase;
 
 UCLASS(Blueprintable)
@@ -132,6 +133,9 @@ public:
 
 	virtual void PlayerTick(float DeltaTime) override;
 
+	/** G-18: a new pawn (also after seamless travel) puts the mini-game HUD back in the viewport */
+	virtual void SetPawn(APawn* InPawn) override;
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenMainMenu();
 
@@ -161,6 +165,14 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
 	UWBP_MainHUDBase* GetActiveHUD() const { return ActiveHUD; }
+
+	/** G-18: the mini-game HUD of the local player (null on a remote controller) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	UWBP_TactileHud* GetTactileHud() const { return TactileHud; }
+
+	/** G-18: the mini-game HUD exists and is in the viewport (else the station hint goes out as a toast) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|UI")
+	bool IsTactileHudOnScreen() const;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void ToggleInventoryUI();
@@ -225,6 +237,10 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_MainHUDBase> ActiveHUD;
 
+	/** G-18: the mini-game HUD (station / tool job), local player only */
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_TactileHud> TactileHud;
+
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_AdminPanel> AdminPanel;
 
@@ -233,6 +249,9 @@ protected:
 
 private:
 	void FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI);
+
+	/** G-18: creates the mini-game HUD for the local player, or adds it back to the viewport (seamless travel drops it) */
+	void EnsureTactileHud();
 
 	struct FOpenWindow
 	{

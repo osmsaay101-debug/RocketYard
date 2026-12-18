@@ -209,6 +209,8 @@ public:
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return 260.f; }
 	virtual FText TactileHint() const override;
+	/** G-18: the furnace for the HUD (heat with the melting band, smelt progress, ore queued, metal ready) */
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	/** Server: the furnace this bellows blows into */
 	void InitForFurnace(ASmeltingFurnace* InFurnace) { Furnace = InFurnace; }
@@ -265,4 +267,8 @@ private:
 	// art gave a whole bellows (BellowsBodyMesh): the code boards stay hidden and still
 	bool bArtBody = false;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
+
+	// G-18, the pumper's machine: when the HUD last saw a bar of metal come out (cosmetic only)
+	mutable int32 HudReadyMetal = -1;
+	mutable double HudMetalTime = -100.0;
 };

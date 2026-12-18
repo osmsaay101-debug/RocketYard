@@ -2004,7 +2004,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
   - ⚠️ Kısmen: `test_g16_admin_rocket` ilk sürümde 12/12 geçti; agy düzeltmelerinden (parça temizliği, bildirim, panel düzeni) sonra test ve regresyon kullanıcının isteğiyle çalıştırılmadı, kullanıcı oyunda test edecek.
 
-- [ ] **G-17** Bilek güreşi iki oyunculu platform: NPC yok, iki oyuncu masanın iki yanında karşılıklı — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-17-g-18-bilek-arayuz
+- [x] **G-17** Bilek güreşi iki oyunculu platform: NPC yok, iki oyuncu masanın iki yanında karşılıklı — ✅ 2026-12-18 · Kişi 3 · 25adb42 · PR #77
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Activities/ArmWrestleTable.*`, ilgili test
   - **Sorun:** (2026-12-18, kullanıcı) Masada kol animasyonu var ama oyuncu rakibin karşısına geçmiyor. Sabit NPC (Iri Kemal) istenmiyor.
@@ -2013,8 +2013,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. İlk gelen bir tarafa oturur ve bekler, ikinci oyuncu öbür tarafa oturunca maç başlar. İki karakter masanın iki yanına yerleşip birbirine bakar; başkaları da öyle görür.
     3. Bahis iki oyuncu arasında; sonuç ve doğrulama sunucuda.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
-    - [ ] 2 oyunculu PIE: iki oyuncu karşılıklı oturuyor, maç oynanıyor, kazanan bahsi alıyor; tek oyuncu NPC'ye karşı oynayamıyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [x] 2 oyunculu PIE: iki oyuncu karşılıklı oturuyor, maç oynanıyor, kazanan bahsi alıyor; tek oyuncu NPC'ye karşı oynayamıyor. (`test_g17_arm_wrestle` 52/52, `test_f5_09_arm_wrestle` 10/10, `test_g15_prison_tactile` 41/41)
 - [ ] **G-18** Mini-game arayüzleri modern ve oyuna uygun — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-17-g-18-bilek-arayuz
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Tactile/*`, yeni `UI/WBP_TactileHud.*`, mini-game istasyonları, kalan 2D mini-game pencereleri
@@ -2024,8 +2024,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Her fiziksel mini-game bu HUD'u kendi replike durumundan besler.
     3. Hâlâ açılan 2D mini-game pencereleri aynı görsel dile getirilir.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Her mini-game'de HUD görünüyor ve doğru bilgi veriyor (PIE ekran görüntüsü).
+  - ⚠️ Kısmen: `test_g18_tactile_hud` 41/41; HUD mangal, roket tezgâhı, olta, bilek güreşi ve hücre kilidinde ekran görüntüsüyle doğrulandı. Mağara, körük/ocak, maden ve ağaç HUD'u ile yeniden boyanan 2D pencereler derleniyor ama PIE'de görüntülenmedi; kullanıcı oyunda test edecek.
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

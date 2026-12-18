@@ -220,6 +220,108 @@ FText ACookingSpot::TactileHint() const
 	return FText::FromString(TEXT("[Sol Tik] Altin rengi olunca cevir, sonra tekrar Sol Tik ile al   [E] Birak"));
 }
 
+bool ACookingSpot::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !CookState.bActive || (Local && CookState.Cook && CookState.Cook.Get() != Local))
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	// Flips only ever goes up (over every cook on this grill): a change counts as a flip only while the second side is on
+	if (HudFlips < 0 || CookState.Flips < HudFlips || CookState.Side == 0)
+	{
+		HudFlips = CookState.Flips; // first look, or a new cook (its first side)
+		if (CookState.Side == 0)
+		{
+			HudFlipTime = -100.0;
+		}
+	}
+	if (CookState.Flips > HudFlips)
+	{
+		HudFlips = CookState.Flips;
+		HudFlipTime = Now;
+	}
+
+	// The bar runs from raw (0) to coal (AutoRemoveDoneness); the perfect band is GradeOf's "near the zone's middle"
+	const float Doneness = GetDoneness();
+	const float Span = FMath::Max(0.1f, AutoRemoveDoneness);
+	const float Center = CookState.ZoneStart + CookState.ZoneWidth * 0.5f;
+	const float PerfectMin = Center - CookState.ZoneWidth * 0.30f;
+	const float PerfectMax = Center + CookState.ZoneWidth * 0.30f;
+	const float ZoneEnd = CookState.ZoneStart + CookState.ZoneWidth;
+	const uint8 Grade = GradeOf(Doneness);
+	const bool bRaw = Doneness < CookState.ZoneStart * 0.6f;
+	const bool bBurnt = Doneness > ZoneEnd;
+	const bool bPastPerfect = Grade == 1 && Doneness > PerfectMax;
+
+	ERYTactileHudTone Tone = ERYTactileHudTone::Neutral;
+	FText Word = INVTEXT("CIG");
+	FText Status = INVTEXT("Cig... bekle");
+	if (Grade == 2)
+	{
+		Tone = ERYTactileHudTone::Good;
+		Word = INVTEXT("ALTIN");
+		Status = CookState.Side == 0 ? INVTEXT("Mukemmel! Simdi cevir!") : INVTEXT("Mukemmel! Simdi al!");
+	}
+	else if (bBurnt)
+	{
+		Tone = ERYTactileHudTone::Bad;
+		Word = INVTEXT("YANIK");
+		Status = INVTEXT("Yandi! Hemen al!");
+	}
+	else if (bPastPerfect)
+	{
+		Tone = ERYTactileHudTone::Warn;
+		Word = INVTEXT("KOYU");
+		Status = INVTEXT("Dikkat: yaniyor!");
+	}
+	else if (!bRaw)
+	{
+		Tone = ERYTactileHudTone::Neutral;
+		Word = INVTEXT("PEMBE");
+		Status = INVTEXT("Kizariyor...");
+	}
+
+	Out.Title = INVTEXT("MANGAL");
+	if (CookState.Side == 0)
+	{
+		Out.Subtitle = INVTEXT("Ilk yuz ateste");
+	}
+	else
+	{
+		// grade 0 is raw or burnt alike (GradeOf): "kotu" covers both
+		Out.Subtitle = CookState.FirstGrade == 2 ? INVTEXT("Ikinci yuz ateste (ilk yuz: mukemmel)")
+			: (CookState.FirstGrade == 1 ? INVTEXT("Ikinci yuz ateste (ilk yuz: yenir)") : INVTEXT("Ikinci yuz ateste (ilk yuz: kotu)"));
+	}
+	Out.Progress = CookState.Side == 0 ? 0.f : 0.5f;
+	Out.ProgressText = CookState.Side == 0 ? INVTEXT("Yuz 1/2") : INVTEXT("Yuz 2/2");
+
+	Out.Meters.Reserve(1);
+	Out.Controls.Reserve(2);
+	FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
+	M.Label = INVTEXT("PISME");
+	M.Value = FMath::Clamp(Doneness / Span, 0.f, 1.f);
+	M.ZoneMin = FMath::Clamp(PerfectMin / Span, 0.f, 1.f);
+	M.ZoneMax = FMath::Clamp(PerfectMax / Span, 0.f, 1.f);
+	M.Tone = Tone;
+	M.ValueText = Word;
+
+	if (Now - HudFlipTime < 0.9)
+	{
+		Out.Status = INVTEXT("Cevrildi!");
+		Out.StatusTone = ERYTactileHudTone::Good;
+	}
+	else
+	{
+		Out.Status = Status;
+		Out.StatusTone = Tone;
+	}
+	Out.Controls.Emplace(INVTEXT("LMB"), CookState.Side == 0 ? INVTEXT("Cevir") : INVTEXT("Atesten al"), Grade == 2 || bBurnt);
+	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
+	return true;
+}
+
 void ACookingSpot::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	if (!HasAuthority() || !CookState.bActive || !PC || TactileCook.Get() != PC || Action != ERYTactileAction::Press)
@@ -297,6 +399,9 @@ void ACookingSpot::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndR
 
 void ACookingSpot::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
+	// G-18: the HUD starts from the grill as it is now (no "flipped" left over from an earlier cook)
+	HudFlips = CookState.Flips;
+	HudFlipTime = -100.0;
 	if (URYTactileComponent* T = Prisoner ? Prisoner->GetTactileComponent() : nullptr)
 	{
 		// a spatula in hand

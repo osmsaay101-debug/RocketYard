@@ -14,6 +14,30 @@
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
 
+namespace
+{
+	/** G-18: a flat rounded lock plate; every state (also disabled) gets the same brush so a cleared lock stays green */
+	void StyleLockButton(UButton* Btn, const FLinearColor& Fill, const FLinearColor& Rim, const FLinearColor& LabelColor)
+	{
+		if (!Btn)
+		{
+			return;
+		}
+		FButtonStyle Style = Btn->GetStyle();
+		const FSlateBrush Normal = FRocketYardUIBuilder::MakeRoundedBrush(Fill, Rim, 7.f, 1.f);
+		Style.SetNormal(Normal);
+		Style.SetHovered(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(Fill, FMath::Min(1.f, Fill.A + 0.15f)), RYStyle::WithAlpha(Rim, 1.f), 7.f, 2.f));
+		Style.SetPressed(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(Fill, FMath::Min(1.f, Fill.A + 0.25f)), RYStyle::WithAlpha(Rim, 1.f), 7.f, 1.5f));
+		Style.SetDisabled(Normal);
+		Btn->SetStyle(Style);
+		Btn->SetBackgroundColor(FLinearColor::White);
+		if (UTextBlock* Label = Cast<UTextBlock>(Btn->GetContent()))
+		{
+			Label->SetColorAndOpacity(FSlateColor(LabelColor));
+		}
+	}
+}
+
 TSharedRef<SWidget> UWBP_CaveDiamondExtractMiniGame::RebuildWidget()
 {
 	if (WidgetTree && !WidgetTree->RootWidget)
@@ -25,21 +49,21 @@ TSharedRef<SWidget> UWBP_CaveDiamondExtractMiniGame::RebuildWidget()
 
 void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(600.f, 540.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(620.f, 540.f), RYStyle::Accent);
 	if (!Box)
 	{
 		return;
 	}
 
-	Txt_Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Title"), TEXT("HASSAS ELMAS SOKME"), 22, FLinearColor(0.35f, 0.92f, 1.f, 1.f));
+	Txt_Title = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Title"), TEXT("HASSAS ELMAS SOKME"), 20, RYStyle::TextMain);
 	Txt_Title->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_Title, 4.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_Title, 3.f);
 
-	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Ibre YESIL BOLGEDEYKEN parlayan kilide tikla veya [SPACE] bas!"), 15);
+	Txt_Status = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Status"), TEXT("Ibre YESIL BOLGEDEYKEN parlayan kilide tikla veya [SPACE] bas!"), 13, RYStyle::TextDim);
 	Txt_Status->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_Status, 4.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_Status, 3.f);
 
-	Txt_ZoneBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ZoneBadge"), TEXT("BEKLE..."), 15, FLinearColor(0.95f, 0.45f, 0.25f, 1.f));
+	Txt_ZoneBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ZoneBadge"), TEXT("BEKLE..."), 15, RYStyle::Warn);
 	Txt_ZoneBadge->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ZoneBadge, 2.f);
 
@@ -53,7 +77,8 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	TrackBox->SetContent(Canvas_PrecisionTrack);
 
 	UBorder* TrackBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TrackBg"));
-	TrackBg->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.04f, 0.06f, 0.09f, 1.f), FLinearColor(0.35f, 0.42f, 0.52f, 0.85f), 6.f, 1.5f));
+	TrackBg->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::WithAlpha(RYStyle::TextMain, 0.16f), 7.f, 1.f));
+	TrackBg->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* BgSlot = Canvas_PrecisionTrack->AddChildToCanvas(TrackBg))
 	{
 		BgSlot->SetPosition(FVector2D(0.f, 2.f));
@@ -61,7 +86,8 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	}
 
 	Border_SafeZone = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_SafeZone"));
-	Border_SafeZone->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.12f, 0.72f, 0.34f, 0.80f), FLinearColor(0.45f, 1.f, 0.65f, 1.f), 5.f, 1.5f));
+	Border_SafeZone->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Good, 0.55f), RYStyle::WithAlpha(RYStyle::Good, 0.90f), 6.f, 1.f));
+	Border_SafeZone->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* SafeSlot = Canvas_PrecisionTrack->AddChildToCanvas(Border_SafeZone))
 	{
 		SafeSlot->SetPosition(FVector2D(TrackWidth * SafeMin, 3.f));
@@ -69,7 +95,8 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	}
 
 	Border_Needle = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_Needle"));
-	Border_Needle->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(1.f, 0.96f, 0.75f, 1.f), FLinearColor(0.1f, 0.1f, 0.1f, 1.f), 3.f, 1.5f));
+	Border_Needle->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.97f, 0.95f, 0.90f, 1.f), FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f));
+	Border_Needle->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* NeedleSlot = Canvas_PrecisionTrack->AddChildToCanvas(Border_Needle))
 	{
 		NeedleSlot->SetPosition(FVector2D(0.f, 0.f));
@@ -98,6 +125,13 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	Btn_Lock_2 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_2"), TEXT("3. ALT KILIT"), FLinearColor(0.24f, 0.27f, 0.32f, 1.f));
 	Btn_Lock_3 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_3"), TEXT("4. SOL KILIT"), FLinearColor(0.24f, 0.27f, 0.32f, 1.f));
 	Btn_DiamondCore = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DiamondCore"), TEXT("ELMAS CEKIRDEGI\n(DOKUNMA!)"), FLinearColor(0.10f, 0.56f, 0.78f, 1.f));
+	// The diamond: a cool teal glass gem with a red warning rim on hover
+	StyleLockButton(Btn_DiamondCore, RYStyle::WithAlpha(RYStyle::Accent, 0.28f), RYStyle::WithAlpha(RYStyle::Accent, 0.85f), RYStyle::TextMain);
+	{
+		FButtonStyle CoreStyle = Btn_DiamondCore->GetStyle();
+		CoreStyle.SetHovered(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Accent, 0.34f), RYStyle::Bad, 7.f, 2.f));
+		Btn_DiamondCore->SetStyle(CoreStyle);
+	}
 
 	PlaceBtn(Btn_Lock_0, 195.f, 8.f, 170.f, 46.f);
 	PlaceBtn(Btn_Lock_1, 390.f, 104.f, 160.f, 46.f);
@@ -105,7 +139,7 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	PlaceBtn(Btn_Lock_3, 10.f, 104.f, 160.f, 46.f);
 	PlaceBtn(Btn_DiamondCore, 185.f, 88.f, 190.f, 78.f);
 
-	Btn_Cancel = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] Sokmeyi Iptal Et"), FLinearColor(0.45f, 0.16f, 0.16f, 1.f));
+	Btn_Cancel = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] SOKMEYI IPTAL ET"), RYStyle::Bad);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Cancel, 4.f);
 }
 
@@ -163,18 +197,18 @@ void UWBP_CaveDiamondExtractMiniGame::RefreshLockVisuals()
 
 		if (bLockCleared[i])
 		{
-			FRocketYardUIBuilder::StyleButton(Btn, FLinearColor(0.14f, 0.56f, 0.28f, 1.f), FLinearColor(0.45f, 1.f, 0.62f, 0.9f));
+			StyleLockButton(Btn, RYStyle::WithAlpha(RYStyle::Good, 0.30f), RYStyle::WithAlpha(RYStyle::Good, 0.90f), RYStyle::Good);
 			Btn->SetIsEnabled(false);
 		}
 		else if (i == ClearedCount)
 		{
-			// Bright glowing amber-gold for the SINGLE active target lock
-			FRocketYardUIBuilder::StyleButton(Btn, FLinearColor(0.92f, 0.58f, 0.12f, 1.f), FLinearColor(1.f, 0.92f, 0.45f, 1.f));
+			// The single active target lock: lit amber
+			StyleLockButton(Btn, RYStyle::WithAlpha(RYStyle::Warn, 0.40f), RYStyle::Warn, RYStyle::TextMain);
 			Btn->SetIsEnabled(true);
 		}
 		else
 		{
-			FRocketYardUIBuilder::StyleButton(Btn, FLinearColor(0.18f, 0.21f, 0.26f, 0.85f), FLinearColor(0.32f, 0.36f, 0.42f, 0.45f));
+			StyleLockButton(Btn, RYStyle::WithAlpha(RYStyle::GlassFillHi, 0.70f), RYStyle::GlassRim, RYStyle::TextDim);
 			Btn->SetIsEnabled(false);
 		}
 	}
@@ -236,7 +270,7 @@ void UWBP_CaveDiamondExtractMiniGame::NativeTick(const FGeometry& MyGeometry, fl
 	if (Txt_ZoneBadge)
 	{
 		Txt_ZoneBadge->SetText(FText::FromString(bInSafeZone ? TEXT(">>> YESIL BOLGEDE! SIMDI VUR! [TIKLA / SPACE] <<<") : TEXT("BEKLE... (Ibre yesil alana girsin)")));
-		Txt_ZoneBadge->SetColorAndOpacity(FSlateColor(bInSafeZone ? FLinearColor(0.30f, 1.f, 0.55f, 1.f) : FLinearColor(0.95f, 0.45f, 0.25f, 1.f)));
+		Txt_ZoneBadge->SetColorAndOpacity(FSlateColor(bInSafeZone ? RYStyle::Good : RYStyle::Warn));
 	}
 
 	// Game-feel: smooth trauma shake on miss + subtle pop on lock break

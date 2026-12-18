@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Tactile/RYTactileStation.h"
 #include "COMP_PrisonerTools.generated.h"
 
 class ACH_Prisoner;
@@ -88,6 +89,14 @@ public:
 
 	/** HUD text for the order: done steps, the next one in brackets */
 	FText GetHarvestLabel() const;
+
+	/** G-18, owning client: what the mini-game HUD shows for a tool job that runs without a tactile station
+	 *  (fishing, mining an ore node, chopping a tree). Reads replicated / local state only. False: no tool job. */
+	bool GetToolHudState(FRYTactileHudState& Out) const;
+
+	/** G-18 (owning client): one of this prisoner's tool blows landed on Target (an ore node or a tree); Kind and Streak
+	 *  as the target's hit FX tells them. Cosmetic only: the HUD reads it, nothing is decided from it. */
+	void NoteLocalToolHit(AActor* Target, uint8 Kind, uint8 Streak);
 
 	/** Steps in one cob's order */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
@@ -295,6 +304,11 @@ private:
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;
 	float ReelSpinAngle = 0.f;
+	// G-18 (owning client): the last ore node / tree this prisoner's blow landed on, for the mini-game HUD
+	TWeakObjectPtr<AActor> HudToolTarget;
+	double HudToolHitTime = -100.0;
+	uint8 HudToolHitKind = 0;
+	uint8 HudToolHitStreak = 0;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);
 	FRotator BaseToolRelRot = FRotator(12.f, -15.f, 0.f);
 };

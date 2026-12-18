@@ -161,6 +161,8 @@ public:
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return MaxMineDistance; }
 	virtual FText TactileHint() const override;
+	/** G-18: the dig for the HUD (hits, misses, the crack's time left / lock stones left) from the replicated DigState */
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_DigState, BlueprintReadOnly, Category = "RocketYard|Cave")
 	FRYCaveDigState DigState;
@@ -291,6 +293,13 @@ private:
 	void PlayStrikeFxNow(FVector Loc, FVector Normal, uint8 Kind, uint8 Count, APawn* Striker);
 	FVector StickToRock(const FVector& FacePoint, FVector* OutNormal = nullptr) const;
 	double LastTactileBlowTime = -1.0;
+
+	// G-18, the miner's machine: the HUD's memory of the last frame (cosmetic only)
+	mutable int32 HudSession = -1;
+	mutable int32 HudHits = 0;
+	mutable int32 HudMisses = 0;
+	mutable double HudHitTime = -100.0;
+	mutable double HudMissTime = -100.0;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> CrackMarks;

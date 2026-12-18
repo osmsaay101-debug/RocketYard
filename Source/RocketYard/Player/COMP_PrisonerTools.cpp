@@ -131,6 +131,276 @@ void UCOMP_PrisonerTools::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestStep, COND_OwnerOnly);
 }
 
+void UCOMP_PrisonerTools::NoteLocalToolHit(AActor* Target, uint8 Kind, uint8 Streak)
+{
+	const UWorld* World = GetWorld();
+	if (!Target || !World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (HudToolTarget.Get() == Target && Now - HudToolHitTime < 0.05)
+	{
+		return; // the same blow reported twice on this machine
+	}
+	HudToolTarget = Target;
+	HudToolHitTime = Now;
+	HudToolHitKind = Kind;
+	HudToolHitStreak = Streak;
+}
+
+bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
+{
+	const UWorld* World = GetWorld();
+	const ACH_Prisoner* Me = Cast<ACH_Prisoner>(GetOwner());
+	if (!World || !Me)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	Out.Meters.Reserve(3);
+	Out.Controls.Reserve(2);
+	auto AddMeter = [&Out](const FText& Label, float Value, ERYTactileHudTone Tone, float ZoneMin, float ZoneMax, const FString& ValueText)
+	{
+		FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
+		M.Label = Label;
+		M.Value = FMath::Clamp(Value, 0.f, 1.f);
+		M.ZoneMin = ZoneMin;
+		M.ZoneMax = ZoneMax;
+		M.Tone = Tone;
+		M.ValueText = FText::FromString(ValueText);
+	};
+	auto SetStatus = [&Out](const FText& S, ERYTactileHudTone Tone)
+	{
+		Out.Status = S;
+		Out.StatusTone = Tone;
+	};
+	auto AddControl = [&Out](const FText& Key, const FText& Action, bool bHighlight)
+	{
+		Out.Controls.Emplace(Key, Action, bHighlight);
+	};
+
+	// ---- a fish in the hand: slap it still
+	if (const ACaughtSeaActor* Fish = HeldFloppingFish.Get(); IsValid(Fish) && Fish->IsLivingFish())
+	{
+		const int32 Left = FMath::Max(0, Fish->GetSlapsRemaining());
+		Out.Title = INVTEXT("BALIK - SERSEMLET");
+		Out.Subtitle = INVTEXT("Cirpiniyor, elinden kacmasin");
+		Out.Progress = FMath::Clamp(1.f - Left / 2.f, 0.f, 1.f);
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d vurus kaldi"), Left));
+		SetStatus(INVTEXT("Cirpiniyor! Vur!"), ERYTactileHudTone::Warn);
+		AddControl(INVTEXT("LMB"), INVTEXT("Tokatla"), true);
+		return true;
+	}
+
+	// ---- fishing: the cast, the wait, the bite and the fight
+	if (EquippedToolSlot == 3)
+	{
+		// a bobber that is going (landed, snapped: hidden for its last moment) shows nothing more
+		const AFishingBobber* Bobber = ActiveFishingBobber.Get();
+		if (!IsValid(Bobber) || Bobber->IsHidden())
+		{
+			Bobber = nullptr;
+		}
+		if (!Bobber)
+		{
+			if (!bChargingCast)
+			{
+				return false;
+			}
+			const float Charge = FMath::Clamp(CastChargeAlpha, 0.f, 1.f);
+			Out.Title = INVTEXT("OLTA - ATIS");
+			Out.Subtitle = INVTEXT("Ne kadar beklersen o kadar uzaga");
+			AddMeter(INVTEXT("ATIS GUCU"), Charge, Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, 0.7f, 1.f,
+				FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Charge * 100.f)));
+			SetStatus(Charge >= 0.95f ? INVTEXT("Tam guc! Birak!") : INVTEXT("Gucleniyor..."), Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Basili tut, birakinca at"), true);
+			return true;
+		}
+		if (Bobber->IsReelingForDisplay())
+		{
+			const float Speed = FMath::Clamp(Bobber->ReelSpeed, 0.f, 1.f);
+			const float Tension = FMath::Clamp(Bobber->LineTension, 0.f, 1.f);
+			const float Danger = FMath::Clamp(Bobber->EscapeDanger, 0.f, 1.f);
+			const float Pull = Bobber->FishPull;
+			const float Counter = Bobber->GetCounterForViewYaw(Me->GetControlRotation().Yaw);
+			const bool bSlow = Speed < 0.32f;
+			const bool bFast = Speed > 0.68f;
+			Out.Title = INVTEXT("OLTA - CEKISME");
+			Out.Subtitle = Bobber->RolledCatchType == ESeaCatchType::YellowBoot ? INVTEXT("Agir bir sey takildi...")
+				: (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace ? INVTEXT("Parlak bir sey takildi!") : INVTEXT("Balik oltada!"));
+			Out.Progress = FMath::Clamp(Bobber->ReelProgress, 0.f, 1.f);
+			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kiyiya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
+			AddMeter(INVTEXT("MAKARA HIZI"), Speed, (bSlow || bFast) ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good, 0.32f, 0.68f,
+				bSlow ? FString(TEXT("YAVAS")) : (bFast ? FString(TEXT("HIZLI")) : FString(TEXT("DENGE"))));
+			AddMeter(INVTEXT("MISINA GERGINLIGI"), Tension, Tension > 0.8f ? ERYTactileHudTone::Bad : (Tension > 0.55f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good),
+				0.f, 0.55f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Tension * 100.f)));
+			AddMeter(INVTEXT("KACMA"), Danger, Danger > 0.7f ? ERYTactileHudTone::Bad : (Danger > 0.35f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral),
+				-1.f, -1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Danger * 100.f)));
+			const bool bPulling = FMath::Abs(Pull) >= 0.15f;
+			if (Tension > 0.8f)
+			{
+				SetStatus(INVTEXT("Dikkat: misina kopacak!"), ERYTactileHudTone::Bad);
+			}
+			else if (Danger > 0.7f)
+			{
+				SetStatus(INVTEXT("Balik kacmak uzere!"), ERYTactileHudTone::Bad);
+			}
+			else if (bPulling && Counter < 0.5f)
+			{
+				// the fish pulling right (+) is countered by looking left of the line
+				SetStatus(Pull > 0.f ? INVTEXT("Balik saga cekiyor - sola bak!") : INVTEXT("Balik sola cekiyor - saga bak!"), ERYTactileHudTone::Warn);
+			}
+			else if (bSlow)
+			{
+				SetStatus(INVTEXT("Cok yavas! Sar!"), ERYTactileHudTone::Warn);
+			}
+			else if (bFast)
+			{
+				SetStatus(INVTEXT("Cok hizli! Gevset!"), ERYTactileHudTone::Warn);
+			}
+			else
+			{
+				SetStatus(bPulling ? INVTEXT("Karsi koyuyorsun, sar!") : INVTEXT("Dengede, sar!"), ERYTactileHudTone::Good);
+			}
+			AddControl(INVTEXT("LMB"), bFast ? INVTEXT("Birak: makara yavaslar") : INVTEXT("Basili tut: sar"), bSlow);
+			AddControl(INVTEXT("Mouse"), INVTEXT("Cekisin tersine bak"), bPulling && Counter < 0.5f);
+			return true;
+		}
+		switch (Bobber->BobberState)
+		{
+		case EFishingBobberState::Flying:
+			Out.Title = INVTEXT("OLTA");
+			SetStatus(INVTEXT("Olta havada..."), ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Misinayi geri sar"), false);
+			return true;
+		case EFishingBobberState::Floating:
+			Out.Title = INVTEXT("OLTA");
+			Out.Subtitle = INVTEXT("Mantar batinca hemen tikla");
+			SetStatus(INVTEXT("Bekle... sabir"), ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Misinayi geri sar"), false);
+			return true;
+		case EFishingBobberState::Biting:
+			Out.Title = INVTEXT("OLTA");
+			Out.Subtitle = INVTEXT("Mantar batti!");
+			SetStatus(INVTEXT("ISIRDI! Hemen tikla!"), ERYTactileHudTone::Good);
+			AddControl(INVTEXT("LMB"), INVTEXT("Tak ve sar"), true);
+			return true;
+		default:
+			return false;
+		}
+	}
+
+	// ---- the pickaxe / axe: the last ore node or tree this prisoner's own blow landed on (a few seconds)
+	const AActor* Target = HudToolTarget.Get();
+	const float SinceHit = static_cast<float>(Now - HudToolHitTime);
+	if (!Target || EquippedToolSlot != 1 || SinceHit > 5.f || FVector::DistSquared(Target->GetActorLocation(), Me->GetActorLocation()) > FMath::Square(700.f))
+	{
+		return false;
+	}
+	const bool bFresh = SinceHit < 1.1f;
+
+	if (const AMineOreNode* Ore = Cast<AMineOreNode>(Target))
+	{
+		if (bPickAxeInAxeMode && !Ore->bIsDepleted)
+		{
+			return false; // the axe side is forward: not mining any more
+		}
+		const int32 MaxHits = FMath::Max(1, Ore->MaxHits);
+		const int32 Left = FMath::Clamp(Ore->CurrentHits, 0, MaxHits);
+		const float Health = static_cast<float>(Left) / MaxHits;
+		Out.Title = INVTEXT("MADEN - CEVHER");
+		Out.Subtitle = FText::FromString(FString::Printf(TEXT("%s: parlayan damara vur"), *Ore->OreDisplayName.ToString()));
+		Out.Progress = Ore->bIsDepleted ? 1.f : 1.f - Health;
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d"), MaxHits - Left, MaxHits));
+		AddMeter(INVTEXT("CEVHER"), Ore->bIsDepleted ? 0.f : Health, Health <= 0.4f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, -1.f, -1.f,
+			FString::Printf(TEXT("%d vurus"), Left));
+		if (HudToolHitKind == 1 && HudToolHitStreak > 1)
+		{
+			AddMeter(INVTEXT("SERI"), FMath::Min(1.f, HudToolHitStreak / 5.f), ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("x%d"), HudToolHitStreak));
+		}
+		if (Ore->bIsDepleted || HudToolHitKind == 2)
+		{
+			SetStatus(INVTEXT("Parcalandi! Cevheri topla"), ERYTactileHudTone::Good);
+		}
+		else if (bFresh && HudToolHitKind == 1)
+		{
+			SetStatus(HudToolHitStreak > 1 ? INVTEXT("Guclu vurus! Seri!") : INVTEXT("Guclu vurus!"), ERYTactileHudTone::Good);
+		}
+		else if (bFresh)
+		{
+			SetStatus(INVTEXT("Siradan vurus - damara nisan al"), ERYTactileHudTone::Warn);
+		}
+		else
+		{
+			SetStatus(INVTEXT("Parlayan damari bul"), ERYTactileHudTone::Neutral);
+		}
+		AddControl(INVTEXT("LMB"), INVTEXT("Kazmayla vur"), true);
+		AddControl(INVTEXT("Mouse"), INVTEXT("Parlayan damara nisan al"), false);
+		return true;
+	}
+
+	if (const AChoppableTree* Tree = Cast<AChoppableTree>(Target))
+	{
+		const bool bFalling = Tree->TreeState == ETreeState::Falling;
+		if (Tree->TreeState != ETreeState::Standing && !bFalling && SinceHit > 2.f)
+		{
+			return false;
+		}
+		if (!bPickAxeInAxeMode && !bFalling)
+		{
+			return false; // the pick side is forward: not chopping any more
+		}
+		const int32 MaxHealth = FMath::Max(1, Tree->MaxHealth);
+		const int32 Health = FMath::Clamp(Tree->CurrentHealth, 0, MaxHealth);
+		const float Depth = bFalling ? 1.f : Tree->GetNotchDepth();
+		Out.Title = INVTEXT("AGAC - KESIM");
+		Out.Subtitle = INVTEXT("Ritmi tut, hedefe vur");
+		Out.Progress = Depth;
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("Centik %d%%"), FMath::RoundToInt(Depth * 100.f)));
+		AddMeter(INVTEXT("GOVDE"), static_cast<float>(Health) / MaxHealth, Health <= MaxHealth / 4 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral,
+			-1.f, -1.f, FString::Printf(TEXT("%d"), Health));
+		// The beat: the next swing is best between RhythmMinGap and RhythmMaxGap after the last one (this machine's clock)
+		const float MinGap = FMath::Max(0.05f, Tree->RhythmMinGap);
+		const float MaxGap = FMath::Max(MinGap + 0.05f, Tree->RhythmMaxGap);
+		const float Span = MaxGap * 1.5f;
+		const bool bTooSoon = SinceHit < MinGap;
+		const bool bOnBeat = !bTooSoon && SinceHit <= MaxGap;
+		// the blow's own word shows only briefly, so "Bekle..." and "Simdi vur!" get their time in the beat
+		const bool bJustChopped = SinceHit < FMath::Min(0.4f, MinGap * 0.7f);
+		AddMeter(INVTEXT("RITIM"), SinceHit / Span, bTooSoon ? ERYTactileHudTone::Bad : (bOnBeat ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral),
+			MinGap / Span, MaxGap / Span, bTooSoon ? FString(TEXT("BEKLE")) : (bOnBeat ? FString(TEXT("SIMDI")) : FString(TEXT("-"))));
+		if (bFalling || HudToolHitKind == 3)
+		{
+			SetStatus(INVTEXT("Devriliyor! Cekil!"), ERYTactileHudTone::Good);
+		}
+		else if (bJustChopped && HudToolHitKind == 2)
+		{
+			SetStatus(INVTEXT("Acele ettin - balta kaydi!"), ERYTactileHudTone::Bad);
+		}
+		else if (bJustChopped && HudToolHitKind == 1)
+		{
+			SetStatus(INVTEXT("Kritik! Tam hedefe!"), ERYTactileHudTone::Good);
+		}
+		else if (bOnBeat)
+		{
+			SetStatus(INVTEXT("Simdi vur!"), ERYTactileHudTone::Good);
+		}
+		else if (bTooSoon)
+		{
+			SetStatus(INVTEXT("Bekle..."), ERYTactileHudTone::Warn);
+		}
+		else
+		{
+			SetStatus(INVTEXT("Isaretli hedefe vur"), ERYTactileHudTone::Neutral);
+		}
+		AddControl(INVTEXT("LMB"), INVTEXT("Baltayla vur"), bOnBeat);
+		AddControl(INVTEXT("Mouse"), INVTEXT("Isaretli hedefe nisan al"), false);
+		return true;
+	}
+	return false;
+}
+
 void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);

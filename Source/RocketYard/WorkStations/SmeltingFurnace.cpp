@@ -967,6 +967,90 @@ FText ASmeltingBellows::TactileHint() const
 	return FText::FromString(TEXT("[Sol Tik basili tut] Korugu bas: ates harlanir  |  Isik turuncu = kivaminda, beyaz = cok sicak  |  [E] Birak"));
 }
 
+bool ASmeltingBellows::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const ASmeltingFurnace* F = Furnace.Get();
+	const UWorld* World = GetWorld();
+	if (!F || !World)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (HudReadyMetal < 0 || F->ReadyMetalSupports < HudReadyMetal)
+	{
+		HudReadyMetal = F->ReadyMetalSupports; // first look, or the metal was taken
+	}
+	if (F->ReadyMetalSupports > HudReadyMetal)
+	{
+		HudReadyMetal = F->ReadyMetalSupports;
+		HudMetalTime = Now;
+	}
+	const float Heat = FMath::Clamp(F->Heat, 0.f, 1.f);
+	const int32 Zone = F->GetHeatZone();
+	const bool bOre = F->QueuedIronOre > 0;
+	const bool bNearTooHot = Zone == 1 && bPumping && Heat > F->HeatBandMax - 0.07f;
+
+	Out.Title = INVTEXT("OCAK");
+	Out.Meters.Reserve(2);
+	Out.Controls.Reserve(2);
+	Out.Subtitle = bOre ? FText::FromString(FString::Printf(TEXT("Kuyrukta %d demir cevheri"), F->QueuedIronOre)) : INVTEXT("Ocakta cevher yok");
+	Out.Progress = bOre ? FMath::Clamp(F->SmeltProgress, 0.f, 1.f) : -1.f;
+	if (bOre)
+	{
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("Eriyor %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
+	}
+
+	FRYTactileHudMeter& HeatMeter = Out.Meters.AddDefaulted_GetRef();
+	HeatMeter.Label = INVTEXT("ISI");
+	HeatMeter.Value = Heat;
+	HeatMeter.ZoneMin = F->HeatBandMin;
+	HeatMeter.ZoneMax = F->HeatBandMax;
+	HeatMeter.Tone = Zone == 2 ? ERYTactileHudTone::Bad : (Zone == 1 ? (bNearTooHot ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good) : ERYTactileHudTone::Neutral);
+	HeatMeter.ValueText = Zone == 2 ? INVTEXT("COK SICAK") : (Zone == 1 ? INVTEXT("KIVAMINDA") : INVTEXT("SOGUK"));
+	if (bOre)
+	{
+		FRYTactileHudMeter& Smelt = Out.Meters.AddDefaulted_GetRef();
+		Smelt.Label = INVTEXT("ERIME");
+		Smelt.Value = FMath::Clamp(F->SmeltProgress, 0.f, 1.f);
+		Smelt.Tone = Zone == 1 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
+		Smelt.ValueText = FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Smelt.Value * 100.f)));
+	}
+
+	auto SetStatus = [&Out](const FText& S, ERYTactileHudTone Tone)
+	{
+		Out.Status = S;
+		Out.StatusTone = Tone;
+	};
+	if (Now - HudMetalTime < 1.5)
+	{
+		SetStatus(INVTEXT("Metal hazir!"), ERYTactileHudTone::Good);
+	}
+	else if (Zone == 2)
+	{
+		SetStatus(INVTEXT("Cok sicak! Birak, sogusun"), ERYTactileHudTone::Bad);
+	}
+	else if (bNearTooHot)
+	{
+		SetStatus(INVTEXT("Dikkat: cok isiniyor!"), ERYTactileHudTone::Warn);
+	}
+	else if (!bOre)
+	{
+		SetStatus(F->ReadyMetalSupports > 0 ? INVTEXT("Metal hazir - ocaktan al") : INVTEXT("Ocaga demir cevheri koy"),
+			F->ReadyMetalSupports > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
+	}
+	else if (Zone == 1)
+	{
+		SetStatus(INVTEXT("Kivaminda - eriyor!"), ERYTactileHudTone::Good);
+	}
+	else
+	{
+		SetStatus(INVTEXT("Ates soguk - korugu bas!"), ERYTactileHudTone::Warn);
+	}
+	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Basili tut: korugu bas"), Zone == 0);
+	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
+	return true;
+}
+
 void ASmeltingBellows::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	// The held button is read each server tick (IsPrimaryHeld); presses need nothing more
@@ -985,6 +1069,10 @@ void ASmeltingBellows::TactileServerEnded(APC_PrisonerController* PC, ERYTactile
 
 void ASmeltingBellows::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
+	// G-18: the HUD starts from the furnace as it is now (a bar made while away is no fresh "ready")
+	const ASmeltingFurnace* F = Furnace.Get();
+	HudReadyMetal = F ? F->ReadyMetalSupports : -1;
+	HudMetalTime = -100.0;
 }
 
 void ASmeltingBellows::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)

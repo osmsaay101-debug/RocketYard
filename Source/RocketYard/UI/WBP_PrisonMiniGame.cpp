@@ -20,17 +20,27 @@
 namespace
 {
 	constexpr float TrackWidth = 460.f;
-	constexpr float TrackHeight = 38.f;
+	constexpr float TrackHeight = 30.f;
 	constexpr float NeedleWidth = 8.f;
 	constexpr int32 NumPins = 3;
 	constexpr float DiceRollSeconds = 1.1f;
 
-	const FLinearColor ButtonGreen(0.14f, 0.50f, 0.32f, 1.f);
-	const FLinearColor ButtonRed(0.55f, 0.22f, 0.22f, 1.f);
-	const FLinearColor TextGold(1.f, 0.84f, 0.25f, 1.f);
-	const FLinearColor TextCream(0.95f, 0.92f, 0.84f, 1.f);
-	const FLinearColor TextGood(0.32f, 0.92f, 0.56f, 1.f);
-	const FLinearColor TextBad(0.95f, 0.32f, 0.24f, 1.f);
+	// G-18 glass look: colours by meaning
+	const FLinearColor TextGood = RYStyle::Good;
+	const FLinearColor TextBad = RYStyle::Bad;
+
+	/** The window's accent colour per mini-game (lock pick, cooking, dice, arm wrestle) */
+	FLinearColor ModeAccent(EPrisonMiniGame InMode)
+	{
+		switch (InMode)
+		{
+		case EPrisonMiniGame::LockPick:   return RYStyle::Accent;
+		case EPrisonMiniGame::Cooking:    return RYStyle::Warn;
+		case EPrisonMiniGame::Dice:       return RYStyle::Warn;
+		case EPrisonMiniGame::ArmWrestle: return RYStyle::Bad;
+		default:                          return RYStyle::Accent;
+		}
+	}
 }
 
 void UWBP_PrisonMiniGame::StartMiniGame(APrisonMiniGameActor* InSource)
@@ -52,7 +62,8 @@ TSharedRef<SWidget> UWBP_PrisonMiniGame::RebuildWidget()
 void UWBP_PrisonMiniGame::BuildDefaultLayout()
 {
 	const bool bDice = Mode == EPrisonMiniGame::Dice;
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(560.f, bDice ? 430.f : 350.f));
+	const FLinearColor Accent = ModeAccent(Mode);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(560.f, bDice ? 440.f : 370.f), Accent);
 	if (!Box)
 	{
 		return;
@@ -75,25 +86,27 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 		return Block;
 	};
 
-	AddCenteredText(TEXT("Txt_Header"), Titles[ModeIdx], 22, TextGold);
-	AddCenteredText(TEXT("Txt_Hint"), Hints[ModeIdx], 14, TextCream);
-	Txt_Info = AddCenteredText(TEXT("Txt_Info"), TEXT(" "), 16, TextCream);
+	UTextBlock* Header = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Header"), Titles[ModeIdx], 20, RYStyle::TextMain);
+	Header->SetJustification(ETextJustify::Center);
+	FRocketYardUIBuilder::AddToVBox(Box, Header, 3.f);
+	AddCenteredText(TEXT("Txt_Hint"), Hints[ModeIdx], 13, RYStyle::TextDim);
+	Txt_Info = AddCenteredText(TEXT("Txt_Info"), TEXT(" "), 16, RYStyle::TextMain);
 
 	if (bDice)
 	{
 		for (const int32 Bet : { 25, 50, 100 })
 		{
-			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d Bahis"), Bet), ButtonGreen, [this, Bet]() { PlaceBet(Bet); });
+			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHIS"), Bet), RYStyle::Warn, [this, Bet]() { PlaceBet(Bet); });
 		}
 	}
 	else
 	{
 		AddTrack(Box);
-		AddClickButton(Box, TEXT("Btn_Action"), Mode == EPrisonMiniGame::ArmWrestle ? TEXT("[SPACE] BASTIR!") : TEXT("[SPACE] DUR"), ButtonGreen, [this]() { PressAction(); });
+		AddClickButton(Box, TEXT("Btn_Action"), Mode == EPrisonMiniGame::ArmWrestle ? TEXT("[SPACE] BASTIR!") : TEXT("[SPACE] DUR"), Mode == EPrisonMiniGame::ArmWrestle ? RYStyle::Warn : RYStyle::Good, [this]() { PressAction(); });
 	}
 
-	Txt_Feedback = AddCenteredText(TEXT("Txt_Feedback"), TEXT(" "), 16, TextGold);
-	AddClickButton(Box, TEXT("Btn_Close"), TEXT("[ESC] Birak"), ButtonRed, [this]() { GiveUp(); });
+	Txt_Feedback = AddCenteredText(TEXT("Txt_Feedback"), TEXT(" "), 15, RYStyle::TextMain);
+	AddClickButton(Box, TEXT("Btn_Close"), TEXT("[ESC] BIRAK"), RYStyle::TextDim, [this]() { GiveUp(); });
 
 	switch (Mode)
 	{
@@ -125,13 +138,19 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 
 void UWBP_PrisonMiniGame::AddTrack(UVerticalBox* Box)
 {
+	// Slim rounded track: a subtle rim around a dark groove
 	UBorder* Frame = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TrackFrame"));
-	Frame->SetBrushColor(FLinearColor(0.76f, 0.56f, 0.20f, 1.f));
+	Frame->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::WithAlpha(RYStyle::TextMain, 0.16f), 8.f, 1.f));
+	Frame->SetBrushColor(FLinearColor::White);
 	Frame->SetPadding(FMargin(3.f));
-	FRocketYardUIBuilder::AddToVBox(Box, Frame, 8.f, HAlign_Center);
+	FRocketYardUIBuilder::AddToVBox(Box, Frame, 10.f, HAlign_Center);
 
+	// Arm wrestle: the red groove is the opponent's half
 	UBorder* Background = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TrackBg"));
-	Background->SetBrushColor(Mode == EPrisonMiniGame::ArmWrestle ? FLinearColor(0.42f, 0.10f, 0.08f, 1.f) : FLinearColor(0.10f, 0.07f, 0.07f, 1.f));
+	Background->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(
+		Mode == EPrisonMiniGame::ArmWrestle ? RYStyle::WithAlpha(RYStyle::Bad, 0.45f) : FLinearColor(0.f, 0.f, 0.f, 0.35f),
+		FLinearColor::Transparent, 5.f, 0.f));
+	Background->SetBrushColor(FLinearColor::White);
 	Background->SetPadding(FMargin(0.f));
 	Frame->AddChild(Background);
 
@@ -143,10 +162,11 @@ void UWBP_PrisonMiniGame::AddTrack(UVerticalBox* Box)
 	UOverlay* Layers = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("TrackLayers"));
 	TrackBox->AddChild(Layers);
 
-	const auto AddLayer = [this, Layers](const TCHAR* Name, const FLinearColor& Color, USizeBox*& OutSizer)
+	const auto AddLayer = [this, Layers](const TCHAR* Name, const FSlateBrush& Brush, USizeBox*& OutSizer)
 	{
 		UBorder* Layer = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-		Layer->SetBrushColor(Color);
+		Layer->SetBrush(Brush);
+		Layer->SetBrushColor(FLinearColor::White);
 		Layer->SetPadding(FMargin(0.f));
 		if (UOverlaySlot* LayerSlot = Layers->AddChildToOverlay(Layer))
 		{
@@ -160,15 +180,17 @@ void UWBP_PrisonMiniGame::AddTrack(UVerticalBox* Box)
 	};
 
 	USizeBox* Sizer = nullptr;
-	ZoneWidget = AddLayer(TEXT("Zone"), FLinearColor(0.16f, 0.72f, 0.32f, 1.f), Sizer);
+	// Green zone band; off-white needle with a thin dark outline
+	ZoneWidget = AddLayer(TEXT("Zone"), FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Good, 0.55f), RYStyle::WithAlpha(RYStyle::Good, 0.90f), 5.f, 1.f), Sizer);
 	ZoneSizer = Sizer;
-	NeedleWidget = AddLayer(TEXT("Needle"), FLinearColor(1.f, 0.86f, 0.26f, 1.f), Sizer);
+	NeedleWidget = AddLayer(TEXT("Needle"), FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.97f, 0.95f, 0.90f, 1.f), FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f), Sizer);
 	Sizer->SetWidthOverride(NeedleWidth);
 }
 
 void UWBP_PrisonMiniGame::AddClickButton(UVerticalBox* Box, const FString& Name, const FString& Label, const FLinearColor& Color, TFunction<void()> OnClick)
 {
-	UButton* Button = FRocketYardUIBuilder::MakeButton(WidgetTree, FName(*Name), Label, Color);
+	// Color is the button's accent rim (G-18 glass button)
+	UButton* Button = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, FName(*Name), Label, Color);
 	UAdminPanelClick* Handler = NewObject<UAdminPanelClick>(this);
 	Handler->Callback = [this, Action = MoveTemp(OnClick)]()
 	{
@@ -375,7 +397,7 @@ void UWBP_PrisonMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 			// F5-09: the grip shows how hard you can still push; hammering the key cramps the arm
 			const int32 GripPct = FMath::RoundToInt(Table->GetGripFor(Prisoner) * 100.f);
 			SetInfo(!bFight
-				? FString::Printf(TEXT("Rakip bekleniyor... %d sn sonra Iri Kemal oturur"), Seconds)
+				? FString(TEXT("Rakip bekleniyor... karsi tarafa biri gecmeli"))
 				: Table->IsCrampedFor(Prisoner)
 					? FString::Printf(TEXT("KRAMP! Kolun kaydi, bekle...  %d sn"), Seconds)
 					: FString::Printf(TEXT("BASTIR! %d sn   Kavrama %%%d%s"), Seconds, GripPct, GripPct < 35 ? TEXT(" - YAVASLA!") : TEXT("")));

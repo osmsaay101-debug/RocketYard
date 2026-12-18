@@ -434,6 +434,146 @@ FText ASolitaryCell::TactileHint() const
 	return FText::FromString(TEXT("[Sag Tik] basili tut: gerdir  |  bakarak maymuncugu cevir, titreyince [Sol Tik]   [E] Birak"));
 }
 
+void ASolitaryCell::ResetHudMemory(const ACH_Prisoner* Picker) const
+{
+	const URYTactileComponent* T = Picker ? Picker->GetTactileComponent() : nullptr;
+	HudPicker = Picker;
+	HudProgress = T ? T->GetStationProgress() : 0;
+	HudStrikes = 0;
+	HudPinTime = HudBreakTime = HudStrikeTime = -100.0;
+	HudPushes.Reset();
+}
+
+bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const URYTactileComponent* T = Local ? Local->GetTactileComponent() : nullptr;
+	const UWorld* World = GetWorld();
+	if (!T || !World)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	const int32 Pins = FMath::Max(1, RequiredLockPins);
+	// StationProgress / StationFeel replicate to their owner only: they are this picker's own attempt
+	const uint8 Progress = T->GetStationProgress();
+	const uint8 Feel = T->GetStationFeel();
+	const bool bTension = T->IsAltHeld();
+	const int32 MaxStrikes = FMath::Max(1, StrikesToBreakPick);
+
+	// ---- the picker's own attempt: what changed since the last frame
+	if (HudPicker.Get() != Local)
+	{
+		ResetHudMemory(Local);
+	}
+	if (Progress > HudProgress)
+	{
+		// a pin set: the oldest push waiting for an answer was it; the server forgets the strikes
+		HudPinTime = Now;
+		HudStrikes = 0;
+		if (HudPushes.Num() > 0)
+		{
+			HudPushes.RemoveAt(0, 1, EAllowShrinking::No);
+		}
+	}
+	else if (Progress < HudProgress)
+	{
+		// the own pins fell: the pick broke
+		HudBreakTime = Now;
+		HudStrikes = 0;
+		HudPushes.Reset();
+	}
+	HudProgress = Progress;
+	// pushes with no pin in time, oldest first
+	while (HudPushes.Num() > 0 && Now - HudPushes[0].Time > HudPushWait)
+	{
+		const bool bOnAngle = HudPushes[0].bOnAngle;
+		HudPushes.RemoveAt(0, 1, EAllowShrinking::No);
+		if (bOnAngle)
+		{
+			HudStrikes = 0; // on the pin, only held back for pace: the server clears the strikes then
+			continue;
+		}
+		HudStrikeTime = Now;
+		if (++HudStrikes >= MaxStrikes)
+		{
+			HudBreakTime = Now; // the server breaks the pick at this strike (the pins drop with it)
+			HudStrikes = 0;
+		}
+	}
+
+	auto AddMeter = [&Out](const FText& Label, float Value, ERYTactileHudTone Tone, float ZoneMin, float ZoneMax, const FText& ValueText)
+	{
+		FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
+		M.Label = Label;
+		M.Value = FMath::Clamp(Value, 0.f, 1.f);
+		M.ZoneMin = ZoneMin;
+		M.ZoneMax = ZoneMax;
+		M.Tone = Tone;
+		M.ValueText = ValueText;
+	};
+	auto SetStatus = [&Out](const FText& S, ERYTactileHudTone Tone)
+	{
+		Out.Status = S;
+		Out.StatusTone = Tone;
+	};
+
+	const int32 Set = FMath::Clamp(static_cast<int32>(Progress), 0, Pins);
+	Out.Meters.Reserve(2);
+	Out.Controls.Reserve(4);
+	Out.Title = INVTEXT("KILIT");
+	Out.Subtitle = (bLocked && SecondsLeft > 0)
+		? FText::FromString(FString::Printf(TEXT("Hucre kapisi - %d sn kaldi"), SecondsLeft))
+		: INVTEXT("Hucre kapisi");
+	Out.Progress = static_cast<float>(Set) / Pins;
+	Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d pim"), Set, Pins));
+	// The feel comes from the server (0 nothing .. 3 right on the pin), and only counts under tension
+	const uint8 FeltNow = bTension ? Feel : 0;
+	AddMeter(INVTEXT("HIS"), FeltNow / 3.f, FeltNow >= 3 ? ERYTactileHudTone::Good : (FeltNow == 2 ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral),
+		0.67f, 1.f, !bTension ? INVTEXT("GERDIR") : (FeltNow >= 3 ? INVTEXT("TITRIYOR") : (FeltNow == 2 ? INVTEXT("YAKIN") : (FeltNow == 1 ? INVTEXT("UZAK") : INVTEXT("-")))));
+	const int32 StrengthLeft = MaxStrikes - HudStrikes;
+	AddMeter(INVTEXT("MAYMUNCUK"), static_cast<float>(StrengthLeft) / MaxStrikes,
+		StrengthLeft <= 1 ? ERYTactileHudTone::Bad : (HudStrikes > 0 ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good), -1.f, -1.f,
+		FText::FromString(FString::Printf(TEXT("%d zorlama"), StrengthLeft)));
+
+	if (Now - HudBreakTime < 2.0)
+	{
+		SetStatus(INVTEXT("Maymuncuk kirildi! Bastan"), ERYTactileHudTone::Bad);
+	}
+	else if (Now - HudPinTime < 1.0)
+	{
+		SetStatus(Set >= Pins ? INVTEXT("Kilit acildi!") : INVTEXT("Pim oturdu!"), ERYTactileHudTone::Good);
+	}
+	else if (Now - HudStrikeTime < 1.2)
+	{
+		SetStatus(INVTEXT("Zorluyorsun... maymuncuk egiliyor"), ERYTactileHudTone::Warn);
+	}
+	else if (!bTension)
+	{
+		SetStatus(INVTEXT("Once gerdir: Sag Tik basili"), ERYTactileHudTone::Warn);
+	}
+	else if (Feel >= 3)
+	{
+		SetStatus(INVTEXT("Titriyor - simdi it!"), ERYTactileHudTone::Good);
+	}
+	else if (Feel == 2)
+	{
+		SetStatus(INVTEXT("Yaklastin..."), ERYTactileHudTone::Warn);
+	}
+	else if (Feel == 1)
+	{
+		SetStatus(INVTEXT("Bir sey hissediyorsun"), ERYTactileHudTone::Neutral);
+	}
+	else
+	{
+		SetStatus(INVTEXT("Bakarak maymuncugu cevir"), ERYTactileHudTone::Neutral);
+	}
+	Out.Controls.Emplace(INVTEXT("RMB"), INVTEXT("Basili tut: gerdir"), !bTension);
+	Out.Controls.Emplace(INVTEXT("Mouse"), INVTEXT("Maymuncugu cevir"), bTension && Feel < 3);
+	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Pimi it"), bTension && Feel >= 3);
+	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
+	return true;
+}
+
 void ASolitaryCell::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	if (!HasAuthority() || !PC || !bLocked || !CanPlay(PC) || Action != ERYTactileAction::Press)
@@ -499,6 +639,7 @@ void ASolitaryCell::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEnd
 void ASolitaryCell::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
 	TactileLocalEnd(Prisoner);
+	ResetHudMemory(Prisoner); // G-18: the HUD follows this picker's own attempt from here
 	if (!Prisoner)
 	{
 		return;
@@ -561,6 +702,23 @@ void ASolitaryCell::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction A
 	if (Action == ERYTactileAction::Press)
 	{
 		LocalTremble = 1.f; // a push on the pin
+		// G-18: every push under tension waits for its answer (a pin, or a strike); one without tension is no strike.
+		// The feel at the push tells an on-angle push (only held back for pace) from a wrong-angle one.
+		const URYTactileComponent* T = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
+		if (T && T->IsAltHeld() && GetWorld())
+		{
+			if (HudPicker.Get() != Prisoner)
+			{
+				ResetHudMemory(Prisoner);
+			}
+			if (HudPushes.Num() >= 8)
+			{
+				HudPushes.RemoveAt(0, 1, EAllowShrinking::No);
+			}
+			FHudPush& Push = HudPushes.AddDefaulted_GetRef();
+			Push.Time = GetWorld()->GetTimeSeconds();
+			Push.bOnAngle = T->GetStationFeel() >= 3;
+		}
 	}
 	else if (Action == ERYTactileAction::AltPress && Prisoner)
 	{

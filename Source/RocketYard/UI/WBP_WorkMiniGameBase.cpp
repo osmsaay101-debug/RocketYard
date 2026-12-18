@@ -26,21 +26,21 @@ TSharedRef<SWidget> UWBP_WorkMiniGameBase::RebuildWidget()
 
 void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 270.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(520.f, 290.f), RYStyle::Accent);
 	if (!Box)
 	{
 		return;
 	}
 
-	Txt_JobTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_JobTitle"), TEXT("CALISMA"), 24, FLinearColor(0.89f, 0.72f, 0.18f, 1.f));
+	Txt_JobTitle = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_JobTitle"), TEXT("CALISMA"), 20, RYStyle::TextMain);
 	Txt_JobTitle->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_JobTitle, 4.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_JobTitle, 3.f);
 
-	Txt_HitsProgress = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HitsProgress"), TEXT("Yesil Bolgede Vur!  Isabet: 0 / 3"), 15, FLinearColor(0.88f, 0.93f, 0.96f, 1.f));
+	Txt_HitsProgress = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HitsProgress"), TEXT("Yesil Bolgede Vur!  Isabet: 0 / 3"), 14, RYStyle::TextDim);
 	Txt_HitsProgress->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(Box, Txt_HitsProgress, 6.f);
+	FRocketYardUIBuilder::AddToVBox(Box, Txt_HitsProgress, 4.f);
 
-	// Real Visual Timing Track: Dark Track + Bright GREEN Target Zone + Bright YELLOW Moving Needle
+	// Timing track: dark rounded groove, green target band, off-white needle with a dark outline
 	USizeBox* TrackSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("TimingTrackSizer"));
 	TrackSizer->SetWidthOverride(TrackWidth);
 	TrackSizer->SetHeightOverride(42.f);
@@ -49,7 +49,8 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 	TrackSizer->AddChild(TrackCanvas);
 
 	UBorder* TrackBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TimingTrackBg"));
-	TrackBg->SetBrushColor(FLinearColor(0.08f, 0.11f, 0.15f, 0.95f));
+	TrackBg->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TrackFill, RYStyle::WithAlpha(RYStyle::TextMain, 0.16f), 7.f, 1.f));
+	TrackBg->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* BgSlot = TrackCanvas->AddChildToCanvas(TrackBg))
 	{
 		BgSlot->SetPosition(FVector2D(0.f, 6.f));
@@ -57,7 +58,8 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 	}
 
 	TargetZoneBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TargetZoneBorder"));
-	TargetZoneBorder->SetBrushColor(FLinearColor(0.18f, 0.80f, 0.44f, 0.95f));
+	TargetZoneBorder->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Good, 0.55f), RYStyle::WithAlpha(RYStyle::Good, 0.90f), 6.f, 1.f));
+	TargetZoneBorder->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* ZSlot = TrackCanvas->AddChildToCanvas(TargetZoneBorder))
 	{
 		ZSlot->SetPosition(FVector2D(TrackWidth * 0.35f, 6.f));
@@ -65,7 +67,8 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 	}
 
 	NeedleBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NeedleBorder"));
-	NeedleBorder->SetBrushColor(FLinearColor(1.f, 0.92f, 0.25f, 1.f));
+	NeedleBorder->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.97f, 0.95f, 0.90f, 1.f), FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f));
+	NeedleBorder->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* NSlot = TrackCanvas->AddChildToCanvas(NeedleBorder))
 	{
 		NSlot->SetPosition(FVector2D(0.f, 1.f));
@@ -74,11 +77,11 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 
 	FRocketYardUIBuilder::AddToVBox(Box, TrackSizer, 10.f);
 
-	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yesilde vur  |  [ESC] Cikis"), 13, FLinearColor(0.68f, 0.78f, 0.84f, 1.f));
+	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yesilde vur  |  [ESC] Cikis"), 13, RYStyle::TextDim);
 	Txt_Feedback->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Feedback, 6.f);
 
-	Btn_ActionHit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR! [SPACE / TIKLA]"), FLinearColor(0.24f, 0.61f, 0.58f, 1.f));
+	Btn_ActionHit = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR!  [SPACE / TIKLA]"), RYStyle::Good);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ActionHit, 6.f);
 }
 
@@ -126,19 +129,19 @@ void UWBP_WorkMiniGameBase::StartWorkMiniGame(EWorkJobType InJobType, int32 InRe
 		switch (CurrentJobType)
 		{
 		case EWorkJobType::Fishing:
-			Title = TEXT("Balikcilik");
+			Title = TEXT("BALIKCILIK");
 			break;
 		case EWorkJobType::Mining:
-			Title = TEXT("Madencilik");
+			Title = TEXT("MADENCILIK");
 			break;
 		case EWorkJobType::Woodcutting:
-			Title = TEXT("Odunculuk");
+			Title = TEXT("ODUNCULUK");
 			break;
 		case EWorkJobType::Farming:
-			Title = TEXT("Tarim");
+			Title = TEXT("TARIM");
 			break;
 		default:
-			Title = TEXT("Calisma");
+			Title = TEXT("CALISMA");
 			break;
 		}
 		Txt_JobTitle->SetText(FText::FromString(Title));
@@ -220,7 +223,7 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 		if (Txt_Feedback)
 		{
 			Txt_Feedback->SetText(FText::FromString(FString::Printf(TEXT("ISABET! (%d / %d)"), SuccessfulHits, RequiredHits)));
-			Txt_Feedback->SetColorAndOpacity(FSlateColor(FLinearColor(0.22f, 0.92f, 0.48f, 1.f)));
+			Txt_Feedback->SetColorAndOpacity(FSlateColor(RYStyle::Good));
 		}
 
 		if (SuccessfulHits >= RequiredHits)
@@ -239,7 +242,7 @@ void UWBP_WorkMiniGameBase::TriggerHit()
 		if (Txt_Feedback)
 		{
 			Txt_Feedback->SetText(FText::FromString(TEXT("KACIRDIN! Yesil bolgeyi bekle!")));
-			Txt_Feedback->SetColorAndOpacity(FSlateColor(FLinearColor(0.95f, 0.30f, 0.24f, 1.f)));
+			Txt_Feedback->SetColorAndOpacity(FSlateColor(RYStyle::Bad));
 		}
 
 		if (MissedHits >= RequiredHits)

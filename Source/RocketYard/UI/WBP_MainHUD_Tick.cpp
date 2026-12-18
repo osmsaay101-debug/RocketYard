@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Tactile/RYTactileComponent.h"
 
 void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 {
@@ -56,7 +57,12 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			if (!bShowPrompt && !bIsInventoryOpen)
+			// G-18: while a station is worked by hand its mini-game panel says it all: no interact card over it
+			const ACH_Prisoner* TactilePrisoner = Cast<ACH_Prisoner>(PC->GetPawn());
+			const URYTactileComponent* LocalTactile = TactilePrisoner ? TactilePrisoner->GetTactileComponent() : nullptr;
+			const bool bWorkingStation = LocalTactile && LocalTactile->GetActiveStation() != nullptr;
+
+			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation)
 			{
 				if (UWorld* World = GetWorld())
 				{
