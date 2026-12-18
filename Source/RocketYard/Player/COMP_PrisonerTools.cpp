@@ -141,6 +141,22 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		EndCornHarvest(false, TEXT("Gec kaldin, kocan kurudu!"));
 	}
 
+	// G-15: a knocked-down prisoner lets go of the fish (server)
+	if (HeldFloppingFish && Prisoner()->bIsTased && GetOwner() && GetOwner()->HasAuthority())
+	{
+		HeldFloppingFish->DropFromHolder(Prisoner());
+	}
+	// G-15: a cast being charged ends with the rod, a tase or a station worked by hand
+	if (bChargingCast)
+	{
+		const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+		if (EquippedToolSlot != 3 || Prisoner()->bIsTased || (Tactile && Tactile->GetActiveStation() != nullptr))
+		{
+			bChargingCast = false;
+			CastChargeAlpha = 0.f;
+		}
+	}
+
 	// The replicated attachment is the server's view; on every machine the catch belongs where this viewer expects it
 	if (HeldFloppingFish && HeldFloppingFish->GetRootComponent() && HeldFloppingFish->GetRootComponent()->GetAttachParent() != GetCatchParent())
 	{
@@ -557,10 +573,15 @@ void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 
 void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlpha)
 {
-	if (EquippedToolSlot != 3 || ActiveFishingBobber != nullptr || !GetWorld() || Prisoner()->bIsTased)
+	// Who: the owner. How often: one cast per 0.4 s. Not with a fish in the hand or while working a station by hand.
+	const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	if (EquippedToolSlot != 3 || ActiveFishingBobber != nullptr || !GetWorld() || Prisoner()->bIsTased || !FMath::IsFinite(ChargeAlpha)
+		|| HeldFloppingFish != nullptr || (Tactile && Tactile->GetActiveStation() != nullptr)
+		|| (LastCastTime >= 0.0 && GetWorld()->GetTimeSeconds() - LastCastTime < 0.4))
 	{
 		return;
 	}
+	LastCastTime = GetWorld()->GetTimeSeconds();
 	Multicast_PlayToolSwing(false);
 
 	const FVector SpawnLoc = GetFishingRodTipWorldLocation();
@@ -586,7 +607,13 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 
 void UCOMP_PrisonerTools::Server_ReelFishingLine_Implementation()
 {
-	if (ActiveFishingBobber)
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (Prisoner()->bIsTased || EquippedToolSlot != 3 || (LastReelTapTime >= 0.0 && Now - LastReelTapTime < 0.15))
+	{
+		return;
+	}
+	LastReelTapTime = Now;
+	if (IsValid(ActiveFishingBobber))
 	{
 		ActiveFishingBobber->HandleReelInput();
 	}
@@ -594,7 +621,16 @@ void UCOMP_PrisonerTools::Server_ReelFishingLine_Implementation()
 
 void UCOMP_PrisonerTools::Server_SetFishingReelHeld_Implementation(bool bHeld)
 {
-	if (ActiveFishingBobber)
+	// How often: a budget of 20 changes a second (burst 8); letting go always counts, so the reel never sticks held
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	ReelHeldBudget = FMath::Min(8.f, ReelHeldBudget + static_cast<float>(Now - LastReelHeldTime) * 20.f);
+	LastReelHeldTime = Now;
+	if (bHeld && (Prisoner()->bIsTased || EquippedToolSlot != 3 || ReelHeldBudget < 1.f))
+	{
+		return;
+	}
+	ReelHeldBudget = FMath::Max(0.f, ReelHeldBudget - 1.f);
+	if (IsValid(ActiveFishingBobber))
 	{
 		ActiveFishingBobber->SetReelHeld(bHeld);
 	}
@@ -602,7 +638,13 @@ void UCOMP_PrisonerTools::Server_SetFishingReelHeld_Implementation(bool bHeld)
 
 void UCOMP_PrisonerTools::Server_SlapHeldFish_Implementation()
 {
-	if (HeldFloppingFish)
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (Prisoner()->bIsTased || (LastSlapTime >= 0.0 && Now - LastSlapTime < 0.2))
+	{
+		return;
+	}
+	LastSlapTime = Now;
+	if (IsValid(HeldFloppingFish))
 	{
 		HeldFloppingFish->ApplySlapFromHolder(Prisoner());
 	}

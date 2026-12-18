@@ -94,7 +94,13 @@ void ASmeltingFurnace::BeginPlay()
 
 	if (EmberGlowMesh && EmberGlow)
 	{
+		// an art ember piece is sized by its artist (the sphere scale is for the stand-in) and glows through its own material
 		EmberGlow->SetStaticMesh(EmberGlowMesh);
+		EmberGlow->SetRelativeScale3D(FVector::OneVector);
+		if (URYTactileFX::ShowsCosmetics(this))
+		{
+			EmberMID = EmberGlow->CreateAndSetMaterialInstanceDynamic(0);
+		}
 	}
 	else if (EmberGlow && URYTactileFX::ShowsCosmetics(this))
 	{
@@ -109,6 +115,10 @@ void ASmeltingFurnace::BeginPlay()
 
 void ASmeltingFurnace::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
+	if (UWorld* W = GetWorld())
+	{
+		W->GetTimerManager().ClearTimer(BellowsCheckTimer);
+	}
 	if (HasAuthority() && Bellows)
 	{
 		Bellows->Destroy();
@@ -275,15 +285,32 @@ void ASmeltingFurnace::SpawnBellows()
 
 void ASmeltingFurnace::RecheckBellowsSpot()
 {
-	if (!Bellows)
+	UWorld* W = GetWorld();
+	if (!W)
 	{
-		GetWorldTimerManager().ClearTimer(BellowsCheckTimer);
+		return;
+	}
+	if (!Bellows || BellowsChecksLeft <= 0)
+	{
+		W->GetTimerManager().ClearTimer(BellowsCheckTimer);
 		return;
 	}
 	if (Bellows->Pumper)
 	{
 		return;
 	}
+	// The props only wake while a player is near, so only those looks count toward the limit (cheap when nobody is)
+	bool bPlayerNear = false;
+	for (FConstPlayerControllerIterator It = W->GetPlayerControllerIterator(); It && !bPlayerNear; ++It)
+	{
+		const APawn* P = It->Get() ? It->Get()->GetPawn() : nullptr;
+		bPlayerNear = P && FVector::DistSquared(P->GetActorLocation(), GetActorLocation()) < FMath::Square(2500.f);
+	}
+	if (!bPlayerNear)
+	{
+		return;
+	}
+	--BellowsChecksLeft;
 	TArray<FBox> Props;
 	GatherNearProps(Props, 900.f);
 	float FloorZ = 0.f;
@@ -297,6 +324,7 @@ void ASmeltingFurnace::RecheckBellowsSpot()
 	{
 		Bellows->SetActorLocationAndRotation(Loc, Rot);
 		UE_LOG(LogTemp, Log, TEXT("[G-15] Furnace %s: bellows moved to %s (its spot got blocked, t=%.1f s)"), *GetName(), *Loc.ToCompactString(), GetWorld()->GetTimeSeconds());
+		BellowsChecksLeft = FMath::Min(BellowsChecksLeft, 10); // moved once: a few more looks, then it stays
 	}
 }
 
@@ -400,7 +428,16 @@ void ASmeltingFurnace::Tick(float DeltaSeconds)
 		}
 	}
 
-	UpdateFireLook(DeltaSeconds);
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		UpdateFireLook(DeltaSeconds);
+	}
+	else if (HasAuthority())
+	{
+		// nothing to draw here (dedicated server): idle embers need only a slow look
+		const bool bIdle = !(Bellows && Bellows->bPumping) && QueuedIronOre <= 0 && FMath::IsNearlyEqual(Heat, IdleHeat, 0.001f);
+		SetActorTickInterval(bIdle ? 0.25f : 0.f);
+	}
 }
 
 void ASmeltingFurnace::UpdateFireLook(float DeltaSeconds)
@@ -464,6 +501,11 @@ void ASmeltingFurnace::UpdateFireLook(float DeltaSeconds)
 
 void ASmeltingFurnace::OnRep_ReadyMetal(int32 OldValue)
 {
+	// G-15: a player who just joined gets the count with the furnace itself: that is no smelt finishing now
+	if (!HasAuthority() && GetGameTimeSinceCreation() < 1.0f)
+	{
+		return;
+	}
 	if (ReadyMetalSupports > OldValue)
 	{
 		PlaySmeltDoneFx();
@@ -504,6 +546,27 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 	if (!Stash)
 	{
 		return;
+	}
+	// G-15 (server): who - an upright prisoner; how far - 350 cm by the server's measure; how often - once per 0.25 s each
+	if (Prisoner->IsTased() || !GetWorld() || FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 350.f)
+	{
+		return;
+	}
+	{
+		const double Now = GetWorld()->GetTimeSeconds();
+		if (LastUseBy.Num() > 16)
+		{
+			for (auto It = LastUseBy.CreateIterator(); It; ++It)
+			{
+				if (!It->Key.IsValid()) { It.RemoveCurrent(); }
+			}
+		}
+		double* Last = LastUseBy.Find(Interactor);
+		if (Last && Now - *Last < 0.25)
+		{
+			return;
+		}
+		LastUseBy.Add(Interactor, Now);
 	}
 
 	// 1) If smelted MetalSupports are ready, collect all of them first!
@@ -648,9 +711,14 @@ void ASmeltingBellows::BeginPlay()
 		Stand->SetStaticMesh(BellowsBodyMesh);
 		Stand->SetRelativeScale3D(FVector(1.f));
 		Stand->SetRelativeLocation(FVector::ZeroVector);
+		bArtBody = true;
 		for (UStaticMeshComponent* C : { BottomBoard.Get(), TopBoard.Get(), Bag.Get(), Nozzle.Get(), Handle.Get() })
 		{
-			if (C) { C->SetVisibility(false); }
+			if (C)
+			{
+				C->SetVisibility(false);
+				C->SetCollisionEnabled(ECollisionEnabled::NoCollision); // hidden boards must not catch the [E] trace
+			}
 		}
 		return;
 	}
@@ -663,6 +731,22 @@ void ASmeltingBellows::BeginPlay()
 		URYTactileFX::Paint(Nozzle, FLinearColor(0.12f, 0.12f, 0.13f));
 		URYTactileFX::Paint(Handle, FLinearColor(0.30f, 0.19f, 0.10f));
 	}
+}
+
+void ASmeltingBellows::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// G-15: the bellows going away ends its worker's hands-on session, so nobody stays stuck at a missing station
+	if (HasAuthority() && IsValid(Pumper))
+	{
+		APawn* Was = Pumper;
+		Pumper = nullptr;
+		bPumping = false;
+		if (URYTactileComponent* T = URYTactileComponent::FindFor(Was); T && T->IsWorkingAt(this))
+		{
+			T->ServerEndSession(ERYTactileEndReason::Interrupted);
+		}
+	}
+	Super::EndPlay(EndPlayReason);
 }
 
 void ASmeltingBellows::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -682,11 +766,22 @@ void ASmeltingBellows::Interact_Implementation(AController* Interactor)
 	}
 	APawn* P = Interactor->GetPawn();
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
-	if (!P || !Furnace)
+	if (!P || !Furnace || !GetWorld())
+	{
+		return;
+	}
+	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(P); Prisoner && Prisoner->IsTased())
 	{
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (LastUse.Num() > 16)
+	{
+		for (auto It = LastUse.CreateIterator(); It; ++It)
+		{
+			if (!It->Key.IsValid()) { It.RemoveCurrent(); }
+		}
+	}
 	double& Last = LastUse.FindOrAdd(Interactor);
 	if (Now - Last < 0.3)
 	{
@@ -696,6 +791,21 @@ void ASmeltingBellows::Interact_Implementation(AController* Interactor)
 	if (FVector::Dist(P->GetActorLocation(), GetActorLocation()) > TactileRange())
 	{
 		return;
+	}
+	// a worker who left without the session ending (disconnected, a new pawn) frees the bellows
+	if (Pumper && (!IsValid(Pumper) || !Pumper->GetController()))
+	{
+		Pumper = nullptr;
+		bPumping = false;
+	}
+	if (Pumper == P)
+	{
+		const URYTactileComponent* Mine = URYTactileComponent::FindFor(Interactor);
+		if (Mine && Mine->IsWorkingAt(this))
+		{
+			return; // already pumping
+		}
+		Pumper = nullptr; // the record outlived the session: start again below
 	}
 	if (Pumper && Pumper != P)
 	{
@@ -736,7 +846,8 @@ void ASmeltingBellows::TactileServerInput(APC_PrisonerController* PC, ERYTactile
 
 void ASmeltingBellows::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
 {
-	if (!PC || PC->GetPawn() == Pumper || !Pumper)
+	// the worker's session ended, or its pawn is gone or unpossessed (a disconnect ends the session without a pawn)
+	if (!IsValid(Pumper) || !PC || PC->GetPawn() == Pumper || PC->GetPawn() == nullptr || Pumper->GetController() == PC || !Pumper->GetController())
 	{
 		Pumper = nullptr;
 		bPumping = false;
@@ -769,8 +880,8 @@ void ASmeltingBellows::Tick(float DeltaSeconds)
 		bool bNow = false;
 		if (Pumper)
 		{
-			URYTactileComponent* T = URYTactileComponent::FindFor(Pumper);
-			if (!T || !T->IsWorkingAt(this) || !IsValid(Pumper))
+			URYTactileComponent* T = IsValid(Pumper) ? URYTactileComponent::FindFor(Pumper) : nullptr;
+			if (!T || !T->IsWorkingAt(this))
 			{
 				Pumper = nullptr;
 			}
@@ -805,15 +916,15 @@ void ASmeltingBellows::Tick(float DeltaSeconds)
 	const float Angle = 4.f + 16.f * Open;
 	const FVector Hinge(BoardLen * 0.5f, 0.f, StandTop + 3.f);
 	const FRotator R(-Angle, 0.f, 0.f);
-	if (TopBoard)
+	if (TopBoard && !bArtBody)
 	{
 		TopBoard->SetRelativeLocationAndRotation(Hinge + R.RotateVector(FVector(-BoardLen * 0.5f, 0.f, 1.5f)), R);
 	}
-	if (Handle)
+	if (Handle && !bArtBody)
 	{
 		Handle->SetRelativeLocationAndRotation(Hinge + R.RotateVector(FVector(-BoardLen - 6.f, 0.f, 2.f)), R + FRotator(0.f, 0.f, 90.f));
 	}
-	if (Bag)
+	if (Bag && !bArtBody)
 	{
 		const float H = FMath::Max(1.f, BoardLen * 0.8f * FMath::Sin(FMath::DegreesToRadians(Angle)));
 		Bag->SetRelativeLocation(FVector(BoardLen * 0.5f - BoardLen * 0.55f, 0.f, StandTop + 3.f + H * 0.5f));

@@ -51,10 +51,11 @@ AMineOreNode::AMineOreNode()
 void AMineOreNode::BeginPlay()
 {
 	Super::BeginPlay();
-	CurrentHits = MaxHits;
 
 	if (HasAuthority())
 	{
+		// G-15: only the server starts the count; a client that comes in late keeps the replicated damage
+		CurrentHits = MaxHits;
 		// G-15: the vein's seed (the spots follow from it on every machine)
 		VeinSeed = FMath::RandRange(1, 0x3FFFFFFF);
 		VeinSpotIndex = 0;
@@ -64,7 +65,6 @@ void AMineOreNode::BeginPlay()
 		}
 	}
 	RefreshVisuals();
-	SetActorTickEnabled(URYTactileFX::ShowsCosmetics(this));
 }
 
 void AMineOreNode::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -117,6 +117,13 @@ void AMineOreNode::RefreshVisuals()
 	{
 		return;
 	}
+	if (!bSavedOreScale)
+	{
+		SavedOreScale = OreMesh->GetRelativeScale3D();
+		bSavedOreScale = true;
+	}
+	// G-15: the vein pulse ticks only where it is drawn, and not on a spent rock
+	SetActorTickEnabled(URYTactileFX::ShowsCosmetics(this) && !bIsDepleted);
 
 	if (bIsDepleted)
 	{
@@ -129,7 +136,7 @@ void AMineOreNode::RefreshVisuals()
 		OreMesh->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 		const float Ratio = (MaxHits > 0) ? (static_cast<float>(CurrentHits) / static_cast<float>(MaxHits)) : 1.f;
 		const float VisualScale = FMath::Lerp(0.48f, 1.0f, FMath::Clamp(Ratio, 0.f, 1.f));
-		OreMesh->SetRelativeScale3D(FVector(VisualScale));
+		OreMesh->SetRelativeScale3D(SavedOreScale * VisualScale);
 	}
 	UpdateVeinVisual();
 }
@@ -152,7 +159,8 @@ void AMineOreNode::EnsureVeinSpot() const
 	// the full-size rock (scale 1, RefreshVisuals sets the scale): the open-air check is made there, so it gives the
 	// same answer whatever size this machine shows the rock at
 	FTransform Xf1 = Xf;
-	Xf1.SetScale3D(FVector::OneVector);
+	const FVector RelNow = OreMesh->GetRelativeScale3D().ComponentMax(FVector(0.01f));
+	Xf1.SetScale3D(Xf.GetScale3D() * (bSavedOreScale ? SavedOreScale / RelNow : FVector(1.f) / RelNow));
 	const FBoxSphereBounds B = OreMesh->CalcBounds(Xf);
 	const FVector Center = B.Origin;
 	const float Radius = FMath::Max(20.f, B.SphereRadius);
@@ -160,7 +168,9 @@ void AMineOreNode::EnsureVeinSpot() const
 
 	// The same stream on every machine: up to 8 candidates on the upper part of the rock, the first one that faces
 	// open air (not a cave wall) wins. World geometry is the same everywhere, so the pick is the same everywhere.
-	FRandomStream Rng(VeinSeed * 7919 + VeinSpotIndex * 104729 + 17);
+	// unsigned arithmetic: wraps the same way on every machine (a signed overflow is undefined)
+	const uint32 RngSeed = static_cast<uint32>(VeinSeed) * 7919u + static_cast<uint32>(VeinSpotIndex) * 104729u + 17u;
+	FRandomStream Rng(static_cast<int32>(RngSeed));
 	bool bFound = false;
 	FVector FallbackLoc = Center, FallbackNormal = FVector::UpVector;
 	for (int32 Try = 0; Try < 8 && !bFound; ++Try)
@@ -240,7 +250,8 @@ void AMineOreNode::UpdateVeinVisual()
 		C->SetUsingAbsoluteRotation(true);
 		C->SetUsingAbsoluteScale(true);
 		VeinMarks.Add(C);
-		VeinMids.Add(URYTactileFX::Paint(C, VeinColor, 3.f));
+		// an art vein piece keeps its own material (a dynamic copy, so a "Glow" parameter in it still pulses)
+		VeinMids.Add(VeinSpotMesh ? C->CreateAndSetMaterialInstanceDynamic(0) : URYTactileFX::Paint(C, VeinColor, 3.f));
 	}
 	const bool bShow = !bIsDepleted && VeinSeed != 0;
 	const FVector At = GetVeinSpotWorld();
@@ -264,7 +275,7 @@ void AMineOreNode::UpdateVeinVisual()
 		if (VeinSpotMesh)
 		{
 			C->SetWorldLocationAndRotation(At + N * 0.5f, Base);
-			C->SetWorldScale3D(FVector(1.f));
+			C->SetWorldScale3D(FVector(VeinHitRadius / 14.f)); // made for the default 14 cm strong-hit circle
 			continue;
 		}
 		// a jagged vein: a long glowing slash, a branch off its end and a short spur (like a lit crack in the ore)
@@ -313,7 +324,9 @@ void AMineOreNode::Tick(float DeltaSeconds)
 
 void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocation)
 {
-	if (!HasAuthority() || bIsDepleted || !Miner)
+	// Who: the server only (BlueprintAuthorityOnly), for an upright prisoner. How far: the only gameplay caller, the
+	// swing, already hits from the server's own camera trace (range-limited); tests call this straight with a hit point.
+	if (!HasAuthority() || bIsDepleted || !IsValid(Miner) || Miner->IsTased())
 	{
 		return;
 	}
@@ -368,6 +381,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	// 5th hit: shatter and physically drop raw Ore pickup(s) onto the cave floor!
 	bIsDepleted = true;
 	RefreshVisuals();
+	ForceNetUpdate();
 	Multicast_PlayHitFX(HitLocation, FxNormal, 2, static_cast<uint8>(StrongStreak), Miner);
 
 	if (bIsContrabandOre && PC)
@@ -379,6 +393,7 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		DropData.BaseValue = OreBaseValue;
 		DropData.QuotaValue = 1;
 		DropData.Quantity = FMath::Max(1, DropQuantity);
+		LastDropQuantity = DropData.Quantity;
 		PC->OfferContrabandFind(DropData, this);
 		return;
 	}
@@ -390,7 +405,8 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 		DropData.DisplayName = OreDisplayName;
 		DropData.Category = bIsContrabandOre ? EItemCategory::Contraband : EItemCategory::LegalQuota;
 		DropData.BaseValue = OreBaseValue;
-		DropData.QuotaValue = bIsContrabandOre ? 0 : 1;
+		// contraband with nobody to offer it to (the miner left before the blow landed) still counts as contraband
+		DropData.QuotaValue = 1;
 		DropData.Quantity = FMath::Max(1, DropQuantity);
 		if (bCoop && !bIsContrabandOre)
 		{

@@ -202,6 +202,12 @@ protected:
 	bool bFlashlightSwitchOn = true;
 	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */
 	double LastFlashlightToggleTime = -1.0;
+	// G-15 fishing RPC guards (server clock): one cast per 0.4 s, reel taps and held changes on a budget, slaps 0.2 s apart
+	double LastCastTime = -1.0;
+	double LastReelTapTime = -1.0;
+	double LastSlapTime = -1.0;
+	float ReelHeldBudget = 8.f;
+	double LastReelHeldTime = 0.0;
 	static constexpr double FlashlightToggleCooldown = 0.2;
 
 	/** true = axe blade forward (trees), false = pick spike forward (mine) */

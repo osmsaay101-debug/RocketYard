@@ -56,6 +56,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** G-15: when the server lets the log go (server clock), so every machine blinks it at the same time */
+	UPROPERTY(Replicated)
+	float ExpireServerTime = 0.f;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 private:
@@ -236,6 +241,10 @@ private:
 	UFUNCTION()
 	void OnRep_Notch();
 
+	/** G-15: the weak spot's place and whether it shows reach late and far players too (not only the hit multicast) */
+	UFUNCTION()
+	void OnRep_WeakSpot();
+
 	/** Places the notch wedge on the trunk (follows the trunk while it falls) */
 	void UpdateNotchVisual();
 	/** The crown hits the ground: thud, dust, shake for players near */
@@ -282,8 +291,12 @@ private:
 
 	FVector SavedInitialScale = FVector::OneVector;
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
+	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
 	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
+	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
 	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
+	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
+	bool bWeakSpotShown = false;
 	TWeakObjectPtr<ACH_Prisoner> LastChopper;
 
 	struct FChopRhythm

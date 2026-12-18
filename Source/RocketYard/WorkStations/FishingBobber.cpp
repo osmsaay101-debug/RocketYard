@@ -144,7 +144,13 @@ void AFishingBobber::BeginPlay()
 			FoamMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.88f, 0.96f, 1.0f, 1.f));
 		}
 	}
-	if (FishingLineMesh)
+	if (FishingLineMesh && LineSegmentMesh)
+	{
+		// G-15: an art line piece replaces the stand-in on every piece, the first one too, with its own material
+		FishingLineMesh->SetStaticMesh(LineSegmentMesh);
+		FishingLineMesh->EmptyOverrideMaterials();
+	}
+	else if (FishingLineMesh)
 	{
 		if (UMaterialInstanceDynamic* LineMID = FishingLineMesh->CreateAndSetMaterialInstanceDynamic(0))
 		{
@@ -270,6 +276,9 @@ void AFishingBobber::ServerTryStartReeling(bool bFromRemote, float ClientReactio
 	}
 	LineTension = ServerMaxTension = ServerCounter = 0.f;
 	PullHistory.Reset();
+	ShadowSpeed = 0.48f;
+	ShadowProgress = ShadowDanger = ServerBestProgress = 0.f;
+	bServerHeldIntent = true;
 	ReelStartTime = LastReelReportTime = GetWorld()->GetTimeSeconds();
 	RefreshHookedCatchVisual();
 }
@@ -320,6 +329,11 @@ void AFishingBobber::Server_ReactToBite_Implementation(float ClientReactionSecon
 {
 	// Who: only the caster's own connection can call this (the bobber is owned by its prisoner).
 	// How far / how often: one reaction per bite; it only counts while the server is in the bite.
+	// The reaction time it claims can only make it miss: the window is timed on the server clock (plus the round trip).
+	if (!IsValid(CasterPrisoner) || CasterPrisoner->IsTased() || bServerFinished)
+	{
+		return;
+	}
 	ServerTryStartReeling(true, ClientReactionSeconds);
 }
 
@@ -327,21 +341,30 @@ void AFishingBobber::Server_ReportReel_Implementation(float InSpeed, float InPro
 {
 	// Who: only the caster's connection (owner). How often: any rate, it gains nothing, because the progress the
 	// server accepts is capped by how long it has itself been reeling (0.27 per second, the best possible play).
-	if (BobberState != EFishingBobberState::Reeling || IsCasterLocalHere() || !GetWorld()
+	if (BobberState != EFishingBobberState::Reeling || bServerFinished || IsCasterLocalHere() || !GetWorld() || !IsValid(CasterPrisoner) || CasterPrisoner->IsTased()
 		|| !FMath::IsFinite(InSpeed) || !FMath::IsFinite(InProgress) || !FMath::IsFinite(InDanger))
 	{
 		return;
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
-	const float Elapsed = static_cast<float>(Now - ReelStartTime);
-	const float MaxProgress = FMath::Min(1.f, 0.27f * (Elapsed + GetRemoteAllowance()) + 0.03f);
+	// How often: a budget of 40 reports a second (the client sends 15), a burst of 6
+	ReportBudget = FMath::Min(6.f, ReportBudget + static_cast<float>(Now - LastBudgetTime) * 40.f);
+	LastBudgetTime = Now;
+	if (ReportBudget < 1.f)
+	{
+		return;
+	}
+	ReportBudget -= 1.f;
+	// G-15: no more than the best play could have reeled with the fight the server saw (an uncountered pull slows it)
+	const float MaxProgress = FMath::Min(1.f, ServerBestProgress + 0.27f * GetRemoteAllowance() + 0.03f);
 	if (InProgress > MaxProgress + KINDA_SMALL_NUMBER)
 	{
 		++ClampedReelReports;
 	}
 	ReelProgress = FMath::Clamp(InProgress, 0.f, MaxProgress);
 	ReelSpeed = FMath::Clamp(InSpeed, 0.f, 1.f);
-	EscapeDanger = FMath::Clamp(InDanger, 0.f, 1.f);
+	// the danger is never below what the server's own shadow of this reel says (a little slack for the network)
+	EscapeDanger = FMath::Clamp(FMath::Max(InDanger, ShadowDanger - 0.1f), 0.f, 1.f);
 	bIsReelHeld = bHeld;
 	LastReelReportTime = Now;
 }
@@ -387,6 +410,10 @@ void AFishingBobber::LaunchFromCaster(ACH_Prisoner* InCaster, const FVector& Ini
 
 void AFishingBobber::Multicast_PlayFishingSFX_Implementation(int32 SfxType, const FVector& Location)
 {
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
 	USoundBase* SoundToPlay = nullptr;
 	if (SfxType == 0)
 	{
@@ -453,7 +480,10 @@ void AFishingBobber::UpdateFishingLineVisual()
 		{
 			UStaticMeshComponent* S = NewObject<UStaticMeshComponent>(this);
 			S->SetStaticMesh(SegMesh);
-			S->SetMaterial(0, FishingLineMesh->GetMaterial(0));
+			if (!LineSegmentMesh)
+			{
+				S->SetMaterial(0, FishingLineMesh->GetMaterial(0)); // the stand-in cylinder wears the painted line colour
+			}
 			S->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			S->SetCastShadow(false);
 			S->SetupAttachment(BobberRoot);
@@ -482,6 +512,13 @@ void AFishingBobber::UpdateFishingLineVisual()
 		return RodTip * (U * U) + Ctrl * (2.f * U * T) + BobberLoc * (T * T);
 	};
 	const int32 Count = bBend ? NumSeg : 1;
+	// Fit any piece mesh: its bounds give the length along Z and the thickness (the stand-in cylinder is 100 x 100 cm)
+	FVector PieceSize(100.f);
+	if (const UStaticMesh* PieceMesh = FishingLineMesh->GetStaticMesh())
+	{
+		PieceSize = PieceMesh->GetBoundingBox().GetSize().ComponentMax(FVector(0.01f));
+	}
+	const float Thick = 0.6f / FMath::Max(PieceSize.X, PieceSize.Y);
 	for (int32 i = 0; i < NumSeg; ++i)
 	{
 		UStaticMeshComponent* S = i == 0 ? FishingLineMesh.Get() : (LineSegs.IsValidIndex(i - 1) ? LineSegs[i - 1].Get() : nullptr);
@@ -501,7 +538,7 @@ void AFishingBobber::UpdateFishingLineVisual()
 		S->SetVisibility(Len > 0.5f);
 		S->SetWorldLocation(0.5f * (A + B));
 		S->SetWorldRotation(FRotationMatrix::MakeFromZ(D.GetSafeNormal()).Rotator());
-		S->SetWorldScale3D(FVector(0.006f, 0.006f, (Len + 0.4f) / 100.f));
+		S->SetWorldScale3D(FVector(Thick, Thick, (Len + 0.4f) / PieceSize.Z));
 	}
 }
 
@@ -521,6 +558,7 @@ void AFishingBobber::SetReelHeld(bool bHeld)
 		return;
 	}
 	bIsReelHeld = bHeld;
+	bServerHeldIntent = bHeld;
 }
 
 void AFishingBobber::HandleReelInput()
@@ -593,19 +631,26 @@ void AFishingBobber::SpawnShoreCatchAndFinish()
 		CatchActor->InitCatch(RolledCatchType, RodTip, ShoreTarget, WaterHookLoc, WaterSurfaceZ, CasterPrisoner);
 	}
 
-	CasterPrisoner->ClearActiveBobber(this);
-	Destroy();
+	ServerFinishSoon();
 }
 
 void AFishingBobber::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	if (IsHidden() || bServerFinished)
+	{
+		return; // finished: it only lives on so its last effect reaches everyone
+	}
 
 	WaveClock += DeltaTime;
-	UpdateFishingLineVisual();
-	UpdateFightFx(DeltaTime);
+	const bool bShow = URYTactileFX::ShowsCosmetics(this);
+	if (bShow)
+	{
+		UpdateFishingLineVisual();
+		UpdateFightFx(DeltaTime);
+	}
 
-	if (SplashRingMesh)
+	if (bShow && SplashRingMesh)
 	{
 		if (BobberState == EFishingBobberState::Reeling || BobberState == EFishingBobberState::Biting)
 		{
@@ -626,7 +671,7 @@ void AFishingBobber::Tick(float DeltaTime)
 		}
 	}
 
-	if (BobberTopMesh && BobberBottomMesh)
+	if (bShow && BobberTopMesh && BobberBottomMesh)
 	{
 		float OffsetZ = 0.f;
 		float ShakeX = 0.f;
@@ -643,7 +688,7 @@ void AFishingBobber::Tick(float DeltaTime)
 		BobberBottomMesh->SetRelativeLocation(FVector(ShakeX, 0.f, -3.5f + OffsetZ));
 	}
 
-	if (HookedCatchMesh && HookedCatchMesh->IsVisible() && CasterPrisoner)
+	if (bShow && HookedCatchMesh && HookedCatchMesh->IsVisible() && IsValid(CasterPrisoner))
 	{
 		const FVector ToRod = (CasterPrisoner->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
 		const float TailWiggle = FMath::Sin(WaveClock * 18.f) * 26.f;
@@ -673,9 +718,14 @@ void AFishingBobber::Tick(float DeltaTime)
 		return;
 	}
 
-	if (!CasterPrisoner || FVector::Dist(CasterPrisoner->GetActorLocation(), GetActorLocation()) > 3000.f)
+	if (bServerFinished)
 	{
-		if (CasterPrisoner)
+		return;
+	}
+	if (!IsValid(CasterPrisoner) || !CasterPrisoner->GetController() || CasterPrisoner->IsTased()
+		|| FVector::Dist(CasterPrisoner->GetActorLocation(), GetActorLocation()) > 3000.f)
+	{
+		if (IsValid(CasterPrisoner))
 		{
 			CasterPrisoner->ClearActiveBobber(this);
 		}
@@ -706,8 +756,7 @@ void AFishingBobber::Tick(float DeltaTime)
 					PullDir.Z = 0.f;
 					Target->LaunchCharacter(PullDir.GetSafeNormal() * 520.f + FVector(0.f, 0.f, 250.f), true, true);
 					Multicast_PlayFishingSFX(2, TargetCenter);
-					CasterPrisoner->ClearActiveBobber(this);
-					Destroy();
+					ServerFinishSoon();
 					return;
 				}
 			}
@@ -753,10 +802,14 @@ void AFishingBobber::Tick(float DeltaTime)
 			else if (R < 0.74f) RolledCatchType = ESeaCatchType::Snapper;
 			else if (R < 0.90f) RolledCatchType = ESeaCatchType::YellowBoot;
 			else                RolledCatchType = ESeaCatchType::GoldNecklace;
+			if (ForcedCatchType >= 0)
+			{
+				RolledCatchType = static_cast<ESeaCatchType>(FMath::Clamp(ForcedCatchType, 0, 3));
+			}
 
 			// F4-06: the fish bites; the angler has BiteWindowSeconds to press the reel
 			WaterHookLoc = GetActorLocation();
-			BiteStartTime = GetWorld()->GetTimeSeconds();
+			BiteStartTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 			bIsReelHeld = false;
 			BobberState = EFishingBobberState::Biting;
 			RefreshHookedCatchVisual();
@@ -765,7 +818,7 @@ void AFishingBobber::Tick(float DeltaTime)
 	}
 	else if (BobberState == EFishingBobberState::Biting)
 	{
-		if (GetWorld()->GetTimeSeconds() - BiteStartTime > BiteWindowSeconds + GetRemoteAllowance())
+		if (GetWorld() && GetWorld()->GetTimeSeconds() - BiteStartTime > BiteWindowSeconds + GetRemoteAllowance())
 		{
 			ServerFishTookBait();
 			return;
@@ -777,10 +830,16 @@ void AFishingBobber::Tick(float DeltaTime)
 		{
 			StepReelSim(DeltaTime, bIsReelHeld, ReelSpeed, ReelProgress, EscapeDanger, FightProgressScale(ServerCounter));
 		}
-		else if (GetWorld()->GetTimeSeconds() - LastReelReportTime > 3.0)
+		else
 		{
-			EscapeDanger = 1.f; // the caster's client stopped reporting: the line goes slack
+			// G-15: the server runs the same reel from the remote caster's reliable button state and judges the escape itself
+			StepReelSim(DeltaTime, bServerHeldIntent, ShadowSpeed, ShadowProgress, ShadowDanger, FightProgressScale(ServerCounter));
+			if (ShadowDanger >= 1.1f || GetWorld()->GetTimeSeconds() - LastReelReportTime > 3.0)
+			{
+				EscapeDanger = 1.f; // out of the band too long by the server's own count, or the caster stopped reporting
+			}
 		}
+		ServerBestProgress = FMath::Min(1.f, ServerBestProgress + DeltaTime * 0.27f * FightProgressScale(ServerCounter));
 
 		ServerStepPull(DeltaTime);
 
@@ -807,8 +866,7 @@ void AFishingBobber::Tick(float DeltaTime)
 					: TEXT("BALIK KACTI! (COK YAVAS CEKTIN!)");
 				PC->Client_ShowStatusMessage(FText::FromString(Reason), ENotifySeverity::Warning);
 			}
-			CasterPrisoner->ClearActiveBobber(this);
-			Destroy();
+			ServerFinishSoon();
 			return;
 		}
 
@@ -845,6 +903,14 @@ float AFishingBobber::GetLineYaw() const
 		return GetActorRotation().Yaw;
 	}
 	return (GetActorLocation() - CasterPrisoner->GetActorLocation()).GetSafeNormal2D().Rotation().Yaw;
+}
+
+void AFishingBobber::Debug_ForceCatch(int32 CatchType)
+{
+	if (HasAuthority())
+	{
+		ForcedCatchType = CatchType;
+	}
 }
 
 void AFishingBobber::Debug_ForcePull(float Pull, float Seconds)
@@ -934,6 +1000,34 @@ void AFishingBobber::ServerStepPull(float Dt)
 	ServerMaxTension = FMath::Max(ServerMaxTension, LineTension);
 }
 
+void AFishingBobber::ServerFinishSoon()
+{
+	if (!HasAuthority() || bServerFinished)
+	{
+		return;
+	}
+	bServerFinished = true;
+	bIsReelHeld = false;
+	if (IsValid(CasterPrisoner))
+	{
+		CasterPrisoner->ClearActiveBobber(this);
+	}
+	SetActorHiddenInGame(true);
+	SetActorEnableCollision(false);
+	ForceNetUpdate();
+	SetLifeSpan(0.25f);
+}
+
+void AFishingBobber::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	// However it goes (destroyed, the level ends, the caster left), the caster never keeps a dead bobber
+	if (HasAuthority() && IsValid(CasterPrisoner))
+	{
+		CasterPrisoner->ClearActiveBobber(this);
+	}
+	Super::EndPlay(EndPlayReason);
+}
+
 void AFishingBobber::ServerSnapLine()
 {
 	Multicast_PlayFishingSFX(3, GetActorLocation());
@@ -941,11 +1035,7 @@ void AFishingBobber::ServerSnapLine()
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("MISINA KOPTU! Balik bir yana cekerken ters yone bak, karsi koy!")), ENotifySeverity::Warning);
 	}
-	if (CasterPrisoner)
-	{
-		CasterPrisoner->ClearActiveBobber(this);
-	}
-	Destroy();
+	ServerFinishSoon();
 }
 
 void AFishingBobber::UpdateFightFx(float Dt)

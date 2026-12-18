@@ -39,6 +39,7 @@ public:
 	AFishingBobber();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -156,6 +157,11 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
 	void Debug_ForcePull(float Pull, float Seconds);
 
+	/** Test hook (server): the next bite is this catch (0 mackerel, 1 snapper, 2 boot, 3 necklace; -1 = roll) */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
+	void Debug_ForceCatch(int32 CatchType);
+	int32 ForcedCatchType = -1;
+
 	/** The line's direction from the angler to the bobber (yaw, degrees) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	float GetLineYaw() const;
@@ -232,6 +238,19 @@ private:
 	void UpdateFishingLineVisual();
 	void ServerStepPull(float Dt);
 	void ServerSnapLine();
+	/** Server: the fish is landed, gone or the line snapped: let go of the caster now, vanish, and live a moment more so
+	 *  the last effect reaches every machine (a multicast sent from an actor destroyed that frame is often lost) */
+	void ServerFinishSoon();
+	bool bServerFinished = false;
+	// Server shadow of a remote caster's reel, run from its reliable held state: the server judges the escape itself
+	float ShadowSpeed = 0.48f;
+	float ShadowProgress = 0.f;
+	float ShadowDanger = 0.f;
+	bool bServerHeldIntent = false;
+	/** The best progress the server allows: 0.27 per second times the fight's slow-down, by the server's own counter */
+	float ServerBestProgress = 0.f;
+	float ReportBudget = 6.f;
+	double LastBudgetTime = 0.0;
 	float PullAt(double Time) const;
 	void UpdateFightFx(float Dt);
 

@@ -72,10 +72,21 @@ void AFallenLogPickup::BeginPlay()
 			EnableTouchPickup();
 		}
 	}
-	SetLifeSpan(LifeSpanSeconds);
-	// G-03: no ticking while the log just lies there; only its last seconds blink
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	const float ServerNowSec = GS ? static_cast<float>(GS->GetServerWorldTimeSeconds()) : (GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
+	if (HasAuthority())
+	{
+		// G-15: only the server ends the log's life (it replicates the end); the clients blink by its clock
+		SetLifeSpan(LifeSpanSeconds);
+		ExpireServerTime = ServerNowSec + LifeSpanSeconds;
+	}
+	// G-03: no ticking while the log just lies there; only its last seconds blink (only where it is drawn)
 	SetActorTickEnabled(false);
-	const float BlinkIn = LifeSpanSeconds - BlinkLeadSeconds;
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const float BlinkIn = (ExpireServerTime > 0.f ? ExpireServerTime - ServerNowSec : LifeSpanSeconds) - BlinkLeadSeconds;
 	if (BlinkIn > 0.f)
 	{
 		GetWorldTimerManager().SetTimer(BlinkTimer, this, &AFallenLogPickup::StartBlinking, BlinkIn, false);
@@ -84,6 +95,12 @@ void AFallenLogPickup::BeginPlay()
 	{
 		StartBlinking();
 	}
+}
+
+void AFallenLogPickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AFallenLogPickup, ExpireServerTime);
 }
 
 void AFallenLogPickup::StartBlinking()
@@ -95,7 +112,8 @@ void AFallenLogPickup::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	const float Remaining = GetLifeSpan();
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	const float Remaining = (ExpireServerTime > 0.f && GS) ? ExpireServerTime - static_cast<float>(GS->GetServerWorldTimeSeconds()) : GetLifeSpan();
 	if (LogMesh && Remaining > 0.f && Remaining <= BlinkLeadSeconds)
 	{
 		bBlinkVisible = !bBlinkVisible;
@@ -164,7 +182,8 @@ FText AFallenLogPickup::GetInteractPrompt_Implementation() const
 void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 {
 	// G-03: a fallen log is anyone's (the F4-11 ten-second claim of the feller is gone)
-	if (!Prisoner || bCollected)
+	// G-15: a knocked-down prisoner or an admin watching as a spectator picks nothing up
+	if (!IsValid(Prisoner) || bCollected || Prisoner->IsTased() || Prisoner->IsAdminSpectating())
 	{
 		return;
 	}
@@ -311,13 +330,19 @@ void AChoppableTree::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AChoppableTree, FallDirWorld);
 	DOREPLIFETIME(AChoppableTree, NotchHeight);
 	DOREPLIFETIME(AChoppableTree, NotchYaw);
+	DOREPLIFETIME(AChoppableTree, WeakSpotRelLoc);
+	DOREPLIFETIME(AChoppableTree, WeakSpotRelRot);
+	DOREPLIFETIME(AChoppableTree, bWeakSpotShown);
 }
 
 void AChoppableTree::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CurrentHealth = MaxHealth;
+	if (HasAuthority())
+	{
+		CurrentHealth = MaxHealth; // G-15: a late joiner keeps the replicated damage (and its notch)
+	}
 	SavedInitialScale = TreeMesh ? TreeMesh->GetRelativeScale3D() : FVector::OneVector;
 	SavedInitialRot = TreeMesh ? TreeMesh->GetRelativeRotation() : FRotator::ZeroRotator;
 
@@ -335,14 +360,14 @@ void AChoppableTree::BeginPlay()
 	}
 
 	// Matte Hurda-Pop bullseye colors (Mustard Yellow outer + Faded Red inner, zero blinding bloom!)
-	if (WeakSpotMarker)
+	if (WeakSpotMarker && URYTactileFX::ShowsCosmetics(this))
 	{
 		if (UMaterialInstanceDynamic* OuterMID = WeakSpotMarker->CreateAndSetMaterialInstanceDynamic(0))
 		{
 			OuterMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.89f, 0.70f, 0.14f, 1.f));
 		}
 	}
-	if (WeakSpotInner)
+	if (WeakSpotInner && URYTactileFX::ShowsCosmetics(this))
 	{
 		if (UMaterialInstanceDynamic* InnerMID = WeakSpotInner->CreateAndSetMaterialInstanceDynamic(0))
 		{
@@ -482,7 +507,7 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 			WeakSpotInner->SetVisibility(false);
 		}
 	}
-	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound)
+	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound && URYTactileFX::ShowsCosmetics(this))
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, TreeFallSound, GetActorLocation(), 1.0f);
 	}
@@ -510,6 +535,7 @@ void AChoppableTree::ServerStartRegrow()
 {
 	CurrentHealth = MaxHealth;
 	NotchHeight = 0.f; // a young tree has no notch
+	bWeakSpotShown = false;
 	SetTreeState(ETreeState::Regrowing);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
 }
@@ -517,6 +543,20 @@ void AChoppableTree::ServerStartRegrow()
 void AChoppableTree::ServerRegrowFinished()
 {
 	SetTreeState(ETreeState::Standing);
+}
+
+void AChoppableTree::OnRep_WeakSpot()
+{
+	ApplyWeakSpotTransform();
+	const bool bVisible = bWeakSpotShown && TreeState == ETreeState::Standing;
+	if (WeakSpotMarker)
+	{
+		WeakSpotMarker->SetVisibility(bVisible);
+	}
+	if (WeakSpotInner)
+	{
+		WeakSpotInner->SetVisibility(bVisible);
+	}
 }
 
 void AChoppableTree::ApplyWeakSpotTransform()
@@ -558,7 +598,9 @@ int32 AChoppableTree::GetRhythmComboFor(ACH_Prisoner* Chopper) const
 
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
 {
-	if (!HasAuthority() || TreeState != ETreeState::Standing || !Chopper)
+	// Who: the server only (BlueprintAuthorityOnly), for an upright prisoner. How far: the swing hits from the server's
+	// own camera trace (range-limited); tests call this straight with a hit point.
+	if (!HasAuthority() || TreeState != ETreeState::Standing || !IsValid(Chopper) || Chopper->IsTased())
 	{
 		return;
 	}
@@ -611,7 +653,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 	}
 
-	const FVector WeakWorld = RootPivot->GetComponentTransform().TransformPosition(WeakSpotRelLoc);
+	const FVector WeakWorld = (RootPivot ? RootPivot->GetComponentTransform() : GetActorTransform()).TransformPosition(WeakSpotRelLoc);
 	const bool bIsCritical = WeakSpotMarker && WeakSpotMarker->IsVisible() && FVector::Dist(ImpactPoint, WeakWorld) <= WeakSpotRadius;
 	const int32 Damage = (bIsCritical ? 2 : 1) + (bOnBeat ? 1 : 0);
 
@@ -686,10 +728,18 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, uint8 Kind, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot, ACH_Prisoner* Chopper)
 {
 	const bool bWasCritical = Kind == 1;
-	HitWobbleTimer = 0.28f;
-	UpdateTickNeed();
+	const bool bShow = URYTactileFX::ShowsCosmetics(this);
+	if (bShow)
+	{
+		HitWobbleTimer = 0.28f; // the shake is only for eyes
+		UpdateTickNeed();
+	}
 	WeakSpotRelLoc = NewWeakSpotRelLoc;
 	WeakSpotRelRot = NewWeakSpotRelRot;
+	if (HasAuthority())
+	{
+		bWeakSpotShown = true;
+	}
 	ApplyWeakSpotTransform();
 	if (WeakSpotMarker)
 	{
@@ -700,6 +750,10 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 		WeakSpotInner->SetVisibility(true);
 	}
 	LastHitFXTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
+	if (!bShow)
+	{
+		return;
+	}
 	if (ChopHitSound && Kind != 2)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, bWasCritical ? 1.15f : 0.90f, bWasCritical ? 1.22f : 0.96f);
@@ -1094,7 +1148,8 @@ void AChoppableTree::PlayFallImpactFx()
 	URYTactileFX::Burst(this, Base + FVector(FallDirWorld) * (TreeHeightCm * 0.35f) + FVector(0.f, 0.f, 30.f), FVector::UpVector,
 		FRYBurstParams::Dust(FLinearColor(0.34f, 0.28f, 0.2f), 8));
 	// everyone near feels it (the shake only touches the local player's own camera)
-	if (ACH_Prisoner* Local = Cast<ACH_Prisoner>(UGameplayStatics::GetPlayerPawn(this, 0)))
+	const APlayerController* LocalPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (ACH_Prisoner* Local = (LocalPC && LocalPC->IsLocalController()) ? Cast<ACH_Prisoner>(LocalPC->GetPawn()) : nullptr)
 	{
 		const float D = FVector::Dist(Local->GetActorLocation(), Land);
 		if (D < FallShakeRadius)

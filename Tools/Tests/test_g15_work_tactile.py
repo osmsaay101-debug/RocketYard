@@ -565,7 +565,7 @@ class FishBot:
     def __init__(self, mode):
         self.mode, self.phase, self.t0, self.held, self.bite_at, self.seen = mode, "start", 0.0, False, None, None
         self.r = {"pull_c": 0.0, "pull_s": 0.0, "same_sign": 0, "pull_samples": 0, "max_t_s": 0.0, "max_t_c": 0.0, "splash_c": 0, "splash_s": 0,
-                  "creak_c": 0, "bow": 0.0, "counter_s": [], "reeled": False, "end": None, "shot": False, "forced": False}
+                  "creak_c": 0, "bow": 0.0, "counter_s": [], "reeled": False, "end": None, "shot": False, "forced": False, "catch_set": False}
 
     def p(self, on):
         unreal.RYTestLibrary.press_primary_use_later(T.pawn(1), on)
@@ -577,6 +577,13 @@ class FishBot:
         if st == "BITING" and self.seen != "BITING":
             self.bite_at = now
         self.seen = st
+        r = self.r
+        # The fight checks need a fish that fights: a boot (0.35) or a necklace (0.3) pulls too weakly by design to
+        # reach |pull| 0.5. The catch roll uses the global random stream, which other systems also draw from, so after
+        # merges it can land on a boot every run; the test picks a snapper for the bite instead of hoping for one.
+        if bs and not r.get("catch_set"):
+            r["catch_set"] = True
+            unreal.RYTestLibrary.call_later(bs, "Debug_ForceCatch 1", 0.0)
         r = self.r
         if self.phase == "start":
             T.pc(1).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=180.0))
@@ -663,6 +670,7 @@ def f_done():
 def f_new_catch():
     new = [a for a in T.actors(0, unreal.CaughtSeaActor) if a.get_name() not in S["catch_names"]]
     for a in new:
+        T.log("fish: new catch %s (%s)" % (a.get_name(), a.get_editor_property("catch_type").name))
         a.destroy_actor()
     return len(new)
 

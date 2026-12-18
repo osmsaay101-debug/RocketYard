@@ -150,6 +150,10 @@ private:
 	float RoarClock = 0.f;
 	int32 LastZone = -1;
 	FTimerHandle BellowsCheckTimer;
+	// G-15: the bellows spot is looked at again only a bounded number of times (the cave props wake once)
+	int32 BellowsChecksLeft = 40;
+	// G-15: one [E] per player per 0.25 s at the furnace
+	TMap<TWeakObjectPtr<AController>, double> LastUseBy;
 	float ZoneMsgCooldown = 0.f;
 	float EmberClock = 0.f;
 };
@@ -168,6 +172,7 @@ public:
 	ASmeltingBellows();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -233,5 +238,7 @@ protected:
 private:
 	float StrokePhase = 0.f;
 	float LastStrokeSign = 1.f;
+	// art gave a whole bellows (BellowsBodyMesh): the code boards stay hidden and still
+	bool bArtBody = false;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
 };

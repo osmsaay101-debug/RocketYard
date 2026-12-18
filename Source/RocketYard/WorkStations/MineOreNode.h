@@ -162,6 +162,9 @@ private:
 	mutable FVector VeinLocal = FVector::ZeroVector;
 	mutable FVector VeinLocalNormal = FVector::UpVector;
 	mutable int64 VeinKey = -1;
+	// G-15: the rock's own scale as placed (the hits shrink it from there, not from 1)
+	FVector SavedOreScale = FVector::OneVector;
+	bool bSavedOreScale = false;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> VeinMarks;
