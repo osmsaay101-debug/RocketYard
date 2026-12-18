@@ -31,6 +31,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/RYImpactCameraShake.h"
+#include "Tactile/RYTactileFX.h"
 
 namespace RYPrisonerTools
 {
@@ -199,6 +200,12 @@ void UCOMP_PrisonerTools::OnToolContactNotify()
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, Start + Me->GetControlRotation().Vector() * 400.f, ECC_Visibility, Params))
 	{
 		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
+		// G-15: the pick bites into the shaft rock: a short hit-stop, like the ore and the cave
+		if (Cast<AVoxelMineGrid>(Hit.GetActor()))
+		{
+			URYTactileFX::HitStop(Me, 0.05f, 0.35f);
+			++LocalShaftHitStops;
+		}
 	}
 }
 

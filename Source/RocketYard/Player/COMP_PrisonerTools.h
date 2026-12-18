@@ -251,6 +251,10 @@ protected:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
 	float LastContactNotifyTime = -1.f;
 
+	/** G-15 (this machine): hit-stops felt when the pick bit into the mine shaft rock */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
+	int32 LocalShaftHitStops = 0;
+
 
 	UFUNCTION()
 	void OnRep_EquippedTool();
