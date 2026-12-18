@@ -5,6 +5,7 @@
 
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SplineComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
@@ -31,6 +32,8 @@ namespace RocketRig
 	constexpr float SeamHalfLength = 26.f;
 	constexpr float BeadX = 3.4f;
 	constexpr float BeadSize = 5.f;
+	constexpr int32 SeamPieces = 18;
+	constexpr float GrooveX = 3.2f; // the groove's centre, just proud of the plate's face (x 3)
 
 	const FVector TankCenter(18.f, -64.f, 30.f);
 	const FVector NozzleCenter(18.f, -64.f, 66.f);
@@ -137,9 +140,31 @@ void ARocketSiteBase::BuildRig()
 	}
 
 	// Weld: two hull plates with the seam between them, the beads laid along it
-	WeldPlates.Add(MakeMesh(this, TEXT("WeldPlate_0"), RigRoot, Cube, FVector(1.5f, 0.f, SeamZ + 14.f), FRotator::ZeroRotator, FVector(3.f, 60.f, 22.f), false));
-	WeldPlates.Add(MakeMesh(this, TEXT("WeldPlate_1"), RigRoot, Cube, FVector(1.5f, 0.f, SeamZ - 14.f), FRotator::ZeroRotator, FVector(3.f, 60.f, 22.f), false));
-	WeldSeam = MakeMesh(this, TEXT("WeldSeam"), RigRoot, Cube, FVector(1.f, 0.f, SeamZ), FRotator::ZeroRotator, FVector(2.f, 60.f, 6.f), false);
+	WeldPlates.Add(MakeMesh(this, TEXT("WeldPlate_0"), RigRoot, Cube, FVector(1.5f, 0.f, SeamZ + 12.5f), FRotator::ZeroRotator, FVector(3.f, 60.f, 25.f), false));
+	WeldPlates.Add(MakeMesh(this, TEXT("WeldPlate_1"), RigRoot, Cube, FVector(1.5f, 0.f, SeamZ - 12.5f), FRotator::ZeroRotator, FVector(3.f, 60.f, 25.f), false));
+	// The straight groove: only shown when the seam spline is unusable (no points / no length)
+	WeldSeam = MakeMesh(this, TEXT("WeldSeam"), RigRoot, Cube, FVector(GrooveX, 0.f, SeamZ), FRotator::ZeroRotator, FVector(1.f, 54.f, 1.6f), false);
+
+	// The seam line on the hull plate: a gentle arch across the plate, on its face. The designer moves the points.
+	WeldSeamSpline = CreateDefaultSubobject<USplineComponent>(TEXT("WeldSeamSpline"));
+	WeldSeamSpline->SetupAttachment(RigRoot);
+	WeldSeamSpline->ClearSplinePoints(false);
+	const FVector SeamPoints[] = {
+		FVector(BeadX, SeamHalfLength, SeamZ - 4.f),
+		FVector(BeadX, SeamHalfLength / 3.f, SeamZ + 4.f),
+		FVector(BeadX, -SeamHalfLength / 3.f, SeamZ + 4.f),
+		FVector(BeadX, -SeamHalfLength, SeamZ - 4.f) };
+	for (const FVector& P : SeamPoints)
+	{
+		WeldSeamSpline->AddSplinePoint(P, ESplineCoordinateSpace::Local, false);
+	}
+	WeldSeamSpline->UpdateSpline();
+	// The groove is drawn as short pieces laid along the spline (LayoutWeldSeam)
+	for (int32 i = 0; i < SeamPieces; ++i)
+	{
+		WeldSeamPieces.Add(MakeMesh(this, *FString::Printf(TEXT("WeldSeamPiece_%d"), i), RigRoot, Cube, FVector(GrooveX, 0.f, SeamZ),
+			FRotator::ZeroRotator, FVector(1.f, 3.4f, 1.6f), false));
+	}
 	for (int32 i = 0; i < MaxWeldBeads; ++i)
 	{
 		UStaticMeshComponent* Bead = MakeMesh(this, *FString::Printf(TEXT("WeldBead_%d"), i), RigRoot, Sphere, FVector(BeadX, 0.f, SeamZ),
@@ -230,6 +255,8 @@ void ARocketSiteBase::ApplyRigArt()
 	{
 		RigRoot->SetRelativeLocationAndRotation(RigOffset, FRotator(0.f, RigYaw, 0.f));
 	}
+	LayoutWeldSeam();
+
 	// The green band follows FuelMin / FuelMax
 	for (int32 i = 1; i <= 3 && i < GaugeMarks.Num(); ++i)
 	{
@@ -271,6 +298,10 @@ void ARocketSiteBase::PaintRig()
 		PaintShape(Plate, WeldPlateMesh, PlateColor);
 	}
 	PaintShape(WeldSeam, nullptr, GrooveColor);
+	for (UStaticMeshComponent* Piece : WeldSeamPieces)
+	{
+		PaintShape(Piece, nullptr, GrooveColor);
+	}
 	PaintShape(FuelTank, FuelTankMesh, TankColor);
 	PaintShape(FuelNozzle, nullptr, DarkColor);
 	PaintShape(FuelHose, nullptr, DarkColor);
@@ -329,14 +360,85 @@ int32 ARocketSiteBase::GetWeldBeadCount() const
 	return FMath::Clamp(WeldBeads, 2, MaxWeldBeads);
 }
 
-FVector ARocketSiteBase::GetWeldBeadLocation(int32 Index) const
+bool ARocketSiteBase::HasSeamSpline() const
 {
-	const int32 N = GetWeldBeadCount();
-	const float A = FMath::Clamp(Index, 0, N - 1) / static_cast<float>(N - 1);
-	// From the player's left (+Y) to the right (-Y)
-	const FVector Local(RocketRig::BeadX, FMath::Lerp(RocketRig::SeamHalfLength, -RocketRig::SeamHalfLength, A), RocketRig::SeamZ);
+	return WeldSeamSpline && WeldSeamSpline->GetNumberOfSplinePoints() >= 2 && WeldSeamSpline->GetSplineLength() > 1.f;
+}
+
+float ARocketSiteBase::GetWeldSeamLength() const
+{
+	return HasSeamSpline() ? WeldSeamSpline->GetSplineLength() : RocketRig::SeamHalfLength * 2.f;
+}
+
+FVector ARocketSiteBase::GetWeldSeamPointAtDistance(float Distance) const
+{
+	const float L = GetWeldSeamLength();
+	const float D = FMath::Clamp(Distance, 0.f, L);
+	if (HasSeamSpline())
+	{
+		return WeldSeamSpline->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+	}
+	// The straight fallback: from the player's left (+Y) to the right (-Y)
+	const FVector Local(RocketRig::BeadX, RocketRig::SeamHalfLength - D, RocketRig::SeamZ);
 	const FTransform T = RigRoot ? RigRoot->GetComponentTransform() : GetActorTransform();
 	return T.TransformPosition(Local);
+}
+
+FVector ARocketSiteBase::GetWeldBeadLocation(int32 Index) const
+{
+	// The beads sit evenly along the seam, bead 0 at its start
+	const int32 N = GetWeldBeadCount();
+	const float A = FMath::Clamp(Index, 0, N - 1) / static_cast<float>(N - 1);
+	return GetWeldSeamPointAtDistance(A * GetWeldSeamLength());
+}
+
+void ARocketSiteBase::ProjectOntoSeam(const FVector& WorldPoint, float& OutAlong, float& OutOff) const
+{
+	if (HasSeamSpline())
+	{
+		// The nearest point of the seam line: how far along the seam it is and how far the point is from it
+		const float Key = WeldSeamSpline->FindInputKeyClosestToWorldLocation(WorldPoint);
+		OutAlong = WeldSeamSpline->GetDistanceAlongSplineAtSplineInputKey(Key);
+		OutOff = FVector::Dist(WorldPoint, WeldSeamSpline->GetLocationAtSplineInputKey(Key, ESplineCoordinateSpace::World));
+		return;
+	}
+	const FVector First = GetWeldSeamPointAtDistance(0.f);
+	const FVector Dir = (GetWeldSeamPointAtDistance(GetWeldSeamLength()) - First).GetSafeNormal();
+	OutAlong = FVector::DotProduct(WorldPoint - First, Dir);
+	OutOff = (WorldPoint - First - Dir * OutAlong).Size();
+}
+
+void ARocketSiteBase::LayoutWeldSeam()
+{
+	using namespace RocketRig;
+	const bool bSpline = HasSeamSpline() && RigRoot;
+	if (WeldSeam)
+	{
+		WeldSeam->SetVisibility(!bSpline);
+	}
+	const float L = GetWeldSeamLength();
+	const int32 Count = WeldSeamPieces.Num();
+	for (int32 i = 0; i < Count; ++i)
+	{
+		UStaticMeshComponent* Piece = WeldSeamPieces[i];
+		if (!Piece)
+		{
+			continue;
+		}
+		Piece->SetVisibility(bSpline);
+		if (!bSpline)
+		{
+			continue;
+		}
+		// Piece i covers its share of the seam, turned along the seam's direction there, lying on the plate
+		const float D = (i + 0.5f) * L / Count;
+		const FTransform Rig = RigRoot->GetComponentTransform();
+		const FVector Mid = Rig.InverseTransformPosition(WeldSeamSpline->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World));
+		const FVector Tan = Rig.InverseTransformVectorNoScale(WeldSeamSpline->GetDirectionAtDistanceAlongSpline(D, ESplineCoordinateSpace::World));
+		const FRotator Rot = FRotationMatrix::MakeFromXY(FVector::ForwardVector, Tan).Rotator();
+		Piece->SetRelativeLocationAndRotation(FVector(GrooveX, Mid.Y, Mid.Z), Rot);
+		Piece->SetRelativeScale3D(FVector(1.f, L / Count + 0.6f, 1.6f) / 100.f);
+	}
 }
 
 FVector ARocketSiteBase::GetFuelNozzleLocation() const
@@ -686,16 +788,20 @@ void ARocketSiteBase::ServerTickRig(float DeltaSeconds)
 					const FRYTactileAim Aim = Tactile->GetAim();
 					const int32 N = GetWeldBeadCount();
 					const FVector First = GetWeldBeadLocation(0);
-					const FVector Last = GetWeldBeadLocation(N - 1);
-					const FVector SeamDir = (Last - First).GetSafeNormal();
-					const float Spacing = FVector::Dist(First, Last) / (N - 1);
+					const float SeamLength = GetWeldSeamLength();
+					const float Spacing = SeamLength / (N - 1);
 					const FVector PlateNormal = RigRoot ? RigRoot->GetForwardVector() : GetActorForwardVector();
 					FVector Hit;
 					const bool bHit = IsFrontView(Aim) && Aim.HitPlane(First, PlateNormal, Hit) && FVector::Dist(Hit, Aim.ViewLoc) < 600.f;
-					const float Along = bHit ? FVector::DotProduct(Hit - First, SeamDir) : -1.0e6f;
-					const float Off = bHit ? (Hit - First - SeamDir * Along).Size() : 1.0e6f;
+					// Along the seam line (the spline): the nearest point of the seam, its distance from the start, how far off
+					float Along = -1.0e6f;
+					float Off = 1.0e6f;
+					if (bHit)
+					{
+						ProjectOntoSeam(Hit, Along, Off);
+					}
 					const float SeamBand = WeldAimTolerance * 1.5f;
-					const bool bOnSeam = bHit && Off <= SeamBand && Along >= -SeamBand && Along <= (N - 1) * Spacing + SeamBand;
+					const bool bOnSeam = bHit && Off <= SeamBand && Along >= -SeamBand && Along <= SeamLength + SeamBand;
 					if (!bOnSeam)
 					{
 						// The arc breaks off; the seam cools while it is off (below)
@@ -1058,8 +1164,7 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 		}
 		if (WeldBeadMeshes.IsValidIndex(i) && WeldBeadMeshes[i] && Look != 0 && Look != VisBeadLook[i])
 		{
-			const float A = i / static_cast<float>(N - 1);
-			WeldBeadMeshes[i]->SetRelativeLocation(FVector(BeadX, FMath::Lerp(SeamHalfLength, -SeamHalfLength, A), SeamZ));
+			WeldBeadMeshes[i]->SetWorldLocation(GetWeldBeadLocation(i)); // on the seam line
 		}
 		SetBeadLook(i, Look, Heat);
 	}

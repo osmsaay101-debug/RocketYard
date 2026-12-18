@@ -4,7 +4,7 @@
 #      client works is refused (one pair of hands at the rig); the client holds the wrench
 #   2) bolts: a press aimed at the glowing bolt turns it (the client's world sinks it); a press aimed away does
 #      nothing; a turn too soon after the last strips the thread (counter back to 0); 4 bolts one by one -> weld
-#   3) weld: holding on one spot lays at most two beads, then overheats (no progress); released it cools; aiming
+#   3) weld (the seam is a curved spline on the plate): holding on one spot lays at most one bead, then overheats (no progress); released it cools; aiming
 #      off the seam cuts the arc; holding while the aim moves along the beads lays them on the server, the client
 #      sees the beads and the arc light, and the last bead fits the frame (stage 1); the session ends
 #   4) fuel tanks (stage 2 -> 3): bolts again, then holding on the filler neck pumps (the client's gauge needle
@@ -225,8 +225,34 @@ def c_begin():
     interact(T.pc(0))  # the host tries the rig while the client works there
 
 
+def dist(a, b):
+    return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2 + (a.z - b.z) ** 2) ** 0.5
+
+
+def chord_point(i):
+    """Bead i's spot on the straight line between the seam's two ends (where a straight seam would put it)."""
+    n = site(0).get_weld_bead_count()
+    a, b, t = bead(0), bead(n - 1), i / float(n - 1)
+    return V(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t)
+
+
+def c_seam_spline():
+    st = site(0)
+    sp = st.get_editor_property("weld_seam_spline")
+    T.check("the weld seam is a spline on the rig (%s, %d points)" % (sp, sp.get_number_of_spline_points() if sp else 0),
+            sp is not None and sp.get_number_of_spline_points() >= 3)
+    n, ln = st.get_weld_bead_count(), sp.get_spline_length()
+    T.check("the seam's length is the spline's (%.1f / %.1f cm)" % (st.get_weld_seam_length(), ln), abs(st.get_weld_seam_length() - ln) < 0.1)
+    errs = [dist(bead(i), sp.get_location_at_distance_along_spline(i * ln / (n - 1), unreal.SplineCoordinateSpace.WORLD)) for i in range(n)]
+    T.check("every bead sits on the spline, evenly along it (worst %.2f cm)" % max(errs), max(errs) < 0.5)
+    bend = max(dist(bead(i), chord_point(i)) for i in range(n))
+    T.check("the seam curves: a bead lies %.1f cm off the straight line between the ends" % bend, bend > 6.5)
+    S["bend6"] = dist(bead(6), chord_point(6))
+
+
 def c_busy():
     T.check("server: the host's [E] while the client works starts no second session", tactile(T.pawn(0)).get_active_station() is None)
+    c_seam_spline()
     snap(1, "rig_start")
     snap_context(1, "rig_context")
 
@@ -304,6 +330,12 @@ def c_cut():
     T.check("weld: aiming 60 cm off the seam cuts the arc, no bead", p["weld"] == "CUT" and p["bead"] == S["bead_after_overheat"], str(p))
 
 
+def c_chord():
+    p = prog(0)
+    T.check("weld: the torch %.1f cm off the curve (on the straight line between the ends) lays no bead (%d -> %d)"
+            % (S["bend6"], S["chord_from"], p["bead"]), S["bend6"] > 6.0 and p["bead"] == S["chord_from"] and p["bead"] == 6, str(p))
+
+
 def c_weld_mid():
     p = prog(0)
     T.check("weld: the server laid beads while the aim moved along the seam (bead %d)" % p["bead"], p["bead"] >= 6 and p["weld"] == "ARC", str(p))
@@ -338,6 +370,10 @@ def weld_steps():
         start = max(0, S.get("bead_after_overheat", 2) - 1)
         for i in range(start, 12):
             out += [(0.2, guard(lambda i=i: aim_at(bead(i))))]
+            if i == 5:
+                # the torch on the straight line instead of the curved seam: no bead there
+                out += [(0.2, guard(lambda: S.update(chord_from=prog(0)["bead"]))), (0.0, guard(lambda: aim_at(chord_point(6)))),
+                        (0.3, guard(c_chord))]
             if i == 7:
                 out += [(0.0, guard(c_weld_mid))]
         out += [(0.6, lambda: None), (0.0, guard(release))]
