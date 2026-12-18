@@ -347,6 +347,11 @@ agy incelemelerinden bilerek yapılmayanlar. Riskli ya da büyük yeniden yazım
 | Eritme: körük ve ısı dengesi, kor ışığı, duman ve kıvılcım, erimiş metal döküm tepkisi | ✅ | Heat 0,45–0,82; MoltenIngot dökümü ve soğuma |
 | Tarla: çapalama, ekim ve sulama yok; yalnız toplama | ✅ | Bölüm 4; g06_farm 18/18 |
 | Köstebek: görünür iz, mısır aralama, koş-dur-koş, parlayan eşya ve ses, ani yok olma yok, 2,5-3 sn kazma | ✅ | Bölüm 4; g15_mole_chase 32/32 |
+| Köstebek ölçüleri (message3 satır 72-74) | ✅ | Kod: kaçış 2,0–3,0 sn ve 400 cm/s (oyuncu koşusu 640); duraklama 1,2–1,8 sn; delik kazma 2,5–3,0 sn (`FarmCropPlot.h`) |
+| Mısır aralama `ADenseCornfieldManager` ile (satır 71) | ✅ | `AFarmMole::GetField()` itici kaydı, `MaxMolePushers` sınırı |
+| Tarlada çapa, ekim ve sulama yok (satır 68) | ✅ | `NeedsTilling` yalnız enum'da duruyor, `.cpp`'de hiçbir akış kullanmıyor |
+| Kodlamadan önce keşif (satır 80) | ✅ | Bölüm 2: eski sınıflar, BP referansları, testler, derleme komutu |
+| 15 `SKILL.md` iki konumda (satır 28) | ✅ | 2026-12-18'de yeniden sayıldı: proje 15, kullanıcı 15, eksik yok |
 | Branch `feat/tactile-minigames`, main'e dokunma | ✅ | PR #74 açık, merge edilmedi |
 | HasAuthority, mesafe ve hız denetimleri; tick başına RPC yok; SimulatedProxy görür | ✅ | Bölüm 6 |
 | [E]/[F], COMP_PrisonerStash, GM, GS ve testler bozulmadı | ✅ | Bütün testler ve smoke yeşil; değişen testlerin gerekçesi bölüm 8'de |
