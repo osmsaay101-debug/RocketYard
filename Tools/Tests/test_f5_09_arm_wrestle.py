@@ -2,7 +2,7 @@
 # pushes weaker, and an empty grip cramps the arm (it slips back and pushes nothing for a moment).
 # Presses reach the server the way the player makes them: LMB down / up on the tactile session (the client's over the
 # network; the old screen's Server_MiniGameInput is ignored for a player with a tactile component).
-# G-17: there is no house champion (Iri Kemal) any more; a match is always two players on the platform, so both
+# G-17: there is no house champion (Iri Kemal) any more; a match is always two players at the table, so both
 # cases are player against player, one at a steady human pace and one with a macro, once each way round:
 # 1) the host at ~6.7/s vs the client's macro at 20/s -> the host wins, the client's arm cramps (seen on the client too)
 # 2) the client at ~6.7/s vs the host's macro at 20/s -> the client wins, the host's arm cramps
@@ -30,7 +30,7 @@ def coins(p):
 
 
 def seat(p, side):
-    # G-17: stand off the platform at the side's open end; [E] takes the nearest free side and the server places you
+    # G-17 / G-20: stand behind the side's stool; [E] takes the nearest free side and the server seats you
     t = table()
     spot = t.get_actor_location() + t.get_actor_forward_vector() * (side * 190) + V(0, 0, 100)
     p.set_actor_location(spot, False, True)
@@ -46,7 +46,10 @@ def start(case, who):
         for p in who:
             table().interact(p.get_controller())
         T.log("%s: took the sides %s" % (case, [(p.get_name(), table().get_side_of(p)) for p in who]))
-        T.check("%s: both on the platform, the match is on" % case, table().is_fight_on())
+        T.check("%s: both at the table, the match is on" % case, table().is_fight_on())
+        T.check("%s: both sit on opposite stools (G-20)" % case,
+                all(p.is_seated() and table().get_side_seat(table().get_side_of(p)) == p.get_editor_property("root_component").get_attach_parent()
+                    for p in who) and table().get_side_of(who[0]) != table().get_side_of(who[1]))
     return f
 
 

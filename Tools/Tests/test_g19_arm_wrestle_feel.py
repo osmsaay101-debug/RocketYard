@@ -7,6 +7,8 @@
 #   degrees and the mesh rotation away from the character's own base rotation); the hands tilt with the balance.
 # - The end: the winner slams the loser's hand on the table on both machines (slam counter), then every body mesh is
 #   back exactly on the character's own base offset, the right arm is shown again, the money is as in G-17.
+# - G-20: both sit on their stools in the sitting pose on both machines (lean from the hips); afterwards both stand
+#   up again on every machine.
 # Screenshots: the host's first-person view (editor viewport) mid-struggle and at the slam, the client's first-person
 # view (scene capture from the client's camera), and an onlooker's side view of both machines.
 import os, sys, time, unreal
@@ -124,6 +126,18 @@ def sample_table(k):
         S["vis_bounce"][k] = max(S["vis_bounce"][k], abs(vis - real))
 
 
+def anim_state(p):
+    ai = p.get_editor_property("mesh").get_anim_instance() if p else None
+    return str(ai.get_anim_state()) if ai else "none"
+
+
+def seated_at(k, p, side):
+    seat = table(k).get_side_seat(side)
+    root = p.get_editor_property("root_component") if p else None
+    return (p is not None and seat is not None and p.is_seated() and root.get_attach_parent() == seat
+            and "SIT_BOAT" in anim_state(p).upper())
+
+
 def view_meshes_hidden(k):
     """first-person meshes under the local camera that are hidden in game (the stowed tool / arm)"""
     p = T.pawn(k)
@@ -181,6 +195,8 @@ def c_waiting():
             "lean %.1f" % t1.get_local_lean_degrees(0))
     T.check("client: the waiting host's animated arms are hidden (the table draws them)",
             host_on_client is not None and arm_hidden(host_on_client) and arm_hidden(host_on_client, "LeftArm"))
+    T.check("G-20: the waiting host sits on stool A in the sitting pose (server and client)",
+            seated_at(0, spawn(0), 0) and seated_at(1, host_on_client, 0), "%s / %s" % (anim_state(spawn(0)), anim_state(host_on_client)))
     side_view(1, "g19_waiting_client_side")
     table(0).interact(spc(1))
 
@@ -259,6 +275,7 @@ def press_loop():
         S["mid_done"] = True
         S["feel_mid"] = [unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)]
         S["free_mid"] = [[bool(part(k, "FreeFist" + s) and part(k, "FreeFist" + s).is_visible()) for s in "AB"] for k in (0, 1)]
+        S["seated_mid"] = [[seated_at(k, table(k).get_side_prisoner(s), s) for s in (0, 1)] for k in (0, 1)]
         T.shot(0, "g19_host_fp_mid")
         side_view(1, "g19_mid_client_side")
         side_view(0, "g19_mid_server_side", 260, 170)
@@ -296,6 +313,8 @@ def c_result():
             not any(unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)),
             "%s" % [unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)])
     T.check("both free hands grip their pegs mid-match on both machines", S.get("free_mid") == [[True, True], [True, True]], "%s" % S.get("free_mid"))
+    T.check("G-20: both sit on their stools in the sitting pose mid-match on both machines",
+            S.get("seated_mid") == [[True, True], [True, True]], "%s" % S.get("seated_mid"))
     for k, who in ((0, "server"), (1, "client")):
         T.check("%s: the real table top (BlockAll) never moved; the drawn top bounced on the slam" % who,
                 S["real_move"][k] < 0.01 and S["vis_bounce"][k] > 0.5, "real %.3f cm, drawn %.1f cm" % (S["real_move"][k], S["vis_bounce"][k]))
@@ -328,6 +347,8 @@ def c_result():
             bl, br = base_off(p, k)
             T.check("%s: %s's body mesh and base offset are back exactly" % (who, p.get_name()), dl < 0.01 and dr < 0.01 and bl < 0.01 and br < 0.01, "mesh %.3f cm %.3f deg, base %.3f cm %.3f deg" % (dl, dr, bl, br))
             T.check("%s: %s's arms are shown again" % (who, p.get_name()), not arm_hidden(p) and not arm_hidden(p, "LeftArm"))
+            T.check("%s: %s stood up again (not seated, standing pose)" % (who, p.get_name()),
+                    not p.is_seated() and "SIT" not in anim_state(p).upper(), anim_state(p))
         for side in (0, 1):
             T.check("%s: nothing left posed for side %s" % (who, "AB"[side]), not table(k).is_body_posed(side) and table(k).get_local_lean_degrees(side) == 0.0)
     fp_after = view_meshes_hidden(0)
