@@ -25,6 +25,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "NiagaraSystem.h"
 #include "Tactile/RYTactileFX.h"
+#include "Engine/Engine.h"
 
 // ============================================================================
 // AHarvestBundlePickup
@@ -331,7 +332,7 @@ AFarmMole::AFarmMole()
 	LootLight->SetRelativeLocation(FVector(-12.f, 0.f, 105.f));
 	LootLight->SetIntensityUnits(ELightUnits::Lumens);
 	LootLight->SetIntensity(0.f);
-	LootLight->SetAttenuationRadius(380.f);
+	LootLight->SetAttenuationRadius(260.f);
 	LootLight->SetCastShadows(false);
 	LootLight->SetVisibility(false);
 
@@ -371,6 +372,7 @@ void AFarmMole::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetim
 	DOREPLIFETIME(AFarmMole, MoleState);
 	DOREPLIFETIME(AFarmMole, StateStartServerTime);
 	DOREPLIFETIME(AFarmMole, StateDuration);
+	DOREPLIFETIME(AFarmMole, StateSeq);
 	DOREPLIFETIME(AFarmMole, WhackedBy);
 }
 
@@ -483,7 +485,8 @@ void AFarmMole::BeginPlay()
 	}
 	else
 	{
-		OnStateEnteredLocal(GetStateElapsed() < 0.6f);
+		// a late joiner gets the look without the one-off sounds and bursts of a change long ago
+		OnStateEnteredLocal(GetWorld() && GetWorld()->GetGameState() && GetStateElapsed() < 0.6f);
 	}
 	RefreshCarriedLootVisual();
 }
@@ -501,10 +504,28 @@ void AFarmMole::OnRep_StolenLoot()
 
 void AFarmMole::OnRep_MoleState()
 {
+	// a change after BeginPlay is a live one; a late joiner's first look comes through BeginPlay instead
 	if (HasActorBegunPlay())
 	{
-		// a late joiner (or a long net delay) gets the look without the one-off sounds and bursts
-		OnStateEnteredLocal(GetStateElapsed() < 0.6f);
+		OnStateEnteredLocal(true);
+	}
+}
+
+void AFarmMole::OnRep_WhackedBy()
+{
+	// the hitter may resolve after the state (another bunch): the hit-stop still plays once
+	if (HasActorBegunPlay() && MoleState == EFarmMoleState::Whacked && GetStateElapsed() < 1.f)
+	{
+		PlayHitStopOnce();
+	}
+}
+
+void AFarmMole::PlayHitStopOnce()
+{
+	if (!bHitStopPlayed && WhackedBy)
+	{
+		bHitStopPlayed = true;
+		URYTactileFX::HitStop(WhackedBy, 0.09f, 0.55f);
 	}
 }
 
@@ -552,7 +573,7 @@ void AFarmMole::RefreshCarriedLootVisual()
 
 void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 {
-	if (!HasAuthority() || !Victim)
+	if (!HasAuthority() || !Victim || bHasStolenLoot || VictimPrisoner.IsValid())
 	{
 		return;
 	}
@@ -648,7 +669,7 @@ AFarmMole* AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, flo
 	{
 		return nullptr;
 	}
-	if (FMath::FRand() > Chance)
+	if (Chance <= 0.f || FMath::FRand() >= Chance)
 	{
 		return nullptr;
 	}
@@ -719,6 +740,10 @@ AFarmMole* AFarmMole::FindMoleOnSwingRay(UWorld* World, const FVector& Start, co
 		return nullptr;
 	}
 	const FVector D = Dir.GetSafeNormal();
+	if (D.IsNearlyZero())
+	{
+		return nullptr;
+	}
 	AFarmMole* Best = nullptr;
 	float BestT = TNumericLimits<float>::Max();
 	for (TActorIterator<AFarmMole> It(World); It; ++It)
@@ -732,11 +757,11 @@ AFarmMole* AFarmMole::FindMoleOnSwingRay(UWorld* World, const FVector& Start, co
 		const FVector C = M->HitSphere->GetComponentLocation();
 		const float R = M->HitSphere->GetScaledSphereRadius() + 20.f;
 		const float T = FVector::DotProduct(C - Start, D);
-		if (T < 0.f || T > Range + R)
+		if (T < -R || T > Range + R)
 		{
 			continue;
 		}
-		if (FVector::Dist(Start + D * FMath::Min(T, Range), C) > R)
+		if (FVector::Dist(Start + D * FMath::Clamp(T, 0.f, Range), C) > R)
 		{
 			continue;
 		}
@@ -748,9 +773,9 @@ AFarmMole* AFarmMole::FindMoleOnSwingRay(UWorld* World, const FVector& Start, co
 		{
 			continue; // a wall or the ground between
 		}
-		if (T < BestT)
+		if (FMath::Max(0.f, T) < BestT)
 		{
-			BestT = T;
+			BestT = FMath::Max(0.f, T);
 			Best = M;
 		}
 	}
@@ -764,8 +789,8 @@ void AFarmMole::ApplyHoeWhack(ACH_Prisoner* Whacker)
 	{
 		return;
 	}
-	// The server measures the distance itself (the swing reaches 4 m from the eye)
-	if (Whacker && FVector::Dist(Whacker->GetActorLocation(), GetActorLocation()) > MaxWhackDistance)
+	// A prisoner hits it, and the server measures the distance itself (the swing reaches 4 m from the eye)
+	if (!Whacker || FVector::Dist(Whacker->GetActorLocation(), GetActorLocation()) > MaxWhackDistance)
 	{
 		return;
 	}
@@ -820,6 +845,7 @@ void AFarmMole::EnterState(EFarmMoleState NewState, float Duration)
 	MoleState = NewState;
 	StateStartServerTime = GetServerNow();
 	StateDuration = Duration;
+	++StateSeq;
 	ForceNetUpdate();
 	OnStateEnteredLocal(true);
 }
@@ -883,6 +909,16 @@ void AFarmMole::ServerTickChase(float DeltaTime)
 		{
 			PickRunDirection();
 		}
+		// out of the clearings where nothing grows (the secret clearing): turn for the field's centre
+		if (const ADenseCornfieldManager* Field = GetField())
+		{
+			const FVector Ahead = GetActorLocation() + MoveDir * 120.f;
+			if (Field->IsInsideAvoidZone(Ahead.X, Ahead.Y))
+			{
+				DesiredYaw = (Field->GetFieldCenter() - GetActorLocation()).GetSafeNormal2D().Rotation().Yaw + 60.f;
+				TurnTimer = FMath::Max(TurnTimer, 0.5f);
+			}
+		}
 		const float CurYaw = GetActorRotation().Yaw;
 		const float NewYaw = FMath::FixedTurn(CurYaw, DesiredYaw, TurnRateDegrees * DeltaTime);
 		MoveDir = FRotator(0.f, NewYaw, 0.f).Vector();
@@ -896,7 +932,8 @@ void AFarmMole::ServerTickChase(float DeltaTime)
 			float Z = 0.f;
 			if (const ADenseCornfieldManager* Field = GetField())
 			{
-				if (Field->SampleGroundZ(Loc.X, Loc.Y, Z))
+				// no climbing onto a crate or a roof: a step up of more than 60 cm keeps the last ground
+				if (Field->SampleGroundZ(Loc.X, Loc.Y, Z) && Z < GroundZ + 60.f)
 				{
 					GroundZ = Z;
 				}
@@ -973,14 +1010,19 @@ void AFarmMole::Tick(float DeltaTime)
 
 void AFarmMole::OnStateEnteredLocal(bool bFreshChange)
 {
-	if (StateStartServerTime == ShownStateStart && bShownAny)
+	if (StateSeq == ShownStateSeq && bShownAny)
 	{
 		return; // the same state change (several replicated values arrive with it)
 	}
-	ShownStateStart = StateStartServerTime;
+	ShownStateSeq = StateSeq;
 	const bool bFirst = !bShownAny;
 	bShownAny = true;
 	RefreshCarriedLootVisual();
+	// clients too: once it is down the hole or hit, its sphere blocks nothing (the dropped loot's [E] trace)
+	if (!IsLive() && HitSphere)
+	{
+		HitSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
 	if (!bFreshChange || !URYTactileFX::ShowsCosmetics(this))
 	{
 		return;
@@ -1028,7 +1070,7 @@ void AFarmMole::OnStateEnteredLocal(bool bFreshChange)
 		URYTactileFX::Burst(this, Loc + FVector(0.f, 0.f, 60.f), Up, FRYBurstParams::Chips(LootColor(), 6));
 		URYTactileFX::Flash(this, Loc + FVector(0.f, 0.f, 50.f), FLinearColor(1.f, 0.8f, 0.5f), 2500.f, 320.f, 0.14f);
 		// the hitter feels it: hit-stop and a kick, only on the hitter's own machine
-		URYTactileFX::HitStop(WhackedBy, 0.09f, 0.55f);
+		PlayHitStopOnce();
 		break;
 	}
 	}
@@ -1063,12 +1105,13 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 	else
 	{
 		SmoothLoc = ActorLoc;
+		SmoothRot = GetActorRotation();
 	}
 
 	// ------------------------------------------------ the pose of the state
 	const float E = GetStateElapsed();
 	float HeadZ = 20.f, HeadPitch = 0.f, HeadYaw = 0.f, BodyZ = 14.f;
-	float LootUp = 0.f, Glow = 5.f, LightLm = 700.f, Mound = 1.f, BeaconScale = 0.15f;
+	float LootUp = 0.f, Glow = 3.f, LightLm = 140.f, Mound = 1.f, BeaconScale = 0.15f, BeaconLift = 0.f;
 	bool bVisible = true;
 	switch (MoleState)
 	{
@@ -1078,7 +1121,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		HeadZ = 18.f + Bob * 3.f;
 		BodyZ = 13.f + Bob * 1.5f;
 		LootUp = FMath::Sin(AnimTime * 9.f) * 6.f;
-		Glow = 5.f + 1.5f * FMath::Sin(AnimTime * 6.f);
+		Glow = 3.f + 1.f * FMath::Sin(AnimTime * 6.f);
 		break;
 	}
 	case EFarmMoleState::PausedPeek:
@@ -1089,9 +1132,11 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		HeadYaw = FMath::Sin(E * 5.5f) * 50.f * A;
 		HeadPitch = 14.f * A;
 		LootUp = FMath::Lerp(0.f, 62.f, A) + FMath::Sin(AnimTime * 4.f) * 4.f;
-		Glow = 14.f + 5.f * FMath::Sin(AnimTime * 10.f);
-		LightLm = FMath::Lerp(700.f, 2400.f, A);
-		BeaconScale = FMath::Lerp(0.15f, 0.24f, A);
+		Glow = 7.f + 2.5f * FMath::Sin(AnimTime * 10.f);
+		LightLm = FMath::Lerp(140.f, 420.f, A);
+		BeaconScale = FMath::Lerp(0.15f, 0.26f, A);
+		// the orb rises over the corn tops: "now, hit it" can be seen from anywhere in the field
+		BeaconLift = FMath::Lerp(0.f, 80.f, A);
 		break;
 	}
 	case EFarmMoleState::Burrowing:
@@ -1102,8 +1147,8 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		BodyZ = 10.f;
 		LootUp = FMath::Sin(AnimTime * 22.f) * 3.f;
 		Mound = 1.f + 0.7f * FMath::Clamp(E / FMath::Max(0.1f, StateDuration), 0.f, 1.f);
-		Glow = 9.f + 4.f * FMath::Sin(AnimTime * 14.f);
-		LightLm = 1500.f;
+		Glow = 5.f + 2.f * FMath::Sin(AnimTime * 14.f);
+		LightLm = 280.f;
 		break;
 	}
 	case EFarmMoleState::Gone:
@@ -1113,8 +1158,8 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		BodyZ = FMath::Lerp(10.f, -50.f, A);
 		LootUp = FMath::Lerp(0.f, -110.f, A);
 		Mound = 1.7f * (1.f - A); // the hole closes
-		Glow = 9.f * (1.f - A);
-		LightLm = 1500.f * (1.f - A);
+		Glow = 5.f * (1.f - A);
+		LightLm = 280.f * (1.f - A);
 		break;
 	}
 	case EFarmMoleState::Whacked:
@@ -1145,7 +1190,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 	}
 	if (LootBeaconMesh && bLoot)
 	{
-		LootBeaconMesh->SetRelativeLocation(FVector(-12.f, 0.f, 112.f + LootUp + (BodyZ - 14.f) + FMath::Sin(AnimTime * 3.f) * 4.f));
+		LootBeaconMesh->SetRelativeLocation(FVector(-12.f, 0.f, 112.f + LootUp + BeaconLift + (BodyZ - 14.f) + FMath::Sin(AnimTime * 3.f) * 4.f));
 		LootBeaconMesh->SetRelativeScale3D(FVector(BeaconScale));
 		if (BeaconMID)
 		{
@@ -1160,7 +1205,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 
 	// ------------------------------------------------ sounds, dust and the trail (local timers)
 	FVector ViewLoc = FVector(0.f, 0.f, -1.e9f);
-	if (APlayerController* PC = World->GetFirstPlayerController())
+	if (APlayerController* PC = GEngine ? GEngine->GetFirstLocalPlayerController(World) : nullptr)
 	{
 		if (PC->PlayerCameraManager)
 		{
@@ -1197,7 +1242,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 				DustTimer = 0.3f;
 				URYTactileFX::Burst(this, SmoothLoc, Up, FRYBurstParams::Dust(MoleSoilColor, 4), DustNiagara);
 				FRYBurstParams Marker = FRYBurstParams::Dust(MoleSoilColor * 1.3f, 4);
-				Marker.Speed = 330.f;
+				Marker.Speed = 560.f;
 				Marker.ConeDegrees = 14.f;
 				Marker.Life = 1.5f;
 				Marker.SizeCm = 13.f;
@@ -1213,13 +1258,14 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 				DustTimer = 1.f;
 			}
 		}
-		if (FVector::DistSquared2D(SmoothLoc, LastMoundLoc) >= FMath::Square(TrailSpacing))
+		if (!bHasMound || FVector::DistSquared2D(SmoothLoc, LastMoundLoc) >= FMath::Square(TrailSpacing))
 		{
 			if (ADenseCornfieldManager* Field = GetField())
 			{
 				Field->AddMoleTrailMound(SmoothLoc, SmoothRot.Yaw);
 			}
 			LastMoundLoc = SmoothLoc;
+			bHasMound = true;
 		}
 	}
 	else if (MoleState == EFarmMoleState::Burrowing)
@@ -1949,11 +1995,12 @@ void ADenseCornfieldManager::UpdateMoleParams(UMaterialParameterCollectionInstan
 {
 	// G-15: the live moles (and their last 3 places) part and rustle the corn like the prisoners do
 	int32 Slot = 0;
+	for (int32 Pass = 0; Pass < 2; ++Pass)
 	for (TActorIterator<AFarmMole> It(GetWorld()); It && Slot < MaxMolePushers; ++It)
 	{
 		const AFarmMole* Mole = *It;
 		const float W = Mole->GetPartStrength();
-		if (W <= 0.f)
+		if (W <= 0.f || Mole->IsLive() != (Pass == 0))
 		{
 			continue;
 		}
@@ -2002,7 +2049,7 @@ float ADenseCornfieldManager::TrailMoundScale(int32 Index, float Now) const
 		return 0.f;
 	}
 	// pops up in 0.15 s, stays until half its life, then sinks away
-	const float Grow = FMath::Clamp(Age / 0.15f, 0.f, 1.f);
+	const float Grow = FMath::Lerp(0.05f, 1.f, FMath::Clamp(Age / 0.15f, 0.f, 1.f));
 	const float Fade = 1.f - FMath::Clamp((Age - Life * 0.5f) / (Life * 0.5f), 0.f, 1.f);
 	return Grow * Fade;
 }

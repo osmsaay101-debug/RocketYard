@@ -250,8 +250,12 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_MoleState, BlueprintReadOnly, Category = "RocketYard|Mole")
 	float StateDuration = 0.f;
 
+	/** +1 on every state change (two changes in one server frame are still two) */
+	UPROPERTY(ReplicatedUsing = OnRep_MoleState, BlueprintReadOnly, Category = "RocketYard|Mole")
+	uint8 StateSeq = 0;
+
 	/** Who hit it (the hitter's machine plays the hit-stop) */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Mole")
+	UPROPERTY(ReplicatedUsing = OnRep_WhackedBy, BlueprintReadOnly, Category = "RocketYard|Mole")
 	TObjectPtr<ACH_Prisoner> WhackedBy;
 
 	/** Called on Server right after spawn to steal 1 item from Victim and start fleeing through the cornfield. */
@@ -303,6 +307,11 @@ private:
 	UFUNCTION()
 	void OnRep_MoleState();
 
+	UFUNCTION()
+	void OnRep_WhackedBy();
+
+	void PlayHitStopOnce();
+
 	void RefreshCarriedLootVisual();
 	float GetServerNow() const;
 
@@ -329,7 +338,9 @@ private:
 	mutable TWeakObjectPtr<ADenseCornfieldManager> CachedField;
 
 	// cosmetic, local
-	float ShownStateStart = -1.f;
+	int32 ShownStateSeq = -1;
+	bool bHitStopPlayed = false;
+	bool bHasMound = false;
 	bool bShownAny = false;
 	FVector LootRestLoc = FVector(-12.f, 0.f, 34.f);
 	FVector SmoothLoc = FVector::ZeroVector;
@@ -635,6 +646,9 @@ public:
 	/** G-06/G-15: the ground under (X, Y): static things only, on the farm plateau; false if none */
 	bool SampleGroundZ(float WorldX, float WorldY, float& OutZ) const;
 
+	/** G-06/G-15: inside one of the spots where nothing grows (and no mole runs) */
+	bool IsInsideAvoidZone(float WorldX, float WorldY) const;
+
 	/** G-15: the dirt mounds the moles leave (pooled, cosmetic, on every machine with a screen) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UInstancedStaticMeshComponent> MoleTrailISM;
@@ -668,7 +682,6 @@ private:
 
 	void BuildCornfieldInstances();
 	void SpawnInteractiveFieldActorsServer();
-	bool IsInsideAvoidZone(float WorldX, float WorldY) const;
 
 	/** G-15: the moles' places for the corn material, and the trail mounds' sizes */
 	void UpdateMoleParams(class UMaterialParameterCollectionInstance* Params);
