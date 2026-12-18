@@ -10,9 +10,10 @@
 # - At night the client bets $25: four 3D dice tumble onto the table on both machines and come to rest showing exactly
 #   the faces the server rolled (read from each die's real rotation, not from the server's numbers).
 # Arm wrestling:
-# - The client sits down at the table ([E]): a tactile session, the two forearms and clasped fists appear on the table on
-#   both machines. Against Iri Kemal: LMB pushes, RMB braces through his surges (both machines see the brace), a press
-#   right after a braced surge is a counter-move. The arms lean with the server's balance on both machines.
+# - G-17: the host and the client take the two sides of the platform ([E]): tactile sessions, the two forearms and
+#   clasped fists appear on the table on both machines. The host pushes in waves (surges); the client: LMB pushes, RMB
+#   braces through the host's surges (both machines see the brace), a press right after a braced surge is a
+#   counter-move. The arms lean with the server's balance on both machines. (No Iri Kemal: a match is two players.)
 # - [E]/Esc gets up mid-fight: the session ends, the stake is lost, the arms leave the table.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -286,28 +287,36 @@ def arms_shown(k):
 
 
 def s_arm():
+    # G-17: two players, one on each side: the host off the -X end (side A), the client off the +X end (side B)
     t = table(0)
-    spot = t.get_actor_location() + unreal.MathLibrary.get_right_vector(t.get_actor_rotation()) * -90 - t.get_actor_forward_vector() * 60 + V(0, 0, 100)
-    spawn(1).set_actor_location(spot, False, True)
-    spawn(0).set_actor_location(t.get_actor_location() + V(-60, 260, 100), False, True)
-    rot = unreal.MathLibrary.find_look_at_rotation(spawn(0).get_actor_location() + V(0, 0, 64), t.get_actor_location() + V(0, 0, 80))
-    spc(0).set_control_rotation(rot)
-    spawn(1).get_stash_component().add_personal_coins(200)
-    S["arm"] = {"brace_host": False, "brace_client": False, "tilt_ok": [0, 0], "tilt_n": [0, 0], "braced": False, "presses": 0}
-    later(t, "Interact %s" % spc(1).get_path_name(), 0.1)
+    fwd = t.get_actor_forward_vector()
+    spawn(0).set_actor_location(t.get_actor_location() - fwd * 190 + V(0, 0, 100), False, True)
+    spawn(1).set_actor_location(t.get_actor_location() + fwd * 190 + V(0, 0, 100), False, True)
+    for k in (0, 1):
+        spawn(k).get_stash_component().add_personal_coins(200)
+    S["arm"] = {"brace_host": False, "brace_client": False, "tilt_ok": [0, 0], "tilt_n": [0, 0], "braced": False, "presses": 0, "tick": 0}
+    later(t, "Interact %s" % spc(0).get_path_name(), 0.1)
+    later(t, "Interact %s" % spc(1).get_path_name(), 0.3)
 
 
 def c_arm_seated():
     T.check("[E] at the table: the client is in the arm wrestle session", station(1) == table(1))
+    T.check("[E] at the table: the host is in the arm wrestle session", station(0) == table(0))
+    T.check("both sides taken: the match is on", table(0).is_fight_on() and table(1).is_fight_on())
     T.check("the arms are on the table on both machines", arms_shown(0) and arms_shown(1))
     S["coins"] = spawn(1).get_stash_component().get_editor_property("personal_black_market_coins")
 
 
 def arm_tick():
     t0 = table(0)
-    tc = tactile(1)
-    surging = t0.is_kemal_surging()
     a = S["arm"]
+    a["tick"] += 1
+    # the host pushes in waves: 10 ticks (1.5 s) of steady presses, then 8 ticks of rest
+    if a["tick"] % 18 < 10 and t0.is_fight_on():
+        later(tactile(0), "Debug_LocalInput 0", 0.0)
+        later(tactile(0), "Debug_LocalInput 1", 0.05)
+    tc = tactile(1)
+    surging = t0.is_surging(spawn(0))
     if surging and not a["braced"]:
         later(tc, "Debug_LocalInput 2", 0.0)
         a["braced"] = True
@@ -325,7 +334,10 @@ def arm_tick():
     if table(1).is_bracing(T.pawn(1)):
         a["brace_client"] = True
     for k in (0, 1):
-        bal = table(k).get_balance_for(T.pawn(k) if k == 1 else spawn(1))
+        side_a = table(k).get_side_prisoner(0)
+        if side_a is None:
+            continue
+        bal = table(k).get_balance_for(side_a)  # + = side A winning, as the drawn tilt
         tilt = table(k).get_editor_property("local_arm_tilt")
         if abs(bal) > 0.15:
             a["tilt_n"][k] += 1
@@ -335,7 +347,7 @@ def arm_tick():
 def c_arm_fight():
     a = S["arm"]
     T.log("arm: %s, client counters seen %d" % (a, table(1).get_editor_property("local_counters_seen")))
-    T.check("the client braced through a surge (server saw it)", a["brace_host"])
+    T.check("the client braced through the host's surge (server saw it)", a["brace_host"])
     T.check("the client sees its own brace (replicated)", a["brace_client"])
     T.check("a press right after a braced surge was a counter-move (seen on the client)",
             table(1).get_editor_property("local_counters_seen") >= 1)
@@ -369,7 +381,7 @@ steps = [
     (0.5, s_night), (1.0, s_night2), (1.0, s_dice), (1.0, s_roll),
     (2.6, c_dice_landed), (0.0, lambda: look_at(0, sum((d.get_world_location() for d in dice_meshes(0)), V(0, 0, 0)) / 4.0, 55.0, 40.0)),
     (0.3, lambda: T.shot(0, "dice_landed_host")),
-    (0.5, s_arm), (0.8, c_arm_seated), (6.0, lambda: None),
+    (0.5, s_arm), (1.0, c_arm_seated), (0.3, lambda: None),
 ] + ARM_TICKS + [
     (0.1, c_arm_fight), (1.0, c_arm_up),
 ]

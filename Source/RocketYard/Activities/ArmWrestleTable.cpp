@@ -1,27 +1,115 @@
 #include "Activities/ArmWrestleTable.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/DockNpc.h"
-#include "Animation/AnimSequence.h"
 #include "Components/BoxComponent.h"
-#include "Components/SkeletalMeshComponent.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Components/TextRenderComponent.h"
 #include "Core/PC_PrisonerController.h"
-#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "GameFramework/PlayerState.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
-#include "UObject/ConstructorHelpers.h"
-#include "Materials/MaterialInstanceDynamic.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
+#include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-	constexpr float WaitSeconds = 6.f;
 	constexpr float FightSeconds = 15.f;
 	constexpr float MaxPressesPerSecond = 11.f;  // Faster than this is a macro (F5-09: and the grip gives out long before)
 	constexpr float PushPerPress = 0.055f;
+	constexpr float PushRateSmoothing = 0.4f;    // seconds: how fast the surge meter follows the presses
+	constexpr double JoinCooldown = 1.0;         // one join per controller per second
+	constexpr float DrawBalance = 0.02f;         // a timeout this close to even is a draw: both stakes go back
+
+	const TCHAR* SideName(int32 Side)
+	{
+		return Side == 0 ? TEXT("A") : TEXT("B");
+	}
+
+	FString NameOf(const ACH_Prisoner* Prisoner)
+	{
+		if (Prisoner && Prisoner->GetPlayerState())
+		{
+			const FString Name = Prisoner->GetPlayerState()->GetPlayerName();
+			if (!Name.IsEmpty())
+			{
+				return Name;
+			}
+		}
+		return TEXT("Rakip");
+	}
+
+	UStaticMeshComponent* MakePart(AActor* Owner, USceneComponent* Parent, const FName Name, UStaticMesh* Mesh, bool bBlocks)
+	{
+		UStaticMeshComponent* M = Owner->CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		M->SetupAttachment(Parent);
+		if (Mesh)
+		{
+			M->SetStaticMesh(Mesh);
+		}
+		if (bBlocks)
+		{
+			M->SetCollisionProfileName(TEXT("BlockAll"));
+		}
+		else
+		{
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->SetCanEverAffectNavigation(false);
+		}
+		return M;
+	}
+
+	UTextRenderComponent* MakeLabel(AActor* Owner, USceneComponent* Parent, const FName Name, const TCHAR* Text, float Size)
+	{
+		UTextRenderComponent* T = Owner->CreateDefaultSubobject<UTextRenderComponent>(Name);
+		T->SetupAttachment(Parent);
+		T->SetText(FText::FromString(Text));
+		T->SetWorldSize(Size);
+		T->SetHorizontalAlignment(EHTA_Center);
+		T->SetVerticalAlignment(EVRTA_TextCenter);
+		T->SetTextRenderColor(FColor::White);
+		T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		return T;
+	}
+
+	void SetMeshIf(UStaticMeshComponent* M, UStaticMesh* Slot)
+	{
+		if (M && Slot && M->GetStaticMesh() != Slot)
+		{
+			M->SetStaticMesh(Slot);
+		}
+	}
+
+	void Place(USceneComponent* C, const FVector& Loc, const FVector& SizeCm, const FRotator& Rot = FRotator::ZeroRotator)
+	{
+		if (C)
+		{
+			C->SetRelativeLocation(Loc);
+			C->SetRelativeRotation(Rot);
+			C->SetRelativeScale3D(SizeCm / 100.f);
+		}
+	}
+
+	void Look(UStaticMeshComponent* M, UMaterialInterface* Slot, const FLinearColor& Color, float Glow = 0.f)
+	{
+		if (!M)
+		{
+			return;
+		}
+		if (Slot)
+		{
+			M->SetMaterial(0, Slot);
+		}
+		else
+		{
+			URYTactileFX::Paint(M, Color, Glow);
+		}
+	}
 }
 
 AArmWrestleTable::AArmWrestleTable()
@@ -29,48 +117,177 @@ AArmWrestleTable::AArmWrestleTable()
 	PrimaryActorTick.bCanEverTick = true;
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
-	TableMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TableMesh"));
-	TableMesh->SetupAttachment(RootComponent);
-	TableMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> TableFinder(TEXT("/Game/Art/Props/Gameplay/SM_ArmWrestleTable.SM_ArmWrestleTable"));
-	if (TableFinder.Succeeded())
+
+	// G-17: the platform is built from engine shapes so it stands with no art at all; the slots swap the meshes
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	UStaticMesh* Cube = CubeFinder.Succeeded() ? CubeFinder.Object : nullptr;
+	UStaticMesh* Cyl = CylFinder.Succeeded() ? CylFinder.Object : nullptr;
+
+	PlatformBase = MakePart(this, RootComponent, TEXT("PlatformBase"), Cube, true);
+	PlatformMat = MakePart(this, RootComponent, TEXT("PlatformMat"), Cube, false);
+	TableFoot = MakePart(this, RootComponent, TEXT("TableFoot"), Cube, false);
+	TablePedestal = MakePart(this, RootComponent, TEXT("TablePedestal"), Cyl, true);
+	// The table top keeps the old component name so placed copies and the arm visuals still find it
+	TableMesh = MakePart(this, RootComponent, TEXT("TableMesh"), Cube, true);
+	for (int32 i = 0; i < 4; ++i)
 	{
-		TableMesh->SetStaticMesh(TableFinder.Object);
+		Trims.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Trim%d"), i), Cube, false));
+		Posts.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Post%d"), i), Cyl, true));
+		Ropes.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Rope%d"), i), Cube, false));
+	}
+	for (int32 s = 0; s < 2; ++s)
+	{
+		FloorPads.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("FloorPad%s"), SideName(s)), Cube, false));
+		ElbowPads.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("ElbowPad%s"), SideName(s)), Cube, false));
+		GripPegs.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("GripPeg%s"), SideName(s)), Cyl, false));
+		FloorLabels.Add(MakeLabel(this, RootComponent, *FString::Printf(TEXT("FloorLabel%s"), SideName(s)), SideName(s), 22.f));
+		TableLabels.Add(MakeLabel(this, RootComponent, *FString::Printf(TEXT("TableLabel%s"), SideName(s)), SideName(s), 26.f));
 	}
 
-	// Iri Kemal stands behind the far stool
-	KemalMesh = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("KemalMesh"));
-	KemalMesh->SetupAttachment(RootComponent);
-	KemalMesh->SetRelativeLocation(FVector(138.f, 0.f, 0.f));
-	KemalMesh->SetRelativeRotation(FRotator(0.f, 90.f, 0.f));
-	KemalMesh->SetRelativeScale3D(FVector(1.16f));
-	KemalMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	static ConstructorHelpers::FObjectFinder<USkeletalMesh> MeshFinder(TEXT("/Game/Art/Characters/Rigged/SK_Prisoner_V3_Clean.SK_Prisoner_V3_Clean"));
-	if (MeshFinder.Succeeded())
-	{
-		KemalMesh->SetSkeletalMesh(MeshFinder.Object);
-	}
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MatFinder(TEXT("/Game/Art/Characters/Rigged/M_SK_Prisoner_V3.M_SK_Prisoner_V3"));
-	if (MatFinder.Succeeded())
-	{
-		KemalMesh->SetMaterial(0, MatFinder.Object);
-	}
-	static ConstructorHelpers::FObjectFinder<UAnimSequence> IdleFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle.Anim_Prisoner_V3_Idle"));
-	if (IdleFinder.Succeeded())
-	{
-		KemalMesh->SetAnimationMode(EAnimationMode::AnimationSingleNode);
-		KemalMesh->AnimationData.AnimToPlay = IdleFinder.Object;
-		KemalMesh->AnimationData.bSavedLooping = true;
-		KemalMesh->AnimationData.bSavedPlaying = true;
-	}
+	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(0.f, 0.f, 72.f), FVector(110.f, 55.f, 65.f));
 
-	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(10.f, 0.f, 80.f), FVector(150.f, 52.f, 85.f));
+	Contestants.Init(nullptr, 2);
+	ApplyPlatformLayout();
+}
+
+void AArmWrestleTable::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ApplyPlatformLayout();
 }
 
 void AArmWrestleTable::BeginPlay()
 {
 	Super::BeginPlay();
-	FDockNpc::PlayIdle(KemalMesh);
+	if (HasAuthority() && Contestants.Num() != 2)
+	{
+		Contestants.SetNum(2);
+	}
+	PaintPlatform(); // the layout is set in the constructor and OnConstruction (no moving components at play)
+}
+
+void AArmWrestleTable::ApplyPlatformLayout()
+{
+	SetMeshIf(PlatformBase, PlatformMesh);
+	SetMeshIf(PlatformMat, PlatformMesh);
+	SetMeshIf(TableMesh, TableTopMesh);
+	for (UStaticMeshComponent* Post : Posts)
+	{
+		SetMeshIf(Post, PostMesh);
+	}
+
+	const float H = FMath::Max(PlatformHalfSize, SideStandDistance + 50.f);
+	const float PH = PlatformHeight;
+	const float Top = PH + TableHeight;
+
+	// the base reaches 20 cm under the ground so an uneven yard shows no gap
+	Place(PlatformBase, FVector(0.f, 0.f, (PH - 20.f) * 0.5f), FVector(2.f * H, 2.f * H, PH + 20.f));
+	Place(PlatformMat, FVector(0.f, 0.f, PH + 0.3f), FVector(2.f * (H - 10.f), 2.f * (H - 10.f), 0.6f));
+	const FVector TrimLoc[4] = { FVector(-(H - 4.f), 0.f, PH + 0.5f), FVector(H - 4.f, 0.f, PH + 0.5f), FVector(0.f, -(H - 4.f), PH + 0.5f), FVector(0.f, H - 4.f, PH + 0.5f) };
+	for (int32 i = 0; i < Trims.Num() && i < 4; ++i)
+	{
+		Place(Trims[i], TrimLoc[i], i < 2 ? FVector(8.f, 2.f * H, 5.f) : FVector(2.f * H, 8.f, 5.f));
+	}
+	const float Corner = H - 6.f;
+	for (int32 i = 0; i < Posts.Num() && i < 4; ++i)
+	{
+		const float X = (i & 1) ? Corner : -Corner;
+		const float Y = (i & 2) ? Corner : -Corner;
+		Place(Posts[i], FVector(X, Y, PH + 50.f), FVector(8.f, 8.f, 100.f));
+	}
+	for (int32 i = 0; i < Ropes.Num() && i < 4; ++i)
+	{
+		const float Y = i < 2 ? -Corner : Corner;
+		const float Z = PH + ((i & 1) ? 90.f : 55.f);
+		Place(Ropes[i], FVector(0.f, Y, Z), FVector(2.f * Corner, 2.5f, 2.5f));
+	}
+
+	// a stand-up table: foot plate, steel post, a top long enough for two elbows
+	Place(TableFoot, FVector(0.f, 0.f, PH + 2.f), FVector(50.f, 50.f, 4.f));
+	Place(TablePedestal, FVector(0.f, 0.f, PH + (TableHeight - 6.f) * 0.5f), FVector(20.f, 20.f, TableHeight - 6.f));
+	Place(TableMesh, FVector(0.f, 0.f, Top - 3.f), FVector(60.f, 90.f, 6.f));
+
+	const float ElbowX = ForearmLength * 0.55f;
+	for (int32 s = 0; s < 2; ++s)
+	{
+		const float Sign = s == 0 ? -1.f : 1.f;
+		if (FloorPads.IsValidIndex(s))
+		{
+			Place(FloorPads[s], FVector(Sign * SideStandDistance, 0.f, PH + 0.8f), FVector(64.f, 64.f, 1.f));
+		}
+		if (ElbowPads.IsValidIndex(s))
+		{
+			Place(ElbowPads[s], FVector(Sign * ElbowX, 0.f, Top + 1.f), FVector(20.f, 20.f, 2.f));
+		}
+		if (GripPegs.IsValidIndex(s))
+		{
+			// the free hand's peg on each player's left (A faces +X: left is -Y; B faces -X: left is +Y)
+			Place(GripPegs[s], FVector(Sign * 12.f, s == 0 ? -38.f : 38.f, Top + 8.f), FVector(4.f, 4.f, 16.f));
+		}
+		// "A" / "B" flat on the floor at the open end, readable from the one stepping in; and on the post
+		if (FloorLabels.IsValidIndex(s) && FloorLabels[s])
+		{
+			FloorLabels[s]->SetRelativeLocation(FVector(Sign * (SideStandDistance + 44.f), 0.f, PH + 1.5f));
+			FloorLabels[s]->SetRelativeRotation(FRotator(90.f, s == 0 ? 180.f : 0.f, 0.f));
+		}
+		if (TableLabels.IsValidIndex(s) && TableLabels[s])
+		{
+			TableLabels[s]->SetRelativeLocation(FVector(Sign * 11.f, 0.f, PH + 55.f));
+			TableLabels[s]->SetRelativeRotation(FRotator(0.f, s == 0 ? 180.f : 0.f, 0.f));
+		}
+	}
+	if (InteractBox)
+	{
+		InteractBox->SetRelativeLocation(FVector(0.f, 0.f, PH + 60.f));
+		InteractBox->SetBoxExtent(FVector(SideStandDistance + 30.f, 55.f, 65.f));
+	}
+}
+
+void AArmWrestleTable::PaintPlatform()
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	Look(PlatformBase, PlatformMaterial, FLinearColor(0.11f, 0.11f, 0.12f));
+	Look(PlatformMat, MatMaterial, FLinearColor(0.07f, 0.09f, 0.13f));
+	for (UStaticMeshComponent* Trim : Trims)
+	{
+		Look(Trim, TrimMaterial, FLinearColor(0.95f, 0.72f, 0.08f), 0.25f);
+	}
+	for (UStaticMeshComponent* Post : Posts)
+	{
+		Look(Post, TrimMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
+	}
+	for (UStaticMeshComponent* Rope : Ropes)
+	{
+		Look(Rope, nullptr, FLinearColor(0.85f, 0.82f, 0.74f));
+	}
+	Look(TableFoot, TableMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
+	Look(TablePedestal, TableMaterial, FLinearColor(0.24f, 0.24f, 0.26f));
+	Look(TableMesh, TableMaterial, FLinearColor(0.42f, 0.28f, 0.16f));
+	for (int32 s = 0; s < 2; ++s)
+	{
+		UMaterialInterface* SideMat = s == 0 ? SideAMaterial.Get() : SideBMaterial.Get();
+		const FLinearColor Col = s == 0 ? SideAColor : SideBColor;
+		if (FloorPads.IsValidIndex(s))
+		{
+			Look(FloorPads[s], SideMat, Col, 0.3f); // readable in the night yard too
+		}
+		if (ElbowPads.IsValidIndex(s))
+		{
+			Look(ElbowPads[s], SideMat, Col);
+		}
+		if (GripPegs.IsValidIndex(s))
+		{
+			Look(GripPegs[s], nullptr, FLinearColor(0.6f, 0.6f, 0.62f));
+		}
+		if (FloorLabels.IsValidIndex(s) && FloorLabels[s])
+		{
+			FloorLabels[s]->SetTextRenderColor(Col.ToFColor(true));
+		}
+	}
 }
 
 void AArmWrestleTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -81,22 +298,112 @@ void AArmWrestleTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AArmWrestleTable, SecondsLeft);
 	DOREPLIFETIME(AArmWrestleTable, Balance);
 	DOREPLIFETIME(AArmWrestleTable, Contestants);
+	DOREPLIFETIME(AArmWrestleTable, OccupiedMask);
 	DOREPLIFETIME(AArmWrestleTable, Grip);
 	DOREPLIFETIME(AArmWrestleTable, CrampLeft);
 	DOREPLIFETIME(AArmWrestleTable, BraceMask);
-	DOREPLIFETIME(AArmWrestleTable, bSurge);
+	DOREPLIFETIME(AArmWrestleTable, SurgeMask);
+	DOREPLIFETIME(AArmWrestleTable, LastWinner);
+	DOREPLIFETIME(AArmWrestleTable, LastCounterSide);
 	DOREPLIFETIME(AArmWrestleTable, Counters);
 }
 
-float AArmWrestleTable::GetBalanceFor(const ACH_Prisoner* Prisoner) const
-{
-	return Contestants.IsValidIndex(1) && Contestants[1] == Prisoner ? -Balance : Balance;
-}
+// ---------------------------------------------------------------------------------------------------------------
+// Sides
+// ---------------------------------------------------------------------------------------------------------------
 
 int32 AArmWrestleTable::IndexOf(const ACH_Prisoner* Prisoner) const
 {
-	const int32 Idx = Contestants.IndexOfByKey(Prisoner);
-	return Idx >= 0 && Idx < 2 ? Idx : INDEX_NONE;
+	if (!Prisoner)
+	{
+		return INDEX_NONE;
+	}
+	for (int32 i = 0; i < 2; ++i)
+	{
+		if (Contestants.IsValidIndex(i) && Contestants[i] == Prisoner)
+		{
+			return i;
+		}
+	}
+	return INDEX_NONE;
+}
+
+int32 AArmWrestleTable::GetSideOf(const ACH_Prisoner* Prisoner) const
+{
+	return IndexOf(Prisoner);
+}
+
+ACH_Prisoner* AArmWrestleTable::GetSidePrisoner(int32 Side) const
+{
+	return Contestants.IsValidIndex(Side) && IsValid(Contestants[Side]) ? Contestants[Side].Get() : nullptr;
+}
+
+FVector AArmWrestleTable::SideStandLocal(int32 Side) const
+{
+	return FVector(Side == 0 ? -SideStandDistance : SideStandDistance, 0.f, PlatformHeight);
+}
+
+FVector AArmWrestleTable::GetSideStandLocation(int32 Side) const
+{
+	return GetActorTransform().TransformPosition(SideStandLocal(Side));
+}
+
+float AArmWrestleTable::GetSideFacingYaw(int32 Side) const
+{
+	return FRotator::NormalizeAxis(GetActorRotation().Yaw + (Side == 0 ? 0.f : 180.f));
+}
+
+int32 AArmWrestleTable::PickSide(const ACH_Prisoner* Prisoner) const
+{
+	const bool bFree[2] = { (OccupiedMask & 1) == 0, (OccupiedMask & 2) == 0 };
+	if (!bFree[0] && !bFree[1])
+	{
+		return INDEX_NONE;
+	}
+	if (bFree[0] != bFree[1] || !Prisoner)
+	{
+		return bFree[0] ? 0 : 1;
+	}
+	const FVector At = Prisoner->GetActorLocation();
+	return FVector::DistSquared2D(At, GetSideStandLocation(0)) <= FVector::DistSquared2D(At, GetSideStandLocation(1)) ? 0 : 1;
+}
+
+void AArmWrestleTable::PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const
+{
+	if (!Prisoner)
+	{
+		return;
+	}
+	const UCapsuleComponent* Capsule = Prisoner->GetCapsuleComponent();
+	const float HalfHeight = Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f;
+	const FVector Loc = GetSideStandLocation(Side) + FVector(0.f, 0.f, HalfHeight + 2.f);
+	const FRotator Face(0.f, GetSideFacingYaw(Side), 0.f);
+	if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+	{
+		Move->StopMovementImmediately();
+	}
+	// TeleportTo nudges the capsule out of anything it would sit in; the owning client gets the server's correction
+	if (!Prisoner->TeleportTo(Loc, Face, false, false))
+	{
+		Prisoner->SetActorLocationAndRotation(Loc, Face, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	// the view is the client's own: the server sets it there too (ClientSetRotation runs locally for the host)
+	if (APlayerController* PC = Cast<APlayerController>(Prisoner->GetController()))
+	{
+		const FRotator View(SideViewPitch, Face.Yaw, 0.f);
+		PC->SetControlRotation(View);
+		PC->ClientSetRotation(View, true);
+	}
+	Prisoner->ForceNetUpdate();
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Server flow
+// ---------------------------------------------------------------------------------------------------------------
+
+float AArmWrestleTable::GetBalanceFor(const ACH_Prisoner* Prisoner) const
+{
+	return IndexOf(Prisoner) == 1 ? -Balance : Balance;
 }
 
 float AArmWrestleTable::GetGripFor(const ACH_Prisoner* Prisoner) const
@@ -113,52 +420,76 @@ bool AArmWrestleTable::IsCrampedFor(const ACH_Prisoner* Prisoner) const
 
 void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 {
+	// Who: the server only, for the controller's own pawn. How far: CanPlay measures on the server. How often: one
+	// join per controller per JoinCooldown, a side holds one prisoner, and the stake goes into escrow on joining.
+	if (!HasAuthority())
+	{
+		return;
+	}
 	APC_PrisonerController* Player = Cast<APC_PrisonerController>(Interactor);
 	ACH_Prisoner* Prisoner = GetPrisoner(Player);
-	if (!HasAuthority())
+	if (!Player || !Prisoner)
 	{
 		return;
 	}
 	if (!CanPlay(Player))
 	{
-		if (Player)
-		{
-			Tell(Player, TEXT("Bilek guresi masasina yaklasmalisin veya sok halindesin."));
-		}
+		Tell(Player, TEXT("Bilek guresi platformuna yaklasmalisin veya sok halindesin."));
 		return;
 	}
-	if (Contestants.Contains(Prisoner))
+	if (IndexOf(Prisoner) != INDEX_NONE)
 	{
 		Tell(Player, TEXT("Zaten bilek guresi masasindasin."));
 		return;
 	}
-	if (State == EArmWrestleState::Fight)
+	if (State == EArmWrestleState::Fight || State == EArmWrestleState::Over)
 	{
 		Tell(Player, TEXT("Masada mac var, bitmesini bekle."));
 		return;
 	}
-	if (!Prisoner->GetStashComponent()->SpendPersonalCoins(Stake))
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (const double* Last = LastJoinTime.Find(Player); Last && Now - *Last < JoinCooldown)
+	{
+		return;
+	}
+	const int32 Side = PickSide(Prisoner);
+	if (Side == INDEX_NONE)
+	{
+		Tell(Player, TEXT("Iki taraf da dolu."));
+		return;
+	}
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	if (!Stash || !Stash->SpendPersonalCoins(Stake))
 	{
 		Tell(Player, FString::Printf(TEXT("Bilek guresi bahsi $%d. Cebinde yok."), Stake));
 		return;
 	}
+	LastJoinTime.Add(Player, Now);
+	if (Contestants.Num() != 2)
+	{
+		Contestants.SetNum(2);
+	}
+	Contestants[Side] = Prisoner;
+	OccupiedMask |= 1 << Side;
+	PlaceAtSide(Prisoner, Side);
 
-	Contestants.Add(Prisoner);
 	// G-15: the hands meet on the table in first person; the old screen only without a tactile component
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
 	if (!Tactile || !Tactile->ServerBeginSession(this))
 	{
 		Player->Client_OpenMiniGame(this);
 	}
-	if (Contestants.Num() >= 2)
+	if (OccupiedMask == 3)
 	{
 		StartFight();
 	}
 	else
 	{
 		State = EArmWrestleState::Waiting;
-		SecondsLeft = WaitSeconds;
+		SecondsLeft = 0.f;
+		Tell(Player, FString::Printf(TEXT("%s tarafindasin. $%d bahsin masada, rakip bekleniyor."), SideName(Side), Stake));
 	}
+	ForceNetUpdate();
 }
 
 void AArmWrestleTable::StartFight()
@@ -166,15 +497,23 @@ void AArmWrestleTable::StartFight()
 	State = EArmWrestleState::Fight;
 	SecondsLeft = FightSeconds;
 	Balance = 0.f;
-	PendingPresses[0] = PendingPresses[1] = 0.f;
-	Grip[0] = Grip[1] = 1.f;
-	CrampLeft[0] = CrampLeft[1] = 0.f;
-	KemalRate = FMath::FRandRange(5.f, 6.f);
-	KemalMoodTimer = 2.f;
+	LastWinner = -1;
 	BraceMask = 0;
-	bSurge = false;
-	SurgeEndTime = -10.0;
-	bBracedThroughSurge[0] = bBracedThroughSurge[1] = false;
+	SurgeMask = 0;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		PendingPresses[i] = 0.f;
+		Grip[i] = 1.f;
+		CrampLeft[i] = 0.f;
+		PushRate[i] = 0.f;
+		SurgeEndTime[i] = -10.0;
+		bBracedThroughSurge[i] = false;
+		if (ACH_Prisoner* P = GetSidePrisoner(i))
+		{
+			Tell(Cast<APC_PrisonerController>(P->GetController()),
+				FString::Printf(TEXT("Mac basladi! Rakibin: %s"), *NameOf(GetSidePrisoner(1 - i))), ENotifySeverity::Success);
+		}
+	}
 
 	// The yard guard cannot resist watching
 	if (AAI_GuardPatrol* Guard = AAI_GuardPatrol::FindNearest(GetWorld(), GetActorLocation(), 2500.f))
@@ -183,19 +522,36 @@ void AArmWrestleTable::StartFight()
 	}
 }
 
-void AArmWrestleTable::HandleInput(APC_PrisonerController* Player, int32 Value)
+void AArmWrestleTable::RefundSide(int32 Idx, const TCHAR* Why)
 {
-	const int32 Idx = Contestants.IndexOfByKey(GetPrisoner(Player));
-	if (Idx == INDEX_NONE)
+	ACH_Prisoner* Prisoner = GetSidePrisoner(Idx);
+	if (!Prisoner)
 	{
 		return;
+	}
+	if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
+	{
+		Stash->AddPersonalCoins(Stake);
+	}
+	if (APC_PrisonerController* Player = Cast<APC_PrisonerController>(Prisoner->GetController()))
+	{
+		Player->Client_MiniGameFeedback(FString::Printf(TEXT("%s, $%d bahsin iade edildi."), Why, Stake), true, true);
+	}
+}
+
+void AArmWrestleTable::HandleInput(APC_PrisonerController* Player, int32 Value)
+{
+	const int32 Idx = IndexOf(GetPrisoner(Player));
+	if (Idx == INDEX_NONE || State == EArmWrestleState::Over)
+	{
+		return; // the result is in: nothing changes it
 	}
 
 	if (State == EArmWrestleState::Fight)
 	{
 		if (Value < 0)
 		{
-			Finish(1 - Idx); // Got up from the table: the stake stays there
+			Finish(1 - Idx, true); // got up from the table: the stake stays there
 		}
 		else
 		{
@@ -204,19 +560,15 @@ void AArmWrestleTable::HandleInput(APC_PrisonerController* Player, int32 Value)
 	}
 	else if (Value < 0)
 	{
-		if (IsValid(Contestants[Idx]) && Contestants[Idx]->GetStashComponent())
-		{
-			Contestants[Idx]->GetStashComponent()->AddPersonalCoins(Stake);
-		}
-		Tell(Player, FString::Printf(TEXT("Bilek guresinden kalktin, $%d bahsin iade edildi."), Stake));
+		RefundSide(Idx, TEXT("Bilek guresinden kalktin"));
 		ClearTable();
 	}
 }
 
 bool AArmWrestleTable::IsStillSitting(int32 Idx) const
 {
-	const ACH_Prisoner* Prisoner = Contestants.IsValidIndex(Idx) ? Contestants[Idx].Get() : nullptr;
-	return IsValid(Prisoner) && CanPlay(Cast<APC_PrisonerController>(Prisoner->GetController()));
+	const ACH_Prisoner* Prisoner = GetSidePrisoner(Idx);
+	return Prisoner && CanPlay(Cast<APC_PrisonerController>(Prisoner->GetController()));
 }
 
 void AArmWrestleTable::Tick(float DeltaSeconds)
@@ -230,43 +582,40 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 
 	SecondsLeft = FMath::Max(0.f, SecondsLeft - DeltaSeconds);
 
-	if (State == EArmWrestleState::Waiting)
+	if (State == EArmWrestleState::Over)
 	{
-		if (!IsStillSitting(0))
+		if (SecondsLeft <= 0.f)
 		{
-			if (Contestants.IsValidIndex(0) && IsValid(Contestants[0]))
-			{
-				ACH_Prisoner* WaitingPrisoner = Contestants[0].Get();
-				if (UCOMP_PrisonerStash* Stash = WaitingPrisoner->GetStashComponent())
-				{
-					Stash->AddPersonalCoins(Stake);
-				}
-				if (APC_PrisonerController* WaitingPlayer = Cast<APC_PrisonerController>(WaitingPrisoner->GetController()))
-				{
-					const FString RefundMsg = WaitingPrisoner->IsTased()
-						? FString::Printf(TEXT("Soklandigin icin mac iptal oldu, $%d bahsin iade edildi."), Stake)
-						: FString::Printf(TEXT("Masadan uzaklastigin icin mac iptal oldu, $%d bahsin iade edildi."), Stake);
-					WaitingPlayer->Client_MiniGameFeedback(RefundMsg, true, true);
-				}
-			}
 			ClearTable();
-		}
-		else if (SecondsLeft <= 0.f)
-		{
-			StartFight();
 		}
 		return;
 	}
 
-	const bool bVersusKemal = Contestants.Num() < 2;
-	if (!IsStillSitting(0))
+	if (State == EArmWrestleState::Waiting)
 	{
-		Finish(1);
+		// no clock: the one on the platform waits for an opponent until they step off (refund)
+		for (int32 i = 0; i < 2; ++i)
+		{
+			if ((OccupiedMask & (1 << i)) && !IsStillSitting(i))
+			{
+				const ACH_Prisoner* Gone = GetSidePrisoner(i);
+				RefundSide(i, Gone && Gone->IsTased() ? TEXT("Soklandigin icin mac iptal oldu") : TEXT("Platformdan uzaklastigin icin mac iptal oldu"));
+				ClearTable();
+				return;
+			}
+		}
+		if (OccupiedMask == 0)
+		{
+			ClearTable();
+		}
 		return;
 	}
-	if (!bVersusKemal && !IsStillSitting(1))
+
+	const bool bHere0 = IsStillSitting(0);
+	const bool bHere1 = IsStillSitting(1);
+	if (!bHere0 || !bHere1)
 	{
-		Finish(0);
+		Finish(bHere0 ? 0 : (bHere1 ? 1 : -1), true);
 		return;
 	}
 
@@ -276,7 +625,7 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 	uint8 NewBrace = 0;
 	for (int32 i = 0; i < 2; ++i)
 	{
-		const ACH_Prisoner* C = Contestants.IsValidIndex(i) ? Contestants[i].Get() : nullptr;
+		const ACH_Prisoner* C = GetSidePrisoner(i);
 		const URYTactileComponent* T = C ? C->GetTactileComponent() : nullptr;
 		if (T && T->GetActiveStation() == this && T->IsAltHeld())
 		{
@@ -285,6 +634,7 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 	}
 	BraceMask = NewBrace;
 
+	const float Alpha = 1.f - FMath::Exp(-DeltaSeconds / PushRateSmoothing);
 	float Push[2] = { 0.f, 0.f };
 	for (int32 i = 0; i < 2; ++i)
 	{
@@ -302,6 +652,8 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 			Presses = 0.f;
 			PendingPresses[i] = 0.f;
 		}
+		// G-17: how hard this side is pushing right now (presses a second, smoothed): the surge meter
+		PushRate[i] += (Presses / FMath::Max(DeltaSeconds, 0.001f) - PushRate[i]) * Alpha;
 		Grip[i] = FMath::Min(1.f, Grip[i] + GripRecoverPerSecond * DeltaSeconds);
 		Push[i] = Presses * (MinGripStrength + (1.f - MinGripStrength) * Grip[i]);
 		Grip[i] -= Presses * GripCostPerPress;
@@ -310,74 +662,104 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 			Grip[i] = 0.f;
 			CrampLeft[i] = CrampSeconds;
 			Balance += i == 0 ? -CrampSlip : CrampSlip;
-			if (Contestants.IsValidIndex(i) && IsValid(Contestants[i]))
+			if (ACH_Prisoner* P = GetSidePrisoner(i))
 			{
-				if (APC_PrisonerController* Cramped = Cast<APC_PrisonerController>(Contestants[i]->GetController()))
-				{
-					Tell(Cramped, TEXT("KOLUN KRAMP GIRDI! Cok hizli bastin, kolun kaydi. Duzenli bas."));
-				}
+				Tell(Cast<APC_PrisonerController>(P->GetController()), TEXT("KOLUN KRAMP GIRDI! Cok hizli bastin, kolun kaydi. Duzenli bas."));
 			}
 		}
 	}
-	if (bVersusKemal)
+
+	// G-17: a side pushing hard is surging; whoever braces through the other's surge may counter right after it
+	const double Now = GetWorld()->GetTimeSeconds();
+	uint8 NewSurge = 0;
+	for (int32 i = 0; i < 2; ++i)
 	{
-		// He pushes in waves: hold on while he is fresh, strike when he tires
-		KemalMoodTimer -= DeltaSeconds;
-		if (KemalMoodTimer <= 0.f)
+		const int32 Opp = 1 - i;
+		const bool bWas = (SurgeMask & (1 << i)) != 0;
+		const bool bNow = CrampLeft[i] <= 0.f && PushRate[i] >= (bWas ? SurgeOffRate : SurgeOnRate);
+		if (bNow && !bWas)
 		{
-			KemalMoodTimer = FMath::FRandRange(1.2f, 2.2f);
-			KemalRate = KemalRate > 5.f ? FMath::FRandRange(2.6f, 4.2f) : FMath::FRandRange(5.4f, 7.2f);
+			bBracedThroughSurge[Opp] = false; // a fresh wave: brace through this one
 		}
-		Push[1] = KemalRate * KemalStrength * DeltaSeconds;
-		// G-15: a fresh wave is a surge; whoever braced through it may counter right after
-		const bool bNowSurge = KemalRate > 5.f;
-		if (bNowSurge && (BraceMask & 1))
+		if (bNow && (BraceMask & (1 << Opp)))
 		{
-			bBracedThroughSurge[0] = true;
+			bBracedThroughSurge[Opp] = true;
 		}
-		if (bSurge && !bNowSurge)
+		if (bWas && !bNow)
 		{
-			SurgeEndTime = GetWorld()->GetTimeSeconds();
+			SurgeEndTime[i] = Now;
 		}
-		else if (bNowSurge && !bSurge)
-		{
-			bBracedThroughSurge[0] = false;
-		}
-		bSurge = bNowSurge;
+		NewSurge |= bNow ? (1 << i) : 0;
 	}
+	SurgeMask = NewSurge;
 
 	const float Against0 = (BraceMask & 1) ? BraceFactor : 1.f;
 	const float Against1 = (BraceMask & 2) ? BraceFactor : 1.f;
 	Balance = FMath::Clamp(Balance + (Push[0] * Against1 - Push[1] * Against0) * PushPerPress, -1.f, 1.f);
-	if (FMath::Abs(Balance) >= 1.f || SecondsLeft <= 0.f)
+	if (FMath::Abs(Balance) >= 1.f)
 	{
 		Finish(Balance > 0.f ? 0 : 1);
 	}
+	else if (SecondsLeft <= 0.f)
+	{
+		Finish(FMath::Abs(Balance) < DrawBalance ? -1 : (Balance > 0.f ? 0 : 1));
+	}
 }
 
-void AArmWrestleTable::Finish(int32 WinnerIdx)
+void AArmWrestleTable::Finish(int32 WinnerIdx, bool bForfeit)
 {
-	const FString WinnerName = Contestants.Num() < 2 ? TEXT("Iri Kemal") : TEXT("Rakibin");
-	for (int32 i = 0; i < Contestants.Num(); ++i)
+	// The result and the payout are the server's: both stakes ($Stake each) are already on the table
+	for (int32 i = 0; i < 2; ++i)
 	{
-		ACH_Prisoner* Prisoner = Contestants[i];
-		if (!IsValid(Prisoner))
+		ACH_Prisoner* Prisoner = GetSidePrisoner(i);
+		if (!Prisoner)
 		{
 			continue;
 		}
-		const bool bWon = i == WinnerIdx;
-		if (bWon)
+		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+		FString Msg;
+		bool bGood = false;
+		if (WinnerIdx < 0)
 		{
-			Prisoner->GetStashComponent()->AddPersonalCoins(Stake * 2);
+			if (Stash)
+			{
+				Stash->AddPersonalCoins(Stake);
+			}
+			Msg = FString::Printf(TEXT("Berabere! $%d bahsin iade edildi."), Stake);
+			bGood = true;
+		}
+		else if (i == WinnerIdx)
+		{
+			if (Stash)
+			{
+				Stash->AddPersonalCoins(Stake * 2);
+			}
+			Msg = bForfeit ? FString::Printf(TEXT("Rakibin masayi birakti, kazandin! +$%d"), Stake * 2)
+				: FString::Printf(TEXT("BILEGI BUKTUN! +$%d"), Stake * 2);
+			bGood = true;
+		}
+		else
+		{
+			Msg = bForfeit ? FString::Printf(TEXT("Masayi biraktin, bahsi rakibin aldi. -$%d"), Stake)
+				: FString::Printf(TEXT("%s kazandi. -$%d"), *NameOf(GetSidePrisoner(1 - i)), Stake);
 		}
 		if (APC_PrisonerController* Player = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
-			Player->Client_MiniGameFeedback(bWon
-				? FString::Printf(TEXT("BILEGI BUKTUN! +$%d"), Stake * 2)
-				: FString::Printf(TEXT("%s kazandi. -$%d"), *WinnerName, Stake), bWon, true);
+			Player->Client_MiniGameFeedback(Msg, bGood, true);
 		}
 	}
-	ClearTable();
+	LastWinner = static_cast<int8>(FMath::Clamp(WinnerIdx, -1, 1));
+	BraceMask = 0;
+	SurgeMask = 0;
+	if (bForfeit)
+	{
+		ClearTable();
+		return;
+	}
+	// the pinned hands and "Kazandin!" stay for a moment; then both step back
+	State = EArmWrestleState::Over;
+	SecondsLeft = OverSeconds;
+	ForceNetUpdate();
 }
 
 void AArmWrestleTable::ClearTable()
@@ -387,8 +769,10 @@ void AArmWrestleTable::ClearTable()
 	SecondsLeft = 0.f;
 	Balance = 0.f;
 	BraceMask = 0;
-	bSurge = false;
-	Contestants.Reset();
+	SurgeMask = 0;
+	OccupiedMask = 0;
+	Contestants.Init(nullptr, 2);
+	ForceNetUpdate();
 }
 
 FText AArmWrestleTable::GetInteractPrompt_Implementation() const
@@ -396,11 +780,12 @@ FText AArmWrestleTable::GetInteractPrompt_Implementation() const
 	switch (State)
 	{
 	case EArmWrestleState::Waiting:
-		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresine Katil ($%d)"), Stake));
+		return FText::FromString(FString::Printf(TEXT("[E] Rakip Ol - Bilek Guresi ($%d)"), Stake));
 	case EArmWrestleState::Fight:
+	case EArmWrestleState::Over:
 		return FText::FromString(TEXT("Bilek Guresi Suruyor"));
 	default:
-		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresi ($%d)"), Stake));
+		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresi - Bir Tarafa Gec ($%d)"), Stake));
 	}
 }
 
@@ -414,31 +799,43 @@ bool AArmWrestleTable::IsBracing(const ACH_Prisoner* Prisoner) const
 	return Idx != INDEX_NONE && (BraceMask & (1 << Idx)) != 0;
 }
 
+bool AArmWrestleTable::IsSurging(const ACH_Prisoner* Prisoner) const
+{
+	const int32 Idx = IndexOf(Prisoner);
+	return Idx != INDEX_NONE && (SurgeMask & (1 << Idx)) != 0;
+}
+
 FText AArmWrestleTable::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tik] duzenli bas: it  |  [Sag Tik] basili: diren (Kemal yuklenince)  |  [E] Kalk"));
+	return FText::FromString(TEXT("[Sol Tik] duzenli bas: it  |  [Sag Tik] basili: diren (rakip yuklenince)  |  [E] Birak"));
 }
 
 void AArmWrestleTable::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
+	// The tactile component has checked owner, range and rate; the side comes from the server's own record
 	if (!HasAuthority() || Action != ERYTactileAction::Press)
 	{
 		return;
 	}
-	const int32 Idx = IndexOf(GetPrisoner(PC));
+	const ACH_Prisoner* Prisoner = GetPrisoner(PC);
+	const int32 Idx = IndexOf(Prisoner);
 	if (Idx == INDEX_NONE || State != EArmWrestleState::Fight)
 	{
-		return; // waiting for the other hand: presses do nothing yet
+		return; // waiting for the other hand (or the result is in): presses do nothing
 	}
+	const int32 Opp = 1 - Idx;
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Idx == 0 && bBracedThroughSurge[0] && Now - SurgeEndTime <= CounterWindowSeconds && !(BraceMask & 1))
+	const URYTactileComponent* T = Prisoner->GetTactileComponent();
+	const bool bStillBracing = T && T->IsAltHeld();
+	if (bBracedThroughSurge[Idx] && !bStillBracing && !(SurgeMask & (1 << Opp)) && Now - SurgeEndTime[Opp] <= CounterWindowSeconds)
 	{
-		// held on through his wave and struck as it ended
-		bBracedThroughSurge[0] = false;
-		PendingPresses[0] = FMath::Min(PendingPresses[0] + CounterPresses, MaxPressesPerSecond);
+		// held on through the opponent's wave and struck as it ended
+		bBracedThroughSurge[Idx] = false;
+		PendingPresses[Idx] = FMath::Min(PendingPresses[Idx] + CounterPresses, MaxPressesPerSecond);
+		LastCounterSide = static_cast<uint8>(Idx);
 		++Counters;
 		OnRep_Counters();
-		Tell(PC, TEXT("KARSI HAMLE! Kemal'in yuklenmesini karsilayip bastirdin."), ENotifySeverity::Success);
+		Tell(PC, TEXT("KARSI HAMLE! Rakibin yuklenmesini karsilayip bastirdin."), ENotifySeverity::Success);
 		return;
 	}
 	HandleInput(PC, 1);
@@ -459,9 +856,10 @@ void AArmWrestleTable::TactileServerEnded(APC_PrisonerController* PC, ERYTactile
 
 void AArmWrestleTable::EndTactileSessions()
 {
-	for (ACH_Prisoner* C : Contestants)
+	for (int32 i = 0; i < 2; ++i)
 	{
-		URYTactileComponent* T = IsValid(C) ? C->GetTactileComponent() : nullptr;
+		ACH_Prisoner* C = GetSidePrisoner(i);
+		URYTactileComponent* T = C ? C->GetTactileComponent() : nullptr;
 		if (T && T->GetActiveStation() == this)
 		{
 			T->ServerEndSession(ERYTactileEndReason::Finished);
@@ -477,11 +875,103 @@ void AArmWrestleTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileActio
 	}
 }
 
+bool AArmWrestleTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	// Owning client: replicated table state and this machine's clock only
+	const int32 Me = IndexOf(Local);
+	const int32 Opp = Me == INDEX_NONE ? INDEX_NONE : 1 - Me;
+	Out.Title = FText::FromString(TEXT("BILEK GURESI"));
+	const bool bFight = State == EArmWrestleState::Fight;
+	const bool bOver = State == EArmWrestleState::Over;
+	const bool bOppHere = Opp != INDEX_NONE && (OccupiedMask & (1 << Opp)) != 0;
+
+	if (!bFight && !bOver)
+	{
+		Out.Subtitle = FText::FromString(TEXT("Rakip bekleniyor..."));
+		Out.Status = FText::FromString(FString::Printf(TEXT("%s tarafindasin - $%d bahsin masada"), Me == INDEX_NONE ? TEXT("?") : SideName(Me), Stake));
+		Out.StatusTone = ERYTactileHudTone::Neutral;
+		Out.Controls.Add(FRYTactileHudControl(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak (bahis iade)")), true));
+		return true;
+	}
+
+	Out.Subtitle = FText::FromString(bOppHere ? FString::Printf(TEXT("Rakip: %s"), *NameOf(GetSidePrisoner(Opp))) : FString(TEXT("Rakip")));
+	Out.Progress = bFight ? FMath::Clamp(SecondsLeft / FightSeconds, 0.f, 1.f) : 0.f;
+	Out.ProgressText = FText::FromString(bFight ? FString::Printf(TEXT("%d sn"), FMath::CeilToInt(SecondsLeft)) : FString(TEXT("Bitti")));
+
+	const float Mine = GetBalanceFor(Local);
+	FRYTactileHudMeter BalanceMeter;
+	BalanceMeter.Label = FText::FromString(TEXT("SEN  -  RAKIP"));
+	BalanceMeter.Value = FMath::Clamp(0.5f + 0.5f * Mine, 0.f, 1.f);
+	BalanceMeter.ZoneMin = 0.5f;
+	BalanceMeter.ZoneMax = 1.f;
+	BalanceMeter.Tone = Mine > 0.1f ? ERYTactileHudTone::Good : (Mine < -0.1f ? ERYTactileHudTone::Bad : ERYTactileHudTone::Neutral);
+	BalanceMeter.ValueText = FText::FromString(Mine > 0.1f ? TEXT("Ondesin") : (Mine < -0.1f ? TEXT("Geridesin") : TEXT("Esit")));
+	Out.Meters.Add(BalanceMeter);
+
+	const bool bCramped = Me != INDEX_NONE && CrampLeft[Me] > 0.f;
+	const float MyGrip = Me != INDEX_NONE ? Grip[Me] : 1.f;
+	FRYTactileHudMeter GripMeter;
+	GripMeter.Label = FText::FromString(TEXT("KAVRAMA"));
+	GripMeter.Value = FMath::Clamp(MyGrip, 0.f, 1.f);
+	GripMeter.ZoneMin = 0.35f;
+	GripMeter.ZoneMax = 1.f;
+	GripMeter.Tone = bCramped ? ERYTactileHudTone::Bad : (MyGrip < 0.35f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good);
+	GripMeter.ValueText = FText::FromString(bCramped ? FString(TEXT("KRAMP")) : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(MyGrip * 100.f)));
+	Out.Meters.Add(GripMeter);
+
+	const bool bOppSurge = Opp != INDEX_NONE && (SurgeMask & (1 << Opp)) != 0;
+	const bool bMeBrace = Me != INDEX_NONE && (BraceMask & (1 << Me)) != 0;
+	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+	if (bOver)
+	{
+		const bool bWon = Me != INDEX_NONE && LastWinner == Me;
+		Out.Status = FText::FromString(LastWinner < 0 ? TEXT("Berabere!") : (bWon ? TEXT("Kazandin!") : TEXT("Kaybettin")));
+		Out.StatusTone = LastWinner < 0 ? ERYTactileHudTone::Neutral : (bWon ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad);
+	}
+	else if (bCramped)
+	{
+		Out.Status = FText::FromString(TEXT("Kramp! Kolun kaydi, bekle..."));
+		Out.StatusTone = ERYTactileHudTone::Bad;
+	}
+	else if (Now - LocalCounterTime < 1.2)
+	{
+		const bool bMine = Me != INDEX_NONE && LastCounterSide == Me;
+		Out.Status = FText::FromString(bMine ? TEXT("Karsi hamle!") : TEXT("Rakip karsi hamle yapti!"));
+		Out.StatusTone = bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Bad;
+	}
+	else if (bOppSurge)
+	{
+		Out.Status = FText::FromString(bMeBrace ? TEXT("Diren! Bitince bastir") : TEXT("Rakip yukleniyor - Sag Tik ile diren"));
+		Out.StatusTone = ERYTactileHudTone::Warn;
+	}
+	else if (MyGrip < 0.35f)
+	{
+		Out.Status = FText::FromString(TEXT("Yavasla, kavraman bitiyor"));
+		Out.StatusTone = ERYTactileHudTone::Warn;
+	}
+	else if (Mine > 0.5f)
+	{
+		Out.Status = FText::FromString(TEXT("Bastir, az kaldi!"));
+		Out.StatusTone = ERYTactileHudTone::Good;
+	}
+	else if (Mine < -0.5f)
+	{
+		Out.Status = FText::FromString(TEXT("Dayan!"));
+		Out.StatusTone = ERYTactileHudTone::Bad;
+	}
+
+	Out.Controls.Add(FRYTactileHudControl(FText::FromString(TEXT("LMB")), FText::FromString(TEXT("It")), bFight && !bCramped && !bOppSurge));
+	Out.Controls.Add(FRYTactileHudControl(FText::FromString(TEXT("RMB")), FText::FromString(TEXT("Diren (basili)")), bFight && bOppSurge));
+	Out.Controls.Add(FRYTactileHudControl(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak"))));
+	return true;
+}
+
 void AArmWrestleTable::OnRep_Counters()
 {
 	if (Counters != SeenCounters)
 	{
 		++LocalCountersSeen;
+		LocalCounterTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 		if (URYTactileFX::ShowsCosmetics(this))
 		{
 			const FVector At = GetActorTransform().TransformPosition(TableTopLocal() + FVector(0.f, 0.f, ForearmLength));
@@ -494,7 +984,7 @@ void AArmWrestleTable::OnRep_Counters()
 
 FVector AArmWrestleTable::TableTopLocal() const
 {
-	float Top = 78.f;
+	float Top = PlatformHeight + TableHeight;
 	if (TableMesh && TableMesh->GetStaticMesh())
 	{
 		const FBox B = TableMesh->GetStaticMesh()->GetBoundingBox();
@@ -509,7 +999,7 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 	{
 		return;
 	}
-	const bool bShow = State == EArmWrestleState::Fight || State == EArmWrestleState::Waiting;
+	const bool bShow = State != EArmWrestleState::Idle;
 	if (ArmParts.Num() == 0)
 	{
 		if (!bShow)
@@ -518,9 +1008,8 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		}
 		UStaticMesh* Cube = ForearmMesh ? ForearmMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-		// 0, 1 forearms (contestant 0 from -X, 1 from +X); 2 the clasped fists; 3, 4 sleeves at the elbows
+		// 0, 1 forearms (side A from -X, B from +X); 2 the clasped fists; 3, 4 sleeves at the elbows (side colours)
 		const FLinearColor Skin(0.86f, 0.62f, 0.46f);
-		const FLinearColor Sleeve(0.95f, 0.45f, 0.10f);
 		for (int32 i = 0; i < 5; ++i)
 		{
 			UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("ArmPart%d"), i));
@@ -528,13 +1017,23 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 			M->SetupAttachment(RootComponent);
 			M->RegisterComponent();
-			ArmMids.Add(URYTactileFX::Paint(M, i >= 3 ? Sleeve : Skin, 0.35f)); // readable in the night yard too
+			const FLinearColor Col = i == 3 ? SideAColor : (i == 4 ? SideBColor : Skin);
+			ArmMids.Add(URYTactileFX::Paint(M, Col, 0.35f)); // readable in the night yard too
 			ArmParts.Add(M);
 		}
 	}
-	for (UStaticMeshComponent* M : ArmParts)
+
+	// Waiting: only the waiting side's arm stands on its elbow pad; a match: both, hands clasped in the middle
+	const bool bBoth = State == EArmWrestleState::Fight || State == EArmWrestleState::Over;
+	const bool bSideShown[2] = { bShow && (bBoth || (OccupiedMask & 1) != 0), bShow && (bBoth || (OccupiedMask & 2) != 0) };
+	for (int32 i = 0; i < ArmParts.Num(); ++i)
 	{
-		M->SetVisibility(bShow);
+		if (ArmParts[i])
+		{
+			// parts 0 / 3 belong to side A, 1 / 4 to side B, 2 (the fists) to whoever is there
+			const bool bVisible = i == 2 ? (bSideShown[0] || bSideShown[1]) : bSideShown[(i == 1 || i == 4) ? 1 : 0];
+			ArmParts[i]->SetVisibility(bVisible);
+		}
 	}
 
 	// slam when a fight ends with a pinned hand
@@ -552,20 +1051,28 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		return;
 	}
 
-	// the clasped hands lean over with the balance (smoothed: Balance replicates in steps)
-	const float TargetTilt = Balance * 78.f;
+	// the clasped hands lean over with the balance (smoothed: Balance replicates in steps); side A wins towards its
+	// own left (-Y), side B towards its left (+Y), as right hands do
+	const float TargetTilt = bBoth ? Balance * 78.f : 0.f;
 	LocalArmTilt = FMath::FInterpTo(LocalArmTilt, TargetTilt, DeltaSeconds, 12.f);
-	const float Strain = State == EArmWrestleState::Fight ? FMath::Clamp(FMath::Abs(Balance - PrevVisBalance) / FMath::Max(DeltaSeconds, 0.001f), 0.f, 2.f) : 0.f;
+	const bool bFight = State == EArmWrestleState::Fight;
+	const float Strain = bFight ? FMath::Clamp(FMath::Abs(Balance - PrevVisBalance) / FMath::Max(DeltaSeconds, 0.001f), 0.f, 2.f) : 0.f;
 	PrevVisBalance = Balance;
 	const float Now = GetWorld()->GetTimeSeconds();
-	const float Shake = (State == EArmWrestleState::Fight ? 0.25f : 0.f) + (bSurge ? 0.55f : 0.f) + Strain * 0.3f;
+	const float Shake = (bFight ? 0.25f : 0.f) + (bFight && SurgeMask != 0 ? 0.55f : 0.f) + Strain * 0.3f;
 	const FVector Jit(0.f, FMath::Sin(Now * 41.f) * Shake, FMath::Sin(Now * 33.f + 0.7f) * Shake * 0.5f);
 
 	const FVector Top = TableTopLocal() + FVector(0.f, 0.f, 4.f);
-	const float Rad = FMath::DegreesToRadians(LocalArmTilt);
-	const FVector Hand = Top + FVector(0.f, FMath::Sin(Rad) * ForearmLength, FMath::Cos(Rad) * ForearmLength) + Jit;
 	const float ElbowX = ForearmLength * 0.55f;
 	const FVector Elbow[2] = { Top + FVector(-ElbowX, 0.f, 0.f), Top + FVector(ElbowX, 0.f, 0.f) };
+	const float Rad = FMath::DegreesToRadians(LocalArmTilt);
+	FVector Hand = Top + FVector(0.f, -FMath::Sin(Rad) * ForearmLength, FMath::Cos(Rad) * ForearmLength) + Jit;
+	if (!bBoth)
+	{
+		// one arm up on its pad, waiting for a hand to take
+		const int32 Waiting = (OccupiedMask & 1) ? 0 : 1;
+		Hand = Elbow[Waiting] + FVector(Waiting == 0 ? 6.f : -6.f, 0.f, ForearmLength);
+	}
 	for (int32 i = 0; i < 2; ++i)
 	{
 		const FVector Dir = Hand - Elbow[i];
@@ -577,14 +1084,13 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		ArmParts[3 + i]->SetRelativeLocation(Elbow[i] - Dir.GetSafeNormal() * 6.f);
 		ArmParts[3 + i]->SetRelativeRotation(Arm->GetRelativeRotation());
 		ArmParts[3 + i]->SetRelativeScale3D(FVector(14.f, 11.f, 11.f) / 100.f);
-		// bracing arm tenses (redder), a cramped arm goes pale
+		// a bracing or surging arm tenses (redder), a cramped arm goes pale
 		if (ArmMids.IsValidIndex(i) && ArmMids[i])
 		{
-			const bool bBrace = (BraceMask & (1 << i)) != 0;
-			const bool bCramp = CrampLeft[i] > 0.f;
-			const bool bKemalSurge = i == 1 && bSurge && Contestants.Num() < 2;
+			const bool bTense = bFight && ((BraceMask | SurgeMask) & (1 << i)) != 0;
+			const bool bCramp = bFight && CrampLeft[i] > 0.f;
 			const FLinearColor Col = bCramp ? FLinearColor(0.80f, 0.74f, 0.70f)
-				: (bBrace || bKemalSurge) ? FLinearColor(0.92f, 0.42f, 0.32f) : FLinearColor(0.86f, 0.62f, 0.46f);
+				: bTense ? FLinearColor(0.92f, 0.42f, 0.32f) : FLinearColor(0.86f, 0.62f, 0.46f);
 			ArmMids[i]->SetVectorParameterValue(TEXT("Color"), Col);
 		}
 	}
@@ -592,7 +1098,7 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 	ArmParts[2]->SetRelativeScale3D(FVector(13.f, 11.f, 12.f) / 100.f);
 
 	StrainTimer -= DeltaSeconds;
-	if (State == EArmWrestleState::Fight && StrainTimer <= 0.f)
+	if (bFight && StrainTimer <= 0.f)
 	{
 		StrainTimer = FMath::FRandRange(0.55f, 0.85f);
 		URYTactileFX::Sound(this, StrainSound, ERYProcSfx::Strain, GetActorTransform().TransformPosition(Hand), 0.25f + 0.3f * FMath::Abs(Balance), FMath::FRandRange(0.85f, 1.05f));
