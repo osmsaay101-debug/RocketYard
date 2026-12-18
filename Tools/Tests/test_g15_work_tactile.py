@@ -51,6 +51,10 @@ def tools(k):
     return T.pawn(k).get_tools_component()
 
 
+def swing_client():
+    swing(1)
+
+
 def swing(k):
     unreal.RYTestLibrary.press_primary_use_later(T.pawn(k), True)
     unreal.RYTestLibrary.press_primary_use_later(T.pawn(k), False)
@@ -251,7 +255,111 @@ def m_cleanup():
 MINE = [(1.0, m_setup), (0.6, m_pick_mode), (1.2, m_same_spot), (0.0, m_go_spot), (1.0, m_aim_spot), (0.6, m_shot_spot), (0.3, m_swing), (0.42, m_shot_hit),
         (0.6, m_strong), (0.4, m_strong_fx), (0.6, m_aim_bare), (0.6, m_swing), (1.0, m_normal), (0.2, m_host_finish), (0.3, m_cleanup)]
 
+
+
+# ============================================================================ wood
+def w_setup():
+    t = S["tree"]
+    S["tree_c"] = mirror(1, t, unreal.ChoppableTree)
+    b = t.get_actor_location()
+    d = S["field_dir"]
+    p = b + d * 105.0
+    g = ground(p.x, p.y, b.z + 150)
+    move_client(V(g.x, g.y, g.z + 95))
+    unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 1", 0.0)
+    if not tools(1).get_editor_property("pick_axe_in_axe_mode"):
+        unreal.RYTestLibrary.call_later(tools(1), "Server_FlipPickAxeMode", 0.4)
+    T.check("wood: the client's copy of the tree (%s)" % t.get_name(), S["tree_c"] is not None)
+
+
+def w_aim():
+    t = S["tree"]
+    S["hp0"] = t.get_editor_property("current_health")
+    d = S["field_dir"]
+    aim(1, t.get_actor_location() + d * 20.0 + V(0, 0, 95))
+
+
+def w_first():
+    t, tc = S["tree"], S["tree_c"]
+    T.check("wood: the client's axe chop counted on the server (health %d -> %d, axe mode %s)" % (
+        S["hp0"], t.get_editor_property("current_health"), tools(1).get_editor_property("pick_axe_in_axe_mode")),
+            t.get_editor_property("current_health") < S["hp0"])
+    T.check("wood: the notch is set where the axe bit (server height %.0f, yaw %.0f; client %.0f, %.0f)" % (
+        t.get_editor_property("notch_height"), t.get_editor_property("notch_yaw"), tc.get_editor_property("notch_height"), tc.get_editor_property("notch_yaw")),
+            55.0 <= t.get_editor_property("notch_height") <= 130.0 and abs(t.get_editor_property("notch_height") - tc.get_editor_property("notch_height")) < 0.5
+            and abs(t.get_editor_property("notch_yaw") - tc.get_editor_property("notch_yaw")) < 0.5)
+    parts = [m for m in tc.get_components_by_class(unreal.StaticMeshComponent) if m.get_name().startswith("NotchPart") and m.is_visible()]
+    S["depth1"] = tc.get_editor_property("local_notch_drawn_depth_cm")
+    T.check("wood: the client draws the notch on the trunk (%d parts, %.1f cm deep)" % (len(parts), S["depth1"]), len(parts) >= 1 and S["depth1"] > 0.0)
+    T.check("wood: wood chips flew on the client (%d) and on the host (%d)" % (tc.get_editor_property("local_chip_bursts"), t.get_editor_property("local_chip_bursts")),
+            tc.get_editor_property("local_chip_bursts") >= 1 and t.get_editor_property("local_chip_bursts") >= 1)
+
+
+def w_deeper():
+    t, tc = S["tree"], S["tree_c"]
+    d2 = tc.get_editor_property("local_notch_drawn_depth_cm")
+    T.check("wood: the second chop cut the notch deeper on the client (%.1f -> %.1f cm, health %d)" % (S["depth1"], d2, t.get_editor_property("current_health")),
+            d2 > S["depth1"] + 0.5)
+
+
+def w_shot_notch():
+    t = S["tree_c"]
+    h = t.get_editor_property("notch_height")
+    import math
+    a = math.radians(t.get_editor_property("notch_yaw"))
+    n = unreal.MathLibrary.transform_direction(t.get_actor_transform(), V(math.cos(a), math.sin(a), 0))
+    at = t.get_actor_location() + V(0, 0, h) + n * 25.0
+    parts = [m for m in t.get_components_by_class(unreal.StaticMeshComponent) if m.get_name().startswith("NotchPart") and m.is_visible()]
+    if parts:
+        mid = parts[1] if len(parts) > 1 else parts[0]
+        at = mid.get_world_location()
+        n = mid.get_forward_vector()
+    # a lamp for the picture only (the trunk is often in its own shadow at this time of day)
+    lamp = unreal.RYTestLibrary.spawn_actor_for_test(T.pawn(1), unreal.PointLight, at + n * 90.0 + V(0, 0, 40), unreal.Rotator(0, 0, 0))
+    if lamp:
+        lamp.point_light_component.set_intensity(6000.0)
+        lamp.point_light_component.set_attenuation_radius(500.0)
+    T.capture(1, cam_loc(1) + V(0, 0, -20), at, "wood_notch_client", hide=[T.pawn(1)])
+    side = V(-n.y, n.x, 0)
+    T.capture(1, at + n * 70.0 + side * 45.0 + V(0, 0, 20), at, "wood_notch_client_side", hide=[T.pawn(1)])
+
+
+def w_fell():
+    t = S["tree"]
+    t.set_editor_property("rhythm_min_gap", 0.0)
+    d = S["field_dir"]
+    for _ in range(20):
+        if t.get_editor_property("tree_state") != unreal.TreeState.STANDING:
+            break
+        t.apply_axe_hit(T.pawn(0), t.get_actor_location() + d * 30.0 + V(0, 0, 100), V(-d.y, d.x, 0))
+    T.check("wood: the felling blow -> the tree falls (state %s)" % t.get_editor_property("tree_state"), t.get_editor_property("tree_state") == unreal.TreeState.FALLING)
+
+
+def w_shot_fall():
+    t = S["tree_c"]
+    d = S["field_dir"]
+    side = V(-d.y, d.x, 0)
+    eye = t.get_actor_location() + d * 900.0 - side * 500.0 + V(0, 0, 260)
+    T.capture(1, eye, t.get_actor_location() + side * 250.0 + V(0, 0, 200), "wood_tree_falling_client", hide=[T.pawn(1)])
+
+
+def w_landed():
+    t, tc = S["tree"], S["tree_c"]
+    T.check("wood: the crown hit the ground: the thud and dust played on the client (%d) and the host (%d), state %s" % (
+        tc.get_editor_property("local_fall_thuds"), t.get_editor_property("local_fall_thuds"), tc.get_editor_property("tree_state")),
+            tc.get_editor_property("local_fall_thuds") >= 1 and t.get_editor_property("local_fall_thuds") >= 1)
+    parts = [m for m in tc.get_components_by_class(unreal.StaticMeshComponent) if m.get_name().startswith("NotchPart") and m.is_visible()]
+    T.check("wood: the notch is gone with the trunk (%d parts shown)" % len(parts), len(parts) == 0)
+    t.set_editor_property("rhythm_min_gap", 0.6)
+
+
+WOOD = [(0.5, w_setup), (1.2, w_aim), (0.6, swing_client), (1.0, w_first), (0.0, w_aim), (0.2, swing_client), (1.0, w_deeper),
+        (0.2, w_shot_notch), (0.3, w_fell), (0.75, w_shot_fall), (1.6, w_landed), (0.3, m_cleanup)]
+
+
 steps = [(3.0, lambda: T.log("parts: %s" % PARTS)), (0.0, s_field)]
 if "mine" in PARTS:
     steps += MINE
+if "wood" in PARTS:
+    steps += WOOD
 T.run("g15_work_tactile", steps)
