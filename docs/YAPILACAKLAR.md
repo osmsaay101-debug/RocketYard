@@ -2055,6 +2055,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü 0 hatayla derleniyor.
     - [x] 2 oyunculu PIE: bilek güreşi ve roket/tekne koltuğu testleri geçiyor; yeni durumlar (masa yok olması, hücreye ışınlama, kalkış sonrası kamera) testte doğrulanıyor. (`test_g21_seat_fixes` 32/32, `test_f5_05_rocket_seat` 23/23, `test_f5_01_boat_voyage` 32/32, `test_g17` 62/62, `test_g19` 48/48, `test_f5_09` 12/12)
+- [ ] **G-22** 2D görev ekranları: pişirme, kilit açma, zar, eritme, köstebek, elmas — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-22-2d-gorev-ekranlari
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `UI/TaskScreen/*` (yeni), `Tactile/*`, `Activities/CookingSpot.*`, `Activities/SolitaryCell.*`, `Activities/DiceDealer.*`, `WorkStations/SmeltingFurnace.*`, `WorkStations/FarmCropPlot.*`, `Cave/CaveEmbeddedFindActor.*`, `UI/PC_PrisonerController_K2*`
+  - **Sorun:** (2026-12-18, kullanıcı) Bu altı minigame Among Us görevleri gibi 2D ekranda, ayrıntılı animasyonlarla oynansın; konseptler onaylandı.
+  - **Yapılacak:**
+    1. Ortak taban: 2D çizim (yol, degrade, kırpma, yazı), görev ekranı penceresi, sunucunun aynı kuralları adım adım yürütüp sonucu kendisinin verdiği oturum.
+    2. Altı oyunun onaylanan konsepte göre taşınması; ödül ve cezalar bugünkü kurallarla kalır.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [ ] 2 oyunculu PIE: altı ekran açılıyor, istemcide oynanıp sunucuda sonuçlanıyor, [E]/[Esc], uzaklaşma ve şok ekranı kapatıyor (ekran görüntüleri).
+    - [ ] Sonucu ve ödülü sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
