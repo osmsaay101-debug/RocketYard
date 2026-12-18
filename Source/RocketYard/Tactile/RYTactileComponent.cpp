@@ -591,6 +591,7 @@ void URYTactileComponent::ServerBeginTask()
 	ServerTask->Start(static_cast<uint32>(Seed), std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
 	ServerTaskStart = GetWorld()->GetTimeSeconds();
 	TaskBudgetTime = ServerTaskStart;
+	TaskLastInputTime = ServerTaskStart;
 	TaskInputBudget = 60.0;
 	Client_TaskBegin(ActiveStation, static_cast<uint8>(Game), Seed, Params);
 }
@@ -646,6 +647,10 @@ void URYTactileComponent::ServerRunTask()
 	// the player's inputs arrive a little late: the server's copy runs on alone only behind that margin
 	const int32 Elapsed = static_cast<int32>((GetWorld()->GetTimeSeconds() - ServerTaskStart) / FRYTaskLogic::Dt);
 	ServerAdvanceTask(Elapsed - TaskLateSteps);
+	if (ServerTask && GetWorld()->GetTimeSeconds() - TaskLastInputTime > TaskIdleSeconds)
+	{
+		ServerEndSession(ERYTactileEndReason::Cancelled);
+	}
 }
 
 bool URYTactileComponent::ServerTaskAllowed(AActor* InStation)
@@ -688,6 +693,7 @@ void URYTactileComponent::Server_TaskInputs_Implementation(AActor* InStation, co
 			continue;
 		}
 		TaskInputBudget -= 1.0;
+		TaskLastInputTime = GetWorld()->GetTimeSeconds();
 		// never in the future; a step the server already passed counts as now
 		const int32 Step = FMath::Clamp(N.Step, Task->StepIndex, FMath::Max(Task->StepIndex, Elapsed + 6));
 		ServerAdvanceTask(Step);

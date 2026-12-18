@@ -156,6 +156,10 @@ public:
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Tactile")
 	int32 TaskLateSteps = 45;
 
+	/** A 2D screen without any move for this long is left for the others (the station would stay taken) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Tactile")
+	float TaskIdleSeconds = 90.f;
+
 	// ------------------------------------------------------------------ RPCs
 
 	UFUNCTION(Server, Reliable)
@@ -208,7 +212,7 @@ private:
 	double ServerTaskStart = 0.0;
 	double TaskInputBudget = 0.0;
 	double TaskBudgetTime = 0.0;
-	bool bServerTaskDone = false;
+	double TaskLastInputTime = 0.0;
 	ACH_Prisoner* Prisoner() const;
 	APC_PrisonerController* ServerController() const;
 	IRYTactileStation* Station() const;
