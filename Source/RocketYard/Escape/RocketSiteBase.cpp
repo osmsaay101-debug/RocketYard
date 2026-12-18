@@ -1,4 +1,5 @@
 #include "Escape/RocketSiteBase.h"
+#include "Escape/RocketCabinDoor.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Environment/RocketLaunchFXController.h"
 #include "EngineUtils.h"
@@ -7,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
@@ -25,6 +27,55 @@ namespace
 
 	// Time to watch the launch before the result screen covers it
 	constexpr float ResultDelay = 9.f;
+
+	// G-14: the cabin room is a place of its own, high above the silo where nobody on the island sees it.
+	// Local layout of SM_Rocket_CabinInterior (cm, pivot on the floor centre)
+	const FVector CabinOrigin(-1800.f, 9560.f, 150000.f);
+	constexpr float CabinYaw = 0.f;
+	const FVector CabinArriveLocal(-290.f, 0.f, 1.6f);
+	constexpr float CabinArriveYaw = 0.f; // facing the chairs and the windscreen
+	const FVector CabinExitLocal(-345.f, 0.f, 118.f); // the hatch on the rear wall
+	const FVector CabinExitExtent(15.f, 85.f, 90.f);
+	const FVector CabinSeatExtent(55.f, 40.f, 60.f);
+	// Everything closer than this to the cabin's centre is inside it
+	constexpr float CabinInsideRadius = 450.f;
+
+	/** G-14: moves the prisoner without dropping him inside someone else; if no free spot is found he goes there anyway */
+	void TeleportPrisoner(ACharacter* Prisoner, AController* Controller, const FVector& Where, const FRotator& Facing)
+	{
+		if (UCharacterMovementComponent* Move = Prisoner->GetCharacterMovement())
+		{
+			Move->StopMovementImmediately();
+		}
+		if (!Prisoner->TeleportTo(Where, Facing, false, false))
+		{
+			Prisoner->TeleportTo(Where, Facing, false, true);
+		}
+		if (Controller)
+		{
+			Controller->ClientSetRotation(Facing);
+		}
+	}
+
+	/** G-14: passengers still in the game (one who left leaves a null behind) */
+	int32 LivePassengers(const TArray<TObjectPtr<APlayerState>>& Seated)
+	{
+		int32 Count = 0;
+		for (const APlayerState* PS : Seated)
+		{
+			Count += PS ? 1 : 0;
+		}
+		return Count;
+	}
+
+	FTransform CabinSeatLocal(int32 Index)
+	{
+		// Two rows along the walls, front to back, every chair facing the windscreen (+X)
+		static const float RowX[] = { 150.f, 20.f, -110.f, -240.f, -330.f };
+		const int32 Row = FMath::Clamp(Index / 2, 0, 4);
+		const float Y = (Index % 2 == 0) ? -105.f : 105.f;
+		return FTransform(FRotator::ZeroRotator, FVector(RowX[Row], Y, 1.6f));
+	}
 }
 
 ARocketSiteBase::ARocketSiteBase()
@@ -85,6 +136,61 @@ ARocketSiteBase::ARocketSiteBase()
 		SeatMeshes.Add(Seat);
 	}
 
+	// G-14: the cabin room; the chairs are attached to it in BeginPlay
+	CabinRoot = CreateDefaultSubobject<USceneComponent>(TEXT("CabinRoot"));
+	CabinRoot->SetupAttachment(Root);
+	CabinRoot->SetUsingAbsoluteLocation(true);
+	CabinRoot->SetUsingAbsoluteRotation(true);
+	CabinRoot->SetUsingAbsoluteScale(true);
+	CabinRoot->SetMobility(EComponentMobility::Movable);
+
+	CabinMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinMesh"));
+	CabinMesh->SetupAttachment(CabinRoot);
+	CabinMesh->SetMobility(EComponentMobility::Movable);
+	CabinMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CabinFinder(TEXT("/Game/Art/Rocket/Interior/SM_Rocket_CabinInterior.SM_Rocket_CabinInterior"));
+	if (CabinFinder.Succeeded())
+	{
+		CabinMesh->SetStaticMesh(CabinFinder.Object);
+	}
+
+	CabinConsole = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinConsole"));
+	CabinConsole->SetupAttachment(CabinRoot);
+	CabinConsole->SetMobility(EComponentMobility::Movable);
+	// Its screen faces the chairs; pushed forward under the windscreen shelf (its front edge is the low one)
+	CabinConsole->SetRelativeLocationAndRotation(FVector(262.f, 0.f, 1.6f), FRotator(0.f, 180.f, 0.f));
+	CabinConsole->SetCollisionProfileName(TEXT("BlockAll"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CabinConsoleFinder(TEXT("/Game/Art/Rocket/Interior/SM_Cabin_ControlConsole.SM_Cabin_ControlConsole"));
+	if (CabinConsoleFinder.Succeeded())
+	{
+		CabinConsole->SetStaticMesh(CabinConsoleFinder.Object);
+	}
+
+	// The windscreen bays are open: nobody climbs over the console and shelf and falls out
+	CabinWindowBlock = CreateDefaultSubobject<UBoxComponent>(TEXT("CabinWindowBlock"));
+	CabinWindowBlock->SetupAttachment(CabinRoot);
+	CabinWindowBlock->SetMobility(EComponentMobility::Movable);
+	CabinWindowBlock->SetRelativeLocation(FVector(325.f, 0.f, 215.f));
+	CabinWindowBlock->SetBoxExtent(FVector(45.f, 150.f, 90.f));
+	CabinWindowBlock->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	CabinWindowBlock->SetCollisionResponseToAllChannels(ECR_Ignore);
+	CabinWindowBlock->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+	CabinWindowBlock->SetCanEverAffectNavigation(false);
+
+	for (int32 i = 0; i < 2; ++i)
+	{
+		UPointLightComponent* Lamp = CreateDefaultSubobject<UPointLightComponent>(*FString::Printf(TEXT("CabinLight_%d"), i));
+		Lamp->SetupAttachment(CabinRoot);
+		Lamp->SetMobility(EComponentMobility::Movable);
+		Lamp->SetRelativeLocation(FVector(i == 0 ? -105.f : 115.f, 0.f, 235.f));
+		Lamp->SetIntensityUnits(ELightUnits::Lumens);
+		Lamp->SetIntensity(1800.f);
+		Lamp->SetAttenuationRadius(900.f);
+		Lamp->SetLightColor(i == 0 ? FLinearColor(1.f, 0.82f, 0.6f) : FLinearColor(0.6f, 0.85f, 1.f));
+		Lamp->SetCastShadows(false);
+		CabinLights.Add(Lamp);
+	}
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FrameFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage1_Frame.SM_Rocket_Stage1_Frame"));
 	FrameMesh = FrameFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage2_Hull.SM_Rocket_Stage2_Hull"));
@@ -108,10 +214,13 @@ void ARocketSiteBase::BeginPlay()
 		{
 			FinishedRocket = *It;
 			StageMesh->SetWorldTransform(It->GetActorTransform());
+			RocketRestLocation = It->GetActorLocation();
 			break;
 		}
 	}
+	CabinRoot->SetWorldLocationAndRotation(CabinOrigin, FRotator(0.f, CabinYaw, 0.f));
 	AttachSeatsToRocket();
+	SpawnCabinSpots();
 	OnRep_CurrentStage();
 }
 
@@ -132,6 +241,8 @@ void ARocketSiteBase::OnRep_CurrentStage()
 			SeatMeshes[i]->SetVisibility(bFinished && i < MaxSeatCapacity);
 		}
 	}
+
+	UpdateCabinSpots();
 
 	const bool bHasHull = CurrentStage >= ERocketStage::Stage2_TitaniumHull;
 	StageMesh->SetStaticMesh(bHasHull ? HullMesh : FrameMesh);
@@ -171,25 +282,18 @@ namespace
 
 void ARocketSiteBase::AttachSeatsToRocket()
 {
-	USceneComponent* RocketRoot = FinishedRocket ? FinishedRocket->GetRootComponent() : nullptr;
-	if (!RocketRoot)
+	// G-14: the chairs stand in the cabin room; the room follows the rocket up at launch (Tick)
+	if (FinishedRocket && FinishedRocket->GetRootComponent())
 	{
-		return;
+		FinishedRocket->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 	}
-	RocketRoot->SetMobility(EComponentMobility::Movable);
-	// Two rings of five inside the hull, each chair facing out to the hull wall
 	for (int32 i = 0; i < SeatMeshes.Num(); ++i)
 	{
-		UStaticMeshComponent* Seat = SeatMeshes[i];
-		if (!Seat)
+		if (UStaticMeshComponent* Seat = SeatMeshes[i])
 		{
-			continue;
+			Seat->AttachToComponent(CabinRoot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			Seat->SetRelativeTransform(CabinSeatLocal(i));
 		}
-		const int32 Ring = i / 5;
-		const float Yaw = (i % 5) * 72.f + Ring * 36.f;
-		const FVector Out = FRotator(0.f, Yaw, 0.f).Vector();
-		Seat->AttachToComponent(RocketRoot, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
-		Seat->SetRelativeLocationAndRotation(Out * 95.f + FVector(0.f, 0.f, 380.f + Ring * 230.f), FRotator(0.f, Yaw, 0.f));
 	}
 }
 
@@ -418,8 +522,28 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// G-14: once the rocket lifts off, the cabin room (and everyone in its chairs) climbs and shakes with it
+	if (bHasLaunched)
+	{
+		if (FinishedRocket)
+		{
+			CabinRoot->SetWorldLocation(CabinOrigin + (FinishedRocket->GetActorLocation() - RocketRestLocation));
+		}
+		if (CabinSpots.Num() > 0 && CabinSpots[0] && CabinSpots[0]->IsUsable())
+		{
+			UpdateCabinSpots(); // clients learn of the launch from bHasLaunched
+		}
+	}
+
 	if (!HasAuthority() || !bLaunchCountdownActive || bHasLaunched)
 	{
+		return;
+	}
+
+	// The last passenger left the game: the rocket does not leave empty
+	if (LivePassengers(SeatedPrisoners) == 0)
+	{
+		bLaunchCountdownActive = false;
 		return;
 	}
 
@@ -451,28 +575,313 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	if (CurrentStage != ERocketStage::Stage5_ReadyToLaunch)
+	// The rocket screen: assembly while it is being built, extra seats any time (also once it is finished);
+	// the way in is the rocket's own door (cabin spot 0)
+	PC->Client_OpenRocketAssemblyUI(this);
+}
+
+void ARocketSiteBase::SpawnCabinSpots()
+{
+	UWorld* World = GetWorld();
+	if (!World || CabinSpots.Num() > 0)
 	{
-		PC->Client_OpenRocketAssemblyUI(this);
+		return;
 	}
-	else if (SeatedPrisoners.Contains(PC->PlayerState))
+	auto Spawn = [&](ERocketCabinSpot Spot, int32 SeatIndex, const FTransform& Where, const FVector& Extent)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Koltugun hazir. Kalkisa %d saniye, roketin yaninda kal!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
-	}
-	else if (SeatedPrisoners.Num() >= MaxSeatCapacity)
+		FActorSpawnParameters Params;
+		Params.Owner = this;
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		Params.ObjectFlags |= RF_Transient;
+		ARocketCabinDoor* Door = World->SpawnActor<ARocketCabinDoor>(ARocketCabinDoor::StaticClass(), Where, Params);
+		if (Door)
+		{
+			Door->Setup(this, Spot, SeatIndex, Extent);
+			CabinSpots.Add(Door);
+		}
+	};
+
+	// 0: the rocket's hatch, on the side of the finished rocket that looks at the console
+	FVector DoorAt = GetActorLocation() + FVector(0.f, 0.f, 100.f);
+	if (FinishedRocket)
 	{
-		PC->Client_OpenRocketAssemblyUI(this); // Full: the same screen sells an extra seat
+		FVector Origin, BoxExtent;
+		FinishedRocket->GetActorBounds(true, Origin, BoxExtent);
+		FVector ToConsole = GetActorLocation() - Origin;
+		ToConsole.Z = 0.f;
+		ToConsole = ToConsole.GetSafeNormal();
+		const float Radius = FMath::Min(BoxExtent.X, BoxExtent.Y);
+		DoorAt = FVector(Origin.X, Origin.Y, GetActorLocation().Z) + ToConsole * (Radius * 0.8f) + FVector(0.f, 0.f, 130.f);
 	}
-	else if (BoardRocket(PC))
+	Spawn(ERocketCabinSpot::Enter, INDEX_NONE, FTransform(DoorAt), FVector(90.f, 90.f, 130.f));
+
+	// 1: the cabin's own door, inside the room
+	USceneComponent* Cabin = CabinRoot;
+	Spawn(ERocketCabinSpot::Exit, INDEX_NONE, FTransform(Cabin->GetComponentTransform().TransformPosition(CabinExitLocal)), CabinExitExtent);
+
+	// 2: the console's launch button
+	Spawn(ERocketCabinSpot::Launch, INDEX_NONE, FTransform(CabinConsole->GetComponentLocation() + FVector(0.f, 0.f, 110.f)), FVector(60.f, 70.f, 40.f));
+
+	// 3..: one per chair
+	for (int32 i = 0; i < SeatMeshes.Num(); ++i)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Rokete bindin! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
+		if (SeatMeshes[i])
+		{
+			Spawn(ERocketCabinSpot::Seat, i, FTransform(SeatMeshes[i]->GetComponentTransform().TransformPosition(FVector(20.f, 0.f, 60.f))), CabinSeatExtent);
+		}
 	}
+	// The spots ride with the cabin at launch
+	for (int32 i = 1; i < CabinSpots.Num(); ++i)
+	{
+		CabinSpots[i]->AttachToComponent(CabinRoot, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	UpdateCabinSpots();
+}
+
+void ARocketSiteBase::UpdateCabinSpots()
+{
+	const bool bOpen = CurrentStage == ERocketStage::Stage5_ReadyToLaunch && !bHasLaunched;
+	for (ARocketCabinDoor* Spot : CabinSpots)
+	{
+		if (!Spot)
+		{
+			continue;
+		}
+		const bool bSeatShown = Spot->GetSpot() != ERocketCabinSpot::Seat || Spot->GetSeatIndex() < MaxSeatCapacity;
+		// The way out stays open after launch for nobody: everyone left inside is a passenger
+		Spot->SetUsable(bOpen && bSeatShown);
+	}
+}
+
+ARocketCabinDoor* ARocketSiteBase::GetCabinSpot(int32 Index) const
+{
+	return CabinSpots.IsValidIndex(Index) ? CabinSpots[Index].Get() : nullptr;
+}
+
+FVector ARocketSiteBase::GetCabinLocation() const
+{
+	return CabinRoot ? CabinRoot->GetComponentLocation() : CabinOrigin;
+}
+
+bool ARocketSiteBase::IsInCabin(const AActor* Actor) const
+{
+	return Actor && FVector::DistSquared(Actor->GetActorLocation(), GetCabinLocation()) < FMath::Square(CabinInsideRadius);
+}
+
+FVector ARocketSiteBase::GetOutsideSpot() const
+{
+	// In front of the console, on the side the prisoners come from
+	return GetActorLocation() + GetActorForwardVector() * 170.f + FVector(0.f, 0.f, 95.f);
+}
+
+void ARocketSiteBase::UseCabinSpot(APC_PrisonerController* Player, ARocketCabinDoor* Spot)
+{
+	APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	if (!HasAuthority() || !Spot || !Pawn || !Player->PlayerState || bHasLaunched || CurrentStage != ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return;
+	}
+
+	// How far: the server's own measure
+	if (FVector::DistSquared(Pawn->GetActorLocation(), Spot->GetActorLocation()) > FMath::Square(CabinUseDistance))
+	{
+		return;
+	}
+
+	// How often
+	const double Now = GetWorld()->GetTimeSeconds();
+	double& Last = LastCabinUse.FindOrAdd(Player->PlayerState, -100.0);
+	if (Now - Last < CabinUseInterval)
+	{
+		return;
+	}
+	Last = Now;
+
+	const bool bSeated = SeatedPrisoners.Contains(Player->PlayerState);
+	switch (Spot->GetSpot())
+	{
+	case ERocketCabinSpot::Enter:
+		EnterCabin(Player);
+		break;
+	case ERocketCabinSpot::Exit:
+		if (bSeated)
+		{
+			LeaveRocketSeat(Player);
+		}
+		else
+		{
+			ExitCabin(Player);
+		}
+		break;
+	case ERocketCabinSpot::Launch:
+		if (bLaunchCountdownActive)
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri sayim basladi: %d saniye!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
+		}
+		else if (LivePassengers(SeatedPrisoners) == 0)
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Once biri koltuguna otursun.")), ENotifySeverity::Warning);
+		}
+		else
+		{
+			Player->Client_OpenRocketLaunchConfirm(this);
+		}
+		break;
+	case ERocketCabinSpot::Seat:
+		if (bSeated)
+		{
+			LeaveRocketSeat(Player);
+		}
+		else if (LivePassengers(SeatedPrisoners) >= MaxSeatCapacity || FindFreeSeat(Spot->GetSeatIndex()) == INDEX_NONE)
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Koltuklar dolu. Disaridaki roket panelinden yeni koltuk eklenebilir.")), ENotifySeverity::Warning);
+		}
+		else if (BoardRocket(Player, Spot->GetSeatIndex()))
+		{
+			const FString Msg = bLaunchCountdownActive
+				? FString::Printf(TEXT("Koltuguna oturdun! Kalkisa %d saniye."), FMath::CeilToInt(LaunchCountdownRemaining))
+				: FString(TEXT("Koltuguna oturdun. Herkes hazirsa konsoldaki kalkis dugmesine basin."));
+			Player->Client_ShowStatusMessage(FText::FromString(Msg), ENotifySeverity::Success);
+		}
+		break;
+	}
+}
+
+bool ARocketSiteBase::EnterCabin(APC_PrisonerController* Player)
+{
+	ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	if (!HasAuthority() || !Prisoner || bHasLaunched || CurrentStage != ERocketStage::Stage5_ReadyToLaunch || IsInCabin(Prisoner))
+	{
+		return false;
+	}
+	const FRotator Facing(0.f, CabinYaw + CabinArriveYaw, 0.f);
+	const FVector Arrive = CabinRoot->GetComponentTransform().TransformPosition(CabinArriveLocal) + FVector(0.f, 0.f, Prisoner->GetSimpleCollisionHalfHeight() + 5.f);
+	TeleportPrisoner(Prisoner, Player, Arrive, Facing);
+	Player->Client_ShowStatusMessage(FText::FromString(TEXT("Roketin icindesin. Bir koltuga otur ve kemerini bagla!")), ENotifySeverity::Success);
+	return true;
+}
+
+bool ARocketSiteBase::ExitCabin(APC_PrisonerController* Player)
+{
+	ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	if (!HasAuthority() || !Prisoner || !IsInCabin(Prisoner))
+	{
+		return false;
+	}
+	if (Prisoner->IsSeated())
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(TEXT("Kemerin bagli, kalkisi bekle.")), ENotifySeverity::Warning);
+		return false;
+	}
+	const FRotator Facing(0.f, GetActorRotation().Yaw + 180.f, 0.f);
+	TeleportPrisoner(Prisoner, Player, GetOutsideSpot(), Facing);
+	return true;
+}
+
+bool ARocketSiteBase::ConfirmLaunch(APC_PrisonerController* Player)
+{
+	ACH_Prisoner* Pawn = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	ARocketCabinDoor* Button = GetCabinSpot(2);
+	// Who: an awake prisoner in the cabin. How far: at the console, by the server's measure
+	if (!HasAuthority() || !Pawn || !Player->PlayerState || !Button || Pawn->IsTased() || !IsInCabin(Pawn)
+		|| bHasLaunched || bLaunchCountdownActive || CurrentStage != ERocketStage::Stage5_ReadyToLaunch
+		|| FVector::DistSquared(Pawn->GetActorLocation(), Button->GetActorLocation()) > FMath::Square(CabinUseDistance))
+	{
+		return false;
+	}
+	// How often: shares the cabin [E] rate
+	const double Now = GetWorld()->GetTimeSeconds();
+	double& Last = LastCabinUse.FindOrAdd(Player->PlayerState, -100.0);
+	if (Now - Last < CabinUseInterval)
+	{
+		return false;
+	}
+	Last = Now;
+	if (LivePassengers(SeatedPrisoners) == 0)
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(TEXT("Once biri koltuguna otursun.")), ENotifySeverity::Warning);
+		return false;
+	}
+	return StartLaunchCountdown(LaunchConfirmDelay);
+}
+
+bool ARocketSiteBase::StartLaunchCountdown(float Seconds)
+{
+	if (!HasAuthority() || bHasLaunched || bLaunchCountdownActive || CurrentStage != ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return false;
+	}
+	bLaunchCountdownActive = true;
+	LaunchCountdownRemaining = FMath::Max(0.f, Seconds);
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Koltuguna otur!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
+		}
+	}
+	return true;
+}
+
+bool ARocketSiteBase::LeaveRocketSeat(APC_PrisonerController* Player)
+{
+	ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	if (!HasAuthority() || !Prisoner || bHasLaunched || !SeatedPrisoners.Contains(Player->PlayerState))
+	{
+		return false;
+	}
+	SeatedPrisoners.Remove(Player->PlayerState);
+	Prisoner->LeaveSeat();
+	Player->Client_ShowStatusMessage(FText::FromString(TEXT("Koltuktan kalktin.")), ENotifySeverity::Info);
+
+	// Nobody left in a chair: the rocket does not leave empty
+	if (bLaunchCountdownActive && LivePassengers(SeatedPrisoners) == 0)
+	{
+		bLaunchCountdownActive = false;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kalkis iptal: koltukta kimse kalmadi.")), ENotifySeverity::Warning);
+			}
+		}
+	}
+	return true;
+}
+
+int32 ARocketSiteBase::FindFreeSeat(int32 PreferredSeat) const
+{
+	auto IsTaken = [this](int32 Index)
+	{
+		const USceneComponent* Seat = GetSeatComponent(Index);
+		for (const APlayerState* PS : SeatedPrisoners)
+		{
+			const APawn* P = PS ? PS->GetPawn() : nullptr;
+			if (P && P->GetRootComponent() && P->GetRootComponent()->GetAttachParent() == Seat)
+			{
+				return true;
+			}
+		}
+		return false;
+	};
+	if (PreferredSeat >= 0 && PreferredSeat < MaxSeatCapacity && !IsTaken(PreferredSeat))
+	{
+		return PreferredSeat;
+	}
+	for (int32 i = 0; i < FMath::Min(MaxSeatCapacity, SeatMeshes.Num()); ++i)
+	{
+		if (!IsTaken(i))
+		{
+			return i;
+		}
+	}
+	return INDEX_NONE;
 }
 
 FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 {
 	return (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
-		? FText::FromString(TEXT("[E] Rokete Bin"))
+		? FText::FromString(TEXT("[E] Roket Paneli: Koltuk Ekle"))
 		: FText::FromString(TEXT("[E] Roket Montaji: ") + GetPartLabel(GetNextPartId()));
 }
 
@@ -590,38 +999,35 @@ void ARocketSiteBase::UpgradeSeatCapacity(int32 NewCapacity)
 	}
 }
 
-bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player)
+bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player, int32 PreferredSeat)
 {
 	if (!HasAuthority() || !Player || !Player->PlayerState || bHasLaunched)
 	{
 		return false;
 	}
 
+	// A passenger who left the game frees his seat
+	SeatedPrisoners.RemoveAll([](const TObjectPtr<APlayerState>& PS) { return PS == nullptr; });
+
 	if (SeatedPrisoners.Num() >= MaxSeatCapacity || SeatedPrisoners.Contains(Player->PlayerState))
+	{
+		return false;
+	}
+	const int32 SeatIndex = FindFreeSeat(PreferredSeat);
+	if (SeatIndex == INDEX_NONE)
 	{
 		return false;
 	}
 
 	SeatedPrisoners.Add(Player->PlayerState);
 
-	// F5-05: the prisoner sits in his chair inside the rocket and rides it from now on
+	// F5-05 / G-14: the prisoner goes into the cabin room, sits in his chair and rides the rocket from now on
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn()))
 	{
-		Prisoner->SitInSeat(GetSeatComponent(SeatedPrisoners.Num() - 1), ERYSeatPose::Rocket);
+		Prisoner->SitInSeat(GetSeatComponent(SeatIndex), ERYSeatPose::Rocket);
 	}
 
-	// The clock starts with the first passenger, so the rocket never leaves empty
-	if (!bLaunchCountdownActive)
-	{
-		bLaunchCountdownActive = true;
-		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-		{
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Silodaki konsola kos ve bin!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
-			}
-		}
-	}
+	// G-14: no clock any more; the rocket leaves when someone presses the cabin console's button and says yes
 	return true;
 }
 
@@ -634,6 +1040,18 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 
 	bHasLaunched = true;
 	bLaunchCountdownActive = false;
+	UpdateCabinSpots();
+
+	// G-14: whoever is in the cabin without a seat is put out on the pad; the cabin leaves with the passengers only
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
+		ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
+		if (Prisoner && !Prisoner->IsSeated() && IsInCabin(Prisoner))
+		{
+			TeleportPrisoner(Prisoner, PC, GetOutsideSpot(), FRotator(0.f, GetActorRotation().Yaw + 180.f, 0.f));
+		}
+	}
 
 	Multicast_TriggerLaunchFX();
 

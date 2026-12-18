@@ -54,7 +54,8 @@ def s_board():
     st.upgrade_seat_capacity(4)
     S["b0"] = st.board_rocket(T.pc(0))
     S["b1"] = st.board_rocket(S["copy"].get_controller())
-    st.set_editor_property("launch_countdown_remaining", 6.0)
+    # G-14: boarding no longer starts the clock; the cabin console's button does (after "are you sure?")
+    S["countdown"] = st.start_launch_countdown(6.0)
 
 
 def seat_of(k, p):
