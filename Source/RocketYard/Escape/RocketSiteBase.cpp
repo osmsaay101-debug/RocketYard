@@ -230,10 +230,40 @@ void ARocketSiteBase::BeginPlay()
 	PaintRig();
 }
 
+void ARocketSiteBase::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	// G-15: the editor shows the rig where RigOffset / RigYaw put it, with the art meshes
+	ApplyRigArt();
+}
+
+void ARocketSiteBase::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(ResultTimerHandle);
+	}
+	// G-15: the worker is not left movement-locked at a rig that is gone
+	if (HasAuthority())
+	{
+		ServerEndRigSession(ERYTactileEndReason::Interrupted);
+	}
+	// G-14: the [E] spots this machine spawned go with the site
+	for (ARocketCabinDoor* Spot : CabinSpots)
+	{
+		if (IsValid(Spot))
+		{
+			Spot->Destroy();
+		}
+	}
+	CabinSpots.Reset();
+	Super::EndPlay(EndPlayReason);
+}
+
 void ARocketSiteBase::OnRep_CurrentStage()
 {
 	const bool bFinished = CurrentStage == ERocketStage::Stage5_ReadyToLaunch;
-	if (FinishedRocket)
+	if (IsValid(FinishedRocket))
 	{
 		FinishedRocket->SetActorHiddenInGame(!bFinished);
 		FinishedRocket->SetActorEnableCollision(bFinished);
@@ -289,7 +319,7 @@ namespace
 void ARocketSiteBase::AttachSeatsToRocket()
 {
 	// G-14: the chairs stand in the cabin room; the room follows the rocket up at launch (Tick)
-	if (FinishedRocket && FinishedRocket->GetRootComponent())
+	if (IsValid(FinishedRocket) && FinishedRocket->GetRootComponent())
 	{
 		FinishedRocket->GetRootComponent()->SetMobility(EComponentMobility::Movable);
 	}
@@ -308,18 +338,42 @@ USceneComponent* ARocketSiteBase::GetSeatComponent(int32 SeatIndex) const
 	return SeatMeshes.IsValidIndex(SeatIndex) ? SeatMeshes[SeatIndex].Get() : nullptr;
 }
 
-FName ARocketSiteBase::GetNextPartId() const
+void ARocketSiteBase::RefreshPartCache() const
 {
+	// G-15: the rig asks for the part and its steps every frame; the DataTable is scanned only when the stage changes
+	if (bPartCacheValid && CachedPartStage == CurrentStage)
+	{
+		return;
+	}
+	bPartCacheValid = true;
+	CachedPartStage = CurrentStage;
+	CachedPartId = NAME_None;
+	CachedSteps.Reset();
 	if (CurrentStage >= ERocketStage::Stage5_ReadyToLaunch)
 	{
-		return NAME_None;
+		return;
 	}
 	const ERocketStage Next = static_cast<ERocketStage>(static_cast<uint8>(CurrentStage) + 1);
 	if (const FRocketPartRow* Row = FindPartRow([Next](const FRocketPartRow& R) { return R.UnlocksStage == Next; }))
 	{
-		return Row->PartId;
+		CachedPartId = Row->PartId;
 	}
-	return NAME_None;
+	if (!CachedPartId.IsNone())
+	{
+		CachedSteps = GetAssemblySteps(CachedPartId);
+	}
+}
+
+FName ARocketSiteBase::GetNextPartId() const
+{
+	RefreshPartCache();
+	return CachedPartId;
+}
+
+const TArray<ERocketAssemblyStep>& ARocketSiteBase::GetCurrentSteps() const
+{
+	RefreshPartCache();
+	return CachedSteps;
 }
 
 TArray<ERocketAssemblyStep> ARocketSiteBase::GetAssemblySteps(FName PartId)
@@ -352,12 +406,32 @@ void ARocketSiteBase::HandleAssemblyInput(APC_PrisonerController* Player, bool b
 {
 	APlayerState* PS = Player ? Player->PlayerState.Get() : nullptr;
 	const FName PartId = GetNextPartId();
-	if (!HasAuthority() || !PS || PartId.IsNone())
+	if (!HasAuthority() || !PS || PartId.IsNone() || bHasLaunched)
 	{
 		return;
 	}
 	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Player->GetPawn());
-	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!Prisoner || Prisoner->IsTased() || Prisoner->IsSeated())
+	{
+		return; // a stunned or seated prisoner works nothing
+	}
+	// G-15: the panel's key and the rig never run at once. Someone else at the rig has it; a player at the rig works
+	// with his hands there, not with the panel's key
+	if (!CanUseRig(Player))
+	{
+		if (bPressed)
+		{
+			const APlayerState* Busy = RigPlayer;
+			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Montaj tezgahinda %s calisiyor. Bitirmesini bekle."),
+				IsValid(Busy) ? *Busy->GetPlayerName() : TEXT("biri"))), ENotifySeverity::Warning);
+		}
+		return;
+	}
+	if (const URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player); Tactile && Tactile->IsWorkingAt(this))
+	{
+		return;
+	}
+	const UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	if (!HasPartReady(PartId) && !(Stash && Stash->CountItem(true, PartId) > 0))
 	{
 		if (bPressed)
@@ -380,6 +454,12 @@ void ARocketSiteBase::HandleAssemblyInput(APC_PrisonerController* Player, bool b
 		Entry->PartId = PartId;
 	}
 
+	// The rig's own hold (torch or pump) is still on in this progress: the panel's key waits for it
+	if (Entry->bPumping || Entry->WeldState == ERocketWeldState::Arc || Entry->WeldState == ERocketWeldState::Cut)
+	{
+		return;
+	}
+
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now - Entry->LastInputTime < 0.03)
 	{
@@ -387,7 +467,7 @@ void ARocketSiteBase::HandleAssemblyInput(APC_PrisonerController* Player, bool b
 	}
 	Entry->LastInputTime = Now;
 
-	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(PartId);
+	const TArray<ERocketAssemblyStep>& Steps = GetCurrentSteps();
 	const ERocketAssemblyStep Kind = Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)];
 	auto Tell = [Player](const FString& Msg, ENotifySeverity Severity)
 	{
@@ -479,7 +559,23 @@ void ARocketSiteBase::ServerFinishStep(APC_PrisonerController* Player, FRocketAs
 	{
 		Player->Client_ShowStatusMessage(FText::FromString(Msg), Severity);
 	};
-	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(PartId);
+	auto EndRig = [this, Player](ERYTactileEndReason Reason)
+	{
+		// G-15: the worker steps back from the rig (the next part is a new [E])
+		if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player); Tactile && Tactile->IsWorkingAt(this))
+		{
+			Tactile->ServerEndSession(Reason);
+		}
+	};
+	// A progress for a part that is no longer the next one (a teammate fitted it): nothing to advance
+	if (PartId != GetNextPartId())
+	{
+		AssemblyProgress.RemoveAll([PartId](const FRocketAssemblyProgress& E) { return E.PartId == PartId; });
+		EndRig(ERYTactileEndReason::Interrupted);
+		ForceNetUpdate();
+		return;
+	}
+	const TArray<ERocketAssemblyStep> Steps = GetCurrentSteps(); // a copy: fitting the part changes the stage
 	const int32 Done = Entry.StepIndex + 1;
 	Entry.StepIndex = Done;
 	Entry.BoltsDone = 0;
@@ -488,6 +584,10 @@ void ARocketSiteBase::ServerFinishStep(APC_PrisonerController* Player, FRocketAs
 	Entry.WeldBead = 0;
 	Entry.WeldState = ERocketWeldState::Idle;
 	Entry.bPumping = false;
+	Entry.LastBeadTime = 0.0;
+	Entry.WeldHeat = 0.f;
+	// The step may have ended on a press (the last bolt): that hold must not start the torch of the next step
+	Entry.bWaitForRelease = true;
 	if (Done < Steps.Num())
 	{
 		const bool bAtRig = RigWorker.Get() == Player;
@@ -503,11 +603,13 @@ void ARocketSiteBase::ServerFinishStep(APC_PrisonerController* Player, FRocketAs
 		Tell(GetNextPartId().IsNone()
 			? FString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz."))
 			: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *GetPartLabel(GetNextPartId())), ENotifySeverity::Success);
-		// G-15: the part is in; the worker steps back from the rig (the next part is a new [E])
-		if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player); Tactile && Tactile->IsWorkingAt(this))
-		{
-			Tactile->ServerEndSession(ERYTactileEndReason::Finished);
-		}
+		EndRig(ERYTactileEndReason::Finished);
+	}
+	else
+	{
+		// The part went missing at the last moment: the work is lost, the worker is not left stuck at the rig
+		Tell(FString::Printf(TEXT("'%s' takilamadi: parca ekipte yok."), *GetPartLabel(PartId)), ENotifySeverity::Warning);
+		EndRig(ERYTactileEndReason::Interrupted);
 	}
 	ForceNetUpdate();
 }
@@ -566,7 +668,7 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	// G-14: once the rocket lifts off, the cabin room (and everyone in its chairs) climbs and shakes with it
 	if (bHasLaunched)
 	{
-		if (FinishedRocket)
+		if (IsValid(FinishedRocket))
 		{
 			CabinRoot->SetWorldLocation(CabinOrigin + (FinishedRocket->GetActorLocation() - RocketRestLocation));
 		}
@@ -618,6 +720,11 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 	}
 
 	// G-15: with the part ready the assembly is done with the hands at the rig (a tactile session)
+	// Who: a stunned or seated prisoner uses nothing here
+	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()); Prisoner && (Prisoner->IsTased() || Prisoner->IsSeated()))
+	{
+		return;
+	}
 	if (HasAuthority() && CurrentStage < ERocketStage::Stage5_ReadyToLaunch && PlayerHasPart(PC, GetNextPartId()))
 	{
 		URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
@@ -628,29 +735,41 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 		}
 		if (Tactile && Pawn && CanUseRig(PC))
 		{
-			// How far: the server's own measure, the same reach as the assembly key (TactileRange)
+			// How far: the server's own measure from the rig, the reach of the session (TactileRange)
 			if (FVector::Dist(Pawn->GetActorLocation(), TactileAnchor()) > TactileRange())
 			{
 				return;
 			}
-			if (Tactile->ServerBeginSession(this))
+			FRocketAssemblyProgress* Entry = ServerEntryFor(PC);
+			if (!Entry)
 			{
-				RigWorker = PC;
-				RigPlayer = PC->PlayerState;
-				if (FRocketAssemblyProgress* Entry = ServerEntryFor(PC))
-				{
-					const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(Entry->PartId);
-					PC->Client_ShowStatusMessage(FText::FromString(StepHint(Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)])), ENotifySeverity::Info);
-				}
-				ForceNetUpdate();
+				return;
 			}
+			// The rig's state is set before the session starts: the host's own client begins it at once
+			RigWorker = PC;
+			RigWorkerPS = PC->PlayerState;
+			RigPlayer = PC->PlayerState;
+			LastRigActivityTime = GetWorld()->GetTimeSeconds();
+			Entry->bHolding = false; // a panel key hold does not carry over to the hands
+			Entry->bPumping = false;
+			Entry->bWaitForRelease = false;
+			const ERocketAssemblyStep Kind = GetCurrentSteps()[FMath::Clamp(Entry->StepIndex, 0, GetCurrentSteps().Num() - 1)];
+			if (!Tactile->ServerBeginSession(this))
+			{
+				RigWorker = nullptr;
+				RigWorkerPS = nullptr;
+				return;
+			}
+			// The one hint on starting (TactileHint stays empty so the base does not cover it)
+			PC->Client_ShowStatusMessage(FText::FromString(StepHint(Kind) + TEXT("   [E] Birak")), ENotifySeverity::Info);
+			ForceNetUpdate();
 			return;
 		}
 		if (Tactile && !CanUseRig(PC))
 		{
 			const APlayerState* Busy = RigPlayer;
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Montaj tezgahinda %s calisiyor. Bitirmesini bekle."),
-				Busy ? *Busy->GetPlayerName() : TEXT("biri"))), ENotifySeverity::Warning);
+				IsValid(Busy) ? *Busy->GetPlayerName() : TEXT("biri"))), ENotifySeverity::Warning);
 			return;
 		}
 	}
@@ -683,7 +802,7 @@ void ARocketSiteBase::SpawnCabinSpots()
 
 	// 0: the rocket's hatch, on the side of the finished rocket that looks at the console
 	FVector DoorAt = GetActorLocation() + FVector(0.f, 0.f, 100.f);
-	if (FinishedRocket)
+	if (IsValid(FinishedRocket))
 	{
 		FVector Origin, BoxExtent;
 		FinishedRocket->GetActorBounds(true, Origin, BoxExtent);
@@ -1140,12 +1259,15 @@ void ARocketSiteBase::ExecuteRocketLaunch()
 
 	Multicast_TriggerLaunchFX();
 
-	FTimerHandle ResultTimer;
-	GetWorldTimerManager().SetTimer(ResultTimer, this, &ARocketSiteBase::ShowMatchResults, ResultDelay, false);
+	GetWorldTimerManager().SetTimer(ResultTimerHandle, this, &ARocketSiteBase::ShowMatchResults, ResultDelay, false);
 }
 
 void ARocketSiteBase::ShowMatchResults()
 {
+	if (!GetWorld())
+	{
+		return;
+	}
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 	{
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))

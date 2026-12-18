@@ -9,6 +9,7 @@
 #      sees the beads and the arc light, and the last bead fits the frame (stage 1); the session ends
 #   4) fuel tanks (stage 2 -> 3): bolts again, then holding on the filler neck pumps (the client's gauge needle
 #      climbs), past FuelMax the tank spills (reset), released in the green band the step is done (stage 3)
+#   5) a worker who does nothing at the rig past RigIdleTimeout is sent away (the rig is free again)
 import os, sys, traceback, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -278,8 +279,8 @@ def bolt_steps():
 
 def c_overheat():
     p = prog(0)
-    T.check("weld: held on one spot the arc lays at most two beads, then the seam overheats %s" % {k: p[k] for k in ("bead", "weld", "overheat")},
-            p["bead"] <= 2 and p["weld"] == "OVERHEATED" and p["overheat"] == 1, str(p))
+    T.check("weld: held on one spot the arc lays one bead (forward only), then the seam overheats %s" % {k: p[k] for k in ("bead", "weld", "overheat")},
+            p["bead"] <= 1 and p["weld"] == "OVERHEATED" and p["overheat"] == 1, str(p))
     S["bead_after_overheat"] = p["bead"]
     snap(1, "weld_overheat")
 
@@ -396,6 +397,18 @@ def c_fuel_done():
     snap(1, "rig_after_fuel")
 
 
+def s_idle_setup():
+    # the next part ready, a short idle limit: a worker who does nothing loses the rig
+    site(0).set_editor_property("rig_idle_timeout", 1.5)
+    give_part(str(site(0).get_next_part_id()))
+    interact(client_ctrl())
+
+
+def c_idle_ended():
+    T.check("server: a worker idle past RigIdleTimeout is sent away from the rig (session over, rig free)",
+            not server_session() and site(0).get_editor_property("current_stage") == members()[3])
+
+
 def fuel_steps():
     st = [(0.3, guard(s_to_stage2)), (0.5, guard(s_begin)), ("until", 3.0, cond(server_session), "second session"), (0.3, guard(c_session2))]
     for i in range(4):
@@ -409,6 +422,10 @@ def fuel_steps():
     st += [(0.0, guard(aim_fn(nozzle))), (0.1, guard(press)), (0.6, guard(aim_fn(aim_away))), (0.4, guard(c_slipped)), (0.0, guard(release))]
     # into the band from what is left in the tank
     st += [(0.3, guard(aim_fn(nozzle))), (0.1, guard(s_fill_to_band)), (4.5, guard(c_fuel_done))]
+    # 5) idle at the rig
+    st += [(0.5, guard(s_idle_setup)), ("until", 3.0, cond(server_session), "idle session"),
+           (0.0, guard(lambda: T.check("server: [E] with the next part ready started a session (idle test)", server_session()))),
+            ("until", 4.0, cond(lambda: not server_session()), "idle session ended"), (0.2, guard(c_idle_ended))]
     return st
 
 

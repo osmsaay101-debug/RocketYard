@@ -206,6 +206,24 @@ void ARocketSiteBase::ApplyRigArt()
 	Use(FuelTank, FuelTankMesh);
 	Use(GaugeDial, GaugeDialMesh);
 	Use(GaugeNeedle, GaugeNeedleMesh);
+	// The engine shapes need turning / centring; an art mesh is authored in place (dial facing +X, needle pivot at the hub)
+	if (GaugeDial && GaugeDialMesh)
+	{
+		GaugeDial->SetRelativeRotation(FRotator::ZeroRotator);
+	}
+	if (GaugeNeedle && GaugeNeedleMesh)
+	{
+		GaugeNeedle->SetRelativeLocation(FVector::ZeroVector);
+	}
+	// An art frame brings its own legs
+	for (UStaticMeshComponent* Leg : RigLegs)
+	{
+		if (Leg)
+		{
+			Leg->SetVisibility(!RigFrameMesh);
+			Leg->SetCollisionEnabled(RigFrameMesh ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+		}
+	}
 
 	// The rig stands where the level designer put it (RigOffset / RigYaw may be edited on the instance)
 	if (RigRoot)
@@ -282,7 +300,12 @@ void ARocketSiteBase::PaintRig()
 		if (UStaticMeshComponent* Bead = WeldBeadMeshes[i])
 		{
 			BeadGlowMIDs[i] = URYTactileFX::Paint(Bead, FLinearColor(1.f, 0.85f, 0.6f), 30.f);
-			BeadPaintMIDs[i] = URYTactileFX::Paint(Bead, CooledBead, 0.f);
+			// An art bead keeps its own material once cooled (SetBeadLook clears the override then)
+			BeadPaintMIDs[i] = WeldBeadMesh ? nullptr : URYTactileFX::Paint(Bead, CooledBead, 0.f);
+			if (WeldBeadMesh)
+			{
+				Bead->EmptyOverrideMaterials();
+			}
 		}
 	}
 	VisBoltGlowIndex = -2;
@@ -400,7 +423,35 @@ FString ARocketSiteBase::StepHint(ERocketAssemblyStep Kind)
 
 FText ARocketSiteBase::TactileHint() const
 {
-	return FText::FromString(TEXT("[Sol Tik] Calis   [E] Birak"));
+	// Empty on purpose: the server sends the step's own instruction when the session starts (Interact), and a hint
+	// from here would cover it on whichever machine runs the session's start last
+	return FText::GetEmpty();
+}
+
+FVector ARocketSiteBase::TactileAnchor() const
+{
+	return RigRoot ? RigRoot->GetComponentLocation() : GetActorLocation();
+}
+
+bool ARocketSiteBase::IsFrontView(const FRYTactileAim& Aim) const
+{
+	// The boards face the rig's +X: the view must come at them from the front
+	const FVector Normal = RigRoot ? RigRoot->GetForwardVector() : GetActorForwardVector();
+	return FVector::DotProduct(Aim.ViewDir, Normal) < -0.1f;
+}
+
+void ARocketSiteBase::ServerEndRigSession(ERYTactileEndReason Reason)
+{
+	APC_PrisonerController* PC = RigWorker.Get();
+	if (URYTactileComponent* Tactile = PC ? URYTactileComponent::FindFor(PC) : nullptr; Tactile && Tactile->IsWorkingAt(this))
+	{
+		Tactile->ServerEndSession(Reason); // TactileServerEnded clears the worker and his holds
+	}
+	if (RigWorker.Get() == PC)
+	{
+		RigWorker = nullptr;
+		RigWorkerPS = nullptr;
+	}
 }
 
 void ARocketSiteBase::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
@@ -409,17 +460,29 @@ void ARocketSiteBase::TactileServerInput(APC_PrisonerController* PC, ERYTactileA
 	{
 		return;
 	}
-	FRocketAssemblyProgress* Entry = ServerEntryFor(PC);
 	URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
-	if (!Entry || !PlayerHasPart(PC, Entry->PartId))
+	auto Refuse = [Tactile]()
 	{
 		if (Tactile)
 		{
-			Tactile->ServerEndSession(ERYTactileEndReason::Interrupted); // the part is gone (fitted by a teammate)
+			Tactile->ServerEndSession(ERYTactileEndReason::Interrupted);
 		}
+	};
+	// Who: only the one worker of the rig (sessions start in Interact, which takes the rig for him)
+	if (RigWorker.IsValid() && RigWorker.Get() != PC)
+	{
+		Refuse();
+		return;
+	}
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn());
+	FRocketAssemblyProgress* Entry = ServerEntryFor(PC);
+	if (!Entry || !PlayerHasPart(PC, Entry->PartId) || !Prisoner || Prisoner->IsTased() || bHasLaunched)
+	{
+		Refuse(); // the part is gone (fitted by a teammate), or the worker was stunned
 		return;
 	}
 	RigWorker = PC;
+	RigWorkerPS = PC->PlayerState;
 	RigPlayer = PC->PlayerState;
 
 	auto Tell = [PC](const FString& Msg, ENotifySeverity Severity)
@@ -427,7 +490,13 @@ void ARocketSiteBase::TactileServerInput(APC_PrisonerController* PC, ERYTactileA
 		PC->Client_ShowStatusMessage(FText::FromString(Msg), Severity);
 	};
 	const double Now = GetWorld()->GetTimeSeconds();
-	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(Entry->PartId);
+	LastRigActivityTime = Now;
+	if (Action == ERYTactileAction::Press || Action == ERYTactileAction::Release)
+	{
+		// A fresh press means the button went up: the hold that finished the last step is over
+		Entry->bWaitForRelease = false;
+	}
+	const TArray<ERocketAssemblyStep>& Steps = GetCurrentSteps();
 	const ERocketAssemblyStep Kind = Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)];
 
 	switch (Kind)
@@ -447,21 +516,20 @@ void ARocketSiteBase::TactileServerInput(APC_PrisonerController* PC, ERYTactileA
 				Tell(TEXT("Dikis hala kizgin, biraz sogusun."), ENotifySeverity::Warning);
 				break;
 			}
-			// The arc strikes; the tick decides from here on what the torch does at the seam
+			// The arc strikes; the tick decides from here on what the torch does at the seam (the heat stays)
 			Entry->WeldState = ERocketWeldState::Arc;
-			Entry->LastBeadTime = Now;
 		}
 		else if (Action == ERYTactileAction::Release && Entry->WeldState != ERocketWeldState::Overheated)
 		{
-			Entry->WeldState = ERocketWeldState::Idle; // an overheated seam starts cooling in the tick
+			Entry->WeldState = ERocketWeldState::Idle; // an overheated seam cools in the tick
 		}
 		break;
 
 	case ERocketAssemblyStep::Fuel:
 		if (Action == ERYTactileAction::Press)
 		{
-			// Where: the hose goes in only when the server sees the player look at the filler neck
-			if (Aim.DistanceToRay(GetFuelNozzleLocation()) <= NozzleAimTolerance)
+			// Where: the hose goes in only when the server sees the player look at the filler neck from the front
+			if (IsFrontView(Aim) && Aim.DistanceToRay(GetFuelNozzleLocation()) <= NozzleAimTolerance)
 			{
 				Entry->bPumping = true;
 			}
@@ -490,8 +558,8 @@ void ARocketSiteBase::ServerBoltPress(APC_PrisonerController* PC, FRocketAssembl
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	const int32 Target = FMath::Clamp(Entry.BoltsDone, 0, RigBolts - 1);
-	// Where: the server's own view ray must pass the head of the bolt in turn
-	if (Aim.DistanceToRay(GetBoltLocation(Target)) > BoltAimTolerance)
+	// Where: the server's own view ray must pass the head of the bolt in turn, seen from the front of the panel
+	if (!IsFrontView(Aim) || Aim.DistanceToRay(GetBoltLocation(Target)) > BoltAimTolerance)
 	{
 		++Entry.MissCount; // a clank on the plate, no turn
 		return;
@@ -518,16 +586,22 @@ void ARocketSiteBase::TactileServerEnded(APC_PrisonerController* PC, ERYTactileE
 	{
 		return;
 	}
+	const APlayerState* PS = PC ? PC->PlayerState.Get() : nullptr;
+	if (!PC && !RigWorker.IsValid())
+	{
+		PS = RigWorkerPS.Get(); // the worker's controller went first (he left the game): his state from the start
+	}
 	if (RigWorker.Get() == PC)
 	{
 		RigWorker = nullptr;
+		RigWorkerPS = nullptr;
 	}
-	const APlayerState* PS = PC ? PC->PlayerState.Get() : nullptr;
 	for (FRocketAssemblyProgress& Entry : AssemblyProgress)
 	{
 		if (PS && Entry.Player == PS)
 		{
 			Entry.bPumping = false;
+			Entry.bWaitForRelease = false;
 			if (Entry.WeldState != ERocketWeldState::Overheated)
 			{
 				Entry.WeldState = ERocketWeldState::Idle; // an overheated seam cools in the tick
@@ -539,146 +613,191 @@ void ARocketSiteBase::TactileServerEnded(APC_PrisonerController* PC, ERYTactileE
 
 void ARocketSiteBase::ServerTickRig(float DeltaSeconds)
 {
-	const double Now = GetWorld()->GetTimeSeconds();
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
 
-	// An overheated seam cools WeldCoolTime after the torch is off (released, stepped back or gone)
+	// A player who left: his progress goes (nobody can finish it)
+	if (AssemblyProgress.RemoveAll([](const FRocketAssemblyProgress& E) { return !IsValid(E.Player); }) > 0)
+	{
+		ForceNetUpdate();
+	}
+
+	// ---- the worker
+	const FRocketAssemblyProgress* Heated = nullptr; // the seam under a burning arc this tick (it does not cool)
+	bool bWorkerHolding = false;
+	APC_PrisonerController* PC = RigWorker.Get();
+	URYTactileComponent* Tactile = PC ? URYTactileComponent::FindFor(PC) : nullptr;
+	if (PC && !(Tactile && Tactile->IsWorkingAt(this)))
+	{
+		RigWorker = nullptr; // the session ended somewhere else
+		RigWorkerPS = nullptr;
+		PC = nullptr;
+	}
+	if (PC)
+	{
+		APlayerState* PS = PC->PlayerState.Get();
+		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn());
+		const FName PartId = GetNextPartId();
+		FRocketAssemblyProgress* Entry = (PS && !PartId.IsNone())
+			? AssemblyProgress.FindByPredicate([PS, PartId](const FRocketAssemblyProgress& E) { return E.Player == PS && E.PartId == PartId; })
+			: nullptr;
+		if (!Entry || !Prisoner || Prisoner->IsTased() || !PlayerHasPart(PC, PartId) || bHasLaunched)
+		{
+			// The part was fitted by a teammate / is gone, or the worker was stunned: he steps back from the rig
+			ServerEndRigSession(ERYTactileEndReason::Interrupted);
+			PC = nullptr;
+		}
+		else if (Now - LastRigActivityTime > RigIdleTimeout)
+		{
+			// Nobody blocks the rig for the team by standing at it doing nothing
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tezgahta uzun sure bir sey yapmadin; tezgah serbest birakildi.")), ENotifySeverity::Info);
+			ServerEndRigSession(ERYTactileEndReason::Interrupted);
+			PC = nullptr;
+		}
+		else
+		{
+			const TArray<ERocketAssemblyStep>& Steps = GetCurrentSteps();
+			const ERocketAssemblyStep Kind = Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)];
+			bWorkerHolding = Tactile->IsPrimaryHeld();
+			// The hold that finished the last step does not work the next one
+			const bool bHeld = bWorkerHolding && !Entry->bWaitForRelease;
+			if (!bWorkerHolding)
+			{
+				Entry->bWaitForRelease = false;
+			}
+
+			if (Kind == ERocketAssemblyStep::Weld && Entry->WeldState != ERocketWeldState::Overheated)
+			{
+				if (!bHeld)
+				{
+					if (Entry->WeldState != ERocketWeldState::Idle)
+					{
+						Entry->WeldState = ERocketWeldState::Idle; // torch off
+						ForceNetUpdate();
+					}
+				}
+				else
+				{
+					// The torch's tip: where the server's own view of the player meets the plate (from the front)
+					const FRYTactileAim Aim = Tactile->GetAim();
+					const int32 N = GetWeldBeadCount();
+					const FVector First = GetWeldBeadLocation(0);
+					const FVector Last = GetWeldBeadLocation(N - 1);
+					const FVector SeamDir = (Last - First).GetSafeNormal();
+					const float Spacing = FVector::Dist(First, Last) / (N - 1);
+					const FVector PlateNormal = RigRoot ? RigRoot->GetForwardVector() : GetActorForwardVector();
+					FVector Hit;
+					const bool bHit = IsFrontView(Aim) && Aim.HitPlane(First, PlateNormal, Hit) && FVector::Dist(Hit, Aim.ViewLoc) < 600.f;
+					const float Along = bHit ? FVector::DotProduct(Hit - First, SeamDir) : -1.0e6f;
+					const float Off = bHit ? (Hit - First - SeamDir * Along).Size() : 1.0e6f;
+					const float SeamBand = WeldAimTolerance * 1.5f;
+					const bool bOnSeam = bHit && Off <= SeamBand && Along >= -SeamBand && Along <= (N - 1) * Spacing + SeamBand;
+					if (!bOnSeam)
+					{
+						// The arc breaks off; the seam cools while it is off (below)
+						if (Entry->WeldState != ERocketWeldState::Cut)
+						{
+							Entry->WeldState = ERocketWeldState::Cut;
+							ForceNetUpdate();
+						}
+					}
+					else
+					{
+						if (Entry->WeldState != ERocketWeldState::Arc)
+						{
+							Entry->WeldState = ERocketWeldState::Arc;
+							ForceNetUpdate();
+						}
+						Heated = Entry;
+						// The arc on the seam heats it; only moving on to fresh metal (a new bead) takes the heat away
+						Entry->WeldHeat += DeltaSeconds / FMath::Max(0.1f, WeldOverheatTime);
+						const int32 Next = FMath::Clamp(Entry->WeldBead, 0, N - 1);
+						const bool bNearNext = Aim.DistanceToRay(GetWeldBeadLocation(Next)) <= WeldAimTolerance;
+						// Forward only: the torch must have come up to the next bead's spot (not stay on the last one)
+						const bool bForward = Along >= Next * Spacing - 2.f;
+						if (bNearNext && bForward && Now - Entry->LastBeadTime >= WeldBeadMinTime)
+						{
+							++Entry->WeldBead;
+							Entry->LastBeadTime = Now;
+							Entry->WeldHeat *= 0.25f;
+							LastRigActivityTime = Now;
+							ForceNetUpdate();
+							if (Entry->WeldBead >= N)
+							{
+								Heated = nullptr;
+								ServerFinishStep(PC, *Entry); // Entry is not used after this
+								Entry = nullptr;
+							}
+						}
+						else if (Entry->WeldHeat >= 1.f)
+						{
+							Entry->WeldState = ERocketWeldState::Overheated;
+							Entry->WeldHeat = 1.f;
+							++Entry->OverheatCount;
+							PC->Client_ShowStatusMessage(FText::FromString(TEXT("Dikis asiri isindi! Birak, sogusun; torcu dikis boyunca gezdir.")), ENotifySeverity::Warning);
+							ForceNetUpdate();
+						}
+					}
+				}
+			}
+			else if (Kind == ERocketAssemblyStep::Fuel && Entry->bPumping)
+			{
+				if (!bHeld)
+				{
+					Entry->bPumping = false;
+					ForceNetUpdate();
+				}
+				// The hose slips out when the player turns right away from the tank (the server's own view)
+				else if (!IsFrontView(Tactile->GetAim()) || Tactile->GetAim().DistanceToRay(GetFuelNozzleLocation()) > NozzleAimTolerance * 3.f)
+				{
+					Entry->bPumping = false;
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Hortum depodan kaydi! Tekrar deponun agzina tut.")), ENotifySeverity::Warning);
+					ForceNetUpdate();
+				}
+				else
+				{
+					Entry->Fuel += DeltaSeconds * FuelPerSecond;
+					LastRigActivityTime = Now;
+					if (Entry->Fuel > FuelMax)
+					{
+						Entry->Fuel = 0.f;
+						Entry->bPumping = false;
+						++Entry->OverflowCount;
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Depo tasti, yakit dokuldu! Bastan doldur.")), ENotifySeverity::Warning);
+						ForceNetUpdate();
+					}
+				}
+			}
+		}
+	}
+
+	// ---- every progress: holds of anyone not at the rig with the button down are off; seams cool with the torch off
+	const APlayerState* WorkerPS = PC ? PC->PlayerState.Get() : nullptr;
 	for (FRocketAssemblyProgress& Entry : AssemblyProgress)
 	{
-		if (Entry.WeldState != ERocketWeldState::Overheated)
+		const bool bIsWorkerHolding = WorkerPS && Entry.Player == WorkerPS && bWorkerHolding;
+		if (!bIsWorkerHolding && (Entry.bPumping || Entry.WeldState == ERocketWeldState::Arc || Entry.WeldState == ERocketWeldState::Cut))
+		{
+			Entry.bPumping = false;
+			Entry.WeldState = ERocketWeldState::Idle;
+			ForceNetUpdate();
+		}
+		if (&Entry == Heated || Entry.WeldHeat <= 0.f)
 		{
 			continue;
 		}
-		const APawn* Pawn = Entry.Player ? Entry.Player->GetPawn() : nullptr;
-		const URYTactileComponent* T = URYTactileComponent::FindFor(Pawn);
-		if (T && T->IsWorkingAt(this) && T->IsPrimaryHeld())
+		if (Entry.WeldState == ERocketWeldState::Overheated && bIsWorkerHolding)
 		{
-			Entry.WeldCoolUntil = 0.0; // still on it: no cooling
+			continue; // still on it: no cooling until released
 		}
-		else if (Entry.WeldCoolUntil <= 0.0)
+		Entry.WeldHeat = FMath::Max(0.f, Entry.WeldHeat - DeltaSeconds / FMath::Max(0.1f, WeldCoolTime));
+		if (Entry.WeldHeat <= 0.f && Entry.WeldState == ERocketWeldState::Overheated)
 		{
-			Entry.WeldCoolUntil = Now + WeldCoolTime;
-		}
-		else if (Now >= Entry.WeldCoolUntil)
-		{
-			Entry.WeldState = ERocketWeldState::Idle;
-			Entry.WeldCoolUntil = 0.0;
-			ForceNetUpdate();
-		}
-	}
-
-	APC_PrisonerController* PC = RigWorker.Get();
-	if (!PC)
-	{
-		return;
-	}
-	URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
-	APlayerState* PS = PC->PlayerState.Get();
-	const FName PartId = GetNextPartId();
-	if (!Tactile || !Tactile->IsWorkingAt(this) || !PS || PartId.IsNone())
-	{
-		RigWorker = nullptr;
-		return;
-	}
-	FRocketAssemblyProgress* Entry = AssemblyProgress.FindByPredicate([PS, PartId](const FRocketAssemblyProgress& E) { return E.Player == PS && E.PartId == PartId; });
-	if (!Entry)
-	{
-		return;
-	}
-	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(PartId);
-	const ERocketAssemblyStep Kind = Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)];
-	const bool bHeld = Tactile->IsPrimaryHeld();
-
-	if (Kind == ERocketAssemblyStep::Weld)
-	{
-		if (Entry->WeldState == ERocketWeldState::Overheated)
-		{
-			return; // stalls until released and cooled (above)
-		}
-		if (!bHeld)
-		{
-			if (Entry->WeldState != ERocketWeldState::Idle)
-			{
-				Entry->WeldState = ERocketWeldState::Idle; // torch off
-				ForceNetUpdate();
-			}
-			return;
-		}
-		// The torch's tip: where the server's own view of the player meets the plate
-		const FRYTactileAim Aim = Tactile->GetAim();
-		const int32 N = GetWeldBeadCount();
-		const FVector First = GetWeldBeadLocation(0);
-		const FVector Last = GetWeldBeadLocation(N - 1);
-		const FVector SeamDir = (Last - First).GetSafeNormal();
-		const float Spacing = FVector::Dist(First, Last) / (N - 1);
-		const FVector PlateNormal = RigRoot ? RigRoot->GetForwardVector() : GetActorForwardVector();
-		FVector Hit;
-		const bool bHit = Aim.HitPlane(First, PlateNormal, Hit) && FVector::Dist(Hit, Aim.ViewLoc) < 600.f;
-		const float Along = bHit ? FVector::DotProduct(Hit - First, SeamDir) : -1.0e6f;
-		const float Off = bHit ? (Hit - First - SeamDir * Along).Size() : 1.0e6f;
-		const bool bOnSeam = bHit && Off <= WeldAimTolerance && Along >= -WeldAimTolerance && Along <= (N - 1) * Spacing + WeldAimTolerance;
-		if (!bOnSeam)
-		{
-			// The arc breaks off; no heat builds up while it is off
-			if (Entry->WeldState != ERocketWeldState::Cut)
-			{
-				Entry->WeldState = ERocketWeldState::Cut;
-				ForceNetUpdate();
-			}
-			Entry->LastBeadTime = Now;
-			return;
-		}
-		if (Entry->WeldState != ERocketWeldState::Arc)
-		{
-			Entry->WeldState = ERocketWeldState::Arc;
-			Entry->LastBeadTime = Now;
-			ForceNetUpdate();
-		}
-		const int32 Next = FMath::Clamp(Entry->WeldBead, 0, N - 1);
-		const bool bNearNext = Aim.DistanceToRay(GetWeldBeadLocation(Next)) <= WeldAimTolerance;
-		const bool bForward = Along >= (Next - 1) * Spacing - 1.f; // the torch has come up to the last bead or past it
-		if (bNearNext && bForward && Now - Entry->LastBeadTime >= WeldBeadMinTime)
-		{
-			++Entry->WeldBead;
-			Entry->LastBeadTime = Now;
-			ForceNetUpdate();
-			if (Entry->WeldBead >= N)
-			{
-				ServerFinishStep(PC, *Entry); // Entry is not used after this
-			}
-			return;
-		}
-		if (Now - Entry->LastBeadTime > WeldOverheatTime)
-		{
-			Entry->WeldState = ERocketWeldState::Overheated;
-			++Entry->OverheatCount;
-			Entry->WeldCoolUntil = 0.0; // cools once the torch is off
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Dikis asiri isindi! Birak, sogusun; torcu dikis boyunca gezdir.")), ENotifySeverity::Warning);
-			ForceNetUpdate();
-		}
-	}
-	else if (Kind == ERocketAssemblyStep::Fuel && Entry->bPumping)
-	{
-		if (!bHeld)
-		{
-			Entry->bPumping = false;
-			ForceNetUpdate();
-			return;
-		}
-		// The hose slips out when the player turns right away from the tank (the server's own view)
-		if (Tactile->GetAim().DistanceToRay(GetFuelNozzleLocation()) > NozzleAimTolerance * 3.f)
-		{
-			Entry->bPumping = false;
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Hortum depodan kaydi! Tekrar deponun agzina tut.")), ENotifySeverity::Warning);
-			ForceNetUpdate();
-			return;
-		}
-		Entry->Fuel += DeltaSeconds * FuelPerSecond;
-		if (Entry->Fuel > FuelMax)
-		{
-			Entry->Fuel = 0.f;
-			Entry->bPumping = false;
-			++Entry->OverflowCount;
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Depo tasti, yakit dokuldu! Bastan doldur.")), ENotifySeverity::Warning);
+			Entry.WeldState = ERocketWeldState::Idle; // cooled: the arc strikes again
 			ForceNetUpdate();
 		}
 	}
@@ -717,6 +836,10 @@ void ARocketSiteBase::SetBeadLook(int32 Index, int32 Look, float Heat)
 		if (Look == 2 && Plain)
 		{
 			Bead->SetMaterial(0, Plain);
+		}
+		else if (Look == 2 && WeldBeadMesh)
+		{
+			Bead->EmptyOverrideMaterials(); // the art bead's own cooled metal
 		}
 		else if (Look != 0 && Look != 2 && Glow)
 		{
@@ -759,9 +882,10 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	const FName Part = GetNextPartId();
-	const TArray<ERocketAssemblyStep> Steps = Part.IsNone() ? TArray<ERocketAssemblyStep>() : GetAssemblySteps(Part);
+	const TArray<ERocketAssemblyStep>& Steps = GetCurrentSteps(); // empty once the rocket is complete
 	FRocketAssemblyProgress E;
-	const bool bHas = RigPlayer && GetAssemblyProgressFor(RigPlayer, E);
+	APlayerState* ShownPlayer = IsValid(RigPlayer) ? RigPlayer.Get() : nullptr;
+	const bool bHas = ShownPlayer && GetAssemblyProgressFor(ShownPlayer, E);
 	if (!bHas)
 	{
 		E = FRocketAssemblyProgress();
@@ -772,13 +896,20 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 
 	// A new part / another player at the rig: draw it as it stands, no one-off FX
 	// (also when the worker's progress arrives after the worker: its counters are not news)
-	const bool bReset = !bRigVisInit || Part != VisPart || VisPlayer.Get() != RigPlayer.Get() || bHas != bVisHas;
+	// The part was just fitted (the stage moved on): the last step's knock still plays
+	const bool bPartFitted = bRigVisInit && !VisPart.IsNone() && Part != VisPart;
+	const bool bReset = !bRigVisInit || Part != VisPart || VisPlayer.Get() != ShownPlayer || bHas != bVisHas;
 	bVisHas = bHas;
 	if (bReset)
 	{
 		bRigVisInit = true;
 		VisPart = Part;
-		VisPlayer = RigPlayer.Get();
+		VisPlayer = ShownPlayer;
+		for (int32 i = 0; i < RigBolts; ++i)
+		{
+			VisBoltTurn[i] = 0.f;
+			VisBoltTurnTarget[i] = 0.f;
+		}
 		VisStep = StepIdx;
 		VisBolts = E.BoltsDone;
 		VisStrip = E.StripCount;
@@ -879,6 +1010,21 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 	{
 		BoltGlowMIDs[GlowBolt]->SetScalarParameterValue(TEXT("Glow"), 2.2f + 1.6f * FMath::Sin(static_cast<float>(Now) * 6.f));
 	}
+	if (BoltHeadMesh)
+	{
+		// An art bolt head keeps its own material: the bolt to turn pulses in size instead of glowing
+		for (int32 i = 0; i < RigBolts; ++i)
+		{
+			if (UStaticMeshComponent* Head = BoltHeads[i])
+			{
+				const float Pulse = (i == GlowBolt) ? 1.12f + 0.1f * FMath::Sin(static_cast<float>(Now) * 6.f) : 1.f;
+				if (!FMath::IsNearlyEqual(static_cast<float>(Head->GetRelativeScale3D().X), Pulse, 1.0e-3f))
+				{
+					Head->SetRelativeScale3D(FVector(Pulse));
+				}
+			}
+		}
+	}
 
 	// ---- weld
 	const int32 WeldPhase = RigStepPhase(ERocketAssemblyStep::Weld, Steps, StepIdx);
@@ -976,16 +1122,20 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 	{
 		NeedleTarget += 1.6f * FMath::Sin(static_cast<float>(Now) * 41.f);
 	}
+	const float OldNeedle = VisNeedleAngle;
 	VisNeedleAngle = bReset ? NeedleTarget : FMath::FInterpTo(VisNeedleAngle, NeedleTarget, DeltaSeconds, 9.f);
-	if (GaugeNeedlePivot)
+	if (GaugeNeedlePivot && (bReset || FMath::Abs(VisNeedleAngle - OldNeedle) > 1.0e-3f))
 	{
 		GaugeNeedlePivot->SetRelativeRotation(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(VisNeedleAngle)));
 	}
-	if (FuelHose)
+	if (FuelHose && (bPumping || !bHoseAtRest))
 	{
+		// Shakes while the pump runs; put back once when it stops, then left alone
 		const float Shake = bPumping ? 0.7f : 0.f;
 		FuelHose->SetRelativeLocation(HoseBaseLoc + FVector(FMath::Sin(Now * 53.0), FMath::Sin(Now * 61.0 + 1.0), FMath::Sin(Now * 47.0 + 2.0)) * Shake);
+		bHoseAtRest = !bPumping;
 	}
+	bVisPumping = bPumping;
 	if (bPumping)
 	{
 		PumpSoundTimer -= DeltaSeconds;
@@ -1007,7 +1157,7 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 	}
 
 	// ---- a step done: a solid knock at the rig
-	if (!bReset && bStepAdvanced)
+	if ((!bReset && bStepAdvanced) || bPartFitted)
 	{
 		URYTactileFX::Sound(this, StepDoneSound, ERYProcSfx::Thud, RigRoot->GetComponentLocation() + FVector(0.f, 0.f, 110.f), 0.7f, 1.1f);
 	}
@@ -1024,12 +1174,11 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 
 ERocketAssemblyStep ARocketSiteBase::LocalStepKind(const APlayerState* PS) const
 {
-	const FName Part = GetNextPartId();
-	if (Part.IsNone())
+	const TArray<ERocketAssemblyStep>& Steps = GetCurrentSteps();
+	if (Steps.Num() == 0)
 	{
 		return ERocketAssemblyStep::Bolt;
 	}
-	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(Part);
 	FRocketAssemblyProgress E;
 	const int32 Index = GetAssemblyProgressFor(PS, E) ? E.StepIndex : 0;
 	return Steps[FMath::Clamp(Index, 0, Steps.Num() - 1)];
@@ -1046,7 +1195,7 @@ void ARocketSiteBase::LocalShowPropFor(ACH_Prisoner* Prisoner, ERocketAssemblySt
 	{
 	case ERocketAssemblyStep::Bolt:
 		// A ratchet wrench
-		T->LocalShowHeldProp(WrenchPropMesh, URYTactileFX::PaintMaterial(), FVector(44.f, 17.f, -17.f), FRotator(0.f, -10.f, 25.f), FVector(3.f, 2.f, 24.f));
+		T->LocalShowHeldProp(WrenchPropMesh, WrenchPropMesh ? nullptr : URYTactileFX::PaintMaterial(), FVector(44.f, 17.f, -17.f), FRotator(0.f, -10.f, 25.f), FVector(3.f, 2.f, 24.f));
 		if (!WrenchPropMesh)
 		{
 			URYTactileFX::Paint(T->GetHeldProp(), FLinearColor(0.6f, 0.6f, 0.62f));
@@ -1054,7 +1203,7 @@ void ARocketSiteBase::LocalShowPropFor(ACH_Prisoner* Prisoner, ERocketAssemblySt
 		break;
 	case ERocketAssemblyStep::Weld:
 		// The torch, pointing at the seam
-		T->LocalShowHeldProp(TorchPropMesh, URYTactileFX::PaintMaterial(), FVector(40.f, 15.f, -15.f), FRotator(0.f, -12.f, 0.f), FVector(20.f, 3.5f, 3.5f));
+		T->LocalShowHeldProp(TorchPropMesh, TorchPropMesh ? nullptr : URYTactileFX::PaintMaterial(), FVector(40.f, 15.f, -15.f), FRotator(0.f, -12.f, 0.f), FVector(20.f, 3.5f, 3.5f));
 		if (!TorchPropMesh)
 		{
 			URYTactileFX::Paint(T->GetHeldProp(), FLinearColor(0.25f, 0.3f, 0.45f));
@@ -1062,7 +1211,7 @@ void ARocketSiteBase::LocalShowPropFor(ACH_Prisoner* Prisoner, ERocketAssemblySt
 		break;
 	case ERocketAssemblyStep::Fuel:
 		// The hose's nozzle
-		T->LocalShowHeldProp(HosePropMesh, URYTactileFX::PaintMaterial(), FVector(40.f, 15.f, -17.f), FRotator(-8.f, -12.f, 0.f), FVector(18.f, 3.f, 3.f));
+		T->LocalShowHeldProp(HosePropMesh, HosePropMesh ? nullptr : URYTactileFX::PaintMaterial(), FVector(40.f, 15.f, -17.f), FRotator(-8.f, -12.f, 0.f), FVector(18.f, 3.f, 3.f));
 		if (!HosePropMesh)
 		{
 			URYTactileFX::Paint(T->GetHeldProp(), FLinearColor(0.06f, 0.06f, 0.06f));
@@ -1114,9 +1263,9 @@ void ARocketSiteBase::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecond
 	{
 		Jiggle = bVisArc ? 0.75f : 0.35f;
 	}
-	else if (bLocalHeld && Kind == ERocketAssemblyStep::Fuel)
+	else if (Kind == ERocketAssemblyStep::Fuel && bVisPumping)
 	{
-		Jiggle = 0.5f;
+		Jiggle = 0.5f; // the pump runs (the server's word): a hold that missed the neck or slipped out does not shake
 	}
 	T->LocalSetPropJiggle(Jiggle);
 }

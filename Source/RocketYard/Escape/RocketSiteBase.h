@@ -88,7 +88,10 @@ struct FRocketAssemblyProgress
 	double LastBoltTime = -100.0;
 	double LastInputTime = -100.0;
 	double LastBeadTime = 0.0;
-	double WeldCoolUntil = 0.0;
+	/** Heat of the seam under the torch: climbs while the arc stays without a new bead, sinks while it is off; 1 = overheated */
+	float WeldHeat = 0.f;
+	/** A step was just done with the button down: the hold does not count for the next step until it is released */
+	bool bWaitForRelease = false;
 };
 
 UCLASS(Blueprintable)
@@ -99,7 +102,9 @@ class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterf
 public:
 	ARocketSiteBase();
 
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -187,6 +192,8 @@ public:
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return 450.f; }
+	/** The reach is measured from the rig, not from the console */
+	virtual FVector TactileAnchor() const override;
 	virtual FText TactileHint() const override;
 
 	/** Where bolt Index sits in the world (its head; the aim is measured to it) */
@@ -237,7 +244,7 @@ public:
 
 	/** The torch must be this close (cm) to the next bead for it to be laid */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float WeldAimTolerance = 12.f;
+	float WeldAimTolerance = 6.f;
 
 	/** A bead needs at least this long under the arc */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
@@ -247,9 +254,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
 	float WeldOverheatTime = 1.2f;
 
-	/** An overheated seam must cool this long after the release before the arc strikes again */
+	/** The seam's heat sinks from overheated to cold in this many seconds with the torch off (the arc strikes again then) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
 	float WeldCoolTime = 1.0f;
+
+	/** Nobody at the rig does anything this long (s): the session ends so the rig is free for the others */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
+	float RigIdleTimeout = 25.f;
 
 	/** A fresh bead glows and cools to dark metal over this many seconds (every machine) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
@@ -367,6 +378,8 @@ public:
 	/** The part the next assembly step needs; NAME_None once the rocket is complete (F5-04: from DT_RocketParts) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	FName GetNextPartId() const;
+	/** The steps of the next part (GetAssemblySteps(GetNextPartId()), looked up once per stage); empty once the rocket is complete */
+	const TArray<ERocketAssemblyStep>& GetCurrentSteps() const;
 	static FString GetPartLabel(FName PartId);
 
 	/** F5-04: the part is bought (in the team's rocket parts) or already built into the rocket */
@@ -447,6 +460,15 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<AActor> FinishedRocket;
 
+	FTimerHandle ResultTimerHandle;
+
+	/** The next part and its steps for CachedPartStage (the DataTable is scanned only when the stage changes) */
+	void RefreshPartCache() const;
+	mutable bool bPartCacheValid = false;
+	mutable ERocketStage CachedPartStage = ERocketStage::Stage0_Empty;
+	mutable FName CachedPartId = NAME_None;
+	mutable TArray<ERocketAssemblyStep> CachedSteps;
+
 	// ---- G-15: the rig ----
 
 	/** Who works at the rig (or worked there last); the rig on every machine shows this player's progress */
@@ -489,6 +511,14 @@ protected:
 
 	/** Server: the player at the rig now */
 	TWeakObjectPtr<APC_PrisonerController> RigWorker;
+	/** Server: the worker's PlayerState from the session's start (the controller may be gone when the session ends) */
+	TWeakObjectPtr<APlayerState> RigWorkerPS;
+	/** Server: the last time the worker did something at the rig (a press, a bead, fuel going in) */
+	double LastRigActivityTime = 0.0;
+	/** Server: ends the worker's session at the rig (if he is still at it) and forgets him */
+	void ServerEndRigSession(ERYTactileEndReason Reason);
+	/** Server: is this a front view of the rig's boards (not from behind or the side)? */
+	bool IsFrontView(const FRYTactileAim& Aim) const;
 
 	/** Every machine: draws the rig from the replicated progress and plays the FX when it changes */
 	void TickRigVisuals(float DeltaSeconds);
@@ -517,6 +547,8 @@ protected:
 	double VisBeadLitAt[MaxWeldBeads] = {};
 	int32 VisBeadLook[MaxWeldBeads] = {};
 	bool bVisArc = false;
+	bool bVisPumping = false;
+	bool bHoseAtRest = true;
 	int32 VisBoltGlowIndex = -2;
 	float WeldFxTimer = 0.f;
 	float WeldSoundTimer = 0.f;
