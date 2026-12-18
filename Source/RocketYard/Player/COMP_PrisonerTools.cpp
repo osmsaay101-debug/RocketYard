@@ -779,6 +779,14 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		}
 	}
 
+	// G-15: a fleeing mole is small and quick: the server checks its own view ray against the mole's hit sphere first
+	// (a corn cob's [E] sphere or a dropped bundle in front must not eat the blow). Pickaxe / axe or hoe, any state.
+	if (AFarmMole* RayMole = AFarmMole::FindMoleOnSwingRay(GetWorld(), Start, Dir, 400.f, Prisoner()))
+	{
+		RayMole->ApplyHoeWhack(Prisoner());
+		return;
+	}
+
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
 		AActor* HitActor = Hit.GetActor();
@@ -883,23 +891,13 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			{
 				Mole->ApplyHoeWhack(Prisoner());
 			}
-			else if (Cast<AFarmCropPlot>(HitActor))
-			{
-				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Tarla icin [2] CAPA kullan!")), ENotifySeverity::Warning);
-				}
-			}
+			// G-15: the crop plots are scenery now (no hoe work, no warning)
 		}
 		else if (EquippedToolSlot == 2)
 		{
 			if (AFarmMole* Mole = Cast<AFarmMole>(HitActor))
 			{
 				Mole->ApplyHoeWhack(Prisoner());
-			}
-			else if (AFarmCropPlot* Plot = Cast<AFarmCropPlot>(HitActor))
-			{
-				Plot->ApplyHoeHit(Prisoner(), Hit.ImpactPoint);
 			}
 			else if (Cast<AChoppableTree>(HitActor))
 			{
