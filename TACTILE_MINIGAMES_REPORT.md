@@ -204,6 +204,8 @@ Eskiden yeniye (rapor ve liste commitleri hariç):
 
 Derleme: `Build.bat RocketYardEditor Win64 Development`. Sonuç **Succeeded**, 0 hata. Her birleştirmeden sonra DLL birleşik kaynaktan yeniden derlendi.
 
+Oyun hedefi Shipping olarak da derlendi: `Build.bat RocketYard Win64 Shipping`, **Succeeded**, 0 hata. Modülün 5 dosyası derlendi ve `RocketYard-Win64-Shipping.exe` bağlandı. Paketleme (cook) yapılmadı. Gerçek Steam P2P testi yapılmadı, çünkü iki Steam hesabı ve iki makine gerekiyor; ağ davranışı 2 oyunculu PIE ile, balıkta 150 ms gecikmeyle de denendi.
+
 Bütün testler 2 oyunculu PIE ile koştu (listen server + 1 istemci), sonuçlar bu daldan:
 
 | Test | Sonuç |
