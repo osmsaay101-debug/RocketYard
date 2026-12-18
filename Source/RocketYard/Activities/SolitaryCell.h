@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Activities/PrisonMiniGameActor.h"
+#include "Tactile/RYTactileStation.h"
 #include "SolitaryCell.generated.h"
 
 class UBoxComponent;
@@ -10,7 +11,7 @@ class UStaticMeshComponent;
 
 /** The last cell of the dorm. Caught prisoners sit here until the time is up or somebody picks the lock. */
 UCLASS()
-class ROCKETYARD_API ASolitaryCell : public APrisonMiniGameActor
+class ROCKETYARD_API ASolitaryCell : public APrisonMiniGameActor, public IRYTactileStation
 {
 	GENERATED_BODY()
 
@@ -31,6 +32,48 @@ public:
 	virtual void HandleInput(APC_PrisonerController* Player, int32 Value) override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+
+	// ---- G-15: the lock in your hands ----
+	// [E] at the lock: a lock, a pick and a tension wrench come up in front of the camera. Hold RMB for tension, turn
+	// your view to swing the pick, LMB to set the pin. The server keeps a hidden angle per pin and judges with its own
+	// view of the player; forcing a pin at a wrong angle risks breaking the pick (3 strikes: start over).
+	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
+	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
+	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual float TactileRange() const override { return PlayRange; }
+	virtual FText TactileHint() const override;
+
+	/** Server, tests only: the view yaw that sets the next pin of Controller's attempt (0 when none) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Solitary")
+	float Debug_GetPinTargetYaw(AController* Controller) const;
+
+	/** Server: picks broken by forcing (tests) */
+	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	int32 PicksBroken = 0;
+
+	/** Server: wrong-angle pushes (tests) */
+	UPROPERTY(Transient, VisibleInstanceOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	int32 PinStrikes = 0;
+
+	/** How close (degrees of view yaw) the pick must be to a pin's hidden angle */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	float PinToleranceDeg = 7.f;
+
+	/** The hidden angles lie within this many degrees left / right of where the player looked at the start */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	float PinYawRange = 40.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Solitary")
+	int32 StrikesToBreakPick = 3;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> LockBodyMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> PickMesh;
 
 	// G-07: door and lock sounds this machine played (read by tests)
 	UPROPERTY(Transient, VisibleInstanceOnly, Category = "RocketYard|Solitary")
@@ -84,7 +127,25 @@ protected:
 		double StartTime = 0.0;
 		double LastStepTime = 0.0;
 		int32 PinsCleared = 0;
+		// G-15
+		bool bTactile = false;
+		float BaseYaw = 0.f;
+		float PinYaw[4] = {0.f, 0.f, 0.f, 0.f};
+		int32 Strikes = 0;
+		double LastHintTime = -10.0;
 	};
+	/** Server: accepts one pin (the F5 / G-04 rules: pace, the shortest unlock time, the click for everyone) */
+	void AcceptPin(APC_PrisonerController* Player, FLockPickAttempt& Attempt, double Now);
+	float ViewYawOffset(const APC_PrisonerController* Player, const FLockPickAttempt& Attempt) const;
+	float FeelTimer = 0.f;
+
+	// owning client: the lock in front of the camera
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> HandLock;
+	float LocalBaseYaw = 0.f;
+	float LocalTremble = 0.f;
+	uint8 LocalLastProgress = 0;
+	uint8 LocalLastFeel = 0;
 
 	TMap<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt> ActiveAttempts;
 
