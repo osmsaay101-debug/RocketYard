@@ -931,6 +931,33 @@ void ARocketSiteBase::ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity)
 	OnRep_CurrentStage();
 }
 
+bool ARocketSiteBase::AdminCompleteRocket()
+{
+	if (!HasAuthority() || bHasLaunched || CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return false;
+	}
+	CurrentStage = ERocketStage::Stage5_ReadyToLaunch;
+	AssemblyProgress.Reset();	// nobody is half way through a step any more
+	OnRep_CurrentStage();
+	if (AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+	{
+		IslandState->RocketStage = CurrentStage;
+		IslandState->RocketProgressPercent = 100.f;
+		// parts bought but not built in are not needed any more (and would go into the save beside a finished rocket)
+		IslandState->RocketPartsOwned.Reset();
+		IslandState->OnRocketProgressUpdated.Broadcast(IslandState->RocketStage, IslandState->RocketProgressPercent);
+	}
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz.")), ENotifySeverity::Success);
+		}
+	}
+	return true;
+}
+
 bool ARocketSiteBase::DeliverRocketPart(APC_PrisonerController* Player, FName PartId)
 {
 	if (!HasAuthority() || !Player || PartId.IsNone())
