@@ -142,7 +142,15 @@ public:
 	void Client_TaskData(AActor* InStation, const TArray<int32>& Data);
 
 	UFUNCTION(Client, Reliable)
-	void Client_TaskResult(AActor* InStation, int32 Outcome, int32 Grade, const FString& Reward);
+	void Client_TaskResult(int32 Seed, int32 Outcome, int32 Grade, const FString& Reward);
+
+	/** The session of the screen with this seed is over (after its result, if it had one) */
+	UFUNCTION(Client, Reliable)
+	void Client_TaskEnd(int32 Seed);
+
+	/** The screen with this seed could not open on the player's machine */
+	UFUNCTION(Server, Reliable)
+	void Server_TaskRefused(int32 Seed);
 
 	/** Tests: the server's rules as "game step outcome grade" (empty: none), and the last result it gave */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
@@ -209,6 +217,10 @@ private:
 	bool ServerTaskAllowed(AActor* InStation);
 	TSharedPtr<FRYTaskLogic> ServerTask;
 	ERYTask ServerTaskGame = ERYTask::None;
+	/** Names the session in the RPCs (the station may be gone by then) */
+	int32 ServerTaskSeed = 0;
+	int32 LocalTaskSeed = 0;
+	void ServerDropTask();
 	double ServerTaskStart = 0.0;
 	double TaskInputBudget = 0.0;
 	double TaskBudgetTime = 0.0;

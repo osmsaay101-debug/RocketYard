@@ -77,7 +77,7 @@ void UWBP_TaskScreen::SessionEnded()
 	bSessionOver = true;
 	if (!bServerDone && CloseTimer <= 0.f)
 	{
-		CloseTimer = 0.5f; // the result may still be on its way
+		CloseTimer = 0.15f; // cancelled, tased, walked off: no result will come
 	}
 }
 
@@ -103,6 +103,15 @@ void UWBP_TaskScreen::NativeDestruct()
 	if (Working && Working->Paint.IsValid())
 	{
 		Working->Paint.Wait();
+	}
+	if (!bClosed)
+	{
+		// taken off the screen by someone else: the station must still hear it
+		bClosed = true;
+		if (URYTactileComponent* T = Tactile.Get())
+		{
+			T->LocalTaskScreenClosed(this, !bServerDone && !bSessionOver);
+		}
 	}
 	Super::NativeDestruct();
 }

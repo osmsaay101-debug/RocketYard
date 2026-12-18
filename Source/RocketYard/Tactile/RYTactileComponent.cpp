@@ -112,6 +112,10 @@ bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 			return false; // a stunned or abandoned prisoner starts nothing
 		}
 	}
+	if (ActiveStation == InStation && ServerTask)
+	{
+		return false; // already at its screen
+	}
 	if (ActiveStation && ActiveStation != InStation)
 	{
 		ServerEndSession(ERYTactileEndReason::Interrupted);
@@ -125,11 +129,11 @@ bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 	LastServerAltInputTime = -1.0;
 	RangeCheckTimer = 0.f;
 	SessionController = ServerController();
-	ServerTask.Reset();
+	ServerDropTask();
 	GetOwner()->ForceNetUpdate();
 	OnRep_ActiveStation(); // the listen-server host gets no OnRep
 	ServerBeginTask();
-	return true;
+	return ActiveStation == InStation; // the host's own screen may have refused at once
 }
 
 void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
@@ -142,7 +146,8 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	IRYTactileStation* OldStation = Cast<IRYTactileStation>(Old);
 	APC_PrisonerController* Who = ServerController();
 	ActiveStation = nullptr;
-	ServerTask.Reset();
+	SessionController.Reset(); // (the station may begin another session from the calls below)
+	ServerDropTask();
 	bServerPrimaryHeld = false;
 	bServerAltHeld = false;
 	ServerPrimaryPressTime = 0.0;
@@ -153,7 +158,6 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	{
 		OldStation->TactileServerEnded(Who, Reason);
 	}
-	SessionController.Reset();
 }
 
 bool URYTactileComponent::ServerAcceptInput(AActor* InStation, ERYTactileAction Action)
@@ -286,7 +290,7 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			if (!IsValid(ActiveStation) || !Station())
 			{
 				ActiveStation = nullptr;
-				ServerTask.Reset();
+				ServerDropTask();
 				bServerPrimaryHeld = bServerAltHeld = false;
 				StationFeel = StationProgress = 0;
 				SessionController.Reset();
@@ -360,6 +364,13 @@ void URYTactileComponent::LocalBeginOrEnd()
 	ACH_Prisoner* P = Prisoner();
 	AActor* Want = (!bEndingPlay && P && P->IsLocallyControlled() && IsValid(ActiveStation)) ? ActiveStation.Get() : nullptr;
 	// (a station destroyed mid-session leaves LocalStation null while the local session is still open)
+	if (bEndingPlay && TaskScreen)
+	{
+		UWBP_TaskScreen* Old = TaskScreen;
+		TaskScreen = nullptr;
+		Old->SessionEnded();
+		Old->CloseWindow(ERYWindowCloseReason::Forced);
+	}
 	if (LocalStation.Get() == Want && (Want || !bLocalSessionOpen))
 	{
 		return;
@@ -377,10 +388,6 @@ void URYTactileComponent::LocalBeginOrEnd()
 	bLocalSessionOpen = false;
 	bLocalPrimaryHeld = bLocalAltHeld = false;
 	LocalHideHeldProp();
-	if (TaskScreen && (!Want || TaskScreen->GetStation() != Want))
-	{
-		TaskScreen->SessionEnded(); // closes by itself unless it has a result to show
-	}
 	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
 	// unlock the controller that was locked (the pawn may have lost it meanwhile)
 	if (APlayerController* Locked = LockedMovePC.Get())
@@ -579,21 +586,32 @@ void URYTactileComponent::ServerBeginTask()
 	{
 		return;
 	}
-	ServerTask = MakeShareable(RYMakeTaskLogic(Game).release());
-	if (!ServerTask)
+	TArray<float> Params;
+	S->TaskParams(ServerController(), Params);
+	const TSharedPtr<FRYTaskLogic> Rules = MakeShareable(RYMakeTaskLogic(Game).release());
+	if (!Rules || Station() != S)
 	{
 		return;
 	}
+	ServerTask = Rules;
 	ServerTaskGame = Game;
 	const int32 Seed = FMath::RandRange(1, MAX_int32 - 1);
-	TArray<float> Params;
-	S->TaskParams(ServerController(), Params);
+	ServerTaskSeed = Seed;
 	ServerTask->Start(static_cast<uint32>(Seed), std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
 	ServerTaskStart = GetWorld()->GetTimeSeconds();
 	TaskBudgetTime = ServerTaskStart;
 	TaskLastInputTime = ServerTaskStart;
-	TaskInputBudget = 60.0;
+	TaskInputBudget = 12.0;
 	Client_TaskBegin(ActiveStation, static_cast<uint8>(Game), Seed, Params);
+}
+
+void URYTactileComponent::ServerDropTask()
+{
+	if (ServerTask)
+	{
+		ServerTask.Reset();
+		Client_TaskEnd(ServerTaskSeed);
+	}
 }
 
 void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
@@ -619,7 +637,7 @@ void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
 		{
 			const int32 Outcome = Task->Outcome;
 			const int32 Grade = Task->Grade;
-			AActor* Where = ActiveStation;
+			const int32 Seed = ServerTaskSeed;
 			FString Reward;
 			LastTaskOutcome = Outcome;
 			LastTaskGrade = Grade;
@@ -627,7 +645,7 @@ void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
 			{
 				S->TaskServerFinished(ServerController(), Outcome, Grade, *Task, Reward);
 			}
-			Client_TaskResult(Where, Outcome, Grade, Reward);
+			Client_TaskResult(Seed, Outcome, Grade, Reward);
 			if (ServerTask == Task)
 			{
 				ServerEndSession(ERYTactileEndReason::Finished);
@@ -690,7 +708,7 @@ void URYTactileComponent::Server_TaskInputs_Implementation(AActor* InStation, co
 		if (TaskInputBudget < 1.0)
 		{
 			++DroppedInputs;
-			continue;
+			break;
 		}
 		TaskInputBudget -= 1.0;
 		TaskLastInputTime = GetWorld()->GetTimeSeconds();
@@ -742,24 +760,21 @@ void URYTactileComponent::Client_TaskBegin_Implementation(AActor* InStation, uin
 {
 	ACH_Prisoner* P = Prisoner();
 	APC_PrisonerController_K2* PC = P ? Cast<APC_PrisonerController_K2>(P->GetController()) : nullptr;
-	if (!InStation || !PC || !PC->IsLocalController())
-	{
-		Server_TactileEnd(InStation);
-		return;
-	}
 	if (TaskScreen)
 	{
 		UWBP_TaskScreen* Old = TaskScreen;
 		TaskScreen = nullptr;
+		Old->SessionEnded();
 		Old->CloseWindow(ERYWindowCloseReason::Forced);
 	}
-	UWBP_TaskScreen* Screen = CreateWidget<UWBP_TaskScreen>(PC, UWBP_TaskScreen::StaticClass());
+	UWBP_TaskScreen* Screen = InStation && PC && PC->IsLocalController() ? CreateWidget<UWBP_TaskScreen>(PC, UWBP_TaskScreen::StaticClass()) : nullptr;
 	if (!Screen || !Screen->SetupTask(this, InStation, static_cast<ERYTask>(Game), Seed, Params) || !PC->OpenWindow(Screen, 20))
 	{
-		Server_TactileEnd(InStation); // another window is up
+		Server_TaskRefused(Seed); // another window is up, or the station is not known here yet
 		return;
 	}
 	TaskScreen = Screen;
+	LocalTaskSeed = Seed;
 }
 
 void URYTactileComponent::Client_TaskData_Implementation(AActor* InStation, const TArray<int32>& Data)
@@ -770,12 +785,27 @@ void URYTactileComponent::Client_TaskData_Implementation(AActor* InStation, cons
 	}
 }
 
-void URYTactileComponent::Client_TaskResult_Implementation(AActor* InStation, int32 Outcome, int32 Grade, const FString& Reward)
+void URYTactileComponent::Client_TaskResult_Implementation(int32 Seed, int32 Outcome, int32 Grade, const FString& Reward)
 {
-	// the station may be gone already (a find taken out of the wall): then InStation is null here
-	if (TaskScreen && (!InStation || TaskScreen->GetStation() == InStation || !TaskScreen->GetStation()))
+	if (TaskScreen && LocalTaskSeed == Seed)
 	{
 		TaskScreen->TaskResult(Outcome, Grade, Reward);
+	}
+}
+
+void URYTactileComponent::Client_TaskEnd_Implementation(int32 Seed)
+{
+	if (TaskScreen && LocalTaskSeed == Seed)
+	{
+		TaskScreen->SessionEnded(); // closes by itself unless it has a result to show
+	}
+}
+
+void URYTactileComponent::Server_TaskRefused_Implementation(int32 Seed)
+{
+	if (ServerTask && ServerTaskSeed == Seed)
+	{
+		ServerEndSession(ERYTactileEndReason::Cancelled);
 	}
 }
 
