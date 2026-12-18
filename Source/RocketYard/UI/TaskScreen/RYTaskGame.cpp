@@ -27,9 +27,9 @@ void FRYTaskView::Tick(double RealDt)
 		Drain();
 	}
 	// the rules follow the real clock (the server's copy does too); after a long hitch they catch up over a few frames
-	StepAcc = std::min(StepAcc + RealDt, 1.5);
+	StepAcc = std::min(StepAcc + RealDt, 20.0);
 	int Steps = 0;
-	while (StepAcc >= FRYTaskLogic::Dt && Steps < 12)
+	while (StepAcc >= FRYTaskLogic::Dt && Steps < 30)
 	{
 		StepAcc -= FRYTaskLogic::Dt;
 		++Steps;
@@ -104,6 +104,18 @@ void FRYTaskView::ShowResult(const std::wstring& InTitle, const std::wstring& Su
 	RReward = bServerSaid && !ServerReward.empty() ? ServerReward : Reward;
 	RCol = Col;
 	bHover = InBtn();
+	FitServerWord();
+}
+
+void FRYTaskView::FitServerWord()
+{
+	// the two copies of the rules always agree; should they ever not, the server is right
+	if (bResult && bServerSaid && bServerGood != (Logic.Outcome == 1))
+	{
+		RTitle = bServerGood ? L"Oldu" : L"Olmadı";
+		RSub.clear();
+		RCol = bServerGood ? FRYCol("#8CC56E") : FRYCol("#D2463A");
+	}
 }
 
 void FRYTaskView::ServerResult(bool bGood, const std::wstring& Reward)
@@ -112,6 +124,7 @@ void FRYTaskView::ServerResult(bool bGood, const std::wstring& Reward)
 	bServerGood = bGood;
 	ServerReward = Reward;
 	if (bResult && !Reward.empty()) { RReward = Reward; }
+	FitServerWord();
 }
 
 // ---------------------------------------------------------------------------------------------------- helpers

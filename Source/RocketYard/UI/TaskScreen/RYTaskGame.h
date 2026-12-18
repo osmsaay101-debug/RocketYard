@@ -213,6 +213,7 @@ private:
 	void Drain();
 	void UpdateParts(double dt);
 	void DrawResult(FRYCanvas& g);
+	void FitServerWord();
 	bool InBtn() const { return mx >= 330 && mx <= 470 && my >= 350 && my <= 394; }
 
 	FRYRng ViewRng;

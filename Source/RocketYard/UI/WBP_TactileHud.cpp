@@ -498,6 +498,11 @@ bool UWBP_TactileHud::PollState()
 	URYTactileComponent* Tactile = P->GetTactileComponent();
 	AActor* Station = Tactile ? Tactile->GetActiveStation() : nullptr;
 	IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
+	if (TS && TS->TaskGame() != ERYTask::None)
+	{
+		LastStation = Station; // G-22: the 2D screen shows it all
+		return false;
+	}
 	if (TS)
 	{
 		if (LastStation.Get() != Station)

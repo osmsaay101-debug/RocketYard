@@ -6,6 +6,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "GameFramework/Actor.h"
 #include "Tactile/RYTactileStation.h"
 #include "RYTactileComponent.generated.h"
 
@@ -120,6 +121,9 @@ public:
 
 	/** Owning client: a message to the station that is not for the rules */
 	void LocalSendTaskMessage(AActor* InStation, int32 Id, int32 Value);
+
+	/** Owning client: the screen closed; bLeave = in the middle of the game, so the server must hear it */
+	void LocalTaskScreenClosed(UWBP_TaskScreen* Screen, bool bLeave);
 
 	/** The 2D screen this player has open (null: none) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
