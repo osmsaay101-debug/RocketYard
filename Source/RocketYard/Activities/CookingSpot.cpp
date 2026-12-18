@@ -74,6 +74,10 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 			}
 			return;
 		}
+		if (Tactile->GetActiveStation() != nullptr)
+		{
+			return; // busy at another station
+		}
 		// the meat goes on the grill now: stepping away later does not give it back
 		if (GetPrisoner(Player)->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
 		{

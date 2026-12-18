@@ -56,7 +56,7 @@ APC_PrisonerController* URYTactileComponent::ServerController() const
 
 IRYTactileStation* URYTactileComponent::Station() const
 {
-	return ActiveStation ? Cast<IRYTactileStation>(ActiveStation) : nullptr;
+	return IsValid(ActiveStation) ? Cast<IRYTactileStation>(ActiveStation) : nullptr;
 }
 
 URYTactileComponent* URYTactileComponent::FindFor(const AActor* PawnOrController)
@@ -99,9 +99,16 @@ FRYTactileAim URYTactileComponent::GetAim() const
 
 bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 {
-	if (!GetOwner() || !GetOwner()->HasAuthority() || !InStation || !Cast<IRYTactileStation>(InStation))
+	if (!GetOwner() || !GetOwner()->HasAuthority() || !IsValid(InStation) || !Cast<IRYTactileStation>(InStation))
 	{
 		return false;
+	}
+	if (const ACH_Prisoner* Who = Prisoner())
+	{
+		if (Who->IsTased() || !Who->GetController())
+		{
+			return false; // a stunned or abandoned prisoner starts nothing
+		}
 	}
 	if (ActiveStation && ActiveStation != InStation)
 	{
@@ -137,7 +144,7 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	StationFeel = StationProgress = 0;
 	GetOwner()->ForceNetUpdate();
 	OnRep_ActiveStation();
-	if (OldStation)
+	if (OldStation && IsValid(Old))
 	{
 		OldStation->TactileServerEnded(Who, Reason);
 	}
@@ -261,6 +268,10 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	}
 
 	// Server: the station still there, the prisoner awake and near it (checked a few times a second)
+	if (P->HasAuthority() && ActiveStation && IsValid(ActiveStation) && (P->IsTased() || !P->GetController()))
+	{
+		ServerEndSession(ERYTactileEndReason::Interrupted); // at once: no work done in the moment after a taser hit
+	}
 	if (P->HasAuthority() && ActiveStation)
 	{
 		RangeCheckTimer -= DeltaTime;
@@ -356,10 +367,15 @@ void URYTactileComponent::LocalBeginOrEnd()
 	bLocalPrimaryHeld = bLocalAltHeld = false;
 	LocalHideHeldProp();
 	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
-	if (bLockedMovement && PC)
+	// unlock the controller that was locked (the pawn may have lost it meanwhile)
+	if (APlayerController* Locked = LockedMovePC.Get())
 	{
-		PC->SetIgnoreMoveInput(false);
+		if (bLockedMovement)
+		{
+			Locked->SetIgnoreMoveInput(false);
+		}
 	}
+	LockedMovePC.Reset();
 	bLockedMovement = false;
 	PropJiggle = PropKick = 0.f;
 
@@ -374,6 +390,7 @@ void URYTactileComponent::LocalBeginOrEnd()
 			{
 				PC->SetIgnoreMoveInput(true);
 				bLockedMovement = true;
+				LockedMovePC = PC;
 			}
 			LastViewRot = GetAim().ViewRot;
 			TS->TactileLocalBegin(P);
@@ -464,6 +481,7 @@ void URYTactileComponent::LocalShowHeldProp(UStaticMesh* Mesh, UMaterialInterfac
 		UseMesh = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		Scale = SizeCm / 100.f;
 	}
+	HeldProp->EmptyOverrideMaterials(); // no material left over from the last station's prop
 	HeldProp->SetStaticMesh(UseMesh);
 	if (Material)
 	{

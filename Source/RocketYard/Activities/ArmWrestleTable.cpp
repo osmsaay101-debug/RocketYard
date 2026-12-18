@@ -145,11 +145,8 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 
 	Contestants.Add(Prisoner);
 	// G-15: the hands meet on the table in first person; the old screen only without a tactile component
-	if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player))
-	{
-		Tactile->ServerBeginSession(this);
-	}
-	else
+	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
+	if (!Tactile || !Tactile->ServerBeginSession(this))
 	{
 		Player->Client_OpenMiniGame(this);
 	}

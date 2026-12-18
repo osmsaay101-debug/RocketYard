@@ -157,6 +157,7 @@ private:
 	// owning client
 	TWeakObjectPtr<AActor> LocalStation;
 	bool bLockedMovement = false;
+	TWeakObjectPtr<APlayerController> LockedMovePC;
 	bool bLocalSessionOpen = false;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> HeldProp;

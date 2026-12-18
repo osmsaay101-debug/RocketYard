@@ -305,8 +305,11 @@ void ASolitaryCell::Interact_Implementation(AController* Interactor)
 			}
 			Attempt.PinYaw[i] = Last = Yaw;
 		}
-		Tactile->ServerBeginSession(this);
-		return;
+		if (Tactile->ServerBeginSession(this))
+		{
+			return;
+		}
+		Attempt.bTactile = false; // could not take the lock in hand: the old screen
 	}
 	Player->Client_OpenMiniGame(this);
 }
