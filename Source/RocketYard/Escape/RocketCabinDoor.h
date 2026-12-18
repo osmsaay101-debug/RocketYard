@@ -16,8 +16,10 @@ enum class ERocketCabinSpot : uint8
 	Enter,
 	/** The cabin's door: back out next to the rocket */
 	Exit,
-	/** A chair in the cabin: sit down (board) */
-	Seat
+	/** A chair in the cabin: sit down (board); stand up again when already seated */
+	Seat,
+	/** The cabin console's launch button: asks "are you sure?", then the rocket takes off */
+	Launch
 };
 
 /**

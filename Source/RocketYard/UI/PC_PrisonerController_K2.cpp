@@ -24,6 +24,7 @@
 #include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
+#include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 #include "WorkStations/WorkNodeBase.h"
 
@@ -382,6 +383,19 @@ void APC_PrisonerController_K2::Client_OpenBlackMarketUI_Implementation(AActor* 
 void APC_PrisonerController_K2::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
 {
 	OpenRocketAssembly(RocketSite);
+}
+
+void APC_PrisonerController_K2::Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite)
+{
+	if (!IsLocalController() || !RocketSite || IsWindowOpen())
+	{
+		return;
+	}
+	if (UWBP_RocketLaunchConfirm* Confirm = CreateWidget<UWBP_RocketLaunchConfirm>(this, UWBP_RocketLaunchConfirm::StaticClass()))
+	{
+		Confirm->InitWithRocketSite(RocketSite);
+		OpenWindow(Confirm, 20, false, 20.f);
+	}
 }
 
 void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)

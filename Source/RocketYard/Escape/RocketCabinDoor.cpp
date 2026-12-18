@@ -2,6 +2,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "Components/BoxComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Player/CH_Prisoner.h"
 
 ARocketCabinDoor::ARocketCabinDoor()
 {
@@ -46,12 +47,18 @@ void ARocketCabinDoor::Interact_Implementation(AController* Interactor)
 
 FText ARocketCabinDoor::GetInteractPrompt_Implementation() const
 {
+	// The prompt is only drawn on the looking player's own machine
+	const APlayerController* Local = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	const ACH_Prisoner* Me = Local ? Cast<ACH_Prisoner>(Local->GetPawn()) : nullptr;
+	const bool bSeated = Me && Me->IsSeated();
 	switch (Spot)
 	{
 	case ERocketCabinSpot::Exit:
-		return FText::FromString(TEXT("[E] Roketten Cik"));
+		return FText::FromString(bSeated ? TEXT("[E] Koltuktan Kalk") : TEXT("[E] Roketten Cik"));
 	case ERocketCabinSpot::Seat:
-		return FText::FromString(TEXT("[E] Koltuga Otur"));
+		return FText::FromString(bSeated ? TEXT("[E] Koltuktan Kalk") : TEXT("[E] Koltuga Otur"));
+	case ERocketCabinSpot::Launch:
+		return FText::FromString(TEXT("[E] Kalkis Dugmesi"));
 	default:
 		return FText::FromString(TEXT("[E] Roketin Icine Gir"));
 	}

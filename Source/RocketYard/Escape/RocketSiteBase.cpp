@@ -36,7 +36,7 @@ namespace
 	constexpr float CabinArriveYaw = 0.f; // facing the chairs and the windscreen
 	const FVector CabinExitLocal(-345.f, 0.f, 118.f); // the hatch on the rear wall
 	const FVector CabinExitExtent(15.f, 85.f, 90.f);
-	const FVector CabinSeatExtent(45.f, 45.f, 70.f);
+	const FVector CabinSeatExtent(55.f, 40.f, 60.f);
 	// Everything closer than this to the cabin's centre is inside it
 	constexpr float CabinInsideRadius = 450.f;
 
@@ -157,7 +157,8 @@ ARocketSiteBase::ARocketSiteBase()
 	CabinConsole = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CabinConsole"));
 	CabinConsole->SetupAttachment(CabinRoot);
 	CabinConsole->SetMobility(EComponentMobility::Movable);
-	CabinConsole->SetRelativeLocation(FVector(222.f, 0.f, 1.6f));
+	// Its screen faces the chairs; pushed forward under the windscreen shelf (its front edge is the low one)
+	CabinConsole->SetRelativeLocationAndRotation(FVector(262.f, 0.f, 1.6f), FRotator(0.f, 180.f, 0.f));
 	CabinConsole->SetCollisionProfileName(TEXT("BlockAll"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CabinConsoleFinder(TEXT("/Game/Art/Rocket/Interior/SM_Cabin_ControlConsole.SM_Cabin_ControlConsole"));
 	if (CabinConsoleFinder.Succeeded())
@@ -621,12 +622,15 @@ void ARocketSiteBase::SpawnCabinSpots()
 	USceneComponent* Cabin = CabinRoot;
 	Spawn(ERocketCabinSpot::Exit, INDEX_NONE, FTransform(Cabin->GetComponentTransform().TransformPosition(CabinExitLocal)), CabinExitExtent);
 
-	// 2..: one per chair
+	// 2: the console's launch button
+	Spawn(ERocketCabinSpot::Launch, INDEX_NONE, FTransform(CabinConsole->GetComponentLocation() + FVector(0.f, 0.f, 110.f)), FVector(60.f, 70.f, 40.f));
+
+	// 3..: one per chair
 	for (int32 i = 0; i < SeatMeshes.Num(); ++i)
 	{
 		if (SeatMeshes[i])
 		{
-			Spawn(ERocketCabinSpot::Seat, i, FTransform(SeatMeshes[i]->GetComponentLocation() + FVector(0.f, 0.f, 70.f)), CabinSeatExtent);
+			Spawn(ERocketCabinSpot::Seat, i, FTransform(SeatMeshes[i]->GetComponentTransform().TransformPosition(FVector(20.f, 0.f, 60.f))), CabinSeatExtent);
 		}
 	}
 	// The spots ride with the cabin at launch
@@ -698,18 +702,40 @@ void ARocketSiteBase::UseCabinSpot(APC_PrisonerController* Player, ARocketCabinD
 	}
 	Last = Now;
 
+	const bool bSeated = SeatedPrisoners.Contains(Player->PlayerState);
 	switch (Spot->GetSpot())
 	{
 	case ERocketCabinSpot::Enter:
 		EnterCabin(Player);
 		break;
 	case ERocketCabinSpot::Exit:
-		ExitCabin(Player);
+		if (bSeated)
+		{
+			LeaveRocketSeat(Player);
+		}
+		else
+		{
+			ExitCabin(Player);
+		}
+		break;
+	case ERocketCabinSpot::Launch:
+		if (bLaunchCountdownActive)
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Geri sayim basladi: %d saniye!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
+		}
+		else if (LivePassengers(SeatedPrisoners) == 0)
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Once biri koltuguna otursun.")), ENotifySeverity::Warning);
+		}
+		else
+		{
+			Player->Client_OpenRocketLaunchConfirm(this);
+		}
 		break;
 	case ERocketCabinSpot::Seat:
-		if (SeatedPrisoners.Contains(Player->PlayerState))
+		if (bSeated)
 		{
-			Player->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kemerin bagli. Kalkisa %d saniye!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Success);
+			LeaveRocketSeat(Player);
 		}
 		else if (LivePassengers(SeatedPrisoners) >= MaxSeatCapacity || FindFreeSeat(Spot->GetSeatIndex()) == INDEX_NONE)
 		{
@@ -751,6 +777,68 @@ bool ARocketSiteBase::ExitCabin(APC_PrisonerController* Player)
 	}
 	const FRotator Facing(0.f, GetActorRotation().Yaw + 180.f, 0.f);
 	TeleportPrisoner(Prisoner, Player, GetOutsideSpot(), Facing);
+	return true;
+}
+
+bool ARocketSiteBase::ConfirmLaunch(APC_PrisonerController* Player)
+{
+	APawn* Pawn = Player ? Player->GetPawn() : nullptr;
+	ARocketCabinDoor* Button = GetCabinSpot(2);
+	// Who: a prisoner in the cabin. How far: at the console, by the server's measure. How often: once, the countdown runs then
+	if (!HasAuthority() || !Pawn || !Button || !IsInCabin(Pawn)
+		|| FVector::DistSquared(Pawn->GetActorLocation(), Button->GetActorLocation()) > FMath::Square(CabinUseDistance))
+	{
+		return false;
+	}
+	if (LivePassengers(SeatedPrisoners) == 0)
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(TEXT("Once biri koltuguna otursun.")), ENotifySeverity::Warning);
+		return false;
+	}
+	return StartLaunchCountdown(LaunchConfirmDelay);
+}
+
+bool ARocketSiteBase::StartLaunchCountdown(float Seconds)
+{
+	if (!HasAuthority() || bHasLaunched || bLaunchCountdownActive || CurrentStage != ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return false;
+	}
+	bLaunchCountdownActive = true;
+	LaunchCountdownRemaining = FMath::Max(0.f, Seconds);
+	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Koltuguna otur!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
+		}
+	}
+	return true;
+}
+
+bool ARocketSiteBase::LeaveRocketSeat(APC_PrisonerController* Player)
+{
+	ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	if (!HasAuthority() || !Prisoner || bHasLaunched || !SeatedPrisoners.Contains(Player->PlayerState))
+	{
+		return false;
+	}
+	SeatedPrisoners.Remove(Player->PlayerState);
+	Prisoner->LeaveSeat();
+	Player->Client_ShowStatusMessage(FText::FromString(TEXT("Koltuktan kalktin.")), ENotifySeverity::Info);
+
+	// Nobody left in a chair: the rocket does not leave empty
+	if (bLaunchCountdownActive && LivePassengers(SeatedPrisoners) == 0)
+	{
+		bLaunchCountdownActive = false;
+		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
+		{
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kalkis iptal: koltukta kimse kalmadi.")), ENotifySeverity::Warning);
+			}
+		}
+	}
 	return true;
 }
 
@@ -932,18 +1020,7 @@ bool ARocketSiteBase::BoardRocket(APC_PrisonerController* Player, int32 Preferre
 		Prisoner->SitInSeat(GetSeatComponent(SeatIndex), ERYSeatPose::Rocket);
 	}
 
-	// The clock starts with the first passenger, so the rocket never leaves empty
-	if (!bLaunchCountdownActive)
-	{
-		bLaunchCountdownActive = true;
-		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
-		{
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("ROKET %d SANIYE SONRA KALKIYOR! Silodaki konsola kos ve bin!"), FMath::CeilToInt(LaunchCountdownRemaining))), ENotifySeverity::Warning);
-			}
-		}
-	}
+	// G-14: no clock any more; the rocket leaves when someone presses the cabin console's button and says yes
 	return true;
 }
 

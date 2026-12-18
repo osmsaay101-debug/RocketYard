@@ -163,7 +163,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	FVector GetCabinLocation() const;
 
-	/** G-14: the [E] spots: 0 rocket door, 1 cabin door, 2.. the chairs */
+	/** G-14 server: "yes" from the launch question. The player must be in the cabin at its console, the rocket ready
+	 *  and no countdown running; someone must sit in a chair. Starts the short countdown to lift-off */
+	bool ConfirmLaunch(APC_PrisonerController* Player);
+
+	/** G-14 server: starts the countdown to lift-off (tests and ConfirmLaunch); false if it runs already or the rocket is not ready */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
+	bool StartLaunchCountdown(float Seconds);
+
+	/** G-14 server: the passenger stands up from his chair and is no longer counted as boarded */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
+	bool LeaveRocketSeat(APC_PrisonerController* Player);
+
+	/** G-14: seconds between "yes" on the console and lift-off */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float LaunchConfirmDelay = 5.f;
+
+	/** G-14: the [E] spots: 0 rocket door, 1 cabin door, 2 the console's launch button, 3.. the chairs (seat index i-3) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	ARocketCabinDoor* GetCabinSpot(int32 Index) const;
 
