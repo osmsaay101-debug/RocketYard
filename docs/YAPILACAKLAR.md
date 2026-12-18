@@ -1972,7 +1972,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Testler: `test_g14_rocket_cabin` 76/76 (üst üste iki koltuk dahil); f5_05 24/24, f5_04, f5_08, f3_08, f5_exit_full_day (3 oyuncu) 58/58 ve smoke testi geçti.
 
 
-- [x] **G-15** Mini-game'ler dünya içi ve fiziksel: 2D iğne/zamanlama çubukları yerine elde aletle 3D etkileşim; tarlada yalnızca toplama; köstebek kovalamacası — ✅ 2026-12-18 · Kişi 3 · 6c59552 · PR #74
+- [x] **G-15** Mini-game'ler dünya içi ve fiziksel: 2D iğne/zamanlama çubukları yerine elde aletle 3D etkileşim; tarlada yalnızca toplama; köstebek kovalamacası — ✅ 2026-12-18 · Kişi 3 · 97831dc · PR #74
   - **Sahip:** Kişi 3 · **Boyut:** XL
   - **Dosyalar:** `Escape/RocketSiteBase.*`, `UI/WBP_RocketAssemblyBase.*`, `Cave/*`, `Activities/*`, `UI/WBP_PrisonMiniGame.*`, `WorkStations/*` (balık, maden, ağaç, eritme, tarla), yeni `Tactile/` altyapısı, ilgili `Tools/Tests/`
   - **Sorun:** (2026-12-18, kullanıcı) Mini-game'lerin çoğu 2D ekranda "iğneyi doğru yerde durdur" mantığında, yapay ve sıkıcı. Tarlada çapalama ve sulama döngüsü gereksiz. Köstebek sık mısırda iz bırakmadan kaçıyor ve süre bitince bir anda yok oluyor; görülemiyor, yakalanamıyor.
