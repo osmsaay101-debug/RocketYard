@@ -926,8 +926,9 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 		WeldLight->SetVisibility(bArc);
 		if (bArc)
 		{
-			WeldLight->SetWorldLocation(Tip + Normal * 10.f);
-			WeldLight->SetIntensity(750.f * FMath::FRandRange(0.45f, 1.35f));
+			// A little off the plate so the arc lights the rig and the welder, not one white spot
+			WeldLight->SetWorldLocation(Tip + Normal * 28.f);
+			WeldLight->SetIntensity(420.f * FMath::FRandRange(0.45f, 1.35f));
 		}
 	}
 	if (bArc)
