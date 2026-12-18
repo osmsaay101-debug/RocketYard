@@ -139,6 +139,14 @@ protected:
 	float ViewYawOffset(const APC_PrisonerController* Player, const FLockPickAttempt& Attempt) const;
 	float FeelTimer = 0.f;
 
+	/** Picks broken, for the snap everyone near hears */
+	UPROPERTY(ReplicatedUsing = OnRep_PickBreaks)
+	uint8 PickBreaks = 0;
+	UFUNCTION()
+	void OnRep_PickBreaks();
+	uint8 SeenPickBreaks = 0;
+	bool bPickBreaksKnown = false;
+
 	// owning client: the lock in front of the camera
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> HandLock;

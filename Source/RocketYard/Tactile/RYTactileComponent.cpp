@@ -50,7 +50,8 @@ ACH_Prisoner* URYTactileComponent::Prisoner() const
 APC_PrisonerController* URYTactileComponent::ServerController() const
 {
 	const ACH_Prisoner* P = Prisoner();
-	return P ? Cast<APC_PrisonerController>(P->GetController()) : nullptr;
+	APC_PrisonerController* PC = P ? Cast<APC_PrisonerController>(P->GetController()) : nullptr;
+	return PC ? PC : SessionController.Get();
 }
 
 IRYTactileStation* URYTactileComponent::Station() const
@@ -112,7 +113,9 @@ bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 	bServerAltHeld = false;
 	ServerPrimaryPressTime = 0.0;
 	LastServerInputTime = -1.0;
+	LastServerAltInputTime = -1.0;
 	RangeCheckTimer = 0.f;
+	SessionController = ServerController();
 	GetOwner()->ForceNetUpdate();
 	OnRep_ActiveStation(); // the listen-server host gets no OnRep
 	return true;
@@ -126,15 +129,19 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	}
 	AActor* Old = ActiveStation;
 	IRYTactileStation* OldStation = Cast<IRYTactileStation>(Old);
+	APC_PrisonerController* Who = ServerController();
 	ActiveStation = nullptr;
 	bServerPrimaryHeld = false;
 	bServerAltHeld = false;
+	ServerPrimaryPressTime = 0.0;
+	StationFeel = StationProgress = 0;
 	GetOwner()->ForceNetUpdate();
 	OnRep_ActiveStation();
 	if (OldStation)
 	{
-		OldStation->TactileServerEnded(ServerController(), Reason);
+		OldStation->TactileServerEnded(Who, Reason);
 	}
+	SessionController.Reset();
 }
 
 bool URYTactileComponent::ServerAcceptInput(AActor* InStation, ERYTactileAction Action)
@@ -159,17 +166,27 @@ bool URYTactileComponent::ServerAcceptInput(AActor* InStation, ERYTactileAction 
 	// How often: presses closer than MinInputInterval are dropped; a release always counts (no stuck button)
 	const double Now = GetWorld()->GetTimeSeconds();
 	const bool bIsRelease = Action == ERYTactileAction::Release || Action == ERYTactileAction::AltRelease;
-	if (!bIsRelease && LastServerInputTime >= 0.0 && Now - LastServerInputTime < MinInputInterval)
+	if (bIsRelease)
+	{
+		return true;
+	}
+	// the two buttons have their own pace (tension then a push a moment later is normal)
+	double& Last = Action == ERYTactileAction::AltPress ? LastServerAltInputTime : LastServerInputTime;
+	if (Last >= 0.0 && Now - Last < MinInputInterval)
 	{
 		++DroppedInputs;
 		return false;
 	}
-	LastServerInputTime = Now;
+	Last = Now;
 	return true;
 }
 
 void URYTactileComponent::Server_TactileInput_Implementation(AActor* InStation, ERYTactileAction Action)
 {
+	if (static_cast<uint8>(Action) > static_cast<uint8>(ERYTactileAction::Cancel))
+	{
+		return; // not an action a real client sends
+	}
 	if (Action == ERYTactileAction::Cancel)
 	{
 		Server_TactileEnd_Implementation(InStation);
@@ -254,10 +271,14 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 			{
 				ActiveStation = nullptr;
 				bServerPrimaryHeld = bServerAltHeld = false;
+				StationFeel = StationProgress = 0;
+				SessionController.Reset();
+				GetOwner()->ForceNetUpdate();
 				OnRep_ActiveStation();
 			}
-			else if (P->IsTased())
+			else if (P->IsTased() || !P->GetController())
 			{
+				// tased, or the player left (disconnect / unpossess): the station must let go of them
 				ServerEndSession(ERYTactileEndReason::Interrupted);
 			}
 			else if (FVector::Dist(P->GetActorLocation(), Station()->TactileAnchor()) > Station()->TactileRange() + RangeSlack)
@@ -296,7 +317,7 @@ void URYTactileComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		ServerEndSession(ERYTactileEndReason::Interrupted);
 	}
-	LocalStation = nullptr;
+	bEndingPlay = true; // close the local side for good: its cosmetics, the held prop, the movement lock
 	LocalBeginOrEnd();
 	Super::EndPlay(EndPlayReason);
 }
@@ -315,7 +336,7 @@ void URYTactileComponent::OnRep_ActiveStation()
 void URYTactileComponent::LocalBeginOrEnd()
 {
 	ACH_Prisoner* P = Prisoner();
-	AActor* Want = (P && P->IsLocallyControlled() && IsValid(ActiveStation)) ? ActiveStation.Get() : nullptr;
+	AActor* Want = (!bEndingPlay && P && P->IsLocallyControlled() && IsValid(ActiveStation)) ? ActiveStation.Get() : nullptr;
 	// (a station destroyed mid-session leaves LocalStation null while the local session is still open)
 	if (LocalStation.Get() == Want && (Want || !bLocalSessionOpen))
 	{
@@ -332,6 +353,7 @@ void URYTactileComponent::LocalBeginOrEnd()
 	}
 	LocalStation = nullptr;
 	bLocalSessionOpen = false;
+	bLocalPrimaryHeld = bLocalAltHeld = false;
 	LocalHideHeldProp();
 	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
 	if (bLockedMovement && PC)
@@ -379,6 +401,14 @@ bool URYTactileComponent::LocalHandleInput(ERYTactileAction Action)
 	{
 		LocalRequestEnd();
 		return true;
+	}
+	switch (Action)
+	{
+	case ERYTactileAction::Press: bLocalPrimaryHeld = true; break;
+	case ERYTactileAction::Release: bLocalPrimaryHeld = false; break;
+	case ERYTactileAction::AltPress: bLocalAltHeld = true; break;
+	case ERYTactileAction::AltRelease: bLocalAltHeld = false; break;
+	default: break;
 	}
 	if (IRYTactileStation* TS = Cast<IRYTactileStation>(S))
 	{

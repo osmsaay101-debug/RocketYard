@@ -2,11 +2,14 @@
 
 #include "CoreMinimal.h"
 #include "Activities/PrisonMiniGameActor.h"
+#include "Tactile/RYTactileStation.h"
 #include "ArmWrestleTable.generated.h"
 
 class UBoxComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
+class UMaterialInstanceDynamic;
+class USoundBase;
 
 UENUM()
 enum class EArmWrestleState : uint8
@@ -18,7 +21,7 @@ enum class EArmWrestleState : uint8
 
 /** Arm wrestling for cash in the dorm yard: against a friend, or against the house champion */
 UCLASS()
-class ROCKETYARD_API AArmWrestleTable : public APrisonMiniGameActor
+class ROCKETYARD_API AArmWrestleTable : public APrisonMiniGameActor, public IRYTactileStation
 {
 	GENERATED_BODY()
 
@@ -73,6 +76,59 @@ public:
 
 	static constexpr int32 Stake = 50;
 
+	// ---- G-15: the arms on the table ----
+	// [E] sits you down with your hand in the other's (no 2D screen). LMB pushes (a steady pace beats hammering, as
+	// before: grip and cramp). Hold RMB to brace: you stop pushing and spend grip, but a push against you lands at
+	// BraceFactor. Brace through Iri Kemal's surge and press right after it ends for a counter-move.
+	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
+	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual float TactileRange() const override { return PlayRange; }
+	virtual FText TactileHint() const override;
+
+	/** A push against a braced arm lands at this much */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float BraceFactor = 0.55f;
+
+	/** Grip a brace costs per second */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float BraceGripPerSecond = 0.16f;
+
+	/** A press this soon after a surge you braced through is a counter-move */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float CounterWindowSeconds = 0.6f;
+
+	/** How many presses a counter-move is worth */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float CounterPresses = 3.f;
+
+	/** Where the clasped hands sit, relative to the table top's centre; elbows this far apart */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float ForearmLength = 30.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> ForearmMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> StrainSound;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> SlamSound;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsBracing(const ACH_Prisoner* Prisoner) const;
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
+	bool IsKemalSurging() const { return bSurge; }
+
+	/** The hands' tilt drawn on this machine, degrees (+ = contestant 0 winning) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float LocalArmTilt = 0.f;
+
+	/** Counter-moves seen on this machine (tests) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	int32 LocalCountersSeen = 0;
+
 protected:
 	void StartFight();
 	void Finish(int32 WinnerIdx);
@@ -111,6 +167,36 @@ protected:
 	float CrampLeft[2] = { 0.f, 0.f };
 
 	int32 IndexOf(const ACH_Prisoner* Prisoner) const;
+
+	/** G-15: bit i = contestant i braces (RMB held) */
+	UPROPERTY(Replicated)
+	uint8 BraceMask = 0;
+
+	/** G-15: Iri Kemal is pushing a fresh wave */
+	UPROPERTY(Replicated)
+	bool bSurge = false;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Counters)
+	uint8 Counters = 0;
+
+	UFUNCTION()
+	void OnRep_Counters();
+	void EndTactileSessions();
+	void UpdateArmVisuals(float DeltaSeconds);
+	FVector TableTopLocal() const;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> ArmParts;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmMids;
+
+	double SurgeEndTime = -10.0;
+	bool bBracedThroughSurge[2] = { false, false };
+	float StrainTimer = 0.f;
+	float PrevVisBalance = 0.f;
+	EArmWrestleState PrevVisState = EArmWrestleState::Idle;
+	uint8 SeenCounters = 0;
 
 	/** Presses of each contestant not used yet */
 	float PendingPresses[2] = { 0.f, 0.f };

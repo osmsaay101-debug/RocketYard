@@ -22,6 +22,8 @@ struct FRYDiceRoll
 	UPROPERTY(BlueprintReadOnly) TArray<uint8> Faces;
 	UPROPERTY(BlueprintReadOnly) TObjectPtr<APawn> Roller;
 	UPROPERTY(BlueprintReadOnly) bool bWon = false;
+	/** When it was rolled (server clock): an old roll is not thrown again for a late joiner */
+	UPROPERTY(BlueprintReadOnly) double ServerTime = 0.0;
 };
 
 /** Night-time dice against the house at the casino boat gangway, for in-game cash */
@@ -110,4 +112,6 @@ protected:
 
 	/** The roll animation on the client takes about this long; no second bet before it ends */
 	TMap<TWeakObjectPtr<const APC_PrisonerController>, double> NextRollTime;
+	double TableBusyUntil = 0.0;
+	int32 SeenRollId = 0;
 };

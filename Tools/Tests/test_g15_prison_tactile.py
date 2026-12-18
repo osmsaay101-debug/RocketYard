@@ -9,6 +9,11 @@
 # Dice:
 # - At night the client bets $25: four 3D dice tumble onto the table on both machines and come to rest showing exactly
 #   the faces the server rolled (read from each die's real rotation, not from the server's numbers).
+# Arm wrestling:
+# - The client sits down at the table ([E]): a tactile session, the two forearms and clasped fists appear on the table on
+#   both machines. Against Iri Kemal: LMB pushes, RMB braces through his surges (both machines see the brace), a press
+#   right after a braced surge is a counter-move. The arms lean with the server's balance on both machines.
+# - [E]/Esc gets up mid-fight: the session ends, the stake is lost, the arms leave the table.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -168,7 +173,7 @@ def c_flipped():
     T.check("the host sees the flip", grill(0).get_editor_property("local_flips_seen") >= 1)
     T.check("the first side was cooked right (edible or perfect)", cook_state(0).get_editor_property("first_grade") >= 1,
             "grade %d" % cook_state(0).get_editor_property("first_grade"))
-    T.check("the meat has not been eaten yet", meat_count() == S["meat"])
+    T.check("the meat went on the grill from the bag (one fish meat taken at the start)", meat_count() == S["meat"] - 1)
 
 
 def s_serve():
@@ -265,6 +270,95 @@ def c_dice_landed():
         T.check("%s: the dice rest on the table top (level)" % who, len(z) == 4 and max(z) - min(z) < 2.0, "%s" % z)
 
 
+# ------------------------------------------------------------------ arm wrestling
+
+def table(k):
+    return min(T.actors(k, unreal.ArmWrestleTable), key=lambda a: (a.get_actor_location() - T.actors(0, unreal.ArmWrestleTable)[0].get_actor_location()).length())
+
+
+def arm_parts(k):
+    return [c for c in table(k).get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ArmPart")]
+
+
+def arms_shown(k):
+    parts = arm_parts(k)
+    return len(parts) == 5 and all(c.is_visible() for c in parts)
+
+
+def s_arm():
+    t = table(0)
+    spot = t.get_actor_location() + unreal.MathLibrary.get_right_vector(t.get_actor_rotation()) * -90 - t.get_actor_forward_vector() * 60 + V(0, 0, 100)
+    spawn(1).set_actor_location(spot, False, True)
+    spawn(0).set_actor_location(t.get_actor_location() + V(-60, 260, 100), False, True)
+    rot = unreal.MathLibrary.find_look_at_rotation(spawn(0).get_actor_location() + V(0, 0, 64), t.get_actor_location() + V(0, 0, 80))
+    spc(0).set_control_rotation(rot)
+    spawn(1).get_stash_component().add_personal_coins(200)
+    S["arm"] = {"brace_host": False, "brace_client": False, "tilt_ok": [0, 0], "tilt_n": [0, 0], "braced": False, "presses": 0}
+    later(t, "Interact %s" % spc(1).get_path_name(), 0.1)
+
+
+def c_arm_seated():
+    T.check("[E] at the table: the client is in the arm wrestle session", station(1) == table(1))
+    T.check("the arms are on the table on both machines", arms_shown(0) and arms_shown(1))
+    S["coins"] = spawn(1).get_stash_component().get_editor_property("personal_black_market_coins")
+
+
+def arm_tick():
+    t0 = table(0)
+    tc = tactile(1)
+    surging = t0.is_kemal_surging()
+    a = S["arm"]
+    if surging and not a["braced"]:
+        later(tc, "Debug_LocalInput 2", 0.0)
+        a["braced"] = True
+    elif not surging and a["braced"]:
+        later(tc, "Debug_LocalInput 3", 0.0)
+        later(tc, "Debug_LocalInput 0", 0.05)
+        later(tc, "Debug_LocalInput 1", 0.09)
+        a["braced"] = False
+    elif not surging:
+        later(tc, "Debug_LocalInput 0", 0.0)
+        later(tc, "Debug_LocalInput 1", 0.05)
+        a["presses"] += 1
+    if table(0).is_bracing(spawn(1)):
+        a["brace_host"] = True
+    if table(1).is_bracing(T.pawn(1)):
+        a["brace_client"] = True
+    for k in (0, 1):
+        bal = table(k).get_balance_for(T.pawn(k) if k == 1 else spawn(1))
+        tilt = table(k).get_editor_property("local_arm_tilt")
+        if abs(bal) > 0.15:
+            a["tilt_n"][k] += 1
+            a["tilt_ok"][k] += 1 if (tilt > 0) == (bal > 0) else 0
+
+
+def c_arm_fight():
+    a = S["arm"]
+    T.log("arm: %s, client counters seen %d" % (a, table(1).get_editor_property("local_counters_seen")))
+    T.check("the client braced through a surge (server saw it)", a["brace_host"])
+    T.check("the client sees its own brace (replicated)", a["brace_client"])
+    T.check("a press right after a braced surge was a counter-move (seen on the client)",
+            table(1).get_editor_property("local_counters_seen") >= 1)
+    for k, who in ((0, "host"), (1, "client")):
+        n, ok = a["tilt_n"][k], a["tilt_ok"][k]
+        T.check("%s: the arms lean with the server's balance" % who, n == 0 or ok >= 0.8 * n, "%d/%d" % (ok, n))
+    T.shot(0, "arm_wrestle_host_sees")
+    S["still_fighting"] = station(1) == table(1)
+    later(tactile(1), "Debug_LocalInput 4", 0.0)  # get up
+
+
+def c_arm_up():
+    T.check("getting up ends the session", station(1) is None)
+    T.check("the arms left the table on both machines", not arms_shown(0) and not arms_shown(1))
+    lost = S["coins"] - spawn(1).get_stash_component().get_editor_property("personal_black_market_coins")
+    if S["still_fighting"]:
+        T.check("getting up mid-fight loses the stake (no refund)", lost == 0, "coins change %d after the bet" % -lost)
+    else:
+        T.log("the fight was already over before getting up (coins change %d)" % -lost)
+
+
+ARM_TICKS = [(0.15, arm_tick)] * 60
+
 steps = [
     (3.0, s_start), (1.0, s_cook), (0.8, c_on_grill), (1.0, c_not_taken),
     ("until", 8.0, golden, "first side golden"), (0.0, s_flip), (0.6, c_flipped),
@@ -275,5 +369,8 @@ steps = [
     (0.5, s_night), (1.0, s_night2), (1.0, s_dice), (1.0, s_roll),
     (2.6, c_dice_landed), (0.0, lambda: look_at(0, sum((d.get_world_location() for d in dice_meshes(0)), V(0, 0, 0)) / 4.0, 55.0, 40.0)),
     (0.3, lambda: T.shot(0, "dice_landed_host")),
+    (0.5, s_arm), (0.8, c_arm_seated), (6.0, lambda: None),
+] + ARM_TICKS + [
+    (0.1, c_arm_fight), (1.0, c_arm_up),
 ]
 T.run("g15_prison_tactile", steps)

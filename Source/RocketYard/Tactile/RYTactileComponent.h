@@ -37,9 +37,9 @@ public:
 
 	/** Server: is the left / right button held right now (by the server's record of the inputs) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
-	bool IsPrimaryHeld() const { return bServerPrimaryHeld; }
+	bool IsPrimaryHeld() const { return IsServerSide() ? bServerPrimaryHeld : bLocalPrimaryHeld; }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
-	bool IsAltHeld() const { return bServerAltHeld; }
+	bool IsAltHeld() const { return IsServerSide() ? bServerAltHeld : bLocalAltHeld; }
 
 	/** Server time the left button went down (0 if not held) */
 	double GetPrimaryPressTime() const { return ServerPrimaryPressTime; }
@@ -144,6 +144,14 @@ private:
 	bool bServerAltHeld = false;
 	double ServerPrimaryPressTime = 0.0;
 	double LastServerInputTime = -1.0;
+	double LastServerAltInputTime = -1.0;
+	/** Who started the session (the pawn may lose its controller before the session ends) */
+	TWeakObjectPtr<APC_PrisonerController> SessionController;
+	bool IsServerSide() const { return GetOwner() && GetOwner()->HasAuthority(); }
+	// owning client: its own button state (a remote client has no server record)
+	bool bLocalPrimaryHeld = false;
+	bool bLocalAltHeld = false;
+	bool bEndingPlay = false;
 	float RangeCheckTimer = 0.f;
 
 	// owning client

@@ -109,6 +109,7 @@ bool ASolitaryCell::IsLocalPlayerInside() const
 void ASolitaryCell::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(ASolitaryCell, PickBreaks);
 
 	DOREPLIFETIME(ASolitaryCell, bLocked);
 	DOREPLIFETIME(ASolitaryCell, SecondsLeft);
@@ -134,6 +135,13 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	if (HasAuthority() && FeelTimer <= 0.f && ActiveAttempts.Num() > 0)
 	{
 		FeelTimer = 0.15f;
+		for (auto It = ActiveAttempts.CreateIterator(); It; ++It)
+		{
+			if (!It.Key().IsValid())
+			{
+				It.RemoveCurrent(); // the player left
+			}
+		}
 		for (const TPair<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt>& A : ActiveAttempts)
 		{
 			const APC_PrisonerController* PC = A.Key.Get();
@@ -144,7 +152,8 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 			}
 			const int32 Pin = FMath::Clamp(A.Value.PinsCleared, 0, 3);
 			const float D = FMath::Abs(ViewYawOffset(PC, A.Value) - A.Value.PinYaw[Pin]);
-			const uint8 Feel = D <= PinToleranceDeg * 0.6f ? 3 : (D <= PinToleranceDeg * 1.6f ? 2 : (D <= 22.f ? 1 : 0));
+			// the pin is only felt under tension: no free search for the angles
+			const uint8 Feel = !T->IsAltHeld() ? 0 : (D <= PinToleranceDeg * 0.6f ? 3 : (D <= PinToleranceDeg * 1.6f ? 2 : (D <= 22.f ? 1 : 0)));
 			T->ServerSetFeel(Feel, static_cast<uint8>(A.Value.PinsCleared));
 		}
 	}
@@ -266,6 +275,13 @@ void ASolitaryCell::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
+	if (const URYTactileComponent* Busy = URYTactileComponent::FindFor(Player))
+	{
+		if (Busy->GetActiveStation() == this)
+		{
+			return; // already holding the lock: a second [E] must not reroll the pins
+		}
+	}
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	FLockPickAttempt& Attempt = ActiveAttempts.FindOrAdd(Player);
 	Attempt.StartTime = Now;
@@ -302,13 +318,18 @@ void ASolitaryCell::HandleInput(APC_PrisonerController* Player, int32 Value)
 		return;
 	}
 
+	FLockPickAttempt* Found = ActiveAttempts.Find(Player);
+	if (Found && Found->bTactile)
+	{
+		return; // G-15: the lock in hand takes no input from the old screen (getting up is the session's own [E])
+	}
 	if (Value < 0)
 	{
 		ActiveAttempts.Remove(Player);
 		return;
 	}
 
-	FLockPickAttempt* Attempt = ActiveAttempts.Find(Player);
+	FLockPickAttempt* Attempt = Found;
 	if (!Attempt)
 	{
 		Player->Client_MiniGameFeedback(TEXT("Kilit acma oturumu bulunamadi."), false, true);
@@ -380,6 +401,16 @@ FText ASolitaryCell::GetInteractPrompt_Implementation() const
 // G-15: the lock in the prisoner's hands
 // ---------------------------------------------------------------------------------------------------------------
 
+void ASolitaryCell::OnRep_PickBreaks()
+{
+	if (bPickBreaksKnown && PickBreaks != SeenPickBreaks)
+	{
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, GetActorLocation(), 0.6f, 2.f);
+	}
+	bPickBreaksKnown = true;
+	SeenPickBreaks = PickBreaks;
+}
+
 float ASolitaryCell::ViewYawOffset(const APC_PrisonerController* Player, const FLockPickAttempt& Attempt) const
 {
 	return Player ? FRotator::NormalizeAxis(Player->GetControlRotation().Yaw - Attempt.BaseYaw) : 0.f;
@@ -440,12 +471,13 @@ void ASolitaryCell::TactileServerInput(APC_PrisonerController* PC, ERYTactileAct
 	if (Attempt->Strikes >= StrikesToBreakPick)
 	{
 		++PicksBroken;
+		++PickBreaks;
+		OnRep_PickBreaks();
 		Attempt->Strikes = 0;
 		Attempt->PinsCleared = 0;
 		Attempt->LastStepTime = Now;
 		T->ServerSetFeel(0, 0);
 		Tell(PC, TEXT("Maymuncuk kirildi! Pimler dustu, bastan."), ENotifySeverity::Warning);
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, GetActorLocation(), 0.6f, 2.f);
 	}
 	else
 	{
@@ -490,7 +522,8 @@ void ASolitaryCell::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	auto Make = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& SizeCm, const FLinearColor& Col)
 	{
-		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, Name);
+		// unique names: a lock put down and picked up again before GC must not reuse the old components' names
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), Name));
 		M->SetStaticMesh(Mesh);
 		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		M->SetCastShadow(false);
@@ -512,7 +545,7 @@ void ASolitaryCell::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	// the other hand holds the lock: the normal tool goes into the holster meanwhile
 	if (URYTactileComponent* T = Prisoner->GetTactileComponent())
 	{
-		T->LocalShowHeldProp(nullptr, nullptr, FVector(26.f, 7.f, -13.f), FRotator(10.f, -20.f, 0.f), FVector(5.f, 3.f, 6.f));
+		T->LocalShowHeldProp(nullptr, URYTactileFX::PaintMaterial(), FVector(26.f, 7.f, -13.f), FRotator(10.f, -20.f, 0.f), FVector(5.f, 3.f, 6.f));
 	}
 	for (int32 i = 0; i < 3; ++i)
 	{
@@ -537,6 +570,13 @@ void ASolitaryCell::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds,
 	if (HandLock.Num() < 7 || !Prisoner)
 	{
 		return;
+	}
+	for (const UStaticMeshComponent* M : HandLock)
+	{
+		if (!M)
+		{
+			return;
+		}
 	}
 	const URYTactileComponent* T = Prisoner->GetTactileComponent();
 	const AController* Ctrl = Prisoner->GetController();

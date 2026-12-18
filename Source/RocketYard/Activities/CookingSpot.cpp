@@ -52,6 +52,10 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 		}
 		return;
 	}
+	if (!GetPrisoner(Player) || !GetPrisoner(Player)->GetStashComponent())
+	{
+		return;
+	}
 	if (GetPrisoner(Player)->GetStashComponent()->CountItem(false, FishMeatId) == 0)
 	{
 		Tell(Player, TEXT("Pisirecek balik eti yok. Envanterde baligin icini cikar."));
@@ -70,12 +74,17 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 			}
 			return;
 		}
+		// the meat goes on the grill now: stepping away later does not give it back
+		if (GetPrisoner(Player)->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
+		{
+			Tell(Player, TEXT("Pisirecek balik eti yok. Envanterde baligin icini cikar."));
+			return;
+		}
 		const AGameStateBase* GSB = GetWorld()->GetGameState();
 		CookState.bActive = true;
 		CookState.Cook = GetPrisoner(Player);
 		CookState.Side = 0;
-		CookState.FirstGrade = 0;
-		CookState.Flips = 0;
+		CookState.FirstGrade = 0; // (Flips keeps counting across cooks: a flip is never missed on a client)
 		CookState.SideStartServerTime = GSB ? GSB->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
 		CookState.Speed = FMath::FRandRange(0.28f, 0.42f);
 		CookState.ZoneStart = FMath::FRandRange(0.55f, 0.78f);
@@ -194,6 +203,11 @@ uint8 ACookingSpot::GradeOf(float Doneness) const
 	{
 		return 2;
 	}
+	// still raw (well short of the zone) is not food; past the zone it is coal
+	if (Doneness < CookState.ZoneStart * 0.6f)
+	{
+		return 0;
+	}
 	return Doneness <= CookState.ZoneStart + CookState.ZoneWidth ? 1 : 0;
 }
 
@@ -243,13 +257,9 @@ void ACookingSpot::FinishTactileCook(APC_PrisonerController* PC, uint8 SecondGra
 		}
 	}
 	ACH_Prisoner* Prisoner = GetPrisoner(PC);
-	if (!PC || !Prisoner || !Prisoner->GetStashComponent() || Prisoner->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
+	if (!PC || !Prisoner)
 	{
-		if (PC)
-		{
-			Tell(PC, TEXT("Balik eti kalmamis."));
-		}
-		return;
+		return; // the meat was taken when it went on the grill
 	}
 	const bool bPerfect = First == 2 && SecondGrade == 2;
 	const bool bEdible = First >= 1 && SecondGrade >= 1;
@@ -390,7 +400,11 @@ void ACookingSpot::UpdateCookVisuals(float DeltaSeconds)
 	{
 		return;
 	}
-	Meat->SetVisibility(CookState.bActive || FlipAnim > 0.f);
+	if (!CookState.bActive)
+	{
+		FlipAnim = 0.f;
+	}
+	Meat->SetVisibility(CookState.bActive);
 	if (Pan)
 	{
 		Pan->SetVisibility(true);

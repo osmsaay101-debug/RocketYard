@@ -1,4 +1,5 @@
 #include "Activities/DiceDealer.h"
+#include "GameFramework/GameStateBase.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -92,7 +93,7 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 
 	const double Now = GetWorld()->GetTimeSeconds();
 	const double* ReadyAt = NextRollTime.Find(Player);
-	if (ReadyAt && Now < *ReadyAt)
+	if ((ReadyAt && Now < *ReadyAt) || Now < TableBusyUntil)
 	{
 		Player->Client_MiniGameFeedback(TEXT("Zarlar henuz durmadi, bir saniye bekle."), false, false);
 		return;
@@ -110,6 +111,14 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 		return;
 	}
 	NextRollTime.Add(Player, Now + 1.0);
+	TableBusyUntil = Now + 1.6; // one throw at a time on the table: no dice reset in the air by the next roll
+	for (auto It = NextRollTime.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent();
+		}
+	}
 
 	const int32 PlayerA = FMath::RandRange(1, 6);
 	const int32 PlayerB = FMath::RandRange(1, 6);
@@ -137,6 +146,10 @@ void ADiceDealer::HandleInput(APC_PrisonerController* Player, int32 Value)
 	LastRoll.Faces = {static_cast<uint8>(PlayerA), static_cast<uint8>(PlayerB), static_cast<uint8>(HouseA), static_cast<uint8>(HouseB)};
 	LastRoll.Roller = Prisoner;
 	LastRoll.bWon = bWon;
+	if (const AGameStateBase* GSB = GetWorld()->GetGameState())
+	{
+		LastRoll.ServerTime = GSB->GetServerWorldTimeSeconds();
+	}
 	ForceNetUpdate();
 	OnRep_LastRoll(); // the host
 }
@@ -242,7 +255,12 @@ void ADiceDealer::BuildDice()
 
 void ADiceDealer::OnRep_LastRoll()
 {
-	if (!URYTactileFX::ShowsCosmetics(this) || LastRoll.Faces.Num() < 4 || LastRoll.RollId == 0)
+	// only a new roll throws the dice (a roller leaving changes LastRoll too; a late joiner gets no stale throw)
+	const AGameStateBase* GSB = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	const double ServerNow = GSB ? GSB->GetServerWorldTimeSeconds() : 0.0;
+	const bool bNew = LastRoll.RollId != SeenRollId && (!GSB || ServerNow - LastRoll.ServerTime < 2.0);
+	SeenRollId = LastRoll.RollId;
+	if (!bNew || !URYTactileFX::ShowsCosmetics(this) || LastRoll.Faces.Num() < 4 || LastRoll.RollId == 0)
 	{
 		return;
 	}
@@ -259,7 +277,11 @@ void ADiceDealer::OnRep_LastRoll()
 	FVector PlayerSide = -DealerSide;
 	if (LastRoll.Roller)
 	{
-		PlayerSide = (LastRoll.Roller->GetActorLocation() - Top).GetSafeNormal2D();
+		const FVector Dir = (LastRoll.Roller->GetActorLocation() - Top).GetSafeNormal2D();
+		if (!Dir.IsNearlyZero())
+		{
+			PlayerSide = Dir;
+		}
 	}
 	const FVector Across = FVector::CrossProduct(FVector::UpVector, PlayerSide).GetSafeNormal();
 	FRandomStream Rng(LastRoll.RollId * 977 + 3);
@@ -359,6 +381,7 @@ void ADiceDealer::Tick(float DeltaSeconds)
 			}
 		}
 		RollClock = -1.f;
+		bLanded = false;
 		SetActorTickEnabled(false);
 	}
 }
