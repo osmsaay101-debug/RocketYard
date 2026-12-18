@@ -16,7 +16,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_AdminPanel.h"
 #include "UI/WBP_BlackMarketBase.h"
-#include "UI/WBP_CaveDiamondExtractMiniGame.h"
+#include "UI/WBP_CaveDiamondExtractMiniGame.h" // CaveDiamondExtractClass names it
 #include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_MainHUDBase.h"
@@ -204,17 +204,7 @@ void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWork
 		return;
 	}
 
-	if (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond && CaveDiamondExtractClass)
-	{
-		if (UWBP_CaveDiamondExtractMiniGame* DiamondUI = CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass))
-		{
-			if (OpenWindow(DiamondUI, 20))
-			{
-				DiamondUI->InitForCaveNode(CaveNode, SessionId);
-			}
-		}
-	}
-	else if (CaveWeakSpotClass)
+	if (CaveWeakSpotClass)
 	{
 		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
 		{
@@ -234,53 +224,6 @@ void APC_PrisonerController_K2::Server_CancelCaveMiniGame_Implementation(ACaveWo
 		return;
 	}
 	CaveNode->CancelMiningSession(this);
-}
-
-void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(ACaveWorkNode* CaveNode, int32 SessionId, const TArray<uint8>& HitResults)
-{
-	if (!HasAuthority() || !CaveNode)
-	{
-		return;
-	}
-
-	// F5-07: the weak-spot dig is judged click by click (Server_CaveWeakSpotClick); a finished list from the client
-	// is only taken for the diamond extraction. G-15: a dig on the rock is judged blow by blow, never from a list.
-	if (CaveNode->VeinMode != ECaveVeinMode::PrecisionDiamond || CaveNode->IsTactileDig())
-	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz kazi sonucu.")), ENotifySeverity::Warning);
-		return;
-	}
-	if (!CaveNode->IsActiveMiner(this) || SessionId <= 0 || CaveNode->GetActiveSessionId() != SessionId)
-	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz veya kapanmis magara kazi oturumu.")), ENotifySeverity::Warning);
-		return;
-	}
-
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))
-	{
-		CaveNode->CancelMiningSession(this);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Damardan cok uzaklastin, kazi iptal edildi.")), ENotifySeverity::Warning);
-		return;
-	}
-
-	// Compute hits, misses, success and perfection purely on the server from raw input list
-	int32 Hits = 0;
-	int32 Misses = 0;
-	const int32 MaxEvents = FMath::Min(HitResults.Num(), 16);
-	for (int32 i = 0; i < MaxEvents; ++i)
-	{
-		if (HitResults[i] != 0)
-		{
-			++Hits;
-		}
-		else
-		{
-			++Misses;
-		}
-	}
-
-	ResolveCaveDig(CaveNode, Hits, Misses);
 }
 
 void APC_PrisonerController_K2::Server_CaveWeakSpotClick_Implementation(ACaveWorkNode* CaveNode, int32 SessionId, FVector2D ClickPos)
@@ -327,9 +270,7 @@ void APC_PrisonerController_K2::Client_CaveMiniGameEnded_Implementation(ACaveWor
 void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses)
 {
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	const bool bIsDiamond = (CaveNode->VeinMode == ECaveVeinMode::PrecisionDiamond);
-	const bool bSuccess = bIsDiamond ? (Hits >= 4 || Misses >= 3) : (Hits >= CaveNode->WeakSpotRequiredHits && Misses < CaveNode->WeakSpotMaxMisses);
-	const bool bPerfectExtract = bIsDiamond && (Hits >= 4 && Misses < 3);
+	const bool bSuccess = Hits >= CaveNode->WeakSpotRequiredHits && Misses < CaveNode->WeakSpotMaxMisses;
 
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	const double Elapsed = Now - CaveNode->GetMineSessionStartTime();
@@ -348,7 +289,7 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 
 	if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(CaveNode))
 	{
-		EmbeddedFind->HandleExtractionComplete(this, bSuccess, bPerfectExtract, ClampedMisses);
+		EmbeddedFind->HandleExtractionComplete(this, bSuccess, ClampedMisses);
 		return;
 	}
 
@@ -362,27 +303,6 @@ void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hi
 	}
 
 	CaveNode->FinishMiningSession(this, true);
-
-	if (bIsDiamond)
-	{
-		if (bPerfectExtract && CaveNode->ContrabandDrops.Num() > 0)
-		{
-			if (ClampedMisses == 0)
-			{
-				Client_ShowStatusMessage(FText::FromString(TEXT("Kusursuz sokum! Saf Kacak Elmas cikti!")), ENotifySeverity::Success);
-			}
-			OfferContrabandFind(CaveNode->ContrabandDrops[0], CaveNode);
-		}
-		else
-		{
-			if (Stash)
-			{
-				Stash->AddLegalItem(CaveNode->NormalDrop);
-			}
-			Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi cikti.")), ENotifySeverity::Warning);
-		}
-		return;
-	}
 
 	if (Stash)
 	{
@@ -881,21 +801,6 @@ void APC_PrisonerController_K2::K2_TestWeakSpot()
 		if (WeakUI && OpenWindow(WeakUI, 20))
 		{
 			WeakUI->InitForCaveNode(nullptr);
-		}
-	}
-#endif
-}
-
-void APC_PrisonerController_K2::K2_TestDiamondExtract()
-{
-#if !UE_BUILD_SHIPPING
-	if (!IsHostAdmin()) { return; }
-	if (IsLocalController() && CaveDiamondExtractClass)
-	{
-		UWBP_CaveDiamondExtractMiniGame* DiamondUI = IsWindowOpen() ? nullptr : CreateWidget<UWBP_CaveDiamondExtractMiniGame>(this, CaveDiamondExtractClass);
-		if (DiamondUI && OpenWindow(DiamondUI, 20))
-		{
-			DiamondUI->InitForCaveNode(nullptr);
 		}
 	}
 #endif

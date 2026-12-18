@@ -12,10 +12,9 @@ class APC_PrisonerController;
 UENUM()
 enum class EPrisonMiniGame : uint8
 {
-	LockPick,   // Stop the needle in three shrinking zones; input 1 = lock opened, 0 = given up
-	Cooking,    // Stop the rising heat in the green zone; input = 2 perfect, 1 edible, 0 burnt
-	Dice,       // Pick a bet; input = the bet
-	ArmWrestle, // Mash; input = presses since the last message
+	LockPick = 0,   // Stop the needle in three shrinking zones; input 1 = lock opened, 0 = given up
+	Dice = 2,       // Pick a bet; input = the bet
+	ArmWrestle = 3, // Mash; input = presses since the last message
 };
 
 /** A spot in the world that starts a small game. The screen runs on the client, stakes and rewards stay on the server. */

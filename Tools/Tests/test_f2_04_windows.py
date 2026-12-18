@@ -77,7 +77,6 @@ def openers(k):
     if k == 0:  # host-only screens
         o.append(("Admin paneli", "WBP_AdminPanel", lambda: L(k).toggle_admin_panel()))
         o.append(("Magara catlak oyunu", "WBP_CaveWeakSpot", lambda: unreal.RYTestLibrary.call_later(L(k), "K2_TestWeakSpot", 0.0)))
-        o.append(("Magara elmas oyunu", "WBP_CaveDiamond", lambda: unreal.RYTestLibrary.call_later(L(k), "K2_TestDiamondExtract", 0.0)))
     return o
 
 

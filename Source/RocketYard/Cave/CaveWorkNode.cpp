@@ -13,7 +13,6 @@
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
-#include "UI/TaskScreen/RYTaskDiamond.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/RYRockChips.h"
 
@@ -68,6 +67,7 @@ void ACaveWorkNode::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME(ACaveWorkNode, bIsBeingMined);
 	DOREPLIFETIME(ACaveWorkNode, CooldownEndServerTime);
 	DOREPLIFETIME(ACaveWorkNode, DigState);
+	DOREPLIFETIME(ACaveWorkNode, DiamondHits);
 }
 
 double ACaveWorkNode::GetCurrentWorldTime() const
@@ -91,9 +91,7 @@ void ACaveWorkNode::RefreshStaleLock()
 	}
 
 	const double Now = GetCurrentWorldTime();
-	// a diamond takes longer than a weak spot: its own clocks in Tick call off an idle miner
-	const bool bDiamondAtWork = DigState.bActive && DigState.bDiamond;
-	if (!ActiveMiner.IsValid() || (!bDiamondAtWork && (Now - MineSessionStartTime) > 25.0))
+	if (!ActiveMiner.IsValid() || (Now - MineSessionStartTime) > 25.0)
 	{
 		CancelMiningSession(ActiveMiner.Get()); // also lets a stale miner out of the rock session
 		ActiveMiner.Reset();
@@ -138,7 +136,15 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 	if (bIsDepleted && Now >= CooldownEndServerTime)
 	{
 		bIsDepleted = false;
+		DiamondHits = 0;
 		ApplyVeinVisuals();
+	}
+
+	if (IsDiamond())
+	{
+		// G-25: no dig to start here; only the pickaxe's own blows count (ApplyPickaxeHit)
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elmasi cikarmak icin kazma gerekli! [1] KAZMA, SOL TIK ile vur.")), ENotifySeverity::Info);
+		return;
 	}
 
 	if (bIsBeingMined && ActiveMiner.Get() == Interactor && DigState.bActive)
@@ -321,6 +327,7 @@ void ACaveWorkNode::HandleRespawnTimer()
 	}
 
 	bIsDepleted = false;
+	DiamondHits = 0;
 	CooldownEndServerTime = 0.0;
 	ApplyVeinVisuals();
 }
@@ -337,8 +344,72 @@ void ACaveWorkNode::ApplyVeinVisuals()
 		return;
 	}
 
-	const FVector TargetScale = bIsDepleted ? (BaseMeshScale * 0.62f) : BaseMeshScale;
-	StationMesh->SetRelativeScale3D(TargetScale);
+	float Size = 1.f;
+	if (bIsDepleted)
+	{
+		Size = 0.62f;
+	}
+	else if (DiamondHits > 0)
+	{
+		Size = FMath::Lerp(1.f, 0.62f, FMath::Clamp(static_cast<float>(DiamondHits) / FMath::Max(1, DiamondMaxHits), 0.f, 1.f));
+	}
+	StationMesh->SetRelativeScale3D(BaseMeshScale * Size);
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// G-25: the diamond and the plain pickaxe
+// ---------------------------------------------------------------------------------------------------------------
+
+void ACaveWorkNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocation)
+{
+	// Who: the server only, for an upright prisoner with a controller. How far and how often: the only caller is the
+	// landed swing, which hits from the server's own camera trace and has paid its stamina and waited its cooldown.
+	if (!HasAuthority() || !IsDiamond() || !IsValid(Miner) || Miner->IsTased())
+	{
+		return;
+	}
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController());
+	if (!PC)
+	{
+		return; // left before the blow landed: it does not count, so the diamond waits for someone who can take it
+	}
+	if (bIsDepleted)
+	{
+		const int32 SecLeft = FMath::Max(1, FMath::CeilToInt(static_cast<float>(CooldownEndServerTime - GetCurrentWorldTime())));
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bu damar tukendi! (%d sn sonra yenilenecek)"), SecLeft)), ENotifySeverity::Warning);
+		return;
+	}
+
+	const int32 Need = FMath::Max(1, DiamondMaxHits);
+	DiamondHits = FMath::Min(DiamondHits + 1, Need);
+	FVector Normal = (HitLocation - (StationMesh ? StationMesh->Bounds.Origin : GetActorLocation())).GetSafeNormal();
+	if (Normal.IsNearlyZero())
+	{
+		Normal = FVector::UpVector;
+	}
+
+	if (DiamondHits < Need)
+	{
+		ApplyVeinVisuals(); // the host gets no OnRep
+		ForceNetUpdate();
+		Multicast_StrikeFx(HitLocation, Normal, 2, static_cast<uint8>(FMath::Min(DiamondHits, 255)), Miner);
+		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("ELMAS DAMARI %d / %d"), DiamondHits, Need)),
+			static_cast<float>(DiamondHits) / Need);
+		return;
+	}
+	Multicast_DiamondFreed(HitLocation, Normal, Miner);
+	GiveDiamond(PC); // may take the find out of the world: last
+}
+
+void ACaveWorkNode::GiveDiamond(APC_PrisonerController* Miner)
+{
+	FinishMiningSession(Miner, true);
+	ForceNetUpdate();
+	Miner->Client_ShowStatusMessage(FText::FromString(TEXT("Saf Kacak Elmas cikti!")), ENotifySeverity::Success);
+	if (ContrabandDrops.Num() > 0)
+	{
+		Miner->OfferContrabandFind(ContrabandDrops[0], this);
+	}
 }
 
 FText ACaveWorkNode::GetInteractPrompt_Implementation() const
@@ -355,8 +426,8 @@ FText ACaveWorkNode::GetInteractPrompt_Implementation() const
 		return FText::FromString(TEXT("Baska bir mahkum kaziyor..."));
 	}
 
-	return VeinMode == ECaveVeinMode::PrecisionDiamond
-		? FText::FromString(TEXT("[E] Hassas Elmas Damarini Sok"))
+	return IsDiamond()
+		? FText::FromString(TEXT("[SOL TIK] Elmas Damarini Kazmayla Kir"))
 		: FText::FromString(TEXT("[E] Catlak Damari Kaz"));
 }
 
@@ -369,7 +440,7 @@ namespace
 	const FLinearColor RockChipColor(0.34f, 0.30f, 0.26f);
 	const FLinearColor CrackHot(1.f, 0.62f, 0.12f);
 	const FLinearColor CrackCold(1.f, 0.12f, 0.04f);
-	const FLinearColor LockGlow(0.25f, 0.85f, 1.f);
+	const FLinearColor DiamondGlow(0.7f, 0.95f, 1.f);
 	constexpr float AreaW = ACaveWorkNode::RockAreaWidth;
 	constexpr float AreaH = ACaveWorkNode::RockAreaHeight;
 	constexpr float StrikeContactDelay = 0.16f; // the blow lands a moment after the click (the swing)
@@ -418,7 +489,6 @@ void ACaveWorkNode::BeginTactileDig(AController* Interactor)
 	DigState.Misses = 0;
 	DigState.SpotStartServerTime = Now + TactileStartGrace;
 	DigState.SessionStartServerTime = Now;
-	DigState.bDiamond = VeinMode == ECaveVeinMode::PrecisionDiamond;
 	DigState.SpotTimeLimit = GetWeakSpotTimeLimit(0);
 	// the F5-07 judge: the first crack is up once the grace is over
 	bWeakSpotReady = true;
@@ -426,12 +496,7 @@ void ACaveWorkNode::BeginTactileDig(AController* Interactor)
 	LastTactileBlowTime = -1.0;
 	TactileBlows = TactileIgnoredBlows = 0;
 
-	const bool bBegan = Tactile->ServerBeginSession(this);
-	if (!bBegan && DigState.bDiamond)
-	{
-		CancelMiningSession(Interactor); // no screen came up: the vein must not stay reserved
-		return;
-	}
+	Tactile->ServerBeginSession(this);
 	SetActorTickEnabled(true);
 	SyncDigState(true);
 }
@@ -531,16 +596,13 @@ void ACaveWorkNode::SyncDigState(bool bForce)
 	{
 		return;
 	}
-	if (VeinMode == ECaveVeinMode::WeakSpotCrack)
-	{
-		const bool bChanged = DigState.Hits != WeakHits || DigState.Misses != WeakMisses || DigState.SpotIndex != WeakSpotIndex;
-		DigState.Hits = WeakHits;
-		DigState.Misses = WeakMisses;
-		DigState.SpotIndex = WeakSpotIndex;
-		DigState.SpotStartServerTime = WeakSpotStart;
-		DigState.SpotTimeLimit = GetWeakSpotTimeLimit(WeakHits);
-		bForce |= bChanged;
-	}
+	const bool bChanged = DigState.Hits != WeakHits || DigState.Misses != WeakMisses || DigState.SpotIndex != WeakSpotIndex;
+	DigState.Hits = WeakHits;
+	DigState.Misses = WeakMisses;
+	DigState.SpotIndex = WeakSpotIndex;
+	DigState.SpotStartServerTime = WeakSpotStart;
+	DigState.SpotTimeLimit = GetWeakSpotTimeLimit(WeakHits);
+	bForce |= bChanged;
 	if (bForce)
 	{
 		ForceNetUpdate();
@@ -555,7 +617,7 @@ FText ACaveWorkNode::TactileHint() const
 
 bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
 {
-	if (!DigState.bActive || DigState.bDiamond) // the diamond's screen shows its own numbers
+	if (!DigState.bActive)
 	{
 		return false;
 	}
@@ -636,7 +698,7 @@ bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 
 void ACaveWorkNode::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
-	if (Action == ERYTactileAction::Press && Prisoner && !DigState.bDiamond)
+	if (Action == ERYTactileAction::Press && Prisoner)
 	{
 		if (UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent())
 		{
@@ -651,7 +713,7 @@ void ACaveWorkNode::TactileServerInput(APC_PrisonerController* PC, ERYTactileAct
 	{
 		return;
 	}
-	if (Action == ERYTactileAction::Press && VeinMode == ECaveVeinMode::WeakSpotCrack) // the diamond is judged by its screen's rules
+	if (Action == ERYTactileAction::Press)
 	{
 		HandleTactileBlow(PC, Aim);
 	}
@@ -732,86 +794,14 @@ void ACaveWorkNode::HandleTactileBlow(APC_PrisonerController* PC, const FRYTacti
 	}
 }
 
-// ---------------------------------------------------------------------------------------------------------------
-// G-22: the diamond's screen (the server's side)
-// ---------------------------------------------------------------------------------------------------------------
-
-ERYTask ACaveWorkNode::TaskGame() const
-{
-	// VeinMode is the server's; on the others the replicated dig says it
-	return VeinMode == ECaveVeinMode::PrecisionDiamond || (DigState.bActive && DigState.bDiamond) ? ERYTask::Diamond : ERYTask::None;
-}
-
-FText ACaveWorkNode::DiamondFindName() const
-{
-	return ContrabandDrops.Num() > 0 ? ContrabandDrops[0].DisplayName : NormalDrop.DisplayName;
-}
-
-void ACaveWorkNode::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
-{
-	// owner, distance and rate are checked by the component; the rules allow one blow per swing
-	if (!HasAuthority() || Event.Id != RYDiamond::Ev_Strike || !DigState.bActive || !DigState.bDiamond || !IsActiveMiner(PC))
-	{
-		return;
-	}
-	const RYDiamond::FDiamondLogic& Rules = static_cast<const RYDiamond::FDiamondLogic&>(Logic);
-	DigState.Hits = Rules.Next;
-	DigState.Misses = Rules.Mistakes;
-	LastTactileBlowTime = GetCurrentWorldTime();
-	++TactileBlows;
-	APawn* Pawn = PC->GetPawn();
-	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Pawn))
-	{
-		if (UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent())
-		{
-			Tools->Multicast_PlayToolSwing(true); // the others see the body swing
-		}
-	}
-	SyncDigState(true);
-
-	// the same spot on the real rock: the screen's diamond is the middle of the dig face
-	const FVector2D Area(AreaW * 0.5 + (Event.A - RYDiamond::DiamondX), AreaH * 0.5 + (Event.B - RYDiamond::DiamondY));
-	FVector Normal;
-	const FVector FxLoc = StickToRock(AreaToFace(Area), &Normal);
-	const int32 What = static_cast<int32>(Event.C);
-	const uint8 Kind = RYDiamond::IsMistake(What) ? 2 : (What == RYDiamond::Strike_Break ? 3 : (What == RYDiamond::Strike_Crack ? 4 : 5));
-	Multicast_StrikeFx(FxLoc, Normal, Kind, static_cast<uint8>(Kind == 2 ? DigState.Misses : DigState.Hits), Pawn);
-}
-
-void ACaveWorkNode::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
-{
-	if (!HasAuthority() || !DigState.bActive || !DigState.bDiamond || !IsActiveMiner(PC))
-	{
-		return;
-	}
-	const RYDiamond::FDiamondLogic& Rules = static_cast<const RYDiamond::FDiamondLogic&>(Logic);
-	const int32 Hits = Rules.Next;
-	const int32 Misses = Rules.Mistakes;
-	DigState.Hits = Hits;
-	DigState.Misses = Misses;
-	DigState.bActive = false;
-	SyncDigState(true);
-	SetActorTickEnabled(false);
-	if (APC_PrisonerController_K2* PCK = Cast<APC_PrisonerController_K2>(PC))
-	{
-		OutReward = Outcome == 1 ? DiamondFindName().ToString() : FString::Printf(TEXT("+%d %s"), NormalDrop.Quantity, *NormalDrop.DisplayName.ToString());
-		PCK->ResolveCaveDig(this, Hits, Misses); // pulls an embedded find out of the wall: last
-	}
-	else
-	{
-		CancelMiningSession(PC);
-	}
-}
-
 void ACaveWorkNode::EndTactileDig(APC_PrisonerController* PC, bool bResolve)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
-	const bool bWeak = VeinMode == ECaveVeinMode::WeakSpotCrack;
-	const int32 Hits = bWeak ? WeakHits : DigState.Hits;
-	const int32 Misses = bWeak ? WeakMisses : DigState.Misses;
+	const int32 Hits = WeakHits;
+	const int32 Misses = WeakMisses;
 	DigState.bActive = false;
 	SyncDigState(true);
 	SetActorTickEnabled(false);
@@ -853,14 +843,7 @@ void ACaveWorkNode::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEnd
 
 bool ACaveWorkNode::IsDigOverdue() const
 {
-	const double Now = GetCurrentWorldTime();
-	const double Running = Now - DigState.SessionStartServerTime;
-	if (!DigState.bDiamond)
-	{
-		return Running > TactileMaxSessionSeconds;
-	}
-	// the diamond: an idle miner is called off, one at work has time
-	return Now - FMath::Max(DigState.SessionStartServerTime, LastTactileBlowTime) > TactileMaxSessionSeconds || Running > DiamondMaxSessionSeconds;
+	return GetCurrentWorldTime() - DigState.SessionStartServerTime > TactileMaxSessionSeconds;
 }
 
 void ACaveWorkNode::Tick(float DeltaSeconds)
@@ -884,7 +867,7 @@ void ACaveWorkNode::Tick(float DeltaSeconds)
 			}
 			return;
 		}
-		else if (VeinMode == ECaveVeinMode::WeakSpotCrack)
+		else
 		{
 			// The crack runs out on the server's clock, whatever the client says
 			ApplyWeakSpotTimeouts(GetCurrentWorldTime());
@@ -947,7 +930,7 @@ void ACaveWorkNode::HideDigVisuals()
 
 void ACaveWorkNode::UpdateDigVisuals()
 {
-	if (DigState.bDiamond || !URYTactileFX::ShowsCosmetics(this)) // the diamond is worked on its screen
+	if (!URYTactileFX::ShowsCosmetics(this))
 	{
 		return;
 	}
@@ -999,11 +982,12 @@ void ACaveWorkNode::Multicast_StrikeFx_Implementation(FVector_NetQuantize Loc, F
 	{
 		return;
 	}
-	if (Kind >= 2 && Striker && Striker->IsLocallyControlled())
-	{
-		return; // the diamond: this player's own screen shows and sounds the blow
-	}
 	++LocalStrikeFx;
+	if (Kind == 2)
+	{
+		PlayStrikeFxNow(Loc, Normal, Kind, Count, Striker); // a swing on a diamond is judged when it lands: no wait
+		return;
+	}
 	TWeakObjectPtr<APawn> WeakStriker(Striker);
 	const FVector L = Loc;
 	const FVector N = Normal;
@@ -1029,27 +1013,36 @@ void ACaveWorkNode::PlayStrikeFxNow(FVector Loc, FVector Normal, uint8 Kind, uin
 		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 1.f, 1.f + 0.12f * Count);
 		if (bMine) URYTactileFX::HitStop(Prisoner, 0.07f, 0.65f);
 		break;
-	case 2: // the diamond cracked
-		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Sparks(16), DiamondCrackNiagara);
-		URYTactileFX::Flash(this, Loc + Normal * 8.f, FLinearColor(0.7f, 0.95f, 1.f), 4200.f, 320.f, 0.28f, 0.6f);
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Loc, 1.2f, 1.7f);
-		break;
-	case 3: // a lock stone came off
-		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Chips(RockChipColor, 14), StrikeNiagara);
-		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Dust(FLinearColor(0.4f, 0.36f, 0.3f), 6));
-		ARYRockChips::Spawn(this, Loc + Normal * 4.f, nullptr, 9); // the lock stone breaks into pieces
-		++LocalRockChipBursts;
-		URYTactileFX::Flash(this, Loc + Normal * 8.f, LockGlow, 1400.f, 200.f, 0.12f);
-		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 1.f, 1.05f + 0.1f * Count);
-		break;
-	case 4: // a lock stone cracked: chips and a dry crack
+	case 2: // a pickaxe blow on a diamond: chips and a few bright sparks, the ring rises as it loosens
 		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Chips(RockChipColor, 8), StrikeNiagara);
-		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 0.8f, 0.95f);
-		break;
+		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Sparks(4));
+		ARYRockChips::Spawn(this, Loc + Normal * 4.f, nullptr, 5);
+		++LocalRockChipBursts;
+		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 1.f, 0.9f + 0.04f * Count);
+		break; // (the miner's view already jolts on the pick's contact, G-05)
 	default: // bare rock: a dull blow and dust
 		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Dust(FLinearColor(0.36f, 0.32f, 0.27f), 6));
 		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Thud, Loc, 0.7f, 0.82f);
 		if (bMine) URYTactileFX::Kick(Prisoner, 0.25f);
 		break;
 	}
+}
+
+void ACaveWorkNode::Multicast_DiamondFreed_Implementation(FVector_NetQuantize Loc, FVector_NetQuantizeNormal Normal, APawn* Striker)
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	++LocalStrikeFx;
+	++LocalRockChipBursts;
+	const FVector N = Normal;
+	const FVector Out = Loc + N * 8.f;
+	URYTactileFX::Burst(this, Loc, N, FRYBurstParams::Chips(RockChipColor, 14), StrikeNiagara);
+	URYTactileFX::Burst(this, Loc, N, FRYBurstParams::Sparks(16), DiamondFreeNiagara);
+	URYTactileFX::Burst(this, Loc, N, FRYBurstParams::Dust(FLinearColor(0.4f, 0.36f, 0.3f), 6));
+	ARYRockChips::Spawn(this, Loc + N * 4.f, nullptr, 9);
+	URYTactileFX::Flash(this, Out, DiamondGlow, 4200.f, 320.f, 0.28f, 0.6f);
+	URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 1.1f, 1.3f);
+	URYTactileFX::HitStop(Cast<ACH_Prisoner>(Striker), 0.05f, 0.5f); // only on the miner's own machine
 }

@@ -5,7 +5,6 @@
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
 #include "Tactile/RYTactileFX.h"
-#include "Tactile/RYTactileStation.h"
 #include "FarmCropPlot.generated.h"
 
 class USceneComponent;
@@ -38,9 +37,9 @@ enum class EFarmMoleState : uint8
 	Peeking,
 	/** ducked: a quick dash through the soil to the next mound, leaving a dirt trail */
 	Sneaking,
-	/** the shovel hit it (on the robbed prisoner's task screen): squashed and dizzy */
+	/** caught: squashed and dizzy, the loot flies out of its mouth; then it dives */
 	Dazed,
-	/** it leaves: digs in place (dirt fountain, loud) */
+	/** the last seconds: digs in place (dirt fountain, loud); it can still be caught */
 	Burrowing,
 	/** dived in: the hole closes, then the actor goes */
 	Gone
@@ -115,14 +114,14 @@ private:
 };
 
 /**
- * Thief Farm Mole: bursts out at your feet with up to 3 of your harvested things and dares you. G-22: a moment later the
- * robbed prisoner's 2D task screen opens (RYTaskMole, 7 holes, 30 s); each thing knocked out of its mouth is given back by
- * the server at once, what is left at the end (or when the prisoner walks off) is the mole's. This actor is the station.
- * The server decides everything; the others see and hear the mole pop up and down around a few mounds near the victim:
- * dirt trail, dust, the corn parting along its way (MPC_Farm Mole0/1 + MoleTrail0..5), squeaks and the blows.
+ * Thief Farm Mole: bursts out at your feet with up to 3 of your harvested things and dares you. G-25: no screen and no
+ * skill, one [E] on it gives everything back to the prisoner it robbed, whoever catches it. It shows off the loot, changes
+ * its mound now and then, and when nobody catches it in CatchSeconds it digs away with the loot.
+ * The server decides everything; every machine sees and hears it: dirt trail, dust, the corn parting along its way
+ * (MPC_Farm Mole0/1 + MoleTrail0..5) and squeaks.
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API AFarmMole : public AActor, public IRYTactileStation
+class ROCKETYARD_API AFarmMole : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -133,13 +132,9 @@ public:
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	// IRYTactileStation (G-22)
-	virtual ERYTask TaskGame() const override { return ERYTask::Mole; }
-	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
-	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
-	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
-	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
-	virtual FVector TactileAnchor() const override;
+	/** G-25: [E] catches it (server) */
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<USceneComponent> MoleRoot;
@@ -147,6 +142,10 @@ public:
 	/** G-15: everything that is seen hangs here; clients smooth it between the server's position updates */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<USceneComponent> BodyRoot;
+
+	/** G-25: what the [E] trace hits while it is up and can be caught (prisoners walk through it) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USphereComponent> CatchSphere;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> DirtMoundMesh;
@@ -201,25 +200,17 @@ public:
 	/** G-22: most things one mole takes */
 	static constexpr int32 MaxStolenItems = 3;
 
-	/** G-22: from the burst at the victim's feet to the task screen */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
+	/** G-25: from the burst at the victim's feet until it can be caught; the clock of CatchSeconds starts then */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
 	float AmbushSeconds = 0.7f;
 
-	/** G-22: how long the victim has to get the things back (the task screen's clock) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "5"))
-	float PlaySeconds = 30.f;
+	/** G-25: how long it can be caught; then it is gone with the loot. The last BurrowSeconds of it digs loudly */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "1"))
+	float CatchSeconds = 25.f;
 
-	/** G-22: a victim busy with another window or job, or stunned: the mole waits about this long, then runs off */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
-	float BusyWaitSeconds = 32.f; // longer than the weed's keep-or-hand-over question
-
-	/** G-22: the victim walked on before the screen opened: farther than this, the mole comes up beside them again */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "200"))
-	float FollowDistance = 300.f;
-
-	/** G-22: farther from the place of the theft than this, the waiting mole gives up and keeps the loot */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "500"))
-	float GiveUpDistance = 2500.f;
+	/** G-25: farthest the catcher may stand (cm, measured on the server) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "100"))
+	float CatchDistance = 340.f;
 
 	/** G-22: the mounds it uses lie within this distance (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "60"))
@@ -229,20 +220,18 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "50"))
 	float SprintSpeed = 400.f;
 
+	/** G-25: it stays up this long in one mound, so that it can be reached */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.2"))
-	float PeekSecondsMin = 0.9f;
+	float PeekSecondsMin = 5.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.2"))
-	float PeekSecondsMax = 1.6f;
+	float PeekSecondsMax = 8.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
 	float DazedSeconds = 0.8f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.5"))
-	float BurrowSecondsMin = 2.5f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.5"))
-	float BurrowSecondsMax = 3.0f;
+	float BurrowSeconds = 3.f;
 
 	/** How long the hole takes to close after the dive */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
@@ -252,11 +241,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "20"))
 	float TrailSpacing = 75.f;
 
-	/** G-22: how many things the victim won back (a change: the thing flies out of its mouth) */
-	UPROPERTY(ReplicatedUsing = OnRep_ItemsWon, BlueprintReadOnly, Category = "RocketYard|Mole")
-	uint8 ItemsWon = 0;
+	/** G-25: it can be caught now (from AmbushSeconds on, until it is caught or leaves) */
+	UPROPERTY(ReplicatedUsing = OnRep_Catchable, BlueprintReadOnly, Category = "RocketYard|Mole")
+	bool bCatchable = false;
 
-	/** It still has something, and what it shows off now (the next thing not won back yet) */
+	/** It still has the loot, and what it shows off (the most valuable thing) */
 	UPROPERTY(ReplicatedUsing = OnRep_StolenLoot, BlueprintReadOnly, Category = "RocketYard|Farming")
 	bool bHasStolenLoot = false;
 
@@ -285,10 +274,6 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Farming")
 	void InitializeThiefTarget(ACH_Prisoner* Victim);
 
-	/** The victim's shovel hit the soil (on the task screen): the others hear the thud */
-	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_ShovelMiss();
-
 	/** Static helper to spawn a Thief Mole near a prisoner's feet (at most 2 live moles, one per prisoner). */
 	static AFarmMole* TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, float Chance);
 
@@ -306,6 +291,10 @@ public:
 	/** Not gone yet */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
 	bool IsLive() const { return MoleState != EFarmMoleState::Gone; }
+
+	/** G-25: up and not caught yet: [E] works on it */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
+	bool CanBeCaught() const { return bCatchable && (MoleState == EFarmMoleState::Peeking || MoleState == EFarmMoleState::Burrowing); }
 
 	/** Where it is seen on this machine (the smoothed body) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
@@ -325,48 +314,38 @@ private:
 	void OnRep_MoleState();
 
 	UFUNCTION()
-	void OnRep_ItemsWon();
+	void OnRep_Catchable();
 
 	void RefreshCarriedLootVisual();
+	/** The catch sphere blocks the [E] trace only while it can be caught */
+	void RefreshCatchSphere();
 	float GetServerNow() const;
 
 	// ---- server
-	enum class EPhase : uint8
-	{
-		Waiting, // out, the victim's screen is not open yet
-		Playing, // the victim's session is on
-		Leaving
-	};
-	EPhase Phase = EPhase::Waiting;
-
 	void EnterState(EFarmMoleState NewState, float Duration);
 	void EnterPeek();
 	void ServerTickMole();
-	/** Opens the victim's screen, or waits while they are busy, or gives up */
-	void ServerTryBegin();
-	/** Digs away with what it still has */
-	void ServerLeave();
+	void ServerSetCatchable(bool bNow);
+	/** Dives in; with the loot still in its mouth the victim hears about it */
+	void ServerDive();
 	/** The mounds around Spot */
 	void ServerSettleAt(const FVector& Spot);
-	/** "2 Misir, 1 Mor Tomurcuk": the things won back, or those it still has */
-	FString ServerLootText(bool bWonBack, const TCHAR* Sign) const;
-	void ServerShowNextLoot();
-	bool IsVictim(const APC_PrisonerController* PC) const;
-	void TellVictim(const FString& Message, ENotifySeverity Severity) const;
+	/** "2 Misir, 1 Mor Tomurcuk": what it has */
+	FString ServerLootText() const;
+	/** The prisoner it robbed, while they are in the game (with a player) */
+	ACH_Prisoner* GetVictimInGame() const;
+	static void Tell(const ACH_Prisoner* Prisoner, const FString& Message, ENotifySeverity Severity);
 
 	TWeakObjectPtr<ACH_Prisoner> VictimPrisoner;
-	/** For each of StolenItems: taken out of the secret stash (else the basket), and given back already */
+	/** For each of StolenItems: taken out of the secret stash (else the basket) */
 	TArray<bool> StolenFromSecret;
-	TArray<bool> StolenGivenBack;
 	TArray<FVector> Mounds;
 	int32 MoundIndex = 0;
-	FVector AmbushLoc = FVector::ZeroVector;
-	FVector HomeLoc = FVector::ZeroVector;
 	FVector DashFrom = FVector::ZeroVector;
 	FVector DashTo = FVector::ZeroVector;
-	float NextTryTime = 0.f;
-	float GiveUpTime = 0.f;
-	float PlayStartTime = 0.f;
+	/** Server clock: when it can be caught, and when it is gone with the loot (0: not set yet) */
+	float CatchFromTime = 0.f;
+	float LeaveTime = 0.f;
 
 	ADenseCornfieldManager* GetField() const;
 	mutable TWeakObjectPtr<ADenseCornfieldManager> CachedField;
@@ -374,10 +353,7 @@ private:
 	// ---- every machine (cosmetic)
 	void OnStateEnteredLocal(bool bFreshChange);
 	void TickCosmetics(float DeltaTime);
-	void PlayItemWon();
 	FLinearColor LootColor() const;
-	/** This machine's player has this mole's task screen open: the screen makes the noises then */
-	bool LocalPlaysHere() const;
 
 	int32 ShownStateSeq = -1;
 	bool bHasMound = false;
@@ -388,7 +364,7 @@ private:
 	FVector SmoothLoc = FVector::ZeroVector;
 	FRotator SmoothRot = FRotator::ZeroRotator;
 	bool bSmoothInit = false;
-	/** How far out of the soil (0 under, 1 up) and the squash of a blow, with overshoot */
+	/** How far out of the soil (0 under, 1 up) and the squash of being caught, with overshoot */
 	FRYSpring UpSpring;
 	FRYSpring SquashSpring;
 	float SqueakTimer = 0.6f;

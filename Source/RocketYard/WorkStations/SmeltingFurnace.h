@@ -4,9 +4,10 @@
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
 #include "Core/RocketYardTypes.h"
-#include "Tactile/RYTactileStation.h"
 #include "SmeltingFurnace.generated.h"
 
+class APC_PrisonerController;
+class UCOMP_PrisonerStash;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UPointLightComponent;
@@ -17,15 +18,15 @@ class ASmeltingBellows;
 
 /**
  * Cave Stone Smelting Furnace with natural rock chimney (placed in Room 1 corner next to Mine Elevator).
- * - [E] with IronOre (queued here or in the basket): the server takes one ore and the 2D smelting screen opens (G-22:
- *   pump the bellows, keep the heat in the band, pour the metal). One player at a time. Success: 1 MetalSupport in the
- *   LegalBasket (a full basket: it waits here); failure: the ore is lost; stepping back: the ore comes back.
+ * - [E] with IronOre (G-25: one key): one ore goes from the basket into the furnace and melts by itself in
+ *   SmeltDurationSec; more ore, from anyone, waits in line. The metal (1 MetalSupport) goes to the player who put that ore
+ *   in. If that player is away, out or has a full basket, the bar waits in the mould.
  * - [E] when MetalSupport(s) wait here collects them all into the LegalBasket first.
- * - The others watch it: while someone works, Heat and the bellows beside the furnace (a prop, spawned by it) follow the
- *   server's rules; light, roar, sparks, smoke, the pour and the crack play on every machine from replicated state.
+ * - Fire, roar, smoke, the bellows beside it (a prop, spawned by the furnace) and the pour play on every machine from
+ *   replicated state.
  */
 UCLASS(Blueprintable)
-class ROCKETYARD_API ASmeltingFurnace : public AActor, public IInteractableInterface, public IRYTactileStation
+class ROCKETYARD_API ASmeltingFurnace : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
@@ -40,76 +41,61 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
-	// ---------------------------------------------------------------- G-22: the 2D smelting screen
+	/** Seconds one ore takes to melt */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting", meta = (ClampMin = "0.1"))
+	float SmeltDurationSec = 6.0f;
 
-	virtual ERYTask TaskGame() const override { return ERYTask::Smelting; }
-	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
-	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
-	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
-	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
-	/** Wide enough for someone who stepped up from the bellows' far side */
-	virtual float TactileRange() const override;
+	/** How many ores fit in the furnace, the melting one included */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting", meta = (ClampMin = "1"))
+	int32 MaxQueuedOre = 8;
 
-	/** Seconds in the heat band until the ore has melted */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Smelting")
-	float SmeltDurationSec = 13.0f;
+	/** How near the player must be to get the metal in hand when it is done (cm); farther away it waits here */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting", meta = (ClampMin = "0"))
+	float DeliverRange = 800.f;
 
-	/** Seconds above the band until the crucible cracks */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Smelting")
-	float OverheatCrackSec = 4.0f;
-
-	/** Who is smelting right now (null: free) */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Smelting")
-	TObjectPtr<APawn> Worker;
-
+	/** Ores in the furnace: the first one melts, the others wait in line */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	int32 QueuedIronOre = 0;
 
+	/** Metal nobody took yet */
 	UPROPERTY(ReplicatedUsing = OnRep_ReadyMetal, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	int32 ReadyMetalSupports = 0;
 
-	/** How far the worker's ore has melted, 0..1 */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Smelting")
-	float SmeltProgress = 0.f;
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Smelting")
+	bool IsMelting() const { return QueuedIronOre > 0; }
 
-	// ---------------------------------------------------------------- G-15: the heat
+	/** How far the first ore has melted, 0..1, on this machine's copy of the server clock */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Smelting")
+	float GetSmeltProgress() const;
 
-	/** How hot the fire is, 0 (out) .. 1 (white hot). Server-simulated, replicated. */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Smelting")
+	// ---------------------------------------------------------------- the fire (looks only)
+
+	/** This machine: how hot the fire looks, 0 (out) .. 1 (white hot) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	float Heat = 0.15f;
 
-	/** The ore melts only between these; above HeatBandMax the fire is too hot: sparks and smoke, then the crucible cracks */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Smelting")
-	float HeatBandMin = 0.45f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Smelting")
-	float HeatBandMax = 0.82f;
-
-	/** Heat lost per second when nobody works, and where it settles alone (embers) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Smelting")
-	float HeatFallPerSec = 0.09f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Smelting")
+	/** Where the fire settles while ore melts, and alone (embers) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting")
+	float MeltHeat = 0.7f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	float IdleHeat = 0.15f;
-
-	/** 0 cold, 1 in the band (melting), 2 too hot */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Smelting")
-	int32 GetHeatZone() const;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting")
+	float HeatRisePerSec = 0.5f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting")
+	float HeatFallPerSec = 0.09f;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Smelting")
 	ASmeltingBellows* GetBellows() const { return Bellows; }
 
-	/** Test / admin hook (server): put Count iron ore in the furnace without a basket */
+	/** Test / admin hook (server): put Count iron ore in the furnace without a basket; its metal waits here */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
 	void Debug_QueueOre(int32 Count);
 
-	/** This machine (tests): the light's current intensity, overheat bursts and "done" rings played here */
+	/** This machine (tests): the light's current intensity, and "done" rings played here */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Smelting")
 	float GetFireLightIntensity() const;
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
-	int32 LocalOverheatFx = 0;
-	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	int32 LocalSmeltDoneFx = 0;
-	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
-	int32 LocalCrackFx = 0;
 	/** This machine (tests): molten pours shown, and the poured bar's glow right now (cools to ~0) */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	int32 LocalPoursShown = 0;
@@ -132,17 +118,13 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UStaticMesh> EmberGlowMesh;
 
-	/** Too hot: sparks / smoke from the mouth and the chimney (null: code sparks and smoke) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UNiagaraSystem> OverheatSparksNiagara;
+	/** Smoke from the chimney while ore melts (null: code smoke) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UNiagaraSystem> ChimneySmokeNiagara;
 
-	/** The fire's roar (rises with Heat) and the too-hot hiss (null: procedural) */
+	/** The fire's roar, rises with Heat (null: procedural) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<USoundBase> FireRoarSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<USoundBase> OverheatHissSound;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Smelting")
@@ -161,29 +143,32 @@ protected:
 	TObjectPtr<ASmeltingBellows> Bellows;
 
 	UFUNCTION()
-	void OnRep_ReadyMetal(int32 OldValue);
+	void OnRep_ReadyMetal();
 
-	/** Bars poured and crucibles cracked so far: a step up plays the effect on every machine */
+	/** Server world time when the first ore began to melt */
+	UPROPERTY(Replicated)
+	double SmeltStartServerTime = 0.0;
+
+	/** Bars poured so far: a step up plays the pour on every machine */
 	UPROPERTY(ReplicatedUsing = OnRep_SmeltsDone)
 	int32 SmeltsDone = 0;
-	UPROPERTY(ReplicatedUsing = OnRep_CruciblesCracked)
-	int32 CruciblesCracked = 0;
 	UFUNCTION()
 	void OnRep_SmeltsDone();
-	UFUNCTION()
-	void OnRep_CruciblesCracked();
 
 private:
-	/** Server: frees the furnace if the worker is gone or no longer at the screen */
-	void ServerCheckWorker();
-	/** Server: the worker left; ore that was not used up goes back to the basket or the queue */
-	void ServerRelease();
+	/** Server: one ore goes in (By: who gets its metal, may be null) */
+	void ServerAddOre(APC_PrisonerController* By);
+	/** Server: the first ore begins to melt */
+	void ServerStartSmelt();
+	/** Server timer: the first ore has melted; its metal goes to its player or waits here */
+	void ServerFinishSmelt();
+	/** Server: the stash of a player who is upright, not locked up and within Range of the furnace (else null) */
+	UCOMP_PrisonerStash* FindStashNear(const AController* Player, float Range) const;
+	void SetReadyMetal(int32 NewValue);
+	/** Server: whose ore each one is, the melting one first (same length as QueuedIronOre) */
+	TArray<TWeakObjectPtr<APC_PrisonerController>> OreOwners;
+	FTimerHandle SmeltTimer;
 	bool JustJoined() const { return !HasAuthority() && GetGameTimeSinceCreation() < 1.0f; }
-	// the ore in the crucible: none, from the queue, from the worker's basket (kept to give it back), or the cheat's
-	enum class EOre : uint8 { None, Queue, Basket, Free };
-	EOre OreInHand = EOre::None;
-	FInventoryItemData BasketOre;
-	double LastStrokeTime = -100.0;
 
 	void SpawnBellows();
 	void RecheckBellowsSpot();
@@ -191,16 +176,17 @@ private:
 	bool IsBellowsSpotClear(const FVector& At, const TArray<FBox>& Props, float& OutFloorZ) const;
 	void GatherNearProps(TArray<FBox>& Out, float Radius) const;
 	void PlaySmeltDoneFx();
-	void PlayCrackFx();
 	/** Molten metal runs from the mouth into a bar on the ground, which glows and cools (cosmetic, every machine) */
 	void PlayPourFx();
 	void TickPourFx();
+	/** Shows the bar on the ground in front of the mouth; returns where it lies */
+	FVector PlaceIngot();
+	UStaticMeshComponent* MakePourPart(const TCHAR* Name, UStaticMesh* Mesh);
+	void SetIngotCooling(float Cool);
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> PourStream;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> PourIngot;
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> PourStreamMID;
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> PourIngotMID;
 	FTimerHandle PourTimer;
@@ -212,7 +198,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> EmberMID;
 
-	float FxClock = 0.f;
+	float SmokeClock = 0.f;
 	float RoarClock = 0.f;
 	FTimerHandle BellowsCheckTimer;
 	// G-15: the bellows spot is looked at again only a bounded number of times (the cave props wake once)
@@ -223,8 +209,8 @@ private:
 };
 
 /**
- * The bellows next to a smelting furnace: a prop. While someone smelts, it pumps and whooshes for everyone near as the
- * player's bellows does on the screen (replicated bPumping, set by the furnace). [E] here is [E] at the furnace.
+ * The bellows next to a smelting furnace: a prop that pumps and whooshes on every machine while ore melts.
+ * [E] here is [E] at the furnace.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ASmeltingBellows : public AActor, public IInteractableInterface
@@ -244,15 +230,8 @@ public:
 	/** Server: the furnace this bellows blows into */
 	void InitForFurnace(ASmeltingFurnace* InFurnace) { Furnace = InFurnace; }
 
-	/** Server: the furnace's worker pumps / stopped */
-	void ServerSetPumping(bool bOn);
-
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Smelting")
 	ASmeltingFurnace* GetFurnace() const { return Furnace; }
-
-	/** Is someone pumping right now (replicated) */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Smelting")
-	bool bPumping = false;
 
 	/** This machine (tests): pump strokes shown here */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")

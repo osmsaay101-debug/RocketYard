@@ -221,7 +221,6 @@ void UWBP_CaveDiamondExtractMiniGame::InitForCaveNode(ACaveWorkNode* InNode, int
 	{
 		ActiveSessionId = InSessionId;
 	}
-	RecordedInputs.Reset();
 	for (int32 i = 0; i < 4; ++i)
 	{
 		bLockCleared[i] = false;
@@ -345,7 +344,6 @@ void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
 	{
 		bLockCleared[Index] = true;
 		ClearedCount++;
-		RecordedInputs.Add(1);
 		PopTimer = 0.14f;
 		RefreshLockVisuals();
 		UpdateStatusText(TEXT("KILIT KIRILDI!"));
@@ -358,7 +356,6 @@ void UWBP_CaveDiamondExtractMiniGame::TryUnlock(int32 Index, UButton* Btn)
 	else
 	{
 		MissCount++;
-		RecordedInputs.Add(0);
 		ShakeTrauma = FMath::Clamp(ShakeTrauma + 0.70f, 0.f, 1.f);
 		UpdateStatusText(TEXT("ISKA! +15 Gurultu"));
 		if (MissCount >= 3)
@@ -375,17 +372,10 @@ void UWBP_CaveDiamondExtractMiniGame::FinishExtract(bool bPerfectExtract)
 	SetRenderScale(FVector2D::UnitVector);
 
 	APC_PrisonerController_K2* PC = GetOwningPlayer<APC_PrisonerController_K2>();
-	ACaveWorkNode* NodeToReport = ActiveCaveNode.Get();
 	RemoveFromParent();
-
-	// Reset input BEFORE calling Server RPC so WBP_ChoicePrompt keeps focus & mouse cursor!
 	if (PC)
 	{
-		APC_PrisonerController_K2::ReleaseWindow(PC, this);
-		if (NodeToReport)
-		{
-			PC->Server_ReportCaveMiniGameResult(NodeToReport, ActiveSessionId, RecordedInputs);
-		}
+		APC_PrisonerController_K2::ReleaseWindow(PC, this); // G-25: nothing to report, a diamond takes plain pickaxe blows
 	}
 }
 

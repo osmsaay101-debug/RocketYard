@@ -1009,6 +1009,18 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
+			else if (ACaveWorkNode* Diamond = Cast<ACaveWorkNode>(HitActor); Diamond && Diamond->IsDiamond())
+			{
+				// G-25: a diamond (a find in the wall or a vein) takes plain pickaxe blows
+				if (!bPickAxeInAxeMode)
+				{
+					Diamond->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi elmasi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
+				}
+			}
 			else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))
 			{
 				EmbeddedFind->Interact_Implementation(Prisoner()->GetController());

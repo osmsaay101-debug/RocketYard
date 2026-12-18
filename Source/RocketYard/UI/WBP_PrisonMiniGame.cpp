@@ -1,7 +1,6 @@
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "Activities/ArmWrestleTable.h"
-#include "Activities/CookingSpot.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
@@ -29,13 +28,12 @@ namespace
 	const FLinearColor TextGood = RYStyle::Good;
 	const FLinearColor TextBad = RYStyle::Bad;
 
-	/** The window's accent colour per mini-game (lock pick, cooking, dice, arm wrestle) */
+	/** The window's accent colour per mini-game (lock pick, dice, arm wrestle) */
 	FLinearColor ModeAccent(EPrisonMiniGame InMode)
 	{
 		switch (InMode)
 		{
 		case EPrisonMiniGame::LockPick:   return RYStyle::Accent;
-		case EPrisonMiniGame::Cooking:    return RYStyle::Warn;
 		case EPrisonMiniGame::Dice:       return RYStyle::Warn;
 		case EPrisonMiniGame::ArmWrestle: return RYStyle::Bad;
 		default:                          return RYStyle::Accent;
@@ -69,14 +67,18 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 		return;
 	}
 
-	const TCHAR* Titles[] = { TEXT("HUCRE KILIDI"), TEXT("VARIL IZGARA"), TEXT("ZAR MASASI"), TEXT("BILEK GURESI") };
-	const TCHAR* Hints[] = {
-		TEXT("Igne yesildeyken [SPACE] bas. 3 pimi ust uste dusur."),
-		TEXT("Isi yukseliyor: yesildeyken [SPACE] ile atesten al."),
-		TEXT("Iki zar at, kasayi gec. Duses 3 kat oder."),
-		TEXT("[SPACE] tusuna durmadan bas, bilegi bukulen kaybeder!"),
-	};
-	const int32 ModeIdx = static_cast<int32>(Mode);
+	const TCHAR* Title = TEXT("HUCRE KILIDI");
+	const TCHAR* Hint = TEXT("Igne yesildeyken [SPACE] bas. 3 pimi ust uste dusur.");
+	if (bDice)
+	{
+		Title = TEXT("ZAR MASASI");
+		Hint = TEXT("Iki zar at, kasayi gec. Duses 3 kat oder.");
+	}
+	else if (Mode == EPrisonMiniGame::ArmWrestle)
+	{
+		Title = TEXT("BILEK GURESI");
+		Hint = TEXT("[SPACE] tusuna durmadan bas, bilegi bukulen kaybeder!");
+	}
 
 	const auto AddCenteredText = [this, Box](const TCHAR* Name, const FString& Text, int32 Size, const FLinearColor& Color)
 	{
@@ -86,10 +88,10 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 		return Block;
 	};
 
-	UTextBlock* Header = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Header"), Titles[ModeIdx], 20, RYStyle::TextMain);
+	UTextBlock* Header = FRocketYardUIBuilder::MakeHeading(WidgetTree, TEXT("Txt_Header"), Title, 20, RYStyle::TextMain);
 	Header->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Header, 3.f);
-	AddCenteredText(TEXT("Txt_Hint"), Hints[ModeIdx], 13, RYStyle::TextDim);
+	AddCenteredText(TEXT("Txt_Hint"), Hint, 13, RYStyle::TextDim);
 	Txt_Info = AddCenteredText(TEXT("Txt_Info"), TEXT(" "), 16, RYStyle::TextMain);
 
 	if (bDice)
@@ -112,18 +114,6 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	{
 	case EPrisonMiniGame::LockPick:
 		StartPin(0);
-		break;
-	case EPrisonMiniGame::Cooking:
-		if (const ACookingSpot* Spot = Cast<ACookingSpot>(Source.Get()))
-		{
-			NeedleSpeed = Spot->GetCurrentNeedleSpeed();
-			PlaceZone(Spot->GetCurrentZoneStart(), Spot->GetCurrentZoneWidth());
-		}
-		else
-		{
-			NeedleSpeed = FMath::FRandRange(0.28f, 0.42f);
-			PlaceZone(FMath::FRandRange(0.55f, 0.78f), 0.14f);
-		}
 		break;
 	case EPrisonMiniGame::ArmWrestle:
 		// Green half = my side, red half = the opponent's
@@ -278,14 +268,6 @@ void UWBP_PrisonMiniGame::PressAction()
 		}
 		break;
 
-	case EPrisonMiniGame::Cooking:
-	{
-		bRunning = false;
-		// Client only signals "take off fire now"; server computes quality from elapsed time
-		SendInput(1);
-		break;
-	}
-
 	case EPrisonMiniGame::ArmWrestle:
 		++UnsentPresses;
 		break;
@@ -365,19 +347,6 @@ void UWBP_PrisonMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 		}
 		break;
 
-	case EPrisonMiniGame::Cooking:
-		if (bRunning)
-		{
-			NeedlePosition += NeedleSpeed * InDeltaTime;
-			PlaceNeedle(NeedlePosition);
-			SetInfo(NeedlePosition < ZoneStart ? TEXT("Cig...") : (NeedlePosition <= ZoneStart + ZoneWidth ? TEXT("TAM KIVAMINDA!") : TEXT("YANIYOR!")));
-			if (NeedlePosition >= 1.f)
-			{
-				PressAction();
-			}
-		}
-		break;
-
 	case EPrisonMiniGame::Dice:
 		RollTimer -= InDeltaTime;
 		SetInfo(RollTimer > 0.f
@@ -448,7 +417,7 @@ FReply UWBP_PrisonMiniGame::NativeOnMouseButtonDown(const FGeometry& InGeometry,
 
 void UWBP_PrisonMiniGame::GiveUp()
 {
-	if ((Mode == EPrisonMiniGame::ArmWrestle || Mode == EPrisonMiniGame::LockPick || Mode == EPrisonMiniGame::Cooking) && bRunning)
+	if ((Mode == EPrisonMiniGame::ArmWrestle || Mode == EPrisonMiniGame::LockPick) && bRunning)
 	{
 		SendInput(-1);
 	}

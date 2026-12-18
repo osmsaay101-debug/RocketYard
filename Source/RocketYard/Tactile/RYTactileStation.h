@@ -202,7 +202,7 @@ public:
 	/** Server: the numbers the rules start with (the order is the game's own); sent to the player too, so no secrets */
 	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const {}
 
-	/** Server: something happened in the server's rules (a pin set, a mole hit...): sounds for the others, counters */
+	/** Server: something happened in the server's rules (a pin set, a task done...): sounds for the others, counters */
 	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) {}
 
 	/** Server: the rules ended (Outcome 1 done, 2 failed). Pay out or punish here and write what the result card shows

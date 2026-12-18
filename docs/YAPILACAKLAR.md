@@ -2088,6 +2088,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda dört aşama da oynanıp roket tamamlanıyor (host ve istemci).
     - [x] Sonucu sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor. (kod incelemesiyle)
   - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
+- [ ] **G-25** Pişirme, eritme, köstebek ve elmas 2D oyunları kalksın — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `UI/TaskScreen/*`, `Activities/CookingSpot.*`, `WorkStations/SmeltingFurnace.*`, `WorkStations/FarmCropPlot.*`, `Cave/CaveWorkNode.*`
+  - **Sorun:** (2026-12-18, kullanıcı) 2D oyun olarak yalnızca roket, kumar (zar) ve kilit kalsın; diğerleri silinsin.
+  - **Yapılacak:** Dört 2D oyunu sil. İşler durur, tek tuşla yapılır: et [E] ile pişer, cevher [E] ile erir, köstebek [E] ile yakalanıp eşya geri alınır, elmas normal kaya gibi kazmayla çıkar.
+  - **Bitti sayılır:**
+    - [x] Editör modülü 0 hatayla derleniyor; dört oyunun kodu repoda yok.
+    - [ ] Oyunda dört iş de tek tuşla yapılıyor (host ve istemci).
+  - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

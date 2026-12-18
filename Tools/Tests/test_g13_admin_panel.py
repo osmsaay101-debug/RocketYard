@@ -194,12 +194,7 @@ def s_furnace_with_cheat():
 
 
 def c_furnace_with_cheat():
-    # G-22: [E] opens the smelting screen with one ore in the crucible
-    T.check("cheat on: [E] at the furnace opens the smelting screen without any ore", T.pawn(0).get_tactile_component().get_task_screen() is not None)
-    later(T.pawn(0).get_tactile_component(), "LocalRequestEnd")
-
-
-def c_furnace_left():
+    # G-25: [E] puts one ore in, it melts by itself; with the cheat the basket pays nothing
     st = stash(T.pawn(0))
     now = basket(st)
     T.check("cheat on: the furnace used nothing from the basket", now == S.get("basket"),
@@ -208,8 +203,13 @@ def c_furnace_left():
     if not f:
         return
     q, r = furnace_state(f)
-    T.check("cheat on: stepping back frees the furnace and makes no ore out of nothing", q == S["q0"] and r == S["r0"] and f.get_editor_property("worker") is None,
+    T.check("cheat on: [E] puts one ore in without any ore in the basket", q == S["q0"] + 1 and r == S["r0"],
             "queued %d -> %d, ready %d -> %d" % (S["q0"], q, S["r0"], r))
+
+
+def furnace_idle():
+    f = furnace()
+    return f is None or furnace_state(f)[0] == 0
 
 
 def s_cheat_off():
@@ -241,7 +241,7 @@ def c_furnace_no_ore():
     f = furnace()
     if f and S.get("no_ore_check"):
         q, r = furnace_state(f)
-        T.check("cheat off, no ore: [E] at the furnace opens nothing", q == S["q1"] and r == S["r1"] and f.get_editor_property("worker") is None,
+        T.check("cheat off, no ore: [E] at the furnace does nothing", q == S["q1"] and r == S["r1"],
                 "queued %d -> %d, ready %d -> %d" % (S["q1"], q, S["r1"], r))
         now = basket(stash(T.pawn(0)))
         T.check("cheat off, no ore: the basket did not change", now == S["basket1"], "before %s after %s" % (S["basket1"], now))
@@ -267,7 +267,7 @@ steps = [
     (0.7, s_prepare_furnace),     # closes the panel, collects ready metal if any
     (1.0, s_furnace_with_cheat),
     (1.0, c_furnace_with_cheat),
-    (1.0, c_furnace_left),
+    ("until", 10.0, furnace_idle, "the cheat's ore melted"),
     (0.5, s_cheat_off),
     (1.0, c_cheat_off),
     (1.0, c_furnace_no_ore),

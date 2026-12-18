@@ -26,9 +26,8 @@
 #include "GameFramework/PlayerState.h"
 #include "Camera/PlayerCameraManager.h"
 #include "NiagaraSystem.h"
-#include "Tactile/RYTactileComponent.h"
+#include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
-#include "UI/TaskScreen/RYTaskMole.h"
 #include "Engine/Engine.h"
 
 // ============================================================================
@@ -272,7 +271,7 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 }
 
 // ============================================================================
-// AFarmMole (G-22: the station of the 2D whack screen; the world mole pops up and down for everybody)
+// AFarmMole (G-25: one [E] catches it and the robbed prisoner gets everything back)
 // ============================================================================
 
 namespace
@@ -281,12 +280,8 @@ namespace
 	const FLinearColor MoleNoseColor(0.95f, 0.45f, 0.52f, 1.f);
 	const FLinearColor MoleSoilColor(0.30f, 0.21f, 0.13f, 1.f);
 
-	/** A session that ends this soon was refused by the player's machine (another window was open) */
-	constexpr float MoleRefusedSeconds = 0.6f;
 	/** No mound this near the victim's feet (cm) */
 	constexpr float MoleFeetClearance = 60.f;
-
-	static_assert(AFarmMole::MaxStolenItems == RYMole::MaxItems, "the task screen has as many slots as the mole takes things");
 
 	FString MoleItemLabel(const FInventoryItemData& Item)
 	{
@@ -344,6 +339,17 @@ AFarmMole::AFarmMole()
 
 	BodyRoot = CreateDefaultSubobject<USceneComponent>(TEXT("BodyRoot"));
 	BodyRoot->SetupAttachment(MoleRoot);
+
+	// G-25: around the head and the loot. It starts above the ankles: the feet trace the same channel for their ground
+	CatchSphere = CreateDefaultSubobject<USphereComponent>(TEXT("CatchSphere"));
+	CatchSphere->SetupAttachment(BodyRoot);
+	CatchSphere->InitSphereRadius(58.f);
+	CatchSphere->SetRelativeLocation(FVector(14.f, 0.f, 96.f));
+	CatchSphere->SetCollisionObjectType(ECC_WorldDynamic);
+	CatchSphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+	CatchSphere->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+	CatchSphere->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	CatchSphere->SetGenerateOverlapEvents(false);
 
 	auto MakePart = [this](const TCHAR* Name, USceneComponent* Parent, const FVector& Loc, const FVector& Scale)
 	{
@@ -405,7 +411,7 @@ AFarmMole::AFarmMole()
 void AFarmMole::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(AFarmMole, ItemsWon);
+	DOREPLIFETIME(AFarmMole, bCatchable);
 	DOREPLIFETIME(AFarmMole, bHasStolenLoot);
 	DOREPLIFETIME(AFarmMole, StolenItem);
 	DOREPLIFETIME(AFarmMole, MoleState);
@@ -481,13 +487,6 @@ FLinearColor AFarmMole::LootColor() const
 	return FLinearColor(1.f, 0.86f, 0.3f); // corn
 }
 
-bool AFarmMole::LocalPlaysHere() const
-{
-	const APlayerController* PC = GEngine ? GEngine->GetFirstLocalPlayerController(GetWorld()) : nullptr;
-	const URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
-	return Tactile && Tactile->IsWorkingAt(this);
-}
-
 void AFarmMole::BeginPlay()
 {
 	Super::BeginPlay();
@@ -509,7 +508,6 @@ void AFarmMole::BeginPlay()
 		{
 			SetActorLocation(FVector(L.X, L.Y, Z));
 		}
-		AmbushLoc = HomeLoc = GetActorLocation();
 	}
 	SmoothLoc = GetActorLocation();
 	SmoothRot = GetActorRotation();
@@ -520,6 +518,7 @@ void AFarmMole::BeginPlay()
 		OnStateEnteredLocal(GetWorld() && GetWorld()->GetGameState() && GetStateElapsed() < 0.6f);
 	}
 	RefreshCarriedLootVisual();
+	RefreshCatchSphere();
 }
 
 void AFarmMole::OnRep_StolenLoot()
@@ -529,6 +528,7 @@ void AFarmMole::OnRep_StolenLoot()
 
 void AFarmMole::OnRep_MoleState()
 {
+	RefreshCatchSphere();
 	// a change after BeginPlay is a live one; a late joiner's first look comes through BeginPlay instead
 	if (HasActorBegunPlay())
 	{
@@ -536,40 +536,17 @@ void AFarmMole::OnRep_MoleState()
 	}
 }
 
-void AFarmMole::OnRep_ItemsWon()
+void AFarmMole::OnRep_Catchable()
 {
-	if (HasActorBegunPlay())
-	{
-		PlayItemWon();
-	}
+	RefreshCatchSphere();
 }
 
-void AFarmMole::PlayItemWon()
+void AFarmMole::RefreshCatchSphere()
 {
-	if (!URYTactileFX::ShowsCosmetics(this))
+	if (CatchSphere)
 	{
-		return;
+		CatchSphere->SetCollisionEnabled(CanBeCaught() ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision);
 	}
-	// the thing flies out of its mouth (in the colour of what it was showing)
-	const FVector Loc = GetVisualLocation() + FVector(0.f, 0.f, 60.f);
-	FRYBurstParams Loot = FRYBurstParams::Chips(ShownLootColor, 10);
-	Loot.Speed = 420.f;
-	URYTactileFX::Burst(this, Loc, FVector::UpVector, Loot);
-	URYTactileFX::Flash(this, Loc, ShownLootColor, 2500.f, 320.f, 0.18f);
-}
-
-void AFarmMole::Multicast_ShovelMiss_Implementation()
-{
-	if (!URYTactileFX::ShowsCosmetics(this))
-	{
-		return;
-	}
-	const FVector Loc = GetVisualLocation() + FRotator(0.f, FMath::FRandRange(0.f, 360.f), 0.f).Vector() * 45.f;
-	if (!LocalPlaysHere())
-	{
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Loc, 0.9f, 0.8f);
-	}
-	URYTactileFX::Burst(this, Loc, FVector::UpVector, FRYBurstParams::Chips(MoleSoilColor, 6), DustNiagara);
 }
 
 void AFarmMole::RefreshCarriedLootVisual()
@@ -642,19 +619,20 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 		}
 		StolenItems.Add(Unit);
 		StolenFromSecret.Add(bSecret);
-		StolenGivenBack.Add(false);
 	}
 
-	const float Now = GetServerNow();
-	NextTryTime = Now + AmbushSeconds;
-	GiveUpTime = NextTryTime + BusyWaitSeconds;
+	CatchFromTime = GetServerNow() + AmbushSeconds;
+	bHasStolenLoot = StolenItems.Num() > 0;
+	if (bHasStolenLoot)
+	{
+		StolenItem = StolenItems[0];
+	}
 	ServerSettleAt(GetActorLocation());
-	ServerShowNextLoot();
 	EnterPeek();
 
-	if (StolenItems.Num() > 0)
+	if (bHasStolenLoot)
 	{
-		TellVictim(FString::Printf(TEXT("KOSTEBEK [%s] caldi! Kuregi kap, deligine kacmadan vur!"), *ServerLootText(false, TEXT(""))), ENotifySeverity::Warning);
+		Tell(Victim, FString::Printf(TEXT("KOSTEBEK [%s] caldi! %.0f saniye icinde yakala: [E]"), *ServerLootText(), CatchSeconds), ENotifySeverity::Warning);
 	}
 }
 
@@ -669,7 +647,7 @@ AFarmMole* AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, flo
 		return nullptr;
 	}
 
-	// At most 2 live thief moles at once (one that is diving in does not count), and one per prisoner: one screen each
+	// At most 2 live thief moles at once (one that is diving in does not count), and one per prisoner
 	int32 ActiveMoles = 0;
 	for (TActorIterator<AFarmMole> It(World); It; ++It)
 	{
@@ -716,32 +694,27 @@ AFarmMole* AFarmMole::Debug_ForceAmbush(ACH_Prisoner* Victim)
 	return Victim ? TryAmbushPrisoner(Victim->GetWorld(), Victim, 2.f) : nullptr;
 }
 
-bool AFarmMole::IsVictim(const APC_PrisonerController* PC) const
+ACH_Prisoner* AFarmMole::GetVictimInGame() const
 {
-	const ACH_Prisoner* Victim = VictimPrisoner.Get();
-	return PC && Victim && Victim->GetController() == PC;
+	ACH_Prisoner* Victim = VictimPrisoner.Get();
+	return Victim && Victim->GetController() && Victim->GetStashComponent() ? Victim : nullptr;
 }
 
-void AFarmMole::TellVictim(const FString& Message, ENotifySeverity Severity) const
+void AFarmMole::Tell(const ACH_Prisoner* Prisoner, const FString& Message, ENotifySeverity Severity)
 {
-	const ACH_Prisoner* Victim = VictimPrisoner.Get();
-	if (APC_PrisonerController* PC = Victim ? Cast<APC_PrisonerController>(Victim->GetController()) : nullptr)
+	if (APC_PrisonerController* PC = Prisoner ? Cast<APC_PrisonerController>(Prisoner->GetController()) : nullptr)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(Message), Severity);
 	}
 }
 
-FString AFarmMole::ServerLootText(bool bWonBack, const TCHAR* Sign) const
+FString AFarmMole::ServerLootText() const
 {
 	TArray<FString> Labels;
 	TArray<int32> Counts;
-	for (int32 i = 0; i < StolenItems.Num(); ++i)
+	for (const FInventoryItemData& Item : StolenItems)
 	{
-		if (StolenGivenBack[i] != bWonBack)
-		{
-			continue;
-		}
-		const FString Label = MoleItemLabel(StolenItems[i]);
+		const FString Label = MoleItemLabel(Item);
 		int32 At = Labels.Find(Label);
 		if (At == INDEX_NONE)
 		{
@@ -753,20 +726,9 @@ FString AFarmMole::ServerLootText(bool bWonBack, const TCHAR* Sign) const
 	FString Out;
 	for (int32 i = 0; i < Labels.Num(); ++i)
 	{
-		Out += FString::Printf(TEXT("%s%s%d %s"), i > 0 ? TEXT(", ") : TEXT(""), Sign, Counts[i], *Labels[i]);
+		Out += FString::Printf(TEXT("%s%d %s"), i > 0 ? TEXT(", ") : TEXT(""), Counts[i], *Labels[i]);
 	}
 	return Out;
-}
-
-void AFarmMole::ServerShowNextLoot()
-{
-	const int32 Next = StolenGivenBack.Find(false);
-	bHasStolenLoot = Next != INDEX_NONE;
-	if (bHasStolenLoot)
-	{
-		StolenItem = StolenItems[Next];
-	}
-	RefreshCarriedLootVisual();
 }
 
 // ---------------------------------------------------------------------------- server: up and down
@@ -778,6 +740,7 @@ void AFarmMole::EnterState(EFarmMoleState NewState, float Duration)
 	StateDuration = Duration;
 	++StateSeq;
 	ForceNetUpdate();
+	RefreshCatchSphere(); // the host gets no OnRep
 	OnStateEnteredLocal(true);
 }
 
@@ -797,7 +760,6 @@ void AFarmMole::EnterPeek()
 
 void AFarmMole::ServerSettleAt(const FVector& Spot)
 {
-	HomeLoc = Spot;
 	Mounds.Reset();
 	Mounds.Add(Spot);
 	MoundIndex = 0;
@@ -826,30 +788,70 @@ void AFarmMole::ServerSettleAt(const FVector& Spot)
 	}
 }
 
+void AFarmMole::ServerSetCatchable(bool bNow)
+{
+	if (bCatchable != bNow)
+	{
+		bCatchable = bNow;
+		RefreshCatchSphere(); // the host gets no OnRep
+		ForceNetUpdate();
+	}
+}
+
 void AFarmMole::ServerTickMole()
 {
+	const float Now = GetServerNow();
 	const float Elapsed = GetStateElapsed();
 	const bool bOver = Elapsed >= StateDuration;
+
+	if (MoleState == EFarmMoleState::Gone)
+	{
+		return;
+	}
+	if (MoleState == EFarmMoleState::Dazed)
+	{
+		if (bOver)
+		{
+			ServerDive(); // caught: the loot is back already
+		}
+		return;
+	}
+
+	if (StolenItems.Num() == 0 || !GetVictimInGame())
+	{
+		// nobody to give it back to (the victim left the game): it digs away with what it has
+		ServerSetCatchable(false);
+		const float Soon = Now + BurrowSeconds;
+		LeaveTime = LeaveTime > 0.f ? FMath::Min(LeaveTime, Soon) : Soon;
+	}
+	else if (LeaveTime <= 0.f && Now >= CatchFromTime)
+	{
+		LeaveTime = Now + CatchSeconds;
+		ServerSetCatchable(true);
+	}
 
 	switch (MoleState)
 	{
 	case EFarmMoleState::Sneaking:
 		SetActorLocation(FMath::Lerp(DashFrom, DashTo, FMath::Clamp(Elapsed / FMath::Max(0.05f, StateDuration), 0.f, 1.f)));
-		if (bOver && Phase != EPhase::Leaving)
+		if (bOver)
 		{
 			EnterPeek();
 		}
 		break;
 	case EFarmMoleState::Peeking:
-	case EFarmMoleState::Dazed:
-		if (bOver && Phase != EPhase::Leaving)
+		if (LeaveTime > 0.f && Now >= LeaveTime - BurrowSeconds)
+		{
+			EnterState(EFarmMoleState::Burrowing, FMath::Max(0.5f, LeaveTime - Now));
+		}
+		else if (bOver)
 		{
 			if (Mounds.Num() > 1)
 			{
 				MoundIndex = (MoundIndex + FMath::RandRange(1, Mounds.Num() - 1)) % Mounds.Num();
 			}
 			DashFrom = GetActorLocation();
-			DashTo = Mounds.IsValidIndex(MoundIndex) ? Mounds[MoundIndex] : HomeLoc;
+			DashTo = Mounds.IsValidIndex(MoundIndex) ? Mounds[MoundIndex] : DashFrom;
 			const FVector Way = (DashTo - DashFrom).GetSafeNormal2D();
 			if (!Way.IsNearlyZero())
 			{
@@ -861,183 +863,83 @@ void AFarmMole::ServerTickMole()
 	case EFarmMoleState::Burrowing:
 		if (bOver)
 		{
-			EnterState(EFarmMoleState::Gone, DiveSeconds);
-			SetLifeSpan(DiveSeconds + 0.8f);
+			ServerDive();
 		}
 		break;
 	default:
 		break;
 	}
-
-	switch (Phase)
-	{
-	case EPhase::Waiting:
-		if (GetServerNow() >= NextTryTime)
-		{
-			ServerTryBegin();
-		}
-		break;
-	case EPhase::Playing:
-	{
-		// the session always tells when it ends; this only catches a victim whose pawn went away without a word
-		const URYTactileComponent* Tactile = URYTactileComponent::FindFor(VictimPrisoner.Get());
-		if (!Tactile || !Tactile->IsWorkingAt(this))
-		{
-			ServerLeave();
-		}
-		break;
-	}
-	case EPhase::Leaving:
-		// a last blow is seen to the end, then it digs: long and loud with loot, quick without
-		if (IsLive() && MoleState != EFarmMoleState::Burrowing && (MoleState != EFarmMoleState::Dazed || bOver))
-		{
-			EnterState(EFarmMoleState::Burrowing, bHasStolenLoot ? FMath::FRandRange(BurrowSecondsMin, FMath::Max(BurrowSecondsMin, BurrowSecondsMax)) : 1.f);
-		}
-		break;
-	}
 }
 
-// ---------------------------------------------------------------------------- server: the victim's task screen
-
-FVector AFarmMole::TactileAnchor() const
+void AFarmMole::ServerDive()
 {
-	return HasAuthority() ? HomeLoc : GetActorLocation();
+	ServerSetCatchable(false);
+	if (StolenItems.Num() > 0)
+	{
+		Tell(VictimPrisoner.Get(), FString::Printf(TEXT("Kostebek deligine daldi! Caldigi [%s] gitti."), *ServerLootText()), ENotifySeverity::Warning);
+	}
+	EnterState(EFarmMoleState::Gone, DiveSeconds);
+	SetLifeSpan(DiveSeconds + 0.8f);
 }
 
-void AFarmMole::ServerTryBegin()
-{
-	const float Now = GetServerNow();
-	ACH_Prisoner* Victim = VictimPrisoner.Get();
-	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Victim);
-	const UCOMP_PrisonerStash* Stash = Victim ? Victim->GetStashComponent() : nullptr;
-	if (StolenItems.Num() == 0 || !Tactile || !Stash || !Victim->GetController() || Stash->bIsInSolitaryCell || Now >= GiveUpTime
-		|| FVector::Dist2D(Victim->GetActorLocation(), AmbushLoc) > GiveUpDistance)
-	{
-		ServerLeave();
-		return;
-	}
-	if (Victim->IsTased() || Tactile->GetActiveStation())
-	{
-		NextTryTime = Now + 0.3f; // busy: it goes on teasing for a while
-		return;
-	}
-	if (FVector::Dist(Victim->GetActorLocation(), HomeLoc) > FollowDistance)
-	{
-		// the victim walked on: it comes up beside them again and is seen for a moment before the screen opens
-		NextTryTime = Now + 0.35f;
-		const FVector At = Victim->GetActorLocation() + Victim->GetActorForwardVector().GetSafeNormal2D() * 100.f;
-		const ADenseCornfieldManager* Field = GetField();
-		float Z = 0.f;
-		if (Field && Field->SampleGroundZ(At.X, At.Y, Z) && FMath::Abs(Z - Victim->GetActorLocation().Z) < 200.f)
-		{
-			SetActorLocation(FVector(At.X, At.Y, Z));
-			ServerSettleAt(GetActorLocation());
-			EnterPeek();
-		}
-		return;
-	}
-	// set before the call: on the host a refusal comes back from inside it
-	Phase = EPhase::Playing;
-	PlayStartTime = Now;
-	if (!Tactile->ServerBeginSession(this) && Phase == EPhase::Playing)
-	{
-		Phase = EPhase::Waiting;
-		NextTryTime = Now + 0.5f;
-	}
-}
+// ---------------------------------------------------------------------------- server: caught
 
-void AFarmMole::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
+void AFarmMole::Interact_Implementation(AController* Interactor)
 {
-	// RYMole::EParam
-	Out = { static_cast<float>(StolenItems.Num()), PlaySeconds };
-	for (const FInventoryItemData& Item : StolenItems)
-	{
-		Out.Add(static_cast<float>(IsMoleWeed(Item) ? RYMole::Pouch : RYMole::Cob));
-	}
-}
-
-void AFarmMole::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
-{
-	if (!HasAuthority() || Phase != EPhase::Playing || !IsVictim(PC))
+	if (!HasAuthority() || !CanBeCaught() || !Interactor)
 	{
 		return;
 	}
-	if (Event.Id == RYMole::EvHit)
+	ACH_Prisoner* Catcher = Cast<ACH_Prisoner>(Interactor->GetPawn());
+	if (!Catcher || Catcher->IsTased() || FVector::Dist(Catcher->GetActorLocation(), GetActorLocation()) > CatchDistance)
 	{
-		EnterState(EFarmMoleState::Dazed, DazedSeconds);
+		return;
 	}
-	else if (Event.Id == RYMole::EvMiss)
+	ACH_Prisoner* Victim = GetVictimInGame();
+	if (!Victim)
 	{
-		Multicast_ShovelMiss();
+		return; // the next tick sends it away
 	}
-	else if (Event.Id == RYMole::EvWon)
+
+	// once only: a second [E] in the same frame finds nothing to catch
+	ServerSetCatchable(false);
+	const FString Loot = ServerLootText();
+	const TArray<FInventoryItemData> Items = MoveTemp(StolenItems);
+	StolenItems.Reset();
+	UCOMP_PrisonerStash* Stash = Victim->GetStashComponent();
+	for (int32 i = 0; i < Items.Num(); ++i)
 	{
-		// given back at once, each thing once: what is won stays won if the player leaves early
-		const int32 Index = static_cast<int32>(Event.A);
-		UCOMP_PrisonerStash* Stash = VictimPrisoner->GetStashComponent();
-		if (!Stash || !StolenItems.IsValidIndex(Index) || StolenGivenBack[Index])
+		// back to where it came from; what finds no free slot drops at the victim's feet
+		if (StolenFromSecret[i])
 		{
-			return;
-		}
-		StolenGivenBack[Index] = true;
-		if (StolenFromSecret[Index])
-		{
-			Stash->AddContrabandItem(StolenItems[Index]);
+			Stash->AddContrabandItem(Items[i]);
 		}
 		else
 		{
-			Stash->AddLegalItem(StolenItems[Index]);
+			Stash->AddLegalItem(Items[i]);
 		}
-		++ItemsWon;
-		PlayItemWon(); // the host gets no OnRep
-		ServerShowNextLoot();
-		ForceNetUpdate();
 	}
-}
+	bHasStolenLoot = false;
+	EnterState(EFarmMoleState::Dazed, DazedSeconds);
 
-void AFarmMole::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
-{
-	if (!HasAuthority() || Phase != EPhase::Playing || !IsVictim(PC))
+	if (Catcher == Victim)
 	{
+		Tell(Victim, FString::Printf(TEXT("KOSTEBEGI YAKALADIN! Geri aldin: [%s]"), *Loot), ENotifySeverity::Success);
 		return;
 	}
-	OutReward = ItemsWon > 0 ? ServerLootText(true, TEXT("+")) : ServerLootText(false, TEXT("-"));
-	ServerLeave();
+	auto NameOf = [](const ACH_Prisoner* P)
+	{
+		const APlayerState* PS = P->GetPlayerState();
+		const FString Name = PS ? PS->GetPlayerName() : FString();
+		return Name.IsEmpty() ? FString(TEXT("Bir mahkum")) : Name;
+	};
+	Tell(Victim, FString::Printf(TEXT("%s KOSTEBEGI YAKALADI! Geri aldin: [%s]"), *NameOf(Catcher), *Loot), ENotifySeverity::Success);
+	Tell(Catcher, FString::Printf(TEXT("KOSTEBEGI YAKALADIN! [%s] sahibine dondu: %s"), *Loot, *NameOf(Victim)), ENotifySeverity::Success);
 }
 
-void AFarmMole::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
+FText AFarmMole::GetInteractPrompt_Implementation() const
 {
-	if (!HasAuthority() || Phase != EPhase::Playing)
-	{
-		return; // finished: the mole is leaving already
-	}
-	const float Now = GetServerNow();
-	const float Ping = PC && PC->PlayerState ? PC->PlayerState->GetPingInMilliseconds() * 0.001f : 0.f;
-	if (Reason == ERYTactileEndReason::Cancelled && ItemsWon == 0 && Now - PlayStartTime < MoleRefusedSeconds + Ping)
-	{
-		// faster than a hand: another window was open on the victim's machine (the find's choice...), so wait a little
-		Phase = EPhase::Waiting;
-		NextTryTime = Now + 1.f;
-		return;
-	}
-	ServerLeave();
-}
-
-void AFarmMole::ServerLeave()
-{
-	if (Phase == EPhase::Leaving)
-	{
-		return;
-	}
-	Phase = EPhase::Leaving;
-	if (bHasStolenLoot)
-	{
-		TellVictim(FString::Printf(TEXT("Kostebek deligine daldi! Caldigi [%s] gitti."), *ServerLootText(false, TEXT(""))), ENotifySeverity::Warning);
-	}
-	else if (ItemsWon > 0)
-	{
-		TellVictim(FString::Printf(TEXT("KOSTEBEGI VURDUN! Geri aldin: [%s]"), *ServerLootText(true, TEXT(""))), ENotifySeverity::Success);
-	}
+	return CanBeCaught() ? FText::FromString(TEXT("[E] Kostebegi Yakala")) : FText::GetEmpty();
 }
 
 void AFarmMole::Tick(float DeltaTime)
@@ -1072,14 +974,10 @@ void AFarmMole::OnStateEnteredLocal(bool bFreshChange)
 
 	const FVector Loc = GetVisualLocation();
 	const FVector Up = FVector::UpVector;
-	const bool bQuiet = LocalPlaysHere();
 	switch (MoleState)
 	{
 	case EFarmMoleState::Peeking:
-		if (!bQuiet)
-		{
-			URYTactileFX::Sound(this, PopSound, ERYProcSfx::Squeak, Loc + FVector(0.f, 0.f, 40.f), bFirst ? 1.1f : 1.f, bFirst ? 1.f : 1.15f);
-		}
+		URYTactileFX::Sound(this, PopSound, ERYProcSfx::Squeak, Loc + FVector(0.f, 0.f, 40.f), bFirst ? 1.1f : 1.f, bFirst ? 1.f : 1.15f);
 		if (bFirst)
 		{
 			// it bursts out at the victim's feet
@@ -1106,17 +1004,20 @@ void AFarmMole::OnStateEnteredLocal(bool bFreshChange)
 		DustTimer = 0.1f;
 		break;
 	case EFarmMoleState::Dazed:
-		if (!bQuiet)
-		{
-			URYTactileFX::Sound(this, WhackSound, ERYProcSfx::Thud, Loc, 1.3f);
-			URYTactileFX::Sound(this, SqueakSound, ERYProcSfx::Squeak, Loc + FVector(0.f, 0.f, 30.f), 1.f, 0.75f);
-		}
+	{
+		URYTactileFX::Sound(this, WhackSound, ERYProcSfx::Thud, Loc, 1.3f);
+		URYTactileFX::Sound(this, SqueakSound, ERYProcSfx::Squeak, Loc + FVector(0.f, 0.f, 30.f), 1.f, 0.75f);
 		URYTactileFX::Burst(this, Loc + FVector(0.f, 0.f, 25.f), Up, FRYBurstParams::Dust(MoleSoilColor, 14), WhackNiagara);
 		URYTactileFX::Burst(this, Loc + FVector(0.f, 0.f, 25.f), Up, FRYBurstParams::Chips(MoleFurColor, 8));
-		URYTactileFX::Flash(this, Loc + FVector(0.f, 0.f, 50.f), FLinearColor(1.f, 0.8f, 0.5f), 2500.f, 320.f, 0.14f);
+		// G-25: the loot flies out of its mouth (in the colour of what it was showing)
+		FRYBurstParams Loot = FRYBurstParams::Chips(ShownLootColor, 10);
+		Loot.Speed = 420.f;
+		URYTactileFX::Burst(this, Loc + FVector(0.f, 0.f, 60.f), Up, Loot);
+		URYTactileFX::Flash(this, Loc + FVector(0.f, 0.f, 60.f), ShownLootColor, 2500.f, 320.f, 0.18f);
 		UpSpring.Kick(-9.f);
 		SquashSpring.Kick(16.f);
 		break;
+	}
 	case EFarmMoleState::Burrowing:
 	{
 		URYTactileFX::Sound(this, DigSound, ERYProcSfx::Thud, Loc, 1.7f, 0.7f);
@@ -1199,7 +1100,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 	case EFarmMoleState::Burrowing:
 	{
 		const float Dig = FMath::Abs(FMath::Sin(AnimTime * 13.f));
-		UpWanted = 0.3f;
+		UpWanted = 0.6f; // G-25: the loot still shows, it can be caught until it dives
 		HeadBob = Dig * 14.f;
 		HeadPitch = -30.f * Dig;
 		LootBob = FMath::Sin(AnimTime * 22.f) * 3.f;
@@ -1273,7 +1174,6 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 	}
 	const float ViewDist = FVector::Dist(ViewLoc, SmoothLoc);
 	const FVector Up = FVector::UpVector;
-	const bool bQuiet = LocalPlaysHere();
 
 	if (IsLive())
 	{
@@ -1281,10 +1181,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		if (SqueakTimer <= 0.f)
 		{
 			SqueakTimer = FMath::FRandRange(1.5f, 2.5f);
-			if (!bQuiet)
-			{
-				URYTactileFX::Sound(this, SqueakSound, ERYProcSfx::Squeak, SmoothLoc + FVector(0.f, 0.f, 30.f), 0.95f, FMath::FRandRange(0.95f, 1.3f));
-			}
+			URYTactileFX::Sound(this, SqueakSound, ERYProcSfx::Squeak, SmoothLoc + FVector(0.f, 0.f, 30.f), 0.95f, FMath::FRandRange(0.95f, 1.3f));
 		}
 	}
 
@@ -1294,10 +1191,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		if (RustleTimer <= 0.f)
 		{
 			RustleTimer = FMath::FRandRange(0.38f, 0.55f);
-			if (!bQuiet)
-			{
-				URYTactileFX::Sound(this, RustleSound, ERYProcSfx::Rustle, SmoothLoc, 0.8f, FMath::FRandRange(0.85f, 1.15f));
-			}
+			URYTactileFX::Sound(this, RustleSound, ERYProcSfx::Rustle, SmoothLoc, 0.8f, FMath::FRandRange(0.85f, 1.15f));
 		}
 		DustTimer -= DeltaTime;
 		if (DustTimer <= 0.f)

@@ -19,6 +19,7 @@ enum class ECaveEmbeddedFindKind : uint8
 /**
  * Half-buried ore or absurd prop sticking out of a freshly dug dirt/rock wall.
  * Player interacts with [E] to play the extraction mini-game and free it from the soil!
+ * A diamond is broken out with the pickaxe's own swings instead (G-25).
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ACaveEmbeddedFindActor : public ACaveWorkNode
@@ -41,18 +42,19 @@ public:
 	ECaveAbsurdPropType EmbeddedPropType = ECaveAbsurdPropType::OldPrisonRadio;
 
 	/** Called by PC_PrisonerController_K2 when the player completes the extraction minigame. Returns true if handled. */
-	bool HandleExtractionComplete(AController* Interactor, bool bSuccess, bool bPerfectExtract, int32 MissCount);
+	bool HandleExtractionComplete(AController* Interactor, bool bSuccess, int32 MissCount);
 
-	virtual void Interact_Implementation(AController* Interactor) override;
+	/** The kind says it on every machine (VeinMode is the server's, and late there: the wall sets the kind after the spawn) */
+	virtual bool IsDiamond() const override { return FindKind == ECaveEmbeddedFindKind::DiamondCluster; }
+
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 protected:
 	UFUNCTION()
 	void OnRep_FindSetup();
 
-	virtual FText DiamondFindName() const override;
+	virtual void GiveDiamond(APC_PrisonerController* Miner) override;
 
 private:
 	void ApplyEmbeddedVisuals();
-	void SettleDiamondKind();
 };

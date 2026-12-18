@@ -273,7 +273,7 @@ void URYTactileComponent::Server_TactileEnd_Implementation(AActor* InStation)
 		if (ServerTask)
 		{
 			// the server's copy waits behind for late inputs: run what the player already saw (a hit that just landed,
-			// the mistake that broke the diamond) before the leave counts
+			// the mistake that broke the pick) before the leave counts
 			ServerAdvanceTask(static_cast<int32>((TaskClock() - ServerTaskStart) / FRYTaskLogic::Dt));
 			if (InStation != ActiveStation || !ServerTask)
 			{

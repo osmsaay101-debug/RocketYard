@@ -3,11 +3,10 @@
 # client only (the host, standing next to it, sees nothing), with the station's title, its meters and the controls as
 # key caps. Stepping back ([E] / Esc) or putting the tool away fades it out.
 #   1) a station without HUD state (the G-15 test station): the fallback panel (its name, the hint as key caps)
-#   2) the grill (cooking): G-22, a 2D task screen instead of the panel: it opens and closes
-#   3) the rocket assembly: G-24, a 2D task screen instead of the panel: it opens and closes
-#   4) a tool job: the fishing rod being charged (no station): OLTA ...
-#   5) the cell lock (the client locked up): G-22, a 2D task screen instead of the panel: it opens and closes
-#   6) visual pass: the HOST works the rod, the arm wrestle table (client on the other
+#   2) the rocket assembly: G-24, a 2D task screen instead of the panel: it opens and closes
+#   3) a tool job: the fishing rod being charged (no station): OLTA ...
+#   4) the cell lock (the client locked up): G-22, a 2D task screen instead of the panel: it opens and closes
+#   5) visual pass: the HOST works the rod, the arm wrestle table (client on the other
 #      side), so the screenshots (T.shot = the host viewport) show the panel: hud_visual_*.png
 # Screenshots: one per panel, from the client's view.
 import os, sys, time, traceback, unreal
@@ -175,38 +174,15 @@ def s_test_begin():
     later(S["test_station"], "Interact %s" % client_ctrl().get_path_name())
 
 
-# ---------------------------------------------------------------- 2) grill
-
-def grill(k):
-    return first(k, unreal.CookingSpot)
-
-
-def s_grill():
-    if S.get("test_station"):
-        S["test_station"].destroy_actor()
-    T.check("the grill is in the map", grill(0) is not None)
-    it = unreal.InventoryItemData()
-    it.set_editor_property("item_id", "FishMeat")
-    it.set_editor_property("display_name", "Balik Eti")
-    it.set_editor_property("quantity", 2)
-    srv_copy().get_stash_component().add_legal_item(it)
-    g = grill(0).get_actor_location()
-    move_client(g + V(110, 0, 100))
-    spawn(0).set_actor_location(g + V(-110, 60, 100), False, True)
-
-
-def s_grill_begin():
-    look(1, grill(0).get_actor_location() + V(0, 0, 90))
-    later(grill(0), "Interact %s" % client_ctrl().get_path_name())
-
-
-# ---------------------------------------------------------------- 3) rocket assembly
+# ---------------------------------------------------------------- 2) rocket assembly
 
 def site(k=0):
     return T.actors(k, unreal.RocketSiteBase)[0]
 
 
 def s_rig():
+    if S.get("test_station"):
+        S["test_station"].destroy_actor()
     st = site(0)
     stages = sorted([getattr(unreal.RocketStage, n) for n in dir(unreal.RocketStage) if n.startswith("STAGE")], key=lambda e: e.value)
     st.set_editor_property("current_stage", stages[0])
@@ -224,7 +200,7 @@ def s_rig_begin():
     later(site(0), "Interact %s" % client_ctrl().get_path_name())
 
 
-# ---------------------------------------------------------------- 4) tool job (fishing rod charge)
+# ---------------------------------------------------------------- 3) tool job (fishing rod charge)
 
 def s_rod():
     move_client(spawn(0).get_actor_location() + V(300, 0, 0))
@@ -245,7 +221,7 @@ def s_rod_away():
     later(T.pawn(1).get_tools_component(), "Server_EquipToolSlot 0", 0.3)
 
 
-# ---------------------------------------------------------------- 5) cell lock
+# ---------------------------------------------------------------- 4) cell lock
 
 def cell(k):
     return first(k, unreal.SolitaryCell)
@@ -265,7 +241,7 @@ def s_cell_begin():
     later(cell(0), "Interact %s" % client_ctrl().get_path_name())
 
 
-# ---------------------------------------------------------------- 6) visual pass: the HOST works (T.shot sees player 0)
+# ---------------------------------------------------------------- 5) visual pass: the HOST works (T.shot sees player 0)
 
 def host_cancel():
     later(tactile(0), "Debug_LocalInput 4", 0.0)
@@ -360,27 +336,21 @@ steps = [
     (0.6, guard(panel_checks("test station", "TACTILE TEST", 0, fallback=True))),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "test station panel gone"), (0.0, guard(hidden_check("test station"))),
-    # 2) grill
-    (0.5, guard(s_grill)), (1.2, guard(s_grill_begin)),
-    ("until", 4.0, cond(lambda: station(1) == grill(1) and tactile(1).get_task_screen() is not None), "grill screen up"),
-    (0.3, guard(cancel)),
-    ("until", 4.0, cond(lambda: gone(1)), "grill panel gone"), (0.0, guard(hidden_check("grill"))),
-    ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "grill screen gone"),
-    # 3) rocket assembly
+    # 2) rocket assembly
     (0.5, guard(s_rig)), (1.2, guard(s_rig_begin)),
     ("until", 4.0, cond(lambda: station(1) == site(1) and tactile(1).get_task_screen() is not None), "rocket screen up"),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "rocket panel gone"), (0.0, guard(hidden_check("rocket assembly"))),
     ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "rocket screen gone"),
-    # 4) tool job
+    # 3) tool job
     (0.5, guard(s_rod)), (1.0, guard(s_rod_charge)),
     ("until", 4.0, cond(tool_up), "rod panel up"),
     (0.4, guard(panel_checks("fishing rod", "OLTA", 0, source="tool"))),
     (0.3, guard(s_rod_away)),
     ("until", 5.0, cond(lambda: gone(1)), "rod panel gone"), (0.0, guard(hidden_check("fishing rod"))),
-    # 6a) visual pass, host works (before the client is locked up: the arm wrestle needs it free)
+    # 5) visual pass, host works (before the client is locked up: the arm wrestle needs it free)
 ] + VISUAL + [
-    # 5) cell lock
+    # 4) cell lock
     (0.5, guard(s_lock_up)), (1.5, guard(s_cell_stand)), (1.0, guard(s_cell_begin)),
     ("until", 4.0, cond(lambda: station(1) == cell(1) and tactile(1).get_task_screen() is not None), "lock screen up"),
     (0.3, guard(cancel)),
