@@ -14,6 +14,7 @@
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/RYRockChips.h"
 
 ACaveWorkNode::ACaveWorkNode()
 {
@@ -580,10 +581,34 @@ void ACaveWorkNode::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction A
 {
 	if (Action == ERYTactileAction::Press && Prisoner)
 	{
-		if (UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent())
+		if (DigState.bDiamond)
+		{
+			// the diamond is freed with a chisel: a short hammer tap drives it in
+			if (URYTactileComponent* T = URYTactileComponent::FindFor(Prisoner))
+			{
+				T->LocalKickProp(0.9f);
+			}
+			++LocalChiselBlows;
+		}
+		else if (UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent())
 		{
 			Tools->PlayTactileSwing(); // the pickaxe swings at once on the miner's screen
 		}
+	}
+}
+
+void ACaveWorkNode::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
+{
+	// the diamond's state can arrive after the session opens: the chisel comes up once it does
+	if (!Prisoner || !DigState.bActive || !DigState.bDiamond)
+	{
+		return;
+	}
+	URYTactileComponent* T = URYTactileComponent::FindFor(Prisoner);
+	if (T && !T->IsHoldingProp())
+	{
+		T->LocalShowHeldProp(ChiselMesh, ChiselMesh ? nullptr : URYTactileFX::PaintMaterial(),
+			FVector(40.f, 14.f, -15.f), FRotator(-55.f, -8.f, 0.f), FVector(1.6f, 1.6f, 20.f));
 	}
 }
 
@@ -979,6 +1004,8 @@ void ACaveWorkNode::PlayStrikeFxNow(FVector Loc, FVector Normal, uint8 Kind, uin
 	case 0: // the crack: chips, sparks, a rising ring
 		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Chips(RockChipColor, 10), StrikeNiagara);
 		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Sparks(9));
+		ARYRockChips::Spawn(this, Loc + Normal * 4.f, nullptr, 7); // real stone pieces fly off the crack
+		++LocalRockChipBursts;
 		URYTactileFX::Flash(this, Loc + Normal * 10.f, FLinearColor(1.f, 0.6f, 0.25f), 1800.f, 240.f, 0.12f);
 		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 1.f, 1.f + 0.12f * Count);
 		if (bMine) URYTactileFX::HitStop(Prisoner, 0.07f, 0.65f);
@@ -992,6 +1019,8 @@ void ACaveWorkNode::PlayStrikeFxNow(FVector Loc, FVector Normal, uint8 Kind, uin
 	case 3: // a lock stone came off
 		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Chips(RockChipColor, 14), StrikeNiagara);
 		URYTactileFX::Burst(this, Loc, Normal, FRYBurstParams::Dust(FLinearColor(0.4f, 0.36f, 0.3f), 6));
+		ARYRockChips::Spawn(this, Loc + Normal * 4.f, nullptr, 9); // the lock stone breaks into pieces
+		++LocalRockChipBursts;
 		URYTactileFX::Flash(this, Loc + Normal * 8.f, LockGlow, 1400.f, 200.f, 0.12f);
 		URYTactileFX::Sound(this, StrikeSound, ERYProcSfx::Crack, Loc, 1.f, 1.05f + 0.1f * Count);
 		if (bMine) URYTactileFX::HitStop(Prisoner, 0.08f, 0.7f);

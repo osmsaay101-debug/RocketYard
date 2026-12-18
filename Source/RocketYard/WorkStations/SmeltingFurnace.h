@@ -90,12 +90,23 @@ public:
 	int32 LocalOverheatFx = 0;
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
 	int32 LocalSmeltDoneFx = 0;
+	/** This machine (tests): molten pours shown, and the poured bar's glow right now (cools to ~0) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
+	int32 LocalPoursShown = 0;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Smelting")
+	float LocalIngotGlow = 0.f;
 
 	// ---------------------------------------------------------------- art slots (all optional)
 
 	/** The bellows class spawned next to the furnace (null: the plain code bellows) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TSubclassOf<ASmeltingBellows> BellowsClass;
+
+	/** The bar the molten metal is poured into (null: an engine cube); seconds it takes to cool */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> MoltenIngotMesh;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX", meta = (ClampMin = "0.5"))
+	float IngotCoolSeconds = 3.5f;
 
 	/** The glowing coals in the furnace mouth (null: a flat glowing engine sphere) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
@@ -139,6 +150,19 @@ private:
 	bool IsBellowsSpotClear(const FVector& At, const TArray<FBox>& Props, float& OutFloorZ) const;
 	void GatherNearProps(TArray<FBox>& Out, float Radius) const;
 	void PlaySmeltDoneFx();
+	/** Molten metal runs from the mouth into a bar on the ground, which glows and cools (cosmetic, every machine) */
+	void PlayPourFx();
+	void TickPourFx();
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> PourStream;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> PourIngot;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PourStreamMID;
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> PourIngotMID;
+	FTimerHandle PourTimer;
+	double PourStartTime = 0.0;
 	void UpdateFireLook(float DeltaSeconds);
 	FVector MouthLocation() const;
 	FVector ChimneyTop() const;

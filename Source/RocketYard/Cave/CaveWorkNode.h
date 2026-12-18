@@ -158,6 +158,7 @@ public:
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return MaxMineDistance; }
 	virtual FText TactileHint() const override;
 
@@ -225,6 +226,17 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UStaticMesh> LockStoneMesh;
+
+	/** Optional art: the chisel held for the diamond (null: a steel bar). Its pivot is the grip. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> ChiselMesh;
+
+	/** Local counters for tests: physical rock chips thrown here, chisel blows on the diamond */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
+	int32 LocalRockChipBursts = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")
+	int32 LocalChiselBlows = 0;
 
 	/** Test/debug counters (server) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cave")

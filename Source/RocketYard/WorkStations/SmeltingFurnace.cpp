@@ -118,6 +118,7 @@ void ASmeltingFurnace::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	if (UWorld* W = GetWorld())
 	{
 		W->GetTimerManager().ClearTimer(BellowsCheckTimer);
+		W->GetTimerManager().ClearTimer(PourTimer);
 	}
 	if (HasAuthority() && Bellows)
 	{
@@ -510,6 +511,10 @@ void ASmeltingFurnace::OnRep_ReadyMetal(int32 OldValue)
 	{
 		PlaySmeltDoneFx();
 	}
+	else if (ReadyMetalSupports == 0 && PourIngot)
+	{
+		PourIngot->SetVisibility(false); // the metal was taken: so was the bar
+	}
 }
 
 void ASmeltingFurnace::PlaySmeltDoneFx()
@@ -531,6 +536,125 @@ void ASmeltingFurnace::PlaySmeltDoneFx()
 	}
 	URYTactileFX::Flash(this, MouthLocation(), FLinearColor(1.f, 0.7f, 0.3f), 2200.f, 380.f, 0.35f, 0.3f);
 	URYTactileFX::Burst(this, MouthLocation(), (GetActorForwardVector() + FVector::UpVector).GetSafeNormal(), FRYBurstParams::Sparks(14));
+	PlayPourFx();
+}
+
+void ASmeltingFurnace::PlayPourFx()
+{
+	UWorld* W = GetWorld();
+	if (!W || !URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	// where the bar lies: in front of the mouth, on whatever ground is there
+	const FVector Mouth = MouthLocation();
+	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
+	FVector Bar = Mouth + Fwd * 38.f;
+	FHitResult Hit;
+	FCollisionQueryParams Q(SCENE_QUERY_STAT(SmeltPour), false, this);
+	if (Bellows)
+	{
+		Q.AddIgnoredActor(Bellows);
+	}
+	// by object type: cave floors do not always block the visibility channel
+	FCollisionObjectQueryParams Obj;
+	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
+	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
+	if (W->LineTraceSingleByObjectType(Hit, Bar + FVector(0.f, 0.f, 40.f), Bar - FVector(0.f, 0.f, 400.f), Obj, Q))
+	{
+		Bar = Hit.ImpactPoint;
+	}
+	else
+	{
+		Bar.Z = GetActorLocation().Z;
+	}
+	auto MakePart = [this](const TCHAR* Name, UStaticMesh* Mesh) -> UStaticMeshComponent*
+	{
+		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), Name));
+		if (!M)
+		{
+			return nullptr;
+		}
+		M->SetupAttachment(GetRootComponent());
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		M->SetCastShadow(false);
+		M->SetStaticMesh(Mesh);
+		M->RegisterComponent();
+		return M;
+	};
+	static UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+	static UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	if (!PourStream)
+	{
+		PourStream = MakePart(TEXT("PourStream"), Cylinder);
+		PourStreamMID = URYTactileFX::Paint(PourStream, FLinearColor(1.f, 0.55f, 0.12f), 6.f);
+	}
+	if (!PourIngot)
+	{
+		PourIngot = MakePart(TEXT("PourIngot"), MoltenIngotMesh ? MoltenIngotMesh.Get() : Cube);
+		// an art bar keeps its own look; the glow is laid over it only for the engine cube
+		PourIngotMID = MoltenIngotMesh ? nullptr : URYTactileFX::Paint(PourIngot, FLinearColor(1.f, 0.5f, 0.1f), 4.f);
+	}
+	if (!PourStream || !PourIngot)
+	{
+		return;
+	}
+	// the stream: from the mouth's lip down to the bar (a 100 cm engine cylinder stretched along Z)
+	const FVector Lip = Mouth + Fwd * 10.f - FVector(0.f, 0.f, 6.f);
+	const FVector Top = Bar + FVector(0.f, 0.f, 4.f);
+	const FVector Mid = (Lip + Top) * 0.5f;
+	const float Len = FMath::Max(FVector::Dist(Lip, Top), 5.f);
+	PourStream->SetWorldLocationAndRotation(Mid, FRotationMatrix::MakeFromZ((Lip - Top).GetSafeNormal()).Rotator());
+	PourStream->SetWorldScale3D(FVector(0.05f, 0.05f, Len / 100.f));
+	PourStream->SetVisibility(true);
+	PourIngot->SetWorldLocationAndRotation(Bar + FVector(0.f, 0.f, 2.5f), Fwd.Rotation());
+	PourIngot->SetWorldScale3D(MoltenIngotMesh ? FVector(1.f) : FVector(0.22f, 0.1f, 0.05f));
+	PourIngot->SetVisibility(true);
+	URYTactileFX::Burst(this, Top, FVector::UpVector, FRYBurstParams::Steam(8));
+	URYTactileFX::Burst(this, Top, FVector::UpVector, FRYBurstParams::Embers(6));
+	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Sizzle, Top, 0.8f, 0.85f);
+	URYTactileFX::Flash(this, Top + FVector(0.f, 0.f, 10.f), FLinearColor(1.f, 0.55f, 0.15f), 1600.f, 220.f, 1.2f, 0.25f);
+	++LocalPoursShown;
+	LocalIngotGlow = 1.f;
+	PourStartTime = W->GetTimeSeconds();
+	W->GetTimerManager().SetTimer(PourTimer, this, &ASmeltingFurnace::TickPourFx, 0.05f, true);
+}
+
+void ASmeltingFurnace::TickPourFx()
+{
+	UWorld* W = GetWorld();
+	if (!W)
+	{
+		return;
+	}
+	const float T = static_cast<float>(W->GetTimeSeconds() - PourStartTime);
+	// the stream runs for a second, thinning as it ends
+	if (PourStream)
+	{
+		const bool bRun = T < 1.f;
+		PourStream->SetVisibility(bRun);
+		if (bRun)
+		{
+			FVector S = PourStream->GetComponentScale();
+			const float W2 = 0.05f * (1.f - 0.6f * T) * (0.9f + 0.2f * FMath::Sin(T * 40.f));
+			PourStream->SetWorldScale3D(FVector(W2, W2, S.Z));
+		}
+	}
+	// the bar: white-orange, then red, then dark metal
+	const float Cool = FMath::Clamp((T - 0.8f) / FMath::Max(IngotCoolSeconds, 0.5f), 0.f, 1.f);
+	LocalIngotGlow = 1.f - Cool;
+	if (PourIngotMID)
+	{
+		const FLinearColor Hot(1.f, 0.62f, 0.2f), Red(0.75f, 0.12f, 0.03f), Cold(0.16f, 0.16f, 0.17f);
+		const FLinearColor Col = Cool < 0.5f ? FMath::Lerp(Hot, Red, Cool * 2.f) : FMath::Lerp(Red, Cold, (Cool - 0.5f) * 2.f);
+		PourIngotMID->SetVectorParameterValue(TEXT("Color"), Col);
+		PourIngotMID->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(4.f, 0.15f, Cool));
+	}
+	// set: the dark bar stays on the ground until the metal is collected ([E] at the furnace)
+	if (Cool >= 1.f)
+	{
+		W->GetTimerManager().ClearTimer(PourTimer);
+	}
 }
 
 void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
@@ -574,6 +698,10 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 	{
 		const int32 Taken = ReadyMetalSupports;
 		ReadyMetalSupports = 0;
+		if (PourIngot)
+		{
+			PourIngot->SetVisibility(false); // the host gets no OnRep
+		}
 
 		FInventoryItemData MetalItem;
 		MetalItem.ItemId = FName(TEXT("MetalSupport"));

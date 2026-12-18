@@ -506,6 +506,23 @@ def sm_done():
             f.get_editor_property("ready_metal_supports") >= 1 and fc.get_editor_property("ready_metal_supports") >= 1)
     T.check("smelt: the 'done' ring played on the client too, not only on the server (client %d, host %d)" % (fc.get_editor_property("local_smelt_done_fx"), f.get_editor_property("local_smelt_done_fx")),
             fc.get_editor_property("local_smelt_done_fx") >= 1 and f.get_editor_property("local_smelt_done_fx") >= 1)
+    T.check("smelt: the molten metal was poured into a glowing bar on both machines (pours client %d, host %d; glow client %.2f)" %
+            (fc.get_editor_property("local_pours_shown"), f.get_editor_property("local_pours_shown"), fc.get_editor_property("local_ingot_glow")),
+            fc.get_editor_property("local_pours_shown") >= 1 and f.get_editor_property("local_pours_shown") >= 1 and fc.get_editor_property("local_ingot_glow") > 0.0)
+    ing = [c for c in f.get_components_by_class(unreal.StaticMeshComponent) if "PourIngot" in c.get_name()]
+    if ing:
+        bar = ing[0].get_world_location()
+        T.log("poured bar at %s (furnace %s), visible %s" % (bar, f.get_actor_location(), ing[0].is_visible()))
+        fw = f.get_actor_forward_vector()
+        T.capture(0, bar + fw * 90.0 + V(0, 0, 70), bar, "smelt_pour_bar_host_view")
+
+
+def sm_cooled():
+    f, fc = S.get("f"), S.get("fc")
+    if not f:
+        return
+    T.check("smelt: the poured bar cooled to dark metal on the client (glow %.2f)" % fc.get_editor_property("local_ingot_glow"),
+            fc.get_editor_property("local_ingot_glow") <= 0.01)
 
 
 def sm_cleanup():
@@ -521,7 +538,7 @@ def sm_left():
 
 
 SMELT = [(0.5, sm_come), (4.0, sm_setup), (1.0, sm_aim), (0.5, sm_open), (0.8, sm_session), (0.0, sm_hold), (1.7, sm_pumping), (0.0, sm_shot_pump),
-         (1.3, sm_overheat_a), (0.6, sm_overheat_b), (0.4, sm_release), (3.0, sm_cooling), (3.2, sm_done), (0.0, sm_cleanup), (0.6, sm_left)]
+         (1.3, sm_overheat_a), (0.6, sm_overheat_b), (0.4, sm_release), (3.0, sm_cooling), (3.2, sm_done), (4.6, sm_cooled), (0.0, sm_cleanup), (0.6, sm_left)]
 
 
 # ============================================================================ fish: the fish pulls, the angler counters

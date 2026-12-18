@@ -133,6 +133,11 @@ def c_stone(i):
             return
         d = st()
         T.check("lock stone %d broke (%d hits)" % (i + 1, d.hits), d.hits == i + 1)
+        if i == 0:
+            n = S["dia"]
+            T.check("diamond: a chisel in the hands, not the pickaxe (holding %s, chisel blows %d), and the stone broke into pieces (%d)" %
+                    (T.pawn(0).get_tactile_component().is_holding_prop(), n.get_editor_property("local_chisel_blows"), n.get_editor_property("local_rock_chip_bursts")),
+                    T.pawn(0).get_tactile_component().is_holding_prop() and n.get_editor_property("local_chisel_blows") >= 1 and n.get_editor_property("local_rock_chip_bursts") >= 1)
         if i == 1:
             T.shot(0, "diamond_two_stones_off")
     return f
@@ -174,6 +179,8 @@ def s_shot_hit():
 
 def c_weak_hit():
     T.check("weak spot: the host's blow on the crack is a hit (%d)" % S["weak"].get_server_weak_hits(), S["weak"].get_server_weak_hits() == 1)
+    T.check("weak spot: real stone pieces flew off the crack (%d)" % S["weak"].get_editor_property("local_rock_chip_bursts"),
+            S["weak"].get_editor_property("local_rock_chip_bursts") >= 1)
     unreal.RYTestLibrary.call_later(T.pawn(0).get_tactile_component(), "Debug_LocalInput 4", 0.0)  # step back
 
 
