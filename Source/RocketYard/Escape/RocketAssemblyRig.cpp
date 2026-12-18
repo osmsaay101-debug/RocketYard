@@ -153,7 +153,7 @@ void ARocketSiteBase::BuildRig()
 	WeldLight->SetRelativeLocation(FVector(14.f, 0.f, SeamZ));
 	WeldLight->SetIntensityUnits(ELightUnits::Lumens);
 	WeldLight->SetIntensity(0.f);
-	WeldLight->SetAttenuationRadius(420.f);
+	WeldLight->SetAttenuationRadius(320.f);
 	WeldLight->SetLightColor(FLinearColor(0.62f, 0.78f, 1.f));
 	WeldLight->SetCastShadows(false);
 	WeldLight->SetVisibility(false);
@@ -451,16 +451,9 @@ void ARocketSiteBase::TactileServerInput(APC_PrisonerController* PC, ERYTactileA
 			Entry->WeldState = ERocketWeldState::Arc;
 			Entry->LastBeadTime = Now;
 		}
-		else if (Action == ERYTactileAction::Release)
+		else if (Action == ERYTactileAction::Release && Entry->WeldState != ERocketWeldState::Overheated)
 		{
-			if (Entry->WeldState == ERocketWeldState::Overheated)
-			{
-				Entry->WeldCoolUntil = Now + WeldCoolTime;
-			}
-			else
-			{
-				Entry->WeldState = ERocketWeldState::Idle;
-			}
+			Entry->WeldState = ERocketWeldState::Idle; // an overheated seam starts cooling in the tick
 		}
 		break;
 
@@ -535,13 +528,9 @@ void ARocketSiteBase::TactileServerEnded(APC_PrisonerController* PC, ERYTactileE
 		if (PS && Entry.Player == PS)
 		{
 			Entry.bPumping = false;
-			if (Entry.WeldState == ERocketWeldState::Overheated)
+			if (Entry.WeldState != ERocketWeldState::Overheated)
 			{
-				Entry.WeldCoolUntil = GetWorld()->GetTimeSeconds() + WeldCoolTime;
-			}
-			else
-			{
-				Entry.WeldState = ERocketWeldState::Idle;
+				Entry.WeldState = ERocketWeldState::Idle; // an overheated seam cools in the tick
 			}
 		}
 	}
@@ -552,18 +541,28 @@ void ARocketSiteBase::ServerTickRig(float DeltaSeconds)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 
-	// An overheated seam cools down whoever left it
+	// An overheated seam cools WeldCoolTime after the torch is off (released, stepped back or gone)
 	for (FRocketAssemblyProgress& Entry : AssemblyProgress)
 	{
-		if (Entry.WeldState == ERocketWeldState::Overheated && Now >= Entry.WeldCoolUntil && Entry.WeldCoolUntil > 0.0)
+		if (Entry.WeldState != ERocketWeldState::Overheated)
 		{
-			const APawn* Pawn = Entry.Player ? Entry.Player->GetPawn() : nullptr;
-			const URYTactileComponent* T = URYTactileComponent::FindFor(Pawn);
-			if (!(T && T->IsWorkingAt(this) && T->IsPrimaryHeld()))
-			{
-				Entry.WeldState = ERocketWeldState::Idle;
-				Entry.WeldCoolUntil = 0.0;
-			}
+			continue;
+		}
+		const APawn* Pawn = Entry.Player ? Entry.Player->GetPawn() : nullptr;
+		const URYTactileComponent* T = URYTactileComponent::FindFor(Pawn);
+		if (T && T->IsWorkingAt(this) && T->IsPrimaryHeld())
+		{
+			Entry.WeldCoolUntil = 0.0; // still on it: no cooling
+		}
+		else if (Entry.WeldCoolUntil <= 0.0)
+		{
+			Entry.WeldCoolUntil = Now + WeldCoolTime;
+		}
+		else if (Now >= Entry.WeldCoolUntil)
+		{
+			Entry.WeldState = ERocketWeldState::Idle;
+			Entry.WeldCoolUntil = 0.0;
+			ForceNetUpdate();
 		}
 	}
 
@@ -591,9 +590,18 @@ void ARocketSiteBase::ServerTickRig(float DeltaSeconds)
 
 	if (Kind == ERocketAssemblyStep::Weld)
 	{
-		if (Entry->WeldState == ERocketWeldState::Overheated || !bHeld)
+		if (Entry->WeldState == ERocketWeldState::Overheated)
 		{
-			return; // stalls until released and cooled (above) / torch off
+			return; // stalls until released and cooled (above)
+		}
+		if (!bHeld)
+		{
+			if (Entry->WeldState != ERocketWeldState::Idle)
+			{
+				Entry->WeldState = ERocketWeldState::Idle; // torch off
+				ForceNetUpdate();
+			}
+			return;
 		}
 		// The torch's tip: where the server's own view of the player meets the plate
 		const FRYTactileAim Aim = Tactile->GetAim();
@@ -643,7 +651,7 @@ void ARocketSiteBase::ServerTickRig(float DeltaSeconds)
 		{
 			Entry->WeldState = ERocketWeldState::Overheated;
 			++Entry->OverheatCount;
-			Entry->WeldCoolUntil = Now + 3600.0; // set for real on the release
+			Entry->WeldCoolUntil = 0.0; // cools once the torch is off
 			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Dikis asiri isindi! Birak, sogusun; torcu dikis boyunca gezdir.")), ENotifySeverity::Warning);
 			ForceNetUpdate();
 		}
@@ -653,6 +661,15 @@ void ARocketSiteBase::ServerTickRig(float DeltaSeconds)
 		if (!bHeld)
 		{
 			Entry->bPumping = false;
+			ForceNetUpdate();
+			return;
+		}
+		// The hose slips out when the player turns right away from the tank (the server's own view)
+		if (Tactile->GetAim().DistanceToRay(GetFuelNozzleLocation()) > NozzleAimTolerance * 3.f)
+		{
+			Entry->bPumping = false;
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Hortum depodan kaydi! Tekrar deponun agzina tut.")), ENotifySeverity::Warning);
+			ForceNetUpdate();
 			return;
 		}
 		Entry->Fuel += DeltaSeconds * FuelPerSecond;
@@ -754,7 +771,9 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 	const FVector Normal = RigRoot->GetForwardVector();
 
 	// A new part / another player at the rig: draw it as it stands, no one-off FX
-	const bool bReset = !bRigVisInit || Part != VisPart || VisPlayer.Get() != RigPlayer.Get();
+	// (also when the worker's progress arrives after the worker: its counters are not news)
+	const bool bReset = !bRigVisInit || Part != VisPart || VisPlayer.Get() != RigPlayer.Get() || bHas != bVisHas;
+	bVisHas = bHas;
 	if (bReset)
 	{
 		bRigVisInit = true;
@@ -821,12 +840,18 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 	for (int32 i = 0; i < RigBolts; ++i)
 	{
 		const float Target = i < Sunk ? 1.f : 0.f;
+		const float OldSink = VisBoltSink[i];
+		const float OldTurn = VisBoltTurn[i];
 		VisBoltSink[i] = FMath::FInterpTo(VisBoltSink[i], Target, DeltaSeconds, VisBoltSink[i] < 0.f ? 5.f : 8.f);
 		if (bReset)
 		{
 			VisBoltSink[i] = Target;
 		}
 		VisBoltTurn[i] = FMath::FInterpTo(VisBoltTurn[i], VisBoltTurnTarget[i], DeltaSeconds, 9.f);
+		if (!bReset && FMath::Abs(VisBoltSink[i] - OldSink) < 1.0e-4f && FMath::Abs(VisBoltTurn[i] - OldTurn) < 0.01f)
+		{
+			continue; // at rest: no transform update
+		}
 		const float X = FMath::Lerp(BoltOutX, BoltInX, VisBoltSink[i]);
 		if (UStaticMeshComponent* Head = BoltHeads[i])
 		{
@@ -885,7 +910,7 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 				Look = bOverheated ? 4 : 3;
 			}
 		}
-		if (WeldBeadMeshes.IsValidIndex(i) && WeldBeadMeshes[i] && Look != 0)
+		if (WeldBeadMeshes.IsValidIndex(i) && WeldBeadMeshes[i] && Look != 0 && Look != VisBeadLook[i])
 		{
 			const float A = i / static_cast<float>(N - 1);
 			WeldBeadMeshes[i]->SetRelativeLocation(FVector(BeadX, FMath::Lerp(SeamHalfLength, -SeamHalfLength, A), SeamZ));
@@ -902,7 +927,7 @@ void ARocketSiteBase::TickRigVisuals(float DeltaSeconds)
 		if (bArc)
 		{
 			WeldLight->SetWorldLocation(Tip + Normal * 10.f);
-			WeldLight->SetIntensity(2600.f * FMath::FRandRange(0.45f, 1.35f));
+			WeldLight->SetIntensity(750.f * FMath::FRandRange(0.45f, 1.35f));
 		}
 	}
 	if (bArc)

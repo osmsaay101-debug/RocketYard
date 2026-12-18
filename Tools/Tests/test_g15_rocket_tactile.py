@@ -374,6 +374,22 @@ def c_nozzle_miss():
     T.check("fuel: a press aimed away from the filler neck pumps nothing", not p["pumping"] and p["miss"] >= 1 and p["fuel"] < 0.2, str(p))
 
 
+def c_slipped():
+    p = prog(0)
+    T.check("fuel: turning right away from the tank while pumping pulls the hose out (fuel kept %.2f)" % p["fuel"],
+            not p["pumping"] and 0.05 <= p["fuel"] <= 0.4, str(p))
+
+
+def s_fill_to_band():
+    # hold just long enough to end in the middle of the green band from what is in the tank now
+    st = site(0)
+    mid = (st.get_editor_property("fuel_min") + st.get_editor_property("fuel_max")) * 0.5
+    hold = max(0.3, (mid - prog(0)["fuel"]) / st.get_editor_property("fuel_per_second"))
+    T.log("fuel %.2f, holding %.2f s to reach %.3f" % (prog(0)["fuel"], hold, mid))
+    press()
+    client_input("Release", hold)
+
+
 def c_fuel_done():
     T.check("fuel: released in the green band, the fuel tanks are fitted (stage %d)" % stage(), stage() == 3)
     T.check("client: sees stage 3", stage(1) == 3)
@@ -389,8 +405,10 @@ def fuel_steps():
     st += [(0.0, guard(aim_fn(nozzle))), (0.1, guard(press)), (2.0, guard(c_pumping)), (2.3, guard(release)), (0.5, guard(c_overflow))]
     # aimed away
     st += [(0.0, guard(aim_fn(aim_away))), (0.1, guard(press)), (0.8, guard(release)), (0.3, guard(c_nozzle_miss))]
-    # into the band: 3.4 s * 0.25 = 0.85
-    st += [(0.0, guard(aim_fn(nozzle))), (0.1, guard(press)), (3.4, guard(release)), (1.0, guard(c_fuel_done))]
+    # the hose slips out when the player looks away while pumping
+    st += [(0.0, guard(aim_fn(nozzle))), (0.1, guard(press)), (0.6, guard(aim_fn(aim_away))), (0.4, guard(c_slipped)), (0.0, guard(release))]
+    # into the band from what is left in the tank
+    st += [(0.3, guard(aim_fn(nozzle))), (0.1, guard(s_fill_to_band)), (4.5, guard(c_fuel_done))]
     return st
 
 

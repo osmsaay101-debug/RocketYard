@@ -127,7 +127,8 @@ def c_stage3():
 steps = [(3.0, s_setup), (1.0, s_open), (1.0, c_open)]
 # stage 1, step 1: bolts
 steps += tap() + [(0.4, expect("first bolt tightened: (step, bolts, fuel) =", (0, 1, 0.0)))]
-steps += [(0.6, lambda: None)] + tap() + [(0.1, lambda: None)] + tap() + [(0.4, expect("bolts too fast strip, start over:", (0, 0, 0.0)))]
+# the second tap ~0.15 s after the first: over the 30 ms key filter, well under BoltMinInterval even with slow frames
+steps += [(0.6, lambda: None)] + tap() + [(0.05, lambda: None)] + tap() + [(0.4, expect("bolts too fast strip, start over:", (0, 0, 0.0)))]
 for i in range(4):
     steps += [(0.5, lambda: None)] + tap()
 steps += [(0.5, expect("4 bolts one by one: on to the weld", (1, 0, 0.0)))]

@@ -502,6 +502,7 @@ protected:
 	bool bRigVisInit = false;
 	FName VisPart = NAME_None;
 	TWeakObjectPtr<APlayerState> VisPlayer;
+	bool bVisHas = false;
 	int32 VisStep = -1;
 	int32 VisBolts = 0;
 	int32 VisStrip = 0;
