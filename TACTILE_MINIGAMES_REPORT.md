@@ -360,5 +360,5 @@ agy incelemelerinden bilerek yapılmayanlar. Riskli ya da büyük yeniden yazım
 | Final raporu (5 başlık) | ✅ | Bu dosya |
 
 Talimatta istenmeyen, burada da yapılamayan iki şey açıkça bırakıldı:
-- **Gerçek Steam P2P testi:** iki Steam hesabı ve iki makine gerekiyor. Ağ davranışı 2 oyunculu PIE ile ve 150 ms gecikmeyle denendi.
+- **Gerçek Steam P2P testi:** iki Steam hesabı ve iki makine gerekiyor. Ağ davranışı 2 oyunculu PIE ile ve 150 ms gecikmeyle denendi. Ayrıca PIE'den bir adım ileri gidildi: iki ayrı oyun işlemi gerçek soketle bağlandı (`Tools/Tests/run_two_process.sh`). Biri adayı listen server olarak açtı, öbürü 127.0.0.1'den katıldı. Sunucu "Join succeeded", istemci "Welcomed by server" yazdı; iki log'da da ensure, assert ya da çökme yok. Steam'in kendi katmanı (`-nosteam` yerine Steam) bu makinede denenemez.
 - **Asset atanmış görünüm:** gerçek art asset'i yok, bu yüzden görsel ince ayar asset gelince yapılacak. Ama "slot dolu" kod yolu doğrulandı. `test_g15_art_slots`, haritaya dokunmadan sınıfların varsayılanlarına motor mesh'leri atıyor ve her istasyonun yeni bir kopyasını doğuruyor (roket tezgâhının 11 slotu dahil). Kopyalar çalışıyor, istemciye ulaşıyor ve çökmüyor; misina mesh'i de gerçek bir atışta deneniyor. Test sonunda varsayılanlar geri alınıyor. 31/31, log'da ensure ya da assert yok.
