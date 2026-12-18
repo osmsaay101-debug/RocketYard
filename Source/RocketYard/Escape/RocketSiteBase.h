@@ -602,7 +602,10 @@ protected:
 	struct FRigHudMemory
 	{
 		bool bInit = false;
+		/** Whose progress this is (the local worker) and the part's label, looked up once per part */
+		TWeakObjectPtr<const APlayerState> Player;
 		FName PartId = NAME_None;
+		FText PartLabel;
 		double LastTime = 0.0;
 		float WeldHeat = 0.f;
 		int32 Step = -1;

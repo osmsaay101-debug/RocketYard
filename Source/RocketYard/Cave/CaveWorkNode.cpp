@@ -598,19 +598,19 @@ bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 	const bool bJustHit = Now - HudHitTime < 0.9;
 	const bool bJustMissed = Now - HudMissTime < 0.9;
 
-	auto AddMeter = [&Out](const TCHAR* Label, float Value, ERYTactileHudTone Tone, float ZoneMin, float ZoneMax, const FString& ValueText)
+	auto AddMeter = [&Out](const FText& Label, float Value, ERYTactileHudTone Tone, float ZoneMin, float ZoneMax, const FString& ValueText)
 	{
 		FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
-		M.Label = FText::FromString(Label);
+		M.Label = Label;
 		M.Value = FMath::Clamp(Value, 0.f, 1.f);
 		M.ZoneMin = ZoneMin;
 		M.ZoneMax = ZoneMax;
 		M.Tone = Tone;
 		M.ValueText = FText::FromString(ValueText);
 	};
-	auto SetStatus = [&Out](const TCHAR* S, ERYTactileHudTone Tone)
+	auto SetStatus = [&Out](const FText& S, ERYTactileHudTone Tone)
 	{
-		Out.Status = FText::FromString(S);
+		Out.Status = S;
 		Out.StatusTone = Tone;
 	};
 	auto MissTone = [](int32 Misses, int32 Max)
@@ -624,30 +624,30 @@ bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 		const int32 Broken = FMath::Clamp(DigState.Hits, 0, Stones);
 		constexpr int32 MaxCracks = 3; // the dig ends at 3 misses (HandleTactileBlow)
 		const int32 Cracks = FMath::Clamp(DigState.Misses, 0, MaxCracks);
-		Out.Title = FText::FromString(TEXT("MAGARA - ELMAS"));
-		Out.Subtitle = FText::FromString(TEXT("Kilit taslarini sirayla kir, elmasa dokunma"));
+		Out.Title = INVTEXT("MAGARA - ELMAS");
+		Out.Subtitle = INVTEXT("Kilit taslarini sirayla kir, elmasa dokunma");
 		Out.Progress = static_cast<float>(Broken) / Stones;
 		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d kilit tasi kaldi"), Stones - Broken));
-		AddMeter(TEXT("KILIT TASLARI"), Out.Progress, ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Broken, Stones));
-		AddMeter(TEXT("ELMAS CATLAGI"), static_cast<float>(Cracks) / MaxCracks, MissTone(Cracks, MaxCracks), -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Cracks, MaxCracks));
+		AddMeter(INVTEXT("KILIT TASLARI"), Out.Progress, ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Broken, Stones));
+		AddMeter(INVTEXT("ELMAS CATLAGI"), static_cast<float>(Cracks) / MaxCracks, MissTone(Cracks, MaxCracks), -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Cracks, MaxCracks));
 		if (bJustMissed)
 		{
-			SetStatus(TEXT("Yanlis vurus! Elmas catliyor"), ERYTactileHudTone::Bad);
+			SetStatus(INVTEXT("Yanlis vurus! Elmas catliyor"), ERYTactileHudTone::Bad);
 		}
 		else if (bJustHit)
 		{
-			SetStatus(Broken >= Stones ? TEXT("Elmas serbest!") : TEXT("Tas dustu!"), ERYTactileHudTone::Good);
+			SetStatus(Broken >= Stones ? INVTEXT("Elmas serbest!") : INVTEXT("Tas dustu!"), ERYTactileHudTone::Good);
 		}
 		else if (Cracks >= MaxCracks - 1)
 		{
-			SetStatus(TEXT("Dikkat: son sans!"), ERYTactileHudTone::Warn);
+			SetStatus(INVTEXT("Dikkat: son sans!"), ERYTactileHudTone::Warn);
 		}
 		else
 		{
-			SetStatus(TEXT("Parlayan kilit tasina vur"), ERYTactileHudTone::Neutral);
+			SetStatus(INVTEXT("Parlayan kilit tasina vur"), ERYTactileHudTone::Neutral);
 		}
-		Out.Controls.Emplace(FText::FromString(TEXT("LMB")), FText::FromString(TEXT("Keskiyle vur")), true);
-		Out.Controls.Emplace(FText::FromString(TEXT("Mouse")), FText::FromString(TEXT("Parlayan tasa nisan al")), false);
+		Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Keskiyle vur"), true);
+		Out.Controls.Emplace(INVTEXT("Mouse"), INVTEXT("Parlayan tasa nisan al"), false);
 	}
 	else
 	{
@@ -658,37 +658,37 @@ bool ACaveWorkNode::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudStat
 		const bool bWaiting = Now < DigState.SpotStartServerTime;
 		const float Elapsed = static_cast<float>(Now - DigState.SpotStartServerTime);
 		const float Left = bWaiting ? 1.f : (DigState.SpotTimeLimit > 0.f ? FMath::Clamp(1.f - Elapsed / DigState.SpotTimeLimit, 0.f, 1.f) : 1.f);
-		Out.Title = FText::FromString(TEXT("MAGARA - ZAYIF NOKTA"));
-		Out.Subtitle = FText::FromString(TEXT("Catlak sonmeden kazmayla vur"));
+		Out.Title = INVTEXT("MAGARA - ZAYIF NOKTA");
+		Out.Subtitle = INVTEXT("Catlak sonmeden kazmayla vur");
 		Out.Progress = static_cast<float>(Hits) / Need;
 		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d isabet"), Hits, Need));
-		AddMeter(TEXT("CATLAK"), Left, Left > 0.5f ? ERYTactileHudTone::Good : (Left > 0.25f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Bad), -1.f, -1.f,
+		AddMeter(INVTEXT("CATLAK"), Left, Left > 0.5f ? ERYTactileHudTone::Good : (Left > 0.25f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Bad), -1.f, -1.f,
 			FString::Printf(TEXT("%.1f sn"), FMath::Max(0.f, DigState.SpotTimeLimit * Left)));
-		AddMeter(TEXT("ISKA"), static_cast<float>(Misses) / MaxMiss, MissTone(Misses, MaxMiss), -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Misses, MaxMiss));
+		AddMeter(INVTEXT("ISKA"), static_cast<float>(Misses) / MaxMiss, MissTone(Misses, MaxMiss), -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Misses, MaxMiss));
 		if (bWaiting)
 		{
-			SetStatus(TEXT("Kayaya bak, hazirlan..."), ERYTactileHudTone::Neutral);
+			SetStatus(INVTEXT("Kayaya bak, hazirlan..."), ERYTactileHudTone::Neutral);
 		}
 		else if (bJustMissed)
 		{
-			SetStatus(TEXT("Iska! Catlak kacti"), ERYTactileHudTone::Bad);
+			SetStatus(INVTEXT("Iska! Catlak kacti"), ERYTactileHudTone::Bad);
 		}
 		else if (bJustHit)
 		{
-			SetStatus(Hits >= Need ? TEXT("Damar acildi!") : TEXT("Tam isabet!"), ERYTactileHudTone::Good);
+			SetStatus(Hits >= Need ? INVTEXT("Damar acildi!") : INVTEXT("Tam isabet!"), ERYTactileHudTone::Good);
 		}
 		else if (Left < 0.3f)
 		{
-			SetStatus(TEXT("Catlak sonuyor! Vur!"), ERYTactileHudTone::Warn);
+			SetStatus(INVTEXT("Catlak sonuyor! Vur!"), ERYTactileHudTone::Warn);
 		}
 		else
 		{
-			SetStatus(TEXT("Parlayan catlaga vur"), ERYTactileHudTone::Neutral);
+			SetStatus(INVTEXT("Parlayan catlaga vur"), ERYTactileHudTone::Neutral);
 		}
-		Out.Controls.Emplace(FText::FromString(TEXT("LMB")), FText::FromString(TEXT("Kazmayla vur")), !bWaiting);
-		Out.Controls.Emplace(FText::FromString(TEXT("Mouse")), FText::FromString(TEXT("Catlaga nisan al")), false);
+		Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Kazmayla vur"), !bWaiting);
+		Out.Controls.Emplace(INVTEXT("Mouse"), INVTEXT("Catlaga nisan al"), false);
 	}
-	Out.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")), false);
+	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
 	return true;
 }
 

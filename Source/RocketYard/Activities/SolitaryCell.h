@@ -157,18 +157,26 @@ protected:
 	uint8 LocalLastProgress = 0;
 	uint8 LocalLastFeel = 0;
 
-	// G-18, the picker's machine: the HUD's memory (cosmetic only). The strikes are not replicated: a push under
-	// tension that sets no pin within HudPushWait counts as one here (an estimate of the server's count)
-	mutable bool bHudInit = false;
+	// G-18, the picker's machine: the HUD's memory of the local picker's own attempt (cosmetic only). Strikes and pick
+	// breaks are not replicated per player (PickBreaks counts every picker's), so the HUD estimates them only from this
+	// player's own pushes and own replicated pins: a push under tension that sets no pin within HudPushWait is a strike,
+	// unless the pick was on the pin then (feel 3: on angle, the server only held it back for pace, which clears the
+	// strikes); the StrikesToBreakPick-th strike, or the own pins dropping, is a break.
+	struct FHudPush
+	{
+		double Time = 0.0;
+		bool bOnAngle = false;
+	};
+	mutable TWeakObjectPtr<const ACH_Prisoner> HudPicker;
 	mutable uint8 HudProgress = 0;
-	mutable uint8 HudPickBreaks = 0;
 	mutable int32 HudStrikes = 0;
 	mutable double HudPinTime = -100.0;
 	mutable double HudBreakTime = -100.0;
 	mutable double HudStrikeTime = -100.0;
-	mutable double HudPushTime = -100.0;
-	mutable bool bHudPushPending = false;
+	mutable TArray<FHudPush, TInlineAllocator<8>> HudPushes;
 	static constexpr double HudPushWait = 0.6;
+	/** Forgets the HUD's memory and starts it from Picker's attempt as it is now */
+	void ResetHudMemory(const ACH_Prisoner* Picker) const;
 
 	TMap<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt> ActiveAttempts;
 

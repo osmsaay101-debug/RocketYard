@@ -307,7 +307,6 @@ private:
 	// G-18 (owning client): the last ore node / tree this prisoner's blow landed on, for the mini-game HUD
 	TWeakObjectPtr<AActor> HudToolTarget;
 	double HudToolHitTime = -100.0;
-	double HudToolPrevHitTime = -100.0;
 	uint8 HudToolHitKind = 0;
 	uint8 HudToolHitStreak = 0;
 	FVector BaseToolRelLoc = FVector(46.f, 22.f, -26.f);

@@ -397,7 +397,7 @@ void UWBP_PrisonMiniGame::NativeTick(const FGeometry& MyGeometry, float InDeltaT
 			// F5-09: the grip shows how hard you can still push; hammering the key cramps the arm
 			const int32 GripPct = FMath::RoundToInt(Table->GetGripFor(Prisoner) * 100.f);
 			SetInfo(!bFight
-				? FString::Printf(TEXT("Rakip bekleniyor... %d sn sonra Iri Kemal oturur"), Seconds)
+				? FString(TEXT("Rakip bekleniyor... karsi tarafa biri gecmeli"))
 				: Table->IsCrampedFor(Prisoner)
 					? FString::Printf(TEXT("KRAMP! Kolun kaydi, bekle...  %d sn"), Seconds)
 					: FString::Printf(TEXT("BASTIR! %d sn   Kavrama %%%d%s"), Seconds, GripPct, GripPct < 35 ? TEXT(" - YAVASLA!") : TEXT("")));

@@ -835,7 +835,7 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 		TEXT("Gardiyan: Baliklarin ici kontrol edilmiyor... Yani, ediliyor! Isine bak."),
 		TEXT("Gardiyan: Gece yoklama var. Yatagindan kacani hucreye atarim."),
 		TEXT("Gardiyan: O sigorta kutusu yine atarsa ben tamir edecegim. Of."),
-		TEXT("Gardiyan: Iri Kemal'i bilek guresinde yenen cikmadi daha."),
+		TEXT("Gardiyan: Bilek guresi platformunda kimin kolu daha saglam, gorecegiz."),
 	};
 	Tell(Prisoner, Lines[FMath::RandHelper(UE_ARRAY_COUNT(Lines))]);
 	if (DirectedTravelTimer <= 0.f)

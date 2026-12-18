@@ -753,15 +753,13 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 			Entry->bHolding = false; // a panel key hold does not carry over to the hands
 			Entry->bPumping = false;
 			Entry->bWaitForRelease = false;
-			const ERocketAssemblyStep Kind = GetCurrentSteps()[FMath::Clamp(Entry->StepIndex, 0, GetCurrentSteps().Num() - 1)];
 			if (!Tactile->ServerBeginSession(this))
 			{
 				RigWorker = nullptr;
 				RigWorkerPS = nullptr;
 				return;
 			}
-			// The one hint on starting (TactileHint stays empty so the base does not cover it)
-			PC->Client_ShowStatusMessage(FText::FromString(StepHint(Kind) + TEXT("   [E] Birak")), ENotifySeverity::Info);
+			// G-18: no hint toast on starting: the mini-game HUD shows the step and its controls (TactileHudState)
 			ForceNetUpdate();
 			return;
 		}

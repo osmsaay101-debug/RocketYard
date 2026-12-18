@@ -990,8 +990,10 @@ bool ASmeltingBellows::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudS
 	const bool bOre = F->QueuedIronOre > 0;
 	const bool bNearTooHot = Zone == 1 && bPumping && Heat > F->HeatBandMax - 0.07f;
 
-	Out.Title = FText::FromString(TEXT("OCAK"));
-	Out.Subtitle = FText::FromString(bOre ? FString::Printf(TEXT("Kuyrukta %d demir cevheri"), F->QueuedIronOre) : FString(TEXT("Ocakta cevher yok")));
+	Out.Title = INVTEXT("OCAK");
+	Out.Meters.Reserve(2);
+	Out.Controls.Reserve(2);
+	Out.Subtitle = bOre ? FText::FromString(FString::Printf(TEXT("Kuyrukta %d demir cevheri"), F->QueuedIronOre)) : INVTEXT("Ocakta cevher yok");
 	Out.Progress = bOre ? FMath::Clamp(F->SmeltProgress, 0.f, 1.f) : -1.f;
 	if (bOre)
 	{
@@ -999,53 +1001,53 @@ bool ASmeltingBellows::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudS
 	}
 
 	FRYTactileHudMeter& HeatMeter = Out.Meters.AddDefaulted_GetRef();
-	HeatMeter.Label = FText::FromString(TEXT("ISI"));
+	HeatMeter.Label = INVTEXT("ISI");
 	HeatMeter.Value = Heat;
 	HeatMeter.ZoneMin = F->HeatBandMin;
 	HeatMeter.ZoneMax = F->HeatBandMax;
 	HeatMeter.Tone = Zone == 2 ? ERYTactileHudTone::Bad : (Zone == 1 ? (bNearTooHot ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good) : ERYTactileHudTone::Neutral);
-	HeatMeter.ValueText = FText::FromString(Zone == 2 ? TEXT("COK SICAK") : (Zone == 1 ? TEXT("KIVAMINDA") : TEXT("SOGUK")));
+	HeatMeter.ValueText = Zone == 2 ? INVTEXT("COK SICAK") : (Zone == 1 ? INVTEXT("KIVAMINDA") : INVTEXT("SOGUK"));
 	if (bOre)
 	{
 		FRYTactileHudMeter& Smelt = Out.Meters.AddDefaulted_GetRef();
-		Smelt.Label = FText::FromString(TEXT("ERIME"));
+		Smelt.Label = INVTEXT("ERIME");
 		Smelt.Value = FMath::Clamp(F->SmeltProgress, 0.f, 1.f);
 		Smelt.Tone = Zone == 1 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
 		Smelt.ValueText = FText::FromString(FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Smelt.Value * 100.f)));
 	}
 
-	auto SetStatus = [&Out](const TCHAR* S, ERYTactileHudTone Tone)
+	auto SetStatus = [&Out](const FText& S, ERYTactileHudTone Tone)
 	{
-		Out.Status = FText::FromString(S);
+		Out.Status = S;
 		Out.StatusTone = Tone;
 	};
 	if (Now - HudMetalTime < 1.5)
 	{
-		SetStatus(TEXT("Metal hazir!"), ERYTactileHudTone::Good);
+		SetStatus(INVTEXT("Metal hazir!"), ERYTactileHudTone::Good);
 	}
 	else if (Zone == 2)
 	{
-		SetStatus(TEXT("Cok sicak! Birak, sogusun"), ERYTactileHudTone::Bad);
+		SetStatus(INVTEXT("Cok sicak! Birak, sogusun"), ERYTactileHudTone::Bad);
 	}
 	else if (bNearTooHot)
 	{
-		SetStatus(TEXT("Dikkat: cok isiniyor!"), ERYTactileHudTone::Warn);
+		SetStatus(INVTEXT("Dikkat: cok isiniyor!"), ERYTactileHudTone::Warn);
 	}
 	else if (!bOre)
 	{
-		SetStatus(F->ReadyMetalSupports > 0 ? TEXT("Metal hazir - ocaktan al") : TEXT("Ocaga demir cevheri koy"),
+		SetStatus(F->ReadyMetalSupports > 0 ? INVTEXT("Metal hazir - ocaktan al") : INVTEXT("Ocaga demir cevheri koy"),
 			F->ReadyMetalSupports > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
 	}
 	else if (Zone == 1)
 	{
-		SetStatus(TEXT("Kivaminda - eriyor!"), ERYTactileHudTone::Good);
+		SetStatus(INVTEXT("Kivaminda - eriyor!"), ERYTactileHudTone::Good);
 	}
 	else
 	{
-		SetStatus(TEXT("Ates soguk - korugu bas!"), ERYTactileHudTone::Warn);
+		SetStatus(INVTEXT("Ates soguk - korugu bas!"), ERYTactileHudTone::Warn);
 	}
-	Out.Controls.Emplace(FText::FromString(TEXT("LMB")), FText::FromString(TEXT("Basili tut: korugu bas")), Zone == 0);
-	Out.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")), false);
+	Out.Controls.Emplace(INVTEXT("LMB"), INVTEXT("Basili tut: korugu bas"), Zone == 0);
+	Out.Controls.Emplace(INVTEXT("E"), INVTEXT("Birak"), false);
 	return true;
 }
 
@@ -1067,6 +1069,10 @@ void ASmeltingBellows::TactileServerEnded(APC_PrisonerController* PC, ERYTactile
 
 void ASmeltingBellows::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
+	// G-18: the HUD starts from the furnace as it is now (a bar made while away is no fresh "ready")
+	const ASmeltingFurnace* F = Furnace.Get();
+	HudReadyMetal = F ? F->ReadyMetalSupports : -1;
+	HudMetalTime = -100.0;
 }
 
 void ASmeltingBellows::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
