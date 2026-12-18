@@ -931,6 +931,23 @@ void ARocketSiteBase::ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity)
 	OnRep_CurrentStage();
 }
 
+bool ARocketSiteBase::AdminCompleteRocket()
+{
+	if (!HasAuthority() || bHasLaunched || CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return false;
+	}
+	CurrentStage = ERocketStage::Stage5_ReadyToLaunch;
+	OnRep_CurrentStage();
+	if (AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+	{
+		IslandState->RocketStage = CurrentStage;
+		IslandState->RocketProgressPercent = 100.f;
+		IslandState->OnRocketProgressUpdated.Broadcast(IslandState->RocketStage, IslandState->RocketProgressPercent);
+	}
+	return true;
+}
+
 bool ARocketSiteBase::DeliverRocketPart(APC_PrisonerController* Player, FName PartId)
 {
 	if (!HasAuthority() || !Player || PartId.IsNone())

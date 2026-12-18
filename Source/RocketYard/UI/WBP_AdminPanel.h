@@ -88,5 +88,7 @@ private:
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action2;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action3;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action4;
+	/** G-16: "ROKETI KUR"; added at run time when the saved panel asset does not have it */
+	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Action5;
 	UPROPERTY(meta = (BindWidgetOptional)) TObjectPtr<UButton> Btn_Close;
 };

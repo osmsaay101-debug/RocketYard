@@ -10,6 +10,7 @@
 #include "Environment/IslandAmbienceDirector.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -135,6 +136,12 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 		if (AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 		{
 			GS->SetPhaseTimerFrozen(GM->bPhaseTimerFrozen);
+		}
+		break;
+	case EAdminAction::CompleteRocket:
+		for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
+		{
+			It->AdminCompleteRocket();
 		}
 		break;
 	}
