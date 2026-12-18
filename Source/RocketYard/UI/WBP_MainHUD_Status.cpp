@@ -6,42 +6,63 @@
 
 void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 {
-	// =========================================================================
-	// 2A. TOP-LEFT: CASH PILL (x:1%, y:3%) + SUSPICION BAR (x:2%, y:10%)
-	// =========================================================================
-	UBorder* TopLeftCashBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudCashBorder"));
-	TopLeftCashBorder->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.95f));
-	TopLeftCashBorder->SetPadding(FMargin(1.5f));
-	if (UCanvasPanelSlot* CS = Canvas->AddChildToCanvas(TopLeftCashBorder))
+	auto LoadCHUD = [](const TCHAR* Name) -> UTexture2D*
 	{
-		CS->SetAnchors(FAnchors(0.01f, 0.03f, 0.24f, 0.085f));
-		CS->SetOffsets(FMargin(0.f));
+		return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/CustomHUD/%s.%s"), Name, Name));
+	};
+	UTexture2D* Tex_CashBox  = LoadCHUD(TEXT("T_CHUD_CashBox"));
+	UTexture2D* Tex_CashIcon = LoadCHUD(TEXT("T_CHUD_IconCash"));
+	UTexture2D* Tex_QuotaBar = LoadCHUD(TEXT("T_CHUD_QuotaBar"));
+	UTexture2D* Tex_WoodIc   = LoadCHUD(TEXT("T_CHUD_IconWood"));
+	UTexture2D* Tex_StoneIc  = LoadCHUD(TEXT("T_CHUD_IconStone"));
+	UTexture2D* Tex_HayIc    = LoadCHUD(TEXT("T_CHUD_IconHay"));
+
+	// =========================================================================
+	// 2A. TOP-LEFT: GREY CASH BOX (19, 27, 247x87) WITH MONEY POUCH + TEXT
+	// =========================================================================
+	USizeBox* CashBoxSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudCashBoxSize"));
+	CashBoxSize->SetWidthOverride(247.f);
+	CashBoxSize->SetHeightOverride(87.f);
+	if (UCanvasPanelSlot* CS = Canvas->AddChildToCanvas(CashBoxSize))
+	{
+		CS->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+		CS->SetPosition(FVector2D(19.f, 27.f));
+		CS->SetAutoSize(true);
 	}
-	UBorder* TopLeftCashBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudCashBg"));
-	TopLeftCashBg->SetBrushColor(FLinearColor(0.149f, 0.188f, 0.239f, 0.95f));
-	TopLeftCashBg->SetPadding(FMargin(12.f, 4.f));
-	TopLeftCashBorder->AddChild(TopLeftCashBg);
-	Txt_HudCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HudCash"), TEXT("CEP: $0   |   KASA: $0"), 12, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
+	UOverlay* CashOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HudCashOv"));
+	CashBoxSize->AddChild(CashOv);
+	if (Tex_CashBox)
+	{
+		UImage* CashBgImg = MakeTexImage(WidgetTree, TEXT("HudCashBgImg"), Tex_CashBox, FVector2D(247.f, 87.f));
+		if (UOverlaySlot* OS = CashOv->AddChildToOverlay(CashBgImg))
+		{
+			OS->SetHorizontalAlignment(HAlign_Fill);
+			OS->SetVerticalAlignment(VAlign_Fill);
+		}
+	}
+	UHorizontalBox* CashRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudCashRow"));
+	if (UOverlaySlot* OS = CashOv->AddChildToOverlay(CashRow))
+	{
+		OS->SetHorizontalAlignment(HAlign_Center);
+		OS->SetVerticalAlignment(VAlign_Center);
+		OS->SetPadding(FMargin(12.f, 6.f));
+	}
+	if (Tex_CashIcon)
+	{
+		UImage* CashIc = MakeTexImage(WidgetTree, TEXT("HudCashIcon"), Tex_CashIcon, FVector2D(38.f, 46.f));
+		if (UHorizontalBoxSlot* HS = CashRow->AddChildToHorizontalBox(CashIc))
+		{
+			HS->SetVerticalAlignment(VAlign_Center);
+			HS->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
+		}
+	}
+	Txt_HudCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HudCash"), TEXT("$0  |  $0"), 15, FLinearColor::White);
 	Txt_HudCash->SetJustification(ETextJustify::Center);
-	TopLeftCashBg->AddChild(Txt_HudCash);
-
-	UVerticalBox* TopLeftSuspBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TopLeftSuspBox"));
-	if (UCanvasPanelSlot* SS = Canvas->AddChildToCanvas(TopLeftSuspBox))
+	if (UHorizontalBoxSlot* HS = CashRow->AddChildToHorizontalBox(Txt_HudCash))
 	{
-		SS->SetAnchors(FAnchors(0.02f, 0.10f, 0.22f, 0.15f));
-		SS->SetOffsets(FMargin(0.f));
+		HS->SetVerticalAlignment(VAlign_Center);
 	}
-	Txt_SuspicionLabel = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SuspicionLabel"), TEXT("SUPHE: %0"), 11, FLinearColor(0.976f, 0.451f, 0.086f, 1.f));
-	Txt_SuspicionLabel->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(TopLeftSuspBox, Txt_SuspicionLabel, 2.f);
-
-	Bar_Suspicion = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Suspicion"), FLinearColor(0.976f, 0.451f, 0.086f, 1.f), 0.f);
-	Bar_Suspicion->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(TopLeftSuspBox, Bar_Suspicion, 3.f);
-
-	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), Col_RocketTeal, 1.f);
-	Bar_Oxygen->SetVisibility(ESlateVisibility::Collapsed);
-	FRocketYardUIBuilder::AddToVBox(TopLeftSuspBox, Bar_Oxygen, 2.f);
+	Txt_SuspicionLabel = nullptr;
 
 	// =========================================================================
 	// 2B. TOP-CENTER: CLEAN TEXT-ONLY DAY & TIME (hasBg=false, borderWidth=0)
@@ -94,53 +115,77 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	}
 
 	// =========================================================================
-	// 2C. TOP-RIGHT: ISLAND STATUS PANEL (F2-02): daily quota bars, night boat, rocket stage
+	// 2C. BOTTOM-RIGHT: 3-SLOT SEGMENTED GREY QUOTA BAR (438x57)
 	// =========================================================================
-	UBorder* QuotaBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudQuotaBorder"));
-	QuotaBorder->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.95f));
-	QuotaBorder->SetPadding(FMargin(1.5f));
-	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBorder))
+	USizeBox* QuotaBarSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudQuotaBarSize"));
+	QuotaBarSize->SetWidthOverride(438.f);
+	QuotaBarSize->SetHeightOverride(57.f);
+	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBarSize))
 	{
-		QS->SetAnchors(FAnchors(0.98f, 0.03f, 0.98f, 0.03f));
-		QS->SetAlignment(FVector2D(1.f, 0.f));
+		QS->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
+		QS->SetAlignment(FVector2D(1.f, 1.f));
+		QS->SetPosition(FVector2D(-26.f, -39.f));
 		QS->SetAutoSize(true);
 	}
-	UBorder* QuotaBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudQuotaBg"));
-	QuotaBg->SetBrushColor(FLinearColor(0.118f, 0.161f, 0.231f, 0.92f));
-	QuotaBg->SetPadding(FMargin(12.f, 9.f));
-	QuotaBorder->AddChild(QuotaBg);
+	UOverlay* QuotaOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HudQuotaOv"));
+	QuotaBarSize->AddChild(QuotaOv);
+	if (Tex_QuotaBar)
+	{
+		UImage* QuotaBgImg = MakeTexImage(WidgetTree, TEXT("HudQuotaBgImg"), Tex_QuotaBar, FVector2D(438.f, 57.f));
+		if (UOverlaySlot* OS = QuotaOv->AddChildToOverlay(QuotaBgImg))
+		{
+			OS->SetHorizontalAlignment(HAlign_Fill);
+			OS->SetVerticalAlignment(VAlign_Fill);
+		}
+	}
+	UHorizontalBox* QuotaSlotsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HudQuotaSlotsRow"));
+	if (UOverlaySlot* OS = QuotaOv->AddChildToOverlay(QuotaSlotsRow))
+	{
+		OS->SetHorizontalAlignment(HAlign_Fill);
+		OS->SetVerticalAlignment(VAlign_Center);
+		OS->SetPadding(FMargin(10.f, 4.f));
+	}
 
-	USizeBox* QuotaWidth = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudQuotaWidth"));
-	QuotaWidth->SetWidthOverride(300.f);
-	QuotaBg->AddChild(QuotaWidth);
+	auto AddQuotaCell = [&](UTexture2D* IcTex, const TCHAR* TxtName, const TCHAR* DefStr, FName QuotaId)
+	{
+		UHorizontalBox* Cell = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("%s_Cell"), TxtName));
+		if (UHorizontalBoxSlot* HS = QuotaSlotsRow->AddChildToHorizontalBox(Cell))
+		{
+			HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+			HS->SetHorizontalAlignment(HAlign_Center);
+			HS->SetVerticalAlignment(VAlign_Center);
+		}
+		if (IcTex)
+		{
+			UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("%s_Ic"), TxtName), IcTex, FVector2D(30.f, 30.f));
+			if (UHorizontalBoxSlot* CS = Cell->AddChildToHorizontalBox(Ic))
+			{
+				CS->SetVerticalAlignment(VAlign_Center);
+				CS->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
+			}
+		}
+		UTextBlock* ValTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TxtName, DefStr, 13, FLinearColor::White);
+		ValTxt->SetAutoWrapText(false);
+		if (UHorizontalBoxSlot* CS = Cell->AddChildToHorizontalBox(ValTxt))
+		{
+			CS->SetVerticalAlignment(VAlign_Center);
+		}
+		QuotaRowBars.Add(nullptr);
+		QuotaRowValues.Add(ValTxt);
+		QuotaRowIds.Add(QuotaId);
+	};
 
-	UVerticalBox* QuotaVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudQuotaVBox"));
-	QuotaWidth->AddChild(QuotaVBox);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_QuotaHdr"), TEXT("GUNLUK KOTA"), 11, FLinearColor(0.945f, 0.961f, 0.976f, 1.f)), 3.f);
-
-	QuotaRowsBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("HudQuotaRows"));
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, QuotaRowsBox, 2.f);
+	QuotaRowsBox = nullptr;
 	QuotaRowBars.Empty();
 	QuotaRowValues.Empty();
 	QuotaRowIds.Empty();
-
-	UBorder* StatusDivider = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HudStatusDivider"));
-	StatusDivider->SetBrushColor(FLinearColor(0.278f, 0.333f, 0.412f, 0.8f));
-	StatusDivider->SetPadding(FMargin(0.f, 0.5f));
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, StatusDivider, 5.f);
-
-	Txt_ActiveNightBoat = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ActiveNightBoat"), TEXT("GECE TEKNESI: gece belli olur"), 11, Col_SoftSilver);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_ActiveNightBoat, 2.f);
-
-	Txt_RocketStage = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RocketStage"), TEXT("ROKET 0/5"), 11, FLinearColor(0.945f, 0.961f, 0.976f, 1.f));
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_RocketStage, 2.f);
-	Bar_RocketProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_RocketProgress"), Col_ScrapOrange, 0.f);
-	USizeBox* RocketBarBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("RocketBarBox"));
-	RocketBarBox->SetHeightOverride(8.f);
-	RocketBarBox->AddChild(Bar_RocketProgress);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, RocketBarBox, 2.f);
-	Txt_RocketNext = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_RocketNext"), TEXT("SONRAKI PARCA: -"), 10, Col_SoftSilver);
-	FRocketYardUIBuilder::AddToVBox(QuotaVBox, Txt_RocketNext, 0.f);
+	AddQuotaCell(Tex_WoodIc,  TEXT("Txt_QuotaWood"),  TEXT("0/50"), FName("Wood"));
+	AddQuotaCell(Tex_StoneIc, TEXT("Txt_QuotaStone"), TEXT("0/20"), FName("Stone"));
+	AddQuotaCell(Tex_HayIc,   TEXT("Txt_QuotaHay"),   TEXT("0/30"), FName("Hay"));
+	Txt_ActiveNightBoat = nullptr;
+	Txt_RocketStage = nullptr;
+	Bar_RocketProgress = nullptr;
+	Txt_RocketNext = nullptr;
 
 	if (!RocketPartsTable)
 	{
@@ -479,18 +524,20 @@ void UWBP_MainHUDBase::RebuildQuotaRows(const TArray<FResourceQuotaEntry>& Quota
 
 void UWBP_MainHUDBase::HandleDailyQuotasUpdated(const TArray<FResourceQuotaEntry>& Quotas)
 {
-	// Rows follow the GameState list (filled from DT_DailyQuotas); rebuild only when the set of resources changes
-	bool bSameRows = QuotaRowIds.Num() == Quotas.Num();
-	for (int32 i = 0; bSameRows && i < Quotas.Num(); ++i)
+	if (QuotaRowsBox)
 	{
-		bSameRows = QuotaRowIds[i] == Quotas[i].ResourceId;
-	}
-	if (!bSameRows)
-	{
-		RebuildQuotaRows(Quotas);
+		bool bSameRows = QuotaRowIds.Num() == Quotas.Num();
+		for (int32 i = 0; bSameRows && i < Quotas.Num(); ++i)
+		{
+			bSameRows = QuotaRowIds[i] == Quotas[i].ResourceId;
+		}
+		if (!bSameRows)
+		{
+			RebuildQuotaRows(Quotas);
+		}
 	}
 
-	for (int32 i = 0; i < Quotas.Num() && i < QuotaRowBars.Num(); ++i)
+	for (int32 i = 0; i < Quotas.Num() && i < QuotaRowValues.Num(); ++i)
 	{
 		const FResourceQuotaEntry& Entry = Quotas[i];
 		const bool bDone = Entry.TargetAmount > 0 && Entry.CurrentAmount >= Entry.TargetAmount;

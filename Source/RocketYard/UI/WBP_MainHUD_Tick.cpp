@@ -320,14 +320,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					const bool bActive = (ToolSlot == (Idx + 1));
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
-						if (UTexture2D* SlotTex = bActive ? Tex_SlotActive.Get() : Tex_SlotIdle.Get())
-						{
-							FSlateBrush Brush;
-							Brush.SetResourceObject(SlotTex);
-							Brush.ImageSize = FVector2D(68.f, 68.f);
-							Brush.DrawAs = ESlateBrushDrawType::Image;
-							BgImg->SetBrush(Brush);
-						}
+						BgImg->SetColorAndOpacity(bActive ? FLinearColor(1.f, 0.88f, 0.55f, 1.f) : FLinearColor::White);
 					}
 					if (HotbarSlotBorders.IsValidIndex(Idx) && HotbarSlotBorders[Idx])
 					{
@@ -381,21 +374,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Bar_Suspicion)
 				{
 					const float SuspPct = FMath::Clamp(Stash->SuspicionLevel / 100.f, 0.f, 1.f);
-					const bool bShowSusp = SuspPct > 0.01f;
 					Bar_Suspicion->SetPercent(SuspPct);
-					Bar_Suspicion->SetVisibility(bShowSusp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-					if (Txt_SuspicionLabel)
-					{
-						Txt_SuspicionLabel->SetVisibility(bShowSusp ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-						if (bShowSusp)
-						{
-							const int32 SuspInt = FMath::RoundToInt(Stash->SuspicionLevel);
-							HudTexts.Set(Txt_SuspicionLabel, SuspInt >= 50
-								? FString::Printf(TEXT("YUKSEK SUPHE: %%%d!"), SuspInt)
-								: FString::Printf(TEXT("SUPHE: %%%d"), SuspInt));
-							Txt_SuspicionLabel->SetColorAndOpacity(FSlateColor(SuspInt >= 50 ? Col_FadedRed : Col_MustardGold));
-						}
-					}
+					Bar_Suspicion->SetVisibility(ESlateVisibility::Visible);
 				}
 
 				if (Bar_Oxygen)
