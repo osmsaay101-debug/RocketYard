@@ -120,7 +120,8 @@ Hepsi var olan sunucu yollarının üzerine kuruldu; istemci yeni bir sonuç bil
 - **Eritme (`SmeltingFurnace` + yeni `ASmeltingBellows`):** körüğü sunucu ocağın yanına yere koyar; yeri tıkalıysa kimse pompalamazken 1,5 sn'de bir yeniden yerleştirir. Körükte [E]: aynı anda tek oyuncu, sunucunun ölçtüğü 260 cm, oyuncu başına 0,3 sn. Pompalama sunucu tick'inde `IsPrimaryHeld()` ile okunur; vuruş başına RPC yok. `Heat` çoğaltılır; uğultu, tıslama, pompa sesi ve "bitti" sesi (`OnRep_ReadyMetal`) artık her makinede çalıyor (eskiden yalnız sunucuda çalıyordu).
 - **Balık (`FishingBobber`, `COMP_PrisonerTools` balık dalı):** `FishPull` (-1…1) sunucuda üretilir: 1–1,8 sn çekiş, 0,6–1,2 sn dinlenme; levrek botten sert çeker. `LineTension`'ı sunucu, oyuncunun kendi gördüğü bakışından hesaplar; uzak oyuncu için bir gidiş-dönüş öncesindeki (en çok 0,5 sn) çekişle karşılaştırır. İstemci tahminli sarma ve sınırlı `Server_ReportReel` aynen kaldı; istemci daha düşük gerginlik bildiremez; yakalama, kaçma ve kopma sunucunun kararı. Karşılanmayan çekiş sarma ilerlemesini yarıya indirir (istemci aynı kuralla tahmin eder).
 - **f4_06 test botları:** balık artık çektiği için yalnız göstergeyi izleyen bot misinayı koparırdı. `test_f4_06_fishing.py` ve `test_f4_06_rules.py` botları gördükleri çekişin 30° tersine bakıyor; hiçbir denetim değiştirilmedi ya da kolaylaştırılmadı. 150 ms gecikmede istemci ~%9 yavaş sarıyor (sınır %15).
-- **Dokunulmayan:** maden kuyusundaki kaya katmanları (`AMineShaftRockLayer`, başka sınıf).
+- **Maden kuyusu (`AVoxelMineGrid`):** zaten 2D ekran değil; kaya kazmayla katman katman oyuluyor. Taş kırıntısı ve kamera sarsıntısı G-05'te eklenmişti. Bu işte eksik olan kısa duraklama (hit-stop) eklendi: kazma kuyu kayasına değince yalnız kazanın makinesinde hissediliyor, havaya sallayınca olmuyor (`test_g15_shaft_hitstop`).
+- **Dokunulmayan:** kuyudaki kaya katmanı sınıfı (`AMineShaftRockLayer`).
 
 ---
 
@@ -206,6 +207,9 @@ Eskiden yeniye:
 - `3e84cb5` feat(k3): magarada gercek tas parcalari ve elmas icin keski; ocakta erimis metal dokumu, cubuk kizarip sogur [G-15]
 - `dac127c` Merge: roket kaynak dikisi kavisli spline uzerinde (alt ajan dali) [G-15]
 - `97831dc` fix(k3): maden damari - guclu vurus oyuncunun gordugu kayada olculur (basit carpisma 15-25 cm disarida); test damari gercekten goren yere durur, tohum zorlanabilir [G-15]
+- `4c2f98f` docs(k3): G-15 raporu - spline kaynak, tas parcalari, keski, metal dokumu, maden duzeltmesi, son test turu [G-15]
+- `0fc10d7` docs(k3): G-15 satirinda son kod commit'i [G-15]
+- `173b63f` feat(k3): maden kuyusunda kazma vurusunda kisa duraklama (hit-stop) [G-15]
 
 ---
 
@@ -240,6 +244,7 @@ Bütün testler 2 oyunculu PIE ile koştu (listen server + 1 istemci), sonuçlar
 | test_f4_06_fishing (150 ms gecikmeyle de 6/6, alt ajan dalında) | 6/6 |
 | test_f4_06_rules | 26/26 |
 | test_g13_admin_panel | 24/24 |
+| test_g15_shaft_hitstop (yeni) | 4/4 |
 | test_f3_08_rpc_guards | 12/12 |
 | Smoke (run_smoke_test.ps1) | 14/14 |
 
@@ -309,7 +314,7 @@ agy incelemelerinden bilerek yapılmayanlar. Riskli ya da büyük yeniden yazım
 - **Kilit:** sonradan katılan oyuncu bir kez boşuna pim tıkı duyabilir.
 - **Ağaç:** devrilme dönüşü ve kütük ölçeği özel mesh için yeniden hesaplanmadı. Diğer oyuncunun gövdesindeki olta eğilmesi yapılmadı.
 - **Maden ve alet:** `ApplyPickaxeHit` / `ApplyAxeHit` kendi içinde mesafe ölçmüyor. Tek oyun içi çağıran zaten sunucunun menzil sınırlı izi; birçok takım testi onları doğrudan çağırıyor.
-- **Maden kuyusu:** kaya katmanlarına (`AMineShaftRockLayer`) dokunulmadı.
+- **Maden kuyusu:** yalnız vuruş hissi eklendi. Voxel kuyuda parlayan damar noktası yok: kuyu katman kazma ve kotalarla çalışıyor ve sınıf Kişi 1'in G-05 işi.
 
 - Tüm görseller asset atanana kadar motor şekilleri ve kod efektleriyle çalışıyor.
 - `Map_Island_Main` haritasına dokunulmadı.
