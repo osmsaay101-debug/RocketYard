@@ -182,15 +182,7 @@ def c_locked():
 
 
 def pick():
-    """G-15: the host turns the pick to the pin's hidden angle (asked from the server, test only), tension held, pushes."""
-    yaw = cell(0).debug_get_pin_target_yaw(spc(0))
-    r = T.pc(0).get_control_rotation()
-    r.yaw = yaw
-    T.pc(0).set_control_rotation(r)
-    t = spawn(0).get_tactile_component()
-    later(t, "Debug_LocalInput 2", 0.0)
-    later(t, "Debug_LocalInput 0", 0.1)
-    later(t, "Debug_LocalInput 1", 0.2)
+    unreal.RYTestLibrary.send_mini_game_input_later(T.pc(0), cell(0), 1)
 
 
 def c_picked():
@@ -207,6 +199,6 @@ steps = [
     (3.0, s_files), (0.0, s_assets),
     (0.5, s_jump), (2.5, c_jump),
     (0.5, s_lock_host), (1.0, c_locked),
-    (1.0, pick), (0.5, pick), (0.5, pick), (1.0, c_picked),
+    (1.0, pick), (0.35, pick), (0.35, pick), (1.0, c_picked),
 ]
 T.run("g07_sounds", steps)
