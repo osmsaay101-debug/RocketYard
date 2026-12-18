@@ -2004,7 +2004,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
   - ⚠️ Kısmen: `test_g16_admin_rocket` ilk sürümde 12/12 geçti; agy düzeltmelerinden (parça temizliği, bildirim, panel düzeni) sonra test ve regresyon kullanıcının isteğiyle çalıştırılmadı, kullanıcı oyunda test edecek.
 
-- [ ] **G-17** Bilek güreşi iki oyunculu platform: NPC yok, iki oyuncu masanın iki yanında karşılıklı — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-17-g-18-bilek-arayuz
+- [x] **G-17** Bilek güreşi iki oyunculu platform: NPC yok, iki oyuncu masanın iki yanında karşılıklı — ✅ 2026-12-18 · Kişi 3 · 25adb42 · PR #77
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Activities/ArmWrestleTable.*`, ilgili test
   - **Sorun:** (2026-12-18, kullanıcı) Masada kol animasyonu var ama oyuncu rakibin karşısına geçmiyor. Sabit NPC (Iri Kemal) istenmiyor.
