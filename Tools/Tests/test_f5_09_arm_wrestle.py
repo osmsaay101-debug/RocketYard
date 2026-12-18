@@ -1,7 +1,7 @@
 # F5-09 - Arm wrestling: an auto-clicker at 20 presses/s can no longer win. Every press spends grip, a tired arm
 # pushes weaker, and an empty grip cramps the arm (it slips back and pushes nothing for a moment).
-# Presses reach the server the way the screen sends them: a count every 0.15 s through Server_MiniGameInput
-# (the client's over the network).
+# Presses reach the server the way the player makes them: LMB down / up on the tactile session (the client's over the
+# network; the old screen's Server_MiniGameInput is ignored for a player with a tactile component).
 # G-17: there is no house champion (Iri Kemal) any more; a match is always two players on the platform, so both
 # cases are player against player, one at a steady human pace and one with a macro, once each way round:
 # 1) the host at ~6.7/s vs the client's macro at 20/s -> the host wins, the client's arm cramps (seen on the client too)
@@ -51,11 +51,13 @@ def start(case, who):
 
 
 def press(p, n):
-    # the client's prisoner presses on its own machine: the real RPC goes over the network
-    if p == T.pawn(0):
-        unreal.RYTestLibrary.send_mini_game_input_later(T.pc(0), table(0), n)
-    else:
-        unreal.RYTestLibrary.send_mini_game_input_later(T.pc(1), table(1), n)
+    # G-17: presses go through the tactile session (LMB down / up), the old screen's RPC no longer counts for a
+    # player at the table. The client's prisoner presses on its own machine: the real RPC goes over the network.
+    k = 0 if p == T.pawn(0) else 1
+    tc = T.pawn(k).get_tactile_component()
+    for j in range(n):
+        unreal.RYTestLibrary.call_later(tc, "Debug_LocalInput 0", j * 0.05)
+        unreal.RYTestLibrary.call_later(tc, "Debug_LocalInput 1", j * 0.05 + 0.02)
 
 
 def watch(macro_srv, macro_cli):

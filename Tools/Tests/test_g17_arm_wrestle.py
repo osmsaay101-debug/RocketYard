@@ -1,8 +1,11 @@
 # Rocket Yard - G-17: arm wrestling is a two-player platform. 2 player PIE (listen server + 1 client).
 # - The table stands on a raised platform with two marked sides (A at -X, B at +X); there is no NPC champion.
-# - The host takes a side ([E]): the server puts the host on side A's pad facing side B, the $50 stake goes on the
-#   table and the host waits. Alone, no match ever starts (the old Iri Kemal sat down after 6 s); stepping back
-#   refunds the stake.
+# - The host takes a side ([E]): the server puts the host on side A's pad facing side B and the host waits; no money
+#   is taken while waiting (both stakes go in when the match starts). Alone, no match ever starts (the old Iri Kemal
+#   sat down after 6 s); stepping back costs nothing.
+# - A stale waiting side is freed before anyone joins against it: the host waits, is moved off the platform, and the
+#   client joins in the same frame (before the table's tick): no match, nobody pays, the host's side is freed, the
+#   client just takes a side and waits.
 # - The host takes a side again, then the client joins: the client is put on side B. Both pawns stand on opposite
 #   pads facing each other, on the server and on the client (replicated transforms, the client's own view too).
 # - A match plays out from real inputs (Debug_LocalInput: the host presses at ~6.7/s, the client at ~2/s): the host's
@@ -121,7 +124,7 @@ def c_alone():
     T.check("alone: the client sees the table waiting (replicated)", table(1).is_waiting_for_opponent())
     T.check("the host took side A (nearest free side)", t.get_side_of(spawn(0)) == 0)
     T.check("the host is in the arm wrestle session", station(0) == table(0))
-    T.check("the $50 stake went on the table", coins(spawn(0)) == S["c0"] - 50, "coins %d -> %d" % (S["c0"], coins(spawn(0))))
+    T.check("waiting takes no money (the stakes go in when the match starts)", coins(spawn(0)) == S["c0"], "coins %d -> %d" % (S["c0"], coins(spawn(0))))
     T.check("server: the host stands on side A's pad facing side B", at_side(0, spawn(0), 0), where(0, spawn(0), 0))
     T.check("host's view turned to the other side", yaw_diff(T.pc(0).get_control_rotation().yaw, t.get_side_facing_yaw(0)) < 5.0,
             "control yaw %.1f" % T.pc(0).get_control_rotation().yaw)
@@ -139,19 +142,48 @@ def c_still_alone():
     T.check("alone for 9 s: still no match (no NPC sits down)", t.is_waiting_for_opponent() and not t.is_fight_on()
             and table(1).is_waiting_for_opponent())
     T.check("alone: the host is still in the session at the table", station(0) == table(0))
-    T.check("alone: the stake is still only escrowed", coins(spawn(0)) == S["c0"] - 50)
+    T.check("alone: still no money taken", coins(spawn(0)) == S["c0"])
     later(tactile(0), "Debug_LocalInput 4", 0.0)  # step back
 
 
 def c_cancelled():
     T.check("stepping back while waiting frees the table (both machines)", table(0).is_table_free() and table(1).is_table_free())
     T.check("stepping back ends the session", station(0) is None)
-    T.check("stepping back refunds the $50 stake", coins(spawn(0)) == S["c0"], "coins %d (start %d)" % (coins(spawn(0)), S["c0"]))
+    T.check("stepping back costs nothing", coins(spawn(0)) == S["c0"], "coins %d (start %d)" % (coins(spawn(0)), S["c0"]))
 
 
 def s_rejoin():
     off_end(spawn(0), 0)
     table(0).interact(spc(0))
+
+
+# ------------------------------------------------------------------ a stale waiting side (fix: nobody pays for it)
+
+def s_stale_join():
+    t = table(0)
+    T.check("stale case: the host waits on side A", t.is_waiting_for_opponent() and t.get_side_of(spawn(0)) == 0)
+    # the host leaves the platform and the client presses [E] in the same frame, before the table's own tick or the
+    # tactile range check could notice
+    far = t.get_actor_location() + unreal.MathLibrary.get_right_vector(t.get_actor_rotation()) * 900 + V(0, 0, 150)
+    spawn(0).set_actor_location(far, False, True)
+    off_end(spawn(1), 1)
+    t.interact(spc(1))
+    T.check("stale case: no match starts against a player who left", not t.is_fight_on() and t.is_waiting_for_opponent())
+    T.check("stale case: the gone host's side was freed", t.get_side_of(spawn(0)) == -1)
+    T.check("stale case: the client took a side and waits", t.get_side_of(spawn(1)) != -1)
+    T.check("stale case: nobody paid anything", coins(spawn(0)) == S["c0"] and coins(spawn(1)) == S["c1"],
+            "host %+d, client %+d" % (coins(spawn(0)) - S["c0"], coins(spawn(1)) - S["c1"]))
+
+
+def c_stale_after():
+    T.check("stale case: the host's session ended", station(0) is None)
+    T.check("stale case: the client is in the session, waiting (client view)", station(1) == table(1) and table(1).is_waiting_for_opponent())
+    later(tactile(1), "Debug_LocalInput 4", 0.0)  # the client steps back too
+
+
+def c_stale_cleared():
+    T.check("stale case: the table is free again, money unchanged", table(0).is_table_free() and coins(spawn(0)) == S["c0"]
+            and coins(spawn(1)) == S["c1"])
 
 
 def s_client_joins():
@@ -261,7 +293,8 @@ FIGHT = [(0.15, fight_tick)] * 80
 
 steps = [
     (3.0, s_setup), (1.0, c_alone), (8.0, c_still_alone), (1.0, c_cancelled),
-    (1.2, s_rejoin), (0.8, s_client_joins),
+    (1.2, s_rejoin), (0.8, s_stale_join), (0.6, c_stale_after), (1.0, c_stale_cleared),
+    (1.2, s_rejoin), (1.2, s_client_joins),
     ("until", 4.0, both_placed, "both pawns on their pads on both machines"),
     (0.3, c_facing), (0.2, capture),
 ] + FIGHT + [

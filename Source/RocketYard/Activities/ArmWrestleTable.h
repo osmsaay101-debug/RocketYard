@@ -11,6 +11,8 @@ class UTextRenderComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class USoundBase;
+class APlayerState;
+class APawn;
 
 UENUM()
 enum class EArmWrestleState : uint8
@@ -235,16 +237,36 @@ public:
 	int32 LocalCountersSeen = 0;
 
 protected:
+	/** Server: both sides are taken: takes both stakes (each checked) and starts; false if a side could not pay */
+	bool TryStartFight();
 	void StartFight();
-	/** Server: pays out and shows the result (Over); a forfeit (got up / walked off) clears the table at once */
+	/** Server: pays out and shows the result (Over); a forfeit (got up / walked off / left) clears the table at once */
 	void Finish(int32 WinnerIdx, bool bForfeit = false);
 	void ClearTable();
 	bool IsStillSitting(int32 Idx) const;
+	/** Server: the side's player is still there, in range, awake, connected and in the session at this table */
+	bool IsSideReady(int32 Idx) const;
 	/** Server: the free side nearest to Prisoner (by the server's own positions); INDEX_NONE if both are taken */
 	int32 PickSide(const ACH_Prisoner* Prisoner) const;
-	/** Server: stands Prisoner on Side's pad facing the opponent (pawn and the controller's view) */
-	void PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const;
-	void RefundSide(int32 Idx, const TCHAR* Why);
+	/** Server: stands Prisoner on Side's pad facing the opponent (pawn and view); false if the pad is blocked */
+	bool PlaceAtSide(ACH_Prisoner* Prisoner, int32 Side) const;
+	/** Server: the side's player left (got up, walked off, tased, unpossessed, logged out): forfeit in a match,
+	 *  otherwise only the side is freed (no stake is taken before the match starts) */
+	void LeaveSide(int32 Idx, const TCHAR* Why);
+	/** Server: frees the side's slot (unbinds, ends its session) without any money */
+	void ReleaseSide(int32 Idx);
+	/** Server: pays Amount to the side's player: the live pawn's stash; if the pawn is gone (unpossess, respawn,
+	 *  logout) the player's record on the player state, which the next pawn or the logout snapshot takes */
+	void PayOut(int32 Idx, int32 Amount);
+	/** Server: the side of the controller (or its player state), also when its pawn is already gone */
+	int32 SideOfController(const AController* Controller) const;
+	void TellSide(int32 Idx, const FString& Message, bool bGood, bool bFeedback);
+	/** Server: Presses for the side, only during a match (capped as before) */
+	void AddPress(int32 Idx, float Presses);
+
+	/** Server: a contestant's pawn lost its controller (logout, respawn, unpossess): settle before anything else */
+	UFUNCTION()
+	void OnContestantControllerChanged(APawn* Pawn, AController* OldController, AController* NewController);
 	void ApplyPlatformLayout();
 	void PaintPlatform();
 	FVector SideStandLocal(int32 Side) const;
@@ -361,6 +383,13 @@ protected:
 	/** Presses of each contestant not used yet */
 	float PendingPresses[2] = { 0.f, 0.f };
 	TMap<TWeakObjectPtr<AController>, double> LastJoinTime;
+	/** Who took each side, as a player (the pawn may go away first) */
+	TWeakObjectPtr<AController> SideController[2];
+	TWeakObjectPtr<APlayerState> SidePlayerState[2];
+	/** Both stakes were taken when the match started (Finish pays only then) */
+	bool bStakesIn = false;
+	/** The old screen's input path: last accepted press per side */
+	double LastLegacyPressTime[2] = { -10.0, -10.0 };
 
 	// cosmetics, this machine
 	float StrainTimer = 0.f;
@@ -368,4 +397,5 @@ protected:
 	EArmWrestleState PrevVisState = EArmWrestleState::Idle;
 	uint8 SeenCounters = 0;
 	double LocalCounterTime = -10.0;
+	EArmWrestleState PrevSeenState = EArmWrestleState::Idle;
 };
