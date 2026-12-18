@@ -1,6 +1,8 @@
 # F5-08 - Fitting a rocket part takes its own steps from DT_RocketParts (at least two kinds a stage): bolts one by
 # one, a weld held just long enough, fuel stopped before it overflows. The client's own assembly screen sends key
 # presses and releases (over the network); the server times them on its own clock and fits the part itself.
+# G-15: [E] at the site with a part ready now starts the hands-on rig session (test_g15_rocket_tactile); the screen's
+# key path stays as a second judge, so this test opens the client's screen directly (the panel's own opener).
 #   stage 1 (bolts, weld): bolts too fast strip -> start over; 4 bolts -> next step; weld too short / too long
 #   -> not done; a good weld -> the part is fitted (stage 1), the team's part is used up
 #   the old "part done" RPC is refused
@@ -69,8 +71,8 @@ def s_setup():
 
 
 def s_open():
-    c = srv_copy()
-    unreal.RYTestLibrary.call_later(site(0), "Interact %s" % c.get_controller().get_path_name(), 0.0)
+    # G-15: [E] begins the rig session now; the screen is opened on the client the way the panel opens itself
+    T.pc(1).open_rocket_assembly(site(1))
 
 
 def widget():

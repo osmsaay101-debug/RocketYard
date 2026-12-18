@@ -18,6 +18,7 @@
 #include "GameFramework/PlayerState.h"
 #include "Engine/DataTable.h"
 #include "Net/UnrealNetwork.h"
+#include "Tactile/RYTactileComponent.h"
 
 namespace
 {
@@ -195,6 +196,9 @@ ARocketSiteBase::ARocketSiteBase()
 	FrameMesh = FrameFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> HullFinder(TEXT("/Game/Art/Rocket/SM_Rocket_Stage2_Hull.SM_Rocket_Stage2_Hull"));
 	HullMesh = HullFinder.Object;
+
+	// G-15: the assembly rig next to the console (bolts, seam, fuel tank and gauge)
+	BuildRig();
 }
 
 void ARocketSiteBase::BeginPlay()
@@ -222,6 +226,8 @@ void ARocketSiteBase::BeginPlay()
 	AttachSeatsToRocket();
 	SpawnCabinSpots();
 	OnRep_CurrentStage();
+	ApplyRigArt();
+	PaintRig();
 }
 
 void ARocketSiteBase::OnRep_CurrentStage()
@@ -458,14 +464,36 @@ void ARocketSiteBase::HandleAssemblyInput(APC_PrisonerController* Player, bool b
 	{
 		return;
 	}
-	const int32 Done = Entry->StepIndex + 1;
-	Entry->StepIndex = Done;
-	Entry->BoltsDone = 0;
-	Entry->Fuel = 0.f;
-	Entry->bHolding = false;
+	ServerFinishStep(Player, *Entry);
+}
+
+void ARocketSiteBase::ServerFinishStep(APC_PrisonerController* Player, FRocketAssemblyProgress& Entry)
+{
+	APlayerState* PS = Player ? Player->PlayerState.Get() : nullptr;
+	const FName PartId = Entry.PartId;
+	if (!HasAuthority() || !PS || PartId.IsNone())
+	{
+		return;
+	}
+	auto Tell = [Player](const FString& Msg, ENotifySeverity Severity)
+	{
+		Player->Client_ShowStatusMessage(FText::FromString(Msg), Severity);
+	};
+	const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(PartId);
+	const int32 Done = Entry.StepIndex + 1;
+	Entry.StepIndex = Done;
+	Entry.BoltsDone = 0;
+	Entry.Fuel = 0.f;
+	Entry.bHolding = false;
+	Entry.WeldBead = 0;
+	Entry.WeldState = ERocketWeldState::Idle;
+	Entry.bPumping = false;
 	if (Done < Steps.Num())
 	{
-		Tell(FString::Printf(TEXT("Adim tamam! Siradaki: %s"), *UEnum::GetDisplayValueAsText(Steps[Done]).ToString()), ENotifySeverity::Success);
+		const bool bAtRig = RigWorker.Get() == Player;
+		Tell(bAtRig ? FString::Printf(TEXT("Adim tamam! %s"), *StepHint(Steps[Done]))
+			: FString::Printf(TEXT("Adim tamam! Siradaki: %s"), *UEnum::GetDisplayValueAsText(Steps[Done]).ToString()), ENotifySeverity::Success);
+		ForceNetUpdate();
 		return;
 	}
 
@@ -475,7 +503,13 @@ void ARocketSiteBase::HandleAssemblyInput(APC_PrisonerController* Player, bool b
 		Tell(GetNextPartId().IsNone()
 			? FString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz."))
 			: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *GetPartLabel(GetNextPartId())), ENotifySeverity::Success);
+		// G-15: the part is in; the worker steps back from the rig (the next part is a new [E])
+		if (URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player); Tactile && Tactile->IsWorkingAt(this))
+		{
+			Tactile->ServerEndSession(ERYTactileEndReason::Finished);
+		}
 	}
+	ForceNetUpdate();
 }
 
 FString ARocketSiteBase::GetPartLabel(FName PartId)
@@ -522,6 +556,13 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
+	// G-15: the rig's hold-to-weld / hold-to-pump work (server) and its drawing (every machine)
+	if (HasAuthority())
+	{
+		ServerTickRig(DeltaSeconds);
+	}
+	TickRigVisuals(DeltaSeconds);
+
 	// G-14: once the rocket lifts off, the cabin room (and everyone in its chairs) climbs and shakes with it
 	if (bHasLaunched)
 	{
@@ -565,6 +606,7 @@ void ARocketSiteBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(ARocketSiteBase, LaunchCountdownRemaining);
 	DOREPLIFETIME(ARocketSiteBase, bHasLaunched);
 	DOREPLIFETIME(ARocketSiteBase, AssemblyProgress);
+	DOREPLIFETIME(ARocketSiteBase, RigPlayer);
 }
 
 void ARocketSiteBase::Interact_Implementation(AController* Interactor)
@@ -575,7 +617,45 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// The rocket screen: assembly while it is being built, extra seats any time (also once it is finished);
+	// G-15: with the part ready the assembly is done with the hands at the rig (a tactile session)
+	if (HasAuthority() && CurrentStage < ERocketStage::Stage5_ReadyToLaunch && PlayerHasPart(PC, GetNextPartId()))
+	{
+		URYTactileComponent* Tactile = URYTactileComponent::FindFor(PC);
+		APawn* Pawn = PC->GetPawn();
+		if (Tactile && Pawn && Tactile->IsWorkingAt(this))
+		{
+			return; // already working here
+		}
+		if (Tactile && Pawn && CanUseRig(PC))
+		{
+			// How far: the server's own measure, the same reach as the assembly key (TactileRange)
+			if (FVector::Dist(Pawn->GetActorLocation(), TactileAnchor()) > TactileRange())
+			{
+				return;
+			}
+			if (Tactile->ServerBeginSession(this))
+			{
+				RigWorker = PC;
+				RigPlayer = PC->PlayerState;
+				if (FRocketAssemblyProgress* Entry = ServerEntryFor(PC))
+				{
+					const TArray<ERocketAssemblyStep> Steps = GetAssemblySteps(Entry->PartId);
+					PC->Client_ShowStatusMessage(FText::FromString(StepHint(Steps[FMath::Clamp(Entry->StepIndex, 0, Steps.Num() - 1)])), ENotifySeverity::Info);
+				}
+				ForceNetUpdate();
+			}
+			return;
+		}
+		if (Tactile && !CanUseRig(PC))
+		{
+			const APlayerState* Busy = RigPlayer;
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Montaj tezgahinda %s calisiyor. Bitirmesini bekle."),
+				Busy ? *Busy->GetPlayerName() : TEXT("biri"))), ENotifySeverity::Warning);
+			return;
+		}
+	}
+
+	// The rocket screen: extra seats any time (also once it is finished), and what part is missing;
 	// the way in is the rocket's own door (cabin spot 0)
 	PC->Client_OpenRocketAssemblyUI(this);
 }
@@ -880,9 +960,14 @@ int32 ARocketSiteBase::FindFreeSeat(int32 PreferredSeat) const
 
 FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 {
-	return (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
-		? FText::FromString(TEXT("[E] Roket Paneli: Koltuk Ekle"))
-		: FText::FromString(TEXT("[E] Roket Montaji: ") + GetPartLabel(GetNextPartId()));
+	if (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
+	{
+		return FText::FromString(TEXT("[E] Roket Paneli: Koltuk Ekle"));
+	}
+	const FName Part = GetNextPartId();
+	return HasPartReady(Part)
+		? FText::FromString(TEXT("[E] Montaj Tezgahi: ") + GetPartLabel(Part))
+		: FText::FromString(TEXT("[E] Roket Paneli: ") + GetPartLabel(Part) + TEXT(" lazim"));
 }
 
 bool ARocketSiteBase::CompleteAssemblyStep(APC_PrisonerController* Player, FName PartId)
