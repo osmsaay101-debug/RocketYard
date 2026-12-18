@@ -5,8 +5,8 @@
 #   silent past its falloff); tool hits and footsteps are capped at 4 at once (8 players).
 # - Footsteps: every surface has 5 variants and the footstep attenuation fades with distance.
 # - The client's prisoner jumps: the push-off and the landing play once each, on the client and on the host's copy.
-# - The host is locked in the solitary cell and picks the lock: the slam, each pin click and the door opening play on
-#   both machines.
+# - The host is locked in the solitary cell and picks the lock (G-22: on its 2D screen, the test player's hand): the slam
+#   and the door opening play on both machines, each pin click on the client (the host's own screen plays its own).
 import array, os, sys, json, wave, unreal
 ROOT = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 sys.path.insert(0, os.path.join(ROOT, "Tools", "Tests"))
@@ -182,15 +182,17 @@ def c_locked():
 
 
 def pick():
-    unreal.RYTestLibrary.send_mini_game_input_later(T.pc(0), cell(0), 1)
+    screen = T.pawn(0).get_tactile_component().get_task_screen()
+    T.check("the lock pick screen is open on the host", screen is not None)
+    screen.debug_set_bot(True)
 
 
 def c_picked():
     host = [a - b for a, b in zip(cell_counts(0), S["cell"][0])]
     client = [a - b for a, b in zip(cell_counts(1), S["cell"][1])]
     T.log("host %s, client %s (lock up, pin clicks, door open)" % (host, client))
-    T.check("each pin the server accepts clicks on the host (3)", host[1] == 3, "+%d" % host[1])
-    T.check("the pin clicks are heard on the client too (>= 2: two clicks may come in one update)", client[1] >= 2, "+%d" % client[1])
+    T.check("no doubled pin clicks on the host (its own screen plays them)", host[1] == 0, "+%d" % host[1])
+    T.check("the 5 pin clicks are heard on the client (>= 4: two clicks may come in one update)", client[1] >= 4, "+%d" % client[1])
     for k, who, d in ((0, "host", host), (1, "client", client)):
         T.check("the lock opens: the door-open sound plays once on the %s" % who, d[2] == 1, "+%d" % d[2])
 
@@ -199,6 +201,8 @@ steps = [
     (3.0, s_files), (0.0, s_assets),
     (0.5, s_jump), (2.5, c_jump),
     (0.5, s_lock_host), (1.0, c_locked),
-    (1.0, pick), (0.35, pick), (0.35, pick), (1.0, c_picked),
+    (1.0, pick),
+    ("until", 20.0, lambda: not spawn(0).get_stash_component().get_editor_property("is_in_solitary_cell"), "the lock is picked"),
+    (1.0, c_picked),
 ]
 T.run("g07_sounds", steps)

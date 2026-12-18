@@ -455,7 +455,7 @@ void FRYTaskView::Draw(FRYCanvas& g)
 	g.clip();
 	g.fillStyle = "#0D1015";
 	g.fillRect(0, 60, 800, 500);
-	if (ShakeT > 0 && !Logic.IsFrozen())
+	if (ShakeT > 0)
 	{
 		const double A = ShakeA * (ShakeT / ShakeD);
 		const double SX = R(-A, A), SY = R(-A, A);

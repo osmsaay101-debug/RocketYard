@@ -14,7 +14,6 @@ CYL = unreal.load_asset("/Engine/BasicShapes/Cylinder.Cylinder")
 ART = [
     (unreal.CaveWorkNode, {"crack_mark_mesh": CUBE, "lock_stone_mesh": SPHERE, "chisel_mesh": CYL}),
     (unreal.CookingSpot, {"meat_mesh": SPHERE}),
-    (unreal.SolitaryCell, {"lock_body_mesh": CUBE, "pick_mesh": CYL}),
     (unreal.DiceDealer, {"die_mesh": CUBE}),
     (unreal.ArmWrestleTable, {"forearm_mesh": CYL}),
     (unreal.MineOreNode, {"vein_spot_mesh": SPHERE}),
