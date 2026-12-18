@@ -35,6 +35,10 @@ public:
 	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
 	void Client_OpenRocketAssemblyUI(ARocketSiteBase* RocketSite);
 
+	/** G-14: [E] on the cabin console: "are you sure?" before the launch */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
+	void Client_OpenRocketLaunchConfirm(ARocketSiteBase* RocketSite);
+
 	/** Opens the mini-game screen that belongs to Source */
 	UFUNCTION(Client, Reliable, Category = "RocketYard|MiniGame")
 	void Client_OpenMiniGame(APrisonMiniGameActor* Source);
@@ -92,6 +96,10 @@ public:
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
 	void Server_InstallRocketSeat(ARocketSiteBase* RocketSite);
+
+	/** G-14: "yes" to the launch question. Only the intent: the site checks who, how far and how often (ConfirmLaunch) */
+	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
+	void Server_ConfirmRocketLaunch(ARocketSiteBase* RocketSite);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_SnitchOnPlayer(APlayerState* TargetPlayer);

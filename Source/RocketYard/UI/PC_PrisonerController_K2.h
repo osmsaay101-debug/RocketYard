@@ -29,6 +29,9 @@ class ROCKETYARD_API APC_PrisonerController_K2 : public APC_PrisonerController
 	GENERATED_BODY()
 
 public:
+	/** Server: pays out (or fails) a finished cave dig the server judged; G-15 calls it from the vein itself */
+	void ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MainMenuBase> MainMenuClass;
 
@@ -84,6 +87,7 @@ public:
 	virtual void Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer) override;
 	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
+	virtual void Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source) override;
 	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed) override;
 	virtual void Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source) override;
@@ -251,5 +255,4 @@ private:
 	TWeakObjectPtr<UWBP_CaveWeakSpotMiniGame> ActiveCaveWeakUI;
 
 	/** Server: pays out (or punishes) a finished cave dig */
-	void ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses);
 };

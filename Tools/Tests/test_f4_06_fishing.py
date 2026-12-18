@@ -1,7 +1,8 @@
 # F4-06 - Fishing is as hard for the guest (150 ms lag) as for the host.
 # The same bot angler runs on the host and on the client at the same time, each on its own spot on the west shore.
 # It only reacts to what its own screen shows: it presses 0.40 s after it sees the bite, then holds the reel while the
-# gauge it sees is below 0.42 and lets go above 0.58. Two rounds of five fish each; per fish: caught / escaped / bite missed.
+# gauge it sees is below 0.42 and lets go above 0.58. G-15: while reeling it also looks 30 deg against the fish's pull it sees
+# (the fish pulls left/right; reeling into an uncountered pull tightens the line until it snaps). Two rounds of five fish each; per fish: caught / escaped / bite missed.
 # F4_06_LABEL names the run (before / after). F4_06_FISH (default 5) fish per round, F4_06_ROUNDS (default 2).
 import os, sys, json, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -60,6 +61,15 @@ def bobber_of(k):
     return None
 
 
+
+def counter_aim(k, b):
+    """G-15: the hooked fish pulls to one side; the angler looks against the pull (the server judges that with its own
+    view of the aim), or the line tightens and snaps. The bot looks 30 deg off the line, away from the pull it sees."""
+    line = unreal.MathLibrary.find_look_at_rotation(T.pawn(k).get_actor_location(), b.get_actor_location()).yaw
+    pull = b.get_editor_property("fish_pull")
+    off = -30.0 if pull > 0.15 else (30.0 if pull < -0.15 else 0.0)
+    T.pc(k).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=line + off))
+
 class Bot:
     def __init__(self, k):
         self.k = k
@@ -86,6 +96,7 @@ class Bot:
         b = bobber_of(self.k)
         st = b.get_editor_property("bobber_state").name if b else None
         if self.phase == "start":
+            T.pc(self.k).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-8.0, yaw=180.0))  # G-15: face the sea again after countering
             self.press(True)
             self.phase, self.t0 = "charging", now
         elif self.phase == "charging" and now - self.t0 > 0.45:
@@ -116,8 +127,10 @@ class Bot:
             if b is None:
                 self.finish(None, now)
                 return
+            counter_aim(self.k, b)
             spd = b.get_editor_property("reel_speed")
             self.cur["max_danger"] = max(self.cur["max_danger"], b.get_editor_property("escape_danger"))
+            self.cur["max_tension"] = max(self.cur.get("max_tension", 0.0), b.get_editor_property("line_tension"))
             if spd < LO and not self.held:
                 self.press(True)
             elif spd > HI and self.held:
@@ -137,8 +150,8 @@ class Bot:
         c["reel_s"] = round(now - c.get("reel_start", now), 2)
         c["max_danger"] = round(c.get("max_danger", 0.0), 2)
         self.results.append(c)
-        T.log("[%s] %s fish %d: %s (reel %.1f s, max danger %.2f, missed bites %d, states %s)" % (
-            LABEL, T.side(self.k), len(self.results), why, c["reel_s"], c["max_danger"], c.get("missed_bites", 0), "/".join(c.get("states", []))))
+        T.log("[%s] %s fish %d: %s (reel %.1f s, max danger %.2f, max line tension %.2f, missed bites %d, states %s)" % (
+            LABEL, T.side(self.k), len(self.results), why, c["reel_s"], c["max_danger"], c.get("max_tension", 0.0), c.get("missed_bites", 0), "/".join(c.get("states", []))))
         self.phase, self.t0, self.seen_state, self.bite_seen_at = "wait_next", now, None, None
 
 

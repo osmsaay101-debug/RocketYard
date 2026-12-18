@@ -366,23 +366,7 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 	if (bRequireWoodFromBasket && Prisoner)
 	{
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-		bool bConsumedWood = false;
-		if (Stash)
-		{
-			for (int32 idx = 0; idx < Stash->LegalBasket.Num(); ++idx)
-			{
-				if (Stash->LegalBasket[idx].ItemId == FName(TEXT("Wood")) && Stash->LegalBasket[idx].Quantity > 0)
-				{
-					Stash->LegalBasket[idx].Quantity -= 1;
-					if (Stash->LegalBasket[idx].Quantity <= 0)
-					{
-						Stash->LegalBasket.RemoveAt(idx);
-					}
-					bConsumedWood = true;
-					break;
-				}
-			}
-		}
+		const bool bConsumedWood = Stash && Stash->TryConsumeItem(false, FName(TEXT("Wood")), 1);
 		if (!bConsumedWood)
 		{
 			if (PC)

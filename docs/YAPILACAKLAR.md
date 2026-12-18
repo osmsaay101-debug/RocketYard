@@ -1932,6 +1932,77 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [ ] `test_f4_02_mine_perf` 3/3 geçiyor (ya da sınır ölçüme dayanarak güncellenip gerekçesi yazılıyor).
 
+- [x] **G-13** F10 admin paneli: yazılar kutucuk çıkıyor; "tüm eşyalar sınırsız" hilesi — ✅ 2026-12-18 · Kişi 3 · 31b89c1 · PR #72
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Player/CH_Prisoner.*`, envanter / eşya kontrol noktaları, `Tools/Tests/test_g13_admin_panel.py`
+  - **Sorun:** (2026-12-18, kullanıcı bildirdi) F10 panelindeki bütün yazılar kutucuk (tofu) çıkıyor. `WBP_AdminPanel` asset'indeki TextBlock'ların fontu boş: tasarım şablonu çalışma anında oluşturulan geçici bir fontla kurulmuş, asset kaydedilince font referansı düşmüş. Panel renkleri sRGB hex değerleri doğrusal renk olarak verildiği için soluk görünüyor.
+  - **Yapılacak:**
+    1. Panel açılırken fontu boş yazılara oyunun fontunu ver; renkleri düzelt.
+    2. Hilelere "tüm eşyalar sınırsız" ekle: açıkken oyuncu oyundaki her eşyaya sınırsız sahipmiş gibi davranılsın (sunucuda; yalnızca host açabilir).
+  - **Bitti sayılır:**
+    - [x] F10 panelindeki her yazı okunuyor (PIE ekran görüntüsü, font boş değil).
+    - [x] Hile açıkken eşya isteyen işler (üretim, takas, alet kullanma vb.) eşya harcamadan yapılıyor, kapatınca normale dönüyor; misafir bu hileyi açamıyor (2 oyunculu PIE).
+  - **Yapılan (2026-12-18, Kişi 3):**
+    - Panel açılırken fontu boş yazılara oyunun fontu veriliyor (`FRocketYardUIBuilder::RepairMissingFonts`); renkler sRGB'den çevriliyor.
+    - `EAdminCheat::InfiniteItems`: stash'in `CountItem` / `TakeItem` / yeni `TryConsumeItem` fonksiyonları hileyi tanıyor. Maden desteği, şaft, fırın ve alet yükseltme artık bunları kullanıyor; roket parçası takımın parçası harcanmadan takılıyor. Para eşya sayılmıyor.
+    - Testler: `test_g13_admin_panel` 24/24; f2_04, f3_08, f4_01, f4_04, f4_exit_quota, f5_04, f5_08, g05 testleri ve smoke testi geçti.
+
+- [x] **G-14** Roketin iç odası: roketin kapısından girince oyuncu ayrı bir kabin odasına ışınlanıyor — ✅ 2026-12-18 · Kişi 3 · 6e2747e · PR #73
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Escape/RocketSiteBase.*`, `Content/Art/Rocket/Interior/SM_Rocket_CabinInterior`, `Tools/Tests/test_g14_rocket_cabin.py`
+  - **Sorun:** (2026-12-18, kullanıcı sordu) 8 kişilik roket iç odası (`SM_Rocket_CabinInterior`, PR #11) hiçbir yere bağlanmadığı için F7-04 temizliğinde referanssız diye silindi. Şu an roket bitince sandalyeler roketin üstünde açıkta duruyor; roketin içine girilmiyor.
+  - **Yapılacak:**
+    1. Kabin modelini ve kaynağını git geçmişinden geri getir.
+    2. Kabini haritanın görünmeyen ayrı bir yerinde oda olarak kur (sandalyeler ve konsol içinde); roket koduna bağla ki bir daha "referanssız" sayılmasın.
+    3. Roketin kapısında [E]: oyuncu kabine ışınlansın; kabin kapısında [E]: roketin yanına geri dönsün (sunucuda, mesafe ve bekleme kontrollü).
+    4. Kalkışta kabindeki oturan oyuncular kaçmış sayılsın; kalkış akışı bozulmasın.
+    5. (2026-12-18, kullanıcı) Kabin konsolu ters: döndür ve cama doğru öne al. Oturan yolcu koltuktan kalkabilsin. Kalkış binmekle değil, kabin konsolundaki düğmeyle başlasın: [E] → "Emin misiniz?" → evet → kalkış.
+    6. (2026-12-18, kullanıcı) Roket bitince koltuk eklenemiyor: bitmiş roketin konsolu da roket panelini (ekstra koltuk) açsın, üst üste koltuk eklenebilsin.
+  - **Bitti sayılır:**
+    - [x] Roket kapısında [E] ile oyuncu kabin odasına ışınlanıyor, kabin kapısıyla geri çıkıyor; misafir de aynısını yapabiliyor, uzaktan kullanılamıyor (2 oyunculu PIE).
+    - [x] Kabinde sandalyeye oturulup kalkış yapılınca oturanlar kaçmış sayılıyor (mevcut roket testleri geçiyor).
+    - [x] Kabin konsolu koltuklara dönük ve öne alınmış (PIE ekran görüntüsü); oturan [E] ile kalkıyor; binmek geri sayımı başlatmıyor; konsol düğmesi "Emin misiniz?" penceresini açıyor, evet deyince kalkış başlıyor; kimse oturmuyorsa ya da düğmeden uzaktan onaylanırsa başlamıyor (2 oyunculu PIE).
+    - [x] Roket bittikten sonra konsoldan roket paneli açılıyor ve misafir üst üste iki koltuk ekleyebiliyor (4 → 6), yeni koltuklar misafirde de görünüyor (2 oyunculu PIE).
+  - **Yapılan (2026-12-18, Kişi 3):**
+    - Kabin git geçmişinden geri alındı (kaynak `SourceArt/Art/Rocket/Interior/`); `ARocketSiteBase` onu silonun 1,5 km üstünde ayrı oda olarak kuruyor: 10 sandalye, konsol, lambalar, açık ön camların önünde görünmez engel.
+    - `ARocketCabinDoor` [E] noktaları: roket kapısı / konsol → kabine gir, kabin kapağı → çık, sandalye → otur. Sunucu mesafe (`CabinUseDistance`) ve sıklık (`CabinUseInterval`) ölçüyor; oturan yolcu çıkamıyor.
+    - Kalkışta oturmayanlar dışarı konuyor; kabin roketin hareketini her makinede izliyor, yolcular onunla yükseliyor.
+    - Kalkış: kabin konsolundaki "Kalkış Düğmesi" [E] → `WBP_RocketLaunchConfirm` ("Emin misiniz?") → `Server_ConfirmRocketLaunch` → `LaunchConfirmDelay` (5 sn) sonra kalkış. Oturan yolcu koltuğa ya da kapağa [E] ile kalkıyor; son yolcu kalkarsa ya da oyundan çıkarsa geri sayım iptal.
+    - Koltuk ekleme: bitmiş roketin konsolu kabine sokmak yerine her zaman roket panelini açıyor (yalnızca koltuklar doluyken açıyordu); kabine giriş roketin kapısından. Konsol yazısı "[E] Roket Paneli: Koltuk Ekle".
+    - Testler: `test_g14_rocket_cabin` 76/76 (üst üste iki koltuk dahil); f5_05 24/24, f5_04, f5_08, f3_08, f5_exit_full_day (3 oyuncu) 58/58 ve smoke testi geçti.
+
+
+- [x] **G-15** Mini-game'ler dünya içi ve fiziksel: 2D iğne/zamanlama çubukları yerine elde aletle 3D etkileşim; tarlada yalnızca toplama; köstebek kovalamacası — ✅ 2026-12-18 · Kişi 3 · 173b63f · PR #74
+  - **Sahip:** Kişi 3 · **Boyut:** XL
+  - **Dosyalar:** `Escape/RocketSiteBase.*`, `UI/WBP_RocketAssemblyBase.*`, `Cave/*`, `Activities/*`, `UI/WBP_PrisonMiniGame.*`, `WorkStations/*` (balık, maden, ağaç, eritme, tarla), yeni `Tactile/` altyapısı, ilgili `Tools/Tests/`
+  - **Sorun:** (2026-12-18, kullanıcı) Mini-game'lerin çoğu 2D ekranda "iğneyi doğru yerde durdur" mantığında, yapay ve sıkıcı. Tarlada çapalama ve sulama döngüsü gereksiz. Köstebek sık mısırda iz bırakmadan kaçıyor ve süre bitince bir anda yok oluyor; görülemiyor, yakalanamıyor.
+  - **Yapılacak:**
+    1. Ortak FP tactile altyapısı: aleti dünyadaki hedefe nişan alma, kısıtlı RPC, replike ilerleme, null-safe VFX/ışık/ses/kamera sarsıntısı slotları.
+    2. Roket: kaynak (dikiş boyunca torç, ısınma, kızaran ve soğuyan dikiş), cıvata (3D cıvata gömülüyor, diş sıyırma), yakıt (dünya içi basınç ibresi, buhar uyarısı).
+    3. Tarla: çapalama ve sulama kalkıyor, yalnızca toplama. Köstebek: görünür toprak izi ve mısır aralama, koş-dur-koş ritmi, parlayan çalıntı eşya ve sesler, süre bitince 2,5-3 sn delik kazma.
+    4. Mağara: zayıf noktalar ve elmas kilit taşları 3D kaya üzerinde kazmayla.
+    5. Hapishane: maymuncuk + gergi çubuğu, gerçek zamanlı pişirme, bilek güreşinde itiş/karşı hamle, masada 3D zar.
+    6. İşler: balıkta misina gerginliği ve yön mücadelesi, madende damar noktaları, ağaçta çentik, eritmede körük ve ısı dengesi.
+    7. Kök klasöre `TACTILE_MINIGAMES_REPORT.md`.
+  - **Bitti sayılır:**
+    - [x] Her sistem ayrı commit; editör modülü her adımda 0 hatayla derleniyor.
+    - [x] Ödül ve doğrulama sunucuda; tick başına RPC yok; misafir aynı ilerlemeyi görüyor (2 oyunculu PIE).
+    - [x] Eksik mesh/Niagara/ses asset'leriyle çökmeden çalışıyor (kodla kurulan yedek görseller).
+    - [x] Mevcut testler geçiyor (tarla testleri yeni kurala göre güncellendi); smoke testi geçiyor.
+    - [x] Köstebek mısırda izlenebiliyor, duraklamalarda vurulabiliyor, bir anda yok olmuyor (PIE).
+- [ ] **G-16** F10 admin paneline "ROKETİ KUR" tuşu: roket tek tıkla bitmiş hâline gelsin — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-16-roketi-kur · 9ac44c6 main'de, kullanıcı testi bekleniyor
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Core/AdminTypes.h`, `UI/PC_PrisonerController_K2.cpp`, `UI/WBP_AdminPanel.*`, `Escape/RocketSiteBase.*`, yeni PIE testi
+  - **Sorun:** (2026-12-18, kullanıcı) Roketi test etmek için her parçayı tek tek almak ve takmak gerekiyor; admin panelinde kısayol yok.
+  - **Yapılacak:**
+    1. `EAdminAction::CompleteRocket` ve panelde "ROKETİ KUR" tuşu.
+    2. Sunucu (yalnız host admin): roket `Stage5_ReadyToLaunch` olur; GameState aşaması ve %100 ilerleme güncellenir, bitmiş roket ve koltuklar görünür.
+    3. Roket kalkmışsa ya da zaten bitmişse hiçbir şey olmaz.
+  - **Bitti sayılır:**
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [ ] 2 oyunculu PIE: host tuşa basınca roket sunucuda ve istemcide bitmiş görünüyor, GameState %100; istemcinin isteği reddediliyor.
+    - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
+  - ⚠️ Kısmen: `test_g16_admin_rocket` ilk sürümde 12/12 geçti; agy düzeltmelerinden (parça temizliği, bildirim, panel düzeni) sonra test ve regresyon kullanıcının isteğiyle çalıştırılmadı, kullanıcı oyunda test edecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -131,6 +131,29 @@ UTextBlock* FRocketYardUIBuilder::MakeText(UWidgetTree* Tree, FName Name, const 
 	return Txt;
 }
 
+int32 FRocketYardUIBuilder::RepairMissingFonts(UWidgetTree* Tree)
+{
+	UFont* GameFont = GetRocketYardBoldFont();
+	if (!Tree || !GameFont)
+	{
+		return 0;
+	}
+	int32 Repaired = 0;
+	Tree->ForEachWidget([&](UWidget* W)
+	{
+		UTextBlock* Txt = Cast<UTextBlock>(W);
+		if (Txt && !Txt->GetFont().FontObject)
+		{
+			FSlateFontInfo FontInfo = Txt->GetFont();
+			FontInfo.FontObject = GameFont;
+			FontInfo.TypefaceFontName = FName(TEXT("Regular"));
+			Txt->SetFont(FontInfo);
+			++Repaired;
+		}
+	});
+	return Repaired;
+}
+
 UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const FString& Label, const FLinearColor& BgColor)
 {
 	UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);

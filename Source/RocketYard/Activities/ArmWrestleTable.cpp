@@ -12,6 +12,9 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInstanceDynamic.h"
+#include "Tactile/RYTactileComponent.h"
+#include "Tactile/RYTactileFX.h"
 
 namespace
 {
@@ -80,6 +83,9 @@ void AArmWrestleTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	DOREPLIFETIME(AArmWrestleTable, Contestants);
 	DOREPLIFETIME(AArmWrestleTable, Grip);
 	DOREPLIFETIME(AArmWrestleTable, CrampLeft);
+	DOREPLIFETIME(AArmWrestleTable, BraceMask);
+	DOREPLIFETIME(AArmWrestleTable, bSurge);
+	DOREPLIFETIME(AArmWrestleTable, Counters);
 }
 
 float AArmWrestleTable::GetBalanceFor(const ACH_Prisoner* Prisoner) const
@@ -138,7 +144,12 @@ void AArmWrestleTable::Interact_Implementation(AController* Interactor)
 	}
 
 	Contestants.Add(Prisoner);
-	Player->Client_OpenMiniGame(this);
+	// G-15: the hands meet on the table in first person; the old screen only without a tactile component
+	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Player);
+	if (!Tactile || !Tactile->ServerBeginSession(this))
+	{
+		Player->Client_OpenMiniGame(this);
+	}
 	if (Contestants.Num() >= 2)
 	{
 		StartFight();
@@ -160,6 +171,10 @@ void AArmWrestleTable::StartFight()
 	CrampLeft[0] = CrampLeft[1] = 0.f;
 	KemalRate = FMath::FRandRange(5.f, 6.f);
 	KemalMoodTimer = 2.f;
+	BraceMask = 0;
+	bSurge = false;
+	SurgeEndTime = -10.0;
+	bBracedThroughSurge[0] = bBracedThroughSurge[1] = false;
 
 	// The yard guard cannot resist watching
 	if (AAI_GuardPatrol* Guard = AAI_GuardPatrol::FindNearest(GetWorld(), GetActorLocation(), 2500.f))
@@ -207,6 +222,7 @@ bool AArmWrestleTable::IsStillSitting(int32 Idx) const
 void AArmWrestleTable::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateArmVisuals(DeltaSeconds);
 	if (!HasAuthority() || State == EArmWrestleState::Idle)
 	{
 		return;
@@ -256,11 +272,30 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 
 	// F5-09: every press spends grip and a tired arm pushes weaker. Run the grip out and the arm cramps and slips
 	// back, so hammering the key (or a macro at 20/s) loses to a steady, human pace of about 6-8 presses a second.
+	// G-15: who braces (RMB held on their own tactile session)
+	uint8 NewBrace = 0;
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const ACH_Prisoner* C = Contestants.IsValidIndex(i) ? Contestants[i].Get() : nullptr;
+		const URYTactileComponent* T = C ? C->GetTactileComponent() : nullptr;
+		if (T && T->GetActiveStation() == this && T->IsAltHeld())
+		{
+			NewBrace |= 1 << i;
+		}
+	}
+	BraceMask = NewBrace;
+
 	float Push[2] = { 0.f, 0.f };
 	for (int32 i = 0; i < 2; ++i)
 	{
 		float Presses = FMath::Min(PendingPresses[i], MaxPressesPerSecond * DeltaSeconds);
 		PendingPresses[i] -= Presses;
+		if (BraceMask & (1 << i))
+		{
+			// both hands set: no push, and holding on costs grip
+			Presses = 0.f;
+			Grip[i] -= BraceGripPerSecond * DeltaSeconds;
+		}
 		if (CrampLeft[i] > 0.f)
 		{
 			CrampLeft[i] = FMath::Max(0.f, CrampLeft[i] - DeltaSeconds);
@@ -294,9 +329,26 @@ void AArmWrestleTable::Tick(float DeltaSeconds)
 			KemalRate = KemalRate > 5.f ? FMath::FRandRange(2.6f, 4.2f) : FMath::FRandRange(5.4f, 7.2f);
 		}
 		Push[1] = KemalRate * KemalStrength * DeltaSeconds;
+		// G-15: a fresh wave is a surge; whoever braced through it may counter right after
+		const bool bNowSurge = KemalRate > 5.f;
+		if (bNowSurge && (BraceMask & 1))
+		{
+			bBracedThroughSurge[0] = true;
+		}
+		if (bSurge && !bNowSurge)
+		{
+			SurgeEndTime = GetWorld()->GetTimeSeconds();
+		}
+		else if (bNowSurge && !bSurge)
+		{
+			bBracedThroughSurge[0] = false;
+		}
+		bSurge = bNowSurge;
 	}
 
-	Balance = FMath::Clamp(Balance + (Push[0] - Push[1]) * PushPerPress, -1.f, 1.f);
+	const float Against0 = (BraceMask & 1) ? BraceFactor : 1.f;
+	const float Against1 = (BraceMask & 2) ? BraceFactor : 1.f;
+	Balance = FMath::Clamp(Balance + (Push[0] * Against1 - Push[1] * Against0) * PushPerPress, -1.f, 1.f);
 	if (FMath::Abs(Balance) >= 1.f || SecondsLeft <= 0.f)
 	{
 		Finish(Balance > 0.f ? 0 : 1);
@@ -330,9 +382,12 @@ void AArmWrestleTable::Finish(int32 WinnerIdx)
 
 void AArmWrestleTable::ClearTable()
 {
+	EndTactileSessions();
 	State = EArmWrestleState::Idle;
 	SecondsLeft = 0.f;
 	Balance = 0.f;
+	BraceMask = 0;
+	bSurge = false;
 	Contestants.Reset();
 }
 
@@ -346,5 +401,200 @@ FText AArmWrestleTable::GetInteractPrompt_Implementation() const
 		return FText::FromString(TEXT("Bilek Guresi Suruyor"));
 	default:
 		return FText::FromString(FString::Printf(TEXT("[E] Bilek Guresi ($%d)"), Stake));
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// G-15: the arms on the table
+// ---------------------------------------------------------------------------------------------------------------
+
+bool AArmWrestleTable::IsBracing(const ACH_Prisoner* Prisoner) const
+{
+	const int32 Idx = IndexOf(Prisoner);
+	return Idx != INDEX_NONE && (BraceMask & (1 << Idx)) != 0;
+}
+
+FText AArmWrestleTable::TactileHint() const
+{
+	return FText::FromString(TEXT("[Sol Tik] duzenli bas: it  |  [Sag Tik] basili: diren (Kemal yuklenince)  |  [E] Kalk"));
+}
+
+void AArmWrestleTable::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
+{
+	if (!HasAuthority() || Action != ERYTactileAction::Press)
+	{
+		return;
+	}
+	const int32 Idx = IndexOf(GetPrisoner(PC));
+	if (Idx == INDEX_NONE || State != EArmWrestleState::Fight)
+	{
+		return; // waiting for the other hand: presses do nothing yet
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Idx == 0 && bBracedThroughSurge[0] && Now - SurgeEndTime <= CounterWindowSeconds && !(BraceMask & 1))
+	{
+		// held on through his wave and struck as it ended
+		bBracedThroughSurge[0] = false;
+		PendingPresses[0] = FMath::Min(PendingPresses[0] + CounterPresses, MaxPressesPerSecond);
+		++Counters;
+		OnRep_Counters();
+		Tell(PC, TEXT("KARSI HAMLE! Kemal'in yuklenmesini karsilayip bastirdin."), ENotifySeverity::Success);
+		return;
+	}
+	HandleInput(PC, 1);
+}
+
+void AArmWrestleTable::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
+{
+	if (Reason == ERYTactileEndReason::Finished)
+	{
+		return;
+	}
+	// got up ([E] / Esc), walked off or was tased: the same as the old screen's "get up"
+	if (IndexOf(GetPrisoner(PC)) != INDEX_NONE)
+	{
+		HandleInput(PC, -1);
+	}
+}
+
+void AArmWrestleTable::EndTactileSessions()
+{
+	for (ACH_Prisoner* C : Contestants)
+	{
+		URYTactileComponent* T = IsValid(C) ? C->GetTactileComponent() : nullptr;
+		if (T && T->GetActiveStation() == this)
+		{
+			T->ServerEndSession(ERYTactileEndReason::Finished);
+		}
+	}
+}
+
+void AArmWrestleTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
+{
+	if (Action == ERYTactileAction::Press && Prisoner)
+	{
+		URYTactileFX::Kick(Prisoner, 0.05f);
+	}
+}
+
+void AArmWrestleTable::OnRep_Counters()
+{
+	if (Counters != SeenCounters)
+	{
+		++LocalCountersSeen;
+		if (URYTactileFX::ShowsCosmetics(this))
+		{
+			const FVector At = GetActorTransform().TransformPosition(TableTopLocal() + FVector(0.f, 0.f, ForearmLength));
+			URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Dust(FLinearColor(0.7f, 0.6f, 0.45f), 10));
+			URYTactileFX::Sound(this, SlamSound, ERYProcSfx::Thud, At, 0.8f, 1.2f);
+		}
+	}
+	SeenCounters = Counters;
+}
+
+FVector AArmWrestleTable::TableTopLocal() const
+{
+	float Top = 78.f;
+	if (TableMesh && TableMesh->GetStaticMesh())
+	{
+		const FBox B = TableMesh->GetStaticMesh()->GetBoundingBox();
+		Top = (B.Max.Z * TableMesh->GetRelativeScale3D().Z) + TableMesh->GetRelativeLocation().Z;
+	}
+	return FVector(0.f, 0.f, Top);
+}
+
+void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const bool bShow = State == EArmWrestleState::Fight || State == EArmWrestleState::Waiting;
+	if (ArmParts.Num() == 0)
+	{
+		if (!bShow)
+		{
+			return;
+		}
+		UStaticMesh* Cube = ForearmMesh ? ForearmMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+		UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+		// 0, 1 forearms (contestant 0 from -X, 1 from +X); 2 the clasped fists; 3, 4 sleeves at the elbows
+		const FLinearColor Skin(0.86f, 0.62f, 0.46f);
+		const FLinearColor Sleeve(0.95f, 0.45f, 0.10f);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("ArmPart%d"), i));
+			M->SetStaticMesh(i == 2 ? Ball : Cube);
+			M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			M->SetupAttachment(RootComponent);
+			M->RegisterComponent();
+			ArmMids.Add(URYTactileFX::Paint(M, i >= 3 ? Sleeve : Skin, 0.35f)); // readable in the night yard too
+			ArmParts.Add(M);
+		}
+	}
+	for (UStaticMeshComponent* M : ArmParts)
+	{
+		M->SetVisibility(bShow);
+	}
+
+	// slam when a fight ends with a pinned hand
+	if (PrevVisState == EArmWrestleState::Fight && State != EArmWrestleState::Fight && FMath::Abs(PrevVisBalance) > 0.6f)
+	{
+		const FVector At = GetActorTransform().TransformPosition(TableTopLocal());
+		URYTactileFX::Sound(this, SlamSound, ERYProcSfx::Thud, At, 0.9f, 0.9f);
+		URYTactileFX::Burst(this, At, FVector::UpVector, FRYBurstParams::Dust(FLinearColor(0.6f, 0.5f, 0.4f), 8));
+	}
+	PrevVisState = State;
+	if (!bShow)
+	{
+		LocalArmTilt = 0.f;
+		PrevVisBalance = 0.f;
+		return;
+	}
+
+	// the clasped hands lean over with the balance (smoothed: Balance replicates in steps)
+	const float TargetTilt = Balance * 78.f;
+	LocalArmTilt = FMath::FInterpTo(LocalArmTilt, TargetTilt, DeltaSeconds, 12.f);
+	const float Strain = State == EArmWrestleState::Fight ? FMath::Clamp(FMath::Abs(Balance - PrevVisBalance) / FMath::Max(DeltaSeconds, 0.001f), 0.f, 2.f) : 0.f;
+	PrevVisBalance = Balance;
+	const float Now = GetWorld()->GetTimeSeconds();
+	const float Shake = (State == EArmWrestleState::Fight ? 0.25f : 0.f) + (bSurge ? 0.55f : 0.f) + Strain * 0.3f;
+	const FVector Jit(0.f, FMath::Sin(Now * 41.f) * Shake, FMath::Sin(Now * 33.f + 0.7f) * Shake * 0.5f);
+
+	const FVector Top = TableTopLocal() + FVector(0.f, 0.f, 4.f);
+	const float Rad = FMath::DegreesToRadians(LocalArmTilt);
+	const FVector Hand = Top + FVector(0.f, FMath::Sin(Rad) * ForearmLength, FMath::Cos(Rad) * ForearmLength) + Jit;
+	const float ElbowX = ForearmLength * 0.55f;
+	const FVector Elbow[2] = { Top + FVector(-ElbowX, 0.f, 0.f), Top + FVector(ElbowX, 0.f, 0.f) };
+	for (int32 i = 0; i < 2; ++i)
+	{
+		const FVector Dir = Hand - Elbow[i];
+		const float Len = Dir.Size();
+		UStaticMeshComponent* Arm = ArmParts[i];
+		Arm->SetRelativeLocation((Hand + Elbow[i]) * 0.5f);
+		Arm->SetRelativeRotation(FRotationMatrix::MakeFromXZ(Dir / FMath::Max(Len, 1.f), FVector::RightVector ^ Dir).Rotator());
+		Arm->SetRelativeScale3D(FVector(Len, 8.f, 8.5f) / 100.f);
+		ArmParts[3 + i]->SetRelativeLocation(Elbow[i] - Dir.GetSafeNormal() * 6.f);
+		ArmParts[3 + i]->SetRelativeRotation(Arm->GetRelativeRotation());
+		ArmParts[3 + i]->SetRelativeScale3D(FVector(14.f, 11.f, 11.f) / 100.f);
+		// bracing arm tenses (redder), a cramped arm goes pale
+		if (ArmMids.IsValidIndex(i) && ArmMids[i])
+		{
+			const bool bBrace = (BraceMask & (1 << i)) != 0;
+			const bool bCramp = CrampLeft[i] > 0.f;
+			const bool bKemalSurge = i == 1 && bSurge && Contestants.Num() < 2;
+			const FLinearColor Col = bCramp ? FLinearColor(0.80f, 0.74f, 0.70f)
+				: (bBrace || bKemalSurge) ? FLinearColor(0.92f, 0.42f, 0.32f) : FLinearColor(0.86f, 0.62f, 0.46f);
+			ArmMids[i]->SetVectorParameterValue(TEXT("Color"), Col);
+		}
+	}
+	ArmParts[2]->SetRelativeLocation(Hand);
+	ArmParts[2]->SetRelativeScale3D(FVector(13.f, 11.f, 12.f) / 100.f);
+
+	StrainTimer -= DeltaSeconds;
+	if (State == EArmWrestleState::Fight && StrainTimer <= 0.f)
+	{
+		StrainTimer = FMath::FRandRange(0.55f, 0.85f);
+		URYTactileFX::Sound(this, StrainSound, ERYProcSfx::Strain, GetActorTransform().TransformPosition(Hand), 0.25f + 0.3f * FMath::Abs(Balance), FMath::FRandRange(0.85f, 1.05f));
 	}
 }

@@ -104,10 +104,23 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Underwater")
 	void EquipOxygenTank();
 
-	/** Server: removes up to Count pieces of an item and returns how many were there */
+	/** Server: removes up to Count pieces of an item and returns how many were there.
+	 *  With the admin "all items, unlimited" cheat nothing is removed and Count is returned (G-13). */
 	int32 TakeItem(bool bContraband, FName ItemId, int32 Count);
 
+	/** How many pieces of an item are held; InfiniteItemCount with the admin "all items, unlimited" cheat */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	int32 CountItem(bool bContraband, FName ItemId) const;
+
+	/** Server: uses up Count pieces if they are all there (none are taken otherwise). Always true with the cheat. */
+	bool TryConsumeItem(bool bContraband, FName ItemId, int32 Count = 1);
+
+	/** True while the owner has the host-only "all items, unlimited" admin cheat (G-13) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	bool HasInfiniteItems() const;
+
+	/** What CountItem reports for any item while the cheat is on */
+	static constexpr int32 InfiniteItemCount = 999;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void AddPersonalCoins(int32 Amount);

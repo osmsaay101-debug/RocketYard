@@ -21,7 +21,8 @@ enum class EAdminCheat : uint8
 	TaserImmunity,
 	InfiniteOxygen,
 	NoSuspicion,
-	DoubleSpeed
+	DoubleSpeed,
+	InfiniteItems	// G-13: acts as if every item is held in unlimited amounts; nothing is used up
 };
 
 UENUM(BlueprintType)
@@ -31,5 +32,6 @@ enum class EAdminAction : uint8
 	ResetSuspicion,
 	GiveCash,
 	NextPhase,
-	ToggleTimeFreeze
+	ToggleTimeFreeze,
+	CompleteRocket	// G-16: the rocket jumps to its finished state (ready to board and launch)
 };

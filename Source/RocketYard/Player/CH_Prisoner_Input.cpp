@@ -5,6 +5,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ProximityVoice.h"
 #include "Player/COMP_Stamina.h"
+#include "Tactile/RYTactileComponent.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "EnhancedInputComponent.h"
 #include "EnhancedInputSubsystems.h"
@@ -108,6 +109,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
 		// F5-06: right mouse button (the corn harvest order)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
+		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
 	}
 }
 
@@ -315,6 +317,11 @@ void ACH_Prisoner::HandleToggleInventory()
 
 void ACH_Prisoner::HandleTogglePauseMenu()
 {
+	if (TactileComponent && TactileComponent->GetActiveStation())
+	{
+		TactileComponent->LocalRequestEnd(); // G-15: [Esc] steps back from the station first
+		return;
+	}
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetController()))
 	{
 		PC->TogglePauseMenuUI();

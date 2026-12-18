@@ -10,6 +10,7 @@
 #include "Environment/IslandAmbienceDirector.h"
 #include "Components/InputComponent.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -24,6 +25,7 @@
 #include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
+#include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 #include "WorkStations/WorkNodeBase.h"
 
@@ -136,6 +138,12 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 			GS->SetPhaseTimerFrozen(GM->bPhaseTimerFrozen);
 		}
 		break;
+	case EAdminAction::CompleteRocket:
+		for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
+		{
+			It->AdminCompleteRocket();
+		}
+		break;
 	}
 }
 
@@ -201,8 +209,8 @@ void APC_PrisonerController_K2::Server_ReportCaveMiniGameResult_Implementation(A
 	}
 
 	// F5-07: the weak-spot dig is judged click by click (Server_CaveWeakSpotClick); a finished list from the client
-	// is only taken for the diamond extraction
-	if (CaveNode->VeinMode != ECaveVeinMode::PrecisionDiamond)
+	// is only taken for the diamond extraction. G-15: a dig on the rock is judged blow by blow, never from a list.
+	if (CaveNode->VeinMode != ECaveVeinMode::PrecisionDiamond || CaveNode->IsTactileDig())
 	{
 		Client_ShowStatusMessage(FText::FromString(TEXT("Gecersiz kazi sonucu.")), ENotifySeverity::Warning);
 		return;
@@ -249,6 +257,10 @@ void APC_PrisonerController_K2::Server_CaveWeakSpotClick_Implementation(ACaveWor
 	if (!CaveNode->IsActiveMiner(this) || SessionId <= 0 || CaveNode->GetActiveSessionId() != SessionId)
 	{
 		return; // late clicks of a finished dig
+	}
+	if (CaveNode->IsTactileDig())
+	{
+		return; // G-15: on the rock the server takes the point from its own view of the blow, not a screen click
 	}
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
 	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))
@@ -382,6 +394,19 @@ void APC_PrisonerController_K2::Client_OpenBlackMarketUI_Implementation(AActor* 
 void APC_PrisonerController_K2::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
 {
 	OpenRocketAssembly(RocketSite);
+}
+
+void APC_PrisonerController_K2::Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite)
+{
+	if (!IsLocalController() || !RocketSite || IsWindowOpen())
+	{
+		return;
+	}
+	if (UWBP_RocketLaunchConfirm* Confirm = CreateWidget<UWBP_RocketLaunchConfirm>(this, UWBP_RocketLaunchConfirm::StaticClass()))
+	{
+		Confirm->InitWithRocketSite(RocketSite);
+		OpenWindow(Confirm, 20, false, 20.f);
+	}
 }
 
 void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)

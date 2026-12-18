@@ -103,6 +103,19 @@ void APC_PrisonerController::Client_OpenRocketAssemblyUI_Implementation(ARocketS
 	// The screen lives in the K2 controller
 }
 
+void APC_PrisonerController::Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite)
+{
+	// The screen lives in the K2 controller
+}
+
+void APC_PrisonerController::Server_ConfirmRocketLaunch_Implementation(ARocketSiteBase* RocketSite)
+{
+	if (RocketSite)
+	{
+		RocketSite->ConfirmLaunch(this);
+	}
+}
+
 void APC_PrisonerController::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)
 {
 	// The screen lives in the K2 controller
