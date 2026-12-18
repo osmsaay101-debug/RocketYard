@@ -19,6 +19,7 @@ class UPointLightComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
+class USplineComponent;
 
 /** G-15: what the welding torch is doing at the seam (replicated in the worker's progress) */
 UENUM(BlueprintType)
@@ -206,6 +207,20 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	int32 GetWeldBeadCount() const;
+
+	/** Length (cm) of the weld seam the beads are laid along: WeldSeamSpline, or the straight fallback seam */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	float GetWeldSeamLength() const;
+
+	/** Where the seam is Distance cm from its start (world; clamped to the seam) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
+	FVector GetWeldSeamPointAtDistance(float Distance) const;
+
+	/** The weld seam on the hull plate (rig space, on the plate's face). The designer moves its points in the editor;
+	 *  the beads, the server's "how close to the seam" and the torch follow it. Under 2 points or no length: the
+	 *  straight seam across the plate */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
+	TObjectPtr<USplineComponent> WeldSeamSpline;
 
 	/** The tank's filler neck the fuel hose goes into */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -484,6 +499,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BoltShafts;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldPlates;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WeldSeam;
+	/** The seam's groove drawn along WeldSeamSpline (short dark pieces; WeldSeam is the straight fallback) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldSeamPieces;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldBeadMeshes;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UPointLightComponent> WeldLight;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelTank;
@@ -527,6 +544,13 @@ protected:
 	void SetBeadLook(int32 Index, int32 Look, float Heat);
 	ERocketAssemblyStep LocalStepKind(const APlayerState* PS) const;
 	void LocalShowPropFor(ACH_Prisoner* Prisoner, ERocketAssemblyStep Kind);
+
+	/** The seam follows the spline (it has two points or more and a length) */
+	bool HasSeamSpline() const;
+	/** Server: where along the seam (cm from its start) a point on the plate is, and how far off the seam line */
+	void ProjectOntoSeam(const FVector& WorldPoint, float& OutAlong, float& OutOff) const;
+	/** Places the groove pieces along the seam (construction and BeginPlay; the designer may have moved the points) */
+	void LayoutWeldSeam();
 
 	// Local drawing state (every machine)
 	bool bRigVisInit = false;
