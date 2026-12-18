@@ -218,6 +218,19 @@ void AMineOreNode::EnsureVeinSpot() const
 	VeinLocalNormal = Xf.InverseTransformVectorNoScale(FallbackNormal).GetSafeNormal();
 }
 
+void AMineOreNode::Debug_SetVeinSeed(int32 Seed)
+{
+	if (!HasAuthority() || Seed <= 0)
+	{
+		return;
+	}
+	VeinSeed = Seed;
+	VeinSpotIndex = 0;
+	VeinKey = -1;
+	UpdateVeinVisual();
+	ForceNetUpdate();
+}
+
 FVector AMineOreNode::GetVeinSpotWorld() const
 {
 	EnsureVeinSpot();
@@ -335,9 +348,28 @@ void AMineOreNode::ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocati
 	const FVector Spot = GetVeinSpotWorld();
 	const FVector SpotN = GetVeinSpotNormal();
 	// measured along the rock face (the swing trace meets the simple collision, the mark lies on the drawn rock)
-	const FVector D = HitLocation - Spot;
-	const float Depth = FVector::DotProduct(D, SpotN);
-	const bool bStrong = (D - SpotN * Depth).Size() <= VeinHitRadius && FMath::Abs(Depth) <= 30.f;
+	auto OnSpot = [&](const FVector& P)
+	{
+		const FVector D = P - Spot;
+		const float Depth = FVector::DotProduct(D, SpotN);
+		return (D - SpotN * Depth).Size() <= VeinHitRadius && FMath::Abs(Depth) <= 30.f;
+	};
+	bool bStrong = OnSpot(HitLocation);
+	if (!bStrong && OreMesh)
+	{
+		// G-15 fix: the swing meets the rock's simple collision, which stands up to ~25 cm proud of the drawn rock. Seen at
+		// an angle (a spot on the top, a low eye) that gap moves the hit point sideways along the view, up to ~60 cm off the
+		// lit spot the player aimed at. Follow the same view ray (the swing's own direction) on to the drawn surface the
+		// player sees and judge there. Only a front face counts, so a point inside the rock never finds the spot.
+		const FVector Ray = Miner->GetControlRotation().Vector();
+		FHitResult Drawn;
+		FCollisionQueryParams DrawnParams(SCENE_QUERY_STAT(OreVeinDrawn), true);
+		if (OreMesh->LineTraceComponent(Drawn, HitLocation - Ray * 5.f, HitLocation + Ray * 80.f, DrawnParams)
+			&& FVector::DotProduct(Drawn.ImpactNormal, Ray) < 0.f)
+		{
+			bStrong = OnSpot(Drawn.ImpactPoint);
+		}
+	}
 	const int32 Damage = bStrong ? FMath::Max(1, StrongHitDamage) : 1;
 	FVector FxNormal = bStrong ? SpotN : (HitLocation - (OreMesh ? OreMesh->Bounds.Origin : GetActorLocation())).GetSafeNormal();
 	if (FxNormal.IsNearlyZero())

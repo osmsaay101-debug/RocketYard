@@ -97,6 +97,10 @@ public:
 	FLinearColor VeinColor = FLinearColor(1.f, 0.36f, 0.05f);
 
 	/** Where the lit spot is (world), and the rock's outward normal there */
+	/** Test hook (server): use this vein seed (spot index back to 0), so a seed seen in a failing run can be replayed */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
+	void Debug_SetVeinSeed(int32 Seed);
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mining")
 	FVector GetVeinSpotWorld() const;
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mining")

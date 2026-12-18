@@ -112,6 +112,10 @@ def m_setup():
     g = ground(p.x, p.y, p.z + 100)
     S["ore"] = unreal.RYTestLibrary.spawn_actor_for_test(T.world(0), unreal.MineOreNode, g, unreal.Rotator(0, 0, 0))
     T.check("mine: an ore rock spawned in front of the client", S["ore"] is not None)
+    seed = int(os.environ.get("MINE_SEED", "0") or 0)
+    if seed > 0 and S["ore"]:
+        S["ore"].debug_set_vein_seed(seed)   # replay a seed seen in an earlier run
+        T.log("mine: vein seed forced to %d" % seed)
     unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 1", 0.0)
 
 
@@ -137,16 +141,47 @@ def m_same_spot():
 
 
 def m_go_spot():
+    """Stand where the client's eye really sees the lit spot on the drawn rock. A spot on the rock's top seen from a
+    fixed 175 cm away can hide behind the rock's own bulge (the view meets the rock 40 cm short of it), so walk round
+    the rock and come closer until the spot is in plain view, as a player would."""
+    import math
     o = S["ore"]
-    n = o.get_vein_spot_normal()
-    n.z = 0
+    spot = o.get_vein_spot_world()
+    sn = o.get_vein_spot_normal()
+    base = o.get_actor_location()
+    n = V(sn.x, sn.y, 0)
     if n.length() < 0.2:
-        n = srv_copy().get_actor_location() - o.get_actor_location()
+        n = srv_copy().get_actor_location() - base
         n.z = 0
     n = n.normal()
-    p = o.get_actor_location() + n * 175.0
-    g = ground(p.x, p.y, p.z + 100)
-    move_client(V(g.x, g.y, g.z + 95))
+    eye_up = cam_loc(1) - T.pawn(1).get_actor_location()
+    a0 = math.atan2(n.y, n.x)
+    best = None
+    for r in (175.0, 150.0, 125.0, 200.0, 105.0):
+        for k in (0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6):
+            a = a0 + math.radians(30.0 * k)
+            p = base + V(math.cos(a), math.sin(a), 0) * r
+            g = ground(p.x, p.y, p.z + 100)
+            if g.z - base.z > 30.0:
+                continue   # that is the rock itself, not the ground beside it
+            stand = V(g.x, g.y, g.z + 95)
+            eye = stand + eye_up
+            hit = unreal.SystemLibrary.line_trace_single(T.world(0), eye, spot + (spot - eye).normal() * 30.0, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                         True, [T.pawn(0), srv_copy()], unreal.DrawDebugTrace.NONE, True)
+            tt = hit.to_tuple() if hit else None
+            if tt and tt[9] == o and dist(tt[5], spot) < 5.0:
+                best = (stand, r, 30 * k)
+                break
+        if best:
+            break
+    if best:
+        T.log("mine: the spot is in plain view %.0f cm from the rock, %d deg round from its normal" % (best[1], best[2]))
+        move_client(best[0])
+    else:
+        T.log("mine: no stand sees the spot on the drawn rock")
+        p = base + n * 175.0
+        g = ground(p.x, p.y, p.z + 100)
+        move_client(V(g.x, g.y, g.z + 95))
 
 
 def trace_on(k, start, end, actor):
@@ -188,6 +223,19 @@ def m_swing():
                                                  False, [T.pawn(1)], unreal.DrawDebugTrace.NONE, True)
     t = hit.to_tuple() if hit else None
     T.log("client swings from %s: its view ray hits %s at %s (spot %s)" % (cam, t[9].get_name() if t and t[9] else None, t[5] if t else None, S["ore_c"].get_vein_spot_world()))
+    oc = S["ore_c"]
+    sp, sn = oc.get_vein_spot_world(), oc.get_vein_spot_normal()
+    if t and t[5] is not None:
+        dd = t[5] - sp
+        dep = dd.dot(sn)
+        lat = (dd - sn * dep).length()
+        T.log("mine: ore at %s, spot normal %s; the view hit is %.1f cm across the face and %.1f cm deep from the spot (strong: <= %.0f across, <= 30 deep)" % (
+            oc.get_actor_location(), sn, lat, dep, oc.get_editor_property("vein_hit_radius")))
+        hc = unreal.SystemLibrary.line_trace_single(T.world(1), cam, cam + fwd * 400.0, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                    True, [T.pawn(1)], unreal.DrawDebugTrace.NONE, True)
+        if hc and hc.to_tuple()[5] is not None:
+            dc = hc.to_tuple()[5] - sp
+            T.log("mine: on the drawn rock (complex trace) the same view meets it %.1f cm across the face from the spot" % (dc - sn * dc.dot(sn)).length())
     swing(1)
 
 
