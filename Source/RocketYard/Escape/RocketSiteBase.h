@@ -196,6 +196,8 @@ public:
 	/** The reach is measured from the rig, not from the console */
 	virtual FVector TactileAnchor() const override;
 	virtual FText TactileHint() const override;
+	/** G-18: the rig's step for the HUD (bolts, seam + torch heat, fuel gauge) from the replicated progress */
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	/** Where bolt Index sits in the world (its head; the aim is measured to it) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
@@ -594,4 +596,28 @@ protected:
 	bool bLocalHeld = false;
 	ERocketAssemblyStep LocalPropKind = ERocketAssemblyStep::Bolt;
 	bool bLocalPropShown = false;
+
+	// G-18, owning client of the worker: what the HUD remembers between frames (cosmetic only). The seam's heat is not
+	// replicated, so the HUD follows it from the replicated weld state with the server's own rates (an estimate).
+	struct FRigHudMemory
+	{
+		bool bInit = false;
+		FName PartId = NAME_None;
+		double LastTime = 0.0;
+		float WeldHeat = 0.f;
+		int32 Step = -1;
+		int32 Bolts = 0;
+		int32 Beads = 0;
+		int32 Strips = 0;
+		int32 Overflows = 0;
+		int32 Overheats = 0;
+		int32 Misses = 0;
+		double StepTime = -100.0;
+		double BoltTime = -100.0;
+		double StripTime = -100.0;
+		double OverflowTime = -100.0;
+		double OverheatTime = -100.0;
+		double MissTime = -100.0;
+	};
+	mutable FRigHudMemory HudMemory;
 };

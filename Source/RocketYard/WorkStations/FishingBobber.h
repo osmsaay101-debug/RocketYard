@@ -166,6 +166,14 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	float GetLineYaw() const;
 
+	/** G-18: how well looking along ViewYaw counters the fish's pull right now, 0..1 (1 while it does not pull);
+	 *  the same rule the reel uses, for the angler's HUD */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	float GetCounterForViewYaw(float ViewYaw) const
+	{
+		return CounterFor(FishPull, FMath::FindDeltaAngleDegrees(GetLineYaw(), ViewYaw), PullCounterDegrees);
+	}
+
 	/** Art slots (all optional; code effects and procedural sounds stand in) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UNiagaraSystem> ReelSplashNiagara;

@@ -434,6 +434,123 @@ FText ASolitaryCell::TactileHint() const
 	return FText::FromString(TEXT("[Sag Tik] basili tut: gerdir  |  bakarak maymuncugu cevir, titreyince [Sol Tik]   [E] Birak"));
 }
 
+bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const URYTactileComponent* T = Local ? Local->GetTactileComponent() : nullptr;
+	const UWorld* World = GetWorld();
+	if (!T || !World)
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	const int32 Pins = FMath::Max(1, RequiredLockPins);
+	const uint8 Progress = T->GetStationProgress();
+	const uint8 Feel = T->GetStationFeel();
+	const bool bTension = T->IsAltHeld();
+	const int32 MaxStrikes = FMath::Max(1, StrikesToBreakPick);
+
+	// ---- what changed since the last frame
+	if (!bHudInit)
+	{
+		bHudInit = true;
+		HudProgress = Progress;
+		HudPickBreaks = PickBreaks;
+		HudStrikes = 0;
+		HudPinTime = HudBreakTime = HudStrikeTime = -100.0;
+		bHudPushPending = false;
+	}
+	if (Progress > HudProgress)
+	{
+		HudPinTime = Now;
+		HudStrikes = 0; // the server forgets the strikes when a pin sets
+		bHudPushPending = false;
+	}
+	HudProgress = Progress;
+	if (PickBreaks != HudPickBreaks)
+	{
+		HudPickBreaks = PickBreaks;
+		HudBreakTime = Now;
+		HudStrikes = 0;
+		bHudPushPending = false;
+	}
+	if (bHudPushPending && Now - HudPushTime > HudPushWait)
+	{
+		bHudPushPending = false;
+		HudStrikes = FMath::Min(HudStrikes + 1, MaxStrikes - 1);
+		HudStrikeTime = Now;
+	}
+
+	auto AddMeter = [&Out](const TCHAR* Label, float Value, ERYTactileHudTone Tone, float ZoneMin, float ZoneMax, const FString& ValueText)
+	{
+		FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
+		M.Label = FText::FromString(Label);
+		M.Value = FMath::Clamp(Value, 0.f, 1.f);
+		M.ZoneMin = ZoneMin;
+		M.ZoneMax = ZoneMax;
+		M.Tone = Tone;
+		M.ValueText = FText::FromString(ValueText);
+	};
+	auto SetStatus = [&Out](const TCHAR* S, ERYTactileHudTone Tone)
+	{
+		Out.Status = FText::FromString(S);
+		Out.StatusTone = Tone;
+	};
+
+	const int32 Set = FMath::Clamp(static_cast<int32>(Progress), 0, Pins);
+	Out.Title = FText::FromString(TEXT("KILIT"));
+	Out.Subtitle = (bLocked && SecondsLeft > 0)
+		? FText::FromString(FString::Printf(TEXT("Hucre kapisi - %d sn kaldi"), SecondsLeft))
+		: FText::FromString(TEXT("Hucre kapisi"));
+	Out.Progress = static_cast<float>(Set) / Pins;
+	Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d pim"), Set, Pins));
+	// The feel comes from the server (0 nothing .. 3 right on the pin), only under tension
+	const float FeelValue = bTension ? Feel / 3.f : 0.f;
+	AddMeter(TEXT("HIS"), FeelValue, Feel >= 3 ? ERYTactileHudTone::Good : (Feel == 2 ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral),
+		0.67f, 1.f, !bTension ? FString(TEXT("GERDIR")) : (Feel >= 3 ? FString(TEXT("TITRIYOR")) : (Feel == 2 ? FString(TEXT("YAKIN")) : (Feel == 1 ? FString(TEXT("UZAK")) : FString(TEXT("-"))))));
+	const int32 StrengthLeft = MaxStrikes - HudStrikes;
+	AddMeter(TEXT("MAYMUNCUK"), static_cast<float>(StrengthLeft) / MaxStrikes,
+		StrengthLeft <= 1 ? ERYTactileHudTone::Bad : (HudStrikes > 0 ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good), -1.f, -1.f,
+		FString::Printf(TEXT("%d zorlama"), StrengthLeft));
+
+	if (Now - HudBreakTime < 2.0)
+	{
+		SetStatus(TEXT("Maymuncuk kirildi! Bastan"), ERYTactileHudTone::Bad);
+	}
+	else if (Now - HudPinTime < 1.0)
+	{
+		SetStatus(Set >= Pins ? TEXT("Kilit acildi!") : TEXT("Pim oturdu!"), ERYTactileHudTone::Good);
+	}
+	else if (Now - HudStrikeTime < 1.2)
+	{
+		SetStatus(TEXT("Zorluyorsun... maymuncuk egiliyor"), ERYTactileHudTone::Warn);
+	}
+	else if (!bTension)
+	{
+		SetStatus(TEXT("Once gerdir: Sag Tik basili"), ERYTactileHudTone::Warn);
+	}
+	else if (Feel >= 3)
+	{
+		SetStatus(TEXT("Titriyor - simdi it!"), ERYTactileHudTone::Good);
+	}
+	else if (Feel == 2)
+	{
+		SetStatus(TEXT("Yaklastin..."), ERYTactileHudTone::Warn);
+	}
+	else if (Feel == 1)
+	{
+		SetStatus(TEXT("Bir sey hissediyorsun"), ERYTactileHudTone::Neutral);
+	}
+	else
+	{
+		SetStatus(TEXT("Bakarak maymuncugu cevir"), ERYTactileHudTone::Neutral);
+	}
+	Out.Controls.Emplace(FText::FromString(TEXT("RMB")), FText::FromString(TEXT("Basili tut: gerdir")), !bTension);
+	Out.Controls.Emplace(FText::FromString(TEXT("Mouse")), FText::FromString(TEXT("Maymuncugu cevir")), bTension && Feel < 3);
+	Out.Controls.Emplace(FText::FromString(TEXT("LMB")), FText::FromString(TEXT("Pimi it")), bTension && Feel >= 3);
+	Out.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")), false);
+	return true;
+}
+
 void ASolitaryCell::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	if (!HasAuthority() || !PC || !bLocked || !CanPlay(PC) || Action != ERYTactileAction::Press)
@@ -521,6 +638,7 @@ void ASolitaryCell::TactileLocalBegin(ACH_Prisoner* Prisoner)
 	}
 	LocalLastProgress = 0;
 	LocalLastFeel = 0;
+	bHudInit = false;
 	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 	auto Make = [&](const TCHAR* Name, UStaticMesh* Mesh, const FVector& Loc, const FRotator& Rot, const FVector& SizeCm, const FLinearColor& Col)
@@ -561,6 +679,13 @@ void ASolitaryCell::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction A
 	if (Action == ERYTactileAction::Press)
 	{
 		LocalTremble = 1.f; // a push on the pin
+		// G-18: the HUD waits to see whether this push set a pin (a push without tension is no strike)
+		const URYTactileComponent* T = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
+		if (T && T->IsAltHeld() && GetWorld())
+		{
+			bHudPushPending = true;
+			HudPushTime = GetWorld()->GetTimeSeconds();
+		}
 	}
 	else if (Action == ERYTactileAction::AltPress && Prisoner)
 	{

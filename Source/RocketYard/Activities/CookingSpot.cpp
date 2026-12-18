@@ -220,6 +220,101 @@ FText ACookingSpot::TactileHint() const
 	return FText::FromString(TEXT("[Sol Tik] Altin rengi olunca cevir, sonra tekrar Sol Tik ile al   [E] Birak"));
 }
 
+bool ACookingSpot::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const UWorld* World = GetWorld();
+	if (!World || !CookState.bActive || (Local && CookState.Cook && CookState.Cook.Get() != Local))
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (HudFlips < 0 || CookState.Flips < HudFlips)
+	{
+		HudFlips = CookState.Flips; // a new cook
+		HudFlipTime = -100.0;
+	}
+	if (CookState.Flips > HudFlips)
+	{
+		HudFlips = CookState.Flips;
+		HudFlipTime = Now;
+	}
+
+	// The bar runs from raw (0) to coal (AutoRemoveDoneness); the perfect band is GradeOf's "near the zone's middle"
+	const float Doneness = GetDoneness();
+	const float Span = FMath::Max(0.1f, AutoRemoveDoneness);
+	const float Center = CookState.ZoneStart + CookState.ZoneWidth * 0.5f;
+	const float PerfectMin = Center - CookState.ZoneWidth * 0.30f;
+	const float PerfectMax = Center + CookState.ZoneWidth * 0.30f;
+	const float ZoneEnd = CookState.ZoneStart + CookState.ZoneWidth;
+	const uint8 Grade = GradeOf(Doneness);
+	const bool bRaw = Doneness < CookState.ZoneStart * 0.6f;
+	const bool bBurnt = Doneness > ZoneEnd;
+	const bool bPastPerfect = Grade == 1 && Doneness > PerfectMax;
+
+	ERYTactileHudTone Tone = ERYTactileHudTone::Neutral;
+	const TCHAR* Word = TEXT("CIG");
+	const TCHAR* Status = TEXT("Cig... bekle");
+	if (Grade == 2)
+	{
+		Tone = ERYTactileHudTone::Good;
+		Word = TEXT("ALTIN");
+		Status = CookState.Side == 0 ? TEXT("Mukemmel! Simdi cevir!") : TEXT("Mukemmel! Simdi al!");
+	}
+	else if (bBurnt)
+	{
+		Tone = ERYTactileHudTone::Bad;
+		Word = TEXT("YANIK");
+		Status = TEXT("Yandi! Hemen al!");
+	}
+	else if (bPastPerfect)
+	{
+		Tone = ERYTactileHudTone::Warn;
+		Word = TEXT("KOYU");
+		Status = TEXT("Dikkat: yaniyor!");
+	}
+	else if (!bRaw)
+	{
+		Tone = ERYTactileHudTone::Neutral;
+		Word = TEXT("PEMBE");
+		Status = TEXT("Kizariyor...");
+	}
+
+	Out.Title = FText::FromString(TEXT("MANGAL"));
+	if (CookState.Side == 0)
+	{
+		Out.Subtitle = FText::FromString(TEXT("Ilk yuz ateste"));
+	}
+	else
+	{
+		const TCHAR* First = CookState.FirstGrade == 2 ? TEXT("mukemmel") : (CookState.FirstGrade == 1 ? TEXT("yenir") : TEXT("yanik"));
+		Out.Subtitle = FText::FromString(FString::Printf(TEXT("Ikinci yuz ateste (ilk yuz: %s)"), First));
+	}
+	Out.Progress = CookState.Side == 0 ? 0.f : 0.5f;
+	Out.ProgressText = FText::FromString(FString::Printf(TEXT("Yuz %d/2"), CookState.Side == 0 ? 1 : 2));
+
+	FRYTactileHudMeter& M = Out.Meters.AddDefaulted_GetRef();
+	M.Label = FText::FromString(TEXT("PISME"));
+	M.Value = FMath::Clamp(Doneness / Span, 0.f, 1.f);
+	M.ZoneMin = FMath::Clamp(PerfectMin / Span, 0.f, 1.f);
+	M.ZoneMax = FMath::Clamp(PerfectMax / Span, 0.f, 1.f);
+	M.Tone = Tone;
+	M.ValueText = FText::FromString(Word);
+
+	if (Now - HudFlipTime < 0.9)
+	{
+		Out.Status = FText::FromString(TEXT("Cevrildi!"));
+		Out.StatusTone = ERYTactileHudTone::Good;
+	}
+	else
+	{
+		Out.Status = FText::FromString(Status);
+		Out.StatusTone = Tone;
+	}
+	Out.Controls.Emplace(FText::FromString(TEXT("LMB")), FText::FromString(CookState.Side == 0 ? TEXT("Cevir") : TEXT("Atesten al")), Grade == 2 || bBurnt);
+	Out.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")), false);
+	return true;
+}
+
 void ACookingSpot::TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	if (!HasAuthority() || !CookState.bActive || !PC || TactileCook.Get() != PC || Action != ERYTactileAction::Press)

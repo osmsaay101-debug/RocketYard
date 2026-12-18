@@ -479,6 +479,10 @@ void AMineOreNode::Multicast_PlayHitFX_Implementation(FVector_NetQuantize HitLoc
 void AMineOreNode::PlayHitFxNow(FVector Loc, FVector Normal, uint8 Kind, uint8 Streak, ACH_Prisoner* Miner)
 {
 	const bool bMine = Miner && Miner->IsLocallyControlled();
+	if (UCOMP_PrisonerTools* Tools = bMine ? Miner->GetToolsComponent() : nullptr)
+	{
+		Tools->NoteLocalToolHit(this, Kind, Streak); // G-18: the miner's HUD
+	}
 	if (Kind == 1)
 	{
 		++LocalStrongFx;

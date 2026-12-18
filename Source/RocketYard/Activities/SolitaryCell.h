@@ -45,6 +45,8 @@ public:
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual FText TactileHint() const override;
+	/** G-18: the lock for the HUD (pins set, tension, the pick's feel, the pick's strength left) */
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	/** Server, tests only: the view yaw that sets the next pin of Controller's attempt (0 when none) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Solitary")
@@ -154,6 +156,19 @@ protected:
 	float LocalTremble = 0.f;
 	uint8 LocalLastProgress = 0;
 	uint8 LocalLastFeel = 0;
+
+	// G-18, the picker's machine: the HUD's memory (cosmetic only). The strikes are not replicated: a push under
+	// tension that sets no pin within HudPushWait counts as one here (an estimate of the server's count)
+	mutable bool bHudInit = false;
+	mutable uint8 HudProgress = 0;
+	mutable uint8 HudPickBreaks = 0;
+	mutable int32 HudStrikes = 0;
+	mutable double HudPinTime = -100.0;
+	mutable double HudBreakTime = -100.0;
+	mutable double HudStrikeTime = -100.0;
+	mutable double HudPushTime = -100.0;
+	mutable bool bHudPushPending = false;
+	static constexpr double HudPushWait = 0.6;
 
 	TMap<TWeakObjectPtr<const APC_PrisonerController>, FLockPickAttempt> ActiveAttempts;
 

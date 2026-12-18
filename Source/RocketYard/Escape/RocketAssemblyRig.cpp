@@ -530,6 +530,221 @@ FText ARocketSiteBase::TactileHint() const
 	return FText::GetEmpty();
 }
 
+bool ARocketSiteBase::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const UWorld* World = GetWorld();
+	const APlayerState* PS = Local ? Local->GetPlayerState() : nullptr;
+	FRocketAssemblyProgress E;
+	const TArray<ERocketAssemblyStep>& Steps = GetCurrentSteps();
+	if (!World || !PS || Steps.Num() == 0 || !GetAssemblyProgressFor(PS, E))
+	{
+		return false;
+	}
+	const double Now = World->GetTimeSeconds();
+	const int32 StepIdx = FMath::Clamp(E.StepIndex, 0, Steps.Num() - 1);
+	const ERocketAssemblyStep Kind = Steps[StepIdx];
+
+	// ---- what changed since the last frame (one-off events become a short status)
+	FRigHudMemory& M = HudMemory;
+	if (!M.bInit || M.PartId != E.PartId)
+	{
+		M = FRigHudMemory();
+		M.bInit = true;
+		M.PartId = E.PartId;
+		M.LastTime = Now;
+		M.Step = E.StepIndex;
+		M.Bolts = E.BoltsDone;
+		M.Beads = E.WeldBead;
+		M.Strips = E.StripCount;
+		M.Overflows = E.OverflowCount;
+		M.Overheats = E.OverheatCount;
+		M.Misses = E.MissCount;
+	}
+	const float Dt = FMath::Clamp(static_cast<float>(Now - M.LastTime), 0.f, 0.1f);
+	M.LastTime = Now;
+	if (E.StepIndex != M.Step) { M.Step = E.StepIndex; M.StepTime = Now; M.WeldHeat = 0.f; }
+	if (E.BoltsDone > M.Bolts) { M.BoltTime = Now; }
+	M.Bolts = E.BoltsDone;
+	if (E.StripCount != M.Strips) { M.Strips = E.StripCount; M.StripTime = Now; }
+	if (E.OverflowCount != M.Overflows) { M.Overflows = E.OverflowCount; M.OverflowTime = Now; }
+	if (E.OverheatCount != M.Overheats) { M.Overheats = E.OverheatCount; M.OverheatTime = Now; }
+	if (E.MissCount != M.Misses) { M.Misses = E.MissCount; M.MissTime = Now; }
+	// The seam's heat, followed with the server's rates: the arc heats it, a new bead takes most of it away, off cools it
+	if (E.WeldBead > M.Beads) { M.WeldHeat *= 0.25f; }
+	M.Beads = E.WeldBead;
+	switch (E.WeldState)
+	{
+	case ERocketWeldState::Arc:
+		M.WeldHeat = FMath::Min(0.99f, M.WeldHeat + Dt / FMath::Max(0.1f, WeldOverheatTime));
+		break;
+	case ERocketWeldState::Overheated:
+		M.WeldHeat = bLocalHeld ? 1.f : FMath::Max(0.05f, M.WeldHeat - Dt / FMath::Max(0.1f, WeldCoolTime));
+		break;
+	default:
+		M.WeldHeat = FMath::Max(0.f, M.WeldHeat - Dt / FMath::Max(0.1f, WeldCoolTime));
+		break;
+	}
+	auto Recent = [Now](double T, double Window) { return Now - T < Window; };
+	auto AddMeter = [&Out](const TCHAR* Label, float Value, ERYTactileHudTone Tone, float ZoneMin, float ZoneMax, const FString& ValueText)
+	{
+		FRYTactileHudMeter& Meter = Out.Meters.AddDefaulted_GetRef();
+		Meter.Label = FText::FromString(Label);
+		Meter.Value = FMath::Clamp(Value, 0.f, 1.f);
+		Meter.ZoneMin = ZoneMin;
+		Meter.ZoneMax = ZoneMax;
+		Meter.Tone = Tone;
+		Meter.ValueText = FText::FromString(ValueText);
+	};
+	auto SetStatus = [&Out](const TCHAR* S, ERYTactileHudTone Tone)
+	{
+		Out.Status = FText::FromString(S);
+		Out.StatusTone = Tone;
+	};
+	auto AddControl = [&Out](const TCHAR* Key, const TCHAR* Action, bool bHighlight)
+	{
+		Out.Controls.Emplace(FText::FromString(Key), FText::FromString(Action), bHighlight);
+	};
+
+	Out.Subtitle = FText::FromString(FString::Printf(TEXT("%s - adim %d/%d"), *GetPartLabel(E.PartId), StepIdx + 1, Steps.Num()));
+	const bool bStepJustDone = Recent(M.StepTime, 1.2);
+
+	switch (Kind)
+	{
+	case ERocketAssemblyStep::Bolt:
+	{
+		const int32 Need = FMath::Max(1, BoltsPerStep);
+		const int32 Done = FMath::Clamp(E.BoltsDone, 0, Need);
+		Out.Title = FText::FromString(TEXT("ROKET - CIVATA"));
+		Out.Progress = static_cast<float>(Done) / Need;
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("%d/%d civata"), Done, Need));
+		// Since the last turn this machine saw (later than the server's, so it errs on the safe side)
+		const float Since = static_cast<float>(Now - M.BoltTime);
+		const float Ready = BoltMinInterval > 0.f ? FMath::Clamp(Since / BoltMinInterval, 0.f, 1.f) : 1.f;
+		const bool bWait = Done > 0 && Ready < 1.f;
+		AddMeter(TEXT("SIKMA"), Out.Progress, ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Done, Need));
+		AddMeter(TEXT("DIS (YAVAS SIK)"), Ready, bWait ? ERYTactileHudTone::Bad : ERYTactileHudTone::Good, 1.f, 1.f, bWait ? FString(TEXT("BEKLE")) : FString(TEXT("HAZIR")));
+		if (bStepJustDone)
+		{
+			SetStatus(TEXT("Adim tamam!"), ERYTactileHudTone::Good);
+		}
+		else if (Recent(M.StripTime, 1.6))
+		{
+			SetStatus(TEXT("Yalama oldu! Bastan, yavas sik"), ERYTactileHudTone::Bad);
+		}
+		else if (Recent(M.MissTime, 1.0))
+		{
+			SetStatus(TEXT("Iska! Parlayan civataya nisan al"), ERYTactileHudTone::Warn);
+		}
+		else if (bWait)
+		{
+			SetStatus(TEXT("Yavas... dis yalanmasin"), ERYTactileHudTone::Warn);
+		}
+		else if (Recent(M.BoltTime, 0.8))
+		{
+			SetStatus(TEXT("Civata oturdu!"), ERYTactileHudTone::Good);
+		}
+		else
+		{
+			SetStatus(TEXT("Parlayan civatayi sik"), ERYTactileHudTone::Neutral);
+		}
+		AddControl(TEXT("LMB"), TEXT("Civatayi cevir"), !bWait);
+		AddControl(TEXT("Mouse"), TEXT("Parlayan civataya nisan al"), false);
+		break;
+	}
+	case ERocketAssemblyStep::Weld:
+	{
+		const int32 N = FMath::Max(1, GetWeldBeadCount());
+		const int32 Beads = FMath::Clamp(E.WeldBead, 0, N);
+		const float Heat = M.WeldHeat;
+		Out.Title = FText::FromString(TEXT("ROKET - KAYNAK"));
+		Out.Progress = static_cast<float>(Beads) / N;
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("Dikis %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
+		AddMeter(TEXT("DIKIS"), Out.Progress, ERYTactileHudTone::Good, -1.f, -1.f, FString::Printf(TEXT("%d/%d"), Beads, N));
+		const ERYTactileHudTone HeatTone = (E.WeldState == ERocketWeldState::Overheated || Heat > 0.85f) ? ERYTactileHudTone::Bad
+			: (Heat > 0.6f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good);
+		AddMeter(TEXT("TORC ISISI"), Heat, HeatTone, 0.f, 0.6f, E.WeldState == ERocketWeldState::Overheated ? FString(TEXT("ASIRI")) : FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Heat * 100.f)));
+		bool bHoldHint = false;
+		if (bStepJustDone)
+		{
+			SetStatus(TEXT("Adim tamam!"), ERYTactileHudTone::Good);
+		}
+		else
+		{
+			switch (E.WeldState)
+			{
+			case ERocketWeldState::Overheated:
+				SetStatus(TEXT("Asiri isindi! Birak, sogusun"), ERYTactileHudTone::Bad);
+				break;
+			case ERocketWeldState::Cut:
+				SetStatus(TEXT("Ark kesildi! Dikise geri don"), ERYTactileHudTone::Bad);
+				break;
+			case ERocketWeldState::Arc:
+				if (Heat > 0.6f)
+				{
+					SetStatus(TEXT("Dikkat: isiniyor! Ilerle!"), ERYTactileHudTone::Warn);
+				}
+				else
+				{
+					SetStatus(TEXT("Dikiste! Saga dogru gezdir"), ERYTactileHudTone::Good);
+				}
+				break;
+			default:
+				bHoldHint = true;
+				SetStatus(Recent(M.OverheatTime, 3.0) && Heat > 0.05f ? TEXT("Soguyor...") : TEXT("Dikisin soluna nisan al, bas"), ERYTactileHudTone::Neutral);
+				break;
+			}
+		}
+		AddControl(TEXT("LMB"), TEXT("Basili tut: ark"), bHoldHint && E.WeldState != ERocketWeldState::Overheated);
+		AddControl(TEXT("Mouse"), TEXT("Torcu dikis boyunca gezdir"), E.WeldState == ERocketWeldState::Arc || E.WeldState == ERocketWeldState::Cut);
+		break;
+	}
+	case ERocketAssemblyStep::Fuel:
+	{
+		const float Fuel = FMath::Clamp(E.Fuel, 0.f, 1.f);
+		const bool bInBand = Fuel >= FuelMin && Fuel <= FuelMax;
+		Out.Title = FText::FromString(TEXT("ROKET - YAKIT"));
+		Out.Progress = FuelMin > 0.f ? FMath::Clamp(Fuel / FuelMin, 0.f, 1.f) : 1.f;
+		Out.ProgressText = FText::FromString(FString::Printf(TEXT("Depo %d%%"), FMath::RoundToInt(Fuel * 100.f)));
+		const ERYTactileHudTone GaugeTone = bInBand ? ERYTactileHudTone::Good
+			: (Fuel > FuelMax - 0.001f ? ERYTactileHudTone::Bad : (Fuel >= FuelMin - 0.12f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Neutral));
+		AddMeter(TEXT("BASINC"), Fuel, GaugeTone, FuelMin, FuelMax, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Fuel * 100.f)));
+		if (bStepJustDone)
+		{
+			SetStatus(TEXT("Depo tamam!"), ERYTactileHudTone::Good);
+		}
+		else if (Recent(M.OverflowTime, 2.0))
+		{
+			SetStatus(TEXT("Tasti! Yakit dokuldu, bastan"), ERYTactileHudTone::Bad);
+		}
+		else if (E.bPumping && bInBand)
+		{
+			SetStatus(TEXT("Yesilde! Simdi birak!"), ERYTactileHudTone::Good);
+		}
+		else if (E.bPumping && Fuel >= FuelMin - 0.12f)
+		{
+			SetStatus(TEXT("Dikkat: yaklasiyor!"), ERYTactileHudTone::Warn);
+		}
+		else if (E.bPumping)
+		{
+			SetStatus(TEXT("Pompaliyor..."), ERYTactileHudTone::Neutral);
+		}
+		else if (Recent(M.MissTime, 1.2))
+		{
+			SetStatus(TEXT("Hortumu deponun agzina tut"), ERYTactileHudTone::Warn);
+		}
+		else
+		{
+			SetStatus(TEXT("Deponun agzina nisan al, bas"), ERYTactileHudTone::Neutral);
+		}
+		AddControl(TEXT("LMB"), E.bPumping ? TEXT("Yesilde birak") : TEXT("Basili tut: pompala"), E.bPumping ? bInBand : true);
+		AddControl(TEXT("Mouse"), TEXT("Hortumu deponun agzinda tut"), false);
+		break;
+	}
+	}
+	AddControl(TEXT("E"), TEXT("Tezgahtan ayril"), false);
+	return true;
+}
+
 FVector ARocketSiteBase::TactileAnchor() const
 {
 	return RigRoot ? RigRoot->GetComponentLocation() : GetActorLocation();

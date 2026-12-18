@@ -750,6 +750,10 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 		WeakSpotInner->SetVisibility(true);
 	}
 	LastHitFXTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
+	if (UCOMP_PrisonerTools* Tools = (Chopper && Chopper->IsLocallyControlled()) ? Chopper->GetToolsComponent() : nullptr)
+	{
+		Tools->NoteLocalToolHit(this, Kind, 0); // G-18: the chopper's HUD
+	}
 	if (!bShow)
 	{
 		return;

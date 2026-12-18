@@ -61,6 +61,8 @@ public:
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual FText TactileHint() const override;
+	/** G-18: the meat on the grill for the HUD (doneness raw -> golden -> burnt with the perfect band, the side) */
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_CookState, BlueprintReadOnly, Category = "RocketYard|Cooking")
 	FRYCookState CookState;
@@ -144,4 +146,8 @@ protected:
 	float SizzleTimer = 0.f;
 	float FlipAnim = 0.f;
 	int32 SeenFlips = 0;
+
+	// G-18, the cook's machine: when the HUD last saw the meat flipped (cosmetic only)
+	mutable int32 HudFlips = -1;
+	mutable double HudFlipTime = -100.0;
 };
