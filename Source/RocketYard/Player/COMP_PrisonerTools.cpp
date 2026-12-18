@@ -1236,11 +1236,15 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		if (EquippedToolSlot == 3 && ActiveFishingBobber && ActiveFishingBobber->BobberState == EFishingBobberState::Reeling)
 		{
 			const float T = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
-			const float Tension = ActiveFishingBobber->ReelSpeed;
+			// G-15: the rod bends with the line's tension and is dragged to the side the fish pulls
+			const float Tension = FMath::Max(ActiveFishingBobber->ReelSpeed * 0.6f, ActiveFishingBobber->LineTension);
+			const float Pull = ActiveFishingBobber->FishPull;
 			const float TugFreq = 12.f + Tension * 10.f;
 			FRotator ReelRot = BaseToolRelRot;
 			ReelRot.Pitch += -4.f + Tension * 10.f + FMath::Sin(T * TugFreq) * (1.2f + Tension * 2.8f);
 			ReelRot.Roll += FMath::Cos(T * (TugFreq * 0.7f)) * (1.0f + Tension * 2.0f);
+			ReelRot.Yaw += Pull * (6.f + 8.f * Tension);
+			ReelRot.Roll += Pull * 9.f;
 			Prisoner()->EquippedToolMesh->SetRelativeRotation(ReelRot);
 			Prisoner()->EquippedToolMesh->SetRelativeLocation(BaseToolRelLoc + FVector(-Tension * 3.5f, 0.f, Tension * 2.0f));
 		}
