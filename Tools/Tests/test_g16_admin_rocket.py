@@ -80,7 +80,8 @@ def c_finished():
                 stage(k) == READY and pct >= 99.9 and gs(k).get_editor_property("rocket_stage") == READY)
     r = rocket(1)
     c = r.get_actor_location()
-    T.capture(1, unreal.Vector(c.x + 1500.0, c.y + 1500.0, c.z + 900.0), unreal.Vector(c.x, c.y, c.z + 400.0), "rocket_finished_client_view")
+    # the rocket stands in the underground silo workshop (pad ~455 behind the console): look from inside the workshop
+    T.capture(1, unreal.Vector(c.x + 600.0, c.y + 900.0, c.z + 400.0), unreal.Vector(c.x, c.y + 455.0, c.z + 600.0), "rocket_finished_client_view")
     T.check("client: the next part is none (nothing left to build)", str(r.get_next_part_id()) == "None", str(r.get_next_part_id()))
     T.pc(0).toggle_admin_panel()
     T.shot(0, "rocket_finished")
