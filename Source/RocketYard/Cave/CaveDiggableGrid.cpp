@@ -427,13 +427,13 @@ void ACaveDiggableGrid::SpawnBlockLoot(AController* Interactor, const FVector& B
 		}
 	};
 
-	// 1. Half-buried Diamond Cluster -> player plays Precision Diamond Extract minigame to free it!
+	// 1. Half-buried Diamond Cluster -> it comes out with plain pickaxe blows (G-25)
 	if (Roll < DiamondChance)
 	{
 		SpawnEmbedded(ECaveEmbeddedFindKind::DiamondCluster);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS gorundu! [E] ile mini oyunla cikar!")), ENotifySeverity::Success);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Toprakta PARLAYAN ELMAS gorundu! Kazmayla vurup cikar!")), ENotifySeverity::Success);
 		}
 		return;
 	}

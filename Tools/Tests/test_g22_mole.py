@@ -1,12 +1,11 @@
-# Rocket Yard - G-22: the thief mole and its 2D task screen. 2 player PIE (listen server + 1 client).
-#   1) The mole robs the CLIENT (2 purple buds, 1 corn) at its feet; a moment later the whack screen opens on the client
-#      only. Both machines see the same world mole popping up and down around a few mounds (trail mounds, parted corn).
-#   2) The rules' bot plays on the client: every thing won back is given back by the server one by one, the server reaches
-#      the same result, the others saw the blows, the mole digs away and the actor goes.
-#   3) The client leaves after the first thing won back: that one stays, the rest is the mole's, the client is free.
-#   4) Nobody hits it: the time runs out, the loot is gone.
-#   5) A find's choice window is open on the client: the mole waits and the screen opens after the choice.
-#   6) The HOST is robbed once, for the screenshots (T.shot = the host's viewport).
+# Rocket Yard - the thief mole (G-22), caught with one [E] (G-25). 2 player PIE (listen server + 1 client).
+#   1) The mole robs the CLIENT (2 purple buds, 1 corn) at its feet. Both machines see it come up with the loot, change its
+#      mound now and then (trail mounds, parted corn) and hit it with the [E] trace; nothing holds the victim.
+#   2) The victim catches it, pressing twice in one frame: everything is back once, the mole dives and goes.
+#   3) The HOST catches it for the client: too far away does nothing; near, the loot goes to the client.
+#   4) Nobody catches it: it digs, dives and the loot is gone.
+#   5) ambush_seconds 100000 (other tests use it): a quiet mole, never catchable, never leaving; when its victim leaves
+#      the game it digs away.
 # Run: PIE_PLAYERS=2 Tools/Tests/run_pie_test.sh Tools/Tests/test_g22_mole.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -37,22 +36,6 @@ def stash(k):
 
 def later(target, command, delay=0.0):
     unreal.RYTestLibrary.call_later(target, command, delay)
-
-
-def tactile(k):
-    p = T.pawn(k)
-    return p.get_tactile_component() if p else None
-
-
-def screen(k):
-    c = tactile(k)
-    return c.get_task_screen() if c else None
-
-
-def state(k):
-    """game step outcome grade result"""
-    s = screen(k)
-    return [int(x) for x in str(s.debug_get_state()).split()] if s else []
 
 
 def field(k):
@@ -116,7 +99,13 @@ def place(k, dx, dy):
         unreal.RYTestLibrary.move_later(p, at, 0.0)
 
 
-def ambush(k, seconds=None):
+def mole_cdo(**props):
+    """The next moles come with these numbers"""
+    for name, value in props.items():
+        unreal.get_default_object(unreal.FarmMole).set_editor_property(name, value)
+
+
+def ambush(k):
     m = unreal.FarmMole.debug_force_ambush(spawn(k))
     S["mole"] = m
     S["seen"] = {0: set(), 1: set()}
@@ -124,13 +113,11 @@ def ambush(k, seconds=None):
     S["made"] = [field(i).get_trail_mounds_made() for i in (0, 1)]
     if valid(m):
         S["home"] = m.get_actor_location()
-        if seconds:
-            m.set_editor_property("play_seconds", seconds)
     return m
 
 
 def watch():
-    """Called while waiting: what both machines show of the world mole"""
+    """Called while waiting: what both machines show of the mole"""
     for k in (0, 1):
         for m in moles(k):
             S["seen"][k].add(st(m))
@@ -149,205 +136,150 @@ def no_mole():
     return not moles(0) and not moles(1)
 
 
-def won():
-    m = S["mole"]
-    return m.get_editor_property("items_won") if valid(m) else -1
+def catchable(k):
+    return any(m.can_be_caught() for m in moles(k))
 
 
-def server_tactile(k=1):
-    return spawn(k).get_tactile_component()
+def press_e(k, times=1):
+    """Player k's [E] hits the mole, on the server's next tick"""
+    for _ in range(times):
+        later(S["mole"], "Interact %s" % spc(k).get_path_name())
 
 
-def choice_window(k):
-    w = T.pc(k).get_top_window()
-    return w if w and w.get_class().get_name().startswith("WBP_ChoicePrompt") else None
+def trace_hits(k):
+    """The [E] trace of machine k, from 150 cm beside the mole at eye height to its head"""
+    m = live(k)[0]
+    p = m.get_visual_location()
+    hit = unreal.SystemLibrary.line_trace_single(T.world(k), p + V(110, 100, 155), p + V(0, 0, 60), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
+                                                 False, [T.pawn(0), T.pawn(1)] if k == 0 else [T.pawn(1)], unreal.DrawDebugTrace.NONE, True)
+    return bool(hit) and any(x == m for x in hit.to_tuple())
+
+
+def rob(title):
+    give(1, 2, 2)
+    S["purple"], S["hay"] = purple(1), hay(1)
+    T.check(title, valid(ambush(1)) and purple(1) == S["purple"] - 2 and hay(1) == S["hay"] - 1, "purple %d hay %d" % (purple(1), hay(1)))
+
+
+def all_back():
+    return purple(1) == S["purple"] and hay(1) == S["hay"]
+
+
+def all_gone():
+    return purple(1) == S["purple"] - 2 and hay(1) == S["hay"] - 1
 
 
 # ---------------------------------------------------------------- 1) robbed
 
 def s_setup():
+    mole_cdo(ambush_seconds=0.7, catch_seconds=60.0, peek_seconds_min=1.5, peek_seconds_max=2.0)
     for k in (0, 1):
         spawn(k).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
     for g in T.actors(0, unreal.AI_GuardPatrol):
         g.set_actor_location(g.get_actor_location() + V(0, 40000, 0), False, True)
     place(1, 0, 0)
-    place(0, -500, 200)
+    place(0, -900, 200)
 
 
 def s_rob():
-    give(1, 2, 2)
-    S["purple"], S["hay"] = purple(1), hay(1)
-    m = ambush(1)
-    T.check("the mole came up at the client's feet", valid(m) and (m.get_actor_location() - spawn(1).get_actor_location()).length() < 300)
+    rob("the mole robbed the client: 2 buds and 1 corn left the stash")
+    m = S["mole"]
     if not valid(m):
         return
     took = [str(i.item_id) for i in m.get_editor_property("stolen_items")]
-    T.check("it took 3 things, the most valuable first", took == ["Weed_Purple", "Weed_Purple", "Hay"], str(took))
-    T.check("they left the client's stash", purple(1) == S["purple"] - 2 and hay(1) == S["hay"] - 1, "purple %d hay %d" % (purple(1), hay(1)))
+    T.check("the most valuable first", took == ["Weed_Purple", "Weed_Purple", "Hay"], str(took))
+    T.check("it came up at the client's feet", (m.get_actor_location() - spawn(1).get_actor_location()).length() < 300)
     T.check("a second mole does not rob the same prisoner at once", unreal.FarmMole.debug_force_ambush(spawn(1)) is None)
-    T.check("the screen is not open in the first moment", screen(1) is None)
-
-
-def c_open():
-    T.check("the whack screen is open on the client", screen(1) is not None, str(state(1)))
-    T.check("no screen on the host", screen(0) is None)
-    T.check("the server runs its own copy of the rules", str(server_tactile().debug_server_task_state()) != "", str(server_tactile().debug_server_task_state()))
-    T.check("the client works at the mole", valid(S["mole"]) and server_tactile().get_active_station() == S["mole"])
+    T.check("not catchable in the first moment", not m.can_be_caught())
 
 
 def c_world():
     for k in (0, 1):
-        T.check("%s: the world mole pops up and dashes between mounds" % T.side(k), {"PEEKING", "SNEAKING"} <= S["seen"][k], str(S["seen"][k]))
+        T.check("%s: it peeks and dashes between mounds" % T.side(k), {"PEEKING", "SNEAKING"} <= S["seen"][k], str(S["seen"][k]))
         T.check("%s: it leaves dirt mounds" % T.side(k), field(k).get_trail_mounds_made() > S["made"][k])
         v = unreal.MaterialLibrary.get_vector_parameter_value(T.world(k), unreal.load_asset(MPC), "Mole0")
         T.check("%s: the corn parts around it" % T.side(k), v.a > 0 and (V(v.r, v.g, 0) - V(S["home"].x, S["home"].y, 0)).length() < 260, "%.2f" % v.a)
+        T.check("%s: the loot is shown" % T.side(k), live(k)[0].get_editor_property("has_stolen_loot"))
+        T.check("%s: the [E] trace hits it" % T.side(k), trace_hits(k))
+        T.check("%s: the prompt" % T.side(k), "Kostebegi Yakala" in str(live(k)[0].get_interact_prompt()), str(live(k)[0].get_interact_prompt()))
     T.check("it stays near the victim", S["far"] < 260, "%.0f cm" % S["far"])
+    T.check("nothing holds the victim", spawn(1).get_tactile_component().get_active_station() is None and not spawn(1).is_tased())
     p = S["mole"].get_visual_location()
-    S["cam"] = (p + V(-330, -260, 240), p + V(0, 0, 40))
-    T.capture(0, S["cam"][0], S["cam"][1], "_warm")
+    T.capture(0, p + V(-330, -260, 240), p + V(0, 0, 40), "mole_seen_by_the_host")
 
 
-def s_bot():
-    T.capture(0, S["cam"][0], S["cam"][1], "world_mole_seen_by_the_host")
-    S["given"] = []
-    screen(1).debug_set_bot(True)
+# ---------------------------------------------------------------- 2) the victim catches it
 
-
-# ---------------------------------------------------------------- 2) the bot wins everything back
-
-def all_won():
-    """Every step of the give-back is seen on the server"""
-    n = purple(1) + hay(1) - (S["purple"] - 2) - (S["hay"] - 1)
-    if not S["given"] or S["given"][-1] != n:
-        S["given"].append(n)
-    return server_tactile().get_active_station() is None
-
-
-def c_won():
-    comp = server_tactile()
-    out, grade = comp.get_editor_property("last_task_outcome"), comp.get_editor_property("last_task_grade")
-    T.check("the server's rules: all 3 won back", out == 1 and grade == 3, "outcome %d grade %d" % (out, grade))
-    T.check("the server gave them back one by one", S["given"] == [0, 1, 2, 3], str(S["given"]))
-    T.check("to where they came from", purple(1) == S["purple"] and hay(1) == S["hay"], "purple %d hay %d" % (purple(1), hay(1)))
+def c_caught(who):
+    T.check("%s: everything is back with the client, once" % who, all_back(), "purple %d/%d hay %d/%d" % (purple(1), S["purple"], hay(1), S["hay"]))
     for k in (0, 1):
-        T.check("%s: the blow was seen on the world mole" % T.side(k), "DAZED" in S["seen"][k], str(S["seen"][k]))
+        T.check("%s: seen dazed, without loot, not catchable any more" % T.side(k),
+                "DAZED" in S["seen"][k] and not catchable(k) and not any(m.get_editor_property("has_stolen_loot") for m in moles(k)), str(S["seen"][k]))
 
 
-def c_card():
-    s = state(1)
-    T.check("the client's copy reached the same result and shows the card", len(s) >= 5 and s[2] == 1 and s[3] == 3 and s[4] == 1, str(s))
+def c_dived():
+    for k in (0, 1):
+        T.check("%s: caught, it dived at once" % T.side(k), "GONE" in S["seen"][k] and "BURROWING" not in S["seen"][k], str(S["seen"][k]))
 
 
-def c_gone():
+# ---------------------------------------------------------------- 3) the host catches it for the client
+
+def s_far():
+    S["host_had"] = (purple(0), hay(0))
+    press_e(0)
+
+
+def c_far():
+    T.check("the host is too far away: nothing happens", valid(S["mole"]) and S["mole"].get_editor_property("catchable") and all_gone())
+    unreal.RYTestLibrary.move_later(spawn(0), S["mole"].get_actor_location() + V(120, 0, 100), 0.0)
+
+
+def c_helped():
+    c_caught("the host caught it")
+    T.check("the host got nothing of it", (purple(0), hay(0)) == S["host_had"])
+
+
+# ---------------------------------------------------------------- 4) nobody catches it
+
+def s_rob_short():
+    mole_cdo(catch_seconds=5.0)
+    rob("robbed, 5 s to catch it")
+
+
+def c_timeout():
+    T.check("the loot is gone", all_gone(), "purple %d hay %d" % (purple(1), hay(1)))
     for k in (0, 1):
         T.check("%s: it dug itself in before it went" % T.side(k), {"BURROWING", "GONE"} <= S["seen"][k], str(S["seen"][k]))
 
 
-# ---------------------------------------------------------------- 3) leaving early
+# ---------------------------------------------------------------- 5) the quiet mole, and a victim who leaves
 
-def s_rob_again():
-    give(1, 2, 2)
-    S["purple"], S["hay"] = purple(1), hay(1)
-    T.check("robbed again", valid(ambush(1)))
-
-
-def s_bot_on():
-    screen(1).debug_set_bot(True)
+def s_rob_quiet():
+    mole_cdo(ambush_seconds=100000.0, catch_seconds=3.0)
+    rob("robbed by a quiet mole")
+    press_e(1)
 
 
-def s_leave():
-    S["won"] = won()
-    later(tactile(1), "LocalRequestEnd")
-
-
-def c_left():
-    n = purple(1) + hay(1)
-    S["won"] = max(S["won"], won())
-    T.check("leaving closes the screen", screen(1) is None)
-    T.check("and frees the client on both machines", server_tactile().get_active_station() is None and tactile(1).get_active_station() is None)
-    T.check("what was won stays, the rest is the mole's", 1 <= S["won"] < 3 and n == S["purple"] + S["hay"] - 3 + S["won"],
-            "won %d, has %d of %d" % (S["won"], n, S["purple"] + S["hay"]))
-    T.check("the mole digs away", valid(S["mole"]) and st(S["mole"]) in ("DAZED", "BURROWING", "GONE"), st(S["mole"]) if valid(S["mole"]) else "gone")
-
-
-# ---------------------------------------------------------------- 4) the time runs out
-
-def s_rob_short():
-    give(1, 2, 2)
-    S["purple"], S["hay"] = purple(1), hay(1)
-    T.check("robbed, 6 s to play", valid(ambush(1, 6.0)))
-
-
-def c_timeout():
-    comp = server_tactile()
-    T.check("the time ran out", comp.get_editor_property("last_task_outcome") == 2 and comp.get_editor_property("last_task_grade") == 0)
-    T.check("the loot is gone", purple(1) == S["purple"] - 2 and hay(1) == S["hay"] - 1)
-
-
-# ---------------------------------------------------------------- 5) another window is open
-
-def s_offer():
-    unreal.RYTestLibrary.offer_contraband_later(spc(1), item("Diamond", "Elmas", CAT.CONTRABAND, 120))
-
-
-def s_rob_busy():
-    give(1, 1, 0)
-    T.check("robbed while the choice window is open", choice_window(1) is not None and valid(ambush(1)))
-
-
-def c_waits():
-    T.check("the choice window is still up, no whack screen", choice_window(1) is not None and screen(1) is None)
-    T.check("the mole waits with the loot", valid(S["mole"]) and S["mole"].is_live() and st(S["mole"]) != "BURROWING")
-    later(choice_window(1), "ChooseStealToStash")
-
-
-def s_leave_busy():
-    later(tactile(1), "LocalRequestEnd")
-
-
-# ---------------------------------------------------------------- 6) the host plays (pictures)
-
-def s_host():
-    place(1, -700, 500)
-    place(0, 0, 0)
-
-
-def s_host_rob():
-    give(0, 1, 2)
-    T.check("the host is robbed", valid(ambush(0)))
-
-
-def s_host_bot():
-    T.shot(0, "screen_start")
-    screen(0).debug_set_bot(True)
-
-
-def host_hit():
-    m = S["mole"]
-    return valid(m) and st(m) == "DAZED"
+def c_quiet():
+    T.check("it is still out, not catchable on both machines, with the loot",
+            bool(live(0)) and bool(live(1)) and not catchable(0) and not catchable(1) and all_gone() and "BURROWING" not in S["seen"][0])
+    T.check("the [E] trace passes through it", not trace_hits(0) and not trace_hits(1))
+    T.disconnect_client(1)
 
 
 steps = [
     (3.0, s_setup), (1.5, s_rob),
-    ("until", 5.0, until(lambda: screen(1) is not None), "the client's screen is open"), (0.6, c_open),
-    ("until", 8.0, until(lambda: all({"PEEKING", "SNEAKING"} <= S["seen"][k] for k in (0, 1))), "both machines saw it move"),
-    (0.2, c_world), (0.2, s_bot),
-    ("until", 40.0, until(all_won), "the bot is done"), (0.4, watch), (0.1, c_won), (0.9, watch), (0.3, watch), (0.3, watch), (1.0, c_card),
-    ("until", 10.0, until(no_mole), "the mole is gone"), (0.1, c_gone),
-    ("until", 12.0, lambda: screen(1) is None, "the screen closed by itself"),
-    (0.5, s_rob_again), ("until", 5.0, lambda: screen(1) is not None, "the screen for the second theft"), (0.5, s_bot_on),
-    ("until", 30.0, lambda: won() >= 1, "the first thing won back"), (0.05, s_leave), (0.8, c_left),
-    ("until", 10.0, no_mole, "the mole left with the rest"),
-    (0.5, s_rob_short), ("until", 5.0, lambda: screen(1) is not None, "the screen for the third theft"),
-    ("until", 12.0, lambda: server_tactile().get_active_station() is None, "the time is over"), (0.5, c_timeout),
-    ("until", 15.0, lambda: no_mole() and screen(1) is None, "the mole and the screen are gone"),
-    (0.5, s_offer), ("until", 5.0, lambda: choice_window(1) is not None, "the choice window"), (0.3, s_rob_busy), (3.0, c_waits),
-    ("until", 6.0, lambda: screen(1) is not None, "the screen opens after the choice"), (1.5, s_leave_busy),
-    ("until", 10.0, no_mole, "the mole is gone again"),
-    (0.5, s_host), (1.0, s_host_rob), (0.35, lambda: T.shot(0, "world_mole_at_the_feet")),
-    ("until", 5.0, lambda: screen(0) is not None, "the host's screen"), (1.6, s_host_bot),
-    ("until", 20.0, host_hit, "the host's first hit"), (0.05, lambda: T.shot(0, "screen_hit")), (1.2, lambda: T.shot(0, "screen_item_home")),
-    ("until", 40.0, lambda: server_tactile(0).get_active_station() is None, "the host is done"), (1.8, lambda: T.shot(0, "screen_result")),
-    (1.0, lambda: None),
+    ("until", 15.0, until(lambda: all({"PEEKING", "SNEAKING"} <= S["seen"][k] for k in (0, 1)) and catchable(0) and catchable(1)), "both machines saw it move"),
+    (0.3, c_world), (0.1, lambda: press_e(1, 2)),
+    ("until", 3.0, until(lambda: all("DAZED" in S["seen"][k] for k in (0, 1))), "caught on both machines"), (0.1, lambda: c_caught("the victim caught it")),
+    ("until", 6.0, until(no_mole), "the mole is gone"), (0.1, c_dived),
+    (0.5, lambda: rob("robbed again")), ("until", 5.0, until(lambda: catchable(0) and catchable(1)), "catchable"),
+    (0.1, s_far), (0.5, c_far), ("until", 8.0, until(lambda: catchable(0)), "up beside the host"), (0.4, lambda: press_e(0)),
+    ("until", 3.0, until(lambda: all("DAZED" in S["seen"][k] for k in (0, 1))), "the host caught it"), (0.1, c_helped),
+    ("until", 6.0, until(no_mole), "the mole is gone again"),
+    (0.5, s_rob_short), ("until", 12.0, until(no_mole), "the mole left with the loot"), (0.1, c_timeout),
+    (0.5, s_rob_quiet), (5.0, watch), (0.1, c_quiet),
+    ("until", 25.0, lambda: not moles(0), "the victim left the game: the mole digs away"),
+    (0.5, lambda: None),
 ]
 T.run("g22_mole", steps)

@@ -27,8 +27,6 @@ struct FRYCaveDigState
 	UPROPERTY(BlueprintReadOnly) double SpotStartServerTime = 0.0;
 	UPROPERTY(BlueprintReadOnly) float SpotTimeLimit = 0.f;
 	UPROPERTY(BlueprintReadOnly) double SessionStartServerTime = 0.0;
-	/** The vein's mode at the start (VeinMode itself is not replicated on embedded finds' first frames) */
-	UPROPERTY(BlueprintReadOnly) bool bDiamond = false;
 	/** The rock face the dig is laid out on: the 520 x 250 dig area maps onto it at Scale cm per unit */
 	UPROPERTY(BlueprintReadOnly) FVector FaceCenter = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly) FVector FaceNormal = FVector::ForwardVector;
@@ -41,7 +39,7 @@ UENUM(BlueprintType)
 enum class ECaveVeinMode : uint8
 {
 	WeakSpotCrack		UMETA(DisplayName = "Catlak Vurusu (Normal Damar)"),
-	PrecisionDiamond	UMETA(DisplayName = "Hassas Elmas Sokme (Derin Oda)")
+	PrecisionDiamond	UMETA(DisplayName = "Elmas Damari (Kazmayla Kirilir)")
 };
 
 UCLASS(Blueprintable)
@@ -132,6 +130,23 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Cave")
 	double CooldownEndServerTime = 0.0;
 
+	// ---- G-25: a diamond is broken out with the plain pickaxe, like the mine's ore (no session, no mini-game) ----
+
+	/** Whether this vein holds a diamond: worked with the pickaxe's own swings, never as a weak-spot dig */
+	virtual bool IsDiamond() const { return VeinMode == ECaveVeinMode::PrecisionDiamond; }
+
+	/** Server: one landed pickaxe blow of Miner on the diamond (the swing already checked range, stamina and pace).
+	 *  Blows of several prisoners add up; the last one frees the diamond and gets it offered. */
+	void ApplyPickaxeHit(ACH_Prisoner* Miner, const FVector& HitLocation);
+
+	/** Pickaxe blows a diamond takes (the mine's iron ore takes 5) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
+	int32 DiamondMaxHits = 8;
+
+	/** Blows landed on the diamond so far (the rock shrinks with them) */
+	UPROPERTY(ReplicatedUsing = OnRep_VeinState, BlueprintReadOnly, Category = "RocketYard|Cave")
+	int32 DiamondHits = 0;
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Cave")
 	bool IsActiveMiner(const AController* Controller) const;
 
@@ -149,18 +164,13 @@ public:
 	// [E] starts a tactile session. Weak spot: a glowing crack shows on the rock face, LMB swings the pickaxe and
 	// the server checks where its own view ray meets the face (the same crack layout and judge as F5-07, the click
 	// position now comes from the server's aim).
-	// G-22: the diamond is freed on a 2D task screen (UI/TaskScreen/RYTaskDiamond): the server runs the same rules, and
-	// everybody else still sees and hears the blows on the rock.
 
-	virtual ERYTask TaskGame() const override;
-	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
-	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual float TactileRange() const override { return MaxMineDistance; }
 	virtual FText TactileHint() const override;
-	/** G-18: the dig for the HUD (hits, misses, the crack's time left) from the replicated DigState; the diamond's screen has its own */
+	/** G-18: the dig for the HUD (hits, misses, the crack's time left) from the replicated DigState */
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	UPROPERTY(ReplicatedUsing = OnRep_DigState, BlueprintReadOnly, Category = "RocketYard|Cave")
@@ -194,11 +204,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
 	float TactileHitMargin = 6.f;
 
-	/** Diamond: longest one screen may stay open (an idle miner is called off TactileMaxSessionSeconds after the last blow) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
-	float DiamondMaxSessionSeconds = 120.f;
-
-	/** Optional art: the blow, the crack mark, the diamond crack (null: built-in shapes, bursts and sounds) */
+	/** Optional art: the blow, the crack mark, the diamond coming free (null: built-in shapes, bursts and sounds) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<USoundBase> StrikeSound;
 
@@ -206,7 +212,7 @@ public:
 	TObjectPtr<UNiagaraSystem> StrikeNiagara;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UNiagaraSystem> DiamondCrackNiagara;
+	TObjectPtr<UNiagaraSystem> DiamondFreeNiagara;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UStaticMesh> CrackMarkMesh;
@@ -233,16 +239,24 @@ protected:
 	UFUNCTION()
 	void OnRep_DigState();
 
-	/** Diamond: the name of what a clean dig frees (for the result card) */
-	virtual FText DiamondFindName() const;
+	/** Server: the diamond is out. Spends the vein and offers the find to Miner */
+	virtual void GiveDiamond(APC_PrisonerController* Miner);
 
-	/** One blow's effect for everyone. Kind: 0 crack hit, 1 bare rock; the diamond's blows (not played for the miner, whose
-	 *  screen shows them): 2 diamond cracked, 3 lock stone broke, 4 lock stone cracked, 5 a light tap or bare rock */
+	/** Sets the rock's size from its state (spent, or chipped down by the blows on a diamond) */
+	void ApplyVeinVisuals();
+
+	/** The rock's full size */
+	FVector BaseMeshScale = FVector::OneVector;
+
+	/** One blow's effect for everyone. Kind: 0 crack hit, 1 bare rock, 2 a pickaxe blow on a diamond (Count: blows so far) */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_StrikeFx(FVector_NetQuantize Loc, FVector_NetQuantizeNormal Normal, uint8 Kind, uint8 Count, APawn* Striker);
 
+	/** The diamond came free. Reliable: an embedded find is gone right after it, and a queued effect would be lost with it */
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_DiamondFreed(FVector_NetQuantize Loc, FVector_NetQuantizeNormal Normal, APawn* Striker);
+
 private:
-	void ApplyVeinVisuals();
 	void HandleRespawnTimer();
 	void RefreshStaleLock();
 	double GetCurrentWorldTime() const;
@@ -258,7 +272,6 @@ private:
 	double WeakSpotStart = 0.0;
 	bool bWeakSpotReady = false;
 	void ApplyWeakSpotTimeouts(double Now);
-	FVector BaseMeshScale = FVector::OneVector;
 
 	// G-15
 	void BeginTactileDig(AController* Interactor);

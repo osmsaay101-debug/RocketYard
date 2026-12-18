@@ -3,7 +3,7 @@
 # prisoner swings the pickaxe (LMB) and the server takes the point where ITS OWN view ray meets the rock. The crack
 # layout and the judge are F5-07's (session id -> crack, server clock -> time limit). The client's prisoner:
 #   blow on bare rock -> miss (server), blow on the crack -> hit (server), let a crack run out -> miss (server clock)
-#   a forged "all hits" list and a forged screen click (the old ways) -> refused, the dig goes on
+#   a forged screen click (the old way) -> refused, the dig goes on
 #   4 hits -> the server pays out, the find comes out of the wall, the session ends, walking is back
 # A second dig: blows faster than a swing are dropped, a silent run-out is counted by the server, walking off ends it.
 import os, sys, unreal
@@ -169,13 +169,12 @@ def c_timeout():
 
 def s_forge():
     pc = srv_copy().get_controller()
-    pc.server_report_cave_mini_game_result(S["dig"], S["sid"], [1, 1, 1, 1, 1, 1])  # the old cheat: a list of hits
     mn, mx = unreal.CaveWorkNode.get_weak_spot_rect_for(S["sid"], S["dig"].get_editor_property("dig_state").spot_index, 1)
     pc.server_cave_weak_spot_click(S["dig"], S["sid"], unreal.Vector2D((mn.x + mx.x) / 2, (mn.y + mx.y) / 2))  # a screen click
 
 
 def c_forge():
-    T.check("a forged list of hits and a forged screen click are refused: no payout, the dig goes on %s" % (tally(),),
+    T.check("a forged screen click is refused: no payout, the dig goes on %s" % (tally(),),
             tally() == (1, 2) and S["dig"].get_editor_property("is_being_mined") and stone_count(srv_copy()) == S["stone0"])
 
 

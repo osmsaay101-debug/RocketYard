@@ -60,14 +60,12 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|Cave")
 	TSubclassOf<UWBP_CaveWeakSpotMiniGame> CaveWeakSpotClass;
 
+	/** G-25: never opened any more (a diamond takes plain pickaxe blows); kept because BP_PrisonerController_K2 names it */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|Cave")
 	TSubclassOf<UWBP_CaveDiamondExtractMiniGame> CaveDiamondExtractClass;
 
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
 	void Client_OpenCaveMiniGame(ACaveWorkNode* CaveNode, int32 SessionId);
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
-	void Server_ReportCaveMiniGameResult(ACaveWorkNode* CaveNode, int32 SessionId, const TArray<uint8>& HitResults);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Cave")
 	void Server_CancelCaveMiniGame(ACaveWorkNode* CaveNode);
@@ -226,9 +224,6 @@ public:
 
 	UFUNCTION(Exec)
 	void K2_TestWeakSpot();
-
-	UFUNCTION(Exec)
-	void K2_TestDiamondExtract();
 
 protected:
 	virtual void BeginPlay() override;

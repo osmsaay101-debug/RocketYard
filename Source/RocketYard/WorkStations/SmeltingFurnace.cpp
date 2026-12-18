@@ -8,14 +8,13 @@
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Engine/World.h"
+#include "GameFramework/GameStateBase.h"
 #include "TimerManager.h"
 #include "Kismet/GameplayStatics.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundBase.h"
-#include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
-#include "UI/TaskScreen/RYTaskSmelting.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -33,6 +32,12 @@ namespace
 	{
 		return Heat < 0.6f ? FLinearColor::LerpUsingHSV(HeatCold, HeatBand, FMath::Clamp(Heat / 0.6f, 0.f, 1.f))
 		                   : FLinearColor::LerpUsingHSV(HeatBand, HeatHot, FMath::Clamp((Heat - 0.6f) / 0.4f, 0.f, 1.f));
+	}
+
+	double FurnaceServerTime(const UWorld* World)
+	{
+		const AGameStateBase* State = World ? World->GetGameState() : nullptr;
+		return State ? State->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
 	}
 
 	/** Would AddLegalItem keep a plain item of this kind (else it drops it on the ground) */
@@ -113,17 +118,15 @@ void ASmeltingFurnace::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ASmeltingFurnace, QueuedIronOre);
 	DOREPLIFETIME(ASmeltingFurnace, ReadyMetalSupports);
-	DOREPLIFETIME(ASmeltingFurnace, SmeltProgress);
-	DOREPLIFETIME(ASmeltingFurnace, Heat);
+	DOREPLIFETIME(ASmeltingFurnace, SmeltStartServerTime);
 	DOREPLIFETIME(ASmeltingFurnace, Bellows);
-	DOREPLIFETIME(ASmeltingFurnace, Worker);
 	DOREPLIFETIME(ASmeltingFurnace, SmeltsDone);
-	DOREPLIFETIME(ASmeltingFurnace, CruciblesCracked);
 }
 
 void ASmeltingFurnace::BeginPlay()
 {
 	Super::BeginPlay();
+	Heat = IsMelting() ? MeltHeat : IdleHeat;
 
 	if (EmberGlowMesh && EmberGlow)
 	{
@@ -144,6 +147,9 @@ void ASmeltingFurnace::BeginPlay()
 	{
 		SpawnBellows();
 	}
+	// the tick only draws the fire
+	SetActorTickEnabled(URYTactileFX::ShowsCosmetics(this));
+	OnRep_ReadyMetal(); // a late joiner sees the bar that waits here
 }
 
 void ASmeltingFurnace::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -152,16 +158,7 @@ void ASmeltingFurnace::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		W->GetTimerManager().ClearTimer(BellowsCheckTimer);
 		W->GetTimerManager().ClearTimer(PourTimer);
-	}
-	// the furnace going away gives the ore back and closes its worker's screen
-	if (HasAuthority() && IsValid(Worker))
-	{
-		APawn* Was = Worker;
-		ServerRelease();
-		if (URYTactileComponent* T = URYTactileComponent::FindFor(Was); T && T->IsWorkingAt(this))
-		{
-			T->ServerEndSession(ERYTactileEndReason::Interrupted);
-		}
+		W->GetTimerManager().ClearTimer(SmeltTimer);
 	}
 	if (HasAuthority() && Bellows)
 	{
@@ -339,7 +336,7 @@ void ASmeltingFurnace::RecheckBellowsSpot()
 		W->GetTimerManager().ClearTimer(BellowsCheckTimer);
 		return;
 	}
-	if (Worker)
+	if (IsMelting())
 	{
 		return;
 	}
@@ -387,13 +384,9 @@ FVector ASmeltingFurnace::ChimneyTop() const
 	return GetActorLocation() + FVector(0.f, 0.f, 220.f);
 }
 
-int32 ASmeltingFurnace::GetHeatZone() const
+float ASmeltingFurnace::GetSmeltProgress() const
 {
-	if (Heat > HeatBandMax)
-	{
-		return 2;
-	}
-	return (Heat >= HeatBandMin && Heat <= HeatBandMax) ? 1 : 0;
+	return IsMelting() ? FMath::Clamp(static_cast<float>((FurnaceServerTime(GetWorld()) - SmeltStartServerTime) / FMath::Max(SmeltDurationSec, 0.1f)), 0.f, 1.f) : 0.f;
 }
 
 float ASmeltingFurnace::GetFireLightIntensity() const
@@ -403,52 +396,22 @@ float ASmeltingFurnace::GetFireLightIntensity() const
 
 void ASmeltingFurnace::Debug_QueueOre(int32 Count)
 {
-	if (HasAuthority())
+	for (int32 i = 0; HasAuthority() && i < Count; ++i)
 	{
-		QueuedIronOre = FMath::Max(0, QueuedIronOre + Count);
+		ServerAddOre(nullptr);
 	}
 }
 
 void ASmeltingFurnace::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
-
-	if (HasAuthority())
-	{
-		ServerCheckWorker();
-		const URYTactileComponent* T = Worker ? URYTactileComponent::FindFor(Worker) : nullptr;
-		if (const FRYTaskLogic* Task = T ? T->GetServerTask() : nullptr)
-		{
-			// the fire and the bellows follow the worker's game (a smooth step up from the embers at the start)
-			const RYSmelting::FWork& Work = static_cast<const RYSmelting::FLogic*>(Task)->W;
-			Heat = FMath::FInterpConstantTo(Heat, FMath::Clamp(static_cast<float>(Work.Gv), 0.f, 1.f), DeltaSeconds, 1.5f);
-			SmeltProgress = FMath::Clamp(static_cast<float>(Work.Melted), 0.f, 1.f);
-			if (Bellows)
-			{
-				Bellows->ServerSetPumping(Work.State == RYSmelting::EState::Melt && GetWorld()->GetTimeSeconds() - LastStrokeTime < 0.8);
-			}
-		}
-		else
-		{
-			Heat = FMath::FInterpConstantTo(Heat, IdleHeat, DeltaSeconds, HeatFallPerSec);
-		}
-	}
-
-	if (URYTactileFX::ShowsCosmetics(this))
-	{
-		UpdateFireLook(DeltaSeconds);
-	}
-	else if (HasAuthority())
-	{
-		// nothing to draw here (dedicated server): idle embers need only a slow look
-		const bool bIdle = !Worker && FMath::IsNearlyEqual(Heat, IdleHeat, 0.001f);
-		SetActorTickInterval(bIdle ? 0.25f : 0.f);
-	}
+	const float Target = IsMelting() ? MeltHeat : IdleHeat;
+	Heat = FMath::FInterpConstantTo(Heat, Target, DeltaSeconds, Target > Heat ? HeatRisePerSec : HeatFallPerSec);
+	UpdateFireLook(DeltaSeconds);
 }
 
 void ASmeltingFurnace::UpdateFireLook(float DeltaSeconds)
 {
-	// Every machine draws the fire from the replicated Heat
 	const float TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 	const float Flicker = FMath::Sin(TimeSec * 12.f) * 0.6f + FMath::Cos(TimeSec * 19.f) * 0.4f;
 	const FLinearColor Col = HeatColor(Heat);
@@ -465,38 +428,19 @@ void ASmeltingFurnace::UpdateFireLook(float DeltaSeconds)
 		EmberMID->SetScalarParameterValue(TEXT("Glow"), 1.5f + 14.f * Heat * Heat + 0.8f * Flicker * Heat);
 	}
 
-	if (!URYTactileFX::ShowsCosmetics(this))
-	{
-		return;
-	}
 	const FVector Mouth = MouthLocation();
-	const FVector Out = GetActorForwardVector();
-	const int32 Zone = GetHeatZone();
-	FxClock -= DeltaSeconds;
+	SmokeClock -= DeltaSeconds;
 	RoarClock -= DeltaSeconds;
 	EmberClock -= DeltaSeconds;
-	if (Zone == 2 && FxClock <= 0.f)
+	if (IsMelting() && SmokeClock <= 0.f)
 	{
-		FxClock = 0.22f;
-		++LocalOverheatFx;
-		FRYBurstParams P = FRYBurstParams::Sparks(7);
-		P.Speed = 380.f;
-		P.ConeDegrees = 55.f;
-		URYTactileFX::Burst(this, Mouth, (Out + FVector(0.f, 0.f, 0.6f)).GetSafeNormal(), P, OverheatSparksNiagara);
-		if (LocalOverheatFx % 3 == 1)
-		{
-			URYTactileFX::Burst(this, ChimneyTop(), FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.16f, 0.15f, 0.14f), 6), ChimneySmokeNiagara);
-			URYTactileFX::Burst(this, Mouth + FVector(0.f, 0.f, 25.f), (Out + FVector::UpVector).GetSafeNormal(), FRYBurstParams::Smoke(FLinearColor(0.2f, 0.19f, 0.18f), 4), ChimneySmokeNiagara);
-		}
-		if (LocalOverheatFx % 4 == 1)
-		{
-			URYTactileFX::Sound(this, OverheatHissSound, ERYProcSfx::Hiss, Mouth, 0.7f, 0.75f);
-		}
+		SmokeClock = 1.2f;
+		URYTactileFX::Burst(this, ChimneyTop(), FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.3f, 0.29f, 0.28f), 4), ChimneySmokeNiagara);
 	}
-	else if (Zone == 1 && EmberClock <= 0.f)
+	if (IsMelting() && EmberClock <= 0.f)
 	{
 		EmberClock = 0.4f;
-		URYTactileFX::Burst(this, Mouth, (Out * 0.4f + FVector::UpVector).GetSafeNormal(), FRYBurstParams::Embers(3));
+		URYTactileFX::Burst(this, Mouth, (GetActorForwardVector() * 0.4f + FVector::UpVector).GetSafeNormal(), FRYBurstParams::Embers(3));
 	}
 	if (Heat > 0.3f && RoarClock <= 0.f)
 	{
@@ -505,11 +449,23 @@ void ASmeltingFurnace::UpdateFireLook(float DeltaSeconds)
 	}
 }
 
-void ASmeltingFurnace::OnRep_ReadyMetal(int32 OldValue)
+void ASmeltingFurnace::OnRep_ReadyMetal()
 {
-	if (ReadyMetalSupports == 0 && OldValue > 0 && PourIngot)
+	if (!HasActorBegunPlay() && !IsActorBeginningPlay())
 	{
-		PourIngot->SetVisibility(false); // the metal was taken: so was the bar
+		return; // BeginPlay calls it
+	}
+	if (ReadyMetalSupports == 0)
+	{
+		if (PourIngot)
+		{
+			PourIngot->SetVisibility(false); // the metal was taken: so was the bar
+		}
+	}
+	else if (URYTactileFX::ShowsCosmetics(this) && !(PourIngot && PourIngot->IsVisible()))
+	{
+		PlaceIngot();
+		SetIngotCooling(1.f);
 	}
 }
 
@@ -520,31 +476,6 @@ void ASmeltingFurnace::OnRep_SmeltsDone()
 	{
 		PlaySmeltDoneFx();
 	}
-}
-
-void ASmeltingFurnace::OnRep_CruciblesCracked()
-{
-	if (!JustJoined())
-	{
-		PlayCrackFx();
-	}
-}
-
-void ASmeltingFurnace::PlayCrackFx()
-{
-	if (!URYTactileFX::ShowsCosmetics(this))
-	{
-		return;
-	}
-	++LocalCrackFx;
-	const FVector Mouth = MouthLocation();
-	const FVector Out = (GetActorForwardVector() + FVector::UpVector).GetSafeNormal();
-	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Mouth, 1.f, 0.8f);
-	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Sizzle, Mouth, 0.8f, 0.8f);
-	URYTactileFX::Flash(this, Mouth, FLinearColor(1.f, 0.4f, 0.15f), 2600.f, 400.f, 0.4f, 0.4f);
-	URYTactileFX::Burst(this, Mouth, Out, FRYBurstParams::Sparks(26), OverheatSparksNiagara);
-	URYTactileFX::Burst(this, Mouth, Out, FRYBurstParams::Smoke(FLinearColor(0.16f, 0.15f, 0.14f), 8), ChimneySmokeNiagara);
-	URYTactileFX::Burst(this, ChimneyTop(), FVector::UpVector, FRYBurstParams::Smoke(FLinearColor(0.16f, 0.15f, 0.14f), 8), ChimneySmokeNiagara);
 }
 
 void ASmeltingFurnace::PlaySmeltDoneFx()
@@ -569,13 +500,8 @@ void ASmeltingFurnace::PlaySmeltDoneFx()
 	PlayPourFx();
 }
 
-void ASmeltingFurnace::PlayPourFx()
+FVector ASmeltingFurnace::PlaceIngot()
 {
-	UWorld* W = GetWorld();
-	if (!W || !URYTactileFX::ShowsCosmetics(this))
-	{
-		return;
-	}
 	// where the bar lies: in front of the mouth, on whatever ground is there
 	const FVector Mouth = MouthLocation();
 	const FVector Fwd = GetActorForwardVector().GetSafeNormal2D();
@@ -590,7 +516,7 @@ void ASmeltingFurnace::PlayPourFx()
 	FCollisionObjectQueryParams Obj;
 	Obj.AddObjectTypesToQuery(ECC_WorldStatic);
 	Obj.AddObjectTypesToQuery(ECC_WorldDynamic);
-	if (W->LineTraceSingleByObjectType(Hit, Bar + FVector(0.f, 0.f, 40.f), Bar - FVector(0.f, 0.f, 400.f), Obj, Q))
+	if (GetWorld()->LineTraceSingleByObjectType(Hit, Bar + FVector(0.f, 0.f, 40.f), Bar - FVector(0.f, 0.f, 400.f), Obj, Q))
 	{
 		Bar = Hit.ImpactPoint;
 	}
@@ -598,54 +524,68 @@ void ASmeltingFurnace::PlayPourFx()
 	{
 		Bar.Z = GetActorLocation().Z;
 	}
-	auto MakePart = [this](const TCHAR* Name, UStaticMesh* Mesh) -> UStaticMeshComponent*
-	{
-		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, MakeUniqueObjectName(this, UStaticMeshComponent::StaticClass(), Name));
-		if (!M)
-		{
-			return nullptr;
-		}
-		M->SetupAttachment(GetRootComponent());
-		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		M->SetCastShadow(false);
-		M->SetStaticMesh(Mesh);
-		M->RegisterComponent();
-		return M;
-	};
-	UStaticMesh* Cylinder = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	if (!PourStream)
-	{
-		PourStream = MakePart(TEXT("PourStream"), Cylinder);
-		PourStreamMID = URYTactileFX::Paint(PourStream, FLinearColor(1.f, 0.55f, 0.12f), 6.f);
-	}
 	if (!PourIngot)
 	{
-		PourIngot = MakePart(TEXT("PourIngot"), MoltenIngotMesh ? MoltenIngotMesh.Get() : Cube);
+		PourIngot = MakePourPart(TEXT("PourIngot"), MoltenIngotMesh ? MoltenIngotMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
 		// an art bar keeps its own look; the glow is laid over it only for the engine cube
 		PourIngotMID = MoltenIngotMesh ? nullptr : URYTactileFX::Paint(PourIngot, FLinearColor(1.f, 0.5f, 0.1f), 4.f);
 	}
-	if (!PourStream || !PourIngot)
+	PourIngot->SetWorldLocationAndRotation(Bar + FVector(0.f, 0.f, 2.5f), Fwd.Rotation());
+	PourIngot->SetWorldScale3D(MoltenIngotMesh ? FVector(1.f) : FVector(0.22f, 0.1f, 0.05f));
+	PourIngot->SetVisibility(true);
+	return Bar;
+}
+
+UStaticMeshComponent* ASmeltingFurnace::MakePourPart(const TCHAR* Name, UStaticMesh* Mesh)
+{
+	UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, Name);
+	M->SetupAttachment(GetRootComponent());
+	M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	M->SetCastShadow(false);
+	M->SetStaticMesh(Mesh);
+	M->RegisterComponent();
+	return M;
+}
+
+void ASmeltingFurnace::SetIngotCooling(float Cool)
+{
+	LocalIngotGlow = 1.f - Cool;
+	if (PourIngotMID)
+	{
+		const FLinearColor Hot(1.f, 0.62f, 0.2f), Red(0.75f, 0.12f, 0.03f), Cold(0.16f, 0.16f, 0.17f);
+		const FLinearColor Col = Cool < 0.5f ? FMath::Lerp(Hot, Red, Cool * 2.f) : FMath::Lerp(Red, Cold, (Cool - 0.5f) * 2.f);
+		PourIngotMID->SetVectorParameterValue(TEXT("Color"), Col);
+		PourIngotMID->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(4.f, 0.15f, Cool));
+	}
+}
+
+void ASmeltingFurnace::PlayPourFx()
+{
+	UWorld* W = GetWorld();
+	if (!W)
 	{
 		return;
 	}
+	const FVector Bar = PlaceIngot();
+	SetIngotCooling(0.f);
+	if (!PourStream)
+	{
+		PourStream = MakePourPart(TEXT("PourStream"), LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder")));
+		URYTactileFX::Paint(PourStream, FLinearColor(1.f, 0.55f, 0.12f), 6.f);
+	}
 	// the stream: from the mouth's lip down to the bar (a 100 cm engine cylinder stretched along Z)
-	const FVector Lip = Mouth + Fwd * 10.f - FVector(0.f, 0.f, 6.f);
+	const FVector Lip = MouthLocation() + GetActorForwardVector().GetSafeNormal2D() * 10.f - FVector(0.f, 0.f, 6.f);
 	const FVector Top = Bar + FVector(0.f, 0.f, 4.f);
 	const FVector Mid = (Lip + Top) * 0.5f;
 	const float Len = FMath::Max(FVector::Dist(Lip, Top), 5.f);
 	PourStream->SetWorldLocationAndRotation(Mid, FRotationMatrix::MakeFromZ((Lip - Top).GetSafeNormal()).Rotator());
 	PourStream->SetWorldScale3D(FVector(0.05f, 0.05f, Len / 100.f));
 	PourStream->SetVisibility(true);
-	PourIngot->SetWorldLocationAndRotation(Bar + FVector(0.f, 0.f, 2.5f), Fwd.Rotation());
-	PourIngot->SetWorldScale3D(MoltenIngotMesh ? FVector(1.f) : FVector(0.22f, 0.1f, 0.05f));
-	PourIngot->SetVisibility(true);
 	URYTactileFX::Burst(this, Top, FVector::UpVector, FRYBurstParams::Steam(8));
 	URYTactileFX::Burst(this, Top, FVector::UpVector, FRYBurstParams::Embers(6));
 	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Sizzle, Top, 0.8f, 0.85f);
 	URYTactileFX::Flash(this, Top + FVector(0.f, 0.f, 10.f), FLinearColor(1.f, 0.55f, 0.15f), 1600.f, 220.f, 1.2f, 0.25f);
 	++LocalPoursShown;
-	LocalIngotGlow = 1.f;
 	PourStartTime = W->GetTimeSeconds();
 	W->GetTimerManager().SetTimer(PourTimer, this, &ASmeltingFurnace::TickPourFx, 0.05f, true);
 }
@@ -672,15 +612,8 @@ void ASmeltingFurnace::TickPourFx()
 	}
 	// the bar: white-orange, then red, then dark metal
 	const float Cool = FMath::Clamp((T - 0.8f) / FMath::Max(IngotCoolSeconds, 0.5f), 0.f, 1.f);
-	LocalIngotGlow = 1.f - Cool;
-	if (PourIngotMID)
-	{
-		const FLinearColor Hot(1.f, 0.62f, 0.2f), Red(0.75f, 0.12f, 0.03f), Cold(0.16f, 0.16f, 0.17f);
-		const FLinearColor Col = Cool < 0.5f ? FMath::Lerp(Hot, Red, Cool * 2.f) : FMath::Lerp(Red, Cold, (Cool - 0.5f) * 2.f);
-		PourIngotMID->SetVectorParameterValue(TEXT("Color"), Col);
-		PourIngotMID->SetScalarParameterValue(TEXT("Glow"), FMath::Lerp(4.f, 0.15f, Cool));
-	}
-	// set: the dark bar stays on the ground while metal waits here; the worker took it along otherwise
+	SetIngotCooling(Cool);
+	// set: the dark bar stays on the ground while metal waits here; its player took it along otherwise
 	if (Cool >= 1.f)
 	{
 		if (ReadyMetalSupports == 0 && PourIngot)
@@ -691,25 +624,30 @@ void ASmeltingFurnace::TickPourFx()
 	}
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Server
+// ---------------------------------------------------------------------------------------------------------------
+
+UCOMP_PrisonerStash* ASmeltingFurnace::FindStashNear(const AController* Player, float Range) const
+{
+	const ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	return Stash && !Prisoner->IsTased() && !Stash->bIsInSolitaryCell // (a fainted player counts as tased)
+		&& FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) <= Range ? Stash : nullptr;
+}
+
 void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 {
-	if (!HasAuthority() || !Interactor)
-	{
-		return;
-	}
-
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!Stash)
+	if (!HasAuthority() || !PC || !PC->GetPawn() || !GetWorld())
 	{
 		return;
 	}
 	// Server: who - an upright prisoner; how far - the furnace or its bellows in reach by the server's measure;
 	// how often - once per 0.25 s each
-	const FVector At = Prisoner->GetActorLocation();
-	if (Prisoner->IsTased() || !GetWorld() || (FVector::Dist(At, GetActorLocation()) > FurnaceReach
-		&& !(Bellows && FVector::Dist(At, Bellows->GetActorLocation()) <= BellowsReach)))
+	const bool bAtBellows = Bellows && FVector::Dist(PC->GetPawn()->GetActorLocation(), Bellows->GetActorLocation()) <= BellowsReach;
+	UCOMP_PrisonerStash* Stash = FindStashNear(PC, bAtBellows ? UE_BIG_NUMBER : FurnaceReach);
+	if (!Stash)
 	{
 		return;
 	}
@@ -730,181 +668,93 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 		LastUseBy.Add(Interactor, Now);
 	}
 
-	// 1) If smelted MetalSupports are ready, collect all of them first!
+	// 1) Metal that waits here is taken first, all of it
 	if (ReadyMetalSupports > 0)
 	{
-		const int32 Taken = ReadyMetalSupports;
-		ReadyMetalSupports = 0;
-		if (PourIngot)
+		if (!BasketHasRoom(Stash, MetalSupportId))
 		{
-			PourIngot->SetVisibility(false); // the host gets no OnRep
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sepet dolu! Metal Destek ocakta bekliyor, yer acinca [E] ile al.")), ENotifySeverity::Warning);
+			return;
 		}
-
+		const int32 Taken = ReadyMetalSupports;
+		SetReadyMetal(0);
 		GiveMetal(Stash, PC, Taken);
 		return;
 	}
 
-	// 2) One player smelts at a time
-	ServerCheckWorker();
-	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Prisoner);
-	if (Worker == Prisoner || !Tactile || Tactile->GetActiveStation())
+	// 2) One ore from the basket goes in
+	if (QueuedIronOre >= MaxQueuedOre)
 	{
-		return; // at this screen already, or busy at another station
-	}
-	if (Worker)
-	{
-		if (PC)
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ocakta baska biri demir eritiyor.")), ENotifySeverity::Warning);
-		}
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ocak dolu, biraz bekle.")), ENotifySeverity::Warning);
 		return;
 	}
+	if (!Stash->TryConsumeItem(false, IronOreId, 1))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Eritmek icin DEMIR CEVHERI lazim! Magara 2. odadan demir kaz.")), ENotifySeverity::Warning);
+		return;
+	}
+	ServerAddOre(PC);
+	PC->Client_ShowStatusMessage(FText::FromString(QueuedIronOre > 1
+		? FString::Printf(TEXT("Demir cevheri ocaga atildi. Onunde %d cevher var."), QueuedIronOre - 1)
+		: FString(TEXT("Demir cevheri ocaga atildi, eriyor..."))));
+}
 
-	// 3) One ore goes into the crucible: from the queue, else from the basket
+void ASmeltingFurnace::ServerAddOre(APC_PrisonerController* By)
+{
+	OreOwners.Add(By);
+	QueuedIronOre = OreOwners.Num();
+	if (QueuedIronOre == 1)
+	{
+		ServerStartSmelt();
+	}
+	ForceNetUpdate();
+}
+
+void ASmeltingFurnace::ServerStartSmelt()
+{
+	SmeltStartServerTime = FurnaceServerTime(GetWorld());
+	GetWorld()->GetTimerManager().SetTimer(SmeltTimer, this, &ASmeltingFurnace::ServerFinishSmelt, FMath::Max(SmeltDurationSec, 0.1f), false);
+}
+
+void ASmeltingFurnace::ServerFinishSmelt()
+{
+	if (OreOwners.Num() == 0)
+	{
+		return;
+	}
+	APC_PrisonerController* Loader = OreOwners[0].Get();
+	OreOwners.RemoveAt(0);
+	QueuedIronOre = OreOwners.Num();
+
+	UCOMP_PrisonerStash* Stash = FindStashNear(Loader, DeliverRange);
+	if (BasketHasRoom(Stash, MetalSupportId))
+	{
+		GiveMetal(Stash, Loader, 1);
+	}
+	else
+	{
+		SetReadyMetal(ReadyMetalSupports + 1);
+		if (Loader)
+		{
+			Loader->Client_ShowStatusMessage(FText::FromString(Stash
+				? TEXT("Sepet dolu! Metal Destek ocakta bekliyor, yer acinca [E] ile al.")
+				: TEXT("Demir eridi, Metal Destek ocakta bekliyor. [E] ile al.")), ENotifySeverity::Warning);
+		}
+	}
+	++SmeltsDone;
+	OnRep_SmeltsDone(); // the listen-server host gets no OnRep
 	if (QueuedIronOre > 0)
 	{
-		--QueuedIronOre;
-		OreInHand = EOre::Queue;
-	}
-	else
-	{
-		const bool bFree = Stash->HasInfiniteItems();
-		// TakeItem takes from the end of the basket: remember that item, to give the same one back
-		const int32 Index = Stash->LegalBasket.FindLastByPredicate([](const FInventoryItemData& I) { return I.ItemId == IronOreId; });
-		if (Index != INDEX_NONE)
-		{
-			BasketOre = Stash->LegalBasket[Index];
-			BasketOre.Quantity = 1;
-			BasketOre.SlotIndex = -1;
-		}
-		if (!Stash->TryConsumeItem(false, IronOreId, 1))
-		{
-			if (PC)
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Eritmek icin DEMIR CEVHERI lazim! Magara 2. odadan demir kaz.")), ENotifySeverity::Warning);
-			}
-			return;
-		}
-		OreInHand = bFree ? EOre::Free : EOre::Basket;
-	}
-
-	// 4) The screen opens. Taken before the session begins: it may end at once (another window is up), which gives the ore back
-	Worker = Prisoner;
-	SmeltProgress = 0.f;
-	LastStrokeTime = -100.0;
-	SetActorTickInterval(0.f);
-	Tactile->ServerBeginSession(this);
-	ServerCheckWorker();
-	ForceNetUpdate();
-}
-
-void ASmeltingFurnace::ServerCheckWorker()
-{
-	if (!Worker && OreInHand == EOre::None)
-	{
-		return;
-	}
-	const URYTactileComponent* T = IsValid(Worker) ? URYTactileComponent::FindFor(Worker) : nullptr;
-	if (!T || !T->IsWorkingAt(this) || !T->GetServerTask())
-	{
-		ServerRelease();
-	}
-}
-
-void ASmeltingFurnace::ServerRelease()
-{
-	ACH_Prisoner* Was = IsValid(Worker) ? Cast<ACH_Prisoner>(Worker) : nullptr;
-	const EOre Ore = OreInHand;
-	Worker = nullptr;
-	OreInHand = EOre::None;
-	SmeltProgress = 0.f;
-	if (Ore == EOre::Queue || Ore == EOre::Basket)
-	{
-		// not used up: back where it came from (the queue, if the player left the game or the basket filled up)
-		UCOMP_PrisonerStash* Stash = Was && Was->GetController() ? Was->GetStashComponent() : nullptr;
-		// (an ore with something hidden inside never becomes a plain one in the queue: a full basket drops it at the feet)
-		if (Ore == EOre::Basket && Stash && (BasketHasRoom(Stash, IronOreId) || !BasketOre.HiddenContrabandId.IsNone()))
-		{
-			Stash->AddLegalItem(BasketOre);
-		}
-		else
-		{
-			++QueuedIronOre;
-		}
-	}
-	if (Bellows)
-	{
-		Bellows->ServerSetPumping(false);
+		ServerStartSmelt();
 	}
 	ForceNetUpdate();
 }
 
-float ASmeltingFurnace::TactileRange() const
+void ASmeltingFurnace::SetReadyMetal(int32 NewValue)
 {
-	return Bellows ? FMath::Max(FurnaceReach, static_cast<float>(FVector::Dist(Bellows->GetActorLocation(), GetActorLocation())) + BellowsReach) : FurnaceReach;
-}
-
-void ASmeltingFurnace::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
-{
-	// RYSmelting::EParam
-	Out = { HeatBandMin, HeatBandMax, SmeltDurationSec, OverheatCrackSec };
-}
-
-void ASmeltingFurnace::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
-{
-	if (HasAuthority() && Event.Id == RYSmelting::EvStroke && GetWorld())
-	{
-		LastStrokeTime = GetWorld()->GetTimeSeconds();
-	}
-}
-
-void ASmeltingFurnace::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
-{
-	if (!HasAuthority() || OreInHand == EOre::None || !IsValid(Worker) || Worker->GetController() != PC)
-	{
-		return;
-	}
-	OreInHand = EOre::None; // used up, either way
-	if (Outcome == 1)
-	{
-		const ACH_Prisoner* Prisoner = IsValid(Worker) ? Cast<ACH_Prisoner>(Worker) : nullptr;
-		UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-		if (BasketHasRoom(Stash, MetalSupportId))
-		{
-			GiveMetal(Stash, PC, 1);
-			OutReward = TEXT("+1 Metal Destek");
-		}
-		else
-		{
-			++ReadyMetalSupports;
-			OutReward = TEXT("Metal Destek ocakta");
-			if (PC)
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sepet dolu! Metal Destek ocakta bekliyor, yer acinca [E] ile al.")), ENotifySeverity::Warning);
-			}
-		}
-		++SmeltsDone;
-		OnRep_SmeltsDone(); // the listen-server host gets no OnRep
-	}
-	else
-	{
-		OutReward = TEXT("Cevher gitti");
-		if (static_cast<const RYSmelting::FLogic&>(Logic).W.State == RYSmelting::EState::Fail)
-		{
-			++CruciblesCracked;
-			OnRep_CruciblesCracked();
-		}
-	}
+	ReadyMetalSupports = NewValue;
+	OnRep_ReadyMetal(); // the listen-server host gets no OnRep
 	ForceNetUpdate();
-}
-
-void ASmeltingFurnace::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
-{
-	// an old worker's late end must not free the furnace under the next one
-	if (HasAuthority())
-	{
-		ServerCheckWorker();
-	}
 }
 
 FText ASmeltingFurnace::GetInteractPrompt_Implementation() const
@@ -913,13 +763,9 @@ FText ASmeltingFurnace::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(FString::Printf(TEXT("[E] Metal Destek Al (%d Hazir)"), ReadyMetalSupports));
 	}
-	if (Worker)
+	if (IsMelting())
 	{
-		return FText::FromString(FString::Printf(TEXT("Tas Ocagi (biri demir eritiyor: %%%d)"), FMath::RoundToInt(SmeltProgress * 100.f)));
-	}
-	if (QueuedIronOre > 0)
-	{
-		return FText::FromString(FString::Printf(TEXT("[E] Ocaktaki Demiri Erit (%d cevher bekliyor)"), QueuedIronOre));
+		return FText::FromString(FString::Printf(TEXT("[E] Demir Ekle (Eriyor: %%%d | Ocakta: %d)"), FMath::RoundToInt(GetSmeltProgress() * 100.f), QueuedIronOre));
 	}
 	return FText::FromString(TEXT("[E] Tas Ocagi: Demir Cevheri Erit (1 Demir -> 1 Metal Destek)"));
 }
@@ -1025,7 +871,6 @@ void ASmeltingBellows::BeginPlay()
 void ASmeltingBellows::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
-	DOREPLIFETIME(ASmeltingBellows, bPumping);
 	DOREPLIFETIME(ASmeltingBellows, Furnace);
 }
 
@@ -1043,20 +888,12 @@ FText ASmeltingBellows::GetInteractPrompt_Implementation() const
 	return Furnace ? IInteractableInterface::Execute_GetInteractPrompt(Furnace) : FText::GetEmpty();
 }
 
-void ASmeltingBellows::ServerSetPumping(bool bOn)
-{
-	if (HasAuthority() && bPumping != bOn)
-	{
-		bPumping = bOn;
-		ForceNetUpdate();
-	}
-}
-
 void ASmeltingBellows::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	// Every machine: the boards open and close while pumping, a whoosh and a puff at the nozzle on each squeeze
+	const bool bPumping = Furnace && Furnace->IsMelting();
+	// Every machine: the boards open and close while ore melts, a whoosh and a puff at the nozzle on each squeeze
 	if (bPumping)
 	{
 		StrokePhase += DeltaSeconds * StrokesPerSec * 2.f * PI;
@@ -1092,10 +929,7 @@ void ASmeltingBellows::Tick(float DeltaSeconds)
 		// the squeeze starts: air out of the nozzle into the fire
 		++LocalPumpStrokes;
 		const FVector Tip = GetActorTransform().TransformPosition(FVector(BoardLen * 0.5f + 38.f, 0.f, StandTop + 6.f));
-		if (!(Furnace && Furnace->Worker && Furnace->Worker->IsLocallyControlled())) // the worker hears it from the screen
-		{
-			URYTactileFX::Sound(this, PumpSound, ERYProcSfx::Pump, Tip, 0.7f, FMath::FRandRange(0.92f, 1.08f));
-		}
+		URYTactileFX::Sound(this, PumpSound, ERYProcSfx::Pump, Tip, 0.7f, FMath::FRandRange(0.92f, 1.08f));
 		FRYBurstParams Puff = FRYBurstParams::Dust(FLinearColor(0.35f, 0.3f, 0.26f), 4);
 		Puff.Speed = 220.f;
 		Puff.ConeDegrees = 18.f;
@@ -1104,11 +938,7 @@ void ASmeltingBellows::Tick(float DeltaSeconds)
 		Puff.EndSizeScale = 2.2f;
 		Puff.Life = 0.35f;
 		URYTactileFX::Burst(this, Tip, GetActorForwardVector(), Puff);
-		if (Furnace)
-		{
-			FRYBurstParams E = FRYBurstParams::Embers(4);
-			URYTactileFX::Burst(this, Furnace->GetActorTransform().TransformPosition(FVector(55.f, 0.f, 100.f)), FVector::UpVector, E);
-		}
+		URYTactileFX::Burst(this, Furnace->GetActorTransform().TransformPosition(MouthLocal), FVector::UpVector, FRYBurstParams::Embers(4));
 	}
 	LastStrokeSign = Sign;
 }

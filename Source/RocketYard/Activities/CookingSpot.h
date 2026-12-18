@@ -1,78 +1,76 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "Activities/PrisonMiniGameActor.h"
-#include "Tactile/RYTactileStation.h"
+#include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
+#include "GameFramework/Actor.h"
 #include "CookingSpot.generated.h"
 
+class ACH_Prisoner;
+class APC_PrisonerController;
 class UBoxComponent;
-class UStaticMeshComponent;
 class UMaterialInstanceDynamic;
-class USoundBase;
 class UNiagaraSystem;
+class USoundBase;
+class UStaticMesh;
+class UStaticMeshComponent;
 
-/** The fish on the grill, replicated so everyone near sees it brown, smoke and flip (G-22: copied from the server's rules
- *  of the cook's 2D screen a few times a second) */
+UENUM(BlueprintType)
+enum class ERYGrillStage : uint8
+{
+	Empty,
+	Cooking,
+	Ready   // cooked, nobody took it yet: the next [E] eats it
+};
+
+/** The meat on the grill. Changes only when a stage begins; every machine works out the browning from the start time. */
 USTRUCT(BlueprintType)
 struct FRYCookState
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") bool bActive = false;
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") TObjectPtr<APawn> Cook;
-	/** 0: first side on the fire, 1: flipped, second side */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") uint8 Side = 0;
-	/** Lifted off the grate (in the tongs or in the air) */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") bool bHeld = false;
-	/** How done the side on the fire is: 0 raw, 0.7 .. 1.05 golden, past 1.25 burnt */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") float Doneness = 0.f;
-	/** The side that looks up */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") float TopDoneness = 0.f;
-	/** Where it lies on the grate, 0..1 both ways (the middle is hotter) */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") float GrateU = 0.5f;
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") float GrateV = 0.5f;
-	/** Counts over every cook on this grill: a flip is never missed on a client */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") int32 Flips = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") ERYGrillStage Stage = ERYGrillStage::Empty;
+	/** Server world time when the meat went on the fire */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking") double StartServerTime = 0.0;
 };
 
-/** Grill fish meat over a burn barrel: well done heals, burnt barely helps */
+/**
+ * Grill fish meat over a burn barrel (G-25: one key). [E] puts one fish meat on the grill; after CookSeconds it is cooked
+ * and heals the player who put it on. If that player walked off, left or was taken away, it stays on the grill and the
+ * next [E] eats it. One meat at a time. After curfew the smell brings the nearest guard.
+ */
 UCLASS()
-class ROCKETYARD_API ACookingSpot : public APrisonMiniGameActor, public IRYTactileStation
+class ROCKETYARD_API ACookingSpot : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 
 public:
 	ACookingSpot();
 
+	virtual void BeginPlay() override;
+	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
-	virtual EPrisonMiniGame GetMiniGame() const override { return EPrisonMiniGame::Cooking; }
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
-
-	// What the old needle screen (WBP_PrisonMiniGame) reads; cooking no longer opens it
-	float GetCurrentNeedleSpeed() const { return 0.35f; }
-	float GetCurrentZoneStart() const { return 0.65f; }
-	float GetCurrentZoneWidth() const { return 0.14f; }
-
-	virtual void Tick(float DeltaSeconds) override;
-
-	// ---- G-22: cooked on a 2D task screen (UI/TaskScreen/RYTaskCooking) ----
-	// [E] puts the fish meat on the grill and opens the screen; the server's copy of the rules decides. Both sides count.
-	// What stands here is the world side: one cook at a time, the meat's price and reward, and the meat, smoke and
-	// sizzle the other players see.
-	virtual ERYTask TaskGame() const override { return ERYTask::Cooking; }
-	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
-	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
-	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
-	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
-	virtual float TactileRange() const override { return PlayRange; }
 
 	UPROPERTY(ReplicatedUsing = OnRep_CookState, BlueprintReadOnly, Category = "RocketYard|Cooking")
 	FRYCookState CookState;
 
-	/** How done the side on the fire is (0 raw, golden from 0.7, burnt past 1.25), as last replicated */
+	/** 0 raw .. 1 cooked, on this machine's copy of the server clock */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Cooking")
-	float GetDoneness() const { return CookState.bActive ? CookState.Doneness : 0.f; }
+	float GetDoneness() const;
+
+	/** Seconds on the fire until the meat is cooked */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0.1"))
+	float CookSeconds = 3.f;
+
+	/** Health one cooked meat gives */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0"))
+	float HealAmount = 25.f;
+
+	/** How near one must stand to use the grill, and to get the meat when it is done (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0"))
+	float UseRange = 450.f;
 
 	/** Where the meat sits over the barrel, relative to the actor */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking")
@@ -81,14 +79,6 @@ public:
 	/** The barrel's rim, where the grate's two legs stand */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking")
 	float GrillRimHeight = 98.f;
-
-	/** How much a side cooks per second over the hottest coals (golden 0.7 .. 1.05, burnt past 1.25) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking")
-	float CookSpeed = 0.12f;
-
-	/** A side left on the fire this far is coal: the cook is over */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking")
-	float CoalDoneness = 1.6f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UStaticMesh> MeatMesh;
@@ -99,16 +89,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UNiagaraSystem> SmokeNiagara;
 
-	/** Client: smoke puffs and flips seen here (tests) */
+	/** This machine: smoke puffs seen here (tests) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking")
 	int32 LocalSmokePuffs = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking")
-	int32 LocalFlipsSeen = 0;
-
-	/** Server: how the last cook ended (2 perfect, 1 edible, 0 burnt, -1 none) */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Cooking")
-	int32 LastServerGrade = -1;
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
@@ -116,32 +99,34 @@ protected:
 
 	UFUNCTION()
 	void OnRep_CookState();
-	/** Server: copies what the others see from the rules */
-	void SyncCook(const FRYTaskLogic& Logic);
-	/** Server: the meat leaves the grill, the next cook may come */
-	void ClearGrill();
+
+private:
+	/** Server: near enough, on their feet and not locked up */
+	bool CanUse(const APC_PrisonerController* Player) const;
+	void SetStage(ERYGrillStage NewStage);
+	/** Server timer: the meat is cooked */
+	void FinishCooking();
+	/** Server: the meat leaves the grill and heals Player */
+	void Eat(APC_PrisonerController* Player);
 	/** Server: after curfew the smell brings the nearest guard */
-	void SmellAtNight(APC_PrisonerController* PC);
+	void SmellAtNight(APC_PrisonerController* Player);
+	void BuildGrill();
 	void UpdateCookVisuals(float DeltaSeconds);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Meat;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMeshComponent> Pan;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> MeatMid;
 
-	TWeakObjectPtr<APC_PrisonerController> TactileCook;
+	/** Server: who put the meat on */
+	TWeakObjectPtr<APC_PrisonerController> CookedBy;
+	FTimerHandle CookTimer;
+	/** Server: one [E] per player per 0.25 s */
+	TMap<TWeakObjectPtr<AController>, double> LastUseBy;
+
+	/** This machine: the stage drawn last */
+	ERYGrillStage SeenStage = ERYGrillStage::Empty;
 	float SmokeTimer = 0.f;
 	float SizzleTimer = 0.f;
-	float FlipAnim = 0.f;
-	int32 SeenFlips = 0;
-	/** Server: until the next copy */
-	float SyncTimer = 0.f;
-	/** This machine: the replicated values, smoothed */
-	float ShownDoneness = 0.f;
-	float ShownLift = 0.f;
-	FVector2D ShownGrate = FVector2D(0.5f, 0.5f);
 };

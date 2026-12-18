@@ -14,6 +14,16 @@
 #include "UI/WBP_TaskScreen.h"
 #include "UObject/ConstructorHelpers.h"
 
+namespace
+{
+	/** The clock of the 2D task screens. Not the world's time: that one is cut short in a long hitch while the player's
+	 *  screen runs on, and every later input would be judged too early */
+	double TaskClock()
+	{
+		return FPlatformTime::Seconds();
+	}
+}
+
 FVector IRYTactileStation::TactileAnchor() const
 {
 	const AActor* Self = Cast<AActor>(this);
@@ -263,8 +273,8 @@ void URYTactileComponent::Server_TactileEnd_Implementation(AActor* InStation)
 		if (ServerTask)
 		{
 			// the server's copy waits behind for late inputs: run what the player already saw (a hit that just landed,
-			// the mistake that broke the diamond) before the leave counts
-			ServerAdvanceTask(static_cast<int32>((GetWorld()->GetTimeSeconds() - ServerTaskStart) / FRYTaskLogic::Dt));
+			// the mistake that broke the pick) before the leave counts
+			ServerAdvanceTask(static_cast<int32>((TaskClock() - ServerTaskStart) / FRYTaskLogic::Dt));
 			if (InStation != ActiveStation || !ServerTask)
 			{
 				return; // the game ended on the way
@@ -608,7 +618,7 @@ void URYTactileComponent::ServerBeginTask()
 	const int32 Seed = FMath::RandRange(1, MAX_int32 - 1);
 	ServerTaskSeed = Seed;
 	ServerTask->Start(static_cast<uint32>(Seed), std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
-	ServerTaskStart = GetWorld()->GetTimeSeconds();
+	ServerTaskStart = TaskClock();
 	TaskBudgetTime = ServerTaskStart;
 	TaskLastInputTime = ServerTaskStart;
 	TaskInputBudget = 12.0;
@@ -673,9 +683,9 @@ void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
 void URYTactileComponent::ServerRunTask()
 {
 	// the player's inputs arrive a little late: the server's copy runs on alone only behind that margin
-	const int32 Elapsed = static_cast<int32>((GetWorld()->GetTimeSeconds() - ServerTaskStart) / FRYTaskLogic::Dt);
+	const int32 Elapsed = static_cast<int32>((TaskClock() - ServerTaskStart) / FRYTaskLogic::Dt);
 	ServerAdvanceTask(Elapsed - TaskLateSteps);
-	if (ServerTask && GetWorld()->GetTimeSeconds() - TaskLastInputTime > TaskIdleSeconds)
+	if (ServerTask && TaskClock() - TaskLastInputTime > TaskIdleSeconds)
 	{
 		ServerEndSession(ERYTactileEndReason::Cancelled);
 	}
@@ -699,7 +709,7 @@ bool URYTactileComponent::ServerTaskAllowed(AActor* InStation)
 		return false;
 	}
 	// how often: a budget of 40 a second with room for a burst after a network stall
-	const double Now = GetWorld()->GetTimeSeconds();
+	const double Now = TaskClock();
 	TaskInputBudget = FMath::Min(60.0, TaskInputBudget + (Now - TaskBudgetTime) * 40.0);
 	TaskBudgetTime = Now;
 	return true;
@@ -712,7 +722,7 @@ void URYTactileComponent::Server_TaskInputs_Implementation(AActor* InStation, co
 		return;
 	}
 	const TSharedPtr<FRYTaskLogic> Task = ServerTask;
-	const int32 Elapsed = static_cast<int32>((GetWorld()->GetTimeSeconds() - ServerTaskStart) / FRYTaskLogic::Dt);
+	const int32 Elapsed = static_cast<int32>((TaskClock() - ServerTaskStart) / FRYTaskLogic::Dt);
 	for (const FRYTaskInputNet& N : Inputs)
 	{
 		if (TaskInputBudget < 1.0)
@@ -721,7 +731,7 @@ void URYTactileComponent::Server_TaskInputs_Implementation(AActor* InStation, co
 			break;
 		}
 		TaskInputBudget -= 1.0;
-		TaskLastInputTime = GetWorld()->GetTimeSeconds();
+		TaskLastInputTime = TaskClock();
 		// never in the future; a step the server already passed counts as now
 		const int32 Step = FMath::Clamp(N.Step, Task->StepIndex, FMath::Max(Task->StepIndex, Elapsed + 6));
 		ServerAdvanceTask(Step);

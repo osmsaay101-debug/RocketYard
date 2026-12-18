@@ -1,5 +1,5 @@
 # G-15 - Cave weak-spot dig on the rock (host), with the screenshots: the crack on the rock, the blow's sparks, real
-#   stone pieces, stepping back cancels. The diamond is freed on its 2D screen since G-22: see test_g22_diamond.py.
+#   stone pieces, stepping back cancels. The diamond takes plain pickaxe blows (G-25): see test_g22_diamond.py.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T

@@ -2,9 +2,8 @@
 # 1) The host buys the frame at the black market (shared vault): it goes to the team's rocket parts (GS), not to
 #    the stash; the client sees it. A guard search (ConfiscateContraband) takes nothing.
 # 2) Buying the frame again is refused and costs nothing.
-# 3) The client's prisoner installs it at the rocket site through the assembly steps (F5-08: Server_RocketAssemblyInput, run on the server
-#    copy of its controller); the stage goes
-#    up; buying the frame now (installed) is refused too.
+# 3) The client's prisoner installs it at the rocket site: [E] opens the 2D assembly screen (G-24) and the rules' bot plays
+#    its three tasks on the client; the stage goes up; buying the frame now (installed) is refused too.
 # 4) The next part id and every label come from DT_RocketParts, and each stage asks for the row whose UnlocksStage
 #    is the stage after it.
 import os, sys, unreal
@@ -77,7 +76,7 @@ def server_copy_of_client():
 
 
 def s_install():
-    # stand the client's prisoner next to the console (server copy), then ask through the client's RPC
+    # stand the client's prisoner next to the console (server copy)
     c = server_copy_of_client()
     T.check("server copy of the client found", c is not None)
     c.set_actor_location(site(0).get_actor_location() + V(150, 0, 100), False, True)
@@ -85,22 +84,23 @@ def s_install():
     S["stage_before"] = int(site(0).get_editor_property("current_stage").value)
 
 
-def s_install_rpc():
+def s_install_interact():
     T.log("client copy is %.0f cm from the console" % S["copy"].get_actor_location().distance(site(0).get_actor_location()))
-    # A Server RPC called from Python runs where it is called, so it is run on the server copy of the client's
-    # controller: the same server code (distance check, team part, stage) the client's request reaches.
-    # F5-08: the part goes in through its assembly steps (the first part: 4 bolts, then a weld)
-    S["copy"].get_controller().server_complete_rocket_assembly(site(0), S["parts"][0])  # the old shortcut: refused now
+    unreal.RYTestLibrary.call_later(site(0), "Interact %s" % S["copy"].get_controller().get_path_name(), 0.0)
 
 
-def key(down):
-    return lambda: S["copy"].get_controller().server_rocket_assembly_input(site(0), down)
+def screen():
+    return T.pawn(1).get_tactile_component().get_task_screen()
+
+
+def stage_up():
+    return int(site(0).get_editor_property("current_stage").value) > S["stage_before"]
 
 
 def check_installed():
     p = S["parts"][0]
     st = int(site(0).get_editor_property("current_stage").value)
-    T.check("client's prisoner installed %s through the RPC (stage %d -> %d)" % (p, S["stage_before"], st), st == S["stage_before"] + 1)
+    T.check("client's prisoner installed %s on the assembly screen (stage %d -> %d)" % (p, S["stage_before"], st), st == S["stage_before"] + 1)
     T.check("installed part left the team's rocket parts", p not in owned(0), str(owned(0)))
     T.check("client sees the new stage", int(site(1).get_editor_property("current_stage").value) == st)
     v = gs(0).get_editor_property("shared_vault_coins")
@@ -131,10 +131,9 @@ def check_all_stages():
     T.check("a finished rocket asks for no part", last == "None", last)
 
 
-steps = [(3.0, s_setup), (0.3, s_buy), (1.0, check_bought), (0.2, s_install), (1.0, s_install_rpc),
-         (0.3, lambda: T.check("the old 'part done' shortcut is refused", int(site(0).get_editor_property("current_stage").value) == S["stage_before"]))]
-for i in range(4):
-    steps += [(0.5, key(True)), (0.08, key(False))]
-steps += [(0.5, key(True)), (1.4, key(False))]
-steps += [(1.5, check_installed), (0.2, check_all_stages)]
+steps = [(3.0, s_setup), (0.3, s_buy), (1.0, check_bought), (0.2, s_install), (1.0, s_install_interact),
+         ("until", 5.0, lambda: screen() is not None, "assembly screen up on the client"),
+         (0.5, lambda: screen().debug_set_bot(True)),
+         ("until", 240.0, stage_up, "the bot's three tasks build the part in"),
+         (1.5, check_installed), (0.2, check_all_stages)]
 T.run("f5_04_rocket_parts", steps)

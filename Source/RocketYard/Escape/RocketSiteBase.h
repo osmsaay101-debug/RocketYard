@@ -13,88 +13,35 @@ class APlayerState;
 class ARocketCabinDoor;
 class UBoxComponent;
 class UDataTable;
-class UMaterialInstanceDynamic;
 class UNiagaraSystem;
 class UPointLightComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
-class USplineComponent;
 
-/** G-15: what the welding torch is doing at the seam (replicated in the worker's progress) */
-UENUM(BlueprintType)
-enum class ERocketWeldState : uint8
-{
-	Idle,        // torch off
-	Arc,         // the arc burns on the seam
-	Overheated,  // held on one spot too long: stalls until released and cooled
-	Cut          // the aim left the seam: the arc broke off
-};
-
-/** F5-08: one prisoner's progress on fitting the next rocket part */
-USTRUCT(BlueprintType)
-struct FRocketAssemblyProgress
+/** G-24: the latest bit of work on the 2D screen, for the others near the rig: what it was (RYRocket::EWork) and a count
+ *  that goes up with each one */
+USTRUCT()
+struct FRocketWorkPulse
 {
 	GENERATED_BODY()
 
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	TObjectPtr<APlayerState> Player = nullptr;
+	UPROPERTY()
+	uint8 Kind = 0;
 
-	/** The part this progress is for (stale once the part is fitted by anyone) */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	FName PartId = NAME_None;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 StepIndex = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 BoltsDone = 0;
-
-	/** 0..1 */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	float Fuel = 0.f;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	bool bHolding = false;
-
-	// ---- G-15: the in-world rig (bolts, seam, nozzle); every machine draws the rig from these ----
-
-	/** Weld beads laid on the seam so far */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 WeldBead = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	ERocketWeldState WeldState = ERocketWeldState::Idle;
-
-	/** The nozzle is in the tank and the pump runs (held on the nozzle) */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	bool bPumping = false;
-
-	/** Counters that only go up: each machine plays the one-off FX (stripped thread, spilled tank...) when they do */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 StripCount = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 OverflowCount = 0;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 OverheatCount = 0;
-
-	/** Presses that did not hit the bolt / the nozzle */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 MissCount = 0;
-
-	// Server only
-	double PressStart = 0.0;
-	double LastBoltTime = -100.0;
-	double LastInputTime = -100.0;
-	double LastBeadTime = 0.0;
-	/** Heat of the seam under the torch: climbs while the arc stays without a new bead, sinks while it is off; 1 = overheated */
-	float WeldHeat = 0.f;
-	/** A step was just done with the button down: the hold does not count for the next step until it is released */
-	bool bWaitForRelease = false;
+	UPROPERTY()
+	uint8 Count = 0;
 };
 
+/**
+ * The rocket on its pad: the console with the assembly rig, the five parts of DT_RocketParts, the cabin and the launch.
+ * - [E] at the console or the rig with the part ready opens the 2D assembly screen (G-24: 4 stages x 3 tasks, one player
+ *   at a time). The server keeps the tasks done for the whole team and builds the part in after the third. The last stage
+ *   builds in the last two parts together.
+ * - [E] without the part, or with the rocket finished: the rocket panel (what is missing, extra seats).
+ * - The others see the tasks done on the rig, with the sparks and sounds of the work.
+ * - Finished: the cabin door, the seats and the launch (G-14).
+ */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface, public IRYTactileStation
 {
@@ -137,116 +84,43 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> RocketPartsTable;
 
+	/** Server: builds in the next part (PartId must be it) and uses it up, from the team's parts or Player's stash */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	bool CompleteAssemblyStep(APC_PrisonerController* Player, FName PartId);
 
-	// ---- F5-08: fitting a part is a few real steps (bolts, welding, fuel), judged on the server ----
-	// The client only sends key presses and releases. The server times holds and gaps on its own clock and fits the
-	// part when the last step is done.
+	// ---- G-24: the assembly on the 2D task screen ----
+	// The server runs the same rules as the player's screen and only believes its own copy. A task done counts for the
+	// team: whoever comes next goes on after it. Mistakes only cost time, this game cannot be lost.
 
-	/** The steps that fit this part (DT_RocketParts AssemblySteps) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	static TArray<ERocketAssemblyStep> GetAssemblySteps(FName PartId);
-
-	/** Server: a press (true) or release (false) of the assembly key by this prisoner */
-	void HandleAssemblyInput(APC_PrisonerController* Player, bool bPressed);
-
-	/** This prisoner's progress on the current part; false when it has none */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	bool GetAssemblyProgressFor(const APlayerState* Player, FRocketAssemblyProgress& OutProgress) const;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	int32 BoltsPerStep = 4;
-
-	/** Bolts tightened faster than this apart strip and start over */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float BoltMinInterval = 0.35f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float WeldMinHold = 1.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float WeldMaxHold = 1.8f;
-
-	/** Share of the tank filled per second of holding */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float FuelPerSecond = 0.25f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float FuelMin = 0.8f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float FuelMax = 0.95f;
-
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Escape")
-	TArray<FRocketAssemblyProgress> AssemblyProgress;
-
-	// ---- G-15: the assembly is worked with the hands at the rig next to the console (a tactile session) ----
-	// [E] at the site with the part ready begins a session. LMB works the current step: a press on the glowing bolt
-	// turns it (too fast strips the thread), holding on the seam lays weld beads one by one while the aim moves along
-	// it, holding on the tank's filler neck pumps fuel. The server judges with its own view of the player and its clock.
-
-	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual ERYTask TaskGame() const override { return ERYTask::Rocket; }
+	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
+	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
+	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
-	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
-	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
-	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
-	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
-	virtual float TactileRange() const override { return 450.f; }
-	/** The reach is measured from the rig, not from the console */
+	/** From TactileAnchor: covers everywhere [E] reaches the console or the rig from */
+	virtual float TactileRange() const override { return 480.f; }
 	virtual FVector TactileAnchor() const override;
-	virtual FText TactileHint() const override;
-	/** G-18: the rig's step for the HUD (bolts, seam + torch heat, fuel gauge) from the replicated progress */
-	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
-	/** Where bolt Index sits in the world (its head; the aim is measured to it) */
+	static constexpr int32 TasksPerStage = 3;
+
+	/** Tasks of this screen stage the team has done, 0..TasksPerStage; back to 0 when the stage's parts are built in */
+	UPROPERTY(ReplicatedUsing = OnRep_StageTasksDone, BlueprintReadOnly, Category = "RocketYard|Escape")
+	int32 StageTasksDone = 0;
+
+	/** The stage the screen plays now, 0..3 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FVector GetBoltLocation(int32 Index) const;
+	int32 GetScreenStage() const { return FMath::Min(static_cast<int32>(CurrentStage), 3); }
 
-	/** Where weld bead Index of the seam sits in the world (0 = the start of the seam) */
+	/** The parts this screen stage builds in: the next one, in the last stage all that are left; empty once the rocket is complete */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FVector GetWeldBeadLocation(int32 Index) const;
+	TArray<FName> GetStageParts() const;
 
+	/** Those of them neither the team nor Player's own stash has */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	int32 GetWeldBeadCount() const;
+	TArray<FName> GetMissingParts(const APC_PrisonerController* Player) const;
 
-	/** Length (cm) of the weld seam the beads are laid along: WeldSeamSpline, or the straight fallback seam */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	float GetWeldSeamLength() const;
-
-	/** Where the seam is Distance cm from its start (world; clamped to the seam) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FVector GetWeldSeamPointAtDistance(float Distance) const;
-
-	/** The weld seam on the hull plate (rig space, on the plate's face). The designer moves its points in the editor;
-	 *  the beads, the server's "how close to the seam" and the torch follow it. Under 2 points or no length: the
-	 *  straight seam across the plate */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
-	TObjectPtr<USplineComponent> WeldSeamSpline;
-
-	/** The tank's filler neck the fuel hose goes into */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FVector GetFuelNozzleLocation() const;
-
-	/** Who works at the rig now, or worked there last (the rig shows this player's progress) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	APlayerState* GetRigPlayer() const { return RigPlayer; }
-
-	/** This machine's drawing of the rig (tests read it on the client): how far bolt Index is screwed in (0 out .. 1 in) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	float GetBoltSinkVisual(int32 Index) const;
-
-	/** This machine's drawing: weld beads shown on the seam */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	int32 GetWeldBeadsVisual() const { return VisBeadsShown; }
-
-	/** This machine's drawing: the fuel gauge needle (degrees from straight up; -120 empty, +120 full) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	float GetFuelNeedleVisual() const { return VisNeedleAngle; }
-
-	/** This machine's drawing: the torch's arc light is on at the seam */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	bool IsWeldArcVisual() const;
+	/** "Motor & Iticiler + Navigasyon Cipi & Atesleme": the labels without their numbers */
+	static FString GetPartNames(const TArray<FName>& Parts);
 
 	/** Rig placement next to the console (actor space) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
@@ -255,46 +129,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
 	float RigYaw = 25.f;
 
-	/** The server takes a bolt press only this close (cm) to the bolt's head on the aim ray */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float BoltAimTolerance = 11.f;
-
-	/** The torch must be this close (cm) to the next bead for it to be laid */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float WeldAimTolerance = 6.f;
-
-	/** A bead needs at least this long under the arc */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float WeldBeadMinTime = 0.12f;
-
-	/** The arc on one spot (no new bead) this long overheats the seam */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float WeldOverheatTime = 1.2f;
-
-	/** The seam's heat sinks from overheated to cold in this many seconds with the torch off (the arc strikes again then) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float WeldCoolTime = 1.0f;
-
-	/** Nobody at the rig does anything this long (s): the session ends so the rig is free for the others */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float RigIdleTimeout = 25.f;
-
-	/** A fresh bead glows and cools to dark metal over this many seconds (every machine) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float WeldGlowSeconds = 3.f;
-
-	/** Beads on the seam (at most MaxWeldBeads) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	int32 WeldBeads = 12;
-
-	static constexpr int32 MaxWeldBeads = 14;
-	static constexpr int32 RigBolts = 4;
-
-	/** The hose must be aimed this close (cm) to the filler neck for the pump to run */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Rig")
-	float NozzleAimTolerance = 16.f;
-
-	// ---- G-15 art slots: all optional; the rig is built from engine shapes and code FX when they are empty ----
+	// ---- art slots of the rig: all optional; engine shapes and code FX when they are empty ----
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> RigFrameMesh;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> BoltPanelMesh;
@@ -304,11 +139,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> FuelTankMesh;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> GaugeDialMesh;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> GaugeNeedleMesh;
-	/** Props in the hand in front of the camera while working */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> WrenchPropMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> TorchPropMesh;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UStaticMesh> HosePropMesh;
-
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> BoltStripFX;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> WeldSparksFX;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<UNiagaraSystem> WeldSmokeFX;
@@ -318,7 +148,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> BoltStripSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> MissClankSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> WeldArcSound;
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> WeldOverheatSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> FuelPumpSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> FuelOverflowSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> StepDoneSound;
@@ -395,8 +224,6 @@ public:
 	/** The part the next assembly step needs; NAME_None once the rocket is complete (F5-04: from DT_RocketParts) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	FName GetNextPartId() const;
-	/** The steps of the next part (GetAssemblySteps(GetNextPartId()), looked up once per stage); empty once the rocket is complete */
-	const TArray<ERocketAssemblyStep>& GetCurrentSteps() const;
 	static FString GetPartLabel(FName PartId);
 
 	/** F5-04: the part is bought (in the team's rocket parts) or already built into the rocket */
@@ -407,8 +234,8 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool HasPartReady(FName PartId) const;
 
-	/** F6-02: server; the rocket as the save left it */
-	void ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity);
+	/** F6-02: server; the rocket as the save left it, with the tasks done in its stage (G-24) */
+	void ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity, int32 TasksDone);
 
 	/** G-16 server (admin panel): the rocket is finished at once, like after its last part; the island state shows
 	 *  100 %. False if the rocket is already finished or has launched */
@@ -484,18 +311,13 @@ protected:
 
 	FTimerHandle ResultTimerHandle;
 
-	/** The next part and its steps for CachedPartStage (the DataTable is scanned only when the stage changes) */
+	/** The stage's parts for CachedPartStage (the DataTable is scanned only when the stage changes) */
 	void RefreshPartCache() const;
 	mutable bool bPartCacheValid = false;
 	mutable ERocketStage CachedPartStage = ERocketStage::Stage0_Empty;
-	mutable FName CachedPartId = NAME_None;
-	mutable TArray<ERocketAssemblyStep> CachedSteps;
+	mutable TArray<FName> CachedParts;
 
-	// ---- G-15: the rig ----
-
-	/** Who works at the rig (or worked there last); the rig on every machine shows this player's progress */
-	UPROPERTY(Replicated)
-	TObjectPtr<APlayerState> RigPlayer;
+	// ---- the rig next to the console: a prop that shows the team's tasks done
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<USceneComponent> RigRoot;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> RigFrame;
@@ -506,10 +328,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> BoltShafts;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldPlates;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> WeldSeam;
-	/** The seam's groove drawn along WeldSeamSpline (short dark pieces; WeldSeam is the straight fallback) */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldSeamPieces;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TArray<TObjectPtr<UStaticMeshComponent>> WeldBeadMeshes;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UPointLightComponent> WeldLight;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelTank;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelNozzle;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig") TObjectPtr<UStaticMeshComponent> FuelHose;
@@ -521,106 +340,36 @@ protected:
 	void BuildRig();
 	void ApplyRigArt();
 	void PaintRig();
+	/** Every machine: bolts in after the first task, the seam welded after the second, the gauge counts all three */
+	void UpdateRig();
 
-	/** Server: the progress entry of this player for the current part (made if missing); null without a part */
-	FRocketAssemblyProgress* ServerEntryFor(APC_PrisonerController* Player);
-	/** Server: the step of Entry is done; the next step, or the part is fitted. Entry is invalid afterwards. */
-	void ServerFinishStep(APC_PrisonerController* Player, FRocketAssemblyProgress& Entry);
-	/** Server: the hold-to-weld / hold-to-pump work of the rig's worker, sampled every tick */
-	void ServerTickRig(float DeltaSeconds);
-	void ServerBoltPress(APC_PrisonerController* Player, FRocketAssemblyProgress& Entry, const FRYTactileAim& Aim);
-	bool CanUseRig(APC_PrisonerController* Player) const;
-	bool PlayerHasPart(APC_PrisonerController* Player, FName PartId) const;
-	static FString StepHint(ERocketAssemblyStep Kind);
+	/** The worker's clanks, sparks and hisses for the others; the server sends at most about 4 a second */
+	UPROPERTY(ReplicatedUsing = OnRep_WorkPulse)
+	FRocketWorkPulse WorkPulse;
+	UFUNCTION()
+	void OnRep_WorkPulse();
+	UFUNCTION()
+	void OnRep_StageTasksDone(int32 OldValue);
+	/** This machine's player is near the rig and not the one at its screen */
+	bool ShowsWorkHere() const;
 
-	/** Server: the player at the rig now */
-	TWeakObjectPtr<APC_PrisonerController> RigWorker;
-	/** Server: the worker's PlayerState from the session's start (the controller may be gone when the session ends) */
-	TWeakObjectPtr<APlayerState> RigWorkerPS;
-	/** Server: the last time the worker did something at the rig (a press, a bead, fuel going in) */
-	double LastRigActivityTime = 0.0;
-	/** Server: ends the worker's session at the rig (if he is still at it) and forgets him */
+	// ---- server: the player at the screen
+
+	bool PlayerHasPart(const APC_PrisonerController* Player, FName PartId) const;
+	bool CanUseRig(const APC_PrisonerController* Player) const;
+	/** Opens the screen for Player, or builds the parts in at once if the stage's work is already done */
+	void ServerBeginWork(APC_PrisonerController* Player);
+	/** The stage's work is done: builds its parts in one after the other and tells Player. False if one is missing
+	 *  (the tasks stay done) */
+	bool ServerBuildInStage(APC_PrisonerController* Player, FString& OutReward);
+	void SetStageTasksDone(int32 Count);
+	/** Frees the rig if the worker is gone, ends his session if the stage is no longer the one he works on */
+	void ServerCheckWorker();
+	/** Ends the worker's session (if any) without building anything in */
 	void ServerEndRigSession(ERYTactileEndReason Reason);
-	/** Server: is this a front view of the rig's boards (not from behind or the side)? */
-	bool IsFrontView(const FRYTactileAim& Aim) const;
 
-	/** Every machine: draws the rig from the replicated progress and plays the FX when it changes */
-	void TickRigVisuals(float DeltaSeconds);
-	/** The step the rig shows and how far it is: -1 = done for this part, 0 = current, 1 = later / not in this part */
-	int32 RigStepPhase(ERocketAssemblyStep Kind, const TArray<ERocketAssemblyStep>& Steps, int32 StepIndex) const;
-	void SetBeadLook(int32 Index, int32 Look, float Heat);
-	ERocketAssemblyStep LocalStepKind(const APlayerState* PS) const;
-	void LocalShowPropFor(ACH_Prisoner* Prisoner, ERocketAssemblyStep Kind);
-
-	/** The seam follows the spline (it has two points or more and a length) */
-	bool HasSeamSpline() const;
-	/** Server: where along the seam (cm from its start) a point on the plate is, and how far off the seam line */
-	void ProjectOntoSeam(const FVector& WorldPoint, float& OutAlong, float& OutOff) const;
-	/** Places the groove pieces along the seam (construction and BeginPlay; the designer may have moved the points) */
-	void LayoutWeldSeam();
-
-	// Local drawing state (every machine)
-	bool bRigVisInit = false;
-	FName VisPart = NAME_None;
-	TWeakObjectPtr<APlayerState> VisPlayer;
-	bool bVisHas = false;
-	int32 VisStep = -1;
-	int32 VisBolts = 0;
-	int32 VisStrip = 0;
-	int32 VisOverflow = 0;
-	int32 VisOverheat = 0;
-	int32 VisMiss = 0;
-	int32 VisBeadsShown = 0;
-	float VisNeedleAngle = -120.f;
-	float VisBoltSink[RigBolts] = {};
-	float VisBoltTurn[RigBolts] = {};
-	float VisBoltTurnTarget[RigBolts] = {};
-	double VisBeadLitAt[MaxWeldBeads] = {};
-	int32 VisBeadLook[MaxWeldBeads] = {};
-	bool bVisArc = false;
-	bool bVisPumping = false;
-	bool bHoseAtRest = true;
-	int32 VisBoltGlowIndex = -2;
-	float WeldFxTimer = 0.f;
-	float WeldSoundTimer = 0.f;
-	float PumpSoundTimer = 0.f;
-	float SmokeTimer = 0.f;
-	FVector HoseBaseLoc = FVector::ZeroVector;
-
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> BoltPaintMIDs;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> BoltGlowMIDs;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> BeadGlowMIDs;
-	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> BeadPaintMIDs;
-
-	// Owning client of the worker
-	bool bLocalHeld = false;
-	ERocketAssemblyStep LocalPropKind = ERocketAssemblyStep::Bolt;
-	bool bLocalPropShown = false;
-
-	// G-18, owning client of the worker: what the HUD remembers between frames (cosmetic only). The seam's heat is not
-	// replicated, so the HUD follows it from the replicated weld state with the server's own rates (an estimate).
-	struct FRigHudMemory
-	{
-		bool bInit = false;
-		/** Whose progress this is (the local worker) and the part's label, looked up once per part */
-		TWeakObjectPtr<const APlayerState> Player;
-		FName PartId = NAME_None;
-		FText PartLabel;
-		double LastTime = 0.0;
-		float WeldHeat = 0.f;
-		int32 Step = -1;
-		int32 Bolts = 0;
-		int32 Beads = 0;
-		int32 Strips = 0;
-		int32 Overflows = 0;
-		int32 Overheats = 0;
-		int32 Misses = 0;
-		double StepTime = -100.0;
-		double BoltTime = -100.0;
-		double StripTime = -100.0;
-		double OverflowTime = -100.0;
-		double OverheatTime = -100.0;
-		double MissTime = -100.0;
-	};
-	mutable FRigHudMemory HudMemory;
+	TWeakObjectPtr<APC_PrisonerController> RigWorker;
+	/** CurrentStage when the worker began */
+	ERocketStage WorkStage = ERocketStage::Stage0_Empty;
+	double LastPulseTime = -100.0;
 };

@@ -33,25 +33,6 @@ void ACaveEmbeddedFindActor::BeginPlay()
 	}
 }
 
-void ACaveEmbeddedFindActor::SettleDiamondKind()
-{
-	if (HasAuthority() && FindKind == ECaveEmbeddedFindKind::DiamondCluster && VeinMode != ECaveVeinMode::PrecisionDiamond && !bIsBeingMined)
-	{
-		ApplyEmbeddedVisuals();
-	}
-}
-
-void ACaveEmbeddedFindActor::Interact_Implementation(AController* Interactor)
-{
-	SettleDiamondKind(); // a diamond always opens the diamond's own game
-	Super::Interact_Implementation(Interactor);
-}
-
-FText ACaveEmbeddedFindActor::DiamondFindName() const
-{
-	return FText::FromString(TEXT("Saf Kacak Elmas")); // what HandleExtractionComplete offers
-}
-
 void ACaveEmbeddedFindActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -110,7 +91,8 @@ void ACaveEmbeddedFindActor::ApplyEmbeddedVisuals()
 		if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, MeshPath))
 		{
 			StationMesh->SetStaticMesh(Mesh);
-			StationMesh->SetRelativeScale3D(FVector(1.25f));
+			BaseMeshScale = FVector(1.25f);
+			ApplyVeinVisuals();
 		}
 	}
 
@@ -120,7 +102,7 @@ void ACaveEmbeddedFindActor::ApplyEmbeddedVisuals()
 	}
 }
 
-bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, bool bSuccess, bool bPerfectExtract, int32 MissCount)
+bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, bool bSuccess, int32 MissCount)
 {
 	if (!HasAuthority() || !Interactor)
 	{
@@ -181,34 +163,6 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 		}
 		break;
 
-	case ECaveEmbeddedFindKind::DiamondCluster:
-		if (bPerfectExtract)
-		{
-			if (PC)
-			{
-				FInventoryItemData Diamond;
-				Diamond.ItemId = FName(TEXT("Diamond"));
-				Diamond.DisplayName = FText::FromString(TEXT("Saf Kacak Elmas"));
-				Diamond.Category = EItemCategory::Contraband;
-				Diamond.BaseValue = 550;
-				Diamond.QuotaValue = 5;
-				Diamond.Quantity = 1;
-				PC->OfferContrabandFind(Diamond, this);
-			}
-		}
-		else
-		{
-			if (Stash)
-			{
-				Stash->AddLegalItem(NormalDrop);
-			}
-			if (PC)
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Elmas kirildi! Sadece tas parcasi kaldi.")), ENotifySeverity::Warning);
-			}
-		}
-		break;
-
 	case ECaveEmbeddedFindKind::AbsurdProp:
 		if (UWorld* World = GetWorld())
 		{
@@ -226,11 +180,27 @@ bool ACaveEmbeddedFindActor::HandleExtractionComplete(AController* Interactor, b
 			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gomulu cisim topraktan cikarildi! Artik [E] ile kullanabilirsin!")), ENotifySeverity::Success);
 		}
 		break;
+
+	default: // a diamond never comes here: GiveDiamond
+		return true;
 	}
 
 	// Freed from the wall -> remove embedded actor!
 	Destroy();
 	return true;
+}
+
+void ACaveEmbeddedFindActor::GiveDiamond(APC_PrisonerController* Miner)
+{
+	FInventoryItemData Diamond;
+	Diamond.ItemId = FName(TEXT("Diamond"));
+	Diamond.DisplayName = FText::FromString(TEXT("Saf Kacak Elmas"));
+	Diamond.Category = EItemCategory::Contraband;
+	Diamond.BaseValue = 550;
+	Diamond.QuotaValue = 5;
+	Diamond.Quantity = 1;
+	Miner->OfferContrabandFind(Diamond, this);
+	Destroy(); // freed from the wall
 }
 
 FText ACaveEmbeddedFindActor::GetInteractPrompt_Implementation() const
@@ -244,7 +214,7 @@ FText ACaveEmbeddedFindActor::GetInteractPrompt_Implementation() const
 	{
 	case ECaveEmbeddedFindKind::IronOre:        return FText::FromString(TEXT("[E] Gomulu Demir Cevherini Cikar (Mini Oyun)"));
 	case ECaveEmbeddedFindKind::GoldNugget:     return FText::FromString(TEXT("[E] Gomulu Altin Kulcesini Cikar (Mini Oyun)"));
-	case ECaveEmbeddedFindKind::DiamondCluster: return FText::FromString(TEXT("[E] Gomulu Elmasi Hassas Sok (Mini Oyun)"));
+	case ECaveEmbeddedFindKind::DiamondCluster: return FText::FromString(TEXT("[SOL TIK] Gomulu Elmasi Kazmayla Kir"));
 	case ECaveEmbeddedFindKind::AbsurdProp:     return FText::FromString(TEXT("[E] Topraga Gomulu Garip Cismi Cikar (Mini Oyun)"));
 	default:                                    return FText::FromString(TEXT("[E] Topraktan Cikar"));
 	}

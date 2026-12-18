@@ -4,7 +4,7 @@
 # real RPCs and Client messages travel. Phases are advanced by the game mode instead of waiting 20 minutes.
 #   1 morning : HUD phase/time/day on all 3, four quota rows with the 3-player targets, guard ship sailing in
 #   2 work    : host + client1 fell a tree together (co-op bonus on both screens), client1 digs stone, client2
-#               picks a cob through its SOL/SAG order, the host lands a fish; each sees its "+N" notice
+#               picks a cob with one key, the host lands a fish; each sees its "+N" notice
 #   3 find    : client1 hides a find in the stash, client2 hands one to the guard (choice buttons on their screens)
 #   4 quota   : the rest of the quota is put in the baskets and everyone delivers at the box; "kota doldu" for all
 #   5 evening : AKSAM on all 3; host walks the X-ray clean (green), client1 with the hidden find (alarm, taken, +25)
@@ -18,7 +18,7 @@ import os, sys, time, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
-# G-22: a thief mole (chance 20%) would open its task screen in the middle of this test: it waits for ever here
+# G-25: a thief mole (chance 20%) stays quiet in this test: it never becomes catchable, so it is not in the way of [E]
 unreal.get_default_object(unreal.FarmMole).set_editor_property("ambush_seconds", 100000.0)
 
 G = unreal.GameplayStatics
@@ -242,34 +242,11 @@ def s_corn():
     later(S["cob"], "Interact %s" % spc(2).get_path_name(), 0.2)
 
 
-def corn_order_ready():
-    return len(list(T.pawn(2).get_tools_component().get_harvest_sequence())) > 0
-
-
-def s_corn_clicks():
-    seq = list(T.pawn(2).get_tools_component().get_harvest_sequence())
-    T.log("client2's click order: %s" % ["SAG" if b else "SOL" for b in seq])
-    S["seq"] = seq
-    S["seq_i"] = 0
-
-
-def corn_click():
-    def f():
-        i = S["seq_i"]
-        if i < len(S["seq"]):
-            if S["seq"][i]:
-                unreal.RYTestLibrary.press_secondary_use_later(T.pawn(2))
-            else:
-                unreal.RYTestLibrary.press_primary_use_later(T.pawn(2), True)
-            S["seq_i"] = i + 1
-    return f
-
-
 def c_corn():
-    T.log("client2 notices: %s; harvesting %s step %d" % (S["seen"][2][-5:], T.pawn(2).get_tools_component().is_harvesting(), T.pawn(2).get_tools_component().get_harvest_step()))
+    T.log("client2 notices: %s" % S["seen"][2][-5:])
     y = S["cob"].get_editor_property("last_harvest_yield")
     mole = any("KOSTEBEK" in t for t in S["seen"][2])
-    T.check("corn: client2 picked the cob by its order (cob gave %d, Hay %+d%s)" % (y, basket(2, "Hay") - S["hay0"], ", a mole stole it" if mole else ""),
+    T.check("corn: client2 picked the cob with one key (cob gave %d, Hay %+d%s)" % (y, basket(2, "Hay") - S["hay0"], ", a mole stole it" if mole else ""),
             y >= 1 and (basket(2, "Hay") > S["hay0"] or mole))
 
 
@@ -576,8 +553,7 @@ steps = [(0.1, s_mark), (4.0, s_start),
          wait_seen(1, "CO-OP BONUSU", "the co-op bonus (client1)", 4.0), (2.0, s_pick_logs), wait_seen(1, "Odun toplandi", "+N Odun"),
          (0.5, c_wood),
          (0.2, s_mine), wait_seen(1, "Tas", "+N Tas", 6.0), (0.3, c_mine),
-         (0.2, s_corn), ("until", 5.0, corn_order_ready, "client2 gets its click order"), (0.2, s_corn_clicks)] + \
-        [(0.25, corn_click()) for _ in range(6)] + \
+         (0.2, s_corn)] + \
         [wait_seen(2, "Misir", "+N Misir", 5.0), (0.3, c_corn),
          (0.2, s_fish), ("until", 5.0, fish_landed, "the fish lands"), (0.2, s_grab), (0.5, s_slap), wait_seen(0, "sepete girdi", "+N balik", 4.0), (0.3, c_fish),
          (0.3, lambda: T.shot(1, "2_work_client1")),

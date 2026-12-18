@@ -126,9 +126,6 @@ void UCOMP_PrisonerTools::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerTools, ActiveFishingBobber);
 	DOREPLIFETIME(UCOMP_PrisonerTools, HeldFloppingFish);
 	DOREPLIFETIME(UCOMP_PrisonerTools, ToolLevels);
-	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestStalk, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestSequence, COND_OwnerOnly);
-	DOREPLIFETIME_CONDITION(UCOMP_PrisonerTools, HarvestStep, COND_OwnerOnly);
 }
 
 void UCOMP_PrisonerTools::NoteLocalToolHit(AActor* Target, uint8 Kind, uint8 Streak)
@@ -405,13 +402,6 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// F5-06: the corn order runs out on the server clock
-	if (HarvestStalk && GetOwner() && GetOwner()->HasAuthority() && GetWorld()
-		&& GetWorld()->GetTimeSeconds() - HarvestStartTime > static_cast<double>(HarvestTimeLimit))
-	{
-		EndCornHarvest(false, TEXT("Gec kaldin, kocan kurudu!"));
-	}
-
 	// G-15: a knocked-down prisoner lets go of the fish (server)
 	if (HeldFloppingFish && Prisoner()->bIsTased && GetOwner() && GetOwner()->HasAuthority())
 	{
@@ -623,13 +613,9 @@ void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); 
 
 void UCOMP_PrisonerTools::HandleSecondaryUse()
 {
-	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && !Prisoner()->bIsTased && Tactile->LocalHandleInput(ERYTactileAction::AltPress))
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && !Prisoner()->bIsTased)
 	{
-		return;
-	}
-	if (HarvestStalk != nullptr && !Prisoner()->bIsTased)
-	{
-		Server_HarvestClick(true);
+		Tactile->LocalHandleInput(ERYTactileAction::AltPress);
 	}
 }
 
@@ -641,125 +627,6 @@ void UCOMP_PrisonerTools::HandleSecondaryUseRelease()
 	}
 }
 
-FText UCOMP_PrisonerTools::GetHarvestLabel() const
-{
-	FString Label = TEXT("MISIR KOPAR:");
-	for (int32 i = 0; i < HarvestSequence.Num(); ++i)
-	{
-		const TCHAR* Name = HarvestSequence[i] ? TEXT("SAG") : TEXT("SOL");
-		if (i < HarvestStep)
-		{
-			Label += TEXT(" -");
-		}
-		else if (i == HarvestStep)
-		{
-			Label += FString::Printf(TEXT(" [%s]"), Name);
-		}
-		else
-		{
-			Label += FString::Printf(TEXT(" %s"), Name);
-		}
-	}
-	return FText::FromString(Label);
-}
-
-bool UCOMP_PrisonerTools::BeginCornHarvest(ACornStalkHarvestActor* Stalk)
-{
-	if (!Stalk || !GetWorld() || !GetOwner() || !GetOwner()->HasAuthority())
-	{
-		return false;
-	}
-	if (HarvestStalk && HarvestStalk != Stalk)
-	{
-		EndCornHarvest(false, TEXT("Baska kocana gectin, yarim kalan kocan ezildi!"));
-	}
-	HarvestStalk = Stalk;
-	HarvestStep = 0;
-	HarvestSequence.Reset();
-	const int32 Len = FMath::Clamp(HarvestSequenceLength, 2, 8);
-	bool bHasLeft = false, bHasRight = false;
-	for (int32 i = 0; i < Len; ++i)
-	{
-		const uint8 B = FMath::RandBool() ? 1 : 0;
-		HarvestSequence.Add(B);
-		(B ? bHasRight : bHasLeft) = true;
-	}
-	// always both buttons in an order, so it has to be followed
-	if (!bHasLeft || !bHasRight)
-	{
-		HarvestSequence[FMath::RandRange(0, Len - 1)] ^= 1;
-	}
-	HarvestStartTime = GetWorld()->GetTimeSeconds();
-	LastHarvestClickTime = -1.0;
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-	{
-		PC->Client_ShowWorkProgress(GetHarvestLabel(), 0.f);
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("Kocani bukup kopar: sirayla tikla (SOL / SAG fare), %d sn! Yanlis tik kocani ezer."), FMath::RoundToInt(HarvestTimeLimit))));
-	}
-	GetOwner()->ForceNetUpdate();
-	return true;
-}
-
-void UCOMP_PrisonerTools::EndCornHarvest(bool bSuccess, const FString& FailReason)
-{
-	ACornStalkHarvestActor* Stalk = Cast<ACornStalkHarvestActor>(HarvestStalk);
-	HarvestStalk = nullptr;
-	HarvestSequence.Reset();
-	HarvestStep = 0;
-	if (GetOwner())
-	{
-		GetOwner()->ForceNetUpdate();
-	}
-	if (Stalk)
-	{
-		Stalk->FinishHarvest(Prisoner(), bSuccess, FailReason);
-	}
-}
-
-void UCOMP_PrisonerTools::Server_HarvestClick_Implementation(bool bRightButton)
-{
-	// who: only this prisoner's own order; how far: the cob checks the distance; how often: spam guard + time limit
-	ACornStalkHarvestActor* Stalk = Cast<ACornStalkHarvestActor>(HarvestStalk);
-	if (!Stalk || !GetWorld() || Prisoner()->bIsTased || !HarvestSequence.IsValidIndex(HarvestStep))
-	{
-		return;
-	}
-	const double Now = GetWorld()->GetTimeSeconds();
-	if (LastHarvestClickTime >= 0.0 && Now - LastHarvestClickTime < static_cast<double>(HarvestClickMinInterval))
-	{
-		return;
-	}
-	LastHarvestClickTime = Now;
-	if (Now - HarvestStartTime > static_cast<double>(HarvestTimeLimit))
-	{
-		EndCornHarvest(false, TEXT("Gec kaldin, kocan kurudu!"));
-		return;
-	}
-	if (FVector::Dist(Prisoner()->GetActorLocation(), Stalk->GetActorLocation()) > 420.f)
-	{
-		EndCornHarvest(false, TEXT("Kocandan uzaklastin, yarim kalan kocan dustu!"));
-		return;
-	}
-	const uint8 Want = HarvestSequence[HarvestStep];
-	if ((bRightButton ? 1 : 0) != Want)
-	{
-		EndCornHarvest(false, FString::Printf(TEXT("Yanlis tik (%s bekleniyordu), kocan ezildi!"), Want ? TEXT("SAG") : TEXT("SOL")));
-		return;
-	}
-	++HarvestStep;
-	if (HarvestStep >= HarvestSequence.Num())
-	{
-		EndCornHarvest(true, FString());
-		return;
-	}
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-	{
-		PC->Client_ShowWorkProgress(GetHarvestLabel(), static_cast<float>(HarvestStep) / HarvestSequence.Num());
-	}
-	GetOwner()->ForceNetUpdate();
-}
-
 void UCOMP_PrisonerTools::HandlePrimaryUse()
 {
 	if (Prisoner()->bIsTased || Prisoner()->IsAdminSpectating())
@@ -769,11 +636,6 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalHandleInput(ERYTactileAction::Press))
 	{
 		return; // G-15: the hands work at a station
-	}
-	if (HarvestStalk != nullptr)
-	{
-		Server_HarvestClick(false); // F5-06: the left button is the next step of the corn order
-		return;
 	}
 	if (HeldFloppingFish != nullptr)
 	{
@@ -1145,6 +1007,18 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 				{
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
+				}
+			}
+			else if (ACaveWorkNode* Diamond = Cast<ACaveWorkNode>(HitActor); Diamond && Diamond->IsDiamond())
+			{
+				// G-25: a diamond (a find in the wall or a vein) takes plain pickaxe blows
+				if (!bPickAxeInAxeMode)
+				{
+					Diamond->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi elmasi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))

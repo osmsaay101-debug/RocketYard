@@ -194,7 +194,7 @@ struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 CoinCost = 200;
 
-	/** F5-08: the steps that fit this part, in order */
+	/** F5-08: the steps that fit this part, in order. Not read since G-24: the 2D assembly screen has its own tasks */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	TArray<ERocketAssemblyStep> AssemblySteps;
 };

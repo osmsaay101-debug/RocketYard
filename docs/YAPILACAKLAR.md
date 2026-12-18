@@ -2073,8 +2073,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-18, kullanıcı) Koparırken kocanın ezilmesi saçma; mısırda mini oyun olmasın.
   - **Yapılacak:** SOL/SAĞ sırasını, süreyi ve ezilmeyi kaldır; [E] ile koçan hemen sepete girsin. Ortak çalışma bonusu ve köstebek kalır.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda [E] ile mısır hemen toplanıyor (host ve istemci).
+  - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
 - [ ] **G-24** Roket montajı 2D görev ekranı: 4 aşama, her aşamada 3 görev — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
   - **Sahip:** Kişi 3 · **Boyut:** L
   - **Dosyalar:** `UI/TaskScreen/RYTaskRocket*` (yeni), `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `UI/WBP_RocketAssemblyBase.*`
@@ -2083,9 +2084,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. 12 görevi konseptle aynı ayrıntıda taşı; sonucu sunucu versin, biten görev yarıda bırakınca kaybolmasın.
     2. Son iki parça (motor, navigasyon çipi ve ateşleme) 4. aşamada birlikte takılsın.
   - **Bitti sayılır:**
-    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda dört aşama da oynanıp roket tamamlanıyor (host ve istemci).
-    - [ ] Sonucu sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor.
+    - [x] Sonucu sunucu hesaplıyor; istemci yalnızca hamlesini yolluyor. (kod incelemesiyle)
+  - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
+- [ ] **G-25** Pişirme, eritme, köstebek ve elmas 2D oyunları kalksın — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-23-24-misir-roket
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `UI/TaskScreen/*`, `Activities/CookingSpot.*`, `WorkStations/SmeltingFurnace.*`, `WorkStations/FarmCropPlot.*`, `Cave/CaveWorkNode.*`
+  - **Sorun:** (2026-12-18, kullanıcı) 2D oyun olarak yalnızca roket, kumar (zar) ve kilit kalsın; diğerleri silinsin.
+  - **Yapılacak:** Dört 2D oyunu sil. İşler durur, tek tuşla yapılır: et [E] ile pişer, cevher [E] ile erir, köstebek [E] ile yakalanıp eşya geri alınır, elmas normal kaya gibi kazmayla çıkar.
+  - **Bitti sayılır:**
+    - [x] Editör modülü 0 hatayla derleniyor; dört oyunun kodu repoda yok.
+    - [ ] Oyunda dört iş de tek tuşla yapılıyor (host ve istemci).
+  - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 

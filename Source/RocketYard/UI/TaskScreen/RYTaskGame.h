@@ -17,7 +17,7 @@
 #include <vector>
 
 /** The games, in the order of the concept list (the number goes over the network) */
-enum class ERYTask : uint8_t { None, Cooking, LockPick, Dice, Smelting, Mole, Diamond, Count };
+enum class ERYTask : uint8_t { None, LockPick, Dice, Rocket, Count };
 
 /** One thing the player's hand did. Id and the meaning of A, B are the game's own; A, B are whole numbers (canvas units or x100) */
 struct FRYTaskInput
@@ -78,7 +78,7 @@ public:
 	int StepIndex = 0;
 	/** 0 still playing, 1 done well, 2 failed. Once set the rules stop (the View plays the ending) */
 	int Outcome = 0;
-	/** The game's own measure of how well (cooking 0..2, items taken...) */
+	/** The game's own measure of how well (mistakes made, coins won...) */
 	int Grade = 0;
 	/** Filled by the rules, emptied by the View (player) or the session (server) */
 	std::vector<FRYTaskEvent> Events;
@@ -201,6 +201,9 @@ protected:
 	/** Paint Key again the next time it is asked for */
 	void DropLayer(int Key) { Layers.erase(Key); }
 
+	/** The server's result has come */
+	bool ServerSaid() const { return bServerSaid; }
+
 	FRYTaskLogic& Logic;
 	std::wstring Title;
 	std::wstring Hint;
@@ -232,12 +235,9 @@ private:
 #define RY_TASK_GAME(Name) \
 	std::unique_ptr<FRYTaskLogic> RYMake##Name##Logic(); \
 	std::unique_ptr<FRYTaskView> RYMake##Name##View(FRYTaskLogic& InLogic);
-RY_TASK_GAME(Cooking)
 RY_TASK_GAME(LockPick)
 RY_TASK_GAME(Dice)
-RY_TASK_GAME(Smelting)
-RY_TASK_GAME(Mole)
-RY_TASK_GAME(Diamond)
+RY_TASK_GAME(Rocket)
 
 /** By number (RYTaskGames.cpp); null for None */
 std::unique_ptr<FRYTaskLogic> RYMakeTaskLogic(ERYTask Game);

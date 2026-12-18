@@ -86,14 +86,6 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|BlackMarket")
 	void Server_BuyBlackMarketItem(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault);
 
-	/** F5-08: a part is no longer fitted on the client's word; this only says so. Use Server_RocketAssemblyInput. */
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
-	void Server_CompleteRocketAssembly(ARocketSiteBase* RocketSite, FName PartId);
-
-	/** F5-08: the assembly key went down (true) or up (false) at this rocket site; the server runs the steps */
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
-	void Server_RocketAssemblyInput(ARocketSiteBase* RocketSite, bool bPressed);
-
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
 	void Server_InstallRocketSeat(ARocketSiteBase* RocketSite);
 

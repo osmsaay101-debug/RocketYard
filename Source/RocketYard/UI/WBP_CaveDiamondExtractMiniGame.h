@@ -12,6 +12,7 @@ class UCanvasPanel;
 class UProgressBar;
 class UTextBlock;
 
+/** G-25: the old diamond window. Nothing opens it any more; the class stays only for its asset /Game/UI/WBP_CaveDiamondExtract. */
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_CaveDiamondExtractMiniGame : public UUserWidget, public IRYWindow
 {
@@ -103,7 +104,6 @@ protected:
 
 private:
 	bool bLockCleared[4] = { false, false, false, false };
-	TArray<uint8> RecordedInputs;
 	int32 ClearedCount = 0;
 	int32 MissCount = 0;
 	float NeedlePosition = 0.f;

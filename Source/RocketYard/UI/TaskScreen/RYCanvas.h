@@ -1,4 +1,4 @@
-// Rocket Yard - G-22: a small 2D canvas for the task screens (cooking, lock, dice, smelting, mole, diamond).
+// Rocket Yard - G-22: a small 2D canvas for the task screens (lock pick, dice, rocket).
 // It has the drawing calls of the browser canvas the approved concepts were made with (paths, gradients, clips, strokes,
 // blend modes, text) and paints them into a bitmap with real anti-aliasing. Recording happens on the game thread;
 // Render() runs on worker threads, band by band. Plain C++ on purpose: the same code builds in the offline preview tool.

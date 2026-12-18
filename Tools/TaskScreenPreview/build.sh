@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds the offline preview of one task screen: build.sh <Game> [outdir]   (Game: Cooking LockPick Dice Smelting Mole Diamond)
+# Builds the offline preview of one task screen: build.sh <Game> [outdir]   (Game: LockPick Dice)
 # Same warnings as Unreal treats as errors (shadowed names), so a game that builds here builds in the editor module too.
 set -e
 GAME="$1"
