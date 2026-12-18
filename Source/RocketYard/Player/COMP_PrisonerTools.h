@@ -120,6 +120,7 @@ public:
 	void HandleFlipTool();
 	/** F5-06: right mouse button (only used by the corn harvest order for now) */
 	void HandleSecondaryUse();
+	void HandleSecondaryUseRelease();
 
 	void PickupFloppingFish(ACaughtSeaActor* Fish);
 	void AttachCatchMeshToView(ACaughtSeaActor* Fish);

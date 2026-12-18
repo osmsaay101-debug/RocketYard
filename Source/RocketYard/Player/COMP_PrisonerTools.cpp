@@ -27,6 +27,7 @@
 #include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Animation/RYAnimNotify_ToolContact.h"
+#include "Tactile/RYTactileComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/RYImpactCameraShake.h"
@@ -329,9 +330,21 @@ void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); 
 
 void UCOMP_PrisonerTools::HandleSecondaryUse()
 {
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && !Prisoner()->bIsTased && Tactile->LocalHandleInput(ERYTactileAction::AltPress))
+	{
+		return;
+	}
 	if (HarvestStalk != nullptr && !Prisoner()->bIsTased)
 	{
 		Server_HarvestClick(true);
+	}
+}
+
+void UCOMP_PrisonerTools::HandleSecondaryUseRelease()
+{
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent())
+	{
+		Tactile->LocalHandleInput(ERYTactileAction::AltRelease);
 	}
 }
 
@@ -460,6 +473,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	{
 		return;
 	}
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalHandleInput(ERYTactileAction::Press))
+	{
+		return; // G-15: the hands work at a station
+	}
 	if (HarvestStalk != nullptr)
 	{
 		Server_HarvestClick(false); // F5-06: the left button is the next step of the corn order
@@ -516,6 +533,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalHandleInput(ERYTactileAction::Release))
+	{
+		return;
+	}
 	if (ActiveFishingBobber != nullptr)
 	{
 		ActiveFishingBobber->LocalReelInput(false);
@@ -980,8 +1001,9 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	bToolOnBody = ShouldShowToolOnBody();
 	if (Prisoner()->EquippedToolMesh)
 	{
-		// Both hands are busy while holding a flopping fish, so hide the tool completely
-		if (HeldFloppingFish != nullptr)
+		// Both hands are busy while holding a flopping fish (or a station's prop, G-15), so hide the tool completely
+		const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+		if (HeldFloppingFish != nullptr || (Tactile && Tactile->IsHoldingProp()))
 		{
 			Prisoner()->EquippedToolMesh->SetVisibility(false);
 			if (Prisoner()->ToolReelMesh)
@@ -1127,6 +1149,10 @@ void UCOMP_PrisonerTools::TriggerToolSwing()
 
 void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 {
+	if (const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetHitStopRemaining() > 0.f)
+	{
+		DeltaSeconds *= 0.05f; // G-15: hit-stop, the swing all but freezes for a moment
+	}
 	if (!Prisoner()->EquippedToolMesh)
 	{
 		return;

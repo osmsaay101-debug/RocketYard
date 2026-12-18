@@ -32,7 +32,8 @@ public class RocketYard : ModuleRules
 			"Slate",
 			"SlateCore",
 			"RenderCore",
-			"RHI"
+			"RHI",
+			"Niagara" // G-15: optional Niagara slots on the tactile stations (code fallbacks when empty)
 		});
 	}
 }
