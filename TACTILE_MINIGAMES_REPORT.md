@@ -61,9 +61,9 @@ Ekrandaki 2D zamanlama çubukları kaldırıldı. Her iş artık dünyanın içi
 
 | Sistem | Eskisi (2D) | Yenisi (dünyada) | Kontrol |
 | :--- | :--- | :--- | :--- |
-| **Roket montajı** | Çubukta zamanlama | Konsolun yanında bir tezgâh: civatalar, kaynak dikişi, yakıt deposu ve göstergesi | Civata: parlayan civataya bak, her tur için Sol Tık. Çok hızlı çevirirsen diş sıyrılır ve civatalar fırlar. Kaynak: Sol Tık basılı, dikiş boyunca soldan sağa götür; durursan dikiş ısınır, dikişten çıkarsan ark kesilir. Yakıt: dolum ağzına bak ve Sol Tık basılı tut; taşarsa yakıt sıfırlanır; aralıkta bırakırsan adım biter |
-| **Mağara: zayıf nokta** | Ekranda 3 çatlak | Kayanın üstünde parlayan 3 çatlak çubuğu; kazmayla vurulur | Çatlağa bak, Sol Tık ile sallan. Sunucu kayadaki vuruş noktasını ölçer |
-| **Mağara: elmas** | Ekranda kilit taşları | Elmasın etrafında 4 kilit taşı; sıradaki camgöbeği parlar | Sıradaki taşa vur. Yanlış taş ya da elmas çatlar; 3 hata elması kırar |
+| **Roket montajı** | Çubukta zamanlama | Konsolun yanında bir tezgâh. Civatalar çevrildikçe panele gömülür, cırcır sesi çıkar. Kaynak dikişi plakadaki kavisli bir `USplineComponent` boyunca uzanır; boncuklar turuncu-beyaz kızarıp 3 sn'de koyu metale soğur. Ark ucunda mavi-beyaz titreyen ışık ve kıvılcım var. Yakıt deposunda basınç ibresi döner; taşınca buhar fışkırır | Civata: parlayan civataya bak, her tur için Sol Tık. Çok hızlı çevirirsen diş sıyrılır ve civatalar fırlar. Kaynak: Sol Tık basılı, torcu kavisli dikiş boyunca soldan sağa götür; durursan dikiş ısınır, dikişten çıkarsan ark kesilir. Yakıt: dolum ağzına bak ve Sol Tık basılı tut; taşarsa yakıt sıfırlanır; aralıkta bırakırsan adım biter |
+| **Mağara: zayıf nokta** | Ekranda 3 çatlak | Kayanın üstünde parlayan 3 çatlak çubuğu, kazmayla vurulur. İsabette gerçek taş parçaları (`ARYRockChips`), kıvılcım, kısa duraklama, kamera tekmesi ve her isabette yükselen ses | Çatlağa bak, Sol Tık ile sallan. Sunucu kayadaki vuruş noktasını ölçer |
+| **Mağara: elmas** | Ekranda kilit taşları | Elmasın etrafında 4 kilit taşı, sıradaki camgöbeği parlar. Elde kazma yerine keski; her vuruş çekiç tıklaması. Kırılan taş parçalanır, elmas parlar; yanlış vuruşta çatlak, flaş ve kamera titremesi | Sıradaki taşa vur. Yanlış taş ya da elmas çatlar; 3 hata elması kırar |
 | **Tarla** | Çapalama, ekim, sulama | Kaldırıldı (parseller artık sahne). Yalnız mısır ve ot toplama kaldı | Bkz. bölüm 4 |
 | **Köstebek** | Aniden çıkıp yok olur | Kovalamaca: iz bırakır, mısırı yarar, kaçar, durup bakar, deliğine dalar | Kazma ya da balta ile vur |
 | **Kilit (hücre)** | Ekranda pim çubuğu | Elde kilit, maymuncuk ve gerdirme anahtarı | Sağ Tık basılı tutarak gerdir, bakışınla maymuncuğu çevir; titreyince Sol Tık ile pimi oturt. Yanlış açıda zorlamak maymuncuğu eğer, 3. seferde kırar ve pimler düşer. [E] ile bırak |
@@ -72,7 +72,7 @@ Ekrandaki 2D zamanlama çubukları kaldırıldı. Her iş artık dünyanın içi
 | **Zar** | Ekranda sonuç | Dört 3D zar masaya yuvarlanır ve sunucunun attığı yüzlerle durur; tık, gümleme ve sallama sesi | Bahis ekranı aynı ($25 / $50 / $100) |
 | **Madencilik** | Her kazma vuruşu 1 hasar | Cevherde parlayan bir damar çatlağı; ona isabet güçlü vuruş (2 hasar), kıvılcım ve taş parçası, art arda güçlü vuruşta yükselen ses, kısa duraklama; çatlak yer değiştirir | Damara bak, kazmayla Sol Tık |
 | **Ağaç** | Yalnız can azalır | Gövdede gerçek kabuk üstünde çentik, her vuruşta derinleşir; talaş, sıyırınca toz; son vuruşta çatırtı, devrilince gümleme ve 18 m içinde kamera sarsıntısı | Baltayla Sol Tık (eski ritim ve zayıf nokta kuralları aynen) |
-| **Eritme** | Cevher süreyle erir | Ocağın yanında körük. Isı basınca 0,24/sn artar, bırakınca 0,09/sn düşer; cevher yalnız 0,45–0,82 aralığında erir; üstünde kıvılcım ve duman, erime durur. Ateşin ışığı, rengi ve kor parıltısı ısıyı gösterir | Körükte [E] başla, Sol Tık basılı tut pompala, [E] bırak. Ocağın [E]'si cevher koyar/metal alır |
+| **Eritme** | Cevher süreyle erir | Ocağın yanında körük. Isı basınca 0,24/sn artar, bırakınca 0,09/sn düşer; cevher yalnız 0,45–0,82 aralığında erir; üstünde kıvılcım ve duman, erime durur. Ateşin ışığı, rengi ve kor parıltısı ısıyı gösterir. Metal hazır olunca ağızdan erimiş metal akar. Ocağın önüne dökülen çubuk turuncu-beyazdan kırmızıya, sonra koyu metale soğur (buhar, kor, cızırtı); metal alınınca çubuk kalkar | Körükte [E] başla, Sol Tık basılı tut pompala, [E] bırak. Ocağın [E]'si cevher koyar/metal alır |
 | **Balık** | Hız göstergesini bantta tut | Gösterge kaldı; takılan balık sağa sola çeker. Çekişe karşı bakarak (25°) karşıla; karşılamadan sararsan misina gerilir, 1'de kopar ve balık gider. Misina 10 parça, gevşekken sarkar, çekişe doğru eğilir; şamandıra yana sürüklenir | Sol Tık sar, fareyle çekişin tersine bak |
 
 **Sunucu notlandırması:**
@@ -115,7 +115,7 @@ Herhangi bir canlı durumda vurulursa çaldığı eşyanın kendisi düşer.
 
 Hepsi var olan sunucu yollarının üzerine kuruldu; istemci yeni bir sonuç bildirmiyor.
 
-- **Madencilik (`MineOreNode`):** damar yeri çoğaltılan `VeinSeed` + `VeinSpotIndex` ile iki makinede aynı; yalnız havaya açık gerçek yüzeye konur. İsabeti sunucunun kendi sallanma izi (`ResolveSwingHit` → `ApplyPickaxeHit`) belirler: damara yüzey boyunca 14 cm içinde ise güçlü vuruş. Efekt multicast ile herkese.
+- **Madencilik (`MineOreNode`):** (düzeltme: basit çarpışma kabuğu görünen kayadan 15–25 cm dışarıda; açılı bakışta isabet noktası kayıyordu. Sunucu artık kendi bakış yönünü izleyip görünen kayada ölçüyor, yalnız ön yüz sayılıyor, eşikler aynı.) damar yeri çoğaltılan `VeinSeed` + `VeinSpotIndex` ile iki makinede aynı; yalnız havaya açık gerçek yüzeye konur. İsabeti sunucunun kendi sallanma izi (`ResolveSwingHit` → `ApplyPickaxeHit`) belirler: damara yüzey boyunca 14 cm içinde ise güçlü vuruş. Efekt multicast ile herkese.
 - **Ağaç (`ChoppableTree`):** ilk sayılan vuruş çentiğin yüksekliğini ve yönünü belirler (çoğaltılan `NotchHeight` / `NotchYaw`), derinlik ağacın canından gelir. Çentik, o yükseklikte iz atılarak bulunan gövde genişliğine oturur, ağaç sallanırken ve devrilirken onu izler. Sunucu kuralları (`ApplyAxeHit`, ritim, zayıf nokta) değişmedi.
 - **Eritme (`SmeltingFurnace` + yeni `ASmeltingBellows`):** körüğü sunucu ocağın yanına yere koyar; yeri tıkalıysa kimse pompalamazken 1,5 sn'de bir yeniden yerleştirir. Körükte [E]: aynı anda tek oyuncu, sunucunun ölçtüğü 260 cm, oyuncu başına 0,3 sn. Pompalama sunucu tick'inde `IsPrimaryHeld()` ile okunur; vuruş başına RPC yok. `Heat` çoğaltılır; uğultu, tıslama, pompa sesi ve "bitti" sesi (`OnRep_ReadyMetal`) artık her makinede çalıyor (eskiden yalnız sunucuda çalıyordu).
 - **Balık (`FishingBobber`, `COMP_PrisonerTools` balık dalı):** `FishPull` (-1…1) sunucuda üretilir: 1–1,8 sn çekiş, 0,6–1,2 sn dinlenme; levrek botten sert çeker. `LineTension`'ı sunucu, oyuncunun kendi gördüğü bakışından hesaplar; uzak oyuncu için bir gidiş-dönüş öncesindeki (en çok 0,5 sn) çekişle karşılaştırır. İstemci tahminli sarma ve sınırlı `Server_ReportReel` aynen kaldı; istemci daha düşük gerginlik bildiremez; yakalama, kaçma ve kopma sunucunun kararı. Karşılanmayan çekiş sarma ilerlemesini yarıya indirir (istemci aynı kuralla tahmin eder).
@@ -173,7 +173,7 @@ Hepsi var olan sunucu yollarının üzerine kuruldu; istemci yeni bir sonuç bil
 
 ## 7. Commit listesi (`main..feat/tactile-minigames`)
 
-Eskiden yeniye (rapor ve liste commitleri hariç):
+Eskiden yeniye:
 
 - `0c56b55` chore(k3): G-15 icin 15 skill (GitHub'dan 13, projeye ozel 2) [G-15]
 - `29b78ef` feat(k3): ortak tactile altyapisi: istasyon arayuzu, oturum bileseni, yedekli FX ve ses [G-15]
@@ -197,6 +197,15 @@ Eskiden yeniye (rapor ve liste commitleri hariç):
 - `8e73656` feat(k3): oltaya takilan balik saga sola ceker; ters yone bakarak karsi koy, yoksa misina gerilip kopar [G-15]
 - `66d8633` Merge: is istasyonlari elle - maden damari, agac centigi, koruk, balik cekisi (alt ajan dali) [G-15]
 - `2746222` fix(k3): is istasyonlari - sunucu balik kacisini kendi golgesiyle olcer, RPC sinirlari, oturum/ayrilma temizligi, kozmetik yalniz gorende, replike zayif nokta [G-15]
+- `6c59552` docs(k3): G-15 raporu tamamlandi - is istasyonlari, inceleme duzeltmeleri, commit listesi, son test turu [G-15]
+- `87db71e` docs(k3): G-15 bitti olarak isaretlendi [G-15]
+- `f0f5516` docs(k3): G-15 raporu - okunan skill'ler ve editorde adim adim asset atama [G-15]
+- `efdef6c` docs(k3): G-15 raporu - Blueprint adlari duzeltildi [G-15]
+- `a790626` docs(k3): G-15 raporu - Shipping derlemesi gecti [G-15]
+- `afd6f06` feat(k3): roket kaynagi - dikis plakadaki USplineComponent boyunca (kavisli) [G-15]
+- `3e84cb5` feat(k3): magarada gercek tas parcalari ve elmas icin keski; ocakta erimis metal dokumu, cubuk kizarip sogur [G-15]
+- `dac127c` Merge: roket kaynak dikisi kavisli spline uzerinde (alt ajan dali) [G-15]
+- `97831dc` fix(k3): maden damari - guclu vurus oyuncunun gordugu kayada olculur (basit carpisma 15-25 cm disarida); test damari gercekten goren yere durur, tohum zorlanabilir [G-15]
 
 ---
 
@@ -211,12 +220,12 @@ Bütün testler 2 oyunculu PIE ile koştu (listen server + 1 istemci), sonuçlar
 | Test | Sonuç |
 | :--- | :--- |
 | test_g15_tactile_base | 27/27 |
-| test_g15_cave_tactile (yeni) | 15/15 |
+| test_g15_cave_tactile (yeni; taş parçaları ve keski denetimi) | 17/17 |
 | test_f5_07_cave_weak_spot (dokunsal yola çevrildi) | 22/22 |
 | test_g15_mole_chase (yeni) | 32/32 |
 | test_g06_farm (tarla testi, güncellendi) | 18/18 |
 | test_f5_06_work_jobs | 20/20 |
-| test_g15_rocket_tactile (yeni; inceleme sonrası boşta kalma adımı eklendi) | 39/39 |
+| test_g15_rocket_tactile (yeni; boşta kalma ve spline dikiş denetimleri) | 44/44 |
 | test_f5_08_rocket_assembly | 17/17 |
 | test_f5_04_rocket_parts / test_f5_05_rocket_seat | 17/17 · 24/24 (roket alt ajanının dalında) |
 | test_g14_rocket_cabin | 76/76 |
@@ -225,7 +234,7 @@ Bütün testler 2 oyunculu PIE ile koştu (listen server + 1 istemci), sonuçlar
 | test_g07_sounds (kilit adımları dokunsal) | 53/53 |
 | test_f5_09_arm_wrestle | 6/6 |
 | test_f2_04_windows | 89/89 |
-| test_g15_work_tactile (yeni: maden, ağaç, eritme, balık) | 40/40 |
+| test_g15_work_tactile (yeni: maden, ağaç, eritme ve döküm, balık) | 42/42 (rastgele tohumla 5 kez, düşen iki tohum zorlanarak da) |
 | test_g15_work_tactile balık bölümü, `-PktLag=150` | 7/7 (alt ajan dalında) |
 | test_f4_01_mine | 22/22 |
 | test_f4_06_fishing (150 ms gecikmeyle de 6/6, alt ajan dalında) | 6/6 |
@@ -262,7 +271,7 @@ Bütün slotlar `UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)`. Boş bırakıl
 
 | Sınıf | Mesh (1 birim = 1 cm, pivot merkezde) | Niagara | Ses |
 | :--- | :--- | :--- | :--- |
-| `ACaveWorkNode` | CrackMarkMesh, LockStoneMesh | StrikeNiagara, DiamondCrackNiagara | StrikeSound (varsayılan SC_Mine_PickHit) |
+| `ACaveWorkNode` | CrackMarkMesh, LockStoneMesh, ChiselMesh (elmas keskisi, pivot sap) | StrikeNiagara, DiamondCrackNiagara | StrikeSound (varsayılan SC_Mine_PickHit) |
 | `AFarmMole` | MoleBodyMesh, MoleHeadMesh, MoleNoseMesh, DirtMoundMesh, LootBeaconMesh | DustNiagara, DigFountainNiagara, WhackNiagara | SqueakSound, RustleSound, DigSound (PopSound ve WhackSound aynı) |
 | `ARocketSiteBase` (tezgâh) | RigFrameMesh, BoltPanelMesh, BoltHeadMesh, WeldPlateMesh, WeldBeadMesh, FuelTankMesh, GaugeDialMesh, GaugeNeedleMesh; elde: WrenchPropMesh, TorchPropMesh, HosePropMesh | BoltStripFX, WeldSparksFX, WeldSmokeFX, FuelSteamFX | RatchetSound, BoltStripSound, MissClankSound, WeldArcSound, WeldOverheatSound, FuelPumpSound, FuelOverflowSound, StepDoneSound |
 | `ACookingSpot` | MeatMesh | SmokeNiagara | SizzleSound |
@@ -271,7 +280,7 @@ Bütün slotlar `UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)`. Boş bırakıl
 | `AArmWrestleTable` | ForearmMesh | — | StrainSound, SlamSound |
 | `AMineOreNode` | VeinSpotMesh | StrongHitNiagara, NormalHitNiagara | StrongHitSound |
 | `AChoppableTree` | NotchMesh | WoodChipsNiagara, FallImpactNiagara | TrunkCrackSound, FallThudSound (ayar: FallShakeRadius 1800) |
-| `ASmeltingFurnace` | EmberGlowMesh (BellowsClass: körük sınıfı) | OverheatSparksNiagara, ChimneySmokeNiagara | FireRoarSound, OverheatHissSound |
+| `ASmeltingFurnace` | EmberGlowMesh, MoltenIngotMesh (dökülen çubuk; ayar IngotCoolSeconds 3,5) (BellowsClass: körük sınıfı) | OverheatSparksNiagara, ChimneySmokeNiagara | FireRoarSound, OverheatHissSound |
 | `ASmeltingBellows` | BellowsBodyMesh (atanırsa kod tahtaları gizlenir; o zaman animasyon için Blueprint gerekir) | — | PumpSound |
 | `AFishingBobber` | LineSegmentMesh | ReelSplashNiagara | LineCreakSound, LineSnapSound |
 
@@ -284,7 +293,7 @@ Bütün slotlar `UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)`. Boş bırakıl
 6. Atadıktan sonra 2 oyunculu PIE ile bak. Özel mesh'in ölçeği ve yönü yedek şekle göre ayarlı olduğundan gerekirse `RigOffset`, `GrillOffset` ve benzeri değerlerle ince ayar yap.
 
 **Yerleşim ve ayar (EditAnywhere):**
-- Roket: `RigOffset` (20, -175, 0) ve `RigYaw` 25.
+- Roket: `RigOffset` (20, -175, 0) ve `RigYaw` 25. Kaynak dikişi `WeldSeamSpline` bileşeninin noktaları editörde oynatılarak şekillenir; spline yoksa düz dikişe düşer.
 - Mangal: `GrillOffset` (0, 0, 126) ve `GrillRimHeight` 98.
 - Bilek güreşi: `BraceFactor`, `CounterWindowSeconds`, `CounterPresses`.
 - Kilit: `PinToleranceDeg` 7, `PinYawRange` 40, `StrikesToBreakPick` 3.
