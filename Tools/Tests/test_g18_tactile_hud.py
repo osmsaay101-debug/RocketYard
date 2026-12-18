@@ -7,8 +7,10 @@
 #   3) the rocket rig: ROKET - ..., the bolt meters
 #   4) a tool job: the fishing rod being charged (no station): OLTA ...
 #   5) the cell lock (the client locked up): KILIT, the feel and pick meters
+#   6) visual pass: the HOST works the grill, the rig, the rod, the arm wrestle table (client on the other side) and
+#      the cell lock, so the screenshots (T.shot = the host viewport) show the panel: hud_visual_*.png
 # Screenshots: one per panel, from the client's view.
-import os, sys, traceback, unreal
+import os, sys, time, traceback, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
@@ -269,6 +271,166 @@ def s_cell_begin():
     later(cell(0), "Interact %s" % client_ctrl().get_path_name())
 
 
+# ---------------------------------------------------------------- 6) visual pass: the HOST works (T.shot sees player 0)
+
+def host_cancel():
+    later(tactile(0), "Debug_LocalInput 4", 0.0)
+
+
+def host_look(target):
+    rot = unreal.MathLibrary.find_look_at_rotation(spawn(0).get_actor_location() + V(0, 0, 64), target)
+    spc(0).set_control_rotation(rot)
+
+
+def soft_until(label, fn, secs):
+    """Waits for fn up to secs; on timeout logs a skip instead of failing (the visual pass is for screenshots)"""
+    def run():
+        t0 = S.setdefault("soft_" + label, time.time())
+        try:
+            if fn():
+                return True
+        except Exception:
+            pass
+        if time.time() - t0 > secs:
+            S["skip_" + label] = True
+            T.log("visual pass: '%s' skipped (not met in %.0f s): %s" % (label, secs, describe(0)))
+            return True
+        return False
+    return ("until", secs + 3.0, run, label)
+
+
+def vshot(label, name):
+    def f():
+        T.log("visual %s host HUD: %s" % (name, describe(0)))
+        if not S.get("skip_" + label):
+            T.shot(0, "hud_visual_" + name)
+    f.__name__ = "vshot_" + name
+    return f
+
+
+def v_grill():
+    it = unreal.InventoryItemData()
+    it.set_editor_property("item_id", "FishMeat")
+    it.set_editor_property("display_name", "Balik Eti")
+    it.set_editor_property("quantity", 2)
+    spawn(0).get_stash_component().add_legal_item(it)
+    g = grill(0).get_actor_location()
+    move_client(g + V(-200, 300, 100))
+    spawn(0).set_actor_location(g + V(110, 0, 100), False, True)
+
+
+def v_grill_begin():
+    host_look(grill(0).get_actor_location() + V(0, 0, 90))
+    later(grill(0), "Interact %s" % spc(0).get_path_name())
+
+
+def v_rig():
+    st = site(0)
+    m = S["rig_mid"]
+    n = st.get_weld_bead_count()
+    a, b = st.get_weld_bead_location(0), st.get_weld_bead_location(n - 1)
+    nrm = V(-(b.y - a.y), b.x - a.x, 0.0)
+    ln = max((nrm.x * nrm.x + nrm.y * nrm.y) ** 0.5, 1.0)
+    spawn(0).set_actor_location(V(m.x + nrm.x / ln * 130.0, m.y + nrm.y / ln * 130.0, st.get_actor_location().z + 100.0), False, True)
+    move_client(st.get_actor_location() + st.get_actor_forward_vector() * 260.0 + V(0, 0, 100))
+
+
+def v_rig_begin():
+    host_look(S["rig_mid"])
+    later(site(0), "Interact %s" % spc(0).get_path_name())
+
+
+def v_rod():
+    spawn(0).set_actor_location(spawn(0).get_actor_location() + V(0, 300, 0), False, True)
+    later(T.pawn(0).get_tools_component(), "Server_EquipToolSlot 3")
+
+
+def v_rod_charge():
+    unreal.RYTestLibrary.press_primary_use_later(T.pawn(0), True)
+
+
+def v_rod_away():
+    unreal.RYTestLibrary.press_primary_use_later(T.pawn(0), False)
+    later(T.pawn(0).get_tools_component(), "Server_EquipToolSlot 0", 0.3)
+
+
+def table():
+    found = T.actors(0, unreal.ArmWrestleTable)
+    return found[0] if found else None
+
+
+def v_arm():
+    t = table()
+    if t is None:
+        S["skip_arm wrestle up"] = True
+        T.log("visual pass: no arm wrestle table")
+        return
+    for k, sign in ((0, -1), (1, 1)):
+        p = spawn(k)
+        p.get_stash_component().add_personal_coins(200)
+        p.set_actor_location(t.get_actor_location() + t.get_actor_forward_vector() * (sign * 190) + V(0, 0, 100), False, True)
+    t.interact(spc(0))
+
+
+def v_arm_join():
+    if table() is not None:
+        table().interact(spc(1))
+
+
+def v_arm_end():
+    host_cancel()
+    later(tactile(1), "Debug_LocalInput 4", 0.1)
+
+
+def client_released():
+    return not srv_copy().get_stash_component().get_editor_property("is_in_solitary_cell")
+
+
+def v_lock():
+    """The host goes in only once the client's sentence is over (everyone in the cell at once loses the match)"""
+    if S.get("skip_client released"):
+        S["skip_lock up"] = True
+        T.log("visual pass: the client is still in the cell, the host lock shot is skipped")
+        return
+    move_client(spawn(0).get_actor_location())
+    later(T.gm(), "SendToSolitary %s" % spawn(0).get_path_name(), 0.5)
+
+
+def v_lock_stand():
+    spawn(0).set_actor_location(CELL_INSIDE + V(40, -30, 0), False, True)
+
+
+def v_lock_begin():
+    host_look(CELL_DOOR_SHUT)
+    later(cell(0), "Interact %s" % spc(0).get_path_name())
+
+
+def host_gone():
+    return gone(0)
+
+
+VISUAL = [
+    (0.5, guard(v_grill)), (1.0, guard(v_grill_begin)),
+    soft_until("grill up", lambda: up(0) and station(0) == grill(0), 4.0),
+    (1.0, guard(vshot("grill up", "grill"))), (0.4, guard(host_cancel)), soft_until("grill gone", host_gone, 4.0),
+    (0.5, guard(v_rig)), (1.0, guard(v_rig_begin)),
+    soft_until("rig up", lambda: up(0) and station(0) == site(0), 4.0),
+    (1.0, guard(vshot("rig up", "rocket_rig"))), (0.4, guard(host_cancel)), soft_until("rig gone", host_gone, 4.0),
+    (0.5, guard(v_rod)), (1.0, guard(v_rod_charge)),
+    soft_until("rod up", lambda: up(0) and thud(0).get_shown_source() == "tool", 4.0),
+    (1.0, guard(vshot("rod up", "fishing_rod"))), (0.2, guard(v_rod_away)), soft_until("rod gone", host_gone, 5.0),
+    (0.5, guard(v_arm)), (1.2, guard(v_arm_join)),
+    soft_until("arm wrestle up", lambda: up(0) and table() is not None and table().is_fight_on(), 5.0),
+    (1.0, guard(vshot("arm wrestle up", "arm_wrestle"))), (0.3, guard(v_arm_end)), soft_until("arm wrestle gone", host_gone, 5.0),
+]
+
+VISUAL_LOCK = [
+    soft_until("client released", client_released, 70.0),
+    (0.5, guard(v_lock)), (1.5, guard(v_lock_stand)), (1.0, guard(v_lock_begin)),
+    soft_until("lock up", lambda: up(0) and station(0) == cell(0), 4.0),
+    (1.0, guard(vshot("lock up", "cell_lock"))), (0.4, guard(host_cancel)), soft_until("lock gone", host_gone, 4.0),
+]
+
 steps = [
     (2.0, guard(s_start)),
     # 1) fallback
@@ -295,12 +457,15 @@ steps = [
     (0.4, guard(panel_checks("fishing rod", "OLTA", 0, source="tool"))),
     (0.3, guard(s_rod_away)),
     ("until", 5.0, cond(lambda: gone(1)), "rod panel gone"), (0.0, guard(hidden_check("fishing rod"))),
+    # 6a) visual pass, host works (before the client is locked up: the arm wrestle needs it free)
+] + VISUAL + [
     # 5) cell lock
     (0.5, guard(s_lock_up)), (1.5, guard(s_cell_stand)), (1.0, guard(s_cell_begin)),
     ("until", 4.0, cond(lambda: up(1) and station(1) == cell(1)), "lock panel up"),
     (0.8, guard(panel_checks("cell lock", "KILIT", 1))),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "lock panel gone"), (0.0, guard(hidden_check("cell lock"))),
+] + VISUAL_LOCK + [
 ]
 
 T.run("g18_tactile_hud", steps)

@@ -17,7 +17,7 @@ class UWidgetTree;
  *  Derived from the main HUD (warm cream text, rocket teal, mustard, cash green, faded red). */
 namespace RYStyle
 {
-	inline const FLinearColor GlassFill   (0.018f, 0.024f, 0.032f, 0.82f);
+	inline const FLinearColor GlassFill   (0.018f, 0.024f, 0.032f, 0.90f);
 	inline const FLinearColor GlassFillHi (0.040f, 0.050f, 0.064f, 0.92f);
 	inline const FLinearColor GlassRim    (1.000f, 1.000f, 1.000f, 0.10f);
 	inline const FLinearColor TrackFill   (0.000f, 0.000f, 0.000f, 0.45f);

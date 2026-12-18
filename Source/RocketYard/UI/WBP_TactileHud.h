@@ -131,6 +131,8 @@ private:
 	void ApplyMeter(FRYTactileHudMeterRow& Row, const FRYTactileHudMeter& M);
 	void ApplyControl(FRYTactileHudControlRow& Row, const FRYTactileHudControl& C);
 	void Animate(float Dt);
+	/** Paints the top strip, the progress line and the rim in Color (the station's tone) */
+	void PaintTone(const FLinearColor& Color);
 	void SetMeterShown(FRYTactileHudMeterRow& Row, float V);
 	void ParseHint(const FText& Hint);
 	static FText FallbackTitle(const AActor* Station);

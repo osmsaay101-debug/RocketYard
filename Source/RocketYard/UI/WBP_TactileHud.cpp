@@ -22,7 +22,7 @@
 
 namespace
 {
-	constexpr float PanelWidth = 468.f;
+	constexpr float PanelWidth = 480.f;
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
@@ -80,10 +80,13 @@ namespace
 
 	UHorizontalBoxSlot* AddFill(UHorizontalBox* Box, UWidget* Child, float Weight)
 	{
-		UHorizontalBoxSlot* S = Box->AddChildToHorizontalBox(Child);
-		SetFillWeight(S, Weight);
-		S->SetVerticalAlignment(VAlign_Fill);
-		S->SetHorizontalAlignment(HAlign_Fill);
+		UHorizontalBoxSlot* S = Box ? Box->AddChildToHorizontalBox(Child) : nullptr;
+		if (S)
+		{
+			SetFillWeight(S, Weight);
+			S->SetVerticalAlignment(VAlign_Fill);
+			S->SetHorizontalAlignment(HAlign_Fill);
+		}
 		return S;
 	}
 
@@ -180,7 +183,7 @@ void UWBP_TactileHud::BuildLayout()
 		S->SetPadding(FMargin(12.f, 0.f, 0.f, 0.f));
 	}
 
-	SubtitleText = FRocketYardUIBuilder::MakeText(Tree, TEXT("TactileHud_Subtitle"), TEXT(""), 12, RYStyle::TextDim);
+	SubtitleText = FRocketYardUIBuilder::MakeText(Tree, TEXT("TactileHud_Subtitle"), TEXT(""), 13, RYStyle::TextDim);
 	SubtitleText->SetShadowOffset(FVector2D::ZeroVector);
 	if (UVerticalBoxSlot* S = Body->AddChildToVerticalBox(SubtitleText))
 	{
@@ -204,8 +207,11 @@ void UWBP_TactileHud::BuildLayout()
 	ProgressFill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_ProgressFill"));
 	ProgressFill->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 2.f, 0.f));
 	ProgressFill->SetBrushColor(RYStyle::Accent);
-	ProgressFillSlot = AddFill(ProgBox, ProgressFill, 0.f);
-	ProgressRestSlot = AddFill(ProgBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("TactileHud_ProgressRest")), 1.f);
+	// the fill spans the track and is scaled from its left edge (a render transform: no layout pass while it glides)
+	ProgressFill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
+	ProgressFill->SetRenderScale(FVector2D(0.f, 1.f));
+	ProgressFillSlot = AddFill(ProgBox, ProgressFill, 1.f);
+	ProgressRestSlot = AddFill(ProgBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("TactileHud_ProgressRest")), 0.f);
 
 	// meters
 	MeterBox = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("TactileHud_Meters"));
@@ -282,14 +288,14 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 
 	UHorizontalBox* Head = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_Head")));
 	Row.Root->AddChildToVerticalBox(Head);
-	Row.Label = FRocketYardUIBuilder::MakeHeading(Tree, *(P + TEXT("_Label")), TEXT(""), 11, RYStyle::TextDim);
+	Row.Label = FRocketYardUIBuilder::MakeHeading(Tree, *(P + TEXT("_Label")), TEXT(""), 12, RYStyle::TextDim);
 	Row.Label->SetShadowOffset(FVector2D::ZeroVector);
 	if (UHorizontalBoxSlot* S = Head->AddChildToHorizontalBox(Row.Label))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Bottom);
 	}
-	Row.Value = FRocketYardUIBuilder::MakeText(Tree, *(P + TEXT("_Value")), TEXT(""), 12, RYStyle::TextMain);
+	Row.Value = FRocketYardUIBuilder::MakeText(Tree, *(P + TEXT("_Value")), TEXT(""), 13, RYStyle::TextMain);
 	Row.Value->SetAutoWrapText(false);
 	Row.Value->SetJustification(ETextJustify::Right);
 	Row.Value->SetShadowOffset(FVector2D::ZeroVector);
@@ -329,8 +335,10 @@ void UWBP_TactileHud::BuildMeterRow(int32 Index)
 	Row.Fill = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), *(P + TEXT("_Fill")));
 	Row.Fill->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor::White, FLinearColor::Transparent, 2.f, 0.f));
 	Row.Fill->SetBrushColor(RYStyle::WithAlpha(RYStyle::Accent, 0.9f));
-	Row.FillSlot = AddFill(FillBox, Row.Fill, 0.f);
-	Row.FillRest = AddFill(FillBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_FillRest"))), 1.f);
+	Row.Fill->SetRenderTransformPivot(FVector2D(0.f, 0.5f));
+	Row.Fill->SetRenderScale(FVector2D(0.f, 1.f));
+	Row.FillSlot = AddFill(FillBox, Row.Fill, 1.f);
+	Row.FillRest = AddFill(FillBox, Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *(P + TEXT("_FillRest"))), 0.f);
 
 	// 3: the marker at the current value, taller than the track
 	UHorizontalBox* MarkBox = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *(P + TEXT("_MarkBox")));
@@ -374,7 +382,7 @@ void UWBP_TactileHud::BuildControlRow(int32 Index)
 		S->SetPadding(FMargin(0.f, 0.f, 7.f, 0.f));
 	}
 
-	Row.Action = FRocketYardUIBuilder::MakeText(Tree, *(P + TEXT("_Action")), TEXT(""), 13, RYStyle::TextMain);
+	Row.Action = FRocketYardUIBuilder::MakeText(Tree, *(P + TEXT("_Action")), TEXT(""), 14, RYStyle::TextMain);
 	Row.Action->SetAutoWrapText(false);
 	Row.Action->SetShadowOffset(FVector2D(0.f, 1.f));
 	if (UHorizontalBoxSlot* S = Row.Root->AddChildToHorizontalBox(Row.Action))
@@ -443,12 +451,22 @@ void UWBP_TactileHud::ParseHint(const FText& Hint)
 		}
 		if (!bAny && Open > 0)
 		{
-			HintLead = FText::FromString(H.Left(Open).TrimStartAndEnd());
+			FString Lead = H.Left(Open).TrimStartAndEnd();
+			while (Lead.RemoveFromEnd(TEXT("|")) || Lead.RemoveFromEnd(TEXT(":")))
+			{
+				Lead.TrimStartAndEndInline();
+			}
+			HintLead = FText::FromString(Lead);
 		}
 		const int32 Next = H.Find(TEXT("["), ESearchCase::CaseSensitive, ESearchDir::FromStart, Close + 1);
 		const int32 End = Next == INDEX_NONE ? H.Len() : Next;
 		const FString Key = H.Mid(Open + 1, Close - Open - 1).TrimStartAndEnd();
-		const FString Action = H.Mid(Close + 1, End - Close - 1).TrimStartAndEnd();
+		// "[A] foo | [B] bar": the separators between controls are not part of the action
+		FString Action = H.Mid(Close + 1, End - Close - 1).TrimStartAndEnd();
+		while (Action.RemoveFromEnd(TEXT("|")) || Action.RemoveFromStart(TEXT("|")) || Action.RemoveFromEnd(TEXT(",")))
+		{
+			Action.TrimStartAndEndInline();
+		}
 		HintControls.Emplace(FText::FromString(Key), FText::FromString(Action));
 		bAny = true;
 		ParsePos = End;
@@ -525,6 +543,10 @@ bool UWBP_TactileHud::PollState()
 			}
 			return true;
 		}
+	}
+	if (!ShownSource.IsEmpty())
+	{
+		ShownSource.Reset();
 	}
 	return false;
 }
@@ -667,11 +689,15 @@ void UWBP_TactileHud::ApplyControl(FRYTactileHudControlRow& Row, const FRYTactil
 
 void UWBP_TactileHud::SetMeterShown(FRYTactileHudMeterRow& Row, float V)
 {
+	// render transforms only (scale / translation): a gliding bar costs no layout pass
 	Row.Applied = V;
-	SetFillWeight(Row.FillSlot, V);
-	SetFillWeight(Row.FillRest, 1.f - V);
-	SetFillWeight(Row.MarkerLead, V);
-	SetFillWeight(Row.MarkerTail, 1.f - V);
+	Row.Fill->SetRenderScale(FVector2D(V, 1.f));
+	float BarWidth = Row.Root ? Row.Root->GetCachedGeometry().GetLocalSize().X : 0.f;
+	if (BarWidth < 10.f)
+	{
+		BarWidth = PanelWidth - 40.f; // the body's padding; before the first layout
+	}
+	Row.Marker->SetRenderTranslation(FVector2D(V * (BarWidth - 3.f), 0.f));
 }
 
 void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -691,26 +717,40 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	const AActor* Station = Tactile ? Tactile->GetActiveStation() : nullptr;
 	if (PollTimer <= 0.f || Station != LastStation.Get())
 	{
-		PollTimer = PollInterval;
+		// idle: a slower read (a station change still wakes it at once)
+		PollTimer = bWantVisible ? PollInterval : PollInterval * 3.f;
 		const bool bWasVisible = bWantVisible;
 		bWantVisible = PollState();
 		if (bWantVisible)
 		{
-			if (!bWasVisible || ShowAlpha <= 0.f)
+			const bool bNewSession = !bWasVisible || ShowAlpha <= 0.f;
+			if (bNewSession)
 			{
-				// a new session: no bars sliding in from the last one, and the strip starts in its colour
+				// a new session: no bars sliding in from the last one
 				for (FRYTactileHudMeterRow& Row : MeterRows)
 				{
 					Row.Shown = -1.f;
 				}
 				ProgressShown = -1.f;
-				StripShown = ToneColor(PolledState.StatusTone, true);
 			}
 			ApplyState();
+			if (bNewSession)
+			{
+				// and the strip, progress line and rim start in this session's tone (no glide from the last one)
+				PaintTone(StripTarget);
+			}
 		}
 	}
 
 	Animate(InDeltaTime);
+}
+
+void UWBP_TactileHud::PaintTone(const FLinearColor& Color)
+{
+	StripShown = Color;
+	Strip->SetBrushColor(Color);
+	ProgressFill->SetBrushColor(Color);
+	Panel->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, RYStyle::WithAlpha(Color, 0.22f), 12.f, 1.f));
 }
 
 void UWBP_TactileHud::Animate(float Dt)
@@ -746,18 +786,14 @@ void UWBP_TactileHud::Animate(float Dt)
 		if (FMath::Abs(ProgressShown - ProgressApplied) > 0.0008f)
 		{
 			ProgressApplied = ProgressShown;
-			SetFillWeight(ProgressFillSlot, ProgressShown);
-			SetFillWeight(ProgressRestSlot, 1.f - ProgressShown);
+			ProgressFill->SetRenderScale(FVector2D(ProgressShown, 1.f));
 		}
 	}
 
 	// the strip and progress line take the station's tone
 	if (!StripShown.Equals(StripTarget, 0.002f))
 	{
-		StripShown = FMath::Lerp(StripShown, StripTarget, FMath::Clamp(Dt * 10.f, 0.f, 1.f));
-		Strip->SetBrushColor(StripShown);
-		ProgressFill->SetBrushColor(StripShown);
-		Panel->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, RYStyle::WithAlpha(StripShown, 0.22f), 12.f, 1.f));
+		PaintTone(FMath::Lerp(StripShown, StripTarget, FMath::Clamp(Dt * 10.f, 0.f, 1.f)));
 	}
 
 	// the status line pops when it changes

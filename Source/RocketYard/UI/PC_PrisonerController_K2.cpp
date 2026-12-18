@@ -44,16 +44,40 @@ void APC_PrisonerController_K2::BeginPlay()
 	}
 
 	// G-18: the mini-game HUD (shows itself while a station or a tool job is worked)
-	if (IsLocalController() && !TactileHud)
-	{
-		TactileHud = CreateWidget<UWBP_TactileHud>(this, UWBP_TactileHud::StaticClass());
-		if (TactileHud)
-		{
-			TactileHud->AddToViewport(1);
-		}
-	}
+	EnsureTactileHud();
 
 	AIslandAmbienceDirector::EnsureForLocalPlayer(this);
+}
+
+void APC_PrisonerController_K2::EnsureTactileHud()
+{
+	if (!IsLocalController() || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (!TactileHud)
+	{
+		TactileHud = CreateWidget<UWBP_TactileHud>(this, UWBP_TactileHud::StaticClass());
+	}
+	// below the main HUD (z 0), so its inventory / pause overlays cover a panel that is still fading out
+	if (TactileHud && !TactileHud->IsInViewport())
+	{
+		TactileHud->AddToViewport(-1);
+	}
+}
+
+bool APC_PrisonerController_K2::IsTactileHudOnScreen() const
+{
+	return TactileHud && TactileHud->IsInViewport();
+}
+
+void APC_PrisonerController_K2::SetPawn(APawn* InPawn)
+{
+	Super::SetPawn(InPawn);
+	if (InPawn)
+	{
+		EnsureTactileHud();
+	}
 }
 
 void APC_PrisonerController_K2::SetupInputComponent()

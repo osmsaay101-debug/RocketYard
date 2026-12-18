@@ -398,7 +398,7 @@ void URYTactileComponent::LocalBeginOrEnd()
 			// G-18: the mini-game HUD shows the hint as key caps; the toast only where there is no such HUD
 			const FText Hint = TS->TactileHint();
 			const APC_PrisonerController_K2* HudPC = Cast<APC_PrisonerController_K2>(PC);
-			if (!Hint.IsEmpty() && !(HudPC && HudPC->GetTactileHud()))
+			if (!Hint.IsEmpty() && !(HudPC && HudPC->IsTactileHudOnScreen()))
 			{
 				if (APC_PrisonerController* RYPC = Cast<APC_PrisonerController>(PC))
 				{
