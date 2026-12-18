@@ -406,7 +406,7 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> BeaconMID;
 };
 
-/** Dense tall corn stalk cluster with a ripe drooping golden corn cob ([E] pick -> +1 Misir for Corn Quota). */
+/** Dense tall corn stalk cluster with a ripe drooping golden corn cob. G-23: one [E] picks it, no mini-game (+1 Misir for the corn quota). */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ACornStalkHarvestActor : public AActor, public IInteractableInterface
 {
@@ -444,10 +444,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming")
 	int32 CoopExtraCorn = 1;
 
-	/** F5-06 (server, from the harvester's order): success gives the corn, failure ruins the cob (it regrows) */
-	void FinishHarvest(ACH_Prisoner* Harvester, bool bSuccess, const FString& FailReason);
-
-	/** F5-06 (tests): corn the last good harvest gave (co-op adds one); -1 after a ruined cob */
+	/** F5-06 (tests): corn the last harvest gave (co-op adds one) */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Farming")
 	int32 LastHarvestYield = 0;
 
@@ -457,9 +454,6 @@ private:
 
 	void RefreshCobVisual();
 	float RegrowTimer = 0.f;
-	/** F5-06: who is following this cob's click order now (server) */
-	TWeakObjectPtr<ACH_Prisoner> CurrentHarvester;
-
 	/** G-06: the cob state last shown, so a picked cob shakes the corn around it once */
 	bool bShownRipe = true;
 };

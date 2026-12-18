@@ -158,18 +158,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			InteractCardRoot->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
-		// F5-06: the corn click order stays on screen while it runs (from the replicated order)
-		if (ACH_Prisoner* HarvestPrisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
-		{
-			if (UCOMP_PrisonerTools* HarvestTools = HarvestPrisoner->GetToolsComponent())
-			{
-				if (HarvestTools->IsHarvesting() && HarvestTools->GetHarvestSequence().Num() > 0)
-				{
-					ShowWorkProgress(HarvestTools->GetHarvestLabel(), static_cast<float>(HarvestTools->GetHarvestStep()) / HarvestTools->GetHarvestSequence().Num());
-				}
-			}
-		}
-
 		// Concept C Modern Speedometer Fishing Tension Dial while pulling a catch
 		if (FishingGaugeRoot)
 		{

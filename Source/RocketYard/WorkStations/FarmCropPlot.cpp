@@ -916,8 +916,7 @@ void AFarmMole::ServerTryBegin()
 		ServerLeave();
 		return;
 	}
-	const UCOMP_PrisonerTools* Tools = Victim->GetToolsComponent();
-	if (Victim->IsTased() || Tactile->GetActiveStation() || (Tools && Tools->IsHarvesting()))
+	if (Victim->IsTased() || Tactile->GetActiveStation())
 	{
 		NextTryTime = Now + 0.3f; // busy: it goes on teasing for a while
 		return;
@@ -1594,6 +1593,10 @@ void ACornStalkHarvestActor::RefreshCobVisual()
 		{
 			Field->NotifyHarvestPulse(GetActorLocation());
 		}
+		if (URYTactileFX::ShowsCosmetics(this))
+		{
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, CobInteractSphere->GetComponentLocation(), 0.8f, 1.1f);
+		}
 	}
 	bShownRipe = bHasRipeCob;
 	SetActorTickEnabled(HasAuthority() && !bHasRipeCob);
@@ -1623,7 +1626,7 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	}
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Interactor->GetPawn());
-	if (!Prisoner || !Prisoner->GetStashComponent() || !Prisoner->GetToolsComponent())
+	if (!Prisoner || !Prisoner->GetStashComponent() || Prisoner->IsTased())
 	{
 		return;
 	}
@@ -1632,65 +1635,17 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// F5-06: one harvester per cob; the cob is only picked by following its click order
-	if (ACH_Prisoner* Other = CurrentHarvester.Get())
-	{
-		if (Other != Prisoner && Other->GetToolsComponent() && Other->GetToolsComponent()->HarvestStalkIs(this))
-		{
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bu kocani baskasi kopariyor.")), ENotifySeverity::Warning);
-			}
-			return;
-		}
-		if (Other == Prisoner && Other->GetToolsComponent()->HarvestStalkIs(this))
-		{
-			return; // already on it: the clicks do the work
-		}
-	}
-	if (Prisoner->GetToolsComponent()->BeginCornHarvest(this))
-	{
-		CurrentHarvester = Prisoner;
-	}
-}
-
-void ACornStalkHarvestActor::FinishHarvest(ACH_Prisoner* Harvester, bool bSuccess, const FString& FailReason)
-{
-	if (!HasAuthority() || !Harvester || CurrentHarvester.Get() != Harvester)
-	{
-		return;
-	}
-	CurrentHarvester.Reset();
-	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Harvester->GetController());
-	if (!bHasRipeCob)
-	{
-		return;
-	}
-
+	// G-23: one [E] picks the cob; how often: a picked cob is gone until it regrows
 	bHasRipeCob = false;
 	RegrowTimer = 0.f;
 	RefreshCobVisual();
 
-	if (!bSuccess)
-	{
-		// F5-06 failure: the cob is ruined, no corn, it has to regrow
-		LastHarvestYield = -1;
-		if (PC)
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(FailReason + FString::Printf(TEXT(" Misir ziyan oldu (%d sn sonra yeniden olgunlasir)."), FMath::RoundToInt(RegrowSeconds))), ENotifySeverity::Danger);
-		}
-		return;
-	}
-
-	UCOMP_PrisonerStash* Stash = Harvester->GetStashComponent();
-	if (!Stash)
-	{
-		return;
-	}
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 
 	// F5-06 co-op (server): another prisoner picking these rows right now -> one more corn
 	AController* Partner = nullptr;
-	const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Harvester->GetController(), EWorkJobType::Farming, GetActorLocation(),
+	const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Interactor, EWorkJobType::Farming, GetActorLocation(),
 		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Farming), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Farming), &Partner);
 
 	FInventoryItemData CornItem;
@@ -1718,13 +1673,13 @@ void ACornStalkHarvestActor::FinishHarvest(ACH_Prisoner* Harvester, bool bSucces
 	}
 
 	// 20% chance a Thief Mole bursts out at your feet!
-	AFarmMole::TryAmbushPrisoner(GetWorld(), Harvester, 0.20f);
+	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.20f);
 }
 
 FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
 {
 	return bHasRipeCob
-		? FText::FromString(TEXT("[E] Olgun Misiri Kopar (sonra SOL/SAG sirasi)"))
+		? FText::FromString(TEXT("[E] Olgun Misiri Kopar"))
 		: FText::GetEmpty();
 }
 
