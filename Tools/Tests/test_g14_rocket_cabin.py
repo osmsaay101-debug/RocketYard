@@ -1,13 +1,19 @@
 # G-14 - The finished rocket is a room of its own: [E] at the rocket's door (or at the console) teleports the
 # prisoner into the cabin room high above the silo, [E] at the cabin's door puts him back next to the console,
 # [E] on a chair seats him (boards). The server checks the distance it measures and a per-player rate.
-#   1) before the rocket is finished: no cabin spot is usable (server and client, each machine has its own spots)
-#   2) rocket finished (5 parts on the server), 4 seats: door, exit and the first 4 chairs are usable, the rest not
+#   1) before the rocket is finished: no cabin spot is usable (server and client, each machine has its own spots);
+#      spot order: 0 rocket door, 1 cabin hatch, 2 the cabin console's launch button, 3.. chairs (seat index i-3)
+#   2) rocket finished (5 parts on the server), 4 seats: door, hatch, button and the first 4 chairs usable, the rest not
 #   3) host [E] at the rocket door -> in the cabin (server and client's world), screenshot cabin_inside
 #   4) client [E] 30 m away -> still outside; [E] at the console -> in the cabin
 #   5) client [E] at the exit right after entering -> still inside (rate); after the interval -> outside at the console
-#   6) host sits in chair 2; client asks for chair 2 too -> gets another free chair; seated host cannot get out
-#   7) launch: the cabin climbs with the rocket on both machines and both passengers ride up in their chairs
+#   6) nobody seated: [E] on the launch button starts nothing. Host sits in chair 2 (boarding starts no clock);
+#      a countdown is cancelled when the last passenger stands up ([E] at the hatch while seated only stands him up);
+#      client asks for chair 2 -> another free chair; client stands up from his chair ([E] on it), walks, sits again;
+#      a "yes" from the client at the back of the cabin (out of reach of the button) starts nothing
+#   7) host [E] on the launch button -> "are you sure?" window (screenshot launch_confirm) -> confirm() -> the
+#      countdown runs launch_confirm_delay s -> launch: the cabin climbs with the rocket on both machines and both
+#      passengers ride up in their chairs
 # Not tested here: "unseated in the cabin at launch is put outside" needs a third player (both are seated for 7).
 import os, sys, math, traceback, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -16,7 +22,9 @@ import ry_pie as T
 S = {}
 V = unreal.Vector
 G = unreal.GameplayStatics
-MAX_SPOTS = 14          # 2 doors + up to 10 chairs (+ room to spare)
+MAX_SPOTS = 16          # door, hatch, launch button + up to 10 chairs (+ room to spare)
+LAUNCH_SPOT = 2         # the cabin console's launch button
+FIRST_CHAIR = 3         # chair spot i has seat index i - 3
 SEAT_CAPACITY = 4
 HOST_SEAT = 2
 RATE_TEST_INTERVAL = 2.0  # wide window for the rate check, so a slow frame cannot let the second [E] through
@@ -87,7 +95,7 @@ def kind(d):
 
 
 def chair_spot(k, seat):
-    for d in spots(k)[2:]:
+    for d in spots(k)[FIRST_CHAIR:]:
         if kind(d) == "SEAT" and d.get_seat_index() == seat:
             return d
     return None
@@ -191,13 +199,18 @@ def s_before():
         sp = spots(k)
         T.log("%s: stage %s, %d cabin spots, cabin at %s" % (T.side(k), st.get_editor_property("current_stage"), len(sp), st.get_cabin_location()))
         n_world = len(T.actors(k, unreal.RocketCabinDoor))
-        T.check("%s: the site spawned its own cabin spots (door, exit, chairs)" % T.side(k),
-                len(sp) >= 3 and n_world == len(sp), "get_cabin_spot gives %d, RocketCabinDoor actors in this world %d" % (len(sp), n_world))
+        T.check("%s: the site spawned its own cabin spots (door, hatch, launch button, chairs)" % T.side(k),
+                len(sp) >= FIRST_CHAIR + 1 and n_world == len(sp), "get_cabin_spot gives %d, RocketCabinDoor actors in this world %d" % (len(sp), n_world))
         order = [kind(d) for d in sp]
-        seats_ok = all(kind(d) == "SEAT" and d.get_seat_index() == i - 2 for i, d in enumerate(sp) if i >= 2)
-        T.check("%s: spot 0 is the rocket door, 1 the cabin door, 2.. chairs with seat index i-2" % T.side(k),
-                len(order) >= 3 and order[0] == "ENTER" and order[1] == "EXIT" and seats_ok,
+        seats_ok = all(kind(d) == "SEAT" and d.get_seat_index() == i - FIRST_CHAIR for i, d in enumerate(sp) if i >= FIRST_CHAIR)
+        T.check("%s: spot 0 is the rocket door, 1 the cabin hatch, 2 the launch button, 3.. chairs with seat index i-3" % T.side(k),
+                len(order) > FIRST_CHAIR and order[:FIRST_CHAIR] == ["ENTER", "EXIT", "LAUNCH"] and seats_ok,
                 "%s, seat indexes %s" % (order, [d.get_seat_index() for d in sp]))
+        if k == 0 and len(sp) > LAUNCH_SPOT:
+            # the button sits above the cabin console, at the front of the room (the hatch is at the back)
+            st_cab = st.get_cabin_location()
+            T.log("server: launch button %.0f cm from the cabin centre, %.0f cm from the hatch" % (
+                dist(sp[LAUNCH_SPOT].get_actor_location(), st_cab), dist(sp[LAUNCH_SPOT].get_actor_location(), sp[1].get_actor_location())))
         T.check("%s: the rocket is not finished yet" % T.side(k), not stage_ready(k), str(st.get_editor_property("current_stage")))
         usable = [i for i, d in enumerate(sp) if d.is_usable()]
         T.check("%s: before the rocket is finished no cabin spot is usable" % T.side(k), not usable, "usable: %s" % usable)
@@ -223,36 +236,35 @@ def s_finish_rocket():
         st.deliver_rocket_part(T.pc(0), "x")
     T.log("seats for this session: %d; using %d for the test" % (st.get_editor_property("max_seat_capacity"), SEAT_CAPACITY))
     st.upgrade_seat_capacity(SEAT_CAPACITY)
-    st.set_editor_property("launch_countdown_remaining", 60.0)   # nobody is seated yet; the clock starts with the first passenger
     T.check("rocket finished on the server", stage_ready(0), str(st.get_editor_property("current_stage")))
 
 
 def open_state(k):
-    """(ok, detail): door and exit usable, chairs usable exactly below the seat capacity."""
+    """(ok, detail): door, hatch and launch button usable, chairs usable exactly below the seat capacity."""
     st = site(k)
     cap = int(st.get_editor_property("max_seat_capacity"))
     sp = spots(k)
     bad = []
     for i, d in enumerate(sp):
-        want = True if i < 2 else d.get_seat_index() < cap
+        want = True if kind(d) != "SEAT" else d.get_seat_index() < cap
         if d.is_usable() != want:
             bad.append("%d(%s seat %d usable=%s want %s)" % (i, kind(d), d.get_seat_index(), d.is_usable(), want))
-    return (len(sp) >= 3 and not bad, "capacity %d, %d spots, wrong: %s" % (cap, len(sp), ", ".join(bad) or "-"))
+    return (len(sp) > FIRST_CHAIR and not bad, "capacity %d, %d spots, wrong: %s" % (cap, len(sp), ", ".join(bad) or "-"))
 
 
 def c_spots_open():
     for k in (0, 1):
         ok, detail = open_state(k)
-        T.check("%s: rocket finished -> door, exit and the first max_seat_capacity chairs usable, the others not" % T.side(k), ok, detail)
+        T.check("%s: rocket finished -> door, hatch, launch button and the first max_seat_capacity chairs usable, the others not" % T.side(k), ok, detail)
         T.check("%s: seat capacity is %d" % (T.side(k), SEAT_CAPACITY),
                 int(site(k).get_editor_property("max_seat_capacity")) == SEAT_CAPACITY, str(site(k).get_editor_property("max_seat_capacity")))
         T.check("%s: the rocket is finished on this machine" % T.side(k), stage_ready(k), str(site(k).get_editor_property("current_stage")))
     # prompts (InteractableInterface GetInteractPrompt); skipped if Python does not expose it on the actor
     try:
         sp = spots(1)
-        texts = [str(sp[0].get_interact_prompt()), str(sp[1].get_interact_prompt()), str(sp[2].get_interact_prompt())]
-        T.check("client: the door, exit and chair spots show an [E] prompt", all(t.startswith("[E]") for t in texts) and len(set(texts)) == 3,
-                " / ".join(texts))
+        texts = [str(sp[i].get_interact_prompt()) for i in range(FIRST_CHAIR + 1)]
+        T.check("client: the door, hatch, launch button and chair spots show an [E] prompt",
+                all(t.startswith("[E]") for t in texts) and len(set(texts)) == FIRST_CHAIR + 1, " / ".join(texts))
     except AttributeError as e:
         T.log("prompt check skipped (get_interact_prompt not callable from Python): %r" % e)
 
@@ -387,19 +399,76 @@ def s_client_reenter():
     interact(site(0), client_ctrl(), 0.0)
 
 
-# ------------------------------------------------------------------ 6) chairs
+# ------------------------------------------------------------------ helpers for steps 6 and 7
 
-def s_host_seat():
+def countdown_on(k=0):
+    return bool(prop(site(k), "launch_countdown_active", "b_launch_countdown_active"))
+
+
+def seated_names():
+    return [ps.get_player_name() for ps in site(0).get_editor_property("seated_prisoners") if ps]
+
+
+def walking_mode(p):
+    return str(p.character_movement.movement_mode) if p and p.character_movement else "none"
+
+
+def can_walk(p):
+    return p is not None and p.character_movement is not None and p.character_movement.movement_mode != unreal.MovementMode.MOVE_NONE
+
+
+def confirm_window():
+    """The host's 'are you sure?' window (top window of the K2 controller, else any one in the viewport)."""
+    w = T.pc(0).get_top_window()
+    if w and w.get_class().get_name().startswith("WBP_RocketLaunchConfirm"):
+        return w
+    cls = getattr(unreal, "WBP_RocketLaunchConfirm", None)
+    if cls is not None:
+        for x in unreal.ObjectIterator(cls):
+            try:
+                if x.get_owning_player() == T.pc(0) and x.is_in_viewport():
+                    return x
+            except Exception:
+                pass
+    return None
+
+
+def stand_beside(p, spot, gap=60.0):
+    """A standing point next to a spot, on the cabin-centre side, at p's current height."""
+    return beside(spot.get_actor_location(), site(0).get_cabin_location(), p.get_actor_location().z, gap)
+
+
+# ------------------------------------------------------------------ 6a) launch button with nobody seated
+
+def s_launch_nobody():
     T.check("server: the client is back in the cabin for the seat test", client_in_server(), where(0, server_copy_of_client()))
     st = site(0)
-    st.set_editor_property("launch_countdown_remaining", 60.0)   # the clock starts now; leave room for the checks
+    button = st.get_cabin_spot(LAUNCH_SPOT)
+    hs = T.pawn(0)
+    stand = stand_beside(hs, button, 80.0)
+    hs.set_actor_location(stand, False, True)
+    S["nobody_detail"] = "host %.0f cm from the launch button, %d seated" % (dist(stand, button.get_actor_location()), len(seated_names()))
+    T.log(S["nobody_detail"])
+    interact(button, T.pc(0), 0.1)
+
+
+def c_launch_nobody():
+    T.check("server: nobody seated -> [E] on the launch button starts no countdown", not countdown_on(0), S.get("nobody_detail"))
+    w = confirm_window()
+    T.check("host: nobody seated -> no 'are you sure?' window opens", w is None, w.get_name() if w else "-")
+
+
+# ------------------------------------------------------------------ 6b) host sits; boarding starts no clock
+
+def s_host_seat():
+    st = site(0)
     spot = chair_spot(0, HOST_SEAT)
     if spot is None:
         T.check("server: chair spot for seat %d exists" % HOST_SEAT, False)
         return
     S["chair_spot_loc"] = spot.get_actor_location()
     hs = T.pawn(0)
-    stand = beside(S["chair_spot_loc"], st.get_cabin_location(), hs.get_actor_location().z, 60.0)
+    stand = stand_beside(hs, spot, 60.0)
     hs.set_actor_location(stand, False, True)
     T.log("host stands %.0f cm from chair %d's spot" % (dist(stand, S["chair_spot_loc"]), HOST_SEAT))
     interact(spot, T.pc(0), 0.1)
@@ -413,6 +482,10 @@ def host_seated_client():
     return seat_of(1, host_in_client()) == HOST_SEAT
 
 
+def host_standing_server():
+    return seat_of(0, T.pawn(0)) < 0
+
+
 def c_host_seated():
     hs = T.pawn(0)
     T.check("server: host [E] on chair %d -> sits in chair %d" % (HOST_SEAT, HOST_SEAT), seat_of(0, hs) == HOST_SEAT,
@@ -420,17 +493,69 @@ def c_host_seated():
     hc = host_in_client()
     T.check("client: the host sits in chair %d in the client's world too" % HOST_SEAT, seat_of(1, hc) == HOST_SEAT,
             "attached to seat %d; %s" % (seat_of(1, hc), where(1, hc)))
-    T.check("server: the host is a passenger and the launch clock runs",
-            len(site(0).get_editor_property("seated_prisoners")) == 1 and bool(prop(site(0), "launch_countdown_active", "b_launch_countdown_active")),
-            "%d seated" % len(site(0).get_editor_property("seated_prisoners")))
+    n = len(seated_names())
+    T.check("server: the host is a passenger, but boarding starts no launch countdown", n == 1 and not countdown_on(0),
+            "%d seated, countdown active %s" % (n, countdown_on(0)))
 
+
+# ------------------------------------------------------------------ 6c) the last passenger standing up cancels a countdown
+
+def s_cancel_setup():
+    st = site(0)
+    S["cancel_started"] = st.start_launch_countdown(30.0)
+    S["cancel_active"] = countdown_on(0)
+    exit_spot = st.get_cabin_spot(1)
+    d_exit = dist(T.pawn(0).get_actor_location(), exit_spot.get_actor_location())
+    # [E] at the hatch while seated only stands up; the seated host must be in reach of it (else use his chair)
+    if d_exit <= S["use_dist"] - 10.0:
+        S["stand_via"], target = "the cabin hatch", exit_spot
+    else:
+        S["stand_via"], target = "his chair", chair_spot(0, HOST_SEAT)
+    S["stand_detail"] = "seated host %.0f cm from the hatch; stands up via %s" % (d_exit, S["stand_via"])
+    T.log(S["stand_detail"])
+    interact(target, T.pc(0), 0.1)
+
+
+def c_cancelled():
+    T.check("server: start_launch_countdown(30) starts a countdown (test set-up)", S.get("cancel_started") is True and S.get("cancel_active"),
+            "returned %r, active %r" % (S.get("cancel_started"), S.get("cancel_active")))
+    hs = T.pawn(0)
+    me = hs.player_state.get_player_name() if hs and hs.player_state else None
+    T.check("server: seated host [E] at %s -> stands up, stays in the cabin" % S.get("stand_via"),
+            seat_of(0, hs) < 0 and in_cabin(0, hs) and me not in seated_names(), "%s; %s" % (S.get("stand_detail"), where(0, hs)))
+    T.check("server: the host can walk again", can_walk(hs), walking_mode(hs))
+    T.check("server: the last passenger stood up -> the countdown is cancelled", not countdown_on(0),
+            "active %s, %d seated" % (countdown_on(0), len(seated_names())))
+    if countdown_on(0):
+        # keep the 30 s test countdown from launching the rocket in the middle of the next steps
+        try:
+            site(0).set_editor_property("launch_countdown_active", False)
+            T.log("test countdown switched off by hand (the cancel did not happen)")
+        except Exception as e:
+            site(0).set_editor_property("launch_countdown_remaining", 600.0)
+            T.log("could not switch the countdown off (%r); pushed it to 600 s" % e)
+
+
+def s_host_resit():
+    spot = chair_spot(0, HOST_SEAT)
+    hs = T.pawn(0)
+    hs.set_actor_location(stand_beside(hs, spot, 60.0), False, True)
+    interact(spot, T.pc(0), 0.1)
+
+
+def c_host_resat():
+    T.check("server: the host sits in chair %d again" % HOST_SEAT, seat_of(0, T.pawn(0)) == HOST_SEAT and len(seated_names()) == 1,
+            "seat %d, %d seated" % (seat_of(0, T.pawn(0)), len(seated_names())))
+    T.check("server: sitting down again starts no countdown", not countdown_on(0))
+
+
+# ------------------------------------------------------------------ 6d) client asks for the taken chair
 
 def s_client_seat():
-    st = site(0)
     cp = server_copy_of_client()
-    stand = beside(S["chair_spot_loc"], st.get_cabin_location(), cp.get_actor_location().z, 60.0)
-    move_client(stand)
-    interact(chair_spot(0, HOST_SEAT), client_ctrl(), 0.15)
+    spot = chair_spot(0, HOST_SEAT)
+    move_client(stand_beside(cp, spot, 60.0))
+    interact(spot, client_ctrl(), 0.15)
 
 
 def client_seated_server():
@@ -441,42 +566,129 @@ def client_seated_client():
     return seat_of(1, T.pawn(1)) >= 0
 
 
+def client_standing_server():
+    return seat_of(0, server_copy_of_client()) < 0
+
+
+def client_standing_client():
+    return seat_of(1, T.pawn(1)) < 0
+
+
 def c_client_seated():
     cp = server_copy_of_client()
     s0 = seat_of(0, cp)
+    S["client_seat"] = s0
     T.check("server: client [E] on the taken chair %d -> sits in another free chair" % HOST_SEAT, s0 >= 0 and s0 != HOST_SEAT,
             "client in seat %d, host in seat %d" % (s0, seat_of(0, T.pawn(0))))
     T.check("server: the client's chair is within the seat capacity", 0 <= s0 < SEAT_CAPACITY, str(s0))
     s1 = seat_of(1, T.pawn(1))
     T.check("client: in his own world the client sits in the same chair (%d)" % s0, s1 == s0, "client world seat %d" % s1)
-    n = len(site(0).get_editor_property("seated_prisoners"))
-    T.check("server: two passengers", n == 2, str(n))
+    n = len(seated_names())
+    T.check("server: two passengers and still no countdown (boarding never starts it)", n == 2 and not countdown_on(0),
+            "%d seated, countdown active %s" % (n, countdown_on(0)))
 
 
-def s_host_exit_try():
+# ------------------------------------------------------------------ 6e) client stands up, a far "yes" does nothing, sits again
+
+def s_client_stand():
+    spot = chair_spot(0, S.get("client_seat", 0))
+    T.log("client stands up via chair %d's spot (%.0f cm away)" % (
+        S.get("client_seat", -1), dist(server_copy_of_client().get_actor_location(), spot.get_actor_location())))
+    interact(spot, client_ctrl(), 0.0)
+
+
+def c_client_stood():
+    cp = server_copy_of_client()
+    name = cp.player_state.get_player_name() if cp and cp.player_state else None
+    T.check("server: seated client [E] on his chair -> stands up and is no passenger any more",
+            seat_of(0, cp) < 0 and name not in seated_names(), "seat %d, seated %s" % (seat_of(0, cp), seated_names()))
+    T.check("server: the client can walk again (movement mode not NONE)", can_walk(cp), walking_mode(cp))
+    T.check("server: the client is still in the cabin", in_cabin(0, cp), where(0, cp))
+    me = T.pawn(1)
+    T.check("client: in his own world the client stands, can walk and is in the cabin",
+            seat_of(1, me) < 0 and can_walk(me) and in_cabin(1, me), "seat %d, %s; %s" % (seat_of(1, me), walking_mode(me), where(1, me)))
+    T.check("server: the host still sits, one passenger, no countdown",
+            seat_of(0, T.pawn(0)) == HOST_SEAT and len(seated_names()) == 1 and not countdown_on(0), str(seated_names()))
+
+
+def s_client_to_back():
     st = site(0)
-    exit_spot = st.get_cabin_spot(1)
-    d = dist(T.pawn(0).get_actor_location(), exit_spot.get_actor_location())
-    S["host_exit_detail"] = "seated host is %.0f cm from the exit door (use distance %.0f)" % (d, S["use_dist"])
-    T.log(S["host_exit_detail"])
-    interact(exit_spot, T.pc(0), 0.0)
-    S["host_exit_direct"] = st.exit_cabin(T.pc(0))   # the rule itself, without distance or rate
+    cp = server_copy_of_client()
+    S["back"] = stand_beside(cp, st.get_cabin_spot(1), 80.0)   # at the hatch, the far end from the console
+    move_client(S["back"])
 
 
-def c_host_stays():
-    hs = T.pawn(0)
-    T.check("server: exit_cabin refuses a seated passenger", S.get("host_exit_direct") is False, repr(S.get("host_exit_direct")))
-    T.check("server: seated host [E] at the exit door -> still in the cabin, still in chair %d" % HOST_SEAT,
-            in_cabin(0, hs) and seat_of(0, hs) == HOST_SEAT, "%s; seat %d; %s" % (S.get("host_exit_detail"), seat_of(0, hs), where(0, hs)))
+def s_confirm_far():
+    st = site(0)
+    cp = server_copy_of_client()
+    d = dist(cp.get_actor_location(), st.get_cabin_spot(LAUNCH_SPOT).get_actor_location())
+    S["far_confirm_detail"] = "client %.0f cm from the launch button (use distance %.0f), in cabin %s, %d seated" % (
+        d, S["use_dist"], in_cabin(0, cp), len(seated_names()))
+    T.check("server: the client stands in the cabin but out of reach of the launch button",
+            in_cabin(0, cp) and d > S["use_dist"], S["far_confirm_detail"])
+    # confirm_launch is not a UFUNCTION: its RPC, called on the server for the client's controller, runs it there
+    client_ctrl().server_confirm_rocket_launch(st)
 
 
-# ------------------------------------------------------------------ 7) launch
+def c_confirm_far():
+    T.check("server: a 'yes' from the back of the cabin (out of reach of the button) starts no countdown",
+            not countdown_on(0), S.get("far_confirm_detail"))
 
-def s_launch():
+
+def s_client_resit():
+    cp = server_copy_of_client()
+    move_client(stand_beside(cp, chair_spot(0, S.get("client_seat", 0)), 60.0))
+    interact(chair_spot(0, S.get("client_seat", 0)), client_ctrl(), 0.3)
+
+
+def c_client_resat():
+    s0 = seat_of(0, server_copy_of_client())
+    T.check("server: the client sits down again (chair %d)" % s0, s0 >= 0 and s0 != HOST_SEAT and len(seated_names()) == 2,
+            "seat %d, seated %s" % (s0, seated_names()))
+    T.check("client: in his own world he sits in chair %d too" % s0, seat_of(1, T.pawn(1)) == s0, str(seat_of(1, T.pawn(1))))
+    T.check("server: still no countdown with two passengers seated", not countdown_on(0))
+
+
+# ------------------------------------------------------------------ 7) the launch button, "are you sure?", lift-off
+
+def s_host_launch():
+    st = site(0)
+    d = dist(T.pawn(0).get_actor_location(), st.get_cabin_spot(LAUNCH_SPOT).get_actor_location())
+    S["launch_detail"] = "seated host %.0f cm from the launch button (use distance %.0f)" % (d, S["use_dist"])
+    T.log(S["launch_detail"])
+    interact(st.get_cabin_spot(LAUNCH_SPOT), T.pc(0), 0.0)
+
+
+def c_confirm_open():
+    w = confirm_window()
+    T.check("host: [E] on the launch button opens the 'are you sure?' window (WBP_RocketLaunchConfirm)", w is not None,
+            "%s; top window %s" % (S.get("launch_detail"), T.pc(0).get_top_window().get_class().get_name() if T.pc(0).get_top_window() else None))
+    T.check("server: the question alone starts no countdown", not countdown_on(0))
+    T.shot(0, "launch_confirm")
+
+
+def s_confirm():
+    st = site(0)
+    S["delay"] = float(st.get_editor_property("launch_confirm_delay"))
     S["cz0"] = {k: site(k).get_cabin_location().z for k in (0, 1)}
     S["pz0"] = {k: {p.get_name(): p.get_actor_location().z for p in prisoners(k)} for k in (0, 1)}
-    T.log("before launch: cabin z server %.0f client %.0f" % (S["cz0"][0], S["cz0"][1]))
-    site(0).set_editor_property("launch_countdown_remaining", 3.0)
+    T.log("before launch: cabin z server %.0f client %.0f, launch_confirm_delay %.1f s" % (S["cz0"][0], S["cz0"][1], S["delay"]))
+    w = confirm_window()
+    if w is not None and hasattr(w, "confirm"):
+        S["confirm_via"] = "the window's confirm()"
+        w.confirm()
+    else:
+        S["confirm_via"] = "server_confirm_rocket_launch on the host's controller (window not reachable)"
+        T.pc(0).server_confirm_rocket_launch(st)
+    T.log("answered yes via " + S["confirm_via"])
+
+
+def c_countdown():
+    st = site(0)
+    left = float(st.get_editor_property("launch_countdown_remaining"))
+    T.check("server: 'yes' (%s) -> the countdown runs with about launch_confirm_delay (%.1f s)" % (S.get("confirm_via"), S.get("delay", -1)),
+            countdown_on(0) and S["delay"] - 1.5 <= left <= S["delay"] + 0.01, "active %s, %.2f s left" % (countdown_on(0), left))
+    T.check("host: the 'are you sure?' window closed after the answer", confirm_window() is None)
 
 
 def launched_server():
@@ -534,20 +746,46 @@ steps = [
     (1.0, guard(s_client_reenter)),
     ("until", 3.0, cond(client_in_server), "client back in the cabin (server)"),
     ("until", 3.0, cond(client_in_own_world), "client back in the cabin (own world)"),
-    # 6) chairs
-    (1.0, guard(s_host_seat)),
+    # 6a) launch button with nobody seated
+    (1.0, guard(s_launch_nobody)),
+    (0.8, guard(c_launch_nobody)),
+    # 6b) host sits, no clock
+    (0.3, guard(s_host_seat)),
     ("until", 3.0, cond(host_seated_server), "host seated (server)"),
     ("until", 4.0, cond(host_seated_client), "host seated (client world)"),
     (0.3, guard(c_host_seated)),
+    # 6c) a countdown, the only passenger stands up -> cancelled; he sits again
+    (1.0, guard(s_cancel_setup)),
+    ("until", 3.0, cond(host_standing_server), "host stood up (server)"),
+    (0.3, guard(c_cancelled)),
+    (1.0, guard(s_host_resit)),
+    ("until", 3.0, cond(host_seated_server), "host seated again (server)"),
+    ("until", 4.0, cond(host_seated_client), "host seated again (client world)"),
+    (0.3, guard(c_host_resat)),
+    # 6d) client asks for the taken chair
     (0.3, guard(s_client_seat)),
     ("until", 3.0, cond(client_seated_server), "client seated (server)"),
     ("until", 4.0, cond(client_seated_client), "client seated (own world)"),
     (0.3, guard(c_client_seated)),
-    (1.0, guard(s_host_exit_try)),
-    (0.8, guard(c_host_stays)),
-    # 7) launch
-    (0.3, guard(s_launch)),
-    ("until", 8.0, cond(launched_server), "launched (server)"),
+    # 6e) client stands up, a far "yes", sits again
+    (1.0, guard(s_client_stand)),
+    ("until", 3.0, cond(client_standing_server), "client stood up (server)"),
+    ("until", 4.0, cond(client_standing_client), "client stood up (own world)"),
+    (0.3, guard(c_client_stood)),
+    (0.2, guard(s_client_to_back)),
+    (0.5, guard(s_confirm_far)),
+    (0.5, guard(c_confirm_far)),
+    (0.5, guard(s_client_resit)),
+    ("until", 3.0, cond(client_seated_server), "client seated again (server)"),
+    ("until", 4.0, cond(client_seated_client), "client seated again (own world)"),
+    (0.3, guard(c_client_resat)),
+    # 7) launch button -> "are you sure?" -> yes -> lift-off
+    (1.0, guard(s_host_launch)),
+    ("until", 4.0, cond(lambda: confirm_window() is not None), "confirm window open (host)"),
+    (0.5, guard(c_confirm_open)),
+    (0.5, guard(s_confirm)),
+    (0.3, guard(c_countdown)),
+    ("until", 12.0, cond(launched_server), "launched (server)"),
     ("until", 4.0, cond(launched_client), "launched (client)"),
     (5.0, guard(c_flying)),
 ]
