@@ -23,6 +23,18 @@ Ekrandaki 2D zamanlama çubukları kaldırıldı. Her iş artık dünyanın içi
 - Her `SKILL.md` dosyasındaki `name:` alanı klasör adıyla aynı.
 - İndirilenler yalnızca markdown. Kurulumdan önce içleri okundu.
 - Kaynak listesi: `.agents/plugins/rocketyard-ue5-kit/skills/SOURCES_G15.md`.
+- Talimattaki kaynak klasör (`C:\Users\osman\.gemini\...`) bu makinede yoktu. Skill'ler kullanıcının isteğiyle GitHub'dan indirildi.
+
+**Aşama 2'den önce okunanlar ve uygulandığı yer:**
+
+| Skill | Uygulandığı yer |
+| :--- | :--- |
+| rocketyard-tactile-minigame | Altyapı sözleşmesi (istasyon arayüzü, sunucu ölçümü, testlerin çağırdığı adlar) |
+| ue-physics-collision | Sallanma ve bakış izleri, `ECC_Visibility` ayarları, köstebek görüş hattı, damar yüzeyi |
+| ue-control-rig-and-ik | Eldeki alet için Control Rig yerine prosedürel sallanma ve tekme (iskelet asset'i olmadığı için) |
+| ue-material-graph-effects | Kızarıp soğuyan kaynak, pişme rengi, kor parıltısı ve köstebeğin mısırı yarması (MPC_Farm) |
+| ue-niagara-flamethrower | Kaynak kıvılcımı, duman ve buhar; Niagara yoksa kodla yedek patlama |
+| ue-gameplay-cameras | Kamera tekmesi, kısa duraklama (hit-stop), ağaç devrilince sarsıntı |
 
 ---
 
@@ -260,6 +272,14 @@ Bütün slotlar `UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)`. Boş bırakıl
 | `ASmeltingFurnace` | EmberGlowMesh (BellowsClass: körük sınıfı) | OverheatSparksNiagara, ChimneySmokeNiagara | FireRoarSound, OverheatHissSound |
 | `ASmeltingBellows` | BellowsBodyMesh (atanırsa kod tahtaları gizlenir; o zaman animasyon için Blueprint gerekir) | — | PumpSound |
 | `AFishingBobber` | LineSegmentMesh | ReelSplashNiagara | LineCreakSound, LineSnapSound |
+
+**Editörde adım adım:**
+1. Content Browser'da ilgili Blueprint'i aç: `BP_RocketSite`, `BP_CaveWorkNode`, `BP_CookingSpot`, `BP_FishingSpot` / şamandıra, ocak, ağaç, cevher. Köstebek, körük ya da şamandıra gibi kodda doğan sınıflar için önce C++ sınıfından bir Blueprint alt sınıfı oluştur.
+2. Class Defaults'ta **RocketYard|FX** (ya da sınıfın kendi kategorisi) altındaki slotlara mesh, Niagara ve ses ata. Mesh'ler 1 birim = 1 cm, pivot merkezde olmalı.
+3. Kodda doğan sınıflar için alt sınıfı sahibine bağla: `ASmeltingFurnace.BellowsClass` gibi. Bağlanmazsa C++ sınıfı ve yedek görseller kullanılır.
+4. Boş bırakılan slot sorun değil: yedek şekil, efekt ve prosedürel ses devreye girer.
+5. Mısır aralama için `MPC_Farm` ve mısır malzemeleri hazır (`Mole0..1`, `MoleTrail0..5`). Yeni mısır malzemesi yapılırsa aynı parametreler okunmalı.
+6. Atadıktan sonra 2 oyunculu PIE ile bak. Özel mesh'in ölçeği ve yönü yedek şekle göre ayarlı olduğundan gerekirse `RigOffset`, `GrillOffset` ve benzeri değerlerle ince ayar yap.
 
 **Yerleşim ve ayar (EditAnywhere):**
 - Roket: `RigOffset` (20, -175, 0) ve `RigYaw` 25.
