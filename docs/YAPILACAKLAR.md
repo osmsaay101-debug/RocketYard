@@ -1947,7 +1947,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - `EAdminCheat::InfiniteItems`: stash'in `CountItem` / `TakeItem` / yeni `TryConsumeItem` fonksiyonları hileyi tanıyor. Maden desteği, şaft, fırın ve alet yükseltme artık bunları kullanıyor; roket parçası takımın parçası harcanmadan takılıyor. Para eşya sayılmıyor.
     - Testler: `test_g13_admin_panel` 24/24; f2_04, f3_08, f4_01, f4_04, f4_exit_quota, f5_04, f5_08, g05 testleri ve smoke testi geçti.
 
-- [x] **G-14** Roketin iç odası: roketin kapısından girince oyuncu ayrı bir kabin odasına ışınlanıyor — ✅ 2026-12-18 · Kişi 3 · e8c3e5e · PR #73
+- [x] **G-14** Roketin iç odası: roketin kapısından girince oyuncu ayrı bir kabin odasına ışınlanıyor — ✅ 2026-12-18 · Kişi 3 · 1759d1e · PR #73
   - **Sahip:** Kişi 3 · **Boyut:** M
   - **Dosyalar:** `Escape/RocketSiteBase.*`, `Content/Art/Rocket/Interior/SM_Rocket_CabinInterior`, `Tools/Tests/test_g14_rocket_cabin.py`
   - **Sorun:** (2026-12-18, kullanıcı sordu) 8 kişilik roket iç odası (`SM_Rocket_CabinInterior`, PR #11) hiçbir yere bağlanmadığı için F7-04 temizliğinde referanssız diye silindi. Şu an roket bitince sandalyeler roketin üstünde açıkta duruyor; roketin içine girilmiyor.
@@ -1956,14 +1956,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kabini haritanın görünmeyen ayrı bir yerinde oda olarak kur (sandalyeler ve konsol içinde); roket koduna bağla ki bir daha "referanssız" sayılmasın.
     3. Roketin kapısında [E]: oyuncu kabine ışınlansın; kabin kapısında [E]: roketin yanına geri dönsün (sunucuda, mesafe ve bekleme kontrollü).
     4. Kalkışta kabindeki oturan oyuncular kaçmış sayılsın; kalkış akışı bozulmasın.
+    5. (2026-12-18, kullanıcı) Kabin konsolu ters: döndür ve cama doğru öne al. Oturan yolcu koltuktan kalkabilsin. Kalkış binmekle değil, kabin konsolundaki düğmeyle başlasın: [E] → "Emin misiniz?" → evet → kalkış.
   - **Bitti sayılır:**
     - [x] Roket kapısında [E] ile oyuncu kabin odasına ışınlanıyor, kabin kapısıyla geri çıkıyor; misafir de aynısını yapabiliyor, uzaktan kullanılamıyor (2 oyunculu PIE).
     - [x] Kabinde sandalyeye oturulup kalkış yapılınca oturanlar kaçmış sayılıyor (mevcut roket testleri geçiyor).
+    - [x] Kabin konsolu koltuklara dönük ve öne alınmış (PIE ekran görüntüsü); oturan [E] ile kalkıyor; binmek geri sayımı başlatmıyor; konsol düğmesi "Emin misiniz?" penceresini açıyor, evet deyince kalkış başlıyor; kimse oturmuyorsa ya da düğmeden uzaktan onaylanırsa başlamıyor (2 oyunculu PIE).
   - **Yapılan (2026-12-18, Kişi 3):**
     - Kabin git geçmişinden geri alındı (kaynak `SourceArt/Art/Rocket/Interior/`); `ARocketSiteBase` onu silonun 1,5 km üstünde ayrı oda olarak kuruyor: 10 sandalye, konsol, lambalar, açık ön camların önünde görünmez engel.
     - `ARocketCabinDoor` [E] noktaları: roket kapısı / konsol → kabine gir, kabin kapağı → çık, sandalye → otur. Sunucu mesafe (`CabinUseDistance`) ve sıklık (`CabinUseInterval`) ölçüyor; oturan yolcu çıkamıyor.
     - Kalkışta oturmayanlar dışarı konuyor; kabin roketin hareketini her makinede izliyor, yolcular onunla yükseliyor.
-    - Testler: `test_g14_rocket_cabin` 52/52; f5_05 24/24, f5_04, f5_08, f3_08, f5_exit_full_day (3 oyuncu) 58/58 ve smoke testi geçti.
+    - Kalkış: kabin konsolundaki "Kalkış Düğmesi" [E] → `WBP_RocketLaunchConfirm` ("Emin misiniz?") → `Server_ConfirmRocketLaunch` → `LaunchConfirmDelay` (5 sn) sonra kalkış. Oturan yolcu koltuğa ya da kapağa [E] ile kalkıyor; son yolcu kalkarsa ya da oyundan çıkarsa geri sayım iptal.
+    - Testler: `test_g14_rocket_cabin` 72/72; f5_05 24/24, f5_04, f5_08, f3_08, f5_exit_full_day (3 oyuncu) 58/58 ve smoke testi geçti.
 
 
 ### Acil düzeltmeler
