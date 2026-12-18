@@ -357,9 +357,178 @@ WOOD = [(0.5, w_setup), (1.2, w_aim), (0.6, swing_client), (1.0, w_first), (0.0,
         (0.2, w_shot_notch), (0.3, w_fell), (0.75, w_shot_fall), (1.6, w_landed), (0.3, m_cleanup)]
 
 
+# ============================================================================ smelt: the bellows and the heat
+SMELT_SEC = 4.0
+
+
+def sm_come():
+    """The client walks into the furnace room first (the cave wakes its props then; the bellows may move off a crate)."""
+    found = T.actors(0, unreal.SmeltingFurnace)
+    if found:
+        f = found[0]
+        p = f.get_actor_location() + f.get_actor_forward_vector() * 220.0
+        move_client(V(p.x, p.y, p.z + 95.0))
+
+
+def sm_setup():
+    found = T.actors(0, unreal.SmeltingFurnace)
+    T.check("smelt: the map has a smelting furnace", bool(found), "%d" % len(found))
+    if not found:
+        return
+    f = found[0]
+    S["f"] = f
+    S["fc"] = mirror(1, f, unreal.SmeltingFurnace)
+    b = f.get_bellows()
+    S["b"] = b
+    S["bc"] = S["fc"].get_bellows() if S["fc"] else None
+    T.check("smelt: the furnace put a bellows beside it, seen on the client too (%s / %s)" % (b.get_name() if b else None, S["bc"].get_name() if S["bc"] else None),
+            b is not None and S["bc"] is not None and dist(b.get_actor_location(), f.get_actor_location()) < 400)
+    if not b:
+        return
+    S["smelt_sec"] = f.get_editor_property("smelt_duration_sec")
+    f.set_editor_property("smelt_duration_sec", SMELT_SEC)
+    unreal.RYTestLibrary.call_later(f, "Debug_QueueOre 1", 0.0)
+    S["light0"] = S["fc"].get_fire_light_intensity()
+    T.log("furnace %s at %s, bellows at %s yaw %.0f, heat %.2f, light %.0f" % (f.get_name(), f.get_actor_location(), b.get_actor_location(),
+          b.get_actor_rotation().yaw, f.get_editor_property("heat"), S["light0"]))
+    back = b.get_actor_location() - b.get_actor_forward_vector() * 115.0
+    move_client(V(back.x, back.y, b.get_actor_location().z + 95.0))
+
+
+def sm_part(actor, name):
+    for m in actor.get_components_by_class(unreal.StaticMeshComponent):
+        if m.get_name() == name:
+            return m
+    return None
+
+
+def sm_aim():
+    if S.get("bc"):
+        aim(1, sm_part(S["bc"], "TopBoard").get_world_location())
+
+
+def sm_open():
+    if S.get("b"):
+        sc = srv_copy()
+        c0 = [c for c in sc.get_components_by_class(unreal.CameraComponent) if c.get_name() == "FirstPersonCamera"][0].get_world_location()
+        d = sc.get_controller().get_control_rotation().get_forward_vector() if sc.get_controller() else V(1, 0, 0)
+        hit = unreal.SystemLibrary.line_trace_single(T.world(0), c0, c0 + d * 300.0, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [sc], unreal.DrawDebugTrace.NONE, True)
+        if hit and hit.to_tuple()[9]:
+            ha = hit.to_tuple()[9]
+            o, e = ha.get_actor_bounds(False)
+            sm = ha.get_component_by_class(unreal.StaticMeshComponent)
+            T.log("blocker %s mesh %s bounds %s ext %s" % (ha.get_name(), sm.static_mesh.get_name() if sm and sm.static_mesh else None, o, e))
+        T.log("server view of the client: cam %s dir %s hits %s at %s (top board %s); client pawn at %s, server copy at %s" % (c0, d, hit.to_tuple()[9].get_name() if hit and hit.to_tuple()[9] else None, hit.to_tuple()[5] if hit else None, sm_part(S["b"], "TopBoard").get_world_location(), T.pawn(1).get_actor_location(), sc.get_actor_location()))
+        unreal.RYTestLibrary.call_later(T.pawn(1).get_interaction_component(), "Server_TryInteract", 0.0)
+
+
+def sm_session():
+    b, bc = S.get("b"), S.get("bc")
+    if not b:
+        return
+    tc = T.pawn(1).get_tactile_component()
+    T.check("smelt: [E] at the bellows starts the client's tactile session there (server pumper %s, client station %s)" %
+            (b.get_editor_property("pumper").get_name() if b.get_editor_property("pumper") else None,
+             tc.get_active_station().get_name() if tc.get_active_station() else None),
+            b.get_editor_property("pumper") == srv_copy() and tc.get_active_station() == bc)
+    S["heat0"] = S["f"].get_editor_property("heat")
+
+
+def sm_hold():
+    unreal.RYTestLibrary.call_later(T.pawn(1).get_tactile_component(), "Debug_LocalInput 0", 0.0)
+
+
+def sm_release():
+    unreal.RYTestLibrary.call_later(T.pawn(1).get_tactile_component(), "Debug_LocalInput 1", 0.0)
+
+
+def sm_pumping():
+    f, fc, b = S.get("f"), S.get("fc"), S.get("b")
+    if not f:
+        return
+    h, hc = f.get_editor_property("heat"), fc.get_editor_property("heat")
+    T.check("smelt: holding the button pumps the bellows on the server (pumping %s, %.1f s pumped)" % (b.get_editor_property("pumping"), b.get_editor_property("server_pump_seconds")),
+            b.get_editor_property("pumping") and b.get_editor_property("server_pump_seconds") > 0.8)
+    T.check("smelt: the heat rose while pumping (%.2f -> %.2f), the client sees the same heat (%.2f)" % (S["heat0"], h, hc),
+            h > S["heat0"] + 0.2 and abs(h - hc) < 0.08)
+    T.check("smelt: in the heat band the ore melts (zone %d, progress %.2f)" % (f.get_heat_zone(), f.get_editor_property("smelt_progress")),
+            f.get_heat_zone() == 1 and f.get_editor_property("smelt_progress") > 0.0)
+    T.check("smelt: the bellows pumps on both screens (strokes heard: client %d, host %d)" % (S["bc"].get_editor_property("local_pump_strokes"), b.get_editor_property("local_pump_strokes")),
+            S["bc"].get_editor_property("local_pump_strokes") >= 1 and b.get_editor_property("local_pump_strokes") >= 1)
+    T.check("smelt: the fire light follows the heat on the client (%.0f -> %.0f lm)" % (S["light0"], fc.get_fire_light_intensity()),
+            fc.get_fire_light_intensity() > S["light0"] * 1.8)
+
+
+def sm_shot_pump():
+    bc = S.get("bc")
+    if not bc:
+        return
+    T.capture(1, cam_loc(1), sm_part(bc, "TopBoard").get_world_location() + bc.get_actor_forward_vector() * 60.0, "smelt_bellows_client", hide=[T.pawn(1)])
+    b = S["b"]
+    side = V(-b.get_actor_forward_vector().y, b.get_actor_forward_vector().x, 0)
+    eye = b.get_actor_location() + side * 230.0 - b.get_actor_forward_vector() * 60.0 + V(0, 0, 150)
+    T.capture(0, eye, b.get_actor_location() + b.get_actor_forward_vector() * 80.0 + V(0, 0, 60), "smelt_bellows_host_view")
+
+
+def sm_overheat_a():
+    f = S.get("f")
+    if f:
+        S["p_hot"] = f.get_editor_property("smelt_progress")
+        S["ov0"] = (S["fc"].get_editor_property("local_overheat_fx"), f.get_editor_property("local_overheat_fx"))
+
+
+def sm_overheat_b():
+    f, fc = S.get("f"), S.get("fc")
+    if not f:
+        return
+    p = f.get_editor_property("smelt_progress")
+    T.check("smelt: pumping on makes it too hot (heat %.2f, zone %d) and the smelt stalls (%.3f -> %.3f)" % (f.get_editor_property("heat"), f.get_heat_zone(), S["p_hot"], p),
+            f.get_heat_zone() == 2 and abs(p - S["p_hot"]) < 0.005)
+    T.check("smelt: too hot throws sparks/smoke on both machines (client %d, host %d)" % (fc.get_editor_property("local_overheat_fx"), f.get_editor_property("local_overheat_fx")),
+            fc.get_editor_property("local_overheat_fx") >= 2 and f.get_editor_property("local_overheat_fx") >= 2)
+    T.capture(1, cam_loc(1), S["f"].get_actor_location() + S["f"].get_actor_forward_vector() * 60.0 + V(0, 0, 100), "smelt_overheat_client", hide=[T.pawn(1)])
+
+
+def sm_cooling():
+    f, b = S.get("f"), S.get("b")
+    if not f:
+        return
+    T.check("smelt: let go, the bellows stops (pumping %s) and the fire cools back into the band (heat %.2f, zone %d), melting again (%.3f > %.3f)" %
+            (b.get_editor_property("pumping"), f.get_editor_property("heat"), f.get_heat_zone(), f.get_editor_property("smelt_progress"), S["p_hot"]),
+            not b.get_editor_property("pumping") and f.get_heat_zone() == 1 and f.get_editor_property("smelt_progress") > S["p_hot"] + 0.02)
+
+
+def sm_done():
+    f, fc = S.get("f"), S.get("fc")
+    if not f:
+        return
+    T.check("smelt: the ore became a metal support, the same on the client (server %d, client %d)" % (f.get_editor_property("ready_metal_supports"), fc.get_editor_property("ready_metal_supports")),
+            f.get_editor_property("ready_metal_supports") >= 1 and fc.get_editor_property("ready_metal_supports") >= 1)
+    T.check("smelt: the 'done' ring played on the client too, not only on the server (client %d, host %d)" % (fc.get_editor_property("local_smelt_done_fx"), f.get_editor_property("local_smelt_done_fx")),
+            fc.get_editor_property("local_smelt_done_fx") >= 1 and f.get_editor_property("local_smelt_done_fx") >= 1)
+
+
+def sm_cleanup():
+    unreal.RYTestLibrary.call_later(T.pawn(1).get_tactile_component(), "Debug_LocalInput 4", 0.0)
+    if S.get("f"):
+        S["f"].set_editor_property("smelt_duration_sec", S["smelt_sec"])
+
+
+def sm_left():
+    b = S.get("b")
+    if b:
+        T.check("smelt: [E] steps back from the bellows (pumper %s)" % b.get_editor_property("pumper"), b.get_editor_property("pumper") is None)
+
+
+SMELT = [(0.5, sm_come), (4.0, sm_setup), (1.0, sm_aim), (0.5, sm_open), (0.8, sm_session), (0.0, sm_hold), (1.7, sm_pumping), (0.0, sm_shot_pump),
+         (1.3, sm_overheat_a), (0.6, sm_overheat_b), (0.4, sm_release), (3.0, sm_cooling), (3.2, sm_done), (0.0, sm_cleanup), (0.6, sm_left)]
+
+
 steps = [(3.0, lambda: T.log("parts: %s" % PARTS)), (0.0, s_field)]
 if "mine" in PARTS:
     steps += MINE
 if "wood" in PARTS:
     steps += WOOD
+if "smelt" in PARTS:
+    steps += SMELT
 T.run("g15_work_tactile", steps)
