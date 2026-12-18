@@ -59,6 +59,16 @@ public:
 	/** Finds the prisoner's tactile component (null if none) */
 	static URYTactileComponent* FindFor(const AActor* PawnOrController);
 
+	/** Server: a small hint only the working player gets (e.g. how close the pick is to the pin: 0..3) and a progress
+	 *  count (pins set...). Owner-only replication: the others never see it. Set it a few times a second, not per tick. */
+	void ServerSetFeel(uint8 Feel, uint8 Progress);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
+	uint8 GetStationFeel() const { return StationFeel; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
+	uint8 GetStationProgress() const { return StationProgress; }
+
 	// ------------------------------------------------------------------ owning client
 
 	/** Owning client: the tools' buttons ask this first; true = the station took the input */
@@ -111,6 +121,12 @@ public:
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_ActiveStation)
 	TObjectPtr<AActor> ActiveStation;
+
+	UPROPERTY(Replicated)
+	uint8 StationFeel = 0;
+
+	UPROPERTY(Replicated)
+	uint8 StationProgress = 0;
 
 	UFUNCTION()
 	void OnRep_ActiveStation();

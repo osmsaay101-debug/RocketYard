@@ -26,6 +26,9 @@ struct FRYCaveDigState
 	/** Server world time the current crack came up (weak spot) */
 	UPROPERTY(BlueprintReadOnly) double SpotStartServerTime = 0.0;
 	UPROPERTY(BlueprintReadOnly) float SpotTimeLimit = 0.f;
+	UPROPERTY(BlueprintReadOnly) double SessionStartServerTime = 0.0;
+	/** The vein's mode at the start (VeinMode itself is not replicated on embedded finds' first frames) */
+	UPROPERTY(BlueprintReadOnly) bool bDiamond = false;
 	/** The rock face the dig is laid out on: the 520 x 250 dig area maps onto it at Scale cm per unit */
 	UPROPERTY(BlueprintReadOnly) FVector FaceCenter = FVector::ZeroVector;
 	UPROPERTY(BlueprintReadOnly) FVector FaceNormal = FVector::ForwardVector;
@@ -187,7 +190,11 @@ public:
 
 	/** Seconds the first crack waits after the dig starts (to look at the rock) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
-	float TactileStartGrace = 0.6f;
+	float TactileStartGrace = 0.8f;
+
+	/** Longest a rock dig may run before the server calls it off (an idle miner must not hold the vein) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
+	float TactileMaxSessionSeconds = 30.f;
 
 	/** How far (cm) around the glowing crack a blow still counts: a pickaxe is not a mouse pointer */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cave")
@@ -281,5 +288,8 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> DigMids;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> CrackMids;
 	FTimerHandle RespawnTimerHandle;
 };

@@ -29,6 +29,17 @@ void URYTactileComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(URYTactileComponent, ActiveStation);
+	DOREPLIFETIME_CONDITION(URYTactileComponent, StationFeel, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(URYTactileComponent, StationProgress, COND_OwnerOnly);
+}
+
+void URYTactileComponent::ServerSetFeel(uint8 Feel, uint8 Progress)
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		StationFeel = Feel;
+		StationProgress = Progress;
+	}
 }
 
 ACH_Prisoner* URYTactileComponent::Prisoner() const
@@ -96,6 +107,7 @@ bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 		ServerEndSession(ERYTactileEndReason::Interrupted);
 	}
 	ActiveStation = InStation;
+	StationFeel = StationProgress = 0;
 	bServerPrimaryHeld = false;
 	bServerAltHeld = false;
 	ServerPrimaryPressTime = 0.0;
@@ -303,7 +315,7 @@ void URYTactileComponent::OnRep_ActiveStation()
 void URYTactileComponent::LocalBeginOrEnd()
 {
 	ACH_Prisoner* P = Prisoner();
-	AActor* Want = (P && P->IsLocallyControlled()) ? ActiveStation.Get() : nullptr;
+	AActor* Want = (P && P->IsLocallyControlled() && IsValid(ActiveStation)) ? ActiveStation.Get() : nullptr;
 	// (a station destroyed mid-session leaves LocalStation null while the local session is still open)
 	if (LocalStation.Get() == Want && (Want || !bLocalSessionOpen))
 	{

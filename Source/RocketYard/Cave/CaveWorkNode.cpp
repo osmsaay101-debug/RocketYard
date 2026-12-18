@@ -91,6 +91,7 @@ void ACaveWorkNode::RefreshStaleLock()
 	const double Now = GetCurrentWorldTime();
 	if (!ActiveMiner.IsValid() || (Now - MineSessionStartTime) > 25.0)
 	{
+		CancelMiningSession(ActiveMiner.Get()); // also lets a stale miner out of the rock session
 		ActiveMiner.Reset();
 		bIsBeingMined = false;
 	}
@@ -114,12 +115,10 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	if (const APawn* Pawn = Interactor->GetPawn())
+	const APawn* InteractorPawn = Interactor->GetPawn();
+	if (!InteractorPawn || FVector::DistSquared(InteractorPawn->GetActorLocation(), GetActorLocation()) > FMath::Square(MaxMineDistance))
 	{
-		if (FVector::DistSquared(Pawn->GetActorLocation(), GetActorLocation()) > FMath::Square(MaxMineDistance))
-		{
-			return;
-		}
+		return;
 	}
 
 	RefreshStaleLock();
@@ -138,6 +137,10 @@ void ACaveWorkNode::Interact_Implementation(AController* Interactor)
 		ApplyVeinVisuals();
 	}
 
+	if (bIsBeingMined && ActiveMiner.Get() == Interactor && DigState.bActive)
+	{
+		return; // G-15: already digging here; a second [E] must not reset the misses or the clock
+	}
 	if (bIsBeingMined && ActiveMiner.Get() != Interactor)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Baska bir mahkum su an bu damari kaziyor!")), ENotifySeverity::Warning);
@@ -369,6 +372,14 @@ namespace
 	constexpr float AreaH = ACaveWorkNode::RockAreaHeight;
 	constexpr int32 LockStoneCount = 4;
 	constexpr float StrikeContactDelay = 0.16f; // the blow lands a moment after the click (the swing)
+
+	/** Scale that gives a mesh the wanted size in cm (engine shapes are 100 cm; art meshes have their own size) */
+	FVector SizeToScale(const UStaticMeshComponent* C, const FVector& WantCm)
+	{
+		const UStaticMesh* M = C ? C->GetStaticMesh() : nullptr;
+		const FVector Size = M ? M->GetBounds().BoxExtent * 2.f : FVector(100.f);
+		return WantCm / Size.ComponentMax(FVector(0.1f));
+	}
 }
 
 void ACaveWorkNode::BeginTactileDig(AController* Interactor)
@@ -377,11 +388,7 @@ void ACaveWorkNode::BeginTactileDig(AController* Interactor)
 	APawn* Pawn = Interactor ? Interactor->GetPawn() : nullptr;
 	if (!Tactile || !Pawn)
 	{
-		// no tactile component (should not happen): the old screen
-		if (APC_PrisonerController_K2* PCK = Cast<APC_PrisonerController_K2>(Interactor))
-		{
-			PCK->Client_OpenCaveMiniGame(this, ActiveSessionId);
-		}
+		CancelMiningSession(Interactor); // no prisoner to dig with: nothing starts (the old screen stays closed)
 		return;
 	}
 
@@ -409,6 +416,8 @@ void ACaveWorkNode::BeginTactileDig(AController* Interactor)
 	DigState.Hits = 0;
 	DigState.Misses = 0;
 	DigState.SpotStartServerTime = Now + TactileStartGrace;
+	DigState.SessionStartServerTime = Now;
+	DigState.bDiamond = VeinMode == ECaveVeinMode::PrecisionDiamond;
 	DigState.SpotTimeLimit = GetWeakSpotTimeLimit(0);
 	DigState.LockOrder.Reset();
 	if (VeinMode == ECaveVeinMode::PrecisionDiamond)
@@ -446,6 +455,11 @@ void ACaveWorkNode::SetupDigFace(const APawn* Miner)
 	if (!ToRock.Normalize())
 	{
 		ToRock = -GetActorForwardVector();
+		ToRock.Z = 0.f;
+		if (!ToRock.Normalize())
+		{
+			ToRock = FVector::ForwardVector;
+		}
 	}
 	DigState.FaceNormal = -ToRock;
 	DigState.FaceUp = FVector::UpVector;
@@ -588,6 +602,11 @@ void ACaveWorkNode::TactileServerInput(APC_PrisonerController* PC, ERYTactileAct
 void ACaveWorkNode::HandleTactileBlow(APC_PrisonerController* PC, const FRYTactileAim& Aim)
 {
 	const double Now = GetCurrentWorldTime();
+	if (Now < DigState.SessionStartServerTime + TactileStartGrace)
+	{
+		++TactileIgnoredBlows; // still settling in front of the rock
+		return;
+	}
 	// How often: one blow per swing
 	if (LastTactileBlowTime >= 0.0 && Now - LastTactileBlowTime < TactileSwingInterval)
 	{
@@ -607,7 +626,7 @@ void ACaveWorkNode::HandleTactileBlow(APC_PrisonerController* PC, const FRYTacti
 	}
 
 	// Where the blow lands: the server's own view ray on the rock (on the face plane where it misses the mesh)
-	FVector P;
+	FVector P = Aim.ViewLoc + Aim.ViewDir * 120.f;
 	bool bOnRock = false;
 	if (StationMesh)
 	{
@@ -619,10 +638,10 @@ void ACaveWorkNode::HandleTactileBlow(APC_PrisonerController* PC, const FRYTacti
 			bOnRock = true;
 		}
 	}
-	FVector OnPlane;
+	FVector OnPlane = P;
 	const bool bOnPlane = Aim.HitPlane(DigState.FaceCenter, DigState.FaceNormal, OnPlane)
 		&& FVector::DotProduct(OnPlane - Aim.ViewLoc, Aim.ViewDir) > 0.f;
-	if (!bOnRock)
+	if (!bOnRock && bOnPlane)
 	{
 		P = OnPlane;
 	}
@@ -755,6 +774,16 @@ void ACaveWorkNode::Tick(float DeltaSeconds)
 			SyncDigState(true);
 			CancelMiningSession(nullptr);
 		}
+		else if (GetCurrentWorldTime() - DigState.SessionStartServerTime > TactileMaxSessionSeconds)
+		{
+			APC_PrisonerController* Idle = Cast<APC_PrisonerController>(ActiveMiner.Get());
+			EndTactileDig(Idle, false);
+			if (Idle)
+			{
+				Idle->Client_ShowStatusMessage(FText::FromString(TEXT("Kazi cok uzun surdu, damari biraktin.")), ENotifySeverity::Warning);
+			}
+			return;
+		}
 		else if (VeinMode == ECaveVeinMode::WeakSpotCrack)
 		{
 			// The crack runs out on the server's clock, whatever the client says
@@ -771,7 +800,7 @@ void ACaveWorkNode::Tick(float DeltaSeconds)
 	{
 		UpdateDigVisuals();
 	}
-	else if (!HasAuthority())
+	else
 	{
 		SetActorTickEnabled(false);
 	}
@@ -787,6 +816,10 @@ void ACaveWorkNode::OnRep_DigState()
 	else
 	{
 		HideDigVisuals();
+		if (!HasAuthority())
+		{
+			SetActorTickEnabled(false);
+		}
 	}
 }
 
@@ -828,14 +861,14 @@ void ACaveWorkNode::UpdateDigVisuals()
 	const float Pulse = 0.5f + 0.5f * FMath::Sin(static_cast<float>(ServerNow) * 11.f);
 	const FQuat FaceRot = FRotationMatrix::MakeFromXZ(DigState.FaceNormal, DigState.FaceUp).ToQuat();
 
-	if (VeinMode == ECaveVeinMode::WeakSpotCrack)
+	if (!DigState.bDiamond)
 	{
 		UStaticMesh* Mesh = CrackMarkMesh ? CrackMarkMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
 		while (CrackMarks.Num() < 3 && Mesh)
 		{
 			UStaticMeshComponent* C = MakeDigMesh(*FString::Printf(TEXT("DigCrack%d"), CrackMarks.Num()), Mesh);
 			CrackMarks.Add(C);
-			DigMids.Add(URYTactileFX::Paint(C, CrackHot, 8.f));
+			CrackMids.Add(URYTactileFX::Paint(C, CrackHot, 8.f));
 		}
 		const FBox2D R = GetWeakSpotRect(DigState.SessionId, DigState.SpotIndex, DigState.Hits);
 		FVector N;
@@ -856,12 +889,12 @@ void ACaveWorkNode::UpdateDigVisuals()
 			const FVector Loc = At + DigState.FaceRight * (Parts[i].Along * W) + DigState.FaceUp * (Parts[i].Up * H) + N * 0.6f;
 			const FQuat Rot = FaceRot * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(Parts[i].Roll));
 			C->SetWorldLocationAndRotation(Loc, Rot);
-			C->SetWorldScale3D(FVector(0.012f, FMath::Max(0.04f, W * Parts[i].Len / 100.f), FMath::Max(0.012f, H * Parts[i].Thick / 100.f)));
+			C->SetWorldScale3D(SizeToScale(C, FVector(1.2f, FMath::Max(4.f, W * Parts[i].Len), FMath::Max(1.2f, H * Parts[i].Thick))));
 			C->SetVisibility(true);
-			if (DigMids.IsValidIndex(i) && DigMids[i])
+			if (CrackMids.IsValidIndex(i) && CrackMids[i])
 			{
-				DigMids[i]->SetVectorParameterValue(TEXT("Color"), Col);
-				DigMids[i]->SetScalarParameterValue(TEXT("Glow"), Glow);
+				CrackMids[i]->SetVectorParameterValue(TEXT("Color"), Col);
+				CrackMids[i]->SetScalarParameterValue(TEXT("Glow"), Glow);
 			}
 		}
 		return;
@@ -909,7 +942,7 @@ void ACaveWorkNode::UpdateDigVisuals()
 		const FVector At = StickToRock(GetDiamondPartWorld(i), &N);
 		const float D = LockStoneHitRadius * 2.f / 100.f;
 		C->SetWorldLocationAndRotation(At + N * 2.f, FaceRot * FQuat(FVector::ForwardVector, 0.6f * i));
-		C->SetWorldScale3D(FVector(D * 0.6f, D * 1.1f, D * 0.85f));
+		C->SetWorldScale3D(SizeToScale(C, FVector(D * 0.6f, D * 1.1f, D * 0.85f) * 100.f));
 		UMaterialInstanceDynamic* M = DigMids.IsValidIndex(i) ? DigMids[i].Get() : nullptr;
 		if (M)
 		{
