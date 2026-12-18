@@ -49,7 +49,7 @@ public:
 		EvShiny         // all rust is off
 	};
 
-	double Cell[NX * NY];
+	double Cell[NX * NY] = {};
 	double X = 0, Y = 0, DX = 0, DY = 0, Got = 0; // the brush, its last step, the rust that step took
 	double Dirt = 0;
 	bool bHeld = false, bWashing = false;

@@ -50,6 +50,8 @@ namespace RYRocket
 		Misses = 0;
 		bDown = false;
 		AimLeft = 0;
+		MX = ToX = 400;
+		MY = ToY = 330;
 		for (int I = 0; I < 3; ++I)
 		{
 			Tasks[I] = Core::MakeRules(Stage, I);
@@ -93,7 +95,8 @@ namespace RYRocket
 
 	void FLogic::OnInput(const FRYTaskInput& In)
 	{
-		const double X = In.A / 10.0, Y = In.B / 10.0;
+		// a little more than the whole panel: no real hand is further out
+		const double X = std::max(-250.0, std::min(1050.0, In.A / 10.0)), Y = std::max(-100.0, std::min(750.0, In.B / 10.0));
 		switch (In.Id)
 		{
 		case InAim:
