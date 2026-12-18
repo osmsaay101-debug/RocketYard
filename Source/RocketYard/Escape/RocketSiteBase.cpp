@@ -1143,6 +1143,8 @@ bool ARocketSiteBase::AdminCompleteRocket()
 	}
 	CurrentStage = ERocketStage::Stage5_ReadyToLaunch;
 	AssemblyProgress.Reset();	// nobody is half way through a step any more
+	ServerEndRigSession(ERYTactileEndReason::Finished);	// G-15 rig: whoever works at it lets go now, as after the last step
+	ForceNetUpdate();
 	OnRep_CurrentStage();
 	if (AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 	{
