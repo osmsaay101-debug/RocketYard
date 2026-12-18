@@ -82,6 +82,10 @@ void ACaughtSeaActor::InitCatch(ESeaCatchType InType, const FVector& InLaunchSta
 void ACaughtSeaActor::OnRep_CatchVisuals()
 {
 	RefreshMeshAndCollision();
+	if (CatchState != ECaughtSeaState::HeldInHand && GetAttachParentActor())
+	{
+		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform); // let go on this machine too
+	}
 
 	if (CatchState == ECaughtSeaState::HeldInHand && HoldingPrisoner)
 	{
@@ -426,6 +430,35 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 	Multicast_PlayCatchSFX(0, Holder->GetActorLocation());
 	Holder->ClearHeldFloppingFish(this);
 	Destroy();
+}
+
+void ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder)
+{
+	if (!HasAuthority() || !IsValid(Holder) || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
+	{
+		return;
+	}
+	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+	FVector Drop = Holder->GetActorLocation() + Holder->GetActorForwardVector().GetSafeNormal2D() * 45.f;
+	if (UWorld* World = GetWorld())
+	{
+		FHitResult Ground;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(FishDrop), false, this);
+		Params.AddIgnoredActor(Holder);
+		if (World->LineTraceSingleByChannel(Ground, Drop + FVector(0.f, 0.f, 60.f), Drop - FVector(0.f, 0.f, 220.f), ECC_Visibility, Params))
+		{
+			Drop = Ground.ImpactPoint + FVector(0.f, 0.f, 8.f);
+		}
+	}
+	SetActorLocation(Drop);
+	ShoreTargetLoc = Drop;
+	CatchState = ECaughtSeaState::FloppingOnGround;
+	HoldingPrisoner = nullptr;
+	FlopTotalTime = 0.f;
+	SetLifeSpan(60.f);
+	RefreshMeshAndCollision();
+	Holder->ClearHeldFloppingFish(this);
+	ForceNetUpdate();
 }
 
 FText ACaughtSeaActor::GetInteractPrompt_Implementation() const

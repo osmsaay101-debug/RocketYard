@@ -14,6 +14,7 @@ class USpringArmComponent;
 class UCOMP_PrisonerStash;
 class UCOMP_Stamina;
 class UCOMP_Footsteps;
+class URYTactileComponent;
 class USceneComponent;
 class UStaticMeshComponent;
 class UStaticMesh;
@@ -92,6 +93,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_ProximityVoice* GetVoiceComponent() const { return VoiceComponent; }
+
+	/** G-15: hands-on work at a station (rocket bolts, a cell lock, a pan...) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	URYTactileComponent* GetTactileComponent() const { return TactileComponent; }
 
 	// Shortcuts kept for the HUD, work stations and anim graph (forward to the components)
 	static constexpr int32 MaxToolLevel = UCOMP_PrisonerTools::MaxToolLevel;
@@ -284,6 +289,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_ProximityVoice> VoiceComponent;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<URYTactileComponent> TactileComponent;
 
 	// The components work on this prisoner's meshes, camera and state
 	friend class UCOMP_PrisonerTools;

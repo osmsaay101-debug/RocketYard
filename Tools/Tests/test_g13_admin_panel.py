@@ -106,7 +106,7 @@ def furnace_state(f):
 
 
 def furnace_interact(delay=0.0):
-    """Server: the host uses the furnace ([E]), straight on the actor (no window or distance gate on that path)."""
+    """Server: the host uses the furnace ([E]), straight on the actor (no window gate on that path; the host stands at the furnace)."""
     later(furnace(), "Interact %s" % T.pc(0).get_path_name(), delay)
 
 
@@ -168,6 +168,8 @@ def s_prepare_furnace():
     here = T.pawn(0).get_actor_location()
     f = min(found, key=lambda a: (a.get_actor_location() - here).length())
     S["furnace"] = f
+    # G-15: the furnace [E] now needs the user within 350 cm (server check), so the host stands at its mouth
+    T.pawn(0).set_actor_location(f.get_actor_location() + f.get_actor_forward_vector() * 170.0 + unreal.Vector(0.0, 0.0, 100.0), False, True)
     S["smelt_sec"] = f.get_editor_property("smelt_duration_sec")
     f.set_editor_property("smelt_duration_sec", SLOW_SMELT)
     q, r = furnace_state(f)

@@ -105,6 +105,9 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayToolSwing(bool bDig);
 
+	/** G-15: the first-person swing of the held tool only (a tactile station judges the blow itself) */
+	void PlayTactileSwing() { TriggerToolSwing(); }
+
 	/** G-05: the pickaxe with its spike forward digs (mine rock, ore, cave walls); everything else swings */
 	bool IsDigSwing() const { return EquippedToolSlot == 1 && !bPickAxeInAxeMode; }
 
@@ -120,6 +123,7 @@ public:
 	void HandleFlipTool();
 	/** F5-06: right mouse button (only used by the corn harvest order for now) */
 	void HandleSecondaryUse();
+	void HandleSecondaryUseRelease();
 
 	void PickupFloppingFish(ACaughtSeaActor* Fish);
 	void AttachCatchMeshToView(ACaughtSeaActor* Fish);
@@ -198,6 +202,12 @@ protected:
 	bool bFlashlightSwitchOn = true;
 	/** G-01: server time of the last T press that counted (one toggle per FlashlightToggleCooldown) */
 	double LastFlashlightToggleTime = -1.0;
+	// G-15 fishing RPC guards (server clock): one cast per 0.4 s, reel taps and held changes on a budget, slaps 0.2 s apart
+	double LastCastTime = -1.0;
+	double LastReelTapTime = -1.0;
+	double LastSlapTime = -1.0;
+	float ReelHeldBudget = 8.f;
+	double LastReelHeldTime = 0.0;
 	static constexpr double FlashlightToggleCooldown = 0.2;
 
 	/** true = axe blade forward (trees), false = pick spike forward (mine) */
@@ -240,6 +250,10 @@ protected:
 
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
 	float LastContactNotifyTime = -1.f;
+
+	/** G-15 (this machine): hit-stops felt when the pick bit into the mine shaft rock */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tools")
+	int32 LocalShaftHitStops = 0;
 
 
 	UFUNCTION()

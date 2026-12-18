@@ -5,6 +5,7 @@
 #include "Player/COMP_Stamina.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Core/PC_PrisonerController.h"
+#include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
@@ -71,10 +72,21 @@ void AFallenLogPickup::BeginPlay()
 			EnableTouchPickup();
 		}
 	}
-	SetLifeSpan(LifeSpanSeconds);
-	// G-03: no ticking while the log just lies there; only its last seconds blink
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	const float ServerNowSec = GS ? static_cast<float>(GS->GetServerWorldTimeSeconds()) : (GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f);
+	if (HasAuthority())
+	{
+		// G-15: only the server ends the log's life (it replicates the end); the clients blink by its clock
+		SetLifeSpan(LifeSpanSeconds);
+		ExpireServerTime = ServerNowSec + LifeSpanSeconds;
+	}
+	// G-03: no ticking while the log just lies there; only its last seconds blink (only where it is drawn)
 	SetActorTickEnabled(false);
-	const float BlinkIn = LifeSpanSeconds - BlinkLeadSeconds;
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const float BlinkIn = (ExpireServerTime > 0.f ? ExpireServerTime - ServerNowSec : LifeSpanSeconds) - BlinkLeadSeconds;
 	if (BlinkIn > 0.f)
 	{
 		GetWorldTimerManager().SetTimer(BlinkTimer, this, &AFallenLogPickup::StartBlinking, BlinkIn, false);
@@ -83,6 +95,12 @@ void AFallenLogPickup::BeginPlay()
 	{
 		StartBlinking();
 	}
+}
+
+void AFallenLogPickup::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
+{
+	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
+	DOREPLIFETIME(AFallenLogPickup, ExpireServerTime);
 }
 
 void AFallenLogPickup::StartBlinking()
@@ -94,7 +112,8 @@ void AFallenLogPickup::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	const float Remaining = GetLifeSpan();
+	const AGameStateBase* GS = GetWorld() ? GetWorld()->GetGameState() : nullptr;
+	const float Remaining = (ExpireServerTime > 0.f && GS) ? ExpireServerTime - static_cast<float>(GS->GetServerWorldTimeSeconds()) : GetLifeSpan();
 	if (LogMesh && Remaining > 0.f && Remaining <= BlinkLeadSeconds)
 	{
 		bBlinkVisible = !bBlinkVisible;
@@ -163,7 +182,8 @@ FText AFallenLogPickup::GetInteractPrompt_Implementation() const
 void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 {
 	// G-03: a fallen log is anyone's (the F4-11 ten-second claim of the feller is gone)
-	if (!Prisoner || bCollected)
+	// G-15: a knocked-down prisoner or an admin watching as a spectator picks nothing up
+	if (!IsValid(Prisoner) || bCollected || Prisoner->IsTased() || Prisoner->IsAdminSpectating())
 	{
 		return;
 	}
@@ -308,13 +328,21 @@ void AChoppableTree::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AChoppableTree, TreeState);
 	DOREPLIFETIME(AChoppableTree, StateStartServerTime);
 	DOREPLIFETIME(AChoppableTree, FallDirWorld);
+	DOREPLIFETIME(AChoppableTree, NotchHeight);
+	DOREPLIFETIME(AChoppableTree, NotchYaw);
+	DOREPLIFETIME(AChoppableTree, WeakSpotRelLoc);
+	DOREPLIFETIME(AChoppableTree, WeakSpotRelRot);
+	DOREPLIFETIME(AChoppableTree, bWeakSpotShown);
 }
 
 void AChoppableTree::BeginPlay()
 {
 	Super::BeginPlay();
 
-	CurrentHealth = MaxHealth;
+	if (HasAuthority())
+	{
+		CurrentHealth = MaxHealth; // G-15: a late joiner keeps the replicated damage (and its notch)
+	}
 	SavedInitialScale = TreeMesh ? TreeMesh->GetRelativeScale3D() : FVector::OneVector;
 	SavedInitialRot = TreeMesh ? TreeMesh->GetRelativeRotation() : FRotator::ZeroRotator;
 
@@ -326,16 +354,20 @@ void AChoppableTree::BeginPlay()
 		TrunkCollider->SetCapsuleRadius(TrunkSurfaceRadius + 4.f, true);
 	}
 	FitStumpToTrunk();
+	if (TreeMesh && TreeMesh->GetStaticMesh())
+	{
+		TreeHeightCm = FMath::Max(200.f, TreeMesh->Bounds.BoxExtent.Z * 2.f);
+	}
 
 	// Matte Hurda-Pop bullseye colors (Mustard Yellow outer + Faded Red inner, zero blinding bloom!)
-	if (WeakSpotMarker)
+	if (WeakSpotMarker && URYTactileFX::ShowsCosmetics(this))
 	{
 		if (UMaterialInstanceDynamic* OuterMID = WeakSpotMarker->CreateAndSetMaterialInstanceDynamic(0))
 		{
 			OuterMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.89f, 0.70f, 0.14f, 1.f));
 		}
 	}
-	if (WeakSpotInner)
+	if (WeakSpotInner && URYTactileFX::ShowsCosmetics(this))
 	{
 		if (UMaterialInstanceDynamic* InnerMID = WeakSpotInner->CreateAndSetMaterialInstanceDynamic(0))
 		{
@@ -475,10 +507,21 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 			WeakSpotInner->SetVisibility(false);
 		}
 	}
-	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound)
+	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound && URYTactileFX::ShowsCosmetics(this))
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, TreeFallSound, GetActorLocation(), 1.0f);
 	}
+	if (TreeState == ETreeState::Standing || TreeState == ETreeState::Falling)
+	{
+		bFallThudDone = false;
+	}
+	// G-15: the crown hits the ground as the trunk turns into the stump (and only when seen as it happens)
+	if (bPlayEffects && TreeState == ETreeState::Stump && !bFallThudDone)
+	{
+		bFallThudDone = true;
+		PlayFallImpactFx();
+	}
+	UpdateNotchVisual();
 }
 
 void AChoppableTree::ServerFallFinished()
@@ -491,6 +534,8 @@ void AChoppableTree::ServerFallFinished()
 void AChoppableTree::ServerStartRegrow()
 {
 	CurrentHealth = MaxHealth;
+	NotchHeight = 0.f; // a young tree has no notch
+	bWeakSpotShown = false;
 	SetTreeState(ETreeState::Regrowing);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
 }
@@ -498,6 +543,20 @@ void AChoppableTree::ServerStartRegrow()
 void AChoppableTree::ServerRegrowFinished()
 {
 	SetTreeState(ETreeState::Standing);
+}
+
+void AChoppableTree::OnRep_WeakSpot()
+{
+	ApplyWeakSpotTransform();
+	const bool bVisible = bWeakSpotShown && TreeState == ETreeState::Standing;
+	if (WeakSpotMarker)
+	{
+		WeakSpotMarker->SetVisibility(bVisible);
+	}
+	if (WeakSpotInner)
+	{
+		WeakSpotInner->SetVisibility(bVisible);
+	}
 }
 
 void AChoppableTree::ApplyWeakSpotTransform()
@@ -539,7 +598,9 @@ int32 AChoppableTree::GetRhythmComboFor(ACH_Prisoner* Chopper) const
 
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
 {
-	if (!HasAuthority() || TreeState != ETreeState::Standing || !Chopper)
+	// Who: the server only (BlueprintAuthorityOnly), for an upright prisoner. How far: the swing hits from the server's
+	// own camera trace (range-limited); tests call this straight with a hit point.
+	if (!HasAuthority() || TreeState != ETreeState::Standing || !IsValid(Chopper) || Chopper->IsTased())
 	{
 		return;
 	}
@@ -567,7 +628,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		{
 			Lost = Stamina->DrainStamina(RushStaminaPenalty);
 		}
-		Multicast_OnTreeHit(ImpactPoint, false, WeakSpotRelLoc, WeakSpotRelRot);
+		Multicast_OnTreeHit(ImpactPoint, 2, WeakSpotRelLoc, WeakSpotRelRot, Chopper);
 		if (PC)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
@@ -592,11 +653,22 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 	}
 
-	const FVector WeakWorld = RootPivot->GetComponentTransform().TransformPosition(WeakSpotRelLoc);
+	const FVector WeakWorld = (RootPivot ? RootPivot->GetComponentTransform() : GetActorTransform()).TransformPosition(WeakSpotRelLoc);
 	const bool bIsCritical = WeakSpotMarker && WeakSpotMarker->IsVisible() && FVector::Dist(ImpactPoint, WeakWorld) <= WeakSpotRadius;
 	const int32 Damage = (bIsCritical ? 2 : 1) + (bOnBeat ? 1 : 0);
 
 	CurrentHealth = FMath::Max(0, CurrentHealth - Damage);
+	// G-15: the first chop that counts sets where the notch is cut: at the blow's height, on the chopper's side
+	if (NotchHeight <= 0.f)
+	{
+		NotchHeight = FMath::Clamp(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z), 55.f, 130.f);
+		const FVector LocalToChopper = GetActorTransform().InverseTransformVectorNoScale(Chopper->GetActorLocation() - GetActorLocation());
+		NotchYaw = FMath::RadiansToDegrees(FMath::Atan2(LocalToChopper.Y, LocalToChopper.X));
+	}
+	if (HasAuthority())
+	{
+		UpdateNotchVisual(); // the host gets no OnRep
+	}
 
 	if (PC)
 	{
@@ -618,7 +690,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 
 	const FVector ToChopper = Chopper->GetActorLocation() - GetActorLocation();
 	RandomizeWeakSpot(ToChopper);
-	Multicast_OnTreeHit(ImpactPoint, bIsCritical, WeakSpotRelLoc, WeakSpotRelRot);
+	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bIsCritical ? 1 : 0), WeakSpotRelLoc, WeakSpotRelRot, Chopper);
 
 	if (CurrentHealth <= 0)
 	{
@@ -653,12 +725,21 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	}
 }
 
-void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot)
+void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, uint8 Kind, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot, ACH_Prisoner* Chopper)
 {
-	HitWobbleTimer = 0.28f;
-	UpdateTickNeed();
+	const bool bWasCritical = Kind == 1;
+	const bool bShow = URYTactileFX::ShowsCosmetics(this);
+	if (bShow)
+	{
+		HitWobbleTimer = 0.28f; // the shake is only for eyes
+		UpdateTickNeed();
+	}
 	WeakSpotRelLoc = NewWeakSpotRelLoc;
 	WeakSpotRelRot = NewWeakSpotRelRot;
+	if (HasAuthority())
+	{
+		bWeakSpotShown = true;
+	}
 	ApplyWeakSpotTransform();
 	if (WeakSpotMarker)
 	{
@@ -669,10 +750,15 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 		WeakSpotInner->SetVisibility(true);
 	}
 	LastHitFXTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
-	if (ChopHitSound)
+	if (!bShow)
+	{
+		return;
+	}
+	if (ChopHitSound && Kind != 2)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, bWasCritical ? 1.15f : 0.90f, bWasCritical ? 1.22f : 0.96f);
 	}
+	PlayChopFx(ImpactPoint, Kind, Chopper);
 }
 
 void AChoppableTree::CheckFallingTreeKnockback()
@@ -778,6 +864,7 @@ void AChoppableTree::Tick(float DeltaTime)
 			{
 				TreeMesh->SetRelativeRotation(SavedInitialRot);
 			}
+			UpdateNotchVisual();
 		}
 	}
 
@@ -797,4 +884,277 @@ void AChoppableTree::Tick(float DeltaTime)
 	}
 
 	UpdateTickNeed();
+}
+
+// ============================================================================
+// G-15: the notch, the chips and the fall
+// ============================================================================
+
+namespace
+{
+	const FLinearColor NotchDark(0.045f, 0.03f, 0.018f);
+	const FLinearColor NotchWood(0.64f, 0.47f, 0.27f);
+	const FLinearColor WoodChip(0.74f, 0.56f, 0.33f);
+	const FLinearColor BarkChip(0.26f, 0.17f, 0.10f);
+	constexpr int32 NotchSegments = 3;
+}
+
+float AChoppableTree::GetNotchDepth() const
+{
+	if (NotchHeight <= 0.f || MaxHealth <= 0)
+	{
+		return 0.f;
+	}
+	return FMath::Clamp(1.f - static_cast<float>(CurrentHealth) / static_cast<float>(MaxHealth), 0.f, 1.f);
+}
+
+void AChoppableTree::OnRep_Notch()
+{
+	if (bVisualsReady)
+	{
+		UpdateNotchVisual();
+	}
+}
+
+FVector AChoppableTree::TrunkAxisPoint(float Height) const
+{
+	return GetActorLocation() + GetActorUpVector() * Height;
+}
+
+void AChoppableTree::UpdateNotchVisual()
+{
+	if (!URYTactileFX::ShowsCosmetics(this) || !RootPivot)
+	{
+		return;
+	}
+	const float Depth = GetNotchDepth();
+	const bool bShow = Depth > 0.f && (TreeState == ETreeState::Standing || TreeState == ETreeState::Falling);
+	if (!bShow)
+	{
+		for (UStaticMeshComponent* C : NotchParts)
+		{
+			if (C) C->SetVisibility(false);
+		}
+		if (NotchHeight <= 0.f)
+		{
+			NotchProbeKey = FVector(-1.f);
+		}
+		LocalNotchDrawnDepthCm = 0.f;
+		return;
+	}
+
+	// two rows of thin plates hugging the bark around the notch's side: a dark gash and the pale cut wood at its floor
+	UStaticMesh* Mesh = NotchMesh ? NotchMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+	const int32 Want = NotchMesh ? 1 : NotchSegments * 3;
+	while (NotchParts.Num() < Want && Mesh)
+	{
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("NotchPart%d"), NotchParts.Num()));
+		C->SetStaticMesh(Mesh);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCastShadow(false);
+		C->SetupAttachment(RootPivot);
+		C->RegisterComponent();
+		C->SetUsingAbsoluteLocation(true);
+		C->SetUsingAbsoluteRotation(true);
+		C->SetUsingAbsoluteScale(true);
+		// rows: 0 the dark crease deep in the cut, 1 the pale slanted upper face, 2 the pale flat lower face
+		const int32 Row = NotchParts.Num() / NotchSegments;
+		NotchMids.Add(NotchMesh ? nullptr : URYTactileFX::Paint(C, Row == 0 ? NotchDark : (Row == 1 ? NotchWood * 0.78f : NotchWood), 0.f));
+		NotchParts.Add(C);
+	}
+
+	const float R = TrunkSurfaceRadius;
+	const float DepthCm = Depth * R * 0.95f;
+	LocalNotchDrawnDepthCm = DepthCm;
+	const float CreaseH = 0.8f + DepthCm * 0.16f;
+	const float UpperH = 2.5f + DepthCm * 0.7f;
+	const float LowerH = 2.f + DepthCm * 0.4f;
+	// the notch wraps further round the trunk as it deepens
+	const float Spread = 24.f + 16.f * Depth; // degrees between segments
+	ProbeNotchBark(Spread);
+
+	// the probed bark points live in the tree mesh's own space, so they follow the hit wobble and the fall
+	const FTransform& TreeXf = TreeMesh ? TreeMesh->GetComponentTransform() : RootPivot->GetComponentTransform();
+	FVector SegWorld[NotchSegments];
+	FVector SegNormal[NotchSegments];
+	for (int32 s = 0; s < NotchSegments; ++s)
+	{
+		SegWorld[s] = TreeXf.TransformPosition(NotchSegLocal[s]);
+		SegNormal[s] = TreeXf.TransformVectorNoScale(NotchSegNormal[s]).GetSafeNormal();
+	}
+	const float SegW = 2.f * NotchBarkRadius * FMath::Tan(FMath::DegreesToRadians(Spread * 0.5f)) + 0.8f;
+	const FVector TrunkUp = TreeXf.GetRotation().GetUpVector();
+
+	for (int32 i = 0; i < NotchParts.Num(); ++i)
+	{
+		UStaticMeshComponent* C = NotchParts[i];
+		if (!C)
+		{
+			continue;
+		}
+		C->SetVisibility(true);
+		const int32 Seg = NotchMesh ? 1 : i % NotchSegments;
+		const int32 Row = NotchMesh ? 0 : i / NotchSegments;
+		const float H = Row == 0 ? CreaseH : (Row == 1 ? UpperH : LowerH);
+		const float Z = Row == 0 ? 0.f : (Row == 1 ? (CreaseH + UpperH) * 0.5f : -(CreaseH + LowerH) * 0.5f);
+		const FVector N = SegNormal[Seg];
+		const FVector Up = (TrunkUp - N * FVector::DotProduct(TrunkUp, N)).GetSafeNormal();
+		const FQuat Rot = FRotationMatrix::MakeFromXZ(N, Up.IsNearlyZero() ? FVector::UpVector : Up).ToQuat();
+		const FVector At = SegWorld[Seg] + N * (Row == 0 ? 0.5f : 0.8f) + Up * Z;
+		C->SetWorldLocationAndRotation(At, Rot);
+		if (NotchMesh)
+		{
+			C->SetWorldScale3D(FVector(FMath::Max(0.05f, Depth)));
+		}
+		else
+		{
+			C->SetWorldScale3D(FVector(0.006f, SegW / 100.f, H / 100.f));
+		}
+	}
+}
+
+void AChoppableTree::ProbeNotchBark(float Spread)
+{
+	const FVector Key(NotchHeight, NotchYaw, Spread);
+	if (Key.Equals(NotchProbeKey, 0.01f) || !RootPivot)
+	{
+		return;
+	}
+	// only a standing, resting trunk is measured (a falling one keeps the last measure)
+	if (TreeState != ETreeState::Standing && NotchProbeKey.X >= 0.f)
+	{
+		return;
+	}
+	NotchProbeKey = Key;
+	const FTransform& Root = RootPivot->GetComponentTransform();
+	const FTransform& TreeXf = TreeMesh ? TreeMesh->GetComponentTransform() : Root;
+	const FVector Axis = Root.TransformPosition(FVector(0.f, 0.f, NotchHeight));
+	// the trunk mesh has no collision (no canopy walls): switch queries on for the moment of the measure; it
+	// blocks nothing (every channel ignored) and never touches navigation
+	const bool bToggle = TreeMesh && TreeMesh->GetStaticMesh() && TreeMesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision;
+	if (bToggle)
+	{
+		TreeMesh->SetCanEverAffectNavigation(false);
+		TreeMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+		TreeMesh->SetGenerateOverlapEvents(false);
+		TreeMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	}
+	// The trunk is no perfect cylinder round the actor's axis (it leans, bulges, thins): measure it at the notch's
+	// height from the front and both sides, then lay the notch on a circle of that size round the trunk's real middle.
+	const FVector Up = Root.GetRotation().GetUpVector();
+	const float A0 = FMath::DegreesToRadians(NotchYaw);
+	const FVector Front = Root.TransformVectorNoScale(FVector(FMath::Cos(A0), FMath::Sin(A0), 0.f)).GetSafeNormal();
+	const FVector Side = FVector::CrossProduct(Up, Front).GetSafeNormal();
+	const float Far = TrunkSurfaceRadius * 4.f + 80.f;
+	// a row of rays from the front, across the trunk: the outermost ones that hit give its width and middle
+	float MinOff = 1.e6f, MaxOff = -1.e6f, FrontAtMid = TrunkSurfaceRadius;
+	float BestMidErr = 1.e6f;
+	TArray<TPair<float, float>> Hits; // lateral offset, how far in front of the axis the bark is
+	for (float Off = -80.f; Off <= 80.f; Off += 4.f)
+	{
+		FHitResult Hit;
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(TreeNotchBark), true);
+		const FVector O = Axis + Side * Off;
+		if (TreeMesh && TreeMesh->LineTraceComponent(Hit, O + Front * Far, O - Front * Far, Params))
+		{
+			Hits.Emplace(Off, FVector::DotProduct(Hit.ImpactPoint - Axis, Front));
+			MinOff = FMath::Min(MinOff, Off);
+			MaxOff = FMath::Max(MaxOff, Off);
+		}
+	}
+	float Radius = TrunkSurfaceRadius;
+	FVector Center = Axis;
+	if (Hits.Num() >= 2)
+	{
+		Radius = FMath::Clamp(0.5f * (MaxOff - MinOff) + 2.f, 6.f, 80.f);
+		const float MidOff = 0.5f * (MinOff + MaxOff);
+		for (const TPair<float, float>& H : Hits)
+		{
+			if (FMath::Abs(H.Key - MidOff) < BestMidErr)
+			{
+				BestMidErr = FMath::Abs(H.Key - MidOff);
+				FrontAtMid = H.Value;
+			}
+		}
+		Center = Axis + Side * MidOff + Front * (FrontAtMid - Radius);
+	}
+	Center.Z = Axis.Z;
+	NotchBarkRadius = Radius;
+	for (int32 s = 0; s < NotchSegments; ++s)
+	{
+		const float A = FMath::DegreesToRadians((s - 1) * Spread);
+		const FVector Dir = (Front * FMath::Cos(A) + Side * FMath::Sin(A)).GetSafeNormal();
+		NotchSegLocal[s] = TreeXf.InverseTransformPosition(Center + Dir * Radius);
+		NotchSegNormal[s] = TreeXf.InverseTransformVectorNoScale(Dir);
+	}
+	if (bToggle)
+	{
+		TreeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+}
+
+void AChoppableTree::PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper)
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	++LocalChipBursts;
+	const bool bMine = Chopper && Chopper->IsLocallyControlled();
+	FVector Out = ImpactPoint - TrunkAxisPoint(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z));
+	Out.Z = 0.f;
+	if (!Out.Normalize())
+	{
+		Out = Chopper ? (Chopper->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
+	}
+	const FVector Throw = (Out + FVector(0.f, 0.f, 0.35f)).GetSafeNormal();
+	switch (Kind)
+	{
+	case 1: // critical: a big bite out of the trunk
+		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 14), WoodChipsNiagara);
+		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(BarkChip, 6));
+		if (bMine) URYTactileFX::HitStop(Chopper, 0.06f, 0.5f);
+		break;
+	case 2: // rushed: the axe skids off the bark
+		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Dust(FLinearColor(0.35f, 0.27f, 0.18f), 4));
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, ImpactPoint, 0.55f, 1.5f);
+		if (ChopHitSound) URYTactileFX::Sound(this, ChopHitSound, ERYProcSfx::Thud, ImpactPoint, 0.45f, 1.45f);
+		if (bMine) URYTactileFX::Kick(Chopper, 0.3f);
+		break;
+	case 3: // the felling blow: the last chips, the trunk cracks
+		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 16), WoodChipsNiagara);
+		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(BarkChip, 8));
+		URYTactileFX::Sound(this, TrunkCrackSound, ERYProcSfx::Crack, TrunkAxisPoint(NotchHeight > 0.f ? NotchHeight : 80.f), 1.35f, 0.62f);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, TrunkAxisPoint(200.f), 1.f, 0.7f);
+		if (bMine) URYTactileFX::HitStop(Chopper, 0.08f, 0.7f);
+		break;
+	default: // a normal chop
+		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 7), WoodChipsNiagara);
+		break;
+	}
+}
+
+void AChoppableTree::PlayFallImpactFx()
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	++LocalFallThuds;
+	const FVector Base = GetActorLocation();
+	const FVector Land = Base + FVector(FallDirWorld) * (TreeHeightCm * 0.62f) + FVector(0.f, 0.f, 40.f);
+	URYTactileFX::Sound(this, FallThudSound, ERYProcSfx::Thud, Land, 1.5f, 0.55f);
+	URYTactileFX::Burst(this, Land, FVector::UpVector, FRYBurstParams::Dust(FLinearColor(0.38f, 0.31f, 0.22f), 14), FallImpactNiagara);
+	URYTactileFX::Burst(this, Base + FVector(FallDirWorld) * (TreeHeightCm * 0.35f) + FVector(0.f, 0.f, 30.f), FVector::UpVector,
+		FRYBurstParams::Dust(FLinearColor(0.34f, 0.28f, 0.2f), 8));
+	// everyone near feels it (the shake only touches the local player's own camera)
+	const APlayerController* LocalPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
+	if (ACH_Prisoner* Local = (LocalPC && LocalPC->IsLocalController()) ? Cast<ACH_Prisoner>(LocalPC->GetPawn()) : nullptr)
+	{
+		const float D = FVector::Dist(Local->GetActorLocation(), Land);
+		if (D < FallShakeRadius)
+		{
+			URYTactileFX::Kick(Local, FMath::Lerp(1.1f, 0.2f, D / FMath::Max(1.f, FallShakeRadius)));
+		}
+	}
 }

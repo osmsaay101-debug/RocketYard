@@ -8,6 +8,7 @@
 #include "Camera/CameraComponent.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "Tactile/RYTactileComponent.h"
 #include "Engine/World.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -32,6 +33,11 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 	if (Prisoner()->GetHeldFloppingFish() != nullptr)
 	{
 		Prisoner()->GetToolsComponent()->Server_SlapHeldFish();
+		return;
+	}
+	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->GetActiveStation())
+	{
+		Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
 		return;
 	}
 	Server_TryInteract();

@@ -10,6 +10,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class USoundBase;
 class ACH_Prisoner;
+class UNiagaraSystem;
 
 UENUM(BlueprintType)
 enum class EFishingBobberState : uint8
@@ -38,6 +39,7 @@ public:
 	AFishingBobber();
 
 	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
@@ -113,6 +115,68 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	bool bIsReelHeld = false;
 
+	// ------------------------------------------------------------ G-15: the fish fights back
+
+	/** Which way the hooked fish pulls, -1 (left of the line, seen from the angler) .. +1 (right). Server-simulated:
+	 *  surges of 1..1.8 s to one side, then short rests. Replicated to everyone (the line bows, the bobber is dragged). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float FishPull = 0.f;
+
+	/** How tight the line is, 0..1, judged on the server: reeling while the fish pulls and the angler does not look
+	 *  against the pull raises it; at 1 the line snaps and the fish is gone. Replicated to everyone (creak, rod bend). */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float LineTension = 0.f;
+
+	/** Looking this many degrees off the line, against the pull, counters it fully */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
+	float PullCounterDegrees = 25.f;
+
+	/** Tension gained per second while reeling against a full uncountered pull; lost per second otherwise */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
+	float TensionRisePerSec = 1.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
+	float TensionFallPerSec = 0.25f;
+
+	/** Server (tests): how well the angler counters the pull right now, 0..1, by the server's own view of the aim */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float ServerCounter = 0.f;
+
+	/** Server (tests): the highest tension of this fish */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float ServerMaxTension = 0.f;
+
+	/** This machine (tests): splashes at the bobber, line creaks heard, how far the drawn line bows (cm) */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	int32 LocalSplashes = 0;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	int32 LocalCreaks = 0;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float LocalLineBowCm = 0.f;
+
+	/** Test hook (server): the fish pulls this way (-1..1) for Seconds, no rests */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
+	void Debug_ForcePull(float Pull, float Seconds);
+
+	/** Test hook (server): the next bite is this catch (0 mackerel, 1 snapper, 2 boot, 3 necklace; -1 = roll) */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
+	void Debug_ForceCatch(int32 CatchType);
+	int32 ForcedCatchType = -1;
+
+	/** The line's direction from the angler to the bobber (yaw, degrees) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	float GetLineYaw() const;
+
+	/** Art slots (all optional; code effects and procedural sounds stand in) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UNiagaraSystem> ReelSplashNiagara;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> LineCreakSound;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> LineSnapSound;
+	/** One segment of the bowed line (null: a thin engine cylinder) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> LineSegmentMesh;
+
 	/** Server: Initialize launch velocity & caster reference */
 	void LaunchFromCaster(ACH_Prisoner* InCaster, const FVector& InitialVelocity);
 
@@ -150,7 +214,11 @@ protected:
 
 private:
 	/** The reel rules, the same on every machine: holding speeds the reel up, letting go slows it down */
-	static void StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger);
+	static void StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger, float ProgressScale = 1.f);
+	/** G-15: how well looking Offset degrees right of the line counters a pull (0..1) */
+	static float CounterFor(float Pull, float OffsetDeg, float FullDeg);
+	/** G-15: a fish pulling uncountered fights the reel: progress comes slower */
+	float FightProgressScale(float Counter) const { return 1.f - 0.55f * FMath::Abs(FishPull) * (1.f - Counter); }
 	bool IsCasterLocalHere() const;
 	/** Server: extra time a remote caster gets for the round trip (0 for the host's own prisoner) */
 	float GetRemoteAllowance() const;
@@ -168,6 +236,33 @@ private:
 	int32 ClampedReelReports = 0;
 
 	void UpdateFishingLineVisual();
+	void ServerStepPull(float Dt);
+	void ServerSnapLine();
+	/** Server: the fish is landed, gone or the line snapped: let go of the caster now, vanish, and live a moment more so
+	 *  the last effect reaches every machine (a multicast sent from an actor destroyed that frame is often lost) */
+	void ServerFinishSoon();
+	bool bServerFinished = false;
+	// Server shadow of a remote caster's reel, run from its reliable held state: the server judges the escape itself
+	float ShadowSpeed = 0.48f;
+	float ShadowProgress = 0.f;
+	float ShadowDanger = 0.f;
+	bool bServerHeldIntent = false;
+	/** The best progress the server allows: 0.27 per second times the fight's slow-down, by the server's own counter */
+	float ServerBestProgress = 0.f;
+	float ReportBudget = 6.f;
+	double LastBudgetTime = 0.0;
+	float PullAt(double Time) const;
+	void UpdateFightFx(float Dt);
+
+	float PullTarget = 0.f;
+	float PullClock = 0.8f;
+	bool bSurging = false;
+	double ForcedPullUntil = 0.0;
+	TArray<FVector2D> PullHistory; // (time, pull) for the last second
+	float SplashClock = 0.f;
+	float CreakClock = 0.f;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> LineSegs;
 	void RefreshHookedCatchVisual();
 	void SpawnShoreCatchAndFinish();
 

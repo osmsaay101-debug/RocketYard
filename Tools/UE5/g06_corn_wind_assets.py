@@ -10,6 +10,9 @@
 # - MI_Farm_CornGreen_Wind_Cob / MI_Farm_CornGold_Wind_Cob: the same with HeightOffset 152 for the cob that hangs at
 #   152 cm on the stalk (ACornStalkHarvestActor puts them on its cob).
 # - SM_Farm_DenseCornCluster gets the wind materials (the pumpkins and the scarecrow keep the plain ones).
+# - G-15: MPC_Farm also has Mole0..1 (a live thief mole: xyz, w = how hard it parts the corn) and MoleTrail0..5 (each
+#   mole's last 3 places, w fading): the corn leans away from a running mole and rustles along its path.
+#   M_Farm_SoilFurrow is marked for instanced meshes (the moles' pooled dirt trail mounds, ADenseCornfieldManager).
 import unreal
 
 FARM = "/Game/Art/MapOverhaul/Farm"
@@ -52,6 +55,12 @@ p = unreal.CollectionVectorParameter()
 p.set_editor_property("parameter_name", "HarvestPulse")
 p.set_editor_property("default_value", unreal.LinearColor(0, 0, -100000, -100))
 vec.append(p)
+MOLES = ["Mole0", "Mole1"] + ["MoleTrail%d" % i for i in range(6)]
+for n in MOLES:
+    p = unreal.CollectionVectorParameter()
+    p.set_editor_property("parameter_name", n)
+    p.set_editor_property("default_value", unreal.LinearColor(0, 0, -100000, 0))
+    vec.append(p)
 sc = unreal.CollectionScalarParameter()
 sc.set_editor_property("parameter_name", "FarmTime")
 sc.set_editor_property("default_value", 0.0)
@@ -91,13 +100,24 @@ float4 P[8] = { P0, P1, P2, P3, P4, P5, P6, P7 };
     clear += u * t * inZ;
     sink += saturate(t / 120.0) * inZ;
 }
+// G-15: a running mole (and its last places) pushes the clusters near its path away and makes them rustle
+float2 rustle = float2(0.0, 0.0);
+float4 M[8] = { M0, M1, M2, M3, M4, M5, M6, M7 };
+[unroll] for (int j = 0; j < 8; j++)
+{
+    float2 dm = OP.xy - M[j].xy;
+    float dmd = length(dm);
+    float km = saturate(1.0 - dmd / 170.0) * M[j].w * step(abs(OP.z - M[j].z), 300.0);
+    lean += (dm / max(dmd, 1.0)) * km * 0.85;
+    rustle += float2(sin(T * 27.0 + OP.x * 0.05 + j), cos(T * 23.0 + OP.y * 0.05 + j)) * km;
+}
 float ll = min(length(lean), 1.0);
 float2 ldir = lean / max(length(lean), 0.0001);
 float2 open = ldir * ll * 60.0 * bend;
 float age = T - HP.w;
 float hd = length(OP.xy - HP.xy);
 float shake = (age >= 0.0 && age < 1.2) ? sin(age * 38.0) * exp(-age * 4.0) * saturate(1.0 - hd / 260.0) * 14.0 * bend : 0.0;
-float2 xy = sway + open + float2(shake, shake * 0.6) + clear * foot;
+float2 xy = sway + open + float2(shake, shake * 0.6) + clear * foot + rustle * 9.0 * bend;
 return float3(xy, (-ll * 25.0 * bend - min(sink, 1.0) * 20.0 * foot));
 """
 
@@ -120,7 +140,7 @@ def wind_material(src, dst_name):
     custom.set_editor_property("code", HLSL)
     custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
     custom.set_editor_property("description", "G06 Corn Wind")
-    names = ["OP", "WP", "LZ", "HO", "T", "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "HP"]
+    names = ["OP", "WP", "LZ", "HO", "T", "P0", "P1", "P2", "P3", "P4", "P5", "P6", "P7", "HP"] + ["M%d" % i for i in range(8)]
     ins = []
     for n in names:
         ci = unreal.CustomInput()
@@ -151,6 +171,8 @@ def wind_material(src, dst_name):
     for i in range(8):
         src_nodes["P%d" % i] = coll(m, "Player%d" % i, x, y + 480 + 110 * i)
     src_nodes["HP"] = coll(m, "HarvestPulse", x, y + 480 + 110 * 8)
+    for i, n in enumerate(MOLES):
+        src_nodes["M%d" % i] = coll(m, n, x, y + 480 + 110 * (9 + i))
     for n in names:
         ok = mel.connect_material_expressions(src_nodes[n], "", custom, n)
         if not ok:
@@ -180,6 +202,14 @@ def cob_instance(parent, name):
 
 cob_instance(green, "MI_Farm_CornGreen_Wind_Cob")
 cob_instance(gold, "MI_Farm_CornGold_Wind_Cob")
+
+# G-15: the moles' dirt trail is an instanced mesh with the soil material
+soil = unreal.load_asset(MAT + "/M_Farm_SoilFurrow")
+if soil and not soil.get_editor_property("used_with_instanced_static_meshes"):
+    soil.set_editor_property("used_with_instanced_static_meshes", True)
+    mel.recompile_material(soil)
+    eal.save_loaded_asset(soil)
+    log("M_Farm_SoilFurrow: used with instanced static meshes")
 
 mesh = unreal.load_asset(FARM + "/SM_Farm_DenseCornCluster")
 mats = list(mesh.static_materials)

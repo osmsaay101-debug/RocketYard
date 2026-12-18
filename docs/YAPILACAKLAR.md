@@ -1972,7 +1972,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Testler: `test_g14_rocket_cabin` 76/76 (üst üste iki koltuk dahil); f5_05 24/24, f5_04, f5_08, f3_08, f5_exit_full_day (3 oyuncu) 58/58 ve smoke testi geçti.
 
 
-- [ ] **G-15** Mini-game'ler dünya içi ve fiziksel: 2D iğne/zamanlama çubukları yerine elde aletle 3D etkileşim; tarlada yalnızca toplama; köstebek kovalamacası — 🚧 Kişi 3 · 2026-12-18 · feat/tactile-minigames
+- [x] **G-15** Mini-game'ler dünya içi ve fiziksel: 2D iğne/zamanlama çubukları yerine elde aletle 3D etkileşim; tarlada yalnızca toplama; köstebek kovalamacası — ✅ 2026-12-18 · Kişi 3 · 173b63f · PR #74
   - **Sahip:** Kişi 3 · **Boyut:** XL
   - **Dosyalar:** `Escape/RocketSiteBase.*`, `UI/WBP_RocketAssemblyBase.*`, `Cave/*`, `Activities/*`, `UI/WBP_PrisonMiniGame.*`, `WorkStations/*` (balık, maden, ağaç, eritme, tarla), yeni `Tactile/` altyapısı, ilgili `Tools/Tests/`
   - **Sorun:** (2026-12-18, kullanıcı) Mini-game'lerin çoğu 2D ekranda "iğneyi doğru yerde durdur" mantığında, yapay ve sıkıcı. Tarlada çapalama ve sulama döngüsü gereksiz. Köstebek sık mısırda iz bırakmadan kaçıyor ve süre bitince bir anda yok oluyor; görülemiyor, yakalanamıyor.
@@ -1985,11 +1985,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     6. İşler: balıkta misina gerginliği ve yön mücadelesi, madende damar noktaları, ağaçta çentik, eritmede körük ve ısı dengesi.
     7. Kök klasöre `TACTILE_MINIGAMES_REPORT.md`.
   - **Bitti sayılır:**
-    - [ ] Her sistem ayrı commit; editör modülü her adımda 0 hatayla derleniyor.
-    - [ ] Ödül ve doğrulama sunucuda; tick başına RPC yok; misafir aynı ilerlemeyi görüyor (2 oyunculu PIE).
-    - [ ] Eksik mesh/Niagara/ses asset'leriyle çökmeden çalışıyor (kodla kurulan yedek görseller).
-    - [ ] Mevcut testler geçiyor (tarla testleri yeni kurala göre güncellendi); smoke testi geçiyor.
-    - [ ] Köstebek mısırda izlenebiliyor, duraklamalarda vurulabiliyor, bir anda yok olmuyor (PIE).
+    - [x] Her sistem ayrı commit; editör modülü her adımda 0 hatayla derleniyor.
+    - [x] Ödül ve doğrulama sunucuda; tick başına RPC yok; misafir aynı ilerlemeyi görüyor (2 oyunculu PIE).
+    - [x] Eksik mesh/Niagara/ses asset'leriyle çökmeden çalışıyor (kodla kurulan yedek görseller).
+    - [x] Mevcut testler geçiyor (tarla testleri yeni kurala göre güncellendi); smoke testi geçiyor.
+    - [x] Köstebek mısırda izlenebiliyor, duraklamalarda vurulabiliyor, bir anda yok olmuyor (PIE).
 - [ ] **G-16** F10 admin paneline "ROKETİ KUR" tuşu: roket tek tıkla bitmiş hâline gelsin — 🚧 Kişi 3 · 2026-12-18 · feat/k3-g-16-roketi-kur · 9ac44c6 main'de, kullanıcı testi bekleniyor
   - **Sahip:** Kişi 3 · **Boyut:** S
   - **Dosyalar:** `Core/AdminTypes.h`, `UI/PC_PrisonerController_K2.cpp`, `UI/WBP_AdminPanel.*`, `Escape/RocketSiteBase.*`, yeni PIE testi

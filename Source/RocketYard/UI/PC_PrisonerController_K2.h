@@ -29,6 +29,9 @@ class ROCKETYARD_API APC_PrisonerController_K2 : public APC_PrisonerController
 	GENERATED_BODY()
 
 public:
+	/** Server: pays out (or fails) a finished cave dig the server judged; G-15 calls it from the vein itself */
+	void ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_MainMenuBase> MainMenuClass;
 
@@ -252,5 +255,4 @@ private:
 	TWeakObjectPtr<UWBP_CaveWeakSpotMiniGame> ActiveCaveWeakUI;
 
 	/** Server: pays out (or punishes) a finished cave dig */
-	void ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses);
 };

@@ -10,6 +10,8 @@ class UCapsuleComponent;
 class USphereComponent;
 class USoundBase;
 class UMaterialInterface;
+class UMaterialInstanceDynamic;
+class UNiagaraSystem;
 class ACH_Prisoner;
 
 /** F4-03: replicated life cycle of a choppable tree (late joiners rebuild the look from it) */
@@ -54,6 +56,11 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaTime) override;
 	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** G-15: when the server lets the log go (server clock), so every machine blinks it at the same time */
+	UPROPERTY(Replicated)
+	float ExpireServerTime = 0.f;
 	virtual FText GetInteractPrompt_Implementation() const override;
 
 private:
@@ -113,7 +120,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 MaxHealth = 12;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	/** G-15: also drives how deep the notch is cut (replicated, every machine draws the same notch) */
+	UPROPERTY(ReplicatedUsing = OnRep_Notch, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	int32 CurrentHealth = 12;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
@@ -158,8 +166,55 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Woodcutting")
 	void ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir);
 
+	/** One-off hit effects. Kind: 0 a normal chop, 1 critical (weak spot), 2 a rushed swing that glanced off, 3 the felling blow */
 	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_OnTreeHit(const FVector& ImpactPoint, bool bWasCritical, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot);
+	void Multicast_OnTreeHit(const FVector& ImpactPoint, uint8 Kind, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot, ACH_Prisoner* Chopper);
+
+	// ------------------------------------------------------------ G-15: the notch, the chips and the fall
+
+	/** Height of the notch above the tree's base (cm, replicated; 0 = no notch yet). Set by the first chop that counts. */
+	UPROPERTY(ReplicatedUsing = OnRep_Notch, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float NotchHeight = 0.f;
+
+	/** Which side of the trunk the notch faces (yaw relative to the tree, degrees, replicated): the first chopper's side */
+	UPROPERTY(ReplicatedUsing = OnRep_Notch, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float NotchYaw = 0.f;
+
+	/** How deep the notch is cut, 0 (none) .. 1 (through): from the health the chops took off */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Woodcutting")
+	float GetNotchDepth() const;
+
+	/** This machine (tests): how deep the notch is drawn here (cm into the trunk) and whether the fall's thud played */
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float LocalNotchDrawnDepthCm = 0.f;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	int32 LocalChipBursts = 0;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	int32 LocalFallThuds = 0;
+
+	/** The notch wedge (null: a dark wedge made from the engine cube) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UStaticMesh> NotchMesh;
+
+	/** Chips flying off the axe (null: code wood chips) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UNiagaraSystem> WoodChipsNiagara;
+
+	/** Dust and leaves where the crown lands (null: code dust) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<UNiagaraSystem> FallImpactNiagara;
+
+	/** The trunk cracking on the felling blow (null: a procedural crack) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> TrunkCrackSound;
+
+	/** The crown hitting the ground (null: a procedural thud) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	TObjectPtr<USoundBase> FallThudSound;
+
+	/** Players closer than this to where the crown lands feel the fall (camera shake, weaker further off) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
+	float FallShakeRadius = 1800.f;
 
 	/** F3-10: world time (on this machine) the last chop sound played */
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tree")
@@ -182,6 +237,33 @@ public:
 private:
 	UFUNCTION()
 	void OnRep_TreeState();
+
+	UFUNCTION()
+	void OnRep_Notch();
+
+	/** G-15: the weak spot's place and whether it shows reach late and far players too (not only the hit multicast) */
+	UFUNCTION()
+	void OnRep_WeakSpot();
+
+	/** Places the notch wedge on the trunk (follows the trunk while it falls) */
+	void UpdateNotchVisual();
+	/** The crown hits the ground: thud, dust, shake for players near */
+	void PlayFallImpactFx();
+	void PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper);
+	/** Measures where the bark really is around the notch (the trunk is no perfect cylinder) */
+	void ProbeNotchBark(float Spread);
+	FVector NotchSegLocal[3];
+	FVector NotchSegNormal[3];
+	FVector NotchProbeKey = FVector(-1.f);
+	float NotchBarkRadius = 30.f;
+	FVector TrunkAxisPoint(float Height) const;
+
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> NotchParts;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> NotchMids;
+	float TreeHeightCm = 600.f;
+	bool bFallThudDone = false;
 
 	/** Server: enters a state, stamps the time and applies it locally */
 	void SetTreeState(ETreeState NewState);
@@ -209,8 +291,12 @@ private:
 
 	FVector SavedInitialScale = FVector::OneVector;
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
+	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
 	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
+	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
 	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
+	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
+	bool bWeakSpotShown = false;
 	TWeakObjectPtr<ACH_Prisoner> LastChopper;
 
 	struct FChopRhythm
