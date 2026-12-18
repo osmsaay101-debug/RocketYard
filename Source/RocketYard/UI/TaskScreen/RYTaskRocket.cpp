@@ -139,6 +139,7 @@ namespace RYRocket
 			if (Slide >= 1)
 			{
 				Slide = -1;
+				Event(EvSlideEnd, Cur);
 			}
 			return;
 		}
@@ -247,7 +248,7 @@ namespace RYRocket
 	void FView::OnMove()
 	{
 		SetMouse();
-		if (Mode == EMode::Play && L.CanPlay())
+		if (Mode == EMode::Play && L.Outcome == 0) // also while a task slides in: the hand must be there when it starts
 		{
 			SendAim(InAim, MX * 10, MY * 10, 2, 4);
 		}
@@ -290,6 +291,9 @@ namespace RYRocket
 			Texts.clear();
 			TV[L.Cur]->Init();
 			Hint = TV[L.Cur]->Hint;
+			break;
+		case EvSlideEnd:
+			bump(3);
 			break;
 		case EvTaskDone:
 			Flash = 0.35;
@@ -399,7 +403,7 @@ namespace RYRocket
 			btn = L.bDown;
 		}
 		SetMouse();
-		if (Mode == EMode::Play && L.CanPlay() && !bBot)
+		if (Mode == EMode::Play && L.Outcome == 0 && !bBot)
 		{
 			SendAim(InAim, MX * 10, MY * 10, 2, 4); // the last bit of a movement
 		}
@@ -544,8 +548,21 @@ namespace RYRocket
 		}
 		else if (S < 3 && TrT > 3.15 && !bCard)
 		{
+			EndCard(TrT - 3.15, Core::StageDone(S), Fmt(L"Aşama %d/4 tamam. Hata: %d", S + 1, L.Misses), L"Parça takıldı");
+		}
+	}
+
+	void FView::EndCard(double Late, const std::wstring& InTitle, const std::wstring& Sub, const std::wstring& Reward)
+	{
+		if (ServerSaid() || bBot)
+		{
 			bCard = true;
-			ShowResult(Core::StageDone(S), Fmt(L"Aşama %d/4 tamam. Hata: %d", S + 1, L.Misses), L"Parça takıldı", FRYCol("#5CC46C"));
+			ShowResult(InTitle, Sub, Reward, FRYCol("#5CC46C"));
+		}
+		else if (Late > 2.5)
+		{
+			bCard = true;
+			ShowResult(L"Sunucu onaylamadı", L"Biten görevler duruyor, kaldığın yerden dene.", L"Parça takılmadı", FRYCol("#D2463A"));
 		}
 	}
 
@@ -561,8 +578,7 @@ namespace RYRocket
 		}
 		if (WinT > 1.8 && !bCard)
 		{
-			bCard = true;
-			ShowResult(L"Roket hazır", Fmt(L"4 aşama tamam. Son aşamada hata: %d", L.Misses), L"Roket tamamlandı", FRYCol("#5CC46C"));
+			EndCard(WinT - 1.8, L"Roket hazır", Fmt(L"4 aşama tamam. Son aşamada hata: %d", L.Misses), L"Roket tamamlandı");
 		}
 	}
 

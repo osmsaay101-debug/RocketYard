@@ -27,6 +27,7 @@ namespace RYRocket
 		EvTaskDone,      // A = task in the stage; the station keeps it: the next player goes on after it
 		EvMiss,          // a mistake
 		EvWork,          // A = EWork: what the others near the console see and hear (the station)
+		EvSlideEnd,      // A = task in the stage: it has slid in, the hand is free
 		EvTask = 20
 	};
 	enum EWork { WorkClank, WorkSpark, WorkWeld, WorkHiss, WorkPump, WorkBad };
@@ -260,6 +261,8 @@ namespace RYRocket
 		struct FRust { double X, Y, R; };
 		std::vector<FRust> Rust;
 		double ShakeV = 0, ShX = 0, ShY = 0, Flash = 0, InstPop = 0, Inst[4] = {0, 0, 0, 0}, Lamps[3] = {0, 0, 0};
+		/** The result card waits for the server's word; without it the card says so. Late = seconds since it could show */
+		void EndCard(double Late, const std::wstring& InTitle, const std::wstring& Sub, const std::wstring& Reward);
 		double TrT = 0, WinT = 0, HoldT = 0;
 		bool bTrHit = false, bTrClank = false, bCard = false;
 	};

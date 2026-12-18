@@ -835,7 +835,8 @@ FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 		return FText::FromString(TEXT("[E] Roket Paneli: Koltuk Ekle"));
 	}
 	const TArray<FName> Parts = GetStageParts();
-	const TArray<FName> Missing = Parts.FilterByPredicate([this](FName PartId) { return !HasPartReady(PartId); });
+	// The prompt is drawn for this machine's own player: a part in his stash counts too
+	const TArray<FName> Missing = GetMissingParts(GetWorld() ? Cast<APC_PrisonerController>(GetWorld()->GetFirstPlayerController()) : nullptr);
 	if (Missing.Num() > 0)
 	{
 		return FText::FromString(FString::Printf(TEXT("[E] Roket Paneli: %s lazim"), *GetPartNames(Missing)));

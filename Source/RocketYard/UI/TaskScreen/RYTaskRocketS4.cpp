@@ -478,7 +478,9 @@ public:
 		for (int I = 0; I < 4; ++I)
 		{
 			if (Jk[I].bUsed) { continue; }
-			const double D = Hyp(Jk[I].X - B.End().X, Jk[I].Y - B.End().Y);
+			double D = Hyp(Jk[I].X - B.End().X, Jk[I].Y - B.End().Y);
+			// the plug swings behind a quick hand: let go right at the jack counts too, if the plug is nearly there
+			if (D < 110) { D = std::min(D, Hyp(Jk[I].X - L->MX, Jk[I].Y - L->MY)); }
 			if (D < Best) { Best = D; Ji = I; }
 		}
 		if (Ji < 0) { L->Ev(CbDrop, Grab); }

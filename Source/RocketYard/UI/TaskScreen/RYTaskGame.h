@@ -201,6 +201,9 @@ protected:
 	/** Paint Key again the next time it is asked for */
 	void DropLayer(int Key) { Layers.erase(Key); }
 
+	/** The server's result has come */
+	bool ServerSaid() const { return bServerSaid; }
+
 	FRYTaskLogic& Logic;
 	std::wstring Title;
 	std::wstring Hint;
