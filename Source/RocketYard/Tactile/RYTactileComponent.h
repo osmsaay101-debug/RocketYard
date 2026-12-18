@@ -9,11 +9,25 @@
 #include "Tactile/RYTactileStation.h"
 #include "RYTactileComponent.generated.h"
 
+class UWBP_TaskScreen;
+
 class ACH_Prisoner;
 class APC_PrisonerController;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
+
+/** One hand move of a 2D task screen on its way to the server (FRYTaskInput) */
+USTRUCT()
+struct FRYTaskInputNet
+{
+	GENERATED_BODY()
+
+	UPROPERTY() int32 Step = 0;
+	UPROPERTY() uint8 Id = 0;
+	UPROPERTY() int16 A = 0;
+	UPROPERTY() int16 B = 0;
+};
 
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API URYTactileComponent : public UActorComponent
@@ -93,6 +107,51 @@ public:
 	void LocalHitStop(float Seconds);
 	float GetHitStopRemaining() const { return HitStopRemaining; }
 
+	// ------------------------------------------------------------------ G-22: 2D task screens
+
+	/** Server: the rules of the 2D screen the player is at (null: none) */
+	const FRYTaskLogic* GetServerTask() const { return ServerTask.Get(); }
+
+	/** Server: whole numbers for the player's screen (FRYTaskView::OnServer), e.g. a dice roll */
+	void ServerSendTaskData(const TArray<int32>& Data);
+
+	/** Owning client: what the screen's hand did since the last call (the window calls it several times a second) */
+	void LocalSendTaskInputs(AActor* InStation, const std::vector<FRYTaskInput>& Inputs);
+
+	/** Owning client: a message to the station that is not for the rules */
+	void LocalSendTaskMessage(AActor* InStation, int32 Id, int32 Value);
+
+	/** The 2D screen this player has open (null: none) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
+	UWBP_TaskScreen* GetTaskScreen() const { return TaskScreen; }
+
+	UFUNCTION(Server, Reliable)
+	void Server_TaskInputs(AActor* InStation, const TArray<FRYTaskInputNet>& Inputs);
+
+	UFUNCTION(Server, Reliable)
+	void Server_TaskMessage(AActor* InStation, int32 Id, int32 Value);
+
+	UFUNCTION(Client, Reliable)
+	void Client_TaskBegin(AActor* InStation, uint8 Game, int32 Seed, const TArray<float>& Params);
+
+	UFUNCTION(Client, Reliable)
+	void Client_TaskData(AActor* InStation, const TArray<int32>& Data);
+
+	UFUNCTION(Client, Reliable)
+	void Client_TaskResult(AActor* InStation, int32 Outcome, int32 Grade, const FString& Reward);
+
+	/** Tests: the server's rules as "game step outcome grade" (empty: none), and the last result it gave */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
+	FString Debug_ServerTaskState() const;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tactile")
+	int32 LastTaskOutcome = 0;
+	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Tactile")
+	int32 LastTaskGrade = 0;
+
+	/** Inputs may reach the server this many rule steps late (its own copy waits that long before it runs on alone) */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Tactile")
+	int32 TaskLateSteps = 45;
+
 	// ------------------------------------------------------------------ RPCs
 
 	UFUNCTION(Server, Reliable)
@@ -131,7 +190,21 @@ protected:
 	UFUNCTION()
 	void OnRep_ActiveStation();
 
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_TaskScreen> TaskScreen;
+
 private:
+	// G-22, server: the player's 2D game
+	void ServerBeginTask();
+	void ServerRunTask();
+	void ServerAdvanceTask(int32 ToStep);
+	bool ServerTaskAllowed(AActor* InStation);
+	TSharedPtr<FRYTaskLogic> ServerTask;
+	ERYTask ServerTaskGame = ERYTask::None;
+	double ServerTaskStart = 0.0;
+	double TaskInputBudget = 0.0;
+	double TaskBudgetTime = 0.0;
+	bool bServerTaskDone = false;
 	ACH_Prisoner* Prisoner() const;
 	APC_PrisonerController* ServerController() const;
 	IRYTactileStation* Station() const;
