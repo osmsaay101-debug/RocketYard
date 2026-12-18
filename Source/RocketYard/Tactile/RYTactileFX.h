@@ -127,9 +127,11 @@ struct ROCKETYARD_API FRYSoundThrottle
 };
 
 /**
- * G-19: the local player's "feel" camera layer: an endless camera shake whose pattern sums spring-driven kicks
- * (location in camera space, rotation), an FOV punch, a sustained tremor and a coloured screen flash (post process).
+ * G-19: the local player's "feel" camera layer: a camera shake whose pattern sums spring-driven kicks (location in
+ * camera space, rotation), an FOV punch, a sustained tremor and a coloured screen flash (post process).
  * Use it through URYTactileFX::CameraKick / FovPunch / CameraTremor / ScreenFlash; one instance per camera.
+ * It finishes by itself once everything has settled (the next kick starts it again), follows the shake scale the
+ * camera manager passes down, keeps the FOV offset within +-MaxFovOffset and blends out on a non-immediate stop.
  */
 UCLASS()
 class ROCKETYARD_API URYFeelShakePattern : public UCameraShakePattern
@@ -150,11 +152,23 @@ public:
 	float GetFovOffset() const { return Fov.Value; }
 	FVector GetLocOffset() const { return Loc.Value; }
 
+	/** The FOV offset never goes past this (degrees, either way), however many punches stack */
+	static constexpr float MaxFovOffset = 8.f;
+	/** Blending out after a non-immediate stop (URYTactileFX::Feel starts it again on new use) */
+	bool IsStopping() const { return bStopping; }
+
 private:
 	virtual void GetShakePatternInfoImpl(FCameraShakeInfo& OutInfo) const override;
+	virtual void StartShakePatternImpl(const FCameraShakePatternStartParams& Params) override;
 	virtual void UpdateShakePatternImpl(const FCameraShakePatternUpdateParams& Params, FCameraShakePatternUpdateResult& OutResult) override;
-	virtual bool IsFinishedImpl() const override { return false; }
+	virtual bool IsFinishedImpl() const override;
+	virtual void StopShakePatternImpl(const FCameraShakePatternStopParams& Params) override;
+	void ResetFeel();
+	bool IsSettled() const;
 
+	/** Seconds everything has been at rest (finishes after a moment), and a non-immediate stop asked for */
+	float IdleSeconds = 0.f;
+	bool bStopping = false;
 	FRYSpringVector Loc;
 	FRYSpringVector Rot; // X pitch, Y yaw, Z roll
 	FRYSpring Fov;
@@ -166,7 +180,7 @@ private:
 	float FlashAge = 10.f;
 };
 
-/** The endless camera shake that carries URYFeelShakePattern (started on demand by URYTactileFX::Feel) */
+/** The camera shake that carries URYFeelShakePattern (started on demand by URYTactileFX::Feel, ends when idle) */
 UCLASS()
 class ROCKETYARD_API URYFeelCameraShake : public UCameraShakeBase
 {
@@ -260,6 +274,13 @@ public:
 	/** The feel layer on the local player's camera (started on first use); null if Prisoner is not the local player */
 	static URYFeelShakePattern* Feel(ACH_Prisoner* Prisoner);
 
+	/** Ends the local player's feel layer (blends out unless bImmediately); for a station's session end */
+	static void StopFeel(ACH_Prisoner* Prisoner, bool bImmediately = false);
+
+	/** Tests: whether the local player's feel layer is running right now (it ends by itself when idle) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tactile")
+	static bool IsFeelRunning(ACH_Prisoner* Prisoner);
+
 	/** A small view jolt: camera-space offset (X forward = towards what you look at) and rotation, sprung back */
 	static void CameraKick(ACH_Prisoner* Prisoner, const FVector& LocCm, const FRotator& RotDeg = FRotator::ZeroRotator);
 
@@ -289,6 +310,6 @@ public:
 	 *  (URYTactileComponent) is left alone. Returns the number of meshes hidden. */
 	static int32 StowViewTools(ACH_Prisoner* Prisoner, bool bStow);
 
-	/** The engine sound at Path (cached; null if missing): for default sound slots of cosmetic code */
+	/** The sound asset at Path (cached, misses too; null if Path is empty or the asset is missing) */
 	static USoundBase* FindSound(const TCHAR* Path);
 };

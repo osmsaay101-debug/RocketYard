@@ -141,22 +141,33 @@ namespace
 
 void URYFeelShakePattern::AddKick(const FVector& LocCm, const FRotator& RotDeg)
 {
+	IdleSeconds = 0.f; // new activity: it does not end this frame
 	Loc.Kick(LocCm * KickToSpeed);
 	Rot.Kick(FVector(RotDeg.Pitch, RotDeg.Yaw, RotDeg.Roll) * KickToSpeed);
 }
 
 void URYFeelShakePattern::AddFovPunch(float Degrees)
 {
+	IdleSeconds = 0.f;
 	Fov.Kick(Degrees * KickToSpeed * 0.8f);
+	// stacked punches (a key held, a scroll wheel) cannot throw the FOV further than one full punch can
+	const float MaxSpeed = MaxFovOffset * KickToSpeed * 0.8f;
+	Fov.Velocity = FMath::Clamp(Fov.Velocity, -MaxSpeed, MaxSpeed);
 }
 
 void URYFeelShakePattern::HoldTremor(float Amount)
 {
+	if (bStopping)
+	{
+		return; // blending out: no new tremor
+	}
+	IdleSeconds = 0.f;
 	Tremor = FMath::Max(Tremor, FMath::Clamp(Amount, 0.f, 1.f));
 }
 
 void URYFeelShakePattern::Flash(const FLinearColor& Color, float Strength, float Seconds)
 {
+	IdleSeconds = 0.f;
 	FlashColor = Color;
 	FlashStrength = FMath::Clamp(Strength, 0.f, 1.f);
 	FlashSeconds = FMath::Max(0.05f, Seconds);
@@ -165,7 +176,57 @@ void URYFeelShakePattern::Flash(const FLinearColor& Color, float Strength, float
 
 void URYFeelShakePattern::GetShakePatternInfoImpl(FCameraShakeInfo& OutInfo) const
 {
+	// open-ended: it lives while kicks keep coming and ends itself when everything has settled (IsFinishedImpl)
 	OutInfo.Duration = FCameraShakeDuration::Infinite();
+}
+
+void URYFeelShakePattern::ResetFeel()
+{
+	Loc.Snap(FVector::ZeroVector);
+	Rot.Snap(FVector::ZeroVector);
+	Fov.Snap(0.f);
+	Tremor = 0.f;
+	FlashStrength = 0.f;
+	FlashAge = 10.f;
+	IdleSeconds = 0.f;
+	bStopping = false;
+}
+
+void URYFeelShakePattern::StartShakePatternImpl(const FCameraShakePatternStartParams& Params)
+{
+	// a pooled instance may come back with the last run's springs: start from rest (unless it is restarted while
+	// still running: then the kick that restarted it keeps going)
+	if (!Params.bIsRestarting)
+	{
+		ResetFeel();
+	}
+	bStopping = false;
+}
+
+bool URYFeelShakePattern::IsSettled() const
+{
+	return Loc.Value.SizeSquared() < 1e-4f && Loc.Velocity.SizeSquared() < 1e-2f
+		&& Rot.Value.SizeSquared() < 1e-4f && Rot.Velocity.SizeSquared() < 1e-2f
+		&& FMath::Abs(Fov.Value) < 0.01f && FMath::Abs(Fov.Velocity) < 0.1f
+		&& Tremor <= 0.f && FlashAge >= FlashSeconds;
+}
+
+bool URYFeelShakePattern::IsFinishedImpl() const
+{
+	// a moment at rest ends it (no shake ticking for nothing); a stop ends it as soon as it has settled
+	return bStopping ? IsSettled() : IdleSeconds > 0.3f;
+}
+
+void URYFeelShakePattern::StopShakePatternImpl(const FCameraShakePatternStopParams& Params)
+{
+	if (Params.bImmediately)
+	{
+		ResetFeel();
+		return;
+	}
+	// blend out: no new tremor, the springs settle, the flash fades on its own curve
+	bStopping = true;
+	Tremor = 0.f;
 }
 
 void URYFeelShakePattern::UpdateShakePatternImpl(const FCameraShakePatternUpdateParams& Params, FCameraShakePatternUpdateResult& OutResult)
@@ -179,21 +240,27 @@ void URYFeelShakePattern::UpdateShakePatternImpl(const FCameraShakePatternUpdate
 	const FVector Shiver = URYTactileFX::Tremor(Time * 1.6f, Tremor, 3.f);
 	Tremor = FMath::Max(0.f, Tremor - Dt * 3.f);
 
-	OutResult.Location = Loc.Value + FVector(0.f, Shiver.Y * 0.35f, Shiver.Z * 0.35f);
-	OutResult.Rotation = FRotator(Rot.Value.X + Shiver.X * 0.35f, Rot.Value.Y, Rot.Value.Z + Shiver.Y * 0.25f);
-	OutResult.FOV = Fov.Value;
+	// the scale is applied here (the camera manager's shake scale, an accessibility setting), then the FOV is bounded
+	const float Scale = Params.GetTotalScale();
+	OutResult.Flags |= ECameraShakePatternUpdateResultFlags::SkipAutoScale;
+	OutResult.Location = (Loc.Value + FVector(0.f, Shiver.Y * 0.35f, Shiver.Z * 0.35f)) * Scale;
+	OutResult.Rotation = FRotator(Rot.Value.X + Shiver.X * 0.35f, Rot.Value.Y, Rot.Value.Z + Shiver.Y * 0.25f) * Scale;
+	OutResult.FOV = FMath::Clamp(Fov.Value * Scale, -MaxFovOffset, MaxFovOffset);
 
 	FlashAge += Dt;
 	if (FlashAge < FlashSeconds && FlashStrength > 0.f)
 	{
+		// the whole flash (tint and vignette) blends in and out with one weight: no pop when it ends
 		const float A = 1.f - FlashAge / FlashSeconds;
-		const float W = FlashStrength * A * A;
+		const float W = FMath::Clamp(FlashStrength * A * A * Scale, 0.f, 1.f);
 		OutResult.PostProcessSettings.bOverride_SceneColorTint = true;
-		OutResult.PostProcessSettings.SceneColorTint = FMath::Lerp(FLinearColor::White, FlashColor, W);
+		OutResult.PostProcessSettings.SceneColorTint = FlashColor;
 		OutResult.PostProcessSettings.bOverride_VignetteIntensity = true;
-		OutResult.PostProcessSettings.VignetteIntensity = 0.4f + 0.9f * W;
-		OutResult.PostProcessBlendWeight = 1.f;
+		OutResult.PostProcessSettings.VignetteIntensity = 1.3f;
+		OutResult.PostProcessBlendWeight = W;
 	}
+
+	IdleSeconds = IsSettled() ? IdleSeconds + Dt : 0.f;
 }
 
 URYFeelCameraShake::URYFeelCameraShake(const FObjectInitializer& ObjectInitializer)
@@ -636,31 +703,48 @@ void URYTactileFX::HitStop(ACH_Prisoner* Prisoner, float Seconds, float KickScal
 
 // ---------------------------------------------------------------------------------------------------------- G-19 feel
 
+namespace
+{
+	// one feel shake per camera (it ends itself when idle; Feel starts it again)
+	TMap<TWeakObjectPtr<APlayerCameraManager>, TWeakObjectPtr<UCameraShakeBase>> GFeelShakes;
+
+	APlayerCameraManager* LocalCameraOf(const ACH_Prisoner* Prisoner)
+	{
+		if (!Prisoner || !Prisoner->IsLocallyControlled())
+		{
+			return nullptr;
+		}
+		const APlayerController* PC = Cast<APlayerController>(Prisoner->GetController());
+		return PC ? PC->PlayerCameraManager.Get() : nullptr;
+	}
+
+	UCameraShakeBase* RunningFeel(APlayerCameraManager* PCM)
+	{
+		const TWeakObjectPtr<UCameraShakeBase>* Found = PCM ? GFeelShakes.Find(PCM) : nullptr;
+		UCameraShakeBase* Shake = Found ? Found->Get() : nullptr;
+		return Shake && Shake->IsActive() ? Shake : nullptr;
+	}
+}
+
 URYFeelShakePattern* URYTactileFX::Feel(ACH_Prisoner* Prisoner)
 {
-	if (!Prisoner || !Prisoner->IsLocallyControlled() || !ShowsCosmetics(Prisoner))
-	{
-		return nullptr;
-	}
-	APlayerController* PC = Cast<APlayerController>(Prisoner->GetController());
-	APlayerCameraManager* PCM = PC ? PC->PlayerCameraManager.Get() : nullptr;
+	APlayerCameraManager* PCM = ShowsCosmetics(Prisoner) ? LocalCameraOf(Prisoner) : nullptr;
 	if (!PCM)
 	{
 		return nullptr;
 	}
-	// one endless feel shake per camera; it is started again if the camera manager dropped it
-	static TMap<TWeakObjectPtr<APlayerCameraManager>, TWeakObjectPtr<UCameraShakeBase>> Running;
-	if (const TWeakObjectPtr<UCameraShakeBase>* Found = Running.Find(PCM))
+	if (UCameraShakeBase* Shake = RunningFeel(PCM))
 	{
-		UCameraShakeBase* Shake = Found->Get();
-		if (Shake && Shake->IsActive())
+		URYFeelShakePattern* F = Cast<URYFeelShakePattern>(Shake->GetRootShakePattern());
+		if (!F || !F->IsStopping())
 		{
-			return Cast<URYFeelShakePattern>(Shake->GetRootShakePattern());
+			return F;
 		}
+		// blending out after a stop and wanted again: restart it in place (the springs carry on)
 	}
-	for (auto It = Running.CreateIterator(); It; ++It)
+	for (auto It = GFeelShakes.CreateIterator(); It; ++It)
 	{
-		if (!It.Key().IsValid())
+		if (!It.Key().IsValid() || !It.Value().IsValid())
 		{
 			It.RemoveCurrent();
 		}
@@ -670,8 +754,22 @@ URYFeelShakePattern* URYTactileFX::Feel(ACH_Prisoner* Prisoner)
 	{
 		return nullptr;
 	}
-	Running.Add(PCM, Shake);
+	GFeelShakes.Add(PCM, Shake);
 	return Cast<URYFeelShakePattern>(Shake->GetRootShakePattern());
+}
+
+void URYTactileFX::StopFeel(ACH_Prisoner* Prisoner, bool bImmediately)
+{
+	APlayerCameraManager* PCM = LocalCameraOf(Prisoner);
+	if (UCameraShakeBase* Shake = RunningFeel(PCM))
+	{
+		PCM->StopCameraShake(Shake, bImmediately);
+	}
+}
+
+bool URYTactileFX::IsFeelRunning(ACH_Prisoner* Prisoner)
+{
+	return RunningFeel(LocalCameraOf(Prisoner)) != nullptr;
 }
 
 void URYTactileFX::CameraKick(ACH_Prisoner* Prisoner, const FVector& LocCm, const FRotator& RotDeg)
@@ -779,7 +877,8 @@ void URYTactileFX::Puff(const UObject* WorldContext, const FVector& Loc, const F
 
 int32 URYTactileFX::StowViewTools(ACH_Prisoner* Prisoner, bool bStow)
 {
-	// what this module hid, per prisoner: only those are shown again
+	// what this module hid, per prisoner: exactly those (and only those) are shown again. Entries of pawns that are
+	// gone are dropped on every call, so the map never keeps a destroyed pawn.
 	static TMap<TWeakObjectPtr<ACH_Prisoner>, TArray<TWeakObjectPtr<USceneComponent>>> Stowed;
 	for (auto It = Stowed.CreateIterator(); It; ++It)
 	{
@@ -788,7 +887,7 @@ int32 URYTactileFX::StowViewTools(ACH_Prisoner* Prisoner, bool bStow)
 			It.RemoveCurrent();
 		}
 	}
-	if (!Prisoner)
+	if (!IsValid(Prisoner))
 	{
 		return 0;
 	}
@@ -805,7 +904,11 @@ int32 URYTactileFX::StowViewTools(ACH_Prisoner* Prisoner, bool bStow)
 		}
 		return 0;
 	}
-	if (!Prisoner->IsLocallyControlled() || Stowed.Contains(Prisoner))
+	if (const TArray<TWeakObjectPtr<USceneComponent>>* Already = Stowed.Find(Prisoner))
+	{
+		return Already->Num(); // stowed already: nothing hidden twice
+	}
+	if (!Prisoner->IsLocallyControlled())
 	{
 		return 0;
 	}
@@ -830,8 +933,9 @@ int32 URYTactileFX::StowViewTools(ACH_Prisoner* Prisoner, bool bStow)
 	TArray<TWeakObjectPtr<USceneComponent>>& Hidden = Stowed.Add(Prisoner);
 	for (USceneComponent* C : Children)
 	{
-		// only meshes (the flashlight beam keeps lighting), never the station's own prop, and nothing already hidden
-		if (Cast<UMeshComponent>(C) && C != HeldProp && !C->bHiddenInGame)
+		// only the prisoner's own meshes (a carried actor and the flashlight beam are left alone), never the
+		// station's own prop, and nothing already hidden; one by one (no propagation), so restoring is exact
+		if (Cast<UMeshComponent>(C) && C->GetOwner() == Prisoner && C != HeldProp && !C->bHiddenInGame)
 		{
 			C->SetHiddenInGame(true);
 			Hidden.Add(C);
@@ -842,12 +946,30 @@ int32 URYTactileFX::StowViewTools(ACH_Prisoner* Prisoner, bool bStow)
 
 USoundBase* URYTactileFX::FindSound(const TCHAR* Path)
 {
+	if (!Path || !*Path)
+	{
+		return nullptr;
+	}
+	// found assets are kept weakly (loaded again if unloaded); a missing asset is remembered and not looked up again
 	static TMap<FString, TWeakObjectPtr<USoundBase>> Cache;
-	if (const TWeakObjectPtr<USoundBase>* Found = Cache.Find(Path); Found && Found->IsValid())
+	static TSet<FString> Missing;
+	const FString Key(Path);
+	if (const TWeakObjectPtr<USoundBase>* Found = Cache.Find(Key); Found && Found->IsValid())
 	{
 		return Found->Get();
 	}
-	USoundBase* S = LoadObject<USoundBase>(nullptr, Path);
-	Cache.Add(Path, S);
+	if (Missing.Contains(Key))
+	{
+		return nullptr;
+	}
+	USoundBase* S = LoadObject<USoundBase>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
+	if (S)
+	{
+		Cache.Add(Key, S);
+	}
+	else
+	{
+		Missing.Add(Key);
+	}
 	return S;
 }

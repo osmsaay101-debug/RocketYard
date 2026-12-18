@@ -16,7 +16,8 @@ import ry_pie as T
 G = unreal.GameplayStatics
 V = unreal.Vector
 S = {"lean_max": [[0.0, 0.0], [0.0, 0.0]], "mesh_rot_max": [[0.0, 0.0], [0.0, 0.0]], "tilt_ok": [0, 0], "tilt_n": [0, 0],
-     "count_seen": set(), "last_press": 0.0, "n": 0, "mid_done": False, "tilt_vals": [[], []]}
+     "count_seen": set(), "last_press": 0.0, "n": 0, "mid_done": False, "tilt_vals": [[], []],
+     "real_z0": {}, "real_move": [0.0, 0.0], "vis_bounce": [0.0, 0.0]}
 
 
 def later(target, command, delay=0.0):
@@ -88,8 +89,39 @@ def base_off(pawn, k):
     return (pawn.get_base_translation_offset() - bl).length(), rot_delta(pawn.get_base_rotation_offset(), br)
 
 
-def arm_hidden(pawn):
-    return pawn.get_editor_property("mesh").is_bone_hidden_by_name("RightArm")
+def arm_hidden(pawn, bone="RightArm"):
+    return pawn.get_editor_property("mesh").is_bone_hidden_by_name(bone)
+
+
+def hidden_comps(k):
+    """per body on machine k: the names of its primitive components hidden in game (the table must give back exactly
+    what it hid with the arms: tool, reel, upgrades)"""
+    out = {}
+    for p in T.actors(k, unreal.CH_Prisoner):
+        out[p.get_name()] = sorted(c.get_name() for c in p.get_components_by_class(unreal.PrimitiveComponent)
+                                   if c.get_editor_property("hidden_in_game"))
+    return out
+
+
+def part(k, name):
+    for c in table(k).get_components_by_class(unreal.StaticMeshComponent):
+        if c.get_name() == name:
+            return c
+    return None
+
+
+def part_z(k, name):
+    c = part(k, name)
+    return c.get_editor_property("relative_location").z if c else None
+
+
+def sample_table(k):
+    """the real top (collision) must never move; the drawn top bounces"""
+    real, vis = part_z(k, "TableMesh"), part_z(k, "TableTopVisual")
+    if real is not None and k in S["real_z0"]:
+        S["real_move"][k] = max(S["real_move"][k], abs(real - S["real_z0"][k]))
+    if real is not None and vis is not None:
+        S["vis_bounce"][k] = max(S["vis_bounce"][k], abs(vis - real))
 
 
 def view_meshes_hidden(k):
@@ -133,6 +165,9 @@ def s_setup():
     S["c1"] = coins(spawn(1))
     S["fp_before"] = view_meshes_hidden(0)
     remember_bases()
+    S["hidden_before"] = [hidden_comps(k) for k in (0, 1)]
+    for k in (0, 1):
+        S["real_z0"][k] = part_z(k, "TableMesh")
     table(0).interact(spc(0))
 
 
@@ -144,8 +179,8 @@ def c_waiting():
     host_on_client = t1.get_side_prisoner(0)
     T.check("client: the waiting host's body is posed (lean + table arm)", t1.is_body_posed(0) and t1.get_local_lean_degrees(0) > 1.0,
             "lean %.1f" % t1.get_local_lean_degrees(0))
-    T.check("client: the waiting host's animated right arm is hidden (the table draws it)",
-            host_on_client is not None and arm_hidden(host_on_client))
+    T.check("client: the waiting host's animated arms are hidden (the table draws them)",
+            host_on_client is not None and arm_hidden(host_on_client) and arm_hidden(host_on_client, "LeftArm"))
     side_view(1, "g19_waiting_client_side")
     table(0).interact(spc(1))
 
@@ -218,8 +253,12 @@ def press_loop():
             if abs(bal) > 0.15:
                 S["tilt_n"][k] += 1
                 S["tilt_ok"][k] += 1 if (tilt > 0) == (bal > 0) else 0
+    for k in (0, 1):
+        sample_table(k)
     if not S["mid_done"] and S["n"] >= 14 and t0.is_fight_on():
         S["mid_done"] = True
+        S["feel_mid"] = [unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)]
+        S["free_mid"] = [[bool(part(k, "FreeFist" + s) and part(k, "FreeFist" + s).is_visible()) for s in "AB"] for k in (0, 1)]
         T.shot(0, "g19_host_fp_mid")
         side_view(1, "g19_mid_client_side")
         side_view(0, "g19_mid_server_side", 260, 170)
@@ -234,11 +273,35 @@ def cap_slam():
     S["slams_at_cap"] = [prop(table(k), "local_slams_seen") for k in (0, 1)]
 
 
+def slam_watch():
+    for k in (0, 1):
+        sample_table(k)
+    S.setdefault("over_t", time.time())
+    return time.time() - S["over_t"] >= 0.18
+
+
+def watch_clear():
+    for k in (0, 1):
+        sample_table(k)
+    return table(0).is_table_free() and table(1).is_table_free()
+
+
 def c_result():
     t0 = table(0)
     T.log("lean max (deg) %s, mesh rot max %s, tilt %s/%s, countdown %s" % (
         S["lean_max"], S["mesh_rot_max"], S["tilt_ok"], S["tilt_n"], sorted(S["count_seen"])))
     T.check("a 3-2-1 countdown showed when the hands locked", len(S["count_seen"]) >= 2, "%s" % sorted(S["count_seen"]))
+    T.check("the feel layer ran during the match on both machines", S.get("feel_mid") == [True, True], "%s" % S.get("feel_mid"))
+    T.check("the feel layer ended by itself after the match (no endless shake)",
+            not any(unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)),
+            "%s" % [unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)])
+    T.check("both free hands grip their pegs mid-match on both machines", S.get("free_mid") == [[True, True], [True, True]], "%s" % S.get("free_mid"))
+    for k, who in ((0, "server"), (1, "client")):
+        T.check("%s: the real table top (BlockAll) never moved; the drawn top bounced on the slam" % who,
+                S["real_move"][k] < 0.01 and S["vis_bounce"][k] > 0.5, "real %.3f cm, drawn %.1f cm" % (S["real_move"][k], S["vis_bounce"][k]))
+        after = hidden_comps(k)
+        T.check("%s: every body's hidden components are exactly as before (nothing left hidden)" % who,
+                after == S["hidden_before"][k], "before %s, after %s" % (S["hidden_before"][k], after))
     T.check("the client's counter-move (brace through the surge, strike as it ends) showed on both machines",
             prop(table(0), "local_counters_seen") >= 1 and prop(table(1), "local_counters_seen") >= 1,
             "server %d, client %d" % (prop(table(0), "local_counters_seen"), prop(table(1), "local_counters_seen")))
@@ -264,7 +327,7 @@ def c_result():
             dl, dr = mesh_off(p, k)
             bl, br = base_off(p, k)
             T.check("%s: %s's body mesh and base offset are back exactly" % (who, p.get_name()), dl < 0.01 and dr < 0.01 and bl < 0.01 and br < 0.01, "mesh %.3f cm %.3f deg, base %.3f cm %.3f deg" % (dl, dr, bl, br))
-            T.check("%s: %s's right arm is shown again" % (who, p.get_name()), not arm_hidden(p))
+            T.check("%s: %s's arms are shown again" % (who, p.get_name()), not arm_hidden(p) and not arm_hidden(p, "LeftArm"))
         for side in (0, 1):
             T.check("%s: nothing left posed for side %s" % (who, "AB"[side]), not table(k).is_body_posed(side) and table(k).get_local_lean_degrees(side) == 0.0)
     fp_after = view_meshes_hidden(0)
@@ -278,8 +341,9 @@ steps = [
     ("until", 5.0, both_on, "the match started on both machines"),
     (0.05, c_countdown),
     ("until", 20.0, press_loop, "the match is over (a pin)"),
-    (0.18, cap_slam),
-    ("until", 6.0, lambda: table(0).is_table_free() and table(1).is_table_free(), "the table cleared"),
-    (0.4, c_result),
+    ("until", 2.0, slam_watch, "0.18 s after the pin (sampling the bounce)"),
+    (0.0, cap_slam),
+    ("until", 6.0, watch_clear, "the table cleared"),
+    (1.2, c_result),
 ]
 T.run("g19_arm_wrestle_feel", steps)

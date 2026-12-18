@@ -11,6 +11,7 @@ class UStaticMeshComponent;
 class UTextRenderComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
+class USkeletalMeshComponent;
 class USoundBase;
 class APlayerState;
 class APawn;
@@ -22,6 +23,27 @@ enum class EArmWrestleState : uint8
 	Waiting,  // One side is taken, the stake is on the table; waits for an opponent on the other side
 	Fight,
 	Over,     // G-17: the hands are pinned, the result shows for a moment before both step back
+};
+
+class AArmWrestleTable;
+
+/** G-19: the table's cosmetic tick (arms, leaning bodies, moments), late in the frame after the characters have moved
+ *  and animated; the gameplay tick stays in its own (default) group. Registered only on machines that draw. */
+USTRUCT()
+struct FArmWrestleVisualTick : public FTickFunction
+{
+	GENERATED_BODY()
+
+	AArmWrestleTable* Table = nullptr;
+
+	virtual void ExecuteTick(float DeltaTime, ELevelTick TickType, ENamedThreads::Type CurrentThread, const FGraphEventRef& MyCompletionGraphEvent) override;
+	virtual FString DiagnosticMessage() override { return TEXT("FArmWrestleVisualTick"); }
+};
+
+template <>
+struct TStructOpsTypeTraits<FArmWrestleVisualTick> : public TStructOpsTypeTraitsBase2<FArmWrestleVisualTick>
+{
+	enum { WithCopy = false };
 };
 
 /**
@@ -459,6 +481,21 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> LimbMids;
 
+	/** G-19: the free (left) arm per side (4 each): upper arm, sleeve, forearm, fist on the grip peg */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> FreeParts;
+
+	/** G-19: the drawn table top (no collision) that bounces on a slam; the real top (BlockAll) never moves */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> TableTopVisual;
+
+	/** G-19: what rides on the drawn table top (elbow pads, grip pegs) and where it sits at rest */
+	TArray<TWeakObjectPtr<USceneComponent>> BounceParts;
+	TArray<FVector> BounceRest;
+
+	friend struct FArmWrestleVisualTick;
+	FArmWrestleVisualTick VisualTick;
+
 	// G-19 cosmetics, this machine (they never decide anything)
 	ACH_Prisoner* FindLocalPrisoner() const;
 	void BuildArmParts();
@@ -469,8 +506,18 @@ protected:
 	 *  animated right arm (the table draws that arm); restores both exactly when the side leaves the table */
 	void UpdateBodyPose(int32 Side, ACH_Prisoner* P, float DeltaSeconds, float TiltNorm, float Strain);
 	void RestoreBodyPose(int32 Side);
-	/** The side's right shoulder (table space): the local first-person camera, the body's bone, or a guess */
-	FVector ShoulderLocal(int32 Side, ACH_Prisoner* P) const;
+	/** The side's right shoulder (table space): the local first-person camera, the body's bone, or a guess;
+	 *  bLeft: the left shoulder instead (the free arm) */
+	FVector ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft = false) const;
+	/** Hides one animated arm bone of the posed body and what hangs on it (each primitive on its own, no
+	 *  propagation; lights stay), remembering exactly what it hid */
+	void HideArmBone(int32 Side, USkeletalMeshComponent* M, FName Bone);
+	/** The clasp in world space (the middle of the table before the first visual frame) */
+	FVector ClaspWorld() const;
+	/** Owning client: undoes what this table did to the local player's view (stowed tools, the feel layer) */
+	void ReleaseLocalView(ACH_Prisoner* Prisoner, bool bImmediately);
+	/** Moves the drawn table top and what rides on it by the bounce (cm) */
+	void ApplyBounce(float Bounce);
 	/** +1: side A's win direction for the drawn tilt, -1: side B's */
 	static float WinSign(int32 Side) { return Side == 0 ? 1.f : -1.f; }
 
@@ -503,7 +550,8 @@ protected:
 	FRYSpring LeanFwd[2];
 	FRYSpring LeanSide[2];
 	TWeakObjectPtr<ACH_Prisoner> LeanPawn[2];
-	bool bArmBoneHidden[2] = { false, false };
+	/** The arm bones this machine hid on each side's body, and exactly the components it hid with them */
+	TArray<FName> HiddenBones[2];
 	TArray<TWeakObjectPtr<USceneComponent>> HiddenAttachments[2];
 	/** The posed body's own mesh offset before the lean (given back exactly), and the base this machine last wrote */
 	bool bBaseSaved[2] = { false, false };
@@ -526,4 +574,12 @@ protected:
 	double LastLocalPressTime = -10.0;
 	float LocalPressRate = 0.f;
 	FVector LastClaspLocal = FVector::ZeroVector;
+	/** The first visual frame only notes the state (a late joiner / newly relevant table plays no old moments) */
+	bool bVisInit = false;
+	/** This machine saw the current fight start live (counters / countdown feel only then) */
+	bool bSawFightStart = false;
+	double LastFovPunchTime = -10.0;
+	FRYSoundThrottle StrainThrottle;
+	/** The local player whose view this table changed (stowed tools, feel layer): undone on end / EndPlay */
+	TWeakObjectPtr<ACH_Prisoner> LocalViewPrisoner;
 };

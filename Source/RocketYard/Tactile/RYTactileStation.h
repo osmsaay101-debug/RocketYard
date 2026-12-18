@@ -147,6 +147,9 @@ struct ROCKETYARD_API FRYTactileHudState
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") TArray<FRYTactileHudMeter> Meters;
 	/** The controls, in the order they are used */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") TArray<FRYTactileHudControl> Controls;
+	/** Draw the panel at the right edge of the screen instead of bottom centre: for stations whose action fills the
+	 *  lower middle of the first-person view (the hands on the arm wrestling table) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bPanelAside = false;
 };
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
