@@ -245,6 +245,7 @@ Bütün testler 2 oyunculu PIE ile koştu (listen server + 1 istemci), sonuçlar
 | test_f4_06_rules | 26/26 |
 | test_g13_admin_panel | 24/24 |
 | test_g15_shaft_hitstop (yeni) | 4/4 |
+| test_g15_art_slots (yeni: art slotları dolu hâlde 10 sınıf + olta) | 31/31 |
 | test_f3_08_rpc_guards | 12/12 |
 | Smoke (run_smoke_test.ps1) | 14/14 |
 
@@ -350,9 +351,9 @@ agy incelemelerinden bilerek yapılmayanlar. Riskli ya da büyük yeniden yazım
 | HasAuthority, mesafe ve hız denetimleri; tick başına RPC yok; SimulatedProxy görür | ✅ | Bölüm 6 |
 | [E]/[F], COMP_PrisonerStash, GM, GS ve testler bozulmadı | ✅ | Bütün testler ve smoke yeşil; değişen testlerin gerekçesi bölüm 8'de |
 | Her sistem tek tek, her adımda 0 hata derleme ve temiz commit | ✅ | Bölüm 7; editör ve Shipping 0 hata |
-| Asset yoksa null-safe, yedek görsel ve EditDefaultsOnly slotlar | ✅ | Bütün testler asset'siz koştu; bölüm 9 |
+| Asset yoksa null-safe, yedek görsel ve EditDefaultsOnly slotlar | ✅ | Bütün testler asset'siz koştu; slotlar doluyken de çalışıyor (g15_art_slots 31/31); bölüm 9 |
 | Final raporu (5 başlık) | ✅ | Bu dosya |
 
 Talimatta istenmeyen, burada da yapılamayan iki şey açıkça bırakıldı:
 - **Gerçek Steam P2P testi:** iki Steam hesabı ve iki makine gerekiyor. Ağ davranışı 2 oyunculu PIE ile ve 150 ms gecikmeyle denendi.
-- **Asset atanmış görünüm:** atanacak asset yok. Haritadaki örneklere slot atamak haritayı değiştirmek demek; asset geldiğinde editörde bölüm 9'daki adımlarla yapılır.
+- **Asset atanmış görünüm:** gerçek art asset'i yok, bu yüzden görsel ince ayar asset gelince yapılacak. Ama "slot dolu" kod yolu doğrulandı. `test_g15_art_slots`, haritaya dokunmadan sınıfların varsayılanlarına motor mesh'leri atıyor ve her istasyonun yeni bir kopyasını doğuruyor (roket tezgâhının 11 slotu dahil). Kopyalar çalışıyor, istemciye ulaşıyor ve çökmüyor; misina mesh'i de gerçek bir atışta deneniyor. Test sonunda varsayılanlar geri alınıyor. 31/31, log'da ensure ya da assert yok.
