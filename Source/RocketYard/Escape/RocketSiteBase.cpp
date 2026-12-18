@@ -575,19 +575,9 @@ void ARocketSiteBase::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	if (CurrentStage != ERocketStage::Stage5_ReadyToLaunch)
-	{
-		PC->Client_OpenRocketAssemblyUI(this);
-	}
-	else if (LivePassengers(SeatedPrisoners) >= MaxSeatCapacity)
-	{
-		PC->Client_OpenRocketAssemblyUI(this); // Full: the same screen sells an extra seat
-	}
-	else
-	{
-		// G-14: the console is the rocket's door too
-		UseCabinSpot(PC, GetCabinSpot(0));
-	}
+	// The rocket screen: assembly while it is being built, extra seats any time (also once it is finished);
+	// the way in is the rocket's own door (cabin spot 0)
+	PC->Client_OpenRocketAssemblyUI(this);
 }
 
 void ARocketSiteBase::SpawnCabinSpots()
@@ -692,10 +682,8 @@ void ARocketSiteBase::UseCabinSpot(APC_PrisonerController* Player, ARocketCabinD
 		return;
 	}
 
-	// How far: the server's own measure (the console counts as the rocket's door)
-	const bool bAtConsole = Spot->GetSpot() == ERocketCabinSpot::Enter
-		&& FVector::DistSquared(Pawn->GetActorLocation(), GetActorLocation()) <= FMath::Square(CabinUseDistance);
-	if (!bAtConsole && FVector::DistSquared(Pawn->GetActorLocation(), Spot->GetActorLocation()) > FMath::Square(CabinUseDistance))
+	// How far: the server's own measure
+	if (FVector::DistSquared(Pawn->GetActorLocation(), Spot->GetActorLocation()) > FMath::Square(CabinUseDistance))
 	{
 		return;
 	}
@@ -746,7 +734,7 @@ void ARocketSiteBase::UseCabinSpot(APC_PrisonerController* Player, ARocketCabinD
 		}
 		else if (LivePassengers(SeatedPrisoners) >= MaxSeatCapacity || FindFreeSeat(Spot->GetSeatIndex()) == INDEX_NONE)
 		{
-			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Koltuklar dolu. Disaridaki konsoldan yeni koltuk alinabilir.")), ENotifySeverity::Warning);
+			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Koltuklar dolu. Disaridaki roket panelinden yeni koltuk eklenebilir.")), ENotifySeverity::Warning);
 		}
 		else if (BoardRocket(Player, Spot->GetSeatIndex()))
 		{
@@ -893,7 +881,7 @@ int32 ARocketSiteBase::FindFreeSeat(int32 PreferredSeat) const
 FText ARocketSiteBase::GetInteractPrompt_Implementation() const
 {
 	return (CurrentStage == ERocketStage::Stage5_ReadyToLaunch)
-		? FText::FromString(TEXT("[E] Roketin Icine Gir"))
+		? FText::FromString(TEXT("[E] Roket Paneli: Koltuk Ekle"))
 		: FText::FromString(TEXT("[E] Roket Montaji: ") + GetPartLabel(GetNextPartId()));
 }
 

@@ -328,15 +328,51 @@ def s_client_console():
     move_client(S["client_console"])
 
 
+def s_client_panel():
+    # The finished rocket's console opens the rocket screen (extra seats), it no longer takes you in
+    st = site(0)
+    unreal.GameplayStatics.get_game_state(T.world(0)).set_editor_property("shared_vault_coins", 1000)
+    S["cap_before"] = st.get_editor_property("max_seat_capacity")
+    interact(st, client_ctrl(), 0.0)
+
+
+def client_panel():
+    w = T.pc(1).get_top_window()
+    return w if w and "RocketAssembly" in w.get_class().get_name() else None
+
+
+def s_buy_seat():
+    # The real button path: the client's rocket screen sends Server_InstallRocketSeat. Python's script guard would run
+    # the RPC locally, so the call goes through RYTestLibrary.call_later (a later world tick, sent like a click)
+    w = client_panel()
+    T.log("buy a seat: rocket screen %s, capacity now %d" % (w.get_name() if w else None, site(0).get_editor_property("max_seat_capacity")))
+    if w:
+        unreal.RYTestLibrary.call_later(w, "InstallExtraSeat", 0.0)
+
+
+def c_bought_two():
+    st = site(0)
+    cap = st.get_editor_property("max_seat_capacity")
+    T.check("server: two extra seats bought one after the other on the finished rocket (%d -> %d)" % (S["cap_before"], cap),
+            cap == S["cap_before"] + 2, "vault now %d" % unreal.GameplayStatics.get_game_state(T.world(0)).get_editor_property("shared_vault_coins"))
+    T.check("server: the console did not take the client in", not in_cabin(0, server_copy_of_client()), where(0, server_copy_of_client()))
+    T.check("client: the new chairs show in the client's world", site(1).get_editor_property("max_seat_capacity") == cap,
+            str(site(1).get_editor_property("max_seat_capacity")))
+    w = client_panel()
+    if w:
+        w.close_assembly_ui()
+
+
 def s_client_console_interact():
     st = site(0)
     cp = server_copy_of_client()
-    d = dist(cp.get_actor_location(), st.get_actor_location())
-    S["console_detail"] = "client %.0f cm from the console, %.0f cm from the door" % (d, dist(cp.get_actor_location(), st.get_cabin_spot(0).get_actor_location()))
-    T.check("server: the client stands next to the console", d <= S["use_dist"], S["console_detail"])
+    door = st.get_cabin_spot(0)
+    d = dist(cp.get_actor_location(), door.get_actor_location())
+    S["console_detail"] = "client %.0f cm from the rocket door, %.0f cm from the console" % (d, dist(cp.get_actor_location(), st.get_actor_location()))
+    T.check("server: the client stands next to the rocket door", d <= S["use_dist"], S["console_detail"])
     # wider rate window for step 5 (restored after the exit)
     st.set_editor_property("cabin_use_interval", RATE_TEST_INTERVAL)
-    interact(st, client_ctrl(), 0.0)
+    interact(door, client_ctrl(), 0.0)
 
 
 def client_in_server():
@@ -351,7 +387,7 @@ def client_in_own_world():
 
 def s_rate_try():
     cp = server_copy_of_client()
-    T.check("server: [E] at the console -> the client is in the cabin room", in_cabin(0, cp), "%s; %s" % (S.get("console_detail"), where(0, cp)))
+    T.check("server: [E] at the rocket door -> the client is in the cabin room", in_cabin(0, cp), "%s; %s" % (S.get("console_detail"), where(0, cp)))
     exit_spot = site(0).get_cabin_spot(1)
     el = exit_spot.get_actor_location()
     stand = beside(el, site(0).get_cabin_location(), cp.get_actor_location().z, 80.0)
@@ -396,7 +432,7 @@ def c_exited():
 
 
 def s_client_reenter():
-    interact(site(0), client_ctrl(), 0.0)
+    interact(site(0).get_cabin_spot(0), client_ctrl(), 0.0)
 
 
 # ------------------------------------------------------------------ helpers for steps 6 and 7
@@ -733,6 +769,13 @@ steps = [
     (0.5, guard(s_client_far_interact)),
     (0.6, guard(c_client_far)),
     (0.2, guard(s_client_console)),
+    (0.5, guard(s_client_panel)),
+    ("until", 3.0, cond(lambda: client_panel() is not None), "rocket screen open on the client"),
+    (0.3, guard(lambda: T.check("client: [E] on the finished rocket's console opens the rocket screen (seats)", client_panel() is not None,
+                                str(T.pc(1).get_top_window())))),
+    (0.0, guard(s_buy_seat)),
+    (0.8, guard(s_buy_seat)),
+    (1.0, guard(c_bought_two)),
     (0.5, guard(s_client_console_interact)),
     ("until", 3.0, cond(client_in_server), "client in cabin (server)"),
     # 5) rate on the exit door
