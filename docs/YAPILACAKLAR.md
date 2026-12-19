@@ -2135,6 +2135,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Eski iskele, fenerler ve 6 ayrı rota haritadan kalktı; yeni iskele kumsala ve birbirine oturuyor.
     - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda denendi (2 oyuncu): iki tekne yanaşıyor, alışveriş açılıyor, sabah iskele boş.
+- [ ] **G-29** Koğuş adası 4. parça: adanın şekli, kayalıklar ve kumsal — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-29-kogus-adasi-4
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `Map_Island_Main`, `SM_DormIsland_*`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_island_g29.py`, `Tools/UE5/place_dorm_island_g29.py`, `GM_PrisonIsland.cpp`
+  - **Sorun:** (2026-12-18, kullanıcı) Ada kare ve yapay duruyor.
+  - **Yapılacak:**
+    1. Doğal kıyı çizgisi; sahil dışında her yan yüksek kayalık.
+    2. Sahil tarafı palmiyeli kumsal; iskele ve köprü bağlantısı bozulmasın.
+    3. Eski kaya, çalı ve taşların yerine detaylı modeller.
+  - **Bitti sayılır:**
+    - [ ] Yeni ada haritada; binalar, çit, iskele ve köprü eski yüksekliğinde duruyor, havada ya da gömülü nesne yok.
+    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [ ] Oyunda denendi: kumsalda ve tepede yürüme, denizden kumsala çıkma, kayalıkların görünüşü.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
