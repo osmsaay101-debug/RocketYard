@@ -71,7 +71,7 @@ class Graph:
         return n
 
     def tex(self, param, kind, default, uv=None):
-        st = {"BC": "SAMPLERTYPE_COLOR", "N": "SAMPLERTYPE_NORMAL", "ORM": "SAMPLERTYPE_LINEAR_COLOR"}[kind]
+        st = {"BC": "SAMPLERTYPE_COLOR", "N": "SAMPLERTYPE_NORMAL", "ORM": "SAMPLERTYPE_MASKS"}[kind]
         n = self.node("TextureSampleParameter2D", -900, parameter_name=param, texture=unreal.load_asset(TEXS + "/" + default),
                       sampler_type=getattr(unreal.MaterialSamplerType, st))
         if uv:
@@ -123,7 +123,7 @@ def do_mats():
         uvs[k] = g.op("Divide", xy, g.node("ScalarParameter", parameter_name=k + "TileCm", default_value=200.0))
     s = {k: [g.tex(k + c, c, "T_Dorm_%s_%s" % ("Turf" if k == "Top" else "Dirt", c), uvs[k]) for c in ("BC", "N", "ORM")] for k in uvs}
     mask = g.node("TextureSampleParameter2D", -900, parameter_name="Mask", texture=unreal.load_asset(TEXS + "/T_Dorm_PitchMask"),
-                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+                  sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     # the worn edge follows the surface's own light and dark grains instead of the soft mask
     grain = g.op("Multiply", g.op("Subtract", 0.8, s["Top"][2], "", "R"), 0.7)
     sharp = g.op("Multiply", g.op("Subtract", g.op("Add", mask, grain, "G"), 0.30), 3.1)
@@ -139,7 +139,7 @@ def do_mats():
     col = g.lerp(col, g.op("Multiply", paint, shade), g.op("Multiply", line, 0.88))
     # big soft patches, so the tiles do not show from far
     far = g.node("TextureSampleParameter2D", -900, parameter_name="Macro", texture=unreal.load_asset(TEXS + "/T_Dorm_Dirt_ORM"),
-                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+                 sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
     g.link(g.op("Divide", xy, 1370.0), far, "UVs")
     col = g.op("Multiply", col, g.op("Add", g.op("Multiply", far, 0.5, "G"), 0.62))
     damp = g.op("Subtract", 1.0, g.op("Multiply", mask, 0.5, "B"))
@@ -346,7 +346,8 @@ def do_check(_):
             "%.1f" % t[4].z if t else "", "" if any(f in n for f in flat) else " touches %s" % hits if hits else ""))
 
 
-args = sys.argv[1:] if sys.argv[-1] != sys.argv[0] else []
-step = next(a for a in args if a in ("mats", "import", "map", "check"))
-names = [a for a in args if a.startswith("SM_")]
-{"mats": lambda _: do_mats(), "import": do_import, "map": do_map, "check": do_check}[step](names)
+if __name__ == "__main__":  # place_dorm_island_g29.py borrows the functions
+    args = sys.argv[1:] if sys.argv[-1] != sys.argv[0] else []
+    step = next(a for a in args if a in ("mats", "import", "map", "check"))
+    names = [a for a in args if a.startswith("SM_")]
+    {"mats": lambda _: do_mats(), "import": do_import, "map": do_map, "check": do_check}[step](names)
