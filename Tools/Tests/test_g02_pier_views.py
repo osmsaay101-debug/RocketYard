@@ -7,9 +7,9 @@ import ry_pie as T
 
 V = unreal.Vector
 EYE = V(15350, -14450, 450)
-LOOK = V(20000, -15000, 200)
-EYE_HIGH = V(19900, -10200, 2400)
-LOOK_HIGH = V(19900, -15000, 0)
+LOOK = V(18150, -15000, 200)
+EYE_HIGH = V(18150, -10200, 2400)
+LOOK_HIGH = V(18150, -14900, 0)
 
 
 def st(v):

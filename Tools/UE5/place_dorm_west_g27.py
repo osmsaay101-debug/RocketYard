@@ -23,11 +23,14 @@ MATS, TEXS = DEST + "/Materials", DEST + "/Textures"
 SRC = unreal.SystemLibrary.get_project_directory() + "SourceArt/Art/DormIsland/"
 V, E, EAL = unreal.Vector, unreal, unreal.EditorAssetLibrary
 MEL = unreal.MaterialEditingLibrary
-LAYOUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "dorm_west_layout_g27.json"), encoding="utf-8"))
+# another part of the island uses this script with its own layout: ... place_dorm_west_g27.py map layout=dorm_pier_layout_g28.json
+FILE = next((a[7:] for a in sys.argv if a.startswith("layout=")), "dorm_west_layout_g27.json")
+LAYOUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), FILE), encoding="utf-8"))
+TAG, FOLDER, AREA = LAYOUT.get("tag", "G27"), LAYOUT.get("folder", "DormIsland/West"), LAYOUT.get("area", [8700, 13700, -18700, -14000])
 
 
 def log(m):
-    unreal.log_warning("VV [G27] " + m)
+    unreal.log_warning("VV [%s] " % TAG + m)
 
 
 # -- materials -------------------------------------------------------------------------------------------------------
@@ -252,20 +255,43 @@ def load():
     return sub, unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 
 
+def place_berths(sub):
+    """G-28: the moorings of the dorm pier (ABoatRouteActor with a Berth); route points are [along the pier, out to sea] in cm"""
+    for q in LAYOUT.get("berths", []):
+        x, y, z = q["at"]
+        r = sub.spawn_actor_from_class(unreal.BoatRouteActor, V(x, y, z), unreal.Rotator(0.0, 0.0, 180.0))
+        r.set_actor_label("%s_Berth_%d" % (TAG, q["berth"]))
+        r.set_folder_path("Boats/Routes")
+        r.set_editor_property("berth", q["berth"])
+        r.get_editor_property("stall_point").set_world_location_and_rotation(V(*q["stall"][:3]), unreal.Rotator(0.0, 0.0, q["stall"][3]), False, False)
+        for path, pts in ((r.arrival_path, LAYOUT["arrive"]), (r.departure_path, LAYOUT["leave"])):
+            path.clear_spline_points(False)
+            for along, out in pts:
+                path.add_spline_point(V(x + along, y + out * q["side"], z), unreal.SplineCoordinateSpace.WORLD, False)
+            path.update_spline()
+        log("berth %d at %s, stall %s, arrive %d m, leave %d m" % (q["berth"], q["at"], r.get_editor_property("stall_point").get_world_location(),
+            r.arrival_path.get_spline_length() / 100, r.departure_path.get_spline_length() / 100))
+
+
 def do_map(_):
     sub, world = load()
     for a in sub.get_all_level_actors():
-        if a.get_actor_label().startswith("G27_"):
+        if a.get_actor_label().startswith(TAG + "_"):
             sub.destroy_actor(a)
     by = {a.get_actor_label(): a for a in sub.get_all_level_actors()}
+    gone = [n for n in by if n in LAYOUT.get("remove", []) or any(n.startswith(p[:-1]) for p in LAYOUT.get("remove", []) if p.endswith("*"))]
+    for n in gone:
+        sub.destroy_actor(by[n])
+    if gone:
+        log("removed %s" % gone)
     for name, p in LAYOUT["move"].items():
         by[name].set_actor_location(V(*p), False, False)
     for i, p in enumerate(LAYOUT["place"]):
         name, at, yaw = p[0], p[1], p[2] if len(p) > 2 else 0.0
         c = LAYOUT["meshes"][name]
         a = sub.spawn_actor_from_class(unreal.StaticMeshActor, V(*at), unreal.Rotator(*( [p[3][0], p[3][1], yaw] if len(p) > 3 else [0.0, 0.0, yaw])))
-        a.set_actor_label("G27_%02d_%s" % (i, name[3:]))
-        a.set_folder_path("DormIsland/West")
+        a.set_actor_label("%s_%02d_%s" % (TAG, i, name[3:]))
+        a.set_folder_path(FOLDER)
         k = a.static_mesh_component
         k.set_static_mesh(unreal.load_asset(DEST + "/" + name))
         k.set_editor_property("mobility", unreal.ComponentMobility.STATIC)
@@ -274,8 +300,8 @@ def do_map(_):
     for i, q in enumerate(LAYOUT["lights"]):
         cls = unreal.SpotLight if q["kind"] == "spot" else unreal.PointLight
         a = sub.spawn_actor_from_class(cls, V(*q["at"]), unreal.Rotator(0.0, q.get("pitch", 0.0), q.get("yaw", 0.0)))
-        a.set_actor_label("G27_Light_%s" % q["name"])
-        a.set_folder_path("DormIsland/West")
+        a.set_actor_label("%s_Light_%s" % (TAG, q["name"]))
+        a.set_folder_path(FOLDER)
         k = a.light_component
         k.set_mobility(unreal.ComponentMobility.STATIONARY if q.get("stationary") else unreal.ComponentMobility.MOVABLE)
         k.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
@@ -288,6 +314,7 @@ def do_map(_):
         if q["kind"] == "spot":
             k.set_outer_cone_angle(q.get("cone", 55.0))
             k.set_inner_cone_angle(q.get("cone", 55.0) * 0.5)
+    place_berths(sub)
     log("placed %d meshes, %d lights, moved %s, saved %s" % (
         len(LAYOUT["place"]), len(LAYOUT["lights"]), sorted(LAYOUT["move"]), unreal.EditorLoadingAndSavingUtils.save_map(world, MAP)))
 
@@ -295,11 +322,11 @@ def do_map(_):
 def do_check(_):
     sub, world = load()
     acts = sub.get_all_level_actors()
-    mine = [a for a in acts if a.get_actor_label().startswith("G27_")]
+    mine = [a for a in acts if a.get_actor_label().startswith(TAG + "_")]
     box = {}
     for a in acts:
         o, e = a.get_actor_bounds(False)
-        if 8700 < o.x < 13700 and -18700 < o.y < -14000 and e.x < 3000:
+        if AREA[0] < o.x < AREA[1] and AREA[2] < o.y < AREA[3] and e.x < 3000:
             box[a] = (o, e)
     flat = ("Ground", "GymMat", "Apron", "Pad", "Markings")
     for a in mine:

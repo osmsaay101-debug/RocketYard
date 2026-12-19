@@ -8,7 +8,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 BM = "BlackMarket"
-PIER = unreal.Vector(20000, -14900, 150)
+PIER = unreal.Vector(18150, -14900, 150)
 S = {}
 
 

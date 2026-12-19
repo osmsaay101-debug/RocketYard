@@ -418,7 +418,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-02: the casino ship stays out at sea (G-09)
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
-	SpawnAt<ADiceDealer>(World, FVector(16700.f, -15055.f, 155.f), 90.f);  // G-28: on the pier, between the beach and the boats
+	SpawnAt<ADiceDealer>(World, FVector(16800.f, -15055.f, 155.f), 90.f);  // G-28: on the pier, between the beach and the boats
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }

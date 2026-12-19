@@ -87,6 +87,7 @@ public:
 	float BerthGap = 700.f;
 
 	/** G-28 (server): the berth for the next trip */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voyage")
 	void SetBerth(int32 NewBerth);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")

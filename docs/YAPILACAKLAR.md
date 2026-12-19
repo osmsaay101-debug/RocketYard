@@ -2123,6 +2123,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda denendi: görünüş, mutfakta et pişirme, gardiyan devriyesi.
   - ⚠️ Kısmen: harita ve kod hazır; oyunda denenmedi (kullanıcı deneyecek).
+- [ ] **G-28** Koğuş adası 3. parça: iskele ve iki yanaşma yeri — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-28-kogus-adasi-3
+  - **Sahip:** Kişi 3 (kod: Kişi 1 alanı) · **Boyut:** L
+  - **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_pier{,_props}_g28.py`, `Tools/UE5/dorm_pier_layout_g28.json`, `COMP_BoatVoyage.*`, `BoatRouteActor.*`, `PirateBoatBase.*`, `BlackMarketShipBase.*`, `GM_PrisonIsland.*`
+  - **Sorun:** (2026-12-18, kullanıcı) İskele 82 m ve her teknenin yeri ayrı; oysa her gece iki tekne geliyor.
+  - **Yapılacak:**
+    1. Düz, tek tahta hat; fener ve tabela yok. Başındaki varil ateş olarak kalır.
+    2. İki yanaşma yeri, biri her yanda; gecenin iki teknesini sunucu bu yerlere dağıtır.
+    3. Tüccar tezgahı o gecenin yerinde açılır, tekne yokken iskelede kalmaz.
+  - **Bitti sayılır:**
+    - [ ] Eski iskele, fenerler ve 6 ayrı rota haritadan kalktı; yeni iskele kumsala ve birbirine oturuyor.
+    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [ ] Oyunda denendi (2 oyuncu): iki tekne yanaşıyor, alışveriş açılıyor, sabah iskele boş.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

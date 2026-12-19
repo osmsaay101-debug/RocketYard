@@ -14,10 +14,10 @@ import ry_pie as T
 V = unreal.Vector
 # places from the F2-12 / F7-07 views, checked on screen to be on land or on the pier: pier (2), pier end, shore end
 # of the pier, guard ship pier, rocket site, mine layer 1, dorm corridor
-SPOTS = [V(15650, -14900, 450), V(16650, -14900, 450), V(23350, -14900, 450), V(15350, -14450, 450),
+SPOTS = [V(15650, -14900, 450), V(16650, -14900, 450), V(19300, -14900, 450), V(15350, -14450, 450),
          V(3100, -6800, 450), V(-900, 10000, 450), V(-1800, 3200, -160), V(12150, -16700, 640)]
-PIER = [V(15650 + 900 * i, -14900 + (120 if i % 2 else -120), 520) for i in range(8)]
-LOOK_PIER = V(21500, -14900, 260)
+PIER = [V(15650 + 500 * i, -14900 + (120 if i % 2 else -120), 520) for i in range(8)]
+LOOK_PIER = V(18150, -14900, 260)
 S = {"frames": None, "region": None}
 
 
