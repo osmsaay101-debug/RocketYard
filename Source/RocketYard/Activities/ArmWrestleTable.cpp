@@ -95,9 +95,9 @@ AArmWrestleTable::AArmWrestleTable()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PadFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_ElbowPad.SM_ArmW_ElbowPad"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> PegFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_Peg.SM_ArmW_Peg"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> StakeFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_Stake.SM_ArmW_Stake"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CushionAFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_Cushion_Blue.MI_ArmW_Cushion_Blue"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CushionBFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_Cushion_Orange.MI_ArmW_Cushion_Orange"));
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PadAFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_ElbowPad_Blue.MI_ArmW_ElbowPad_Blue"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CushionAFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_Stool.MI_ArmW_Stool"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CushionBFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_Stool_Orange.MI_ArmW_Stool_Orange"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PadAFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_ElbowPad.MI_ArmW_ElbowPad"));
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PadBFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_ElbowPad_Orange.MI_ArmW_ElbowPad_Orange"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ClaspFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Clasp.SK_ArmW_Clasp"));
 	static ConstructorHelpers::FObjectFinder<USkeletalMesh> OpenFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Open.SK_ArmW_Open"));
@@ -108,7 +108,7 @@ AArmWrestleTable::AArmWrestleTable()
 	ElbowPadMesh = PadFinder.Object;
 	GripPegMesh = PegFinder.Object;
 	StakeMesh = StakeFinder.Object;
-	CushionMaterials = { CushionAFinder.Object, CushionBFinder.Object };
+	StoolMaterials = { CushionAFinder.Object, CushionBFinder.Object };
 	PadMaterials = { PadAFinder.Object, PadBFinder.Object };
 	ClaspArmMesh = ClaspFinder.Object;
 	OpenArmMesh = OpenFinder.Object;
@@ -250,14 +250,18 @@ void AArmWrestleTable::ApplyPlatformLayout()
 		Put(ElbowPads, PadSpot, TableHeight);
 		Put(GripPegs, PegSpot, TableHeight);
 		Put(StakePiles, StakeSpot, TableHeight);
-		if (StoolSeats.IsValidIndex(s) && StoolSeats[s] && CushionMaterials.IsValidIndex(s) && CushionMaterials[s])
+		auto Dress = [s](const TArray<TObjectPtr<UStaticMeshComponent>>& Parts, const TArray<TObjectPtr<UMaterialInterface>>& Mats)
 		{
-			StoolSeats[s]->SetMaterialByName(TEXT("Cushion"), CushionMaterials[s]);
-		}
-		if (ElbowPads.IsValidIndex(s) && ElbowPads[s] && PadMaterials.IsValidIndex(s) && PadMaterials[s])
-		{
-			ElbowPads[s]->SetMaterial(0, PadMaterials[s]);
-		}
+			if (Parts.IsValidIndex(s) && Parts[s] && Mats.IsValidIndex(s) && Mats[s])
+			{
+				for (int32 m = 0; m < Parts[s]->GetNumMaterials(); ++m)
+				{
+					Parts[s]->SetMaterial(m, Mats[s]);
+				}
+			}
+		};
+		Dress(StoolSeats, StoolMaterials);
+		Dress(ElbowPads, PadMaterials);
 		if (SeatAnchors.IsValidIndex(s) && SeatAnchors[s])
 		{
 			// the seated capsule's bottom (the feet's floor), facing the other side: A looks +X, B looks -X

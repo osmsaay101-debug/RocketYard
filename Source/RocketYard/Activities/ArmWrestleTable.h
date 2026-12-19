@@ -336,9 +336,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TObjectPtr<UStaticMesh> StakeMesh;
 
-	/** Side A (blue) and side B (orange): the stool's cushion and the elbow pad */
+	/** Side A (blue) and side B (orange): the stool and the elbow pad */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TArray<TObjectPtr<UMaterialInterface>> CushionMaterials;
+	TArray<TObjectPtr<UMaterialInterface>> StoolMaterials;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TArray<TObjectPtr<UMaterialInterface>> PadMaterials;

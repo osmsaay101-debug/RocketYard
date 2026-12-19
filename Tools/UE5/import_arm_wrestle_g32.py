@@ -17,15 +17,15 @@ PSRC = SRC + "Props/ArmWrestle/"
 EAL, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 PARENT = "/Game/Art/DormIsland/Materials/M_Dorm_Baked"
-# mesh: ({material slot: texture set}, collision, cheaper far versions)
+# mesh: (texture set, collision, cheaper far versions)
 MESHES = {
-    "SM_ArmW_SpoolTable": ({"": "SpoolTable"}, "cylinder", True),
-    "SM_ArmW_Stool": ({"": "Stool", "Cushion": "Cushion_Blue"}, "cylinder", True),
-    "SM_ArmW_ElbowPad": ({"": "ElbowPad_Blue"}, None, True),
-    "SM_ArmW_Peg": ({"": "Peg"}, None, True),
-    "SM_ArmW_Stake": ({"": "Stake"}, None, True),
+    "SM_ArmW_SpoolTable": ("SpoolTable", "hull", True),
+    "SM_ArmW_Stool": ("Stool", "hull", True),
+    "SM_ArmW_ElbowPad": ("ElbowPad", None, True),
+    "SM_ArmW_Peg": ("Peg", None, True),
+    "SM_ArmW_Stake": ("Stake", None, True),
 }
-EXTRA = ("Cushion_Orange", "ElbowPad_Orange")
+EXTRA = ("Stool_Orange", "ElbowPad_Orange")  # side B: only the colour texture is its own
 
 
 def log(m):
@@ -66,17 +66,17 @@ def instance(which):
         name, PROPS, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
     MEL.set_material_instance_parent(mi, unreal.load_asset(PARENT))
     for s in ("BC", "N", "ORM"):
-        MEL.set_material_instance_texture_parameter_value(mi, s, texture("T_ArmW_%s_%s" % (which, s)))
+        MEL.set_material_instance_texture_parameter_value(mi, s, texture("T_ArmW_%s_%s" % (which if s == "BC" else which.replace("_Orange", ""), s)))
     MEL.update_material_instance(mi)
     EAL.save_asset(path, only_if_is_dirty=False)
     return mi
 
 
 def do_props():
-    mats = {w: instance(w) for w in sorted({w for m in MESHES.values() for w in m[0].values()} | set(EXTRA))}
+    mats = {w: instance(w) for w in sorted({m[0] for m in MESHES.values()} | set(EXTRA))}
     unreal.load_module("StaticMeshEditor")
     sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
-    for n, (slots, col, lods) in MESHES.items():
+    for n, (texs, col, lods) in MESHES.items():
         o = unreal.FbxImportUI()
         o.import_mesh, o.import_textures, o.import_materials, o.import_as_skeletal = True, False, False, False
         d = o.static_mesh_import_data
@@ -85,14 +85,8 @@ def do_props():
         mesh = task(PSRC + n + ".fbx", PROPS, n, o)
         if not mesh:
             continue
-        for i, m in enumerate(mesh.static_materials):
-            slot = str(m.material_slot_name)
-            key = "Cushion" if "ushion" in slot and "Cushion" in slots else ""
-            mesh.set_material(i, mats[slots[key]])
-            if key:
-                mats_ = mesh.static_materials
-                mats_[i].set_editor_property("material_slot_name", key)
-                mesh.set_editor_property("static_materials", mats_)
+        for i in range(len(mesh.static_materials)):
+            mesh.set_material(i, mats[texs])
         if lods:
             opt = unreal.StaticMeshReductionOptions()
             opt.auto_compute_lod_screen_size = False
