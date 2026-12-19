@@ -108,14 +108,15 @@ void ABlackMarketShipBase::SetTonight(bool bTonight)
 
 void ABlackMarketShipBase::UpdateStall()
 {
-	FVector At;
-	FRotator Rot;
-	if (Voyage->GetStall(At, Rot))
+	FVector At = FVector::ZeroVector;
+	FRotator Rot = FRotator::ZeroRotator;
+	const bool bBerth = Voyage->GetStall(At, Rot);
+	if (bBerth)
 	{
 		SetActorLocationAndRotation(At, Rot, false, nullptr, ETeleportType::TeleportPhysics);
 	}
-	// the stalls are shared with the other boats; without the ship model (test maps) the closed stall stays
-	const bool bHere = bIsDocked || Voyage->GetVoyageState() != EBoatVoyageState::Away || Voyage->GetNumBoatActors() == 0;
+	// the stalls are shared with the other boats; without berths or the ship model (test maps) the closed stall stays
+	const bool bHere = bIsDocked || Voyage->GetVoyageState() != EBoatVoyageState::Away || !bBerth || Voyage->GetNumBoatActors() == 0;
 	SetActorHiddenInGame(!bHere);
 	SetActorEnableCollision(bHere);
 }

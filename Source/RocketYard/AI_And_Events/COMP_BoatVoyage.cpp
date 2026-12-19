@@ -80,6 +80,26 @@ void UCOMP_BoatVoyage::SetBoatActors(const TArray<FName>& MeshNames, FName Actor
 	FinishBoatSetup(bSeaSideFromOwner);
 }
 
+TMap<TWeakObjectPtr<AActor>, FTransform> UCOMP_BoatVoyage::MapPoses;
+
+FVector UCOMP_BoatVoyage::MapLocation(const AActor* Actor)
+{
+	const FTransform* Pose = MapPoses.Find(const_cast<AActor*>(Actor));
+	return Pose ? Pose->GetLocation() : Actor->GetActorLocation();
+}
+
+void UCOMP_BoatVoyage::RestoreMapPose(AActor* Actor)
+{
+	if (const FTransform* Pose = MapPoses.Find(Actor))
+	{
+		Actor->SetActorTransform(*Pose);
+	}
+	else
+	{
+		MapPoses.Add(Actor, Actor->GetActorTransform());
+	}
+}
+
 void UCOMP_BoatVoyage::AddRidersOfClass(const TArray<UClass*>& Classes, float Radius)
 {
 	if (Boats.Num() == 0 || !GetWorld())
@@ -90,7 +110,7 @@ void UCOMP_BoatVoyage::AddRidersOfClass(const TArray<UClass*>& Classes, float Ra
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		const bool bClass = Classes.ContainsByPredicate([&It](const UClass* C) { return C && It->IsA(C); });
-		if (bClass && It->GetRootComponent() && FVector::Dist2D(It->GetActorLocation(), Center) <= Radius
+		if (bClass && It->GetRootComponent() && FVector::Dist2D(MapLocation(*It), Center) <= Radius
 			&& !Boats.ContainsByPredicate([&It](const FBoatPiece& P) { return P.Actor.Get() == *It; }))
 		{
 			FBoatPiece& Piece = Boats.AddDefaulted_GetRef();
@@ -124,7 +144,7 @@ void UCOMP_BoatVoyage::AddDeckRiders()
 		{
 			continue;
 		}
-		const FVector L = Moored.InverseTransformPosition(MapPoses.Contains(A) ? MapPoses[A].GetLocation() : A->GetActorLocation());
+		const FVector L = Moored.InverseTransformPosition(MapLocation(A));
 		const bool bOver = L.X >= Local.Min.X - 60.f && L.X <= Local.Max.X + 60.f && L.Y >= Local.Min.Y - 60.f && L.Y <= Local.Max.Y + 60.f
 			&& L.Z >= Local.Min.Z - 100.f && L.Z <= Local.Max.Z + 800.f;
 		if (!bOver)
@@ -139,7 +159,7 @@ void UCOMP_BoatVoyage::AddDeckRiders()
 		}
 		FBoatPiece& Piece = Boats.AddDefaulted_GetRef();
 		Piece.Actor = A;
-		MapPoses.Add(A, A->GetActorTransform());
+		RestoreMapPose(A);
 	}
 }
 
@@ -149,19 +169,19 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 	{
 		return;
 	}
+	for (auto It = MapPoses.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid())
+		{
+			It.RemoveCurrent(); // from a map that is gone
+		}
+	}
 	// Measure from where the pieces stand on the map (a second call comes after they may have moved)
 	for (FBoatPiece& Piece : Boats)
 	{
 		if (AActor* A = Piece.Actor.Get())
 		{
-			if (const FTransform* Original = MapPoses.Find(A))
-			{
-				A->SetActorTransform(*Original);
-			}
-			else
-			{
-				MapPoses.Add(A, A->GetActorTransform());
-			}
+			RestoreMapPose(A);
 		}
 	}
 	// The biggest piece leads (the hull); the rest keep their place relative to it
@@ -191,8 +211,9 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 	}
 	WaterZ = USeaWaterLibrary::GetSeaLevelZ(this);
 	ResolveMooring();
-	bShown = true;
-	ApplyPose(ComputeLeadPose(GetStateAge()), VoyageState != EBoatVoyageState::Away);
+	const bool bShow = VoyageState != EBoatVoyageState::Away;
+	bShown = !bShow; // so that every piece, new or not, gets the right visibility now
+	ApplyPose(ComputeLeadPose(GetStateAge()), bShow);
 }
 
 void UCOMP_BoatVoyage::ResolveMooring()

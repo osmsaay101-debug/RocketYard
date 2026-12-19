@@ -177,16 +177,17 @@ void APirateBoatBase::OnRep_BoatIndex()
 
 void APirateBoatBase::UpdateStall()
 {
-	FVector At;
-	FRotator Rot;
-	if (BoatIndex != INDEX_NONE && Voyage->GetStall(At, Rot))
+	FVector At = FVector::ZeroVector;
+	FRotator Rot = FRotator::ZeroRotator;
+	const bool bBerth = BoatIndex != INDEX_NONE && Voyage->GetStall(At, Rot);
+	if (bBerth)
 	{
 		SetActorLocationAndRotation(At, Rot, false, nullptr, ETeleportType::TeleportPhysics);
 	}
-	// the two stalls are shared by all the boats, so a trader who is not here tonight leaves nothing behind; without the
-	// boat models (test maps) the closed stall stays
+	// the two stalls are shared by all the boats, so a trader who is not here tonight leaves nothing behind; without
+	// berths or boat models (test maps) the closed stall stays
 	const bool bHere = BoatIndex != INDEX_NONE
-		&& (bIsPresent || Voyage->GetVoyageState() != EBoatVoyageState::Away || Voyage->GetNumBoatActors() == 0);
+		&& (bIsPresent || Voyage->GetVoyageState() != EBoatVoyageState::Away || !bBerth || Voyage->GetNumBoatActors() == 0);
 	SetActorHiddenInGame(!bHere);
 	SetActorEnableCollision(bHere);
 }

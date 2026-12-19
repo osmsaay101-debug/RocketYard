@@ -204,8 +204,12 @@ private:
 		FTransform RelToLead;
 	};
 	TArray<FBoatPiece> Boats;
-	/** Each piece's transform on the map, taken the first time it is seen */
-	TMap<TWeakObjectPtr<AActor>, FTransform> MapPoses;
+	/** Each piece's transform on the map, taken the first time it is seen. G-28: shared by all boats, because a boat at a
+	 *  berth lies over the places where others wait: a late joiner's setup must look at the map places, not at today's. */
+	static TMap<TWeakObjectPtr<AActor>, FTransform> MapPoses;
+	static FVector MapLocation(const AActor* Actor);
+	/** Puts the actor back on its map place, or remembers where it stands when it is seen the first time */
+	static void RestoreMapPose(AActor* Actor);
 	FTransform Moored;
 	/** G-28: where the boat stands on the map (Moored, until it has a berth) */
 	FTransform MapMooring;
