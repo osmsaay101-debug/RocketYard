@@ -298,7 +298,8 @@ def do_ground(C):
     xs, ys = np.arange(70.0, 176.01, st), np.arange(-208.0, -118.0, st)
     X, Y = np.meshgrid(xs, ys, indexing="ij")
     Z, D, _ = ground(C, X, Y)
-    keep = (D > 0.15) & (Z > -2.75)
+    keep = (D > 0.55) & (Z > -2.75)
+    Z = Z - 0.9 * step(1.7, 0.55, D)                                               # the turf curls down into the rock
     uv = np.stack([X / 2.5, Y / 2.5], -1).reshape(-1, 2)
     q = grid_faces(len(xs), len(ys), flip=True)
     q = q[keep.ravel()[q].all(1)]
@@ -368,8 +369,9 @@ def do_cliff(C):
     hb, cb = blocks(Xc / 1.5, Yc / 1.5, 71, 0.9)
     hs, cs = blocks(Xc / 0.6, Yc / 0.6, 74, 0.9)
     show = step(-0.15, 0.45, vnoise(Xc / 4.5, Yc / 4.5, 77))                       # outcrops here, plain grass there
-    rise = -0.45 + show * (0.35 + 0.8 * hb + 0.14 * (hs - 0.5) - 0.12 * (1 - cb) - 0.04 * (1 - cs)) * (1 - 0.6 * u)
-    rise = rise - 0.8 * step(9.0, 6.0, np.interp(S, C.s, C.near_bridge))[:, None]
+    rise = -0.22 + show * (0.12 + 0.8 * hb + 0.14 * (hs - 0.5) - 0.12 * (1 - cb) - 0.04 * (1 - cs)) * (1 - 0.6 * u)
+    gate = step(8.5, 5.5, np.interp(S, C.s, C.near_bridge))[:, None]              # nothing sticks up where the bridge lands
+    rise = rise * (1 - gate) - 0.08 * gate
     Zc = G + rise * step(0.0, 0.12, u) - 1.2 * step(0.5, 1.0, u)
     Zc = Zc * step(0.0, 0.10, u) + (Z[:, :1]) * (1 - step(0.0, 0.10, u))
     Lc = (0.5 + 0.5 * cb) * (0.75 + 0.25 * cs)
@@ -620,7 +622,7 @@ def do_scatter(C):
         gap = math.hypot(p[0] - 82, p[1] - BRIDGE_Y) < 8.5
         if not gap:
             kind = ("Crag_B", "Boulder_A", "Crag_A", "Slab", "Crag_B", "Crag_C")[k % 6]
-            q, along = rng.uniform(0.2, 1.3), math.degrees(math.atan2(n[0], -n[1]))   # the long side runs with the edge
+            q, along = rng.uniform(1.1, 2.3), math.degrees(math.atan2(n[0], -n[1]))   # the long side runs with the edge
             crag = "Crag" in kind
             put("Rock_" + kind, p[0] - n[0] * q, p[1] - n[1] * q, yaw=along + rng.uniform(-25, 25) + 180 * rng.randint(2), scale=rng.uniform(0.85, 1.3),
                 sink=0.85 if crag else 0.45, tilt=0.6, r=1.9 if crag else 1.4)
@@ -715,8 +717,8 @@ def do_scatter(C):
     sow("Fern", 60, 0.7, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (f > 1.4) & (up > 0.2), (0.7, 1.2), 0.04, 0.8)
     sow("BeachVine", 16, 1.4, lambda x, y, g, b, w, z, d, up, s, f: (x > 139) & (g < 0.5) & (z > 1.9) & (z < 3.9) & (d > 3) & (s < 0.5), (0.8, 1.2), 0.0, 1.0)
     sow("BeachGrass", 210, 0.35, lambda x, y, g, b, w, z, d, up, s, f: (x > 137.5) & (z > 2.0) & (d > 0.6) & (s < 0.9) & (fbm(x / 4, y / 4, 91, 2) > 0.02), (0.7, 1.25), 0.03, 0.6)
-    sow("GrassTuftA", 900, 0.2, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (b < 0.7), (0.6, 1.25), 0.03, 0.9)
-    sow("GrassTuftB", 700, 0.2, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (b < 0.8), (0.7, 1.3), 0.02, 1.0)
+    sow("GrassTuftA", 1500, 0.2, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (b < 0.7), (0.6, 1.25), 0.03, 0.9)
+    sow("GrassTuftB", 1700, 0.2, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (b < 0.8), (0.7, 1.3), 0.02, 1.0)
 
     def inside(x, y, g, b, f):
         """short grass inside the fence: along the fence and between the fields, never on what is built there"""
