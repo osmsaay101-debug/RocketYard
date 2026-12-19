@@ -135,7 +135,7 @@ def seated_at(k, p, side):
     seat = table(k).get_side_seat(side)
     root = p.get_editor_property("root_component") if p else None
     return (p is not None and seat is not None and p.is_seated() and root.get_attach_parent() == seat
-            and "SIT_BOAT" in anim_state(p).upper())
+            and "SIT_STOOL" in anim_state(p).upper())
 
 
 def view_meshes_hidden(k):
