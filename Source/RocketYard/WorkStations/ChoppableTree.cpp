@@ -280,34 +280,6 @@ AChoppableTree::AChoppableTree()
 		StumpTopMesh->SetMaterial(0, StumpBarkFinder.Object);
 	}
 
-	WeakSpotMarker = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeakSpotMarker"));
-	WeakSpotMarker->SetupAttachment(RootPivot);
-	WeakSpotMarker->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	WeakSpotMarker->SetCastShadow(false);
-	WeakSpotMarker->SetVisibility(false);
-
-	WeakSpotInner = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("WeakSpotInner"));
-	WeakSpotInner->SetupAttachment(WeakSpotMarker);
-	WeakSpotInner->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	WeakSpotInner->SetCastShadow(false);
-	WeakSpotInner->SetRelativeLocation(FVector(0.f, 0.f, 0.65f));
-	WeakSpotInner->SetRelativeScale3D(FVector(0.52f, 0.52f, 1.05f));
-	WeakSpotInner->SetVisibility(false);
-
-	if (StumpCylFinder.Succeeded())
-	{
-		WeakSpotMarker->SetStaticMesh(StumpCylFinder.Object);
-		WeakSpotMarker->SetRelativeScale3D(FVector(0.24f, 0.24f, 0.03f));
-		WeakSpotInner->SetStaticMesh(StumpCylFinder.Object);
-	}
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicShapeMatFinder(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
-	if (BasicShapeMatFinder.Succeeded())
-	{
-		WeakSpotMarker->SetMaterial(0, BasicShapeMatFinder.Object);
-		WeakSpotInner->SetMaterial(0, BasicShapeMatFinder.Object);
-	}
-
 	static ConstructorHelpers::FObjectFinder<USoundBase> ChopSfx(TEXT("/Game/Audio/Environment/SC_Wood_Chop.SC_Wood_Chop"));
 	if (ChopSfx.Succeeded())
 	{
@@ -330,9 +302,6 @@ void AChoppableTree::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AChoppableTree, FallDirWorld);
 	DOREPLIFETIME(AChoppableTree, NotchHeight);
 	DOREPLIFETIME(AChoppableTree, NotchYaw);
-	DOREPLIFETIME(AChoppableTree, WeakSpotRelLoc);
-	DOREPLIFETIME(AChoppableTree, WeakSpotRelRot);
-	DOREPLIFETIME(AChoppableTree, bWeakSpotShown);
 }
 
 void AChoppableTree::BeginPlay()
@@ -358,28 +327,6 @@ void AChoppableTree::BeginPlay()
 	{
 		TreeHeightCm = FMath::Max(200.f, TreeMesh->Bounds.BoxExtent.Z * 2.f);
 	}
-
-	// Matte Hurda-Pop bullseye colors (Mustard Yellow outer + Faded Red inner, zero blinding bloom!)
-	if (WeakSpotMarker && URYTactileFX::ShowsCosmetics(this))
-	{
-		if (UMaterialInstanceDynamic* OuterMID = WeakSpotMarker->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			OuterMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.89f, 0.70f, 0.14f, 1.f));
-		}
-	}
-	if (WeakSpotInner && URYTactileFX::ShowsCosmetics(this))
-	{
-		if (UMaterialInstanceDynamic* InnerMID = WeakSpotInner->CreateAndSetMaterialInstanceDynamic(0))
-		{
-			InnerMID->SetVectorParameterValue(TEXT("Color"), FLinearColor(0.78f, 0.18f, 0.14f, 1.f));
-		}
-	}
-
-	if (HasAuthority())
-	{
-		RandomizeWeakSpot();
-	}
-	ApplyWeakSpotTransform();
 
 	// A late joiner may already have a felled tree's state here (replicated before BeginPlay)
 	bVisualsReady = true;
@@ -496,17 +443,6 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 	{
 		StumpTopMesh->SetVisibility(bStumpShown);
 	}
-	if (!bStanding)
-	{
-		if (WeakSpotMarker)
-		{
-			WeakSpotMarker->SetVisibility(false);
-		}
-		if (WeakSpotInner)
-		{
-			WeakSpotInner->SetVisibility(false);
-		}
-	}
 	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound && URYTactileFX::ShowsCosmetics(this))
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, TreeFallSound, GetActorLocation(), 1.0f);
@@ -535,7 +471,6 @@ void AChoppableTree::ServerStartRegrow()
 {
 	CurrentHealth = MaxHealth;
 	NotchHeight = 0.f; // a young tree has no notch
-	bWeakSpotShown = false;
 	SetTreeState(ETreeState::Regrowing);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
 }
@@ -543,57 +478,6 @@ void AChoppableTree::ServerStartRegrow()
 void AChoppableTree::ServerRegrowFinished()
 {
 	SetTreeState(ETreeState::Standing);
-}
-
-void AChoppableTree::OnRep_WeakSpot()
-{
-	ApplyWeakSpotTransform();
-	const bool bVisible = bWeakSpotShown && TreeState == ETreeState::Standing;
-	if (WeakSpotMarker)
-	{
-		WeakSpotMarker->SetVisibility(bVisible);
-	}
-	if (WeakSpotInner)
-	{
-		WeakSpotInner->SetVisibility(bVisible);
-	}
-}
-
-void AChoppableTree::ApplyWeakSpotTransform()
-{
-	if (WeakSpotMarker)
-	{
-		WeakSpotMarker->SetRelativeLocation(WeakSpotRelLoc);
-		WeakSpotMarker->SetRelativeRotation(WeakSpotRelRot);
-	}
-}
-
-void AChoppableTree::RandomizeWeakSpot(const FVector& PreferredWorldDir)
-{
-	float BaseAngle = FMath::FRandRange(0.f, 2.f * PI);
-	if (!PreferredWorldDir.IsNearlyZero())
-	{
-		const FVector LocalDir = GetActorTransform().InverseTransformVectorNoScale(PreferredWorldDir).GetSafeNormal2D();
-		if (!LocalDir.IsNearlyZero())
-		{
-			// Place on the chopper's side of the trunk (+/- 65 deg) so it stays reachable & fun to aim at
-			BaseAngle = FMath::Atan2(LocalDir.Y, LocalDir.X) + FMath::FRandRange(-1.12f, 1.12f);
-		}
-	}
-
-	const float Height = FMath::FRandRange(92.f, 152.f);
-	const float R = TrunkSurfaceRadius + 1.0f;
-	const FVector OutNormal(FMath::Cos(BaseAngle), FMath::Sin(BaseAngle), 0.f);
-
-	WeakSpotRelLoc = FVector(OutNormal.X * R, OutNormal.Y * R, Height);
-	// Orient cylinder's +Z axis outward along trunk normal so bullseye lies flat on the bark
-	WeakSpotRelRot = FRotationMatrix::MakeFromZ(OutNormal).Rotator();
-}
-
-int32 AChoppableTree::GetRhythmComboFor(ACH_Prisoner* Chopper) const
-{
-	const FChopRhythm* R = Rhythm.Find(Chopper);
-	return R ? R->Combo : 0;
 }
 
 void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir)
@@ -606,38 +490,6 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	}
 	LastChopper = Chopper;
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController());
-
-	// F5-06 rhythm, timed on the server clock: rushed swings glance off and cost stamina; swings on the beat stack up
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	// G-03: drop the beats of prisoners who left the game
-	for (auto It = Rhythm.CreateIterator(); It; ++It)
-	{
-		if (!It->Key.IsValid())
-		{
-			It.RemoveCurrent();
-		}
-	}
-	FChopRhythm& Beat = Rhythm.FindOrAdd(Chopper);
-	const double Gap = Now - Beat.LastHit;
-	Beat.LastHit = Now;
-	if (Gap < RhythmMinGap)
-	{
-		Beat.Combo = 0;
-		float Lost = 0.f;
-		if (UCOMP_Stamina* Stamina = Chopper->GetStaminaComponent())
-		{
-			Lost = Stamina->DrainStamina(RushStaminaPenalty);
-		}
-		Multicast_OnTreeHit(ImpactPoint, 2, WeakSpotRelLoc, WeakSpotRelRot, Chopper);
-		if (PC)
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("RITIM BOZULDU! Cok acele vurdun, balta kaydi (-%d dayaniklilik). Tempoyla vur!"), FMath::RoundToInt(Lost > 0.f ? Lost : RushStaminaPenalty))), ENotifySeverity::Warning);
-		}
-		return;
-	}
-	Beat.Combo = (Gap <= RhythmMaxGap) ? Beat.Combo + 1 : 0;
-	const bool bOnBeat = Beat.Combo >= 2;
 
 	// F5-06 co-op (server): another prisoner chopping this same tree right now -> the fall drops an extra log
 	AController* Partner = nullptr;
@@ -653,11 +505,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 	}
 
-	const FVector WeakWorld = (RootPivot ? RootPivot->GetComponentTransform() : GetActorTransform()).TransformPosition(WeakSpotRelLoc);
-	const bool bIsCritical = WeakSpotMarker && WeakSpotMarker->IsVisible() && FVector::Dist(ImpactPoint, WeakWorld) <= WeakSpotRadius;
-	const int32 Damage = (bIsCritical ? 2 : 1) + (bOnBeat ? 1 : 0);
-
-	CurrentHealth = FMath::Max(0, CurrentHealth - Damage);
+	CurrentHealth = FMath::Max(0, CurrentHealth - 1); // G-33: every swing counts the same
 	// G-15: the first chop that counts sets where the notch is cut: at the blow's height, on the chopper's side
 	if (NotchHeight <= 0.f)
 	{
@@ -672,25 +520,18 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 
 	if (PC)
 	{
-		const FString BeatText = bOnBeat ? FString::Printf(TEXT(" RITIM x%d (+1)"), Beat.Combo) : FString();
 		const FString CoopText = bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraLogs, Partner) + TEXT(" devrilince kutuk") : FString();
 		if (CurrentHealth <= 0)
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC DEVRILIYOR! Kutukleri topla!") + CoopText));
 		}
-		else if (bIsCritical)
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("KRITIK VURUS (2x)! Kalan: %d/%d"), CurrentHealth, MaxHealth) + BeatText + CoopText));
-		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan: %d/%d (Sari nokta = 2x, tempolu vur = +1)"), CurrentHealth, MaxHealth) + BeatText + CoopText));
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan: %d/%d"), CurrentHealth, MaxHealth) + CoopText));
 		}
 	}
 
-	const FVector ToChopper = Chopper->GetActorLocation() - GetActorLocation();
-	RandomizeWeakSpot(ToChopper);
-	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bIsCritical ? 1 : 0), WeakSpotRelLoc, WeakSpotRelRot, Chopper);
+	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : 0, Chopper);
 
 	if (CurrentHealth <= 0)
 	{
@@ -703,7 +544,6 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		FallDir.Normalize();
 		FallDirWorld = FallDir;
 		bKnockbackApplied = false;
-		Rhythm.Reset(); // nobody keeps a beat on a falling tree
 		SetTreeState(ETreeState::Falling);
 		GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 
@@ -725,29 +565,13 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	}
 }
 
-void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, uint8 Kind, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot, ACH_Prisoner* Chopper)
+void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper)
 {
-	const bool bWasCritical = Kind == 1;
 	const bool bShow = URYTactileFX::ShowsCosmetics(this);
 	if (bShow)
 	{
 		HitWobbleTimer = 0.28f; // the shake is only for eyes
 		UpdateTickNeed();
-	}
-	WeakSpotRelLoc = NewWeakSpotRelLoc;
-	WeakSpotRelRot = NewWeakSpotRelRot;
-	if (HasAuthority())
-	{
-		bWeakSpotShown = true;
-	}
-	ApplyWeakSpotTransform();
-	if (WeakSpotMarker)
-	{
-		WeakSpotMarker->SetVisibility(true);
-	}
-	if (WeakSpotInner)
-	{
-		WeakSpotInner->SetVisibility(true);
 	}
 	LastHitFXTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
 	if (UCOMP_PrisonerTools* Tools = (Chopper && Chopper->IsLocallyControlled()) ? Chopper->GetToolsComponent() : nullptr)
@@ -758,9 +582,9 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 	{
 		return;
 	}
-	if (ChopHitSound && Kind != 2)
+	if (ChopHitSound)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, bWasCritical ? 1.15f : 0.90f, bWasCritical ? 1.22f : 0.96f);
+		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, 1.f, FMath::FRandRange(0.94f, 1.04f));
 	}
 	PlayChopFx(ImpactPoint, Kind, Chopper);
 }
@@ -820,7 +644,6 @@ void AChoppableTree::SpawnFallenLogs()
 	}
 	bCoopFell = false;
 	CoopChoppers.Reset();
-	Rhythm.Reset();
 	FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(FallenLogGroundTrace), false);
 	TraceParams.AddIgnoredActor(this);
 	FCollisionObjectQueryParams ObjParams;
@@ -1114,17 +937,6 @@ void AChoppableTree::PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Pris
 	const FVector Throw = (Out + FVector(0.f, 0.f, 0.35f)).GetSafeNormal();
 	switch (Kind)
 	{
-	case 1: // critical: a big bite out of the trunk
-		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 14), WoodChipsNiagara);
-		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(BarkChip, 6));
-		if (bMine) URYTactileFX::HitStop(Chopper, 0.06f, 0.5f);
-		break;
-	case 2: // rushed: the axe skids off the bark
-		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Dust(FLinearColor(0.35f, 0.27f, 0.18f), 4));
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, ImpactPoint, 0.55f, 1.5f);
-		if (ChopHitSound) URYTactileFX::Sound(this, ChopHitSound, ERYProcSfx::Thud, ImpactPoint, 0.45f, 1.45f);
-		if (bMine) URYTactileFX::Kick(Chopper, 0.3f);
-		break;
 	case 3: // the felling blow: the last chips, the trunk cracks
 		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 16), WoodChipsNiagara);
 		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(BarkChip, 8));

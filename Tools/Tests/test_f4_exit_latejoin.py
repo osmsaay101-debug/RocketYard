@@ -71,8 +71,6 @@ def s_work_while_away():
     d = loc - me.get_actor_location()
     d.z = 0.0
     d = d.normal()
-    # F5-06: these hits come in one frame; the rhythm rule would call them rushed
-    t.set_editor_property("rhythm_min_gap", 0.0)
     for _ in range(t.get_editor_property("max_health") + 2):
         t.apply_axe_hit(me, loc + V(0, 0, 120.0), d)
     # dig the top of the shaft

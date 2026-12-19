@@ -72,8 +72,6 @@ def chop_next():
         return
     me.set_actor_location(t.get_actor_location() + V(-150, 0, 100), False, True)
     loc = t.get_actor_location()
-    # F5-06: these hits come in one frame; the rhythm rule would call them rushed
-    t.set_editor_property("rhythm_min_gap", 0.0)
     for _ in range(t.get_editor_property("max_health") + 2):
         if t.get_editor_property("tree_state") != ST.STANDING:
             break

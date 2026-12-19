@@ -31,8 +31,6 @@ def chop(tree):
     d = loc - me.get_actor_location()
     d.z = 0.0
     d = d.normal()
-    # F5-06: these hits come in one frame; the rhythm rule would call them rushed
-    tree.set_editor_property("rhythm_min_gap", 0.0)
     for _ in range(tree.get_editor_property("max_health") + 2):
         tree.apply_axe_hit(me, loc + unreal.Vector(0, 0, 120.0), d)
 

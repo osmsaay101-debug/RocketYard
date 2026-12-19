@@ -2184,6 +2184,45 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Büyüyen top potadan geçebiliyor (editörde çarpışma kontrolü).
     - [ ] İki oyuncuyla bilek güreşi oynanıyor (oyunda).
   - ⚠️ Kısmen: oyunda denenmedi, editör resimleri ve çarpışma ölçümüyle bakıldı. Kullanıcının denemesi bekleniyor.
+- [ ] **G-33** Ağaç kesmede mini oyun ve hassas nokta olmasın — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-33-agac-kesme
+  - **Sahip rolü:** Kişi 3 (kod: Kişi 1 alanı) · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/COMP_PrisonerTools.cpp`, `Tools/Tests/`
+  - **Sorun:** (2026-12-19, kullanıcı) Ağaç keserken ritim ve hassas nokta istenmiyor, ağaç düz kesilsin.
+  - **Yapılacak:** Hassas noktayı, ritmi ve acele cezasını kaldır. Vuruş animasyonu, kesme ve devrilme sesi, yongalar ve çentik kalsın.
+  - **Bitti sayılır:**
+    - [x] Editör modülü derleniyor.
+    - [ ] Her vuruş aynı sayılıyor, 8 vuruşta ağaç devriliyor, ses ve animasyon yerinde (oyunda).
+- [ ] **G-34** Ana ada: zemin, yanardağ, ağaçlar ve kayalar koğuş adasındaki detayda
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/MainIsland`, `Content/Art/MapOverhaul`, `Content/Art/LowPoly`, `WorkStations/ChoppableTree.*`
+  - **Sorun:** (2026-12-19, kullanıcı) Koğuş adası detaylandı, haritanın kalanı eski ve basit görünüyor.
+  - **Yapılacak:** Çimen, kum, toprak yol ve volkan kayası dokuları, düzgün kıyı geçişi, detaylı ağaç, kütük, kaya ve yer bitkileri. Çizim yükü artmasın.
+  - **Bitti sayılır:**
+    - [ ] Editör resimlerinde yakın ve uzak görünüş koğuş adasıyla aynı düzeyde.
+    - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
+    - [ ] Oyunda denendi.
+- [ ] **G-35** Ana ada: balık, odun ve çiftlik alanları koğuş adasındaki detayda
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/WorkZones`, `Content/Art/MapOverhaul/Farm`
+  - **Sorun:** G-34 ile aynı; iş alanlarının modelleri düz ve boyasız duruyor.
+  - **Yapılacak:** Balıkçı iskelesi, kulübe, sandıklar, kereste yığınları, bıçkı çatısı, kesme tezgahı, ahır, saman, çit, tarla, su deposu, korkuluk ve mısırlar. Etkileşim yerleri ve çarpışma aynı kalsın.
+  - **Bitti sayılır:**
+    - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
+    - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
+    - [ ] Oyunda denendi.
+- [ ] **G-36** Yol, köprü, kontrol binası ve gözetleme kuleleri koğuş adasındaki detayda
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Security`, `Content/Art/LowPoly`, `Content/Art/MapOverhaul`, `Content/Art/Lighting`
+  - **Sorun:** G-34 ile aynı.
+  - **Yapılacak:** Köprü, kapı, kontrol binası, kuleler, direkler, tabelalar, fenerler, teslim kutuları ve şamandıralar. Kapı ve kutuların çalışması değişmesin.
+  - **Bitti sayılır:**
+    - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
+    - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
+    - [ ] Oyunda denendi.
+- [ ] **G-37** Maden, asansör ve roket alanı koğuş adasındaki detayda
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Cave`, `Content/Art/MineElevator`, `Content/Art/RocketSilo`
+  - **Sorun:** G-34 ile aynı.
+  - **Yapılacak:** Mağara duvarı ve zemini, sütunlar, dikitler, ahşap destekler, raylar, vagon, sandıklar, fenerler ve roket alanı. Yeni ışık ekleme, kazı ve asansör aynı çalışsın.
+  - **Bitti sayılır:**
+    - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
+    - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
+    - [ ] Oyunda denendi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
