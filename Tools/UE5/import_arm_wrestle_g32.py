@@ -19,7 +19,7 @@ TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 PARENT = "/Game/Art/DormIsland/Materials/M_Dorm_Baked"
 # mesh: (texture set, collision, cheaper far versions)
 MESHES = {
-    "SM_ArmW_SpoolTable": ("SpoolTable", "hull", True),
+    "SM_ArmW_SpoolTable": ("SpoolTable", "drum", True),
     "SM_ArmW_Stool": ("Stool", "hull", True),
     "SM_ArmW_ElbowPad": ("ElbowPad", None, True),
     "SM_ArmW_Peg": ("Peg", None, True),
@@ -93,7 +93,11 @@ def do_props():
             opt.reduction_settings = [unreal.StaticMeshReductionSettings(p, s) for p, s in ((1.0, 1.0), (0.45, 0.22), (0.15, 0.07))]
             sm.set_lods(mesh, opt)
         sm.remove_collisions(mesh)
-        if col:
+        if col == "drum":
+            # one hull would be solid where the seated player's feet are: the farthest version's own triangles (about 1700)
+            mesh.set_editor_property("lod_for_collision", 2)
+            mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        elif col:
             sm.add_simple_collisions(mesh, unreal.ScriptCollisionShapeType.NDOP26)
         EAL.save_asset(PROPS + "/" + n, only_if_is_dirty=False)
         b = mesh.get_bounding_box()

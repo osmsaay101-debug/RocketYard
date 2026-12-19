@@ -482,8 +482,8 @@ void AArmWrestleTable::StandUpFromSide(ACH_Prisoner* Prisoner, int32 Side) const
 			return;
 		}
 	}
-	// nowhere fits around the table: up on the stool's own spot, raised until the standing capsule fits
-	const FVector Stool = GetSideStoolLocation(Side);
+	// nowhere fits around the table: on the stool's side, just clear of the drum, raised until the standing capsule fits
+	const FVector Stool = TM.TransformPosition(FVector(Out * FMath::Max(StoolDistance, 44.f + Radius), 0.f, 0.f));
 	for (float Up = 0.f; Up <= 120.f; Up += 20.f)
 	{
 		const FVector Loc = Stool + FVector(0.f, 0.f, HalfHeight + 3.f + Up);
@@ -1803,6 +1803,24 @@ FVector AArmWrestleTable::ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft)
 	return ToSide(Side, Guess);
 }
 
+bool AArmWrestleTable::IsAtTable(int32 Side, const ACH_Prisoner* P) const
+{
+	if (P->IsLocallyControlled() && !P->IsThirdPerson())
+	{
+		return true; // my body is not drawn
+	}
+	FArmRest Rest;
+	const USkeletalMeshComponent* M = P->GetMesh();
+	const int32 Rig = Side * RigsPerSide + ClaspRig;
+	if (!M || M->GetBoneIndex(RightArmBone) == INDEX_NONE || !ArmRigs.IsValidIndex(Rig) || !GetArmRest(ArmRigs[Rig], Rest))
+	{
+		return true;
+	}
+	const FVector Shoulder = GetActorTransform().InverseTransformPosition(M->GetBoneLocation(RightArmBone));
+	const double Reach = FVector::Dist(Rest.Arm.GetLocation(), Rest.Fore.GetLocation());
+	return FVector::Dist(Shoulder, ToSide(Side, Rest.Fore.GetLocation())) < Reach * 1.35;
+}
+
 void AArmWrestleTable::HideArmBone(int32 Side, USkeletalMeshComponent* M, FName Bone)
 {
 	if (!M || HiddenBones[Side].Contains(Bone) || M->GetBoneIndex(Bone) == INDEX_NONE)
@@ -2307,6 +2325,12 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 	for (int32 s = 0; s < 2; ++s)
 	{
 		SideBody[s] = bSideShown[s] && (OccupiedMask & (1 << s)) ? GetSidePrisoner(s) : nullptr;
+		if (SideBody[s] && LeanPawn[s].Get() != SideBody[s] && !IsAtTable(s, SideBody[s]))
+		{
+			// still sitting down (or the seat has not arrived here yet): his own arms until his shoulder is in reach
+			SideBody[s] = nullptr;
+			ShowArm(s, OpenRig, false);
+		}
 	}
 	for (int32 s = 0; s < 2; ++s)
 	{

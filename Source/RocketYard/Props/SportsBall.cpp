@@ -547,7 +547,15 @@ void ASportsBall::UpdateVisual()
 		FVector Eye, TraceEnd;
 		Holder->GetInteractionTrace(Eye, TraceEnd);
 		const FTransform View(Holder->GetControlRotation(), Eye);
-		const FVector At = View.TransformPosition(Offset);
+		FVector At = View.TransformPosition(Offset);
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(BallHeld), false, Holder);
+		Params.AddIgnoredActor(this);
+		FHitResult Wall;
+		if (GetWorld()->SweepSingleByObjectType(Wall, Eye, At, FQuat::Identity, FCollisionObjectQueryParams(ECC_TO_BITFIELD(ECC_WorldStatic)),
+			FCollisionShape::MakeSphere(BallRadius), Params) && !Wall.bStartPenetrating)
+		{
+			At = FMath::Lerp(Eye, At, FMath::Max(Wall.Time, 0.6f)); // close to a wall: the ball is held nearer, not inside it
+		}
 		const FQuat Tilt = View.GetRotation() * FRotator(14.f * Charge, 0.f, 0.f).Quaternion();
 		Visual->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, 35.f, 0.f).Quaternion());
 		Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());

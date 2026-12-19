@@ -548,6 +548,9 @@ protected:
 	/** The side's right shoulder (table space): the local first-person camera, the body's bone, or a guess;
 	 *  bLeft: the left shoulder instead (the free arm) */
 	FVector ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft = false) const;
+
+	/** The body is seated here on this machine: its shoulder is close enough for the table's arms to start there */
+	bool IsAtTable(int32 Side, const ACH_Prisoner* P) const;
 	/** Hides one animated arm bone of the posed body and what hangs on it (each primitive on its own, no
 	 *  propagation; lights stay), remembering exactly what it hid */
 	void HideArmBone(int32 Side, USkeletalMeshComponent* M, FName Bone);

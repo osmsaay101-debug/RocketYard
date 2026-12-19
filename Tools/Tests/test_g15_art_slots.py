@@ -15,7 +15,7 @@ ART = [
     (unreal.CaveWorkNode, {"crack_mark_mesh": CUBE}),
     (unreal.CookingSpot, {"meat_mesh": SPHERE}),
     (unreal.DiceDealer, {"die_mesh": CUBE}),
-    (unreal.ArmWrestleTable, {"forearm_mesh": CYL}),
+    (unreal.ArmWrestleTable, {"stake_mesh": CYL}),
     (unreal.MineOreNode, {"vein_spot_mesh": SPHERE}),
     (unreal.ChoppableTree, {"notch_mesh": CUBE}),
     (unreal.SmeltingBellows, {"bellows_body_mesh": CUBE}),
