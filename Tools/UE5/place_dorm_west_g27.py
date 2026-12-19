@@ -122,15 +122,15 @@ def do_mats():
     mask = g.node("TextureSampleParameter2D", -900, parameter_name="Mask", texture=unreal.load_asset(TEXS + "/T_Dorm_PitchMask"),
                   sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
     # the worn edge follows the surface's own light and dark grains instead of the soft mask
-    grain = g.op("Multiply", g.op("Subtract", s["Top"][2], 0.55, "G"), 1.1)
-    sharp = g.op("Multiply", g.op("Subtract", g.op("Add", mask, grain, "G"), 0.36), 3.6)
+    grain = g.op("Multiply", g.op("Subtract", 0.8, s["Top"][2], "", "R"), 0.7)
+    sharp = g.op("Multiply", g.op("Subtract", g.op("Add", mask, grain, "G"), 0.30), 3.1)
     worn = g.node("Saturate")
     g.link(sharp, worn)
     col = g.lerp(s["Top"][0], s["Under"][0], worn, "RGB", "RGB")
     nrm = g.lerp(s["Top"][1], s["Under"][1], worn, "RGB", "RGB")
     rgh = g.lerp(s["Top"][2], s["Under"][2], worn, "G", "G")
     occ = g.lerp(s["Top"][2], s["Under"][2], worn, "R", "R")
-    line = g.op("Multiply", mask, g.op("Subtract", 1.0, g.op("Multiply", worn, 0.75)), "R")
+    line = g.op("Multiply", mask, g.op("Subtract", 1.0, g.op("Multiply", worn, 0.35)), "R")
     paint = g.node("VectorParameter", parameter_name="LineColor", default_value=unreal.LinearColor(0.78, 0.76, 0.68, 1.0))
     shade = g.op("Add", g.op("Multiply", s["Top"][2], 0.5, "R"), 0.5)
     col = g.lerp(col, g.op("Multiply", paint, shade), g.op("Multiply", line, 0.88))
@@ -198,7 +198,8 @@ def do_import(only):
     import_textures(sorted(set(texs)))
     if not only or not EAL.does_asset_exist(MATS + "/M_Dorm_GroundBlend"):
         do_mats()
-    sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem)
+    unreal.load_module("StaticMeshEditor")  # a commandlet does not load it by itself
+    sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     for n, c in meshes.items():
         t = unreal.AssetImportTask()
         t.filename, t.destination_path, t.destination_name = SRC + n + ".fbx", DEST, n

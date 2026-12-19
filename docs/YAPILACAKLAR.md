@@ -2110,6 +2110,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda denendi: doğma, sabah koğuşta uyanma, hücreye atılma ve kilit, gardiyan devriyesi.
   - ⚠️ Kısmen: harita ve kod hazır; oyunda denenmedi (kullanıcı deneyecek). Adanın kalan parçaları ayrı maddelerle gelecek.
+- [ ] **G-27** Koğuş adası 2. parça: batı tarafı ve spor alanı — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-27-kogus-adasi-2
+  - **Sahip:** Kişi 3 · **Boyut:** L
+  - **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/dorm_detail_kit.py`, `Tools/Blender/build_dorm_{kitchen,fields,gym}_g27.py`, `Tools/UE5/place_dorm_west_g27.py`, `CookingSpot.*`, `GM_PrisonIsland.cpp`, `AI_GuardPatrol.cpp`, `IslandAmbienceDirector.cpp`
+  - **Sorun:** (2026-12-19, kullanıcı) Adanın batısı boş; modeller detaylı görünmeli (bu bütün koğuş adası için geçerli).
+  - **Yapılacak:**
+    1. Yıpranmış halı saha (iki direkli kale), basketbol yarı sahası, derme çatma mutfak, basit spor aletleri.
+    2. Yemek pişirme variller yerine mutfaktaki mangal ve ocakta; variller yalnızca ateş.
+    3. Gardiyan yolu spor alanının dışından geçsin.
+  - **Bitti sayılır:**
+    - [x] Modeller haritada; yere oturuyor, birbirine ve eski nesnelere girmiyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [ ] Oyunda denendi: görünüş, mutfakta et pişirme, gardiyan devriyesi.
+  - ⚠️ Kısmen: harita ve kod hazır; oyunda denenmedi (kullanıcı deneyecek).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

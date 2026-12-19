@@ -413,8 +413,8 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge, FRotator::ZeroRotator, Params);
 
-	SpawnAt<ACookingSpot>(World, FVector(12150.f, -15750.f, 445.f), 0.f);  // Burn barrel in the dorm yard
-	SpawnAt<ACookingSpot>(World, FVector(15580.f, -14760.f, 155.f), 0.f);  // Burn barrel at the head of the pier
+	SpawnAt<ACookingSpot>(World, FVector(10480.f, -16880.f, 445.f), 0.f);  // G-27: the barrel grill by the dorm kitchen
+	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-02: the casino ship stays out at sea (G-09)
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	SpawnAt<ADiceDealer>(World, FVector(17960.f, -15055.f, 155.f), 90.f);
