@@ -36,7 +36,7 @@ enum class ERYSeatPose : uint8
 	None,
 	Rocket,
 	Boat,
-	/** G-21: a stool (the arm wrestle table): plays the boat's upright sitting pose */
+	/** G-21: a stool (the arm wrestle table): plays the clip that leans over it (G-32) */
 	Stool
 };
 

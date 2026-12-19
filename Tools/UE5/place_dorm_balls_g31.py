@@ -98,18 +98,19 @@ def do_map():
         n = a.get_actor_label()
         if n in FIRE or n.startswith("G31_"):
             if n.startswith("G31_"):
-                spots[n[4:]] = (a.get_actor_location(), a.get_actor_rotation())
+                spots[n[4:]] = (a.get_actor_location() - unreal.Vector(0, 0, a.ball_radius), a.get_actor_rotation())
             gone.append(n)
             sub.destroy_actor(a)
         elif n.endswith("_Dorm_Football") or n.endswith("_Dorm_Basketball"):
-            spots[n.split("_Dorm_")[1]] = (a.get_actor_location(), a.get_actor_rotation())
+            spots[n.split("_Dorm_")[1]] = (a.get_actor_location() - unreal.Vector(0, 0, 11 if "Foot" in n else 12), a.get_actor_rotation())
             gone.append(n)
             sub.destroy_actor(a)
         elif n.endswith("_Dorm_Hoop") or n.endswith("_Dorm_Goal"):
             a.set_editor_property("tags", ["RY_Hoop" if n.endswith("Hoop") else "RY_Goal"])
             log("tagged %s %s" % (n, a.tags))
-    for name, kind, radius, bounce in (("Football", unreal.SportsBallType.FOOTBALL, 11.0, 0.62), ("Basketball", unreal.SportsBallType.BASKETBALL, 12.0, 0.76)):
-        at, rot = spots[name]
+    for name, kind, radius, bounce in (("Football", unreal.SportsBallType.FOOTBALL, 15.0, 0.62), ("Basketball", unreal.SportsBallType.BASKETBALL, 16.0, 0.76)):
+        ground, rot = spots[name]
+        at = ground + unreal.Vector(0, 0, radius)
         a = sub.spawn_actor_from_class(unreal.SportsBall, at, rot)
         a.set_actor_label("G31_" + name)
         a.set_folder_path("DormIsland/West")
@@ -133,10 +134,10 @@ def do_check():
             s = a.get_component_by_class(unreal.SphereComponent)
             log("  mesh %s, sphere %.1f, sounds %d %d" % (m.static_mesh.get_name(), s.get_unscaled_sphere_radius(), len(a.kick_sounds), len(a.bounce_sounds)))
         if "RY_Hoop" in [str(t) for t in a.tags]:
-            # a ball of 12 cm dropped through the ring, and one beside it on the ring
+            # a ball of 16 cm dropped through the ring, and one beside it on the ring
             p = a.get_actor_location()
-            for dx in (0.0, 8.0, 22.0):
-                h = unreal.SystemLibrary.sphere_trace_single(world, p + unreal.Vector(dx, 0, 350), p + unreal.Vector(dx, 0, 40), 12.0,
+            for dx in (0.0, 5.0, 22.0):
+                h = unreal.SystemLibrary.sphere_trace_single(world, p + unreal.Vector(dx, 0, 350), p + unreal.Vector(dx, 0, 40), 16.0,
                                                              unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
                 t = h.to_tuple() if h else None
                 log("  drop at %+.0f cm: %s" % (dx, "stops at height %.0f on %s" % (t[4].z - p.z, t[9].get_actor_label() if t[9] else "?") if t and t[0] else "falls through"))

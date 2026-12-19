@@ -138,6 +138,8 @@ enum class ERYAnimState : uint8
 	/** F5-05: sitting in a rocket seat / on a boat bench */
 	SitRocket,
 	SitBoat,
+	/** G-32: leaning over the arm wrestling table */
+	SitStool,
 	Count UMETA(Hidden)
 };
 
@@ -245,6 +247,9 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip SitBoat;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitStool;
 
 	/** Standing activities picked by FRYAnimInputs::ActIndex (guard watch, point, search, inspect). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")

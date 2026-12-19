@@ -150,12 +150,12 @@ def table(k):
 
 
 def arm_parts(k):
-    return [c for c in table(k).get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ArmPart")]
+    return [c for c in table(k).get_components_by_class(unreal.PoseableMeshComponent) if c.get_name().startswith("ArmRig")]
 
 
 def arms_shown(k):
     parts = arm_parts(k)
-    return len(parts) == 5 and all(c.is_visible() for c in parts)
+    return sum(c.is_visible() for c in parts) == 4
 
 
 def s_arm():
