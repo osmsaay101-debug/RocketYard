@@ -502,6 +502,8 @@ def do_scatter(M, data):
                         taken.setdefault((int(px // 4) + u, int(py // 4) + v), []).append((px, py, (2.6 if "Crag" in name else 1.3) * s))
             lean = 0.35 if big or name in ("MeadowGrass", "Fern", "BeachGrass") else 1.0
             z = float(sample(top, px, py)) - (0.18 * s if big else 0.0)
+            if big and z < 6.0 and np.hypot(px - CRATER[0], py - CRATER[1]) < 17.0:  # the floor of the crater is the rocket site
+                continue
             rows.append([round(float(px) * 100, 1), round(float(py) * 100, 1), round(z * 100, 1), round(float(rng.uniform(0, 360)), 1), round(float(-sample(gx, px, py) * lean), 3),
                          round(float(-sample(gy, px, py) * lean), 3), round(float(s), 3)])
         out[name] = rows
