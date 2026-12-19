@@ -568,7 +568,7 @@ void AGM_PrisonIsland::RunNightRollCall()
 
 bool AGM_PrisonIsland::IsInsideCellblock(const FVector& Location)
 {
-	return FMath::Abs(Location.X - 12150.f) < 620.f && FMath::Abs(Location.Y + 17140.f) < 1010.f;
+	return FMath::Abs(Location.X - 12150.f) < 620.f && FMath::Abs(Location.Y + 17440.f) < 1010.f;
 }
 
 bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
@@ -578,7 +578,7 @@ bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
 
 FVector AGM_PrisonIsland::GetDormWakeLocation() const
 {
-	return FVector(12150.f, -17200.f + FMath::FRandRange(-250.f, 250.f), 446.f + 96.f);
+	return FVector(12150.f, -17500.f + FMath::FRandRange(-250.f, 250.f), 446.f + 96.f);
 }
 
 void AGM_PrisonIsland::SendToSolitary(ACH_Prisoner* Prisoner)

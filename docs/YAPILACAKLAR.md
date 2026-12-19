@@ -2097,6 +2097,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü 0 hatayla derleniyor; dört oyunun kodu repoda yok.
     - [ ] Oyunda dört iş de tek tuşla yapılıyor (host ve istemci).
   - ⚠️ Kısmen: kod hazır ve derlendi; oyunda denenmedi (kullanıcı deneyecek).
+- [ ] **G-26** Koğuş adası 1. parça: bina ve ön alan — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-26-kogus-adasi-1
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Map_Island_Main`, `SM_ConcreteYardPad`, `SM_Dorm_YardMarkings`, `Tools/Blender/build_dorm_yard_g26.py`, `Tools/UE5/place_dorm_yard_g26.py`, `SolitaryCell.cpp`, `GM_PrisonIsland.cpp`, `AI_GuardPatrol.cpp`
+  - **Sorun:** (2026-12-18, kullanıcı) Binanın etrafı hurda dolu, önü dar ve korkulukla kapalı.
+  - **Yapılacak:**
+    1. 7 hurda yığınını kaldır.
+    2. Binayı içindekilerle birlikte 3 m geri al; kapı aynı yöne baksın. Koddaki sabit yerleri de kaydır.
+    3. Öndeki beton alanı ön çite kadar büyüt, önündeki korkuluğu kaldır, 01–08 yoklama çizgilerini koy.
+  - **Bitti sayılır:**
+    - [x] Haritada hurda yığını yok; bina ve içindeki 71 nesne 3 m geride; beton alan kapıdan ön çite 22 m.
+    - [x] Editör modülü 0 hatayla derleniyor.
+    - [ ] Oyunda denendi: doğma, sabah koğuşta uyanma, hücreye atılma ve kilit, gardiyan devriyesi.
+  - ⚠️ Kısmen: harita ve kod hazır; oyunda denenmedi (kullanıcı deneyecek). Adanın kalan parçaları ayrı maddelerle gelecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

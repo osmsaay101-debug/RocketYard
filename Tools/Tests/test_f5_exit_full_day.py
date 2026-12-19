@@ -369,7 +369,7 @@ def c_alarm():
 
 def s_to_dorm():
     # host and client1 go home to the dorm island; client2 stays out on the main island (misses the roll call)
-    for k, loc in ((0, V(12150, -17000, 560)), (1, V(12150, -17400, 560)), (2, V(2000, -6000, 400))):
+    for k, loc in ((0, V(12150, -17300, 560)), (1, V(12150, -17700, 560)), (2, V(2000, -6000, 400))):
         spawn(k).set_actor_location(loc, False, True)
         if k:
             unreal.RYTestLibrary.move_later(T.pawn(k), loc, 0.0)

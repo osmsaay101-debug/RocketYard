@@ -15,11 +15,11 @@ G = unreal.GameplayStatics
 V = unreal.Vector
 S = {}
 
-HINGE = V(12000, -16472, 446)
-DOOR_SHUT = V(12000, -16540, 556)    # the lock box with the door shut
-DOOR_OPEN = V(11932, -16472, 556)    # the lock box with the door folded back
-OUTSIDE = V(12135, -16540, 540)
-INSIDE = V(11850, -16590, 536)
+HINGE = V(12000, -16772, 446)
+DOOR_SHUT = V(12000, -16840, 556)    # the lock box with the door shut
+DOOR_OPEN = V(11932, -16772, 556)    # the lock box with the door folded back
+OUTSIDE = V(12135, -16840, 540)
+INSIDE = V(11850, -16890, 536)
 
 
 def spc(k):

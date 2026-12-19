@@ -21,7 +21,7 @@ VIEWS = [
     ("guard_ship", V(3100, -6800, 450), V(5650, -6800, 250)),
     ("rocket_site", V(-900, 10000, 450), V(-1800, 10000, 300)),
     ("mine_layer1", V(-1800, 3200, -160), V(-1800, 4400, -200)),   # F7-07: 5 lights per mine layer merged into 1
-    ("dorm_corridor", V(12150, -16400, 640), V(12150, -17900, 600)),  # 4 corridor lights -> 2 -> 1 (with the porch)
+    ("dorm_corridor", V(12150, -16700, 640), V(12150, -18200, 600)),  # 4 corridor lights -> 2 -> 1 (with the porch)
     # the places where F7-07's second pass merged map lights (shot before and after)
     ("bridge_checkpoint", V(2600, -14300, 700), V(6600, -14400, 600)),
     ("logging_camp", V(-1200, -4600, 700), V(-2000, -3200, 650)),

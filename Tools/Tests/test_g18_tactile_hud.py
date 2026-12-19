@@ -17,8 +17,8 @@ G = unreal.GameplayStatics
 V = unreal.Vector
 S = {}
 
-CELL_INSIDE = V(11850, -16590, 536)      # from test_g04_cell_lock.py
-CELL_DOOR_SHUT = V(12000, -16540, 556)
+CELL_INSIDE = V(11850, -16890, 536)      # from test_g04_cell_lock.py
+CELL_DOOR_SHUT = V(12000, -16840, 556)
 
 
 def guard(fn):
