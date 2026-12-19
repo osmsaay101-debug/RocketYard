@@ -2168,11 +2168,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Saha ve pota var ama toplar yerinden oynamıyor. Koğuş binasının önünde artık istenmeyen bir ateş var.
   - **Yapılacak:** Ateşi (varil, ışık, ses) kaldır. Futbol topu gövdeyle itilerek sürülsün, [G] ile güçlü vurulsun. Basketbol topu [G] ile ele alınsın, [G] basılı tutulunca güç dolsun, bırakınca bakılan yere atılsın. Fizik ve sonuç sunucuda.
   - **Bitti sayılır:**
-    - [ ] Ateş haritada yok.
-    - [ ] Editör modülü derleniyor.
+    - [x] Ateş haritada yok.
+    - [x] Editör modülü derleniyor.
     - [ ] Futbol topu itilerek sürülüyor, [G] ile güçlü vuruluyor (oyunda).
     - [ ] Basketbol topu [G] ile alınıyor, basılı tutma süresine göre atılıyor, potadan geçiyor (oyunda).
     - [ ] Misafir oyuncuda da çalışıyor (oyunda).
+  - ⚠️ Kısmen: oyunda denenmedi (tek kişi ve misafirle), kullanıcı deneyecek. Vuruş ve sekme sesleri gerçek top kaydı değil, beğenilmezse değişecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

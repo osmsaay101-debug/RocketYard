@@ -23,6 +23,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Carry")
 	void Server_DropCarriedActor();
 
+	/** Server only, no RPC: the caller has checked that the prisoner may take this actor (G-31: the ball's own rules) */
+	void AttachCheckedActor(AActor* TargetActor);
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Carry")
 	AActor* GetCarriedActor() const { return CarriedActor.Get(); }
 

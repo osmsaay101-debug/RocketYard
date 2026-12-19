@@ -1,0 +1,554 @@
+#include "Props/SportsBall.h"
+
+#include "Camera/CameraComponent.h"
+#include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/SphereComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
+#include "Environment/SeaWaterVolume.h"
+#include "Kismet/GameplayStatics.h"
+#include "PhysicalMaterials/PhysicalMaterial.h"
+#include "Player/CH_Prisoner.h"
+#include "Sound/SoundAttenuation.h"
+#include "Sound/SoundBase.h"
+#include "Tactile/RYTactileComponent.h"
+
+namespace
+{
+	// SM_Dorm_Hoop's origin is on the ground under the middle of the ring
+	const FName BallHoopTag(TEXT("RY_Hoop"));
+	const FName BallGoalTag(TEXT("RY_Goal"));
+	constexpr float HoopRingZ = 305.f;
+	constexpr float HoopNetLength = 42.f;
+	constexpr float HoopRingRadius = 22.5f;
+	const FName BallLeftHand(TEXT("LeftHand"));
+	const FName BallRightHand(TEXT("RightHand"));
+}
+
+ASportsBall::ASportsBall()
+{
+	PrimaryActorTick.bCanEverTick = true;
+	// After the characters have moved and posed, so a held ball does not lag behind the hands
+	PrimaryActorTick.TickGroup = TG_PostPhysics;
+	bReplicates = true;
+	SetReplicatingMovement(true);
+	SetNetUpdateFrequency(60.f);
+	SetMinNetUpdateFrequency(10.f);
+
+	Body = CreateDefaultSubobject<USphereComponent>(TEXT("Body"));
+	Body->InitSphereRadius(BallRadius);
+	Body->SetMobility(EComponentMobility::Movable);
+	Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+	Body->SetCollisionObjectType(ECC_PhysicsBody);
+	Body->SetCollisionResponseToAllChannels(ECR_Block);
+	Body->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore); // bodies move the ball through TouchBodies: no tripping over it
+	Body->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
+	Body->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	Body->SetGenerateOverlapEvents(false);
+	Body->SetCanEverAffectNavigation(false);
+	Body->CanCharacterStepUpOn = ECB_No;
+	Body->BodyInstance.bUseCCD = true; // 20 m/s against thin posts and fences
+	Body->SetNotifyRigidBodyCollision(true);
+	Body->SetLinearDamping(0.35f);
+	Body->SetAngularDamping(0.6f);
+	SetRootComponent(Body);
+
+	Visual = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Visual"));
+	Visual->SetupAttachment(Body);
+	Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Visual->SetCanEverAffectNavigation(false);
+
+	Hands = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hands"));
+	Hands->SetupAttachment(Body);
+	Hands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hands->SetCanEverAffectNavigation(false);
+	Hands->SetCastShadow(false);
+	Hands->SetVisibility(false);
+}
+
+void ASportsBall::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	Body->SetSphereRadius(BallRadius);
+	Visual->SetStaticMesh(BallMesh);
+	Hands->SetStaticMesh(HandsMesh);
+}
+
+void ASportsBall::BeginPlay()
+{
+	Super::BeginPlay();
+
+	Home = GetActorTransform();
+	if (NetTime < 0.0) // the server's first position can arrive before this
+	{
+		NetLocation = Home.GetLocation();
+		NetRotation = Home.GetRotation();
+	}
+
+	if (!HasAuthority())
+	{
+		return; // a client's copy never simulates: it follows OnRep_ReplicatedMovement
+	}
+
+	BallMaterial = NewObject<UPhysicalMaterial>(this);
+	BallMaterial->Friction = 0.6f;
+	BallMaterial->Restitution = Bounciness;
+	BallMaterial->bOverrideRestitutionCombineMode = true;
+	BallMaterial->RestitutionCombineMode = EFrictionCombineMode::Max;
+	Body->SetPhysMaterialOverride(BallMaterial);
+	Body->SetMassOverrideInKg(NAME_None, 0.5f);
+	Body->OnComponentHit.AddDynamic(this, &ASportsBall::OnBodyHit);
+	Body->SetSimulatePhysics(true);
+
+	if (BallType == ESportsBallType::Basketball)
+	{
+		TArray<AActor*> Found;
+		UGameplayStatics::GetAllActorsWithTag(this, BallHoopTag, Found);
+		Hoops.Append(Found);
+	}
+}
+
+ACH_Prisoner* ASportsBall::GetHolder() const
+{
+	return Cast<ACH_Prisoner>(GetAttachParentActor());
+}
+
+ASportsBall* ASportsBall::FindInReach(const ACH_Prisoner* Prisoner, float ExtraReach)
+{
+	UWorld* World = Prisoner ? Prisoner->GetWorld() : nullptr;
+	if (!World)
+	{
+		return nullptr;
+	}
+	const FVector From = Prisoner->GetActorLocation();
+	const FVector Facing = FRotator(0.f, Prisoner->GetControlRotation().Yaw, 0.f).Vector();
+
+	ASportsBall* Best = nullptr;
+	float BestDist = MAX_flt;
+	for (TActorIterator<ASportsBall> It(World); It; ++It)
+	{
+		if (It->GetAttachParentActor())
+		{
+			continue;
+		}
+		const FVector To = It->GetActorLocation() - From;
+		const float Dist = To.Size2D();
+		if (Dist > It->Reach + ExtraReach || Dist >= BestDist || FMath::Abs(To.Z) > 170.f)
+		{
+			continue;
+		}
+		if (Dist > 70.f + ExtraReach && (Facing | To.GetSafeNormal2D()) < 0.2f)
+		{
+			continue; // behind the back
+		}
+		FCollisionQueryParams Params(SCENE_QUERY_STAT(BallReach), false, Prisoner);
+		Params.AddIgnoredActor(*It);
+		if (World->LineTraceTestByChannel(From, It->GetActorLocation(), ECC_Visibility, Params))
+		{
+			continue; // behind a wall
+		}
+		Best = *It;
+		BestDist = Dist;
+	}
+	return Best;
+}
+
+void ASportsBall::SetBallVelocity(const FVector& Velocity)
+{
+	Body->WakeRigidBody();
+	Body->SetPhysicsLinearVelocity(Velocity);
+}
+
+void ASportsBall::Kick(const ACH_Prisoner* Kicker)
+{
+	if (!HasAuthority() || !Kicker || GetAttachParentActor() || !Body->IsSimulatingPhysics())
+	{
+		return;
+	}
+	const FRotator Look = Kicker->GetControlRotation();
+	// Looking down at the ball keeps it low, straight ahead lifts it a little, looking up lobs it
+	const float Lift = FMath::Clamp(FRotator::NormalizeAxis(Look.Pitch) + 14.f, 5.f, 42.f);
+	const FVector Dir = FRotator(Lift, Look.Yaw, 0.f).Vector();
+	const FVector Run = Kicker->GetVelocity() * FVector(0.3f, 0.3f, 0.f);
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	IgnoredBody = Kicker;
+	IgnoreUntil = Now + 0.4;
+	LastTouchTime = Now;
+	SetBallVelocity(Dir * KickSpeed + Run);
+	// rolls forward about the axis across the kick
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(FVector::UpVector, Dir).GetSafeNormal() * 1400.f);
+	Multicast_Sound(static_cast<uint8>(EBallSound::Kick), 1.f);
+}
+
+void ASportsBall::Throw(ACH_Prisoner* Thrower, float Charge)
+{
+	if (!HasAuthority() || !Thrower || GetHolder() != Thrower)
+	{
+		return;
+	}
+	const FVector Eye = Thrower->GetActorLocation() + FVector(0.f, 0.f, Thrower->BaseEyeHeight);
+	const FVector Dir = Thrower->GetControlRotation().Vector();
+
+	// Let go a little before the face, never inside a wall
+	FVector From = Eye + Dir * 55.f + FVector(0.f, 0.f, 6.f);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BallThrow), false, Thrower);
+	Params.AddIgnoredActor(this);
+	FHitResult Wall;
+	const FCollisionObjectQueryParams Solid(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+	if (GetWorld()->SweepSingleByObjectType(Wall, Eye, From, FQuat::Identity, Solid, FCollisionShape::MakeSphere(BallRadius), Params))
+	{
+		From = Wall.bStartPenetrating ? Eye : FVector(Wall.Location);
+	}
+
+	Thrower->GetCarryComponent()->Server_DropCarriedActor();
+	SetActorLocation(From, false, nullptr, ETeleportType::TeleportPhysics);
+
+	const float Speed = FMath::Lerp(MinThrowSpeed, MaxThrowSpeed, FMath::Clamp(Charge, 0.f, 1.f));
+	const double Now = GetWorld()->GetTimeSeconds();
+	IgnoredBody = Thrower;
+	IgnoreUntil = Now + 0.5;
+	LastTouchTime = Now;
+	SetBallVelocity(Dir * Speed + FVector(0.f, 0.f, Speed * ThrowLift) + Thrower->GetVelocity() * FVector(0.5f, 0.5f, 0.f));
+	// back spin, as a real shot has
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::CrossProduct(Dir, FVector::UpVector).GetSafeNormal() * 500.f);
+}
+
+void ASportsBall::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (HasAuthority())
+	{
+		ServerTick(DeltaSeconds);
+	}
+	else if (!GetAttachParentActor() && NetTime >= 0.0)
+	{
+		FollowServer(DeltaSeconds);
+	}
+
+	UpdateVisual();
+}
+
+void ASportsBall::FollowServer(float DeltaSeconds)
+{
+	// The server's last position, moved on with its last speed for the time since then and for the way here. Beside the
+	// own body the way back counts too: that body is already further on this machine than on the server.
+	float Delay = 0.f;
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC && PC->PlayerState)
+	{
+		const APawn* Own = PC->GetPawn();
+		const bool bBesideMe = Own && FVector::DistSquared(Own->GetActorLocation(), NetLocation) < FMath::Square(300.f);
+		Delay = PC->PlayerState->GetPingInMilliseconds() * 0.001f * (bBesideMe ? 1.f : 0.5f);
+	}
+	const float Since = static_cast<float>(GetWorld()->GetTimeSeconds() - NetTime);
+	const float Age = FMath::Min(Since, 0.15f) + FMath::Min(Delay, 0.2f);
+	FVector Target = NetLocation + NetVelocity * Age;
+	Target.Z = NetLocation.Z + NetVelocity.Z * FMath::Min(Age, 0.06f); // a bounce cannot be foreseen: not through the ground
+
+	const FVector Here = GetActorLocation();
+	if (FVector::DistSquared(Here, Target) > FMath::Square(400.f))
+	{
+		SetActorLocationAndRotation(Target, NetRotation);
+		return;
+	}
+	// Goes along at the ball's own speed; only what is left is blended away, so a rolling ball does not trail behind
+	const FVector Carried = Since < 0.15f ? FVector(Here + NetVelocity * DeltaSeconds) : Here;
+	SetActorLocationAndRotation(FMath::VInterpTo(Carried, Target, DeltaSeconds, 14.f), FMath::QInterpTo(GetActorQuat(), NetRotation, DeltaSeconds, 18.f));
+}
+
+void ASportsBall::PostNetReceive()
+{
+	Super::PostNetReceive();
+	// The engine switches the physics of a client's copy on with the first update it gets
+	if (!HasAuthority() && Body->IsSimulatingPhysics())
+	{
+		Body->SetSimulatePhysics(false);
+	}
+}
+
+void ASportsBall::OnRep_ReplicatedMovement()
+{
+	// Not Super: it would switch this copy's own physics on
+	const FRepMovement& Rep = GetReplicatedMovement();
+	NetLocation = Rep.Location;
+	NetVelocity = Rep.LinearVelocity;
+	NetRotation = Rep.Rotation.Quaternion();
+	NetTime = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
+}
+
+bool ASportsBall::CanKeepHolding(const ACH_Prisoner* Holder) const
+{
+	const URYTactileComponent* Tactile = Holder->GetTactileComponent();
+	return Holder->GetCarriedActor() == this && !Holder->IsTased() && !Holder->IsGettingUp() && !Holder->IsSeated() && !Holder->IsAdminSpectating()
+		&& Holder->GetEquippedToolSlot() == 0 && !Holder->GetHeldFloppingFish() && !(Tactile && Tactile->GetActiveStation());
+}
+
+void ASportsBall::ServerTick(float DeltaSeconds)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (ACH_Prisoner* Holder = GetHolder())
+	{
+		LastTouchTime = Now;
+		LostTime = 0.f;
+		HolderSpot = Holder->GetActorLocation();
+		if (!CanKeepHolding(Holder))
+		{
+			if (Holder->GetCarriedActor() == this)
+			{
+				Holder->GetCarryComponent()->Server_DropCarriedActor();
+			}
+			else
+			{
+				DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+			}
+			PutDownSafely();
+		}
+		return;
+	}
+	if (!Body->IsSimulatingPhysics())
+	{
+		PutDownSafely(); // the holder left the game with the ball in the hands
+	}
+
+	TouchBodies();
+	PassThroughNet(DeltaSeconds);
+
+	const FVector At = GetActorLocation();
+	const float FromHome = FVector::Dist(At, Home.GetLocation());
+	const bool bLost = FromHome > HomeRadius || At.Z < USeaWaterLibrary::GetSeaLevelZ(this);
+	LostTime = bLost ? LostTime + DeltaSeconds : 0.f;
+	if (LostTime > 3.f || (Now - LastTouchTime > ReturnAfter && FromHome > 300.f))
+	{
+		GoHome();
+	}
+}
+
+void ASportsBall::PutDownSafely()
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BallPutDown), false, this);
+	const FCollisionObjectQueryParams Solid(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+	FHitResult Wall;
+	if (GetWorld()->SweepSingleByObjectType(Wall, HolderSpot, GetActorLocation(), FQuat::Identity, Solid, FCollisionShape::MakeSphere(BallRadius), Params))
+	{
+		SetActorLocation(Wall.bStartPenetrating ? HolderSpot : FVector(Wall.Location), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	if (!Body->IsSimulatingPhysics())
+	{
+		Body->SetSimulatePhysics(true);
+	}
+	SetBallVelocity(FVector::ZeroVector);
+}
+
+void ASportsBall::GoHome()
+{
+	LostTime = 0.f;
+	LastTouchTime = GetWorld()->GetTimeSeconds();
+	SetActorLocationAndRotation(Home.GetLocation() + FVector(0.f, 0.f, 5.f), Home.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	SetBallVelocity(FVector::ZeroVector);
+	Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+}
+
+void ASportsBall::TouchBodies()
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	{
+		const ACharacter* Person = *It;
+		const UCapsuleComponent* Capsule = Person->GetCapsuleComponent();
+		if (!Capsule || !Capsule->IsQueryCollisionEnabled() || (Person == IgnoredBody.Get() && Now < IgnoreUntil))
+		{
+			continue;
+		}
+		const float PersonRadius = Capsule->GetScaledCapsuleRadius();
+		const float HalfShaft = Capsule->GetScaledCapsuleHalfHeight_WithoutHemisphere();
+		const FVector Center = Capsule->GetComponentLocation();
+		const FVector Ball = Body->GetComponentLocation();
+		const float Up = Ball.Z - Center.Z;
+		if (FMath::Abs(Up) > HalfShaft + PersonRadius + BallRadius)
+		{
+			continue;
+		}
+		FVector Away = Ball - (Center + FVector(0.f, 0.f, FMath::Clamp(Up, -HalfShaft, HalfShaft)));
+		if (Up < -HalfShaft)
+		{
+			Away.Z = 0.f; // at the feet the body counts as upright, so the ball is never pressed into the ground
+		}
+		const float Dist = Away.Size();
+		const float Touch = PersonRadius + BallRadius + 3.f;
+		if (Dist > Touch)
+		{
+			continue;
+		}
+		const FVector Normal = Dist > 1.f ? Away / Dist : Person->GetActorForwardVector();
+
+		const FVector PersonVelocity = Person->GetVelocity();
+		const FVector PersonDir = PersonVelocity.GetSafeNormal2D();
+		const float PersonSpeed = PersonVelocity.Size2D();
+		const FVector Velocity = Body->GetPhysicsLinearVelocity();
+		const float Into = (Velocity - PersonVelocity) | Normal;
+		FVector Wanted = Velocity;
+		const bool bAtWall = Now - WallTime < 0.12;
+		if (PersonSpeed > 30.f && (PersonDir | Normal) > 0.1f)
+		{
+			// Walking into it: the ball goes along, mostly where the body goes, a bit faster than the body
+			const FVector Dir = (PersonDir * 0.65f + Normal.GetSafeNormal2D() * 0.35f).GetSafeNormal2D();
+			const float Speed = PersonSpeed * DribbleLead + 40.f;
+			if ((Velocity | Dir) < Speed)
+			{
+				Wanted = Dir * Speed + FVector(0.f, 0.f, Velocity.Z);
+				if (const float IntoWall = Wanted | WallNormal; bAtWall && IntoWall < 0.f)
+				{
+					Wanted -= WallNormal * IntoWall; // along the wall, not into it again and again
+				}
+				LastPushTime = Now;
+			}
+		}
+		else if (Into < 0.f)
+		{
+			// It flies or rolls into somebody: bounces off a little
+			Wanted = Velocity - Normal * Into * 1.35f;
+			if (Into < -250.f)
+			{
+				Multicast_Sound(static_cast<uint8>(EBallSound::Bounce), FMath::Clamp(-Into / 1200.f, 0.2f, 1.f));
+			}
+		}
+		if (Dist < Touch - 3.f)
+		{
+			FVector Out = Normal * (Touch - 3.f - Dist);
+			if (const float IntoWall = Out | WallNormal; bAtWall && IntoWall < 0.f)
+			{
+				Out -= WallNormal * IntoWall;
+			}
+			SetActorLocation(Ball + Out, true, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (!Wanted.Equals(Velocity, 1.f))
+		{
+			LastTouchTime = Now;
+			SetBallVelocity(Wanted);
+		}
+	}
+}
+
+void ASportsBall::PassThroughNet(float DeltaSeconds)
+{
+	for (const AActor* Hoop : Hoops)
+	{
+		if (!IsValid(Hoop))
+		{
+			continue;
+		}
+		const FVector Local = Hoop->GetActorTransform().InverseTransformPosition(GetActorLocation());
+		if (Local.Size2D() > HoopRingRadius || Local.Z > HoopRingZ || Local.Z < HoopRingZ - HoopNetLength)
+		{
+			continue;
+		}
+		FVector Velocity = Body->GetPhysicsLinearVelocity();
+		if (Velocity.Z < 0.f)
+		{
+			const float Keep = FMath::Exp(-14.f * DeltaSeconds);
+			Velocity.X *= Keep;
+			Velocity.Y *= Keep;
+			Velocity.Z = FMath::Max(Velocity.Z, -330.f);
+			SetBallVelocity(Velocity);
+		}
+	}
+}
+
+void ASportsBall::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
+{
+	const float Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s
+	const bool bHoop = OtherActor && OtherActor->ActorHasTag(BallHoopTag);
+	const bool bGoal = OtherActor && OtherActor->ActorHasTag(BallGoalTag);
+
+	if (bGoal && OtherActor->GetActorTransform().InverseTransformPosition(GetActorLocation()).Y < -BallRadius)
+	{
+		// Behind the line it is the net: it catches the ball instead of throwing it back
+		SetBallVelocity(Body->GetPhysicsLinearVelocity() * FVector(0.3f, 0.3f, 0.8f));
+		return;
+	}
+
+	const double Now = GetWorld()->GetTimeSeconds();
+	const FVector FromWall = (GetActorLocation() - Hit.ImpactPoint).GetSafeNormal();
+	const bool bWall = FMath::Abs(FromWall.Z) < 0.5f;
+	if (bWall)
+	{
+		WallNormal = FromWall.GetSafeNormal2D();
+		WallTime = Now;
+	}
+	if (bWall && Now - LastPushTime < 0.2)
+	{
+		return; // squeezed between a body and the wall: no rattling
+	}
+	if (Change > 120.f && Now >= NextSoundTime)
+	{
+		NextSoundTime = Now + 0.09;
+		Multicast_Sound(static_cast<uint8>(bHoop || bGoal ? EBallSound::Metal : EBallSound::Bounce), FMath::Clamp(Change / 1400.f, 0.08f, 1.f));
+	}
+}
+
+void ASportsBall::Multicast_Sound_Implementation(uint8 Kind, float Strength)
+{
+	const EBallSound Which = static_cast<EBallSound>(Kind);
+	USoundBase* Sound = MetalSound;
+	if (Which != EBallSound::Metal)
+	{
+		const TArray<TObjectPtr<USoundBase>>& List = Which == EBallSound::Kick ? KickSounds : BounceSounds;
+		Sound = List.Num() > 0 ? List[FMath::RandHelper(List.Num())].Get() : nullptr;
+	}
+	if (Sound && GetNetMode() != NM_DedicatedServer)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Sound, GetActorLocation(), FMath::Clamp(Strength, 0.f, 1.f), FMath::FRandRange(0.95f, 1.06f), 0.f, SoundAttenuation);
+	}
+}
+
+void ASportsBall::UpdateVisual()
+{
+	const ACH_Prisoner* Holder = GetHolder();
+	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
+	if (Hands->IsVisible() != bOwnView)
+	{
+		Hands->SetVisibility(bOwnView);
+	}
+	if (!Holder)
+	{
+		if (bWasHeld)
+		{
+			bWasHeld = false;
+			Visual->SetRelativeLocationAndRotation(FVector::ZeroVector, FRotator::ZeroRotator);
+		}
+		return;
+	}
+	bWasHeld = true;
+	NetTime = -1.0; // a position from before the pick-up must not pull the ball back after the throw
+
+	if (bOwnView)
+	{
+		// Own view: in front of the camera; charging pulls it back and up
+		const float Charge = Holder->GetInteractionComponent()->GetBallCharge();
+		FVector Offset(54.f - 9.f * Charge, 0.f, -22.f + 3.f * Charge);
+		if (Charge >= 1.f)
+		{
+			Offset += FMath::VRand() * 0.25f; // full power: the hands tremble
+		}
+		FVector Eye, TraceEnd;
+		Holder->GetInteractionTrace(Eye, TraceEnd);
+		const FTransform View(Holder->GetControlRotation(), Eye);
+		const FVector At = View.TransformPosition(Offset);
+		const FQuat Tilt = View.GetRotation() * FRotator(14.f * Charge, 0.f, 0.f).Quaternion();
+		Visual->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, 35.f, 0.f).Quaternion());
+		Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());
+	}
+	else if (const USkeletalMeshComponent* Mesh = Holder->GetMesh())
+	{
+		const FVector Palms = (Mesh->GetBoneLocation(BallLeftHand) + Mesh->GetBoneLocation(BallRightHand)) * 0.5f;
+		const FRotator Facing(0.f, Holder->GetActorRotation().Yaw, 0.f);
+		Visual->SetWorldLocationAndRotation(Palms + Facing.Vector() * (BallRadius * 0.6f) + FVector(0.f, 0.f, BallRadius * 0.5f), Facing);
+	}
+}
