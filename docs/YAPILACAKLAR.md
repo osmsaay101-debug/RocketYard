@@ -2223,9 +2223,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** G-34 ile aynı.
   - **Yapılacak:** Mağara duvarı ve zemini, sütunlar, dikitler, ahşap destekler, raylar, vagon, sandıklar, fenerler ve roket alanı. Yeni ışık ekleme, kazı ve asansör aynı çalışsın.
   - **Bitti sayılır:**
-    - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
+    - [x] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
     - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: mağara açısı 4,78 → 5,30–5,52 ms (hedef tutmadı, biraz ağırlaştı; 11,71 ms'lik ilk ölçüm bir daha çıkmadı). Ana ada açıları G-34–G-37 sonrası 6,25 → 6,46 ms. Oyunda kazı, asansör, ocak ve roket denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
