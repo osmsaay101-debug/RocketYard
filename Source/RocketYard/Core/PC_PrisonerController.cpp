@@ -227,13 +227,14 @@ void APC_PrisonerController::Server_SellItemsToNightBoat_Implementation(APirateB
 
 void APC_PrisonerController::HandleBoatSale(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>* Lines, bool bSendToSharedVault, float RequestedMarkupPercent)
 {
-	// Who: this prisoner's own controller and pawn. How far: the server measures 5 m. How often: one haggle per 0.4 s.
+	// Who: this prisoner's own controller and pawn. How far: aboard the boat and within 5 m of the trader, measured by the
+	// server. How often: one haggle per 0.4 s.
 	APawn* MyPawn = GetPawn();
 	if (!BoatActor || !MyPawn || !BoatActor->bIsPresent)
 	{
 		return;
 	}
-	if (FVector::Dist(MyPawn->GetActorLocation(), BoatActor->GetActorLocation()) > 500.f)
+	if (FVector::Dist(MyPawn->GetActorLocation(), BoatActor->GetActorLocation()) > 500.f || !BoatActor->Voyage->IsAboard(MyPawn))
 	{
 		return;
 	}
@@ -266,7 +267,7 @@ void APC_PrisonerController::HandleBoatSale(APirateBoatBase* BoatActor, const TA
 void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault)
 {
 	APawn* MyPawn = GetPawn();
-	if (!MarketShip || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), MarketShip->GetActorLocation()) > 500.f)
+	if (!MarketShip || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), MarketShip->GetActorLocation()) > 500.f || !MarketShip->Voyage->IsAboard(MyPawn))
 	{
 		return;
 	}

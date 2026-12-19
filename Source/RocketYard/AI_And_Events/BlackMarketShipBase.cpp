@@ -17,9 +17,12 @@
 
 namespace
 {
-	// On the dorm pier next to the moored black market ship
+	// Where the stall stands on a map without the ship
 	const FVector MarketSpot(22600.f, -15030.f, 155.f);
 	constexpr float MarketYaw = 90.f;
+	// G-09: the stall on the ship, in the hull's space (Tools/UE5/ship_interiors_g09.json)
+	const FVector StallOnDeck(0.f, 0.f, 0.f);
+	constexpr float StallYaw = 0.f;
 }
 
 ABlackMarketShipBase::ABlackMarketShipBase()
@@ -42,12 +45,10 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 	StallMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StallMesh"));
 	StallMesh->SetupAttachment(Root);
 	StallMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CrateFinder(TEXT("/Game/Art/Cave/SM_Cave_CrateStack.SM_Cave_CrateStack"));
-	if (CrateFinder.Succeeded())
-	{
-		StallMesh->SetStaticMesh(CrateFinder.Object);
-		StallMesh->SetRelativeScale3D(FVector(0.62f));
-	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CounterFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_Counter_BlackMarket.SM_Ship_Counter_BlackMarket"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BoardingFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_BlackMarket_Boarding.SM_Ship_BlackMarket_Boarding"));
+	StallMesh->SetStaticMesh(CounterFinder.Object);
+	BoardingMesh = BoardingFinder.Object;
 
 	SmugglerMesh = FDockNpc::Create(this, Root, FVector(0.f, 105.f, 0.f));
 	InteractBox = FDockNpc::CreateInteractBox(this, Root, FVector(0.f, 45.f, 85.f), FVector(62.f, 105.f, 90.f));
@@ -71,12 +72,13 @@ void ABlackMarketShipBase::BeginPlay()
 	{
 		SetActorLocationAndRotation(MarketSpot, FRotator(0.f, MarketYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	}
-	// G-02: the ship moored next to the stall sails in and out (every machine finds the same map actors)
+	// G-02: the ship sails in and out (every machine finds the same map actors); G-09: with the stall on its deck
 	Voyage->HomeBerth = 1;
 	Voyage->BerthGap = 860.f;
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_BlackMarket")) }, NAME_None, true);
 	Voyage->OnVoyageChanged.AddDynamic(this, &ABlackMarketShipBase::HandleVoyageChanged);
-	Voyage->OnBerthChanged.AddUObject(this, &ABlackMarketShipBase::UpdateStall);
+	Voyage->AddPassenger(this, FTransform(FRotator(0.f, StallYaw, 0.f), StallOnDeck));
+	Voyage->SetBoarding(BoardingMesh);
 	OnRep_IsDocked();
 }
 
@@ -108,17 +110,12 @@ void ABlackMarketShipBase::SetTonight(bool bTonight)
 
 void ABlackMarketShipBase::UpdateStall()
 {
-	FVector At = FVector::ZeroVector;
-	FRotator Rot = FRotator::ZeroRotator;
-	const bool bBerth = Voyage->GetStall(At, Rot);
-	if (bBerth)
+	SmugglerMesh->SetVisibility(bIsDocked || Voyage->GetNumBoatActors() > 0); // he is on board all the way
+	StallLight->SetVisibility(bIsDocked);
+	if (SmugglerMesh->IsVisible())
 	{
-		SetActorLocationAndRotation(At, Rot, false, nullptr, ETeleportType::TeleportPhysics);
+		FDockNpc::PlayIdle(SmugglerMesh);
 	}
-	// the stalls are shared with the other boats; without berths or the ship model (test maps) the closed stall stays
-	const bool bHere = bIsDocked || Voyage->GetVoyageState() != EBoatVoyageState::Away || !bBerth || Voyage->GetNumBoatActors() == 0;
-	SetActorHiddenInGame(!bHere);
-	SetActorEnableCollision(bHere);
 }
 
 void ABlackMarketShipBase::HandleVoyageChanged(EBoatVoyageState NewState)
@@ -137,9 +134,7 @@ void ABlackMarketShipBase::Tick(float DeltaSeconds)
 	// G-02: the ship casts off before dawn, so the pier is empty when the day starts
 	if (HasAuthority() && bWantedTonight && Voyage->GetNumBoatActors() > 0)
 	{
-		const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
-		if (IslandState && IslandState->CurrentPhase == EDayPhase::Night
-			&& IslandState->GetPhaseTimeRemaining() <= Voyage->LeaveSeconds + LeaveBeforeDawnSeconds)
+		if (Voyage->IsTimeToLeave(LeaveBeforeDawnSeconds))
 		{
 			SetTonight(false);
 		}
@@ -158,12 +153,6 @@ void ABlackMarketShipBase::SetDocked(bool bNewDocked)
 void ABlackMarketShipBase::OnRep_IsDocked()
 {
 	UpdateStall();
-	SmugglerMesh->SetVisibility(bIsDocked);
-	StallLight->SetVisibility(bIsDocked);
-	if (bIsDocked)
-	{
-		FDockNpc::PlayIdle(SmugglerMesh);
-	}
 }
 
 void ABlackMarketShipBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -178,13 +167,17 @@ void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 {
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
 	{
-		if (bIsDocked)
+		if (bIsDocked && !Voyage->IsAboard(PC->GetPawn()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Alisveris gemide: rampadan gemiye bin.")), ENotifySeverity::Info);
+		}
+		else if (bIsDocked)
 		{
 			PC->Client_OpenBlackMarketUI(this);
 		}
 		else
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa bu gece iskelede degil. En gec iki gecede bir gelir.")));
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa bu gece gelmedi. En gec iki gecede bir gelir.")));
 		}
 	}
 }

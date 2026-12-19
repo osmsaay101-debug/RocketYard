@@ -88,6 +88,9 @@ public:
 	/** G-02: the black market's id in ActiveNightBoatIds */
 	static FName BlackMarketBoatId() { return FName(TEXT("BlackMarket")); }
 
+	/** G-09: the casino ship's id in ActiveNightBoatIds */
+	static FName CasinoBoatId() { return FName(TEXT("Casino")); }
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|State")
 	bool IsBoatTonight(FName BoatId) const { return !BoatId.IsNone() && ActiveNightBoatIds.Contains(BoatId); }
 

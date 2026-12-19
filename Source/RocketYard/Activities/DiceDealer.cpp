@@ -12,7 +12,10 @@
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "AI_And_Events/CasinoShipBase.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
@@ -21,6 +24,7 @@
 ADiceDealer::ADiceDealer()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true; // it is hidden while the ship is away
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -49,12 +53,31 @@ void ADiceDealer::BeginPlay()
 {
 	Super::BeginPlay();
 	FDockNpc::PlayIdle(DealerMesh);
+	OnRep_TableIndex();
+}
+
+void ADiceDealer::OnRep_TableIndex()
+{
+	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
+	{
+		It->TakeTablesAboard();
+	}
+}
+
+const ACasinoShipBase* ADiceDealer::FindShip() const
+{
+	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
+	{
+		return It->HasShip() ? *It : nullptr;
+	}
+	return nullptr;
 }
 
 bool ADiceDealer::IsOpen() const
 {
 	const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
-	return IslandState && IslandState->CurrentPhase == EDayPhase::Night;
+	const ACasinoShipBase* Ship = FindShip();
+	return IslandState && IslandState->CurrentPhase == EDayPhase::Night && (!Ship || Ship->Voyage->IsDocked());
 }
 
 void ADiceDealer::Interact_Implementation(AController* Interactor)
@@ -64,7 +87,8 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	if (!CanPlay(Player))
+	const ACasinoShipBase* Ship = FindShip();
+	if (!CanPlay(Player) || (Ship && !Ship->Voyage->IsAboard(Player->GetPawn())))
 	{
 		if (Player)
 		{

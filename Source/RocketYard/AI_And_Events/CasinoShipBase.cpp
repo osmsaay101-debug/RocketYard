@@ -1,5 +1,16 @@
 #include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
+#include "Activities/DiceDealer.h"
+#include "EngineUtils.h"
+
+namespace
+{
+	// the dealer's feet on the casino deck, in the hull's space
+	const FTransform DealerOnDeck[ACasinoShipBase::NumDiceTables] = {
+		FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, 0.f, 0.f)),
+		FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, 0.f, 0.f)),
+	};
+}
 
 const FVector ACasinoShipBase::PierSpot(17600.f, -15030.f, 155.f);
 
@@ -7,6 +18,7 @@ ACasinoShipBase::ACasinoShipBase()
 {
 	bReplicates = true;
 	bAlwaysRelevant = true;
+	PrimaryActorTick.bCanEverTick = true;
 
 	USceneComponent* Root = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	RootComponent = Root;
@@ -18,6 +30,53 @@ void ACasinoShipBase::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// Every machine finds the same map actors; the voyage stays Away (hidden, no collision) until G-09 sends it
+	// Every machine finds the same map actors
+	Voyage->HomeBerth = 1;
+	Voyage->bOnlyHomeBerth = true; // the gangplank is on one side only
+	Voyage->BerthGap = 720.f;
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_Casino")), FName(TEXT("SM_Boat_Casino_Games")), FName(TEXT("SM_Boat_Gangplank")) }, NAME_None, true);
+	TakeTablesAboard();
+}
+
+bool ACasinoShipBase::HasShip() const
+{
+	return Voyage->GetNumBoatActors() > 0;
+}
+
+void ACasinoShipBase::TakeTablesAboard()
+{
+	for (TActorIterator<ADiceDealer> It(GetWorld()); It; ++It)
+	{
+		if (It->TableIndex >= 0 && It->TableIndex < NumDiceTables)
+		{
+			Voyage->AddPassenger(*It, DealerOnDeck[It->TableIndex]);
+		}
+	}
+}
+
+void ACasinoShipBase::SetTonight(bool bTonight)
+{
+	if (!HasAuthority() || !HasShip())
+	{
+		return;
+	}
+	bWantedTonight = bTonight;
+	if (bTonight)
+	{
+		Voyage->StartArrive();
+	}
+	else
+	{
+		Voyage->StartLeave();
+	}
+}
+
+void ACasinoShipBase::Tick(float DeltaSeconds)
+{
+	Super::Tick(DeltaSeconds);
+
+	if (HasAuthority() && bWantedTonight && Voyage->IsTimeToLeave(LeaveBeforeDawnSeconds))
+	{
+		SetTonight(false);
+	}
 }

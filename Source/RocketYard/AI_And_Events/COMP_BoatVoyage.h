@@ -32,7 +32,7 @@ class UStaticMesh;
  *
  * Only the state and the server time it started replicate. Every machine finds the same map actors and computes
  * the same pose from those two values, so the motion is smooth everywhere and costs no movement replication.
- * The bob is visual only and is skipped on a dedicated server.
+ * The bob is visual only, is skipped on a dedicated server and dies down as the boat moors (G-09: people walk aboard).
  *
  * The mooring is where the boat stands on the map. F5-12: when the map has a route for the boat (ABoatRouteActor,
  * matched by the hull mesh) it follows the route's arrival and departure splines. Otherwise arrival comes from behind
@@ -40,6 +40,7 @@ class UStaticMesh;
  * heading; leaving pushes off to the sea side while turning and goes back out the same way.
  * G-28: a night boat moors at one of the dorm pier's berths (ABoatRouteActor::Berth) that the server gives it for the night;
  * its place on the map is then only where it waits.
+ * G-09: a moored boat lays out its gangplank; whoever is still aboard when it casts off is put back on the pier.
  * While it sails, every machine but a dedicated server leaves a foam wake on the water (visual only).
  */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
@@ -93,11 +94,20 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
 	int32 GetBerth() const { return BerthIndex; }
 
-	/** G-28: every machine: the boat got another berth */
-	FSimpleMulticastDelegate OnBerthChanged;
+	/** G-09, every machine: something inside the boat that is not on the map (the trader with his counter, a dice table):
+	 *  it sails with the boat and is hidden with it. Place: relative to the hull. Call after SetBoatActors. */
+	void AddPassenger(AActor* Passenger, const FTransform& PlaceOnHull);
 
-	/** G-28: the place of this boat's stall on the pier; false when the map has no berths */
-	bool GetStall(FVector& OutLocation, FRotator& OutRotation) const;
+	/** G-09, every machine: the gangplank, in the hull's own space and made for a pier on the hull's +Y side (mirrored
+	 *  for the other side). It shows and can be walked on only while the boat is moored. */
+	void SetBoarding(UStaticMesh* Mesh);
+
+	/** G-09: stands in the boat (not on the pier or the gangplank); true when the map has no model for this boat */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	bool IsAboard(const AActor* Who) const;
+
+	/** G-09 (server): time to cast off so that the boat is gone by dawn. Warns the people aboard shortly before. */
+	bool IsTimeToLeave(float SecondsBeforeDawn);
 
 	/** Every machine: the map actors that are this boat. By static mesh names, or by actor tag when MeshNames is empty.
 	 *  The sea side (XY) points from the pier to the water on the boat's side: from the owner to the boat when
@@ -253,6 +263,22 @@ private:
 
 	void SetState(EBoatVoyageState NewState);
 	double ServerNow() const;
+	struct FPassenger
+	{
+		TWeakObjectPtr<AActor> Actor;
+		FTransform OnHull;
+	};
+	TArray<FPassenger> Passengers;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Gangplank;
+	/** Lays the gangplank out or takes it in, on the side where the pier is */
+	void UpdateGangplank();
+	/** Server: whoever is aboard or on the gangplank goes back on the pier */
+	void EvacuateToPier();
+	double NextEvacuation = 0.0;
+	bool bWarnedAboard = false;
+	/** Moored and in place: nothing moves any more */
+	bool bSettled = false;
 	/** Pose of the lead piece for the current state and age */
 	FTransform ComputeLeadPose(float Age) const;
 	void ApplyPose(const FTransform& Lead, bool bShow);

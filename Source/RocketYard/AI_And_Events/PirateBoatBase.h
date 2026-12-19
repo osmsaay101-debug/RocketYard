@@ -15,7 +15,6 @@ class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UCOMP_BoatVoyage;
-class UMaterialInterface;
 class UStaticMesh;
 class USceneComponent;
 
@@ -147,7 +146,8 @@ protected:
 	/** F5-01: the trader wants to be here tonight (server) */
 	bool bWantedTonight = false;
 
-	/** G-28: every machine: puts the stall at tonight's berth and shows it only while the boat is here */
+	/** Every machine: G-09: the trader stands in the boat, sails with it and is hidden with it (UCOMP_BoatVoyage); what is
+	 *  left here is who is seen and, without a boat model (test maps), the stall that always stays */
 	void UpdateStall();
 
 	UFUNCTION()
@@ -173,16 +173,13 @@ protected:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> NightLookParts;
 
+	/** G-09, per boat (null: the boat has its own): the trader's counter, the gangplank, and mast, flag and lanterns */
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> KitCube;
+	TArray<TObjectPtr<UStaticMesh>> CounterMeshes;
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> KitCylinder;
+	TArray<TObjectPtr<UStaticMesh>> BoardingMeshes;
 	UPROPERTY()
-	TObjectPtr<UStaticMesh> KitSphere;
-	UPROPERTY()
-	TObjectPtr<UMaterialInterface> KitGlowMat;
-	UPROPERTY()
-	TObjectPtr<UMaterialInterface> KitPaintMat;
+	TArray<TObjectPtr<UStaticMesh>> NightKitMeshes;
 
 public:
 	/** F5-11 (tests): how many night-look parts this boat carries */
