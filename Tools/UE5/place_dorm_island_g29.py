@@ -79,12 +79,12 @@ class G(Graph):
 
     def masks(self, name, uv):
         return self.node("TextureSampleParameter2D", -900, parameter_name=name, texture=unreal.load_asset(TEXS + "/" + name),
-                         sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR) if uv is None else self._uvtex(name, uv)
+                         sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS) if uv is None else self._uvtex(name, uv)
 
     def _uvtex(self, name, uv):
         self.count = getattr(self, "count", 0) + 1
         n = self.node("TextureSampleParameter2D", -900, parameter_name="%s_%d" % (name, self.count), texture=unreal.load_asset(TEXS + "/" + name),
-                      sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_LINEAR_COLOR)
+                      sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_MASKS)
         self.link(uv, n, "UVs")
         return n
 
@@ -324,6 +324,7 @@ def do_map(_):
 
 def do_check(_):
     sub, world = base.load()
+    unreal.AutomationLibrary.finish_loading_before_screenshot()                    # freshly built meshes have no collision until then
     acts = sub.get_all_level_actors()
     land = {a for a in acts if a.get_actor_label() in GROUND or a.get_actor_label().startswith("G29_DormIsland_Cliff")}
     rest = [a for a in acts if a not in land]

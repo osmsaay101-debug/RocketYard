@@ -713,9 +713,9 @@ def do_scatter(C):
         print("[ISLAND] %s: %d" % (name, done))
 
     outside = lambda x, y, g, d, s, f: (g > 0.55) & (d > 0.5) & (f > 0.8) & (s < 0.95)
-    sow("ShoreBush", 46, 1.0, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (f > 1.7) & (x < 144), (0.7, 1.25), 0.06, 0.7)
+    sow("ShoreBush", 80, 0.6, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (f > 1.7) & (x < 144), (0.7, 1.25), 0.06, 0.7)
     sow("Fern", 60, 0.7, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (f > 1.4) & (up > 0.2), (0.7, 1.2), 0.04, 0.8)
-    sow("BeachVine", 16, 1.4, lambda x, y, g, b, w, z, d, up, s, f: (x > 139) & (g < 0.5) & (z > 1.9) & (z < 3.9) & (d > 3) & (s < 0.5), (0.8, 1.2), 0.0, 1.0)
+    sow("BeachVine", 16, 1.4, lambda x, y, g, b, w, z, d, up, s, f: (x > 139) & (g < 0.5) & (z > 1.9) & (z < 3.9) & (d > 3) & (s < 0.5), (0.8, 1.2), 0.05, 1.0)
     sow("BeachGrass", 210, 0.35, lambda x, y, g, b, w, z, d, up, s, f: (x > 137.5) & (z > 2.0) & (d > 0.6) & (s < 0.9) & (fbm(x / 4, y / 4, 91, 2) > 0.02), (0.7, 1.25), 0.03, 0.6)
     sow("GrassTuftA", 1500, 0.2, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (b < 0.7), (0.6, 1.25), 0.03, 0.9)
     sow("GrassTuftB", 1700, 0.2, lambda x, y, g, b, w, z, d, up, s, f: outside(x, y, g, d, s, f) & (b < 0.8), (0.7, 1.3), 0.02, 1.0)
