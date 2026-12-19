@@ -2163,6 +2163,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: oyunda denenmedi. Sekiz açının ortalaması 1080p'de 7,8 ms'den 6,9 ms'ye indi (G-29'dan önceki ada: 6,4 ms); ölçüm `Tools/UE5/measure_dorm_view_g30.py` ile, oyun açılmadan.
 
+- [ ] **G-31** Oynanabilir futbol ve basketbol topu, koğuş önündeki ateşin kaldırılması — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-31-toplar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Source/RocketYard/Props/SportsBall.*`, `Source/RocketYard/Player/COMP_PrisonerInteraction.*`, `CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `Map_Island_Main`
+  - **Sorun:** Saha ve pota var ama toplar yerinden oynamıyor. Koğuş binasının önünde artık istenmeyen bir ateş var.
+  - **Yapılacak:** Ateşi (varil, ışık, ses) kaldır. Futbol topu gövdeyle itilerek sürülsün, [G] ile güçlü vurulsun. Basketbol topu [G] ile ele alınsın, [G] basılı tutulunca güç dolsun, bırakınca bakılan yere atılsın. Fizik ve sonuç sunucuda.
+  - **Bitti sayılır:**
+    - [ ] Ateş haritada yok.
+    - [ ] Editör modülü derleniyor.
+    - [ ] Futbol topu itilerek sürülüyor, [G] ile güçlü vuruluyor (oyunda).
+    - [ ] Basketbol topu [G] ile alınıyor, basılı tutma süresine göre atılıyor, potadan geçiyor (oyunda).
+    - [ ] Misafir oyuncuda da çalışıyor (oyunda).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
