@@ -48,20 +48,21 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CounterFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_Counter_BlackMarket.SM_Ship_Counter_BlackMarket"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BoardingFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_BlackMarket_Boarding.SM_Ship_BlackMarket_Boarding"));
 	StallMesh->SetStaticMesh(CounterFinder.Object);
+	StallMesh->SetCullDistance(9000.f);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BoardingLeftFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_BlackMarket_BoardingLeft.SM_Ship_BlackMarket_BoardingLeft"));
 	BoardingMesh = BoardingFinder.Object;
 	BoardingLeftMesh = BoardingLeftFinder.Object;
 
-	SmugglerMesh = FDockNpc::Create(this, Root, FVector(0.f, 105.f, 0.f));
-	InteractBox = FDockNpc::CreateInteractBox(this, Root, FVector(0.f, 45.f, 85.f), FVector(62.f, 105.f, 90.f));
+	SmugglerMesh = FDockNpc::Create(this, Root, FVector(0.f, 100.f, 0.f));
+	InteractBox = FDockNpc::CreateInteractBox(this, Root, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f));
 
 	StallLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("StallLight"));
 	StallLight->SetupAttachment(Root);
-	StallLight->SetRelativeLocation(FVector(35.f, 45.f, 190.f));
+	StallLight->SetRelativeLocation(FVector(0.f, -80.f, 244.f));
 	StallLight->SetIntensityUnits(ELightUnits::Lumens);
-	StallLight->SetIntensity(800.f);
-	StallLight->SetAttenuationRadius(480.f);
-	StallLight->SetLightColor(FLinearColor(0.72f, 0.35f, 1.f));
+	StallLight->SetIntensity(1500.f);
+	StallLight->SetAttenuationRadius(600.f);
+	StallLight->SetLightColor(FLinearColor(1.f, 0.6f, 0.3f));
 	StallLight->SetCastShadows(false);
 }
 
@@ -176,6 +177,14 @@ void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 		else if (bIsDocked)
 		{
 			PC->Client_OpenBlackMarketUI(this);
+		}
+		else if (Voyage->GetVoyageState() == EBoatVoyageState::Arriving)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi yanasiyor, birazdan acilir.")), ENotifySeverity::Info);
+		}
+		else if (Voyage->GetVoyageState() == EBoatVoyageState::Leaving)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi kalkti, Kara Borsa kapandi.")), ENotifySeverity::Info);
 		}
 		else
 		{

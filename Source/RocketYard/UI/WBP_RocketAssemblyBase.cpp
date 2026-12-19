@@ -196,7 +196,7 @@ void UWBP_RocketAssemblyBase::UpdateAssemblyWidgets()
 		{
 			const TArray<FName> Missing = RocketSite->GetMissingParts(GetOwningPlayer<APC_PrisonerController>());
 			Line = Missing.Num() > 0
-				? FString::Printf(TEXT("EKSIK: %s. Iskeledeki Kara Borsa'dan al."), *ARocketSiteBase::GetPartNames(Missing))
+				? FString::Printf(TEXT("EKSIK: %s. Kara Borsa gemisinden al."), *ARocketSiteBase::GetPartNames(Missing))
 				: FString(TEXT("Parca hazir. Paneli kapat, tezgahta [E] ile montaja basla."));
 			if (RocketSite->StageTasksDone > 0)
 			{

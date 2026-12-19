@@ -13,6 +13,7 @@
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "Player/CashPickupActor.h"
 #include "Player/CH_Prisoner.h"
 #include "Components/SplineComponent.h"
 #include "Environment/SeaWaterVolume.h"
@@ -302,6 +303,7 @@ void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh)
 		Gangplank->SetMobility(EComponentMobility::Movable);
 		Gangplank->SetupAttachment(Hull->GetRootComponent());
 		Gangplank->SetCollisionProfileName(TEXT("BlockAll"));
+		Gangplank->SetCullDistance(15000.f);
 		Gangplank->RegisterComponent();
 	}
 	BoardingRight = Mesh;
@@ -310,13 +312,30 @@ void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh)
 	UpdateGangplank();
 }
 
+bool UCOMP_BoatVoyage::IsPlankPiece(const AActor* Piece)
+{
+	const AStaticMeshActor* A = Cast<AStaticMeshActor>(Piece);
+	const UStaticMesh* Mesh = A && A->GetStaticMeshComponent() ? A->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	return Mesh && Mesh->GetName().Contains(TEXT("Gangplank"));
+}
+
 void UCOMP_BoatVoyage::UpdateGangplank()
 {
+	const bool bOut = VoyageState == EBoatVoyageState::Docked;
+	// the club and the casino ship bring their plank as a map actor of their own: pulled in under way too
+	for (const FBoatPiece& Piece : Boats)
+	{
+		AActor* A = Piece.Actor.Get();
+		if (IsPlankPiece(A))
+		{
+			A->SetActorHiddenInGame(!(bOut && bShown));
+			A->SetActorEnableCollision(bOut && bShown);
+		}
+	}
 	if (!Gangplank)
 	{
 		return;
 	}
-	const bool bOut = VoyageState == EBoatVoyageState::Docked;
 	if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
 	{
 		const bool bPierOnRight = Moored.InverseTransformPosition(Berth->GetActorLocation()).Y >= 0.0;
@@ -355,16 +374,22 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		ACH_Prisoner* Prisoner = *It;
-		const UObject* Floor = Prisoner->GetMovementBaseObject();
-		const bool bOnPlank = Floor && Floor == Gangplank;
+		if (Prisoner->IsAdminSpectating())
+		{
+			continue;
+		}
+		// on the plank, or on any piece that sails with the boat
+		const UActorComponent* Floor = Cast<UActorComponent>(Prisoner->GetMovementBaseObject());
+		const bool bOnPlank = Floor && (Floor == Gangplank || Boats.ContainsByPredicate([Floor](const FBoatPiece& Piece) { return Piece.Actor.Get() == Floor->GetOwner(); }));
 		if (!bOnPlank && !IsAboard(Prisoner))
 		{
 			continue;
 		}
 		// along the middle of the pier beside the boat, one step apart
-		const float Along = ((Row % 2) ? 1.f : -1.f) * 110.f * ((Row + 1) / 2) + BerthIndex * 55.f;
+		const float Along = ((Row % 2) ? 1.f : -1.f) * 110.f * ((Row + 1) / 2);
 		++Row;
-		FVector At = Berth->GetActorLocation() + Berth->GetActorForwardVector() * Along;
+		// both boats leave at once: each one's people stand on its own half of the pier
+		FVector At = Berth->GetActorLocation() + Berth->GetActorForwardVector() * Along + Berth->GetSeaSide() * 60.f;
 		At.Z = Berth->StallPoint->GetComponentLocation().Z + Prisoner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f;
 		if (Prisoner->GetCharacterMovement())
 		{
@@ -450,6 +475,20 @@ void UCOMP_BoatVoyage::StartLeave()
 	if (VoyageState == EBoatVoyageState::Docked || VoyageState == EBoatVoyageState::Arriving)
 	{
 		EvacuateToPier();
+		// cash dropped aboard would hang over the water
+		if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
+		{
+			int32 Wad = 0;
+			for (TActorIterator<ACashPickupActor> It(GetWorld()); It; ++It)
+			{
+				if (IsAboard(*It))
+				{
+					FVector At = Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * (55.f + 45.f * (Wad++ % 8));
+					At.Z = Berth->StallPoint->GetComponentLocation().Z + 14.f;
+					It->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+		}
 		SetState(EBoatVoyageState::Leaving);
 	}
 }
@@ -788,6 +827,10 @@ void UCOMP_BoatVoyage::ApplyPose(const FTransform& Lead, bool bShow)
 	}
 	const bool bChanged = bShow != bShown;
 	bShown = bShow;
+	if (bChanged)
+	{
+		UpdateGangplank(); // the loop above has just shown the plank pieces as well
+	}
 	if (bChanged)
 	{
 		SyncAttachedVisibility();

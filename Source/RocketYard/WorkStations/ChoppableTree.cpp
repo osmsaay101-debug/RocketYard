@@ -41,19 +41,9 @@ AFallenLogPickup::AFallenLogPickup()
 	LogMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
 	LogMesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (CylFinder.Succeeded())
-	{
-		LogMesh->SetStaticMesh(CylFinder.Object);
-		LogMesh->SetRelativeRotation(FRotator(90.f, 0.f, 0.f));
-		LogMesh->SetRelativeScale3D(FVector(0.32f, 0.32f, 1.15f));
-	}
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> BarkMatFinder(TEXT("/Game/Art/Materials/M_Bark_Tex.M_Bark_Tex"));
-	if (BarkMatFinder.Succeeded())
-	{
-		LogMesh->SetMaterial(0, BarkMatFinder.Object);
-	}
+	// it lies along X, 115 cm long
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LogFinder(TEXT("/Game/Art/MainIsland/Nature/SM_Nature_Log.SM_Nature_Log"));
+	LogMesh->SetStaticMesh(LogFinder.Object);
 }
 
 void AFallenLogPickup::BeginPlay()
@@ -244,41 +234,12 @@ AChoppableTree::AChoppableTree()
 
 	StumpMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StumpMesh"));
 	StumpMesh->SetupAttachment(RootPivot);
-	StumpMesh->SetRelativeLocation(FVector(0.f, 0.f, 26.f));
-	StumpMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.54f));
 	StumpMesh->SetCollisionProfileName(TEXT("BlockAll"));
 	StumpMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	StumpMesh->SetVisibility(false);
 
-	StumpTopMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StumpTopMesh"));
-	StumpTopMesh->SetupAttachment(RootPivot);
-	StumpTopMesh->SetRelativeLocation(FVector(0.f, 0.f, 53.5f));
-	StumpTopMesh->SetRelativeScale3D(FVector(0.90f, 0.90f, 0.03f));
-	StumpTopMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	StumpTopMesh->SetVisibility(false);
-
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> StumpCylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	if (StumpCylFinder.Succeeded())
-	{
-		StumpMesh->SetStaticMesh(StumpCylFinder.Object);
-		StumpTopMesh->SetStaticMesh(StumpCylFinder.Object);
-	}
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StumpBarkFinder(TEXT("/Game/Art/Materials/M_Bark_Tex.M_Bark_Tex"));
-	if (StumpBarkFinder.Succeeded())
-	{
-		StumpMesh->SetMaterial(0, StumpBarkFinder.Object);
-	}
-
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> StumpCutFinder(TEXT("/Game/Art/WorkZones/Materials/M_Work_CutLogEnd.M_Work_CutLogEnd"));
-	if (StumpCutFinder.Succeeded())
-	{
-		StumpTopMesh->SetMaterial(0, StumpCutFinder.Object);
-	}
-	else if (StumpBarkFinder.Succeeded())
-	{
-		StumpTopMesh->SetMaterial(0, StumpBarkFinder.Object);
-	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StumpFinder(TEXT("/Game/Art/MainIsland/Nature/SM_Nature_Stump.SM_Nature_Stump"));
+	StumpMesh->SetStaticMesh(StumpFinder.Object);
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> ChopSfx(TEXT("/Game/Audio/Environment/SC_Wood_Chop.SC_Wood_Chop"));
 	if (ChopSfx.Succeeded())
@@ -342,12 +303,7 @@ void AChoppableTree::FitStumpToTrunk()
 	if (StumpMesh)
 	{
 		const FVector S = StumpMesh->GetRelativeScale3D();
-		StumpMesh->SetRelativeScale3D(FVector(TrunkRadius / 50.f, TrunkRadius / 50.f, S.Z));
-	}
-	if (StumpTopMesh)
-	{
-		const FVector S = StumpTopMesh->GetRelativeScale3D();
-		StumpTopMesh->SetRelativeScale3D(FVector((TrunkRadius - 2.f) / 50.f, (TrunkRadius - 2.f) / 50.f, S.Z));
+		StumpMesh->SetRelativeScale3D(FVector(TrunkRadius / 30.f, TrunkRadius / 30.f, S.Z));
 	}
 }
 
@@ -415,7 +371,8 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 			const float T = FMath::Clamp(Elapsed / FallDuration, 0.f, 1.f);
 			const float FallDeg = T * T * 86.f;
 			const FVector LocalFall = GetActorTransform().InverseTransformVectorNoScale(FallDirWorld);
-			TreeMesh->SetRelativeRotation(SavedInitialRot + FRotator(-LocalFall.X * FallDeg, 0.f, LocalFall.Y * FallDeg));
+			// the tilt comes on top of the mesh's own yaw (the dorm trees have one)
+			TreeMesh->SetRelativeRotation(FRotator(-LocalFall.X * FallDeg, 0.f, LocalFall.Y * FallDeg).Quaternion() * SavedInitialRot.Quaternion());
 			TreeMesh->SetRelativeScale3D(SavedInitialScale);
 		}
 		else if (TreeState == ETreeState::Regrowing)
@@ -438,10 +395,6 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 	{
 		StumpMesh->SetVisibility(bStumpShown);
 		StumpMesh->SetCollisionEnabled(bStumpShown ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-	}
-	if (StumpTopMesh)
-	{
-		StumpTopMesh->SetVisibility(bStumpShown);
 	}
 	if (bPlayEffects && TreeState == ETreeState::Falling && TreeFallSound && URYTactileFX::ShowsCosmetics(this))
 	{
@@ -686,7 +639,7 @@ void AChoppableTree::Tick(float DeltaTime)
 		if (TreeMesh && TreeState == ETreeState::Standing)
 		{
 			const float Wobble = FMath::Sin(HitWobbleTimer * 55.f) * (HitWobbleTimer / 0.28f) * 4.5f;
-			TreeMesh->SetRelativeRotation(SavedInitialRot + FRotator(Wobble, 0.f, Wobble * 0.7f));
+			TreeMesh->SetRelativeRotation(FRotator(Wobble, 0.f, Wobble * 0.7f).Quaternion() * SavedInitialRot.Quaternion());
 			if (HitWobbleTimer <= 0.f)
 			{
 				TreeMesh->SetRelativeRotation(SavedInitialRot);

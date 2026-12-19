@@ -277,6 +277,7 @@ private:
 	TObjectPtr<UStaticMesh> BoardingLeft;
 	/** Lays the gangplank out or takes it in, on the side where the pier is */
 	void UpdateGangplank();
+	static bool IsPlankPiece(const AActor* Piece);
 	/** Server: whoever is aboard or on the gangplank goes back on the pier */
 	void EvacuateToPier();
 	double NextEvacuation = 0.0;

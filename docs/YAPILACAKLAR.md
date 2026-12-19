@@ -1891,6 +1891,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
     - [ ] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_03_boat_patience`, `test_f5_12_boat_routes`, `test_f7_07_lights`, `test_f7_09_eight_players`, yeni `test_g09_boat_interiors` ve F0-08 duman testi geçiyor.
+  - **2026-12-20 kararı (kullanıcı):** İskelede satıcı ya da etkileşim yok; hepsi yanaşan geminin içinde. Kumar gemisi bazı geceler gelir, içindeki iki masa aynı anda oynanır.
+  - ⚠️ Kısmen: kod ve modeller yazıldı, derlendi, yürüme yolları editörde ölçüldü (26 yol). Oyunda ve iki oyuncuyla denenmedi. Blackjack, slot ve rulet yok; iki zar masası var.
 - [x] **G-10** Fener üçüncü şahıs pozu: fener kalça hizasında, ışın baştan çıkıyor — ✅ 2026-12-17 · Kişi 1 · 729b30a · PR #63
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`, `Player/COMP_PrisonerTools.cpp` (ışının yeri)
@@ -2196,9 +2198,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-19, kullanıcı) Koğuş adası detaylandı, haritanın kalanı eski ve basit görünüyor.
   - **Yapılacak:** Çimen, kum, toprak yol ve volkan kayası dokuları, düzgün kıyı geçişi, detaylı ağaç, kütük, kaya ve yer bitkileri. Çizim yükü artmasın.
   - **Bitti sayılır:**
-    - [ ] Editör resimlerinde yakın ve uzak görünüş koğuş adasıyla aynı düzeyde.
+    - [x] Editör resimlerinde yakın ve uzak görünüş koğuş adasıyla aynı düzeyde.
     - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: çizim süresi 10 açının ortalamasında 6,80 → 6,25 ms; mağara açısı sayılmazsa 6,25 → 6,38 ms (+%2). Tüm bitkiler gizlenince kazanç en fazla 0,2 ms. Oyunda ağaç kesme, yürüyüş ve gardiyan yolu denenmedi.
 - [ ] **G-35** Ana ada: balık, odun ve çiftlik alanları koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-35-is-alanlari
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/WorkZones`, `Content/Art/MapOverhaul/Farm`
   - **Sorun:** G-34 ile aynı; iş alanlarının modelleri düz ve boyasız duruyor.

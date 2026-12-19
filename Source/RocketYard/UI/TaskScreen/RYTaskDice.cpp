@@ -709,7 +709,7 @@ void FView::UpdateCup(FCup& C, double dt, int Who)
 				// refused: the cup comes back with the dice in it and the chips go home
 				Go(StRefused);
 				Message(Refused == ErrNoMoney ? L"Cebindeki para bu bahse yetmiyor"
-					: Refused == ErrClosed ? L"Krupiye: Sabah oldu, zar masası kapandı"
+					: Refused == ErrClosed ? L"Krupiye: Gemi kalkıyor, zar masası kapandı"
 					: Refused == ErrTooFast ? L"Zarlar henüz durmadı, bir saniye bekle"
 					: Refused == ErrNoAnswer ? L"Krupiye görmedi, tekrar at"
 					: L"Krupiye bu bahsi kabul etmedi");
@@ -929,7 +929,7 @@ void FView::UpdateRound()
 		if (bIdle)
 		{
 			bCard = false;
-			ShowResult(L"MASA KAPANDI", L"Krupiye: Sabah oldu, zar masası kapandı.", Fmt(L"Cebinde $%d", Coins), "#8FB4E0");
+			ShowResult(L"MASA KAPANDI", L"Krupiye: Gemi kalkıyor, zar masası kapandı.", Fmt(L"Cebinde $%d", Coins), "#8FB4E0");
 			Snd(ERYTaskSfx::Thud, 0.5, 0.7);
 		}
 	}

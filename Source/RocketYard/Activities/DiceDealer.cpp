@@ -316,6 +316,7 @@ void ADiceDealer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ADiceDealer, LastRoll);
+	DOREPLIFETIME(ADiceDealer, TableIndex);
 }
 
 int32 ADiceDealer::GetShownFace(int32 DieIndex) const

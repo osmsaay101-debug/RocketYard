@@ -42,7 +42,7 @@ namespace
 		{ TEXT("Mafia"),    TEXT("Mafya Teknesi"),    FVector(17500.f, -14765.f, 155.f), -90.f, 0, false, 680.f,
 			TEXT("Rich"), TEXT("Mafia"), FVector(232.38f, 0.f, 135.f), -90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 		{ TEXT("Dancer"),   TEXT("Dansoz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f, 1, true,  810.f, // the gangplank is on one side only
-			nullptr, nullptr, FVector(-135.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(50.f, 135.f, 65.f) },
+			nullptr, nullptr, FVector(-120.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(60.f, 135.f, 65.f) },
 		{ TEXT("Stoner"),   TEXT("Esrarkes Teknesi"), FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f,
 			TEXT("Weed"), TEXT("Stoner"), FVector(-119.44f, 0.f, 61.39f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f, 1, false, 660.f,
@@ -72,10 +72,10 @@ namespace
 		float Radius;
 	};
 	const FNightLight NightLights[] = {
-		{ 0, FVector(-157.14f, 0.f, 304.76f), FLinearColor(1.f, 0.95f, 0.85f), 2500.f, 700.f },
-		{ 2, FVector(-261.11f, -83.33f, 355.56f), FLinearColor(0.02f, 1.f, 0.06f), 3000.f, 800.f },
-		{ 3, FVector(130.f, 100.f, 300.f), FLinearColor(1.f, 0.55f, 0.2f), 4500.f, 700.f },
-		{ 3, FVector(130.f, -100.f, 300.f), FLinearColor(1.f, 0.55f, 0.2f), 4500.f, 700.f },
+		{ 0, FVector(114.29f, 0.f, 264.29f), FLinearColor(1.f, 0.9f, 0.75f), 2500.f, 800.f },
+		{ 2, FVector(-50.f, 0.f, 261.11f), FLinearColor(0.6f, 1.f, 0.5f), 2000.f, 800.f },
+		{ 3, FVector(-12.5f, -5.f, 200.f), FLinearColor(1.f, 0.68f, 0.36f), 1500.f, 700.f },
+		{ 3, FVector(165.f, 0.f, 235.f), FLinearColor(1.f, 0.68f, 0.36f), 1500.f, 700.f },
 	};
 
 	UStaticMesh* FindShipMesh(const TCHAR* Format, const TCHAR* Name)
@@ -205,6 +205,7 @@ void APirateBoatBase::OnRep_BoatIndex()
 			if (CounterMeshes[BoatIndex])
 			{
 				TradeCrate->SetStaticMesh(CounterMeshes[BoatIndex]);
+				TradeCrate->SetCullDistance(9000.f);
 			}
 			InteractBox->SetRelativeLocation(Spot.BoxCenter);
 			InteractBox->SetBoxExtent(Spot.BoxExtent);

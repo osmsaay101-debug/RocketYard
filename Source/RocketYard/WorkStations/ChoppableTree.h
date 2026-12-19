@@ -103,10 +103,6 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UStaticMeshComponent> StumpMesh;
 
-	/** Freshly cut wood ring cap on top of the stump */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	TObjectPtr<UStaticMeshComponent> StumpTopMesh;
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UCapsuleComponent> TrunkCollider;
 
