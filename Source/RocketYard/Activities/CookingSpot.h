@@ -35,9 +35,10 @@ struct FRYCookState
 };
 
 /**
- * Grill fish meat over a burn barrel (G-25: one key). [E] puts one fish meat on the grill; after CookSeconds it is cooked
- * and heals the player who put it on. If that player walked off, left or was taken away, it stays on the grill and the
- * next [E] eats it. One meat at a time. After curfew the smell brings the nearest guard.
+ * A place in the dorm kitchen where fish meat cooks: the barrel grill's grate and the stove's pan, both meshes in the map
+ * (G-27). The actor stands so that GrillOffset is where the meat lies. One key (G-25): [E] puts one fish meat on; after
+ * CookSeconds it is cooked and heals the player who put it on. If that player walked off, left or was taken away, it stays
+ * there and the next [E] eats it. One meat at a time. After curfew the smell brings the nearest guard.
  */
 UCLASS()
 class ROCKETYARD_API ACookingSpot : public AActor, public IInteractableInterface
@@ -72,13 +73,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0"))
 	float UseRange = 450.f;
 
-	/** Where the meat sits over the barrel, relative to the actor */
+	/** Where the meat lies, relative to the actor */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking")
-	FVector GrillOffset = FVector(0.f, 0.f, 126.f);
-
-	/** The barrel's rim, where the grate's two legs stand */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking")
-	float GrillRimHeight = 98.f;
+	FVector GrillOffset = FVector(0.f, 0.f, 90.f);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<UStaticMesh> MeatMesh;
@@ -110,7 +107,7 @@ private:
 	void Eat(APC_PrisonerController* Player);
 	/** Server: after curfew the smell brings the nearest guard */
 	void SmellAtNight(APC_PrisonerController* Player);
-	void BuildGrill();
+	void BuildMeat();
 	void UpdateCookVisuals(float DeltaSeconds);
 
 	UPROPERTY(Transient)

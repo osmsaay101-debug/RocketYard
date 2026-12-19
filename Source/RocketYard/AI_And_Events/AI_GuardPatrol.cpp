@@ -175,8 +175,10 @@ void AAI_GuardPatrol::BeginPlay()
 		if (AGM_PrisonIsland::IsOnDormIsland(HomeLocation))
 		{
 			Post = EGuardPost::Dorm;
-			// The placed route cuts through the cellblock; walk the yard and its east side instead
-			PatrolWaypoints = { FVector(11600.f, -15800.f, 540.f), FVector(13000.f, -15800.f, 540.f), FVector(13000.f, -17300.f, 540.f), FVector(13000.f, -15800.f, 540.f) };
+			// The placed route cuts through the cellblock; walk the yard, pass between the door and the gym (G-27) and look
+			// down the east side instead
+			PatrolWaypoints = { FVector(11300.f, -14700.f, 540.f), FVector(11300.f, -15900.f, 540.f), FVector(12400.f, -16330.f, 540.f), FVector(13000.f, -16345.f, 540.f),
+				FVector(13000.f, -17300.f, 540.f), FVector(13000.f, -16345.f, 540.f), FVector(12400.f, -16330.f, 540.f), FVector(11300.f, -15900.f, 540.f) };
 		}
 		else if (FVector::Dist2D(HomeLocation, BridgeCheckpoint) < 2500.f)
 		{
