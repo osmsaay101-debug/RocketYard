@@ -44,6 +44,7 @@ void UCOMP_BoatVoyage::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UCOMP_BoatVoyage, VoyageState);
+	DOREPLIFETIME(UCOMP_BoatVoyage, BerthIndex);
 	DOREPLIFETIME(UCOMP_BoatVoyage, StateStartServerTime);
 	DOREPLIFETIME(UCOMP_BoatVoyage, ArriveSeconds);
 	DOREPLIFETIME(UCOMP_BoatVoyage, LeaveSeconds);
@@ -85,7 +86,7 @@ void UCOMP_BoatVoyage::AddRidersOfClass(const TArray<UClass*>& Classes, float Ra
 	{
 		return;
 	}
-	const FVector Center = Moored.GetLocation();
+	const FVector Center = MapMooring.GetLocation();
 	for (TActorIterator<AActor> It(GetWorld()); It; ++It)
 	{
 		const bool bClass = Classes.ContainsByPredicate([&It](const UClass* C) { return C && It->IsA(C); });
@@ -169,7 +170,8 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 		// F5-12: non-colliding parts count too (the club's hull has no collision, its gangplank has)
 		return A.Actor->GetComponentsBoundingBox(true).GetVolume() > B.Actor->GetComponentsBoundingBox(true).GetVolume();
 	});
-	Moored = Boats[0].Actor->GetActorTransform();
+	MapMooring = Boats[0].Actor->GetActorTransform();
+	Moored = MapMooring;
 	AddDeckRiders();
 	for (FBoatPiece& Piece : Boats)
 	{
@@ -179,10 +181,8 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 	const FVector SeaSide = (bSeaSideFromOwner && GetOwner()) ? Moored.GetLocation() - GetOwner()->GetActorLocation() : FVector::ZeroVector;
 	SeaDir = FVector(SeaSide.X, SeaSide.Y, 0.f).GetSafeNormal();
 
-	// F5-12: a route placed on the map for this hull
 	const AStaticMeshActor* LeadSMA = Cast<AStaticMeshActor>(Boats[0].Actor.Get());
 	const UStaticMesh* LeadMesh = LeadSMA && LeadSMA->GetStaticMeshComponent() ? LeadSMA->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
-	Route = ABoatRouteActor::FindFor(GetWorld(), LeadMesh ? LeadMesh->GetFName() : NAME_None, Moored.GetLocation(), 600.f);
 	if (LeadMesh)
 	{
 		const FVector Ext = LeadMesh->GetBoundingBox().GetExtent() * Moored.GetScale3D().GetAbs();
@@ -190,8 +190,60 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 		HullHalfWidth = FMath::Min(Ext.X, Ext.Y);
 	}
 	WaterZ = USeaWaterLibrary::GetSeaLevelZ(this);
+	ResolveMooring();
 	bShown = true;
 	ApplyPose(ComputeLeadPose(GetStateAge()), VoyageState != EBoatVoyageState::Away);
+}
+
+void UCOMP_BoatVoyage::ResolveMooring()
+{
+	if (Boats.Num() == 0)
+	{
+		return;
+	}
+	Moored = MapMooring;
+	if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
+	{
+		Route = const_cast<ABoatRouteActor*>(Berth);
+		SeaDir = Berth->GetSeaSide();
+		FVector At = Berth->GetActorLocation() + SeaDir * BerthGap;
+		At.Z = MapMooring.GetLocation().Z;
+		Moored.SetLocation(At);
+		Moored.SetRotation(FRotator(MapMooring.Rotator().Pitch, Berth->GetActorRotation().Yaw, MapMooring.Rotator().Roll).Quaternion());
+		return;
+	}
+	// F5-12: a route placed on the map for this hull
+	const AStaticMeshActor* Lead = Cast<AStaticMeshActor>(Boats[0].Actor.Get());
+	const UStaticMesh* LeadMesh = Lead && Lead->GetStaticMeshComponent() ? Lead->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	Route = ABoatRouteActor::FindFor(GetWorld(), LeadMesh ? LeadMesh->GetFName() : NAME_None, Moored.GetLocation(), 600.f);
+}
+
+void UCOMP_BoatVoyage::SetBerth(int32 NewBerth)
+{
+	if (GetOwner() && GetOwner()->HasAuthority() && BerthIndex != NewBerth)
+	{
+		BerthIndex = NewBerth;
+		GetOwner()->ForceNetUpdate();
+		OnRep_Berth();
+	}
+}
+
+void UCOMP_BoatVoyage::OnRep_Berth()
+{
+	ResolveMooring();
+	OnBerthChanged.Broadcast();
+}
+
+bool UCOMP_BoatVoyage::GetStall(FVector& OutLocation, FRotator& OutRotation) const
+{
+	const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex != INDEX_NONE ? BerthIndex : HomeBerth);
+	if (!Berth)
+	{
+		return false;
+	}
+	OutLocation = Berth->StallPoint->GetComponentLocation();
+	OutRotation = FRotator(0.f, Berth->StallPoint->GetComponentRotation().Yaw, 0.f);
+	return true;
 }
 
 double UCOMP_BoatVoyage::ServerNow() const
@@ -315,7 +367,8 @@ void UCOMP_BoatVoyage::PathPoseNoBob(EBoatVoyageState State, float S, FVector& O
 		{
 			const USplineComponent* Sp = R->DeparturePath.Get();
 			const float D = S * Sp->GetSplineLength();
-			const FVector Loc = Sp->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
+			// G-28: boats of different widths share a berth's route, so the first stretch leads from the boat's own mooring onto it
+			const FVector Loc = FMath::Lerp(P, Sp->GetLocationAtDistanceAlongSpline(D, ESplineCoordinateSpace::World), FMath::SmoothStep(0.f, 0.1f, S));
 			const FVector Tan = Sp->GetTangentAtDistanceAlongSpline(D, ESplineCoordinateSpace::World);
 			const float PathYaw = Tan.IsNearlyZero() ? MooredYaw : Tan.Rotation().Yaw;
 			OutPos = FVector(Loc.X, Loc.Y, P.Z);

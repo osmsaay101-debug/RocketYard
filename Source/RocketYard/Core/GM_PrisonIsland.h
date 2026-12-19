@@ -184,6 +184,8 @@ private:
 	void SetupIslandActivities();
 	void SpawnWashedBarrel();
 	void RefreshTraders(EDayPhase Phase);
+	/** G-28: gives tonight's boats the two sides of the dorm pier */
+	void AssignBerths();
 	void EvaluateDailyQuota();
 	void RunNightRollCall();
 	void RecountQuota();

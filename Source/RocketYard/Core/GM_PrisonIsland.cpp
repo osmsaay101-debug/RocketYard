@@ -18,6 +18,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "AI_And_Events/GuardShipBase.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
+#include "AI_And_Events/BoatRouteActor.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
@@ -417,7 +418,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-02: the casino ship stays out at sea (G-09)
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
-	SpawnAt<ADiceDealer>(World, FVector(17960.f, -15055.f, 155.f), 90.f);
+	SpawnAt<ADiceDealer>(World, FVector(16700.f, -15055.f, 155.f), 90.f);  // G-28: on the pier, between the beach and the boats
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }
@@ -438,11 +439,64 @@ void AGM_PrisonIsland::SpawnWashedBarrel()
 	SpawnAt<AWashedBarrel>(World, Spots[FMath::RandHelper(UE_ARRAY_COUNT(Spots))], FMath::FRandRange(0.f, 360.f));
 }
 
+void AGM_PrisonIsland::AssignBerths()
+{
+	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	TArray<UCOMP_BoatVoyage*> Waiting;
+	for (TActorIterator<APirateBoatBase> It(GetWorld()); It; ++It)
+	{
+		if (IslandState->IsBoatTonight(It->GetBoatId()))
+		{
+			Waiting.Add(It->Voyage);
+		}
+	}
+	if (IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId()))
+	{
+		for (TActorIterator<ABlackMarketShipBase> It(GetWorld()); It; ++It)
+		{
+			Waiting.Add(It->Voyage);
+		}
+	}
+
+	bool bTaken[ABoatRouteActor::NumBerths] = {};
+	const auto Give = [&Waiting, &bTaken](TFunctionRef<int32(const UCOMP_BoatVoyage&)> WantedBerth)
+	{
+		for (int32 i = 0; i < Waiting.Num(); ++i)
+		{
+			const int32 Berth = WantedBerth(*Waiting[i]);
+			if (Berth >= 0 && Berth < ABoatRouteActor::NumBerths && !bTaken[Berth])
+			{
+				bTaken[Berth] = true;
+				Waiting[i]->SetBerth(Berth);
+				Waiting.RemoveAt(i--);
+			}
+		}
+	};
+	Give([](const UCOMP_BoatVoyage& V) { return V.bOnlyHomeBerth ? V.HomeBerth : INDEX_NONE; });
+	Give([](const UCOMP_BoatVoyage& V) { return V.GetVoyageState() != EBoatVoyageState::Away ? V.GetBerth() : INDEX_NONE; }); // already here
+	Give([](const UCOMP_BoatVoyage& V) { return V.HomeBerth; });
+	Give([&bTaken](const UCOMP_BoatVoyage&)
+	{
+		for (int32 b = 0; b < ABoatRouteActor::NumBerths; ++b)
+		{
+			if (!bTaken[b])
+			{
+				return b;
+			}
+		}
+		return static_cast<int32>(INDEX_NONE);
+	});
+}
+
 void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 {
 	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
 	// G-02: the night's boats (two of them) sail in at night; by day the pier is empty
 	const bool bNight = Phase == EDayPhase::Night;
+	if (bNight)
+	{
+		AssignBerths();
+	}
 	for (TActorIterator<APirateBoatBase> It(GetWorld()); It; ++It)
 	{
 		It->SetPresentTonight(bNight && IslandState->IsBoatTonight(It->GetBoatId()));
@@ -946,7 +1000,7 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName
 		Pool.Add(Market);
 	}
 
-	const int32 Wanted = FMath::Clamp(BoatsPerNight, 1, Traders.Num() + 1);
+	const int32 Wanted = FMath::Clamp(BoatsPerNight, 1, FMath::Min(ABoatRouteActor::NumBerths, Traders.Num() + 1)); // G-28: the pier has two berths
 	TArray<FCandidate> Picked;
 	while (Picked.Num() + (bMarket ? 1 : 0) < Wanted && Pool.Num() > 0)
 	{

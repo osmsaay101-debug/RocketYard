@@ -72,8 +72,11 @@ void ABlackMarketShipBase::BeginPlay()
 		SetActorLocationAndRotation(MarketSpot, FRotator(0.f, MarketYaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	// G-02: the ship moored next to the stall sails in and out (every machine finds the same map actors)
+	Voyage->HomeBerth = 1;
+	Voyage->BerthGap = 860.f;
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_BlackMarket")) }, NAME_None, true);
 	Voyage->OnVoyageChanged.AddDynamic(this, &ABlackMarketShipBase::HandleVoyageChanged);
+	Voyage->OnBerthChanged.AddUObject(this, &ABlackMarketShipBase::UpdateStall);
 	OnRep_IsDocked();
 }
 
@@ -103,8 +106,23 @@ void ABlackMarketShipBase::SetTonight(bool bTonight)
 	}
 }
 
+void ABlackMarketShipBase::UpdateStall()
+{
+	FVector At;
+	FRotator Rot;
+	if (Voyage->GetStall(At, Rot))
+	{
+		SetActorLocationAndRotation(At, Rot, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	// the stalls are shared with the other boats; without the ship model (test maps) the closed stall stays
+	const bool bHere = bIsDocked || Voyage->GetVoyageState() != EBoatVoyageState::Away || Voyage->GetNumBoatActors() == 0;
+	SetActorHiddenInGame(!bHere);
+	SetActorEnableCollision(bHere);
+}
+
 void ABlackMarketShipBase::HandleVoyageChanged(EBoatVoyageState NewState)
 {
+	UpdateStall();
 	if (HasAuthority())
 	{
 		SetDocked(NewState == EBoatVoyageState::Docked && bWantedTonight);
@@ -138,6 +156,7 @@ void ABlackMarketShipBase::SetDocked(bool bNewDocked)
 
 void ABlackMarketShipBase::OnRep_IsDocked()
 {
+	UpdateStall();
 	SmugglerMesh->SetVisibility(bIsDocked);
 	StallLight->SetVisibility(bIsDocked);
 	if (bIsDocked)

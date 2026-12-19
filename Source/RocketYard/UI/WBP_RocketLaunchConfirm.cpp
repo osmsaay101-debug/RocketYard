@@ -118,3 +118,8 @@ void UWBP_RocketLaunchConfirm::Finish(bool bLaunch)
 	RemoveFromParent();
 	APC_PrisonerController_K2::ReleaseWindow(PC, this);
 }
+
+void UWBP_RocketLaunchConfirm::InitWithRocketSite(ARocketSiteBase* InSite)
+{
+	Site = InSite;
+}

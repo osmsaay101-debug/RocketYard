@@ -26,15 +26,18 @@ namespace
 	{
 		const TCHAR* BoatId;    // Row in DT_NightBoats
 		const TCHAR* Label;
-		FVector Location;       // On the pier, next to the moored boat
+		FVector Location;       // Where the stall stands on a map without pier berths
 		float Yaw;              // Crate front toward the middle of the pier
+		int32 HomeBerth;        // G-28: the side of the pier the boat likes best
+		bool bOnlyHomeBerth;
+		float BerthGap;         // G-28: from the pier's centre line to the middle of the hull, cm
 	};
 
 	const FBoatSpot BoatSpots[APirateBoatBase::NumBoatSpots] = {
-		{ TEXT("Mafia"),    TEXT("Mafya Teknesi"),    FVector(17500.f, -14765.f, 155.f), -90.f },
-		{ TEXT("Dancer"),   TEXT("Dansoz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f },
-		{ TEXT("Stoner"),   TEXT("Esrarkes Teknesi"), FVector(19750.f, -14765.f, 155.f), -90.f },
-		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f },
+		{ TEXT("Mafia"),    TEXT("Mafya Teknesi"),    FVector(17500.f, -14765.f, 155.f), -90.f, 0, false, 680.f },
+		{ TEXT("Dancer"),   TEXT("Dansoz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f, 1, true,  810.f }, // the gangplank is on one side only
+		{ TEXT("Stoner"),   TEXT("Esrarkes Teknesi"), FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f },
+		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f, 1, false, 660.f },
 	};
 
 	// F5-01: the map's boat models of each trader (static meshes that sail as one)
@@ -131,6 +134,7 @@ void APirateBoatBase::BeginPlay()
 {
 	Super::BeginPlay();
 	Voyage->OnVoyageChanged.AddDynamic(this, &APirateBoatBase::HandleVoyageChanged);
+	Voyage->OnBerthChanged.AddUObject(this, &APirateBoatBase::UpdateStall);
 	OnRep_BoatIndex();
 	OnRep_Presence();
 }
@@ -160,12 +164,31 @@ void APirateBoatBase::OnRep_BoatIndex()
 	{
 		const FBoatSpot& Spot = BoatSpots[BoatIndex];
 		SetActorLocationAndRotation(Spot.Location, FRotator(0.f, Spot.Yaw, 0.f), false, nullptr, ETeleportType::TeleportPhysics);
+		Voyage->HomeBerth = Spot.HomeBerth;
+		Voyage->bOnlyHomeBerth = Spot.bOnlyHomeBerth;
+		Voyage->BerthGap = Spot.BerthGap;
 		Voyage->SetBoatActors(GetBoatMeshes(BoatIndex), NAME_None, true);
 		Voyage->AddRidersOfClass({ ADiscoBallActor::StaticClass() }); // the strip-club boat's disco ball sails with it
 		BuildNightLook();
 		Voyage->SyncAttachedVisibility(); // G-02: the new parts take the boat's shown/hidden state
 	}
-	SetActorHiddenInGame(BoatIndex == INDEX_NONE);
+	UpdateStall();
+}
+
+void APirateBoatBase::UpdateStall()
+{
+	FVector At;
+	FRotator Rot;
+	if (BoatIndex != INDEX_NONE && Voyage->GetStall(At, Rot))
+	{
+		SetActorLocationAndRotation(At, Rot, false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	// the two stalls are shared by all the boats, so a trader who is not here tonight leaves nothing behind; without the
+	// boat models (test maps) the closed stall stays
+	const bool bHere = BoatIndex != INDEX_NONE
+		&& (bIsPresent || Voyage->GetVoyageState() != EBoatVoyageState::Away || Voyage->GetNumBoatActors() == 0);
+	SetActorHiddenInGame(!bHere);
+	SetActorEnableCollision(bHere);
 }
 
 FVector APirateBoatBase::GetNightLookCenter() const
@@ -376,6 +399,7 @@ void APirateBoatBase::SetPresentTonight(bool bPresent)
 
 void APirateBoatBase::HandleVoyageChanged(EBoatVoyageState NewState)
 {
+	UpdateStall();
 	if (!HasAuthority())
 	{
 		return;
@@ -408,6 +432,7 @@ void APirateBoatBase::Tick(float DeltaSeconds)
 
 void APirateBoatBase::OnRep_Presence()
 {
+	UpdateStall();
 	CaptainMesh->SetVisibility(bIsPresent);
 	SignalLight->SetVisibility(bIsPresent);
 	if (bIsPresent)

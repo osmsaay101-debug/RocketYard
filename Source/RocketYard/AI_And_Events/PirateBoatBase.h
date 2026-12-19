@@ -147,6 +147,9 @@ protected:
 	/** F5-01: the trader wants to be here tonight (server) */
 	bool bWantedTonight = false;
 
+	/** G-28: every machine: puts the stall at tonight's berth and shows it only while the boat is here */
+	void UpdateStall();
+
 	UFUNCTION()
 	void HandleVoyageChanged(EBoatVoyageState NewState);
 

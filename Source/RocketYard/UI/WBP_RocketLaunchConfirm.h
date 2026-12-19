@@ -18,7 +18,7 @@ class ROCKETYARD_API UWBP_RocketLaunchConfirm : public UUserWidget, public IRYWi
 	GENERATED_BODY()
 
 public:
-	void InitWithRocketSite(ARocketSiteBase* InSite) { Site = InSite; }
+	void InitWithRocketSite(ARocketSiteBase* InSite);
 
 	/** Yes: the rocket takes off (after the short countdown) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
