@@ -2149,6 +2149,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi: kumsalda ve tepede yürüme, denizden kumsala çıkma, kayalıkların görünüşü.
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı deneyecek. Uçurum dibindeki 12 deniz kayasının alt yüzü su altında dibe değmiyor, su üstünden görünmüyor. Kesilebilir ağaç sayısı eskisi gibi 19, palmiyeler kesilemiyor.
 
+- [ ] **G-30** Koğuş adasını görüntüyü bozmadan hafifletme — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-30-ada-performans
+  - **Sahip:** Kişi 3 · **Boyut:** M
+  - **Dosyalar:** `Content/Art/DormIsland`, `Map_Island_Main`, `Tools/Blender/build_dorm_far_lods_g30.py`, `Tools/UE5/optimize_dorm_g30.py`
+  - **Sorun:** (2026-12-19, kullanıcı) Yeni ada performansı kötü etkilememeli, kalite de düşmemeli.
+  - **Yapılacak:**
+    1. Bitkilere uzakta kullanılan hafif kopyalar; yakındaki modeller aynı kalır.
+    2. Küçük eşyalara görünme mesafesi, uzaktaki küçük şeylere gölge ve rüzgâr kapalı.
+    3. Aynı açılardan önce ve sonra ölçüm ve görüntü karşılaştırması.
+  - **Bitti sayılır:**
+    - [ ] Aynı açılarda çizim süresi G-29'dan düşük; sayılar PR'da.
+    - [ ] Yakın görüntülerde fark yok.
+    - [ ] Oyunda denendi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
