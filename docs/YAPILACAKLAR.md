@@ -2204,8 +2204,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** G-34 ile aynı; iş alanlarının modelleri düz ve boyasız duruyor.
   - **Yapılacak:** Balıkçı iskelesi, kulübe, sandıklar, kereste yığınları, bıçkı çatısı, kesme tezgahı, ahır, saman, çit, tarla, su deposu, korkuluk ve mısırlar. Etkileşim yerleri ve çarpışma aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
-    - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
+    - [x] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
+    - [x] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
     - [ ] Oyunda denendi.
 - [ ] **G-36** Yol, köprü, kontrol binası ve gözetleme kuleleri koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-36-yol-kopru
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Security`, `Content/Art/LowPoly`, `Content/Art/MapOverhaul`, `Content/Art/Lighting`
