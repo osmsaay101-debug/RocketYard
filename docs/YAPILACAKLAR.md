@@ -2158,9 +2158,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Küçük eşyalara görünme mesafesi, uzaktaki küçük şeylere gölge ve rüzgâr kapalı.
     3. Aynı açılardan önce ve sonra ölçüm ve görüntü karşılaştırması.
   - **Bitti sayılır:**
-    - [ ] Aynı açılarda çizim süresi G-29'dan düşük; sayılar PR'da.
-    - [ ] Yakın görüntülerde fark yok.
+    - [x] Aynı açılarda çizim süresi G-29'dan düşük; sayılar PR'da.
+    - [x] Yakın görüntülerde fark yok.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: oyunda denenmedi. Sekiz açının ortalaması 1080p'de 7,8 ms'den 6,9 ms'ye indi (G-29'dan önceki ada: 6,4 ms); ölçüm `Tools/UE5/measure_dorm_view_g30.py` ile, oyun açılmadan.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
