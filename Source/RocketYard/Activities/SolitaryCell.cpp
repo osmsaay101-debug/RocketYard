@@ -15,11 +15,11 @@
 #include "Tactile/RYTactileFX.h"
 #include "UI/TaskScreen/RYTaskLockPick.h"
 
-const FVector ASolitaryCell::DoorHinge(12000.f, -16472.f, 446.f);
+const FVector ASolitaryCell::DoorHinge(12000.f, -16772.f, 446.f);
 
 namespace
 {
-	const FVector InsideSpot(11850.f, -16590.f, 446.f + 90.f);
+	const FVector InsideSpot(11850.f, -16890.f, 446.f + 90.f);
 	constexpr float SentenceSeconds = 60.f;
 	constexpr float OpenDoorYaw = -90.f;   // Folded back along the side wall of the cell
 	constexpr float EscapedDistance = 600.f;

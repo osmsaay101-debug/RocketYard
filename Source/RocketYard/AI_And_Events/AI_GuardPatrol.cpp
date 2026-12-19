@@ -176,7 +176,7 @@ void AAI_GuardPatrol::BeginPlay()
 		{
 			Post = EGuardPost::Dorm;
 			// The placed route cuts through the cellblock; walk the yard and its east side instead
-			PatrolWaypoints = { FVector(11600.f, -15800.f, 540.f), FVector(13000.f, -15800.f, 540.f), FVector(13000.f, -17000.f, 540.f), FVector(13000.f, -15800.f, 540.f) };
+			PatrolWaypoints = { FVector(11600.f, -15800.f, 540.f), FVector(13000.f, -15800.f, 540.f), FVector(13000.f, -17300.f, 540.f), FVector(13000.f, -15800.f, 540.f) };
 		}
 		else if (FVector::Dist2D(HomeLocation, BridgeCheckpoint) < 2500.f)
 		{
