@@ -264,6 +264,7 @@ namespace RYAnim
 		case ERYAnimState::Swim:       return TEXT("Swim");
 		case ERYAnimState::SitRocket:  return TEXT("SitRocket");
 		case ERYAnimState::SitBoat:    return TEXT("SitBoat");
+		case ERYAnimState::SitStool:   return TEXT("SitStool");
 		default:                       return TEXT("?");
 		}
 	}
@@ -604,7 +605,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 
 	// F5-05: seated (attached to a seat, no walking)
 	{
-		const ERYAnimState SitState = In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		const ERYAnimState SitState = In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
 		if (In.SeatPose != 0 && Has(SitState))
 		{
 			if (Current != SitState)
@@ -613,7 +614,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 			}
 			return;
 		}
-		if (Current == ERYAnimState::SitRocket || Current == ERYAnimState::SitBoat)
+		if (Current == ERYAnimState::SitRocket || Current == ERYAnimState::SitBoat || Current == ERYAnimState::SitStool)
 		{
 			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.3f);
 			return;
@@ -1336,6 +1337,7 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::Swim, Swim);
 	SetClip(ERYAnimState::SitRocket, SitRocket);
 	SetClip(ERYAnimState::SitBoat, SitBoat);
+	SetClip(ERYAnimState::SitStool, SitStool);
 	Config.Acts = Acts;
 	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)
 	{

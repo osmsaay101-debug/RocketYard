@@ -26,6 +26,7 @@ namespace
 	constexpr float HoopRingZ = 305.f;
 	constexpr float HoopNetLength = 42.f;
 	constexpr float HoopRingRadius = 22.5f;
+	constexpr float HandsMeshRadius = 12.f; // the ball SM_Prisoner_V3_FPArms_Ball was modelled around
 	const FName BallLeftHand(TEXT("LeftHand"));
 	const FName BallRightHand(TEXT("RightHand"));
 }
@@ -77,6 +78,12 @@ void ASportsBall::OnConstruction(const FTransform& Transform)
 	Body->SetSphereRadius(BallRadius);
 	Visual->SetStaticMesh(BallMesh);
 	Hands->SetStaticMesh(HandsMesh);
+	if (BallMesh)
+	{
+		// the drawn ball is always as big as the physical one
+		Visual->SetRelativeScale3D(FVector(BallRadius / FMath::Max(1.f, static_cast<float>(BallMesh->GetBoundingBox().GetExtent().GetMax()))));
+	}
+	Hands->SetRelativeScale3D(FVector(BallRadius / HandsMeshRadius));
 }
 
 void ASportsBall::BeginPlay()
@@ -532,7 +539,7 @@ void ASportsBall::UpdateVisual()
 	{
 		// Own view: in front of the camera; charging pulls it back and up
 		const float Charge = Holder->GetInteractionComponent()->GetBallCharge();
-		FVector Offset(54.f - 9.f * Charge, 0.f, -22.f + 3.f * Charge);
+		FVector Offset(BallRadius * (4.1f - 0.7f * Charge), 0.f, BallRadius * (-1.75f + 0.25f * Charge));
 		if (Charge >= 1.f)
 		{
 			Offset += FMath::VRand() * 0.25f; // full power: the hands tremble

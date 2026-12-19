@@ -53,6 +53,7 @@ UABP_Prisoner::UABP_Prisoner()
 	// F5-05
 	SitRocket = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Rocket"), 0.f, -1.f, true);
 	SitBoat = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Boat"), 0.f, -1.f, true);
+	SitStool = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_ArmWrestle"), 0.f, -1.f, true);
 
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::ToolHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Flashlight)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Flash");
@@ -75,9 +76,7 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.bKnockedDown = Prisoner->IsTased();
 	Out.bGettingUp = Prisoner->IsGettingUp();
 	Out.bHandsUp = Prisoner->IsHandsUp();
-	// G-21: a stool plays the boat's upright sitting pose
-	const ERYSeatPose Pose = Prisoner->GetSeatPose();
-	Out.SeatPose = static_cast<uint8>(Pose == ERYSeatPose::Stool ? ERYSeatPose::Boat : Pose);
+	Out.SeatPose = static_cast<uint8>(Prisoner->GetSeatPose());
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();

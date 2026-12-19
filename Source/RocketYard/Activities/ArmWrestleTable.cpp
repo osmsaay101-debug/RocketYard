@@ -4,13 +4,14 @@
 #include "Animation/RYRagdoll.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/PoseableMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/PS_Prisoner.h"
 #include "Camera/CameraComponent.h"
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerState.h"
@@ -70,52 +71,15 @@ namespace
 		return M;
 	}
 
-	UTextRenderComponent* MakeLabel(AActor* Owner, USceneComponent* Parent, const FName Name, const TCHAR* Text, float Size)
-	{
-		UTextRenderComponent* T = Owner->CreateDefaultSubobject<UTextRenderComponent>(Name);
-		T->SetupAttachment(Parent);
-		T->SetText(FText::FromString(Text));
-		T->SetWorldSize(Size);
-		T->SetHorizontalAlignment(EHTA_Center);
-		T->SetVerticalAlignment(EVRTA_TextCenter);
-		T->SetTextRenderColor(FColor::White);
-		T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		return T;
-	}
+	/** G-32: where things stand on side A (table space, x and y, cm); side B is turned by 180 degrees. The arm meshes and the
+	 *  sitting clip are modelled for these places (Tools/Blender/build_arm_wrestle_arms_g32.py) */
+	const FVector2D PadSpot(-27.f, 5.f);
+	const FVector2D PegSpot(-25.f, -26.f);
+	const FVector2D StakeSpot(-8.f, 1.f);
 
-	void SetMeshIf(UStaticMeshComponent* M, UStaticMesh* Slot)
-	{
-		if (M && Slot && M->GetStaticMesh() != Slot)
-		{
-			M->SetStaticMesh(Slot);
-		}
-	}
-
-	void Place(USceneComponent* C, const FVector& Loc, const FVector& SizeCm, const FRotator& Rot = FRotator::ZeroRotator)
-	{
-		if (C)
-		{
-			C->SetRelativeLocation(Loc);
-			C->SetRelativeRotation(Rot);
-			C->SetRelativeScale3D(SizeCm / 100.f);
-		}
-	}
-
-	void Look(UStaticMeshComponent* M, UMaterialInterface* Slot, const FLinearColor& Color, float Glow = 0.f)
-	{
-		if (!M)
-		{
-			return;
-		}
-		if (Slot)
-		{
-			M->SetMaterial(0, Slot);
-		}
-		else
-		{
-			URYTactileFX::Paint(M, Color, Glow);
-		}
-	}
+	const FName ArmBoneName(TEXT("Arm"));
+	const FName ForeArmBoneName(TEXT("ForeArm"));
+	const FName HandBoneName(TEXT("Hand"));
 }
 
 AArmWrestleTable::AArmWrestleTable()
@@ -124,37 +88,50 @@ AArmWrestleTable::AArmWrestleTable()
 
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 
-	// G-20: the table and the stools are built from engine shapes so they stand with no art at all; the slots swap
-	// the meshes
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CubeFinder(TEXT("/Engine/BasicShapes/Cube.Cube"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CylFinder(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* Cube = CubeFinder.Succeeded() ? CubeFinder.Object : nullptr;
-	UStaticMesh* Cyl = CylFinder.Succeeded() ? CylFinder.Object : nullptr;
+	// G-32: a wooden cable drum on its side face, two small drums as stools, pads, pegs and the bet
+	// (Tools/Blender/build_arm_wrestle_g32.py, Tools/UE5/import_arm_wrestle_g32.py)
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SpoolFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_SpoolTable.SM_ArmW_SpoolTable"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StoolFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_Stool.SM_ArmW_Stool"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PadFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_ElbowPad.SM_ArmW_ElbowPad"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PegFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_Peg.SM_ArmW_Peg"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StakeFinder(TEXT("/Game/Art/Props/ArmWrestle/SM_ArmW_Stake.SM_ArmW_Stake"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CushionAFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_Cushion_Blue.MI_ArmW_Cushion_Blue"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> CushionBFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_Cushion_Orange.MI_ArmW_Cushion_Orange"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PadAFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_ElbowPad_Blue.MI_ArmW_ElbowPad_Blue"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> PadBFinder(TEXT("/Game/Art/Props/ArmWrestle/MI_ArmW_ElbowPad_Orange.MI_ArmW_ElbowPad_Orange"));
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> ClaspFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Clasp.SK_ArmW_Clasp"));
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> OpenFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Open.SK_ArmW_Open"));
+	static ConstructorHelpers::FObjectFinder<USkeletalMesh> GripFinder(TEXT("/Game/Art/Characters/Rigged/SK_ArmW_Grip.SK_ArmW_Grip"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> ArmMatFinder(TEXT("/Game/Art/Characters/Rigged/M_ArmW_Skin.M_ArmW_Skin"));
+	SpoolMesh = SpoolFinder.Object;
+	StoolMesh = StoolFinder.Object;
+	ElbowPadMesh = PadFinder.Object;
+	GripPegMesh = PegFinder.Object;
+	StakeMesh = StakeFinder.Object;
+	CushionMaterials = { CushionAFinder.Object, CushionBFinder.Object };
+	PadMaterials = { PadAFinder.Object, PadBFinder.Object };
+	ClaspArmMesh = ClaspFinder.Object;
+	OpenArmMesh = OpenFinder.Object;
+	GripArmMesh = GripFinder.Object;
+	ArmMaterial = ArmMatFinder.Object;
 
-	TableFoot = MakePart(this, RootComponent, TEXT("TableFoot"), Cube, false);
-	TablePedestal = MakePart(this, RootComponent, TEXT("TablePedestal"), Cyl, true);
-	// The table top keeps the old component name so placed copies and the arm visuals still find it
-	TableMesh = MakePart(this, RootComponent, TEXT("TableMesh"), Cube, true);
+	TableMesh = MakePart(this, RootComponent, TEXT("TableMesh"), SpoolMesh, true);
 	for (int32 s = 0; s < 2; ++s)
 	{
 		// the stools never block a walking body (a player gets up beside one, others walk around the table); they
 		// still stop traces and props
-		for (UStaticMeshComponent* Part : {
-			StoolSeats.Add_GetRef(MakePart(this, RootComponent, *FString::Printf(TEXT("StoolSeat%s"), SideName(s)), Cyl, true)),
-			StoolLegs.Add_GetRef(MakePart(this, RootComponent, *FString::Printf(TEXT("StoolLeg%s"), SideName(s)), Cyl, true)),
-			StoolFeet.Add_GetRef(MakePart(this, RootComponent, *FString::Printf(TEXT("StoolFoot%s"), SideName(s)), Cyl, true)) })
-		{
-			Part->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
-			Part->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
-			Part->SetCanEverAffectNavigation(false);
-		}
-		Cushions.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Cushion%s"), SideName(s)), Cyl, false));
+		UStaticMeshComponent* Stool = MakePart(this, RootComponent, *FString::Printf(TEXT("StoolSeat%s"), SideName(s)), StoolMesh, true);
+		Stool->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		Stool->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+		Stool->SetCanEverAffectNavigation(false);
+		StoolSeats.Add(Stool);
 		USceneComponent* Anchor = CreateDefaultSubobject<USceneComponent>(*FString::Printf(TEXT("Seat%s"), SideName(s)));
 		Anchor->SetupAttachment(RootComponent);
 		SeatAnchors.Add(Anchor);
-		ElbowPads.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("ElbowPad%s"), SideName(s)), Cube, false));
-		GripPegs.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("GripPeg%s"), SideName(s)), Cyl, false));
-		SeatLabels.Add(MakeLabel(this, RootComponent, *FString::Printf(TEXT("SeatLabel%s"), SideName(s)), SideName(s), 20.f));
+		ElbowPads.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("ElbowPad%s"), SideName(s)), ElbowPadMesh, false));
+		GripPegs.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("GripPeg%s"), SideName(s)), GripPegMesh, false));
+		StakePiles.Add(MakePart(this, RootComponent, *FString::Printf(TEXT("Stake%s"), SideName(s)), StakeMesh, false));
+		StakePiles[s]->SetVisibility(false);
 	}
 
 	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(0.f, 0.f, 72.f), FVector(110.f, 55.f, 65.f));
@@ -249,7 +226,6 @@ void AArmWrestleTable::BeginPlay()
 	{
 		Contestants.SetNum(2);
 	}
-	PaintPlatform(); // the layout is set in the constructor and OnConstruction (no moving components at play)
 	if (URYTactileFX::ShowsCosmetics(this) && GetLevel())
 	{
 		VisualTick.Table = this;
@@ -260,114 +236,39 @@ void AArmWrestleTable::BeginPlay()
 
 void AArmWrestleTable::ApplyPlatformLayout()
 {
-	SetMeshIf(TableMesh, TableTopMesh);
-	SetMeshIf(TablePedestal, TableBaseMesh);
 	for (int32 s = 0; s < 2; ++s)
 	{
-		SetMeshIf(StoolSeats.IsValidIndex(s) ? StoolSeats[s].Get() : nullptr, StoolMesh);
-		SetMeshIf(StoolLegs.IsValidIndex(s) ? StoolLegs[s].Get() : nullptr, StoolLegMesh);
-		SetMeshIf(Cushions.IsValidIndex(s) ? Cushions[s].Get() : nullptr, CushionMesh);
-	}
-
-	// G-20: a sit-down table: a heavy foot plate, a thick post, a top long enough for two elbows
-	const float Top = TableHeight;
-	Place(TableFoot, FVector(0.f, 0.f, 2.f), FVector(58.f, 58.f, 4.f));
-	Place(TablePedestal, FVector(0.f, 0.f, (Top - 5.f) * 0.5f), FVector(16.f, 16.f, Top - 5.f));
-	Place(TableMesh, FVector(0.f, 0.f, Top - 2.5f), FVector(64.f, 90.f, 5.f));
-
-	const float ElbowX = ForearmLength * 0.55f;
-	const float Seat = FMath::Max(SeatHeight, 20.f);
-	for (int32 s = 0; s < 2; ++s)
-	{
-		const float Sign = s == 0 ? -1.f : 1.f;
-		const float StoolX = Sign * StoolDistance;
-		// a round stool: foot disc, leg, seat board, the side's cushion on top (its top is SeatHeight)
-		if (StoolFeet.IsValidIndex(s))
+		const FRotator Turn(0.f, s == 0 ? 0.f : 180.f, 0.f);
+		auto Put = [this, s, &Turn](const TArray<TObjectPtr<UStaticMeshComponent>>& Parts, const FVector2D& Spot, float Z)
 		{
-			Place(StoolFeet[s], FVector(StoolX, 0.f, 1.5f), FVector(34.f, 34.f, 3.f));
+			if (Parts.IsValidIndex(s) && Parts[s])
+			{
+				Parts[s]->SetRelativeLocationAndRotation(ToSide(s, FVector(Spot, Z)), Turn);
+			}
+		};
+		Put(StoolSeats, FVector2D(-StoolDistance, 0.f), 0.f);
+		Put(ElbowPads, PadSpot, TableHeight);
+		Put(GripPegs, PegSpot, TableHeight);
+		Put(StakePiles, StakeSpot, TableHeight);
+		if (StoolSeats.IsValidIndex(s) && StoolSeats[s] && CushionMaterials.IsValidIndex(s) && CushionMaterials[s])
+		{
+			StoolSeats[s]->SetMaterialByName(TEXT("Cushion"), CushionMaterials[s]);
 		}
-		if (StoolLegs.IsValidIndex(s))
+		if (ElbowPads.IsValidIndex(s) && ElbowPads[s] && PadMaterials.IsValidIndex(s) && PadMaterials[s])
 		{
-			Place(StoolLegs[s], FVector(StoolX, 0.f, (Seat - 9.f) * 0.5f), FVector(9.f, 9.f, Seat - 9.f));
-		}
-		if (StoolSeats.IsValidIndex(s))
-		{
-			Place(StoolSeats[s], FVector(StoolX, 0.f, Seat - 6.5f), FVector(38.f, 38.f, 5.f));
-		}
-		if (Cushions.IsValidIndex(s))
-		{
-			Place(Cushions[s], FVector(StoolX, 0.f, Seat - 2.f), FVector(34.f, 34.f, 4.f));
+			ElbowPads[s]->SetMaterial(0, PadMaterials[s]);
 		}
 		if (SeatAnchors.IsValidIndex(s) && SeatAnchors[s])
 		{
 			// the seated capsule's bottom (the feet's floor), facing the other side: A looks +X, B looks -X
 			SeatAnchors[s]->SetRelativeLocation(SideSeatLocal(s));
-			SeatAnchors[s]->SetRelativeRotation(FRotator(0.f, s == 0 ? 0.f : 180.f, 0.f));
-		}
-		if (ElbowPads.IsValidIndex(s))
-		{
-			Place(ElbowPads[s], FVector(Sign * ElbowX, 0.f, Top + 1.f), FVector(20.f, 20.f, 2.f));
-		}
-		if (GripPegs.IsValidIndex(s))
-		{
-			// the free hand's peg on each player's left (A faces +X: left is -Y; B faces -X: left is +Y)
-			Place(GripPegs[s], FVector(Sign * 12.f, s == 0 ? -38.f : 38.f, Top + 8.f), FVector(4.f, 4.f, 16.f));
-		}
-		// "A" / "B" flat on the cushion, readable from behind the stool (where one walks up to sit)
-		if (SeatLabels.IsValidIndex(s) && SeatLabels[s])
-		{
-			SeatLabels[s]->SetRelativeLocation(FVector(StoolX, 0.f, Seat + 0.4f));
-			SeatLabels[s]->SetRelativeRotation(FRotator(90.f, s == 0 ? 180.f : 0.f, 0.f));
+			SeatAnchors[s]->SetRelativeRotation(Turn);
 		}
 	}
 	if (InteractBox)
 	{
 		InteractBox->SetRelativeLocation(FVector(0.f, 0.f, 60.f));
 		InteractBox->SetBoxExtent(FVector(StoolDistance + 24.f, 50.f, 60.f));
-	}
-}
-
-void AArmWrestleTable::PaintPlatform()
-{
-	if (!URYTactileFX::ShowsCosmetics(this))
-	{
-		return;
-	}
-	Look(TableFoot, TableMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
-	Look(TablePedestal, TableMaterial, FLinearColor(0.24f, 0.24f, 0.26f));
-	Look(TableMesh, TableMaterial, FLinearColor(0.42f, 0.28f, 0.16f));
-	for (int32 s = 0; s < 2; ++s)
-	{
-		UMaterialInterface* SideMat = s == 0 ? SideAMaterial.Get() : SideBMaterial.Get();
-		const FLinearColor Col = s == 0 ? SideAColor : SideBColor;
-		if (StoolSeats.IsValidIndex(s))
-		{
-			Look(StoolSeats[s], StoolMaterial, FLinearColor(0.36f, 0.24f, 0.14f));
-		}
-		if (StoolLegs.IsValidIndex(s))
-		{
-			Look(StoolLegs[s], StoolMaterial, FLinearColor(0.22f, 0.22f, 0.24f));
-		}
-		if (StoolFeet.IsValidIndex(s))
-		{
-			Look(StoolFeet[s], StoolMaterial, FLinearColor(0.20f, 0.20f, 0.22f));
-		}
-		if (Cushions.IsValidIndex(s))
-		{
-			Look(Cushions[s], SideMat, Col, 0.3f); // readable in the night yard too
-		}
-		if (ElbowPads.IsValidIndex(s))
-		{
-			Look(ElbowPads[s], SideMat, Col);
-		}
-		if (GripPegs.IsValidIndex(s))
-		{
-			Look(GripPegs[s], nullptr, FLinearColor(0.6f, 0.6f, 0.62f));
-		}
-		if (SeatLabels.IsValidIndex(s) && SeatLabels[s])
-		{
-			SeatLabels[s]->SetTextRenderColor(FColor::White);
-		}
 	}
 }
 
@@ -1472,7 +1373,7 @@ void AArmWrestleTable::ReleaseLocalView(ACH_Prisoner* Prisoner, bool bImmediatel
 
 FVector AArmWrestleTable::ClaspWorld() const
 {
-	return GetActorTransform().TransformPosition(LastClaspLocal.IsZero() ? TableTopLocal() + FVector(0.f, 0.f, ForearmLength) : LastClaspLocal);
+	return GetActorTransform().TransformPosition(LastClaspLocal.IsZero() ? TableTopLocal() + FVector(0.f, 0.f, ClaspHeight) : LastClaspLocal);
 }
 
 FString AArmWrestleTable::GetLocalCountdown() const
@@ -1633,14 +1534,7 @@ void AArmWrestleTable::OnRep_Counters()
 
 FVector AArmWrestleTable::TableTopLocal() const
 {
-	float Top = TableHeight;
-	if (TableMesh && TableMesh->GetStaticMesh())
-	{
-		const FBox B = TableMesh->GetStaticMesh()->GetBoundingBox();
-		// the layout's place (not the drawn bounce) so the arms do not feed back on the shake
-		Top = (B.Max.Z * TableMesh->GetRelativeScale3D().Z) + (TableHeight - 2.5f);
-	}
-	return FVector(0.f, 0.f, Top);
+	return FVector(0.f, 0.f, TableHeight);
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -1677,52 +1571,28 @@ namespace
 
 void AArmWrestleTable::BuildArmParts()
 {
-	UStaticMesh* Cube = ForearmMesh ? ForearmMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* Cyl = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-	UStaticMesh* Ball = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere"));
-	const FLinearColor Skin(0.86f, 0.62f, 0.46f);
-	auto Make = [this](const FString& Name, UStaticMesh* Mesh, const FLinearColor& Col, float Glow, TArray<TObjectPtr<UMaterialInstanceDynamic>>* Mids)
+	USkeletalMesh* const Meshes[RigsPerSide] = { ClaspArmMesh, OpenArmMesh, GripArmMesh };
+	for (int32 s = 0; s < 2; ++s)
 	{
-		UStaticMeshComponent* M = NewObject<UStaticMeshComponent>(this, *Name);
-		M->SetStaticMesh(Mesh);
-		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		M->SetCanEverAffectNavigation(false);
-		M->SetupAttachment(RootComponent);
-		M->RegisterComponent();
-		M->SetVisibility(false);
-		UMaterialInstanceDynamic* Mid = URYTactileFX::Paint(M, Col, Glow); // lit skin shows its shape; the bands glow
-		if (Mids)
+		UMaterialInstanceDynamic* Mid = ArmMaterial ? UMaterialInstanceDynamic::Create(ArmMaterial, this) : nullptr;
+		ArmMids.Add(Mid);
+		for (int32 k = 0; k < RigsPerSide; ++k)
 		{
-			Mids->Add(Mid);
+			UPoseableMeshComponent* Rig = NewObject<UPoseableMeshComponent>(this, *FString::Printf(TEXT("ArmRig%s%d"), SideName(s), k));
+			Rig->SetupAttachment(RootComponent);
+			Rig->SetRelativeRotation(FRotator(0.f, s == 0 ? 0.f : 180.f, 0.f));
+			Rig->SetSkinnedAssetAndUpdate(Meshes[k]);
+			Rig->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Rig->SetCanEverAffectNavigation(false);
+			Rig->SetBoundsScale(2.f); // the bounds are the rest pose's
+			if (Mid)
+			{
+				Rig->SetMaterial(0, Mid);
+			}
+			Rig->SetVisibility(false);
+			Rig->RegisterComponent();
+			ArmRigs.Add(Rig);
 		}
-		return M;
-	};
-	// 0, 1 forearms (side A from -X, B from +X); 2 the interlocked fingers (the waiting open hand); 3, 4 the side's
-	// wristband (side colours). The names and order are the G-17 tests'.
-	for (int32 i = 0; i < 5; ++i)
-	{
-		const FLinearColor Col = i == 3 ? SideAColor : (i == 4 ? SideBColor : Skin);
-		ArmParts.Add(Make(FString::Printf(TEXT("ArmPart%d"), i), i == 2 ? Ball : (i < 2 ? Cube : Cyl), Col, i >= 3 ? 0.6f : 0.f, &ArmMids));
-	}
-	// per side: upper arm, jumpsuit sleeve, elbow, hand (fist), thumb
-	const FLinearColor Suit(0.92f, 0.40f, 0.10f);
-	for (int32 s = 0; s < 2; ++s)
-	{
-		const FString Side = s == 0 ? TEXT("A") : TEXT("B");
-		LimbParts.Add(Make(TEXT("LimbUpper") + Side, Cyl, Skin, 0.f, &LimbMids));
-		LimbParts.Add(Make(TEXT("LimbSleeve") + Side, Cyl, Suit, 0.f, &LimbMids));
-		LimbParts.Add(Make(TEXT("LimbElbow") + Side, Ball, Skin, 0.f, &LimbMids));
-		LimbParts.Add(Make(TEXT("LimbHand") + Side, Ball, Skin, 0.f, &LimbMids));
-		LimbParts.Add(Make(TEXT("LimbThumb") + Side, Ball, Skin, 0.f, &LimbMids));
-	}
-	// per side: the free arm holding the grip peg (upper arm, sleeve, forearm, fist)
-	for (int32 s = 0; s < 2; ++s)
-	{
-		const FString Side = s == 0 ? TEXT("A") : TEXT("B");
-		FreeParts.Add(Make(TEXT("FreeUpper") + Side, Cyl, Skin, 0.f, nullptr));
-		FreeParts.Add(Make(TEXT("FreeSleeve") + Side, Cyl, Suit, 0.f, nullptr));
-		FreeParts.Add(Make(TEXT("FreeFore") + Side, Cyl, Skin, 0.f, nullptr));
-		FreeParts.Add(Make(TEXT("FreeFist") + Side, Ball, Skin, 0.f, nullptr));
 	}
 
 	// the drawn table top: a copy of the real one with no collision (the real one, BlockAll, never moves); the elbow
@@ -1758,6 +1628,133 @@ void AArmWrestleTable::BuildArmParts()
 			BounceRest.Add(C->GetRelativeLocation());
 		}
 	}
+	for (UStaticMeshComponent* C : StakePiles)
+	{
+		if (C)
+		{
+			BounceParts.Add(C);
+			BounceRest.Add(C->GetRelativeLocation());
+		}
+	}
+}
+
+void AArmWrestleTable::ShowArm(int32 Side, EArmRig Kind, bool bShow)
+{
+	const int32 i = Side * RigsPerSide + Kind;
+	if (ArmRigs.IsValidIndex(i) && ArmRigs[i] && ArmRigs[i]->IsVisible() != bShow)
+	{
+		ArmRigs[i]->SetVisibility(bShow);
+	}
+}
+
+bool AArmWrestleTable::GetArmRest(const UPoseableMeshComponent* Rig, FArmRest& Out)
+{
+	const USkinnedAsset* Asset = Rig ? Rig->GetSkinnedAsset() : nullptr;
+	if (!Asset)
+	{
+		return false;
+	}
+	const FReferenceSkeleton& Ref = Asset->GetRefSkeleton();
+	auto Rest = [&Ref](FName Name, FTransform& T)
+	{
+		int32 Bone = Ref.FindBoneIndex(Name);
+		if (Bone == INDEX_NONE)
+		{
+			return false;
+		}
+		T = FTransform::Identity;
+		for (; Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+		{
+			T = T * Ref.GetRefBonePose()[Bone];
+		}
+		return true;
+	};
+	return Rest(ArmBoneName, Out.Arm) && Rest(ForeArmBoneName, Out.Fore) && Rest(HandBoneName, Out.Hand);
+}
+
+void AArmWrestleTable::PoseArm(UPoseableMeshComponent* Rig, const FVector& Shoulder, const FQuat& Turn, const FVector& TurnAt, const FVector& Shift, float Bounce)
+{
+	FArmRest Rest;
+	if (!GetArmRest(Rig, Rest))
+	{
+		return;
+	}
+	const FVector S0 = Rest.Arm.GetLocation();
+	const FVector E0 = Rest.Fore.GetLocation();
+	const FVector W0 = Rest.Hand.GetLocation();
+	const FVector Up(0.f, 0.f, Bounce);
+	const FVector E = TurnAt + Turn.RotateVector(E0 - TurnAt) + Up;
+	const FVector W = TurnAt + Turn.RotateVector(W0 - TurnAt) + Up + Shift;
+
+	// the hand keeps exactly the turn (two hands stay locked into each other), the forearm follows the wrist
+	const FVector Fore0 = W0 - E0;
+	const FQuat ForeTurn = FQuat::FindBetweenVectors(Turn.RotateVector(Fore0), W - E) * Turn;
+
+	// the upper arm reaches from the body's shoulder to the elbow; it rolls with the forearm as a real shoulder does
+	const FVector D0 = E0 - S0;
+	const FVector D = E - Shoulder;
+	const FQuat Swing = FQuat::FindBetweenVectors(D0, D);
+	const FQuat Frame0 = FRotationMatrix::MakeFromXZ(D0, FVector::CrossProduct(D0, Fore0)).ToQuat();
+	const FQuat Frame = FRotationMatrix::MakeFromXZ(D, FVector::CrossProduct(D, W - E)).ToQuat();
+	const FQuat ArmTurn = FQuat::Slerp(Swing, Frame * Frame0.Inverse(), 0.65f);
+	const float Stretch = FMath::Clamp(static_cast<float>(D.Size() / FMath::Max(D0.Size(), 1.0)), 0.75f, 1.45f);
+	const FVector Along = Rest.Arm.GetRotation().UnrotateVector(D0.GetSafeNormal()).GetAbs();
+
+	const FTransform Arm(ArmTurn * Rest.Arm.GetRotation(), E - D.GetSafeNormal() * D0.Size() * Stretch,
+		Rest.Arm.GetScale3D() * (FVector::OneVector + Along * (Stretch - 1.f)));
+	const FTransform Fore(ForeTurn * Rest.Fore.GetRotation(), E, Rest.Fore.GetScale3D());
+	const FTransform Hand(Turn * Rest.Hand.GetRotation(), W, Rest.Hand.GetScale3D());
+	Rig->SetBoneTransformByName(ArmBoneName, Arm, EBoneSpaces::ComponentSpace); // parents first
+	Rig->SetBoneTransformByName(ForeArmBoneName, Fore, EBoneSpaces::ComponentSpace);
+	Rig->SetBoneTransformByName(HandBoneName, Hand, EBoneSpaces::ComponentSpace);
+}
+
+void AArmWrestleTable::PoseArms(const FArmsFrame& Frame)
+{
+	for (int32 s = 0; s < 2; ++s)
+	{
+		UPoseableMeshComponent* const* Rigs = reinterpret_cast<UPoseableMeshComponent* const*>(&ArmRigs[s * RigsPerSide]);
+		// both forearms turn about the line through the two elbows, so the elbows stay on their pads: + tilt goes to table
+		// -Y (side A's left), as right hands pin. In B's own view the same turn goes the other way
+		const float Degrees = Frame.Tilt / 90.f * PinDegrees * (s == 0 ? 1.f : -1.f);
+		for (const EArmRig Kind : { ClaspRig, OpenRig })
+		{
+			FArmRest Rest;
+			if (Rigs[Kind] && Rigs[Kind]->IsVisible() && GetArmRest(Rigs[Kind], Rest))
+			{
+				const FVector Elbow = Rest.Fore.GetLocation();
+				const FVector Axis = FVector(-Elbow.X, -Elbow.Y, 0.f).GetSafeNormal();
+				PoseArm(Rigs[Kind], ToSide(s, Frame.RightShoulder[s]), FQuat(Axis, FMath::DegreesToRadians(Degrees)), FVector(0.f, 0.f, Elbow.Z),
+					ToSide(s, Frame.Shift), Frame.Bounce);
+			}
+		}
+		if (Rigs[GripRig] && Rigs[GripRig]->IsVisible())
+		{
+			PoseArm(Rigs[GripRig], ToSide(s, Frame.LeftShoulder[s]), FQuat::Identity, FVector::ZeroVector,
+				FVector(0.f, 0.f, -1.2f * Frame.Squeeze[s]) + ToSide(s, Frame.Shift) * 0.4f, Frame.Bounce);
+		}
+	}
+}
+
+void AArmWrestleTable::PreviewArms(float Tilt, bool bWaitingOnly, FVector RightShoulderA, FVector LeftShoulderA)
+{
+	if (ArmRigs.Num() == 0)
+	{
+		BuildArmParts();
+	}
+	FArmsFrame Frame;
+	Frame.Tilt = Tilt;
+	for (int32 s = 0; s < 2; ++s)
+	{
+		const bool bThere = s == 0 || !bWaitingOnly;
+		ShowArm(s, ClaspRig, !bWaitingOnly);
+		ShowArm(s, OpenRig, bThere && bWaitingOnly);
+		ShowArm(s, GripRig, bThere);
+		StakePiles[s]->SetVisibility(bThere);
+		Frame.RightShoulder[s] = ToSide(s, RightShoulderA);
+		Frame.LeftShoulder[s] = ToSide(s, LeftShoulderA);
+	}
+	PoseArms(Frame);
 }
 
 void AArmWrestleTable::ApplyBounce(float Bounce)
@@ -1777,38 +1774,25 @@ void AArmWrestleTable::ApplyBounce(float Bounce)
 
 FVector AArmWrestleTable::ShoulderLocal(int32 Side, ACH_Prisoner* P, bool bLeft) const
 {
-	const FTransform& TM = GetActorTransform();
-	const float Sign = Side == 0 ? -1.f : 1.f;
-	// a guess from the side's stool (A faces +X: right is +Y; B faces -X: right is -Y)
-	const float RightY = Side == 0 ? 18.f : -18.f;
-	const FVector Guess(Sign * (StoolDistance - 16.f), bLeft ? -RightY : RightY, SeatHeight + 50.f);
-	if (!IsValid(P))
+	// the arm's own rest pose is where the sitting clip has the shoulder: right for my own arms in first person (my body is
+	// not drawn and may not be animated) and for a body that is not here
+	FArmRest Rest;
+	const int32 Rig = Side * RigsPerSide + (bLeft ? GripRig : ClaspRig);
+	FVector Guess(-50.f, bLeft ? -20.f : 17.f, TableHeight + 18.f);
+	if (ArmRigs.IsValidIndex(Rig) && GetArmRest(ArmRigs[Rig], Rest))
 	{
-		return Guess;
+		Guess = Rest.Arm.GetLocation();
 	}
-	FVector World = FVector::ZeroVector;
-	bool bFound = false;
-	if (P->IsLocallyControlled() && !P->IsThirdPerson())
+	if (IsValid(P) && !(P->IsLocallyControlled() && !P->IsThirdPerson()))
 	{
-		// my own arms in first person: they come out of the bottom corners of my view
-		if (const APlayerController* PC = Cast<APlayerController>(P->GetController()); PC && PC->PlayerCameraManager)
-		{
-			const FVector CamLoc = PC->PlayerCameraManager->GetCameraLocation();
-			const FRotator CamRot = PC->PlayerCameraManager->GetCameraRotation();
-			World = CamLoc + CamRot.RotateVector(FVector(6.f, bLeft ? -19.f : 19.f, -28.f));
-			bFound = true;
-		}
-	}
-	else if (const USkeletalMeshComponent* M = P->GetMesh())
-	{
+		const USkeletalMeshComponent* M = P->GetMesh();
 		const FName Bone = bLeft ? LeftArmBone : RightArmBone;
-		if (M->GetBoneIndex(Bone) != INDEX_NONE)
+		if (M && M->GetBoneIndex(Bone) != INDEX_NONE)
 		{
-			World = M->GetBoneLocation(Bone);
-			bFound = true;
+			return GetActorTransform().InverseTransformPosition(M->GetBoneLocation(Bone));
 		}
 	}
-	return bFound ? TM.InverseTransformPosition(World) : Guess;
+	return ToSide(Side, Guess);
 }
 
 void AArmWrestleTable::HideArmBone(int32 Side, USkeletalMeshComponent* M, FName Bone)
@@ -2182,7 +2166,7 @@ void AArmWrestleTable::UpdateMoments(ACH_Prisoner* Local, int32 Me, double Now)
 			++LocalCrampsSeen;
 			CrampJudder[i] = 1.f;
 			const float Sign = i == 0 ? -1.f : 1.f;
-			const FVector Elbow = GetActorTransform().TransformPosition(TableTopLocal() + FVector(Sign * ForearmLength * 0.55f, 0.f, 6.f));
+			const FVector Elbow = GetActorTransform().TransformPosition(TableTopLocal() + ToSide(Sign < 0.f ? 0 : 1, FVector(PadSpot, 6.f)));
 			const ACH_Prisoner* P = GetSidePrisoner(i);
 			URYTactileFX::Sound(this, CrampSound, ERYProcSfx::Strain, P ? P->GetActorLocation() : Elbow, 0.8f, 1.05f);
 			if (Me == i)
@@ -2281,60 +2265,32 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		FreezeTimer = 0.f;
 		PrevVisBalance = 0.f;
 		LocalPressRate = 0.f;
-		for (UStaticMeshComponent* Part : ArmParts)
+		for (int32 s = 0; s < 2; ++s)
 		{
-			if (Part)
+			ArmFlush[s] = 0.f;
+			for (const EArmRig Kind : { ClaspRig, OpenRig, GripRig })
 			{
-				Part->SetVisibility(false);
+				ShowArm(s, Kind, false);
 			}
-		}
-		for (UStaticMeshComponent* Part : LimbParts)
-		{
-			if (Part)
-			{
-				Part->SetVisibility(false);
-			}
-		}
-		for (UStaticMeshComponent* Part : FreeParts)
-		{
-			if (Part)
-			{
-				Part->SetVisibility(false);
-			}
+			StakePiles[s]->SetVisibility(false);
 		}
 		ApplyBounce(0.f);
 		return;
 	}
-	if (ArmParts.Num() == 0)
+	if (ArmRigs.Num() == 0)
 	{
 		BuildArmParts();
-	}
-	if (ArmParts.Num() < 5 || LimbParts.Num() < 10 || FreeParts.Num() < 8)
-	{
-		return;
 	}
 
 	// Waiting: only the waiting side's arm stands on its elbow pad; a match: both, hands clasped in the middle
 	const bool bBoth = State == EArmWrestleState::Fight || State == EArmWrestleState::Over;
 	const bool bFight = State == EArmWrestleState::Fight;
 	const bool bSideShown[2] = { bBoth || (OccupiedMask & 1) != 0, bBoth || (OccupiedMask & 2) != 0 };
-	for (int32 i = 0; i < ArmParts.Num(); ++i)
+	for (int32 s = 0; s < 2; ++s)
 	{
-		if (ArmParts[i])
-		{
-			// parts 0 / 3 belong to side A, 1 / 4 to side B, 2 (the fists) to whoever is there
-			const bool bVisible = i == 2 ? (bSideShown[0] || bSideShown[1]) : bSideShown[(i == 1 || i == 4) ? 1 : 0];
-			ArmParts[i]->SetVisibility(bVisible);
-		}
-	}
-	for (int32 i = 0; i < LimbParts.Num(); ++i)
-	{
-		if (LimbParts[i])
-		{
-			const int32 s = i / 5;
-			const int32 Kind = i % 5; // 3 hand, 4 thumb: only when the hands are clasped
-			LimbParts[i]->SetVisibility(bSideShown[s] && (Kind < 3 || bBoth));
-		}
+		ShowArm(s, ClaspRig, bBoth);
+		ShowArm(s, OpenRig, !bBoth && bSideShown[s]);
+		StakePiles[s]->SetVisibility(bSideShown[s]);
 	}
 
 	// the bodies: all restores first, then the poses (a side swap or a player from another table is given back
@@ -2414,148 +2370,52 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		}
 	}
 
-	// ---- the geometry (table space); the drawn top bounces, the real one (collision) stays
-	const float Bounce = TableShake.Value;
-	ApplyBounce(Bounce);
-	const FVector Top = TableTopLocal() + FVector(0.f, 0.f, 4.f + Bounce);
-	const float ElbowX = ForearmLength * 0.55f;
-	const float Rad = FMath::DegreesToRadians(Tilt);
-	// the clasp turns about the line between the elbows: + tilt goes to -Y (side A's left), as right hands pin
-	const FVector ClaspUp(0.f, -FMath::Sin(Rad), FMath::Cos(Rad));
-	FVector Clasp = Top + ClaspUp * ForearmLength + FVector(0.f, Shiver.Y, Shiver.Z * 0.5f);
-	const int32 Waiting = (OccupiedMask & 1) ? 0 : 1;
+	// ---- the arms (table space); the whole drum hops, the real one (collision) stays
+	FArmsFrame Frame;
+	Frame.Bounce = FMath::Abs(TableShake.Value);
+	ApplyBounce(Frame.Bounce);
+	Frame.Tilt = Tilt;
+	Frame.Shift = FVector(0.f, Shiver.Y, Shiver.Z * 0.5f);
 	if (!bBoth)
 	{
-		// one arm up on its pad, the open hand waiting for another to take it (a slow, inviting sway)
-		Clasp = Top + FVector(Waiting == 0 ? -ElbowX + 6.f : ElbowX - 6.f, FMath::Sin(T * 1.7f) * 2.f, ForearmLength);
+		Frame.Tilt = FMath::Sin(T * 1.7f) * 5.f; // the open hand sways, inviting
 	}
-	LastClaspLocal = Clasp;
-
-	const FLinearColor Skin(0.86f, 0.62f, 0.46f);
 	for (int32 i = 0; i < 2; ++i)
 	{
-		const float Sign = i == 0 ? -1.f : 1.f;
-		const int32 L = i * 5;
-		const int32 F = i * 4;
 		ACH_Prisoner* Body = SideBody[i];
 		// the free arm: drawn where the body's own left arm is hidden, or for me in first person (my body is not drawn)
 		const bool bMyView = Body && Body->IsLocallyControlled() && !Body->IsThirdPerson();
-		const bool bFree = bSideShown[i] && Body && (bMyView || HiddenBones[i].Contains(LeftArmBone));
-		for (int32 k = 0; k < 4; ++k)
-		{
-			if (FreeParts[F + k])
-			{
-				FreeParts[F + k]->SetVisibility(bFree);
-			}
-		}
-		if (!bSideShown[i])
-		{
-			continue;
-		}
+		ShowArm(i, GripRig, bSideShown[i] && Body && (bMyView || HiddenBones[i].Contains(LeftArmBone)));
 		CrampJudder[i] = FMath::Max(CrampJudder[i] - DeltaSeconds * 1.4f, (bFight && CrampLeft[i] > 0.f) ? 0.3f : 0.f);
-		const FVector Judder = URYTactileFX::Tremor(T * 1.8f, CrampJudder[i] * 2.4f, static_cast<float>(i) + 1.f);
-		const FVector Elbow = Top + FVector(Sign * ElbowX, 0.f, 0.f) + Judder * FVector(0.4f, 1.f, 0.6f);
-		// each hand sits a little towards its own side of the clasp; the wrist a hand's length down the arm
-		const FVector HandC = bBoth ? Clasp + FVector(Sign * 3.2f, 0.f, 0.f) : Clasp;
-		const FVector Dir = (HandC - Elbow).GetSafeNormal();
-		const FVector Wrist = HandC - Dir * 6.f;
-		const float ForeLen = FVector::Dist(Elbow, Wrist);
+		Frame.Shift += URYTactileFX::Tremor(T * 1.8f, CrampJudder[i] * 1.6f, static_cast<float>(i) + 1.f) * FVector(0.3f, 1.f, 0.6f);
+		Frame.Squeeze[i] = bFight ? FMath::Min(Strain, 1.f) : 0.f;
+		// my own shoulders follow the fight a little; everyone else's come from the leaning body
+		const FVector Own = bMyView ? FVector(0.f, -TiltNorm * 4.f, 0.f) : FVector::ZeroVector;
+		Frame.RightShoulder[i] = ShoulderLocal(i, Body) + Own;
+		Frame.LeftShoulder[i] = ShoulderLocal(i, Body, true) + Own;
 
-		const FRotator AlongArm = FRotationMatrix::MakeFromZX(Dir, FVector(0.f, 1.f, 0.f)).Rotator();
-		if (UStaticMeshComponent* Fore = ArmParts[i])
-		{
-			Fore->SetRelativeLocationAndRotation((Elbow + Wrist) * 0.5f, AlongArm);
-			Fore->SetRelativeScale3D(FVector(7.6f, 7.0f, ForeLen) / 100.f);
-		}
-		if (UStaticMeshComponent* Band = ArmParts[3 + i])
-		{
-			Band->SetRelativeLocationAndRotation(Wrist - Dir * 2.5f, AlongArm);
-			Band->SetRelativeScale3D(FVector(8.8f, 8.3f, 4.5f) / 100.f);
-		}
-
-		// the upper arm runs from the right shoulder (the body's bone, or my camera in first person) to the elbow
-		const FVector Shoulder = ShoulderLocal(i, Body);
-		FVector Upper = Elbow - Shoulder;
-		const float UpperLen = FMath::Clamp(Upper.Size(), 10.f, 95.f);
-		Upper = Upper.GetSafeNormal() * UpperLen;
-		const FVector UpperFrom = Elbow - Upper;
-		const FRotator AlongUpper = FRotationMatrix::MakeFromZX(Upper.GetSafeNormal(), FVector(0.f, 0.f, 1.f)).Rotator();
-		if (LimbParts[L] && LimbParts[L + 1] && LimbParts[L + 2] && LimbParts[L + 3] && LimbParts[L + 4])
-		{
-			LimbParts[L]->SetRelativeLocationAndRotation(UpperFrom + Upper * 0.5f, AlongUpper);
-			LimbParts[L]->SetRelativeScale3D(FVector(9.f, 9.f, UpperLen) / 100.f);
-			LimbParts[L + 1]->SetRelativeLocationAndRotation(UpperFrom + Upper.GetSafeNormal() * 7.f, AlongUpper);
-			LimbParts[L + 1]->SetRelativeScale3D(FVector(12.5f, 12.5f, 14.f) / 100.f);
-			LimbParts[L + 2]->SetRelativeLocation(Elbow);
-			LimbParts[L + 2]->SetRelativeScale3D(FVector(9.5f) / 100.f);
-			// the fist closes around the other hand; the thumb wraps over the opponent's knuckles
-			LimbParts[L + 3]->SetRelativeLocationAndRotation(HandC, AlongArm);
-			LimbParts[L + 3]->SetRelativeScale3D(FVector(10.f, 8.f, 11.f) / 100.f);
-			const FVector ThumbAt = Clasp + ClaspUp * 4.5f - FVector(Sign * 2.f, 0.f, 0.f) + FVector(0.f, -Sign * 3.f, 0.f);
-			LimbParts[L + 4]->SetRelativeLocationAndRotation(ThumbAt, FRotationMatrix::MakeFromZX(FVector(Sign, 0.f, 0.f), ClaspUp).Rotator());
-			LimbParts[L + 4]->SetRelativeScale3D(FVector(3.2f, 3.2f, 8.f) / 100.f);
-		}
-
-		// the free hand grips the peg on the player's left: shoulder -> elbow (bent out and back) -> fist on the peg;
-		// it squeezes harder (lower, tighter) with the strain
-		if (bFree && FreeParts[F] && FreeParts[F + 1] && FreeParts[F + 2] && FreeParts[F + 3])
-		{
-			const FVector LeftDir(0.f, Sign, 0.f);      // A faces +X: left is -Y; B faces -X: left is +Y
-			const FVector FacingDir(-Sign, 0.f, 0.f);
-			const float Squeeze = bFight ? FMath::Min(Strain, 1.f) : 0.f;
-			// the peg stands at (Sign * 12, Sign * 38) on the table top (see ApplyPlatformLayout)
-			const FVector Fist = FVector(Sign * 13.5f, Sign * 38.f, Top.Z + 7.f - 1.5f * Squeeze) + Judder * 0.3f;
-			const FVector LShoulder = ShoulderLocal(i, Body, true);
-			FVector ToFist = Fist - LShoulder;
-			const float Reach = FMath::Max(ToFist.Size(), 1.f);
-			const FVector D = ToFist / Reach;
-			// two equal bones a little longer than half the reach: the elbow always bends
-			const float Bone = FMath::Max(Reach * 0.56f, 20.f);
-			const float Along = Reach * 0.5f;
-			const float Out = FMath::Sqrt(FMath::Max(Bone * Bone - Along * Along, 0.f));
-			FVector Pole = (LeftDir * 0.8f - FacingDir * 0.4f - FVector::UpVector * 0.3f);
-			Pole = (Pole - D * FVector::DotProduct(Pole, D)).GetSafeNormal(UE_SMALL_NUMBER, LeftDir);
-			const FVector LElbow = LShoulder + D * Along + Pole * Out;
-			const FVector UpperV = LElbow - LShoulder;
-			const FVector ForeV = Fist - LElbow;
-			const FRotator UpperRot = FRotationMatrix::MakeFromZX(UpperV.GetSafeNormal(), FVector::UpVector).Rotator();
-			const FRotator ForeRot = FRotationMatrix::MakeFromZX(ForeV.GetSafeNormal(), FVector::UpVector).Rotator();
-			FreeParts[F]->SetRelativeLocationAndRotation(LShoulder + UpperV * 0.5f, UpperRot);
-			FreeParts[F]->SetRelativeScale3D(FVector(8.5f, 8.5f, UpperV.Size()) / 100.f);
-			FreeParts[F + 1]->SetRelativeLocationAndRotation(LShoulder + UpperV.GetSafeNormal() * 7.f, UpperRot);
-			FreeParts[F + 1]->SetRelativeScale3D(FVector(12.f, 12.f, 14.f) / 100.f);
-			FreeParts[F + 2]->SetRelativeLocationAndRotation(LElbow + ForeV * 0.5f, ForeRot);
-			FreeParts[F + 2]->SetRelativeScale3D(FVector(7.4f, 6.8f, ForeV.Size() + 4.f) / 100.f);
-			FreeParts[F + 3]->SetRelativeLocationAndRotation(Fist, ForeRot);
-			FreeParts[F + 3]->SetRelativeScale3D(FVector(9.5f, 8.f, 9.f - 1.f * Squeeze) / 100.f);
-		}
-
-		// a bracing or surging arm tenses (redder), a cramped arm flashes red and goes pale
+		// the skin flushes with the effort, goes pale in a cramp and flashes red when the arm gives out
 		const bool bTense = bFight && ((BraceMask | SurgeMask) & (1 << i)) != 0;
 		const bool bCramp = bFight && CrampLeft[i] > 0.f;
-		FLinearColor Col = bCramp ? FLinearColor(0.80f, 0.74f, 0.70f) : bTense ? FLinearColor(0.92f, 0.42f, 0.32f) : Skin;
+		ArmFlush[i] = FMath::FInterpTo(ArmFlush[i], bCramp ? 0.f : (bTense ? 1.f : 0.45f * FMath::Min(Strain, 1.f)), DeltaSeconds, 2.5f);
+		FLinearColor Col = FMath::Lerp(FLinearColor::White, FLinearColor(1.12f, 0.66f, 0.58f), ArmFlush[i]);
+		if (bCramp)
+		{
+			Col = FLinearColor(0.98f, 0.94f, 0.92f);
+		}
 		if (CrampJudder[i] > 0.55f)
 		{
-			Col = FMath::Lerp(Col, FLinearColor(1.f, 0.12f, 0.08f), (CrampJudder[i] - 0.55f) / 0.45f);
+			Col = FMath::Lerp(Col, FLinearColor(1.25f, 0.38f, 0.32f), (CrampJudder[i] - 0.55f) / 0.45f);
 		}
 		if (ArmMids.IsValidIndex(i) && ArmMids[i])
 		{
-			ArmMids[i]->SetVectorParameterValue(TEXT("Color"), Col);
-		}
-		for (const int32 K : { 0, 2, 3, 4 })
-		{
-			if (LimbMids.IsValidIndex(L + K) && LimbMids[L + K])
-			{
-				LimbMids[L + K]->SetVectorParameterValue(TEXT("Color"), Col);
-			}
+			ArmMids[i]->SetVectorParameterValue(TEXT("SkinTint"), Col);
 		}
 	}
-	// the interlocked fingers (or the waiting open hand)
-	if (UStaticMeshComponent* Fingers = ArmParts[2])
-	{
-		Fingers->SetRelativeLocationAndRotation(Clasp + (bBoth ? ClaspUp * 1.5f : FVector::ZeroVector), FRotationMatrix::MakeFromZX(ClaspUp, FVector(1.f, 0.f, 0.f)).Rotator());
-		Fingers->SetRelativeScale3D((bBoth ? FVector(9.f, 8.f, 9.f) : FVector(9.f, 11.f, 12.f)) / 100.f);
-	}
+	PoseArms(Frame);
+	const float Rad = FMath::DegreesToRadians(Frame.Tilt / 90.f * PinDegrees);
+	const FVector Clasp = TableTopLocal() + FVector(0.f, -FMath::Sin(Rad) * ClaspHeight, FMath::Cos(Rad) * ClaspHeight + Frame.Bounce) + Frame.Shift;
+	LastClaspLocal = Clasp;
 
 	// effort breaths now and then (more often with the strain), never piling up
 	StrainTimer -= DeltaSeconds;

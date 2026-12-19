@@ -16,6 +16,8 @@ class USoundBase;
 class APlayerState;
 class APawn;
 class UCameraComponent;
+class UPoseableMeshComponent;
+class USkeletalMesh;
 
 UENUM()
 enum class EArmWrestleState : uint8
@@ -189,12 +191,37 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
 	float CounterPresses = 3.f;
 
-	/** Where the clasped hands sit, relative to the table top's centre; elbows this far apart */
+	/** G-32: how high the clasped hands sit above the table top, cm (where SK_ArmW_Clasp was modelled) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float ForearmLength = 30.f;
+	float ClaspHeight = 30.f;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UStaticMesh> ForearmMesh;
+	/** G-32: how far the arms turn down at a pin, degrees: the knuckles lie on the table */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
+	float PinDegrees = 82.f;
+
+	// ---- G-32: the prisoner's own arms, cut from the character (Tools/Blender/build_arm_wrestle_arms_g32.py). Bones Arm,
+	// ForeArm, Hand; the rest pose is side A of an even match with the table's origin as the mesh's origin, so side B is
+	// the same mesh turned by 180 degrees
+
+	/** The right arm with the hand in the other's hand */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Arms")
+	TObjectPtr<USkeletalMesh> ClaspArmMesh;
+
+	/** The right arm with the open hand, waiting for an opponent */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Arms")
+	TObjectPtr<USkeletalMesh> OpenArmMesh;
+
+	/** The left arm, the fist round the grip peg */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Arms")
+	TObjectPtr<USkeletalMesh> GripArmMesh;
+
+	/** The character's skin with a "SkinTint" colour that only reaches bare skin (an effort flushes it) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Arms")
+	TObjectPtr<UMaterialInterface> ArmMaterial;
+
+	/** G-32 (scene pictures in the editor): shows the arms of both sides at this tilt, or only side A's waiting arm */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Arms")
+	void PreviewArms(float Tilt, bool bWaitingOnly, FVector RightShoulderA, FVector LeftShoulderA);
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
 	TObjectPtr<USoundBase> StrainSound;
@@ -239,11 +266,11 @@ public:
 
 	/** How far the contestants' bodies lean into the table during a match (degrees, cosmetic) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Feel")
-	float LeanForwardDegrees = 5.f;
+	float LeanForwardDegrees = 2.5f;
 
 	/** How far both bodies lean with the arms towards the pinning side (degrees at a full tilt; G-20: seated, from the hips) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Feel")
-	float LeanSideDegrees = 9.f;
+	float LeanSideDegrees = 7.f;
 
 	/** G-19 (tests): the lean drawn on this machine for the side's body, degrees from upright (0 = untouched) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
@@ -257,13 +284,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	FString GetLocalCountdown() const;
 
-	// ---- G-20: the table and the two stools (engine BasicShapes when a slot is empty; meshes are scaled as 100 cm shapes)
+	// ---- G-20 / G-32: a wooden cable drum lying on its side face as the table, and two small drums as stools
 
 	/** The table top's height above the ground (the actor's origin), cm: a sit-down table */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	float TableHeight = 76.f;
+	float TableHeight = 58.f;
 
-	/** The cushion top of each stool above the ground, cm: where the sitting pose (Sit_Boat, feet on the ground) rests
+	/** The cushion top of each stool above the ground, cm: where the sitting pose (Sit_ArmWrestle, feet on the ground) rests
 	 *  its thighs: a low stool */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	float SeatHeight = 32.f;
@@ -284,7 +311,7 @@ public:
 	/** The first-person eye of a seated player above the ground, cm, and forward of the body's origin (a little above
 	 *  the sitting head: the view looks down past the clasp onto the table) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	float SeatedEyeHeight = 134.f;
+	float SeatedEyeHeight = 118.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	float SeatedEyeForward = -12.f;
@@ -294,40 +321,27 @@ public:
 	float SideViewPitch = -34.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UStaticMesh> TableTopMesh;
+	TObjectPtr<UStaticMesh> SpoolMesh;
 
-	/** The table's post */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UStaticMesh> TableBaseMesh;
-
-	/** The stool's seat board */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
 	TObjectPtr<UStaticMesh> StoolMesh;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UStaticMesh> StoolLegMesh;
+	TObjectPtr<UStaticMesh> ElbowPadMesh;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UStaticMesh> CushionMesh;
+	TObjectPtr<UStaticMesh> GripPegMesh;
+
+	/** The bet of a side: lies on the table while the side is taken */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TObjectPtr<UStaticMesh> StakeMesh;
+
+	/** Side A (blue) and side B (orange): the stool's cushion and the elbow pad */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
+	TArray<TObjectPtr<UMaterialInterface>> CushionMaterials;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UMaterialInterface> TableMaterial;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UMaterialInterface> StoolMaterial;
-
-	/** The cushions and elbow pads of each side (painted with the side colour when empty) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UMaterialInterface> SideAMaterial;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	TObjectPtr<UMaterialInterface> SideBMaterial;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	FLinearColor SideAColor = FLinearColor(0.10f, 0.38f, 0.95f);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Table")
-	FLinearColor SideBColor = FLinearColor(0.95f, 0.30f, 0.08f);
+	TArray<TObjectPtr<UMaterialInterface>> PadMaterials;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|ArmWrestle")
 	bool IsBracing(const ACH_Prisoner* Prisoner) const;
@@ -396,7 +410,6 @@ protected:
 	UFUNCTION()
 	void OnContestantControllerChanged(APawn* Pawn, AController* OldController, AController* NewController);
 	void ApplyPlatformLayout();
-	void PaintPlatform();
 	FVector SideStandLocal(int32 Side) const;
 	/** The seat (the seated capsule's bottom), table space */
 	FVector SideSeatLocal(int32 Side) const;
@@ -407,24 +420,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UBoxComponent> InteractBox;
 
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> TablePedestal;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> TableFoot;
-
-	/** Per side: the stool (seat board, leg, foot, the side-coloured cushion) and the seat the body is attached to */
+	/** Per side: the stool and the seat the body is attached to */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TArray<TObjectPtr<UStaticMeshComponent>> StoolSeats;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> StoolLegs;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> StoolFeet;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> Cushions;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TArray<TObjectPtr<USceneComponent>> SeatAnchors;
@@ -436,9 +434,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TArray<TObjectPtr<UStaticMeshComponent>> GripPegs;
 
-	/** Per side: "A" / "B" on the cushion, readable from behind the stool */
+	/** Per side: the bet on the table */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UTextRenderComponent>> SeatLabels;
+	TArray<TObjectPtr<UStaticMeshComponent>> StakePiles;
 
 	UPROPERTY(Replicated)
 	EArmWrestleState State = EArmWrestleState::Idle;
@@ -492,22 +490,39 @@ protected:
 	void UpdateArmVisuals(float DeltaSeconds);
 	FVector TableTopLocal() const;
 
+	/** G-32: per side three arms (right clasped, right open, left on the peg); side B is turned by 180 degrees */
+	enum EArmRig { ClaspRig, OpenRig, GripRig, RigsPerSide };
+
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> ArmParts;
+	TArray<TObjectPtr<UPoseableMeshComponent>> ArmRigs;
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInstanceDynamic>> ArmMids;
 
-	/** G-19: per side (5 each): upper arm, sleeve, elbow, hand, thumb */
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> LimbParts;
+	/** Shoulder, elbow, wrist of one arm's rest pose (component space, side A's view of the table) */
+	struct FArmRest
+	{
+		FTransform Arm, Fore, Hand;
+	};
+	static bool GetArmRest(const UPoseableMeshComponent* Rig, FArmRest& Out);
+	/** Moves one arm: the forearm and hand turn by Turn about TurnAt and move by Shift, the upper arm follows from Shoulder */
+	static void PoseArm(UPoseableMeshComponent* Rig, const FVector& Shoulder, const FQuat& Turn, const FVector& TurnAt, const FVector& Shift, float Bounce);
 
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> LimbMids;
-
-	/** G-19: the free (left) arm per side (4 each): upper arm, sleeve, forearm, fist on the grip peg */
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> FreeParts;
+	/** What one frame of the arms needs, in table space (index: side) */
+	struct FArmsFrame
+	{
+		float Tilt = 0.f;                 // degrees, + = side A winning
+		FVector Shift = FVector::ZeroVector; // the clasp's tremble
+		float Bounce = 0.f;
+		float Squeeze[2] = { 0.f, 0.f };  // the free hand on the peg
+		FVector RightShoulder[2] = { FVector::ZeroVector, FVector::ZeroVector };
+		FVector LeftShoulder[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	};
+	void PoseArms(const FArmsFrame& Frame);
+	/** Side A's and side B's own view of the table: B's is turned by 180 degrees (its own inverse) */
+	static FVector ToSide(int32 Side, const FVector& V) { return Side == 0 ? V : FVector(-V.X, -V.Y, V.Z); }
+	void ShowArm(int32 Side, EArmRig Kind, bool bShow);
+	float ArmFlush[2] = { 0.f, 0.f };
 
 	/** G-19: the drawn table top (no collision) that bounces on a slam; the real top (BlockAll) never moves */
 	UPROPERTY(Transient)
