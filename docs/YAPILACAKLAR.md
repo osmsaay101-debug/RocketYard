@@ -2212,8 +2212,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** G-34 ile aynı.
   - **Yapılacak:** Köprü, kapı, kontrol binası, kuleler, direkler, tabelalar, fenerler, teslim kutuları ve şamandıralar. Kapı ve kutuların çalışması değişmesin.
   - **Bitti sayılır:**
-    - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
-    - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
+    - [x] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
+    - [x] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
     - [ ] Oyunda denendi.
 - [ ] **G-37** Maden, asansör ve roket alanı koğuş adasındaki detayda
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Cave`, `Content/Art/MineElevator`, `Content/Art/RocketSilo`
