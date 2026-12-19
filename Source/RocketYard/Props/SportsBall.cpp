@@ -60,6 +60,13 @@ ASportsBall::ASportsBall()
 	Visual->SetupAttachment(Body);
 	Visual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Visual->SetCanEverAffectNavigation(false);
+
+	Hands = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Hands"));
+	Hands->SetupAttachment(Body);
+	Hands->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Hands->SetCanEverAffectNavigation(false);
+	Hands->SetCastShadow(false);
+	Hands->SetVisibility(false);
 }
 
 void ASportsBall::OnConstruction(const FTransform& Transform)
@@ -67,6 +74,7 @@ void ASportsBall::OnConstruction(const FTransform& Transform)
 	Super::OnConstruction(Transform);
 	Body->SetSphereRadius(BallRadius);
 	Visual->SetStaticMesh(BallMesh);
+	Hands->SetStaticMesh(HandsMesh);
 }
 
 void ASportsBall::BeginPlay()
@@ -427,6 +435,11 @@ void ASportsBall::Multicast_Sound_Implementation(uint8 Kind, float Strength)
 void ASportsBall::UpdateVisual()
 {
 	const ACH_Prisoner* Holder = GetHolder();
+	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
+	if (Hands->IsVisible() != bOwnView)
+	{
+		Hands->SetVisibility(bOwnView);
+	}
 	if (!Holder)
 	{
 		if (bWasHeld)
@@ -437,12 +450,13 @@ void ASportsBall::UpdateVisual()
 		return;
 	}
 	bWasHeld = true;
+	NetTime = -1.0; // a position from before the pick-up must not pull the ball back after the throw
 
-	if (Holder->IsLocallyControlled() && !Holder->IsThirdPerson())
+	if (bOwnView)
 	{
 		// Own view: in front of the camera; charging pulls it back and up
 		const float Charge = Holder->GetInteractionComponent()->GetBallCharge();
-		FVector Offset(52.f - 10.f * Charge, 0.f, -23.f + 4.f * Charge);
+		FVector Offset(54.f - 9.f * Charge, 0.f, -22.f + 3.f * Charge);
 		if (Charge >= 1.f)
 		{
 			Offset += FMath::VRand() * 0.25f; // full power: the hands tremble
@@ -450,12 +464,15 @@ void ASportsBall::UpdateVisual()
 		FVector Eye, TraceEnd;
 		Holder->GetInteractionTrace(Eye, TraceEnd);
 		const FTransform View(Holder->GetControlRotation(), Eye);
-		Visual->SetWorldLocationAndRotation(View.TransformPosition(Offset), View.GetRotation() * FRotator(20.f * Charge, 35.f, 0.f).Quaternion());
+		const FVector At = View.TransformPosition(Offset);
+		const FQuat Tilt = View.GetRotation() * FRotator(14.f * Charge, 0.f, 0.f).Quaternion();
+		Visual->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, 35.f, 0.f).Quaternion());
+		Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());
 	}
 	else if (const USkeletalMeshComponent* Mesh = Holder->GetMesh())
 	{
-		const FVector Hands = (Mesh->GetBoneLocation(BallLeftHand) + Mesh->GetBoneLocation(BallRightHand)) * 0.5f;
+		const FVector Palms = (Mesh->GetBoneLocation(BallLeftHand) + Mesh->GetBoneLocation(BallRightHand)) * 0.5f;
 		const FRotator Facing(0.f, Holder->GetActorRotation().Yaw, 0.f);
-		Visual->SetWorldLocationAndRotation(Hands + Facing.Vector() * (BallRadius * 0.6f), Facing);
+		Visual->SetWorldLocationAndRotation(Palms + Facing.Vector() * (BallRadius * 0.6f) + FVector(0.f, 0.f, BallRadius * 0.5f), Facing);
 	}
 }

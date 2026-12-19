@@ -196,7 +196,8 @@ void UCOMP_PrisonerInteraction::Multicast_PlayBallAnim_Implementation(bool bKick
 	ACH_Prisoner* P = Prisoner();
 	if (!bKick)
 	{
-		P->PlayOneShot(BallThrowAnim ? BallThrowAnim : ShoveAnim);
+		// The ball leaves at once, the clip lets go at 0.18 s: played faster the two stay together
+		P->PlayOneShot(BallThrowAnim ? BallThrowAnim : ShoveAnim, 1.6f);
 		return;
 	}
 	UAnimInstance* Anim = P->GetMesh() ? P->GetMesh()->GetAnimInstance() : nullptr;

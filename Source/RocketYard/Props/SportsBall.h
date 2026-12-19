@@ -62,6 +62,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball", meta = (ClampMin = "5", ClampMax = "40"))
 	float BallRadius = 11.f;
 
+	/** Both arms around the ball, seen only by the player who holds it in first person (origin = the ball's centre, facing +Y) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
+	TObjectPtr<UStaticMesh> HandsMesh;
+
 	/** How far from the prisoner the key reaches the ball (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
 	float Reach = 170.f;
@@ -113,6 +117,9 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
 	TObjectPtr<UStaticMeshComponent> Visual;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
+	TObjectPtr<UStaticMeshComponent> Hands;
 
 private:
 	enum class EBallSound : uint8 { Kick, Bounce, Metal };

@@ -21,6 +21,7 @@ FIRE = ("Dorm_BurnBarrel_Main", "Dorm_Light_BurnBarrel", "MapV2_Amb_Fire_DormYar
 KICK = ["SFX_Ball_Kick_01", "SFX_Ball_Kick_02"]
 BOUNCE = ["SFX_Ball_Bounce_01", "SFX_Ball_Bounce_02", "SFX_Ball_Bounce_03"]
 RIM = "SFX_Ball_Rim_01"
+ARMS = "SM_Prisoner_V3_FPArms_Ball"
 
 
 def log(m):
@@ -49,6 +50,19 @@ def do_import():
         a.set_editor_property("enable_root_motion", False)
         EAL.save_asset(RIG + "/" + n, only_if_is_dirty=False)
         log("%s %.3f s" % (n, a.get_play_length()))
+
+    o = unreal.FbxImportUI()
+    o.import_mesh, o.import_textures, o.import_materials, o.import_as_skeletal = True, False, False, False
+    o.static_mesh_import_data.combine_meshes = True
+    o.static_mesh_import_data.auto_generate_collision = False
+    o.static_mesh_import_data.normal_import_method = unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS
+    arms = run("Art/Characters/Rigged/%s.fbx" % ARMS, RIG, ARMS, o)
+    skin = {str(m.material_slot_name): m.material_interface for m in unreal.load_asset(RIG + "/SM_Prisoner_V3_FPArm").static_materials}
+    for i, m in enumerate(arms.static_materials):
+        arms.set_material(i, skin.get(str(m.material_slot_name), list(skin.values())[0]))
+    EAL.save_asset(RIG + "/" + ARMS, only_if_is_dirty=False)
+    b = arms.get_bounding_box()
+    log("arms %s, x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f" % ([m.material_interface.get_name() for m in arms.static_materials], b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z))
 
     for n in KICK + BOUNCE + [RIM]:
         s = run("Audio/Environment/%s.wav" % n, SND, n)
@@ -101,7 +115,7 @@ def do_map():
         a.set_folder_path("DormIsland/West")
         for k, v in dict(ball_type=kind, ball_mesh=unreal.load_asset("%s/SM_Dorm_%s" % (DORM, name)), ball_radius=radius, bounciness=bounce,
                          kick_sounds=[unreal.load_asset(SND + "/" + s) for s in KICK], bounce_sounds=[unreal.load_asset(SND + "/" + s) for s in BOUNCE],
-                         metal_sound=unreal.load_asset(SND + "/" + RIM), sound_attenuation=unreal.load_asset(SND + "/ATT_ToolHits")).items():
+                         hands_mesh=unreal.load_asset(RIG + "/" + ARMS), metal_sound=unreal.load_asset(SND + "/" + RIM), sound_attenuation=unreal.load_asset(SND + "/ATT_ToolHits")).items():
             a.set_editor_property(k, v)
         a.set_actor_location(at, False, True)  # runs the construction script with the values above
         log("%s at %s" % (name, at))
