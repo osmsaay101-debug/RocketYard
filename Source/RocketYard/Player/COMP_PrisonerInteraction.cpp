@@ -90,10 +90,21 @@ bool UCOMP_PrisonerInteraction::CanPlayBall() const
 		&& !(Tactile && Tactile->GetActiveStation());
 }
 
+bool UCOMP_PrisonerInteraction::IsWindowOpen() const
+{
+	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
+	return PC && PC->bShowMouseCursor;
+}
+
+ASportsBall* UCOMP_PrisonerInteraction::FindBallForKey() const
+{
+	return ASportsBall::FindInReach(Prisoner(), GetOwner()->HasAuthority() ? 0.f : 35.f);
+}
+
 void UCOMP_PrisonerInteraction::HandleBallPress()
 {
 	BallChargeStart = -1.0;
-	if (!CanPlayBall())
+	if (!CanPlayBall() || IsWindowOpen())
 	{
 		return;
 	}
@@ -101,7 +112,7 @@ void UCOMP_PrisonerInteraction::HandleBallPress()
 	{
 		BallChargeStart = GetWorld()->GetTimeSeconds();
 	}
-	else if (ASportsBall::FindInReach(Prisoner()))
+	else if (FindBallForKey())
 	{
 		Server_UseBall();
 	}
@@ -109,7 +120,8 @@ void UCOMP_PrisonerInteraction::HandleBallPress()
 
 void UCOMP_PrisonerInteraction::HandleBallRelease()
 {
-	if (BallChargeStart >= 0.0 && GetHeldBall() && CanPlayBall())
+	// Opening a window lets go of every key: that is no throw
+	if (BallChargeStart >= 0.0 && GetHeldBall() && CanPlayBall() && !IsWindowOpen())
 	{
 		Server_ThrowBall(GetBallCharge());
 	}
@@ -135,7 +147,7 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		return FText::FromString(BallChargeStart >= 0.0 ? TEXT("BIRAK VE AT") : TEXT("BASILI TUT: AT"));
 	}
-	if (const ASportsBall* Ball = ASportsBall::FindInReach(Prisoner()))
+	if (const ASportsBall* Ball = FindBallForKey())
 	{
 		return FText::FromString(Ball->BallType == ESportsBallType::Football ? TEXT("GUCLU VUR") : TEXT("TOPU AL"));
 	}
@@ -150,6 +162,7 @@ void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
 	{
 		return;
 	}
+	NextBallTime = Now + 0.1;
 	ASportsBall* Ball = ASportsBall::FindInReach(Prisoner(), 70.f);
 	if (!Ball)
 	{
@@ -163,7 +176,8 @@ void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
 		{
 			Prisoner()->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
 		}
-		Prisoner()->GetCarryComponent()->Server_AttachCarriedActor(Ball);
+		Prisoner()->GetCarryComponent()->AttachCheckedActor(Ball);
+		BallHeldSince = Now;
 		return;
 	}
 
@@ -188,7 +202,9 @@ void UCOMP_PrisonerInteraction::Server_ThrowBall_Implementation(float Charge)
 	}
 	NextBallTime = GetWorld()->GetTimeSeconds() + 0.4;
 	Multicast_PlayBallAnim(false);
-	Ball->Throw(Prisoner(), Charge);
+	// The client measures the hold; the server only lets it be as long as the ball was really held
+	const float MostCharge = static_cast<float>(GetWorld()->GetTimeSeconds() - BallHeldSince) / FMath::Max(0.1f, BallChargeTime) + 0.1f;
+	Ball->Throw(Prisoner(), FMath::Min(Charge, MostCharge));
 }
 
 void UCOMP_PrisonerInteraction::Multicast_PlayBallAnim_Implementation(bool bKick)

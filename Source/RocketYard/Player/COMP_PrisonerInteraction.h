@@ -86,6 +86,12 @@ private:
 	/** G-31: may this prisoner play with a ball right now */
 	bool CanPlayBall() const;
 	class ASportsBall* GetHeldBall() const;
+	/** G-31: a menu or the bag is open (owning client) */
+	bool IsWindowOpen() const;
+	/** G-31: a guest sees the ball a little off its true place; the server checks again */
+	class ASportsBall* FindBallForKey() const;
+	/** G-31 server: the throw cannot be charged longer than the ball has been in the hands */
+	double BallHeldSince = 0.0;
 	double NextBallTime = 0.0;
 	FTimerHandle KickTimer;
 	/** G-31 owning client: when [G] went down with the ball in the hands, below 0 = not charging */

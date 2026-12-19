@@ -8,6 +8,8 @@
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/PlayerController.h"
+#include "GameFramework/PlayerState.h"
 #include "Environment/SeaWaterVolume.h"
 #include "Kismet/GameplayStatics.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
@@ -82,8 +84,11 @@ void ASportsBall::BeginPlay()
 	Super::BeginPlay();
 
 	Home = GetActorTransform();
-	NetLocation = Home.GetLocation();
-	NetRotation = Home.GetRotation();
+	if (NetTime < 0.0) // the server's first position can arrive before this
+	{
+		NetLocation = Home.GetLocation();
+		NetRotation = Home.GetRotation();
+	}
 
 	if (!HasAuthority())
 	{
@@ -224,16 +229,48 @@ void ASportsBall::Tick(float DeltaSeconds)
 	}
 	else if (!GetAttachParentActor() && NetTime >= 0.0)
 	{
-		// Follow the server: its last position, moved on with its last speed for the time since then
-		const float Age = FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - NetTime), 0.f, 0.15f);
-		const FVector Target = NetLocation + NetVelocity * Age;
-		const FVector Here = GetActorLocation();
-		const bool bSnap = FVector::DistSquared(Here, Target) > FMath::Square(400.f);
-		SetActorLocationAndRotation(bSnap ? Target : FMath::VInterpTo(Here, Target, DeltaSeconds, 18.f),
-			bSnap ? NetRotation : FMath::QInterpTo(GetActorQuat(), NetRotation, DeltaSeconds, 18.f));
+		FollowServer(DeltaSeconds);
 	}
 
 	UpdateVisual();
+}
+
+void ASportsBall::FollowServer(float DeltaSeconds)
+{
+	// The server's last position, moved on with its last speed for the time since then and for the way here. Beside the
+	// own body the way back counts too: that body is already further on this machine than on the server.
+	float Delay = 0.f;
+	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
+	if (PC && PC->PlayerState)
+	{
+		const APawn* Own = PC->GetPawn();
+		const bool bBesideMe = Own && FVector::DistSquared(Own->GetActorLocation(), NetLocation) < FMath::Square(300.f);
+		Delay = PC->PlayerState->GetPingInMilliseconds() * 0.001f * (bBesideMe ? 1.f : 0.5f);
+	}
+	const float Since = static_cast<float>(GetWorld()->GetTimeSeconds() - NetTime);
+	const float Age = FMath::Min(Since, 0.15f) + FMath::Min(Delay, 0.2f);
+	FVector Target = NetLocation + NetVelocity * Age;
+	Target.Z = NetLocation.Z + NetVelocity.Z * FMath::Min(Age, 0.06f); // a bounce cannot be foreseen: not through the ground
+
+	const FVector Here = GetActorLocation();
+	if (FVector::DistSquared(Here, Target) > FMath::Square(400.f))
+	{
+		SetActorLocationAndRotation(Target, NetRotation);
+		return;
+	}
+	// Goes along at the ball's own speed; only what is left is blended away, so a rolling ball does not trail behind
+	const FVector Carried = Since < 0.15f ? FVector(Here + NetVelocity * DeltaSeconds) : Here;
+	SetActorLocationAndRotation(FMath::VInterpTo(Carried, Target, DeltaSeconds, 14.f), FMath::QInterpTo(GetActorQuat(), NetRotation, DeltaSeconds, 18.f));
+}
+
+void ASportsBall::PostNetReceive()
+{
+	Super::PostNetReceive();
+	// The engine switches the physics of a client's copy on with the first update it gets
+	if (!HasAuthority() && Body->IsSimulatingPhysics())
+	{
+		Body->SetSimulatePhysics(false);
+	}
 }
 
 void ASportsBall::OnRep_ReplicatedMovement()
@@ -260,6 +297,7 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 	{
 		LastTouchTime = Now;
 		LostTime = 0.f;
+		HolderSpot = Holder->GetActorLocation();
 		if (!CanKeepHolding(Holder))
 		{
 			if (Holder->GetCarriedActor() == this)
@@ -270,13 +308,13 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 			{
 				DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 			}
+			PutDownSafely();
 		}
 		return;
 	}
 	if (!Body->IsSimulatingPhysics())
 	{
-		Body->SetSimulatePhysics(true); // the holder left the game with the ball in the hands
-		Body->WakeRigidBody();
+		PutDownSafely(); // the holder left the game with the ball in the hands
 	}
 
 	TouchBodies();
@@ -290,6 +328,22 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 	{
 		GoHome();
 	}
+}
+
+void ASportsBall::PutDownSafely()
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(BallPutDown), false, this);
+	const FCollisionObjectQueryParams Solid(ECC_TO_BITFIELD(ECC_WorldStatic) | ECC_TO_BITFIELD(ECC_WorldDynamic));
+	FHitResult Wall;
+	if (GetWorld()->SweepSingleByObjectType(Wall, HolderSpot, GetActorLocation(), FQuat::Identity, Solid, FCollisionShape::MakeSphere(BallRadius), Params))
+	{
+		SetActorLocation(Wall.bStartPenetrating ? HolderSpot : FVector(Wall.Location), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	if (!Body->IsSimulatingPhysics())
+	{
+		Body->SetSimulatePhysics(true);
+	}
+	SetBallVelocity(FVector::ZeroVector);
 }
 
 void ASportsBall::GoHome()
@@ -340,6 +394,7 @@ void ASportsBall::TouchBodies()
 		const FVector Velocity = Body->GetPhysicsLinearVelocity();
 		const float Into = (Velocity - PersonVelocity) | Normal;
 		FVector Wanted = Velocity;
+		const bool bAtWall = Now - WallTime < 0.12;
 		if (PersonSpeed > 30.f && (PersonDir | Normal) > 0.1f)
 		{
 			// Walking into it: the ball goes along, mostly where the body goes, a bit faster than the body
@@ -348,6 +403,11 @@ void ASportsBall::TouchBodies()
 			if ((Velocity | Dir) < Speed)
 			{
 				Wanted = Dir * Speed + FVector(0.f, 0.f, Velocity.Z);
+				if (const float IntoWall = Wanted | WallNormal; bAtWall && IntoWall < 0.f)
+				{
+					Wanted -= WallNormal * IntoWall; // along the wall, not into it again and again
+				}
+				LastPushTime = Now;
 			}
 		}
 		else if (Into < 0.f)
@@ -361,7 +421,12 @@ void ASportsBall::TouchBodies()
 		}
 		if (Dist < Touch - 3.f)
 		{
-			SetActorLocation(Ball + Normal * (Touch - 3.f - Dist), true, nullptr, ETeleportType::TeleportPhysics);
+			FVector Out = Normal * (Touch - 3.f - Dist);
+			if (const float IntoWall = Out | WallNormal; bAtWall && IntoWall < 0.f)
+			{
+				Out -= WallNormal * IntoWall;
+			}
+			SetActorLocation(Ball + Out, true, nullptr, ETeleportType::TeleportPhysics);
 		}
 		if (!Wanted.Equals(Velocity, 1.f))
 		{
@@ -410,6 +475,17 @@ void ASportsBall::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActo
 	}
 
 	const double Now = GetWorld()->GetTimeSeconds();
+	const FVector FromWall = (GetActorLocation() - Hit.ImpactPoint).GetSafeNormal();
+	const bool bWall = FMath::Abs(FromWall.Z) < 0.5f;
+	if (bWall)
+	{
+		WallNormal = FromWall.GetSafeNormal2D();
+		WallTime = Now;
+	}
+	if (bWall && Now - LastPushTime < 0.2)
+	{
+		return; // squeezed between a body and the wall: no rattling
+	}
 	if (Change > 120.f && Now >= NextSoundTime)
 	{
 		NextSoundTime = Now + 0.09;

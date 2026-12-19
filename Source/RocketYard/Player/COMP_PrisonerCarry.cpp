@@ -5,7 +5,6 @@
 #include "Cave/CaveAbsurdPropActor.h"
 #include "Components/PrimitiveComponent.h"
 #include "Net/UnrealNetwork.h"
-#include "Props/SportsBall.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/FarmCropPlot.h"
 
@@ -43,7 +42,6 @@ void UCOMP_PrisonerCarry::Server_AttachCarriedActor_Implementation(AActor* Targe
 		|| TargetActor->IsA<AHarvestBundlePickup>()
 		|| TargetActor->IsA<ACaveAbsurdPropActor>()
 		|| TargetActor->IsA<ACaughtSeaActor>()
-		|| TargetActor->IsA<ASportsBall>()
 		|| TargetActor->ActorHasTag(FName(TEXT("Carryable")));
 	if (!bAllowedCarryable)
 	{
@@ -55,6 +53,15 @@ void UCOMP_PrisonerCarry::Server_AttachCarriedActor_Implementation(AActor* Targe
 		return;
 	}
 
+	AttachCheckedActor(TargetActor);
+}
+
+void UCOMP_PrisonerCarry::AttachCheckedActor(AActor* TargetActor)
+{
+	if (!TargetActor || !GetOwner()->HasAuthority() || CarriedActor || TargetActor->GetAttachParentActor() || !Prisoner()->CarryAttachPoint)
+	{
+		return;
+	}
 	CarriedActor = TargetActor;
 	// Movement replication stays on: for an attached root it sends the attachment, so every client sees the carry
 	SetCarriedPhysics(TargetActor, true);

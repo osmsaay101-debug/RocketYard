@@ -40,6 +40,7 @@ public:
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void OnRep_ReplicatedMovement() override;
+	virtual void PostNetReceive() override;
 
 	/** The nearest free ball this prisoner can reach; ExtraReach is the server's allowance for network delay */
 	static ASportsBall* FindInReach(const ACH_Prisoner* Prisoner, float ExtraReach = 0.f);
@@ -139,6 +140,10 @@ private:
 	void PassThroughNet(float DeltaSeconds);
 	void SetBallVelocity(const FVector& Velocity);
 	void GoHome();
+	/** The ball is let go without a throw: never on the far side of the wall the holder stands at */
+	void PutDownSafely();
+	/** Client: moves this copy along with the server's ball */
+	void FollowServer(float DeltaSeconds);
 
 	/** Draws the ball: between the hands / before the camera when held, else on the body */
 	void UpdateVisual();
@@ -156,6 +161,12 @@ private:
 	double LastTouchTime = 0.0;
 	double NextSoundTime = 0.0;
 	float LostTime = 0.f;
+	/** Where the holder was last, also when he has left the game */
+	FVector HolderSpot = FVector::ZeroVector;
+	/** The wall the ball touched last (pointing to the ball), so a body does not keep pressing it in */
+	FVector WallNormal = FVector::ZeroVector;
+	double WallTime = -1.0;
+	double LastPushTime = -1.0;
 
 	// Clients: the last movement the server sent
 	FVector NetLocation = FVector::ZeroVector;
