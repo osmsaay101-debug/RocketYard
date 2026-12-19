@@ -374,7 +374,6 @@ def w_shot_notch():
 
 def w_fell():
     t = S["tree"]
-    t.set_editor_property("rhythm_min_gap", 0.0)
     d = S["field_dir"]
     for _ in range(20):
         if t.get_editor_property("tree_state") != unreal.TreeState.STANDING:
@@ -398,7 +397,6 @@ def w_landed():
             tc.get_editor_property("local_fall_thuds") >= 1 and t.get_editor_property("local_fall_thuds") >= 1)
     parts = [m for m in tc.get_components_by_class(unreal.StaticMeshComponent) if m.get_name().startswith("NotchPart") and m.is_visible()]
     T.check("wood: the notch is gone with the trunk (%d parts shown)" % len(parts), len(parts) == 0)
-    t.set_editor_property("rhythm_min_gap", 0.6)
 
 
 WOOD = [(0.5, w_setup), (1.2, w_aim), (0.6, swing_client), (1.0, w_first), (0.0, w_aim), (0.2, swing_client), (1.0, w_deeper),

@@ -352,47 +352,16 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		const int32 Health = FMath::Clamp(Tree->CurrentHealth, 0, MaxHealth);
 		const float Depth = bFalling ? 1.f : Tree->GetNotchDepth();
 		Out.Title = INVTEXT("AGAC - KESIM");
-		Out.Subtitle = INVTEXT("Ritmi tut, hedefe vur");
+		Out.Subtitle = INVTEXT("Baltayla govdeye vur");
 		Out.Progress = Depth;
 		Out.ProgressText = FText::FromString(FString::Printf(TEXT("Centik %d%%"), FMath::RoundToInt(Depth * 100.f)));
 		AddMeter(INVTEXT("GOVDE"), static_cast<float>(Health) / MaxHealth, Health <= MaxHealth / 4 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral,
 			-1.f, -1.f, FString::Printf(TEXT("%d"), Health));
-		// The beat: the next swing is best between RhythmMinGap and RhythmMaxGap after the last one (this machine's clock)
-		const float MinGap = FMath::Max(0.05f, Tree->RhythmMinGap);
-		const float MaxGap = FMath::Max(MinGap + 0.05f, Tree->RhythmMaxGap);
-		const float Span = MaxGap * 1.5f;
-		const bool bTooSoon = SinceHit < MinGap;
-		const bool bOnBeat = !bTooSoon && SinceHit <= MaxGap;
-		// the blow's own word shows only briefly, so "Bekle..." and "Simdi vur!" get their time in the beat
-		const bool bJustChopped = SinceHit < FMath::Min(0.4f, MinGap * 0.7f);
-		AddMeter(INVTEXT("RITIM"), SinceHit / Span, bTooSoon ? ERYTactileHudTone::Bad : (bOnBeat ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral),
-			MinGap / Span, MaxGap / Span, bTooSoon ? FString(TEXT("BEKLE")) : (bOnBeat ? FString(TEXT("SIMDI")) : FString(TEXT("-"))));
 		if (bFalling || HudToolHitKind == 3)
 		{
 			SetStatus(INVTEXT("Devriliyor! Cekil!"), ERYTactileHudTone::Good);
 		}
-		else if (bJustChopped && HudToolHitKind == 2)
-		{
-			SetStatus(INVTEXT("Acele ettin - balta kaydi!"), ERYTactileHudTone::Bad);
-		}
-		else if (bJustChopped && HudToolHitKind == 1)
-		{
-			SetStatus(INVTEXT("Kritik! Tam hedefe!"), ERYTactileHudTone::Good);
-		}
-		else if (bOnBeat)
-		{
-			SetStatus(INVTEXT("Simdi vur!"), ERYTactileHudTone::Good);
-		}
-		else if (bTooSoon)
-		{
-			SetStatus(INVTEXT("Bekle..."), ERYTactileHudTone::Warn);
-		}
-		else
-		{
-			SetStatus(INVTEXT("Isaretli hedefe vur"), ERYTactileHudTone::Neutral);
-		}
-		AddControl(INVTEXT("LMB"), INVTEXT("Baltayla vur"), bOnBeat);
-		AddControl(INVTEXT("Mouse"), INVTEXT("Isaretli hedefe nisan al"), false);
+		AddControl(INVTEXT("LMB"), INVTEXT("Baltayla vur"), true);
 		return true;
 	}
 	return false;

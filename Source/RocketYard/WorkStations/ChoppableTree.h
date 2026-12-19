@@ -80,7 +80,7 @@ private:
 	FTimerHandle BlinkTimer;
 };
 
-/** Interactive choppable forest tree: weak-spot 2x crits, hit wobble, physical falling (knocks players!), spawns logs & regrows! */
+/** Choppable forest tree: every swing of the axe counts the same (G-33), hit wobble, a notch, a falling trunk that knocks players, logs, regrowth */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AChoppableTree : public AActor
 {
@@ -110,19 +110,13 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UCapsuleComponent> TrunkCollider;
 
-	/** Painted Hurda-Pop bullseye target flush on the trunk bark — hitting near it deals 2x CRITICAL damage! */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	TObjectPtr<UStaticMeshComponent> WeakSpotMarker;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	TObjectPtr<UStaticMeshComponent> WeakSpotInner;
-
+	/** G-33: how many swings of the axe fell the tree */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	int32 MaxHealth = 12;
+	int32 MaxHealth = 8;
 
 	/** G-15: also drives how deep the notch is cut (replicated, every machine draws the same notch) */
 	UPROPERTY(ReplicatedUsing = OnRep_Notch, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	int32 CurrentHealth = 12;
+	int32 CurrentHealth = 8;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 LogsToSpawn = 3;
@@ -130,34 +124,15 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	float RespawnDelaySeconds = 95.f;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	float WeakSpotRadius = 54.f;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> ChopHitSound;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> TreeFallSound;
 
-	/** F5-06 rhythm: a swing this soon after your last one on this tree is rushed (the axe glances off, stamina lost) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	float RhythmMinGap = 0.6f;
-
-	/** F5-06 rhythm: swings at most this far apart keep the beat; from the second beat on each hit does +1 */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	float RhythmMaxGap = 1.2f;
-
-	/** F5-06: extra stamina a rushed swing costs */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
-	float RushStaminaPenalty = 8.f;
-
 	/** F5-06 co-op: a tree felled while another prisoner chops it too drops this many extra logs */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 CoopExtraLogs = 1;
-
-	/** F5-06 (tests): this chopper's beat count on this tree */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Woodcutting")
-	int32 GetRhythmComboFor(ACH_Prisoner* Chopper) const;
 
 	/** F5-06 (tests): how many logs the last fall dropped */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Woodcutting")
@@ -166,9 +141,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Woodcutting")
 	void ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir);
 
-	/** One-off hit effects. Kind: 0 a normal chop, 1 critical (weak spot), 2 a rushed swing that glanced off, 3 the felling blow */
+	/** One-off hit effects. Kind: 0 a chop, 3 the felling blow */
 	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_OnTreeHit(const FVector& ImpactPoint, uint8 Kind, const FVector& NewWeakSpotRelLoc, const FRotator& NewWeakSpotRelRot, ACH_Prisoner* Chopper);
+	void Multicast_OnTreeHit(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper);
 
 	// ------------------------------------------------------------ G-15: the notch, the chips and the fall
 
@@ -241,10 +216,6 @@ private:
 	UFUNCTION()
 	void OnRep_Notch();
 
-	/** G-15: the weak spot's place and whether it shows reach late and far players too (not only the hit multicast) */
-	UFUNCTION()
-	void OnRep_WeakSpot();
-
 	/** Places the notch wedge on the trunk (follows the trunk while it falls) */
 	void UpdateNotchVisual();
 	/** The crown hits the ground: thud, dust, shake for players near */
@@ -275,8 +246,6 @@ private:
 	void ServerFallFinished();
 	void ServerStartRegrow();
 	void ServerRegrowFinished();
-	void RandomizeWeakSpot(const FVector& PreferredWorldDir = FVector::ZeroVector);
-	void ApplyWeakSpotTransform();
 	void SpawnFallenLogs();
 	void CheckFallingTreeKnockback();
 	/** G-03: the stump and the standing trunk have the same footprint, so the stump that appears when the tree
@@ -291,20 +260,8 @@ private:
 
 	FVector SavedInitialScale = FVector::OneVector;
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
-	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
-	FVector WeakSpotRelLoc = FVector(30.f, 0.f, 115.f);
-	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
-	FRotator WeakSpotRelRot = FRotator(90.f, 0.f, 0.f);
-	UPROPERTY(ReplicatedUsing = OnRep_WeakSpot)
-	bool bWeakSpotShown = false;
 	TWeakObjectPtr<ACH_Prisoner> LastChopper;
 
-	struct FChopRhythm
-	{
-		double LastHit = -100.0;
-		int32 Combo = 0;
-	};
-	TMap<TWeakObjectPtr<ACH_Prisoner>, FChopRhythm> Rhythm;
 	/** F5-06: someone else chopped this tree along with the feller (server) */
 	bool bCoopFell = false;
 	TArray<TWeakObjectPtr<ACH_Prisoner>> CoopChoppers;

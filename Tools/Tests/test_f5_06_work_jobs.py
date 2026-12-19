@@ -1,7 +1,6 @@
 # F5-06 - The four island jobs play differently, a failure costs something you can see, and working together pays a
 # co-op bonus the server works out and shows on screen.
-#   wood : swings on the beat (0.6-1.2 s apart) stack up (+1 from the second beat); a rushed swing glances off and
-#          costs stamina; a tree two prisoners chop drops one more log
+#   wood : every swing counts the same (G-33: no rhythm, no weak spot); a tree two prisoners chop drops one more log
 #   farm : [E] picks a ripe cob at once (G-23); picking next to a partner gives one more corn
 #   mine : an ore wall two prisoners hit drops one more ore
 #   fish : the knocked-out fish goes in the basket with a message; fishing next to a partner gives one more fish
@@ -92,7 +91,6 @@ def s_setup():
 # ----------------------------------------------------------------------------- wood
 def hit(who, tree):
     loc = tree.get_actor_location()
-    # aimed high up the trunk, far from the yellow weak spot, so damage is just the base hit plus the rhythm bonus
     tree.apply_axe_hit(S[who], loc + V(0, 0, 900.0), V(1, 0, 0))
 
 
@@ -109,30 +107,18 @@ def w_hit_later(who, key):
     return f
 
 
-def w_beat():
+def w_same():
     t = S["treeA"]
     before = t.get_editor_property("current_health")
+    hit("H", t)
     hit("H", t)
     after = t.get_editor_property("current_health")
-    T.check("wood: third swing on the beat does 2 (base 1 + rhythm 1): %d -> %d, beat x%d" % (before, after, t.get_rhythm_combo_for(S["H"])),
-            before - after == 2 and t.get_rhythm_combo_for(S["H"]) == 2)
-
-
-def w_rush():
-    t = S["treeA"]
-    before = t.get_editor_property("current_health")
-    st0 = stamina(S["H"])
-    hit("H", t)
-    st1 = stamina(S["H"])
-    T.check("wood: a rushed swing (0.2 s) glances off: health %d -> %d, beat reset to %d" % (before, t.get_editor_property("current_health"), t.get_rhythm_combo_for(S["H"])),
-            t.get_editor_property("current_health") == before and t.get_rhythm_combo_for(S["H"]) == 0)
-    T.check("wood: the rushed swing cost stamina %.1f -> %.1f" % (st0, st1), 7.5 <= st0 - st1 <= 8.5)
+    T.check("wood: every swing counts the same, also right after another: %d -> %d" % (before, after), before - after == 2)
 
 
 def fell(who, key):
     def f():
         t = S[key]
-        t.set_editor_property("rhythm_min_gap", 0.0)
         for _ in range(20):
             if t.get_editor_property("tree_state") != unreal.TreeState.STANDING:
                 break
@@ -242,9 +228,8 @@ def h_cast():
 
 
 steps = [(3.0, s_setup)]
-# wood, solo tree A: beat, beat, beat (+1), rushed swing
-steps += [(0.0, w_hit("H", "treeA")), (0.8, w_hit("H", "treeA")), (0.8, w_beat), wait_seen(0, "RITIM x2", "rhythm x2 on the hit message")]
-steps += [(0.2, w_rush), wait_seen(0, "RITIM BOZULDU", "rhythm broken, stamina lost")]
+# wood, solo tree A (G-33: no rhythm, no weak spot)
+steps += [(0.0, w_hit("H", "treeA")), (0.8, w_same)]
 steps += [(0.2, fell("H", "treeA")), (2.2, w_logs("treeA", 3, "a tree felled alone"))]
 # wood, co-op tree B: the host and the client's prisoner chop it together
 steps += [(0.0, w_hit("H", "treeB")), (0.8, w_hit_later("C", "treeB")), wait_seen(1, "devrilince kutuk", "co-op bonus on the client's chop")]
