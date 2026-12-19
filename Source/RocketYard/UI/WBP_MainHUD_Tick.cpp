@@ -137,6 +137,26 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
+			// G-31: a ball in the hands or at the feet; its key is [G]
+			bool bBallPrompt = false;
+			const UCOMP_PrisonerInteraction* Hands = TactilePrisoner ? TactilePrisoner->GetInteractionComponent() : nullptr;
+			if (Hands && !bIsInventoryOpen && !bWorkingStation && (!bShowPrompt || Hands->GetBallCharge() > 0.f))
+			{
+				const FText BallPrompt = Hands->GetBallPrompt();
+				if (!BallPrompt.IsEmpty())
+				{
+					RawPrompt = BallPrompt;
+					bShowPrompt = bBallPrompt = true;
+					bShowMatRow = false;
+					MatProgress = Hands->GetBallCharge();
+					bForceBarOnly = MatProgress > 0.f;
+				}
+			}
+			if (Txt_InteractKeyLabel)
+			{
+				HudTexts.Set(Txt_InteractKeyLabel, bBallPrompt ? TEXT("G") : TEXT("E"));
+			}
+
 			if (bShowPrompt)
 			{
 				FString TitleStr = RawPrompt.ToString().TrimStartAndEnd();

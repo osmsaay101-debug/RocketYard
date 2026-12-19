@@ -32,6 +32,24 @@ public:
 	// Input (owning client)
 	void HandleInteract();
 	void HandleShove();
+	/** G-31 [G]: kicks a football / picks up a basketball; with the ball in the hands, hold to charge and let go to throw */
+	void HandleBallPress();
+	void HandleBallRelease();
+
+	/** G-31: how far the throw is charged, 0..1 (owning client) */
+	float GetBallCharge() const;
+
+	/** G-31: the line the HUD shows beside the [G] key, empty when there is no ball to play */
+	FText GetBallPrompt() const;
+
+	UFUNCTION(Server, Reliable)
+	void Server_UseBall();
+
+	UFUNCTION(Server, Reliable)
+	void Server_ThrowBall(float Charge);
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayBallAnim(bool bKick);
 
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Interaction")
@@ -43,7 +61,33 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ShoveAnim;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> KickAnim;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> BallThrowAnim;
+
+	/** G-31: holding [G] this long is full power (s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
+	float BallChargeTime = 1.2f;
+
+	/** G-31: from the key press to the foot meeting the ball (s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
+	float KickDelay = 0.14f;
+
+	/** G-31: where in the kick clip the foot meets the ball (s); the clip is sped up to get there after KickDelay */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
+	float KickContactTime = 0.2f;
+
 private:
 	ACH_Prisoner* Prisoner() const;
 	double NextShoveTime = 0.0;
+
+	/** G-31: may this prisoner play with a ball right now */
+	bool CanPlayBall() const;
+	class ASportsBall* GetHeldBall() const;
+	double NextBallTime = 0.0;
+	FTimerHandle KickTimer;
+	/** G-31 owning client: when [G] went down with the ball in the hands, below 0 = not charging */
+	double BallChargeStart = -1.0;
 };

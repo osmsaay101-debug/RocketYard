@@ -107,6 +107,9 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::P, IE_Pressed, this, &ACH_Prisoner::HandleTogglePauseMenu);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStart);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
+		// G-31: balls
+		PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallPress);
+		PlayerInputComponent->BindKey(EKeys::G, IE_Released, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallRelease);
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);

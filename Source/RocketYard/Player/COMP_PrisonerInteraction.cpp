@@ -10,6 +10,12 @@
 #include "Core/PC_PrisonerController.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Engine/World.h"
+#include "Animation/AnimInstance.h"
+#include "Camera/PlayerCameraManager.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Player/RYImpactCameraShake.h"
+#include "Props/SportsBall.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 UCOMP_PrisonerInteraction::UCOMP_PrisonerInteraction()
@@ -17,6 +23,10 @@ UCOMP_PrisonerInteraction::UCOMP_PrisonerInteraction()
 	SetIsReplicatedByDefault(true);
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> ShoveFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Shove.Anim_Prisoner_V3_Shove"));
 	if (ShoveFinder.Succeeded()) { ShoveAnim = ShoveFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> KickFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Kick.Anim_Prisoner_V3_Kick"));
+	if (KickFinder.Succeeded()) { KickAnim = KickFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UAnimSequence> ThrowFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_BallThrow.Anim_Prisoner_V3_BallThrow"));
+	if (ThrowFinder.Succeeded()) { BallThrowAnim = ThrowFinder.Object; }
 }
 
 ACH_Prisoner* UCOMP_PrisonerInteraction::Prisoner() const
@@ -62,6 +72,144 @@ void UCOMP_PrisonerInteraction::GetInteractionTrace(FVector& OutStart, FVector& 
 	OutStart = Prisoner()->FirstPersonCamera ? Prisoner()->FirstPersonCamera->GetComponentLocation() : Prisoner()->GetPawnViewLocation();
 	const FVector AimDir = Prisoner()->Controller ? Prisoner()->GetControlRotation().Vector() : Prisoner()->GetBaseAimRotation().Vector();
 	OutEnd = OutStart + (AimDir * InteractRange);
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-31: balls
+
+ASportsBall* UCOMP_PrisonerInteraction::GetHeldBall() const
+{
+	return Cast<ASportsBall>(Prisoner()->GetCarriedActor());
+}
+
+bool UCOMP_PrisonerInteraction::CanPlayBall() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	const URYTactileComponent* Tactile = P->GetTactileComponent();
+	return !P->bIsTased && !P->bGettingUp && !P->IsSeated() && !P->IsAdminSpectating() && !P->GetHeldFloppingFish()
+		&& !(Tactile && Tactile->GetActiveStation());
+}
+
+void UCOMP_PrisonerInteraction::HandleBallPress()
+{
+	BallChargeStart = -1.0;
+	if (!CanPlayBall())
+	{
+		return;
+	}
+	if (GetHeldBall())
+	{
+		BallChargeStart = GetWorld()->GetTimeSeconds();
+	}
+	else if (ASportsBall::FindInReach(Prisoner()))
+	{
+		Server_UseBall();
+	}
+}
+
+void UCOMP_PrisonerInteraction::HandleBallRelease()
+{
+	if (BallChargeStart >= 0.0 && GetHeldBall() && CanPlayBall())
+	{
+		Server_ThrowBall(GetBallCharge());
+	}
+	BallChargeStart = -1.0;
+}
+
+float UCOMP_PrisonerInteraction::GetBallCharge() const
+{
+	if (BallChargeStart < 0.0 || !GetHeldBall())
+	{
+		return 0.f;
+	}
+	return FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - BallChargeStart) / FMath::Max(0.1f, BallChargeTime), 0.f, 1.f);
+}
+
+FText UCOMP_PrisonerInteraction::GetBallPrompt() const
+{
+	if (!CanPlayBall())
+	{
+		return FText::GetEmpty();
+	}
+	if (GetHeldBall())
+	{
+		return FText::FromString(BallChargeStart >= 0.0 ? TEXT("BIRAK VE AT") : TEXT("BASILI TUT: AT"));
+	}
+	if (const ASportsBall* Ball = ASportsBall::FindInReach(Prisoner()))
+	{
+		return FText::FromString(Ball->BallType == ESportsBallType::Football ? TEXT("GUCLU VUR") : TEXT("TOPU AL"));
+	}
+	return FText::GetEmpty();
+}
+
+void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
+{
+	// Who: the owner, on his feet with free hands. How far: the server looks for the ball itself. How often: every 0.4 s.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextBallTime || !CanPlayBall() || Prisoner()->GetCarriedActor())
+	{
+		return;
+	}
+	ASportsBall* Ball = ASportsBall::FindInReach(Prisoner(), 70.f);
+	if (!Ball)
+	{
+		return;
+	}
+	NextBallTime = Now + 0.4;
+
+	if (Ball->BallType == ESportsBallType::Basketball)
+	{
+		if (Prisoner()->GetEquippedToolSlot() != 0)
+		{
+			Prisoner()->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
+		}
+		Prisoner()->GetCarryComponent()->Server_AttachCarriedActor(Ball);
+		return;
+	}
+
+	Multicast_PlayBallAnim(true);
+	TWeakObjectPtr<ASportsBall> WeakBall(Ball);
+	GetWorld()->GetTimerManager().SetTimer(KickTimer, FTimerDelegate::CreateWeakLambda(this, [this, WeakBall]()
+	{
+		ASportsBall* Target = WeakBall.Get();
+		if (Target && CanPlayBall() && FVector::Dist2D(Target->GetActorLocation(), Prisoner()->GetActorLocation()) < Target->Reach + 120.f)
+		{
+			Target->Kick(Prisoner());
+		}
+	}), FMath::Max(0.02f, KickDelay), false);
+}
+
+void UCOMP_PrisonerInteraction::Server_ThrowBall_Implementation(float Charge)
+{
+	ASportsBall* Ball = GetHeldBall();
+	if (!Ball || !FMath::IsFinite(Charge) || !CanPlayBall())
+	{
+		return;
+	}
+	NextBallTime = GetWorld()->GetTimeSeconds() + 0.4;
+	Multicast_PlayBallAnim(false);
+	Ball->Throw(Prisoner(), Charge);
+}
+
+void UCOMP_PrisonerInteraction::Multicast_PlayBallAnim_Implementation(bool bKick)
+{
+	ACH_Prisoner* P = Prisoner();
+	if (!bKick)
+	{
+		P->PlayOneShot(BallThrowAnim ? BallThrowAnim : ShoveAnim);
+		return;
+	}
+	UAnimInstance* Anim = P->GetMesh() ? P->GetMesh()->GetAnimInstance() : nullptr;
+	if (Anim && KickAnim && !P->bIsTased)
+	{
+		// The whole body: the kicking leg too
+		Anim->PlaySlotAnimationAsDynamicMontage(KickAnim, TEXT("DefaultSlot"), 0.06f, 0.18f, KickContactTime / FMath::Max(0.05f, KickDelay));
+	}
+	APlayerController* PC = P->IsLocallyControlled() ? Cast<APlayerController>(P->GetController()) : nullptr;
+	if (PC && PC->PlayerCameraManager)
+	{
+		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.3f);
+	}
 }
 
 void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
