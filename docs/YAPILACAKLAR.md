@@ -2174,6 +2174,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Basketbol topu [G] ile alınıyor, basılı tutma süresine göre atılıyor, potadan geçiyor (oyunda).
     - [ ] Misafir oyuncuda da çalışıyor (oyunda).
   - ⚠️ Kısmen: oyunda denenmedi (tek kişi ve misafirle), kullanıcı deneyecek. Vuruş ve sekme sesleri gerçek top kaydı değil, beğenilmezse değişecek.
+- [ ] **G-32** Topların büyütülmesi ve bilek güreşinin detaylandırılması — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-32-bilek-guresi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/ArmWrestleTable.*`, `Props/SportsBall.*`, `Content/Art/Props/ArmWrestle/`, `Content/Art/Characters/Rigged/`, `Map_Island_Main`
+  - **Sorun:** (2026-12-19, kullanıcı) Toplar küçük kalmış. Bilek güreşi masası düz kutu, eller küre, kollar silindir.
+  - **Yapılacak:** Topları biraz büyüt. Masa, yan yatırılmış ahşap kablo makarası olsun; tabureler, dirseklik, tutamak ve bahis parası da detaylı olsun. Küre ve silindir yerine mahkumun gerçek kolları ve parmakları kenetlensin. Masaya eğilen oturuş animasyonu yapılsın.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor.
+    - [ ] Masa, tabure, kol ve eller editör resminde detaylı görünüyor, küre ya da silindir kalmadı.
+    - [ ] Büyüyen top potadan geçebiliyor (editörde çarpışma kontrolü).
+    - [ ] İki oyuncuyla bilek güreşi oynanıyor (oyunda).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
