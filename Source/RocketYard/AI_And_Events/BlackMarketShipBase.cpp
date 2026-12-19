@@ -21,8 +21,8 @@ namespace
 	const FVector MarketSpot(22600.f, -15030.f, 155.f);
 	constexpr float MarketYaw = 90.f;
 	// G-09: the stall on the ship, in the hull's space (Tools/UE5/ship_interiors_g09.json)
-	const FVector StallOnDeck(0.f, 0.f, 0.f);
-	constexpr float StallYaw = 0.f;
+	const FVector StallOnDeck(-45.16f, -145.16f, 55.16f);
+	constexpr float StallYaw = 90.f;
 }
 
 ABlackMarketShipBase::ABlackMarketShipBase()
@@ -48,7 +48,9 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> CounterFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_Counter_BlackMarket.SM_Ship_Counter_BlackMarket"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BoardingFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_BlackMarket_Boarding.SM_Ship_BlackMarket_Boarding"));
 	StallMesh->SetStaticMesh(CounterFinder.Object);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BoardingLeftFinder(TEXT("/Game/Art/Ships/Interior/SM_Ship_BlackMarket_BoardingLeft.SM_Ship_BlackMarket_BoardingLeft"));
 	BoardingMesh = BoardingFinder.Object;
+	BoardingLeftMesh = BoardingLeftFinder.Object;
 
 	SmugglerMesh = FDockNpc::Create(this, Root, FVector(0.f, 105.f, 0.f));
 	InteractBox = FDockNpc::CreateInteractBox(this, Root, FVector(0.f, 45.f, 85.f), FVector(62.f, 105.f, 90.f));
@@ -78,7 +80,7 @@ void ABlackMarketShipBase::BeginPlay()
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_BlackMarket")) }, NAME_None, true);
 	Voyage->OnVoyageChanged.AddDynamic(this, &ABlackMarketShipBase::HandleVoyageChanged);
 	Voyage->AddPassenger(this, FTransform(FRotator(0.f, StallYaw, 0.f), StallOnDeck));
-	Voyage->SetBoarding(BoardingMesh);
+	Voyage->SetBoarding(BoardingMesh, BoardingLeftMesh);
 	OnRep_IsDocked();
 }
 

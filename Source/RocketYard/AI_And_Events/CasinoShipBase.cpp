@@ -7,8 +7,8 @@ namespace
 {
 	// the dealer's feet on the casino deck, in the hull's space
 	const FTransform DealerOnDeck[ACasinoShipBase::NumDiceTables] = {
-		FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, 0.f, 0.f)),
-		FTransform(FRotator(0.f, 0.f, 0.f), FVector(0.f, 0.f, 0.f)),
+		FTransform(FRotator(0.f, 90.f, 0.f), FVector(21.88f, -81.25f, 50.94f)),
+		FTransform(FRotator(0.f, -90.f, 0.f), FVector(-47.81f, 81.25f, 50.94f)),
 	};
 }
 
@@ -45,10 +45,15 @@ bool ACasinoShipBase::HasShip() const
 
 void ACasinoShipBase::TakeTablesAboard()
 {
+	if (!HasShip())
+	{
+		return;
+	}
 	for (TActorIterator<ADiceDealer> It(GetWorld()); It; ++It)
 	{
 		if (It->TableIndex >= 0 && It->TableIndex < NumDiceTables)
 		{
+			It->UseShipTable();
 			Voyage->AddPassenger(*It, DealerOnDeck[It->TableIndex]);
 		}
 	}

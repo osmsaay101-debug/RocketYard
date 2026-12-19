@@ -98,9 +98,9 @@ public:
 	 *  it sails with the boat and is hidden with it. Place: relative to the hull. Call after SetBoatActors. */
 	void AddPassenger(AActor* Passenger, const FTransform& PlaceOnHull);
 
-	/** G-09, every machine: the gangplank, in the hull's own space and made for a pier on the hull's +Y side (mirrored
-	 *  for the other side). It shows and can be walked on only while the boat is moored. */
-	void SetBoarding(UStaticMesh* Mesh);
+	/** G-09, every machine: the gangplank, in the hull's own space and made for a pier on the hull's +Y side. For the
+	 *  other side it is mirrored, or LeftMesh is used if the boat has one. It is there only while the boat is moored. */
+	void SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh = nullptr);
 
 	/** G-09: stands in the boat (not on the pier or the gangplank); true when the map has no model for this boat */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
@@ -271,6 +271,10 @@ private:
 	TArray<FPassenger> Passengers;
 	UPROPERTY(Transient)
 	TObjectPtr<UStaticMeshComponent> Gangplank;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> BoardingRight;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMesh> BoardingLeft;
 	/** Lays the gangplank out or takes it in, on the side where the pier is */
 	void UpdateGangplank();
 	/** Server: whoever is aboard or on the gangplank goes back on the pier */

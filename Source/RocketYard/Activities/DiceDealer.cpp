@@ -64,6 +64,16 @@ void ADiceDealer::OnRep_TableIndex()
 	}
 }
 
+void ADiceDealer::UseShipTable()
+{
+	bShipTable = true;
+	TableMesh->SetVisibility(false);
+	TableMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// over the whole table: the player stands on its far side, about 210 cm from the dealer
+	InteractBox->SetRelativeLocation(FVector(90.f, 0.f, 95.f));
+	InteractBox->SetBoxExtent(FVector(97.f, 80.f, 95.f));
+}
+
 const ACasinoShipBase* ADiceDealer::FindShip() const
 {
 	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
@@ -419,7 +429,8 @@ void ADiceDealer::OnRep_LastRoll()
 	}
 	++LocalRollsShown;
 	const FBox Table = TableMesh->Bounds.GetBox();
-	const FVector Top(Table.GetCenter().X, Table.GetCenter().Y, Table.Max.Z + DieSize * 0.5f);
+	const FVector Top = bShipTable ? GetActorTransform().TransformPosition(FVector(93.f, 0.f, 95.f + DieSize * 0.5f))
+		: FVector(Table.GetCenter().X, Table.GetCenter().Y, Table.Max.Z + DieSize * 0.5f);
 	// the player's dice fly in from the player's side, the house's from the dealer
 	const FVector DealerSide = (GetActorLocation() - Top).GetSafeNormal2D();
 	FVector PlayerSide = -DealerSide;

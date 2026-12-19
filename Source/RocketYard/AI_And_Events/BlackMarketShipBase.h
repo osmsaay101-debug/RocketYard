@@ -87,7 +87,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> StallLight;
 
-	/** G-09: the ship's gangplank */
+	/** G-09: the ship's gangplank, for a pier on its right and on its left (the outrigger is on one side only) */
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> BoardingMesh;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BoardingLeftMesh;
 };

@@ -281,7 +281,7 @@ void UCOMP_BoatVoyage::AddPassenger(AActor* Passenger, const FTransform& PlaceOn
 	ApplyPose(ComputeLeadPose(GetStateAge()), bShow);
 }
 
-void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh)
+void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh)
 {
 	AActor* Hull = GetLeadBoatActor();
 	if (!Mesh || !Hull || !Hull->GetRootComponent())
@@ -304,6 +304,8 @@ void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh)
 		Gangplank->SetCollisionProfileName(TEXT("BlockAll"));
 		Gangplank->RegisterComponent();
 	}
+	BoardingRight = Mesh;
+	BoardingLeft = LeftMesh;
 	Gangplank->SetStaticMesh(Mesh);
 	UpdateGangplank();
 }
@@ -318,7 +320,8 @@ void UCOMP_BoatVoyage::UpdateGangplank()
 	if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
 	{
 		const bool bPierOnRight = Moored.InverseTransformPosition(Berth->GetActorLocation()).Y >= 0.0;
-		Gangplank->SetRelativeScale3D(FVector(1.f, bPierOnRight ? 1.f : -1.f, 1.f));
+		Gangplank->SetStaticMesh(!bPierOnRight && BoardingLeft ? BoardingLeft : BoardingRight);
+		Gangplank->SetRelativeScale3D(FVector(1.f, bPierOnRight || BoardingLeft ? 1.f : -1.f, 1.f));
 	}
 	Gangplank->SetVisibility(bOut);
 	Gangplank->SetCollisionEnabled(bOut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);

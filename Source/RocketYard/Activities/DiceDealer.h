@@ -56,6 +56,9 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_TableIndex, BlueprintReadOnly, Category = "RocketYard|Dice")
 	int32 TableIndex = 0;
 
+	/** Every machine: the dealer stands at a table of the casino ship, so this actor's own table goes */
+	void UseShipTable();
+
 	/** G-15: the last roll on the table (the dice land on these faces on every machine) */
 	UPROPERTY(ReplicatedUsing = OnRep_LastRoll, BlueprintReadOnly, Category = "RocketYard|Dice")
 	FRYDiceRoll LastRoll;
@@ -88,6 +91,9 @@ protected:
 	/** Every machine: the casino ship (if it is there already) takes this table aboard */
 	UFUNCTION()
 	void OnRep_TableIndex();
+
+	/** The dice roll on one of the casino ship's own tables, in front of the dealer (UseShipTable) */
+	bool bShipTable = false;
 
 	/** The casino ship, or null on a map without its model */
 	const class ACasinoShipBase* FindShip() const;
