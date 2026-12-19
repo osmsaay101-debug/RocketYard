@@ -89,7 +89,7 @@ def at_side(k, pawn, side, tol=30.0):
 
 
 def sitting_pose(p):
-    return "SIT_BOAT" in anim_state(p).upper()
+    return "SIT_STOOL" in anim_state(p).upper()
 
 
 def where(k, pawn, side):
@@ -143,7 +143,8 @@ def log_bones(k, pawn, side):
 
 
 def arm_parts(k):
-    parts = [c for c in table(k).get_components_by_class(unreal.StaticMeshComponent) if c.get_name().startswith("ArmPart")]
+    """G-32: per side the clasped right arm, the open right arm, the left arm on the peg"""
+    parts = [c for c in table(k).get_components_by_class(unreal.PoseableMeshComponent) if c.get_name().startswith("ArmRig")]
     return sorted(parts, key=lambda c: c.get_name())
 
 
@@ -166,14 +167,14 @@ def off_end(pawn, side):
 
 def s_setup():
     t = table(0)
-    T.check("the table and both stools are built on both machines (top, post, stools, side cushions, seats)",
-            all(has_part(k, n) for k in (0, 1) for n in ("TableMesh", "TablePedestal", "StoolSeatA", "StoolSeatB",
-                                                          "CushionA", "CushionB", "SeatA", "SeatB")))
+    T.check("the table and both stools are built on both machines (drum, stools, elbow pads, pegs, seats)",
+            all(has_part(k, n) for k in (0, 1) for n in ("TableMesh", "StoolSeatA", "StoolSeatB", "ElbowPadA", "ElbowPadB",
+                                                          "GripPegA", "GripPegB", "SeatA", "SeatB")))
     T.check("G-20: no ring any more (no platform, posts, ropes, floor pads)",
             not any(has_part(k, n) for k in (0, 1) for n in ("PlatformBase", "PlatformMat", "Post0", "Rope0", "Trim0", "FloorPadA")))
     top = [c for c in t.get_components_by_class(unreal.StaticMeshComponent) if c.get_name() == "TableMesh"][0]
-    h = top.get_world_location().z + top.get_editor_property("relative_scale3d").z * 50.0 - t.get_actor_location().z
-    T.check("G-20: a sit-down table (top %.0f cm above the ground)" % h, 65.0 < h < 85.0)
+    h = top.get_world_location().z + top.static_mesh.get_bounding_box().max.z - t.get_actor_location().z
+    T.check("G-20: a sit-down table (top %.0f cm above the ground)" % h, 55.0 < h < 62.0)
     T.check("no NPC champion at the table (no skeletal mesh on it)",
             len(t.get_components_by_class(unreal.SkeletalMeshComponent)) == 0)
     off_end(spawn(0), 0)
@@ -206,7 +207,7 @@ def c_alone():
     for k, who in ((0, "host"), (1, "client")):
         vis = arms_visible(k)
         T.check("%s: only side A's arm is up on the table while waiting" % who,
-                len(vis) == 5 and vis[0] and vis[2] and vis[3] and not vis[1] and not vis[4], "%s" % vis)
+                vis == [False, True, True, False, False, False], "%s" % vis)
 
 
 def c_still_alone():
@@ -298,7 +299,7 @@ def c_facing():
                     ab.x * fa.x + ab.y * fa.y > 0.95 and -(ab.x * fb.x + ab.y * fb.y) > 0.95 and 70.0 < d < 160.0,
                     "distance %.0f" % d)
         vis = arms_visible(k)
-        T.check("%s: both arms and the clasped fists are on the table" % who, len(vis) == 5 and all(vis), "%s" % vis)
+        T.check("%s: both arms and the clasped fists are on the table" % who, vis == [True, False, True, True, False, True], "%s" % vis)
     T.check("client's own view turned to the host's side", yaw_diff(T.pc(1).get_control_rotation().yaw, table(1).get_side_facing_yaw(1)) < 5.0,
             "control yaw %.1f" % T.pc(1).get_control_rotation().yaw)
     T.check("both stakes are on the table", coins(spawn(0)) == S["c0"] - 50 and coins(spawn(1)) == S["c1"] - 50,

@@ -274,7 +274,7 @@ def press_loop():
     if not S["mid_done"] and S["n"] >= 14 and t0.is_fight_on():
         S["mid_done"] = True
         S["feel_mid"] = [unreal.RYTactileFX.is_feel_running(T.pawn(k)) for k in (0, 1)]
-        S["free_mid"] = [[bool(part(k, "FreeFist" + s) and part(k, "FreeFist" + s).is_visible()) for s in "AB"] for k in (0, 1)]
+        S["free_mid"] = [[any(c.get_name() == "ArmRig%s2" % s and c.is_visible() for c in table(k).get_components_by_class(unreal.PoseableMeshComponent)) for s in "AB"] for k in (0, 1)]
         S["seated_mid"] = [[seated_at(k, table(k).get_side_prisoner(s), s) for s in (0, 1)] for k in (0, 1)]
         T.shot(0, "g19_host_fp_mid")
         side_view(1, "g19_mid_client_side")
