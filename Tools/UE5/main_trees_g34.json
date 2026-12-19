@@ -1,0 +1,3048 @@
+{
+"trees": [
+{
+"label": "WorkFish_Palm_01",
+"loc": [
+-8450.0,
+-5950.0,
+256.754
+],
+"yaw": 165.0,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.0
+},
+{
+"label": "WorkFish_Palm_02",
+"loc": [
+-8550.0,
+-7820.0,
+257.974
+],
+"yaw": -155.0,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.0
+},
+{
+"label": "WorkFish_Palm_03",
+"loc": [
+-8150.0,
+-7350.0,
+317.114
+],
+"yaw": 180.0,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.0
+},
+{
+"label": "MapV2_LeftForest_Tree_01",
+"loc": [
+-7804.401,
+-2283.396,
+440.242
+],
+"yaw": -50.4,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.206
+},
+{
+"label": "MapV2_LeftForest_Tree_02",
+"loc": [
+-7886.816,
+-4126.322,
+484.014
+],
+"yaw": -159.64,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.251
+},
+{
+"label": "MapV2_LeftForest_Tree_03",
+"loc": [
+-4483.133,
+-1984.444,
+565.552
+],
+"yaw": -83.48,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.315
+},
+{
+"label": "MapV2_LeftForest_Tree_04",
+"loc": [
+-4644.87,
+-1728.962,
+582.9
+],
+"yaw": -138.89,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.07
+},
+{
+"label": "MapV2_LeftForest_Tree_05",
+"loc": [
+-7846.317,
+-209.375,
+215.226
+],
+"yaw": -66.69,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.175
+},
+{
+"label": "MapV2_LeftForest_Tree_06",
+"loc": [
+-4974.11,
+-1116.033,
+631.807
+],
+"yaw": 90.54,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.055
+},
+{
+"label": "MapV2_LeftForest_Tree_07",
+"loc": [
+-5832.062,
+-5096.289,
+411.014
+],
+"yaw": -159.32,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.12
+},
+{
+"label": "MapV2_LeftForest_Tree_08",
+"loc": [
+-6939.391,
+-2580.845,
+446.703
+],
+"yaw": -106.57,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.388
+},
+{
+"label": "MapV2_LeftForest_Tree_09",
+"loc": [
+-5512.883,
+-5436.721,
+417.154
+],
+"yaw": 130.88,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.305
+},
+{
+"label": "MapV2_LeftForest_Tree_10",
+"loc": [
+-6288.913,
+-2968.096,
+442.673
+],
+"yaw": 179.44,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.243
+},
+{
+"label": "MapV2_LeftForest_Tree_12",
+"loc": [
+-5944.846,
+450.581,
+582.193
+],
+"yaw": 151.19,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.079
+},
+{
+"label": "MapV2_LeftForest_Tree_13",
+"loc": [
+-3768.834,
+-2437.346,
+537.433
+],
+"yaw": 9.14,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.209
+},
+{
+"label": "MapV2_LeftForest_Tree_14",
+"loc": [
+-7277.376,
+-4748.608,
+460.19
+],
+"yaw": -106.32,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.974
+},
+{
+"label": "MapV2_LeftForest_Tree_15",
+"loc": [
+-3965.877,
+-4922.996,
+466.879
+],
+"yaw": 169.21,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.261
+},
+{
+"label": "MapV2_LeftForest_Tree_16",
+"loc": [
+-5989.434,
+-4089.08,
+395.711
+],
+"yaw": -134.4,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.393
+},
+{
+"label": "MapV2_LeftForest_Tree_17",
+"loc": [
+-6116.018,
+-2501.92,
+487.287
+],
+"yaw": -4.6,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.415
+},
+{
+"label": "MapV2_LeftForest_Tree_18",
+"loc": [
+-5671.839,
+-1905.346,
+551.226
+],
+"yaw": 110.75,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.285
+},
+{
+"label": "MapV2_LeftForest_Tree_19",
+"loc": [
+-4400.99,
+-2287.463,
+546.939
+],
+"yaw": -41.6,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.189
+},
+{
+"label": "MapV2_LeftForest_Tree_20",
+"loc": [
+-6234.666,
+-3657.131,
+405.955
+],
+"yaw": 11.92,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.085
+},
+{
+"label": "MapV2_LeftForest_Tree_21",
+"loc": [
+-5121.786,
+-1657.997,
+579.433
+],
+"yaw": -171.76,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.179
+},
+{
+"label": "MapV2_LeftForest_Tree_23",
+"loc": [
+-5843.666,
+-147.255,
+666.624
+],
+"yaw": -159.18,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.354
+},
+{
+"label": "MapV2_LeftForest_Tree_24",
+"loc": [
+-6816.714,
+450.957,
+331.205
+],
+"yaw": -111.84,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.999
+},
+{
+"label": "MapV2_LeftForest_Tree_27",
+"loc": [
+-7916.687,
+-666.161,
+293.902
+],
+"yaw": 161.78,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.156
+},
+{
+"label": "MapV2_LeftForest_Tree_30",
+"loc": [
+-5057.614,
+-1406.304,
+600.515
+],
+"yaw": 112.84,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.027
+},
+{
+"label": "MapV2_LeftForest_Tree_31",
+"loc": [
+-5484.673,
+-521.116,
+663.643
+],
+"yaw": 177.12,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.425
+},
+{
+"label": "MapV2_LeftForest_Tree_32",
+"loc": [
+-4797.637,
+-4709.894,
+423.642
+],
+"yaw": -148.34,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.061
+},
+{
+"label": "MapV2_LeftForest_Tree_34",
+"loc": [
+-6869.978,
+-2880.542,
+432.866
+],
+"yaw": -172.79,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.354
+},
+{
+"label": "MapV2_RightForest_Tree_01",
+"loc": [
+3914.027,
+-3113.979,
+405.605
+],
+"yaw": 166.56,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.058
+},
+{
+"label": "MapV2_RightForest_Tree_02",
+"loc": [
+3008.561,
+484.585,
+440.051
+],
+"yaw": -27.46,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.291
+},
+{
+"label": "MapV2_RightForest_Tree_03",
+"loc": [
+1754.008,
+-346.446,
+741.469
+],
+"yaw": 8.52,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.168
+},
+{
+"label": "MapV2_RightForest_Tree_04",
+"loc": [
+3042.142,
+-3288.932,
+436.714
+],
+"yaw": -72.06,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.429
+},
+{
+"label": "MapV2_RightForest_Tree_05",
+"loc": [
+2460.196,
+-2939.607,
+442.585
+],
+"yaw": -100.2,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.23
+},
+{
+"label": "MapV2_RightForest_Tree_06",
+"loc": [
+827.871,
+-1114.796,
+684.45
+],
+"yaw": 45.25,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.009
+},
+{
+"label": "MapV2_RightForest_Tree_07",
+"loc": [
+1745.354,
+-923.903,
+668.745
+],
+"yaw": 10.37,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.278
+},
+{
+"label": "MapV2_RightForest_Tree_09",
+"loc": [
+1999.745,
+-3750.869,
+414.247
+],
+"yaw": -164.55,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.013
+},
+{
+"label": "MapV2_RightForest_Tree_10",
+"loc": [
+2913.938,
+968.792,
+409.799
+],
+"yaw": 142.87,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.292
+},
+{
+"label": "MapV2_RightForest_Tree_11",
+"loc": [
+1368.902,
+-4225.29,
+453.091
+],
+"yaw": 99.66,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.962
+},
+{
+"label": "MapV2_RightForest_Tree_12",
+"loc": [
+2219.605,
+-3458.814,
+414.904
+],
+"yaw": -20.08,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.107
+},
+{
+"label": "MapV2_RightForest_Tree_13",
+"loc": [
+2655.872,
+341.052,
+586.93
+],
+"yaw": -125.92,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.226
+},
+{
+"label": "MapV2_RightForest_Tree_14",
+"loc": [
+4052.961,
+-1807.292,
+418.798
+],
+"yaw": -132.12,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.083
+},
+{
+"label": "MapV2_RightForest_Tree_15",
+"loc": [
+3267.221,
+-3104.514,
+455.578
+],
+"yaw": 4.11,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.279
+},
+{
+"label": "MapV2_RightForest_Tree_16",
+"loc": [
+4116.889,
+-2094.403,
+407.955
+],
+"yaw": -115.51,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.435
+},
+{
+"label": "MapV2_RightForest_Tree_18",
+"loc": [
+1706.014,
+-3873.536,
+425.626
+],
+"yaw": -130.68,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.13
+},
+{
+"label": "MapV2_RightForest_Tree_19",
+"loc": [
+2485.423,
+-2071.186,
+515.653
+],
+"yaw": -150.99,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.344
+},
+{
+"label": "MapV2_RightForest_Tree_20",
+"loc": [
+1114.029,
+-1055.09,
+683.129
+],
+"yaw": -38.23,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.027
+},
+{
+"label": "MapV2_RightForest_Tree_22",
+"loc": [
+3422.392,
+-981.832,
+509.823
+],
+"yaw": 134.21,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.992
+},
+{
+"label": "MapV2_RightForest_Tree_23",
+"loc": [
+3177.831,
+-4289.46,
+287.508
+],
+"yaw": -0.43,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.32
+},
+{
+"label": "MapV2_RightForest_Tree_24",
+"loc": [
+469.739,
+-3766.991,
+499.31
+],
+"yaw": -150.34,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.374
+},
+{
+"label": "MapV2_RightForest_Tree_25",
+"loc": [
+2575.991,
+1106.582,
+519.061
+],
+"yaw": -13.27,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.14
+},
+{
+"label": "MapV2_RightForest_Tree_26",
+"loc": [
+2363.065,
+-949.291,
+615.671
+],
+"yaw": -176.85,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.029
+},
+{
+"label": "MapV2_RightForest_Tree_27",
+"loc": [
+725.04,
+-364.999,
+849.359
+],
+"yaw": 94.12,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.117
+},
+{
+"label": "MapV2_RightForest_Tree_28",
+"loc": [
+558.037,
+-1288.036,
+664.568
+],
+"yaw": 58.4,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.344
+},
+{
+"label": "MapV2_RightForest_Tree_29",
+"loc": [
+1513.07,
+-1628.309,
+580.285
+],
+"yaw": -9.81,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.129
+},
+{
+"label": "MapV2_RightForest_Tree_31",
+"loc": [
+3486.088,
+754.04,
+237.619
+],
+"yaw": -1.15,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.44
+},
+{
+"label": "MapV2_RightForest_Tree_32",
+"loc": [
+1049.364,
+-1793.143,
+570.12
+],
+"yaw": -165.93,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.04
+},
+{
+"label": "MapV2_South_Tree_02",
+"loc": [
+-1769.448,
+-14048.39,
+369.284
+],
+"yaw": -155.65,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.024
+},
+{
+"label": "MapV2_South_Tree_11",
+"loc": [
+-1731.482,
+-13673.829,
+475.392
+],
+"yaw": 75.48,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.086
+},
+{
+"label": "MapV2_South_Tree_12",
+"loc": [
+-2906.802,
+-11024.098,
+425.838
+],
+"yaw": -74.99,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.105
+},
+{
+"label": "MapV2_South_Tree_16",
+"loc": [
+-2532.297,
+-12468.468,
+467.635
+],
+"yaw": 67.17,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.083
+},
+{
+"label": "MapV2_South_Tree_18",
+"loc": [
+636.09,
+-13313.565,
+339.741
+],
+"yaw": 58.97,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.203
+},
+{
+"label": "MapV2_Coast_Palm_01",
+"loc": [
+-1568.682,
+-14429.627,
+237.649
+],
+"yaw": -34.17,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.334
+},
+{
+"label": "MapV2_Coast_Palm_02",
+"loc": [
+3146.429,
+-4555.129,
+240.228
+],
+"yaw": -174.93,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.08
+},
+{
+"label": "MapV2_Coast_Palm_05",
+"loc": [
+11.26,
+-7045.059,
+216.635
+],
+"yaw": -173.99,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.146
+},
+{
+"label": "MapV2_Coast_Palm_06",
+"loc": [
+231.019,
+-6294.591,
+231.216
+],
+"yaw": 169.73,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.009
+},
+{
+"label": "MapV2_Coast_Palm_08",
+"loc": [
+2093.543,
+-12159.185,
+205.339
+],
+"yaw": 147.76,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.233
+},
+{
+"label": "MapV2_Coast_Palm_10",
+"loc": [
+2682.075,
+-5000.836,
+212.771
+],
+"yaw": 36.54,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 0.975
+},
+{
+"label": "MapV2_Coast_Palm_11",
+"loc": [
+2106.864,
+-10432.486,
+208.793
+],
+"yaw": 79.4,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.075
+},
+{
+"label": "MapV2_Coast_Palm_13",
+"loc": [
+-5731.929,
+-13893.223,
+138.945
+],
+"yaw": 35.84,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.182
+},
+{
+"label": "MapV2_Coast_Palm_14",
+"loc": [
+-9512.332,
+-2342.159,
+112.19
+],
+"yaw": -160.4,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.293
+},
+{
+"label": "MapV2_Coast_Palm_16",
+"loc": [
+4768.592,
+-2735.055,
+141.889
+],
+"yaw": -18.99,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.091
+},
+{
+"label": "MapV2_Coast_Palm_17",
+"loc": [
+205.988,
+-7435.193,
+194.566
+],
+"yaw": 126.03,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.091
+},
+{
+"label": "MapV2_Coast_Palm_18",
+"loc": [
+2667.99,
+-11123.589,
+114.494
+],
+"yaw": -142.26,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.234
+},
+{
+"label": "MapV2_Coast_Palm_19",
+"loc": [
+-2564.751,
+-14715.902,
+134.849
+],
+"yaw": -174.18,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.176
+},
+{
+"label": "MapV2_Coast_Palm_22",
+"loc": [
+1540.136,
+-9065.294,
+148.283
+],
+"yaw": -93.47,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.021
+},
+{
+"label": "MapV2_Coast_Palm_23",
+"loc": [
+-9551.098,
+-8432.789,
+133.183
+],
+"yaw": 140.73,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 0.935
+},
+{
+"label": "MapV2_Coast_Palm_26",
+"loc": [
+3768.169,
+-4064.865,
+218.427
+],
+"yaw": -28.14,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.113
+},
+{
+"label": "MapV2_Coast_Palm_27",
+"loc": [
+3980.194,
+-4152.8,
+135.844
+],
+"yaw": 44.48,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 0.994
+},
+{
+"label": "MapV2_Coast_Palm_28",
+"loc": [
+-271.807,
+-7147.414,
+261.666
+],
+"yaw": 15.38,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.177
+},
+{
+"label": "MapV2_Coast_Palm_29",
+"loc": [
+-3630.703,
+-14418.998,
+171.797
+],
+"yaw": -49.64,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.312
+},
+{
+"label": "MapV2_Coast_Palm_30",
+"loc": [
+-9259.87,
+-3697.906,
+205.07
+],
+"yaw": 126.4,
+"mesh": "SM_Dorm_PalmTree",
+"scale": 1.137
+},
+{
+"label": "ForestDense_Tree_001",
+"loc": [
+-6899.696,
+-3489.434,
+481.069
+],
+"yaw": -41.72,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.278
+},
+{
+"label": "ForestDense_Tree_002",
+"loc": [
+-4789.767,
+-3833.417,
+474.073
+],
+"yaw": -89.63,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.155
+},
+{
+"label": "ForestDense_Tree_003",
+"loc": [
+-4522.252,
+-2746.566,
+539.396
+],
+"yaw": 143.0,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.059
+},
+{
+"label": "ForestDense_Tree_004",
+"loc": [
+-3204.581,
+-4102.129,
+488.775
+],
+"yaw": -0.12,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.125
+},
+{
+"label": "ForestDense_Tree_005",
+"loc": [
+-7079.456,
+-4170.343,
+447.028
+],
+"yaw": 103.54,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.976
+},
+{
+"label": "ForestDense_Tree_006",
+"loc": [
+-6102.205,
+-2039.264,
+541.749
+],
+"yaw": 130.88,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.089
+},
+{
+"label": "ForestDense_Tree_007",
+"loc": [
+-5725.152,
+-3139.985,
+469.79
+],
+"yaw": -47.8,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.09
+},
+{
+"label": "ForestDense_Tree_008",
+"loc": [
+-4029.293,
+-1959.63,
+592.653
+],
+"yaw": 143.33,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.13
+},
+{
+"label": "ForestDense_Tree_009",
+"loc": [
+-3853.194,
+-3231.199,
+523.839
+],
+"yaw": -175.34,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.242
+},
+{
+"label": "ForestDense_Tree_010",
+"loc": [
+-4982.832,
+-2383.529,
+550.882
+],
+"yaw": -13.42,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.129
+},
+{
+"label": "ForestDense_Tree_011",
+"loc": [
+-3369.587,
+-1488.76,
+690.137
+],
+"yaw": -158.47,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.188
+},
+{
+"label": "ForestDense_Tree_012",
+"loc": [
+-5292.022,
+-3588.65,
+459.673
+],
+"yaw": 155.9,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.038
+},
+{
+"label": "ForestDense_Tree_013",
+"loc": [
+-6270.049,
+-5460.941,
+450.685
+],
+"yaw": -70.72,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.291
+},
+{
+"label": "ForestDense_Tree_014",
+"loc": [
+-5558.506,
+-2590.622,
+520.639
+],
+"yaw": 163.05,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.306
+},
+{
+"label": "ForestDense_Tree_015",
+"loc": [
+-3337.475,
+-2061.753,
+561.55
+],
+"yaw": -21.55,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.179
+},
+{
+"label": "ForestDense_Tree_016",
+"loc": [
+-6582.736,
+-2002.123,
+520.596
+],
+"yaw": 161.78,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.926
+},
+{
+"label": "ForestDense_Tree_017",
+"loc": [
+-7399.101,
+-3161.312,
+448.39
+],
+"yaw": -140.35,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.0
+},
+{
+"label": "ForestDense_Tree_018",
+"loc": [
+-6892.561,
+-5412.432,
+465.934
+],
+"yaw": -119.35,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.174
+},
+{
+"label": "ForestDense_Tree_019",
+"loc": [
+-3410.271,
+-3533.647,
+485.934
+],
+"yaw": -163.51,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.109
+},
+{
+"label": "ForestDense_Tree_020",
+"loc": [
+-4491.305,
+-4379.143,
+465.921
+],
+"yaw": -119.32,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.294
+},
+{
+"label": "ForestDense_Tree_021",
+"loc": [
+-4550.307,
+-5308.064,
+434.46
+],
+"yaw": 12.29,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.179
+},
+{
+"label": "ForestDense_Tree_022",
+"loc": [
+-3489.981,
+-5397.613,
+489.764
+],
+"yaw": 174.18,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.191
+},
+{
+"label": "ForestDense_Tree_023",
+"loc": [
+-3754.207,
+-3990.622,
+517.785
+],
+"yaw": 123.86,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.025
+},
+{
+"label": "ForestDense_Tree_024",
+"loc": [
+-5039.589,
+-3196.205,
+499.211
+],
+"yaw": 39.49,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.206
+},
+{
+"label": "ForestDense_Tree_025",
+"loc": [
+-6499.373,
+-4362.259,
+512.287
+],
+"yaw": -118.69,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.973
+},
+{
+"label": "ForestDense_Tree_026",
+"loc": [
+-3486.365,
+-4922.158,
+509.765
+],
+"yaw": 22.64,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.085
+},
+{
+"label": "ForestDense_Tree_027",
+"loc": [
+-6072.532,
+-4694.328,
+415.689
+],
+"yaw": 153.4,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.19
+},
+{
+"label": "ForestDense_Tree_028",
+"loc": [
+-3969.374,
+-5357.951,
+462.521
+],
+"yaw": -43.77,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.033
+},
+{
+"label": "ForestDense_Tree_029",
+"loc": [
+-4940.454,
+-5514.866,
+427.685
+],
+"yaw": 71.08,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.942
+},
+{
+"label": "ForestDense_Tree_030",
+"loc": [
+-7163.726,
+-2069.261,
+484.266
+],
+"yaw": 169.4,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.308
+},
+{
+"label": "ForestDense_Tree_031",
+"loc": [
+3123.473,
+-1885.215,
+530.275
+],
+"yaw": -105.38,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.064
+},
+{
+"label": "ForestDense_Tree_032",
+"loc": [
+647.895,
+-2069.027,
+572.542
+],
+"yaw": 129.28,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.175
+},
+{
+"label": "ForestDense_Tree_033",
+"loc": [
+314.029,
+-3025.132,
+532.908
+],
+"yaw": 174.55,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.922
+},
+{
+"label": "ForestDense_Tree_034",
+"loc": [
+-257.476,
+-4892.452,
+471.458
+],
+"yaw": 134.21,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.212
+},
+{
+"label": "ForestDense_Tree_035",
+"loc": [
+124.25,
+-2567.968,
+551.971
+],
+"yaw": -167.97,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.26
+},
+{
+"label": "ForestDense_Tree_036",
+"loc": [
+2243.281,
+-4342.487,
+427.393
+],
+"yaw": -16.0,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.072
+},
+{
+"label": "ForestDense_Tree_037",
+"loc": [
+593.487,
+-5429.487,
+366.21
+],
+"yaw": 58.4,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.037
+},
+{
+"label": "ForestDense_Tree_038",
+"loc": [
+1206.081,
+-2270.274,
+527.982
+],
+"yaw": -100.09,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.932
+},
+{
+"label": "ForestDense_Tree_039",
+"loc": [
+795.754,
+-5006.543,
+457.603
+],
+"yaw": -40.61,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.126
+},
+{
+"label": "ForestDense_Tree_040",
+"loc": [
+-392.428,
+-4064.315,
+480.249
+],
+"yaw": 108.95,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.133
+},
+{
+"label": "ForestDense_Tree_041",
+"loc": [
+3.822,
+-4262.206,
+493.493
+],
+"yaw": -45.37,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.211
+},
+{
+"label": "ForestDense_Tree_042",
+"loc": [
+1048.555,
+-3070.486,
+488.72
+],
+"yaw": 125.21,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.284
+},
+{
+"label": "ForestDense_Tree_043",
+"loc": [
+59.567,
+-3472.32,
+509.23
+],
+"yaw": -113.93,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.102
+},
+{
+"label": "ForestDense_Tree_044",
+"loc": [
+835.008,
+-3524.284,
+492.373
+],
+"yaw": 116.17,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.279
+},
+{
+"label": "ForestDense_Tree_045",
+"loc": [
+3095.016,
+-2488.816,
+501.62
+],
+"yaw": 147.49,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.241
+},
+{
+"label": "ForestDense_Tree_046",
+"loc": [
+2796.484,
+-3777.758,
+424.487
+],
+"yaw": -163.76,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.027
+},
+{
+"label": "ForestDense_Tree_047",
+"loc": [
+1782.676,
+-3003.913,
+457.504
+],
+"yaw": 7.82,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.207
+},
+{
+"label": "ForestDense_Tree_048",
+"loc": [
+1676.363,
+-4739.356,
+449.69
+],
+"yaw": -126.64,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 0.944
+},
+{
+"label": "ForestDense_Tree_049",
+"loc": [
+1924.505,
+-2185.02,
+522.642
+],
+"yaw": -53.52,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.113
+},
+{
+"label": "ForestDense_Tree_050",
+"loc": [
+-292.443,
+-1749.98,
+641.003
+],
+"yaw": 66.69,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.214
+},
+{
+"label": "ForestDense_Tree_051",
+"loc": [
+896.811,
+-4175.608,
+478.228
+],
+"yaw": 91.93,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.273
+},
+{
+"label": "ForestDense_Tree_052",
+"loc": [
+2674.014,
+-4559.204,
+381.822
+],
+"yaw": 71.54,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.029
+},
+{
+"label": "ForestDense_Tree_053",
+"loc": [
+1530.53,
+-3441.036,
+452.946
+],
+"yaw": -74.99,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.028
+},
+{
+"label": "ForestDense_Tree_054",
+"loc": [
+305.41,
+-4969.016,
+461.958
+],
+"yaw": -31.54,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.303
+},
+{
+"label": "ForestDense_Tree_055",
+"loc": [
+2120.917,
+-4782.314,
+368.689
+],
+"yaw": 86.8,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.185
+},
+{
+"label": "ForestDense_Tree_056",
+"loc": [
+773.088,
+-2572.524,
+527.464
+],
+"yaw": 33.03,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.279
+},
+{
+"label": "ForestDense_Tree_057",
+"loc": [
+319.337,
+-1713.188,
+629.078
+],
+"yaw": 10.98,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.308
+},
+{
+"label": "ForestDense_Tree_058",
+"loc": [
+3222.085,
+-5099.116,
+407.124
+],
+"yaw": -69.9,
+"mesh": "SM_Dorm_CoastalTree",
+"scale": 1.155
+}
+],
+"rocks": [
+{
+"label": "MapV2_Coast_Rock_01",
+"loc": [
+-4853.608,
+-14316.069,
+112.041
+],
+"yaw": -169.7,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.906
+},
+{
+"label": "MapV2_Coast_Rock_02",
+"loc": [
+811.734,
+-14116.427,
+152.424
+],
+"yaw": -6.88,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 1.288
+},
+{
+"label": "MapV2_Coast_Rock_03",
+"loc": [
+346.285,
+-14817.154,
+44.069
+],
+"yaw": 49.39,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 1.169
+},
+{
+"label": "MapV2_Coast_Rock_05",
+"loc": [
+-7473.021,
+-12929.131,
+174.491
+],
+"yaw": -165.82,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 1.038
+},
+{
+"label": "MapV2_Coast_Rock_06",
+"loc": [
+3181.028,
+-5047.079,
+95.302
+],
+"yaw": 65.05,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.953
+},
+{
+"label": "MapV2_Coast_Rock_07",
+"loc": [
+347.049,
+-6544.2,
+191.865
+],
+"yaw": 9.34,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.917
+},
+{
+"label": "MapV2_Coast_Rock_09",
+"loc": [
+4047.362,
+-3930.755,
+166.125
+],
+"yaw": -14.69,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 1.332
+},
+{
+"label": "MapV2_Coast_Rock_10",
+"loc": [
+-9111.123,
+-4144.776,
+207.235
+],
+"yaw": 67.07,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 1.007
+},
+{
+"label": "MapV2_Coast_Rock_11",
+"loc": [
+-7021.941,
+-13187.858,
+170.349
+],
+"yaw": 155.48,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.975
+},
+{
+"label": "MapV2_Coast_Rock_12",
+"loc": [
+-1663.337,
+-14806.375,
+120.615
+],
+"yaw": 134.05,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.905
+},
+{
+"label": "MapV2_Coast_Rock_14",
+"loc": [
+-8034.72,
+-13133.849,
+48.697
+],
+"yaw": 155.56,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.926
+},
+{
+"label": "MapV2_Coast_Rock_15",
+"loc": [
+-1761.17,
+3043.071,
+2580.761
+],
+"yaw": -59.3,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 0.95
+},
+{
+"label": "MapV2_Coast_Rock_16",
+"loc": [
+-7869.478,
+-12729.263,
+163.56
+],
+"yaw": 61.88,
+"mesh": "SM_Dorm_CliffRock_A",
+"scale": 1.312
+}
+],
+"stones": [
+{
+"label": "WorkLog_Stone_01",
+"loc": [
+-2750.0,
+-2650.0,
+465.0
+],
+"yaw": 40.0,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.0
+},
+{
+"label": "WorkLog_Stone_02",
+"loc": [
+-920.0,
+-3720.0,
+465.0
+],
+"yaw": 130.0,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.0
+},
+{
+"label": "WorkFish_Stone_01",
+"loc": [
+-8850.0,
+-6080.0,
+163.84
+],
+"yaw": 80.0,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.0
+},
+{
+"label": "WorkFish_Stone_02",
+"loc": [
+-8900.0,
+-7750.0,
+169.326
+],
+"yaw": 160.0,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.0
+},
+{
+"label": "MapV2_LeftForest_Stone_01",
+"loc": [
+-7851.532,
+-874.317,
+345.721
+],
+"yaw": -155.51,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.128
+},
+{
+"label": "MapV2_LeftForest_Stone_02",
+"loc": [
+-7327.825,
+-3654.979,
+427.316
+],
+"yaw": -159.94,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 0.984
+},
+{
+"label": "MapV2_LeftForest_Stone_03",
+"loc": [
+-7892.721,
+-3859.496,
+463.448
+],
+"yaw": 61.66,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.327
+},
+{
+"label": "MapV2_LeftForest_Stone_04",
+"loc": [
+-4977.264,
+-589.856,
+693.177
+],
+"yaw": 66.78,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.211
+},
+{
+"label": "MapV2_LeftForest_Stone_05",
+"loc": [
+-5249.567,
+-2256.264,
+530.725
+],
+"yaw": -58.54,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 0.988
+},
+{
+"label": "MapV2_LeftForest_Stone_06",
+"loc": [
+-6944.819,
+-3523.628,
+410.017
+],
+"yaw": 22.64,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 0.98
+},
+{
+"label": "MapV2_LeftForest_Stone_07",
+"loc": [
+-6341.788,
+327.157,
+475.61
+],
+"yaw": 149.23,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.238
+},
+{
+"label": "MapV2_LeftForest_Stone_08",
+"loc": [
+-8322.85,
+-4963.431,
+375.787
+],
+"yaw": 44.29,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 0.861
+},
+{
+"label": "MapV2_LeftForest_Stone_09",
+"loc": [
+-4970.867,
+-1795.225,
+565.184
+],
+"yaw": 126.11,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.318
+},
+{
+"label": "MapV2_LeftForest_Stone_10",
+"loc": [
+-4501.216,
+-1592.117,
+592.424
+],
+"yaw": -138.55,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.177
+},
+{
+"label": "MapV2_RightForest_Stone_02",
+"loc": [
+3852.459,
+392.552,
+176.44
+],
+"yaw": -119.65,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.326
+},
+{
+"label": "MapV2_RightForest_Stone_03",
+"loc": [
+2476.363,
+-3814.573,
+398.065
+],
+"yaw": 118.96,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.026
+},
+{
+"label": "MapV2_RightForest_Stone_04",
+"loc": [
+3906.985,
+-418.722,
+291.563
+],
+"yaw": -158.79,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 0.855
+},
+{
+"label": "MapV2_RightForest_Stone_05",
+"loc": [
+1358.261,
+-2995.51,
+450.979
+],
+"yaw": 149.26,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.172
+},
+{
+"label": "MapV2_RightForest_Stone_06",
+"loc": [
+3357.165,
+-2058.778,
+493.799
+],
+"yaw": 121.95,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 1.295
+},
+{
+"label": "MapV2_RightForest_Stone_08",
+"loc": [
+1420.848,
+-5082.599,
+367.533
+],
+"yaw": 164.57,
+"mesh": "SM_Dorm_StoneCluster",
+"scale": 0.955
+}
+],
+"bushes": [
+{
+"label": "MapV2_LeftForest_Bush_01",
+"loc": [
+-7416.514,
+-5506.73,
+460.206
+],
+"yaw": -40.4,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 0.953
+},
+{
+"label": "MapV2_LeftForest_Bush_02",
+"loc": [
+-8143.123,
+-3309.682,
+469.093
+],
+"yaw": -82.97,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.077
+},
+{
+"label": "MapV2_LeftForest_Bush_03",
+"loc": [
+-8271.049,
+-2231.44,
+431.125
+],
+"yaw": 109.32,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.064
+},
+{
+"label": "MapV2_LeftForest_Bush_04",
+"loc": [
+-6769.786,
+-4798.939,
+437.686
+],
+"yaw": -154.22,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.374
+},
+{
+"label": "MapV2_LeftForest_Bush_05",
+"loc": [
+-4375.307,
+-4584.322,
+454.886
+],
+"yaw": 156.1,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.16
+},
+{
+"label": "MapV2_LeftForest_Bush_06",
+"loc": [
+-6717.906,
+-1651.751,
+523.239
+],
+"yaw": 25.02,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.239
+},
+{
+"label": "MapV2_LeftForest_Bush_07",
+"loc": [
+-6404.215,
+-4309.74,
+411.826
+],
+"yaw": 16.29,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.361
+},
+{
+"label": "MapV2_LeftForest_Bush_09",
+"loc": [
+-7457.354,
+-907.76,
+474.946
+],
+"yaw": 46.49,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.339
+},
+{
+"label": "MapV2_LeftForest_Bush_10",
+"loc": [
+-5750.317,
+-416.301,
+652.208
+],
+"yaw": -15.63,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.158
+},
+{
+"label": "MapV2_LeftForest_Bush_11",
+"loc": [
+-7598.047,
+-27.127,
+235.256
+],
+"yaw": 153.13,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.095
+},
+{
+"label": "MapV2_LeftForest_Bush_12",
+"loc": [
+-6329.566,
+-5080.852,
+427.018
+],
+"yaw": 123.86,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.052
+},
+{
+"label": "MapV2_LeftForest_Bush_13",
+"loc": [
+-7082.782,
+-2315.824,
+457.04
+],
+"yaw": 149.67,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.29
+},
+{
+"label": "MapV2_LeftForest_Bush_14",
+"loc": [
+-6061.498,
+-3449.791,
+418.956
+],
+"yaw": 43.24,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.141
+},
+{
+"label": "MapV2_LeftForest_Bush_15",
+"loc": [
+-4416.988,
+-341.701,
+815.136
+],
+"yaw": -54.77,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.308
+},
+{
+"label": "MapV2_LeftForest_Bush_16",
+"loc": [
+-4006.896,
+-1338.517,
+656.741
+],
+"yaw": -78.01,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.104
+},
+{
+"label": "MapV2_LeftForest_Bush_18",
+"loc": [
+-7616.204,
+-1890.783,
+455.537
+],
+"yaw": -166.18,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.186
+},
+{
+"label": "MapV2_RightForest_Bush_01",
+"loc": [
+2356.97,
+623.34,
+651.618
+],
+"yaw": 0.72,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.222
+},
+{
+"label": "MapV2_RightForest_Bush_02",
+"loc": [
+1823.318,
+-2771.223,
+454.739
+],
+"yaw": 55.52,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.008
+},
+{
+"label": "MapV2_RightForest_Bush_03",
+"loc": [
+2718.071,
+-4364.939,
+365.997
+],
+"yaw": 174.44,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.393
+},
+{
+"label": "MapV2_RightForest_Bush_04",
+"loc": [
+3721.114,
+-404.281,
+354.804
+],
+"yaw": -137.9,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.091
+},
+{
+"label": "MapV2_RightForest_Bush_05",
+"loc": [
+2860.673,
+-2904.526,
+453.998
+],
+"yaw": 43.54,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.355
+},
+{
+"label": "MapV2_RightForest_Bush_06",
+"loc": [
+2371.996,
+269.045,
+691.117
+],
+"yaw": 164.14,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.242
+},
+{
+"label": "MapV2_RightForest_Bush_07",
+"loc": [
+2624.198,
+-4655.174,
+306.351
+],
+"yaw": 31.63,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.29
+},
+{
+"label": "MapV2_RightForest_Bush_08",
+"loc": [
+2280.289,
+-3140.627,
+428.377
+],
+"yaw": 81.38,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.277
+},
+{
+"label": "MapV2_RightForest_Bush_09",
+"loc": [
+1635.008,
+-1858.604,
+547.643
+],
+"yaw": -33.44,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.066
+},
+{
+"label": "MapV2_RightForest_Bush_11",
+"loc": [
+3464.235,
+-3746.873,
+374.676
+],
+"yaw": 125.48,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.245
+},
+{
+"label": "MapV2_RightForest_Bush_12",
+"loc": [
+3391.299,
+-2495.981,
+486.794
+],
+"yaw": 137.39,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.302
+},
+{
+"label": "MapV2_RightForest_Bush_14",
+"loc": [
+2088.907,
+-4240.609,
+414.129
+],
+"yaw": 84.35,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.213
+},
+{
+"label": "MapV2_RightForest_Bush_15",
+"loc": [
+4094.548,
+-1495.42,
+375.037
+],
+"yaw": 105.65,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 0.962
+},
+{
+"label": "MapV2_RightForest_Bush_16",
+"loc": [
+2140.643,
+-2551.784,
+470.568
+],
+"yaw": -102.07,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 0.911
+},
+{
+"label": "MapV2_South_Bush_01",
+"loc": [
+-3895.054,
+-11818.378,
+435.425
+],
+"yaw": 61.44,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.183
+},
+{
+"label": "MapV2_South_Bush_02",
+"loc": [
+-6194.025,
+-7272.62,
+469.035
+],
+"yaw": 57.06,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 0.935
+},
+{
+"label": "MapV2_South_Bush_03",
+"loc": [
+-3891.141,
+-8222.574,
+462.756
+],
+"yaw": -11.37,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.132
+},
+{
+"label": "MapV2_South_Bush_04",
+"loc": [
+-1499.583,
+-11755.949,
+425.077
+],
+"yaw": -141.62,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.229
+},
+{
+"label": "MapV2_South_Bush_09",
+"loc": [
+-3137.212,
+-14327.446,
+236.679
+],
+"yaw": -158.53,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.167
+},
+{
+"label": "MapV2_South_Bush_13",
+"loc": [
+-2253.216,
+-12217.01,
+459.294
+],
+"yaw": -153.01,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 1.108
+},
+{
+"label": "MapV2_South_Bush_14",
+"loc": [
+-3499.218,
+-11431.64,
+429.757
+],
+"yaw": -36.66,
+"mesh": "SM_Dorm_CoastalBush",
+"scale": 0.859
+}
+],
+"boxes": [
+{
+"label": "Dorm_GuardCheckpoint_Main",
+"o": [
+3427,
+-14410,
+577
+],
+"e": [
+438,
+414,
+297
+]
+},
+{
+"label": "WorkFarm_Shed",
+"o": [
+-4144,
+-9474,
+620
+],
+"e": [
+429,
+471,
+224
+]
+},
+{
+"label": "WorkFarm_HayCart_01",
+"o": [
+-4040,
+-11050,
+505
+],
+"e": [
+184,
+174,
+67
+]
+},
+{
+"label": "WorkLog_SawmillShelter",
+"o": [
+-2520,
+-3200,
+662
+],
+"e": [
+398,
+270,
+226
+]
+},
+{
+"label": "WorkLog_TimberStack_01",
+"o": [
+-1401,
+-2638,
+565
+],
+"e": [
+254,
+234,
+88
+]
+},
+{
+"label": "WorkLog_TimberStack_02",
+"o": [
+-1223,
+-3897,
+565
+],
+"e": [
+261,
+243,
+88
+]
+},
+{
+"label": "WorkLog_ChopStation_01",
+"o": [
+-1225,
+-3184,
+547
+],
+"e": [
+202,
+141,
+70
+]
+},
+{
+"label": "WorkLog_ChopStation_02",
+"o": [
+-2532,
+-3776,
+547
+],
+"e": [
+165,
+207,
+70
+]
+},
+{
+"label": "WorkLog_BurnBarrel",
+"o": [
+-1420,
+-3180,
+544
+],
+"e": [
+47,
+47,
+64
+]
+},
+{
+"label": "WorkFish_GrandPier",
+"o": [
+-9850,
+-7000,
+136
+],
+"e": [
+800,
+245,
+444
+]
+},
+{
+"label": "WorkFish_BaitShack",
+"o": [
+-9082,
+-6625,
+324
+],
+"e": [
+358,
+390,
+199
+]
+},
+{
+"label": "WorkFish_CratesPier",
+"o": [
+-9863,
+-6994,
+273
+],
+"e": [
+85,
+97,
+118
+]
+},
+{
+"label": "WorkFish_CratesShore",
+"o": [
+-9037,
+-7314,
+293
+],
+"e": [
+128,
+127,
+118
+]
+},
+{
+"label": "MapV2_Watchtower_Hub",
+"o": [
+-409,
+-10051,
+908
+],
+"e": [
+300,
+300,
+489
+]
+},
+{
+"label": "MapV2_Watchtower_Logging",
+"o": [
+-749,
+-2599,
+940
+],
+"e": [
+286,
+286,
+489
+]
+},
+{
+"label": "MapV2_Sign_Checkpoint",
+"o": [
+3024,
+-13699,
+514
+],
+"e": [
+112,
+112,
+142
+]
+},
+{
+"label": "MapV2_Sign_Hub",
+"o": [
+-619,
+-10884,
+564
+],
+"e": [
+112,
+112,
+142
+]
+},
+{
+"label": "MapV2_Sign_Farm",
+"o": [
+-4185,
+-10544,
+572
+],
+"e": [
+102,
+101,
+142
+]
+},
+{
+"label": "MapV2_Sign_Logging",
+"o": [
+-2159,
+-4487,
+612
+],
+"e": [
+85,
+86,
+142
+]
+},
+{
+"label": "MapV2_PowerPole_01",
+"o": [
+2441,
+-13101,
+460
+],
+"e": [
+89,
+89,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_02",
+"o": [
+841,
+-11801,
+803
+],
+"e": [
+89,
+89,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_03",
+"o": [
+-570,
+-10202,
+782
+],
+"e": [
+105,
+21,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_04",
+"o": [
+-1350,
+-8202,
+775
+],
+"e": [
+105,
+21,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_05",
+"o": [
+-1400,
+-6202,
+858
+],
+"e": [
+105,
+21,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_06",
+"o": [
+-1450,
+-4402,
+825
+],
+"e": [
+105,
+21,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_07",
+"o": [
+-3402,
+-10050,
+795
+],
+"e": [
+21,
+105,
+360
+]
+},
+{
+"label": "MapV2_PowerPole_08",
+"o": [
+1278,
+-8601,
+495
+],
+"e": [
+86,
+92,
+360
+]
+},
+{
+"label": "VolcanoMine_Rail_01",
+"o": [
+-1800,
+-60,
+555
+],
+"e": [
+70,
+300,
+11
+]
+},
+{
+"label": "VolcanoMine_Rail_02",
+"o": [
+-1800,
+-620,
+545
+],
+"e": [
+70,
+300,
+11
+]
+},
+{
+"label": "VolcanoMine_Cart_Ext",
+"o": [
+-1800,
+-300,
+601
+],
+"e": [
+54,
+95,
+49
+]
+},
+{
+"label": "VolcanoMine_Lantern_L",
+"o": [
+-2174,
+3,
+665
+],
+"e": [
+21,
+36,
+125
+]
+},
+{
+"label": "VolcanoMine_Lantern_R",
+"o": [
+-1426,
+3,
+665
+],
+"e": [
+21,
+36,
+125
+]
+},
+{
+"label": "VolcanoMine_Crates_L",
+"o": [
+-2253,
+-283,
+608
+],
+"e": [
+101,
+91,
+72
+]
+},
+{
+"label": "VolcanoMine_Crates_R",
+"o": [
+-1347,
+-368,
+606
+],
+"e": [
+106,
+100,
+72
+]
+},
+{
+"label": "Farm_Detailed_Scarecrow",
+"o": [
+-4350,
+-12350,
+648
+],
+"e": [
+90,
+121,
+156
+]
+},
+{
+"label": "Farm_Detailed_WaterTank",
+"o": [
+-4329,
+-11639,
+677
+],
+"e": [
+152,
+134,
+220
+]
+},
+{
+"label": "Farm_Detailed_SecretCrates",
+"o": [
+-6774,
+-11552,
+532
+],
+"e": [
+88,
+81,
+61
+]
+},
+{
+"label": "NightGuide_GuardPier_1",
+"o": [
+2470,
+-6957,
+291
+],
+"e": [
+15,
+38,
+132
+]
+},
+{
+"label": "NightGuide_GuardPier_2",
+"o": [
+2470,
+-6643,
+291
+],
+"e": [
+15,
+38,
+132
+]
+},
+{
+"label": "NightGuide_GuardPier_3",
+"o": [
+3430,
+-6957,
+291
+],
+"e": [
+15,
+38,
+132
+]
+},
+{
+"label": "NightGuide_GuardPier_4",
+"o": [
+3430,
+-6643,
+291
+],
+"e": [
+15,
+38,
+132
+]
+},
+{
+"label": "NightGuide_GuardShip_3",
+"o": [
+4939,
+-6881,
+636
+],
+"e": [
+30,
+41,
+132
+]
+},
+{
+"label": "VolcanoMine_EntrancePortal",
+"o": [
+-1800,
+200,
+540
+],
+"e": [
+1800,
+1800,
+1800
+]
+},
+{
+"label": "K1_QuotaDropoff_Main",
+"o": [
+2960,
+-13925,
+516
+],
+"e": [
+51,
+76,
+100
+]
+},
+{
+"label": "K1_PirateBoat_Rich",
+"o": [
+0,
+61,
+92
+],
+"e": [
+50,
+111,
+98
+]
+},
+{
+"label": "K1_PirateBoat_Casino",
+"o": [
+0,
+61,
+92
+],
+"e": [
+50,
+111,
+98
+]
+},
+{
+"label": "K1_PirateBoat_Weed",
+"o": [
+0,
+61,
+92
+],
+"e": [
+50,
+111,
+98
+]
+},
+{
+"label": "K1_PirateBoat_Antique",
+"o": [
+0,
+61,
+92
+],
+"e": [
+50,
+111,
+98
+]
+},
+{
+"label": "K1_BlackMarketShip",
+"o": [
+0,
+58,
+92
+],
+"e": [
+62,
+118,
+98
+]
+},
+{
+"label": "K1_GuardPatrol_MainRoad",
+"o": [
+-1714,
+-6802,
+672
+],
+"e": [
+154,
+141,
+116
+]
+},
+{
+"label": "K1_XRayFuseBox",
+"o": [
+3130,
+-14135,
+545
+],
+"e": [
+20,
+23,
+54
+]
+},
+{
+"label": "K1_GuardContrabandDropoff",
+"o": [
+3175,
+-14620,
+463
+],
+"e": [
+36,
+48,
+63
+]
+},
+{
+"label": "DenseCornfieldManager_Main",
+"o": [
+-7000,
+-11400,
+483
+],
+"e": [
+0,
+0,
+0
+]
+},
+{
+"label": "Cave_Rail_Slope_1",
+"o": [
+-1800,
+799,
+511
+],
+"e": [
+70,
+299,
+52
+]
+},
+{
+"label": "Cave_CrateStack_1",
+"o": [
+-2042,
+707,
+584
+],
+"e": [
+91,
+101,
+72
+]
+}
+]
+}

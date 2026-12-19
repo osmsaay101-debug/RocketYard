@@ -12,7 +12,10 @@
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "AI_And_Events/CasinoShipBase.h"
+#include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
@@ -21,6 +24,7 @@
 ADiceDealer::ADiceDealer()
 {
 	bReplicates = true;
+	bAlwaysRelevant = true; // it is hidden while the ship is away
 	PrimaryActorTick.bCanEverTick = true;
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
@@ -49,12 +53,41 @@ void ADiceDealer::BeginPlay()
 {
 	Super::BeginPlay();
 	FDockNpc::PlayIdle(DealerMesh);
+	OnRep_TableIndex();
+}
+
+void ADiceDealer::OnRep_TableIndex()
+{
+	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
+	{
+		It->TakeTablesAboard();
+	}
+}
+
+void ADiceDealer::UseShipTable()
+{
+	bShipTable = true;
+	TableMesh->SetVisibility(false);
+	TableMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	// over the whole table: the player stands on its far side, about 210 cm from the dealer
+	InteractBox->SetRelativeLocation(FVector(90.f, 0.f, 95.f));
+	InteractBox->SetBoxExtent(FVector(97.f, 80.f, 95.f));
+}
+
+const ACasinoShipBase* ADiceDealer::FindShip() const
+{
+	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
+	{
+		return It->HasShip() ? *It : nullptr;
+	}
+	return nullptr;
 }
 
 bool ADiceDealer::IsOpen() const
 {
 	const AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
-	return IslandState && IslandState->CurrentPhase == EDayPhase::Night;
+	const ACasinoShipBase* Ship = FindShip();
+	return IslandState && IslandState->CurrentPhase == EDayPhase::Night && (!Ship || Ship->Voyage->IsDocked());
 }
 
 void ADiceDealer::Interact_Implementation(AController* Interactor)
@@ -64,7 +97,8 @@ void ADiceDealer::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	if (!CanPlay(Player))
+	const ACasinoShipBase* Ship = FindShip();
+	if (!CanPlay(Player) || (Ship && !Ship->Voyage->IsAboard(Player->GetPawn())))
 	{
 		if (Player)
 		{
@@ -282,6 +316,7 @@ void ADiceDealer::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ADiceDealer, LastRoll);
+	DOREPLIFETIME(ADiceDealer, TableIndex);
 }
 
 int32 ADiceDealer::GetShownFace(int32 DieIndex) const
@@ -395,7 +430,8 @@ void ADiceDealer::OnRep_LastRoll()
 	}
 	++LocalRollsShown;
 	const FBox Table = TableMesh->Bounds.GetBox();
-	const FVector Top(Table.GetCenter().X, Table.GetCenter().Y, Table.Max.Z + DieSize * 0.5f);
+	const FVector Top = bShipTable ? GetActorTransform().TransformPosition(FVector(93.f, 0.f, 95.f + DieSize * 0.5f))
+		: FVector(Table.GetCenter().X, Table.GetCenter().Y, Table.Max.Z + DieSize * 0.5f);
 	// the player's dice fly in from the player's side, the house's from the dealer
 	const FVector DealerSide = (GetActorLocation() - Top).GetSafeNormal2D();
 	FVector PlayerSide = -DealerSide;

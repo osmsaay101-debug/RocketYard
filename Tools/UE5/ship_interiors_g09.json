@@ -1,0 +1,716 @@
+{
+ "_read_me": [
+  "Two spaces. *_frame: cm as seen in the world, along the hull actor's axes, WITHOUT the actor's scale.",
+  "*_local: the same point in the hull actor's real local space (frame / hull_scale): use these with Lead.TransformPosition, AddPassenger, SetRelativeLocation.",
+  "Boarding and NightKit meshes are already divided by hull_scale: attach them to the hull with relative location 0 and relative scale (1, +-1, 1).",
+  "Counter meshes are in real cm; the stall actor keeps scale 1.",
+  "Pier on the hull's +Y side = berth 0, on its -Y side = berth 1 (hull yaw 180 at both)."
+ ],
+ "glow_slot": "slot M_ShipGlow of the three NightKits and of SM_Ship_Counter_BlackMarket uses /Game/Art/Ships/Interior/M_ShipGlow: colours are vertex colours, scalar parameter Glow (default 6) is the common strength",
+ "ships": {
+  "Rich": {
+   "hull_mesh": "SM_Boat_Rich",
+   "hull_scale": 2.1,
+   "BerthGap": 680,
+   "hull_z_on_map": -10,
+   "hull_z_before": 40,
+   "berths": [
+    0,
+    1
+   ],
+   "deck_z_frame": 281,
+   "deck_z_local": 133.81,
+   "deck_z_world": 271,
+   "boarding_mesh": "SM_Ship_Rich_Boarding",
+   "boarding_x_frame": 385,
+   "boarding_x_local": 183.33,
+   "boarding_x_world_at_berth": 17765,
+   "counter_mesh": "SM_Ship_Counter_Mafia",
+   "stall_frame": [
+    488,
+    0,
+    283.5
+   ],
+   "stall_local": [
+    232.38,
+    0.0,
+    135.0
+   ],
+   "stall_yaw": -90,
+   "trader_feet_in_stall": [
+    0,
+    100,
+    0
+   ],
+   "interact_box_in_stall": {
+    "center": [
+     0,
+     40,
+     92
+    ],
+    "extent": [
+     95,
+     90,
+     92
+    ]
+   },
+   "lights": [
+    {
+     "at_frame": [
+      240,
+      0,
+      555
+     ],
+     "at_local": [
+      114.29,
+      0.0,
+      264.29
+     ],
+     "color": [
+      1,
+      0.9,
+      0.75
+     ],
+     "lumens": 2500,
+     "radius": 800
+    }
+   ],
+   "nightkit_mesh": "SM_Ship_Rich_NightKit",
+   "check_routes_frame": {
+    "customer": [
+     [
+      385,
+      245
+     ],
+     [
+      385,
+      60
+     ],
+     [
+      400,
+      0
+     ]
+    ],
+    "well": [
+     [
+      385,
+      245
+     ],
+     [
+      385,
+      0
+     ],
+     [
+      60,
+      0
+     ]
+    ],
+    "shut side": [
+     [
+      385,
+      200
+     ],
+     [
+      385,
+      -330
+     ]
+    ]
+   }
+  },
+  "Weed": {
+   "hull_mesh": "SM_Boat_Weed",
+   "hull_scale": 1.8,
+   "BerthGap": 700,
+   "hull_z_on_map": 40,
+   "berths": [
+    0,
+    1
+   ],
+   "deck_z_frame": 106,
+   "deck_z_local": 58.89,
+   "deck_z_world": 146,
+   "boarding_mesh": "SM_Ship_Weed_Boarding",
+   "boarding_x_frame": -80,
+   "boarding_x_local": -44.44,
+   "boarding_x_world_at_berth": 18230,
+   "counter_mesh": "SM_Ship_Counter_Stoner",
+   "stall_frame": [
+    -215,
+    0,
+    110.5
+   ],
+   "stall_local": [
+    -119.44,
+    0.0,
+    61.39
+   ],
+   "stall_yaw": 90,
+   "trader_feet_in_stall": [
+    0,
+    100,
+    0
+   ],
+   "interact_box_in_stall": {
+    "center": [
+     0,
+     40,
+     92
+    ],
+    "extent": [
+     95,
+     90,
+     92
+    ]
+   },
+   "lights": [
+    {
+     "at_frame": [
+      -90,
+      0,
+      470
+     ],
+     "at_local": [
+      -50.0,
+      0.0,
+      261.11
+     ],
+     "color": [
+      0.6,
+      1,
+      0.5
+     ],
+     "lumens": 2000,
+     "radius": 800
+    }
+   ],
+   "nightkit_mesh": "SM_Ship_Weed_NightKit",
+   "check_routes_frame": {
+    "customer": [
+     [
+      -80,
+      200
+     ],
+     [
+      -80,
+      0
+     ],
+     [
+      -140,
+      0
+     ]
+    ],
+    "bow": [
+     [
+      -80,
+      200
+     ],
+     [
+      -80,
+      0
+     ],
+     [
+      180,
+      0
+     ]
+    ],
+    "shut side": [
+     [
+      -80,
+      200
+     ],
+     [
+      -80,
+      -330
+     ]
+    ]
+   }
+  },
+  "Antique": {
+   "hull_mesh": "SM_Boat_Antique",
+   "hull_scale": 2.0,
+   "BerthGap": 660,
+   "hull_z_on_map": 40,
+   "berths": [
+    0,
+    1
+   ],
+   "deck_z_frame": 163,
+   "deck_z_local": 81.5,
+   "deck_z_world": 203,
+   "boarding_mesh": "SM_Ship_Antique_Boarding",
+   "boarding_x_frame": 385,
+   "boarding_x_local": 192.5,
+   "boarding_x_world_at_berth": 17765,
+   "counter_mesh": "SM_Ship_Counter_Drunkard",
+   "stall_frame": [
+    -190,
+    0,
+    160.5
+   ],
+   "stall_local": [
+    -95.0,
+    0.0,
+    80.25
+   ],
+   "stall_yaw": 90,
+   "trader_feet_in_stall": [
+    0,
+    100,
+    0
+   ],
+   "interact_box_in_stall": {
+    "center": [
+     0,
+     40,
+     92
+    ],
+    "extent": [
+     95,
+     90,
+     92
+    ]
+   },
+   "lights": [
+    {
+     "at_frame": [
+      -25,
+      -10,
+      400
+     ],
+     "at_local": [
+      -12.5,
+      -5.0,
+      200.0
+     ],
+     "color": [
+      1,
+      0.68,
+      0.36
+     ],
+     "lumens": 1500,
+     "radius": 700
+    },
+    {
+     "at_frame": [
+      330,
+      0,
+      470
+     ],
+     "at_local": [
+      165.0,
+      0.0,
+      235.0
+     ],
+     "color": [
+      1,
+      0.68,
+      0.36
+     ],
+     "lumens": 1500,
+     "radius": 700
+    }
+   ],
+   "nightkit_mesh": "SM_Ship_Antique_NightKit",
+   "check_routes_frame": {
+    "customer": [
+     [
+      385,
+      200
+     ],
+     [
+      385,
+      0
+     ],
+     [
+      -110,
+      0
+     ]
+    ],
+    "bow": [
+     [
+      385,
+      200
+     ],
+     [
+      385,
+      0
+     ],
+     [
+      500,
+      0
+     ]
+    ],
+    "shut side": [
+     [
+      385,
+      200
+     ],
+     [
+      385,
+      -330
+     ]
+    ]
+   }
+  },
+  "BlackMarket": {
+   "hull_mesh": "SM_Boat_BlackMarket",
+   "hull_scale": 1.55,
+   "BerthGap": 860,
+   "hull_z_on_map": 38,
+   "berths": [
+    0,
+    1
+   ],
+   "deck_z_frame": 86,
+   "deck_z_local": 55.48,
+   "deck_z_world": 124,
+   "boarding_mesh": "SM_Ship_BlackMarket_Boarding",
+   "boarding_x_frame": 378,
+   "boarding_x_local": 243.87,
+   "boarding_x_world_at_berth": 17772,
+   "counter_mesh": "SM_Ship_Counter_BlackMarket",
+   "stall_frame": [
+    -70,
+    -225,
+    85.5
+   ],
+   "stall_local": [
+    -45.16,
+    -145.16,
+    55.16
+   ],
+   "stall_yaw": 90,
+   "trader_feet_in_stall": [
+    0,
+    100,
+    0
+   ],
+   "interact_box_in_stall": {
+    "center": [
+     0,
+     40,
+     92
+    ],
+    "extent": [
+     95,
+     90,
+     92
+    ]
+   },
+   "lights": [
+    {
+     "at_frame": [
+      10,
+      -225,
+      330
+     ],
+     "at_local": [
+      6.45,
+      -145.16,
+      212.9
+     ],
+     "color": [
+      1,
+      0.6,
+      0.3
+     ],
+     "lumens": 1500,
+     "radius": 600
+    }
+   ],
+   "boarding_mesh_pier_on_minus_y": "SM_Ship_BlackMarket_BoardingLeft",
+   "note": "The outrigger is on +Y, so the two sides are different: pier on +Y (berth 0) uses SM_Ship_BlackMarket_Boarding, pier on -Y (berth 1) uses SM_Ship_BlackMarket_BoardingLeft. Neither is mirrored: relative scale stays (1,1,1).",
+   "route_fixed_y": true,
+   "lights_note": "use the existing StallLight (stall space 0,-80,244), no new light; on berth 0 and 1 the same place in the hull",
+   "check_routes_frame": {
+    "customer": [
+     [
+      378,
+      -230
+     ],
+     [
+      20,
+      -230
+     ]
+    ]
+   }
+  },
+  "StripClub": {
+   "hull_mesh": "SM_Boat_StripClub_Hull",
+   "hull_scale": 1.0,
+   "BerthGap": 810,
+   "hull_z_on_map": -58,
+   "berths": [
+    1
+   ],
+   "deck_z_frame": 274,
+   "deck_z_local": 274,
+   "deck_z_world": 216,
+   "boarding_mesh": "SM_Boat_StripClub_Gangplank (map actor, rebuilt, same place)",
+   "boarding_x_frame": 172,
+   "interact_box_hull_local": {
+    "center": [
+     -120,
+     0,
+     335
+    ],
+    "extent": [
+     60,
+     135,
+     65
+    ]
+   },
+   "trader": "existing bartender, feet (-212, 0, 274)",
+   "check_routes_frame": {
+    "bar": [
+     [
+      172,
+      255
+     ],
+     [
+      172,
+      215
+     ],
+     [
+      85,
+      125
+     ],
+     [
+      60,
+      0
+     ],
+     [
+      -33,
+      38
+     ]
+    ],
+    "stage": [
+     [
+      172,
+      255
+     ],
+     [
+      172,
+      60
+     ]
+    ],
+    "bow": [
+     [
+      172,
+      255
+     ],
+     [
+      172,
+      215
+     ],
+     [
+      255,
+      70
+     ],
+     [
+      440,
+      70
+     ],
+     [
+      440,
+      0
+     ],
+     [
+      700,
+      0
+     ]
+    ]
+   }
+  },
+  "Casino": {
+   "hull_mesh": "SM_Boat_Casino",
+   "hull_scale": 3.2,
+   "BerthGap": 720,
+   "hull_z_on_map": 38,
+   "berths": [
+    1
+   ],
+   "deck_z_frame": 163,
+   "deck_z_local": 50.94,
+   "deck_z_world": 201,
+   "boarding_mesh": "SM_Boat_Gangplank (map actor, rebuilt; the map script moves it to the open bow: at x 0 a roof post stands in its way)",
+   "boarding_x_frame": 830,
+   "dice_tables": [
+    {
+     "name": "craps table (-Y side)",
+     "dealer_feet_frame": [
+      70,
+      -260,
+      163
+     ],
+     "dealer_feet_local": [
+      21.88,
+      -81.25,
+      50.94
+     ],
+     "yaw": 90
+    },
+    {
+     "name": "card table (+Y side)",
+     "dealer_feet_frame": [
+      -153,
+      260,
+      163
+     ],
+     "dealer_feet_local": [
+      -47.81,
+      81.25,
+      50.94
+     ],
+     "yaw": -90
+    }
+   ],
+   "dice_table_in_dealer_space": {
+    "center": [
+     93,
+     0
+    ],
+    "top_z": 95,
+    "size": [
+     135,
+     170
+    ],
+    "use": "hide TableMesh (no collision); dice rest at top_z; the player stands about 205-215 cm from the dealer's feet"
+   },
+   "dice_interact_box_in_dealer_space": {
+    "center": [
+     90,
+     0,
+     95
+    ],
+    "extent": [
+     97,
+     80,
+     95
+    ]
+   },
+   "check_routes_frame": {
+    "craps": [
+     [
+      830,
+      160
+     ],
+     [
+      830,
+      0
+     ],
+     [
+      70,
+      0
+     ],
+     [
+      70,
+      50
+     ]
+    ],
+    "cards": [
+     [
+      830,
+      160
+     ],
+     [
+      830,
+      0
+     ],
+     [
+      -153,
+      0
+     ],
+     [
+      -153,
+      -50
+     ]
+    ],
+    "stern": [
+     [
+      830,
+      160
+     ],
+     [
+      830,
+      0
+     ],
+     [
+      -420,
+      0
+     ],
+     [
+      -420,
+      232
+     ],
+     [
+      -770,
+      232
+     ],
+     [
+      -775,
+      200
+     ],
+     [
+      -900,
+      200
+     ]
+    ]
+   }
+  }
+ },
+ "map": {
+  "delete": [
+   "NightGuide_BoatRich_1",
+   "NightGuide_BoatRich_2",
+   "NightGuide_BoatWeed_1",
+   "NightGuide_BoatWeed_2",
+   "NightGuide_BoatAntique_1",
+   "NightGuide_BoatAntique_2"
+  ],
+  "move": {
+   "Dorm_Boat_Rich_Docked": [
+    null,
+    null,
+    -10
+   ],
+   "Dorm_Boat_Casino_Gangplank": [
+    16770,
+    null,
+    null
+   ]
+  },
+  "hull_now": {
+   "Casino": [
+    17600,
+    -15620,
+    38,
+    180
+   ],
+   "StripClub": [
+    22350,
+    -14090,
+    -58,
+    0
+   ]
+  },
+  "parts": {
+   "Dorm_Boat_Casino_Gangplank": [
+    830,
+    -360,
+    124,
+    0,
+    180,
+    0
+   ],
+   "Dorm_Boat_StripClub_Gangplank": [
+    150,
+    -450,
+    244,
+    0,
+    0,
+    -9.12
+   ]
+  }
+ }
+}

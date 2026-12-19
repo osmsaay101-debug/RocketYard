@@ -52,6 +52,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
 	float BlackMarketSpawnWeight = 25.f;
 
+	/** G-09: the casino ship's weight next to the DT_NightBoats SpawnWeights. It never comes with the black market (one boat
+	 *  a night always buys goods) or the club (both need the same side of the pier). */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
+	float CasinoSpawnWeight = 40.f;
+
 	/** G-02: at most this many nights in a row pass without the black market; the next night it is one of the boats */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
 	int32 MaxNightsWithoutBlackMarket = 1;

@@ -118,7 +118,7 @@ def moored():
         check("%s: both boats moored %s" % (side(k), states), all(s == "DOCKED" for s in states.values()))
         if BM in srv:
             check("%s: black-market night, the market is open" % side(k), market(k).get_editor_property("is_docked"))
-        check("%s: the casino ship is not here" % side(k), not b["Casino"].is_boat_shown())
+        check("%s: the casino ship is away or moored" % side(k), not b["Casino"].is_boat_shown() or st(b["Casino"]) == "DOCKED")  # G-09: it comes on some nights
 
 
 def leaving():

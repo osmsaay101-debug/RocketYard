@@ -12,6 +12,7 @@ class UBoxComponent;
 class UDataTable;
 class UPointLightComponent;
 class USkeletalMeshComponent;
+class UStaticMesh;
 class UStaticMeshComponent;
 class UCOMP_BoatVoyage;
 
@@ -64,7 +65,8 @@ protected:
 	UFUNCTION()
 	void OnRep_IsDocked();
 
-	/** G-28: every machine: puts the stall at tonight's berth and shows it only while the ship is here */
+	/** Every machine: G-09: the stall stands in the ship, sails with it and is hidden with it (UCOMP_BoatVoyage); without
+	 *  the ship model (test maps) the stall always stays */
 	void UpdateStall();
 
 	UFUNCTION()
@@ -84,4 +86,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> StallLight;
+
+	/** G-09: the ship's gangplank, for a pier on its right and on its left (the outrigger is on one side only) */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BoardingMesh;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BoardingLeftMesh;
 };

@@ -9,6 +9,12 @@
 #include "GameFramework/GameStateBase.h"
 #include "Net/UnrealNetwork.h"
 #include "AI_And_Events/BoatRouteActor.h"
+#include "Components/CapsuleComponent.h"
+#include "Core/GS_IslandState.h"
+#include "Core/PC_PrisonerController.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Player/CashPickupActor.h"
+#include "Player/CH_Prisoner.h"
 #include "Components/SplineComponent.h"
 #include "Environment/SeaWaterVolume.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -213,7 +219,9 @@ void UCOMP_BoatVoyage::FinishBoatSetup(bool bSeaSideFromOwner)
 	ResolveMooring();
 	const bool bShow = VoyageState != EBoatVoyageState::Away;
 	bShown = !bShow; // so that every piece, new or not, gets the right visibility now
+	bSettled = false;
 	ApplyPose(ComputeLeadPose(GetStateAge()), bShow);
+	UpdateGangplank();
 }
 
 void UCOMP_BoatVoyage::ResolveMooring()
@@ -252,19 +260,174 @@ void UCOMP_BoatVoyage::SetBerth(int32 NewBerth)
 void UCOMP_BoatVoyage::OnRep_Berth()
 {
 	ResolveMooring();
-	OnBerthChanged.Broadcast();
+	bSettled = false;
+	UpdateGangplank();
 }
 
-bool UCOMP_BoatVoyage::GetStall(FVector& OutLocation, FRotator& OutRotation) const
+void UCOMP_BoatVoyage::AddPassenger(AActor* Passenger, const FTransform& PlaceOnHull)
 {
-	const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex != INDEX_NONE ? BerthIndex : HomeBerth);
-	if (!Berth)
+	if (!Passenger || Boats.Num() == 0)
+	{
+		return;
+	}
+	FPassenger* Entry = Passengers.FindByPredicate([Passenger](const FPassenger& P) { return P.Actor.Get() == Passenger; });
+	if (!Entry)
+	{
+		Entry = &Passengers.AddDefaulted_GetRef();
+		Entry->Actor = Passenger;
+	}
+	Entry->OnHull = PlaceOnHull;
+	const bool bShow = VoyageState != EBoatVoyageState::Away;
+	bShown = !bShow;
+	ApplyPose(ComputeLeadPose(GetStateAge()), bShow);
+}
+
+void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh)
+{
+	AActor* Hull = GetLeadBoatActor();
+	if (!Mesh || !Hull || !Hull->GetRootComponent())
+	{
+		return;
+	}
+	if (Gangplank && Gangplank->GetOwner() != Hull)
+	{
+		Gangplank->DestroyComponent();
+		Gangplank = nullptr;
+	}
+	if (!Gangplank)
+	{
+		// It belongs to the hull (an [E] trace that hits it must not find the trader) and has the same name on every machine,
+		// so a prisoner who walks on it keeps his footing over the network
+		Gangplank = NewObject<UStaticMeshComponent>(Hull, TEXT("G09_Gangplank"));
+		Gangplank->SetNetAddressable();
+		Gangplank->SetMobility(EComponentMobility::Movable);
+		Gangplank->SetupAttachment(Hull->GetRootComponent());
+		Gangplank->SetCollisionProfileName(TEXT("BlockAll"));
+		Gangplank->SetCullDistance(15000.f);
+		Gangplank->RegisterComponent();
+	}
+	BoardingRight = Mesh;
+	BoardingLeft = LeftMesh;
+	Gangplank->SetStaticMesh(Mesh);
+	UpdateGangplank();
+}
+
+bool UCOMP_BoatVoyage::IsPlankPiece(const AActor* Piece)
+{
+	const AStaticMeshActor* A = Cast<AStaticMeshActor>(Piece);
+	const UStaticMesh* Mesh = A && A->GetStaticMeshComponent() ? A->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	return Mesh && Mesh->GetName().Contains(TEXT("Gangplank"));
+}
+
+void UCOMP_BoatVoyage::UpdateGangplank()
+{
+	const bool bOut = VoyageState == EBoatVoyageState::Docked;
+	// the club and the casino ship bring their plank as a map actor of their own: pulled in under way too
+	for (const FBoatPiece& Piece : Boats)
+	{
+		AActor* A = Piece.Actor.Get();
+		if (IsPlankPiece(A))
+		{
+			A->SetActorHiddenInGame(!(bOut && bShown));
+			A->SetActorEnableCollision(bOut && bShown);
+		}
+	}
+	if (!Gangplank)
+	{
+		return;
+	}
+	if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
+	{
+		const bool bPierOnRight = Moored.InverseTransformPosition(Berth->GetActorLocation()).Y >= 0.0;
+		Gangplank->SetStaticMesh(!bPierOnRight && BoardingLeft ? BoardingLeft : BoardingRight);
+		Gangplank->SetRelativeScale3D(FVector(1.f, bPierOnRight || BoardingLeft ? 1.f : -1.f, 1.f));
+	}
+	Gangplank->SetVisibility(bOut);
+	Gangplank->SetCollisionEnabled(bOut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+}
+
+bool UCOMP_BoatVoyage::IsAboard(const AActor* Who) const
+{
+	const AStaticMeshActor* Hull = Cast<AStaticMeshActor>(GetLeadBoatActor());
+	const UStaticMesh* Mesh = Hull && Hull->GetStaticMeshComponent() ? Hull->GetStaticMeshComponent()->GetStaticMesh() : nullptr;
+	if (!Mesh)
+	{
+		return true;
+	}
+	if (!Who || !bShown)
 	{
 		return false;
 	}
-	OutLocation = Berth->StallPoint->GetComponentLocation();
-	OutRotation = FRotator(0.f, Berth->StallPoint->GetComponentRotation().Yaw, 0.f);
-	return true;
+	const FBox Box = Mesh->GetBoundingBox();
+	const FVector L = Hull->GetActorTransform().InverseTransformPosition(Who->GetActorLocation());
+	return L.X >= Box.Min.X && L.X <= Box.Max.X && L.Y >= Box.Min.Y && L.Y <= Box.Max.Y && L.Z >= Box.Min.Z && L.Z <= Box.Max.Z + 300.f;
+}
+
+void UCOMP_BoatVoyage::EvacuateToPier()
+{
+	const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex);
+	if (!Berth || Boats.Num() == 0)
+	{
+		return;
+	}
+	int32 Row = 0;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		ACH_Prisoner* Prisoner = *It;
+		if (Prisoner->IsAdminSpectating())
+		{
+			continue;
+		}
+		// on the plank, or on any piece that sails with the boat
+		const UActorComponent* Floor = Cast<UActorComponent>(Prisoner->GetMovementBaseObject());
+		const bool bOnPlank = Floor && (Floor == Gangplank || Boats.ContainsByPredicate([Floor](const FBoatPiece& Piece) { return Piece.Actor.Get() == Floor->GetOwner(); }));
+		if (!bOnPlank && !IsAboard(Prisoner))
+		{
+			continue;
+		}
+		// along the middle of the pier beside the boat, one step apart
+		const float Along = ((Row % 2) ? 1.f : -1.f) * 110.f * ((Row + 1) / 2);
+		++Row;
+		// both boats leave at once: each one's people stand on its own half of the pier
+		FVector At = Berth->GetActorLocation() + Berth->GetActorForwardVector() * Along + Berth->GetSeaSide() * 60.f;
+		At.Z = Berth->StallPoint->GetComponentLocation().Z + Prisoner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f;
+		if (Prisoner->GetCharacterMovement())
+		{
+			Prisoner->GetCharacterMovement()->StopMovementImmediately();
+		}
+		const FRotator Facing(0.f, Prisoner->GetActorRotation().Yaw, 0.f);
+		if (!Prisoner->TeleportTo(At, Facing))
+		{
+			Prisoner->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi halati cozdu, iskeleye indirildin.")), ENotifySeverity::Info);
+		}
+	}
+}
+
+bool UCOMP_BoatVoyage::IsTimeToLeave(float SecondsBeforeDawn)
+{
+	const AGS_IslandState* IslandState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	if (!IslandState || IslandState->CurrentPhase != EDayPhase::Night)
+	{
+		return false;
+	}
+	const float Left = IslandState->GetPhaseTimeRemaining() - (LeaveSeconds + SecondsBeforeDawn);
+	if (Left <= 15.f && !bWarnedAboard && IsDocked())
+	{
+		bWarnedAboard = true;
+		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+		{
+			APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->GetController());
+			if (PC && IsAboard(*It))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi birazdan kalkiyor, isini bitir!")), ENotifySeverity::Warning);
+			}
+		}
+	}
+	return Left <= 0.f;
 }
 
 double UCOMP_BoatVoyage::ServerNow() const
@@ -298,6 +461,7 @@ void UCOMP_BoatVoyage::StartArrive()
 	}
 	if (VoyageState == EBoatVoyageState::Away || VoyageState == EBoatVoyageState::Leaving)
 	{
+		bWarnedAboard = false;
 		SetState(EBoatVoyageState::Arriving);
 	}
 }
@@ -310,12 +474,29 @@ void UCOMP_BoatVoyage::StartLeave()
 	}
 	if (VoyageState == EBoatVoyageState::Docked || VoyageState == EBoatVoyageState::Arriving)
 	{
+		EvacuateToPier();
+		// cash dropped aboard would hang over the water
+		if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
+		{
+			int32 Wad = 0;
+			for (TActorIterator<ACashPickupActor> It(GetWorld()); It; ++It)
+			{
+				if (IsAboard(*It))
+				{
+					FVector At = Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * (55.f + 45.f * (Wad++ % 8));
+					At.Z = Berth->StallPoint->GetComponentLocation().Z + 14.f;
+					It->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+		}
 		SetState(EBoatVoyageState::Leaving);
 	}
 }
 
 void UCOMP_BoatVoyage::OnRep_Voyage()
 {
+	bSettled = false;
+	UpdateGangplank();
 	if (LastBroadcast != VoyageState)
 	{
 		LastBroadcast = VoyageState;
@@ -334,14 +515,24 @@ void UCOMP_BoatVoyage::TickComponent(float DeltaTime, ELevelTick TickType, FActo
 		{
 			SetState(EBoatVoyageState::Docked);
 		}
-		else if (VoyageState == EBoatVoyageState::Leaving && Age >= LeaveSeconds)
+		else if (VoyageState == EBoatVoyageState::Leaving)
 		{
-			SetState(EBoatVoyageState::Away);
+			const double Now = GetWorld()->GetTimeSeconds();
+			if (Now >= NextEvacuation)
+			{
+				NextEvacuation = Now + 0.25; // G-09: somebody jumped back on
+				EvacuateToPier();
+			}
+			if (Age >= LeaveSeconds)
+			{
+				SetState(EBoatVoyageState::Away);
+			}
 		}
 	}
-	if (Boats.Num() > 0)
+	if (Boats.Num() > 0 && !bSettled)
 	{
 		ApplyPose(ComputeLeadPose(GetStateAge()), VoyageState != EBoatVoyageState::Away);
+		bSettled = VoyageState == EBoatVoyageState::Docked || VoyageState == EBoatVoyageState::Away;
 	}
 	if (GetNetMode() != NM_DedicatedServer)
 	{
@@ -456,12 +647,22 @@ FTransform UCOMP_BoatVoyage::ComputeLeadPose(float Age) const
 	FRotator Rot(Moored.Rotator().Pitch, Yaw, Moored.Rotator().Roll);
 	// Light wave bob, visual only
 	const UWorld* World = GetWorld();
-	if (World && World->GetNetMode() != NM_DedicatedServer && BobPeriod > 0.f)
+	// G-09: none while moored, so that the deck and the gangplank stand still and line up with the pier
+	float Bob = 0.f;
+	if (VoyageState == EBoatVoyageState::Arriving)
+	{
+		Bob = 1.f - FMath::SmoothStep(0.75f, 1.f, Age / FMath::Max(1.f, ArriveSeconds));
+	}
+	else if (VoyageState == EBoatVoyageState::Leaving)
+	{
+		Bob = FMath::SmoothStep(0.f, 0.25f, Age / FMath::Max(1.f, LeaveSeconds));
+	}
+	if (World && World->GetNetMode() != NM_DedicatedServer && BobPeriod > 0.f && Bob > 0.f)
 	{
 		const float W = 2.f * PI * World->GetTimeSeconds() / BobPeriod;
-		Pos.Z += FMath::Sin(W) * BobHeight;
-		Rot.Roll += FMath::Sin(W * 0.83f + 1.1f) * BobRollDegrees;
-		Rot.Pitch += FMath::Sin(W * 0.61f + 0.4f) * BobRollDegrees * 0.5f;
+		Pos.Z += FMath::Sin(W) * BobHeight * Bob;
+		Rot.Roll += FMath::Sin(W * 0.83f + 1.1f) * BobRollDegrees * Bob;
+		Rot.Pitch += FMath::Sin(W * 0.61f + 0.4f) * BobRollDegrees * 0.5f * Bob;
 	}
 	return FTransform(Rot, Pos, Moored.GetScale3D());
 }
@@ -607,8 +808,29 @@ void UCOMP_BoatVoyage::ApplyPose(const FTransform& Lead, bool bShow)
 			A->SetActorEnableCollision(bShow);
 		}
 	}
+	for (const FPassenger& P : Passengers)
+	{
+		AActor* A = P.Actor.Get();
+		if (!A)
+		{
+			continue;
+		}
+		if (bShow)
+		{
+			A->SetActorLocationAndRotation(Lead.TransformPosition(P.OnHull.GetLocation()), Lead.GetRotation() * P.OnHull.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+		}
+		if (bShow != bShown)
+		{
+			A->SetActorHiddenInGame(!bShow);
+			A->SetActorEnableCollision(bShow);
+		}
+	}
 	const bool bChanged = bShow != bShown;
 	bShown = bShow;
+	if (bChanged)
+	{
+		UpdateGangplank(); // the loop above has just shown the plank pieces as well
+	}
 	if (bChanged)
 	{
 		SyncAttachedVisibility();

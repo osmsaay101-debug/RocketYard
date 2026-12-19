@@ -27,7 +27,7 @@ struct FRYDiceRoll
 	UPROPERTY(BlueprintReadOnly) double ServerTime = 0.0;
 };
 
-/** Night-time dice against the house at the casino boat gangway, for in-game cash.
+/** Night-time dice against the house on the casino ship (G-09), for in-game cash.
  *  G-22: one player at a time on a 2D task screen (RYTaskDice). The screen sends the throw; the server takes the stake,
  *  rolls, pays and answers with the faces; everybody near still sees the 3D dice tumble on the table. */
 UCLASS()
@@ -51,6 +51,13 @@ public:
 	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual float TactileRange() const override { return PlayRange; }
+
+	/** G-09: which of the casino ship's dice tables this is (set when it is spawned) */
+	UPROPERTY(ReplicatedUsing = OnRep_TableIndex, BlueprintReadOnly, Category = "RocketYard|Dice")
+	int32 TableIndex = 0;
+
+	/** Every machine: the dealer stands at a table of the casino ship, so this actor's own table goes */
+	void UseShipTable();
 
 	/** G-15: the last roll on the table (the dice land on these faces on every machine) */
 	UPROPERTY(ReplicatedUsing = OnRep_LastRoll, BlueprintReadOnly, Category = "RocketYard|Dice")
@@ -80,6 +87,16 @@ public:
 protected:
 	UFUNCTION()
 	void OnRep_LastRoll();
+
+	/** Every machine: the casino ship (if it is there already) takes this table aboard */
+	UFUNCTION()
+	void OnRep_TableIndex();
+
+	/** The dice roll on one of the casino ship's own tables, in front of the dealer (UseShipTable) */
+	bool bShipTable = false;
+
+	/** The casino ship, or null on a map without its model */
+	const class ACasinoShipBase* FindShip() const;
 	void BuildDice();
 	void AnimateDice(float T);
 	FQuat FaceUpQuat(int32 Face, float Yaw) const;

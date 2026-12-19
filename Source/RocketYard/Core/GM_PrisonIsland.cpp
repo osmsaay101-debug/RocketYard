@@ -416,9 +416,17 @@ void AGM_PrisonIsland::SetupIslandActivities()
 
 	SpawnAt<ACookingSpot>(World, FVector(10480.f, -16880.f, 445.f), 0.f);  // G-27: the barrel grill by the dorm kitchen
 	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
-	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-02: the casino ship stays out at sea (G-09)
+	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
-	SpawnAt<ADiceDealer>(World, FVector(16800.f, -15055.f, 155.f), 90.f);  // G-28: on the pier, between the beach and the boats
+	for (int32 i = 0; i < ACasinoShipBase::NumDiceTables; ++i)
+	{
+		// G-09: they go aboard the casino ship, which puts them in their places
+		if (ADiceDealer* Table = World->SpawnActorDeferred<ADiceDealer>(ADiceDealer::StaticClass(), FTransform(ACasinoShipBase::PierSpot + FVector(i * 400.f, 0.f, 0.f)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
+		{
+			Table->TableIndex = i;
+			Table->FinishSpawning(FTransform(ACasinoShipBase::PierSpot + FVector(i * 400.f, 0.f, 0.f)));
+		}
+	}
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }
@@ -453,6 +461,14 @@ void AGM_PrisonIsland::AssignBerths()
 	if (IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId()))
 	{
 		for (TActorIterator<ABlackMarketShipBase> It(GetWorld()); It; ++It)
+		{
+			Waiting.Add(It->Voyage);
+		}
+	}
+
+	if (IslandState->IsBoatTonight(AGS_IslandState::CasinoBoatId()))
+	{
+		for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
 		{
 			Waiting.Add(It->Voyage);
 		}
@@ -504,6 +520,10 @@ void AGM_PrisonIsland::RefreshTraders(EDayPhase Phase)
 	for (TActorIterator<ABlackMarketShipBase> It(GetWorld()); It; ++It)
 	{
 		It->SetTonight(bNight && IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId()));
+	}
+	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)
+	{
+		It->SetTonight(bNight && IslandState->IsBoatTonight(AGS_IslandState::CasinoBoatId()));
 	}
 	// F5-01: the guard ship brings the day shift in the morning and leaves when night falls
 	for (TActorIterator<AGuardShipBase> It(GetWorld()); It; ++It)
@@ -999,6 +1019,20 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName
 	{
 		Pool.Add(Market);
 	}
+	const FCandidate Casino{ AGS_IslandState::CasinoBoatId(), FText::FromString(TEXT("Kumar Gemisi")), FMath::Max(0.f, CasinoSpawnWeight) };
+	if (!bMarket && Casino.Weight > 0.f)
+	{
+		Pool.Add(Casino);
+	}
+	// G-09: boats that can not come on the same night as the one just picked
+	const auto DropRivals = [&Pool, &Market, &Casino](FName Id)
+	{
+		const FName Club(TEXT("Dancer"));
+		Pool.RemoveAll([&](const FCandidate& C)
+		{
+			return (Id == Casino.Id && (C.Id == Market.Id || C.Id == Club)) || (C.Id == Casino.Id && (Id == Market.Id || Id == Club));
+		});
+	};
 
 	const int32 Wanted = FMath::Clamp(BoatsPerNight, 1, FMath::Min(ABoatRouteActor::NumBerths, Traders.Num() + 1)); // G-28: the pier has two berths
 	TArray<FCandidate> Picked;
@@ -1020,15 +1054,17 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName
 			}
 			Roll -= Pool[k].Weight;
 		}
-		if (Pool[Index].Id == Market.Id)
+		const FCandidate Chosen = Pool[Index];
+		if (Chosen.Id == Market.Id)
 		{
 			bMarket = true;
 		}
 		else
 		{
-			Picked.Add(Pool[Index]);
+			Picked.Add(Chosen);
 		}
 		Pool.RemoveAt(Index);
+		DropRivals(Chosen.Id);
 	}
 
 	for (const FCandidate& C : Picked)
@@ -1082,7 +1118,7 @@ void AGM_PrisonIsland::SelectNightBoat()
 	TArray<FString> Parts;
 	for (int32 k = 0; k < Ids.Num(); ++k)
 	{
-		if (FirstTrader.IsNone() && Ids[k] != AGS_IslandState::BlackMarketBoatId())
+		if (FirstTrader.IsNone() && Ids[k] != AGS_IslandState::BlackMarketBoatId() && Ids[k] != AGS_IslandState::CasinoBoatId())
 		{
 			FirstTrader = Ids[k];
 		}
