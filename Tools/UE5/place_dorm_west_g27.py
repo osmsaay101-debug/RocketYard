@@ -346,7 +346,8 @@ def do_check(_):
             "%.1f" % t[4].z if t else "", "" if any(f in n for f in flat) else " touches %s" % hits if hits else ""))
 
 
-args = sys.argv[1:] if sys.argv[-1] != sys.argv[0] else []
-step = next(a for a in args if a in ("mats", "import", "map", "check"))
-names = [a for a in args if a.startswith("SM_")]
-{"mats": lambda _: do_mats(), "import": do_import, "map": do_map, "check": do_check}[step](names)
+if __name__ == "__main__":  # place_dorm_island_g29.py borrows the functions
+    args = sys.argv[1:] if sys.argv[-1] != sys.argv[0] else []
+    step = next(a for a in args if a in ("mats", "import", "map", "check"))
+    names = [a for a in args if a.startswith("SM_")]
+    {"mats": lambda _: do_mats(), "import": do_import, "map": do_map, "check": do_check}[step](names)

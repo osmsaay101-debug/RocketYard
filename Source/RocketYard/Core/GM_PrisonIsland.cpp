@@ -434,7 +434,7 @@ void AGM_PrisonIsland::SpawnWashedBarrel()
 	// Dry ground close to the shore, on both islands
 	static const FVector Spots[] = {
 		FVector(-9300.f, -7900.f, 175.f), FVector(13900.f, -16500.f, 424.f), FVector(14300.f, -15900.f, 350.f),
-		FVector(9000.f, -13400.f, 315.f), FVector(-8500.f, -9500.f, 458.f),
+		FVector(15350.f, -16500.f, 160.f), FVector(-8500.f, -9500.f, 458.f),
 	};
 	SpawnAt<AWashedBarrel>(World, Spots[FMath::RandHelper(UE_ARRAY_COUNT(Spots))], FMath::FRandRange(0.f, 360.f));
 }
