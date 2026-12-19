@@ -2144,9 +2144,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Sahil tarafı palmiyeli kumsal; iskele ve köprü bağlantısı bozulmasın.
     3. Eski kaya, çalı ve taşların yerine detaylı modeller.
   - **Bitti sayılır:**
-    - [ ] Yeni ada haritada; binalar, çit, iskele ve köprü eski yüksekliğinde duruyor, havada ya da gömülü nesne yok.
-    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [x] Yeni ada haritada; binalar, çit, iskele ve köprü eski yüksekliğinde duruyor, havada ya da gömülü nesne yok.
+    - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda denendi: kumsalda ve tepede yürüme, denizden kumsala çıkma, kayalıkların görünüşü.
+  - ⚠️ Kısmen: oyunda denenmedi, kullanıcı deneyecek. Uçurum dibindeki 12 deniz kayasının alt yüzü su altında dibe değmiyor, su üstünden görünmüyor. Kesilebilir ağaç sayısı eskisi gibi 19, palmiyeler kesilemiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -31,12 +31,15 @@ ROCKS = ["SM_Dorm_Rock_" + n for n in ("Crag_A", "Crag_B", "Crag_C", "Boulder_A"
 # wind: height in cm the bend is measured by, how far the top moves, how much the tips flutter
 WIND = {"PalmA": (850, 16, 5), "PalmB": (650, 14, 5), "PalmYoung": (280, 8, 4), "SeaTree": (600, 7, 2.5), "ShoreBush": (110, 3, 1.5), "Fern": (80, 4, 2),
         "GrassTuftA": (45, 5, 1), "GrassTuftB": (20, 1.5, 0.5), "BeachGrass": (90, 9, 2), "BeachVine": (30, 0.4, 0.3)}
-TREES = {"PalmA", "PalmB", "SeaTree"}                                              # can be chopped
+TREES = {"SeaTree"}                                                                # can be chopped: 19 of them, as many as before
+# palms are scenery: capsules along the trunk (x, z, length, lean in degrees), leaves let the player through
+TRUNKS = {"PalmA": [(0, 125, 250, 0), (25, 400, 320, 12)], "PalmB": [(0, 110, 220, 0), (50, 300, 150, 36), (108, 380, 110, 42)]}
 STILL = ["Driftwood_A", "Driftwood_B", "SeaWrack", "Coconuts"]
 # drawn many times through the foliage actor: (seen up to, casts a shadow)
 SOWN = {"GrassTuftA": (5500, False), "GrassTuftB": (3800, False), "BeachGrass": (6500, False), "Fern": (9000, True), "Rock_Pebbles": (6000, False), "SeaWrack": (6500, False),
         "BeachVine": (9000, False)}
-SOLID = {"Rock_Boulder_A", "Rock_Boulder_B", "Rock_Slab", "Rock_Crag_A", "Rock_Crag_B", "Rock_Crag_C", "Rock_SeaStack", "Driftwood_A"}
+SOLID = {"Rock_Boulder_A", "Rock_Boulder_B", "Rock_Slab", "Rock_Crag_A", "Rock_Crag_B", "Rock_Crag_C", "Rock_SeaStack", "Driftwood_A", "PalmA", "PalmB"}
+DROP = {"G29_Rock_Crag_B_25", "G29_Rock_Boulder_B_26", "G29_Rock_Slab_08"}            # `check` found these hanging over the cliff edge
 # trees inside the fence, put back where G-27 left them
 YARD_TREES = [(9150, -15985, 60), (10560, -18380, 200), (10640, -14850, 95)]
 
@@ -144,7 +147,8 @@ def do_mats():
     out = []
     for i, ch in ((0, "RGB"), (1, "RGB"), (2, "G"), (2, "R")):
         sand = g.lerp(s["BeachSand"][i], s["WetSand"][i], wet, ch, ch)
-        turf = g.lerp(s["IslandGrass"][i], s["Dirt"][i], bare, ch, ch)
+        lawn = g.op("Multiply", s["IslandGrass"][0], g.rgb(0.92, 0.70, 0.95), "RGB") if i == 0 else s["IslandGrass"][i]   # sunburnt, not neon
+        turf = g.lerp(lawn, s["Dirt"][i], bare, "" if i == 0 else ch, ch)
         out.append(g.lerp(sand, turf, green))
     far, near = g.masks("T_Dorm_Macro", g.op("Divide", xy, 1820.0)), g.masks("T_Dorm_Macro", g.op("Divide", xy, 530.0))
     col = g.tint(out[0], (0.66, 0.66, 0.60), g.ramp(far, 0.35, 0.75, "R"))         # big soft patches hide the tiles
@@ -166,8 +170,8 @@ def do_mats():
     g.out(nrm, "NORMAL", "RGB")
     g.out(orm, "ROUGHNESS", "G")
     g.out(orm, "AMBIENT_OCCLUSION", "R")
-    leaf = g.node("Saturate")                                                     # green far above red and blue is leaf, the rest is wood
-    g.link(g.op("Multiply", g.op("Subtract", bc, bc, "G", "B"), 6.0), leaf)
+    leaf = g.node("Saturate")                                                     # greener than red is leaf, the rest is wood
+    g.link(g.op("Multiply", g.op("Subtract", bc, bc, "G", "R"), 8.0), leaf)
     g.out(g.mul(g.op("Multiply", bc, g.rgb(0.75, 0.8, 0.35), "RGB"), leaf), "SUBSURFACE_COLOR")
     lp = g.node("PreSkinnedPosition")
     lxy, lz = g.node("ComponentMask", r=True, g=True, b=False, a=False), g.node("ComponentMask", r=False, g=False, b=True, a=False)
@@ -243,7 +247,21 @@ def do_import(only):
             opt.reduction_settings = [unreal.StaticMeshReductionSettings(p, s) for p, s in steps]
             sm.set_lods(mesh, opt)
         sm.remove_collisions(mesh)
-        mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
+        body = mesh.get_editor_property("body_setup")
+        if short in TRUNKS:
+            caps = []
+            for x, z, length, lean in TRUNKS[short]:
+                c = unreal.KSphylElem()
+                for k, v in (("center", V(x, 0, z)), ("rotation", unreal.Rotator(pitch=-lean)), ("radius", 28.0), ("length", length - 56.0)):
+                    c.set_editor_property(k, v)
+                caps.append(c)
+            agg = unreal.KAggregateGeom()
+            agg.set_editor_property("sphyl_elems", caps)
+            body.set_editor_property("agg_geom", agg)
+            body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
+            log("%s trunk capsules %d" % (n, len(body.get_editor_property("agg_geom").get_editor_property("sphyl_elems"))))
+        else:
+            body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_COMPLEX_AS_SIMPLE)
         EAL.save_asset(DEST + "/" + n, only_if_is_dirty=False)
         b = mesh.get_bounding_box()
         log("%s x %.0f..%.0f y %.0f..%.0f z %.0f..%.0f, %d verts, %d lods" % (n, b.min.x, b.max.x, b.min.y, b.max.y, b.min.z, b.max.z, verts, sm.get_lod_count(mesh)))
@@ -303,6 +321,8 @@ def do_map(_):
         else:
             for i, (x, y, z, w, p, r, s) in enumerate(items):
                 label, rot = "G29_%s_%02d" % (name, i + 1), unreal.Rotator(roll=r, pitch=p, yaw=w)
+                if label in DROP:
+                    continue
                 if name in TREES:
                     a = sub.spawn_actor_from_class(unreal.ChoppableTree, V(x, y, z), unreal.Rotator())
                     a.set_actor_label(label)

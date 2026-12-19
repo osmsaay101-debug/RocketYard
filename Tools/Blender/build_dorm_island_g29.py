@@ -193,6 +193,11 @@ def ground(C, x, y, rough=True):
     return z.reshape(shp), d.reshape(shp), up.reshape(shp)
 
 
+def under_deck(x, y, z):
+    """rock and turf stay below the planks of the bridge (top at 4.00, the mesh ends at x 87.56)"""
+    return np.where((np.abs(y + 144.0) < 3.7) & (x < 87.2), np.minimum(z, 3.80), z)
+
+
 # -- mesh writing ----------------------------------------------------------------------------------------------------
 def to_blender(x, y, z, o=ORIGIN):
     return np.stack([x - o[0], -(y - o[1]), z], -1)
@@ -300,6 +305,7 @@ def do_ground(C):
     Z, D, _ = ground(C, X, Y)
     keep = (D > 0.55) & (Z > -2.75)
     Z = Z - 0.9 * step(1.7, 0.55, D)                                               # the turf curls down into the rock
+    Z = under_deck(X, Y, Z)
     uv = np.stack([X / 2.5, Y / 2.5], -1).reshape(-1, 2)
     q = grid_faces(len(xs), len(ys), flip=True)
     q = q[keep.ravel()[q].all(1)]
@@ -386,6 +392,9 @@ def do_cliff(C):
     tris = len(ob.data.polygons) * 2
     apply(ob, "DECIMATE", ratio=150000.0 / tris)
     co = verts(ob)
+    co[:, 2] = under_deck(co[:, 0] + ORIGIN[0], -co[:, 1] + ORIGIN[1], co[:, 2])
+    ob.data.vertices.foreach_set("co", co.astype(np.float32).ravel())
+    ob.data.update()
     # which way is out: the wall's faces must look to sea
     f = ob.data.polygons[len(ob.data.polygons) // 2]
     wx, wy = f.center.x + ORIGIN[0], -f.center.y + ORIGIN[1]
@@ -636,13 +645,13 @@ def do_scatter(C):
         s += rng.uniform(4.4, 8.2)
     tries = 0
     trees = []
-    while len(trees) < 17 and tries < 4000:
+    while len(trees) < 16 and tries < 4000:
         tries += 1
         i = rng.randint(50, len(C.s) - 50)
         q = rng.uniform(3.4, 8.0)
         x, y = C.p[i] - C.n[i] * q
         z, d, gx, gy = info(x, y)
-        if d < 3.0 or math.hypot(gx, gy) > 0.75 or rect_dist(x, y, FENCE) < 2.6 or rect_dist(x, y, (82, 92, -151, -137)) < 2.2 or not free(x, y, 1.6) \
+        if d < 3.0 or math.hypot(gx, gy) > 0.75 or rect_dist(x, y, FENCE) < 5.5 or rect_dist(x, y, (82, 92, -151, -137)) < 2.2 or not free(x, y, 1.6) \
                 or any(math.hypot(x - a, y - b) < 6.4 for a, b in trees) or x > 140:
             continue
         trees.append((x, y))
