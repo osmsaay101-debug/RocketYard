@@ -2132,8 +2132,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. İki yanaşma yeri, biri her yanda; gecenin iki teknesini sunucu bu yerlere dağıtır.
     3. Tüccar tezgahı o gecenin yerinde açılır, tekne yokken iskelede kalmaz.
   - **Bitti sayılır:**
-    - [ ] Eski iskele, fenerler ve 6 ayrı rota haritadan kalktı; yeni iskele kumsala ve birbirine oturuyor.
-    - [ ] Editör modülü 0 hatayla derleniyor.
+    - [x] Eski iskele, fenerler ve 6 ayrı rota haritadan kalktı; yeni iskele kumsala ve birbirine oturuyor.
+    - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] Oyunda denendi (2 oyuncu): iki tekne yanaşıyor, alışveriş açılıyor, sabah iskele boş.
 
 ### Acil düzeltmeler

@@ -1,3 +1,4 @@
+# G-28: OUT OF DATE, do not run. The dorm pier now has two shared berths (dorm_pier_layout_g28.json).
 # F5-12: places the boats' arrival and departure routes (ABoatRouteActor) on Map_Island_Main.
 # Each route sits at its boat's anchor point (the hull's moored place and heading) and holds two world-space splines.
 # The north-row boats (rich, weed, strip club) share one route shape, shifted to each berth: they come down from the
