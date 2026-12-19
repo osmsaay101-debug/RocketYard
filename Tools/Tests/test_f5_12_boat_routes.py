@@ -22,6 +22,16 @@ def voyages(k):
     return out
 
 
+# G-28: the dorm pier has two berths; every boat can use both but the strip club, whose gangplank fits berth 1 only
+BERTH = {"Rich": 0, "Weed": 0, "Antique": 1, "StripClub_Hull": 1}
+
+
+def s_berths():
+    for n, o in voyages(0).items():
+        if n in BERTH:
+            o.voyage.set_berth(BERTH[n])
+
+
 def footprint(o):
     lead = o.voyage.get_lead_boat_actor()
     box = lead.static_mesh_component.static_mesh.get_bounding_box()
@@ -127,6 +137,8 @@ def c_pairs():
             for x in range(len(pirates)):
                 for y in range(x + 1, len(pirates)):
                     a, b = pirates[x], pirates[y]
+                    if BERTH.get(a) == BERTH.get(b):
+                        continue  # they share a berth, so they never come on the same night
                     if overlap(ob[(a, arriving)][i], ob[(b, arriving)][i]):
                         bad.append(("together", a, b, arriving, i))
     T.check("pirate boats arriving and leaving together never overlap %s" % bad[:4], not bad)
@@ -135,7 +147,7 @@ def c_pairs():
         for arriving in (True, False):
             for i, bx in enumerate(ob[(n, arriving)]):
                 for m in names:
-                    if m != n and overlap(bx, moored[m]):
+                    if m != n and BERTH.get(m, -1) != BERTH.get(n, -2) and overlap(bx, moored[m]):
                         bad.append((n, arriving, i, m))
     T.check("no boat's trip runs into another boat moored at its anchor point %s" % bad[:4], not bad)
     bad = []
@@ -152,6 +164,7 @@ def c_pairs():
 
 def s_arrive():
     for o in T.actors(0, unreal.PirateBoatBase):
+        o.voyage.set_berth(-1)  # all four at once: each to its own place on the map
         o.voyage.set_editor_property("arrive_seconds", 14.0)
         o.voyage.set_editor_property("leave_seconds", 14.0)
         o.voyage.start_arrive()
@@ -225,5 +238,5 @@ def c_leave_wake():
     T.capture(1, w + V(-2500, -1500, 1500), w, "departure_wake_weed")
 
 
-T.run("f5_12_boat_routes", [(3.0, c_routes), (0.2, c_sweep), (0.1, c_pairs), (0.2, s_arrive), (6.0, c_wake), (13.0, c_docked), (0.1, c_riders),
+T.run("f5_12_boat_routes", [(3.0, s_berths), (1.0, c_routes), (0.2, c_sweep), (0.1, c_pairs), (0.2, s_arrive), (6.0, c_wake), (13.0, c_docked), (0.1, c_riders),
                             (0.2, s_leave), (5.0, c_leave_wake), (12.0, c_gone)])

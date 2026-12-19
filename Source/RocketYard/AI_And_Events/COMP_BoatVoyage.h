@@ -38,6 +38,8 @@ class UStaticMesh;
  * matched by the hull mesh) it follows the route's arrival and departure splines. Otherwise arrival comes from behind
  * the boat's stern, TravelLength away, shifted OutwardOffset to the sea side, and curves in to end on the boat's
  * heading; leaving pushes off to the sea side while turning and goes back out the same way.
+ * G-28: a night boat moors at one of the dorm pier's berths (ABoatRouteActor::Berth) that the server gives it for the night;
+ * its place on the map is then only where it waits.
  * While it sails, every machine but a dedicated server leaves a foam wake on the water (visual only).
  */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
@@ -76,6 +78,26 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Voyage")
 	FOnBoatVoyageChanged OnVoyageChanged;
+
+	/** G-28: the berth this boat likes best; bOnlyHomeBerth when its gangplank fits no other */
+	int32 HomeBerth = INDEX_NONE;
+	bool bOnlyHomeBerth = false;
+
+	/** G-28: from the pier's centre line to the middle of the moored hull, cm */
+	float BerthGap = 700.f;
+
+	/** G-28 (server): the berth for the next trip */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voyage")
+	void SetBerth(int32 NewBerth);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")
+	int32 GetBerth() const { return BerthIndex; }
+
+	/** G-28: every machine: the boat got another berth */
+	FSimpleMulticastDelegate OnBerthChanged;
+
+	/** G-28: the place of this boat's stall on the pier; false when the map has no berths */
+	bool GetStall(FVector& OutLocation, FRotator& OutRotation) const;
 
 	/** Every machine: the map actors that are this boat. By static mesh names, or by actor tag when MeshNames is empty.
 	 *  The sea side (XY) points from the pier to the water on the boat's side: from the owner to the boat when
@@ -168,6 +190,12 @@ protected:
 	UFUNCTION()
 	void OnRep_Voyage();
 
+	UPROPERTY(ReplicatedUsing = OnRep_Berth)
+	int32 BerthIndex = INDEX_NONE;
+
+	UFUNCTION()
+	void OnRep_Berth();
+
 private:
 	struct FBoatPiece
 	{
@@ -176,9 +204,15 @@ private:
 		FTransform RelToLead;
 	};
 	TArray<FBoatPiece> Boats;
-	/** Each piece's transform on the map, taken the first time it is seen */
-	TMap<TWeakObjectPtr<AActor>, FTransform> MapPoses;
+	/** Each piece's transform on the map, taken the first time it is seen. G-28: shared by all boats, because a boat at a
+	 *  berth lies over the places where others wait: a late joiner's setup must look at the map places, not at today's. */
+	static TMap<TWeakObjectPtr<AActor>, FTransform> MapPoses;
+	static FVector MapLocation(const AActor* Actor);
+	/** Puts the actor back on its map place, or remembers where it stands when it is seen the first time */
+	static void RestoreMapPose(AActor* Actor);
 	FTransform Moored;
+	/** G-28: where the boat stands on the map (Moored, until it has a berth) */
+	FTransform MapMooring;
 	FVector SeaDir = FVector::RightVector;
 	EBoatVoyageState LastBroadcast = EBoatVoyageState::Away;
 	bool bShown = true;
@@ -228,4 +262,7 @@ public:
 	void SyncAttachedVisibility();
 private:
 	void FinishBoatSetup(bool bSeaSideFromOwner);
+
+	/** G-28: the mooring and the route: the berth's, or else the boat's own on the map */
+	void ResolveMooring();
 };

@@ -1,0 +1,37 @@
+{
+ "tag": "G28",
+ "folder": "DormIsland/Pier",
+ "area": [15100, 19700, -15300, -14500],
+ "meshes": {"SM_Dorm_Pier_MidA": {"collision": "mesh"}, "SM_Dorm_Pier_MidB": {"collision": "mesh"}, "SM_Dorm_Pier_End": {"collision": "mesh"}, "SM_Dorm_Pier_Ramp": {"collision": "mesh"}, "SM_Dorm_Pier_Bollard": {"collision": "box"}, "SM_Dorm_Pier_TyreFender": {"collision": "none"}, "SM_Dorm_Pier_CrabTraps": {"collision": "box"}, "SM_Dorm_Pier_FishCrates": {"collision": "box"}, "SM_Dorm_Pier_RopeCoil": {"collision": "none"}, "SM_Dorm_Pier_NetHeap": {"collision": "box"}},
+ "place": [
+  ["SM_Dorm_Pier_MidA", [15600, -14900, 155.0], 0],
+  ["SM_Dorm_Pier_MidB", [16200, -14900, 155.0], 0],
+  ["SM_Dorm_Pier_MidA", [16800, -14900, 155.0], 180],
+  ["SM_Dorm_Pier_MidB", [17400, -14900, 155.0], 180],
+  ["SM_Dorm_Pier_MidA", [18000, -14900, 155.0], 0],
+  ["SM_Dorm_Pier_MidB", [18600, -14900, 155.0], 0],
+  ["SM_Dorm_Pier_End", [19200, -14900, 155.0], 0],
+  ["SM_Dorm_Pier_Ramp", [15300, -14900, 155.0], 0],
+  ["SM_Dorm_Pier_Bollard", [17130, -15031, 155.6], 65],
+  ["SM_Dorm_Pier_Bollard", [17130, -14769, 155.6], -115],
+  ["SM_Dorm_Pier_Bollard", [19170, -15031, 155.6], 65],
+  ["SM_Dorm_Pier_Bollard", [19170, -14769, 155.6], -115],
+  ["SM_Dorm_Pier_TyreFender", [17400, -15075, 155.0], 0],
+  ["SM_Dorm_Pier_TyreFender", [17400, -14725, 155.0], 180],
+  ["SM_Dorm_Pier_TyreFender", [18600, -15075, 155.0], 0],
+  ["SM_Dorm_Pier_TyreFender", [18600, -14725, 155.0], 180],
+  ["SM_Dorm_Pier_CrabTraps", [16200, -15010, 155.6], 8],
+  ["SM_Dorm_Pier_FishCrates", [16500, -14790, 155.6], -6],
+  ["SM_Dorm_Pier_RopeCoil", [18975, -14795, 155.6], 30],
+  ["SM_Dorm_Pier_NetHeap", [18965, -14995, 155.6], 0]
+ ],
+ "lights": [],
+ "move": {},
+ "remove": ["Dorm_Pier_NightBoats", "Dorm_Pier_Ext_*", "Dorm_Pier_Scrap", "NightGuide_Pier_*", "BoatRoute_Rich", "BoatRoute_Weed", "BoatRoute_Antique", "BoatRoute_BlackMarket", "BoatRoute_Casino", "BoatRoute_StripClub_Hull"],
+ "berths": [
+  {"berth": 0, "side": 1, "at": [18150, -14900, 40], "stall": [17650, -14765, 155, -90]},
+  {"berth": 1, "side": -1, "at": [18150, -14900, 40], "stall": [18350, -15035, 155, 90]}
+ ],
+ "arrive": [[9500, 4200], [6500, 2500], [3800, 1400], [1900, 950], [700, 780], [0, 740]],
+ "leave": [[0, 740], [-150, 1050], [-50, 1700], [700, 2700], [2600, 3800], [5600, 4600], [9500, 5200]]
+}

@@ -226,7 +226,7 @@ def top_point(k, actor, frac=(0.0, 0.0)):
 
 def s_surfaces():
     fs = steps_of(0)
-    want = [("SM_Dorm_WoodPier", "Wood"), ("SM_DormIsland_Beach", "Sand"), ("SM_DormIsland_Grass", "Grass"), ("SM_ConcreteYardPad", None)]
+    want = [("SM_Dorm_Pier_MidA", "Wood"), ("SM_DormIsland_Beach", "Sand"), ("SM_DormIsland_Grass", "Grass"), ("SM_ConcreteYardPad", None)]
     for mesh, expect in want:
         acts = find_mesh_actor(0, mesh)
         if not acts:

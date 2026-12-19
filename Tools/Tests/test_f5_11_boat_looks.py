@@ -9,14 +9,13 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 V = unreal.Vector
 S = {}
-NAMES = {17500: "rich", 19750: "weed", 20250: "antique"}
+NAMES = {"Mafia": "rich", "Stoner": "weed", "Drunkard": "antique"}
 
 
 def boats(k):
     out = {}
     for b in T.actors(k, unreal.PirateBoatBase):
-        m = b.voyage.get_moored_location()
-        out[NAMES.get(int(round(m.x / 250.0) * 250), "club")] = b
+        out[NAMES.get(str(b.get_boat_id()), "club")] = b
     return out
 
 

@@ -64,6 +64,9 @@ protected:
 	UFUNCTION()
 	void OnRep_IsDocked();
 
+	/** G-28: every machine: puts the stall at tonight's berth and shows it only while the ship is here */
+	void UpdateStall();
+
 	UFUNCTION()
 	void HandleVoyageChanged(EBoatVoyageState NewState);
 
