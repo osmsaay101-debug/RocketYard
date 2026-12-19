@@ -1,5 +1,4 @@
 #include "Environment/IslandAmbienceDirector.h"
-#include "Activities/CookingSpot.h"
 #include "Cave/CaveEntrancePortalActor.h"
 #include "Components/AudioComponent.h"
 #include "Core/GM_PrisonIsland.h"
@@ -106,25 +105,6 @@ void AIslandAmbienceDirector::SilenceMapEmitters()
 			Audio->SetAutoActivate(false);
 			Audio->Stop();
 			continue;
-		}
-		// A burn barrel crackle placed beside the barrel: move it onto the barrel it belongs to
-		if (SoundName == TEXT("AMB_Campfire_Crackle"))
-		{
-			ACookingSpot* Nearest = nullptr;
-			float NearestDist = 1200.f;
-			for (TActorIterator<ACookingSpot> Spot(GetWorld()); Spot; ++Spot)
-			{
-				const float Dist = FVector::Dist2D(Spot->GetActorLocation(), It->GetActorLocation());
-				if (Dist < NearestDist)
-				{
-					NearestDist = Dist;
-					Nearest = *Spot;
-				}
-			}
-			if (Nearest && NearestDist > 50.f)
-			{
-				It->SetActorLocation(Nearest->GetActorLocation() + FVector(0.f, 0.f, 60.f));
-			}
 		}
 	}
 }

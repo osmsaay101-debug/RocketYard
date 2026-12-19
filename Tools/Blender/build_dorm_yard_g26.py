@@ -50,8 +50,9 @@ def build_pad():
             mb.add_box(B(X0 + (i + 0.5) * sx, Y0 + (j + 0.5) * sy, top - 0.03), (sx - 0.03, sy - 0.03, 0.06), mat, bevel=0.012)
 
     # Low curbs along the cellblock only; the front of the yard is open
-    for x in (X0 + 0.2, X1 - 0.2):
-        mb.add_box(B(x, -8.6, 0.10), (0.34, 19.4, 0.26), "M_Dorm_ConcretePeeling", bevel=0.03)
+    # (on the west side only behind the kitchen, which opens onto the yard: G-27)
+    for x, y0, y1 in ((X0 + 0.2, -18.3, -11.8), (X1 - 0.2, -18.3, 1.1)):
+        mb.add_box(B(x, (y0 + y1) * 0.5, 0.10), (0.34, y1 - y0, 0.26), "M_Dorm_ConcretePeeling", bevel=0.03)
 
     # Drain channel in front of the door
     dy = 5.0

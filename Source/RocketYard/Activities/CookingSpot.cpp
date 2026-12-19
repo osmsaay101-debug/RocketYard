@@ -68,7 +68,7 @@ void ACookingSpot::BeginPlay()
 	Super::BeginPlay();
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
-		BuildGrill();
+		BuildMeat();
 		OnRep_CookState(); // a late joiner gets the state before BeginPlay
 	}
 }
@@ -108,7 +108,7 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 
 	if (!CanUse(Player))
 	{
-		TellCook(Player, TEXT("Mangala yaklasmalisin veya sok halindesin."));
+		TellCook(Player, TEXT("Ocaga yaklasmalisin veya sok halindesin."));
 		return;
 	}
 	if (CookState.Stage == ERYGrillStage::Ready)
@@ -118,7 +118,7 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 	}
 	if (CookState.Stage == ERYGrillStage::Cooking)
 	{
-		TellCook(Player, CookedBy.Get() == Player ? TEXT("Et pisiyor, az bekle.") : TEXT("Mangalda baskasi pisiriyor, bekle."));
+		TellCook(Player, CookedBy.Get() == Player ? TEXT("Et pisiyor, az bekle.") : TEXT("Burada baskasi pisiriyor, bekle."));
 		return;
 	}
 	if (Cast<ACH_Prisoner>(Player->GetPawn())->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
@@ -153,7 +153,7 @@ void ACookingSpot::FinishCooking()
 	else
 	{
 		SetStage(ERYGrillStage::Ready);
-		TellCook(Player, TEXT("Balik eti pisti, mangalda bekliyor. [E] ile ye."));
+		TellCook(Player, TEXT("Balik eti pisti, ocakta bekliyor. [E] ile ye."));
 	}
 	SmellAtNight(Player);
 }
@@ -172,7 +172,7 @@ void ACookingSpot::SmellAtNight(APC_PrisonerController* Player)
 	if (Guard)
 	{
 		Guard->DirectToLocation(GetActorLocation() + (Guard->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * 150.f, 5.f, GetActorLocation());
-		TellCook(Player, TEXT("Koku yayildi, gardiyan mangala bakmaya geliyor. Uzaklas!"));
+		TellCook(Player, TEXT("Koku yayildi, gardiyan mutfaga bakmaya geliyor. Uzaklas!"));
 	}
 }
 
@@ -238,31 +238,8 @@ void ACookingSpot::Tick(float DeltaSeconds)
 	UpdateCookVisuals(DeltaSeconds);
 }
 
-void ACookingSpot::BuildGrill()
+void ACookingSpot::BuildMeat()
 {
-	// a grate over the flames on two legs from the rim
-	UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	const auto Bar = [this, Cube](const TCHAR* Name, const FVector& Loc, const FVector& SizeCm)
-	{
-		UStaticMeshComponent* B = NewObject<UStaticMeshComponent>(this, Name);
-		B->SetStaticMesh(Cube);
-		B->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		B->SetupAttachment(RootComponent);
-		B->RegisterComponent();
-		B->SetRelativeLocation(Loc);
-		B->SetRelativeScale3D(SizeCm / 100.f);
-		URYTactileFX::Paint(B, FLinearColor(0.05f, 0.05f, 0.055f), 0.15f); // dull iron, not washed out by the fire light
-	};
-	const float LegH = FMath::Max(4.f, GrillOffset.Z - GrillRimHeight);
-	for (int32 i = 0; i < 5; ++i)
-	{
-		Bar(*FString::Printf(TEXT("GrillBar%d"), i), GrillOffset + FVector(0.f, -16.f + 8.f * i, -1.f), FVector(46.f, 1.2f, 1.2f));
-	}
-	Bar(TEXT("GrillRailA"), GrillOffset + FVector(-22.f, 0.f, -1.f), FVector(1.6f, 36.f, 1.6f));
-	Bar(TEXT("GrillRailB"), GrillOffset + FVector(22.f, 0.f, -1.f), FVector(1.6f, 36.f, 1.6f));
-	Bar(TEXT("GrillLegA"), FVector(GrillOffset.X - 22.f, GrillOffset.Y, GrillRimHeight + LegH * 0.5f), FVector(1.6f, 1.6f, LegH));
-	Bar(TEXT("GrillLegB"), FVector(GrillOffset.X + 22.f, GrillOffset.Y, GrillRimHeight + LegH * 0.5f), FVector(1.6f, 1.6f, LegH));
-
 	Meat = NewObject<UStaticMeshComponent>(this, TEXT("GrillMeat"));
 	Meat->SetStaticMesh(MeatMesh ? MeatMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Sphere.Sphere")));
 	Meat->SetCollisionEnabled(ECollisionEnabled::NoCollision);
@@ -286,7 +263,7 @@ void ACookingSpot::UpdateCookVisuals(float DeltaSeconds)
 		MeatMid->SetVectorParameterValue(TEXT("Color"), MeatColor(Doneness));
 	}
 	const float Shiver = bCooking ? FMath::Sin(GetWorld()->GetTimeSeconds() * 37.f) * 0.25f * Doneness : 0.f;
-	const FVector MeatAt = GrillOffset + FVector(0.f, 0.f, 2.6f);
+	const FVector MeatAt = GrillOffset + FVector(0.f, 0.f, 2.4f);
 	Meat->SetRelativeLocation(MeatAt + FVector(0.f, 0.f, Shiver));
 	Meat->SetRelativeScale3D(FVector(0.30f, 0.16f, 0.05f) * (1.f - 0.08f * Doneness));
 	if (DeltaSeconds <= 0.f)
