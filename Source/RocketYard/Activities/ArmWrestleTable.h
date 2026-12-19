@@ -193,11 +193,11 @@ public:
 
 	/** G-32: how high the clasped hands sit above the table top, cm (where SK_ArmW_Clasp was modelled) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float ClaspHeight = 30.f;
+	float ClaspHeight = 29.5f;
 
 	/** G-32: how far the arms turn down at a pin, degrees: the knuckles lie on the table */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|ArmWrestle")
-	float PinDegrees = 82.f;
+	float PinDegrees = 90.f;
 
 	// ---- G-32: the prisoner's own arms, cut from the character (Tools/Blender/build_arm_wrestle_arms_g32.py). Bones Arm,
 	// ForeArm, Hand; the rest pose is side A of an even match with the table's origin as the mesh's origin, so side B is

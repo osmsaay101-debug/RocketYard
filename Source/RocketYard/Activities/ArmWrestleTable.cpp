@@ -76,6 +76,7 @@ namespace
 	const FVector2D PadSpot(-27.f, 5.f);
 	const FVector2D PegSpot(-25.f, -26.f);
 	const FVector2D StakeSpot(-8.f, 1.f);
+	constexpr float ElbowLift = 8.4f; // the elbow joints above the table top: the arms turn about the line between them
 
 	const FName ArmBoneName(TEXT("Arm"));
 	const FName ForeArmBoneName(TEXT("ForeArm"));
@@ -1594,6 +1595,7 @@ void AArmWrestleTable::BuildArmParts()
 				Rig->SetMaterial(0, Mid);
 			}
 			Rig->SetVisibility(false);
+			Rig->PrimaryComponentTick.bStartWithTickEnabled = false; // PoseArm refreshes it
 			Rig->RegisterComponent();
 			ArmRigs.Add(Rig);
 		}
@@ -1711,6 +1713,8 @@ void AArmWrestleTable::PoseArm(UPoseableMeshComponent* Rig, const FVector& Shoul
 	Rig->SetBoneTransformByName(ArmBoneName, Arm, EBoneSpaces::ComponentSpace); // parents first
 	Rig->SetBoneTransformByName(ForeArmBoneName, Fore, EBoneSpaces::ComponentSpace);
 	Rig->SetBoneTransformByName(HandBoneName, Hand, EBoneSpaces::ComponentSpace);
+	Rig->RefreshBoneTransforms(); // this frame: the arms move after the components have ticked
+	Rig->MarkRenderDynamicDataDirty();
 }
 
 void AArmWrestleTable::PoseArms(const FArmsFrame& Frame)
@@ -2418,7 +2422,7 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 	}
 	PoseArms(Frame);
 	const float Rad = FMath::DegreesToRadians(Frame.Tilt / 90.f * PinDegrees);
-	const FVector Clasp = TableTopLocal() + FVector(0.f, -FMath::Sin(Rad) * ClaspHeight, FMath::Cos(Rad) * ClaspHeight + Frame.Bounce) + Frame.Shift;
+	const FVector Clasp = TableTopLocal() + FVector(0.f, -FMath::Sin(Rad) * (ClaspHeight - ElbowLift), ElbowLift + FMath::Cos(Rad) * (ClaspHeight - ElbowLift) + Frame.Bounce) + Frame.Shift;
 	LastClaspLocal = Clasp;
 
 	// effort breaths now and then (more often with the strain), never piling up
