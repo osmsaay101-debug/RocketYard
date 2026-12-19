@@ -1875,7 +1875,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Diğer istemcilerin belleğinde rakibin eli bulunmuyor; oyun ortasında ESC/disconnect masayı kilitlemiyor.
     - [ ] `test_f2_04_windows`, `test_f7_06` UI doku denetimi, `test_f7_07_lights`, `test_f7_10_ui_perf`, yeni `test_g08_pisti` ve F0-08 duman testi geçiyor.
 
-- [ ] **G-09** Yanaşan gemilerin içine girip etkileşim kurma (iç mekan & eşzamanlı istasyonlar)
+- [ ] **G-09** Yanaşan gemilerin içine girip etkileşim kurma (iç mekan & eşzamanlı istasyonlar) — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-09-gemi-ici
   - **Sahip:** Kişi 1 + Kişi 2 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Core/PC_PrisonerController.cpp`, `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, yeni `Activities/BoatStationActor.*`, `UI/WBP_Casino*`, `Content/Art/Ships/*`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
@@ -2191,7 +2191,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü derleniyor.
     - [ ] Her vuruş aynı sayılıyor, 8 vuruşta ağaç devriliyor, ses ve animasyon yerinde (oyunda).
-- [ ] **G-34** Ana ada: zemin, yanardağ, ağaçlar ve kayalar koğuş adasındaki detayda
+- [ ] **G-34** Ana ada: zemin, yanardağ, ağaçlar ve kayalar koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-34-ana-ada
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Content/Art/MainIsland`, `Content/Art/MapOverhaul`, `Content/Art/LowPoly`, `WorkStations/ChoppableTree.*`
   - **Sorun:** (2026-12-19, kullanıcı) Koğuş adası detaylandı, haritanın kalanı eski ve basit görünüyor.
   - **Yapılacak:** Çimen, kum, toprak yol ve volkan kayası dokuları, düzgün kıyı geçişi, detaylı ağaç, kütük, kaya ve yer bitkileri. Çizim yükü artmasın.
@@ -2199,7 +2199,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör resimlerinde yakın ve uzak görünüş koğuş adasıyla aynı düzeyde.
     - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
     - [ ] Oyunda denendi.
-- [ ] **G-35** Ana ada: balık, odun ve çiftlik alanları koğuş adasındaki detayda
+- [ ] **G-35** Ana ada: balık, odun ve çiftlik alanları koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-35-is-alanlari
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/WorkZones`, `Content/Art/MapOverhaul/Farm`
   - **Sorun:** G-34 ile aynı; iş alanlarının modelleri düz ve boyasız duruyor.
   - **Yapılacak:** Balıkçı iskelesi, kulübe, sandıklar, kereste yığınları, bıçkı çatısı, kesme tezgahı, ahır, saman, çit, tarla, su deposu, korkuluk ve mısırlar. Etkileşim yerleri ve çarpışma aynı kalsın.
@@ -2207,7 +2207,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör resimlerinde görünüş koğuş adasıyla aynı düzeyde.
     - [ ] Aynı açılarda çizim süresi önceki kadar ya da daha az; sayılar PR'da.
     - [ ] Oyunda denendi.
-- [ ] **G-36** Yol, köprü, kontrol binası ve gözetleme kuleleri koğuş adasındaki detayda
+- [ ] **G-36** Yol, köprü, kontrol binası ve gözetleme kuleleri koğuş adasındaki detayda — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-36-yol-kopru
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Content/Art/Security`, `Content/Art/LowPoly`, `Content/Art/MapOverhaul`, `Content/Art/Lighting`
   - **Sorun:** G-34 ile aynı.
   - **Yapılacak:** Köprü, kapı, kontrol binası, kuleler, direkler, tabelalar, fenerler, teslim kutuları ve şamandıralar. Kapı ve kutuların çalışması değişmesin.
