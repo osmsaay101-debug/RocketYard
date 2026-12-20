@@ -2228,6 +2228,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: mağara açısı 4,78 → 5,30–5,52 ms (hedef tutmadı, biraz ağırlaştı; 11,71 ms'lik ilk ölçüm bir daha çıkmadı). Ana ada açıları G-34–G-37 sonrası 6,25 → 6,46 ms. Oyunda kazı, asansör, ocak ve roket denenmedi.
 
+- [ ] **G-38** Madende asansör kuyusu en alta kadar açık, kuyu dışındaki her yer kazılabilir toprak — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-38-asansor-kuyusu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/VoxelMineGrid.*`, `WorkStations/MineElevator.*`
+  - **Sorun:** Alt katlara inmek için kafesin zemin kapağını açıp altını kazmak gerekiyor; katlar kilitli ve katların arası kazılmayan kaya. İstenen: kazma kalsın, asansörün altını kazma işi kalksın.
+  - **Yapılacak:**
+    1. Kuyu oyunun başında en alt kata kadar açık olsun; asansör üç kata da hemen insin. Kazı ve göçük kuyuyu doldurmasın.
+    2. 1. katın tavanından en alt tabana kadar kuyu dışındaki her yer kazılabilir toprak olsun (katların arası dahil).
+    3. Kapak açma, alttan kazma, GIRILMEZ bariyeri ve kat kilidi kalksın.
+    4. Kafes başka kattayken çağrılabilsin.
+  - **Bitti sayılır:**
+    - [ ] Editörde kurulan madende kuyu en alta kadar boş, kuyu dışı dolu toprak.
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (2 oyuncu).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
