@@ -92,6 +92,8 @@ struct TStructOpsTypeTraits<FVoxelCarveHistory> : public TStructOpsTypeTraitsBas
 
 /**
  * 9X x 9X x X Layered Smooth-Sculptable Voxel Mine Grid (Marching Tetrahedra + 3D Density Field).
+ * - G-38: the elevator's column (the centre cell) has no soil: it is open to the bottom from the start and no carve or
+ *   cave-in touches it. A floor still opens only when enough cells of the floor above are shored (GIRILMEZ barrier).
  * - Striking soil with [1] Pickaxe carves a smooth organic spherical pit at the EXACT impact point (zero blocky deletion!).
  * - Once a 260cm logical cell is >65% excavated, it reveals the 12-piece (8 Wood + 4 MetalSupport) The Forest ghost shoring frame.
  * - Digging past an unsupported cell triggers an immediate cave-in (refills the smooth soil + -25 Health damage).
@@ -115,10 +117,6 @@ public:
 	/** Called by CH_Prisoner when swinging [1] Pickaxe at this grid (either smooth soil chunk or ore block). */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|VoxelMine")
 	void HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* HitComp, int32 HitInstanceIndex, const FVector& HitWorldLoc);
-
-	/** Called by AMineElevator when swinging Pickaxe downward inside the cage to carve the shaft beneath. */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|VoxelMine")
-	bool DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner);
 
 	/** F4-01: a client replays carve pages that arrived (next tick, so a late join rebuilds the mesh once) */
 	void OnCarvePagesReplicated();
@@ -146,6 +144,10 @@ public:
 	/** Test: a logical cell's state (0 solid, 1 dug unsupported, 2 dug supported) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
 	int32 GetCellStateAt(int32 Slice, int32 X, int32 Y) const;
+
+	/** Builds the mine in an editor world (no play session), so the editor can take pictures of it and trace it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	void Debug_BuildForEditorPicture();
 
 	/** Test: carve ops made (server) or replayed (client) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
@@ -179,6 +181,7 @@ public:
 	static constexpr int32 DensNZ = NumSlices * SubPerBlock + 1; // 31
 	static constexpr int32 ChunkCellsXY = 3; // 3x3 logical cells per ProceduralMesh chunk (15x15x5 voxels)
 	static constexpr int32 NumChunksXY = GridXY / ChunkCellsXY; // 3
+	static constexpr int32 NumFloorChunks = 3 * NumChunksXY * NumChunksXY; // 27
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|VoxelMine")
 	TObjectPtr<AMineElevator> LinkedElevator;
@@ -265,7 +268,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> BedrockWallISM;
 
-	/** Translucent red shaft barriers blocking vertical digging below Layer 1 / Layer 2 until 81/81 cells complete. */
+	/** Invisible barriers across the shaft under floor 1 / floor 2 (only the GIRILMEZ text shows) until enough cells of
+	 *  that floor are shored. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UStaticMeshComponent> ShaftBarrierLayer1Mesh;
 
@@ -278,7 +282,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UTextRenderComponent> ShaftBarrierLayer2Text;
 
-	/** Smooth Marching Tetrahedra soil chunks (27 layer chunks + 1 center shaft chunk = 28 fast chunks). */
+	/** Smooth Marching Tetrahedra soil chunks (3x3 chunks for each of the 3 floors, plus the shaft's walls between them). */
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProceduralMeshComponent>> SoilChunks;
 
@@ -334,9 +338,13 @@ private:
 	void IndexToCoords(int32 Idx, int32& OutSlice, int32& OutX, int32& OutY) const;
 	FVector CellLocalCenter(int32 Slice, int32 X, int32 Y) const;
 	bool IsMineLayerSlice(int32 Slice) const { return (Slice == 1 || Slice == 3 || Slice == 5); }
+	bool IsShaftCell(int32 X, int32 Y) const { return X == CenterIdx && Y == CenterIdx; }
+	/** G-38: voxels of the elevator's column; no carve or cave-in ever touches them */
+	bool IsShaftVoxel(int32 ix, int32 iy) const;
 	bool IsCellDiggable(int32 Slice, int32 X, int32 Y) const;
 	bool HasAdjacentSupport(int32 Slice, int32 X, int32 Y) const;
 
+	void BuildMine();
 	void InitializeGridData();
 	void InitializeDensityField();
 	void CreateSoilChunkComponents();
@@ -359,7 +367,8 @@ private:
 	void GiveMineStone(ACH_Prisoner* Miner) const;
 	void RefreshShaftBarriers();
 	void BuildBedrockShell();
-	void SyncElevatorDepthFromShaft();
+	/** Server: the elevator may go down to the lowest floor that is open (a floor opens when the one above is done) */
+	void SyncElevatorDepth();
 	int32 FindClosestUnsupportedCell(const FVector& WorldLoc, float MaxDistCm) const;
 
 	TArray<int32> OreInstanceToCell;
