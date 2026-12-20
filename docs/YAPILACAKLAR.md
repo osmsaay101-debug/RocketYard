@@ -2277,6 +2277,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (2 oyuncu).
   - ⚠️ Kısmen: kod, modeller ve harita main'de; oyunda (2 oyuncu) denenmedi.
 
+- [ ] **G-42** Günlük prosedürel labirent maden: canavarsız, detaylı mağara, opsiyonel iskelet desteği, taştan sürpriz/absürt eşya (trampet vb.) düşüşü (test haritası) — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-42-gunluk-labirent-maden
+  - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyLabyrinthMine.*`, `Cave/CaveAbsurdPropActor.*`, `Content/Data/DT_LabyrinthMine.*`, `Content/Data/DT_LabyrinthLoot.*`, `Content/Maps/TestMaps/Map_Test_LabyrinthMine.umap`, `Content/Art/CaveProps/SM_Prop_SnareDrum.uasset`, `Content/Audio/Radio/SFX_Prop_SnareDrum.uasset`
+  - **Sorun:** Mevcut maden denemesinde canavarlar ve sabit tünel düzeni var; her gün benzersiz, canavarsız, detaylı ve labirentimsi bir mağarada sadece taş kazıp ihtimale göre değerli/absürt eşya düşüren, gereken yerlerde opsiyonel iskelet desteği isteyen bir yapı gerekiyor.
+  - **Yapılacak:**
+    1. Canavarsız, günlük tohumla (`CaveSeed`) her gün benzersiz labirent üreten `ADailyLabyrinthMine` aktörü; detaylı organik kaya geometrisi ve `Map_Island_Main` / `Content/Art/Cave` stiline uygun PBR materyal + dekor prop yerleşimi.
+    2. Saf yön duygusu (işaretleme aracı yok); derinleştikçe karanlıklaşan atmosfer ve görsel röper noktaları.
+    3. Gevşek tavanlı derin ceplerde opsiyonel iskelet desteği (2 direk + 1 kiriş kurmadan kazılamaz).
+    4. Kazılabilir taş cepleri (cevher damarı yok): her vuruşta taş, kırılınca `DT_LabyrinthLoot` üzerinden derinliğe göre değerli veya absürt eşya (kullanılabilir **Trampet** dahil) düşer.
+    5. Ayrı test haritası `/Game/Maps/TestMaps/Map_Test_LabyrinthMine` (Kişi 3'ün `G-41` `Map_Test_Mine` haritasına dokunulmaz).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor (`RocketYardEditor Win64 Development`) ve güncel DLL commitlendi.
+    - [ ] Test haritası editörde kuruluyor; mağara, destek iskeleti, kazılabilir taş cepleri ve trampet görsel olarak doğrulandı.
+    - [ ] 2 oyunculu PIE'de kazı, iskelet desteği, yeni gün tohumu, trampet kullanımı ve canavarsızlık doğrulandı.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
