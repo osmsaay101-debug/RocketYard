@@ -2250,9 +2250,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Salonda ve üç katta çağırma düğmesi olsun.
     2. Kararı sunucu versin: mesafe sunucuda ölçülür, kafes hareket ederken çağrılmaz, kilitli kata çağrılmaz.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Editörde düğmeler yerinde, önü açık.
     - [ ] Oyunda denendi (2 oyuncu).
+  - ⚠️ Kısmen: salondaki düğme editörde görüldü ve önü açık; alt katlardaki üç düğme toprağın içinde başlıyor, kapı önü kazılınca çıkıyor ve görülmedi. Oyunda denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
