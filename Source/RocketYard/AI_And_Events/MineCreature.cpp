@@ -358,6 +358,12 @@ void AMineCreature::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 	ActTime += DeltaSeconds;
+	if (IsDead() && Type == EMineCreatureType::Bat && BaseTranslationOffset.Z > -15.f)
+	{
+		// Its origin is the middle of the capsule: the dead body sinks to the floor instead of floating above it
+		BaseTranslationOffset.Z = FMath::Max(-15.0, BaseTranslationOffset.Z - 45.0 * DeltaSeconds);
+		GetMesh()->SetRelativeLocation(BaseTranslationOffset);
+	}
 
 	if (HasAuthority() && !IsDead())
 	{
