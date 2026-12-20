@@ -1,4 +1,7 @@
 #include "UI/RocketYardUIShot.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
 #include "Blueprint/UserWidget.h"
 #include "Engine/Engine.h"
 #include "Engine/TextureRenderTarget2D.h"
@@ -40,6 +43,10 @@ bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSu
 	{
 		return false;
 	}
+
+#if WITH_EDITOR
+	FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
 
 	TSharedRef<SWidget> SlateWidget = Widget->TakeWidget();
 	SlateWidget->SlatePrepass(1.0f);
