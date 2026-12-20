@@ -41,6 +41,8 @@ struct FRocketYardUIBuilder
 	static UTextBlock* MakeText(UWidgetTree* Tree, FName Name, const FString& InitialText, int32 FontSize = 18, const FLinearColor& Color = FLinearColor::White);
 	static UButton* MakeButton(UWidgetTree* Tree, FName Name, const FString& Label, const FLinearColor& BgColor = FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
 	static void StyleButton(UButton* Btn, const FLinearColor& BgColor, const FLinearColor& OutlineColor = FLinearColor(1.f, 1.f, 1.f, 0.22f));
+	static void ApplyCustomButtonTheme(UButton* Btn);
+	static void ApplyCustomPanelTheme(UBorder* Panel);
 	static UProgressBar* MakeProgressBar(UWidgetTree* Tree, FName Name, const FLinearColor& FillColor, float InitialPercent = 0.f);
 	static UCheckBox* MakeCheckBox(UWidgetTree* Tree, FName Name, bool bDefaultChecked = false);
 	static UVerticalBox* AddCenteredModal(UWidgetTree* Tree, const FVector2D& Size, UCanvasPanel** OutCanvas = nullptr);

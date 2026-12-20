@@ -34,7 +34,7 @@ TSharedRef<SWidget> UWBP_BlackMarketBase::RebuildWidget()
 
 void UWBP_BlackMarketBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(580.f, 520.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(600.f, 680.f));
 	if (!Box)
 	{
 		return;

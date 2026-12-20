@@ -134,12 +134,17 @@ void UWBP_AdminPanel::NativeConstruct()
 		}
 		WidgetTree->ForEachWidget([](UWidget* W)
 		{
+			if (UButton* Btn = Cast<UButton>(W))
+			{
+				FRocketYardUIBuilder::ApplyCustomButtonTheme(Btn);
+			}
 			// Button labels stay on one line: a wrapped "+$500 VER" took two rows in a wide button
 			if (UTextBlock* Txt = Cast<UTextBlock>(W); Txt && Cast<UButton>(Txt->GetParent()))
 			{
 				Txt->SetAutoWrapText(false);
 			}
 		});
+		FRocketYardUIBuilder::RepairMissingFonts(WidgetTree);
 	}
 
 	// If designed in UMG Designer (ModeLabels empty), bind the BindWidgetOptional buttons here

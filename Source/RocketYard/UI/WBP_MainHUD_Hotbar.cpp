@@ -78,7 +78,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		}
 
 		USizeBox* TrackSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_TrackSize"), RowName));
-		TrackSize->SetWidthOverride(362.f);
+		TrackSize->SetWidthOverride(290.f);
 		TrackSize->SetHeightOverride(20.f);
 		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(TrackSize))
 		{
@@ -90,7 +90,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 		if (Tex_Track)
 		{
-			UImage* TrackBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("%s_Bg"), RowName), Tex_Track, FVector2D(362.f, 20.f));
+			UImage* TrackBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("%s_Bg"), RowName), Tex_Track, FVector2D(290.f, 20.f));
 			if (UOverlaySlot* OS = TrackOv->AddChildToOverlay(TrackBg))
 			{
 				OS->SetHorizontalAlignment(HAlign_Fill);
@@ -107,7 +107,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		{
 			FSlateBrush FillBr;
 			FillBr.SetResourceObject(FillTex);
-			FillBr.ImageSize = FVector2D(362.f, 20.f);
+			FillBr.ImageSize = FVector2D(290.f, 20.f);
 			FillBr.DrawAs = ESlateBrushDrawType::Image;
 			PStyle.SetFillImage(FillBr);
 		}

@@ -399,11 +399,15 @@ void FRocketYardUIBuilder::SetKeyCapLit(UBorder* Cap, bool bLit, float Glow, con
 }
 
 void FRocketYardUIBuilder::StyleGlassButton(UButton* Btn, const FLinearColor& Accent)
+=======
+void FRocketYardUIBuilder::ApplyCustomButtonTheme(UButton* Btn)
+>>>>>>> 89ae928 (UI: unify AdminPanel buttons with custom theme, resize BlackMarket modal, narrow HUD bar tracks)
 {
 	if (!Btn)
 	{
 		return;
 	}
+<<<<<<< HEAD
 	FButtonStyle Style = Btn->GetStyle();
 	const FLinearColor Base = RYStyle::GlassFillHi;
 	const FLinearColor Hover(
@@ -491,4 +495,44 @@ UVerticalBox* FRocketYardUIBuilder::AddCenteredGlassModal(UWidgetTree* Tree, con
 		CSlot->SetSize(Size);
 	}
 	return VBox;
+}
+
+void FRocketYardUIBuilder::ApplyCustomButtonTheme(UButton* Btn)
+{
+	if (!Btn)
+	{
+		return;
+	}
+	if (UTexture2D* BtnTex = LoadUIThemeTex(TEXT("/Game/UI/CustomButtons/T_Btn_Wide.T_Btn_Wide")))
+	{
+		FButtonStyle Style = Btn->GetStyle();
+		FSlateBrush Norm = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor::White);
+		Norm.ImageSize = FVector2D(128.f, 44.f);
+		FSlateBrush Hov = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor(1.18f, 1.18f, 1.18f, 1.f));
+		Hov.ImageSize = FVector2D(128.f, 44.f);
+		FSlateBrush Prs = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor(0.82f, 0.82f, 0.82f, 1.f));
+		Prs.ImageSize = FVector2D(128.f, 44.f);
+		Style.SetNormal(Norm);
+		Style.SetHovered(Hov);
+		Style.SetPressed(Prs);
+		Style.SetNormalPadding(FMargin(14.f, 7.f));
+		Style.SetPressedPadding(FMargin(14.f, 8.f, 14.f, 6.f));
+		Btn->SetStyle(Style);
+		Btn->SetBackgroundColor(FLinearColor::White);
+	}
+}
+
+void FRocketYardUIBuilder::ApplyCustomPanelTheme(UBorder* Panel)
+{
+	if (!Panel)
+	{
+		return;
+	}
+	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/CustomButtons/T_Btn_PanelLarge.T_Btn_PanelLarge")))
+	{
+		FSlateBrush B = MakeNineSliceBrush(PanelTex, FMargin(0.06f, 0.08f), FLinearColor::White);
+		B.ImageSize = FVector2D(120.f, 75.f);
+		Panel->SetBrush(B);
+		Panel->SetBrushColor(FLinearColor::White);
+	}
 }
