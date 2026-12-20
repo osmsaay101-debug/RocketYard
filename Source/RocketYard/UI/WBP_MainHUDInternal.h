@@ -47,6 +47,7 @@
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/VoxelMineGrid.h"
+#include "WorkStations/TunnelMine.h"
 
 namespace RYMainHUD
 {

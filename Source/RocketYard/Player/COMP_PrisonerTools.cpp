@@ -25,6 +25,8 @@
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/MineOreNode.h"
 #include "WorkStations/VoxelMineGrid.h"
+#include "WorkStations/TunnelMine.h"
+#include "AI_And_Events/MineCreature.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Animation/RYAnimNotify_ToolContact.h"
 #include "Tactile/RYTactileComponent.h"
@@ -430,7 +432,7 @@ void UCOMP_PrisonerTools::OnToolContactNotify()
 	{
 		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
 		// G-15: the pick bites into the shaft rock: a short hit-stop, like the ore and the cave
-		if (Cast<AVoxelMineGrid>(Hit.GetActor()))
+		if (Cast<AVoxelMineGrid>(Hit.GetActor()) || Cast<ATunnelMine>(Hit.GetActor()))
 		{
 			URYTactileFX::HitStop(Me, 0.05f, 0.35f);
 			++LocalShaftHitStops;
@@ -927,6 +929,11 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			}
 			return;
 		}
+		if (AMineCreature* Creature = Cast<AMineCreature>(PawnHit.GetActor()); Creature && !Creature->IsDead()) // G-41
+		{
+			Creature->TakeToolHit(Prisoner(), PawnHit.ImpactPoint);
+			return;
+		}
 	}
 
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
@@ -950,6 +957,17 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				if (!bPickAxeInAxeMode)
 				{
 					MineGrid->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
+				}
+			}
+			else if (ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					Tunnels->HandlePickaxeHit(Prisoner(), Hit.ImpactPoint);
 				}
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 				{

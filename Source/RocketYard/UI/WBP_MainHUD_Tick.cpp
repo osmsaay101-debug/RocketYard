@@ -99,6 +99,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 									RawPrompt = Elevator->GetDynamicInteractPrompt(Hit.GetComponent());
 									bShowPrompt = !RawPrompt.IsEmpty();
 								}
+								else if (const ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
+								{
+									RawPrompt = Tunnels->GetDynamicInteractPrompt(Hit.GetComponent());
+									bShowPrompt = !RawPrompt.IsEmpty();
+								}
 								else if (!MineGrid)
 								{
 									RawPrompt = IInteractableInterface::Execute_GetInteractPrompt(HitActor);

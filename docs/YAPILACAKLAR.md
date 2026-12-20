@@ -2272,9 +2272,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Birkaç basit canavar: tünel faresi, yarasa, taş yengeç.
     4. Süreler, dilim sayısı, ödül ve canavar sayıları DataTable'dan okunur. Şimdiki maden yerinde kalır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Test haritası editörde kuruluyor; tünel, destek ve canavarlar resimde doğru görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Test haritası editörde kuruluyor; tünel, destek ve canavarlar resimde doğru görünüyor.
     - [ ] Oyunda denendi (2 oyuncu).
+  - ⚠️ Kısmen: kod, modeller ve harita main'de; oyunda (2 oyuncu) denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
