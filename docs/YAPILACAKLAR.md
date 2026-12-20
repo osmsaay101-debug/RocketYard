@@ -2279,14 +2279,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
-- [ ] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-h1-task-screen-mouse-fix
+- [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/UI/WBP_TaskScreen.*`
   - **Sorun:** `UWBP_TaskScreen` alt widget olmadan doğrudan `NativePaint` ile çizim yapıyor ancak `UUserWidget` varsayılan `ESlateVisibility::SelfHitTestInvisible` görünürlüğünü `Visible` yapmadığı için Slate hit-test ızgarası fare hareketini ve sağ/sol tıkları hiç iletmiyor; tıklama klavye odağını da düşürüp `[Esc]`/`[E]` çıkışını kilitliyor.
   - **Yapılacak:**
     1. `UWBP_TaskScreen` kurucusunda ve `NativeConstruct` içinde `SetVisibility(ESlateVisibility::Visible)` ayarla.
     2. `NativeOnMouseButtonDown` içinde fare yakalamanın yanında `SetUserFocus` ile klavye odağını koru; `NativeOnKeyDown` içinde `[E]` ile kazara anında kapanmayı (`OpenTime > 0.25f`) engelle.
   - **Bitti sayılır:**
-    - [ ] 2 oyunculu PIE'de hücre kilit açma açıldığında `UWBP_TaskScreen` görünürlüğü `Visible` (hit-test aktif), fare hareketi ve sağ/sol tık çalışıyor, `[Esc]` ile temiz kapanıyor.
+    - [x] 2 oyunculu PIE'de hücre kilit açma açıldığında `UWBP_TaskScreen` görünürlüğü `Visible` (hit-test aktif, 5/5 PASS), kareler çiziliyor (`29` kare), sağ/sol tık ve `[Esc]` ile temiz kapanma doğrulandı.
 
 ---
 
