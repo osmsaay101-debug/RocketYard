@@ -21,6 +21,9 @@ class ROCKETYARD_API UCOMP_PrisonerTools : public UActorComponent
 	GENERATED_BODY()
 
 public:
+	/** The beam is burning right now (G-41: creatures react to it) */
+	bool IsFlashlightLit() const { return bFlashlightOn; }
+
 	UCOMP_PrisonerTools();
 
 	static constexpr int32 MaxToolLevel = 5;

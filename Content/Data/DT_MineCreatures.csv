@@ -1,0 +1,4 @@
+Name,Health,Damage,MoveSpeed,NoticeCm,AttackRangeCm,AttackSeconds,BiteAtSeconds,PauseSeconds,ClipSpeed
+Rat,2,8,420,6000,120,0.7,0.367,0.9,420
+Bat,1,6,430,1800,110,0.6,0.33,1.8,430
+Crab,6,22,150,1100,150,1.0,0.6,1.1,150
