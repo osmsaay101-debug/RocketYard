@@ -70,6 +70,20 @@ TSharedRef<SWidget> UWBP_MainHUDBase::RebuildWidget()
 	{
 		BuildDefaultLayout();
 	}
+	if (WidgetTree)
+	{
+		WidgetTree->ForEachWidget([](UWidget* W)
+		{
+			if (UTextBlock* Txt = Cast<UTextBlock>(W))
+			{
+				const FString S = Txt->GetText().ToString();
+				if (S.Contains(TEXT("/100")) || S.Contains(TEXT("25/")) || Txt->GetName().Contains(TEXT("Susp")) || Txt->GetName().Contains(TEXT("Stam")))
+				{
+					Txt->SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
+		});
+	}
 	return Super::RebuildWidget();
 }
 
@@ -181,6 +195,22 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (FishPopupRoot)      FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (PauseOverlayRoot)   PauseOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UpgradeOverlayRoot) UpgradeOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
+
+	// Hide any legacy hardcoded "25/100" / "100/100" bar value labels baked in the Blueprint asset
+	if (WidgetTree)
+	{
+		WidgetTree->ForEachWidget([](UWidget* W)
+		{
+			if (UTextBlock* Txt = Cast<UTextBlock>(W))
+			{
+				const FString S = Txt->GetText().ToString();
+				if (S.Contains(TEXT("/100")) || S.Contains(TEXT("25/")) || Txt->GetName().Contains(TEXT("Susp")) || Txt->GetName().Contains(TEXT("Stam")))
+				{
+					Txt->SetVisibility(ESlateVisibility::Collapsed);
+				}
+			}
+		});
+	}
 
 	if (!TryBindIslandState())
 	{

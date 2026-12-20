@@ -98,34 +98,31 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 			}
 		}
 
-		OutBar = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("%s_Bar"), RowName), FillTex ? FLinearColor::White : FallbackCol, 0.f);
+		OutBar = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("%s_Bar"), RowName), FLinearColor::White, 0.f);
 		FProgressBarStyle PStyle = OutBar->GetWidgetStyle();
 		FSlateBrush EmptyBg;
 		EmptyBg.DrawAs = ESlateBrushDrawType::NoDrawType;
 		PStyle.SetBackgroundImage(EmptyBg);
-		if (FillTex)
-		{
-			FSlateBrush FillBr;
-			FillBr.SetResourceObject(FillTex);
-			FillBr.ImageSize = FVector2D(290.f, 20.f);
-			FillBr.DrawAs = ESlateBrushDrawType::Image;
-			PStyle.SetFillImage(FillBr);
-		}
+		// Use pure color code fill (no stretched PNG fill image) so the bar fills/empties cleanly inside the track
+		FSlateBrush FillBr = FRocketYardUIBuilder::MakeRoundedBrush(FallbackCol, FLinearColor::Transparent, 7.f, 0.f);
+		FillBr.ImageSize = FVector2D(290.f, 18.f);
+		PStyle.SetFillImage(FillBr);
 		OutBar->SetWidgetStyle(PStyle);
+		OutBar->SetFillColorAndOpacity(FLinearColor::White);
 		if (UOverlaySlot* OS = TrackOv->AddChildToOverlay(OutBar))
 		{
 			OS->SetHorizontalAlignment(HAlign_Fill);
 			OS->SetVerticalAlignment(VAlign_Fill);
-			OS->SetPadding(FMargin(1.f));
+			OS->SetPadding(FMargin(2.f));
 		}
 	};
 
 	UProgressBar* SuspBarPtr = nullptr;
-	MakeTrackedBarRow(TEXT("RowSuspicion"), Tex_Exclam, FVector2D(13.f, 32.f), Tex_FillRed, FLinearColor(0.88f, 0.31f, 0.24f, 1.f), SuspBarPtr);
+	MakeTrackedBarRow(TEXT("RowSuspicion"), Tex_Exclam, FVector2D(13.f, 32.f), nullptr, FLinearColor::FromSRGBColor(FColor(0xE0, 0x50, 0x3E, 255)), SuspBarPtr);
 	Bar_Suspicion = SuspBarPtr;
 
 	UProgressBar* StamBarPtr = nullptr;
-	MakeTrackedBarRow(TEXT("RowStamina"), Tex_Bolt, FVector2D(22.f, 34.f), Tex_FillYellow, FLinearColor(0.91f, 0.74f, 0.33f, 1.f), StamBarPtr);
+	MakeTrackedBarRow(TEXT("RowStamina"), Tex_Bolt, FVector2D(22.f, 34.f), nullptr, FLinearColor::FromSRGBColor(FColor(0xE8, 0xBD, 0x54, 255)), StamBarPtr);
 	Bar_HudStamina = StamBarPtr;
 	if (Bar_HudStamina)
 	{
@@ -189,7 +186,9 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		}
 		HotbarSlotBgs.Add(SlotBgImg);
 
+		// Keep hotbar slots clean until populated dynamically from the player's actual tools
 		UImage* IconImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotIcon_%d"), Idx + 1), ToolIcons[Idx], FVector2D(50.f, 50.f));
+		IconImg->SetVisibility(ESlateVisibility::Collapsed);
 		if (UOverlaySlot* IconSlot = SlotOverlay->AddChildToOverlay(IconImg))
 		{
 			IconSlot->SetHorizontalAlignment(HAlign_Center);
