@@ -2279,7 +2279,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
-- [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f
+- [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/UI/WBP_TaskScreen.*`
   - **Sorun:** `UWBP_TaskScreen` alt widget olmadan doğrudan `NativePaint` ile çizim yapıyor ancak `UUserWidget` varsayılan `ESlateVisibility::SelfHitTestInvisible` görünürlüğünü `Visible` yapmadığı için Slate hit-test ızgarası fare hareketini ve sağ/sol tıkları hiç iletmiyor; tıklama klavye odağını da düşürüp `[Esc]`/`[E]` çıkışını kilitliyor.
   - **Yapılacak:**
