@@ -399,15 +399,11 @@ void FRocketYardUIBuilder::SetKeyCapLit(UBorder* Cap, bool bLit, float Glow, con
 }
 
 void FRocketYardUIBuilder::StyleGlassButton(UButton* Btn, const FLinearColor& Accent)
-=======
-void FRocketYardUIBuilder::ApplyCustomButtonTheme(UButton* Btn)
->>>>>>> 89ae928 (UI: unify AdminPanel buttons with custom theme, resize BlackMarket modal, narrow HUD bar tracks)
 {
 	if (!Btn)
 	{
 		return;
 	}
-<<<<<<< HEAD
 	FButtonStyle Style = Btn->GetStyle();
 	const FLinearColor Base = RYStyle::GlassFillHi;
 	const FLinearColor Hover(
