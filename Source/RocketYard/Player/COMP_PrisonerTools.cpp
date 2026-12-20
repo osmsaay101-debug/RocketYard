@@ -1016,20 +1016,6 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
-			else if (AMineElevator* Elevator = Cast<AMineElevator>(HitActor))
-			{
-				if (Dir.Z < -0.25f)
-				{
-					if (!bPickAxeInAxeMode)
-					{
-						Elevator->DigRockUnderCage(Prisoner(), Hit.ImpactPoint);
-					}
-					else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Asansor tabanini kazmak icin [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-					}
-				}
-			}
 			else if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
 			{
 				if (bPickAxeInAxeMode)

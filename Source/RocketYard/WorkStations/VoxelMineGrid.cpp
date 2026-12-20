@@ -179,7 +179,35 @@ void AVoxelMineGrid::BeginPlay()
 {
 	Super::BeginPlay();
 	CarveHistory.Owner = this;
+	BuildMine();
+}
 
+void AVoxelMineGrid::GetShaftWallComponents(TArray<UPrimitiveComponent*>& OutWalls) const
+{
+	OutWalls.Reset();
+	for (UProceduralMeshComponent* Chunk : SoilChunks)
+	{
+		if (Chunk)
+		{
+			OutWalls.Add(Chunk);
+		}
+	}
+	if (BedrockWallISM)
+	{
+		OutWalls.Add(BedrockWallISM);
+	}
+}
+
+void AVoxelMineGrid::Debug_BuildForEditorPicture()
+{
+	if (GetWorld() && !GetWorld()->IsGameWorld())
+	{
+		BuildMine();
+	}
+}
+
+void AVoxelMineGrid::BuildMine()
+{
 	auto ApplyGhostMat = [this](UInstancedStaticMeshComponent* Comp)
 	{
 		if (Comp && GhostMaterial)
@@ -219,7 +247,7 @@ void AVoxelMineGrid::BeginPlay()
 	RebuildAllSoilChunks();
 	RebuildVisualInstances();
 	RefreshShaftBarriers();
-	SyncElevatorDepthFromShaft();
+	SyncElevatorDepth();
 }
 
 void AVoxelMineGrid::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -427,11 +455,14 @@ bool AVoxelMineGrid::IsCellDiggable(int32 Slice, int32 X, int32 Y) const
 	{
 		return false;
 	}
-	if (X == CenterIdx && Y == CenterIdx)
-	{
-		return true;
-	}
-	return IsMineLayerSlice(Slice);
+	return IsMineLayerSlice(Slice) && !IsShaftCell(X, Y);
+}
+
+bool AVoxelMineGrid::IsShaftVoxel(int32 ix, int32 iy) const
+{
+	const int32 First = CenterIdx * SubPerBlock;
+	const int32 Last = First + SubPerBlock;
+	return ix >= First && ix <= Last && iy >= First && iy <= Last;
 }
 
 bool AVoxelMineGrid::HasAdjacentSupport(int32 Slice, int32 X, int32 Y) const
@@ -476,7 +507,7 @@ void AVoxelMineGrid::InitializeGridData()
 			for (int32 x = 0; x < GridXY; ++x)
 			{
 				const int32 Idx = CellIdx(s, x, y);
-				const bool bCenter = (x == CenterIdx && y == CenterIdx);
+				const bool bCenter = IsShaftCell(x, y);
 				if (bStartEmptyHollow)
 				{
 					const bool bOpen = bCenter || IsMineLayerSlice(s);
@@ -486,8 +517,9 @@ void AVoxelMineGrid::InitializeGridData()
 				}
 				else
 				{
-					// All center shaft column cells (Slices 0..5) start Solid so each 95% shaft dig lowers the elevator by 1 cell (260cm).
-					CellStates[Idx] = static_cast<uint8>(EVoxelCellState::Solid);
+					// G-38: the elevator's column is open to the bottom from the start
+					CellStates[Idx] = static_cast<uint8>(bCenter ? EVoxelCellState::DugSupported : EVoxelCellState::Solid);
+					CellTimberCount[Idx] = bCenter ? static_cast<uint8>(PiecesPerCell) : 0;
 					const bool bIsOre = (!bCenter && IsMineLayerSlice(s) && Rng.FRand() < OreChance);
 					CellIsOre[Idx] = bIsOre ? 1 : 0;
 					CellHealth[Idx] = bIsOre ? 5 : 1;
@@ -509,20 +541,26 @@ void AVoxelMineGrid::InitializeDensityField()
 			for (int32 ix = 0; ix < DensNX; ++ix)
 			{
 				const int32 DIdx = DensIdx(ix, iy, iz);
+				if (IsShaftVoxel(ix, iy))
+				{
+					// G-38: open from the hall to the bottom. The weak value on the edge puts the soil wall about 10 cm
+					// outside the cage (a full -1 would leave a gap of 30 cm around it).
+					const int32 First = CenterIdx * SubPerBlock;
+					const int32 Last = First + SubPerBlock;
+					const bool bEdge = (ix == First || ix == Last || iy == First || iy == Last);
+					DensityField[DIdx] = bEdge ? -0.15f : -1.0f;
+					continue;
+				}
 				if (iz == 0)
 				{
-					// Top of Room 1 shaft plug starts open so the surface is naturally lumpy at Z = 0..-52cm
 					DensityField[DIdx] = -1.0f;
 					continue;
 				}
 
 				if (bStartEmptyHollow)
 				{
-					const int32 sx = FMath::Clamp(ix / SubPerBlock, 0, GridXY - 1);
-					const int32 sy = FMath::Clamp(iy / SubPerBlock, 0, GridXY - 1);
 					const int32 sz = FMath::Clamp(iz / SubPerBlock, 0, NumSlices - 1);
-					const bool bOpen = (sx == CenterIdx && sy == CenterIdx) || IsMineLayerSlice(sz);
-					DensityField[DIdx] = bOpen ? -1.0f : 1.0f;
+					DensityField[DIdx] = IsMineLayerSlice(sz) ? -1.0f : 1.0f;
 					continue;
 				}
 
@@ -551,8 +589,8 @@ void AVoxelMineGrid::CreateSoilChunkComponents()
 	}
 	SoilChunks.Reset();
 
-	// 27 chunks for the 3 mine layers (3 layers x 3x3 chunks) + 1 chunk for center elevator shaft (Slice 0, 2, 4) = 28 chunks
-	for (int32 i = 0; i < 28; ++i)
+	// 3x3 chunks for each of the 3 mine floors + one for the shaft's walls between the floors
+	for (int32 i = 0; i <= NumFloorChunks; ++i)
 	{
 		const FName CompName(*FString::Printf(TEXT("SoilChunk_%d"), i));
 		UProceduralMeshComponent* PMC = NewObject<UProceduralMeshComponent>(this, CompName);
@@ -745,7 +783,7 @@ void AVoxelMineGrid::RebuildSoilChunk(int32 ChunkIndex)
 		}
 	};
 
-	if (ChunkIndex < 27)
+	if (ChunkIndex < NumFloorChunks)
 	{
 		const int32 LayerIdx = ChunkIndex / 9; // 0, 1, 2
 		const int32 Slice = 1 + LayerIdx * 2;  // 1, 3, 5
@@ -773,21 +811,16 @@ void AVoxelMineGrid::RebuildSoilChunk(int32 ChunkIndex)
 	}
 	else
 	{
-		// Chunk 27: Vertical center elevator shaft column through Slices 0, 2, 4!
-		const int32 XStart = CenterIdx * SubPerBlock;
-		const int32 XEnd   = XStart + SubPerBlock;
-		const int32 YStart = CenterIdx * SubPerBlock;
-		const int32 YEnd   = YStart + SubPerBlock;
-
+		// G-38: the shaft is open, so only its soil wall is left to draw where it passes the rock between the floors
+		const int32 First = CenterIdx * SubPerBlock - 1;
+		const int32 Last = First + SubPerBlock + 1;
 		for (int32 Slice : { 0, 2, 4 })
 		{
-			const int32 ZStart = Slice * SubPerBlock;
-			const int32 ZEnd   = ZStart + SubPerBlock;
-			for (int32 iz = ZStart; iz < ZEnd; ++iz)
+			for (int32 iz = Slice * SubPerBlock; iz < (Slice + 1) * SubPerBlock; ++iz)
 			{
-				for (int32 iy = YStart; iy < YEnd; ++iy)
+				for (int32 iy = First; iy <= Last; ++iy)
 				{
-					for (int32 ix = XStart; ix < XEnd; ++ix)
+					for (int32 ix = First; ix <= Last; ++ix)
 					{
 						AddVoxelCube(ix, iy, iz);
 					}
@@ -818,7 +851,7 @@ void AVoxelMineGrid::RebuildChunksOverlappingLocalBounds(const FVector& LocalMin
 	const float HalfWidth = (static_cast<float>(GridXY) * 0.5f) * BlockSizeCm;
 	const float ChunkSpan = static_cast<float>(ChunkCellsXY) * BlockSizeCm; // 780cm
 
-	for (int32 ChunkIdx = 0; ChunkIdx < 27; ++ChunkIdx)
+	for (int32 ChunkIdx = 0; ChunkIdx < NumFloorChunks; ++ChunkIdx)
 	{
 		const int32 LayerIdx = ChunkIdx / 9;
 		const int32 Slice = 1 + LayerIdx * 2;
@@ -842,12 +875,11 @@ void AVoxelMineGrid::RebuildChunksOverlappingLocalBounds(const FVector& LocalMin
 		}
 	}
 
-	// Chunk 27: Center Shaft Column
-	const float SMin = -BlockSizeCm * 0.5f;
-	const float SMax =  BlockSizeCm * 0.5f;
-	if (!(LocalMax.X < SMin || LocalMin.X > SMax || LocalMax.Y < SMin || LocalMin.Y > SMax))
+	// The shaft's walls between the floors
+	const float WallHalf = BlockSizeCm * 0.5f + VoxelStepCm();
+	if (LocalMax.X >= -WallHalf && LocalMin.X <= WallHalf && LocalMax.Y >= -WallHalf && LocalMin.Y <= WallHalf)
 	{
-		RebuildSoilChunk(27);
+		RebuildSoilChunk(NumFloorChunks);
 	}
 }
 
@@ -884,6 +916,10 @@ void AVoxelMineGrid::ApplyCarveSphereLocal(const FVoxelCarveOp& Op, bool bRebuil
 		{
 			for (int32 ix = IXMin; ix <= IXMax; ++ix)
 			{
+				if (IsShaftVoxel(ix, iy))
+				{
+					continue; // the elevator's column stays as it is, also when a cave-in refills the soil beside it
+				}
 				const FVector VPos = VoxelLocalPos(ix, iy, iz);
 				const float Dist = FVector::Dist(VPos, LocalCenter);
 				if (Dist > RadiusCm)
@@ -1002,6 +1038,26 @@ void AVoxelMineGrid::BuildBedrockShell()
 	}
 	BedrockWallISM->ClearInstances();
 
+	// G-38: the blocks bulge past their 260 cm cell, so the ones around the shaft stand back until their face clears the
+	// elevator's column (the cage is 253 cm wide)
+	const FBox BlockBox = BedrockWallISM->GetStaticMesh() ? BedrockWallISM->GetStaticMesh()->GetBoundingBox() : FBox(FVector(-130.f), FVector(130.f));
+	auto KeepShaftClear = [this, &BlockBox](FTransform Xform, int32 X, int32 Y) -> FTransform
+	{
+		const int32 DX = X - CenterIdx;
+		const int32 DY = Y - CenterIdx;
+		if (FMath::Abs(DX) > 1 || FMath::Abs(DY) > 1)
+		{
+			return Xform;
+		}
+		constexpr float ClearHalf = 133.f;
+		const FBox Placed = BlockBox.TransformBy(Xform);
+		FVector Push = FVector::ZeroVector;
+		if (DX != 0) { Push.X = DX > 0 ? FMath::Max(0.f, ClearHalf - Placed.Min.X) : FMath::Min(0.f, -ClearHalf - Placed.Max.X); }
+		if (DY != 0) { Push.Y = DY > 0 ? FMath::Max(0.f, ClearHalf - Placed.Min.Y) : FMath::Min(0.f, -ClearHalf - Placed.Max.Y); }
+		Xform.AddToTranslation(Push);
+		return Xform;
+	};
+
 	auto OrganicRockXform = [this](int32 Slice, int32 X, int32 Y) -> FTransform
 	{
 		const uint32 Hash = static_cast<uint32>((Slice + 7) * 73856093u ^ (X + 19) * 19349663u ^ (Y + 31) * 83492791u);
@@ -1016,7 +1072,12 @@ void AVoxelMineGrid::BuildBedrockShell()
 	{
 		for (int32 x = 0; x < GridXY; ++x)
 		{
-			BedrockWallISM->AddInstance(OrganicRockXform(NumSlices, x, y));
+			FTransform Xform = OrganicRockXform(NumSlices, x, y);
+			if (IsShaftCell(x, y))
+			{
+				Xform.AddToTranslation(FVector(0.f, 0.f, -30.f)); // its bulge would stick into the cage at the lowest stop
+			}
+			BedrockWallISM->AddInstance(Xform);
 		}
 	}
 
@@ -1046,7 +1107,7 @@ void AVoxelMineGrid::BuildBedrockShell()
 				{
 					continue;
 				}
-				BedrockWallISM->AddInstance(OrganicRockXform(s, x, y));
+				BedrockWallISM->AddInstance(KeepShaftClear(OrganicRockXform(s, x, y), x, y));
 			}
 		}
 	}
@@ -1200,7 +1261,7 @@ bool AVoxelMineGrid::IsLayerCompleted(int32 LayerNum) const
 
 void AVoxelMineGrid::RefreshShaftBarriers()
 {
-	auto UpdateBarrierPair = [](UStaticMeshComponent* Mesh, UTextRenderComponent* Text, int32 LayerNum, int32 DoneCount, int32 ReqCount, bool bLocked)
+	auto UpdateBarrierPair = [](UStaticMeshComponent* Mesh, UTextRenderComponent* Text, int32 LayerNum, int32 DoneCount, int32 ReqCount, bool bLocked, bool bShowText)
 	{
 		if (Mesh)
 		{
@@ -1209,7 +1270,7 @@ void AVoxelMineGrid::RefreshShaftBarriers()
 		}
 		if (Text)
 		{
-			Text->SetVisibility(bLocked);
+			Text->SetVisibility(bLocked && bShowText);
 			Text->SetText(FText::FromString(FString::Printf(TEXT("GIRILMEZ\n-%d. KAT: %d / %d"), LayerNum, DoneCount, ReqCount)));
 		}
 	};
@@ -1217,12 +1278,12 @@ void AVoxelMineGrid::RefreshShaftBarriers()
 	const int32 Done1 = CountCompletedCellsInLayer(1);
 	const int32 Req1 = GetRequiredCellsForLayer(1);
 	const bool bLocked1 = !IsLayerCompleted(1);
-	UpdateBarrierPair(ShaftBarrierLayer1Mesh.Get(), ShaftBarrierLayer1Text.Get(), 1, Done1, Req1, bLocked1);
+	UpdateBarrierPair(ShaftBarrierLayer1Mesh.Get(), ShaftBarrierLayer1Text.Get(), 1, Done1, Req1, bLocked1, true);
 
 	const int32 Done2 = CountCompletedCellsInLayer(2);
 	const int32 Req2 = GetRequiredCellsForLayer(2);
 	const bool bLocked2 = !IsLayerCompleted(2);
-	UpdateBarrierPair(ShaftBarrierLayer2Mesh.Get(), ShaftBarrierLayer2Text.Get(), 2, Done2, Req2, bLocked2);
+	UpdateBarrierPair(ShaftBarrierLayer2Mesh.Get(), ShaftBarrierLayer2Text.Get(), 2, Done2, Req2, bLocked2, !bLocked1); // one text at a time: both are seen down the open shaft
 }
 
 void AVoxelMineGrid::RebuildVisualInstances()
@@ -1292,6 +1353,28 @@ void AVoxelMineGrid::RebuildVisualInstances()
 				const FTransform RockXform(FRotator(0.f, Yaw, 0.f), Center - FVector(0.f, 0.f, 118.f), FVector(FMath::Lerp(0.55f, 1.15f, HpRatio)));
 				OreX.Add(RockXform);
 				OreInstanceToCell.Add(Idx);
+			}
+		}
+		else if (IsShaftCell(x, y))
+		{
+			// G-38: the shaft's frame stands in its wall, just outside the cage (half width 127 cm): a post in every corner,
+			// a ring of beams at every cell and two lanterns on each floor
+			if (s > 0)
+			{
+				const float Edge = 142.f;
+				for (int32 p = 0; p < 4; ++p)
+				{
+					PostX.Add(FTransform(FRotator::ZeroRotator, Center + FVector((p & 1) ? Edge : -Edge, (p & 2) ? Edge : -Edge, 0.f), FVector(1.f, 1.f, 1.25f)));
+				}
+				for (int32 b = 0; b < 4; ++b)
+				{
+					BeamX.Add(FTransform(FRotator(0.f, BeamYaws[b], 0.f), Center + BeamOffsets[b].GetSignVector() * FVector(b >= 2 ? Edge : 0.f, b < 2 ? Edge : 0.f, 118.f), FVector(1.27f, 1.f, 1.f)));
+				}
+				if (IsMineLayerSlice(s))
+				{
+					LampX.Add(FTransform(FRotator::ZeroRotator, Center + FVector(0.f, -Edge, 108.f), FVector::OneVector));
+					LampX.Add(FTransform(FRotator::ZeroRotator, Center + FVector(0.f, Edge, 108.f), FVector::OneVector));
+				}
 			}
 		}
 		else if (State == EVoxelCellState::DugSupported)
@@ -1367,82 +1450,16 @@ void AVoxelMineGrid::RebuildVisualInstances()
 	RefreshShaftBarriers();
 }
 
-void AVoxelMineGrid::SyncElevatorDepthFromShaft()
+void AVoxelMineGrid::SyncElevatorDepth()
 {
-	if (!HasAuthority() || !LinkedElevator || CellStates.Num() != TotalCells)
+	if (!HasAuthority() || !LinkedElevator)
 	{
 		return;
 	}
-
-	int32 ContiguousShaftDug = 0;
-	for (int32 s = 0; s < NumSlices; ++s)
-	{
-		const int32 Idx = CellIdx(s, CenterIdx, CenterIdx);
-		if (CellStates[Idx] != static_cast<uint8>(EVoxelCellState::Solid))
-		{
-			ContiguousShaftDug = s + 1;
-		}
-		else
-		{
-			break;
-		}
-	}
-
-	const float NewDugDepth = static_cast<float>(ContiguousShaftDug) * BlockSizeCm;
-	if (NewDugDepth > LinkedElevator->DugDepthCm + 1.f)
-	{
-		if (bStartEmptyHollow)
-		{
-			LinkedElevator->DugDepthCm = NewDugDepth;
-		}
-		else
-		{
-			LinkedElevator->AddDugDepthCm(NewDugDepth - LinkedElevator->DugDepthCm);
-		}
-	}
-}
-
-bool AVoxelMineGrid::DigNextShaftBlockUnderElevator(ACH_Prisoner* Miner)
-{
-	if (!HasAuthority() || !Miner || CellStates.Num() != TotalCells || DensityField.Num() != (DensNX * DensNY * DensNZ))
-	{
-		return false;
-	}
-
-	// Find first solid soil voxel down the exact elevator shaft centerline (ix=22, iy=22)
-	const int32 CX = CenterIdx * SubPerBlock + 2;
-	const int32 CY = CenterIdx * SubPerBlock + 2;
-	for (int32 iz = 1; iz < DensNZ - 1; ++iz)
-	{
-		if (DensityField[DensIdx(CX, CY, iz)] >= 0.f)
-		{
-			const int32 VoxelSlice = iz / SubPerBlock;
-			if ((VoxelSlice >= 2 && !IsLayerCompleted(1)) || (VoxelSlice >= 4 && !IsLayerCompleted(2)))
-			{
-				const int32 LockedLayer = (VoxelSlice >= 4 && !IsLayerCompleted(2)) ? 2 : 1;
-				const int32 Done = CountCompletedCellsInLayer(LockedLayer);
-				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-						TEXT("GIRILMEZ! -%d. Kattaki tum hucreler tamamlanmadan asagi kazamazsin! (%d / %d)"),
-						LockedLayer, Done, GridXY * GridXY)), ENotifySeverity::Warning);
-				}
-				return false;
-			}
-			const FVector LocalHit = VoxelLocalPos(CX, CY, iz);
-			const FVector WorldPos = GetActorTransform().TransformPosition(LocalHit);
-			QueueCarveSphere(LocalHit, 96.f, false);
-			Multicast_PlayMineFX(WorldPos, 0);
-			EvaluateCellsInCarveRadius(Miner, LocalHit, 96.f, WorldPos);
-			return true;
-		}
-	}
-
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
-	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("En derin 3. katmana ulastin! Artik yanlara dogru serbestce kazabilirsin!")), ENotifySeverity::Success);
-	}
-	return false;
+	// The shaft is open, but the cage stops above the GIRILMEZ barrier: floor 2 opens when floor 1 is done, 3 after 2
+	const int32 OpenFloors = !IsLayerCompleted(1) ? 1 : !IsLayerCompleted(2) ? 2 : 3;
+	LinkedElevator->DugDepthCm = FMath::Max(LinkedElevator->DugDepthCm, static_cast<float>(OpenFloors) * 2.f * BlockSizeCm);
+	LinkedElevator->UnlockFloor(OpenFloors);
 }
 
 void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* HitComp, int32 HitInstanceIndex, const FVector& HitWorldLoc)
@@ -1472,8 +1489,8 @@ void AVoxelMineGrid::HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* 
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("GIRILMEZ! -%d. Kattaki tum hucreler tamamlanmadan asagi kazamazsin! (%d / %d)"),
-				LockedLayer, Done, GridXY * GridXY)), ENotifySeverity::Warning);
+				TEXT("GIRILMEZ! -%d. kat tamamlanmadan alt kata inilmez! (%d / %d)"),
+				LockedLayer, Done, GetRequiredCellsForLayer(LockedLayer))), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -1569,18 +1586,6 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 			OreDrop.BaseValue = 35;
 			OreDrop.Quantity = 2;
 		}
-		// F5-06 co-op (server): legal ore drops one more when someone else digs here too
-		FString CoopText;
-		if (!bContraband)
-		{
-			const URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this);
-			if (const AController* Partner = Coop ? Coop->FindPartner(Miner->GetController(), EWorkJobType::Mining, Miner->GetActorLocation(),
-				URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Mining), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Mining)) : nullptr)
-			{
-				OreDrop.Quantity += 1;
-				CoopText = URYWorkCoopSubsystem::CoopSuffix(1, Partner);
-			}
-		}
 		else if (LayerNum == 2)
 		{
 			OreDrop.ItemId = FName(TEXT("MineRuby"));
@@ -1598,6 +1603,18 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 			OreDrop.BaseValue = 400;
 			OreDrop.Quantity = 1;
 			bContraband = true;
+		}
+		// F5-06 co-op (server): legal ore drops one more when someone else digs here too
+		FString CoopText;
+		if (!bContraband)
+		{
+			const URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this);
+			if (const AController* Partner = Coop ? Coop->FindPartner(Miner->GetController(), EWorkJobType::Mining, Miner->GetActorLocation(),
+				URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Mining), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Mining)) : nullptr)
+			{
+				OreDrop.Quantity += 1;
+				CoopText = URYWorkCoopSubsystem::CoopSuffix(1, Partner);
+			}
 		}
 
 		const FVector DropLoc = GetActorTransform().TransformPosition(CellLocalCenter(s, x, y));
@@ -1673,9 +1690,6 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 	const int32 SMax = FMath::Clamp(FMath::FloorToInt((-LocalCenter.Z + RadiusCm) / BlockSizeCm),             0, NumSlices - 1);
 
 	bool bVisualsDirty = false;
-	bool bShaftDirty = false;
-	bool bShowedBreakMsg = false;
-	int32 ShaftProgressPct = -1;
 
 	for (int32 s = SMin; s <= SMax; ++s)
 	{
@@ -1693,23 +1707,9 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 					continue;
 				}
 
-				const bool bCenterShaft = (x == CenterIdx && y == CenterIdx);
 				const float CoreFrac = ComputeCellCoreExcavatedFraction(s, x, y);
 				const float WholeFrac = ComputeCellExcavatedFraction(s, x, y);
-
-				if (bCenterShaft)
-				{
-					// Shaft plugs directly beneath the elevator must be excavated >= 95% before elevator descends!
-					if (CoreFrac < 0.95f)
-					{
-						if (CoreFrac >= 0.03f)
-						{
-							ShaftProgressPct = FMath::Max(ShaftProgressPct, FMath::Clamp(FMath::RoundToInt(CoreFrac * 100.f), 1, 94));
-						}
-						continue;
-					}
-				}
-				else if (CoreFrac < 0.13f && WholeFrac < 0.25f)
+				if (CoreFrac < 0.13f && WholeFrac < 0.25f)
 				{
 					continue;
 				}
@@ -1728,21 +1728,14 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 					if (PC)
 					{
 						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Danger);
-						bShowedBreakMsg = true;
 					}
 					continue;
 				}
 
-				CellStates[Idx] = static_cast<uint8>(bCenterShaft ? EVoxelCellState::DugSupported : EVoxelCellState::DugUnsupported);
+				CellStates[Idx] = static_cast<uint8>(EVoxelCellState::DugUnsupported);
 				if (CellTimberCount.IsValidIndex(Idx))
 				{
-					CellTimberCount[Idx] = bCenterShaft ? static_cast<uint8>(PiecesPerCell) : 0;
-				}
-				if (bCenterShaft)
-				{
-					// Clear full 260cm shaft width cleanly so 259cm elevator cage never snags!
-					QueueCarveSphere(CellLocalCenter(s, x, y), 195.f, false);
-					bShaftDirty = true;
+					CellTimberCount[Idx] = 0;
 				}
 				bVisualsDirty = true;
 				Multicast_PlayMineFX(HitWorldLoc, 1);
@@ -1751,32 +1744,15 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 				if (PC)
 				{
-					bShowedBreakMsg = true;
-					if (bCenterShaft)
-					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Saft %95+ acildi! (+Tas) Asansor artik bir alt kata inebilir!")), ENotifySeverity::Success);
-					}
-					else
-					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
-					}
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bolum acildi (+Tas)! Ilerlemeden once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Success);
 				}
 			}
 		}
 	}
 
-	if (!bShowedBreakMsg && ShaftProgressPct > 0 && PC)
-	{
-		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("SAFT %%%d / %%95"), ShaftProgressPct)), FMath::Clamp(ShaftProgressPct / 95.f, 0.f, 1.f));
-	}
-
 	if (bVisualsDirty)
 	{
 		RebuildVisualInstances();
-	}
-	if (bShaftDirty)
-	{
-		SyncElevatorDepthFromShaft();
 	}
 }
 
@@ -1862,6 +1838,7 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 		CellStates[TargetCell] = static_cast<uint8>(EVoxelCellState::DugSupported);
 	}
 	RebuildVisualInstances();
+	SyncElevatorDepth();
 
 	Multicast_PlayMineFX(GetActorTransform().TransformPosition(CellLocalCenter(s, x, y)), 2);
 
@@ -1874,7 +1851,7 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 			if (LayerNum > 0 && IsLayerCompleted(LayerNum))
 			{
 				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-					TEXT("-%d. Kat acilis hedefi tamamlandi (%d/%d)! Alt kata giden GIRILMEZ bariyeri acildi!"),
+					TEXT("-%d. Kat acilis hedefi tamamlandi (%d/%d)! GIRILMEZ bariyeri acildi, asansor alt kata iniyor artik!"),
 					LayerNum, CountCompletedCellsInLayer(LayerNum), LayerReq)), ENotifySeverity::Success);
 			}
 			else
