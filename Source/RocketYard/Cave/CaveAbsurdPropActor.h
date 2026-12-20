@@ -19,7 +19,8 @@ enum class ECaveAbsurdPropType : uint8
 	SlipperyOilCan		UMETA(DisplayName = "Kaygan Yag Tenekesi"),
 	FoolsDiamond		UMETA(DisplayName = "Sahte Elmas ($1)"),
 	OldPrisonRadio		UMETA(DisplayName = "Eski Hapishane Radyosu"),
-	GoldenTooth			UMETA(DisplayName = "Altin Dis Antika")
+	GoldenTooth			UMETA(DisplayName = "Altin Dis Antika"),
+	SnareDrum			UMETA(DisplayName = "Trampet")
 };
 
 UCLASS(Blueprintable)
@@ -31,6 +32,7 @@ public:
 	ACaveAbsurdPropActor();
 
 	virtual void BeginPlay() override;
+	virtual void OnConstruction(const FTransform& Transform) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|CaveProps")
@@ -60,8 +62,14 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|CaveProps")
 	TObjectPtr<USoundBase> AirhornSound;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|CaveProps")
+	TObjectPtr<USoundBase> SnareDrumSound;
+
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayAirhornBlast();
+
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlaySnareDrum();
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;

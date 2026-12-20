@@ -1,0 +1,2 @@
+Name,GridSize,CellSizeCm,CorridorHeightCm,ExtraLoopChance,NumDigPockets,UnstablePocketChance,HitsPerPocket,StonePerHit,StoneBonusOnBreak,WoodPerSupportPiece,BaseLootChance,DeepLootChanceBonus
+Default,11,460,350,0.18,22,0.30,4,1,2,0,0.55,0.35
