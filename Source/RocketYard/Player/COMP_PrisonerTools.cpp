@@ -90,8 +90,10 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 	if (RodFinder.Succeeded()) { ToolMesh_FishingRod = RodFinder.Object; }
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ReelFinder(TEXT("/Game/Art/Tools/SM_FishingRod_Reel.SM_FishingRod_Reel"));
 	if (ReelFinder.Succeeded()) { ToolMesh_FishingReel = ReelFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeadlampFinder(TEXT("/Game/Art/Tools/SM_Tool_Headlamp.SM_Tool_Headlamp"));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FlashFinder(TEXT("/Game/Art/Tools/SM_Tool_Flashlight.SM_Tool_Flashlight"));
-	if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
+	if (HeadlampFinder.Succeeded()) { ToolMesh_Flashlight = HeadlampFinder.Object; }
+	else if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
@@ -577,7 +579,7 @@ void UCOMP_PrisonerTools::HandleEquipSlot2() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleEquipSlot3() { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); }
 
-void UCOMP_PrisonerTools::HandleEquipSlot4() { Server_EquipToolSlot(EquippedToolSlot == 4 ? 0 : 4); }
+void UCOMP_PrisonerTools::HandleEquipSlot4() { Server_ToggleFlashlight(); }
 
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
@@ -1078,35 +1080,32 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return;
 	}
-	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 4);
+	// Hands-free headlamp: slot 4 toggles the headlamp without putting away the held tool
+	if (NewSlot == 4)
+	{
+		Server_ToggleFlashlight_Implementation();
+		return;
+	}
+	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
 	if (EquippedToolSlot != 3 && ActiveFishingBobber)
 	{
 		ActiveFishingBobber->Destroy();
 		ActiveFishingBobber = nullptr;
 	}
-	// G-01: the beam burns only with the flashlight in the hand; another tool or empty hands put it out
-	bFlashlightOn = (EquippedToolSlot == 4) && bFlashlightSwitchOn;
 	RefreshEquippedToolVisuals();
 }
 
 void UCOMP_PrisonerTools::Server_ToggleFlashlight_Implementation()
 {
-	// G-01: the client only says "T pressed"; the server decides. One press per cooldown, none while tased.
+	// Hands-free headlamp: works with any tool in hand or empty hands, one press per cooldown, none while tased.
 	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
 	if (Prisoner()->bIsTased || (LastFlashlightToggleTime >= 0.0 && Now - LastFlashlightToggleTime < FlashlightToggleCooldown))
 	{
 		return;
 	}
 	LastFlashlightToggleTime = Now;
-	if (EquippedToolSlot != 4)
-	{
-		// Another tool or empty hands: T takes the flashlight out and switches it on
-		bFlashlightSwitchOn = true;
-		Server_EquipToolSlot_Implementation(4);
-		return;
-	}
-	bFlashlightSwitchOn = !bFlashlightSwitchOn;
-	bFlashlightOn = bFlashlightSwitchOn;
+	bFlashlightOn = !bFlashlightOn;
+	bFlashlightSwitchOn = bFlashlightOn;
 	RefreshEquippedToolVisuals();
 }
 
@@ -1194,10 +1193,6 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = ToolMesh_FishingRod;
 				BaseToolRelRot = FRotator(-20.f, 0.f, -4.f);
 				break;
-			case 4:
-				TargetMesh = ToolMesh_Flashlight;
-				BaseToolRelRot = FRotator(-82.f, -14.f, 0.f);
-				break;
 			default:
 				TargetMesh = nullptr;
 				break;
@@ -1264,27 +1259,15 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	if (Prisoner()->FlashlightBeam)
 	{
 		Prisoner()->FlashlightBeam->SetVisibility(bFlashlightOn);
-		// G-02: seen from outside (others' screens, third person) the beam leaves the flashlight's lens in the hand;
-		// in your own first-person view it stays on the camera, so it lights where you look
-		UStaticMeshComponent* Tool = Prisoner()->EquippedToolMesh;
-		const bool bBeamOnTool = bToolOnBody && EquippedToolSlot == 4 && Tool && Tool->GetStaticMesh() && HeldFloppingFish == nullptr;
-		USceneComponent* BeamParent = bBeamOnTool ? static_cast<USceneComponent*>(Tool) : static_cast<USceneComponent*>(Prisoner()->FirstPersonCamera);
+		// Hands-free headlamp: beam always shines straight from the forehead/camera direction
+		USceneComponent* BeamParent = Prisoner()->FirstPersonCamera.Get();
 		if (BeamParent && Prisoner()->FlashlightBeam->GetAttachParent() != BeamParent)
 		{
 			Prisoner()->FlashlightBeam->AttachToComponent(BeamParent, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
 			Prisoner()->FlashlightBeam->SetAbsolute(false, false, true);
 			Prisoner()->FlashlightBeam->SetWorldScale3D(FVector::OneVector);
-			if (bBeamOnTool)
-			{
-				// The flashlight's lens is the top of the mesh (+Z, the shaft); a spot light shines along its +X
-				Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(
-					FVector(0.f, 0.f, Tool->GetStaticMesh()->GetBoundingBox().Max.Z), FRotator(90.f, 0.f, 0.f));
-			}
-			else
-			{
-				Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(FVector(54.f, 16.f, -13.f), FRotator::ZeroRotator);
-			}
 		}
+		Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(FVector(20.f, 0.f, 10.f), FRotator::ZeroRotator);
 		// F7-07: eight shadowed beams would cost more than all the island's lights; the beam you hold keeps its shadows
 		const bool bOwnBeam = Prisoner()->IsLocallyControlled();
 		if (Prisoner()->FlashlightBeam->CastShadows != bOwnBeam)

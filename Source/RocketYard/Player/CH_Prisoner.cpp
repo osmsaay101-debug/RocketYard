@@ -163,7 +163,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
-	FlashlightBeam->SetRelativeLocation(FVector(54.f, 16.f, -13.f)); // just past the held flashlight's lens
+	FlashlightBeam->SetRelativeLocation(FVector(20.f, 0.f, 10.f)); // forehead headlamp position
 	FlashlightBeam->SetIntensityUnits(ELightUnits::Lumens);
 	FlashlightBeam->SetIntensity(UCOMP_PrisonerTools::FlashlightLumens);
 	FlashlightBeam->SetAttenuationRadius(UCOMP_PrisonerTools::FlashlightRadius);
@@ -172,6 +172,20 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	FlashlightBeam->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
 	FlashlightBeam->SetCastShadows(false); // F7-07: only the local player's own beam casts shadows (COMP_PrisonerTools)
 	FlashlightBeam->SetVisibility(false);
+
+	HeadlampMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadlampMesh"));
+	HeadlampMesh->SetupAttachment(GetMesh(), FName(TEXT("Head")));
+	HeadlampMesh->SetAbsolute(false, false, true);
+	HeadlampMesh->SetWorldScale3D(FVector::OneVector);
+	HeadlampMesh->SetRelativeLocation(FVector(0.f, 0.08f, 0.02f));
+	HeadlampMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	HeadlampMesh->SetCastShadow(false);
+	HeadlampMesh->SetOwnerNoSee(true);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeadlampFinder(TEXT("/Game/Art/Tools/SM_Tool_Headlamp.SM_Tool_Headlamp"));
+	if (HeadlampFinder.Succeeded())
+	{
+		HeadlampMesh->SetStaticMesh(HeadlampFinder.Object);
+	}
 
 	ProximityVOIPTalker = CreateDefaultSubobject<UVOIPTalker>(TEXT("ProximityVOIPTalker"));
 
@@ -1004,5 +1018,9 @@ void ACH_Prisoner::ApplyCameraPerspective()
 	if (ChestCardText)
 	{
 		ChestCardText->SetOwnerNoSee(!bIsThirdPerson);
+	}
+	if (HeadlampMesh)
+	{
+		HeadlampMesh->SetOwnerNoSee(!bIsThirdPerson);
 	}
 }

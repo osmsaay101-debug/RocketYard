@@ -332,17 +332,19 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 2. Update 4 Square Hotbar Slots Active Frame
+			// 2. Update 4 Square Hotbar Slots Active Frame (slot 4 = hands-free Headlamp on/off state)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
 			const bool bAxeMode = Prisoner->IsPickAxeInAxeMode();
-			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode)
+			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
+			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode || bHeadlampOn != CachedFlashlightOn)
 			{
 				CachedEquippedSlot = ToolSlot;
 				CachedAxeMode = bAxeMode;
+				CachedFlashlightOn = bHeadlampOn;
 
 				for (int32 Idx = 0; Idx < HotbarSlotBgs.Num(); ++Idx)
 				{
-					const bool bActive = (ToolSlot == (Idx + 1));
+					const bool bActive = (Idx == 3) ? bHeadlampOn : (ToolSlot == (Idx + 1));
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
 						BgImg->SetColorAndOpacity(bActive ? FLinearColor(1.f, 0.88f, 0.55f, 1.f) : FLinearColor::White);

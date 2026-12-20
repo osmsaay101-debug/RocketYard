@@ -121,6 +121,8 @@ public:
 	float GetFishingSweetSpotBonus() const { return ToolsComponent->GetFishingSweetSpotBonus(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	float GetFlashlightRangeMultiplier() const { return ToolsComponent->GetFlashlightRangeMultiplier(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
+	bool IsFlashlightOn() const { return ToolsComponent ? ToolsComponent->IsFlashlightLit() : false; }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
 	AFishingBobber* GetActiveFishingBobber() const { return ToolsComponent->GetActiveFishingBobber(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
@@ -321,6 +323,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
+
+	/** Hands-free headlamp worn on the prisoner's forehead (visible in 3rd-person and to co-op teammates). */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMeshComponent> HeadlampMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Voice")
 	TObjectPtr<UVOIPTalker> ProximityVOIPTalker;

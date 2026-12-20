@@ -110,7 +110,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 
 	UpgToolSlotBgs.Empty();
 	UpgToolLvTexts.Empty();
-	const TCHAR* UpgToolNames[4] = { TEXT("KAZMA / BALTA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("EL FENERI") };
+	const TCHAR* UpgToolNames[4] = { TEXT("KAZMA / BALTA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("KAFA ISIGI") };
 	for (int32 t = 0; t < 4; ++t)
 	{
 		UButton* ToolBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *FString::Printf(TEXT("Btn_UpgTool_%d"), t));
