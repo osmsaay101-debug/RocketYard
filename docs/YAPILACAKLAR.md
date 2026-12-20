@@ -2243,6 +2243,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Not: 2. ve 3. kattaki cevher kırılınca yakut/elmas yerine boş eşya düşüyordu (F5-06'dan beri); düzeldi.
   - ⚠️ Kısmen: oyunda denenmedi. `test_g05_elevator_hatch.py` kalkan kapağı, `test_f4_04_elevator.py` eski kazmayı deniyor; güncellenmedi.
 
+- [ ] **G-39** Maden asansörü başka kattan çağrılabilsin — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-39-asansor-cagirma
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/MineElevator.*`
+  - **Sorun:** Asansör yalnızca kafesin içindeki düğmelerden çalışıyor; kafes başka kattayken salonda ya da altta kalan onu getiremiyor.
+  - **Yapılacak:**
+    1. Salonda ve üç katta çağırma düğmesi olsun.
+    2. Kararı sunucu versin: mesafe sunucuda ölçülür, kafes hareket ederken çağrılmaz, kilitli kata çağrılmaz.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Editörde düğmeler yerinde, önü açık.
+    - [ ] Oyunda denendi (2 oyuncu).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
