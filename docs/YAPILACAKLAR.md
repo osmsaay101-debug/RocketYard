@@ -2263,6 +2263,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Harita ve maden kurulurken kayıtta "usage flag" uyarısı yok.
     - [ ] Oyunda iskelet, fener ve bitkiler renkli.
 
+- [ ] **G-41** Yeni maden denemesi: dilimli tüneller, çatırdayan tavan ve canavarlar (test haritası) — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-41-tunel-madeni
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/TunnelMine.*`, `AI_And_Events/MineCreature.*`, `Content/Maps/TestMaps/Map_Test_Mine.umap`
+  - **Sorun:** Serbest kazılan toprakta oyuncu iskelet kurmadan dar tünelle ilerleyebiliyor; yüzdeyle engellemek ya toprağın içine iskelet kurduruyor ya da kaçağı açık bırakıyor.
+  - **Yapılacak:**
+    1. Tek kat: ortada asansör boşluğu, ana galeri ve beş tünel. Tünel dilim dilim kazılır; çatlağa vurmak hızlı kazar.
+    2. Açılan dilimin tavanı süreyle çatırdar; iki direk ve bir kiriş takılmazsa çöker. Desteksiz dilimin ilerisi kazılmaz.
+    3. Birkaç basit canavar: tünel faresi, yarasa, taş yengeç.
+    4. Süreler, dilim sayısı, ödül ve canavar sayıları DataTable'dan okunur. Şimdiki maden yerinde kalır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Test haritası editörde kuruluyor; tünel, destek ve canavarlar resimde doğru görünüyor.
+    - [ ] Oyunda denendi (2 oyuncu).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
