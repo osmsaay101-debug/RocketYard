@@ -1,6 +1,7 @@
 // Rocket Yard - G-42: Daily procedural labyrinth mine (monster-free, pure sense of direction,
-// detailed organic cave matching Map_Island_Main, optional timber support frames on unstable
-// deep pockets, diggable stone pockets dropping stone + chance-based contraband/absurd loot).
+// watertight 3D volumetric Marching-Tetrahedra cave matching Map_Island_Main, spacious central
+// elevator hall, optional timber support frames on unstable deep pockets, diggable stone pockets
+// stocked at 120% of today's Stone quota + chance-based contraband/absurd loot).
 #pragma once
 
 #include "CoreMinimal.h"
@@ -27,22 +28,20 @@ struct FLabyrinthMineRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** Odd grid size (7..15). Center (GridSize/2, GridSize/2) is the elevator hall. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 GridSize = 11;
+	/** Odd grid size (7..11). Center (GridSize/2, GridSize/2) is the spacious elevator hall. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 GridSize = 9;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float CellSizeCm = 460.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float CorridorHeightCm = 350.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float CorridorHeightCm = 320.f;
 	/** Chance to carve extra openings between adjacent cells to create loops and branches. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float ExtraLoopChance = 0.18f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float ExtraLoopChance = 0.20f;
 	/** Number of diggable stone pockets scattered through corridors, dead-ends, and caverns. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 NumDigPockets = 22;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 NumDigPockets = 16;
 	/** Fraction of deep pockets (Depth >= 3) that require a timber support frame before digging. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float UnstablePocketChance = 0.30f;
 	/** Number of pickaxe hits to shatter a stone pocket. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 HitsPerPocket = 4;
-	/** Stone awarded per pickaxe hit. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 StonePerHit = 1;
-	/** Bonus stone awarded when a pocket shatters completely. */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 StoneBonusOnBreak = 2;
+	/** Total stone stock inside the cave as a multiplier of today's Stone quota (1.20 = 120%). */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") float QuotaStockMultiplier = 1.20f;
 	/** Wood cost per support piece (0 = free on test map). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Labyrinth") int32 WoodPerSupportPiece = 0;
 	/** Chance a broken pocket yields a bonus loot item at Depth 1. */
@@ -87,6 +86,9 @@ struct FLabyrinthPocketState
 	UPROPERTY() uint8 Depth = 1;
 	UPROPERTY() uint8 HitsTaken = 0;
 	UPROPERTY() uint8 MaxHits = 4;
+	/** Total stone allocated to this pocket (sum across all pockets == 120% of today's Stone quota). */
+	UPROPERTY() uint8 StoneYield = 2;
+	UPROPERTY() uint8 StoneAwarded = 0;
 	UPROPERTY() bool bRequiresSupport = false;
 	/** Support bitmask: 1 = left post, 2 = right post, 4 = top beam. Starts 7 if stable. */
 	UPROPERTY() uint8 SupportMask = 7;
@@ -125,7 +127,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Labyrinth")
 	void StartNewDayCave(int32 OptionalForcedSeed = 0);
 
-	/** Safe wake location in the central elevator hall. */
+	/** Safe wake location in the central elevator hall (well clear of the cage). */
 	FVector GetHallWakeLocation() const;
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Labyrinth")
@@ -134,6 +136,12 @@ public:
 	int32 GetNumPockets() const { return Pockets.Num(); }
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Labyrinth")
 	int32 GetNumUnstablePockets() const;
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Labyrinth")
+	int32 GetTodayStoneQuota() const { return ComputeTodayStoneQuota(); }
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Labyrinth")
+	int32 GetTotalCaveStoneStock() const;
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Labyrinth")
+	int32 GetRemainingCaveStoneStock() const;
 	ELabyrinthTheme GetCurrentTheme() const { return ActiveTheme; }
 
 	/** Read-only query helpers for testing / HUD. */
@@ -173,11 +181,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
 	TObjectPtr<UStaticMeshComponent> CageMesh;
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UProceduralMeshComponent> RockShellMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Components")
-	TObjectPtr<UProceduralMeshComponent> FloorMesh;
+	/** 3x3 chunked volumetric Marching-Tetrahedra cave meshes (100% solid & watertight). */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UProceduralMeshComponent>> RockChunks;
 
 	// Detailed instanced cave dressing (Map_Island_Main / Content/Art/Cave aesthetic)
 	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
@@ -187,9 +193,6 @@ protected:
 	TObjectPtr<UInstancedStaticMeshComponent> Boulders;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
-	TObjectPtr<UInstancedStaticMeshComponent> Pillars;
-
-	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
 	TObjectPtr<UInstancedStaticMeshComponent> TimberArches;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
@@ -197,9 +200,6 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
 	TObjectPtr<UInstancedStaticMeshComponent> Minecarts;
-
-	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
-	TObjectPtr<UInstancedStaticMeshComponent> Rails;
 
 	UPROPERTY(VisibleAnywhere, Category = "Components|Dressing")
 	TObjectPtr<UInstancedStaticMeshComponent> Crates;
@@ -251,12 +251,8 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> RockMID;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> FloorMID;
-
 	// Loaded assets
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> RockMat;
-	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> BedrockMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> SoilMat;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInterface> GhostMat;
 	UPROPERTY(Transient) TObjectPtr<UStaticMesh> DigRockMesh;
@@ -270,13 +266,15 @@ protected:
 
 private:
 	const FLabyrinthMineRow& Settings() const;
+	int32 ComputeTodayStoneQuota() const;
 	void BuildFromSeed(int32 Seed, bool bGenerateServerPockets);
+	void BuildVolumetricCaveChunks();
+	float SampleCaveSDF(const FVector& P) const;
 	void ClearDynamicVisuals();
 	void RefreshPocketVisuals();
 	void SpawnRewardForPocket(const FLabyrinthPocketState& Pocket, ACH_Prisoner* Miner, const FVector& SpawnWorldLoc, const FVector& OutNormal);
 	void AwardStone(ACH_Prisoner* Miner, int32 Amount, const FVector& NearLoc);
 
-	// Grid helpers (stored transiently after generation for O(1) lookup)
 	struct FCellData
 	{
 		/** Open walls bitmask: 1=+X, 2=+Y, 4=-X, 8=-Y */
@@ -287,17 +285,16 @@ private:
 		int32 Depth = -1;
 	};
 	TArray<FCellData> Cells;
-	int32 GridN = 11;
+	int32 GridN = 9;
 	float CellSize = 460.f;
-	float CorridorH = 350.f;
+	float CorridorH = 320.f;
 
 	FORCEINLINE int32 CellIdx(int32 X, int32 Y) const { return Y * GridN + X; }
 	FORCEINLINE bool InBounds(int32 X, int32 Y) const { return X >= 0 && X < GridN && Y >= 0 && Y < GridN; }
 	FVector CellCenterLocal(int32 X, int32 Y) const;
 	void ComputePocketTransform(const FLabyrinthPocketState& P, FVector& OutPos, FVector& OutOutwardNormal, FRotator& OutRot) const;
 
-	// Maps dynamic component pointers back to pocket/piece indices
 	TMap<const UPrimitiveComponent*, int32> PocketCompToIndex;
-	TMap<const UPrimitiveComponent*, int32> GhostCompToKey; // Key = PocketIdx * 3 + PieceIdx
+	TMap<const UPrimitiveComponent*, int32> GhostCompToKey;
 	TArray<TWeakObjectPtr<AActor>> SpawnedLootActors;
 };

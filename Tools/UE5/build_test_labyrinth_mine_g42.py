@@ -52,12 +52,12 @@ def import_table(name, struct_name):
 def make_cave_pbr_mat(mat_name, diff_path, norm_path, rough_path):
     dest = "/Game/Art/Cave/Materials"
     full = f"{dest}/{mat_name}"
-    mat = unreal.load_asset(full) if unreal.EditorAssetLibrary.does_asset_exist(full) else None
-    if not mat:
-        factory = unreal.MaterialFactoryNew()
-        mat = tools.create_asset(mat_name, dest, unreal.Material, factory)
+    if unreal.EditorAssetLibrary.does_asset_exist(full):
+        unreal.log_warning(f"G42 MAT {full} already exists, keeping existing")
+        return unreal.load_asset(full)
+    factory = unreal.MaterialFactoryNew()
+    mat = tools.create_asset(mat_name, dest, unreal.Material, factory)
     mel = unreal.MaterialEditingLibrary
-    mel.delete_all_material_expressions(mat)
     mat.set_editor_property("two_sided", True)
 
     tex_d = unreal.load_asset(diff_path)
@@ -132,14 +132,14 @@ def put(cls, label, loc, rot=unreal.Rotator(0, 0, 0)):
 
 mine = put(unreal.DailyLabyrinthMine, "Mine", (0, 0, 0))
 
-# 8 PlayerStart points around the elevator cage in the central hall
+# 8 PlayerStart points in a clean open area of the spacious 960x960 hall (completely outside the cage)
 for i in range(8):
     ang_row = i // 4
     col = i % 4
-    put(unreal.PlayerStart, f"Start_{i + 1}", (-190 + 60 * ang_row, -135 + 90 * col, 110))
+    put(unreal.PlayerStart, f"Start_{i + 1}", (-330 + 65 * ang_row, -165 + 110 * col, 110))
 
-# Place a showcase Snare Drum on clear open floor in the central hall so players can try it immediately
-drum = put(unreal.CaveAbsurdPropActor, "ShowcaseDrum", (145, 130, 2))
+# Place a showcase Snare Drum on clear open floor in the spacious hall (zero overlap with cage/props)
+drum = put(unreal.CaveAbsurdPropActor, "ShowcaseDrum", (240, 210, 2))
 drum.set_editor_property("prop_type", unreal.CaveAbsurdPropType.SNARE_DRUM)
 
 # Underground cave atmosphere: very gentle cool fill so warm lanterns & flashlights carry the contrast
