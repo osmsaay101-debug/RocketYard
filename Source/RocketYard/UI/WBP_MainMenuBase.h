@@ -10,7 +10,12 @@ class UBorder;
 class UCheckBox;
 class UEditableTextBox;
 class UImage;
+class UMediaPlayer;
+class UMediaTexture;
+class UFileMediaSource;
+class UOverlay;
 class UTextBlock;
+class UVerticalBox;
 class USteamLobbySubsystem;
 class URY_SaveSubsystem;
 class ACharacterPreviewStage;
@@ -118,6 +123,61 @@ protected:
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_PlayersHdr;
 
+	// Landing screen (Yard Run mockup: full-screen video + logo + 5 left buttons)
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Img_MainMenuBg;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UImage> Img_MainMenuLogo;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuContinue;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuLobby;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuSettings;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuHome;
+
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuQuit;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMediaPlayer> MenuMediaPlayer;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMediaTexture> MenuMediaTexture;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UFileMediaSource> MenuMediaSource;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UOverlay> CachedLobbyOverlay;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> CachedLobbyBackdrop;
+
+	UFUNCTION()
+	void HandleMenuContinueClicked();
+
+	UFUNCTION()
+	void HandleMenuLobbyClicked();
+
+	UFUNCTION()
+	void HandleMenuSettingsClicked();
+
+	UFUNCTION()
+	void HandleMenuHomeClicked();
+
+	UFUNCTION()
+	void HandleMenuQuitClicked();
+
+	UFUNCTION()
+	void HandleMenuVideoOpened(FString OpenedUrl);
+
 	UFUNCTION()
 	void HandleHostClicked();
 
@@ -168,6 +228,8 @@ protected:
 
 private:
 	void BuildDefaultLayout();
+	void StartMenuBackgroundVideo();
+	void SetLobbyModalVisible(bool bVisible);
 	void RefreshLobbyStateUI(bool bOverwriteStatusText = false);
 	void RefreshSaveUI(bool bIsHost, bool bIsClient);
 	void RefreshVoiceModeLabel();

@@ -30,10 +30,15 @@
 #include "Engine/Texture2D.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "FileMediaSource.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/PlayerState.h"
 #include "InputCoreTypes.h"
+#include "Kismet/KismetSystemLibrary.h"
+#include "MediaPlayer.h"
+#include "MediaTexture.h"
+#include "Misc/Paths.h"
 #include "Player/CH_Prisoner.h"
 
 namespace
@@ -133,7 +138,7 @@ bool UWBP_MainMenuBase::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 
 TSharedRef<SWidget> UWBP_MainMenuBase::RebuildWidget()
 {
-	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby")) || !WidgetTree->FindWidget(TEXT("Btn_LoadSave"))))
+	if (WidgetTree && (!WidgetTree->RootWidget || !WidgetTree->FindWidget(TEXT("Btn_JoinPublicLobby")) || !WidgetTree->FindWidget(TEXT("Btn_LoadSave")) || !WidgetTree->FindWidget(TEXT("Btn_MenuLobby"))))
 	{
 		WidgetTree->RootWidget = nullptr;
 		BuildDefaultLayout();
@@ -146,19 +151,125 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("LobbyCanvas"));
 	WidgetTree->RootWidget = Canvas;
 
+	// =========================================================================
+	// 1. FULL-SCREEN LOOPING VIDEO BACKGROUND (fallback frame shown immediately)
+	// =========================================================================
+	Img_MainMenuBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_MainMenuBg"));
+	if (UTexture2D* FallbackBg = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/MainMenu/T_MainMenu_BgFallback.T_MainMenu_BgFallback")))
+	{
+		FSlateBrush BgBrush;
+		BgBrush.SetResourceObject(FallbackBg);
+		BgBrush.ImageSize = FVector2D(1920.f, 1080.f);
+		BgBrush.DrawAs = ESlateBrushDrawType::Image;
+		Img_MainMenuBg->SetBrush(BgBrush);
+	}
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Img_MainMenuBg))
+	{
+		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		S->SetOffsets(FMargin(0.f));
+		S->SetZOrder(0);
+	}
+
+	// =========================================================================
+	// 2. TOP-LEFT: YARD RUN LOGO (exact mockup placement: 62, 46, 580x171)
+	// =========================================================================
+	Img_MainMenuLogo = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("Img_MainMenuLogo"));
+	if (UTexture2D* LogoTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/MainMenu/T_YardRun_Logo.T_YardRun_Logo")))
+	{
+		FSlateBrush LogoBrush;
+		LogoBrush.SetResourceObject(LogoTex);
+		LogoBrush.ImageSize = FVector2D(580.f, 171.f);
+		LogoBrush.DrawAs = ESlateBrushDrawType::Image;
+		Img_MainMenuLogo->SetBrush(LogoBrush);
+	}
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Img_MainMenuLogo))
+	{
+		S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+		S->SetPosition(FVector2D(62.f, 46.f));
+		S->SetSize(FVector2D(580.f, 171.f));
+		S->SetZOrder(10);
+	}
+
+	// =========================================================================
+	// 3. LEFT VERTICAL STACK: 5 TRANSLUCENT ROUNDED BUTTONS (over open water)
+	// =========================================================================
+	UVerticalBox* LandingStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("MenuLandingStack"));
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(LandingStack))
+	{
+		S->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+		S->SetPosition(FVector2D(106.f, 466.f));
+		S->SetSize(FVector2D(268.f, 480.f));
+		S->SetZOrder(12);
+	}
+
+	auto MakeLandingBtn = [&](FName BtnName, const FString& Label) -> UButton*
+	{
+		UButton* B = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, Label, LobbyCol_BtnBg);
+		if (UTexture2D* MedTex = LoadObject<UTexture2D>(nullptr, TEXT("/Game/UI/CustomButtons/T_Btn_Medium.T_Btn_Medium")))
+		{
+			FButtonStyle St = B->GetStyle();
+			auto MakeB = [&](const FLinearColor& Tint)
+			{
+				FSlateBrush Br;
+				Br.SetResourceObject(MedTex);
+				Br.DrawAs = ESlateBrushDrawType::Box;
+				Br.Margin = FMargin(0.14f, 0.25f);
+				Br.ImageSize = FVector2D(264.f, 82.f);
+				Br.TintColor = FSlateColor(Tint);
+				return Br;
+			};
+			St.SetNormal(MakeB(FLinearColor(0.32f, 0.34f, 0.31f, 0.86f)));
+			St.SetHovered(MakeB(FLinearColor(0.45f, 0.48f, 0.44f, 0.94f)));
+			St.SetPressed(MakeB(FLinearColor(0.22f, 0.24f, 0.22f, 0.92f)));
+			B->SetStyle(St);
+		}
+		if (UTextBlock* Lbl = Cast<UTextBlock>(B->GetChildAt(0)))
+		{
+			FSlateFontInfo FI = Lbl->GetFont();
+			FI.Size = 22;
+			Lbl->SetFont(FI);
+			Lbl->SetColorAndOpacity(FSlateColor(FLinearColor::White));
+			Lbl->SetAutoWrapText(false);
+		}
+		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_Size"), *BtnName.ToString()));
+		SB->SetWidthOverride(268.f);
+		SB->SetHeightOverride(82.f);
+		SB->AddChild(B);
+		if (UVerticalBoxSlot* VS = LandingStack->AddChildToVerticalBox(SB))
+		{
+			VS->SetPadding(FMargin(0.f, 0.f, 0.f, 12.f));
+		}
+		return B;
+	};
+
+	Btn_MenuContinue = MakeLandingBtn(TEXT("Btn_MenuContinue"), TEXT("Devam Et"));
+	Btn_MenuLobby    = MakeLandingBtn(TEXT("Btn_MenuLobby"),    TEXT("Lobi"));
+	Btn_MenuSettings = MakeLandingBtn(TEXT("Btn_MenuSettings"), TEXT("Ayarlar"));
+	Btn_MenuHome     = MakeLandingBtn(TEXT("Btn_MenuHome"),     TEXT("Ana Men\u00FC"));
+	Btn_MenuQuit     = MakeLandingBtn(TEXT("Btn_MenuQuit"),     TEXT("\u00C7\u0131k\u0131\u015F Yap"));
+
+	// =========================================================================
+	// 4. CO-OP LOBBY MODAL (starts collapsed; opened via "Lobi" button)
+	// =========================================================================
 	UBorder* Backdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyBackdrop"));
-	Backdrop->SetBrushColor(FLinearColor(0.01f, 0.015f, 0.02f, 0.80f));
+	Backdrop->SetBrushColor(FLinearColor(0.01f, 0.015f, 0.02f, 0.72f));
+	Backdrop->SetVisibility(ESlateVisibility::Collapsed);
+	CachedLobbyBackdrop = Backdrop;
 	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Backdrop))
 	{
 		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
 		S->SetOffsets(FMargin(0.f));
+		S->SetZOrder(25);
 	}
 
 	UOverlay* CardOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("LobbyCardOv"));
+	CardOv->SetVisibility(ESlateVisibility::Collapsed);
+	CachedLobbyOverlay = CardOv;
 	if (UCanvasPanelSlot* CardSlot = Canvas->AddChildToCanvas(CardOv))
 	{
 		CardSlot->SetAnchors(FAnchors(0.20f, 0.05f, 0.80f, 0.95f));
 		CardSlot->SetOffsets(FMargin(0.f));
+		CardSlot->SetZOrder(30);
 	}
 
 	UBorder* CardBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyCardBorder"));
@@ -408,6 +519,19 @@ void UWBP_MainMenuBase::NativeConstruct()
 	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
 	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
 
+	if (Btn_MenuContinue) Btn_MenuContinue->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuContinueClicked);
+	if (Btn_MenuLobby)    Btn_MenuLobby->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuLobbyClicked);
+	if (Btn_MenuSettings) Btn_MenuSettings->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuSettingsClicked);
+	if (Btn_MenuHome)     Btn_MenuHome->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuHomeClicked);
+	if (Btn_MenuQuit)     Btn_MenuQuit->OnClicked.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuQuitClicked);
+
+	if (WidgetTree)
+	{
+		if (!CachedLobbyOverlay)  CachedLobbyOverlay  = Cast<UOverlay>(WidgetTree->FindWidget(TEXT("LobbyCardOv")));
+		if (!CachedLobbyBackdrop) CachedLobbyBackdrop = Cast<UBorder>(WidgetTree->FindWidget(TEXT("LobbyBackdrop")));
+	}
+	StartMenuBackgroundVideo();
+
 	if (USteamLobbySubsystem* LobbySub = GetLobbySubsystem())
 	{
 		LobbySub->OnLobbyCreateComplete.AddDynamic(this, &UWBP_MainMenuBase::HandleLobbyCreateComplete);
@@ -454,6 +578,19 @@ void UWBP_MainMenuBase::NativeDestruct()
 	if (Btn_PreviewCharacter) Btn_PreviewCharacter->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandlePreviewCharacterClicked);
 	if (Btn_CyclePreviewAnim) Btn_CyclePreviewAnim->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleCyclePreviewAnimClicked);
 	if (Btn_ClosePreview)     Btn_ClosePreview->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleClosePreviewClicked);
+
+	if (Btn_MenuContinue) Btn_MenuContinue->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuContinueClicked);
+	if (Btn_MenuLobby)    Btn_MenuLobby->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuLobbyClicked);
+	if (Btn_MenuSettings) Btn_MenuSettings->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuSettingsClicked);
+	if (Btn_MenuHome)     Btn_MenuHome->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuHomeClicked);
+	if (Btn_MenuQuit)     Btn_MenuQuit->OnClicked.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuQuitClicked);
+
+	if (MenuMediaPlayer)
+	{
+		MenuMediaPlayer->OnMediaOpened.RemoveDynamic(this, &UWBP_MainMenuBase::HandleMenuVideoOpened);
+		MenuMediaPlayer->Close();
+		MenuMediaPlayer = nullptr;
+	}
 
 	if (ActiveConnectionErrorModal)
 	{
@@ -755,8 +892,88 @@ void UWBP_MainMenuBase::HandleToggleVoiceModeClicked()
 	}
 }
 
+void UWBP_MainMenuBase::SetLobbyModalVisible(bool bVisible)
+{
+	const ESlateVisibility Vis = bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
+	if (CachedLobbyBackdrop) CachedLobbyBackdrop->SetVisibility(Vis);
+	if (CachedLobbyOverlay)  CachedLobbyOverlay->SetVisibility(Vis);
+}
+
+void UWBP_MainMenuBase::StartMenuBackgroundVideo()
+{
+	const FString VideoPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectContentDir() / TEXT("Movies/MainMenuLoop.mp4"));
+	if (!FPaths::FileExists(VideoPath) || !Img_MainMenuBg)
+	{
+		return;
+	}
+	MenuMediaPlayer = NewObject<UMediaPlayer>(this);
+	MenuMediaSource = NewObject<UFileMediaSource>(this);
+	MenuMediaTexture = NewObject<UMediaTexture>(this);
+	if (!MenuMediaPlayer || !MenuMediaSource || !MenuMediaTexture)
+	{
+		return;
+	}
+	MenuMediaSource->SetFilePath(VideoPath);
+	MenuMediaTexture->SetMediaPlayer(MenuMediaPlayer);
+	MenuMediaTexture->UpdateResource();
+	MenuMediaPlayer->SetLooping(true);
+	MenuMediaPlayer->PlayOnOpen = true;
+	MenuMediaPlayer->OnMediaOpened.AddDynamic(this, &UWBP_MainMenuBase::HandleMenuVideoOpened);
+	MenuMediaPlayer->OpenSource(MenuMediaSource);
+}
+
+void UWBP_MainMenuBase::HandleMenuVideoOpened(FString OpenedUrl)
+{
+	if (Img_MainMenuBg && MenuMediaTexture)
+	{
+		FSlateBrush VidBrush;
+		VidBrush.SetResourceObject(MenuMediaTexture);
+		VidBrush.ImageSize = FVector2D(1920.f, 1080.f);
+		VidBrush.DrawAs = ESlateBrushDrawType::Image;
+		Img_MainMenuBg->SetBrush(VidBrush);
+	}
+}
+
+void UWBP_MainMenuBase::HandleMenuContinueClicked()
+{
+	if (URY_SaveSubsystem* SaveSub = GetSaveSubsystem())
+	{
+		if (SaveSub->HasSave())
+		{
+			HandleLoadSaveClicked();
+			return;
+		}
+	}
+	SetLobbyModalVisible(true);
+}
+
+void UWBP_MainMenuBase::HandleMenuLobbyClicked()
+{
+	SetLobbyModalVisible(true);
+}
+
+void UWBP_MainMenuBase::HandleMenuSettingsClicked()
+{
+	SetLobbyModalVisible(true);
+}
+
+void UWBP_MainMenuBase::HandleMenuHomeClicked()
+{
+	SetLobbyModalVisible(false);
+}
+
+void UWBP_MainMenuBase::HandleMenuQuitClicked()
+{
+	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
+}
+
 void UWBP_MainMenuBase::HandleCloseLobbyClicked()
 {
+	if (CachedLobbyOverlay && CachedLobbyOverlay->GetVisibility() == ESlateVisibility::Visible)
+	{
+		SetLobbyModalVisible(false);
+		return;
+	}
 	if (APlayerController* PC = GetOwningPlayer())
 	{
 		APC_PrisonerController_K2::ReleaseWindow(PC, this);
