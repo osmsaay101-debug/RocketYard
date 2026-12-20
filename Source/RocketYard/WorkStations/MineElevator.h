@@ -12,6 +12,7 @@ class USoundBase;
 class UMaterialInterface;
 class AMineElevator;
 class AVoxelMineGrid;
+class APC_PrisonerController;
 class ACH_Prisoner;
 
 /**
@@ -267,6 +268,21 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Buttons")
 	TObjectPtr<UStaticMeshComponent> Btn_DownBot;
 
+	/** G-39: post with a call button beside the cage's door in the hall */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Call")
+	TObjectPtr<UStaticMeshComponent> CallPostMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Call")
+	TObjectPtr<UStaticMeshComponent> CallPostLampMesh;
+
+	/** G-39: call button of each floor (0 = hall, on the post; 1..3 over the shaft's door) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Call")
+	TArray<TObjectPtr<UStaticMeshComponent>> CallButtons;
+
+	/** G-39: the empty shaft at each floor can be used as a call button too; off where the cage stands or travels */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|MineElevator|Call")
+	TArray<TObjectPtr<UBoxComponent>> CallBoxes;
+
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PressButtonAnim(int32 ButtonIdx);
 
@@ -282,6 +298,14 @@ private:
 	/** 0..3, or INDEX_NONE when looking at the floor */
 	int32 ResolveAimedButton(AController* Interactor) const;
 	void StartCageMove(float NewCageZ, int32 NewFloor);
+
+	/** G-39: the floor whose call button (or empty shaft) this component is, or INDEX_NONE */
+	int32 GetCallFloor(const UPrimitiveComponent* Comp) const;
+	/** G-39 (server): the component the player looks at within arm's reach, measured by the server */
+	const UPrimitiveComponent* TraceAimedComponent(AController* Interactor) const;
+	/** G-39 (server): brings the idle cage to a floor that is open */
+	void CallCageToFloor(int32 Floor, APC_PrisonerController* PC);
+	void UpdateCallBoxes();
 
 	/** G-05 (every machine): while the cage travels, the people standing in it pass through the shaft's uneven rock
 	 *  walls, so a rider in a corner is not held back by a bulge and left behind as the cage moves on. */

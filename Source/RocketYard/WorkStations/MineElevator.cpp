@@ -531,6 +531,48 @@ AMineElevator::AMineElevator()
 	Btn_Down1   = SetupBtn(TEXT("Btn_Down1"),   Down1Mesh.Object,   ButtonBaseLocs[1]);
 	Btn_UpTop   = SetupBtn(TEXT("Btn_UpTop"),   UpTopMesh.Object,   ButtonBaseLocs[2]);
 	Btn_DownBot = SetupBtn(TEXT("Btn_DownBot"), DownBotMesh.Object, ButtonBaseLocs[3]);
+
+	// 8) G-39: call buttons. The cage is open on its +X side, so they are on that side of the shaft.
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> PostAsset(TEXT("/Game/Art/MineElevator/SM_MineTimber_Post.SM_MineTimber_Post"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> LampAsset(TEXT("/Game/Art/MineElevator/SM_MineTimber_Lamp.SM_MineTimber_Lamp"));
+	const FVector PostBase(178.f, 165.f, 0.f);
+	CallPostMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CallPostMesh"));
+	CallPostMesh->SetupAttachment(RootScene);
+	CallPostMesh->SetRelativeLocation(PostBase + FVector(0.f, 0.f, 64.f)); // the mesh is 208 cm tall around its centre
+	CallPostMesh->SetRelativeScale3D(FVector(0.85f, 0.85f, 0.65f));
+	CallPostMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	if (PostAsset.Succeeded()) { CallPostMesh->SetStaticMesh(PostAsset.Object); }
+
+	CallPostLampMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CallPostLampMesh"));
+	CallPostLampMesh->SetupAttachment(RootScene);
+	CallPostLampMesh->SetRelativeLocation(PostBase + FVector(0.f, 0.f, 165.f)); // it hangs 34 cm below its pivot
+	CallPostLampMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	if (LampAsset.Succeeded()) { CallPostLampMesh->SetStaticMesh(LampAsset.Object); }
+
+	for (int32 Floor = 0; Floor <= 3; ++Floor)
+	{
+		const float FloorZ = -FloorSpacingCm * static_cast<float>(Floor);
+		UStaticMeshComponent* Btn = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("CallButton_%d"), Floor));
+		Btn->SetupAttachment(RootScene);
+		// Hall: on the post. Below: on the beam over the door of the shaft (its face is 152 cm from the middle)
+		Btn->SetRelativeLocation(Floor == 0 ? PostBase + FVector(10.f, 0.f, 108.f) : FVector(150.f, 0.f, FloorZ + 246.f));
+		Btn->SetRelativeScale3D(FVector(1.3f));
+		Btn->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+		Btn->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Btn->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		if (UpTopMesh.Succeeded()) { Btn->SetStaticMesh(Floor == 0 ? UpTopMesh.Object : DownBotMesh.Object); }
+		CallButtons.Add(Btn);
+
+		UBoxComponent* Box = CreateDefaultSubobject<UBoxComponent>(*FString::Printf(TEXT("CallBox_%d"), Floor));
+		Box->SetupAttachment(RootScene);
+		Box->SetBoxExtent(FVector(120.f, 120.f, 105.f));
+		Box->SetRelativeLocation(FVector(0.f, 0.f, FloorZ + 125.f));
+		Box->SetCollisionResponseToAllChannels(ECR_Ignore);
+		Box->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+		Box->SetCollisionEnabled(ECollisionEnabled::NoCollision); // UpdateCallBoxes turns it on while the cage is elsewhere
+		Box->SetCanEverAffectNavigation(false);
+		CallBoxes.Add(Box);
+	}
 }
 
 void AMineElevator::BeginPlay()
@@ -635,6 +677,93 @@ void AMineElevator::Tick(float DeltaSeconds)
 		}
 	}
 	UpdateRiderRockPassThrough(bWasMovingLastTick);
+	UpdateCallBoxes();
+}
+
+void AMineElevator::UpdateCallBoxes()
+{
+	const bool bIdle = FMath::IsNearlyEqual(CurrentCageZ, TargetCageZ, 0.5f);
+	for (int32 Floor = 0; Floor < CallBoxes.Num(); ++Floor)
+	{
+		UBoxComponent* Box = CallBoxes[Floor];
+		const bool bCageHere = FMath::Abs(CurrentCageZ + FloorSpacingCm * static_cast<float>(Floor)) < 50.f;
+		const ECollisionEnabled::Type Wanted = bIdle && !bCageHere ? ECollisionEnabled::QueryOnly : ECollisionEnabled::NoCollision;
+		if (Box && Box->GetCollisionEnabled() != Wanted)
+		{
+			Box->SetCollisionEnabled(Wanted);
+		}
+	}
+}
+
+int32 AMineElevator::GetCallFloor(const UPrimitiveComponent* Comp) const
+{
+	if (!Comp)
+	{
+		return INDEX_NONE;
+	}
+	if (Comp == CallPostMesh.Get())
+	{
+		return 0;
+	}
+	for (int32 Floor = 0; Floor < CallBoxes.Num(); ++Floor)
+	{
+		if (Comp == CallBoxes[Floor].Get() || (CallButtons.IsValidIndex(Floor) && Comp == CallButtons[Floor].Get()))
+		{
+			return Floor;
+		}
+	}
+	return INDEX_NONE;
+}
+
+const UPrimitiveComponent* AMineElevator::TraceAimedComponent(AController* Interactor) const
+{
+	if (!Interactor || !GetWorld())
+	{
+		return nullptr;
+	}
+	FVector ViewLoc;
+	FRotator ViewRot;
+	Interactor->GetPlayerViewPoint(ViewLoc, ViewRot);
+	FHitResult Hit;
+	FCollisionQueryParams Params;
+	if (APawn* P = Interactor->GetPawn()) { Params.AddIgnoredActor(P); }
+	GetWorld()->LineTraceSingleByChannel(Hit, ViewLoc, ViewLoc + ViewRot.Vector() * 350.f, ECC_Visibility, Params);
+	return Hit.GetComponent();
+}
+
+void AMineElevator::CallCageToFloor(int32 Floor, APC_PrisonerController* PC)
+{
+	const float StopZ = -FloorSpacingCm * static_cast<float>(Floor);
+	TArray<float> Stops;
+	BuildValidFloorStops(Stops);
+	const bool bOpen = Stops.ContainsByPredicate([StopZ](float Z) { return FMath::IsNearlyEqual(Z, StopZ, 5.f); });
+
+	FString Msg;
+	ENotifySeverity Severity = ENotifySeverity::Info;
+	if (!bOpen)
+	{
+		Msg = TEXT("GIRILMEZ! Bu kat daha acilmadi.");
+		Severity = ENotifySeverity::Warning;
+	}
+	else if (!FMath::IsNearlyEqual(CurrentCageZ, TargetCageZ, 0.5f))
+	{
+		// Whoever rides the cage is not turned around halfway
+		Msg = TEXT("Asansor hareket halinde, durunca cagir.");
+		Severity = ENotifySeverity::Warning;
+	}
+	else if (FMath::IsNearlyEqual(TargetCageZ, StopZ, 5.f))
+	{
+		Msg = TEXT("Asansor zaten bu katta.");
+	}
+	else
+	{
+		Msg = TEXT("Asansor geliyor!");
+		StartCageMove(StopZ, Floor);
+	}
+	if (PC)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(Msg), Severity);
+	}
 }
 
 void AMineElevator::UpdateRiderRockPassThrough(bool bCageMoving)
@@ -843,6 +972,10 @@ FText AMineElevator::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp
 	{
 		return FText::GetEmpty(); // a plain floor
 	}
+	if (GetCallFloor(HitComp) != INDEX_NONE)
+	{
+		return FText::FromString(TEXT("[E] Asansoru Cagir"));
+	}
 	if (HitComp == Btn_Up1.Get())
 	{
 		return FText::FromString(TEXT("[E] 1 Kat Yukari (^)"));
@@ -870,6 +1003,13 @@ void AMineElevator::Interact_Implementation(AController* Interactor)
 	}
 
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+
+	const int32 CallFloor = GetCallFloor(TraceAimedComponent(Interactor));
+	if (CallFloor != INDEX_NONE)
+	{
+		CallCageToFloor(CallFloor, PC);
+		return;
+	}
 
 	TArray<float> Stops;
 	BuildValidFloorStops(Stops);
