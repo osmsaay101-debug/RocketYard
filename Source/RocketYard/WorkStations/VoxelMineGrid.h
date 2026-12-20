@@ -118,6 +118,9 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|VoxelMine")
 	void HandlePickaxeHit(ACH_Prisoner* Miner, UPrimitiveComponent* HitComp, int32 HitInstanceIndex, const FVector& HitWorldLoc);
 
+	/** G-38: the shaft's soil and rock, which people riding the cage pass through. The GIRILMEZ barriers are not in it. */
+	void GetShaftWallComponents(TArray<UPrimitiveComponent*>& OutWalls) const;
+
 	/** F4-01: a client replays carve pages that arrived (next tick, so a late join rebuilds the mesh once) */
 	void OnCarvePagesReplicated();
 
@@ -268,8 +271,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UInstancedStaticMeshComponent> BedrockWallISM;
 
-	/** Invisible barriers across the shaft under floor 1 / floor 2 (only the GIRILMEZ text shows) until enough cells of
-	 *  that floor are shored. */
+	/** Translucent red barriers across the shaft under floor 1 / floor 2 until enough cells of that floor are shored. */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|VoxelMine")
 	TObjectPtr<UStaticMeshComponent> ShaftBarrierLayer1Mesh;
 

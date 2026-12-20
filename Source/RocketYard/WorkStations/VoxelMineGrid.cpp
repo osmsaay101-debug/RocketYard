@@ -182,6 +182,22 @@ void AVoxelMineGrid::BeginPlay()
 	BuildMine();
 }
 
+void AVoxelMineGrid::GetShaftWallComponents(TArray<UPrimitiveComponent*>& OutWalls) const
+{
+	OutWalls.Reset();
+	for (UProceduralMeshComponent* Chunk : SoilChunks)
+	{
+		if (Chunk)
+		{
+			OutWalls.Add(Chunk);
+		}
+	}
+	if (BedrockWallISM)
+	{
+		OutWalls.Add(BedrockWallISM);
+	}
+}
+
 void AVoxelMineGrid::Debug_BuildForEditorPicture()
 {
 	if (GetWorld() && !GetWorld()->IsGameWorld())
@@ -1249,7 +1265,7 @@ void AVoxelMineGrid::RefreshShaftBarriers()
 	{
 		if (Mesh)
 		{
-			Mesh->SetVisibility(false); // G-38: it only blocks the way, the text tells why
+			Mesh->SetVisibility(bLocked);
 			Mesh->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 		}
 		if (Text)

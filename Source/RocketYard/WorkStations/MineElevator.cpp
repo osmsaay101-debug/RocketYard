@@ -639,7 +639,7 @@ void AMineElevator::Tick(float DeltaSeconds)
 
 void AMineElevator::UpdateRiderRockPassThrough(bool bCageMoving)
 {
-	AActor* Rock = LinkedVoxelMine.Get();
+	AVoxelMineGrid* Rock = LinkedVoxelMine.Get();
 	if (!Rock && (bCageMoving || RidersPassingRock.Num() > 0) && GetWorld())
 	{
 		for (TActorIterator<AVoxelMineGrid> It(GetWorld()); It; ++It)
@@ -651,15 +651,31 @@ void AMineElevator::UpdateRiderRockPassThrough(bool bCageMoving)
 			}
 		}
 	}
+	// G-38: only the walls, never the whole mine: a GIRILMEZ barrier has to stop whoever is in the shaft under the cage
+	TArray<UPrimitiveComponent*> Walls;
+	if (Rock && (bCageMoving || RidersPassingRock.Num() > 0))
+	{
+		Rock->GetShaftWallComponents(Walls);
+	}
+	auto SetPassesWalls = [&Walls](const APawn* Rider, bool bPass)
+	{
+		if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Rider->GetRootComponent()))
+		{
+			for (UPrimitiveComponent* Wall : Walls)
+			{
+				Body->IgnoreComponentWhenMoving(Wall, bPass);
+			}
+		}
+	};
 	TArray<APawn*> Inside;
 	if (bCageMoving && Rock && CageMesh && GetWorld())
 	{
-		// The cage is 259 cm square; a rider is anyone standing on its floor or just above it
+		// The cage is 259 cm square; a rider is anyone standing on its floor (25 cm above its origin)
 		const FTransform CageXf = CageMesh->GetComponentTransform();
 		for (TActorIterator<APawn> It(GetWorld()); It; ++It)
 		{
 			const FVector Local = CageXf.InverseTransformPosition(It->GetActorLocation());
-			if (FMath::Abs(Local.X) < 130.f && FMath::Abs(Local.Y) < 130.f && Local.Z > -40.f && Local.Z < 300.f)
+			if (FMath::Abs(Local.X) < 130.f && FMath::Abs(Local.Y) < 130.f && Local.Z > 40.f && Local.Z < 300.f)
 			{
 				Inside.Add(*It);
 			}
@@ -670,12 +686,9 @@ void AMineElevator::UpdateRiderRockPassThrough(bool bCageMoving)
 		APawn* Rider = RidersPassingRock[i].Get();
 		if (!Rider || !Inside.Contains(Rider))
 		{
-			if (Rider && Rock)
+			if (Rider)
 			{
-				if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Rider->GetRootComponent()))
-				{
-					Body->IgnoreActorWhenMoving(Rock, false);
-				}
+				SetPassesWalls(Rider, false);
 			}
 			RidersPassingRock.RemoveAt(i);
 		}
@@ -684,11 +697,8 @@ void AMineElevator::UpdateRiderRockPassThrough(bool bCageMoving)
 	{
 		if (!RidersPassingRock.Contains(Rider))
 		{
-			if (UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(Rider->GetRootComponent()))
-			{
-				Body->IgnoreActorWhenMoving(Rock, true);
-				RidersPassingRock.Add(Rider);
-			}
+			SetPassesWalls(Rider, true);
+			RidersPassingRock.Add(Rider);
 		}
 	}
 }

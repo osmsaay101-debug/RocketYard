@@ -2234,7 +2234,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:**
     1. Asansör hizasında toprak olmasın; kuyu baştan en alt kata kadar boş. Kazı ve göçük kuyuyu doldurmasın.
     2. Zemin kapağı ve alttan kazma kalksın.
-    3. Kat kilidi kalsın: 1. kat tamamlanmadan 2. kata, 2. kat tamamlanmadan 3. kata geçilmez. Engel görünmez, yalnızca GIRILMEZ yazısı görünür.
+    3. Kat kilidi kalsın: 1. kat tamamlanmadan 2. kata, 2. kat tamamlanmadan 3. kata geçilmez. Engel yarı saydam kırmızı panel, üstünde GIRILMEZ yazısı.
   - **Bitti sayılır:**
     - [x] Editörde kurulan madende kuyu en alta kadar boş, kuyu dışı dolu toprak; engel kapalıyken geçirmiyor.
     - [x] Derleme geçiyor.
