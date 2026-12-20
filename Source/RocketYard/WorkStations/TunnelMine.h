@@ -192,5 +192,9 @@ private:
 	int32 StepCount = 0;
 	/** Deepest slice whose ore has been dropped, per tunnel: a collapsed slice gives none the second time (server) */
 	TArray<uint8> Emptied;
+	/** The bell wipes everybody's tunnels: it needs a second press and rings at most every 30 s (server) */
+	double NextTripAt = 0.0;
+	double ConfirmUntil = 0.0;
+	TWeakObjectPtr<AController> ConfirmBy;
 	bool bBuilt = false;
 };

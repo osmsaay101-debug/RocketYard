@@ -158,6 +158,8 @@ private:
 	void MoveTowards(const FVector& Goal, float SpeedFactor = 1.f);
 	void FaceTo(const FVector& Loc, float DeltaSeconds, float DegreesPerSecond);
 	void Bite();
+	/** A push; a flying bat keeps flying (LaunchCharacter would drop it to its feet) */
+	void Shove(const FVector& Velocity, bool bOverrideZ);
 	ACH_Prisoner* FindTarget() const;
 	/** A prisoner whose flashlight shines on this creature from closer than MaxCm */
 	ACH_Prisoner* FindLightOnMe(float MaxCm) const;

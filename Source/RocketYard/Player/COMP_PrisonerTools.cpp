@@ -929,7 +929,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			}
 			return;
 		}
-		if (AMineCreature* Creature = Cast<AMineCreature>(PawnHit.GetActor())) // G-41
+		if (AMineCreature* Creature = Cast<AMineCreature>(PawnHit.GetActor()); Creature && !Creature->IsDead()) // G-41
 		{
 			Creature->TakeToolHit(Prisoner(), PawnHit.ImpactPoint);
 			return;

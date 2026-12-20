@@ -300,7 +300,9 @@ void AMineCreature::OnRep_Act()
 	}
 	if (IsDead())
 	{
+		// The body stops neither players nor the next blow (blows look for pawns)
 		GetCapsuleComponent()->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+		GetCapsuleComponent()->SetCollisionObjectType(ECC_PhysicsBody);
 	}
 }
 
@@ -330,7 +332,7 @@ void AMineCreature::PlayAct(float BlendSeconds)
 	const TCHAR* Going = Type == EMineCreatureType::Rat ? TEXT("Run") : Type == EMineCreatureType::Bat ? TEXT("Fly") : TEXT("Walk");
 	switch (ActState.Act)
 	{
-	case EMineCreatureAct::Sleep:  A->Play(Clip(TEXT("Sleep"), TEXT("Idle")), true, BlendSeconds, false); break;
+	case EMineCreatureAct::Sleep:  A->Play(Clip(TEXT("Sleep"), TEXT("Idle")), true, FMath::Max(BlendSeconds, 0.6f), false); break;
 	case EMineCreatureAct::Wake:   A->Play(Clip(TEXT("Wake"), Going), Type != EMineCreatureType::Crab, BlendSeconds, true); break;
 	case EMineCreatureAct::Idle:   A->Play(Clip(TEXT("Idle"), Going), true, BlendSeconds, false); break;
 	case EMineCreatureAct::Move:   A->Play(Clip(Going, TEXT("Idle")), true, BlendSeconds, false); break;
@@ -380,7 +382,8 @@ void AMineCreature::Tick(float DeltaSeconds)
 		}
 		else
 		{
-			A->Rate = 1.f;
+			// The crab has no clip for standing: it walks very slowly on the spot
+			A->Rate = Type == EMineCreatureType::Crab && ActState.Act == EMineCreatureAct::Idle ? 0.2f : 1.f;
 		}
 	}
 	if (ActState.Act == EMineCreatureAct::Move && URYTactileFX::ShowsCosmetics(this))
@@ -562,6 +565,11 @@ void AMineCreature::Think(float DeltaSeconds)
 		return;
 	}
 
+	if (!Prey && Type == EMineCreatureType::Crab && ActState.Act == EMineCreatureAct::Idle && ActTime > 5.f)
+	{
+		SetAct(EMineCreatureAct::Sleep); // a rock again
+		return;
+	}
 	if (!Prey)
 	{
 		SetAct(Type == EMineCreatureType::Bat ? EMineCreatureAct::Move : EMineCreatureAct::Idle);
@@ -579,7 +587,7 @@ void AMineCreature::Think(float DeltaSeconds)
 			if (Type != EMineCreatureType::Crab)
 			{
 				// The leap of the bite
-				LaunchCharacter((Prey->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * 260.f + FVector(0.f, 0.f, Type == EMineCreatureType::Rat ? 120.f : -60.f), true, Type == EMineCreatureType::Rat);
+				Shove((Prey->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() * 260.f + FVector(0.f, 0.f, Type == EMineCreatureType::Rat ? 120.f : -60.f), Type == EMineCreatureType::Rat);
 			}
 		}
 		else if (Type == EMineCreatureType::Bat)
@@ -594,6 +602,18 @@ void AMineCreature::Think(float DeltaSeconds)
 		return;
 	}
 	MoveTowards(Prey->GetActorLocation());
+}
+
+void AMineCreature::Shove(const FVector& Velocity, bool bOverrideZ)
+{
+	if (Type == EMineCreatureType::Bat)
+	{
+		GetCharacterMovement()->Velocity = Velocity;
+	}
+	else
+	{
+		LaunchCharacter(Velocity, true, bOverrideZ);
+	}
 }
 
 void AMineCreature::Bite()
@@ -664,7 +684,7 @@ void AMineCreature::TakeToolHit(ACH_Prisoner* Attacker, const FVector& HitLoc)
 	else if (Type != EMineCreatureType::Crab && Attacker)
 	{
 		const FVector Back = (GetActorLocation() - Attacker->GetActorLocation()).GetSafeNormal2D();
-		LaunchCharacter(Back * 330.f + FVector(0.f, 0.f, 120.f), true, true);
+		Shove(Back * 330.f + FVector(0.f, 0.f, 120.f), true);
 		SinceBite = FMath::Min(SinceBite, Row().PauseSeconds * 0.4f);
 	}
 	if (bAsleep)

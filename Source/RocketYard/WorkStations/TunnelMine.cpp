@@ -196,14 +196,24 @@ float ATunnelMine::Now() const
 void ATunnelMine::BeginPlay()
 {
 	Super::BeginPlay();
+	if (Tunnels.Num() != NumTunnels)
+	{
+		// The untouched mine stands at once on every machine, so nobody falls while the real state is on its way
+		Tunnels.Reset();
+		Tunnels.AddDefaulted(NumTunnels);
+		for (FTunnelState& S : Tunnels)
+		{
+			S.Dig.Init(0, FaceW * FaceH);
+		}
+	}
+	if (!bBuilt)
+	{
+		BuildAll();
+	}
 	if (HasAuthority())
 	{
 		NewTrip();
 		GetWorldTimerManager().SetTimer(StepTimer, this, &ATunnelMine::ServerStep, 0.25f, true);
-	}
-	if (Tunnels.Num() == NumTunnels && !bBuilt)
-	{
-		BuildAll();
 	}
 }
 
@@ -552,23 +562,24 @@ void ATunnelMine::BuildCrack(int32 T)
 void ATunnelMine::BuildAll()
 {
 	bBuilt = true;
-	auto MakeChunk = [this]()
+	auto MakeChunk = [this](const TCHAR* Kind, int32 Index)
 	{
-		UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this);
+		// Same name on every machine: characters stand on these, and the server's corrections name what they stand on
+		UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this, *FString::Printf(TEXT("Rock_%s_%d"), Kind, Index));
+		C->SetNetAddressable();
 		C->SetupAttachment(RootScene);
 		C->bUseComplexAsSimpleCollision = true;
-		C->bUseAsyncCooking = true; // the old collision stays until the new one is ready
 		C->SetCollisionProfileName(TEXT("BlockAll"));
 		C->RegisterComponent();
 		return C;
 	};
 	while (GalleryChunks.Num() < NumGalleryChunks)
 	{
-		GalleryChunks.Add(MakeChunk());
+		GalleryChunks.Add(MakeChunk(TEXT("Gallery"), GalleryChunks.Num()));
 	}
 	while (TunnelChunks.Num() < NumTunnels * NumTunnelChunks)
 	{
-		TunnelChunks.Add(MakeChunk());
+		TunnelChunks.Add(MakeChunk(TEXT("Tunnel"), TunnelChunks.Num()));
 	}
 	for (int32 K = 0; K < NumGalleryChunks; ++K)
 	{
@@ -581,6 +592,14 @@ void ATunnelMine::BuildAll()
 			BuildTunnelChunk(T, K);
 		}
 		BuildCrack(T);
+	}
+	// The first floor had to be solid at once; from now on the old collision stays until the new one is cooked
+	for (const TArray<TObjectPtr<UProceduralMeshComponent>>* List : { &GalleryChunks, &TunnelChunks })
+	{
+		for (UProceduralMeshComponent* C : *List)
+		{
+			C->bUseAsyncCooking = true;
+		}
 	}
 	NextDust.Init(0.f, NumTunnels);
 	Shown = Tunnels;
@@ -769,19 +788,32 @@ FVector ATunnelMine::GetWayPoint(const FVector& FromWorld, const FVector& ToWorl
 		}
 		To = Mouth;
 	}
-	// The cage stands in the middle of the hall: pass it on the nearer side
-	if ((From.X < -190.f && To.X > -190.f) || (From.X > 190.f && To.X < 190.f) || (FMath::Abs(From.X) <= 190.f && FMath::Abs(To.X) > 190.f))
+	// The cage stands in the middle of the hall: go round it by the corner that makes the shortest way
+	const FBox Cage(FVector(-170.f, -170.f, -10.f), FVector(170.f, 170.f, 10.f));
+	auto Clear = [&Cage](const FVector2D& A, const FVector2D& B)
 	{
-		const float Dir = To.X > From.X ? 1.f : -1.f;
-		const float Side = From.Y >= 0.f ? 1.f : -1.f;
-		if (FMath::Abs(From.X) > 190.f && FMath::Abs(From.Y) < 185.f)
+		return !FMath::LineBoxIntersection(Cage, FVector(A, 0.f), FVector(B, 0.f), FVector(B - A, 0.f));
+	};
+	const FVector2D A(From.X, From.Y);
+	const FVector2D B(To.X, To.Y);
+	if (!Clear(A, B) && (FMath::Abs(B.X) > 170.f || FMath::Abs(B.Y) > 170.f))
+	{
+		double Shortest = TNumericLimits<double>::Max();
+		FVector2D Best = B;
+		for (const FVector2D& Corner : { FVector2D(-215.f, -235.f), FVector2D(-215.f, 235.f), FVector2D(215.f, -235.f), FVector2D(215.f, 235.f) })
 		{
-			return Xf.TransformPosition(FVector(From.X < 0.f ? -215.f : 215.f, Side * 235.f, From.Z));
+			if (FVector2D::Distance(A, Corner) < 50.0)
+			{
+				continue; // already there and still no view of the goal: on to the next one
+			}
+			const double Way = FVector2D::Distance(A, Corner) + FVector2D::Distance(Corner, B) + (Clear(Corner, B) ? 0.0 : 400.0) + (Clear(A, Corner) ? 0.0 : 5000.0);
+			if (Way < Shortest)
+			{
+				Shortest = Way;
+				Best = Corner;
+			}
 		}
-		if (FMath::Abs(To.X) > 190.f || FMath::Abs(From.X) > 190.f)
-		{
-			return Xf.TransformPosition(FVector(FMath::Abs(To.X) > 190.f ? Dir * 215.f : To.X, Side * 235.f, From.Z));
-		}
+		return Xf.TransformPosition(FVector(Best, From.Z));
 	}
 	return Xf.TransformPosition(To);
 }
@@ -921,7 +953,7 @@ void ATunnelMine::HandlePickaxeHit(ACH_Prisoner* Miner, const FVector& HitWorldL
 	{
 		// Hammering under a bare ceiling makes it worse
 		Multicast_FX(HitWorldLoc, 0);
-		S.CollapseAt = FMath::Max(Now() + 3.f, S.CollapseAt - 2.f);
+		S.CollapseAt = FMath::Min(S.CollapseAt, FMath::Max(Now() + 3.f, S.CollapseAt - 2.f));
 		ForceNetUpdate();
 		TellPlayer(Miner, TEXT("Once destegi kur: iki direk, bir kiris! Vurdukca tavan daha cabuk cokuyor!"), ENotifySeverity::Danger);
 		return;
@@ -1258,6 +1290,26 @@ void ATunnelMine::Interact_Implementation(AController* Interactor)
 			return;
 		}
 	}
+	if (Time < NextTripAt)
+	{
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Asansor daha yeni geldi. %d sn bekle."), FMath::CeilToInt(NextTripAt - Time))), ENotifySeverity::Info);
+		}
+		return;
+	}
+	if (ConfirmBy.Get() != Interactor || Time > ConfirmUntil)
+	{
+		ConfirmBy = Interactor;
+		ConfirmUntil = Time + 5.0;
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Yeni sefer butun tunelleri siler! Eminsen tekrar [E] bas.")), ENotifySeverity::Warning);
+		}
+		return;
+	}
+	ConfirmBy = nullptr;
+	NextTripAt = Time + 30.0;
 	Multicast_FX(CageMesh->GetComponentLocation() + FVector(0.f, 0.f, 200.f), 5);
 	NewTrip();
 	for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
