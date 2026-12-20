@@ -2255,6 +2255,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (2 oyuncu).
   - ⚠️ Kısmen: salondaki düğme editörde görüldü ve önü açık; alt katlardaki üç düğme toprağın içinde başlıyor, kapı önü kazılınca çıkıyor ve görülmedi. Oyunda denenmedi.
 
+- [ ] **G-40** Maden iskeletleri ve bazı bitkiler oyunda renksiz (gri) görünüyor — 🚧 Kişi 3 · 2026-12-20 · feat/k3-g-40-renksiz-iskelet
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `M_Dorm_Baked`, `M_Dorm_Cliff`, `M_Dorm_LampGlow`
+  - **Sorun:** G-35/G-37 malzemelerinde "Used with Instanced Static Meshes" kapalı kalmış. Editör bunu bellekte kendi düzeltiyor, oyun ise gri varsayılan malzemeyi çiziyor.
+  - **Yapılacak:** Haritada ve maden kodunda toplu çizilen bütün modellerin malzemelerini tara, ayarı aç ve kaydet (`Tools/UE5/fix_g40_instanced_materials.py`).
+  - **Bitti sayılır:**
+    - [x] Harita ve maden kurulurken kayıtta "usage flag" uyarısı yok.
+    - [ ] Oyunda iskelet, fener ve bitkiler renkli.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 
