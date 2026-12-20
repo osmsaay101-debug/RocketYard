@@ -21,7 +21,7 @@ TSharedRef<SWidget> UWBP_RocketLaunchConfirm::RebuildWidget()
 void UWBP_RocketLaunchConfirm::BuildLayout()
 {
 	// Red accent: this is the point of no return
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(500.f, 300.f), RYStyle::Bad);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(503.f, 327.f), RYStyle::Bad);
 	if (!Box)
 	{
 		return;

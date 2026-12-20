@@ -273,7 +273,8 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	}
 
 	UBorder* CardBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyCardBorder"));
-	CardBorder->SetBrushColor(LobbyCol_Border);
+	CardBorder->SetBrushColor(FLinearColor::Transparent);
+	CardBorder->SetVisibility(ESlateVisibility::Collapsed);
 	CardBorder->SetPadding(FMargin(1.5f));
 	if (UOverlaySlot* S = CardOv->AddChildToOverlay(CardBorder))
 	{
@@ -282,7 +283,8 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	}
 
 	UBorder* CardBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("LobbyCardBg"));
-	CardBg->SetBrushColor(LobbyCol_PanelBg);
+	CardBg->SetBrushColor(FLinearColor::Transparent);
+	CardBg->SetVisibility(ESlateVisibility::Collapsed);
 	CardBorder->AddChild(CardBg);
 
 	UVerticalBox* MasterVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LobbyMasterVBox"));
@@ -301,21 +303,24 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	}
 
 	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Title"), TEXT("CO-OP LOBI  //  YARD RUN"), 20, LobbyCol_Text);
+	Title->SetJustification(ETextJustify::Center);
 	if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(Title))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		S->SetHorizontalAlignment(HAlign_Center);
 		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(0.f, 0.f, 12.f, 0.f));
 	}
 
 	UBorder* BadgeBox = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("OnlineBadgeBox"));
 	BadgeBox->SetBrushColor(LobbyCol_CardBg);
 	BadgeBox->SetPadding(FMargin(12.f, 6.f));
+	BadgeBox->SetVisibility(ESlateVisibility::Collapsed);
 	if (UHorizontalBoxSlot* S = HeaderRow->AddChildToHorizontalBox(BadgeBox))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 	Txt_OnlineModeBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_OnlineModeBadge"), TEXT("STEAM KONTROL / YAKINLIK SESI"), 11, LobbyCol_Text);
+	Txt_OnlineModeBadge->SetVisibility(ESlateVisibility::Collapsed);
 	BadgeBox->AddChild(Txt_OnlineModeBadge);
 
 	// --- 2-COLUMN BODY ---
@@ -353,9 +358,11 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_JoinPublicLobby, 5.f);
 
 	Btn_LeaveLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_LeaveLobby"), TEXT("LOBİDEN AYRIL"), LobbyCol_BtnBg);
+	Btn_LeaveLobby->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_LeaveLobby, 5.f);
 
 	Btn_PreviewCharacter = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PreviewCharacter"), TEXT("KARAKTERİ GÖR"), LobbyCol_BtnBg);
+	Btn_PreviewCharacter->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_PreviewCharacter, 5.f);
 
 	USpacer* RailSpacer = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), TEXT("LobbyRailSpacer"));
@@ -364,8 +371,16 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 		SS->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
 
+	// Move close button to bottom-right corner per UI editor layout
 	Btn_CloseLobby = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_CloseLobby"), TEXT("X  KAPAT [ESC]"), LobbyCol_FadedRed);
-	FRocketYardUIBuilder::AddToVBox(LeftCol, Btn_CloseLobby, 2.f);
+	if (UCanvasPanelSlot* CloseSlot = Canvas->AddChildToCanvas(Btn_CloseLobby))
+	{
+		CloseSlot->SetAnchors(FAnchors(0.f, 0.f, 0.f, 0.f));
+		CloseSlot->SetPosition(FVector2D(1309.f, 914.f));
+		CloseSlot->SetSize(FVector2D(212.f, 82.f));
+		CloseSlot->SetZOrder(35);
+	}
+	Btn_CloseLobby->SetVisibility(ESlateVisibility::Collapsed);
 
 	// RIGHT INFO & VOICE PANEL
 	UVerticalBox* RightCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("LobbyRightCol"));
@@ -399,7 +414,7 @@ void UWBP_MainMenuBase::BuildDefaultLayout()
 	UHorizontalBox* VoiceRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("VoiceRow"));
 	VoiceCard->AddChild(VoiceRow);
 
-	Txt_VoiceModeStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_VoiceModeStatus"), TEXT("Mod: BAS-KONUS [V]  (Menzil: 16m)"), 12, LobbyCol_RocketTeal);
+	Txt_VoiceModeStatus = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_VoiceModeStatus"), TEXT("Mod: BAS-KONUS"), 12, LobbyCol_RocketTeal);
 	if (UHorizontalBoxSlot* S = VoiceRow->AddChildToHorizontalBox(Txt_VoiceModeStatus))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -764,8 +779,8 @@ void UWBP_MainMenuBase::RefreshVoiceModeLabel()
 		}
 	}
 	Txt_VoiceModeStatus->SetText(FText::FromString(bOpenMic
-		? TEXT("Mod: ACIK MIKROFON  (Menzil: 16m)")
-		: TEXT("Mod: BAS-KONUS [V]  (Menzil: 16m)")));
+		? TEXT("Mod: ACIK MIKROFON")
+		: TEXT("Mod: BAS-KONUS")));
 	Txt_VoiceModeStatus->SetColorAndOpacity(FSlateColor(bOpenMic ? LobbyCol_CashGreen : LobbyCol_RocketTeal));
 }
 
@@ -897,6 +912,7 @@ void UWBP_MainMenuBase::SetLobbyModalVisible(bool bVisible)
 	const ESlateVisibility Vis = bVisible ? ESlateVisibility::Visible : ESlateVisibility::Collapsed;
 	if (CachedLobbyBackdrop) CachedLobbyBackdrop->SetVisibility(Vis);
 	if (CachedLobbyOverlay)  CachedLobbyOverlay->SetVisibility(Vis);
+	if (Btn_CloseLobby)      Btn_CloseLobby->SetVisibility(Vis);
 }
 
 void UWBP_MainMenuBase::StartMenuBackgroundVideo()
