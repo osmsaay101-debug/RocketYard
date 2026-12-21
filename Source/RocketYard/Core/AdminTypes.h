@@ -8,7 +8,7 @@ UENUM(BlueprintType)
 enum class EAdminGameMode : uint8
 {
 	Normal,		// Regular gameplay
-	Creative,	// Flies, takes no damage, never tires
+	Creative,	// Flies, never tires
 	Spectator	// Creative + noclip, hidden from players and guards
 };
 
@@ -16,7 +16,6 @@ enum class EAdminGameMode : uint8
 UENUM(BlueprintType)
 enum class EAdminCheat : uint8
 {
-	GodMode,
 	InfiniteStamina,
 	TaserImmunity,
 	InfiniteOxygen,

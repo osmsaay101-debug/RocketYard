@@ -65,10 +65,6 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0.1"))
 	float CookSeconds = 3.f;
 
-	/** Health one cooked meat gives */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0"))
-	float HealAmount = 25.f;
-
 	/** How near one must stand to use the grill, and to get the meat when it is done (cm) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Cooking", meta = (ClampMin = "0"))
 	float UseRange = 450.f;

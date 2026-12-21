@@ -51,7 +51,7 @@ protected:
 
 private:
 	void BuildDefaultLayout();
-	/** A saved panel made before G-13 has no Btn_Cheat6: add it and move the actions down to make room */
+	/** A saved panel may still have the old 7th cheat (hidden here) or lack Btn_Action5 (added here) */
 	void AddMissingCheatButton();
 	void RefreshState();
 	void AddSectionTitle(UVerticalBox* Box, const TCHAR* Name, const TCHAR* Title);

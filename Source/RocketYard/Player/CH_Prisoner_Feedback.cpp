@@ -1,8 +1,7 @@
-// Fall damage and hard-landing feedback (F2-07).
+// Hard-landing feedback (F2-07). There is no health in the game (G-44): a fall only thuds and jolts.
 // Part of ACH_Prisoner; the rest of the class is in CH_Prisoner.cpp.
 
 #include "Player/CH_Prisoner.h"
-#include "Core/PC_PrisonerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
@@ -27,23 +26,7 @@ void ACH_Prisoner::Landed(const FHitResult& Hit)
 	// Still the falling speed here: the movement component zeroes it after this call
 	const float ImpactSpeed = -GetVelocity().Z;
 
-	// Server: a long fall costs health, more the faster you hit
-	if (HasAuthority() && ImpactSpeed > FallDamageMinSpeed && !IsAdminSpectating())
-	{
-		const float Alpha = (ImpactSpeed - FallDamageMinSpeed) / FMath::Max(1.f, FallDamageLethalSpeed - FallDamageMinSpeed);
-		const float Damage = FMath::Clamp(Alpha, 0.f, 1.f) * MaxHealth;
-		if (Damage >= 1.f)
-		{
-			ApplyHealthDamage(Damage);
-			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
-			{
-				PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("YUKSEKTEN DUSTUN  -%d CAN"), FMath::RoundToInt(Damage))),
-					Damage >= 25.f ? ENotifySeverity::Danger : ENotifySeverity::Warning);
-			}
-		}
-	}
-
-	// The player who landed: a thud and a jolt, so a hard landing is felt even before any damage arrives
+	// The player who landed: a thud and a jolt
 	if (IsLocallyControlled() && ImpactSpeed > HardLandingSpeed)
 	{
 		const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
@@ -54,7 +37,7 @@ void ACH_Prisoner::Landed(const FHitResult& Hit)
 		LastHardLandingTime = Now;
 		++HardLandingCount;
 
-		const float Strength = FMath::Clamp((ImpactSpeed - HardLandingSpeed) / FMath::Max(1.f, FallDamageLethalSpeed - HardLandingSpeed), 0.f, 1.f);
+		const float Strength = FMath::Clamp((ImpactSpeed - HardLandingSpeed) / FMath::Max(1.f, HardestLandingSpeed - HardLandingSpeed), 0.f, 1.f);
 		if (!HardLandingSound)
 		{
 			HardLandingSound = LoadObject<USoundBase>(nullptr, HardLandingSoundPath);

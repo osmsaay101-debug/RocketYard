@@ -295,7 +295,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			}
 			if (DualRingMID)
 			{
-				float LeftPct = Prisoner->GetHealthPercent();
+				float LeftPct = 0.f; // only the air under water; there is no health in the game (G-44)
 				if (UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent())
 				{
 					if (Stash->bIsUnderwater && Stash->MaxOxygen > 0.f)
@@ -310,8 +310,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (Txt_RingHealthPct)
 				{
 					const bool bOxy = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->bIsUnderwater;
-					HudTexts.Set(Txt_RingHealthPct, FString::Printf(
-						TEXT("%s\n(%d%%)"), bOxy ? TEXT("OKSIJEN") : TEXT("CAN"), FMath::RoundToInt(LeftPct * 100.f)));
+					HudTexts.Set(Txt_RingHealthPct, bOxy ? FString::Printf(TEXT("OKSIJEN\n(%d%%)"), FMath::RoundToInt(LeftPct * 100.f)) : FString());
 				}
 				if (Txt_RingStaminaPct)
 				{

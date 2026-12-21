@@ -42,7 +42,6 @@
 #include "Components/TextRenderComponent.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/ABP_Prisoner.h"
-#include "Animation/RYRagdoll.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
@@ -340,7 +339,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	if (HasAuthority() && bIsTased)
 	{
 		TaseStunTimer -= DeltaSeconds;
-		bGettingUp = TaseStunTimer <= GetUpSeconds && !bArrestPending && !bFaintPending;
+		bGettingUp = TaseStunTimer <= GetUpSeconds && !bArrestPending;
 		if (TaseStunTimer <= 0.f)
 		{
 			FinishKnockdown();
@@ -366,15 +365,6 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			FRotator LyingView = GetControlRotation();
 			LyingView.Roll = 52.f * TaseCameraAlpha + Jitter;
 			FirstPersonCamera->SetWorldRotation(LyingView);
-		}
-	}
-
-	if (HasAuthority())
-	{
-		TimeSinceLastDamage += DeltaSeconds;
-		if (TimeSinceLastDamage >= 4.0f && CurrentHealth < MaxHealth && !bIsTased)
-		{
-			CurrentHealth = FMath::Min(MaxHealth, CurrentHealth + 3.5f * DeltaSeconds);
 		}
 	}
 
@@ -543,56 +533,11 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 
 	DOREPLIFETIME(ACH_Prisoner, bIsTased);
 	DOREPLIFETIME(ACH_Prisoner, bGettingUp);
-	DOREPLIFETIME(ACH_Prisoner, bRagdoll);
 	DOREPLIFETIME(ACH_Prisoner, bHandsUp);
 	DOREPLIFETIME(ACH_Prisoner, SeatState);
-	DOREPLIFETIME(ACH_Prisoner, CurrentHealth);
 	DOREPLIFETIME(ACH_Prisoner, AdminGameMode);
 	DOREPLIFETIME(ACH_Prisoner, AdminCheatFlags);
 	DOREPLIFETIME(ACH_Prisoner, PrisonerNumber);
-}
-
-void ACH_Prisoner::ApplyHealthDamage(float Amount)
-{
-	if (!HasAuthority() || Amount <= 0.f || HasAdminCheat(EAdminCheat::GodMode))
-	{
-		return;
-	}
-	TimeSinceLastDamage = 0.f;
-	CurrentHealth = FMath::Clamp(CurrentHealth - Amount, 0.f, MaxHealth);
-	if (CurrentHealth <= 0.f)
-	{
-		Faint();
-	}
-}
-
-void ACH_Prisoner::Heal(float Amount)
-{
-	if (HasAuthority() && Amount > 0.f)
-	{
-		CurrentHealth = FMath::Min(MaxHealth, CurrentHealth + Amount);
-	}
-}
-
-void ACH_Prisoner::Faint()
-{
-	if (!HasAuthority() || bFaintPending)
-	{
-		return;
-	}
-
-	StashComponent->DropPersonalCash(0.25f, GetActorLocation() + GetActorForwardVector() * 60.f);
-	bFaintPending = true;
-	StartKnockdown(3.f);
-	if (bRagdollOnFaint)
-	{
-		bRagdoll = true;
-		OnRep_Ragdoll();
-	}
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
-	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("BAYILDIN! Paranin bir kismi yere sacildi...")), ENotifySeverity::Danger);
-	}
 }
 
 void ACH_Prisoner::WakeUpInDorm()
@@ -607,11 +552,10 @@ void ACH_Prisoner::WakeUpInDorm()
 		MoveComp->StopMovementImmediately();
 	}
 	TeleportTo(GM->GetDormWakeLocation(), FRotator::ZeroRotator, false, true);
-	CurrentHealth = MaxHealth * 0.5f;
 	StashComponent->CurrentOxygen = StashComponent->MaxOxygen;
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kogusta kendine geldin. Biraz yemek ye, canini topla.")));
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kogusta kendine geldin.")));
 	}
 }
 
@@ -619,7 +563,6 @@ bool ACH_Prisoner::IsAdminCheatFromMode(EAdminCheat Cheat) const
 {
 	switch (Cheat)
 	{
-	case EAdminCheat::GodMode:
 	case EAdminCheat::InfiniteStamina:
 	case EAdminCheat::TaserImmunity:
 	case EAdminCheat::InfiniteOxygen:
@@ -686,7 +629,6 @@ void ACH_Prisoner::AdminRefillVitals()
 		return;
 	}
 
-	CurrentHealth = MaxHealth;
 	if (StaminaComponent)
 	{
 		StaminaComponent->RefillFull();
@@ -826,41 +768,17 @@ void ACH_Prisoner::FinishKnockdown()
 	RestoreMovementMode();
 	SetMoveSpeed(false);
 
-	const bool bFainted = bFaintPending;
 	const bool bArrested = bArrestPending;
-	bFaintPending = false;
 	bArrestPending = false;
 
-	if (bRagdoll)
-	{
-		bRagdoll = false;
-		OnRep_Ragdoll();
-	}
-
 	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
-	if (bFainted)
-	{
-		WakeUpInDorm();
-	}
-	else if (bArrested && GM)
+	if (bArrested && GM)
 	{
 		GM->SendToSolitary(this);
 	}
 	else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(GetController()))
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ayaga kalktin! Gardiyandan uzaklas!")));
-	}
-}
-
-void ACH_Prisoner::OnRep_Ragdoll()
-{
-	if (bRagdoll)
-	{
-		RYRagdoll::Start(this);
-	}
-	else
-	{
-		RYRagdoll::Stop(this);
 	}
 }
 

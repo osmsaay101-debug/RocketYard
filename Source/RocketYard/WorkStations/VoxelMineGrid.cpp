@@ -1553,12 +1553,11 @@ void AVoxelMineGrid::HandleOreBlockHit(ACH_Prisoner* Miner, int32 Idx, const FVe
 
 		const FVector PushDir = (Miner->GetActorLocation() - HitWorldLoc).GetSafeNormal2D();
 		Miner->LaunchCharacter(PushDir * 420.f + FVector(0.f, 0.f, 220.f), true, true);
-		Miner->ApplyHealthDamage(25.f);
 		Miner->ApplyTaserStun(1.2f);
 
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bolgeden sonra cevher kirdin! Once [E] ile iskeleti kur!")), ENotifySeverity::Danger);
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU! Desteksiz bolgeden sonra cevher kirdin! Once [E] ile iskeleti kur!")), ENotifySeverity::Danger);
 		}
 		return;
 	}
@@ -1722,12 +1721,11 @@ void AVoxelMineGrid::EvaluateCellsInCarveRadius(ACH_Prisoner* Miner, const FVect
 
 					const FVector PushDir = (Miner->GetActorLocation() - HitWorldLoc).GetSafeNormal2D();
 					Miner->LaunchCharacter(PushDir * 420.f + FVector(0.f, 0.f, 220.f), true, true);
-					Miner->ApplyHealthDamage(25.f);
 					Miner->ApplyTaserStun(1.2f);
 
 					if (PC)
 					{
-						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU (-25 Can)! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Danger);
+						PC->Client_ShowStatusMessage(FText::FromString(TEXT("GOCUK OLDU! Desteksiz bloktan sonra ilerledin! Once [E] ile iskeleti kur (8 Odun + 4 Metal)!")), ENotifySeverity::Danger);
 					}
 					continue;
 				}

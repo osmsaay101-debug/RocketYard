@@ -1,2 +1,2 @@
-Name,SlicesPerTunnel,CeilingSeconds,CeilingSecondsLessPerSlice,SoloTimeFactor,DigDepthCm,CrackDepthCm,OpenAtFraction,WoodPerPiece,IronPerSlice,CollapseDamage,StartBats,StartCrabs,MaxCreatures,RatChancePerSlice,RatEverySeconds
-Default,5,45,5,1.6,60,150,0.75,0,1,25,3,2,7,0.45,75
+Name,SlicesPerTunnel,CeilingSeconds,CeilingSecondsLessPerSlice,SoloTimeFactor,DigDepthCm,CrackDepthCm,OpenAtFraction,WoodPerPiece,IronPerSlice,StartBats,StartCrabs,MaxCreatures,RatChancePerSlice,RatEverySeconds
+Default,5,45,5,1.6,60,150,0.75,0,1,3,2,7,0.45,75
