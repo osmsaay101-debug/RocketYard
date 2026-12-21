@@ -4,6 +4,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
+#include <atomic>
 #include "GameFramework/Actor.h"
 #include "Engine/DataTable.h"
 #include "Core/InteractableInterface.h"
@@ -280,6 +281,15 @@ private:
 	int32 BuiltSeed = 0;
 	/** Chunks worked out but not shown yet */
 	TArray<TPair<int32, TSharedPtr<FChunkShape>>> Waiting;
+	/** The shapes of a new day, worked out on other threads; only read here once bDone is set */
+	struct FShaping
+	{
+		TArray<TSharedPtr<FChunkShape>> Shapes;
+		double Milliseconds = 0.0;
+		std::atomic<bool> bDone{ false };
+	};
+	TSharedPtr<FShaping> Shaping;
+	void TakeShapes(bool bAtOnce);
 	TArray<uint8> ShownBroken;
 	TArray<uint8> ShownFallen;
 	TArray<FMovingRock> Moving;
@@ -300,6 +310,9 @@ private:
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
 	/** Who is in which kind of gas */
 	TMap<TWeakObjectPtr<ACH_Prisoner>, ECaveRoom> InGas;
+	/** Whose voice this cave has set to "inside a cave" */
+	TSet<TWeakObjectPtr<ACH_Prisoner>> Marked;
+	float CartShownAt = -1.f;
 	TMap<TWeakObjectPtr<ACH_Prisoner>, float> CartHitAt;
 	float NextTremorAt = 0.f;
 	float StonesFallAt = 0.f;

@@ -2302,9 +2302,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Oranlar, gün tipleri ve ayarlar DataTable'dan okunur. Şimdiki maden, G-41 ve G-42 yerinde kalır.
     5. Sonraki tur: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Test haritası editörde kuruluyor; 4 gün tipi ve farklı günlerin farklı haritaları resimde doğru görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Test haritası editörde kuruluyor; 4 gün tipi ve farklı günlerin farklı haritaları resimde doğru görünüyor.
     - [ ] Oyunda denendi (2 oyuncu).
+  - ⚠️ Kısmen: oyunda henüz denenmedi. Sonraki tura kalanlar: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj, yankılı ses.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

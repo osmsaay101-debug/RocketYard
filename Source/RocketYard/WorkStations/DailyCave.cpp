@@ -10,7 +10,9 @@
 #include "Async/ParallelFor.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/LocalFogVolumeComponent.h"
+#include "Async/Async.h"
 #include "HAL/IConsoleManager.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/TextRenderComponent.h"
@@ -567,7 +569,6 @@ void ADailyCave::ShowChunk(int32 Index, const FChunkShape& Shape, bool bAsync)
 
 void ADailyCave::Build(bool bAtOnce)
 {
-	const double T0 = FPlatformTime::Seconds();
 	BuiltDay = State.Day;
 	BuiltSeed = State.Seed;
 	Layout = MakeShared<FDailyCaveLayout>();
@@ -593,26 +594,46 @@ void ADailyCave::Build(bool bAtOnce)
 		WallLook->SetVectorParameterValue(TEXT("Tint"), DayRow(State.Day).WallTint);
 	}
 
-	TArray<TSharedPtr<FChunkShape>> Shapes;
-	Shapes.SetNum(Chunks.Num());
-	const FDailyCaveLayout& Plan = *Layout;
-	ParallelFor(Shapes.Num(), [&Shapes, &Plan](int32 i)
-	{
-		Shapes[i] = MakeShared<FChunkShape>();
-		ShapeChunk(Plan, i, *Shapes[i]);
-	});
 	Waiting.Reset();
-	int32 Triangles = 0;
-	for (int32 i = 0; i < Shapes.Num(); ++i)
+	// Later days are worked out beside the game (about 0.3 s of work), so that nobody's picture stops; a job of an older day is dropped
+	Shaping = MakeShared<FShaping>();
+	Shaping->Shapes.SetNum(Chunks.Num());
+	auto Work = [Job = Shaping, Plan = Layout]()
 	{
-		Triangles += Shapes[i]->Triangles.Num() / 3;
+		const double Start = FPlatformTime::Seconds();
+		ParallelFor(Job->Shapes.Num(), [&Job, &Plan](int32 i)
+		{
+			Job->Shapes[i] = MakeShared<FChunkShape>();
+			ShapeChunk(*Plan, i, *Job->Shapes[i]);
+		});
+		Job->Milliseconds = (FPlatformTime::Seconds() - Start) * 1000.0;
+		Job->bDone = true;
+	};
+	if (bAtOnce)
+	{
+		Work();
+		TakeShapes(true);
+	}
+	else
+	{
+		Async(EAsyncExecution::ThreadPool, MoveTemp(Work));
+	}
+	ShowDay();
+}
+
+void ADailyCave::TakeShapes(bool bAtOnce)
+{
+	int32 Triangles = 0;
+	for (int32 i = 0; i < Shaping->Shapes.Num(); ++i)
+	{
+		Triangles += Shaping->Shapes[i]->Triangles.Num() / 3;
 		if (bAtOnce)
 		{
-			ShowChunk(i, *Shapes[i], false);
+			ShowChunk(i, *Shaping->Shapes[i], false);
 		}
 		else
 		{
-			Waiting.Add({ i, Shapes[i] });
+			Waiting.Add({ i, Shaping->Shapes[i] });
 		}
 	}
 	if (!bAtOnce)
@@ -624,8 +645,8 @@ void ADailyCave::Build(bool bAtOnce)
 			return Far(A.Key) > Far(B.Key); // taken from the end
 		});
 	}
-	ShowDay();
-	UE_LOG(LogTemp, Log, TEXT("[G-43] cave of day %d worked out in %.0f ms, %d triangles"), State.Day, (FPlatformTime::Seconds() - T0) * 1000.0, Triangles);
+	UE_LOG(LogTemp, Log, TEXT("[G-43] cave of day %d worked out in %.0f ms, %d triangles"), State.Day, Shaping->Milliseconds, Triangles);
+	Shaping.Reset();
 }
 
 // =====================================================================================================================
@@ -864,6 +885,7 @@ void ADailyCave::ShowCarts()
 	{
 		return;
 	}
+	CartShownAt = CartAlong(Now());
 	const float Along = State.CartFrom == 0.f && State.CartTo == 0.f ? Layout->Carts[0].Along : CartAlong(Now());
 	FVector Way;
 	const FVector P = Layout->OnTrack(Along, &Way);
@@ -1029,6 +1051,16 @@ void ADailyCave::ServerStep()
 	++StepCount;
 	const float Time = Now();
 	ServerTremor(Time);
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		// Fell out of the cave: must not happen, must not last. A fall crosses any band of heights in a moment, so there is no lower end
+		const FVector P = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+		if (P.Z < -1000.0 && P.X > -760.0 && P.X < 7100.0 && FMath::Abs(P.Y) < 3560.0)
+		{
+			It->TeleportTo(GetHallWakeLocation(), It->GetActorRotation(), false, true);
+			It->GetCharacterMovement()->StopMovementImmediately();
+		}
+	}
 	if (StepCount % 4 == 0)
 	{
 		ServerGas();
@@ -1046,13 +1078,13 @@ void ADailyCave::ServerGas()
 		if (Stash && bInCave && !Stash->bIsInsideCave)
 		{
 			Stash->SetInsideCave(true);
+			Marked.Add(P);
+		}
+		else if (!bInCave && Marked.Remove(P) > 0 && Stash)
+		{
+			Stash->SetInsideCave(false);
 		}
 		const FVector At = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
-		if (bInCave && At.Z < -1000.0)
-		{
-			P->TeleportTo(GetHallWakeLocation(), P->GetActorRotation(), false, true); // fell out of the cave: must not happen, must not last
-			continue;
-		}
 		const FCaveRoom* Gas = !bInCave ? nullptr : Layout->Rooms.FindByPredicate([&At](const FCaveRoom& R)
 		{
 			return IsGasRoom(R.Kind) && FVector::Dist2D(R.At, At) < R.Radius + 20.f && At.Z > R.At.Z - 60.0 && At.Z < R.At.Z + R.Height;
@@ -1291,6 +1323,10 @@ void ADailyCave::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	if (Shaping && Shaping->bDone)
+	{
+		TakeShapes(false);
+	}
 	for (int32 n = 0; n < 6 && Waiting.Num() > 0; ++n)
 	{
 		const TPair<int32, TSharedPtr<FChunkShape>> Next = Waiting.Pop(EAllowShrinking::No);
@@ -1298,9 +1334,13 @@ void ADailyCave::Tick(float DeltaSeconds)
 	}
 	const float Time = Now();
 	const bool bRolling = State.CartStart > 0.f && Time >= State.CartStart && Time < State.CartStart + FMath::Abs(State.CartTo - State.CartFrom) / FMath::Max(50.f, Settings().CartSpeed) + 0.3f;
-	if (bRolling)
+	// Also after a hitch at the end of the run, or once a late joiner knows the server's time
+	if (bRolling || !FMath::IsNearlyEqual(CartShownAt, CartAlong(Time), 0.5f))
 	{
 		ShowCarts();
+	}
+	if (bRolling)
+	{
 		if (HasAuthority())
 		{
 			ServerCart(Time);

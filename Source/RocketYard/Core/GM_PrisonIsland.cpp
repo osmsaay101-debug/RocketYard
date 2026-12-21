@@ -661,7 +661,7 @@ FVector AGM_PrisonIsland::GetDormWakeLocation() const
 		return Trial->GetHallWakeLocation();
 	}
 	// G-43: nor has the trial map of the daily cave
-	if (const ADailyCave* Cave = ADailyCave::Get(GetWorld()))
+	if (const ADailyCave* Cave = ADailyCave::Get(GetWorld()); Cave && Cave->bElevatorSkipsDay)
 	{
 		return Cave->GetHallWakeLocation();
 	}
