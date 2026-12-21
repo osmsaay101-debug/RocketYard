@@ -176,7 +176,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	HeadlampMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadlampMesh"));
 	HeadlampMesh->SetupAttachment(GetMesh(), FName(TEXT("Head")));
 	HeadlampMesh->SetAbsolute(false, false, true);
-	HeadlampMesh->SetWorldScale3D(FVector(1.52f, 1.68f, 1.45f));
+	HeadlampMesh->SetWorldScale3D(FVector::OneVector);
 	HeadlampMesh->SetRelativeLocation(FVector(-0.033091f, -0.400387f, 0.078605f));
 	HeadlampMesh->SetRelativeRotation(FRotator(-19.294441f, -20.706321f, -81.428885f));
 	HeadlampMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
