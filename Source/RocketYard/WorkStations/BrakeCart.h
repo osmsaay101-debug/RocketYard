@@ -1,0 +1,232 @@
+// Rocket Yard - G-45: the braked mine cart of the daily cave and its hopper.
+// Down it rolls by itself, faster and faster: whoever stands at the brake holds [E]. A bend taken too fast tips it over.
+// Up it is pushed from behind. The hopper comes off the chassis, is carried away and emptied at the upper station.
+// The server moves the cart along the track; the others follow its place and speed. Nobody sends more than "this key".
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Core/InteractableInterface.h"
+#include "BrakeCart.generated.h"
+
+class ACaveHopper;
+class ACH_Prisoner;
+class ADailyCave;
+class UBoxComponent;
+class UMaterialInstanceDynamic;
+class UStaticMeshComponent;
+
+/** What everybody has to know to see the cart where the server has it */
+USTRUCT()
+struct FCaveCartMotion
+{
+	GENERATED_BODY()
+
+	/** Centimetres along the track (0 = inside the elevator), and its speed; > 0 = downhill */
+	UPROPERTY() float Along = 0.f;
+	UPROPERTY() float Speed = 0.f;
+	/** Server time of the two numbers above */
+	UPROPERTY() float Time = 0.f;
+	/** The brake is set: the cart stands */
+	UPROPERTY() bool bLocked = true;
+	/** Somebody pulls the brake right now */
+	UPROPERTY() bool bBraking = false;
+	/** Lies on its side: -1 or 1; 0 = stands on the rails */
+	UPROPERTY() int8 Tipped = 0;
+	/** How often somebody has already heaved at the fallen cart */
+	UPROPERTY() uint8 Heaves = 0;
+};
+
+UCLASS()
+class ROCKETYARD_API ABrakeCart : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	ABrakeCart();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+
+	/** [E] on the brake lever, the step behind the cart, or the fallen cart */
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+	/** Line for somebody who rides the cart or carries the hopper, whatever he looks at; empty for everybody else */
+	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
+	/** The cart this prisoner sits in or stands on the step of */
+	static ABrakeCart* RiddenBy(const ACH_Prisoner* Prisoner);
+
+	/** Server: the [E] key of somebody who rides (the brakeman holds it) */
+	void SeatKey(ACH_Prisoner* Rider, bool bDown);
+	/** Server: gets off beside the track */
+	void GetOff(ACH_Prisoner* Rider);
+	/** Server: a free place in the hopper */
+	bool Ride(ACH_Prisoner* Prisoner);
+	bool HasFreeSeat() const;
+
+	/** Server */
+	void StartIn(ADailyCave* InCave);
+	/** Server: back into the elevator, empty, brake set */
+	void ResetForDay();
+	/** Server: the ground shook, the brake gives way */
+	void Jolt();
+
+	bool IsInCage() const { return Motion.Along < 30.f; }
+	/** Neither inside nor clear of the elevator's door */
+	bool IsInDoor() const { return !IsInCage() && Motion.Along < GateAlong - 5.f; }
+	bool IsStill() const { return FMath::Abs(Motion.Speed) < 12.f; }
+	bool IsTipped() const { return Motion.Tipped != 0; }
+	bool WasUsedNow(AController* Who);
+
+	ADailyCave* GetCave() const { return Cave; }
+	ACaveHopper* GetHopper() const { return Hopper; }
+	UStaticMeshComponent* GetChassis() const { return Chassis; }
+
+	/** Pictures: puts the cart somewhere at once */
+	void Debug_Put(ADailyCave* InCave, float Along, int32 Tipped);
+
+	/** The hopper's underside over the chassis' origin */
+	static constexpr float HopperZ = 42.f;
+	/** Half the cart's length, buffers included */
+	static constexpr float HalfLength = 95.f;
+	/** Uphill it stops here while the elevator is away */
+	static constexpr float GateAlong = 300.f;
+	static constexpr int32 NumSeats = 3; // 0 = the step at the brake
+
+	UPROPERTY(Replicated) TObjectPtr<ADailyCave> Cave;
+	UPROPERTY(Replicated) TObjectPtr<ACaveHopper> Hopper;
+
+protected:
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<USceneComponent> RootScene;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UStaticMeshComponent> Chassis;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UStaticMeshComponent> Brake;
+	/** Only for the crosshair */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UBoxComponent> BrakeAim;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UBoxComponent> StepAim;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<USceneComponent>> Seats;
+
+	UPROPERTY(Replicated) FCaveCartMotion Motion;
+
+	/** A bump at the end of the track, a fall, a cart put back on its wheels */
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Crash(FVector_NetQuantize Loc, float Strength);
+
+private:
+	void ServerMove(float DeltaSeconds);
+	void ServerHits();
+	/** Speed the people behind the cart can give it; the sign is the way they push */
+	float ServerPush();
+	void Tip(int32 Side);
+	void ThrowOff(ACH_Prisoner* Rider, const FVector& Speed);
+	void Send(bool bNow);
+	void Place(float DeltaSeconds);
+	void Effects(float DeltaSeconds);
+	ACH_Prisoner* InSeat(int32 Seat) const;
+	/** 1 / radius of the track's bend; the sign says to which side */
+	float BendAt(float Along) const;
+	/** The fastest that is still safe on the way that comes next */
+	float SafeSpeedAhead() const;
+	bool FindAim(const AController* Who, FHitResult& OutHit) const;
+	float Now() const;
+
+	/** Where this machine shows the cart */
+	float Shown = 0.f;
+	bool bShownOnce = false;
+	float ShownTip = 0.f;
+	float BrakeLean = 0.f;
+	float NextRattle = 0.f;
+	float NextSpark = 0.f;
+
+	// server only
+	float NextSend = 0.f;
+	float StoodSince = 0.f;
+	float LastPush = 0.f;
+	bool bKeyDown = false;
+	TMap<TWeakObjectPtr<ACH_Prisoner>, float> HitAt;
+	TSet<TWeakObjectPtr<ACH_Prisoner>> Pushers;
+	TMap<TWeakObjectPtr<AController>, double> LastUse;
+};
+
+UENUM()
+enum class EHopperPlace : uint8 { OnCart, Carried, OnFloor, OnCageFloor, OnChute };
+
+USTRUCT()
+struct FCaveHopperPlace
+{
+	GENERATED_BODY()
+
+	UPROPERTY() EHopperPlace Kind = EHopperPlace::OnCart;
+	/** Floor: in the cave's (or the cage's) own coordinates */
+	UPROPERTY() FVector At = FVector::ZeroVector;
+	UPROPERTY() float Yaw = 0.f;
+	UPROPERTY() TObjectPtr<ACH_Prisoner> Carrier;
+};
+
+/** The tub on the cart: holds the stone and the finds, can be taken off and carried by one prisoner */
+UCLASS()
+class ROCKETYARD_API ACaveHopper : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	ACaveHopper();
+
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+	/** Server: [E] of the one who carries it: onto the cart, onto the scale, or down on the floor */
+	void UseWhileCarried(ACH_Prisoner* Carrier);
+	FText CarryPrompt() const;
+	/** A full one is heavy */
+	float CarryPace() const;
+
+	/** Server: puts stone and one find (row of DT_CaveLuck, 255 = none) into it and leaves the stone without room; false = full */
+	bool Fill(int32& InOutStone, uint8 Find);
+	/** Server: part of the load falls out onto the floor */
+	void Spill(float Part, const FVector& Around);
+	void Empty();
+	int32 LoadNow() const { return Stone + Finds.Num() * 2; }
+	int32 Room() const;
+	float FillPart() const;
+	EHopperPlace Where() const { return Spot.Kind; }
+	void PutOnCart();
+	/** Pictures */
+	void Debug_Put(EHopperPlace Kind, const FVector& At, int32 InStone, int32 InFinds, int32 NumKinds);
+
+	UPROPERTY(Replicated) TObjectPtr<ABrakeCart> Cart;
+	UPROPERTY(Replicated) int32 Stone = 0;
+	/** Rows of DT_CaveLuck */
+	UPROPERTY(Replicated) TArray<uint8> Finds;
+
+	static constexpr int32 MaxNuggets = 12;
+
+protected:
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UStaticMeshComponent> Tub;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TObjectPtr<UStaticMeshComponent> Heap;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<UStaticMeshComponent>> Nuggets;
+	UPROPERTY(Transient) TArray<TObjectPtr<UMaterialInstanceDynamic>> NuggetLooks;
+
+	UPROPERTY(Replicated) FCaveHopperPlace Spot;
+
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Rattle(FVector_NetQuantize Loc, float Strength);
+
+private:
+	enum class EUse : uint8 { Nothing, Lift, FillIn, Steal, Ride };
+	EUse UseFor(const ACH_Prisoner* Who, const FVector& HitWorld) const;
+	EHopperPlace NextPlace() const;
+	/** false = no room here and he may keep it (bMust: it has to go somewhere) */
+	bool PutOnFloor(bool bMust);
+	void Release();
+	void ApplyPlace();
+	void ShowLoad(float DeltaSeconds);
+	ADailyCave* GetCave() const;
+	void PourIn(ACH_Prisoner* Who);
+	void StealFrom(ACH_Prisoner* Who);
+
+	float ShownFill = 0.f;
+	int32 ShownFinds = -1;
+	float NextOffer = 0.f;
+};

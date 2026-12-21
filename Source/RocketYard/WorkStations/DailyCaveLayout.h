@@ -81,8 +81,6 @@ struct FCaveCart
 {
 	FVector At = FVector::ZeroVector;
 	FRotator Rotation = FRotator::ZeroRotator;
-	/** Cart 0 stands on the main track at this distance (cm) and is the one that can roll */
-	float Along = 0.f;
 };
 
 /** Things that only stand there */
@@ -101,17 +99,22 @@ public:
 	TArray<FCaveCorridor> Corridors;
 	TArray<FCaveRock> Rocks; // the loose ones come last
 	int32 NumFixedRocks = 0;
+	/** Old carts that only stand there (the one that rolls is an actor of its own, ABrakeCart) */
 	TArray<FCaveCart> Carts;
 	TArray<FTransform> Props[static_cast<int32>(ECaveProp::Count)];
 	enum class ELight : uint8 { Lantern, Blue, QuickVent, HeavyVent };
 	struct FLight { FVector At; ELight Kind; };
 	TArray<FLight> Lights;
-	/** Middle of the main track, from the hall to its far end */
+	/** Middle of the main track: from the middle of the elevator (0, 0, 0), straight out of its door along +X, downhill to the far end */
 	TArray<FVector> Track;
 	float TrackLength = 0.f;
 
 	/** Middle of the track after so many centimetres, and its direction */
 	FVector OnTrack(float Along, FVector* OutDirection = nullptr) const;
+	/** The track passes within so many centimetres of a place on the ground plan */
+	/** For every point of the track: -1 or 1 = rock stands in the cart's way on that side */
+	TArray<int8> TightPlaces() const;
+	bool NearTrack(const FVector2D& At, float Distance) const;
 
 	/** > 0 inside rock, < 0 in air, about centimetres. Only the listed segments and rooms are looked at. */
 	float RockAt(const FVector& P, const TArray<int32>& NearSegments, const TArray<int32>& NearRooms) const;
@@ -124,6 +127,11 @@ public:
 	/** The hall never changes: whoever stands in it keeps standing when a new day begins */
 	static constexpr float HallRadius = 540.f;
 	static constexpr float HallHeight = 440.f;
+	/** G-45: the elevator rises this far to the upper station, a chamber over the hall. It is the same every day too. */
+	static constexpr float StationZ = 800.f;
+	static constexpr float StationHeight = 430.f;
+	/** Foot of the post with the call lever, on both floors */
+	static inline const FVector CallPost = FVector(212.0, 205.0, 0.0);
 	/** The ground plan's grid */
 	static constexpr float Spacing = 1400.f;
 	static constexpr int32 Columns = 5;
@@ -140,4 +148,6 @@ private:
 	void PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void AddProp(ECaveProp Prop, const FTransform& At) { Props[static_cast<int32>(Prop)].Add(At); }
 	float CeilingAt(const FVector& Floor) const;
+	/** Shaft of the elevator and upper station: > 0 inside rock, < 0 in air */
+	float StationRockAt(const FVector& P) const;
 };

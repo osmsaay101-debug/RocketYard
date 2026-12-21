@@ -606,7 +606,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 	// F5-05: seated (attached to a seat, no walking)
 	{
 		const ERYAnimState SitState = In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
-		if (In.SeatPose != 0 && Has(SitState))
+		if (In.SeatPose != 0 && In.SeatPose != 4 && Has(SitState)) // 4 = stands on a step (G-45)
 		{
 			if (Current != SitState)
 			{

@@ -1,10 +1,12 @@
 #include "WorkStations/DailyCave.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/ItemPickupActor.h"
 #include "Tactile/RYTactileFX.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/RYRockChips.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Async/ParallelFor.h"
@@ -45,6 +47,11 @@ namespace
 	constexpr float ShardSeconds = 9.f;
 	/** The falling stones come this long after the tremor began */
 	constexpr float StonesAfter = 1.4f;
+	/** The cradle of the scale goes up, waits, comes down */
+	constexpr float TipUp = 1.3f;
+	constexpr float TipWait = 0.9f;
+	constexpr float TipDown = 1.2f;
+	constexpr float TipAngle = 58.f;
 
 	void TellMiner(const APawn* Prisoner, const FString& Text, ENotifySeverity Severity)
 	{
@@ -82,10 +89,34 @@ ADailyCave::ADailyCave()
 
 	CageMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CageMesh"));
 	CageMesh->SetupAttachment(RootScene);
-	CageMesh->SetStaticMesh(Mesh(TEXT("/Game/Art/MineElevator/SM_MineElevator_Cage.SM_MineElevator_Cage")));
-	CageMesh->SetRelativeLocation(FVector(0.f, 0.f, -12.f));
-	CageMesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	CageMesh->SetStaticMesh(Mesh(TEXT("/Game/Art/DailyCave/SM_CaveCage.SM_CaveCage")));
+	CageMesh->SetRelativeLocation(FVector(0.f, 0.f, FDailyCaveLayout::StationZ));
 	CageMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	CageLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("CageLight"));
+	CageLight->SetupAttachment(CageMesh);
+	CageLight->SetRelativeLocation(FVector(-40.f, 0.f, 225.f));
+	CageLight->SetIntensityUnits(ELightUnits::Candelas);
+	CageLight->SetIntensity(9.f);
+	CageLight->SetAttenuationRadius(520.f);
+	CageLight->SetLightColor(FLinearColor(1.f, 0.66f, 0.36f));
+	CageLight->SetCastShadows(false);
+
+	auto Fixed = [this, &Mesh](const TCHAR* Name, const TCHAR* Asset, USceneComponent* Parent, const FVector& At, float Yaw)
+	{
+		UStaticMeshComponent* M = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		M->SetupAttachment(Parent);
+		M->SetStaticMesh(Mesh(*FString::Printf(TEXT("/Game/Art/DailyCave/%s.%s"), Asset, Asset)));
+		M->SetRelativeLocationAndRotation(At, FRotator(0.f, Yaw, 0.f));
+		M->SetCollisionProfileName(TEXT("BlockAll"));
+		return M;
+	};
+	constexpr float Station = FDailyCaveLayout::StationZ;
+	LeverMeshes.Add(Fixed(TEXT("LeverInCage"), TEXT("SM_CaveCage_Lever"), CageMesh, FVector(119.4f, 138.1f, 143.f), -90.f));
+	LeverMeshes.Add(Fixed(TEXT("LeverInHall"), TEXT("SM_CaveCage_Lever"), RootScene, FDailyCaveLayout::CallPost + FVector(13.f, 0.f, 128.f), 0.f));
+	LeverMeshes.Add(Fixed(TEXT("LeverAtStation"), TEXT("SM_CaveCage_Lever"), RootScene, FDailyCaveLayout::CallPost + FVector(13.f, 0.f, Station + 136.f), 0.f));
+	DeckMesh = Fixed(TEXT("StationDeck"), TEXT("SM_CaveStation_Deck"), RootScene, FVector(0.f, 0.f, Station), 0.f);
+	ChuteMesh = Fixed(TEXT("Chute"), TEXT("SM_CaveChute"), RootScene, FVector(470.f, 150.f, Station + 8.f), -90.f);
+	CradleMesh = Fixed(TEXT("ChuteCradle"), TEXT("SM_CaveChute_Cradle"), ChuteMesh, FVector(-62.f, 0.f, 62.f), 0.f);
 
 	// The notice board hangs before the main gallery and faces the elevator
 	SignMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SignMesh"));
@@ -181,6 +212,8 @@ void ADailyCave::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ADailyCave, State);
+	DOREPLIFETIME(ADailyCave, Works);
+	DOREPLIFETIME(ADailyCave, MineCart);
 }
 
 ADailyCave* ADailyCave::Get(const UWorld* World)
@@ -243,7 +276,7 @@ FDailyCaveOrder ADailyCave::OrderFor(int32 Day, int32 Seed) const
 	Order.Seed = Seed;
 	Order.RockCount = FMath::Clamp(Settings().RockCount, 10, 220);
 	Order.GasRooms = FMath::Clamp(Kind.GasRooms, 0, static_cast<int32>(MaxFogs));
-	Order.OldCarts = FMath::Clamp(Kind.OldCarts, 0, MaxCarts - 1);
+	Order.OldCarts = FMath::Clamp(Kind.OldCarts, 0, static_cast<int32>(MaxCarts));
 	Order.SideRailChance = Kind.SideRailChance;
 	Order.SideTimberChance = Kind.SideTimberChance;
 	Order.TimberEveryCm = Kind.TimberEveryCm;
@@ -270,6 +303,12 @@ void ADailyCave::BeginPlay()
 		RunSeed = FMath::RandRange(1, 1000000);
 		const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
 		NewDay(GS ? GS->CurrentDay : 1);
+		MineCart = GetWorld()->SpawnActor<ABrakeCart>(ABrakeCart::StaticClass(), GetActorTransform());
+		if (MineCart)
+		{
+			MineCart->AddTickPrerequisiteActor(this);
+			MineCart->StartIn(this);
+		}
 		GetWorldTimerManager().SetTimer(StepTimer, this, &ADailyCave::ServerStep, 0.25f, true);
 	}
 	else if (State.Seed != 0)
@@ -325,8 +364,10 @@ void ADailyCave::NewDay(int32 Day)
 	State.Fallen.Init(0, (Layout->Rocks.Num() + 7) / 8);
 	ShownBroken = State.Broken;
 	ShownFallen = State.Fallen;
-	State.CartFrom = State.CartTo = Layout->Carts.Num() ? Layout->Carts[0].Along : 0.f;
-	ShowCarts();
+	if (MineCart)
+	{
+		MineCart->ResetForDay();
+	}
 	ForceNetUpdate();
 	if (!bFirst)
 	{
@@ -347,8 +388,9 @@ void ADailyCave::NewDay(int32 Day)
 bool ADailyCave::IsInCave(const FVector& WorldLoc, bool bOutsideHall) const
 {
 	const FVector P = GetActorTransform().InverseTransformPosition(WorldLoc);
-	const bool bInside = P.X > -760.0 && P.X < 7100.0 && FMath::Abs(P.Y) < 3560.0 && P.Z > -1600.0 && P.Z < 800.0;
-	return bInside && (!bOutsideHall || P.Size2D() > FDailyCaveLayout::HallRadius - 70.f || P.Z < -60.0);
+	const bool bInside = P.X > -760.0 && P.X < 7100.0 && FMath::Abs(P.Y) < 3560.0 && P.Z > -1600.0 && P.Z < FDailyCaveLayout::StationZ + 520.0;
+	const bool bStation = P.Z > 520.0; // the shaft and the upper station stay the same like the hall
+	return bInside && (!bOutsideHall || (!bStation && (P.Size2D() > FDailyCaveLayout::HallRadius - 70.f || P.Z < -60.0)));
 }
 
 void ADailyCave::BringEverybodyToHall()
@@ -811,7 +853,6 @@ void ADailyCave::ShowDay()
 			CartMeshes[i]->SetRelativeLocationAndRotation(Layout->Carts[i].At, Layout->Carts[i].Rotation);
 		}
 	}
-	ShowCarts();
 }
 
 void ADailyCave::ShowChanges()
@@ -853,7 +894,6 @@ void ADailyCave::ShowChanges()
 	}
 	ShownBroken = State.Broken;
 	ShownFallen = State.Fallen;
-	ShowCarts();
 }
 
 UStaticMeshComponent* ADailyCave::MakeLooseMesh(UStaticMesh* Mesh, const FTransform& At)
@@ -868,30 +908,121 @@ UStaticMeshComponent* ADailyCave::MakeLooseMesh(UStaticMesh* Mesh, const FTransf
 	return C;
 }
 
-float ADailyCave::CartAlong(float Time) const
+float ADailyCave::GetLiftZ() const
 {
-	const float Way = State.CartTo - State.CartFrom;
-	const float Seconds = FMath::Abs(Way) / FMath::Max(50.f, Settings().CartSpeed);
-	if (Seconds <= 0.f || Time <= State.CartStart)
-	{
-		return State.CartFrom;
-	}
-	return FMath::InterpEaseInOut(State.CartFrom, State.CartTo, FMath::Clamp((Time - State.CartStart) / Seconds, 0.f, 1.f), 1.6f);
+	constexpr float Top = FDailyCaveLayout::StationZ;
+	const float Seconds = Top / FMath::Max(40.f, Settings().LiftSpeed);
+	const float Part = FMath::Clamp((Now() - Works.LiftStart) / Seconds, 0.f, 1.f);
+	const float Way = FMath::InterpEaseInOut(0.f, Top, Part, 1.5f);
+	return Works.bUp ? Way : Top - Way;
 }
 
-void ADailyCave::ShowCarts()
+bool ADailyCave::IsLiftMoving() const
 {
-	if (!Layout || Layout->Carts.Num() == 0)
+	return Now() - Works.LiftStart < FDailyCaveLayout::StationZ / FMath::Max(40.f, Settings().LiftSpeed);
+}
+
+bool ADailyCave::IsChuteTipping() const
+{
+	return Now() - Works.TipStart < TipUp + TipWait + TipDown;
+}
+
+void ADailyCave::TickWorks(float Time)
+{
+	const float Z = GetLiftZ();
+	if (!FMath::IsNearlyEqual(static_cast<float>(CageMesh->GetRelativeLocation().Z), Z, 0.01f))
 	{
-		return;
+		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, Z));
 	}
-	CartShownAt = CartAlong(Now());
-	const float Along = State.CartFrom == 0.f && State.CartTo == 0.f ? Layout->Carts[0].Along : CartAlong(Now());
-	FVector Way;
-	const FVector P = Layout->OnTrack(Along, &Way);
-	const FVector Ahead = Layout->OnTrack(Along + 60.f);
-	const FVector Behind = Layout->OnTrack(Along - 60.f);
-	CartMeshes[0]->SetRelativeLocationAndRotation((P + Ahead + Behind) / 3.0 + FVector(0.0, 0.0, 14.0), FRotationMatrix::MakeFromXZ((Ahead - Behind).GetSafeNormal(), FVector::UpVector).Rotator());
+	const float Tip = Time - Works.TipStart;
+	const float Raised = Tip < TipUp ? FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Tip / TipUp, 0.f, 1.f), 2.f) : 1.f - FMath::SmoothStep(TipUp + TipWait, TipUp + TipWait + TipDown, Tip);
+	const FRotator Wanted(TipAngle * Raised, 0.f, 0.f);
+	if (!CradleMesh->GetRelativeRotation().Equals(Wanted, 0.01f))
+	{
+		CradleMesh->SetRelativeRotation(Wanted);
+	}
+
+	const bool bMoving = IsLiftMoving();
+	if (HasAuthority() && bMoving)
+	{
+		ServerLift();
+	}
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		const FVector At = CageMesh->GetComponentLocation() + FVector(0.0, 0.0, 250.0);
+		if (bMoving && Time >= NextLiftSound)
+		{
+			NextLiftSound = Time + 0.19f;
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Ratchet, At, 0.5f, FMath::FRandRange(0.38f, 0.44f));
+		}
+		if (bWasLiftMoving && !bMoving)
+		{
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, At, 0.8f, 0.55f);
+			URYTactileFX::ShakeNearby(this, CageMesh->GetComponentLocation(), 420.f, 0.3f);
+		}
+	}
+	bWasLiftMoving = bMoving;
+}
+
+FInventoryItemData ADailyCave::MakeStone(int32 Count) const
+{
+	FInventoryItemData Item;
+	Item.ItemId = FName(TEXT("Stone"));
+	Item.DisplayName = FText::FromString(TEXT("Tas"));
+	Item.Category = EItemCategory::LegalQuota;
+	Item.BaseValue = 12;
+	Item.QuotaValue = 1;
+	Item.Quantity = Count;
+	return Item;
+}
+
+bool ADailyCave::MakeFind(uint8 Luck, FInventoryItemData& Out) const
+{
+	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
+	if (!Rows.IsValidIndex(Luck))
+	{
+		return false;
+	}
+	Out = FInventoryItemData();
+	Out.ItemId = Rows[Luck]->ItemId;
+	Out.DisplayName = FText::FromString(Rows[Luck]->DisplayName);
+	Out.Category = Rows[Luck]->Category;
+	Out.BaseValue = Rows[Luck]->BaseValue;
+	Out.Quantity = 1;
+	return true;
+}
+
+FLinearColor ADailyCave::GetFindColor(uint8 Luck) const
+{
+	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
+	return Rows.IsValidIndex(Luck) ? Rows[Luck]->Color : FLinearColor::White;
+}
+
+bool ADailyCave::HasCaveLoot(const UCOMP_PrisonerStash* Stash) const
+{
+	if (Stash->CountItem(false, FName(TEXT("Stone"))) > 0)
+	{
+		return true;
+	}
+	for (const FCaveLuckRow* Row : LuckRows())
+	{
+		if (Stash->CountItem(Row->Category != EItemCategory::LegalQuota, Row->ItemId) > 0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void ADailyCave::TellCave(const FString& Text, ENotifySeverity Severity) const
+{
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		if (IsInCave(It->GetActorLocation(), false))
+		{
+			TellMiner(*It, Text, Severity);
+		}
+	}
 }
 
 // =====================================================================================================================
@@ -989,17 +1120,18 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 		return;
 	}
 	FString Text;
+	// G-45: near the cart everything lands in its hopper
+	ACaveHopper* Hopper = MineCart ? MineCart->GetHopper() : nullptr;
+	int32 Rest = Stone; // what finds no room in it
+	const bool bIntoCart = Hopper && Hopper->Where() == EHopperPlace::OnCart && !MineCart->IsTipped() && !MineCart->IsInCage()
+		&& FVector::Dist(MineCart->GetActorLocation(), Who->GetActorLocation()) < Settings().CartFillRadius && Hopper->Fill(Rest, Luck);
 	if (Stone > 0)
 	{
-		FInventoryItemData Item;
-		Item.ItemId = FName(TEXT("Stone"));
-		Item.DisplayName = FText::FromString(TEXT("Tas"));
-		Item.Category = EItemCategory::LegalQuota;
-		Item.BaseValue = 12;
-		Item.QuotaValue = 1;
-		Item.Quantity = Stone;
-		Stash->AddLegalItem(Item);
-		Text = FString::Printf(TEXT("+%d Tas"), Stone);
+		if (Rest > 0)
+		{
+			Stash->AddLegalItem(MakeStone(Rest));
+		}
+		Text = FString::Printf(TEXT("+%d Tas%s"), Stone, bIntoCart && Rest < Stone ? TEXT(" vagona") : TEXT(""));
 	}
 	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
 	if (!Rows.IsValidIndex(Luck))
@@ -1014,7 +1146,11 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 	Item.Category = Row.Category;
 	Item.BaseValue = Row.BaseValue;
 	Item.Quantity = 1;
-	if (Row.Category == EItemCategory::LegalQuota)
+	if (bIntoCart)
+	{
+		Text += Text.IsEmpty() ? TEXT("Vagona") : TEXT("");
+	}
+	else if (Row.Category == EItemCategory::LegalQuota)
 	{
 		Stash->AddLegalItem(Item);
 	}
@@ -1117,17 +1253,9 @@ void ADailyCave::ServerTremor(float Time)
 		State.TremorStart = Time;
 		StonesFallAt = Time + StonesAfter;
 		// The brake of the cart on the main track gives way
-		if (Layout->TrackLength > 2000.f)
+		if (MineCart)
 		{
-			const float From = CartAlong(Time);
-			float To = From;
-			for (int32 Try = 0; Try < 12 && FMath::Abs(To - From) < 900.f; ++Try)
-			{
-				To = FMath::FRandRange(850.f, Layout->TrackLength - 250.f);
-			}
-			State.CartFrom = From;
-			State.CartTo = To;
-			State.CartStart = Time + 1.f;
+			MineCart->Jolt();
 		}
 		Changed();
 		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
@@ -1186,32 +1314,104 @@ void ADailyCave::ServerTremor(float Time)
 	}
 }
 
-void ADailyCave::ServerCart(float Time)
+void ADailyCave::PullLever(AController* Who)
 {
-	const float Along = CartAlong(Time);
-	const FVector Cart = GetActorTransform().TransformPosition(Layout->OnTrack(Along));
-	const FVector Way = Cart - GetActorTransform().TransformPosition(Layout->OnTrack(CartAlong(Time - 0.1f)));
-	if (Way.SizeSquared() < 4.0)
+	if (IsLiftMoving())
 	{
 		return;
 	}
+	if (!Works.bUp && MineCart && (MineCart->IsInDoor() || (MineCart->IsInCage() && !MineCart->IsStill())))
+	{
+		TellMiner(Who->GetPawn(), TEXT("Vagon kapida kalmis. Tam iceri it ya da disari al."), ENotifySeverity::Warning);
+		return;
+	}
+	// What lies still in the cage rides along; it would stay hanging in the shaft
+	for (TActorIterator<AItemPickupActor> It(GetWorld()); It; ++It)
+	{
+		const FVector P = CageMesh->GetComponentTransform().InverseTransformPosition(It->GetActorLocation());
+		UPrimitiveComponent* Body = Cast<UPrimitiveComponent>(It->GetRootComponent());
+		if (FMath::Abs(P.X) < 168.0 && FMath::Abs(P.Y) < 148.0 && P.Z > 0.0 && P.Z < 270.0 && Body && !Body->GetAttachParent())
+		{
+			Body->SetSimulatePhysics(false);
+			It->AttachToComponent(CageMesh, FAttachmentTransformRules::KeepWorldTransform);
+		}
+	}
+	Works.bUp = !Works.bUp;
+	Works.LiftStart = Now();
+	Multicast_Bell();
+	ForceNetUpdate();
+}
+
+void ADailyCave::ServerLift()
+{
+	if (Works.bUp)
+	{
+		return;
+	}
+	// The cage comes down: whoever stands under it is pushed out of the shaft
+	const float Floor = GetLiftZ();
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
-		const FVector Off = It->GetActorLocation() - Cart;
-		// Whoever stands in the cart (higher) rides along
-		if (Off.Size2D() > 135.0 || Off.Z < -30.0 || Off.Z > 150.0 || FVector::DotProduct(Off, Way) < 0.0)
+		const FVector P = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+		if (FMath::Abs(P.X) < 205.0 && FMath::Abs(P.Y) < 190.0 && P.Z < Floor && Floor - P.Z < 230.f && P.Z < 330.0 && !It->IsSeated())
 		{
-			continue;
+			const FVector Out = GetActorTransform().TransformVectorNoScale(FVector(P.X < -60.0 ? -1.0 : 1.0, 0.0, 0.0));
+			It->LaunchCharacter(Out * 620.0 + FVector(0.0, 0.0, 60.0), true, true);
 		}
-		float& Last = CartHitAt.FindOrAdd(*It, -100.f);
-		if (Time - Last < 2.f)
+	}
+}
+
+void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
+{
+	if (!HasAuthority() || !Hopper)
+	{
+		return;
+	}
+	if (Hopper->LoadNow() == 0)
+	{
+		TellMiner(Who, TEXT("Hazne bos. Kaldirip vagona geri tak."), ENotifySeverity::Info);
+		return;
+	}
+	Works.TipStart = Now();
+	ForceNetUpdate();
+	TWeakObjectPtr<ACaveHopper> Weak(Hopper);
+	GetWorldTimerManager().SetTimer(PayTimer, FTimerDelegate::CreateWeakLambda(this, [this, Weak]()
+	{
+		ACaveHopper* From = Weak.Get();
+		if (!From || From->LoadNow() == 0)
 		{
-			continue;
+			return;
 		}
-		Last = Time;
-		const FVector Side = FVector(-Way.Y, Way.X, 0.0).GetSafeNormal() * (FVector::DotProduct(Off, FVector(-Way.Y, Way.X, 0.0)) < 0.0 ? -1.0 : 1.0);
-		It->LaunchCharacter(Side * 430.0 + Way.GetSafeNormal() * 220.0 + FVector(0.0, 0.0, 230.0), true, true);
-		TellMiner(*It, TEXT("Vagon carpti! Sarsintida raylardan uzak dur."), ENotifySeverity::Danger);
+		int32 Worth = From->Stone * MakeStone(1).BaseValue;
+		for (const uint8 Luck : From->Finds)
+		{
+			FInventoryItemData Item;
+			Worth += MakeFind(Luck, Item) ? Item.BaseValue : 0;
+		}
+		const int32 Coins = FMath::RoundToInt(Worth * FMath::Max(1.f, Settings().CartValueFactor));
+		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
+		{
+			GM->ContributeToSharedVault(Coins);
+			if (From->Stone > 0)
+			{
+				GM->AddResourceToQuota(MakeStone(1).ItemId, From->Stone);
+			}
+		}
+		TellCave(FString::Printf(TEXT("ORTAK KASAYA +%d! %d tas, %d degerli parca (vagon primi yuzde %d)"), Coins, From->Stone, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
+		From->Empty();
+		Multicast_Paid(Coins);
+	}), TipUp * 0.8f, false);
+}
+
+void ADailyCave::Multicast_Paid_Implementation(int32 Coins)
+{
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		const FVector At = CradleMesh->GetComponentLocation();
+		URYTactileFX::Puff(this, At, FVector::UpVector, PaleDust, 1.8f);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, At, 1.f, 0.5f);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, At, 0.8f, 0.7f);
+		UGameplayStatics::PlaySoundAtLocation(this, BellSound, At, 0.7f, 1.4f);
 	}
 }
 
@@ -1221,6 +1421,15 @@ void ADailyCave::ServerCart(float Time)
 
 FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const
 {
+	if (HitComp && LeverMeshes.Contains(HitComp))
+	{
+		if (IsLiftMoving())
+		{
+			return FText::GetEmpty();
+		}
+		const bool bHere = HitComp == LeverMeshes[0] || (HitComp == LeverMeshes[2]) == Works.bUp;
+		return FText::FromString(!bHere ? TEXT("[E] Asansoru Cagir") : (Works.bUp ? TEXT("[E] Asagi In") : TEXT("[E] Yukari Cik")));
+	}
 	if (HitComp && HitComp == CageMesh && bElevatorSkipsDay)
 	{
 		return FText::FromString(TEXT("[E] Sonraki Gunun Magarasi (deneme)"));
@@ -1258,7 +1467,8 @@ void ADailyCave::Interact_Implementation(AController* Interactor)
 	const UPrimitiveComponent* Aimed = TraceAimed(Interactor);
 	const int32 Cart = CartMeshes.IndexOfByPredicate([Aimed](const TObjectPtr<UStaticMeshComponent>& C) { return Aimed && C.Get() == Aimed; });
 	const bool bCage = Aimed && Aimed == CageMesh && bElevatorSkipsDay;
-	if (!bCage && Cart == INDEX_NONE)
+	const bool bLever = Aimed && LeverMeshes.Contains(Aimed);
+	if (!bCage && !bLever && Cart == INDEX_NONE)
 	{
 		return;
 	}
@@ -1270,6 +1480,11 @@ void ADailyCave::Interact_Implementation(AController* Interactor)
 	}
 	Last = Time;
 	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	if (bLever)
+	{
+		PullLever(Interactor);
+		return;
+	}
 	if (!bCage)
 	{
 		SearchCart(Cart, PC);
@@ -1333,28 +1548,11 @@ void ADailyCave::Tick(float DeltaSeconds)
 		ShowChunk(Next.Key, *Next.Value, true);
 	}
 	const float Time = Now();
-	const bool bRolling = State.CartStart > 0.f && Time >= State.CartStart && Time < State.CartStart + FMath::Abs(State.CartTo - State.CartFrom) / FMath::Max(50.f, Settings().CartSpeed) + 0.3f;
-	// Also after a hitch at the end of the run, or once a late joiner knows the server's time
-	if (bRolling || !FMath::IsNearlyEqual(CartShownAt, CartAlong(Time), 0.5f))
-	{
-		ShowCarts();
-	}
-	if (bRolling)
-	{
-		if (HasAuthority())
-		{
-			ServerCart(Time);
-		}
-	}
+	TickWorks(Time);
 	TickMoving(DeltaSeconds);
 	if (!URYTactileFX::ShowsCosmetics(this))
 	{
 		return;
-	}
-	if (bRolling && Time >= NextCartSound)
-	{
-		NextCartSound = Time + 0.22f;
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Ratchet, CartMeshes[0]->GetComponentLocation(), 0.8f, FMath::FRandRange(0.5f, 0.62f));
 	}
 	TickTremor(Time);
 
@@ -1628,6 +1826,25 @@ void ADailyCave::Debug_BuildForEditorPicture(int32 Day, int32 Seed)
 	}
 }
 
+void ADailyCave::Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 HopperPlace, int32 InStone, int32 InFinds)
+{
+	if (!GetWorld() || GetWorld()->IsGameWorld() || !Layout)
+	{
+		return;
+	}
+	Works.bUp = bLiftUp;
+	Works.LiftStart = -1000.f;
+	CageMesh->SetRelativeLocation(FVector(0.f, 0.f, bLiftUp ? FDailyCaveLayout::StationZ : 0.f));
+	if (!MineCart)
+	{
+		MineCart = GetWorld()->SpawnActor<ABrakeCart>(ABrakeCart::StaticClass(), GetActorTransform());
+		MineCart->Hopper = GetWorld()->SpawnActor<ACaveHopper>(ACaveHopper::StaticClass(), GetActorTransform());
+		MineCart->Hopper->Cart = MineCart;
+	}
+	MineCart->Debug_Put(this, Along, Tipped);
+	MineCart->Hopper->Debug_Put(static_cast<EHopperPlace>(HopperPlace), FVector(250.0, -190.0, bLiftUp ? FDailyCaveLayout::StationZ + 8.0 : 0.0), InStone, InFinds, NumFinds());
+}
+
 void ADailyCave::Debug_ShowReveal(int32 Rock, int32 Luck)
 {
 	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
@@ -1681,6 +1898,8 @@ FString ADailyCave::Debug_PlanAsJson(int32 Day, int32 Seed) const
 	for (const FCaveCart& C : Plan.Carts) { Carts.Add(P(C.At)); }
 	for (const FDailyCaveLayout::FLight& L : Plan.Lights) { Lights.Add(FString::Printf(TEXT("{\"p\":%s,\"k\":%d}"), *P(L.At), static_cast<int32>(L.Kind))); }
 	for (const FVector& V : Plan.Track) { Track.Add(P(V)); }
-	return FString::Printf(TEXT("{\"day\":%d,\"seed\":%d,\"name\":\"%s\",\"rooms\":%s,\"corridors\":%s,\"rocks\":%s,\"carts\":%s,\"lights\":%s,\"track\":%s}"),
+	int32 TightCount = 0;
+	for (const int8 Side : Plan.TightPlaces()) { TightCount += Side != 0; }
+	return FString::Printf(TEXT("{\"tight\":%d,\"day\":%d,\"seed\":%d,\"name\":\"%s\",\"rooms\":%s,\"corridors\":%s,\"rocks\":%s,\"carts\":%s,\"lights\":%s,\"track\":%s}"), TightCount,
 		Day, Seed, *DayRow(Day).DisplayName, *List(Rooms), *List(Corridors), *List(Rocks), *List(Carts), *List(Lights), *List(Track));
 }
