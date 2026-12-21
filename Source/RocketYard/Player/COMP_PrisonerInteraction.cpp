@@ -15,6 +15,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Player/RYImpactCameraShake.h"
 #include "Props/SportsBall.h"
+#include "WorkStations/BrakeCart.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -50,7 +51,37 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Tactile->LocalRequestEnd(); // G-15: [E] while working steps back from the station
 		return;
 	}
+	if (ABrakeCart::RiddenBy(Prisoner()))
+	{
+		Server_CartKey(true);
+		return;
+	}
 	Server_TryInteract();
+}
+
+void UCOMP_PrisonerInteraction::HandleInteractRelease()
+{
+	if (ABrakeCart::RiddenBy(Prisoner()))
+	{
+		Server_CartKey(false);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_CartKey_Implementation(bool bDown)
+{
+	// Who and where: the cart asks for its own rider. How often: the cart's own clock.
+	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
+	{
+		Cart->SeatKey(Prisoner(), bDown);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_LeaveCart_Implementation()
+{
+	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
+	{
+		Cart->GetOff(Prisoner());
+	}
 }
 
 void UCOMP_PrisonerInteraction::HandleShove()
@@ -233,6 +264,12 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 {
 	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased)
 	{
+		return;
+	}
+
+	if (ACaveHopper* Hopper = Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
+	{
+		Hopper->UseWhileCarried(Prisoner()); // G-45
 		return;
 	}
 

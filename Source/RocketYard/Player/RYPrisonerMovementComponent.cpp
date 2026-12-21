@@ -5,6 +5,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/BrakeCart.h"
 #include "Player/COMP_Stamina.h"
 
 URYPrisonerMovementComponent::URYPrisonerMovementComponent()
@@ -49,7 +50,9 @@ float URYPrisonerMovementComponent::GetMaxSpeed() const
 		// G-43: cave gas makes the body quick or heavy
 		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner);
 		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-		return Stash ? Base * Stash->BodyPace : Base;
+		// G-45: the hopper of the mine cart is heavy
+		const ACaveHopper* Hopper = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
+		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f);
 	}
 	return Base;
 }

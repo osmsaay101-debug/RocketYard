@@ -46,7 +46,7 @@ def put(cls, label, loc, rot=unreal.Rotator(0, 0, 0)):
 put(unreal.DailyCave, "DailyCave", (0, 0, 0)).set_editor_property("elevator_skips_day", True)
 for i in range(8):
     # Two rows in front of the cage, looking at it
-    put(unreal.PlayerStart, "Start_%d" % (i + 1), (-300 + 95 * (i // 4), (-135 + 90 * (i % 4)) * (1 + 0.55 * (i // 4)), 110))
+    put(unreal.PlayerStart, "Start_%d" % (i + 1), (300 + 95 * (i // 4), -190 + 70 * (i % 4), 912))
 
 # Deep underground: only a breath of cold light, so the lanterns and the flashlight carry the picture
 sky = put(unreal.SkyLight, "Air", (0, 0, 300)).get_component_by_class(unreal.SkyLightComponent)

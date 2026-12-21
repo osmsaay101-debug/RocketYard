@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerTools.h"
@@ -57,6 +58,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
 				}
+			}
+
+			// G-45: riding the mine cart or carrying its hopper
+			if (!bShowPrompt)
+			{
+				RawPrompt = ABrakeCart::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
 			// G-18: while a station is worked by hand its mini-game panel says it all: no interact card over it

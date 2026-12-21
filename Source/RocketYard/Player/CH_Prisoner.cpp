@@ -1,4 +1,5 @@
 #include "Player/CH_Prisoner.h"
+#include "WorkStations/BrakeCart.h"
 #include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -396,6 +397,11 @@ bool ACH_Prisoner::IsStaminaExhausted() const
 
 void ACH_Prisoner::Jump()
 {
+	if (ABrakeCart::RiddenBy(this))
+	{
+		InteractionComponent->Server_LeaveCart(); // G-45
+		return;
+	}
 	if (IsAdminFlying() || bIsTased)
 	{
 		return; // Space climbs while flying; no jumping while tased

@@ -42,6 +42,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		if (InteractAction)
 		{
 			EnhancedInput->BindAction(InteractAction, ETriggerEvent::Started, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleInteract);
+			EnhancedInput->BindAction(InteractAction, ETriggerEvent::Completed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleInteractRelease);
 		}
 		if (ShoveAction)
 		{

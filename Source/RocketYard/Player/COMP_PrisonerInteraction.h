@@ -31,6 +31,8 @@ public:
 
 	// Input (owning client)
 	void HandleInteract();
+	/** G-45: lets go of the mine cart's brake */
+	void HandleInteractRelease();
 	void HandleShove();
 	/** G-31 [G]: kicks a football / picks up a basketball; with the ball in the hands, hold to charge and let go to throw */
 	void HandleBallPress();
@@ -41,6 +43,14 @@ public:
 
 	/** G-31: the line the HUD shows beside the [G] key, empty when there is no ball to play */
 	FText GetBallPrompt() const;
+
+	/** G-45: [E] goes down or up while riding the mine cart */
+	UFUNCTION(Server, Reliable)
+	void Server_CartKey(bool bDown);
+
+	/** G-45: [Space] gets off the mine cart */
+	UFUNCTION(Server, Reliable)
+	void Server_LeaveCart();
 
 	UFUNCTION(Server, Reliable)
 	void Server_UseBall();
