@@ -491,12 +491,8 @@ void UCOMP_PrisonerStash::TickOxygen(float DeltaTime)
 			if (CurrentOxygen <= 0.f)
 			{
 				OnOxygenDepleted.Broadcast();
-				TellOwner(TEXT("OKSIJEN BITTI! Hemen yuzeye cik, bogulursun!"), ENotifySeverity::Danger);
+				TellOwner(TEXT("OKSIJENIN BITTI! Yuzeye cik."), ENotifySeverity::Danger);
 			}
-		}
-		else if (Prisoner)
-		{
-			Prisoner->ApplyHealthDamage(DrownDamagePerSecond * DeltaTime);
 		}
 	}
 	else

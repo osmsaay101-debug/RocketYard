@@ -138,12 +138,12 @@ namespace
 		FMineCreatureRow R;
 		if (Type == EMineCreatureType::Bat)
 		{
-			R.Health = 1.f; R.Damage = 6.f; R.MoveSpeed = 430.f; R.NoticeCm = 1800.f; R.AttackRangeCm = 110.f;
+			R.Health = 1.f; R.MoveSpeed = 430.f; R.NoticeCm = 1800.f; R.AttackRangeCm = 110.f;
 			R.AttackSeconds = 0.6f; R.BiteAtSeconds = 0.3f; R.PauseSeconds = 1.8f;
 		}
 		else if (Type == EMineCreatureType::Crab)
 		{
-			R.Health = 6.f; R.Damage = 22.f; R.MoveSpeed = 150.f; R.NoticeCm = 1100.f; R.AttackRangeCm = 150.f;
+			R.Health = 6.f; R.MoveSpeed = 150.f; R.NoticeCm = 1100.f; R.AttackRangeCm = 150.f;
 			R.AttackSeconds = 1.f; R.BiteAtSeconds = 0.6f; R.PauseSeconds = 1.1f; R.ClipSpeed = 150.f;
 		}
 		return R;
@@ -630,7 +630,6 @@ void AMineCreature::Bite()
 	{
 		return; // dodged
 	}
-	Prey->ApplyHealthDamage(R.Damage);
 	Multicast_Bite(Prey);
 
 	if (Type == EMineCreatureType::Crab)
