@@ -1,0 +1,2 @@
+Name,RockCount,SmallHits,MediumHits,LargeHits,FewPlayersHitFactor,SmallStone,MediumStone,LargeStone,EmptyRocksForSureFind,SureFind,RevealSeconds,QuickGasSemitones,QuickGasPace,HeavyGasSemitones,HeavyGasPace,GasEffectSeconds,TremorSeconds,StonesPerTremor,CartSpeed
+Default,115,1,4,10,0.7,1,2,4,25,Silver,0.8,7,1.4,-7,0.6,45,5,4,360

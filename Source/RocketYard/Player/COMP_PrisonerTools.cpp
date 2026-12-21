@@ -26,6 +26,7 @@
 #include "WorkStations/MineOreNode.h"
 #include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/TunnelMine.h"
+#include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "AI_And_Events/MineCreature.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -435,7 +436,7 @@ void UCOMP_PrisonerTools::OnToolContactNotify()
 	{
 		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.22f);
 		// G-15: the pick bites into the shaft rock: a short hit-stop, like the ore and the cave
-		if (Cast<AVoxelMineGrid>(Hit.GetActor()) || Cast<ATunnelMine>(Hit.GetActor()) || Cast<ADailyLabyrinthMine>(Hit.GetActor()))
+		if (Cast<AVoxelMineGrid>(Hit.GetActor()) || Cast<ATunnelMine>(Hit.GetActor()) || Cast<ADailyLabyrinthMine>(Hit.GetActor()) || Cast<ADailyCave>(Hit.GetActor()))
 		{
 			URYTactileFX::HitStop(Me, 0.05f, 0.35f);
 			++LocalShaftHitStops;
@@ -559,17 +560,23 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 	RefreshEquippedToolVisuals();
 }
 
+float UCOMP_PrisonerTools::GetSwingPace() const
+{
+	const UCOMP_PrisonerStash* Stash = Prisoner() ? Prisoner()->GetStashComponent() : nullptr;
+	return Stash ? FMath::Max(0.1f, Stash->BodyPace) : 1.f;
+}
+
 void UCOMP_PrisonerTools::Multicast_PlayToolSwing_Implementation(bool bDig)
 {
 	LastSwingAnimTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
 	bLastSwingWasDig = bDig && DigSwingAnim;
 	if (bLastSwingWasDig)
 	{
-		Prisoner()->PlayOneShot(DigSwingAnim, DigClipRate);
+		Prisoner()->PlayOneShot(DigSwingAnim, DigClipRate * GetSwingPace());
 	}
 	else
 	{
-		Prisoner()->PlayOneShot(ToolSwingAnim);
+		Prisoner()->PlayOneShot(ToolSwingAnim, GetSwingPace());
 	}
 }
 
@@ -887,7 +894,7 @@ void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 	}
 
 	const double Now = GetWorld()->GetTimeSeconds();
-	if ((Now - LastServerSwingTime) < static_cast<double>(ServerSwingCooldown))
+	if ((Now - LastServerSwingTime) < static_cast<double>(ServerSwingCooldown / GetSwingPace()))
 	{
 		return;
 	}
@@ -898,7 +905,7 @@ void UCOMP_PrisonerTools::Server_SwingTool_Implementation()
 	LastServerSwingTime = Now;
 
 	Multicast_PlayToolSwing(IsDigSwing());
-	PendingSwingHits.Add(Now + SwingContactTime);
+	PendingSwingHits.Add(Now + SwingContactTime / GetSwingPace());
 }
 
 void UCOMP_PrisonerTools::ResolveSwingHit()
@@ -975,6 +982,17 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 				{
 					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
+				}
+			}
+			else if (ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
+			{
+				if (!bPickAxeInAxeMode)
+				{
+					DailyCave->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+				}
+				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+				{
+					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kirmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
 				}
 			}
 			else if (ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42
@@ -1337,7 +1355,7 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 	if (bToolOnBody)
 	{
 		ToolFlipTimer = FMath::Max(0.f, ToolFlipTimer - DeltaSeconds);
-		ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);
+		ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds * GetSwingPace());
 		if (bChargingCast && EquippedToolSlot == 3)
 		{
 			CastChargeAlpha = FMath::Min(1.f, CastChargeAlpha + DeltaSeconds * 0.95f);
@@ -1395,7 +1413,7 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		}
 		return;
 	}
-	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds);
+	ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds * GetSwingPace());
 	const float Elapsed = (SwingContactTime + FirstPersonSwingRecovery) - ToolSwingTimer;
 	const float Swing = Elapsed < SwingContactTime
 		? FMath::Sin(0.5f * PI * Elapsed / FMath::Max(0.01f, SwingContactTime))

@@ -2292,6 +2292,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] 2 oyunculu PIE'de kazı, iskelet desteği, yeni gün tohumu, trampet kullanımı ve canavarsızlık doğrulandı.
   - ⚠️ Kısmen: hacimsel Marching-Tetrahedra mağara, %120 taş kotası stoğu, Trampet ve detaylı PBR V2 kafa ışığı tamamlandı; 1 oyunculu PIE testi 16/16 PASS. 2 oyunculu ağ testi henüz yapılmadı.
 
+- [ ] **G-43** Her gün farklı mağara: sırayla dönen 4 gün tipi (Normal, Eski maden, Gazlı gün, Sarsıntılı gün), kırılan kayalardan şansa göre ganimet (test haritası) — 🚧 Kişi 3 · 2026-12-21 · feat/k3-g-43-gunluk-magara
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `Content/Data/DT_DailyCave*`, `Content/Data/DT_CaveDays*`, `Content/Data/DT_CaveLuck*`, `Content/Art/DailyCave/`, `Content/Maps/TestMaps/Map_Test_DailyCave.umap`
+  - **Sorun:** Kazılan ve kazılmayan duvarların karıştığı maden denemeleri anlaşılır değil. Tek kural isteniyor: açık renkli çatlak kayaların hepsi kırılır, mağaranın koyu duvarı hiç kazılmaz. Çökme ve canavar yok.
+  - **Yapılacak:**
+    1. Mağara her gün bir tohumdan yeniden kurulur; ağdan yalnızca tohum ve kırılan kayaların listesi gider.
+    2. Dört gün tipi sırayla döner: Normal, Eski maden (terk edilmiş raylar ve vagonlar), Gazlı gün (3 kat gaz cebi, mavi fenerler; sarı gaz sesi inceltip hızlandırır, mor gaz sesi kalınlaştırıp yavaşlatır), Sarsıntılı gün (ara ara sarsıntı, tavandan düşen küçük taşlar, kendi kayan vagon; çökme yok). Can azaltan hiçbir şey yok: taş ve vagon sadece savurur.
+    3. Üç boy kaya; her kaya taş verir, kırılınca sunucu şans çeker: gümüş %20, altın %10, elmas %2, zümrüt %0,5. 25 boş kayadan sonra kesin gümüş.
+    4. Oranlar, gün tipleri ve ayarlar DataTable'dan okunur. Şimdiki maden, G-41 ve G-42 yerinde kalır.
+    5. Sonraki tur: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Test haritası editörde kuruluyor; 4 gün tipi ve farklı günlerin farklı haritaları resimde doğru görünüyor.
+    - [ ] Oyunda denendi (2 oyuncu).
+  - ⚠️ Kısmen: oyunda henüz denenmedi. Sonraki tura kalanlar: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj, yankılı ses.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

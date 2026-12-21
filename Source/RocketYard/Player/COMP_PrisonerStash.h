@@ -68,6 +68,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Voice")
 	float VoiceEffectTimeRemaining = 0.f;
 
+	/** G-43: cave gas: walking, running and tool swings go this much faster (> 1) or slower (< 1); 1 = normal */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Voice")
+	float BodyPace = 1.f;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Voice")
 	bool bIsInsideCave = false;
 
@@ -143,6 +147,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voice")
 	void ApplyVoicePitchEffect(float Semitones, float DurationSeconds);
 
+	/** G-43: the voice and the body's pace change together, for the same time */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voice")
+	void ApplyGasEffect(float Semitones, float Pace, float DurationSeconds);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Voice")
 	void SetInsideCave(bool bNewInsideCave);
 
@@ -177,6 +185,9 @@ public:
 protected:
 	UFUNCTION()
 	void OnRep_VoicePitchState();
+
+	/** Server: what is left of the changed pace (wears off like the voice) */
+	float PaceTimeRemaining = 0.f;
 
 private:
 	/** Inside the ocean volume; air only runs out while the head is below the surface */

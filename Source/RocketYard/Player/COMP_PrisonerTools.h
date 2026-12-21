@@ -86,6 +86,8 @@ public:
 
 	/** G-05: the pickaxe with its spike forward digs (mine rock, ore, cave walls); everything else swings */
 	bool IsDigSwing() const { return EquippedToolSlot == 1 && !bPickAxeInAxeMode; }
+	/** G-43: swings follow the body's pace (cave gas) */
+	float GetSwingPace() const;
 
 	// Input (owning client)
 	void HandleEquipSlot1();

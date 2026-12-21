@@ -1,5 +1,6 @@
 #include "Core/GM_PrisonIsland.h"
 #include "WorkStations/TunnelMine.h"
+#include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -658,6 +659,11 @@ FVector AGM_PrisonIsland::GetDormWakeLocation() const
 	if (const ATunnelMine* Trial = ATunnelMine::Get(GetWorld()))
 	{
 		return Trial->GetHallWakeLocation();
+	}
+	// G-43: nor has the trial map of the daily cave
+	if (const ADailyCave* Cave = ADailyCave::Get(GetWorld()); Cave && Cave->bElevatorSkipsDay)
+	{
+		return Cave->GetHallWakeLocation();
 	}
 	// G-42: the daily labyrinth mine trial map has no dorm island
 	if (const ADailyLabyrinthMine* Lab = ADailyLabyrinthMine::Get(GetWorld()))
