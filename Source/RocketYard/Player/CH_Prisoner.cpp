@@ -258,6 +258,7 @@ void ACH_Prisoner::BeginPlay()
 		{
 			MouseSensitivity = FMath::Clamp(SavedSens, 0.2f, 2.5f);
 		}
+		GConfig->GetBool(TEXT("/Script/RocketYard.Settings"), TEXT("InvertMouseY"), bInvertMouseY, GGameUserSettingsIni);
 		float SavedVol = 1.0f;
 		if (GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), SavedVol, GGameUserSettingsIni))
 		{

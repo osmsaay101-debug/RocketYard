@@ -2,6 +2,9 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "UI/WBP_SettingsPanel.h"
+#include "Core/GM_PrisonIsland.h"
+#include "Kismet/GameplayStatics.h"
 
 void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 {
@@ -35,8 +38,10 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	}
 
 	UOverlay* PauseContentSwitch = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseRightPaneOv"));
-	UOverlay* PauseFramedCard = WrapInRivetedPanel(TEXT("PauseCard"), PauseContentSwitch, FMargin(28.f, 24.f), Tex_IB_PanelFrame);
-	PauseShellSize->AddChild(PauseFramedCard);
+	UBorder* PauseCardBorder = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("PauseCard"), FLinearColor(0.118f, 0.161f, 0.231f, 0.94f));
+	PauseCardBorder->SetPadding(FMargin(28.f, 24.f));
+	PauseCardBorder->AddChild(PauseContentSwitch);
+	PauseShellSize->AddChild(PauseCardBorder);
 
 	// --- VIEW A: ULTRA-CLEAN MINIMAL PAUSE MENU (DEFAULT) ---
 	UVerticalBox* MinimalPauseVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("PauseDossierVBox"));
@@ -63,7 +68,11 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	BtnLobby->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseOpenLobbyClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnLobby, 8.f);
 
-	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("OYUNDAN CIK"), Col_FadedRed);
+	UButton* BtnReturnMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseReturnMenu"), TEXT("ANA MENUYE DON"), Col_SteelRim);
+	BtnReturnMenu->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseReturnMenuClicked);
+	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnReturnMenu, 8.f);
+
+	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("KAYDET VE CIK"), Col_FadedRed);
 	BtnQuit->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseQuitClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnQuit, 2.f);
 
@@ -174,6 +183,13 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 	bIsPauseOpen = bOpen;
 	bShowingSettingsPanel = false;
 
+	if (!bOpen && ActiveSettingsPanel)
+	{
+		ActiveSettingsPanel->OnClosed.RemoveDynamic(this, &UWBP_MainHUDBase::HandlePauseSettingsPanelClosed);
+		ActiveSettingsPanel->RemoveFromParent();
+		ActiveSettingsPanel = nullptr;
+	}
+
 	if (PauseMainVBox)     PauseMainVBox->SetVisibility(ESlateVisibility::Visible);
 	if (PauseSettingsVBox) PauseSettingsVBox->SetVisibility(ESlateVisibility::Collapsed);
 	if (PauseOverlayRoot)  PauseOverlayRoot->SetVisibility(bIsPauseOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
@@ -241,43 +257,38 @@ void UWBP_MainHUDBase::HandlePauseShowDossierClicked()
 
 void UWBP_MainHUDBase::HandlePauseOpenSettingsClicked()
 {
+	if (ActiveSettingsPanel)
+	{
+		return;
+	}
 	bShowingSettingsPanel = true;
-
-	if (UGameUserSettings* Settings = GEngine ? GEngine->GetGameUserSettings() : nullptr)
+	if (PauseMainVBox)
 	{
-		PendingQualityLevel = FMath::Clamp(Settings->GetOverallScalabilityLevel(), 0, 3);
-		const EWindowMode::Type WM = Settings->GetFullscreenMode();
-		PendingWindowModeIdx = (WM == EWindowMode::Fullscreen) ? 0 : (WM == EWindowMode::Windowed ? 2 : 1);
-		const FIntPoint Res = Settings->GetScreenResolution();
-		if (Res.X <= 1366) PendingResolutionIdx = 0;
-		else if (Res.X <= 1680) PendingResolutionIdx = 1;
-		else if (Res.X <= 2048) PendingResolutionIdx = 2;
-		else PendingResolutionIdx = 3;
-		bPendingVSync = Settings->IsVSyncEnabled();
+		PauseMainVBox->SetVisibility(ESlateVisibility::Collapsed);
 	}
-
-	if (APlayerController* PC = GetOwningPlayer())
+	ActiveSettingsPanel = UWBP_SettingsPanel::OpenFor(this, GetOwningPlayer(), 80);
+	if (ActiveSettingsPanel)
 	{
-		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
+		ActiveSettingsPanel->OnClosed.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseSettingsPanelClosed);
+	}
+}
+
+void UWBP_MainHUDBase::HandlePauseSettingsPanelClosed()
+{
+	if (ActiveSettingsPanel)
+	{
+		ActiveSettingsPanel->OnClosed.RemoveDynamic(this, &UWBP_MainHUDBase::HandlePauseSettingsPanelClosed);
+		ActiveSettingsPanel = nullptr;
+	}
+	bShowingSettingsPanel = false;
+	if (bIsPauseOpen)
+	{
+		if (PauseMainVBox)
 		{
-			PendingSensitivity = Prisoner->GetMouseSensitivity();
+			PauseMainVBox->SetVisibility(ESlateVisibility::Visible);
 		}
+		SetKeyboardFocus();
 	}
-	if (GConfig)
-	{
-		float SavedVol = 1.0f;
-		if (GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), SavedVol, GGameUserSettingsIni))
-		{
-			PendingMasterVolume = FMath::Clamp(SavedVol, 0.f, 1.f);
-		}
-	}
-
-	if (Slider_SettingsSensitivity) Slider_SettingsSensitivity->SetValue(PendingSensitivity);
-	if (Slider_SettingsVolume)      Slider_SettingsVolume->SetValue(PendingMasterVolume);
-	RefreshSettingsMenuLabels();
-
-	if (PauseMainVBox)     PauseMainVBox->SetVisibility(ESlateVisibility::Collapsed);
-	if (PauseSettingsVBox) PauseSettingsVBox->SetVisibility(ESlateVisibility::Visible);
 }
 
 void UWBP_MainHUDBase::HandlePauseOpenLobbyClicked()
@@ -285,17 +296,43 @@ void UWBP_MainHUDBase::HandlePauseOpenLobbyClicked()
 	SetPauseOpen(false);
 	if (APC_PrisonerController_K2* PC = Cast<APC_PrisonerController_K2>(GetOwningPlayer()))
 	{
-		PC->OpenMainMenu();
+		PC->OpenLobbyOnly();
 	}
+}
+
+void UWBP_MainHUDBase::HandlePauseReturnMenuClicked()
+{
+	SetPauseOpen(false);
+	if (UWorld* World = GetWorld())
+	{
+		if (AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>())
+		{
+			GM->SaveIslandNow();
+		}
+	}
+	UGameplayStatics::OpenLevel(this, FName(TEXT("Map_MainMenu")));
 }
 
 void UWBP_MainHUDBase::HandlePauseQuitClicked()
 {
+	if (UWorld* World = GetWorld())
+	{
+		if (AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>())
+		{
+			GM->SaveIslandNow();
+		}
+	}
 	UKismetSystemLibrary::QuitGame(this, GetOwningPlayer(), EQuitPreference::Quit, false);
 }
 
 void UWBP_MainHUDBase::CloseAllPanels()
 {
+	if (ActiveSettingsPanel)
+	{
+		ActiveSettingsPanel->OnClosed.RemoveDynamic(this, &UWBP_MainHUDBase::HandlePauseSettingsPanelClosed);
+		ActiveSettingsPanel->RemoveFromParent();
+		ActiveSettingsPanel = nullptr;
+	}
 	if (bIsUpgradeOpen)
 	{
 		CloseUpgradeMenu();

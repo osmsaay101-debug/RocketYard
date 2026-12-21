@@ -24,6 +24,7 @@
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "Escape/RocketSiteBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
+#include "UI/WBP_SettingsPanel.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 
 bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSubclassOf<UUserWidget> WidgetClass, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
@@ -89,6 +90,7 @@ int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FS
 		{ TEXT("WBP_CaveDiamondExtractMiniGame.png"), TEXT("/Game/UI/WBP_CaveDiamondExtract.WBP_CaveDiamondExtract_C"),         UWBP_CaveDiamondExtractMiniGame::StaticClass() },
 		{ TEXT("WBP_CaveWeakSpotMiniGame.png"),       TEXT("/Game/UI/WBP_CaveWeakSpot.WBP_CaveWeakSpot_C"),                     UWBP_CaveWeakSpotMiniGame::StaticClass() },
 		{ TEXT("WBP_ConnectionError.png"),            nullptr,                                                                  UWBP_ConnectionError::StaticClass() },
+		{ TEXT("WBP_SettingsPanel.png"),              nullptr,                                                                  UWBP_SettingsPanel::StaticClass() },
 	};
 
 	int32 SavedCount = 0;
