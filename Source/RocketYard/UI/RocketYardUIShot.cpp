@@ -1,0 +1,112 @@
+#include "UI/RocketYardUIShot.h"
+#if WITH_EDITOR
+#include "AssetCompilingManager.h"
+#endif
+#include "Blueprint/UserWidget.h"
+#include "Engine/Engine.h"
+#include "Engine/TextureRenderTarget2D.h"
+#include "Engine/World.h"
+#include "Kismet/KismetRenderingLibrary.h"
+#include "Slate/WidgetRenderer.h"
+#include "Widgets/SWidget.h"
+
+#include "UI/WBP_AdminPanel.h"
+#include "UI/WBP_BlackMarketBase.h"
+#include "UI/WBP_CaveDiamondExtractMiniGame.h"
+#include "UI/WBP_CaveWeakSpotMiniGame.h"
+#include "UI/WBP_ChoicePromptBase.h"
+#include "UI/WBP_ConnectionError.h"
+#include "UI/WBP_MainHUDBase.h"
+#include "UI/WBP_MainMenuBase.h"
+#include "UI/WBP_MatchEndBase.h"
+#include "UI/WBP_NightBoatTradeBase.h"
+#include "UI/WBP_PrisonMiniGame.h"
+#include "UI/WBP_RocketAssemblyBase.h"
+#include "Escape/RocketSiteBase.h"
+#include "UI/WBP_RocketLaunchConfirm.h"
+#include "UI/WBP_WorkMiniGameBase.h"
+
+bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSubclassOf<UUserWidget> WidgetClass, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
+{
+	if (!WidgetClass || !WorldContextObject)
+	{
+		return false;
+	}
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+
+	UUserWidget* Widget = CreateWidget<UUserWidget>(World, WidgetClass);
+	if (!Widget)
+	{
+		return false;
+	}
+
+#if WITH_EDITOR
+	FAssetCompilingManager::Get().FinishAllCompilation();
+#endif
+
+	TSharedRef<SWidget> SlateWidget = Widget->TakeWidget();
+	SlateWidget->SlatePrepass(1.0f);
+
+	UTextureRenderTarget2D* RT = UKismetRenderingLibrary::CreateRenderTarget2D(World, Width, Height, ETextureRenderTargetFormat::RTF_RGBA8_SRGB, FLinearColor(0.08f, 0.14f, 0.18f, 1.f), false);
+	if (!RT)
+	{
+		return false;
+	}
+	RT->bForceLinearGamma = false;
+	RT->UpdateResourceImmediate(true);
+
+	FWidgetRenderer Renderer(false, true);
+	Renderer.SetIsPrepassNeeded(true);
+	Renderer.DrawWidget(RT, SlateWidget, FVector2D(static_cast<float>(Width), static_cast<float>(Height)), 0.016f, false);
+	FlushRenderingCommands();
+	Renderer.DrawWidget(RT, SlateWidget, FVector2D(static_cast<float>(Width), static_cast<float>(Height)), 0.016f, false);
+	FlushRenderingCommands();
+
+	UKismetRenderingLibrary::ExportRenderTarget(World, RT, OutDir, FileName);
+	UE_LOG(LogTemp, Log, TEXT("UI_SHOT_SAVED=%s/%s"), *OutDir, *FileName);
+	return true;
+}
+
+int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir)
+{
+	struct FShotEntry { const TCHAR* FileName; const TCHAR* BlueprintPath; TSubclassOf<UUserWidget> Fallback; };
+	const FShotEntry Entries[] = {
+		{ TEXT("WBP_MainHUD.png"),                    TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"),                               UWBP_MainHUDBase::StaticClass() },
+		{ TEXT("WBP_MainMenu.png"),                   TEXT("/Game/UI/WBP_MainMenu.WBP_MainMenu_C"),                             UWBP_MainMenuBase::StaticClass() },
+		{ TEXT("WBP_AdminPanel.png"),                 TEXT("/Game/UI/WBP_AdminPanel.WBP_AdminPanel_C"),                         UWBP_AdminPanel::StaticClass() },
+		{ TEXT("WBP_BlackMarket.png"),                TEXT("/Game/UI/WBP_BlackMarket.WBP_BlackMarket_C"),                       UWBP_BlackMarketBase::StaticClass() },
+		{ TEXT("WBP_NightBoatTrade.png"),             TEXT("/Game/UI/WBP_NightBoatTrade.WBP_NightBoatTrade_C"),                 UWBP_NightBoatTradeBase::StaticClass() },
+		{ TEXT("WBP_RocketAssembly.png"),             TEXT("/Game/UI/WBP_RocketAssembly.WBP_RocketAssembly_C"),                 UWBP_RocketAssemblyBase::StaticClass() },
+		{ TEXT("WBP_RocketLaunchConfirm.png"),        nullptr,                                                                  UWBP_RocketLaunchConfirm::StaticClass() },
+		{ TEXT("WBP_MatchEnd.png"),                   TEXT("/Game/UI/WBP_MatchEnd.WBP_MatchEnd_C"),                             UWBP_MatchEndBase::StaticClass() },
+		{ TEXT("WBP_ChoicePrompt.png"),               TEXT("/Game/UI/WBP_ChoicePrompt.WBP_ChoicePrompt_C"),                     UWBP_ChoicePromptBase::StaticClass() },
+		{ TEXT("WBP_WorkMiniGame.png"),               TEXT("/Game/UI/WBP_WorkMiniGame.WBP_WorkMiniGame_C"),                     UWBP_WorkMiniGameBase::StaticClass() },
+		{ TEXT("WBP_PrisonMiniGame.png"),             nullptr,                                                                  UWBP_PrisonMiniGame::StaticClass() },
+		{ TEXT("WBP_CaveDiamondExtractMiniGame.png"), TEXT("/Game/UI/WBP_CaveDiamondExtract.WBP_CaveDiamondExtract_C"),         UWBP_CaveDiamondExtractMiniGame::StaticClass() },
+		{ TEXT("WBP_CaveWeakSpotMiniGame.png"),       TEXT("/Game/UI/WBP_CaveWeakSpot.WBP_CaveWeakSpot_C"),                     UWBP_CaveWeakSpotMiniGame::StaticClass() },
+		{ TEXT("WBP_ConnectionError.png"),            nullptr,                                                                  UWBP_ConnectionError::StaticClass() },
+	};
+
+	int32 SavedCount = 0;
+	for (const FShotEntry& E : Entries)
+	{
+		TSubclassOf<UUserWidget> Cls = E.Fallback;
+		if (E.BlueprintPath)
+		{
+			if (UClass* Loaded = LoadClass<UUserWidget>(nullptr, E.BlueprintPath))
+			{
+				Cls = Loaded;
+			}
+		}
+		if (CaptureWidgetClassToPng(WorldContextObject, Cls, OutDir, E.FileName, 1920, 1080))
+		{
+			++SavedCount;
+		}
+	}
+	UE_LOG(LogTemp, Log, TEXT("UI_SHOT_TOTAL=%d"), SavedCount);
+	return SavedCount;
+}

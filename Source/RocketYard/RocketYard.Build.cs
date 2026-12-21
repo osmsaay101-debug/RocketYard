@@ -21,6 +21,7 @@ public class RocketYard : ModuleRules
 			"AIModule",
 			"NavigationSystem",
 			"UMG",
+			"MediaAssets",
 			"ProceduralMeshComponent",
 			"AnimGraphRuntime",
 			"AnimationCore",

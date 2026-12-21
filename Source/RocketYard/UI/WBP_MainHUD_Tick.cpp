@@ -344,6 +344,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 				for (int32 Idx = 0; Idx < HotbarSlotBgs.Num(); ++Idx)
 				{
+					if (UImage* DynIcon = Cast<UImage>(WidgetTree->FindWidget(*FString::Printf(TEXT("HotbarSlotIcon_%d"), Idx + 1))))
+					{
+						// Show icon automatically when the player's tool component exists in-game
+						DynIcon->SetVisibility(Prisoner->FindComponentByClass<UCOMP_PrisonerTools>() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					}
 					const bool bActive = (Idx == 3) ? bHeadlampOn : (ToolSlot == (Idx + 1));
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
