@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileComponent.h"
@@ -103,6 +104,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								else if (const ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
 								{
 									RawPrompt = Tunnels->GetDynamicInteractPrompt(Hit.GetComponent());
+									bShowPrompt = !RawPrompt.IsEmpty();
+								}
+								else if (const ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
+								{
+									RawPrompt = DailyCave->GetDynamicInteractPrompt(Hit.GetComponent());
 									bShowPrompt = !RawPrompt.IsEmpty();
 								}
 								else if (const ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42

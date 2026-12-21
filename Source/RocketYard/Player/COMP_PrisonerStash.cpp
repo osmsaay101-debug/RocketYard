@@ -35,6 +35,15 @@ void UCOMP_PrisonerStash::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		return;
 	}
 
+	if (PaceTimeRemaining > 0.f)
+	{
+		PaceTimeRemaining = FMath::Max(0.f, PaceTimeRemaining - DeltaTime * (bIsInsideCave ? 1.f : 2.f));
+		if (PaceTimeRemaining <= 0.f)
+		{
+			BodyPace = 1.f;
+		}
+	}
+
 	if (VoiceEffectTimeRemaining > 0.f)
 	{
 		// Outdoors in fresh oxygen air, voice pitch effects wear off 2x faster than inside the cave
@@ -65,6 +74,7 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsUnderwater);
 	DOREPLIFETIME(UCOMP_PrisonerStash, VoicePitchSemitones);
 	DOREPLIFETIME(UCOMP_PrisonerStash, VoiceEffectTimeRemaining);
+	DOREPLIFETIME(UCOMP_PrisonerStash, BodyPace);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInsideCave);
 }
 
@@ -900,6 +910,17 @@ void UCOMP_PrisonerStash::ApplyVoicePitchEffect(float Semitones, float DurationS
 		VoiceEffectTimeRemaining = FMath::Max(1.f, DurationSeconds);
 	}
 	OnVoicePitchChanged.Broadcast(VoicePitchSemitones, VoiceEffectTimeRemaining);
+}
+
+void UCOMP_PrisonerStash::ApplyGasEffect(float Semitones, float Pace, float DurationSeconds)
+{
+	if (!GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	ApplyVoicePitchEffect(Semitones, DurationSeconds);
+	BodyPace = FMath::Clamp(Pace, 0.4f, 2.f);
+	PaceTimeRemaining = FMath::Max(1.f, DurationSeconds);
 }
 
 void UCOMP_PrisonerStash::SetInsideCave(bool bNewInsideCave)
