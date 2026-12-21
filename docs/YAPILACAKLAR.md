@@ -2290,7 +2290,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor (`RocketYardEditor Win64 Development`) ve güncel DLL commitlendi.
     - [x] Test haritası editörde kuruluyor; mağara, destek iskeleti, kazılabilir taş cepleri ve trampet görsel olarak doğrulandı.
     - [ ] 2 oyunculu PIE'de kazı, iskelet desteği, yeni gün tohumu, trampet kullanımı ve canavarsızlık doğrulandı.
-  - ⚠️ Kısmen: 1 oyunculu PIE testi 13/13 PASS (canavar yok, kazı, destek engeli+kurulumu, yeni gün tohumu, taştan ikinci Trampet düşüşü & etkileşim doğrulandı); 2 oyunculu ağ testi henüz yapılmadı.
+  - ⚠️ Kısmen: hacimsel Marching-Tetrahedra mağara, %120 taş kotası stoğu, Trampet ve detaylı PBR V2 kafa ışığı tamamlandı; 1 oyunculu PIE testi 16/16 PASS. 2 oyunculu ağ testi henüz yapılmadı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
