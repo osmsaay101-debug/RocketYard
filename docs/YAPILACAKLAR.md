@@ -2277,7 +2277,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (2 oyuncu).
   - ⚠️ Kısmen: kod, modeller ve harita main'de; oyunda (2 oyuncu) denenmedi.
 
-- [ ] **G-42** Günlük prosedürel labirent maden: canavarsız, detaylı mağara, opsiyonel iskelet desteği, taştan sürpriz/absürt eşya (trampet vb.) düşüşü (test haritası) — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-42-gunluk-labirent-maden
+- [ ] **G-42** Günlük prosedürel labirent maden: canavarsız, detaylı mağara, opsiyonel iskelet desteği, taştan sürpriz/absürt eşya (trampet vb.) düşüşü (test haritası) — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-42-gunluk-labirent-maden · PR #100
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyLabyrinthMine.*`, `Cave/CaveAbsurdPropActor.*`, `Content/Data/DT_LabyrinthMine.*`, `Content/Data/DT_LabyrinthLoot.*`, `Content/Maps/TestMaps/Map_Test_LabyrinthMine.umap`, `Content/Art/CaveProps/SM_Prop_SnareDrum.uasset`, `Content/Audio/Radio/SFX_Prop_SnareDrum.uasset`
   - **Sorun:** Mevcut maden denemesinde canavarlar ve sabit tünel düzeni var; her gün benzersiz, canavarsız, detaylı ve labirentimsi bir mağarada sadece taş kazıp ihtimale göre değerli/absürt eşya düşüren, gereken yerlerde opsiyonel iskelet desteği isteyen bir yapı gerekiyor.
   - **Yapılacak:**
