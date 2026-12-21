@@ -2277,7 +2277,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (2 oyuncu).
   - ⚠️ Kısmen: kod, modeller ve harita main'de; oyunda (2 oyuncu) denenmedi.
 
-- [ ] **G-42** Günlük prosedürel labirent maden: canavarsız, detaylı mağara, opsiyonel iskelet desteği, taştan sürpriz/absürt eşya (trampet vb.) düşüşü (test haritası) — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-42-gunluk-labirent-maden
+- [ ] **G-42** Günlük prosedürel labirent maden: canavarsız, detaylı mağara, opsiyonel iskelet desteği, taştan sürpriz/absürt eşya (trampet vb.) düşüşü (test haritası) — 🚧 Kişi 2 · 2026-12-20 · feat/k2-g-42-gunluk-labirent-maden · PR #100
   - **Sahip rolü:** Kişi 2 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyLabyrinthMine.*`, `Cave/CaveAbsurdPropActor.*`, `Content/Data/DT_LabyrinthMine.*`, `Content/Data/DT_LabyrinthLoot.*`, `Content/Maps/TestMaps/Map_Test_LabyrinthMine.umap`, `Content/Art/CaveProps/SM_Prop_SnareDrum.uasset`, `Content/Audio/Radio/SFX_Prop_SnareDrum.uasset`
   - **Sorun:** Mevcut maden denemesinde canavarlar ve sabit tünel düzeni var; her gün benzersiz, canavarsız, detaylı ve labirentimsi bir mağarada sadece taş kazıp ihtimale göre değerli/absürt eşya düşüren, gereken yerlerde opsiyonel iskelet desteği isteyen bir yapı gerekiyor.
   - **Yapılacak:**
@@ -2287,9 +2287,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Kazılabilir taş cepleri (cevher damarı yok): her vuruşta taş, kırılınca `DT_LabyrinthLoot` üzerinden derinliğe göre değerli veya absürt eşya (kullanılabilir **Trampet** dahil) düşer.
     5. Ayrı test haritası `/Game/Maps/TestMaps/Map_Test_LabyrinthMine` (Kişi 3'ün `G-41` `Map_Test_Mine` haritasına dokunulmaz).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor (`RocketYardEditor Win64 Development`) ve güncel DLL commitlendi.
-    - [ ] Test haritası editörde kuruluyor; mağara, destek iskeleti, kazılabilir taş cepleri ve trampet görsel olarak doğrulandı.
+    - [x] Derleme geçiyor (`RocketYardEditor Win64 Development`) ve güncel DLL commitlendi.
+    - [x] Test haritası editörde kuruluyor; mağara, destek iskeleti, kazılabilir taş cepleri ve trampet görsel olarak doğrulandı.
     - [ ] 2 oyunculu PIE'de kazı, iskelet desteği, yeni gün tohumu, trampet kullanımı ve canavarsızlık doğrulandı.
+  - ⚠️ Kısmen: hacimsel Marching-Tetrahedra mağara, %120 taş kotası stoğu, Trampet ve detaylı PBR V2 kafa ışığı tamamlandı; 1 oyunculu PIE testi 16/16 PASS. 2 oyunculu ağ testi henüz yapılmadı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

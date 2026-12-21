@@ -145,7 +145,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		Tex_Rod ? Tex_Rod : Tex_IconFishingRod.Get(),
 		Tex_IconFlashlight.Get()
 	};
-	const TCHAR* ToolKeys[4] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("4") };
+	const TCHAR* ToolKeys[4] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T") };
 
 	auto MakeKeyPillBadge = [&](const FName BadgeName, const TCHAR* KeyStr, bool bGold) -> UBorder*
 	{

@@ -917,4 +917,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconSafe;
+
+	bool CachedFlashlightOn = false;
 };

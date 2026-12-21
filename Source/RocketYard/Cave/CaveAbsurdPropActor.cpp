@@ -13,6 +13,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Sound/SoundBase.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
 ACaveAbsurdPropActor::ACaveAbsurdPropActor()
@@ -44,9 +45,19 @@ ACaveAbsurdPropActor::ACaveAbsurdPropActor()
 	}
 }
 
+void ACaveAbsurdPropActor::OnConstruction(const FTransform& Transform)
+{
+	Super::OnConstruction(Transform);
+	ResolveDefaultAssets();
+}
+
 void ACaveAbsurdPropActor::BeginPlay()
 {
 	Super::BeginPlay();
+	if (HasAuthority() && PropType == ECaveAbsurdPropType::SnareDrum && UsesRemaining < 12)
+	{
+		UsesRemaining = 12;
+	}
 	ResolveDefaultAssets();
 	ApplyPropVisualsAndAudio();
 }
@@ -69,6 +80,14 @@ void ACaveAbsurdPropActor::ResolveDefaultAssets()
 	{
 		AirhornSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Radio/SFX_Prop_RustyAirhorn.SFX_Prop_RustyAirhorn"));
 	}
+	if (!SnareDrumSound)
+	{
+		SnareDrumSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Radio/SFX_Prop_SnareDrum.SFX_Prop_SnareDrum"));
+		if (!SnareDrumSound)
+		{
+			SnareDrumSound = LoadObject<USoundBase>(nullptr, TEXT("/Game/Audio/Environment/SFX_Mine_ElevatorBell.SFX_Mine_ElevatorBell"));
+		}
+	}
 
 	// Auto-load K3's custom meshes when present under /Game/Art/CaveProps/
 	const TCHAR* CustomMeshPath = nullptr;
@@ -80,6 +99,7 @@ void ACaveAbsurdPropActor::ResolveDefaultAssets()
 	case ECaveAbsurdPropType::FoolsDiamond:    CustomMeshPath = TEXT("/Game/Art/CaveProps/SM_Prop_FoolsDiamond.SM_Prop_FoolsDiamond"); break;
 	case ECaveAbsurdPropType::OldPrisonRadio:  CustomMeshPath = TEXT("/Game/Art/CaveProps/SM_Prop_OldPrisonRadio.SM_Prop_OldPrisonRadio"); break;
 	case ECaveAbsurdPropType::GoldenTooth:     CustomMeshPath = TEXT("/Game/Art/CaveProps/SM_Prop_GoldenTooth.SM_Prop_GoldenTooth"); break;
+	case ECaveAbsurdPropType::SnareDrum:       CustomMeshPath = TEXT("/Game/Art/CaveProps/SM_Prop_SnareDrum.SM_Prop_SnareDrum"); break;
 	default: break;
 	}
 	if (CustomMeshPath)
@@ -238,6 +258,27 @@ void ACaveAbsurdPropActor::Interact_Implementation(AController* Interactor)
 		Destroy();
 		break;
 	}
+
+	case ECaveAbsurdPropType::SnareDrum:
+	{
+		Multicast_PlaySnareDrum();
+		if (World)
+		{
+			for (FConstPlayerControllerIterator It = World->GetPlayerControllerIterator(); It; ++It)
+			{
+				if (APC_PrisonerController* OtherPC = Cast<APC_PrisonerController>(It->Get()))
+				{
+					OtherPC->Client_ShowStatusMessage(FText::FromString(TEXT("TRRR-DUM-TISS!! Biri magarada trampet caldi!")), ENotifySeverity::Info);
+				}
+			}
+		}
+		UsesRemaining--;
+		if (UsesRemaining <= 0)
+		{
+			Destroy();
+		}
+		break;
+	}
 	}
 }
 
@@ -277,6 +318,37 @@ void ACaveAbsurdPropActor::Multicast_PlayAirhornBlast_Implementation()
 	if (AirhornSound)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, AirhornSound, GetActorLocation(), 1.0f, 1.0f);
+	}
+}
+
+void ACaveAbsurdPropActor::Multicast_PlaySnareDrum_Implementation()
+{
+	if (SnareDrumSound && PropAudio)
+	{
+		PropAudio->AttenuationOverrides.FalloffDistance = 2400.f;
+		PropAudio->SetSound(SnareDrumSound);
+		PropAudio->SetPitchMultiplier(FMath::FRandRange(0.95f, 1.07f));
+		PropAudio->Play();
+	}
+	else if (SnareDrumSound)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, SnareDrumSound, GetActorLocation(), 1.0f, FMath::FRandRange(0.95f, 1.07f));
+	}
+	if (PropMesh)
+	{
+		PropMesh->SetRelativeScale3D(FVector(1.16f, 1.16f, 0.86f));
+		if (UWorld* World = GetWorld())
+		{
+			TWeakObjectPtr<UStaticMeshComponent> WeakMesh(PropMesh);
+			FTimerHandle BounceTimer;
+			World->GetTimerManager().SetTimer(BounceTimer, [WeakMesh]()
+			{
+				if (WeakMesh.IsValid())
+				{
+					WeakMesh->SetRelativeScale3D(FVector::OneVector);
+				}
+			}, 0.14f, false);
+		}
 	}
 }
 
@@ -328,6 +400,8 @@ FText ACaveAbsurdPropActor::GetInteractPrompt_Implementation() const
 		return bIsActivated ? FText::FromString(TEXT("[E] Pasli Radyoyu Kapat")) : FText::FromString(TEXT("[E] Pasli Radyoyu Ac (Ada Liman Muzigi)"));
 	case ECaveAbsurdPropType::GoldenTooth:
 		return FText::FromString(TEXT("[E] Altin Disi Al (Antika)"));
+	case ECaveAbsurdPropType::SnareDrum:
+		return FText::FromString(FString::Printf(TEXT("[E] Trampet Cal! (Ba-Dum-Tiss! | %d Hak)"), UsesRemaining));
 	default:
 		return FText::FromString(TEXT("[E] Incele"));
 	}
