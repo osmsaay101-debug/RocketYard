@@ -1,0 +1,5 @@
+Name,DisplayName,Notice,GasRooms,TremorEverySeconds,LooseStones,OldCarts,SideRailChance,SideTimberChance,TimberEveryCm,LampColor,WallTint
+Normal,"NORMAL GUN","Magara bugun sakin. Acik renkli catlak kayalari kir!",2,0,0,0,0,0.25,700,"(R=1.0,G=0.62,B=0.3,A=1.0)","(R=0.52,G=0.52,B=0.57,A=1.0)"
+OldMine,"ESKI MADEN","Terk edilmis bir maden acildi. Eski vagonlarin icine de bak!",2,0,0,5,0.75,0.8,480,"(R=1.0,G=0.56,B=0.24,A=1.0)","(R=0.62,G=0.52,B=0.42,A=1.0)"
+Gas,"GAZLI GUN","Her yerde gaz var, fenerler mavi yaniyor! Sari gaz hizlandirir, mor gaz agirlastirir.",6,0,0,0,0,0.25,700,"(R=0.22,G=0.48,B=1.0,A=1.0)","(R=0.46,G=0.56,B=0.52,A=1.0)"
+Tremor,"SARSINTILI GUN","Yer sallaniyor! Tavandan tas duser, freni bosalan vagona dikkat!",2,100,28,0,0,0.5,600,"(R=1.0,G=0.5,B=0.22,A=1.0)","(R=0.6,G=0.48,B=0.44,A=1.0)"

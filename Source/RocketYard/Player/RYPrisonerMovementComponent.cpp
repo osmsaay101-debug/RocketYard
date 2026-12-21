@@ -4,6 +4,7 @@
 #include "GameFramework/PhysicsVolume.h"
 #include "Components/CapsuleComponent.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 
 URYPrisonerMovementComponent::URYPrisonerMovementComponent()
@@ -42,6 +43,13 @@ float URYPrisonerMovementComponent::GetMaxSpeed() const
 		{
 			return Base * ExhaustedSwimSpeedScale;
 		}
+	}
+	else if (MovementMode == MOVE_Walking || MovementMode == MOVE_Falling)
+	{
+		// G-43: cave gas makes the body quick or heavy
+		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner);
+		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+		return Stash ? Base * Stash->BodyPace : Base;
 	}
 	return Base;
 }

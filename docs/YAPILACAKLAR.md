@@ -2297,7 +2297,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Kazılan ve kazılmayan duvarların karıştığı maden denemeleri anlaşılır değil. Tek kural isteniyor: açık renkli çatlak kayaların hepsi kırılır, mağaranın koyu duvarı hiç kazılmaz. Çökme ve canavar yok.
   - **Yapılacak:**
     1. Mağara her gün bir tohumdan yeniden kurulur; ağdan yalnızca tohum ve kırılan kayaların listesi gider.
-    2. Dört gün tipi sırayla döner: Normal, Eski maden (terk edilmiş raylar ve vagonlar), Gazlı gün (3 kat gaz cebi, mavi fenerler, ince ses), Sarsıntılı gün (ara ara sarsıntı, tavandan düşen küçük taşlar, kendi kayan vagon; çökme yok).
+    2. Dört gün tipi sırayla döner: Normal, Eski maden (terk edilmiş raylar ve vagonlar), Gazlı gün (3 kat gaz cebi, mavi fenerler; sarı gaz sesi inceltip hızlandırır, mor gaz sesi kalınlaştırıp yavaşlatır), Sarsıntılı gün (ara ara sarsıntı, tavandan düşen küçük taşlar, kendi kayan vagon; çökme yok). Can azaltan hiçbir şey yok: taş ve vagon sadece savurur.
     3. Üç boy kaya; her kaya taş verir, kırılınca sunucu şans çeker: gümüş %20, altın %10, elmas %2, zümrüt %0,5. 25 boş kayadan sonra kesin gümüş.
     4. Oranlar, gün tipleri ve ayarlar DataTable'dan okunur. Şimdiki maden, G-41 ve G-42 yerinde kalır.
     5. Sonraki tur: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj.
