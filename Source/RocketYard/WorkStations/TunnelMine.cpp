@@ -26,7 +26,7 @@
 namespace
 {
 	// Shape of the floor (cm). The rock grid has a 30 cm step, so every size here is a multiple of it where chunks meet.
-	constexpr float Step = 30.f;
+	constexpr float TunnelStep = 30.f;
 	constexpr float GalleryHalfLength = 2600.f;
 	constexpr float GalleryHalfWidth = 250.f;
 	constexpr float GalleryHeight = 340.f;
@@ -73,7 +73,7 @@ namespace
 
 	/** The rock grid's corners of one cell and its split into six tetrahedra round the same diagonal */
 	const FIntVector Corners[8] = { {0,0,0}, {1,0,0}, {1,1,0}, {0,1,0}, {0,0,1}, {1,0,1}, {1,1,1}, {0,1,1} };
-	const int32 Tets[6][4] = { {0,5,1,6}, {0,1,2,6}, {0,2,3,6}, {0,3,7,6}, {0,7,4,6}, {0,4,5,6} };
+	const int32 TunnelTets[6][4] = { {0,5,1,6}, {0,1,2,6}, {0,2,3,6}, {0,3,7,6}, {0,7,4,6}, {0,4,5,6} };
 
 	UInstancedStaticMeshComponent* MakeInstances(AActor* Owner, USceneComponent* Root, const TCHAR* Name, UStaticMesh* Mesh)
 	{
@@ -326,7 +326,7 @@ void ATunnelMine::BuildChunk(UProceduralMeshComponent* Mesh, const FIntVector& F
 		{
 			for (int32 X = 0; X < Size.X; ++X)
 			{
-				Rock[Index(X, Y, Z)] = RockAt(FVector(From.X + X - 1, From.Y + Y - 1, From.Z + Z - 1) * Step);
+				Rock[Index(X, Y, Z)] = RockAt(FVector(From.X + X - 1, From.Y + Y - 1, From.Z + Z - 1) * TunnelStep);
 			}
 		}
 	}
@@ -360,7 +360,7 @@ void ATunnelMine::BuildChunk(UProceduralMeshComponent* Mesh, const FIntVector& F
 		const float RB = Rock[IB];
 		const float T = FMath::IsNearlyEqual(RA, RB) ? 0.5f : FMath::Clamp(RA / (RA - RB), 0.02f, 0.98f);
 		FEdgePoint E;
-		E.P = (FVector(From) - FVector::OneVector + FMath::Lerp(FVector(NA), FVector(NB), T)) * Step;
+		E.P = (FVector(From) - FVector::OneVector + FMath::Lerp(FVector(NA), FVector(NB), T)) * TunnelStep;
 		E.N = -FMath::Lerp(Gradient(NA), Gradient(NB), T).GetSafeNormal(); // out of the rock, into the air
 		E.A = FMath::Min(IA, IB);
 		E.B = FMath::Max(IA, IB);
@@ -429,7 +429,7 @@ void ATunnelMine::BuildChunk(UProceduralMeshComponent* Mesh, const FIntVector& F
 				{
 					continue;
 				}
-				for (const int32(&Tet)[4] : Tets)
+				for (const int32(&Tet)[4] : TunnelTets)
 				{
 					int32 In[4], Out[4], NumIn = 0, NumOut = 0;
 					for (const int32 C : Tet)
@@ -478,7 +478,7 @@ void ATunnelMine::BuildGalleryChunk(int32 K)
 
 void ATunnelMine::BuildTunnelChunk(int32 T, int32 K)
 {
-	const int32 CX = FMath::RoundToInt(TunnelXs[T] / Step);
+	const int32 CX = FMath::RoundToInt(TunnelXs[T] / TunnelStep);
 	const int32 V0 = GallerySideCells + K * TunnelChunkCells;
 	const int32 V1 = V0 + TunnelChunkCells;
 	const bool bUp = TunnelSides[T] > 0.f;
@@ -618,7 +618,7 @@ void ATunnelMine::ShowChanges()
 		{
 			const float FromV = MouthV + SliceCm * FMath::Min(New.Open, Old.Open) - 60.f;
 			const float ToV = MouthV + SliceCm * (FMath::Max(New.Open, Old.Open) + 1) + 60.f;
-			const float FirstV = GallerySideCells * Step;
+			const float FirstV = GallerySideCells * TunnelStep;
 			const int32 K0 = FMath::Clamp(FMath::FloorToInt((FromV - FirstV) / SliceCm), 0, NumTunnelChunks - 1);
 			const int32 K1 = FMath::Clamp(FMath::FloorToInt((ToV - FirstV) / SliceCm), 0, NumTunnelChunks - 1);
 			for (int32 K = K0; K <= K1; ++K)

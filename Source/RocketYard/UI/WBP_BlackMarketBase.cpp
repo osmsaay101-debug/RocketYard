@@ -34,7 +34,7 @@ TSharedRef<SWidget> UWBP_BlackMarketBase::RebuildWidget()
 
 void UWBP_BlackMarketBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(580.f, 520.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(600.f, 680.f));
 	if (!Box)
 	{
 		return;
@@ -199,6 +199,11 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 		for (const FBlackMarketItemRow& Item : Items)
 		{
 			const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
+			// Removed per UI editor selection (Btn_Item7_Oksijen)
+			if (Label.Contains(TEXT("Oksijen"), ESearchCase::IgnoreCase) || Item.ItemId.ToString().Contains(TEXT("Oxygen"), ESearchCase::IgnoreCase))
+			{
+				continue;
+			}
 			const FString PayType = Item.bRequiresSharedVault ? TEXT("Ortak Kasa") : TEXT("Cep");
 			const FString BtnLabel = FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType);
 			const FName BtnName(*FString::Printf(TEXT("Btn_Buy_%d_%s"), Index++, *Item.ItemId.ToString()));

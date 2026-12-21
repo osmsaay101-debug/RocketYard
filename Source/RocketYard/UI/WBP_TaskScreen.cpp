@@ -35,8 +35,18 @@ UWBP_TaskScreen::UWBP_TaskScreen(const FObjectInitializer& ObjectInitializer)
 	: Super(ObjectInitializer)
 {
 	SetIsFocusable(true);
+	// G-H1: UUserWidget defaults to SelfHitTestInvisible and this screen has no child widgets (paints directly in NativePaint).
+	// Without Visible, Slate hit-testing skips it completely so mouse move / LMB / RMB / cursor queries never fire.
+	SetVisibility(ESlateVisibility::Visible);
 	ShadeBrush.DrawAs = ESlateBrushDrawType::Image;
 	ShadeBrush.TintColor = FLinearColor::White;
+}
+
+void UWBP_TaskScreen::NativeConstruct()
+{
+	Super::NativeConstruct();
+	SetIsFocusable(true);
+	SetVisibility(ESlateVisibility::Visible);
 }
 
 bool UWBP_TaskScreen::SetupTask(URYTactileComponent* InTactile, AActor* InStation, ERYTask InGame, int32 Seed, const TArray<float>& Params)
@@ -334,7 +344,9 @@ FReply UWBP_TaskScreen::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 		FlushInputs(true);
 	}
 	const TSharedPtr<SWidget> Me = GetCachedWidget();
-	return Me.IsValid() ? FReply::Handled().CaptureMouse(Me.ToSharedRef()) : FReply::Handled();
+	return Me.IsValid()
+		? FReply::Handled().CaptureMouse(Me.ToSharedRef()).SetUserFocus(Me.ToSharedRef(), EFocusCause::Mouse)
+		: FReply::Handled();
 }
 
 FReply UWBP_TaskScreen::NativeOnMouseButtonDoubleClick(const FGeometry& InGeometry, const FPointerEvent& InMouseEvent)
@@ -375,7 +387,7 @@ void UWBP_TaskScreen::NativeOnMouseCaptureLost(const FCaptureLostEvent& CaptureL
 FReply UWBP_TaskScreen::NativeOnKeyDown(const FGeometry& InGeometry, const FKeyEvent& InKeyEvent)
 {
 	const FKey Key = InKeyEvent.GetKey();
-	if ((Key == EKeys::Escape || Key == EKeys::E) && !InKeyEvent.IsRepeat())
+	if (!InKeyEvent.IsRepeat() && (Key == EKeys::Escape || (Key == EKeys::E && OpenTime > 0.25f)))
 	{
 		CloseWindow(ERYWindowCloseReason::Escape);
 	}

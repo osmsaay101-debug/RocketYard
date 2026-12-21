@@ -21,7 +21,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	// 2A. TOP-LEFT: GREY CASH BOX (19, 27, 247x87) WITH MONEY POUCH + TEXT
 	// =========================================================================
 	USizeBox* CashBoxSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudCashBoxSize"));
-	CashBoxSize->SetWidthOverride(247.f);
+	CashBoxSize->SetWidthOverride(340.f);
 	CashBoxSize->SetHeightOverride(87.f);
 	if (UCanvasPanelSlot* CS = Canvas->AddChildToCanvas(CashBoxSize))
 	{
@@ -33,7 +33,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	CashBoxSize->AddChild(CashOv);
 	if (Tex_CashBox)
 	{
-		UImage* CashBgImg = MakeTexImage(WidgetTree, TEXT("HudCashBgImg"), Tex_CashBox, FVector2D(247.f, 87.f));
+		UImage* CashBgImg = MakeTexImage(WidgetTree, TEXT("HudCashBgImg"), Tex_CashBox, FVector2D(340.f, 87.f));
 		if (UOverlaySlot* OS = CashOv->AddChildToOverlay(CashBgImg))
 		{
 			OS->SetHorizontalAlignment(HAlign_Fill);
@@ -56,8 +56,9 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 			HS->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
 		}
 	}
-	Txt_HudCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HudCash"), TEXT("$0  |  $0"), 15, FLinearColor::White);
+	Txt_HudCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_HudCash"), TEXT("CEP: $0  |  KASA: $0"), 15, FLinearColor::White);
 	Txt_HudCash->SetJustification(ETextJustify::Center);
+	Txt_HudCash->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* HS = CashRow->AddChildToHorizontalBox(Txt_HudCash))
 	{
 		HS->SetVerticalAlignment(VAlign_Center);
@@ -179,9 +180,9 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	QuotaRowBars.Empty();
 	QuotaRowValues.Empty();
 	QuotaRowIds.Empty();
-	AddQuotaCell(Tex_WoodIc,  TEXT("Txt_QuotaWood"),  TEXT("0/50"), FName("Wood"));
-	AddQuotaCell(Tex_StoneIc, TEXT("Txt_QuotaStone"), TEXT("0/20"), FName("Stone"));
-	AddQuotaCell(Tex_HayIc,   TEXT("Txt_QuotaHay"),   TEXT("0/30"), FName("Hay"));
+	AddQuotaCell(Tex_WoodIc,  TEXT("Txt_QuotaWood"),  TEXT("0/0"), FName("Wood"));
+	AddQuotaCell(Tex_StoneIc, TEXT("Txt_QuotaStone"), TEXT("0/0"), FName("Stone"));
+	AddQuotaCell(Tex_HayIc,   TEXT("Txt_QuotaHay"),   TEXT("0/0"), FName("Hay"));
 	Txt_ActiveNightBoat = nullptr;
 	Txt_RocketStage = nullptr;
 	Bar_RocketProgress = nullptr;

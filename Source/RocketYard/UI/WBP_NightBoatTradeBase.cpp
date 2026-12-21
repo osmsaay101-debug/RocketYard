@@ -47,7 +47,7 @@ TSharedRef<SWidget> UWBP_NightBoatTradeBase::RebuildWidget()
 
 void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(620.f, 640.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(621.f, 856.f));
 	if (!Box)
 	{
 		return;

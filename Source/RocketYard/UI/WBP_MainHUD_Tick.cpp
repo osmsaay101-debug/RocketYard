@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileComponent.h"
 
@@ -102,6 +103,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								else if (const ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
 								{
 									RawPrompt = Tunnels->GetDynamicInteractPrompt(Hit.GetComponent());
+									bShowPrompt = !RawPrompt.IsEmpty();
+								}
+								else if (const ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42
+								{
+									RawPrompt = LabMine->GetDynamicInteractPrompt(Hit.GetComponent());
 									bShowPrompt = !RawPrompt.IsEmpty();
 								}
 								else if (!MineGrid)
@@ -326,17 +332,24 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 2. Update 4 Square Hotbar Slots Active Frame
+			// 2. Update 4 Square Hotbar Slots Active Frame (slot 4 = hands-free Headlamp on/off state)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
 			const bool bAxeMode = Prisoner->IsPickAxeInAxeMode();
-			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode)
+			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
+			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode || bHeadlampOn != CachedFlashlightOn)
 			{
 				CachedEquippedSlot = ToolSlot;
 				CachedAxeMode = bAxeMode;
+				CachedFlashlightOn = bHeadlampOn;
 
 				for (int32 Idx = 0; Idx < HotbarSlotBgs.Num(); ++Idx)
 				{
-					const bool bActive = (ToolSlot == (Idx + 1));
+					if (UImage* DynIcon = Cast<UImage>(WidgetTree->FindWidget(*FString::Printf(TEXT("HotbarSlotIcon_%d"), Idx + 1))))
+					{
+						// Show icon automatically when the player's tool component exists in-game
+						DynIcon->SetVisibility(Prisoner->FindComponentByClass<UCOMP_PrisonerTools>() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+					}
+					const bool bActive = (Idx == 3) ? bHeadlampOn : (ToolSlot == (Idx + 1));
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
 						BgImg->SetColorAndOpacity(bActive ? FLinearColor(1.f, 0.88f, 0.55f, 1.f) : FLinearColor::White);

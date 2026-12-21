@@ -30,11 +30,15 @@ namespace
 			return CachedFont.Get();
 		}
 
-		// Prefer sleek condensed Concept 2 font (BarlowCondensed-SemiBold), fallback to RussoOne
-		UFontFace* Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Clean.FF_RocketYard_Clean"));
+		// Custom game font: Montserrat SemiBold (fallback Bold / Regular)
+		UFontFace* Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Fonts/Montserrat-SemiBold.Montserrat-SemiBold"));
 		if (!Face)
 		{
-			Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Theme/ConceptC/Fonts/FF_RocketYard_Bold.FF_RocketYard_Bold"));
+			Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Fonts/Montserrat-Bold.Montserrat-Bold"));
+		}
+		if (!Face)
+		{
+			Face = LoadObject<UFontFace>(nullptr, TEXT("/Game/UI/Fonts/Montserrat-Regular.Montserrat-Regular"));
 		}
 		if (Face)
 		{
@@ -91,9 +95,9 @@ namespace
 UBorder* FRocketYardUIBuilder::MakeDarkPanel(UWidgetTree* Tree, FName Name, const FLinearColor& Tint)
 {
 	UBorder* Panel = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Name);
-	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_PanelFrame.T_UI_IB_PanelFrame")))
+	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/CustomButtons/T_Btn_PanelLarge.T_Btn_PanelLarge")))
 	{
-		FSlateBrush B = MakeNineSliceBrush(PanelTex, FMargin(0.18f, 0.24f), FLinearColor::White);
+		FSlateBrush B = MakeNineSliceBrush(PanelTex, FMargin(0.06f, 0.08f), FLinearColor::White);
 		B.ImageSize = FVector2D(120.f, 75.f);
 		Panel->SetBrush(B);
 		Panel->SetBrushColor(FLinearColor::White);
@@ -159,14 +163,14 @@ UButton* FRocketYardUIBuilder::MakeButton(UWidgetTree* Tree, FName Name, const F
 	UButton* Btn = Tree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
 
 	FButtonStyle Style = Btn->GetStyle();
-	if (UTexture2D* BtnTex = LoadUIThemeTex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_HeaderSteel.T_UI_IB_HeaderSteel")))
+	if (UTexture2D* BtnTex = LoadUIThemeTex(TEXT("/Game/UI/CustomButtons/T_Btn_Wide.T_Btn_Wide")))
 	{
-		FSlateBrush Norm = MakeNineSliceBrush(BtnTex, FMargin(0.12f, 0.22f), FLinearColor::FromSRGBColor(FColor(215, 212, 204, 255)));
-		Norm.ImageSize = FVector2D(128.f, 40.f);
-		FSlateBrush Hov = MakeNineSliceBrush(BtnTex, FMargin(0.12f, 0.22f), FLinearColor::FromSRGBColor(FColor(255, 224, 152, 255)));
-		Hov.ImageSize = FVector2D(128.f, 40.f);
-		FSlateBrush Prs = MakeNineSliceBrush(BtnTex, FMargin(0.12f, 0.22f), FLinearColor::FromSRGBColor(FColor(168, 152, 124, 255)));
-		Prs.ImageSize = FVector2D(128.f, 40.f);
+		FSlateBrush Norm = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor::White);
+		Norm.ImageSize = FVector2D(128.f, 44.f);
+		FSlateBrush Hov = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor(1.18f, 1.18f, 1.18f, 1.f));
+		Hov.ImageSize = FVector2D(128.f, 44.f);
+		FSlateBrush Prs = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor(0.82f, 0.82f, 0.82f, 1.f));
+		Prs.ImageSize = FVector2D(128.f, 44.f);
 		Style.SetNormal(Norm);
 		Style.SetHovered(Hov);
 		Style.SetPressed(Prs);
@@ -487,4 +491,44 @@ UVerticalBox* FRocketYardUIBuilder::AddCenteredGlassModal(UWidgetTree* Tree, con
 		CSlot->SetSize(Size);
 	}
 	return VBox;
+}
+
+void FRocketYardUIBuilder::ApplyCustomButtonTheme(UButton* Btn)
+{
+	if (!Btn)
+	{
+		return;
+	}
+	if (UTexture2D* BtnTex = LoadUIThemeTex(TEXT("/Game/UI/CustomButtons/T_Btn_Wide.T_Btn_Wide")))
+	{
+		FButtonStyle Style = Btn->GetStyle();
+		FSlateBrush Norm = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor::White);
+		Norm.ImageSize = FVector2D(128.f, 44.f);
+		FSlateBrush Hov = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor(1.18f, 1.18f, 1.18f, 1.f));
+		Hov.ImageSize = FVector2D(128.f, 44.f);
+		FSlateBrush Prs = MakeNineSliceBrush(BtnTex, FMargin(0.04f, 0.25f), FLinearColor(0.82f, 0.82f, 0.82f, 1.f));
+		Prs.ImageSize = FVector2D(128.f, 44.f);
+		Style.SetNormal(Norm);
+		Style.SetHovered(Hov);
+		Style.SetPressed(Prs);
+		Style.SetNormalPadding(FMargin(14.f, 7.f));
+		Style.SetPressedPadding(FMargin(14.f, 8.f, 14.f, 6.f));
+		Btn->SetStyle(Style);
+		Btn->SetBackgroundColor(FLinearColor::White);
+	}
+}
+
+void FRocketYardUIBuilder::ApplyCustomPanelTheme(UBorder* Panel)
+{
+	if (!Panel)
+	{
+		return;
+	}
+	if (UTexture2D* PanelTex = LoadUIThemeTex(TEXT("/Game/UI/CustomButtons/T_Btn_PanelLarge.T_Btn_PanelLarge")))
+	{
+		FSlateBrush B = MakeNineSliceBrush(PanelTex, FMargin(0.06f, 0.08f), FLinearColor::White);
+		B.ImageSize = FVector2D(120.f, 75.f);
+		Panel->SetBrush(B);
+		Panel->SetBrushColor(FLinearColor::White);
+	}
 }

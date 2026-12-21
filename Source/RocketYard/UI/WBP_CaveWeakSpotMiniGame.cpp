@@ -47,7 +47,7 @@ TSharedRef<SWidget> UWBP_CaveWeakSpotMiniGame::RebuildWidget()
 
 void UWBP_CaveWeakSpotMiniGame::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(580.f, 480.f), RYStyle::Warn);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(564.f, 513.f), RYStyle::Warn);
 	if (!Box)
 	{
 		return;
