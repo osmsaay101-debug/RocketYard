@@ -2307,6 +2307,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (2 oyuncu).
   - ⚠️ Kısmen: oyunda henüz denenmedi. Sonraki tura kalanlar: frenli vagon, kapalı taş taşıma, asansör tamiri, sabotaj, yankılı ses.
 
+- [ ] **G-44** Oyundan canı tamamen kaldır — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-44-can-yok
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner*`, `Player/COMP_PrisonerStash.*`, `WorkStations/VoxelMineGrid.cpp`, `WorkStations/TunnelMine.*`, `AI_And_Events/MineCreature.*`, `Activities/CookingSpot.*`, `UI/WBP_MainHUD*`, `UI/WBP_AdminPanel.*`
+  - **Sorun:** Can barı görünmüyor ama düşme, boğulma, göçük ve maden canavarları hâlâ can azaltıyor; oyuncu sebebini görmeden bayılıyor.
+  - **Yapılacak:** Can değeri, can kaybı, candan bayılma ve can yazıları kalkar. Göçük, yengeç ve vagon savurmaya, düşme ses ve kamera sarsıntısı vermeye devam eder. Pişmiş balık can yerine stamina doldurur.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Kodda can azaltan hiçbir yer kalmadı.
+    - [ ] Oyunda denendi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

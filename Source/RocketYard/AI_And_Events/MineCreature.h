@@ -55,7 +55,6 @@ struct FMineCreatureRow : public FTableRowBase
 
 	/** Pickaxe blows it takes */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creature") float Health = 2.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creature") float Damage = 8.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creature") float MoveSpeed = 420.f;
 	/** How far (along the tunnels) it notices a prisoner */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creature") float NoticeCm = 1500.f;

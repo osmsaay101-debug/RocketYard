@@ -47,10 +47,6 @@ public:
 	UPROPERTY(Replicated, EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	float MaxOxygen = 100.f;
 
-	/** Health lost per second once the air has run out */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
-	float DrownDamagePerSecond = 14.f;
-
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	float OxygenDrainRate = 12.f;
 

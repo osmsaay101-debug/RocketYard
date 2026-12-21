@@ -42,7 +42,6 @@ struct FTunnelMineRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tunnel") int32 WoodPerPiece = 0;
 	/** Iron ore in the first slice of an ordinary tunnel; every second slice gives one more, a rich tunnel double */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tunnel") int32 IronPerSlice = 1;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tunnel") float CollapseDamage = 25.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creatures") int32 StartBats = 3;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creatures") int32 StartCrabs = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Creatures") int32 MaxCreatures = 7;

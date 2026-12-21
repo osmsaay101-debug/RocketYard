@@ -30,26 +30,24 @@ namespace
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
 		{ EAdminGameMode::Normal,    TEXT("NORMAL"),   TEXT("Normal oyun kurallari.") },
-		{ EAdminGameMode::Creative,  TEXT("YARATICI"), TEXT("Ucarsin, can / stamina / oksijen azalmaz. [SPACE] yuksel, [CTRL] alcal, [SHIFT] hizlan.") },
+		{ EAdminGameMode::Creative,  TEXT("YARATICI"), TEXT("Ucarsin, stamina / oksijen azalmaz. [SPACE] yuksel, [CTRL] alcal, [SHIFT] hizlan.") },
 		{ EAdminGameMode::Spectator, TEXT("IZLEYICI"), TEXT("Duvarlardan gecersin, kimse seni goremez, esya kullanamazsin. [SPACE] yuksel, [CTRL] alcal.") },
 	};
 
 	struct FCheatRow { EAdminCheat Cheat; const TCHAR* Label; };
 	const FCheatRow CheatRows[] = {
-		{ EAdminCheat::GodMode,         TEXT("CAN GITMESIN") },
+		{ EAdminCheat::InfiniteItems,   TEXT("TUM ESYALAR SINIRSIZ") },
 		{ EAdminCheat::InfiniteStamina, TEXT("STAMINA BITMESIN") },
 		{ EAdminCheat::TaserImmunity,   TEXT("ELEKTROSOK ETKILEMESIN") },
 		{ EAdminCheat::InfiniteOxygen,  TEXT("OKSIJEN BITMESIN") },
 		{ EAdminCheat::NoSuspicion,     TEXT("SUPHE ARTMASIN") },
 		{ EAdminCheat::DoubleSpeed,     TEXT("2X HIZ") },
-		{ EAdminCheat::InfiniteItems,   TEXT("TUM ESYALAR SINIRSIZ") },
 	};
 
-	// Designer layout rows (anchor Y) of the actions block, below the 4th cheat row (G-13)
-	constexpr float CheatRow4Y1 = 0.65f, CheatRow4Y2 = 0.72f;
-	constexpr float ActionsTitleY1 = 0.73f, ActionsTitleY2 = 0.77f;
-	constexpr float ActionRow1Y1 = 0.78f, ActionRow1Y2 = 0.85f;
-	constexpr float ActionRow2Y1 = 0.86f, ActionRow2Y2 = 0.93f;
+	// Designer layout rows (anchor Y) of the actions block, below the cheat rows
+	constexpr float ActionsTitleY1 = 0.67f, ActionsTitleY2 = 0.71f;
+	constexpr float ActionRow1Y1 = 0.73f, ActionRow1Y2 = 0.80f;
+	constexpr float ActionRow2Y1 = 0.81f, ActionRow2Y2 = 0.88f;
 	// G-16: the close button sits on the title row, its old place holds "ROKETI KUR"
 	constexpr float CloseX1 = 0.63f, CloseY1 = 0.07f, CloseX2 = 0.87f, CloseY2 = 0.13f;
 }
@@ -96,16 +94,15 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_ModeHint"), TEXT("Normal oyun kurallari."), 11, Col_Hint), 0.13f, 0.29f, 0.87f, 0.34f, 10);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionCheats"), TEXT("HILELER"), 13, Col_Header), 0.13f, 0.35f, 0.35f, 0.40f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("CAN GITMESIN"), Col_BtnBg), 0.13f, 0.41f, 0.49f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("TUM ESYALAR SINIRSIZ"), Col_BtnBg), 0.13f, 0.41f, 0.49f, 0.48f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat1"), TEXT("STAMINA BITMESIN"), Col_BtnBg), 0.51f, 0.41f, 0.87f, 0.48f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROSOK ETKILEMESIN"), Col_BtnBg), 0.13f, 0.49f, 0.49f, 0.56f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN"), Col_BtnBg), 0.51f, 0.49f, 0.87f, 0.56f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN"), Col_BtnBg), 0.13f, 0.57f, 0.49f, 0.64f, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ"), Col_BtnBg), 0.51f, 0.57f, 0.87f, 0.64f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat6"), TEXT("TUM ESYALAR SINIRSIZ"), Col_BtnBg), 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2, 12);
 
 	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("CANI DOLDUR"), Col_BtnBg), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("STAMINA DOLDUR"), Col_BtnBg), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
 	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2, 12);
@@ -174,7 +171,7 @@ void UWBP_AdminPanel::NativeConstruct()
 			}));
 		}
 
-		UButton* CheatBtns[] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5, Btn_Cheat6 };
+		UButton* CheatBtns[] = { Btn_Cheat0, Btn_Cheat1, Btn_Cheat2, Btn_Cheat3, Btn_Cheat4, Btn_Cheat5 };
 		static_assert(UE_ARRAY_COUNT(CheatBtns) == UE_ARRAY_COUNT(CheatRows), "one designer button per cheat row");
 		for (int32 i = 0; i < UE_ARRAY_COUNT(CheatBtns); ++i)
 		{
@@ -204,6 +201,7 @@ void UWBP_AdminPanel::NativeConstruct()
 				}
 			});
 			if (i == 4 && !Txt_TimeFreeze) Txt_TimeFreeze = Lbl;
+			if (i == 0 && Lbl) Lbl->SetText(FText::FromString(TEXT("STAMINA DOLDUR"))); // a saved panel still says health
 		}
 		BindBtn(Btn_Close, [this]() { ClosePanel(); });
 		RefreshState();
@@ -242,16 +240,13 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 		}
 		return true;
 	};
-	const bool bAddedCheat = AddMissing(Btn_Cheat6, TEXT("Btn_Cheat6"), CheatRows[6].Label);
-	const bool bAddedRocket = AddMissing(Btn_Action5, TEXT("Btn_Action5"), TEXT("ROKETI KUR"));
-	if (!bAddedCheat && !bAddedRocket)
+	if (Btn_Cheat6)
+	{
+		Btn_Cheat6->SetVisibility(ESlateVisibility::Collapsed); // G-44: a saved panel of 7 cheats; there are 6 now
+	}
+	if (!AddMissing(Btn_Action5, TEXT("Btn_Action5"), TEXT("ROKETI KUR")))
 	{
 		return;	// the saved panel has every button: keep its own layout
-	}
-	Anchor(Btn_Cheat6, 0.13f, CheatRow4Y1, 0.49f, CheatRow4Y2);
-	if (UTextBlock* Label = Cast<UTextBlock>(Btn_Cheat6->GetChildAt(0)))
-	{
-		Label->SetAutoWrapText(false);
 	}
 	Anchor(WidgetTree->FindWidget(TEXT("Txt_SectionActions")), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2);
 	Anchor(Btn_Action0, 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2);
@@ -385,7 +380,7 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 			}
 		});
 	};
-	AddAction(0, TEXT("CANI DOLDUR"), EAdminAction::RefillVitals);
+	AddAction(0, TEXT("STAMINA DOLDUR"), EAdminAction::RefillVitals);
 	AddAction(1, TEXT("SUPHEYI SIFIRLA"), EAdminAction::ResetSuspicion);
 	AddAction(2, TEXT("+$500 VER"), EAdminAction::GiveCash);
 	AddAction(3, TEXT("SONRAKI FAZ"), EAdminAction::NextPhase);

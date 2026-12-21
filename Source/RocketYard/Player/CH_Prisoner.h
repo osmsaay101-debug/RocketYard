@@ -170,9 +170,6 @@ public:
 	void ArrestAfterStun() { bArrestPending = bIsTased; }
 	bool IsArrestPending() const { return bArrestPending; }
 
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
-	void Heal(float Amount);
-
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Camera")
 	void ToggleCameraPerspective();
 
@@ -189,16 +186,10 @@ public:
 	bool IsGettingUp() const { return bGettingUp; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
-	float GetHealthPercent() const { return MaxHealth > 0.f ? FMath::Clamp(CurrentHealth / MaxHealth, 0.f, 1.f) : 1.f; }
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
 	float GetStaminaPercent() const;
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Vitals")
 	bool IsStaminaExhausted() const;
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Vitals")
-	void ApplyHealthDamage(float Amount);
 
 	/** Local player only: game time of the last hard landing (thud and jolt played), F2-07 */
 	double GetLastHardLandingTime() const { return LastHardLandingTime; }
@@ -337,16 +328,6 @@ protected:
 	UFUNCTION()
 	void OnRep_IsTased();
 
-	/** F3-05: the body goes limp (physics asset ragdoll) while fainted; replicated so late joiners see it too */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Animation")
-	bool bRagdollOnFaint = true;
-
-	UPROPERTY(ReplicatedUsing = OnRep_Ragdoll)
-	bool bRagdoll = false;
-
-	UFUNCTION()
-	void OnRep_Ragdoll();
-
 	/** Last part of the stun: the body gets back on its feet, control returns when it stands */
 	UPROPERTY(Replicated)
 	bool bGettingUp = false;
@@ -373,11 +354,9 @@ protected:
 
 	/** Server: what happens when the current stun ends */
 	bool bArrestPending = false;
-	bool bFaintPending = false;
 
 	void StartKnockdown(float DurationSeconds);
 	void FinishKnockdown();
-	void Faint();
 	void WakeUpInDorm();
 	/** One-shot over the upper body (ABP_Prisoner's UpperBody slot); the legs keep walking. */
 	void PlayOneShot(UAnimSequence* Anim, float PlayRate = 1.f);
@@ -458,19 +437,9 @@ protected:
 	/** Eye height smoothing: the capsule snaps when crouching, the camera follows over a few frames */
 	float CrouchCameraLag = 0.f;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float CurrentHealth = 100.f;
-
+	/** Landing this fast (about a 46 m drop) thuds and jolts the most */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float MaxHealth = 100.f;
-
-	/** Landing faster than this (cm/s, about a 7 m drop) costs health. F2-07 */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float FallDamageMinSpeed = 1200.f;
-
-	/** Landing this fast (about a 46 m drop) takes all of MaxHealth; in between it scales */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
-	float FallDamageLethalSpeed = 3000.f;
+	float HardestLandingSpeed = 3000.f;
 
 	/** Landing faster than this (about a 4 m drop) gives the landing thud and camera jolt */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Vitals")
@@ -486,7 +455,6 @@ protected:
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Vitals")
 	float CurrentStamina = 100.f;
 
-	float TimeSinceLastDamage = 999.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_AdminState, BlueprintReadOnly, Category = "RocketYard|Admin")
 	EAdminGameMode AdminGameMode = EAdminGameMode::Normal;

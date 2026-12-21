@@ -1083,8 +1083,7 @@ void ATunnelMine::Collapse(int32 T)
 			++Slot;
 			P->TeleportTo(Out, P->GetActorRotation(), false, true);
 			P->ApplyTaserStun(1.5f);
-			P->ApplyHealthDamage(Settings().CollapseDamage);
-			TellPlayer(P, FString::Printf(TEXT("TAVAN COKTU! (-%d Can) Desteksiz dilimde cok kaldin!"), FMath::RoundToInt(Settings().CollapseDamage)), ENotifySeverity::Danger);
+			TellPlayer(P, TEXT("TAVAN COKTU! Desteksiz dilimde cok kaldin!"), ENotifySeverity::Danger);
 		}
 	}
 	for (TActorIterator<AMineCreature> It(GetWorld()); It; ++It)

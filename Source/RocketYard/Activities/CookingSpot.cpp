@@ -10,6 +10,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_Stamina.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
@@ -161,8 +162,11 @@ void ACookingSpot::FinishCooking()
 void ACookingSpot::Eat(APC_PrisonerController* Player)
 {
 	SetStage(ERYGrillStage::Empty);
-	Cast<ACH_Prisoner>(Player->GetPawn())->Heal(HealAmount);
-	TellCook(Player, FString::Printf(TEXT("Afiyet olsun! +%d Can"), FMath::RoundToInt(HealAmount)), ENotifySeverity::Success);
+	if (UCOMP_Stamina* Stamina = Cast<ACH_Prisoner>(Player->GetPawn())->GetStaminaComponent())
+	{
+		Stamina->RefillFull();
+	}
+	TellCook(Player, TEXT("Afiyet olsun! Staminan doldu."), ENotifySeverity::Success);
 }
 
 void ACookingSpot::SmellAtNight(APC_PrisonerController* Player)
@@ -185,7 +189,7 @@ FText ACookingSpot::GetInteractPrompt_Implementation() const
 	switch (CookState.Stage)
 	{
 	case ERYGrillStage::Cooking: return FText::FromString(TEXT("Balik Eti Pisiyor..."));
-	case ERYGrillStage::Ready:   return FText::FromString(FString::Printf(TEXT("[E] Pismis Balik Etini Ye (+%d Can)"), FMath::RoundToInt(HealAmount)));
+	case ERYGrillStage::Ready:   return FText::FromString(TEXT("[E] Pismis Balik Etini Ye (stamina dolar)"));
 	default:                     return FText::FromString(TEXT("[E] Balik Eti Pisir"));
 	}
 }
