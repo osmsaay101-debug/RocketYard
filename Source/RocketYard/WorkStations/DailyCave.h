@@ -13,7 +13,10 @@
 #include "WorkStations/DailyCaveLayout.h"
 #include "DailyCave.generated.h"
 
+class ACaveHopper;
+class ABrakeCart;
 class ACH_Prisoner;
+class UCOMP_PrisonerStash;
 class APC_PrisonerController;
 class UDataTable;
 class UInstancedStaticMeshComponent;
@@ -60,7 +63,28 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasEffectSeconds = 45.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tremor") float TremorSeconds = 5.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tremor") int32 StonesPerTremor = 4;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Tremor") float CartSpeed = 360.f;
+	/** G-45: speed one prisoner pushes the cart with (cm/s), and the part of it every further one adds */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartPushSpeed = 95.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartPushMore = 0.55f;
+	/** One or two players push this much faster */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float FewPlayersPushFactor = 1.4f;
+	/** Speed lost per second by rolling, and with the brake held (cm/s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartRolling = 14.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartBrake = 380.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartMaxSpeed = 900.f;
+	/** The buffer in the elevator pushes the cart out this fast when the brake is let go */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartSpring = 170.f;
+	/** Speed * speed / radius of a bend that still holds the rails; above it the cart tips over */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartGrip = 480.f;
+	/** Part of the load that falls out then */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float TipSpill = 0.4f;
+	/** Pieces of stone the hopper holds; a find takes the room of two */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") int32 CartCapacity = 40;
+	/** What is broken this near to the cart (cm) lands in the hopper */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartFillRadius = 900.f;
+	/** The hopper's load is worth this much more than the same things from a pocket */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartValueFactor = 1.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float LiftSpeed = 210.f;
 };
 
 /** One kind of day (DT_CaveDays); the rows take turns from top to bottom */
@@ -116,12 +140,21 @@ struct FDailyCaveState
 	UPROPERTY() TArray<uint8> Fallen;
 	/** One bit per cart: already searched */
 	UPROPERTY() uint8 Searched = 0;
-	/** The rolling cart's way along the track and the server time it starts */
-	UPROPERTY() float CartFrom = 0.f;
-	UPROPERTY() float CartTo = 0.f;
-	UPROPERTY() float CartStart = 0.f;
 	/** Server time the last tremor began (0 = none yet) */
 	UPROPERTY() float TremorStart = 0.f;
+};
+
+/** G-45: the elevator and the scale of the upper station. They keep running when a new day begins. */
+USTRUCT()
+struct FCaveWorks
+{
+	GENERATED_BODY()
+
+	/** Where the cage is or is going to, and the server time it set out */
+	UPROPERTY() bool bUp = true;
+	UPROPERTY() float LiftStart = -1000.f;
+	/** Server time the cradle began to tip */
+	UPROPERTY() float TipStart = -1000.f;
 };
 
 UCLASS(Blueprintable)
@@ -149,6 +182,26 @@ public:
 
 	static ADailyCave* Get(const UWorld* World);
 
+	// ---- G-45: for the cart and its hopper ----
+	const FDailyCaveLayout* GetPlan() const { return Layout.Get(); }
+	const FDailyCaveRow& GetSettings() const { return Settings(); }
+	/** Height of the cage over the hall's floor */
+	float GetLiftZ() const;
+	bool IsLiftDown() const { return GetLiftZ() < 1.f; }
+	bool IsLiftMoving() const;
+	UStaticMeshComponent* GetCage() const { return CageMesh; }
+	UStaticMeshComponent* GetCradle() const { return CradleMesh; }
+	bool IsChuteTipping() const;
+	/** Server: the hopper lies on the scale; its load goes into the shared vault */
+	void TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who);
+	void TellCave(const FString& Text, ENotifySeverity Severity) const;
+	int32 NumFinds() const { return LuckRows().Num(); }
+	FInventoryItemData MakeStone(int32 Count) const;
+	bool MakeFind(uint8 Luck, FInventoryItemData& Out) const;
+	FLinearColor GetFindColor(uint8 Luck) const;
+	/** Stone or finds of the cave in somebody's pockets */
+	bool HasCaveLoot(const UCOMP_PrisonerStash* Stash) const;
+
 	/** Trial map: [E] on the elevator's cage goes on to the next day's cave */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|DailyCave") bool bElevatorSkipsDay = false;
 
@@ -157,6 +210,8 @@ public:
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
+	/** Editor picture: cage up or down, cart so far along the track, tipped to a side (-1, 0, 1), hopper place (EHopperPlace), load */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 HopperPlace, int32 Stone, int32 Finds);
 	/** The plan of a day as text, for a drawn map; builds nothing */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_PlanAsJson(int32 Day, int32 Seed) const;
 
@@ -167,6 +222,14 @@ public:
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<USceneComponent> RootScene;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CageMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UPointLightComponent> CageLight;
+	/** 0 = in the cage, 1 = in the hall, 2 = at the station */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TArray<TObjectPtr<UStaticMeshComponent>> LeverMeshes;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> DeckMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> ChuteMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CradleMesh;
+	UPROPERTY(Replicated) FCaveWorks Works;
+	UPROPERTY(Replicated) TObjectPtr<ABrakeCart> MineCart;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> SignMesh;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UTextRenderComponent> SignDay;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UTextRenderComponent> SignName;
@@ -203,6 +266,8 @@ protected:
 	/** The last blow: the rock trembles, flickers through the finds and stops at the one inside (NoFind = only stone) */
 	UFUNCTION(NetMulticast, Reliable) void Multicast_Reveal(int32 Seed, int32 Rock, uint8 Luck);
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Bell();
+	/** Coins: the load has gone into the vault */
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Paid(int32 Coins);
 
 	static constexpr uint8 NoFind = 255;
 
@@ -241,7 +306,6 @@ private:
 	void ShowChunk(int32 Index, const FChunkShape& Shape, bool bAsync);
 	void ShowDay();
 	void ShowChanges();
-	void ShowCarts();
 	void AddRock(int32 Rock);
 	void RemoveRock(int32 Rock);
 	FTransform RockTransform(int32 Rock) const;
@@ -249,7 +313,7 @@ private:
 	void StartReveal(int32 Rock, uint8 Luck);
 	void TickMoving(float DeltaSeconds);
 	void TickTremor(float Time);
-	float CartAlong(float Time) const;
+	void TickWorks(float Time);
 	bool IsTrembling(float Time) const;
 
 	// ---- server ----
@@ -257,7 +321,8 @@ private:
 	void ServerStep();
 	void ServerGas();
 	void ServerTremor(float Time);
-	void ServerCart(float Time);
+	void ServerLift();
+	void PullLever(AController* Who);
 	void BringEverybodyToHall();
 	bool IsInCave(const FVector& WorldLoc, bool bOutsideHall) const;
 	uint8 DrawLuck(AController* Who);
@@ -296,7 +361,8 @@ private:
 	mutable TArray<const FCaveLuckRow*> LuckCache;
 	float NextRumble = 0.f;
 	float NextDust = 0.f;
-	float NextCartSound = 0.f;
+	float NextLiftSound = 0.f;
+	bool bWasLiftMoving = false;
 	float NextGasPuff = 0.f;
 	bool bLampsShaken = false;
 
@@ -312,8 +378,7 @@ private:
 	TMap<TWeakObjectPtr<ACH_Prisoner>, ECaveRoom> InGas;
 	/** Whose voice this cave has set to "inside a cave" */
 	TSet<TWeakObjectPtr<ACH_Prisoner>> Marked;
-	float CartShownAt = -1.f;
-	TMap<TWeakObjectPtr<ACH_Prisoner>, float> CartHitAt;
+	FTimerHandle PayTimer;
 	float NextTremorAt = 0.f;
 	float StonesFallAt = 0.f;
 	/** Stones on their way down and when they arrive */

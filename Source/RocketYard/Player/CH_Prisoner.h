@@ -37,7 +37,9 @@ enum class ERYSeatPose : uint8
 	Rocket,
 	Boat,
 	/** G-21: a stool (the arm wrestle table): plays the clip that leans over it (G-32) */
-	Stool
+	Stool,
+	/** G-45: stands (the brakeman's step of the mine cart): held in place, the ordinary standing animation */
+	Stand
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
@@ -162,6 +164,7 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
 	bool IsSeated() const { return IsValid(SeatState.Seat); }
+	USceneComponent* GetSeat() const { return IsValid(SeatState.Seat) ? SeatState.Seat.Get() : nullptr; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Seat")
 	ERYSeatPose GetSeatPose() const { return IsValid(SeatState.Seat) ? SeatState.Pose : ERYSeatPose::None; }
