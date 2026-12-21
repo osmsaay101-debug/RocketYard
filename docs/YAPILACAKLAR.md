@@ -2316,6 +2316,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Kodda can azaltan hiçbir yer kalmadı.
     - [ ] Oyunda denendi.
 
+- [ ] **G-45** Günlük mağara: frenli maden vagonu, sökülebilen hazne, vagonun sığdığı yeni asansör — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-45-frenli-vagon
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveMineCart.*`, `WorkStations/DailyCave*`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner*`, `UI/WBP_MainHUD_Tick.cpp`, `Content/Art/DailyCave`, `Content/Data/DT_DailyCave`, `Tools/Blender`, `Tools/UE5`
+  - **Sorun:** Ana galerideki vagon yalnızca sarsıntılı günde kendi kendine kayıyor; oyuncu onunla hiçbir şey yapamıyor. Asansör kafesi vagonu almıyor ve hiçbir yere gitmiyor.
+  - **Yapılacak:** Vagon asansörden başlar, yokuş aşağı kendi hızlanır; frenci [E] basılı tutarak yavaşlatır, virajı hızlı alan vagon devrilir. Yukarı arkasından itilir, kişi arttıkça hızlanır. Yakında kırılan kayalar hazneye dolar. Hazne vagondan sökülür, yukarı istasyondaki teraziye boşaltılır ve ganimet ortak kasaya primle geçer. Asansör geniş, raylı ve gerçekten inip çıkan bir kafes olur.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Vagon, hazne, asansör ve istasyon resimlerde düzgün görünüyor.
+    - [ ] Oyunda 2 kişiyle denendi (fren, itme, devrilme, hazne taşıma, asansör).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
