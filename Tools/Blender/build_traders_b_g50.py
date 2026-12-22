@@ -9,7 +9,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_traders_g50 as T  # noqa: E402
 from build_traders_g50 import *  # noqa: E402,F403
-from build_guards_g54 import Frame, bracelet, key_items, rumple, slim, stitched_leather, tint  # noqa: E402
+from build_guards_g54 import Frame, Mane, bracelet, brow_locks, key_items, lid_corners, rumple, scalp, slim, stitched_leather, stubble, tash, tint, unfold  # noqa: E402
 from character_kit_g50 import _RND  # noqa: E402
 
 
@@ -299,7 +299,7 @@ def casino():
         """(across the hair, along it, side of the parting)"""
         x, y = P[:, 0] - PX * step(1.60, 1.70, P[:, 2]), P[:, 1] - PY
         s_ = np.where(x > 0, 1, -1).astype(F)
-        u = np.where(y < 0, y + .32 * np.abs(x), .22 * np.arctan2(y, np.abs(x) + 1e-4) + .32 * np.abs(x) * step(.08, .0, y))
+        u = np.where(y < 0, y, .22 * np.arctan2(y, np.abs(x) + 1e-4)) + .32 * np.abs(x)              # keeps growing round the head, so no lock is smeared
         return u + s_ * .7, np.abs(x) - P[:, 2], s_
 
     def hair(P):
@@ -347,8 +347,8 @@ def casino():
     VR = rotm(-8, 0, 0)
     vl = lambda P: (P - A(0, .022, 1.640)) @ VR
     vband = lambda P: smax(np.abs(np.hypot(vl(P)[:, 0] / .965, vl(P)[:, 1]) - .2105) - .0075, np.abs(vl(P)[:, 2]) - .021, .005)
-    rim_ = lambda q: (np.sqrt((q[:, 0] / .211) ** 2 + ((q[:, 1] + .030) / .300) ** 2) - 1) * .23          # leaves the band without a corner
-    b_z = lambda q: -.010 - .34 * np.clip(-q[:, 1] - .19, 0, 1) - 1.7 * q[:, 0] ** 2 * np.clip((np.hypot(q[:, 0] / .965, q[:, 1]) - .214) / .05, 0, 1)
+    rim_ = lambda q: (np.sqrt((q[:, 0] / .2035) ** 2 + ((q[:, 1] + .102) / .226) ** 2) - 1) * .21          # curls back into the band, no corner
+    b_z = lambda q: -.010 - .34 * np.clip(-q[:, 1] - .19, 0, 1) - 1.5 * q[:, 0] ** 2 * step(.214, .285, np.hypot(q[:, 0] / .965, q[:, 1])) * step(-.045, -.235, q[:, 1])
 
     def brim(P):
         q = vl(P)
@@ -564,6 +564,7 @@ def casino():
         far_ = (-.085 * who - .07, -.355, 1.150)
         w = dl * k
         grasp(arm, "Right", lerp3(up, far_, w), tuple(RD), point=lerp3((.86, -.22, .20), (.45, -.88, .10 + .30 * k), w), palm=lerp3((.10, -.90, .05), (.20, -.30, -.92), w), elbow=(-1, .1, -.45), curl=lerp3((14, 24, 20), (6, 10, 8), w), thumb=(18, 18))
+    unfold(ch)
     return ch, pose, 8.0
 
 
@@ -574,6 +575,7 @@ def star(U, r=.03, k=.42, n=5):
 
 
 def club():
+    CORNER = lid_corners((.0680, -.1480, 1.503), .0400, .0125, .06, .0170)
     ch = Character("Trader_Club")
     J = ch.J
     SK = hexc("#7E5034")
@@ -713,26 +715,50 @@ def club():
 
     # ---- head: long, square chin, big grin
     f = face(skull=((0, .020, 1.565), (.166, .184, .188)), jaw=((0, -.012, 1.402), (.146, .150, .134)), chin=((0, -.134, 1.316), (.058, .040, .040)), cheek=((.094, -.122, 1.440), (.050, .046, .040)),
-             lid=(.0125, .06), low=.0190, bag=0, ear=1.0, ridge=.028, folds=.6, nose=big_nose(.004, 1.25, ((0, -.226, 1.446), (.036, .032, .030)), .036, r=(.016, .020, .026)),
+             lid=(.0125, .06), low=.0190, bag=0, extra=lambda P, q, d: CORNER(q, d), ear=1.0, ridge=.028, folds=.6, nose=big_nose(.004, 1.25, ((0, -.226, 1.446), (.036, .032, .030)), .036, r=(.016, .020, .026)),
              mouth=NS(z=1.352, w=.068, c=.95, skew=.10, open=.021, up=.0075, lo=.0115))
 
     CF = 44.
+
+    more = lambda idn, k: (idn * k) % 1                                                                       # further random numbers of a curl
+
+    def curl_(P):
+        """Curls of different size: some big, some broken up into small ones. -> distance from the middle, id, offset, how small"""
+        W = P + F(.011) * np.stack([vnoise(P, 13, 21), vnoise(P, 13, 22), vnoise(P, 13, 23)], 1)
+        r, idn, o = cells(W, 37.)
+        r2, id2, o2 = cells(W, 66., 2)
+        sm = more(idn, 57.31) < .38
+        return np.where(sm, r2, r), np.where(sm, id2, idn), np.where(sm[:, None], o2, o), sm
 
     def hair(P):  # flat-top built of small tight curls
         q = P - A(0, .022, 1.700)
         k = 1 - .55 * np.clip(q[:, 2], -.12, .2)
         d = box(np.stack([q[:, 0] * k, q[:, 1] * k, q[:, 2]], 1), (0, 0, 0), (.154, .164, .114), .042)
-        r, idn, _ = cells(P, CF)
-        d = d - .0105 * (np.sqrt(np.clip(1 - .95 * r * r, 0, 1)) - .55) - .004 * (idn - .5)
-        d = smax(d, -np.maximum(P[:, 2] - 1.622 + .35 * np.clip(np.abs(P[:, 0]) - .09, 0, 1), P[:, 1] + .02), .008)       # brow line
+        r, idn, _, sm = curl_(P)
+        dp = more(idn, 211.7)
+        d = d - np.where(sm, .0070, .0125) * (.45 + .85 * dp) * (np.sqrt(np.clip(1 - .95 * r * r, 0, 1)) - .55) - .0075 * (idn - .5)
+        d = smax(d, -np.maximum(P[:, 2] - 1.622 + .35 * np.clip(np.abs(P[:, 0]) - .09, 0, 1) + .010 * (dp - .5), P[:, 1] + .02), .008)       # brow line
         d = smax(d, 1.585 + .012 * (idn - .5) - P[:, 2], .02)
         return smax(d, -f.base(P) - .008, .002)
 
     def coil_(P):
-        """Relief of the curls: a spiral thread in each."""
-        r, idn, o = cells(P, CF)
-        a = np.arctan2(o[:, 0] + .4 * o[:, 1], o[:, 2] - .4 * o[:, 1])
-        return (.5 + .5 * np.sin(r * 19 + a + idn * 6.28)) * step(1.05, .55, r) + .25 * vnoise(P, 420, 5), r, idn
+        """Relief of the curls: a thread wound round each curl's own axis, tight or loose, either way round."""
+        r, idn, o, sm = curl_(P)
+        c = P - A(0, .022, 1.690)
+        n = c / A(.154, .164, .114)
+        n = np.sign(n) * np.abs(n) ** 3
+        n = n / (norm(n)[:, None] + F(1e-6))
+        n = n + F(1.5) * (np.stack([more(idn, 97.13), more(idn, 151.9), more(idn, 331.7)], 1) - .5)
+        n = n / norm(n)[:, None]
+        h = (o * n).sum(1)
+        t = o - h[:, None] * n
+        e = np.cross(n, A(.31, .17, .93)[None])
+        e = e / (norm(e)[:, None] + F(1e-6))
+        a = np.arctan2((t * np.cross(n, e)).sum(1), (t * e).sum(1))
+        way = np.where(more(idn, 17.77) < .5, -1, 1)
+        w = (norm(t) * (9 + 11 * more(idn, 611.3)) + way * a + h * (4 + 9 * more(idn, 43.1)) + idn * 6.28 + 1.3 * vnoise(P, 60, 6))
+        s_ = np.where(more(idn, 73.9) < .36, .25 + .75 * vnoise(o @ rotm(20, 40, 0) + idn[:, None] * F(9), (3.2, 9., 9.), 9), .5 + .5 * np.sin(w)) * step(1.05, .55, r) * (.45 + .55 * more(idn, 211.7))
+        return s_ + .35 * vnoise(P, 420, 5), r, idn
 
     def hair_p(c):
         z = c.P[:, 2]
@@ -827,14 +853,14 @@ def club():
     pend = lambda P: (lambda q: smax(star(q[:, [0, 2]], .027, .45), np.abs(q[:, 1]) - .0050, .003))((P - PC - PN * .010) @ PB)
 
     # ---- glass in the left hand (open end on the thumb side), towel in the right palm
-    M = (float(J["LeftHandMiddle1"][0]) + .008, -.006, .954)
+    M = (float(J["LeftHandMiddle1"][0]) + .016, -.006, .954)
     gq = lambda P: P - A(*M)
 
     def glass(P):
         q = gq(P)
         r = np.hypot(q[:, 0], q[:, 2])
         a = np.arctan2(q[:, 0], q[:, 2])
-        R = .046 - .075 * np.clip(q[:, 1], -.12, .12)
+        R = .043 - .075 * np.clip(q[:, 1], -.12, .12)
         fac = .0022 * np.abs(np.sin(a * 5)) * step(-.030, -.010, q[:, 1])
         d = smax(r - R + fac, np.abs(q[:, 1]) - .108, .004)
         return np.maximum(d, -np.maximum(r - R + .0062, q[:, 1] - .086))
@@ -1022,6 +1048,7 @@ def club():
     hands(ch, SK, nail=hexc("#C99A80"), red=.12, puff=.0010, tris=3400)
 
     slim(ch, .98, .88)
+    unfold(ch)
     BEATS = 12
 
     def pose(arm, t):
@@ -1034,7 +1061,7 @@ def club():
         rim = (M[0], M[1] - .104, M[2])
         g = lerp3((.035, -.295, 1.140 - .012 * beat), (.165, -.300, 1.400 - .010 * beat), look)
         top = lerp3((-.28, -.18, .94), (-.30, -.12, .94), look)
-        grasp(arm, "Left", g, rim, top=top, point=lerp3((-.25, -.95, -.10), (-.10, -.98, 0), look), elbow=(.9, .1, -.9), curl=(26, 38, 32), thumb=(12, 30))
+        grasp(arm, "Left", g, rim, top=top, point=lerp3((-.25, -.95, -.10), (-.10, -.98, 0), look), elbow=(.9, .1, -.9), curl=(16, 20, 14), Index=(8, 14, 10), Middle=(16, 14, 10), Ring=(16, 14, 10), thumb=(24, 44))        # measured: the fingertips lie on the glass
         w = TAU * BEATS * t
         u = Vector(top).normalized()
         at_ = Vector(g) + u * (.004 + .008 * math.sin(w * 2)) + Vector((.014 * math.cos(w), .010 * math.sin(w), 0))
@@ -1149,33 +1176,28 @@ def guardship():
         return dict(col=mix(col, GOLD, g), rough=.7 - .35 * g, metal=g * .7)
 
     # ---- head: long, jug ears, heavy cheeks, hooked nose, eyes over the glasses
+    CORNER = lid_corners((.0680, -.1480, 1.503), .0400, .0105, -.10, .0185, .030, False)
     f = face(skull=((0, .018, 1.560), (.164, .182, .184)), jaw=((0, -.010, 1.398), (.160, .152, .134)), chin=((0, -.130, 1.318), (.044, .040, .036)), cheek=((.098, -.120, 1.424), (.056, .052, .052)), jowl=1.2,
              lid=(.0105, -.10), low=.0185, bag=1.7, ear=1.22, ear_out=.010, ridge=.030, folds=1.45,
              nose=big_nose(-.002, .95, ((0, -.246, 1.430), (.033, .042, .042)), .033, top=1.552, r=(.018, .026, .032)),
-             mouth=NS(z=1.346, w=.046, c=.2, skew=.0, open=0., up=.006, lo=.0110))
+             mouth=NS(z=1.346, w=.046, c=.2, skew=.0, open=0., up=.006, lo=.0110), extra=lambda P, q, d: CORNER(q, d))
 
-    def moustache(P):
-        q = mx(P)
-        C = curve([(.006, -.226, 1.388), (.050, -.226, 1.380), (.094, -.200, 1.358), (.120, -.160, 1.326), (.126, -.130, 1.294)], 4)
-        R = curve([(.023,), (.036,), (.032,), (.022,), (.008,)], 4)[:, 0]
-        d = chain(q, C, R, .010)
-        u = q[:, 2] * .9 + .40 * q[:, 0]
-        return d - .010 * (locks(u, q[:, 0] + np.sign(P[:, 0]), .017, 3) - .7) - .003 * (locks(u, q[:, 0], .008, 4) - .7)
+    MC = curve([(.006, -.226, 1.388), (.050, -.226, 1.380), (.094, -.200, 1.358), (.120, -.160, 1.326), (.126, -.130, 1.294)], 4)
+    MR = curve([(.023,), (.036,), (.032,), (.022,), (.008,)], 4)[:, 0]
+    TM = Mane(tash(MC, MR, 11, ((.0, .74, 7), (.20, .74, 7), (.50, .48, 4)), droop=46, flare=.022), 1.15, 340, 4, .0010)
+    moustache = lambda P: np.minimum(TM.sdf(P), chain(mx(P), MC, MR * F(.70), .010))
 
     MW = [[(.040, -.250, 1.362), (.046, -.262, 1.340), (.040, -.262, 1.322)], [(-.062, -.244, 1.352), (-.074, -.252, 1.330), (-.088, -.250, 1.318)], [(.092, -.214, 1.340), (.106, -.220, 1.318), (.122, -.212, 1.310)],
           [(-.110, -.186, 1.330), (-.128, -.186, 1.312), (-.142, -.176, 1.312)], [(-.028, -.254, 1.366), (-.030, -.264, 1.344), (-.020, -.262, 1.328)], [(.122, -.150, 1.305), (.134, -.146, 1.286), (.146, -.136, 1.284)], [(.012, -.248, 1.400), (.020, -.264, 1.412), (.036, -.268, 1.414)]]
 
+    both = lambda *a: tuple(a) + tuple(-x for x in a)
+    HM = Mane(scalp(f.base, ((both(105, 115, 125, 135, 145, 155, 165, 175), 1.500, .115, 6, .0155, .004), (both(100, 111, 122, 133, 144, 155, 166, 177), 1.565, .135, 8, .0175, .007),
+                             (both(94, 105, 116, 127, 138, 149, 160, 171), 1.625, .120, 9, .0170, .008), (both(80, 87, 95), 1.630, .080, 7, .0130, .007),
+                             (both(70, 75, 80), 1.620, .170, 3, .0115, .004), (both(112, 131, 150, 169), 1.420, .055, 10, .0085, .006)), 8), 1.7, 320, 6)
+
     def hair(P):
-        a = np.arctan2(P[:, 0], -P[:, 1])
-        u = a * .19
-        l1, l2 = locks(u, P[:, 2], .022, 9, .7), locks(u, P[:, 2], .0085, 2, .9)
-        gone = step(1.36, 1.44, P[:, 2] + .05 * (1 - step(.02, .12, P[:, 1])))                                        # thins out toward the neck
-        d = f.base(P) - F(.0035) - gone * (F(.0085) + .0065 * (l1 - .5) + .0028 * (l2 - .7))
-        jag = .020 * (vnoise(np.stack([a * 7, a * 0, a * 0], 1), 1., 3) - .5) * 2 - .012 * (l1 - .5) + .006 * (l2 - .6)
-        side = np.maximum(-.034 - P[:, 1] + .010 * (l2 - .5) - .12 * (P[:, 2] - 1.5), 1.436 + jag - .085 * step(.02, .10, P[:, 1]) - P[:, 2])
-        burn = np.maximum(np.maximum(np.abs(P[:, 1] + .026) - .018, 1.418 + jag * .6 - P[:, 2]), .1 - np.abs(P[:, 0]))      # sideburns
-        return smax(smax(d, np.minimum(side, burn), .005), -f.base(P) - .006, .002)
-    strand = lambda P: .0019 * strands(np.arctan2(P[:, 0], -P[:, 1]) * .19, P[:, 2], 4, 190, .10)
+        cap_ = stubble(f, P, .0050, 1.428, 1.515, -.042)
+        return smax(np.minimum(HM.sdf(P), cap_), -f.base(P) - .006, .002)
     HF = []
     for i, (a, z0, o) in enumerate(((100, 1.40, .020), (118, 1.375, .016), (136, 1.36, .022), (152, 1.352, .014), (170, 1.35, .020), (188, 1.352, .018), (204, 1.355, .022), (222, 1.36, .014), (240, 1.375, .020), (258, 1.40, .018), (128, 1.46, .024), (232, 1.47, .026))):
         a_ = math.radians(a)
@@ -1328,12 +1350,12 @@ def guardship():
         return dict(col=col, rough=.45)
 
     ch.carrier(b.solid, ((-.66, -.30, .10), (.66, .36, 1.38)), 10)
+    BW, BWP = brow_locks(f, [(.022, 1.556, .0100), (.058, 1.572, .0145), (.100, 1.566, .0125), (.138, 1.540, .0040)], .014, 3, .006)
     f.parts(ch, f.paint(SK, nred=.55, nc=(0, -.250, 1.430), blush=.50, shadow=.30, beard_line=1.42, lid_col=hexc("#B07460"), lid_a=.5), hexc("#5A7F98"),
-            f.brows([(.022, 1.556, .0100), (.058, 1.572, .0145), (.100, 1.566, .0125), (.138, 1.540, .0040)], .014, lift=.006), hair_paint(HAIR, HAIR_LT, 3, .75), (.05, -1, -.10), veins=.8, pupil=10.5)
-    ch.add(Part("moustache", moustache, ((-.19, -.29, 1.25), (.19, -.07, 1.46)), hair_paint(HAIR, HAIR_LT, 2, .7), 1700,
-                lambda P: .0018 * strands(mx(P)[:, 2] * .9 + .40 * mx(P)[:, 0], mx(P)[:, 0], 4, 190, .10), "Head", .0028, uv=1.4, shade=.7))
+            BW, BWP(HAIR * 1.25, HAIR_LT, .66, .65), (.05, -1, -.10), veins=.8, pupil=10.5)
+    ch.add(Part("moustache", moustache, ((-.19, -.30, 1.25), (.19, -.07, 1.46)), TM.paint(HAIR * 1.28, HAIR_LT, .62, .75), 1900, TM.relief, "Head", .0023, uv=1.35, shade=.7))
     ch.add(Part("wisps", lambda P: wisps(P, MW + HF, .0026), ((-.27, -.29, 1.27), (.27, .27, 1.50)), hair_paint(HAIR, HAIR_LT, 5, .7), 760, None, "Head", .0018, uv=.7, shade=.3, cast=False, hide=False))
-    ch.add(Part("hair", hair, ((-.25, -.09, 1.31), (.25, .26, 1.66)), hair_paint(HAIR, HAIR_LT, 4, .72), 2300, strand, "Head", .0036, uv=1.2))
+    ch.add(Part("hair", hair, ((-.25, -.09, 1.31), (.25, .26, 1.66)), HM.paint(HAIR * 1.22, HAIR_LT, .64, .65), 4300, HM.relief, "Head", .0030, uv=1.2))
     ch.add(Part("cap", cap_, ((-.28, -.30, 1.56), (.28, .30, 1.86)), cap_paint, 1900, lambda P: .0006 * cloth_weave(P, 900) + .0014 * (fbm(P, 22, 3, 5) - .5) - .0014 * step(.0045, .001, np.abs((lambda q: np.where(q[:, 2] > .056, np.hypot(q[:, 0], q[:, 1]) * TAU / 12 - np.abs((np.arctan2(q[:, 0], -q[:, 1]) / TAU * 6) % 1 - .5) * np.hypot(q[:, 0], q[:, 1]) * TAU / 6, 9))(hl(P)))), "Head", .0048, uv=1.15))
     many(ch, "peak", [(peak, peak_p), (badge, metal), (cord, metal)],
          ((-.23, -.32, 1.54), (.23, -.03, 1.74)), 1900, "Head", .0027, cast=False, hide=False, uv=1.25)
@@ -1426,7 +1448,8 @@ def guardship():
     hands(ch, SK, extra=arm_hair, root=.34, red=.34, puff=.0028, tris=4300)
     ch.arms["sdf"] = lambda P: b.arms(P, BARE)
 
-    slim(ch, .97, .86)
+    slim(ch, .94, .82)
+    unfold(ch)
 
     def pose(arm, t):
         br = loop(t, 3)

@@ -15,6 +15,7 @@ import copy
 import json
 import math
 import os
+import random
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -22,6 +23,8 @@ import build_traders_g50 as T  # noqa: E402
 from build_traders_g50 import *  # noqa: E402,F403
 
 ROWS = os.path.join(ROOT, "Saved", "G50", "guards", "looks.json")
+from character_kit_g50 import _RND  # noqa: E402
+
 STITCH = hexc("#E6D7A6")
 
 
@@ -162,6 +165,264 @@ def leg_mix(z0=.36, z1=.47, knee=(.185, .275)):
             N[m, ix[s + "UpLeg"]], N[m, ix[s + "Leg"]] = k[m], 1 - k[m]
         return W * (1 - t) + N * t
     return f
+
+
+class Mane:
+    """Hair as separate tapered locks lying over each other. locks: (points, radius, outward direction). flat: how much wider than thick.
+    Every lock knows its own length and width, so strands follow it, roots are dark and tips are light."""
+    def __init__(self, items, flat=1.5, hairs=330, seed=1, melt=.0022):
+        self.flat, self.hairs, self.seed, self.melt, self.it = F(flat), hairs, seed, melt, []
+        for pts, r, out in items:
+            C = curve(pts, 3)
+            g = np.concatenate([[0], np.cumsum(np.sqrt((np.diff(C, axis=0) ** 2).sum(1)))]).astype(F)
+            t = g / g[-1]
+            rad = (r * (np.minimum(1, .55 + 1.6 * t) * (1 - t ** 1.9) * .95 + .05)).astype(F)
+            ba = C[1:] - C[:-1]
+            tn = ba / norm(ba)[:, None]
+            o = A(*out)[None] - (tn @ A(*out))[:, None] * tn
+            o = o / norm(o)[:, None]
+            self.it.append((C[:-1].astype(F), ba.astype(F), o.astype(F), np.cross(tn, o).astype(F), rad, g, C.min(0) - r, C.max(0) + r))
+
+    def near(self, P):
+        """distance, number of the nearest lock, 0..1 along it, metres along it, -1..1 across it"""
+        n = len(P)
+        d, best = np.full(n, 9, F), np.full(n, 9, F)
+        k, t, al, w = np.full(n, -1, np.int32), np.zeros(n, F), np.zeros(n, F), np.zeros(n, F)
+        for i, (C, ba, o, e, rad, g, lo, hi) in enumerate(self.it):
+            m = np.where(((P > lo - F(.030)) & (P < hi + F(.030))).all(1))[0]
+            if not len(m):
+                continue
+            q = P[m][:, None] - C[None]
+            h = np.clip((q * ba).sum(2) / (ba * ba).sum(1), 0, 1)
+            v = q - h[..., None] * ba
+            a, b = (v * e).sum(2), (v * o).sum(2)
+            r = rad[:-1] + h * (rad[1:] - rad[:-1])
+            x = np.sqrt((v * v).sum(2) + (self.flat ** 2 - 1) * b * b) - r
+            j = x.argmin(1)
+            c = np.arange(len(m))
+            x = x[c, j]
+            d[m] = smin(d[m], x, self.melt)
+            u = x < best[m]
+            mu, c, j = m[u], c[u], j[u]
+            best[mu], k[mu], w[mu] = x[u], i, a[c, j] / r[c, j]
+            al[mu] = g[j] + h[c, j] * (g[j + 1] - g[j])
+            t[mu] = al[mu] / g[-1]
+        return d, k, t, al, w
+
+    def sdf(self, P):
+        return self.near(P)[0]
+
+    def _s(self, P):
+        """Combed lines: broad and fine ones across each lock, all running together at its tip."""
+        _, k, t, al, w = self.near(P)
+        ph, x = (k * 2.399).astype(F), np.clip(w, -1.4, 1.4)
+        wob = vnoise(np.stack([al * 34, ph * 5, x * .6], 1).astype(F), 1., self.seed) - .5
+        s = .50 * (.5 + .5 * np.sin(x * 5.5 + ph + 1.6 * wob)) + .34 * (.5 + .5 * np.sin(x * 12.5 + ph * 1.7 + 2.4 * wob)) + .16 * (.5 + .5 * np.sin(x * 23 + ph * 2.3 + 3 * wob))
+        return k, t, s.astype(F), np.abs(x)
+
+    def relief(self, P):
+        _, t, s, _ = self._s(P)
+        return .0017 * s * step(1.0, .8, t)
+
+    def paint(self, dark, light, rough=.60, tips=.40, grey=None):
+        def f(c):
+            k, t, s, x = self._s(c.P)
+            tone = _RND[(k * 7919 + self.seed * 31) & 0xffff]
+            col = mix(dark * .70, dark * 1.30, step(.0, .45, t) * .6 + .4 * tone)
+            col = mix(col, light, step(.30, 1.0, t + .30 * (tone - .5)) * tips * (.35 + .65 * s))
+            col = col * (.70 + .50 * s)[:, None] * (1 - .42 * step(.55, 1.05, x))[:, None]               # shade where one lock dives under the next
+            if grey is not None:
+                col = mix(col, hexc("#A9A29A"), grey(c.P) * (.35 + .65 * s) * step(.2, .8, tone))
+            under = (k < 0)[:, None]
+            return dict(col=np.where(under, dark * .50, mix(col, light, c.edge * .12)).astype(F), rough=np.where(k < 0, .8, rough - .15 * s * step(.1, .4, t)).astype(F))
+        return f
+
+
+def tash(C, R, seed, rows, droop=34, fat=.34, flare=.010):
+    """Locks of a moustache. C, R: middle line and thickness of one half (x > 0). rows: (start 0..1, length 0..1, locks round it)."""
+    rnd, out = random.Random(seed), []
+    ln = np.linspace(0, 1, len(C))
+    at = lambda s: A(*[np.interp(s, ln, C[:, i]) for i in range(3)])
+    for sd in (1, -1):
+        for n_, (s0, L, n) in enumerate(rows):
+            for i in range(n):
+                f0 = 82 - 160 * (i + .5) / n + rnd.uniform(-8, 8)
+                a0, a1 = max(0, s0 + rnd.uniform(-.05, .05)), min(rnd.uniform(.88, 1), s0 + L * rnd.uniform(.80, 1.15))
+                dr, r, pts = droop * rnd.uniform(.4, 1.4), 0, []
+                for p in np.linspace(0, 1, 5):
+                    s = a0 + (a1 - a0) * p
+                    c, tg = at(s), at(min(s + .04, 1)) - at(max(s - .04, 0))
+                    tg = tg / norm(tg[None])[0]
+                    o = (c - A(0, .02, c[2])) / norm((c - A(0, .02, c[2]))[None])[0]
+                    o = o - tg * (o @ tg)
+                    o = o / norm(o[None])[0]
+                    up = np.cross(o, tg)
+                    up = up * F(1 if up[2] > 0 else -1)
+                    a, rr = math.radians(f0 - dr * p), np.interp(s, ln, R)
+                    r = max(r, rr)
+                    x = c + (o * F(math.cos(a)) + up * F(math.sin(a))) * F(rr * (.74 + .09 * n_ + .10 * (i % 2))) + (o * F(.5) - up * F(.6 if f0 < 20 else -.2)) * F(flare * p ** 3 * rnd.uniform(.3, 1.3))
+                    pts.append((float(x[0]) * sd, float(x[1]), float(x[2])))
+                    if p == .5:
+                        mid = (float(o[0]) * sd, float(o[1]), float(o[2]) + .6 * math.sin(a))
+                out.append((pts, r * fat * rnd.uniform(.82, 1.15), mid))
+    return out
+
+
+def scalp(base_, rows, seed=1, axis=0.):
+    """Locks lying on a head. rows: (azimuths in degrees, 0 = nose and 180 = nape, z at the root, length, swing in degrees, radius, lift at the tip)."""
+    rnd, out, ts = random.Random(seed), [], np.linspace(.40, .05, 351)
+    for az, z0, L, sw, r, lift in rows:
+        for a in az:
+            a0, l, w = a + rnd.uniform(-3, 3), L * rnd.uniform(.78, 1.22), sw * rnd.uniform(.3, 1.6) * rnd.choice((1, 1, 1, -.7))
+            z, pts = z0 + rnd.uniform(-.010, .010), []
+            for p in np.linspace(0, 1, 5):
+                b = math.radians(a0 + w * p ** 1.5)
+                ds = A(math.sin(b), -math.cos(b), 0)
+                h = z - l * p
+                hit = ts[np.argmax(base_((ds[None] * ts[:, None] + A(0, axis, h)).astype(F)) < 0)]
+                x = ds * F(hit + .0015 + lift * p ** 2) + A(0, axis, h)
+                pts.append(tuple(float(v) for v in x))
+                if p == .5:
+                    mid = tuple(float(v) for v in ds)
+            out.append((pts, r * rnd.uniform(.80, 1.18), mid))
+    return out
+
+
+def stubble(f, P, thick, back, front, y0=-.046):
+    """Short hair between the locks: thins out to nothing at a ragged lower edge."""
+    y, z = P[:, 1], P[:, 2]
+    a = np.arctan2(P[:, 0], -y)
+    rag = .016 * (vnoise(np.stack([a * 7, a * 0, a * 0], 1), 1., 3) - .5) + .012 * (vnoise(np.stack([a * 30, a * 0, a * 0], 1), 1., 5) - .5)
+    low = mix(np.full(len(P), front, F), np.full(len(P), back, F), step(.0, .06, y)) + rag
+    fr = y0 - y - .30 * np.clip(z - 1.58, 0, 1) + .6 * rag
+    return np.maximum(f.base(P) - F(thick) * step(-.001, .030, z - low) * step(.001, -.016, fr), np.maximum(fr, low - z))
+
+
+def brow_locks(f, pts, thick, seed, lift=0., n=13, flat=1.35, wd=.0085):
+    """f.brows() as an under layer with separate locks combed up and outward over it. -> (sdf, relief), paint maker"""
+    rnd, C, out = random.Random(seed), curve(pts, 6), []
+    ln = np.linspace(0, 1, len(C))
+    for sd in (1, -1):
+        for i in range(n):
+            s0 = .90 * i / (n - 1) + rnd.uniform(-.03, .03)
+            a0, a1 = max(0, s0 - .06), min(1.04, s0 + rnd.uniform(.26, .42))
+            v0, v1 = rnd.uniform(-.75, .05), rnd.uniform(.35, 1.0) if i % 3 else rnd.uniform(-.5, .2)
+            q = []
+            for p in np.linspace(0, 1, 5):
+                x, z, h = [float(np.interp(a0 + (a1 - a0) * p, ln, C[:, k])) for k in range(3)]
+                z += h * (v0 + (v1 - v0) * p) + (lift * min(max((x - .03) / .07, 0), 1) if sd > 0 else 0)
+                y = float(on_front(f.base, [(x, z)])[0][1])
+                q.append((sd * x, y - thick * (.42 + .22 * math.sin(math.pi * p)), z))
+            out.append((q, max(.0045, .62 * float(np.interp(s0 + .1, ln, C[:, 2]))) * rnd.uniform(.85, 1.15), (0, -1, .25)))
+    M = Mane(out, flat, 330, seed)
+    low = f.brows(pts, thick * .62, wd, lift=lift)[0]
+    return (lambda P: np.minimum(M.sdf(P), low(P)), M.relief), M.paint
+
+
+def lid_corners(E, er, l0, l1, low, te=.027, both=True):
+    """Lets the lids meet at both ends of the eye: face() leaves the outer end open, and from the side the eyeball stood there as a pale block."""
+    k0 = (l0 + low) / (2 * te * te)
+
+    def f(q, d):
+        p = q - A(*E)
+        t, z = p[:, 0], p[:, 2]
+        k = np.where((t > 0) | both, k0, 3).astype(F)
+        gap = np.maximum(np.maximum(z - (l0 + l1 * t - k * t * t), k * t * t - low - .04 * t - z), p[:, 1] + .012)
+        return smin(d, smax(np.maximum(sphere(q, E, er + .0066), -sphere(q, E, er - .003)), -gap, .004), .010)
+    return f
+
+
+def stiff(ch, name, to, k):
+    """Part `name` follows bone `to` for the share k and the cloth under it for the rest."""
+    old = ch._weights
+
+    def f(p, V, T_):
+        W = old(p, V, T_)
+        if p.name == name:
+            W = W * F(1 - k)
+            W[:, ch.bones.index(PRE + to)] += F(k)
+        return W
+    ch._weights = f
+
+
+def folded(U, lab, G=700):
+    """Pairs of faces of one chart that lie on the same texels. Every chart is looked at on its own sheet of G texels."""
+    out = []
+    order = np.argsort(lab, kind="stable")
+    for f in np.split(order, np.where(np.diff(lab[order]))[0] + 1):
+        if len(f) < 3:
+            continue
+        q = U[f] - U[f].reshape(-1, 2).min(0)
+        q = q * F(G / max(float(q.max()), 1e-9))
+        own = np.full((G + 1, G + 1), -1, np.int32)
+        for i, t in zip(f, q):
+            a, b = np.floor(t.min(0)).astype(int), np.ceil(t.max(0)).astype(int) + 1
+            d = (t[1, 0] - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (t[1, 1] - t[0, 1])
+            if abs(d) < 2:
+                continue
+            x, y = np.arange(a[0], b[0])[None] + .5, np.arange(a[1], b[1])[:, None] + .5
+            u = ((x - t[0, 0]) * (t[2, 1] - t[0, 1]) - (t[2, 0] - t[0, 0]) * (y - t[0, 1])) / d
+            v = ((t[1, 0] - t[0, 0]) * (y - t[0, 1]) - (x - t[0, 0]) * (t[1, 1] - t[0, 1])) / d
+            s = own[a[1]:b[1], a[0]:b[0]]
+            m = ((u > .04) & (v > .04) & (u + v < .96))[:s.shape[0], :s.shape[1]]
+            out += [(int(k), int(i)) for k in np.unique(s[m]) if k >= 0]
+            s[m] = i
+    return out
+
+
+def unfold(ch, rounds=8):
+    """The kit's charts can fold over themselves in deep shapes (under a nose, behind a lid); two places then share texels and one shows
+    the other's paint as hard-edged splinters. Tries the unwrap, cuts the folded faces out into charts of their own, tries again."""
+    seams = ch._seams
+
+    def f(me, nf, pid):
+        seams(me, nf, pid)
+        fv = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("vertex_index", fv)
+        T_ = fv.reshape(-1, 3)[:nf]
+        co = np.empty(len(me.vertices) * 3, F)
+        me.vertices.foreach_get("co", co)
+        co = co.reshape(-1, 3)
+        n = np.cross(co[T_[:, 1]] - co[T_[:, 0]], co[T_[:, 2]] - co[T_[:, 0]])
+        fe = np.empty(len(me.loops), np.int32)
+        me.loops.foreach_get("edge_index", fe)
+        fe = fe.reshape(-1, 3)[:nf]
+        U0 = np.empty(len(me.loops) * 2, F)
+        me.uv_layers["UVMap"].data.foreach_get("uv", U0)
+        for r in range(rounds):
+            seam = np.zeros(len(me.edges), bool)
+            me.edges.foreach_get("use_seam", seam)
+            lab = np.arange(nf)                                                                    # charts
+            while True:
+                m = np.full(len(me.edges), 1 << 30)
+                np.minimum.at(m, fe.ravel(), np.repeat(lab, 3))
+                new = np.minimum(lab, np.where(seam[fe], 1 << 30, m[fe]).min(1))
+                if (new == lab).all():
+                    break
+                lab = new
+            me.uv_layers["UVMap"].data.foreach_set("uv", U0)                                      # a chart that cannot be unwrapped keeps single triangles
+            bpy.ops.object.mode_set(mode="EDIT")
+            bpy.ops.uv.unwrap(method="ANGLE_BASED", margin=0.0)
+            bpy.ops.object.mode_set(mode="OBJECT")
+            U = np.empty(len(me.loops) * 2, F)
+            me.uv_layers["UVMap"].data.foreach_get("uv", U)
+            bad = [(a, b) for a, b in folded(U.reshape(-1, 3, 2)[:nf], lab) if lab[a] == lab[b]]          # charts are placed apart later on
+            print("[G50] folded pairs, round %d: %d in %d charts" % (r, len(bad), len(np.unique(lab))), flush=True)
+            if not bad:
+                break
+            mean = np.zeros((nf, 3), F)
+            np.add.at(mean, lab, n)
+            off = (n * mean[lab]).sum(1) / (norm(n) * norm(mean[lab]) + F(1e-20))
+            cut = np.zeros(nf, bool)
+            for a, b in bad:
+                if not (cut[a] or cut[b]):
+                    cut[a if off[a] < off[b] else b] = True                                        # the one turned away from its chart
+            c0, c1 = np.zeros(len(me.edges), bool), np.zeros(len(me.edges), bool)
+            c1[fe[cut].ravel()] = True
+            c0[fe[~cut].ravel()] = True
+            me.edges.foreach_set("use_seam", seam | (c0 & c1))
+        me.uv_layers["UVMap"].data.foreach_set("uv", U0)
+    ch._seams = f
 
 
 def slim(ch, big, small, keys=("head", "brows", "moustache", "cap", "hat", "shirt", "pants", "aviators")):
@@ -627,9 +888,10 @@ def gardiyan():
         return dict(col=col, rough=.46)
 
     # ---- head, in the prisoners' frame
+    CORNER = lid_corners((.0730, -.1530, 1.505), .0420, .0085, .34, .0205, .029, False)
     f = face(skull=((0, .018, 1.555), (.194, .196, .186)), jaw=((0, -.008, 1.415), (.214, .186, .142)), chin=((0, -.140, 1.325), (.070, .046, .040)), nape=((0, .105, 1.370), (.150, .095, .095)),
              cheek=((.112, -.124, 1.432), (.068, .058, .054)), jowl=1.8, eye=(.0730, -.1530, 1.505), er=.0420, lid=(.0085, .34), low=.0205, bag=1.5, ridge=.042, folds=1.5, ear=1.12, ear_out=.022,
-             nose=big_nose(0, 1.05, ((0, -.262, 1.452), (.060, .056, .054)), .040, 1.548, (.024, .028, .036)), mouth=NS(z=1.334, w=.054, c=-1.1, skew=.06, open=0., up=.0070, lo=.0130))
+             nose=big_nose(0, 1.05, ((0, -.262, 1.452), (.060, .056, .054)), .040, 1.548, (.024, .028, .036)), mouth=NS(z=1.334, w=.054, c=-1.1, skew=.06, open=0., up=.0070, lo=.0130), extra=lambda P, q, d: CORNER(q, d))
     HD = Bag(ch, (0, .02, 1.30), 1.27, (0, -.076, -.100))
 
     def frown(P):
@@ -638,12 +900,11 @@ def gardiyan():
     MC = curve([(.004, -.252, 1.398), (.052, -.246, 1.396), (.102, -.214, 1.376), (.138, -.166, 1.342), (.156, -.140, 1.330), (.166, -.128, 1.352)], 4)
     MR = curve([(.028,), (.044,), (.040,), (.026,), (.016,), (.004,)], 4)[:, 0]
 
+    TM = Mane(tash(MC, MR, 5, ((.0, .74, 7), (.22, .74, 7), (.50, .48, 4)), flare=.020), 1.15, 330, 4, .0010)
+    tip_ = A(0, 0, .004)
+
     def moustache(P):
-        q = mx(P)
-        q[:, 2] = q[:, 2] + np.where(P[:, 0] > 0, .004, 0).astype(F) * step(.04, .12, q[:, 0])
-        u = q[:, 2] * .85 + .50 * q[:, 0] - 2.4 * np.maximum(q[:, 0] - .10, 0) ** 2
-        return chain(q, MC, MR, .010) - .013 * (locks(u, q[:, 0] + np.sign(P[:, 0]), .021, 3) - .7) - .0045 * (locks(u, q[:, 0], .009, 4) - .7)
-    m_u = lambda P: (mx(P)[:, 2] * .85 + .50 * mx(P)[:, 0], mx(P)[:, 0])
+        return np.minimum(TM.sdf(P + tip_ * step(.04, .12, P[:, 0])[:, None]), chain(mx(P), MC, MR * F(.70), .010))
 
     def wisps(P):  # single hairs that got away from the moustache
         q = P
@@ -654,15 +915,16 @@ def gardiyan():
             d = np.minimum(d, chain(q, C, np.linspace(.0034, .0008, len(C))))
         return d
 
+    both = lambda *a: tuple(a) + tuple(-x for x in a)
+    HM = Mane(scalp(f.base, ((both(105, 116, 127, 138, 149, 160, 171), 1.530, .135, 5, .0195, .006), (both(100, 112, 124, 136, 148, 160, 172), 1.600, .155, 7, .0215, .010),
+                             (both(94, 106, 118, 130, 142, 154, 166, 178), 1.640, .125, 9, .0205, .011), (both(80, 87, 95), 1.640, .085, 7, .0150, .008),
+                             (both(68, 73.5, 79), 1.640, .185, 3, .0140, .005), (both(108, 121, 134, 147, 160, 173), 1.462, .062, 9, .0105, .006)), 6), 1.6, 300, 6)
+
     def hair(P):
-        a = np.arctan2(P[:, 0], -P[:, 1])
-        d = f.base(P) - F(.0095) - .0055 * locks(a * .19, P[:, 2], .019, 9) - .002 * locks(a * .19, P[:, 2], .008, 2)
-        jag = .012 * (vnoise(np.stack([a * 9, a * 0, a * 0], 1), 1., 3) - .5) * 2
-        side = np.maximum(-.030 - P[:, 1] - .22 * (P[:, 2] - 1.5) + .016 * (vnoise(np.stack([P[:, 2] * 60, a * 0, a * 0], 1), 1., 7) - .5), 1.425 + jag - .035 * step(.02, .10, P[:, 1]) - P[:, 2])
-        burn = np.maximum(np.maximum(np.abs(P[:, 1] + .030) - .022, 1.408 + jag - P[:, 2]), 9 * (np.abs(P[:, 0]) < .1))
-        d = smax(d, P[:, 2] - 1.640, .01)                                 # ends inside the cap band
-        return smax(smax(d, np.minimum(side, burn), .006), -f.base(P) - .006, .002)
-    hair_d = lambda P: .0019 * strands(np.arctan2(P[:, 0], -P[:, 1]) * .19, P[:, 2], 4, 190, .10)
+        z = P[:, 2]
+        cap_ = stubble(f, P, .0065, 1.432, 1.525)
+        d = smax(np.minimum(HM.sdf(P), cap_), z - 1.640, .01)                                                             # ends inside the cap band
+        return smax(d, -f.base(P) - .006, .002)
 
     # cap: high front, eight panels, squashed on one side
     CR = rotm(-9, 4, 0)
@@ -733,16 +995,17 @@ def gardiyan():
         return r
     vein_d = lambda P: .0022 * bell(polyline(P[:, [0, 2]], [(.118, 1.592), (.124, 1.572), (.114, 1.560), (.126, 1.540)])[0], 0, .0040) * (P[:, 1] < 0)
     f_det = f.detail
+    BW, BWP = brow_locks(f, [(.018, 1.527, .0130), (.056, 1.547, .0185), (.104, 1.576, .0165), (.146, 1.586, .0050)], .019, 3, .006)
     f.parts(HD, f.paint(SK, nred=.62, nc=(0, -.270, 1.452), blush=.55, shadow=.45, beard_line=1.420, lid_col=hexc("#A85A48"), lid_a=.55, extra=head_extra, red=RED), hexc("#5B3A22"),
-            f.brows([(.018, 1.527, .0130), (.056, 1.547, .0185), (.104, 1.576, .0165), (.146, 1.586, .0050)], .019, .010, lift=.006), hair_paint(HAIR, HAIR_LT, 3), (.02, -1, .03), 4300, veins=.9, pupil=9.5)
+            BW, BWP(HAIR, HAIR_LT, .66), (.02, -1, .03), 4300, veins=.9, pupil=9.5)
     for p in ch.parts:
         if p.name == "head":
             old = p.detail
             into = lambda P: ((P - A(0, .02, 1.30) - A(0, -.076, -.100)) / F(1.27) + A(0, .02, 1.30)).astype(F)
             p.detail = lambda P: old(P) + 1.27 * (vein_d(into(P)) - frown(into(P)))
-    HD.add(Part("moustache", moustache, ((-.21, -.32, 1.27), (.21, -.06, 1.47)), hair_paint(HAIR, HAIR_LT, 2, .74), 2300, lambda P: .0020 * strands(*m_u(P), 4, 260, .10), "Head", .0028, uv=1.35, shade=.7))
+    HD.add(Part("moustache", moustache, ((-.21, -.32, 1.27), (.21, -.06, 1.47)), TM.paint(HAIR, HAIR_LT, .64), 2500, TM.relief, "Head", .0025, uv=1.35, shade=.7))
     HD.add(Part("wisps", wisps, ((-.21, -.30, 1.29), (.21, -.05, 1.40)), hair_paint(HAIR, HAIR_LT, 5), 420, None, "Head", .0016, uv=.8, shade=.3, cast=False, hide=False))
-    HD.add(Part("hair", hair, ((-.25, -.10, 1.30), (.25, .27, 1.66)), hair_paint(HAIR, HAIR_LT, 4, .74), 1500, hair_d, "Head", .0042, uv=1.1))
+    HD.add(Part("hair", hair, ((-.25, -.10, 1.30), (.25, .27, 1.66)), HM.paint(HAIR, HAIR_LT, .64), 3400, HM.relief, "Head", .0032, uv=1.2))
     HD.add(Part("cap", cap, ((-.36, -.36, 1.60), (.36, .36, 1.90)), cap_paint, 2300, cap_d, "Head", .0050))
     blk = lambda c: dict(col=mix(cloth(c, hexc("#17181E"), hexc("#50525C"), hexc("#0A0A0D"), 3), hexc("#50525C"), step(.7, .9, vnoise(c.P, (30, 30, 260), 3)) * .3), rough=.55)
     lacq = lambda c: dict(col=mix(hexc("#15151A"), hexc("#8A8894"), np.clip(c.edge, 0, 1) * .5 + .30 * step(.72, .9, vnoise(c.P @ rotm(0, 0, 25), (240, 26, 30), 3))), rough=.16 + .3 * step(.5, .8, fbm(c.P, 40, 2, 5)))
@@ -754,7 +1017,9 @@ def gardiyan():
     ch.carrier(solid, ((-.80, -.48, .06), (.80, .42, 1.30)), 14, vox=.014, tris=8000, bone_mix=leg_mix(.33, .45))
     ch.add(Part("neck", lambda P: np.maximum(cone(P, (0, .055, 1.04), (0, .010, 1.24), .162, .186), np.abs(P[:, 2] - 1.145) - .095) - .006 * rumple(P, (4, 4, 34), 6), ((-.23, -.23, 1.04), (.23, .28, 1.25)), lambda c: dict(col=skin(c, SK, 3), rough=.55), 260, lambda P: .0004 * vnoise(P, 200, 2), None, .0070, hide=False))
     ch.add(Part("shirt", shirt, ((-.80, -.47, .45), (.80, .41, 1.19)), shirt_paint, 6300, shirt_d, None, .0062))
-    many(ch, "pads", [(pocket, pad_paint(pkd)), (flap, pad_paint(fld)), (epaul, pad_paint(ep_reg)), (collar, pad_paint(cold))], ((-.44, -.44, .77), (.44, .22, 1.24)), 2500, None, .0040, detail=lambda P: .0004 * cloth_weave(P, 1300) + .0009 * stitches(np.minimum(np.minimum(np.abs(pkd(P) + .0075), np.abs(fld(P) + .0075)), np.abs(np.where(P[:, 2] > 1.0, cold(P), 9) + .0075)), P[:, 0] + P[:, 2], .0095), cast=False, uv=1.1)
+    many(ch, "pads", [(pocket, pad_paint(pkd)), (flap, pad_paint(fld)), (epaul, pad_paint(ep_reg))], ((-.44, -.44, .77), (.44, .22, 1.24)), 1900, None, .0040, detail=lambda P: .0004 * cloth_weave(P, 1300) + .0009 * stitches(np.minimum(np.minimum(np.abs(pkd(P) + .0075), np.abs(fld(P) + .0075)), np.abs(np.where(P[:, 2] > 1.0, cold(P), 9) + .0075)), P[:, 0] + P[:, 2], .0095), cast=False, uv=1.1)
+    many(ch, "collar", [(collar, pad_paint(cold))], ((-.44, -.44, .77), (.44, .22, 1.24)), 1050, None, .0040, detail=lambda P: .0004 * cloth_weave(P, 1300) + .0009 * stitches(np.minimum(np.minimum(np.abs(pkd(P) + .0075), np.abs(fld(P) + .0075)), np.abs(np.where(P[:, 2] > 1.0, cold(P), 9) + .0075)), P[:, 0] + P[:, 2], .0095), cast=False, uv=1.1)
+    stiff(ch, "collar", "Spine2", .75)
     ch.add(Part("tie", knot, ((-.08, -.46, .73), (.08, .04, 1.14)), lambda c: dict(col=mix(cloth(c, TIE_, TIE_LT, hexc("#0D0F18"), 6), hexc("#5A6284"), step(.12, .06, np.abs(((c.P[:, 2] + c.P[:, 0] * .8) / .034) % 1 - .5)) * .55), rough=.48),
                 700, lambda P: .0005 * np.sin((P[:, 0] - P[:, 2]) * 1500) + .0014 * rumple(P, (30, 30, 10), 3), None, .0036, cast=False, uv=1.2))
     ch.add(Part("pants", pants, ((-.40, -.34, .08), (.40, .36, .56)), pants_paint, 3000, pants_d, None, .0056))
@@ -854,7 +1119,8 @@ def gardiyan():
     bp = shoe_paint(hexc("#2C2522"), hexc("#9A8A78"), toe=hexc("#1E1A19"), clean=.25)
     ch.add(Part("boots", lambda P: boot(mx(P), 1, c=FOOT, w=.082, l=.172, shaft=.092, top=.165, toe=1.10)[0], ((-.32, -.28, -.01), (.32, .16, .21)),
                 boots_p(FOOT, .172, hexc("#2A2321"), hexc("#96836E")), 2100, lambda P: .0007 * fbm(P, 70, 3, 1) - .0012 * bell((P[:, 1] + .120 + .02 * vnoise(P, 30, 2)) / .012 % 1, .5, .14) * bell(P[:, 1], -.125, .03) * (P[:, 2] > .05), None, .0042, smooth=2, carry=False, uv=.9))
-    slim(ch, .76, .52)
+    slim(ch, .73, .49)
+    unfold(ch)
     watch(ch, "Left", .84, lambda c: dict(col=leather(c, hexc("#4A2E1C"), hexc("#A87848")), rough=.5), hexc("#F6F1E2"))
     guard_hands(ch, SK, red=.36, hairy=.30, hair=hexc("#5A3420"))
     return ch, "Guard_1", dict(name="Gardiyan")
@@ -1094,11 +1360,12 @@ def cavus():
         return dict(col=mix(col, hexc("#94704E"), bell(t, .0056, .0010) * (P[:, 1] < 0) * .6), rough=.46)
 
     # ---- head: square jaw, broken nose, thin mouth
+    CORNER = lid_corners((.0680, -.1480, 1.500), .0390, .0080, .10, .0110)
     f = face(skull=((0, .018, 1.555), (.166, .182, .176)), jaw=((0, -.016, 1.402), (.152, .148, .118)), chin=((0, -.128, 1.332), (.082, .044, .050)), nape=((0, .105, 1.395), (.120, .080, .095)),
              cheek=((.098, -.112, 1.450), (.050, .048, .036)), eye=(.0680, -.1480, 1.500), er=.0390, lid=(.0080, .10), low=.0110, bag=.8, ridge=.036, folds=1.35, ear=.98, ear_out=-.014,
              nose=big_nose(0, .90, ((.004, -.226, 1.444), (.030, .036, .030)), .029, 1.548, (.020, .026, .026)), mouth=NS(z=1.362, w=.054, c=-.55, skew=.12, open=0., up=.0042, lo=.0085),
-             extra=lambda P, q, d: smin(smax(smax(d, -ell(q, (.158, -.100, 1.388), (.022, .055, .036)), .05), .0050 * 0 + d, .01),
-                                        box(q, (.082, -.058, 1.352), (.052, .060, .030), .026), .035) + .0055 * bell(P[:, 0], .0, .0050) * bell(P[:, 2], 1.318, .022) * step(-.08, -.12, P[:, 1]))
+             extra=lambda P, q, d: CORNER(q, smin(smax(smax(d, -ell(q, (.158, -.100, 1.388), (.022, .055, .036)), .05), .0050 * 0 + d, .01),
+                                        box(q, (.082, -.058, 1.352), (.052, .060, .030), .026), .035) + .0055 * bell(P[:, 0], .0, .0050) * bell(P[:, 2], 1.318, .022) * step(-.08, -.12, P[:, 1])))
     HD = Bag(ch, (0, .02, 1.30), 1.22, (0, -.058, -.072))
     SCAR = [(.088, 1.462), (.104, 1.430), (.100, 1.396), (.112, 1.372)]
 
@@ -1335,6 +1602,7 @@ def cavus():
     ch.add(Part("boots", lambda P: boot(mx(P), 1, c=FOOT, w=.074, l=.172, shaft=.078, top=.150, toe=1.05)[0], ((-.32, -.28, -.01), (.32, .16, .19)),
                 boots_p(FOOT, .172, hexc("#2C211C"), hexc("#9A7E62")), 2000, lambda P: .0007 * fbm(P, 70, 3, 1) - .0012 * bell((P[:, 1] + .120 + .02 * vnoise(P, 30, 2)) / .012 % 1, .5, .14) * bell(P[:, 1], -.125, .03) * (P[:, 2] > .05), None, .0042, smooth=2, carry=False, uv=.95))
     slim(ch, .79, .59)
+    unfold(ch)
     watch(ch, "Left", .86, lambda c: dict(col=leather(c, hexc("#2A1E18"), hexc("#7A5A44")), rough=.5), hexc("#20242A") * 3.6, hexc("#B9B6B0"))
     guard_hands(ch, SK, red=.34, hairy=.22, puff=-.0015)
     return ch, "Guard_2", dict(name="Cavus")

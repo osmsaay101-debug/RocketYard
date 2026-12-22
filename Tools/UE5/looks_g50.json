@@ -27,11 +27,11 @@
  "Guard_1": {
   "body": "Guard_G50_2",
   "name": "Gardiyan",
-  "tris": 47299
+  "tris": 47549
  },
  "Guard_2": {
   "body": "Guard_G50_1",
   "name": "Cavus",
-  "tris": 47610
+  "tris": 47366
  }
 }
