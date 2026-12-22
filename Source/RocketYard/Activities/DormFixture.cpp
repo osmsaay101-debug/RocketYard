@@ -6,6 +6,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
@@ -36,6 +37,11 @@ namespace
 	constexpr float LampTop = 343.f;
 	const FVector CordTop(-30.f, 0.f, -3.f);
 	constexpr float CordLength = 150.f;
+
+	// G-57: the roll's axis in front of the wall, and its sizes as in M_Dorm_ToiletPaper / build_dorm_cell_props_g47.py paper()
+	const FVector RollAxis(17.2f, 0.f, 71.7f);
+	constexpr float FullRollRadius = 5.2f;
+	constexpr float BareTubeRadius = 1.8f;
 
 	template <typename T>
 	T* FindAsset(const TCHAR* Path)
@@ -89,6 +95,9 @@ ADormFixture::ADormFixture()
 	LampCordMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CellLampCord.SM_Dorm_CellLampCord"));
 	DecorMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CellDecor.SM_Dorm_CellDecor"));
 
+	RollMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_PaperRoll.SM_Dorm_PaperRoll"));
+	SheetMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_PaperSheet.SM_Dorm_PaperSheet"));
+
 	WaterLoop = FindAsset<USoundBase>(TEXT("/Game/Audio/Dorm/SFX_Dorm_TapRun_Loop.SFX_Dorm_TapRun_Loop"));
 	auto AddSound = [](TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Path)
 	{
@@ -106,6 +115,7 @@ ADormFixture::ADormFixture()
 	AddSound(Farts, TEXT("/Game/Audio/Dorm/SFX_Dorm_Fart_03.SFX_Dorm_Fart_03"));
 	AddSound(Squeaks, TEXT("/Game/Audio/Dorm/SFX_Dorm_TapSqueak.SFX_Dorm_TapSqueak"));
 	AddSound(Papers, TEXT("/Game/Audio/Dorm/SFX_Dorm_PaperRoll.SFX_Dorm_PaperRoll"));
+	AddSound(Tears, TEXT("/Game/Audio/Dorm/SFX_Dorm_PaperTear.SFX_Dorm_PaperTear"));
 	AddSound(Clicks, TEXT("/Game/Audio/Dorm/SFX_Dorm_LampClick.SFX_Dorm_LampClick"));
 }
 
@@ -114,6 +124,7 @@ void ADormFixture::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME_CONDITION(ADormFixture, Type, COND_InitialOnly);
 	DOREPLIFETIME(ADormFixture, bOn);
+	DOREPLIFETIME(ADormFixture, Paper);
 	DOREPLIFETIME(ADormFixture, Occupant);
 }
 
@@ -132,6 +143,7 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 		{
 			F->Type = What;
 			F->bOn = bStartOn;
+			F->Paper.TearsLeft = What == EDormFixture::Paper ? static_cast<uint8>(FMath::Clamp(F->TearsPerRoll, 1, 255)) : 0;
 			F->FinishSpawning(At);
 		}
 	};
@@ -191,6 +203,10 @@ void ADormFixture::BeginPlay()
 	Super::BeginPlay();
 	ApplyType();
 	ApplyOn();
+	if (AGS_IslandState* GS = HasAuthority() && Type == EDormFixture::Paper ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
+	{
+		GS->OnPhaseChanged.AddUniqueDynamic(this, &ADormFixture::HandlePhaseChanged);
+	}
 }
 
 void ADormFixture::OnRep_Type()
@@ -234,8 +250,39 @@ void ADormFixture::ApplyType()
 		Mesh->SetCullDistance(2500.f);
 		break;
 	case EDormFixture::Paper:
-		SetBox(FVector(16.f, 0.f, 72.f), FVector(13.f, 15.f, 14.f)); // the piece's origin is on the floor
+	{
+		SetBox(FVector(16.f, 0.f, 62.f), FVector(13.f, 15.f, 24.f)); // the piece's origin is on the floor; the hanging paper counts too
+		SetActorTickInterval(0.f); // it only ticks while something moves
+		if (GetNetMode() == NM_DedicatedServer || !RollMesh || !SheetMesh)
+		{
+			break;
+		}
+		TornMesh = NewObject<UStaticMeshComponent>(this, TEXT("TornMesh"));
+		TornMesh->SetupAttachment(Root);
+		TornMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		TornMesh->SetCanEverAffectNavigation(false);
+		TornMesh->SetVisibility(false);
+		TornMesh->RegisterComponent();
+		auto Dress = [](UStaticMeshComponent* Part, UStaticMesh* Shape)
+		{
+			Part->SetStaticMesh(Shape);
+			Part->SetRelativeLocation(RollAxis);
+			Part->SetCullDistance(2000.f);
+			return Part->CreateDynamicMaterialInstance(0);
+		};
+		RollMaterial = Dress(Mesh, RollMesh);
+		SheetMaterial = Dress(CordMesh, SheetMesh);
+		TornMaterial = Dress(TornMesh, SheetMesh);
+		if (TornMaterial)
+		{
+			TornMaterial->SetScalarParameterValue(TEXT("Wrap"), 0.f);
+		}
+		// Whoever joins now sees it as it is: thickness, hanging paper, and the rest of a turn
+		SpinStart = GetWorld()->GetTimeSeconds() - (Paper.bOut ? FMath::Max(0.0, ServerNow() - Paper.OutSince) : 0.0);
+		ShownFill = -1.f;
+		SetActorTickEnabled(MovePaper(0.f));
 		break;
+	}
 	case EDormFixture::Lamp:
 	{
 		SetBox(CordTop - FVector(0.f, 0.f, CordLength - 8.f), FVector(12.f, 12.f, 22.f));
@@ -326,6 +373,133 @@ void ADormFixture::ApplyOn()
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// G-57: the paper roll
+
+double ADormFixture::ServerNow() const
+{
+	const AGameStateBase* GS = GetWorld()->GetGameState();
+	return GS ? GS->GetServerWorldTimeSeconds() : GetWorld()->GetTimeSeconds();
+}
+
+void ADormFixture::UsePaper()
+{
+	if (!HasAuthority() || Type != EDormFixture::Paper || Paper.TearsLeft == 0)
+	{
+		return;
+	}
+	const FDormPaperRoll Old = Paper;
+	Paper.bOut = !Paper.bOut;
+	if (Paper.bOut)
+	{
+		Paper.OutSince = ServerNow();
+	}
+	else
+	{
+		--Paper.TearsLeft;
+	}
+	PlayPaper(Old);
+	ForceNetUpdate();
+}
+
+void ADormFixture::HandlePhaseChanged(EDayPhase NewPhase)
+{
+	if (NewPhase == EDayPhase::Day && HasAuthority() && Type == EDormFixture::Paper)
+	{
+		const FDormPaperRoll Old = Paper;
+		Paper.TearsLeft = static_cast<uint8>(FMath::Clamp(TearsPerRoll, 1, 255));
+		Paper.bOut = false;
+		PlayPaper(Old);
+		ForceNetUpdate();
+	}
+}
+
+void ADormFixture::OnRep_Paper(const FDormPaperRoll& Old)
+{
+	if (bTypeApplied) // before that ApplyType takes the state as it is
+	{
+		PlayPaper(Old);
+	}
+}
+
+void ADormFixture::PlayPaper(const FDormPaperRoll& Old)
+{
+	if (!RollMaterial || !SheetMaterial || !TornMaterial)
+	{
+		return; // a dedicated server
+	}
+	if (Paper.TearsLeft < Old.TearsLeft)
+	{
+		TornAge = 0.f;
+		TornMaterial->SetScalarParameterValue(TEXT("Length"), FMath::Max(ShownLength - SheetStub, 2.f));
+		PlayHere(Tears);
+	}
+	if (RollAudio)
+	{
+		RollAudio->FadeOut(0.06f, 0.f);
+		RollAudio = nullptr;
+	}
+	if (Paper.bOut)
+	{
+		const double Late = FMath::Max(0.0, ServerNow() - Paper.OutSince);
+		SpinStart = GetWorld()->GetTimeSeconds() - (Late < 0.4 ? 0.0 : Late); // the way here is no lost paper
+		if (Late < 0.4 && Papers.Num() > 0)
+		{
+			RollAudio = UGameplayStatics::SpawnSoundAttached(Papers[0], Mesh, NAME_None, FVector::ZeroVector, EAttachLocation::KeepRelativeOffset, true, 1.f, 1.f, 0.f, NearSound);
+		}
+	}
+	SetActorTickEnabled(true);
+}
+
+bool ADormFixture::MovePaper(float DeltaSeconds)
+{
+	if (!RollMaterial || !SheetMaterial || !TornMaterial)
+	{
+		return false;
+	}
+	// Quick at first, then slower until it stands still
+	const float Part = Paper.bOut ? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - SpinStart) / FMath::Max(0.1f, SpinSeconds), 0.f, 1.f) : 0.f;
+	const float Run = 1.f - FMath::Pow(1.f - Part, 1.7f);
+	const float Length = Paper.TearsLeft > 0 ? FMath::Lerp(SheetStub, FMath::Max(SheetLength, SheetStub), Run) : 0.f;
+
+	const float Fill = FMath::Clamp((Paper.TearsLeft - Run) / FMath::Max(1, TearsPerRoll), 0.f, 1.f);
+	ShownFill = ShownFill < 0.f ? Fill : FMath::FInterpTo(ShownFill, Fill, DeltaSeconds, 12.f);
+	if (FMath::IsNearlyEqual(ShownFill, Fill, 0.002f))
+	{
+		ShownFill = Fill;
+	}
+	// Every piece takes the same area off the roll's side: it gets thin faster and faster
+	const float Radius = FMath::Sqrt(FMath::Lerp(FMath::Square(BareTubeRadius), FMath::Square(FullRollRadius), ShownFill));
+	if (Length > ShownLength)
+	{
+		ShownTurn = FMath::Fmod(ShownTurn + (Length - ShownLength) / FMath::Max(Radius, 1.f), UE_TWO_PI);
+	}
+	ShownLength = Length;
+
+	Mesh->SetRelativeRotation(FQuat(FVector::YAxisVector, ShownTurn)); // the front goes down
+	RollMaterial->SetScalarParameterValue(TEXT("Radius"), Radius);
+	CordMesh->SetVisibility(Length > 0.f);
+	SheetMaterial->SetScalarParameterValue(TEXT("Radius"), Radius);
+	SheetMaterial->SetScalarParameterValue(TEXT("Length"), Length);
+	SheetMaterial->SetScalarParameterValue(TEXT("Swing"), Paper.bOut ? FMath::Min(1.f, 4.f * (1.f - Part)) * FMath::Min(1.f, 8.f * Part) : 0.f);
+
+	if (TornAge >= 0.f)
+	{
+		TornAge += DeltaSeconds;
+		const float Gone = TornAge / FMath::Max(0.05f, TornSeconds);
+		TornMesh->SetVisibility(Gone < 1.f);
+		TornMesh->SetRelativeLocation(RollAxis + FVector(10.f * Gone, 0.f, -SheetStub - 24.f * Gone * Gone));
+		TornMaterial->SetScalarParameterValue(TEXT("Radius"), Radius);
+		TornMaterial->SetScalarParameterValue(TEXT("Swing"), Gone);
+		TornMaterial->SetScalarParameterValue(TEXT("Fade"), 1.f - FMath::Clamp((Gone - 0.2f) / 0.8f, 0.f, 1.f));
+		if (Gone >= 1.f)
+		{
+			TornAge = -1.f;
+		}
+	}
+	return (Paper.bOut && Part < 1.f) || ShownFill != Fill || TornAge >= 0.f;
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // The seat
 
 ADormFixture* ADormFixture::SatOn(const ACH_Prisoner* Prisoner)
@@ -334,12 +508,12 @@ ADormFixture* ADormFixture::SatOn(const ACH_Prisoner* Prisoner)
 	return Seat ? Cast<ADormFixture>(Seat->GetOwner()) : nullptr;
 }
 
-ADormFixture* ADormFixture::UsableFromSeat(const ACH_Prisoner* Prisoner)
+ADormFixture* ADormFixture::PaperLookedAtFromSeat(const ACH_Prisoner* Prisoner)
 {
-	ADormFixture* Own = SatOn(Prisoner);
+	const ADormFixture* Own = SatOn(Prisoner);
 	if (!Own || Own->Type != EDormFixture::Toilet || !Prisoner->GetWorld())
 	{
-		return Own;
+		return nullptr;
 	}
 	FVector Start = FVector::ZeroVector;
 	FVector End = FVector::ZeroVector;
@@ -354,7 +528,46 @@ ADormFixture* ADormFixture::UsableFromSeat(const ACH_Prisoner* Prisoner)
 			return Other;
 		}
 	}
-	return Own;
+	return nullptr;
+}
+
+ADormFixture* ADormFixture::UsableFromSeat(const ACH_Prisoner* Prisoner)
+{
+	ADormFixture* Roll = PaperLookedAtFromSeat(Prisoner);
+	return Roll ? Roll : SatOn(Prisoner);
+}
+
+void ADormFixture::UsePaperFromSeat(ACH_Prisoner* Prisoner)
+{
+	// Who: a prisoner on a toilet, by his own replicated seat. How far: only the roll nearest to that toilet, within SeatPaperRange;
+	// the client names none. How often: the toilet's clock here, before the search, and the roll's own in Interact.
+	ADormFixture* Own = SatOn(Prisoner);
+	if (!Own || !Own->HasAuthority() || Own->Type != EDormFixture::Toilet)
+	{
+		return;
+	}
+	const double Now = Own->GetWorld()->GetTimeSeconds();
+	if (Now < Own->NextUseTime)
+	{
+		return;
+	}
+	Own->NextUseTime = Now + Own->UseCooldown;
+
+	ADormFixture* Roll = nullptr;
+	double Nearest = FMath::Square(static_cast<double>(Own->SeatPaperRange));
+	for (TActorIterator<ADormFixture> It(Own->GetWorld()); It; ++It)
+	{
+		const double Dist = FVector::DistSquared2D(It->GetActorLocation(), Own->GetActorLocation());
+		if (It->Type == EDormFixture::Paper && Dist <= Nearest)
+		{
+			Nearest = Dist;
+			Roll = *It;
+		}
+	}
+	if (Roll)
+	{
+		IInteractableInterface::Execute_Interact(Roll, Prisoner->GetController());
+	}
 }
 
 FVector ADormFixture::GetSeatEye() const
@@ -494,6 +707,11 @@ void ADormFixture::StandUp(ACH_Prisoner* Prisoner)
 void ADormFixture::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Type == EDormFixture::Paper)
+	{
+		SetActorTickEnabled(MovePaper(DeltaSeconds));
+		return;
+	}
 	if (!HasAuthority() || !HasSeat())
 	{
 		SetActorTickEnabled(false);
@@ -559,13 +777,8 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 		SetOn(!bOn);
 		break;
 	case EDormFixture::Paper:
-	{
-		static const TCHAR* Lines[] = { TEXT("Biraz kagit kopardin."), TEXT("Rulo bitmek uzere, idareli kullan!"), TEXT("Zimpara gibi kagit..."),
-			TEXT("Kagidin ustunde 'Kacis plani' yaziyor. Yok, alisveris listesiymis.") };
-		PlayFor(EDormSound::Paper);
-		Tell(Prisoner, Lines[FMath::RandHelper(UE_ARRAY_COUNT(Lines))]);
+		UsePaper();
 		break;
-	}
 	default:
 		break;
 	}
@@ -576,7 +789,7 @@ ERYHandGesture ADormFixture::GetHandGesture_Implementation(APawn* Who, const FHi
 	switch (Type)
 	{
 	case EDormFixture::Sink:  return ERYHandGesture::Turn;
-	case EDormFixture::Paper:
+	case EDormFixture::Paper: return Paper.TearsLeft > 0 ? ERYHandGesture::Pull : ERYHandGesture::None;
 	case EDormFixture::Lamp:  return ERYHandGesture::Pull;
 	default:                  return ERYHandGesture::None; // lies or sits down
 	}
@@ -602,7 +815,7 @@ FText ADormFixture::GetInteractPrompt_Implementation() const
 	case EDormFixture::Lamp:
 		return FText::FromString(bOn ? TEXT("[E] Lambayi Sondur") : TEXT("[E] Lambayi Yak"));
 	case EDormFixture::Paper:
-		return FText::FromString(TEXT("[E] Kagit Kopar"));
+		return FText::FromString(Paper.TearsLeft == 0 ? TEXT("Kagit Bitti") : Paper.bOut ? TEXT("[E] Kagidi Kopar") : TEXT("[E] Ruloyu Cevir"));
 	default:
 		return FText::GetEmpty();
 	}
@@ -652,7 +865,6 @@ void ADormFixture::Multicast_Sound_Implementation(EDormSound Sound, uint8 Varian
 	case EDormSound::Plop:      Set = &Plops; break;
 	case EDormSound::Fart:      Set = &Farts; break;
 	case EDormSound::TapSqueak: Set = &Squeaks; break;
-	case EDormSound::Paper:     Set = &Papers; break;
 	case EDormSound::LampClick: Set = &Clicks; break;
 	default: break;
 	}
@@ -660,6 +872,14 @@ void ADormFixture::Multicast_Sound_Implementation(EDormSound Sound, uint8 Varian
 	{
 		const float Pitch = 0.94f + 0.12f * (Variant / 255.f);
 		UGameplayStatics::PlaySoundAtLocation(this, (*Set)[Variant % Set->Num()], InteractBox->GetComponentLocation(), 1.f, Pitch, 0.f, NearSound);
+	}
+}
+
+void ADormFixture::PlayHere(const TArray<TObjectPtr<USoundBase>>& Set)
+{
+	if (Set.Num() > 0)
+	{
+		UGameplayStatics::PlaySoundAtLocation(this, Set[0], InteractBox->GetComponentLocation(), 1.f, FMath::FRandRange(0.94f, 1.06f), 0.f, NearSound);
 	}
 }
 

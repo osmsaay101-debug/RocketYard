@@ -1,8 +1,9 @@
 """
 G-47: the furniture of the dorm cells, rebuilt in place (same names, pivots, footprints and heights as the first ones),
-and the small meshes the game code uses: tap water, cell lamp and its pull cord.
+and the small meshes the game code uses: tap water, cell lamp and its pull cord,
+G-57: the toilet paper that turns, hangs down and runs out.
 
-  blender -b --python-exit-code 1 --python Tools/Blender/build_dorm_cell_props_g47.py -- [bed sink bucket tp lamp cord water]
+  blender -b --python-exit-code 1 --python Tools/Blender/build_dorm_cell_props_g47.py -- [bed sink bucket tp lamp cord water paper]
 
 Parts, bake and materials: dorm_detail_kit.py. Collision goes with the FBX as UCX_ boxes. Import: Tools/UE5/import_dorm_cell_props_g47.py
 Blender (x, y, z) metres -> Unreal (x, -y, z).
@@ -579,7 +580,8 @@ def bucket():
 
 
 def tp():
-    """The map holds it 10 cm inside the wall (the wall face is at local x = 0.10), so everything that shows stands in front of that."""
+    """Only the holder: the roll and its sheet are meshes of their own, the game turns them and wears them down (paper(), G-57).
+    The map holds it 10 cm inside the wall (the wall face is at local x = 0.10), so everything that shows stands in front of that."""
     a = Prop("SM_WallTPDispenser", seed=8)
     F = 0.100
     a.box((0.006, 0.200, 0.110), (F + 0.001, 0, 0.725), "cot_paint", bevel=0.0025, segs=2)
@@ -592,24 +594,6 @@ def tp():
         a.box((0.080, 0.004, 0.024), (F + 0.042, s * 0.078, Z), "cot_paint", bevel=0.0015)
         a.cyl(0.013, 0.006, (X, s * 0.080, Z), "cot_paint", rot=(math.pi / 2, 0, 0), segs=12, bevel=0.0015)
     a.cyl(0.008, 0.156, (X, 0, Z), "wood_pale", rot=(math.pi / 2, 0, 0), segs=10)
-    r1, r0, w = 0.052, 0.019, 0.055
-    side = [(r0, 0.0), (r0, w), (r0 + 0.003, w + 0.0015)] + [(r0 + 0.003 + (r1 - r0 - 0.006) * k / 5, w + (0.0015 if k % 2 else -0.0005)) for k in range(1, 6)] + [(r1, w - 0.002)]
-    prof = side + [(r, -h) for r, h in reversed(side)]
-    a.lathe(prof, (X, 0, Z), "paper_soft", rot=(math.pi / 2, 0, 0), segs=24)
-    t, rows = bmesh.new(), []
-    path = [(X + (r1 + 0.001) * math.cos(q), Z + (r1 + 0.001) * math.sin(q)) for q in (0.9, 0.6, 0.3, 0.0)] + [
-        (X + r1 + 0.003, Z - 0.03), (X + r1 + 0.001, Z - 0.065), (X + r1 + 0.004, Z - 0.10), (X + r1 + 0.010, Z - 0.128), (X + r1 + 0.007, Z - 0.150)]
-    for n, (x, z) in enumerate(path):
-        jag = lambda k: 0.007 * math.sin(k * 2.6) if n == len(path) - 1 else 0.0
-        rows.append([t.verts.new((min(0.2395, x + 0.003 * math.sin(k * 1.1 + n * 0.5) * (n > 4)), (k / 8 - 0.5) * 0.104, z + jag(k))) for k in range(9)])
-    back = [[t.verts.new((v.co.x - 0.0012, v.co.y, v.co.z)) for v in r] for r in rows]
-    for G, flip in ((rows, 1), (back, 0)):
-        for A, B in zip(G, G[1:]):
-            for k in range(8):
-                t.faces.new((A[k], A[k + 1], B[k + 1], B[k])).smooth = True
-    for k in range(8):
-        t.faces.new((rows[-1][k], rows[-1][k + 1], back[-1][k + 1], back[-1][k]))
-    a.add(t, "paper_soft")
     ob = a.finish(tex=512, boxes=[((0.115, 0, 0.72), (0.23, 0.20, 0.13))])
     look(ob, "tp", ((1.0, -0.9, 0.5), (0.15, 0, 0.70), 60))
 
@@ -714,7 +698,82 @@ def water():
     export(ob, "SM_Dorm_TapWater")
 
 
-STEPS = {"bed": bed, "sink": sink, "bucket": bucket, "tp": tp, "lamp": lamp, "cord": cord, "water": water}
+# G-57, centimetres: the game (ADormFixture) and M_Dorm_ToiletPaper use the same ones
+PAPER_R, WALL_R, PAPER_W, SHEET_W, TUBE_OUT, TUBE_IN, TUBE_W = 5.2, 1.8, 5.5, 5.2, 1.9, 1.72, 5.65
+
+
+def paper():
+    """
+    The roll (axis = Y, at the origin) and one sheet, both without a picture: M_Dorm_ToiletPaper draws them from the second UV set and moves
+    the points, so one mesh is every thickness and every length.
+      UV0  roll: (turn 0..1, y cm)   sheet: (y cm, 0)
+      UV1  x = what it is: 0 sheet, 1 paper round, 2 / 3 paper side at +y / -y, 4 tube outside, 5 tube inside, 6 / 7 tube rim at +y / -y
+           y = roll: 0 at the tube .. 1 outermost layer   sheet: 0 at the roll .. 1 torn end, below 0 = radians it still lies on the roll
+    An empty roll folds its paper into the tube's wall, out of sight.
+    """
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+    def save(b, name):
+        me = bpy.data.meshes.new(name)
+        b.to_mesh(me)
+        b.free()
+        me.materials.append(bpy.data.materials.new("M_Dorm_ToiletPaper"))
+        ob = bpy.data.objects.new(name, me)
+        bpy.context.scene.collection.objects.link(ob)
+        export(ob, name)
+
+    def band(b, uvs, rows, segs, kind):
+        """rows: (radius cm, y cm, UV1.y) from one edge of the strip to the other"""
+        V = [[b.verts.new((r * 0.01 * math.cos(2 * math.pi * k / segs), y * 0.01, r * 0.01 * math.sin(2 * math.pi * k / segs))) for k in range(segs)] for r, y, _ in rows]
+        for i in range(len(rows) - 1):
+            for k in range(segs):
+                j = (k + 1) % segs
+                f = b.faces.new((V[i][k], V[i][j], V[i + 1][j], V[i + 1][k]))
+                f.smooth = True
+                f.normal_update()
+                c = f.calc_center_median()
+                want = {1: Vector((c.x, 0, c.z)), 4: Vector((c.x, 0, c.z)), 5: Vector((-c.x, 0, -c.z)), 2: Vector((0, 1, 0)), 6: Vector((0, 1, 0))}.get(kind, Vector((0, -1, 0)))
+                if f.normal.dot(want) < 0:
+                    f.normal_flip()
+                at = {V[i][k]: (k, i), V[i][j]: (k + 1, i), V[i + 1][j]: (k + 1, i + 1), V[i + 1][k]: (k, i + 1)}
+                for l in f.loops:
+                    n, m = at[l.vert]
+                    l[uvs[0]].uv = (n / segs, rows[m][1])
+                    l[uvs[1]].uv = (kind, rows[m][2])
+
+    b = bmesh.new()
+    uvs = (b.loops.layers.uv.new("UVMap"), b.loops.layers.uv.new("Paper"))
+    w, e = PAPER_W, 0.14
+    band(b, uvs, [(PAPER_R, -w + e, 1.0), (PAPER_R, w - e, 1.0)], 40, 1)
+    for s, kind in ((1, 2), (-1, 3)):
+        edge = 1.0 - e / (PAPER_R - WALL_R)
+        band(b, uvs, [(PAPER_R, s * (w - e), 1.0)] + [(WALL_R + (PAPER_R - WALL_R) * t, s * w, t) for t in (edge, 0.5, 0.0)], 40, kind)
+        band(b, uvs, [(TUBE_IN, s * TUBE_W, 0.0), (TUBE_OUT, s * TUBE_W, 1.0)], 24, kind + 4)
+    band(b, uvs, [(TUBE_OUT, -TUBE_W, 1.0), (TUBE_OUT, TUBE_W, 1.0)], 24, 4)
+    band(b, uvs, [(TUBE_IN, -TUBE_W, 0.0), (TUBE_IN, TUBE_W, 0.0)], 24, 5)
+    save(b, "SM_Dorm_PaperRoll")
+
+    b = bmesh.new()
+    uvs = (b.loops.layers.uv.new("UVMap"), b.loops.layers.uv.new("Paper"))
+    ts, cols, full = [-0.9, -0.6, -0.3] + [k / 30 for k in range(31)], 6, 60.0                     # drawn 60 cm long: its bounds then hold every length
+    place = lambda t: (PAPER_R * math.cos(-t), PAPER_R * math.sin(-t)) if t < 0 else (PAPER_R, -t * full)
+    V = [[b.verts.new((place(t)[0] * 0.01, (2 * k / cols - 1) * SHEET_W * 0.01, place(t)[1] * 0.01)) for k in range(cols + 1)] for t in ts]
+    for i in range(len(ts) - 1):
+        for k in range(cols):
+            f = b.faces.new((V[i][k], V[i][k + 1], V[i + 1][k + 1], V[i + 1][k]))
+            f.smooth = True
+            f.normal_update()
+            if f.normal.x < 0:
+                f.normal_flip()
+            at = {V[i][k]: (k, i), V[i][k + 1]: (k + 1, i), V[i + 1][k + 1]: (k + 1, i + 1), V[i + 1][k]: (k, i + 1)}
+            for l in f.loops:
+                n, m = at[l.vert]
+                l[uvs[0]].uv = ((2 * n / cols - 1) * SHEET_W, 0.0)
+                l[uvs[1]].uv = (0.0, ts[m])
+    save(b, "SM_Dorm_PaperSheet")
+
+
+STEPS = {"bed": bed, "sink": sink, "bucket": bucket, "tp": tp, "lamp": lamp, "cord": cord, "water": water, "paper": paper}
 if __name__ == "__main__":
     for s in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or list(STEPS):
         STEPS[s]()

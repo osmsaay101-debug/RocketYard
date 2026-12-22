@@ -79,6 +79,11 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_CartKey(true);
 		return;
 	}
+	if (ADormFixture::PaperLookedAtFromSeat(Prisoner()))
+	{
+		Server_UseSeatPaper(); // G-56
+		return;
+	}
 	if (ARocketChair::ButtonFromSeat(Prisoner()))
 	{
 		Server_UseRocketButton(); // G-53
@@ -142,6 +147,12 @@ void UCOMP_PrisonerInteraction::Server_LeaveDormSeat_Implementation()
 	{
 		Chair->GetSite()->LeaveRocketSeat(Cast<APC_PrisonerController>(Prisoner()->GetController())); // G-53
 	}
+}
+
+void UCOMP_PrisonerInteraction::Server_UseSeatPaper_Implementation()
+{
+	// Who, how far, how often: ADormFixture::UsePaperFromSeat - his own toilet, the roll beside it, the toilet's own clock
+	ADormFixture::UsePaperFromSeat(Prisoner());
 }
 
 void UCOMP_PrisonerInteraction::HandleShove()
@@ -425,10 +436,10 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 		return; // G-52: a find in the hands, its other side, or the golden toilet
 	}
 
-	if (ADormFixture* FromSeat = ADormFixture::UsableFromSeat(Prisoner()))
+	if (ADormFixture* Seat = ADormFixture::SatOn(Prisoner()))
 	{
-		// G-47: on a bed or a toilet: get up, or the paper roll when he looks at it
-		IInteractableInterface::Execute_Interact(FromSeat, Prisoner()->GetController());
+		// G-47: on a bed or a toilet: get up. The paper roll comes through Server_UseSeatPaper (G-56)
+		IInteractableInterface::Execute_Interact(Seat, Prisoner()->GetController());
 		return;
 	}
 

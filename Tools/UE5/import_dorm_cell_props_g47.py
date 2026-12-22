@@ -7,6 +7,8 @@ G-47: the furniture and the lived-in things of the dorm cells, from SourceArt/Ar
   names      only those meshes, for example SM_PrisonBed SM_Dorm_CellDecor
 
 Baked sets use M_Dorm_Baked (G-27). New: M_Dorm_CellBulb (slot "Bulb" of SM_Dorm_CellLamp, scalar "Glow", 0 = off, 1 = on) and M_Dorm_TapWater.
+G-57: M_Dorm_ToiletPaper draws the roll and the sheet and gives them their size: scalars Radius and Length (cm), Wrap (1 = the sheet
+starts on the roll), Swing (0..1, how much the sheet flutters), Fade (1 = whole, 0 = gone).
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dorm_cell_props_g47.py"
 """
@@ -29,9 +31,10 @@ MESHES = {
     "SM_Dorm_CellLampCord": (((1.0, 1.0), (0.40, 0.20)), 0),
     "SM_Dorm_TapWater": (((1.0, 1.0),), 0),
     "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 9),
+    "SM_Dorm_PaperRoll": (((1.0, 1.0),), 0),
+    "SM_Dorm_PaperSheet": (((1.0, 1.0),), 0),
 }
 BRIGHT = {"WallTPDispenser": 0.72}
-NO_SET = ("SM_Dorm_TapWater",)
 
 
 def log(m):
@@ -149,9 +152,152 @@ return float2(w, UV.y < 1.0 ? 1.0 : (1.0 - s) * (1.0 - s) * 0.55);""", {"UV": uv
     return m
 
 
+# What both the points and the picture need: the shape of the hanging sheet, noise, and the height of the embossed paper (cm in, 0..1 out)
+PAPER_LIB = """
+struct FPaper
+{
+    float H(float3 p) { p = frac(p * 0.3183099 + 0.1); p *= 17.0; return frac(p.x * p.y * p.z * (p.x + p.y + p.z)); }
+    float N(float3 x)
+    {
+        float3 i = floor(x), f = frac(x); f = f * f * (3.0 - 2.0 * f);
+        return lerp(lerp(lerp(H(i), H(i + float3(1,0,0)), f.x), lerp(H(i + float3(0,1,0)), H(i + float3(1,1,0)), f.x), f.y),
+                    lerp(lerp(H(i + float3(0,0,1)), H(i + float3(1,0,1)), f.x), lerp(H(i + float3(0,1,1)), H(i + float3(1,1,1)), f.x), f.y), f.z);
+    }
+    // how far the sheet hangs in front of the roll, s cm below it
+    float Bulge(float s, float L, float T, float W)
+    {
+        return 0.55 * sin(s * 0.12 + 0.6) * smoothstep(0.0, 12.0, s) + 1.7 * exp((s - L) / 4.0) * saturate(s / 5.0) + W * sin(T * 8.0 - s * 0.12) * s * 0.032;
+    }
+    float Emboss(float2 p)
+    {
+        float2 g = p / 0.9167;
+        float2 a = frac(g) - 0.5, b = frac(g + 0.5) - 0.5;
+        return smoothstep(0.10, 0.0, min(dot(a, a), dot(b, b)) - 0.02);
+    }
+};
+FPaper P;
+"""
+
+
+def paper():
+    m = new_material("M_Dorm_ToiletPaper")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("tangent_space_normal", False)
+    F = unreal.CustomMaterialOutputType
+    num = lambda name, y, v: node(m, "ScalarParameter", -1100, y, parameter_name=name, default_value=v)
+    A, B = node(m, "TextureCoordinate", -1100, 0, coordinate_index=0), node(m, "TextureCoordinate", -1100, 100, coordinate_index=1)
+    R, L, W, Wrap, Fade = num("Radius", 200, 5.2), num("Length", 300, 3.5), num("Swing", 400, 0.0), num("Wrap", 500, 1.0), num("Fade", 600, 1.0)
+    T, Pos = node(m, "Time", -1100, 700), node(m, "PreSkinnedPosition", -1100, 800)
+    # kind K, and for paper: C = (across, along) in cm, along counted from the torn end so the print moves with the paper
+    # (the FBX import turns V upside down)
+    head = PAPER_LIB + """
+A.y = 1.0 - A.y;
+B.y = 1.0 - B.y;
+float K = floor(B.x + 0.5);
+float Ang = A.x * 6.2831853;
+float S = max(B.y, 0.0) * L;
+float2 C = K < 0.5 ? float2(A.x, L - S) : float2(A.y, A.x * 33.0);
+float Rad = K < 3.5 ? lerp(1.8, R, B.y) : 1.8;
+"""
+    pins = {"A": A, "B": B, "R": R, "L": L}
+    out(custom(m, -600, 900, PAPER_LIB + """
+B.y = 1.0 - B.y;
+float K = floor(B.x + 0.5);
+float3 To = Pos;
+if (K < 0.5)
+{
+    float Q = max(-B.y, 0.0) * Wrap, S = max(B.y, 0.0) * L, Out = R + 0.08;
+    To = B.y < 0.0 ? float3(Out * cos(Q), Pos.y, Out * sin(Q)) : float3(Out + P.Bulge(S, L, T, W), Pos.y, -S);
+}
+else if (K < 3.5)
+{
+    To.xz = Pos.xz / max(length(Pos.xz), 0.001) * lerp(1.8, R, B.y);
+}
+return TransformLocalVectorToWorld(Parameters, To - Pos);""", {"B": B, "R": R, "L": L, "W": W, "Wrap": Wrap, "T": T, "Pos": Pos}, F.CMOT_FLOAT3), "WORLD_POSITION_OFFSET")
+    out(custom(m, -600, 0, head + """
+float3 Around = float3(cos(Ang), sin(Ang), 0.0);
+if (K > 3.5)
+{
+    // grey-brown card, wound at a slant, with scraps of the last glued layer
+    float Fibre = P.N(float3(Around.xy * 9.0, A.y * 2.5)) * 0.6 + P.N(float3(Around.xy * 31.0, A.y * 11.0)) * 0.4;
+    float3 Col = lerp(float3(0.150, 0.098, 0.056), float3(0.270, 0.185, 0.112), Fibre);
+    float Seam = abs(frac(A.y / 7.5 + A.x) - 0.5);
+    Col *= lerp(0.55, 1.0, smoothstep(0.0, 0.018, Seam));
+    float Scrap = smoothstep(0.60, 0.66, P.N(float3(Around.xy * 3.2 + 7.0, A.y * 0.9)) + 0.10 * Fibre);
+    if (K < 4.5) Col = lerp(Col, float3(0.50, 0.475, 0.40), Scrap * 0.85);
+    return Col * (K > 4.5 && K < 5.5 ? 0.45 : 1.0);
+}
+float3 Paper = float3(0.560, 0.532, 0.462);
+if (K > 1.5)
+{
+    // the layers on the side, wound as a spiral: only as fine as the picture can show
+    float Turns = Rad * 7.0 - A.x;
+    float Line = lerp(0.5 + 0.5 * cos(Turns * 6.2831853), 0.5, saturate(fwidth(Rad * 7.0) * 1.6));
+    float Uneven = P.N(float3(Rad * 5.0, Around.xy * 1.3));
+    return Paper * lerp(0.62, 0.98, Line * 0.55 + Uneven * 0.45) * lerp(0.6, 1.0, saturate((Rad - 1.8) * 1.4));
+}
+float3 At = K < 0.5 ? float3(C * 0.45, 3.0) : float3(Around.xy * 2.2, C.x * 0.45);
+float Dirt = smoothstep(0.55, 0.85, P.N(At) * 0.7 + P.N(At * 3.1) * 0.3);
+float3 Col = lerp(Paper, float3(0.400, 0.335, 0.235), Dirt * 0.42) * lerp(0.86, 1.0, P.Emboss(C));
+Col *= lerp(0.93, 1.03, P.N(K < 0.5 ? float3(C * 6.0, 1.0) : float3(Around.xy * 30.0, C.x * 6.0)));
+// the line it is meant to tear along, every 11 cm
+float D = abs(frac(C.y / 11.0 + 0.5) - 0.5) * 11.0;
+return Col * lerp(0.68, 1.0, saturate(max(smoothstep(0.03, 0.10, D), step(0.62, frac(C.x * 2.4)))));""", pins, F.CMOT_FLOAT3), "BASE_COLOR")
+    out(custom(m, -600, 300, head + """
+float3 Nrm;
+float3 Up, Side = float3(0.0, 1.0, 0.0);
+if (K < 0.5)
+{
+    float Q = max(-B.y, 0.0) * Wrap;
+    float Slope = B.y < 0.0 ? 0.0 : (P.Bulge(S + 0.05, L, T, W) - P.Bulge(max(S - 0.05, 0.0), L, T, W)) * 10.0;
+    Nrm = B.y < 0.0 ? float3(cos(Q), 0.0, sin(Q)) : normalize(float3(1.0, 0.0, Slope));
+    Up = float3(-Nrm.z, 0.0, Nrm.x);
+}
+else if (K < 1.5 || (K > 3.5 && K < 5.5))
+{
+    Nrm = float3(cos(Ang), 0.0, sin(Ang)) * (K > 4.5 ? -1.0 : 1.0);
+    Up = float3(-Nrm.z, 0.0, Nrm.x);
+}
+else
+{
+    Nrm = float3(0.0, K < 2.5 || (K > 5.5 && K < 6.5) ? -1.0 : 1.0, 0.0);
+    Up = float3(cos(Ang), 0.0, sin(Ang));
+    Nrm = normalize(Nrm + Up * 0.22 * (P.N(float3(Rad * 6.0, cos(Ang) * 1.5, sin(Ang) * 1.5)) - 0.5));
+}
+if (K < 1.5)
+{
+    float Fine = saturate(1.0 - fwidth(C.x) * 4.0);
+    float E = P.Emboss(C);
+    Nrm = normalize(Nrm - 0.42 * Fine * (Side * -(P.Emboss(C + float2(0.05, 0.0)) - E) + Up * (P.Emboss(C + float2(0.0, 0.05)) - E)));
+}
+Nrm = normalize(TransformLocalVectorToWorld(Parameters, Nrm));
+return K < 0.5 && dot(Nrm, Parameters.CameraVector) < 0.0 ? -Nrm : Nrm; // the sheet is seen from both sides""", dict(pins, W=W, Wrap=Wrap, T=T), F.CMOT_FLOAT3), "NORMAL")
+    # little teeth at the torn end; a piece that was torn off goes in flecks
+    out(custom(m, -600, 600, head + """
+if (K > 0.5) return 1.0;
+float Teeth = 0.10 + 0.22 * abs(frac(C.x * 2.4) - 0.5) * 2.0 + 0.25 * P.N(float3(C.x * 0.9, 2.0, 5.0));
+float Fleck = P.N(float3(C * 3.0, 9.0)) * 0.7 + P.N(float3(C * 11.0, 4.0)) * 0.3;
+return C.y < Teeth && B.y > 0.0 ? 0.0 : (Fade > 0.995 || Fleck < lerp(0.12, 0.88, Fade) ? 1.0 : 0.0);""", dict(pins, Fade=Fade), F.CMOT_FLOAT1), "OPACITY_MASK")
+    out(node(m, "Constant", -300, 700, r=0.93), "ROUGHNESS")
+    out(node(m, "Constant", -300, 760, r=0.25), "SPECULAR")
+    MEL.recompile_material(m)
+    save(m)
+    return m
+
+
+# meshes without a baked set
+OWN = {"SM_Dorm_TapWater": ("M_Dorm_TapWater", water), "SM_Dorm_PaperRoll": ("M_Dorm_ToiletPaper", paper), "SM_Dorm_PaperSheet": ("M_Dorm_ToiletPaper", paper)}
+
+
+MADE = {}
+
+
 def small(name, make):
-    """Made once; the word mats makes it again."""
-    return make() if "mats" in sys.argv or not EAL.does_asset_exist(MATS + "/" + name) else unreal.load_asset(MATS + "/" + name)
+    """Made once; the word mats makes it again (once a run: two meshes may share it)."""
+    if name not in MADE:
+        MADE[name] = make() if "mats" in sys.argv or not EAL.does_asset_exist(MATS + "/" + name) else unreal.load_asset(MATS + "/" + name)
+    return MADE[name]
 
 
 # -- meshes ----------------------------------------------------------------------------------------------------------
@@ -166,7 +312,7 @@ def do_import(only):
         if only and n not in only:
             continue
         mats = {"Bulb": small("M_Dorm_CellBulb", bulb)} if n == "SM_Dorm_CellLamp" else {}
-        first = small("M_Dorm_TapWater", water) if n in NO_SET else baked_set(n[3:])
+        first = small(*OWN[n]) if n in OWN else baked_set(n[3:])
         o = unreal.FbxImportUI()
         o.import_mesh, o.import_textures, o.import_materials, o.import_as_skeletal = True, False, False, False
         d = o.static_mesh_import_data
