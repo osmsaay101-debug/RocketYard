@@ -3,11 +3,14 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PhysicsVolume.h"
 #include "Components/CapsuleComponent.h"
+#include "Escape/RocketChair.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "Player/COMP_Stamina.h"
+
+const FName URYPrisonerMovementComponent::LadderTag(TEXT("Ladder"));
 
 URYPrisonerMovementComponent::URYPrisonerMovementComponent()
 {
@@ -48,12 +51,22 @@ float URYPrisonerMovementComponent::GetMaxSpeed() const
 	}
 	else if (MovementMode == MOVE_Walking || MovementMode == MOVE_Falling)
 	{
+		if (MovementMode == MOVE_Walking && CurrentFloor.bBlockingHit)
+		{
+			// The floor is found by the same moves on the server and the owning client
+			const UPrimitiveComponent* Floor = CurrentFloor.HitResult.GetComponent();
+			if (Floor && Floor->ComponentHasTag(LadderTag))
+			{
+				return FMath::Min(Base, LadderSpeed);
+			}
+		}
 		// G-43: cave gas makes the body quick or heavy
 		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner);
 		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 		// G-45: the hopper of the mine cart is heavy
 		const ACaveHopper* Hopper = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
-		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f) * ACaveOddity::PaceOf(Prisoner); // G-52: heavy finds
+		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f) * ACaveOddity::PaceOf(Prisoner) // G-52: heavy finds
+			* ARocketChair::PaceOf(Prisoner); // G-53
 	}
 	return Base;
 }

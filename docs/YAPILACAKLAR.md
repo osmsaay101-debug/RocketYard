@@ -2402,11 +2402,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Roketin modeli eski ve dağınık. Koğuş yenilenirken kullanılan detayda baştan yapılsın, basit bir iskeletle başlasın ve üstüne parça takıldıkça gelişsin.
   - **Yapılacak:** Önce konsept (`docs/tasarim/roket.md`), kullanıcı onaylamadan modelleme ve kod başlamaz. Sonra: ilk günden duran iskelet, kaçakçıdan alınan ve tek tek takılan parçalar, en fazla 8 takılıp çıkarılabilen sandalye.
   - **Bitti sayılır:**
-    - [ ] Konsept kullanıcı tarafından onaylandı.
-    - [ ] Derleme geçiyor.
-    - [ ] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
-    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [x] Konsept kullanıcı tarafından onaylandı. (2026-12-22, hurda görünüm ve sıradan sandalyelerle)
+    - [x] Derleme geçiyor. (2026-12-22, editör modülü, hatasız)
+    - [x] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
+    - [x] Kare süresi önce ve sonra ölçülüp yazıldı. (Haritada, 12 parça, 8 sandalye ve 3 lambayla, üçer ölçüm: 3,2 → 4,0 ms; `Tools/UE5/view_rocket_g53.py site=1 sets=old,new`)
     - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
+  - ⚠️ Kısmen: parça takma, sandalyeler, merdivenle girilen oda, kaçakçı satışı, kayıt, kalkış ve harita bitti; oyunda henüz denenmedi. G-55'in yeni elleriyle birleştirildi: sandalyede oturuş ve düğmeye basan el yeni kemiklerle (oturuş motor resminde görüldü). Kalan: montaj ekranındaki roket çizimi hâlâ eski roket, eski modeller `Content/Art/Rocket` içinde duruyor, eski aşama ve kabin kodunu çağıran testler (`test_f2_02_hud_status`, `test_f5_04_rocket_parts`, `test_f5_05_rocket_seat`, `test_g14_rocket_cabin`, `test_g16_admin_rocket`, `test_g18_tactile_hud`) yeni koda göre yazılacak.
 
 - [ ] **G-54** Karakterlerin kalitesi: yedi satıcı detaylandırılır, dört mahkum ve iki gardiyan yeniden modellenir — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-54-karakter-kalite
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/character_kit_g50.py`, `build_prisoners_g54.py`, `build_guards_g54.py`, `build_traders*_g50.py`, `Content/Art/Characters/G50`, `Content/Data/DT_CharacterLooks`

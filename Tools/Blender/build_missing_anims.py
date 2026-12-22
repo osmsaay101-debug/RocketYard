@@ -1,7 +1,7 @@
 """F3-04: the prisoner clips the animation graph was still missing, built on the 65-bone Mixamo V3 skeleton.
 
-Falling loop and landing, crouch idle and walk, walking while carrying, faint, death, hit react, sitting (boat and
-rocket seat), digging, fishing (cast, wait, reel), lock picking, arm wrestling, dice throw and swimming.
+Falling loop and landing, crouch idle and walk, walking while carrying, faint, death, hit react, sitting in the boat
+(the rocket's chairs: build_chair_anim_g53.py), digging, fishing (cast, wait, reel), lock picking, arm wrestling, dice throw and swimming.
 Uses the world-space IK helpers of build_prisoner_v3_carry_shove.py / build_reaction_anims.py
 (character faces -Y, left is +X, floor at z = 0). Walking clips reuse the legs of Anim_Prisoner_V3_Walk, so their
 stride matches the walk and the animation graph can stride-match them the same way.
@@ -277,22 +277,6 @@ def build_sit_boat():
     loop(arm, "Anim_Prisoner_V3_Sit_Boat", 60, pose, step=2)
 
 
-def build_sit_rocket():
-    arm = load_armature()
-
-    def pose(t):
-        b = math.sin(TAU * t)
-        s = 0.8 * math.sin(TAU * t * 6.0)  # engine rumble
-        reset(arm)
-        seated(arm, recline=24.0, feet_fwd=0.10, breath=b, shake=s)
-        c = chest_offset(arm)
-        arm_pair(arm, (0.17, -0.10 + c.y, 0.98 + c.z), (-0.11, -0.10 + c.y, 0.98 + c.z), (0.5, 0.3, -1), (-0.5, 0.3, -1),
-                 (-0.3, 0.1, 1), (0.3, 0.1, 1), (0, 1, 0), (0, 1, 0), 40.0, 40.0)
-        return snapshot(arm)
-
-    loop(arm, "Anim_Prisoner_V3_Sit_Rocket", 60, pose, step=1)
-
-
 # --- tools ---------------------------------------------------------------------------------------
 
 def tool_key(arm, idle0, kind, hips, pitch, yaw=0.0, left_along=-0.17, feet=None):
@@ -465,7 +449,7 @@ def build_swim():
 BUILDS = {
     "FallLoop": build_fall_loop, "Land": build_land, "Crouch_Idle": build_crouch_idle, "Crouch_Walk": build_crouch_walk,
     "Carry_Walk": build_carry_walk, "Faint": build_faint, "Death": build_death, "HitReact": build_hit_react,
-    "Sit_Boat": build_sit_boat, "Sit_Rocket": build_sit_rocket, "Dig": build_dig, "Fishing": build_fishing,
+    "Sit_Boat": build_sit_boat, "Dig": build_dig, "Fishing": build_fishing,
     "Lockpick": build_lockpick, "ArmWrestle": build_arm_wrestle, "DiceThrow": build_dice_throw, "Swim": build_swim,
 }
 

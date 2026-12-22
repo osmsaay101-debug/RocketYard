@@ -21,6 +21,13 @@ public:
 
 	virtual float ImmersionDepth() const override;
 	virtual float GetMaxSpeed() const override;
+
+	/** G-53: a steep plank with this tag is a ladder: walking on it is slow, as on rungs */
+	static const FName LadderTag;
+
+	/** Speed along the ground while on a ladder (cm/s); a steep ladder makes much height of it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Ladder")
+	float LadderSpeed = 62.f;
 	virtual bool CanAttemptJump() const override;
 	virtual bool DoJump(bool bReplayingMoves, float DeltaTime) override;
 

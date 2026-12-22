@@ -23,6 +23,7 @@ import hand_g55 as H  # noqa: E402
 
 O = dict(a.split("=", 1) for a in sys.argv[sys.argv.index("--") + 1:]) if "--" in sys.argv else {}
 rx.PREVIEW = None
+NEWER = {"Anim_Prisoner_V3_Sit_Rocket": "9c5dfbf0"}                                                 # G-53's own chairs (build_chair_anim_g53.py)
 SOURCE, PRE, TAU, CX = "667b2c6", base.PRE, 2 * math.pi, .0325
 SRC = os.path.join(base.ROOT, "Saved", "G55", "src")
 
@@ -86,7 +87,7 @@ def source(name):
     os.makedirs(SRC, exist_ok=True)
     out = os.path.join(SRC, name + ".fbx")
     if not os.path.exists(out):
-        ptr = subprocess.run(["git", "show", "%s:SourceArt/Art/Characters/Rigged/%s.fbx" % (SOURCE, name)], cwd=base.ROOT, capture_output=True, check=True).stdout
+        ptr = subprocess.run(["git", "show", "%s:SourceArt/Art/Characters/Rigged/%s.fbx" % (NEWER.get(name, SOURCE), name)], cwd=base.ROOT, capture_output=True, check=True).stdout
         data = subprocess.run(["git", "lfs", "smudge"], cwd=base.ROOT, input=ptr, capture_output=True, check=True).stdout
         with open(out, "wb") as f:
             f.write(data)

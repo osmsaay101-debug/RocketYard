@@ -12,10 +12,12 @@ class ROCKETYARD_API URY_SaveGame : public USaveGame
 	GENERATED_BODY()
 
 public:
-	static constexpr int32 CurrentVersion = 1;
+	static constexpr int32 CurrentVersion = 2;
 
+	/** Stays 1 here: values equal to the class default are not written, so a file without a version is version 1.
+	 *  WriteSave puts CurrentVersion in */
 	UPROPERTY()
-	int32 SaveVersion = CurrentVersion;
+	int32 SaveVersion = 1;
 
 	UPROPERTY()
 	FDateTime SavedAt;
@@ -26,20 +28,23 @@ public:
 	UPROPERTY()
 	int32 SharedVaultCoins = 0;
 
+	/** G-53: parts fitted to the rocket, 0..12 */
 	UPROPERTY()
-	ERocketStage RocketStage = ERocketStage::Stage0_Empty;
-
-	UPROPERTY()
-	float RocketProgressPercent = 0.f;
+	int32 RocketPartsBuilt = 0;
 
 	UPROPERTY()
 	TArray<FName> RocketPartsOwned;
 
-	/** Seats on the rocket (extra seats are bought) */
+	UPROPERTY()
+	TArray<FRYSavedChair> RocketChairs;
+
+	/** Version 1 (the five-part rocket) only: its stage, seats and tasks done in the stage. Upgrade() reads them */
+	UPROPERTY()
+	ERocketStage RocketStage = ERocketStage::Stage0_Empty;
+
 	UPROPERTY()
 	int32 RocketSeatCapacity = 0;
 
-	/** G-24: assembly tasks done in the rocket's current stage (older saves read 0) */
 	UPROPERTY()
 	int32 RocketTasksDone = 0;
 
@@ -56,4 +61,7 @@ public:
 
 	UPROPERTY()
 	TArray<FRYPrisonerRecord> Players;
+
+	/** After loading: turns an older version into this one */
+	void Upgrade();
 };

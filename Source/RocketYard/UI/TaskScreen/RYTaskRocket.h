@@ -32,8 +32,9 @@ namespace RYRocket
 	};
 	enum EWork { WorkClank, WorkSpark, WorkWeld, WorkHiss, WorkPump, WorkBad };
 
-	/** Parameters, in order: the stage 0..3 and how many of its tasks are done already (0..2) */
-	enum EParam { PaStage, PaTasksDone };
+	/** Parameters, in order: the stage 0..3, how many of its tasks are done already (0..2) and the task the parts at hand
+	 *  end before (1..3; without it all three are played) */
+	enum EParam { PaStage, PaTasksDone, PaLast };
 
 	class FLogic;
 
@@ -60,6 +61,7 @@ namespace RYRocket
 	public:
 		int Stage = 0;
 		int Cur = 0;        // task in the stage
+		int Last = 3;       // the screen ends before this one (PaLast)
 		double Slide = -1;  // 0..1 while the task slides in, else -1
 		double DoneT = 0;   // > 0 since the task was solved
 		int Misses = 0;

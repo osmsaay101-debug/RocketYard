@@ -23,9 +23,6 @@ public:
 	static float GetQuotaMultiplier(int32 PlayerCount);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
-	static int32 GetDefaultRocketSeatCapacity(int32 PlayerCount);
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")
 	static float GetCaveNoiseScale(int32 PlayerCount);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Scaling")

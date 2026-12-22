@@ -22,11 +22,6 @@ float URocketYardScalingLibrary::GetQuotaMultiplier(int32 PlayerCount)
 	return 0.35f + 0.15f * static_cast<float>(FMath::Clamp(PlayerCount, 2, MaxPlayers));
 }
 
-int32 URocketYardScalingLibrary::GetDefaultRocketSeatCapacity(int32 PlayerCount)
-{
-	return FMath::Max(1, FMath::Clamp(PlayerCount, 1, MaxPlayers) / 2);
-}
-
 float URocketYardScalingLibrary::GetCaveNoiseScale(int32 PlayerCount)
 {
 	const float Clamped = static_cast<float>(FMath::Clamp(PlayerCount, 1, MaxPlayers));

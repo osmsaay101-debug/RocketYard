@@ -45,7 +45,7 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 - Değerler `DT_QuotaPenalty` (`LoseStreak`, `AllInSolitaryLoseMinPlayers`); 0 yapılırsa o kural kapanır.
 
 ### Kayıt (F6-02)
-- Host her sabah (yeni gün başlarken) adayı otomatik kaydeder: gün, ortak kasa, roket aşaması, koltuklar ve parçalar, kota serisi ve açık, her mahkumun parası, iki çantası, şüphesi ve göğüs numarası. Oyundan çıkmış oyuncular da kayda girer.
+- Host her sabah (yeni gün başlarken) adayı otomatik kaydeder: gün, ortak kasa, rokete takılı ve bekleyen parçalar, sandalyeler ve yerleri, kota serisi ve açık, her mahkumun parası, iki çantası, şüphesi ve göğüs numarası. Oyundan çıkmış oyuncular da kayda girer.
 - Ana menüden "Kaydı yükle" ile host aynı günün sabahından devam eder. Oyuncular Steam kimliğiyle eşleşir.
 
 ---
@@ -73,7 +73,7 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 ## 5. Bağımsız Kara Borsa Teknesi (Black Market Boat)
 - **Konum:** Gardiyan Gemisi'nden tamamen bağımsız, kıyıya yanaşan ayrı bir **Kara Borsa Teknesi**'dir.
 - **Erişim Mekaniği:** Oyuncular doğrudan Kara Borsa Teknesi'ne giderek tekneyle etkileşime girer ve gardiyanlara yakalanmadan alışveriş yapar *(su altı tüneli kaldırıldı)*.
-- **İçerik (`DT_BlackMarket`):** Roket parçaları, koltuk yükseltmeleri ve kaçakçı ekipmanları **Ortak Kasa** (veya kişisel para) ile satın alınır.
+- **İçerik:** Kaçakçı her gelişinde roketin yalnızca sıradaki 3 parçasını getirir (`DT_RocketParts`). Sandalye ve kaçakçı ekipmanları `DT_BlackMarket` tablosundadır. Roket parçaları ve sandalyeler **Ortak Kasa**'dan, ekipman kişisel paradan ödenir.
 
 ---
 
@@ -85,7 +85,7 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 
 ## 7. Roket İnşası, Montaj Mini-Mekanikleri & Koltuk Kaosu
 - **Parça Montajı:** Kara Borsa'dan alınan roket parçalarını birleştirmek için *Schedule 1* tarzı kısa, tatmin edici montaj mini-mekanikleri (kaynak, vida/kablo bağlama, yakıt doldurma) bulunur.
-- **Ayarlanabilir Koltuk Sayısı:** Roketin koltuk kapasitesi modüler olarak artırılabilir. Örneğin **8 kişilik** bir oyunda ekip sadece **4 koltuk** monte edip ateşlemeyi başlatırsa, ilk oturan 4 kişi roketle kaçar, kalan 4 kişi adada mahsur kalır!
+- **Sandalyeler:** Roketin içine en fazla 8 sandalye taşınıp bağlanır, istenince sökülür. Örneğin **8 kişilik** bir oyunda ekip sadece **4 sandalye** bağlayıp ateşlemeyi başlatırsa, ilk oturan 4 kişi roketle kaçar, kalan 4 kişi adada mahsur kalır!
 
 ---
 
@@ -95,4 +95,4 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 - `DT_WorkDrops`: İş kollarına göre normal ve kaçak/nadir drop olasılıkları
 - `DT_NightBoats`: Gece tekneleri, spawn ağırlıkları ve ürün bazlı alış fiyatları
 - `DT_BlackMarket`: Bağımsız Kara Borsa Teknesi ürünleri ve fiyatları
-- `DT_RocketParts`: Roket aşamaları, parça maliyetleri ve koltuk kapasite seçenekleri
+- `DT_RocketParts`: Roketin 12 parçası, sırası ve fiyatları

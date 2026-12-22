@@ -274,29 +274,13 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 
 	if (MarketShip->PurchaseFromBlackMarket(this, ItemId, bUseSharedVault))
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);
+		Client_ShowStatusMessage(FText::FromString(ItemId == ABlackMarketShipBase::RocketChairId ? TEXT("Sandalye alindi! Roketin yaninda duruyor, iceri tasiyip bagla.")
+			: ARocketSiteBase::GetPartNumber(ItemId) > 0 ? TEXT("Roket parcasi alindi! Roketin yaninda, montaj tezgahinda tak.")
+			: TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);
 	}
 	else
 	{
 		Client_ShowStatusMessage(FText::FromString(TEXT("Satin alinamadi: para yetmiyor ya da bu esya zaten sende var.")), ENotifySeverity::Warning);
-	}
-}
-
-void APC_PrisonerController::Server_InstallRocketSeat_Implementation(ARocketSiteBase* RocketSite)
-{
-	APawn* MyPawn = GetPawn();
-	if (!RocketSite || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), RocketSite->GetActorLocation()) > 500.f)
-	{
-		return;
-	}
-
-	if (RocketSite->InstallExtraSeat(this))
-	{
-		Client_ShowStatusMessage(FText::Format(FText::FromString(TEXT("Roket koltuk kapasitesi artırıldı: {0} koltuk.")), FText::AsNumber(RocketSite->MaxSeatCapacity)), ENotifySeverity::Success);
-	}
-	else
-	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Koltuk eklenemedi (maksimum 10 veya yetersiz bakiye).")), ENotifySeverity::Warning);
 	}
 }
 
