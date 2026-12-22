@@ -53,6 +53,7 @@ RIGS = {
                   poses=(("Run", .3), ("Walk", .3), ("Search", .5), ("Tase", .5), ("Point", .5))),
 }
 F = np.float32
+FINE, DENSE = .80, 1.75     # G-54: finer sampling and more triangles than each Part asks for (the far versions take over soon)
 
 
 # ------------------------------------------------------------------------------------------------ volumes
@@ -196,6 +197,11 @@ def ridged(P, f=1.0, seed=0):
     return 1 - np.abs(2 * vnoise(P, f, seed) - 1)
 
 
+def pores(P):
+    """Relief of bare skin, metres: small pits and a net of fine lines."""
+    return F(.00016) * vnoise(P, 620, 41) + F(.00012) * vnoise(P, 1150, 42) - F(.00016) * step(.80, .97, ridged(P, 210, 43))
+
+
 def hexc(h):
     h = h.lstrip("#")
     return A(*[int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)])
@@ -320,11 +326,12 @@ class heavy:
 
 
 def save_png(a, path):
-    """a: (h, w, 3) 0..1, row 0 at the bottom."""
+    """a: (h, w, 3 or 4) 0..1, row 0 at the bottom."""
     h, w = a.shape[:2]
-    im = bpy.data.images.new("out", w, h, alpha=False)
+    im = bpy.data.images.new("out", w, h, alpha=a.shape[2] == 4)
+    im.alpha_mode = "CHANNEL_PACKED"
     im.colorspace_settings.name = "Non-Color"
-    im.pixels.foreach_set(np.concatenate([np.clip(a, 0, 1), np.ones((h, w, 1), F)], 2).astype(F).ravel())
+    im.pixels.foreach_set((np.clip(a, 0, 1) if a.shape[2] == 4 else np.concatenate([np.clip(a, 0, 1), np.ones((h, w, 1), F)], 2)).astype(F).ravel())
     im.filepath_raw, im.file_format = path, "PNG"
     im.save()
     bpy.data.images.remove(im)
@@ -404,7 +411,7 @@ class Ctx:
     pass
 
 
-POOL = ThreadPoolExecutor(4)  # numpy frees the GIL, so chunks run side by side
+POOL = ThreadPoolExecutor(8)  # numpy frees the GIL, so chunks run side by side
 
 
 def _batched(fn, P, n=60000):
@@ -468,6 +475,7 @@ class Character:
     def _mesh_part(self, p):
         import openvdb
         lo, hi = A(*p.box[0]), A(*p.box[1])
+        p.vox, p.tris = p.vox * FINE, int(p.tris * DENSE)
         n = np.ceil((hi - lo) / p.vox).astype(int) + 1
         # coarse blocks first, fine samples only where the surface can be
         B = 4
@@ -544,7 +552,7 @@ class Character:
         big = [l for l in np.unique(lab) if (lab == l).sum() > 300]
         ok = np.isin(lab[T[:, 0]], big)
         T, U = T[ok], U[ok]
-        V, T, U = self._thin(V, T, U, a["tris"])
+        V, T, U = self._thin(V, T, U, int(a["tris"] * DENSE))
         W = self._weights(Part("a", None, None, None, smooth=0), V, T)
         nrm = self._vnormals(V, T)
         t = step(a["wrist"][0], a["wrist"][1], np.abs(V[:, 0]))
@@ -662,7 +670,7 @@ class Character:
         return W / W.sum(1, keepdims=True)
 
     # -- build
-    def build(self, tex=2048, clay=False, only=None, export=True, reuse=False):
+    def build(self, tex=4096, clay=False, only=None, export=True, reuse=False):
         """reuse: takes shape, weights and UVs from the last build and only paints again."""
         t0 = time.time()
         log = lambda *a: print("[G50] %5.1fs" % (time.time() - t0), *a, flush=True)
@@ -741,7 +749,11 @@ class Character:
                 if not only:
                     np.savez(cache, V=V, T=T, W=W, pid=pid, U=U)
             log("uv")
-            self._paint(ob, geo, pid, tex, log)
+            if tex > 2048:
+                with heavy():                       # one big sheet at a time: several builds may run side by side
+                    self._paint(ob, geo, pid, tex, log)
+            else:
+                self._paint(ob, geo, pid, tex, log)
         for i, b in enumerate(self.bones):
             vg = ob.vertex_groups.new(name=b)
             idx = np.where(W[:, i] > 0)[0]
@@ -1043,7 +1055,7 @@ class Character:
                     for c in (0, 1):
                         r = r + D[i[:, 0] + a, i[:, 1] + b, i[:, 2] + c] * np.abs(1 - a - u[:, 0]) * np.abs(1 - b - u[:, 1]) * np.abs(1 - c - u[:, 2])
             return r
-        BC, NM, ORM = np.zeros((S, S, 3), F), np.zeros((S, S, 3), F), np.zeros((S, S, 3), F)
+        BC, NM, ORM = np.zeros((S, S, 3), F), np.zeros((S, S, 3), F), np.zeros((S, S, 4), F)
         ys, xs = np.where(fid >= 0)
         fa = fid[ys, xs]
         part = pid[fa]
@@ -1086,6 +1098,18 @@ class Character:
                 c.edge = step(.10, .5, 1 + fn(P - c.S * F(.007)) / F(.007)) if fn is not None else np.zeros(len(P), F)
                 c.P, c.up = P, c.S[:, 2]
                 r = p.paint(c)
+                sk = getattr(c, "skin", None)       # set by skin(): light goes a little way in (ORM alpha), pores in the normal
+                sk = np.zeros(len(P), F) if sk is None else np.broadcast_to(np.asarray(sk, F), (len(P),))
+                m = sk > .02
+                if m.any():
+                    Pm, Sm, e = P[m], c.S[m], F(.00035)
+                    t1 = np.cross(Sm, np.where(np.abs(Sm[:, 2:]) < .9, A(0, 0, 1), A(1, 0, 0)))
+                    t1 /= norm(t1)[:, None]
+                    t2 = np.cross(Sm, t1)
+                    g1, g2 = pores(Pm + t1 * e) - pores(Pm - t1 * e), pores(Pm + t2 * e) - pores(Pm - t2 * e)
+                    N = c.N[m] - (t1 * (g1 / (2 * e))[:, None] + t2 * (g2 / (2 * e))[:, None]) * sk[m, None]
+                    c.N = c.N.copy()
+                    c.N[m] = N / norm(N)[:, None]
                 col = np.broadcast_to(np.asarray(r["col"], F), (len(P), 3)).copy()
                 rough = np.broadcast_to(np.asarray(r.get("rough", .75), F), (len(P),)).copy()
                 metal = np.broadcast_to(np.asarray(r.get("metal", 0.), F), (len(P),))
@@ -1100,7 +1124,7 @@ class Character:
                 x, y = xs[k], ys[k]
                 BC[y, x] = np.clip(col, 0, 1)
                 NM[y, x] = np.stack([np.einsum("ij,ij->i", c.N, Tl), -np.einsum("ij,ij->i", c.N, Bl), np.einsum("ij,ij->i", c.N, Nl)], 1)
-                ORM[y, x] = np.stack([.25 + .75 * ao, rough, metal], 1)
+                ORM[y, x] = np.stack([.25 + .75 * ao, rough, metal, sk], 1)
             list(POOL.map(chunk, [K[s:s + 50000] for s in range(0, len(K), 50000)]))
         kn = fid >= 0
         l = np.sqrt((NM ** 2).sum(-1, keepdims=True)) + 1e-9
@@ -1111,7 +1135,10 @@ class Character:
         self.tex = {}
         for k, a in (("BC", BC), ("N", NM * .5 + .5), ("ORM", ORM)):
             self.tex[k] = os.path.join(TEX, "T_%s_%s.png" % (self.name, k))
-            save_png(pad(a.astype(F), kn), self.tex[k])
+            a = pad(a.astype(F), kn)
+            if k == "ORM" and S > 2048:             # half size is enough for these
+                a = (a[::2, ::2] + a[1::2, ::2] + a[::2, 1::2] + a[1::2, 1::2]) / 4
+            save_png(a, self.tex[k])
         log("saved")
 
     # -- Unreal numbers
@@ -1255,6 +1282,7 @@ def textured(mat, tex, col=(.55, .52, .5, 1)):
     for k in ("BC", "N", "ORM"):
         t[k] = nt.nodes.new("ShaderNodeTexImage")
         t[k].image = bpy.data.images.load(tex[k])
+        t[k].image.alpha_mode = "CHANNEL_PACKED"
         t[k].image.colorspace_settings.name = "sRGB" if k == "BC" else "Non-Color"
     sep, g = nt.nodes.new("ShaderNodeSeparateColor"), nt.nodes.new("ShaderNodeSeparateColor")
     inv, cb, nm = nt.nodes.new("ShaderNodeMath"), nt.nodes.new("ShaderNodeCombineColor"), nt.nodes.new("ShaderNodeNormalMap")

@@ -43,6 +43,9 @@ def paint_eye(iris, centre, r, look=(0, -1, 0), white=hexc("#EFE8DA"), veins=.5,
         col = mix(white, hexc("#D9B7A2"), step(30, 62, a))
         col = mix(col, hexc("#B4503C"), step(.80, .95, ridged(c.P, 260, 4)) * step(28, 55, a) * veins)
         ir = mix(iris * 1.25, iris * .5, step(6, 24, a) * .5 + .5 * vnoise(np.stack([rx * 6, a * .02, side], 1), 1.0, 2))
+        fib = vnoise(np.stack([np.cos(rx) * 16, np.sin(rx) * 16, a * .10 + side * 9], 1), 1.0, 12)
+        ir = mix(ir, iris * 1.9 + F(.06), step(.55, .92, fib) * step(pupil, pupil + 4, a) * .55)
+        ir = mix(ir, iris * 1.9 + F(.05), step(.1, .9, -np.cos(rx - 2.0)) * step(23, 15, a) * .40)
         col = mix(col, ir, step(25.5, 23.5, a))
         col = mix(col, hexc("#1A100C"), np.maximum(step(pupil + 1, pupil - .5, a), bell(a, 24.5, 1.6) * .8))
         col = col * (1 - .45 * step(.10, .55, d[:, 2]))[:, None]
@@ -51,7 +54,7 @@ def paint_eye(iris, centre, r, look=(0, -1, 0), white=hexc("#EFE8DA"), veins=.5,
         q = (q - A(0, centre[1], centre[2])) / F(r)
         q = q / norm(q)[:, None]
         g = np.degrees(np.arccos(np.clip(q @ (A(-.20, -.94, .26) / F(.995)), -1, 1)))
-        return dict(col=mix(col, A(1, 1, 1), step(7, 5, g)), rough=.18)
+        return dict(col=mix(col, A(1, 1, 1), step(7, 5.6, g)), rough=.09)
     return paint
 
 
@@ -71,7 +74,9 @@ def grime(col, c, amount, tint=DIRT, f=20, seed=9):
 
 
 def skin(c, b, seed=0, blush=None, red=hexc("#C2583A")):
+    c.skin = np.ones(len(c.P), F)
     v = fbm(c.P, 16, 3, seed + 21)
+    b = b * (1 + .07 * (vnoise(c.P, 95, seed + 31) - .5) + .10 * (vnoise(c.P, 700, seed + 32) - .5))[:, None]      # mottling, pores
     col = mix(b, b * A(1.08, 1.05, 1.0), step(.5, .75, v) * .7)
     col = mix(col, b * A(.90, .78, .70), step(.48, .25, v) * .5)
     if blush is not None:
@@ -121,14 +126,17 @@ def by_part(c, items, blend=.0015):
     """items: [(sdf, paint)]. Every point takes the paint of the volume it lies on: many small things in one Part."""
     D = np.stack([f(c.P) for f, _ in items], 1)
     k = D.argmin(1)
-    col, ro, me = np.zeros((len(k), 3), F), np.zeros(len(k), F), np.zeros(len(k), F)
+    col, ro, me, sk = np.zeros((len(k), 3), F), np.zeros(len(k), F), np.zeros(len(k), F), np.zeros(len(k), F)
     for i in np.unique(k):
         m = k == i
         s = Ctx()
+        s.skin = None
         for a in ("P", "N", "S", "h", "ao", "edge", "up"):
             setattr(s, a, getattr(c, a)[m])
         r = items[i][1](s)
+        sk[m] = 0 if s.skin is None else s.skin
         col[m], ro[m], me[m] = np.broadcast_to(r["col"], (m.sum(), 3)), r.get("rough", .7), r.get("metal", 0.)
+    c.skin = sk
     return dict(col=col, rough=ro, metal=me)
 
 
@@ -271,7 +279,7 @@ def hands(ch, base_col, seed=5, nail=hexc("#E3B79A"), extra=None, root=.52, hair
 
     def paint(c):
         P, x = c.P, np.abs(c.P[:, 0])
-        col = skin(c, base_col, seed)
+        col, gloss = skin(c, base_col, seed), np.zeros(len(c.P), F)
         for s in ("Left", "Right"):
             for f in ("Thumb",) + FINGERS:
                 for i in (1, 2, 3):
@@ -286,23 +294,47 @@ def hands(ch, base_col, seed=5, nail=hexc("#E3B79A"), extra=None, root=.52, hair
                 q = P - (t - dv * .010)
                 e = np.hypot((q @ dv) / .0095, (q @ sd) / .0085)
                 on = (q @ up > .002) & (norm(q) < .03)
-                col = mix(col, nail, step(1.05, .85, e) * on * .9)
-                col = mix(col, base_col * .45, bell(e, 1.12, .16) * on * .7)
+                in_ = step(1.03, .97, e) * on
+                along = (q @ dv) / F(.0095)
+                nc_ = mix(nail, nail * F(1.12) + F(.05), np.maximum(bell(along, -.95, .30), step(.72, .84, along)) * .75)      # the moon, the free edge
+                col = mix(col, nc_, in_ * .95)
+                gloss = np.maximum(gloss, in_)
+                col = mix(col, base_col * .45, bell(e, 1.12, .10) * on * .8)
         if hairy:
             hr = step(.80, .95, ridged(P + .02 * (vnoise(P, 25, 5)[:, None] - .5), (70, 330, 330), 18)) * step(.70, .64, x)
             col = mix(col, hexc("#3A241A"), hr * hairy)
-        r = dict(col=grime(col, c, np.full(len(P), .08, F), base_col * .5, 30), rough=.56)
+        r = dict(col=grime(col, c, np.full(len(P), .08, F), base_col * .5, 30), rough=.52 - .27 * gloss)
         return extra(c, r) if extra else r
 
     def detail(P):
-        h = .0004 * vnoise(P, 260, 1)
+        h = .0003 * vnoise(P, 260, 1)
         for i in (1, 2, 3):
             for f in FINGERS:
                 for s in ("Left", "Right"):
                     j = J["%sHand%s%d" % (s, f, i)]
                     r = np.abs(P[:, 0] - j[0])
                     m = (np.abs(P[:, 1] - j[1]) < .02) & (P[:, 2] > j[2]) & (r < .016)
-                    h = h - m * .0002 * (.5 + .5 * np.cos(r / .0070 * TAU)) * step(.016, .008, r)
+                    for k, w in ((0, 1.), (.0042, .7), (-.0042, .7)):         # three uneven creases, not a ripple
+                        y = (P[:, 1] - j[1]) / F(.013)
+                        h = h - m * F(.00042 * w) * bell(P[:, 0] - j[0] - k * (1 + .5 * y * y) + .0012 * (vnoise(P, 170, 7) - .5), 0, .0007) * step(1.25, .6, np.abs(y))
+        for s in ("Left", "Right"):
+            w0 = J[s + "Hand"]
+            for f in FINGERS:                                                 # tendons
+                a_, b_ = w0 + (J["%sHand%s1" % (s, f)] - w0) * F(.35), J["%sHand%s1" % (s, f)]
+                ba, pa = (b_ - a_)[:2], P[:, :2] - a_[:2]
+                t = np.clip(pa @ ba / F(ba @ ba), 0, 1)
+                h = h + .0011 * bell(norm(pa - t[:, None] * ba), 0, .0042) * step(0, .35, t) * step(1.0, .7, t) * (P[:, 2] > w0[2])
+            for f in ("Thumb",) + FINGERS:                                    # nails
+                t = tip(s, f)
+                dv = t - J["%sHand%s3" % (s, f)]
+                dv = dv / np.sqrt((dv ** 2).sum())
+                up = A(0, 0, 1) if f != "Thumb" else A(0, -.45, .9)
+                sd = np.cross(dv, up)
+                sd /= np.sqrt((sd ** 2).sum())
+                q = P - (t - dv * .010)
+                e = np.hypot((q @ dv) / .0095, (q @ sd) / .0085)
+                on = (q @ up > .002) & (norm(q) < .03)
+                h = h + on * (.0007 * step(1.04, .94, e) - .0009 * bell(e, 1.12, .09))
         return h
     ch.add_v3_arms(paint, None, detail, root=root, puff=puff, tris=tris)
 
@@ -1720,7 +1752,7 @@ def main():
         name = ch.name
         tex = {k: os.path.join(TEX, "T_%s_%s.png" % (name, k)) for k in ("BC", "N", "ORM")}
         if "anim" not in ARGS:
-            ch.build(tex=int(opt.get("tex", 2048)), clay=clay, reuse="paint" in ARGS)
+            ch.build(tex=int(opt.get("tex", 4096)), clay=clay, reuse="paint" in ARGS)
             print("[TRADER] %s %d tris" % (name, ch.tris), flush=True)
         if "noanim" not in ARGS and "paint" not in ARGS:
             animate(name, pose, secs)

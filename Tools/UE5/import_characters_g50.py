@@ -75,6 +75,63 @@ def master():
     return m
 
 
+SKIN_TONE, SKIN_GLOW = (0.56, 0.485, 0.44, 1), (0.11, 0.028, 0.016, 1)
+
+
+def do_mat(names):
+    """G-54: bare skin (ORM alpha) lets a little light in; everything else stays the default surface. Links only, nothing is deleted."""
+    m = master()
+    node = lambda c, x, y: MEL.create_material_expression(m, getattr(unreal, "MaterialExpression" + c), x, y)
+    if m.get_editor_property("shading_model") != unreal.MaterialShadingModel.MSM_FROM_MATERIAL_EXPRESSION:
+        orm = MEL.get_material_property_input_node(m, P.MP_ROUGHNESS)
+        col = MEL.get_material_property_input_node(m, P.MP_BASE_COLOR)
+        lit, flesh, pick, zero = node("ShadingModel", -500, 900), node("ShadingModel", -500, 1000), node("If", -200, 900), node("Constant", -500, 800)
+        lit.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_DEFAULT_LIT)
+        flesh.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_PREINTEGRATED_SKIN)
+        zero.set_editor_property("r", 0.5)
+        warm, sub, thick = node("Constant3Vector", -500, 1150), node("Multiply", -200, 1150), node("Constant", -200, 1300)
+        warm.set_editor_property("constant", unreal.LinearColor(1.0, 0.34, 0.20, 1))
+        thick.set_editor_property("r", 0.55)
+        m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_FROM_MATERIAL_EXPRESSION)
+        ok = [MEL.connect_material_expressions(orm, "A", pick, "A"), MEL.connect_material_expressions(zero, "", pick, "B")]
+        ok += [MEL.connect_material_expressions(flesh, "", pick, "A > B"), MEL.connect_material_expressions(lit, "", pick, "A == B"), MEL.connect_material_expressions(lit, "", pick, "A < B")]
+        ok += [MEL.connect_material_expressions(col, "", sub, "A"), MEL.connect_material_expressions(warm, "", sub, "B")]
+        # the shading model pin is not a MaterialProperty in Python: everything goes through one attributes node
+        nrm, att = MEL.get_material_property_input_node(m, P.MP_NORMAL), node("MakeMaterialAttributes", 100, 300)
+        for src, pin, to in ((col, "", "BaseColor"), (nrm, "RGB", "Normal"), (orm, "R", "AmbientOcclusion"), (orm, "G", "Roughness"), (orm, "B", "Metallic"),
+                             (sub, "", "SubsurfaceColor"), (thick, "", "Opacity"), (pick, "", "ShadingModel")):
+            ok.append(MEL.connect_material_expressions(src, pin, att, to))
+        m.set_editor_property("use_material_attributes", True)
+        ok.append(MEL.connect_material_property(att, "", P.MP_MATERIAL_ATTRIBUTES))
+        log("skin links %s" % ok)
+    # how bare skin meets the game's strong light: a darker, warmer skin keeps its pores and blush instead of going white
+    names_ = [str(n) for n in MEL.get_vector_parameter_names(m)]
+    if "SkinTone" not in names_:
+        att = MEL.get_material_property_input_node(m, P.MP_MATERIAL_ATTRIBUTES)
+        inputs = [e for e in MEL.get_inputs_for_material_expression(m, att) if e]
+        base = [e for e in inputs if isinstance(e, unreal.MaterialExpressionMultiply)]          # base colour comes first
+        tex = [e for e in inputs if isinstance(e, unreal.MaterialExpressionTextureSampleParameter2D)]
+        orm = next(e for e in tex if str(e.get_editor_property("parameter_name")) == "ORM")
+        tone, one, lerp, mul = node("VectorParameter", -500, -700), node("Constant3Vector", -500, -850), node("LinearInterpolate", -200, -700), node("Multiply", 0, -500)
+        glow, gmul = node("VectorParameter", -500, 1450), node("Multiply", -100, 1400)
+        tone.set_editor_property("parameter_name", "SkinTone")
+        tone.set_editor_property("default_value", unreal.LinearColor(*SKIN_TONE))
+        one.set_editor_property("constant", unreal.LinearColor(1, 1, 1, 1))
+        glow.set_editor_property("parameter_name", "SkinGlow")
+        glow.set_editor_property("default_value", unreal.LinearColor(*SKIN_GLOW))
+        ok = [MEL.connect_material_expressions(one, "", lerp, "A"), MEL.connect_material_expressions(tone, "", lerp, "B"), MEL.connect_material_expressions(orm, "A", lerp, "Alpha"),
+              MEL.connect_material_expressions(base[0], "", mul, "A"), MEL.connect_material_expressions(lerp, "", mul, "B"), MEL.connect_material_expressions(mul, "", att, "BaseColor"),
+              MEL.connect_material_expressions(base[0], "", gmul, "A"), MEL.connect_material_expressions(glow, "", gmul, "B"), MEL.connect_material_expressions(gmul, "", att, "SubsurfaceColor")]
+        log("skin tone links %s" % ok)
+    else:
+        for e in unreal.ObjectIterator(unreal.MaterialExpressionVectorParameter):
+            if e.get_path_name().startswith(m.get_path_name()) and str(e.get_editor_property("parameter_name")) in ("SkinTone", "SkinGlow"):
+                e.set_editor_property("default_value", unreal.LinearColor(*(SKIN_TONE if str(e.get_editor_property("parameter_name")) == "SkinTone" else SKIN_GLOW)))
+    log("skin tone %s glow %s" % (MEL.get_material_default_vector_parameter_value(m, "SkinTone"), MEL.get_material_default_vector_parameter_value(m, "SkinGlow")))
+    MEL.recompile_material(m)
+    EAL.save_loaded_asset(m, only_if_is_dirty=False)
+
+
 def bodies(names):
     return [f for f in sorted(glob.glob(SRC + "SK_*.fbx")) if not names or any(n in f for n in names)]
 
@@ -164,7 +221,7 @@ def do_table(_):
 
 
 if __name__ == "__main__":
-    steps = {"tex": do_tex, "body": do_body, "idle": do_idle, "table": do_table}
+    steps = {"mat": do_mat, "tex": do_tex, "body": do_body, "idle": do_idle, "table": do_table}
     names = [w for w in sys.argv[1:] if w not in steps]
     for w in sys.argv[1:]:
         if w in steps:
