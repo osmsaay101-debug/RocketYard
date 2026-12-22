@@ -11,6 +11,7 @@ G-57: M_Dorm_ToiletPaper draws the roll and the sheet and gives them their size:
 starts on the roll), Swing (0..1, how much the sheet flutters), Fade (1 = whole, 0 = gone).
 G-60: M_Dorm_EscapePoster rolls the big poster up under its lath (scalar Roll, 0 = hangs, 1 = rolled up); M_Dorm_RadioDial is the
 scale of the radio (slot "Dial", scalar "Glow", 1 = the radio plays).
+G-64: M_Dorm_MirrorGlass lies over the glass of the sink's mirror and shows what ADormMirror draws.
 G-62: the number signs (build_dorm_cell_signs_g62.py) keep their old names, also the two materials the map lays over them.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dorm_cell_props_g47.py"
@@ -33,8 +34,8 @@ MESHES = {
     "SM_Dorm_CellLamp": (((1.0, 1.0), (0.45, 0.10), (0.15, 0.04)), 0),
     "SM_Dorm_CellLampCord": (((1.0, 1.0), (0.40, 0.20)), 0),
     "SM_Dorm_TapWater": (((1.0, 1.0),), 0),
-    "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 5),                      # cells 1-4 and the corridor
-    "SM_Dorm_CellDecorB": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 8),                     # cells 5-8
+    "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 1),                      # cells 1-4 and the corridor
+    "SM_Dorm_CellDecorB": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 5),                     # cells 5-8
     "SM_Dorm_EscapePoster": (((1.0, 1.0),), 0),
     "SM_PrisonRadio": (((1.0, 1.0), (0.45, 0.10), (0.15, 0.04)), 1),
     "SM_Dorm_MainDoor_L": (((1.0, 1.0), (0.45, 0.35), (0.15, 0.12)), 1),
@@ -366,6 +367,29 @@ return dot(N, Parameters.CameraVector) < 0.0 ? -N : N;""", dict(pins, VN=VN), F.
     return m
 
 
+def mirror():
+    """G-64, over the glass of the mirror: Reflection is the picture of ADormMirror, Amount 0..1 fades it in; dirt and cracks stay visible."""
+    m = new_material("M_Dorm_MirrorGlass")
+    m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+    m.set_editor_property("use_translucency_vertex_fog", False)
+    F = unreal.CustomMaterialOutputType
+    # on the glass the plane's U runs to the left and its V upwards
+    uv = node(m, "TextureCoordinate", -1300, 0)
+    turned = [custom(m, -1080, 200 * i, code, {"P": uv}, F.CMOT_FLOAT2) for i, code in enumerate(("return float2(P.x, 1.0 - P.y);", "return 1.0 - P.xy;"))]
+    glass = picture("T_Dorm_MirrorGlass_BC", m, -800, 300, turned[1])
+    seen = node(m, "TextureSampleParameter2D", -800, 0, parameter_name="Reflection", texture=unreal.load_asset("/Engine/EngineResources/DefaultTexture"),
+                sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
+    assert MEL.connect_material_expressions(turned[0], "", seen, "UVs")
+    much = node(m, "ScalarParameter", -800, 600, parameter_name="Amount", default_value=0.0)
+    pins = {"Seen": seen, "Glass": glass, "Much": much}
+    out(custom(m, -350, 0, "return Seen * float3(0.88, 0.92, 0.90) * saturate(0.45 + 0.8 * Glass.g);", pins, F.CMOT_FLOAT3), "EMISSIVE_COLOR")
+    out(custom(m, -350, 400, "return Much * smoothstep(0.16, 0.40, Glass.g) * 0.94;", pins, F.CMOT_FLOAT1), "OPACITY")
+    MEL.recompile_material(m)
+    save(m)
+    return m
+
+
 def dial():
     m = new_material("M_Dorm_RadioDial")
     pic, g = picture("T_PrisonRadio_Dial", m, -900, 0), node(m, "ScalarParameter", -900, 300, parameter_name="Glow", default_value=0.0)
@@ -448,6 +472,8 @@ def do_import(only):
         save(mesh)
     if not only or any(n.startswith("SM_CellNumber") for n in only):
         signs()
+    if not only or "SM_PrisonSinkMirror" in only:
+        mirror()
     check(only)
 
 
@@ -466,4 +492,4 @@ def check(only):
 
 words = [w for w in sys.argv[1:] if "=" not in w]
 names = [w for w in words if w in MESHES]
-check(names) if "check" in words else do_import(names)
+mirror() if words == ["mirror"] else check(names) if "check" in words else do_import(names)

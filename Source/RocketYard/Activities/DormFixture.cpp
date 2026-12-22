@@ -1,4 +1,5 @@
 #include "Activities/DormFixture.h"
+#include "Activities/DormMirror.h"
 #include "AI_And_Events/DormEscapePoster.h"
 #include "AI_And_Events/DormMainDoor.h"
 
@@ -34,6 +35,7 @@ namespace
 	const FVector ToiletEye(60.f, 0.f, 116.f);
 	constexpr float ToiletFrontYaw = 0.f;
 	const FVector TapSpout(21.5f, 0.f, 102.5f);
+	const FVector MirrorGlass(3.75f, 0.f, 152.f);
 
 	// The lamp hangs from the steel beam this far above the cell's floor; the cord hangs beside it
 	constexpr float LampTop = 343.f;
@@ -254,6 +256,14 @@ void ADormFixture::ApplyType()
 		Mesh->SetRelativeLocation(TapSpout);
 		Mesh->SetCastShadow(false);
 		Mesh->SetCullDistance(2500.f);
+		if (GetNetMode() != NM_DedicatedServer)
+		{
+			// G-64: the glass of SM_PrisonSinkMirror; its front lies 3.7 cm out of the wall. Every machine makes its own mirror
+			FActorSpawnParameters Mine;
+			Mine.Owner = this;
+			Mine.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			GetWorld()->SpawnActor<ADormMirror>(ADormMirror::StaticClass(), FTransform(MirrorGlass) * GetActorTransform(), Mine);
+		}
 		break;
 	case EDormFixture::Paper:
 	{
