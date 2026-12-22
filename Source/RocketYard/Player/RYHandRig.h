@@ -1,0 +1,73 @@
+#pragma once
+
+#include "CoreMinimal.h"
+
+struct FReferenceSkeleton;
+class USkeletalMesh;
+enum class ERYHandPose : uint8;
+
+/**
+ * G-55: the arithmetic of the prisoner's hands, without any component: finger poses, the two-bone arm and where a hand
+ * has to be to hold something. All of it works on the joints of the mesh's own reference pose in component space (cm;
+ * the body faces +Y, its left is +X, up is +Z), so a mesh with other finger lengths needs no new numbers here.
+ *
+ * "Turn" is a rotation from the reference pose: a bone's rotation is Turn * its reference rotation.
+ */
+struct ROCKETYARD_API FRYHandRig
+{
+	static constexpr int32 Left = 0;
+	static constexpr int32 Right = 1;
+	static constexpr int32 NumFingers = 5;
+	static constexpr int32 NumTurns = NumFingers * 3;
+
+	struct FSide
+	{
+		int32 Shoulder = INDEX_NONE; // optional
+		int32 Arm = INDEX_NONE;
+		int32 ForeArm = INDEX_NONE;
+		int32 Hand = INDEX_NONE;
+		int32 Finger[NumFingers][4]; // the fourth one (the tip) is optional
+		FVector Fingers = FVector::ForwardVector; // which way the fingers point in the reference pose
+		FVector Palm = FVector::DownVector;       // which way the palm looks in the reference pose
+		double UpperLength = 0.0;
+		double LowerLength = 0.0;
+	};
+
+	TArray<FTransform> Ref; // reference pose, component space
+	TArray<int32> Parent;
+	FSide Sides[2];
+
+	/** false when a bone of the arms or fingers is missing */
+	bool Init(const FReferenceSkeleton& Skeleton);
+	bool IsValid() const { return Ref.Num() > 0; }
+	double Reach(int32 Side) const { return Sides[Side].UpperLength + Sides[Side].LowerLength; }
+
+	// ---- pose data
+	static FQuat PoseTurn(int32 Side, ERYHandPose Pose, int32 Index);
+	/** Where a held thing sits, from the wrist joint, in reference axes; its axis towards the thumb */
+	static FVector HoldCentre(int32 Side, ERYHandPose Pose);
+	static FVector HoldAxis(int32 Side, ERYHandPose Pose);
+
+	// ---- turns of a whole hand; the wanted directions may be in any axes, the turn leads from reference axes to those
+	/** The fingers point exactly along Fingers, the palm looks as much as possible along Palm */
+	FQuat TurnByFingers(int32 Side, const FVector& Fingers, const FVector& Palm) const;
+	/** The palm looks exactly along Palm */
+	FQuat TurnByPalm(int32 Side, const FVector& Palm, const FVector& Fingers) const;
+	/** The fist closes round a shaft: Shaft runs towards the thumb, the fingers point as much as possible along Fingers.
+	 *  When the two are nearly the same direction the fingers lead, so that the hand never spins. */
+	FQuat TurnOnShaft(int32 Side, ERYHandPose Pose, const FVector& Shaft, const FVector& Fingers) const;
+
+	// ---- writing bones (component space). Turn and Wrist: the hand in component space
+	void PoseHand(int32 Side, const FQuat* Turns, const FQuat& Turn, const FVector& Wrist, TArray<FTransform>& Bones) const;
+	/** Two bones from Shoulder to Wrist, the elbow towards Pole. Too far away: both bones get longer (up to MaxStretch), and
+	 *  beyond that the wrist that was really reached is returned. */
+	FVector PoseArm(int32 Side, const FVector& Shoulder, const FVector& Wrist, const FVector& Pole, const FQuat& Turn, float MaxStretch, TArray<FTransform>& Bones) const;
+
+	/** Where the shoulder goes (view axes: x forward, z up): on the way from the wrist to Anchor, no further than the arm is
+	 *  long, and always below the lower edge of the view so that the cut end of the sleeve is never seen */
+	static FVector PlaceShoulder(const FVector& Anchor, const FVector& Wrist, double ArmLength, double ViewTan, double Margin);
+
+	/** The grip frame of the right hand of a body, relative to the bone RightHand (+Z towards the thumb, +X along the fingers).
+	 *  false: this body still has the old finger bones. */
+	static bool BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip);
+};

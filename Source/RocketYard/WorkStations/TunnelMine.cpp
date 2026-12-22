@@ -1250,6 +1250,16 @@ const UPrimitiveComponent* ATunnelMine::TraceAimed(const AController* Interactor
 	return Hit.GetActor() == this ? Hit.GetComponent() : nullptr;
 }
 
+ERYHandGesture ATunnelMine::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	const UPrimitiveComponent* Part = Hit.GetComponent();
+	if (Part && Part == CageMesh)
+	{
+		return ERYHandGesture::Press;
+	}
+	return Part && Ghosts.Contains(Part) ? ERYHandGesture::Push : ERYHandGesture::None; // a beam goes in, bare rock
+}
+
 void ATunnelMine::Interact_Implementation(AController* Interactor)
 {
 	// Who: the pawn's own controller (the interaction component's RPC). How far: the server's own trace. How often: LastUse.

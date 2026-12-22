@@ -40,6 +40,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
 
 	/** F4-05: key of this cart in the cave state memory (its level and name; level actors keep their names) */
 	FName GetSaveKey() const;

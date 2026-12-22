@@ -103,6 +103,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
 
 	/** 1-based underground floor index this module supports (Floor 1, Floor 2, ...). */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
@@ -175,6 +176,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Press; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|MineElevator")
 	FText GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const;

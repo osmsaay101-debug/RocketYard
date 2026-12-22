@@ -1138,6 +1138,16 @@ FText ADailyLabyrinthMine::GetDynamicInteractPrompt(const UPrimitiveComponent* H
 	return FText::GetEmpty();
 }
 
+ERYHandGesture ADailyLabyrinthMine::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	const UPrimitiveComponent* Part = Hit.GetComponent();
+	if (Part && Part == CageMesh)
+	{
+		return ERYHandGesture::Press;
+	}
+	return GhostCompToKey.Contains(Part) ? ERYHandGesture::Push : ERYHandGesture::None; // a beam goes in, bare rock
+}
+
 void ADailyLabyrinthMine::Interact_Implementation(AController* Interactor)
 {
 	if (!HasAuthority() || !Interactor) return;

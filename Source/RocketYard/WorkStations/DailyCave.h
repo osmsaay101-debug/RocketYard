@@ -222,6 +222,7 @@ public:
 	/** [E]: search a cart, or (trial map) the elevator that skips to the next day's cave */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override { return FText::GetEmpty(); }
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	FText GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const;
 
 	/** Server: a pickaxe blow on some part of the cave (the tools component traced it) */

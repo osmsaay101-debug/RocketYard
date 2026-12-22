@@ -2,6 +2,7 @@
  "Prisoner_1": {
   "body": "Prisoner_G50_1",
   "name": "Koca",
+  "arm_material": "/Game/Art/Characters/G50/MI_Koca_WrestleArms",
   "card_at": [
    23.676,
    18.611,

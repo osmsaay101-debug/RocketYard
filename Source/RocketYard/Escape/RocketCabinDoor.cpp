@@ -45,6 +45,17 @@ void ARocketCabinDoor::Interact_Implementation(AController* Interactor)
 	Site->UseCabinSpot(Cast<APC_PrisonerController>(Interactor), this);
 }
 
+ERYHandGesture ARocketCabinDoor::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	switch (Spot)
+	{
+	case ERocketCabinSpot::Launch: return ERYHandGesture::Press;
+	case ERocketCabinSpot::Enter:  return ERYHandGesture::Pull;
+	case ERocketCabinSpot::Exit:   return ERYHandGesture::Push;
+	default:                       return ERYHandGesture::None; // a seat
+	}
+}
+
 FText ARocketCabinDoor::GetInteractPrompt_Implementation() const
 {
 	// The prompt is only drawn on the looking player's own machine

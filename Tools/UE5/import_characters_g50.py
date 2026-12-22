@@ -2,6 +2,7 @@
 G-50: the new bodies (4 prisoners, the second guard, the ship traders) and DT_CharacterLooks.
 
   body [names]   SourceArt/Art/Characters/G50/SK_*.fbx on the shared V3 skeletons, their pictures, a material instance, far versions
+  arms           G-55: textures and material of the arm wrestling arms
   idle [names]   Anim_Trader_*_Idle.fbx
   table          DT_CharacterLooks from Tools/UE5/looks_g50.json
 
@@ -183,6 +184,25 @@ def do_body(names):
             [q.get_editor_property("material_interface").get_name() for q in sk.get_editor_property("materials")] + [sub.get_num_verts(sk, i) for i in range(sub.get_lod_count(sk))]))
 
 
+def do_arms(_):
+    """G-55: the arm wrestling arms (SK_ArmW_*) still have V3's UVs; Koca's G-54 sheet, smaller, stays for them alone."""
+    n = "Koca_WrestleArms"
+    p = "%s/MI_%s" % (D, n)
+    mi = unreal.load_asset(p) if EAL.does_asset_exist(p) else TOOLS.create_asset("MI_" + n, D, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+    MEL.set_material_instance_parent(mi, master())
+    for k in ("BC", "N", "ORM"):
+        t = task(SRC + "Textures/T_%s_%s.png" % (n, k), "T_%s_%s" % (n, k), D + "/Textures")
+        if k != "BC":
+            t.set_editor_property("srgb", False)
+            t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if k == "N" else unreal.TextureCompressionSettings.TC_MASKS)
+        t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+        EAL.save_loaded_asset(t, only_if_is_dirty=False)
+        MEL.set_material_instance_texture_parameter_value(mi, k, t)
+    MEL.update_material_instance(mi)
+    EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+    log("MI_" + n)
+
+
 def do_idle(names):
     for f in sorted(glob.glob(SRC + "Anim_*.fbx")):
         n = os.path.basename(f)[:-4]
@@ -212,7 +232,7 @@ def do_table(_):
         folder, body = q.get("folder", D), q["body"]
         row = dict(Name=name, Mesh=ref("%s/SK_%s" % (folder, body)), Material=ref(q.get("material") or "%s/MI_%s" % (folder, body)))
         if name.startswith("Prisoner"):
-            row["ArmMaterial"] = row["Material"]
+            row["ArmMaterial"] = ref(q["arm_material"]) if q.get("arm_material") else row["Material"]
             row.update(CardAt=v(q["card_at"]), CardNormal=v(q["card_normal"]), CardUp=v(q["card_up"]), HeadlampShift=v(q.get("headlamp_shift", (0, 0, 0))))
         rows.append(row)
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
@@ -221,7 +241,7 @@ def do_table(_):
 
 
 if __name__ == "__main__":
-    steps = {"mat": do_mat, "tex": do_tex, "body": do_body, "idle": do_idle, "table": do_table}
+    steps = {"mat": do_mat, "tex": do_tex, "body": do_body, "arms": do_arms, "idle": do_idle, "table": do_table}
     names = [w for w in sys.argv[1:] if w not in steps]
     for w in sys.argv[1:]:
         if w in steps:

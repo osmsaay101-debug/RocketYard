@@ -241,7 +241,9 @@ private:
 	void ApplyToolLevelEffects();
 	bool ShouldShowToolOnBody() const;
 	USceneComponent* GetCatchParent() const;
-	void UpdateFirstPersonArm();
+	void UpdateFirstPersonArm(float DeltaSeconds);
+	/** G-55: the living hands of the own view, on the tool or free */
+	void UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool);
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
 	/** Server: the swing's trace and its effect on what it hits, run when the blow lands */

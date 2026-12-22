@@ -1,0 +1,240 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/PoseableMeshComponent.h"
+#include "Core/InteractableInterface.h"
+#include "Player/RYHandRig.h"
+#include "RYFirstPersonHands.generated.h"
+
+class ACH_Prisoner;
+
+/** G-55: where the tool is held right now, everything in camera space (cm) */
+struct FRYToolHold
+{
+	FVector Grip = FVector::ZeroVector;      // the point of the handle in the right fist
+	FVector Shaft = FVector::UpVector;       // along the handle, towards the tool's head (the thumb's side)
+	FVector Elbow = FVector::ZeroVector;     // the right forearm comes from here; the left one from the mirrored place
+	FVector OtherGrip = FVector::ZeroVector; // the left hand: further up the handle, or the knob of the reel's crank
+	FVector OtherAxis = FVector::UpVector;
+	bool bOtherOnCrank = false;
+	float HandScale = 1.f;                   // tools are drawn small and near; the hands have to be as small
+};
+
+/**
+ * G-55: the two living hands of the own first-person view.
+ *
+ * Only looks: nothing here is replicated and nothing waits for it. The tools component calls UpdateHands once per frame,
+ * after it has moved the tool, and only on the machine that looks through this prisoner's eyes; other pawns never pay
+ * for it and the component itself never ticks.
+ *
+ * "Hand space" is camera space divided by the size of the hands. The picture of something at the camera's own place does not
+ * depend on its scale, so the size can change with what is held (a tool drawn at a third of its size, a real ball)
+ * without anybody seeing it.
+ */
+UCLASS(ClassGroup = (RocketYard))
+class ROCKETYARD_API URYFirstPersonHands : public UPoseableMeshComponent
+{
+	GENERATED_BODY()
+
+public:
+	URYFirstPersonHands(const FObjectInitializer& ObjectInitializer);
+
+	/** The hand mesh is there and has all bones. Without it the old static arms stay in use. */
+	bool IsUsable() const { return Rig.IsValid(); }
+
+	/** Another arm mesh with the bones of the prisoner's skeleton */
+	void SetHandMesh(USkeletalMesh* Mesh);
+
+	/** Once per frame, after the tool has moved. Tool: null = none in the hand */
+	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool);
+
+	/** Something big is held between both hands: called every frame by the thing itself, ends when the calls end.
+	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. */
+	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize);
+
+	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
+	 *  it never delays or decides anything. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
+	void PlayGesture(ERYHandGesture Gesture, FVector WorldTarget);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Hands")
+	bool IsGesturing() const { return Hands[0].Gesture != ERYHandGesture::None || Hands[1].Gesture != ERYHandGesture::None; }
+
+	virtual FBoxSphereBounds CalcBounds(const FTransform& LocalToWorld) const override;
+
+protected:
+	/** Size of the empty hands: small and near, so that they do not stick in walls (the picture is the same at any size) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands", meta = (ClampMin = "0.1", ClampMax = "1.5"))
+	float EmptyHandScale = 0.55f;
+
+	// ---- empty hands; hand space, right hand (the left one is the mirror image). x forward, y right, z up
+	/** The wrist of a resting hand: just below the edge of the view */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector RestWrist = FVector(36.0, 27.0, -34.0);
+
+	/** Added while walking / while running */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector WalkLift = FVector(1.0, -0.5, 2.0);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector RunLift = FVector(3.0, -2.0, 9.0);
+
+	/** Size of the swing (forward, sideways, up) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector WalkSwing = FVector(2.5, 0.5, 0.8);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector RunSwing = FVector(9.0, 3.0, 4.5);
+
+	/** Distance for one swing of both arms, walking (cm); a run takes longer steps */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty", meta = (ClampMin = "20.0"))
+	float StrideLength = 170.f;
+
+	/** Full walk and full run (cm/s) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector2D WalkRunSpeed = FVector2D(300.0, 600.0);
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	float BreathSize = 0.45f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	float LandingDip = 0.09f;
+
+	/** How far the hands lag behind a fast look (cm per degree) and at most */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Empty")
+	FVector2D LookLag = FVector2D(0.5, 3.0);
+
+	// ---- the arm
+	/** Where the right shoulder is when the hand is near (hand space) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
+	FVector ShoulderAnchor = FVector(0.0, 32.0, -62.0);
+
+	/** Which way the right elbow points (camera axes) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
+	FVector ElbowPole = FVector(-0.25, 0.6, -0.8);
+
+	/** Height of the lower edge of the view per cm of distance (0.56 at 90 degrees and 16:9), with room for a wider view */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
+	float ViewEdge = 0.75f;
+
+	/** The shoulder stays this far below that edge (cm) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm")
+	float ShoulderMargin = 12.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Arm", meta = (ClampMin = "1.0", ClampMax = "2.0"))
+	float MaxArmStretch = 1.5f;
+
+	// ---- blending
+	/** How fast a hand settles after a change of what it does (1/s) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Blend", meta = (ClampMin = "1.0"))
+	float SettleRate = 15.f;
+
+	/** How fast the fingers close and open (1/s), and how much later each next finger starts (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Blend", meta = (ClampMin = "1.0"))
+	float FingerRate = 26.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Blend", meta = (ClampMin = "0.0", ClampMax = "0.1"))
+	float FingerDelay = 0.014f;
+
+	// ---- gestures
+	/** Nearest and furthest point a gesture touches (hand space, cm from the eye) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	FVector2D GestureReach = FVector2D(30.0, 66.0);
+
+	/** Where the right shoulder is while the hand reaches (hand space) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	FVector GestureAnchor = FVector(-22.0, 34.0, -42.0);
+
+	/** How much the fingers of a reaching hand point up */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	float GestureRise = 0.58f;
+
+	// ---- things between both hands
+	/** Something wider than twice this is held from below */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Carry")
+	float WidestGrip = 24.f;
+
+private:
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim };
+
+	/** Where a hand belongs: hand space, view axes */
+	struct FGoal
+	{
+		EMode Mode = EMode::Hidden;
+		ERYHandPose Pose = static_cast<ERYHandPose>(0);
+		FVector Wrist = FVector::ZeroVector;
+		FQuat Turn = FQuat::Identity; // reference axes -> view axes
+		FVector Anchor = FVector::ZeroVector;
+	};
+
+	struct FHand
+	{
+		EMode Mode = EMode::Hidden;
+		// The way from the goal to where the hand was when the goal jumped; dies away
+		FVector OffPos = FVector::ZeroVector;
+		FVector OffPosSpeed = FVector::ZeroVector;
+		FVector OffTurn = FVector::ZeroVector; // rotation vector
+		FVector OffTurnSpeed = FVector::ZeroVector;
+		FVector BasePos = FVector::ZeroVector; // last frame, without the gesture
+		FQuat BaseTurn = FQuat::Identity;
+		FVector Pos = FVector::ZeroVector;     // last frame, as shown
+		FQuat Turn = FQuat::Identity;
+
+		ERYHandPose Pose = static_cast<ERYHandPose>(0);
+		float PoseTime = 10.f;
+		FQuat From[FRYHandRig::NumTurns];
+		FQuat Now[FRYHandRig::NumTurns];
+
+		ERYHandGesture Gesture = ERYHandGesture::None;
+		float GestureTime = 0.f;
+		float GestureWeight = 0.f;
+		FVector GestureTarget = FVector::ZeroVector; // world
+		bool bFromHere = false;                      // a new gesture broke into an old one
+	};
+
+	ACH_Prisoner* Prisoner() const;
+	FTransform View() const;
+	void Hide();
+	void SetHandScale(float Scale);
+	/** What is between both hands (camera space); false = nothing */
+	bool FindHeldThing(FVector& OutMiddle, FVector& OutHalf);
+	FGoal ToolGoal(int32 Side, const FRYToolHold& Tool) const;
+	FGoal BetweenGoal(int32 Side, const FVector& Middle, const FVector& Half) const;
+	FGoal PropGoal(const class USceneComponent* Prop) const;
+	FGoal EmptyGoal(int32 Side) const;
+	FGoal SwimGoal(int32 Side) const;
+	void UpdateBody(float DeltaSeconds);
+	void ApplyGoal(int32 Side, const FGoal& Goal, float DeltaSeconds);
+	/** Moves Pos and Turn towards the thing touched; returns the pose the fingers should have */
+	ERYHandPose ApplyGesture(int32 Side, ERYHandPose Pose, float DeltaSeconds);
+	void SetPose(FHand& Hand, ERYHandPose Pose);
+	void BlendFingers(int32 Side, float DeltaSeconds);
+	void WriteBones(const FVector (&Anchors)[2]);
+
+	FRYHandRig Rig;
+	TArray<FTransform> Bones; // component space, kept to spare an allocation per frame
+	FHand Hands[2];
+	float HandScale = 1.f;
+
+	// The body's movement (empty hands)
+	float Clock = 0.f;
+	float StridePhase = 0.f;
+	float Walk = 0.f;
+	float Run = 0.f;
+	float FallSpeed = 0.f;
+	bool bWasInAir = false;
+	FVector Dip = FVector::ZeroVector;
+	FVector DipSpeed = FVector::ZeroVector;
+	FVector Lag = FVector::ZeroVector;
+	FRotator LastLook = FRotator::ZeroRotator;
+
+	// HoldBetweenHands
+	FTransform HeldInView = FTransform::Identity;
+	FVector HeldHalf = FVector::ZeroVector;
+	uint64 HeldFrame = 0;
+	// Size of an ordinary carried actor, measured once
+	TWeakObjectPtr<AActor> MeasuredActor;
+	FBox MeasuredBox = FBox(ForceInit);
+
+	friend class FRYHandsTest;
+};

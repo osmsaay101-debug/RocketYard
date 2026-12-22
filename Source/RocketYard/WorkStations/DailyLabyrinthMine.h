@@ -118,6 +118,7 @@ public:
 	/** [E]: installs a timber support piece on an unstable pocket, or rings the elevator bell to generate a new day's cave. */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override { return FText::GetEmpty(); }
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	FText GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const;
 
 	/** Server: pickaxe hit on a diggable stone pocket. */

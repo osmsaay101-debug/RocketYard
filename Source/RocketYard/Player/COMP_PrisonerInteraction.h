@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Core/InteractableInterface.h"
 #include "COMP_PrisonerInteraction.generated.h"
 
 class ACH_Prisoner;
@@ -24,6 +25,10 @@ public:
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayShoveAnim();
+
+	/** G-55: an accepted use, seen from outside: the body reaches out. bLow: the thing lies below the knees */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_PlayReachAnim(ERYHandGesture Gesture, bool bLow);
 
 	/** The line the use key traces along (camera forward, InteractRange long). */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Interaction")
@@ -91,6 +96,26 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> BallThrowAnim;
 
+	/** G-55: one-shot body clips of a use; a missing one falls back to ReachAnim, without that nothing plays */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> ReachAnim;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> PickUpAnim;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> PressAnim;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> PullAnim;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TObjectPtr<UAnimSequence> GiveAnim;
+
+	/** G-55: lower than this above the feet he bends down for it (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float KneeHeight = 50.f;
+
+	/** G-55 server: shortest time between two reach clips of one prisoner (s) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	float ReachAnimInterval = 0.4f;
+
 	/** G-31: holding [G] this long is full power (s) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball")
 	float BallChargeTime = 1.2f;
@@ -106,6 +131,9 @@ protected:
 private:
 	ACH_Prisoner* Prisoner() const;
 	double NextShoveTime = 0.0;
+	double NextReachTime = 0.0;
+	/** G-55 owning client: his own hand goes to what he looks at, at once and whatever the server says */
+	void ReachLocally();
 
 	/** G-31: may this prisoner play with a ball right now */
 	bool CanPlayBall() const;

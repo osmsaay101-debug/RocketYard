@@ -21,6 +21,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
@@ -696,7 +697,9 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 		AwakeUntil = FMath::Max(AwakeUntil, GetWorld()->GetTimeSeconds() + 0.1);
 	}
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
-	const bool bArms = bOwnView && Info.ArmsScale > 0.f && !Info.bAtBelly;
+	// G-55: the living hands hold every find; the static pair is only the stand-in while their mesh is missing
+	URYFirstPersonHands* LivingHands = bOwnView && Holder->GetFirstPersonHands() && Holder->GetFirstPersonHands()->IsUsable() ? Holder->GetFirstPersonHands() : nullptr;
+	const bool bArms = bOwnView && !LivingHands && Info.ArmsScale > 0.f && !Info.bAtBelly;
 	if (Arms->IsVisible() != bArms)
 	{
 		Arms->SetVisibility(bArms);
@@ -717,6 +720,12 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 	const FVector Scale(1.0 - Flat * 0.45, 1.0 - Flat * 0.45, 1.0 + Flat);
 	const FTransform Shape(FRotator(0.f, Glow > 0.f ? Spin : 0.f, 0.f).Quaternion(), FVector(0.0, 0.0, Down - Down * Scale.Z), Scale);
 	Visual->SetWorldTransform(VisualRest * Shape * At);
+	if (LivingHands)
+	{
+		FVector Eye, Unused;
+		Holder->GetInteractionTrace(Eye, Unused);
+		LivingHands->HoldBetweenHands(At.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
+	}
 	if (bArms)
 	{
 		Arms->SetWorldLocationAndRotation(At.GetLocation(), At.GetRotation() * FRotator(0.f, -90.f, 0.f).Quaternion());

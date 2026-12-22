@@ -14,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -519,13 +520,16 @@ void ASportsBall::UpdateVisual()
 {
 	const ACH_Prisoner* Holder = GetHolder();
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
-	if (Hands->IsVisible() != bOwnView)
+	// G-55: the living hands hold it; the static pair is only the stand-in while their mesh is missing
+	URYFirstPersonHands* LivingHands = bOwnView && Holder->GetFirstPersonHands() && Holder->GetFirstPersonHands()->IsUsable() ? Holder->GetFirstPersonHands() : nullptr;
+	const bool bStaticHands = bOwnView && !LivingHands;
+	if (Hands->IsVisible() != bStaticHands)
 	{
-		if (bOwnView)
+		if (bStaticHands)
 		{
 			Hands->SetMaterial(0, Holder->GetArmMaterial()); // G-50: the holder's own skin and sleeves
 		}
-		Hands->SetVisibility(bOwnView);
+		Hands->SetVisibility(bStaticHands);
 	}
 	if (!Holder)
 	{
@@ -562,7 +566,14 @@ void ASportsBall::UpdateVisual()
 		}
 		const FQuat Tilt = View.GetRotation() * FRotator(14.f * Charge, 0.f, 0.f).Quaternion();
 		Visual->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, 35.f, 0.f).Quaternion());
-		Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());
+		if (LivingHands)
+		{
+			LivingHands->HoldBetweenHands(FTransform(View.GetRotation().Inverse() * Tilt, View.InverseTransformPosition(At)), FVector(BallRadius));
+		}
+		else
+		{
+			Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());
+		}
 	}
 	else if (const USkeletalMeshComponent* Mesh = Holder->GetMesh())
 	{

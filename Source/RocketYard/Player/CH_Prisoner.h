@@ -238,6 +238,9 @@ public:
 	/** G-50: the material of this prisoner's first-person arms; null: the mesh's own */
 	class UMaterialInterface* GetArmMaterial() const;
 
+	/** G-55: the hands of the own first-person view (they do nothing on other machines) */
+	class URYFirstPersonHands* GetFirstPersonHands() const { return FirstPersonHands; }
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Settings")
 	bool GetInvertMouseY() const { return bInvertMouseY; }
 
@@ -333,6 +336,10 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMeshComponent> ToolReelMesh;
+
+	/** G-55: the living hands of the own view; the static arm below is only the stand-in while their mesh is missing */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<class URYFirstPersonHands> FirstPersonHands;
 
 	/** Owner-only right arm that grips the held tool in first person */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
