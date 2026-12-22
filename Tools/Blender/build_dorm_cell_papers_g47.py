@@ -1,5 +1,5 @@
 """
-G-47: every printed or drawn paper in the cells (posters, drawings, photos, calendar, newspaper, cards, clock face) on one 2048 sheet.
+G-47, G-60: every printed or drawn paper in the cells (posters, drawings, photos, calendar, newspaper, cards, clock face, paintings, rug, boards) on one 4096 sheet.
 Written as a page and photographed by headless Edge -> SourceArt/Art/DormIsland/Textures/T_Dorm_CellDecor_Papers.png
 (only a source for the bake in build_dorm_cell_decor_g47.py, it is not imported). TILES: name -> x, y, width, height in pixels from the top left.
 
@@ -14,6 +14,7 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 PNG = os.path.normpath(os.path.join(HERE, "..", "..", "SourceArt", "Art", "DormIsland", "Textures", "T_Dorm_CellDecor_Papers.png"))
 EDGE = r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe"
+SHEET = 4096
 TILES = {
     "travel": (0, 0, 560, 800), "ball": (570, 0, 560, 800), "film": (1140, 0, 560, 800), "rules": (1710, 0, 338, 480), "clock": (1710, 490, 200, 200),
     "calendar": (0, 810, 400, 560), "rocket": (410, 810, 560, 400), "island": (980, 810, 480, 340), "news": (1470, 810, 430, 600),
@@ -21,12 +22,23 @@ TILES = {
     "photo3": (0, 1620, 190, 230), "photo4": (200, 1620, 190, 230), "face": (410, 1530, 300, 400), "letter": (720, 1630, 420, 300),
     "card1": (1230, 1420, 110, 160), "card2": (1350, 1420, 110, 160), "card3": (1470, 1420, 110, 160), "card4": (1590, 1420, 110, 160), "cardb": (1710, 1420, 110, 160),
     "label1": (1230, 1600, 400, 130), "label2": (1230, 1740, 400, 130), "label3": (1640, 1600, 400, 130), "book": (1640, 1740, 200, 290),
+    # G-60
+    "gala": (2060, 0, 1120, 1600), "plan": (3190, 0, 440, 620), "typed": (3640, 0, 330, 440), "handbill": (3640, 450, 380, 520), "worldmap": (3190, 980, 900, 600),
+    "tomato": (2060, 1610, 620, 870), "islandpaint": (2690, 1610, 900, 680), "music": (3600, 1610, 460, 330), "fish": (3600, 1950, 480, 330),
+    "kilim": (0, 2060, 1280, 800), "dart": (1290, 2060, 700, 700), "stilllife": (2690, 2300, 660, 540), "canvas1": (3360, 2300, 520, 660), "canvas2": (2810, 2850, 540, 420),
+    "gammon": (0, 2870, 900, 900), "globe": (910, 2870, 1024, 512), "wclock": (2060, 2490, 420, 420), "rec1": (2060, 2920, 240, 240), "rec2": (2310, 2920, 240, 240), "rec3": (2560, 2920, 240, 240),
+    "chalk": (3360, 2970, 400, 540), "liblist": (3770, 2970, 320, 230), "model": (3770, 3210, 320, 230), "buoy": (910, 3390, 1100, 110), "knots": (910, 3510, 700, 90), "plaklar": (1620, 3510, 400, 110),
+    "pen1": (910, 3630, 480, 200), "pen2": (1400, 3630, 480, 200), "pen3": (910, 3840, 480, 200), "note1": (2060, 3170, 170, 170), "note2": (2240, 3170, 170, 170), "note3": (2420, 3170, 170, 170), "note4": (2600, 3170, 170, 170),
+    "blueplan": (2060, 3350, 360, 270), "clip": (2430, 3350, 260, 340), "stk1": (2700, 3350, 200, 140), "stk2": (2910, 3350, 200, 140), "stk3": (3120, 3350, 200, 140),
+    "seed1": (2700, 3500, 160, 220), "seed2": (2870, 3500, 160, 220), "seed3": (3040, 3500, 160, 220), "cupplate": (2060, 3630, 240, 90), "boya": (3220, 3520, 240, 90),
+    "label4": (2060, 3730, 400, 130), "label5": (2470, 3730, 400, 130), "label6": (2880, 3730, 400, 130), "seed4": (3480, 3520, 160, 220), "seed5": (3650, 3520, 160, 220),
 }
 R = random.Random(7)
 
 
 def svg(name, body, bg="#e8dcc0", extra=""):
     x, y, w, h = TILES[name]
+    body = body.replace("ID_", name + "_")                                                # names inside one drawing must be its own
     return '<svg style="position:absolute;left:%dpx;top:%dpx" width="%d" height="%d" viewBox="0 0 %d %d"><rect width="100%%" height="100%%" fill="%s"/>%s</svg>' % (x, y, w, h, w, h, bg, body)
 
 
@@ -61,6 +73,7 @@ def person(x, y, s, c, h="#2a211a"):
 
 
 def page():
+    import math
     o = []
     # 1 travel poster
     rays = "".join('<path d="M280 300 L%d %d L%d %d Z" fill="#f3c566" opacity="0.55"/>' % (280 + 900 * c, 300 + 900 * s, 280 + 900 * c2, 300 + 900 * s2)
@@ -87,7 +100,6 @@ def page():
                  + '<g transform="translate(250,424) rotate(-14)"><circle r="34" fill="none" stroke="#2b4a8c" stroke-width="4" opacity=".7"/>' + T(0, 6, 15, "MÜDÜRLÜK", "#2b4a8c", "Arial Black", more='opacity=".75" textLength="58" lengthAdjust="spacingAndGlyphs"') + "</g>"
                  + '<path d="M40 440 q20 -30 36 0 t40 -6 t44 4" stroke="#1c2c6a" stroke-width="3" fill="none"/>', "#e6dfca"))
     # clock face
-    import math
     o.append(svg("clock", '<circle cx="100" cy="100" r="97" fill="#ece5cf"/>' + "".join(T(100 + 74 * math.sin(k * math.pi / 6), 111 - 74 * math.cos(k * math.pi / 6), 30, str(k), "#1d1d1d", "Georgia") for k in range(1, 13))
                  + '<path d="M100 100 L62 74" stroke="#111" stroke-width="7"/><path d="M100 100 L128 44" stroke="#111" stroke-width="5"/><path d="M100 100 L100 150" stroke="#b5342a" stroke-width="2.5"/><circle cx="100" cy="100" r="7" fill="#111"/>', "#d9cfb2"))
     # calendar: December, starts on a Tuesday; the days that are over are crossed out
@@ -158,7 +170,9 @@ def page():
     o.append(svg("label2", '<rect y="14" width="400" height="102" fill="#25506e"/><path d="M34 66 q46 -36 92 0 q-46 36 -92 0 l-22 -20 v40z" fill="#c9d3cf"/><circle cx="108" cy="60" r="4" fill="#111"/>' + T(262, 84, 54, "SARDALYA", "#f2e6c4", more='textLength="230" lengthAdjust="spacingAndGlyphs"'), "#d9c25a"))
     o.append(svg("label3", '<rect y="14" width="400" height="102" fill="#3f6a3f"/>' + T(200, 84, 58, "KURU FASULYE", "#f2e6c4", more='textLength="340" lengthAdjust="spacingAndGlyphs"'), "#e7d9ae"))
     o.append(svg("book", '<rect x="10" y="10" width="180" height="270" fill="none" stroke="#d9b75a" stroke-width="4"/>' + T(100, 84, 38, "KAÇIŞ", "#e9d9a4", "Georgia") + T(100, 122, 38, "SANATI", "#e9d9a4", "Georgia") + '<path d="M70 230 v-40 a30 34 0 0 1 60 0 v40z" fill="#d9b75a"/><path d="M84 230 v-60 M100 230 v-74 M116 230 v-60" stroke="#3b1d1a" stroke-width="5"/>', "#5c2a26"))
-    return '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#cfc4a8;position:relative;width:2048px;height:2048px">' + "".join(o)
+    import build_dorm_cell_papers_new_g60 as new
+    new.add(o)
+    return '<!doctype html><meta charset="utf-8"><body style="margin:0;background:#cfc4a8;position:relative;width:%dpx;height:%dpx">' % (SHEET, SHEET) + "".join(o)
 
 
 def build():
@@ -168,7 +182,7 @@ def build():
     f = os.path.join(d, "papers.html")
     open(f, "w", encoding="utf-8").write(page())
     subprocess.run([EDGE, "--headless=new", "--disable-gpu", "--hide-scrollbars", "--force-device-scale-factor=1", "--user-data-dir=" + os.path.join(d, "u"),
-                    "--window-size=2048,2048", "--screenshot=" + PNG, "file:///" + f.replace("\\", "/")], check=True, timeout=60)
+                    "--window-size=%d,%d" % (SHEET, SHEET), "--screenshot=" + PNG, "file:///" + f.replace("\\", "/")], check=True, timeout=60)
     for _ in range(40):                                                            # Edge goes on in the background
         if os.path.exists(PNG) and os.path.getsize(PNG) > 1000:
             break

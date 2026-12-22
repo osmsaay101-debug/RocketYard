@@ -1,10 +1,15 @@
 """
-G-47: SM_Dorm_CellDecor, the lived-in things of all 8 dorm cells in one mesh, in the building's own coordinates.
+G-47, G-60: the lived-in things of the 8 dorm cells in two meshes, in the building's own coordinates.
+  SM_Dorm_CellDecor   cells 1-4 and the corridor      SM_Dorm_CellDecorB   cells 5-8
 
-Every kind of thing is built ONCE on a shelf of its own ("library"), baked into one 2048 atlas, and then copied to its places,
-so eight cells of clutter cost one texture set and one draw call. What stands where: CELLS at the end.
+Every thing stands in ONE place only (check() stops the build otherwise), every cell has its own character: CELLS at the end.
+Things are built on a shelf of their own ("library"); each mesh bakes the things it carries into its own 2048 atlas.
+The things of G-60 are in build_dorm_cell_decor_new_g60.py, the printed papers in build_dorm_cell_papers_g47.py (run that first).
 
-  blender -b --python-exit-code 1 --python Tools/Blender/build_dorm_cell_decor_g47.py        (papers first: build_dorm_cell_papers_g47.py)
+  blender -b --python-exit-code 1 --python Tools/Blender/build_dorm_cell_decor_g47.py [-- A | B]     bake and export (both, or one)
+      -- show <names>        pictures of single things, eight on a sheet, nothing is baked or written
+      -- rooms <numbers>     pictures of whole cells with the building and the furniture, not baked
+      -- baked <numbers>     the same pictures with the finished meshes and their textures
 
 Building frame (metres, Blender): cells start at x0 = -8.4, -4.4, -0.4, 3.6; cells 1-4 on the +Y side, 5-8 on the -Y side (Unreal flips Y).
 In a cell: u = x - x0 (0.10 .. 3.90), v = |y| (bars at 1.6, outer wall face at 5.16). Bed u .16-2.08 v 4.22-5.10, toilet u 3.24 v 4.62, sink u .12-.58 v 2.40-3.10.
@@ -20,7 +25,8 @@ from mathutils import Matrix, Vector, noise
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_dorm_cell_props_g47 as pr
 import dorm_detail_kit as kit
-from build_dorm_cell_papers_g47 import PNG, TILES
+import build_dorm_cell_decor_new_g60 as new
+from build_dorm_cell_papers_g47 import PNG, SHEET, TILES
 from dorm_detail_kit import Asset, lin, style
 
 PI = math.pi
@@ -42,11 +48,11 @@ style("chess_black", kind="plain", a="#38241A", b="#281A13", under="#6B4A34", we
 style("saz_wood", like="wood_dark", a="#8A5328", b="#643A1B", under="#B98A55", wear=0.3, rough=0.4, bump=0.15, dust=0.2)
 style("mop_yarn", kind="plain", a="#8F897B", b="#6C675B", under="#A9A393", wear=0.3, rough=1.0, bump=0.6, dust=0.2, streaks=0.0)
 style("tape", kind="plain", a="#C9B988", b="#B3A271", under="#C9B988", wear=0.0, rough=0.5, bump=0.05, dust=0.0, streaks=0.0)
-kit.STYLES["papers"] = dict(kind="papers")
+kit.STYLES["papers"] = kit.STYLES["prints"] = dict(kind="papers")
 
 
-def papers_material():
-    m = bpy.data.materials.new("papers")
+def papers_material(name="papers"):
+    m = bpy.data.materials.new(name)
     m.use_nodes = True
     nt = m.node_tree
     N, L = nt.nodes, nt.links
@@ -62,7 +68,13 @@ def papers_material():
     b = N.new("ShaderNodeBump")
     b.inputs["Distance"].default_value, b.inputs["Strength"].default_value = 0.0012, 0.7
     L.new(b.outputs[0], bs.inputs["Normal"])
-    l = pr.Layer("papers")
+    l = pr.Layer(name)
+    if name == "prints":                                                          # paint, cloth and good posters: only a little dirt
+        l.paint(l.ramp(l.pos, -9.0, -8.0), "#E2DCCB", 1.0, "MULTIPLY")
+        l.paint(l.ramp(l.noise(5.0, 6.0, 0.62), 0.40, 0.8), "#A98F60", 0.22, "MULTIPLY")
+        l.paint(l.ramp(l.noise(34.0, 8.0, 0.75), 0.62, 0.70), "#6B5636", 0.28)
+        L.new(l.noise(9.0, 5.0, 0.65), b.inputs["Height"])
+        return
     l.paint(l.ramp(l.pos, -9.0, -8.0), "#BDB299", 1.0, "MULTIPLY")                                  # not whiter than the walls
     creases = l.noise(9.0, 5.0, 0.65)
     L.new(creases, b.inputs["Height"])
@@ -96,19 +108,32 @@ pr.LAYERS.update({"shirt": lay_shirt, "towel": lay_towel})
 class Library(pr.Prop):
     """thing("name") opens a new shelf place; everything added after it belongs to that thing. z0: height it is baked at (dust comes from the floor)."""
 
-    def __init__(self):
-        Asset.__init__(self, NAME, seed=47)
+    def __init__(self, name=NAME):
+        Asset.__init__(self, name, seed=47)
+        self.tiles = {}                                                           # printed tile -> the thing it belongs to
         self.grp = self.bm.faces.layers.int.new("grp")
         self.iuv = self.bm.verts.layers.float_vector.new("iuv")
         self.things, self.o, self.g, self.tris = {}, Vector(), 0, {}
         self.keep_pc = False
 
     def thing(self, name, z0=1.0):
+        if name in self.things:
+            raise SystemExit("two things are called " + name)
+        self.close()
         self.g = len(self.things) + 1
         k = self.g - 1
         self.o = Vector((0, k * 1.6, z0))
         self.things[name] = (self.g, self.o.copy())
         self.density = 1.0
+
+    def close(self):
+        """every printed picture belongs to one thing only"""
+        if self.things:
+            me = list(self.things)[-1]
+            for t in new.USED:
+                if self.tiles.setdefault(t, me) != me:
+                    raise SystemExit("the picture %s hangs in %s and in %s" % (t, self.tiles[t], me))
+        new.USED.clear()
 
     def add(self, tmp, mat, loc=(0, 0, 0), rot=(0, 0, 0), smooth=False, pc=None, iuv=None):
         n, vs = len(tmp.faces), list(tmp.verts)
@@ -131,6 +156,7 @@ class Library(pr.Prop):
     def paper(self, tile, w, loc=(0, 0, 0), rot=(0, 0, 0), curl=0.012, tape=True, n=(4, 5), density=1.5, bend=None):
         """A sheet that hangs on a wall: local x out of the wall, y to the reader's right... seen from +x the right side is +y."""
         x, y, pw, ph = TILES[tile]
+        new.USED.add(tile)
         h = w * ph / pw
         t, g = bmesh.new(), []
         R = rot if isinstance(rot, Matrix) else __import__("mathutils").Euler(rot).to_matrix().to_4x4()
@@ -142,7 +168,7 @@ class Library(pr.Prop):
                 e = max(abs(2 * a - 1), 0.0) ** 4 * abs(2 * b - 1) ** 4
                 q = 0.002 + curl * e * (0.35 if b > 0.5 else 1.0) + 0.0025 * noise.noise(Vector((a * 3 + x, b * 4, y)))
                 v = t.verts.new((max(0.001, q), (a - 0.5) * w, (b - 0.5) * h) if bend is None else bend(a, b, w, h))
-                uv[v] = ((x + 1 + a * (pw - 2)) / 2048, 1 - (y + ph - 1 - b * (ph - 2)) / 2048, 0)
+                uv[v] = ((x + 1 + a * (pw - 2)) / SHEET, 1 - (y + ph - 1 - b * (ph - 2)) / SHEET, 0)
                 row.append(v)
             g.append(row)
         fs = []
@@ -154,7 +180,7 @@ class Library(pr.Prop):
         t.normal_update()
         old = self.density
         self.density = density
-        self.flat_add(t, "papers", loc, R, iuv=lambda v: uv[v])
+        self.flat_add(t, new.ink(tile), loc, R, iuv=lambda v: uv[v])
         if tape:
             for a, b in ((0, 1), (1, 1), (0, 0), (1, 0))[:4 if tape is True else tape]:
                 t = bmesh.new()
@@ -242,14 +268,15 @@ def book(a, x, y, z, w, h, d, mat, lean=0.0, flat=0.0, title=False):
 
 
 def tin(a, x, y, z, r, h, tile=None, lid=True, turn=0.0):
-    a.lathe([(0.0, 0.0), (r * 0.95, 0.0), (r, 0.002), (r, 0.006), (r * 0.975, 0.008), (r * 0.975, h - 0.008), (r, h - 0.006), (r, h - 0.001), (r * 0.94, h), (r * 0.92, h - 0.004)] + ([(0.0, h - 0.004)] if lid else [(r * 0.92, 0.006), (0.0, 0.006)]), (x, y, z), "tin", segs=12)
+    a.lathe([(0.0, 0.0), (r * 0.95, 0.0), (r, 0.002), (r, 0.006), (r * 0.975, 0.008), (r * 0.975, h - 0.008), (r, h - 0.006), (r, h - 0.001), (r * 0.94, h), (r * 0.92, h - 0.004)] + ([(0.0, h - 0.004)] if lid else [(r * 0.92, 0.006), (0.0, 0.006)]), (x, y, z), "tin", rot=(0, 0, turn), segs=13)
     if tile:
         tx, ty, tw, th = TILES[tile]
+        new.USED.add(tile)
         t, seg, uv, span = bmesh.new(), 16, {}, 2 * PI
         G = [[t.verts.new((r * 0.985 * math.cos(turn + span * (i / seg - 0.5)), r * 0.985 * math.sin(turn + span * (i / seg - 0.5)), zz)) for i in range(seg + 1)] for zz in (0.010, h - 0.010)]
         for j, row in enumerate(G):
             for i, v in enumerate(row):
-                uv[v] = ((tx + 1 + (tw - 2) * i / seg) / 2048, 1 - (ty + (th - 1 if j == 0 else 1)) / 2048, 0)
+                uv[v] = ((tx + 1 + (tw - 2) * i / seg) / SHEET, 1 - (ty + (th - 1 if j == 0 else 1)) / SHEET, 0)
         for i in range(seg):
             t.faces.new((G[0][i], G[0][i + 1], G[1][i + 1], G[1][i])).smooth = True
         a.density = 1.3
@@ -257,20 +284,17 @@ def tin(a, x, y, z, r, h, tile=None, lid=True, turn=0.0):
         a.density = 1.0
 
 
-def library():
-    a = Library()
+def library(name=NAME):
+    a = Library(name)
     W = "wood_weathered"
     # -- walls: x out of the wall, y along it, z up; the origin lies on the wall
-    for n, w in (("travel", 0.44), ("ball", 0.44), ("film", 0.42), ("rules", 0.27), ("rocket", 0.36), ("island", 0.34), ("news", 0.30), ("tally", 0.26), ("face", 0.21), ("letter", 0.21)):
+    for n, w in (("travel", 0.53), ("ball", 0.53), ("film", 0.53), ("rules", 0.34), ("rocket", 0.46), ("island", 0.44), ("news", 0.35), ("tally", 0.34), ("face", 0.28), ("letter", 0.31)):
         a.thing(n)
         a.paper(n, w, curl=0.016 if w > 0.4 else 0.010, tape=3 if n in ("ball", "news") else True, n=(4, 5) if w > 0.4 else (3, 4), density=1.45 if w > 0.4 else 1.7)
     a.thing("calendar")
-    a.box((0.006, 0.262, 0.030), (0.004, 0, 0.168), "cloth_brown", bevel=0.001)
-    a.paper("calendar", 0.25, tape=False, curl=0.014, density=1.7, n=(3, 5))
-    a.cyl(0.003, 0.02, (0.008, 0, 0.176), "steel_rusty", rot=(0, PI / 2, 0), segs=6)
-    a.thing("photos")
-    for i, (n, y, z, r) in enumerate((("photo1", -0.10, 0.07, 0.06), ("photo2", 0.075, 0.085, -0.09), ("photo3", -0.085, -0.10, -0.05), ("photo4", 0.09, -0.085, 0.08))):
-        a.paper(n, 0.13, (0.001 * i, y, z), rot=(r, 0, 0), curl=0.012, tape=2 if i % 2 else 1, n=(2, 3), density=1.9)
+    a.box((0.006, 0.312, 0.030), (0.004, 0, 0.203), "cloth_brown", bevel=0.001)
+    a.paper("calendar", 0.30, tape=False, curl=0.014, density=1.7, n=(3, 5))
+    a.cyl(0.003, 0.02, (0.008, 0, 0.211), "steel_rusty", rot=(0, PI / 2, 0), segs=6)
     a.thing("shelf")
     a.density = 0.85                                                          # z = 0: its top
     a.box((0.185, 0.62, 0.022), (0.094, 0, -0.011), W, bevel=0.003, warp=0.002, cuts=1)
@@ -434,7 +458,7 @@ def library():
         a.cyl(0.070, 0.012, (0, s * 0.245 - s * 0.066, 0.082), "concrete", rot=q, segs=14)
     a.thing("mop", 0.0)
     a.density = 0.8                                                       # stands in a corner, wall behind it at x = 0
-    a.lathe([(0.0, 0.010), (0.105, 0.010), (0.110, 0.0), (0.118, 0.0), (0.146, 0.262), (0.153, 0.264), (0.155, 0.274), (0.147, 0.276), (0.142, 0.262), (0.128, 0.150), (0.0, 0.150)], (0.21, 0, 0), "paint_blue", segs=24)
+    a.lathe([(0.0, 0.010), (0.105, 0.010), (0.110, 0.0), (0.118, 0.0), (0.146, 0.262), (0.153, 0.264), (0.155, 0.274), (0.147, 0.276), (0.142, 0.262), (0.128, 0.150), (0.0, 0.150)], (0.21, 0, 0), "paint_blue", segs=20)
     a.lathe([(0.0, 0.0), (0.129, 0.0)], (0.21, 0, 0.158), "dirty_water", segs=20)
     a.tube([(0.21, -0.150, 0.250), (0.24, -0.158, 0.21), (0.30, -0.10, 0.165), (0.325, 0.0, 0.150), (0.30, 0.10, 0.165), (0.24, 0.158, 0.21), (0.21, 0.150, 0.250)], 0.0035, "steel_rusty", segs=6, smooth_path=2)
     M = Matrix.Translation((0.245, 0.02, 0.165)) @ Matrix.Rotation(-0.165, 4, "Y") @ Matrix.Rotation(0.10, 4, "X")
@@ -443,7 +467,7 @@ def library():
     for k in range(16):
         q, r = k * 2 * PI / 16, a.rng.uniform(0.055, 0.105)
         c, s = math.cos(q), math.sin(q)
-        a.tube([(0.245 + 0.018 * c, 0.02 + 0.018 * s, 0.205), (0.24 + r * 0.7 * c, 0.02 + r * 0.7 * s, 0.200), (0.225 + r * c, 0.015 + r * s, 0.168)], 0.009, "mop_yarn", segs=5, smooth_path=2)
+        a.tube([(0.245 + 0.018 * c, 0.02 + 0.018 * s, 0.205), (0.24 + r * 0.7 * c, 0.02 + r * 0.7 * s, 0.200), (0.225 + r * c, 0.015 + r * s, 0.168)], 0.009, "mop_yarn", segs=4, smooth_path=2)
 
     # -- on a shelf or a crate: z = 0 the board, x to the front
     a.thing("books")
@@ -466,7 +490,7 @@ def library():
     tin(a, 0.012, 0.090, 0.0, 0.043, 0.052, "label2", turn=-0.2)
     tin(a, 0.006, 0.094, 0.0525, 0.043, 0.052, "label2", turn=0.35)
     a.thing("opentin")                                                        # spoons and a pencil in an old tin
-    tin(a, 0, 0, 0, 0.037, 0.095, "label1", lid=False, turn=2.0)
+    tin(a, 0, 0, 0, 0.037, 0.095, "label6", lid=False, turn=0.3)
     for x1, y1, x2, y2, m in ((0.01, -0.02, -0.020, 0.032, "steel"), (-0.015, 0.0, 0.024, -0.034, "steel"), (0.0, 0.02, 0.028, 0.030, "paint_yellow")):
         a.tube([(x1, y1, 0.010), (x2, y2, 0.125), (x2 * 1.2, y2 * 1.2, 0.150)], 0.0033, m, segs=6)
         if m == "steel":
@@ -478,11 +502,12 @@ def library():
     q = Matrix.Rotation(PI / 2, 4, "Y")
     a.lathe([(0.0, -0.028), (0.044, -0.028), (0.050, -0.022), (0.050, 0.020), (0.053, 0.024), (0.050, 0.028), (0.045, 0.0265)], (0, 0, 0.064), "paint_green", rot=q, segs=20)
     tx, ty, tw, th = TILES["clock"]
+    new.USED.add("clock")
     t = bmesh.new()
     vs = [t.verts.new((0.0245, 0.0465 * math.cos(k * PI / 8), 0.0465 * math.sin(k * PI / 8))) for k in range(16)]
     t.faces.new(vs)
     a.density = 1.8
-    a.flat_add(t, "papers", (0, 0, 0.064), Matrix.Identity(4), iuv=lambda v: ((tx + 100 + v.co.y / 0.0465 * 96) / 2048, 1 - (ty + 100 - v.co.z / 0.0465 * 96) / 2048, 0))
+    a.flat_add(t, "papers", (0, 0, 0.064), Matrix.Identity(4), iuv=lambda v: ((tx + 100 + v.co.y / 0.0465 * 96) / SHEET, 1 - (ty + 100 - v.co.z / 0.0465 * 96) / SHEET, 0))
     a.density = 1.0
     for s in (-1, 1):
         a.tube([(0.0, s * 0.026, 0.024), (0.0, s * 0.040, 0.004)], 0.004, "brass_old", segs=6)
@@ -535,7 +560,7 @@ def library():
     a.lathe([(0.0, 0.0), (0.020, 0.0), (0.024, 0.008), (0.0235, 0.022), (0.017, 0.040), (0.0195, 0.056), (0.0, 0.056)], (0.055, 0.085, 0.005), "tea", segs=14)
     a.lathe([(0.0193, 0.054), (0.025, 0.074), (0.0235, 0.074), (0.018, 0.0565)], (0.055, 0.085, 0.005), "glassy", segs=14)
     a.thing("plant")
-    tin(a, 0, 0, 0, 0.062, 0.120, "label1", lid=False, turn=0.4)
+    tin(a, 0, 0, 0, 0.062, 0.120, "label4", lid=False, turn=0.4)
     a.lathe([(0.057, 0.0), (0.03, 0.006), (0.0, 0.010)], (0, 0, 0.098), "soil", segs=12)
     t = bmesh.new()
     for s in range(6):
@@ -563,6 +588,8 @@ def library():
     kit.HOLD = True
     a.add(t, "leaf")
     kit.HOLD = False
+    new.add_things(a, tin, book)
+    a.close()
     return a
 
 
@@ -583,48 +610,70 @@ def at(n, u, v, z=0.0, yaw=0.0):                                             # y
     return ("F", n, u, v, z, yaw)
 
 
-def shelf(v, z, *things):                                                    # on the wall above the pillow; things: (name, metres along the shelf, turn)
-    return [wall_l("shelf", v, z)] + [("L", n, v + d, z, 0.0, 0.095, t) for n, d, t in things]
+def shelf(kind, v, z, *things):                                              # on the wall above the pillow; things: (name, metres along the shelf, turn)
+    return [wall_l(kind, v, z)] + [("L", n, v + d, z, 0.0, 0.095, t) for n, d, t in things]
 
 
 def line(v, *things):
     return [wall_h("line", v, 2.08)] + [("H", n, v + d, 2.08 + 0.010 - 0.050 * (1 - d * d), 0.0, 0.168) for n, d in things]
 
 
-CR = 0.40                                                                    # crate top
 CELLS = {
-    1: shelf(4.35, 1.50, ("radio", -0.12, 0), ("jar", 0.22, 0)) + [wall_o("travel", 1.86, 1.70, 0.02), wall_l("calendar", 3.52, 1.62), wall_h("news", 2.25, 1.55, -0.04), wall_h("island", 2.72, 1.62, 0.03),
-        wall_h("photos", 3.35, 1.55), at("locker", 3.70, 2.75, 0, "in"), at("bookpile", 3.70, 2.55, 0.395, "in"), at("slippers", 1.25, 4.10, 0, 0.2)],
-    2: shelf(4.35, 1.50, ("tins", -0.12, 0), ("clock", 0.17, 0.15)) + line(3.0, ("shirt", -0.35), ("towel", 0.42)) + [wall_o("ball", 1.95, 1.72, -0.02), wall_o("rules", 3.25, 1.83), wall_l("face", 3.50, 1.60, 0.04),
-        at("crate", 1.55, 2.00, 0, 0.08), at("chess", 1.55, 2.00, CR, 0.2), at("slippers", 0.75, 4.12, 0, -0.5)],
-    3: shelf(4.40, 1.50, ("books", -0.10, 0)) + [wall_o("film", 1.85, 1.70, 0.015), wall_o("letter", 3.20, 1.76, -0.05), wall_h("photos", 2.30, 1.60, 0.02), wall_h("tally", 2.95, 1.58, 0.03), at("saz", 0.10, 3.55, 0, "L"),
-        at("locker", 3.70, 2.65, 0, "in"), at("tea", 3.70, 2.65, 0.395, "in"), at("slippers", 1.45, 4.12, 0, 0.1)],
-    4: shelf(4.35, 1.50, ("plant", 0.17, 0), ("opentin", -0.12, 0)) + line(3.05, ("towel", -0.45), ("shirt", 0.30)) + [wall_o("rocket", 1.75, 1.72, -0.03), wall_o("photos", 2.28, 1.66, 0.03), wall_o("face", 3.20, 1.80, 0.02),
-        wall_l("rules", 3.50, 1.62, 0.01), at("crate", 1.60, 2.00, 0, -0.10), at("cards", 1.60, 2.00, CR, 0.1), at("slippers", 0.85, 4.12, 0, 0.4)],
-    5: shelf(4.35, 1.50, ("plant", -0.18, 1.0), ("bookpile", 0.10, 0)) + [wall_o("ball", 1.80, 1.70, 0.025), wall_l("calendar", 3.52, 1.62), wall_h("tally", 2.35, 1.60, -0.04), wall_h("rocket", 2.95, 1.62, 0.02),
-        at("locker", 3.70, 2.70, 0, "in"), at("radio", 3.70, 2.75, 0.395, "in"), at("slippers", 1.35, 4.12, 0, -0.2)],
-    6: shelf(4.35, 1.50, ("tins", 0.12, 0)) + line(3.0, ("towel", -0.30), ("towel", 0.30)) + [wall_o("travel", 1.95, 1.71, -0.02), wall_o("news", 3.22, 1.85, 0.03), wall_l("letter", 3.50, 1.58, -0.04),
-        at("crate", 1.50, 2.00, 0, 0.05), at("tea", 1.50, 2.00, CR, 0.4), at("dumbbell", 2.15, 1.86, 0, 1.45)],
-    7: shelf(4.40, 1.50, ("books", 0.10, 0), ("clock", -0.17, 0.2)) + [wall_o("film", 1.90, 1.70, -0.02), wall_o("island", 3.20, 1.78, -0.03), wall_h("news", 2.20, 1.62, 0.03), wall_h("face", 2.60, 1.55, -0.05), wall_h("photos", 3.05, 1.60), wall_l("rules", 3.50, 1.60),
-        at("locker", 3.70, 2.65, 0, "in"), at("cards", 3.70, 2.60, 0.395, "in"), at("plant", 0.36, 2.02, CR, 0.7), at("crate", 0.36, 2.02, 0, 0.0), at("slippers", 1.05, 4.12, 0, 0.3)],
-    8: shelf(4.35, 1.50, ("jar", -0.22, 0), ("books", 0.06, 0)) + line(3.0, ("shirt", 0.0)) + [wall_o("travel", 1.86, 1.70, 0.02), wall_o("rocket", 3.24, 1.79, 0.03), wall_l("letter", 3.48, 1.62, 0.05), at("saz", 0.10, 3.72, 0, "L"),
-        at("crate", 1.55, 2.00, 0, 0.12), at("chess", 1.55, 2.00, CR, -0.3), at("slippers", 1.40, 4.12, 0, -0.3)],
+    # the musician; his radio (an actor of its own) stands on the little shelf under the mirror
+    1: shelf("shelf", 4.35, 1.50, ("radio", -0.12, 0), ("jar", 0.22, 0)) + [wall_o("gala", 1.86, 1.82, 0.012), wall_o("music", 0.82, 1.70, -0.05), wall_o("records", 3.22, 1.86), wall_l("handbill", 3.60, 1.66, 0.03), wall_h("def", 2.95, 1.72),
+        at("saz", 0.10, 3.58, 0, "L"), at("recbox", 3.695, 2.65, 0, "in"), at("darbuka", 3.66, 3.18, 0, 0.6)],
+    # the sportsman
+    2: line(3.0, ("shirt", -0.35), ("towel", 0.42)) + [wall_o("ball", 1.90, 1.72, -0.02), wall_o("pennants", 0.80, 1.74), wall_o("skiprope", 3.25, 1.98), wall_l("plan", 3.60, 1.60, 0.03), wall_l("gloves", 4.62, 1.80),
+        at("locker", 3.70, 2.70, 0, "in"), at("trophy", 3.70, 2.52, 0.386, "in"), at("tins", 3.70, 2.88, 0.386, "in"), at("dumbbell", 1.25, 1.95, 0, 0.12), at("medball", 2.42, 4.92, 0, 0.5)],
+    # the sailor
+    3: shelf("ropeshelf", 4.38, 1.42, ("bottleship", 0.0, 0)) + [wall_o("travel", 1.90, 1.70, 0.02), wall_o("lifebuoy", 0.80, 1.72, 0.0), wall_o("fish", 3.22, 1.80, -0.04), wall_h("net", 3.0, 2.12), wall_l("knotboard", 3.62, 1.60),
+        at("boots", 0.36, 3.72, 0, "L"), at("oar", 0.10, 2.02, 0, "L"), at("ropecoil", 3.52, 2.95, 0, 0.4), at("fishcrate", 1.45, 1.98, 0, 0.10)],
+    # the gardener
+    4: [wall_l("crateshelf", 4.38, 1.64), ("L", "plant", 4.52, 1.64, 0.0, 0.105, 1.0), wall_o("tomato", 1.88, 1.70, 0.015), wall_o("strawhat", 0.82, 1.78), wall_o("hangpot", 3.40, 2.28), wall_h("herbs", 3.0, 2.14), wall_l("news", 3.60, 1.60, -0.03),
+        at("seedtray", 3.705, 2.75, 0, "in"), at("wateringcan", 3.60, 3.42, 0, 1.1)],
+    # the reader
+    5: [wall_o("worldmap", 1.72, 1.74, 0.012), wall_o("letter", 0.80, 1.70, -0.05), wall_l("calendar", 3.58, 1.62), wall_h("liblist", 2.58, 1.46, 0.04), at("bookcase", 3.770, 2.58, 0, "in"), at("globe", 3.76, 2.30, 0.560, "in"),
+        at("books", 3.77, 2.78, 0.560, "in"), at("desk", 3.665, 3.52, 0, "in"), at("typewriter", 3.67, 3.42, 0.660, "in"), at("oillamp", 3.74, 3.78, 0.660, "in"), at("chair", 3.14, 3.46, 0, "L"), at("bookpile", 0.42, 3.92, 0, 0.5)],
+    # the tea house
+    6: [wall_o("film", 1.90, 1.70, 0.015), wall_o("dartboard", 0.82, 1.72), wall_l("chalk", 3.60, 1.60), wall_h("wallclock", 3.02, 1.66), at("bench", 3.665, 3.02, 0, "in"), at("gammon", 3.66, 2.76, 0.420, "in"), at("tea", 3.66, 3.36, 0.420, "in"),
+        at("crate", 1.60, 2.02, 0, 0.08), at("cards", 1.60, 2.02, 0.400, 0.1), at("wstool", 1.08, 2.04, 0, 0.15), at("kilim", 1.72, 3.25, 0, 0.06), at("slippers", 1.05, 4.05, 0, 0.2)],
+    # the planner
+    7: shelf("spoonshelf", 4.38, 1.52, ("clock", -0.13, 0.15), ("opentin", 0.12, 0)) + [wall_o("plotboard", 1.84, 1.78), wall_o("island", 0.80, 1.68, -0.03), wall_l("tally", 3.60, 1.60, 0.03), wall_h("rocket", 3.05, 1.62, 0.02),
+        at("suitcase", 3.665, 2.70, 0, "in"), at("chess", 3.665, 2.72, 0.181, "in"), at("telescope", 2.46, 4.62, 0, 0.12), at("sheetrope", 1.35, 3.92, 0, 0.0), at("dirtbag", 0.34, 3.72, 0, 0.7)],
+    # the painter
+    8: [wall_o("stilllife", 1.92, 1.68, 0.01), wall_o("face", 1.36, 1.66, 0.04), wall_o("model", 0.78, 1.66, -0.04), wall_o("cage", 3.40, 2.26), wall_l("cabinet", 4.42, 1.88), wall_l("palette", 3.62, 1.62),
+        at("canvases", 0.10, 3.66, 0, "L"), at("easel", 3.36, 3.42, 0, 0.95), at("stepstool", 3.68, 2.50, 0, "in"), at("paintjars", 3.73, 2.50, 0.500, "in")],
 }
-FREE = [("mop", (-8.56, -1.18, 0.016), 0.0)]                                    # end of the corridor
+FREE = [("mop", (-8.56, -1.18, 0.016), 0.0), ("rules", (7.7025, 2.35, 1.70), 0.0)]        # corridor: far end; the wall that looks to the entrance
 FLOOR = 0.016                                                                # top of the floor tiles
-SOLID = {"locker": (0.38, 0.78, 0.40), "crate": (0.42, 0.42, 0.40)}
+SOLID = {"locker": (0.38, 0.78, 0.40), "crate": (0.42, 0.42, 0.40), "recbox": (0.36, 0.38, 0.30), "darbuka": (0.26, 0.26, 0.40), "fishcrate": (0.32, 0.54, 0.17), "seedtray": (0.36, 0.66, 0.50), "bookcase": (0.23, 0.92, 0.56), "desk": (0.44, 0.76, 0.66),
+         "chair": (0.36, 0.37, 0.45), "bench": (0.44, 1.10, 0.42), "suitcase": (0.40, 0.62, 0.18), "easel": (0.42, 0.42, 1.30), "stepstool": (0.36, 0.42, 0.50)}
+MESHES = {"A": (NAME, (1, 2, 3, 4), True), "B": (NAME + "B", (5, 6, 7, 8), False)}
+X0 = lambda c: (-8.4, -4.4, -0.4, 3.6)[(c - 1) % 4]
 
 
-def places():
-    out = [(n, Matrix.Translation(p) @ Matrix.Rotation(q, 4, "Z")) for n, p, q in FREE]
-    for c, items in CELLS.items():
-        x0, s = (-8.4, -4.4, -0.4, 3.6)[(c - 1) % 4], 1 if c <= 4 else -1
+def check(things=None):
+    """The user's rule: nothing twice in the whole building. things: what the library holds, all of it must have a place."""
+    seen = {}
+    for where, n in [("corridor", f[0]) for f in FREE] + [("cell %d" % c, it[1]) for c, its in CELLS.items() for it in its]:
+        if n in seen:
+            raise SystemExit("[G60] %s stands twice: %s and %s" % (n, seen[n], where))
+        seen[n] = where
+    if things is not None and set(things) != set(seen):
+        raise SystemExit("[G60] without a place or unknown: %s" % sorted(set(things) ^ set(seen)))
+    return seen
+
+
+def places(cells, free):
+    out = [(n, Matrix.Translation(p) @ Matrix.Rotation(q, 4, "Z")) for n, p, q in FREE] if free else []
+    for c in cells:
+        x0, s = X0(c), 1 if c <= 4 else -1
         L = Matrix.Translation((x0 + 0.10, 0, 0))
-        for it in items:
+        for it in CELLS[c]:
             k, n = it[0], it[1]
             if k == "F":
                 u, v, z, yaw = it[2:]
-                base = PI if yaw == "in" else 0.0 if yaw == "L" else -s * PI / 2 + yaw
+                base = PI if yaw == "in" else 0.0 if yaw == "L" else -s * PI / 2 - s * yaw
                 M = Matrix.Translation((x0 + u, s * v, z + FLOOR)) @ Matrix.Rotation(base, 4, "Z")
             else:
                 p, z, roll, off = it[2:6]
@@ -640,13 +689,76 @@ def places():
     return out
 
 
-def main():
-    a = library()
+FURNITURE = {"bed": (0.16, 2.08, 4.22, 5.10), "toilet": (2.95, 3.53, 4.33, 4.91), "sink": (0.12, 0.58, 2.40, 3.10)}
+SOFT = {"kilim", "slippers", "sheetrope"}                                    # lie flat on the floor, without a box
+
+
+def measure(a):
+    """Every cell in numbers: nothing through a wall or in the furniture, 0.5 m free at the doorway, a way of 0.9 m to sink, bed and toilet."""
+    pts, bad = {}, []
+    for f in a.bm.faces:
+        pts.setdefault(f[a.grp], set()).update(tuple(v.co) for v in f.verts)
+    for c in CELLS:
+        s, solid = 1 if c <= 4 else -1, dict(FURNITURE)
+        for n, M in places([c], False):
+            g, o = a.things[n]
+            q = [M @ (Vector(p) - o) for p in pts[g]]
+            u, v, z = [p.x - X0(c) for p in q], [s * p.y for p in q], [p.z for p in q]
+            b = (min(u), max(u), min(v), max(v))
+            if b[0] < 0.092 or b[1] > 3.908 or b[3] > 5.168 or b[2] < 1.66 or min(z) < 0.003:
+                bad.append("cell %d: %s goes through a wall or the floor: %s z %.3f" % (c, n, [round(k, 3) for k in b], min(z)))
+            if n in SOFT or min(z) > 1.95:
+                continue
+            gap = math.hypot(max(0, 2.55 - b[1], b[0] - 3.80), max(0, b[2] - 1.6))
+            if gap < 0.5 and min(z) < 1.2:
+                bad.append("cell %d: %s only %.2f m from the doorway" % (c, n, gap))
+            if min(z) < 0.5:
+                for k, w in FURNITURE.items():
+                    if min(z) < 0.35 and k != "sink" and min(b[1], w[1]) - max(b[0], w[0]) > 0.01 and min(b[3], w[3]) - max(b[2], w[2]) > 0.01:
+                        bad.append("cell %d: %s stands in the %s" % (c, n, k))
+                solid[n] = b
+        wide = 0.0
+        for d in range(140, 60, -5):                                          # the widest round body that comes to all three
+            R, H = d / 200.0, 0.04
+            free = lambda i, j: 0.10 + R <= i * H <= 3.90 - R and 1.0 <= j * H <= 5.16 - R and (j * H >= 1.66 + R or 2.55 + min(R, 0.45) <= i * H <= 3.80 - min(R, 0.45)) and all(math.hypot(max(0, w[0] - i * H, i * H - w[1]), max(0, w[2] - j * H, j * H - w[3])) >= R for w in solid.values())
+            todo, got = [(i, 26) for i in range(100) if free(i, 26)], set()
+            while todo:
+                k = todo.pop()
+                if k not in got:
+                    got.add(k)
+                    todo += [t for t in ((k[0] + 1, k[1]), (k[0] - 1, k[1]), (k[0], k[1] + 1), (k[0], k[1] - 1)) if t not in got and free(*t)]
+            near = lambda w: any(math.hypot(max(0, w[0] - i * H, i * H - w[1]), max(0, w[2] - j * H, j * H - w[3])) < R + 0.12 for i, j in got)
+            if all(near(w) for w in FURNITURE.values()):
+                wide = d / 100.0
+                break
+        print("[G60] cell %d: way to sink, bed and toilet %.2f m wide" % (c, wide))
+        if wide < 0.9:
+            bad.append("cell %d: way only %.2f m" % (c, wide))
+    for t in bad:
+        print("[G60] WRONG", t)
+    return bad
+
+
+def dress(a):
+    """the materials that are not only kit materials"""
     papers_material()
-    things, name = a.things, NAME
+    papers_material("prints")
     for m in a.mats:
         if m in pr.LAYERS:
             pr.LAYERS[m]()
+
+
+def build(side):
+    name, cells, free = MESHES[side]
+    a = library(name)
+    where = check(a.things)
+    if measure(a):
+        raise SystemExit("[G60] places are wrong")
+    put = places(cells, free)
+    mine = {a.things[n][0] for n, M in put}
+    bmesh.ops.delete(a.bm, geom=[f for f in a.bm.faces if f[a.grp] not in mine], context="FACES")       # the other mesh has those
+    dress(a)
+    things = a.things
     ob = Asset.finish(a, tex=2048, preview=False)
     src = ob.data
     lib = bmesh.new()
@@ -655,21 +767,20 @@ def main():
     by = {}
     for f in lib.faces:
         by.setdefault(f[grp], []).append(f)
-    if os.environ.get("DECOR_LIB"):
-        for n, (g, o) in things.items():
-            print("[G47]   %-10s %5d tris" % (n, sum(len(f.verts) - 2 for f in by[g])))
+    for n, M in put:
+        print("[G60]   %-9s %-11s %5d tris" % (where[n], n, sum(len(f.verts) - 2 for f in by[things[n][0]])))
     out = bmesh.new()
     uo = out.loops.layers.uv.new("UVMap")
     boxes = []
-    for n, M in places():
+    for n, M in put:
         g, o = things[n]
-        X, new = M @ Matrix.Translation(-o), {}
+        X, copy = M @ Matrix.Translation(-o), {}
         for f in by[g]:
             vs = []
             for v in f.verts:
-                if v not in new:
-                    new[v] = out.verts.new(X @ v.co)
-                vs.append(new[v])
+                if v not in copy:
+                    copy[v] = out.verts.new(X @ v.co)
+                vs.append(copy[v])
             q = out.faces.new(vs)
             q.smooth = f.smooth
             for l0, l1 in zip(f.loops, q.loops):
@@ -690,16 +801,235 @@ def main():
     ob.name = "library"
     fin.name = name
     pr.export(fin, name, boxes)
-    # pictures: the library, then two cells with walls behind them
-    fin.hide_render = True
-    for n in [x for x in sys.argv if x in things]:                             # close pictures of single things
-        c = things[n][1] + Vector((0.08, 0, 0.5 if n == "saz" else 0.12))
-        kit.shoot("x_" + n, (c - Vector((0.25, 0.25, 0.25)), c + Vector((0.25, 0.25, 0.25))), (1, 0.35, 0.5), size=(700, 700), lens=40, target=c)
-    if "lib" in sys.argv:
-        for r in range(0, len(things), 3):
-            mid = Vector((0, (r + 1) * 1.6, list(things.values())[min(r + 1, len(things) - 1)][1].z + (0.35 if r > 14 else 0.0) * (r < 21)))
-            kit.shoot("lib%02d" % r, (mid - Vector((0, 2.0, 0.5)), mid + Vector((0.2, 2.0, 0.5))), (1, 0.0, 0.45 if r > 14 else 0.05), size=(1500, 520), lens=50, target=mid)
-    ob.hide_render, fin.hide_render = True, False
+
+
+# -- pictures --------------------------------------------------------------------------------------------------------
+def loose(a, only):
+    """one object a thing, with the procedural materials, its own frame at the object's origin"""
+    dress(a)
+    grp, out = a.grp, {}
+    for n in only:
+        g, o = a.things[n]
+        b = a.bm.copy()
+        bmesh.ops.delete(b, geom=[f for f in b.faces if f[b.faces.layers.int["grp"]] != g], context="FACES")
+        bmesh.ops.translate(b, verts=b.verts, vec=-o)
+        me = bpy.data.meshes.new(n)
+        b.to_mesh(me)
+        b.free()
+        for m in a.mats:
+            me.materials.append(bpy.data.materials[m] if m in ("papers", "prints") else kit._material(m))
+        out[n] = bpy.data.objects.new(n, me)
+        bpy.context.scene.collection.objects.link(out[n])
+    return out
+
+
+def simple(name, col, rough=0.9):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = next(n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+    b.inputs["Base Color"].default_value, b.inputs["Roughness"].default_value = lin(col), rough
+    return m
+
+
+def picture(name, eye, to, lens, size, samples=40):
+    sc = bpy.context.scene
+    c = bpy.data.cameras.new("c")
+    c.lens, c.clip_start = lens, 0.02
+    o = bpy.data.objects.new("c", c)
+    sc.collection.objects.link(o)
+    o.location = eye
+    o.rotation_euler = (Vector(to) - Vector(eye)).to_track_quat("-Z", "Y").to_euler()
+    sc.camera = o
+    sc.render.engine = "CYCLES"
+    kit._gpu(sc)
+    sc.cycles.samples, sc.cycles.use_denoising = samples, True
+    sc.render.resolution_x, sc.render.resolution_y = size
+    os.makedirs(kit.PREVIEW, exist_ok=True)
+    sc.render.filepath = os.path.join(kit.PREVIEW, name + ".png")
+    bpy.ops.render.render(write_still=True)
+    print("[G60] picture", sc.render.filepath)
+
+
+def world(col, k):
+    sc = bpy.context.scene
+    sc.world = sc.world or bpy.data.worlds.new("w")
+    sc.world.use_nodes = True
+    N = sc.world.node_tree.nodes
+    bg = next((n for n in N if n.type == "BACKGROUND"), None) or N.new("ShaderNodeBackground")
+    o = next((n for n in N if n.type == "OUTPUT_WORLD"), None) or N.new("ShaderNodeOutputWorld")
+    sc.world.node_tree.links.new(bg.outputs[0], o.inputs[0])
+    bg.inputs[0].default_value, bg.inputs[1].default_value = col, k
+
+
+def light(kind, at_, energy, col=(1, 1, 1), size=0.1, rot=(0, 0, 0)):
+    l = bpy.data.lights.new("l", kind)
+    l.energy, l.color = energy, col
+    if kind == "SUN":
+        l.angle = 0.05
+    else:
+        l.shadow_soft_size = size
+    o = bpy.data.objects.new("l", l)
+    o.location, o.rotation_euler = at_, rot
+    bpy.context.scene.collection.objects.link(o)
+
+
+def show(names):
+    a = library()
+    check(a.things)
+    names = names or list(a.things)
+    obs = loose(a, names)
+    print("[G60] all things: %d tris" % sum(len(f.verts) - 2 for f in a.bm.faces))
+    world((0.6, 0.7, 0.85, 1), 0.7)
+    light("SUN", (0, 0, 0), 3.0, (1, 0.93, 0.82), rot=(0.65, 0.75, 0.3))
+    me = bpy.data.meshes.new("back")
+    me.from_pydata([(-0.8, -20, -20), (-0.8, 20, -20), (-0.8, 20, 20), (-0.8, -20, 20)], [], [(0, 1, 2, 3)])
+    me.materials.append(simple("back", "#8C8A80"))
+    bpy.context.scene.collection.objects.link(bpy.data.objects.new("back", me))
+    for i, n in enumerate(names):
+        o = obs[n]
+        vs = [v.co for v in o.data.vertices]
+        lo, hi = [Vector([f(v[k] for v in vs) for k in range(3)]) for f in (min, max)]
+        d = hi - lo
+        flat = d.x < 0.10 and a.things[n][1].z > 0.5 and n not in ("cards",)
+        T = Matrix.Rotation(0.12 if flat else 0.30, 4, "Y") @ Matrix.Rotation(-0.25 if flat else -0.55, 4, "Z")
+        if n in ("kilim", "cards", "gammon", "chess"):
+            T = Matrix.Rotation(0.75, 4, "Y") @ Matrix.Rotation(-0.30, 4, "Z")
+        k = 0.92 / max(d.y * 0.95 + d.x * 0.5, d.z + d.x * 0.35, d.x * 0.8)
+        j = i % 8
+        o.matrix_world = Matrix.Translation((0, (j % 4 - 1.5) * 1.05, (0.5 - j // 4) * 1.05)) @ Matrix.Scale(k, 4) @ T @ Matrix.Translation(-(lo + hi) / 2)
+        o.hide_render = True
+        print("[G60]   %-11s %5d tris, %s" % (n, sum(len(p.vertices) - 2 for p in o.data.polygons), [round(q, 2) for q in d]))
+    for r in range(0, len(names), 8):
+        for i, n in enumerate(names):
+            obs[n].hide_render = i // 8 != r // 8
+        picture("show_%s" % names[r], (9, 0, 0), (0, 0, 0), 74, (1600, 830))
+
+
+def rooms(cells, baked, corridor=False):
+    if baked:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+    else:
+        a = library()
+        check(a.things)
+        put = places(cells, any(c in (1, 2, 3, 4) for c in cells))
+        obs = loose(a, [n for n, M in put])
+        for n, M in put:
+            obs[n].matrix_world = M
+
+    def load(name, M=None):
+        old = set(bpy.data.objects)
+        bpy.ops.import_scene.fbx(filepath=os.path.join(kit.OUT, name + ".fbx"))
+        got = []
+        for o in set(bpy.data.objects) - old:
+            if o.type != "MESH" or o.name.startswith("UCX"):
+                bpy.data.objects.remove(o)
+            else:
+                got.append(o)
+                if M is not None:
+                    o.matrix_world = M @ o.matrix_world
+        return got
+
+    def textured(m, base, scale=None, tint=False):
+        m.use_nodes = True
+        nt = m.node_tree
+        nt.nodes.clear()
+        bs, out = nt.nodes.new("ShaderNodeBsdfPrincipled"), nt.nodes.new("ShaderNodeOutputMaterial")
+        nt.links.new(bs.outputs[0], out.inputs[0])
+        im = {}
+        for k in ("BC", "N", "ORM"):
+            p = os.path.join(kit.TEX, "%s_%s.png" % (base, k))
+            if os.path.exists(p):
+                im[k] = nt.nodes.new("ShaderNodeTexImage")
+                im[k].image = bpy.data.images.load(p, check_existing=True)
+                im[k].image.colorspace_settings.name = "sRGB" if k == "BC" else "Non-Color"
+                if scale:
+                    q, v = nt.nodes.new("ShaderNodeUVMap"), nt.nodes.new("ShaderNodeMapping")
+                    v.inputs["Scale"].default_value = (scale, scale, 1)
+                    nt.links.new(q.outputs[0], v.inputs[0])
+                    nt.links.new(v.outputs[0], im[k].inputs[0])
+        if "BC" in im:
+            src = im["BC"].outputs[0]
+            if tint:
+                c, x = nt.nodes.new("ShaderNodeVertexColor"), nt.nodes.new("ShaderNodeMix")
+                x.data_type, x.blend_type = "RGBA", "MULTIPLY"
+                x.inputs[0].default_value = 1.0
+                cols = [i for i in x.inputs if i.type == "RGBA"]
+                nt.links.new(src, cols[0])
+                nt.links.new(c.outputs[0], cols[1])
+                src = next(o for o in x.outputs if o.type == "RGBA")
+            nt.links.new(src, bs.inputs["Base Color"])
+        if "ORM" in im:
+            s = nt.nodes.new("ShaderNodeSeparateColor")
+            nt.links.new(im["ORM"].outputs[0], s.inputs[0])
+            nt.links.new(s.outputs[1], bs.inputs["Roughness"])
+            nt.links.new(s.outputs[2], bs.inputs["Metallic"])
+        if "N" in im and not tint:
+            g, inv, cb, nm = (nt.nodes.new("ShaderNode" + k) for k in ("SeparateColor", "Math", "CombineColor", "NormalMap"))
+            inv.operation = "SUBTRACT"
+            inv.inputs[0].default_value = 1.0
+            for p, q in ((im["N"].outputs[0], g.inputs[0]), (g.outputs[0], cb.inputs[0]), (g.outputs[1], inv.inputs[1]), (inv.outputs[0], cb.inputs[1]), (g.outputs[2], cb.inputs[2]), (cb.outputs[0], nm.inputs["Color"]), (nm.outputs[0], bs.inputs["Normal"])):
+                nt.links.new(p, q)
+
+    for o in load("SM_Dorm_Cellblock"):
+        for m in o.data.materials:
+            if m.name.startswith("DormB"):
+                textured(m, "T_" + m.name.split(".")[0], 0.5, True)
+    if baked:
+        for side in sorted({"A" if c <= 4 else "B" for c in cells}):
+            for o in load(MESHES[side][0]):
+                textured(o.data.materials[0], "T_" + MESHES[side][0][3:])
+    done = {}
+    for c in cells:
+        x0, s = X0(c), 1 if c <= 4 else -1
+        for n, x, y, q in (("SM_PrisonBed", 1.12, 4.66, 0.0), ("SM_PrisonSinkMirror", 0.12, 2.75, 0.0), ("SM_ToiletBucket", 3.24, 4.62, 0.0)):
+            for o in load(n, Matrix.Translation((x0 + x, s * y, 0.0)) @ Matrix.Rotation(q, 4, "Z")):
+                if n not in done:
+                    done[n] = o.data.materials[0]
+                    textured(done[n], "T_" + n[3:])
+                o.data.materials[0] = done[n]
+        me = bpy.data.meshes.new("chair")                                       # the toilet chair is only in Unreal
+        b = bmesh.new()
+        R = Matrix.Translation((x0 + 3.24, s * 4.62, 0)) @ Matrix.Rotation(-s * 2.356, 4, "Z")
+        for loc, size in (((0, 0, 0.42), (0.44, 0.44, 0.04)), ((-0.20, 0, 0.68), (0.04, 0.44, 0.40)), ((0.18, 0.18, 0.2), (0.04, 0.04, 0.4)), ((0.18, -0.18, 0.2), (0.04, 0.04, 0.4)), ((-0.18, 0.18, 0.2), (0.04, 0.04, 0.4)), ((-0.18, -0.18, 0.2), (0.04, 0.04, 0.4))):
+            t = bmesh.ops.create_cube(b, size=1.0)["verts"]
+            bmesh.ops.scale(b, vec=size, verts=t)
+            bmesh.ops.translate(b, vec=loc, verts=t)
+        bmesh.ops.transform(b, matrix=R, verts=b.verts)
+        b.to_mesh(me)
+        b.free()
+        me.materials.append(simple("chair", "#3C6C94"))
+        bpy.context.scene.collection.objects.link(bpy.data.objects.new("chair", me))
+        light("POINT", (x0 + 2.0, s * 3.2, 2.95), 150, (1.0, 0.80, 0.55), 0.06)
+        light("POINT", (x0 + 2.0, s * 2.4, 2.6), 45, (0.80, 0.90, 1.0), 0.5)
+    world((0.55, 0.68, 0.9, 1), 0.9)
+    tag = "baked" if baked else "room"
+    if corridor:
+        for x in (-6.0, 0.0, 6.0):
+            light("POINT", (x, 0, 2.9), 120, (1.0, 0.85, 0.65), 0.1)
+        picture("corridor_far", (-4.6, 0.2, 1.65), (-8.5, -0.2, 1.2), 22, (1500, 950))
+        light("POINT", (8.3, 1.2, 2.4), 25, (1.0, 0.9, 0.75), 0.1)
+        picture("corridor_rules", (8.45, 1.0, 1.65), (7.7, 2.35, 1.6), 18, (1500, 950))
+        return
+    for c in cells:
+        x0, s = X0(c), 1 if c <= 4 else -1
+        P = lambda u, v, z: (x0 + u, s * v, z)
+        picture("%s%d_door" % (tag, c), P(3.25, 1.72, 1.62), P(1.45, 4.6, 1.22), 17, (1500, 950))
+        picture("%s%d_back" % (tag, c), P(0.55, 4.35, 1.75), P(3.4, 2.75, 0.95), 17, (1500, 950))
+
+
+def main():
+    arg = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    if arg[:1] == ["corridor"]:
+        rooms([1, 8], True, True)
+    elif arg[:1] == ["measure"]:
+        measure(library())
+    elif arg[:1] == ["show"]:
+        show(arg[1:])
+    elif arg[:1] in (["rooms"], ["baked"]):
+        rooms([int(x) for x in arg[1:]] or list(range(1, 9)), arg[0] == "baked")
+    else:
+        for side in arg or ["A", "B"]:
+            build(side)
 
 
 if __name__ == "__main__":

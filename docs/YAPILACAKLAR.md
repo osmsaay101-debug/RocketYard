@@ -2486,10 +2486,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Ana kapıya demir kapı: gece başlayınca bir gardiyan gelir, kapatıp kilitler ve gider; sabah açılır. Hücre kapıları değişmez.
     4. "SESSİZLİK" yazısının altına eğilerek geçilen delik; [E] ile üstündeki büyük poster kaldırılır ya da örtülür. Durumu sunucu tutar, herkes aynı hâli görür.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
-    - [ ] Odalar, radyo, kapı ve delik motordan alınan resimlerde düzgün; hiçbir eşya iki odada yok; kare süresi önce ve sonra ölçüldü.
-    - [ ] Delikten eğilerek geçilip evin arkasından avluya çıkılabildiği çarpışma ölçümüyle doğrulandı.
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Odalar, radyo, kapı ve delik motordan alınan resimlerde düzgün; hiçbir eşya iki odada yok; kare süresi önce ve sonra ölçüldü.
+    - [x] Delikten eğilerek geçilip evin arkasından avluya çıkılabildiği çarpışma ölçümüyle doğrulandı.
     - [ ] Oyunda denendi (host ve misafir: kilitlenme, delikten geçiş, posteri kaldırma ve örtme).
+  - ⚠️ Kısmen: her şey bitti, oyunda hiç denenmedi; kullanıcı deneyecek. `RocketYard.DormNight` testi geçiyor (posterliyken geçilmiyor, kaldırılınca eğilerek iki yöne geçiliyor, ayakta geçilmiyor, gardiyan gelip kilitliyor, sabah açılıyor). Kare süresi koğuşun sekiz bakışında ortalama 6,44 ms → 6,46 ms.
+    - Kararlar (kullanıcı söylemedi): kapıyı gece başlayınca en yakın boştaki gardiyan kilitler, 25 saniyede gelemezse kapı kendiliğinden kilitlenir; kapıda duran itilir. Poster asılıyken geçilmez, delikte biri varken örtülemez, dışarıdan da kaldırılıp örtülebilir. Dışarıda kalan da delikten girer. Duvardaki çentikler yalnızca 7 numaralı odada kaldı.
 
 - [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`

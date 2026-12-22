@@ -1,4 +1,6 @@
 #include "Activities/DormFixture.h"
+#include "AI_And_Events/DormEscapePoster.h"
+#include "AI_And_Events/DormMainDoor.h"
 
 #include "Animation/RYRagdoll.h"
 #include "Components/AudioComponent.h"
@@ -94,6 +96,7 @@ ADormFixture::ADormFixture()
 	LampMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CellLamp.SM_Dorm_CellLamp"));
 	LampCordMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CellLampCord.SM_Dorm_CellLampCord"));
 	DecorMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CellDecor.SM_Dorm_CellDecor"));
+	DecorMeshB = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CellDecorB.SM_Dorm_CellDecorB"));
 
 	RollMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_PaperRoll.SM_Dorm_PaperRoll"));
 	SheetMesh = FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_PaperSheet.SM_Dorm_PaperSheet"));
@@ -167,6 +170,9 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 	}
 	const FTransform House(Block->At.GetRotation(), Block->At.GetLocation());
 	Put(EDormFixture::Decor, House);
+	// G-60: the front door that is locked at night, and the poster over the way out
+	World->SpawnActor<ADormMainDoor>(ADormMainDoor::StaticClass(), House);
+	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(ADormEscapePoster::HouseSpot)));
 
 	for (const FPiece& P : Pieces)
 	{
@@ -316,9 +322,15 @@ void ADormFixture::ApplyType()
 	}
 	case EDormFixture::Decor:
 		InteractBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		// Cells 1-4 and cells 5-8: no two things are the same, so each side has its own pictures
 		Mesh->SetStaticMesh(DecorMesh);
-		Mesh->SetCollisionProfileName(TEXT("BlockAll")); // lockers and crates
-		Mesh->SetCullDistance(2800.f);
+		CordMesh->SetStaticMesh(DecorMeshB);
+		CordMesh->SetCastShadow(true);
+		for (UStaticMeshComponent* Half : { Mesh.Get(), CordMesh.Get() })
+		{
+			Half->SetCollisionProfileName(TEXT("BlockAll")); // lockers and crates
+			Half->SetCullDistance(2800.f);
+		}
 		break;
 	}
 }

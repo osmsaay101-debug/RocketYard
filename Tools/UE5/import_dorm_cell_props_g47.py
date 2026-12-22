@@ -9,6 +9,8 @@ G-47: the furniture and the lived-in things of the dorm cells, from SourceArt/Ar
 Baked sets use M_Dorm_Baked (G-27). New: M_Dorm_CellBulb (slot "Bulb" of SM_Dorm_CellLamp, scalar "Glow", 0 = off, 1 = on) and M_Dorm_TapWater.
 G-57: M_Dorm_ToiletPaper draws the roll and the sheet and gives them their size: scalars Radius and Length (cm), Wrap (1 = the sheet
 starts on the roll), Swing (0..1, how much the sheet flutters), Fade (1 = whole, 0 = gone).
+G-60: M_Dorm_EscapePoster rolls the big poster up under its lath (scalar Roll, 0 = hangs, 1 = rolled up); M_Dorm_RadioDial is the
+scale of the radio (slot "Dial", scalar "Glow", 1 = the radio plays).
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dorm_cell_props_g47.py"
 """
@@ -30,11 +32,18 @@ MESHES = {
     "SM_Dorm_CellLamp": (((1.0, 1.0), (0.45, 0.10), (0.15, 0.04)), 0),
     "SM_Dorm_CellLampCord": (((1.0, 1.0), (0.40, 0.20)), 0),
     "SM_Dorm_TapWater": (((1.0, 1.0),), 0),
-    "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 9),
+    "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 5),                      # cells 1-4 and the corridor
+    "SM_Dorm_CellDecorB": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 8),                     # cells 5-8
+    "SM_Dorm_EscapePoster": (((1.0, 1.0),), 0),
+    "SM_PrisonRadio": (((1.0, 1.0), (0.45, 0.10), (0.15, 0.04)), 1),
+    "SM_Dorm_MainDoor_L": (((1.0, 1.0), (0.45, 0.35), (0.15, 0.12)), 1),
+    "SM_Dorm_MainDoor_R": (((1.0, 1.0), (0.45, 0.35), (0.15, 0.12)), 1),
+    "SM_Dorm_MainDoor_Lock": (((1.0, 1.0), (0.40, 0.15)), 0),
     "SM_Dorm_PaperRoll": (((1.0, 1.0),), 0),
     "SM_Dorm_PaperSheet": (((1.0, 1.0),), 0),
 }
 BRIGHT = {"WallTPDispenser": 0.72}
+SHARED = {"SM_Dorm_MainDoor_L": "Dorm_MainDoor", "SM_Dorm_MainDoor_R": "Dorm_MainDoor", "SM_Dorm_MainDoor_Lock": "Dorm_MainDoor"}   # one set for several meshes
 
 
 def log(m):
@@ -286,8 +295,86 @@ return C.y < Teeth && B.y > 0.0 ? 0.0 : (Fade > 0.995 || Fleck < lerp(0.12, 0.88
     return m
 
 
+def picture(name, m, x, y, uv=None):
+    t = task(SRC + "Textures/" + name + ".png", TEXS, name)
+    t.set_editor_property("srgb", True)
+    save(t)
+    n = node(m, "TextureSampleParameter2D", x, y, parameter_name="Picture", texture=t)
+    if uv:
+        assert MEL.connect_material_expressions(uv, "", n, "UVs")
+    return n
+
+
+# the poster of the way out: how far down (cm) a point of the sheet lies, and where the wound part has it
+ROLL = """
+const float H = 147.0, Top = 154.0, Core = 1.5, Thick = 0.13, Pi = 3.14159265;
+float K = floor(B.x + 0.5);
+float S = A.y * H;
+float Hang = lerp(H, 7.5, saturate(Roll));
+float Q = max(S - Hang, 0.0);
+float R = sqrt(Core * Core + (H - Hang) * Thick / Pi);
+float Rho = sqrt(max(R * R - Q * Thick / Pi, Core * Core));
+float Ang = 2.0 * Pi * (R - Rho) / Thick;
+"""
+
+
+def poster():
+    m = new_material("M_Dorm_EscapePoster")
+    m.set_editor_property("two_sided", True)
+    m.set_editor_property("tangent_space_normal", False)
+    F = unreal.CustomMaterialOutputType
+    A, B = node(m, "TextureCoordinate", -1100, 0, coordinate_index=0), node(m, "TextureCoordinate", -1100, 100, coordinate_index=1)
+    R = node(m, "ScalarParameter", -1100, 200, parameter_name="Roll", default_value=0.0)
+    Side, Pos, VN = node(m, "TwoSidedSign", -1100, 300), node(m, "PreSkinnedPosition", -1100, 400), node(m, "VertexNormalWS", -1100, 500)
+    pic = picture("T_Dorm_EscapePoster_BC", m, -900, -200)
+    pins = {"A": A, "B": B, "Roll": R}
+    out(custom(m, -600, 900, ROLL + """
+float3 To = Pos;
+if (K < 0.5)
+{
+    To.z = Top - min(S, Hang);
+    // it does not lie quite flat: a little air behind the lower half
+    To.x += 0.9 * sin(saturate(S / H) * Pi) * (1.0 - saturate(Roll * 3.0));
+    if (S > Hang) To.xz = float2(1.2 + R, Top - Hang) + Rho * float2(-cos(Ang), -sin(Ang));
+}
+return TransformLocalVectorToWorld(Parameters, To - Pos);""", dict(pins, Pos=Pos), F.CMOT_FLOAT3), "WORLD_POSITION_OFFSET")
+    out(custom(m, -600, 0, ROLL + """
+if (K > 2.5) return float3(0.235, 0.165, 0.095);
+if (K > 1.5) return float3(0.30, 0.27, 0.23);
+float Fine = frac(sin(dot(floor(A * float2(3.0, 260.0)), float2(12.99, 78.23))) * 43758.5);
+if (K > 0.5) return lerp(float3(0.150, 0.085, 0.042), float3(0.215, 0.130, 0.068), Fine);
+float3 Back = float3(0.52, 0.46, 0.35) * (0.93 + 0.07 * Fine);
+return Side > 0.0 ? Pic : lerp(Back, Pic, 0.10);""", dict(pins, Side=Side, Pic=pic), F.CMOT_FLOAT3), "BASE_COLOR")
+    out(custom(m, -600, 400, ROLL + """
+if (K > 0.5) return VN;
+// folds of the sheet: it was carried here folded twice down and once across
+float2 D = float2((A.x - 0.5) * 144.0, min(abs(A.y - 0.338), abs(A.y - 0.676)) * H);
+float Tilt = exp(-abs(D.y) * 0.9) * 0.22 * sign(A.y - (A.y < 0.507 ? 0.338 : 0.676));
+float Lean = exp(-abs(D.x) * 0.9) * 0.20 * sign(D.x) + 0.05 * sin(A.x * 9.0 + A.y * 5.0);
+float3 N = S > Hang ? float3(cos(Ang), 0.0, sin(Ang)) : float3(1.0, 0.0, 0.0);
+N = normalize(N + float3(-N.z, 0.0, N.x) * Tilt + float3(0.0, 1.0, 0.0) * Lean);
+N = normalize(TransformLocalVectorToWorld(Parameters, N));
+return dot(N, Parameters.CameraVector) < 0.0 ? -N : N;""", dict(pins, VN=VN), F.CMOT_FLOAT3), "NORMAL")
+    out(node(m, "Constant", -300, 700, r=0.78), "ROUGHNESS")
+    out(node(m, "Constant", -300, 760, r=0.30), "SPECULAR")
+    MEL.recompile_material(m)
+    save(m)
+    return m
+
+
+def dial():
+    m = new_material("M_Dorm_RadioDial")
+    pic, g = picture("T_PrisonRadio_Dial", m, -900, 0), node(m, "ScalarParameter", -900, 300, parameter_name="Glow", default_value=0.0)
+    out(custom(m, -500, 0, "return Pic * lerp(0.62, 0.80, G);", {"Pic": pic, "G": g}, unreal.CustomMaterialOutputType.CMOT_FLOAT3), "BASE_COLOR")
+    out(custom(m, -500, 200, "return Pic * float3(1.0, 0.72, 0.36) * G * 2.2;", {"Pic": pic, "G": g}, unreal.CustomMaterialOutputType.CMOT_FLOAT3), "EMISSIVE_COLOR")
+    out(node(m, "Constant", -300, 400, r=0.18), "ROUGHNESS")
+    MEL.recompile_material(m)
+    save(m)
+    return m
+
+
 # meshes without a baked set
-OWN = {"SM_Dorm_TapWater": ("M_Dorm_TapWater", water), "SM_Dorm_PaperRoll": ("M_Dorm_ToiletPaper", paper), "SM_Dorm_PaperSheet": ("M_Dorm_ToiletPaper", paper)}
+OWN = {"SM_Dorm_EscapePoster": ("M_Dorm_EscapePoster", poster), "SM_Dorm_TapWater": ("M_Dorm_TapWater", water), "SM_Dorm_PaperRoll": ("M_Dorm_ToiletPaper", paper), "SM_Dorm_PaperSheet": ("M_Dorm_ToiletPaper", paper)}
 
 
 MADE = {}
@@ -298,6 +385,13 @@ def small(name, make):
     if name not in MADE:
         MADE[name] = make() if "mats" in sys.argv or not EAL.does_asset_exist(MATS + "/" + name) else unreal.load_asset(MATS + "/" + name)
     return MADE[name]
+
+
+def shared(short):
+    """One baked set for several meshes, brought in once a run."""
+    if short not in MADE:
+        MADE[short] = baked_set(short)
+    return MADE[short]
 
 
 # -- meshes ----------------------------------------------------------------------------------------------------------
@@ -311,8 +405,8 @@ def do_import(only):
     for n, (lods, boxes) in MESHES.items():
         if only and n not in only:
             continue
-        mats = {"Bulb": small("M_Dorm_CellBulb", bulb)} if n == "SM_Dorm_CellLamp" else {}
-        first = small(*OWN[n]) if n in OWN else baked_set(n[3:])
+        mats = {"Bulb": small("M_Dorm_CellBulb", bulb)} if n == "SM_Dorm_CellLamp" else {"Dial": small("M_Dorm_RadioDial", dial)} if n == "SM_PrisonRadio" else {}
+        first = small(*OWN[n]) if n in OWN else shared(SHARED[n]) if n in SHARED else baked_set(n[3:])
         o = unreal.FbxImportUI()
         o.import_mesh, o.import_textures, o.import_materials, o.import_as_skeletal = True, False, False, False
         d = o.static_mesh_import_data
