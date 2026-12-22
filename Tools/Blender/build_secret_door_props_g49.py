@@ -1,13 +1,12 @@
 """
 Things that belong to the secret rock door in the crystal chamber (G-49), one texture set T_Mine_SecretDoor (1024 px): the crooked lamp that opens it
-from outside (wall bracket + arm), the lever that opens it from inside (box + handle) and the old sign to the rocket (G-51).
+from outside (wall bracket + arm) and the lever that opens it from inside (box + handle).
 Mine timber and rusty iron, no writing on anything.
 
   SM_SecretDoor_LampBracket   origin = hinge (turns about Y), the wall is at X = -6; the wire of the arm runs through the notch at its top
   SM_SecretDoor_LampArm       origin = hinge, along +X; glass in M_Dorm_LampGlow; its wire ends 7 cm inside the wall so that it still does when the arm is pulled
   SM_SecretDoor_LeverBase     origin = floor middle; the slot runs along X over the top and down the front (+X); axle 28 cm up, along Y
   SM_SecretDoor_LeverHandle   origin = axle, upright; turns about Y, free from -35 to +35 degrees
-  SM_SecretDoor_ClueBoard     origin = floor middle, the wall is at X = -12: a painted steel plate on a post, looks to +X; the arrow points to -Y
 
 Built in metres with Z up; Unreal gets (x, -y, z). Collision boxes: boxes_g49.json (the format of boxes_g37.json).
 
@@ -20,72 +19,16 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_mine_g37_common import *  # noqa: E402,F403
 from build_mine_g37_common import OUT, WORK, kit, road  # noqa: E402
-import numpy as np  # noqa: E402
 
 T, R = Matrix.Translation, lambda a, ax="Z": Matrix.Rotation(a, 4, ax)
 HI = 1.0                                                                           # hanging pieces are baked a metre up: no dust from the ground on them
 AXLE = 0.28
 LAMP = T((0.385, 0.0, 0.004)) @ R(0.07, "X") @ R(-0.05, "Y") @ Matrix.Scale(0.80, 4)
 style("lantern_iron", like="steel_dark", a="#4A4744", b="#353230", under="#8A8279", rust=0.6, wear=0.6, dust=0.0)
-style("sign_paint", like="paint_yellow", a="#C8982C", b="#A87B22", under="#63503F", wear=0.50, rough=0.62, rust=0.42, grime=0.6, streaks=0.45, dust=0.1)
 style("grip_cloth", like="cloth_canvas", a="#7D6A50", b="#54442F", under="#A08B6C", wear=0.5, bump=0.5, grime=0.9, dust=0.0)
 style("wire", like="steel_rusty", a="#6A5A4C", b="#7A5030", rust=0.45, dust=0.0, edge=0.002)
 style("door_iron", like="steel_rusty", a="#4C4039", b="#61412C", under="#958E86", rust=0.52, wear=0.8, dust=0.15, edge=0.006)
 style("gear_iron", like="steel_rusty", a="#57493F", b="#6A4129", under="#A39C93", rust=0.42, wear=0.9, dust=0.15, edge=0.007)
-
-
-# ---- the picture on the sign -----------------------------------------------------------------------------------------
-SW, SH = 0.66, 0.46                                                                # the plate, metres
-SIGN_BOLTS = [(sx * 0.292, sy * 0.192) for sx in (-1, 1) for sy in (-1, 1)]
-
-
-def pictogram(px=1320):
-    """Masks of the black stencil and of the rust that ran from the bolts. Origin: middle of the plate, x to the viewer's right, y up"""
-    k, ny = px / SW, int(round(px * SH / SW))
-    Y, X = np.mgrid[0:ny * 2, 0:px * 2]                                            # twice as fine, for smooth edges
-    X, Y = (X + 0.5) / (2 * k) - SW / 2, (Y + 0.5) / (2 * k) - SH / 2
-    ink = np.zeros(X.shape, bool)
-
-    def poly(P):
-        r = np.zeros(X.shape, bool)
-        for (xa, ya), (xb, yb) in zip(P, P[1:] + P[:1]):
-            if ya != yb:
-                r ^= ((ya > Y) != (yb > Y)) & (X < xa + (Y - ya) / (yb - ya) * (xb - xa))
-        return r
-
-    frame = lambda d: (abs(X) < SW / 2 - d) & (abs(Y) < SH / 2 - d)
-    ink |= frame(0.014) & ~frame(0.025)
-    ink |= (abs(X) < 0.268) & (Y > -0.196) & (Y < -0.140) & ((X + Y) / 0.066 % 1.0 < 0.5)                      # hazard stripes along the foot
-    cx, foot, high = -0.165, -0.036, 0.226                                         # the rocket: hull, fins, three flames
-    half = lambda t: 0.036 + 0.009 * math.sin(min(1.0, t / 0.35) * PI / 2) if t < 0.35 else 0.045 * (1 - ((t - 0.35) / 0.65) ** 2) ** 0.85
-    T_ = [i / 40 for i in range(41)]
-    ink |= poly([(cx - half(t), foot + high * t) for t in T_] + [(cx + half(t), foot + high * t) for t in T_[::-1]])
-    ink &= ~(np.hypot(X - cx, Y - foot - high * 0.60) < 0.0165)
-    ink &= ~((abs(X - cx) < 0.06) & (abs(Y - foot - high * 0.20) < 0.0032))
-    for q in (-1, 1):
-        ink |= poly([(cx + q * a, foot + b) for a, b in ((0.051, 0.082), (0.090, 0.022), (0.090, -0.030), (0.066, -0.006), (0.043, -0.006), (0.047, 0.040))])
-    for x, w, l in ((0.0, 0.012, 0.074), (-0.026, 0.0085, 0.046), (0.026, 0.0085, 0.046)):
-        ink |= poly([(cx + x - w, foot - 0.012), (cx + x + w, foot - 0.012), (cx + x + w * 0.75, foot - 0.012 - l * 0.45), (cx + x, foot - 0.012 - l), (cx + x - w * 0.75, foot - 0.012 - l * 0.45)])
-    ink |= poly([(-0.030, 0.028), (0.135, 0.028), (0.135, -0.020), (0.262, 0.058), (0.135, 0.136), (0.135, 0.088), (-0.030, 0.088)])     # the arrow
-    a = ink.reshape(ny, 2, px, 2).mean(axis=(1, 3)).astype(np.float32)
-    X, Y = X[::2, ::2], Y[::2, ::2]
-    r = np.zeros_like(a)
-    for i, (x, y) in enumerate(SIGN_BOLTS):
-        d = y - Y
-        for dx, w, l in ((0.0, 0.0085, 0.050), (0.007 - 0.004 * i, 0.0030, 0.105)):
-            r = np.maximum(r, np.where(d > 0, np.exp(-d / l), 0) * np.exp(-((X - x - dx) / w) ** 2))
-        r = np.maximum(r, np.exp(-(np.hypot(X - x, d) / 0.021) ** 4))
-    out = []
-    for name, v in (("txt_g51_sign", a), ("txt_g51_rust", r)):
-        im = bpy.data.images.new(name, px, ny)
-        im.colorspace_settings.name = "Non-Color"
-        c = np.ones((ny, px, 4), np.float32)
-        c[:, :, :3] = np.clip(v, 0, 1)[:, :, None]
-        im.pixels.foreach_set(c.ravel())
-        im.filepath_raw, im.file_format = os.path.join(WORK, name + ".png"), "PNG"
-        im.save()
-        out.append(im.filepath_raw)
-    return out
 
 
 # ---- parts -----------------------------------------------------------------------------------------------------------
@@ -369,44 +312,6 @@ def handle(s):
         s.tube([(0.012, 0.0, -0.194), (-0.013, 0.006, -0.196), (-0.016, 0.0, -0.188)], 0.0030, "wire", segs=4)
 
 
-def clue(s, ink, rust):
-    """A steel plate from the days when the silo was built, on a post of mine timber beside the hidden door"""
-    o = s.begin("clue")
-    px, top = 0.0, 1.80
-    s.density = 0.6
-    s.timber((px, 0.0, -0.06), (px + 0.004, -0.016, top), 0.108, 0.100, "mine_wood", up=(1, 0, 0), n=6, rough=0.006, c=0.011)
-    s.density = 1.0
-    for z in (0.10, 1.215):                                                        # hoops keep the split wood together
-        s.box((0.112, 0.120, 0.034), (px + 0.001, -0.016 * z / top, z), "door_iron", bevel=0.003)
-        s.rivet((px + 0.057, 0.020 - 0.016 * z / top, z), (1, 0, 0), 0.0075)
-    for x, y, r in ((0.105, -0.060, 0.062), (0.060, 0.105, 0.075), (-0.015, -0.115, 0.066), (0.120, 0.045, 0.040)):     # stones hold its foot
-        s.lump(r, (x, y, r * 0.30), "concrete", (1.0, 1.15, 0.75), sub=1, rough=0.34)
-    F = T((px + 0.076, -0.012, 1.495)) @ Matrix(((0, 0, 1, 0), (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 0, 1))) @ R(-0.038)                 # picture x -> +y (Unreal -Y), y -> up, z -> out of the wall
-    with s.at((0, 0, 0), F):
-        for y in (-0.150, 0.150):                                                  # two flat irons behind it, bolted to the post
-            s.box((0.640, 0.040, 0.007), (0.0, y, -0.0075), "door_iron", bevel=0.001)
-        s.density = 1.7
-
-        def plate(u, v):
-            x, y = (u - 0.5) * SW, (v - 0.5) * SH
-            z = 0.0035 * math.sin(5.2 * u + 0.6) * math.sin(3.4 * v)
-            z += 0.115 * max(0.0, x / SW * 2 + y / SH * 2 - 1.62) ** 1.3           # one corner was bent forward ...
-            z -= 0.020 * max(0.0, -x / SW * 2 - y / SH * 2 - 1.60)                 # ... and another one back
-            return x, y, z + 0.004
-        s.shell(plate, 16, 12, 0.0032, "sign_paint", smooth=False)
-        s.density = 1.2
-        for i, (x, y) in enumerate(SIGN_BOLTS):
-            bolt(s, (x, y, plate(x / SW + 0.5, y / SH + 0.5)[2] + 0.0016), (0, 0, 1), 0.0085)
-        s.density = 1.0
-    p = Paint("sign_paint", o)
-    u, v, n = (F.to_3x3() @ Vector(q) for q in ((1, 0, 0), (0, 1, 0), (0, 0, 1)))
-    p.decal(ink, F.translation, u, v, (SW, SH), n, "#17150F", rough=0.7, worn=0.6, depth=0.09)
-    p.decal(rust, F.translation, u, v, (SW, SH), n, "#5E2F18", rough=0.92, worn=0.15, depth=0.09)
-    for m in ("mine_wood", "mine_wood_dark"):                                      # damp creeps up the box as on the posts of the mine
-        q = Paint(m)
-        q.put(q.mul(q.ramp(q.m("ADD", q.z, q.m("MULTIPLY", q.noise(6.0, 4.0), 0.12)), 0.19, 0.05), 0.6), lin("#2B231B"), 0.65)
-
-
 def thrift(s, tag, fn):
     """Less texture where nobody looks: fn(centre, normal) -> factor"""
     s._end()
@@ -428,7 +333,7 @@ def unseen(c, n):
 
 # ---- pictures --------------------------------------------------------------------------------------------------------
 def pictures(ob):
-    """The pieces as they stand in the game: lamp and lever at a wall, the board against it"""
+    """The pieces as they stand in the game: lamp and lever at a wall"""
     for o in ob.values():
         o.hide_render = True
     made = []
@@ -456,7 +361,6 @@ def pictures(ob):
     put("LampArm", T((0, 0, 1.55)))
     put("LeverBase", T((0.30, -0.95, 0)))
     put("LeverHandle", T((0.30, -0.95, AXLE)) @ R(-0.45, "Y"))
-    put("ClueBoard", T((0.0600, 0.80, 0)))
     pic("all", (0.1, 0.0, 0.85), 0.80, (1.0, -0.42, 0.18), (1200, 900))
     pic("lamp", (0.17, 0.0, 1.45), 0.19, (0.55, -1.0, 0.25))
     pic("lamp_eye", (0.20, 0.0, 1.45), 0.21, (1.0, 0.65, 0.10))
@@ -464,13 +368,10 @@ def pictures(ob):
     pic("lever", (0.33, -0.95, 0.42), 0.37, (1.0, -0.75, 0.45), (900, 1000))
     wall.hide_render = True
     pic("lever_back", (0.28, -0.95, 0.38), 0.34, (-0.55, 1.0, 0.7), (900, 900))
-    pic("board_back", (0.02, 0.80, 1.45), 0.36, (-1.0, 0.5, 0.35), (900, 900))
     wall.hide_render = False
     pic("box", (0.32, -0.95, 0.22), 0.18, (1.0, -0.6, 0.55))
     pic("box_front", (0.34, -0.95, 0.22), 0.17, (1.0, 0.18, 0.22))
     pic("grip", (0.13, -0.95, 0.80), 0.11, (0.8, -1.0, 0.2))
-    pic("board", (0.02, 0.80, 1.49), 0.30, (1.0, 0.0, 0.05), (1100, 900))
-    pic("board_side", (0.02, 0.80, 0.95), 0.75, (1.0, -0.8, 0.15), (900, 1100))
     wall.location.x = 0.0
     made[1].matrix_world = T((0, 0, 1.55)) @ R(0.61, "Y")                          # pulled down 35 degrees
     made[3].matrix_world = T((0.30, -0.95, AXLE)) @ R(0.60, "Y")
@@ -480,15 +381,15 @@ def pictures(ob):
 
 def main():
     _, q = road.args()
-    ink, rust = pictogram()
     s = Parts("Mine_SecretDoor", 11)
     bracket(s)
     drop = arm(s)
     base(s)
     handle(s)
-    clue(s, ink, rust)
+    for m in ("mine_wood", "mine_wood_dark"):                                      # damp creeps up the box as on the posts of the mine
+        q = Paint(m)
+        q.put(q.mul(q.ramp(q.m("ADD", q.z, q.m("MULTIPLY", q.noise(6.0, 4.0), 0.12)), 0.19, 0.05), 0.6), lin("#2B231B"), 0.65)
     thrift(s, "base", unseen)
-    thrift(s, "clue", lambda c, n: 0.35 if abs(n.x) < 0.5 or n.x < 0 else 1.0)
     for m in ("bracket", "arm", "handle"):
         thrift(s, m, lambda c, n: 1.35)
     up = T((0, 0, -HI))
@@ -499,11 +400,10 @@ def main():
         "SM_SecretDoor_LampArm": [[22, 0, 1, 44, 5, 5, 0, 0, 0], [38.5, 0, -18, 19, 19, 30, 0, 0, 0]],
         "SM_SecretDoor_LeverBase": [[0, 0, 17.5, 41, 30, 35, 0, 0, 0]],
         "SM_SecretDoor_LeverHandle": [[1, 0, 33.5, 5, 5, 66, 0, 0, 0]],
-        "SM_SecretDoor_ClueBoard": [[0, 0, 90, 11, 12, 180, 0, 0, 0], [8, 1, 149.5, 4, 66, 47, 0, 0, 0]],
     }
     ob = {}
     for n, items, extra in (("LampBracket", [("bracket", up)], None), ("LampArm", [("arm", up)], glass(drop)), ("LeverBase", [("base", None)], None),
-                            ("LeverHandle", [("handle", up)], None), ("ClueBoard", [("clue", None)], None)):
+                            ("LeverHandle", [("handle", up)], None)):
         ob[n] = s.export("SM_SecretDoor_" + n, items, extra=extra, show=False)
     json.dump(boxes, open(os.path.join(OUT, "boxes_g49.json"), "w"), indent=0)
     print("[G49] together %d triangles" % sum(len(p.vertices) - 2 for o in ob.values() for p in o.data.polygons))

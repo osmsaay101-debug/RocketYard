@@ -99,7 +99,6 @@ sample = next(a for a in sub.get_all_level_actors() if a.get_actor_label() == "C
 door = put(unreal.CaveSecretDoor, "K3_SecretDoor", DOOR, -90)
 mesh(ART + "SM_Cave_SecretPassage", "Secret_Passage", DOOR, -90)
 mesh(ART + "SM_Cave_MouthCollar", "Cave_MouthCollar", (-1800, 480, 540), 90)
-clue = mesh(ART + "SM_SecretDoor_ClueBoard", "Secret_ClueBoard", (DOOR[0] + 262, DOOR[1] - 16, DOOR[2]), -90, far=3000.0)
 for i, ((x, y), run) in enumerate(FRAMES):
     r = math.radians(run)
     sx, sy = -math.sin(r), math.cos(r)
@@ -109,6 +108,6 @@ for i, ((x, y), run) in enumerate(FRAMES):
     if i != 1:
         mesh(LIFT + "SM_MineTimber_Lamp", "Secret_Lamp_%d" % (i + 1), (x, y, 366), run, (1, 1, 1), 3000.0, False)
         light("Secret_Light_%d" % (i + 1), (x, y, 318), 2.2, 560.0)
-light("Secret_Light_Lantern", (DOOR[0] + 40, DOOR[1] - 190, 330), 2.6, 850.0)                     # what the crooked lantern gives: shows the board, too
+light("Secret_Light_Lantern", (DOOR[0] + 40, DOOR[1] - 190, 330), 2.6, 850.0)                     # what the crooked lantern gives
 light("Secret_Light_Tunnel", (DOOR[0] - 20, DOOR[1] + 215, 300), 2.2, 480.0)
 log("saved %s: %s" % (sorted(packages), unreal.EditorLoadingAndSavingUtils.save_packages(list(packages.values()), False)))
