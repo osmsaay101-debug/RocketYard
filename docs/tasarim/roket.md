@@ -81,6 +81,17 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Kare süresi (bilgisayar boş, 5 açının ortalaması, iki tur): eski roket 3,74 ve 3,73 ms; iskelet, sandalyeler ve lambalar 4,31 ve 4,26; 12 parçayla 4,43 ve 4,60. 12 parçanın yükü yaklaşık 0,2 ms, yeni roketin eskisine göre farkı yaklaşık 0,8 ms.
 - Karar: 100 bin üçgen hedefi aşılsa da iskelet hafifletilmiyor; farkın çoğu parçalardan değil, iskelet, sandalye ve lambaların bulunduğu ilk hâlden geliyor. Haritaya konurken lambaların payına ayrıca bakılacak.
 
+## Haritada, oyunun içinde
+
+| Kapıdan görünüş | Oturanlar | Roketin içi |
+| :---: | :---: | :---: |
+| ![](../img/g53/oyun_far.jpg) | ![](../img/g53/oyun_seats.jpg) | ![](../img/g53/oyun_inleft.jpg) |
+
+- Roketi, rampayı ve lambaları `ARocketSiteBase` kendisi kurar; haritada yalnızca o durur. Parça listesi ve fiyatlar `DT_RocketParts`, sandalye fiyatı `DT_BlackMarket` tablosunda.
+- Kaçakçı yanaştığında hangi aşamanın parçalarını getirdiği belli olur ve o ziyaret boyunca değişmez.
+- Sandalye: yerden [E] ile alınır, rokette [E] ile bağlanır, [E] ile oturulur, [G] ile sökülür. Taşıyan yavaşlar ve iki eli doludur.
+- Eski kayıtlar açılırken aşama takılı parçalara, koltuk sayısı bağlı sandalyelere çevrilir.
+
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
 - Basit bir iskeletle başlar, üstüne parça takıldıkça gelişir.
@@ -116,7 +127,7 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Elde taşınır, boş yere konup bağlanır, boşken çözülüp alınır. Oturan varken ve geri sayımda alınamaz. Roket alanından dışarı çıkmaz.
 - Kalkışta yalnızca oturanlar kaçar.
 
-## Kod notları
+## Kod notları (işten önce yazıldı)
 - Tek sıralı `ERocketStage` yerine takılı parçaların çoğaltılan kaydı gerekir. "n/5" yazan yerler: `RocketSiteBase.cpp`, `WBP_MainHUD_Status.cpp`, `WBP_MainMenuBase.cpp`, `WBP_RocketAssemblyBase.cpp`. Dükkândaki "zaten takılı" kontrolü (`BlackMarketShipBase.cpp`) aynı aşamadaki diğer iki parçayı yanlışlıkla engeller, değişmeli.
 - Kalkışı `ARocketLaunchFXController` yapıyor ve roketi `SM_Rocket_Flyer` adıyla arıyor. Yeni roket ayrı bir aktör olur, parçalar ona bağlı bileşenlerdir.
 - Sandalye taşıma için `UCOMP_PrisonerCarry` ve `ACaveHopper` kalıbı kullanılır. Sunucu mesafe, sıklık ve yerin boşluğunu denetler.
