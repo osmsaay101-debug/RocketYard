@@ -2365,6 +2365,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir: kapıyı iki taraftan açma, siloya geçiş).
   - ⚠️ Kısmen: kod derlendi, harita ve modeller main'de, yol ölçüldü ve editör resimlerine bakıldı; oyunda denenmedi (kapıyı iki taraftan açma, kapanırken arada durma, misafir ve sonradan katılan, ses ve toz, FPS).
 
+- [ ] **G-50** Dört yeni mahkum, yeni gardiyan tiplemesi, içi gezilebilir yeni gemiler ve her gemiye kendi satıcısı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-50-gemi-karakter
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/CH_Prisoner*`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DockNpc.*`, `PirateBoatBase.*`, `BlackMarketShipBase.*`, `CasinoShipBase.*`, `Activities/DiceDealer.*`, `Content/Art/Characters`, `Content/Art/Ships`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
+  - **Sorun:** (2026-12-22, kullanıcı) Bütün oyuncular ve gardiyanlar birbirinin aynısı. Gemi modelleri içinde gezmek için yapılmadı, bütün satıcılar aynı barmen modelini kullanıyor.
+  - **Yapılacak:** Oyuncu iskeletine bağlı 4 farklı mahkum (sunucu dağıtır, herkes aynısını görür) ve 1 yeni gardiyan görünüşü. Bütün gemiler içi, güvertesi, kapısı ve merdiveniyle yeniden modellenir. Her geminin konseptine uygun, bekleme animasyonlu ayrı bir satıcısı olur. Ticaret, pazarlık, kara borsa, zar masaları, geliş gidiş ve kalkışta iskeleye indirme aynı çalışır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her karakter, gemi (içi ve dışı) ve satıcı oyun motorundan alınan resimlerde düzgün ve detaylı; yürüme yolları ölçüldü.
+    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Oyunda denendi (host ve misafir: görünüşlerin dağılımı, sonradan katılan, gemide gezme, alışveriş, zar, kalkış).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
