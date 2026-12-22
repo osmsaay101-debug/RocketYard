@@ -2437,6 +2437,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
   - ⚠️ Kısmen: 47 hareketin (42 eski, 5 yeni) hepsine Blender'da, 12'sine motorda bakıldı; aletlerin avuca oturduğu motorda görüldü, taşınan kutu, balık ve diğer eşyalar görülmedi. Birinci şahısta kazma, çapa, olta, top ve altı uzanma hareketi motor resminde doğru; fırlatma, yüzme ve istasyon eşyaları görülmedi. İki oyunculu deneme yapılmadı. Bilek güreşindeki kolun modeli eski, yalnızca dokusu Koca'nınki. Kontrol: `RocketYard.Hands` testi, resim için `-RYHandsPictures=<klasör>`.
 
+- [ ] **G-56** Tuvalette oturan misafir tuvalet kâğıdını koparabilsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Activities/DormFixture.*`, `Source/RocketYard/Player/COMP_PrisonerInteraction.*`
+  - **Sorun:** (2026-12-22, kod incelemesi; oyunda denenmedi) Koğuşta tuvalette oturan misafir kâğıda bakıp [E]'ye basınca ayağa kalkıyor. Neye baktığını sunucu ölçüyor, ama oturan oyuncunun hareket bileşeni durduğu için misafirin bakış yönü sunucuya gitmiyor; sunucu oturma anındaki yönü kullanıyor.
+  - **Yapılacak:** Nereye baktığına istemci karar verir ve yalnızca niyetini ayrı bir Server RPC ile yollar. Sunucu oturulan tuvaleti, kâğıdın ona mesafesini ve bekleme süresini kendisi denetler.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Oyunda denendi (host ve misafir): otururken kâğıda bakıp [E] kâğıt koparıyor, başka yere bakıp [E] kaldırıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
