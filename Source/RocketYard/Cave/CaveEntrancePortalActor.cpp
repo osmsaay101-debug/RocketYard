@@ -1,4 +1,5 @@
 #include "Cave/CaveEntrancePortalActor.h"
+#include "Cave/CaveSecretDoor.h" // G-49
 #include "Components/BoxComponent.h"
 #include "Components/SphereComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -12,6 +13,17 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "TimerManager.h"
 #include "WorkStations/DailyCave.h" // G-46
+
+namespace
+{
+	/** G-49: at the rocket silo the cave can be entered through the secret door, so the interior must be there */
+	bool IsNearSecretDoor(const UWorld* World, const FVector& Location)
+	{
+		constexpr double Reach = 3200.0;
+		const ACaveSecretDoor* Door = ACaveSecretDoor::Get(World);
+		return Door && FVector::DistSquared(Location, Door->GetActorLocation()) <= FMath::Square(Reach);
+	}
+}
 
 ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 {
@@ -183,7 +195,8 @@ bool ACaveEntrancePortalActor::IsInsideCaveZone(const FVector& Location) const
 
 bool ACaveEntrancePortalActor::IsNearCaveEntrance(const FVector& Location) const
 {
-	return FVector::DistSquared(Location, GetActorLocation()) <= FMath::Square(ApproachPreloadRadius);
+	return FVector::DistSquared(Location, GetActorLocation()) <= FMath::Square(ApproachPreloadRadius)
+		|| IsNearSecretDoor(GetWorld(), Location);
 }
 
 bool ACaveEntrancePortalActor::IsInteriorStreamingReady() const
@@ -405,13 +418,19 @@ void ACaveEntrancePortalActor::HandleTriggerEndOverlap(
 	{
 		if (HasAuthority())
 		{
-			if (InsidePrisoners.Num() == 0 && bInteriorLoaded)
+			// G-49: not under somebody who stands at the secret door on the silo's side
+			bool bNeededAtSecretDoor = false;
+			for (TActorIterator<ACH_Prisoner> It(GetWorld()); It && !bNeededAtSecretDoor; ++It)
+			{
+				bNeededAtSecretDoor = IsNearSecretDoor(GetWorld(), It->GetActorLocation());
+			}
+			if (InsidePrisoners.Num() == 0 && bInteriorLoaded && !bNeededAtSecretDoor)
 			{
 				UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
 				bInteriorLoaded = false;
 			}
 		}
-		else if (Prisoner->IsLocallyControlled() && bClientInteriorLoaded)
+		else if (Prisoner->IsLocallyControlled() && bClientInteriorLoaded && !IsNearSecretDoor(GetWorld(), Prisoner->GetActorLocation()))
 		{
 			UGameplayStatics::UnloadStreamLevel(this, CaveInteriorLevelName, MakeLatentInfo(), false);
 			bClientInteriorLoaded = false;

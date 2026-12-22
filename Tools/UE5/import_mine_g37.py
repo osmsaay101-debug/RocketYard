@@ -35,7 +35,10 @@ SMALL, ONE = ((1.0, 1.0), (0.4, 0.18), (0.15, 0.07)), ((1.0, 1.0),)
 MESHES = {
     "SM_Cave_CentralHall": (CAVE, BIG, (-1335, -1476, -64, 1335, 1453, 894), "old"),
     "SM_Cave_CrystalChamber": (CAVE, BIG, (-1235, -1740, -64, 2020, 1740, 808), "old"),
-    "SM_Cave_ChamberWalls": (CAVE, BIG, (-1230, -1230, -70, 1129, 892, 490), "self"),
+    "SM_Cave_ChamberWalls": (CAVE, BIG, (-1230, -883, -70, 1129, 892, 490), "self"),
+    "SM_Cave_SecretDoor": (CAVE, ONE, (-63, -157, -69, 12, 159, 315), "self"),
+    "SM_Cave_SecretPassage": (CAVE, BIG, (-1200, -430, -70, -55, 517, 760), "self"),
+    "SM_Cave_MouthCollar": (CAVE, BIG, (-245, -552, -52, 250, 552, 781), "self"),
     "SM_Cave_TunnelWide": (CAVE, BIG, (-500, -540, -195, 500, 518, 569), "old"),
     "SM_Cave_EntrancePortal": (CAVE, BIG, (-468, -567, -55, 347, 599, 696), "old"),
     "SM_Cave_RockPillar": (CAVE, MID, (-130, -124, -6, 152, 136, 729), "old"),
