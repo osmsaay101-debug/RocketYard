@@ -104,6 +104,9 @@ public:
 	/** Server: send the guard to a place (sabotaged fuse box, evening gate, a brawl) and keep them busy there for HoldSeconds */
 	void DirectToLocation(const FVector& TargetLoc, float HoldSeconds, const FVector& LookAt, EGuardAct ArrivalAct = EGuardAct::Inspect);
 
+	/** G-52, server: up to Most guards within Range who have nothing better to do walk over to a noise and look; no suspicion by itself. Returns how many go */
+	static int32 CallToNoise(UWorld* World, const FVector& Where, float Range, int32 Most);
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
 
@@ -168,6 +171,8 @@ private:
 	EGuardAct DirectedAct = EGuardAct::Inspect;
 	float DirectedTimer = 0.f;
 	float DirectedTravelTimer = 0.f;
+	/** G-52: on the way to a noise: the next noise may send him on */
+	bool bDirectedByNoise = false;
 
 	// Pat-down
 	UPROPERTY(Transient)

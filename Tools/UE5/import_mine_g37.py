@@ -43,7 +43,6 @@ MESHES = {
     "SM_SecretDoor_LampArm": (CAVE, SMALL, (-13, -10, -34, 49, 9, 6), "boxes"),
     "SM_SecretDoor_LeverBase": (CAVE, SMALL, (-23, -20, -1, 24, 16, 40), "boxes"),
     "SM_SecretDoor_LeverHandle": (CAVE, SMALL, (-5, -7, -20, 5, 7, 67), "boxes"),
-    "SM_SecretDoor_ClueBoard": (CAVE, SMALL, (-11, -35, -2, 15, 35, 89), "boxes"),
     "SM_Cave_TunnelWide": (CAVE, BIG, (-500, -540, -195, 500, 518, 569), "old"),
     "SM_Cave_EntrancePortal": (CAVE, BIG, (-468, -567, -55, 347, 599, 696), "old"),
     "SM_Cave_RockPillar": (CAVE, MID, (-130, -124, -6, 152, 136, 729), "old"),

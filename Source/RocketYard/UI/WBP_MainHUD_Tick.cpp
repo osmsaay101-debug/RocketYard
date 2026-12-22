@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/CaveOddity.h" // G-52
 #include "Activities/DormFixture.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
@@ -66,6 +67,19 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				RawPrompt = ABrakeCart::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
 				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
+			// G-52: an absurd find in the hands, its free other side, or the golden toilet below him
+			if (!bShowPrompt)
+			{
+				const ACH_Prisoner* OddityPrisoner = Cast<ACH_Prisoner>(PC->GetPawn());
+				RawPrompt = ACaveOddity::HandsPrompt(OddityPrisoner);
+				bShowPrompt = !RawPrompt.IsEmpty();
+				if (bShowPrompt)
+				{
+					MatProgress = OddityPrisoner->GetInteractionComponent()->GetOddityCharge();
+					bForceBarOnly = MatProgress > 0.f;
+				}
 			}
 
 			// G-47: on a dorm bed or toilet

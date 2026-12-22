@@ -25,6 +25,8 @@ namespace
 	constexpr float PassableShare = 0.75f;
 	/** Closing waits while a blocked path is looked at this often */
 	constexpr float RetrySeconds = 0.5f;
+	/** Somebody stepped in while it closed: it stays open only this long before it tries again */
+	constexpr float ReopenedSeconds = 2.f;
 
 	constexpr float LampPullSeconds = 0.28f;
 	constexpr float LampEndSeconds = 3.2f;
@@ -111,6 +113,10 @@ void ACaveSecretLever::Interact_Implementation(AController* Interactor)
 
 FText ACaveSecretLever::GetInteractPrompt_Implementation() const
 {
+	if (Door.IsValid() && Door->IsOpen())
+	{
+		return FText::FromString(TEXT("[E] Kapıyı Kapat"));
+	}
 	return FText::FromString(bOuter ? TEXT("[E] Eğri Feneri Çek") : TEXT("[E] Kapıyı Aç"));
 }
 
@@ -302,8 +308,11 @@ void ACaveSecretDoor::PullLever(APC_PrisonerController* Player, const ACaveSecre
 	}
 	else
 	{
-		StartCloseTimer(); // open (or opening): the time starts again
-		ForceNetUpdate();
+		if (!TryClose())
+		{
+			Player->Client_ShowStatusMessage(FText::FromString(TEXT("Kapının önü boşalınca kapanacak.")), ENotifySeverity::Info);
+		}
+		ForceNetUpdate(); // the lever moves even if the slab has to wait
 		HandleStateChanged();
 	}
 }
@@ -315,31 +324,43 @@ void ACaveSecretDoor::StartMotion(bool bOpen, float FromTravel)
 	State.MotionStart = ServerNow();
 	if (bOpen)
 	{
-		StartCloseTimer();
+		StartCloseTimer(OpenSeconds);
+	}
+	else
+	{
+		GetWorld()->GetTimerManager().ClearTimer(CloseTimer);
 	}
 	ForceNetUpdate();
 	HandleStateChanged();
 }
 
-void ACaveSecretDoor::StartCloseTimer()
+void ACaveSecretDoor::StartCloseTimer(float HoldSeconds)
 {
 	const float Elapsed = static_cast<float>(ServerNow() - State.MotionStart);
 	const float UntilOpen = FMath::Max(0.f, ShudderSeconds + (TravelSeconds - State.FromTravel) - Elapsed);
-	GetWorld()->GetTimerManager().SetTimer(CloseTimer, this, &ACaveSecretDoor::TryClose, UntilOpen + FMath::Max(1.f, OpenSeconds), false);
+	GetWorld()->GetTimerManager().SetTimer(CloseTimer, this, &ACaveSecretDoor::OnCloseTimer, UntilOpen + FMath::Max(1.f, HoldSeconds), false);
 }
 
-void ACaveSecretDoor::TryClose()
+void ACaveSecretDoor::OnCloseTimer()
+{
+	TryClose();
+}
+
+bool ACaveSecretDoor::TryClose()
 {
 	if (!State.bOpen)
 	{
-		return;
+		return true;
 	}
-	if (IsPathBlocked(TravelSeconds))
+	// A lever can turn it round while it is still opening
+	const float Travel = TravelAfter(static_cast<float>(ServerNow() - State.MotionStart));
+	if (IsPathBlocked(Travel))
 	{
-		GetWorld()->GetTimerManager().SetTimer(CloseTimer, this, &ACaveSecretDoor::TryClose, RetrySeconds, false);
-		return;
+		GetWorld()->GetTimerManager().SetTimer(CloseTimer, this, &ACaveSecretDoor::OnCloseTimer, RetrySeconds, false);
+		return false;
 	}
-	StartMotion(false, TravelSeconds);
+	StartMotion(false, Travel);
+	return true;
 }
 
 bool ACaveSecretDoor::IsPathBlocked(float Travel) const
@@ -412,6 +433,7 @@ void ACaveSecretDoor::Tick(float DeltaSeconds)
 		if (Travel > 0.f && IsPathBlocked(Travel))
 		{
 			StartMotion(true, Travel); // somebody stepped in: open again from here
+			StartCloseTimer(ReopenedSeconds);
 		}
 	}
 	if (!UpdatePose())

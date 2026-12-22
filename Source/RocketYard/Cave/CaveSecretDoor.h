@@ -75,7 +75,8 @@ protected:
 
 /**
  * The door. Local space: the origin is the middle of the doorway on the floor, +X the cave's back room, -X the hidden
- * tunnel. Whoever pulls a lever opens it for everyone; it closes by itself, but never on a prisoner.
+ * tunnel. Whoever pulls a lever opens it for everyone, the next pull closes it. It also closes by itself, but never on
+ * a prisoner.
  */
 UCLASS()
 class ROCKETYARD_API ACaveSecretDoor : public AActor
@@ -133,7 +134,7 @@ public:
 
 	/** How long the door stays open once it is fully open (seconds) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave", meta = (ClampMin = "1.0"))
-	float OpenSeconds = 12.f;
+	float OpenSeconds = 8.f;
 
 	/** The slab first goes this far back (-X), then this far sideways (+Y), in cm */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Cave")
@@ -218,8 +219,10 @@ private:
 
 	// ---- server ----
 	void StartMotion(bool bOpen, float FromTravel);
-	void StartCloseTimer();
-	void TryClose();
+	void StartCloseTimer(float HoldSeconds);
+	void OnCloseTimer();
+	/** Starts closing; false if a prisoner is in the way: then it closes as soon as the way is clear */
+	bool TryClose();
 	/** Is a prisoner where the slab has to pass to close from Travel */
 	bool IsPathBlocked(float Travel) const;
 

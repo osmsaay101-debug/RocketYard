@@ -1,0 +1,7 @@
+Name,Players,SoilLength,SoilWidth,HiddenRooms,MostClosedWays,Stones,BuriedFinds,DigRadius
+One,1,3000,2420,2,1,0.45,1,108
+Two,2,3400,2740,3,1,0.65,1,86
+Three,3,3800,3070,3,1,0.8,2,86
+Four,4,4200,3400,4,2,1,2,86
+Six,6,4700,3800,4,2,1.35,3,86
+Eight,8,5200,4200,5,2,1.7,3,86
