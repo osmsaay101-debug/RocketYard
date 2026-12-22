@@ -1,1 +1,4 @@
-{"hidden_riders": {}}
+{"hidden_riders": {
+ "Club": ["SK_ClubBartender", "Light"],
+ "Casino": ["Light"],
+ "GuardShip": ["SM_NightGuide_LanternPost"]}}
