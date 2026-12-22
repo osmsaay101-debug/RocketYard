@@ -1,6 +1,6 @@
 # Koca'nın son hâli (G-58)
 
-**Durum:** dört 3D taslak hazır, kullanıcının seçimi bekleniyor. Seçilmeden detaylı modelleme ve kod başlamaz.
+**Durum:** Koca'nın kendisi kalıyor. Kol, bilek ve el oranları düzeltiliyor; aşağıdaki T-pozu kullanıcının onayını bekliyor. Onaydan önce oyundaki model değişmez.
 
 **Karar (2026-12-22, kullanıcı):** istenen gerçekçilik değil, oyunun kendi stilinde detay ve kalite. agy ile üretilen resimler birbirine çok benzediği için konsept yolu değişti.
 
@@ -9,7 +9,23 @@
 2. Kullanıcı seçer ya da parçaları karıştırır.
 3. Seçilen fikir detaylandırılır, resmi yeniden gösterilir; onaydan sonra oyuna girer.
 
-## Taslaklar
+## Kol, bilek ve el oranı (2026-12-23)
+![](../img/g58/tpoz_1.jpg)
+
+| Ölçü | Şimdi | Yeni |
+| :--- | ---: | ---: |
+| Omuzdan parmak ucuna | sol 63 cm, sağ 69 cm | iki kol da yaklaşık 82 cm |
+| Üst kol / ön kol | sol 18 / 20 cm, sağ 20 / 24 cm | 25 / 26,5 cm |
+| El büyüklüğü | bugünkü | yüzde 20 büyük |
+| Bilek kalınlığı | 10 cm | yaklaşık 13 cm |
+
+- Resimdeki model bitmiş modelin esnetilmişidir; dövme ve kıllar biraz uzamış görünür. Onaydan sonra kollar yeni ölçüyle baştan yapılır.
+- Kemik yerleri değişeceği için hareketlerde ellerin alete, kapıya ve taşınan eşyaya denk gelişi oyuna girmeden kontrol edilmeli.
+- Betikler: `sketch_koca_tpose_g58.py`, sonra `sketch_koca_hands_g58.py`.
+
+## Fikir taslakları (kullanılmıyor)
+Kullanıcı beğendi, kıyafet olarak eklenmesi aynı gün iptal edildi.
+
 ![](../img/g58/taslak_1.jpg)
 
 | No | Fikir | Parçalar |
