@@ -105,14 +105,17 @@ def do_body(names):
         if not sk:
             continue
         mats = sk.get_editor_property("materials")
-        for q in mats:
+        new = []
+        for q in mats:                      # the array hands out copies: a new list, or the mesh stays grey
+            q = q.copy()
             q.set_editor_property("material_interface", mi)
-        sk.set_editor_property("materials", mats)
+            new.append(q)
+        sk.set_editor_property("materials", new)
         ok = sub.regenerate_lod(sk, 4, True, False)
         EAL.save_loaded_asset(sk, only_if_is_dirty=False)
         b = sk.get_bounds()
         log("SK_%s skeleton %s, slots %d, half size %s, far versions %s verts %s" % (n, sk.get_editor_property("skeleton").get_name(), len(mats), [round(v, 1) for v in b.box_extent.to_tuple()], ok,
-            [sub.get_num_verts(sk, i) for i in range(sub.get_lod_count(sk))]))
+            [q.get_editor_property("material_interface").get_name() for q in sk.get_editor_property("materials")] + [sub.get_num_verts(sk, i) for i in range(sub.get_lod_count(sk))]))
 
 
 def do_idle(names):
