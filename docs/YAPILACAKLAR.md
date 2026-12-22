@@ -2354,6 +2354,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (salon, arka oda, gizli geçit).
   - ⚠️ Kısmen: Oyunda hiç denenmedi. Rokete giden geçit artık kazılmadan açık. `ACaveCarvableWall` kodu duruyor, haritada kullanılmıyor.
 
+- [ ] **G-49** Dağın içindeki mağara baştan düzenlensin, rokete gizli geçitle gidilsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-49-dag-magarasi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Map_Cave_Interior`, `Cave/CaveSecretDoor.*` (yeni), `Cave/CaveEntrancePortalActor.cpp`, `Content/Art/Cave`, `Tools/Blender`, `Tools/UE5`.
+  - **Sorun:** (2026-12-22, kullanıcı) Dağın içindeki mağara eski düzenlemelerden çok şey barındırıyor: göçük, gürültü, eski gaz alanı, küp radyo ve tüp, boşa giden raylar, kayanın içinde kalan fenerler. Rokete giden kapı oyuncuyu eski harita koordinatına (5050, 11050) ışınlıyor; roketin gerçek yolu kapalı.
+  - **Yapılacak:** Eskiden kalanlar çıkar, salon (maden istasyonu) ve arka oda (kristal odası) sadeleşir ve aydınlanır. Arka odanın duvarında gizli bir kaya kapı olur: yanındaki eğri fener çekilince kaya kayar, arkasındaki dar tünel yürüyerek roket silosuna çıkar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Girişten rokete kadar yol açık (ölçüm) ve resimlerde düzgün görünüyor; dışarısı görünmüyor.
+    - [ ] Oyunda denendi (host ve misafir: kapıyı iki taraftan açma, siloya geçiş).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
