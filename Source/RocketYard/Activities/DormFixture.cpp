@@ -30,10 +30,11 @@ namespace
 	const FVector ToiletSeat(0.f, 0.f, 0.f);
 	const FVector ToiletEye(60.f, 0.f, 116.f);
 	constexpr float ToiletFrontYaw = 0.f;
-	const FVector TapSpout(0.f, 0.f, 100.f);
+	const FVector TapSpout(21.5f, 0.f, 102.5f);
 
-	// The lamp hangs this far above the cell's floor, its knob this far below the lamp's top
-	constexpr float LampTop = 345.f;
+	// The lamp hangs from the steel beam this far above the cell's floor; the cord hangs beside it
+	constexpr float LampTop = 343.f;
+	const FVector CordTop(-30.f, 0.f, -3.f);
 	constexpr float CordLength = 150.f;
 
 	template <typename T>
@@ -167,7 +168,7 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 		{
 			Put(EDormFixture::Bed, At);
 			// a bed stands 112 cm into its cell and against the outer wall: the lamp goes over the cell's middle
-			const FVector Lamp(L.X + 88.f, FMath::Sign(L.Y) * 330.f, LampTop);
+			const FVector Lamp(L.X + 88.f, FMath::Sign(L.Y) * 320.f, LampTop);
 			Put(EDormFixture::Lamp, FTransform(House.GetRotation(), House.TransformPosition(Lamp)), true);
 		}
 		else if (P.Mesh == FName(TEXT("SM_Toilet_Chair")))
@@ -226,21 +227,22 @@ void ADormFixture::ApplyType()
 		SeatPoint->SetRelativeLocationAndRotation(ToiletSeat, FRotator(0.f, ToiletFrontYaw, 0.f));
 		break;
 	case EDormFixture::Sink:
-		SetBox(FVector(TapSpout.X, TapSpout.Y, 78.f), FVector(30.f, 30.f, 26.f));
+		SetBox(FVector(TapSpout.X, TapSpout.Y, 88.f), FVector(27.f, 30.f, 22.f));
 		Mesh->SetStaticMesh(WaterMesh);
 		Mesh->SetRelativeLocation(TapSpout);
 		Mesh->SetCastShadow(false);
 		Mesh->SetCullDistance(2500.f);
 		break;
 	case EDormFixture::Paper:
-		SetBox(FVector(6.f, 0.f, 0.f), FVector(14.f, 15.f, 15.f));
+		SetBox(FVector(16.f, 0.f, 72.f), FVector(13.f, 15.f, 14.f)); // the piece's origin is on the floor
 		break;
 	case EDormFixture::Lamp:
 	{
-		SetBox(FVector(0.f, 0.f, -CordLength), FVector(12.f, 12.f, 24.f));
+		SetBox(CordTop - FVector(0.f, 0.f, CordLength - 8.f), FVector(12.f, 12.f, 22.f));
 		Mesh->SetStaticMesh(LampMesh);
 		Mesh->SetCullDistance(4000.f);
 		CordMesh->SetStaticMesh(LampCordMesh);
+		CordMesh->SetRelativeLocation(CordTop);
 		CordMesh->SetCullDistance(2000.f);
 		const int32 Bulb = Mesh->GetMaterialIndex(TEXT("Bulb"));
 		if (Bulb != INDEX_NONE)
@@ -252,7 +254,7 @@ void ADormFixture::ApplyType()
 			// No shadows and a short reach: eight of these must stay cheap, and the partitions do not stop the light
 			Light = NewObject<UPointLightComponent>(this, TEXT("Light"));
 			Light->SetupAttachment(Root);
-			Light->SetRelativeLocation(FVector(0.f, 0.f, -42.f));
+			Light->SetRelativeLocation(FVector(0.f, 0.f, -30.f));
 			Light->SetIntensityUnits(ELightUnits::Lumens);
 			Light->SetIntensity(LampLumens);
 			Light->SetLightColor(FLinearColor(1.f, 0.78f, 0.5f));
@@ -268,7 +270,8 @@ void ADormFixture::ApplyType()
 	case EDormFixture::Decor:
 		InteractBox->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Mesh->SetStaticMesh(DecorMesh);
-		Mesh->SetCullDistance(3500.f);
+		Mesh->SetCollisionProfileName(TEXT("BlockAll")); // lockers and crates
+		Mesh->SetCullDistance(2800.f);
 		break;
 	}
 }
