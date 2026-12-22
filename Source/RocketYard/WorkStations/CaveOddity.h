@@ -1,0 +1,286 @@
+// Rocket Yard - G-52: the absurd things that come out of the mine's soil (DT_CaveOddities): a drum, a horn, a duck, a golden toilet...
+// Each can be carried, played with and sold at the scale. The server runs the physics and decides everything; clients follow it.
+// A thing that lies still is kinematic and ticks a few times a second only.
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "Engine/DataTable.h"
+#include "Core/InteractableInterface.h"
+#include "Tactile/RYTactileFX.h"
+#include "CaveOddity.generated.h"
+
+class ACH_Prisoner;
+class UDataTable;
+class URYCharacterAnimInstance;
+class UShapeComponent;
+class USoundAttenuation;
+class USoundBase;
+class USpotLightComponent;
+class UStaticMesh;
+class UStaticMeshComponent;
+
+UENUM(BlueprintType)
+enum class ECaveOddity : uint8
+{
+	/** Beats with every step of whoever carries it; guards come to look */
+	Drum,
+	/** Blows everybody in front away */
+	Horn,
+	/** Its carrier's voice is heard on the whole island */
+	Megaphone,
+	/** Squeaks when stepped on or squeezed */
+	Duck,
+	/** Turns to the nearest prisoner while nobody looks at it */
+	Gnome,
+	/** Coloured spots of light when a lamp shines on it */
+	Disco,
+	/** Rolls and knocks prisoners over */
+	Bowling,
+	/** For two carriers; somebody can sit on it */
+	GoldToilet
+};
+
+/** One absurd find (DT_CaveOddities) */
+USTRUCT(BlueprintType)
+struct FCaveOddityRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") FString DisplayName;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") ECaveOddity Kind = ECaveOddity::Drum;
+	/** Origin in the middle of the underside (balls: the centre), +X = the front */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") TSoftObjectPtr<UStaticMesh> Mesh;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") int32 Value = 300;
+
+	/** The physical body (cm): length, width, height; a ball uses the height */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") FVector Size = FVector(30.0);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") bool bBall = false;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") float MassKg = 5.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") float LinearDamping = 0.2f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") float AngularDamping = 0.8f;
+	/** Never lies on its side */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") bool bUpright = false;
+	/** Nobody walks through it while it stands about */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") bool bBlocksPeople = false;
+
+	/** Walking speed of its carrier, 1 = as fast as ever */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float Pace = 0.9f;
+	/** > 0: a second prisoner can take the other side; the speed of both then */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float PaceOfTwo = 0.f;
+	/** The two let go when they are further apart than this (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float LetGoDistance = 260.f;
+	/** Centre of the held thing: before the own eye, or with bAtBelly before the body's middle (the same for everybody) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") FVector HoldOffset = FVector(48.0, 0.0, -22.0);
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") bool bAtBelly = false;
+	/** Size of the two arms round it in the own view, 0 = none */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Carry") float ArmsScale = 0.f;
+
+	/** How far it works (cm): the drum for guards, the horn's blast, the megaphone's voice, the gnome's attention, the lamp on the disco ball */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float Range = 600.f;
+	/** Half the angle: of the horn's blast, of a look at the gnome, of the lamp's beam */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float HalfAngle = 35.f;
+	/** Shortest time between two uses; for the drum also between two alarms of the guards (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float Cooldown = 1.f;
+	/** Speed (cm/s) the horn throws people with, or of a fully charged roll of the bowling ball */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float Force = 0.f;
+	/** Upward part of a throw */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float Lift = 200.f;
+	/** Bowling: speed of a roll that was not charged, slowest speed that still knocks somebody over, time to a full charge */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float WeakForce = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float HitSpeed = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float ChargeTime = 0.f;
+	/** Degrees per second: the gnome, the lit disco ball */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") float TurnSpeed = 0.f;
+	/** Drum: how many guards come to look at one alarm */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") int32 GuardsCalled = 0;
+	/** Toilet: where a seated body belongs, from the middle of the underside */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Use") FVector SeatOffset = FVector::ZeroVector;
+};
+
+/** Something everybody hears and sees once */
+UENUM()
+enum class ECaveOddityFx : uint8 { Thud, Beat, Honk, Squeak, Squeal, Flush, Strike, Sit };
+
+UCLASS()
+class ROCKETYARD_API ACaveOddity : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+
+public:
+	ACaveOddity(const FObjectInitializer& ObjectInitializer);
+
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Tick(float DeltaSeconds) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void OnRep_ReplicatedMovement() override;
+	virtual void OnRep_AttachmentReplication() override;
+	virtual void PostNetReceive() override;
+
+	/** Server: the find of this row appears and is tossed out; null without such a row */
+	static ACaveOddity* Pop(UWorld* World, FName Row, const FVector& Where, const FVector& Toss);
+	static void AllRows(const UObject* Context, TArray<FName>& OutRowsWithoutTheGoldToilet);
+
+	FName GetRow() const { return RowName; }
+	int32 GetValue() const { return Info.Value; }
+	FString GetFindName() const { return Info.DisplayName; }
+
+	/** [E] on a find that lies there: into both hands */
+	virtual void Interact_Implementation(AController* Interactor) override;
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+	// ---- for the interaction, tool, movement and HUD code of the prisoner; every machine ----
+	/** The find this prisoner carries, alone or as the first of two */
+	static ACaveOddity* CarriedBy(const ACH_Prisoner* Prisoner);
+	/** The find this prisoner holds the other side of */
+	static ACaveOddity* HelpedBy(const ACH_Prisoner* Prisoner);
+	/** The golden toilet he sits on */
+	static ACaveOddity* SatOn(const ACH_Prisoner* Prisoner);
+	/** The golden toilet he looks at from near, with empty hands */
+	static ACaveOddity* SeatInReach(const ACH_Prisoner* Prisoner);
+	/** A heavy find somebody else carries alone and he could take the other side of */
+	static ACaveOddity* HelpInReach(const ACH_Prisoner* Prisoner);
+	/** Part of the walking speed what he carries leaves him */
+	static float PaceOf(const ACH_Prisoner* Prisoner);
+	/** Line for somebody who carries, helps, sits, or can take the other side; empty for everybody else */
+	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
+	/** The use key has to be held to charge it (bowling ball) */
+	bool IsCharged() const { return Info.ChargeTime > 0.f; }
+	float GetChargeTime() const { return FMath::Max(0.1f, Info.ChargeTime); }
+
+	/** Server: [E] of somebody whose hands or seat belong to a find, or who can take the other side of one; false = nothing of ours */
+	static bool HandleInteract(ACH_Prisoner* Prisoner);
+	/** Server: the use key; true when the bowling ball was rolled */
+	static bool HandleUse(ACH_Prisoner* Prisoner, float Charge);
+
+protected:
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UShapeComponent> Body;
+	/** Where a seated prisoner is attached (the toilet) */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<USceneComponent> SeatPoint;
+	/** Without collision: every machine draws a held find in the right place */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UStaticMeshComponent> Visual;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UStaticMeshComponent> Arms;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> HornSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> DrumSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> PlopSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundAttenuation> LoudSound;
+
+	UPROPERTY(ReplicatedUsing = OnRep_Row) FName RowName;
+	/** Holds the other side */
+	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
+	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
+	/** Somebody's lamp shines on the disco ball */
+	UPROPERTY(ReplicatedUsing = OnRep_Wake) bool bLit = false;
+
+	UFUNCTION() void OnRep_Row();
+	UFUNCTION() void OnRep_Wake();
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Fx(ECaveOddityFx Fx, FVector_NetQuantize At, float Strength);
+	UFUNCTION() void OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
+
+private:
+	enum class EPlace : uint8 { Loose, Resting, Carried };
+
+	// ---- every machine ----
+	ACH_Prisoner* GetHolder() const;
+	void ApplyRow();
+	void ShowMesh(UStaticMesh* Mesh);
+	/** Ticks every frame from now on */
+	void Wake();
+	void SetTickEvery(float Seconds);
+	float WantedTick() const;
+	void NoteHolder(ACH_Prisoner* Holder);
+	void BindSteps(ACH_Prisoner* Holder);
+	void OnStep(bool bLeft);
+	void FollowServer(float DeltaSeconds);
+	/** Centre and direction of the held find */
+	FTransform HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const;
+	FVector Centre() const;
+	void UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder);
+	void UpdateLights(float DeltaSeconds);
+	void UpdateSeatEye(float DeltaSeconds);
+	bool HasSeat() const { return Info.Kind == ECaveOddity::GoldToilet; }
+	FVector HalfSize() const { return Info.bBall ? FVector(Info.Size.Z * 0.5) : Info.Size * 0.5; }
+
+	// ---- server ----
+	void ServerTick(float DeltaSeconds, ACH_Prisoner* Holder);
+	void TickLoose(float DeltaSeconds);
+	void TickResting(float DeltaSeconds);
+	void TickBowling();
+	void TickDuck();
+	void TickGnome(float DeltaSeconds);
+	void TickLamp();
+	void CallGuards(const ACH_Prisoner* Holder);
+	bool IsLookedAt(const ACH_Prisoner* By, const FVector& At, float Range, float HalfAngle, const AActor* AlsoIgnore) const;
+	bool FindFloor(FHitResult& OutHit) const;
+	void PickUp(ACH_Prisoner* Prisoner);
+	void TakeOtherSide(ACH_Prisoner* Prisoner);
+	/** Out of the hands and onto the floor before (or beside) the carrier, upright; falls when there is no room */
+	void PutDown();
+	void Release();
+	void Loosen(const FVector& Velocity);
+	void Rest(UPrimitiveComponent* Floor);
+	void Use(ACH_Prisoner* Prisoner, float Charge);
+	void Blow(ACH_Prisoner* Prisoner);
+	void Roll(ACH_Prisoner* Prisoner, float Charge);
+	void SitDown(ACH_Prisoner* Prisoner);
+	void StandUp(ACH_Prisoner* Prisoner);
+
+	FCaveOddityRow Info;
+	FName AppliedRow;
+	/** The mesh on the body's centre */
+	FTransform VisualRest;
+	bool bVisualMoved = false;
+
+	TWeakObjectPtr<ACH_Prisoner> LastHolder;
+	bool bHadHolder = false;
+	TWeakObjectPtr<URYCharacterAnimInstance> StepAnim;
+	FDelegateHandle StepHandle;
+	FRYSpring Squash;
+	float Spin = 0.f;
+	float Glow = 0.f;
+	UPROPERTY(Transient) TArray<TObjectPtr<USpotLightComponent>> Lights;
+	/** Whose camera went down to the seat on this machine */
+	TWeakObjectPtr<ACH_Prisoner> LowEye;
+	double AwakeUntil = 0.0;
+
+	// clients: the last movement the server sent
+	FVector NetLocation = FVector::ZeroVector;
+	FVector NetVelocity = FVector::ZeroVector;
+	FQuat NetRotation = FQuat::Identity;
+	double NetTime = -1.0;
+
+	// server only
+	EPlace Place = EPlace::Loose;
+	/** Last dry place it lay still at */
+	FVector SafeSpot = FVector::ZeroVector;
+	FVector HolderSpot = FVector::ZeroVector;
+	float HolderYaw = 0.f;
+	double HeldSince = 0.0;
+	double LooseSince = 0.0;
+	float StillFor = 0.f;
+	double NextFloorCheck = 0.0;
+	int32 FloorMissing = 0;
+	FVector CarrierUp = FVector::UpVector;
+	double NextInteract = 0.0;
+	double NextUse = 0.0;
+	double NextAlarm = 0.0;
+	double NextThud = 0.0;
+	double NextLampCheck = 0.0;
+	double LitUntil = 0.0;
+	bool bTrodden = false;
+	TWeakObjectPtr<const ACH_Prisoner> Thrower;
+	TMap<TWeakObjectPtr<ACH_Prisoner>, double> KnockedAt;
+};
+
+/** The same with a round body: disco ball and bowling ball */
+UCLASS()
+class ROCKETYARD_API ACaveOddityBall : public ACaveOddity
+{
+	GENERATED_BODY()
+
+public:
+	ACaveOddityBall(const FObjectInitializer& ObjectInitializer);
+};

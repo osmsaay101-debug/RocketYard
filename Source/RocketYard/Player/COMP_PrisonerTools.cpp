@@ -1,5 +1,6 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/CaveOddity.h"
 #include "Activities/DormFixture.h"
 
 #include "Player/CH_Prisoner.h"
@@ -625,6 +626,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 		Server_SlapHeldFish();
 		return;
 	}
+	if (Prisoner()->GetInteractionComponent()->HandleOddityPress())
+	{
+		return; // G-52: a find in the hands, or the golden toilet
+	}
 	if (EquippedToolSlot == 4)
 	{
 		return; // G-01: left click does not touch the flashlight; T switches it (clicks to work kept switching it)
@@ -671,6 +676,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
+	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalHandleInput(ERYTactileAction::Release))
 	{
 		return;
@@ -1109,6 +1115,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	if (NewSlot != 0 && Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
 	{
 		return; // G-45: both hands hold the hopper
+	}
+	if (NewSlot != 0 && (ACaveOddity::CarriedBy(Prisoner()) || ACaveOddity::HelpedBy(Prisoner()) || ACaveOddity::SatOn(Prisoner())))
+	{
+		return; // G-52: so does a find; and nobody chops wood on the toilet
 	}
 	if (NewSlot != 0 && ADormFixture::SatOn(Prisoner()))
 	{

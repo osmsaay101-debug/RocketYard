@@ -44,6 +44,12 @@ public:
 	/** G-31: the line the HUD shows beside the [G] key, empty when there is no ball to play */
 	FText GetBallPrompt() const;
 
+	/** G-52: the use key belongs to the find in his hands, or to the golden toilet; true = nothing else may happen */
+	bool HandleOddityPress();
+	void HandleOddityRelease();
+	/** G-52: how far the roll of the bowling ball is charged, 0..1 (owning client) */
+	float GetOddityCharge() const;
+
 	/** G-45: [E] goes down or up while riding the mine cart */
 	UFUNCTION(Server, Reliable)
 	void Server_CartKey(bool bDown);
@@ -55,6 +61,10 @@ public:
 	/** G-47: [Space] gets up from a dorm bed or toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveDormSeat();
+
+	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
+	UFUNCTION(Server, Reliable)
+	void Server_UseOddity(float Charge);
 
 	UFUNCTION(Server, Reliable)
 	void Server_UseBall();
@@ -110,4 +120,6 @@ private:
 	FTimerHandle KickTimer;
 	/** G-31 owning client: when [G] went down with the ball in the hands, below 0 = not charging */
 	double BallChargeStart = -1.0;
+	/** G-52 owning client: when the use key went down with the bowling ball in the hands, below 0 = not charging */
+	double OddityChargeStart = -1.0;
 };

@@ -284,6 +284,38 @@ void AAI_GuardPatrol::DirectToLocation(const FVector& TargetLoc, float HoldSecon
 	DirectedTimer = FMath::Max(2.f, HoldSeconds);
 	DirectedTravelTimer = 20.f;
 	WaypointPauseTimer = 0.f;
+	bDirectedByNoise = false;
+}
+
+int32 AAI_GuardPatrol::CallToNoise(UWorld* World, const FVector& Where, float Range, int32 Most)
+{
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return 0;
+	}
+	TArray<AAI_GuardPatrol*> Ears;
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		const FVector Off = It->GetActorLocation() - Where;
+		const bool bBusy = It->bIsAlerted || It->FriskTarget.IsValid() || It->GetDownPhase() != 0 || (It->DirectedTravelTimer > 0.f && !It->bDirectedByNoise)
+			|| (It->Post != EGuardPost::Road && It->GetPhase() == EDayPhase::EveningBridgeCheck); // the evening check stays manned
+		// They walk straight over the ground: nobody comes down the shaft or up a cliff
+		if (!bBusy && Off.Size() < Range && FMath::Abs(Off.Z) < 500.0)
+		{
+			Ears.Add(*It);
+		}
+	}
+	Ears.Sort([&Where](const AAI_GuardPatrol& A, const AAI_GuardPatrol& B)
+	{
+		return FVector::DistSquared(A.GetActorLocation(), Where) < FVector::DistSquared(B.GetActorLocation(), Where);
+	});
+	const int32 Going = FMath::Clamp(Most, 0, Ears.Num());
+	for (int32 i = 0; i < Going; ++i)
+	{
+		Ears[i]->DirectToLocation(Where + (Ears[i]->GetActorLocation() - Where).GetSafeNormal2D() * 160.0, 5.f, Where);
+		Ears[i]->bDirectedByNoise = true;
+	}
+	return Going;
 }
 
 void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
