@@ -2429,11 +2429,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Birinci şahısta iki canlı kol: alet tutma, eşya alma, kapı ve kol çekme, düğmeye basma, itme, taşıma.
     4. Etkileşim yapınca diğer oyuncular da uzanma hareketini görür.
   - **Bitti sayılır:**
-    - [ ] Yeni eller motor resimlerinde öncekinden belirgin daha gerçekçi (sırtı, avucu, yumruğu).
+    - [x] Yeni eller motor resimlerinde öncekinden belirgin daha gerçekçi (sırtı, avucu, yumruğu).
     - [ ] 42 hareketin hepsine yeni ellerle bakıldı; bozuk parmak, yırtılma ya da eşyanın içinden geçen el yok.
     - [ ] Birinci şahıs kollar her alette ve etkileşimde doğru pozda (motor resimleri).
-    - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
+    - [x] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
+      - 8 mahkum + 2 gardiyan: önce 0,66–0,77 ms, sonra 0,69–0,78 ms. Kendi kolların ekranı doldurunca +0,11 ms; ellerin hesabı karede 0,005 ms.
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
+  - ⚠️ Kısmen: 47 hareketin (42 eski, 5 yeni) hepsine Blender'da, 12'sine motorda bakıldı; aletlerin avuca oturduğu motorda görüldü, taşınan kutu, balık ve diğer eşyalar görülmedi. Birinci şahısta kazma, çapa, olta, top ve altı uzanma hareketi motor resminde doğru; fırlatma, yüzme ve istasyon eşyaları görülmedi. İki oyunculu deneme yapılmadı. Bilek güreşindeki kolun modeli eski, yalnızca dokusu Koca'nınki. Kontrol: `RocketYard.Hands` testi, resim için `-RYHandsPictures=<klasör>`.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
