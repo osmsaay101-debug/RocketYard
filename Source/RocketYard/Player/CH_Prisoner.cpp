@@ -334,6 +334,16 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		ApplySeatState();
 	}
 
+	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
+	if (bDormEye && !ADormFixture::SatOn(this) && TaseCameraAlpha < 0.01f)
+	{
+		bDormEye = false;
+		if (FirstPersonCamera)
+		{
+			FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
+		}
+	}
+
 	if (HasAuthority() && StashComponent)
 	{
 		StashComponent->TickOxygen(DeltaSeconds);
@@ -895,14 +905,6 @@ void ACH_Prisoner::ApplySeatState()
 	else if (bSeatApplied)
 	{
 		bSeatApplied = false;
-		if (bDormEye)
-		{
-			bDormEye = false;
-			if (FirstPersonCamera && TaseCameraAlpha < 0.01f)
-			{
-				FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
-			}
-		}
 		if (GetMesh())
 		{
 			GetMesh()->bOnlyAllowAutonomousTickPose = bSeatSavedAutonomousTickPose;

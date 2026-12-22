@@ -196,6 +196,7 @@ void ADormFixture::OnRep_Type()
 {
 	if (HasActorBegunPlay())
 	{
+		bTypeApplied = false;
 		ApplyType();
 		ApplyOn();
 	}
@@ -457,6 +458,13 @@ void ADormFixture::StandUp(ACH_Prisoner* Prisoner)
 		{
 			continue;
 		}
+		// Never through a wall: the way there is open above the rails
+		FHitResult Wall;
+		if (World->LineTraceSingleByObjectType(Wall, Seat.TransformPosition(FVector(0.f, 0.f, 112.f)), FVector(Loc.X, Loc.Y, Seat.GetLocation().Z + 112.f),
+			FCollisionObjectQueryParams(ECC_WorldStatic), Params))
+		{
+			continue;
+		}
 		const FVector Out = Loc - Seat.GetLocation();
 		const FRotator Face(0.f, Type == EDormFixture::Bed ? FMath::RadiansToDegrees(FMath::Atan2(Out.Y, Out.X)) : Seat.Rotator().Yaw, 0.f);
 		if (Prisoner->TeleportTo(Loc, Face, false, true))
@@ -517,6 +525,11 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
+	if (Prisoner->GetSeat() == SeatPoint)
+	{
+		StandUp(Prisoner); // never held up by somebody else's key presses
+		return;
+	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	if (Now < NextUseTime)
 	{
@@ -528,14 +541,7 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 	{
 	case EDormFixture::Bed:
 	case EDormFixture::Toilet:
-		if (Prisoner->GetSeat() == SeatPoint)
-		{
-			StandUp(Prisoner);
-		}
-		else
-		{
-			SitDown(Prisoner);
-		}
+		SitDown(Prisoner);
 		break;
 	case EDormFixture::Sink:
 		PlayFor(EDormSound::TapSqueak);
