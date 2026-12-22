@@ -432,7 +432,12 @@ BRICK_L, BRICK_H = 1.5 / 7, 0.075                                               
 
 
 def bared(a, z):
-    return max(0.0, min(1.0, 1.25 - max(abs(a) - 0.56, 0.0) / 0.20 - max(z - 1.20, 0.0) / 0.16))
+    """How bare the bricks lie around the hole: a ragged line that ends inside HOLE."""
+    def rag(t, w):
+        t = max(0.0, min(1.0, t))
+        return 1.1 * (1 - t) + 1.5 * w * t * (1 - t)
+    side = rag((abs(a) - 0.56) / 0.24, 0.6 * math.sin(z * 11 + (2.0 if a < 0 else 0.3)) + 0.4 * math.sin(z * 27 + a))
+    return max(0.0, min(1.0, side, rag((z - 1.19) / 0.11, math.sin(a * 13 + 1.0))))
 
 
 def around_hole(f):
@@ -467,11 +472,11 @@ def crawl_hole(k):
         for i, (z0, z1) in enumerate(zip(Z, Z[1:])):
             e = ends[i][layer]
             for lo, hi in (((HOLE[0], HOLE[1]),) if e == (0.0, 0.0) else ((HOLE[0], e[0]), (e[1], HOLE[1]))):
-                n = 3 if hi - lo > 1 else 2
+                n = 8 if hi - lo > 1 else 3
                 A = [lo + (hi - lo) * t / n for t in range(n + 1)]
                 for a, b in zip(A, A[1:]):
                     P = [(a, z0), (b, z0), (b, z1), (a, z1)]
-                    k.poly([(xf, *p) for p in P], slot, W1, (face, 0, 0), P, [(bared(*p), 0.0) for p in P], [max(0.35, 1.0 - 0.4 * math.exp(-p[1] / 0.22)) for p in P])
+                    k.poly([(xf, *p) for p in P], slot, GREEN if slot == DADO else W1, (face, 0, 0), P, [(bared(*p), 0.0) for p in P], [max(0.35, 1.0 - 0.4 * math.exp(-p[1] / 0.22)) for p in P])
             if e != (0.0, 0.0):
                 for a, n in ((e[0], 1), (e[1], -1)):                                             # the broken sides
                     k.poly([(xf, a, z0), (xb, a, z0), (xb, a, z1), (xf, a, z1)], slot, W1, (0, n, 0), uv1=one, ao=[0.9, 0.45, 0.45, 0.9])

@@ -57,7 +57,7 @@ bool FRYDormNightTest::RunTest(const FString& Parameters)
 
 	const ACH_Prisoner* Body = GetDefault<ACH_Prisoner>();
 	const float Radius = Body->GetCapsuleComponent()->GetUnscaledCapsuleRadius();
-	const float Tall = Body->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), Low = Body->CrouchedHalfHeight;
+	const float Tall = Body->GetCapsuleComponent()->GetUnscaledCapsuleHalfHeight(), Low = FindFProperty<FFloatProperty>(ACH_Prisoner::StaticClass(), TEXT("CrouchedHalfHeight"))->GetPropertyValue_InContainer(Body);
 	AddInfo(FString::Printf(TEXT("radius %.0f, standing %.0f, crouched %.0f"), Radius, Tall * 2.f, Low * 2.f));
 	// a walk in a straight line from X0 to X1 at Y, feet a little over the floor
 	auto Passes = [&](float X0, float X1, float Y, float Half)

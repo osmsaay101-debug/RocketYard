@@ -2,7 +2,7 @@
 
   UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [fix=1]"
   fix=1 also puts up what the server adds when a match starts (ADormFixture: loose objects, a lamp in every cell, the paper rolls).
-  only=c1a,c1b .. c8b, hole, hole_out, door_out, door_in, radio (G-60)
+  only=c1a,c1b .. c8b, hole, hole_half, hole_open, hole_out, door_out, door_in, radio (G-60)
   only=paper,paper_seat (with fix=1): the first cell's paper roll, standing in front of it and from the toilet (G-57)
 """
 import sys
@@ -34,6 +34,9 @@ VIEWS.update({
     "door_in": ((12110, -17020, 610), (12150, -16620, 575), 80),
     "radio": ((12475, -18225, 600), (12425, -18320, 572), 50),
 })
+VIEWS["hole_half"] = VIEWS["hole_open"] = VIEWS["hole"]
+ROLL = {"hole_half": 0.5, "hole_open": 1.0, "hole_out": 1.0}
+POSTER = None
 TIMED = ("front", "corner", "side", "back", "corridor", "cell_in", "cell_bed", "cell_wc")
 if "only" not in opt and "extra" not in opt:
     VIEWS = {k: VIEWS[k] for k in TIMED}   # the timed set stays comparable
@@ -61,14 +64,16 @@ if "fix" in opt:
         a.static_mesh_component.set_cull_distance(cull)
         return a.static_mesh_component
     put("SM_Dorm_CellDecor", 12150, -17500, 445, 2800)
-    if unreal.EditorAssetLibrary.does_asset_exist(D + "SM_Dorm_CellDecorB"):       # G-60; door=1 is the locked door of the night, roll=0..1 the poster
+    has = lambda n: unreal.EditorAssetLibrary.does_asset_exist(D + n)              # G-60; door=1 is the locked door of the night
+    if has("SM_Dorm_CellDecorB"):
         put("SM_Dorm_CellDecorB", 12150, -17500, 445, 2800)
-        shut, roll = "door" in opt, float(opt.get("roll", 0))
+    if has("SM_Dorm_MainDoor_L"):
         for n, dx in (("L", 115), ("R", -115)):
-            put("SM_Dorm_MainDoor_" + n, 12150 + dx, -17500 + 892, 445, 0).set_world_rotation(unreal.Rotator(yaw=90 + (0 if shut else -95 if n == "L" else 95)), False, False)
-        if shut:
+            put("SM_Dorm_MainDoor_" + n, 12150 + dx, -17500 + 892, 445, 0).set_world_rotation(unreal.Rotator(yaw=90 + (0 if "door" in opt else -95 if n == "L" else 95)), False, False)
+        if "door" in opt:
             put("SM_Dorm_MainDoor_Lock", 12150, -17500 + 892, 445, 4000)
-        put("SM_Dorm_EscapePoster", 12150, -17500 - 855.7, 445, 4000).create_dynamic_material_instance(0).set_scalar_parameter_value("Roll", roll)
+    if has("SM_Dorm_EscapePoster"):
+        POSTER = put("SM_Dorm_EscapePoster", 12150, -17500 - 855.7, 445, 4000).create_dynamic_material_instance(0)
     for s in (1, -1):
         for x0 in (-840, -440, -40, 360):
             x, y = 12150 + s * 320, -17500 + x0 + 200
@@ -108,6 +113,8 @@ for name, (a, b, fov) in VIEWS.items():
     a, b = unreal.Vector(*a), unreal.Vector(*b)
     cap.set_actor_location_and_rotation(a, unreal.MathLibrary.find_look_at_rotation(a, b), False, False)
     c.fov_angle = fov
+    if POSTER:
+        POSTER.set_scalar_parameter_value("Roll", ROLL.get(name, 0.0))
     for _ in range(10):
         c.capture_scene()
     unreal.AutomationLibrary.finish_loading_before_screenshot()
