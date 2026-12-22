@@ -2458,6 +2458,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Rulonun dolu, dönerken ve bitmiş hâli motordan alınan resimlerde düzgün.
     - [ ] Oyunda denendi (host ve misafir, ayakta ve otururken).
 
+- [ ] **G-58** Koca'nın son hâli: konsept, kilitli iskelet ve alet standardı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-58-koca-son-hal
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/`, `Tools/Blender`, `Tools/UE5`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
+  - **Sorun:** (2026-12-22, kullanıcı) Modellerin oyun standardına uygun son hâli isteniyor. Bir aletin değişmesi gibi değişiklikler karakteri az etkilesin; iskelet detaylı ve gerçekçi olsun. Bugün iskelette alet, yüz ve burulma kemikleri yok, aletlerin tutma ayarları kodun içinde sabit.
+  - **Yapılacak:** Önce konsept; kullanıcı onaylamadan modelleme ve kod başlamaz.
+    1. Üç gerçekçilik seviyesinde konsept, seçilen yönün ön, yan, arka, yüz, el ve alet tutuşu sayfası.
+    2. İskelet standardı: eksik kemikler bir kez eklenir, sonra kilitlenir; mevcut hareketler çalışmaya devam eder.
+    3. Alet standardı: tutma noktası, sap yönü ve kalınlığı, ortak tutuş tipleri; ayarlar koddan tabloya taşınır.
+    4. Son model, sonra hareketlerin kontrolü.
+  - **Bitti sayılır:**
+    - [ ] Konsept kullanıcı tarafından onaylandı.
+    - [ ] İskelet ve alet standardı `docs/tasarim/` altında yazılı.
+    - [ ] Yeni model ve mevcut hareketler motordan alınan resimlerde düzgün.
+    - [ ] Benzer tutuşlu yeni bir alet, karaktere ve koda dokunmadan yalnızca model ve tablo satırıyla eklenebiliyor.
+    - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
