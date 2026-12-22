@@ -2501,6 +2501,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [ ] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
 
+- [ ] **G-62** Koğuş pürüzleri: hücre kapıları kalkar, "SESSİZLİK" yazısı silinir, poster uzar, numara tabelaları detaylanır — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-62-kogus-puruzler
+  - Sahip rolü: Kişi 3 · Boyut: S · Dosyalar: `Tools/Blender/build_dorm_cellblock_g47.py`, `Tools/Blender/build_dorm_escape_poster_g60.py`, `AI_And_Events/DormEscapePoster.*`, `Content/Art/DormIsland/SM_CellNumber*`
+  - **Sorun:** Kullanıcı koğuşu denedi, beğendi, üç pürüz buldu. Hücrelerin sabit parmaklıkları önünde bir de açık duran sürgülü kapı modeli var. Deliğin üstünde "SESSİZLİK" yazıyor ve poster kısa. Hücre numarası tabelaları çok basit.
+  - **Yapılacak:** Sürgülü kapıyı rayı ve kilidiyle kaldır, yalnızca parmaklık kalsın. Yazıyı sil, posteri yazının yerini de kaplayacak kadar uzat. Tabelaları detaylı modelle. Harita değişmez.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor
+    - [ ] Kapısız parmaklıklar, uzun poster ve yeni tabelalar motordan alınan resimlerde görülüyor
+    - [ ] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
+    - [ ] Oyunda denendi (kullanıcı)
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
