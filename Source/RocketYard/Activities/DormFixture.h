@@ -282,6 +282,8 @@ private:
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> DecorMesh;
 	UPROPERTY()
+	TObjectPtr<UStaticMesh> DecorMeshB;
+	UPROPERTY()
 	TObjectPtr<UStaticMesh> RollMesh;
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> SheetMesh;

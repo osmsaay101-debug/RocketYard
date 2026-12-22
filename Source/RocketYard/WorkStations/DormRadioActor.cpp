@@ -2,9 +2,9 @@
 #include "Core/PC_PrisonerController.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
-#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
+#include "Materials/MaterialInstanceDynamic.h"
 #include "Net/UnrealNetwork.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundWave.h"
@@ -49,13 +49,6 @@ ADormRadioActor::ADormRadioActor()
 	MusicAudio->AttenuationOverrides.AttenuationShapeExtents = FVector(280.f, 280.f, 280.f);
 	MusicAudio->AttenuationOverrides.FalloffDistance = 1500.f;
 
-	DialLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("DialLight"));
-	DialLight->SetupAttachment(RadioMesh);
-	DialLight->SetRelativeLocation(FVector(10.f, 6.f, 10.f));
-	DialLight->SetIntensityUnits(ELightUnits::Lumens);
-	DialLight->SetIntensity(0.f);
-	DialLight->SetVisibility(false);
-	DialLight->SetCastShadows(false);
 }
 
 void ADormRadioActor::BeginPlay()
@@ -130,10 +123,13 @@ void ADormRadioActor::RefreshPlaybackState()
 		}
 	}
 
-	if (DialLight)
+	// The scale behind the glass lights up while it plays (G-60); a real lamp in it would cost more than it shows
+	if (const int32 Dial = RadioMesh->GetMaterialIndex(TEXT("Dial")); Dial != INDEX_NONE)
 	{
-		DialLight->SetIntensity(0.f);
-		DialLight->SetVisibility(false);
+		if (UMaterialInstanceDynamic* Glass = RadioMesh->CreateDynamicMaterialInstance(Dial))
+		{
+			Glass->SetScalarParameterValue(TEXT("Glow"), bIsPlaying ? 1.f : 0.f);
+		}
 	}
 }
 

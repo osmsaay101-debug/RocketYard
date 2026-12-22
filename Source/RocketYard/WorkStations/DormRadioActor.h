@@ -8,7 +8,6 @@
 class UStaticMeshComponent;
 class UBoxComponent;
 class UAudioComponent;
-class UPointLightComponent;
 class USoundWave;
 
 /**
@@ -47,9 +46,6 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|DormRadio")
 	TObjectPtr<UAudioComponent> MusicAudio;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|DormRadio")
-	TObjectPtr<UPointLightComponent> DialLight;
 
 	UFUNCTION()
 	void OnRep_IsPlaying();

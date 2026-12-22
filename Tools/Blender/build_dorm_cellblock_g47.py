@@ -393,13 +393,15 @@ def walls(k):
     for x, s in ((X0, -1), (X1, 1)):
         hole = [(-0.9, 0.9, 2.40, 3.15)] if s < 0 else [(-1.2, 1.2, 0.0, 2.70)]
         spots = [(-4.4, 0.6, 0.38), (3.6, 1.2, 0.36), (1.5, 3.9, 0.22), (-1.6, 0.4, 0.30)] if s < 0 else [(-4.55, 0.55, 0.36), (4.75, 2.55, 0.30), (2.35, 0.42, 0.26), (-3.3, 3.75, 0.24)]
-        k.wall("y", x, s, -Y1, Y1, 0.0, H, EXT, holes=hole, step=0.30, edge=(0, 0), cuts=(0.0,), marks=blobs(spots, [(0.0, 2.38, 0.8, 1.0)] if s < 0 else [(-2.5, 3.5, 0.5, 1.2), (3.9, 3.5, 0.6, 1.0)]))
+        hole += [HOLE if near else CRAWL] if s < 0 else []
+        k.wall("y", x, s, -Y1, Y1, 0.0, H, EXT, holes=hole, step=0.30, edge=(0, 0), cuts=(0.0,), marks=(around_hole if s < 0 else lambda f: f)(blobs(spots, [(0.0, 2.38, 0.8, 1.0)] if s < 0 else [(-2.5, 3.5, 0.5, 1.2), (3.9, 3.5, 0.6, 1.0)])))
         k.wall("y", x, s, -Y1, Y1, H, H + 0.001, EXT, step=0.45, edge=(0, 0), cuts=(0.0,), top=lambda y: max(roof(y) - 0.02, H), low=False, marks=blobs(spots))
         k.wall("y", x - s * T, -s, -YI, YI, H, H + 0.001, PLASTER, step=0.45, edge=(0, 0), cuts=(0.0,), top=lambda y: roof(y) - 0.02, low=False)
-        k.box((x + s * 0.03, 0 if s < 0 else 0, 0.20), (0.06, 10.92, 0.40), SLAB, W1, bevel=0.015, skip="z" + ("x" if s > 0 else "X")) if s < 0 else [
-            k.box((x + 0.03, q * 3.40, 0.20), (0.06, 4.12, 0.40), SLAB, W1, bevel=0.015, skip="zx") for q in (-1, 1)]
+        for q in (-1, 1):                                                                        # skirting; at the back it stops at the prisoners' hole
+            k.box((x + s * 0.03, q * (3.13 if s < 0 else 3.40), 0.20), (0.06, 4.66 if s < 0 else 4.12, 0.40), SLAB, W1, bevel=0.015, skip="z" + ("x" if s > 0 else "X"))
     k.wall("y", XI, -1, -1.2, 1.2, 2.70, H, PLASTER, low=False)
-    inside("y", -XI, 1, -1.70, 1.70, holes=[(-0.9, 0.9, 2.40, 3.15)], marks=blobs([(-1.3, 0.5, 0.2)], [(0, 2.4, 0.8, 1.2)]))
+    inside("y", -XI, 1, -1.70, 1.70, holes=[(-0.9, 0.9, 2.40, 3.15), HOLE if near else CRAWL], marks=around_hole(blobs([(-1.3, 0.5, 0.2)], [(0, 2.4, 0.8, 1.2)])))
+    crawl_hole(k)
     # reveals of the back window and of the door
     for p, n in ((-0.9, 1), (0.9, -1)):
         k.poly([(X0, p, 2.40), (-XI, p, 2.40), (-XI, p, 3.15), (X0, p, 3.15)], PLASTER, W1, (0, n, 0), ao=[0.8] * 4)
@@ -421,6 +423,105 @@ def walls(k):
             k.box((X1 + 0.045, s * 5.20, 3.44), (0.09, 0.44, 0.10), SLAB, W1, bevel=0.012)
             k.box((XI - 0.007, s * 3.18, CZ + 0.045), (0.014, 3.96, 0.09), SLAB, W1, skip="XzyY", ao=0.8)
         k.text("SESSİZLİK", 0.36, (-XI + 0.002, 0, 1.78), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.0, DADO, lin("#4A3F38"), 0.006)
+
+
+# G-60: the way out at night, under SESSİZLİK. CRAWL is what a crouched prisoner (110 cm) passes, also in the collision; near by the wall is broken
+# out brick by brick inside HOLE. The big poster that covers it is SM_Dorm_EscapePoster (build_dorm_escape_poster_g60.py).
+CRAWL, HOLE = (-0.56, 0.56, 0.0, 1.20), (-0.80, 0.80, 0.0, 1.30)
+BRICK_L, BRICK_H = 1.5 / 7, 0.075                                                               # as in the picture T_DormB_Brick
+
+
+def bared(a, z):
+    return max(0.0, min(1.0, 1.25 - max(abs(a) - 0.56, 0.0) / 0.20 - max(z - 1.20, 0.0) / 0.16))
+
+
+def around_hole(f):
+    return lambda a, z: (max(f(a, z)[0], bared(a, z)), f(a, z)[1])
+
+
+def crawl_hole(k):
+    if k.L >= 2:
+        a, b, _, z = CRAWL
+        for p, n in ((a, 1), (b, -1)):
+            k.poly([(X0, p, 0), (-XI, p, 0), (-XI, p, z), (X0, p, z)], EXT, W1, (0, n, 0), uv1=[(1, 0)] * 4, ao=[0.6] * 4)
+        k.poly([(X0, a, z), (X0, b, z), (-XI, b, z), (-XI, a, z)], EXT, W1, (0, 0, -1), uv1=[(1, 0)] * 4, ao=[0.4] * 4)
+        return
+    r = random.Random(60)
+    # the courses of the picture lie at z = 0.025 + 0.075 i, their joints at multiples of a brick, every second course shifted by half of one
+    Z = [0.0] + [0.025 + BRICK_H * i for i in range(18)]
+    MID = -(XI + X0 * -1) / 2
+    ends = []                                                                                    # per course: (left, right) of the inner and the outer layer
+    for i in range(len(Z) - 1):
+        odd = (12 - (i - 1)) % 2
+        if i == len(Z) - 2:
+            ends.append(((0.0, 0.0), (0.0, 0.0)))
+            continue
+        far, close = (3.5 * BRICK_L, 2.5 * BRICK_L) if odd else (3 * BRICK_L, 3 * BRICK_L)
+        w = [far if odd and r.random() < 0.28 else close for _ in range(4)]
+        w = [q - (0.0 if r.random() < 0.6 else r.uniform(0.0, 0.03)) for q in w]
+        if i == len(Z) - 3:
+            w[1], w[2] = 1.5 * BRICK_L, 1.5 * BRICK_L
+        ends.append(((-w[0], w[1]), (-w[2], w[3])))
+    one = [(1.0, 0.0)] * 4
+    for layer, (xf, xb, face, slot) in enumerate(((-XI, MID, 1, DADO), (X0, MID, -1, EXT))):
+        for i, (z0, z1) in enumerate(zip(Z, Z[1:])):
+            e = ends[i][layer]
+            for lo, hi in (((HOLE[0], HOLE[1]),) if e == (0.0, 0.0) else ((HOLE[0], e[0]), (e[1], HOLE[1]))):
+                n = 3 if hi - lo > 1 else 2
+                A = [lo + (hi - lo) * t / n for t in range(n + 1)]
+                for a, b in zip(A, A[1:]):
+                    P = [(a, z0), (b, z0), (b, z1), (a, z1)]
+                    k.poly([(xf, *p) for p in P], slot, W1, (face, 0, 0), P, [(bared(*p), 0.0) for p in P], [max(0.35, 1.0 - 0.4 * math.exp(-p[1] / 0.22)) for p in P])
+            if e != (0.0, 0.0):
+                for a, n in ((e[0], 1), (e[1], -1)):                                             # the broken sides
+                    k.poly([(xf, a, z0), (xb, a, z0), (xb, a, z1), (xf, a, z1)], slot, W1, (0, n, 0), uv1=one, ao=[0.9, 0.45, 0.45, 0.9])
+            # what one course leaves of the next: undersides and tops
+            if i:
+                q = ends[i - 1][layer]
+                for a, b, up in ((q[0], e[0], e[0] < q[0]), (e[1], q[1], e[1] > q[1])):
+                    if abs(a - b) > 1e-4:
+                        k.poly([(xf, a, z0), (xb, a, z0), (xb, b, z0), (xf, b, z0)], slot, W1, (0, 0, 1 if up else -1), uv1=one, ao=[0.8, 0.5, 0.5, 0.8] if up else [0.45, 0.3, 0.3, 0.45])
+            # where the other layer reaches farther in, its back is seen
+            o = ends[i][1 - layer]
+            for a, b in ((e[0], o[0]), (o[1], e[1])):
+                if b - a > 1e-4:
+                    k.poly([(MID, a, z0), (MID, b, z0), (MID, b, z1), (MID, a, z1)], slot, W1, (face, 0, 0), uv1=one, ao=[0.5] * 4)
+    k.poly([(X0, -0.8, 0.014), (-XI, -0.8, 0.014), (-XI, 0.8, 0.014), (X0, 0.8, 0.014)], EXT, W1, (0, 0, 1), uv1=one, ao=[0.7] * 4)
+    if k.L:
+        return
+
+    def brick(c, s, rot):
+        """One loose brick: each side takes one brick of the picture."""
+        m, c, h, slot = Euler(rot, "XYZ").to_matrix(), V(c), V(s) * 0.5, r.choice((EXT, DADO))
+        for ax in range(3):
+            i, j = ((1, 2), (0, 2), (0, 1))[ax]
+            for sg in (-1, 1):
+                n, P, uv = V((0, 0, 0)), [], []
+                n[ax] = sg
+                u0, v0 = (r.randrange(7) + 0.5) * BRICK_L, 0.025 + BRICK_H * (2 * r.randrange(9) + 0.5) + BRICK_H    # an even row: joints at whole bricks
+                for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                    p = V((0, 0, 0))
+                    p[ax], p[i], p[j] = sg * h[ax], a * h[i], b * h[j]
+                    P.append(c + m @ p)
+                    uv.append((u0 + a * min(h[i], 0.094), v0 + b * 0.029))
+                k.poly(P, slot, W1, m @ n, uv, one, [0.6 if q.z < c.z else 1.0 for q in P])
+
+    S = (0.10, 0.205, 0.068)
+    # crooked ones that still sit in the edge
+    for y, z, lay in ((-0.60, 0.29, 0), (0.62, 0.59, 0), (-0.585, 0.89, 1), (0.60, 1.04, 1), (0.605, 0.14, 1), (-0.61, 0.665, 1)):
+        k_ = V((-XI - 0.055 if lay == 0 else X0 + 0.050, y, z))
+        brick(k_, S, (r.uniform(-0.10, 0.10), r.uniform(-0.05, 0.05), r.uniform(-0.22, 0.22)))
+    # carried out and piled against the outer wall
+    for q in range(26):
+        row = 0 if q < 13 else 1 if q < 21 else 2
+        i = q - (0, 13, 21)[row]
+        brick((X0 - 0.14 - 0.115 * (i % 2) + r.uniform(-0.02, 0.02), 0.92 + 0.225 * (i // 2) + 0.05 * row + r.uniform(-0.015, 0.015), 0.036 + 0.070 * row), S, (0, 0, r.uniform(-0.12, 0.12)))
+    for x, y, q in ((X0 - 0.47, 1.05, 0.9), (X0 - 0.40, 0.72, 0.3), (X0 - 0.52, 1.62, 1.9)):
+        brick((x, y, 0.036), S, (0, 0, q))
+    # crumbs on the corridor side: the only thing that tells when the poster hangs
+    for q in range(11):
+        t = r.uniform(0.012, 0.030)
+        brick((-XI + r.uniform(0.02, 0.17), r.uniform(-0.62, 0.62), CZ + t * 0.42), (t, t * 1.6, t), (r.uniform(-0.3, 0.3), r.uniform(-0.3, 0.3), r.uniform(0, 3)))
 
 
 def tally(k, x, s, c):
@@ -839,10 +940,11 @@ def outside(k):
                 for j in range(6 if d0 else 0):
                     k.box((x + 3.25, s * (Y1 + 0.030), 2.775 + j * 0.042), (0.31, 0.030, 0.006), STEEL, GREY, rot=(-s * 0.7, 0, 0))
     # back: riser pipes, meter box, condenser
+    cy = -1.22                                                                                   # the condenser: beside the hole, not over it (G-60)
     k.pipe([(X0 - 0.15, 2.4, 0.02), (X0 - 0.15, 2.4, 3.66)], 0.075, SHEET, RED, seg=12)
     k.pipe([(X0 - 0.15, 2.7, 0.02), (X0 - 0.15, 2.7, 3.66)], 0.045, SHEET, ZINC, seg=10)
     k.box((X0 - 0.17, -2.2, 1.48), (0.30, 0.68, 0.88), STEEL, GREY, bevel=0.012)
-    k.box((X0 - 0.24, 0, 1.88), (0.42, 0.92, 0.62), STEEL, ZINC, bevel=0.015)
+    k.box((X0 - 0.24, cy, 1.88), (0.42, 0.92, 0.62), STEEL, ZINC, bevel=0.015)
     if near:
         x = X0 - 0.325
         k.box((x, -2.2, 1.48), (0.014, 0.62, 0.82), STEEL, GREY, bevel=0.004)
@@ -853,10 +955,10 @@ def outside(k):
             for z in (0.7, 2.1, 3.3):
                 pr = 0.075 if y < 2.5 else 0.045
                 k.pipe([(X0 - 0.15, y, z - 0.02), (X0 - 0.15, y, z + 0.02)], pr + 0.012, tint=GREY, seg=12, caps=True)
-        for y in (-0.36, 0.36):                                                              # brackets of the condenser
+        for y in (cy - 0.36, cy + 0.36):                                                              # brackets of the condenser
             k.box((X0 - 0.25, y, 1.55), (0.48, 0.04, 0.04), STEEL, FRAME)
             k.box((X0 - 0.21, y, 1.37), (0.50, 0.03, 0.03), STEEL, FRAME, rot=(0, 0.72, 0))
-        k.pipe([(X0 - 0.20, 0.50, 1.75), (X0 - 0.12, 0.62, 1.75), (X0 - 0.04, 0.68, 1.90), (X0 - 0.04, 0.68, 2.36)], 0.022, tint=DARK, seg=6)
+        k.pipe([(X0 - 0.20, cy + 0.50, 1.75), (X0 - 0.12, cy + 0.62, 1.75), (X0 - 0.04, cy + 0.68, 1.90), (X0 - 0.04, cy + 0.68, 2.32)], 0.022, tint=DARK, seg=6)
     if d0:
         x = X0 - 0.334
         k.poly([(x, -2.2, 1.80), (x, -2.09, 1.62), (x, -2.31, 1.62)], DADO, YELLOW, (-1, 0, 0))
@@ -869,14 +971,14 @@ def outside(k):
         gx = X0 - 0.456
         for rr in (0.07, 0.14, 0.21, 0.26):
             n = 10 if rr < 0.1 else 16
-            k.pipe([(gx, -0.14 + rr * math.cos(2 * math.pi * a / n), 1.88 + rr * math.sin(2 * math.pi * a / n)) for a in range(n)], 0.004, tint=DARK, seg=3, closed=True)
+            k.pipe([(gx, cy - 0.14 + rr * math.cos(2 * math.pi * a / n), 1.88 + rr * math.sin(2 * math.pi * a / n)) for a in range(n)], 0.004, tint=DARK, seg=3, closed=True)
         for a in range(4):
             c_, s_ = math.cos(a * math.pi / 4) * 0.27, math.sin(a * math.pi / 4) * 0.27
-            k.pipe([(gx, -0.14 - c_, 1.88 - s_), (gx, -0.14 + c_, 1.88 + s_)], 0.004, tint=DARK, seg=3)
-        P = [(X0 - 0.4515, -0.14 + 0.26 * math.cos(2 * math.pi * a / 20), 1.88 + 0.26 * math.sin(2 * math.pi * a / 20)) for a in range(20)]
+            k.pipe([(gx, cy - 0.14 - c_, 1.88 - s_), (gx, cy - 0.14 + c_, 1.88 + s_)], 0.004, tint=DARK, seg=3)
+        P = [(X0 - 0.4515, cy - 0.14 + 0.26 * math.cos(2 * math.pi * a / 20), 1.88 + 0.26 * math.sin(2 * math.pi * a / 20)) for a in range(20)]
         k.poly(P, STEEL, (0.03, 0.03, 0.03), (-1, 0, 0))
         for i in range(7):
-            k.box((X0 - 0.453, 0.32, 1.66 + i * 0.07), (0.008, 0.16, 0.02), STEEL, DARK)
+            k.box((X0 - 0.453, cy + 0.32, 1.66 + i * 0.07), (0.008, 0.16, 0.02), STEEL, DARK)
 
 
 def front(k):
