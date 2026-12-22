@@ -26,9 +26,9 @@ namespace
 {
 	// The furniture's own space (cm), as the meshes were built
 	const FVector BedSeat(0.f, 0.f, 0.f);
-	const FVector BedEye(-62.f, 0.f, 78.f);
+	const FVector BedEye(-44.6f, 0.f, 106.f);
 	const FVector ToiletSeat(0.f, 0.f, 0.f);
-	const FVector ToiletEye(0.f, 0.f, 112.f);
+	const FVector ToiletEye(60.f, 0.f, 116.f);
 	constexpr float ToiletFrontYaw = 0.f;
 	const FVector TapSpout(0.f, 0.f, 100.f);
 
