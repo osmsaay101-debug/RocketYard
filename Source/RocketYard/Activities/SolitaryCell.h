@@ -129,5 +129,5 @@ protected:
 	bool bDoorSoundLocked = false;
 
 	float TimeLeft = 0.f;
-	float DoorYaw = -90.f;
+	float DoorSlide = 130.f;
 };

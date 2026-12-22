@@ -34,8 +34,8 @@ ADormEscapePoster::ADormEscapePoster()
 	// The whole sheet, also while it is rolled up: so it can be let down again from outside, through the hole
 	InteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("InteractBox"));
 	InteractBox->SetupAttachment(Root);
-	InteractBox->SetRelativeLocation(FVector(1.5f, 0.f, 80.f));
-	InteractBox->SetBoxExtent(FVector(2.f, 73.f, 78.f));
+	InteractBox->SetRelativeLocation(FVector(1.5f, 0.f, 114.f));
+	InteractBox->SetBoxExtent(FVector(2.f, 73.f, 112.f));
 	InteractBox->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	InteractBox->SetCollisionResponseToAllChannels(ECR_Ignore);
 	InteractBox->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);

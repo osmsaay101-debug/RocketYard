@@ -2506,10 +2506,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Kullanıcı koğuşu denedi, beğendi, üç pürüz buldu. Hücrelerin sabit parmaklıkları önünde bir de açık duran sürgülü kapı modeli var. Deliğin üstünde "SESSİZLİK" yazıyor ve poster kısa. Hücre numarası tabelaları çok basit.
   - **Yapılacak:** Sürgülü kapıyı rayı ve kilidiyle kaldır, yalnızca parmaklık kalsın. Yazıyı sil, posteri yazının yerini de kaplayacak kadar uzat. Tabelaları detaylı modelle. Harita değişmez.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor
-    - [ ] Kapısız parmaklıklar, uzun poster ve yeni tabelalar motordan alınan resimlerde görülüyor
-    - [ ] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
+    - [x] Editör modülü derleniyor
+    - [x] Kapısız parmaklıklar, uzun poster ve yeni tabelalar motordan alınan resimlerde görülüyor
+    - [x] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
     - [ ] Oyunda denendi (kullanıcı)
+  - ⚠️ Kısmen: her şey bitti, oyunda denenmedi; kullanıcı deneyecek. Koğuşun kare süresi aynı (6,46 → 6,49 ms).
+    - 8 numaralı odadaki ceza hücresinin kapısı (`ASolitaryCell`) oynanış için kaldı, ama artık yalnızca biri kilitliyken görünüyor. Ceza bitince yana kayıp kayboluyor. Bunun testi yok.
+    - Tabelalardaki meslek levhalarını (MÜZİSYEN, SPORCU, DENİZCİ, BAHÇIVAN, YAZAR, ÇAYCI, MUCİT, RESSAM) kullanıcı istemedi, odaların temasından eklendi.
 
 - [ ] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-63-zargana
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/sketch_zargana_g63.py`, `docs/tasarim/zargana.md`, `docs/img/g63/`. Oyundaki modellere dokunulmaz.

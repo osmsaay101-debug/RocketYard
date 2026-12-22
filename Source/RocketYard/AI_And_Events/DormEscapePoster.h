@@ -13,7 +13,7 @@ class USoundBase;
 class UStaticMeshComponent;
 
 /**
- * G-60: the big poster under SESSİZLİK that hides the hole in the back wall of the dorm. [E], from either side of the wall,
+ * G-60: the big poster that hides the hole in the back wall of the dorm. [E], from either side of the wall,
  * rolls it up or lets it down again. While it hangs nobody gets through. The server keeps the state, so everybody and
  * whoever joins later sees the same. Origin: on the wall, at floor level, +X looks into the corridor.
  */
@@ -67,7 +67,7 @@ private:
 	TObjectPtr<USoundAttenuation> SoundReach;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Poster")
-	float RollSeconds = 0.75f;
+	float RollSeconds = 0.95f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Poster")
 	float UseCooldown = 0.8f;
