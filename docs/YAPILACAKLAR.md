@@ -2476,6 +2476,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
 
+- [ ] **G-59** Koca'ya dört kıyafet: hurdacı, eski denizci, aşçı, roketçi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
+  - **Sorun:** (2026-12-23, kullanıcı) Koca'nın kendisi kalıyor, ama dört 3D taslak beğenildi: "bu taslakları outfit olarak koyalım oyuna". Bugün bütün oyuncular aynı görünüyor.
+  - **Yapılacak:** G-58'de Koca'nın oranları kesinleştikten sonra başlanır.
+    1. Taslaklar (`docs/tasarim/koca.md`) oyun detayında modellenir, her birinin resmi önce kullanıcıya gösterilir.
+    2. Kıyafet gövdeden ayrı parçalardır; gövde ve hareketler değişmez.
+    3. Kıyafetin nasıl alınacağı ya da seçileceği kullanıcıya sorulur. Seçimi sunucu tutar ve çoğaltır.
+    4. Başlıklı kıyafetlerde kafa lambasının yeri çözülür, isim kartı görünür kalır.
+  - **Bitti sayılır:**
+    - [ ] Dört kıyafetin resimlerini kullanıcı onayladı.
+    - [ ] Kıyafetler hareketlerde gövdenin içine girmiyor (motor resimleri).
+    - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Oyunda denendi: host ve misafir birbirinin kıyafetini görüyor, sonradan katılan da.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
