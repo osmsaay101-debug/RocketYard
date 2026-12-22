@@ -29,7 +29,7 @@ INSTANCES = {
 SLOTS = {"M_" + n[3:]: DEST + "/" + n for n in INSTANCES}
 WOOD = {"MI_Find_Timber": {"Grime": 0.40}}
 SLOTS["M_Find_Timber"] = DEST + "/MI_Find_Timber"
-# mesh: collision None = the hull in the file | ("box", centre, size) | ("ball", centre, radius) | ("capsule along x", centre, radius, length), screen sizes of the LODs
+# mesh: collision None = one hull round it all | ("box", centre, size) | ("ball", centre, radius) | ("capsule along x", centre, radius, length), screen sizes of the LODs
 MESHES = {
     "SM_Find_Drum": (None, (1.0, 0.20, 0.07)),
     "SM_Find_Horn": ([("box", (0, 0, 6.5), (50, 11, 13))], (1.0, 0.20, 0.07)),
@@ -163,9 +163,7 @@ def meshes(only):
         t = unreal.AssetImportTask()
         t.filename, t.destination_path, t.destination_name, t.options = SRC + n + ".fbx", DEST, n, o
         t.replace_existing = t.automated = True
-        t.save = False
-        if EAL.does_asset_exist(path):
-            EAL.delete_asset(path)
+        t.save = False                                                                 # in place, not deleted before: C++ holds some of them
         TOOLS.import_asset_tasks([t])
         mesh = unreal.load_asset(path)
         for i, m in enumerate(mesh.static_materials):
@@ -175,8 +173,10 @@ def meshes(only):
                 log("%s: LOD%d did not import" % (n, i))
         sm.set_lod_screen_sizes(mesh, list(screens))
         body = mesh.get_editor_property("body_setup")
-        if solid is not None:
-            sm.remove_collisions(mesh)
+        sm.remove_collisions(mesh)
+        if solid is None:
+            sm.set_convex_decomposition_collisions(mesh, 1, 24, 100000)
+        else:
             body.set_editor_property("agg_geom", shapes(solid))
         body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
         EAL.save_asset(path, only_if_is_dirty=False)

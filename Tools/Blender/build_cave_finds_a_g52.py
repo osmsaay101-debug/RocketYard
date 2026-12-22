@@ -322,7 +322,7 @@ class Model:
             c = data[li].color
             data[li].color = (c[0], c[1], c[2], 1.0 if c[3] > 1.5 else seen[key])
 
-    def out(self, limit, far=7.0, floor=False, hull=None):
+    def out(self, limit, far=7.0, floor=False):
         bm, angle = self.bm, (40, 58, 75)[self.lod]
         bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 4])
         for e in bm.edges:
@@ -346,22 +346,9 @@ class Model:
         me.attributes.remove(me.attributes["small"])
         me.transform(Matrix.Scale(0.01, 4))
         me.color_attributes.active_color = me.color_attributes["Col"]
-        if hull and not self.lod:
-            h = bmesh.new()
-            for p in hull:
-                h.verts.new(Vector(p) * 0.01)
-            r = bmesh.ops.convex_hull(h, input=h.verts)
-            bmesh.ops.delete(h, geom=[v for v in h.verts if not v.link_faces], context="VERTS")
-            hm = bpy.data.meshes.new("UCX_" + name + "_00")
-            h.to_mesh(hm)
-            ho = bpy.data.objects.new("UCX_" + name + "_00", hm)
-            bpy.context.scene.collection.objects.link(ho)
-            ho.select_set(True)
         os.makedirs(OUT, exist_ok=True)
         bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z",
                                  mesh_smooth_type="FACE", colors_type="SRGB", use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=False)
-        if hull and not self.lod:
-            bpy.data.objects.remove(ho)
         lo, hi = [min(v.co[i] for v in me.vertices) * 100 for i in range(3)], [max(v.co[i] for v in me.vertices) * 100 for i in range(3)]
         n = sum(len(p.vertices) - 2 for p in me.polygons)
         print("[G52A] %s: %d tris%s, slots %s, Unreal cm x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f" % (
@@ -467,8 +454,7 @@ def drum(lod):
     for a, z, k in ((40, 5.9, 1.9), (128, 5.8, 2.4), (170, 15.2, 1.5), (215, 6.0, 2.0), (95, 14.9, 1.2)):
         c = Vector((cos(math.radians(a)), sin(math.radians(a)), 0))
         p.clod(c * (R + 0.1) + Z * z, c + Z * 0.4, k, 0.5)
-    ring = lambda r, z: [(r * cos(2 * PI * k / 12), r * sin(2 * PI * k / 12), z) for k in range(12)]
-    return p.out((7000, 2600, 900)[lod], 6.0, hull=ring(18.6, 0) + ring(18.6, 22.4))
+    return p.out((7000, 2700, 1000)[lod], 6.0)
 
 
 # -- trumpet -------------------------------------------------------------------------------------------------------------
