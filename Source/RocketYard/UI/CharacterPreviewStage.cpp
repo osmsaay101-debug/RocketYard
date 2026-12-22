@@ -4,6 +4,8 @@
 #include "Components/SceneCaptureComponent2D.h"
 #include "Components/SceneComponent.h"
 #include "Components/SkeletalMeshComponent.h"
+#include "Core/RYLookTypes.h"
+#include "Engine/DataTable.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Materials/MaterialInterface.h"
@@ -101,6 +103,7 @@ void ACharacterPreviewStage::SetStageActive(bool bActive)
 				CharacterMesh->SetRelativeScale3D(FVector(ScaleFactor));
 				CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -Bounds.Origin.Z * ScaleFactor));
 			}
+			ApplyLook(0);
 			ApplyAnimationByIndex(CurrentAnimIndex);
 		}
 
@@ -126,10 +129,37 @@ void ACharacterPreviewStage::Tick(float DeltaSeconds)
 FString ACharacterPreviewStage::CycleAnimation()
 {
 	CurrentAnimIndex = (CurrentAnimIndex + 1) % 5;
+	ApplyLook(LookIndex + 1); // G-50: every press shows the next of the prisoners
 	ApplyAnimationByIndex(CurrentAnimIndex);
 
 	static const TCHAR* Labels[5] = { TEXT("IDLE"), TEXT("YURUME"), TEXT("KOSMA"), TEXT("ZIPLAMA"), TEXT("TASIMA") };
 	return Labels[CurrentAnimIndex];
+}
+
+void ACharacterPreviewStage::ApplyLook(int32 Index)
+{
+	const UDataTable* Looks = LoadObject<UDataTable>(nullptr, TEXT("/Game/Data/DT_CharacterLooks.DT_CharacterLooks"));
+	if (!Looks || !CharacterMesh)
+	{
+		return;
+	}
+	auto Find = [Looks](int32 i) { return Looks->FindRow<FRYCharacterLookRow>(FName(*FString::Printf(TEXT("Prisoner_%d"), i + 1)), TEXT("Preview"), false); };
+	const FRYCharacterLookRow* Look = Find(Index);
+	if (!Look)
+	{
+		Index = 0;
+		Look = Find(0);
+	}
+	if (Look && Look->Mesh)
+	{
+		LookIndex = Index;
+		CharacterMesh->EmptyOverrideMaterials();
+		CharacterMesh->SetSkeletalMesh(Look->Mesh);
+		if (Look->Material)
+		{
+			CharacterMesh->SetMaterial(0, Look->Material);
+		}
+	}
 }
 
 void ACharacterPreviewStage::ApplyAnimationByIndex(int32 Index)

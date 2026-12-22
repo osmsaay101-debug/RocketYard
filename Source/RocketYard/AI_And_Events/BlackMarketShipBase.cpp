@@ -9,6 +9,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RYLookTypes.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -80,7 +81,21 @@ void ABlackMarketShipBase::BeginPlay()
 	Voyage->BerthGap = 860.f;
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_BlackMarket")) }, NAME_None, true);
 	Voyage->OnVoyageChanged.AddDynamic(this, &ABlackMarketShipBase::HandleVoyageChanged);
-	Voyage->AddPassenger(this, FTransform(FRotator(0.f, StallYaw, 0.f), StallOnDeck));
+	FTransform Place(FRotator(0.f, StallYaw, 0.f), StallOnDeck);
+	if (const FRYShipFitRow* Fit = Voyage->FitOut(TEXT("BlackMarket")))
+	{
+		// G-50: this actor stands where the smuggler's feet are; the counter is part of the ship
+		Place = FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet);
+		SmugglerMesh->SetRelativeLocation(FVector::ZeroVector);
+		FDockNpc::Dress(SmugglerMesh, Fit->TraderMesh, Fit->TraderIdle);
+		InteractBox->SetRelativeLocation(Fit->BoxCenter);
+		InteractBox->SetBoxExtent(Fit->BoxExtent);
+		StallLight->SetRelativeLocation(FVector(55.f, 0.f, 185.f));
+		StallLight->SetAttenuationRadius(320.f);
+		StallMesh->SetVisibility(false);
+		StallMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	}
+	Voyage->AddPassenger(this, Place);
 	Voyage->SetBoarding(BoardingMesh, BoardingLeftMesh);
 	OnRep_IsDocked();
 }

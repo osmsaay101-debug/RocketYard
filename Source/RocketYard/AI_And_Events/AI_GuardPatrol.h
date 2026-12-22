@@ -116,6 +116,16 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Guard|Equipment")
 	TObjectPtr<UStaticMeshComponent> TaserMesh;
 
+	/** G-50: row Guard_<Look+1> of DT_CharacterLooks, so that not every guard is the same man; nothing else depends on it */
+	UPROPERTY(ReplicatedUsing = OnRep_Look, BlueprintReadOnly, Category = "RocketYard|Guard")
+	int32 Look = 0;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<class UDataTable> LooksTable;
+
+	UFUNCTION()
+	void OnRep_Look();
+
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> TaserBaseMaterial;
 

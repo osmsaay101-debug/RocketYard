@@ -235,6 +235,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Settings")
 	void SetMouseSensitivity(float NewSensitivity);
 
+	/** G-50: the material of this prisoner's first-person arms; null: the mesh's own */
+	class UMaterialInterface* GetArmMaterial() const;
+
 	/** 4-digit inmate number on the chest card (0 until the server has given one) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	int32 GetPrisonerNumber() const { return PrisonerNumber; }
@@ -258,6 +261,20 @@ protected:
 
 	UFUNCTION()
 	void OnRep_PrisonerNumber();
+
+	/** G-50: row Prisoner_<LookIndex+1> of DT_CharacterLooks; the server picks it (AGM_PrisonIsland::GetPrisonerLook) */
+	UPROPERTY(ReplicatedUsing = OnRep_LookIndex, BlueprintReadOnly, Category = "RocketYard|Player")
+	int32 LookIndex = INDEX_NONE;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<class UDataTable> LooksTable;
+
+	UFUNCTION()
+	void OnRep_LookIndex();
+
+	/** Body, first-person sleeve, headlamp and chest card of the look; without one the constructor's prisoner stays */
+	void ApplyLook();
+	const struct FRYCharacterLookRow* GetLook() const;
 
 	/** Puts the number on the card and pins the text to the chest bone */
 	void RefreshChestCard();

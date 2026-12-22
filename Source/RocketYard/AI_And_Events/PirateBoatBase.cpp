@@ -9,6 +9,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/RYLookTypes.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Engine/DataTable.h"
@@ -32,6 +33,7 @@ namespace
 		// G-09: the trader's place, in the hull's space (the numbers come from Tools/UE5/ship_interiors_g09.json)
 		const TCHAR* Ship;      // SM_Ship_<Ship>_Boarding / _NightKit; null: the boat has its own
 		const TCHAR* Counter;   // SM_Ship_Counter_<Counter>; null: the boat has its own bar and barman
+		const TCHAR* Fit;       // G-50: row of DT_ShipFits; it replaces the place, the box and the counter below
 		FVector StallOnDeck;
 		float StallYaw;
 		FVector BoxCenter;      // [E] box, in the stall's space
@@ -40,13 +42,13 @@ namespace
 
 	const FBoatSpot BoatSpots[APirateBoatBase::NumBoatSpots] = {
 		{ TEXT("Mafia"),    TEXT("Mafya Teknesi"),    FVector(17500.f, -14765.f, 155.f), -90.f, 0, false, 680.f,
-			TEXT("Rich"), TEXT("Mafia"), FVector(232.38f, 0.f, 135.f), -90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
+			TEXT("Rich"), TEXT("Mafia"), TEXT("Mafia"), FVector(232.38f, 0.f, 135.f), -90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 		{ TEXT("Dancer"),   TEXT("Dansoz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f, 1, true,  810.f, // the gangplank is on one side only
-			nullptr, nullptr, FVector(-120.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(60.f, 135.f, 65.f) },
+			nullptr, nullptr, TEXT("Club"), FVector(-120.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(60.f, 135.f, 65.f) },
 		{ TEXT("Stoner"),   TEXT("Esrarkes Teknesi"), FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f,
-			TEXT("Weed"), TEXT("Stoner"), FVector(-119.44f, 0.f, 61.39f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
+			TEXT("Weed"), TEXT("Stoner"), TEXT("Stoner"), FVector(-119.44f, 0.f, 61.39f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f, 1, false, 660.f,
-			TEXT("Antique"), TEXT("Drunkard"), FVector(-95.f, 0.f, 80.25f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
+			TEXT("Antique"), TEXT("Drunkard"), TEXT("Drunkard"), FVector(-95.f, 0.f, 80.25f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 	};
 
 	// F5-01: the map's boat models of each trader (static meshes that sail as one)
@@ -209,7 +211,20 @@ void APirateBoatBase::OnRep_BoatIndex()
 			}
 			InteractBox->SetRelativeLocation(Spot.BoxCenter);
 			InteractBox->SetBoxExtent(Spot.BoxExtent);
-			Voyage->AddPassenger(this, FTransform(FRotator(0.f, Spot.StallYaw, 0.f), Spot.StallOnDeck));
+			FTransform Place(FRotator(0.f, Spot.StallYaw, 0.f), Spot.StallOnDeck);
+			if (const FRYShipFitRow* Fit = Voyage->FitOut(FName(Spot.Fit)))
+			{
+				// G-50: this actor stands where the trader's feet are; the counter is part of the ship
+				bFittedOut = true;
+				Place = FTransform(FRotator(0.f, Fit->TraderYaw, 0.f), Fit->TraderFeet);
+				CaptainMesh->SetRelativeLocation(FVector::ZeroVector);
+				FDockNpc::Dress(CaptainMesh, Fit->TraderMesh, Fit->TraderIdle);
+				InteractBox->SetRelativeLocation(Fit->BoxCenter);
+				InteractBox->SetBoxExtent(Fit->BoxExtent);
+				SignalLight->SetRelativeLocation(FVector(55.f, 0.f, 175.f));
+				SignalLight->SetAttenuationRadius(260.f);
+			}
+			Voyage->AddPassenger(this, Place);
 			Voyage->SetBoarding(BoardingMeshes[BoatIndex]);
 		}
 		BuildNightLook();
@@ -220,11 +235,12 @@ void APirateBoatBase::OnRep_BoatIndex()
 
 void APirateBoatBase::UpdateStall()
 {
-	const bool bOwnPlace = BoatIndex != INDEX_NONE && !BoatSpots[BoatIndex].Counter; // the club has its own bar and barman
 	const bool bModel = Voyage->GetNumBoatActors() > 0;
+	const bool bOwnPlace = BoatIndex != INDEX_NONE && !BoatSpots[BoatIndex].Counter && !bFittedOut; // the old club had its own bar and barman
+	const bool bOwnCounter = bModel && (bOwnPlace || bFittedOut);
 	CaptainMesh->SetVisibility((bIsPresent || bModel) && !(bOwnPlace && bModel)); // he is on board all the way
-	TradeCrate->SetVisibility(!(bOwnPlace && bModel));
-	TradeCrate->SetCollisionEnabled(bOwnPlace && bModel ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
+	TradeCrate->SetVisibility(!bOwnCounter);
+	TradeCrate->SetCollisionEnabled(bOwnCounter ? ECollisionEnabled::NoCollision : ECollisionEnabled::QueryAndPhysics);
 	SignalLight->SetVisibility(bIsPresent && !(bOwnPlace && bModel));
 	if (CaptainMesh->IsVisible())
 	{
@@ -291,7 +307,7 @@ void APirateBoatBase::BuildNightLook()
 	Attach(Kit, FVector::ZeroVector);
 	for (const FNightLight& Light : NightLights)
 	{
-		if (Light.BoatIndex != BoatIndex)
+		if (Light.BoatIndex != BoatIndex || bFittedOut) // G-50: the ship's row has its own lamps
 		{
 			continue;
 		}

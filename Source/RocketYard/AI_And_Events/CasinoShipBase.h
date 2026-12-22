@@ -43,5 +43,8 @@ public:
 	static const FVector PierSpot;
 
 private:
+	/** G-50: DT_ShipFits row "Casino"; null: the old places and croupiers */
+	const struct FRYShipFitRow* Fit = nullptr;
+
 	bool bWantedTonight = false;
 };

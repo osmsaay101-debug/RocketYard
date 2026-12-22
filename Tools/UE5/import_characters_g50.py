@@ -1,0 +1,149 @@
+"""
+G-50: the new bodies (4 prisoners, the second guard, the ship traders) and DT_CharacterLooks.
+
+  body [names]   SourceArt/Art/Characters/G50/SK_*.fbx on the shared V3 skeletons, their pictures, a material instance, far versions
+  idle [names]   Anim_Trader_*_Idle.fbx
+  table          DT_CharacterLooks from Tools/UE5/looks_g50.json (Guard_1 is the V3 guard)
+
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_characters_g50.py body idle table"
+"""
+import glob
+import json
+import os
+import sys
+
+import unreal
+
+EAL, MEL, P = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.MaterialProperty
+TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
+ROOT = unreal.SystemLibrary.get_project_directory()
+SRC, D, RIG = ROOT + "SourceArt/Art/Characters/G50/", "/Game/Art/Characters/G50", "/Game/Art/Characters/Rigged"
+
+
+def log(m):
+    unreal.log_warning("VV [G50] " + m)
+
+
+def task(filename, name, dest=D, options=None):
+    t = unreal.AssetImportTask()
+    t.filename, t.destination_path, t.destination_name = filename, dest, name
+    t.replace_existing = t.automated = True
+    t.save = False
+    if options:
+        t.options = options
+    TOOLS.import_asset_tasks([t])
+    a = unreal.load_asset(dest + "/" + name)
+    if not a or not t.get_editor_property("imported_object_paths"):
+        log("FAILED " + name)
+        return None
+    return a
+
+
+def skeleton(name):
+    return unreal.load_asset(RIG + ("/SK_Guard_V3_Clean" if "Guard" in name and "Trader" not in name else "/SK_Prisoner_V3_Clean")).get_editor_property("skeleton")
+
+
+def master():
+    path = D + "/M_Character_G50"
+    if EAL.does_asset_exist(path):
+        return unreal.load_asset(path)
+    m = TOOLS.create_asset("M_Character_G50", D, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("used_with_skeletal_mesh", True)
+    st = unreal.MaterialSamplerType
+    first = "Prisoner_G50_1"
+    for i, (k, kind) in enumerate((("BC", st.SAMPLERTYPE_COLOR), ("N", st.SAMPLERTYPE_NORMAL), ("ORM", st.SAMPLERTYPE_MASKS))):
+        t = MEL.create_material_expression(m, unreal.MaterialExpressionTextureSampleParameter2D, -600, 300 * i)
+        t.set_editor_property("parameter_name", k)
+        t.set_editor_property("texture", unreal.load_asset("%s/Textures/T_%s_%s" % (D, first, k)))
+        t.set_editor_property("sampler_type", kind)
+        for pin, prop in {"BC": (("RGB", P.MP_BASE_COLOR),), "N": (("RGB", P.MP_NORMAL),), "ORM": (("R", P.MP_AMBIENT_OCCLUSION), ("G", P.MP_ROUGHNESS), ("B", P.MP_METALLIC))}[k]:
+            if not MEL.connect_material_property(t, pin, prop):
+                log("LINK FAILED %s %s" % (k, pin))
+    MEL.recompile_material(m)
+    EAL.save_asset(path, only_if_is_dirty=False)
+    return m
+
+
+def do_body(names):
+    files = [f for f in sorted(glob.glob(SRC + "SK_*.fbx")) if not names or any(n in f for n in names)]
+    shorts = [os.path.basename(f)[3:-4] for f in files]
+    for n in shorts:
+        for k in ("BC", "N", "ORM"):
+            t = task(SRC + "Textures/T_%s_%s.png" % (n, k), "T_%s_%s" % (n, k), D + "/Textures")
+            if k != "BC":
+                t.set_editor_property("srgb", False)
+                t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if k == "N" else unreal.TextureCompressionSettings.TC_MASKS)
+            t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
+            EAL.save_loaded_asset(t, only_if_is_dirty=False)
+    m = master()
+    sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem) or unreal.new_object(unreal.SkeletalMeshEditorSubsystem)
+    for f, n in zip(files, shorts):
+        p = "%s/MI_%s" % (D, n)
+        mi = unreal.load_asset(p) if EAL.does_asset_exist(p) else TOOLS.create_asset("MI_" + n, D, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
+        MEL.set_material_instance_parent(mi, m)
+        for k in ("BC", "N", "ORM"):
+            MEL.set_material_instance_texture_parameter_value(mi, k, unreal.load_asset("%s/Textures/T_%s_%s" % (D, n, k)))
+        MEL.update_material_instance(mi)
+        EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+        o = unreal.FbxImportUI()
+        o.import_mesh, o.import_as_skeletal, o.import_animations, o.import_materials, o.import_textures = True, True, False, False, False
+        o.mesh_type_to_import, o.skeleton, o.create_physics_asset = unreal.FBXImportType.FBXIT_SKELETAL_MESH, skeleton(n), False
+        o.skeletal_mesh_import_data.set_editor_property("update_skeleton_reference_pose", False)
+        o.skeletal_mesh_import_data.set_editor_property("normal_import_method", unreal.FBXNormalImportMethod.FBXNIM_IMPORT_NORMALS)
+        sk = task(f, "SK_" + n, D, o)
+        if not sk:
+            continue
+        mats = sk.get_editor_property("materials")
+        for q in mats:
+            q.set_editor_property("material_interface", mi)
+        sk.set_editor_property("materials", mats)
+        ok = sub.regenerate_lod(sk, 4, True, False)
+        EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+        b = sk.get_bounds()
+        log("SK_%s skeleton %s, slots %d, half size %s, far versions %s verts %s" % (n, sk.get_editor_property("skeleton").get_name(), len(mats), [round(v, 1) for v in b.box_extent.to_tuple()], ok,
+            [sub.get_num_verts(sk, i) for i in range(sub.get_lod_count(sk))]))
+
+
+def do_idle(names):
+    for f in sorted(glob.glob(SRC + "Anim_*.fbx")):
+        n = os.path.basename(f)[:-4]
+        if names and not any(q in n for q in names):
+            continue
+        o = unreal.FbxImportUI()
+        o.import_mesh, o.import_as_skeletal, o.import_animations, o.import_materials, o.import_textures = False, False, True, False, False
+        o.mesh_type_to_import, o.skeleton = unreal.FBXImportType.FBXIT_ANIMATION, skeleton(n)
+        o.automated_import_should_detect_type = False
+        a = task(f, n, D, o)
+        if a:
+            EAL.save_loaded_asset(a, only_if_is_dirty=False)
+            log("%s %.2f s" % (n, a.get_play_length()))
+
+
+def do_table(_):
+    path = "/Game/Data/DT_CharacterLooks"
+    dt = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
+    if dt is None:
+        f = unreal.DataTableFactory()
+        f.set_editor_property("struct", unreal.load_object(None, "/Script/RocketYard.RYCharacterLookRow"))
+        dt = TOOLS.create_asset("DT_CharacterLooks", "/Game/Data", unreal.DataTable, f)
+    ref = lambda p: "%s.%s" % (p, p.rsplit("/", 1)[1]) if EAL.does_asset_exist(p) else "None"
+    v = lambda p: dict(X=p[0], Y=p[1], Z=p[2])
+    rows = []
+    for name, q in json.load(open(ROOT + "Tools/UE5/looks_g50.json", encoding="utf8")).items():
+        folder, body = q.get("folder", D), q["body"]
+        row = dict(Name=name, Mesh=ref("%s/SK_%s" % (folder, body)), Material=ref(q.get("material") or "%s/MI_%s" % (folder, body)))
+        if name.startswith("Prisoner"):
+            row["ArmMaterial"] = row["Material"]
+            row.update(CardAt=v(q["card_at"]), CardNormal=v(q["card_normal"]), CardUp=v(q["card_up"]), HeadlampShift=v(q.get("headlamp_shift", (0, 0, 0))))
+        rows.append(row)
+    ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
+    EAL.save_loaded_asset(dt, only_if_is_dirty=False)
+    log("DT_CharacterLooks %s: %s" % (ok, [(r["Name"], r["Mesh"]) for r in rows]))
+
+
+if __name__ == "__main__":
+    steps = {"body": do_body, "idle": do_idle, "table": do_table}
+    names = [w for w in sys.argv[1:] if w not in steps]
+    for w in sys.argv[1:]:
+        if w in steps:
+            steps[w](names)
