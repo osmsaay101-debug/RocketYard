@@ -38,6 +38,11 @@ MESHES = {
     "SM_RocketPart_07": (BIG, 0, 1024, 512),
     "SM_RocketPart_08": (BIG, 2, 2048, 1024),
     "SM_RocketPart_09": (BIG, 3, 2048, 1024),
+    "SM_RocketPart_10": (BIG, 2, 2048, 1024),
+    "SM_RocketPart_11": (BIG, 2, 2048, 1024),
+    "SM_RocketPart_11_Glow": (((1.0, 1.0),), 0, 0, 0),
+    "SM_RocketPart_12": (BIG, 3, 1024, 512),
+    "SM_RocketPart_12_Igniter": (SMALL, 1, 512, 256),
     "SM_RocketChair_Wood": (SMALL, 2, 1024, 512),
     "SM_RocketChair_Fold": (SMALL, 2, 1024, 512),
     "SM_RocketChair_Plastic": (SMALL, 2, 1024, 512),
@@ -93,6 +98,52 @@ def baked_set(short, size, orm):
     return mi
 
 
+# a grid, the ground, the way up and a dot that runs along it
+PICTURE = """float2 p = float2(UV.x, 1 - UV.y);
+float2 g = abs(frac(p * float2(8, 6)) - 0.5);
+float v = 0.045 + 0.05 * step(0.47, max(g.x, g.y));
+float y = 0.16 + 0.68 * sqrt(saturate((p.x - 0.14) / 0.74));
+float on = step(0.14, p.x) * step(p.x, 0.88);
+v += on * 0.55 * saturate(1 - abs(p.y - y) * 38);
+v += 0.35 * saturate(1 - abs(p.y - 0.13) * 60);
+float a = 0.14 + 0.74 * frac(T * 0.09);
+float2 d = (p - float2(a, 0.16 + 0.68 * sqrt((a - 0.14) / 0.74))) * float2(1.2, 1);
+v += 1.6 * saturate(1 - length(d) * 26);
+v *= 0.86 + 0.14 * sin(p.y * 380);
+v *= 0.92 + 0.16 * smoothstep(0.88, 1, frac(p.y + T * 0.21));
+float2 e = (p - 0.5) * 2;
+v *= saturate(1.15 - 0.55 * dot(e * e, e * e));
+return v * float3(0.22, 0.95, 0.42);"""
+
+
+def screen():
+    """The old television's picture, drawn by the material. Made once; delete it to make it anew."""
+    path = DEST + "/M_RocketScreen"
+    if EAL.does_asset_exist(path):
+        return unreal.load_asset(path)
+    m = TOOLS.create_asset("M_RocketScreen", DEST, unreal.Material, unreal.MaterialFactoryNew())
+    m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
+
+    def node(c, x, **kw):
+        e = MEL.create_material_expression(m, c, x, 0)
+        for k, v in kw.items():
+            e.set_editor_property(k, v)
+        return e
+    c = node(unreal.MaterialExpressionCustom, -300, code=PICTURE, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+    inputs = []
+    for n in ("UV", "T"):
+        k = unreal.CustomInput()
+        k.set_editor_property("input_name", n)
+        inputs.append(k)
+    c.set_editor_property("inputs", inputs)
+    MEL.connect_material_expressions(node(unreal.MaterialExpressionTextureCoordinate, -600), "", c, "UV")
+    MEL.connect_material_expressions(node(unreal.MaterialExpressionTime, -600), "", c, "T")
+    MEL.connect_material_property(c, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
+    MEL.recompile_material(m)
+    save(m)
+    return m
+
+
 def editor():
     unreal.load_module("StaticMeshEditor")
     return unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
@@ -116,7 +167,7 @@ def do_import(only):
             EAL.delete_asset(DEST + "/" + n)
         mesh = task(SRC + n + ".fbx", DEST, n, o)
         for i in range(len(mesh.static_materials)):
-            mesh.set_material(i, mat)
+            mesh.set_material(i, screen() if "screen" in str(mesh.static_materials[i].material_slot_name) else mat)
         if len(lods) > 1:
             opt = unreal.StaticMeshReductionOptions()
             opt.auto_compute_lod_screen_size = False

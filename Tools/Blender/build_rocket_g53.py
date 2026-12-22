@@ -19,7 +19,7 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 G = {}
-GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1|p01..p06|p06d: the version for Unreal instead of pictures
+GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1|p01..p12|p06d|p11g|p12b: the version for Unreal instead of pictures
 Part.lite = 0 if not GAME else 2 if ARG["bake"][:2] in ("p0", "p1") else 1
 
 # ---- the outline ------------------------------------------------------------------------------------------------------------
@@ -768,7 +768,11 @@ def p10():
             an = c + (u - 0.5) * TAU / 10 * 1.12
             r += 0.007 * (i % 2) + 0.018 * noise.noise((u * 3 + sd, v * 4, 0))
             return r * math.cos(an), r * math.sin(an), z
-        a.shell(fn, 5, 9, 0.006, ("copper_old", "tin_dead", "steel_dark", "copper_old", "steel_rusty")[i % 5])
+        m = ("copper_old", "tin_dead", "steel_dark", "copper_old", "steel_rusty")[i % 5]
+        if a.lite > 1:
+            a.sheet(fn, [k / 4 for k in range(5)], [k / 7 for k in range(8)], m)
+        else:
+            a.shell(fn, 5, 9, 0.006, m)
         a.weld([Vector(fn(0.98, v / 7)) * 1.004 for v in range(8)], 0.010)
     for v in (0.02, 0.35, 0.7):
         r, z = br(v)
@@ -792,6 +796,7 @@ def p10():
 def p11():
     """The helm: a school desk with an old television, car clocks and a wheel; outside a wok for a dish, headlamps, a horn."""
     a = Part("helm", 42)
+    glow = Part("p11g", 45) if GAME else a  # what shines is a model of its own in the game
     z = ZD + 0.03
     with a.at((0, 0.1, z), (0, 0, 0.12)):
         for x in (-0.31, 0.31):
@@ -802,7 +807,8 @@ def p11():
         a.box((0.70, 0.46, 0.10), (0, 0, 0.61), "tin_dead", bevel=0.004)
         a.box((0.40, 0.34, 0.33), (-0.10, 0.06, 0.855), "wood_dark", bevel=0.02, segs=2)  # television
         a.box((0.27, 0.02, 0.23), (-0.14, -0.115, 0.865), "plastic_old", bevel=0.012)
-        a.shell(lambda u, v: (-0.14 + (u - 0.5) * 0.225, -0.128 - 0.018 * (1 - (2 * u - 1) ** 2) * (1 - (2 * v - 1) ** 2), 0.865 + (v - 0.5) * 0.185), 8, 7, 0.003, "screen_on")
+        glow.frame = a.frame.copy()
+        glow.shell(lambda u, v: (-0.14 + (u - 0.5) * 0.225, -0.128 - 0.018 * (1 - (2 * u - 1) ** 2) * (1 - (2 * v - 1) ** 2), 0.865 + (v - 0.5) * 0.185), 8, 7, 0.003, "screen_on")
         for i in range(3):
             a.cyl(0.018, 0.02, (0.055, -0.122, 0.93 - i * 0.055), "plastic_old", rot=(PI / 2, 0, 0), segs=12, bevel=0.003)
         for s in (-1, 1):
@@ -810,15 +816,37 @@ def p11():
         for i, (x, r) in enumerate(((0.18, 0.055), (0.285, 0.045))):
             a.cyl(r, 0.05, (x, 0.02, 0.76 + r * 0.3), "steel_rusty", rot=(1.15, 0, 0), segs=20, bevel=0.004)
             a.cyl(r * 0.85, 0.052, (x, 0.018, 0.763 + r * 0.3), "enamel_white", rot=(1.15, 0, 0), segs=20)
+            with a.at((x, 0.018, 0.763 + r * 0.3), (1.15, 0, 0)):  # figures and a hand
+                for k in range(7):
+                    t = math.radians(-30 + k * 40)
+                    a.box((r * 0.20, 0.0035, 0.002), (r * 0.70 * math.cos(t), r * 0.70 * math.sin(t), 0.0265), "rubber", rot=(0, 0, t), bevel=0)
+                t = (2.2, 0.7)[i]
+                a.box((r * 0.70, 0.0045, 0.002), (r * 0.27 * math.cos(t), r * 0.27 * math.sin(t), 0.0275), "ship_red", rot=(0, 0, t), bevel=0)
+                a.cyl(0.006, 0.004, (0, 0, 0.0275), "rubber", segs=10)
+        with a.at((-0.255, -0.175, 0.690), (0.03, 0, 0.22)):  # the chip, on the board it came with
+            a.box((0.150, 0.095, 0.004), (0, 0, 0.004), "board_green", bevel=0)
+            a.box((0.042, 0.042, 0.009), (-0.022, 0.004, 0.010), "rubber", bevel=0)
+            a.box((0.018, 0.018, 0.002), (-0.022, 0.004, 0.0155), "steel", bevel=0)
+            for k in range(5):
+                for s in (-1, 1):
+                    a.box((0.0035, 0.008, 0.003), (-0.038 + k * 0.008, 0.004 + s * 0.025, 0.0075), "steel", bevel=0)
+            for k in range(3):
+                a.cyl(0.006, 0.018, (0.030 + k * 0.017, 0.030, 0.015), ("cloth_blue", "ship_red", "steel")[k], segs=8)
+            a.box((0.050, 0.010, 0.008), (0.040, -0.028, 0.010), "plastic_old", bevel=0)
+            for k, m in enumerate(("cloth_red", "sign_yellow", "cloth_blue")):
+                a.tube([(0.024 + k * 0.015, -0.028, 0.012), (0.045 + k * 0.012, -0.040 - k * 0.006, 0.030), (0.120 + k * 0.012, 0.020 - k * 0.012, 0.012), (0.235, 0.020 - k * 0.012, 0.030)], 0.0028, m, segs=5, smooth_path=3)
         a.box((0.26, 0.13, 0.06), (0.21, -0.12, 0.715), "tin_roof", bevel=0.005, rot=(0.12, 0, 0))
         for i in range(5):
             a.tube([(0.12 + i * 0.045, -0.12, 0.74), (0.12 + i * 0.045, -0.12 - 0.018 * (-1) ** i, 0.785)], 0.006, "steel", segs=6)
         a.cyl(0.05, 0.035, (0.02, -0.19, 0.70), "sign_yellow", segs=18, bevel=0.004)  # the button
-        a.lathe([(0.036, 0), (0.038, 0.02), (0.026, 0.034), (0, 0.037)], (0.02, -0.19, 0.716), "button_red", segs=18)
+        a.cyl(0.039, 0.022, (0.02, -0.19, 0.728), "button_red", segs=26, r2=0.034, bevel=0.006)
         for i, m in enumerate(("cloth_red", "cloth_blue", "sign_yellow", "rubber")):
             a.tube([(0.24, 0.20 - i * 0.02, 0.68), (0.36 + i * 0.015, 0.23, 0.55), (0.34, 0.24 + i * 0.012, 0.20), (0.2 + i * 0.05, 0.33 + i * 0.05, 0.012), (0.3 + i * 0.06, 0.95, 0.012)], 0.006, m, segs=5, smooth_path=4)
-    reg("helm", a)
-    a = Part("p11", 43)
+    if GAME:
+        a.rng = random.Random(43)
+    else:
+        reg("helm", a)
+        a = glow = Part("p11", 43)
     an, z = DOOR + 0.62, 6.2
     b = P(an, z, 0.04)
     d = (N(an) * 0.6 + UP * 0.8).normalized()
@@ -834,12 +862,15 @@ def p11():
         a.box((0.045, 0.17, 0.045), P(DOOR + s * 0.245, 4.28, 0.07), "rail", rot=(0, 0, DOOR), bevel=0.003)
         with a.at(c, axes((1, 0, 0), (0, 0.3, 0.954), (0, -0.954, 0.3)) @ Matrix.Rotation(-0.55, 4, "X")):
             a.lathe([(0, -0.11), (0.05, -0.10), (0.10, -0.03), (0.115, 0.03), (0.125, 0.045), (0.115, 0.058), (0.105, 0.045)], (0, 0, 0), "tin_dead" if s < 0 else "sign_yellow", segs=24)
-            a.lathe([(0.108, 0.042), (0.06, 0.058), (0, 0.064)], (0, 0, 0), "lamp_on", segs=24)
+            glow.frame = a.frame.copy()
+            glow.lathe([(0.108, 0.042), (0.06, 0.058), (0, 0.064)], (0, 0, 0), "lamp_on", segs=24)
         a.tube([c + Vector((0, 0.1, 0)), P(DOOR + s * 0.30, 4.45, 0.07), P(DOOR + s * 0.36, 4.62, 0.06)], 0.007, "rubber", segs=5, smooth_path=3)
     c = P(DOOR - 1.18, 4.98, 0.10)  # a yard loudspeaker
     with a.at(c, axes(side(DOOR - 1.18), UP, side(DOOR - 1.18).cross(UP))):
         a.lathe([(0.03, 0.0), (0.045, 0.10), (0.09, 0.20), (0.18, 0.29), (0.19, 0.29), (0.10, 0.195), (0.055, 0.09), (0.05, -0.07), (0, -0.075)], (0, 0, 0), "tin_roof", segs=26)
     reg("p11", a)
+    if GAME:
+        reg("p11g", glow)
 
 
 def p12():
@@ -858,15 +889,24 @@ def p12():
             for k in range(3):
                 b = TAU * k / 3 + an
                 a.tube([(0.14 * math.cos(b), 0.14 * math.sin(b), 0.98), (0.26 * math.cos(b), 0.26 * math.sin(b), 1.08), (0.25 * math.cos(b), 0.25 * math.sin(b), 1.30)], 0.020, "steel_rusty", segs=8, smooth_path=3)
+    if GAME:  # the battery stays on the pad when the rocket goes
+        reg("p12", a)
+        a = Part("p12b", 46)
     c = Vector((2.2, -2.45, 0))
     with a.at(c, (0, 0, 0.5)):
         a.box((0.34, 0.19, 0.20), (0, 0, 0.10), "rubber", bevel=0.008)
         a.box((0.33, 0.18, 0.012), (0, 0, 0.206), "plastic_old", bevel=0.003)
         for s in (-1, 1):
             a.cyl(0.013, 0.03, (s * 0.12, 0.05, 0.225), "steel", segs=10)
+            a.box((0.05, 0.022, 0.030), (s * 0.13, 0.055, 0.236), "copper_old", bevel=0.004, rot=(0, 0, s * 0.5))  # clamp
+        for k in range(6):
+            a.cyl(0.013, 0.012, (-0.125 + k * 0.05, -0.045, 0.217), "ship_red", segs=8)
+        a.box((0.345, 0.195, 0.022), (0, 0, 0.165), "tin_dead", bevel=0.003)
+        a.box((0.16, 0.004, 0.08), (-0.02, -0.097, 0.085), "sign_yellow", bevel=0.001)
+        a.tube([(-0.13, 0.0, 0.21), (-0.10, 0.0, 0.285), (0.10, 0.0, 0.285), (0.13, 0.0, 0.21)], 0.008, "rope", segs=6, smooth_path=3)
     for s, m in ((-1, "cloth_red"), (1, "rubber")):
         a.tube([c + Vector((s * 0.11, 0.05 + s * 0.05, 0.235)), c + Vector((s * 0.12 - 0.2, 0.25, 0.10)), Vector((1.6, -1.75 + s * 0.12, 0.013)), Vector((1.1 + s * 0.1, -1.72, 0.013)), Vector((0.66, -0.95 + s * 0.05, 0.02)), Vector((0.70 + s * 0.05, -0.25, 0.30))], 0.010, m, segs=6, smooth_path=6)
-    reg("p12", a)
+    reg("p12b" if GAME else "p12", a)
 
 
 # ---- the crater round it (pictures only) ---------------------------------------------------------------------------------------
@@ -932,6 +972,7 @@ style("slab", like="concrete", a="#7E786D", b="#58534B", dust=0.0)
 style("dummy", kind="plain", a="#74797C", b="#6B7073", under="#83888B", wear=0.0, rough=0.8, bump=0.0, dust=0.0, streaks=0.0, grime=0.2)
 style("screen_on", like="glass_green", a="#7FBF97", b="#5FA37E", streaks=0.1, grime=0.2, dust=0.0)
 style("lamp_on", like="glass_green", a="#FFE2AE", b="#FFD592", streaks=0.2, grime=0.2, dust=0.0)
+style("board_green", like="plastic_red", a="#2F6A41", b="#255536", dust=0.3, grime=0.5)
 style("button_red", like="plastic_red", a="#C22B20", b="#A3241B", dust=0.0, grime=0.3)
 
 
@@ -1070,9 +1111,19 @@ def hulls_of(what):
         return [[P(DOOR + s * 0.56 + k * 0.12, z, o) for k in (-1, 1) for z in (2.16, 3.22) for o in (0.05, 0.28)] for s in (-1, 1)]
     if what == "p09":
         return [[Vector(p) + column(None, an) for p in disc(0.375, 1.28, 5.1, 10)] for an in TANK]
+    if what == "p10":
+        return [disc(0.78, 0.12, 0.5, 10), disc(0.5, 0.5, 1.68, 10)]
+    if what == "p11":  # the desk and the television
+        q = Matrix.Translation((0, 0.1, ZD + 0.03)) @ Matrix.Rotation(0.12, 4, "Z")
+        return [[q @ Vector((x, y, z)) for x in xs for y in ys for z in zs] for xs, ys, zs in (((-0.37, 0.37), (-0.25, 0.25), (0, 0.69)), ((-0.30, 0.10), (-0.13, 0.23), (0.69, 1.02)))]
+    if what == "p12":
+        return [[Vector(p) + column(None, an) for p in disc(0.30, 0.40, 1.28, 10)] for an in TANK]
+    if what == "p12b":
+        q = Matrix.Translation((2.2, -2.45, 0)) @ Matrix.Rotation(0.5, 4, "Z")
+        return [[q @ Vector((x, y, z)) for x in (-0.17, 0.17) for y in (-0.095, 0.095) for z in (0, 0.23)]]
 
 
-TEXEL = {"p01": 2048, "p02": 2048, "p03": 1024, "p04": 4096, "p05": 2048, "p06": 2048, "p06d": 1024, "p07": 1024, "p08": 2048, "p09": 2048}
+TEXEL = {"p01": 2048, "p02": 2048, "p03": 1024, "p04": 4096, "p05": 2048, "p06": 2048, "p06d": 1024, "p07": 1024, "p08": 2048, "p09": 2048, "p10": 2048, "p11": 2048, "p12": 1024, "p12b": 512}
 
 
 def stripes(mat, colour, pitch):  # ticking
@@ -1083,13 +1134,36 @@ def stripes(mat, colour, pitch):  # ticking
     overlay(mat, colour, mask)
 
 
+def shining():
+    """The headlamps' glass and the television's picture: no texture, two slots."""
+    p11()
+    a = G["p11g"][0]
+    a.name = "SM_RocketPart_11_Glow"
+    ob = a.done()
+    uv, me = ob.data.uv_layers.new().data, ob.data
+    tele = [p for p in me.polygons if me.materials[p.material_index].name.startswith("screen")]
+    co = [me.vertices[i].co for p in tele for i in p.vertices]
+    x0, x1, z0, z1 = min(v.x for v in co), max(v.x for v in co), min(v.z for v in co), max(v.z for v in co)
+    for p in tele:  # the picture fills the screen, top left is 0, 0 in the engine
+        for i in p.loop_indices:
+            v = me.vertices[me.loops[i].vertex_index].co
+            uv[i].uv = ((v.x - x0) / (x1 - x0), (v.z - z0) / (z1 - z0))
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.export_scene.fbx(filepath=os.path.join(kit.ROOT, "SourceArt", "Art", "Rocket", "Scrap", ob.name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS",
+                             axis_forward="X", axis_up="Z", mesh_smooth_type="FACE", bake_anim=False)
+    print("[KIT]", ob.name, ob["tris"], [m.name for m in ob.data.materials])
+
+
 def bake(what):
+    if what == "p11g":
+        return shining()
     if what in TEXEL:
         globals()[what[:3]]()
         a = G[what][0]
         if what == "p08":
             stripes("mattress", "#4B5C70", 0.085)
-        a.name = "SM_RocketPart_" + what[1:3] + "_Door" * (what[3:] == "d")
+        a.name = "SM_RocketPart_" + what[1:3] + {"": "", "d": "_Door", "b": "_Igniter"}[what[3:]]
         return a.bake(TEXEL[what], hulls_of(what))
     if what == "pad":
         return pad().bake(2048, [[(x, y, z) for x in (-h, h) for y in (-h, h) for z in (z0, z1)] for h, z0, z1 in ((3.38, -0.68, -0.325), (3.02, -0.40, 0.0))])

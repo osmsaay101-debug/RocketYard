@@ -66,6 +66,20 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Kare süresi (aynı yöntem): eski roket 3,92 ve 5,10 ms; parçasız 5,52 ve 5,76; 9 parçayla 4,56 ve 4,94. Turlar arası oynama parçaların etkisinden büyük; ölçülebilir bir ek yük görünmüyor.
 - Toplam yaklaşık 130 bin üçgen (iskelet, döşeme, rampa, 9 parça, 8 sandalye): 100 bin hedefi aşıldı. 12 parça bitince birlikte ölçülüp iskeletin hafifletilmesi gerekip gerekmediğine bakılacak.
 
+### 4. aşama: parça 10, 11 ve 12
+
+| ![](../img/g53/motor_4asama_on.jpg) | ![](../img/g53/motor_4asama_masa.jpg) |
+| :-- | :-- |
+| ![](../img/g53/motor_4asama_farlar.jpg) | ![](../img/g53/motor_4asama_ates.jpg) |
+
+- `SM_RocketPart_10` ana motor 4.378 üçgen, `_11` kumanda masası, çanak anten, farlar ve hoparlör 3.658, `_12` yan iticiler 3.816; hepsinde 4 LOD var.
+- `SM_RocketPart_11_Glow` (392 üçgen) yalnızca parlayan yerler: far camları ve televizyon ekranı. Çip takılınca görünür yapılabilsin diye ayrı.
+- Televizyonun görüntüsünü `M_RocketScreen` malzemesi çiziyor (doku yok): çıkış yolu ve üstünde ilerleyen bir nokta.
+- `SM_RocketPart_12_Igniter` (956 üçgen) akü ve takviye kabloları. Roket kalkarken yerde kalacağı için ayrı.
+- Lüle takozların arasına sığıyor: ağzı merkezden 80 cm, takozların iç yüzü 91 cm.
+- Toplam yaklaşık 147 bin üçgen: 12 parça 92 bin, iskelet 21 bin, 8 sandalye 18 bin, döşeme 9 bin, lambalar ve rampa 7 bin.
+- Kare süresi 12 parçayla henüz ölçülmedi.
+
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
 - Basit bir iskeletle başlar, üstüne parça takıldıkça gelişir.

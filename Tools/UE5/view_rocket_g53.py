@@ -33,6 +33,12 @@ VIEWS = {
     "gas": ((600, 330, 170), (170, 60, 330), 72),
     "belt": ((-330, 380, 130), (-150, 120, 190), 60),
     "oxygen": ((250, 420, 260), (90, 170, 265), 58),
+    "engine": ((-330, 360, 55), (0, 0, 110), 58),
+    "helm": ((25, 100, 325), (3, -10, 288), 60),
+    "dish": ((330, 620, 560), (90, 160, 620), 50),
+    "lamps": ((-60, 470, 390), (0, 185, 430), 58),
+    "thruster": ((-470, 190, 50), (-235, 0, 95), 55),
+    "battery": ((330, 440, 90), (170, 210, 10), 55),
     "up": ((0, 60, 340), (0, -40, 640), 95),
 }
 if "only" in opt:
@@ -83,6 +89,10 @@ put("SM_RocketScrap_Pad", at(0, 0, 0))
 if int(opt.get("parts", 3)) > 5:  # the door, half open
     put("SM_RocketPart_06_Door", at(47, 196, 208), -float(opt.get("door", 110)))
     PARTS.append(NEW[-1])
+for need, extra in ((11, "11_Glow"), (12, "12_Igniter")):
+    if int(opt.get("parts", 3)) >= need:
+        put("SM_RocketPart_" + extra, at(0, 0, 0))
+        PARTS.append(NEW[-1])
 for i in range(int(opt.get("parts", 3))):
     put("SM_RocketPart_%02d" % (i + 1), at(0, 0, 0))
     PARTS.append(NEW[-1])
