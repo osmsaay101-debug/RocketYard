@@ -35,6 +35,7 @@ SMALL, ONE = ((1.0, 1.0), (0.4, 0.18), (0.15, 0.07)), ((1.0, 1.0),)
 MESHES = {
     "SM_Cave_CentralHall": (CAVE, BIG, (-1335, -1476, -64, 1335, 1453, 894), "old"),
     "SM_Cave_CrystalChamber": (CAVE, BIG, (-1235, -1740, -64, 2020, 1740, 808), "old"),
+    "SM_Cave_ChamberWalls": (CAVE, BIG, (-1230, -1230, -70, 1129, 892, 490), "self"),
     "SM_Cave_TunnelWide": (CAVE, BIG, (-500, -540, -195, 500, 518, 569), "old"),
     "SM_Cave_EntrancePortal": (CAVE, BIG, (-468, -567, -55, 347, 599, 696), "old"),
     "SM_Cave_RockPillar": (CAVE, MID, (-130, -124, -6, 152, 136, 729), "old"),
@@ -285,6 +286,8 @@ def do_import(only):
             EAL.save_asset(COLS + "/" + n + "_Col", only_if_is_dirty=False)
             mesh.set_editor_property("complex_collision_mesh", old)
             mesh.set_editor_property("customized_collision", True)
+            trace = flag.CTF_USE_COMPLEX_AS_SIMPLE
+        if col == "self":
             trace = flag.CTF_USE_COMPLEX_AS_SIMPLE
         body.set_editor_property("collision_trace_flag", trace)
         if col == "hull":
