@@ -16,6 +16,7 @@
 #include "Player/RYImpactCameraShake.h"
 #include "Props/SportsBall.h"
 #include "WorkStations/BrakeCart.h"
+#include "Activities/DormFixture.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -81,6 +82,15 @@ void UCOMP_PrisonerInteraction::Server_LeaveCart_Implementation()
 	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Cart->GetOff(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_LeaveDormSeat_Implementation()
+{
+	// Who and where: only his own seat. How often: standing up ends the seat, a second call finds none.
+	if (ADormFixture* Fixture = ADormFixture::SatOn(Prisoner()); Fixture && !Prisoner()->bIsTased)
+	{
+		Fixture->StandUp(Prisoner());
 	}
 }
 
@@ -270,6 +280,13 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 	if (ACaveHopper* Hopper = Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
 	{
 		Hopper->UseWhileCarried(Prisoner()); // G-45
+		return;
+	}
+
+	if (ADormFixture* FromSeat = ADormFixture::UsableFromSeat(Prisoner()))
+	{
+		// G-47: on a bed or a toilet: get up, or the paper roll when he looks at it
+		IInteractableInterface::Execute_Interact(FromSeat, Prisoner()->GetController());
 		return;
 	}
 

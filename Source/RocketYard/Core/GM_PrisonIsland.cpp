@@ -30,6 +30,7 @@
 #include "Core/RY_SaveSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "TimerManager.h"
+#include "Activities/DormFixture.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -417,6 +418,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge, FRotator::ZeroRotator, Params);
 
+	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
 	SpawnAt<ACookingSpot>(World, FVector(10480.f, -16880.f, 445.f), 0.f);  // G-27: the barrel grill by the dorm kitchen
 	SpawnAt<ACookingSpot>(World, FVector(10410.f, -17593.f, 449.f), 0.f);  // G-27: the pan on the kitchen stove
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
