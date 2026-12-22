@@ -126,6 +126,43 @@ return col;
 """
 
 
+def shift(m, wp):
+    """World position minus the vector "TexShift": a rock that moves (ACaveSecretDoor) takes its picture along"""
+    p = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -1750, -760)
+    p.set_editor_property("parameter_name", "TexShift")
+    p.set_editor_property("default_value", unreal.LinearColor(0, 0, 0, 0))
+    n = MEL.create_material_expression(m, unreal.MaterialExpressionSubtract, -1600, -860)
+    assert MEL.connect_material_expressions(wp, "", n, "A") and MEL.connect_material_expressions(p, "", n, "B")
+    return n
+
+
+def add_shift(path):
+    """The same for a material that was built before: everything that read the world position reads the shifted one"""
+    m = unreal.load_asset(path)
+    if "TexShift" in [str(n) for n in MEL.get_vector_parameter_names(m)]:
+        return m
+    todo, seen, users = [MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR)], set(), []
+    wp = None
+    while todo:
+        n = todo.pop()
+        if not n or n.get_name() in seen:
+            continue
+        seen.add(n.get_name())
+        for i, q in enumerate(MEL.get_inputs_for_material_expression(m, n)):
+            if q and isinstance(q, unreal.MaterialExpressionWorldPosition):
+                wp = q
+                users.append((n, str(MEL.get_material_expression_input_names(n)[i])))
+            else:
+                todo.append(q)
+    new = shift(m, wp)
+    for n, pin in users:
+        assert MEL.connect_material_expressions(new, "", n, "" if isinstance(n, unreal.MaterialExpressionComponentMask) else pin), (n.get_name(), pin)
+    MEL.recompile_material(m)
+    EAL.save_asset(path, only_if_is_dirty=False)
+    unreal.log_warning("VV [G49] TexShift goes into %s" % [(n.get_name(), q) for n, q in users])
+    return m
+
+
 def build(path):
     d = MATERIALS[path]
     m = unreal.load_asset(path)
@@ -156,7 +193,7 @@ def build(path):
         tex = [("Rk_BC", MINE + "T_Mine_Rock_BC", "COLOR"), ("Rk_N", MINE + "T_Mine_Rock_N", "NORMAL"), ("Rk_O", MINE + "T_Mine_Rock_ORM", "MASKS")] + (tex if d["FLOOR"] else [])
     for n, t, k in tex:
         inp.append((n, node("TextureObject", texture=unreal.load_asset(t), sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + k)), ""))
-    wp = node("WorldPosition", -1500)
+    wp = shift(m, node("WorldPosition", -1900))
 
     def mask(r, g, b):
         c = node("ComponentMask", -1350, r=r, g=g, b=b, a=False)
