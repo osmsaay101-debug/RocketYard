@@ -38,6 +38,27 @@ arm = next(o for o in new if o.type == "ARMATURE")
 ob = max((o for o in new if o.type == "MESH"), key=lambda o: len(o.data.vertices))
 bones = [b.name for b in arm.data.bones]
 inv = {b.name: np.linalg.inv(unscaled(arm.matrix_world @ b.matrix_local)) for b in arm.data.bones}
+up = {b.name: b.parent.name if b.parent else None for b in arm.data.bones}
+
+
+def pose(a):
+    """Every bone of a clip in the world. Elbow, wrist and fingers sit where the body has them, as in the engine since G-58 (lengths from the mesh)."""
+    G = {b: unscaled(a.matrix_world @ a.pose.bones[b].matrix) for b in bones if b in a.pose.bones}
+    out = {}
+    for b in bones:                                                                                # parents come first
+        if b not in G:
+            continue
+        q = up[b]
+        if q not in out:
+            out[b] = G[b]
+            continue
+        loc = np.linalg.inv(G[q]) @ G[b]
+        if "ForeArm" in b or "Hand" in b:
+            loc[:3, 3] = (inv[q] @ np.linalg.inv(inv[b]))[:3, 3]
+        out[b] = out[q] @ loc
+    return out
+
+
 me = ob.data
 co = np.empty(len(me.vertices) * 3, F)
 me.vertices.foreach_get("co", co)
@@ -52,7 +73,7 @@ W /= np.maximum(W.sum(1, keepdims=True), 1e-6)
 ob.modifiers.clear()
 ob.vertex_groups.clear()
 ob.parent, ob.matrix_world = None, Matrix()
-bc = sorted(glob.glob(os.path.join(ART, "G50", "Textures", "*Prisoner_G50_1*BC*")))
+bc = [O["tex"]] if "tex" in O else sorted(glob.glob(os.path.join(ART, "G50", "Textures", "*Prisoner_G50_1*BC*")))
 mat = bpy.data.materials.new("m")
 mat.use_nodes = True
 t = mat.node_tree.nodes.new("ShaderNodeTexImage")
@@ -119,8 +140,9 @@ for c in clips:
     for at in AT:
         sc.frame_set(int(round(f0 + (f1 - f0) * at)))
         bpy.context.view_layer.update()
-        M = np.stack([unscaled(a.matrix_world @ a.pose.bones[b].matrix) @ inv[b] if b in a.pose.bones else np.eye(4) for b in bones])
-        P.append(((np.einsum("vb,bij,vj->vi", W, M, co)[:, :3]).astype(F), {s: unscaled(a.matrix_world @ a.pose.bones["mixamorig:%sHand" % s].matrix) for s in hand}))
+        G = pose(a)
+        M = np.stack([G[b] @ inv[b] if b in G else np.eye(4) for b in bones])
+        P.append(((np.einsum("vb,bij,vj->vi", W, M, co)[:, :3]).astype(F), {s: G["mixamorig:%sHand" % s] for s in hand}))
     got[os.path.basename(c)[17:-4]] = (P, f1 - f0)
     for o in n:
         bpy.data.objects.remove(o)

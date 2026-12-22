@@ -197,6 +197,7 @@ namespace RYAnim
 		FName Feet[2];
 		float FootMaxOffset = 45.f;
 		float FootMaxTilt = 30.f;
+		FName Hands[2];
 		TArray<FName> AimBones;
 		float MaxAimPitch = 55.f;
 		const UAnimSequence* CrouchIdle = nullptr;
@@ -330,6 +331,12 @@ private:
 	float PelvisOffset = 0.f;
 	float FootIKWeight = 0.f;
 
+	// G-58, hands above the ground: [hand] = wrist, elbow, shoulder, finger tips
+	FCompactPoseBoneIndex HandIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	FCompactPoseBoneIndex ElbowIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	FCompactPoseBoneIndex ArmIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
+	TArray<FCompactPoseBoneIndex, TInlineAllocator<3>> TipIndices[2];
+
 	// Aim offset: the look pitch spread over the spine, neck and head
 	TArray<FCompactPoseBoneIndex> AimIndices;
 	float AimPitch = 0.f;
@@ -354,6 +361,7 @@ private:
 	void ApplyUpperBodySlot(FPoseContext& Out) const;
 	void UpdateFootIK(float DeltaTime);
 	void ApplyFootIK(FPoseContext& Out) const;
+	void KeepHandsAboveGround(FPoseContext& Out) const;
 	void ApplyAim(FPoseContext& Out) const;
 };
 
@@ -485,6 +493,25 @@ void FAnimNode_RYCharacter::CacheBones_AnyThread(const FAnimationCacheBonesConte
 		const FBoneContainer& BC = Bones;
 		KneeIndex[F] = FootIndex[F].IsValid() ? BC.GetParentBoneIndex(FootIndex[F]) : FCompactPoseBoneIndex(INDEX_NONE);
 		ThighIndex[F] = KneeIndex[F].IsValid() ? BC.GetParentBoneIndex(KneeIndex[F]) : FCompactPoseBoneIndex(INDEX_NONE);
+	}
+	for (int32 H = 0; H < 2; ++H)
+	{
+		const FBoneContainer& BC = Bones;
+		HandIndex[H] = CompactOf(Config.Hands[H]);
+		ElbowIndex[H] = HandIndex[H].IsValid() ? BC.GetParentBoneIndex(HandIndex[H]) : FCompactPoseBoneIndex(INDEX_NONE);
+		ArmIndex[H] = ElbowIndex[H].IsValid() ? BC.GetParentBoneIndex(ElbowIndex[H]) : FCompactPoseBoneIndex(INDEX_NONE);
+		TipIndices[H].Reset();
+		if (HandIndex[H].IsValid())
+		{
+			for (const TCHAR* Tip : { TEXT("Middle4"), TEXT("Pinky4"), TEXT("Thumb4") })
+			{
+				const FCompactPoseBoneIndex Index = CompactOf(FName(*(Config.Hands[H].ToString() + Tip)));
+				if (Index.IsValid())
+				{
+					TipIndices[H].Add(Index);
+				}
+			}
+		}
 	}
 	AimIndices.Reset();
 	for (const FName& Name : Config.AimBones)
@@ -1195,6 +1222,56 @@ void FAnimNode_RYCharacter::ApplyFootIK(FPoseContext& Out) const
 	FCSPose<FCompactPose>::ConvertComponentPosesToLocalPoses(MoveTemp(CS), Out.Pose);
 }
 
+void FAnimNode_RYCharacter::KeepHandsAboveGround(FPoseContext& Out) const
+{
+	constexpr double WristRadius = 4.5, TipRadius = 1.5, MostLift = 30.0; // cm
+	for (int32 H = 0; H < 2; ++H)
+	{
+		if (!HandIndex[H].IsValid() || !ElbowIndex[H].IsValid() || !ArmIndex[H].IsValid())
+		{
+			continue;
+		}
+		// Component space: Z is up, the soles stand on 0
+		const FTransform HandCS = RYAnim::ComponentSpace(Out.Pose, HandIndex[H]);
+		if (HandCS.GetLocation().Z > 40.0)
+		{
+			continue; // nearly always: no finger reaches the ground from here
+		}
+		double Lift = WristRadius - HandCS.GetLocation().Z;
+		for (const FCompactPoseBoneIndex Tip : TipIndices[H])
+		{
+			Lift = FMath::Max(Lift, TipRadius - RYAnim::ComponentSpace(Out.Pose, Tip).GetLocation().Z);
+		}
+		if (Lift <= 0.05)
+		{
+			continue;
+		}
+
+		const FCompactPoseBoneIndex ArmParent = Out.Pose.GetParentBoneIndex(ArmIndex[H]);
+		const FTransform ParentCS = ArmParent.IsValid() ? RYAnim::ComponentSpace(Out.Pose, ArmParent) : FTransform::Identity;
+		FTransform Arm = Out.Pose[ArmIndex[H]] * ParentCS;
+		FTransform Elbow = Out.Pose[ElbowIndex[H]] * Arm;
+		FTransform Hand = HandCS;
+		const FVector Effector = HandCS.GetLocation() + FVector(0.0, 0.0, FMath::Min(Lift, MostLift));
+		// Keep the elbow on the side where the animation has it, never below the ground
+		FVector Bend = Elbow.GetLocation() - (Arm.GetLocation() + HandCS.GetLocation()) * 0.5;
+		Bend.Z = FMath::Max(Bend.Z, 0.0);
+		if (Bend.SizeSquared() < 1.0)
+		{
+			Bend = FVector::UpVector;
+		}
+		AnimationCore::SolveTwoBoneIK(Arm, Elbow, Hand, Elbow.GetLocation() + Bend.GetSafeNormal() * 40.0, Effector, false, 1.0, 1.0);
+		Hand.SetRotation(HandCS.GetRotation());
+
+		Out.Pose[ArmIndex[H]] = Arm.GetRelativeTransform(ParentCS);
+		Out.Pose[ElbowIndex[H]] = Elbow.GetRelativeTransform(Arm);
+		Out.Pose[HandIndex[H]] = Hand.GetRelativeTransform(Elbow);
+		Out.Pose[ArmIndex[H]].NormalizeRotation();
+		Out.Pose[ElbowIndex[H]].NormalizeRotation();
+		Out.Pose[HandIndex[H]].NormalizeRotation();
+	}
+}
+
 void FAnimNode_RYCharacter::ApplyAim(FPoseContext& Out) const
 {
 	const float Pitch = AimPitch * AimWeight;
@@ -1254,6 +1331,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyAim(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);
+	KeepHandsAboveGround(Output);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1359,6 +1437,8 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	Config.bFootIK = bFootIK && FootIKBones.Num() >= 2;
 	Config.Feet[0] = FootIKBones.IsValidIndex(0) ? FootIKBones[0] : NAME_None;
 	Config.Feet[1] = FootIKBones.IsValidIndex(1) ? FootIKBones[1] : NAME_None;
+	Config.Hands[0] = GroundedHandBones.IsValidIndex(0) ? GroundedHandBones[0] : NAME_None;
+	Config.Hands[1] = GroundedHandBones.IsValidIndex(1) ? GroundedHandBones[1] : NAME_None;
 	Config.FootMaxOffset = FootIKMaxOffset;
 	Config.FootMaxTilt = FootIKMaxTilt;
 	Config.AimBones = AimBones;
