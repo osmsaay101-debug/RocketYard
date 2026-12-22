@@ -1334,10 +1334,12 @@ void ADailyCave::TickDigs()
 	{
 		return; // the day itself comes first
 	}
-	for (int32 i = DigJobs.Num() - 1; i >= 0; --i)
+	int32 Shown = 0;
+	for (int32 i = DigJobs.Num() - 1; i >= 0 && Shown < 2; --i) // the rest in the next frame
 	{
 		if (DigJobs[i]->bDone)
 		{
+			++Shown;
 			ShowChunk(DigJobs[i]->Chunk, DigJobs[i]->Shape, true);
 			DigJobs.RemoveAt(i);
 		}
@@ -1598,7 +1600,9 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
 	const int32 Due = FMath::FloorToInt(StoneQuota() * FMath::Min(1.f, State.Percent / Quota));
 	if (StoneGiven < Due)
 	{
-		GiveFind(Miner, Due - StoneGiven, NoFind, true);
+		const int32 Missing = Due - StoneGiven;
+		StoneGiven = Due;
+		GiveFind(Miner, Missing, NoFind, true);
 	}
 
 	// An absurd find lay here
@@ -1751,6 +1755,7 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 
 	// The find is told when the rock has shown it
 	const int32 Stone = Size == 0 ? Set.SmallStone : (Size == 1 ? Set.MediumStone : Set.LargeStone);
+	StoneGiven += Stone; // on its way: the soil does not give it once more
 	FTimerHandle Handle;
 	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateUObject(this, &ADailyCave::GiveFind, TWeakObjectPtr<ACH_Prisoner>(Miner), Stone, Luck, false), FMath::Max(0.05f, Set.RevealSeconds), false);
 	ServerRewards(Miner, FVector2D(Layout->Rocks[Rock].At));
@@ -1789,7 +1794,6 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 	{
 		return;
 	}
-	StoneGiven += Stone;
 	FString Text;
 	// G-45: near the cart everything lands in its hopper
 	ACaveHopper* Hopper = MineCart ? MineCart->GetHopper() : nullptr;
@@ -2223,7 +2227,9 @@ void ADailyCave::SearchCart(int32 Cart, APC_PrisonerController* PC)
 	bTouched = true;
 	State.Searched |= static_cast<uint8>(1 << Cart);
 	Multicast_Blow(CartMeshes[Cart]->GetComponentLocation() + FVector(0.0, 0.0, 95.0), 254);
-	GiveFind(Who, FMath::RandRange(1, 3), DrawLuck(PC));
+	const int32 Stone = FMath::RandRange(1, 3);
+	StoneGiven += Stone;
+	GiveFind(Who, Stone, DrawLuck(PC));
 	Changed();
 }
 

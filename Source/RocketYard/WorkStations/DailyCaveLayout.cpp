@@ -563,11 +563,11 @@ void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& O
 	// ---- hidden rooms and gas pockets ----
 	for (const ECaveRoom Kind : Order.HiddenRooms)
 	{
-		for (int32 Try = 0; Try < 3000; ++Try)
+		for (int32 Try = 0; Try < 6000; ++Try)
 		{
 			FCaveRoom Room;
 			Room.Kind = Kind;
-			Room.Radius = Rand.FRandRange(165.f, 215.f);
+			Room.Radius = Try < 3000 ? Rand.FRandRange(165.f, 215.f) : 150.f; // a small block of soil may only have room for a small one
 			const FVector2D At = Anywhere();
 			// Later tries come nearer to the other places, never so near that the wall between them is thin
 			if (SoilEdge(At) > -(Room.Radius + 60.f) || OpenDistance(At) < Room.Radius + (Try < 1800 ? 185.f : 110.f))
