@@ -2345,6 +2345,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir: oturma, yatma, kalkma, lavabo).
 
+- [ ] **G-48** Volkan odalarındaki eski kazılabilir duvarlar kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-48-eski-duvarlar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior`, `Content/Art/Cave/SM_Cave_ChamberWalls`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
+  - **Sorun:** (2026-12-22, kullanıcı) Kazma işi yeni günlük mağarada; salondaki ve arka odadaki 7 eski kazılabilir duvar gereksiz.
+  - **Yapılacak:** 7 duvar haritadan çıkar. Arka odada arkası boş olan yerlere kazılmayan kaya duvar konur. Rokete giden gizli geçit açık kalır.
+  - **Bitti sayılır:**
+    - [ ] Duvarlar haritada yok; odalardan dışarısı görünmüyor (ölçüm ve resim).
+    - [ ] Oyunda denendi (salon, arka oda, gizli geçit).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
