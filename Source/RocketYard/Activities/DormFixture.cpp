@@ -334,12 +334,12 @@ ADormFixture* ADormFixture::SatOn(const ACH_Prisoner* Prisoner)
 	return Seat ? Cast<ADormFixture>(Seat->GetOwner()) : nullptr;
 }
 
-ADormFixture* ADormFixture::UsableFromSeat(const ACH_Prisoner* Prisoner)
+ADormFixture* ADormFixture::PaperLookedAtFromSeat(const ACH_Prisoner* Prisoner)
 {
-	ADormFixture* Own = SatOn(Prisoner);
+	const ADormFixture* Own = SatOn(Prisoner);
 	if (!Own || Own->Type != EDormFixture::Toilet || !Prisoner->GetWorld())
 	{
-		return Own;
+		return nullptr;
 	}
 	FVector Start = FVector::ZeroVector;
 	FVector End = FVector::ZeroVector;
@@ -354,7 +354,46 @@ ADormFixture* ADormFixture::UsableFromSeat(const ACH_Prisoner* Prisoner)
 			return Other;
 		}
 	}
-	return Own;
+	return nullptr;
+}
+
+ADormFixture* ADormFixture::UsableFromSeat(const ACH_Prisoner* Prisoner)
+{
+	ADormFixture* Paper = PaperLookedAtFromSeat(Prisoner);
+	return Paper ? Paper : SatOn(Prisoner);
+}
+
+void ADormFixture::UsePaperFromSeat(ACH_Prisoner* Prisoner)
+{
+	// Who: a prisoner on a toilet, by his own replicated seat. How far: only the roll nearest to that toilet, within SeatPaperRange;
+	// the client names none. How often: the toilet's clock here, before the search, and the roll's own in Interact.
+	ADormFixture* Own = SatOn(Prisoner);
+	if (!Own || !Own->HasAuthority() || Own->Type != EDormFixture::Toilet)
+	{
+		return;
+	}
+	const double Now = Own->GetWorld()->GetTimeSeconds();
+	if (Now < Own->NextUseTime)
+	{
+		return;
+	}
+	Own->NextUseTime = Now + Own->UseCooldown;
+
+	ADormFixture* Paper = nullptr;
+	double Nearest = FMath::Square(static_cast<double>(Own->SeatPaperRange));
+	for (TActorIterator<ADormFixture> It(Own->GetWorld()); It; ++It)
+	{
+		const double Dist = FVector::DistSquared2D(It->GetActorLocation(), Own->GetActorLocation());
+		if (It->Type == EDormFixture::Paper && Dist <= Nearest)
+		{
+			Nearest = Dist;
+			Paper = *It;
+		}
+	}
+	if (Paper)
+	{
+		IInteractableInterface::Execute_Interact(Paper, Prisoner->GetController());
+	}
 }
 
 FVector ADormFixture::GetSeatEye() const

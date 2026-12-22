@@ -64,8 +64,17 @@ public:
 	/** The bed or toilet this prisoner is on, null when none */
 	static ADormFixture* SatOn(const ACH_Prisoner* Prisoner);
 
-	/** What [E] does for somebody on a bed or a toilet: the paper roll he looks at, else his own seat (get up) */
+	/**
+	 * G-56, his own machine only: the paper roll somebody on a toilet looks at, null when none. The server cannot ask this: a
+	 * seated body sends no moves, so a guest's view there stays as it was when he sat down.
+	 */
+	static ADormFixture* PaperLookedAtFromSeat(const ACH_Prisoner* Prisoner);
+
+	/** His own machine only, what [E] does for somebody on a bed or a toilet: the paper roll he looks at, else his own seat (get up) */
 	static ADormFixture* UsableFromSeat(const ACH_Prisoner* Prisoner);
+
+	/** G-56, server: tears paper off the roll that belongs to the toilet he sits on */
+	static void UsePaperFromSeat(ACH_Prisoner* Prisoner);
 
 	virtual void BeginPlay() override;
 	virtual void Tick(float DeltaSeconds) override;
@@ -96,6 +105,10 @@ public:
 	/** Farthest a prisoner's body may be from the fixture (cm), measured by the server */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm")
 	float UseRange = 330.f;
+
+	/** Farthest the paper roll may hang from the toilet it is used from (cm, flat), measured by the server */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm")
+	float SeatPaperRange = 200.f;
 
 	/** Between two noises on the toilet, shortest and longest (s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm")
