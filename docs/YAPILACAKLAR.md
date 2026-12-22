@@ -2335,6 +2335,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
     - [ ] Oyunda denendi (iniş, kazma, vagon, kasaya boşaltma, ertesi gün yeni mağara).
 
+- [ ] **G-47** Koğuş detayı: tuvalete oturma, yatağa yatma, diğer etkileşimler ve iç/dış kaplamalar — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-47-kogus-detay
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormFixture.*`, `Player/CH_Prisoner*` (yeni oturuş pozları), `Animation/ABP_Prisoner.*`, `Content/Art/DormIsland` (bina, yatak, tuvalet, lavabo ve kaplamaları), `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez (G-46 onun üzerinde çalışıyor).
+  - **Sorun:** (2026-12-22, kullanıcı) Koğuş sade duruyor ve içindeki eşyalarla hiçbir şey yapılamıyor.
+  - **Yapılacak:** Tuvalete oturulur, yatağa yatılır; lavabo ve diğer eşyalar [E] ile çalışır. Binanın iç ve dış yüzeyleri ile eşyalar daha detaylı kaplama ve model alır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir: oturma, yatma, kalkma, lavabo).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
