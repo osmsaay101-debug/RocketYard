@@ -1,6 +1,6 @@
 """G-47: pictures and drawing time of the dorm building, inside and outside, without opening the game (see measure_dorm_view_g30.py).
 
-  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [fix=1]"
+  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [fix=1] [old=1: without the G-60 pieces]"
   fix=1 also puts up what the server adds when a match starts (ADormFixture: loose objects, a lamp in every cell, the paper rolls).
   only=c1a,c1b .. c8b, hole, hole_half, hole_open, hole_out, door_out, door_in, radio (G-60)
   only=paper,paper_seat (with fix=1): the first cell's paper roll, standing in front of it and from the toilet (G-57)
@@ -64,7 +64,7 @@ if "fix" in opt:
         a.static_mesh_component.set_cull_distance(cull)
         return a.static_mesh_component
     put("SM_Dorm_CellDecor", 12150, -17500, 445, 2800)
-    has = lambda n: unreal.EditorAssetLibrary.does_asset_exist(D + n)              # G-60; door=1 is the locked door of the night
+    has = lambda n: "old" not in opt and unreal.EditorAssetLibrary.does_asset_exist(D + n)              # G-60; door=1 is the locked door of the night
     if has("SM_Dorm_CellDecorB"):
         put("SM_Dorm_CellDecorB", 12150, -17500, 445, 2800)
     if has("SM_Dorm_MainDoor_L"):

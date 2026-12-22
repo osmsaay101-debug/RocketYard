@@ -374,7 +374,7 @@ def walls(k):
                 k.box((x + 2.0, s * (YI - 0.007), FZ + 0.045), (3.8, 0.014, 0.09), SLAB, W1, skip="zxX" + ("Y" if s > 0 else "y"), ao=0.8)
                 q = s * (YI - 0.0018)
                 k.poly([(a, q, RAIL - 0.055), (b, q, RAIL - 0.055), (b, q, RAIL + 0.012), (a, q, RAIL + 0.012)], DADO, STRIPES[c], (0, -s, 0))
-            if d0:
+            if d0 and c == 6:                                                                    # only who plans to leave counts (G-60: no two cells alike)
                 tally(k, x, s, c)
         # partitions: top and the lining behind the sink of the first cell (all cells have the same width now)
         y0, y1 = sorted((s * 1.60, s * YI))
@@ -530,9 +530,9 @@ def crawl_hole(k):
 
 
 def tally(k, x, s, c):
-    """Days scratched into the wall above the bed, some of them beside the toilet."""
+    """Days scratched into the wall, between the bed and the toilet."""
     r = random.Random(900 + c)
-    for a0, z0, groups in ((x + r.uniform(0.35, 0.7), r.uniform(1.52, 1.62), r.randint(5, 13)), (x + 3.05, 1.48, r.randint(0, 4))):
+    for a0, z0, groups in ((x + 2.66, 1.46, 18),):
         for g in range(groups):
             gx, gz = a0 + (g % 5) * 0.155 + r.uniform(-0.01, 0.01), z0 + (g // 5) * 0.125 + r.uniform(-0.008, 0.008)
             n = 5 if g < groups - 1 else r.randint(1, 5)

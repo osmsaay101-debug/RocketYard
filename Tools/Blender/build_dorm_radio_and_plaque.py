@@ -1,5 +1,5 @@
 """Build 2 Hurda-Pop Dorm props:
-  1) SM_PrisonRadio.fbx      - Small scrap metal nightstand + retro prison tabletop radio with antenna, speaker grille & glowing tuning dial
+  1) SM_PrisonRadio.fbx is made by build_dorm_radio_door_g60.py since G-60
   2) SM_CellNumberPlaque.fbx - Riveted steel cell number plaque mounted above each cell doorway
 
 Run: blender -b -P build_dorm_radio_and_plaque.py
@@ -77,36 +77,6 @@ def export_joined(parts, name):
     print(f"[DORM_RADIO_MESH_OK] {name} dims={tuple(round(x,2) for x in obj.dimensions)} faces={len(obj.data.polygons)}")
 
 
-def build_radio():
-    fresh()
-    m_body   = make_mat("M_Radio_Body",   (0.24, 0.56, 0.54, 1.0), 0.25, 0.58)
-    m_grille = make_mat("M_Radio_Grille", (0.12, 0.11, 0.10, 1.0), 0.75, 0.45)
-    m_chrome = make_mat("M_Radio_Chrome", (0.78, 0.80, 0.82, 1.0), 0.90, 0.25)
-    m_dial   = make_mat("M_Radio_Dial",   (0.85, 0.68, 0.24, 1.0), 0.05, 0.35, emission=(0.45, 0.32, 0.08, 1.0))
-
-    parts = []
-    # Compact shelf-sized retro prison radio (0.11m deep x 0.25m wide x 0.14m tall, sits flat at Z=0!)
-    add_box(parts, (0.0, 0.0, 0.072), (0.11, 0.25, 0.144), (0, 0, 0), m_body)
-    # Recessed dark speaker grille on left side of front face (+X)
-    add_box(parts, (0.056, -0.048, 0.072), (0.010, 0.115, 0.105), (0, 0, 0), m_grille)
-    for sy in (-0.090, -0.069, -0.048, -0.027, -0.006):
-        add_box(parts, (0.061, sy, 0.072), (0.006, 0.007, 0.092), (0, 0, 0), m_chrome)
-    # Soft warm tuning dial on right side of front face
-    add_box(parts, (0.056, 0.062, 0.095), (0.008, 0.082, 0.042), (0, 0, 0), m_dial)
-    # Two chrome rotary knobs below dial
-    add_cyl(parts, (0.060, 0.042, 0.042), 0.015, 0.014, (0, 90, 0), m_chrome)
-    add_cyl(parts, (0.060, 0.084, 0.042), 0.015, 0.014, (0, 90, 0), m_chrome)
-    # Top chrome carry handle
-    add_box(parts, (0.0, 0.0, 0.172), (0.016, 0.16, 0.014), (0, 0, 0), m_chrome)
-    add_box(parts, (0.0, -0.075, 0.156), (0.016, 0.014, 0.032), (0, 0, 0), m_chrome)
-    add_box(parts, (0.0,  0.075, 0.156), (0.016, 0.014, 0.032), (0, 0, 0), m_chrome)
-    # Short angled telescoping antenna on right corner (stays clear of mirror!)
-    add_cyl(parts, (-0.025, 0.115, 0.245), 0.004, 0.22, (16, -8, 0), m_chrome, verts=10)
-    add_cyl(parts, (-0.040, 0.145, 0.348), 0.008, 0.012, (0, 0, 0), m_chrome, verts=10)
-
-    export_joined(parts, "SM_PrisonRadio")
-
-
 def build_cell_plaque():
     fresh()
     m_plate = make_mat("M_CellPlaque_Steel", (0.14, 0.15, 0.16, 1.0), 0.72, 0.50)
@@ -123,7 +93,6 @@ def build_cell_plaque():
 
 
 def run():
-    build_radio()
     build_cell_plaque()
 
 
