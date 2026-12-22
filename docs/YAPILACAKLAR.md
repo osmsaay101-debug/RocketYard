@@ -2462,7 +2462,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/`, `Tools/Blender`, `Tools/UE5`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
   - **Sorun:** (2026-12-22, kullanıcı) Modellerin oyun standardına uygun son hâli isteniyor. Bir aletin değişmesi gibi değişiklikler karakteri az etkilesin; iskelet detaylı ve gerçekçi olsun. Bugün iskelette alet, yüz ve burulma kemikleri yok, aletlerin tutma ayarları kodun içinde sabit.
   - **Yapılacak:** Önce konsept; kullanıcı onaylamadan modelleme ve kod başlamaz.
-    1. Üç gerçekçilik seviyesinde konsept, seçilen yönün ön, yan, arka, yüz, el ve alet tutuşu sayfası.
+    1. Oyunun kendi stilinde, detaylı konsept: Blender'da birbirinden farklı kaba 3D taslaklar tek sayfada gösterilir, kullanıcı seçer. (2026-12-22, kullanıcı: istenen gerçekçilik değil, detay)
     2. İskelet standardı: eksik kemikler bir kez eklenir, sonra kilitlenir; mevcut hareketler çalışmaya devam eder.
     3. Alet standardı: tutma noktası, sap yönü ve kalınlığı, ortak tutuş tipleri; ayarlar koddan tabloya taşınır.
     4. Son model, sonra hareketlerin kontrolü.
