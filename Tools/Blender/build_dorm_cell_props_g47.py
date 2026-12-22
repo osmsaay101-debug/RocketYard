@@ -135,20 +135,20 @@ def lay_mirror():
     l = Layer("mirror")
     _, y, z = l.xyz(l.pos)
     lines = None
-    for y0, z0, k, reach, seed in ((0.13, 1.63, 9.0, 0.42, 3.0), (-0.21, 1.27, 5.0, 0.16, 8.0)):
+    for y0, z0, k, reach, seed in ((-0.21, 1.27, 5.0, 0.10, 8.0),):       # G-64: one broken corner, the middle stays free for the reflection
         dy, dz = l.m_("SUBTRACT", y, y0), l.m_("SUBTRACT", z, z0)
         d = l.m_("SQRT", l.m_("ADD", l.m_("MULTIPLY", dy, dy), l.m_("MULTIPLY", dz, dz)))
         a = l.m_("DIVIDE", l.m_("ARCTAN2", dy, dz), 2 * math.pi)
         wob = l.m_("MULTIPLY", l.m_("SUBTRACT", l.noise(5.0, 1.0, 0.5), 0.5), 0.10)
         f = l.m_("ABSOLUTE", l.m_("SUBTRACT", l.m_("FRACT", l.m_("ADD", l.m_("MULTIPLY", l.m_("ADD", a, wob), k), seed)), 0.5))
         w = l.m_("DIVIDE", l.m_("MULTIPLY", l.m_("MULTIPLY", f, 2 * math.pi), d), k)         # metres from the crack
-        ray = l.m_("MULTIPLY", l.m_("LESS_THAN", w, 0.0016), l.m_("LESS_THAN", l.m_("ADD", d, l.m_("MULTIPLY", l.noise(6.0), 0.3)), reach + 0.12))
-        ring = l.m_("LESS_THAN", l.m_("ABSOLUTE", l.m_("SUBTRACT", l.m_("ADD", d, l.m_("MULTIPLY", wob, 0.25)), 0.055)), 0.0012)
+        ray = l.m_("MULTIPLY", l.m_("LESS_THAN", w, 0.0009), l.m_("LESS_THAN", l.m_("ADD", d, l.m_("MULTIPLY", l.noise(6.0), 0.3)), reach + 0.12))
+        ring = l.m_("LESS_THAN", l.m_("ABSOLUTE", l.m_("SUBTRACT", l.m_("ADD", d, l.m_("MULTIPLY", wob, 0.25)), 0.055)), 0.0007)
         hit = l.m_("LESS_THAN", d, 0.006)
         x = l.m_("MAXIMUM", l.m_("MAXIMUM", ray, ring), hit)
         lines = x if lines is None else l.m_("MAXIMUM", lines, x)
     # the silver has gone at the edges
-    edge = l.m_("MAXIMUM", l.ramp(l.m_("ABSOLUTE", y), 0.17, 0.27), l.ramp(l.m_("ABSOLUTE", l.m_("SUBTRACT", z, 1.52)), 0.19, 0.31))
+    edge = l.m_("MAXIMUM", l.ramp(l.m_("ABSOLUTE", y), 0.21, 0.29), l.ramp(l.m_("ABSOLUTE", l.m_("SUBTRACT", z, 1.52)), 0.24, 0.325))
     dead = l.ramp(l.m_("ADD", l.m_("MULTIPLY", edge, 0.30), l.noise(13.0, 7.0, 0.72)), 0.66, 0.74)
     l.paint(dead, "#3A3128", 0.8)
     smear = l.ramp(l.noise(3.5, 6.0, 0.6, dist=1.4), 0.45, 0.75)
@@ -554,6 +554,38 @@ def sink():
     look(ob, "sink", ((1.0, -0.6, 0.35), None, 45), ((0.8, -0.5, 0.7), (0.15, 0, 0.95), 100), ((1.0, 0.5, -0.05), (0.1, 0, 0.62), 90), ((1.0, 0.15, 0.1), (0.05, 0, 1.52), 90))
 
 
+def mirror_glass():
+    """G-64: T_Dorm_MirrorGlass_BC, the baked glass seen from straight ahead (51.2 x 57 cm): M_Dorm_Mirror reflects where it is bright"""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.fbx(filepath=os.path.join(OUT, "SM_PrisonSinkMirror.fbx"))
+    for o in list(bpy.data.objects):
+        if o.type != "MESH" or o.name.startswith("UCX"):
+            bpy.data.objects.remove(o)
+            continue
+        m = o.data.materials[0]
+        m.use_nodes = True
+        n = m.node_tree
+        n.nodes.clear()
+        t, e, u = (n.nodes.new("ShaderNode" + k) for k in ("TexImage", "Emission", "OutputMaterial"))
+        t.image = bpy.data.images.load(os.path.join(OUT, "Textures", "T_PrisonSinkMirror_BC.png"))
+        n.links.new(t.outputs[0], e.inputs[0])
+        n.links.new(e.outputs[0], u.inputs[0])
+    c = bpy.data.cameras.new("c")
+    c.type, c.ortho_scale, c.clip_end = "ORTHO", 0.570, 1.0
+    o = bpy.data.objects.new("c", c)
+    bpy.context.scene.collection.objects.link(o)
+    o.location, o.rotation_euler = (0.30, 0, 1.52), (math.pi / 2, 0, math.pi / 2)
+    s = bpy.context.scene
+    s.camera, s.render.engine, s.cycles.samples = o, "CYCLES", 8
+    s.render.resolution_x, s.render.resolution_y = 460, 512               # 51.2 : 57
+    s.view_settings.view_transform = "Standard"
+    s.render.filepath = os.path.join(OUT, "Textures", "T_Dorm_MirrorGlass_BC.png")
+    bpy.ops.render.render(write_still=True)
+    im = bpy.data.images.load(s.render.filepath)
+    im.scale(512, 512)
+    im.save()
+
+
 # -- bucket, toilet paper --------------------------------------------------------------------------------------------
 def bucket():
     a = Prop("SM_ToiletBucket", seed=3)
@@ -773,7 +805,7 @@ def paper():
     save(b, "SM_Dorm_PaperSheet")
 
 
-STEPS = {"bed": bed, "sink": sink, "bucket": bucket, "tp": tp, "lamp": lamp, "cord": cord, "water": water, "paper": paper}
+STEPS = {"bed": bed, "sink": sink, "mirror": mirror_glass, "bucket": bucket, "tp": tp, "lamp": lamp, "cord": cord, "water": water, "paper": paper}
 if __name__ == "__main__":
     for s in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []) or list(STEPS):
         STEPS[s]()

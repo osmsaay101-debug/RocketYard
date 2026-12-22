@@ -1243,6 +1243,27 @@ void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 		FQuat::Slerp(FistOnHandle, ForearmLed, Degenerate), Grip, FVector(Setup.ViewScale / Setup.BodyScale)));
 }
 
+FTransform UCOMP_PrisonerTools::ToolInBodyHand(int32 ToolIdx) const
+{
+	const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
+	// The spike side faces forward in pick mode, the blade in axe mode
+	const FQuat Facing(FVector::UpVector, (ToolIdx == 0 && !bPickAxeInAxeMode) ? PI : 0.f);
+	const FTransform ToolInGrip(Facing, Facing.RotateVector(-Setup.Grip * Setup.BodyScale), FVector(Setup.BodyScale));
+	return ToolInGrip * BodyHandGrip(Prisoner());
+}
+
+UStaticMeshComponent* UCOMP_PrisonerTools::GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const
+{
+	const int32 ToolIdx = EquippedToolSlot - 1;
+	if (bToolOnBody || ToolIdx < 0 || ToolIdx >= 4 || !Prisoner()->EquippedToolMesh || !Prisoner()->EquippedToolMesh->IsVisible())
+	{
+		return nullptr;
+	}
+	OutRelative = ToolInBodyHand(ToolIdx);
+	OutBone = RightHandBone;
+	return Prisoner()->EquippedToolMesh;
+}
+
 void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 {
 	bToolOnBody = ShouldShowToolOnBody();
@@ -1295,10 +1316,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				if (bToolOnBody)
 				{
 					Prisoner()->EquippedToolMesh->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, RightHandBone);
-					// The spike side faces forward in pick mode, the blade in axe mode
-					const FQuat Facing(FVector::UpVector, (ToolIdx == 0 && !bPickAxeInAxeMode) ? PI : 0.f);
-					const FTransform ToolInGrip(Facing, Facing.RotateVector(-Setup.Grip * Setup.BodyScale), FVector(Setup.BodyScale));
-					Prisoner()->EquippedToolMesh->SetRelativeTransform(ToolInGrip * BodyHandGrip(Prisoner()));
+					Prisoner()->EquippedToolMesh->SetRelativeTransform(ToolInBodyHand(ToolIdx));
 				}
 				else
 				{

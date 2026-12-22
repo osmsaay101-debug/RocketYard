@@ -2528,12 +2528,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Kullanıcı numara tabelasında "KOĞUŞ" ve meslek adı istemiyor, odaların mesleğe göre döşenmesini de istemedi. Lavabo aynaları düz bir doku, kimse kendini göremiyor.
   - **Yapılacak:** Tabelada yalnızca numara kalsın. Her odada az sayıda, karışık, gündelik kişisel eşya olsun; iki odada aynı eşya olmaz, radyo ve "bu gala taşlı gala" posteri kalır. Aynaya bakan oyuncu kendini ve odayı görsün; yansıma her makinede yerel çizilir, yalnızca yakındayken ve bakarken.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor
-    - [ ] Tabelalar yalnızca numara gösteriyor (motordan resim)
-    - [ ] Odalarda meslek teması yok, hiçbir eşya iki kez geçmiyor (motordan resim)
-    - [ ] Mahkûm aynada kendini görüyor, birinci şahıs kolları yansımada yok (motordan resim)
-    - [ ] Aynanın kare süresine etkisi ölçüldü
+    - [x] Editör modülü derleniyor
+    - [x] Tabelalar yalnızca numara gösteriyor (motordan resim)
+    - [x] Odalarda meslek teması yok, hiçbir eşya iki kez geçmiyor (motordan resim)
+    - [x] Mahkûm aynada kendini görüyor, birinci şahıs kolları yansımada yok (motordan resim)
+    - [x] Aynanın kare süresine etkisi ölçüldü
     - [ ] Oyunda denendi (kullanıcı)
+  - ⚠️ Kısmen: her şey bitti, oyunda denenmedi; kullanıcı deneyecek.
+    - Aynanın bedeli: aynaya yakından bakarken kare başına yaklaşık 2,6 ms (5,2 → 7,8 ms). Bakmayınca çizilmez; koğuşun genel ortalaması 6,41 ms (önce 6,49).
+    - Aynanın önünde yalnızca karaktere vuran hafif bir ışık var, yoksa yüz karanlık kalıyordu.
+    - Lavabo aynasının ortasındaki büyük çatlak yansımayı böldüğü için kalktı, köşedeki kırık duruyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

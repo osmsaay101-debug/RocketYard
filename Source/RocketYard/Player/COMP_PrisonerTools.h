@@ -131,6 +131,9 @@ public:
 		return FlashlightLumens * (1.0f + (GetToolLevel(3) - 1) * FlashlightLumensPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
 	}
 
+	/** G-64, for the mirror: the tool in the own view and where it would lie in the body's hand; null = no tool in the view */
+	class UStaticMeshComponent* GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const;
+
 protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> FirstPersonArm_Shaft;
@@ -240,6 +243,8 @@ private:
 	ACH_Prisoner* Prisoner() const;
 	void ApplyToolLevelEffects();
 	bool ShouldShowToolOnBody() const;
+	/** Relative to the body's right hand bone */
+	FTransform ToolInBodyHand(int32 ToolIdx) const;
 	USceneComponent* GetCatchParent() const;
 	void UpdateFirstPersonArm(float DeltaSeconds);
 	/** G-55: the living hands of the own view, on the tool or free */
