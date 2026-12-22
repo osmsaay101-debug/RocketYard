@@ -2476,6 +2476,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
 
+- [ ] **G-60** Koğuş: her odanın eşyası farklı, radyo yenilenir, ana kapı gece kilitlenir, posterli kaçış deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-60-kogus-odalari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/build_dorm_cell*_g47.py` ve yeni G-60 betikleri, `Content/Art/DormIsland`, `Source/RocketYard/AI_And_Events` (ana kapı, delik), `Activities/DormFixture.cpp` (yerleştirme). `Map_Island_Main` değişmez; kapı ve delik oyun başlarken konur.
+  - **Sorun:** (2026-12-23, kullanıcı) "yeni itemler ekle içeriye; aynı itemlerden posterden veya resimden kısaca duvara asılan itemler ve bağlama gibi itemler 1 tane olsun, yani her odada aynı itemleri görmek istemiyorum hepsi farklı olsun; radyonun olduğu odaya 'bu gala taşlı gala' diye poster koy ve radyonun modelini restore et, koğuşun yeni modeline uygun olsun; koğuşun ana kapısını gece gardiyanlar kilitleyip gidecek, içerideki kapılara dokunmayacak; ana kapının tam karşısındaki 'SESSİZLİK' yazısının altında bir delik olacak, bu deliğin üstü büyük bir poster ile kapatılabilir olacak, geceleri mahkumlar burdan kaçacak".
+  - **Yapılacak:**
+    1. Sekiz odanın her birinin kendi konusu ve kendi eşyaları olur; asılan ve duran her eşya koğuşta bir tane.
+    2. 1 numaralı odaya "BU GALA TAŞLI GALA" posteri; radyo koğuşun kaplama düzeniyle yeniden modellenir.
+    3. Ana kapıya demir kapı: gece başlayınca bir gardiyan gelir, kapatıp kilitler ve gider; sabah açılır. Hücre kapıları değişmez.
+    4. "SESSİZLİK" yazısının altına eğilerek geçilen delik; [E] ile üstündeki büyük poster kaldırılır ya da örtülür. Durumu sunucu tutar, herkes aynı hâli görür.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Odalar, radyo, kapı ve delik motordan alınan resimlerde düzgün; hiçbir eşya iki odada yok; kare süresi önce ve sonra ölçüldü.
+    - [ ] Delikten eğilerek geçilip evin arkasından avluya çıkılabildiği çarpışma ölçümüyle doğrulandı.
+    - [ ] Oyunda denendi (host ve misafir: kilitlenme, delikten geçiş, posteri kaldırma ve örtme).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
