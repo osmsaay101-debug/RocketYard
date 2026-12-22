@@ -1,6 +1,7 @@
 """G-47: pictures and drawing time of the dorm building, inside and outside, without opening the game (see measure_dorm_view_g30.py).
 
-  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1]"
+  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [fix=1]"
+  fix=1 also puts up what the server adds when a match starts (ADormFixture: loose objects, a lamp in every cell).
 """
 import sys
 import time
@@ -16,7 +17,11 @@ VIEWS = {
     "cell_in": ((12430, -17080, 610), (12620, -17330, 520), 95),
     "cell_bed": ((12350, -17000, 610), (12640, -17280, 500), 80),
     "cell_wc": ((12380, -17250, 600), (12640, -17040, 490), 80),
+    "cell1": ((12345, -17975, 615), (12640, -18290, 500), 90),
+    "cell6": ((11960, -17570, 615), (11640, -17850, 500), 90),
 }
+if "only" not in opt and "extra" not in opt:
+    VIEWS.pop("cell1"), VIEWS.pop("cell6")  # the timed set stays comparable
 if "only" in opt:
     VIEWS = {k: VIEWS[k] for k in opt["only"].split(",")}
 unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
@@ -33,6 +38,24 @@ if "dump" in opt:
                 a.get_actor_label(), a.get_class().get_name(), mesh.get_name() if mesh else "-", l.x, l.y, l.z, a.get_actor_rotation().yaw,
                 e.x, e.y, e.z, m.get_collision_profile_name() if m else "", [str(s.material_interface.get_path_name()) for s in mesh.static_materials] if mesh and a.get_actor_label() in (
                     "Dorm_Cellblock_Main", "Dorm_Cell01_Bed", "Dorm_Cell01_SinkMirror", "Dorm_Cell01_ToiletChair", "Dorm_Cell01_ToiletBucket", "Dorm_Cell01_WallTP") else ""))
+if "fix" in opt:
+    D = "/Game/Art/DormIsland/"
+    def put(name, x, y, z, cull):
+        a = actors.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, z), unreal.Rotator(yaw=90))
+        a.static_mesh_component.set_static_mesh(unreal.load_asset(D + name))
+        a.static_mesh_component.set_cull_distance(cull)
+        return a.static_mesh_component
+    put("SM_Dorm_CellDecor", 12150, -17500, 445, 2800)
+    for s in (1, -1):
+        for x0 in (-840, -440, -40, 360):
+            x, y = 12150 + s * 320, -17500 + x0 + 200
+            put("SM_Dorm_CellLamp", x, y, 788, 4000)
+            put("SM_Dorm_CellLampCord", x, y - 30, 785, 2000).set_cast_shadow(False)
+            l = actors.spawn_actor_from_class(unreal.PointLight, unreal.Vector(x, y, 758)).get_component_by_class(unreal.PointLightComponent)
+            l.set_mobility(unreal.ComponentMobility.MOVABLE)
+            l.set_editor_properties({"intensity_units": unreal.LightUnits.LUMENS, "intensity": float(opt.get("lumens", 500)), "attenuation_radius": 430.0,
+                "source_radius": 4.0, "cast_shadows": False, "max_draw_distance": 3000.0, "max_distance_fade_range": 600.0})
+            l.set_light_color(unreal.LinearColor(1.0, 0.78, 0.5))
 cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False

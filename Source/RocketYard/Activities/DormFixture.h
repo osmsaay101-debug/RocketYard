@@ -101,7 +101,7 @@ public:
 	FVector2D ToiletNoiseSeconds = FVector2D(3.5f, 9.f);
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm")
-	float LampLumens = 900.f;
+	float LampLumens = 500.f;
 
 protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Type, VisibleInstanceOnly, Category = "RocketYard|Dorm")
