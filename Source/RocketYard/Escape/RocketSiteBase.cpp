@@ -298,8 +298,8 @@ void ARocketSiteBase::BuildRocket()
 	LadderBoxes[0]->ComponentTags.Add(URYPrisonerMovementComponent::LadderTag);
 
 	// Three site lamps on the silo's floor; only the strong one throws shadows
-	struct FLamp { float X, Y, Lumens, AimZ; };
-	const FLamp Lamps[] = { { 395.f, 235.f, 340.f, 300.f }, { -400.f, 200.f, 230.f, 520.f }, { 330.f, -340.f, 230.f, 420.f } };
+	struct FLamp { float X, Y, Lumens, AimZ, Outer, Inner; };
+	const FLamp Lamps[] = { { 395.f, 235.f, 200.f, 400.f, 55.f, 10.f }, { -400.f, 200.f, 380.f, 800.f, 42.f, 3.f }, { 330.f, -340.f, 330.f, 760.f, 44.f, 3.f } }; // the far nose gets the most, the tanks beside a lamp little
 	UStaticMesh* LampModel = Asset(TEXT("SM_RocketScrap_WorkLamp"));
 	UStaticMesh* PaneModel = Asset(TEXT("SM_RocketScrap_WorkLampPane"));
 	for (int32 i = 0; i < UE_ARRAY_COUNT(Lamps); ++i)
@@ -323,8 +323,8 @@ void ARocketSiteBase::BuildRocket()
 		Light->SetIntensity(L.Lumens);
 		Light->SetAttenuationRadius(1100.f);
 		Light->SetSourceRadius(6.f);
-		Light->SetOuterConeAngle(58.f);
-		Light->SetInnerConeAngle(30.f);
+		Light->SetOuterConeAngle(L.Outer);
+		Light->SetInnerConeAngle(L.Inner);
 		Light->SetLightColor(FLinearColor(1.f, 0.86f, 0.66f));
 		Light->SetCastShadows(i == 0);
 		Light->MaxDrawDistance = 4500.f;
@@ -349,8 +349,10 @@ void ARocketSiteBase::BuildRocket()
 void ARocketSiteBase::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	// The editor shows the rig where RigOffset / RigYaw put it, with the art meshes
+	// The editor shows the rig where RigOffset / RigYaw put it, with the art meshes, and the rocket of the first day
 	ApplyRigArt();
+	ShowParts();
+	UpdateCrates();
 }
 
 void ARocketSiteBase::BeginPlay()
@@ -493,12 +495,21 @@ void ARocketSiteBase::Tick(float DeltaSeconds)
 	{
 		UpdateCrates();
 	}
-	if (bHasLaunched && LaunchButton && LaunchButton->IsUsable())
+	if (bHasLaunched && SinceLaunch < 1.f)
 	{
-		LaunchButton->SetUsable(false); // clients learn of the launch from bHasLaunched
-		for (UBoxComponent* Box : LadderBoxes)
+		// Clients learn of the launch from bHasLaunched
+		if (SinceLaunch == 0.f)
 		{
-			Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			ShowParts();
+			for (UBoxComponent* Box : LadderBoxes)
+			{
+				Box->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+		}
+		SinceLaunch += DeltaSeconds;
+		if (SinceLaunch >= 1.f && !bSawLaunch)
+		{
+			RocketRoot->SetVisibility(false, true); // joined after it had left
 		}
 	}
 
@@ -865,10 +876,10 @@ void ARocketSiteBase::UseLaunchButton(APC_PrisonerController* Player)
 bool ARocketSiteBase::ConfirmLaunch(APC_PrisonerController* Player)
 {
 	const ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
-	// Who: an awake prisoner in the rocket. How far: at the helm, by the server's measure. How often: UseInterval
+	// Who: an awake prisoner in the rocket. How far: at the helm, by the server's measure. How often: once, then the countdown runs
 	if (!HasAuthority() || !Prisoner || !Player->PlayerState || !LaunchButton || Prisoner->IsTased() || !IsInRocket(Prisoner)
 		|| bHasLaunched || bLaunchCountdownActive || !IsFinished()
-		|| FVector::DistSquared(Prisoner->GetActorLocation(), LaunchButton->GetActorLocation()) > FMath::Square(UseDistance) || WasUsedJustNow(Player))
+		|| FVector::DistSquared(Prisoner->GetActorLocation(), LaunchButton->GetActorLocation()) > FMath::Square(UseDistance))
 	{
 		return false;
 	}
@@ -949,6 +960,7 @@ void ARocketSiteBase::ShowMatchResults()
 
 void ARocketSiteBase::Multicast_TriggerLaunchFX_Implementation()
 {
+	bSawLaunch = true;
 	if (!GetWorld())
 	{
 		return;

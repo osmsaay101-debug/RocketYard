@@ -66,6 +66,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);
 
+	/** G-53: the red button from a rocket chair. A sitting guest's view does not reach the server, so the client says what he looks at */
+	UFUNCTION(Server, Reliable)
+	void Server_UseRocketButton();
+
 	/** G-53: [G] unties the rocket chair he looks at */
 	UFUNCTION(Server, Reliable)
 	void Server_UntieChair();

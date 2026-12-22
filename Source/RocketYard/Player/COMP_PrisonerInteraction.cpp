@@ -60,6 +60,11 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_CartKey(true);
 		return;
 	}
+	if (ARocketChair::ButtonFromSeat(Prisoner()))
+	{
+		Server_UseRocketButton(); // G-53
+		return;
+	}
 	Server_TryInteract();
 }
 
@@ -336,6 +341,16 @@ void UCOMP_PrisonerInteraction::Multicast_PlayBallAnim_Implementation(bool bKick
 	if (PC && PC->PlayerCameraManager)
 	{
 		PC->PlayerCameraManager->StartCameraShake(URYImpactCameraShake::StaticClass(), 0.3f);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_UseRocketButton_Implementation()
+{
+	// Who: the pawn's owner, on a rocket chair. How far and how often: UseLaunchButton
+	const ARocketChair* Chair = ARocketChair::SatOn(Prisoner());
+	if (Chair && Chair->GetSite())
+	{
+		Chair->GetSite()->UseLaunchButton(Cast<APC_PrisonerController>(Prisoner()->GetController()));
 	}
 }
 

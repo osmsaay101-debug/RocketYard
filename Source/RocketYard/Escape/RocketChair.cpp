@@ -225,8 +225,14 @@ FText ARocketChair::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::GetEmpty();
 	}
-	const ARocketLaunchButton* Button = Cast<ARocketLaunchButton>(LookedAt(Prisoner, Own));
+	const ARocketLaunchButton* Button = ButtonFromSeat(Prisoner);
 	return Button ? IInteractableInterface::Execute_GetInteractPrompt(Button) : FText::FromString(TEXT("[E] Kalk"));
+}
+
+const ARocketLaunchButton* ARocketChair::ButtonFromSeat(const ACH_Prisoner* Prisoner)
+{
+	const ARocketChair* Own = SatOn(Prisoner);
+	return Own ? Cast<ARocketLaunchButton>(LookedAt(Prisoner, Own)) : nullptr;
 }
 
 // ---------------------------------------------------------------------------------------------------------- server
@@ -297,11 +303,7 @@ void ARocketChair::UseFromSeat(ACH_Prisoner* Sitter)
 	{
 		return;
 	}
-	if (LookedAt(Sitter, this) && LookedAt(Sitter, this)->IsA<ARocketLaunchButton>())
-	{
-		Site->UseLaunchButton(PC); // its own checks
-	}
-	else if (!Site->WasUsedJustNow(PC))
+	if (!Site->WasUsedJustNow(PC))
 	{
 		Site->LeaveRocketSeat(PC);
 	}

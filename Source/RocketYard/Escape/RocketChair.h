@@ -58,6 +58,8 @@ public:
 
 	static ARocketChair* CarriedBy(const ACH_Prisoner* Prisoner);
 	static ARocketChair* SatOn(const ACH_Prisoner* Prisoner);
+	/** The red button if he sits on a rocket chair and looks at it. Only true to life on his own machine */
+	static const class ARocketLaunchButton* ButtonFromSeat(const ACH_Prisoner* Prisoner);
 	/** The empty tied chair he looks at with free hands: [G] would untie it */
 	static ARocketChair* UntiableBy(const ACH_Prisoner* Prisoner);
 	/** HUD: what [E] does for the one who carries or sits in a chair */

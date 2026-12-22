@@ -295,6 +295,9 @@ protected:
 	void UpdateCrates();
 	float DoorYaw = 0.f;
 	float NextCrateCheck = 0.f;
+	/** Seconds since this machine learned of the launch (counts to 1); who saw no lift-off by then joined later */
+	float SinceLaunch = 0.f;
+	bool bSawLaunch = false;
 
 	/** The [E] spot of the red button; every machine has its own */
 	UPROPERTY(Transient)

@@ -4,10 +4,12 @@ Clips  (Tools/Blender/build_dorm_anims_g47.py)  -> /Game/Art/Characters/Rigged, 
 Sounds (Tools/Audio/make_dorm_sounds_g47.py)    -> /Game/Audio/Dorm, the running tap loops
 
 UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=Tools/UE5/import_dorm_anims_sounds_g47.py
+(-script="... Anim_Name" imports only these clips, no sounds: G-53 Anim_Prisoner_V3_Sit_Rocket)
 """
 
 import glob
 import os
+import sys
 
 import unreal
 
@@ -16,7 +18,7 @@ RIG_DIR = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Rigged")
 WAV_DIR = os.path.join(ROOT, "SourceArt", "Audio", "Dorm")
 UE_RIG = "/Game/Art/Characters/Rigged"
 UE_AUDIO = "/Game/Audio/Dorm"
-CLIPS = ("Anim_Prisoner_V3_Sit_Toilet", "Anim_Prisoner_V3_Lie_Bed")
+CLIPS = tuple(sys.argv[1:]) or ("Anim_Prisoner_V3_Sit_Toilet", "Anim_Prisoner_V3_Lie_Bed")
 
 lib = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -74,4 +76,5 @@ def import_sounds():
 
 if __name__ == "__main__":
     import_clips()
-    import_sounds()
+    if len(sys.argv) < 2:
+        import_sounds()
