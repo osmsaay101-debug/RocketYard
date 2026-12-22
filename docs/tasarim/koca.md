@@ -1,6 +1,6 @@
 # Koca'nın son hâli (G-58)
 
-**Durum:** Koca'nın kendisi kalıyor. Kol, bilek ve el oranları düzeltiliyor; aşağıdaki T-pozu kullanıcının onayını bekliyor. Onaydan önce oyundaki model değişmez.
+**Durum:** Koca'nın kendisi kalıyor. Kol, bilek ve el oranları düzeltiliyor. Aşağıdaki T-pozunu kullanıcı onayladı (2026-12-23, "Modele uygula"); hareket dosyalarına dokunulmaz.
 
 **Karar (2026-12-22, kullanıcı):** istenen gerçekçilik değil, oyunun kendi stilinde detay ve kalite. agy ile üretilen resimler birbirine çok benzediği için konsept yolu değişti.
 
@@ -20,10 +20,11 @@
 | El büyüklüğü | bugünkü | yüzde 20 büyük |
 
 - Dirsek artık belli: pazı ve arka kol, dirsekte incelme, arkada dirsek kemiği, iç tarafta büküm çizgisi. Deri bant dirseğin üstünden ön kola kaydı.
-- Blender'da dirsek 95 derece bükülüp bakıldı, çökmüyor. Oyundaki hareketlerle henüz denenmedi.
-- Kollar `build_prisoners_g54.py` içinde `LONG_ARMS` ile yontulur; onaya kadar kapalı, oyundaki model değişmez.
-- Kemik yerleri değişeceği için hareketlerde ellerin alete, kapıya ve taşınan eşyaya denk gelişi oyuna girmeden kontrol edilmeli.
-- Betikler: `sketch_koca_tpose_g58.py`, `sketch_koca_arms58.py`, sonra `sketch_koca_elbow_g58.py`.
+- Blender'da dirsek 95 derece bükülüp bakıldı, çökmüyor.
+- Gövde ve birinci şahıs kolları `build_prisoners_g54.py` içindeki `LongArms` ile kurulur; el büyüklüğü `hand_g55.py` içindeki `HK`. `HK` değişince `RYHandPoseData.inl` yeniden yazılır ve modül derlenir.
+- Kol ve parmak kemikleri boyunu hareketten değil modelden alır: iskelette 44 kemik `Skeleton` kipinde (`import_characters_g50.py lengths`). Tüccarlar aynı iskeleti kullanıyor, onlarda değişiklik yok.
+- Hareketler kısa kola göre yapıldı. Uzun kol düşme ve kalkma hareketlerinde yere batmasın diye oyun eli yerin üstünde tutar (`KeepHandsAboveGround`).
+- Resim betiği: `sketch_koca_tpose_g58.py`.
 
 ## Fikir taslakları (kullanılmıyor)
 Kullanıcı beğendi, kıyafet olarak eklenmesi aynı gün iptal edildi.

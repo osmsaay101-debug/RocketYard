@@ -27,6 +27,9 @@ namespace
 
 UABP_Prisoner::UABP_Prisoner()
 {
+	// G-58: his arms are longer than the ones the clips were made on; getting up and falling would push the hands into the floor
+	GroundedHandBones = { TEXT("LeftHand"), TEXT("RightHand") };
+
 	static ConstructorHelpers::FObjectFinder<URYLocomotionBlendSet> LocomotionFinder(TEXT("/Game/Art/Characters/Animation/BS_Prisoner_Locomotion.BS_Prisoner_Locomotion"));
 	if (LocomotionFinder.Succeeded())
 	{

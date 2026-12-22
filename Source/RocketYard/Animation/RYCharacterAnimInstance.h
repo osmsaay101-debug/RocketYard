@@ -319,6 +319,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|FootIK")
 	float FootIKMaxTilt = 30.f;
 
+	/** G-58: left and right hand bones that never go through the ground: the elbow bends more instead. Empty = off. The two parents above each are the forearm and the arm. */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	TArray<FName> GroundedHandBones;
+
 	/** Most aim pitch the spine shows (degrees). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	float MaxAimPitch = 55.f;
