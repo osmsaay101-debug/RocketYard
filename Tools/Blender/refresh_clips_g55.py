@@ -106,9 +106,12 @@ def read_clip(path, names):
     new = [o for o in bpy.data.objects if o not in old]
     a = next(o for o in new if o.type == "ARMATURE")
     f0, f1 = a.animation_data.action.frame_range
-    out = []
-    for i in range(int(round(f1 - f0)) + 1):
-        sc.frame_set(int(round(f0)) + i)
+    out, fps = [], sc.render.fps / sc.render.fps_base                                              # some clips were written at 24: same length, new frames
+    n = int(round((f1 - f0) / fps * 30))
+    print("SPEED %s %g fps, %.3f s" % (os.path.basename(path), fps, (f1 - f0) / fps))
+    for i in range(n + 1):
+        f = f0 + (f1 - f0) * i / n
+        sc.frame_set(int(math.floor(f + 1e-4)), subframe=float(min(max(f - math.floor(f + 1e-4), 0), .999)))
         out.append([unscaled(a.matrix_world @ a.pose.bones[n].matrix) for n in names])
     for o in new:
         bpy.data.objects.remove(o)

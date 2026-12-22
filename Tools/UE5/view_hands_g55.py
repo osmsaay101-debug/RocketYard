@@ -18,7 +18,7 @@ c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCap
 c.set_editor_property("always_persist_rendering_state", True)
 for i in (-1, 1):
     l = A.spawn_actor_from_class(unreal.PointLight, O + V(i * 260, 380, 260))
-    l.point_light_component.set_intensity(1000)
+    l.point_light_component.set_intensity(380)
 rts = {s: RL.create_render_target2d(world, s[0], s[1], unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB) for s in ((1500, 620), (620, 620))}
 
 
