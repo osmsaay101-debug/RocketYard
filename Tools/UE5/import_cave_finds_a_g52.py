@@ -27,16 +27,17 @@ INSTANCES = {
     "MI_Find_Mirror": {"Rough": 0.06, "Metal": 1.0, "Grime": 0.22, "Bump": 0.08},
 }
 SLOTS = {"M_" + n[3:]: DEST + "/" + n for n in INSTANCES}
-SLOTS["M_Mine_Timber"] = MINE + "Materials/MI_Mine_Timber"
-# mesh: collision ("box", centre, size) | ("ball", centre, radius) | ("capsule along x", centre, radius, length), screen sizes of the LODs
+WOOD = {"MI_Find_Timber": {"Grime": 0.40}}
+SLOTS["M_Find_Timber"] = DEST + "/MI_Find_Timber"
+# mesh: collision None = the hull in the file | ("box", centre, size) | ("ball", centre, radius) | ("capsule along x", centre, radius, length), screen sizes of the LODs
 MESHES = {
-    "SM_Find_Drum": ([("box", (0, 0, 12), (39, 39, 24))], (1.0, 0.20, 0.07)),
+    "SM_Find_Drum": (None, (1.0, 0.20, 0.07)),
     "SM_Find_Horn": ([("box", (0, 0, 6.5), (50, 11, 13))], (1.0, 0.20, 0.07)),
     "SM_Find_Megaphone": ([("box", (0, 0, 11), (35, 21, 22))], (1.0, 0.20, 0.07)),
     "SM_DigGauge": ([("box", (0, 0, 57), (62, 92, 114)), ("box", (0, 0, 157), (30, 88, 88))], (1.0, 0.30, 0.10)),
     "SM_DigGauge_Needle": ([], (1.0, 0.12, 0.04)),
     "SM_CaveChest_Closed": ([("box", (0, 0, 30), (55, 95, 60))], (1.0, 0.25, 0.08)),
-    "SM_CaveChest_Open": ([("box", (0, 0, 21), (55, 95, 42)), ("box", (-32, 0, 58), (24, 95, 46))], (1.0, 0.25, 0.08)),
+    "SM_CaveChest_Open": ([("box", (0, 0, 19.5), (55, 95, 39)), ("box", (-37, 0, 66), (28, 95, 54))], (1.0, 0.25, 0.08)),
 }
 
 
@@ -53,7 +54,7 @@ class Graph(g43.Graph):
 
 
 # Soil sits in the hollows (low vertex alpha) and in patches; under it a metal is no metal any more. Big = noise once per UV, Small = five times
-FIND = """
+SOIL = """
 float3 c = pow(max(VC, 0.0), 2.2);
 float hollow = 1.0 - VA, blot = Big.r * 0.55 + Big.g * 0.45, grain = Small.g * 0.6 + Small.r * 0.4;
 float want = hollow * 1.15 + (blot - 0.5) * 0.85 + (grain - 0.5) * 0.55 - 0.74 + Grime * 0.62;
@@ -61,39 +62,63 @@ float soil = saturate(want * 3.2) * saturate(Grime * 1.9);
 float dust = saturate(want * 0.9 + 0.30) * Grime * 0.42;
 float3 earth = lerp(float3(0.075, 0.037, 0.017), float3(0.215, 0.120, 0.060), grain);
 float cover = saturate(soil * 0.93 + dust);
+earth *= lerp(0.55, 1.0, VA);
+Occ = lerp(0.30, 1.0, VA);
+"""
+FIND = SOIL + """
 c *= lerp(0.90, 1.06, grain) * lerp(0.42, 1.0, VA);
 Metallic = Metal * (1.0 - cover);
 Rough_ = lerp(saturate(Rough + (grain - 0.45) * 0.20 + (Small.b - 0.5) * 0.10), 0.93, cover);
-Occ = lerp(0.30, 1.0, VA);
 Normal = normalize(float3(Nrm.xy * Bump * lerp(1.0, 2.6, soil) + (Small.rg - 0.5) * 0.25 * soil, 1.0));
-return lerp(c, earth * lerp(0.55, 1.0, VA), cover);
+return lerp(c, earth, cover);
+"""
+# The timber picture of the mine, tinted and shaded by the vertices; the same soil on it. UV0 is the picture here
+TIMBER = SOIL + """
+c *= BC * 1.25 * lerp(0.34, 1.0, VA);
+Metallic = ORM.z * (1.0 - cover);
+Rough_ = lerp(ORM.y, 0.93, cover);
+Occ *= ORM.x;
+Normal = normalize(float3(Nrm.xy * lerp(1.0, 0.7, cover), Nrm.z));
+return lerp(c, earth, cover);
 """
 
 
-def materials():
-    path = DEST + "/M_CaveFind"
+def material(name, code, params, picture):
+    path = DEST + "/" + name
     if EAL.does_asset_exist(path):                                                     # already built: only the code changes, the nodes stay
         m = unreal.load_asset(path)
-        MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR).set_editor_property("code", FIND)
+        MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR).set_editor_property("code", code)
         MEL.recompile_material(m)
         EAL.save_asset(path, only_if_is_dirty=False)
+        return
+    g = Graph(name, used_with_instanced_static_meshes=True)
+    macro, tile = "/Game/Art/DormIsland/Textures/T_Dorm_Macro", lambda t: g.node("TextureCoordinate", u_tiling=t, v_tiling=t)
+    big, small = g.tex(macro, "MASKS"), g.tex(macro, "MASKS")
+    links = []
+    if picture:                                                                        # one plank covers a tenth of the picture: soil about as large as on the rest
+        n, where = g.tex(picture + "_N", "NORMAL"), ((3.0, big), (13.0, small))
+        links = [("BC", g.tex(picture + "_BC", "COLOR"), "RGB"), ("ORM", g.tex(picture + "_ORM", "MASKS"), "RGB")]
     else:
-        g = Graph("M_CaveFind", used_with_instanced_static_meshes=True)
-        macro, tile = "/Game/Art/DormIsland/Textures/T_Dorm_Macro", lambda t: g.node("TextureCoordinate", u_tiling=t, v_tiling=t)
-        big, small, n = g.tex(macro, "MASKS"), g.tex(macro, "MASKS"), g.tex("/Game/Art/DormIsland/Textures/T_DormB_Steel_N", "NORMAL")
-        for t, x in ((1.0, big), (5.0, small), (2.0, n)):
-            assert MEL.connect_material_expressions(tile(t), "", x, "UVs")
-        vc = g.node("VertexColor")
-        links = [("VC", vc, ""), ("VA", vc, "A"), ("Big", big, "RGB"), ("Small", small, "RGB"), ("Nrm", n, "RGB")]
-        links += [(k, g.node("ScalarParameter", parameter_name=k, default_value=v), "") for k, v in PARAMS.items()]
-        c = g.custom(FIND, (("Metallic", 1), ("Rough_", 1), ("Occ", 1), ("Normal", 3)), *links)
-        for prop, out in (("BASE_COLOR", "return"), ("METALLIC", "Metallic"), ("ROUGHNESS", "Rough_"), ("AMBIENT_OCCLUSION", "Occ"), ("NORMAL", "Normal")):
-            g.out(c, prop, out)
-        g.save()
-    for name, values in INSTANCES.items():
+        n = g.tex("/Game/Art/DormIsland/Textures/T_DormB_Steel_N", "NORMAL")
+        where = ((1.0, big), (5.0, small), (2.0, n))
+    for t, x in where:
+        assert MEL.connect_material_expressions(tile(t), "", x, "UVs")
+    vc = g.node("VertexColor")
+    links += [("VC", vc, ""), ("VA", vc, "A"), ("Big", big, "RGB"), ("Small", small, "RGB"), ("Nrm", n, "RGB")]
+    links += [(k, g.node("ScalarParameter", parameter_name=k, default_value=v), "") for k, v in params.items()]
+    c = g.custom(code, (("Metallic", 1), ("Rough_", 1), ("Occ", 1), ("Normal", 3)), *links)
+    for prop, out in (("BASE_COLOR", "return"), ("METALLIC", "Metallic"), ("ROUGHNESS", "Rough_"), ("AMBIENT_OCCLUSION", "Occ"), ("NORMAL", "Normal")):
+        g.out(c, prop, out)
+    g.save()
+
+
+def materials():
+    material("M_CaveFind", FIND, PARAMS, None)
+    material("M_CaveFind_Timber", TIMBER, {"Grime": 0.4}, MINE + "Textures/T_Mine_Timber")
+    for name, values in {**INSTANCES, **WOOD}.items():
         p = DEST + "/" + name
         mi = unreal.load_asset(p) if EAL.does_asset_exist(p) else TOOLS.create_asset(name, DEST, unreal.MaterialInstanceConstant, unreal.MaterialInstanceConstantFactoryNew())
-        MEL.set_material_instance_parent(mi, unreal.load_asset(path))
+        MEL.set_material_instance_parent(mi, unreal.load_asset(DEST + ("/M_CaveFind_Timber" if name in WOOD else "/M_CaveFind")))
         for k, v in values.items():
             MEL.set_material_instance_scalar_parameter_value(mi, k, v)
         MEL.update_material_instance(mi)
@@ -149,9 +174,10 @@ def meshes(only):
             if sm.import_lod(mesh, i, SRC + "%s_LOD%d.fbx" % (n, i)) != i:
                 log("%s: LOD%d did not import" % (n, i))
         sm.set_lod_screen_sizes(mesh, list(screens))
-        sm.remove_collisions(mesh)
         body = mesh.get_editor_property("body_setup")
-        body.set_editor_property("agg_geom", shapes(solid))
+        if solid is not None:
+            sm.remove_collisions(mesh)
+            body.set_editor_property("agg_geom", shapes(solid))
         body.set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_SIMPLE_AS_COMPLEX)
         EAL.save_asset(path, only_if_is_dirty=False)
 
@@ -165,7 +191,7 @@ def check():
         q, lods = mesh.get_bounding_box(), range(sm.get_lod_count(mesh))
         log("%s x %.1f..%.1f y %.1f..%.1f z %.1f..%.1f tris %s sections %s slots %s solids %d" % (
             n, q.min.x, q.max.x, q.min.y, q.max.y, q.min.z, q.max.z, [mesh.get_num_triangles(i) for i in lods], [mesh.get_num_sections(i) for i in lods],
-            [(str(m.material_slot_name), m.material_interface.get_name()) for m in mesh.static_materials], sm.get_simple_collision_count(mesh)))
+            [(str(m.material_slot_name), m.material_interface.get_name()) for m in mesh.static_materials], sm.get_simple_collision_count(mesh) + sm.get_convex_collision_count(mesh)))
 
 
 if __name__ == "__main__":
