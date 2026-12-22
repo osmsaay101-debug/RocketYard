@@ -3,7 +3,7 @@ G-50: the new bodies (4 prisoners, the second guard, the ship traders) and DT_Ch
 
   body [names]   SourceArt/Art/Characters/G50/SK_*.fbx on the shared V3 skeletons, their pictures, a material instance, far versions
   idle [names]   Anim_Trader_*_Idle.fbx
-  table          DT_CharacterLooks from Tools/UE5/looks_g50.json (Guard_1 is the V3 guard)
+  table          DT_CharacterLooks from Tools/UE5/looks_g50.json
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_characters_g50.py body idle table"
 """
@@ -75,7 +75,7 @@ def master():
     return m
 
 
-SKIN_TONE, SKIN_GLOW = (0.56, 0.485, 0.44, 1), (0.11, 0.028, 0.016, 1)
+SKIN_TONE, SKIN_GLOW = (0.56, 0.50, 0.465, 1), (0.10, 0.030, 0.018, 1)
 
 
 def do_mat(names):
