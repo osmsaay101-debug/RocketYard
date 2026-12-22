@@ -2414,10 +2414,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:** Satıcıların tasarımı korunur; doku, ten, göz, el, kumaş ve aksesuar detayı artar. Mahkumlar ve iki gardiyan satıcıların tarzında, aynı iskeletlerde baştan modellenir.
   - **Karar (2026-12-22, kullanıcı):** Dört mahkumdan yalnız Koca kaldı; Sırık, Dede ve Çıta beğenilmedi ve silindi. Kalan karakter sayısı 10. Yeni mahkum eklemek için `DT_CharacterLooks` tablosuna `Prisoner_2` satırı açmak yeter.
   - **Bitti sayılır:**
-    - [ ] 13 karakterin hepsi oyun motorundan alınan resimlerde (boydan ve yüzden) öncekinden belirgin daha detaylı.
+    - [x] 13 karakterin hepsi oyun motorundan alınan resimlerde (boydan ve yüzden) öncekinden belirgin daha detaylı. (Üçü kullanıcı kararıyla silindi, kalan 10'unun önce/sonra resimlerine bakıldı.)
     - [ ] Mevcut animasyonlar, kafa lambası, isim kartı ve birinci şahıs kol yeni modellerle resimde düzgün.
-    - [ ] Kare süresi ve doku belleği önce ve sonra ölçülüp yazıldı.
+    - [x] Kare süresi ve doku belleği önce ve sonra ölçülüp yazıldı. (`Tools/UE5/time_characters_g54.py`, 1600×900, ikişer ölçüm, karakterlerin kareye eklediği süre: iskelede 8 mahkum + 2 gardiyan 0,27–0,49 → 0,66–0,77 ms; 7 satıcı yan yana 0,16–0,36 → 0,54–0,63 ms. Doku: karakter başına yaklaşık 13 → 37 MB, hepsi aynı anda yakından görülürse 160 → 373 MB; eski gardiyanın dokusu 160'a dahil değil.)
     - [ ] Kullanıcı resimleri gördü ve oyunda denedi.
+  - ⚠️ Kısmen: animasyonlar (Koca 8, gardiyanlar 6 hareket), kafa lambası ve birinci şahıs kol motor resimlerinde düzgün; isim kartındaki yazı ve oyunda deneme kaldı, kullanıcı deneyecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
