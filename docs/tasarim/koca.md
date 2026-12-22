@@ -24,7 +24,19 @@
 - Gövde ve birinci şahıs kolları `build_prisoners_g54.py` içindeki `LongArms` ile kurulur; el büyüklüğü `hand_g55.py` içindeki `HK`. `HK` değişince `RYHandPoseData.inl` yeniden yazılır ve modül derlenir.
 - Kol ve parmak kemikleri boyunu hareketten değil modelden alır: iskelette 44 kemik `Skeleton` kipinde (`import_characters_g50.py lengths`). Tüccarlar aynı iskeleti kullanıyor, onlarda değişiklik yok.
 - Hareketler kısa kola göre yapıldı. Uzun kol düşme ve kalkma hareketlerinde yere batmasın diye oyun eli yerin üstünde tutar (`KeepHandsAboveGround`).
-- Resim betiği: `sketch_koca_tpose_g58.py`.
+- Resim betiği: `sketch_koca_tpose_g58.py`. Motorda alet ve kutu kontrolü: `Tools/UE5/view_fit_g58.py`.
+
+### Unreal'daki sonuç (2026-12-23)
+Üstte eski, altta yeni kollar; aynı hareketlerin aynı anı.
+
+![](../img/g58/motor_once_sonra.jpg)
+
+- Kazma, çapa, olta ve fener avuçta duruyor. Yerleri oyundaki formülle hesaplandı.
+- 47 hareket Blender'da ölçüldü. Ellerin gövdeye girmesi çoğunda azaldı: balık beklerken 16 yerine 10 cm, yürürken 9 yerine 3 cm.
+- Kötüleşen: roket koltuğunda sağ el uyluğa 9 yerine 14 cm giriyor. Düzeltmek hareket dosyasını değiştirmek demek.
+- Uzanma ve basma hareketlerinde el eskisinden yaklaşık 10 cm ileri gidiyor.
+- Kare süresi değişmedi: 8 mahkûm ve 2 gardiyan yakından 0,71 ms, şimdi 0,65 ms (fark ölçüm oynaması içinde). Üçgen 53.822, şimdi 54.241.
+- Denenmedi: oyunun içinde birinci şahıs görünüşü ve ellerin yere batmasını önleyen kod.
 
 ## Fikir taslakları (kullanılmıyor)
 Kullanıcı beğendi, kıyafet olarak eklenmesi aynı gün iptal edildi.
