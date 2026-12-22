@@ -4,6 +4,9 @@ namespace
 {
 	/** Half the width of a rock on the ground, by size */
 	constexpr float RockRadius[3] = { 40.f, 70.f, 125.f };
+	/** Fall of the floor behind the hall: the cart rolls down by itself */
+	constexpr float Slope = 0.068f;
+	constexpr float SlopeFrom = 560.f;
 
 	/** Two octaves of cheap waves, 0..1 */
 	float CaveWaves(const FVector& P, float Size)
@@ -27,15 +30,6 @@ namespace
 	{
 		const float H = FMath::Max(Soft - FMath::Abs(A - B), 0.f) / Soft;
 		return FMath::Min(A, B) - H * H * Soft * 0.25f;
-	}
-
-	template <typename T>
-	void Shuffle(TArray<T>& List, FRandomStream& Rand)
-	{
-		for (int32 i = List.Num() - 1; i > 0; --i)
-		{
-			List.Swap(i, Rand.RandRange(0, i));
-		}
 	}
 
 	/** Point and direction at a distance along a line of points */
@@ -71,6 +65,38 @@ namespace
 		}
 		return Length;
 	}
+
+	/** A round line through a few points */
+	TArray<FVector2D> RoundLine(const TArray<FVector2D>& P, int32 Pieces)
+	{
+		TArray<FVector2D> Line;
+		for (int32 i = 0; i + 1 < P.Num(); ++i)
+		{
+			const FVector2D A = P[FMath::Max(0, i - 1)];
+			const FVector2D B = P[i];
+			const FVector2D C = P[i + 1];
+			const FVector2D D = P[FMath::Min(P.Num() - 1, i + 2)];
+			for (int32 k = 0; k < Pieces; ++k)
+			{
+				const double T = static_cast<double>(k) / Pieces;
+				Line.Add(0.5 * (2.0 * B + (C - A) * T + (2.0 * A - 5.0 * B + 4.0 * C - D) * T * T + (3.0 * B - A - 3.0 * C + D) * T * T * T));
+			}
+		}
+		Line.Add(P.Last());
+		return Line;
+	}
+
+	float ToSegment(const FVector2D& At, const FCaveSegment& S)
+	{
+		const FVector2D Way = S.B - S.A;
+		const double T = FMath::Clamp(FVector2D::DotProduct(At - S.A, Way) / FMath::Max(1.0, Way.SizeSquared()), 0.0, 1.0);
+		return static_cast<float>(FVector2D::Distance(At, S.A + Way * T));
+	}
+}
+
+float FCaveRock::Radius() const
+{
+	return RockRadius[FMath::Min<int32>(Size, 2)] * Scale;
 }
 
 void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
@@ -79,255 +105,141 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	FRandomStream Rand(Order.Seed);
 	bStationInRoom = Order.bStationInRoom;
 	NoiseShift = FVector(Rand.FRandRange(0.f, 9000.f), Rand.FRandRange(0.f, 9000.f), 0.f);
+	EdgeShift = FVector2D(Rand.FRandRange(0.f, UE_TWO_PI), Rand.FRandRange(0.f, UE_TWO_PI));
+	SoilMin = FVector2D(MinX, -0.5 * Order.Soil.Y);
+	SoilMax = FVector2D(MinX + Order.Soil.X, 0.5 * Order.Soil.Y);
 
-	// ---- places on a shaken grid; the hall is always the middle of the near side ----
-	auto Cell = [](int32 C, int32 R) { return C * Rows + R; };
-	constexpr int32 HallCell = 2; // column 0, row 2
-	TArray<FVector> Place;
-	TArray<int32> RoomOf;
-	Place.SetNum(Columns * Rows);
-	RoomOf.Init(INDEX_NONE, Columns * Rows);
-	for (int32 C = 0; C < Columns; ++C)
+	FCaveRoom Hall;
+	Hall.Kind = ECaveRoom::Hall;
+	Hall.Radius = HallRadius;
+	Hall.Height = HallHeight;
+	Rooms.Add(Hall);
+
+	// ---- the one open corridor: straight out of the elevator, then a few easy turns ----
+	const double Rest = Order.Soil.X - 2320.0;
+	const int32 Turns = FMath::Clamp(FMath::RoundToInt(Rest / 850.0), 1, 4);
+	TArray<FVector2D> Way = { FVector2D(0.0, 0.0), FVector2D(450.0, 0.0), FVector2D(850.0, 0.0) };
+	double Y = 0.0;
+	double Lean = 0.0;
+	for (int32 i = 1; i <= Turns; ++i)
 	{
-		for (int32 R = 0; R < Rows; ++R)
+		const double Step = Rest / Turns;
+		// Never nearly straight, never steeper than a cart can take
+		Lean = Lean * 0.3 + Rand.FRandRange(0.22f, 0.62f) * (Rand.FRand() < 0.5f ? -1.0 : 1.0);
+		const double Most = 0.19 * Order.Soil.Y;
+		if (FMath::Abs(Y + Lean * Step) > Most)
 		{
-			const float X = FMath::Max(C * Spacing + Rand.FRandRange(-200.f, 200.f), -130.f);
-			const float Y = FMath::Clamp((R - 2) * Spacing + Rand.FRandRange(-200.f, 200.f), -2780.f, 2780.f);
-			Place[Cell(C, R)] = FVector(X, Y, 0.f);
+			Lean = -Lean;
+		}
+		Y = FMath::Clamp(Y + Lean * Step, -Most, Most);
+		Way.Add(FVector2D(850.0 + i * Step, Y));
+	}
+	AddCorridor(RoundLine(Way, 8), 215.f, 335.f, true);
+
+	FCaveRoom End;
+	End.Kind = ECaveRoom::End;
+	End.At = FVector(Way.Last(), FloorZ(Way.Last()));
+	End.Radius = 330.f;
+	End.Height = 390.f;
+	Rooms.Add(End);
+
+	MakeTrack();
+	PlaceHidden(Rand, Order);
+	PlaceRocks(Rand, Order);
+	PlaceFinds(Rand, Order);
+	PlaceProps(Rand, Order);
+}
+
+int32 FDailyCaveLayout::AddCorridor(const TArray<FVector2D>& Line, float HalfWidth, float Height, bool bMain)
+{
+	FCaveCorridor C;
+	C.HalfWidth = HalfWidth;
+	C.Height = Height;
+	C.bMain = bMain;
+	if (SegmentsOf.Num() == 0)
+	{
+		SegmentsOf.Add(0);
+	}
+	for (int32 i = 0; i < Line.Num(); ++i)
+	{
+		C.Points.Add(FVector(Line[i], FloorZ(Line[i])));
+		if (i + 1 < Line.Num())
+		{
+			FCaveSegment S;
+			S.A = Line[i];
+			S.B = Line[i + 1];
+			S.HalfWidth = HalfWidth;
+			S.Height = Height;
+			Segments.Add(S);
 		}
 	}
-	Place[HallCell] = FVector::ZeroVector;
+	SegmentsOf.Add(Segments.Num());
+	return Corridors.Add(MoveTemp(C));
+}
 
-	auto AddRoom = [&](int32 At, float Z, bool bMain)
+void FDailyCaveLayout::MakeTrack()
+{
+	// Even steps along the corridor, then wide bends: as far off its middle as there is room beside the track
+	constexpr float Step = 60.f;
+	constexpr double MaxOff = 95.0;
+	TArray<FVector> Even;
+	const TArray<FVector>& Middle = Corridors[0].Points;
+	const float Full = LengthOf(Middle);
+	for (float Along = 0.f; Along < Full; Along += Step)
 	{
-		FCaveRoom Room;
-		Room.At = FVector(Place[At].X, Place[At].Y, Z);
-		Room.Column = At / Rows;
-		Room.Row = At % Rows;
-		Room.bMain = bMain;
-		RoomOf[At] = Rooms.Add(Room);
-		return RoomOf[At];
-	};
-	AddRoom(HallCell, 0.f, true);
-
-	// ---- the main gallery: from the hall downhill to the far side, changing rows on the way ----
-	struct FLink { int32 From; int32 To; bool bMain; bool bNarrow; };
-	TArray<FLink> Links;
-	auto Join = [&](int32 From, int32 To, bool bMain, bool bNarrow)
+		Even.Add(FVector(FVector2D(WalkAlong(Middle, Along, nullptr)), 0.0));
+	}
+	Even.Add(FVector(FVector2D(Middle.Last()), 0.0));
+	Track = Even;
+	for (int32 Try = 0; Try < 10; ++Try)
 	{
-		Links.Add({ From, To, bMain, bNarrow });
-		Rooms[From].Links += 1;
-		Rooms[To].Links += 1;
-	};
-	{
-		int32 Row = 2;
-		int32 Last = 0;
-		float Z = 0.f;
-		for (int32 C = 1; C < Columns; ++C)
+		Track = Even;
+		for (int32 Round = 0; Round < 70; ++Round)
 		{
-			Z -= C == 1 ? Rand.FRandRange(35.f, 55.f) : Rand.FRandRange(55.f, 95.f); // the hall leaves less room for a slope
-			int32 Next = AddRoom(Cell(C, Row), Z, true);
-			Join(Last, Next, true, false);
-			Last = Next;
-			const int32 Turn = Rand.RandRange(-1, 1);
-			if (Turn != 0 && Row + Turn >= 0 && Row + Turn < Rows)
+			const TArray<FVector> Before = Track;
+			for (int32 i = 1; i + 1 < Track.Num(); ++i)
 			{
-				Row += Turn;
-				Z -= Rand.FRandRange(45.f, 80.f);
-				Next = AddRoom(Cell(C, Row), Z, true);
-				Join(Last, Next, true, false);
-				Last = Next;
-			}
-		}
-	}
-
-	// ---- side corridors: the cave grows from what is there until it is big enough ----
-	const FIntPoint Ways[4] = { {1, 0}, {-1, 0}, {0, 1}, {0, -1} };
-	const int32 Wanted = Rand.RandRange(18, 20);
-	for (int32 Try = 0; Rooms.Num() < Wanted && Try < 600; ++Try)
-	{
-		const int32 From = Rand.RandRange(0, Rooms.Num() - 1);
-		const FIntPoint Way = Ways[Rand.RandRange(0, 3)];
-		const int32 C = Rooms[From].Column + Way.X;
-		const int32 R = Rooms[From].Row + Way.Y;
-		if (C < 0 || C >= Columns || R < 0 || R >= Rows || RoomOf[Cell(C, R)] != INDEX_NONE || Rooms[From].Links >= 4)
-		{
-			continue;
-		}
-		const float Z = FMath::Clamp(static_cast<float>(Rooms[From].At.Z) + Rand.FRandRange(-90.f, 70.f) * (From == 0 ? 0.5f : 1.f), -640.f, 60.f);
-		const int32 New = AddRoom(Cell(C, R), Z, false);
-		Join(From, New, false, false);
-	}
-
-	// ---- a few extra links make it a maze with ways round; two of them are the narrow squeezes ----
-	TArray<FIntPoint> Extra;
-	for (int32 A = 0; A < Rooms.Num(); ++A)
-	{
-		for (int32 B = A + 1; B < Rooms.Num(); ++B)
-		{
-			const int32 Steps = FMath::Abs(Rooms[A].Column - Rooms[B].Column) + FMath::Abs(Rooms[A].Row - Rooms[B].Row);
-			const bool bJoined = Links.ContainsByPredicate([A, B](const FLink& L) { return (L.From == A && L.To == B) || (L.From == B && L.To == A); });
-			if (Steps == 1 && !bJoined && A != 0 && FMath::Abs(Rooms[A].At.Z - Rooms[B].At.Z) < 115.f)
-			{
-				Extra.Add(FIntPoint(A, B));
-			}
-		}
-	}
-	Shuffle(Extra, Rand);
-	for (int32 i = 0; i < FMath::Min(5, Extra.Num()); ++i)
-	{
-		Join(Extra[i].X, Extra[i].Y, false, i < 2);
-	}
-
-	// ---- what the places are ----
-	TArray<int32> GasChoices;
-	for (int32 i = 1; i < Rooms.Num(); ++i)
-	{
-		FCaveRoom& Room = Rooms[i];
-		const bool bDeadEnd = Room.Links == 1;
-		if (Room.bMain)
-		{
-			Room.Radius = Rand.FRandRange(240.f, 330.f);
-			Room.Height = Rand.FRandRange(360.f, 440.f);
-		}
-		else if (bDeadEnd || Rand.FRand() < 0.55f)
-		{
-			Room.Kind = ECaveRoom::Room;
-			Room.Radius = Rand.FRandRange(300.f, 410.f);
-			Room.Height = Rand.FRandRange(370.f, 520.f);
-			GasChoices.Add(i);
-		}
-		else
-		{
-			Room.Radius = Rand.FRandRange(170.f, 215.f);
-			Room.Height = Rand.FRandRange(290.f, 340.f);
-		}
-	}
-	Rooms[0].Radius = HallRadius;
-	Rooms[0].Height = HallHeight;
-	Rooms[0].Kind = ECaveRoom::Hall;
-	Shuffle(GasChoices, Rand);
-	for (int32 i = 0; i < FMath::Min(Order.GasRooms, GasChoices.Num()); ++i)
-	{
-		// One of each in turn, so every day has both
-		Rooms[GasChoices[i]].Kind = i % 2 == 0 ? ECaveRoom::QuickGas : ECaveRoom::HeavyGas;
-	}
-
-	for (const FLink& L : Links)
-	{
-		AddCorridor(Rand, L.From, L.To, L.bMain, L.bNarrow);
-	}
-	for (int32 i = 0; i < Segments.Num(); ++i)
-	{
-		AllSegments.Add(i);
-	}
-	for (int32 i = 0; i < Rooms.Num(); ++i)
-	{
-		AllRooms.Add(i);
-	}
-
-	// ---- the main track runs through the main corridors, from the edge of the hall's cage to the far end ----
-	for (const FCaveCorridor& C : Corridors)
-	{
-		if (C.bMain)
-		{
-			for (const FVector& P : C.Points)
-			{
-				if (Track.Num() == 0 || FVector::Dist2D(Track.Last(), P) > 60.f)
+				if (i * Step > 400.f)
 				{
-					Track.Add(P);
+					const FVector2D Mean = FVector2D(Before[i - 1] + 2.0 * Before[i] + Before[i + 1]) * 0.25;
+					const FVector2D Off = (Mean - FVector2D(Even[i])).GetClampedToMaxSize(MaxOff);
+					Track[i].X = Even[i].X + Off.X;
+					Track[i].Y = Even[i].Y + Off.Y;
 				}
 			}
 		}
-	}
-	// The gallery turns in its rooms: leave out what is near their middles, then cut the corners. That makes bends a cart can take.
-	for (int32 i = 1; i < Rooms.Num(); ++i)
-	{
-		if (Rooms[i].bMain && Track.Num() && FVector::Dist2D(Rooms[i].At, Track.Last()) > 100.0)
+		// Where the cart would scrape along the rock, the way moves over and is smoothed again
+		const TArray<int8> Tight = TightPlaces();
+		TArray<FVector2D> Move;
+		Move.SetNumZeroed(Even.Num());
+		bool bMoved = false;
+		for (int32 i = 0; i < Tight.Num(); ++i)
 		{
-			Track.RemoveAll([this, i](const FVector& P) { return FVector::Dist2D(P, Rooms[i].At) < 280.0; });
+			if (Tight[i] == 0)
+			{
+				continue;
+			}
+			bMoved = true;
+			const FVector2D Way = FVector2D(Track[i + 1] - Track[i - 1]).GetSafeNormal();
+			for (int32 k = FMath::Max(8, i - 3); k <= FMath::Min(Even.Num() - 1, i + 3); ++k)
+			{
+				const FVector2D Push = FVector2D(-Way.Y, Way.X) * -Tight[i] * (26.0 - 5.0 * FMath::Abs(k - i));
+				Move[k] = Push.Size() > Move[k].Size() ? Push : Move[k];
+			}
 		}
-	}
-	// Straight out of the elevator's door
-	Track.RemoveAll([](const FVector& P) { return P.Size2D() < 800.0; });
-	Track.Insert({ FVector(0.0, 0.0, 0.0), FVector(130.0, 0.0, 0.0), FVector(260.0, 0.0, 0.0), FVector(390.0, 0.0, 0.0) }, 0);
-	for (int32 Round = 0; Round < 3 && Track.Num() > 2; ++Round)
-	{
-		TArray<FVector> Smooth;
-		Smooth.Add(Track[0]);
-		for (int32 i = 0; i + 1 < Track.Num(); ++i)
+		if (!bMoved || Try == 9)
 		{
-			Smooth.Add(FMath::Lerp(Track[i], Track[i + 1], 0.25f));
-			Smooth.Add(FMath::Lerp(Track[i], Track[i + 1], 0.75f));
+			break;
 		}
-		Smooth.Add(Track.Last());
-		Track = MoveTemp(Smooth);
-	}
-	{
-		// Even steps, then wide bends: as far off the gallery's middle as there is room beside the track
-		constexpr float Step = 60.f;
-		constexpr double MaxOff = 95.0;
-		TArray<FVector> Even;
-		const float Full = LengthOf(Track);
-		for (float Along = 0.f; Along < Full; Along += Step)
+		for (int32 i = 0; i < Even.Num(); ++i)
 		{
-			Even.Add(OnTrack(Along));
-		}
-		Even.Add(Track.Last());
-		for (int32 Try = 0; Try < 10; ++Try)
-		{
-			Track = Even;
-			for (int32 Round = 0; Round < 70; ++Round)
-			{
-				const TArray<FVector> Before = Track;
-				for (int32 i = 1; i + 1 < Track.Num(); ++i)
-				{
-					if (i * Step > 400.f)
-					{
-						const FVector2D Mean = FVector2D(Before[i - 1] + 2.0 * Before[i] + Before[i + 1]) * 0.25;
-						const FVector2D Off = (Mean - FVector2D(Even[i])).GetClampedToMaxSize(MaxOff);
-						Track[i].X = Even[i].X + Off.X;
-						Track[i].Y = Even[i].Y + Off.Y;
-					}
-				}
-			}
-			// Where the cart would scrape along the rock, the way moves over and is smoothed again
-			const TArray<int8> Tight = TightPlaces();
-			TArray<FVector2D> Move;
-			Move.SetNumZeroed(Even.Num());
-			bool bMoved = false;
-			for (int32 i = 0; i < Tight.Num(); ++i)
-			{
-				if (Tight[i] == 0)
-				{
-					continue;
-				}
-				bMoved = true;
-				const FVector2D Way = FVector2D(Track[i + 1] - Track[i - 1]).GetSafeNormal();
-				for (int32 k = FMath::Max(8, i - 3); k <= FMath::Min(Even.Num() - 1, i + 3); ++k)
-				{
-					const FVector2D Push = FVector2D(-Way.Y, Way.X) * -Tight[i] * (26.0 - 5.0 * FMath::Abs(k - i));
-					Move[k] = Push.Size() > Move[k].Size() ? Push : Move[k];
-				}
-			}
-			if (!bMoved || Try == 9)
-			{
-				break;
-			}
-			for (int32 i = 0; i < Even.Num(); ++i)
-			{
-				Even[i] += FVector(Move[i], 0.0);
-			}
+			Even[i] += FVector(Move[i], 0.0);
 		}
 	}
 	for (FVector& P : Track)
 	{
-		float Z = 0.f;
-		if (FloorAt(FVector2D(P), Z))
-		{
-			// In front of the elevator the rails meet those in its floor
-			P.Z = P.X < 460.0 && P.Size2D() < 470.0 ? FMath::Lerp(0.0, static_cast<double>(Z), FMath::SmoothStep(200.0, 440.0, P.X)) : Z;
-		}
+		// In front of the elevator the rails meet those in its floor
+		P.Z = P.X < 460.0 ? 0.0 : FloorZ(FVector2D(P)) - 3.0;
 	}
 	// The floor of the rock is a little rough; a track is laid evenly
 	for (int32 Round = 0; Round < 3; ++Round)
@@ -342,52 +254,6 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 		}
 	}
 	TrackLength = LengthOf(Track);
-
-	PlaceRocks(Rand, Order);
-	PlaceProps(Rand, Order);
-}
-
-void FDailyCaveLayout::AddCorridor(FRandomStream& Rand, int32 From, int32 To, bool bMain, bool bNarrow)
-{
-	const FCaveRoom& A = Rooms[From];
-	const FCaveRoom& B = Rooms[To];
-	FCaveCorridor C;
-	C.From = From;
-	C.To = To;
-	C.bMain = bMain;
-	C.bNarrow = bNarrow;
-	C.HalfWidth = bMain ? 215.f : (bNarrow ? 64.f : Rand.FRandRange(118.f, 150.f));
-	C.Height = bMain ? 335.f : (bNarrow ? 222.f : Rand.FRandRange(262.f, 300.f));
-
-	// A bow between the two places; flat inside them, sloping only in between
-	const FVector2D PA(A.At);
-	const FVector2D PB(B.At);
-	const FVector2D Way = PB - PA;
-	const float Length = static_cast<float>(Way.Size());
-	const FVector2D Across = FVector2D(-Way.Y, Way.X) / Length;
-	const FVector2D Middle = (PA + PB) * 0.5 + Across * Rand.FRandRange(60.f, 150.f) * (Rand.FRand() < 0.5f ? -1.f : 1.f);
-	const float FlatA = FMath::Clamp((A.Radius + 40.f) / Length, 0.f, 0.45f);
-	const float FlatB = FMath::Clamp((B.Radius + 40.f) / Length, 0.f, 0.45f);
-	constexpr int32 Pieces = 10;
-	for (int32 i = 0; i <= Pieces; ++i)
-	{
-		const float T = static_cast<float>(i) / Pieces;
-		const FVector2D P = FMath::Lerp(FMath::Lerp(PA, Middle, T), FMath::Lerp(Middle, PB, T), T);
-		const float Z = FMath::Lerp(static_cast<float>(A.At.Z), static_cast<float>(B.At.Z), FMath::SmoothStep(FlatA, 1.f - FlatB, T));
-		C.Points.Add(FVector(P, Z));
-	}
-	for (int32 i = 0; i < Pieces; ++i)
-	{
-		FCaveSegment S;
-		S.A = FVector2D(C.Points[i]);
-		S.B = FVector2D(C.Points[i + 1]);
-		S.ZA = static_cast<float>(C.Points[i].Z);
-		S.ZB = static_cast<float>(C.Points[i + 1].Z);
-		S.HalfWidth = C.HalfWidth;
-		S.Height = C.Height;
-		Segments.Add(S);
-	}
-	Corridors.Add(MoveTemp(C));
 }
 
 FVector FDailyCaveLayout::OnTrack(float Along, FVector* OutDirection) const
@@ -403,20 +269,12 @@ TArray<int8> FDailyCaveLayout::TightPlaces() const
 	for (int32 i = 8; i + 1 < Track.Num(); ++i)
 	{
 		const FVector2D Way = FVector2D(Track[i + 1] - Track[i - 1]).GetSafeNormal();
-		float Z = 0.f;
-		TArray<int32> S, R;
-		float Low = 0.f;
-		float High = 0.f;
-		const FVector2D At(Track[i]);
-		if (!FloorAt(At, Z) || !Gather(FBox2D(At - FVector2D(Beside), At + FVector2D(Beside)), S, R, Low, High))
-		{
-			continue;
-		}
 		bool bSide[2] = { false, false };
 		for (int32 k = 0; k < 2; ++k)
 		{
-			const FVector2D P = At + FVector2D(-Way.Y, Way.X) * (k == 0 ? -Beside : Beside);
-			bSide[k] = RockAt(FVector(P, Z + 45.f), S, R) > 0.f || RockAt(FVector(P, Z + 110.f), S, R) > 0.f || RockAt(FVector(P, Z + 170.f), S, R) > 0.f;
+			const FVector2D P = FVector2D(Track[i]) + FVector2D(-Way.Y, Way.X) * (k == 0 ? -Beside : Beside);
+			const float Z = FloorZ(P);
+			bSide[k] = RockAt(FVector(P, Z + 45.f)) > 0.f || RockAt(FVector(P, Z + 110.f)) > 0.f || RockAt(FVector(P, Z + 170.f)) > 0.f;
 		}
 		Tight[i] = bSide[0] == bSide[1] ? 0 : (bSide[0] ? -1 : 1);
 	}
@@ -439,47 +297,83 @@ bool FDailyCaveLayout::NearTrack(const FVector2D& At, float Distance) const
 // Shape of the rock
 // =====================================================================================================================
 
-bool FDailyCaveLayout::Gather(const FBox2D& Area, TArray<int32>& OutSegments, TArray<int32>& OutRooms, float& OutLow, float& OutHigh) const
+float FDailyCaveLayout::FloorZ(const FVector2D& At) const
+{
+	const float X = static_cast<float>(At.X) - SlopeFrom;
+	// The fall begins softly behind the hall
+	const float Fall = X <= 0.f ? 0.f : (X < 300.f ? X * X / 600.f : X - 150.f);
+	const float Out = FMath::SmoothStep(HallRadius + 20.f, HallRadius + 420.f, static_cast<float>(At.Size()));
+	return -Slope * Fall + Out * 22.f * (CaveWaves(FVector(At, 0.0) + NoiseShift, 520.f) - 0.5f);
+}
+
+float FDailyCaveLayout::SoilEdge(const FVector2D& At) const
+{
+	const float X = static_cast<float>(FMath::Min(At.X - SoilMin.X, SoilMax.X - At.X));
+	const float Y = static_cast<float>(FMath::Min(At.Y - SoilMin.Y, SoilMax.Y - At.Y));
+	const float Border = 150.f + 35.f * FMath::Sin(static_cast<float>(At.X) / 430.f + static_cast<float>(EdgeShift.X)) + 35.f * FMath::Sin(static_cast<float>(At.Y) / 370.f + static_cast<float>(EdgeShift.Y))
+		+ FMath::Max(0.f, 700.f - X - Y) * 0.6f;
+	return Border - FMath::Min(X, Y);
+}
+
+float FDailyCaveLayout::PlaceDistance(int32 Place, const FVector2D& At) const
+{
+	const FCavePlace& P = Places[Place];
+	if (P.Room != INDEX_NONE)
+	{
+		return static_cast<float>(FVector2D::Distance(At, FVector2D(Rooms[P.Room].At))) - Rooms[P.Room].Radius;
+	}
+	float Near = 1.0e6f;
+	for (int32 i = SegmentsOf[P.Corridor]; i < SegmentsOf[P.Corridor + 1]; ++i)
+	{
+		Near = FMath::Min(Near, ToSegment(At, Segments[i]) - Segments[i].HalfWidth);
+	}
+	return Near;
+}
+
+FVector FDailyCaveLayout::PlaceMiddle(int32 Place) const
+{
+	const FCavePlace& P = Places[Place];
+	return P.Room != INDEX_NONE ? Rooms[P.Room].At : Corridors[P.Corridor].Points[Corridors[P.Corridor].Points.Num() / 2];
+}
+
+float FDailyCaveLayout::OpenDistance(const FVector2D& At, bool bHiddenToo) const
+{
+	float Near = 1.0e6f;
+	const int32 LastSegment = bHiddenToo ? Segments.Num() : SegmentsOf[1];
+	for (int32 i = 0; i < LastSegment; ++i)
+	{
+		Near = FMath::Min(Near, ToSegment(At, Segments[i]) - Segments[i].HalfWidth);
+	}
+	const int32 LastRoom = bHiddenToo ? Rooms.Num() : FMath::Min(2, Rooms.Num());
+	for (int32 i = 0; i < LastRoom; ++i)
+	{
+		Near = FMath::Min(Near, static_cast<float>(FVector2D::Distance(At, FVector2D(Rooms[i].At))) - Rooms[i].Radius);
+	}
+	return Near;
+}
+
+void FDailyCaveLayout::Gather(const FBox2D& Area, TArray<int32>& OutSegments, TArray<int32>& OutRooms) const
 {
 	OutSegments.Reset();
 	OutRooms.Reset();
-	OutLow = TNumericLimits<float>::Max();
-	OutHigh = TNumericLimits<float>::Lowest();
 	constexpr float Reach = 190.f;
 	for (int32 i = 0; i < Segments.Num(); ++i)
 	{
-		const FCaveSegment& S = Segments[i];
 		FBox2D Box(ForceInit);
-		Box += S.A;
-		Box += S.B;
-		if (Box.ExpandBy(S.HalfWidth + Reach).Intersect(Area))
+		Box += Segments[i].A;
+		Box += Segments[i].B;
+		if (Box.ExpandBy(Segments[i].HalfWidth + Reach).Intersect(Area))
 		{
 			OutSegments.Add(i);
-			OutLow = FMath::Min(OutLow, FMath::Min(S.ZA, S.ZB));
-			OutHigh = FMath::Max(OutHigh, FMath::Max(S.ZA, S.ZB) + S.Height);
 		}
 	}
 	for (int32 i = 0; i < Rooms.Num(); ++i)
 	{
-		const FCaveRoom& R = Rooms[i];
-		if (FBox2D(FVector2D(R.At), FVector2D(R.At)).ExpandBy(R.Radius + Reach).Intersect(Area))
+		if (FBox2D(FVector2D(Rooms[i].At), FVector2D(Rooms[i].At)).ExpandBy(Rooms[i].Radius + Reach).Intersect(Area))
 		{
 			OutRooms.Add(i);
-			OutLow = FMath::Min(OutLow, static_cast<float>(R.At.Z));
-			OutHigh = FMath::Max(OutHigh, static_cast<float>(R.At.Z) + R.Height);
 		}
 	}
-	// The shaft and the station lie over the hall
-	if (OutRooms.Contains(0) && FBox2D(FVector2D(-420.0, -580.0), FVector2D(880.0, 580.0)).Intersect(Area))
-	{
-		OutHigh = FMath::Max(OutHigh, StationZ + 560.f);
-	}
-	return OutSegments.Num() + OutRooms.Num() > 0;
-}
-
-float FDailyCaveLayout::RockAt(const FVector& P) const
-{
-	return RockAt(P, AllSegments, AllRooms);
 }
 
 float FDailyCaveLayout::StationRockAt(const FVector& P) const
@@ -507,94 +401,119 @@ float FDailyCaveLayout::StationRockAt(const FVector& P) const
 	return FMath::Min(Shaft, FMath::Max(Vault, -Up));
 }
 
-float FDailyCaveLayout::RockAt(const FVector& P, const TArray<int32>& NearSegments, const TArray<int32>& NearRooms) const
+void FDailyCaveLayout::MakeColumn(const FVector2D& At, const TArray<int32>& NearSegments, const TArray<int32>& NearRooms, TConstArrayView<FCaveDig> Digs, FCaveColumn& Out) const
 {
-	constexpr float Solid = 400.f;
-	const bool bUnderStation = P.Z > 300.0 && P.X > -450.0 && P.X < 900.0 && FMath::Abs(P.Y) < 600.0;
-	const float Station = bUnderStation ? StationRockAt(P) : Solid;
-	constexpr float FloorReach = 130.f;
-	const FVector2D At(P);
-	const float PZ = static_cast<float>(P.Z);
-	float Wall = Solid;
-	float Weights = 0.f;
-	float Heights = 0.f;
+	constexpr float Reach = 130.f;
+	Out.At = At;
+	Out.Floor = FloorZ(At);
+	Out.Edge = SoilEdge(At);
+	Out.bStation = At.X > -450.0 && At.X < 900.0 && FMath::Abs(At.Y) < 600.0;
+	Out.Open.Reset();
 	for (const int32 i : NearSegments)
 	{
 		const FCaveSegment& S = Segments[i];
-		const FVector2D Way = S.B - S.A;
-		const float T = FMath::Clamp(static_cast<float>(FVector2D::DotProduct(At - S.A, Way) / FMath::Max(1.0, Way.SizeSquared())), 0.f, 1.f);
-		const float Side = static_cast<float>(FVector2D::Distance(At, S.A + Way * T));
-		if (Side > S.HalfWidth + FloorReach)
+		const float Side = ToSegment(At, S);
+		if (Side < S.HalfWidth + Reach)
 		{
-			continue;
+			// The pieces of one corridor are one wall
+			FCaveColumn::FOpen* Same = Out.Open.FindByPredicate([&S](const FCaveColumn::FOpen& O) { return O.HalfWidth == S.HalfWidth && O.Height == S.Height; });
+			if (Same)
+			{
+				Same->Side = FMath::Min(Same->Side, Side);
+			}
+			else
+			{
+				Out.Open.Add({ Side, S.HalfWidth, S.Height, FMath::Min(S.HalfWidth * 0.75f, 110.f) });
+			}
 		}
-		const float Floor = FMath::Lerp(S.ZA, S.ZB, T);
-		const float W = FMath::Square(S.HalfWidth + FloorReach - Side);
-		Weights += W;
-		Heights += W * Floor;
-		Wall = SoftMin(Wall, CavePassage(Side, PZ - Floor, S.HalfWidth, S.Height, FMath::Min(S.HalfWidth * 0.75f, 110.f)), 60.f);
 	}
 	for (const int32 i : NearRooms)
 	{
 		const FCaveRoom& R = Rooms[i];
 		const float Side = static_cast<float>(FVector2D::Distance(At, FVector2D(R.At)));
-		if (Side > R.Radius + FloorReach)
+		if (Side < R.Radius + Reach)
 		{
-			continue;
+			Out.Open.Add({ Side, R.Radius, R.Height, FMath::Min(R.Radius * 0.7f, 230.f) });
 		}
-		const float Floor = static_cast<float>(R.At.Z);
-		const float W = FMath::Square(R.Radius + FloorReach - Side);
-		Weights += W;
-		Heights += W * Floor;
-		Wall = SoftMin(Wall, CavePassage(Side, PZ - Floor, R.Radius, R.Height, FMath::Min(R.Radius * 0.7f, 230.f)), 60.f);
 	}
-	if (Weights <= 0.f)
+	float Near = 1.0e8f;
+	Out.Dig = 1000.f;
+	const FVector2f F(At);
+	for (const FCaveDig& D : Digs)
+	{
+		Near = FMath::Square(F.X - D.X) + FMath::Square(F.Y - D.Y);
+		if (Near < FMath::Square(D.Z + Out.Dig))
+		{
+			Out.Dig = FMath::Min(Out.Dig, FMath::Sqrt(Near) - D.Z);
+		}
+	}
+}
+
+float FDailyCaveLayout::RockIn(const FCaveColumn& Column, float Z, bool* OutCut) const
+{
+	constexpr float Solid = 400.f;
+	const FVector P(Column.At, Z);
+	const float Station = Column.bStation && Z > 300.f ? StationRockAt(P) : Solid;
+	const float Up = Z - Column.Floor;
+	if (OutCut)
+	{
+		*OutCut = false;
+	}
+	if (Column.Open.Num() == 0 && Column.Dig > 120.f)
 	{
 		return Station;
 	}
-	const float Floor = Heights / Weights;
-	const float Up = PZ - Floor;
-
+	float Wall = Solid;
+	for (const FCaveColumn::FOpen& O : Column.Open)
+	{
+		Wall = SoftMin(Wall, CavePassage(O.Side, Up, O.HalfWidth, O.Height, O.Corner), 60.f);
+	}
 	// Walls and ceiling are rough outwards only, so the passages never get narrower than planned; the floor stays walkable
 	const FVector N = P + NoiseShift;
+	const float Coarse = CaveWaves(N, 135.f);
+	const float Fine = CaveWaves(N, 47.f);
 	const float WallPart = FMath::SmoothStep(5.f, 90.f, Up);
-	const float Air = Wall - (46.f * CaveWaves(N, 135.f) + 15.f * CaveWaves(N, 47.f)) * WallPart;
+	float Air = Wall - (46.f * Coarse + 15.f * Fine) * WallPart;
+	if (Column.Dig < 120.f)
+	{
+		// The pick leaves smaller hollows, and it never gets into the black rock round the soil or over it
+		constexpr float Half = 90.f;
+		const float Cut = FMath::Max(CavePassage(Column.Dig + Half, Up, Half, DigHeight, 80.f) - (13.f * Coarse + 11.f * Fine) * WallPart, Column.Edge - 10.f * Fine);
+		if (OutCut)
+		{
+			*OutCut = Cut < Air;
+		}
+		Air = SoftMin(Air, Cut, 36.f);
+	}
 	return FMath::Min(Station, FMath::Max(Air, -(Up + 8.f * CaveWaves(N, 95.f))));
 }
 
-bool FDailyCaveLayout::FloorAt(const FVector2D& At, float& OutZ) const
+float FDailyCaveLayout::RockAt(const FVector& P) const
 {
-	// From the middle of the air at this place down to the ground
 	TArray<int32> S, R;
-	float Low = 0.f;
-	float High = 0.f;
-	if (!Gather(FBox2D(At - FVector2D(1.0), At + FVector2D(1.0)), S, R, Low, High))
-	{
-		return false;
-	}
-	float LastAir = TNumericLimits<float>::Max();
-	bool bAir = false;
-	for (float Z = Low - 30.f; Z < High; Z += 4.f)
-	{
-		if (RockAt(FVector(At, Z), S, R) < 0.f)
-		{
-			LastAir = Z;
-			bAir = true;
-			break;
-		}
-	}
-	OutZ = LastAir;
-	return bAir;
+	const FVector2D At(P);
+	Gather(FBox2D(At, At), S, R);
+	FCaveColumn Column;
+	MakeColumn(At, S, R, {}, Column);
+	return RockIn(Column, static_cast<float>(P.Z));
+}
+
+float FDailyCaveLayout::SoilPart(const FCaveColumn& Column, float Z) const
+{
+	const float Up = Z - Column.Floor;
+	const float Ragged = 30.f * CaveWaves(FVector(Column.At, Z) + NoiseShift, 60.f) - 15.f;
+	return FMath::SmoothStep(4.f, 16.f, Up) * (1.f - FMath::SmoothStep(DigHeight - 34.f, DigHeight - 8.f, Up + 0.6f * Ragged)) * (1.f - FMath::SmoothStep(-16.f, 6.f, Column.Edge + 0.4f * Ragged));
 }
 
 float FDailyCaveLayout::CeilingAt(const FVector& Floor) const
 {
 	TArray<int32> S, R;
-	float Low = 0.f;
-	float High = 0.f;
-	Gather(FBox2D(FVector2D(Floor) - FVector2D(1.0), FVector2D(Floor) + FVector2D(1.0)), S, R, Low, High);
+	const FVector2D At(Floor);
+	Gather(FBox2D(At, At), S, R);
+	FCaveColumn Column;
+	MakeColumn(At, S, R, {}, Column);
 	float Z = static_cast<float>(Floor.Z) + 60.f;
-	while (Z < High + 120.f && RockAt(FVector(FVector2D(Floor), Z), S, R) < 0.f)
+	while (Z < Floor.Z + 620.f && RockIn(Column, Z) < 0.f)
 	{
 		Z += 6.f;
 	}
@@ -602,139 +521,168 @@ float FDailyCaveLayout::CeilingAt(const FVector& Floor) const
 }
 
 // =====================================================================================================================
-// Rocks
+// What lies in the soil
 // =====================================================================================================================
+
+void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& Order)
+{
+	auto Anywhere = [&]() { return FVector2D(Rand.FRandRange(static_cast<float>(SoilMin.X), static_cast<float>(SoilMax.X)), Rand.FRandRange(static_cast<float>(SoilMin.Y), static_cast<float>(SoilMax.Y))); };
+
+	// ---- closed corridors: from inside one it is a long walk, and one digs on from there ----
+	constexpr float WayHalf = 125.f;
+	int32 Ways = 0;
+	for (int32 Try = 0; Try < 6000 && Ways < Order.ClosedWays; ++Try)
+	{
+		TArray<FVector2D> Line;
+		FVector2D At = Anywhere();
+		float Angle = Rand.FRandRange(0.f, UE_TWO_PI);
+		const float Bend = Rand.FRandRange(-0.25f, 0.25f);
+		// The first tries want a long one; a small block of soil has to do with a shorter one
+		const int32 Wanted = Try < 2500 ? Rand.RandRange(5, 6) : (Try < 4500 ? 4 : 3);
+		while (Line.Num() < Wanted && SoilEdge(At) < -(WayHalf + 85.f) && OpenDistance(At) > WayHalf + 200.f)
+		{
+			Line.Add(At);
+			Angle += Bend + Rand.FRandRange(-0.18f, 0.18f);
+			At += FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * 260.0;
+		}
+		if (Line.Num() < Wanted)
+		{
+			continue;
+		}
+		const TArray<FVector2D> Round = RoundLine(Line, 4);
+		if (Round.ContainsByPredicate([&](const FVector2D& P) { return OpenDistance(P) < WayHalf + 185.f || SoilEdge(P) > -(WayHalf + 60.f); }))
+		{
+			continue;
+		}
+		FCavePlace Place;
+		Place.Corridor = AddCorridor(Round, WayHalf, 285.f, false);
+		Places.Add(Place);
+		++Ways;
+	}
+
+	// ---- hidden rooms and gas pockets ----
+	for (const ECaveRoom Kind : Order.HiddenRooms)
+	{
+		for (int32 Try = 0; Try < 3000; ++Try)
+		{
+			FCaveRoom Room;
+			Room.Kind = Kind;
+			Room.Radius = Rand.FRandRange(165.f, 215.f);
+			const FVector2D At = Anywhere();
+			// Later tries come nearer to the other places, never so near that the wall between them is thin
+			if (SoilEdge(At) > -(Room.Radius + 60.f) || OpenDistance(At) < Room.Radius + (Try < 1800 ? 185.f : 110.f))
+			{
+				continue;
+			}
+			Room.At = FVector(At, FloorZ(At));
+			Room.Height = Rand.FRandRange(300.f, 345.f);
+			Room.Yaw = Rand.FRandRange(0.f, 360.f);
+			FCavePlace Place;
+			Place.Room = Rooms.Add(Room);
+			Places.Add(Place);
+			break;
+		}
+	}
+}
+
+bool FDailyCaveLayout::RockNear(const FVector2D& At, float Distance) const
+{
+	return Rocks.ContainsByPredicate([&](const FCaveRock& R) { return !R.bLoose && FVector2D::Distance(At, FVector2D(R.At)) < Distance + R.Radius(); });
+}
 
 void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Order)
 {
-	auto Fits = [this](const FVector2D& At, float Radius, float Closeness)
+	auto Put = [&](const FVector2D& At, uint8 Size, float Scale, float Gap)
 	{
-		if (At.Size() < HallRadius + 60.f + Radius)
-		{
-			return false; // the hall stays free
-		}
-		for (const FCaveRock& Other : Rocks)
-		{
-			if (FVector2D::Distance(At, FVector2D(Other.At)) < (Radius + RockRadius[Other.Size] * Other.Scale) * Closeness)
-			{
-				return false;
-			}
-		}
-		return true;
-	};
-	auto Put = [&](const FVector2D& At, uint8 Size, float Scale, float Closeness)
-	{
-		float Z = 0.f;
-		const float Radius = RockRadius[Size] * Scale;
-		if (!Fits(At, Radius, Closeness) || NearTrack(At, 80.f + Radius) || !FloorAt(At, Z))
-		{
-			return false;
-		}
 		FCaveRock Rock;
-		Rock.At = FVector(At, Z);
-		Rock.Yaw = Rand.FRandRange(0.f, 360.f);
 		Rock.Scale = Scale;
 		Rock.Size = Size;
+		const float Radius = Rock.Radius();
+		if (At.Size() < HallRadius + 60.f + Radius || RockNear(At, Radius + Gap) || NearTrack(At, 80.f + Radius))
+		{
+			return false; // the hall and the track stay free
+		}
+		Rock.At = FVector(At, FloorZ(At) - 4.f);
+		Rock.Yaw = Rand.FRandRange(0.f, 360.f);
 		Rock.Variant = static_cast<uint8>(Rand.RandRange(0, 1));
 		Rocks.Add(Rock);
 		return true;
 	};
-
-	// 1. Rocks that close a side corridor: a big one in the middle, an ordinary one in each gap beside it
-	for (FCaveCorridor& C : Corridors)
+	auto AnySize = [&Rand]()
 	{
-		if (C.bMain || C.bNarrow || Rand.FRand() > 0.5f)
-		{
-			continue;
-		}
+		const float Q = Rand.FRand();
+		return static_cast<uint8>(Q < 0.5f ? 0 : (Q < 0.85f ? 1 : 2));
+	};
+
+	// 1. Some look out of the walls of the main corridor: there is always something to begin with
+	const FCaveCorridor& Main = Corridors[0];
+	const float Length = LengthOf(Main.Points);
+	for (float Along = HallRadius + 170.f; Along < Length - 260.f; Along += Rand.FRandRange(210.f, 330.f))
+	{
 		FVector Way;
-		const float Length = LengthOf(C.Points);
-		const float From = Rooms[C.From].Radius + 160.f;
-		const float To = Length - Rooms[C.To].Radius - 160.f;
-		const FVector Middle = WalkAlong(C.Points, To > From ? Rand.FRandRange(From, To) : 0.5f * Length, &Way);
-		const FVector2D Across(-Way.Y, Way.X);
-		const int32 First = Rocks.Num();
-		if (Put(FVector2D(Middle), 2, FMath::Max(1.f, (C.HalfWidth + 8.f) / RockRadius[2]), 0.9f))
+		const FVector P = WalkAlong(Main.Points, Along, &Way);
+		const float Side = Rand.FRand() < 0.5f ? -1.f : 1.f;
+		const uint8 Size = AnySize();
+		Put(FVector2D(P) + FVector2D(-Way.Y, Way.X).GetSafeNormal() * Side * (Main.HalfWidth + RockRadius[Size] * 0.3f), Size, Rand.FRandRange(0.88f, 1.1f), 40.f);
+	}
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const float Angle = Rand.FRandRange(0.f, UE_TWO_PI);
+		const uint8 Size = i == 0 ? 2 : 1;
+		Put(FVector2D(Rooms[1].At) + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (Rooms[1].Radius - RockRadius[Size] * 0.4), Size, Rand.FRandRange(0.88f, 1.1f), 10.f);
+	}
+
+	// 2. The treasure room: stones side by side
+	for (const FCaveRoom& Room : Rooms)
+	{
+		if (Room.Kind == ECaveRoom::Loot)
 		{
-			C.bPlugged = true;
-			// Its broad side across the corridor
-			Rocks[First].Yaw = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Across.Y), static_cast<float>(Across.X))) + Rand.FRandRange(-10.f, 10.f);
-			for (const float Side : { -1.f, 1.f })
+			for (int32 i = 0; i < 5; ++i)
 			{
-				Put(FVector2D(Middle) + Across * Side * (C.HalfWidth + 32.f) + FVector2D(Way) * Rand.FRandRange(-45.f, 45.f), 1, Rand.FRandRange(0.95f, 1.15f), 0.45f);
+				const float Angle = FMath::DegreesToRadians(Room.Yaw + 72.f * i);
+				const uint8 Size = i % 5 == 0 ? 2 : (i < 3 ? 1 : 0);
+				Put(FVector2D(Room.At) + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * (Room.Radius - RockRadius[Size] * 0.35), Size, Rand.FRandRange(0.85f, 1.05f), -12.f);
 			}
 		}
 	}
 
-	// 2. Rooms: a big rock at the back, others round the wall. Gas rooms hold the most.
-	for (int32 i = 1; i < Rooms.Num(); ++i)
+	// 3. In the soil, seen only by who digs there
+	int32 Buried = 0;
+	for (int32 Try = 0; Try < 9000 && Buried < Order.BuriedRocks; ++Try)
 	{
-		const FCaveRoom& Room = Rooms[i];
-		if (Room.Kind != ECaveRoom::Room && !IsGasRoom(Room.Kind))
+		const FVector2D At(Rand.FRandRange(static_cast<float>(SoilMin.X), static_cast<float>(SoilMax.X)), Rand.FRandRange(static_cast<float>(SoilMin.Y), static_cast<float>(SoilMax.Y)));
+		const uint8 Size = AnySize();
+		if (SoilEdge(At) < -(RockRadius[Size] + 20.f) && OpenDistance(At) > RockRadius[Size] + 65.f && Put(At, Size, Rand.FRandRange(0.85f, 1.05f), 45.f))
 		{
-			continue;
+			++Buried;
 		}
-		const bool bGas = IsGasRoom(Room.Kind);
-		const FVector2D Middle(Room.At);
-		const int32 Big = bGas ? 2 : (Rand.FRand() < 0.7f ? 1 : 0);
-		const int32 Ordinary = bGas ? 3 : 2;
-		const int32 Small = Rand.RandRange(1, 3);
-		for (int32 n = 0; n < Big + Ordinary + Small; ++n)
-		{
-			const uint8 Size = n < Big ? 2 : (n < Big + Ordinary ? 1 : 0);
-			for (int32 Try = 0; Try < 8; ++Try)
-			{
-				const float Angle = Rand.FRandRange(0.f, UE_TWO_PI);
-				const float Out = Room.Radius - RockRadius[Size] * Rand.FRandRange(0.5f, 1.1f);
-				if (Put(Middle + FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * Out, Size, Rand.FRandRange(0.88f, 1.12f), 0.95f))
-				{
-					break;
-				}
-			}
-		}
-	}
-
-	// 3. Along the corridors, against the walls, until the day has its number
-	struct FSpot { FVector2D At; uint8 Size; };
-	TArray<FSpot> Spots;
-	for (const FCaveCorridor& C : Corridors)
-	{
-		if (C.bNarrow)
-		{
-			continue;
-		}
-		const float Length = LengthOf(C.Points);
-		for (float Along = 200.f; Along < Length - 200.f; Along += Rand.FRandRange(130.f, 260.f))
-		{
-			FVector Way;
-			const FVector P = WalkAlong(C.Points, Along, &Way);
-			const float Side = Rand.FRand() < 0.5f ? -1.f : 1.f;
-			const uint8 Size = Rand.FRand() < 0.45f ? 1 : 0;
-			Spots.Add({ FVector2D(P) + FVector2D(-Way.Y, Way.X) * Side * (C.HalfWidth - (Size == 1 ? 8.f : 14.f)), Size });
-		}
-	}
-	Shuffle(Spots, Rand);
-	for (int32 i = 0; i < Spots.Num() && Rocks.Num() < Order.RockCount; ++i)
-	{
-		Put(Spots[i].At, Spots[i].Size, Rand.FRandRange(0.85f, 1.15f), 1.05f);
 	}
 	NumFixedRocks = Rocks.Num();
 
-	// 4. Loose stones over the corridors, for a day that shakes
-	for (int32 Try = 0; Try < Order.LooseStones * 6 && Rocks.Num() - NumFixedRocks < Order.LooseStones; ++Try)
+	// 4. Loose stones over the main corridor, for a day that shakes
+	for (int32 Try = 0; Try < Order.LooseStones * 8 && Rocks.Num() - NumFixedRocks < Order.LooseStones; ++Try)
 	{
-		const FCaveCorridor& C = Corridors[Rand.RandRange(0, Corridors.Num() - 1)];
-		if (C.bNarrow)
-		{
-			continue;
-		}
 		FVector Way;
-		const FVector P = WalkAlong(C.Points, Rand.FRandRange(200.f, LengthOf(C.Points) - 200.f), &Way);
-		const float Side = (Rand.FRand() < 0.5f ? -1.f : 1.f) * (C.bMain ? Rand.FRandRange(125.f, 185.f) : Rand.FRandRange(20.f, 85.f));
-		if (Put(FVector2D(P) + FVector2D(-Way.Y, Way.X) * Side, 0, Rand.FRandRange(0.7f, 0.95f), 1.1f))
+		const FVector P = WalkAlong(Main.Points, Rand.FRandRange(HallRadius + 150.f, Length), &Way);
+		const float Side = (Rand.FRand() < 0.5f ? -1.f : 1.f) * Rand.FRandRange(125.f, 185.f);
+		const FVector2D At = FVector2D(P) + FVector2D(-Way.Y, Way.X).GetSafeNormal() * Side;
+		const bool bClear = !Rocks.ContainsByPredicate([&At](const FCaveRock& R) { return R.bLoose && FVector2D::Distance(At, FVector2D(R.At)) < 90.0; });
+		if (bClear && Put(At, 0, Rand.FRandRange(0.7f, 0.95f), 8.f))
 		{
 			Rocks.Last().bLoose = true;
 			Rocks.Last().CeilingZ = CeilingAt(Rocks.Last().At);
+		}
+	}
+}
+
+void FDailyCaveLayout::PlaceFinds(FRandomStream& Rand, const FDailyCaveOrder& Order)
+{
+	for (int32 Try = 0; Try < 5000 && Finds.Num() < Order.BuriedFinds; ++Try)
+	{
+		const FVector2D At(Rand.FRandRange(static_cast<float>(SoilMin.X), static_cast<float>(SoilMax.X)), Rand.FRandRange(static_cast<float>(SoilMin.Y), static_cast<float>(SoilMax.Y)));
+		if (SoilEdge(At) < -100.f && OpenDistance(At) > 170.f && !RockNear(At, 60.f) && !Finds.ContainsByPredicate([&At](const FVector& F) { return FVector2D::Distance(At, FVector2D(F)) < 500.0; }))
+		{
+			Finds.Add(FVector(At, FloorZ(At)));
 		}
 	}
 }
@@ -762,142 +710,38 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 		AddProp(ECaveProp::Rail, FTransform(AlongYaw((End - A).GetSafeNormal()), (A + End) * 0.5 + FVector(0.0, 0.0, 1.0), FVector(bBend ? 0.54 : 1.0, 1.0, 1.0)));
 		From += bBend ? RailLength * 0.5f : RailLength;
 	}
-	auto AddCart = [&](const FVector& At, const FVector& Way)
-	{
-		FCaveCart Cart;
-		Cart.At = At;
-		Cart.Rotation = AlongYaw(Way);
-		Carts.Add(Cart);
-	};
 
-	for (FCaveCorridor& C : Corridors)
-	{
-		if (C.bMain || C.bNarrow)
-		{
-			continue;
-		}
-		const float Length = LengthOf(C.Points);
-		C.bTimber = Rand.FRand() < Order.SideTimberChance;
-		if (Rand.FRand() < Order.SideRailChance)
-		{
-			// Abandoned: pieces are missing or torn, and the rails keep clear of the rocks
-			C.bRails = true;
-			for (float Along = 120.f; Along < Length - 120.f; Along += RailLength)
-			{
-				const float Luck = Rand.FRand();
-				FVector Way;
-				const FVector P = WalkAlong(C.Points, Along, &Way);
-				if (Luck < 0.14f || FVector2D(P).Size() < HallRadius)
-				{
-					continue;
-				}
-				float Z = 0.f;
-				FloorAt(FVector2D(P), Z);
-				const FVector At(FVector2D(P), Z + 1.f);
-				FRotator Rot = AlongYaw(Way);
-				Rot.Yaw += Rand.FRandRange(-3.f, 3.f);
-				AddProp(Luck < 0.32f ? ECaveProp::BrokenRail : ECaveProp::Rail, FTransform(Rot, At));
-			}
-		}
-	}
-
-	// Extra carts of the old mine stand on side rails, or lie on their side next to the main track
-	TArray<int32> RailWays;
-	for (int32 i = 0; i < Corridors.Num(); ++i)
-	{
-		if (Corridors[i].bRails)
-		{
-			RailWays.Add(i);
-		}
-	}
-	Shuffle(RailWays, Rand);
-	auto RockNear = [this](const FVector2D& At, float Distance)
-	{
-		return Rocks.ContainsByPredicate([&](const FCaveRock& R) { return !R.bLoose && FVector2D::Distance(At, FVector2D(R.At)) < Distance + RockRadius[R.Size] * R.Scale; });
-	};
-	for (int32 i = 0; i < RailWays.Num() && Carts.Num() < Order.OldCarts; ++i)
-	{
-		const FCaveCorridor& C = Corridors[RailWays[i]];
-		for (int32 Try = 0; Try < 6; ++Try)
-		{
-			FVector Way;
-			const FVector P = WalkAlong(C.Points, LengthOf(C.Points) * Rand.FRandRange(0.3f, 0.7f), &Way);
-			float Z = 0.f;
-			if (!RockNear(FVector2D(P), 60.f) && FloorAt(FVector2D(P), Z))
-			{
-				AddCart(FVector(FVector2D(P), Z + 14.f), Way);
-				if (Rand.FRand() < 0.4f)
-				{
-					// Derailed and tipped against the wall
-					Carts.Last().Rotation.Yaw += 24.f;
-					Carts.Last().Rotation.Roll = 14.f;
-				}
-				break;
-			}
-		}
-	}
-
-	// ---- timber and lanterns of the main gallery ----
-	auto AddLamp = [this](const FVector& At, bool bBlue)
+	// ---- timber and lanterns of the main corridor ----
+	auto AddLamp = [this](const FVector& At, bool bBlue, int32 Place)
 	{
 		AddProp(bBlue ? ECaveProp::BlueLamp : ECaveProp::Lamp, FTransform(At));
-		Lights.Add({ At - FVector(0.0, 0.0, 46.0), bBlue ? ELight::Blue : ELight::Lantern });
+		Lights.Add({ At - FVector(0.0, 0.0, 46.0), bBlue ? ELight::Blue : ELight::Lantern, Place });
 	};
 	int32 Frame = 0;
 	for (float Along = HallRadius + 130.f; Along < TrackLength - 60.f; Along += FMath::Max(300.f, Order.TimberEveryCm) * Rand.FRandRange(0.85f, 1.15f))
 	{
 		FVector Way;
 		const FVector P = OnTrack(Along, &Way);
-		// Not inside the rooms the gallery passes through: the frames fit the corridor only
-		const bool bInRoom = Rooms.ContainsByPredicate([&P](const FCaveRoom& R) { return FVector::Dist2D(R.At, P) < R.Radius + 25.f; });
-		if (bInRoom)
+		if (FVector::Dist2D(Rooms[1].At, P) < Rooms[1].Radius + 25.f)
 		{
-			continue;
+			continue; // the frames fit the corridor only
 		}
-		const FRotator Rot = AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal());
-		AddProp(ECaveProp::Arch, FTransform(Rot, P, FVector(0.8f, 0.63f, 0.80f)));
+		AddProp(ECaveProp::Arch, FTransform(AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal()), P, FVector(0.8f, 0.63f, 0.80f)));
 		if (Frame++ % 2 == 0)
 		{
-			AddLamp(P + FVector(0.0, 0.0, 292.0), false);
-		}
-	}
-	for (const FCaveCorridor& C : Corridors)
-	{
-		if (!C.bTimber)
-		{
-			continue;
-		}
-		const float Length = LengthOf(C.Points);
-		for (float Along = Rooms[C.From].Radius + 110.f; Along < Length - Rooms[C.To].Radius - 90.f; Along += Rand.FRandRange(300.f, 420.f))
-		{
-			FVector Way;
-			const FVector P = WalkAlong(C.Points, Along, &Way);
-			const FVector Across(-Way.Y, Way.X, 0.0);
-			const FRotator Rot = AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal());
-			const float Out = C.HalfWidth - 6.f;
-			if (RockNear(FVector2D(P + Across * Out), 14.f) || RockNear(FVector2D(P - Across * Out), 14.f))
-			{
-				continue;
-			}
-			const float PostHeight = C.Height - 40.f;
-			for (const float Side : { -1.f, 1.f })
-			{
-				AddProp(ECaveProp::Post, FTransform(Rot + FRotator(0.f, 0.f, Side * Rand.FRandRange(0.f, 4.f)), P + Across * Side * Out + FVector(0.0, 0.0, PostHeight * 0.5 - 6.0), FVector(1.f, 1.f, PostHeight / 208.f)));
-			}
-			// The beam runs along its own X
-			AddProp(ECaveProp::Beam, FTransform(Rot + FRotator(Rand.FRandRange(-2.f, 2.f), 90.f, 0.f), P + FVector(0.0, 0.0, PostHeight - 4.0), FVector((Out + 22.f) / 102.f, 1.f, 1.f)));
+			AddLamp(P + FVector(0.0, 0.0, 292.0), false, INDEX_NONE);
 		}
 	}
 
 	// ---- hall: four lanterns, a lever beside the track, some freight ----
 	for (const FVector2D& Corner : { FVector2D(-290.0, -290.0), FVector2D(290.0, 290.0), FVector2D(-290.0, 290.0), FVector2D(290.0, -290.0) })
 	{
-		AddLamp(FVector(Corner, FMath::Min(CeilingAt(FVector(Corner, 0.0)) + 4.f, 440.f)), false);
+		AddLamp(FVector(Corner, FMath::Min(CeilingAt(FVector(Corner, 0.0)) + 4.f, 440.f)), false, INDEX_NONE);
 	}
 	{
 		FVector Way;
 		const FVector P = OnTrack(630.f, &Way);
-		AddProp(ECaveProp::Lever, FTransform(AlongYaw(Way), P + FVector(-Way.Y, Way.X, 0.0) * 118.0));
+		AddProp(ECaveProp::Lever, FTransform(AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal()), P + FVector(-Way.Y, Way.X, 0.0) * 118.0));
 		AddProp(ECaveProp::Crates, FTransform(FRotator(0.f, 20.f, 0.f), FVector(-395.f, 170.f, -4.f)));
 		AddProp(ECaveProp::Sacks, FTransform(FRotator(0.f, 65.f, 0.f), FVector(-400.f, -150.f, -4.f)));
 	}
@@ -906,14 +750,14 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 	if (bStationInRoom)
 	{
 		// From the beam of the front one of the two timber frames that carry the winch
-		AddLamp(FVector(100.0, -184.0, StationZ + 416.f), false);
-		AddLamp(FVector(100.0, 184.0, StationZ + 416.f), false);
+		AddLamp(FVector(100.0, -184.0, StationZ + 416.f), false, INDEX_NONE);
+		AddLamp(FVector(100.0, 184.0, StationZ + 416.f), false, INDEX_NONE);
 	}
 	else
 	{
 		for (const FVector2D& At : { FVector2D(300.0, -235.0), FVector2D(300.0, 235.0), FVector2D(560.0, 0.0) })
 		{
-			AddLamp(FVector(At, StationZ + 335.f), false);
+			AddLamp(FVector(At, StationZ + 335.f), false, INDEX_NONE);
 		}
 	}
 	AddProp(ECaveProp::Crates, FTransform(FRotator(0.f, 200.f, 0.f), FVector(560.f, -215.f, StationZ + 8.f)));
@@ -921,66 +765,127 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 	AddProp(ECaveProp::Post, FTransform(FRotator::ZeroRotator, CallPost + FVector(0.0, 0.0, 78.0), FVector(1.f, 1.f, 0.82f)));
 	AddProp(ECaveProp::Post, FTransform(FRotator::ZeroRotator, CallPost + FVector(0.0, 0.0, StationZ + 78.0), FVector(1.f, 1.f, 0.82f)));
 
-	// ---- places ----
-	for (int32 i = 1; i < Rooms.Num(); ++i)
+	// ---- end of the main corridor ----
 	{
-		const FCaveRoom& Room = Rooms[i];
-		const bool bGas = IsGasRoom(Room.Kind);
-		const FVector2D Middle(Room.At);
-		auto Round = [&](float Out, float Clear, FVector& OutAt, float& OutAngle)
+		const FCaveRoom& Room = Rooms[1];
+		FVector Way;
+		OnTrack(TrackLength, &Way);
+		const float Ahead = FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(Way.Y), static_cast<float>(Way.X)));
+		auto Round = [&](float Angle, float Out)
 		{
-			for (int32 Try = 0; Try < 10; ++Try)
-			{
-				OutAngle = Rand.FRandRange(0.f, UE_TWO_PI);
-				const FVector2D P = Middle + FVector2D(FMath::Cos(OutAngle), FMath::Sin(OutAngle)) * (Room.Radius - Out);
-				bool bFree = !RockNear(P, Clear) && !NearTrack(P, 85.f + Clear);
-				for (const FCaveCorridor& C : Corridors)
-				{
-					if (bFree && (C.From == i || C.To == i))
-					{
-						for (int32 n = 0; n + 1 < C.Points.Num(); ++n)
-						{
-							bFree &= FMath::PointDistToSegment(FVector(P, 0.0), FVector(FVector2D(C.Points[n]), 0.0), FVector(FVector2D(C.Points[n + 1]), 0.0)) > FMath::Min(C.HalfWidth, 150.f) * 0.8f + Clear;
-						}
-					}
-				}
-				float Z = 0.f;
-				if (bFree && FloorAt(P, Z))
-				{
-					OutAt = FVector(P, Z);
-					return true;
-				}
-			}
-			return false;
+			const FVector2D P = FVector2D(Room.At) + FVector2D(FRotator(0.f, Ahead + Angle, 0.f).Vector()) * (Room.Radius - Out);
+			return FVector(P, FloorZ(P) - 3.f);
 		};
-		FVector At;
-		float Angle = 0.f;
-		if (bGas)
+		const FVector Post = Round(78.f, 55.f);
+		const float Yaw = Ahead + 78.f + 180.f; // its arm points into the room
+		AddProp(ECaveProp::LanternPost, FTransform(FRotator(0.f, Yaw, 0.f), Post));
+		Lights.Add({ Post + FRotator(0.f, Yaw, 0.f).RotateVector(FVector(46.0, 0.0, 180.0)), ELight::Lantern, INDEX_NONE });
+		for (const float Angle : { -70.f, 12.f })
 		{
-			float Z = 0.f;
-			FloorAt(Middle, Z);
+			const FVector At = Round(Angle, 40.f);
+			if (!RockNear(FVector2D(At), 60.f))
+			{
+				AddProp(Angle < 0.f ? ECaveProp::Crates : ECaveProp::Sacks, FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(0.9f)));
+			}
+		}
+	}
+
+	// ---- hidden places ----
+	auto AddCart = [this](const FVector2D& At, const FRotator& Rotation, bool bChest)
+	{
+		FCaveCart Cart;
+		Cart.At = FVector(At, FloorZ(At) + (bChest ? -3.f : 10.f));
+		Cart.Rotation = Rotation;
+		Cart.bChest = bChest;
+		Carts.Add(Cart);
+	};
+	for (int32 i = 0; i < Places.Num(); ++i)
+	{
+		if (Places[i].Corridor != INDEX_NONE)
+		{
+			const FCaveCorridor& C = Corridors[Places[i].Corridor];
+			const float Length = LengthOf(C.Points);
+			if (Order.bOldRails)
+			{
+				// Abandoned: pieces are missing or torn
+				for (float Along = 90.f; Along < Length - 60.f; Along += RailLength)
+				{
+					const float Luck = Rand.FRand();
+					FVector Way;
+					const FVector P = WalkAlong(C.Points, Along, &Way);
+					if (Luck < 0.14f)
+					{
+						continue;
+					}
+					FRotator Rot = AlongYaw(Way);
+					Rot.Yaw += Rand.FRandRange(-3.f, 3.f);
+					AddProp(Luck < 0.32f ? ECaveProp::BrokenRail : ECaveProp::Rail, FTransform(Rot, FVector(FVector2D(P), FloorZ(FVector2D(P)) - 2.f)));
+				}
+				FVector Way;
+				const FVector P = WalkAlong(C.Points, Length * Rand.FRandRange(0.35f, 0.65f), &Way);
+				FRotator Rot = AlongYaw(Way);
+				if (Rand.FRand() < 0.4f)
+				{
+					// Derailed and tipped
+					Rot.Yaw += 24.f;
+					Rot.Roll = 14.f;
+				}
+				AddCart(FVector2D(P), Rot, false);
+			}
+			// Old timber
+			for (float Along = 170.f; Along < Length - 100.f; Along += Rand.FRandRange(300.f, 400.f))
+			{
+				FVector Way;
+				const FVector P = WalkAlong(C.Points, Along, &Way);
+				const FVector Across = FVector(-Way.Y, Way.X, 0.0).GetSafeNormal();
+				const FRotator Rot = AlongYaw(FVector(Way.X, Way.Y, 0.0).GetSafeNormal());
+				const float Out = C.HalfWidth - 6.f;
+				const float PostHeight = C.Height - 40.f;
+				for (const float Side : { -1.f, 1.f })
+				{
+					AddProp(ECaveProp::Post, FTransform(Rot + FRotator(0.f, 0.f, Side * Rand.FRandRange(0.f, 4.f)), P + Across * Side * Out + FVector(0.0, 0.0, PostHeight * 0.5 - 6.0), FVector(1.f, 1.f, PostHeight / 208.f)));
+				}
+				// The beam runs along its own X
+				AddProp(ECaveProp::Beam, FTransform(Rot + FRotator(Rand.FRandRange(-2.f, 2.f), 90.f, 0.f), P + FVector(0.0, 0.0, PostHeight - 4.0), FVector((Out + 22.f) / 102.f, 1.f, 1.f)));
+			}
+			// Somebody forgot a lantern at one end
+			FVector Way;
+			const FVector P = WalkAlong(C.Points, 60.f, &Way);
+			const FVector Post = P + FVector(-Way.Y, Way.X, 0.0).GetSafeNormal() * (C.HalfWidth - 45.f);
+			const float Yaw = AlongYaw(Way).Yaw - 60.f;
+			AddProp(ECaveProp::LanternPost, FTransform(FRotator(0.f, Yaw, 0.f), FVector(FVector2D(Post), FloorZ(FVector2D(Post)) - 3.f)));
+			Lights.Add({ Post + FRotator(0.f, Yaw, 0.f).RotateVector(FVector(46.0, 0.0, 180.0)), ELight::Lantern, i });
+			continue;
+		}
+
+		const FCaveRoom& Room = Rooms[Places[i].Room];
+		const FVector2D Middle(Room.At);
+		auto Out = [&](float Angle, float FromWall)
+		{
+			const FVector2D P = Middle + FVector2D(FRotator(0.f, Room.Yaw + Angle, 0.f).Vector()) * (Room.Radius - FromWall);
+			return FVector(P, FloorZ(P) - 3.f);
+		};
+		if (IsGasRoom(Room.Kind))
+		{
 			const bool bQuick = Room.Kind == ECaveRoom::QuickGas;
-			AddProp(bQuick ? ECaveProp::QuickVent : ECaveProp::HeavyVent, FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), FVector(Middle, Z - 3.f)));
-			Lights.Add({ FVector(Middle, Z + 75.f), bQuick ? ELight::QuickVent : ELight::HeavyVent });
+			AddProp(bQuick ? ECaveProp::QuickVent : ECaveProp::HeavyVent, FTransform(FRotator(0.f, Room.Yaw, 0.f), Room.At - FVector(0.0, 0.0, 6.0)));
+			Lights.Add({ Room.At + FVector(0.0, 0.0, 75.0), bQuick ? ELight::QuickVent : ELight::HeavyVent, i });
+			AddProp(ECaveProp::Stalagmites, FTransform(FRotator(0.f, Room.Yaw * 2.f, 0.f), Out(120.f, 25.f), FVector(Rand.FRandRange(0.5f, 0.7f))));
+			AddProp(ECaveProp::Stalagmites, FTransform(FRotator(0.f, Room.Yaw * 3.f, 0.f), Out(-60.f, 20.f), FVector(Rand.FRandRange(0.45f, 0.6f))));
+			continue;
 		}
-		// A lantern stands in every gas room (it burns blue: the warning) and in some of the others
-		if ((bGas || Rand.FRand() < (Room.bMain ? 0.f : 0.3f)) && Round(45.f, 22.f, At, Angle))
+		const FVector Post = Out(180.f, 42.f);
+		const float Yaw = Room.Yaw; // its arm points into the room
+		if (!RockNear(FVector2D(Post), 15.f))
 		{
-			const float Yaw = FMath::RadiansToDegrees(Angle) + 180.f; // its arm points into the room
-			AddProp(bGas ? ECaveProp::BlueLanternPost : ECaveProp::LanternPost, FTransform(FRotator(0.f, Yaw, 0.f), At));
-			Lights.Add({ At + FRotator(0.f, Yaw, 0.f).RotateVector(FVector(46.0, 0.0, 180.0)), bGas ? ELight::Blue : ELight::Lantern });
+			AddProp(ECaveProp::LanternPost, FTransform(FRotator(0.f, Yaw, 0.f), Post));
 		}
-		if (Room.Kind != ECaveRoom::Junction && Round(30.f, 55.f, At, Angle))
+		Lights.Add({ Post + FRotator(0.f, Yaw, 0.f).RotateVector(FVector(46.0, 0.0, 180.0)), ELight::Lantern, i });
+		if (Room.Kind == ECaveRoom::Old)
 		{
-			AddProp(ECaveProp::Stalagmites, FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(Rand.FRandRange(0.6f, 0.95f))));
-		}
-		if (Room.Kind == ECaveRoom::Room && Rand.FRand() < 0.35f && Round(60.f, 50.f, At, Angle))
-		{
-			AddProp(Rand.FRand() < 0.5f ? ECaveProp::Crates : ECaveProp::Sacks, FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(0.9f)));
-		}
-		if (Room.bMain && Order.OldCarts > 0 && Rand.FRand() < 0.6f && Round(40.f, 40.f, At, Angle))
-		{
-			AddProp(Rand.FRand() < 0.5f ? ECaveProp::Lever : ECaveProp::Crates, FTransform(FRotator(0.f, Rand.FRandRange(0.f, 360.f), 0.f), At, FVector(0.9f)));
+			AddCart(FVector2D(Out(0.f, 62.f)), FRotator(0.f, Room.Yaw + 180.f, 0.f), true);
+			AddCart(FVector2D(Out(95.f, 80.f)), FRotator(0.f, Room.Yaw + 20.f, 12.f), false);
+			AddProp(ECaveProp::Sacks, FTransform(FRotator(0.f, Room.Yaw, 0.f), Out(-75.f, 48.f), FVector(0.85f)));
 		}
 	}
 }

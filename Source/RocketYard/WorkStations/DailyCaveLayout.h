@@ -1,36 +1,43 @@
-// Rocket Yard - G-43: the plan of one day's cave. A seed and a few numbers always give the same cave, so the server only
-// sends the seed and every machine digs the same tunnels. No engine objects in here: it can be worked out on any thread.
+// Rocket Yard - G-43 / G-52: the plan of one day's mine. A seed and a few numbers always give the same mine, so the server
+// only sends the seed and what has been dug. No engine objects in here: it can be worked out on any thread.
+// One rule: brown soil is dug, black rock never. Open in the morning are the elevator's hall and one simple main corridor;
+// stones, closed corridors, hidden rooms and gas pockets lie in the soil. Floor, ceiling and the outer edge are black rock.
 #pragma once
 
 #include "CoreMinimal.h"
 
-/** What the plan needs to know about the kind of day */
+/** QuickGas: thin voice, quick body. HeavyGas: deep voice, slow body. Loot: rocks side by side. Old: chest and old cart. */
+enum class ECaveRoom : uint8 { Hall, End, Loot, Old, QuickGas, HeavyGas };
+
+inline bool IsGasRoom(ECaveRoom Kind) { return Kind == ECaveRoom::QuickGas || Kind == ECaveRoom::HeavyGas; }
+
+/** What the plan needs to know about the day and the team */
 struct FDailyCaveOrder
 {
 	int32 Seed = 1;
-	int32 RockCount = 115;
-	int32 GasRooms = 2;
-	int32 OldCarts = 0;
-	/** Chance that a side corridor has old rails */
-	float SideRailChance = 0.f;
-	/** Distance between the timber frames of the main gallery */
+	/** The block of soil on the ground plan (cm); its black edge lies inside */
+	FVector2D Soil = FVector2D(4200.0, 3400.0);
+	TArray<ECaveRoom> HiddenRooms;
+	int32 ClosedWays = 1;
+	int32 BuriedRocks = 40;
+	/** Absurd finds that wait in the soil */
+	int32 BuriedFinds = 2;
+	/** Closed corridors have old rails, and a cart that was left there */
+	bool bOldRails = false;
+	/** Distance between the timber frames of the main corridor */
 	float TimberEveryCm = 700.f;
-	/** Chance that a side corridor is timbered too */
-	float SideTimberChance = 0.f;
 	/** Loose stones in the ceiling, for a day that shakes */
 	int32 LooseStones = 0;
 	/** G-46: the station stands in a room of the map: only its shaft is cut into the rock */
 	bool bStationInRoom = false;
 };
 
-/** One piece of a corridor: a straight line on the ground plan, with the floor's height at both ends */
+/** One piece of a corridor: a straight line on the ground plan */
 struct FCaveSegment
 {
 	FVector2D A = FVector2D::ZeroVector;
 	FVector2D B = FVector2D::ZeroVector;
-	float ZA = 0.f;
-	float ZB = 0.f;
-	float HalfWidth = 130.f;
+	float HalfWidth = 125.f;
 	float Height = 280.f;
 };
 
@@ -38,35 +45,28 @@ struct FCaveCorridor
 {
 	/** Middle of the floor */
 	TArray<FVector> Points;
-	float HalfWidth = 130.f;
+	float HalfWidth = 125.f;
 	float Height = 280.f;
-	int32 From = 0;
-	int32 To = 0;
 	bool bMain = false;
-	bool bNarrow = false;
-	bool bRails = false;
-	bool bTimber = false;
-	bool bPlugged = false;
 };
-
-/** QuickGas: thin voice, quick body. HeavyGas: deep voice, slow body. */
-enum class ECaveRoom : uint8 { Hall, Junction, Room, QuickGas, HeavyGas };
-
-inline bool IsGasRoom(ECaveRoom Kind) { return Kind == ECaveRoom::QuickGas || Kind == ECaveRoom::HeavyGas; }
 
 struct FCaveRoom
 {
 	FVector At = FVector::ZeroVector;
 	float Radius = 200.f;
 	float Height = 300.f;
-	ECaveRoom Kind = ECaveRoom::Junction;
-	int32 Column = 0;
-	int32 Row = 0;
-	int32 Links = 0;
-	bool bMain = false;
+	ECaveRoom Kind = ECaveRoom::Loot;
+	float Yaw = 0.f;
 };
 
-/** A rock that can be broken. Size 0 = small, 1 = ordinary, 2 = big. */
+/** A place in the soil that nobody sees until somebody digs into it: a closed corridor or a hidden room */
+struct FCavePlace
+{
+	int32 Room = INDEX_NONE;
+	int32 Corridor = INDEX_NONE;
+};
+
+/** A stone that can be broken. Size 0 = small, 1 = ordinary, 2 = big. */
 struct FCaveRock
 {
 	FVector At = FVector::ZeroVector;
@@ -77,12 +77,17 @@ struct FCaveRock
 	/** Still in the ceiling at the start of the day; a tremor lets it fall */
 	bool bLoose = false;
 	float CeilingZ = 300.f;
+
+	/** Half its width on the ground */
+	float Radius() const;
 };
 
 struct FCaveCart
 {
 	FVector At = FVector::ZeroVector;
 	FRotator Rotation = FRotator::ZeroRotator;
+	/** An old chest instead of a cart */
+	bool bChest = false;
 };
 
 /** Things that only stand there */
@@ -92,21 +97,43 @@ enum class ECaveProp : uint8
 	Count
 };
 
+/** A piece of soil that is gone: a round column from the floor to the ceiling layer (x, y, radius) */
+using FCaveDig = FVector3f;
+
+/** One vertical line of the ground plan with everything the rock on it depends on; the heights are cheap then */
+struct FCaveColumn
+{
+	FVector2D At = FVector2D::ZeroVector;
+	float Floor = 0.f;
+	/** Distance to what has been dug; < 0 inside */
+	float Dig = 1000.f;
+	/** Distance to the soil; > 0 = black rock */
+	float Edge = 0.f;
+	bool bStation = false;
+	struct FOpen { float Side; float HalfWidth; float Height; float Corner; };
+	TArray<FOpen, TInlineAllocator<16>> Open;
+	bool IsSolid() const { return !bStation && Open.Num() == 0 && Dig > 120.f; }
+};
+
 class FDailyCaveLayout
 {
 public:
 	void Make(const FDailyCaveOrder& Order);
 
 	bool bStationInRoom = false;
-	TArray<FCaveRoom> Rooms; // 0 = the elevator's hall
-	TArray<FCaveCorridor> Corridors;
+	TArray<FCaveRoom> Rooms; // 0 = the elevator's hall, 1 = the end of the main corridor, then the hidden ones
+	TArray<FCaveCorridor> Corridors; // 0 = the main one, then the closed ones
+	TArray<FCavePlace> Places;
 	TArray<FCaveRock> Rocks; // the loose ones come last
 	int32 NumFixedRocks = 0;
-	/** Old carts that only stand there (the one that rolls is an actor of its own, ABrakeCart) */
+	/** On the floor under the soil */
+	TArray<FVector> Finds;
+	/** Old carts and chests that only stand there (the cart that rolls is an actor of its own, ABrakeCart) */
 	TArray<FCaveCart> Carts;
 	TArray<FTransform> Props[static_cast<int32>(ECaveProp::Count)];
 	enum class ELight : uint8 { Lantern, Blue, QuickVent, HeavyVent };
-	struct FLight { FVector At; ELight Kind; };
+	/** Place = shines only when that hidden place is open (INDEX_NONE = always) */
+	struct FLight { FVector At; ELight Kind; int32 Place; };
 	TArray<FLight> Lights;
 	/** Middle of the main track: from the middle of the elevator (0, 0, 0), straight out of its door along +X, downhill to the far end */
 	TArray<FVector> Track;
@@ -114,18 +141,36 @@ public:
 
 	/** Middle of the track after so many centimetres, and its direction */
 	FVector OnTrack(float Along, FVector* OutDirection = nullptr) const;
-	/** The track passes within so many centimetres of a place on the ground plan */
 	/** For every point of the track: -1 or 1 = rock stands in the cart's way on that side */
 	TArray<int8> TightPlaces() const;
+	/** The track passes within so many centimetres of a place on the ground plan */
 	bool NearTrack(const FVector2D& At, float Distance) const;
 
-	/** > 0 inside rock, < 0 in air, about centimetres. Only the listed segments and rooms are looked at. */
-	float RockAt(const FVector& P, const TArray<int32>& NearSegments, const TArray<int32>& NearRooms) const;
+	// ---- the rock ----
+	/** The floor is the same everywhere, so every tunnel meets the others at the right height */
+	float FloorZ(const FVector2D& At) const;
+	/** Distance to the edge of the soil; < 0 = soil, > 0 = black rock */
+	float SoilEdge(const FVector2D& At) const;
+	/** Distance to what is open without digging (hidden places too); < 0 inside */
+	float OpenDistance(const FVector2D& At, bool bHiddenToo = true) const;
+	/** Distance to the edge of a hidden place; < 0 inside */
+	float PlaceDistance(int32 Place, const FVector2D& At) const;
+	FVector PlaceMiddle(int32 Place) const;
+
+	/** What matters within a rectangle of the ground plan */
+	void Gather(const FBox2D& Area, TArray<int32>& OutSegments, TArray<int32>& OutRooms) const;
+	void MakeColumn(const FVector2D& At, const TArray<int32>& NearSegments, const TArray<int32>& NearRooms, TConstArrayView<FCaveDig> Digs, FCaveColumn& Out) const;
+	/** > 0 inside rock, < 0 in air, about centimetres. OutCut = the pick made this surface */
+	float RockIn(const FCaveColumn& Column, float Z, bool* OutCut = nullptr) const;
+	/** Nothing dug */
 	float RockAt(const FVector& P) const;
-	/** Floor of the cave at a place on the ground plan; false = solid rock there */
-	bool FloorAt(const FVector2D& At, float& OutZ) const;
-	/** Segments and rooms that matter within a rectangle of the ground plan, and the heights they span; false = nothing there */
-	bool Gather(const FBox2D& Area, TArray<int32>& OutSegments, TArray<int32>& OutRooms, float& OutLow, float& OutHigh) const;
+	/** How much of the surface is soil: 1 = brown, 0 = black */
+	float SoilPart(const FCaveColumn& Column, float Z) const;
+	/** Height of the ceiling over a place on the floor, nothing dug */
+	float CeilingAt(const FVector& Floor) const;
+
+	FVector2D SoilMin = FVector2D::ZeroVector;
+	FVector2D SoilMax = FVector2D::ZeroVector;
 
 	/** The hall never changes: whoever stands in it keeps standing when a new day begins */
 	static constexpr float HallRadius = 540.f;
@@ -135,22 +180,25 @@ public:
 	static constexpr float StationHeight = 430.f;
 	/** Foot of the post with the call lever, on both floors */
 	static inline const FVector CallPost = FVector(212.0, 205.0, 0.0);
-	/** The ground plan's grid */
-	static constexpr float Spacing = 1400.f;
-	static constexpr int32 Columns = 5;
-	static constexpr int32 Rows = 5;
+	/** Height of a dug tunnel; the ceiling layer over it is black */
+	static constexpr float DigHeight = 252.f;
+	static constexpr float MinX = -750.f;
 
 private:
 	TArray<FCaveSegment> Segments;
-	TArray<int32> AllSegments;
-	TArray<int32> AllRooms;
+	/** First segment of every corridor (and the end) */
+	TArray<int32> SegmentsOf;
 	FVector NoiseShift = FVector::ZeroVector;
+	FVector2D EdgeShift = FVector2D::ZeroVector;
 
-	void AddCorridor(FRandomStream& Rand, int32 From, int32 To, bool bMain, bool bNarrow);
+	int32 AddCorridor(const TArray<FVector2D>& Line, float HalfWidth, float Height, bool bMain);
+	void MakeTrack();
+	void PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Order);
+	void PlaceFinds(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Order);
 	void AddProp(ECaveProp Prop, const FTransform& At) { Props[static_cast<int32>(Prop)].Add(At); }
-	float CeilingAt(const FVector& Floor) const;
+	bool RockNear(const FVector2D& At, float Distance) const;
 	/** Shaft of the elevator and upper station: > 0 inside rock, < 0 in air */
 	float StationRockAt(const FVector& P) const;
 };
