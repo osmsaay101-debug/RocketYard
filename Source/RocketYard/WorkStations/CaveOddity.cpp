@@ -1267,6 +1267,16 @@ void ACaveOddity::ServerTick(float DeltaSeconds, ACH_Prisoner* Holder)
 	}
 }
 
+void ACaveOddity::NewSafeSpot(const FVector& Where, bool bGoThere)
+{
+	SafeSpot = Where;
+	if (bGoThere)
+	{
+		SetActorLocation(Where, false, nullptr, ETeleportType::TeleportPhysics);
+		Loosen(FVector::ZeroVector);
+	}
+}
+
 void ACaveOddity::TickLoose(float DeltaSeconds)
 {
 	const FVector At = GetActorLocation();

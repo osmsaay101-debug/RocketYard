@@ -139,7 +139,7 @@ ADailyCave::ADailyCave()
 	GaugeNeedle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DigGaugeNeedle"));
 	GaugeNeedle->SetupAttachment(GaugeMesh);
 	GaugeNeedle->SetStaticMesh(Mesh(TEXT("/Game/Art/CaveFinds/SM_DigGauge_Needle.SM_DigGauge_Needle")));
-	GaugeNeedle->SetRelativeLocation(FVector(14.f, 0.f, 155.f));
+	GaugeNeedle->SetRelativeLocation(FVector(9.f, 0.f, 150.f)); // the axle of the dial
 	GaugeNeedle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	// G-46: the rope the cage hangs from, and the winch over it where the station stands in a room of the map
@@ -437,7 +437,7 @@ void ADailyCave::NewDay(int32 Day, bool bQuiet)
 	}
 	ShownBroken = State.Broken;
 	ShownFallen = State.Fallen;
-	if (MineCart)
+	if (MineCart && !bQuiet) // a quiet change finds it in the cage, maybe with a load
 	{
 		MineCart->ResetForDay();
 	}
@@ -496,9 +496,11 @@ void ADailyCave::BringEverybodyToHall()
 	}
 	for (TActorIterator<ACaveOddity> It(GetWorld()); It; ++It)
 	{
-		if (!It->GetAttachParentActor() && IsInCave(It->GetActorLocation(), true))
+		// Also what is carried or stands in the cage may have its last safe place in a tunnel of yesterday
+		const bool bLiesBelow = !It->GetAttachParentActor() && IsInCave(It->GetActorLocation(), true);
+		if (bLiesBelow || IsInCave(It->GetSafeSpot(), true))
 		{
-			It->SetActorLocation(Spot(Next++) - FVector(0.0, 0.0, 40.0), false, nullptr, ETeleportType::TeleportPhysics);
+			It->NewSafeSpot(Spot(Next++) - FVector(0.0, 0.0, 40.0), bLiesBelow || (!It->GetAttachParentActor() && It->GetActorLocation().Z < GetActorLocation().Z - 1000.0));
 		}
 	}
 }
@@ -1128,7 +1130,7 @@ void ADailyCave::TickWorks(float Time)
 	if (!FMath::IsNearlyEqual(Percent, ShownPercent, 0.02f))
 	{
 		ShownPercent = Percent;
-		GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, GaugeSweep * 0.01f * Percent));
+		GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -GaugeSweep * 0.01f * Percent));
 	}
 	const float Tip = Time - Works.TipStart;
 	const float Raised = Tip < TipUp ? FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Tip / TipUp, 0.f, 1.f), 2.f) : 1.f - FMath::SmoothStep(TipUp + TipWait, TipUp + TipWait + TipDown, Tip);
@@ -1282,7 +1284,7 @@ void ADailyCave::AddDig(const FCaveDig& Dig, bool bNow)
 	}
 	for (int32 i = 0; i < Layout->Places.Num(); ++i)
 	{
-		if (!IsOpen(i) && Layout->PlaceDistance(i, At) < Dig.Z - 6.f)
+		if (!IsOpen(i) && Layout->PlaceDistance(i, At) < Dig.Z + 35.f) // both walls are rough outwards: they meet a little before their planned lines do
 		{
 			OpenPlace(i, bNow);
 		}
@@ -1613,7 +1615,7 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
 			FindTaken[i] = true;
 			if (OddBag.Num() > 0)
 			{
-				const FVector Where = GetActorTransform().TransformPosition(Layout->Finds[i] + FVector(0.0, 0.0, 70.0));
+				const FVector Where = GetActorTransform().TransformPosition(FVector(At, Layout->FloorZ(At) + 70.f)); // where the soil is surely gone
 				if (const ACaveOddity* Odd = ACaveOddity::Pop(GetWorld(), OddBag.Pop(), Where, Toss))
 				{
 					Multicast_Prize(Where, false);
@@ -1792,6 +1794,8 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 	UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
 	if (!Stash)
 	{
+		// He left while the rock was still showing what it had: the soil gives the stone to the others
+		StoneGiven = FMath::Max(0, StoneGiven - Stone);
 		return;
 	}
 	FString Text;
@@ -1863,17 +1867,9 @@ void ADailyCave::ServerStep()
 	++StepCount;
 	if (!bTouched && StepCount % 8 == 0 && MineCart && MineCart->IsInCage() && !IsLiftMoving() && &TeamRow(PlayersNow()) != &TeamRow(State.Team))
 	{
-		// Prisoners joined or left before anybody began: the mine gets their size
-		bool bSomebodyBelow = false;
-		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
-		{
-			bSomebodyBelow |= IsInCave(It->GetActorLocation(), true);
-		}
-		if (!bSomebodyBelow)
-		{
-			NewDay(State.Day, true);
-			return;
-		}
+		// Prisoners joined or left before anybody went in: the mine gets their size
+		NewDay(State.Day, true);
+		return;
 	}
 	const float Time = Now();
 	ServerTremor(Time);
@@ -1900,6 +1896,7 @@ void ADailyCave::ServerGas()
 	{
 		ACH_Prisoner* P = *It;
 		const bool bInCave = IsInCave(P->GetActorLocation(), false);
+		bTouched |= bInCave && IsInCave(P->GetActorLocation(), true);
 		UCOMP_PrisonerStash* Stash = P->GetStashComponent();
 		if (Stash && bInCave && !Stash->bIsInsideCave)
 		{
@@ -2592,7 +2589,7 @@ FString ADailyCave::Debug_DigLine(const TArray<FVector>& Line)
 	TickGas(Now() + 10.f);
 	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * Settings().FullPart), 0.f, 100.f));
 	ShownPercent = State.Percent;
-	GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, GaugeSweep * 0.01f * ShownPercent));
+	GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -GaugeSweep * 0.01f * ShownPercent));
 	return FString::Printf(TEXT("%d blows, %d percent, %d chunks: shape %.2f ms, show with collision %.2f ms each, most triangles %d"), Blows, State.Percent, Num, 1000.0 * Shaping0 / FMath::Max(1, Num), 1000.0 * Showing / FMath::Max(1, Num), Most);
 }
 

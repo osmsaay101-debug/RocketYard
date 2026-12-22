@@ -125,6 +125,9 @@ public:
 	FName GetRow() const { return RowName; }
 	int32 GetValue() const { return Info.Value; }
 	FString GetFindName() const { return Info.DisplayName; }
+	FVector GetSafeSpot() const { return SafeSpot; }
+	/** Server: where it comes back to when it gets lost; bGoThere = it moves there now */
+	void NewSafeSpot(const FVector& Where, bool bGoThere);
 
 	/** [E] on a find that lies there: into both hands */
 	virtual void Interact_Implementation(AController* Interactor) override;
