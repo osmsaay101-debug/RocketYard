@@ -2396,6 +2396,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir: aynı anda kazma, sonradan katılan, gün değişimi, ödüller, eşyalar).
   - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi. Eşyaların elde duruşu, megafonun konuşurken menzil değiştirmesi ve klozete oturma oyunda bakılmalı.
 
+- [ ] **G-53** Roket baştan: iskeletle başlar, kaçakçıdan alınan 12 parçayla büyür, 8 sandalye takılıp çıkarılır — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-53-yeni-roket
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `Escape/RocketCabinDoor.*`, `Core/RocketYardTypes.h`, `Core/RY_SaveGame.h`, `Environment/RocketLaunchFXController.*`, `AI_And_Events/BlackMarketShipBase.*` (G-50 bittikten sonra), `UI/TaskScreen/RYTaskRocket*`, roketi gösteren arayüzler, `Content/Data/DT_RocketParts`, `DT_BlackMarket`, `Content/Art/Rocket`, `Map_Island_Main`, `Tools`.
+  - **Sorun:** (2026-12-22, kullanıcı) Roketin modeli eski ve dağınık. Koğuş yenilenirken kullanılan detayda baştan yapılsın, basit bir iskeletle başlasın ve üstüne parça takıldıkça gelişsin.
+  - **Yapılacak:** Önce konsept (`docs/tasarim/roket.md`), kullanıcı onaylamadan modelleme ve kod başlamaz. Sonra: ilk günden duran iskelet, kaçakçıdan alınan ve tek tek takılan parçalar, en fazla 8 takılıp çıkarılabilen sandalye.
+  - **Bitti sayılır:**
+    - [ ] Konsept kullanıcı tarafından onaylandı.
+    - [ ] Derleme geçiyor.
+    - [ ] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
+    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
