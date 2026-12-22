@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "WorkStations/BrakeCart.h"
+#include "Activities/DormFixture.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerTools.h"
@@ -65,6 +66,16 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				RawPrompt = ABrakeCart::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
 				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
+			// G-47: on a dorm bed or toilet
+			if (!bShowPrompt)
+			{
+				if (const ADormFixture* FromSeat = ADormFixture::UsableFromSeat(Cast<ACH_Prisoner>(PC->GetPawn())))
+				{
+					RawPrompt = IInteractableInterface::Execute_GetInteractPrompt(FromSeat);
+					bShowPrompt = !RawPrompt.IsEmpty();
+				}
 			}
 
 			// G-18: while a station is worked by hand its mini-game panel says it all: no interact card over it

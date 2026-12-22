@@ -2341,9 +2341,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Koğuş sade duruyor ve içindeki eşyalarla hiçbir şey yapılamıyor.
   - **Yapılacak:** Tuvalete oturulur, yatağa yatılır; lavabo ve diğer eşyalar [E] ile çalışır. Binanın iç ve dış yüzeyleri ile eşyalar daha detaylı kaplama ve model alır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü. (8 bakışın ortalaması 1080p: önce 5,93 ms, sonra 6,59 ms; lambalar ve eşyalar dahil)
     - [ ] Oyunda denendi (host ve misafir: oturma, yatma, kalkma, lavabo).
+  - ⚠️ Kısmen: yatma, oturma, kalkma, musluk, kağıt ve lamba oyunda host ve misafirle denenmedi; sesler kulakla dinlenmedi. Bunları kullanıcı deneyecek.
 
 - [ ] **G-48** Volkan odalarındaki eski kazılabilir duvarlar kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-48-eski-duvarlar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior`, `Content/Art/Cave/SM_Cave_ChamberWalls`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.

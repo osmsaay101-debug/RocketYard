@@ -52,6 +52,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveCart();
 
+	/** G-47: [Space] gets up from a dorm bed or toilet */
+	UFUNCTION(Server, Reliable)
+	void Server_LeaveDormSeat();
+
 	UFUNCTION(Server, Reliable)
 	void Server_UseBall();
 

@@ -39,7 +39,10 @@ enum class ERYSeatPose : uint8
 	/** G-21: a stool (the arm wrestle table): plays the clip that leans over it (G-32) */
 	Stool,
 	/** G-45: stands (the brakeman's step of the mine cart): held in place, the ordinary standing animation */
-	Stand
+	Stand,
+	/** G-47: on the toilet chair of a dorm cell / on his back on the prison bed */
+	Toilet,
+	Bed
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
@@ -351,6 +354,9 @@ protected:
 	/** G-21: this machine has set the body up for a seat (no collision, no movement tick) and owes the teardown; decided
 	 *  from SeatState alone, so a replicated attachment arriving first or a seat that is destroyed first never skips it */
 	bool bSeatApplied = false;
+
+	/** G-47: the first-person camera sits at the eye of a dorm bed / toilet now */
+	bool bDormEye = false;
 	/** G-21: the body's pose ticks on its own while seated (a remote client sends no moves from a seat, and the server's
 	 *  copy of its body would otherwise freeze in the last pose); the mesh's own setting comes back on getting up */
 	bool bSeatSavedAutonomousTickPose = false;
