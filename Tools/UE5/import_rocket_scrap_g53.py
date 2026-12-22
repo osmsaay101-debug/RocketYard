@@ -16,6 +16,7 @@ import unreal
 SRC = unreal.SystemLibrary.get_project_directory() + "SourceArt/Art/Rocket/Scrap/"
 DEST = "/Game/Art/Rocket/Scrap"
 PARENT = "/Game/Art/DormIsland/Materials/M_Dorm_Baked"
+GLOW = "/Game/Art/Lighting/M_NightGuide_Glow"
 EAL, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 BIG = ((1.0, 1.0), (0.50, 0.55), (0.22, 0.25), (0.08, 0.10))
@@ -24,6 +25,9 @@ SMALL = ((1.0, 1.0), (0.45, 0.22), (0.15, 0.08), (0.06, 0.03))
 MESHES = {
     "SM_RocketScrap_Frame": (BIG, 24, 2048, 1024),
     "SM_RocketScrap_Floor": (BIG, 1, 2048, 1024),
+    "SM_RocketScrap_Pad": (((1.0, 1.0), (0.45, 0.30), (0.15, 0.10)), 2, 2048, 1024),
+    "SM_RocketScrap_WorkLamp": (SMALL, 2, 1024, 512),
+    "SM_RocketScrap_WorkLampPane": (((1.0, 1.0),), 0, 0, 0),
     "SM_RocketChair_Wood": (SMALL, 2, 1024, 512),
     "SM_RocketChair_Fold": (SMALL, 2, 1024, 512),
     "SM_RocketChair_Plastic": (SMALL, 2, 1024, 512),
@@ -87,7 +91,7 @@ def do_import(only):
     for n, (lods, hulls, size, orm) in MESHES.items():
         if only and n not in only:
             continue
-        mat = baked_set(n[3:], size, orm)
+        mat = baked_set(n[3:], size, orm) if size else unreal.load_asset(GLOW)
         o = unreal.FbxImportUI()
         o.import_mesh, o.import_textures, o.import_materials, o.import_as_skeletal = True, False, False, False
         d = o.static_mesh_import_data
@@ -98,11 +102,12 @@ def do_import(only):
         mesh = task(SRC + n + ".fbx", DEST, n, o)
         for i in range(len(mesh.static_materials)):
             mesh.set_material(i, mat)
-        opt = unreal.StaticMeshReductionOptions()
-        opt.auto_compute_lod_screen_size = False
-        opt.reduction_settings = [unreal.StaticMeshReductionSettings(p, s) for p, s in lods]
-        sm.set_lods(mesh, opt)
-        sm.set_lod_screen_sizes(mesh, [s for _, s in lods])
+        if len(lods) > 1:
+            opt = unreal.StaticMeshReductionOptions()
+            opt.auto_compute_lod_screen_size = False
+            opt.reduction_settings = [unreal.StaticMeshReductionSettings(p, s) for p, s in lods]
+            sm.set_lods(mesh, opt)
+            sm.set_lod_screen_sizes(mesh, [s for _, s in lods])
         if not hulls:
             sm.remove_collisions(mesh)
         mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_DEFAULT)

@@ -1,0 +1,130 @@
+"""G-53: pictures and drawing time of the new rocket in the silo, without opening the game. The map is changed in memory only, never saved.
+
+  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,flat,old] [yaw=180]"
+  sets: new = the scrap rocket, flat = the same without lamp shadows, old = what is on the map now; all after one loading. yaw: which way the door looks, 0 = towards +Y, 180 = towards the tunnel.
+"""
+import math
+import sys
+import time
+
+import unreal
+
+opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
+PAD = unreal.Vector(-1800, 10000, float(opt.get("z", 185)))
+YAW = float(opt.get("yaw", 180))
+# camera and target in cm from the middle of the pad, before the yaw; field of view
+VIEWS = {
+    "front": ((230, 730, 110), (0, 0, 320), 76),
+    "right": ((700, 560, 120), (0, 0, 330), 70),
+    "back": ((-420, -640, 130), (0, 0, 330), 75),
+    "floor": ((-130, 330, 420), (20, -60, 225), 75),
+    "seats": ((0, 60, 385), (60, -150, 230), 90),
+    "wood": ((-260, 300, 110), (-60, 60, 110), 60),
+}
+if "only" in opt:
+    VIEWS = {k: VIEWS[k] for k in opt["only"].split(",")}
+unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
+world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
+actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
+S = "/Game/Art/Rocket/Scrap/"
+C, SN = math.cos(math.radians(YAW)), math.sin(math.radians(YAW))
+
+
+def log(m):
+    unreal.log_warning("VV [G53] " + m)
+
+
+def at(x, y, z):
+    return unreal.Vector(PAD.x + C * x - SN * y, PAD.y + SN * x + C * y, PAD.z + z)
+
+
+OLD, NEW, LAMPS = [], [], []
+for a in actors.get_all_level_actors():
+    l = a.get_actor_location()
+    if (l - PAD).length() > 1900 and "Rocket" not in a.get_actor_label():
+        continue
+    ms = [m for m in a.get_components_by_class(unreal.StaticMeshComponent) if m.static_mesh]
+    if "dump" in opt:
+        o, e = a.get_actor_bounds(False)
+        log("DD %s | %s | %s | %.0f %.0f %.0f yaw %.0f | mid %.0f %.0f %.0f ext %.0f %.0f %.0f" % (
+            a.get_actor_label(), a.get_class().get_name(), ",".join(m.static_mesh.get_name() for m in ms)[:120], l.x, l.y, l.z, a.get_actor_rotation().yaw, o.x, o.y, o.z, e.x, e.y, e.z))
+    for m in ms:
+        if m.static_mesh.get_name() in ("SM_Rocket_LaunchPad", "SM_Rocket_Flyer", "SM_Rocket_Full", "SM_Rocket_Stage1_Frame", "SM_Rocket_Stage2_Hull"):
+            OLD.append(m)
+
+
+def put(name, p, yaw=0.0, mat=None):
+    a = actors.spawn_actor_from_class(unreal.StaticMeshActor, p, unreal.Rotator(yaw=YAW + yaw))
+    m = a.static_mesh_component
+    m.set_mobility(unreal.ComponentMobility.MOVABLE)
+    m.set_static_mesh(unreal.load_asset(S + name))
+    if mat:
+        m.set_material(0, unreal.load_asset(S + mat))
+    NEW.append(m)
+
+
+put("SM_RocketScrap_Frame", at(0, 0, 0))
+put("SM_RocketScrap_Floor", at(0, 0, 0))
+put("SM_RocketScrap_Pad", at(0, 0, 0))
+for x, y, lumens in ((395, 235, 480), (-400, 200, 230)):  # the lamps look at the rocket; only the strong one throws shadows
+    yaw = math.degrees(math.atan2(-y, -x)) + 90  # their front is -Y in Unreal
+    put("SM_RocketScrap_WorkLamp", at(x, y, -65), yaw)
+    put("SM_RocketScrap_WorkLampPane", at(x, y, -65), yaw)
+    if opt.get("lamps") != "0":
+        r = math.hypot(x, y)
+        p = at(x - x / r * 14, y - y / r * 14, 131)
+        l = actors.spawn_actor_from_class(unreal.SpotLight, p, unreal.MathLibrary.find_look_at_rotation(p, at(0, 0, 300)))
+        s = l.get_component_by_class(unreal.SpotLightComponent)
+        s.set_mobility(unreal.ComponentMobility.MOVABLE)
+        s.set_editor_properties({"intensity_units": unreal.LightUnits.LUMENS, "intensity": lumens * float(opt.get("light", 1)), "attenuation_radius": 1100.0, "source_radius": 6.0,
+                                 "outer_cone_angle": 58.0, "inner_cone_angle": 30.0, "cast_shadows": lumens > 300, "max_draw_distance": 4500.0, "max_distance_fade_range": 800.0})
+        s.set_light_color(unreal.LinearColor(1.0, 0.86, 0.66))
+        LAMPS.append(s)
+KIND = [("Wood", 0), ("School", 1), ("Plastic", 0), ("Fold", 0), ("School", 0), ("Wood", 1), ("Plastic", 0), ("Fold", 1)]
+for k, (n, v) in enumerate(KIND):
+    if k in (1, 6):  # two spots stay empty, those chairs stand on the pad
+        put("SM_RocketChair_" + n, at(250, -40 + 24 * k, 0), 40 * k, "MI_RocketChair_%s_B" % n if v else None)
+        continue
+    an = -math.pi / 2 + 0.66 + k * (2 * math.pi - 1.32) / 7
+    put("SM_RocketChair_" + n, at(118 * math.cos(an), -118 * math.sin(an), 208), -math.degrees(an + math.pi / 2) + (k * 37) % 13 - 6, "MI_RocketChair_%s_B" % n if v else None)
+cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 0))
+c = cap.capture_component2d
+c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
+c.set_editor_property("always_persist_rendering_state", True)
+RL = unreal.RenderingLibrary
+big = RL.create_render_target2d(world, 1600, 1000, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
+c.texture_target = big
+for which in opt.get("sets", "new").split(","):
+    for m in OLD:
+        m.set_visibility(which == "old")
+    for m in NEW + LAMPS:
+        m.set_visibility(which != "old")
+    for m in LAMPS:
+        m.set_cast_shadows(which == "new" and m is LAMPS[0])
+    unreal.AutomationLibrary.finish_loading_before_screenshot()
+    total = 0.0
+    for name, (a, b, fov) in VIEWS.items():
+        a, b = at(*a), at(*b)
+        cap.set_actor_location_and_rotation(a, unreal.MathLibrary.find_look_at_rotation(a, b), False, False)
+        c.fov_angle = fov
+        for _ in range(10):
+            c.capture_scene()
+        unreal.AutomationLibrary.finish_loading_before_screenshot()
+        best = 0.0
+        if opt.get("time") != "0":
+            runs = []
+            for _ in range(3):
+                RL.read_render_target_pixel(world, big, 0, 0)
+                t = time.perf_counter()
+                for _ in range(15):
+                    c.capture_scene()
+                RL.read_render_target_pixel(world, big, 0, 0)
+                runs.append((time.perf_counter() - t) / 15 * 1000)
+            best = min(runs)
+            total += best
+        if "out" in opt:
+            for _ in range(12):
+                c.capture_scene()
+            RL.export_render_target(world, big, opt["out"], "%s_%s.png" % (which, name))
+        log("%s %-9s %6.2f ms" % (which, name, best))
+    log("%s mean      %6.2f ms" % (which, total / len(VIEWS)))

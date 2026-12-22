@@ -19,7 +19,7 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 G = {}
-GAME = "bake" in ARG  # bake=frame|floor|chairs: the version for Unreal instead of pictures
+GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1: the version for Unreal instead of pictures
 Part.lite = GAME
 
 # ---- the outline ------------------------------------------------------------------------------------------------------------
@@ -849,7 +849,97 @@ def disc(r, z0, z1, n=12):
     return [(r * math.cos(k * TAU / n), r * math.sin(k * TAU / n), z) for k in range(n) for z in (z0, z1)]
 
 
+def slab(a, half, z0, z1, inner=None):
+    """A cast slab with broken edges. inner: half size of the slab that stands on it, nothing is made under that."""
+    sd, n = a.u(0, 99), 34
+    side_ = [(-1 + 2 * i / n, -1) for i in range(n)] + [(1, -1 + 2 * i / n) for i in range(n)] + [(1 - 2 * i / n, 1) for i in range(n)] + [(-1, 1 - 2 * i / n) for i in range(n)]
+
+    def ring(z, inset, chip):
+        out = []
+        for x, y in side_:
+            k = max(0.0, noise.noise((x * half * 1.3 + sd, y * half * 1.3, 0)) - 0.12) * chip + 0.012 * abs(noise.noise((x * half * 6, y * half * 6, sd))) * (chip > 0)
+            corner = max(0.0, abs(x) + abs(y) - 1.93) * half * 0.5
+            q = 1 - (inset + k + corner) / half
+            out.append(Vector((x * half * q, y * half * q, z)))
+        return out
+    t = bmesh.new()
+    rs = [ring(z0, -0.015, 0), ring(z1 - 0.10, 0.0, 0.05), ring(z1 - 0.045, 0.012, 0.20), ring(z1 - 0.004, 0.035, 0.34)]
+    if inner:
+        rs.append([Vector((x * inner, y * inner, z1)) for x, y in side_])
+    R = [[t.verts.new(p) for p in r] for r in rs]
+    m = len(side_)
+    for i, (A, B) in enumerate(zip(R, R[1:])):
+        for k in range(m):
+            t.faces.new((A[k], A[(k + 1) % m], B[(k + 1) % m], B[k])).smooth = i > 2
+    if not inner:
+        t.faces.new(R[-1])
+    a.add(t, "slab")
+
+
+def pad():
+    """The concrete under the rocket: two steps of 32 cm. Its top is z = 0, the silo's floor -0.65."""
+    a = Part("SM_RocketScrap_Pad", 61)
+    slab(a, 3.40, -0.68, -0.325, inner=2.55)
+    slab(a, 3.05, -0.40, 0.0)
+    for x, y in ((1, 1), (-1, 1), (1, -1), (-1, -1)):  # an anchor plate with a ring in every corner
+        c = Vector((x * 2.52, y * 2.52, 0.004))
+        a.box((0.26, 0.26, 0.012), c, "steel_rusty", rot=(0, 0, a.u(-0.06, 0.06)), bevel=0)
+        for i, j in ((1, 1), (-1, 1), (1, -1), (-1, -1)):
+            a.bolt(c + Vector((i * 0.09, j * 0.09, 0.006)), r=0.016)
+        a.tube([c + Vector((0.065 * math.cos(k * TAU / 10), 0.065 * math.sin(k * TAU / 10), 0.018)) for k in range(10)], 0.012, "steel_rusty", segs=6, closed=True)
+    for x, y, r in ((3.33, 0.9, 0.0), (3.35, 1.05, 0.2), (-1.3, 3.34, 1.6), (-3.33, -1.7, 3.1)):  # iron that came out where the edge broke off
+        d = Vector((math.cos(r), math.sin(r), 0))
+        a.tube([Vector((x, y, -0.40)) - d * 0.12, Vector((x, y, -0.395)) + d * 0.06, Vector((x, y, -0.36)) + d * 0.15 + UP * a.u(0, 0.06)], 0.009, "steel_rusty", segs=6)
+    return a
+
+
+def worklamp():
+    """A site lamp on a tripod. It shines along +Y, 0.35 rad down; the pane itself is its own little mesh."""
+    a = Part("SM_RocketScrap_WorkLamp", 62)
+    for k in range(3):
+        an = TAU * k / 3 + PI / 6
+        a.tube([(0, 0, 0.64), (0.40 * math.cos(an), 0.40 * math.sin(an), 0.015)], 0.014, "sign_yellow", segs=8)
+        a.tube([(0, 0, 0.30), (0.215 * math.cos(an), 0.215 * math.sin(an), 0.315)], 0.007, "steel_rusty", segs=5)
+        a.wrap((0.39 * math.cos(an), 0.39 * math.sin(an), 0.03), (math.cos(an), math.sin(an), -1.6), 0.016, 0.05, "rubber")
+    a.tube([(0, 0, 0.26), (0, 0, 1.80)], 0.018, "tin_dead", segs=10)
+    a.cyl(0.032, 0.07, (0, 0, 0.66), "sign_yellow", segs=12, bevel=0.004)
+    a.wrap((0, 0, 1.25), UP, 0.018, 0.12, "tape_grey")
+    a.tube([(-0.19, 0, 1.96), (-0.19, 0, 1.80), (0.19, 0, 1.80), (0.19, 0, 1.96)], 0.010, "steel_rusty", segs=7, smooth_path=2)
+    with a.at((0, 0, 1.96), (-0.35, 0, 0)):
+        a.box((0.32, 0.12, 0.24), (0, -0.01, 0), "steel_dark", bevel=0.010, segs=2)
+        for i in range(7):
+            a.box((0.012, 0.045, 0.20), (-0.12 + i * 0.04, -0.09, 0), "steel_dark", bevel=0)
+        for s in (-1, 1):
+            a.box((0.34, 0.05, 0.012), (0, 0.065, s * 0.122), "sign_yellow", bevel=0)
+            a.box((0.012, 0.05, 0.25), (s * 0.165, 0.065, 0), "sign_yellow", bevel=0)
+            a.cyl(0.022, 0.03, (s * 0.18, 0, 0), "steel_rusty", rot=(0, PI / 2, 0), segs=10)
+        for i in range(5):
+            a.tube([(-0.12 + i * 0.06, 0.088, -0.118), (-0.12 + i * 0.06, 0.088, 0.118)], 0.004, "steel_rusty", segs=4)
+        a.tube([(-0.155, 0.088, 0), (0.155, 0.088, 0)], 0.004, "steel_rusty", segs=4)
+    a.tube([(0.02, -0.08, 1.90), (0.05, -0.10, 1.6), (0.03, -0.03, 1.2), (0.035, 0.0, 0.7), (0.05, -0.12, 0.3), (0.10, -0.30, 0.012), (0.36, -0.52, 0.012)], 0.007, "rubber", segs=5, smooth_path=4)
+    return a
+
+
+def lamppane():
+    with_ = Matrix.Translation((0, 0, 1.96)) @ Euler((-0.35, 0, 0)).to_matrix().to_4x4()
+    me = bpy.data.meshes.new("SM_RocketScrap_WorkLampPane")
+    me.from_pydata([with_ @ Vector((x, 0.056, z)) for x, z in ((0.155, -0.115), (-0.155, -0.115), (-0.155, 0.115), (0.155, 0.115))], [], [(0, 1, 2, 3)])
+    me.uv_layers.new()
+    ob = bpy.data.objects.new(me.name, me)
+    sc.collection.objects.link(ob)
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.export_scene.fbx(filepath=os.path.join(kit.ROOT, "SourceArt", "Art", "Rocket", "Scrap", me.name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS",
+                             axis_forward="X", axis_up="Z", mesh_smooth_type="FACE", bake_anim=False)
+
+
 def bake(what):
+    if what == "pad":
+        return pad().bake(2048, [[(x, y, z) for x in (-h, h) for y in (-h, h) for z in (z0, z1)] for h, z0, z1 in ((3.38, -0.68, -0.325), (3.02, -0.40, 0.0))])
+    if what == "lamp":
+        lamppane()
+        bpy.data.objects.remove(bpy.context.view_layer.objects.active)
+        return worklamp().bake(1024, [[(x, y, z) for x in (-0.06, 0.06) for y in (-0.06, 0.06) for z in (0, 1.8)], [(x, y, z) for x in (-0.19, 0.19) for y in (-0.12, 0.10) for z in (1.80, 2.10)]])
     if what in ("frame", "floor"):
         frame, floor = skeleton()
         if what == "frame":
@@ -870,6 +960,29 @@ def bake(what):
             os.remove(os.path.join(kit.OUT, a.name + ".fbx"))
 
 
+
+def old_slab():
+    """Cast in four fields, oil and damp soaked in over the years."""
+    def soaked(n, pos):
+        v = n("ShaderNodeTexNoise", {"Vector": pos, "Scale": 0.75, "Detail": 10.0, "Roughness": 0.62})
+        return n("ShaderNodeMapRange", {"Value": v, "From Min": 0.50, "From Max": 0.64, "To Max": 0.62})
+
+    def pale(n, pos):
+        v = n("ShaderNodeTexNoise", {"Vector": n("ShaderNodeVectorMath", {0: pos, 1: (7.3, 2.1, 0)}, operation="ADD"), "Scale": 1.4, "Detail": 12.0, "Roughness": 0.7})
+        return n("ShaderNodeMapRange", {"Value": v, "From Min": 0.56, "From Max": 0.66, "To Max": 0.5})
+
+    def joints(n, pos):
+        x = n("ShaderNodeSeparateXYZ", {0: pos}, 0)
+        y = n("ShaderNodeSeparateXYZ", {0: pos}, 1)
+        d = n("ShaderNodeMath", {0: n("ShaderNodeMath", {0: x}, operation="ABSOLUTE"), 1: n("ShaderNodeMath", {0: y}, operation="ABSOLUTE")}, operation="MINIMUM")
+        return n("ShaderNodeMapRange", {"Value": d, "From Min": 0.012, "From Max": 0.006, "To Max": 0.85})
+    overlay("slab", "#A29B8D", pale)
+    overlay("slab", "#37322B", soaked)
+    overlay("slab", "#211D19", joints)
+    cracks("slab", 0.9, 0.010)
+
+
+old_slab()
 if GAME:
     bake(ARG["bake"])
     ob = bpy.context.view_layer.objects.active
@@ -890,7 +1003,6 @@ def stripes(mat, colour, pitch):  # ticking
     overlay(mat, colour, mask)
 
 
-cracks("slab", 0.9, 0.010)
 stripes("mattress", "#4B5C70", 0.085)
 for m, e in (("screen_on", 1.6), ("lamp_on", 11.0)):
     b = next(x for x in bpy.data.materials[m].node_tree.nodes if x.type == "BSDF_PRINCIPLED")
