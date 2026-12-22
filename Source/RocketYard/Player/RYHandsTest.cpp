@@ -1,15 +1,33 @@
 // G-55: headless checks of the hands. UnrealEditor-Cmd RocketYard.uproject -nullrhi -ExecCmds="Automation RunTests RocketYard.Hands; Quit"
+// With -RenderOffScreen -RYHandsPictures=<folder> instead of -nullrhi it also writes pictures of the first-person view.
 #include "Misc/AutomationTest.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "AIController.h"
+#include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
 #include "Components/StaticMeshComponent.h"
+#include "AssetCompilingManager.h"
+#include "ContentStreaming.h"
+#include "Engine/Texture2D.h"
+#include "ShaderCompiler.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/PointLight.h"
+#include "Engine/SceneCapture2D.h"
 #include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"
+#include "ImageUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/RYFirstPersonHands.h"
@@ -55,6 +73,115 @@ namespace RYHandsTestLocal
 		}
 		return true;
 	}
+
+	/** With -RYHandsPictures=<folder> and a real renderer: what the player sees, written as PNG files. Changes nothing in the checks. */
+	struct FCamera
+	{
+		FString Folder;
+		USceneCaptureComponent2D* Eye = nullptr;
+		UTextureRenderTarget2D* Target = nullptr;
+
+		void Open(UWorld* World, ACH_Prisoner* P)
+		{
+			if (!FParse::Value(FCommandLine::Get(), TEXT("RYHandsPictures="), Folder) || !FApp::CanEverRender())
+			{
+				return;
+			}
+			if (IConsoleVariable* Streaming = IConsoleManager::Get().FindConsoleVariable(TEXT("r.TextureStreaming")))
+			{
+				Streaming->Set(0);
+			}
+			FActorSpawnParameters Always;
+			Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+			const FVector At = P->GetPawnViewLocation();
+			if (ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(At, FRotator(-48.0, 35.0, 0.0), Always))
+			{
+				Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+				Sun->GetLightComponent()->SetIntensity(6.f);
+			}
+			if (APointLight* Fill = World->SpawnActor<APointLight>(At + FVector(-60.0, -140.0, 60.0), FRotator::ZeroRotator, Always))
+			{
+				Fill->PointLightComponent->SetMobility(EComponentMobility::Movable);
+				Fill->PointLightComponent->SetIntensity(2600.f);
+				Fill->PointLightComponent->SetAttenuationRadius(900.f);
+			}
+			UStaticMesh* Cube = LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
+			for (int32 i = 0; i < 2; ++i) // a floor and a wall
+			{
+				if (AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(i ? At + FVector(420.0, 0.0, 0.0) : At + FVector(0.0, 0.0, -170.0), FRotator::ZeroRotator, Always))
+				{
+					A->SetMobility(EComponentMobility::Movable);
+					A->GetStaticMeshComponent()->SetStaticMesh(Cube);
+					A->SetActorScale3D(i ? FVector(0.2, 20.0, 12.0) : FVector(20.0, 20.0, 0.2));
+				}
+			}
+			Target = NewObject<UTextureRenderTarget2D>(P);
+			Target->InitCustomFormat(1280, 720, PF_B8G8R8A8, false);
+			Target->TargetGamma = 2.2f;
+			ASceneCapture2D* Holder = World->SpawnActor<ASceneCapture2D>(At, FRotator::ZeroRotator, Always);
+			Eye = Holder->GetCaptureComponent2D();
+			Eye->TextureTarget = Target;
+			Eye->CaptureSource = SCS_FinalColorLDR;
+			Eye->bCaptureEveryFrame = Eye->bCaptureOnMovement = false;
+			Eye->bAlwaysPersistRenderingState = true;
+			Eye->FOVAngle = 90.f;
+			Eye->PostProcessSettings.bOverride_AutoExposureMethod = true;
+			Eye->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+			Eye->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+			Eye->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+			Eye->PostProcessSettings.bOverride_AutoExposureBias = true;
+			Eye->PostProcessSettings.AutoExposureBias = 0.f;
+		}
+
+		/** From: where another player stands, relative to the prisoner; zero = through his own eyes */
+		void Shoot(ACH_Prisoner* P, const TCHAR* Name, const FVector& From = FVector::ZeroVector, const FVector& To = FVector::ZeroVector)
+		{
+			if (!Eye)
+			{
+				return;
+			}
+			TInlineComponentArray<UPrimitiveComponent*> Parts(P);
+			for (UPrimitiveComponent* C : Parts) // the capture belongs to nobody: show what only the owner sees, hide what the owner does not see
+			{
+				C->SetHiddenInSceneCapture(From.IsZero() && C->bOwnerNoSee);
+				C->SetOnlyOwnerSee(false);
+			}
+			const UCameraComponent* View = P->FindComponentByClass<UCameraComponent>();
+			Eye->SetWorldLocationAndRotation(View->GetComponentLocation(), View->GetComponentRotation());
+			Eye->FOVAngle = From.IsZero() ? 90.f : 50.f;
+			if (!From.IsZero())
+			{
+				Eye->SetWorldLocationAndRotation(P->GetActorLocation() + From, (To - From).Rotation());
+			}
+			for (UPrimitiveComponent* C : Parts)
+			{
+				TArray<UTexture*> Used;
+				C->GetUsedTextures(Used, EMaterialQualityLevel::High);
+				for (UTexture* T : Used)
+				{
+					if (UTexture2D* T2 = Cast<UTexture2D>(T)) { T2->SetForceMipLevelsToBeResident(600.f); }
+				}
+			}
+			IStreamingManager::Get().StreamAllResources(10.f);
+			for (int32 i = 0; i < 10; ++i)
+			{
+				Eye->CaptureScene();
+				if (i < 2) // the first pictures only ask for the materials
+				{
+					FlushRenderingCommands();
+					FAssetCompilingManager::Get().FinishAllCompilation();
+					if (GShaderCompilingManager) { GShaderCompilingManager->FinishAllCompilation(); }
+				}
+			}
+			FlushRenderingCommands();
+			FImage Picture;
+			if (FImageUtils::GetRenderTargetImage(Target, Picture))
+			{
+				for (FColor& C : Picture.AsBGRA8()) { C.A = 255; }
+				FImageUtils::SaveImageByExtension(*(Folder / Name + TEXT(".png")), Picture);
+			}
+		}
+	};
 
 	/** Place in the picture at 90 degrees and 16:9: 1 = right / upper edge */
 	FString OnScreen(const FVector& V)
@@ -200,6 +327,8 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 			TestTrue(TEXT("no NaN in the hands"), Healthy(H->Bones));
 			TestTrue(TEXT("the hands are shown"), H->IsVisible());
 		};
+		FCamera Camera;
+		Camera.Open(World, P);
 		const float Dt = 1.f / 60.f;
 		auto Step = [&](int32 Frames)
 		{
@@ -219,6 +348,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 			Tools->Server_EquipToolSlot(t + 1);
 			Step(90);
 			Report(Names[t]);
+			Camera.Shoot(P, Names[t]);
 			auto Miss = [&]()
 			{
 				const FVector Fist = H->GetRelativeScale3D().X * (H->Hands[1].Pos + H->Hands[1].Turn.RotateVector(FRYHandRig::HoldCentre(1, ERYHandPose::Grip)));
@@ -233,6 +363,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 				Step(1);
 				Swinging = FMath::Max(Swinging, Miss());
 				if (i == 10) { Report(TEXT("   in the swing")); }
+				if (i == 10) { Camera.Shoot(P, *FString::Printf(TEXT("%s_swing"), Names[t])); }
 			}
 			AddInfo(FString::Printf(TEXT("%s: right fist off the handle by %.3f cm at rest, %.3f cm at most in a swing"), Names[t], Still, Swinging));
 			TestTrue(TEXT("the fist holds the handle"), Still < 0.1 && Swinging < 0.1);
@@ -240,6 +371,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 		Tools->Server_EquipToolSlot(0);
 		Step(90);
 		Report(TEXT("empty, standing"));
+		Camera.Shoot(P, TEXT("standing"));
 		for (const float Speed : { 340.f, 640.f })
 		{
 			P->GetCharacterMovement()->Velocity = FVector(Speed, 0.0, 0.0);
@@ -248,6 +380,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 			for (int32 i = 0; i < 120; ++i)
 			{
 				Step(1);
+				if (i == 100 || (i == 112 && Speed > 400.f)) { Camera.Shoot(P, *FString::Printf(TEXT("speed%.0f_%d"), Speed, i)); }
 				for (int32 s = 0; s < 2; ++s)
 				{
 					const FVector Tip = Bone(H->Rig.Sides[s].Finger[2][2]);
@@ -271,6 +404,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 				Step(1);
 				++Frames;
 				if (Frames == 9) { Report(*FString::Printf(TEXT("gesture %d"), g)); }
+				if (Frames == 9 || Frames == 16) { Camera.Shoot(P, *FString::Printf(TEXT("gesture%d_%02d"), g, Frames)); }
 				const FRYHandRig::FSide& S = H->Rig.Sides[1];
 				const FVector Dir = FVector(170.0, 12.0, -25.0).GetSafeNormal();
 				const FVector Tip = Bone(S.Finger[1][2]);
@@ -290,6 +424,14 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 				Step(1);
 			}
 			Report(Half.Y < 20.0 ? TEXT("ball") : TEXT("wide box"));
+			if (AStaticMeshActor* Held = Camera.Eye ? World->SpawnActor<AStaticMeshActor>(P->GetPawnViewLocation() + FVector(49.0, 0.0, -21.0), FRotator::ZeroRotator, Always) : nullptr)
+			{
+				Held->SetMobility(EComponentMobility::Movable);
+				Held->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, Half.Y < 20.0 ? TEXT("/Engine/BasicShapes/Sphere.Sphere") : TEXT("/Engine/BasicShapes/Cube.Cube")));
+				Held->SetActorScale3D(Half / 50.0);
+				Camera.Shoot(P, Half.Y < 20.0 ? TEXT("ball") : TEXT("box"));
+				Held->Destroy();
+			}
 		}
 		const double Start = FPlatformTime::Seconds();
 		Step(1000);
@@ -298,6 +440,31 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 		P->Controller = nullptr;
 		Step(2);
 		TestFalse(TEXT("no hands on other pawns"), H->IsVisible());
+		// What the others see: the tool in the body's fist, and a pick-up
+		if (Camera.Eye)
+		{
+			auto Pose = [P](const TCHAR* Clip, float Part)
+			{
+				UAnimSequence* A = LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_%s"), Clip));
+				P->GetMesh()->PlayAnimation(A, false);
+				P->GetMesh()->SetPosition(A ? A->GetPlayLength() * Part : 0.f, false);
+				P->GetMesh()->TickAnimation(0.f, false);
+				P->GetMesh()->RefreshBoneTransforms();
+			};
+			P->GetMesh()->SetSkeletalMesh(Body); // the look comes with BeginPlay
+			for (int32 m = 0; m < P->GetMesh()->GetNumMaterials(); ++m) { P->GetMesh()->SetMaterial(m, Body->GetMaterials()[m].MaterialInterface); }
+			for (int32 t = 0; t < 3; ++t)
+			{
+				Tools->Server_EquipToolSlot(t + 1);
+				Step(4);
+				Pose(TEXT("Idle_Hold"), 0.4f);
+				Camera.Shoot(P, *FString::Printf(TEXT("others_%s"), Names[t]), FVector(190.0, 170.0, 40.0), FVector(20.0, 5.0, 8.0));
+			}
+			Pose(TEXT("Dig"), 0.46f);
+			Tools->Server_EquipToolSlot(1);
+			Step(2);
+			Camera.Shoot(P, TEXT("others_dig"), FVector(150.0, 230.0, 40.0), FVector(20.0, 0.0, -10.0));
+		}
 	}
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);

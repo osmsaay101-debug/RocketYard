@@ -506,6 +506,10 @@ def real_arms(ch, b, SK, rad, cuff, extra, relief, relief_cuff, bulge, xc, x0, t
             W = W.copy()
             W[:, fore] += W[:, rest].sum(1)
             W[:, rest] = 0
+            if ARM_OPT:                                                                            # the owner's arms: nothing may hang on the body far below the camera
+                away = [i for k, i in ix.items() if k not in (n + "Arm", n + "ForeArm")]
+                W[:, ix[n + "Arm"]] += W[:, away].sum(1)
+                W[:, away] = 0
             t = step(-.040, .012, q[:, 0])
             low = P[:, 0] * sd.s > .50                                                             # below the strap only the forearm and the hand
             W[low] = 0
@@ -1180,7 +1184,8 @@ def koca():
     many(ch, "beltbits", [(keys, lambda c: T.metal(c, hexc("#A08A5C"), hexc("#4E4230"), hexc("#E2D3A6"), 6, .38)), (rag, rag_paint)], ((-.25, -.30, .49), (.27, .06, .70)), 1100, "Hips", .0028, cast=False, hide=False, uv=1.2)
     ch.add(Part("pants", pants, ((-.31, -.28, .15), (.31, .36, .70)), pants_paint, 2300, pants_det, None, .0056, smooth=4, uv=.95))
     boot_part(ch, work_boot(hexc("#46301F"), hexc("#A8804F"), hexc("#3A2718"), clean=.05), w=.080, l=.180, shaft=.102, top=.180)
-    real_arms(ch, b, SK, (.108, .114, .104, .084, .096, .077, .046), strap_paint, skin_extra,
+    # seen from his own eyes a forearm this thick hides the hand behind it: slimmer there
+    real_arms(ch, b, SK, (.092, .092, .082, .068, .075, .063, .043) if ARM_OPT else (.108, .114, .104, .084, .096, .077, .046), strap_paint, skin_extra,
               lambda P: .0020 * step(.0010, -.0010, xw(P)) + .0009 * step(0, -.002, xw(P)) * np.sin(tape(P, .59, .0105)[1] / .011 * TAU), strap_rel,
               lambda P: .0065 * step(.0035, -.0025, xb(P)) + .0035 * step(.003, -.002, xw(P)), xc=.502, x0=.413, **ARM_OPT)
     return finish(ch, CARD, L, 1, "Koca", .905)
@@ -1206,6 +1211,8 @@ def main():
             ch.name, ch.parts, ch._car = "Koca_FPArms", [p for p in ch.parts if p.name.startswith("arm")], None
         ch.build(tex=int(opt.get("tex", 4096)), clay=clay, reuse="paint" in ARGS, only=opt["only"].split(",") if "only" in opt else None)
         info["tris"] = ch.tris
+        if fp and "nosheet" in ARGS:
+            continue
         if "only" not in opt and not fp:
             pth = os.path.join(HERE, "looks.json")
             looks = json.load(open(pth, encoding="utf8")) if os.path.exists(pth) else {}

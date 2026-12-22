@@ -139,7 +139,15 @@ protected:
 	// ---- gestures
 	/** Nearest and furthest point a gesture touches (hand space, cm from the eye) */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
-	FVector2D GestureReach = FVector2D(30.0, 60.0);
+	FVector2D GestureReach = FVector2D(30.0, 66.0);
+
+	/** Where the right shoulder is while the hand reaches (hand space) */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	FVector GestureAnchor = FVector(-22.0, 34.0, -42.0);
+
+	/** How much the fingers of a reaching hand point up */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	float GestureRise = 0.58f;
 
 	// ---- things between both hands
 	/** Something wider than twice this is held from below */
@@ -179,6 +187,7 @@ private:
 
 		ERYHandGesture Gesture = ERYHandGesture::None;
 		float GestureTime = 0.f;
+		float GestureWeight = 0.f;
 		FVector GestureTarget = FVector::ZeroVector; // world
 		bool bFromHere = false;                      // a new gesture broke into an old one
 	};

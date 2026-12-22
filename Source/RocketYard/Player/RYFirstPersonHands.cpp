@@ -34,7 +34,7 @@ namespace RYHandsLocal
 			{ 0.12f, 0.06f, 0.15f, ERYHandPose::Press,   ERYHandPose::Press, FVector(2.5, 0.0, 0.0),    0.f },  // Press
 			{ 0.13f, 0.15f, 0.16f, ERYHandPose::Claw,    ERYHandPose::Hook,  FVector(-11.0, 0.0, -7.0), 0.f },  // Pull
 			{ 0.13f, 0.10f, 0.17f, ERYHandPose::Flat,    ERYHandPose::Flat,  FVector(6.0, 0.0, 0.0),    0.f },  // Push
-			{ 0.13f, 0.17f, 0.15f, ERYHandPose::Claw,    ERYHandPose::Pinch, FVector(0.0, 0.0, 0.0),    65.f }, // Turn
+			{ 0.13f, 0.17f, 0.15f, ERYHandPose::Claw,    ERYHandPose::Pinch, FVector(0.0, 0.0, 0.0),    48.f }, // Turn
 			{ 0.15f, 0.13f, 0.17f, ERYHandPose::Cup,     ERYHandPose::Cup,   FVector(3.0, 0.0, 1.0),    0.f },  // Give
 			{ 0.08f, 0.06f, 0.22f, ERYHandPose::Cup,     ERYHandPose::Open,  FVector(5.0, 0.0, 2.0),    0.f },  // Throw
 		};
@@ -399,7 +399,8 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		ApplyGoal(s, Goals[s], Dt);
 		SetPose(Hands[s], ApplyGesture(s, Goals[s].Pose, Dt));
 		BlendFingers(s, Dt);
-		Anchors[s] = Goals[s].Anchor;
+		// The arm of a reaching hand comes from further back: seen along the forearm, with the fingers beyond it instead of behind it
+		Anchors[s] = FMath::Lerp(Goals[s].Anchor, Mirror(GestureAnchor, s), static_cast<double>(Hands[s].GestureWeight));
 	}
 	WriteBones(Anchors);
 	if (!IsVisible())
@@ -477,6 +478,7 @@ void URYFirstPersonHands::ApplyGoal(int32 Side, const FGoal& Goal, float DeltaSe
 ERYHandPose URYFirstPersonHands::ApplyGesture(int32 Side, ERYHandPose Pose, float DeltaSeconds)
 {
 	FHand& Hand = Hands[Side];
+	Hand.GestureWeight = 0.f;
 	if (Hand.Gesture == ERYHandGesture::None)
 	{
 		return Pose;
@@ -504,6 +506,8 @@ ERYHandPose URYFirstPersonHands::ApplyGesture(int32 Side, ERYHandPose Pose, floa
 	}
 	Target = Way * FMath::Clamp(Target.Size(), GestureReach.X, GestureReach.Y);
 
+	// The wrist stays below the thing: the back of the hand and the fingers are seen, and the thing itself is not covered
+	const FVector Rising = (Way + FVector(0.0, 0.0, GestureRise)).GetSafeNormal();
 	FQuat Turn;
 	ERYHandPose Touching = Shape.Shut;
 	switch (Hand.Gesture)
@@ -518,10 +522,13 @@ ERYHandPose URYFirstPersonHands::ApplyGesture(int32 Side, ERYHandPose Pose, floa
 		Turn = Rig.TurnByFingers(Side, FVector(0.75, 0.0, 0.66), FVector(0.6, -S * 0.5, -0.6));
 		break;
 	case ERYHandGesture::Turn:
-		Turn = Rig.TurnByFingers(Side, Way, FVector(0.0, -S * 0.75, -0.66));
+		Turn = Rig.TurnByFingers(Side, Rising, FVector(0.0, -S * 0.75, -0.66));
+		break;
+	case ERYHandGesture::Pull:
+		Turn = Rig.TurnByFingers(Side, Rising, FVector(0.0, -S * 0.45, -0.89));
 		break;
 	default:
-		Turn = Rig.TurnByFingers(Side, Way, FVector(0.0, -S * 0.4, -0.92));
+		Turn = Rig.TurnByFingers(Side, Rising, FVector(0.0, -S * 0.72, -0.69));
 		break;
 	}
 
@@ -537,6 +544,7 @@ ERYHandPose URYFirstPersonHands::ApplyGesture(int32 Side, ERYHandPose Pose, floa
 	const float Weight = T < Shape.Reach + Shape.Hold
 		? EaseOut(T / FMath::Max(0.01f, Shape.Reach))
 		: 1.f - FMath::SmoothStep(0.f, 1.f, (T - Shape.Reach - Shape.Hold) / FMath::Max(0.01f, Shape.Back));
+	Hand.GestureWeight = Weight;
 	Hand.Pos = FMath::Lerp(Hand.BasePos, Wrist, static_cast<double>(Weight));
 	Hand.Turn = FQuat::Slerp(Hand.BaseTurn, Turn, Weight).GetNormalized();
 
