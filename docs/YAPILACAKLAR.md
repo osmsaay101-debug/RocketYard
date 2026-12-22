@@ -2385,6 +2385,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir: iki koldan açma ve kapama, kapanırken arada durma, kendi kendine kapanma).
   - ⚠️ Kısmen: kod derlendi, tabela kalktı; oyunda denenmedi (iki koldan kapama, yolda biri varken bekleme, misafir). Kendi kendine kapanma 12 saniyeden 8 saniyeye indi.
 
+- [ ] **G-52** Birleşik maden: tek ana koridor, gerisi kazılabilir toprak; kazdıkça artan ödül ve absürt eşyalar — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-52-kazilabilir-maden
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/DailyCaveLayout.*`, yeni `WorkStations/CaveOddity.*`, `Content/Data/DT_DailyCave`, `DT_CaveDays`, `DT_CaveLuck`, yeni `DT_CaveOddities`, `Content/Art`, `Tools`.
+  - **Sorun:** (2026-12-22, kullanıcı) Günlük mağara güzel ama eski kazılabilir maden de seviliyordu; ikisi birleşsin.
+  - **Yapılacak:** Her sabah yalnız asansör ve rastgele, basit tek bir ana koridor açık. Gerisi kazılabilir toprak; içinde taşlar, kapalı koridorlar, gizli odalar ve gaz cepleri gömülü. Zemin, tavan ve dış kabuk kazılmaz. Toprağın boyu kişi sayısına göre değişir ve bir oyun gününe göre ayarlıdır. Kazılan toprağın %50'sine kadar kota taşı kesin çıkar, %50'den sonra cevher şansı artar, %80'den sonra ekstra ödüller gelir. Trampet gibi absürt eşyalar çıkar. Çökme, canavar, can yok.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Farklı günler ve kişi sayıları için planlar kontrol edildi (her gizli yere ulaşılıyor, vagon yolu boş).
+    - [ ] Oyun motorundan alınan resimlerde toprak, kaya ve eşyalar düzgün; kazma sonrası yeniden çizim süresi ölçülüp yazıldı.
+    - [ ] Oyunda denendi (host ve misafir: aynı anda kazma, sonradan katılan, gün değişimi, ödüller, eşyalar).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
