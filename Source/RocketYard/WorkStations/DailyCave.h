@@ -28,7 +28,6 @@ class UProceduralMeshComponent;
 class USoundBase;
 class UStaticMesh;
 class UStaticMeshComponent;
-class UTextRenderComponent;
 
 /** Tuning of the daily cave (DT_DailyCave, row "Default") */
 USTRUCT(BlueprintType)
@@ -181,6 +180,8 @@ public:
 	FVector GetHallWakeLocation() const;
 
 	static ADailyCave* Get(const UWorld* World);
+	/** Below ground, in the shaft or on the upper station; bOutsideHall = only what changes from day to day */
+	bool IsInCave(const FVector& WorldLoc, bool bOutsideHall) const;
 
 	// ---- G-45: for the cart and its hopper ----
 	const FDailyCaveLayout* GetPlan() const { return Layout.Get(); }
@@ -204,6 +205,8 @@ public:
 
 	/** Trial map: [E] on the elevator's cage goes on to the next day's cave */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|DailyCave") bool bElevatorSkipsDay = false;
+	/** G-46: the upper station stands in a room of the map (the volcano's hall): no rock of its own round it, a winch over the shaft */
+	UPROPERTY(EditAnywhere, Category = "RocketYard|DailyCave") bool bStationInRoom = false;
 
 	/** Builds a day's cave in an editor world (no play session) for pictures */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_BuildForEditorPicture(int32 Day, int32 Seed);
@@ -230,9 +233,14 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CradleMesh;
 	UPROPERTY(Replicated) FCaveWorks Works;
 	UPROPERTY(Replicated) TObjectPtr<ABrakeCart> MineCart;
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> SignMesh;
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UTextRenderComponent> SignDay;
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UTextRenderComponent> SignName;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CableMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> WinchMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> PulleyMesh;
+	/** Foot of the winch over the station's floor, and its axle over the foot */
+	static constexpr float WinchFoot = 466.f;
+	static constexpr float WinchAxle = 235.f;
+	float ShownRopeAt = -1.f;
+	void ShowRope(float LiftZ);
 	/** Breakable rocks: size * 2 + variant */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TArray<TObjectPtr<UInstancedStaticMeshComponent>> RockMeshes;
 	/** By ECaveProp */
@@ -324,7 +332,6 @@ private:
 	void ServerLift();
 	void PullLever(AController* Who);
 	void BringEverybodyToHall();
-	bool IsInCave(const FVector& WorldLoc, bool bOutsideHall) const;
 	uint8 DrawLuck(AController* Who);
 	void GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck);
 	void SearchCart(int32 Cart, APC_PrisonerController* PC);

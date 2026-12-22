@@ -2331,18 +2331,38 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Yeni mağara (vagon, asansör, istasyon) yalnızca test haritasında. Ana haritada hâlâ bloklu eski maden var.
   - **Yapılacak:** Volkanın salonundaki eski asansör ve bloklu maden kalkar. Yeni asansör aynı yerden iner, istasyon ve terazi salonun içinde durur. Zemindeki delik yeni kafese göre genişler, mağaranın olduğu yerde deniz suyu olmaz. "GÜN 1" tabelası kalkar. Terazide yalnızca "KASA" yazar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
     - [ ] Oyunda denendi (iniş, kazma, vagon, kasaya boşaltma, ertesi gün yeni mağara).
+  - ⚠️ Kısmen: Oyunda hiç denenmedi. Eski madenin asansörü, bloklu çukuru ve salondaki eski vagon haritadan çıktı (kodları duruyor). Demir artık yalnızca arka odadaki 6 kayadan geliyor, her sabah yenileniyor.
 
 - [ ] **G-47** Koğuş detayı: tuvalete oturma, yatağa yatma, diğer etkileşimler ve iç/dış kaplamalar — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-47-kogus-detay
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormFixture.*`, `Player/CH_Prisoner*` (yeni oturuş pozları), `Animation/ABP_Prisoner.*`, `Content/Art/DormIsland` (bina, yatak, tuvalet, lavabo ve kaplamaları), `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez (G-46 onun üzerinde çalışıyor).
   - **Sorun:** (2026-12-22, kullanıcı) Koğuş sade duruyor ve içindeki eşyalarla hiçbir şey yapılamıyor.
   - **Yapılacak:** Tuvalete oturulur, yatağa yatılır; lavabo ve diğer eşyalar [E] ile çalışır. Binanın iç ve dış yüzeyleri ile eşyalar daha detaylı kaplama ve model alır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Koğuşun içi ve dışı oyun motorundan alınan resimlerde düzgün görünüyor; kare süresi önce ve sonra ölçüldü. (8 bakışın ortalaması 1080p: önce 5,93 ms, sonra 6,59 ms; lambalar ve eşyalar dahil)
     - [ ] Oyunda denendi (host ve misafir: oturma, yatma, kalkma, lavabo).
+  - ⚠️ Kısmen: yatma, oturma, kalkma, musluk, kağıt ve lamba oyunda host ve misafirle denenmedi; sesler kulakla dinlenmedi. Bunları kullanıcı deneyecek.
+
+- [ ] **G-48** Volkan odalarındaki eski kazılabilir duvarlar kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-48-eski-duvarlar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/TestMaps/Map_Cave_Interior`, `Content/Art/Cave/SM_Cave_ChamberWalls`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
+  - **Sorun:** (2026-12-22, kullanıcı) Kazma işi yeni günlük mağarada; salondaki ve arka odadaki 7 eski kazılabilir duvar gereksiz.
+  - **Yapılacak:** 7 duvar haritadan çıkar. Arka odada arkası boş olan yerlere kazılmayan kaya duvar konur. Rokete giden gizli geçit açık kalır.
+  - **Bitti sayılır:**
+    - [x] Duvarlar haritada yok; odalardan dışarısı görünmüyor (ölçüm ve resim).
+    - [ ] Oyunda denendi (salon, arka oda, gizli geçit).
+  - ⚠️ Kısmen: Oyunda hiç denenmedi. Rokete giden geçit artık kazılmadan açık. `ACaveCarvableWall` kodu duruyor, haritada kullanılmıyor.
+
+- [ ] **G-49** Dağın içindeki mağara baştan düzenlensin, rokete gizli geçitle gidilsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-49-dag-magarasi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main`, `Map_Cave_Interior`, `Cave/CaveSecretDoor.*` (yeni), `Cave/CaveEntrancePortalActor.cpp`, `Content/Art/Cave`, `Tools/Blender`, `Tools/UE5`.
+  - **Sorun:** (2026-12-22, kullanıcı) Dağın içindeki mağara eski düzenlemelerden çok şey barındırıyor: göçük, gürültü, eski gaz alanı, küp radyo ve tüp, boşa giden raylar, kayanın içinde kalan fenerler. Rokete giden kapı oyuncuyu eski harita koordinatına (5050, 11050) ışınlıyor; roketin gerçek yolu kapalı.
+  - **Yapılacak:** Eskiden kalanlar çıkar, salon (maden istasyonu) ve arka oda (kristal odası) sadeleşir ve aydınlanır. Arka odanın duvarında gizli bir kaya kapı olur: yanındaki eğri fener çekilince kaya kayar, arkasındaki dar tünel yürüyerek roket silosuna çıkar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Girişten rokete kadar yol açık (ölçüm) ve resimlerde düzgün görünüyor; dışarısı görünmüyor.
+    - [ ] Oyunda denendi (host ve misafir: kapıyı iki taraftan açma, siloya geçiş).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
