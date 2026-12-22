@@ -2,11 +2,13 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RocketYardScaling.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/ItemPickupActor.h"
 #include "Tactile/RYTactileFX.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/RYRockChips.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
 #include "Async/ParallelFor.h"
@@ -32,6 +34,12 @@
 namespace
 {
 	const FLinearColor CaveDust(0.36f, 0.31f, 0.26f);
+	const FLinearColor SoilDust(0.42f, 0.28f, 0.16f);
+	/** A place opened before this machine knew the mine */
+	constexpr float LongAgo = -5.0e4f;
+	constexpr float NotYet = -1.0e6f;
+	/** The dial: 0 to 100 percent over so many degrees */
+	constexpr float GaugeSweep = 240.f;
 	const FLinearColor PaleDust(0.62f, 0.55f, 0.43f);
 	const FLinearColor QuickGasColor(0.92f, 0.82f, 0.05f); // yellow
 	const FLinearColor HeavyGasColor(0.55f, 0.16f, 0.95f); // purple
@@ -75,9 +83,13 @@ ADailyCave::ADailyCave()
 	auto Sound = [](const TCHAR* Path) { return ConstructorHelpers::FObjectFinder<USoundBase>(Path).Object; };
 	auto Table = [](const TCHAR* Path) { return ConstructorHelpers::FObjectFinder<UDataTable>(Path).Object; };
 
-	WallMaterial = Look(TEXT("/Game/Art/Cave/Materials/M_LabCave_Rock.M_LabCave_Rock"));
+	WallMaterial = Look(TEXT("/Game/Art/DailyCave/M_CaveDig.M_CaveDig"));
 	RockMaterial = Look(TEXT("/Game/Art/DailyCave/M_BreakRock.M_BreakRock"));
 	FlameMaterial = Look(TEXT("/Game/Art/DailyCave/M_CaveGas_Glow.M_CaveGas_Glow"));
+	SoilChipMaterial = Look(TEXT("/Game/Art/DailyCave/M_SoilChip.M_SoilChip"));
+	CartAsset = Mesh(TEXT("/Game/Art/Cave/SM_Cave_Minecart.SM_Cave_Minecart"));
+	ChestAsset = Mesh(TEXT("/Game/Art/CaveFinds/SM_CaveChest_Closed.SM_CaveChest_Closed"));
+	OpenChestAsset = Mesh(TEXT("/Game/Art/CaveFinds/SM_CaveChest_Open.SM_CaveChest_Open"));
 	ShardsMesh = Mesh(TEXT("/Game/Art/DailyCave/SM_BreakRock_Shards.SM_BreakRock_Shards"));
 	PickSound = Sound(TEXT("/Game/Audio/Environment/SC_Mine_PickHit.SC_Mine_PickHit"));
 	BreakSound = Sound(TEXT("/Game/Audio/Environment/SC_Mine_RockBreak.SC_Mine_RockBreak"));
@@ -85,6 +97,7 @@ ADailyCave::ADailyCave()
 	SettingsTable = Table(TEXT("/Game/Data/DT_DailyCave.DT_DailyCave"));
 	DaysTable = Table(TEXT("/Game/Data/DT_CaveDays.DT_CaveDays"));
 	LuckTable = Table(TEXT("/Game/Data/DT_CaveLuck.DT_CaveLuck"));
+	TeamTable = Table(TEXT("/Game/Data/DT_CaveTeam.DT_CaveTeam"));
 
 	CageMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("CageMesh"));
 	CageMesh->SetupAttachment(RootScene);
@@ -116,6 +129,18 @@ ADailyCave::ADailyCave()
 	DeckMesh = Fixed(TEXT("StationDeck"), TEXT("SM_CaveStation_Deck"), RootScene, FVector(0.f, 0.f, Station), 0.f);
 	ChuteMesh = Fixed(TEXT("Chute"), TEXT("SM_CaveChute"), RootScene, FVector(470.f, 150.f, Station + 8.f), -90.f);
 	CradleMesh = Fixed(TEXT("ChuteCradle"), TEXT("SM_CaveChute_Cradle"), ChuteMesh, FVector(-62.f, 0.f, 62.f), 0.f);
+
+	// G-52: beside the way out of the hall, facing the elevator
+	GaugeMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DigGauge"));
+	GaugeMesh->SetupAttachment(RootScene);
+	GaugeMesh->SetStaticMesh(Mesh(TEXT("/Game/Art/CaveFinds/SM_DigGauge.SM_DigGauge")));
+	GaugeMesh->SetRelativeLocationAndRotation(FVector(300.f, -365.f, -3.f), FRotator(0.f, 129.f, 0.f));
+	GaugeMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	GaugeNeedle = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DigGaugeNeedle"));
+	GaugeNeedle->SetupAttachment(GaugeMesh);
+	GaugeNeedle->SetStaticMesh(Mesh(TEXT("/Game/Art/CaveFinds/SM_DigGauge_Needle.SM_DigGauge_Needle")));
+	GaugeNeedle->SetRelativeLocation(FVector(9.f, 0.f, 150.f)); // the axle of the dial
+	GaugeNeedle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
 	// G-46: the rope the cage hangs from, and the winch over it where the station stands in a room of the map
 	auto Hanging = [this, &Mesh](const TCHAR* Name, const TCHAR* Asset)
@@ -178,7 +203,6 @@ ADailyCave::ADailyCave()
 		PropMeshes.Add(C);
 	}
 
-	UStaticMesh* CartAsset = Mesh(TEXT("/Game/Art/Cave/SM_Cave_Minecart.SM_Cave_Minecart"));
 	for (int32 i = 0; i < MaxCarts; ++i)
 	{
 		UStaticMeshComponent* C = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Cart_%d"), i));
@@ -261,20 +285,61 @@ const TArray<const FCaveLuckRow*>& ADailyCave::LuckRows() const
 	return LuckCache;
 }
 
-FDailyCaveOrder ADailyCave::OrderFor(int32 Day, int32 Seed) const
+const FCaveTeamRow& ADailyCave::TeamRow(int32 Players) const
+{
+	static const FCaveTeamRow Fallback;
+	const FCaveTeamRow* Best = nullptr;
+	if (TeamTable)
+	{
+		TArray<FCaveTeamRow*> Rows;
+		TeamTable->GetAllRows<FCaveTeamRow>(TEXT("DailyCave"), Rows);
+		for (const FCaveTeamRow* Row : Rows)
+		{
+			if (!Best || (Row->Players <= Players && (Row->Players > Best->Players || Best->Players > Players)))
+			{
+				Best = Row;
+			}
+		}
+	}
+	return Best ? *Best : Fallback;
+}
+
+FDailyCaveOrder ADailyCave::OrderFor(int32 Day, int32 Seed, int32 Team) const
 {
 	const FCaveDayRow& Kind = DayRow(Day);
+	const FCaveTeamRow& Size = TeamRow(Team);
 	FDailyCaveOrder Order;
 	Order.Seed = Seed;
-	Order.RockCount = FMath::Clamp(Settings().RockCount, 10, 220);
-	Order.GasRooms = FMath::Clamp(Kind.GasRooms, 0, static_cast<int32>(MaxFogs));
-	Order.OldCarts = FMath::Clamp(Kind.OldCarts, 0, static_cast<int32>(MaxCarts));
-	Order.SideRailChance = Kind.SideRailChance;
-	Order.SideTimberChance = Kind.SideTimberChance;
+	Order.Soil = FVector2D(FMath::Clamp(Size.SoilLength, 2900.f, 5200.f), FMath::Clamp(Size.SoilWidth, 2300.f, 4300.f)); // what the chunks reach
+	TArray<FString> Names;
+	Kind.HiddenRooms.ParseIntoArray(Names, TEXT(","));
+	int32 Fogs = 0;
+	for (const FString& Raw : Names)
+	{
+		if (Order.HiddenRooms.Num() >= Size.HiddenRooms)
+		{
+			break;
+		}
+		const FString Name = Raw.TrimStartAndEnd();
+		const ECaveRoom Room = Name == TEXT("Old") ? ECaveRoom::Old : (Name == TEXT("QuickGas") ? ECaveRoom::QuickGas : (Name == TEXT("HeavyGas") ? ECaveRoom::HeavyGas : ECaveRoom::Loot));
+		if (!IsGasRoom(Room) || Fogs++ < MaxFogs)
+		{
+			Order.HiddenRooms.Add(Room);
+		}
+	}
+	Order.ClosedWays = FMath::Clamp(FMath::Min(Kind.ClosedWays, Size.MostClosedWays), 0, 4);
+	Order.BuriedRocks = FMath::Clamp(FMath::RoundToInt(Kind.BuriedRocks * Size.Stones), 0, 200);
+	Order.BuriedFinds = FMath::Clamp(Size.BuriedFinds, 0, 6);
+	Order.bOldRails = Kind.bOldRails;
 	Order.TimberEveryCm = Kind.TimberEveryCm;
-	Order.LooseStones = FMath::Clamp(Kind.LooseStones, 0, 60);
+	Order.LooseStones = FMath::Clamp(FMath::RoundToInt(Kind.LooseStones * Size.Stones), 0, 60);
 	Order.bStationInRoom = bStationInRoom;
 	return Order;
+}
+
+int32 ADailyCave::PlayersNow() const
+{
+	return URocketYardScalingLibrary::GetActivePlayerCount(this);
 }
 
 float ADailyCave::Now() const
@@ -323,7 +388,7 @@ void ADailyCave::OnRep_State()
 	{
 		return; // BeginPlay builds it
 	}
-	if (State.Seed != BuiltSeed || State.Day != BuiltDay)
+	if (State.Seed != BuiltSeed || State.Day != BuiltDay || State.Team != BuiltTeam)
 	{
 		Build(false);
 	}
@@ -339,10 +404,11 @@ void ADailyCave::Changed()
 	OnRep_State(); // does not run by itself on the server
 }
 
-void ADailyCave::NewDay(int32 Day)
+void ADailyCave::NewDay(int32 Day, bool bQuiet)
 {
 	State = FDailyCaveState();
 	State.Day = FMath::Max(1, Day);
+	State.Team = static_cast<uint8>(FMath::Clamp(PlayersNow(), 1, 250));
 	State.Seed = static_cast<int32>(HashCombine(GetTypeHash(RunSeed), GetTypeHash(State.Day * 7919)) & 0x7fffffff) | 1;
 	BlowsTaken.Reset();
 	Landing.Reset();
@@ -355,9 +421,23 @@ void ADailyCave::NewDay(int32 Day)
 	Build(bFirst);
 	State.Broken.Init(0, (Layout->Rocks.Num() + 7) / 8);
 	State.Fallen.Init(0, (Layout->Rocks.Num() + 7) / 8);
+	const FIntPoint Grid = DigGrid();
+	State.Digs.Init(0, (Grid.X * Grid.Y + 31) / 32);
+	ShownDigs = State.Digs;
+	CountSoil();
+	bTouched = false;
+	StoneGiven = 0;
+	NextPrize = FMath::Clamp(Settings().PrizeFrom, 1, 100);
+	FindTaken.Init(false, Layout->Finds.Num());
+	OddBag.Reset();
+	ACaveOddity::AllRows(this, OddBag);
+	for (int32 i = OddBag.Num() - 1; i > 0; --i)
+	{
+		OddBag.Swap(i, FMath::RandRange(0, i));
+	}
 	ShownBroken = State.Broken;
 	ShownFallen = State.Fallen;
-	if (MineCart)
+	if (MineCart && !bQuiet) // a quiet change finds it in the cage, maybe with a load
 	{
 		MineCart->ResetForDay();
 	}
@@ -368,14 +448,14 @@ void ADailyCave::NewDay(int32 Day)
 		for (FConstPlayerControllerIterator It = GetWorld()->GetPlayerControllerIterator(); It; ++It)
 		{
 			const APC_PrisonerController* PC = Cast<APC_PrisonerController>(It->Get());
-			if (PC && PC->GetPawn() && IsInCave(PC->GetPawn()->GetActorLocation(), false))
+			if (!bQuiet && PC && PC->GetPawn() && IsInCave(PC->GetPawn()->GetActorLocation(), false))
 			{
 				const FCaveDayRow& Kind = DayRow(State.Day);
 				TellMiner(PC->GetPawn(), FString::Printf(TEXT("%s! %s"), *Kind.DisplayName, *Kind.Notice), ENotifySeverity::Info);
 			}
 		}
 	}
-	UE_LOG(LogTemp, Log, TEXT("[G-43] day %d seed %d: %d rooms, %d corridors, %d rocks"), State.Day, State.Seed, Layout->Rooms.Num(), Layout->Corridors.Num(), Layout->Rocks.Num());
+	UE_LOG(LogTemp, Log, TEXT("[G-52] day %d seed %d for %d: %d hidden places, %d stones, %d finds, %.0f m2 of soil"), State.Day, State.Seed, State.Team, Layout->Places.Num(), Layout->Rocks.Num(), Layout->Finds.Num(), SoilTotal * FMath::Square(DigCell / 100.f));
 }
 
 bool ADailyCave::IsInCave(const FVector& WorldLoc, bool bOutsideHall) const
@@ -414,6 +494,15 @@ void ADailyCave::BringEverybodyToHall()
 			It->SetActorLocation(Spot(Next++) - FVector(0.0, 0.0, 70.0), false, nullptr, ETeleportType::TeleportPhysics);
 		}
 	}
+	for (TActorIterator<ACaveOddity> It(GetWorld()); It; ++It)
+	{
+		// Also what is carried or stands in the cage may have its last safe place in a tunnel of yesterday
+		const bool bLiesBelow = !It->GetAttachParentActor() && IsInCave(It->GetActorLocation(), true);
+		if (bLiesBelow || IsInCave(It->GetSafeSpot(), true))
+		{
+			It->NewSafeSpot(Spot(Next++) - FVector(0.0, 0.0, 40.0), bLiesBelow || (!It->GetAttachParentActor() && It->GetActorLocation().Z < GetActorLocation().Z - 1000.0));
+		}
+	}
 }
 
 FVector ADailyCave::GetHallWakeLocation() const
@@ -428,26 +517,64 @@ FVector ADailyCave::GetHallWakeLocation() const
 namespace
 {
 	constexpr float CaveStep = 35.f;
-	constexpr int32 ChunkCells = 20;
-	constexpr int32 ChunksX = 11;
-	constexpr int32 ChunksY = 10;
-	constexpr int32 FirstCellX = -20;
-	constexpr int32 FirstCellY = -100;
+	constexpr int32 ChunkCells = 12;
+	constexpr int32 ChunksX = 13;
+	constexpr int32 ChunksY = 11;
+	constexpr int32 FirstCellX = -22;
+	constexpr int32 FirstCellY = -66;
+	constexpr float ChunkSide = ChunkCells * CaveStep;
+
+	FBox2D ChunkArea(int32 Chunk)
+	{
+		const FVector2D From(FirstCellX * CaveStep + (Chunk % ChunksX) * ChunkSide, FirstCellY * CaveStep + (Chunk / ChunksX) * ChunkSide);
+		return FBox2D(From, From + FVector2D(ChunkSide));
+	}
 
 	const FIntVector CaveCorners[8] = { {0,0,0}, {1,0,0}, {1,1,0}, {0,1,0}, {0,0,1}, {1,0,1}, {1,1,1}, {0,1,1} };
 	/** One cell as six tetrahedra round the same diagonal */
 	const int32 CaveTets[6][4] = { {0,5,1,6}, {0,1,2,6}, {0,2,3,6}, {0,3,7,6}, {0,7,4,6}, {0,4,5,6} };
 }
 
-void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, FChunkShape& Out)
+void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, const TArray<FCaveDig>& Digs, FChunkShape& Out)
 {
 	const int32 FromX = FirstCellX + (Chunk % ChunksX) * ChunkCells;
 	const int32 FromY = FirstCellY + (Chunk / ChunksX) * ChunkCells;
 	TArray<int32> Segments, Rooms;
-	float Low = 0.f;
-	float High = 0.f;
-	const FBox2D Area(FVector2D(FromX - 1, FromY - 1) * CaveStep, FVector2D(FromX + ChunkCells + 1, FromY + ChunkCells + 1) * CaveStep);
-	if (!Plan.Gather(Area, Segments, Rooms, Low, High))
+	Plan.Gather(ChunkArea(Chunk).ExpandBy(CaveStep), Segments, Rooms);
+	if (Segments.Num() + Rooms.Num() + Digs.Num() == 0)
+	{
+		return;
+	}
+
+	// One node more on every side, for the normals. Everything that does not depend on the height is worked out once per column.
+	constexpr int32 Side = ChunkCells + 3;
+	TArray<FCaveColumn> Columns;
+	Columns.SetNum(Side * Side);
+	float Low = TNumericLimits<float>::Max();
+	float High = TNumericLimits<float>::Lowest();
+	for (int32 Y = 0; Y < Side; ++Y)
+	{
+		for (int32 X = 0; X < Side; ++X)
+		{
+			FCaveColumn& C = Columns[Y * Side + X];
+			Plan.MakeColumn(FVector2D(FromX + X - 1, FromY + Y - 1) * CaveStep, Segments, Rooms, Digs, C);
+			if (C.Open.Num() > 0 || C.Dig < 120.f)
+			{
+				Low = FMath::Min(Low, C.Floor);
+				High = FMath::Max(High, C.Floor + FDailyCaveLayout::DigHeight);
+				for (const FCaveColumn::FOpen& O : C.Open)
+				{
+					High = FMath::Max(High, C.Floor + O.Height);
+				}
+			}
+			if (C.bStation)
+			{
+				Low = FMath::Min(Low, C.Floor);
+				High = FMath::Max(High, FDailyCaveLayout::StationZ + 430.f);
+			}
+		}
+	}
+	if (High < Low)
 	{
 		return;
 	}
@@ -457,20 +584,19 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, FChunkSha
 	{
 		TopCell = FMath::Min(TopCell, FMath::FloorToInt((FDailyCaveLayout::StationZ - 24.f) / CaveStep)); // the shaft stays open: it ends inside the floor of the room above
 	}
-	const FIntVector To(FromX + ChunkCells, FromY + ChunkCells, TopCell);
-
-	// One node more on every side, for the normals
-	const FIntVector Size(To.X - From.X + 3, To.Y - From.Y + 3, To.Z - From.Z + 3);
+	const FIntVector Size(Side, Side, TopCell - From.Z + 3);
 	TArray<float> Rock;
 	Rock.SetNumUninitialized(Size.X * Size.Y * Size.Z);
 	auto Index = [&Size](int32 X, int32 Y, int32 Z) { return (Z * Size.Y + Y) * Size.X + X; };
-	for (int32 Z = 0; Z < Size.Z; ++Z)
+	for (int32 Y = 0; Y < Size.Y; ++Y)
 	{
-		for (int32 Y = 0; Y < Size.Y; ++Y)
+		for (int32 X = 0; X < Size.X; ++X)
 		{
-			for (int32 X = 0; X < Size.X; ++X)
+			const FCaveColumn& C = Columns[Y * Side + X];
+			const bool bSolid = C.IsSolid();
+			for (int32 Z = 0; Z < Size.Z; ++Z)
 			{
-				Rock[Index(X, Y, Z)] = Plan.RockAt(FVector(From.X + X - 1, From.Y + Y - 1, From.Z + Z - 1) * CaveStep, Segments, Rooms);
+				Rock[Index(X, Y, Z)] = bSolid ? 400.f : Plan.RockIn(C, (From.Z + Z - 1) * CaveStep);
 			}
 		}
 	}
@@ -486,6 +612,8 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, FChunkSha
 	{
 		FVector P;
 		FVector N;
+		/** Column of the nearer end */
+		int32 Column = 0;
 		uint32 A = 0;
 		uint32 B = 0;
 	};
@@ -499,6 +627,8 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, FChunkSha
 		FEdgePoint E;
 		E.P = (FVector(From) - FVector::OneVector + FMath::Lerp(FVector(NA), FVector(NB), T)) * CaveStep;
 		E.N = -FMath::Lerp(Gradient(NA), Gradient(NB), T).GetSafeNormal(); // out of the rock, into the air
+		const FIntVector& Near = T < 0.5f ? NA : NB;
+		E.Column = Near.Y * Side + Near.X;
 		E.A = FMath::Min(IA, IB);
 		E.B = FMath::Max(IA, IB);
 		return E;
@@ -524,6 +654,13 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, FChunkSha
 			}
 			const int32 New = Out.Vertices.Add(E.P);
 			Out.Normals.Add(E.N);
+			// Red: soil (1) or black rock (0). Green: the pick was here. Blue: height over the floor / 4 m.
+			{
+				const FCaveColumn& C = Columns[E.Column];
+				bool bCut = false;
+				Plan.RockIn(C, static_cast<float>(E.P.Z), &bCut);
+				Out.Colors.Add(FLinearColor(Plan.SoilPart(C, static_cast<float>(E.P.Z)), bCut ? 1.f : 0.f, FMath::Clamp((static_cast<float>(E.P.Z) - C.Floor) / 400.f, 0.f, 1.f)).ToFColor(false));
+			}
 			switch (Axis)
 			{
 			case 0:
@@ -607,7 +744,7 @@ void ADailyCave::ShowChunk(int32 Index, const FChunkShape& Shape, bool bAsync)
 		C->ClearAllMeshSections();
 		return;
 	}
-	C->CreateMeshSection_LinearColor(0, Shape.Vertices, Shape.Triangles, Shape.Normals, Shape.UVs, {}, Shape.Tangents, true);
+	C->CreateMeshSection(0, Shape.Vertices, Shape.Triangles, Shape.Normals, Shape.UVs, Shape.Colors, Shape.Tangents, true);
 	C->SetMaterial(0, WallLook ? static_cast<UMaterialInterface*>(WallLook) : WallMaterial.Get());
 }
 
@@ -615,8 +752,24 @@ void ADailyCave::Build(bool bAtOnce)
 {
 	BuiltDay = State.Day;
 	BuiltSeed = State.Seed;
+	BuiltTeam = State.Team;
 	Layout = MakeShared<FDailyCaveLayout>();
-	Layout->Make(OrderFor(State.Day, State.Seed));
+	Layout->Make(OrderFor(State.Day, State.Seed, State.Team));
+	// What has been dug before this machine came is in the first meshes already
+	ChunkDigs.Reset();
+	ChunkDigs.SetNum(ChunksX * ChunksY);
+	OpenedAt.Init(NotYet, Layout->Places.Num());
+	ShownDigs.Reset();
+	DirtyChunks.Reset();
+	DigJobs.Reset();
+	for (int32 i = 0; i < Layout->NumFixedRocks; ++i)
+	{
+		if (Bit(State.Broken, i))
+		{
+			AddDig(FCaveDig(FVector2f(FVector2D(Layout->Rocks[i].At)), Layout->Rocks[i].Radius() + 18.f), false);
+		}
+	}
+	ApplyDigs(false);
 
 	while (Chunks.Num() < ChunksX * ChunksY)
 	{
@@ -642,13 +795,13 @@ void ADailyCave::Build(bool bAtOnce)
 	// Later days are worked out beside the game (about 0.3 s of work), so that nobody's picture stops; a job of an older day is dropped
 	Shaping = MakeShared<FShaping>();
 	Shaping->Shapes.SetNum(Chunks.Num());
-	auto Work = [Job = Shaping, Plan = Layout]()
+	auto Work = [Job = Shaping, Plan = Layout, Digs = ChunkDigs]()
 	{
 		const double Start = FPlatformTime::Seconds();
-		ParallelFor(Job->Shapes.Num(), [&Job, &Plan](int32 i)
+		ParallelFor(Job->Shapes.Num(), [&Job, &Plan, &Digs](int32 i)
 		{
 			Job->Shapes[i] = MakeShared<FChunkShape>();
-			ShapeChunk(*Plan, i, *Job->Shapes[i]);
+			ShapeChunk(*Plan, i, Digs[i], *Job->Shapes[i]);
 		});
 		Job->Milliseconds = (FPlatformTime::Seconds() - Start) * 1000.0;
 		Job->bDone = true;
@@ -685,11 +838,11 @@ void ADailyCave::TakeShapes(bool bAtOnce)
 		// The hall first: everybody is there
 		Waiting.Sort([](const TPair<int32, TSharedPtr<FChunkShape>>& A, const TPair<int32, TSharedPtr<FChunkShape>>& B)
 		{
-			auto Far = [](int32 i) { return FMath::Square((i % ChunksX) - 0.5f) + FMath::Square((i / ChunksX) - 4.5f); };
+			auto Far = [](int32 i) { return FMath::Square((i % ChunksX) - 1.3f) + FMath::Square((i / ChunksX) - 5.f); };
 			return Far(A.Key) > Far(B.Key); // taken from the end
 		});
 	}
-	UE_LOG(LogTemp, Log, TEXT("[G-43] cave of day %d worked out in %.0f ms, %d triangles"), State.Day, Shaping->Milliseconds, Triangles);
+	UE_LOG(LogTemp, Log, TEXT("[G-52] mine of day %d worked out in %.0f ms, %d triangles"), State.Day, Shaping->Milliseconds, Triangles);
 	Shaping.Reset();
 }
 
@@ -802,9 +955,63 @@ void ADailyCave::ShowDay()
 		L->RegisterComponent();
 		CaveLights.Add(L);
 	}
+	ShowLights();
+
+	// The engine leaves out this kind of fog within 10 m of the eye unless told otherwise
+	static IConsoleVariable* FogStart = IConsoleManager::Get().FindConsoleVariable(TEXT("r.LocalFogVolume.GlobalStartDistance"));
+	if (FogStart && FogStart->GetFloat() > 0.f)
+	{
+		FogStart->Set(0.f, ECVF_SetByCode);
+	}
+
+	int32 Fog = 0;
+	for (const FCavePlace& Place : Layout->Places)
+	{
+		if (Place.Room != INDEX_NONE && IsGasRoom(Layout->Rooms[Place.Room].Kind) && GasFogs.IsValidIndex(Fog))
+		{
+			const ECaveRoom Gas = Layout->Rooms[Place.Room].Kind;
+			const FLinearColor& Color = GasColorOf(Gas);
+			GasFogs[Fog]->SetFogAlbedo(FLinearColor(0.3f, 0.3f, 0.3f) + Color * 0.65f);
+			GasFogs[Fog]->SetFogEmissive(Color * (Gas == ECaveRoom::HeavyGas ? 0.36f : 0.15f));
+			++Fog;
+		}
+	}
+	for (ULocalFogVolumeComponent* F : GasFogs)
+	{
+		F->SetVisibility(false); // TickGas shows those of open pockets
+	}
+
+	WinchMesh->SetVisibility(bStationInRoom);
+	PulleyMesh->SetVisibility(bStationInRoom);
+	ShowRope(GetLiftZ());
+
+	ShowCarts();
+}
+
+void ADailyCave::ShowCarts()
+{
+	for (int32 i = 0; i < CartMeshes.Num(); ++i)
+	{
+		const bool bUsed = Layout->Carts.IsValidIndex(i);
+		CartMeshes[i]->SetVisibility(bUsed);
+		CartMeshes[i]->SetCollisionEnabled(bUsed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
+		if (bUsed)
+		{
+			const FCaveCart& Cart = Layout->Carts[i];
+			CartMeshes[i]->SetStaticMesh(!Cart.bChest ? CartAsset : ((State.Searched & (1 << i)) ? OpenChestAsset : ChestAsset));
+			CartMeshes[i]->SetRelativeLocationAndRotation(Cart.At, Cart.Rotation);
+		}
+	}
+}
+
+void ADailyCave::ShowLights()
+{
+	const FCaveDayRow& Kind = DayRow(State.Day);
+	const FLinearColor Blue = Kind.LampColor.B > Kind.LampColor.R ? Kind.LampColor : FLinearColor(0.22f, 0.48f, 1.f);
 	for (int32 i = 0; i < CaveLights.Num(); ++i)
 	{
-		const bool bUsed = Layout->Lights.IsValidIndex(i);
+		// Light without shadows would shine through the soil: a hidden place stays dark until somebody digs into it
+		const bool bUsed = Layout->Lights.IsValidIndex(i) && (Layout->Lights[i].Place == INDEX_NONE || IsOpen(Layout->Lights[i].Place));
 		CaveLights[i]->SetVisibility(bUsed);
 		if (bUsed)
 		{
@@ -816,46 +1023,6 @@ void ADailyCave::ShowDay()
 			CaveLights[i]->SetLightColor(bVent ? (L.Kind == FDailyCaveLayout::ELight::HeavyVent ? HeavyGasColor : QuickGasColor) : (L.Kind == FDailyCaveLayout::ELight::Blue ? Blue : Kind.LampColor));
 		}
 	}
-
-	// The engine leaves out this kind of fog within 10 m of the eye unless told otherwise
-	static IConsoleVariable* FogStart = IConsoleManager::Get().FindConsoleVariable(TEXT("r.LocalFogVolume.GlobalStartDistance"));
-	if (FogStart && FogStart->GetFloat() > 0.f)
-	{
-		FogStart->Set(0.f, ECVF_SetByCode);
-	}
-
-	int32 Fog = 0;
-	for (const FCaveRoom& Room : Layout->Rooms)
-	{
-		if (IsGasRoom(Room.Kind) && GasFogs.IsValidIndex(Fog))
-		{
-			const FLinearColor& Color = GasColorOf(Room.Kind);
-			GasFogs[Fog]->SetFogAlbedo(FLinearColor(0.3f, 0.3f, 0.3f) + Color * 0.65f);
-			GasFogs[Fog]->SetFogEmissive(Color * (Room.Kind == ECaveRoom::HeavyGas ? 0.36f : 0.15f));
-			GasFogs[Fog]->SetRelativeTransform(FTransform(FQuat::Identity, Room.At + FVector(0.0, 0.0, 90.0), FVector((Room.Radius + 70.f) / ULocalFogVolumeComponent::GetBaseVolumeSize())));
-			GasFogs[Fog]->SetVisibility(true);
-			++Fog;
-		}
-	}
-	for (; Fog < GasFogs.Num(); ++Fog)
-	{
-		GasFogs[Fog]->SetVisibility(false);
-	}
-
-	WinchMesh->SetVisibility(bStationInRoom);
-	PulleyMesh->SetVisibility(bStationInRoom);
-	ShowRope(GetLiftZ());
-
-	for (int32 i = 0; i < CartMeshes.Num(); ++i)
-	{
-		const bool bUsed = Layout->Carts.IsValidIndex(i);
-		CartMeshes[i]->SetVisibility(bUsed);
-		CartMeshes[i]->SetCollisionEnabled(bUsed ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
-		if (bUsed)
-		{
-			CartMeshes[i]->SetRelativeLocationAndRotation(Layout->Carts[i].At, Layout->Carts[i].Rotation);
-		}
-	}
 }
 
 void ADailyCave::ShowChanges()
@@ -864,6 +1031,8 @@ void ADailyCave::ShowChanges()
 	{
 		return;
 	}
+	ApplyDigs(true);
+	ShowCarts();
 	for (int32 i = 0; i < Layout->Rocks.Num(); ++i)
 	{
 		const bool bLoose = Layout->Rocks[i].bLoose;
@@ -871,6 +1040,11 @@ void ADailyCave::ShowChanges()
 		const bool bIsThere = !Bit(State.Broken, i) && (!bLoose || Bit(State.Fallen, i));
 		if (bWasThere && !bIsThere)
 		{
+			if (!bLoose)
+			{
+				// Where the stone was there is no soil left
+				AddDig(FCaveDig(FVector2f(FVector2D(Layout->Rocks[i].At)), Layout->Rocks[i].Radius() + 18.f), true);
+			}
 			const int32 Falling = Moving.IndexOfByPredicate([i](const FMovingRock& M) { return M.Rock == i && M.Kind == FMovingRock::EKind::Falling; });
 			if (Falling != INDEX_NONE)
 			{
@@ -952,6 +1126,12 @@ void ADailyCave::TickWorks(float Time)
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, Z));
 	}
 	ShowRope(Z);
+	const float Percent = ShownPercent < 0.f || Time < 2.f ? State.Percent : FMath::FInterpTo(ShownPercent, static_cast<float>(State.Percent), GetWorld()->GetDeltaSeconds(), 3.f);
+	if (!FMath::IsNearlyEqual(Percent, ShownPercent, 0.02f))
+	{
+		ShownPercent = Percent;
+		GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -GaugeSweep * 0.01f * Percent));
+	}
 	const float Tip = Time - Works.TipStart;
 	const float Raised = Tip < TipUp ? FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Tip / TipUp, 0.f, 1.f), 2.f) : 1.f - FMath::SmoothStep(TipUp + TipWait, TipUp + TipWait + TipDown, Tip);
 	const FRotator Wanted(TipAngle * Raised, 0.f, 0.f);
@@ -1044,6 +1224,477 @@ void ADailyCave::TellCave(const FString& Text, ENotifySeverity Severity) const
 }
 
 // =====================================================================================================================
+// G-52: digging
+// =====================================================================================================================
+
+FIntPoint ADailyCave::DigGrid() const
+{
+	const FVector2D Size = (Layout->SoilMax - Layout->SoilMin) / DigCell;
+	return FIntPoint(FMath::CeilToInt(Size.X), FMath::CeilToInt(Size.Y));
+}
+
+FVector2D ADailyCave::DigPoint(int32 Index) const
+{
+	const int32 Wide = DigGrid().X;
+	return Layout->SoilMin + FVector2D(Index % Wide + 0.5, Index / Wide + 0.5) * DigCell;
+}
+
+void ADailyCave::ApplyDigs(bool bNow)
+{
+	if (ShownDigs.Num() != State.Digs.Num())
+	{
+		ShownDigs.Init(0, State.Digs.Num());
+	}
+	const float Radius = TeamRow(State.Team).DigRadius;
+	const FIntPoint Grid = DigGrid();
+	for (int32 Word = 0; Word < State.Digs.Num(); ++Word)
+	{
+		uint32 New = State.Digs[Word] & ~ShownDigs[Word];
+		while (New)
+		{
+			const int32 Index = Word * 32 + FMath::CountTrailingZeros(New);
+			New &= New - 1;
+			if (Index < Grid.X * Grid.Y)
+			{
+				AddDig(FCaveDig(FVector2f(DigPoint(Index)), Radius), bNow);
+			}
+		}
+		ShownDigs[Word] |= State.Digs[Word];
+	}
+}
+
+void ADailyCave::AddDig(const FCaveDig& Dig, bool bNow)
+{
+	const FVector2D At(Dig.X, Dig.Y);
+	const FBox2D Reach = FBox2D(At, At).ExpandBy(Dig.Z + 120.f + 2.f * CaveStep);
+	const FVector2D First = (Reach.Min - ChunkArea(0).Min) / ChunkSide;
+	const FVector2D Last = (Reach.Max - ChunkArea(0).Min) / ChunkSide;
+	for (int32 Y = FMath::Max(0, FMath::FloorToInt(First.Y)); Y <= FMath::Min(ChunksY - 1, FMath::FloorToInt(Last.Y)); ++Y)
+	{
+		for (int32 X = FMath::Max(0, FMath::FloorToInt(First.X)); X <= FMath::Min(ChunksX - 1, FMath::FloorToInt(Last.X)); ++X)
+		{
+			const int32 Chunk = Y * ChunksX + X;
+			ChunkDigs[Chunk].Add(Dig);
+			// Its surface moves only where the column can come through: less far than what its slope looks at
+			if (bNow && ChunkArea(Chunk).ExpandBy(Dig.Z + 30.f + CaveStep).IsInside(At))
+			{
+				DirtyChunks.Add(Chunk);
+			}
+		}
+	}
+	for (int32 i = 0; i < Layout->Places.Num(); ++i)
+	{
+		if (!IsOpen(i) && Layout->PlaceDistance(i, At) < Dig.Z + 35.f) // both walls are rough outwards: they meet a little before their planned lines do
+		{
+			OpenPlace(i, bNow);
+		}
+	}
+}
+
+void ADailyCave::OpenPlace(int32 Place, bool bNow)
+{
+	OpenedAt[Place] = bNow ? Now() : LongAgo;
+	if (!bNow)
+	{
+		return; // ShowDay comes next
+	}
+	ShowLights();
+	const FCavePlace& P = Layout->Places[Place];
+	const ECaveRoom Kind = P.Room != INDEX_NONE ? Layout->Rooms[P.Room].Kind : ECaveRoom::Hall;
+	if (HasAuthority() && SoilLeft.Num() > 0)
+	{
+		// The room itself was never soil to dig: it counts with the blow that opens it
+		const FIntPoint Grid = DigGrid();
+		for (TConstSetBitIterator<> It(SoilLeft); It; ++It)
+		{
+			if (Layout->PlaceDistance(Place, DigPoint(It.GetIndex())) <= 0.f)
+			{
+				SoilLeft[It.GetIndex()] = false;
+				++SoilGone;
+			}
+		}
+		if (GetWorld()->IsGameWorld())
+		{
+			TellCave(P.Corridor != INDEX_NONE ? TEXT("KAPALI KORIDOR BULUNDU! Icinden baska yerlere dogru kazabilirsin.")
+				: (Kind == ECaveRoom::Loot ? TEXT("GANIMET ODASI BULUNDU! Taslar yan yana dizilmis.")
+				: (Kind == ECaveRoom::Old ? TEXT("ESKI ODA BULUNDU! Sandigi ve vagonu karistir.") : TEXT("GAZ CEBI ACILDI! Gaz tunele doluyor!"))), IsGasRoom(Kind) ? ENotifySeverity::Danger : ENotifySeverity::Success);
+		}
+	}
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		const FVector Middle = GetActorTransform().TransformPosition(Layout->PlaceMiddle(Place) + FVector(0.0, 0.0, 120.0));
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, Middle, 1.f, 0.6f);
+		URYTactileFX::Sound(this, nullptr, IsGasRoom(Kind) ? ERYProcSfx::Hiss : ERYProcSfx::Rustle, Middle, 1.f, 0.6f);
+		URYTactileFX::Puff(this, Middle, FVector::UpVector, IsGasRoom(Kind) ? GasColorOf(Kind) : SoilDust, 3.f);
+		URYTactileFX::ShakeNearby(this, Middle, 900.f, 0.4f);
+	}
+}
+
+void ADailyCave::TickDigs()
+{
+	if (Shaping || Waiting.Num() > 0)
+	{
+		return; // the day itself comes first
+	}
+	int32 Shown = 0;
+	for (int32 i = DigJobs.Num() - 1; i >= 0 && Shown < 2; --i) // the rest in the next frame
+	{
+		if (DigJobs[i]->bDone)
+		{
+			++Shown;
+			ShowChunk(DigJobs[i]->Chunk, DigJobs[i]->Shape, true);
+			DigJobs.RemoveAt(i);
+		}
+	}
+	for (auto It = DirtyChunks.CreateIterator(); It; ++It)
+	{
+		const int32 Chunk = *It;
+		if (DigJobs.ContainsByPredicate([Chunk](const TSharedPtr<FDigJob>& J) { return J->Chunk == Chunk; }))
+		{
+			continue; // one after the other, so an older shape never replaces a newer one
+		}
+		TSharedPtr<FDigJob> Job = MakeShared<FDigJob>();
+		Job->Chunk = Chunk;
+		DigJobs.Add(Job);
+		Async(EAsyncExecution::ThreadPool, [Job, Plan = Layout, Digs = ChunkDigs[Chunk]]()
+		{
+			ShapeChunk(*Plan, Job->Chunk, Digs, Job->Shape);
+			Job->bDone = true;
+		});
+		It.RemoveCurrent();
+	}
+}
+
+float ADailyCave::GasReach(int32 Place, float Time) const
+{
+	const float Radius = Layout->Rooms[Layout->Places[Place].Room].Radius + 20.f;
+	const float Age = Time - OpenedAt[Place];
+	const float Lasts = FMath::Max(5.f, Settings().GasSpillSeconds);
+	return Radius + Settings().GasSpill * FMath::SmoothStep(0.f, 3.5f, Age) * (1.f - FMath::SmoothStep(Lasts, Lasts + 15.f, Age));
+}
+
+void ADailyCave::TickGas(float Time)
+{
+	int32 Fog = 0;
+	for (int32 i = 0; i < Layout->Places.Num(); ++i)
+	{
+		const int32 Room = Layout->Places[i].Room;
+		if (Room == INDEX_NONE || !IsGasRoom(Layout->Rooms[Room].Kind) || !GasFogs.IsValidIndex(Fog))
+		{
+			continue;
+		}
+		ULocalFogVolumeComponent* F = GasFogs[Fog++];
+		if (!IsOpen(i))
+		{
+			continue;
+		}
+		const FTransform Wanted(FQuat::Identity, Layout->Rooms[Room].At + FVector(0.0, 0.0, 90.0), FVector((GasReach(i, Time) + 50.f) / ULocalFogVolumeComponent::GetBaseVolumeSize()));
+		if (!F->IsVisible() || !F->GetRelativeTransform().Equals(Wanted, 0.002))
+		{
+			F->SetRelativeTransform(Wanted);
+			F->SetVisibility(true);
+		}
+	}
+}
+
+float ADailyCave::Hollow(const FVector2D& At, FVector2D* OutTo) const
+{
+	const float Hearing = FMath::Max(50.f, Settings().HollowHearing);
+	float Near = Hearing;
+	int32 Nearest = INDEX_NONE;
+	for (int32 i = 0; i < Layout->Places.Num(); ++i)
+	{
+		const float Far = IsOpen(i) ? Hearing : Layout->PlaceDistance(i, At) - TeamRow(State.Team).DigRadius;
+		if (Far < Near)
+		{
+			Near = Far;
+			Nearest = i;
+		}
+	}
+	if (Nearest == INDEX_NONE)
+	{
+		return 0.f;
+	}
+	if (OutTo)
+	{
+		float Best = 1.0e6f;
+		for (int32 k = 0; k < 16; ++k)
+		{
+			const FVector2D Way(FMath::Cos(k * UE_TWO_PI / 16.f), FMath::Sin(k * UE_TWO_PI / 16.f));
+			const float Far = Layout->PlaceDistance(Nearest, At + Way * 60.0);
+			if (Far < Best)
+			{
+				Best = Far;
+				*OutTo = Way;
+			}
+		}
+	}
+	return FMath::Clamp(1.f - Near / Hearing, 0.f, 1.f);
+}
+
+void ADailyCave::Multicast_Dig_Implementation(FVector_NetQuantize Loc)
+{
+	if (!Layout || !URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	ARYRockChips::Spawn(this, Loc, SoilChipMaterial, 9);
+	URYTactileFX::Puff(this, Loc, FVector::UpVector, SoilDust, 0.9f);
+	const FVector P = GetActorTransform().InverseTransformPosition(Loc);
+	FVector2D To = FVector2D::ZeroVector;
+	const float Empty = Hollow(FVector2D(P), &To);
+	// Full soil answers short and dull; the nearer a hidden place, the deeper and longer the blow rings
+	UGameplayStatics::PlaySoundAtLocation(this, PickSound, Loc, 0.55f, FMath::FRandRange(0.62f, 0.7f));
+	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, Loc, 0.5f, FMath::FRandRange(0.7f, 0.85f));
+	URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, Loc, FMath::Lerp(0.3f, 1.f, Empty), FMath::Lerp(1.35f, 0.5f, Empty));
+	if (Empty > 0.05f)
+	{
+		// Dust is blown out of the cracks on the side where the hollow is
+		const FVector Side = GetActorTransform().TransformVectorNoScale(FVector(To, 0.0));
+		FHitResult Hit;
+		const FVector From = Loc - Side * 60.0;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(CaveHollow), false);
+		const bool bWall = GetWorld()->LineTraceSingleByChannel(Hit, From, From + Side * 320.0, ECC_Visibility, Params) && Hit.GetActor() == this;
+		const FVector At = bWall ? Hit.ImpactPoint : Loc + Side * 70.0;
+		FRYBurstParams Dust = FRYBurstParams::Dust(PaleDust, FMath::RoundToInt(3.f + 11.f * Empty));
+		Dust.Speed *= 0.6f + Empty;
+		URYTactileFX::Burst(this, At + FVector(0.0, 0.0, 15.0), -Side, Dust);
+	}
+}
+
+void ADailyCave::Multicast_Prize_Implementation(FVector_NetQuantize Loc, bool bLast)
+{
+	if (URYTactileFX::ShowsCosmetics(this))
+	{
+		FRYBurstParams Sparks = FRYBurstParams::Sparks(bLast ? 40 : 22);
+		Sparks.Color = Sparks.LightColor = FLinearColor(1.f, 0.72f, 0.15f);
+		URYTactileFX::Burst(this, Loc, FVector::UpVector, Sparks);
+		URYTactileFX::Flash(this, Loc, FLinearColor(1.f, 0.7f, 0.2f), bLast ? 9000.f : 5000.f, 1200.f, bLast ? 1.6f : 0.9f);
+		URYTactileFX::Puff(this, Loc, FVector::UpVector, SoilDust, 2.f);
+		UGameplayStatics::PlaySoundAtLocation(this, BellSound, Loc, 0.8f, bLast ? 1.f : 1.5f);
+	}
+}
+
+void ADailyCave::CountSoil()
+{
+	const FIntPoint Grid = DigGrid();
+	SoilLeft.Init(false, Grid.X * Grid.Y);
+	SoilTotal = 0;
+	SoilGone = 0;
+	for (int32 i = 0; i < Grid.X * Grid.Y; ++i)
+	{
+		const FVector2D At = DigPoint(i);
+		if (Layout->SoilEdge(At) < 0.f && Layout->OpenDistance(At, false) > 0.f)
+		{
+			SoilLeft[i] = true;
+			++SoilTotal;
+		}
+	}
+}
+
+int32 ADailyCave::SoilIn(const FVector2D& At, float Radius, bool bTake)
+{
+	const FIntPoint Grid = DigGrid();
+	const FVector2D Mid = (At - Layout->SoilMin) / DigCell - FVector2D(0.5);
+	const float Cells = Radius / DigCell;
+	int32 Count = 0;
+	for (int32 Y = FMath::Max(0, FMath::CeilToInt(Mid.Y - Cells)); Y <= FMath::Min(Grid.Y - 1, FMath::FloorToInt(Mid.Y + Cells)); ++Y)
+	{
+		for (int32 X = FMath::Max(0, FMath::CeilToInt(Mid.X - Cells)); X <= FMath::Min(Grid.X - 1, FMath::FloorToInt(Mid.X + Cells)); ++X)
+		{
+			const int32 Index = Y * Grid.X + X;
+			if (SoilLeft[Index] && FVector2D::DistSquared(FVector2D(X, Y), Mid) <= FMath::Square(Cells))
+			{
+				++Count;
+				if (bTake)
+				{
+					SoilLeft[Index] = false;
+					++SoilGone;
+				}
+			}
+		}
+	}
+	return Count;
+}
+
+void ADailyCave::ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld)
+{
+	// Who, how far, how often: the server's own trace from the miner's eyes after a swing it has allowed (UCOMP_PrisonerTools)
+	const FVector P = GetActorTransform().InverseTransformPosition(HitWorld);
+	const FVector2D Hit(P);
+	const FVector Look = GetActorTransform().InverseTransformVectorNoScale(FRotator(0.f, Miner->GetControlRotation().Yaw, 0.f).Vector());
+	const FVector2D Way = FVector2D(Look).GetSafeNormal();
+	const float Up = static_cast<float>(P.Z) - Layout->FloorZ(Hit);
+	const float Radius = TeamRow(State.Team).DigRadius;
+	const FIntPoint Grid = DigGrid();
+
+	auto Refuse = [&](const TCHAR* Why)
+	{
+		Multicast_Blow(HitWorld, 255);
+		TellMiner(Miner, Why, ENotifySeverity::Warning);
+	};
+	if (Up > FDailyCaveLayout::DigHeight + 25.f)
+	{
+		Refuse(TEXT("Tavan kara kaya, kazilmaz. Kahverengi topragi yana dogru kaz!"));
+		return;
+	}
+	// The place that takes most soil out ahead of the pick; the pick bites a little deeper where the wall is nearly gone
+	int32 Best = INDEX_NONE;
+	int32 BestGain = 0;
+	const float Bite = Radius * (1.f - FMath::Clamp(Settings().DigBite, 0.2f, 1.f));
+	for (float Push = 0.f; Push <= 90.f && BestGain < 8; Push += 15.f)
+	{
+		const FVector2D At = Hit + Way * (Push - Bite);
+		const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
+		if (C.X < 0 || C.Y < 0 || C.X >= Grid.X || C.Y >= Grid.Y || Layout->SoilEdge(Hit + Way * FMath::Min(Push, 45.f)) > -4.f)
+		{
+			continue;
+		}
+		const int32 Index = C.Y * Grid.X + C.X;
+		const int32 Gain = State.Digs[Index / 32] & (1u << (Index % 32)) ? 0 : SoilIn(DigPoint(Index), Radius, false);
+		if (Gain > BestGain)
+		{
+			Best = Index;
+			BestGain = Gain;
+		}
+	}
+	if (Best == INDEX_NONE)
+	{
+		Refuse(Up < 14.f ? TEXT("Zemin kara kaya, kazilmaz. Kahverengi duvari kaz!") : TEXT("Kara kaya kazilmaz. Kahverengi topragi kaz!"));
+		return;
+	}
+
+	if (URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this))
+	{
+		Coop->NoteWork(Miner->GetController(), EWorkJobType::Mining, HitWorld);
+	}
+	bTouched = true;
+	const FVector2D At = DigPoint(Best);
+	State.Digs[Best / 32] |= 1u << (Best % 32);
+	SoilIn(At, Radius, true);
+	Multicast_Dig(HitWorld);
+	Changed();
+	ServerRewards(Miner, At);
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
+	{
+		PC->Client_ShowWorkProgress(FText::FromString(FString::Printf(TEXT("KAZILAN TOPRAK %%%d"), State.Percent)), State.Percent / 100.f);
+	}
+}
+
+int32 ADailyCave::StoneQuota() const
+{
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	const FName Stone(TEXT("Stone"));
+	const FResourceQuotaEntry* Entry = GS ? GS->DailyQuotas.FindByPredicate([Stone](const FResourceQuotaEntry& E) { return E.ResourceId == Stone; }) : nullptr;
+	return Entry ? Entry->TargetAmount : 0;
+}
+
+void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
+{
+	const FDailyCaveRow& Set = Settings();
+	const uint8 Before = State.Percent;
+	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * FMath::Clamp(Set.FullPart, 0.5f, 1.f)), 0.f, 100.f));
+	const FVector Front = Miner->GetActorLocation() + FRotator(0.f, Miner->GetControlRotation().Yaw, 0.f).Vector() * 75.f + FVector(0.0, 0.0, 30.0);
+	const FVector Toss = (Miner->GetActorLocation() - Front).GetSafeNormal2D() * 60.f + FVector(0.0, 0.0, 260.0);
+
+	// Until half of the soil is gone, the stone for the quota keeps step with the digging
+	const float Quota = FMath::Max(1.f, Set.QuotaPercent);
+	const int32 Due = FMath::FloorToInt(StoneQuota() * FMath::Min(1.f, State.Percent / Quota));
+	if (StoneGiven < Due)
+	{
+		const int32 Missing = Due - StoneGiven;
+		StoneGiven = Due;
+		GiveFind(Miner, Missing, NoFind, true);
+	}
+
+	// An absurd find lay here
+	for (int32 i = 0; i < FindTaken.Num(); ++i)
+	{
+		if (!FindTaken[i] && FVector2D::Distance(FVector2D(Layout->Finds[i]), At) < TeamRow(State.Team).DigRadius + 25.f)
+		{
+			FindTaken[i] = true;
+			if (OddBag.Num() > 0)
+			{
+				const FVector Where = GetActorTransform().TransformPosition(FVector(At, Layout->FloorZ(At) + 70.f)); // where the soil is surely gone
+				if (const ACaveOddity* Odd = ACaveOddity::Pop(GetWorld(), OddBag.Pop(), Where, Toss))
+				{
+					Multicast_Prize(Where, false);
+					TellCave(FString::Printf(TEXT("Topraktan %s cikti!"), *Odd->GetFindName().ToUpper()), ENotifySeverity::Success);
+				}
+			}
+		}
+	}
+
+	if (Before < Quota && State.Percent >= Quota)
+	{
+		TellCave(FString::Printf(TEXT("TOPRAGIN YARISI GITTI! Kota tasi tamam, bundan sonra cevher sansi %.1f kat."), Set.BonusLuck), ENotifySeverity::Success);
+	}
+	while (NextPrize <= 100 && State.Percent >= NextPrize)
+	{
+		GivePrize(Miner, NextPrize);
+		NextPrize = NextPrize == 100 ? 101 : FMath::Min(100, NextPrize + FMath::Max(1, Set.PrizeEvery));
+	}
+	if (State.Percent != Before)
+	{
+		ForceNetUpdate();
+	}
+}
+
+void ADailyCave::GivePrize(ACH_Prisoner* Miner, int32 AtPercent)
+{
+	const FDailyCaveRow& Set = Settings();
+	const FVector Forward = FRotator(0.f, Miner->GetControlRotation().Yaw, 0.f).Vector();
+	const FVector Where = Miner->GetActorLocation() + Forward * 70.f + FVector(0.0, 0.0, 40.0);
+	const bool bOdd = AtPercent == 100 || ((AtPercent - Set.PrizeFrom) / FMath::Max(1, Set.PrizeEvery)) % 2 == 0;
+	const FName Row = AtPercent == 100 ? Set.LastPrize : (bOdd && OddBag.Num() > 0 ? OddBag.Pop() : NAME_None);
+	Multicast_Prize(Where, AtPercent == 100);
+	if (const ACaveOddity* Odd = Row.IsNone() ? nullptr : ACaveOddity::Pop(GetWorld(), Row, Where, FVector(0.0, 0.0, 280.0) - Forward * 40.f))
+	{
+		TellCave(FString::Printf(TEXT("YUZDE %d ODULU: %s!"), AtPercent, *Odd->GetFindName().ToUpper()), ENotifySeverity::Success);
+		return;
+	}
+	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
+	const int32 Luck = LuckTable ? Rows.IndexOfByKey(LuckTable->FindRow<FCaveLuckRow>(Set.PrizeFind, TEXT("DailyCave"), false)) : INDEX_NONE;
+	if (Luck != INDEX_NONE)
+	{
+		const FString Name = Rows[Luck]->DisplayName;
+		for (int32 i = 0; i < FMath::Max(1, Set.PrizeFindCount); ++i)
+		{
+			GiveFind(Miner, 0, static_cast<uint8>(Luck), true);
+		}
+		TellCave(FString::Printf(TEXT("YUZDE %d ODULU: %d %s!"), AtPercent, FMath::Max(1, Set.PrizeFindCount), *Name.ToUpper()), ENotifySeverity::Success);
+	}
+}
+
+bool ADailyCave::IsAtScale(const ACH_Prisoner* Who) const
+{
+	if (!Who)
+	{
+		return false;
+	}
+	const FVector Off = CradleMesh->GetComponentLocation() - Who->GetPawnViewLocation();
+	const FVector Look = Who->GetController() ? Who->GetControlRotation().Vector() : Who->GetBaseAimRotation().Vector();
+	return Off.Size() < 260.0 && FVector::DotProduct(Off.GetSafeNormal(), Look) > 0.72;
+}
+
+void ADailyCave::SellOddity(ACaveOddity* What, ACH_Prisoner* Who)
+{
+	if (!HasAuthority() || !IsValid(What) || !IsAtScale(Who) || IsChuteTipping())
+	{
+		return;
+	}
+	const int32 Coins = What->GetValue();
+	const FString Name = What->GetFindName();
+	if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
+	{
+		GM->ContributeToSharedVault(Coins);
+	}
+	What->Destroy();
+	TellCave(FString::Printf(TEXT("KASAYA +%d! %s satildi."), Coins, *Name.ToUpper()), ENotifySeverity::Success);
+	Multicast_Paid(Coins);
+}
+
+// =====================================================================================================================
 // Server
 // =====================================================================================================================
 
@@ -1060,13 +1711,14 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 	{
 		Rock = Layout->Rocks.IndexOfByPredicate([&At](const FCaveRock& R) { return FVector::DistSquared(R.At, At.GetLocation()) < 4.0; });
 	}
+	if (Rock == INDEX_NONE && Cast<UProceduralMeshComponent>(HitComp))
+	{
+		ServerDig(Miner, HitWorldLoc);
+		return;
+	}
 	if (Rock == INDEX_NONE || Bit(State.Broken, Rock))
 	{
 		Multicast_Blow(HitWorldLoc, 255);
-		if (Cast<UProceduralMeshComponent>(HitComp))
-		{
-			TellMiner(Miner, TEXT("Magaranin koyu duvari kazilmaz. Acik renkli catlak kayalari kir!"), ENotifySeverity::Warning);
-		}
 		return;
 	}
 
@@ -1093,15 +1745,22 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 	}
 
 	BlowsTaken.Remove(Rock);
+	bTouched = true;
 	SetBit(State.Broken, Rock);
 	const uint8 Luck = DrawLuck(Miner->GetController());
 	Multicast_Reveal(State.Seed, Rock, Luck);
+	if (!Layout->Rocks[Rock].bLoose)
+	{
+		SoilIn(FVector2D(Layout->Rocks[Rock].At), Layout->Rocks[Rock].Radius() + 18.f, true);
+	}
 	Changed();
 
 	// The find is told when the rock has shown it
 	const int32 Stone = Size == 0 ? Set.SmallStone : (Size == 1 ? Set.MediumStone : Set.LargeStone);
+	StoneGiven += Stone; // on its way: the soil does not give it once more
 	FTimerHandle Handle;
-	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateUObject(this, &ADailyCave::GiveFind, TWeakObjectPtr<ACH_Prisoner>(Miner), Stone, Luck), FMath::Max(0.05f, Set.RevealSeconds), false);
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateUObject(this, &ADailyCave::GiveFind, TWeakObjectPtr<ACH_Prisoner>(Miner), Stone, Luck, false), FMath::Max(0.05f, Set.RevealSeconds), false);
+	ServerRewards(Miner, FVector2D(Layout->Rocks[Rock].At));
 }
 
 uint8 ADailyCave::DrawLuck(AController* Who)
@@ -1111,7 +1770,7 @@ uint8 ADailyCave::DrawLuck(AController* Who)
 	float Roll = FMath::FRand() * 100.f;
 	for (int32 i = 0; i < Rows.Num(); ++i)
 	{
-		Roll -= Rows[i]->Chance;
+		Roll -= Rows[i]->Chance * (State.Percent >= Settings().QuotaPercent ? FMath::Max(1.f, Settings().BonusLuck) : 1.f);
 		if (Roll < 0.f)
 		{
 			Find = static_cast<uint8>(i);
@@ -1129,12 +1788,14 @@ uint8 ADailyCave::DrawLuck(AController* Who)
 	return Find;
 }
 
-void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck)
+void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck, bool bFromSoil)
 {
 	ACH_Prisoner* Who = Miner.Get();
 	UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
 	if (!Stash)
 	{
+		// He left while the rock was still showing what it had: the soil gives the stone to the others
+		StoneGiven = FMath::Max(0, StoneGiven - Stone);
 		return;
 	}
 	FString Text;
@@ -1150,6 +1811,7 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 			Stash->AddLegalItem(MakeStone(Rest));
 		}
 		Text = FString::Printf(TEXT("+%d Tas%s"), Stone, bIntoCart && Rest < Stone ? TEXT(" vagona") : TEXT(""));
+		Text += bFromSoil ? TEXT(" topraktan dokuldu") : TEXT("");
 	}
 	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
 	if (!Rows.IsValidIndex(Luck))
@@ -1176,7 +1838,7 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 	{
 		Stash->AddContrabandItem(Item);
 	}
-	TellMiner(Who, FString::Printf(TEXT("%s%sKayadan %s cikti!"), *Text, Text.IsEmpty() ? TEXT("") : TEXT(" - "), *Row.DisplayName.ToUpper()), ENotifySeverity::Success);
+	TellMiner(Who, FString::Printf(TEXT("%s%s%s %s cikti!"), *Text, Text.IsEmpty() ? TEXT("") : TEXT(" - "), bFromSoil ? TEXT("Topraktan") : TEXT("Kayadan"), *Row.DisplayName.ToUpper()), ENotifySeverity::Success);
 	if (Row.bTellEverybody)
 	{
 		const FString Name = Who->GetPlayerState() ? Who->GetPlayerState()->GetPlayerName() : FString(TEXT("Biri"));
@@ -1203,6 +1865,12 @@ void ADailyCave::ServerStep()
 		return;
 	}
 	++StepCount;
+	if (!bTouched && StepCount % 8 == 0 && MineCart && MineCart->IsInCage() && !IsLiftMoving() && &TeamRow(PlayersNow()) != &TeamRow(State.Team))
+	{
+		// Prisoners joined or left before anybody went in: the mine gets their size
+		NewDay(State.Day, true);
+		return;
+	}
 	const float Time = Now();
 	ServerTremor(Time);
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
@@ -1228,6 +1896,7 @@ void ADailyCave::ServerGas()
 	{
 		ACH_Prisoner* P = *It;
 		const bool bInCave = IsInCave(P->GetActorLocation(), false);
+		bTouched |= bInCave && IsInCave(P->GetActorLocation(), true);
 		UCOMP_PrisonerStash* Stash = P->GetStashComponent();
 		if (Stash && bInCave && !Stash->bIsInsideCave)
 		{
@@ -1239,10 +1908,28 @@ void ADailyCave::ServerGas()
 			Stash->SetInsideCave(false);
 		}
 		const FVector At = GetActorTransform().InverseTransformPosition(P->GetActorLocation());
-		const FCaveRoom* Gas = !bInCave ? nullptr : Layout->Rooms.FindByPredicate([&At](const FCaveRoom& R)
+		const FCaveRoom* Gas = nullptr;
+		for (int32 i = 0; bInCave && !Gas && i < Layout->Places.Num(); ++i)
 		{
-			return IsGasRoom(R.Kind) && FVector::Dist2D(R.At, At) < R.Radius + 20.f && At.Z > R.At.Z - 60.0 && At.Z < R.At.Z + R.Height;
-		});
+			const FCaveRoom* Room = IsOpen(i) && Layout->Places[i].Room != INDEX_NONE ? &Layout->Rooms[Layout->Places[i].Room] : nullptr;
+			if (!Room || !IsGasRoom(Room->Kind) || At.Z < Room->At.Z - 60.0 || At.Z > Room->At.Z + Room->Height)
+			{
+				continue;
+			}
+			const float Far = static_cast<float>(FVector::Dist2D(Room->At, At));
+			if (Far < Room->Radius + 20.f)
+			{
+				Gas = Room;
+			}
+			else if (Far < GasReach(i, Now()))
+			{
+				// It floods the tunnel that was dug to it, not the one behind a wall of soil
+				const FVector Vent = GetActorTransform().TransformPosition(Room->At + FVector(0.0, 0.0, 130.0));
+				const FCollisionQueryParams Params(SCENE_QUERY_STAT(CaveGas), false, P);
+				FHitResult Hit;
+				Gas = GetWorld()->LineTraceSingleByChannel(Hit, Vent, P->GetActorLocation() + FVector(0.0, 0.0, 40.0), ECC_Visibility, Params) && Cast<UProceduralMeshComponent>(Hit.GetComponent()) ? nullptr : Room;
+			}
+		}
 		if (!Gas)
 		{
 			InGas.Remove(P);
@@ -1455,7 +2142,7 @@ FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) c
 	const int32 Cart = CartMeshes.IndexOfByPredicate([HitComp](const TObjectPtr<UStaticMeshComponent>& C) { return HitComp && C.Get() == HitComp; });
 	if (Cart != INDEX_NONE && !(State.Searched & (1 << Cart)))
 	{
-		return FText::FromString(TEXT("[E] Vagonu Karistir"));
+		return FText::FromString(Layout && Layout->Carts.IsValidIndex(Cart) && Layout->Carts[Cart].bChest ? TEXT("[E] Sandigi Ac") : TEXT("[E] Vagonu Karistir"));
 	}
 	return FText::GetEmpty();
 }
@@ -1534,9 +2221,12 @@ void ADailyCave::SearchCart(int32 Cart, APC_PrisonerController* PC)
 	{
 		return;
 	}
+	bTouched = true;
 	State.Searched |= static_cast<uint8>(1 << Cart);
 	Multicast_Blow(CartMeshes[Cart]->GetComponentLocation() + FVector(0.0, 0.0, 95.0), 254);
-	GiveFind(Who, FMath::RandRange(1, 3), DrawLuck(PC));
+	const int32 Stone = FMath::RandRange(1, 3);
+	StoneGiven += Stone;
+	GiveFind(Who, Stone, DrawLuck(PC));
 	Changed();
 }
 
@@ -1565,8 +2255,10 @@ void ADailyCave::Tick(float DeltaSeconds)
 		const TPair<int32, TSharedPtr<FChunkShape>> Next = Waiting.Pop(EAllowShrinking::No);
 		ShowChunk(Next.Key, *Next.Value, true);
 	}
+	TickDigs();
 	const float Time = Now();
 	TickWorks(Time);
+	TickGas(Time);
 	TickMoving(DeltaSeconds);
 	if (!URYTactileFX::ShowsCosmetics(this))
 	{
@@ -1578,10 +2270,15 @@ void ADailyCave::Tick(float DeltaSeconds)
 	{
 		NextGasPuff = Time + FMath::FRandRange(1.6f, 3.f);
 		const APawn* Me = UGameplayStatics::GetPlayerPawn(this, 0);
-		for (const FCaveRoom& Room : Layout->Rooms)
+		for (int32 i = 0; i < Layout->Places.Num(); ++i)
 		{
+			if (!IsOpen(i) || Layout->Places[i].Room == INDEX_NONE || !Me)
+			{
+				continue;
+			}
+			const FCaveRoom& Room = Layout->Rooms[Layout->Places[i].Room];
 			const FVector Vent = GetActorTransform().TransformPosition(Room.At + FVector(0.0, 0.0, 30.0));
-			if (IsGasRoom(Room.Kind) && Me && FVector::Dist(Vent, Me->GetActorLocation()) < 1500.0)
+			if (IsGasRoom(Room.Kind) && FVector::Dist(Vent, Me->GetActorLocation()) < 1500.0)
 			{
 				URYTactileFX::Puff(this, Vent, FVector::UpVector, FMath::Lerp(GasColorOf(Room.Kind), FLinearColor(0.4f, 0.4f, 0.4f), 0.35f), 1.8f);
 				URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, Vent, 0.35f, FMath::FRandRange(0.6f, 0.8f));
@@ -1831,17 +2528,69 @@ void ADailyCave::Multicast_Bell_Implementation()
 // Pictures
 // =====================================================================================================================
 
-void ADailyCave::Debug_BuildForEditorPicture(int32 Day, int32 Seed)
+void ADailyCave::Debug_BuildForEditorPicture(int32 Day, int32 Seed, int32 Team)
 {
 	if (GetWorld() && !GetWorld()->IsGameWorld())
 	{
 		State = FDailyCaveState();
 		State.Day = FMath::Max(1, Day);
 		State.Seed = Seed;
+		State.Team = static_cast<uint8>(FMath::Clamp(Team, 1, 8));
 		Build(true);
 		State.Broken.Init(0, (Layout->Rocks.Num() + 7) / 8);
 		State.Fallen.Init(0, (Layout->Rocks.Num() + 7) / 8);
+		const FIntPoint Grid = DigGrid();
+		State.Digs.Init(0, (Grid.X * Grid.Y + 31) / 32);
+		CountSoil();
 	}
+}
+
+FString ADailyCave::Debug_DigLine(const TArray<FVector>& Line)
+{
+	if (!GetWorld() || GetWorld()->IsGameWorld() || !Layout)
+	{
+		return FString();
+	}
+	const float R = TeamRow(State.Team).DigRadius;
+	const FIntPoint Grid = DigGrid();
+	int32 Blows = 0;
+	for (int32 i = 0; i + 1 < Line.Num(); ++i)
+	{
+		const double Length = FVector::Dist2D(Line[i], Line[i + 1]);
+		for (double Along = 0.0; Along <= Length; Along += R * Settings().DigBite)
+		{
+			const FVector2D P = FMath::Lerp(FVector2D(Line[i]), FVector2D(Line[i + 1]), Along / FMath::Max(1.0, Length));
+			const FIntPoint C(FMath::FloorToInt((P.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((P.Y - Layout->SoilMin.Y) / DigCell));
+			if (C.X >= 0 && C.Y >= 0 && C.X < Grid.X && C.Y < Grid.Y && Layout->SoilEdge(P) < 20.f)
+			{
+				const int32 Index = C.Y * Grid.X + C.X;
+				State.Digs[Index / 32] |= 1u << (Index % 32);
+				SoilIn(DigPoint(Index), R, true);
+				++Blows;
+			}
+		}
+	}
+	ApplyDigs(true);
+	double Shaping0 = 0.0, Showing = 0.0;
+	int32 Most = 0;
+	const int32 Num = DirtyChunks.Num();
+	for (const int32 Chunk : DirtyChunks)
+	{
+		FChunkShape Shape;
+		const double A = FPlatformTime::Seconds();
+		ShapeChunk(*Layout, Chunk, ChunkDigs[Chunk], Shape);
+		const double B = FPlatformTime::Seconds();
+		ShowChunk(Chunk, Shape, false);
+		Shaping0 += B - A;
+		Showing += FPlatformTime::Seconds() - B;
+		Most = FMath::Max(Most, Shape.Triangles.Num() / 3);
+	}
+	DirtyChunks.Reset();
+	TickGas(Now() + 10.f);
+	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * Settings().FullPart), 0.f, 100.f));
+	ShownPercent = State.Percent;
+	GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -GaugeSweep * 0.01f * ShownPercent));
+	return FString::Printf(TEXT("%d blows, %d percent, %d chunks: shape %.2f ms, show with collision %.2f ms each, most triangles %d"), Blows, State.Percent, Num, 1000.0 * Shaping0 / FMath::Max(1, Num), 1000.0 * Showing / FMath::Max(1, Num), Most);
 }
 
 void ADailyCave::Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 HopperPlace, int32 InStone, int32 InFinds)
@@ -1892,33 +2641,45 @@ void ADailyCave::Debug_DropLooseStones()
 	}
 }
 
-FString ADailyCave::Debug_PlanAsJson(int32 Day, int32 Seed) const
+FString ADailyCave::Debug_PlanAsJson(int32 Day, int32 Seed, int32 Team) const
 {
 	FDailyCaveLayout Plan;
-	const FDailyCaveOrder Order = OrderFor(Day, Seed);
+	const FDailyCaveOrder Order = OrderFor(Day, Seed, Team);
 	Plan.Make(Order);
 	auto P = [](const FVector& V) { return FString::Printf(TEXT("[%.0f,%.0f,%.0f]"), V.X, V.Y, V.Z); };
 	auto List = [](const TArray<FString>& Parts) { return TEXT("[") + FString::Join(Parts, TEXT(",")) + TEXT("]"); };
-	TArray<FString> Rooms, Corridors, Rocks, Carts, Lights, Track;
+	TArray<FString> Rooms, Corridors, Rocks, Carts, Lights, Track, Finds, Edge;
 	for (const FCaveRoom& R : Plan.Rooms)
 	{
-		Rooms.Add(FString::Printf(TEXT("{\"p\":%s,\"r\":%.0f,\"k\":%d,\"links\":%d,\"main\":%d}"), *P(R.At), R.Radius, static_cast<int32>(R.Kind), R.Links, R.bMain ? 1 : 0));
+		Rooms.Add(FString::Printf(TEXT("{\"p\":%s,\"r\":%.0f,\"k\":%d}"), *P(R.At), R.Radius, static_cast<int32>(R.Kind)));
 	}
 	for (const FCaveCorridor& C : Plan.Corridors)
 	{
 		TArray<FString> Points;
 		for (const FVector& V : C.Points) { Points.Add(P(V)); }
-		Corridors.Add(FString::Printf(TEXT("{\"w\":%.0f,\"main\":%d,\"narrow\":%d,\"rails\":%d,\"plug\":%d,\"pts\":%s}"), C.HalfWidth, C.bMain ? 1 : 0, C.bNarrow ? 1 : 0, C.bRails ? 1 : 0, C.bPlugged ? 1 : 0, *List(Points)));
+		Corridors.Add(FString::Printf(TEXT("{\"w\":%.0f,\"main\":%d,\"pts\":%s}"), C.HalfWidth, C.bMain ? 1 : 0, *List(Points)));
 	}
 	for (const FCaveRock& R : Plan.Rocks)
 	{
-		Rocks.Add(FString::Printf(TEXT("{\"p\":%s,\"s\":%d,\"k\":%.2f,\"loose\":%d,\"up\":%.0f}"), *P(R.At), R.Size, R.Scale, R.bLoose ? 1 : 0, R.CeilingZ));
+		Rocks.Add(FString::Printf(TEXT("{\"p\":%s,\"s\":%d,\"r\":%.0f,\"loose\":%d,\"up\":%.0f}"), *P(R.At), R.Size, R.Radius(), R.bLoose ? 1 : 0, R.CeilingZ));
 	}
 	for (const FCaveCart& C : Plan.Carts) { Carts.Add(P(C.At)); }
-	for (const FDailyCaveLayout::FLight& L : Plan.Lights) { Lights.Add(FString::Printf(TEXT("{\"p\":%s,\"k\":%d}"), *P(L.At), static_cast<int32>(L.Kind))); }
+	for (const FVector& V : Plan.Finds) { Finds.Add(P(V)); }
+	for (const FDailyCaveLayout::FLight& L : Plan.Lights) { Lights.Add(FString::Printf(TEXT("{\"p\":%s,\"k\":%d,\"place\":%d}"), *P(L.At), static_cast<int32>(L.Kind), L.Place)); }
 	for (const FVector& V : Plan.Track) { Track.Add(P(V)); }
+	// The soil in rows of 50 cm: how much of the mine is brown
+	for (double Y = Plan.SoilMin.Y + 25.0; Y < Plan.SoilMax.Y; Y += 50.0)
+	{
+		FString Row;
+		for (double X = Plan.SoilMin.X + 25.0; X < Plan.SoilMax.X; X += 50.0)
+		{
+			const FVector2D At(X, Y);
+			Row += Plan.OpenDistance(At) < 0.f ? TEXT("o") : (Plan.SoilEdge(At) < 0.f ? TEXT("s") : TEXT("."));
+		}
+		Edge.Add(TEXT("\"") + Row + TEXT("\""));
+	}
 	int32 TightCount = 0;
 	for (const int8 Side : Plan.TightPlaces()) { TightCount += Side != 0; }
-	return FString::Printf(TEXT("{\"tight\":%d,\"day\":%d,\"seed\":%d,\"name\":\"%s\",\"rooms\":%s,\"corridors\":%s,\"rocks\":%s,\"carts\":%s,\"lights\":%s,\"track\":%s}"), TightCount,
-		Day, Seed, *DayRow(Day).DisplayName, *List(Rooms), *List(Corridors), *List(Rocks), *List(Carts), *List(Lights), *List(Track));
+	return FString::Printf(TEXT("{\"tight\":%d,\"day\":%d,\"seed\":%d,\"wantrooms\":%d,\"wantways\":%d,\"wantrocks\":%d,\"wantfinds\":%d,\"min\":%s,\"rooms\":%s,\"corridors\":%s,\"rocks\":%s,\"carts\":%s,\"lights\":%s,\"track\":%s,\"finds\":%s,\"soil\":%s}"), TightCount,
+		Day, Seed, Order.HiddenRooms.Num(), Order.ClosedWays, Order.BuriedRocks, Order.BuriedFinds, *P(FVector(Plan.SoilMin, 0.0)), *List(Rooms), *List(Corridors), *List(Rocks), *List(Carts), *List(Lights), *List(Track), *List(Finds), *List(Edge));
 }

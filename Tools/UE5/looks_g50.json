@@ -1,0 +1,37 @@
+{
+ "Prisoner_1": {
+  "body": "Prisoner_G50_1",
+  "name": "Koca",
+  "card_at": [
+   23.676,
+   18.611,
+   96.395
+  ],
+  "card_normal": [
+   0.4946,
+   0.8363,
+   0.2366
+  ],
+  "card_up": [
+   -0.16,
+   -0.1799,
+   0.9706
+  ],
+  "headlamp_shift": [
+   6.19,
+   -0.5,
+   -0.31
+  ],
+  "tris": 46719
+ },
+ "Guard_1": {
+  "body": "Guard_G50_2",
+  "name": "Gardiyan",
+  "tris": 47549
+ },
+ "Guard_2": {
+  "body": "Guard_G50_1",
+  "name": "Cavus",
+  "tris": 47366
+ }
+}

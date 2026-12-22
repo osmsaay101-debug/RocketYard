@@ -74,6 +74,11 @@ void ADiceDealer::UseShipTable()
 	InteractBox->SetBoxExtent(FVector(97.f, 80.f, 95.f));
 }
 
+void ADiceDealer::DressDealer(USkeletalMesh* Body, UAnimSequence* Idle)
+{
+	FDockNpc::Dress(DealerMesh, Body, Idle);
+}
+
 const ACasinoShipBase* ADiceDealer::FindShip() const
 {
 	for (TActorIterator<ACasinoShipBase> It(GetWorld()); It; ++It)

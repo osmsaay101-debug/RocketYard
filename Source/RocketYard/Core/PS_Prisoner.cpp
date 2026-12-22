@@ -29,6 +29,7 @@ void APS_Prisoner::SetPendingRecord(const FRYPrisonerRecord& InRecord)
 	Record = InRecord;
 	bRecordPending = true;
 	PrisonerNumber = InRecord.PrisonerNumber;
+	LookIndex = InRecord.LookIndex;
 }
 
 FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash) const
@@ -38,6 +39,7 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 	Out.DisplayName = GetPlayerName();
 	Out.JoinSlot = JoinSlot;
 	Out.PrisonerNumber = PrisonerNumber;
+	Out.LookIndex = LookIndex;
 	if (LiveStash && !bRecordPending)
 	{
 		Out.Coins = LiveStash->PersonalBlackMarketCoins;
@@ -80,6 +82,7 @@ void APS_Prisoner::CopyProperties(APlayerState* PlayerState)
 		Target->Record = Record;
 		Target->bRecordPending = bRecordPending;
 		Target->PrisonerNumber = PrisonerNumber;
+		Target->LookIndex = LookIndex;
 		Target->JoinSlot = JoinSlot;
 	}
 }
@@ -92,6 +95,7 @@ void APS_Prisoner::OverrideWith(APlayerState* PlayerState)
 		Record = Source->Record;
 		bRecordPending = Source->bRecordPending;
 		PrisonerNumber = Source->PrisonerNumber;
+		LookIndex = Source->LookIndex;
 		JoinSlot = Source->JoinSlot;
 	}
 }

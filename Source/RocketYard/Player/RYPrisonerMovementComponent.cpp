@@ -6,6 +6,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/CaveOddity.h"
 #include "Player/COMP_Stamina.h"
 
 URYPrisonerMovementComponent::URYPrisonerMovementComponent()
@@ -52,7 +53,7 @@ float URYPrisonerMovementComponent::GetMaxSpeed() const
 		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 		// G-45: the hopper of the mine cart is heavy
 		const ACaveHopper* Hopper = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
-		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f);
+		return Base * (Stash ? Stash->BodyPace : 1.f) * (Hopper ? Hopper->CarryPace() : 1.f) * ACaveOddity::PaceOf(Prisoner); // G-52: heavy finds
 	}
 	return Base;
 }

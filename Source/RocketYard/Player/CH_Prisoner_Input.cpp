@@ -267,7 +267,7 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 	if (Controller)
 	{
 		AddControllerYawInput(LookAxisVector.X * MouseSensitivity);
-		AddControllerPitchInput(LookAxisVector.Y * MouseSensitivity);
+		AddControllerPitchInput(LookAxisVector.Y * MouseSensitivity * (bInvertMouseY ? -1.f : 1.f));
 	}
 }
 
@@ -277,6 +277,16 @@ void ACH_Prisoner::SetMouseSensitivity(float NewSensitivity)
 	if (GConfig)
 	{
 		GConfig->SetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MouseSensitivity"), MouseSensitivity, GGameUserSettingsIni);
+		GConfig->Flush(false, GGameUserSettingsIni);
+	}
+}
+
+void ACH_Prisoner::SetInvertMouseY(bool bInvert)
+{
+	bInvertMouseY = bInvert;
+	if (GConfig)
+	{
+		GConfig->SetBool(TEXT("/Script/RocketYard.Settings"), TEXT("InvertMouseY"), bInvertMouseY, GGameUserSettingsIni);
 		GConfig->Flush(false, GGameUserSettingsIni);
 	}
 }

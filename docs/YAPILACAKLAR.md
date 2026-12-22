@@ -2370,10 +2370,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Bütün oyuncular ve gardiyanlar birbirinin aynısı. Gemi modelleri içinde gezmek için yapılmadı, bütün satıcılar aynı barmen modelini kullanıyor.
   - **Yapılacak:** Oyuncu iskeletine bağlı 4 farklı mahkum (sunucu dağıtır, herkes aynısını görür) ve 1 yeni gardiyan görünüşü. Bütün gemiler içi, güvertesi, kapısı ve merdiveniyle yeniden modellenir. Her geminin konseptine uygun, bekleme animasyonlu ayrı bir satıcısı olur. Ticaret, pazarlık, kara borsa, zar masaları, geliş gidiş ve kalkışta iskeleye indirme aynı çalışır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her karakter, gemi (içi ve dışı) ve satıcı oyun motorundan alınan resimlerde düzgün ve detaylı; yürüme yolları ölçüldü.
-    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [x] Derleme geçiyor. (2026-12-22, main birleştirilmiş kaynaktan)
+    - [x] Her karakter, gemi (içi ve dışı) ve satıcı oyun motorundan alınan resimlerde düzgün ve detaylı; yürüme yolları ölçüldü. (`docs/test/g50`; yedi gemide 53 yürüme yolu ve kapalı kalması gereken 6 kenar motorda karakter kapsülüyle denendi, hepsi geçti)
+    - [x] Kare süresi önce ve sonra ölçülüp yazıldı. (21 bakış, 1600×900, arka arkaya ikişer ölçüm: önce 4,66 / 4,56 ms, sonra 4,77 / 4,78 ms)
     - [ ] Oyunda denendi (host ve misafir: görünüşlerin dağılımı, sonradan katılan, gemide gezme, alışveriş, zar, kalkış).
+  - ⚠️ Kısmen: oyunda denenmedi (kullanıcı deneyecek): görünüşlerin host ve misafirde aynı dağılımı, sonradan katılan, gemide gezme, alışveriş, zar masaları, kalkışta iskeleye veya sahile bırakma, gardiyan gemisinin yeni yeri.
 
 - [ ] **G-51** Gizli kaya kapı kolla kapansın, roketi gösteren tabela kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-51-gizli-kapi
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveSecretDoor.*`, `Content/Art/Cave/SM_SecretDoor_ClueBoard` (silinir), `Map_Island_Main`, `Tools/Blender`, `Tools/UE5`.
@@ -2390,10 +2391,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Günlük mağara güzel ama eski kazılabilir maden de seviliyordu; ikisi birleşsin.
   - **Yapılacak:** Her sabah yalnız asansör ve rastgele, basit tek bir ana koridor açık. Gerisi kazılabilir toprak; içinde taşlar, kapalı koridorlar, gizli odalar ve gaz cepleri gömülü. Zemin, tavan ve dış kabuk kazılmaz. Toprağın boyu kişi sayısına göre değişir ve bir oyun gününe göre ayarlıdır. Kazılan toprağın %50'sine kadar kota taşı kesin çıkar, %50'den sonra cevher şansı artar, %80'den sonra ekstra ödüller gelir. Trampet gibi absürt eşyalar çıkar. Çökme, canavar, can yok.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Farklı günler ve kişi sayıları için planlar kontrol edildi (her gizli yere ulaşılıyor, vagon yolu boş).
-    - [ ] Oyun motorundan alınan resimlerde toprak, kaya ve eşyalar düzgün; kazma sonrası yeniden çizim süresi ölçülüp yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Farklı günler ve kişi sayıları için planlar kontrol edildi (her gizli yere ulaşılıyor, vagon yolu boş). 6 ekip boyu × 40 gün = 240 plan, 0 hata.
+    - [x] Oyun motorundan alınan resimlerde toprak, kaya ve eşyalar düzgün; kazma sonrası yeniden çizim süresi ölçülüp yazıldı. Editörde parça başına 1,4–5,2 ms hesap (oyunda arka planda) + 1,8–5,0 ms gösterme (çarpışma dahil; oyunda çarpışma arka planda pişer).
     - [ ] Oyunda denendi (host ve misafir: aynı anda kazma, sonradan katılan, gün değişimi, ödüller, eşyalar).
+  - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi. Eşyaların elde duruşu, megafonun konuşurken menzil değiştirmesi ve klozete oturma oyunda bakılmalı.
 
 - [ ] **G-53** Roket baştan: iskeletle başlar, kaçakçıdan alınan 12 parçayla büyür, 8 sandalye takılıp çıkarılır — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-53-yeni-roket
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `Escape/RocketCabinDoor.*`, `Core/RocketYardTypes.h`, `Core/RY_SaveGame.h`, `Environment/RocketLaunchFXController.*`, `AI_And_Events/BlackMarketShipBase.*` (G-50 bittikten sonra), `UI/TaskScreen/RYTaskRocket*`, roketi gösteren arayüzler, `Content/Data/DT_RocketParts`, `DT_BlackMarket`, `Content/Art/Rocket`, `Map_Island_Main`, `Tools`.
@@ -2406,6 +2408,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
   - ⚠️ Kısmen: iskelet, rampa, döşeme, 4 tür sandalye, çalışma lambası ve 12 parçanın hepsi oyuna aktarıldı, motor resimlerine bakıldı (`docs/tasarim/roket.md`). Kare süresi: eski roket 3,7 ms, 12 parçayla 4,5 ms (haritaya konunca yeniden ölçülecek). Kalan: kod, harita, tezgâh, kalkış.
+
+- [ ] **G-54** Karakterlerin kalitesi: yedi satıcı detaylandırılır, dört mahkum ve iki gardiyan yeniden modellenir — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-54-karakter-kalite
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/character_kit_g50.py`, `build_prisoners_g54.py`, `build_guards_g54.py`, `build_traders*_g50.py`, `Content/Art/Characters/G50`, `Content/Data/DT_CharacterLooks`
+  - **Sorun:** (2026-12-22, kullanıcı) Satıcı modellerinin tasarımı güzel ama kalitesi düşük. Mahkumlar ve gardiyanlar kötü olmuş, geliştirilmesi lazım.
+  - **Yapılacak:** Satıcıların tasarımı korunur; doku, ten, göz, el, kumaş ve aksesuar detayı artar. Mahkumlar ve iki gardiyan satıcıların tarzında, aynı iskeletlerde baştan modellenir.
+  - **Karar (2026-12-22, kullanıcı):** Dört mahkumdan yalnız Koca kaldı; Sırık, Dede ve Çıta beğenilmedi ve silindi. Kalan karakter sayısı 10. Yeni mahkum eklemek için `DT_CharacterLooks` tablosuna `Prisoner_2` satırı açmak yeter.
+  - **Bitti sayılır:**
+    - [x] 13 karakterin hepsi oyun motorundan alınan resimlerde (boydan ve yüzden) öncekinden belirgin daha detaylı. (Üçü kullanıcı kararıyla silindi, kalan 10'unun önce/sonra resimlerine bakıldı.)
+    - [ ] Mevcut animasyonlar, kafa lambası, isim kartı ve birinci şahıs kol yeni modellerle resimde düzgün.
+    - [x] Kare süresi ve doku belleği önce ve sonra ölçülüp yazıldı. (`Tools/UE5/time_characters_g54.py`, 1600×900, ikişer ölçüm, karakterlerin kareye eklediği süre: iskelede 8 mahkum + 2 gardiyan 0,27–0,49 → 0,66–0,77 ms; 7 satıcı yan yana 0,16–0,36 → 0,54–0,63 ms. Doku: karakter başına yaklaşık 13 → 37 MB, hepsi aynı anda yakından görülürse 160 → 373 MB; eski gardiyanın dokusu 160'a dahil değil.)
+    - [ ] Kullanıcı resimleri gördü ve oyunda denedi.
+  - ⚠️ Kısmen: animasyonlar (Koca 8, gardiyanlar 6 hareket), kafa lambası ve birinci şahıs kol motor resimlerinde düzgün; isim kartındaki yazı ve oyunda deneme kaldı, kullanıcı deneyecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

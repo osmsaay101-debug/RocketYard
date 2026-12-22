@@ -5,6 +5,7 @@
 #include "GuardShipBase.generated.h"
 
 class UCOMP_BoatVoyage;
+class USkeletalMeshComponent;
 
 /**
  * F5-01: the navy-blue guard ship on the mainland side (the map actor tagged "GuardShip", decision K4 / F0-12).
@@ -25,4 +26,8 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UCOMP_BoatVoyage> Voyage;
+
+	/** G-50: the quartermaster behind the stores counter (he does not trade) */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<USkeletalMeshComponent> QuartermasterMesh;
 };

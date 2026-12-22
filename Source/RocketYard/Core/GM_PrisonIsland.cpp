@@ -697,6 +697,55 @@ int32 AGM_PrisonIsland::GetPrisonerNumber(const APlayerState* PlayerState)
 	return PS->PrisonerNumber;
 }
 
+static constexpr int32 MaxPrisonerLooksWeight = 1000;
+
+int32 AGM_PrisonIsland::GetPrisonerLook(const APlayerState* PlayerState, int32 NumLooks)
+{
+	APS_Prisoner* PS = const_cast<APS_Prisoner*>(Cast<APS_Prisoner>(PlayerState));
+	if (!PS || NumLooks <= 0)
+	{
+		return INDEX_NONE;
+	}
+	if (PS->LookIndex < 0 || PS->LookIndex >= NumLooks)
+	{
+		TArray<int32> Worn;
+		Worn.SetNumZeroed(NumLooks);
+		if (const AGameStateBase* GS = GetGameState<AGameStateBase>())
+		{
+			for (const APlayerState* Other : GS->PlayerArray)
+			{
+				const APS_Prisoner* P = Cast<APS_Prisoner>(Other);
+				if (P && P != PS && Worn.IsValidIndex(P->LookIndex))
+				{
+					++Worn[P->LookIndex];
+				}
+			}
+		}
+		for (int32& N : Worn)
+		{
+			N *= MaxPrisonerLooksWeight; // who is here counts first
+		}
+		for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
+		{
+			if (Worn.IsValidIndex(Pair.Value.LookIndex))
+			{
+				++Worn[Pair.Value.LookIndex]; // then those who may come back
+			}
+		}
+		const int32 Fewest = FMath::Min(Worn);
+		TArray<int32> Free;
+		for (int32 i = 0; i < NumLooks; ++i)
+		{
+			if (Worn[i] == Fewest)
+			{
+				Free.Add(i);
+			}
+		}
+		PS->LookIndex = Free[FMath::RandRange(0, Free.Num() - 1)];
+	}
+	return PS->LookIndex;
+}
+
 void AGM_PrisonIsland::PostLogin(APlayerController* NewPlayer)
 {
 	AttachRecord(NewPlayer ? NewPlayer->GetPlayerState<APS_Prisoner>() : nullptr); // F6-01, before the pawn spawns

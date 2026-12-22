@@ -475,6 +475,20 @@ void APC_PrisonerController_K2::OpenMainMenu()
 	}
 }
 
+void APC_PrisonerController_K2::OpenLobbyOnly()
+{
+	if (!IsLocalController() || !MainMenuClass)
+	{
+		return;
+	}
+
+	if (UWBP_MainMenuBase* Menu = CreateWidget<UWBP_MainMenuBase>(this, MainMenuClass))
+	{
+		OpenWindow(Menu, 10);
+		Menu->OpenLobbyOnlyMode();
+	}
+}
+
 void APC_PrisonerController_K2::OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem)
 {
 	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);

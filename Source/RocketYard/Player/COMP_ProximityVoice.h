@@ -21,6 +21,9 @@ public:
 	/** Restores the saved open-mic setting and starts talking if it is on (BeginPlay). */
 	void RestoreSavedOpenMic();
 
+	/** G-52, every machine: while he carries the megaphone his voice is heard up to Range (cm) away, also in the middle of a word */
+	void SetMegaphone(bool bOn, float Range);
+
 	bool IsOpenMicEnabled() const { return bOpenMicEnabled; }
 	void SetOpenMicEnabled(bool bEnableOpenMic);
 	bool IsVoiceTransmitting() const { return bOpenMicEnabled || bVoicePTTActive; }
@@ -33,6 +36,10 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USoundAttenuation> ProximityVoiceAttenuation;
+
+	UPROPERTY(Transient)
+	TObjectPtr<USoundAttenuation> MegaphoneAttenuation;
+	bool bMegaphone = false;
 
 	bool bOpenMicEnabled = false;
 	bool bVoicePTTActive = false;

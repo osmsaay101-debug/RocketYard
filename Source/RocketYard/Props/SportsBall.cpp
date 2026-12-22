@@ -521,6 +521,10 @@ void ASportsBall::UpdateVisual()
 	const bool bOwnView = Holder && Holder->IsLocallyControlled() && !Holder->IsThirdPerson();
 	if (Hands->IsVisible() != bOwnView)
 	{
+		if (bOwnView)
+		{
+			Hands->SetMaterial(0, Holder->GetArmMaterial()); // G-50: the holder's own skin and sleeves
+		}
 		Hands->SetVisibility(bOwnView);
 	}
 	if (!Holder)

@@ -159,6 +159,9 @@ public:
 	/** The 4-digit inmate number printed on a player's chest card: picked once per player, kept on rejoin (F6-01) */
 	int32 GetPrisonerNumber(const APlayerState* PlayerState);
 
+	/** G-50: the player's body out of NumLooks: kept once given, else the one the fewest players here wear */
+	int32 GetPrisonerLook(const APlayerState* PlayerState, int32 NumLooks);
+
 private:
 	/** F6-01: players who left, by player key; given back when they join again (and written to the save) */
 	UPROPERTY()

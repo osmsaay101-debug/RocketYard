@@ -1,5 +1,8 @@
-// Rocket Yard - G-43: a cave that is another one every day. The server keeps the day's seed; every machine works the same
-// cave out of it (FDailyCaveLayout). One rule: every light, cracked rock can be broken, the dark walls never.
+// Rocket Yard - G-43: a mine that is another one every day. The server keeps the day's seed; every machine works the same
+// mine out of it (FDailyCaveLayout).
+// G-52: one simple corridor is open, everything else is soil that is dug away. One rule: brown soil is dug and light, cracked
+// stones are broken, the black rock never. The server decides every blow and keeps one bit per place where the pick bit;
+// all machines cut the same tunnels out of those bits, also somebody who joins later.
 // The kinds of day (DT_CaveDays) come round in the order of the table.
 #pragma once
 
@@ -14,6 +17,7 @@
 #include "DailyCave.generated.h"
 
 class ACaveHopper;
+class ACaveOddity;
 class ABrakeCart;
 class ACH_Prisoner;
 class UCOMP_PrisonerStash;
@@ -35,8 +39,6 @@ struct FDailyCaveRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** Rocks that can be broken each day */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 RockCount = 115;
 	/** Pickaxe blows by size */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 SmallHits = 1;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Rocks") int32 MediumHits = 4;
@@ -52,6 +54,25 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") FName SureFind = TEXT("Silver");
 	/** How long the broken rock trembles and flickers before it shows what was in it */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") float RevealSeconds = 0.8f;
+	/** G-52: how far a blow gets into the soil (part of the pick's reach, FCaveTeamRow::DigRadius) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float DigBite = 0.64f;
+	/** The nearer a hidden place, the hollower the blow sounds; from this distance on (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float HollowHearing = 400.f;
+	/** So much of the soil counts as all of it: nobody has to scrape out the last corner */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float FullPart = 0.96f;
+	/** Until this percent of the soil the stone for the day's quota surely comes out, in step with the digging */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") float QuotaPercent = 50.f;
+	/** From there on finds are this much more likely */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") float BonusLuck = 1.5f;
+	/** From here on every few percent a prize falls out: an absurd find and finds of the row PrizeFind in turn; at 100 the golden toilet */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") int32 PrizeFrom = 80;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") int32 PrizeEvery = 5;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") FName PrizeFind = TEXT("Gold");
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") int32 PrizeFindCount = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") FName LastPrize = TEXT("GoldToilet");
+	/** A gas pocket that is dug open floods the tunnel so far (cm), for so long */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasSpill = 360.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float GasSpillSeconds = 45.f;
 	/** Yellow-green gas: thin voice, quick body */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float QuickGasSemitones = 7.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Gas") float QuickGasPace = 1.4f;
@@ -95,17 +116,41 @@ struct FCaveDayRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") FString DisplayName;
 	/** Told to everybody when the day begins */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") FString Notice;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") int32 GasRooms = 2;
+	/** Hidden rooms in the order they are taken (a small team gets the first ones): Loot, Old, QuickGas, HeavyGas */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") FString HiddenRooms = TEXT("Loot,Old,QuickGas,Loot");
+	/** Closed corridors in the soil */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") int32 ClosedWays = 1;
+	/** They have old rails and a cart that was left there */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") bool bOldRails = false;
+	/** Stones in the soil for four prisoners (FCaveTeamRow::Stones changes it) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") int32 BuriedRocks = 40;
 	/** 0 = the ground keeps still */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") float TremorEverySeconds = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") int32 LooseStones = 0;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") int32 OldCarts = 0;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") float SideRailChance = 0.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") float SideTimberChance = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") float TimberEveryCm = 700.f;
 	/** Lanterns with more blue than red in their light also get a blue flame */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") FLinearColor LampColor = FLinearColor(1.f, 0.62f, 0.3f);
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Day") FLinearColor WallTint = FLinearColor(0.55f, 0.55f, 0.6f);
+};
+
+/** G-52: how big the day's mine is for so many prisoners (DT_CaveTeam); enough for one day, the rest is theirs to win */
+USTRUCT(BlueprintType)
+struct FCaveTeamRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** For so many prisoners and more, up to the next row */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 Players = 1;
+	/** The block of soil (cm), away from the elevator and across */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float SoilLength = 4200.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float SoilWidth = 3400.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 HiddenRooms = 4;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 MostClosedWays = 2;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float Stones = 1.f;
+	/** Absurd finds that wait in the soil */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 BuriedFinds = 2;
+	/** Half the width of what one blow takes out (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float DigRadius = 86.f;
 };
 
 /** What can be in a rock besides stone (DT_CaveLuck); what is left to 100 percent is only stone */
@@ -133,6 +178,12 @@ struct FDailyCaveState
 
 	UPROPERTY() int32 Day = 0;
 	UPROPERTY() int32 Seed = 0;
+	/** G-52: the mine is made for so many prisoners */
+	UPROPERTY() uint8 Team = 4;
+	/** Percent of the soil that is gone */
+	UPROPERTY() uint8 Percent = 0;
+	/** One bit per place of a 25 cm grid over the soil: the pick bit there. About eight bytes go out per blow. */
+	UPROPERTY() TArray<uint32> Digs;
 	/** One bit per rock */
 	UPROPERTY() TArray<uint8> Broken;
 	/** One bit per rock: loose stones that have come down */
@@ -203,24 +254,34 @@ public:
 	/** Stone or finds of the cave in somebody's pockets */
 	bool HasCaveLoot(const UCOMP_PrisonerStash* Stash) const;
 
+	// ---- G-52: absurd finds are sold at the scale ----
+	/** He stands at the scale of the upper station and looks at it */
+	bool IsAtScale(const ACH_Prisoner* Who) const;
+	/** Server: pays the find into the shared vault */
+	void SellOddity(ACaveOddity* What, ACH_Prisoner* Who);
+
 	/** Trial map: [E] on the elevator's cage goes on to the next day's cave */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|DailyCave") bool bElevatorSkipsDay = false;
 	/** G-46: the upper station stands in a room of the map (the volcano's hall): no rock of its own round it, a winch over the shaft */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|DailyCave") bool bStationInRoom = false;
 
 	/** Builds a day's cave in an editor world (no play session) for pictures */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_BuildForEditorPicture(int32 Day, int32 Seed);
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_BuildForEditorPicture(int32 Day, int32 Seed, int32 Team = 4);
+	/** Editor picture: digs a tunnel along a line (the mine's own coordinates); returns the milliseconds one chunk took on average to be shaped and shown again */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_DigLine(const TArray<FVector>& Line);
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
 	/** Editor picture: cage up or down, cart so far along the track, tipped to a side (-1, 0, 1), hopper place (EHopperPlace), load */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 HopperPlace, int32 Stone, int32 Finds);
 	/** The plan of a day as text, for a drawn map; builds nothing */
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_PlanAsJson(int32 Day, int32 Seed) const;
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_PlanAsJson(int32 Day, int32 Seed, int32 Team = 4) const;
 
 	static constexpr int32 MaxCarts = 6;
 	static constexpr int32 MaxFogs = 8;
 	static constexpr int32 NumRockMeshes = 6;
+	/** G-52: grid of the places where the pick bites */
+	static constexpr float DigCell = 25.f;
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<USceneComponent> RootScene;
@@ -231,6 +292,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> DeckMesh;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> ChuteMesh;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CradleMesh;
+	/** G-52: the dial in the hall shows how much of the soil is gone */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> GaugeMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> GaugeNeedle;
+	float ShownPercent = -1.f;
 	UPROPERTY(Replicated) FCaveWorks Works;
 	UPROPERTY(Replicated) TObjectPtr<ABrakeCart> MineCart;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CableMesh;
@@ -258,6 +323,11 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables") TObjectPtr<UDataTable> SettingsTable;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables") TObjectPtr<UDataTable> DaysTable;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables") TObjectPtr<UDataTable> LuckTable;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables") TObjectPtr<UDataTable> TeamTable;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> SoilChipMaterial;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> CartAsset;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> ChestAsset;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMesh> OpenChestAsset;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> WallMaterial;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> RockMaterial;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") TObjectPtr<UMaterialInterface> FlameMaterial;
@@ -271,6 +341,10 @@ protected:
 
 	/** A blow on a rock; Left = blows it still takes (255 = not a rock) */
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Blow(FVector_NetQuantize Loc, uint8 Left);
+	/** G-52: a blow took soil away: clods, dust, and the hollow sound that every machine works out by itself */
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Dig(FVector_NetQuantize Loc);
+	/** A prize falls out of the soil */
+	UFUNCTION(NetMulticast, Unreliable) void Multicast_Prize(FVector_NetQuantize Loc, bool bLast);
 	/** The last blow: the rock trembles, flickers through the finds and stops at the one inside (NoFind = only stone) */
 	UFUNCTION(NetMulticast, Reliable) void Multicast_Reveal(int32 Seed, int32 Rock, uint8 Luck);
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Bell();
@@ -286,6 +360,7 @@ private:
 		TArray<int32> Triangles;
 		TArray<FVector> Normals;
 		TArray<FVector2D> UVs;
+		TArray<FColor> Colors;
 		TArray<FProcMeshTangent> Tangents;
 	};
 	/** A rock on its way: falling from the ceiling, trembling before it shows its find, or shards left on the floor */
@@ -304,16 +379,48 @@ private:
 	// ---- tables ----
 	const FDailyCaveRow& Settings() const;
 	const FCaveDayRow& DayRow(int32 Day) const;
+	const FCaveTeamRow& TeamRow(int32 Players) const;
 	const TArray<const FCaveLuckRow*>& LuckRows() const;
-	FDailyCaveOrder OrderFor(int32 Day, int32 Seed) const;
+	FDailyCaveOrder OrderFor(int32 Day, int32 Seed, int32 Team) const;
 
 	// ---- building (every machine) ----
 	/** bAtOnce: the whole cave is solid when this returns; otherwise the chunks follow over the next frames */
 	void Build(bool bAtOnce);
-	static void ShapeChunk(const FDailyCaveLayout& Plan, int32 Index, FChunkShape& Out);
+	static void ShapeChunk(const FDailyCaveLayout& Plan, int32 Index, const TArray<FCaveDig>& Digs, FChunkShape& Out);
 	void ShowChunk(int32 Index, const FChunkShape& Shape, bool bAsync);
 	void ShowDay();
 	void ShowChanges();
+	void ShowLights();
+	void ShowCarts();
+
+	// ---- G-52: digging (every machine) ----
+	/** Takes over the bits this machine has not cut yet; bNow = in play: with new meshes and effects */
+	void ApplyDigs(bool bNow);
+	void AddDig(const FCaveDig& Dig, bool bNow);
+	void OpenPlace(int32 Place, bool bNow);
+	void TickDigs();
+	void TickGas(float Time);
+	/** 0 = solid, 1 = a hidden place right behind the wall; OutTo = towards it */
+	float Hollow(const FVector2D& At, FVector2D* OutTo = nullptr) const;
+	/** The gas of an open pocket reaches so far from its middle now */
+	float GasReach(int32 Place, float Time) const;
+	FIntPoint DigGrid() const;
+	FVector2D DigPoint(int32 Index) const;
+	/** Digs that matter to each chunk */
+	TArray<TArray<FCaveDig>> ChunkDigs;
+	TArray<uint32> ShownDigs;
+	/** Time each hidden place was opened; < -1e5 = closed */
+	TArray<float> OpenedAt;
+	bool IsOpen(int32 Place) const { return OpenedAt.IsValidIndex(Place) && OpenedAt[Place] > -1.0e5f; }
+	TSet<int32> DirtyChunks;
+	/** A chunk that is worked out again on another thread; only read here once bDone is set */
+	struct FDigJob
+	{
+		int32 Chunk = 0;
+		FChunkShape Shape;
+		std::atomic<bool> bDone{ false };
+	};
+	TArray<TSharedPtr<FDigJob>> DigJobs;
 	void AddRock(int32 Rock);
 	void RemoveRock(int32 Rock);
 	FTransform RockTransform(int32 Rock) const;
@@ -325,7 +432,17 @@ private:
 	bool IsTrembling(float Time) const;
 
 	// ---- server ----
-	void NewDay(int32 Day);
+	void NewDay(int32 Day, bool bQuiet = false);
+	int32 PlayersNow() const;
+	/** The pick met the soil or the black rock */
+	void ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld);
+	void CountSoil();
+	/** Cells of the soil within a circle that are still there; bTake = they are gone now */
+	int32 SoilIn(const FVector2D& At, float Radius, bool bTake);
+	/** After every loss of soil: percent, stone for the quota, finds in the ground, prizes */
+	void ServerRewards(ACH_Prisoner* Miner, const FVector2D& At);
+	void GivePrize(ACH_Prisoner* Miner, int32 AtPercent);
+	int32 StoneQuota() const;
 	void ServerStep();
 	void ServerGas();
 	void ServerTremor(float Time);
@@ -333,7 +450,7 @@ private:
 	void PullLever(AController* Who);
 	void BringEverybodyToHall();
 	uint8 DrawLuck(AController* Who);
-	void GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck);
+	void GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck, bool bFromSoil = false);
 	void SearchCart(int32 Cart, APC_PrisonerController* PC);
 	void Changed();
 	float Now() const;
@@ -351,6 +468,7 @@ private:
 	TSharedPtr<FDailyCaveLayout> Layout;
 	int32 BuiltDay = 0;
 	int32 BuiltSeed = 0;
+	int32 BuiltTeam = 0;
 	/** Chunks worked out but not shown yet */
 	TArray<TPair<int32, TSharedPtr<FChunkShape>>> Waiting;
 	/** The shapes of a new day, worked out on other threads; only read here once bDone is set */
@@ -379,6 +497,17 @@ private:
 	int32 RunSeed = 0;
 	int32 SkippedDays = 0;
 	TMap<int32, int32> BlowsTaken;
+	/** Something has been dug, broken or searched today: the mine keeps its size when somebody joins */
+	bool bTouched = false;
+	/** Soil that is still there, on the grid of the digs */
+	TBitArray<> SoilLeft;
+	int32 SoilTotal = 0;
+	int32 SoilGone = 0;
+	int32 StoneGiven = 0;
+	int32 NextPrize = 0;
+	TArray<bool> FindTaken;
+	/** Absurd finds in today's order */
+	TArray<FName> OddBag;
 	TMap<TWeakObjectPtr<AController>, int32> EmptyInRow;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
 	/** Who is in which kind of gas */
