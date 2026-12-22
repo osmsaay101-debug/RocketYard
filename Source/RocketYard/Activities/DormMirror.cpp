@@ -42,7 +42,7 @@ ADormMirror::ADormMirror()
 	Glass->SetRelativeScale3D(FVector(HalfSize.X / 50.0, HalfSize.Y / 50.0, 1.0));
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> Plane(TEXT("/Engine/BasicShapes/Plane.Plane"));
 	Glass->SetStaticMesh(Plane.Object);
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(TEXT("/Game/Art/DormIsland/Materials/M_Dorm_Mirror.M_Dorm_Mirror"));
+	static ConstructorHelpers::FObjectFinder<UMaterialInterface> Look(TEXT("/Game/Art/DormIsland/Materials/M_Dorm_MirrorGlass.M_Dorm_MirrorGlass"));
 	GlassMaterial = Look.Object;
 
 	FaceLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("FaceLight"));

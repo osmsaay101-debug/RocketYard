@@ -555,7 +555,7 @@ def sink():
 
 
 def mirror_glass():
-    """G-64: T_Dorm_MirrorGlass_BC, the baked glass seen from straight ahead (51.2 x 57 cm): M_Dorm_Mirror reflects where it is bright"""
+    """G-64: T_Dorm_MirrorGlass_BC, the baked glass seen from straight ahead (51.2 x 57 cm): M_Dorm_MirrorGlass reflects where it is bright"""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.fbx(filepath=os.path.join(OUT, "SM_PrisonSinkMirror.fbx"))
     for o in list(bpy.data.objects):

@@ -11,7 +11,7 @@ G-57: M_Dorm_ToiletPaper draws the roll and the sheet and gives them their size:
 starts on the roll), Swing (0..1, how much the sheet flutters), Fade (1 = whole, 0 = gone).
 G-60: M_Dorm_EscapePoster rolls the big poster up under its lath (scalar Roll, 0 = hangs, 1 = rolled up); M_Dorm_RadioDial is the
 scale of the radio (slot "Dial", scalar "Glow", 1 = the radio plays).
-G-64: M_Dorm_Mirror lies over the glass of the sink's mirror and shows what ADormMirror draws.
+G-64: M_Dorm_MirrorGlass lies over the glass of the sink's mirror and shows what ADormMirror draws.
 G-62: the number signs (build_dorm_cell_signs_g62.py) keep their old names, also the two materials the map lays over them.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dorm_cell_props_g47.py"
@@ -369,7 +369,7 @@ return dot(N, Parameters.CameraVector) < 0.0 ? -N : N;""", dict(pins, VN=VN), F.
 
 def mirror():
     """G-64, over the glass of the mirror: Reflection is the picture of ADormMirror, Amount 0..1 fades it in; dirt and cracks stay visible."""
-    m = new_material("M_Dorm_Mirror")
+    m = new_material("M_Dorm_MirrorGlass")
     m.set_editor_property("blend_mode", unreal.BlendMode.BLEND_TRANSLUCENT)
     m.set_editor_property("shading_model", unreal.MaterialShadingModel.MSM_UNLIT)
     m.set_editor_property("use_translucency_vertex_fog", False)
