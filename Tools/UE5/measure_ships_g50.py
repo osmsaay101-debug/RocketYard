@@ -17,7 +17,8 @@ sys.path.insert(0, os.path.join(unreal.SystemLibrary.get_project_directory(), "T
 import import_ship_interiors_g09 as old  # noqa: E402
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-KEY = {"Mafia": "Rich", "Stoner": "Weed", "Drunkard": "Antique", "BlackMarket": "BlackMarket", "Casino": "Casino", "Club": "StripClub"}
+KEY = {"Mafia": "Rich", "Stoner": "Weed", "Drunkard": "Antique", "BlackMarket": "BlackMarket", "Casino": "Casino", "Club": "StripClub", "GuardShip": None}
+SHIFT = json.load(open(old.ROOT + "Tools/UE5/ships_g50.json", encoding="utf8")).get("mooring_shift", {})
 SRC = old.ROOT + "SourceArt/Art/Ships/G50/"
 V, R = unreal.Vector, unreal.Rotator
 
@@ -104,15 +105,32 @@ def pose(mesh, clip, where):
     return a
 
 
+def moor_guard(new_model):
+    """The guard ship lies free in the water: the map's actor, moved as the game does it, and its ladder."""
+    a = L["GuardShip"]
+    t = a.get_actor_transform()
+    flat = unreal.Transform(t.translation, t.rotation.rotator(), V(1, 1, 1))
+    T = unreal.Transform(flat.transform_location(V(*SHIFT.get("GuardShip", (0, 0, 0)))), t.rotation.rotator(), t.scale3d)
+    a.set_actor_transform(T, False, True)
+    for q in ("NightGuide_GuardShip_2", "NightGuide_GuardShip_3"):
+        if new_model and q in L:
+            L[q].set_actor_location(V(0, 0, -9000), False, True)
+    return T, [old.spawn(old.DEST + "/SM_Ship_Guard_Boarding", T)] if new_model else []
+
+
 total, count = 0.0, 0
-for ship in opt.get("ships", ",".join(KEY)).split(","):
-    d = old.NUM["ships"][KEY[ship]]
+for ship in opt.get("ships", ",".join(k for k in KEY if KEY[k])).split(","):
+    guard = ship == "GuardShip"
+    d = {"berths": [0], "boarding_x_frame": -5} if guard else old.NUM["ships"][KEY[ship]]
     f = SRC + ship + ".json"
     new_model = "old" not in opt and os.path.exists(f)
     j = json.load(open(f, encoding="utf8")) if new_model else {}
     for berth in (d["berths"] if "walk" in opt else d["berths"][:1]):
-        made = old.moor(KEY[ship], berth, L)
-        T = old.berth_pose(KEY[ship], berth)
+        if guard:
+            T, made = moor_guard(new_model)
+        else:
+            made = old.moor(KEY[ship], berth, L)
+            T = old.berth_pose(KEY[ship], berth)
         flat = unreal.Transform(T.translation, T.rotation.rotator(), V(1, 1, 1))
         P = lambda p: flat.transform_location(V(*p))
         if new_model:
@@ -137,9 +155,9 @@ for ship in opt.get("ships", ",".join(KEY)).split(","):
         s = 1 if berth == 0 else -1                    # +1: the pier is on the hull's +y
         if "walk" in opt:
             for name, w in j.get("walks", {}).items():
-                fixed = ship in ("BlackMarket", "Casino", "Club")
+                fixed = ship in ("BlackMarket", "Casino", "Club", "GuardShip")
                 pts = [P((x, y if fixed else y * s, 0)) for x, y in w["pts"]]
-                route = [(pts[0].x, -14900)] + [(p.x, p.y) for p in pts]
+                route = ([] if guard else [(pts[0].x, -14900)]) + [(p.x, p.y) for p in pts]
                 ok, rows, text = old.walk(world, route)
                 good = ok != w["must_fail"]
                 log("%s berth %d %s: %s %s" % (ship, berth, name, "OK" if good else "*** WRONG", text))

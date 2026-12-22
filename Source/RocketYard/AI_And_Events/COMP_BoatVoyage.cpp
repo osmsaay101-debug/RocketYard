@@ -328,6 +328,12 @@ const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
 		return nullptr;
 	}
 	ShoreSpot = Fit->ShoreSpot;
+	if (!Fit->MooringShift.IsZero())
+	{
+		MapMooring.SetLocation(MapLocation(Hull) + MapMooring.GetRotation().RotateVector(Fit->MooringShift));
+		Moored.SetLocation(MapMooring.GetLocation());
+		bSettled = false;
+	}
 	UStaticMeshComponent* HullMesh = Hull->GetStaticMeshComponent();
 	for (const FBoatPiece& Piece : Boats)
 	{

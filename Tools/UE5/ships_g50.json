@@ -1,4 +1,5 @@
 {"hidden_riders": {
- "Club": ["SK_ClubBartender", "Light"],
- "Casino": ["Light"],
- "GuardShip": ["SM_NightGuide_LanternPost"]}}
+  "Club": ["SK_ClubBartender", "Light"],
+  "Casino": ["Light"],
+  "GuardShip": ["SM_NightGuide_LanternPost"]},
+ "mooring_shift": {"GuardShip": [760, 0, 0]}}
