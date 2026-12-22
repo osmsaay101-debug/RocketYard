@@ -11,12 +11,12 @@ namespace RYRocket
 	{
 		inline const wchar_t* StageName(int I)
 		{
-			static const wchar_t* const Names[4] = {L"İskelet & Rampa", L"Titanyum Gövde", L"Yakıt Tankları", L"Motor & Ateşleme"};
+			static const wchar_t* const Names[4] = {L"Ayaklar & Kapı", L"Gövde & Burun", L"Yakıt & Oksijen", L"Motor & Kumanda"};
 			return Names[I < 0 ? 0 : I > 3 ? 3 : I];
 		}
 		inline const wchar_t* StageDone(int I)
 		{
-			static const wchar_t* const Names[4] = {L"İskelet dikildi", L"Gövde oturdu", L"Tanklar bağlandı", L"Motor ve çip yerinde"};
+			static const wchar_t* const Names[4] = {L"Roket ayakta", L"Gövde kapandı", L"Tanklar bağlandı", L"Motor ve kumanda yerinde"};
 			return Names[I < 0 ? 0 : I > 3 ? 3 : I];
 		}
 
@@ -58,7 +58,9 @@ namespace RYRocket
 			Tasks[I]->L = this;
 			Tasks[I]->Init(); // every task has a state to draw from the start
 		}
-		Begin(std::max(0, std::min(2, int(Param(PaTasksDone, 0) + 0.5))));
+		const int First = std::max(0, std::min(2, int(Param(PaTasksDone, 0) + 0.5)));
+		Last = std::max(First + 1, std::min(3, int(Param(PaLast, 3) + 0.5)));
+		Begin(First);
 		Slide = -1; // the first one is there at once
 	}
 
@@ -152,7 +154,7 @@ namespace RYRocket
 			DoneT += Dt;
 			if (DoneT > 0.95)
 			{
-				if (Cur >= 2)
+				if (Cur + 1 >= Last)
 				{
 					Finish(1, Misses);
 				}
@@ -433,7 +435,7 @@ namespace RYRocket
 				Mode = EMode::Trans;
 				TrT = 0;
 				bTrHit = bTrClank = false;
-				Hint = L"Vinç parçayı rokete takıyor.";
+				Hint = L.Last >= 3 ? L"Vinç parçayı rokete takıyor." : L"Sıradaki parça gelince buradan devam edilir.";
 			}
 			else
 			{
@@ -451,7 +453,7 @@ namespace RYRocket
 
 		for (int I = 0; I < 3; ++I)
 		{
-			const bool bOn = L.Cur > I || (L.Cur == I && L.DoneT > 0) || Mode != EMode::Play;
+			const bool bOn = L.Cur > I || (L.Cur == I && (L.DoneT > 0 || Mode != EMode::Play));
 			Lamps[I] += ((bOn ? 1 : 0) - Lamps[I]) * std::min(1.0, dt * 9);
 		}
 		for (size_t J = Bits.size(); J-- > 0;)
@@ -508,6 +510,15 @@ namespace RYRocket
 	{
 		TrT += dt;
 		const int S = L.Stage;
+		if (L.Last < 3)
+		{
+			// the stage is not complete: the next part is still at the smuggler's, so no crane
+			if (TrT > 0.5 && !bCard)
+			{
+				EndCard(TrT - 0.5, L"Parça takıldı", Fmt(L"Bu aşamada %d/3 parça. Hata: %d", L.Last, L.Misses), L"Parça takıldı");
+			}
+			return;
+		}
 		if (TrT > 0.4 && !bTrClank)
 		{
 			bTrClank = true;
@@ -631,7 +642,7 @@ namespace RYRocket
 		g.save();
 		rr(g, BX, BY, BW, BH, 12);
 		g.clip();
-		if (Mode == EMode::Trans)
+		if (Mode == EMode::Trans && L.Last >= 3)
 		{
 			DrawTrans(g);
 		}

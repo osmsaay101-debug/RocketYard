@@ -1,5 +1,5 @@
-// Rocket Yard - G-24: ARocketSiteBase as a station with a 2D task screen (ERYTask::Rocket): who is at it, the tasks the
-// team has done in this stage and the parts built in at its end. The rig next to the console is a prop: it shows the tasks
+// Rocket Yard - G-24: ARocketSiteBase as a station with a 2D task screen (ERYTask::Rocket): who is at it, and
+// the part each task that is done puts on the rocket (G-53: one task, one part). The rig next to the console is a prop: it shows the tasks
 // done (bolts, seam, gauge) and gives the sparks and sounds of the work to everyone near.
 #include "Escape/RocketSiteBase.h"
 
@@ -118,16 +118,10 @@ bool ARocketSiteBase::PlayerHasPart(const APC_PrisonerController* Player, FName 
 	{
 		return true;
 	}
+	// G-13: the admin "all items, unlimited" cheat has every part
 	const ACH_Prisoner* Prisoner = Player ? Cast<ACH_Prisoner>(Player->GetPawn()) : nullptr;
 	const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	return Stash && (Stash->CountItem(true, PartId) > 0 || Stash->HasInfiniteItems());
-}
-
-TArray<FName> ARocketSiteBase::GetMissingParts(const APC_PrisonerController* Player) const
-{
-	TArray<FName> Missing = GetStageParts();
-	Missing.RemoveAll([this, Player](FName PartId) { return PlayerHasPart(Player, PartId); });
-	return Missing;
+	return Stash && Stash->HasInfiniteItems() && !PartId.IsNone();
 }
 
 bool ARocketSiteBase::CanUseRig(const APC_PrisonerController* Player) const
@@ -144,16 +138,9 @@ bool ARocketSiteBase::CanUseRig(const APC_PrisonerController* Player) const
 
 void ARocketSiteBase::ServerBeginWork(APC_PrisonerController* Player)
 {
-	if (StageTasksDone >= TasksPerStage)
-	{
-		// The work is done already, only a part was missing at its end
-		FString Reward;
-		ServerBuildInStage(Player, Reward);
-		return;
-	}
 	// Taken before the session begins: it may end at once (another window is up on the player's machine)
 	RigWorker = Player;
-	WorkStage = CurrentStage;
+	WorkBuiltFrom = WorkBuilt = PartsBuilt;
 	LastPulseTime = -100.0;
 	if (!URYTactileComponent::FindFor(Player)->ServerBeginSession(this))
 	{
@@ -163,22 +150,23 @@ void ARocketSiteBase::ServerBeginWork(APC_PrisonerController* Player)
 
 void ARocketSiteBase::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
 {
-	// RYRocket::EParam
-	Out = { static_cast<float>(GetScreenStage()), static_cast<float>(FMath::Clamp(StageTasksDone, 0, TasksPerStage - 1)) };
+	// RYRocket::EParam. A task whose part is not here is not played: the screen ends before it
+	const int32 Done = FMath::Clamp(GetStageTasksDone(), 0, TasksPerStage - 1);
+	Out = { static_cast<float>(GetScreenStage()), static_cast<float>(Done), static_cast<float>(Done + FMath::Max(1, CountPartsAtHand(PC))) };
 }
 
 void ARocketSiteBase::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
 {
-	if (!HasAuthority() || !PC || RigWorker.Get() != PC || WorkStage != CurrentStage)
+	if (!HasAuthority() || !PC || RigWorker.Get() != PC || PartsBuilt != WorkBuilt)
 	{
 		return;
 	}
 	if (Event.Id == RYRocket::EvTaskDone)
 	{
-		// The team's count: one task after the other, whoever did them
-		if (StageTasksDone < TasksPerStage && FMath::RoundToInt(Event.A) == StageTasksDone)
+		// The part goes on now, whoever watches the rocket sees it; leaving the screen early takes nothing back
+		if (FMath::RoundToInt(Event.A) == PartsBuilt % TasksPerStage && BuildNextPart(PC))
 		{
-			SetStageTasksDone(StageTasksDone + 1);
+			WorkBuilt = PartsBuilt;
 		}
 	}
 	else if (Event.Id == RYRocket::EvWork)
@@ -196,66 +184,30 @@ void ARocketSiteBase::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskE
 
 void ARocketSiteBase::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward)
 {
-	if (HasAuthority() && PC && RigWorker.Get() == PC && WorkStage == CurrentStage && Outcome == 1)
+	if (!HasAuthority() || !PC || RigWorker.Get() != PC || Outcome != 1)
 	{
-		ServerBuildInStage(PC, OutReward);
+		return;
+	}
+	TArray<FString> Names;
+	for (int32 Number = WorkBuiltFrom + 1; Number <= WorkBuilt; ++Number)
+	{
+		Names.Add(GetPartLabel(GetPartAt(Number)));
+	}
+	OutReward = Names.Num() > 0 ? FString::Join(Names, TEXT(", ")) + TEXT(" tak\u0131ld\u0131") : FString(TEXT("Par\u00E7a tak\u0131lamad\u0131"));
+	if (!IsFinished())
+	{
+		const FName Next = GetNextPartId();
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Roket %d/%d. Siradaki parca: %s%s"), PartsBuilt, PartCount, *GetPartLabel(Next),
+			HasPartReady(Next) ? TEXT("") : TEXT(" (kacakcidan al)"))), ENotifySeverity::Success);
 	}
 }
 
 void ARocketSiteBase::TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason)
 {
 	// an old worker's late end must not free the rig under the next one
-	if (!HasAuthority() || RigWorker.Get() != PC)
+	if (HasAuthority() && RigWorker.Get() == PC)
 	{
-		return;
-	}
-	RigWorker = nullptr;
-	// The last task was done but the player left before the screen's ending: the work counts. After Finished the parts
-	// are built in already, or one is missing and TaskServerFinished said so
-	if (PC && Reason != ERYTactileEndReason::Finished && WorkStage == CurrentStage && StageTasksDone >= TasksPerStage)
-	{
-		FString Reward;
-		ServerBuildInStage(PC, Reward);
-	}
-}
-
-bool ARocketSiteBase::ServerBuildInStage(APC_PrisonerController* Player, FString& OutReward)
-{
-	auto Tell = [Player](const FString& Msg, ENotifySeverity Severity)
-	{
-		Player->Client_ShowStatusMessage(FText::FromString(Msg), Severity);
-	};
-	const TArray<FName> Missing = GetMissingParts(Player);
-	if (Missing.Num() > 0)
-	{
-		Tell(FString::Printf(TEXT("'%s' takilamadi: parca ekipte yok. Yapilan is duruyor, parca gelince [E] ile tak."), *GetPartNames(Missing)), ENotifySeverity::Warning);
-		OutReward = TEXT("Par\u00E7a eksik");
-		return false;
-	}
-	const TArray<FName> Parts = GetStageParts(); // a copy: every part changes the stage
-	for (const FName PartId : Parts)
-	{
-		if (!CompleteAssemblyStep(Player, PartId))
-		{
-			return false;
-		}
-	}
-	OutReward = GetPartNames(Parts) + TEXT(" tak\u0131ld\u0131");
-	Tell(GetNextPartId().IsNone()
-		? FString(TEXT("ROKET HAZIR! Konsola basip binebilirsiniz."))
-		: FString::Printf(TEXT("Parca takildi! Siradaki: %s"), *GetPartNames(GetStageParts())), ENotifySeverity::Success);
-	ForceNetUpdate();
-	return true;
-}
-
-void ARocketSiteBase::SetStageTasksDone(int32 Count)
-{
-	if (StageTasksDone != Count)
-	{
-		const int32 Old = StageTasksDone;
-		StageTasksDone = Count;
-		OnRep_StageTasksDone(Old); // the listen-server host gets no OnRep
-		ForceNetUpdate();
+		RigWorker = nullptr;
 	}
 }
 
@@ -267,9 +219,9 @@ void ARocketSiteBase::ServerCheckWorker()
 	{
 		RigWorker = nullptr; // the session ended somewhere else
 	}
-	else if (WorkStage != CurrentStage)
+	else if (PartsBuilt != WorkBuilt)
 	{
-		Tactile->ServerEndSession(ERYTactileEndReason::Interrupted); // the part was built in another way meanwhile
+		Tactile->ServerEndSession(ERYTactileEndReason::Interrupted); // a part went on in another way meanwhile
 	}
 }
 
@@ -455,8 +407,7 @@ void ARocketSiteBase::PaintRig()
 void ARocketSiteBase::UpdateRig()
 {
 	using namespace RocketRig;
-	// Everything on the rig is done once the rocket is
-	const int32 Done = CurrentStage == ERocketStage::Stage5_ReadyToLaunch ? TasksPerStage : FMath::Clamp(StageTasksDone, 0, TasksPerStage);
+	const int32 Done = GetStageTasksDone();
 	const float BoltX = Done >= 1 ? BoltInX : BoltOutX;
 	for (int32 i = 0; i < BoltHeads.Num(); ++i)
 	{
@@ -504,16 +455,6 @@ bool ARocketSiteBase::ShowsWorkHere() const
 	FRotator ViewRot;
 	Local->GetPlayerViewPoint(ViewLoc, ViewRot);
 	return FVector::DistSquared(ViewLoc, RigRoot->GetComponentLocation()) < FMath::Square(RocketRig::PulseRadius);
-}
-
-void ARocketSiteBase::OnRep_StageTasksDone(int32 OldValue)
-{
-	UpdateRig();
-	// A task done or the part built in: a solid knock at the rig
-	if (ShowsWorkHere())
-	{
-		URYTactileFX::Sound(this, StepDoneSound, ERYProcSfx::Thud, RigRoot->GetComponentLocation() + FVector(0.f, 0.f, 110.f), 0.7f, 1.1f);
-	}
 }
 
 void ARocketSiteBase::OnRep_WorkPulse()

@@ -35,7 +35,7 @@ void UWBP_RocketLaunchConfirm::BuildLayout()
 	FRocketYardUIBuilder::AddToVBox(Box, Question, 4.f);
 
 	UTextBlock* Warning = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Warning"),
-		TEXT("Roket birazdan kalkar. Koltugunda oturmayan herkes adada kalir."), 13, RYStyle::TextDim);
+		TEXT("Roket birazdan kalkar. Sandalyesinde oturmayan herkes adada kalir."), 13, RYStyle::TextDim);
 	Warning->SetJustification(ETextJustify::Center);
 	Warning->SetAutoWrapText(true);
 	FRocketYardUIBuilder::AddToVBox(Box, Warning, 10.f);

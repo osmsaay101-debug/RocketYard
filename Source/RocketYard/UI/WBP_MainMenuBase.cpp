@@ -27,6 +27,7 @@
 #include "Core/SteamLobbySubsystem.h"
 #include "Core/RY_SaveSubsystem.h"
 #include "Core/RocketYardScaling.h"
+#include "Escape/RocketSiteBase.h"
 #include "Engine/Engine.h"
 #include "Engine/GameInstance.h"
 #include "Engine/Texture2D.h"
@@ -809,8 +810,8 @@ void UWBP_MainMenuBase::RefreshSaveUI(bool bIsHost, bool bIsClient)
 		const FRYSaveSummary Summary = SaveSub ? SaveSub->GetSaveSummary() : FRYSaveSummary();
 		if (Summary.bValid)
 		{
-			FString Text = FString::Printf(TEXT("Kayıt: Gün %d  •  Kasa: $%d  •  Roket: %d/5"),
-				Summary.Day, Summary.SharedVaultCoins, static_cast<int32>(Summary.RocketStage));
+			FString Text = FString::Printf(TEXT("Kayıt: Gün %d  •  Kasa: $%d  •  Roket: %d/%d"),
+				Summary.Day, Summary.SharedVaultCoins, Summary.RocketPartsBuilt, ARocketSiteBase::PartCount);
 			if (!Summary.SavedAtText.IsEmpty())
 			{
 				Text += FString::Printf(TEXT("  •  %s"), *Summary.SavedAtText);

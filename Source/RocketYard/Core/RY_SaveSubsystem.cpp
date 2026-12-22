@@ -32,12 +32,21 @@ URY_SaveGame* URY_SaveSubsystem::LoadSave() const
 		UE_LOG(LogTemp, Warning, TEXT("RY save: version %d is newer than this build (%d), not loaded"), Save->SaveVersion, URY_SaveGame::CurrentVersion);
 		return nullptr;
 	}
+	if (Save)
+	{
+		Save->Upgrade();
+	}
 	return Save;
 }
 
 bool URY_SaveSubsystem::WriteSave(URY_SaveGame* Save) const
 {
-	return Save && UGameplayStatics::SaveGameToSlot(Save, SlotName, 0);
+	if (!Save)
+	{
+		return false;
+	}
+	Save->SaveVersion = URY_SaveGame::CurrentVersion;
+	return UGameplayStatics::SaveGameToSlot(Save, SlotName, 0);
 }
 
 FRYSaveSummary URY_SaveSubsystem::GetSaveSummary() const
@@ -48,7 +57,7 @@ FRYSaveSummary URY_SaveSubsystem::GetSaveSummary() const
 		Summary.bValid = true;
 		Summary.Day = Save->Day;
 		Summary.SharedVaultCoins = Save->SharedVaultCoins;
-		Summary.RocketStage = Save->RocketStage;
+		Summary.RocketPartsBuilt = Save->RocketPartsBuilt;
 		Summary.PlayerCount = Save->Players.Num();
 		Summary.SavedAtText = Save->SavedAt.ToString(TEXT("%Y-%m-%d %H:%M"));
 	}

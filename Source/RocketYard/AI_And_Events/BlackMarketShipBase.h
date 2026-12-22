@@ -46,11 +46,23 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
 	float LeaveBeforeDawnSeconds = 8.f;
 
-	UPROPERTY(Replicated, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
-	TArray<FInventoryItemData> MarketCatalog;
+	/** G-53: the stage (0..3) whose three rocket parts he has with him, settled when he moors; INDEX_NONE = the team has all */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|BlackMarket")
+	int32 OfferStage = INDEX_NONE;
+
+	/** Every machine: what he sells on this visit: his rocket parts (DT_RocketParts), then DT_BlackMarket */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
+	TArray<FBlackMarketItemRow> GetOffers() const;
+
+	/** Every machine: the team has this rocket part already, or all the chairs it can use */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
+	bool IsSoldOut(FName ItemId) const;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> BlackMarketTable;
+
+	/** DT_BlackMarket: a chair for the rocket */
+	static const FName RocketChairId;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
 	bool PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault);

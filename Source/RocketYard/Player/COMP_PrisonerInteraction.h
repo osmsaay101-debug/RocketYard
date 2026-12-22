@@ -58,13 +58,17 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveCart();
 
-	/** G-47: [Space] gets up from a dorm bed or toilet */
+	/** G-47, G-53: [Space] gets up from a dorm bed or toilet, or from a chair in the rocket */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveDormSeat();
 
 	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);
+
+	/** G-53: [G] unties the rocket chair he looks at */
+	UFUNCTION(Server, Reliable)
+	void Server_UntieChair();
 
 	UFUNCTION(Server, Reliable)
 	void Server_UseBall();

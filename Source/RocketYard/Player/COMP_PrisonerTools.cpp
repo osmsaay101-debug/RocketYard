@@ -2,6 +2,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "Activities/DormFixture.h"
+#include "Escape/RocketChair.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -1119,6 +1120,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	if (NewSlot != 0 && (ACaveOddity::CarriedBy(Prisoner()) || ACaveOddity::HelpedBy(Prisoner()) || ACaveOddity::SatOn(Prisoner())))
 	{
 		return; // G-52: so does a find; and nobody chops wood on the toilet
+	}
+	if (NewSlot != 0 && (ARocketChair::CarriedBy(Prisoner()) || ARocketChair::SatOn(Prisoner())))
+	{
+		return; // G-53
 	}
 	if (NewSlot != 0 && ADormFixture::SatOn(Prisoner()))
 	{
