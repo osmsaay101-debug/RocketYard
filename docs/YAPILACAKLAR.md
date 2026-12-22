@@ -2511,6 +2511,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
     - [ ] Oyunda denendi (kullanıcı)
 
+- [ ] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-63-zargana
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/sketch_zargana_g63.py`, `docs/tasarim/zargana.md`, `docs/img/g63/`. Oyundaki modellere dokunulmaz.
+  - **Sorun:** (2026-12-23, kullanıcı) Çizgili kasketli eski mahkûm modelinin (`SK_Prisoner_V3_Clean`) adı artık **Zargana**, Koca'nın tasarım çizgisinin adı **X**. Zargana'nın X ile esinlenmiş hâli kaba 3D konsept olarak isteniyor.
+  - **Yapılacak:** Eski modeli tanıtan parçalar (kasket, top burun, kalın kaş, asık surat, turuncu tulum) kalır; oranlar, detay ve malzeme X çizgisine geçer. Resimler Koca ile aynı düzende gösterilir.
+  - **Bitti sayılır:**
+    - [ ] X çizgisinin ne olduğu `docs/tasarim/` altında yazılı.
+    - [ ] Konsept önden, yandan, arkadan, yakından ve Koca'nın yanında gösterildi.
+    - [ ] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
@@ -2598,15 +2607,6 @@ Amaç: yabancı bir oyuncu oyunu kendi dilinde, kendi kontrolcüsüyle ve rahat 
     2. 5 ekran görüntüsü ve kısa bir tanıtım videosu (stil rehberine uygun).
   - **Bitti sayılır:**
     - [ ] Görseller `SourceArt/Marketing/` altında; 3 kişi onayladı.
-
-- [ ] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-63-zargana
-  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/sketch_zargana_g63.py`, `docs/tasarim/zargana.md`, `docs/img/g63/`. Oyundaki modellere dokunulmaz.
-  - **Sorun:** (2026-12-23, kullanıcı) Çizgili kasketli eski mahkûm modelinin (`SK_Prisoner_V3_Clean`) adı artık **Zargana**, Koca'nın tasarım çizgisinin adı **X**. Zargana'nın X ile esinlenmiş hâli kaba 3D konsept olarak isteniyor.
-  - **Yapılacak:** Eski modeli tanıtan parçalar (kasket, top burun, kalın kaş, asık surat, turuncu tulum) kalır; oranlar, detay ve malzeme X çizgisine geçer. Resimler Koca ile aynı düzende gösterilir.
-  - **Bitti sayılır:**
-    - [ ] X çizgisinin ne olduğu `docs/tasarim/` altında yazılı.
-    - [ ] Konsept önden, yandan, arkadan, yakından ve Koca'nın yanında gösterildi.
-    - [ ] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
 
 ### Acil düzeltmeler
 
