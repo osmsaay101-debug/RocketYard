@@ -1,7 +1,7 @@
 """G-53: pictures and drawing time of the new rocket in the silo, without opening the game. The map is changed in memory only, never saved.
 
-  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,flat,old] [yaw=180]"
-  sets: new = the scrap rocket, flat = the same without lamp shadows, old = what is on the map now; all after one loading. yaw: which way the door looks, 0 = towards +Y, 180 = towards the tunnel.
+  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,bare,flat,old] [yaw=180] [parts=3]"
+  parts: how many of the twelve are on. sets: new = the scrap rocket, bare = the skeleton without parts, flat = the same without lamp shadows, old = what is on the map now; all after one loading. yaw: which way the door looks, 0 = towards +Y, 180 = towards the tunnel.
 """
 import math
 import sys
@@ -20,6 +20,9 @@ VIEWS = {
     "floor": ((-130, 330, 420), (20, -60, 225), 75),
     "seats": ((0, 60, 385), (60, -150, 230), 90),
     "wood": ((-260, 300, 110), (-60, 60, 110), 60),
+    "tail": ((560, -420, 150), (0, 0, 190), 62),
+    "leg": ((330, 470, 120), (130, 150, 150), 62),
+    "sill": ((-60, 470, 330), (20, 180, 200), 60),
 }
 if "only" in opt:
     VIEWS = {k: VIEWS[k] for k in opt["only"].split(",")}
@@ -38,7 +41,7 @@ def at(x, y, z):
     return unreal.Vector(PAD.x + C * x - SN * y, PAD.y + SN * x + C * y, PAD.z + z)
 
 
-OLD, NEW, LAMPS = [], [], []
+OLD, NEW, LAMPS, PARTS = [], [], [], []
 for a in actors.get_all_level_actors():
     l = a.get_actor_location()
     if (l - PAD).length() > 1900 and "Rocket" not in a.get_actor_label():
@@ -66,7 +69,10 @@ def put(name, p, yaw=0.0, mat=None):
 put("SM_RocketScrap_Frame", at(0, 0, 0))
 put("SM_RocketScrap_Floor", at(0, 0, 0))
 put("SM_RocketScrap_Pad", at(0, 0, 0))
-for x, y, lumens in ((395, 235, 480), (-400, 200, 230)):  # the lamps look at the rocket; only the strong one throws shadows
+for i in range(int(opt.get("parts", 3))):
+    put("SM_RocketPart_%02d" % (i + 1), at(0, 0, 0))
+    PARTS.append(NEW[-1])
+for x, y, lumens in ((395, 235, 340), (-400, 200, 230), (330, -340, 230)):  # the lamps look at the rocket; only the strong one throws shadows
     yaw = math.degrees(math.atan2(-y, -x)) + 90  # their front is -Y in Unreal
     put("SM_RocketScrap_WorkLamp", at(x, y, -65), yaw)
     put("SM_RocketScrap_WorkLampPane", at(x, y, -65), yaw)
@@ -83,7 +89,7 @@ for x, y, lumens in ((395, 235, 480), (-400, 200, 230)):  # the lamps look at th
 KIND = [("Wood", 0), ("School", 1), ("Plastic", 0), ("Fold", 0), ("School", 0), ("Wood", 1), ("Plastic", 0), ("Fold", 1)]
 for k, (n, v) in enumerate(KIND):
     if k in (1, 6):  # two spots stay empty, those chairs stand on the pad
-        put("SM_RocketChair_" + n, at(250, -40 + 24 * k, 0), 40 * k, "MI_RocketChair_%s_B" % n if v else None)
+        put("SM_RocketChair_" + n, at(262, -75 + 14 * k, 0), 40 * k, "MI_RocketChair_%s_B" % n if v else None)
         continue
     an = -math.pi / 2 + 0.66 + k * (2 * math.pi - 1.32) / 7
     put("SM_RocketChair_" + n, at(118 * math.cos(an), -118 * math.sin(an), 208), -math.degrees(an + math.pi / 2) + (k * 37) % 13 - 6, "MI_RocketChair_%s_B" % n if v else None)
@@ -98,9 +104,9 @@ for which in opt.get("sets", "new").split(","):
     for m in OLD:
         m.set_visibility(which == "old")
     for m in NEW + LAMPS:
-        m.set_visibility(which != "old")
+        m.set_visibility(which != "old" and not (which == "bare" and m in PARTS))
     for m in LAMPS:
-        m.set_cast_shadows(which == "new" and m is LAMPS[0])
+        m.set_cast_shadows(which in ("new", "bare") and m is LAMPS[0])
     unreal.AutomationLibrary.finish_loading_before_screenshot()
     total = 0.0
     for name, (a, b, fov) in VIEWS.items():

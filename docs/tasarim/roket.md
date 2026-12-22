@@ -29,6 +29,18 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Kare süresi (1600×1000, 6 açının ortalaması, iki ölçüm): eski roket 4,54 ve 5,36 ms; iskelet, sandalyeler ve lambalar 5,25 ve 5,47 ms. 12 parça takılınca yeniden ölçülecek.
 - Resimler: `Tools/UE5/view_rocket_g53.py`.
 
+### 1. aşama: parça 1, 2 ve 3
+
+| ![](../img/g53/motor_1asama_on.jpg) | ![](../img/g53/motor_1asama_arka.jpg) |
+| :-- | :-- |
+| ![](../img/g53/motor_1asama_esik.jpg) | ![](../img/g53/motor_1asama_ayak.jpg) |
+
+- `SM_RocketPart_01` ayaklar ve kanatlar 12.092 üçgen, `_02` kuyruk sacları 4.762, `_03` eşik ve korkuluk 3.632; hepsinde 4 LOD ve çarpışma gövdeleri var. Saclar tek katlı, malzemeleri çift taraflı.
+- Roketin orta noktasına konur, yer ve yön ayarı gerekmez.
+- Kapı eşiği konsepttekinden 15 cm kısa: merdiven artık içinden geçmiyor, önüne yaslanıyor.
+- Lambalar: önde 340 (gölgeli) ve 230, arkada üçüncü bir 230 lümen. Haritaya konurken son ayar yapılacak.
+- Kare süresi (aynı çalıştırmada, 9 açının ortalaması): parçasız 4,00 ms, üç parçayla 4,05 ms.
+
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
 - Basit bir iskeletle başlar, üstüne parça takıldıkça gelişir.

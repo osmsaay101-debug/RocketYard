@@ -25,6 +25,7 @@ for n_, a_, b_, r_ in (("ship_white", "#A39C89", "#6F6757", 0.50), ("ship_navy",
                        ("chair_green", "#5D7263", "#44554A", 0.5)):
     style(n_, like="paint_white", a=a_, b=b_, under="#6E6259", wear=0.95, rust=r_, rough=0.72, streaks=0.9)
 style("tin_old", like="tin", a="#84898A", b="#686E70", rust=0.70, streaks=0.95, rough=0.6)
+style("tin_roof", like="tin", a="#666A6A", b="#4D5153", rust=0.80, streaks=0.95, rough=0.72)
 style("tin_dead", like="steel_rusty", a="#574236", b="#5C3A28", rust=0.85, streaks=0.8)
 style("rail", like="steel_rusty", a="#5B4336", b="#6E452C", rust=0.8)
 style("primer_old", like="paint_red", a="#74382B", b="#54291F", under="#5F554C", wear=0.95, rust=0.72, rough=0.8, streaks=0.8)
@@ -94,7 +95,7 @@ def Asset_lathe(a, *args):
 class Part(Kit):
     """A Kit that joins the open scene instead of starting an empty one; done() makes the object."""
 
-    lite = False  # the game's version: ropes, chains and bolts with fewer faces
+    lite = 0  # 1 = the game's version: ropes, chains and bolts with fewer faces; 2 = the bought parts: also sheets without a back (their material is two-sided)
 
     def __init__(self, name, seed=1):
         self.name, self.rng = name, random.Random(seed)
@@ -153,6 +154,45 @@ class Part(Kit):
             bevel = 0  # nobody sees a 2 mm edge, the wear at the edges is in the texture
         super().box(size, loc, mat, rot, bevel, **kw)
 
+    def sheet(self, fn, us, vs, mat, hole=None):
+        """A skin on fn(u, v) without thickness. Its front is where du x dv points."""
+        t = bmesh.new()
+        g = [[t.verts.new(fn(u, v)) for u in us] for v in vs]
+        for j in range(len(vs) - 1):
+            for i in range(len(us) - 1):
+                if not (hole and hole((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)):
+                    t.faces.new((g[j][i], g[j][i + 1], g[j + 1][i + 1], g[j + 1][i])).smooth = True
+        for v in [v for v in t.verts if not v.link_faces]:
+            t.verts.remove(v)
+        n = len(t.faces)
+        t.faces.ensure_lookup_table()
+        t.faces[0].normal_update()
+        want = (self.frame.to_3x3() @ t.faces[0].normal).normalized()
+        self.add(t, mat)
+        self.bm.faces.ensure_lookup_table()
+        new = self.bm.faces[-n:]
+        new[0].normal_update()
+        if new[0].normal.dot(want) < 0:
+            for f in new:
+                f.normal_flip()
+
+    def nail(self, loc, normal=(0, 0, 1), r=0.007, mat="steel_rusty"):
+        if self.lite < 2:
+            return super().nail(loc, normal, r, mat)
+        t = bmesh.new()
+        ring, top = [t.verts.new((r * math.cos(i * TAU / 5), r * math.sin(i * TAU / 5), -0.0025)) for i in range(5)], t.verts.new((0, 0, 0.0045))
+        for i in range(5):
+            t.faces.new((ring[i], ring[(i + 1) % 5], top)).smooth = True
+        t.faces.new(ring[::-1])  # closed only so that the front is found
+        self.add(t, mat, loc, Vector((0, 0, 1)).rotation_difference(Vector(normal)).to_matrix())
+        self.bm.faces.ensure_lookup_table()
+        self.bm.faces.remove(self.bm.faces[-1])
+
+    def cyl(self, r, h, loc, mat, rot=(0, 0, 0), segs=20, r2=None, bevel=0.0, cap=True):
+        if self.lite > 1:
+            segs, bevel = max(8, round(segs * 0.72)), bevel if bevel > 0.005 else 0.0
+        super().cyl(r, h, loc, mat, rot, segs, r2, bevel, cap)
+
     def bolt(self, loc, mat="steel_rusty", normal=(0, 0, 1), r=0.008):
         if not self.lite:
             return super().bolt(loc, mat, normal, r)
@@ -197,19 +237,19 @@ class Part(Kit):
         """A home-made weld: a lumpy bead along the points."""
         P, out = [Vector(p) for p in pts], []
         for a, b in zip(P, P[1:]):
-            k = max(1, int((b - a).length / step))
+            k = max(1, int((b - a).length / (step * (1.6 if self.lite > 1 else 1))))
             out += [a.lerp(b, i / k) for i in range(k)]
         out.append(P[-1])
-        t, rings, sd = bmesh.new(), [], self.u(0, 99)
+        t, rings, sd, e = bmesh.new(), [], self.u(0, 99), 3 if self.lite > 1 else 4
         up = None
         for i, p in enumerate(out):
             d = (out[min(i + 1, len(out) - 1)] - out[max(i - 1, 0)]).normalized()
             up = d.orthogonal().normalized() if up is None else (up - d * up.dot(d)).normalized()
             s, rr = d.cross(up), r * (0.75 + 0.75 * abs(noise.noise((sd, i * 0.9, 0)))) * (1.25 if i % 2 else 0.85)
-            rings.append([t.verts.new(p + (up * math.cos(k * TAU / 4) + s * math.sin(k * TAU / 4)) * rr) for k in range(4)])
+            rings.append([t.verts.new(p + (up * math.cos(k * TAU / e) + s * math.sin(k * TAU / e)) * rr) for k in range(e)])
         for A, B in zip(rings, rings[1:]):
-            for k in range(4):
-                t.faces.new((A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k])).smooth = True
+            for k in range(e):
+                t.faces.new((A[k], A[(k + 1) % e], B[(k + 1) % e], B[k])).smooth = True
         self.add(t, mat)
 
     def angle(self, p0, p1, w, mat, d1, d2, t=0.008):
@@ -229,8 +269,9 @@ class Part(Kit):
         d = (p1 - p0).normalized()
         x = d.orthogonal().normalized()
         y = d.cross(x)
-        n = turns * 10
-        self.tube([p0.lerp(p1, i / n) + (x * math.cos(i * TAU / 10) + y * math.sin(i * TAU / 10)) * r for i in range(n + 1)], wire, mat, segs=5)
+        e = 8 if self.lite > 1 else 10
+        n = turns * e
+        self.tube([p0.lerp(p1, i / n) + (x * math.cos(i * TAU / e) + y * math.sin(i * TAU / e)) * r for i in range(n + 1)], wire, mat, segs=4 if self.lite > 1 else 5)
 
     def wrap(self, p, axis, r, w=0.05, mat="tape_grey"):
         """Tape or a cloth strip wound round a bar."""

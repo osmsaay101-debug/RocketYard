@@ -28,6 +28,9 @@ MESHES = {
     "SM_RocketScrap_Pad": (((1.0, 1.0), (0.45, 0.30), (0.15, 0.10)), 2, 2048, 1024),
     "SM_RocketScrap_WorkLamp": (SMALL, 2, 1024, 512),
     "SM_RocketScrap_WorkLampPane": (((1.0, 1.0),), 0, 0, 0),
+    "SM_RocketPart_01": (BIG, 20, 2048, 1024),
+    "SM_RocketPart_02": (BIG, 12, 2048, 1024),
+    "SM_RocketPart_03": (BIG, 5, 1024, 512),
     "SM_RocketChair_Wood": (SMALL, 2, 1024, 512),
     "SM_RocketChair_Fold": (SMALL, 2, 1024, 512),
     "SM_RocketChair_Plastic": (SMALL, 2, 1024, 512),
@@ -73,6 +76,11 @@ def baked_set(short, size, orm):
     MEL.set_material_instance_parent(mi, unreal.load_asset(PARENT))
     for k, t in tex.items():
         MEL.set_material_instance_texture_parameter_value(mi, k, t)
+    if short.startswith("RocketPart"):  # its sheets have no back of their own
+        o = mi.get_editor_property("base_property_overrides")
+        o.set_editor_property("override_two_sided", True)
+        o.set_editor_property("two_sided", True)
+        mi.set_editor_property("base_property_overrides", o)
     MEL.update_material_instance(mi)
     save(mi)
     return mi

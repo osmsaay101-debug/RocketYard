@@ -19,8 +19,8 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 G = {}
-GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1: the version for Unreal instead of pictures
-Part.lite = GAME
+GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1|p01..p03: the version for Unreal instead of pictures
+Part.lite = 0 if not GAME else 2 if ARG["bake"][0] == "p" and ARG["bake"][1:].isdigit() else 1
 
 # ---- the outline ------------------------------------------------------------------------------------------------------------
 RB, ZB, ZD, ZM, ZT, ZN = 1.85, 0.95, 2.05, 3.42, 4.75, 8.9
@@ -59,6 +59,8 @@ def side(a):
 
 
 def reg(name, part):
+    if GAME:
+        return G.setdefault(name, []).append(part)
     G.setdefault(name, []).append(part.done())
 
 
@@ -67,6 +69,7 @@ def panel(a, a0, a1, z0, z1, mat, o=0.03, corr=None, dent=0.014, curl=0.02, rag=
     """A sheet bent round the rocket. corr: 'v' upright waves, 'h' lying waves; rag: how crooked it was cut; tilt: radians of lean."""
     sd = a.u(0, 99)
     w, h = (a1 - a0) * rad((z0 + z1) / 2), z1 - z0
+    grid = (nu, nv)
     nu = nu or (max(8, round(w / 0.076 * 4)) if corr == "v" else max(6, round(w / 0.13)))
     nv = nv or (max(8, round(h / 0.076 * 4)) if corr == "h" else max(5, round(h / 0.13)))
     if drum:
@@ -96,7 +99,18 @@ def panel(a, a0, a1, z0, z1, mat, o=0.03, corr=None, dent=0.014, curl=0.02, rag=
         c = abs(2 * u - 1) ** 7 * abs(2 * v - 1) ** 5
         q += curl * c * (0.3 + 1.4 * abs(noise.noise((sd + (u > 0.5), (v > 0.5) * 3.3, 7))))
         return P(aa, z, q)
-    a.shell(fn, nu, nv, th, mat, hole=hole)
+    if a.lite > 1:  # the waves need two points each, the dents one every 12 cm
+        def cut(size, waves, k):
+            if waves:
+                return [0.0] + [(0.019 + 0.038 * i) / size for i in range(int((size - 0.019) / 0.038) + 1) if (0.019 + 0.038 * i) / size < 0.985] + [1.0]
+            k = k or max(4, round(size / (0.22 if corr else 0.12)))
+            return [i / k for i in range(k + 1)]
+        us, vs = cut(w, corr == "v", nu if grid[0] else None), cut(h, corr == "h", nv if grid[1] else None)
+        if drum:
+            vs = sorted([v for v in vs if min(abs(v - c) for c in (0.31, 0.66)) * h > 0.05] + [c + s * 0.028 / h for c in (0.31, 0.66) for s in (-1, 0, 1)])
+        a.sheet(fn, us, vs, mat, hole)
+    else:
+        a.shell(fn, nu, nv, th, mat, hole=hole)
     if nails:
         k, m = max(2, round(w / nails)), max(2, round(h / nails))
         for u, v in [(i / k, e) for i in range(k + 1) for e in (0.03, 0.97)] + [(e, j / m) for j in range(1, m) for e in (0.025, 0.975)]:
@@ -154,10 +168,11 @@ def tyre(a, c, n, R=0.31, w=0.17, rim=True, rot0=0.0):
     with a.at(c, q):
         a.lathe([(R * 0.62, -w * 0.38), (R * 0.72, -w * 0.5), (R * 0.93, -w * 0.46), (R, -w * 0.32), (R, w * 0.32), (R * 0.93, w * 0.46), (R * 0.72, w * 0.5), (R * 0.62, w * 0.38), (R * 0.60, 0), (R * 0.62, -w * 0.38)],
                 (0, 0, 0), "tyre", segs=36)
-        for k in range(30):
-            an = TAU * k / 30
+        m = 20 if a.lite > 1 else 30
+        for k in range(m):
+            an = TAU * k / m
             for s in (-1, 1):
-                a.box((0.012, R * 0.13, w * 0.36), (R * math.cos(an + s * 0.05), R * math.sin(an + s * 0.05), s * w * 0.17), "tyre", rot=(0, 0, an), bevel=0.0)
+                a.box((0.012, R * 3.9 / m, w * 0.36), (R * math.cos(an + s * 0.05), R * math.sin(an + s * 0.05), s * w * 0.17), "tyre", rot=(0, 0, an), bevel=0.0)
         if rim:
             a.lathe([(R * 0.62, w * 0.30), (R * 0.56, w * 0.24), (R * 0.54, -w * 0.1), (R * 0.40, -w * 0.02), (R * 0.36, w * 0.08), (R * 0.2, w * 0.1), (R * 0.18, w * 0.2), (0, w * 0.21)], (0, 0, 0), "tin_dead", segs=28)
             for k in range(5):
@@ -322,7 +337,7 @@ def p01():
         for s in (-1, 1):
             a.beam(P(an + s * 0.19, 1.02, 0.02), f + UP * 1.0 - n * 0.06 + t * s * 0.05, 0.05, 0.05, "rail", bevel=0.004)
         a.tube([f + UP * 0.30, f + UP * 0.92], 0.032, "steel", segs=14)
-        a.tube([f + UP * 0.80, f + UP * 1.36], 0.052, "tin_dead", segs=16)
+        a.tube([f + UP * 0.80, f + UP * 1.36], 0.052, "tin_dead", segs=20)
         a.spring(f + UP * 0.36, f + UP * 0.84, 0.076, 0.012, 7, "ship_red" if k % 2 else "steel_rusty")
         for z in (0.35, 0.85):
             a.cyl(0.092, 0.016, f + UP * z, "steel_rusty", segs=18, bevel=0.003)
@@ -334,17 +349,44 @@ def p01():
         q = axes(n, UP, n.cross(UP))
         r0 = lambda z: rad(z) + 0.05
         out = [(r0(1.3), 1.30), (r0(3.2), 3.25), (2.02, 3.22), (2.36, 2.72), (2.80, 1.78), (2.86, 1.42)]
-        m1, m2 = (("ship_red", "sign_yellow"), ("tin_old", "ship_red"), ("ship_red", "tin_dead"), ("ship_white", "ship_red"))[k]
-        a.prism(out, 0.006, m1, loc=t * 0.012, rot=q)
-        a.prism([(r0(1.34), 1.36), (r0(2.1), 2.06), (2.52, 2.02), (2.78, 1.74), (2.80, 1.46)], 0.005, m2, loc=t * 0.020 + UP * 0.02, rot=q)
+        m1, m2 = (("ship_red", "sign_yellow"), ("tin_roof", "ship_red"), ("ship_red", "tin_dead"), ("ship_white", "ship_red"))[k]
+        sd = a.u(0, 99)
+
+        def bump(x, z):  # beaten flat with a hammer; the frame round it is straight
+            e = 9.0
+            for (x0, z0), (x1, z1) in zip(out, out[1:] + out[:1]):
+                l2 = (x1 - x0) ** 2 + (z1 - z0) ** 2
+                w = min(1.0, max(0.0, ((x - x0) * (x1 - x0) + (z - z0) * (z1 - z0)) / l2))
+                e = min(e, math.hypot(x - x0 - w * (x1 - x0), z - z0 - w * (z1 - z0)))
+            return min(1.0, e / 0.16) * max(-0.004, 0.012 + 0.055 * noise.noise((x * 2.3 + sd, z * 2.3, 0)) + 0.02 * noise.noise((x * 6 + sd, z * 6, 4)))
+
+        def fin(outer, lift, z0, z1, mat):
+            """A sheet from the hull's line to the bent line `outer`, points (x, z) from below to above."""
+            L = [0.0]
+            for (xa, za), (xb, zb) in zip(outer, outer[1:]):
+                L.append(L[-1] + math.hypot(xb - xa, zb - za))
+
+            def fn(u, v):
+                s = v * L[-1]
+                i = min(len(outer) - 2, max(j for j in range(len(outer)) if L[j] <= s + 1e-9))
+                f = (s - L[i]) / (L[i + 1] - L[i])
+                zi = z0 + (z1 - z0) * v
+                x = r0(zi) + (outer[i][0] + (outer[i + 1][0] - outer[i][0]) * f - r0(zi)) * u
+                z = zi + (outer[i][1] + (outer[i + 1][1] - outer[i][1]) * f - zi) * u
+                return n * x + UP * z + t * (lift + bump(x, z))
+            vs = sorted({round(x / L[-1], 4) for x in L} | {k / 12 for k in range(13)})
+            a.sheet(fn, [k / 7 for k in range(8)], [v for k, v in enumerate(vs) if k == 0 or v - vs[k - 1] > 0.02 or v == 1.0], mat)
+        fin([out[5], out[4], out[3], out[2]], 0.012, 1.30, 3.25, m1)
+        fin([(2.80, 1.48), (2.78, 1.76), (2.52, 2.04)], 0.030, 1.36, 2.07, m2)
         a.tube([n * x + UP * z for x, z in out], 0.014, "rail", segs=7, closed=True)
         for (x0, z0), (x1, z1) in (((r0(2.0), 2.09), (2.50, 2.05)), ((r0(1.40), 1.42), (2.76, 1.50)), ((2.06, 1.5), (2.10, 3.0))):
             m = max(3, int(math.hypot(x1 - x0, z1 - z0) / 0.12))
             for i in range(m + 1):
                 f_ = i / m
                 for s in (-1, 1):
-                    a.nail(n * (x0 + (x1 - x0) * f_) + UP * (z0 + (z1 - z0) * f_) + t * (0.027 if s > 0 else 0.007), t * s, r=0.010)
-        a.beam(n * 2.0 + UP * 2.75 - t * 0.004, n * 2.45 + UP * 2.35 - t * 0.004, 0.05, 0.02, "wood_grey", up=t, bevel=0.003)
+                    x_, z_ = x0 + (x1 - x0) * f_, z0 + (z1 - z0) * f_
+                    a.nail(n * x_ + UP * z_ + t * (bump(x_, z_) + ((0.032 if z_ < 2.05 else 0.015) if s > 0 else 0.009)), t * s, r=0.010)
+        a.beam(n * 2.0 + UP * 2.75 - t * 0.006, n * 2.45 + UP * 2.35 - t * 0.006, 0.05, 0.02, "wood_grey", up=t, bevel=0.003)
         a.weld([P(an, z, 0.055) + t * 0.018 for z in (1.4, 2.0, 2.6, 3.2)], 0.011)
     reg("p01", a)
 
@@ -352,12 +394,12 @@ def p01():
 def p02():
     """The tail: drums cut open and rolled flat."""
     a = Part("p02", 32)
-    ms = ("drum_blue", "tin_old", "ship_navy", "tin_dead", "drum_green", "tin_old", "primer_old", "drum_blue", "tin_dead", "ship_green", "tin_old", "ship_navy")
+    ms = ("drum_blue", "tin_roof", "ship_navy", "tin_dead", "drum_green", "tin_roof", "primer_old", "drum_blue", "tin_dead", "ship_green", "tin_roof", "ship_navy")
     for i in range(12):
         c = DOOR + i * TAU / 12
         w = TAU / 24 * a.u(1.02, 1.12)
         kind = i % 3
-        panel(a, c - w, c + w, ZB + a.u(-0.05, 0.02), ZD - 0.05 + a.u(-0.02, 0.03), ms[i], o=0.03 + 0.012 * (i % 2), corr="v" if kind == 1 else None, drum=kind == 0, dent=0.02, curl=0.05, tilt=a.u(-0.02, 0.02), seam="l" if kind == 2 else None)
+        panel(a, c - w, c + w, ZB + a.u(-0.05, 0.02), ZD - 0.05 + a.u(-0.02, 0.03), ms[i], o=0.03 + 0.012 * (i % 2), corr="v" if kind == 1 else None, drum=kind == 0, dent=0.02, curl=0.022, tilt=a.u(-0.02, 0.02), seam="l" if kind == 2 else None)
     a.tube([P(DOOR + TAU * k / 40, 1.02, 0.062) for k in range(40)], 0.010, "steel_rusty", segs=6, closed=True)
     reg("p02", a)
 
@@ -365,17 +407,21 @@ def p02():
 def p03():
     """Door sill and rails: a lorry's tailboard, rebar, a steel belt with turnbuckles, tyres for bumpers."""
     a = Part("p03", 33)
-    a.box((1.16, 0.44, 0.012), (0, -2.05, ZD + 0.015), "tin_dead", bevel=0.002, rot=(0, 0, 0.01))
+    a.box((1.16, 0.30, 0.012), (0, -1.968, ZD + 0.015), "tin_dead", bevel=0.002, rot=(0, 0, 0.01))
     for i in range(17):
-        for j in range(5):
-            a.box((0.034, 0.009, 0.004), (-0.52 + i * 0.065, -2.21 + j * 0.075, ZD + 0.023), "tin_dead", rot=(0, 0, 0.8 if (i + j) % 2 else -0.8), bevel=0)
-    a.angle((-0.58, -2.27, ZD + 0.02), (0.58, -2.27, ZD + 0.02), 0.07, "sign_yellow", (0, 0, -1), (0, 1, 0))
+        for j in range(4):
+            c, q = Vector((-0.52 + i * 0.065, -2.075 + j * 0.068, ZD + 0.025)), Matrix.Rotation(0.8 if (i + j) % 2 else -0.8, 3, "Z")
+            if a.lite > 1:
+                a.sheet(lambda u, v: c + q @ Vector(((u - 0.5) * 0.034, (v - 0.5) * 0.009, -0.0005)), (0, 1), (0, 1), "tin_dead")
+            else:
+                a.box((0.034, 0.009, 0.004), c - UP * 0.002, "tin_dead", rot=(0, 0, 0.8 if (i + j) % 2 else -0.8), bevel=0)
+    a.angle((-0.58, -2.12, ZD + 0.02), (0.58, -2.12, ZD + 0.02), 0.07, "sign_yellow", (0, 0, -1), (0, 1, 0))
     for s in (-1, 1):
-        a.beam((s * 0.45, -2.22, ZD - 0.03), P(DOOR + s * 0.24, 1.30, 0.06), 0.05, 0.05, "rail", bevel=0.004)
+        a.beam((s * 0.45, -2.07, ZD - 0.03), P(DOOR + s * 0.24, 1.30, 0.06), 0.05, 0.05, "rail", bevel=0.004)
         x = s * 0.60
-        a.tube([(x, -2.24, ZD), (x, -2.25, ZD + 0.86), (x, -2.20, ZD + 0.97), (x + s * 0.02, -1.98, ZD + 1.0)], 0.017, "sign_yellow" if s < 0 else "tin_dead", segs=9, smooth_path=3)
-        a.tube([(x, -2.245, ZD + 0.48), (x + s * 0.03, -1.96, ZD + 0.50)], 0.012, "rail", segs=7)
-        a.wrap((x, -2.246, ZD + 0.72), UP, 0.018, 0.15, "cloth_red" if s > 0 else "tape_grey")
+        a.tube([(x, -2.09, ZD - 0.05), (x, -2.10, ZD + 0.86), (x, -2.07, ZD + 0.97), (x + s * 0.02, -1.90, ZD + 1.0)], 0.017, "sign_yellow" if s < 0 else "tin_dead", segs=9, smooth_path=3)
+        a.tube([(x, -2.095, ZD + 0.48), (x + s * 0.03, -1.86, ZD + 0.50)], 0.012, "rail", segs=7)
+        a.wrap((x, -2.0985, ZD + 0.72), UP, 0.018, 0.15, "cloth_red" if s > 0 else "tape_grey")
     for z in (ZD - 0.13, ZD - 0.07):
         a.tube([P(DOOR + 0.33 + (TAU - 0.66) * k / 48, z, 0.075) for k in range(49)], 0.0085, "steel_rusty", segs=5)
     for an in (DOOR - 0.52, DOOR + 1.15, DOOR + 2.6):
@@ -431,7 +477,7 @@ def p04():
                 ship(a, i, lv, "ship_white", dent=0.02, seam="b", window=(0.5, 0.47, 0.19), nu=30, nv=28)
                 panel(a, c - w8, c + w8, z1 - 0.26, z1 - 0.14, "van_blue", o=0.046, dent=0.012, nails=0.3)
             elif (i, lv) == (6, 0):
-                ship(a, i, lv, "tin_old", corr="v", dent=0.02, curl=0.07, wr=0.94)
+                ship(a, i, lv, "tin_roof", corr="v", dent=0.02, curl=0.07, wr=0.94)
                 patch(a, c + 0.1, m + 0.1, 0.36, 0.5, "drum_green", o=0.065, tilt=0.05)
             elif (i, lv) == (6, 1):
                 boards(a, c - w8 * 0.98, c + w8 * 0.98, z0 + 0.02, z1)
@@ -449,22 +495,22 @@ def p04():
             elif (i, lv) in ((3, 0), (5, 1)):
                 ship(a, i, lv, "ship_green" if i == 3 else "ship_white", drum=True, dent=0.03, seam="r")
             elif (i, lv) in ((3, 1), (5, 0)):
-                ship(a, i, lv, "tin_old" if i == 3 else "tin_dead", corr="v", dent=0.02, curl=0.07)
+                ship(a, i, lv, "tin_roof" if i == 3 else "tin_dead", corr="v", dent=0.02, curl=0.07)
             else:
                 ship(a, i, lv, "drum_green" if lv else "ship_navy", dent=0.03, seam="t")
-                patch(a, c, m, 0.5, 0.4, "tin_old", tilt=0.07)
+                patch(a, c, m, 0.5, 0.4, "tin_roof", tilt=0.07)
             reg("p04", a)
 
 
 def p05():
     """The nose: sheets over the pipes, a mooring buoy on top."""
     a = Part("p05", 35)
-    ms = ("ship_white", "tin_dead", "ship_navy", "ship_white", "tin_old", "primer_old", "ship_white", "ship_green", "tin_old", "ship_white", "van_blue")
+    ms = ("ship_white", "tin_dead", "ship_navy", "ship_white", "tin_roof", "primer_old", "ship_white", "ship_green", "tin_roof", "ship_white", "van_blue")
     n = 11
     for i in range(n):
         c, w = DOOR + (i + 0.3) * TAU / n, TAU / n / 2 * a.u(1.02, 1.09)
         panel(a, c - w, c + w, ZT - 0.02 + a.u(0, 0.04), 5.98 + a.u(-0.02, 0.05), ms[i], o=0.036 + 0.010 * (i % 2), corr="v" if i in (4, 8) else None, dent=0.022, curl=0.03, nv=10, seam="r" if i % 3 == 0 else None)
-    ms = ("tin_old", "ship_white", "tin_dead", "ship_red", "ship_white", "tin_old", "ship_navy", "ship_white")
+    ms = ("tin_roof", "ship_white", "tin_dead", "ship_red", "ship_white", "tin_roof", "ship_navy", "ship_white")
     for i in range(8):
         c, w = DOOR + (i - 0.15) * TAU / 8, TAU / 16 * a.u(1.02, 1.08)
         panel(a, c - w, c + w, 5.93 + a.u(-0.02, 0.02), 7.12 + a.u(0, 0.04), ms[i], o=0.046 + 0.010 * (i % 2), corr="v" if i in (0, 5) else None, dent=0.022, curl=0.03, nv=10, seam="l" if i % 2 else None)
@@ -523,7 +569,7 @@ def p06():
     w8 = PI / 8
     for s in (-1, 1):  # what is left of the bay beside and above the door
         e = DOOR + s * 0.285
-        panel(a, min(e, DOOR + s * w8), max(e, DOOR + s * w8), ZD, ZM + 0.62, "tin_old" if s < 0 else "ship_green", o=0.03, corr="v" if s < 0 else None, curl=0.0, nails=0.2)
+        panel(a, min(e, DOOR + s * w8), max(e, DOOR + s * w8), ZD, ZM + 0.62, "tin_roof" if s < 0 else "ship_green", o=0.03, corr="v" if s < 0 else None, curl=0.0, nails=0.2)
     panel(a, DOOR - w8 * 1.02, DOOR + w8 * 1.02, z1 + 0.05, ZT + 0.03, "ship_white", o=0.04, seam="b", dent=0.02)
     hinge = Vector((x1, y - 0.035, 0))
     with a.at(hinge, (0, 0, math.radians(float(ARG.get("door", 62))))):  # the leaf, local x runs back to the lock side
@@ -711,7 +757,7 @@ def p11():
         for i, (x, r) in enumerate(((0.18, 0.055), (0.285, 0.045))):
             a.cyl(r, 0.05, (x, 0.02, 0.76 + r * 0.3), "steel_rusty", rot=(1.15, 0, 0), segs=20, bevel=0.004)
             a.cyl(r * 0.85, 0.052, (x, 0.018, 0.763 + r * 0.3), "enamel_white", rot=(1.15, 0, 0), segs=20)
-        a.box((0.26, 0.13, 0.06), (0.21, -0.12, 0.715), "tin_old", bevel=0.005, rot=(0.12, 0, 0))
+        a.box((0.26, 0.13, 0.06), (0.21, -0.12, 0.715), "tin_roof", bevel=0.005, rot=(0.12, 0, 0))
         for i in range(5):
             a.tube([(0.12 + i * 0.045, -0.12, 0.74), (0.12 + i * 0.045, -0.12 - 0.018 * (-1) ** i, 0.785)], 0.006, "steel", segs=6)
         a.cyl(0.05, 0.035, (0.02, -0.19, 0.70), "sign_yellow", segs=18, bevel=0.004)  # the button
@@ -739,7 +785,7 @@ def p11():
         a.tube([c + Vector((0, 0.1, 0)), P(DOOR + s * 0.30, 4.45, 0.07), P(DOOR + s * 0.36, 4.62, 0.06)], 0.007, "rubber", segs=5, smooth_path=3)
     c = P(DOOR - 1.18, 4.98, 0.10)  # a yard loudspeaker
     with a.at(c, axes(side(DOOR - 1.18), UP, side(DOOR - 1.18).cross(UP))):
-        a.lathe([(0.03, 0.0), (0.045, 0.10), (0.09, 0.20), (0.18, 0.29), (0.19, 0.29), (0.10, 0.195), (0.055, 0.09), (0.05, -0.07), (0, -0.075)], (0, 0, 0), "tin_old", segs=26)
+        a.lathe([(0.03, 0.0), (0.045, 0.10), (0.09, 0.20), (0.18, 0.29), (0.19, 0.29), (0.10, 0.195), (0.055, 0.09), (0.05, -0.07), (0, -0.075)], (0, 0, 0), "tin_roof", segs=26)
     reg("p11", a)
 
 
@@ -933,7 +979,38 @@ def lamppane():
                              axis_forward="X", axis_up="Z", mesh_smooth_type="FACE", bake_anim=False)
 
 
+def hulls_of(what):
+    """Collision of the bought parts."""
+    if what == "p01":
+        out = []
+        for an in LEG:
+            n, t = N(an), side(an)
+            f = n * 2.92
+            out += [disc(0.33, 0, 0.2, 10), block(f + UP * 0.2, f + UP * 1.36, 0.14), block(P(an, 1.95, 0.03), f + UP * 1.18 - n * 0.1, 0.10)]
+            out[-3] = [Vector(p) + f for p in out[-3]]
+            out.append([p + UP * z for p in (P(an + 0.19, 1.02), P(an - 0.19, 1.02), f + UP * 0.98) for z in (0, 0.06)])
+            out.append([n * x + UP * z + t * s for x, z in ((rad(1.3), 1.3), (rad(3.2), 3.25), (2.02, 3.22), (2.36, 2.72), (2.80, 1.78), (2.86, 1.42)) for s in (-0.01, 0.035)])
+        return out
+    if what == "p02":
+        return [[P(DOOR + (i + s) * TAU / 12, z, o) for s in (-0.5, 0, 0.5) for z in (ZB - 0.02, ZD - 0.03) for o in (0.0, 0.05)] for i in range(12)]
+    if what == "p03":
+        out = [[(x, y, z) for x in (-0.58, 0.58) for y in (-2.12, -1.82) for z in (ZD - 0.05, ZD + 0.021)]]
+        for s in (-1, 1):
+            out.append([(s * x, y, z) for x in (0.58, 0.64) for y, z in ((-2.12, ZD), (-2.12, ZD + 0.9), (-2.08, ZD + 1.0), (-1.88, ZD + 1.02), (-1.88, ZD))])
+            c, n, t = P(DOOR + s * 0.45, 1.50, 0.16), N(DOOR + s * 0.45), side(DOOR + s * 0.45)
+            out.append([c + n * h + (t * math.cos(k * TAU / 8) + UP * math.sin(k * TAU / 8)) * 0.27 for h in (-0.07, 0.07) for k in range(8)])
+        return out
+
+
+TEXEL = {"p01": 2048, "p02": 2048, "p03": 1024}
+
+
 def bake(what):
+    if what in TEXEL:
+        globals()[what]()
+        a = G[what][0]
+        a.name = "SM_RocketPart_" + what[1:]
+        return a.bake(TEXEL[what], hulls_of(what))
     if what == "pad":
         return pad().bake(2048, [[(x, y, z) for x in (-h, h) for y in (-h, h) for z in (z0, z1)] for h, z0, z1 in ((3.38, -0.68, -0.325), (3.02, -0.40, 0.0))])
     if what == "lamp":
