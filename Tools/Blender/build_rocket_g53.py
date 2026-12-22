@@ -19,8 +19,8 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 G = {}
-GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1|p01..p03: the version for Unreal instead of pictures
-Part.lite = 0 if not GAME else 2 if ARG["bake"][0] == "p" and ARG["bake"][1:].isdigit() else 1
+GAME = "bake" in ARG  # bake=frame|floor|pad|lamp|wood0..school1|p01..p06|p06d: the version for Unreal instead of pictures
+Part.lite = 0 if not GAME else 2 if ARG["bake"][:2] in ("p0", "p1") else 1
 
 # ---- the outline ------------------------------------------------------------------------------------------------------------
 RB, ZB, ZD, ZM, ZT, ZN = 1.85, 0.95, 2.05, 3.42, 4.75, 8.9
@@ -100,12 +100,16 @@ def panel(a, a0, a1, z0, z1, mat, o=0.03, corr=None, dent=0.014, curl=0.02, rag=
         q += curl * c * (0.3 + 1.4 * abs(noise.noise((sd + (u > 0.5), (v > 0.5) * 3.3, 7))))
         return P(aa, z, q)
     if a.lite > 1:  # the waves need two points each, the dents one every 12 cm
-        def cut(size, waves, k):
+        def cut(size, waves, k, mid=None):
+            if mid is not None:  # finer round the window
+                n, m = [max(1, round((x - wr - 0.045) / 0.16)) for x in (mid * size, (1 - mid) * size)]
+                p, q = mid - (wr + 0.045) / size, mid + (wr + 0.045) / size
+                return [p * i / n for i in range(n)] + [p + (q - p) * i / 10 for i in range(10)] + [q + (1 - q) * i / m for i in range(m + 1)]
             if waves:
                 return [0.0] + [(0.019 + 0.038 * i) / size for i in range(int((size - 0.019) / 0.038) + 1) if (0.019 + 0.038 * i) / size < 0.985] + [1.0]
             k = k or max(4, round(size / (0.22 if corr else 0.12)))
             return [i / k for i in range(k + 1)]
-        us, vs = cut(w, corr == "v", nu if grid[0] else None), cut(h, corr == "h", nv if grid[1] else None)
+        us, vs = cut(w, corr == "v", nu if grid[0] else None, window and cu), cut(h, corr == "h", nv if grid[1] else None, window and cv)
         if drum:
             vs = sorted([v for v in vs if min(abs(v - c) for c in (0.31, 0.66)) * h > 0.05] + [c + s * 0.028 / h for c in (0.31, 0.66) for s in (-1, 0, 1)])
         a.sheet(fn, us, vs, mat, hole)
@@ -437,7 +441,7 @@ def p03():
 def washer(a, an, z, r=0.20, mat="enamel_white"):
     """A washing machine's door for a window."""
     n = N(an, z)
-    c = P(an, z, 0.045)
+    c = P(an, z, 0.072)  # the wall is dented: the frame must not come through it
     q = Vector((0, 0, 1)).rotation_difference(n).to_matrix()
     with a.at(c, q):
         a.lathe([(r * 0.86, -0.02), (r * 1.34, -0.012), (r * 1.36, 0.008), (r * 1.22, 0.030), (r * 1.18, 0.052), (r * 1.02, 0.058), (r * 0.95, 0.03), (r * 0.90, 0.02)], (0, 0, 0), mat, segs=36)
@@ -448,6 +452,10 @@ def washer(a, an, z, r=0.20, mat="enamel_white"):
         for s in (-1, 1):
             a.box((0.05, 0.055, 0.03), (-r * 1.33, s * r * 0.45, 0.028), "tin_dead", bevel=0.004)
         a.box((0.055, 0.10, 0.028), (r * 1.22, 0, 0.062), "steel", bevel=0.007)
+        # the ring that holds it from the inside, over the crooked edge of the hole
+        a.lathe([(r * 0.86, -0.02), (r * 0.85, -0.082), (r * 0.90, -0.090), (r * 1.22, -0.084), (r * 1.25, -0.060)], (0, 0, 0), "tin_dead", segs=32)
+        for k in range(8):
+            a.bolt((r * 1.08 * math.cos(k * TAU / 8 + 0.2), r * 1.08 * math.sin(k * TAU / 8 + 0.2), -0.087), normal=(0, 0, -1), r=0.012)
 
 
 def ship(a, i, lv, mat, o=0.035, **kw):
@@ -464,9 +472,11 @@ def patch(a, an, z, w, h, mat, o=0.052, tilt=0.0, **kw):
 def p04():
     """Seven bays, two storeys, fourteen different bits of junk."""
     w8 = PI / 8
+    one = Part("p04", 34) if GAME else None
     for i in range(1, 8):
         for lv in (0, 1):
-            a = Part("p04_%d_%d" % (i, lv), 400 + i * 10 + lv)
+            a = one or Part("p04_%d_%d" % (i, lv), 0)
+            a.rng = random.Random(400 + i * 10 + lv)
             z0, z1 = ((ZD, ZM), (ZM, ZT))[lv]
             c, m = BAY[i], (z0 + z1) / 2
             if (i, lv) == (7, 0):    # left of the door, below: a ship's side, patched
@@ -499,7 +509,10 @@ def p04():
             else:
                 ship(a, i, lv, "drum_green" if lv else "ship_navy", dent=0.03, seam="t")
                 patch(a, c, m, 0.5, 0.4, "tin_roof", tilt=0.07)
-            reg("p04", a)
+            if not one:
+                reg("p04", a)
+    if one:
+        reg("p04", one)
 
 
 def p05():
@@ -559,6 +572,9 @@ def p05():
     reg("p05", a)
 
 
+DOOR_AT = Vector((0.47, -(RB + 0.11), 0))
+
+
 def p06():
     """A prison cell door, and washing machine doors for windows."""
     a = Part("p06", 36)
@@ -571,14 +587,24 @@ def p06():
         e = DOOR + s * 0.285
         panel(a, min(e, DOOR + s * w8), max(e, DOOR + s * w8), ZD, ZM + 0.62, "tin_roof" if s < 0 else "ship_green", o=0.03, corr="v" if s < 0 else None, curl=0.0, nails=0.2)
     panel(a, DOOR - w8 * 1.02, DOOR + w8 * 1.02, z1 + 0.05, ZT + 0.03, "ship_white", o=0.04, seam="b", dent=0.02)
-    hinge = Vector((x1, y - 0.035, 0))
-    with a.at(hinge, (0, 0, math.radians(float(ARG.get("door", 62))))):  # the leaf, local x runs back to the lock side
+    for i in (7, 2):
+        washer(a, BAY[i], ZM + 0.47 * (ZT - ZM) + 0.01, 0.20, "enamel_white")
+    # the leaf, local x runs back to the lock side. In the game it is a model of its own, so that the door can swing; its origin is the foot of the hinge
+    if GAME:
+        reg("p06", a)
+        a = Part("p06d", 37)
+    with a.at(*((-UP * z0,) if GAME else (DOOR_AT, (0, 0, math.radians(float(ARG.get("door", 110))))))):
         L, H = x1 - x0, z1 - z0
         wz0, wz1, wx0, wx1 = H * 0.66, H * 0.86, -L * 0.72, -L * 0.28
 
         def leaf(u, v):
             return -L * u, 0.004 * noise.noise((u * 3, v * 5, 2)), z0 + H * v
-        a.shell(leaf, 16, 30, 0.006, "cell_door", hole=lambda u, v: 0.27 < u < 0.73 and 0.66 < v < 0.87)
+        bars = lambda u, v: 0.27 < u < 0.73 and 0.66 < v < 0.87
+        if a.lite > 1:
+            for back in (0, 1):  # seen from both sides close by: each has its own paint
+                a.sheet(lambda u, v: Vector(leaf(u if back else 1 - u, v)) + Vector((0, 0.005 * back, 0)), (0, 0.27, 0.5, 0.73, 1), (0, 0.16, 0.33, 0.5, 0.66, 0.87, 1), "cell_door", bars)
+        else:
+            a.shell(leaf, 16, 30, 0.006, "cell_door", hole=bars)
         for z, h in ((z0 + 0.05, 0.09), (z0 + H * 0.46, 0.07), (z1 - 0.05, 0.09), (z0 + H * 0.655, 0.05), (z0 + H * 0.88, 0.05)):
             a.box((L - 0.01, 0.022, h), (-L / 2, -0.012, z), "cell_door", bevel=0.004)
         for x, w in ((-0.045, 0.08), (-L + 0.045, 0.08)):
@@ -592,6 +618,16 @@ def p06():
         a.tube([(-L - 0.05, -0.066, z0 + H * 0.49), (-L + 0.30, -0.066, z0 + H * 0.49)], 0.016, "steel", segs=10)
         a.tube([(-L + 0.10, -0.066, z0 + H * 0.49), (-L + 0.10, -0.14, z0 + H * 0.49)], 0.011, "steel", segs=8)
         a.cyl(0.013, 0.01, (-L + 0.10, -0.058, z0 + H * 0.42), "soot", rot=(PI / 2, 0, 0), segs=10)
+        # the side one sees while climbing in: flat iron against bending, a grip, a wooden bar to shut it with
+        for p, q, m in (((-0.05, 0.10), (-0.05, H - 0.06), "steel_rusty"), ((-L + 0.05, 0.10), (-L + 0.05, H - 0.06), "steel_rusty"), ((-0.08, 0.16), (-L + 0.08, H * 0.60), "tin_dead"), ((-0.08, H * 0.62), (-L + 0.08, H * 0.62), "tin_dead")):
+            p, q = [Vector((v[0], 0.012 if m == "steel_rusty" else 0.017, z0 + v[1])) for v in (p, q)]
+            a.beam(p, q, 0.055, 0.010, m, up=(0, 1, 0), bevel=0)
+            k = max(3, round((q - p).length / 0.24))
+            for i in range(k + 1):
+                a.nail(p.lerp(q, 0.03 + 0.94 * i / k) + Vector((0, 0.006, 0)), (0, 1, 0), r=0.012)
+        a.tube([(-L + 0.13, 0.01, z0 + H * 0.36), (-L + 0.13, 0.06, z0 + H * 0.38), (-L + 0.13, 0.06, z0 + H * 0.46), (-L + 0.13, 0.01, z0 + H * 0.48)], 0.010, "steel", segs=8)
+        a.box((0.40, 0.030, 0.075), (-L + 0.22, 0.036, z0 + H * 0.545), "wood_grey", bevel=0.004, rot=(0, 0.03, 0))
+        a.bolt((-L + 0.36, 0.052, z0 + H * 0.545), normal=(0, 1, 0), r=0.016)
         for i in range(10):
             for x in (-0.045, -L + 0.045):
                 a.nail((x, -0.025, z0 + 0.1 + i * (H - 0.2) / 9), (0, -1, 0), r=0.011)
@@ -599,9 +635,7 @@ def p06():
             a.box((0.20, 0.012, 0.055), (-0.10, -0.030, z), "steel_rusty", bevel=0.003)
             a.cyl(0.020, 0.10, (0.004, -0.018, z), "steel_rusty", segs=10, bevel=0.003)
         a.weld([(-0.2, -0.02, z0 + 0.33), (-0.42, -0.02, z0 + 0.47), (-0.62, -0.02, z0 + 0.40)], 0.011)
-    for i, mt in ((7, "enamel_white"), (2, "enamel_white")):
-        washer(a, BAY[i], ZM + 0.47 * (ZT - ZM) + 0.01, 0.20, mt)
-    reg("p06", a)
+    reg("p06d" if GAME else "p06", a)
 
 
 def column(a, an):
@@ -1000,16 +1034,27 @@ def hulls_of(what):
             c, n, t = P(DOOR + s * 0.45, 1.50, 0.16), N(DOOR + s * 0.45), side(DOOR + s * 0.45)
             out.append([c + n * h + (t * math.cos(k * TAU / 8) + UP * math.sin(k * TAU / 8)) * 0.27 for h in (-0.07, 0.07) for k in range(8)])
         return out
+    wall = lambda a0, a1, z0, z1: [P(a, z, o) for a in (a0, (a0 + a1) / 2, a1) for z in (z0, z1) for o in (0.0, 0.05)]
+    if what == "p04":  # each bay in two halves, so that the room inside stays round
+        return [wall(BAY[i] + s * PI / 8, BAY[i] + (s + 1) * PI / 8, ZD, ZT) for i in range(1, 8) for s in (-1, 0)]
+    if what == "p05":  # closed: nobody climbs up there
+        return [[P(k * TAU / 16, z, 0.05) for z in (ZT + 0.03, 5.96, 7.12) for k in range(16)] + [P(k * TAU / 8, 8.2, 0.05) for k in range(8)]]
+    y = -(RB + 0.075)
+    if what == "p06":
+        out = [wall(*sorted((DOOR + s * 0.285, DOOR + s * PI / 8)), ZD, ZD + 2.03) for s in (-1, 1)] + [wall(DOOR - PI / 8, DOOR + PI / 8, ZD + 2.03, ZT)]
+        return out + [[(x + d, yy, z) for d in (-0.02, 0.02) for yy in (y, y + 0.075) for z in (ZD, ZD + 2.03)] for x in (-0.52, 0.52)]
+    if what == "p06d":
+        return [[(x, yy, z) for x in (-0.94, 0.0) for yy in (-0.035, 0.005) for z in (0, 1.95)]]
 
 
-TEXEL = {"p01": 2048, "p02": 2048, "p03": 1024}
+TEXEL = {"p01": 2048, "p02": 2048, "p03": 1024, "p04": 4096, "p05": 2048, "p06": 2048, "p06d": 1024}
 
 
 def bake(what):
     if what in TEXEL:
-        globals()[what]()
+        globals()[what[:3]]()
         a = G[what][0]
-        a.name = "SM_RocketPart_" + what[1:]
+        a.name = "SM_RocketPart_" + what[1:3] + "_Door" * (what[3:] == "d")
         return a.bake(TEXEL[what], hulls_of(what))
     if what == "pad":
         return pad().bake(2048, [[(x, y, z) for x in (-h, h) for y in (-h, h) for z in (z0, z1)] for h, z0, z1 in ((3.38, -0.68, -0.325), (3.02, -0.40, 0.0))])

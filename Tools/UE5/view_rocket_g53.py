@@ -1,6 +1,6 @@
 """G-53: pictures and drawing time of the new rocket in the silo, without opening the game. The map is changed in memory only, never saved.
 
-  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,bare,flat,old] [yaw=180] [parts=3]"
+  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [sets=new,bare,flat,old] [yaw=180] [parts=3] [door=110] [aim=<cm>]"
   parts: how many of the twelve are on. sets: new = the scrap rocket, bare = the skeleton without parts, flat = the same without lamp shadows, old = what is on the map now; all after one loading. yaw: which way the door looks, 0 = towards +Y, 180 = towards the tunnel.
 """
 import math
@@ -23,6 +23,13 @@ VIEWS = {
     "tail": ((560, -420, 150), (0, 0, 190), 62),
     "leg": ((330, 470, 120), (130, 150, 150), 62),
     "sill": ((-60, 470, 330), (20, 180, 200), 60),
+    "far": ((-560, 900, 150), (0, 0, 470), 74),
+    "nose": ((-420, 760, 560), (0, 0, 740), 62),
+    "door": ((-150, 440, 340), (10, 180, 305), 68),
+    "wall": ((-260, 330, 330), (-130, 130, 330), 62),
+    "in": ((20, 110, 370), (-30, -120, 330), 95),
+    "inleft": ((90, -20, 370), (-120, 60, 340), 95),
+    "up": ((0, 60, 340), (0, -40, 640), 95),
 }
 if "only" in opt:
     VIEWS = {k: VIEWS[k] for k in opt["only"].split(",")}
@@ -69,17 +76,21 @@ def put(name, p, yaw=0.0, mat=None):
 put("SM_RocketScrap_Frame", at(0, 0, 0))
 put("SM_RocketScrap_Floor", at(0, 0, 0))
 put("SM_RocketScrap_Pad", at(0, 0, 0))
+if int(opt.get("parts", 3)) > 5:  # the door, half open
+    put("SM_RocketPart_06_Door", at(47, 196, 208), -float(opt.get("door", 110)))
+    PARTS.append(NEW[-1])
 for i in range(int(opt.get("parts", 3))):
     put("SM_RocketPart_%02d" % (i + 1), at(0, 0, 0))
     PARTS.append(NEW[-1])
-for x, y, lumens in ((395, 235, 340), (-400, 200, 230), (330, -340, 230)):  # the lamps look at the rocket; only the strong one throws shadows
+for x, y, lumens, aim in ((395, 235, 340, 300), (-400, 200, 230, 520), (330, -340, 230, 420)):  # the lamps look at the rocket; only the strong one throws shadows
+    aim = float(opt.get("aim", aim))
     yaw = math.degrees(math.atan2(-y, -x)) + 90  # their front is -Y in Unreal
     put("SM_RocketScrap_WorkLamp", at(x, y, -65), yaw)
     put("SM_RocketScrap_WorkLampPane", at(x, y, -65), yaw)
     if opt.get("lamps") != "0":
         r = math.hypot(x, y)
         p = at(x - x / r * 14, y - y / r * 14, 131)
-        l = actors.spawn_actor_from_class(unreal.SpotLight, p, unreal.MathLibrary.find_look_at_rotation(p, at(0, 0, 300)))
+        l = actors.spawn_actor_from_class(unreal.SpotLight, p, unreal.MathLibrary.find_look_at_rotation(p, at(0, 0, aim)))
         s = l.get_component_by_class(unreal.SpotLightComponent)
         s.set_mobility(unreal.ComponentMobility.MOVABLE)
         s.set_editor_properties({"intensity_units": unreal.LightUnits.LUMENS, "intensity": lumens * float(opt.get("light", 1)), "attenuation_radius": 1100.0, "source_radius": 6.0,

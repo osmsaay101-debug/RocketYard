@@ -41,6 +41,20 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Lambalar: önde 340 (gölgeli) ve 230, arkada üçüncü bir 230 lümen. Haritaya konurken son ayar yapılacak.
 - Kare süresi (aynı çalıştırmada, 9 açının ortalaması): parçasız 4,00 ms, üç parçayla 4,05 ms.
 
+### 2. aşama: parça 4, 5 ve 6
+
+| ![](../img/g53/motor_2asama_on.jpg) | ![](../img/g53/motor_2asama_kapi.jpg) |
+| :-- | :-- |
+| ![](../img/g53/motor_2asama_ic.jpg) | ![](../img/g53/motor_2asama_burun.jpg) |
+
+- `SM_RocketPart_04` gövde sacları 12.340 üçgen, `_05` burun 13.630, `_06` kapı çerçevesi ve lombozlar 3.400, `_06_Door` kapı kanadı 1.314; hepsinde 4 LOD ve çarpışma gövdeleri var. Gövde saclarının dokusu 4096, çünkü odanın içinden de yakından görülüyor.
+- Kapı kanadı ayrı model: kalkışta kapanabilsin diye. Başlangıç noktası menteşenin altı; roketin ortasına göre (47, 196, 208), kapalıyken `yaw` 0, açıkken -110. Konseptteki 62° merdivenin önünü kapatıyordu.
+- Kanadın iç yüzüne demir takviye, tutamak ve tahta sürgü eklendi. Lombozların içeride paslı bir halkası var.
+- Lomboz camı saydam değil (kirli cam dokusu).
+- Burun resmi 5 kat ışıkla çekildi: çalışma lambaları tepeye yetişmiyor. Gölgesiz iki lamba da duvardan geçip odayı aydınlatıyor. Haritaya konurken burun için yukarı bakan bir lamba ve odanın kendi ışığı ayarlanacak.
+- Kare süresi **kesin değil**: ölçüm sırasında bilgisayarda başka bir oyun açıktı. Parçasız ve 6 parçalı ortalamalar sırayla 5,65/5,47, 5,72/5,64, 6,33/6,77 ve 7,27/8,00 ms; iki turda parçalı hâl bundan belirgin yavaş çıktı (5,98/7,23 ve 5,10/13,20). Boş bilgisayarda yeniden ölçülecek.
+- Toplam şu an yaklaşık 103 bin üçgen (iskelet, döşeme, rampa, 6 parça, 8 sandalye). 100 bin hedefi kalan 6 parçayla aşılacak; kalan parçalar ve iskelet için yer aranacak.
+
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
 - Basit bir iskeletle başlar, üstüne parça takıldıkça gelişir.

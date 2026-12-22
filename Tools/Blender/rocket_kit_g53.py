@@ -180,9 +180,9 @@ class Part(Kit):
         if self.lite < 2:
             return super().nail(loc, normal, r, mat)
         t = bmesh.new()
-        ring, top = [t.verts.new((r * math.cos(i * TAU / 5), r * math.sin(i * TAU / 5), -0.0025)) for i in range(5)], t.verts.new((0, 0, 0.0045))
-        for i in range(5):
-            t.faces.new((ring[i], ring[(i + 1) % 5], top)).smooth = True
+        ring, top = [t.verts.new((r * math.cos(i * TAU / 6), r * math.sin(i * TAU / 6), -0.0025)) for i in range(6)], t.verts.new((0, 0, 0.0045))
+        for i in range(6):
+            t.faces.new((ring[i], ring[(i + 1) % 6], top)).smooth = True
         t.faces.new(ring[::-1])  # closed only so that the front is found
         self.add(t, mat, loc, Vector((0, 0, 1)).rotation_difference(Vector(normal)).to_matrix())
         self.bm.faces.ensure_lookup_table()
