@@ -799,8 +799,38 @@ def finish(ch, card, L, who, name, k=1.):
 
 
 # ================================================================================================ 1 KOCA
+UPPER, FORE = .250, .265                                                                            # G-58: shoulder to elbow, elbow to wrist (V3: 18-20 and 20-24 cm, left and right differ)
+
+
+class LongArms(Character):
+    """V3's skeleton with longer, equal arms: only the elbow, wrist and finger bones move outwards. The clips keep their rotations; in Unreal these bones take
+    their length from the mesh (Tools/UE5/import_characters_g50.py, step "lengths")."""
+    def __init__(self, *a, **k):
+        super().__init__(*a, **k)
+        bpy.context.view_layer.objects.active = self.arm
+        bpy.ops.object.mode_set(mode="EDIT")
+        eb, old = self.arm.data.edit_bones, self.v3_co.copy()
+        for s, n in ((1, "Left"), (-1, "Right")):                                                  # along the bones themselves: no bone turns, so the clips stay true
+            a, e, w = [np.array(self.J[n + q], np.float64) for q in ("Arm", "ForeArm", "Hand")]
+            de = (e - a) * (UPPER / np.linalg.norm(e - a) - 1)
+            dw = de + (w - e) * (FORE / np.linalg.norm(w - e) - 1)
+            x = old[:, 0] * s
+            for i in range(3):                                                                     # the weights of V3's arm go along
+                self.v3_co[:, i] += np.where(x > a[0] * s, np.interp(x, [a[0] * s, e[0] * s, w[0] * s], [0, de[i], dw[i]]), 0).astype(F)
+            mine = [q for q in eb if n in q.name and ("ForeArm" in q.name or "Hand" in q.name)]
+            for q in mine:
+                q.use_connect = False
+            for q in mine:
+                d = Vector(de if "ForeArm" in q.name else dw)
+                q.head, q.tail = q.head + d, q.tail + d
+        bpy.ops.object.mode_set(mode="OBJECT")
+        c = A(self.cx, 0, 0)
+        self.J = {q.name[len(PRE):]: np.array(q.head_local, F) - c for q in self.arm.data.bones}
+        self.J_tail = {q.name[len(PRE):]: np.array(q.tail_local, F) - c for q in self.arm.data.bones}
+
+
 def koca():
-    ch = Character("Prisoner_G50_1")
+    ch = LongArms("Prisoner_G50_1")
     J = ch.J
     SK = hexc("#C4845C")
     BL, BL_LT = hexc("#1F1815"), hexc("#5C4A3E")
@@ -1079,8 +1109,7 @@ def koca():
         return dict(col=mix(col, hexc("#1E1A16"), step(.50, .70, fbm(c.P, 24, 3, 8)) * .6), rough=.9)
 
     # ---- arms: tattoos, straps
-    N58 = LONG_ARMS                                                                                # G-58: places along the longer arm (|x|: elbow .4645, wrist .7295)
-    STX, STW, TPX = (.5650, .0385, .7030) if N58 else (.4575, .0445, .590)
+    STX, STW, TPX = .5650, .0385, .7030                                                            # G-58: wide strap and wrist band on the longer arm (|x|: elbow .4645, wrist .7295)
     xb = lambda P: np.abs(np.abs(P[:, 0]) - STX) - STW                                          # wide strap (also what the first-person arm shows)
     xw = lambda P: tape(P, TPX, .0105, -1)[0]
 
@@ -1114,19 +1143,19 @@ def koca():
     def ink(P):
         i, r = np.zeros(len(P), F), np.zeros(len(P), F)
         for s in (1, -1):
-            m = np.where((P[:, 0] * s > .27) & (np.abs(P[:, 0]) < (.73 if N58 else .66)))[0]
+            m = np.where((P[:, 0] * s > .27) & (np.abs(P[:, 0]) < .73))[0]
             if not len(m):
                 continue
             x, a = arm_uv(P[m], s)
             v = a * .062
             aa = lambda d, e=.0008: step(e, -e, d)
             if s < 0:                                                                              # right: anchor on the forearm, waves above the elbow
-                o = aa(anchor(np.stack([v + .010, -(x - (.648 if N58 else .548))], 1) / 1.02))
+                o = aa(anchor(np.stack([v + .010, -(x - .648)], 1) / 1.02))
                 w = np.minimum.reduce([np.maximum(np.abs((x - .335 - .012 * k) - .0040 * np.sin(v * 210 + k)) - .0015, np.abs(v + .014) - .046) for k in range(3)])
                 o = np.maximum(o, aa(w))
             else:                                                                                  # left: fish above the elbow, years on the forearm
-                o = aa(fish(np.stack([-(v + .018), -(x - (.362 if N58 else .352))], 1) @ np.array([[.35, -.94], [.94, .35]], F) / 1.35) * 1.35)
-                x = x - (.107 if N58 else 0)
+                o = aa(fish(np.stack([-(v + .018), -(x - .362)], 1) @ np.array([[.35, -.94], [.94, .35]], F) / 1.35) * 1.35)
+                x = x - .107
                 k = np.floor((x - .515) / .0086)
                 bar = np.maximum(np.abs(((x - .515) / .0086 % 1 - .5) * .0086 + .0009 * np.sin(v * 300 + k)) - .0015, np.abs(v + .012) - .017 - .002 * np.sin(k * 5))
                 o = np.maximum(o, aa(np.where((k >= 0) & (k <= 4), bar, 9)))
@@ -1134,7 +1163,7 @@ def koca():
             i[m] = o
         return i
 
-    DX = (.133, .078) if N58 else (0, 0)
+    DX = (.133, .078)
 
     def arm_axes(P):
         """|x| from the elbow, towards the front (where the forearm bends to), up: all from the bones."""
@@ -1157,6 +1186,9 @@ def koca():
     def arm58(P):
         """Upper arm with biceps and triceps, a narrow bony elbow, a full forearm that tapers to the wrist."""
         q = arm_axes(P)
+        if ARM_OPT:                                                                                # his own view: the forearm must not hide the hand
+            f = np.interp(q[:, 0], [-.25, -.10, .13, .24, .265], [.86, .82, .80, .90, .95]).astype(F)
+            q, P = q * np.stack([np.ones(len(P), F), 1 / f, 1 / f], 1), P + np.stack([np.zeros(len(P), F), -q[:, 1] * (1 / f - 1), q[:, 2] * (1 / f - 1)], 1)
         d = b.arms(P, (.111, .107, .083, .0665, .080, .0665, .0565))
         d = smin(d, ell(q, (-.130, .046, .022), (.088, .062, .064)), .030)                         # biceps
         d = smin(d, ell(q, (-.135, -.044, -.010), (.092, .064, .072)), .030)                       # triceps
@@ -1167,7 +1199,8 @@ def koca():
         d = smin(d, ell(q, (-.010, -.004, -.048), (.026, .032, .027)), .022)
         fr = step(.012, .052, q[:, 1])
         d = d + .0075 * bell(q[:, 0], -.002, .017) * fr                                            # crook
-        return d + .0040 * (bell(q[:, 2], .024, .010) + bell(q[:, 2], -.046, .010)) * bell(q[:, 0], .004, .020) * step(-.03, -.06, q[:, 1])
+        d = d + .0040 * (bell(q[:, 2], .024, .010) + bell(q[:, 2], -.046, .010)) * bell(q[:, 0], .004, .020) * step(-.03, -.06, q[:, 1])
+        return d * f if ARM_OPT else d
 
     def arm58_relief(P):
         tip, crook = elbow(P)
@@ -1195,10 +1228,9 @@ def koca():
         P = c.P
         o = ink(P) * (.78 + .22 * vnoise(P, 90, 6)) * (.75 + .25 * vnoise(P, 420, 8))
         col = mix(r["col"], INK, o * .80)
-        if N58:
-            tip, crook = elbow(P)
-            col = mix(col, col * A(1.02, .84, .80), tip * .45)
-            col = mix(col, col * A(.72, .56, .52), np.clip(crook, 0, 1) * .55)
+        tip, crook = elbow(P)
+        col = mix(col, col * A(1.02, .84, .80), tip * .45)
+        col = mix(col, col * A(.72, .56, .52), np.clip(crook, 0, 1) * .55)
         d, u = tape(P, TPX, .0105, -1)
         on = step(.0010, -.0010, d)
         lc = leather(c, hexc("#5A3620"), hexc("#A87A4C"), 3)
@@ -1235,13 +1267,12 @@ def koca():
     ch.add(Part("pants", pants, ((-.31, -.28, .15), (.31, .36, .70)), pants_paint, 2300, pants_det, None, .0056, smooth=4, uv=.95))
     boot_part(ch, work_boot(hexc("#46301F"), hexc("#A8804F"), hexc("#3A2718"), clean=.05), w=.080, l=.180, shaft=.102, top=.180)
     # seen from his own eyes a forearm this thick hides the hand behind it: slimmer there
-    real_arms(ch, b, SK, (.092, .092, .082, .068, .075, .063, .043) if ARM_OPT else (.108, .114, .104, .084, .096, .077, .046), strap_paint, skin_extra,
-              lambda P: .0020 * step(.0010, -.0010, xw(P)) + .0009 * step(0, -.002, xw(P)) * np.sin(tape(P, TPX, .0105)[1] / .011 * TAU) + (arm58_relief(P) if N58 else 0), strap_rel,
-              lambda P: .0065 * step(.0035, -.0025, xb(P)) + .0035 * step(.003, -.002, xw(P)), xc=STX + STW, x0=STX - STW, shape=arm58 if N58 else None, dx=DX, **ARM_OPT)
+    real_arms(ch, b, SK, None, strap_paint, skin_extra,
+              lambda P: .0020 * step(.0010, -.0010, xw(P)) + .0009 * step(0, -.002, xw(P)) * np.sin(tape(P, TPX, .0105)[1] / .011 * TAU) + arm58_relief(P), strap_rel,
+              lambda P: .0065 * step(.0035, -.0025, xb(P)) + .0035 * step(.003, -.002, xw(P)), xc=STX + STW, x0=STX - STW, shape=arm58, dx=DX, **ARM_OPT)
     return finish(ch, CARD, L, 1, "Koca", .905)
 
 
-LONG_ARMS = False                                                                                   # G-58: sketch_koca_arms58.py turns it on; the game's model still has the short arms
 ARM_OPT = {}                                                                                        # 'fp' asks for denser arms
 WHO = dict(koca=koca)
 ARMS_ = (((-.35, -.5, 1), (-.45, .06, 1.02), .62), ((.15, -1, .1), (0, 0, .95), .85), ((.3, -1, .25), (0, 0, .28), .72), ((-.3, 1, .5), (0, .05, 1.45), .80))

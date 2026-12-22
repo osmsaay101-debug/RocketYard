@@ -2,6 +2,7 @@
 G-50: the new bodies (4 prisoners, the second guard, the ship traders) and DT_CharacterLooks.
 
   body [names]   SourceArt/Art/Characters/G50/SK_*.fbx on the shared V3 skeletons, their pictures, a material instance, far versions
+  lengths        G-58: elbow, wrist and finger bones of the prisoners' skeleton take their length from the mesh, not from the clip
   arms           G-55: textures and material of the arm wrestling arms
   idle [names]   Anim_Trader_*_Idle.fbx
   table          DT_CharacterLooks from Tools/UE5/looks_g50.json
@@ -184,6 +185,27 @@ def do_body(names):
             [q.get_editor_property("material_interface").get_name() for q in sk.get_editor_property("materials")] + [sub.get_num_verts(sk, i) for i in range(sub.get_lod_count(sk))]))
 
 
+def do_lengths(_):
+    """G-58: Koca's arms are longer than the ones the clips were made on. The clips stay as they are: they turn the bones, the mesh says how long they are."""
+    sk = skeleton("Prisoner")
+    pose = unreal.AnimPoseExtensions.get_reference_pose(sk)
+    names = [str(n) for n in unreal.AnimPoseExtensions.get_bone_names(pose)]
+    tree = sk.get_editor_property("bone_tree")
+    if len(names) != len(tree):
+        log("FAILED lengths: %d names, %d bones" % (len(names), len(tree)))
+        return
+    want = [i for i, n in enumerate(names) if "ForeArm" in n or "Hand" in n]
+    for i in want:
+        q = tree[i].copy()                      # the array hands out copies; writing the element back reaches the skeleton
+        q.set_editor_property("translation_retargeting_mode", unreal.BoneTranslationRetargetingMode.SKELETON)
+        tree[i] = q
+    now = sk.get_editor_property("bone_tree")
+    ok = [names[i] for i in range(len(names)) if now[i].get_editor_property("translation_retargeting_mode") == unreal.BoneTranslationRetargetingMode.SKELETON]
+    log("lengths from the mesh %s: %d of %d bones, %s" % (len(ok) == len(want), len(ok), len(names), ok[:3]))
+    if len(ok) == len(want):
+        EAL.save_loaded_asset(sk, only_if_is_dirty=False)
+
+
 def do_arms(_):
     """G-55: the arm wrestling arms (SK_ArmW_*) still have V3's UVs; Koca's G-54 sheet, smaller, stays for them alone."""
     n = "Koca_WrestleArms"
@@ -241,7 +263,7 @@ def do_table(_):
 
 
 if __name__ == "__main__":
-    steps = {"mat": do_mat, "tex": do_tex, "body": do_body, "arms": do_arms, "idle": do_idle, "table": do_table}
+    steps = {"mat": do_mat, "tex": do_tex, "body": do_body, "arms": do_arms, "lengths": do_lengths, "idle": do_idle, "table": do_table}
     names = [w for w in sys.argv[1:] if w not in steps]
     for w in sys.argv[1:]:
         if w in steps:

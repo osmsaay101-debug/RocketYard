@@ -16,7 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from character_kit_g50 import *  # noqa: E402,F403
 
 FING = ("Index", "Middle", "Ring", "Pinky")
-HK = 1.20                                                                                          # size of Koca's hands against the numbers below
+HK = 1.44                                                                                          # size of Koca's hands against the numbers below
 W_ = 1.10                                                                                          # a broad worker's hand
 # knuckle (u, v, w), lengths of the three phalanges, radii at knuckle / joint / joint / tip, resting spread
 HAND = {
