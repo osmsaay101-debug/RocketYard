@@ -9,19 +9,21 @@
 2. Kullanıcı seçer ya da parçaları karıştırır.
 3. Seçilen fikir detaylandırılır, resmi yeniden gösterilir; onaydan sonra oyuna girer.
 
-## Kol, bilek ve el oranı (2026-12-23)
-![](../img/g58/tpoz_1.jpg)
+## Kol, dirsek, bilek ve el (2026-12-23)
+![](../img/g58/tpoz_2.jpg)
 
 | Ölçü | Şimdi | Yeni |
 | :--- | ---: | ---: |
-| Omuzdan parmak ucuna | sol 63 cm, sağ 69 cm | iki kol da yaklaşık 82 cm |
-| Üst kol / ön kol | sol 18 / 20 cm, sağ 20 / 24 cm | 25 / 26,5 cm |
+| Üst kol / ön kol boyu | sol 18 / 20 cm, sağ 20 / 24 cm | iki kolda da 25 / 26,5 cm |
+| Kalınlık: pazı, dirsek, ön kol | düz, yaklaşık 20 cm | 22, 16, 19 cm |
+| Bilek kalınlığı | 10 cm | 11-12 cm |
 | El büyüklüğü | bugünkü | yüzde 20 büyük |
-| Bilek kalınlığı | 10 cm | yaklaşık 13 cm |
 
-- Resimdeki model bitmiş modelin esnetilmişidir; dövme ve kıllar biraz uzamış görünür. Onaydan sonra kollar yeni ölçüyle baştan yapılır.
+- Dirsek artık belli: pazı ve arka kol, dirsekte incelme, arkada dirsek kemiği, iç tarafta büküm çizgisi. Deri bant dirseğin üstünden ön kola kaydı.
+- Blender'da dirsek 95 derece bükülüp bakıldı, çökmüyor. Oyundaki hareketlerle henüz denenmedi.
+- Kollar `build_prisoners_g54.py` içinde `LONG_ARMS` ile yontulur; onaya kadar kapalı, oyundaki model değişmez.
 - Kemik yerleri değişeceği için hareketlerde ellerin alete, kapıya ve taşınan eşyaya denk gelişi oyuna girmeden kontrol edilmeli.
-- Betikler: `sketch_koca_tpose_g58.py`, sonra `sketch_koca_hands_g58.py`.
+- Betikler: `sketch_koca_tpose_g58.py`, `sketch_koca_arms58.py`, sonra `sketch_koca_elbow_g58.py`.
 
 ## Fikir taslakları (kullanılmıyor)
 Kullanıcı beğendi, kıyafet olarak eklenmesi aynı gün iptal edildi.
