@@ -2464,7 +2464,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/`, `Tools/Blender`, `Tools/UE5`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
   - **Sorun:** (2026-12-22, kullanıcı) Modellerin oyun standardına uygun son hâli isteniyor. Bir aletin değişmesi gibi değişiklikler karakteri az etkilesin; iskelet detaylı ve gerçekçi olsun. Bugün iskelette alet, yüz ve burulma kemikleri yok, aletlerin tutma ayarları kodun içinde sabit.
   - **Yapılacak:** Önce konsept; kullanıcı onaylamadan modelleme ve kod başlamaz.
-    1. Üç gerçekçilik seviyesinde konsept, seçilen yönün ön, yan, arka, yüz, el ve alet tutuşu sayfası.
+    1. Oyunun kendi stilinde, detaylı konsept: Blender'da birbirinden farklı kaba 3D taslaklar tek sayfada gösterilir, kullanıcı seçer. (2026-12-22, kullanıcı: istenen gerçekçilik değil, detay)
     2. İskelet standardı: eksik kemikler bir kez eklenir, sonra kilitlenir; mevcut hareketler çalışmaya devam eder.
     3. Alet standardı: tutma noktası, sap yönü ve kalınlığı, ortak tutuş tipleri; ayarlar koddan tabloya taşınır.
     4. Son model, sonra hareketlerin kontrolü.
@@ -2475,6 +2475,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Benzer tutuşlu yeni bir alet, karaktere ve koda dokunmadan yalnızca model ve tablo satırıyla eklenebiliyor.
     - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
+  - ⚠️ Kısmen (2026-12-23): Kol, dirsek, bilek ve el oranları kullanıcı onayıyla modele işlendi, hareket dosyaları değişmedi; ölçümler `docs/tasarim/koca.md` içinde. Kalan: iskelet ve alet standardı, roket koltuğunda elin uyluğa girmesi, oyunda deneme.
 
 - [ ] **G-60** Koğuş: her odanın eşyası farklı, radyo yenilenir, ana kapı gece kilitlenir, posterli kaçış deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-60-kogus-odalari
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/build_dorm_cell*_g47.py` ve yeni G-60 betikleri, `Content/Art/DormIsland`, `Source/RocketYard/AI_And_Events` (ana kapı, delik), `Activities/DormFixture.cpp` (yerleştirme). `Map_Island_Main` değişmez; kapı ve delik oyun başlarken konur.
@@ -2489,6 +2490,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Odalar, radyo, kapı ve delik motordan alınan resimlerde düzgün; hiçbir eşya iki odada yok; kare süresi önce ve sonra ölçüldü.
     - [ ] Delikten eğilerek geçilip evin arkasından avluya çıkılabildiği çarpışma ölçümüyle doğrulandı.
     - [ ] Oyunda denendi (host ve misafir: kilitlenme, delikten geçiş, posteri kaldırma ve örtme).
+
+- [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor
+  - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`
+  - **Sorun:** (2026-12-23, G-58 kontrolünde bulundu) `CarryAttachPoint` kameranın 90 cm önünde ve 20 cm altında. Taşıma hareketinde eller gövdenin 40-50 cm önünde ve yerden 80-90 cm yüksekte; eşyanın noktası 90 cm önde ve 132 cm yüksekte. Eski kolda da böyleydi. Motorda bir küple ölçüldü, gerçek eşyalarla oyunda bakılmadı.
+  - **Yapılacak:** Taşıyanın kendi görünüşü aynı kalır; diğer oyuncularda eşya iki elin arasına oturur.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
