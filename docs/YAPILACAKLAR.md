@@ -2421,6 +2421,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kullanıcı resimleri gördü ve oyunda denedi.
   - ⚠️ Kısmen: animasyonlar (Koca 8, gardiyanlar 6 hareket), kafa lambası ve birinci şahıs kol motor resimlerinde düzgün; isim kartındaki yazı ve oyunda deneme kaldı, kullanıcı deneyecek.
 
+- [ ] **G-55** Koca'nın elleri gerçekçi olsun, bütün hareketleri ve etkileşimleri yenilensin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-55-koca-eller
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `Tools/Blender/*_g55.py`, `Tools/UE5/*_g55.py`, `Content/Art/Characters/G50/`, `Content/Art/Characters/Rigged/Anim_Prisoner_V3_*`, `Source/RocketYard/Player/`, `Source/RocketYard/Animation/`
+  - **Sorun (kullanıcı):** "bizim mahkumu geliştirmemiz lazım bütün animasyonlar ve etkileşimleri özellikle eller eller gerçekçi olsun". Eller şişkin ve şekilsiz, serçe parmak bazı hareketlerde kayboluyor, yumrukta başparmak dik duruyor, koşarken parmaklar bozuluyor. Birinci şahısta kol tek parça ve hareketsiz, yalnızca alet tutarken görünüyor.
+  - **Yapılacak:**
+    1. Eklemleri, boğumları, tırnakları ve avuç çizgileri olan yeni el modeli ve parmak kemikleri.
+    2. 42 mahkum hareketinin hepsinde yeni parmak pozları; kötü görünen hareketler yeniden yapılır.
+    3. Birinci şahısta iki canlı kol: alet tutma, eşya alma, kapı ve kol çekme, düğmeye basma, itme, taşıma.
+    4. Etkileşim yapınca diğer oyuncular da uzanma hareketini görür.
+  - **Bitti sayılır:**
+    - [ ] Yeni eller motor resimlerinde öncekinden belirgin daha gerçekçi (sırtı, avucu, yumruğu).
+    - [ ] 42 hareketin hepsine yeni ellerle bakıldı; bozuk parmak, yırtılma ya da eşyanın içinden geçen el yok.
+    - [ ] Birinci şahıs kollar her alette ve etkileşimde doğru pozda (motor resimleri).
+    - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
