@@ -1,5 +1,5 @@
 """G-55: every clip of the prisoner on one sheet, body and hands. The skin is computed here like the engine does it.
-  blender -b --python view_clips_g55.py -- out=<folder> [body=SK_Prisoner_G50_1.fbx] [dir=<folder of the clips>] [only=Run,Walk] [at=.1,.45,.8]
+  blender -b --python view_clips_g55.py -- out=<folder> [body=SK_Prisoner_G50_1.fbx] [dir=<folder of the clips>] [only=Run,Walk] [at=.1,.45,.8] [per=5] [px=95]
 """
 import glob
 import math
@@ -125,17 +125,18 @@ for c in clips:
     for o in n:
         bpy.data.objects.remove(o)
 ob.hide_render = True
-names, per, page = list(got), 5, 25
+names, per, px = list(got), int(O.get("per", 5)), int(O.get("px", 95))
+page, cw = per * 5, 1.35 * len(AT) + .15
 for pg in range(0, len(names), page):
     part = names[pg:pg + page]
     for i, n in enumerate(part):
-        cx, cz = (i % per) * 4.2, -(i // per) * 2.15
+        cx, cz = (i % per) * cw, -(i // per) * 2.15
         label("%s  %.1fs" % (n, got[n][1] / 30), (cx + .1, -5, cz - .16), .17)
         for k, (V, _) in enumerate(got[n][0]):
             V = V @ yaw.T
             mid = (V.min(0) + V.max(0)) / 2
             copy(V, (cx + .75 + k * 1.35 - mid[0], -mid[1], cz - 2.05 - min(V[:, 2].min(), 0)))
-    shoot(os.path.join(OUT, "clips_%d.png" % (pg // page + 1)), 4.2 * per, 2.15 * math.ceil(len(part) / per), 95)
+    shoot(os.path.join(OUT, "clips_%d.png" % (pg // page + 1)), cw * per, 2.15 * math.ceil(len(part) / per), px)
 # hands at the middle frame: back of the hand and palm, right then left
 for i, n in enumerate(names):
     V, H = got[n][0][len(AT) // 2]

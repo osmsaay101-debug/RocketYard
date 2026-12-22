@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from character_kit_g50 import *  # noqa: E402,F403
 
 FING = ("Index", "Middle", "Ring", "Pinky")
+HK = 1.20                                                                                          # size of Koca's hands against the numbers below
 W_ = 1.10                                                                                          # a broad worker's hand
 # knuckle (u, v, w), lengths of the three phalanges, radii at knuckle / joint / joint / tip, resting spread
 HAND = {
@@ -371,7 +372,24 @@ class Side:
 
 def sides(J):
     """Both hands on the prisoner's skeleton (J: the kit's joints, sculpt space)."""
-    return [Side(1, J["LeftHand"], (1, -.07, -.02)), Side(-1, J["RightHand"], (-1, -.07, -.02))]
+    return [Side(1, J["LeftHand"], (1, -.07, -.02), HK), Side(-1, J["RightHand"], (-1, -.07, -.02), HK)]
+
+
+def set_bones(arm, sd, cx):
+    """Moves the finger bones of a V3 armature into the new hand (rest pose): y along the bone, z out of its back."""
+    bpy.context.view_layer.objects.active = arm
+    bpy.ops.object.mode_set(mode="EDIT")
+    eb, off = arm.data.edit_bones, np.array([cx, 0, 0])
+    side = "Left" if sd.s > 0 else "Right"
+    for f in ALLF:
+        for i in range(4):
+            b = eb[PRE + "%sHand%s%d" % (side, f, i + 1)]
+            b.use_connect = False
+            M, q = R0[f, i]
+            b.head = Vector(sd.world(q) + off)
+            b.tail = Vector(sd.world(R0[f, i + 1][1] if i < 3 else q + M[:, 0] * .02) + off)
+            b.align_roll(Vector(sd.B @ M[:, 2]))
+    bpy.ops.object.mode_set(mode="OBJECT")
 
 
 def hold(name):
@@ -412,7 +430,7 @@ def write_inl(path):
          "struct FRYHandPoseData { float Finger[15][4]; float HoldCentre[3]; float HoldAxis[3]; float HoldOut[3]; };",
          "static const FRYHandPoseData GRYHandPoses[2][%d] = { // [0] left, [1] right" % len(names)]
     M = np.diag([1., -1., 1.])
-    for sd in (Side(1, (0, 0, 0), (1, -.07, -.02)), Side(-1, (0, 0, 0), (-1, -.07, -.02))):
+    for sd in (Side(1, (0, 0, 0), (1, -.07, -.02), HK), Side(-1, (0, 0, 0), (-1, -.07, -.02), HK)):
         o.append("\t{")
         for n in names:
             q, fi = fk(POSES[n]), []

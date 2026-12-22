@@ -1,7 +1,7 @@
 """
 G-54: the prisoner Koca (Prisoner_G50_1), rebuilt in the ship traders' style with the traders' helpers.
 
-  blender -b --factory-startup -P Tools/Blender/build_prisoners_g54.py -- koca [clay] [paint] [tex=1024] [tile=400] [noposes] [noextra]
+  blender -b --factory-startup -P Tools/Blender/build_prisoners_g54.py -- koca [fp] [clay] [paint] [tex=1024] [tile=400] [noposes] [noextra]
 
 Writes SourceArt/Art/Characters/G50/SK_Prisoner_G50_1.fbx, Textures/T_Prisoner_G50_1_BC/N/ORM.png, the contact sheet
 Saved/G50/char/Prisoner_G50_1.png and the row for the looks table in Saved/G50/prisoners/looks.json.
@@ -21,6 +21,7 @@ import bpy
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_traders_g50 as T  # noqa: E402
+import hand_g55 as H  # noqa: E402
 from build_traders_g50 import *  # noqa: E402,F403
 
 HERE = os.path.join(ROOT, "Saved", "G50", "prisoners")
@@ -432,6 +433,90 @@ def forearms(ch, b, SK, rad, cuff, extra=None, relief=None, relief_cuff=None, bu
     a.update(paint=paint, detail=detail, sdf=sdf, wrist=wrist)
 
 
+def hairs(x, v, seed, cell=(.0052, .0021), length=.0088, width=.00023):
+    """Single short hairs on the arm, x along it (to the hand), v round it: one curved, tapering stroke per cell, looking at the neighbours too."""
+    out = np.zeros(len(x), F)
+    i0, j0 = np.floor(x / cell[0]), np.floor(v / cell[1])
+    rnd = lambda i, j, k: np.modf(np.abs(np.sin(i * 127.1 + j * 311.7 + k * 74.7 + seed) * 43758.547))[0]
+    for di in (-2, -1, 0):
+        for dj in (-1, 0, 1):
+            i, j = i0 + di, j0 + dj
+            a = .16 + .55 * (rnd(i, j, 1) - .5)
+            px, pv = x - (i + rnd(i, j, 2)) * cell[0], v - (j + rnd(i, j, 3)) * cell[1]
+            t = (px * np.cos(a) + pv * np.sin(a)) / (length * (.55 + .45 * rnd(i, j, 4)))
+            d = np.abs(-px * np.sin(a) + pv * np.cos(a) - .0011 * (rnd(i, j, 5) - .3) * t * t)
+            w = width * (1.15 - .75 * np.clip(t, 0, 1))
+            out = np.maximum(out, step(w + .00013, w - .00010, d) * (t > 0) * (t < 1) * (rnd(i, j, 6) > .30))
+    return out.astype(F)
+
+
+def real_arms(ch, b, SK, rad, cuff, extra, relief, relief_cuff, bulge, xc, x0, tris=4800, vox=.0026, root=.225, hairy=.62, seed=5):
+    """G-55: arms with the hands of hand_g55.py, each arm a Part of its own; the finger bones move into them. cuff, extra ...: as in forearms()."""
+    for sd in H.sides(ch.J):
+        H.set_bones(ch.arm, sd, ch.cx)
+        s, n = sd.s, "Left" if sd.s > 0 else "Right"
+
+        def sdf(P, sd=sd, s=s):
+            d = b.arms(P, rad) - bulge(P)
+            m = P[:, 0] * s > .52
+            if m.any():
+                d[m] = smin(d[m], H.hand_local(sd.local(P[m])) * F(H.HK), .016)
+            return smax(d, root - P[:, 0] * s, .003)
+
+        def lines(P, sd=sd, s=s):
+            fold, h, v, palm = (np.zeros(len(P), F) for _ in range(4))
+            m = P[:, 0] * s > .545
+            if m.any():
+                fold[m], h[m], v[m], palm[m] = H.hand_lines(sd.local(P[m]))
+            return h * F(H.HK)
+
+        def veins(P, s=s):
+            w, x = cuff_uv(P)
+            w = w + .006 * (vnoise(P, 28, 9) - .5)
+            v = [bell(w - a - k * (x - .54), 0, .0022) * step(x1, x1 + .02, x) * step(x2, x2 - .02, x) for a, k, x1, x2 in ((-.012, .10, .505, .60), (.016, -.16, .505, .585), (.004, .55, .53, .575))]
+            return np.maximum.reduce(v)
+
+        def paint(c, sd=sd, s=s):
+            P, x = c.P, np.abs(c.P[:, 0])
+            col, shine = T.skin(c, SK, seed), np.zeros(len(P), F)
+            col = mix(col, SK * A(.80, .82, .88), veins(P) * .20)
+            m = P[:, 0] * s > .545
+            if m.any():
+                col[m], shine[m] = H.hand_paint(sd.local(P[m]), col[m])
+            q = sd.local(P)
+            hr = hairs(q[:, 0], np.arctan2(q[:, 1], q[:, 2]) * .045, seed) * step(-.35, .35, c.S @ sd.B[:, 2].astype(F))
+            hr = hr * np.maximum(step(.045, .005, q[:, 0]), .5 * bell(q[:, 0], .128, .012)) * (.45 + .55 * step(.3, .6, vnoise(P, 60, 31)))
+            col = mix(col, hexc("#33211A"), hr * hairy)
+            r = extra(c, dict(col=T.grime(col, c, np.full(len(P), .07, F), SK * .5, 30), rough=.50 - .24 * shine + .05 * vnoise(P, 160, 3)))
+            on = step(xc + .0010, xc - .0010, x) * step(x0 - .0010, x0 + .0010, x)
+            k = cuff(c)
+            col = mix(r["col"], SK * A(.52, .40, .34), np.maximum(bell(x, xc + .003, .007) * (x > xc), bell(x, x0 - .003, .007) * (x < x0)) * .55)
+            c.skin = np.broadcast_to(c.skin, (len(x),)) * (1 - on)
+            return dict(col=mix(col, k["col"], on), rough=mix(np.broadcast_to(r["rough"], (len(x),)), k["rough"], on), metal=k["metal"] * on)
+
+        def detail(P, lines=lines, veins=veins):
+            x = np.abs(P[:, 0])
+            on = step(xc + .0010, xc - .0010, x) * step(x0 - .0010, x0 + .0010, x)
+            return (lines(P) + .0008 * veins(P) + relief(P)) * (1 - on) + relief_cuff(P) * on
+
+        def weights(P, W, ix, sd=sd, n=n):
+            q = sd.local(P)
+            fore, cols = ix[n + "ForeArm"], [ix[n + k] for k in H.NAMES]
+            rest = [i for k, i in ix.items() if "Hand" in k]
+            W = W.copy()
+            W[:, fore] += W[:, rest].sum(1)
+            W[:, rest] = 0
+            t = step(-.040, .012, q[:, 0])
+            low = P[:, 0] * sd.s > .50                                                             # below the strap only the forearm and the hand
+            W[low] = 0
+            W[low, fore] = 1
+            W *= (1 - t)[:, None]
+            W[:, cols] += H.hand_weights(q) * t[:, None]
+            return W
+        ch.add(Part("arm" + n[0], sdf, ((.215, -.13, .92), (.90, .30, 1.20)) if s > 0 else ((-.90, -.13, .92), (-.215, .30, 1.20)), paint, tris, detail, None, vox, smooth=8,
+                    carry=False, bone_mix=weights, shade=.55, uv=1.25))
+
+
 def straight_arms(ch):
     """The kit's arm smoothing lets the vertices slide along the arm: a band that is straight on the body then zigzags on the first-person arm, which
     has the same UVs on V3's own shape. Here the vertices of the bare forearm keep their place along the arm."""
@@ -690,6 +775,8 @@ def flatten_collapsed(ch):
         print("[G54] %d collapsed faces laid out again, %d charts more" % (n, len(out) - len(isl)), flush=True)
         isl[:] = out                                                                               # the kit reads the same list afterwards
         # no other island may touch what the first-person arm shows: specks of beard and brass on the player's own cuff
+        if fixed is None:                                                                          # G-55: the first-person arms have a sheet of their own
+            return base_pack(isl, None, *a, **k)
         near = np.concatenate([fixed, kept["fp"]])
         near = np.concatenate([near + A(x, y) * F(.0017) for x in (-1, 0, 1) for y in (-1, 0, 1)])
         return base_pack(isl, near, *a, **k)
@@ -700,7 +787,6 @@ def finish(ch, card, L, who, name, k=1.):
     """k: scales every part's triangles, to stay under 48000."""
     for p in ch.parts:
         p.tris = int(p.tris * k)
-    ch.arms["tris"] = int(ch.arms["tris"] * k)
     flatten_collapsed(ch)
     return ch, dict(row="Prisoner_%d" % who, **ch.look(card=card.face, lamp=L, name=name)), L
 
@@ -1094,14 +1180,17 @@ def koca():
     many(ch, "beltbits", [(keys, lambda c: T.metal(c, hexc("#A08A5C"), hexc("#4E4230"), hexc("#E2D3A6"), 6, .38)), (rag, rag_paint)], ((-.25, -.30, .49), (.27, .06, .70)), 1100, "Hips", .0028, cast=False, hide=False, uv=1.2)
     ch.add(Part("pants", pants, ((-.31, -.28, .15), (.31, .36, .70)), pants_paint, 2300, pants_det, None, .0056, smooth=4, uv=.95))
     boot_part(ch, work_boot(hexc("#46301F"), hexc("#A8804F"), hexc("#3A2718"), clean=.05), w=.080, l=.180, shaft=.102, top=.180)
-    forearms(ch, b, SK, AR, strap_paint, skin_extra, lambda P: .0020 * step(.0010, -.0010, xw(P)) + .0009 * step(0, -.002, xw(P)) * np.sin(tape(P, .59, .0105)[1] / .011 * TAU), strap_rel,
-             bulge=lambda P: .0065 * step(.0035, -.0025, xb(P)) + .0035 * step(.003, -.002, xw(P)), hairy=.17, puff=.0036, red=.36, xc=.502, x0=.413, tris=4200, root=.225)
+    real_arms(ch, b, SK, (.108, .114, .104, .084, .096, .077, .046), strap_paint, skin_extra,
+              lambda P: .0020 * step(.0010, -.0010, xw(P)) + .0009 * step(0, -.002, xw(P)) * np.sin(tape(P, .59, .0105)[1] / .011 * TAU), strap_rel,
+              lambda P: .0065 * step(.0035, -.0025, xb(P)) + .0035 * step(.003, -.002, xw(P)), xc=.502, x0=.413, **ARM_OPT)
     return finish(ch, CARD, L, 1, "Koca", .905)
 
 
+ARM_OPT = {}                                                                                        # 'fp' asks for denser arms
 WHO = dict(koca=koca)
 ARMS_ = (((-.35, -.5, 1), (-.45, .06, 1.02), .62), ((.15, -1, .1), (0, 0, .95), .85), ((.3, -1, .25), (0, 0, .28), .72), ((-.3, 1, .5), (0, .05, 1.45), .80))
-EXTRA = dict(koca=ARMS_ + (((.35, -.5, 1), (.45, .06, 1.02), .62),))
+HANDS_ = (((-.1, -.5, 1), (-.73, .05, 1.03), .40), ((-.2, -.6, -1), (-.73, .05, 1.03), .40), ((.1, -.5, 1), (.73, .05, 1.03), .40), ((-.1, -1, .15), (-.70, .05, 1.03), .40))
+EXTRA = dict(koca=HANDS_ + (((.35, -.5, 1), (.45, .06, 1.02), .62),))
 
 
 def main():
@@ -1109,16 +1198,15 @@ def main():
     os.makedirs(HERE, exist_ok=True)
     for who in [a for a in ARGS if a in WHO]:
         clay = "clay" in ARGS
+        fp = "fp" in ARGS                                                                          # SK_Koca_FPArms: both arms alone, for the owner's camera
+        if fp:
+            ARM_OPT.update(tris=6600, vox=.0019, root=.285)
         ch, info, lamp = WHO[who]()
-        if "fill" in ARGS:                                                                         # only mends the first-person arm of a finished build
-            ch.fbx, ch.tex = os.path.join(OUT, "SK_%s.fbx" % ch.name), {k: os.path.join(TEX, "T_%s_%s.png" % (ch.name, k)) for k in ("BC", "N", "ORM")}
-            ch.tris = len(np.load(os.path.join(PREV, "_%s.npz" % ch.name))["T"])
-        else:
-            ch.build(tex=int(opt.get("tex", 4096)), clay=clay, reuse="paint" in ARGS, only=opt["only"].split(",") if "only" in opt else None)
-        if not clay and "only" not in opt:
-            fill_fp(ch)
+        if fp:
+            ch.name, ch.parts, ch._car = "Koca_FPArms", [p for p in ch.parts if p.name.startswith("arm")], None
+        ch.build(tex=int(opt.get("tex", 4096)), clay=clay, reuse="paint" in ARGS, only=opt["only"].split(",") if "only" in opt else None)
         info["tris"] = ch.tris
-        if "only" not in opt:
+        if "only" not in opt and not fp:
             pth = os.path.join(HERE, "looks.json")
             looks = json.load(open(pth, encoding="utf8")) if os.path.exists(pth) else {}
             looks[info.pop("row")] = info
@@ -1126,7 +1214,7 @@ def main():
         print("[G54]", who, json.dumps(info), flush=True)
         if "nosheet" not in ARGS:
             o = (0, lamp[1], lamp[2] - 1.655)
-            ch.preview(face=(0, -.05 + o[1], 1.47 + o[2]), lamp=lamp, poses="noposes" not in ARGS, extra=() if "noextra" in ARGS else EXTRA.get(who, ARMS_), clay=clay, compare=False,
+            ch.preview(face=(0, -.05 + o[1], 1.47 + o[2]), lamp=lamp, poses="noposes" not in ARGS, extra=() if "noextra" in ARGS else EXTRA.get(who, ARMS_), clay=clay, compare=False, fp=False,
                        tile=int(opt.get("tile", 620)))
 
 
