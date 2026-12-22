@@ -11,7 +11,8 @@
 #   SFX_Dorm_TapRun_Loop       running tap in a sink: real lapping / splashing water, only its bright part, levelled,
 #                              plus small bubbles; loops without a seam
 #   SFX_Dorm_TapSqueak         two short squeaks of a dry tap handle
-#   SFX_Dorm_PaperRoll         the roll rattling on its holder while paper runs off, then a tear (real grass rustles, wood taps)
+#   SFX_Dorm_PaperRoll         the roll rattling on its holder while paper runs off, slowing down (real grass rustles, wood taps)
+#   SFX_Dorm_PaperTear         the hanging paper is torn off (G-57)
 #   SFX_Dorm_LampClick         switch: two real lock clicks close together
 import math
 import os
@@ -236,22 +237,26 @@ def tap_squeak():
 # --- paper and lamp ---------------------------------------------------------------------------------------------------
 
 def paper_roll():
+    """Only the turning, as long as ADormFixture::SpinSeconds; the tear is a sound of its own (G-57)."""
     rng = np.random.default_rng(21)
-    layers, t, gap = [], 0.0, 0.052
-    while t < 0.72:                                                    # the roll turns, bumping on its holder, and slows down
+    layers, t, gap, long = [], 0.0, 0.052, 2.9
+    while t < long:                                                    # the roll turns, bumping on its holder, and slows down
         i = len(layers) // 2
-        k = 1.0 - 0.55 * t / 0.72
+        k = 1.0 - 0.6 * t / long
         tap = biquad(cut("Player/Footsteps/SFX_Step_Wood_0%d.wav" % (1 + i % 5), 0, 0.05, 1.7), "bp", 620 + 90 * (i % 3), 1.3)
         rustle = biquad(cut("Player/Footsteps/SFX_Step_Grass_0%d.wav" % (1 + (i * 2) % 5), 0.01, 0.16, 1.25), "hp", 1500)
         layers += [(unit(tap), 0.5 * k * rng.uniform(0.7, 1.0), t), (unit(rustle), 0.34 * k * rng.uniform(0.7, 1.0), t + 0.006)]
         t += gap * rng.uniform(0.92, 1.08)
-        gap *= 1.09
-    n = int(0.13 * R)                                                  # the tear: rustle in fast small rips
-    rip = biquad(cut("Player/Footsteps/SFX_Step_Sand_02.wav", 0.0, 0.2, 1.3), "hp", 1800)[:n]
+        gap *= 1.028
+    return finish(mix(long + 0.15, layers), 60)
+
+
+def paper_tear():
+    n = int(0.20 * R)                                                  # rustle in fast small rips
+    rip = biquad(cut("Player/Footsteps/SFX_Step_Sand_02.wav", 0.0, 0.3, 1.3), "hp", 1800)[:n]
     rip = rip / (np.convolve(np.abs(rip), np.ones(700) / 700, "same") + 0.02)
-    rip = unit(rip) * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(curve([(0, 120), (1, 210)], len(rip))) / R)))
-    layers.append((rip * curve([(0, 0.2), (0.5, 0.8), (0.9, 1), (1, 0)], len(rip)), 0.62, 0.86))
-    return finish(mix(1.05, layers), 30)
+    rip = unit(rip) * (0.55 + 0.45 * np.sign(np.sin(2 * np.pi * np.cumsum(curve([(0, 110), (1, 230)], len(rip))) / R)))
+    return finish(rip * curve([(0, 0.5), (0.4, 0.8), (0.85, 1), (1, 0)], len(rip)), 20)
 
 
 def lamp_click():
@@ -276,6 +281,7 @@ SOUNDS = {
     "SFX_Dorm_TapRun_Loop": tap_run,
     "SFX_Dorm_TapSqueak": tap_squeak,
     "SFX_Dorm_PaperRoll": paper_roll,
+    "SFX_Dorm_PaperTear": paper_tear,
     "SFX_Dorm_LampClick": lamp_click,
 }
 

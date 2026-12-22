@@ -2443,8 +2443,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kod incelemesi; oyunda denenmedi) Koğuşta tuvalette oturan misafir kâğıda bakıp [E]'ye basınca ayağa kalkıyor. Neye baktığını sunucu ölçüyor, ama oturan oyuncunun hareket bileşeni durduğu için misafirin bakış yönü sunucuya gitmiyor; sunucu oturma anındaki yönü kullanıyor.
   - **Yapılacak:** Nereye baktığına istemci karar verir ve yalnızca niyetini ayrı bir Server RPC ile yollar. Sunucu oturulan tuvaleti, kâğıdın ona mesafesini ve bekleme süresini kendisi denetler.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [ ] Oyunda denendi (host ve misafir): otururken kâğıda bakıp [E] kâğıt koparıyor, başka yere bakıp [E] kaldırıyor.
+  - ⚠️ Kısmen: kod bitti ve derlendi (PR #113), oyunda hiç denenmedi; kullanıcı deneyecek.
 
 - [ ] **G-57** Tuvalet kâğıdı: [E] ile dönsün, bir daha [E] ile kopsun, kopa kopa rulo bitsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Source/RocketYard/Activities/DormFixture.*`, `Content/Art/DormIsland` (askı, rulo, sarkan kâğıt), `Tools/Blender/build_dorm_cell_props_g47.py`, `Tools/UE5`. `Map_Island_Main` değişmez (G-53 onun üzerinde çalışıyor).
@@ -2454,9 +2455,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Her koparmada rulo incelir, sonunda yalnızca karton kalır. Yeni gün başlayınca yenilenir (varsayım, kullanıcı söylemedi).
     3. Durumu sunucu tutar ve çoğaltır; dönüş ve sarkan kâğıt her makinede kozmetik oynar. İpucu yazısı duruma göre değişir.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
-    - [ ] Rulonun dolu, dönerken ve bitmiş hâli motordan alınan resimlerde düzgün.
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Rulonun dolu, dönerken ve bitmiş hâli motordan alınan resimlerde düzgün.
     - [ ] Oyunda denendi (host ve misafir, ayakta ve otururken).
+  - ⚠️ Kısmen: kod, modeller ve sesler bitti (PR #113), `RocketYard.DormPaper` testi geçiyor; oyunda hiç denenmedi, sesler dinlenmedi. Yeni günde yenilenme varsayım. Kullanıcı deneyecek.
 
 - [ ] **G-58** Koca'nın son hâli: konsept, kilitli iskelet ve alet standardı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-58-koca-son-hal
   - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/`, `Tools/Blender`, `Tools/UE5`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
@@ -2474,6 +2476,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
 
+- [ ] **G-60** Koğuş: her odanın eşyası farklı, radyo yenilenir, ana kapı gece kilitlenir, posterli kaçış deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-60-kogus-odalari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/build_dorm_cell*_g47.py` ve yeni G-60 betikleri, `Content/Art/DormIsland`, `Source/RocketYard/AI_And_Events` (ana kapı, delik), `Activities/DormFixture.cpp` (yerleştirme). `Map_Island_Main` değişmez; kapı ve delik oyun başlarken konur.
+  - **Sorun:** (2026-12-23, kullanıcı) "yeni itemler ekle içeriye; aynı itemlerden posterden veya resimden kısaca duvara asılan itemler ve bağlama gibi itemler 1 tane olsun, yani her odada aynı itemleri görmek istemiyorum hepsi farklı olsun; radyonun olduğu odaya 'bu gala taşlı gala' diye poster koy ve radyonun modelini restore et, koğuşun yeni modeline uygun olsun; koğuşun ana kapısını gece gardiyanlar kilitleyip gidecek, içerideki kapılara dokunmayacak; ana kapının tam karşısındaki 'SESSİZLİK' yazısının altında bir delik olacak, bu deliğin üstü büyük bir poster ile kapatılabilir olacak, geceleri mahkumlar burdan kaçacak".
+  - **Yapılacak:**
+    1. Sekiz odanın her birinin kendi konusu ve kendi eşyaları olur; asılan ve duran her eşya koğuşta bir tane.
+    2. 1 numaralı odaya "BU GALA TAŞLI GALA" posteri; radyo koğuşun kaplama düzeniyle yeniden modellenir.
+    3. Ana kapıya demir kapı: gece başlayınca bir gardiyan gelir, kapatıp kilitler ve gider; sabah açılır. Hücre kapıları değişmez.
+    4. "SESSİZLİK" yazısının altına eğilerek geçilen delik; [E] ile üstündeki büyük poster kaldırılır ya da örtülür. Durumu sunucu tutar, herkes aynı hâli görür.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Odalar, radyo, kapı ve delik motordan alınan resimlerde düzgün; hiçbir eşya iki odada yok; kare süresi önce ve sonra ölçüldü.
+    - [ ] Delikten eğilerek geçilip evin arkasından avluya çıkılabildiği çarpışma ölçümüyle doğrulandı.
+    - [ ] Oyunda denendi (host ve misafir: kilitlenme, delikten geçiş, posteri kaldırma ve örtme).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
@@ -2484,6 +2500,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `NativeOnMouseButtonDown` içinde fare yakalamanın yanında `SetUserFocus` ile klavye odağını koru; `NativeOnKeyDown` içinde `[E]` ile kazara anında kapanmayı (`OpenTime > 0.25f`) engelle.
   - **Bitti sayılır:**
     - [x] 2 oyunculu PIE'de hücre kilit açma açıldığında `UWBP_TaskScreen` görünürlüğü `Visible` (hit-test aktif, 5/5 PASS), kareler çiziliyor (`29` kare), sağ/sol tık ve `[Esc]` ile temiz kapanma doğrulandı.
+- [x] **G-H2** Editör modülü temiz klasörde derlenmiyor: `RYHandsTest.cpp` içinde `BodyInView` adı iki kez tanımlı — ✅ 2026-12-22 · Kişi 3 · 0df046ca · PR #113
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/RYHandsTest.cpp`
+  - **Sorun:** G-55 ile gelen test dosyasındaki yerel ad, aynı birleşik derleme dosyasına giren `RYFirstPersonHands.cpp` içindeki adı gizliyor (C4459, hata sayılıyor).
+  - **Yapılacak:** Testteki yerel adı değiştir. Davranış değişmez.
+  - **Bitti sayılır:**
+    - [x] Editör modülü, `Intermediate` klasörü olmayan bir kopyada derleniyor. (Boş kopyada ilk derleme yalnızca bu hatada durdu; düzeltmeden sonra kalan dosyalar aynı kopyada derlendi ve DLL bağlandı.)
 
 ---
 

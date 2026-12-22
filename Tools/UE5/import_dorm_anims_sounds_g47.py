@@ -3,8 +3,8 @@
 Clips  (Tools/Blender/build_dorm_anims_g47.py)  -> /Game/Art/Characters/Rigged, on the V3 skeleton, root motion off
 Sounds (Tools/Audio/make_dorm_sounds_g47.py)    -> /Game/Audio/Dorm, the running tap loops
 
-UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script=Tools/UE5/import_dorm_anims_sounds_g47.py
-(-script="... Anim_Name" imports only these clips, no sounds: G-53 Anim_Prisoner_V3_Sit_Rocket)
+UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dorm_anims_sounds_g47.py [names]"
+With names only those: clips (Anim_Prisoner_V3_Sit_Rocket, G-53) and sounds (SFX_Dorm_PaperRoll, G-57).
 """
 
 import glob
@@ -18,7 +18,7 @@ RIG_DIR = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Rigged")
 WAV_DIR = os.path.join(ROOT, "SourceArt", "Audio", "Dorm")
 UE_RIG = "/Game/Art/Characters/Rigged"
 UE_AUDIO = "/Game/Audio/Dorm"
-CLIPS = tuple(sys.argv[1:]) or ("Anim_Prisoner_V3_Sit_Toilet", "Anim_Prisoner_V3_Lie_Bed")
+CLIPS = tuple(n for n in sys.argv[1:] if n.startswith("Anim_")) or ("Anim_Prisoner_V3_Sit_Toilet", "Anim_Prisoner_V3_Lie_Bed")
 
 lib = unreal.EditorAssetLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -62,6 +62,7 @@ def import_clips():
 
 def import_sounds():
     files = sorted(glob.glob(os.path.join(WAV_DIR, "SFX_Dorm_*.wav")))
+    files = [f for f in files if len(sys.argv) < 2 or os.path.splitext(os.path.basename(f))[0] in sys.argv[1:]]
     names = [os.path.splitext(os.path.basename(f))[0] for f in files]
     tools.import_asset_tasks([task(f, UE_AUDIO, n) for f, n in zip(files, names)])
     for n in names:
@@ -75,6 +76,8 @@ def import_sounds():
 
 
 if __name__ == "__main__":
-    import_clips()
-    if len(sys.argv) < 2:
+    names = sys.argv[1:]
+    if not names or any(n.startswith("Anim_") for n in names):
+        import_clips()
+    if not names or any(n.startswith("SFX_") for n in names):
         import_sounds()

@@ -67,6 +67,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveDormSeat();
 
+	/** G-56: uses the paper roll beside the dorm toilet. A sitting guest's view does not reach the server, so the client says what he looks at */
+	UFUNCTION(Server, Reliable)
+	void Server_UseSeatPaper();
+
 	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);
