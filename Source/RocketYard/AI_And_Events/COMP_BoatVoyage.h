@@ -111,6 +111,9 @@ public:
 	/** G-50: a ship without a pier berth puts the people left aboard here when it casts off (zero: nowhere) */
 	FVector ShoreSpot = FVector::ZeroVector;
 
+	/** The ground at ShoreSpot, that far along the beach */
+	FVector ShoreGround(const FVector& Offset) const;
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> ShipFitsTable;
 

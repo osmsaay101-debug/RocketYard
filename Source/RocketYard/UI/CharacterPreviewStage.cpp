@@ -143,14 +143,13 @@ void ACharacterPreviewStage::ApplyLook(int32 Index)
 	{
 		return;
 	}
-	auto Find = [Looks](int32 i) { return Looks->FindRow<FRYCharacterLookRow>(FName(*FString::Printf(TEXT("Prisoner_%d"), i + 1)), TEXT("Preview"), false); };
-	const FRYCharacterLookRow* Look = Find(Index);
+	const FRYCharacterLookRow* Look = FRYCharacterLookRow::Find(Looks, TEXT("Prisoner"), Index);
 	if (!Look)
 	{
 		Index = 0;
-		Look = Find(0);
+		Look = FRYCharacterLookRow::Find(Looks, TEXT("Prisoner"), 0);
 	}
-	if (Look && Look->Mesh)
+	if (Look)
 	{
 		LookIndex = Index;
 		CharacterMesh->EmptyOverrideMaterials();

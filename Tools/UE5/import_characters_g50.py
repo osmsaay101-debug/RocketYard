@@ -57,7 +57,18 @@ def master():
         t.set_editor_property("texture", unreal.load_asset("%s/Textures/T_%s_%s" % (D, first, k)))
         t.set_editor_property("sampler_type", kind)
         for pin, prop in {"BC": (("RGB", P.MP_BASE_COLOR),), "N": (("RGB", P.MP_NORMAL),), "ORM": (("R", P.MP_AMBIENT_OCCLUSION), ("G", P.MP_ROUGHNESS), ("B", P.MP_METALLIC))}[k]:
-            if not MEL.connect_material_property(t, pin, prop):
+            if k == "BC":
+                # the arm wrestling table flushes bare skin (vertex colour red on its arm meshes) through "SkinTint"; white = nothing
+                node = lambda c, x, y: MEL.create_material_expression(m, getattr(unreal, "MaterialExpression" + c), x, y)
+                tint, mask, lerp, mul = node("VectorParameter", -900, -500), node("VertexColor", -900, -300), node("LinearInterpolate", -600, -400), node("Multiply", -300, -200)
+                tint.set_editor_property("parameter_name", "SkinTint")
+                tint.set_editor_property("default_value", unreal.LinearColor(1, 1, 1, 1))
+                lerp.set_editor_property("const_a", 1.0)
+                ok = [MEL.connect_material_expressions(tint, "", lerp, "B"), MEL.connect_material_expressions(mask, "R", lerp, "Alpha"),
+                      MEL.connect_material_expressions(t, "RGB", mul, "A"), MEL.connect_material_expressions(lerp, "", mul, "B")]
+                if not all(ok) or not MEL.connect_material_property(mul, "", prop):
+                    log("LINK FAILED SkinTint %s" % ok)
+            elif not MEL.connect_material_property(t, pin, prop):
                 log("LINK FAILED %s %s" % (k, pin))
     MEL.recompile_material(m)
     EAL.save_asset(path, only_if_is_dirty=False)

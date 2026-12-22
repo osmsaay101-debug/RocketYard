@@ -2439,6 +2439,19 @@ void AArmWrestleTable::UpdateArmVisuals(float DeltaSeconds)
 		{
 			Col = FMath::Lerp(Col, FLinearColor(1.25f, 0.38f, 0.32f), (CrampJudder[i] - 0.55f) / 0.45f);
 		}
+		// G-50: the arms are those of whoever sits there
+		UMaterialInterface* Skin = Body && Body->GetArmMaterial() ? Body->GetArmMaterial() : ArmMaterial.Get();
+		if (Body && Skin && ArmMids.IsValidIndex(i) && (!ArmMids[i] || ArmMids[i]->Parent != Skin))
+		{
+			ArmMids[i] = UMaterialInstanceDynamic::Create(Skin, this);
+			for (int32 k = 0; k < RigsPerSide; ++k)
+			{
+				if (ArmRigs.IsValidIndex(i * RigsPerSide + k) && ArmRigs[i * RigsPerSide + k])
+				{
+					ArmRigs[i * RigsPerSide + k]->SetMaterial(0, ArmMids[i]);
+				}
+			}
+		}
 		if (ArmMids.IsValidIndex(i) && ArmMids[i])
 		{
 			ArmMids[i]->SetVectorParameterValue(TEXT("SkinTint"), Col);

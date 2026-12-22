@@ -178,11 +178,7 @@ void AAI_GuardPatrol::BeginPlay()
 		SnapToGroundSafe();
 		HomeLocation = GetActorLocation();
 		// G-50: the looks in turn, in the order the guards come
-		int32 NumLooks = 0;
-		while (LooksTable && LooksTable->GetRowMap().Contains(FName(*FString::Printf(TEXT("Guard_%d"), NumLooks + 1))))
-		{
-			++NumLooks;
-		}
+		const int32 NumLooks = FRYCharacterLookRow::Count(LooksTable, TEXT("Guard"));
 		int32 Before = 0;
 		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
 		{
@@ -250,10 +246,9 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 void AAI_GuardPatrol::OnRep_Look()
 {
-	const FRYCharacterLookRow* Row = LooksTable
-		? LooksTable->FindRow<FRYCharacterLookRow>(FName(*FString::Printf(TEXT("Guard_%d"), Look + 1)), TEXT("GuardLook"), false) : nullptr;
+	const FRYCharacterLookRow* Row = FRYCharacterLookRow::Find(LooksTable, TEXT("Guard"), Look);
 	USkeletalMeshComponent* GuardMesh = GetMesh();
-	if (!Row || !Row->Mesh || !GuardMesh)
+	if (!Row || !GuardMesh)
 	{
 		return;
 	}

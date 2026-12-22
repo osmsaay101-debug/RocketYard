@@ -39,6 +39,26 @@ struct ROCKETYARD_API FRYCharacterLookRow : public FTableRowBase
 	/** How far this head needs the headlamp moved from its place on the V3 head, in the mesh's rest pose, cm */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	FVector HeadlampShift = FVector::ZeroVector;
+
+	/** How many looks there are: rows <Prefix>_1, _2, ... up to the first one missing or without a body */
+	static int32 Count(const UDataTable* Table, const TCHAR* Prefix)
+	{
+		int32 Num = 0;
+		while (Find(Table, Prefix, Num))
+		{
+			++Num;
+		}
+		return Num;
+	}
+
+	/** The look with this index (from 0); null: no such row, or its body is missing (then nothing of it is used) */
+	static const FRYCharacterLookRow* Find(const UDataTable* Table, const TCHAR* Prefix, int32 Index)
+	{
+		const FName Row(*FString::Printf(TEXT("%s_%d"), Prefix, Index + 1));
+		const FRYCharacterLookRow* Look = Table && Index >= 0 && Table->GetRowMap().Contains(Row)
+			? Table->FindRow<FRYCharacterLookRow>(Row, TEXT("Look"), false) : nullptr;
+		return Look && Look->Mesh ? Look : nullptr;
+	}
 };
 
 /** G-50: one more model of a ship: cabin, furniture, small things. Its origin is the hull's. */
@@ -117,4 +137,12 @@ struct ROCKETYARD_API FRYShipFitRow : public FTableRowBase
 	/** Old things the map has on this ship that the new models replace: mesh names, or "Light" for its lamps */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	TArray<FName> HiddenRiders;
+
+	/** A ship that lies free in the water: the ground on the map where people left aboard are put when it sails */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector ShoreSpot = FVector::ZeroVector;
+
+	/** Its ladder down to the water (the ships at the pier have their gangplanks from their own classes) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TObjectPtr<UStaticMesh> Ladder;
 };

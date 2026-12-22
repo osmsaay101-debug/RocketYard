@@ -498,12 +498,7 @@ void ACH_Prisoner::PossessedBy(AController* NewController)
 	if (AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr)
 	{
 		PrisonerNumber = GM->GetPrisonerNumber(GetPlayerState());
-		int32 NumLooks = 0;
-		while (LooksTable && LooksTable->GetRowMap().Contains(FName(*FString::Printf(TEXT("Prisoner_%d"), NumLooks + 1))))
-		{
-			++NumLooks;
-		}
-		LookIndex = GM->GetPrisonerLook(GetPlayerState(), NumLooks);
+		LookIndex = GM->GetPrisonerLook(GetPlayerState(), FRYCharacterLookRow::Count(LooksTable, TEXT("Prisoner")));
 		ApplyLook();
 		GM->RestorePrisoner(this); // F6-01: a player coming back gets their money, bags and suspicion
 	}
@@ -534,8 +529,7 @@ void ACH_Prisoner::OnRep_LookIndex()
 
 const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
 {
-	return LooksTable && LookIndex >= 0
-		? LooksTable->FindRow<FRYCharacterLookRow>(FName(*FString::Printf(TEXT("Prisoner_%d"), LookIndex + 1)), TEXT("GetLook"), false) : nullptr;
+	return FRYCharacterLookRow::Find(LooksTable, TEXT("Prisoner"), LookIndex);
 }
 
 UMaterialInterface* ACH_Prisoner::GetArmMaterial() const

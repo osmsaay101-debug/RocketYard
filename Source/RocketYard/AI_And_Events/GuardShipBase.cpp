@@ -33,6 +33,7 @@ void AGuardShipBase::BeginPlay()
 	Voyage->SetBoatActors({}, GuardShipTag, false);
 	if (const FRYShipFitRow* Fit = Voyage->FitOut(GuardShipTag))
 	{
+		Voyage->SetBoarding(Fit->Ladder);
 		FDockNpc::Dress(QuartermasterMesh, Fit->TraderMesh, Fit->TraderIdle);
 		QuartermasterMesh->SetVisibility(Fit->TraderMesh != nullptr);
 		FDockNpc::PlayIdle(QuartermasterMesh);

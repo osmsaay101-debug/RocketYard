@@ -697,6 +697,8 @@ int32 AGM_PrisonIsland::GetPrisonerNumber(const APlayerState* PlayerState)
 	return PS->PrisonerNumber;
 }
 
+static constexpr int32 MaxPrisonerLooksWeight = 1000;
+
 int32 AGM_PrisonIsland::GetPrisonerLook(const APlayerState* PlayerState, int32 NumLooks)
 {
 	APS_Prisoner* PS = const_cast<APS_Prisoner*>(Cast<APS_Prisoner>(PlayerState));
@@ -717,6 +719,17 @@ int32 AGM_PrisonIsland::GetPrisonerLook(const APlayerState* PlayerState, int32 N
 				{
 					++Worn[P->LookIndex];
 				}
+			}
+		}
+		for (int32& N : Worn)
+		{
+			N *= MaxPrisonerLooksWeight; // who is here counts first
+		}
+		for (const TPair<FString, FRYPrisonerRecord>& Pair : OfflineRecords)
+		{
+			if (Worn.IsValidIndex(Pair.Value.LookIndex))
+			{
+				++Worn[Pair.Value.LookIndex]; // then those who may come back
 			}
 		}
 		const int32 Fewest = FMath::Min(Worn);

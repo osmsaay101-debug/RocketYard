@@ -327,6 +327,7 @@ const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
 	{
 		return nullptr;
 	}
+	ShoreSpot = Fit->ShoreSpot;
 	UStaticMeshComponent* HullMesh = Hull->GetStaticMeshComponent();
 	for (const FBoatPiece& Piece : Boats)
 	{
@@ -440,6 +441,10 @@ void UCOMP_BoatVoyage::UpdateGangplank()
 		Gangplank->SetStaticMesh(!bPierOnRight && BoardingLeft ? BoardingLeft : BoardingRight);
 		Gangplank->SetRelativeScale3D(FVector(1.f, bPierOnRight || BoardingLeft ? 1.f : -1.f, 1.f));
 	}
+	else
+	{
+		Gangplank->SetStaticMesh(BoardingRight); // no pier: the guard ship's ladder into the water
+	}
 	Gangplank->SetVisibility(bOut);
 	Gangplank->SetCollisionEnabled(bOut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
@@ -459,6 +464,17 @@ bool UCOMP_BoatVoyage::IsAboard(const AActor* Who) const
 	const FBox Box = Mesh->GetBoundingBox();
 	const FVector L = Hull->GetActorTransform().InverseTransformPosition(Who->GetActorLocation());
 	return L.X >= Box.Min.X && L.X <= Box.Max.X && L.Y >= Box.Min.Y && L.Y <= Box.Max.Y && L.Z >= Box.Min.Z && L.Z <= Box.Max.Z + 300.f;
+}
+
+FVector UCOMP_BoatVoyage::ShoreGround(const FVector& Offset) const
+{
+	FVector At = ShoreSpot + Offset;
+	FHitResult Hit;
+	if (GetWorld() && GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.f, 0.f, 400.f), At - FVector(0.f, 0.f, 400.f), FCollisionObjectQueryParams(ECC_WorldStatic)))
+	{
+		At.Z = Hit.ImpactPoint.Z;
+	}
+	return At;
 }
 
 void UCOMP_BoatVoyage::EvacuateToPier()
@@ -488,8 +504,8 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		++Row;
 		// both boats leave at once: each one's people stand on its own half of the pier
 		FVector At = Berth ? Berth->GetActorLocation() + Berth->GetActorForwardVector() * Along + Berth->GetSeaSide() * 60.f
-			: ShoreSpot + Moored.GetRotation().GetForwardVector() * Along;
-		At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : ShoreSpot.Z) + Prisoner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f;
+			: ShoreGround(FVector(0.f, Along, 0.f));
+		At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : At.Z) + Prisoner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f;
 		if (Prisoner->GetCharacterMovement())
 		{
 			Prisoner->GetCharacterMovement()->StopMovementImmediately();
@@ -501,7 +517,7 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi halati cozdu, iskeleye indirildin.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(Berth ? TEXT("Gemi halati cozdu, iskeleye indirildin.") : TEXT("Gemi kalkiyor, sahile birakildin.")), ENotifySeverity::Info);
 		}
 	}
 }
@@ -575,15 +591,18 @@ void UCOMP_BoatVoyage::StartLeave()
 	{
 		EvacuateToPier();
 		// cash dropped aboard would hang over the water
-		if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
+		const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex);
+		if (Berth || !ShoreSpot.IsZero())
 		{
 			int32 Wad = 0;
 			for (TActorIterator<ACashPickupActor> It(GetWorld()); It; ++It)
 			{
 				if (IsAboard(*It))
 				{
-					FVector At = Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * (55.f + 45.f * (Wad++ % 8));
-					At.Z = Berth->StallPoint->GetComponentLocation().Z + 14.f;
+					const float Step = 55.f + 45.f * (Wad++ % 8);
+					FVector At = Berth ? Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * Step
+						: ShoreGround(FVector(0.f, Step, 0.f));
+					At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : At.Z) + 14.f;
 					It->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 				}
 			}
