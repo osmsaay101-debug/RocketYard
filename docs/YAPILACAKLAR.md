@@ -2445,6 +2445,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [ ] Oyunda denendi (host ve misafir): otururken kâğıda bakıp [E] kâğıt koparıyor, başka yere bakıp [E] kaldırıyor.
 
+- [ ] **G-57** Tuvalet kâğıdı: [E] ile dönsün, bir daha [E] ile kopsun, kopa kopa rulo bitsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Source/RocketYard/Activities/DormFixture.*`, `Content/Art/DormIsland` (askı, rulo, sarkan kâğıt), `Tools/Blender/build_dorm_cell_props_g47.py`, `Tools/UE5`. `Map_Island_Main` değişmez (G-53 onun üzerinde çalışıyor).
+  - **Sorun:** (2026-12-22, kullanıcı) "tuvalet kağıdının etkileşimini düzelt. etkileşime basınca dönmeye başlasın bir daha basınca koparılsın koparınca yok olsun ama ele falan gelmesin bu işlemi devam ettirirsek defalarca rulo bitsin". Şu an [E] yalnızca ses çalıp yazı gösteriyor; rulo askı modelinin sabit bir parçası.
+  - **Yapılacak:**
+    1. [E] ruloyu döndürür, kâğıt aşağı açılır; kimse koparmazsa rulo kendiliğinden durur ve kâğıt sarkık kalır. İkinci [E] sarkan parçayı koparır, parça kaybolur.
+    2. Her koparmada rulo incelir, sonunda yalnızca karton kalır. Yeni gün başlayınca yenilenir (varsayım, kullanıcı söylemedi).
+    3. Durumu sunucu tutar ve çoğaltır; dönüş ve sarkan kâğıt her makinede kozmetik oynar. İpucu yazısı duruma göre değişir.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Rulonun dolu, dönerken ve bitmiş hâli motordan alınan resimlerde düzgün.
+    - [ ] Oyunda denendi (host ve misafir, ayakta ve otururken).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
