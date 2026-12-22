@@ -422,10 +422,9 @@ def walls(k):
             k.box((X1 + 0.035, s * 5.20, 1.98), (0.07, 0.40, 3.10), EXT, W1, bevel=0.015, skip="xz")                       # pilasters of the front
             k.box((X1 + 0.045, s * 5.20, 3.44), (0.09, 0.44, 0.10), SLAB, W1, bevel=0.012)
             k.box((XI - 0.007, s * 3.18, CZ + 0.045), (0.014, 3.96, 0.09), SLAB, W1, skip="XzyY", ao=0.8)
-        k.text("SESSİZLİK", 0.36, (-XI + 0.002, 0, 1.78), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.0, DADO, lin("#4A3F38"), 0.006)
 
 
-# G-60: the way out at night, under SESSİZLİK. CRAWL is what a crouched prisoner (110 cm) passes, also in the collision; near by the wall is broken
+# G-60: the way out at night, in the wall across from the entrance. CRAWL is what a crouched prisoner (110 cm) passes, also in the collision; near by the wall is broken
 # out brick by brick inside HOLE. The big poster that covers it is SM_Dorm_EscapePoster (build_dorm_escape_poster_g60.py).
 CRAWL, HOLE = (-0.56, 0.56, 0.0, 1.20), (-0.80, 0.80, 0.0, 1.30)
 BRICK_L, BRICK_H = 1.5 / 7, 0.075                                                               # as in the picture T_DormB_Brick
@@ -630,40 +629,9 @@ def cell_fronts(k):
                 k.pipe([(p, y, 0.20), (p, y, 2.37)], 0.0205 if k.L < 3 else 0.024, tint=BARS, seg=7)
                 for z in ((0.78, 1.64) if d0 else ()):
                     k.bolt((p, y - s * 0.035, z), (0, -s, 0), 0.011, GREY, 4)
-            # the door, slid open in front of the fixed bars
-            dy, dm = y - s * 0.12, x + 1.38
-            for z, hz in ((2.30, 0.07), (0.115, 0.09), (1.18, 0.07)):
-                k.box((dm, dy, z), (1.22, 0.055, hz), STEEL, DOOR, bevel=0.006)
-            for q in (-0.585, 0.585):
-                k.box((dm + q, dy, 1.21), (0.05, 0.055, 2.13), STEEL, DOOR, bevel=0.006)
-            for b in range(5):
-                p = dm - 0.44 + b * 0.22
-                k.pipe([(p, dy, 0.14), (p, dy, 2.28)], 0.0175 if k.L < 3 else 0.020, tint=DOOR, seg=7)
-            if near:
-                k.box((x + 2.24, dy, 2.415), (3.10, 0.050, 0.016), STEEL, FRAME)                         # rail with its lip
-                k.box((x + 2.24, dy - s * 0.022, 2.395), (3.10, 0.008, 0.055), STEEL, FRAME)
-                for q in range(5):
-                    k.box((x + 0.85 + q * 0.70, y - s * 0.105, 2.445), (0.05, 0.05, 0.05), STEEL, FRAME)
-                k.box((dm + 0.50, dy - s * 0.006, 1.18), (0.18, 0.085, 0.27), STEEL, FRAME, bevel=0.008)              # lock case
-                k.box((dm + 0.50, dy - s * 0.050, 1.22), (0.09, 0.006, 0.12), STEEL, ZINC)
-            if d0:
-                for q in (-0.45, 0.45):
-                    k.pipe([(dm + q, dy - s * 0.012, 2.40), (dm + q, dy + s * 0.012, 2.40)], 0.042, tint=ZINC, seg=12, caps=True)
-                    k.box((dm + q, dy - s * 0.034, 2.36), (0.045, 0.008, 0.13), STEEL, DOOR)
-                    k.bolt((dm + q, dy - s * 0.038, 2.40), (0, -s, 0), 0.012)
-                hx = dm + 0.36
-                k.pipe([(hx, dy - s * 0.027, 1.06), (hx, dy - s * 0.070, 1.075), (hx, dy - s * 0.070, 1.285), (hx, dy - s * 0.027, 1.30)], 0.009, tint=ZINC, seg=6)
-                k.pipe([(dm + 0.50, dy - s * 0.052, 1.235), (dm + 0.50, dy - s * 0.058, 1.235)], 0.012, tint=DARK, seg=8, caps=True)
-                for a in (-0.07, 0.07):
-                    for z in (1.07, 1.29):
-                        k.bolt((dm + 0.50 + a, dy - s * 0.0485, z), (0, -s, 0), 0.008)
-            # the post the door shuts against
+            # the post on the far side of the opening (G-62: the cells have no doors any more, only bars)
             k.box((x + 3.86, y, 1.23), (0.13, 0.18, 2.46), STEEL, POST, bevel=0.010, skip="z")
-            k.box((x + 3.86, y - s * 0.10, 1.18), (0.16, 0.10, 0.28), STEEL, FRAME, bevel=0.008)
             if d0:
-                k.box((x + 3.80, y - s * 0.151, 1.20), (0.035, 0.004, 0.14), STEEL, DARK)
-                for a, z in ((-0.06, 1.07), (0.06, 1.07), (-0.06, 1.29), (0.06, 1.29)):
-                    k.bolt((x + 3.86 + a, y - s * 0.15, z), (0, -s, 0), 0.009)
                 # cable pipe down the partition post to a bell push
                 p = x + 4.0
                 k.pipe([(p - 0.04, y - s * 0.115, 2.60), (p - 0.04, y - s * 0.115, 1.56)], 0.010, tint=ZINC, seg=6)

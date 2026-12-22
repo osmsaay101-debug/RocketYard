@@ -11,6 +11,7 @@ G-57: M_Dorm_ToiletPaper draws the roll and the sheet and gives them their size:
 starts on the roll), Swing (0..1, how much the sheet flutters), Fade (1 = whole, 0 = gone).
 G-60: M_Dorm_EscapePoster rolls the big poster up under its lath (scalar Roll, 0 = hangs, 1 = rolled up); M_Dorm_RadioDial is the
 scale of the radio (slot "Dial", scalar "Glow", 1 = the radio plays).
+G-62: the number signs (build_dorm_cell_signs_g62.py) keep their old names, also the two materials the map lays over them.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_dorm_cell_props_g47.py"
 """
@@ -39,11 +40,14 @@ MESHES = {
     "SM_Dorm_MainDoor_L": (((1.0, 1.0), (0.45, 0.35), (0.15, 0.12)), 1),
     "SM_Dorm_MainDoor_R": (((1.0, 1.0), (0.45, 0.35), (0.15, 0.12)), 1),
     "SM_Dorm_MainDoor_Lock": (((1.0, 1.0), (0.40, 0.15)), 0),
+    "SM_CellNumberPlaque": (((1.0, 1.0), (0.45, 0.20), (0.15, 0.07)), 1),                      # G-62: the signs over the cells
+    **{"SM_CellNumber_%02d" % n: (((1.0, 1.0), (0.40, 0.14), (0.12, 0.05)), 0) for n in range(1, 9)},
     "SM_Dorm_PaperRoll": (((1.0, 1.0),), 0),
     "SM_Dorm_PaperSheet": (((1.0, 1.0),), 0),
 }
 BRIGHT = {"WallTPDispenser": 0.72}
-SHARED = {"SM_Dorm_MainDoor_L": "Dorm_MainDoor", "SM_Dorm_MainDoor_R": "Dorm_MainDoor", "SM_Dorm_MainDoor_Lock": "Dorm_MainDoor"}   # one set for several meshes
+SHARED = {"SM_Dorm_MainDoor_L": "Dorm_MainDoor", "SM_Dorm_MainDoor_R": "Dorm_MainDoor", "SM_Dorm_MainDoor_Lock": "Dorm_MainDoor",
+          "SM_CellNumberPlaque": "Dorm_CellSign", **{"SM_CellNumber_%02d" % n: "Dorm_CellSign" for n in range(1, 9)}}   # one set for several meshes
 
 
 def log(m):
@@ -307,7 +311,7 @@ def picture(name, m, x, y, uv=None):
 
 # the poster of the way out: how far down (cm) a point of the sheet lies, and where the wound part has it
 ROLL = """
-const float H = 147.0, Top = 154.0, Core = 1.5, Thick = 0.13, Pi = 3.14159265;
+const float H = 218.0, Top = 225.0, Core = 1.5, Thick = 0.13, Pi = 3.14159265;
 float K = floor(B.x + 0.5);
 float S = A.y * H;
 float Hang = lerp(H, 7.5, saturate(Roll));
@@ -373,6 +377,20 @@ def dial():
     return m
 
 
+def signs():
+    """The map lays these two over the number meshes (iron on the sign, mustard inside the cell): both draw the baked set now, so the map stays as it is."""
+    for name in ("M_CellNumber_DarkIron", "M_CellPlaque_Mustard"):
+        if EAL.does_asset_exist(DEST + "/" + name):
+            EAL.delete_asset(DEST + "/" + name)
+        m = TOOLS.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
+        for i, (k, kind) in enumerate((("BC", "COLOR"), ("N", "NORMAL"), ("ORM", "MASKS"))):
+            t = node(m, "TextureSampleParameter2D", -600, 300 * i, parameter_name=k, texture=unreal.load_asset(TEXS + "/T_Dorm_CellSign_" + k), sampler_type=getattr(unreal.MaterialSamplerType, "SAMPLERTYPE_" + kind))
+            for pin, prop in {"BC": (("RGB", "BASE_COLOR"),), "N": (("RGB", "NORMAL"),), "ORM": (("R", "AMBIENT_OCCLUSION"), ("G", "ROUGHNESS"), ("B", "METALLIC"))}[k]:
+                out(t, prop, pin)
+        MEL.recompile_material(m)
+        save(m)
+
+
 # meshes without a baked set
 OWN = {"SM_Dorm_EscapePoster": ("M_Dorm_EscapePoster", poster), "SM_Dorm_TapWater": ("M_Dorm_TapWater", water), "SM_Dorm_PaperRoll": ("M_Dorm_ToiletPaper", paper), "SM_Dorm_PaperSheet": ("M_Dorm_ToiletPaper", paper)}
 
@@ -428,6 +446,8 @@ def do_import(only):
             sm.remove_collisions(mesh)
         mesh.get_editor_property("body_setup").set_editor_property("collision_trace_flag", unreal.CollisionTraceFlag.CTF_USE_DEFAULT)
         save(mesh)
+    if not only or any(n.startswith("SM_CellNumber") for n in only):
+        signs()
     check(only)
 
 
