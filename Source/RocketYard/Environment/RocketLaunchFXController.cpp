@@ -5,9 +5,19 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/AudioComponent.h"
 #include "Engine/StaticMesh.h"
-#include "Engine/StaticMeshActor.h"
+#include "Escape/RocketChair.h"
+#include "Escape/RocketSiteBase.h"
+#include "Player/CH_Prisoner.h"
 #include "EngineUtils.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	// The bell of the main motor, in the rocket's own coordinates
+	constexpr float NozzleZ = 18.f;
+	// The rocket shakes on its pad this long (s) before it climbs
+	constexpr float ShakeTime = 2.2f;
+}
 
 ARocketLaunchFXController::ARocketLaunchFXController()
 {
@@ -60,33 +70,6 @@ ARocketLaunchFXController::ARocketLaunchFXController()
 void ARocketLaunchFXController::BeginPlay()
 {
 	Super::BeginPlay();
-
-	// Auto-locate RocketSilo_Rocket_Preview if not explicitly linked
-	if (!TargetRocketActor && GetWorld())
-	{
-		for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
-		{
-			// Actor labels exist only in the editor, so recognise the rocket by its mesh
-			const UStaticMeshComponent* RocketMesh = It->GetStaticMeshComponent();
-			const UStaticMesh* Mesh = RocketMesh ? RocketMesh->GetStaticMesh() : nullptr;
-			if (Mesh && Mesh->GetFName() == FName(TEXT("SM_Rocket_Flyer")))
-			{
-				TargetRocketActor = *It;
-				break;
-			}
-		}
-	}
-
-	if (TargetRocketActor)
-	{
-		if (USceneComponent* TargetRoot = TargetRocketActor->GetRootComponent())
-		{
-			TargetRoot->SetMobility(EComponentMobility::Movable);
-		}
-		InitialRocketLoc = TargetRocketActor->GetActorLocation();
-		InitialRocketRot = TargetRocketActor->GetActorRotation();
-		bHasInitialLoc = true;
-	}
 
 	if (FlameOuterMaterial)
 	{
@@ -181,6 +164,22 @@ void ARocketLaunchFXController::HandlePhaseChanged(EDayPhase NewPhase)
 	}
 }
 
+USceneComponent* ARocketLaunchFXController::FindRocket()
+{
+	if (!Rocket.IsValid())
+	{
+		for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
+		{
+			Rocket = It->GetRocketRoot();
+			InitialRocketLoc = Rocket->GetComponentLocation();
+			InitialRocketRot = Rocket->GetComponentRotation();
+			bHasInitialLoc = true;
+			break;
+		}
+	}
+	return Rocket.Get();
+}
+
 void ARocketLaunchFXController::TriggerRocketLaunch()
 {
 	if (bIsLaunching)
@@ -188,20 +187,7 @@ void ARocketLaunchFXController::TriggerRocketLaunch()
 		return;
 	}
 
-	if (TargetRocketActor)
-	{
-		if (USceneComponent* TargetRoot = TargetRocketActor->GetRootComponent())
-		{
-			TargetRoot->SetMobility(EComponentMobility::Movable);
-		}
-		if (!bHasInitialLoc)
-		{
-			InitialRocketLoc = TargetRocketActor->GetActorLocation();
-			InitialRocketRot = TargetRocketActor->GetActorRotation();
-			bHasInitialLoc = true;
-		}
-	}
-
+	FindRocket();
 	bIsLaunching = true;
 	LaunchElapsed = 0.0f;
 
@@ -222,9 +208,9 @@ void ARocketLaunchFXController::ResetRocket()
 	LaunchElapsed = 0.0f;
 	PendingTestDelay = -1.0f;
 
-	if (TargetRocketActor && bHasInitialLoc)
+	if (Rocket.IsValid() && bHasInitialLoc)
 	{
-		TargetRocketActor->SetActorLocationAndRotation(InitialRocketLoc, InitialRocketRot, false, nullptr, ETeleportType::TeleportPhysics);
+		Rocket->SetWorldLocationAndRotation(InitialRocketLoc, InitialRocketRot, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 	ThrusterGlowLight->SetVisibility(false);
 	ThrusterGlowLight->SetIntensity(0.0f);
@@ -296,50 +282,58 @@ void ARocketLaunchFXController::Tick(float DeltaTime)
 	// 0.0 .. 2.2s: Ignition vibration & ramp-up | 2.2 .. 12.0s: Accelerating climb straight out of the +38m Volcanic Crater!
 	float ClimbZ = 0.0f;
 	FVector ShakeOffset = FVector::ZeroVector;
-	if (LaunchElapsed < 2.2f)
+	if (LaunchElapsed < ShakeTime)
 	{
-		const float Ramp = LaunchElapsed / 2.2f;
+		const float Ramp = LaunchElapsed / ShakeTime;
 		ShakeOffset = FVector(
-			FMath::Sin(LaunchElapsed * 62.0f) * 18.0f * Ramp,
-			FMath::Cos(LaunchElapsed * 53.0f) * 18.0f * Ramp,
+			FMath::Sin(LaunchElapsed * 62.0f) * 5.0f * Ramp,
+			FMath::Cos(LaunchElapsed * 53.0f) * 5.0f * Ramp,
 			0.0f
 		);
 	}
 	else
 	{
-		const float FlightT = LaunchElapsed - 2.2f;
+		const float FlightT = LaunchElapsed - ShakeTime;
 		ClimbZ = 140.0f * FMath::Pow(FlightT, 2.25f); // Reaches +180m in ~8.5s!
 	}
 
 	const FVector RocketPos = PadLoc + FVector(0.0f, 0.0f, ClimbZ) + ShakeOffset;
-	if (TargetRocketActor)
+	if (Rocket.IsValid())
 	{
 		FRotator RocketRot = InitialRocketRot;
-		if (LaunchElapsed >= 2.2f)
+		if (LaunchElapsed >= ShakeTime)
 		{
-			const float FlightT = LaunchElapsed - 2.2f;
+			const float FlightT = LaunchElapsed - ShakeTime;
 			const float Wobble = FMath::Clamp(1.0f - FlightT * 0.12f, 0.15f, 1.0f);
 			RocketRot.Pitch += FMath::Sin(FlightT * 5.2f) * 2.2f * Wobble;
 			RocketRot.Roll  += FMath::Cos(FlightT * 4.4f) * 2.2f * Wobble;
 		}
-		TargetRocketActor->SetActorLocationAndRotation(RocketPos, RocketRot, false, nullptr, ETeleportType::TeleportPhysics);
+		Rocket->SetWorldLocationAndRotation(RocketPos, RocketRot, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 
 	// Blazing flickering thruster flames & crater-illuminating orange glow!
 	const float Flicker = 0.82f + 0.18f * FMath::Sin(LaunchElapsed * 48.0f);
-	const float Power = (LaunchElapsed < 2.2f)
-		? FMath::Clamp(LaunchElapsed / 2.2f, 0.15f, 1.0f)
+	const float Power = (LaunchElapsed < ShakeTime)
+		? FMath::Clamp(LaunchElapsed / ShakeTime, 0.15f, 1.0f)
 		: FMath::Clamp(1.0f - (LaunchElapsed - 9.0f) / 3.0f, 0.0f, 1.0f);
 
-	const FVector NozzlePos = RocketPos + FVector(0.0f, 0.0f, -140.0f);
-	FlameOuterCone->SetWorldLocation(NozzlePos);
-	FlameOuterCone->SetWorldScale3D(FVector(2.2f * Power, 2.2f * Power, (4.8f + 2.4f * Flicker) * Power));
+	// The cones hang with their base in the bell (a cone's middle is its origin, 100 cm high)
+	const FQuat Tilt = Rocket.IsValid() ? Rocket->GetComponentQuat() : FQuat::Identity;
+	const FVector Down = -Tilt.GetUpVector();
+	const FVector NozzlePos = RocketPos - Down * NozzleZ;
+	const FQuat Turned = Tilt * FQuat(FVector::RightVector, PI);
+	const float OuterLong = (5.2f + 2.4f * Flicker) * Power;
+	const float InnerLong = (3.4f + 1.5f * Flicker) * Power;
+	FlameOuterCone->SetWorldLocationAndRotation(NozzlePos + Down * (OuterLong * 50.0f), Turned);
+	FlameOuterCone->SetWorldScale3D(FVector(1.5f * Power, 1.5f * Power, OuterLong));
+	FlameInnerCone->SetWorldLocationAndRotation(NozzlePos + Down * (InnerLong * 50.0f), Turned);
+	FlameInnerCone->SetWorldScale3D(FVector(0.95f * Power, 0.95f * Power, InnerLong));
 
-	FlameInnerCone->SetWorldLocation(NozzlePos + FVector(0.0f, 0.0f, 45.0f));
-	FlameInnerCone->SetWorldScale3D(FVector(1.3f * Power, 1.3f * Power, (3.2f + 1.5f * Flicker) * Power));
-
-	ThrusterGlowLight->SetWorldLocation(NozzlePos);
-	ThrusterGlowLight->SetIntensity(95000.0f * Power * Flicker);
+	// The glow throws no shadows and would light the cabin through its floor: only a little of it for a passenger
+	const APlayerController* Viewer = GetWorld()->GetFirstPlayerController();
+	const bool bRides = Viewer && ARocketChair::SatOn(Cast<ACH_Prisoner>(Viewer->GetPawn()));
+	ThrusterGlowLight->SetWorldLocation(NozzlePos + Down * 160.0f);
+	ThrusterGlowLight->SetIntensity((bRides ? 900.0f : 95000.0f) * Power * Flicker);
 
 	UpdateSmokePlumes(LaunchElapsed);
 

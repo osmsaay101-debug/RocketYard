@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "Engine/DataTable.h"
+#include "Escape/RocketSiteBase.h"
 
 void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 {
@@ -592,53 +593,26 @@ void UWBP_MainHUDBase::RefreshNightBoatLine()
 	Txt_ActiveNightBoat->SetColorAndOpacity(FSlateColor(bNight ? Col_RocketTeal : Col_SoftSilver));
 }
 
-void UWBP_MainHUDBase::HandleRocketProgressUpdated(ERocketStage NewStage, float NewPercent)
+void UWBP_MainHUDBase::HandleRocketProgressUpdated(int32 PartsBuilt, float NewPercent)
 {
-	const int32 StageIdx = static_cast<int32>(NewStage);
-	const int32 StageCount = static_cast<int32>(ERocketStage::Stage5_ReadyToLaunch);
+	const int32 Count = ARocketSiteBase::PartCount;
 	if (Bar_RocketProgress)
 	{
 		Bar_RocketProgress->SetPercent(FMath::Clamp(NewPercent / 100.f, 0.f, 1.f));
 	}
-
-	// Stage name and the next part come from DT_RocketParts (UnlocksStage = the stage the part opens)
-	FString CurrentName, NextName;
-	int32 NextCost = 0;
-	if (RocketPartsTable)
-	{
-		TArray<FRocketPartRow*> Rows;
-		RocketPartsTable->GetAllRows<FRocketPartRow>(TEXT("HUD_Rocket"), Rows);
-		for (const FRocketPartRow* Row : Rows)
-		{
-			if (!Row)
-			{
-				continue;
-			}
-			const int32 Unlocks = static_cast<int32>(Row->UnlocksStage);
-			if (Unlocks == StageIdx)
-			{
-				CurrentName = Row->DisplayName.ToString();
-			}
-			else if (Unlocks == StageIdx + 1)
-			{
-				NextName = Row->DisplayName.ToString();
-				NextCost = Row->CoinCost;
-			}
-		}
-	}
-
 	if (Txt_RocketStage)
 	{
-		Txt_RocketStage->SetText(FText::FromString(StageIdx == 0
-			? FString::Printf(TEXT("ROKET 0/%d: baslanmadi"), StageCount)
-			: FString::Printf(TEXT("ROKET %d/%d: %s"), StageIdx, StageCount, *CurrentName)));
+		Txt_RocketStage->SetText(FText::FromString(PartsBuilt <= 0
+			? FString::Printf(TEXT("ROKET 0/%d: iskelet"), Count)
+			: FString::Printf(TEXT("ROKET %d/%d: %s"), PartsBuilt, Count, *ARocketSiteBase::GetPartLabel(ARocketSiteBase::GetPartAt(PartsBuilt)))));
 	}
 	if (Txt_RocketNext)
 	{
-		Txt_RocketNext->SetText(FText::FromString(StageIdx >= StageCount
+		const FName Next = ARocketSiteBase::GetPartAt(PartsBuilt + 1);
+		Txt_RocketNext->SetText(FText::FromString(PartsBuilt >= Count
 			? FString(TEXT("ROKET HAZIR: rokete binin"))
-			: FString::Printf(TEXT("SONRAKI PARCA: %s ($%d)"), NextName.IsEmpty() ? TEXT("-") : *NextName, NextCost)));
-		Txt_RocketNext->SetColorAndOpacity(FSlateColor(StageIdx >= StageCount ? Col_CashGreen : Col_SoftSilver));
+			: FString::Printf(TEXT("SONRAKI PARCA: %s ($%d)"), *ARocketSiteBase::GetPartLabel(Next), ARocketSiteBase::GetPartCost(Next))));
+		Txt_RocketNext->SetColorAndOpacity(FSlateColor(PartsBuilt >= Count ? Col_CashGreen : Col_SoftSilver));
 	}
 }
 
@@ -654,7 +628,7 @@ void UWBP_MainHUDBase::RefreshAllFromIslandState()
 	HandleDailyQuotasUpdated(IslandState->DailyQuotas);
 	HandleSharedVaultUpdated(IslandState->SharedVaultCoins);
 	HandleNightBoatChanged(IslandState->ActiveNightBoatId, IslandState->ActiveNightBoatName);
-	HandleRocketProgressUpdated(IslandState->RocketStage, IslandState->RocketProgressPercent);
+	HandleRocketProgressUpdated(IslandState->RocketPartsBuilt, IslandState->RocketProgressPercent);
 }
 
 // ============================================================================

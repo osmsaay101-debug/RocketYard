@@ -86,9 +86,6 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|BlackMarket")
 	void Server_BuyBlackMarketItem(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault);
 
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
-	void Server_InstallRocketSeat(ARocketSiteBase* RocketSite);
-
 	/** G-14: "yes" to the launch question. Only the intent: the site checks who, how far and how often (ConfirmLaunch) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Escape")
 	void Server_ConfirmRocketLaunch(ARocketSiteBase* RocketSite);

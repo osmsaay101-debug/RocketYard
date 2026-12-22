@@ -10,14 +10,18 @@
 class ACH_Prisoner;
 class APC_PrisonerController;
 class APlayerState;
-class ARocketCabinDoor;
+class ARocketChair;
+class ARocketLaunchButton;
 class UBoxComponent;
 class UDataTable;
 class UNiagaraSystem;
 class UPointLightComponent;
 class USoundBase;
+class USpotLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
+struct FRocketPartRow;
+struct FRYSavedChair;
 
 /** G-24: the latest bit of work on the 2D screen, for the others near the rig: what it was (RYRocket::EWork) and a count
  *  that goes up with each one */
@@ -34,13 +38,15 @@ struct FRocketWorkPulse
 };
 
 /**
- * The rocket on its pad: the console with the assembly rig, the five parts of DT_RocketParts, the cabin and the launch.
- * - [E] at the console or the rig with the part ready opens the 2D assembly screen (G-24: 4 stages x 3 tasks, one player
- *   at a time). The server keeps the tasks done for the whole team and builds the part in after the third. The last stage
- *   builds in the last two parts together.
- * - [E] without the part, or with the rocket finished: the rocket panel (what is missing, extra seats).
- * - The others see the tasks done on the rig, with the sparks and sounds of the work.
- * - Finished: the cabin door, the seats and the launch (G-14).
+ * G-53: the scrap rocket on its pad, the console with the assembly rig in front of it, the chairs and the launch.
+ * - From the first day a skeleton stands here: frame, floor, ladder. Twelve parts of DT_RocketParts go on in a fixed order;
+ *   each is bought from the smuggler (the team's RocketPartsOwned) and fitted by one task of the 2D assembly screen (G-24:
+ *   4 stages x 3 tasks, one player at a time). A task that is done puts its part on the rocket at once.
+ * - [E] at the console or the rig with the next part at hand opens that screen, without it the rocket panel.
+ * - The room in the rocket is real: up the ladder, through the door. Up to eight chairs (ARocketChair) are carried in and tied
+ *   down there; nothing is teleported.
+ * - With all parts on: the red button at the helm asks, counts down, the door shuts and whoever sits in a chair flies.
+ * Everything that flies hangs on RocketRoot; the launch FX controller moves it on every machine.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ARocketSiteBase : public AActor, public IInteractableInterface, public IRYTactileStation
@@ -56,18 +62,18 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(ReplicatedUsing = OnRep_CurrentStage, BlueprintReadOnly, Category = "RocketYard|Escape")
-	ERocketStage CurrentStage = ERocketStage::Stage0_Empty;
+	static constexpr int32 PartCount = 12;
+	/** One task fits one part */
+	static constexpr int32 TasksPerStage = 3;
+	/** The places on the rocket's floor, and the most chairs a team can own */
+	static constexpr int32 MaxSeats = 8;
 
-	UPROPERTY(ReplicatedUsing = OnRep_CurrentStage, EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	int32 MaxSeatCapacity = 4;
+	/** Parts fitted so far, 0..PartCount: always the first ones of the list */
+	UPROPERTY(ReplicatedUsing = OnRep_PartsBuilt, BlueprintReadOnly, Category = "RocketYard|Escape")
+	int32 PartsBuilt = 0;
 
-	/** F5-05 / G-14: one chair per possible seat, in the cabin room (it rises with the rocket) */
-	static constexpr int32 MaxSeats = 10;
-
-	/** F5-05: the seat a boarded prisoner sits in (index into SeatedPrisoners); null if there is none */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	USceneComponent* GetSeatComponent(int32 SeatIndex) const;
+	bool IsFinished() const { return PartsBuilt >= PartCount; }
 
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Escape")
 	TArray<TObjectPtr<APlayerState>> SeatedPrisoners;
@@ -84,13 +90,12 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> RocketPartsTable;
 
-	/** Server: builds in the next part (PartId must be it) and uses it up, from the team's parts or Player's stash */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool CompleteAssemblyStep(APC_PrisonerController* Player, FName PartId);
+	/** Server: fits the next part and takes it from the team's parts. False if the team does not have it */
+	bool BuildNextPart(APC_PrisonerController* Player);
 
 	// ---- G-24: the assembly on the 2D task screen ----
-	// The server runs the same rules as the player's screen and only believes its own copy. A task done counts for the
-	// team: whoever comes next goes on after it. Mistakes only cost time, this game cannot be lost.
+	// The server runs the same rules as the player's screen and only believes its own copy. A task done is a part fitted:
+	// whoever comes next goes on after it. Mistakes only cost time, this game cannot be lost.
 
 	virtual ERYTask TaskGame() const override { return ERYTask::Rocket; }
 	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
@@ -101,26 +106,16 @@ public:
 	virtual float TactileRange() const override { return 480.f; }
 	virtual FVector TactileAnchor() const override;
 
-	static constexpr int32 TasksPerStage = 3;
-
-	/** Tasks of this screen stage the team has done, 0..TasksPerStage; back to 0 when the stage's parts are built in */
-	UPROPERTY(ReplicatedUsing = OnRep_StageTasksDone, BlueprintReadOnly, Category = "RocketYard|Escape")
-	int32 StageTasksDone = 0;
-
 	/** The stage the screen plays now, 0..3 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	int32 GetScreenStage() const { return FMath::Min(static_cast<int32>(CurrentStage), 3); }
+	int32 GetScreenStage() const { return FMath::Min(PartsBuilt / TasksPerStage, PartCount / TasksPerStage - 1); }
 
-	/** The parts this screen stage builds in: the next one, in the last stage all that are left; empty once the rocket is complete */
+	/** Tasks done in that stage; all of them once the rocket is finished */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	TArray<FName> GetStageParts() const;
+	int32 GetStageTasksDone() const { return IsFinished() ? TasksPerStage : PartsBuilt % TasksPerStage; }
 
-	/** Those of them neither the team nor Player's own stash has */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	TArray<FName> GetMissingParts(const APC_PrisonerController* Player) const;
-
-	/** "Motor & Iticiler + Navigasyon Cipi & Atesleme": the labels without their numbers */
-	static FString GetPartNames(const TArray<FName>& Parts);
+	/** How many of the stage's next parts, in a row, Player can fit now */
+	int32 CountPartsAtHand(const APC_PrisonerController* Player) const;
 
 	/** Rig placement next to the console (actor space) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Rig")
@@ -152,65 +147,66 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> FuelOverflowSound;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> StepDoneSound;
 
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool DeliverRocketPart(APC_PrisonerController* Player, FName PartId);
+	// ---- the chairs ----
 
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool InstallExtraSeat(APC_PrisonerController* Player, int32 SeatCost = 150);
+	/** Server: a chair for the team, beside the rocket. False if it has all eight */
+	bool ServerAddChair();
 
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	void UpgradeSeatCapacity(int32 NewCapacity);
-
-	/** Server: sits the player in a free chair of the cabin (PreferredSeat if it is free) and counts him as a passenger */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool BoardRocket(APC_PrisonerController* Player, int32 PreferredSeat = -1);
-
-	/** G-14 server: [E] on a cabin spot (rocket door, cabin door, chair). Checks the distance the server measures and the rate */
-	void UseCabinSpot(APC_PrisonerController* Player, ARocketCabinDoor* Spot);
-
-	/** G-14 server: teleports the player into the cabin room (the rocket must be finished and on the pad) */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool EnterCabin(APC_PrisonerController* Player);
-
-	/** G-14 server: teleports the player out of the cabin, next to the rocket; a seated passenger stays */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
-	bool ExitCabin(APC_PrisonerController* Player);
-
-	/** G-14: the actor is inside the cabin room */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	bool IsInCabin(const AActor* Actor) const;
+	int32 CountChairs(bool bOnlyTied) const;
 
-	/** G-14: where the cabin room is in the world (it follows the rocket up at launch) */
+	/** Place Slot (0..7) on the rocket's floor, relative to RocketRoot */
+	static FTransform GetChairSlot(int32 Slot);
+
+	/** The free place nearest to Near (world), INDEX_NONE if all are taken */
+	int32 FindFreeSlot(const FVector& Near) const;
+
+	/** Where a loose chair can stand beside the rocket (world) */
+	FTransform FindDeliverySpot(const AActor* Ignored) const;
+
+	/** Everything of the rocket that flies */
+	USceneComponent* GetRocketRoot() const { return RocketRoot; }
+
+	/** On the rocket's floor or in the air right above it */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FVector GetCabinLocation() const;
+	bool IsInRocket(const AActor* Actor) const;
 
-	/** G-14 server: "yes" from the launch question. The player must be in the cabin at its console, the rocket ready
+	/** Server: sits the player in this tied-down chair and counts him as a passenger */
+	bool BoardRocket(APC_PrisonerController* Player, ARocketChair* Chair);
+
+	/** Server: "yes" from the launch question. The player must be in the rocket at its helm, the rocket finished
 	 *  and no countdown running; someone must sit in a chair. Starts the short countdown to lift-off */
 	bool ConfirmLaunch(APC_PrisonerController* Player);
 
-	/** G-14 server: starts the countdown to lift-off (tests and ConfirmLaunch); false if it runs already or the rocket is not ready */
+	/** Server: starts the countdown to lift-off (tests and ConfirmLaunch); false if it runs already or the rocket is not ready */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	bool StartLaunchCountdown(float Seconds);
 
-	/** G-14 server: the passenger stands up from his chair and is no longer counted as boarded */
+	/** Server: the passenger stands up from his chair and is no longer counted as boarded */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	bool LeaveRocketSeat(APC_PrisonerController* Player);
+
+	/** Server: [E] on the red button at the helm */
+	void UseLaunchButton(APC_PrisonerController* Player);
+
+	/** Server: true if Player used a chair or the button less than UseInterval ago; else notes the time */
+	bool WasUsedJustNow(const APC_PrisonerController* Player);
 
 	/** G-14: seconds between "yes" on the console and lift-off */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
 	float LaunchConfirmDelay = 5.f;
 
-	/** G-14: the [E] spots: 0 rocket door, 1 cabin door, 2 the console's launch button, 3.. the chairs (seat index i-3) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	ARocketCabinDoor* GetCabinSpot(int32 Index) const;
-
-	/** G-14: how far (cm) from a cabin spot the server still takes its [E] */
+	/** How far (cm) from the button and the chairs the server still takes an [E] */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float CabinUseDistance = 400.f;
+	float UseDistance = 320.f;
 
-	/** G-14: seconds between two cabin [E]s of one player */
+	/** Seconds between two of them by one player */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
-	float CabinUseInterval = 0.75f;
+	float UseInterval = 0.4f;
+
+	/** A chair carried farther than this (cm) from the rocket goes back beside it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Escape")
+	float ChairLeash = 2200.f;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Escape")
 	void ExecuteRocketLaunch();
@@ -222,35 +218,45 @@ public:
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
 
-	/** The part the next assembly step needs; NAME_None once the rocket is complete (F5-04: from DT_RocketParts) */
+	/** The part the next task needs; NAME_None once the rocket is complete */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
-	FName GetNextPartId() const;
-	static FString GetPartLabel(FName PartId);
+	FName GetNextPartId() const { return GetPartAt(PartsBuilt + 1); }
 
-	/** F5-04: the part is bought (in the team's rocket parts) or already built into the rocket */
+	/** F5-04: the part is bought (in the team's rocket parts) or already on the rocket */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool IsPartOwnedOrInstalled(FName PartId) const;
 
-	/** F5-04: the team has the part waiting to be installed */
+	/** F5-04: the team has the part waiting to be fitted */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Escape")
 	bool HasPartReady(FName PartId) const;
 
-	/** F6-02: server; the rocket as the save left it, with the tasks done in its stage (G-24) */
-	void ApplyLoadedStage(ERocketStage Stage, int32 SeatCapacity, int32 TasksDone);
+	/** F6-02: server; the rocket and the chairs as the save left them */
+	void ApplyLoadedRocket(int32 InPartsBuilt, const TArray<FRYSavedChair>& InChairs);
+	TArray<FRYSavedChair> SaveChairs() const;
 
-	/** G-16 server (admin panel): the rocket is finished at once, like after its last part; the island state shows
-	 *  100 %. False if the rocket is already finished or has launched */
+	/** G-16 server (admin panel): the rocket is finished at once, with a chair for everyone tied down.
+	 *  False if the rocket is already finished or has launched */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Admin")
 	bool AdminCompleteRocket();
 
-	/** F5-04: true for an item id that is a rocket part in DT_RocketParts */
-	static bool IsRocketPartId(FName PartId);
-	/** F5-04: the stage a part opens, from DT_RocketParts; false if it is not a rocket part */
-	static bool GetStageForPart(FName PartId, ERocketStage& OutStage);
+	// ---- DT_RocketParts; the numbers run from 1 to PartCount ----
+
+	/** The row of a part; null if it is not a rocket part */
+	static const FRocketPartRow* FindPart(FName PartId);
+	/** 0 if it is not a rocket part */
+	static int32 GetPartNumber(FName PartId);
+	static FName GetPartAt(int32 Number);
+	static FString GetPartLabel(FName PartId);
+	static int32 GetPartCost(FName PartId);
 
 protected:
 	UFUNCTION()
-	void OnRep_CurrentStage();
+	void OnRep_PartsBuilt(int32 OldValue);
+
+	/** Every machine: shows the parts that are on, with their collision */
+	void ShowParts();
+	/** Server: PartsBuilt and everything that follows from it, here and in the island state */
+	void SetPartsBuilt(int32 Count);
 
 	void ShowMatchResults();
 
@@ -260,63 +266,53 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UPointLightComponent> ConsoleLight;
 
-	/** The half-built rocket on the pad; the finished one is the rocket placed in the map */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> StageMesh;
+	// ---- the rocket (the models stand in its own coordinates: z 0 = top of the pad, the door looks along +Y)
 
-	/** F5-05: rocket seats; attached to the finished rocket at BeginPlay on every machine */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UStaticMeshComponent>> SeatMeshes;
+	/** What flies */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<USceneComponent> RocketRoot;
+	/** What stays: the same place, but it never moves */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<USceneComponent> PadRoot;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> PadMesh;
+	/** Frame and floor, there from the first day */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> SkeletonMeshes;
+	/** Part 1..12 at index 0..11 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartMeshes;
+	/** Comes with part 6; shuts for the launch */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> DoorLeaf;
+	/** Come with part 11: the helm's lamps and screen, a bulb for the room */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> HelmGlow;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UPointLightComponent> CabinLight;
+	/** Comes with part 12, stays on the pad */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TObjectPtr<UStaticMeshComponent> Igniter;
+	/** The ladder to walk up: a steep plank the prisoner's movement knows by its tag, and the step over the sill */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UBoxComponent>> LadderBoxes;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> WorkLamps;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<USpotLightComponent>> WorkLights;
+	/** Bought parts that wait to be fitted: one crate each, as many as fit */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Rocket") TArray<TObjectPtr<UStaticMeshComponent>> PartCrates;
 
-	void AttachSeatsToRocket();
+	void BuildRocket();
+	void UpdateDoor(float DeltaSeconds);
+	void UpdateCrates();
+	float DoorYaw = 0.f;
+	float NextCrateCheck = 0.f;
+	/** Seconds since this machine learned of the launch (counts to 1); who saw no lift-off by then joined later */
+	float SinceLaunch = 0.f;
+	bool bSawLaunch = false;
 
-	/** G-14: spawns the [E] spots on this machine and turns them on/off with the rocket's state */
-	void SpawnCabinSpots();
-	void UpdateCabinSpots();
-	/** G-14 server: the free chair to sit in, INDEX_NONE if all are taken */
-	int32 FindFreeSeat(int32 PreferredSeat) const;
+	/** The [E] spot of the red button; every machine has its own */
+	UPROPERTY(Transient)
+	TObjectPtr<ARocketLaunchButton> LaunchButton;
+
 	FVector GetOutsideSpot() const;
 
-	/** G-14: the cabin room, far from the island; the chairs are inside it */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TObjectPtr<USceneComponent> CabinRoot;
+	/** Server: spawns a chair; Slot -1 = loose, beside the rocket */
+	ARocketChair* SpawnChair(int32 Look, int32 Slot);
 
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> CabinMesh;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TObjectPtr<UStaticMeshComponent> CabinConsole;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TObjectPtr<UBoxComponent> CabinWindowBlock;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
-	TArray<TObjectPtr<UPointLightComponent>> CabinLights;
-
-	UPROPERTY(Transient)
-	TArray<TObjectPtr<ARocketCabinDoor>> CabinSpots;
-
-	/** Server: when each player last used a cabin spot */
-	TMap<TWeakObjectPtr<APlayerState>, double> LastCabinUse;
-
-	FVector RocketRestLocation = FVector::ZeroVector;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMesh> FrameMesh;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UStaticMesh> HullMesh;
-
-	UPROPERTY(Transient)
-	TObjectPtr<AActor> FinishedRocket;
+	/** Server: when each player last used a chair or the button */
+	TMap<TWeakObjectPtr<const APlayerState>, double> LastUse;
 
 	FTimerHandle ResultTimerHandle;
-
-	/** The stage's parts for CachedPartStage (the DataTable is scanned only when the stage changes) */
-	void RefreshPartCache() const;
-	mutable bool bPartCacheValid = false;
-	mutable ERocketStage CachedPartStage = ERocketStage::Stage0_Empty;
-	mutable TArray<FName> CachedParts;
 
 	// ---- the rig next to the console: a prop that shows the team's tasks done
 
@@ -349,8 +345,6 @@ protected:
 	FRocketWorkPulse WorkPulse;
 	UFUNCTION()
 	void OnRep_WorkPulse();
-	UFUNCTION()
-	void OnRep_StageTasksDone(int32 OldValue);
 	/** This machine's player is near the rig and not the one at its screen */
 	bool ShowsWorkHere() const;
 
@@ -358,19 +352,16 @@ protected:
 
 	bool PlayerHasPart(const APC_PrisonerController* Player, FName PartId) const;
 	bool CanUseRig(const APC_PrisonerController* Player) const;
-	/** Opens the screen for Player, or builds the parts in at once if the stage's work is already done */
+	/** Opens the screen for Player */
 	void ServerBeginWork(APC_PrisonerController* Player);
-	/** The stage's work is done: builds its parts in one after the other and tells Player. False if one is missing
-	 *  (the tasks stay done) */
-	bool ServerBuildInStage(APC_PrisonerController* Player, FString& OutReward);
-	void SetStageTasksDone(int32 Count);
-	/** Frees the rig if the worker is gone, ends his session if the stage is no longer the one he works on */
+	/** Frees the rig if the worker is gone, ends his session if the rocket went on without him */
 	void ServerCheckWorker();
-	/** Ends the worker's session (if any) without building anything in */
+	/** Ends the worker's session (if any) */
 	void ServerEndRigSession(ERYTactileEndReason Reason);
 
 	TWeakObjectPtr<APC_PrisonerController> RigWorker;
-	/** CurrentStage when the worker began */
-	ERocketStage WorkStage = ERocketStage::Stage0_Empty;
+	/** PartsBuilt when the worker began, and as he brings it up */
+	int32 WorkBuiltFrom = 0;
+	int32 WorkBuilt = 0;
 	double LastPulseTime = -100.0;
 };

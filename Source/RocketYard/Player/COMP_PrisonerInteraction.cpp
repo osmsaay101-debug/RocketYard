@@ -9,6 +9,8 @@
 #include "Camera/CameraComponent.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "Escape/RocketChair.h"
+#include "Escape/RocketSiteBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Engine/World.h"
 #include "Animation/AnimInstance.h"
@@ -77,6 +79,11 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_CartKey(true);
 		return;
 	}
+	if (ARocketChair::ButtonFromSeat(Prisoner()))
+	{
+		Server_UseRocketButton(); // G-53
+		return;
+	}
 	ReachLocally();
 	Server_TryInteract();
 }
@@ -130,6 +137,10 @@ void UCOMP_PrisonerInteraction::Server_LeaveDormSeat_Implementation()
 	if (ADormFixture* Fixture = ADormFixture::SatOn(Prisoner()); Fixture && !Prisoner()->bIsTased)
 	{
 		Fixture->StandUp(Prisoner());
+	}
+	else if (const ARocketChair* Chair = ARocketChair::SatOn(Prisoner()); Chair && Chair->GetSite() && !Prisoner()->bIsTased)
+	{
+		Chair->GetSite()->LeaveRocketSeat(Cast<APC_PrisonerController>(Prisoner()->GetController())); // G-53
 	}
 }
 
@@ -192,6 +203,11 @@ void UCOMP_PrisonerInteraction::HandleBallPress()
 	BallChargeStart = -1.0;
 	if (!CanPlayBall() || IsWindowOpen())
 	{
+		return;
+	}
+	if (ARocketChair::UntiableBy(Prisoner()))
+	{
+		Server_UntieChair(); // G-53
 		return;
 	}
 	if (GetHeldBall())
@@ -295,6 +311,12 @@ void UCOMP_PrisonerInteraction::Server_UseOddity_Implementation(float Charge)
 	}
 }
 
+void UCOMP_PrisonerInteraction::Server_UntieChair_Implementation()
+{
+	// Who, how far, how often: ARocketChair::HandleUntie - free hands, the server's own trace, the rocket's own clock
+	ARocketChair::HandleUntie(Prisoner());
+}
+
 void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
 {
 	// Who: the owner, on his feet with free hands. How far: the server looks for the ball itself. How often: every 0.4 s.
@@ -370,6 +392,16 @@ void UCOMP_PrisonerInteraction::Multicast_PlayBallAnim_Implementation(bool bKick
 	}
 }
 
+void UCOMP_PrisonerInteraction::Server_UseRocketButton_Implementation()
+{
+	// Who: the pawn's owner, on a rocket chair. How far and how often: UseLaunchButton
+	const ARocketChair* Chair = ARocketChair::SatOn(Prisoner());
+	if (Chair && Chair->GetSite())
+	{
+		Chair->GetSite()->UseLaunchButton(Cast<APC_PrisonerController>(Prisoner()->GetController()));
+	}
+}
+
 void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 {
 	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased)
@@ -381,6 +413,11 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 	{
 		Hopper->UseWhileCarried(Prisoner()); // G-45
 		return;
+	}
+
+	if (ARocketChair::HandleInteract(Prisoner()))
+	{
+		return; // G-53: a rocket chair in the hands or under him
 	}
 
 	if (ACaveOddity::HandleInteract(Prisoner()))

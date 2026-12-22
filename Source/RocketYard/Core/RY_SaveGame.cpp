@@ -1,0 +1,39 @@
+#include "Core/RY_SaveGame.h"
+#include "Escape/RocketSiteBase.h"
+
+void URY_SaveGame::Upgrade()
+{
+	if (SaveVersion < 2)
+	{
+		// G-53: the five parts became twelve. An old part stands for the new parts of its place; the tasks done in the
+		// unfinished stage were one new part each
+		static const int32 PartsAtStage[] = { 0, 3, 6, 9, 11, ARocketSiteBase::PartCount };
+		const int32 Stage = FMath::Clamp(static_cast<int32>(RocketStage), 0, 5);
+		RocketPartsBuilt = Stage >= 4 ? PartsAtStage[Stage] : FMath::Min(PartsAtStage[Stage] + FMath::Clamp(RocketTasksDone, 0, 3), 11);
+
+		static const FName OldParts[] = { TEXT("RocketFrame"), TEXT("TitaniumHull"), TEXT("FuelTanks"), TEXT("RocketEngine"), TEXT("NavChip") };
+		TArray<FName> Owned;
+		for (int32 Old = 0; Old < UE_ARRAY_COUNT(OldParts); ++Old)
+		{
+			for (int32 Number = PartsAtStage[Old] + 1; RocketPartsOwned.Contains(OldParts[Old]) && Number <= PartsAtStage[Old + 1]; ++Number)
+			{
+				if (Number > RocketPartsBuilt)
+				{
+					Owned.AddUnique(ARocketSiteBase::GetPartAt(Number));
+				}
+			}
+		}
+		RocketPartsOwned = Owned;
+
+		// The old seats were part of the rocket: they become chairs that are tied down already
+		RocketChairs.Reset();
+		for (int32 i = 0; i < FMath::Clamp(RocketSeatCapacity, 0, ARocketSiteBase::MaxSeats); ++i)
+		{
+			FRYSavedChair Chair;
+			Chair.Look = static_cast<uint8>(i);
+			Chair.Slot = i;
+			RocketChairs.Add(Chair);
+		}
+	}
+	SaveVersion = CurrentVersion;
+}

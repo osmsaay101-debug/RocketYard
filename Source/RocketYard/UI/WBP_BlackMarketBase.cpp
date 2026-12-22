@@ -8,7 +8,7 @@
 #include "Components/VerticalBox.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
-#include "Engine/DataTable.h"
+#include "Escape/RocketSiteBase.h"
 #include "Engine/World.h"
 #include "GameFramework/PlayerController.h"
 #include "InputCoreTypes.h"
@@ -106,6 +106,17 @@ void UWBP_BlackMarketBase::NativeTick(const FGeometry& MyGeometry, float InDelta
 	if (Ship && !Ship->bIsDocked)
 	{
 		CloseMarketUI();
+		return;
+	}
+	// Bought by us or by a friend: the list is built again here, never inside a button's own click
+	NextGoodsCheck -= InDeltaTime;
+	if (NextGoodsCheck <= 0.f)
+	{
+		NextGoodsCheck = 0.2f;
+		if (DescribeGoods() != ShownGoods)
+		{
+			RefreshMarketDisplay();
+		}
 	}
 }
 
@@ -121,23 +132,19 @@ FReply UWBP_BlackMarketBase::NativeOnKeyDown(const FGeometry& InGeometry, const 
 
 TArray<FBlackMarketItemRow> UWBP_BlackMarketBase::GetAvailableItems() const
 {
-	TArray<FBlackMarketItemRow> Result;
-	if (!BlackMarketDataTable)
-	{
-		return Result;
-	}
+	const ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get());
+	return Ship ? Ship->GetOffers() : TArray<FBlackMarketItemRow>();
+}
 
-	TArray<FBlackMarketItemRow*> Rows;
-	BlackMarketDataTable->GetAllRows<FBlackMarketItemRow>(TEXT("UWBP_BlackMarketBase"), Rows);
-	for (const FBlackMarketItemRow* Row : Rows)
+FString UWBP_BlackMarketBase::DescribeGoods() const
+{
+	FString Text;
+	const ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get());
+	for (const FBlackMarketItemRow& Item : GetAvailableItems())
 	{
-		if (Row)
-		{
-			Result.Add(*Row);
-		}
+		Text += Item.ItemId.ToString() + (Ship && Ship->IsSoldOut(Item.ItemId) ? TEXT("-") : TEXT("+"));
 	}
-
-	return Result;
+	return Text;
 }
 
 void UWBP_BlackMarketBase::CloseMarketUI()
@@ -188,7 +195,9 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 	}
 	RefreshBalances();
 
+	const ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get());
 	const TArray<FBlackMarketItemRow> Items = GetAvailableItems();
+	ShownGoods = DescribeGoods();
 
 	if (Box_ItemButtons && WidgetTree)
 	{
@@ -205,13 +214,17 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 				continue;
 			}
 			const FString PayType = Item.bRequiresSharedVault ? TEXT("Ortak Kasa") : TEXT("Cep");
-			const FString BtnLabel = FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType);
+			const bool bSoldOut = Ship && Ship->IsSoldOut(Item.ItemId);
+			const bool bChair = Item.ItemId == ABlackMarketShipBase::RocketChairId;
+			const FString BtnLabel = !bSoldOut ? FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType)
+				: FString::Printf(TEXT("%s - %s"), *Label, bChair ? TEXT("YER KALMADI (8/8)") : TEXT("ALINDI"));
 			const FName BtnName(*FString::Printf(TEXT("Btn_Buy_%d_%s"), Index++, *Item.ItemId.ToString()));
 			const FLinearColor BtnColor = Item.bRequiresSharedVault
 				? FLinearColor(0.18f, 0.45f, 0.78f, 1.f)
 				: FLinearColor(0.55f, 0.30f, 0.75f, 1.f);
 
 			UButton* ItemBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, BtnLabel, BtnColor);
+			ItemBtn->SetIsEnabled(!bSoldOut);
 			FRocketYardUIBuilder::AddToVBox(Box_ItemButtons, ItemBtn, 3.f);
 
 			UBlackMarketBuyHandler* Handler = NewObject<UBlackMarketBuyHandler>(this);
@@ -226,8 +239,8 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 	if (Txt_CatalogSummary)
 	{
 		Txt_CatalogSummary->SetText(Items.Num() > 0
-			? FText::FromString(TEXT("Satin almak icin asagidaki urunlere tikla:"))
-			: FText::FromString(TEXT("DT_BlackMarket bagli degil.")));
+			? FText::FromString(Ship && Ship->OfferStage != INDEX_NONE ? TEXT("Roketin siradaki parcalarini getirdi. Almak icin tikla:") : TEXT("Satin almak icin asagidaki urunlere tikla:"))
+			: FText::FromString(TEXT("Bugun satacak bir seyi yok.")));
 	}
 
 	BP_OnCatalogLoaded(Items);

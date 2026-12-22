@@ -5,6 +5,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "Activities/DormFixture.h"
+#include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerTools.h"
@@ -80,6 +81,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					MatProgress = OddityPrisoner->GetInteractionComponent()->GetOddityCharge();
 					bForceBarOnly = MatProgress > 0.f;
 				}
+			}
+
+			// G-53: a rocket chair in the hands or under him
+			if (!bShowPrompt)
+			{
+				RawPrompt = ARocketChair::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
 			// G-47: on a dorm bed or toilet

@@ -14,6 +14,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Engine/DataTable.h"
+#include "EngineUtils.h"
 #include "Net/UnrealNetwork.h"
 
 namespace
@@ -24,7 +25,18 @@ namespace
 	// G-09: the stall on the ship, in the hull's space (Tools/UE5/ship_interiors_g09.json)
 	const FVector StallOnDeck(-45.16f, -145.16f, 55.16f);
 	constexpr float StallYaw = 90.f;
+
+	ARocketSiteBase* FindRocketSite(const UWorld* World)
+	{
+		for (TActorIterator<ARocketSiteBase> It(World); It; ++It)
+		{
+			return *It;
+		}
+		return nullptr;
+	}
 }
+
+const FName ABlackMarketShipBase::RocketChairId(TEXT("RocketChair"));
 
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
@@ -163,6 +175,19 @@ void ABlackMarketShipBase::SetDocked(bool bNewDocked)
 {
 	if (HasAuthority())
 	{
+		if (bNewDocked && !bIsDocked)
+		{
+			// He knows what the rocket needs next and brings only that; what is bought today is not refilled before he comes again
+			OfferStage = INDEX_NONE;
+			const ARocketSiteBase* Site = FindRocketSite(GetWorld());
+			for (int32 Number = 1; Site && Number <= ARocketSiteBase::PartCount && OfferStage == INDEX_NONE; ++Number)
+			{
+				if (!Site->IsPartOwnedOrInstalled(ARocketSiteBase::GetPartAt(Number)))
+				{
+					OfferStage = (Number - 1) / ARocketSiteBase::TasksPerStage;
+				}
+			}
+		}
 		bIsDocked = bNewDocked;
 		OnRep_IsDocked();
 	}
@@ -178,7 +203,7 @@ void ABlackMarketShipBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>&
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(ABlackMarketShipBase, bIsDocked);
-	DOREPLIFETIME(ABlackMarketShipBase, MarketCatalog);
+	DOREPLIFETIME(ABlackMarketShipBase, OfferStage);
 }
 
 void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
@@ -213,6 +238,46 @@ FText ABlackMarketShipBase::GetInteractPrompt_Implementation() const
 	return FText::FromString(bIsDocked ? TEXT("[E] Kara Borsa") : TEXT("[E] Kara Borsa (Kapali)"));
 }
 
+TArray<FBlackMarketItemRow> ABlackMarketShipBase::GetOffers() const
+{
+	TArray<FBlackMarketItemRow> Offers;
+	for (int32 i = 1; OfferStage != INDEX_NONE && i <= ARocketSiteBase::TasksPerStage; ++i)
+	{
+		if (const FRocketPartRow* Part = ARocketSiteBase::FindPart(ARocketSiteBase::GetPartAt(OfferStage * ARocketSiteBase::TasksPerStage + i)))
+		{
+			FBlackMarketItemRow& Offer = Offers.AddDefaulted_GetRef();
+			Offer.ItemId = Part->PartId;
+			Offer.DisplayName = Part->DisplayName;
+			Offer.Category = EItemCategory::RocketPart;
+			Offer.CoinPrice = Part->CoinCost;
+			Offer.bRequiresSharedVault = true;
+		}
+	}
+	if (BlackMarketTable)
+	{
+		TArray<FBlackMarketItemRow*> Rows;
+		BlackMarketTable->GetAllRows<FBlackMarketItemRow>(TEXT("ABlackMarketShipBase"), Rows);
+		for (const FBlackMarketItemRow* Row : Rows)
+		{
+			if (Row)
+			{
+				Offers.Add(*Row);
+			}
+		}
+	}
+	return Offers;
+}
+
+bool ABlackMarketShipBase::IsSoldOut(FName ItemId) const
+{
+	const ARocketSiteBase* Site = FindRocketSite(GetWorld());
+	if (ItemId == RocketChairId)
+	{
+		return !Site || Site->bHasLaunched || Site->CountChairs(false) >= ARocketSiteBase::MaxSeats;
+	}
+	return ARocketSiteBase::GetPartNumber(ItemId) > 0 && (!Site || Site->IsPartOwnedOrInstalled(ItemId));
+}
+
 bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault)
 {
 	if (!HasAuthority() || !bIsDocked || !Buyer)
@@ -221,89 +286,32 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	}
 
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Buyer->GetPawn());
-	if (!Prisoner || !Prisoner->GetStashComponent())
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	const TArray<FBlackMarketItemRow> Offers = GetOffers();
+	const FBlackMarketItemRow* Offer = Offers.FindByPredicate([ItemId](const FBlackMarketItemRow& O) { return O.ItemId == ItemId; });
+	if (!Stash || !Offer || IsSoldOut(ItemId))
 	{
 		return false;
 	}
-
-	FInventoryItemData FoundItem;
-	bool bFound = false;
-	// F1-09: Server decides whether SharedVaultCoins may be spent (never trust client's bUseSharedVault for personal items!)
-	bool bSharedVaultAllowed = false;
-
-	if (BlackMarketTable)
-	{
-		TArray<FBlackMarketItemRow*> Rows;
-		BlackMarketTable->GetAllRows<FBlackMarketItemRow>(TEXT("PurchaseFromBlackMarket"), Rows);
-		for (const FBlackMarketItemRow* Row : Rows)
-		{
-			if (Row && Row->ItemId == ItemId)
-			{
-				FoundItem.ItemId = Row->ItemId;
-				FoundItem.DisplayName = Row->DisplayName;
-				FoundItem.Category = Row->Category;
-				FoundItem.BaseValue = Row->CoinPrice;
-				FoundItem.Quantity = 1;
-				bSharedVaultAllowed = Row->bRequiresSharedVault || (Row->Category == EItemCategory::RocketPart);
-				bFound = true;
-				break;
-			}
-		}
-	}
-
-	if (!bFound)
-	{
-		for (const FInventoryItemData& Item : MarketCatalog)
-		{
-			if (Item.ItemId == ItemId)
-			{
-				FoundItem = Item;
-				bSharedVaultAllowed = (Item.Category == EItemCategory::RocketPart);
-				bFound = true;
-				break;
-			}
-		}
-	}
-
-	if (!bFound)
-	{
-		return false;
-	}
-
-	const bool bMustUseSharedVault = bSharedVaultAllowed && (bUseSharedVault || FoundItem.Category == EItemCategory::RocketPart);
-
-	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-	const bool bIsBag = FoundItem.ItemId == FName(TEXT("XRayProofBag"));
-	const bool bIsTank = FoundItem.ItemId == FName(TEXT("OxygenTank"));
+	const bool bIsBag = ItemId == FName(TEXT("XRayProofBag"));
+	const bool bIsTank = ItemId == FName(TEXT("OxygenTank"));
 	if ((bIsBag && Stash->bHasXRayProofBag) || (bIsTank && Stash->bHasOxygenTank))
 	{
 		return false; // Already owned
 	}
 
-	// F5-04: a rocket part the team already has (waiting or built in) is not sold again
-	const bool bIsRocketPart = FoundItem.Category == EItemCategory::RocketPart || ARocketSiteBase::IsRocketPartId(FoundItem.ItemId);
-	AGS_IslandState* PartsState = GetWorld()->GetGameState<AGS_IslandState>();
-	if (bIsRocketPart)
+	// F1-09: the table decides who pays, never the client: the team's things come from the vault, the rest from the pocket
+	AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
+	if (Offer->bRequiresSharedVault)
 	{
-		ERocketStage PartStage;
-		const bool bInstalled = PartsState && ARocketSiteBase::GetStageForPart(FoundItem.ItemId, PartStage) && PartsState->RocketStage >= PartStage;
-		if (!PartsState || bInstalled || PartsState->RocketPartsOwned.Contains(FoundItem.ItemId))
+		if (!IslandState || IslandState->SharedVaultCoins < Offer->CoinPrice)
 		{
 			return false;
 		}
-	}
-
-	if (bMustUseSharedVault)
-	{
-		AGS_IslandState* IslandState = GetWorld()->GetGameState<AGS_IslandState>();
-		if (!IslandState || IslandState->SharedVaultCoins < FoundItem.BaseValue)
-		{
-			return false;
-		}
-		IslandState->SharedVaultCoins -= FoundItem.BaseValue;
+		IslandState->SharedVaultCoins -= Offer->CoinPrice;
 		IslandState->OnVaultUpdated.Broadcast(IslandState->SharedVaultCoins);
 	}
-	else if (!Stash->SpendPersonalCoins(FoundItem.BaseValue))
+	else if (!Stash->SpendPersonalCoins(Offer->CoinPrice))
 	{
 		return false;
 	}
@@ -316,16 +324,25 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	{
 		Stash->EquipOxygenTank();
 	}
-	else if (bIsRocketPart)
+	else if (ItemId == RocketChairId)
 	{
-		PartsState->RocketPartsOwned.Add(FoundItem.ItemId); // F5-04: to the rocket, not to the stash
-		PartsState->ForceNetUpdate();
+		FindRocketSite(GetWorld())->ServerAddChair(); // IsSoldOut knows there is a site with room
+	}
+	else if (ARocketSiteBase::GetPartNumber(ItemId) > 0 && IslandState)
+	{
+		IslandState->RocketPartsOwned.Add(ItemId); // F5-04: to the rocket, not to the stash
+		IslandState->ForceNetUpdate();
 	}
 	else
 	{
-		Stash->AddContrabandItem(FoundItem);
+		FInventoryItemData Item;
+		Item.ItemId = Offer->ItemId;
+		Item.DisplayName = Offer->DisplayName;
+		Item.Category = Offer->Category;
+		Item.BaseValue = Offer->CoinPrice;
+		Item.Quantity = 1;
+		Stash->AddContrabandItem(Item);
 	}
-
 	return true;
 }
 

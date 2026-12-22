@@ -310,8 +310,8 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 		TestEqual(TEXT("without the arm mesh the old arm stays"), H->IsUsable(), Arms != nullptr);
 		H->SetHandMesh(Mesh);
 		UCOMP_PrisonerTools* Tools = P->GetToolsComponent();
-		const FQuat BodyInView(FVector::UpVector, -UE_HALF_PI);
-		auto Bone = [&](int32 Index) { return BodyInView.RotateVector(H->GetBoneTransformByName(H->GetBoneName(Index), EBoneSpaces::ComponentSpace).GetLocation()); };
+		const FQuat BodyFromEye(FVector::UpVector, -UE_HALF_PI);
+		auto Bone = [&](int32 Index) { return BodyFromEye.RotateVector(H->GetBoneTransformByName(H->GetBoneName(Index), EBoneSpaces::ComponentSpace).GetLocation()); };
 		auto Report = [&](const TCHAR* What)
 		{
 			FString Line(What);

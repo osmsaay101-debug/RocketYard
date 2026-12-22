@@ -1,6 +1,13 @@
-Name,PartId,DisplayName,UnlocksStage,CoinCost,AssemblySteps
-Stage1_Frame,RocketFrame,"1. İskelet & Rampa",Stage1_FrameAndRamp,300,"(Bolt,Weld)"
-Stage2_Hull,TitaniumHull,"2. Titanyum Gövde",Stage2_TitaniumHull,450,"(Weld,Bolt)"
-Stage3_Fuel,FuelTanks,"3. Yakıt Tankları",Stage3_FuelTanks,600,"(Bolt,Fuel)"
-Stage4_Engine,RocketEngine,"4. Motor & İticiler",Stage4_Engine,800,"(Weld,Bolt,Fuel)"
-Stage5_NavChip,NavChip,"5. Navigasyon Çipi & Ateşleme",Stage5_ReadyToLaunch,1000,"(Bolt,Weld,Fuel)"
+Name,PartId,DisplayName,Number,CoinCost
+Part01_Legs,RocketLegs,"Ayaklar ve kanatlar",1,125
+Part02_Tail,RocketTail,"Kuyruk sacları",2,150
+Part03_Sill,RocketSill,"Kapı eşiği ve korkuluk",3,175
+Part04_Hull,RocketHull,"Gövde sacları",4,200
+Part05_Nose,RocketNose,"Burun",5,225
+Part06_Door,RocketDoor,"Kapı ve lombozlar",6,225
+Part07_Pipes,RocketPipes,"Yakıt hatları",7,275
+Part08_Insulation,RocketInsulation,"Yalıtım ve oksijen",8,300
+Part09_Tanks,RocketTanks,"Yan tanklar",9,325
+Part10_Engine,RocketEngine,"Ana motor",10,350
+Part11_Helm,RocketHelm,"Kumanda masası ve çip",11,375
+Part12_Thrusters,RocketThrusters,"Yan iticiler ve ateşleyici",12,425
