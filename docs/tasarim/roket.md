@@ -78,7 +78,8 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - `SM_RocketPart_12_Igniter` (956 üçgen) akü ve takviye kabloları. Roket kalkarken yerde kalacağı için ayrı.
 - Lüle takozların arasına sığıyor: ağzı merkezden 80 cm, takozların iç yüzü 91 cm.
 - Toplam yaklaşık 147 bin üçgen: 12 parça 92 bin, iskelet 21 bin, 8 sandalye 18 bin, döşeme 9 bin, lambalar ve rampa 7 bin.
-- Kare süresi 12 parçayla henüz ölçülmedi.
+- Kare süresi (bilgisayar boş, 5 açının ortalaması, iki tur): eski roket 3,74 ve 3,73 ms; iskelet, sandalyeler ve lambalar 4,31 ve 4,26; 12 parçayla 4,43 ve 4,60. 12 parçanın yükü yaklaşık 0,2 ms, yeni roketin eskisine göre farkı yaklaşık 0,8 ms.
+- Karar: 100 bin üçgen hedefi aşılsa da iskelet hafifletilmiyor; farkın çoğu parçalardan değil, iskelet, sandalye ve lambaların bulunduğu ilk hâlden geliyor. Haritaya konurken lambaların payına ayrıca bakılacak.
 
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
