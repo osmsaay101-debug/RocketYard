@@ -25,13 +25,13 @@ EAL, MEL, TSC = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal
 TOOLS = unreal.AssetToolsHelpers.get_asset_tools()
 V = unreal.Vector
 
-SETS = ("Timber", "Machine", "Cage", "Furnace", "Silo")
+SETS = ("Timber", "Machine", "Cage", "Furnace", "Silo", "SecretDoor")
 CAVE, LIFT = "/Game/Art/Cave", "/Game/Art/MineElevator"
 BIG, MID, NEAR = ((1.0, 1.0), (0.45, 0.55)), ((1.0, 1.0), (0.45, 0.40), (0.15, 0.14)), ((1.0, 1.0), (0.45, 0.28), (0.15, 0.10))
 SMALL, ONE = ((1.0, 1.0), (0.4, 0.18), (0.15, 0.07)), ((1.0, 1.0),)
 # mesh: (folder, LODs (part of the triangles, screen size), old bounds in cm, collision)
 #   collision: "old" = the old shape, kept as <mesh>_Col and used for every trace and step; "hull" = one convex hull round each old lump;
-#   "boxes" = boxes_g37.json; "self" = its own triangles; a list = boxes (centre, size)
+#   "boxes" = boxes_g37.json, boxes_g49.json; "self" = its own triangles; a list = boxes (centre, size)
 MESHES = {
     "SM_Cave_CentralHall": (CAVE, BIG, (-1335, -1476, -64, 1335, 1453, 894), "old"),
     "SM_Cave_CrystalChamber": (CAVE, BIG, (-1235, -1740, -64, 2020, 1740, 808), "old"),
@@ -39,6 +39,11 @@ MESHES = {
     "SM_Cave_SecretDoor": (CAVE, ONE, (-63, -157, -69, 12, 159, 315), "self"),
     "SM_Cave_SecretPassage": (CAVE, BIG, (-1200, -430, -70, -55, 517, 760), "self"),
     "SM_Cave_MouthCollar": (CAVE, BIG, (-245, -552, -52, 250, 552, 781), "self"),
+    "SM_SecretDoor_LampBracket": (CAVE, SMALL, (-6, -5, -24, 2, 5, 11), "boxes"),
+    "SM_SecretDoor_LampArm": (CAVE, SMALL, (-13, -10, -34, 49, 9, 6), "boxes"),
+    "SM_SecretDoor_LeverBase": (CAVE, SMALL, (-23, -20, -1, 24, 16, 40), "boxes"),
+    "SM_SecretDoor_LeverHandle": (CAVE, SMALL, (-5, -7, -20, 5, 7, 67), "boxes"),
+    "SM_SecretDoor_ClueBoard": (CAVE, SMALL, (-11, -35, -2, 15, 35, 89), "boxes"),
     "SM_Cave_TunnelWide": (CAVE, BIG, (-500, -540, -195, 500, 518, 569), "old"),
     "SM_Cave_EntrancePortal": (CAVE, BIG, (-468, -567, -55, 347, 599, 696), "old"),
     "SM_Cave_RockPillar": (CAVE, MID, (-130, -124, -6, 152, 136, 729), "old"),
@@ -244,8 +249,10 @@ def do_import(only):
     if not only or any(a in SETS or a in ("mats", "rockmat") for a in only):
         do_materials(only)
     mats, sm = materials(), editor()
-    path = SRC + "boxes_g37.json"
-    boxes = json.load(open(path)) if os.path.exists(path) else {}
+    boxes = {}
+    for f in ("boxes_g37.json", "boxes_g49.json"):
+        if os.path.exists(SRC + f):
+            boxes.update(json.load(open(SRC + f)))
     for n, (folder, lods, _, col) in MESHES.items():
         if only and n not in only:
             continue
