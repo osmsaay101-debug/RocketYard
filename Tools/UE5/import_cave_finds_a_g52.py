@@ -19,12 +19,14 @@ import import_cave_props_g43 as g43  # noqa: E402
 SRC, DEST = unreal.SystemLibrary.get_project_directory() + "SourceArt/Art/CaveFinds/", "/Game/Art/CaveFinds"
 EAL, MEL, TOOLS, V, MINE = g43.EAL, g43.MEL, g43.TOOLS, unreal.Vector, g43.MINE
 PARAMS = {"Rough": 0.35, "Metal": 0.0, "Grime": 0.5, "Bump": 0.5}
+# In the dark of the mine a true metal has nothing to mirror and turns black: these keep part of their colour as paint, FIND draws the reflections into it
 INSTANCES = {
     "MI_Find_Paint": {"Rough": 0.30, "Metal": 0.0, "Grime": 0.50, "Bump": 0.45},
-    "MI_Find_Metal": {"Rough": 0.24, "Metal": 1.0, "Grime": 0.42, "Bump": 0.35},
+    "MI_Find_Metal": {"Rough": 0.30, "Metal": 0.70, "Grime": 0.30, "Bump": 0.30},
     "MI_Find_Matte": {"Rough": 0.78, "Metal": 0.0, "Grime": 0.55, "Bump": 0.90},
+    "MI_Find_Dial": {"Rough": 0.62, "Metal": 0.0, "Grime": 0.22, "Bump": 0.30},
     "MI_Find_Rubber": {"Rough": 0.46, "Metal": 0.0, "Grime": 0.42, "Bump": 0.30},
-    "MI_Find_Mirror": {"Rough": 0.06, "Metal": 1.0, "Grime": 0.22, "Bump": 0.08},
+    "MI_Find_Mirror": {"Rough": 0.13, "Metal": 0.75, "Grime": 0.18, "Bump": 0.08},
 }
 SLOTS = {"M_" + n[3:]: DEST + "/" + n for n in INSTANCES}
 WOOD = {"MI_Find_Timber": {"Grime": 0.40}}
@@ -57,7 +59,7 @@ class Graph(g43.Graph):
 SOIL = """
 float3 c = pow(max(VC, 0.0), 2.2);
 float hollow = 1.0 - VA, blot = Big.r * 0.55 + Big.g * 0.45, grain = Small.g * 0.6 + Small.r * 0.4;
-float want = hollow * 1.15 + (blot - 0.5) * 0.85 + (grain - 0.5) * 0.55 - 0.74 + Grime * 0.62;
+float want = hollow * 0.95 + (blot - 0.5) * 0.85 + (grain - 0.5) * 0.38 - 0.74 + Grime * 0.62;
 float soil = saturate(want * 3.2) * saturate(Grime * 1.9);
 float dust = saturate(want * 0.9 + 0.30) * Grime * 0.42;
 float3 earth = lerp(float3(0.075, 0.037, 0.017), float3(0.215, 0.120, 0.060), grain);
@@ -66,6 +68,9 @@ earth *= lerp(0.55, 1.0, VA);
 Occ = lerp(0.30, 1.0, VA);
 """
 FIND = SOIL + """
+float3 r = 2.0 * dot(Nv, Vv) * Nv - Vv;
+float e = r.z * 0.5 + 0.5, shine = lerp(0.36, 1.30, smoothstep(0.46, 0.66, e)) + 0.42 * exp(-pow((e - 0.24) * 8.0, 2.0));
+c *= lerp(1.0, shine * (1.0 + 0.16 * sin(r.x * 4.0 + r.y * 3.0)), saturate(Metal * 1.4));
 c *= lerp(0.90, 1.06, grain) * lerp(0.42, 1.0, VA);
 Metallic = Metal * (1.0 - cover);
 Rough_ = lerp(saturate(Rough + (grain - 0.45) * 0.20 + (Small.b - 0.5) * 0.10), 0.93, cover);
@@ -85,7 +90,7 @@ return lerp(c, earth, cover);
 
 def material(name, code, params, picture):
     path = DEST + "/" + name
-    if EAL.does_asset_exist(path):                                                     # already built: only the code changes, the nodes stay
+    if EAL.does_asset_exist(path):                                                     # already built: only the code changes, the nodes stay (other inputs: delete the file first)
         m = unreal.load_asset(path)
         MEL.get_material_property_input_node(m, unreal.MaterialProperty.MP_BASE_COLOR).set_editor_property("code", code)
         MEL.recompile_material(m)
@@ -101,6 +106,7 @@ def material(name, code, params, picture):
     else:
         n = g.tex("/Game/Art/DormIsland/Textures/T_DormB_Steel_N", "NORMAL")
         where = ((1.0, big), (5.0, small), (2.0, n))
+        links = [("Nv", g.node("VertexNormalWS"), ""), ("Vv", g.node("CameraVectorWS"), "")]
     for t, x in where:
         assert MEL.connect_material_expressions(tile(t), "", x, "UVs")
     vc = g.node("VertexColor")

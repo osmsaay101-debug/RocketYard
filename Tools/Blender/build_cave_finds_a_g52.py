@@ -25,8 +25,8 @@ OUT = os.path.join(g43.kit.ROOT, "SourceArt", "Art", "CaveFinds")
 T, Rot = Matrix.Translation, Matrix.Rotation
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 WOOD, DARK, PLANK, IRON, RUST = g43.WOOD, g43.DARK, g43.PLANK, g43.IRON, g43.RUST
-PAINT, METAL, MATTE, TIMBER = "M_Find_Paint", "M_Find_Metal", "M_Find_Matte", "M_Find_Timber"
-CHROME, BRASS, GOLD, COPPER, SOIL = (0.70, 0.71, 0.72), (0.80, 0.47, 0.13), (1.0, 0.60, 0.13), (0.62, 0.27, 0.13), (0.15, 0.080, 0.038)
+PAINT, METAL, MATTE, TIMBER, DIAL = "M_Find_Paint", "M_Find_Metal", "M_Find_Matte", "M_Find_Timber", "M_Find_Dial"
+CHROME, BRASS, GOLD, COPPER, SOIL = (0.66, 0.67, 0.69), (0.76, 0.40, 0.095), (0.95, 0.50, 0.095), (0.62, 0.27, 0.13), (0.15, 0.080, 0.038)
 BLACK, STEEL = (0.022, 0.021, 0.022), (0.30, 0.29, 0.28)
 
 
@@ -640,7 +640,7 @@ def gauge(lod):
         p.rivet((-4.35, 33.5 * sin(a), AXLE.z + 33.5 * cos(a)), -X, 1.2, METAL, STEEL, 0.7)
     p.bare = True
     cream = [(0.52, 0.43, 0.28), (0.70, 0.61, 0.43), (0.74, 0.65, 0.47), (0.72, 0.63, 0.45), (0.66, 0.57, 0.40)]
-    p.turned([(35.8, 9.0), (33.0, 9.0), (22.0, 9.0), (10.0, 9.0), (0, 9.0)], (0, 0, AXLE.z), X, S, PAINT, cream, up=Z, least=18)
+    p.turned([(35.8, 9.0), (33.0, 9.0), (22.0, 9.0), (10.0, 9.0), (0, 9.0)], (0, 0, AXLE.z), X, S, DIAL, cream, up=Z, least=18)
     p.bare = False
     for k in range(16):
         a = 2 * PI * (k + 0.5) / 16
@@ -652,10 +652,10 @@ def gauge(lod):
     def band(v0, v1, r0, r1, x, col, step):
         n = max(1, int(round((v1 - v0) / step)))
         rows = [[on_dial(v0 + (v1 - v0) * i / n, r0, x), on_dial(v0 + (v1 - v0) * i / n, r1, x)] for i in range(n + 1)]
-        p.skin(rows[::-1], PAINT, col, open_=True)
+        p.skin(rows[::-1], DIAL, col, open_=True)
     p.bare = p.light = True
     st = (10 / 3.0, 5.0, 10.0)[lod]
-    for v0, v1, col in ((0, 50, (0.125, 0.052, 0.020)), (50, 80, (0.78, 0.19, 0.012)), (80, 100, (0.92, 0.58, 0.035))):
+    for v0, v1, col in ((0, 50, (0.125, 0.052, 0.020)), (50, 80, (0.74, 0.115, 0.008)), (80, 100, (0.86, 0.43, 0.022))):
         band(v0, v1, 23.0, 31.0, 0.30, col, st)
     if lod < 2:
         for r in (22.5, 31.0):
@@ -664,7 +664,7 @@ def gauge(lod):
     def tick(v, r0, r1, w, col, x=0.36, high=0.5):
         a, b = on_dial(v, r0, x), on_dial(v, r1, x)
         d = (b - a).normalized()
-        p.box((w, (b - a).length, high * 2), (a + b) / 2, PAINT, col, 0.0, Matrix((d.cross(X), d, X)).transposed().to_4x4(), back=True)
+        p.box((w, (b - a).length, high * 2), (a + b) / 2, DIAL, col, 0.0, Matrix((d.cross(X), d, X)).transposed().to_4x4(), back=True)
     for v in (0, 10, 20, 30, 40, 60, 70):
         tick(v, 28.2, 34.4, 1.0, BLACK)
     for v in (50, 80, 85, 90, 95, 100):
@@ -676,11 +676,11 @@ def gauge(lod):
             p.rivet(on_dial(v, 26, 0), X, 1.0, METAL, BRASS, 2.0)
     p.bare = p.light = False
     # three medals on the rim: what waits at 50, 80 and 100
-    for v, back in ((50, (0.085, 0.045, 0.022)), (80, (0.030, 0.012, 0.085)), (100, (0.012, 0.050, 0.030))):
+    for v, back in ((50, (0.030, 0.026, 0.026)), (80, (0.018, 0.016, 0.030)), (100, (0.014, 0.024, 0.020))):
         at = on_dial(v, 41.2)
         at.x = 0
         p.turned([(0, 2.0), (6.0, 2.2), (7.6, 4.0), (8.7, 11.2), (9.0, 12.6), (8.6, 13.9), (7.9, 13.9), (7.4, 12.9)], at, X, 26, METAL, BRASS, up=Z, least=10)
-        p.turned([(7.5, 12.8), (0, 12.8)], at, X, 26, PAINT, back, up=Z, least=10)
+        p.turned([(7.5, 12.8), (0, 12.8)], at, X, 26, DIAL, back, up=Z, least=10)
         keep, p.frame = p.frame, T(at + X * 12.8) @ Matrix.Scale(1.25, 4)
         at, p.bare = Vector(), True
         if v == 50:                                                                   # a stone, hewn flat all round
@@ -691,11 +691,11 @@ def gauge(lod):
             for q in b.verts:
                 d = q.co.normalized()
                 q.co = d * min([1.0] + [w / d.dot(n) for n, w in cuts if d.dot(n) > 0.05])
-            p.put(b, T(at + X * 0.4) @ Matrix.Diagonal((3.2, 5.2, 4.5, 1)), PAINT, lambda q, i: tuple(c * (1 + 0.5 * noise.noise(q * 0.5)) for c in (0.33, 0.31, 0.29)), smooth=False)
+            p.put(b, T(at + X * 0.4) @ Matrix.Diagonal((3.2, 5.2, 4.5, 1)), DIAL, lambda q, i: tuple(c * (1 + 0.5 * noise.noise(q * 0.5)) for c in (0.33, 0.31, 0.29)), smooth=False)
         elif v == 80:                                                                 # a tuft of crystals
             for y, z, a, r, h, c in ((0.1, -3.6, 0.05, 1.75, 8.6, (0.05, 0.62, 0.80)), (-1.8, -3.4, -0.52, 1.25, 6.2, (0.10, 0.36, 0.85)), (1.9, -3.4, 0.55, 1.35, 6.4, (0.03, 0.50, 0.78)), (3.0, -3.3, 1.0, 0.85, 4.0, (0.16, 0.75, 0.85)), (-3.0, -3.3, -1.0, 0.85, 3.8, (0.05, 0.55, 0.85))):
                 d = Vector((0.16, sin(a), cos(a)))
-                p.turned([(r * 0.7, 0), (r, h * 0.35), (r * 0.94, h * 0.72), (0, h)], at + Vector((1.2 if h > 5 else 1.9, y, z)), d, 6, PAINT, [tuple(q * 0.35 for q in c), c, c, tuple(min(1, q * 1.2 + 0.25) for q in c)], up=X, least=6, smooth=False)
+                p.turned([(r * 0.7, 0), (r, h * 0.35), (r * 0.94, h * 0.72), (0, h)], at + Vector((1.2 if h > 5 else 1.9, y, z)), d, 6, DIAL, [tuple(q * 0.35 for q in c), c, c, tuple(min(1, q * 1.2 + 0.25) for q in c)], up=X, least=6, smooth=False)
         else:
             toilet(p, at + Vector((1.9, 0, 0.1)), 0.92)
         p.frame, p.bare = keep, False
@@ -710,10 +710,10 @@ def gauge(lod):
     p.tube([(2.5, 0, 74), (13.0, 0, 74)], 1.5, 8, METAL, BRASS, least=5)
     p.turned([(2.3, 6.6), (2.7, 7.0), (2.7, 9.0), (2.2, 9.6)], (2.5, 0, 74), X, 6, METAL, BRASS)
     red = (0.45, 0.018, 0.014)
-    p.tube([(13.4, 7.2 * cos(t), 74 + 7.2 * sin(t)) for t in [2 * PI * k / 20 for k in range(20)]], 0.95, 6, PAINT, red, closed=True, least=4)
+    p.tube([(13.4, 7.2 * cos(t), 74 + 7.2 * sin(t)) for t in [2 * PI * k / 20 for k in range(20)]], 0.95, 6, DIAL, red, closed=True, least=4)
     for k in range(4 if lod < 2 else 2):
         a = PI / 4 + PI / 2 * k
-        p.tube([(13.0, 0.6 * cos(a), 74 + 0.6 * sin(a)), (13.4, 6.8 * cos(a), 74 + 6.8 * sin(a))], [1.0, 0.7], 5, PAINT, red, caps=(False, False), least=4)
+        p.tube([(13.0, 0.6 * cos(a), 74 + 0.6 * sin(a)), (13.4, 6.8 * cos(a), 74 + 6.8 * sin(a))], [1.0, 0.7], 5, DIAL, red, caps=(False, False), least=4)
     p.turned([(1.9, 11.8), (1.9, 14.0), (1.2, 14.6), (0, 14.8)], (0, 0, 74), X, 8, METAL, BRASS)
     if lod < 2:                                                                         # thin line with a coil to the side of the housing
         line = [(3.5, 3.2, 64), (4, 9, 64), (4, 15, 66)] + [(3.0 + 3.4 * cos(t), 17 + 0.55 * t, 71 + 3.4 * sin(t)) for t in [2 * PI * k / 8 - PI / 2 for k in range(0, 17)]] + [(3, 27, 74), (3, 29, 84), (3, 27, 104), (3, 23, 116), (3, 21, 120)]
@@ -747,7 +747,7 @@ def coin(p, at, axis):
 def chest(lod, open_):
     p = Model("SM_CaveChest_" + ("Open" if open_ else "Closed"), lod, 21, tol=(0.0, 0.5, 1.6))
     W, D, B, Hh = 45.6, 25.9, 4.0, 38.0                                                  # half width, half depth, floor, rim of the box
-    old, iron, th = (0.80, 0.70, 0.60), (0.66, 0.62, 0.60), 2.6
+    old, iron, th = (0.62, 0.52, 0.44), (0.58, 0.55, 0.54), 2.6
     tone = lambda: tuple(c * p.u(0.82, 1.10) for c in old)
     hb = (Hh - B) / 3
     for i in range(3):
