@@ -1,7 +1,7 @@
-"""G-63: Zargana, the old prisoner (SK_Prisoner_V3_Clean) redrawn in Koca's line ("X"). A rough 3D concept, not a game model.
+"""G-63: Zargana, a new version of the old prisoner (SK_Prisoner_V3_Clean): his own shape and clothes, with the detail and materials of Koca's line ("X"). Concept only.
   blender -b --factory-startup -P Tools/Blender/sketch_zargana_g63.py -- [tex=1024] [clay] [only=cap,head]
-Writes only into Saved/G63 (SK_Zargana.fbx, T_Zargana_*.png). Pictures: sketch_zargana_sheet_g63.py. Helpers: build_prisoners_g54.py, build_traders_g50.py.
-Same skeleton, arm lengths and hands as Koca, so his clips and tool grips would fit.
+Writes only into Saved/G63 (SK_Zargana.fbx, T_Zargana_*.png). Pictures: sketch_zargana_sheet_g63.py. Check against the old model: compare_zargana_g63.py.
+Every shape table below was measured on the old mesh (metres, sculpt space, front = -y). Keep the proportions: the first concept was rejected for changing them.
 """
 import os
 import sys
@@ -16,24 +16,39 @@ from build_prisoners_g54 import *  # noqa: E402,F403
 import build_traders_g50 as T  # noqa: E402
 
 K.OUT = K.TEX = K.PREV = SAVE                                                                       # never over the game's files
-CREAM, COAL = hexc("#D8CCB0"), hexc("#2C2A2D")
-RED_ = hexc("#A8382A")
+CREAM, COAL = hexc("#DDD5C4"), hexc("#2A292D")
+BRONZE = (hexc("#8A6A3E"), hexc("#3E2C16"), hexc("#D9B878"))
+
+# height, half width, front y, back y
+TORSO = [(.50, .200, -.020, .160), (.54, .226, -.055, .187), (.58, .235, -.093, .235), (.62, .246, -.120, .254), (.66, .257, -.147, .270), (.70, .264, -.152, .276), (.74, .271, -.151, .285), (.78, .276, -.151, .293),
+         (.82, .268, -.143, .289), (.86, .258, -.133, .282), (.90, .251, -.126, .279), (.94, .243, -.118, .275), (.98, .231, -.100, .270), (1.02, .216, -.080, .262), (1.06, .197, -.060, .252), (1.10, .172, -.036, .236),
+         (1.14, .140, -.010, .214), (1.18, .108, .010, .190), (1.22, .085, .020, .165)]
+HEAD = [(1.17, .060, -.040, .120), (1.20, .112, -.112, .140), (1.23, .152, -.147, .158), (1.26, .182, -.163, .182), (1.30, .208, -.176, .212), (1.34, .224, -.183, .238), (1.38, .233, -.188, .258), (1.42, .237, -.191, .269),
+        (1.46, .2375, -.192, .272), (1.50, .235, -.189, .270), (1.54, .226, -.181, .263), (1.58, .211, -.168, .248), (1.62, .190, -.148, .226), (1.66, .160, -.118, .192), (1.70, .115, -.070, .145), (1.73, .06, -.01, .09)]
+
+
+def oval(rows):
+    """loft() through a measured table, smoothed between the rows."""
+    c = curve(rows, 6)
+    z, rx, a, b = c.T
+    return lambda P: loft(P, z, rx, (b - a) / 2, (a + b) / 2)
 
 
 def zargana():
     ch = LongArms("Zargana")
     J = ch.J
-    SK = hexc("#CE9470")
-    HB_, HB_LT = hexc("#38241A"), hexc("#7E5A40")
-    b = body(ch, belly=((0, .040, .800), (.156, .152, .160)), chest=((0, .090, 1.000), (.166, .128, .168)), hips=((0, .085, .665), (.164, .138, .125)),
-             sh=(.074, .070), slope=(.070, .058), neck=.064, leg=(.086, .070, .063))
-    nk = b.neck
-    b.neck = lambda P: smin(nk(P), ell(P, (0, .012, 1.222), (.015, .022, .022)), .014)               # adam's apple
-    skin_ = lambda P: smin(b.torso(P), b.neck(P), .05)
+    SK = hexc("#D2A17F")
+    HC, HC_LT = hexc("#40291E"), hexc("#80604A")
+    b = body(ch)
     X = lambda P: np.abs(P[:, 0])
+    tl, hl = oval(TORSO), oval(HEAD)
+    b.torso = lambda P: smax(smax(tl(P), .515 - P[:, 2], .05), P[:, 2] - 1.20, .03)
+    b.neck = lambda P: cone(P, (0, .098, 1.08), (0, .062, 1.32), .078, .076)
+    b.legs = lambda P: chain(mx(P), [(.137, .070, .56), (.142, .064, .42), (.144, .076, .30), (.147, .092, .20), (.150, .102, .14)], (.089, .068, .061, .063, .062), .05)
+    skin_ = lambda P: smin(smax(b.torso(P) + F(.017), P[:, 2] - 1.105, .05), b.neck(P), .045)
 
+    # ---- arms: soft forearm, a real elbow and wrist, Koca's hands
     def axes(P):
-        """|x| from the elbow, towards the front, up: from the arm's axis."""
         x, y, z, e = X(P), np.zeros(len(P), F), np.zeros(len(P), F), np.zeros(len(P), F)
         for s, n in ((1, "Left"), (-1, "Right")):
             m = P[:, 0] * s > 0
@@ -42,437 +57,340 @@ def zargana():
             y[m], z[m], e[m] = np.interp(x[m], xs, [q[1] for q in j]), np.interp(x[m], xs, [q[2] for q in j]), xs[1]
         return np.stack([x - e, y - P[:, 1], P[:, 2] - z], 1).astype(F)
 
-    # ---- arms: thin and stringy, bony elbow, broad wrist and Koca's hands
     def arm(P):
         q = axes(P)
-        d = b.arms(P, (.078, .073, .062, .0535, .064, .057, .0525))
-        d = smin(d, ell(q, (-.120, .030, .016), (.080, .040, .042)), .025)
-        d = smin(d, ell(q, (.075, .020, .018), (.080, .044, .044)), .025)
-        d = smin(d, ell(q, (.080, -.022, -.004), (.085, .044, .048)), .025)
-        d = smin(d, ell(q, (-.002, -.050, -.010), (.026, .029, .024)), .016)
-        d = smin(d, ell(q, (-.008, -.002, .040), (.023, .027, .022)), .018)
-        d = smin(d, ell(q, (-.008, -.002, -.042), (.023, .027, .022)), .018)
-        fr = step(.010, .044, q[:, 1])
-        return d + .0055 * bell(q[:, 0], -.002, .015) * fr
+        d = b.arms(P, (.056, .053, .050, .047, .052, .0500, .0500))
+        d = smin(d, ell(q, (.085, .010, .010), (.080, .043, .042)), .025)
+        d = smin(d, ell(q, (.002, -.036, -.006), (.026, .024, .024)), .018)
+        return d + .0035 * bell(q[:, 0], .006, .014) * step(.010, .044, q[:, 1])
 
-    # ---- suit
-    edge = lambda z: np.interp(z, [.60, .985, 1.04, 1.12, 1.20], [0, 0, .030, .058, .080]).astype(F)
-    PT = Patches([((-.152, .418), [(-.046, -.048), (.044, -.050), (.048, .046), (-.042, .050)], hexc("#C9762F"), -1, hexc("#F0D9A8")),
-                  ((.154, .405), [(-.044, -.046), (.048, -.042), (.044, .050), (-.048, .044)], hexc("#5D6A72"), -1, hexc("#E6D9B8")),
-                  ((-.085, .800), [(-.032, -.026), (.030, -.030), (.034, .028), (-.030, .030)], hexc("#7E3A1C"), 1, hexc("#E9C58A"))])
+    # ---- the suit: sleeves down to the elbow with a thick roll, as on the old model
+    SLV = np.array([(.14, .108, 1.028, .098), (.24, .106, 1.040, .0815), (.33, .103, 1.044, .0730), (.42, .098, 1.050, .0735), (.52, .094, 1.052, .0735)], F)
+
+    def sleeve(P):
+        d = np.full(len(P), 9, F)
+        m = X(P) > .05
+        d[m] = chain(mx(P[m]), SLV[:, :3], SLV[:, 3])
+        return d
+
+    def s_ax(P):
+        x = X(P)
+        y, z = P[:, 1] - np.interp(x, SLV[:, 0], SLV[:, 1]).astype(F), P[:, 2] - np.interp(x, SLV[:, 0], SLV[:, 2]).astype(F)
+        return np.hypot(y, z), np.arctan2(y, z), y, z
+
+    def solid0(P):
+        d = smin(sleeve(P), np.where(X(P) > .10, arm(P) - F(.0125), 9).astype(F), .012)                  # the cloth always clears the arm
+        return smin(smin(b.torso(P), d, .040), b.legs(P), .035)
 
     def solid(P):
-        q, z, x = mx(P), P[:, 2], X(P)
-        d = smin(smin(skin_(P), b.arms(P, (.092, .090, .087, .084, .082, .07, .06)), .045), b.legs(P), .055) - F(.013) - F(.013) * bell(z, .765, .055) * step(1.0, .9, z)
-        d = d - crumple(P, .0125, step(.05, .13, x) * bell(z, .765, .075) * (x < .30), (6, 6, 21), 3, rotm(0, 14, 0))      # bunched over the belt
-        d = d - crumple(P, .0085, step(.10, .17, x) * step(.88, .97, z) * step(.30, .22, x), (7, 7, 15), 9, rotm(0, 38, 0))
-        return d - crumple(P, .0110, step(.24, .30, x) * (z > .85), (23, 8, 8), 15)
-
-    RX_ = lambda P: np.where(P[:, 0] > 0, .398, .384)                                                # the two sleeves are not rolled up alike
+        z, x = P[:, 2], X(P)
+        d = solid0(P)
+        d = d - crumple(P, .0085, bell(z, .765, .055) * step(.03, .10, x) * (x < .32), (6, 6, 20), 3, rotm(0, 14, 0))                    # bunched over the belt
+        d = d - crumple(P, .0055, step(.12, .20, x) * step(.88, .96, z) * step(.27, .21, x), (7, 7, 15), 9, rotm(0, 38, 0))
+        return d - crumple(P, .0060, step(.24, .29, x) * step(.43, .38, x) * (z > .85), (18, 8, 8), 15)
+    RX_ = lambda P: np.where(P[:, 0] > 0, .462, .456).astype(F)
 
     def roll(P):
-        q = axes(P)
-        r, x = np.hypot(q[:, 1], q[:, 2]), X(P) - RX_(P) + .06 * (q[:, 2] - .02) * np.where(P[:, 0] > 0, 1, -.6)
-        w = .006 * (vnoise(P, 26, 5) - .5)
-        o = smax(np.abs(r - .098 - w) - .0105, np.abs(x) - .025, .014)
-        return smin(o, smax(np.abs(r - .095 - w) - .0085, np.abs(x + .026) - .016, .010), .003)
+        r, a, y, z = s_ax(P)
+        x = X(P) - RX_(P) + .04 * z
+        w = .0045 * (vnoise(P, 24, 5) - .5)
+        o = smax(np.abs(r - .0765 - w) - .0100, np.abs(x) - .0335, .015)
+        return smin(o, smax(np.abs(r - .0745 - w) - .0080, np.abs(x + .034) - .014, .010), .003)                                         # the turn under the roll
+
+    edge = lambda z: np.interp(z, [.60, .925, .98, 1.04, 1.10, 1.20], [0, 0, .020, .044, .064, .092]).astype(F)
+    sq = lambda w, h: [(-w, -h), (w * .97, -h * 1.03), (w * 1.02, h), (-w * .98, h * .97)]
+    PT = Patches([((-.147, .362), sq(.043, .050), hexc("#C4642A"), -1, hexc("#E6B06C")), ((9., 9.), sq(.01, .01), hexc("#C4642A"), -1, hexc("#E6B06C")), ((.157, .362), sq(.043, .050), hexc("#C4642A"), -1, hexc("#E6B06C"))])
 
     def suit(P):
         x, z = X(P), P[:, 2]
         d = smax(solid(P), -np.maximum(x - edge(z), P[:, 1] - .03), .007)
-        d = smax(d, -cone(P, (0, .085, 1.17), (0, .03, 1.44), .094, .135), .008)
-        d = smax(smax(d, x - RX_(P), .006), .655 - z, .008)
-        d = np.maximum(d, -(np.minimum(smin(skin_(P), b.legs(P), .05), arm(P)) - F(.0045)))
+        d = smax(d, -cone(P, (0, .090, 1.14), (0, .03, 1.44), .098, .170), .008)
+        d = smax(smax(d, x - RX_(P), .006), .668 - z, .008)
+        d = np.maximum(d, -(np.minimum(np.minimum(skin_(P), b.legs(P) + F(.010)), arm(P)) - F(.0045)))
         return smin(d, roll(P), .004)
+    ZC = lambda P: np.where(P[:, 0] > 0, .200, .196).astype(F)
 
     def hem(P, d):
-        s = np.sign(P[:, 0])
-        zc = np.where(s > 0, .236, .216).astype(F)
-        q = mx(P) - np.stack([np.full(len(P), .163, F), np.full(len(P), .092, F), zc], 1)
-        q = q @ rotm(3, 0, 0)
-        r, w = np.hypot(q[:, 0], q[:, 1]), .008 * (vnoise(P, 24, 3) - .5)
-        o = smax(np.abs(r - .086 - w) - .0110, np.abs(q[:, 2]) - .026, .014)
-        d = np.maximum(d, zc + .015 - P[:, 2])
-        return smin(d - PT.lift(P), o, .005)
-    pants = slacks(b, b.torso, .012, .19, .70, 1, .7, .8, extra=hem)
-    BZ = lambda P: .672 + .05 * np.clip((P[:, 1] + .12) / .36, -.25, 1)
-    under = lambda P: smin(b.torso(P), b.legs(P), .055) - F(.016)
-    belt = sheet(under, lambda P: np.abs(P[:, 2] - BZ(P)) - .027, .0065, .0065, .006)
-    yb = np.linspace(-.40, .0, 400)
-    sb = under(np.stack([0 * yb, yb, BZ(np.stack([0 * yb, yb, 0 * yb], 1))], 1).astype(F))
-    BK = A(0, yb[np.where(sb < 0)[0][0]], 0)
-    BK[2] = BZ(BK[None])[0]
-    BB = basis(grad(under, BK[None], .02)[0])
-    bq = lambda P: (P - BK - BB[:, 1] * F(.013)) @ BB
+        q = mx(P) - np.stack([np.full(len(P), .147, F), np.full(len(P), .097, F), ZC(P)], 1)
+        r, w = np.hypot(q[:, 0], q[:, 1]), .0045 * (vnoise(P, 24, 3) - .5)
+        o = smax(np.abs(r - .0775 - w) - .0100, np.abs(q[:, 2]) - .031, .014)
+        o = smin(o, smax(np.abs(r - .0745 - w) - .0080, np.abs(q[:, 2] - .032) - .014, .010), .003)
+        return smin(d - PT.lift(P), o, .004)
+
+    def pants(P):
+        z = P[:, 2]
+        d = smin(b.torso(P), b.legs(P), .035)
+        d = d - crumple(P, .0062, bell(z, .40, .050), (6, 6, 19), 7) - crumple(P, .0050, bell(z, .275, .022), (6, 6, 22), 2)
+        d = d - crumple(P, .0050, bell(z, .575, .05) * step(.26, .06, X(P)), (9, 9, 16), 11, rotm(0, 35, 0))
+        return hem(P, smax(smax(d, .185 - z, .006), z - .70, .006))
+    BZ = lambda P: np.full(len(P), .676, F)
+    under = lambda P: smin(b.torso(P), b.legs(P), .035)
+    belt = sheet(under, lambda P: np.abs(P[:, 2] - BZ(P)) - .031, .0060, .0070, .006)
+    BK, BN = front(under, 0, .676)
+    BB = basis(BN)
+    bq = lambda P: (P - BK - BN * F(.014)) @ BB
 
     def buckle(P):
         q = bq(P)
-        d = np.maximum(box(q, (0, 0, 0), (.045, .0070, .040), .010), -box(q, (0, 0, 0), (.029, .05, .024), .006))
-        return np.minimum(d, cone(q, (.036, .006, 0), (-.034, .010, 0), .0058, .0048))
-    loops = lambda P: sheet(under, lambda Q: np.maximum(np.abs(np.abs(Q[:, 0]) - .118) - .010, np.maximum(np.abs(Q[:, 2] - BZ(Q)) - .036, Q[:, 1])), .0145, .0035, .003)(P)
+        d = np.maximum(box(q, (0, 0, 0), (.048, .0080, .042), .008), -box(q, (0, 0, 0), (.032, .05, .027), .005))
+        return np.minimum(d, cone(q, (-.036, .008, 0), (.034, .011, 0), .0062, .0050))
+    keep = lambda P: sheet(under, lambda Q: np.maximum(np.minimum(np.abs(Q[:, 0] - .112), np.abs(Q[:, 0] + .118)) - .0095, np.maximum(np.abs(Q[:, 2] - .676) - .035, Q[:, 1])), .0150, .0035, .003)(P)
+    tongue = lambda P: sheet(under, lambda Q: np.maximum(np.maximum(np.abs(Q[:, 2] - .676) - .0245, Q[:, 0] - .172 + .5 * np.abs(Q[:, 2] - .676)), np.maximum(.03 - Q[:, 0], Q[:, 1])), .0125, .0040, .003)(P)
 
-    SEAM = Seams(path_xz([(.205, 1.052), (.155, 1.046), (.090, 1.066)], -1, True), path_xz([(0, 1.030), (.25, 1.030)], 1, True), line_x(0, lambda P: (P[:, 1] > .1) & (P[:, 2] < 1.03)),
-                 lambda P: (np.where((X(P) > .13) & (X(P) < .24) & (P[:, 2] > .64) & (P[:, 2] < .94), P[:, 1] - .075, 9).astype(F), P[:, 2]),
-                 path_xz([(.168, .850), (.128, .770)], -1, True), side_seam(.22, .62), lambda P: (np.where((P[:, 1] < .02) & (P[:, 2] > .66), X(P) - edge(P[:, 2]) - .020, 9).astype(F), P[:, 2]),
-                 lambda P: (np.where((P[:, 2] > .93) & (X(P) > .18), X(P) - .222 - .10 * (P[:, 2] - 1.06), 9).astype(F), P[:, 1] + P[:, 2]))
-    BN_ = back_number("0236", .935, .066)
+    SEAM = Seams(line_x(0, lambda P: (P[:, 1] > .1) & (P[:, 2] < 1.14)),
+                 lambda P: (np.where((X(P) > .16) & (X(P) < .32) & (P[:, 2] > .69) & (P[:, 2] < .95), P[:, 1] - .070, 9).astype(F), P[:, 2]),
+                 path_xz([(.172, .845), (.222, .752)], -1, True), side_seam(.24, .64), lambda P: (np.where((P[:, 1] < .02) & (P[:, 2] > .70), X(P) - edge(P[:, 2]) - .020, 9).astype(F), P[:, 2]),
+                 lambda P: (np.where((P[:, 2] > .93) & (X(P) > .16), X(P) - .232 - .16 * (P[:, 2] - 1.04), 9).astype(F), P[:, 1] + P[:, 2]),
+                 lambda P: (np.where((P[:, 2] < .64) & (X(P) < .05) & (np.abs(P[:, 1] - .07) > .06), P[:, 0], 9).astype(F), P[:, 2]))
 
     def suit_paint(c):
         P = c.P
-        col = BN_(SEAM.paint(orange(c, 5), c), c)
-        q = axes(P)
-        r, x = np.hypot(q[:, 1], q[:, 2]), X(P)
+        col = SEAM.paint(orange(c, 5, .07), c)
+        r, a, y, z = s_ax(P)
+        x = X(P)
         on = (roll(P) < .004) * (P[:, 2] > .93)
-        col = mix(col, mix(FADE, OR_LT, fbm(P, 40, 2, 3)), on * .42)                                 # the pale inside of the cloth
-        al = np.arctan2(q[:, 1], q[:, 2]) * .1
-        col = mix(col, THREAD, stitches(np.abs(x - RX_(P)) - .016, al, .0092, .0011) * on * .8)
-        sw = bell(np.hypot(P[:, 0], P[:, 2] - .95), 0, .08) * (P[:, 1] > .1) * .28 + bell(np.hypot(x - .20, P[:, 2] - .97), 0, .05) * .35
+        col = mix(col, mix(FADE, OR_LT, fbm(P, 40, 2, 3)), on * .30)
+        col = mix(col, THREAD, stitches(np.abs(x - RX_(P)) - .021, a * .08, .0092, .0011) * on * .8)
+        sw = bell(np.hypot(P[:, 0], P[:, 2] - .98), 0, .09) * (P[:, 1] > .1) * .22 + bell(np.hypot(x - .23, P[:, 2] - .95), 0, .05) * .32
         return dict(col=mix(col, OR_DK * .9, np.clip(sw, 0, 1)), rough=.87)
     suit_det = lambda P: twill(P) + SEAM.detail(P)
 
     def pants_paint(c):
         z = c.P[:, 2]
-        col = SEAM.paint(orange(c, 2, .13), c)
-        zc = np.where(c.P[:, 0] > 0, .236, .216)
-        on = step(.032, .028, np.abs(z - zc))
-        col = mix(col, mix(FADE, OR_LT, fbm(c.P, 40, 2, 5)), on * .38)
-        col = mix(col, THREAD, stitches(z - zc - .015, np.arctan2(c.P[:, 1] - .09, X(c.P) - .163) * .1, .0092, .0011) * .8)
-        col = mix(col, FADE, bell(z, .41, .05) * step(-.01, -.06, c.P[:, 1]) * .3)
+        col = SEAM.paint(orange(c, 2, .10), c)
+        h = z - ZC(c.P)
+        on = step(.036, .032, np.abs(h))
+        col = mix(col, mix(FADE, OR_LT, fbm(c.P, 40, 2, 5)), on * .28)
+        col = mix(col, THREAD, stitches(h - .019, np.arctan2(c.P[:, 1] - .097, X(c.P) - .147) * .085, .0092, .0011) * .8)
+        col = mix(col, FADE, bell(z, .36, .06) * step(-.0, -.03, c.P[:, 1]) * .22)
         return dict(col=PT.paint(col, c), rough=.9)
     pants_det = lambda P: twill(P) + SEAM.detail(P) + PT.detail(P)
 
     # ---- striped shirt
-    neck_z = lambda P: 1.140 - .030 * bell(P[:, 0], 0, .08) - P[:, 2]
+    neck_z = lambda P: 1.112 - .020 * bell(P[:, 0], 0, .08) - P[:, 2]
 
     def vest(P):
-        d = skin_(P) - F(.006) * step(-.003, .004, neck_z(P)) - .003 * bell(neck_z(P), .010, .008)
-        d = d - crumple(P, .0045, bell(P[:, 2], 1.02, .08), (8, 8, 20), 21) * step(.0, .02, neck_z(P))
-        return np.maximum(np.maximum(d, X(P) - .16), np.maximum(P[:, 1] - .16, np.maximum(.90 - P[:, 2], P[:, 2] - 1.20)))
+        d = skin_(P) - F(.0065) * step(-.003, .004, neck_z(P)) - .003 * bell(neck_z(P), .010, .008)
+        d = d - crumple(P, .0040, bell(P[:, 2], 1.0, .07), (8, 8, 20), 21) * step(.0, .02, neck_z(P))
+        return np.maximum(np.maximum(d, X(P) - .15), np.maximum(P[:, 1] - .16, np.maximum(.86 - P[:, 2], P[:, 2] - 1.15)))
 
     def vest_paint(c):
         P = c.P
         on = step(-.002, .002, neck_z(P))
-        s = step(-.12, .12, np.sin((P[:, 2] + .004 * vnoise(P, 18, 2)) * TAU / .056))
-        w = mix(cloth(c, CREAM, hexc("#F1E8D2"), hexc("#96886A"), 4), cloth(c, COAL * 1.2, hexc("#5A5658"), hexc("#151314"), 6), s)
+        s = step(-.12, .12, np.sin((P[:, 2] - 1.047 + .003 * vnoise(P, 18, 2)) * TAU / .064))
+        w = mix(cloth(c, CREAM, hexc("#F1E8D2"), hexc("#96886A"), 4), cloth(c, COAL * 1.25, hexc("#5A5658"), hexc("#151314"), 6), s)
         w = mix(w, hexc("#8E8167"), stitches(neck_z(P) - .017, P[:, 0], .008, .0012) * .7)
-        w = grime(w, c, np.full(len(P), .16, F), hexc("#7A6A4A"))
-        c.skin = c.skin * (1 - on) if hasattr(c, "skin") and c.skin is not None else (1 - on)
-        return dict(col=mix(T.skin(c, SK, 3), w, on), rough=mix(F(.52), F(.9), on))
+        w = grime(w, c, np.full(len(P), .12, F), hexc("#7A6A4A"))
+        sk = T.skin(c, SK, 3)
+        c.skin = c.skin * (1 - on)
+        return dict(col=mix(sk, w, on), rough=mix(F(.52), F(.9), on))
 
-    # ================================================================ head: egg-shaped, long nose with the old red ball at its end, cross eyes under heavy brows
-    NT = A(.004, -.292, 1.446)
+    # ================================================================ head: the old egg, ball nose, half shut eyes under straight brows
+    base = lambda P: smax(smax(hl(P), P[:, 2] - 1.715, .02), 1.183 - P[:, 2], .035)
+    E, ER = (.104, -.1385, 1.440), .0600
+    NC, NR = (-.004, -.227, 1.393), (.0695, .0690, .0605)
+    MW, MZ = .083, lambda x: 1.2945 - 2.55 * (x + .005) ** 2
+    mx_ = np.linspace(-MW - .005, MW - .005, 13)
+    ML_ = on_front(base, [(float(x), float(MZ(x))) for x in mx_])
+    ES, ER_ = (.2600, .0900, 1.4020), rotm(0, 0, -35) @ rotm(8, 0, 0)
 
-    def nose(P, q):
-        d = chain(P, [(0, -.166, 1.548), (.004, -.206, 1.516), (.000, -.244, 1.484), (.002, -.272, 1.462)], (.018, .0225, .024, .027), .012)
-        d = smin(d, ell(P, (.010, -.212, 1.522), (.013, .013, .012)), .010)                         # broken once
-        d = smin(d, ell(P, tuple(NT), (.047, .044, .042)), .012)
-        d = smin(d, ell(q, (.036, -.256, 1.438), (.021, .028, .020)), .012)
-        return smax(d, -ell(q, (.018, -.262, 1.408), (.010, .015, .012)), .007)
+    def ear(q):
+        p = (q - A(*ES)) @ ER_
+        d = ell(p, (0, 0, .004), (.0165, .0470, .0640))
+        d = smin(d, ell(p, (.001, -.014, -.046), (.0150, .0230, .0220)), .014)                      # lobe
+        rim = torus(p, (.007, .002, .004), .0445, .0095, rotm(0, 90, 0), (1.32, .98))
+        d = smax(smin(d, rim, .010), -ell(p, (.022, -.004, .002), (.0190, .0265, .0400)), .010)
+        d = smin(d, ell(p, (.004, .010, .010), (.0085, .0075, .0270)), .010)                        # inner fold
+        return smin(d, ell(p, (.007, -.028, -.004), (.0100, .0085, .0130)), .008)
 
-    f = face(skull=((0, .022, 1.556), (.170, .190, .184)), jaw=((0, -.010, 1.392), (.146, .150, .144)), chin=((0, -.130, 1.294), (.050, .044, .040)), cheek=((.086, -.118, 1.432), (.052, .044, .038)),
-             nape=((0, .112, 1.385), (.118, .080, .088)), eye=(.0660, -.1500, 1.504), er=.0430, lid=(.0185, .30), low=.0215, bag=1.5, ear=1.20, ear_out=.006, ridge=.034, nose=nose, folds=1.3,
-             mouth=NS(z=1.356, w=.056, c=-1.05, skew=.12, open=0., up=.0062, lo=.0120), jowl=0,
-             extra=lambda P, q, d: d + .0030 * bell(X(P) - .012 - .12 * (P[:, 2] - 1.555), 0, .0038) * bell(P[:, 2], 1.572, .020) * (P[:, 1] < -.05)
-             + .0035 * bell(P[:, 2] + 1.2 * P[:, 0] ** 2, 1.329, .0050) * step(.055, .035, X(P)) * (P[:, 1] < -.05))
+    def lids(q):
+        p = q - A(*E)
+        t = p[:, 0]
+        o = np.maximum(p[:, 2] - .0265 - .10 * t, -.0415 + 3.4 * t * t - p[:, 2])
+        return np.maximum(np.maximum(sphere(q, E, ER + .0072), -sphere(q, E, ER - .002)), -np.maximum(o, p[:, 1] + .004))
 
-    def head_extra(c, r):
+    def nose(P):
+        d = smin(ell(P, NC, NR), chain(P, [(-.001, -.168, 1.512), (-.002, -.186, 1.472), (-.003, -.205, 1.435)], (.012, .017, .028), .02), .016)
+        return smax(d, -ell(mx(P), (.0270, -.220, 1.3335), (.0125, .0170, .0090)), .007)
+    fold_ = [(.078, 1.375), (.100, 1.335), (.108, 1.290), (.104, 1.268)]
+
+    def head(P):
+        q = mx(P)
+        fr = step(.02, -.05, P[:, 1])
+        d = smax(base(P), -ell(q, (E[0], E[1] - .048, E[2] + .002), (.069, .040, .050)), .020)
+        d = smin(d, lids(q), .009)
+        d = smin(d, chain(q, [(.060, -.180, 1.396), (.084, -.183, 1.382), (.116, -.176, 1.380), (.150, -.150, 1.398)], (.003, .0070, .0070, .003), .02), .022)      # bags
+        d = smin(d, ell(q, (.120, -.112, 1.345), (.070, .040, .044)), .060)                         # cheek
+        d = smin(d, nose(P), .014)
+        d = smin(d, ear(q), .014)
+        lo = ML_.copy()
+        lo[:, 2] -= .0115
+        lo[:, 1] += .0040
+        d = smin(d, chain(P, lo, .0062 * (.25 + .75 * np.sqrt(np.clip(1 - ((mx_ + .005) / (MW * 1.05)) ** 2, 0, 1))), .004), .018)                                 # lower lip
+        z = P[:, 2] - MZ(P[:, 0])
+        x = np.abs(P[:, 0] + .005)
+        d = d + (.0085 * bell(z, 0, .0032) * step(MW, MW * .85, x) + .0040 * bell(np.hypot(x - MW, z), 0, .010)) * fr
+        d = d + .0040 * bell(P[:, 2] - 1.258 + 1.6 * x * x, 0, .0065) * step(.060, .035, x) * fr                    # under the lip
+        f, _ = polyline(q[:, [0, 2]], fold_)
+        d = d + .0042 * bell(f, 0, .0060) * fr
+        d = d + .0052 * bell(np.abs(P[:, 0]) - .0125 - .16 * (P[:, 2] - 1.505), 0, .0040) * bell(P[:, 2], 1.512, .020) * fr            # frown
+        w = P[:, 2] - .10 * q[:, 0] ** 2 * 10
+        return d + .0026 * (bell(w, 1.546, .0042) + bell(w, 1.566, .0040)) * step(.12, .07, q[:, 0]) * fr
+
+    def head_det(P):
+        q = mx(P)
+        h = .00045 * vnoise(P, 240, 1)
+        a = np.degrees(np.arctan2(P[:, 2] - 1.437, q[:, 0] - .150))
+        r = np.hypot(P[:, 2] - 1.437, q[:, 0] - .150)
+        h = h - .0014 * (.5 + .5 * np.cos(a * math.pi / 14)) ** 6 * step(.010, .02, r) * step(.045, .028, r) * (np.abs(a) < 45) * (P[:, 1] < 0)       # crow's feet
+        n = step(.076, .066, norm((P - A(*NC)) / A(1, 1, .88)))
+        return h - .0007 * n * step(.70, .88, vnoise(P, 330, 14))                                   # big pores on the nose
+
+    def head_paint(c):
         P, z = c.P, c.P[:, 2]
-        col = r["col"]
-        n = norm(P - NT)
-        v = step(.80, .93, ridged(P + .01 * (vnoise(P, 50, 5)[:, None] - .5), (90, 90, 90), 18)) * step(.062, .044, n)
-        col = mix(col, hexc("#8E2B26"), v * .45)                                                    # little veins on the ball
-        fr = step(.80, .88, vnoise(P, 150, 41)) * bell(np.hypot(X(P) - .085, z - 1.45), 0, .035) * (P[:, 1] < -.05)
-        col = mix(col, SK * A(.62, .44, .36), fr * .6)                                              # freckles
-        d, a = polyline(P[:, [0, 2]], [(.118, 1.418), (.092, 1.392), (.084, 1.362)])
-        d = np.where(P[:, 1] < -.04, d, 9)
-        col = mix(col, hexc("#E9B79C"), step(.0030, .0012, d) * .9)                                 # a cut on the cheek
-        return dict(col=mix(col, hexc("#8E4532"), bell(d, .0045, .0018) * .45), rough=r["rough"])
+        q = mx(P)
+        fr = step(.02, -.05, P[:, 1])
+        ns = step(.084, .066, norm((P - A(*NC)) / A(1, 1, .88)))
+        er = step(.012, -.004, ear(q))
+        bl = ns * .36 + bell(np.hypot(q[:, 0] - .135, z - 1.352), 0, .040) * fr * .24 + er * .30
+        col = T.skin(c, SK, 7, bl, hexc("#C0523A"))
+        v = step(.86, .95, ridged(P + .01 * (vnoise(P, 50, 5)[:, None] - .5), (80, 80, 80), 18)) * ns
+        col = mix(col, hexc("#A8463A"), v * .22)
+        jaw = step(1.375, 1.315, z + .16 * step(.10, .20, q[:, 0])) * step(.10, .0, P[:, 1]) * step(1.19, 1.215, z)
+        col = mix(col, hexc("#5E4A42"), jaw * .34 * (.45 + .55 * step(.35, .75, vnoise(P, 420, 3))))                                   # five o'clock shadow
+        e = np.hypot((q[:, 0] - E[0]) / 1.3, z - E[2])
+        col = mix(col, hexc("#9A604E"), step(.074, .036, e) * fr * .42)
+        f, _ = polyline(q[:, [0, 2]], fold_)
+        dark = SK * A(.52, .34, .28)
+        col = mix(col, dark, bell(f, 0, .0050) * fr * .45)
+        x, m = np.abs(P[:, 0] + .005), z - MZ(P[:, 0])
+        col = mix(col, SK * A(.86, .62, .55), bell(m, -.0115, .0085) * step(MW, MW * .7, x) * fr * .60)
+        col = mix(col, SK * A(.28, .15, .13), bell(m, 0, .0030) * step(MW * 1.03, MW * .9, x) * fr * .92)
+        p = (q - A(*ES)) @ ER_
+        col = mix(col, SK * A(.58, .36, .30), step(.004, -.004, ell(p, (.022, -.004, .002), (.020, .0275, .041))) * .50)
+        fk = step(.82, .90, vnoise(P, 150, 41)) * bell(np.hypot(q[:, 0] - .135, z - 1.37), 0, .035) * fr
+        col = mix(col, SK * A(.62, .44, .36), fk * .40)
+        return dict(col=grime(col, c, np.full(len(P), .03, F), SK * .6, 31), rough=np.clip(.50 - .14 * ns, .2, 1))
 
-    # ---- hair: short, uncombed, comes out from under the cap
-    def surf(a, z, lift=0., ref=None):
-        a = math.radians(a)
-        n = A(math.sin(a), -math.cos(a), 0)
-        return ray(ref or f.base, A(0, .02, z), n, .05, .30) + n * F(lift)
-    ZL = ([-.085, -.050, -.034, -.020, .060, .080, .16], [1.492, 1.484, 1.486, 1.560, 1.560, 1.476, 1.446])
-    huv = lambda P: (np.arctan2(P[:, 0], -(P[:, 1] - .02)) * F(.19), P[:, 2])
+    # ---- close-cropped hair with the old hairline, sideburns and nape
+    YF = ([1.40, 1.475, 1.500, 1.528, 1.565, 1.600, 1.66], [-.017, -.018, -.034, -.046, -.030, -.019, -.012])
+    ZL = ([-.05, .036, .046, .108, .122, .150, .200, .30], [1.421, 1.421, 1.474, 1.474, 1.372, 1.330, 1.312, 1.308])
 
-    def hmass(P):
-        u, z_ = huv(P)
-        lk = locks(u, z_, .022, 5)
-        rg = np.maximum(np.interp(P[:, 1], *ZL).astype(F) - P[:, 2] - .012 * lk, -.082 - .30 * (P[:, 2] - 1.55) - P[:, 1])
-        return smax(np.maximum(f.base(P) - .011 - .008 * (lk - .5), P[:, 2] - 1.68), rg, .010)
-    rnd, IT = random.Random(8), []
-    for row, (n, z0, r0) in enumerate(((15, 1.545, .0165), (12, 1.505, .0150))):
-        for i in range(n):
-            a = 112 + 136 * (i + .5) / n + rnd.uniform(-4, 4)
-            l, w, o = rnd.uniform(.80, 1.20), rnd.uniform(-7, 7), rnd.uniform(.012, .030)
-            IT.append(([surf(a, z0, .004), surf(a + w * .4, z0 - .034 * l, .012), surf(a + w, z0 - .062 * l, .010), surf(a + w * 1.6, z0 - .082 * l, o)], [r0 * .6, r0, r0 * .75, .0014]))
-    for s in (1, -1):                                                                                # temples, swept back over the ears
-        for i in range(5):
-            a, z0, l = 52 + 12 * i, 1.592 + .004 * i, rnd.uniform(.85, 1.15)
-            IT.append(([surf(s * a, z0, .002), surf(s * (a + 9 * l), z0 - .022, .013), surf(s * (a + 19 * l), z0 - .036, .015), surf(s * (a + 29 * l), z0 - .040, .026)], [.008, .0135, .011, .0014]))
-        for i in range(3):
-            IT.append(([surf(s * (66 - 5 * i), 1.555, .002), surf(s * (68 - 5 * i), 1.520, .010), surf(s * (66 - 6 * i), 1.488 - .006 * i, .009), surf(s * (62 - 6 * i), 1.462 - .008 * i, .006)], [.008, .012, .010, .0014]))
-    HL = Locks(IT, 4, (0, .02, 1.52), k=.004)
-    BR = f.brows([(.012, 1.543, .0120), (.050, 1.559, .0185), (.096, 1.580, .0180), (.136, 1.584, .0065)], .018, wd=.0100, lift=.007)
+    def hreg(P):
+        n = .0050 * (vnoise(P, (60, 60, 40), 4) - .5) + .0020 * (vnoise(P, (160, 160, 60), 6) - .5)
+        return np.maximum(np.interp(P[:, 2], *YF).astype(F) - P[:, 1], np.interp(P[:, 1], *ZL).astype(F) - P[:, 2]) + n
+    huv = lambda P: ((np.arctan2(P[:, 0], -(P[:, 1] - .04)) * F(.235) + F(.35) * (P[:, 2] - 1.5) * np.tanh(P[:, 0] / .10)).astype(F), P[:, 2])
 
-    # ---- the striped cap, worn crooked
-    CC, CR = A(0, .010, 1.654), rotm(5, -5, 7)
+    def hair0(P):
+        u, v = huv(P)
+        return smax(base(P) - .0085 - .0034 * (locks(u, v, .017, 5) - .55), hreg(P), .006)
+    hair_det = lambda P: .0015 * strands(*huv(P), 6, 190, .07)
+
+    def hair_col(c):
+        r = hair_paint(HC, HC_LT, 3, .66)(c)
+        return dict(col=mix(r["col"], SK * A(.62, .47, .40), step(-.007, .002, hreg(c.P)) * .55), rough=r["rough"])
+
+    def brow(P):
+        q = mx(P)
+        lf = np.where(P[:, 0] > 0, .006, 0).astype(F)
+        U = np.stack([q[:, 0], P[:, 2] - lf * step(.05, .12, q[:, 0])], 1)
+        reg = polygon(U, [(.034, 1.482), (.034, 1.503), (.090, 1.531), (.155, 1.549), (.160, 1.513), (.100, 1.494)]) - .0060
+        lk = locks(U[:, 1] - .42 * U[:, 0], U[:, 0], .0165, 3)
+        return smax(np.maximum(patch(base, P, reg - .0015 * lk, .0255 + .0030 * lk, .015), P[:, 1] + .03), -.02 - base(P), .002)
+    brow_det = lambda P: .0010 * strands(P[:, 2] - .42 * X(P), X(P), 6, 190, .07)
+
+    # ---- the striped cap, pushed to one side
+    CC, CR = A(0, .037, 1.612), rotm(-1.5, -6.5, 0)
     cq = lambda P: (P - CC) @ CR
-    rr = lambda q: np.hypot(q[:, 0], q[:, 1] * .925)
+    TOP = .148
 
     def cap(P):
         q = cq(P)
-        r, z = rr(q), q[:, 2]
-        t = .128 - .10 * q[:, 1] - .022 * bell(np.hypot(q[:, 0] - .03, q[:, 1] - .02), 0, .085)
-        d = r - np.interp(z, [-.02, .035, .13], [.1770, .1755, .1620]).astype(F)
-        d = smax(d, z - t, .014) - crumple(P, .0060, bell(z, .072, .035), (8, 8, 24), 31) - .0026 * bell(r - .160 + .0 * z, 0, .010) * bell(z - t, 0, .012)
-        d = smin(d, smax(np.abs(r - .1770) - .0055, np.abs(z - .010) - .020, .006), .003)             # band
-        w = .070 * np.sqrt(np.clip(step(.02, -.15, q[:, 1]), 0, 1))
-        vz = z + .008 + .34 * (r - .177) + .9 * q[:, 0] ** 2
-        v = smax(smax(np.abs(vz) - .0055, r - .176 - w, .008), np.maximum(q[:, 1], .150 - r), .004)
-        return smin(smax(d, -.016 - z, .005), v, .006)
+        x = q[:, 0] + .018 * np.clip(q[:, 2] / TOP, 0, 1)                                            # the crown leans to his right
+        r, z = np.hypot(x, q[:, 1]), q[:, 2]
+        d = r - np.interp(z, [-.02, .03, .10, TOP], [.2090, .2080, .1960, .1830]).astype(F)
+        t = TOP - .0060 * bell(np.hypot(x - .03, q[:, 1] - .02), 0, .11) + .0035 * bell(r, .170, .010)
+        d = smax(d, z - t, .016) - crumple(P, .0055, bell(z, .085, .04), (7, 7, 22), 31)
+        d = smin(d, smax(np.abs(r - .2085) - .0055, np.abs(z - .012) - .021, .006), .003)            # band
+        w = .082 * np.sqrt(np.clip(step(-.02, -.19, q[:, 1]), 0, 1))
+        vz = z - .006 + .56 * (r - .208) + 1.6 * np.clip(r - .208, 0, 1) ** 2
+        v = smax(smax(np.abs(vz) - .0085, r - .207 - w, .012), np.maximum(np.maximum(q[:, 1] + .01, .180 - r), np.abs(q[:, 0]) - .2125), .006)
+        return smin(smax(d, -.012 - z, .006), v, .008)
 
     def under_cap(d, P):
-        """Hair and brows stay inside the cap and below its peak."""
         q = cq(P)
-        r = rr(q)
-        return smax(d, np.minimum(q[:, 2] + .011 + .020 * step(.03, -.04, q[:, 1]) + .30 * np.clip(r - .177, 0, 1) * (q[:, 1] < 0), r - .162), .008)
-    hair = lambda P: under_cap(smin(hmass(P), HL(P), .006), P)
-    brow = lambda P: under_cap(BR[0](P), P)
-
-    CB = [(A(s * .1745, -.030, .010), A(s, -.17, 0)) for s in (1, -1)]
-    studs_ = lambda P: np.minimum.reduce([button(cq(P), c + n / np.sqrt((n ** 2).sum()) * F(.007), n, .0110, .0040) for c, n in CB])
-
-    def cap_uv(P):
-        q = cq(P)
-        return q, np.arctan2(q[:, 0], -q[:, 1]) * F(.175)
-
-    def capnum(P):
-        q, u = cap_uv(P)
-        U = np.stack([u - .004, q[:, 2] - .068 - .07 * u], 1)
-        return U, np.where(q[:, 1] < 0, np.maximum(np.abs(U[:, 0]) - .042, np.abs(U[:, 1]) - .0190) - .0012 * (vnoise(P, 160, 3) - .5), 9).astype(F)
+        r = np.hypot(q[:, 0], q[:, 1])
+        return smax(d, np.minimum(q[:, 2] + .006 + .56 * np.clip(r - .208, 0, 1) * (q[:, 1] < 0), r - .195), .006)
+    hair = lambda P: under_cap(hair0(P), P)
+    brow_ = lambda P: under_cap(brow(P), P)
+    SN = [front(cap, x, z) for x, z in ((-.158, 1.686), (.150, 1.722))]
+    snaps = lambda P: np.minimum.reduce([button(P, c + n * F(.001), n, .0095, .0038) for c, n in SN])
 
     def cap_paint(c):
         P = c.P
-        q, u = cap_uv(P)
+        q = cq(P)
+        x = q[:, 0] + .018 * np.clip(q[:, 2] / TOP, 0, 1)
+        r, u = np.hypot(x, q[:, 1]), np.arctan2(x, -q[:, 1]) * F(.20)
         z = q[:, 2] + .003 * (vnoise(P, 20, 4) - .5)
-        r = rr(q)
-        top = .128 - .10 * q[:, 1]
-        k = z / np.maximum(top, .05)
-        side = ((k > .24) & (k < .48)) | (k > .74)
-        on_top = step(.150, .146, r) * (z > .085)
-        lt = np.where(on_top > .5, np.sin((q[:, 0] + .012) * TAU / .078) > 0, side).astype(F)
+        lt = ((z > .036) & (z < .086)) | (z > .124)
+        rt = step(.166, .162, r) * (z > .11)                                                        # on top: light ring, dark ring, light, dark middle
+        lt = np.where(rt > .5, np.sin((np.hypot(x / 1.35, q[:, 1]) + .006) * TAU / .074) > .1, lt).astype(F)
         a, d = cloth(c, CREAM, hexc("#F2E9D4"), hexc("#8F8062"), 7, 1.2), cloth(c, COAL, hexc("#5B575A"), hexc("#131112"), 8, 1.2)
-        col = mix(d, a, lt)
         th = vnoise(P, (760, 760, 130), 1) + vnoise(P, (170, 170, 760), 2) - 1
-        col = col * (1 + .12 * th)[:, None]
-        for e in (.24, .48, .74):
-            ds = (k - e) * .125
-            col = mix(col, COAL * .5, bell(ds, 0, .0012) * .5 * (1 - on_top))
-            col = mix(col, hexc("#B7A888"), stitches(np.abs(ds) - .0045, u, .0092, .0011) * .55 * (1 - on_top))
-        vis = step(.180, .184, r) * (z < .02)
-        lc = mix(leather(c, hexc("#262122"), hexc("#7D6A58"), 5), hexc("#3A3231") * (.75 + .5 * fbm(P, 22, 3, 5))[:, None], .72)
-        lc = mix(lc, hexc("#7D6A58"), np.clip(c.edge * .7, 0, 1))
-        col = mix(col, mix(lc, hexc("#B59B72"), stitches(np.abs(r - .176 - .070 * np.sqrt(np.clip(step(.02, -.15, q[:, 1]), 0, 1)) + .011) - .0004, u, .0092, .0012) * .8), vis)
-        U, d = capnum(P)
-        pc = hexc("#C9BC9C") * (.86 + .22 * fbm(P, 40, 3, 8))[:, None]
-        pc = mix(pc, hexc("#241F1D"), step(.0004, -.0006, digits(U, "0236", .0230, .0042)) * (.80 + .15 * vnoise(P, 60, 6)))
-        pc = mix(pc, hexc("#9A3A2A"), stitches(d + .0036, U[:, 0] + U[:, 1], .0066, .0009) * .85)
-        col = mix(mix(col, COAL * .4, bell(d, .0018, .0026) * .8), pc, step(.0008, -.0008, d))
-        st = step(.48, .66, fbm(P, 13, 3, 17))
-        col = mix(col, hexc("#7A5A36"), st * .32)
-        return dict(col=grime(col, c, np.full(len(P), .14, F), hexc("#5E4A34"), 20), rough=mix(F(.9), F(.6), vis))
-    cap_det = lambda P: twill(P) + .0015 * step(.0010, -.0010, capnum(P)[1])
+        col = mix(d, a, lt) * (1 + .12 * th)[:, None]
+        for e in (.036, .086, .124):
+            col = mix(col, COAL * .5, bell(z - e, 0, .0012) * .5 * (1 - rt))
+            col = mix(col, hexc("#B7A888"), stitches(np.abs(z - e) - .0050, u, .0092, .0011) * .55 * (1 - rt))
+        sm = np.where(q[:, 1] > 0, np.abs(x), 9)                                                    # seam at the back
+        col = mix(col, COAL * .4, bell(sm, 0, .0016) * .7 * (1 - rt))
+        w = .082 * np.sqrt(np.clip(step(-.02, -.19, q[:, 1]), 0, 1))
+        vis = step(.2145, .2175, r) * (z < .02)
+        lc = mix(hexc("#2B2A2E") * (.75 + .5 * fbm(P, 22, 3, 5))[:, None], hexc("#77706C"), np.clip(c.edge * .8, 0, 1))
+        lc = mix(lc, hexc("#A59A84"), stitches(np.abs(r - .207 - w + .013) - .0004, u, .0092, .0012) * .8)
+        col = mix(col, lc, vis)
+        st = step(.50, .68, fbm(P, 13, 3, 17)) + step(.80, .88, vnoise(P, 34, 23)) * .8
+        col = mix(col, hexc("#7A5A36"), np.clip(st, 0, 1) * .28)
+        return dict(col=grime(col, c, np.full(len(P), .10, F), hexc("#5E4A34"), 20), rough=mix(F(.9), F(.55), vis))
+    cap_det = lambda P: twill(P)
 
-    # ---- lure stuck in the cap: hook, red thread, feathers
-    LP_ = A(.147, -.108, .052)
-    LB = basis(A(.80, -.60, .05), (.28, 0, 1))
-    lq = lambda P: (cq(P) - LP_ - LB[:, 1] * F(.008)) @ LB
-
-    def hook(P):
-        q = lq(P)
-        d = cone(q, (0, 0, .012), (0, 0, -.018), .0024, .0024)
-        d = np.minimum(d, np.maximum(torus(np.stack([q[:, 0] - .011, q[:, 2] + .018, q[:, 1]], 1), (0, 0, 0), .011, .0024), q[:, 2] + .018))
-        return np.minimum(d, np.minimum(cone(q, (.022, 0, -.018), (.022, 0, -.004), .0024, .0007), cone(q, (.022, 0, -.006), (.017, 0, -.011), .0015, .0006)))
-    fth = lambda P, x, a, l, w: (lambda q: smax(np.abs(q[:, 1] - 1.6 * q[:, 2] ** 2) - .0016, np.abs(q[:, 0]) - w * np.sqrt(np.clip(1 - ((q[:, 2] - l * .5) / (l * .5)) ** 2, 0, 1)) * (.8 + .3 * vnoise(q, (30, 1, 260), 3)), .002))(
-        (lq(P) - A(x, .001, .010)) @ rotm(0, a, 0))
-    LURE = [(hook, lambda c: T.metal(c, **STEEL)), (lambda P: ell(lq(P), (0, 0, .010), (.0052, .0052, .0085)), flat(hexc("#A8281E"), .6)),
-            (lambda P: fth(P, 0, -16, .066, .010), flat(hexc("#C9552E"), .8)), (lambda P: fth(P, .001, 6, .076, .011), flat(hexc("#2F5F66"), .8)), (lambda P: fth(P, .002, 28, .058, .009), flat(hexc("#E4D9BC"), .8))]
-
-    # ---- fish bone in the corner of the mouth
-    M0 = front(f.head, .040, float(f.MZ(.040)))[0]
-    e1 = A(.50, -.84, -.20) / math.sqrt(.50 ** 2 + .84 ** 2 + .20 ** 2)
-    e2 = A(0, 0, 1) - e1 * F(e1[2])
-    e2 = e2 / np.sqrt((e2 ** 2).sum())
-    MB = np.stack([e1, e2, np.cross(e1, e2)], 1)
-
-    def bone(P):
-        q = (P - M0 + e1 * F(.012)) @ MB
-        d = cone(q, (0, 0, 0), (.098, .006, 0), .0030, .0024)
-        for i in range(5):
-            x, l = .030 + .013 * i, .021 - .0028 * i
-            for s in (1, -1):
-                d = np.minimum(d, cone(q, (x, .0005 * i, 0), (x + .008, s * l + .0005 * i, 0), .0021, .0012))
-        tl = polygon(q[:, :2], [(.094, .006), (.122, .026), (.114, .006), (.120, -.014)])
-        return np.minimum(d, smax(tl, np.abs(q[:, 2]) - .0022, .0015))
-    bone_p = lambda c: dict(col=mix(hexc("#E9DFC4"), hexc("#A08A62"), step(.45, .75, fbm(c.P, 60, 2, 4))), rough=.55)
-
-    # ---- a garfish in the chest pocket
-    PK = [(-.156, .952), (-.062, .947), (-.060, .877), (-.084, .860), (-.132, .864), (-.154, .884)]
-    PF = [(-.160, .961), (-.058, .956), (-.060, .934), (-.109, .919), (-.158, .939)]
-    G0, GN = front(solid, -.104, .950)
-    GB = basis(GN, (-.14, 0, 1))
-
-    def gq(P):
-        q = (P - G0 - GN * F(.0010)) @ GB
-        q[:, 1] -= .20 * np.clip(q[:, 2], 0, None)                                                 # leans out of the pocket, clear of the chest
-        return q
-
-    def gar(P):
-        q = gq(P)
-        z = q[:, 2]
-        w = np.interp(z, [-.05, .02, .050, .066, .076], [.0155, .0165, .0150, .0095, .0060]).astype(F)
-        d = (np.hypot(q[:, 0] / w, q[:, 1] / (w * .72)) - 1) * w * .72
-        d = smax(np.maximum(d, -.022 - z), z - .078, .004)
-        d = smin(d, cone(q, (-.0030, 0, .070), (-.0045, 0, .126), .0052, .0012), .004)
-        d = smin(d, cone(q, (.0035, 0, .068), (.0095, 0, .116), .0048, .0012), .004)
-        return np.minimum(d, sphere(q, (.0005, .0085, .0560), .0066))
-
-    def gar_paint(c):
-        q = gq(c.P)
-        s = q[:, 0] / .0155
-        col = mix(hexc("#D3D8D2"), hexc("#3F7A78"), step(.25, -.35, s + .3 * (vnoise(c.P, 120, 3) - .5)))
-        col = mix(col, hexc("#1F3E48"), step(-.45, -.9, s))
-        col = mix(col, hexc("#7FB3A6"), bell(s, .05, .10) * .7)
-        col = mix(col, hexc("#24484C"), bell(np.hypot(q[:, 0] - .016, q[:, 2] - .040), .017, .0014) * .8 * (q[:, 1] > 0))      # gill
-        col = mix(col, col * .55, step(.55, .8, np.abs(np.sin(q[:, 2] * 900)) * np.abs(np.sin(q[:, 0] * 900 + 1))) * (q[:, 2] < .04) * .5)
-        e = np.hypot(q[:, 0] - .0005, q[:, 2] - .0560)
-        on = (np.abs(norm(q - A(.0005, .0085, .0560)) - .0066) < .002) & (q[:, 1] > .006)
-        ec = np.where((e < .0030)[:, None], hexc("#0E0E10"), hexc("#D9B545"))
-        ec = np.where((np.hypot(q[:, 0] + .001, q[:, 2] - .0578) < .0011)[:, None], hexc("#FFFFFF"), ec)
-        return dict(col=np.where(on[:, None], ec, col), rough=np.where(on, .12, .28).astype(F), metal=np.where(on, 0, .25).astype(F))
-
-    # ---- on the belt: a float on a line, a coil of rope
-    B1, N1 = front(under, -.128, .640)
-    O1 = B1 + N1 * F(.030) + A(0, 0, -.070)
-    line = curve([B1 + N1 * F(.020) + A(.004, 0, .035), B1 + N1 * F(.026) + A(-.004, 0, -.005), O1 + A(0, 0, .036)], 5)
-    flt = lambda P: np.minimum(ell(P, tuple(O1), (.0245, .0245, .0270)), np.minimum(cone(P, tuple(O1 + A(0, 0, -.040)), tuple(O1 + A(0, 0, .036)), .0042, .0042), np.minimum.reduce([cone(P, tuple(u), tuple(v), .0017, .0017) for u, v in zip(line, line[1:])])))
-
-    def flt_paint(c):
-        q = c.P - O1
-        r = norm(q)
-        col = np.where((q[:, 2] > .001)[:, None], RED_, hexc("#E3DAC4")) * (.85 + .25 * fbm(c.P, 60, 2, 3))[:, None]
-        col = np.where((np.abs(q[:, 2] - .001) < .0022)[:, None], COAL, col)
-        col = np.where(((r > .0285))[:, None], hexc("#8A6A44"), col)
-        return dict(col=mix(col, hexc("#6A5037"), step(.55, .75, vnoise(c.P, 90, 7)) * .5), rough=.38)
-    B2, N2 = front(under, .150, .632)
-    RQ = basis(N2)
-    rp = []
-    for i, (dx, dz, w, h) in enumerate(((0, 0, .034, .052), (.006, -.004, .040, .058), (-.005, -.002, .029, .050))):
-        rp.append(np.array([B2 + N2 * F(.018 + .0075 * i) + RQ @ A(dx + w * math.sin(t), 0, -.030 + dz + h * math.cos(t)) for t in np.linspace(0, TAU, 26)], F))
-    wrap = np.array([B2 + N2 * F(.024) + RQ @ A(.034 * math.sin(t) * 1.02, .017 * math.cos(t), -.012 + .0055 * t / TAU * 2 - .004) for t in np.linspace(0, TAU * 2.6, 44)], F)
-    rope_ = lambda P: np.minimum.reduce([T.cord(P, C, .0062, .017, 3) for C in rp] + [T.cord(P, wrap, .0052, .017, 3)])
-    rope_p = lambda c: dict(col=mix(hexc("#7A6238"), hexc("#D9C08C"), np.clip(c.h * 0 + fbm(c.P, (120, 120, 120), 2, 4), 0, 1)), rough=.92)
-
-    # ---- tattoos: a garfish along the left forearm, a hook on the right; a rag tied round the left wrist
-    def arm_uv(P, s):
-        n = "Left" if s > 0 else "Right"
-        a, e, w = J[n + "Arm"], J[n + "ForeArm"], J[n + "Hand"]
-        x = P[:, 0] * s
-        xs = [a[0] * s, e[0] * s, w[0] * s]
-        return x, np.arctan2(P[:, 1] - np.interp(x, xs, [a[1], e[1], w[1]]), P[:, 2] - np.interp(x, xs, [a[2], e[2], w[2]]))
-
-    def needle(U):
-        x, y = U[:, 0], U[:, 1] - .004 * np.sin(U[:, 0] * 40)
-        w = np.interp(x, [-.070, -.050, .010, .034, .046], [.003, .0075, .0105, .0085, .003]).astype(F)
-        bd = np.where((x > -.070) & (x < .046), np.abs(y) - w, 9)
-        o = np.abs(np.minimum(bd, polygon(np.stack([x, y], 1), [(-.066, 0), (-.090, .016), (-.082, 0), (-.090, -.016)]))) - .0013
-        for s in (1, -1):
-            o = np.minimum(o, polyline(np.stack([x, y], 1), [(.044, s * .0022), (.082, s * .0062)])[0] - .0012)
-        o = np.minimum(o, np.hypot(x - .034, y - .002) - .0024)
-        o = np.minimum(o, np.where((bd < 0) & (x < .022), np.maximum(np.abs((x / .0075) % 1 - .5) * .0075 - .0007, y), 9))
-        return np.minimum(o, polygon(np.stack([x, y], 1), [(-.044, .008), (-.030, .010), (-.046, .020)]))
-
-    def hookt(U):
-        x, y = U[:, 0], U[:, 1]
-        o = np.maximum(np.abs(np.hypot(x - .020, y) - .016) - .0024, .020 - x)
-        o = np.minimum(o, np.maximum(np.abs(y - .016) - .0024, np.abs(x + .010) - .030))
-        o = np.minimum(o, np.maximum(np.abs(y + .016) - .0022, np.abs(x - .012) - .008))
-        o = np.minimum(o, polygon(U, [(.004, -.018), (-.004, -.016), (.010, -.008)]))
-        return np.minimum(o, np.abs(np.hypot(x + .045, y - .016) - .005) - .0019)
-
-    def ink(P):
-        i = np.zeros(len(P), F)
-        for s, fn, x0, v0 in ((1, needle, .600, -.022), (-1, hookt, .600, -.020)):
-            m = np.where((P[:, 0] * s > .43) & (X(P) < .73))[0]
-            if len(m):
-                x, a = arm_uv(P[m], s)
-                i[m] = step(.0008, -.0008, fn(np.stack([x - x0, a * .055 - v0], 1).astype(F)))
-        return i
-    WX, WW = .7080, .0230
-
-    def rag(P):
-        d, u = tape(P, WX, WW, 1, 2)
-        return d + .0015 * (vnoise(P, 60, 4) - .5), u
-
-    def skin_extra(c, r):
-        P = c.P
-        col = mix(r["col"], INK, ink(P) * (.74 + .24 * vnoise(P, 90, 6)) * .78)
-        q = axes(P)
-        tip = bell(norm(q - A(-.002, -.066, -.010)), 0, .034)
-        col = mix(col, col * A(1.04, .78, .72), tip * .5)
-        d, u = rag(P)
-        on = step(.0010, -.0010, d)
-        x = X(P) - WX
-        lay = np.abs(((x + .20 * u) / .0150) % 1 - .5)
-        w = cloth(c, hexc("#CDBE9E"), hexc("#EFE5CB"), hexc("#7E6E4E"), 9)
-        w = mix(w, hexc("#5E4E36"), step(.40, .49, lay) * .75)
-        w = mix(w, hexc("#8E2F22"), step(.55, .75, fbm(P, 34, 3, 21)) * .35)
-        col = mix(col, SK * A(.50, .36, .30), bell(d, .003, .003) * .6)
-        c.skin = c.skin * (1 - on)
-        return dict(col=mix(col, w, on), rough=mix(np.broadcast_to(r["rough"], (len(P),)), F(.9), on))
-    rag_h = lambda P: .0024 * step(.5, .0, np.abs(((X(P) - WX + .20 * rag(P)[1]) / .0150) % 1 - .5)) * step(.0010, -.0010, rag(P)[0])
-
-    col0 = collar(solid, (.102, .112), ((.046, 1.216), (.104, 1.202), (.152, 1.122), (.112, 1.074), (.078, 1.094), (.056, 1.135)), 1.184, .042, tip=-.05)
-    coll = lambda P: smax(col0(P), np.where(P[:, 1] > .06, X(P) - .132 - .45 * (1.170 - P[:, 2]), -1).astype(F), .010)
     # ================================================================ parts
-    CARD = Card(ch, solid, .106, .930, .0125, roll=5)
-    ch.carrier(lambda P: b.solid(P), ((-.66, -.40, .10), (.66, .40, 1.38)), 12, bone_mix=follow_card(CARD.C))
-    f.parts(ch, f.paint(SK, nred=.85, nc=tuple(NT + A(0, -.028, 0)), blush=.34, shadow=.42, beard_line=1.43, lid_col=hexc("#8E5648"), lid_a=.5, extra=head_extra, red=hexc("#BE4632")), hexc("#5A3A22"),
-            (brow, BR[1]), hair_paint(HB_ * .8, HB_LT * .8, 3), (.0, -1, .0), veins=.6, tris=4600)
-    for p in ch.parts:
-        if p.name == "head":
-            p.box = ((-.30, -.36, 1.22), (.30, .27, 1.80))
-    ch.add(Part("hair", hair, ((-.25, -.16, 1.36), (.25, .29, 1.70)), HL.paint(HB_, HB_LT, 1, .60), 3200, HL.detail(hmass, huv), "Head", .0034, uv=1.1, shade=.7))
-    ch.add(Part("cap", cap, ((-.24, -.30, 1.55), (.24, .24, 1.83)), cap_paint, 2600, cap_det, "Head", .0036, smooth=2, uv=1.2))
-    many(ch, "lure", LURE + [(studs_, lambda c: T.metal(c, hexc("#A98A55"), hexc("#4E3A1E"), hexc("#E9D3A0"), 2, .4))], ((-.24, -.24, 1.58), (.30, .06, 1.80)), 1100, "Head", .0021, cast=False, hide=False, uv=1.4)
-    many(ch, "bone", [(bone, bone_p)], (tuple(M0 - .15), tuple(M0 + .15)), 700, "Head", .0019, cast=False, hide=False, uv=1.4)
-    neck_part(ch, b, SK, 600, z=(1.10, 1.36))
-    ch.add(Part("vest", vest, ((-.18, -.20, .89), (.18, .18, 1.21)), vest_paint, 1100, lambda P: twill(P, .7), None, .0045, smooth=4))
-    ch.add(Part("suit", suit, ((-.45, -.26, .64), (.45, .30, 1.27)), suit_paint, 5200, suit_det, None, .0046, smooth=4, uv=1.1))
-    ch.add(Part("collar", coll, ((-.24, -.24, .98), (.24, .28, 1.28)),
-                lambda c: dict(col=mix(suit_paint(c)["col"], OR_DK * .9, 0), rough=.87), 850, lambda P: twill(P), None, .0040, smooth=4, uv=1.1))
+    PK = [(-.186, .968), (-.082, .964), (-.080, .892), (-.096, .872), (-.168, .876), (-.184, .896)]
+    PF = [(-.189, .984), (-.079, .980), (-.081, .950), (-.133, .930), (-.187, .954)]
+    CARD = Card(ch, solid, .128, .930, .0125, roll=2)
+    ch.carrier(lambda P: smin(smin(b.torso(P), b.neck(P), .05), smin(b.legs(P), b.arms(P, (.070, .070, .064, .056, .056, .050, .042)), .05), .04), ((-.66, -.40, .10), (.66, .40, 1.38)), 12, bone_mix=follow_card(CARD.C))
+    ch.add(Part("head", head, ((-.33, -.33, 1.15), (.33, .30, 1.76)), head_paint, 5200, head_det, "Head", .0040, uv=1.35, shade=.85))
+    ch.add(Part("eyes", lambda P: sphere(mx(P), E, ER), ((-.17, -.21, 1.37), (.17, -.07, 1.51)), T.paint_eye(hexc("#3B2417"), E, ER, (-.06, -1, .24), veins=.30, pupil=10.5), 700, None, "Head", .0044, uv=1.7, shade=.35, brush=.2, cast=False))
+    ch.add(Part("brows", brow_, ((-.20, -.25, 1.45), (.20, -.05, 1.58)), hair_paint(HC * .72, HC_LT * .52, 3), 1200, brow_det, "Head", .0030, uv=1.1, shade=.5, cast=False))
+    ch.add(Part("hair", hair, ((-.27, -.08, 1.28), (.27, .31, 1.68)), hair_col, 3000, hair_det, "Head", .0042, uv=1.1, shade=.6))
+    ch.add(Part("cap", cap, ((-.27, -.31, 1.52), (.27, .29, 1.81)), cap_paint, 2800, cap_det, "Head", .0044, smooth=2, uv=1.1))
+    many(ch, "snaps", [(snaps, lambda c: T.metal(c, hexc("#6A6660"), hexc("#26241F"), hexc("#B8B2A4"), 2, .4))], ((-.22, -.22, 1.64), (.22, .0, 1.76)), 160, "Head", .0022, cast=False, hide=False, uv=1.2)
+    ch.add(Part("neck", lambda P: smax(skin_(P) - F(.0008), np.abs(P[:, 2] - 1.215) - .105, .003), ((-.16, -.12, 1.09), (.16, .22, 1.34)), lambda c: dict(col=T.skin(c, SK, 3), rough=.52), 700, None, None, .0045, smooth=3, shade=.35, hide=False))
+    ch.add(Part("vest", vest, ((-.17, -.20, .85), (.17, .18, 1.27)), vest_paint, 1300, lambda P: twill(P, .7), None, .0045, smooth=4))
+    ch.add(Part("suit", suit, ((-.52, -.24, .65), (.52, .34, 1.22)), suit_paint, 6000, suit_det, None, .0050, smooth=4, uv=1.1))
+    clb = lambda P: smin(b.torso(P), sleeve(P), .04)
+    col0 = collar(clb, (.112, .122), ((.076, 1.206), (.128, 1.196), (.166, 1.128), (.138, 1.024), (.062, 1.098), (.068, 1.160)), 1.176, .028, by=.05, lift=.0100, half=.0066)
+    coll = lambda P: smax(col0(P), np.where(P[:, 1] > .05, X(P) - .165, -1).astype(F), .012)
+    ch.add(Part("collar", coll, ((-.24, -.20, .98), (.24, .30, 1.26)), lambda c: dict(col=orange(c, 5, .07), rough=.87), 950, lambda P: twill(P), None, .0042, smooth=4, uv=1.1))
     ze = lambda z: np.maximum(edge(z), .0025)
-    zf, zp = zipper(solid, ze, .70, 1.10)
-    P0, PN = front(solid, 0, .990)
+    zf, zp = zipper(solid, ze, .712, 1.10)
+    P0, PN = front(solid, 0, .930)
     PB = basis(PN)
-    pull = lambda P: (lambda q: np.minimum(box(q, (0, .002, .004), (.0095, .0060, .0110), .004), np.maximum(box(q, (.002, .006, -.026), (.0080, .0024, .0200), .003), .0045 - np.hypot(q[:, 0] - .002, q[:, 2] + .038))))((P - P0 - PN * F(.004)) @ PB)
-    many(ch, "zipper", [(zf, zp), (pull, lambda c: T.metal(c, hexc("#A98A55"), hexc("#4E3A1E"), hexc("#E9D3A0"), 2, .4))], ((-.12, -.30, .69), (.12, .02, 1.11)), 620, None, .0026, uv=1.0, hide=False, cast=False)
-    many(ch, "pocket", pocket(solid, PK, PF, bulge=.008, seed=5), ((-.20, -.28, .84), (-.04, .0, .99)), 650, None, .0030, cast=False, uv=1.3)
-    many(ch, "fish", [(gar, gar_paint)], (tuple(G0 - A(.07, .08, .08)), tuple(G0 + A(.07, .05, .18))), 650, "Spine1", .0020, cast=False, hide=False, uv=1.5)
-    belt_p = lambda c: dict(col=mix(mix(leather(c, hexc("#33221A"), hexc("#8A6442"), 3), hexc("#C9A66B"), stitches(np.abs(c.P[:, 2] - BZ(c.P)) - .021, np.arctan2(c.P[:, 0], -c.P[:, 1]) * .2, .0105, .0014) * .8),
-                                    hexc("#0E0906"), step(.0050, .0038, np.hypot((X(c.P) - .070) % .024 - .012, c.P[:, 2] - BZ(c.P))) * (c.P[:, 1] < -.03) * (X(c.P) < .166) * (X(c.P) > .070)), rough=.5)
-    many(ch, "belt", [(belt, belt_p), (buckle, metal), (loops, suit_paint)], ((-.26, -.26, .59), (.26, .30, .78)), 1300, None, .0036, smooth=5, uv=1.0)
-    many(ch, "beltbits", [(flt, flt_paint), (rope_, rope_p)], ((-.26, -.30, .46), (.27, .06, .72)), 1900, "Hips", .0024, cast=False, hide=False, uv=1.2)
-    ch.add(Part("pants", pants, ((-.29, -.22, .15), (.29, .28, .71)), pants_paint, 2700, pants_det, None, .0050, smooth=4, uv=.95))
-    sock = lambda P: smax(np.hypot(X(P) - .163, P[:, 1] - .094) - .062 - .0025 * np.sin(P[:, 2] * 420) - crumple(P, .004, 1, (8, 8, 30), 6), np.abs(P[:, 2] - .165) - .050, .006)
-    ch.add(Part("sock", sock, ((-.26, .0, .10), (.26, .19, .22)), lambda c: dict(col=grime(mix(cloth(c, hexc("#C9BD9F"), hexc("#E9DFC6"), hexc("#7E7156"), 3), hexc("#8E3328"), step(-.1, .1, np.sin(c.P[:, 2] * TAU / .030))), c, np.full(len(c.P), .3, F)), rough=.92),
-                500, None, None, .0045, carry=False, uv=.8))
-    boot_part(ch, work_boot(hexc("#2D2725"), hexc("#83705C"), hexc("#3B322B"), clean=.12, lace=hexc("#B9A47C")), w=.072, l=.170, shaft=.084, top=.160)
-    real_arms(ch, b, SK, None, lambda c: dict(col=np.zeros((len(c.P), 3), F), rough=F(.8), metal=F(0)), skin_extra,
-              lambda P: rag_h(P) - .0009 * bell(norm(axes(P) - A(-.002, -.066, -.010)), 0, .034) * np.abs(np.sin(axes(P)[:, 0] / .0062 * math.pi)) ** 6, lambda P: 0 * P[:, 0],
-              lambda P: .0045 * step(.003, -.002, rag(P)[0]), xc=-1., x0=-2., shape=arm, dx=(.133, .078), hairy=.30)
+    pull = lambda P: (lambda q: np.minimum(box(q, (0, .003, .004), (.0125, .0075, .0135), .005), np.maximum(box(q, (.002, .007, -.033), (.0110, .0030, .0250), .004), .0055 - np.hypot(q[:, 0] - .002, q[:, 2] + .047))))((P - P0 - PN * F(.004)) @ PB)
+    many(ch, "zipper", [(zf, zp), (pull, lambda c: T.metal(c, *BRONZE, 2, .4))], ((-.13, -.24, .69), (.13, .02, 1.11)), 700, None, .0028, uv=1.0, hide=False, cast=False)
+    many(ch, "pocket", pocket(solid, PK, PF, bulge=.006, seed=5), ((-.22, -.24, .85), (-.05, .0, 1.01)), 700, None, .0032, cast=False, uv=1.3)
+
+    def belt_p(c):
+        P = c.P
+        h = np.minimum(np.hypot((P[:, 0] + .100) % .030 - .015, P[:, 2] - .676), 9)
+        on = step(.0052, .0040, h) * (P[:, 1] < -.03) * (((P[:, 0] > .060) & (P[:, 0] < .160)) | ((P[:, 0] < -.060) & (P[:, 0] > -.112)))
+        lc = mix(leather(c, hexc("#2E2320"), hexc("#7D6350"), 3), hexc("#322724") * (.8 + .4 * fbm(P, 24, 3, 6))[:, None], .5)
+        lc = mix(lc, hexc("#B59A6E"), stitches(np.abs(P[:, 2] - .676) - .0255, np.arctan2(P[:, 0], -(P[:, 1] - .06)) * .25, .0105, .0013) * .7)
+        return dict(col=mix(lc, hexc("#0C0807"), on), rough=.5)
+    many(ch, "belt", [(belt, belt_p), (tongue, belt_p), (keep, belt_p), (buckle, lambda c: T.metal(c, *BRONZE, 4, .38))], ((-.31, -.21, .60), (.31, .32, .75)), 1700, None, .0040, smooth=5, uv=1.0)
+    ch.add(Part("pants", pants, ((-.29, -.20, .14), (.29, .31, .71)), pants_paint, 4000, pants_det, None, .0052, smooth=4, uv=.95))
+    boot_part(ch, work_boot(hexc("#2B2829"), hexc("#5E5751"), hexc("#322E2F"), clean=.35, lace=hexc("#3E3936"), stitch=hexc("#8C8374"), l=.166), c=(.169, .018), w=.086, l=.166, shaft=.078, top=.175, toe=1.12, tris=2300)
+    real_arms(ch, b, SK, None, lambda c: dict(col=np.zeros((len(c.P), 3), F), rough=F(.8), metal=F(0)), lambda c, r: r, lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0],
+              xc=-1., x0=-2., shape=arm, dx=(.133, .078), hairy=.14)
     flatten_collapsed(ch)
     return ch
 

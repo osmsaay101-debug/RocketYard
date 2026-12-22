@@ -56,22 +56,23 @@ V = dict(on=(1, (.42, -1, .10), (0, 0, .90), 1.98, .62), yan=(1, (1, -.06, .05),
          yuz=(0, (.42, -1, .02), (0, -.06, 1.51), .66, 1), profil=(0, (1, -.10, .03), (0, -.06, 1.51), .66, 1), ense=(0, (-.6, 1, .25), (0, .0, 1.52), .66, 1), duz=(0, (0, -1, .0), (0, -.06, 1.51), .66, 1),
          detay_ust=(0, (.10, -1, .10), (0, -.10, 1.0), .56, 1), detay_el=(0, (.25, -.75, .8), (.68, .05, 1.05), .56, 1), detay_kemer=(0, (.15, -1, .08), (0, -.10, .62), .56, 1), detay_bot=(0, (.35, -1, .30), (0, -.02, .20), .56, 1),
          grup=(1, (.25, -1, .07), (0, 0, .90), 2.02, 1.75))
+WHO = OP.get("kim", "zargana")
 have = None
 for n in [a for a in AR if a in V]:
     idle, d, tg, h, wh = V[n]
-    want = "grup" if n == "grup" else idle
+    want = "grup" if n == "grup" else (WHO, idle)
     if want != have:
         for o in [o for o in sc.objects if o.type == "MESH"]:
             bpy.data.objects.remove(o, do_unlink=True)
         if n == "grup":
             put("eski", -1.05), put("zargana", 0), put("koca", 1.08)
         else:
-            put("zargana", 0, idle)
+            put(WHO, 0, idle)
         have = want
     d = Vector(d).normalized()
     big = max(h, h * wh)
     cam.location = Vector(tg) + Vector((.0325, 0, 0)) + d * big * 70 / 36
     cam.rotation_euler = (-d).to_track_quat("-Z", "Y").to_euler()
     sc.render.resolution_x, sc.render.resolution_y = int(PX * wh), PX
-    sc.render.filepath = os.path.join(S, n + ".png")
+    sc.render.filepath = os.path.join(S, ("" if WHO == "zargana" else WHO + "_") + n + ".png")
     bpy.ops.render.render(write_still=True)

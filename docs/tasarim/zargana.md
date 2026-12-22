@@ -23,19 +23,30 @@ Koca'nın modelinden çıkarıldı; yeni karakterlerde ölçü budur.
 
 Gerçekçilik hedef değil; hedef oyunun kendi stilinde detay.
 
-## Zargana'da ne kaldı, ne değişti
-**Eski modelden kalanlar:** çizgili kasket, kırmızı top burun, kalın çatık kaş, asık surat, büyük kulak, çizgili fanila, yarım açık fermuar, kemer, diz yamaları, kıvrık kol ve paça.
+## Zargana: aynı adam, yeni kalite
+**İlk konsept reddedildi (2026-12-23):** gövdeyi inceltmiş, yüzü ve burnu uzatmış, balıkçı eşyaları eklemiştim. Kullanıcı: "çok orantısız, eskisine hiç benzemiyor, eskisinin yeni bir versiyonunu istiyorum."
 
-**X ile gelenler:**
-- Adına uygun olarak daha ince gövde, uzun yüz. Burun uzadı, top ucunda duruyor.
-- Balıkçı hikâyesi: ağzında kılçık, kasketinde olta iğnesi ve tüyler, cebinde zargana, kemerinde şamandıra ve ip, kolunda zargana dövmesi, bileğinde sargı.
-- Numarası 0236 (kasketinde ve sırtında).
+**Kural:** Oran, yüz ve kıyafet eski modelden ölçülür; X yalnızca detay ve malzeme katar. Yeni eşya ya da hikâye eklenmez.
+
+![](../img/g63/zargana_eski_yeni.jpg)
+
+| Aynı kalan | Yenilenen |
+| :--- | :--- |
+| Boy, gövde, kafa ve bacak ölçüleri | Dikişli, solmuş, kirli kumaş ve kırışıklar |
+| Yana eğik çizgili kasket, iki çıtçıt | Kumaş dokusu, dikişler, tepede halka çizgiler |
+| Top burun, düz çatık kaş, yarı kapalı göz, asık ağız | Gözenek, göz torbası, yüz kırışıkları, kirli sakal |
+| Saç çizgisi ve favoriler | Tel tel yontulmuş saç ve kaş |
+| Yarım açık fermuar, çizgili fanila, cep, boş kart, kemer | Metal fermuar ve toka, deri kemer, dikişli cep |
+| Diz yamaları, kıvrık kol ve paça, koyu botlar | Dikişli yama, bağcık, çamurlu taban |
+
+**Bilerek farklı olan:** kollar ve eller Koca ile aynı (kol açıklığı eskisinden yaklaşık 5 cm fazla), böylece aletler ve hareketler ortak kalır.
 
 ![](../img/g63/zargana_konsept.jpg)
 
 ## Teknik
-- İskelet, kol boyu ve eller Koca ile aynı. Bekleme hareketinde bakıldı, öbür hareketlerde bakılmadı.
-- Yaklaşık 64.700 üçgen; Koca 54.241. Oyuna girerse azaltılmalı.
-- Kafa lambası denenmedi: kasketin üstüne nasıl oturacağı ayrıca çözülecek.
-- Birinci şahıs kolları yok.
+- Dış hattın eski modelle örtüşmesi: önden %91, yandan %96. Ölçen betik: `Tools/Blender/compare_zargana_g63.py`.
+- İskelet Koca ile aynı. Yalnızca bekleme hareketinde bakıldı.
+- 62.667 üçgen; Koca 54.241. Oyuna girerse azaltılmalı.
+- Kafa lambasının kasketle nasıl duracağı çözülmedi. Birinci şahıs kolları yok.
+- Siperliğin yanında dikiş çizgisi kısa bir yerde kopuyor; son modelde düzeltilecek.
 - Betikler: `Tools/Blender/sketch_zargana_g63.py` (model), `Tools/Blender/sketch_zargana_sheet_g63.py` (resimler). Yalnızca `Saved/G63` içine yazarlar.
