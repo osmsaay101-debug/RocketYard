@@ -2375,14 +2375,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir: görünüşlerin dağılımı, sonradan katılan, gemide gezme, alışveriş, zar, kalkış).
 
-- [ ] **G-51** Gizli kaya kapı kolla kapansın, roketi gösteren tabela yenilensin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-51-gizli-kapi
-  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveSecretDoor.*`, `Content/Art/Cave/SM_SecretDoor_ClueBoard`, `Map_Island_Main` (yalnızca tabela), `Tools/Blender`, `Tools/UE5`.
+- [ ] **G-51** Gizli kaya kapı kolla kapansın, roketi gösteren tabela kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-51-gizli-kapi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveSecretDoor.*`, `Content/Art/Cave/SM_SecretDoor_ClueBoard` (silinir), `Map_Island_Main`, `Tools/Blender`, `Tools/UE5`.
   - **Sorun:** (2026-12-22, kullanıcı) Gizli kapı açılıyor ama kapanmıyor: açıkken kol çekilince kapanma süresi baştan başlıyor. Roketi gösteren tabela kötü görünüyor.
-  - **Yapılacak:** Kapı açıkken fener ya da içerideki kol çekilince kapı kapanır; yolda biri varsa yol boşalınca kapanır. Kendi kendine kapanma kalır. Tabela yeniden yapılır.
+  - **Yapılacak:** Kapı açıkken fener ya da içerideki kol çekilince kapı kapanır; yolda biri varsa yol boşalınca kapanır. Kendi kendine kapanma kalır. Tabela haritadan ve projeden kalkar (kullanıcı kararı).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tabela oyun motorundan alınan resimde düzgün görünüyor ve kapıyı gösteriyor.
+    - [x] Derleme geçiyor.
+    - [x] Tabela haritada ve projede yok (kaydedilen harita yeniden açılıp resimle bakıldı).
     - [ ] Oyunda denendi (host ve misafir: iki koldan açma ve kapama, kapanırken arada durma, kendi kendine kapanma).
+  - ⚠️ Kısmen: kod derlendi, tabela kalktı; oyunda denenmedi (iki koldan kapama, yolda biri varken bekleme, misafir). Kendi kendine kapanma 12 saniyeden 8 saniyeye indi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
