@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
 #include "Player/CH_Prisoner.h"
 #include "DormFixture.generated.h"
 
@@ -41,8 +42,26 @@ enum class EDormSound : uint8
 	Plop,
 	Fart,
 	TapSqueak,
-	Paper,
 	LampClick
+};
+
+/** G-57: a toilet paper roll. Only the server changes it; the turning and the hanging sheet are played from it on every machine */
+USTRUCT()
+struct FDormPaperRoll
+{
+	GENERATED_BODY()
+
+	/** How often it can still be torn, 0 = only the cardboard is left */
+	UPROPERTY()
+	uint8 TearsLeft = 0;
+
+	/** Paper runs off or hangs down */
+	UPROPERTY()
+	bool bOut = false;
+
+	/** Server time at which the roll began to turn; it stops by itself SpinSeconds later */
+	UPROPERTY()
+	double OutSince = 0.0;
 };
 
 /**
@@ -54,6 +73,7 @@ UCLASS()
 class ROCKETYARD_API ADormFixture : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
+	friend class FRYDormPaperTest;
 
 public:
 	ADormFixture();
@@ -73,7 +93,7 @@ public:
 	/** His own machine only, what [E] does for somebody on a bed or a toilet: the paper roll he looks at, else his own seat (get up) */
 	static ADormFixture* UsableFromSeat(const ACH_Prisoner* Prisoner);
 
-	/** G-56, server: tears paper off the roll that belongs to the toilet he sits on */
+	/** G-56, server: uses the roll that belongs to the toilet he sits on */
 	static void UsePaperFromSeat(ACH_Prisoner* Prisoner);
 
 	virtual void BeginPlay() override;
@@ -93,6 +113,29 @@ public:
 	float GetSeatViewPitch() const;
 
 	EDormFixture GetType() const { return Type; }
+
+	/** G-57, server: [E] on the roll. Lets it turn; when paper is out, tears that off */
+	void UsePaper();
+
+	/** G-57: from full to empty (every machine) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm|Paper", meta = (ClampMin = "1", ClampMax = "255"))
+	int32 TearsPerRoll = 8;
+
+	/** The roll turns this long when nobody tears the paper (s); the sound is as long */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm|Paper", meta = (ClampMin = "0.1"))
+	float SpinSeconds = 3.f;
+
+	/** How far the sheet hangs below the roll by then (cm); the roll is 72 cm above the floor */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm|Paper", meta = (ClampMin = "5", ClampMax = "68"))
+	float SheetLength = 58.f;
+
+	/** The end that always hangs out (cm) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm|Paper", meta = (ClampMin = "1"))
+	float SheetStub = 4.f;
+
+	/** A torn piece falls and is gone after this (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm|Paper", meta = (ClampMin = "0.05"))
+	float TornSeconds = 0.5f;
 
 	/** The tap stays open this long (s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Dorm")
@@ -125,6 +168,9 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_On, VisibleInstanceOnly, Category = "RocketYard|Dorm")
 	bool bOn = false;
 
+	UPROPERTY(ReplicatedUsing = OnRep_Paper, VisibleInstanceOnly, Category = "RocketYard|Dorm")
+	FDormPaperRoll Paper;
+
 	/** Who lies / sits here */
 	UPROPERTY(Replicated, VisibleInstanceOnly, Category = "RocketYard|Dorm")
 	TObjectPtr<ACH_Prisoner> Occupant;
@@ -139,11 +185,11 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<USceneComponent> SeatPoint;
 
-	/** Running water, the lamp or the loose objects */
+	/** Running water, the lamp, the paper roll or the loose objects */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> Mesh;
 
-	/** The lamp's pull cord */
+	/** The lamp's pull cord, or the hanging paper */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> CordMesh;
 
@@ -152,6 +198,13 @@ protected:
 
 	UFUNCTION()
 	void OnRep_On();
+
+	UFUNCTION()
+	void OnRep_Paper(const FDormPaperRoll& Old);
+
+	/** G-57, server: a new day brings a full roll */
+	UFUNCTION()
+	void HandlePhaseChanged(EDayPhase NewPhase);
 
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_Sound(EDormSound Sound, uint8 Variant);
@@ -164,6 +217,13 @@ private:
 	void SitDown(ACH_Prisoner* Prisoner);
 	void SetOn(bool bNewOn);
 	void ScheduleToiletNoise();
+
+	/** G-57, every machine: sounds and movement for a change of the roll */
+	void PlayPaper(const FDormPaperRoll& Old);
+	/** G-57, every machine: thickness, turn, hanging sheet and torn piece; false = nothing moves any more */
+	bool MovePaper(float DeltaSeconds);
+	double ServerNow() const;
+	void PlayHere(const TArray<TObjectPtr<USoundBase>>& Set);
 	void PlayFor(EDormSound Sound);
 	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Text);
 
@@ -175,6 +235,22 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> BulbMaterial;
+
+	/** G-57: the piece that was torn off, on its way down */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> TornMesh;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> RollMaterial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> SheetMaterial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialInstanceDynamic> TornMaterial;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> RollAudio;
 
 	UPROPERTY()
 	TObjectPtr<USoundAttenuation> NearSound;
@@ -193,6 +269,8 @@ private:
 	UPROPERTY()
 	TArray<TObjectPtr<USoundBase>> Papers;
 	UPROPERTY()
+	TArray<TObjectPtr<USoundBase>> Tears;
+	UPROPERTY()
 	TArray<TObjectPtr<USoundBase>> Clicks;
 
 	UPROPERTY()
@@ -203,9 +281,21 @@ private:
 	TObjectPtr<UStaticMesh> LampCordMesh;
 	UPROPERTY()
 	TObjectPtr<UStaticMesh> DecorMesh;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> RollMesh;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> SheetMesh;
 
 	bool bTypeApplied = false;
 	double NextUseTime = 0.0;
+
+	// G-57, what this machine shows: when the roll began to turn on its clock, paper left (0..1), hanging length (cm), turn (radians),
+	// seconds since a piece was torn off (below 0 = none)
+	double SpinStart = 0.0;
+	float ShownFill = -1.f;
+	float ShownLength = 0.f;
+	float ShownTurn = 0.f;
+	float TornAge = -1.f;
 	FTimerHandle OffTimer;
 	FTimerHandle NoiseTimer;
 };

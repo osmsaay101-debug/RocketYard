@@ -263,16 +263,15 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->SavedAt = FDateTime::Now();
 	Save->Day = GS->CurrentDay;
 	Save->SharedVaultCoins = GS->SharedVaultCoins;
-	Save->RocketStage = GS->RocketStage;
-	Save->RocketProgressPercent = GS->RocketProgressPercent;
+	Save->RocketPartsBuilt = GS->RocketPartsBuilt;
 	Save->RocketPartsOwned = GS->RocketPartsOwned;
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
 	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
-		Save->RocketSeatCapacity = It->MaxSeatCapacity;
-		Save->RocketTasksDone = It->StageTasksDone;
+		Save->RocketPartsBuilt = It->PartsBuilt;
+		Save->RocketChairs = It->SaveChairs();
 		break;
 	}
 	for (const APlayerState* PSBase : GS->PlayerArray)
@@ -293,7 +292,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	}
 	const bool bOk = Saves->WriteSave(Save);
 	UE_LOG(LogTemp, Log, TEXT("RY save: day %d, vault $%d, rocket %d, %d prisoners -> %s"), Save->Day, Save->SharedVaultCoins,
-		static_cast<int32>(Save->RocketStage), Save->Players.Num(), bOk ? TEXT("written") : TEXT("FAILED"));
+		Save->RocketPartsBuilt, Save->Players.Num(), bOk ? TEXT("written") : TEXT("FAILED"));
 	return bOk;
 }
 
@@ -306,19 +305,16 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	}
 	GS->CurrentDay = FMath::Max(1, PendingLoad->Day);
 	GS->SharedVaultCoins = PendingLoad->SharedVaultCoins;
-	GS->RocketStage = PendingLoad->RocketStage;
-	GS->RocketProgressPercent = PendingLoad->RocketProgressPercent;
 	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
 	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
 	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
 	CarriedDeficit = PendingLoad->CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
-		It->ApplyLoadedStage(PendingLoad->RocketStage, PendingLoad->RocketSeatCapacity, PendingLoad->RocketTasksDone);
+		It->ApplyLoadedRocket(PendingLoad->RocketPartsBuilt, PendingLoad->RocketChairs);
 	}
 	InitializeDailyQuotas();
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
-	GS->OnRocketProgressUpdated.Broadcast(GS->RocketStage, GS->RocketProgressPercent);
 	ApplyEnergyCut();
 	bLoadedFromSave = true;
 	LoadedDay = GS->CurrentDay;
@@ -759,18 +755,6 @@ void AGM_PrisonIsland::ApplyPlayerCountScaling()
 	if (!World)
 	{
 		return;
-	}
-
-	const int32 PlayerCount = URocketYardScalingLibrary::GetActivePlayerCount(this);
-	const int32 TargetSeats = URocketYardScalingLibrary::GetDefaultRocketSeatCapacity(PlayerCount);
-
-	for (TActorIterator<ARocketSiteBase> It(World); It; ++It)
-	{
-		ARocketSiteBase* RocketSite = *It;
-		if (RocketSite && RocketSite->CurrentStage == ERocketStage::Stage0_Empty)
-		{
-			RocketSite->MaxSeatCapacity = TargetSeats;
-		}
 	}
 
 	if (AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())

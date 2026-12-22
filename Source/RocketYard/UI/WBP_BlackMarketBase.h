@@ -7,7 +7,6 @@
 #include "WBP_BlackMarketBase.generated.h"
 
 class UButton;
-class UDataTable;
 class UTextBlock;
 class UVerticalBox;
 class UWBP_BlackMarketBase;
@@ -36,9 +35,6 @@ public:
 	virtual void CloseWindow(ERYWindowCloseReason Reason) override;
 
 public:
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
-	TObjectPtr<UDataTable> BlackMarketDataTable;
-
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|BlackMarket")
 	TWeakObjectPtr<AActor> MarketShipActor;
 
@@ -89,4 +85,8 @@ private:
 	void BuildDefaultLayout();
 	void RefreshMarketDisplay();
 	void RefreshBalances();
+	/** The goods as they are shown: one line each, changes when one is sold */
+	FString DescribeGoods() const;
+	FString ShownGoods;
+	float NextGoodsCheck = 0.f;
 };

@@ -90,6 +90,21 @@ struct ROCKETYARD_API FQuotaPenaltyRow : public FTableRowBase
 	int32 AllInSolitaryLoseMinPlayers = 2;
 };
 
+/** G-53: a chair the team has bought */
+USTRUCT()
+struct ROCKETYARD_API FRYSavedChair
+{
+	GENERATED_BODY()
+
+	/** Which of the eight worn chairs it is */
+	UPROPERTY()
+	uint8 Look = 0;
+
+	/** 0..7: tied down in the rocket; -1: loose, it waits beside the rocket again */
+	UPROPERTY()
+	int32 Slot = INDEX_NONE;
+};
+
 /** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYSaveSummary
@@ -106,7 +121,7 @@ struct ROCKETYARD_API FRYSaveSummary
 	int32 SharedVaultCoins = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
-	ERocketStage RocketStage = ERocketStage::Stage0_Empty;
+	int32 RocketPartsBuilt = 0;
 
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
 	int32 PlayerCount = 0;

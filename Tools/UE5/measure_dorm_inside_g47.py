@@ -1,7 +1,8 @@
 """G-47: pictures and drawing time of the dorm building, inside and outside, without opening the game (see measure_dorm_view_g30.py).
 
   UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [fix=1]"
-  fix=1 also puts up what the server adds when a match starts (ADormFixture: loose objects, a lamp in every cell).
+  fix=1 also puts up what the server adds when a match starts (ADormFixture: loose objects, a lamp in every cell, the paper rolls).
+  only=paper,paper_seat (with fix=1): the first cell's paper roll, standing in front of it and from the toilet (G-57)
 """
 import sys
 import time
@@ -23,7 +24,7 @@ VIEWS = {
 if "only" not in opt and "extra" not in opt:
     VIEWS.pop("cell1"), VIEWS.pop("cell6")  # the timed set stays comparable
 if "only" in opt:
-    VIEWS = {k: VIEWS[k] for k in opt["only"].split(",")}
+    VIEWS = {k: VIEWS.get(k) for k in opt["only"].split(",")}   # the paper views are found on the map below
 unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 actors = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
@@ -56,6 +57,22 @@ if "fix" in opt:
             l.set_editor_properties({"intensity_units": unreal.LightUnits.LUMENS, "intensity": float(opt.get("lumens", 500)), "attenuation_radius": 430.0,
                 "source_radius": 4.0, "cast_shadows": False, "max_draw_distance": 3000.0, "max_distance_fade_range": 600.0})
             l.set_light_color(unreal.LinearColor(1.0, 0.78, 0.5))
+    of = lambda name: [a for a in actors.get_all_level_actors() if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh
+                       and a.static_mesh_component.static_mesh.get_name() == name]
+    at = lambda a, x, y, z: a.get_actor_transform().transform_location(unreal.Vector(x, y, z))
+    toilets, rolls = of("SM_Toilet_Chair"), of("SM_WallTPDispenser")
+    for t in rolls:
+        near = sorted(toilets, key=lambda c: c.get_actor_location().distance2d(t.get_actor_location()))
+        unreal.log_warning("VV [G57] %s: toilets %s cm away" % (t.get_actor_label(), ["%.0f" % c.get_actor_location().distance2d(t.get_actor_location()) for c in near[:2]]))
+        for name in ("SM_Dorm_PaperRoll", "SM_Dorm_PaperSheet"):
+            p = at(t, 17.2, 0, 71.7)
+            c = put(name, p.x, p.y, p.z, 2000)
+            c.set_world_rotation(t.get_actor_rotation(), False, False)
+    seat = min(toilets, key=lambda c: c.get_actor_location().distance2d(rolls[0].get_actor_location()))
+    v = lambda p: (p.x, p.y, p.z)
+    for k, a in (("paper", at(rolls[0], 95, 45, 125)), ("paper_seat", at(seat, 60, 0, 116))):
+        if k in VIEWS:
+            VIEWS[k] = (v(a), v(at(rolls[0], 17, 0, 66)), 70)
 cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False

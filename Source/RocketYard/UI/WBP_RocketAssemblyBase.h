@@ -12,7 +12,7 @@ class UTextBlock;
 
 /**
  * The rocket panel ([E] at the console without the next part, or with the rocket finished): how far the rocket is, which
- * part is next and whether it is missing, and the extra seats. The assembly itself is a 2D task screen (G-24).
+ * part is next and whether it is missing, and the chairs. The assembly itself is a 2D task screen (G-24).
  */
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_RocketAssemblyBase : public UUserWidget, public IRYWindow
@@ -29,9 +29,6 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void InitWithRocketSite(ARocketSiteBase* InRocketSite);
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
-	void InstallExtraSeat();
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Escape")
 	void CloseAssemblyUI();
@@ -60,13 +57,7 @@ protected:
 	TObjectPtr<UButton> Btn_BoltStep;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_InstallExtraSeat;
-
-	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_Close;
-
-	UFUNCTION()
-	void HandleInstallExtraSeatClicked();
 
 	UFUNCTION()
 	void HandleCloseClicked();

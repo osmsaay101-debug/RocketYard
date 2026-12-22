@@ -41,10 +41,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|LaunchFX|Test")
 	float TestLaunchDelaySeconds = 2.0f;
 
-	/** Linked rocket actor on the crater pad (auto-finds RocketSilo_Rocket_Preview if unset) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|LaunchFX|Refs")
-	TObjectPtr<AActor> TargetRocketActor;
-
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|LaunchFX|Audio")
 	TObjectPtr<USoundBase> LaunchRoarSound;
 
@@ -92,6 +88,9 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> SmokePlumes;
 
+	/** G-53: what flies, ARocketSiteBase::GetRocketRoot: its origin is the middle of the pad's top */
+	USceneComponent* FindRocket();
+	TWeakObjectPtr<USceneComponent> Rocket;
 	FVector InitialRocketLoc = FVector::ZeroVector;
 	FRotator InitialRocketRot = FRotator::ZeroRotator;
 	bool bHasInitialLoc = false;

@@ -182,7 +182,7 @@ private:
 	void HandleNightBoatChanged(FName BoatId, const FText& BoatDisplayName);
 
 	UFUNCTION()
-	void HandleRocketProgressUpdated(ERocketStage NewStage, float NewPercent);
+	void HandleRocketProgressUpdated(int32 PartsBuilt, float NewPercent);
 
 	UFUNCTION()
 	void HandleCloseInventoryClicked();

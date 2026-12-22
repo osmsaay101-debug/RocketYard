@@ -1,6 +1,7 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/BrakeCart.h"
 #include "Activities/DormFixture.h"
+#include "Escape/RocketChair.h"
 #include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -430,9 +431,9 @@ void ACH_Prisoner::Jump()
 		InteractionComponent->Server_LeaveCart(); // G-45
 		return;
 	}
-	if (ADormFixture::SatOn(this))
+	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this))
 	{
-		InteractionComponent->Server_LeaveDormSeat(); // G-47
+		InteractionComponent->Server_LeaveDormSeat(); // G-47, G-53
 		return;
 	}
 	if (IsAdminFlying() || bIsTased)

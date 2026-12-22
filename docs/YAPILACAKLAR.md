@@ -2402,11 +2402,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Roketin modeli eski ve dağınık. Koğuş yenilenirken kullanılan detayda baştan yapılsın, basit bir iskeletle başlasın ve üstüne parça takıldıkça gelişsin.
   - **Yapılacak:** Önce konsept (`docs/tasarim/roket.md`), kullanıcı onaylamadan modelleme ve kod başlamaz. Sonra: ilk günden duran iskelet, kaçakçıdan alınan ve tek tek takılan parçalar, en fazla 8 takılıp çıkarılabilen sandalye.
   - **Bitti sayılır:**
-    - [ ] Konsept kullanıcı tarafından onaylandı.
-    - [ ] Derleme geçiyor.
-    - [ ] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
-    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [x] Konsept kullanıcı tarafından onaylandı. (2026-12-22, hurda görünüm ve sıradan sandalyelerle)
+    - [x] Derleme geçiyor. (2026-12-22, editör modülü, hatasız)
+    - [x] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
+    - [x] Kare süresi önce ve sonra ölçülüp yazıldı. (Haritada, 12 parça, 8 sandalye ve 3 lambayla, üçer ölçüm: 3,2 → 4,0 ms; `Tools/UE5/view_rocket_g53.py site=1 sets=old,new`)
     - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
+  - ⚠️ Kısmen: parça takma, sandalyeler, merdivenle girilen oda, kaçakçı satışı, kayıt, kalkış ve harita bitti; oyunda henüz denenmedi. G-55'in yeni elleriyle birleştirildi: sandalyede oturuş ve düğmeye basan el yeni kemiklerle (oturuş motor resminde görüldü). Kalan: montaj ekranındaki roket çizimi hâlâ eski roket, eski modeller `Content/Art/Rocket` içinde duruyor, eski aşama ve kabin kodunu çağıran testler (`test_f2_02_hud_status`, `test_f5_04_rocket_parts`, `test_f5_05_rocket_seat`, `test_g14_rocket_cabin`, `test_g16_admin_rocket`, `test_g18_tactile_hud`) yeni koda göre yazılacak.
 
 - [ ] **G-54** Karakterlerin kalitesi: yedi satıcı detaylandırılır, dört mahkum ve iki gardiyan yeniden modellenir — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-54-karakter-kalite
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/character_kit_g50.py`, `build_prisoners_g54.py`, `build_guards_g54.py`, `build_traders*_g50.py`, `Content/Art/Characters/G50`, `Content/Data/DT_CharacterLooks`
@@ -2445,6 +2446,35 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [ ] Oyunda denendi (host ve misafir): otururken kâğıda bakıp [E] kâğıt koparıyor, başka yere bakıp [E] kaldırıyor.
   - ⚠️ Kısmen: kod bitti ve derlendi (PR #113), oyunda hiç denenmedi; kullanıcı deneyecek.
+
+- [ ] **G-57** Tuvalet kâğıdı: [E] ile dönsün, bir daha [E] ile kopsun, kopa kopa rulo bitsin — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Source/RocketYard/Activities/DormFixture.*`, `Content/Art/DormIsland` (askı, rulo, sarkan kâğıt), `Tools/Blender/build_dorm_cell_props_g47.py`, `Tools/UE5`. `Map_Island_Main` değişmez (G-53 onun üzerinde çalışıyor).
+  - **Sorun:** (2026-12-22, kullanıcı) "tuvalet kağıdının etkileşimini düzelt. etkileşime basınca dönmeye başlasın bir daha basınca koparılsın koparınca yok olsun ama ele falan gelmesin bu işlemi devam ettirirsek defalarca rulo bitsin". Şu an [E] yalnızca ses çalıp yazı gösteriyor; rulo askı modelinin sabit bir parçası.
+  - **Yapılacak:**
+    1. [E] ruloyu döndürür, kâğıt aşağı açılır; kimse koparmazsa rulo kendiliğinden durur ve kâğıt sarkık kalır. İkinci [E] sarkan parçayı koparır, parça kaybolur.
+    2. Her koparmada rulo incelir, sonunda yalnızca karton kalır. Yeni gün başlayınca yenilenir (varsayım, kullanıcı söylemedi).
+    3. Durumu sunucu tutar ve çoğaltır; dönüş ve sarkan kâğıt her makinede kozmetik oynar. İpucu yazısı duruma göre değişir.
+  - **Bitti sayılır:**
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Rulonun dolu, dönerken ve bitmiş hâli motordan alınan resimlerde düzgün.
+    - [ ] Oyunda denendi (host ve misafir, ayakta ve otururken).
+  - ⚠️ Kısmen: kod, modeller ve sesler bitti (PR #113), `RocketYard.DormPaper` testi geçiyor; oyunda hiç denenmedi, sesler dinlenmedi. Yeni günde yenilenme varsayım. Kullanıcı deneyecek.
+
+- [ ] **G-58** Koca'nın son hâli: konsept, kilitli iskelet ve alet standardı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-58-koca-son-hal
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/`, `Tools/Blender`, `Tools/UE5`, `Content/Art/Characters`, `Content/Data`, `Source/RocketYard/Player/`
+  - **Sorun:** (2026-12-22, kullanıcı) Modellerin oyun standardına uygun son hâli isteniyor. Bir aletin değişmesi gibi değişiklikler karakteri az etkilesin; iskelet detaylı ve gerçekçi olsun. Bugün iskelette alet, yüz ve burulma kemikleri yok, aletlerin tutma ayarları kodun içinde sabit.
+  - **Yapılacak:** Önce konsept; kullanıcı onaylamadan modelleme ve kod başlamaz.
+    1. Üç gerçekçilik seviyesinde konsept, seçilen yönün ön, yan, arka, yüz, el ve alet tutuşu sayfası.
+    2. İskelet standardı: eksik kemikler bir kez eklenir, sonra kilitlenir; mevcut hareketler çalışmaya devam eder.
+    3. Alet standardı: tutma noktası, sap yönü ve kalınlığı, ortak tutuş tipleri; ayarlar koddan tabloya taşınır.
+    4. Son model, sonra hareketlerin kontrolü.
+  - **Bitti sayılır:**
+    - [ ] Konsept kullanıcı tarafından onaylandı.
+    - [ ] İskelet ve alet standardı `docs/tasarim/` altında yazılı.
+    - [ ] Yeni model ve mevcut hareketler motordan alınan resimlerde düzgün.
+    - [ ] Benzer tutuşlu yeni bir alet, karaktere ve koda dokunmadan yalnızca model ve tablo satırıyla eklenebiliyor.
+    - [ ] Editör modülü derlendi; kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Kullanıcı oyunda denedi (sunucu ve istemci).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -10,7 +10,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnDailyQuotaUpdated, int32, Curren
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDailyQuotasUpdated, const TArray<FResourceQuotaEntry>&, Quotas);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnNightBoatChanged, FName, BoatId, const FText&, BoatDisplayName);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSharedVaultUpdated, int32, NewVaultCoins);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRocketProgressUpdated, ERocketStage, NewStage, float, NewPercent);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnRocketProgressUpdated, int32, PartsBuilt, float, NewPercent);
 
 UCLASS()
 class ROCKETYARD_API AGS_IslandState : public AGameStateBase
@@ -97,8 +97,9 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_SharedVaultCoins, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 SharedVaultCoins = 0;
 
+	/** G-53: parts fitted to the rocket, 0..12 (ARocketSiteBase keeps it) */
 	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")
-	ERocketStage RocketStage = ERocketStage::Stage0_Empty;
+	int32 RocketPartsBuilt = 0;
 
 	UPROPERTY(ReplicatedUsing = OnRep_RocketProgress, BlueprintReadOnly, Category = "RocketYard|State")
 	float RocketProgressPercent = 0.f;
