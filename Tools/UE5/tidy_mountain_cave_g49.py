@@ -23,7 +23,7 @@ GONE = (
 RAILS = {"Cave_Rail_Slope_%d" % (i + 1): (-1800, 749 + 499.5 * i, 506.7 - 69.7 * i) for i in range(4)}
 LIGHTS = {"Cave_Light_": (6.0, 1050.0), "Cave_AmbientFill_": (0.35, 2000.0), "Crystal_Glow_": (3.0, 1100.0)}
 # timber frames in the tunnel: middle on the floor and the way it runs there (degrees)
-FRAMES = [((-1789, 8300), 82), ((-1690, 8560), 98), ((-1770, 8790), 128), ((-1893, 9010), 104)]
+FRAMES = [((-1741, 8412), 59), ((-1688, 8650), 97), ((-1815, 8840), 135), ((-1893, 9010), 104)]
 
 
 def log(m):
@@ -87,7 +87,7 @@ def light(label, at, power, reach):
     c = a.get_component_by_class(unreal.PointLightComponent)
     old = sample.get_component_by_class(unreal.PointLightComponent)
     c.set_mobility(old.get_editor_property("mobility"))
-    for k in ("intensity_units", "light_color", "cast_shadows", "source_radius", "volumetric_scattering_intensity", "specular_scale"):
+    for k in ("use_inverse_squared_falloff", "light_falloff_exponent", "intensity_units", "light_color", "cast_shadows", "source_radius", "volumetric_scattering_intensity", "specular_scale"):
         c.set_editor_property(k, old.get_editor_property(k))
     c.set_editor_property("intensity", power)
     c.set_editor_property("attenuation_radius", reach)
@@ -108,6 +108,7 @@ for i, ((x, y), run) in enumerate(FRAMES):
     mesh(LIFT + "SM_MineTimber_Beam", "Secret_Beam_%d" % (i + 1), (x, y, 377), run + 90, (1.24, 1.15, 1), 3500.0)
     if i != 1:
         mesh(LIFT + "SM_MineTimber_Lamp", "Secret_Lamp_%d" % (i + 1), (x, y, 366), run, (1, 1, 1), 3000.0, False)
-        light("Secret_Light_%d" % (i + 1), (x, y, 318), 2.6, 560.0)
-light("Secret_Light_Door", (DOOR[0] - 235, DOOR[1] - 75, 262), 2.2, 480.0)
+        light("Secret_Light_%d" % (i + 1), (x, y, 318), 2.2, 560.0)
+light("Secret_Light_Lantern", (DOOR[0] + 40, DOOR[1] - 190, 330), 2.6, 850.0)                     # what the crooked lantern gives: shows the board, too
+light("Secret_Light_Tunnel", (DOOR[0] - 20, DOOR[1] + 215, 300), 2.2, 480.0)
 log("saved %s: %s" % (sorted(packages), unreal.EditorLoadingAndSavingUtils.save_packages(list(packages.values()), False)))

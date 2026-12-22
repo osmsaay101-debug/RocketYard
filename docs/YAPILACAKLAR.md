@@ -2359,9 +2359,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Dağın içindeki mağara eski düzenlemelerden çok şey barındırıyor: göçük, gürültü, eski gaz alanı, küp radyo ve tüp, boşa giden raylar, kayanın içinde kalan fenerler. Rokete giden kapı oyuncuyu eski harita koordinatına (5050, 11050) ışınlıyor; roketin gerçek yolu kapalı.
   - **Yapılacak:** Eskiden kalanlar çıkar, salon (maden istasyonu) ve arka oda (kristal odası) sadeleşir ve aydınlanır. Arka odanın duvarında gizli bir kaya kapı olur: yanındaki eğri fener çekilince kaya kayar, arkasındaki dar tünel yürüyerek roket silosuna çıkar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Girişten rokete kadar yol açık (ölçüm) ve resimlerde düzgün görünüyor; dışarısı görünmüyor.
+    - [x] Derleme geçiyor.
+    - [x] Girişten rokete kadar yol açık (ölçüm) ve resimlerde düzgün görünüyor; dışarısı görünmüyor.
     - [ ] Oyunda denendi (host ve misafir: kapıyı iki taraftan açma, siloya geçiş).
+  - ⚠️ Kısmen: kod derlendi, harita ve modeller main'de, yol ölçüldü ve editör resimlerine bakıldı; oyunda denenmedi (kapıyı iki taraftan açma, kapanırken arada durma, misafir ve sonradan katılan, ses ve toz, FPS).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

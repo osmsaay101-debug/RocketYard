@@ -36,7 +36,7 @@ STONES = [((-6.6, -7.7), 0.75), ((-1.2, -7.75), 0.55), ((5.4, -7.6), 0.9), ((9.7
 GATE = [(-1.42, -0.7), (1.46, -0.7), (1.60, 1.75), (0.95, 3.02), (-0.75, 3.16), (-1.58, 2.05)]
 ARCH = [(-1.30, 0.03), (1.30, 0.03), (1.44, 1.3), (1.20, 2.40), (0.55, 2.98), (-0.50, 3.05), (-1.15, 2.45), (-1.42, 1.3)]
 END = DOOR + BACK
-WAY = [(END, 0.0), (END + 1.5, 0.15), (15.2, 1.25), (17.2, 1.05), (18.8, -0.55), (20.4, -1.05), (22.0, -0.60)]    # middle of the tunnel (x, y); nobody sees through it
+WAY = [(END, 0.0), (END + 1.5, 0.15), (15.2, 1.25), (17.2, 1.05), (18.8, -0.55), (20.4, -1.05), (22.35, -0.60)]    # middle of the tunnel (x, y); nobody sees through it
 CRATER = (30.0, 0.0)
 
 
@@ -260,6 +260,9 @@ last = WAY[-1]
 face = rock.shell([panel(last[0], -4.3, 4.3, FLOOR, 7.6, 1)], 0.7, None)
 bmesh.ops.delete(face, geom=cut(face, ARCH, y0=last[1]), context="FACES")
 seat(face, last[0], ARCH, y0=last[1])
+for v in face.verts:                                                               # stands clear of the crater's own rock (up to x 22.1), its rim runs back into it
+    rim = min(1.0, max(0.0, (abs(v.co.y) - 3.5) / 0.8, (v.co.z - FLOOR - 6.5) / 1.1))
+    v.co.x = max(v.co.x, last[0] - 0.05) - 1.1 * rim * rim
 facing(face, lambda c: Vector((*CRATER, 3)), "front in the crater")
 
 # the mouth of the cave, in its own space: x = world y - 480, y = world x + 1800, z = world z - 540

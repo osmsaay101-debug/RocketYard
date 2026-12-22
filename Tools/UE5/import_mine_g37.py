@@ -37,7 +37,7 @@ MESHES = {
     "SM_Cave_CrystalChamber": (CAVE, BIG, (-1235, -1740, -64, 2020, 1740, 808), "old"),
     "SM_Cave_ChamberWalls": (CAVE, BIG, (-1230, -883, -70, 1129, 892, 490), "self"),
     "SM_Cave_SecretDoor": (CAVE, ONE, (-63, -157, -69, 12, 159, 315), "self"),
-    "SM_Cave_SecretPassage": (CAVE, BIG, (-1200, -430, -70, -55, 517, 760), "self"),
+    "SM_Cave_SecretPassage": (CAVE, BIG, (-1218, -430, -70, -55, 517, 760), "self"),
     "SM_Cave_MouthCollar": (CAVE, BIG, (-245, -552, -52, 250, 552, 781), "self"),
     "SM_SecretDoor_LampBracket": (CAVE, SMALL, (-6, -5, -24, 2, 5, 11), "boxes"),
     "SM_SecretDoor_LampArm": (CAVE, SMALL, (-13, -10, -34, 49, 9, 6), "boxes"),
