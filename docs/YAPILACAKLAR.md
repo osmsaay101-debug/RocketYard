@@ -2370,10 +2370,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Bütün oyuncular ve gardiyanlar birbirinin aynısı. Gemi modelleri içinde gezmek için yapılmadı, bütün satıcılar aynı barmen modelini kullanıyor.
   - **Yapılacak:** Oyuncu iskeletine bağlı 4 farklı mahkum (sunucu dağıtır, herkes aynısını görür) ve 1 yeni gardiyan görünüşü. Bütün gemiler içi, güvertesi, kapısı ve merdiveniyle yeniden modellenir. Her geminin konseptine uygun, bekleme animasyonlu ayrı bir satıcısı olur. Ticaret, pazarlık, kara borsa, zar masaları, geliş gidiş ve kalkışta iskeleye indirme aynı çalışır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her karakter, gemi (içi ve dışı) ve satıcı oyun motorundan alınan resimlerde düzgün ve detaylı; yürüme yolları ölçüldü.
-    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [x] Derleme geçiyor. (2026-12-22, main birleştirilmiş kaynaktan)
+    - [x] Her karakter, gemi (içi ve dışı) ve satıcı oyun motorundan alınan resimlerde düzgün ve detaylı; yürüme yolları ölçüldü. (`docs/test/g50`; yedi gemide 53 yürüme yolu ve kapalı kalması gereken 6 kenar motorda karakter kapsülüyle denendi, hepsi geçti)
+    - [x] Kare süresi önce ve sonra ölçülüp yazıldı. (21 bakış, 1600×900, arka arkaya ikişer ölçüm: önce 4,66 / 4,56 ms, sonra 4,77 / 4,78 ms)
     - [ ] Oyunda denendi (host ve misafir: görünüşlerin dağılımı, sonradan katılan, gemide gezme, alışveriş, zar, kalkış).
+  - ⚠️ Kısmen: oyunda denenmedi (kullanıcı deneyecek): görünüşlerin host ve misafirde aynı dağılımı, sonradan katılan, gemide gezme, alışveriş, zar masaları, kalkışta iskeleye veya sahile bırakma, gardiyan gemisinin yeni yeri.
 
 - [ ] **G-51** Gizli kaya kapı kolla kapansın, roketi gösteren tabela kalksın — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-51-gizli-kapi
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Cave/CaveSecretDoor.*`, `Content/Art/Cave/SM_SecretDoor_ClueBoard` (silinir), `Map_Island_Main`, `Tools/Blender`, `Tools/UE5`.

@@ -59,6 +59,9 @@ public:
 	/** Every machine: the dealer stands at a table of the casino ship, so this actor's own table goes */
 	void UseShipTable();
 
+	/** G-50: the croupier's own body and idle */
+	void DressDealer(class USkeletalMesh* Body, class UAnimSequence* Idle);
+
 	/** G-15: the last roll on the table (the dice land on these faces on every machine) */
 	UPROPERTY(ReplicatedUsing = OnRep_LastRoll, BlueprintReadOnly, Category = "RocketYard|Dice")
 	FRYDiceRoll LastRoll;

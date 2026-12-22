@@ -54,4 +54,8 @@ private:
 	bool bIsActive = false;
 
 	void ApplyAnimationByIndex(int32 Index);
+
+	/** G-50: the prisoner of row Prisoner_<Index+1>; past the last one it starts again */
+	void ApplyLook(int32 Index);
+	int32 LookIndex = 0;
 };

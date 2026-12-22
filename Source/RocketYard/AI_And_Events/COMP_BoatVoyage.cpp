@@ -1,5 +1,10 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
+#include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/RYLookTypes.h"
+#include "Engine/DataTable.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Animation/SkeletalMeshActor.h"
@@ -44,6 +49,8 @@ UCOMP_BoatVoyage::UCOMP_BoatVoyage()
 	static ConstructorHelpers::FObjectFinder<UMaterialInterface> FoamFinder(TEXT("/Game/Art/Ships/Shared/M_BoatFoam.M_BoatFoam"));
 	WakeMesh = PlaneFinder.Object;
 	WakeMaterial = FoamFinder.Object;
+	static ConstructorHelpers::FObjectFinder<UDataTable> FitsFinder(TEXT("/Game/Data/DT_ShipFits.DT_ShipFits"));
+	ShipFitsTable = FitsFinder.Object;
 }
 
 void UCOMP_BoatVoyage::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -312,6 +319,104 @@ void UCOMP_BoatVoyage::SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh)
 	UpdateGangplank();
 }
 
+const FRYShipFitRow* UCOMP_BoatVoyage::FitOut(FName Ship)
+{
+	const FRYShipFitRow* Fit = ShipFitsTable ? ShipFitsTable->FindRow<FRYShipFitRow>(Ship, TEXT("FitOut"), false) : nullptr;
+	AStaticMeshActor* Hull = Cast<AStaticMeshActor>(GetLeadBoatActor());
+	if (!Fit || !Hull || !Hull->GetStaticMeshComponent())
+	{
+		return nullptr;
+	}
+	ShoreSpot = Fit->ShoreSpot;
+	if (!Fit->MooringShift.IsZero())
+	{
+		MapMooring.SetLocation(MapLocation(Hull) + MapMooring.GetRotation().RotateVector(Fit->MooringShift));
+		Moored.SetLocation(MapMooring.GetLocation());
+		bSettled = false;
+	}
+	UStaticMeshComponent* HullMesh = Hull->GetStaticMeshComponent();
+	for (const FBoatPiece& Piece : Boats)
+	{
+		const AStaticMeshActor* Own = Cast<AStaticMeshActor>(Piece.Actor.Get());
+		UStaticMeshComponent* C = Own && !IsPlankPiece(Own) ? Own->GetStaticMeshComponent() : nullptr;
+		if (C && C->GetStaticMesh() && C->GetStaticMesh()->GetName().StartsWith(TEXT("SM_Boat_")))
+		{
+			C->EmptyOverrideMaterials(); // the map's were for the old model's slots
+			C->SetCollisionProfileName(TEXT("BlockAll")); // the club's old hull had none on the map
+		}
+	}
+
+	for (int32 i = 0; i < Fit->Parts.Num(); ++i)
+	{
+		const FRYShipPart& Part = Fit->Parts[i];
+		const FName Name(*FString::Printf(TEXT("G50_Part%d"), i));
+		if (!Part.Mesh || FindObjectFast<UStaticMeshComponent>(Hull, Name))
+		{
+			continue; // already fitted out
+		}
+		// Like the gangplank: it belongs to the hull and has the same name on every machine, so whoever walks on it keeps
+		// his footing over the network, and it is hidden with the hull
+		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(Hull, Name);
+		C->SetNetAddressable();
+		C->SetMobility(EComponentMobility::Movable);
+		C->SetupAttachment(HullMesh);
+		C->SetStaticMesh(Part.Mesh);
+		C->SetCollisionProfileName(Part.bCollision ? TEXT("BlockAll") : TEXT("NoCollision"));
+		C->SetCanEverAffectNavigation(false);
+		C->SetCullDistance(Part.CullDistance);
+		C->RegisterComponent();
+	}
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		for (int32 i = 0; i < Fit->Lights.Num(); ++i)
+		{
+			const FRYShipLight& Lamp = Fit->Lights[i];
+			const FName Name(*FString::Printf(TEXT("G50_Lamp%d"), i));
+			if (FindObjectFast<UPointLightComponent>(Hull, Name))
+			{
+				continue;
+			}
+			UPointLightComponent* L = NewObject<UPointLightComponent>(Hull, Name);
+			L->SetMobility(EComponentMobility::Movable);
+			L->SetupAttachment(HullMesh);
+			L->SetRelativeLocation(Lamp.At);
+			L->SetIntensityUnits(ELightUnits::Lumens);
+			L->SetIntensity(Lamp.Lumens);
+			L->SetAttenuationRadius(Lamp.Radius);
+			L->SetLightColor(Lamp.Color);
+			L->SetCastShadows(false);
+			L->MaxDrawDistance = 7000.f;
+			L->MaxDistanceFadeRange = 1200.f;
+			L->RegisterComponent();
+		}
+	}
+
+	// what the map had on the old deck
+	for (const FBoatPiece& Piece : Boats)
+	{
+		AActor* A = Piece.Actor.Get();
+		if (!A || A == Hull)
+		{
+			continue;
+		}
+		const AStaticMeshActor* Static = Cast<AStaticMeshActor>(A);
+		const ASkeletalMeshActor* Skeletal = Cast<ASkeletalMeshActor>(A);
+		const UObject* Mesh = Static && Static->GetStaticMeshComponent() ? static_cast<const UObject*>(Static->GetStaticMeshComponent()->GetStaticMesh())
+			: Skeletal && Skeletal->GetSkeletalMeshComponent() ? static_cast<const UObject*>(Skeletal->GetSkeletalMeshComponent()->GetSkeletalMeshAsset()) : nullptr;
+		const FName Key = A->IsA<ALight>() ? FName(TEXT("Light")) : Mesh ? Mesh->GetFName() : FName();
+		if (!Key.IsNone() && Fit->HiddenRiders.Contains(Key))
+		{
+			// on the component: the actor itself is shown and hidden with the ship
+			A->GetRootComponent()->SetVisibility(false, true);
+			if (UPrimitiveComponent* Prim = Cast<UPrimitiveComponent>(A->GetRootComponent()))
+			{
+				Prim->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+		}
+	}
+	return Fit;
+}
+
 bool UCOMP_BoatVoyage::IsPlankPiece(const AActor* Piece)
 {
 	const AStaticMeshActor* A = Cast<AStaticMeshActor>(Piece);
@@ -342,6 +447,10 @@ void UCOMP_BoatVoyage::UpdateGangplank()
 		Gangplank->SetStaticMesh(!bPierOnRight && BoardingLeft ? BoardingLeft : BoardingRight);
 		Gangplank->SetRelativeScale3D(FVector(1.f, bPierOnRight || BoardingLeft ? 1.f : -1.f, 1.f));
 	}
+	else
+	{
+		Gangplank->SetStaticMesh(BoardingRight); // no pier: the guard ship's ladder into the water
+	}
 	Gangplank->SetVisibility(bOut);
 	Gangplank->SetCollisionEnabled(bOut ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
@@ -363,10 +472,21 @@ bool UCOMP_BoatVoyage::IsAboard(const AActor* Who) const
 	return L.X >= Box.Min.X && L.X <= Box.Max.X && L.Y >= Box.Min.Y && L.Y <= Box.Max.Y && L.Z >= Box.Min.Z && L.Z <= Box.Max.Z + 300.f;
 }
 
+FVector UCOMP_BoatVoyage::ShoreGround(const FVector& Offset) const
+{
+	FVector At = ShoreSpot + Offset;
+	FHitResult Hit;
+	if (GetWorld() && GetWorld()->LineTraceSingleByObjectType(Hit, At + FVector(0.f, 0.f, 400.f), At - FVector(0.f, 0.f, 400.f), FCollisionObjectQueryParams(ECC_WorldStatic)))
+	{
+		At.Z = Hit.ImpactPoint.Z;
+	}
+	return At;
+}
+
 void UCOMP_BoatVoyage::EvacuateToPier()
 {
 	const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex);
-	if (!Berth || Boats.Num() == 0)
+	if ((!Berth && ShoreSpot.IsZero()) || Boats.Num() == 0)
 	{
 		return;
 	}
@@ -389,8 +509,9 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		const float Along = ((Row % 2) ? 1.f : -1.f) * 110.f * ((Row + 1) / 2);
 		++Row;
 		// both boats leave at once: each one's people stand on its own half of the pier
-		FVector At = Berth->GetActorLocation() + Berth->GetActorForwardVector() * Along + Berth->GetSeaSide() * 60.f;
-		At.Z = Berth->StallPoint->GetComponentLocation().Z + Prisoner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f;
+		FVector At = Berth ? Berth->GetActorLocation() + Berth->GetActorForwardVector() * Along + Berth->GetSeaSide() * 60.f
+			: ShoreGround(FVector(0.f, Along, 0.f));
+		At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : At.Z) + Prisoner->GetCapsuleComponent()->GetScaledCapsuleHalfHeight() + 4.f;
 		if (Prisoner->GetCharacterMovement())
 		{
 			Prisoner->GetCharacterMovement()->StopMovementImmediately();
@@ -402,7 +523,7 @@ void UCOMP_BoatVoyage::EvacuateToPier()
 		}
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gemi halati cozdu, iskeleye indirildin.")), ENotifySeverity::Info);
+			PC->Client_ShowStatusMessage(FText::FromString(Berth ? TEXT("Gemi halati cozdu, iskeleye indirildin.") : TEXT("Gemi kalkiyor, sahile birakildin.")), ENotifySeverity::Info);
 		}
 	}
 }
@@ -476,15 +597,18 @@ void UCOMP_BoatVoyage::StartLeave()
 	{
 		EvacuateToPier();
 		// cash dropped aboard would hang over the water
-		if (const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex))
+		const ABoatRouteActor* Berth = ABoatRouteActor::FindBerth(GetWorld(), BerthIndex);
+		if (Berth || !ShoreSpot.IsZero())
 		{
 			int32 Wad = 0;
 			for (TActorIterator<ACashPickupActor> It(GetWorld()); It; ++It)
 			{
 				if (IsAboard(*It))
 				{
-					FVector At = Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * (55.f + 45.f * (Wad++ % 8));
-					At.Z = Berth->StallPoint->GetComponentLocation().Z + 14.f;
+					const float Step = 55.f + 45.f * (Wad++ % 8);
+					FVector At = Berth ? Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * Step
+						: ShoreGround(FVector(0.f, Step, 0.f));
+					At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : At.Z) + 14.f;
 					It->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
 				}
 			}

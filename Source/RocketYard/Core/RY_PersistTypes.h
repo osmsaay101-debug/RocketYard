@@ -25,6 +25,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 PrisonerNumber = 0;
 
+	/** G-50: which body (row Prisoner_<n+1> of DT_CharacterLooks); -1: a save from before, the server picks one */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 LookIndex = -1;
+
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	int32 Coins = 0;
 

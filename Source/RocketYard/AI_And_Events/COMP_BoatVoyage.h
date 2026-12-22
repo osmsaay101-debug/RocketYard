@@ -25,6 +25,8 @@ class UStaticMeshComponent;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
 class UStaticMesh;
+class UDataTable;
+struct FRYShipFitRow;
 
 /**
  * F5-01: sails a boat that is placed on the map (one or more static mesh actors that move as one) in from the open
@@ -101,6 +103,19 @@ public:
 	/** G-09, every machine: the gangplank, in the hull's own space and made for a pier on the hull's +Y side. For the
 	 *  other side it is mirrored, or LeftMesh is used if the boat has one. It is there only while the boat is moored. */
 	void SetBoarding(UStaticMesh* Mesh, UStaticMesh* LeftMesh = nullptr);
+
+	/** G-50, every machine: puts the ship's inside on the hull: the parts and lamps of its DT_ShipFits row, with
+	 *  collision and the same names everywhere (people walk on them). Call after SetBoatActors. Null: no such row. */
+	const FRYShipFitRow* FitOut(FName Ship);
+
+	/** G-50: a ship without a pier berth puts the people left aboard here when it casts off (zero: nowhere) */
+	FVector ShoreSpot = FVector::ZeroVector;
+
+	/** The ground at ShoreSpot, that far along the beach */
+	FVector ShoreGround(const FVector& Offset) const;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> ShipFitsTable;
 
 	/** G-09: stands in the boat (not on the pier or the gangplank); true when the map has no model for this boat */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Voyage")

@@ -19,6 +19,8 @@
 #include "EngineUtils.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PS_Prisoner.h"
+#include "Core/RYLookTypes.h"
+#include "Engine/DataTable.h"
 #include "Core/PC_PrisonerController.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Misc/ConfigCacheIni.h"
@@ -211,6 +213,9 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 			CharMesh->SetMaterial(0, PrisonerMatFinder.Object);
 		}
 
+		static ConstructorHelpers::FObjectFinder<UDataTable> LooksFinder(TEXT("/Game/Data/DT_CharacterLooks.DT_CharacterLooks"));
+		LooksTable = LooksFinder.Object;
+
 		ChestCardText = CreateDefaultSubobject<UTextRenderComponent>(TEXT("ChestCardText"));
 		ChestCardText->SetupAttachment(CharMesh, ChestCardBone);
 		ChestCardText->SetHorizontalAlignment(EHTA_Center);
@@ -243,7 +248,7 @@ void ACH_Prisoner::BeginPlay()
 	ApplyDefaultInputMappingContext();
 	ApplyCameraPerspective();
 	ToolsComponent->RefreshEquippedToolVisuals();
-	RefreshChestCard();
+	ApplyLook();
 
 	// Load saved client MouseSensitivity, MasterVolume & OpenMic from GameUserSettings.ini
 	if (GConfig)
@@ -493,7 +498,8 @@ void ACH_Prisoner::PossessedBy(AController* NewController)
 	if (AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr)
 	{
 		PrisonerNumber = GM->GetPrisonerNumber(GetPlayerState());
-		RefreshChestCard();
+		LookIndex = GM->GetPrisonerLook(GetPlayerState(), FRYCharacterLookRow::Count(LooksTable, TEXT("Prisoner")));
+		ApplyLook();
 		GM->RestorePrisoner(this); // F6-01: a player coming back gets their money, bags and suspicion
 	}
 }
@@ -513,6 +519,57 @@ void ACH_Prisoner::UnPossessed()
 
 void ACH_Prisoner::OnRep_PrisonerNumber()
 {
+	RefreshChestCard();
+}
+
+void ACH_Prisoner::OnRep_LookIndex()
+{
+	ApplyLook();
+}
+
+const FRYCharacterLookRow* ACH_Prisoner::GetLook() const
+{
+	return FRYCharacterLookRow::Find(LooksTable, TEXT("Prisoner"), LookIndex);
+}
+
+UMaterialInterface* ACH_Prisoner::GetArmMaterial() const
+{
+	const FRYCharacterLookRow* Look = GetLook();
+	return Look ? Look->ArmMaterial.Get() : nullptr;
+}
+
+void ACH_Prisoner::ApplyLook()
+{
+	USkeletalMeshComponent* CharMesh = GetMesh();
+	const FRYCharacterLookRow* Look = GetLook();
+	if (CharMesh && Look && Look->Mesh)
+	{
+		if (CharMesh->GetSkeletalMeshAsset() != Look->Mesh)
+		{
+			CharMesh->EmptyOverrideMaterials();
+			CharMesh->SetSkeletalMesh(Look->Mesh); // the same skeleton: the anim graph starts again on the new body
+		}
+		if (Look->Material)
+		{
+			CharMesh->SetMaterial(0, Look->Material);
+		}
+		if (FirstPersonArmMesh && Look->ArmMaterial)
+		{
+			FirstPersonArmMesh->SetMaterial(0, Look->ArmMaterial);
+		}
+		if (HeadlampMesh)
+		{
+			// the lamp sits on the head bone; the table says how far this head differs, in the body's rest pose
+			const FReferenceSkeleton& Ref = Look->Mesh->GetRefSkeleton();
+			FTransform HeadInMesh = FTransform::Identity;
+			for (int32 Bone = Ref.FindBoneIndex(TEXT("Head")); Bone != INDEX_NONE; Bone = Ref.GetParentIndex(Bone))
+			{
+				HeadInMesh = HeadInMesh * Ref.GetRefBonePose()[Bone];
+			}
+			const ACH_Prisoner* Defaults = GetClass()->GetDefaultObject<ACH_Prisoner>();
+			HeadlampMesh->SetRelativeLocation(Defaults->HeadlampMesh->GetRelativeLocation() + HeadInMesh.InverseTransformVector(Look->HeadlampShift));
+		}
+	}
 	RefreshChestCard();
 }
 
@@ -543,10 +600,12 @@ void ACH_Prisoner::RefreshChestCard()
 	{
 		BoneInMesh = BoneInMesh * RefSkeleton.GetRefBonePose()[BoneIndex];
 	}
-	const FVector CardNormal = FVector(0.317f, 0.872f, 0.372f).GetSafeNormal();
-	const FVector CardUp = FVector(-0.03f, -0.432f, 0.901f).GetSafeNormal();
+	const FRYCharacterLookRow* Look = GetLook();
+	const FRYCharacterLookRow Card = Look ? *Look : FRYCharacterLookRow(); // G-50: the defaults are the V3 prisoner's card
+	const FVector CardNormal = Card.CardNormal.GetSafeNormal();
+	const FVector CardUp = Card.CardUp.GetSafeNormal();
 	const FTransform CardInMesh(FRotationMatrix::MakeFromXZ(CardNormal, CardUp).ToQuat(),
-		FVector(16.0f, 8.53f, 93.46f) + CardNormal * 0.25f);
+		Card.CardAt + CardNormal * 0.25f);
 	ChestCardText->SetRelativeTransform(CardInMesh.GetRelativeTransform(BoneInMesh));
 }
 
@@ -567,6 +626,7 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, AdminGameMode);
 	DOREPLIFETIME(ACH_Prisoner, AdminCheatFlags);
 	DOREPLIFETIME(ACH_Prisoner, PrisonerNumber);
+	DOREPLIFETIME(ACH_Prisoner, LookIndex);
 }
 
 void ACH_Prisoner::WakeUpInDorm()

@@ -1,0 +1,153 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/DataTable.h"
+#include "RYLookTypes.generated.h"
+
+class UAnimSequence;
+class UMaterialInterface;
+class USkeletalMesh;
+class UStaticMesh;
+
+/** G-50: one row of DT_CharacterLooks: a body for a prisoner (rows Prisoner_1..n) or a guard (Guard_1..n). Looks only. */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYCharacterLookRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** On the shared V3 skeleton, so every clip and both anim graphs fit */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	TObjectPtr<USkeletalMesh> Mesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	TObjectPtr<UMaterialInterface> Material;
+
+	/** The same skin and sleeve for the first-person arms (their UVs are the V3 body's) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	TObjectPtr<UMaterialInterface> ArmMaterial;
+
+	/** The white number card on the chest, in the mesh's rest pose: its middle, the way it faces and its up */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	FVector CardAt = FVector(16.0, 8.53, 93.46);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	FVector CardNormal = FVector(0.317, 0.872, 0.372);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	FVector CardUp = FVector(-0.03, -0.432, 0.901);
+
+	/** How far this head needs the headlamp moved from its place on the V3 head, in the mesh's rest pose, cm */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	FVector HeadlampShift = FVector::ZeroVector;
+
+	/** How many looks there are: rows <Prefix>_1, _2, ... up to the first one missing or without a body */
+	static int32 Count(const UDataTable* Table, const TCHAR* Prefix)
+	{
+		int32 Num = 0;
+		while (Find(Table, Prefix, Num))
+		{
+			++Num;
+		}
+		return Num;
+	}
+
+	/** The look with this index (from 0); null: no such row, or its body is missing (then nothing of it is used) */
+	static const FRYCharacterLookRow* Find(const UDataTable* Table, const TCHAR* Prefix, int32 Index)
+	{
+		const FName Row(*FString::Printf(TEXT("%s_%d"), Prefix, Index + 1));
+		const FRYCharacterLookRow* Look = Table && Index >= 0 && Table->GetRowMap().Contains(Row)
+			? Table->FindRow<FRYCharacterLookRow>(Row, TEXT("Look"), false) : nullptr;
+		return Look && Look->Mesh ? Look : nullptr;
+	}
+};
+
+/** G-50: one more model of a ship: cabin, furniture, small things. Its origin is the hull's. */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYShipPart
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TObjectPtr<UStaticMesh> Mesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	bool bCollision = true;
+
+	/** Not drawn farther than this, cm (0 = always) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float CullDistance = 0.f;
+};
+
+/** G-50: a lamp of a ship, in the hull's space */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYShipLight
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector At = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FLinearColor Color = FLinearColor::White;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float Lumens = 1000.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float Radius = 600.f;
+};
+
+/** G-50: one row of DT_ShipFits: what is inside a ship and who trades there. The numbers come from the models
+ *  (SourceArt/Art/Ships/G50/<Ship>.json through Tools/UE5/import_ships_g50.py). */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYShipFitRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FRYShipPart> Parts;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FRYShipLight> Lights;
+
+	/** The trader's feet in the hull's space, and the way he looks */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector TraderFeet = FVector::ZeroVector;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float TraderYaw = 0.f;
+
+	/** The [E] box, in the trader's space (cm; +X is where he looks) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector BoxCenter = FVector(60.0, 0.0, 92.0);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector BoxExtent = FVector(80.0, 95.0, 92.0);
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TObjectPtr<USkeletalMesh> TraderMesh;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TObjectPtr<UAnimSequence> TraderIdle;
+
+	/** The casino's croupiers at their tables: X, Y, Z of the feet in the hull's space, W the way they look */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FVector4> Dealers;
+
+	/** Old things the map has on this ship that the new models replace: mesh names, or "Light" for its lamps */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FName> HiddenRiders;
+
+	/** A ship that lies free in the water: the ground on the map where people left aboard are put when it sails */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector ShoreSpot = FVector::ZeroVector;
+
+	/** How far from its place on the map it moors, cm along the hull's own axes (the guard ship lay across the strait's
+	 *  invisible wall, which nobody noticed while it could not be entered) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector MooringShift = FVector::ZeroVector;
+
+	/** Its ladder down to the water (the ships at the pier have their gangplanks from their own classes) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TObjectPtr<UStaticMesh> Ladder;
+};

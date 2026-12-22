@@ -1,6 +1,7 @@
 #include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "Activities/DiceDealer.h"
+#include "Core/RYLookTypes.h"
 #include "EngineUtils.h"
 
 namespace
@@ -35,6 +36,7 @@ void ACasinoShipBase::BeginPlay()
 	Voyage->bOnlyHomeBerth = true; // the gangplank is on one side only
 	Voyage->BerthGap = 720.f;
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_Casino")), FName(TEXT("SM_Boat_Casino_Games")), FName(TEXT("SM_Boat_Gangplank")) }, NAME_None, true);
+	Fit = Voyage->FitOut(TEXT("Casino"));
 	TakeTablesAboard();
 }
 
@@ -54,7 +56,14 @@ void ACasinoShipBase::TakeTablesAboard()
 		if (It->TableIndex >= 0 && It->TableIndex < NumDiceTables)
 		{
 			It->UseShipTable();
-			Voyage->AddPassenger(*It, DealerOnDeck[It->TableIndex]);
+			FTransform Place = DealerOnDeck[It->TableIndex];
+			if (Fit && Fit->Dealers.IsValidIndex(It->TableIndex))
+			{
+				const FVector4& D = Fit->Dealers[It->TableIndex];
+				Place = FTransform(FRotator(0.f, D.W, 0.f), FVector(D));
+				It->DressDealer(Fit->TraderMesh, Fit->TraderIdle);
+			}
+			Voyage->AddPassenger(*It, Place);
 		}
 	}
 }

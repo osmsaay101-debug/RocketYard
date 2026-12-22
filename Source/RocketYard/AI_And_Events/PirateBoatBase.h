@@ -170,6 +170,9 @@ protected:
 	/** F5-11: each trader's boat gets its own night look (colour and silhouette), built on every machine */
 	void BuildNightLook();
 
+	/** G-50: the ship has its own trader and counter inside (DT_ShipFits) */
+	bool bFittedOut = false;
+
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<USceneComponent>> NightLookParts;
 

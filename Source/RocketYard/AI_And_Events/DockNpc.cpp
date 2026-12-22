@@ -42,6 +42,24 @@ UBoxComponent* FDockNpc::CreateInteractBox(AActor* Owner, USceneComponent* Paren
 	return Box;
 }
 
+void FDockNpc::Dress(USkeletalMeshComponent* Mesh, USkeletalMesh* Body, UAnimSequence* Idle)
+{
+	if (!Mesh)
+	{
+		return;
+	}
+	if (Body && Mesh->GetSkeletalMeshAsset() != Body)
+	{
+		Mesh->EmptyOverrideMaterials();
+		Mesh->SetSkeletalMesh(Body);
+	}
+	if (Idle && Mesh->AnimationData.AnimToPlay != Idle)
+	{
+		Mesh->AnimationData.AnimToPlay = Idle;
+		Mesh->PlayAnimation(Idle, true);
+	}
+}
+
 void FDockNpc::PlayIdle(USkeletalMeshComponent* Mesh)
 {
 	if (Mesh && Mesh->AnimationData.AnimToPlay && !Mesh->IsPlaying())

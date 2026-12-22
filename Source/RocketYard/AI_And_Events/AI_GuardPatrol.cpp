@@ -4,6 +4,8 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
+#include "Core/RYLookTypes.h"
+#include "Engine/DataTable.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -87,6 +89,9 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 		GuardMesh->AnimClass = UABP_Guard::StaticClass();
 		GuardMesh->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 	}
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> LooksFinder(TEXT("/Game/Data/DT_CharacterLooks.DT_CharacterLooks"));
+	LooksTable = LooksFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> TaseFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Tase.Anim_Guard_V3_Tase"));
 	TaseAnim = TaseFinder.Object;
@@ -172,6 +177,14 @@ void AAI_GuardPatrol::BeginPlay()
 	{
 		SnapToGroundSafe();
 		HomeLocation = GetActorLocation();
+		// G-50: the looks in turn, in the order the guards come
+		const int32 NumLooks = FRYCharacterLookRow::Count(LooksTable, TEXT("Guard"));
+		int32 Before = 0;
+		for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+		{
+			Before += *It != this && It->HasActorBegunPlay() ? 1 : 0;
+		}
+		Look = NumLooks > 0 ? Before % NumLooks : 0;
 		if (AGM_PrisonIsland::IsOnDormIsland(HomeLocation))
 		{
 			Post = EGuardPost::Dorm;
@@ -186,6 +199,7 @@ void AAI_GuardPatrol::BeginPlay()
 		}
 	}
 
+	OnRep_Look();
 	RefreshTaserVisuals();
 	// Guards placed in the map before F3-02 saved the old single-clip mode
 	if (USkeletalMeshComponent* GuardMesh = GetMesh())
@@ -227,6 +241,26 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 
 	DOREPLIFETIME(AAI_GuardPatrol, bIsAlerted);
 	DOREPLIFETIME(AAI_GuardPatrol, Act);
+	DOREPLIFETIME(AAI_GuardPatrol, Look);
+}
+
+void AAI_GuardPatrol::OnRep_Look()
+{
+	const FRYCharacterLookRow* Row = FRYCharacterLookRow::Find(LooksTable, TEXT("Guard"), Look);
+	USkeletalMeshComponent* GuardMesh = GetMesh();
+	if (!Row || !GuardMesh)
+	{
+		return;
+	}
+	if (GuardMesh->GetSkeletalMeshAsset() != Row->Mesh)
+	{
+		GuardMesh->EmptyOverrideMaterials();
+		GuardMesh->SetSkeletalMesh(Row->Mesh);
+	}
+	if (Row->Material)
+	{
+		GuardMesh->SetMaterial(0, Row->Material);
+	}
 }
 
 void AAI_GuardPatrol::OnRep_IsAlerted()
