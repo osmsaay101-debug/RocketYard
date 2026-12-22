@@ -61,7 +61,7 @@ def reg(name, part):
 
 
 # ---- skins ------------------------------------------------------------------------------------------------------------------
-def panel(a, a0, a1, z0, z1, mat, o=0.03, corr=None, dent=0.014, curl=0.02, rag=0.010, nu=None, nv=None, th=0.004, nails=0.17, hole=None, tilt=0.0, drum=False, seam=None):
+def panel(a, a0, a1, z0, z1, mat, o=0.03, corr=None, dent=0.014, curl=0.02, rag=0.010, nu=None, nv=None, th=0.004, nails=0.17, hole=None, tilt=0.0, drum=False, seam=None, window=None):
     """A sheet bent round the rocket. corr: 'v' upright waves, 'h' lying waves; rag: how crooked it was cut; tilt: radians of lean."""
     sd = a.u(0, 99)
     w, h = (a1 - a0) * rad((z0 + z1) / 2), z1 - z0
@@ -69,8 +69,17 @@ def panel(a, a0, a1, z0, z1, mat, o=0.03, corr=None, dent=0.014, curl=0.02, rag=
     nv = nv or (max(8, round(h / 0.076 * 4)) if corr == "h" else max(5, round(h / 0.13)))
     if drum:
         nv = max(nv, 18)
+    if window:  # a round hole: the points next to its edge are moved onto it
+        cu, cv, wr = window
+
+        def hole(u, v):
+            return math.hypot((u - cu) * w, (v - cv) * h) < wr
 
     def fn(u, v, lift=0.0):
+        if window:
+            d = math.hypot((u - cu) * w, (v - cv) * h)
+            if abs(d - wr) < 0.036:
+                u, v = cu + (u - cu) * wr / d, cv + (v - cv) * wr / d
         eu, ev = noise.noise((sd, v * 4.1, 3)) * (2 * u - 1), noise.noise((u * 4.7, sd, 5)) * (2 * v - 1)
         z = z0 + h * v + rag * 1.6 * ev + tilt * (u - 0.5) * w
         aa = a0 + (a1 - a0) * u + (rag * 1.6 * eu - tilt * (v - 0.5) * h) / rad(z0)
@@ -409,7 +418,7 @@ def p04():
                 patch(a, c + 0.13, m + 0.22, 0.42, 0.34, "tin_dead", tilt=0.10, seam="tb")
                 patch(a, c - 0.21, m - 0.36, 0.30, 0.42, "ship_white", tilt=-0.06)
             elif (i, lv) == (7, 1):  # above: white van side with the washing machine door
-                ship(a, i, lv, "ship_white", dent=0.02, seam="b", hole=lambda u, v: math.hypot((u - 0.5) * 1.45, (v - 0.47) * 1.33) < 0.19)
+                ship(a, i, lv, "ship_white", dent=0.02, seam="b", window=(0.5, 0.47, 0.19), nu=30, nv=28)
                 panel(a, c - w8, c + w8, z1 - 0.26, z1 - 0.14, "van_blue", o=0.046, dent=0.012, nails=0.3)
             elif (i, lv) == (6, 0):
                 ship(a, i, lv, "tin_old", corr="v", dent=0.02, curl=0.07, wr=0.94)
@@ -426,13 +435,13 @@ def p04():
             elif (i, lv) == (2, 0):
                 boards(a, c - w8 * 0.98, c + w8 * 0.98, z0, z1 - 0.02)
             elif (i, lv) == (2, 1):
-                ship(a, i, lv, "van_blue", dent=0.03, seam="b", hole=lambda u, v: math.hypot((u - 0.5) * 1.45, (v - 0.47) * 1.33) < 0.19)
+                ship(a, i, lv, "van_blue", dent=0.03, seam="b", window=(0.5, 0.47, 0.19), nu=30, nv=28)
             elif (i, lv) in ((3, 0), (5, 1)):
                 ship(a, i, lv, "ship_green" if i == 3 else "ship_white", drum=True, dent=0.03, seam="r")
             elif (i, lv) in ((3, 1), (5, 0)):
                 ship(a, i, lv, "tin_old" if i == 3 else "tin_dead", corr="v", dent=0.02, curl=0.07)
             else:
-                ship(a, i, lv, "ship_red" if lv else "ship_navy", dent=0.03, seam="t")
+                ship(a, i, lv, "drum_green" if lv else "ship_navy", dent=0.03, seam="t")
                 patch(a, c, m, 0.5, 0.4, "tin_old", tilt=0.07)
             reg("p04", a)
 
@@ -903,7 +912,7 @@ for i in range(13):
     show(BASE + PN(i) + ["chair%d" % k for k in ORDER[:CH[i]]])
     shot("s%02d" % i, (-6.7, -13.4, 4.4), (0, 0, 4.25), 40.5, (900, 1200))
 full = BASE + PN(12) + ["chair%d" % k for k in range(8)]
-show(full)
+show([g for g in full if g != "figure"])
 shot("near", (-3.9, -5.6, 3.5), (-0.45, -1.2, 3.15), 34, (1200, 900))
 shot("foot", (-4.4, -4.6, 1.5), (-1.3, -0.9, 1.15), 34, (1200, 900))
 shot("nose", (-4.6, -7.0, 7.6), (0, 0, 7.0), 42, (1200, 900))
