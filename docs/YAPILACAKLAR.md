@@ -2331,9 +2331,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Yeni mağara (vagon, asansör, istasyon) yalnızca test haritasında. Ana haritada hâlâ bloklu eski maden var.
   - **Yapılacak:** Volkanın salonundaki eski asansör ve bloklu maden kalkar. Yeni asansör aynı yerden iner, istasyon ve terazi salonun içinde durur. Zemindeki delik yeni kafese göre genişler, mağaranın olduğu yerde deniz suyu olmaz. "GÜN 1" tabelası kalkar. Terazide yalnızca "KASA" yazar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
     - [ ] Oyunda denendi (iniş, kazma, vagon, kasaya boşaltma, ertesi gün yeni mağara).
+  - ⚠️ Kısmen: Oyunda hiç denenmedi. Eski madenin asansörü, bloklu çukuru ve salondaki eski vagon haritadan çıktı (kodları duruyor). Demir artık yalnızca arka odadaki 6 kayadan geliyor, her sabah yenileniyor.
 
 - [ ] **G-47** Koğuş detayı: tuvalete oturma, yatağa yatma, diğer etkileşimler ve iç/dış kaplamalar — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-47-kogus-detay
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormFixture.*`, `Player/CH_Prisoner*` (yeni oturuş pozları), `Animation/ABP_Prisoner.*`, `Content/Art/DormIsland` (bina, yatak, tuvalet, lavabo ve kaplamaları), `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez (G-46 onun üzerinde çalışıyor).

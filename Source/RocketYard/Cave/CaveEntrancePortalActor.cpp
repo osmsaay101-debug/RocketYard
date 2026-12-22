@@ -11,6 +11,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "TimerManager.h"
+#include "WorkStations/DailyCave.h" // G-46
 
 ACaveEntrancePortalActor::ACaveEntrancePortalActor()
 {
@@ -169,6 +170,11 @@ void ACaveEntrancePortalActor::RefreshInsideByLocation()
 
 bool ACaveEntrancePortalActor::IsInsideCaveZone(const FVector& Location) const
 {
+	// G-46: the daily cave under the hall reaches further than the tunnel
+	if (const ADailyCave* Below = ADailyCave::Get(GetWorld()); Below && Below->IsInCave(Location, false))
+	{
+		return true;
+	}
 	const FVector Delta = Location - GetActorLocation();
 	const float SideDot = FVector::DotProduct(Delta, GetActorForwardVector());
 	const float Lateral = FMath::Abs(FVector::DotProduct(Delta, GetActorRightVector()));

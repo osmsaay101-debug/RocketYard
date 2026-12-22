@@ -846,7 +846,7 @@ def chute(lod=0):
         p.box((xs + 0.010, q * 0.695 - 0.010, 1.21), (xs + 0.019, q * 0.695 + 0.010, 1.51), RUST, skip="x- z- z+", dens=150)
         for z in (1.25, 1.47):
             p.bolt((xs + 0.012, q * 0.655, z), (1, 0, 0), 0.014, P_STEEL)
-    p.text("ORTAK KASA", (xs + 0.0145 + 0.002 * lod, 0, 1.360), 0.165, 1.18, CREAM, res=(5, 3, 1)[lod])
+    p.text("KASA", (xs + 0.0145 + 0.002 * lod, 0, 1.360), 0.165, 1.18, CREAM, res=(5, 3, 1)[lod])
     # dial on top
     beam("head", (XB, -0.80, 1.635), (XB, 0.80, 1.635), 0.13, 0.10, PALE, n=4)
     dc, dr, seg = Vector((XB + 0.075, 0, 1.880)), 0.205, (24, 14, 8)[lod]

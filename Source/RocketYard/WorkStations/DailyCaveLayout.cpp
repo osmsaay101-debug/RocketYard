@@ -77,6 +77,7 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 {
 	*this = FDailyCaveLayout();
 	FRandomStream Rand(Order.Seed);
+	bStationInRoom = Order.bStationInRoom;
 	NoiseShift = FVector(Rand.FRandRange(0.f, 9000.f), Rand.FRandRange(0.f, 9000.f), 0.f);
 
 	// ---- places on a shaken grid; the hall is always the middle of the near side ----
@@ -495,6 +496,10 @@ float FDailyCaveLayout::StationRockAt(const FVector& P) const
 	const float Rough = 34.f * CaveWaves(N, 135.f) + 15.f * CaveWaves(N, 47.f);
 	// The shaft leaves the ceiling of the hall and ends in the station
 	const float Shaft = FMath::Max3(Plan(0.f, 208.f, 190.f, 60.f) - 0.6f * Rough, 330.f - Z, Z - (StationZ + 505.f)); // room for somebody on the cage's roof
+	if (bStationInRoom)
+	{
+		return Shaft;
+	}
 	// The station: a long vault; the planks of its deck hide the floor
 	const float Up = Z - (StationZ - 14.f);
 	const float Side = Plan(225.f, 465.f, 385.f, 230.f) + 385.f;
@@ -898,9 +903,18 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 	}
 
 	// ---- upper station: lanterns, freight, and a post for the call lever on both floors ----
-	for (const FVector2D& At : { FVector2D(300.0, -235.0), FVector2D(300.0, 235.0), FVector2D(560.0, 0.0) })
+	if (bStationInRoom)
 	{
-		AddLamp(FVector(At, StationZ + 335.f), false);
+		// From the beam of the front one of the two timber frames that carry the winch
+		AddLamp(FVector(100.0, -184.0, StationZ + 416.f), false);
+		AddLamp(FVector(100.0, 184.0, StationZ + 416.f), false);
+	}
+	else
+	{
+		for (const FVector2D& At : { FVector2D(300.0, -235.0), FVector2D(300.0, 235.0), FVector2D(560.0, 0.0) })
+		{
+			AddLamp(FVector(At, StationZ + 335.f), false);
+		}
 	}
 	AddProp(ECaveProp::Crates, FTransform(FRotator(0.f, 200.f, 0.f), FVector(560.f, -215.f, StationZ + 8.f)));
 	AddProp(ECaveProp::Sacks, FTransform(FRotator(0.f, 20.f, 0.f), FVector(420.f, -270.f, StationZ + 8.f)));
