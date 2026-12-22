@@ -2390,10 +2390,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Günlük mağara güzel ama eski kazılabilir maden de seviliyordu; ikisi birleşsin.
   - **Yapılacak:** Her sabah yalnız asansör ve rastgele, basit tek bir ana koridor açık. Gerisi kazılabilir toprak; içinde taşlar, kapalı koridorlar, gizli odalar ve gaz cepleri gömülü. Zemin, tavan ve dış kabuk kazılmaz. Toprağın boyu kişi sayısına göre değişir ve bir oyun gününe göre ayarlıdır. Kazılan toprağın %50'sine kadar kota taşı kesin çıkar, %50'den sonra cevher şansı artar, %80'den sonra ekstra ödüller gelir. Trampet gibi absürt eşyalar çıkar. Çökme, canavar, can yok.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Farklı günler ve kişi sayıları için planlar kontrol edildi (her gizli yere ulaşılıyor, vagon yolu boş).
-    - [ ] Oyun motorundan alınan resimlerde toprak, kaya ve eşyalar düzgün; kazma sonrası yeniden çizim süresi ölçülüp yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Farklı günler ve kişi sayıları için planlar kontrol edildi (her gizli yere ulaşılıyor, vagon yolu boş). 6 ekip boyu × 40 gün = 240 plan, 0 hata.
+    - [x] Oyun motorundan alınan resimlerde toprak, kaya ve eşyalar düzgün; kazma sonrası yeniden çizim süresi ölçülüp yazıldı. Editörde parça başına 1,4–5,2 ms hesap (oyunda arka planda) + 1,8–5,0 ms gösterme (çarpışma dahil; oyunda çarpışma arka planda pişer).
     - [ ] Oyunda denendi (host ve misafir: aynı anda kazma, sonradan katılan, gün değişimi, ödüller, eşyalar).
+  - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi. Eşyaların elde duruşu, megafonun konuşurken menzil değiştirmesi ve klozete oturma oyunda bakılmalı.
 
 - [ ] **G-53** Roket baştan: iskeletle başlar, kaçakçıdan alınan 12 parçayla büyür, 8 sandalye takılıp çıkarılır — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-53-yeni-roket
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketSiteBase.*`, `Escape/RocketAssemblyRig.cpp`, `Escape/RocketCabinDoor.*`, `Core/RocketYardTypes.h`, `Core/RY_SaveGame.h`, `Environment/RocketLaunchFXController.*`, `AI_And_Events/BlackMarketShipBase.*` (G-50 bittikten sonra), `UI/TaskScreen/RYTaskRocket*`, roketi gösteren arayüzler, `Content/Data/DT_RocketParts`, `DT_BlackMarket`, `Content/Art/Rocket`, `Map_Island_Main`, `Tools`.

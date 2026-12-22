@@ -16,6 +16,7 @@
 #include "Player/RYImpactCameraShake.h"
 #include "Props/SportsBall.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/CaveOddity.h"
 #include "Activities/DormFixture.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
@@ -195,6 +196,57 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	return FText::GetEmpty();
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// G-52: absurd finds
+
+bool UCOMP_PrisonerInteraction::HandleOddityPress()
+{
+	OddityChargeStart = -1.0;
+	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
+	const bool bSeat = !Held && (ACaveOddity::SatOn(Prisoner()) || ACaveOddity::SeatInReach(Prisoner()));
+	if (!Held && !bSeat)
+	{
+		return ACaveOddity::HelpedBy(Prisoner()) != nullptr; // both hands are busy
+	}
+	if (IsWindowOpen())
+	{
+		return true;
+	}
+	if (Held && Held->IsCharged())
+	{
+		OddityChargeStart = GetWorld()->GetTimeSeconds();
+	}
+	else
+	{
+		Server_UseOddity(0.f);
+	}
+	return true;
+}
+
+void UCOMP_PrisonerInteraction::HandleOddityRelease()
+{
+	if (OddityChargeStart >= 0.0 && ACaveOddity::CarriedBy(Prisoner()) && !Prisoner()->bIsTased && !IsWindowOpen())
+	{
+		Server_UseOddity(GetOddityCharge());
+	}
+	OddityChargeStart = -1.0;
+}
+
+float UCOMP_PrisonerInteraction::GetOddityCharge() const
+{
+	const ACaveOddity* Held = OddityChargeStart >= 0.0 ? ACaveOddity::CarriedBy(Prisoner()) : nullptr;
+	return Held && Held->IsCharged() ? FMath::Clamp(static_cast<float>(GetWorld()->GetTimeSeconds() - OddityChargeStart) / Held->GetChargeTime(), 0.f, 1.f) : 0.f;
+}
+
+void UCOMP_PrisonerInteraction::Server_UseOddity_Implementation(float Charge)
+{
+	// Who, how far, how often: ACaveOddity::HandleUse - his own hands or seat, the server's own trace, the find's cooldown
+	if (FMath::IsFinite(Charge) && !Prisoner()->bIsTased && ACaveOddity::HandleUse(Prisoner(), FMath::Clamp(Charge, 0.f, 1.f)))
+	{
+		Multicast_PlayBallAnim(false);
+	}
+}
+
 void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
 {
 	// Who: the owner, on his feet with free hands. How far: the server looks for the ball itself. How often: every 0.4 s.
@@ -281,6 +333,11 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 	{
 		Hopper->UseWhileCarried(Prisoner()); // G-45
 		return;
+	}
+
+	if (ACaveOddity::HandleInteract(Prisoner()))
+	{
+		return; // G-52: a find in the hands, its other side, or the golden toilet
 	}
 
 	if (ADormFixture* FromSeat = ADormFixture::UsableFromSeat(Prisoner()))
