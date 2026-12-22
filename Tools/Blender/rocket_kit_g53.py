@@ -1,0 +1,329 @@
+"""
+G-53, the scrap rocket: shared shapes, worn styles and the eight-chair set. Built on the dorm kitchen's Kit, so every part can
+be baked with Asset.finish() like the dorm props. Metres, Z up, the pad's surface at z = 0, the door faces -Y.
+"""
+import math
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import bmesh
+import bpy
+import dorm_detail_kit as kit
+from build_dorm_kitchen_g27 import Kit, axes, overlay
+from dorm_detail_kit import style
+from mathutils import Euler, Matrix, Vector, noise
+
+PI, TAU = math.pi, 2 * math.pi
+UP = Vector((0, 0, 1))
+
+# old paint: hardly any of it left whole
+for n_, a_, b_, r_ in (("ship_white", "#A39C89", "#6F6757", 0.50), ("ship_navy", "#2C3B4A", "#1F2A35", 0.62), ("ship_red", "#7E3227", "#5A241C", 0.70),
+                       ("ship_green", "#5E6E57", "#434F3E", 0.66), ("van_blue", "#48626B", "#334850", 0.58), ("sign_yellow", "#94752F", "#6A5220", 0.62),
+                       ("drum_blue", "#30495C", "#223542", 0.60), ("drum_green", "#4C5F47", "#36452F", 0.66), ("cell_door", "#73806F", "#535F50", 0.58),
+                       ("chair_green", "#5D7263", "#44554A", 0.5)):
+    style(n_, like="paint_white", a=a_, b=b_, under="#6E6259", wear=0.95, rust=r_, rough=0.72, streaks=0.9)
+style("tin_old", like="tin", a="#84898A", b="#686E70", rust=0.70, streaks=0.95, rough=0.6)
+style("tin_dead", like="steel_rusty", a="#574236", b="#5C3A28", rust=0.85, streaks=0.8)
+style("rail", like="steel_rusty", a="#5B4336", b="#6E452C", rust=0.8)
+style("primer_old", like="paint_red", a="#74382B", b="#54291F", under="#5F554C", wear=0.95, rust=0.72, rough=0.8, streaks=0.8)
+style("weld", like="steel_dark", a="#4A4139", b="#2F2A26", under="#8A8078", rust=0.35)
+style("wood_grey", like="wood_weathered", a="#7E7363", b="#4F473C", under="#9C8F7B", wear=0.6)
+style("ply", like="wood_pale", a="#A07E4E", b="#745833", under="#C5A677")
+style("chalk", kind="metal", a="#C9C2AE", b="#A39C88", under="#5C4A37", wear=1.0, rust=0.0, rough=0.9, bump=0.02)
+style("mattress", like="cloth_canvas", a="#A79D88", b="#7F7563", under="#C2B9A4", bump=0.35)
+style("blanket", like="cloth_canvas", a="#5B5F55", b="#43473F", under="#7E8276", bump=0.5)
+style("foam", kind="plain", a="#B59A58", b="#8E743D", under="#CBB47A", wear=0.3, rough=0.97, bump=0.7)
+style("tape_grey", kind="plain", a="#8B8E8E", b="#6B6E6F", under="#A9ABAB", wear=0.4, rough=0.5, bump=0.12)
+style("plastic_old", like="plastic_white", a="#B9B4A3", b="#8F8976", under="#D8D4C6", streaks=0.8, grime=1.0, rough=0.6)
+style("copper_old", like="steel", a="#8A5637", b="#4F6B5C", under="#B9764C", rust=0.1, rough=0.5, streaks=0.5)
+style("buoy", like="paint_red", a="#5A1F17", b="#36140F", under="#4E4038", wear=0.8, rust=0.74, rough=0.85, streaks=0.9)
+style("tyre", like="rubber", a="#262525", b="#1A1919", under="#55504A", dust=0.8, rough=0.95, bump=0.4)
+style("leather_strap", like="leather_black", a="#4A3222", b="#332217", under="#7E5F45")
+style("hose_old", like="rubber", a="#3C4A3C", b="#28332A", under="#6F7A68", rough=0.7)
+style("glass_dirty", like="glass_green", a="#5E6E6B", b="#3F4B49", under="#8B9A95", rough=0.2, grime=0.9, streaks=0.8)
+
+
+_AGED = set()
+# parts that have not stood in salt air for years keep the dorm kit's look
+_YOUNG = ("wood_", "ply", "chalk", "mattress", "blanket", "foam", "tape_grey", "glass_", "rope", "cloth_", "rubber", "tyre", "hose", "leather", "plastic", "slab", "rock",
+          "ground", "stripe", "dummy", "screen_on", "lamp_on", "button_red", "soot", "brass")
+
+
+def aged(name):
+    """The kit's material, older: brown-black rust in big fields with small ones round them, soot and oil running down."""
+    m = kit._material(name)
+    if name in _AGED or name.startswith(_YOUNG):
+        return m
+    _AGED.add(name)
+    nt = m.node_tree
+    for x in nt.nodes:
+        if x.type == "MIX" and x.data_type == "RGBA":
+            for i in x.inputs:
+                if i.type == "RGBA" and not i.is_linked:
+                    for old, new in (("#4A2616", "#2A1812"), ("#A0562A", "#6B3A20")):
+                        if all(abs(u - v) < 1e-4 for u, v in zip(i.default_value, kit.lin(old))):
+                            i.default_value = kit.lin(new)
+    seed = float(sum(map(ord, name)) % 97)
+
+    def shifted(n, pos, k):
+        return n("ShaderNodeVectorMath", {0: n("ShaderNodeVectorMath", {0: pos, 1: k}, operation="MULTIPLY"), 1: (seed, seed * 0.7, 0)}, operation="ADD")
+
+    def fields(n, pos):  # whole areas gone to rust
+        v = n("ShaderNodeTexNoise", {"Vector": shifted(n, pos, (1, 1, 1)), "Scale": 1.7, "Detail": 12.0, "Roughness": 0.72})
+        return n("ShaderNodeMapRange", {"Value": v, "From Min": 0.54, "From Max": 0.60, "To Max": 0.80})
+
+    def runs(n, pos):  # soot and oil
+        v = n("ShaderNodeTexNoise", {"Vector": shifted(n, pos, (6.0, 6.0, 0.45)), "Scale": 1.5, "Detail": 9.0, "Roughness": 0.68})
+        return n("ShaderNodeMapRange", {"Value": v, "From Min": 0.50, "From Max": 0.74, "To Max": 0.82})
+
+    def bloom(n, pos):  # brighter new rust inside it
+        v = n("ShaderNodeTexNoise", {"Vector": shifted(n, pos, (1, 1, 1)), "Scale": 6.5, "Detail": 10.0, "Roughness": 0.75})
+        return n("ShaderNodeMapRange", {"Value": v, "From Min": 0.60, "From Max": 0.68, "To Max": 0.45})
+    overlay(name, "#40261A", fields)
+    overlay(name, "#7E4526", bloom)
+    overlay(name, "#1B1613", runs)
+    return m
+
+
+class Part(Kit):
+    """A Kit that joins the open scene instead of starting an empty one; done() makes the object."""
+
+    def __init__(self, name, seed=1):
+        self.name, self.rng = name, random.Random(seed)
+        self.bm = bmesh.new()
+        self.pc = self.bm.verts.layers.float_vector.new("pc")
+        self.pr = self.bm.verts.layers.float.new("pr")
+        self.td = self.bm.faces.layers.float.new("td")
+        self.mats, self.density = [], 1.0
+        self.frame = Matrix.Identity(4)
+
+    def done(self):
+        me = bpy.data.meshes.new(self.name)
+        self.bm.to_mesh(me)
+        self.bm.free()
+        for m in self.mats:
+            me.materials.append(aged(m))
+        ob = bpy.data.objects.new(self.name, me)
+        ob["tris"] = sum(len(p.vertices) - 2 for p in me.polygons)
+        bpy.context.scene.collection.objects.link(ob)
+        return ob
+
+    # -- what scrap is held together with
+    def weld(self, pts, r=0.008, mat="weld", step=0.035):
+        """A home-made weld: a lumpy bead along the points."""
+        P, out = [Vector(p) for p in pts], []
+        for a, b in zip(P, P[1:]):
+            k = max(1, int((b - a).length / step))
+            out += [a.lerp(b, i / k) for i in range(k)]
+        out.append(P[-1])
+        t, rings, sd = bmesh.new(), [], self.u(0, 99)
+        up = None
+        for i, p in enumerate(out):
+            d = (out[min(i + 1, len(out) - 1)] - out[max(i - 1, 0)]).normalized()
+            up = d.orthogonal().normalized() if up is None else (up - d * up.dot(d)).normalized()
+            s, rr = d.cross(up), r * (0.75 + 0.75 * abs(noise.noise((sd, i * 0.9, 0)))) * (1.25 if i % 2 else 0.85)
+            rings.append([t.verts.new(p + (up * math.cos(k * TAU / 4) + s * math.sin(k * TAU / 4)) * rr) for k in range(4)])
+        for A, B in zip(rings, rings[1:]):
+            for k in range(4):
+                t.faces.new((A[k], A[(k + 1) % 4], B[(k + 1) % 4], B[k])).smooth = True
+        self.add(t, mat)
+
+    def angle(self, p0, p1, w, mat, d1, d2, t=0.008):
+        """Angle iron: two flanges from the edge p0-p1 towards d1 and d2."""
+        for d, o in ((d1, d2), (d2, d1)):
+            d, o = Vector(d).normalized(), Vector(o).normalized()
+            self.beam(Vector(p0) + d * w / 2, Vector(p1) + d * w / 2, w, t, mat, up=o, bevel=0.002)
+
+    def ibeam(self, p0, p1, w, h, mat, up, t=0.011):
+        up = Vector(up).normalized()
+        for s in (-1, 1):
+            self.beam(Vector(p0) + up * s * h / 2, Vector(p1) + up * s * h / 2, w, t, mat, up=up, bevel=0.002)
+        self.beam(p0, p1, t, h, mat, up=up, bevel=0.0)
+
+    def spring(self, p0, p1, r, wire, turns, mat):
+        p0, p1 = Vector(p0), Vector(p1)
+        d = (p1 - p0).normalized()
+        x = d.orthogonal().normalized()
+        y = d.cross(x)
+        n = turns * 10
+        self.tube([p0.lerp(p1, i / n) + (x * math.cos(i * TAU / 10) + y * math.sin(i * TAU / 10)) * r for i in range(n + 1)], wire, mat, segs=5)
+
+    def wrap(self, p, axis, r, w=0.05, mat="tape_grey"):
+        """Tape or a cloth strip wound round a bar."""
+        q = Vector((0, 0, 1)).rotation_difference(Vector(axis)).to_matrix()
+        self.lathe([(r * 0.98, -w / 2), (r + 0.004, -w / 2), (r + 0.006, -w * 0.1), (r + 0.003, w * 0.1), (r + 0.005, w / 2), (r * 0.98, w / 2)], p, mat, rot=q, segs=10)
+
+    def chain(self, p0, p1, sag=0.0, link=0.045, r=0.0055, mat="steel_rusty"):
+        p0, p1 = Vector(p0), Vector(p1)
+        n = max(2, int((p1 - p0).length / (link * 0.78)))
+        for i in range(n):
+            f0, f1 = i / n, (i + 1) / n
+            a = p0.lerp(p1, f0) - UP * sag * 4 * f0 * (1 - f0)
+            b = p0.lerp(p1, f1) - UP * sag * 4 * f1 * (1 - f1)
+            d = (b - a).normalized()
+            x = d.orthogonal().normalized()
+            if i % 2:
+                x = d.cross(x)
+            c = (a + b) / 2
+            self.tube([c + d * link * 0.5 * math.cos(k * TAU / 8) * 1.1 + x * link * 0.3 * math.sin(k * TAU / 8) for k in range(8)], r, mat, segs=4, closed=True)
+
+    def wheel_valve(self, c, n, r=0.09, mat="ship_red"):
+        n = Vector(n).normalized()
+        x = n.orthogonal().normalized()
+        y = n.cross(x)
+        c = Vector(c)
+        self.tube([c + (x * math.cos(k * TAU / 14) + y * math.sin(k * TAU / 14)) * r for k in range(14)], 0.010, mat, segs=6, closed=True)
+        for k in range(3):
+            d = x * math.cos(k * PI / 3) + y * math.sin(k * PI / 3)
+            self.tube([c - d * r, c + d * r], 0.006, mat, segs=5)
+        self.tube([c - n * 0.07, c + n * 0.02], 0.012, "steel_rusty", segs=7)
+
+
+# ---- the chairs: ordinary loose chairs, 0..3. Origin on the floor under the seat, the sitter looks along +Y ----------------------
+def wood_chair(a, k=0):
+    w = "wood_weathered" if k % 2 == 0 else "wood_dark"
+    for s in (-1, 1):
+        a.beam((s * 0.185, 0.19, 0.0), (s * 0.178, 0.178, 0.43), 0.036, 0.036, w, up=(0, 1, 0), bevel=0.004)
+        for p, q in (((s * 0.19, -0.215, 0.0), (s * 0.18, -0.185, 0.44)), ((s * 0.18, -0.185, 0.44), (s * 0.175, -0.265, 0.90))):
+            a.beam(p, q, 0.034, 0.038, w, up=(0, 1, 0), bevel=0.004)
+        a.beam((s * 0.183, -0.17, 0.375), (s * 0.18, 0.17, 0.375), 0.02, 0.055, w)
+        a.tube([(s * 0.188, -0.20, 0.17), (s * 0.183, 0.185, 0.18)], 0.011, w, segs=7)
+        a.tube([(s * 0.188, -0.20, 0.28), (s * 0.183, 0.183, 0.285)], 0.010, w, segs=7)
+    for y in (0.178, -0.186):
+        a.beam((-0.17, y, 0.375), (0.17, y, 0.375), 0.02, 0.055, w)
+    a.tube([(-0.186, 0.187, 0.22), (0.186, 0.187, 0.225)], 0.011, w, segs=7)
+    y = -0.2
+    for i, (bw, m) in enumerate(((0.108, w), (0.098, w), (0.112, "ply"), (0.09, w))):  # one seat board is newer
+        a.box((0.43 - 0.012 * (i == 2), bw - 0.005, 0.019), (0.004 * (-1) ** i, y + bw / 2, 0.445), m, bevel=0.004, warp=0.002, cuts=2, rot=(0, 0, a.u(-0.01, 0.01)))
+        for s in (-1, 1):
+            a.nail((s * 0.182, y + bw / 2 + a.u(-0.02, 0.02), 0.4555))
+        y += bw
+    for z, h, dy in ((0.60, 0.05, -0.215), (0.71, 0.05, -0.235)):
+        a.box((0.33, 0.014, h), (0, dy, z), w, bevel=0.003, rot=(0.17, 0, a.u(-0.012, 0.012)))
+    a.box((0.40, 0.018, 0.085), (0, -0.258, 0.85), w, bevel=0.006, rot=(0.17, 0, 0.0))
+    a.box((0.30, 0.012, 0.04), (0.02, -0.244, 0.735), "wood_pale", bevel=0.003, rot=(0.17, 0.22, 0))  # nailed over a cracked slat
+    for x, z in ((-0.1, 0.758), (0.14, 0.706)):
+        a.nail((x, -0.236, z), (0, 1, 0.17))
+    a.lash((0.183, 0.186, 0.225), (0, 0, 1), 0.026, turns=4, rr=0.005)
+    a.lash((-0.182, -0.19, 0.40), (0, 0.1, 1), 0.027, turns=3, rr=0.005)
+
+
+def folding_chair(a, k=0):
+    m = ("chair_green", "ship_red")[k % 2]
+    for s in (-1, 1):
+        x = s * 0.205
+        a.tube([(x, 0.23, 0.012), (x, -0.06, 0.45), (x, -0.20, 0.66), (x, -0.235, 0.84)], 0.0115, m, segs=9, smooth_path=3)
+        a.tube([(x - s * 0.024, -0.24, 0.012), (x - s * 0.024, 0.19, 0.435)], 0.0115, m, segs=9)
+        a.cyl(0.008, 0.045, (x - s * 0.012, 0.018, 0.268), "steel_rusty", rot=(0, PI / 2, 0), segs=8)
+        a.wrap((x, 0.232, 0.018), (0, -0.55, 0.83), 0.0125, 0.035, "rubber")
+        a.wrap((x - s * 0.024, -0.236, 0.018), (0, 0.7, 0.7), 0.0125, 0.035, "rubber")
+    a.tube([(-0.205, -0.235, 0.84), (-0.17, -0.238, 0.875), (0.17, -0.238, 0.875), (0.205, -0.235, 0.84)], 0.0115, m, segs=9, smooth_path=3)
+    for y, z, w_ in ((0.17, 0.10, 0.205), (-0.19, 0.06, 0.181)):
+        a.tube([(-w_, y, z + 0.003), (w_, y, z)], 0.0095, m, segs=8)
+    sd = a.u(0, 99)
+
+    def seat(u, v):
+        x, y = (u - 0.5) * 0.385, -0.185 + 0.385 * v
+        e = max(abs(2 * u - 1), abs(2 * v - 1))
+        return x, y, 0.452 - 0.012 * (1 - e ** 3) - 0.014 * max(0, e - 0.9) / 0.1 - 0.012 * noise.noise((u * 3 + sd, v * 3, 0)) - 0.02 * max(0, 2 * v - 1.75) / 0.25
+    a.shell(seat, 12, 12, 0.0022, m)
+
+    def back(u, v):
+        x = (u - 0.5) * 0.385
+        return x, -0.205 - 0.028 * v - 0.03 * (1 - (2 * u - 1) ** 2) + 0.012 * noise.noise((u * 3, v * 2, sd)), 0.64 + 0.19 * v
+    a.shell(back, 12, 6, 0.0022, "tin_dead" if k % 2 == 0 else m)
+    for s in (-1, 1):
+        for z in (0.67, 0.80):
+            a.bolt((s * 0.183, -0.202 - 0.1 * (z - 0.64), z), normal=(0, 1, 0.1), r=0.007)
+    a.wrap((0.205, -0.13, 0.555), (0, -0.55, 0.83), 0.0125, 0.09, "tape_grey")
+    a.weld([(-0.18, 0.19, 0.440), (-0.12, 0.196, 0.437)], 0.006)
+
+
+def plastic_chair(a, k=0):
+    m = "plastic_old"
+
+    def prof(v):  # front lip, seat, bend, back
+        P = ((0.235, 0.405), (0.225, 0.435), (0.10, 0.437), (-0.08, 0.425), (-0.175, 0.435), (-0.215, 0.50), (-0.245, 0.65), (-0.275, 0.79), (-0.29, 0.84))
+        f = v * (len(P) - 1)
+        i = min(len(P) - 2, int(f))
+        t = f - i
+        return P[i][0] + (P[i + 1][0] - P[i][0]) * t, P[i][1] + (P[i + 1][1] - P[i][1]) * t
+
+    def fn(u, v):
+        y, z = prof(v)
+        w = 0.455 - 0.05 * max(0, v - 0.55) / 0.45
+        x, e = (u - 0.5) * w, abs(2 * u - 1)
+        if v < 0.55:
+            return x, y, z + 0.020 * e ** 4 - 0.004
+        top = 0.05 * (1 - e ** 2) * max(0, (v - 0.9) / 0.1)
+        return x, y + 0.045 * e ** 2, z + top
+
+    def hole(u, v):
+        return (0.70 < v < 0.93 and abs(math.sin((u - 0.5) * 6 * PI)) > 0.80 and abs(2 * u - 1) < 0.82) or (0.18 < v < 0.40 and abs((u * 7) % 1 - 0.5) < 0.1 and 0.2 < u < 0.8)
+    a.shell(fn, 42, 32, 0.005, m, hole=hole)
+    for s in (-1, 1):
+        for y0, y1, z1 in ((0.262, 0.205, 0.425), (-0.285, -0.185, 0.43)):
+            sg = 1 if y0 > 0 else -1
+            rings = []
+            for f in (0.0, 0.5, 1.0):
+                cx, cy, w = s * (0.255 - 0.045 * f), y0 + (y1 - y0) * f, 0.024 + 0.022 * f
+                rings.append([(cx - s * w, cy, z1 * f), (cx, cy, z1 * f), (cx, cy - sg * w, z1 * f), (cx - s * 0.006, cy - sg * w, z1 * f), (cx - s * 0.006, cy - sg * 0.006, z1 * f),
+                              (cx - s * w, cy - sg * 0.006, z1 * f)])
+            a.loft(rings, m, smooth=False)
+        a.tube([(s * 0.222, 0.205, 0.425), (s * 0.245, 0.20, 0.60), (s * 0.25, 0.14, 0.645), (s * 0.243, -0.10, 0.645), (s * 0.215, -0.215, 0.655)], 0.017, m, segs=8, smooth_path=3)
+    a.wrap((0.243, 0.10, 0.646), (0, 1, 0), 0.0175, 0.11)  # a broken arm rest, taped and wired
+    for y in (0.055, 0.145):
+        a.lash((0.243, y, 0.646), (0, 1, 0), 0.021, turns=2, rr=0.0022, mat="steel_rusty")
+    a.tube([(-0.05, -0.243, 0.82), (-0.06, -0.225, 0.74), (-0.045, -0.215, 0.66)], 0.0022, "steel_rusty", segs=4)
+    for i in range(4):
+        a.tube([(-0.075, -0.222 - i * 0.004, 0.68 + i * 0.03), (-0.035, -0.219 - i * 0.004, 0.695 + i * 0.03)], 0.0018, "steel_rusty", segs=4)
+
+
+def school_chair(a, k=0):
+    m = "tin_dead" if k % 2 else "steel_rusty"
+    for s in (-1, 1):
+        x = s * 0.19
+        a.tube([(x * 1.08, 0.215, 0.012), (x, 0.19, 0.41), (x, 0.14, 0.432), (x, -0.13, 0.432), (x, -0.185, 0.47), (x, -0.235, 0.82)], 0.011, m, segs=9, smooth_path=3)
+        a.tube([(x * 1.08, -0.235, 0.012), (x, -0.10, 0.425)], 0.011, m, segs=9)
+        a.weld([(x, -0.115, 0.420), (x, -0.085, 0.424)], 0.008)
+        for y in (0.216, -0.236):
+            a.cyl(0.015, 0.024, (x * 1.08, y, 0.012), "rubber", segs=9, bevel=0.002)
+    a.tube([(-0.195, 0.202, 0.24), (0.195, 0.202, 0.24)], 0.009, m, segs=8)
+    a.tube([(-0.2, -0.17, 0.205), (0.2, -0.17, 0.21)], 0.009, m, segs=8)
+
+    def seat(u, v):
+        x, y = (u - 0.5) * 0.40, -0.17 + 0.385 * v
+        return x, y, 0.452 + 0.016 * abs(2 * u - 1) ** 2 - 0.03 * max(0, v - 0.75) ** 2 * 16 * 0.6 - 0.006
+    a.shell(seat, 10, 10, 0.011, "ply")
+
+    def back(u, v):
+        x = (u - 0.5) * 0.41
+        return x, -0.222 - 0.018 * v - 0.028 * (1 - (2 * u - 1) ** 2), 0.665 + 0.165 * v
+    a.shell(back, 10, 5, 0.011, "ply")
+    for s in (-1, 1):
+        for y in (-0.10, 0.12):
+            a.bolt((s * 0.165, y, 0.4645), r=0.007)
+        for z in (0.70, 0.79):
+            a.bolt((s * 0.178, -0.214 - 0.1 * (z - 0.665), z), normal=(0, 1, 0), r=0.007)
+    sd = a.u(0, 99)
+
+    def pad(u, v):  # a torn piece of foam under a blanket scrap, taped down
+        x, y = (u - 0.5) * 0.35, -0.145 + 0.30 * v
+        e = 1 - max(abs(2 * u - 1), abs(2 * v - 1)) ** 5
+        return x + 0.012 * noise.noise((v * 5, sd, 1)), y + 0.012 * noise.noise((u * 5, sd, 2)), 0.462 + e * (0.034 + 0.012 * noise.noise((u * 4 + sd, v * 4, 0)))
+    a.shell(pad, 14, 14, 0.004, "blanket" if k % 2 == 0 else "cloth_red", hole=lambda u, v: math.hypot(u - 0.72, (v - 0.3) * 1.2) < 0.13 + 0.05 * noise.noise((u * 14, v * 14, sd)))
+    a.box((0.13, 0.12, 0.022), (0.075, -0.05, 0.474), "foam", bevel=0.006)
+    for y in (-0.03, 0.07):
+        a.shell(lambda u, v, y=y: ((u - 0.5) * 0.39, y + 0.048 * (v - 0.5) + 0.004 * math.sin(9 * u), 0.5 - 0.034 * abs(2 * u - 1) ** 6), 14, 2, 0.0015, "tape_grey")
+
+
+CHAIRS = (wood_chair, folding_chair, plastic_chair, school_chair)
+
+
+def chair(name, i, loc=(0, 0, 0), yaw=0.0, seed=None):
+    a = Part(name, seed if seed is not None else 40 + i)
+    with a.at(loc, (0, 0, yaw)):
+        CHAIRS[i % 4](a, i // 4)
+    return a.done()
