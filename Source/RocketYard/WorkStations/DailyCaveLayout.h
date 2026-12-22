@@ -19,6 +19,8 @@ struct FDailyCaveOrder
 	float SideTimberChance = 0.f;
 	/** Loose stones in the ceiling, for a day that shakes */
 	int32 LooseStones = 0;
+	/** G-46: the station stands in a room of the map: only its shaft is cut into the rock */
+	bool bStationInRoom = false;
 };
 
 /** One piece of a corridor: a straight line on the ground plan, with the floor's height at both ends */
@@ -95,6 +97,7 @@ class FDailyCaveLayout
 public:
 	void Make(const FDailyCaveOrder& Order);
 
+	bool bStationInRoom = false;
 	TArray<FCaveRoom> Rooms; // 0 = the elevator's hall
 	TArray<FCaveCorridor> Corridors;
 	TArray<FCaveRock> Rocks; // the loose ones come last

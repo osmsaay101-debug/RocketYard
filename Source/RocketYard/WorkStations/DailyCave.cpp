@@ -17,7 +17,6 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
-#include "Components/TextRenderComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -118,27 +117,20 @@ ADailyCave::ADailyCave()
 	ChuteMesh = Fixed(TEXT("Chute"), TEXT("SM_CaveChute"), RootScene, FVector(470.f, 150.f, Station + 8.f), -90.f);
 	CradleMesh = Fixed(TEXT("ChuteCradle"), TEXT("SM_CaveChute_Cradle"), ChuteMesh, FVector(-62.f, 0.f, 62.f), 0.f);
 
-	// The notice board hangs before the main gallery and faces the elevator
-	SignMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("SignMesh"));
-	SignMesh->SetupAttachment(RootScene);
-	SignMesh->SetStaticMesh(Mesh(TEXT("/Game/Art/DailyCave/SM_CaveDaySign.SM_CaveDaySign")));
-	SignMesh->SetRelativeLocation(FVector(405.f, 0.f, 318.f));
-	SignMesh->SetRelativeRotation(FRotator(0.f, 180.f, 0.f));
-	SignMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-	auto SignText = [this](const TCHAR* Name, float Up, float Size)
+	// G-46: the rope the cage hangs from, and the winch over it where the station stands in a room of the map
+	auto Hanging = [this, &Mesh](const TCHAR* Name, const TCHAR* Asset)
 	{
-		UTextRenderComponent* T = CreateDefaultSubobject<UTextRenderComponent>(Name);
-		T->SetupAttachment(SignMesh);
-		T->SetRelativeLocation(FVector(1.5f, 0.f, Up));
-		T->SetHorizontalAlignment(EHTA_Center);
-		T->SetVerticalAlignment(EVRTA_TextCenter);
-		T->SetWorldSize(Size);
-		T->SetTextRenderColor(FColor(255, 214, 140));
-		T->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		return T;
+		UStaticMeshComponent* M = CreateDefaultSubobject<UStaticMeshComponent>(Name);
+		M->SetupAttachment(RootScene);
+		M->SetStaticMesh(Mesh(*FString::Printf(TEXT("/Game/Art/MineElevator/%s.%s"), Asset, Asset)));
+		M->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		return M;
 	};
-	SignDay = SignText(TEXT("SignDay"), 14.f, 20.f);
-	SignName = SignText(TEXT("SignName"), -10.f, 17.f);
+	CableMesh = Hanging(TEXT("CageRope"), TEXT("SM_MineWinch_Cable"));
+	WinchMesh = Hanging(TEXT("WinchFrame"), TEXT("SM_MineWinch_Frame"));
+	WinchMesh->SetRelativeLocation(FVector(0.f, 0.f, Station + WinchFoot));
+	PulleyMesh = Hanging(TEXT("WinchPulley"), TEXT("SM_MineWinch_Pulley"));
+	PulleyMesh->SetRelativeLocation(FVector(0.f, 0.f, Station + WinchFoot + WinchAxle));
 
 	static const TCHAR* RockNames[NumRockMeshes] = { TEXT("S1"), TEXT("S2"), TEXT("M1"), TEXT("M2"), TEXT("L1"), TEXT("L2") };
 	for (int32 i = 0; i < NumRockMeshes; ++i)
@@ -281,6 +273,7 @@ FDailyCaveOrder ADailyCave::OrderFor(int32 Day, int32 Seed) const
 	Order.SideTimberChance = Kind.SideTimberChance;
 	Order.TimberEveryCm = Kind.TimberEveryCm;
 	Order.LooseStones = FMath::Clamp(Kind.LooseStones, 0, 60);
+	Order.bStationInRoom = bStationInRoom;
 	return Order;
 }
 
@@ -390,6 +383,10 @@ bool ADailyCave::IsInCave(const FVector& WorldLoc, bool bOutsideHall) const
 	const FVector P = GetActorTransform().InverseTransformPosition(WorldLoc);
 	const bool bInside = P.X > -760.0 && P.X < 7100.0 && FMath::Abs(P.Y) < 3560.0 && P.Z > -1600.0 && P.Z < FDailyCaveLayout::StationZ + 520.0;
 	const bool bStation = P.Z > 520.0; // the shaft and the upper station stay the same like the hall
+	if (bInside && bStation && (P.X < -260.0 || P.X > 900.0 || FMath::Abs(P.Y) > 600.0))
+	{
+		return false; // G-46: over the cave, outside the station: somebody on the island's ground
+	}
 	return bInside && (!bOutsideHall || (!bStation && (P.Size2D() > FDailyCaveLayout::HallRadius - 70.f || P.Z < -60.0)));
 }
 
@@ -455,7 +452,12 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, FChunkSha
 		return;
 	}
 	const FIntVector From(FromX, FromY, FMath::FloorToInt((Low - 40.f) / CaveStep));
-	const FIntVector To(FromX + ChunkCells, FromY + ChunkCells, FMath::CeilToInt((High + 130.f) / CaveStep));
+	int32 TopCell = FMath::CeilToInt((High + 130.f) / CaveStep);
+	if (Plan.bStationInRoom)
+	{
+		TopCell = FMath::Min(TopCell, FMath::FloorToInt((FDailyCaveLayout::StationZ - 24.f) / CaveStep)); // the shaft stays open: it ends inside the floor of the room above
+	}
+	const FIntVector To(FromX + ChunkCells, FromY + ChunkCells, TopCell);
 
 	// One node more on every side, for the normals
 	const FIntVector Size(To.X - From.X + 3, To.Y - From.Y + 3, To.Z - From.Z + 3);
@@ -840,8 +842,9 @@ void ADailyCave::ShowDay()
 		GasFogs[Fog]->SetVisibility(false);
 	}
 
-	SignDay->SetText(FText::FromString(FString::Printf(TEXT("GUN %d"), State.Day)));
-	SignName->SetText(FText::FromString(Kind.DisplayName));
+	WinchMesh->SetVisibility(bStationInRoom);
+	PulleyMesh->SetVisibility(bStationInRoom);
+	ShowRope(GetLiftZ());
 
 	for (int32 i = 0; i < CartMeshes.Num(); ++i)
 	{
@@ -922,6 +925,20 @@ bool ADailyCave::IsLiftMoving() const
 	return Now() - Works.LiftStart < FDailyCaveLayout::StationZ / FMath::Max(40.f, Settings().LiftSpeed);
 }
 
+void ADailyCave::ShowRope(float LiftZ)
+{
+	if (FMath::IsNearlyEqual(LiftZ, ShownRopeAt, 0.01f))
+	{
+		return;
+	}
+	ShownRopeAt = LiftZ;
+	// The rope's model is 1 m long and hangs down from its origin; without a winch it comes out of the shaft's roof
+	const float Top = FDailyCaveLayout::StationZ + (bStationInRoom ? WinchFoot + WinchAxle : 520.f);
+	CableMesh->SetRelativeLocation(FVector(0.f, 0.f, Top));
+	CableMesh->SetRelativeScale3D(FVector(1.f, 1.f, FMath::Max(20.f, Top - LiftZ - 374.f) / 100.f));
+	PulleyMesh->SetRelativeRotation(FRotator(FMath::RadiansToDegrees(LiftZ / 55.f), 0.f, 0.f));
+}
+
 bool ADailyCave::IsChuteTipping() const
 {
 	return Now() - Works.TipStart < TipUp + TipWait + TipDown;
@@ -934,6 +951,7 @@ void ADailyCave::TickWorks(float Time)
 	{
 		CageMesh->SetRelativeLocation(FVector(0.f, 0.f, Z));
 	}
+	ShowRope(Z);
 	const float Tip = Time - Works.TipStart;
 	const float Raised = Tip < TipUp ? FMath::InterpEaseInOut(0.f, 1.f, FMath::Clamp(Tip / TipUp, 0.f, 1.f), 2.f) : 1.f - FMath::SmoothStep(TipUp + TipWait, TipUp + TipWait + TipDown, Tip);
 	const FRotator Wanted(TipAngle * Raised, 0.f, 0.f);
@@ -1397,7 +1415,7 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 				GM->AddResourceToQuota(MakeStone(1).ItemId, From->Stone);
 			}
 		}
-		TellCave(FString::Printf(TEXT("ORTAK KASAYA +%d! %d tas, %d degerli parca (vagon primi yuzde %d)"), Coins, From->Stone, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
+		TellCave(FString::Printf(TEXT("KASAYA +%d! %d tas, %d degerli parca (vagon primi yuzde %d)"), Coins, From->Stone, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
 		From->Empty();
 		Multicast_Paid(Coins);
 	}), TipUp * 0.8f, false);
@@ -1835,6 +1853,7 @@ void ADailyCave::Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 H
 	Works.bUp = bLiftUp;
 	Works.LiftStart = -1000.f;
 	CageMesh->SetRelativeLocation(FVector(0.f, 0.f, bLiftUp ? FDailyCaveLayout::StationZ : 0.f));
+	ShowRope(bLiftUp ? FDailyCaveLayout::StationZ : 0.f);
 	if (!MineCart)
 	{
 		MineCart = GetWorld()->SpawnActor<ABrakeCart>(ABrakeCart::StaticClass(), GetActorTransform());
