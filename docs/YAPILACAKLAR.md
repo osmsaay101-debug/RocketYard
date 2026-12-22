@@ -2350,8 +2350,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Kazma işi yeni günlük mağarada; salondaki ve arka odadaki 7 eski kazılabilir duvar gereksiz.
   - **Yapılacak:** 7 duvar haritadan çıkar. Arka odada arkası boş olan yerlere kazılmayan kaya duvar konur. Rokete giden gizli geçit açık kalır.
   - **Bitti sayılır:**
-    - [ ] Duvarlar haritada yok; odalardan dışarısı görünmüyor (ölçüm ve resim).
+    - [x] Duvarlar haritada yok; odalardan dışarısı görünmüyor (ölçüm ve resim).
     - [ ] Oyunda denendi (salon, arka oda, gizli geçit).
+  - ⚠️ Kısmen: Oyunda hiç denenmedi. Rokete giden geçit artık kazılmadan açık. `ACaveCarvableWall` kodu duruyor, haritada kullanılmıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
