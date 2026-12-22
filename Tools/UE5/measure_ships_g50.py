@@ -18,7 +18,7 @@ import import_ship_interiors_g09 as old  # noqa: E402
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 KEY = {"Mafia": "Rich", "Stoner": "Weed", "Drunkard": "Antique", "BlackMarket": "BlackMarket", "Casino": "Casino", "Club": "StripClub", "GuardShip": None}
-EXTRA = json.load(open(old.ROOT + "Tools/UE5/ships_g50.json", encoding="utf8"))
+EXTRA = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "ships_g50.json"), encoding="utf8"))   # next to this script: old models are timed in another checkout
 SHIFT, LAMP = EXTRA.get("mooring_shift", {}), EXTRA["lamp_scale"]
 SRC = old.ROOT + "SourceArt/Art/Ships/G50/"
 V, R = unreal.Vector, unreal.Rotator

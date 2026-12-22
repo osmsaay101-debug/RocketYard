@@ -75,10 +75,12 @@ def master():
     return m
 
 
-def do_body(names):
-    files = [f for f in sorted(glob.glob(SRC + "SK_*.fbx")) if not names or any(n in f for n in names)]
-    shorts = [os.path.basename(f)[3:-4] for f in files]
-    for n in shorts:
+def bodies(names):
+    return [f for f in sorted(glob.glob(SRC + "SK_*.fbx")) if not names or any(n in f for n in names)]
+
+
+def do_tex(names):
+    for n in [os.path.basename(f)[3:-4] for f in bodies(names)]:
         for k in ("BC", "N", "ORM"):
             t = task(SRC + "Textures/T_%s_%s.png" % (n, k), "T_%s_%s" % (n, k), D + "/Textures")
             if k != "BC":
@@ -86,6 +88,12 @@ def do_body(names):
                 t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_NORMALMAP if k == "N" else unreal.TextureCompressionSettings.TC_MASKS)
             t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_CHARACTER)
             EAL.save_loaded_asset(t, only_if_is_dirty=False)
+
+
+def do_body(names):
+    do_tex(names)
+    files = bodies(names)
+    shorts = [os.path.basename(f)[3:-4] for f in files]
     m = master()
     sub = unreal.get_editor_subsystem(unreal.SkeletalMeshEditorSubsystem) or unreal.new_object(unreal.SkeletalMeshEditorSubsystem)
     for f, n in zip(files, shorts):
@@ -156,7 +164,7 @@ def do_table(_):
 
 
 if __name__ == "__main__":
-    steps = {"body": do_body, "idle": do_idle, "table": do_table}
+    steps = {"tex": do_tex, "body": do_body, "idle": do_idle, "table": do_table}
     names = [w for w in sys.argv[1:] if w not in steps]
     for w in sys.argv[1:]:
         if w in steps:
