@@ -2523,6 +2523,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Konsept önden, yandan, arkadan, yakından ve Koca'nın yanında gösterildi.
     - [ ] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
 
+- [ ] **G-64** Koğuş: tabelada yalnızca numara, odalar meslek değil hafif kişisel, aynalar gerçek ayna — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-64-ayna-sade-kogus
+  - Sahip rolü: Kişi 3 · Boyut: M · Dosyalar: `Tools/Blender/build_dorm_cell_signs_g62.py`, `Tools/Blender/build_dorm_cell_decor_g47.py`, `Activities/DormMirror*`, `Activities/DormFixture.*`
+  - **Sorun:** Kullanıcı numara tabelasında "KOĞUŞ" ve meslek adı istemiyor, odaların mesleğe göre döşenmesini de istemedi. Lavabo aynaları düz bir doku, kimse kendini göremiyor.
+  - **Yapılacak:** Tabelada yalnızca numara kalsın. Her odada az sayıda, karışık, gündelik kişisel eşya olsun; iki odada aynı eşya olmaz, radyo ve "bu gala taşlı gala" posteri kalır. Aynaya bakan oyuncu kendini ve odayı görsün; yansıma her makinede yerel çizilir, yalnızca yakındayken ve bakarken.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor
+    - [ ] Tabelalar yalnızca numara gösteriyor (motordan resim)
+    - [ ] Odalarda meslek teması yok, hiçbir eşya iki kez geçmiyor (motordan resim)
+    - [ ] Mahkûm aynada kendini görüyor, birinci şahıs kolları yansımada yok (motordan resim)
+    - [ ] Aynanın kare süresine etkisi ölçüldü
+    - [ ] Oyunda denendi (kullanıcı)
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
