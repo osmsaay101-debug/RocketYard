@@ -15,6 +15,20 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 
 ![Sandalyeler](../img/g53/chairs.jpg)
 
+## Oyun motorundan (1. adım: iskelet, rampa, sandalyeler)
+
+2026-12-22. Harita açılıp yalnızca bellekte değiştirildi; haritada hâlâ eski roket duruyor.
+
+| ![](../img/g53/motor_on.jpg) | ![](../img/g53/motor_doseme.jpg) |
+| :-- | :-- |
+| ![](../img/g53/motor_sandalyeler.jpg) | ![](../img/g53/motor_alt.jpg) |
+
+- Yer: rampanın üstü (-1800, 10000, 185), kapı tünele bakıyor (`yaw` 180).
+- Rampa iki basamaklı beton (`SM_RocketScrap_Pad`), eski döner tablalı rampanın yerine geçer.
+- İki çalışma lambası (`SM_RocketScrap_WorkLamp`): 480 lümen gölgeli, 230 lümen gölgesiz, 45 m'den sonra söner.
+- Kare süresi (1600×1000, 6 açının ortalaması, iki ölçüm): eski roket 4,54 ve 5,36 ms; iskelet, sandalyeler ve lambalar 5,25 ve 5,47 ms. 12 parça takılınca yeniden ölçülecek.
+- Resimler: `Tools/UE5/view_rocket_g53.py`.
+
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.
 - Basit bir iskeletle başlar, üstüne parça takıldıkça gelişir.

@@ -15,7 +15,7 @@ YAW = float(opt.get("yaw", 180))
 # camera and target in cm from the middle of the pad, before the yaw; field of view
 VIEWS = {
     "front": ((230, 730, 110), (0, 0, 320), 76),
-    "right": ((700, 560, 120), (0, 0, 330), 70),
+    "right": ((-470, 520, 110), (0, 0, 320), 74),
     "back": ((-420, -640, 130), (0, 0, 330), 75),
     "floor": ((-130, 330, 420), (20, -60, 225), 75),
     "seats": ((0, 60, 385), (60, -150, 230), 90),

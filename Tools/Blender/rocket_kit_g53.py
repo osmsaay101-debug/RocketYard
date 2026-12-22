@@ -174,6 +174,24 @@ class Part(Kit):
             prof += [(r + rr * 0.9, z), (r + rr * 0.1, z + rr * pitch / 2)]
         Asset_lathe(self, prof, c, mat, q, 9)
 
+    def lash_post(self, c, hx, hy, ang, turns=5, rr=0.0075, mat="rope", pitch=2.1):
+        """Rope round an upright square post (half sizes hx, hy, turned by ang): it lies flat on the sides and bends at the corners."""
+        c, R, k = Vector(c), Matrix.Rotation(ang, 3, "Z"), 0.012
+        flat = [(hx, -hy + k), (hx, hy - k), (hx - k, hy), (-hx + k, hy), (-hx, hy - k), (-hx, -hy + k), (-hx + k, -hy), (hx - k, -hy)]
+        prof = [(-0.004, -turns * rr * pitch / 2)]
+        for i in range(turns):
+            z = (i + 0.5 - turns / 2) * rr * pitch
+            prof += [(rr * 1.7, z), (rr * 0.7, z + rr * pitch / 2)]
+        prof.append((-0.004, prof[-1][1]))
+        t, G = bmesh.new(), []
+        for o, z in prof:
+            G.append([t.verts.new(c + R @ Vector((x + math.copysign(o, x) * (1 if i % 4 in (0, 1) else 0.6), y + math.copysign(o, y) * (1 if i % 4 in (2, 3) else 0.6),
+                                                  z + (i / 8 - 0.5) * rr * 0.8))) for i, (x, y) in enumerate(flat)])
+        for A, B in zip(G, G[1:]):
+            for i in range(8):
+                t.faces.new((A[i], A[(i + 1) % 8], B[(i + 1) % 8], B[i])).smooth = True
+        self.add(t, mat)
+
     # -- what scrap is held together with
     def weld(self, pts, r=0.008, mat="weld", step=0.035):
         """A home-made weld: a lumpy bead along the points."""

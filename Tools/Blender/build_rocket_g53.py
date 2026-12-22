@@ -186,7 +186,7 @@ def skeleton():
         elif kind == 2:  # a pit prop, lashed
             a.box((0.11, 0.115, (q - p).length), (p + q) / 2, ("wood_dark", "wood_grey")[k % 2], rot=(0, 0, an), bevel=0.012, warp=0.006, cuts=5)
             for f in (0.1, 0.9):
-                a.lash(p.lerp(q, f), UP, 0.083, turns=5, rr=0.0075)
+                a.lash_post(((p.x + q.x) / 2, (p.y + q.y) / 2, p.z + (q.z - p.z) * f), 0.058, 0.0605, an)
         else:
             a.ibeam(p, q, 0.10, 0.10, "primer_old", N(an))
     for k in range(8):
