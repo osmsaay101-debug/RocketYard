@@ -52,8 +52,19 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Kanadın iç yüzüne demir takviye, tutamak ve tahta sürgü eklendi. Lombozların içeride paslı bir halkası var.
 - Lomboz camı saydam değil (kirli cam dokusu).
 - Dış görünüş resmi 1,6 kat, burun resmi 5 kat ışıkla çekildi: çalışma lambaları tepeye yetişmiyor. Gölgesiz iki lamba da duvardan geçip odayı aydınlatıyor. Haritaya konurken burun için yukarı bakan bir lamba ve odanın kendi ışığı ayarlanacak.
-- Kare süresi **kesin değil**: ölçüm sırasında bilgisayarda başka bir oyun açıktı. Parçasız ve 6 parçalı ortalamalar sırayla 5,65/5,47, 5,72/5,64, 6,33/6,77 ve 7,27/8,00 ms; iki turda parçalı hâl bundan belirgin yavaş çıktı (5,98/7,23 ve 5,10/13,20). Boş bilgisayarda yeniden ölçülecek.
-- Toplam şu an yaklaşık 103 bin üçgen (iskelet, döşeme, rampa, 6 parça, 8 sandalye). 100 bin hedefi kalan 6 parçayla aşılacak; kalan parçalar ve iskelet için yer aranacak.
+- Kare süresi (bilgisayar boşken, 5 açı, ikişer tur): eski roket 3,98 ve 3,56 ms; parçasız 4,97 ve 4,44; 6 parçayla 5,20 ve 4,75.
+
+### 3. aşama: parça 7, 8 ve 9
+
+| ![](../img/g53/motor_3asama_on.jpg) | ![](../img/g53/motor_3asama_tank.jpg) |
+| :-- | :-- |
+| ![](../img/g53/motor_3asama_yalitim.jpg) | ![](../img/g53/motor_3asama_oksijen.jpg) |
+
+- `SM_RocketPart_07` yakıt hatları 5.914 üçgen (çarpışmasız, duvara yapışık), `_08` yalıtım ve oksijen 6.736, `_09` yan tanklar 15.258; hepsinde 4 LOD var.
+- Yakıt boruları alt uçta dışarı kıvrılıyor: yataklar takılınca içlerine gömülmesin.
+- Resimler görünüm betiğinin normal ışığında. Sağ yandaki lamba açık renkli yerleri fazla parlatıyor; haritaya konurken ayarlanacak.
+- Kare süresi (aynı yöntem): eski roket 3,92 ve 5,10 ms; parçasız 5,52 ve 5,76; 9 parçayla 4,56 ve 4,94. Turlar arası oynama parçaların etkisinden büyük; ölçülebilir bir ek yük görünmüyor.
+- Toplam yaklaşık 130 bin üçgen (iskelet, döşeme, rampa, 9 parça, 8 sandalye): 100 bin hedefi aşıldı. 12 parça bitince birlikte ölçülüp iskeletin hafifletilmesi gerekip gerekmediğine bakılacak.
 
 ## Kullanıcının istediği
 - Roket modeli komple değişir, koğuş yenilenirken kullanılan detayda modellenir.

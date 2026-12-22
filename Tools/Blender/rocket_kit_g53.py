@@ -154,10 +154,12 @@ class Part(Kit):
             bevel = 0  # nobody sees a 2 mm edge, the wear at the edges is in the texture
         super().box(size, loc, mat, rot, bevel, **kw)
 
-    def sheet(self, fn, us, vs, mat, hole=None):
-        """A skin on fn(u, v) without thickness. Its front is where du x dv points."""
+    def sheet(self, fn, us, vs, mat, hole=None, closed=False):
+        """A skin on fn(u, v) without thickness. Its front is where du x dv points. closed: the last column is the first one, as on a drum."""
         t = bmesh.new()
-        g = [[t.verts.new(fn(u, v)) for u in us] for v in vs]
+        g = [[t.verts.new(fn(u, v)) for u in (us[:-1] if closed else us)] for v in vs]
+        if closed:
+            g = [r + r[:1] for r in g]
         for j in range(len(vs) - 1):
             for i in range(len(us) - 1):
                 if not (hole and hole((us[i] + us[i + 1]) / 2, (vs[j] + vs[j + 1]) / 2)):
@@ -276,9 +278,11 @@ class Part(Kit):
     def wrap(self, p, axis, r, w=0.05, mat="tape_grey"):
         """Tape or a cloth strip wound round a bar."""
         q = Vector((0, 0, 1)).rotation_difference(Vector(axis)).to_matrix()
+        if self.lite > 1:
+            return Asset_lathe(self, [(r * 0.98, -w / 2), (r + 0.005, -w / 2), (r + 0.004, w / 2), (r * 0.98, w / 2)], p, mat, q, 8)
         self.lathe([(r * 0.98, -w / 2), (r + 0.004, -w / 2), (r + 0.006, -w * 0.1), (r + 0.003, w * 0.1), (r + 0.005, w / 2), (r * 0.98, w / 2)], p, mat, rot=q, segs=10)
 
-    def chain(self, p0, p1, sag=0.0, link=0.045, r=0.0055, mat="steel_rusty"):
+    def chain(self, p0, p1, sag=0.0, link=0.045, r=0.0055, mat="steel_rusty", seg=0):
         p0, p1 = Vector(p0), Vector(p1)
         n = max(2, int((p1 - p0).length / (link * 0.78)))
         for i in range(n):
@@ -290,7 +294,7 @@ class Part(Kit):
             if i % 2:
                 x = d.cross(x)
             c = (a + b) / 2
-            e = 6 if self.lite else 8
+            e = seg or (6 if self.lite else 8)
             kit.Asset.tube(self, [c + d * link * 0.5 * math.cos(k * TAU / e) * 1.1 + x * link * 0.3 * math.sin(k * TAU / e) for k in range(e)], r, mat, 3 if self.lite else 4, True)
 
     def wheel_valve(self, c, n, r=0.09, mat="ship_red"):

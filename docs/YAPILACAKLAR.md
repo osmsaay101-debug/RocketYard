@@ -2405,7 +2405,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
     - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
-  - ⚠️ Kısmen: iskelet, rampa, döşeme, 4 tür sandalye, çalışma lambası ve ilk 6 parça oyuna aktarıldı, motor resimlerine bakıldı (`docs/tasarim/roket.md`). Kalan: 7–12. parçalar, kare süresinin yeniden ölçümü, kod, harita, tezgâh, kalkış.
+  - ⚠️ Kısmen: iskelet, rampa, döşeme, 4 tür sandalye, çalışma lambası ve ilk 9 parça oyuna aktarıldı, motor resimlerine bakıldı (`docs/tasarim/roket.md`). Kalan: 10–12. parçalar, kod, harita, tezgâh, kalkış.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
