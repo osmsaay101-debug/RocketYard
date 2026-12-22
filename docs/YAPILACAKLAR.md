@@ -2408,6 +2408,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir: parça alma ve takma, sandalye takma ve çıkarma, sonradan katılan, kayıt yükleme, kalkış).
 
+- [ ] **G-54** Karakterlerin kalitesi: yedi satıcı detaylandırılır, dört mahkum ve iki gardiyan yeniden modellenir — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-54-karakter-kalite
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Tools/Blender/character_kit_g50.py`, `build_prisoners_g50.py`, `build_traders*_g50.py`, `Content/Art/Characters/G50`, `Content/Data/DT_CharacterLooks`
+  - **Sorun:** (2026-12-22, kullanıcı) Satıcı modellerinin tasarımı güzel ama kalitesi düşük. Mahkumlar ve gardiyanlar kötü olmuş, geliştirilmesi lazım.
+  - **Yapılacak:** Satıcıların tasarımı korunur; doku, ten, göz, el, kumaş ve aksesuar detayı artar. Mahkumlar ve iki gardiyan satıcıların tarzında, aynı iskeletlerde baştan modellenir.
+  - **Bitti sayılır:**
+    - [ ] 13 karakterin hepsi oyun motorundan alınan resimlerde (boydan ve yüzden) öncekinden belirgin daha detaylı.
+    - [ ] Mevcut animasyonlar, kafa lambası, isim kartı ve birinci şahıs kol yeni modellerle resimde düzgün.
+    - [ ] Kare süresi ve doku belleği önce ve sonra ölçülüp yazıldı.
+    - [ ] Kullanıcı resimleri gördü ve oyunda denedi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
