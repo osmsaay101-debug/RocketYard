@@ -3,6 +3,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/RYFirstPersonHands.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
@@ -19,7 +20,18 @@
 #include "WorkStations/CaveOddity.h"
 #include "Activities/DormFixture.h"
 #include "TimerManager.h"
+#include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace
+{
+	/** A clip that may not be there yet: no warning, just null */
+	UAnimSequence* FindReachClip(const TCHAR* Name)
+	{
+		const FString Path = FString::Printf(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_%s"), Name);
+		return FPackageName::DoesPackageExist(Path) ? LoadObject<UAnimSequence>(nullptr, *FString::Printf(TEXT("%s.Anim_Prisoner_V3_%s"), *Path, Name)) : nullptr;
+	}
+}
 
 UCOMP_PrisonerInteraction::UCOMP_PrisonerInteraction()
 {
@@ -30,6 +42,13 @@ UCOMP_PrisonerInteraction::UCOMP_PrisonerInteraction()
 	if (KickFinder.Succeeded()) { KickAnim = KickFinder.Object; }
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> ThrowFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_BallThrow.Anim_Prisoner_V3_BallThrow"));
 	if (ThrowFinder.Succeeded()) { BallThrowAnim = ThrowFinder.Object; }
+	static UAnimSequence* const ReachClips[] = { FindReachClip(TEXT("Reach")), FindReachClip(TEXT("PickUp")), FindReachClip(TEXT("Press")),
+		FindReachClip(TEXT("Pull")), FindReachClip(TEXT("Give")) };
+	ReachAnim = ReachClips[0];
+	PickUpAnim = ReachClips[1];
+	PressAnim = ReachClips[2];
+	PullAnim = ReachClips[3];
+	GiveAnim = ReachClips[4];
 }
 
 ACH_Prisoner* UCOMP_PrisonerInteraction::Prisoner() const
@@ -58,7 +77,26 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_CartKey(true);
 		return;
 	}
+	ReachLocally();
 	Server_TryInteract();
+}
+
+void UCOMP_PrisonerInteraction::ReachLocally()
+{
+	const ACH_Prisoner* P = Prisoner();
+	if (!P->FirstPersonHands || !P->FirstPersonHands->IsVisible() || P->IsSeated() || P->GetCarriedActor())
+	{
+		return;
+	}
+	FVector Start = FVector::ZeroVector;
+	FVector End = FVector::ZeroVector;
+	GetInteractionTrace(Start, End);
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(HandReach), false, P);
+	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) && Hit.GetActor() && Hit.GetActor()->Implements<UInteractableInterface>())
+	{
+		P->FirstPersonHands->PlayGesture(IInteractableInterface::Execute_GetHandGesture(Hit.GetActor(), Prisoner(), Hit), Hit.ImpactPoint);
+	}
 }
 
 void UCOMP_PrisonerInteraction::HandleInteractRelease()
@@ -100,6 +138,12 @@ void UCOMP_PrisonerInteraction::HandleShove()
 	if (Prisoner()->IsAdminSpectating() || Prisoner()->bIsTased)
 	{
 		return;
+	}
+	if (Prisoner()->FirstPersonHands && !Prisoner()->IsSeated())
+	{
+		FVector Start, End;
+		GetInteractionTrace(Start, End);
+		Prisoner()->FirstPersonHands->PlayGesture(ERYHandGesture::Push, End); // G-55
 	}
 	Server_MeleeShove();
 }
@@ -166,6 +210,10 @@ void UCOMP_PrisonerInteraction::HandleBallRelease()
 	if (BallChargeStart >= 0.0 && GetHeldBall() && CanPlayBall() && !IsWindowOpen())
 	{
 		Server_ThrowBall(GetBallCharge());
+		if (Prisoner()->FirstPersonHands)
+		{
+			Prisoner()->FirstPersonHands->PlayGesture(ERYHandGesture::Throw, FVector::ZeroVector); // G-55: both hands follow the ball
+		}
 	}
 	BallChargeStart = -1.0;
 }
@@ -367,9 +415,52 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
 		}
 		if (HitActor && HitActor->Implements<UInteractableInterface>())
 		{
+			// G-55: what the others see of it. Asked before the use, which may destroy the thing.
+			// Who: only this accepted use key, for the caller's own body; the client sends no gesture and no point, the server
+			// finds both itself. How far: the server's own trace above (InteractRange). How often: ReachAnimInterval on the
+			// server's clock; unreliable, because a lost one costs nothing.
+			const double Now = GetWorld()->GetTimeSeconds();
+			if (Now >= NextReachTime && !Prisoner()->IsSeated() && !Prisoner()->GetCarriedActor())
+			{
+				const ERYHandGesture Gesture = IInteractableInterface::Execute_GetHandGesture(HitActor, Prisoner(), HitResult);
+				if (Gesture != ERYHandGesture::None)
+				{
+					NextReachTime = Now + ReachAnimInterval;
+					const double Feet = Prisoner()->GetActorLocation().Z - Prisoner()->GetSimpleCollisionHalfHeight();
+					Multicast_PlayReachAnim(Gesture, HitResult.ImpactPoint.Z < Feet + KneeHeight);
+				}
+			}
 			IInteractableInterface::Execute_Interact(HitActor, Prisoner()->GetController());
 		}
 	}
+}
+
+void UCOMP_PrisonerInteraction::Multicast_PlayReachAnim_Implementation(ERYHandGesture Gesture, bool bLow)
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	UAnimSequence* Clip = nullptr;
+	switch (Gesture)
+	{
+	case ERYHandGesture::Grab: Clip = bLow ? PickUpAnim : ReachAnim; break;
+	case ERYHandGesture::Press:
+	case ERYHandGesture::Push: Clip = PressAnim; break;
+	case ERYHandGesture::Pull: Clip = PullAnim; break;
+	case ERYHandGesture::Give: Clip = GiveAnim; break;
+	case ERYHandGesture::Turn: Clip = ReachAnim; break;
+	default:                   return;
+	}
+	ACH_Prisoner* P = Prisoner();
+	UAnimInstance* Anim = P->GetMesh() ? P->GetMesh()->GetAnimInstance() : nullptr;
+	if (Clip && Clip == PickUpAnim && Anim && !P->bIsTased && !P->bIsCrouched && P->GetVelocity().SizeSquared2D() < FMath::Square(60.0))
+	{
+		// Standing still he bends his knees too; on the move only the upper body goes down and the legs keep walking
+		Anim->PlaySlotAnimationAsDynamicMontage(Clip, TEXT("DefaultSlot"), 0.08f, 0.15f);
+		return;
+	}
+	P->PlayOneShot(Clip ? Clip : ReachAnim.Get());
 }
 
 void UCOMP_PrisonerInteraction::Server_MeleeShove_Implementation()

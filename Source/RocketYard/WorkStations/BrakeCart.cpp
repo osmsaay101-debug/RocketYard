@@ -632,6 +632,11 @@ void ABrakeCart::GetOff(ACH_Prisoner* Rider)
 	Rider->GetCharacterMovement()->StopMovementImmediately();
 }
 
+ERYHandGesture ABrakeCart::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	return IsTipped() || Hit.GetComponent() == BrakeAim ? ERYHandGesture::Pull : ERYHandGesture::None; // heave it up, the brake; else he gets on
+}
+
 FText ABrakeCart::GetInteractPrompt_Implementation() const
 {
 	const ACH_Prisoner* Me = LocalPrisoner(this);
@@ -947,6 +952,21 @@ ACaveHopper::EUse ACaveHopper::UseFor(const ACH_Prisoner* Who, const FVector& Hi
 		return EUse::Lift;
 	}
 	return Cart->HasFreeSeat() ? EUse::Ride : EUse::Nothing;
+}
+
+ERYHandGesture ACaveHopper::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	if (Cart && Cart->IsTipped() && Spot.Kind == EHopperPlace::OnCart)
+	{
+		return ERYHandGesture::Pull;
+	}
+	switch (UseFor(Cast<ACH_Prisoner>(Who), Hit.ImpactPoint))
+	{
+	case EUse::Lift:   return ERYHandGesture::Pull;
+	case EUse::FillIn: return ERYHandGesture::Give;
+	case EUse::Steal:  return ERYHandGesture::Grab;
+	default:           return ERYHandGesture::None;
+	}
 }
 
 FText ACaveHopper::GetInteractPrompt_Implementation() const

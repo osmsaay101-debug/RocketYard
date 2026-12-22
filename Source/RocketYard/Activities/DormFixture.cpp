@@ -571,6 +571,17 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 	}
 }
 
+ERYHandGesture ADormFixture::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	switch (Type)
+	{
+	case EDormFixture::Sink:  return ERYHandGesture::Turn;
+	case EDormFixture::Paper:
+	case EDormFixture::Lamp:  return ERYHandGesture::Pull;
+	default:                  return ERYHandGesture::None; // lies or sits down
+	}
+}
+
 FText ADormFixture::GetInteractPrompt_Implementation() const
 {
 	switch (Type)

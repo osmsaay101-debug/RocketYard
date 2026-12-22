@@ -51,6 +51,7 @@ public:
 	/** [E] on the brake lever, the step behind the cart, or the fallen cart */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
 	/** Line for somebody who rides the cart or carries the hopper, whatever he looks at; empty for everybody else */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
@@ -176,6 +177,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
 	/** Server: [E] of the one who carries it: onto the cart, onto the scale, or down on the floor */
 	void UseWhileCarried(ACH_Prisoner* Carrier);

@@ -8,6 +8,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
 #include "Player/ItemPickupActor.h"
 #include "Cave/CaveAbsurdPropActor.h"
@@ -150,6 +151,9 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	FirstPersonArmMesh->SetCastShadow(false);
 	FirstPersonArmMesh->SetOnlyOwnerSee(true);
 	FirstPersonArmMesh->SetVisibility(false);
+
+	FirstPersonHands = CreateDefaultSubobject<URYFirstPersonHands>(TEXT("FirstPersonHands"));
+	FirstPersonHands->SetupAttachment(FirstPersonCamera);
 
 	for (int32 i = 0; i < 4; ++i)
 	{
@@ -549,6 +553,7 @@ void ACH_Prisoner::ApplyLook()
 		{
 			CharMesh->EmptyOverrideMaterials();
 			CharMesh->SetSkeletalMesh(Look->Mesh); // the same skeleton: the anim graph starts again on the new body
+			ToolsComponent->RefreshEquippedToolVisuals(); // G-55: the grip belongs to the body's own hand
 		}
 		if (Look->Material)
 		{

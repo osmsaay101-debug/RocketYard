@@ -40,6 +40,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Give; }
 
 	/** Seconds one ore takes to melt */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Smelting", meta = (ClampMin = "0.1"))
@@ -226,6 +227,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Push; }
 
 	/** Server: the furnace this bellows blows into */
 	void InitForFurnace(ASmeltingFurnace* InFurnace) { Furnace = InFurnace; }

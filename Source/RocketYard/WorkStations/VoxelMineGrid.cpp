@@ -1871,6 +1871,11 @@ void AVoxelMineGrid::Interact_Implementation(AController* Interactor)
 	}
 }
 
+ERYHandGesture AVoxelMineGrid::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	return Who && FindClosestUnsupportedCell(Who->GetActorLocation(), 340.f) != INDEX_NONE ? ERYHandGesture::Push : ERYHandGesture::None; // a beam goes in, bare rock
+}
+
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
 	return FText::FromString(TEXT("ISKELET KUR"));

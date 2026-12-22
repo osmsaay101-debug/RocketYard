@@ -4,6 +4,7 @@
 #include "Activities/DormFixture.h"
 
 #include "Player/CH_Prisoner.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
@@ -49,21 +50,33 @@ namespace RYPrisonerTools
 		float ViewScale;     // Tool scale in the owner's first-person view
 		FVector ViewGrip;    // Where the fist sits in camera space
 		FVector ViewElbow;   // The first-person forearm leaves the fist toward this point (camera space)
+		FVector OtherGrip;   // G-55: where the left hand holds on, in tool space; the rod: zero, it turns the reel's crank
 	};
 
 	const FHeldToolSetup HeldToolSetups[4] = {
-		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // PickAxe
-		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // Hoe
-		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f) }, // FishingRod
+		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // PickAxe
+		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(-14.4f, 0.f, 63.f) }, // Hoe
+		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector }, // FishingRod
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
-		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f) }, // Flashlight
+		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
 	// The imported skeleton carries a x100 bone scale, hence the tiny offset and the 0.01 scale.
 	const FName RightHandBone(TEXT("RightHand"));
-	const FTransform HandGrip(FQuat(0.40571f, -0.35477f, -0.56961f, 0.62055f).GetNormalized(),
+	// G-55: only for bodies that still have the old finger bones; the new hand's grip comes from its own bones and pose.
+	const FTransform OldHandGrip(FQuat(0.40571f, -0.35477f, -0.56961f, 0.62055f).GetNormalized(),
 		FVector(-0.041553f, -0.105708f, -0.080088f), FVector(0.01f));
+
+	FTransform BodyHandGrip(const ACH_Prisoner* Prisoner)
+	{
+		const USkeletalMesh* Body = Prisoner->GetMesh() ? Prisoner->GetMesh()->GetSkeletalMeshAsset() : nullptr;
+		FTransform Grip;
+		return FRYHandRig::BodyGrip(Body, Grip) ? Grip : OldHandGrip;
+	}
+
+	/** The middle of the red knob on the crank of SM_FishingRod_Reel, which turns about its X axis */
+	const FVector ReelKnob(-6.f, 0.f, 11.2f);
 
 
 
@@ -407,7 +420,7 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		RefreshEquippedToolVisuals();
 	}
 	UpdateToolSwing(DeltaTime);
-	UpdateFirstPersonArm();
+	UpdateFirstPersonArm(DeltaTime);
 
 	// F3-10: accepted swings land when the body clip lands the blow (its ToolContact notify), not when the request arrived
 	if (PendingSwingHits.Num() > 0 && GetWorld())
@@ -803,7 +816,7 @@ void UCOMP_PrisonerTools::AttachCatchMeshToView(ACaughtSeaActor* Fish)
 	if (ShouldShowToolOnBody())
 	{
 		Fish->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, RightHandBone);
-		Fish->SetActorRelativeLocation(HandGrip.GetLocation());
+		Fish->SetActorRelativeLocation(BodyHandGrip(Prisoner()).GetLocation());
 		return;
 	}
 	Fish->AttachToComponent(Prisoner()->FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -1162,14 +1175,46 @@ bool UCOMP_PrisonerTools::ShouldShowToolOnBody() const
 	return Prisoner()->bIsThirdPerson || !Prisoner()->IsLocallyControlled();
 }
 
-void UCOMP_PrisonerTools::UpdateFirstPersonArm()
+void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool)
+{
+	URYFirstPersonHands* Hands = Prisoner()->FirstPersonHands;
+	if (!bHoldsTool)
+	{
+		Hands->UpdateHands(DeltaSeconds, !bToolOnBody, nullptr);
+		return;
+	}
+	const FHeldToolSetup& Setup = HeldToolSetups[EquippedToolSlot - 1];
+	const FTransform ToolRel = Prisoner()->EquippedToolMesh->GetRelativeTransform();
+	FRYToolHold Hold;
+	Hold.Grip = ToolRel.TransformPosition(Setup.Grip);
+	Hold.Shaft = ToolRel.GetUnitAxis(EAxis::Z);
+	Hold.Elbow = Setup.ViewElbow;
+	Hold.HandScale = Setup.ViewScale / Setup.BodyScale;
+	Hold.OtherGrip = ToolRel.TransformPosition(Setup.OtherGrip);
+	Hold.OtherAxis = Hold.Shaft;
+	if (EquippedToolSlot == 3 && Prisoner()->ToolReelMesh)
+	{
+		Hold.bOtherOnCrank = true;
+		Hold.OtherGrip = (Prisoner()->ToolReelMesh->GetRelativeTransform() * ToolRel).TransformPosition(ReelKnob);
+		Hold.OtherAxis = -ToolRel.GetUnitAxis(EAxis::X); // the knob sticks out towards the player
+	}
+	Hands->UpdateHands(DeltaSeconds, true, &Hold);
+}
+
+void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 {
 	if (!Prisoner()->FirstPersonArmMesh || !Prisoner()->EquippedToolMesh)
 	{
 		return;
 	}
 	const int32 ToolIdx = EquippedToolSlot - 1;
-	const bool bShowArm = !bToolOnBody && ToolIdx >= 0 && ToolIdx < 4 && Prisoner()->EquippedToolMesh->IsVisible();
+	const bool bHoldsTool = !bToolOnBody && ToolIdx >= 0 && ToolIdx < 4 && Prisoner()->EquippedToolMesh->IsVisible();
+	const bool bLivingHands = Prisoner()->FirstPersonHands && Prisoner()->FirstPersonHands->IsUsable();
+	if (bLivingHands)
+	{
+		UpdateFirstPersonHands(DeltaSeconds, bHoldsTool); // G-55
+	}
+	const bool bShowArm = bHoldsTool && !bLivingHands;
 	Prisoner()->FirstPersonArmMesh->SetVisibility(bShowArm);
 	if (!bShowArm)
 	{
@@ -1248,7 +1293,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 					// The spike side faces forward in pick mode, the blade in axe mode
 					const FQuat Facing(FVector::UpVector, (ToolIdx == 0 && !bPickAxeInAxeMode) ? PI : 0.f);
 					const FTransform ToolInGrip(Facing, Facing.RotateVector(-Setup.Grip * Setup.BodyScale), FVector(Setup.BodyScale));
-					Prisoner()->EquippedToolMesh->SetRelativeTransform(ToolInGrip * HandGrip);
+					Prisoner()->EquippedToolMesh->SetRelativeTransform(ToolInGrip * BodyHandGrip(Prisoner()));
 				}
 				else
 				{

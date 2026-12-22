@@ -31,6 +31,7 @@ public:
 	virtual bool CanPlay(const APC_PrisonerController* Player) const override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return bLocked ? ERYHandGesture::Turn : ERYHandGesture::None; }
 
 	// ---- G-22: the lock is picked on a 2D screen ----
 	// [E] at the lock opens the lock pick screen (UI/TaskScreen/RYTaskLockPick): five pins, tension on the right button, a

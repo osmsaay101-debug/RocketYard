@@ -52,6 +52,7 @@ public:
 	/** A bribe ends a pat-down or lowers suspicion; with a clean record the guard just talks */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Give; }
 
 	static AAI_GuardPatrol* FindNearest(const UWorld* World, const FVector& Location, float MaxDistance);
 

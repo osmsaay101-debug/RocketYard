@@ -87,6 +87,7 @@ public:
 	/** [E]: a support piece, or the bell on the cage that starts a new trip */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override { return FText::GetEmpty(); }
+	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	/** The prompt of the part that is looked at (HUD) */
 	FText GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const;
 

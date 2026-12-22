@@ -2162,6 +2162,16 @@ const UPrimitiveComponent* ADailyCave::TraceAimed(const AController* Interactor)
 	return Hit.GetActor() == this ? Hit.GetComponent() : nullptr;
 }
 
+ERYHandGesture ADailyCave::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	const UPrimitiveComponent* Part = Hit.GetComponent();
+	if (Part && (LeverMeshes.Contains(Part) || CartMeshes.Contains(Part)))
+	{
+		return ERYHandGesture::Pull;
+	}
+	return Part && Part == CageMesh && bElevatorSkipsDay ? ERYHandGesture::Press : ERYHandGesture::None; // bare rock
+}
+
 void ADailyCave::Interact_Implementation(AController* Interactor)
 {
 	// Who: the pawn's own controller (the interaction component's RPC). How far: the server's own trace. How often: LastUse.
