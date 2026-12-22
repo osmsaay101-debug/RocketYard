@@ -51,7 +51,7 @@ Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (ma
 - Kapı kanadı ayrı model: kalkışta kapanabilsin diye. Başlangıç noktası menteşenin altı; roketin ortasına göre (47, 196, 208), kapalıyken `yaw` 0, açıkken -110. Konseptteki 62° merdivenin önünü kapatıyordu.
 - Kanadın iç yüzüne demir takviye, tutamak ve tahta sürgü eklendi. Lombozların içeride paslı bir halkası var.
 - Lomboz camı saydam değil (kirli cam dokusu).
-- Burun resmi 5 kat ışıkla çekildi: çalışma lambaları tepeye yetişmiyor. Gölgesiz iki lamba da duvardan geçip odayı aydınlatıyor. Haritaya konurken burun için yukarı bakan bir lamba ve odanın kendi ışığı ayarlanacak.
+- Dış görünüş resmi 1,6 kat, burun resmi 5 kat ışıkla çekildi: çalışma lambaları tepeye yetişmiyor. Gölgesiz iki lamba da duvardan geçip odayı aydınlatıyor. Haritaya konurken burun için yukarı bakan bir lamba ve odanın kendi ışığı ayarlanacak.
 - Kare süresi **kesin değil**: ölçüm sırasında bilgisayarda başka bir oyun açıktı. Parçasız ve 6 parçalı ortalamalar sırayla 5,65/5,47, 5,72/5,64, 6,33/6,77 ve 7,27/8,00 ms; iki turda parçalı hâl bundan belirgin yavaş çıktı (5,98/7,23 ve 5,10/13,20). Boş bilgisayarda yeniden ölçülecek.
 - Toplam şu an yaklaşık 103 bin üçgen (iskelet, döşeme, rampa, 6 parça, 8 sandalye). 100 bin hedefi kalan 6 parçayla aşılacak; kalan parçalar ve iskelet için yer aranacak.
 
