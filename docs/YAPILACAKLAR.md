@@ -2455,6 +2455,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. `NativeOnMouseButtonDown` içinde fare yakalamanın yanında `SetUserFocus` ile klavye odağını koru; `NativeOnKeyDown` içinde `[E]` ile kazara anında kapanmayı (`OpenTime > 0.25f`) engelle.
   - **Bitti sayılır:**
     - [x] 2 oyunculu PIE'de hücre kilit açma açıldığında `UWBP_TaskScreen` görünürlüğü `Visible` (hit-test aktif, 5/5 PASS), kareler çiziliyor (`29` kare), sağ/sol tık ve `[Esc]` ile temiz kapanma doğrulandı.
+- [ ] **G-H2** Editör modülü temiz klasörde derlenmiyor: `RYHandsTest.cpp` içinde `BodyInView` adı iki kez tanımlı — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-56-tuvalet-kagidi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/RYHandsTest.cpp`
+  - **Sorun:** G-55 ile gelen test dosyasındaki yerel ad, aynı birleşik derleme dosyasına giren `RYFirstPersonHands.cpp` içindeki adı gizliyor (C4459, hata sayılıyor).
+  - **Yapılacak:** Testteki yerel adı değiştir. Davranış değişmez.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü, `Intermediate` klasörü olmayan bir kopyada derleniyor.
 
 ---
 
