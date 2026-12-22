@@ -2400,7 +2400,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-22, kullanıcı) Roketin modeli eski ve dağınık. Koğuş yenilenirken kullanılan detayda baştan yapılsın, basit bir iskeletle başlasın ve üstüne parça takıldıkça gelişsin.
   - **Yapılacak:** Önce konsept (`docs/tasarim/roket.md`), kullanıcı onaylamadan modelleme ve kod başlamaz. Sonra: ilk günden duran iskelet, kaçakçıdan alınan ve tek tek takılan parçalar, en fazla 8 takılıp çıkarılabilen sandalye.
   - **Bitti sayılır:**
-    - [ ] Konsept kullanıcı tarafından onaylandı.
+    - [x] Konsept kullanıcı tarafından onaylandı. (2026-12-22, hurda görünüm ve sıradan sandalyelerle)
     - [ ] Derleme geçiyor.
     - [ ] İskelet, her parça ve sandalyeler oyun motorundan alınan resimlerde düzgün ve detaylı.
     - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.

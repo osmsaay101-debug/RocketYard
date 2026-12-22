@@ -19,6 +19,8 @@ os.makedirs(OUT, exist_ok=True)
 bpy.ops.wm.read_factory_settings(use_empty=True)
 sc = bpy.context.scene
 G = {}
+GAME = "bake" in ARG  # bake=frame|floor|chairs: the version for Unreal instead of pictures
+Part.lite = GAME
 
 # ---- the outline ------------------------------------------------------------------------------------------------------------
 RB, ZB, ZD, ZM, ZT, ZN = 1.85, 0.95, 2.05, 3.42, 4.75, 8.9
@@ -164,7 +166,8 @@ def tyre(a, c, n, R=0.31, w=0.17, rim=True, rot0=0.0):
 
 # ---- there from the first day ------------------------------------------------------------------------------------------------
 def skeleton():
-    lo, hi = Part("skeleton", 11), Part("skeleton_hi", 12)
+    lo, fl = Part("SM_RocketScrap_Frame", 11), Part("SM_RocketScrap_Floor", 13)
+    hi = lo if GAME else Part("skeleton_hi", 12)
 
     def upright(a, k, z0, z1):
         an, p, q = LON[k], P(LON[k], z0, -0.075), P(LON[k], z1, -0.075)
@@ -206,6 +209,7 @@ def skeleton():
                 p, q = P(LON[k], z, -0.03), P(LON[(k + 1) % 8], z, -0.03)
                 a.angle(p, q, 0.085, ("primer_old", "rail", "steel_rusty")[(k * 5 + round(z * 7)) % 3], (0, 0, 1) if k % 2 else (0, 0, -1), -N((LON[k] + LON[(k + 1) % 8] + (TAU if k == 7 or LON[(k + 1) % 8] < LON[k] else 0)) / 2), t=0.010)
     # nose ribs: bent water pipes and rebar
+    hi.density = 0.7
     for k in range(8):
         an = LON[k]
         zs = [ZT + (7.62 - ZT) * i / 9 for i in range(10)]
@@ -215,6 +219,7 @@ def skeleton():
     for z in (5.95, 7.1, 7.62):
         hi.tube([P(DOOR + TAU * k / 28, z, -0.085) for k in range(28)], 0.016, "rail", segs=7, closed=True)
     # diagonals: rebar and chain with a turnbuckle
+    hi.density = 1.0
     for k in range(1, 8):
         u, v = LON[k - 1], LON[k]
         (a, z0, z1) = (lo, ZD + 0.05, ZM - 0.05) if k % 2 else (hi, ZM + 0.05, ZT - 0.05)
@@ -225,6 +230,7 @@ def skeleton():
         else:
             a.tube([p, q], 0.013, "rail", segs=7)
     # cribbing of sleepers: it carries the thing until the legs are on
+    lo.density = 0.6
     for i, z in enumerate((0.09, 0.27, 0.45, 0.63, 0.81)):
         for s in (-1, 1):
             c = Vector((s * 1.02, 0, z)) if i % 2 else Vector((0, s * 1.02, z))
@@ -235,49 +241,52 @@ def skeleton():
     # the floor: whatever was flat
     x, i = -1.75, 0
     for y in (-1.0, -0.2, 0.65):
-        lo.beam((-1.5, y, ZD - 0.055), (1.5, y, ZD - 0.055), 0.09, 0.09, "wood_dark", warp=0.004, cuts=4, bevel=0.008)
+        fl.beam((-1.5, y, ZD - 0.055), (1.5, y, ZD - 0.055), 0.09, 0.09, "wood_dark", warp=0.004, cuts=4, bevel=0.008)
     while x < 1.70:
-        w = lo.u(0.13, 0.21)
+        w = fl.u(0.13, 0.21)
         h = math.sqrt(max(0.0, 1.79 ** 2 - max(abs(x), abs(x + w)) ** 2))
         if h > 0.15:
-            m = lo.rng.choice(("wood_grey", "wood_weathered", "wood_dark", "wood_grey", "wood_pale"))
-            e0, e1 = -h + lo.u(0, 0.07), h - lo.u(0, 0.07)
-            cut = lo.u(-0.4, 0.4) if i % 3 == 0 else None
+            m = fl.rng.choice(("wood_grey", "wood_weathered", "wood_dark", "wood_grey", "wood_pale"))
+            e0, e1 = -h + fl.u(0, 0.07), h - fl.u(0, 0.07)
+            cut = fl.u(-0.4, 0.4) if i % 3 == 0 else None
             for y0, y1, mm in ((e0, e1, m),) if cut is None else ((e0, cut - 0.004, m), (cut + 0.004, e1, "wood_dark")):
-                lo.box((w - 0.010, y1 - y0, 0.034), (x + w / 2, (y0 + y1) / 2, ZD + 0.012 + lo.u(-0.004, 0.004)), mm, bevel=0.005, warp=0.004, cuts=5, rot=(0, lo.u(-0.015, 0.015), 0))
+                fl.box((w - 0.010, y1 - y0, 0.034), (x + w / 2, (y0 + y1) / 2, ZD + 0.012 + fl.u(-0.004, 0.004)), mm, bevel=0.005, warp=0.004, cuts=5, rot=(0, fl.u(-0.015, 0.015), 0))
             for y in (-1.0, -0.2, 0.65):
                 if abs(y) < h - 0.05:
                     for s in (-1, 1):
-                        lo.nail((x + w / 2 + s * w * 0.28, y + lo.u(-0.02, 0.02), ZD + 0.031), r=0.009)
+                        fl.nail((x + w / 2 + s * w * 0.28, y + fl.u(-0.02, 0.02), ZD + 0.031), r=0.009)
         x += w
         i += 1
-    lo.box((0.62, 0.52, 0.006), (0.66, 0.62, ZD + 0.034), "tin_dead", rot=(0, 0, 0.12), bevel=0.001)  # a hole covered with tread plate
+    fl.box((0.62, 0.52, 0.006), (0.66, 0.62, ZD + 0.034), "tin_dead", rot=(0, 0, 0.12), bevel=0.001)  # a hole covered with tread plate
     for i in range(9):
         for j in range(7):
-            lo.box((0.034, 0.009, 0.004), Matrix.Rotation(0.12, 3, "Z") @ Vector((-0.27 + i * 0.067, -0.21 + j * 0.07, 0)) + Vector((0.66, 0.62, ZD + 0.038)), "tin_dead", rot=(0, 0, 0.12 + (0.8 if (i + j) % 2 else -0.8)), bevel=0)
+            fl.box((0.034, 0.009, 0.004), Matrix.Rotation(0.12, 3, "Z") @ Vector((-0.27 + i * 0.067, -0.21 + j * 0.07, 0)) + Vector((0.66, 0.62, ZD + 0.038)), "tin_dead", rot=(0, 0, 0.12 + (0.8 if (i + j) % 2 else -0.8)), bevel=0)
     # ladder: two poles, odd rungs, rope
     top, foot = -2.02, -2.86
     for s in (-1, 1):
-        lo.limb((s * 0.27, foot, -0.0), (s * 0.24, top, ZD + 0.42), 0.036, 0.029, "wood_weathered", wob=0.02, n=9, segs=9)
+        fl.limb((s * 0.27, foot, -0.0), (s * 0.24, top, ZD + 0.42), 0.036, 0.029, "wood_weathered", wob=0.02, n=9, segs=9)
     for i in range(7):
         f = (i + 0.75) / 8.8
         z, y = (ZD + 0.42) * f, foot + (top - foot) * f - 0.028
         if i == 4:
-            lo.tube([(-0.36, y, z), (0.35, y, z + 0.02)], 0.016, "rail", segs=8)
+            fl.tube([(-0.36, y, z), (0.35, y, z + 0.02)], 0.016, "rail", segs=8)
         else:
-            lo.box((0.70 + lo.u(-0.04, 0.05), 0.030, 0.062), (lo.u(-0.015, 0.015), y, z), lo.rng.choice(("wood_grey", "wood_pale", "wood_dark")), rot=(-0.33, lo.u(-0.05, 0.05), 0), bevel=0.005, warp=0.003, cuts=2)
+            fl.box((0.70 + fl.u(-0.04, 0.05), 0.030, 0.062), (fl.u(-0.015, 0.015), y, z), fl.rng.choice(("wood_grey", "wood_pale", "wood_dark")), rot=(-0.33, fl.u(-0.05, 0.05), 0), bevel=0.005, warp=0.003, cuts=2)
         for s in (-1, 1):
-            lo.lash((s * 0.262, y + 0.012, z), (0.25 * s, 0.3, 1), 0.046, turns=3, rr=0.0065)
-    reg("skeleton", lo)
-    reg("skeleton_hi", hi)
+            fl.lash((s * 0.262, y + 0.012, z), (0.25 * s, 0.3, 1), 0.046, turns=3, rr=0.0065)
+    if not GAME:
+        reg("skeleton", lo)
+        reg("skeleton_hi", hi)
+        reg("skeleton_floor", fl)
+    return lo, fl
 
 
 SEAT = [DOOR + 0.66 + k * (TAU - 1.32) / 7.0 for k in range(8)]
 
 
-def spots():
+def spots(floor=None):
     """Where a chair can stand: four strokes of old paint and a hook to tie it down."""
-    a = Part("spots", 21)
+    a = floor or Part("spots", 21)
     for k, an in enumerate(SEAT):
         c = Vector((1.22 * math.cos(an), 1.22 * math.sin(an), ZD + 0.0335))
         q = an + PI / 2
@@ -286,7 +295,8 @@ def spots():
         h = c + N(an) * 0.33
         a.cyl(0.03, 0.008, h, "steel_rusty", segs=10)
         a.tube([h + side(an) * 0.022 * math.cos(t * PI / 6) + UP * (0.012 + 0.032 * math.sin(t * PI / 6)) for t in range(7)], 0.0065, "steel_rusty", segs=6)
-    reg("spots", a)
+    if not floor:
+        reg("spots", a)
 
 
 def chairs():
@@ -824,6 +834,50 @@ style("dummy", kind="plain", a="#74797C", b="#6B7073", under="#83888B", wear=0.0
 style("screen_on", like="glass_green", a="#7FBF97", b="#5FA37E", streaks=0.1, grime=0.2, dust=0.0)
 style("lamp_on", like="glass_green", a="#FFE2AE", b="#FFD592", streaks=0.2, grime=0.2, dust=0.0)
 style("button_red", like="plastic_red", a="#C22B20", b="#A3241B", dust=0.0, grime=0.3)
+
+
+def block(p, q, w, t=None, up=UP):
+    """Eight corners of a straight bar, for the collision."""
+    p, q = Vector(p), Vector(q)
+    d = (q - p).normalized()
+    x = Vector(up).cross(d).normalized() if abs(d.dot(Vector(up))) < 0.99 else d.orthogonal().normalized()
+    y = d.cross(x)
+    return [e + x * i * w / 2 + y * j * (t or w) / 2 for e in (p, q) for i in (-1, 1) for j in (-1, 1)]
+
+
+def disc(r, z0, z1, n=12):
+    return [(r * math.cos(k * TAU / n), r * math.sin(k * TAU / n), z) for k in range(n) for z in (z0, z1)]
+
+
+def bake(what):
+    if what in ("frame", "floor"):
+        frame, floor = skeleton()
+        if what == "frame":
+            floor.bm.free()
+            hulls = [block(P(a, ZB, -0.075), P(a, ZT, -0.075), 0.13) for a in LON]
+            hulls += [block(P(LON[k], z, -0.05), P(LON[(k + 1) % 8], z, -0.05), 0.10) for z in (ZM, ZT) for k in range(7 if z == ZM else 8)]
+            hulls.append([(x, y, z) for x in (-1.3, 1.3) for y in (-1.3, 1.3) for z in (0, 0.9)])
+            return frame.bake(2048, hulls)
+        frame.bm.free()
+        spots(floor)
+        floor.bake(2048, [disc(1.78, ZD - 0.10, ZD + 0.030, 16)])
+    else:
+        i, v = "wood fold plastic school".split().index(what[:-1]), int(what[-1])
+        a = Part("SM_RocketChair_%s%s" % (("Wood", "Fold", "Plastic", "School")[i], "_B" if v else ""), 40 + i)
+        CHAIRS[i](a, v)
+        a.bake(1024, [[(x, y, z) for x in (-0.21, 0.21) for y in (-0.22, 0.21) for z in (0, 0.46)], [(x, y, z) for x in (-0.20, 0.20) for y in (-0.29, -0.19) for z in (0.46, 0.86)]])
+        if v:  # only other paint: the mesh is that of variant 0
+            os.remove(os.path.join(kit.OUT, a.name + ".fbx"))
+
+
+if GAME:
+    bake(ARG["bake"])
+    ob = bpy.context.view_layer.objects.active
+    lo_, hi_ = ([f(v.co[i] for v in ob.data.vertices) for i in range(3)] for f in (min, max))
+    kit.PREVIEW = OUT
+    for i, d in enumerate(((-0.6, -1.4, 0.5), (0.7, 1.2, 0.9))):
+        kit.shoot("%s_%d" % (ob.name, i), (lo_, hi_), d, size=(800, 800))
+    sys.exit()
 for f in (skeleton, spots, chairs, p01, p02, p03, p04, p05, p06, p07, p08, p09, p10, p11, p12, crater):
     f()
 
@@ -904,7 +958,7 @@ def shot(n, pos, tgt, lens, wh):
     print("[SHOT]", n)
 
 
-BASE = ["env", "figure", "skeleton", "skeleton_hi", "spots"]
+BASE = ["env", "figure", "skeleton", "skeleton_hi", "skeleton_floor", "spots"]
 PN = lambda n: ["p%02d" % i for i in range(1, n + 1)] + (["helm"] if n > 10 else [])
 CH, ORDER = [0, 0, 1, 2, 3, 3, 4, 4, 5, 6, 6, 7, 8], [6, 3, 5, 1, 2, 4, 0, 7]
 for i in range(13):

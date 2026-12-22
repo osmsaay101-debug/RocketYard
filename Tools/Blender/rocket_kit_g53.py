@@ -87,11 +87,18 @@ def aged(name):
     return m
 
 
+def Asset_lathe(a, *args):
+    kit.Asset.lathe(a, *args)
+
+
 class Part(Kit):
     """A Kit that joins the open scene instead of starting an empty one; done() makes the object."""
 
+    lite = False  # the game's version: ropes, chains and bolts with fewer faces
+
     def __init__(self, name, seed=1):
         self.name, self.rng = name, random.Random(seed)
+        self.lod = 0.75 if self.lite else 1.0
         self.bm = bmesh.new()
         self.pc = self.bm.verts.layers.float_vector.new("pc")
         self.pr = self.bm.verts.layers.float.new("pr")
@@ -109,6 +116,63 @@ class Part(Kit):
         ob["tris"] = sum(len(p.vertices) - 2 for p in me.polygons)
         bpy.context.scene.collection.objects.link(ob)
         return ob
+
+    def bake(self, tex=1024, hulls=(), folder="Rocket/Scrap", **kw):
+        """Texture set and FBX for the game. hulls: point lists, each becomes one convex collision body. Nothing else may be in the scene."""
+        kit.OUT = os.path.join(kit.ROOT, "SourceArt", "Art", *folder.split("/"))
+        kit.TEX = os.path.join(kit.OUT, "Textures")
+        os.makedirs(kit.TEX, exist_ok=True)
+        for m in self.mats:
+            aged(m)
+        ob = kit.Asset.finish(self, tex=tex, preview=False, **kw)
+        bpy.ops.object.select_all(action="DESELECT")
+        made = []
+        for i, pts in enumerate(hulls):
+            b = bmesh.new()
+            for p in pts:
+                b.verts.new(p)
+            bmesh.ops.convex_hull(b, input=b.verts)
+            me = bpy.data.meshes.new("UCX_%s_%02d" % (self.name, i))
+            b.to_mesh(me)
+            b.free()
+            o = bpy.data.objects.new(me.name, me)
+            bpy.context.scene.collection.objects.link(o)
+            o.select_set(True)
+            made.append(o)
+        ob.select_set(True)
+        bpy.context.view_layer.objects.active = ob
+        bpy.ops.export_scene.fbx(filepath=os.path.join(kit.OUT, self.name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS",
+                                 axis_forward="X", axis_up="Z", mesh_smooth_type="FACE", use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=False)
+        for o in made:
+            bpy.data.objects.remove(o)
+        print("[G53] %s: %d hulls" % (self.name, len(hulls)))
+        return ob
+
+    def box(self, size, loc, mat, rot=(0, 0, 0), bevel=0.004, **kw):
+        if self.lite and bevel < 0.0035:
+            bevel = 0  # nobody sees a 2 mm edge, the wear at the edges is in the texture
+        super().box(size, loc, mat, rot, bevel, **kw)
+
+    def bolt(self, loc, mat="steel_rusty", normal=(0, 0, 1), r=0.008):
+        if not self.lite:
+            return super().bolt(loc, mat, normal, r)
+        t = bmesh.new()
+        lo, hi = ([t.verts.new((k * r * math.cos(i * TAU / 6), k * r * math.sin(i * TAU / 6), z)) for i in range(6)] for k, z in ((1.0, -0.002), (0.9, r * 0.8)))
+        for i in range(6):
+            t.faces.new((lo[i], lo[(i + 1) % 6], hi[(i + 1) % 6], hi[i]))
+        t.faces.new(hi)
+        self.add(t, mat, loc, Vector((0, 0, 1)).rotation_difference(Vector(normal)).to_matrix())
+
+    def lash(self, c, axis, r, turns=3, rr=0.006, mat="rope", pitch=2.1):
+        if not self.lite:
+            return super().lash(c, axis, r, turns, rr, mat, pitch)
+        # one sleeve with the rope's ridges: a third of the faces of a wound rope
+        n, q = turns, Vector((0, 0, 1)).rotation_difference(Vector(axis)).to_matrix()
+        prof = [(r * 0.96, -n * rr * pitch / 2)]
+        for i in range(n):
+            z = (i + 0.5 - n / 2) * rr * pitch
+            prof += [(r + rr * 0.9, z), (r + rr * 0.1, z + rr * pitch / 2)]
+        Asset_lathe(self, prof, c, mat, q, 9)
 
     # -- what scrap is held together with
     def weld(self, pts, r=0.008, mat="weld", step=0.035):
@@ -167,7 +231,8 @@ class Part(Kit):
             if i % 2:
                 x = d.cross(x)
             c = (a + b) / 2
-            self.tube([c + d * link * 0.5 * math.cos(k * TAU / 8) * 1.1 + x * link * 0.3 * math.sin(k * TAU / 8) for k in range(8)], r, mat, segs=4, closed=True)
+            e = 6 if self.lite else 8
+            kit.Asset.tube(self, [c + d * link * 0.5 * math.cos(k * TAU / e) * 1.1 + x * link * 0.3 * math.sin(k * TAU / e) for k in range(e)], r, mat, 3 if self.lite else 4, True)
 
     def wheel_valve(self, c, n, r=0.09, mat="ship_red"):
         n = Vector(n).normalized()
@@ -203,9 +268,9 @@ def wood_chair(a, k=0):
     for z, h, dy in ((0.60, 0.05, -0.215), (0.71, 0.05, -0.235)):
         a.box((0.33, 0.014, h), (0, dy, z), w, bevel=0.003, rot=(0.17, 0, a.u(-0.012, 0.012)))
     a.box((0.40, 0.018, 0.085), (0, -0.258, 0.85), w, bevel=0.006, rot=(0.17, 0, 0.0))
-    a.box((0.30, 0.012, 0.04), (0.02, -0.244, 0.735), "wood_pale", bevel=0.003, rot=(0.17, 0.22, 0))  # nailed over a cracked slat
-    for x, z in ((-0.1, 0.758), (0.14, 0.706)):
-        a.nail((x, -0.236, z), (0, 1, 0.17))
+    a.box((0.31, 0.012, 0.04), (0.0, -0.222, 0.714), "wood_pale", bevel=0.003, rot=(0.17, 0.05, 0))  # nailed over a cracked slat
+    for x, z in ((-0.13, 0.7205), (0.13, 0.7075)):
+        a.nail((x, -0.2155, z), (0, 1, 0.17))
     a.lash((0.183, 0.186, 0.225), (0, 0, 1), 0.026, turns=4, rr=0.005)
     a.lash((-0.182, -0.19, 0.40), (0, 0.1, 1), 0.027, turns=3, rr=0.005)
 
@@ -262,7 +327,7 @@ def plastic_chair(a, k=0):
 
     def hole(u, v):
         return (0.70 < v < 0.93 and abs(math.sin((u - 0.5) * 6 * PI)) > 0.80 and abs(2 * u - 1) < 0.82) or (0.18 < v < 0.40 and abs((u * 7) % 1 - 0.5) < 0.1 and 0.2 < u < 0.8)
-    a.shell(fn, 42, 32, 0.005, m, hole=hole)
+    a.shell(fn, *((24, 22) if a.lite else (42, 32)), 0.005, m, hole=hole)
     for s in (-1, 1):
         for y0, y1, z1 in ((0.262, 0.205, 0.425), (-0.285, -0.185, 0.43)):
             sg = 1 if y0 > 0 else -1
@@ -313,7 +378,7 @@ def school_chair(a, k=0):
         x, y = (u - 0.5) * 0.35, -0.145 + 0.30 * v
         e = 1 - max(abs(2 * u - 1), abs(2 * v - 1)) ** 5
         return x + 0.012 * noise.noise((v * 5, sd, 1)), y + 0.012 * noise.noise((u * 5, sd, 2)), 0.462 + e * (0.034 + 0.012 * noise.noise((u * 4 + sd, v * 4, 0)))
-    a.shell(pad, 14, 14, 0.004, "blanket" if k % 2 == 0 else "cloth_red", hole=lambda u, v: math.hypot(u - 0.72, (v - 0.3) * 1.2) < 0.13 + 0.05 * noise.noise((u * 14, v * 14, sd)))
+    a.shell(pad, *((9, 9) if a.lite else (14, 14)), 0.004, "blanket" if k % 2 == 0 else "cloth_red", hole=lambda u, v: math.hypot(u - 0.72, (v - 0.3) * 1.2) < 0.13 + 0.05 * noise.noise((u * 14, v * 14, sd)))
     a.box((0.13, 0.12, 0.022), (0.075, -0.05, 0.474), "foam", bevel=0.006)
     for y in (-0.03, 0.07):
         a.shell(lambda u, v, y=y: ((u - 0.5) * 0.39, y + 0.048 * (v - 0.5) + 0.004 * math.sin(9 * u), 0.5 - 0.034 * abs(2 * u - 1) ** 6), 14, 2, 0.0015, "tape_grey")

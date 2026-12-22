@@ -1,6 +1,6 @@
 # Yeni roket konsepti (G-53)
 
-Durum: 2026-12-22'de hazırlandı, aynı gün kullanıcının düzeltmeleriyle yenilendi (sıradan sandalye, hurda görünüm, koğuş detayı). **Kullanıcı onayı bekliyor**, onaydan önce oyuna aktarma ve kod başlamaz.
+Durum: 2026-12-22'de hazırlandı, aynı gün kullanıcının düzeltmeleriyle yenilendi (sıradan sandalye, hurda görünüm, koğuş detayı). **Kullanıcı 2026-12-22'de onayladı.**
 Resimler `Tools/Blender/build_rocket_g53.py` modelinden, Blender'da işlendi (malzemeler ve sandalyeler `rocket_kit_g53.py`). Dokular henüz işlenmedi, oyuna aktarılmadı.
 
 | İskelet | 3 parça | 6 parça | 9 parça | 12 parça |
