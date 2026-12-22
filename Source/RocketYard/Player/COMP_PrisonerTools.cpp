@@ -1,5 +1,6 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "WorkStations/BrakeCart.h"
+#include "Activities/DormFixture.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -1108,6 +1109,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	if (NewSlot != 0 && Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
 	{
 		return; // G-45: both hands hold the hopper
+	}
+	if (NewSlot != 0 && ADormFixture::SatOn(Prisoner()))
+	{
+		return; // G-47: no tools in bed
 	}
 	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
 	if (EquippedToolSlot != 3 && ActiveFishingBobber)

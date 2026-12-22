@@ -54,6 +54,8 @@ UABP_Prisoner::UABP_Prisoner()
 	SitRocket = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Rocket"), 0.f, -1.f, true);
 	SitBoat = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Boat"), 0.f, -1.f, true);
 	SitStool = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_ArmWrestle"), 0.f, -1.f, true);
+	SitToilet = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Toilet"), 0.f, -1.f, true); // G-47
+	LieBed = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Lie_Bed"), 0.f, -1.f, true);
 
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::ToolHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Flashlight)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Flash");

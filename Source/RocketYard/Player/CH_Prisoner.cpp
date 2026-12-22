@@ -1,5 +1,6 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/BrakeCart.h"
+#include "Activities/DormFixture.h"
 #include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -319,6 +320,13 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			SetActorRelativeLocation(SeatSpot);
 			SetActorRelativeRotation(FRotator::ZeroRotator);
 		}
+		// G-47: lying / sitting low, the eyes go down with the head (on the server too: [E] looks along this camera)
+		if (const ADormFixture* Fixture = ADormFixture::SatOn(this); Fixture && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		{
+			bDormEye = true;
+			const FVector Eye = Fixture->GetSeatEye() - SeatSpot;
+			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
+		}
 	}
 	else if (bSeatApplied)
 	{
@@ -400,6 +408,11 @@ void ACH_Prisoner::Jump()
 	if (ABrakeCart::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveCart(); // G-45
+		return;
+	}
+	if (ADormFixture::SatOn(this))
+	{
+		InteractionComponent->Server_LeaveDormSeat(); // G-47
 		return;
 	}
 	if (IsAdminFlying() || bIsTased)
@@ -870,13 +883,26 @@ void ACH_Prisoner::ApplySeatState()
 		{
 			if (AController* C = GetController())
 			{
-				C->SetControlRotation(Seat->GetComponentRotation());
+				FRotator View = Seat->GetComponentRotation();
+				if (const ADormFixture* Fixture = Cast<ADormFixture>(Seat->GetOwner()))
+				{
+					View.Pitch += Fixture->GetSeatViewPitch(); // G-47
+				}
+				C->SetControlRotation(View);
 			}
 		}
 	}
 	else if (bSeatApplied)
 	{
 		bSeatApplied = false;
+		if (bDormEye)
+		{
+			bDormEye = false;
+			if (FirstPersonCamera && TaseCameraAlpha < 0.01f)
+			{
+				FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
+			}
+		}
 		if (GetMesh())
 		{
 			GetMesh()->bOnlyAllowAutonomousTickPose = bSeatSavedAutonomousTickPose;
