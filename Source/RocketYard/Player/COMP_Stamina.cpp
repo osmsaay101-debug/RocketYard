@@ -243,7 +243,9 @@ void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	}
 	else if (RegenDelayTimer <= 0.f)
 	{
-		CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + RegenRate * DeltaTime);
+		const ERYSeatPose Rest = Prisoner->GetSeatPose();
+		const float RestScale = Rest == ERYSeatPose::Bed ? BedRegenScale : Rest == ERYSeatPose::Toilet ? ToiletRegenScale : 1.f;
+		CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + RegenRate * RestScale * DeltaTime);
 		if (bStaminaExhausted && CurrentStamina >= MaxStamina * ExhaustionRecoveryFraction)
 		{
 			bStaminaExhausted = false;
