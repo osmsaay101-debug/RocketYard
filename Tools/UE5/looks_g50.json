@@ -25,9 +25,9 @@
   "tris": 29491
  },
  "Guard_1": {
-  "folder": "/Game/Art/Characters/Rigged",
-  "body": "Guard_V3_Clean",
-  "material": "/Game/Art/Characters/Rigged/M_SK_Guard_V3"
+  "body": "Guard_G50_2",
+  "name": "Gardiyan",
+  "tris": 47299
  },
  "Prisoner_2": {
   "body": "Prisoner_G50_2",
@@ -107,6 +107,6 @@
  "Guard_2": {
   "body": "Guard_G50_1",
   "name": "Cavus",
-  "tris": 29485
+  "tris": 47610
  }
 }
