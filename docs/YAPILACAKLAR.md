@@ -2326,6 +2326,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda 2 kişiyle denendi (fren, itme, devrilme, hazne taşıma, asansör).
   - ⚠️ Kısmen: Oyunda hiç denenmedi (fren, itme, devrilme, hazne taşıma, asansör; özellikle misafir oyuncuda itme). İtme ve fren için özel vücut animasyonu yok.
 
+- [ ] **G-46** Günlük mağara ana haritada, eski madenin yerinde — 🚧 Kişi 3 · 2026-12-22 · feat/k3-g-46-magara-ana-harita
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Content/Maps/Main/Map_Island_Main`, `Content/Maps/TestMaps/Map_Cave_Interior`, `WorkStations/DailyCave*`, `Cave/CaveEntrancePortalActor.cpp`, `Content/Art/Cave/SM_Cave_CentralHall`, `Content/Art/DailyCave/SM_CaveChute`, `Tools/Blender`, `Tools/UE5`
+  - **Sorun:** Yeni mağara (vagon, asansör, istasyon) yalnızca test haritasında. Ana haritada hâlâ bloklu eski maden var.
+  - **Yapılacak:** Volkanın salonundaki eski asansör ve bloklu maden kalkar. Yeni asansör aynı yerden iner, istasyon ve terazi salonun içinde durur. Zemindeki delik yeni kafese göre genişler, mağaranın olduğu yerde deniz suyu olmaz. "GÜN 1" tabelası kalkar. Terazide yalnızca "KASA" yazar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Salon, asansör, istasyon ve aşağıdaki mağara ana haritanın resimlerinde düzgün görünüyor.
+    - [ ] Oyunda denendi (iniş, kazma, vagon, kasaya boşaltma, ertesi gün yeni mağara).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
