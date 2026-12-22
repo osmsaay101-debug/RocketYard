@@ -20,6 +20,7 @@ class UWidget;
 class AGS_IslandState;
 class UCOMP_PrisonerStash;
 class AItemUpgradePreviewStage;
+class UWBP_SettingsPanel;
 
 /** One line of the notification stack (F2-03) */
 USTRUCT()
@@ -230,7 +231,16 @@ private:
 	void HandlePauseOpenSettingsClicked();
 
 	UFUNCTION()
+	void HandlePauseSettingsPanelClosed();
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_SettingsPanel> ActiveSettingsPanel;
+
+	UFUNCTION()
 	void HandlePauseOpenLobbyClicked();
+
+	UFUNCTION()
+	void HandlePauseReturnMenuClicked();
 
 	UFUNCTION()
 	void HandlePauseQuitClicked();

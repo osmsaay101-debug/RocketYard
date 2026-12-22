@@ -20,6 +20,7 @@ class USteamLobbySubsystem;
 class URY_SaveSubsystem;
 class ACharacterPreviewStage;
 class UWBP_ConnectionError;
+class UWBP_SettingsPanel;
 
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_MainMenuBase : public UUserWidget
@@ -32,6 +33,9 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void RefreshLobbyPlayerList();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenLobbyOnlyMode();
 
 #if WITH_EDITOR
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
@@ -140,10 +144,15 @@ protected:
 	TObjectPtr<UButton> Btn_MenuSettings;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_MenuHome;
-
-	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_MenuQuit;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UVerticalBox> CachedLandingStack;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_SettingsPanel> ActiveSettingsPanel;
+
+	bool bLobbyOnlyMode = false;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UMediaPlayer> MenuMediaPlayer;
@@ -170,10 +179,10 @@ protected:
 	void HandleMenuSettingsClicked();
 
 	UFUNCTION()
-	void HandleMenuHomeClicked();
+	void HandleMenuQuitClicked();
 
 	UFUNCTION()
-	void HandleMenuQuitClicked();
+	void HandleSettingsPanelClosed();
 
 	UFUNCTION()
 	void HandleMenuVideoOpened(FString OpenedUrl);

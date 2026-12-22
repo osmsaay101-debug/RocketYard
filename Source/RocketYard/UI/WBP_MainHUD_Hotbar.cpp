@@ -108,6 +108,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		FillBr.ImageSize = FVector2D(290.f, 18.f);
 		PStyle.SetFillImage(FillBr);
 		OutBar->SetWidgetStyle(PStyle);
+		OutBar->SetBarFillType(EProgressBarFillType::LeftToRight);
 		OutBar->SetFillColorAndOpacity(FLinearColor::White);
 		if (UOverlaySlot* OS = TrackOv->AddChildToOverlay(OutBar))
 		{

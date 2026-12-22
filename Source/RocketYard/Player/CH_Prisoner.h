@@ -238,6 +238,12 @@ public:
 	/** G-50: the material of this prisoner's first-person arms; null: the mesh's own */
 	class UMaterialInterface* GetArmMaterial() const;
 
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Settings")
+	bool GetInvertMouseY() const { return bInvertMouseY; }
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Settings")
+	void SetInvertMouseY(bool bInvert);
+
 	/** 4-digit inmate number on the chest card (0 until the server has given one) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	int32 GetPrisonerNumber() const { return PrisonerNumber; }
@@ -528,5 +534,6 @@ protected:
 	void HandleTogglePauseMenu();
 
 	float MouseSensitivity = 1.0f;
+	bool bInvertMouseY = false;
 	void ApplyCameraPerspective();
 };

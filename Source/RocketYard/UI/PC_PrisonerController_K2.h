@@ -138,6 +138,9 @@ public:
 	void OpenMainMenu();
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
+	void OpenLobbyOnly();
+
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenChoicePrompt(int32 OfferId, const FInventoryItemData& FoundItem);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
