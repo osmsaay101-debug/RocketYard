@@ -358,7 +358,7 @@ def disco(lod):
             vs = [p.bm.verts.new(k) for k in q]
             # in a dark cave a mirror has nothing to show: some pieces are light by themselves, some are dull enough to catch the lamp from the side
             k, u = r.random(), r.random()
-            slot, col = (PAINT, times(r.choice(((.62, .74, .95), (.95, .78, .50), (.80, .84, .90))), .10 + .85 * u ** 1.6)) if k < .26 else (METAL if k < .62 else MIRROR, r.choices(glass, (5, 4, 2, 2, 1.5))[0])
+            slot, col = (PAINT, times(r.choice(((.62, .74, .95), (.95, .78, .50), (.80, .84, .90))), .05 + .75 * u ** 2)) if k < .20 else (METAL if k < .50 else MIRROR, times(r.choices(glass, (4, 4, 3, 2, 3))[0], .30 + .55 * u if k < .50 else 1.0))
             if r.random() < .8:
                 p.clean.update(vs)
             p.face(vs, slot, col, smooth=False)
