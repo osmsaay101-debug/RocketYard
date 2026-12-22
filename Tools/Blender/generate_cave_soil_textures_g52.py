@@ -114,10 +114,13 @@ def soil():
     tone, red = t.noise(55, 1.5, 1), t.noise(26, 1.3)
     col = np.empty((t.n, t.n, 3), F)
     col[:] = (0.485, 0.312, 0.185)
-    col = mixc(col, (0.405, 0.248, 0.145), step(tone + mid * 0.35, 0.0, 1.5))
-    col = mixc(col, (0.560, 0.380, 0.230), step(-tone + mid * 0.45, 0.2, 1.8) * 0.8)
+    col = mixc(col, (0.405, 0.248, 0.145), step(tone + mid * 0.35, 0.0, 1.5) * 0.6)
+    col = mixc(col, (0.560, 0.380, 0.230), step(-tone + mid * 0.45, 0.2, 1.8) * 0.5)
     col = mixc(col, (0.500, 0.268, 0.135), step(red, 0.5, 1.7) * 0.6)
     col *= (1 + 0.045 * grain + 0.05 * t.noise(5, 1.0))[..., None]
+    grey = col @ np.array((0.35, 0.45, 0.2), F)                                       # wet clay: the lamps down there are orange, strong colours would burn
+    col += (grey[..., None] * np.array((1.11, 0.96, 0.80), F) - col) * 0.80
+    col *= 0.88
     ground = t.blur(h, 2.5)
 
     # roots: they wander, thin out, fork, and dive into the earth and out again
@@ -140,7 +143,7 @@ def soil():
             gap = np.exp(-((d - 1.18) / 0.22) ** 2) * step(np.float32(up), -0.3, 0.4) * rr * 0.55
             here = z > h[w]
             bark = (0.88 + 0.16 * np.sin(off / rr * 7 + 3 * math.sin(i * 0.07 + phase)) * step(np.abs(off / rr), 0.9, 0.2)) * shade
-            c = np.stack([np.full(px.shape, v, F) for v in (0.520, 0.385, 0.255)], -1) * bark[..., None]
+            c = np.stack([np.full(px.shape, v, F) for v in (0.500, 0.400, 0.290)], -1) * bark[..., None]
             c = c * (1 - 0.45 * np.clip(d, 0, 1)[..., None] ** 3)
             h[w] = np.where(here, z + 0.05 * rr * np.sin(off / rr * 7), h[w] - np.minimum(gap, 0.25) * 0.35)
             col[w] = np.where(here[..., None], c, col[w])
@@ -185,14 +188,12 @@ def soil():
         gap = np.exp(-((d - 1.05) / 0.13) ** 2) * min(0.30 * q, 0.45) * np.clip(0.55 + 0.45 * vein[w], 0.1, 1)
         here = z > h[w] - (0.1 if q > 0.6 else 0)
         c = tones[r.integers(len(tones))] * r.uniform(0.66, 0.98) * (1 + 0.07 * speck[w] + 0.09 * vein[w])[..., None]
-        c = mixc(c, (0.47, 0.32, 0.20), np.clip(step(d, 0.45, 1.05) * 0.8 + step(vein[w], 0.2, 1.6) * 0.6, 0, 0.85))  # earth sticks to it
+        c = mixc(c, (0.355, 0.285, 0.220), np.clip(step(d, 0.50, 1.05) * 0.75 + step(vein[w], 0.4, 1.8) * 0.5, 0, 0.8))  # earth sticks to it
         h[w] = np.where(here, z, h[w] - gap * (d >= 0.98))
         col[w] = np.where(here[..., None], c, col[w])
 
     hollow = np.clip(1 + 0.65 * (h - t.blur(h, 0.9)), 0.45, 1.16) * np.clip(1 + 0.22 * (h - t.blur(h, 4.0)), 0.6, 1.12)
     col *= hollow[..., None]
-    grey = col @ np.array((0.35, 0.45, 0.2), F)                                       # the lamps down there are orange: strong colours would burn
-    col += (grey[..., None] * np.array((1.27, 0.95, 0.68), F) - col) * 0.55
     lo, hi = np.percentile(h, 0.7), np.percentile(h, 99.5)
     print("## heights %.2f %.2f cm" % (lo, hi))
     png(OUT + "T_CaveSoil_BC.png", np.dstack([col, (h - lo) / (hi - lo)]))

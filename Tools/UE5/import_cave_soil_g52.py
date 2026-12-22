@@ -35,35 +35,52 @@ else if (w.x >= w.y) { uv = float2(P.y, -P.z); gx = float2(DX.y, -DX.z); gy = fl
 else { uv = float2(P.x + 137.0, -P.z); gx = float2(DX.x, -DX.z); gy = float2(DY.x, -DY.z); T = float3(1, 0, 0); B = float3(0, 0, -1); }
 uv += 24.0 * sin(uv.yx * float2(0.0093, 0.0081) + float2(P.z, P.y) * 0.003); // the repeat never sits on a straight grid
 float R = saturate(VC.r), k = 0.0, edge = 0.0, hs = 0.5;
-float3 col = 0, soil = 0; float2 n = 0, nr = 0;
+float3 col = 0, soil = 0; float2 n = 0, nr = 0; float3 off = 0;
 float ro = 0.6, sp = 0.4, occ = 1.0;
 [branch] if (R > 0.004)
 {
+    // earth is laid on from 26 sides instead of 6, so that it is not combed long on slanting walls; the rock keeps its beds level
+    // (grain that changes with each frame, which the anti-aliasing melts into a soft passage from one side to the next)
+    float2 px = Parameters.SvPosition.xy + 5.588238 * View.StateFrameIndexMod8;
+    float gr = frac(52.9829189 * frac(dot(px, float2(0.06711056, 0.00583715)))) - 0.5;
+    float3 f = round((N0 + (Near.rgr - 0.5) * 0.16) * 1.25 + gr * 0.14), d = normalize(f);
+    float3 st = abs(d.z) > 0.9 ? float3(1, 0, 0) : normalize(float3(-d.y, d.x, 0)), sb = cross(st, d);
+    sb *= sb.z > 0.0 ? -1.0 : 1.0;
+    float2 rv = uv, rx = gx, ry = gy;
+    uv = float2(dot(P, st), dot(P, sb)) + f.xy * float2(71.0, 113.0) + f.z * 47.0;
+    uv += 9.0 * sin(uv.yx * float2(0.0093, 0.0081));
+    gx = float2(dot(DX, st), dot(DX, sb)); gy = float2(dot(DY, st), dot(DY, sb));
     float4 s = So_BC.SampleGrad(SS, uv / 220.0, gx / 220.0, gy / 220.0);
     n = UnpackNormalMap(So_N.SampleGrad(SS, uv / 220.0, gx / 220.0, gy / 220.0)).xy;
     hs = s.a;
+    // seen along the wall every mark looks like a hair: there the relief gets weaker
+    float flat = lerp(0.22, 1.0, R01(abs(dot(N0, Parameters.CameraVector)), 0.15, 0.72));
+    n *= flat;
     float t = R + ((hs - 0.45) * 1.3 + (Near.g - 0.45) * 0.9) * 4.0 * R * (1.0 - R);
     k = saturate((t - 0.5) * 6.0 + 0.5);
     edge = saturate(1.0 - abs(t - 0.42) * 4.0) * step(R, 0.999);
     soil = s.rgb;
     // beds of other earth on the walls, lumps of light and dark everywhere
     float z = P.z + (Far.g - 0.5) * 150.0, bed = sin(z * 0.029) + 0.7 * sin(z * 0.071 + 1.3), wall = saturate(1.35 - abs(N0.z) * 1.4);
-    soil *= lerp(1.0, float3(0.66, 0.62, 0.62), R01(bed, 0.55, 0.95) * wall);
-    soil *= lerp(1.0, float3(1.30, 1.22, 1.10), R01(-bed, 0.75, 1.15) * wall);
-    soil *= lerp(float3(0.74, 0.72, 0.72), float3(1.22, 1.16, 1.08), saturate(Far.r * 0.6 + Near.g * 0.6 - 0.1));
+    soil *= lerp(1.0, float3(0.74, 0.72, 0.72), R01(bed, 0.55, 0.95) * wall);
+    soil *= lerp(1.0, float3(1.20, 1.15, 1.08), R01(-bed, 0.75, 1.15) * wall);
+    soil *= lerp(float3(0.80, 0.79, 0.79), float3(1.15, 1.12, 1.08), saturate(Far.r * 0.6 + Near.g * 0.6 - 0.1));
     // trodden floor: paler and flatter
     float trod = R01(N0.z, 0.55, 0.85) * (1.0 - R01(VC.b, 0.04, 0.16));
-    soil = lerp(soil, (GREY(soil) * 0.5 + 0.075) * float3(1.22, 0.96, 0.74), trod * 0.55);
+    soil = lerp(soil, (GREY(soil) * 0.5 + 0.045) * float3(1.16, 0.97, 0.78), trod * 0.55);
     n *= 1.0 - 0.35 * trod;
     ro = 0.95; sp = 0.18; occ = lerp(0.45, 1.0, R01(hs, 0.05, 0.55));
     float g = saturate(VC.g * 2.2 - 0.6 + (hs - 0.45) * 0.9);
     [branch] if (g > 0.004)
     {
         float3 c = So_C.SampleGrad(SS, uv / 150.0, gx / 150.0, gy / 150.0).rgb;
-        soil *= lerp(1.0, float3(0.66, 0.60, 0.57) * lerp(0.62, 1.22, c.b), g);
-        n = lerp(n, n * 0.55 + (c.rg * 2.0 - 1.0) * 1.25, g);
+        c = lerp(float3(0.5, 0.5, 0.55), c, flat);
+        soil *= lerp(1.0, float3(0.72, 0.68, 0.65) * lerp(0.66, 1.20, c.b), g);
+        n = lerp(n, n * 0.55 + (c.rg * 2.0 - 1.0) * 0.95, g);
         ro = lerp(ro, 0.62 + 0.22 * hs, g); sp = lerp(sp, 0.36, g);
     }
+    off = st * n.x + sb * n.y;
+    uv = rv; gx = rx; gy = ry;
 }
 [branch] if (k < 0.996)
 {
@@ -77,13 +94,13 @@ float ro = 0.6, sp = 0.4, occ = 1.0;
 Rough = lerp(lerp(0.50, 0.70, Near.r), ro, k);
 Spec = lerp(0.42, sp, k);
 Occ = lerp(1.0 - 0.5 * edge, occ, k);
-Normal = normalize(N0 + T * lerp(nr.x, n.x, k) + B * lerp(nr.y, n.y, k));
+Normal = normalize(N0 + lerp(T * nr.x + B * nr.y, off, k));
 return lerp(col, soil, k);
 """
 CHIP = """
 float g = dot(BC.rgb, float3(0.35, 0.45, 0.2));
 Rough = 0.88;
-return lerp(BC.rgb, g * float3(1.35, 0.92, 0.62), 0.35) * float3(0.86, 0.80, 0.76) * lerp(0.7, 1.1, BC.a) * Color.rgb;
+return lerp(BC.rgb, g * float3(1.30, 0.94, 0.66), 0.35) * float3(0.92, 0.88, 0.84) * lerp(0.7, 1.1, BC.a) * Color.rgb;
 """
 
 
