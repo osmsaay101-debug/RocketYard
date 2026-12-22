@@ -6,7 +6,7 @@ G-50: the club, a neon disco yacht (SM_Boat_StripClub_Hull, SM_Boat_StripClub_In
 Frame in metres, x forward, y left (Unreal y = -y); the pier is on +y, pier edge y = 6.35, pier top z = 2.13, sea z = 1.23.
   main deck z 2.74, x -8.7..10.9 | saloon x -3.0..6.9, inside y +-3.40, ceiling 5.97 | door in its +y wall x 1.02..2.42 with a sill for the map's gangplank
   gangplank of the map: x 1.10..2.34, crest y 3.22..3.86 at z 3.37, one step 3.05 to y 2.86
-  bar man's feet (-2.12, 0), bar x -1.85..-1.15 | podium (2.55, 0) r 1.35, top z 3.07, pole to z 5.90 | hook for the map's disco ball at (1.45, 0, 5.78)
+  bar man's feet (-2.12, 0), bar x -1.85..-1.15 | podium (2.55, 0) r 1.35, top z 3.07, pole to z 5.90 | the map's disco ball hangs at (1.15, 0), z 4.90..5.74
   aft door x -3.0, y 1.72..2.96 | stairs on the aft deck, y -2.9..-1.7, x -7.3 up to -3.3 | front door x 6.9, y -2.95..-1.75
   upper deck z 6.15, x -3.3..7.9 | wheelhouse x 3.9..6.4, y +-1.5 | hard top x -2.9..2.6
 """
@@ -334,9 +334,10 @@ def club():
         truss(i, (0.2, y, ZT), (4.9, y, ZT))
     for x in (0.45, 2.55, 4.65):
         truss(i, (x, -1.58, ZT), (x, 1.58, ZT))
-    truss(i, (0.57, 0, ZT), (2.43, 0, ZT), 0.16)
-    i.lathe([(0.05, -0.02), (0.05, 0.02), (0, 0.03)], (1.45, 0, ZT - 0.10), BRASS, SILVER, 8)
-    i.pipe([(1.45 + 0.022 * math.cos(a), 0, ZT - 0.135 + 0.022 * math.sin(a)) for a in [w * PI / 5 for w in range(10)]], 0.006, BRASS, SILVER, 4, closed=True)
+    truss(i, (0.57, 0, ZT + 0.07), (2.43, 0, ZT + 0.07), 0.14)
+    i.box((1.15, 0, ZT + 0.07), (0.16, 0.22, 0.05), STEEL, BLK, bevel=0.01)
+    i.pipe([(1.15, 0, CE - 0.01), (1.15, 0, ZT - 0.02)], 0.022, BRASS, SILVER, 8, caps=True)
+    i.lathe([(0.045, -0.02), (0.05, 0.0), (0.03, 0.03), (0, 0.03)], (1.15, 0, ZT - 0.03), BRASS, SILVER, 10)
     for q, (x, y, ax, ay) in enumerate(((0.9, 1.7, 2.2, -0.5), (3.6, 1.7, 2.0, 0.3), (0.9, -1.7, 2.6, 0.6), (3.6, -1.7, 1.4, 0.2), (4.65, 0.8, 2.6, 0.0), (0.45, -0.8, -0.8, 0.0))):
         moving_head(i, (x, y, ZT - 0.13), (ax, ay, DZ), (PINK, CYAN, YEL, PURP, LIME, ORNG)[q])
     for q in range(6):                                                  # coloured tubes on the ceiling
@@ -633,7 +634,7 @@ def club():
     s.walk("upper_bow", g + [(1.05, 1.75), (0.5, 1.4), (-1.0, 1.95), (-2.0, 2.32), (-4.0, 2.32), (-6.0, 1.2), (-6.4, -0.8), (-7.85, -1.2), (-7.85, SY), (-7.2, SY), (-2.6, SY), (-2.45, 0.0), (3.3, 0.0), (3.4, 2.3), (6.0, 2.45), (7.1, 1.75), (7.15, 0.0)])
     s.walk("shut_side", [(3.2, -2.0), (3.2, -5.0)], must_fail=True)
     s.walk("shut_aft", [(-5.0, 1.0), (-5.0, 5.0)], must_fail=True)
-    s.extra(deck_z=274, opening=dict(x=172, side=-1, width=140), decks=[274, 615], stage=dict(at=[255, 0, 307], radius=135), ball_hook=[145, 0, 566])
+    s.extra(deck_z=274, opening=dict(x=172, side=-1, width=140), decks=[274, 615], stage=dict(at=[255, 0, 307], radius=135), ball_hook=[115, 0, 574])
     s.boxes["_plank"] = [[[172, -354, 332], [124, 64, 10], 0, 0], [[172, -304, 300], [124, 36, 10], 0, 0], [[172, -538, 271.5], [329, 124, 10], 90, 21.5]]
     return s
 
@@ -659,10 +660,10 @@ if __name__ == "__main__":
             b = ship.mesh("ball")
             for j in range(8):
                 for q in range(16):
-                    f = lambda u, w: V((1.45 + 0.4 * math.cos(u) * math.cos(w), 0.4 * math.sin(u) * math.cos(w), 5.22 + 0.4 * math.sin(w)))
+                    f = lambda u, w: V((1.15 + 0.42 * math.cos(u) * math.cos(w), 0.42 * math.sin(u) * math.cos(w), 5.32 + 0.42 * math.sin(w)))
                     u0, u1, w0, w1 = q * PI / 8, (q + 1) * PI / 8, -PI / 2 + j * PI / 8, -PI / 2 + (j + 1) * PI / 8
                     P = [f(u0, w0), f(u1, w0), f(u1, w1), f(u0, w1)]
-                    b.poly(P, BRASS, SILVER, sum(P, V((0, 0, 0))) / 4 - V((1.45, 0, 5.22)))
+                    b.poly(P, BRASS, SILVER, sum(P, V((0, 0, 0))) / 4 - V((1.15, 0, 5.32)))
             tidy(b)
         prev(*a, **k)
     ship.preview = preview

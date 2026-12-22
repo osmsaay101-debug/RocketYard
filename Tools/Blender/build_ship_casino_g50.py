@@ -782,23 +782,23 @@ def casino():
     # ------------------------------------------------ funnels, with a brace and crowns
     for sg in (1, -1):
         c = (0.5, sg * 2.05, D1)
-        h.lathe([(0.46, 0), (0.46, 0.10), (0.36, 0.16), (0.34, 0.6), (0.31, 0.62), (0.31, 3.3)], c, SHEET, HULLC, 16)
-        h.lathe([(0.315, 3.3), (0.315, 3.75)], c, SHEET, lin("#A8262A", 1.25), 16)
-        h.lathe([(0.31, 3.75), (0.31, 4.35)], c, SHEET, HULLC, 16)
-        h.lathe([(0.31, 4.35), (0.36, 4.42), (0.48, 4.72), (0.50, 4.72), (0.40, 4.40), (0.27, 4.30), (0.27, 4.0), (0, 4.0)], c, BRASS, GOLD, 16)
+        h.lathe([(0.46, 0), (0.46, 0.10), (0.36, 0.16), (0.34, 0.6), (0.31, 0.62), (0.31, 2.15)], c, SHEET, HULLC, 16)
+        h.lathe([(0.315, 2.15), (0.315, 2.55)], c, SHEET, lin("#A8262A", 1.25), 16)
+        h.lathe([(0.31, 2.55), (0.31, 3.0)], c, SHEET, HULLC, 16)
+        h.lathe([(0.31, 3.0), (0.36, 3.07), (0.48, 3.37), (0.50, 3.37), (0.40, 3.05), (0.27, 2.95), (0.27, 2.65), (0, 2.65)], c, BRASS, GOLD, 16)
         for q in range(12):
             a = q * PI / 6
-            h.lathe([(0.05, 0), (0.035, 0.05), (0, 0.16)], (c[0] + 0.48 * math.cos(a), c[1] + 0.48 * math.sin(a), D1 + 4.70), BRASS, GOLD, 5)
-        for z in (0.62, 1.9, 3.28, 3.77):
+            h.lathe([(0.05, 0), (0.035, 0.05), (0, 0.16)], (c[0] + 0.48 * math.cos(a), c[1] + 0.48 * math.sin(a), D1 + 3.35), BRASS, GOLD, 5)
+        for z in (0.62, 1.4, 2.15, 2.55):
             h.lathe([(0.325, z - 0.03), (0.345, z), (0.325, z + 0.03)], c, BRASS, GOLD, 16)
         h.solid((c[0], c[1], D1 + 1.2), (0.62, 0.62, 2.4))
-        for a in (0.6, 2.5, 3.8, 5.6):
-            h.pipe([(c[0] + 0.33 * math.cos(a), c[1] + 0.33 * math.sin(a), D1 + 3.5), (c[0] + 2.0 * math.cos(a), sg * min(3.3, abs(c[1] + 1.6 * math.sin(a))), D1 + (1.0 if abs(c[1] + 1.6 * math.sin(a)) > 3.2 else 2.6))], 0.008, STEEL, IRON, 4)
-    h.pipe([(0.5, -1.74, D1 + 3.5), (0.5, 1.74, D1 + 3.5)], 0.035, STEEL, HULLC, 6)
-    star = [V((0.5, (0.42 if q % 2 == 0 else 0.18) * math.sin(q * PI / 5), D1 + 3.5 + (0.42 if q % 2 == 0 else 0.18) * math.cos(q * PI / 5))) for q in range(10)]
+        for x, y, z in ((-0.45, 3.25, D1 + 2.40), (P0 - 0.05, 1.45, PH + 0.02)):                                    # stays to the awning and the pilot house
+            h.pipe([(c[0] + (0.3 if x > 0 else -0.3), c[1], D1 + 2.9), (x, sg * y, z)], 0.008, STEEL, IRON, 4)
+    h.pipe([(0.5, -1.74, D1 + 2.75), (0.5, 1.74, D1 + 2.75)], 0.035, STEEL, HULLC, 6)
+    star = [V((0.5, (0.42 if q % 2 == 0 else 0.18) * math.sin(q * PI / 5), D1 + 2.75 + (0.42 if q % 2 == 0 else 0.18) * math.cos(q * PI / 5))) for q in range(10)]
     for n_ in (1, -1):
         for q in range(10):
-            h.poly([V((0.5 + n_ * 0.09, 0, D1 + 3.5)), star[q] + V((n_ * 0.03, 0, 0)), star[(q + 1) % 10] + V((n_ * 0.03, 0, 0))], BRASS, GOLD, (n_, 0, 0))
+            h.poly([V((0.5 + n_ * 0.09, 0, D1 + 2.75)), star[q] + V((n_ * 0.03, 0, 0)), star[(q + 1) % 10] + V((n_ * 0.03, 0, 0))], BRASS, GOLD, (n_, 0, 0))
         bulb_row(h, [p + V((n_ * 0.05, 0, 0)) for p in star + star[:1]], every=0.12, r=0.022)
     # ------------------------------------------------ striped awning over the upper lounge, on brass posts
     A0, A1, AZ = -9.95, -0.35, D1 + 2.42
@@ -817,19 +817,28 @@ def casino():
             h.lathe([(0.05, 0), (0.05, 0.05), (0.028, 0.08), (0.028, 2.36)], (x, sg * 3.28, D1), BRASS, GOLD, 8)
         h.pipe([(x, -3.3, AZ - 0.02), (x, 3.3, AZ - 0.02)], 0.014, BRASS, GOLD, 4)
     # roof sign on a frame, read from both sides
-    zS = AZ + 0.62
+    zS = AZ + 1.45
     for n_ in (1, -1):
         for q, ch in enumerate("CASINO"):
-            x = -5.2 + (q - 2.5) * 1.15 * -n_
+            x = -6.0 + (q - 2.5) * 1.15 * -n_
             h.text(ch, 1.25, (x, n_ * 0.05, zS + 0.55), (-n_, 0, 0), (0, 0, 1), (0, n_, 0), 0.05, PAINT, RED, 0.03)
             h.text(ch, 1.10, (x, n_ * 0.105, zS + 0.55), (-n_, 0, 0), (0, 0, 1), (0, n_, 0), 0.006, GLOW, shade(lin("#FFC24A"), 0.8), -0.02)
         for z in (zS + 0.03, zS + 1.08):
-            bulb_row(h, [(-8.75, n_ * 0.09, z), (-1.65, n_ * 0.09, z)], every=0.24, r=0.026, tints=["#FFE9BE", "#FF9A50"])
-    h.box((-5.2, 0, zS + 0.555), (7.1, 0.10, 1.06), SHEET, lin("#5A1420", 1.6), bevel=0.02)
+            bulb_row(h, [(-9.55, n_ * 0.09, z), (-2.45, n_ * 0.09, z)], every=0.24, r=0.026, tints=["#FFE9BE", "#FF9A50"])
+    h.box((-6.0, 0, zS + 0.555), (7.1, 0.10, 1.06), SHEET, lin("#5A1420", 1.6), bevel=0.02)
     for z in (zS + 0.03, zS + 1.08):
-        h.pipe([(-8.75, 0, z), (-1.65, 0, z)], 0.045, STEEL, HULLC, 5)
-    for x in (-8.7, -6.95, -5.2, -3.45, -1.7):
+        h.pipe([(-9.55, 0, z), (-2.45, 0, z)], 0.045, STEEL, HULLC, 5)
+    for x in (-9.5, -7.75, -6.0, -4.25, -2.5):
         h.pipe([(x, 0, arch(0) - 0.05), (x, 0, zS + 1.08)], 0.03, STEEL, HULLC, 5)
+        for sg in (1, -1):
+            h.pipe([(x, sg * 0.9, arch(0.9) - 0.03), (x, 0, zS + 0.1)], 0.018, STEEL, HULLC, 4)
+    # a second board over the wheel house looks to the bow, where a funnel can stand before the big one
+    h.box((P1 + 0.14, 0, PH + 0.60), (0.08, 2.7, 0.62), SHEET, lin("#5A1420", 1.6), bevel=0.02)
+    h.text("CASINO", 0.50, (P1 + 0.19, 0, PH + 0.59), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.012, GLOW, shade(lin("#FFC24A"), 0.8), 0.004)
+    for z in (PH + 0.32, PH + 0.88):
+        bulb_row(h, [(P1 + 0.19, -1.32, z), (P1 + 0.19, 1.32, z)], every=0.22, r=0.022, tints=["#FFE9BE", "#FF9A50"])
+    for y in (-1.0, 1.0):
+        h.pipe([(P1 + 0.08, y, PH + 0.8), (P1 - 0.55, y * 0.8, PH + 0.42)], 0.02, STEEL, HULLC, 5)
     # ------------------------------------------------ stern wheel
     wc, wr = V((-11.75, 0, 1.45)), 1.42
     for y in (-1.75, 0.0, 1.75):
@@ -1047,7 +1056,12 @@ def casino():
     i.lathe([(0.03, 0), (0.03, 0.02), (0, 0.022)], (3.05, -0.95, D1 + 0.806), BRASS, GOLD, 8)
     with at(i, 2.9, 1.18, D1, 0):
         sofa(i, 0.95, GREEN, depth=0.5)
-    chandelier(i, (3.5, 0, PH), 0.22, 4, drop=0.02)
+    i.lathe([(0.24, 0), (0.24, -0.04), (0.20, -0.05)], (3.4, 0, PH - 0.01), BRASS, GOLD, 16)                    # lamps, no light of their own in the engine
+    i.lathe([(0, -0.15), (0.12, -0.13), (0.20, -0.05)], (3.4, 0, PH - 0.01), GLOW, lin("#FFD9A0"), 16)
+    for sg in (1, -1):
+        sconce(i, (2.32, sg * 1.0, D1 + 1.75), (1, 0))
+        i.box((4.80, sg * 0.62, PH - 0.10), (0.03, 0.95, 0.03), GLOW, shade(lin("#FFD9A0"), 0.7), bevel=0)
+        i.box((3.55, sg * (PY - 0.07), PH - 0.10), (2.2, 0.03, 0.03), GLOW, shade(lin("#FFD9A0"), 0.7), bevel=0)
 
     # ------------------------------------------------ upper lounge
     for q, (x, y) in enumerate(((-1.75, -2.15), (-4.0, -2.15), (-6.25, -2.15), (-3.0, 2.2))):
