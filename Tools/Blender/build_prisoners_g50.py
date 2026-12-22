@@ -193,7 +193,7 @@ def d_hand(ch, P):
                 j = ch.J["%sHand%s%d" % (s, f, i)]
                 r = np.abs(P[:, 0] - j[0])
                 m = (np.abs(P[:, 1] - j[1]) < .02) & (P[:, 2] > j[2]) & (r < .016)
-                h = h - m * .0007 * (.5 + .5 * np.cos(r / .0052 * 2 * math.pi)) * step(.016, .008, r)
+                h = h - m * .0002 * (.5 + .5 * np.cos(r / .0070 * 2 * math.pi)) * step(.016, .008, r)
     return h
 
 
@@ -670,7 +670,7 @@ def koca():
                     j = J["%sHand%s%d" % (s, f, i)]
                     r = np.abs(P[:, 0] - j[0])
                     m = (np.abs(P[:, 1] - j[1]) < .02) & (P[:, 2] > j[2]) & (r < .016)
-                    h = h - m * .0009 * (.5 + .5 * np.cos(r / .0045 * 2 * math.pi)) * step(.016, .008, r)
+                    h = h - m * .0002 * (.5 + .5 * np.cos(r / .0070 * 2 * math.pi)) * step(.016, .008, r)
         b = band_x(P)
         h = h + step(.002, -.001, b) * (.0010 * fbm(P, 70, 3, 6) - .0016 * step(.0022, .0010, np.abs(b + .008)))
         return h
@@ -3110,7 +3110,7 @@ def cavus():
                     ax = J_dir(s, f, i)
                     r = np.abs((P - j) @ ax)
                     m = (norm(P - j) < .028) & ((P - j) @ BACK[s] > 0) & (r < .015)
-                    h = h - m * .0007 * (.5 + .5 * np.cos(r / .0052 * 2 * math.pi)) * step(.015, .007, r)
+                    h = h - m * .0002 * (.5 + .5 * np.cos(r / .0070 * 2 * math.pi)) * step(.015, .007, r)
         return h
 
     def J_dir(s, f, i):

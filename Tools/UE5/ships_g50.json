@@ -1,5 +1,33 @@
-{"hidden_riders": {
-  "Club": ["SK_ClubBartender", "Light"],
-  "Casino": ["Light"],
-  "GuardShip": ["SM_NightGuide_LanternPost"]},
- "mooring_shift": {"GuardShip": [760, 0, 0]}}
+{
+ "hidden_riders": {
+  "Club": [
+   "SK_ClubBartender",
+   "Light"
+  ],
+  "Casino": [
+   "Light"
+  ],
+  "GuardShip": [
+   "SM_NightGuide_LanternPost"
+  ]
+ },
+ "mooring_shift": {
+  "GuardShip": [
+   760,
+   0,
+   0
+  ]
+ },
+ "lamp_scale": {
+  "default": 0.25,
+  "Casino": 0.7,
+  "Club": 0.55
+ },
+ "shore_spot": {
+  "GuardShip": [
+   2725,
+   -5403,
+   127
+  ]
+ }
+}

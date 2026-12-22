@@ -96,10 +96,11 @@ shoot("traders", O + V(0, 330, 140), O + V(0, -110, 92), 80)
 arm = unreal.load_asset(RIG + "/SM_Prisoner_V3_FPArm_Flash") or find("/Game/Art/Characters", "FPArm_Flash")
 if arm:
     for i in range(5):              # the fifth: the old look on the same arm, to compare
-        a = A.spawn_actor_from_class(unreal.StaticMeshActor, O + V(-90 + i * 45, 60, 110))
+        a = A.spawn_actor_from_class(unreal.StaticMeshActor, O + V({1: 0, 4: 45}.get(i, 9000), 60, 110))
         a.static_mesh_component.set_static_mesh(arm)
+        a.static_mesh_component.set_cast_shadow(False)          # as in CH_Prisoner
         if i < 4:
             a.static_mesh_component.set_material(0, unreal.load_asset("%s/MI_Prisoner_G50_%d" % (D, i + 1)))
         b = arm.get_bounding_box()
     unreal.log_warning("VV arm %s %s" % (b.min, b.max))
-    shoot("arms", O + V(0, 200, 150), O + V(0, 60, 115), 60)
+    shoot("arms", O + V(20, 170, 150), O + V(20, 60, 112), 60)

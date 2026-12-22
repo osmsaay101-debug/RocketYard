@@ -70,10 +70,23 @@ def do_mat(_):
             MEL.set_material_instance_scalar_parameter_value(mi, k, float(v))
         MEL.update_material_instance(mi)
         EAL.save_asset(p, only_if_is_dirty=False)
-    if not EAL.does_asset_exist(G50 + "/M_ShipGlass"):           # a dark pane that mirrors the sky; opaque, so it costs nothing
-        m = TOOLS.create_asset("M_ShipGlass", G50, unreal.Material, unreal.MaterialFactoryNew())
-        vc = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -500, 0)
-        MEL.connect_material_property(vc, "", P.MP_BASE_COLOR)
+    has = EAL.does_asset_exist(G50 + "/M_ShipGlass")
+    if not has or not isinstance(MEL.get_material_property_input_node(unreal.load_asset(G50 + "/M_ShipGlass"), P.MP_BASE_COLOR), unreal.MaterialExpressionCustom):   # a pane that mirrors the sky; opaque, so it costs nothing
+        m = unreal.load_asset(G50 + "/M_ShipGlass") if has else TOOLS.create_asset("M_ShipGlass", G50, unreal.Material, unreal.MaterialFactoryNew())
+        # window panes are white in the models: they get the glass colour here, coloured bottles keep their own
+        vc = MEL.create_material_expression(m, unreal.MaterialExpressionVertexColor, -800, 0)
+        cu = MEL.create_material_expression(m, unreal.MaterialExpressionCustom, -500, 0)
+        cu.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
+        i0 = unreal.CustomInput()
+        i0.set_editor_property("input_name", "C")
+        cu.set_editor_property("inputs", [i0])
+        cu.set_editor_property("code", "float m = saturate((min(C.r, min(C.g, C.b)) - 0.9) * 20); return lerp(C, float3(0.055, 0.12, 0.15), m);")
+        if not (MEL.connect_material_expressions(vc, "", cu, "C") and MEL.connect_material_property(cu, "", P.MP_BASE_COLOR)):
+            log("LINK FAILED glass")
+        if has:
+            MEL.recompile_material(m)
+            EAL.save_asset(G50 + "/M_ShipGlass", only_if_is_dirty=False)
+            return old.glow_material()
         for i, (prop, v) in enumerate(((P.MP_ROUGHNESS, 0.07), (P.MP_SPECULAR, 0.9), (P.MP_METALLIC, 0.0))):
             c = MEL.create_material_expression(m, unreal.MaterialExpressionConstant, -500, 200 + 100 * i)
             c.set_editor_property("r", v)
@@ -176,7 +189,7 @@ def do_table(_):
         parts = [dict(Mesh=ref(INNER + "/" + m), bCollision=bool(d["boxes"].get(m)), CullDistance=float(cull)) for m, cull in d["culls"].items()
                  if m.startswith("SM_Ship_") and not m.endswith(("_Boarding", "_BoardingLeft", "_NightKit"))]
         row = dict(Name=n, Parts=parts, TraderMesh=ref("%s/SK_Trader_%s" % (TRADERS, n)), TraderIdle=ref("%s/Anim_Trader_%s_Idle" % (TRADERS, n)),
-                   Lights=[dict(At=v(q["at"], k), Color=dict(R=q["color"][0], G=q["color"][1], B=q["color"][2], A=1.0), Lumens=q["lumens"], Radius=q["radius"]) for q in d["lights"]],
+                   Lights=[dict(At=v(q["at"], k), Color=dict(R=q["color"][0], G=q["color"][1], B=q["color"][2], A=1.0), Lumens=q["lumens"] * extra["lamp_scale"].get(n, extra["lamp_scale"]["default"]), Radius=q["radius"]) for q in d["lights"]],
                    Dealers=[dict(X=q["feet"][0] / k, Y=q["feet"][1] / k, Z=q["feet"][2] / k, W=q["yaw"]) for q in (d.get("dealer0"), d.get("dealer1")) if q],
                    HiddenRiders=extra["hidden_riders"].get(n, []), ShoreSpot=v(extra.get("shore_spot", {}).get(n, (0, 0, 0)), 1.0),
                    MooringShift=v(extra.get("mooring_shift", {}).get(n, (0, 0, 0)), 1.0),

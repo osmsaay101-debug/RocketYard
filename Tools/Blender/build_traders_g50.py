@@ -302,7 +302,7 @@ def hands(ch, base_col, seed=5, nail=hexc("#E3B79A"), extra=None, root=.52, hair
                     j = J["%sHand%s%d" % (s, f, i)]
                     r = np.abs(P[:, 0] - j[0])
                     m = (np.abs(P[:, 1] - j[1]) < .02) & (P[:, 2] > j[2]) & (r < .016)
-                    h = h - m * .0009 * (.5 + .5 * np.cos(r / .0045 * TAU)) * step(.016, .008, r)
+                    h = h - m * .0002 * (.5 + .5 * np.cos(r / .0070 * TAU)) * step(.016, .008, r)
         return h
     ch.add_v3_arms(paint, None, detail, root=root, puff=puff, tris=tris)
 

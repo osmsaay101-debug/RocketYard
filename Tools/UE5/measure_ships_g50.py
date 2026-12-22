@@ -18,7 +18,8 @@ import import_ship_interiors_g09 as old  # noqa: E402
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 KEY = {"Mafia": "Rich", "Stoner": "Weed", "Drunkard": "Antique", "BlackMarket": "BlackMarket", "Casino": "Casino", "Club": "StripClub", "GuardShip": None}
-SHIFT = json.load(open(old.ROOT + "Tools/UE5/ships_g50.json", encoding="utf8")).get("mooring_shift", {})
+EXTRA = json.load(open(old.ROOT + "Tools/UE5/ships_g50.json", encoding="utf8"))
+SHIFT, LAMP = EXTRA.get("mooring_shift", {}), EXTRA["lamp_scale"]
 SRC = old.ROOT + "SourceArt/Art/Ships/G50/"
 V, R = unreal.Vector, unreal.Rotator
 
@@ -102,7 +103,58 @@ def pose(mesh, clip, where):
         k.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
         k.set_update_animation_in_editor(True)
         k.override_animation_data(clip, True, False, clip.get_play_length() * 0.4, 1.0)
+        k.set_skinned_asset_and_update(None)          # setting the mesh again poses the bones: nothing ticks here
+        k.set_skinned_asset_and_update(mesh)
     return a
+
+
+def walk(pts, r=34.0, half=88.0, step=45.0):
+    """The character's capsule along pts, 5 cm at a time: up a step of 45 at most, a floor is what the engine calls walkable (impact normal)."""
+    def sweep(a, b):
+        h = unreal.SystemLibrary.capsule_trace_single_by_profile(world, a, b, r, half, "Pawn", False, [], unreal.DrawDebugTrace.NONE, True)
+        t = h.to_tuple() if h else None
+        return t if t and t[0] else None
+    z, last, rows, floor = 155.0 + half + 2, None, [], 155.0
+    x = y = 0
+    for p, q in zip(pts, pts[1:]):
+        n = max(1, int(math.hypot(q[0] - p[0], q[1] - p[1]) / 5))
+        for i in range(n + 1):
+            x, y = p[0] + (q[0] - p[0]) * i / n, p[1] + (q[1] - p[1]) * i / n
+            up = 0.0
+            if last:
+                for up in (0.0, 8.0, 20.0, 32.0, step):
+                    h = sweep(V(last[0], last[1], z + up), V(x, y, z + up))
+                    if not h:
+                        break
+                else:
+                    who = [v for v in h if isinstance(v, unreal.Actor)]
+                    m = who[0].get_component_by_class(unreal.StaticMeshComponent) if who else None
+                    return False, rows, "stopped at %.0f %.0f feet %.0f by %s at height %.0f" % (x, y, z - half, m.static_mesh.get_name() if m and m.static_mesh else who, h[5].z)
+            h = sweep(V(x, y, z + up), V(x, y, z - 400))
+            if not h:
+                return False, rows, "no floor at %.0f %.0f (feet %.0f)" % (x, y, z - half - 2)
+            if h[5].z > floor + step:
+                return False, rows, "too high: %.0f over %.0f at %.0f %.0f" % (h[5].z, floor, x, y)
+            if h[7].z > 0.71:
+                floor = h[5].z
+            if last and z - h[4].z > 62:
+                return False, rows, "fell %.0f cm at %.0f %.0f" % (z - h[4].z, x, y)
+            z, last = h[4].z + 2, (x, y)
+            if not rows or math.hypot(x - rows[-1][0], y - rows[-1][1]) > 40:
+                rows.append((round(x), round(y), round(z - half - 2)))
+    return True, rows, "arrived at %.0f %.0f, feet %.0f" % (x, y, z - half - 2)
+
+
+def berth_route(ship, pts, berth, must_fail):
+    """The route's first part leads in from the pier. At the other berth the pier is on the other side, the rooms stay where they are."""
+    if ship in ("Casino", "Club", "GuardShip") or berth == 0:
+        return pts
+    if must_fail:
+        return [] if ship == "BlackMarket" else [(x, -y) for x, y in pts]
+    if ship == "BlackMarket":
+        return [(390, -690), (390, -250)] + [p for p in pts if p[1] < 100][1 if pts[2][1] == -220 else 0:]
+    k = max(i for i, p in enumerate(pts) if i < 3 and p[1] >= 200)
+    return [(x, -y) for x, y in pts[:k + 1]] + pts[k + 1:]
 
 
 def moor_guard(new_model):
@@ -145,24 +197,34 @@ for ship in opt.get("ships", ",".join(k for k in KEY if KEY[k])).split(","):
                 a = actors.spawn_actor_from_class(unreal.PointLight, P(q["at"]))
                 k = a.get_component_by_class(unreal.PointLightComponent)
                 k.set_mobility(unreal.ComponentMobility.MOVABLE)
-                k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(q["lumens"]), attenuation_radius=float(q["radius"]), cast_shadows=False))
+                k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(q["lumens"]) * LAMP.get(ship, LAMP["default"]), attenuation_radius=float(q["radius"]), cast_shadows=False))
                 k.set_light_color(unreal.LinearColor(*q["color"]))
                 made.append(a)
             body, idle = ("/Game/Art/Characters/G50/" + n % ship for n in ("SK_Trader_%s", "Anim_Trader_%s_Idle"))
             if j.get("trader") and old.EAL.does_asset_exist(body):
                 for t in [j["trader"]] + [j[q] for q in ("dealer0", "dealer1") if q in j]:
                     made.append(pose(unreal.load_asset(body), unreal.load_asset(idle), unreal.Transform(P(t["feet"]), R(0, 0, T.rotation.rotator().yaw + t["yaw"] - 90), V(1, 1, 1))))
+            gone = tuple(EXTRA.get("hidden_riders", {}).get(ship, []))      # what the game hides on the new deck: the old lamps and barman
+            for a in actors.get_all_level_actors() if gone and not guard else []:
+                m = a.get_component_by_class(unreal.MeshComponent)
+                mesh = (m.static_mesh if isinstance(m, unreal.StaticMeshComponent) else m.get_editor_property("skeletal_mesh_asset") if isinstance(m, unreal.SkeletalMeshComponent) else None) if m else None
+                key = "Light" if isinstance(a, unreal.Light) else mesh.get_name() if mesh else ""
+                if a not in made and key.startswith(gone) and a.get_actor_label().startswith("Dorm_Boat"):
+                    a.set_actor_location(V(0, 0, -9000), False, True)
         s = 1 if berth == 0 else -1                    # +1: the pier is on the hull's +y
         if "walk" in opt:
             for name, w in j.get("walks", {}).items():
-                fixed = ship in ("BlackMarket", "Casino", "Club", "GuardShip")
-                pts = [P((x, y if fixed else y * s, 0)) for x, y in w["pts"]]
+                way = berth_route(ship, w["pts"], berth, w["must_fail"])
+                if not way:
+                    continue
+                pts = [P((x, y, 0)) for x, y in way]
                 route = ([] if guard else [(pts[0].x, -14900)]) + [(p.x, p.y) for p in pts]
-                ok, rows, text = old.walk(world, route)
+                ok, rows, text = walk(route)
                 good = ok != w["must_fail"]
                 log("%s berth %d %s: %s %s" % (ship, berth, name, "OK" if good else "*** WRONG", text))
                 if not good:
-                    log("   " + " ".join("%d,%d:%d" % r for r in rows[-30:]))
+                    p = flat.inverse_transform_location(V(rows[-1][0], rows[-1][1], 0)) if rows else V(0, 0, 0)
+                    log("   in the frame %.0f %.0f; last steps %s" % (p.x, p.y, " ".join("%d" % r[2] for r in rows[-12:])))
         elif "time" in opt or "out" in opt:
             z = T.translation.z
             views = {"pier": (P((900, 1300 * s, 420)), P((-60, 0, 230)), 70, True), "sea": (P((-1300, -1500 * s, 560)), P((0, 0, 220)), 70, True),
@@ -179,6 +241,15 @@ for ship in opt.get("ships", ",".join(k for k in KEY if KEY[k])).split(","):
                 if timed and "time" in opt:
                     total, count = total + ms, count + 1
                     log("%-12s %-6s %6.2f ms" % (ship, name, ms))
+        if "tour" in opt:                              # what a visitor sees at the end of every route, looking back
+            for name, w in j.get("walks", {}).items():
+                pts = [P((x, y, 0)) for x, y in berth_route(ship, w["pts"], berth, w["must_fail"])]
+                if w["must_fail"] or not pts:
+                    continue
+                ok, rows, text = walk(([] if guard else [(pts[0].x, -14900)]) + [(p.x, p.y) for p in pts])
+                if len(rows) > 9:
+                    e, q = rows[-1], rows[-9]
+                    shoot("%s_tour_%s" % (ship.lower(), name), V(e[0], e[1], e[2] + 160), V(q[0], q[1], e[2] + 105), 90, False)
         for a in made:
             actors.destroy_actor(a)
 if count:
