@@ -41,7 +41,13 @@ public:
 	/** Server. False = somebody is in the hole, the poster stays up. */
 	bool SetCovered(bool bNewCovered);
 
-private:
+protected:
+	/** Shows how far the way is open: 0 = covered, 1 = free. */
+	virtual void ShowRoll(float InRoll);
+
+	/** Told to whoever wants to cover the hole while somebody is in it. */
+	virtual FText GetBusyMessage() const;
+
 	UFUNCTION()
 	void OnRep_Covered();
 
@@ -82,7 +88,38 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInstanceDynamic> Paper;
 
+	/** The wall behind it, cm: how deep somebody can be in the hole. */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Poster")
+	float WallDepth = 24.f;
+
+private:
 	double NextUseTime = 0.0;
 	/** 0 = hangs, 1 = rolled up. */
 	float Roll = 0.f;
+};
+
+/**
+ * G-70: the same for the hole in the concrete wall round the island: two sheets of old roofing that lean over it.
+ * [E], from either side, drags them aside or back. Origin: on the yard side of the wall, on the ground, in the middle of the hole; +X looks into the yard.
+ */
+UCLASS()
+class ROCKETYARD_API ADormWallSheet : public ADormEscapePoster
+{
+	GENERATED_BODY()
+
+public:
+	ADormWallSheet();
+
+	/** Where it leans, in the coordinates of the wall piece SM_Dorm_Wall_Hole. */
+	static FTransform SpotOnWall();
+
+	virtual FText GetInteractPrompt_Implementation() const override;
+
+protected:
+	virtual void ShowRoll(float InRoll) override;
+	virtual FText GetBusyMessage() const override;
+
+	/** How far it goes aside, cm. */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Poster")
+	float SlideDistance = 155.f;
 };
