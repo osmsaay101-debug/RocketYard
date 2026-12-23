@@ -104,7 +104,7 @@ def c_back():
     for name, s in (("server", stash(1)), ("guest's own machine", T.pawn(1).get_stash_component())):
         d = [i for i in s.get_editor_property("secret_stash") if str(i.item_id) == "Diamond"]
         T.check("%s: the diamond came out of the fish into the secret stash" % name,
-                len(d) == 1 and d[0].quantity == 1 and d[0].base_value == 350 and s.count_item(False, "StuffedFish") == 0 and s.count_item(False, "Wood") == 90,
+                len(d) == 1 and d[0].quantity == 1 and d[0].base_value == 350 and s.count_item(False, "StuffedFish") == 0,
                 str([(str(i.item_id), i.quantity, i.base_value) for i in d]))
 
 

@@ -1012,6 +1012,10 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner); O && O->IsGoodsPiece())
 	{
+		if (const ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr; Into && Into->Room() > 0)
+		{
+			return FText::FromString(FString::Printf(TEXT("[E] HAZNEYE KOY: %s   (%d/%d)"), *O->GetFindName().ToUpper(), Into->LoadNow(), Into->LoadNow() + Into->Room()));
+		}
 		return O->GoodsPrompt(Prisoner);
 	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner); O && O->IsLoot())
@@ -1118,6 +1122,14 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		}
 		if (!TooSoon(O))
 		{
+			ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr;
+			const int32 Have = FMath::Max(1, O->Goods.Quantity);
+			int32 Stone = Have;
+			if (Into && Into->TakePiece(Prisoner, Stone, NoLuck))
+			{
+				O->TakeGoods(Have - Stone); // a stone that has been outside goes back into the cart like the others
+				return true;
+			}
 			O->UseGoods(Prisoner); // can destroy it. Nothing of O after this
 		}
 		return true;

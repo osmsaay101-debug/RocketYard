@@ -58,7 +58,7 @@ def check_seen(k, part, label):
 
 
 def basket(p, item):
-    return sum(i.quantity for i in p.get_stash_component().get_editor_property("legal_basket") if str(i.item_id) == item)
+    return p.get_stash_component().count_item(False, item)  # G-89: in the hands or lying round the feet
 
 
 def stamina(p):
@@ -247,7 +247,7 @@ steps += [(0.3, h_farm), (0.2, c_go(4)), (0.6, c_start(4)),
 steps += [(0.3, m_solo), (0.3, m_partner), (0.5, m_coop), wait_seen(0, "x3 cevher dustu ([E] ile topla, Tas Ocaginda erit!) [CO-OP BONUSU! +1", "co-op ore bonus")]
 # fish: alone first, then with the host fishing a few metres away
 steps += [(0.3, lambda: move_both(fish_spot())), (0.6, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(1, "alone")),
-          wait_seen(1, "sepete girdi", "+1 fish message")]
-steps += [(0.2, h_cast), (0.3, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(2, "with the host fishing nearby")), wait_seen(1, "sepete girdi! [CO-OP BONUSU! +1", "co-op fish bonus")]
+          wait_seen(1, "tuttun!", "+1 fish message")]
+steps += [(0.2, h_cast), (0.3, f_spawn), (1.2, f_pick), (0.8, f_slap), (0.9, f_got(2, "with the host fishing nearby")), wait_seen(1, "tuttun! [CO-OP BONUSU! +1", "co-op fish bonus")]
 steps += [(0.5, lambda: T.log("client notices seen: %r" % S["seen"][1])), (0.0, lambda: T.log("host notices seen: %r" % S["seen"][0]))]
 T.run("f5_06_work_jobs", steps)
