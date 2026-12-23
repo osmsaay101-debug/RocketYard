@@ -122,8 +122,6 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	float GetPickAxePowerMultiplier() const { return ToolsComponent->GetPickAxePowerMultiplier(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	float GetFishingSweetSpotBonus() const { return ToolsComponent->GetFishingSweetSpotBonus(); }
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	float GetFlashlightRangeMultiplier() const { return ToolsComponent->GetFlashlightRangeMultiplier(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	bool IsFlashlightOn() const { return ToolsComponent ? ToolsComponent->IsFlashlightLit() : false; }

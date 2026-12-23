@@ -2910,11 +2910,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Geliştirme ekranı oltada "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" yazıyor, balık tutma kodu bunları okumuyor. Oyuncu parayla yalnız yeni görünüş alıyor.
   - **Yapılacak:** Üç değer `DT_ToolUpgrades` tablosundan okunsun; ekran, gösterge ve balık tutma aynı sayıları kullansın. Sonucu sunucu hesaplasın. Balık tutma oyununun kendisi değişmez.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Üç değer tablodan okunuyor; ekranda yazan ile oyundaki aynı.
-    - [ ] Göstergedeki yeşil bölüm seviyeyle genişliyor (resimde).
+    - [x] Derleme geçiyor.
+    - [x] Üç değer tablodan okunuyor; ekranda yazan ile oyundaki aynı.
+    - [x] Göstergedeki yeşil bölüm seviyeyle genişliyor (resimde).
     - [ ] Misafirin istemcisi olta seviyesinden hızlı çekemiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Çekme hızının sınırını sunucu kendi bildiği olta seviyesinden hesaplıyor (`Server_ReportReel`), ama değiştirilmiş bir istemciyle denenmedi. Resimler: `docs/img/g92`.
+  - Not: 1–5. seviye: yeşil bant ±%18, 22, 26, 30, 34; nadir av (altın kolye) %10, 19, 28, 37, 46 (seviye başına 20.000 örnekle sayıldı); çekme hızı %100, 118, 136, 154, 172 (kıyıya en az 3,7 sn'den 2,2 sn'ye).
+  - Not: Av başına ortalama değer 57 dolardan 146 dolara çıkıyor, çünkü kolye 280 dolar. Fazla gelirse `DT_ToolUpgrades` içindeki `RareMore` düşürülür.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

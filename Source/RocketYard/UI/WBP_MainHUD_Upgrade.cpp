@@ -4,6 +4,7 @@
 #include "UI/WBP_MainHUDInternal.h"
 #include "EngineUtils.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FishingBobber.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/DailyCave.h"
 
@@ -512,6 +513,16 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	};
 	FStatRowData Rows[3];
 
+	constexpr int32 MostLevel = ACH_Prisoner::MaxToolLevel;
+	auto Fill = [&](FStatRowData& Row, const TCHAR* Label, const TCHAR* Before, const TCHAR* After, auto Of)
+	{
+		Row.Label = Label;
+		Row.CurText = FString::Printf(TEXT("%s%d%s"), Before, Of(CurLv), After);
+		Row.CurPct = static_cast<float>(Of(CurLv)) / Of(MostLevel);
+		Row.NewText = bIsMax ? Row.CurText : FString::Printf(TEXT("%s%d%s (+%d)"), Before, Of(NextLv), After, Of(NextLv) - Of(CurLv));
+		Row.NewPct = static_cast<float>(Of(NextLv)) / Of(MostLevel);
+	};
+
 	if (SelectedUpgradeTool == FTools::Pick)
 	{
 		// G-72: the one thing a pick level changes, from the same table the mine digs by
@@ -544,30 +555,19 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	}
 	else if (SelectedUpgradeTool == FTools::Rod)
 	{
-		const int32 CurBand = 18 + (CurLv - 1) * 4;
-		const int32 NewBand = 18 + (NextLv - 1) * 4;
-		const int32 CurRare = 10 + (CurLv - 1) * 9;
-		const int32 NewRare = 10 + (NextLv - 1) * 9;
-		const int32 CurReel = 100 + (CurLv - 1) * 18;
-		const int32 NewReel = 100 + (NextLv - 1) * 18;
-		Rows[0] = { TEXT("Yesil Bant"),   FString::Printf(TEXT("+/-%d%%"), CurBand), CurBand / 34.f, bIsMax ? FString::Printf(TEXT("+/-%d%%"), CurBand) : FString::Printf(TEXT("+/-%d%% (+4%%)"), NewBand), NewBand / 34.f };
-		Rows[1] = { TEXT("Nadir Sans"),   FString::Printf(TEXT("%%%d"), CurRare),    CurRare / 46.f, bIsMax ? FString::Printf(TEXT("%%%d"), CurRare)    : FString::Printf(TEXT("%%%d (+9%%)"), NewRare),    NewRare / 46.f };
-		Rows[2] = { TEXT("Cekme Hizi"),   FString::Printf(TEXT("%%%d"), CurReel),    CurReel / 172.f,bIsMax ? FString::Printf(TEXT("%%%d"), CurReel)    : FString::Printf(TEXT("%%%d (+18%%)"), NewReel),   NewReel / 172.f };
+		// G-92: the same numbers the reel and the bite use
+		auto Band = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Level)); };
+		auto Rare = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Level)); };
+		auto Pace = [](int32 Level) { return FMath::RoundToInt(100.f * UCOMP_PrisonerTools::GetReelPace(Level)); };
+		Fill(Rows[0], TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), Band);
+		Fill(Rows[1], TEXT("Nadir Sans"), TEXT("%"), TEXT(""), Rare);
+		Fill(Rows[2], TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), Pace);
 	}
 	else // the headlamp: what its beam does with these levels
 	{
 		auto Metres = [](int32 Level) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Level - 1) * 0.35f) / 100.f); };
 		auto Bright = [](int32 Level) { return FMath::RoundToInt(100.f * (1.f + (Level - 1) * FTools::FlashlightBrightnessPerLevel)); };
 		auto Cone = [](int32 Level) { return 36 + (Level - 1) * 5; };
-		constexpr int32 Most = ACH_Prisoner::MaxToolLevel;
-		auto Fill = [&](FStatRowData& Row, const TCHAR* Label, const TCHAR* Before, const TCHAR* After, auto Of)
-		{
-			Row.Label = Label;
-			Row.CurText = FString::Printf(TEXT("%s%d%s"), Before, Of(CurLv), After);
-			Row.CurPct = static_cast<float>(Of(CurLv)) / Of(Most);
-			Row.NewText = bIsMax ? Row.CurText : FString::Printf(TEXT("%s%d%s (+%d)"), Before, Of(NextLv), After, Of(NextLv) - Of(CurLv));
-			Row.NewPct = static_cast<float>(Of(NextLv)) / Of(Most);
-		};
 		Fill(Rows[0], TEXT("Isik Menzili"), TEXT(""), TEXT(" m"), Metres);
 		Fill(Rows[1], TEXT("Parlaklik"), TEXT("%"), TEXT(""), Bright);
 		Fill(Rows[2], TEXT("Koni Acisi"), TEXT(""), TEXT("°"), Cone);
