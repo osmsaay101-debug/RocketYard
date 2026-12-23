@@ -2,6 +2,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Core/RocketYardScaling.h"
 #include "Engine/World.h"
 #include "Net/UnrealNetwork.h"
@@ -131,7 +132,7 @@ void ACaveMinecart::Interact_Implementation(AController* Interactor)
 
 FText ACaveMinecart::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(FString::Printf(TEXT("[E] Maden Arabasini It (%d/%d Cevher | %%%d)"), StoredOreCount, MaxOreCapacity, FMath::RoundToInt(TrackProgress * 100.f)));
+	return RYUseKeys::Line(ERYUse::Hold, FString::Printf(TEXT("Maden Arabasini It (%d/%d Cevher | %%%d)"), StoredOreCount, MaxOreCapacity, FMath::RoundToInt(TrackProgress * 100.f)));
 }
 
 void ACaveMinecart::OnRep_TrackProgress()

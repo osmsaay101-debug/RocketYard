@@ -8,6 +8,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -326,7 +327,7 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 			{
 				Wish = FVector2D::ZeroVector;
 				WishAt = -100.0;
-				Tell(Who, TEXT("W gaz, S fren ve geri, A / D direksiyon. [E] korna, [Bosluk] iner."), ENotifySeverity::Info);
+				Tell(Who, FString::Printf(TEXT("W gaz, S fren ve geri, A / D direksiyon. %s korna, %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
 			}
 			return;
 		}
@@ -344,10 +345,6 @@ void ATuktuk::SeatKey(ACH_Prisoner* Rider)
 	if (IsDriver(Rider))
 	{
 		Multicast_Horn();
-	}
-	else
-	{
-		GetOff(Rider);
 	}
 }
 
@@ -703,7 +700,7 @@ void ATuktuk::ServerTip()
 		if (ACH_Prisoner* Rider = InSeat(i))
 		{
 			GetOff(Rider);
-			Tell(Rider, TEXT("Cok sert dondun, tuktuk devrildi! [E] ile kaldir."), ENotifySeverity::Danger);
+			Tell(Rider, FString::Printf(TEXT("Cok sert dondun, tuktuk devrildi! %s ile kaldir."), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Danger);
 		}
 	}
 	if (!bLanded && Far >= OnSide)
@@ -1184,6 +1181,12 @@ ERYHandGesture ATuktuk::GetHandGesture_Implementation(APawn* Who, const FHitResu
 	return Now_.Stand == ETuktukStand::Down ? ERYHandGesture::Push : ERYHandGesture::None;
 }
 
+ERYUse ATuktuk::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	const bool bBed = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).X < BedFrom;
+	return bBed && Now_.Stand == ETuktukStand::Wheels ? ERYUse::Use : ERYUse::Ride; // the bed is no seat; one that lies on its side is heaved up
+}
+
 FText ATuktuk::GetInteractPrompt_Implementation() const
 {
 	const ACH_Prisoner* Me = LocalPrisoner(this);
@@ -1194,13 +1197,13 @@ FText ATuktuk::GetInteractPrompt_Implementation() const
 	}
 	if (Now_.Stand != ETuktukStand::Wheels)
 	{
-		return FMath::Abs(Now_.Tip) >= OnSide ? FText::FromString(TEXT("[E] Tuktuku Kaldir")) : FText::GetEmpty();
+		return FMath::Abs(Now_.Tip) >= OnSide ? RYUseKeys::Line(ERYUse::Ride, TEXT("Tuktuku Kaldir")) : FText::GetEmpty();
 	}
 	if (bBed)
 	{
 		return FText::FromString(FString::Printf(TEXT("Kasa (%d / %d)"), CountLoad(), Settings().Capacity));
 	}
-	return FText::FromString(!InSeat(0) ? TEXT("[E] Tuktuku Sur") : !InSeat(1) ? TEXT("[E] Yanina Otur") : TEXT("Koltuklar Dolu"));
+	return InSeat(0) && InSeat(1) ? FText::FromString(TEXT("Koltuklar Dolu")) : RYUseKeys::Line(ERYUse::Ride, InSeat(0) ? TEXT("Yanina Otur") : TEXT("Tuktuku Sur"));
 }
 
 FText ATuktuk::HandsPrompt(const ACH_Prisoner* Prisoner)
@@ -1210,5 +1213,5 @@ FText ATuktuk::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::GetEmpty(); // the middle of the view stays free on the way
 	}
-	return FText::FromString(Tuktuk->IsDriver(Prisoner) ? TEXT("[E] Korna   (Bosluk: in)") : TEXT("[E] Tuktuktan In"));
+	return Tuktuk->IsDriver(Prisoner) ? RYUseKeys::Line(ERYUse::Use, TEXT("Korna   -   ") + RYUseKeys::Tag(ERYUse::Ride) + TEXT(" In")) : RYUseKeys::Line(ERYUse::Ride, TEXT("Tuktuktan In"));
 }

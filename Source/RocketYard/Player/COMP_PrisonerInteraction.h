@@ -8,7 +8,7 @@
 class ACH_Prisoner;
 class UAnimSequence;
 
-/** F3-08: the prisoner's use key (interactables in front of the camera) and the shove. */
+/** F3-08, G-94: the prisoner's two use keys (Core/RYUseKeys.h says what each is for), the ball key and the shove. */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerInteraction : public UActorComponent
 {
@@ -17,8 +17,9 @@ class ROCKETYARD_API UCOMP_PrisonerInteraction : public UActorComponent
 public:
 	UCOMP_PrisonerInteraction();
 
+	/** bHoldKey: pressed the key that gets on and holds, not the one that takes and uses */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Interaction")
-	void Server_TryInteract();
+	void Server_TryInteract(bool bHoldKey);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Chaos")
 	void Server_MeleeShove();
@@ -38,15 +39,20 @@ public:
 	void HandleInteract();
 	/** G-45: lets go of the mine cart's brake */
 	void HandleInteractRelease();
-	void HandleShove();
-	/** G-31 [G]: kicks a football / picks up a basketball; with the ball in the hands, hold to charge and let go to throw */
+	/** G-94: gets on, off, holds, lets go; with nothing like that in front of him it is the shove */
+	void HandleHoldKey();
+	/** G-31 [G]: kicks a football; with a ball in the hands, hold to charge and let go to throw */
 	void HandleBallPress();
 	void HandleBallRelease();
 
 	/** G-31: how far the throw is charged, 0..1 (owning client) */
 	float GetBallCharge() const;
 
-	/** G-31: the line the HUD shows beside the [G] key, empty when there is no ball to play */
+	/** G-94: what a use key would do right now: to the seat below him, to what he holds or to what he looks at. The one answer
+	 *  for both keys, on his machine and on the server. False = there is nothing. */
+	bool FindUse(ERYUse& OutUse) const;
+
+	/** G-31: the prompt for a ball in the hands or at the feet, empty when there is none to play */
 	FText GetBallPrompt() const;
 
 	/** G-52: the use key belongs to the find in his hands, or to the golden toilet; true = nothing else may happen */
@@ -59,7 +65,7 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_CartKey(bool bDown);
 
-	/** G-45: [Space] gets off the mine cart */
+	/** G-45: [Space] or [F] gets off the mine cart */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveCart();
 
@@ -67,11 +73,11 @@ public:
 	UFUNCTION(Server, Unreliable)
 	void Server_TuktukWish(uint8 Id, float Gas, float Turn);
 
-	/** G-79: [E] in the tuktuk: the driver honks, the one beside him gets off */
+	/** G-79: [E] in the tuktuk: the driver honks */
 	UFUNCTION(Server, Reliable)
 	void Server_TuktukKey();
 
-	/** G-79: [Space] gets off the tuktuk */
+	/** G-79: [Space] or [F] gets off the tuktuk */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveTuktuk();
 
@@ -95,8 +101,12 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_UntieChair();
 
+	/** G-95: [E] picks up the ball at his feet or puts down the one in his hands */
 	UFUNCTION(Server, Reliable)
-	void Server_UseBall();
+	void Server_TakeBall();
+
+	UFUNCTION(Server, Reliable)
+	void Server_KickBall();
 
 	UFUNCTION(Server, Reliable)
 	void Server_ThrowBall(float Charge);

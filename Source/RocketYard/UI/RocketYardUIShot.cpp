@@ -5,6 +5,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
 #include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/Engine.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -153,6 +154,10 @@ bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FS
 		if (UWidget* W = Find(Name))
 		{
 			W->SetVisibility(ESlateVisibility::Visible);
+			if (UWidgetSwitcher* Pages = Cast<UWidgetSwitcher>(W->GetParent()))
+			{
+				Pages->SetActiveWidget(W);
+			}
 		}
 	}
 	for (const TPair<FName, FString>& Text : Texts)

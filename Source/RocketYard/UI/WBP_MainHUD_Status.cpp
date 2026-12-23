@@ -281,6 +281,7 @@ void UWBP_MainHUDBase::BuildLayout_CenterPrompts(UCanvasPanel* Canvas)
 	}
 	UBorder* KeyCap = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, TEXT("KeycapE"), TEXT("E"));
 	KeyEBox->AddChild(KeyCap);
+	InteractKeyBox = KeyEBox;
 	Txt_InteractKeyLabel = Cast<UTextBlock>(KeyCap->GetContent());
 	Txt_InteractKeyLabel->SetFont(FRocketYardUIBuilder::GameFont(17));
 

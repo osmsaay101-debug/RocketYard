@@ -1,4 +1,5 @@
 #include "UI/WBP_SettingsPanel.h"
+#include "Core/RYUseKeys.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "AudioDevice.h"
 #include "Blueprint/WidgetTree.h"
@@ -225,7 +226,10 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddCycleRow(PageControls, TEXT("Row_InvertY"), TEXT("Fare Y Eksenini Ters Cevir"), Val_InvertY, [this](int32) { bInvertY = !bInvertY; });
 	AddSectionTitle(PageControls, TEXT("Txt_KeysTitle"), TEXT("TUSLAR"));
 	AddKeyRow(PageControls, TEXT("Key_Move"), TEXT("Hareket"), TEXT("W A S D"));
-	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Etkilesim"), TEXT("E"));
+	// G-94: from the one place that decides the keys
+	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Al / Birak / Kullan"), RYUseKeys::KeyOf(ERYUse::Take).ToString());
+	AddKeyRow(PageControls, TEXT("Key_Ride"), TEXT("Bin / In / Tut / It"), RYUseKeys::KeyOf(ERYUse::Ride).ToString());
+	AddKeyRow(PageControls, TEXT("Key_Ball"), TEXT("Topa Vur / At"), RYUseKeys::BallKey().ToString());
 	AddKeyRow(PageControls, TEXT("Key_Tools"), TEXT("Aletler"), TEXT("1 - 6"));
 	AddKeyRow(PageControls, TEXT("Key_Inventory"), TEXT("Canta / Envanter"), TEXT("TAB"));
 	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konus"), TEXT("V"));

@@ -198,6 +198,7 @@ public:
 	/** [E] on a find that lies there: into both hands */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
 	// ---- for the interaction, tool, movement and HUD code of the prisoner; every machine ----
 	/** The find this prisoner carries, alone or as the first of two */
@@ -214,6 +215,8 @@ public:
 	static float PaceOf(const ACH_Prisoner* Prisoner);
 	/** Line for somebody who carries, helps, sits, or can take the other side; empty for everybody else */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
+	/** G-94: what a use key does with what he holds, helps to carry or sits on; false = nothing, or the station he aims at has it */
+	static bool FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse);
 	/** The use key has to be held to charge it (bowling ball) */
 	bool IsCharged() const { return Info.ChargeTime > 0.f; }
 	float GetChargeTime() const { return FMath::Max(0.1f, Info.ChargeTime); }

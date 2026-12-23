@@ -7,6 +7,7 @@
 #include "Engine/World.h"
 #include "GameFramework/Controller.h"
 #include "Net/UnrealNetwork.h"
+#include "Core/RYUseKeys.h"
 #include "Player/CH_Prisoner.h"
 #include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
@@ -125,5 +126,5 @@ void AFarmBasketRack::Interact_Implementation(AController* Interactor)
 
 FText AFarmBasketRack::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("[E] MISIR SEPETI AL"));
+	return RYUseKeys::Line(ERYUse::Hold, TEXT("MISIR SEPETI AL"));
 }

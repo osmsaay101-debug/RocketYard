@@ -33,6 +33,9 @@ def look(k, target, up=64):
 
 
 def call(k, fn):
+    if fn == "Server_TryInteract":
+        unreal.RYTestLibrary.press_use_key(T.pawn(k).get_interaction_component())  # [E] or [F], whichever the thing wants (G-94)
+        return
     unreal.RYTestLibrary.call_later(T.pawn(k).get_interaction_component(), fn, 0.0)
 
 

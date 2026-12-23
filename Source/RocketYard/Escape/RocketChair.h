@@ -29,7 +29,7 @@ struct FRocketChairSpot
 /**
  * G-53: one of the team's chairs (up to eight, each of its own look). It comes from the smuggler and stands beside the rocket;
  * [E] takes it in both hands, [E] in the rocket ties it to the nearest free place on the floor, [E] elsewhere puts it down.
- * Tied down it is a seat for the flight: [E] sits, [G] unties it and takes it again.
+ * Tied down it is a seat for the flight: [F] sits, [G] unties it and takes it again.
  * Spot is all that is replicated; every machine puts the chair where Spot says. What is done with it is decided on the server.
  */
 UCLASS(NotPlaceable)
@@ -44,6 +44,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 	/** Sitting down needs no hand */
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override
 	{
@@ -67,12 +68,12 @@ public:
 	static const class ARocketLaunchButton* ButtonFromSeat(const ACH_Prisoner* Prisoner);
 	/** The empty tied chair he looks at with free hands: [G] would untie it */
 	static ARocketChair* UntiableBy(const ACH_Prisoner* Prisoner);
-	/** HUD: what [E] does for the one who carries or sits in a chair */
+	/** HUD: what the key does for the one who carries or sits in a chair */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
 	/** Walking speed factor of the one who carries a chair */
 	static float PaceOf(const ACH_Prisoner* Prisoner);
 
-	/** Server: [E] of the one who carries or sits in a chair; true = it was meant for the chair */
+	/** Server: [E] of the one who carries a chair, [F] of the one who sits in it; true = it was meant for the chair */
 	static bool HandleInteract(ACH_Prisoner* Prisoner);
 	/** Server: [G] */
 	static void HandleUntie(ACH_Prisoner* Prisoner);

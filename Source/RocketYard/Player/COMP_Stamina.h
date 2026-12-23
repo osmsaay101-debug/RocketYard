@@ -44,9 +44,13 @@ public:
 	bool CanStartSprint() const;
 	bool CanJump() const;
 	bool CanSwing() const;
+	/** G-95 */
+	bool CanKick() const { return CanSwing(); }
 
 	bool TryConsumeJump();
 	bool TryConsumeSwing();
+	/** G-95: server; a kick at the ball. False = too tired */
+	bool TryConsumeKick();
 
 	void RefillFull();
 
@@ -93,6 +97,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float SwingCost = 7.f;
+
+	/** G-95: a hard kick at the football */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float KickCost = 8.f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float MinSprintStartStamina = 2.f;

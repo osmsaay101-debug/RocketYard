@@ -3,6 +3,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
 #include "EngineUtils.h"
 #include "Materials/MaterialInterface.h"
@@ -197,6 +198,11 @@ ARocketChair* ARocketChair::UntiableBy(const ACH_Prisoner* Prisoner)
 
 // ---------------------------------------------------------------------------------------------------------- the words
 
+ERYUse ARocketChair::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	return Spot.Kind == ERocketChairPlace::Tied ? ERYUse::Ride : ERYUse::Take;
+}
+
 FText ARocketChair::GetInteractPrompt_Implementation() const
 {
 	switch (Spot.Kind)
@@ -208,7 +214,7 @@ FText ARocketChair::GetInteractPrompt_Implementation() const
 		{
 			return FText::FromString(TEXT("Dolu"));
 		}
-		return FText::FromString(Site && Site->bLaunchCountdownActive ? TEXT("[E] Otur") : TEXT("[E] Otur   -   [G] Sok"));
+		return RYUseKeys::Line(ERYUse::Ride, Site && Site->bLaunchCountdownActive ? FString(TEXT("Otur")) : TEXT("Otur   -   ") + RYUseKeys::Tag(RYUseKeys::BallKey()) + TEXT(" Sok"));
 	default:
 		return FText::GetEmpty();
 	}
@@ -226,7 +232,7 @@ FText ARocketChair::HandsPrompt(const ACH_Prisoner* Prisoner)
 		return FText::GetEmpty();
 	}
 	const ARocketLaunchButton* Button = ButtonFromSeat(Prisoner);
-	return Button ? IInteractableInterface::Execute_GetInteractPrompt(Button) : FText::FromString(TEXT("[E] Kalk"));
+	return Button ? IInteractableInterface::Execute_GetInteractPrompt(Button) : RYUseKeys::Line(ERYUse::Ride, TEXT("Kalk"));
 }
 
 const ARocketLaunchButton* ARocketChair::ButtonFromSeat(const ACH_Prisoner* Prisoner)

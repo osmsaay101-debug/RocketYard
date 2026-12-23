@@ -479,7 +479,7 @@ FText ACaughtSeaActor::GetInteractPrompt_Implementation() const
 {
 	if (CatchState == ECaughtSeaState::HeldInHand)
 	{
-		return FText::FromString(FString::Printf(TEXT("BALIGI TOKATLA (%d/2)"), 2 - SlapsRemaining));
+		return FText::FromString(FString::Printf(TEXT("[E] BALIGI TOKATLA (%d/2)"), 2 - SlapsRemaining));
 	}
 	if (IsLivingFish())
 	{

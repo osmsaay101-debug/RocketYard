@@ -29,6 +29,8 @@
 #include "Engine/StaticMeshActor.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_PrisonerInteraction.h"
+#include "Core/RYUseKeys.h"
 #include "Props/SportsBall.h"
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
@@ -87,6 +89,24 @@ void URYTestLibrary::CallLater(UObject* Target, const FString& Command, float De
 			}
 		}
 	});
+#endif
+}
+
+void URYTestLibrary::PressUseKey(UCOMP_PrisonerInteraction* Hands)
+{
+#if !UE_BUILD_SHIPPING
+	if (UWorld* World = Hands ? Hands->GetWorld() : nullptr)
+	{
+		RunLater(World, 0.f, [Weak = TWeakObjectPtr<UCOMP_PrisonerInteraction>(Hands)]()
+		{
+			if (UCOMP_PrisonerInteraction* H = Weak.Get())
+			{
+				ERYUse Use;
+				H->FindUse(Use);
+				H->Server_TryInteract(RYUseKeys::IsHoldKey(Use));
+			}
+		});
+	}
 #endif
 }
 
