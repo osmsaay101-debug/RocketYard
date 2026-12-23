@@ -2777,18 +2777,42 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Geliştirilebilen aletler kazma/balta (tek alet, tek seviye), çapa, olta ve fener. Baltanın kendi seviyesi yok, sepet hiç yok.
   - **Yapılacak:** Baltaya ve sepete (G-78) ayrı seviyeler. Gelişen balta daha hızlı keser, gelişen sepet daha çok mısır alır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her seviyenin etkisi ölçülüp yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Her seviyenin etkisi ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı.
+  - **Seviyeler** (fiyatlar bütün aletlerde aynı; sayılar `Content/Data/DT_ToolUpgrades`: `ChopPower`, `BasketMore`). Ölçen: `Tools/UE5/view_tool_levels_g82.py`.
+
+    | Seviye | Fiyat | Balta: ağacı deviren vuruş | Sepet: aldığı mısır |
+    | :--- | :--- | :--- | :--- |
+    | 1 | – | 8 | 20 |
+    | 2 | 100 | 7 | 25 |
+    | 3 | 250 | 6 | 30 |
+    | 4 | 500 | 5 | 35 |
+    | 5 | 900 | 4 | 40 |
+
+  - Parıltıya gelen vuruş yine iki sayılır, baltanın seviyesiyle çarpılır.
+  - Sepet, onu eline alanın seviyesine çıkar ve düşmez. Rafa geri konunca sıfırlanır.
+  - Her seviye alete bir parça ekler (balta: çelik ağız, yanak sacları, büyüyen ağız, pirinç; sepet: kemer, deri yaka, çelik çember, pirinç kenar). Parçalar: `Tools/Blender/build_tool_levels_g82.py`, `Tools/UE5/import_tool_levels_g82.py`.
+  - Yan düzeltme: Alet seviyeleri kayda hiç yazılmıyordu; oyun yüklenince satın alınan bütün seviyeler gidiyordu. Artık yazılıyor (`FRYPrisonerRecord::ToolLevels`). Kayıttan geri gelişi oyunda denenmedi.
+  - Yan düzeltme: Geliştirme ekranındaki önizlemeyi adanın güneşi de aydınlatıp solduruyordu; artık yalnız kendi ışıkları var. Çapa ekranda balta resmiyle duruyordu, kendi simgesini aldı.
+  - Resim: `docs/img/g82/balta_sepet_seviyeleri.jpg`
 
 - [ ] **G-83** Madende toprağı içine çeken süpürge — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-83-supurge
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Toprak yalnızca kazmayla kazılıyor.
   - **Yapılacak:** Toprağı içine çekerek kazmadan daha hızlı kazan, süpürge gibi bir alet; modeli, sesi ve efektiyle.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; sesler ölçüldü ama kulakla dinlenmedi.
+  - **Nasıl:** Kara Borsa'da "Toprak Süpürgesi", 400 (cepteki para), oyuncunun kaydında kalır. [5] ile ele alınır, sol tık basılı tutulunca toprağı çeker. Taşı ve kara kayayı çekmez, onlar kazmayla kırılır.
+  - **Hız** (madenin 8 yerinde ölçüldü): Bir ısırık, kazmanın aynı seviyedeki bir vuruşu kadar toprak alır (1. seviye 10,2 hücre, 3. seviye 14,3, 5. seviye 19,0) ama 0,27 saniyede bir ısırır. 30 saniyede süpürge yaklaşık 110 ısırık, kazma yaklaşık 45 vuruş (yorulma dahil, koddan hesap): kazmanın yaklaşık 2,4 katı. İlk 4 saniyede ikisi hemen hemen eşit.
+  - **Kare süresi** (12 saniye aralıksız kullanım): Toprağın yenilenmesi kare başına ortalama 0,20 ms, en kötü kare 11,3 ms. İlk denemede bir kez 121 ms'lik bir kare görüldü, ikincisinde görülmedi. Aletin kendi görüntüsü 0,05 - 0,3 ms.
+  - Ayarlar: `Content/Data/DT_DailyCave` (`VacuumEvery`, `VacuumWider`, `VacuumReach`). Kod: `COMP_SoilVacuum`.
+  - Model, duruşlar, ses ve efekt: `Tools/Blender/build_soil_vacuum_g83.py`, `build_vacuum_anims_g83.py`, `Tools/UE5/import_soil_vacuum_g83.py`, `import_vacuum_anims_g83.py`.
+  - Resim: `docs/img/g83/toprak_supurgesi.jpg`
 
 - [ ] **G-84** Odunda elektrikli testere
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.

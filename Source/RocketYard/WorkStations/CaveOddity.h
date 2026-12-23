@@ -171,9 +171,14 @@ public:
 	// ---- G-78: the corn basket. A piece of goods whose Quantity is the corn inside; 0 = an empty basket, which is no goods for anybody ----
 	bool IsBasket() const { return Info.Capacity > 0; }
 	int32 GetCorn() const { return IsBasket() ? FMath::Max(0, Goods.Quantity) : 0; }
-	int32 GetBasketRoom() const { return IsBasket() ? FMath::Max(0, Info.Capacity - Goods.Quantity) : 0; }
+	int32 GetBasketRoom() const { return IsBasket() ? FMath::Max(0, GetBasketMost() - Goods.Quantity) : 0; }
+	/** G-82: the row's Capacity and what its level adds (DT_ToolUpgrades.BasketMore) */
+	int32 GetBasketMost() const;
+	static int32 GetBasketMostAt(int32 Level);
+	/** Server: whoever takes the basket makes it as good as his own level; it never gets worse */
+	void RaiseBasket(int32 ToLevel);
 	/** Server: a basket with so much corn in it appears */
-	static ACaveOddity* PopBasket(UWorld* World, int32 Corn, const FVector& Where);
+	static ACaveOddity* PopBasket(UWorld* World, int32 Corn, const FVector& Where, int32 Level = 1);
 	/** Server: an empty basket into his free hands. When there are Most already, the empty one that has lain about longest is fetched; false = none left */
 	static bool GiveBasket(ACH_Prisoner* To, int32 Most);
 	static int32 CountBaskets(const UWorld* World);
@@ -227,6 +232,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UStaticMeshComponent> Arms;
 	/** G-78: the cobs in the basket; made when the first one goes in */
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> CornHeap;
+	/** G-82: of the second level, the third... */
+	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> BasketPieces;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UStaticMesh> CobMesh;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
@@ -242,6 +249,8 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 LootLuck = NoLuck;
 	/** G-89: what this piece of goods is; empty = no goods */
 	UPROPERTY(ReplicatedUsing = OnRep_Row) FInventoryItemData Goods;
+	/** G-82: 1..5 */
+	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 BasketLevel = 1;
 	/** Holds the other side */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
@@ -323,6 +332,8 @@ private:
 	bool IsWholeFish() const { return Goods.ItemId == FName(TEXT("Fish")); }
 	/** G-78, every machine: as many cobs in the basket as it holds */
 	void ShowCorn();
+	/** G-82, every machine: the pieces its levels put on the basket */
+	void ShowBasketLevel();
 	void Blow(ACH_Prisoner* Prisoner);
 	void Roll(ACH_Prisoner* Prisoner, float Charge);
 	void SitDown(ACH_Prisoner* Prisoner);

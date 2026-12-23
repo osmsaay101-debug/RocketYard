@@ -471,7 +471,9 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 
 	// G-68: a blow on the sparkle counts for two; the server judges it from its own camera ray
 	const bool bSpark = IsSparkHit(ImpactPoint, SwingDir);
-	CurrentHealth = FMath::Max(0, CurrentHealth - (bSpark ? FMath::Max(1, SparkBlows) : 1));
+	// G-82: a better axe bites deeper; the level is the server's own
+	CurrentHealth -= (bSpark ? FMath::Max(1, SparkBlows) : 1) * UCOMP_PrisonerTools::GetChopPower(Chopper->GetToolLevel(UCOMP_PrisonerTools::Axe));
+	CurrentHealth = CurrentHealth < 0.01f ? 0.f : CurrentHealth;
 	// G-15: the first chop that counts sets where the notch is cut: at the blow's height, on the chopper's side
 	if (NotchHeight <= 0.f)
 	{
@@ -853,7 +855,7 @@ float AChoppableTree::GetNotchDepth() const
 	{
 		return 0.f;
 	}
-	return FMath::Clamp(1.f - static_cast<float>(CurrentHealth) / static_cast<float>(MaxHealth), 0.f, 1.f);
+	return FMath::Clamp(1.f - CurrentHealth / static_cast<float>(MaxHealth), 0.f, 1.f);
 }
 
 void AChoppableTree::OnRep_Notch()
@@ -1576,7 +1578,7 @@ FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, fl
 	}
 	NotchHeight = Blows > 0 ? Height : 0.f;
 	NotchYaw = Yaw;
-	CurrentHealth = FMath::Max(0, MaxHealth - Blows);
+	CurrentHealth = static_cast<float>(FMath::Max(0, MaxHealth - Blows));
 	TreeState = FallSeconds < 0.f ? ETreeState::Standing : (FallSeconds >= FallDuration ? ETreeState::Stump : ETreeState::Falling);
 	const float A = FMath::DegreesToRadians(Yaw);
 	FallDirWorld = GetActorTransform().TransformVectorNoScale(FVector(-FMath::Cos(A), -FMath::Sin(A), 0.f));
