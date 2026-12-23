@@ -2886,6 +2886,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Ölçülen: boşken 860 cm/sn'de ve yüklüyken 635 cm/sn'de tam direksiyonla devriliyor; 500 (boş) ve 450 (yüklü) cm/sn'de tam direksiyonla, tam hızda yarım direksiyonla devrilmiyor. Beş yol 25 parça yükle, virajda yavaşlayarak uçtan uca sürüldü, devrilmedi. Test: `test_g90_tip.py`.
 
 
+- [ ] **G-91** Aletler baştan: çapa kalkar, kazma ile balta ayrılır, dört alet yeniden modellenir, geliştirme yalnız mağara tezgâhında — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-91-aletler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `Player/CH_Prisoner.*`, `UI/WBP_MainHUD_Hotbar.cpp`, `UI/WBP_MainHUD_Upgrade.cpp`, `UI/ItemUpgradePreviewStage.*`, `WorkStations/DailyCave.*`, `Content/Art/Tools`, `Content/Data/DT_ToolUpgrades`.
+  - **Sorun:** Kullanıcı balta ile sepetin geliştirmelerini beğendi (G-82), öbür aletleri kötü buldu. Kazma ile balta tek alet. Çapa işe yaramıyor. Geliştirme ekranı çantadan da açılıyor.
+  - **Yapılacak:**
+    - Çapa oyundan tamamen kalkar.
+    - Kazma ve balta iki ayrı alet olur.
+    - Kazma, balta, olta ve kafa ışığı yeniden modellenir; her birinin beş seviyesi detaylı ve birbirinden ayırt edilir olur.
+    - Aletler yalnız mağaradaki geliştirme tezgâhında gelişir; bunu sunucu da denetler.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda çapa kalmadı; kazma [1], balta [2].
+    - [ ] Dört aletin beş seviyesi resimlerde düzgün: elde, kendi gözünden ve geliştirme ekranında.
+    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor.
+    - [ ] Eski kayıttaki alet seviyeleri doğru alete geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
