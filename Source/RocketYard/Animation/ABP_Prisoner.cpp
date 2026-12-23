@@ -3,6 +3,7 @@
 #include "Animation/AnimSequence.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -85,7 +86,8 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
-	if (Prisoner->GetCarriedActor())
+	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61
+	if (bHold || Prisoner->GetCarriedActor())
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
 	}

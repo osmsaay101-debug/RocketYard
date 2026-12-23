@@ -442,6 +442,10 @@ void ARocketChair::Tick(float DeltaSeconds)
 		}
 	}
 	ApplyPlace();
+	if (Spot.Kind == ERocketChairPlace::Carried && IsValid(Spot.Carrier))
+	{
+		Spot.Carrier->GetCarryComponent()->HoldMeshInBodyHands(Body); // G-61
+	}
 	UpdateGhost();
 }
 

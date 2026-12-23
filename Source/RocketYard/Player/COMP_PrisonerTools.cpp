@@ -779,8 +779,7 @@ void UCOMP_PrisonerTools::AttachCatchMeshToView(ACaughtSeaActor* Fish)
 	}
 	if (ShouldShowToolOnBody())
 	{
-		Fish->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, RightHandBone);
-		Fish->SetActorRelativeLocation(BodyHandGrip(Prisoner()).GetLocation());
+		Fish->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale); // G-61: the fish itself goes between both hands
 		return;
 	}
 	Fish->AttachToComponent(Prisoner()->FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);

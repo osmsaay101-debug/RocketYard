@@ -184,6 +184,11 @@ struct FRYAnimInputs
 	bool bFootGroundValid = false;
 	/** The character's sideways axis in the mesh component's space: aim pitch turns the spine about it (F3-07) */
 	FVector AimAxis = FVector::ForwardVector;
+	/** G-61: both hands lie against a carried thing (the mesh component's space, left then right): where the palm touches, where palm and fingers look */
+	bool bHold = false;
+	FVector HoldAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector HoldPalm[2] = { FVector::UpVector, FVector::UpVector };
+	FVector HoldFingers[2] = { FVector::ForwardVector, FVector::ForwardVector };
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -334,6 +339,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Animation")
 	UAnimMontage* PlayUpperBody(UAnimSequenceBase* Anim, float BlendIn = 0.08f, float BlendOut = 0.15f, float PlayRate = 1.f);
 
+	/** G-61: the middle between the palms as the clip alone has them (the mesh component's space); null while nothing is carried */
+	const FVector* GetCarryPalms() const { return bCarryPalms ? &CarryPalms : nullptr; }
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
 	ERYAnimState GetAnimState() const { return DebugState; }
 
@@ -365,6 +373,9 @@ protected:
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
 private:
+	FVector CarryPalms = FVector::ZeroVector;
+	bool bCarryPalms = false;
+
 	UPROPERTY(Transient)
 	ERYAnimState DebugState = ERYAnimState::Locomotion;
 

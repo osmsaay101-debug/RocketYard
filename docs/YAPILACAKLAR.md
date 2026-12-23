@@ -2497,8 +2497,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`
   - **Sorun:** (2026-12-23, G-58 kontrolünde bulundu) `CarryAttachPoint` kameranın 90 cm önünde ve 20 cm altında. Taşıma hareketinde eller gövdenin 40-50 cm önünde ve yerden 80-90 cm yüksekte; eşyanın noktası 90 cm önde ve 132 cm yüksekte. Eski kolda da böyleydi. Motorda bir küple ölçüldü, gerçek eşyalarla oyunda bakılmadı.
   - **Yapılacak:** Taşıyanın kendi görünüşü aynı kalır; diğer oyuncularda eşya iki elin arasına oturur.
+  - ⚠️ Kısmen: Kod bitti. Başkasının gözünde kutu, balık, taş, cevher, top, bütün mağara buluntuları, roket koltuğu ve vagon haznesi iki elin arasında; motordan alınan resimlerde dururken, yürürken, yukarı ve aşağı bakarken bakıldı (`Tools/UE5/view_carry_g61.py`, `docs/img/g61/elde_tasima.jpg`). Taşıyanın kendi görünüşüne dokunulmadı. Kalan: oyunda host ve misafir olarak denenmedi.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [ ] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
 
 - [ ] **G-62** Koğuş pürüzleri: hücre kapıları kalkar, "SESSİZLİK" yazısı silinir, poster uzar, numara tabelaları detaylanır — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-62-kogus-puruzler

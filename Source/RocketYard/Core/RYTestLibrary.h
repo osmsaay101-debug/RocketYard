@@ -90,6 +90,14 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* DropItemForTest(UObject* WorldContext, const FInventoryItemData& Item, FVector Location);
 
+	/**
+	 * G-61: a real prisoner's body with something in its hands, as the others see it (for pictures). What: a row of DT_CaveOddities,
+	 * "Ball" (Mesh), "Fish", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
+	 * Speed walks him on the spot; Pitch is where he looks. Returns the palms' distance from the thing's middle: left, right (cm, the body's forward/right/up).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static TArray<FVector> PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed = 0.f, float Pitch = 0.f);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };
