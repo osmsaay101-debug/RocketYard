@@ -103,7 +103,7 @@ void ACharacterPreviewStage::SetStageActive(bool bActive)
 				CharacterMesh->SetRelativeScale3D(FVector(ScaleFactor));
 				CharacterMesh->SetRelativeLocation(FVector(0.f, 0.f, -Bounds.Origin.Z * ScaleFactor));
 			}
-			ApplyLook(0);
+			ApplyLook(1); // G-67: Zargana, whom the first player starts as
 			ApplyAnimationByIndex(CurrentAnimIndex);
 		}
 

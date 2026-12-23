@@ -702,8 +702,9 @@ int32 AGM_PrisonIsland::GetPrisonerLook(const APlayerState* PlayerState, int32 N
 	{
 		return INDEX_NONE;
 	}
-	if (PS->LookIndex < 0 || PS->LookIndex >= NumLooks)
+	if (!PS->bLookSettled || PS->LookIndex < 0 || PS->LookIndex >= NumLooks)
 	{
+		PS->bLookSettled = true;
 		TArray<int32> Worn;
 		Worn.SetNumZeroed(NumLooks);
 		if (const AGameStateBase* GS = GetGameState<AGameStateBase>())
@@ -716,6 +717,15 @@ int32 AGM_PrisonIsland::GetPrisonerLook(const APlayerState* PlayerState, int32 N
 					++Worn[P->LookIndex];
 				}
 			}
+		}
+		if (FMath::Max(Worn) == 0)
+		{
+			PS->LookIndex = FMath::Clamp(FirstPlayerLook, 0, NumLooks - 1); // G-67: nobody else is here yet
+			return PS->LookIndex;
+		}
+		if (Worn.IsValidIndex(PS->LookIndex) && (Worn[PS->LookIndex] == 0 || FMath::Min(Worn) > 0))
+		{
+			return PS->LookIndex; // the look of an earlier visit, unless somebody here wears it while another one is free
 		}
 		for (int32& N : Worn)
 		{
