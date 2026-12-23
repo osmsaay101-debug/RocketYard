@@ -129,7 +129,7 @@ private:
 	/** How near a hidden place is: the motor runs free there and sings higher */
 	float Free = 0.f;
 	/** Soil in the jar; full, the press goes down on it */
-	float Fill = 0.12f;
+	float Fill = 0.28f;
 	float Press = 0.f;
 	float FanTurn = 0.f;
 	float SoilTurn = 0.f;

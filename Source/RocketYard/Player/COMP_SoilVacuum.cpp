@@ -374,7 +374,7 @@ void UCOMP_SoilVacuum::UpdateFeel(float DeltaSeconds)
 		NextTug = Clock + Every;
 		Tug = 1.f;
 		bPuffNow = !bPuffNow;
-		if (bShown && bPuffNow) // with every other bite is enough
+		if (bShown && bPuffNow && GetWorld()->IsGameWorld()) // with every other bite is enough
 		{
 			URYTactileFX::Puff(this, AimedAt, (AimedFrom - AimedAt).GetSafeNormal(), Dust, 0.55f);
 		}
@@ -394,7 +394,7 @@ void UCOMP_SoilVacuum::UpdateFeel(float DeltaSeconds)
 	if (Press > 0.f)
 	{
 		Press = FMath::Max(0.f, Press - DeltaSeconds / 0.45f);
-		Fill = FMath::FInterpTo(Fill, 0.18f, DeltaSeconds, 9.f);
+		Fill = FMath::FInterpTo(Fill, 0.28f, DeltaSeconds, 9.f);
 	}
 	if (!bShown)
 	{
@@ -405,7 +405,7 @@ void UCOMP_SoilVacuum::UpdateFeel(float DeltaSeconds)
 	Fan->SetRelativeRotation(FRotator(0.f, 0.f, FanTurn));
 	const FVector Shiver = URYTactileFX::Tremor(Clock * 1.4f, 1.f, 3.f);
 	const float Power = Spin * (0.55f + 0.32f * Load + 0.06f * Tug) + 0.02f * Spin * Shiver.X;
-	Needle->SetRelativeRotation(DialTurn.Quaternion() * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(-125.f + 250.f * Power)));
+	Needle->SetRelativeRotation(DialTurn.Quaternion() * FQuat(FVector::ForwardVector, FMath::DegreesToRadians(125.f - 250.f * Power)));
 	const float Heap = FMath::Clamp(Fill + 0.05f * Load * Shiver.Y, 0.08f, 1.f);
 	Soil->SetRelativeTransform(FTransform(FRotator(0.f, SoilTurn, 0.f), JarFloor, FVector(1.f, 1.f, Heap)));
 }
@@ -432,7 +432,7 @@ void UCOMP_SoilVacuum::UpdateClods(float DeltaSeconds, const FTransform& Machine
 		Air->SetRelativeScale3D(FVector(Long / (100.0 * Size), Wide, Wide));
 		if (AirLook)
 		{
-			AirLook->SetScalarParameterValue(TEXT("Strength"), Spin * (0.45f + 0.55f * Load));
+			AirLook->SetScalarParameterValue(TEXT("Strength"), Spin * (0.45f + 0.55f * Load) * (bOwn ? 1.f : 0.7f));
 			AirLook->SetScalarParameterValue(TEXT("Soil"), Load);
 		}
 	}
@@ -480,7 +480,7 @@ void UCOMP_SoilVacuum::UpdateClods(float DeltaSeconds, const FTransform& Machine
 			C.In = FVector2D(FMath::FRandRange(-10.f, 10.f), FMath::FRandRange(-3.f, 3.f));
 			// The nearer the wall, the shorter the flight; never so short that it flickers
 			C.Pace = FMath::Clamp(520.0 / FMath::Max(60.0, FVector::Dist(C.From, In)), 1.4, 3.6) * FMath::FRandRange(0.8f, 1.25f);
-			C.Size = FMath::Pow(FMath::FRand(), 1.6f) * 1.05f + 0.35f;
+			C.Size = (FMath::Pow(FMath::FRand(), 1.6f) * 1.05f + 0.35f) * (bOwn ? 1.6f : 1.f);
 			C.Turn = FMath::FRandRange(0.f, 360.f);
 		}
 		if (!C.bOn)
@@ -597,13 +597,14 @@ FString UCOMP_SoilVacuum::Debug_Picture(bool bOn, float Seconds, float Pitch)
 	double Cost = 0.0;
 	for (int32 i = 0; i < Steps; ++i)
 	{
-		bRunning = bOn; // there is no server clock here
+		bRunning = bOn;
+		NextBite = GetWorld()->GetTimeSeconds() + 60.0; // a picture digs nothing
 		Me->GetToolsComponent()->TickComponent(Dt, LEVELTICK_All, nullptr);
 		const double Start = FPlatformTime::Seconds();
 		TickComponent(Dt, LEVELTICK_All, nullptr);
 		Cost += FPlatformTime::Seconds() - Start;
 	}
-	if (Me->FirstPersonHands)
+	if (Me->Controller && Me->FirstPersonHands)
 	{
 		Me->FirstPersonHands->SetOnlyOwnerSee(false);
 	}
