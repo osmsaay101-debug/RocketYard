@@ -44,6 +44,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/RYImpactCameraShake.h"
+#include "Player/COMP_SoilVacuum.h"
 #include "Tactile/RYTactileFX.h"
 
 namespace RYPrisonerTools
@@ -58,12 +59,14 @@ namespace RYPrisonerTools
 		FVector OtherGrip;   // G-55: where the left hand holds on, in tool space; the rod: zero, it turns the reel's crank
 	};
 
-	const FHeldToolSetup HeldToolSetups[4] = {
+	constexpr int32 NumHeldTools = 5;
+	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // PickAxe
 		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(-14.4f, 0.f, 63.f) }, // Hoe
 		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector }, // FishingRod
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
@@ -574,6 +577,8 @@ void UCOMP_PrisonerTools::HandleEquipSlot3() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleEquipSlot4() { Server_ToggleFlashlight(); }
 
+void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? 0 : UCOMP_SoilVacuum::ToolSlot); }
+
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
 void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
@@ -612,6 +617,11 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	if (Prisoner()->GetInteractionComponent()->HandleOddityPress())
 	{
 		return; // G-52: a find in the hands, or the golden toilet
+	}
+	if (EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot)
+	{
+		Prisoner()->GetSoilVacuum()->SetHeld(true); // G-83
+		return;
 	}
 	if (EquippedToolSlot == 4)
 	{
@@ -660,6 +670,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
+	Prisoner()->GetSoilVacuum()->SetHeld(false);
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalHandleInput(ERYTactileAction::Release))
 	{
 		return;
@@ -1115,7 +1126,18 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return; // G-47: no tools in bed
 	}
-	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
+	if (NewSlot == UCOMP_SoilVacuum::ToolSlot)
+	{
+		if (!Prisoner()->StashComponent || !Prisoner()->StashComponent->HasSoilVacuum())
+		{
+			return; // G-83: not bought
+		}
+		EquippedToolSlot = NewSlot;
+	}
+	else
+	{
+		EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
+	}
 	if (EquippedToolSlot != 3 && ActiveFishingBobber)
 	{
 		ActiveFishingBobber->Destroy();
@@ -1169,7 +1191,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	Hold.Elbow = Setup.ViewElbow;
 	Hold.HandScale = Setup.ViewScale / Setup.BodyScale;
 	Hold.OtherGrip = ToolRel.TransformPosition(Setup.OtherGrip);
-	Hold.OtherAxis = Hold.Shaft;
+	Hold.OtherAxis = EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? ToolRel.GetUnitAxis(EAxis::Y) : Hold.Shaft; // G-83: its side handle sticks out to the left
 	if (EquippedToolSlot == 3 && Prisoner()->ToolReelMesh)
 	{
 		Hold.bOtherOnCrank = true;
@@ -1186,7 +1208,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 		return;
 	}
 	const int32 ToolIdx = EquippedToolSlot - 1;
-	const bool bHoldsTool = !bToolOnBody && !bPushHands && ToolIdx >= 0 && ToolIdx < 4 && Prisoner()->EquippedToolMesh->IsVisible();
+	const bool bHoldsTool = !bToolOnBody && !bPushHands && ToolIdx >= 0 && ToolIdx < NumHeldTools && Prisoner()->EquippedToolMesh->IsVisible();
 	const bool bLivingHands = Prisoner()->FirstPersonHands && Prisoner()->FirstPersonHands->IsUsable();
 	if (bLivingHands)
 	{
@@ -1228,7 +1250,7 @@ FTransform UCOMP_PrisonerTools::ToolInBodyHand(int32 ToolIdx) const
 UStaticMeshComponent* UCOMP_PrisonerTools::GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const
 {
 	const int32 ToolIdx = EquippedToolSlot - 1;
-	if (bToolOnBody || ToolIdx < 0 || ToolIdx >= 4 || !Prisoner()->EquippedToolMesh || !Prisoner()->EquippedToolMesh->IsVisible())
+	if (bToolOnBody || ToolIdx < 0 || ToolIdx >= NumHeldTools || !Prisoner()->EquippedToolMesh || !Prisoner()->EquippedToolMesh->IsVisible())
 	{
 		return nullptr;
 	}
@@ -1275,12 +1297,17 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = ToolMesh_FishingRod;
 				BaseToolRelRot = FRotator(-20.f, 0.f, -4.f);
 				break;
+			case UCOMP_SoilVacuum::ToolSlot:
+				TargetMesh = Prisoner()->GetSoilVacuum()->GetBodyMesh();
+				BaseToolRelRot = FRotator(3.f, -9.f, -3.f);
+				break;
 			default:
 				TargetMesh = nullptr;
 				break;
 			}
 			Prisoner()->EquippedToolMesh->SetStaticMesh(TargetMesh);
 			Prisoner()->EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
+			Prisoner()->GetSoilVacuum()->OnEquipChanged();
 
 			const int32 ToolIdx = EquippedToolSlot - 1;
 			if (TargetMesh)
@@ -1393,7 +1420,7 @@ void UCOMP_PrisonerTools::UpdatePush(float DeltaSeconds)
 	const bool bHolds = Cart && Cart->GetChassis() && FVector::DistSquared(Cart->GetChassis()->GetComponentLocation(), Me->GetActorLocation()) < FMath::Square(280.0)
 		&& !Me->IsHandsUp() && !Me->IsGettingUp() && !HeldFloppingFish && !(Tactile && Tactile->GetActiveStation()) && ABrakeCart::GetPushHold(Me, Hold);
 	// Whoever strikes, or has a line in the water, takes his hands off the cart for it
-	const bool bStrikes = EquippedToolSlot > 0 && (ToolSwingTimer > 0.f || bChargingCast || ActiveFishingBobber
+	const bool bStrikes = EquippedToolSlot > 0 && (ToolSwingTimer > 0.f || Me->GetSoilVacuum()->IsOn() || bChargingCast || ActiveFishingBobber
 		|| (LastSwingAnimTime >= 0.f && Now - LastSwingAnimTime < 0.9)); // long enough for the next blow
 	const bool bHands = bHolds && !bStrikes;
 
@@ -1514,6 +1541,22 @@ void UCOMP_PrisonerTools::StowTool(float DeltaSeconds)
 	const float Down = FMath::SmoothStep(0.f, 1.f, ToolStow);
 	Tool->SetRelativeLocation((bPlaced ? Tool->GetRelativeLocation() : BaseToolRelLoc) + FVector(-6.0, 5.0, -34.0) * Down);
 	bToolStowed = ToolStow > 0.f;
+}
+
+void UCOMP_PrisonerTools::Debug_Equip(int32 Slot)
+{
+	if (GetWorld() && !GetWorld()->IsGameWorld() && Slot != EquippedToolSlot)
+	{
+		EquippedToolSlot = Slot;
+		RefreshEquippedToolVisuals();
+	}
+}
+
+FTransform UCOMP_PrisonerTools::GetVacuumSideGrip() const
+{
+	const FQuat AlongBar = FRotationMatrix::MakeFromXZ(FVector::RightVector, FVector::UpVector).ToQuat();
+	constexpr int32 ToolIdx = UCOMP_SoilVacuum::ToolSlot - 1;
+	return FTransform(AlongBar, HeldToolSetups[ToolIdx].OtherGrip) * ToolInBodyHand(ToolIdx);
 }
 
 FString UCOMP_PrisonerTools::Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed)
@@ -1643,6 +1686,14 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 	// 2) Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
 	if (ToolSwingTimer <= 0.f)
 	{
+		if (EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot) // G-83
+		{
+			FVector Move;
+			FRotator Turn;
+			Prisoner()->GetSoilVacuum()->GetViewMotion(Move, Turn);
+			Prisoner()->EquippedToolMesh->SetRelativeLocationAndRotation(BaseToolRelLoc + Move, BaseToolRelRot + Turn);
+			return;
+		}
 		// Gentle rod pull wobble while reeling a hooked catch in first-person
 		if (EquippedToolSlot == 3 && ActiveFishingBobber && ActiveFishingBobber->BobberState == EFishingBobberState::Reeling)
 		{

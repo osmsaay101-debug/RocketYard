@@ -112,6 +112,8 @@ public:
 	void HandleEquipSlot2();
 	void HandleEquipSlot3();
 	void HandleEquipSlot4();
+	/** G-83: the soil vacuum, once he has bought it */
+	void HandleEquipSlot5();
 	void HandleHolster();
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
@@ -162,6 +164,12 @@ public:
 	 *  him, walking at Speed, for so many seconds. Says where the wrists are and what the view shows. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	FString Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed);
+
+	/** G-83, pictures in the editor (never in a game): this tool in the hand, without asking the server */
+	void Debug_Equip(int32 Slot);
+
+	/** G-83: where the left fist holds on to the soil vacuum, relative to the RightHand bone; X = along the bar to the thumb's side */
+	FTransform GetVacuumSideGrip() const;
 
 	/** G-64, for the mirror: the tool in the own view and where it would lie in the body's hand; null = no tool in the view */
 	class UStaticMeshComponent* GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const;

@@ -11,6 +11,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_SoilVacuum.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
 #include "Player/ItemPickupActor.h"
@@ -123,6 +124,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	StashComponent = CreateDefaultSubobject<UCOMP_PrisonerStash>(TEXT("StashComponent"));
 	StaminaComponent = CreateDefaultSubobject<UCOMP_Stamina>(TEXT("StaminaComponent"));
 	ToolsComponent = CreateDefaultSubobject<UCOMP_PrisonerTools>(TEXT("ToolsComponent"));
+	VacuumComponent = CreateDefaultSubobject<UCOMP_SoilVacuum>(TEXT("VacuumComponent"));
 	CarryComponent = CreateDefaultSubobject<UCOMP_PrisonerCarry>(TEXT("CarryComponent"));
 	InteractionComponent = CreateDefaultSubobject<UCOMP_PrisonerInteraction>(TEXT("InteractionComponent"));
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));

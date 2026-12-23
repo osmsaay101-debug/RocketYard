@@ -1639,7 +1639,79 @@ void ADailyCave::ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld)
 		Refuse(Up < 14.f ? TEXT("Zemin kara kaya, kazilmaz. Kahverengi duvari kaz!") : TEXT("Kara kaya kazilmaz. Kahverengi topragi kaz!"));
 		return;
 	}
+	Multicast_Dig(HitWorld);
+	TakeOut(Miner, Cells, HitWorld);
+}
 
+bool ADailyCave::ServerSuck(ACH_Prisoner* Miner, const UPrimitiveComponent* HitComp, const FVector& HitWorldLoc)
+{
+	// Who, how far, how often: UCOMP_SoilVacuum, which runs on the server's own clock and trace
+	if (!HasAuthority() || !Miner || !Layout || !Cast<UProceduralMeshComponent>(HitComp))
+	{
+		return false;
+	}
+	const FVector P = GetActorTransform().InverseTransformPosition(HitWorldLoc);
+	const FVector Look = GetActorTransform().InverseTransformVectorNoScale(FRotator(0.f, Miner->GetControlRotation().Yaw, 0.f).Vector());
+	if (P.Z - Layout->FloorZ(FVector2D(P)) > FDailyCaveLayout::DigHeight + 25.f)
+	{
+		return false;
+	}
+	const TArray<int32> Cells = BlowCells(FVector2D(P), FVector2D(Look).GetSafeNormal(), UCOMP_PrisonerTools::GetDigWider(Miner->GetToolLevel(0)) + Settings().VacuumWider);
+	if (Cells.Num() == 0)
+	{
+		return false;
+	}
+	TakeOut(Miner, Cells, HitWorldLoc);
+	return true;
+}
+
+bool ADailyCave::IsSoil(const UPrimitiveComponent* HitComp, const FVector& HitWorldLoc, const FVector& Way) const
+{
+	if (!Layout || !Cast<UProceduralMeshComponent>(HitComp))
+	{
+		return false;
+	}
+	const FVector P = GetActorTransform().InverseTransformPosition(HitWorldLoc);
+	if (P.Z - Layout->FloorZ(FVector2D(P)) > FDailyCaveLayout::DigHeight + 25.f)
+	{
+		return false;
+	}
+	const FVector2D Ahead = FVector2D(GetActorTransform().InverseTransformVectorNoScale(Way)).GetSafeNormal();
+	const float Radius = TeamRow(State.Team).DigRadius;
+	const FIntPoint Grid = DigGrid();
+	const int32 Around = FMath::CeilToInt(Radius / DigCell);
+	for (const float Push : { 20.f, 45.f, 70.f }) // as far as BlowCells looks into the wall
+	{
+		const FVector2D At = FVector2D(P) + Ahead * Push;
+		if (Layout->SoilEdge(At) > -4.f || Layout->OpenDistance(At) < 0.f)
+		{
+			continue;
+		}
+		const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
+		bool bGone = false;
+		for (int32 Y = FMath::Max(0, C.Y - Around); Y <= FMath::Min(Grid.Y - 1, C.Y + Around) && !bGone; ++Y)
+		{
+			for (int32 X = FMath::Max(0, C.X - Around); X <= FMath::Min(Grid.X - 1, C.X + Around) && !bGone; ++X)
+			{
+				const int32 Index = Y * Grid.X + X;
+				bGone = State.Digs.IsValidIndex(Index / 32) && (State.Digs[Index / 32] & (1u << (Index % 32))) != 0 && FVector2D::DistSquared(DigPoint(Index), At) < FMath::Square(Radius);
+			}
+		}
+		if (!bGone)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+float ADailyCave::HollowNear(const FVector& WorldLoc) const
+{
+	return Layout ? Hollow(FVector2D(GetActorTransform().InverseTransformPosition(WorldLoc))) : 0.f;
+}
+
+void ADailyCave::TakeOut(ACH_Prisoner* Miner, const TArray<int32>& Cells, const FVector& HitWorld)
+{
 	if (URYWorkCoopSubsystem* Coop = URYWorkCoopSubsystem::Get(this))
 	{
 		Coop->NoteWork(Miner->GetController(), EWorkJobType::Mining, HitWorld);
@@ -1652,7 +1724,6 @@ void ADailyCave::ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld)
 		Places.Add(DigPoint(Cell));
 		SoilIn(Places.Last(), TeamRow(State.Team).DigRadius, true);
 	}
-	Multicast_Dig(HitWorld);
 	Changed();
 	ServerRewards(Miner, Places);
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Miner->GetController()))
@@ -2673,7 +2744,8 @@ FString ADailyCave::Debug_Tunnel(int32 Level, const FVector& From, const FVector
 			Along += 5.f;
 			continue;
 		}
-		const TArray<int32> Cells = BlowCells(Hit, Ahead, UCOMP_PrisonerTools::GetDigWider(Level));
+		const float Wider = Level > 100 ? UCOMP_PrisonerTools::GetDigWider(Level - 100) + Settings().VacuumWider : UCOMP_PrisonerTools::GetDigWider(Level);
+		const TArray<int32> Cells = BlowCells(Hit, Ahead, Wider);
 		if (Cells.Num() == 0)
 		{
 			break;

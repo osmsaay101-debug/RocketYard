@@ -38,6 +38,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Underwater")
 	bool bHasOxygenTank = false;
 
+	/** G-83: the soil vacuum from the black market: tool slot 5 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasSoilVacuum = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
@@ -118,6 +122,10 @@ public:
 	/** True while the owner has the host-only "all items, unlimited" admin cheat (G-13) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasInfiniteItems() const;
+
+	/** G-83: bought, or lent by the "all items, unlimited" cheat (every machine) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	bool HasSoilVacuum() const { return bHasSoilVacuum || HasInfiniteItems(); }
 
 	/** What CountItem reports for any item while the cheat is on */
 	static constexpr int32 InfiniteItemCount = 999;

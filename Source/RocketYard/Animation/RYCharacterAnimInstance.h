@@ -155,6 +155,9 @@ enum class ERYAnimOverlay : uint8
 	ToolHold,
 	Flashlight,
 	Carry,
+	/** G-83: the soil vacuum at the hip; Suck lies over Hold while its motor runs */
+	VacuumHold,
+	VacuumSuck,
 	Count UMETA(Hidden)
 };
 

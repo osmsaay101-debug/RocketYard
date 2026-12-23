@@ -346,11 +346,11 @@ namespace RYRocket
 		}
 	}
 
-	void FView::spark(double X, double Y, int N, const FRYCol& Col, double Dir, double Spread, double Sp)
+	void FView::spark(double X, double Y, int N, const FRYCol& Col, double Dir, double Fan, double Sp)
 	{
 		for (int I = 0; I < N; ++I)
 		{
-			const double A = Dir + (Rnd() - 0.5) * Spread, V = Sp * (80 + Rnd() * 300);
+			const double A = Dir + (Rnd() - 0.5) * Fan, V = Sp * (80 + Rnd() * 300);
 			part(FPart::Spark, X, Y, std::cos(A) * V, std::sin(A) * V, 0.2 + Rnd() * 0.35).Col = Col;
 		}
 	}

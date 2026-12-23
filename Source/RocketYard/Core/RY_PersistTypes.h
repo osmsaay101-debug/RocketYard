@@ -47,6 +47,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	bool bHasOxygenTank = false;
 
+	/** G-83: the soil vacuum (older saves: not bought) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bHasSoilVacuum = false;
+
 	/** Server time it was stored as offline (not saved to disk) */
 	double OfflineSince = 0.0;
 };
