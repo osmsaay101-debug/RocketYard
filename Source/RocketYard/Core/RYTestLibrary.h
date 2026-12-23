@@ -82,6 +82,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static FVector4 GetUnitTimesMs();
 
+	/** G-74: the volume the game plays at in this world (0..1), without the UI and per-sound volumes; -1 without a sound device */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
+	static float GetGameVolume(UObject* WorldContext);
+
 	/** F7-08 (server): drops Item at Location the way a prisoner's drop does (replicated pickup) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* DropItemForTest(UObject* WorldContext, const FInventoryItemData& Item, FVector Location);

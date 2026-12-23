@@ -2654,13 +2654,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
 
 - [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
-  - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp`, `Player/CH_Prisoner.cpp`, `UI/WBP_SettingsPanel.*` (nedeni bulununca kesinleşir).
+  - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Player/RYCameraManager.*` (yeni), `Core/PC_PrisonerController.*`, `Player/CH_Prisoner.cpp`, `Core/RYTestLibrary.*`, `Tools/Tests/test_g74_volume.py`.
   - **Sorun:** Oyuncunun ayarladığı ses, madene girerken de çıkarken de sıfırlanıyor. Nedeni henüz bilinmiyor.
   - **Yapılacak:** Nedeni bul ve düzelt; oyuncunun ayarı giriş ve çıkışta aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ses düzeyi girişten önce, içeride ve çıkıştan sonra ölçüldü; üçü aynı.
+    - [x] Derleme geçiyor.
+    - [x] Ses düzeyi girişten önce, içeride ve çıkıştan sonra ölçüldü; üçü aynı.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: kullanıcı oyunda denemedi.
+    - Neden: girişte ve çıkışta ekran kısaca kararıyor; Unreal her kararma bitince sesi %100 yapıyor (ölçüldü: %5 → %100). Artık oyuncunun kayıtlı ayarına dönüyor.
+    - Ölçüm: 2 oyunculu PIE, ayar %5; girişten önce, içeride ve çıkışta sunucuda ve istemcide %5 (`Tools/Tests/test_g74_volume.py`).
 
 - [ ] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı)
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Player/COMP_PrisonerCarry.*`.
