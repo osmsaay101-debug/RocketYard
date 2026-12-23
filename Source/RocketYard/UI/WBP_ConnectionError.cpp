@@ -29,14 +29,14 @@ void UWBP_ConnectionError::BuildDefaultLayout()
 	Txt_ErrorTitle = FRocketYardUIBuilder::MakeText(
 		WidgetTree, TEXT("Txt_ErrorTitle"),
 		TEXT("BAĞLANTI HATASI"),
-		24, FLinearColor(0.96f, 0.30f, 0.28f, 1.f));
+		24, RYStyle::Bad);
 	Txt_ErrorTitle->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ErrorTitle, 8.f);
 
 	Txt_ErrorReason = FRocketYardUIBuilder::MakeText(
 		WidgetTree, TEXT("Txt_ErrorReason"),
 		TEXT("Bağlantı kesildi"),
-		18, FLinearColor(0.95f, 0.96f, 0.98f, 1.f));
+		18, RYStyle::TextMain);
 	Txt_ErrorReason->SetJustification(ETextJustify::Center);
 	Txt_ErrorReason->SetAutoWrapText(true);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ErrorReason, 10.f);
@@ -44,7 +44,7 @@ void UWBP_ConnectionError::BuildDefaultLayout()
 	Txt_ErrorDetail = FRocketYardUIBuilder::MakeText(
 		WidgetTree, TEXT("Txt_ErrorDetail"),
 		TEXT(""),
-		11, FLinearColor(0.65f, 0.72f, 0.80f, 1.f));
+		11, RYStyle::TextDim);
 	Txt_ErrorDetail->SetJustification(ETextJustify::Center);
 	Txt_ErrorDetail->SetAutoWrapText(true);
 	Txt_ErrorDetail->SetVisibility(ESlateVisibility::Collapsed);
@@ -52,8 +52,7 @@ void UWBP_ConnectionError::BuildDefaultLayout()
 
 	Btn_ErrorOk = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_ErrorOk"),
-		TEXT("TAMAM"),
-		FLinearColor(0.20f, 0.38f, 0.62f, 1.f));
+		TEXT("TAMAM"), RYStyle::Accent);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ErrorOk, 10.f);
 }
 

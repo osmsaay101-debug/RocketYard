@@ -40,19 +40,19 @@ void UWBP_BlackMarketBase::BuildDefaultLayout()
 		return;
 	}
 
-	Txt_MarketHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_MarketHeader"), TEXT("Su Alti Gizli Kara Borsa"), 22, FLinearColor(0.8f, 0.4f, 1.f, 1.f));
+	Txt_MarketHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_MarketHeader"), TEXT("Su Alti Gizli Kara Borsa"), 22, RYStyle::TextMain);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_MarketHeader, 4.f);
 
-	Txt_Balances = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Balances"), TEXT("Ortak Kasa: $0 | Cep: $0"), 16, FLinearColor(0.4f, 1.f, 0.6f, 1.f));
+	Txt_Balances = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Balances"), TEXT("Ortak Kasa: $0 | Cep: $0"), 16, RYStyle::Warn);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Balances, 4.f);
 
-	Txt_CatalogSummary = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_CatalogSummary"), TEXT("Satin almak icin urune tikla:"), 14);
+	Txt_CatalogSummary = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_CatalogSummary"), TEXT("Satin almak icin urune tikla:"), 14, RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_CatalogSummary, 4.f);
 
 	Box_ItemButtons = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("Box_ItemButtons"));
 	FRocketYardUIBuilder::AddToVBox(Box, Box_ItemButtons, 6.f);
 
-	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), FLinearColor(0.55f, 0.22f, 0.22f, 1.f));
+	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 6.f);
 }
 
@@ -225,11 +225,8 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 			const FString BtnLabel = !bSoldOut ? FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType)
 				: FString::Printf(TEXT("%s - %s"), *Label, bChair ? TEXT("YER KALMADI (8/8)") : TEXT("ALINDI"));
 			const FName BtnName(*FString::Printf(TEXT("Btn_Buy_%d_%s"), Index++, *Item.ItemId.ToString()));
-			const FLinearColor BtnColor = Item.bRequiresSharedVault
-				? FLinearColor(0.18f, 0.45f, 0.78f, 1.f)
-				: FLinearColor(0.55f, 0.30f, 0.75f, 1.f);
 
-			UButton* ItemBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, BtnLabel, BtnColor);
+			UButton* ItemBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, BtnName, BtnLabel);
 			ItemBtn->SetIsEnabled(!bSoldOut);
 			FRocketYardUIBuilder::AddToVBox(Box_ItemButtons, ItemBtn, 3.f);
 

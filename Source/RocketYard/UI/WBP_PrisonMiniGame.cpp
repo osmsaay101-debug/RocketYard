@@ -29,16 +29,6 @@ namespace
 	const FLinearColor TextBad = RYStyle::Bad;
 
 	/** The window's accent colour per mini-game (lock pick, dice, arm wrestle) */
-	FLinearColor ModeAccent(EPrisonMiniGame InMode)
-	{
-		switch (InMode)
-		{
-		case EPrisonMiniGame::LockPick:   return RYStyle::Accent;
-		case EPrisonMiniGame::Dice:       return RYStyle::Warn;
-		case EPrisonMiniGame::ArmWrestle: return RYStyle::Bad;
-		default:                          return RYStyle::Accent;
-		}
-	}
 }
 
 void UWBP_PrisonMiniGame::StartMiniGame(APrisonMiniGameActor* InSource)
@@ -60,8 +50,7 @@ TSharedRef<SWidget> UWBP_PrisonMiniGame::RebuildWidget()
 void UWBP_PrisonMiniGame::BuildDefaultLayout()
 {
 	const bool bDice = Mode == EPrisonMiniGame::Dice;
-	const FLinearColor Accent = ModeAccent(Mode);
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(560.f, bDice ? 440.f : 370.f), Accent);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(560.f, bDice ? 440.f : 370.f));
 	if (!Box)
 	{
 		return;
@@ -98,17 +87,17 @@ void UWBP_PrisonMiniGame::BuildDefaultLayout()
 	{
 		for (const int32 Bet : { 25, 50, 100 })
 		{
-			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHIS"), Bet), RYStyle::Warn, [this, Bet]() { PlaceBet(Bet); });
+			AddClickButton(Box, FString::Printf(TEXT("Btn_Bet%d"), Bet), FString::Printf(TEXT("$%d BAHIS"), Bet), RYStyle::BtnFill, [this, Bet]() { PlaceBet(Bet); });
 		}
 	}
 	else
 	{
 		AddTrack(Box);
-		AddClickButton(Box, TEXT("Btn_Action"), Mode == EPrisonMiniGame::ArmWrestle ? TEXT("[SPACE] BASTIR!") : TEXT("[SPACE] DUR"), Mode == EPrisonMiniGame::ArmWrestle ? RYStyle::Warn : RYStyle::Good, [this]() { PressAction(); });
+		AddClickButton(Box, TEXT("Btn_Action"), Mode == EPrisonMiniGame::ArmWrestle ? TEXT("[SPACE] BASTIR!") : TEXT("[SPACE] DUR"), RYStyle::Accent, [this]() { PressAction(); });
 	}
 
 	Txt_Feedback = AddCenteredText(TEXT("Txt_Feedback"), TEXT(" "), 15, RYStyle::TextMain);
-	AddClickButton(Box, TEXT("Btn_Close"), TEXT("[ESC] BIRAK"), RYStyle::TextDim, [this]() { GiveUp(); });
+	AddClickButton(Box, TEXT("Btn_Close"), TEXT("[ESC] BIRAK"), RYStyle::BadFill, [this]() { GiveUp(); });
 
 	switch (Mode)
 	{
@@ -173,14 +162,13 @@ void UWBP_PrisonMiniGame::AddTrack(UVerticalBox* Box)
 	// Green zone band; off-white needle with a thin dark outline
 	ZoneWidget = AddLayer(TEXT("Zone"), FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Good, 0.55f), RYStyle::WithAlpha(RYStyle::Good, 0.90f), 5.f, 1.f), Sizer);
 	ZoneSizer = Sizer;
-	NeedleWidget = AddLayer(TEXT("Needle"), FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.97f, 0.95f, 0.90f, 1.f), FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f), Sizer);
+	NeedleWidget = AddLayer(TEXT("Needle"), FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TextMain, FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f), Sizer);
 	Sizer->SetWidthOverride(NeedleWidth);
 }
 
 void UWBP_PrisonMiniGame::AddClickButton(UVerticalBox* Box, const FString& Name, const FString& Label, const FLinearColor& Color, TFunction<void()> OnClick)
 {
-	// Color is the button's accent rim (G-18 glass button)
-	UButton* Button = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, FName(*Name), Label, Color);
+	UButton* Button = FRocketYardUIBuilder::MakeButton(WidgetTree, FName(*Name), Label, Color);
 	UAdminPanelClick* Handler = NewObject<UAdminPanelClick>(this);
 	Handler->Callback = [this, Action = MoveTemp(OnClick)]()
 	{

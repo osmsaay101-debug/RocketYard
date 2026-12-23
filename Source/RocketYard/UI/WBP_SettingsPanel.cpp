@@ -28,35 +28,11 @@ namespace
 {
 	const TCHAR* SettingsSection = TEXT("/Script/RocketYard.Settings");
 
-	const FLinearColor Col_PanelFill  = FLinearColor::FromSRGBColor(FColor(22, 27, 34, 248));
-	const FLinearColor Col_PanelRim   = FLinearColor::FromSRGBColor(FColor(70, 82, 98, 255));
-	const FLinearColor Col_RowFill    = FLinearColor::FromSRGBColor(FColor(34, 41, 51, 235));
-	const FLinearColor Col_BtnFill    = FLinearColor::FromSRGBColor(FColor(48, 58, 72, 255));
-	const FLinearColor Col_Accent     = FLinearColor::FromSRGBColor(FColor(255, 106, 26, 255));
-	const FLinearColor Col_Text       = FLinearColor::FromSRGBColor(FColor(241, 245, 249, 255));
-	const FLinearColor Col_TextDim    = FLinearColor::FromSRGBColor(FColor(160, 172, 188, 255));
-	const FLinearColor Col_Value      = FLinearColor::FromSRGBColor(FColor(255, 196, 92, 255));
-	const FLinearColor Col_Danger     = FLinearColor::FromSRGBColor(FColor(150, 52, 52, 255));
-	const FLinearColor Col_Good       = FLinearColor::FromSRGBColor(FColor(52, 140, 86, 255));
-
 	const TCHAR* QualityNames[4] = { TEXT("DUSUK"), TEXT("ORTA"), TEXT("YUKSEK"), TEXT("EPIK") };
 	const TCHAR* WindowNames[3]  = { TEXT("TAM EKRAN"), TEXT("CERCEVESIZ"), TEXT("PENCERELI") };
 	const FIntPoint Resolutions[5] = { FIntPoint(1280, 720), FIntPoint(1600, 900), FIntPoint(1920, 1080), FIntPoint(2560, 1440), FIntPoint(3840, 2160) };
 	const float FrameLimits[5] = { 30.f, 60.f, 120.f, 144.f, 0.f };
 	const EWindowMode::Type WindowModes[3] = { EWindowMode::Fullscreen, EWindowMode::WindowedFullscreen, EWindowMode::Windowed };
-
-	FButtonStyle MakeFlatStyle(const FLinearColor& Fill, float Radius = 8.f)
-	{
-		FButtonStyle St;
-		const FLinearColor Hover(FMath::Min(Fill.R * 1.25f, 1.f), FMath::Min(Fill.G * 1.25f, 1.f), FMath::Min(Fill.B * 1.25f, 1.f), Fill.A);
-		const FLinearColor Press(Fill.R * 0.8f, Fill.G * 0.8f, Fill.B * 0.8f, Fill.A);
-		St.SetNormal(FRocketYardUIBuilder::MakeRoundedBrush(Fill, FLinearColor::Transparent, Radius, 0.f));
-		St.SetHovered(FRocketYardUIBuilder::MakeRoundedBrush(Hover, FLinearColor(1.f, 1.f, 1.f, 0.18f), Radius, 1.f));
-		St.SetPressed(FRocketYardUIBuilder::MakeRoundedBrush(Press, FLinearColor::Transparent, Radius, 0.f));
-		St.SetNormalPadding(FMargin(12.f, 6.f));
-		St.SetPressedPadding(FMargin(12.f, 7.f, 12.f, 5.f));
-		return St;
-	}
 }
 
 UWBP_SettingsPanel* UWBP_SettingsPanel::OpenFor(UObject* WorldContext, APlayerController* Owner, int32 ZOrder)
@@ -126,17 +102,14 @@ void UWBP_SettingsPanel::Bind(UButton* Btn, TFunction<void()> Fn)
 
 UButton* UWBP_SettingsPanel::MakeFlatButton(FName Name, const FString& Label, int32 FontSize, const FLinearColor& Fill)
 {
-	UButton* Btn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), Name);
-	Btn->SetStyle(MakeFlatStyle(Fill));
-	Btn->SetBackgroundColor(FLinearColor::White);
-	UTextBlock* Lbl = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Lbl"), *Name.ToString()), Label, FontSize, Col_Text);
-	Lbl->SetJustification(ETextJustify::Center);
-	Lbl->SetAutoWrapText(false);
-	Lbl->SetShadowOffset(FVector2D::ZeroVector);
-	if (UButtonSlot* S = Cast<UButtonSlot>(Btn->AddChild(Lbl)))
+	UButton* Btn = FRocketYardUIBuilder::MakeButton(WidgetTree, Name, Label, Fill, FontSize);
+	if (UTextBlock* Lbl = Cast<UTextBlock>(Btn->GetContent()))
 	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetVerticalAlignment(VAlign_Center);
+		Lbl->SetAutoWrapText(false);
+	}
+	if (UButtonSlot* S = Cast<UButtonSlot>(Btn->GetContentSlot()))
+	{
+		S->SetPadding(FMargin(4.f, 2.f)); // the rows give these buttons their size
 	}
 	return Btn;
 }
@@ -148,7 +121,7 @@ void UWBP_SettingsPanel::BuildLayout()
 
 	// Dim backdrop
 	UBorder* Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsDim"));
-	Dim->SetBrushColor(FLinearColor(0.f, 0.f, 0.f, 0.62f));
+	Dim->SetBrushColor(RYStyle::Dim);
 	if (UCanvasPanelSlot* S = Root->AddChildToCanvas(Dim))
 	{
 		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
@@ -167,9 +140,7 @@ void UWBP_SettingsPanel::BuildLayout()
 		S->SetZOrder(5);
 	}
 
-	UBorder* Panel = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsPanel"));
-	Panel->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(Col_PanelFill, Col_PanelRim, 16.f, 1.5f));
-	Panel->SetBrushColor(FLinearColor::White);
+	UBorder* Panel = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("SettingsPanel"));
 	Panel->SetPadding(FMargin(32.f, 26.f, 32.f, 24.f));
 	PanelSize->AddChild(Panel);
 
@@ -182,7 +153,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
 	}
-	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SettingsTitle"), TEXT("AYARLAR"), 28, Col_Text);
+	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SettingsTitle"), TEXT("AYARLAR"), 28, RYStyle::TextMain);
 	Title->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(Title))
 	{
@@ -192,7 +163,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	USizeBox* CloseSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SettingsCloseSize"));
 	CloseSize->SetWidthOverride(44.f);
 	CloseSize->SetHeightOverride(44.f);
-	UButton* CloseX = MakeFlatButton(TEXT("Btn_SettingsCloseX"), TEXT("X"), 18, Col_BtnFill);
+	UButton* CloseX = MakeFlatButton(TEXT("Btn_SettingsCloseX"), TEXT("X"), 18, RYStyle::BtnFill);
 	CloseSize->AddChild(CloseX);
 	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(CloseSize))
 	{
@@ -211,7 +182,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	{
 		USizeBox* TabSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SettingsTabSize_%d"), i));
 		TabSize->SetHeightOverride(48.f);
-		UButton* TabBtn = MakeFlatButton(*FString::Printf(TEXT("Btn_SettingsTab_%d"), i), TabLabels[i], 16, Col_BtnFill);
+		UButton* TabBtn = MakeFlatButton(*FString::Printf(TEXT("Btn_SettingsTab_%d"), i), TabLabels[i], 16, RYStyle::BtnFill);
 		TabSize->AddChild(TabBtn);
 		if (UHorizontalBoxSlot* S = Tabs->AddChildToHorizontalBox(TabSize))
 		{
@@ -244,7 +215,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddSliderRow(PageAudio, TEXT("Row_Volume"), TEXT("Ana Ses"), Slider_Volume, Val_Volume, 0.f, 1.f, 0.05f);
 	Slider_Volume->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleVolumeChanged);
 	AddCycleRow(PageAudio, TEXT("Row_MicMode"), TEXT("Sesli Sohbet"), Val_MicMode, [this](int32) { bOpenMic = !bOpenMic; });
-	UTextBlock* AudioHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AudioHint"), TEXT("Bas-Konus modunda konusmak icin [V] tusunu basili tut. Yakinlik sesi 16m menzillidir."), 12, Col_TextDim);
+	UTextBlock* AudioHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AudioHint"), TEXT("Bas-Konus modunda konusmak icin [V] tusunu basili tut. Yakinlik sesi 16m menzillidir."), 12, RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(PageAudio, AudioHint, 10.f);
 
 	// --- KONTROL ---
@@ -288,9 +259,9 @@ void UWBP_SettingsPanel::BuildLayout()
 		}
 		return B;
 	};
-	Bind(AddFooterBtn(TEXT("Btn_SettingsDefaults"), TEXT("VARSAYILAN"), Col_BtnFill, true), [this]() { ResetDefaults(); });
-	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERI"), Col_Danger, false), [this]() { ClosePanel(); });
-	Bind(AddFooterBtn(TEXT("Btn_SettingsApply"), TEXT("UYGULA"), Col_Good, false), [this]() { ApplyAndSave(); });
+	Bind(AddFooterBtn(TEXT("Btn_SettingsDefaults"), TEXT("VARSAYILAN"), RYStyle::BtnFill, true), [this]() { ResetDefaults(); });
+	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERI"), RYStyle::BadFill, false), [this]() { ClosePanel(); });
+	Bind(AddFooterBtn(TEXT("Btn_SettingsApply"), TEXT("UYGULA"), RYStyle::GoodFill, false), [this]() { ApplyAndSave(); });
 }
 
 UVerticalBox* UWBP_SettingsPanel::MakePage(FName Name)
@@ -302,10 +273,7 @@ UVerticalBox* UWBP_SettingsPanel::MakePage(FName Name)
 
 UVerticalBox* UWBP_SettingsPanel::AddRowShell(UVerticalBox* Page, FName RowName, const FString& Label, UHorizontalBox*& OutControlRow)
 {
-	UBorder* RowBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("%s_Bg"), *RowName.ToString()));
-	RowBg->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(Col_RowFill, FLinearColor::Transparent, 10.f, 0.f));
-	RowBg->SetBrushColor(FLinearColor::White);
-	RowBg->SetPadding(FMargin(18.f, 8.f, 12.f, 8.f));
+	UBorder* RowBg = FRocketYardUIBuilder::MakeCard(WidgetTree, *FString::Printf(TEXT("%s_Bg"), *RowName.ToString()));
 	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(RowBg))
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
@@ -313,7 +281,7 @@ UVerticalBox* UWBP_SettingsPanel::AddRowShell(UVerticalBox* Page, FName RowName,
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
 	RowBg->SetContent(Row);
 
-	UTextBlock* Lbl = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Lbl"), *RowName.ToString()), Label, 16, Col_Text);
+	UTextBlock* Lbl = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Lbl"), *RowName.ToString()), Label, 16, RYStyle::TextMain);
 	Lbl->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Lbl))
 	{
@@ -342,7 +310,7 @@ void UWBP_SettingsPanel::AddCycleRow(UVerticalBox* Page, FName RowName, const FS
 	{
 		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_%sSize"), *RowName.ToString(), Suffix));
 		SB->SetWidthOverride(44.f);
-		UButton* B = MakeFlatButton(*FString::Printf(TEXT("%s_%s"), *RowName.ToString(), Suffix), Glyph, 16, Col_BtnFill);
+		UButton* B = MakeFlatButton(*FString::Printf(TEXT("%s_%s"), *RowName.ToString(), Suffix), Glyph, 16, RYStyle::BtnFill);
 		SB->AddChild(B);
 		if (UHorizontalBoxSlot* S = Ctrl->AddChildToHorizontalBox(SB))
 		{
@@ -352,7 +320,7 @@ void UWBP_SettingsPanel::AddCycleRow(UVerticalBox* Page, FName RowName, const FS
 	};
 
 	UButton* Prev = MakeArrow(TEXT("Prev"), TEXT("<"));
-	OutValue = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), *RowName.ToString()), TEXT("-"), 16, Col_Value);
+	OutValue = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), *RowName.ToString()), TEXT("-"), 16, RYStyle::Warn);
 	OutValue->SetJustification(ETextJustify::Center);
 	OutValue->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = Ctrl->AddChildToHorizontalBox(OutValue))
@@ -377,8 +345,8 @@ void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const F
 	OutSlider->SetMinValue(Min);
 	OutSlider->SetMaxValue(Max);
 	OutSlider->SetStepSize(Step);
-	OutSlider->SetSliderBarColor(FLinearColor::FromSRGBColor(FColor(70, 82, 98, 255)));
-	OutSlider->SetSliderHandleColor(Col_Accent);
+	OutSlider->SetSliderBarColor(RYStyle::GlassRim);
+	OutSlider->SetSliderHandleColor(RYStyle::Accent);
 	if (UHorizontalBoxSlot* S = Ctrl->AddChildToHorizontalBox(OutSlider))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
@@ -387,7 +355,7 @@ void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const F
 
 	USizeBox* ValSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_ValSize"), *RowName.ToString()));
 	ValSize->SetWidthOverride(72.f);
-	OutValue = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), *RowName.ToString()), TEXT("-"), 16, Col_Value);
+	OutValue = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Val"), *RowName.ToString()), TEXT("-"), 16, RYStyle::Warn);
 	OutValue->SetJustification(ETextJustify::Right);
 	OutValue->SetAutoWrapText(false);
 	ValSize->AddChild(OutValue);
@@ -400,7 +368,7 @@ void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const F
 
 void UWBP_SettingsPanel::AddSectionTitle(UVerticalBox* Page, FName Name, const FString& Title)
 {
-	UTextBlock* T = FRocketYardUIBuilder::MakeText(WidgetTree, Name, Title, 14, Col_TextDim);
+	UTextBlock* T = FRocketYardUIBuilder::MakeText(WidgetTree, Name, Title, 14, RYStyle::TextDim);
 	T->SetAutoWrapText(false);
 	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(T))
 	{
@@ -415,21 +383,15 @@ void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Page, FName RowName, const FStr
 	{
 		S->SetPadding(FMargin(18.f, 2.f, 12.f, 2.f));
 	}
-	UTextBlock* A = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Action"), *RowName.ToString()), Action, 14, Col_Text);
+	UTextBlock* A = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Action"), *RowName.ToString()), Action, 14, RYStyle::TextMain);
 	A->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(A))
 	{
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UBorder* Cap = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("%s_Cap"), *RowName.ToString()));
-	Cap->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(Col_BtnFill, FLinearColor(1.f, 1.f, 1.f, 0.15f), 6.f, 1.f));
-	Cap->SetBrushColor(FLinearColor::White);
+	UBorder* Cap = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, *FString::Printf(TEXT("%s_Cap"), *RowName.ToString()), Key);
 	Cap->SetPadding(FMargin(12.f, 3.f));
-	UTextBlock* K = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Key"), *RowName.ToString()), Key, 13, Col_Value);
-	K->SetAutoWrapText(false);
-	K->SetShadowOffset(FVector2D::ZeroVector);
-	Cap->SetContent(K);
 	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Cap))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -447,7 +409,7 @@ void UWBP_SettingsPanel::SetActiveTab(int32 TabIdx)
 	{
 		if (UButton* B = TabButtons[i])
 		{
-			B->SetStyle(MakeFlatStyle(i == ActiveTab ? Col_Accent : Col_BtnFill));
+			FRocketYardUIBuilder::StyleButton(B, i == ActiveTab ? RYStyle::Accent : RYStyle::BtnFill);
 		}
 	}
 }

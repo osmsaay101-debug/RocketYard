@@ -29,18 +29,18 @@ void UWBP_MatchEndBase::BuildDefaultLayout()
 		return;
 	}
 
-	Txt_ResultTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultTitle"), TEXT("MAC SONUCU"), 28, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
+	Txt_ResultTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultTitle"), TEXT("MAC SONUCU"), 28, RYStyle::TextMain);
 	Txt_ResultTitle->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ResultTitle, 10.f);
 
-	Txt_ResultReason = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultReason"), TEXT(""), 18);
+	Txt_ResultReason = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ResultReason"), TEXT(""), 18, RYStyle::TextDim);
 	Txt_ResultReason->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ResultReason, 10.f);
 
-	Btn_PlayAgain = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PlayAgain"), TEXT("Tekrar Oyna"), FLinearColor(0.16f, 0.56f, 0.34f, 1.f));
+	Btn_PlayAgain = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PlayAgain"), TEXT("Tekrar Oyna"), RYStyle::GoodFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_PlayAgain, 8.f);
 
-	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Menüye Dön"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	Btn_ReturnToMenu = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ReturnToMenu"), TEXT("Menüye Dön"));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ReturnToMenu, 8.f);
 }
 
@@ -96,8 +96,8 @@ void UWBP_MatchEndBase::InitMatchResult(bool bEscaped, const FText& Reason)
 			? FText::FromString(TEXT("ADADAN KAÇTIN!"))
 			: FText::FromString(TEXT("KAYBETTİNİZ")));
 		Txt_ResultTitle->SetColorAndOpacity(FSlateColor(bEscaped
-			? FLinearColor(0.25f, 0.95f, 0.45f, 1.f)
-			: FLinearColor(0.95f, 0.25f, 0.25f, 1.f)));
+			? RYStyle::Good
+			: RYStyle::Bad));
 	}
 
 	if (Txt_ResultReason)
