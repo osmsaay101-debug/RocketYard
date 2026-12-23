@@ -3025,6 +3025,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Ekranın kare süresine yükü ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-99** Yatak ve tuvalet tek kişilik; oturan kişi başkasına yan görünmesin — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-99-tek-kisilik
+  - **Sahip:** Kişi 3 · **Boyut:** S
+  - **Dosyalar:** `Player/CH_Prisoner.*`, `Activities/DormFixture.*`, yeni `Activities/DormSeatTest.cpp`
+  - **Sorun (kullanıcı):** Aynı yatağa ya da tuvalete aynı anda tek kişi girebilmeli. Biri oturunca diğeri onu yan oturmuş gibi görüyor.
+  - **Yapılacak:**
+    1. Dolu bir yere ikinci kişi oturamasın; kural koltuğun kendisinde olsun ki bütün oturma yerlerinde geçerli olsun.
+    2. Oturan gövde her ekranda koltuğun tam üstünde ve doğru yöne dönük dursun.
+  - **Bitti sayılır:**
+    - [ ] Otomatik test: dolu yatağa ve tuvalete ikinci kişi oturamıyor, kalkınca sıradaki oturabiliyor.
+    - [ ] Oturan kişi öbür oyuncunun ekranında düz oturuyor.
+    - [ ] Oyunda iki oyuncuyla denendi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
