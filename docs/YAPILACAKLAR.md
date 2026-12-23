@@ -2556,6 +2556,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: düzeltildi, oyunda denenmedi; kullanıcı deneyecek.
     - Sebep: ikinci tuşa basınca pencere fareyi yeniden yakalıyordu; motor bunu "fare kayboldu" sayıp basılı iki tuşu da bıraktırıyordu. Fare zaten penceredeyse artık yeniden yakalanmıyor.
 
+- [ ] **G-66** Maden ayarı: karanlık mağara, küçük kazma vuruşu, uzun raylı ana hat — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-66-maden-ayar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/DailyCaveLayout.*`, `Content/Data/DT_CaveTeam`, `DT_DailyCave`.
+  - **Sorun:** (2026-12-23, kullanıcı) Mağaranın içi çok aydınlık, kafa lambasının mantığı kalmıyor. Tek vuruşta neredeyse bir blok toprak gidiyor. Raylı ana hat çok kısa, vagonun mantığı kalmıyor.
+  - **Yapılacak:** Fenerler yalnızca yolu gösterecek kadar loş olur. Bir vuruş çok daha az toprak alır. Ana hat birkaç kat uzar; toprak hattın iki yanında gider, asansörün dibinde başlamaz.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Farklı günler ve kişi sayıları için planlar kontrol edildi.
+    - [ ] Lambasız ve lambalı resimler karşılaştırıldı; vuruş boyu ve hat uzunluğu ölçülüp yazıldı.
+    - [ ] Oyunda denendi (kullanıcı).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
