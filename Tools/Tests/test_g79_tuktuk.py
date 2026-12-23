@@ -1,6 +1,7 @@
 # G-79 - the tuktuk: loading, driving (guest = driver, the slower case), the detector at the bridge, the roads, the quota box, the sea.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g79_tuktuk.py
-# "Driving" steers with the same wish the move keys give; every road is driven from end to end, at full gas where the way ahead allows it.
+# "Driving" steers with the same wish the move keys give; every road is driven from end to end, at full gas where the way ahead allows it,
+# and slowed down in the bends (G-90: at full gas through a bend it falls over, test_g90_tip.py).
 import math, os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -146,7 +147,7 @@ def go(name):
             if name == "into a tree" and now > S["back"]:
                 return True
         turn = max(-1, min(1, err / 14))
-        t.add_local_wish(unreal.Vector2D(1.0 if now < S["back"] and turn <= 0 else -1.0 if now < S["back"] else turn, -1.0 if now < S["back"] else 1.0 if abs(err) < 25 or t.get_speed() < 300 else 0.0))
+        t.add_local_wish(unreal.Vector2D(1.0 if now < S["back"] and turn <= 0 else -1.0 if now < S["back"] else turn, -1.0 if now < S["back"] else 1.0 if abs(err) < 10 or t.get_speed() < 460 else -1.0 if t.get_speed() > 540 else 0.0))  # G-90: slow in the bends
         S["lean"] = max(S["lean"], abs(tuk(0).get_tip()))  # G-90
         S["top"], S["tilt"] = max(S["top"], t.get_speed()), max(S["tilt"], abs(r.pitch), abs(r.roll))
         if now - S["t0"] > 1:

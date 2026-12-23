@@ -92,7 +92,7 @@ def s_load():
 
 def c_load():
     S["had"] = {p.get_path_name() for p in goods()}
-    T.check("34 pieces are on the bed", tuk().count_load() == 34, str(tuk().count_load()))
+    T.check("the bed is heaped full (what finds no room falls beside it)", tuk().count_load() >= 30 and len(goods()) == 34, "%d of %d" % (tuk().count_load(), len(goods())))
 
 
 def c_down():

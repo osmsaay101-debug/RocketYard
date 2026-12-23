@@ -44,10 +44,10 @@ struct ROCKETYARD_API FTuktukRow : public FTableRowBase
 	/** Part of the top speed that is left with a full bed */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float FullLoadPace = 0.75f;
 	/** G-90: sideways pull of a bend (cm/s2) that lifts the inner wheel: empty, with a full bed */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimit = 480.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimitFull = 400.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimit = 450.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimitFull = 430.f;
 	/** How quickly it goes over then (degrees/s2 for every cm/s2 above the limit) */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipQuick = 0.9f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipQuick = 1.1f;
 	/** Pieces the bed holds */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") int32 Capacity = 40;
 	/** The quota box reaches this far for a parked tuktuk (cm) */

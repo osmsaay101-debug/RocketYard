@@ -197,15 +197,9 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	WoodItem.QuotaValue = 1;
 	Stash->AddLegalItem(WoodItem);
 
-	int32 TotalLegal = 0;
-	for (const FInventoryItemData& Entry : Stash->LegalBasket)
-	{
-		TotalLegal += FMath::Max(1, Entry.Quantity);
-	}
-
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Odun toplandi! (Sepet: %d)"), WoodItem.Quantity, TotalLegal)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Odun toplandi!"), WoodItem.Quantity)), ENotifySeverity::Success);
 	}
 
 	Destroy();
