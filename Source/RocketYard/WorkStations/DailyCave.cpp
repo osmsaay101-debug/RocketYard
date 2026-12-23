@@ -44,9 +44,14 @@ namespace
 	const FLinearColor QuickGasColor(0.92f, 0.82f, 0.05f); // yellow
 	const FLinearColor HeavyGasColor(0.55f, 0.16f, 0.95f); // purple
 
-	float SteadyLight(FDailyCaveLayout::ELight Kind)
+	/** Candela. G-66: lanterns of the mine only show the way, the headlamp gives the light; the rooms over the mine stay lit. */
+	float SteadyLight(const FDailyCaveLayout::FLight& L, const FDailyCaveRow& Set)
 	{
-		return Kind == FDailyCaveLayout::ELight::HeavyVent ? 38.f : 22.f; // candela; purple looks darker to the eye
+		if (L.Kind >= FDailyCaveLayout::ELight::QuickVent)
+		{
+			return Set.VentLight * (L.Kind == FDailyCaveLayout::ELight::HeavyVent ? 1.7f : 1.f); // purple looks darker to the eye
+		}
+		return L.At.Z > 600.0 ? 22.f : Set.LampLight;
 	}
 
 	const FLinearColor& GasColorOf(ECaveRoom Kind) { return Kind == ECaveRoom::HeavyGas ? HeavyGasColor : QuickGasColor; }
@@ -108,7 +113,7 @@ ADailyCave::ADailyCave()
 	CageLight->SetupAttachment(CageMesh);
 	CageLight->SetRelativeLocation(FVector(-40.f, 0.f, 225.f));
 	CageLight->SetIntensityUnits(ELightUnits::Candelas);
-	CageLight->SetIntensity(9.f);
+	CageLight->SetIntensity(5.f);
 	CageLight->SetAttenuationRadius(520.f);
 	CageLight->SetLightColor(FLinearColor(1.f, 0.66f, 0.36f));
 	CageLight->SetCastShadows(false);
@@ -310,7 +315,8 @@ FDailyCaveOrder ADailyCave::OrderFor(int32 Day, int32 Seed, int32 Team) const
 	const FCaveTeamRow& Size = TeamRow(Team);
 	FDailyCaveOrder Order;
 	Order.Seed = Seed;
-	Order.Soil = FVector2D(FMath::Clamp(Size.SoilLength, 2900.f, 5200.f), FMath::Clamp(Size.SoilWidth, 2300.f, 4300.f)); // what the chunks reach
+	Order.LineLength = FMath::Clamp(Size.LineLength, 2600.f, 7400.f); // what the chunks reach
+	Order.SoilDepth = FMath::Clamp(Size.SoilDepth, 450.f, 1000.f);
 	TArray<FString> Names;
 	Kind.HiddenRooms.ParseIntoArray(Names, TEXT(","));
 	int32 Fogs = 0;
@@ -461,7 +467,7 @@ void ADailyCave::NewDay(int32 Day, bool bQuiet)
 bool ADailyCave::IsInCave(const FVector& WorldLoc, bool bOutsideHall) const
 {
 	const FVector P = GetActorTransform().InverseTransformPosition(WorldLoc);
-	const bool bInside = P.X > -760.0 && P.X < 7100.0 && FMath::Abs(P.Y) < 3560.0 && P.Z > -1600.0 && P.Z < FDailyCaveLayout::StationZ + 520.0;
+	const bool bInside = P.X > -760.0 && P.X < 9000.0 && FMath::Abs(P.Y) < 3560.0 && P.Z > -1600.0 && P.Z < FDailyCaveLayout::StationZ + 520.0;
 	const bool bStation = P.Z > 520.0; // the shaft and the upper station stay the same like the hall
 	if (bInside && bStation && (P.X < -260.0 || P.X > 900.0 || FMath::Abs(P.Y) > 600.0))
 	{
@@ -518,7 +524,7 @@ namespace
 {
 	constexpr float CaveStep = 35.f;
 	constexpr int32 ChunkCells = 12;
-	constexpr int32 ChunksX = 13;
+	constexpr int32 ChunksX = 23;
 	constexpr int32 ChunksY = 11;
 	constexpr int32 FirstCellX = -22;
 	constexpr int32 FirstCellY = -66;
@@ -1018,8 +1024,8 @@ void ADailyCave::ShowLights()
 			const FDailyCaveLayout::FLight& L = Layout->Lights[i];
 			const bool bVent = L.Kind >= FDailyCaveLayout::ELight::QuickVent;
 			CaveLights[i]->SetRelativeLocation(L.At);
-			CaveLights[i]->SetIntensity(SteadyLight(L.Kind));
-			CaveLights[i]->SetAttenuationRadius(bVent ? 620.f : 950.f);
+			CaveLights[i]->SetIntensity(SteadyLight(L, Settings()));
+			CaveLights[i]->SetAttenuationRadius(bVent ? 620.f : (L.At.Z > 600.0 ? 950.f : Settings().LampReach));
 			CaveLights[i]->SetLightColor(bVent ? (L.Kind == FDailyCaveLayout::ELight::HeavyVent ? HeavyGasColor : QuickGasColor) : (L.Kind == FDailyCaveLayout::ELight::Blue ? Blue : Kind.LampColor));
 		}
 	}
@@ -1542,7 +1548,7 @@ void ADailyCave::ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld)
 	int32 Best = INDEX_NONE;
 	int32 BestGain = 0;
 	const float Bite = Radius * (1.f - FMath::Clamp(Settings().DigBite, 0.2f, 1.f));
-	for (float Push = 0.f; Push <= 90.f && BestGain < 8; Push += 15.f)
+	for (float Push = 0.f; Push <= 90.f && BestGain < 3; Push += 15.f)
 	{
 		const FVector2D At = Hit + Way * (Push - Bite);
 		const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
@@ -1593,7 +1599,7 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
 {
 	const FDailyCaveRow& Set = Settings();
 	const uint8 Before = State.Percent;
-	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * FMath::Clamp(Set.FullPart, 0.5f, 1.f)), 0.f, 100.f));
+	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * FMath::Clamp(TeamRow(State.Team).FullPart, 0.5f, 1.f)), 0.f, 100.f));
 	const FVector Front = Miner->GetActorLocation() + FRotator(0.f, Miner->GetControlRotation().Yaw, 0.f).Vector() * 75.f + FVector(0.0, 0.0, 30.0);
 	const FVector Toss = (Miner->GetActorLocation() - Front).GetSafeNormal2D() * 60.f + FVector(0.0, 0.0, 260.0);
 
@@ -1877,7 +1883,7 @@ void ADailyCave::ServerStep()
 	{
 		// Fell out of the cave: must not happen, must not last. A fall crosses any band of heights in a moment, so there is no lower end
 		const FVector P = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
-		if (P.Z < -1000.0 && P.X > -760.0 && P.X < 7100.0 && FMath::Abs(P.Y) < 3560.0)
+		if (P.Z < -1000.0 && P.X > -760.0 && P.X < 9000.0 && FMath::Abs(P.Y) < 3560.0)
 		{
 			It->TeleportTo(GetHallWakeLocation(), It->GetActorRotation(), false, true);
 			It->GetCharacterMovement()->StopMovementImmediately();
@@ -2306,7 +2312,7 @@ void ADailyCave::TickTremor(float Time)
 		bLampsShaken = bShaking;
 		for (int32 i = 0; i < Layout->Lights.Num() && i < CaveLights.Num(); ++i)
 		{
-			const float Steady = SteadyLight(Layout->Lights[i].Kind);
+			const float Steady = SteadyLight(Layout->Lights[i], Settings());
 			CaveLights[i]->SetIntensity(bShaking ? Steady * (0.55f + 0.45f * FMath::PerlinNoise1D(Time * 9.f + i * 7.3f)) : Steady);
 		}
 	}
@@ -2597,7 +2603,7 @@ FString ADailyCave::Debug_DigLine(const TArray<FVector>& Line)
 	}
 	DirtyChunks.Reset();
 	TickGas(Now() + 10.f);
-	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * Settings().FullPart), 0.f, 100.f));
+	State.Percent = static_cast<uint8>(FMath::Clamp(100.f * SoilGone / FMath::Max(1.f, SoilTotal * TeamRow(State.Team).FullPart), 0.f, 100.f));
 	ShownPercent = State.Percent;
 	GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -GaugeSweep * 0.01f * ShownPercent));
 	return FString::Printf(TEXT("%d blows, %d percent, %d chunks: shape %.2f ms, show with collision %.2f ms each, most triangles %d"), Blows, State.Percent, Num, 1000.0 * Shaping0 / FMath::Max(1, Num), 1000.0 * Showing / FMath::Max(1, Num), Most);

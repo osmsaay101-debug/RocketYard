@@ -106,8 +106,7 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	bStationInRoom = Order.bStationInRoom;
 	NoiseShift = FVector(Rand.FRandRange(0.f, 9000.f), Rand.FRandRange(0.f, 9000.f), 0.f);
 	EdgeShift = FVector2D(Rand.FRandRange(0.f, UE_TWO_PI), Rand.FRandRange(0.f, UE_TWO_PI));
-	SoilMin = FVector2D(MinX, -0.5 * Order.Soil.Y);
-	SoilMax = FVector2D(MinX + Order.Soil.X, 0.5 * Order.Soil.Y);
+	SoilDepth = Order.SoilDepth;
 
 	FCaveRoom Hall;
 	Hall.Kind = ECaveRoom::Hall;
@@ -116,8 +115,9 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	Rooms.Add(Hall);
 
 	// ---- the one open corridor: straight out of the elevator, then a few easy turns ----
-	const double Rest = Order.Soil.X - 2320.0;
-	const int32 Turns = FMath::Clamp(FMath::RoundToInt(Rest / 850.0), 1, 4);
+	const double Rest = Order.LineLength - 850.0;
+	const int32 Turns = FMath::Clamp(FMath::RoundToInt(Rest / 950.0), 1, 8);
+	const double Most = FMath::Min(800.0, 1950.0 - Order.SoilDepth); // as far aside as the chunks reach
 	TArray<FVector2D> Way = { FVector2D(0.0, 0.0), FVector2D(450.0, 0.0), FVector2D(850.0, 0.0) };
 	double Y = 0.0;
 	double Lean = 0.0;
@@ -126,7 +126,6 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 		const double Step = Rest / Turns;
 		// Never nearly straight, never steeper than a cart can take
 		Lean = Lean * 0.3 + Rand.FRandRange(0.22f, 0.62f) * (Rand.FRand() < 0.5f ? -1.0 : 1.0);
-		const double Most = 0.19 * Order.Soil.Y;
 		if (FMath::Abs(Y + Lean * Step) > Most)
 		{
 			Lean = -Lean;
@@ -142,6 +141,16 @@ void FDailyCaveLayout::Make(const FDailyCaveOrder& Order)
 	End.Radius = 330.f;
 	End.Height = 390.f;
 	Rooms.Add(End);
+
+	// The block with all of the soil in it
+	const double Around = SoilDepth + 75.0;
+	SoilMin = FVector2D(SoilFrom - 75.0, End.At.Y - End.Radius - Around);
+	SoilMax = FVector2D(End.At.X + End.Radius + Around, End.At.Y + End.Radius + Around);
+	for (const FVector& P : Corridors[0].Points)
+	{
+		SoilMin.Y = FMath::Min(SoilMin.Y, P.Y - Corridors[0].HalfWidth - Around);
+		SoilMax.Y = FMath::Max(SoilMax.Y, P.Y + Corridors[0].HalfWidth + Around);
+	}
 
 	MakeTrack();
 	PlaceHidden(Rand, Order);
@@ -236,6 +245,23 @@ void FDailyCaveLayout::MakeTrack()
 			Even[i] += FVector(Move[i], 0.0);
 		}
 	}
+	// G-66: moving over can leave a kink; a last easy round takes it out, as long as the cart still has its room
+	for (int32 Round = 0; Round < 14; ++Round)
+	{
+		const TArray<FVector> Before = Track;
+		for (int32 i = 1; i + 1 < Track.Num(); ++i)
+		{
+			if (i * Step > 400.f)
+			{
+				Track[i] = (Before[i - 1] + 2.0 * Before[i] + Before[i + 1]) * 0.25;
+			}
+		}
+		if (TightPlaces().ContainsByPredicate([](int8 Side) { return Side != 0; }))
+		{
+			Track = Before;
+			break;
+		}
+	}
 	for (FVector& P : Track)
 	{
 		// In front of the elevator the rails meet those in its floor
@@ -308,11 +334,9 @@ float FDailyCaveLayout::FloorZ(const FVector2D& At) const
 
 float FDailyCaveLayout::SoilEdge(const FVector2D& At) const
 {
-	const float X = static_cast<float>(FMath::Min(At.X - SoilMin.X, SoilMax.X - At.X));
-	const float Y = static_cast<float>(FMath::Min(At.Y - SoilMin.Y, SoilMax.Y - At.Y));
-	const float Border = 150.f + 35.f * FMath::Sin(static_cast<float>(At.X) / 430.f + static_cast<float>(EdgeShift.X)) + 35.f * FMath::Sin(static_cast<float>(At.Y) / 370.f + static_cast<float>(EdgeShift.Y))
-		+ FMath::Max(0.f, 700.f - X - Y) * 0.6f;
-	return Border - FMath::Min(X, Y);
+	// A band along the main corridor and round its end, with an uneven border
+	const float Uneven = 32.f * FMath::Sin(static_cast<float>(At.X) / 430.f + static_cast<float>(EdgeShift.X)) + 32.f * FMath::Sin(static_cast<float>(At.Y) / 370.f + static_cast<float>(EdgeShift.Y));
+	return FMath::Max(OpenDistance(At, false) - SoilDepth - Uneven, SoilFrom + Uneven - static_cast<float>(At.X));
 }
 
 float FDailyCaveLayout::PlaceDistance(int32 Place, const FVector2D& At) const
@@ -342,7 +366,12 @@ float FDailyCaveLayout::OpenDistance(const FVector2D& At, bool bHiddenToo) const
 	const int32 LastSegment = bHiddenToo ? Segments.Num() : SegmentsOf[1];
 	for (int32 i = 0; i < LastSegment; ++i)
 	{
-		Near = FMath::Min(Near, ToSegment(At, Segments[i]) - Segments[i].HalfWidth);
+		const FCaveSegment& S = Segments[i];
+		// Most pieces of a long corridor are too far off to matter
+		if (FMath::Max3(S.A.X - At.X, At.X - S.B.X, 0.0) < Near + S.HalfWidth || S.B.X < S.A.X)
+		{
+			Near = FMath::Min(Near, ToSegment(At, S) - S.HalfWidth);
+		}
 	}
 	const int32 LastRoom = bHiddenToo ? Rooms.Num() : FMath::Min(2, Rooms.Num());
 	for (int32 i = 0; i < LastRoom; ++i)
@@ -545,12 +574,28 @@ void FDailyCaveLayout::PlaceHidden(FRandomStream& Rand, const FDailyCaveOrder& O
 			Angle += Bend + Rand.FRandRange(-0.18f, 0.18f);
 			At += FVector2D(FMath::Cos(Angle), FMath::Sin(Angle)) * 260.0;
 		}
+		if (Try >= 3000)
+		{
+			// G-66: where the soil is a narrow band there is only room for one that goes beside the main corridor
+			Line.Reset();
+			const float Length = LengthOf(Corridors[0].Points);
+			const float From = Rand.FRandRange(SoilFrom + 200.f, Length - 260.f * Wanted);
+			const float Out = Corridors[0].HalfWidth + WayHalf + Rand.FRandRange(150.f, FMath::Max(151.f, SoilDepth - 2.f * WayHalf - 60.f));
+			const float Side = Rand.FRand() < 0.5f ? -1.f : 1.f;
+			for (int32 i = 0; i < Wanted; ++i)
+			{
+				FVector Way;
+				const FVector2D P(WalkAlong(Corridors[0].Points, From + 260.f * i, &Way));
+				Line.Add(P + FVector2D(-Way.Y, Way.X).GetSafeNormal() * Side * Out);
+			}
+		}
 		if (Line.Num() < Wanted)
 		{
 			continue;
 		}
+		const float Clear = Try < 3000 ? 185.f : 140.f;
 		const TArray<FVector2D> Round = RoundLine(Line, 4);
-		if (Round.ContainsByPredicate([&](const FVector2D& P) { return OpenDistance(P) < WayHalf + 185.f || SoilEdge(P) > -(WayHalf + 60.f); }))
+		if (Round.ContainsByPredicate([&](const FVector2D& P) { return OpenDistance(P) < WayHalf + Clear || SoilEdge(P) > -(WayHalf + (Try < 3000 ? 60.f : 25.f)); }))
 		{
 			continue;
 		}
@@ -617,7 +662,7 @@ void FDailyCaveLayout::PlaceRocks(FRandomStream& Rand, const FDailyCaveOrder& Or
 	// 1. Some look out of the walls of the main corridor: there is always something to begin with
 	const FCaveCorridor& Main = Corridors[0];
 	const float Length = LengthOf(Main.Points);
-	for (float Along = HallRadius + 170.f; Along < Length - 260.f; Along += Rand.FRandRange(210.f, 330.f))
+	for (float Along = HallRadius + 170.f; Along < Length - 260.f; Along += Rand.FRandRange(380.f, 600.f))
 	{
 		FVector Way;
 		const FVector P = WalkAlong(Main.Points, Along, &Way);
@@ -733,8 +778,8 @@ void FDailyCaveLayout::PlaceProps(FRandomStream& Rand, const FDailyCaveOrder& Or
 		}
 	}
 
-	// ---- hall: four lanterns, a lever beside the track, some freight ----
-	for (const FVector2D& Corner : { FVector2D(-290.0, -290.0), FVector2D(290.0, 290.0), FVector2D(-290.0, 290.0), FVector2D(290.0, -290.0) })
+	// ---- hall: two lanterns, a lever beside the track, some freight ----
+	for (const FVector2D& Corner : { FVector2D(-290.0, 290.0), FVector2D(290.0, -290.0) })
 	{
 		AddLamp(FVector(Corner, FMath::Min(CeilingAt(FVector(Corner, 0.0)) + 4.f, 440.f)), false, INDEX_NONE);
 	}

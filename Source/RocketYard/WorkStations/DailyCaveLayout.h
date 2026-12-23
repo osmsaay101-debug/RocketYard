@@ -15,8 +15,10 @@ inline bool IsGasRoom(ECaveRoom Kind) { return Kind == ECaveRoom::QuickGas || Ki
 struct FDailyCaveOrder
 {
 	int32 Seed = 1;
-	/** The block of soil on the ground plan (cm); its black edge lies inside */
-	FVector2D Soil = FVector2D(4200.0, 3400.0);
+	/** G-66: from the elevator to the far end of the main corridor (cm, as the crow flies) */
+	float LineLength = 6600.f;
+	/** G-66: how deep the soil is on both sides of the corridor (cm) */
+	float SoilDepth = 700.f;
 	TArray<ECaveRoom> HiddenRooms;
 	int32 ClosedWays = 1;
 	int32 BuriedRocks = 40;
@@ -182,13 +184,15 @@ public:
 	static inline const FVector CallPost = FVector(212.0, 205.0, 0.0);
 	/** Height of a dug tunnel; the ceiling layer over it is black */
 	static constexpr float DigHeight = 252.f;
-	static constexpr float MinX = -750.f;
+	/** G-66: round the elevator and for the first metres of the track everything is black rock; the soil begins here */
+	static constexpr float SoilFrom = 900.f;
 
 private:
 	TArray<FCaveSegment> Segments;
 	/** First segment of every corridor (and the end) */
 	TArray<int32> SegmentsOf;
 	FVector NoiseShift = FVector::ZeroVector;
+	float SoilDepth = 700.f;
 	FVector2D EdgeShift = FVector2D::ZeroVector;
 
 	int32 AddCorridor(const TArray<FVector2D>& Line, float HalfWidth, float Height, bool bMain);
