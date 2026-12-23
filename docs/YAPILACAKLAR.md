@@ -2746,9 +2746,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Köstebeğin gövdesi, kafası ve burnu hâlâ düz kürelerden yapılmış.
   - **Yapılacak:** Oyunun çizgisinde, detaylı bir köstebek modeli; topraktan çıkma, kaçma ve yakalanma hareketleri yeni modelle çalışır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Köstebek motordan alınan resimlerde her hareketinde düzgün; kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Köstebek motordan alınan resimlerde her hareketinde düzgün; kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Köstebek beş parça, kürklü ve detaylı bir model (gövde, kafa, burun, iki kazıcı kol); çevresinde ve kaçtığı yolda kesekli toprak yığınları var. Çıkarken çaldığını pençelerinin arasında başının üstünde tutar, kaçarken toprakta kulaç atar, kazarken pençelerini sırayla vurur, yakalanınca sersemler, dalarken deliğe iner. Oyun kuralları değişmedi. Resimler: `docs/img/g81/kostebek.jpg`.
+  - ⚠️ Kısmen: oyunda denenmedi (host ve misafir). Ölçüm: 1080p, kameranın önünde 2 köstebek, 30 tur ortancası: eski küreler 6,24 ms, yeni model 6,29 ms (`Tools/UE5/check_farm_mole_g81.py`).
 
 - [ ] **G-82** Balta ve mısır sepeti de geliştirilebilsin
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `WorkStations/ChoppableTree.*`, `WorkStations/FarmCropPlot.*`.
