@@ -19,15 +19,15 @@ SoilVacuum,"Toprak Süpürgesi",0,"()","(""/Game/Art/Tools/SoilVacuum/SM_SoilVac
 ChainSaw,"Elektrikli Testere",0,"()","(""/Game/Art/Tools/ChainSaw/SM_ChainSaw.SM_ChainSaw"",""/Game/Art/Tools/ChainSaw/SM_ChainSaw_Bar.SM_ChainSaw_Bar"")","(Pitch=28,Yaw=112,Roll=0)",1.13
 Sickle,"Orak",0,"()","(""/Game/Art/Tools/Sickle/SM_Tool_Sickle.SM_Tool_Sickle"")","(Pitch=-22,Yaw=105,Roll=0)",1.0
 RocketChair,"Eski Sandalye",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketChair_Wood.SM_RocketChair_Wood"")","(Pitch=0,Yaw=235,Roll=0)",0.95
-RocketLegs,"Ayaklar ve kanatlar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_01.SM_RocketPart_01"")","(Pitch=0,Yaw=25,Roll=0)",0.98
+RocketLegs,"Ayaklar ve kanatlar",0,"()","(""/Game/Art/Props/Goods/SM_Goods_RocketLegs.SM_Goods_RocketLegs"")","(Pitch=0,Yaw=68,Roll=0)",0.96
 RocketTail,"Kuyruk sacları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_02.SM_RocketPart_02"")","(Pitch=0,Yaw=270,Roll=0)",0.97
-RocketSill,"Kapı eşiği ve korkuluk",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_03.SM_RocketPart_03"")","(Pitch=0,Yaw=60,Roll=0)",1.01
+RocketSill,"Kapı eşiği ve korkuluk",0,"()","(""/Game/Art/Props/Goods/SM_Goods_RocketSill.SM_Goods_RocketSill"")","(Pitch=0,Yaw=58,Roll=0)",0.94
 RocketHull,"Gövde sacları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_04.SM_RocketPart_04"")","(Pitch=0,Yaw=45,Roll=0)",1.13
 RocketNose,"Burun",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_05.SM_RocketPart_05"")","(Pitch=0,Yaw=45,Roll=0)",1.0
 RocketDoor,"Kapı ve lombozlar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_06_Door.SM_RocketPart_06_Door"")","(Pitch=0,Yaw=118,Roll=0)",0.95
-RocketPipes,"Yakıt hatları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_07.SM_RocketPart_07"")","(Pitch=0,Yaw=315,Roll=0)",1.17
+RocketPipes,"Yakıt hatları",0,"()","(""/Game/Art/Props/Goods/SM_Goods_RocketPipes.SM_Goods_RocketPipes"")","(Pitch=0,Yaw=72,Roll=0)",1.0
 RocketInsulation,"Yalıtım ve oksijen",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_08.SM_RocketPart_08"")","(Pitch=0,Yaw=60,Roll=0)",1.01
 RocketTanks,"Yan tanklar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_09.SM_RocketPart_09"")","(Pitch=0,Yaw=75,Roll=0)",0.98
 RocketEngine,"Ana motor",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_10.SM_RocketPart_10"")","(Pitch=0,Yaw=45,Roll=0)",0.95
 RocketHelm,"Kumanda masası ve çip",0,"()","(""/Game/Art/Rocket/Interior/SM_Cabin_ControlConsole.SM_Cabin_ControlConsole"")","(Pitch=0,Yaw=150,Roll=0)",1.0
-RocketThrusters,"Yan iticiler ve ateşleyici",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_12.SM_RocketPart_12"")","(Pitch=0,Yaw=70,Roll=0)",0.95
+RocketThrusters,"Yan iticiler ve ateşleyici",0,"()","(""/Game/Art/Props/Goods/SM_Goods_RocketThrusters.SM_Goods_RocketThrusters"")","(Pitch=0,Yaw=78,Roll=0)",1.04

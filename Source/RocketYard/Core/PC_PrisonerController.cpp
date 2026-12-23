@@ -272,16 +272,16 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 
 	if (MarketShip->PurchaseFromBlackMarket(this, ItemId, bUseSharedVault))
 	{
-		Client_ShowStatusMessage(FText::FromString(ItemId == ABlackMarketShipBase::RocketChairId ? TEXT("Sandalye alindi! Roketin yaninda duruyor, iceri tasiyip bagla.")
-			: ARocketSiteBase::GetPartNumber(ItemId) > 0 ? TEXT("Roket parcasi alindi! Roketin yaninda, montaj tezgahinda tak.")
-			: ItemId == ABlackMarketShipBase::SoilVacuumId ? TEXT("Toprak supurgesi alindi! [5] ile eline al, madende sol tiki basili tut.")
-			: ItemId == ABlackMarketShipBase::ChainSawId ? TEXT("Elektrikli testere alindi! [6] ile eline al, agacin yaninda sol tiki basili tut.")
-			: ItemId == ABlackMarketShipBase::SickleId ? TEXT("Orak alindi! [7] ile eline al, misir tarlasinda sol tiki basili tut. Sepetin varsa sirtina takilir.")
+		Client_ShowStatusMessage(FText::FromString(ItemId == ABlackMarketShipBase::RocketChairId ? TEXT("Sandalye alındı! Roketin yanında duruyor, içeri taşıyıp bağla.")
+			: ARocketSiteBase::GetPartNumber(ItemId) > 0 ? TEXT("Roket parçası alındı! Roketin yanında, montaj tezgahında tak.")
+			: ItemId == ABlackMarketShipBase::SoilVacuumId ? TEXT("Toprak süpürgesi alındı! [5] ile eline al, madende sol tıkı basılı tut.")
+			: ItemId == ABlackMarketShipBase::ChainSawId ? TEXT("Elektrikli testere alındı! [6] ile eline al, ağacın yanında sol tıkı basılı tut.")
+			: ItemId == ABlackMarketShipBase::SickleId ? TEXT("Orak alındı! [7] ile eline al, mısır tarlasında sol tıkı basılı tut. Sepetin varsa sırtına takılır.")
 			: TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);
 	}
 	else
 	{
-		Client_ShowStatusMessage(FText::FromString(TEXT("Satin alinamadi: para yetmiyor ya da bu esya zaten sende var.")), ENotifySeverity::Warning);
+		Client_ShowStatusMessage(FText::FromString(TEXT("Satın alınamadı: para yetmiyor ya da bu eşya zaten sende var.")), ENotifySeverity::Warning);
 	}
 }
 

@@ -258,7 +258,10 @@ void UWBP_TradeWindow::RefreshGoods(bool bForce)
 	}
 	else
 	{
+		// The last one went: his answer to it stays on the screen
+		const float AnswerLeft = AnswerTime;
 		Choose(Goods.Num() > 0 ? Goods[Page * ATradeGoodsStage::Places].Item.ItemId : FName(NAME_None));
+		AnswerTime = bForce ? 0.f : AnswerLeft;
 	}
 	RefreshOffer();
 }

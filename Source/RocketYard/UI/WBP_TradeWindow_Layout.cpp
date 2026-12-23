@@ -117,6 +117,10 @@ USettingsPanelClick* UWBP_TradeWindow::MakeClick(TFunction<void()> Fn)
 UButton* UWBP_TradeWindow::AddButton(UHorizontalBox* Row, FName Name, const FString& Label, int32 FontSize, float Width, float Height, const FLinearColor& Fill, TFunction<void()> Click)
 {
 	UButton* Btn = RYUI::MakeFlatButton(WidgetTree, Name, Label, FontSize, Fill);
+	if (Label.Len() == 1)
+	{
+		Btn->GetContent()->SetRenderTranslation(FVector2D(0.f, -3.f)); // these signs sit low in the font
+	}
 	USettingsPanelClick* Handler = MakeClick(MoveTemp(Click));
 	Btn->OnClicked.AddDynamic(Handler, &USettingsPanelClick::HandleClicked);
 	AddH(Row, Sized(WidgetTree, FName(*(Name.ToString() + TEXT("_Size"))), Btn, Width, Height), Row->GetChildrenCount() > 0 ? 8.f : 0.f);
