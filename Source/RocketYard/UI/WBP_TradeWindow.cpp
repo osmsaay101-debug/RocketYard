@@ -4,6 +4,8 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Button.h"
 #include "Components/EditableTextBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/Image.h"
 #include "Components/ProgressBar.h"
 #include "Components/SizeBox.h"
@@ -56,6 +58,7 @@ void UWBP_TradeWindow::NativeConstruct()
 {
 	Super::NativeConstruct();
 	SetIsFocusable(true);
+	SetVisibility(ESlateVisibility::Visible); // the mouse turns the chosen thing
 
 	Stage = ATradeGoodsStage::SpawnFor(GetWorld());
 	UMaterialInterface* Glass = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/IronBrass/M_UI_TradeGoods.M_UI_TradeGoods"));
@@ -343,11 +346,16 @@ void UWBP_TradeWindow::RefreshWhoPays(const FGoods& G)
 	TArray<FName> Buyers;
 	Row->BuyerPrices.GetKeys(Buyers);
 	Buyers.Sort([Row](const FName& A, const FName& B) { return Row->BuyerPrices[A] > Row->BuyerPrices[B]; });
-	auto AddLine = [&](const FString& Who, int32 Price, bool bHere)
+	auto AddLine = [&](FString Who, int32 Price, bool bHere)
 	{
-		UTextBlock* Line = FRocketYardUIBuilder::MakeText(WidgetTree, NAME_None, FString::Printf(TEXT("%s  $%d"), *Who, Price), 15, bHere ? RYStyle::TextMain : RYStyle::TextDim);
-		Line->SetAutoWrapText(false);
-		FRocketYardUIBuilder::AddToVBox(Box_WhoPays, Line, 2.f);
+		Who.RemoveFromEnd(TEXT(" Teknesi"));
+		UHorizontalBox* Line = WidgetTree->ConstructWidget<UHorizontalBox>();
+		FRocketYardUIBuilder::AddToVBox(Box_WhoPays, Line, 3.f);
+		const FLinearColor& Color = bHere ? RYStyle::TextMain : RYStyle::TextDim;
+		Line->AddChildToHorizontalBox(FRocketYardUIBuilder::MakeText(WidgetTree, NAME_None, Who, 15, Color))->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		UTextBlock* Pays = FRocketYardUIBuilder::MakeText(WidgetTree, NAME_None, FString::Printf(TEXT("$%d"), Price), 15, Color);
+		Pays->SetAutoWrapText(false);
+		Line->AddChildToHorizontalBox(Pays);
 	};
 	for (const FName& Buyer : Buyers)
 	{
@@ -370,6 +378,7 @@ void UWBP_TradeWindow::SetAsked(int32 NewAsked)
 	{
 		return;
 	}
+	const TGuardValue<bool> Guard(bShowingAsked, true);
 	const int32 Most = GetMostAsked(G->Price);
 	Asked = FMath::Clamp(NewAsked, G->Price, Most);
 	Edit_Asked->SetText(FText::FromString(FString::FromInt(Asked)));
@@ -390,19 +399,22 @@ void UWBP_TradeWindow::StepAsked(int32 Dir)
 
 void UWBP_TradeWindow::HandleAskedDragged(float Value)
 {
-	if (const FGoods* G = FindChosen())
+	const FGoods* G = bShowingAsked ? nullptr : FindChosen();
+	if (G)
 	{
-		const int32 Step = StepFor(G->Price);
-		SetAsked(Value >= GetMostAsked(G->Price) - Step * 0.5f ? GetMostAsked(G->Price) : FMath::RoundToInt(Value / Step) * Step);
+		// In round steps, and both ends can be reached
+		const int32 Step = StepFor(G->Price), Most = GetMostAsked(G->Price);
+		SetAsked(Value <= G->Price + Step * 0.5f ? G->Price : Value >= Most - Step * 0.5f ? Most : FMath::RoundToInt(Value / Step) * Step);
 	}
 }
 
 void UWBP_TradeWindow::HandleAskedTyped(const FText& Text)
 {
-	const FGoods* G = FindChosen();
-	if (G && Edit_Asked->HasKeyboardFocus())
+	const FGoods* G = bShowingAsked ? nullptr : FindChosen();
+	if (G)
 	{
 		// The box is left alone while he types; it is put right when he is done
+		const TGuardValue<bool> Guard(bShowingAsked, true);
 		Asked = FMath::Clamp(FCString::Atoi(*Text.ToString()), G->Price, GetMostAsked(G->Price));
 		Slider_Asked->SetValue(Asked);
 		RefreshOffer();

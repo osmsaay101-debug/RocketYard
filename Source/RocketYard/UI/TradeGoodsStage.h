@@ -22,10 +22,12 @@ struct FTradeGoodsPlace
 	TArray<TObjectPtr<UStaticMeshComponent>> Pieces;
 
 	FName ItemId;
-	/** The model's own turn (DT_TradeGoods), the middle of its box and its size in the picture */
+	/** The model's own turn and fill (DT_TradeGoods), the middle of its box, the box's half and the ball round it */
 	FQuat Turn = FQuat::Identity;
+	float Fill = 0.8f;
 	FVector Middle = FVector::ZeroVector;
-	float Scale = 1.f;
+	FVector Half = FVector::OneVector;
+	double Ball = 1.0;
 	/** Turned from there by the window (degrees) */
 	float Yaw = 0.f;
 	float Pitch = 0.f;
@@ -109,6 +111,8 @@ private:
 	void Fill(int32 Index);
 	void OnLoaded(FName ItemId);
 	void Pose(int32 Index);
+	/** So that it fills its place and never leaves it, whichever way round it stands */
+	double GetScale(int32 Index) const;
 	void RefreshCameraList();
 
 	/** What was on the rack stays loaded while the window is open: Buy and Sell change at once */

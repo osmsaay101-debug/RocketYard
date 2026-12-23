@@ -83,6 +83,18 @@ namespace
 		return Box;
 	}
 
+	/** FString::ToUpper knows only A..Z */
+	FString Capitals(FString Text)
+	{
+		static const TPair<const TCHAR*, const TCHAR*> Letters[] = { { TEXT("i"), TEXT("İ") }, { TEXT("ı"), TEXT("I") }, { TEXT("ö"), TEXT("Ö") },
+			{ TEXT("ü"), TEXT("Ü") }, { TEXT("ş"), TEXT("Ş") }, { TEXT("ç"), TEXT("Ç") }, { TEXT("ğ"), TEXT("Ğ") } };
+		for (const TPair<const TCHAR*, const TCHAR*>& Letter : Letters)
+		{
+			Text.ReplaceInline(Letter.Key, Letter.Value, ESearchCase::CaseSensitive);
+		}
+		return Text.ToUpper();
+	}
+
 	/** Long names get smaller instead of running out of the card */
 	UScaleBox* Shrinking(UWidgetTree* Tree, FName Name, UWidget* Child)
 	{
@@ -117,7 +129,7 @@ void UWBP_TradeWindow::BuildLayout()
 	WidgetTree->RootWidget = Root;
 	const UCOMP_Trader* Trader = GetTrader();
 	const FString Title = FRYTrade::GetBuyerName(Trader ? Trader->BuyerId : FRYTrade::BlackMarket).ToString();
-	const FRYWindow Window = RYUI::AddWindow(WidgetTree, Root, TEXT("Trade"), Title.ToUpper(), FVector2D(1290.f, 810.f));
+	const FRYWindow Window = RYUI::AddWindow(WidgetTree, Root, TEXT("Trade"), Capitals(Title), FVector2D(1290.f, 810.f));
 	USettingsPanelClick* Close = MakeClick([this]() { CloseWindow(ERYWindowCloseReason::Escape); });
 	Window.CloseX->OnClicked.AddDynamic(Close, &USettingsPanelClick::HandleClicked);
 
@@ -172,8 +184,8 @@ void UWBP_TradeWindow::BuildTopRow(UVerticalBox* Main)
 	Txt_Pocket = AddCoins(TEXT("Pocket"), TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Coins.T_Icon_IB_Coins"));
 	Txt_Vault = AddCoins(TEXT("Vault"), TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Safe.T_Icon_IB_Safe"));
 	AddH(Row, Make<USpacer>(WidgetTree, TEXT("TradeCoinsSpace")), 10.f);
-	Btn_DepositHalf = AddButton(Row, TEXT("Btn_DepositHalf"), TEXT("Yarısını kasaya koy"), 13, 168.f, 38.f, RYStyle::BtnFill, [this]() { Deposit(false); });
-	Btn_DepositAll = AddButton(Row, TEXT("Btn_DepositAll"), TEXT("Hepsini kasaya koy"), 13, 168.f, 38.f, RYStyle::BtnFill, [this]() { Deposit(true); });
+	Btn_DepositHalf = AddButton(Row, TEXT("Btn_DepositHalf"), TEXT("Yarısını kasaya koy"), 13, 190.f, 38.f, RYStyle::BtnFill, [this]() { Deposit(false); });
+	Btn_DepositAll = AddButton(Row, TEXT("Btn_DepositAll"), TEXT("Hepsini kasaya koy"), 13, 190.f, 38.f, RYStyle::BtnFill, [this]() { Deposit(true); });
 }
 
 void UWBP_TradeWindow::BuildCards(UHorizontalBox* Body)

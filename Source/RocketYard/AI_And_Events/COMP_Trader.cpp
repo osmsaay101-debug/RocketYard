@@ -99,7 +99,8 @@ ERYSaleAnswer UCOMP_Trader::Offer(APC_PrisonerController* Seller, FName ItemId, 
 	}
 
 	const int32 Price = GetPrice(*Item);
-	if (FMath::FRand() >= FRYTrade::GetChance(Asked, Price, Mood ? Mood->Patience : 1.f))
+	const float Chance = FRYTrade::GetChance(Asked, Price, Mood ? Mood->Patience : 1.f);
+	if (Chance < 1.f && FMath::FRand() >= Chance) // FRand can give 1 itself: a sure "yes" is not rolled
 	{
 		if (!Mood)
 		{

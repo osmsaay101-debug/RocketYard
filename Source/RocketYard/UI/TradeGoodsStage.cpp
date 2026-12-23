@@ -20,9 +20,10 @@ namespace TradeGoodsStage
 	constexpr int32 PictureSize = 1024;
 	/** The picture's width on the rack: a small place is 100 cm wide, the big one 200 */
 	constexpr float RackWidth = 400.f;
-	constexpr float CameraDistance = 300.f;
-	/** The empty background is this deep; M_UI_TradeGoods takes everything nearer for a thing */
-	constexpr float FarPlane = 600.f;
+	/** A very long lens: every place is seen straight from the front. A camera without perspective would do that too, but the engine's
+	 *  ambient cubemap takes its view direction wrongly there (AmbientCubemapComposite.usf), so each place would mirror something else.
+	 *  M_UI_TradeGoods takes everything nearer than 7000 for a thing */
+	constexpr float CameraDistance = 6000.f;
 
 	/** Seen a little from above, so a turning thing keeps showing its top */
 	constexpr float ViewTilt = 12.f;
@@ -31,6 +32,8 @@ namespace TradeGoodsStage
 	constexpr float PictureEvery = 1.f / 30.f;
 	constexpr float SettleSeconds = 3.f;
 	constexpr float SettleEvery = 0.25f;
+	/** The texture streamer knows only views with perspective: one that sees the rack as large as the picture does */
+	constexpr float StreamDistance = 300.f;
 	constexpr float ChosenSpeed = 18.f; // degrees per second
 	constexpr float HoverSpeed = 60.f;
 	constexpr float DragRest = 2.f;
@@ -47,16 +50,11 @@ ATradeGoodsStage::ATradeGoodsStage()
 	RootScene = CreateDefaultSubobject<USceneComponent>(TEXT("RootScene"));
 	RootComponent = RootScene;
 
-	// Looks along +X at the rack; no perspective, so every place is seen straight from the front
+	// Looks along +X at the rack
 	Camera = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("Camera"));
 	Camera->SetupAttachment(RootScene);
 	Camera->SetRelativeLocation(FVector(-CameraDistance, 0.f, 0.f));
-	Camera->ProjectionType = ECameraProjectionMode::Orthographic;
-	Camera->OrthoWidth = RackWidth;
-	Camera->bAutoCalculateOrthoPlanes = false;
-	Camera->bUpdateOrthoPlanes = false;
-	Camera->bUseCustomProjectionMatrix = true; // the engine's own far plane is kilometres away: too coarse a depth
-	Camera->CustomProjectionMatrix = FReversedZOrthoMatrix(RackWidth * 0.5f, RackWidth * 0.5f, 1.f / FarPlane, 0.f);
+	Camera->FOVAngle = FMath::RadiansToDegrees(2.f * FMath::Atan(RackWidth * 0.5f / CameraDistance));
 	Camera->PrimitiveRenderMode = ESceneCapturePrimitiveRenderMode::PRM_UseShowOnlyList;
 	Camera->CaptureSource = ESceneCaptureSource::SCS_SceneColorSceneDepth;
 	Camera->bCaptureEveryFrame = false;
@@ -105,9 +103,9 @@ ATradeGoodsStage::ATradeGoodsStage()
 		Light->VolumetricScatteringIntensity = 0.f;
 		return Light;
 	};
-	KeyLight = MakeLight(TEXT("KeyLight"), FVector(-1500.f, -1000.f, 1200.f), FLinearColor(1.f, 0.95f, 0.86f), 4.f);
-	RimLight = MakeLight(TEXT("RimLight"), FVector(1300.f, 1200.f, 900.f), FLinearColor(1.f, 0.8f, 0.55f), 5.f);
-	FillLight = MakeLight(TEXT("FillLight"), FVector(-1300.f, 1500.f, -300.f), FLinearColor(0.7f, 0.84f, 1.f), 1.6f);
+	KeyLight = MakeLight(TEXT("KeyLight"), FVector(-1500.f, -1000.f, 1200.f), FLinearColor(1.f, 0.95f, 0.86f), 2.2f);
+	RimLight = MakeLight(TEXT("RimLight"), FVector(1300.f, 1200.f, 900.f), FLinearColor(1.f, 0.8f, 0.55f), 2.6f);
+	FillLight = MakeLight(TEXT("FillLight"), FVector(-1300.f, 1500.f, -300.f), FLinearColor(0.7f, 0.84f, 1.f), 0.8f);
 
 	Rack.SetNum(Places + 1);
 }
@@ -138,7 +136,7 @@ void ATradeGoodsStage::MakePicture()
 	}
 	Picture = NewObject<UTextureRenderTarget2D>(this);
 	Picture->RenderTargetFormat = ETextureRenderTargetFormat::RTF_RGBA16f; // the light's own colours, and the depth in the alpha
-	Picture->ClearColor = FLinearColor(0.f, 0.f, 0.f, FarPlane);
+	Picture->ClearColor = FLinearColor(0.f, 0.f, 0.f, 65000.f);
 	Picture->bAutoGenerateMips = false;
 	Picture->InitAutoFormat(PictureSize, PictureSize);
 	Picture->UpdateResourceImmediate(true);
@@ -149,7 +147,7 @@ void ATradeGoodsStage::MakePicture()
 	{
 		Camera->PostProcessSettings.AmbientCubemap = Studio;
 		Camera->PostProcessSettings.bOverride_AmbientCubemapIntensity = true;
-		Camera->PostProcessSettings.AmbientCubemapIntensity = 1.f;
+		Camera->PostProcessSettings.AmbientCubemapIntensity = 0.6f;
 	}
 }
 
@@ -295,30 +293,15 @@ void ATradeGoodsStage::Fill(int32 Index)
 		Box += Mesh->GetBoundingBox();
 	}
 	Place.Middle = Box.GetCenter();
+	Place.Half = Box.GetExtent();
 	Place.Turn = Row->ModelTurn.Quaternion();
-
-	// How far it reaches while it turns: the corners of its box, but never more than the ball round it
-	double Ball = 0.0;
+	Place.Fill = Row->ModelFill;
+	Place.Ball = 0.1;
 	for (const UStaticMesh* Mesh : Models)
 	{
 		const FBoxSphereBounds Bounds = Mesh->GetBounds();
-		Ball = FMath::Max(Ball, FVector::Dist(Bounds.Origin, Place.Middle) + Bounds.SphereRadius);
+		Place.Ball = FMath::Max(Place.Ball, FVector::Dist(Bounds.Origin, Place.Middle) + Bounds.SphereRadius);
 	}
-	double Reach = Box.GetExtent().Size(); // the chosen one is turned every way
-	if (Index < Places)
-	{
-		double TiltSin, TiltCos;
-		FMath::SinCos(&TiltSin, &TiltCos, FMath::DegreesToRadians(static_cast<double>(ViewTilt)));
-		Reach = 0.0;
-		for (int32 i = 0; i < 8; ++i)
-		{
-			const FVector Corner = Place.Turn.RotateVector(Box.GetExtent() * FVector(i & 1 ? 1.0 : -1.0, i & 2 ? 1.0 : -1.0, i & 4 ? 1.0 : -1.0));
-			const double Side = Corner.Size2D();
-			Reach = FMath::Max3(Reach, Side, FMath::Abs(Corner.Z) * TiltCos + Side * TiltSin);
-		}
-	}
-	Reach = FMath::Max(0.1, FMath::Min(Reach, Ball));
-	Place.Scale = Row->ModelFill * GetPart(Index).B * RackWidth * 0.5f / Reach;
 
 	while (Place.Pieces.Num() < Models.Num())
 	{
@@ -346,6 +329,29 @@ void ATradeGoodsStage::Fill(int32 Index)
 	SinceStreaming = 1000.f;
 }
 
+double ATradeGoodsStage::GetScale(int32 Index) const
+{
+	using namespace TradeGoodsStage;
+	const FTradeGoodsPlace& Place = Rack[Index];
+	const double Room = GetPart(Index).B * RackWidth * 0.5;
+
+	// A whole turn: how far the corners of its box go to the side and, tilted as it is now, up and down; never more than the ball round it
+	double TiltSin, TiltCos;
+	FMath::SinCos(&TiltSin, &TiltCos, FMath::DegreesToRadians(FMath::Abs(static_cast<double>(ViewTilt + Place.Pitch))));
+	double Reach = 0.1;
+	for (int32 i = 0; i < 8; ++i)
+	{
+		const FVector Corner = Place.Turn.RotateVector(Place.Half * FVector(i & 1 ? 1.0 : -1.0, i & 2 ? 1.0 : -1.0, i & 4 ? 1.0 : -1.0));
+		const double Side = Corner.Size2D();
+		Reach = FMath::Max3(Reach, Side, FMath::Abs(Corner.Z) * TiltCos + Side * TiltSin);
+	}
+	const double Scale = Place.Fill * Room / FMath::Min(Reach, Place.Ball);
+
+	// ModelFill is over 1 where the box is roomier than the model; that was measured without the mouse's tilt, with it the ball decides
+	const double Safe = 0.98 * Room / Place.Ball;
+	return Scale > Safe ? FMath::Lerp(Scale, Safe, FMath::Min(1.0, FMath::Abs(Place.Pitch) / 25.0)) : Scale;
+}
+
 void ATradeGoodsStage::Pose(int32 Index)
 {
 	using namespace TradeGoodsStage;
@@ -355,7 +361,8 @@ void ATradeGoodsStage::Pose(int32 Index)
 
 	// A turntable, tilted towards the camera: whatever the yaw, up and down stay up and down
 	const FQuat Turned = FRotator(ViewTilt + Place.Pitch, 0.f, 0.f).Quaternion() * FRotator(0.f, Place.Yaw, 0.f).Quaternion() * Place.Turn;
-	const FTransform At(Turned, Pivot - Turned.RotateVector(Place.Middle * Place.Scale), FVector(Place.Scale));
+	const double Scale = GetScale(Index);
+	const FTransform At(Turned, Pivot - Turned.RotateVector(Place.Middle * Scale), FVector(Scale));
 	for (UStaticMeshComponent* Piece : Place.Pieces)
 	{
 		Piece->SetRelativeTransform(At);
@@ -422,7 +429,7 @@ void ATradeGoodsStage::Tick(float DeltaSeconds)
 	if (SinceStreaming > 1.f && !Camera->ShowOnlyComponents.IsEmpty())
 	{
 		SinceStreaming = 0.f;
-		IStreamingManager::Get().AddViewInformation(Camera->GetComponentLocation(), PictureSize, 2.f * PictureSize * CameraDistance / RackWidth,
+		IStreamingManager::Get().AddViewInformation(GetActorLocation() - FVector(StreamDistance, 0.0, 0.0), PictureSize, 2.f * PictureSize * StreamDistance / RackWidth,
 			1.5f, false, 2.f, nullptr, GetWorld());
 	}
 

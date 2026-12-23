@@ -190,6 +190,7 @@ private:
 	bool bSelling = false;
 	bool bToVault = false;
 	bool bTurning = false;     // the mouse holds the chosen thing
+	bool bShowingAsked = false; // the slider and the box are being set by us, not by him
 	float NextGoodsCheck = 0.f;
 	float OfferPause = 0.f;    // the server takes one offer in 0.4 s
 	float AnswerTime = 0.f;    // how long the trader's last words stay
