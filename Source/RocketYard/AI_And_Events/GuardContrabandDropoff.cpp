@@ -80,5 +80,5 @@ void AGuardContrabandDropoff::Interact_Implementation(AController* Interactor)
 
 FText AGuardContrabandDropoff::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("Kacak Esyayi Gardiyana Teslim Et (-Suphe)"));
+	return FText::FromString(TEXT("[E] Kacak Esyayi Gardiyana Teslim Et (-Suphe)"));
 }

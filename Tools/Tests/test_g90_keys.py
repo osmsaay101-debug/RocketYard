@@ -41,7 +41,7 @@ def look(k, target):
 
 
 def use(k):
-    unreal.RYTestLibrary.call_later(T.pawn(k).get_interaction_component(), "Server_TryInteract", 0.0)
+    unreal.RYTestLibrary.press_use_key(T.pawn(k).get_interaction_component())
 
 
 def beside():

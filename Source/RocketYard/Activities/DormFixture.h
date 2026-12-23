@@ -90,7 +90,7 @@ public:
 	 */
 	static ADormFixture* PaperLookedAtFromSeat(const ACH_Prisoner* Prisoner);
 
-	/** His own machine only, what [E] does for somebody on a bed or a toilet: the paper roll he looks at, else his own seat (get up) */
+	/** His own machine only, what the use keys do for somebody on a bed or a toilet: the paper roll he looks at, else his own seat (get up) */
 	static ADormFixture* UsableFromSeat(const ACH_Prisoner* Prisoner);
 
 	/** G-56, server: uses the roll that belongs to the toilet he sits on */
@@ -102,6 +102,7 @@ public:
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
 	/** Server: off the bed / toilet and onto a free spot beside it */
 	void StandUp(ACH_Prisoner* Prisoner);

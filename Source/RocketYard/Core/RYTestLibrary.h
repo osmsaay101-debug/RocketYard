@@ -18,6 +18,7 @@ class UUserWidget;
 class UWidget;
 class APC_PrisonerController;
 class ACH_Prisoner;
+class UCOMP_PrisonerInteraction;
 
 UCLASS()
 class ROCKETYARD_API URYTestLibrary : public UBlueprintFunctionLibrary
@@ -28,6 +29,10 @@ public:
 	/** Runs "FunctionName Arg1 Arg2 ..." on Target after DelaySeconds (0 = next tick). Object arguments are full path names. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void CallLater(UObject* Target, const FString& Command, float DelaySeconds = 0.f);
+
+	/** G-94, next tick: the use key as the server gets it, [E] or [F], whichever the thing before the prisoner wants */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void PressUseKey(UCOMP_PrisonerInteraction* Hands);
 
 	/** Moves Target to Location (no sweep, so overlaps fire) after DelaySeconds (0 = next tick) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

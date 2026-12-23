@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Core/RYUseKeys.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
@@ -57,7 +58,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("BALIGI TOKATLA (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIGI TOKATLA (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
@@ -203,8 +204,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// G-31: a ball in the hands or at the feet; its key is [G]
-			bool bBallPrompt = false;
+			// G-31: a ball in the hands or at the feet
 			const UCOMP_PrisonerInteraction* Hands = TactilePrisoner ? TactilePrisoner->GetInteractionComponent() : nullptr;
 			if (Hands && !bIsInventoryOpen && !bWorkingStation && (!bShowPrompt || Hands->GetBallCharge() > 0.f))
 			{
@@ -212,23 +212,21 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (!BallPrompt.IsEmpty())
 				{
 					RawPrompt = BallPrompt;
-					bShowPrompt = bBallPrompt = true;
+					bShowPrompt = true;
 					bShowMatRow = false;
 					MatProgress = Hands->GetBallCharge();
 					bForceBarOnly = MatProgress > 0.f;
 				}
 			}
-			if (Txt_InteractKeyLabel)
-			{
-				HudTexts.Set(Txt_InteractKeyLabel, bBallPrompt ? TEXT("G") : TEXT("E"));
-			}
-
 			if (bShowPrompt)
 			{
 				FString TitleStr = RawPrompt.ToString().TrimStartAndEnd();
-				if (TitleStr.StartsWith(TEXT("[E] ")))
+				// G-94: the key cap shows the key the prompt names; one without a key ("Koltuklar Dolu") has no cap
+				const FString Key = RYUseKeys::TakeKeyOff(TitleStr);
+				if (Txt_InteractKeyLabel && InteractKeyBox)
 				{
-					TitleStr = TitleStr.Mid(4);
+					HudTexts.Set(Txt_InteractKeyLabel, Key.ToUpper());
+					InteractKeyBox->SetVisibility(Key.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 				}
 				HudTexts.Set(Txt_InteractPrompt, TitleStr.ToUpper());
 			}

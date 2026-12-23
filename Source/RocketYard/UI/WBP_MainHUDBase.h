@@ -481,6 +481,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_InteractKeyLabel;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> InteractKeyBox;
 
 	// F2-02: top-right island status panel. Quota rows are built from GameState's DailyQuotas (DT_DailyQuotas).
 	UPROPERTY(Transient)

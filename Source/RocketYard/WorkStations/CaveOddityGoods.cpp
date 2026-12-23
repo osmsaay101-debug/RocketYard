@@ -8,6 +8,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Core/RY_PersistTypes.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -666,16 +667,16 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 			Basket->GetCorn(), Basket->GetBasketMost()));
 	}
 	case EGoal::Rack:
-		return FText::FromString(TEXT("[E] BOS SEPETI YERINE KOY"));
+		return RYUseKeys::Line(ERYUse::Hold, TEXT("BOS SEPETI YERINE KOY"));
 	case EGoal::QuotaBox:
 		return FText::FromString(IsBasket() && GetCorn() == 0 ? FString(TEXT("[E] GUNLUK KOTAYI TESLIM ET")) : FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
 	case EGoal::Bed:
 	{
 		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
-		return FText::FromString(FString::Printf(TEXT("[E] KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity));
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity));
 	}
 	default:
-		return FText::FromString(FString::Printf(TEXT("[E] BIRAK: %s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA")
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA")
 			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GOTUR") : TEXT("")));
 	}
 }

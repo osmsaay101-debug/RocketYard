@@ -3,7 +3,7 @@
 // The server drives it from the driver's wish (gas, steering), without physics simulation: three ground traces and one box
 // sweep. The driver's own machine works the same steps out ahead, so that a guest does not feel the delay, and is pulled
 // towards the server's answer. What lies on the bed are the pieces of G-89 themselves, attached to it.
-// G-90: turned sharply at speed it falls onto its side and throws off riders and load; [E] sets it up again.
+// G-90: turned sharply at speed it falls onto its side and throws off riders and load; [F] sets it up again.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -115,10 +115,11 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** [E] on the cab: get in. [E] anywhere while it lies on its side: set it up. Pieces go on and off the bed by themselves (ACaveOddity::UseGoods) */
+	/** [F] on the cab: get in. [F] anywhere while it lies on its side: set it up. Pieces go on and off the bed by themselves (ACaveOddity::UseGoods) */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override;
 
 	/** The tuktuk this prisoner sits in */
 	static ATuktuk* RiddenBy(const ACH_Prisoner* Prisoner);
@@ -138,7 +139,7 @@ public:
 
 	/** Server: the driver's wish. Whatever he sends, the server moves the tuktuk with its own clock and speeds */
 	void ServerWish(ACH_Prisoner* From, uint8 Id, float Gas, float Turn);
-	/** Server: [E] of somebody who sits in it: the driver honks, the other one gets off */
+	/** Server: [E] of somebody who sits in it: the driver honks */
 	void SeatKey(ACH_Prisoner* Rider);
 	/** Server: gets off beside it, on the side with room */
 	void GetOff(ACH_Prisoner* Rider);

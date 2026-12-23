@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Animation/AnimInstance.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
@@ -648,7 +649,7 @@ void ABrakeCart::Interact_Implementation(AController* Interactor)
 	if (!InSeat(0) && FMath::Abs(Motion.Speed) < 260.f)
 	{
 		Who->SitInSeat(Seats[0], ERYSeatPose::Stand);
-		TellRider(Who, TEXT("Fren sende: [E] freni birakir, basili tutunca yavaslatir. [Bosluk] iner."), ENotifySeverity::Info);
+		TellRider(Who, FString::Printf(TEXT("Fren sende: %s freni birakir, basili tutunca yavaslatir. %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
 	}
 }
 
@@ -665,11 +666,7 @@ void ABrakeCart::SeatKey(ACH_Prisoner* Rider, bool bDown)
 	}
 	if (Rider->GetSeat() != Seats[0])
 	{
-		if (!WasUsedNow(Rider->GetController()))
-		{
-			GetOff(Rider);
-		}
-		return;
+		return; // only the one at the brake has something to use
 	}
 	if (Motion.bLocked)
 	{
@@ -729,6 +726,11 @@ ERYHandGesture ABrakeCart::GetHandGesture_Implementation(APawn* Who, const FHitR
 	return IsTipped() || Hit.GetComponent() == BrakeAim ? ERYHandGesture::Pull : ERYHandGesture::None; // heave it up, the brake; else he gets on
 }
 
+ERYUse ABrakeCart::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	return IsTipped() ? ERYUse::Hold : Hit.GetComponent() == BrakeAim ? ERYUse::Use : ERYUse::Ride;
+}
+
 FText ABrakeCart::GetInteractPrompt_Implementation() const
 {
 	const ACH_Prisoner* Me = LocalPrisoner(this);
@@ -739,13 +741,13 @@ FText ABrakeCart::GetInteractPrompt_Implementation() const
 	}
 	if (IsTipped())
 	{
-		return FText::FromString(TEXT("[E] Vagonu Kaldir"));
+		return RYUseKeys::Line(ERYUse::Hold, TEXT("Vagonu Kaldir"));
 	}
 	if (Hit.GetComponent() == BrakeAim)
 	{
-		return FText::FromString(Motion.bLocked ? TEXT("[E] Freni Birak") : TEXT("[E] Freni Cek"));
+		return RYUseKeys::Line(ERYUse::Use, Motion.bLocked ? TEXT("Freni Birak") : TEXT("Freni Cek"));
 	}
-	return InSeat(0) ? FText::GetEmpty() : FText::FromString(TEXT("[E] Frenin Basina Gec"));
+	return InSeat(0) ? FText::GetEmpty() : RYUseKeys::Line(ERYUse::Ride, TEXT("Frenin Basina Gec"));
 }
 
 FText ABrakeCart::HandsPrompt(const ACH_Prisoner* Prisoner)
@@ -754,14 +756,15 @@ FText ABrakeCart::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		if (Prisoner->GetSeat() != Cart->Seats[0])
 		{
-			return FText::FromString(TEXT("[E] Vagondan In"));
+			return RYUseKeys::Line(ERYUse::Ride, TEXT("Vagondan In"));
 		}
+		const FString Off = TEXT("   -   ") + RYUseKeys::Tag(ERYUse::Ride) + TEXT(" In");
 		if (Cart->Motion.bLocked)
 		{
-			return FText::FromString(TEXT("[E] Freni Birak   (Bosluk: in)"));
+			return RYUseKeys::Line(ERYUse::Use, TEXT("Freni Birak") + Off);
 		}
 		const bool bTooFast = FMath::Abs(Cart->Motion.Speed) > Cart->SafeSpeedAhead() * 0.92f;
-		return FText::FromString(bTooFast ? TEXT("[E] VIRAJ! Basili Tut: Fren") : TEXT("[E] Basili Tut: Fren   (Bosluk: in)"));
+		return RYUseKeys::Line(ERYUse::Use, bTooFast ? FString(TEXT("VIRAJ! Basili Tut: Fren")) : TEXT("Basili Tut: Fren") + Off);
 	}
 	const ACaveHopper* Carried = Prisoner ? Cast<ACaveHopper>(Prisoner->GetCarriedActor()) : nullptr;
 	return Carried ? Carried->CarryPrompt() : FText::GetEmpty();
@@ -1151,6 +1154,20 @@ ERYHandGesture ACaveHopper::GetHandGesture_Implementation(APawn* Who, const FHit
 	}
 }
 
+ERYUse ACaveHopper::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	if (Cart && Cart->IsTipped() && Spot.Kind == EHopperPlace::OnCart)
+	{
+		return ERYUse::Hold; // the whole cart
+	}
+	switch (UseFor(Cast<ACH_Prisoner>(Who), Hit.ImpactPoint))
+	{
+	case EUse::Lift: return ERYUse::Hold;
+	case EUse::Ride: return ERYUse::Ride;
+	default:         return ERYUse::Use;
+	}
+}
+
 FText ACaveHopper::GetInteractPrompt_Implementation() const
 {
 	const ACH_Prisoner* Me = LocalPrisoner(this);
@@ -1173,10 +1190,10 @@ FText ACaveHopper::GetInteractPrompt_Implementation() const
 	const FString Load = FString::Printf(TEXT("   (%d/%d)"), LoadNow(), LoadNow() + Room());
 	switch (UseFor(Me, Hit.ImpactPoint))
 	{
-	case EUse::Lift:   return FText::FromString((Spot.Kind == EHopperPlace::OnCart ? TEXT("[E] Hazneyi Sok") : TEXT("[E] Hazneyi Kaldir")) + Load);
-	case EUse::FillIn: return FText::FromString(TEXT("[E] Ganimeti Hazneye At") + Load);
-	case EUse::Steal:  return FText::FromString(TEXT("[E] Hazneden Cal"));
-	case EUse::Ride:   return FText::FromString(TEXT("[E] Vagona Bin") + Load);
+	case EUse::Lift:   return RYUseKeys::Line(ERYUse::Hold, (Spot.Kind == EHopperPlace::OnCart ? TEXT("Hazneyi Sok") : TEXT("Hazneyi Kaldir")) + Load);
+	case EUse::FillIn: return RYUseKeys::Line(ERYUse::Use, TEXT("Ganimeti Hazneye At") + Load);
+	case EUse::Steal:  return RYUseKeys::Line(ERYUse::Use, TEXT("Hazneden Cal"));
+	case EUse::Ride:   return RYUseKeys::Line(ERYUse::Ride, TEXT("Vagona Bin") + Load);
 	default:           return FText::GetEmpty();
 	}
 }
@@ -1313,9 +1330,9 @@ FText ACaveHopper::CarryPrompt() const
 {
 	switch (NextPlace())
 	{
-	case EHopperPlace::OnChute: return FText::FromString(TEXT("[E] Hazneyi Kasaya Bosalt"));
-	case EHopperPlace::OnCart:  return FText::FromString(TEXT("[E] Hazneyi Vagona Tak"));
-	default:                    return FText::FromString(TEXT("[E] Hazneyi Yere Birak"));
+	case EHopperPlace::OnChute: return RYUseKeys::Line(ERYUse::Hold, TEXT("Hazneyi Kasaya Bosalt"));
+	case EHopperPlace::OnCart:  return RYUseKeys::Line(ERYUse::Hold, TEXT("Hazneyi Vagona Tak"));
+	default:                    return RYUseKeys::Line(ERYUse::Hold, TEXT("Hazneyi Yere Birak"));
 	}
 }
 

@@ -30,6 +30,21 @@ enum class ERYHandGesture : uint8
 	None
 };
 
+/** G-94: what using a thing means; Core/RYUseKeys.h says which key that is. Use has to stay the first one: it is what an
+ *  interactable that says nothing about it gets. */
+UENUM(BlueprintType)
+enum class ERYUse : uint8
+{
+	/** a door, a button, a seller, a station */
+	Use,
+	/** a thing goes into the hand or the bag, or is put down again */
+	Take,
+	/** gets on a vehicle, a cart or a seat, and off again */
+	Ride,
+	/** takes hold of something big (a basket, a cart's box), and lets go of it */
+	Hold
+};
+
 UINTERFACE(MinimalAPI, Blueprintable)
 class UInteractableInterface : public UInterface
 {
@@ -51,4 +66,9 @@ public:
 	 *  Asked on the player's own machine (his hands) and on the server (what the others see); it must not change anything. */
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "RocketYard|Interaction")
 	ERYHandGesture GetHandGesture(APawn* Who, const FHitResult& Hit) const;
+
+	/** G-94: what this use would be, so that it answers to one key only. Asked on the player's own machine (his prompt and
+	 *  his keys) and on the server (which does nothing for the wrong key); it must not change anything. */
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable, Category = "RocketYard|Interaction")
+	ERYUse GetUseKind(APawn* Who, const FHitResult& Hit) const;
 };

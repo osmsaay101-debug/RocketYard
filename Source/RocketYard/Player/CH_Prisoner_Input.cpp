@@ -2,6 +2,7 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/Tuktuk.h"
 
+#include "Core/RYUseKeys.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ProximityVoice.h"
@@ -47,7 +48,7 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		}
 		if (ShoveAction)
 		{
-			EnhancedInput->BindAction(ShoveAction, ETriggerEvent::Started, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleShove);
+			EnhancedInput->BindAction(ShoveAction, ETriggerEvent::Started, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleHoldKey);
 		}
 		if (ToolSlot1Action)
 		{
@@ -114,8 +115,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		PlayerInputComponent->BindKey(EKeys::V, IE_Pressed, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStart);
 		PlayerInputComponent->BindKey(EKeys::V, IE_Released, VoiceComponent.Get(), &UCOMP_ProximityVoice::HandleVoicePTTStop);
 		// G-31: balls
-		PlayerInputComponent->BindKey(EKeys::G, IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallPress);
-		PlayerInputComponent->BindKey(EKeys::G, IE_Released, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallRelease);
+		PlayerInputComponent->BindKey(RYUseKeys::BallKey(), IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallPress);
+		PlayerInputComponent->BindKey(RYUseKeys::BallKey(), IE_Released, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallRelease);
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
@@ -212,8 +213,8 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		AddNegate(LookMap, false, true, false);
 
 		Context->MapKey(JumpAction, EKeys::SpaceBar);
-		Context->MapKey(InteractAction, EKeys::E);
-		Context->MapKey(ShoveAction, EKeys::F);
+		Context->MapKey(InteractAction, RYUseKeys::KeyOf(ERYUse::Use));
+		Context->MapKey(ShoveAction, RYUseKeys::KeyOf(ERYUse::Ride));
 		Context->MapKey(ToolSlot1Action, EKeys::One);
 		Context->MapKey(ToolSlot2Action, EKeys::Two);
 		Context->MapKey(ToolSlot3Action, EKeys::Three);

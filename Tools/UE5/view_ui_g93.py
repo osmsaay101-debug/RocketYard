@@ -28,6 +28,9 @@ for _ in range(2):                                                          # th
     if "hud" in ONLY:
         shot("hud_card", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "TUKTUKU SUR", "KeycapE_Txt": "F", "Txt_HudCash": "CEP: $140   |   KASA: $1250"},
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])
+        shot("hud_card_basket", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "AL: MISIR SEPETI (3/20)", "KeycapE_Txt": "F"})
+        shot("hud_card_log", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "AL: ODUN", "KeycapE_Txt": "E"})
+        shot("settings_keys", "/Script/RocketYard.WBP_SettingsPanel", ["Page_Controls"])
         shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "SAFT %40 / %95"})
         shot("hud_iskelet", HUD, ["InteractCard_Ov", "InteractMatRow", "Bar_InteractProgress"], [], {"Txt_InteractPrompt": "ISKELET KUR"})
         shot("hud_fish", HUD, ["FishingGauge_Ov"])

@@ -2956,19 +2956,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Her etkileşim [E] tuşunda. [F] yalnız itme (vurma) için kullanılıyor.
   - **Yapılacak:** Bir ürünü eline alma [E]; araca binme, vagona binme, sepet ve hazne tutma [F]. Hangi etkileşimin hangi tuşta olduğu tek yerde yazılsın; ekrandaki tuş yazıları, inme ve bırakma tuşları oradan gelsin. Sunucu da yanlış tuşla geleni reddetsin. Kapı, düğme ve satıcılar [E] kalır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tuş ayrımı tek yerden geliyor; ekrandaki tuş ile çalışan tuş aynı (otomatik test).
-    - [ ] Binme, inme, tutma ve bırakma [F] ile; eline alma [E] ile (otomatik test).
+    - [x] Derleme geçiyor.
+    - [x] Tuş ayrımı tek yerden geliyor; ekrandaki tuş ile çalışan tuş aynı (otomatik test).
+    - [x] Binme, inme, tutma ve bırakma [F] ile; eline alma [E] ile (otomatik test).
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod, otomatik test (`RocketYard.UseKeys`) ve resimler (`docs/img/g94`) tamam; oyunda denenmedi. Maden arabası ile haznenin tuşları testte yok, aynı tablodan geliyor.
+  - Not: Tablo `Core/RYUseKeys.h` içinde. [F]: tuktuk (sür, yanına otur, in, kaldır), maden arabası (kaldır, frenin başına geç, bin, in), hazne (kaldır, sök, tak, boşalt, bırak), mısır sepeti (al, bırak, kasaya koy, yerine koy), eski vagon, yatak, tuvalet ve roket sandalyesine oturma. [E]: ürün, eşya ve sandalyeyi ele alma, kapı, düğme, satıcı, korna, fren, hazneye ürün koyma. Önünde binilecek ya da tutulacak bir şey yoksa [F] eskisi gibi iter. [Boşluk] ile inmek de duruyor.
 
 - [ ] **G-95** Futbol topu ele alınabilsin, topa vurmak enerji harcasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/COMP_Stamina.*`.
   - **Sorun:** Futbol topu yalnız tekmeleniyor, ele alınamıyor. Topa vurmak enerji harcamıyor.
   - **Yapılacak:** Futbol topu [E] ile ele alınsın, atılabilsin ve bırakılabilsin. Topa vurunca enerjiyi sunucu düşsün; miktar öbür enerji ayarlarının yanında dursun.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Futbol topu [E] ile ele geliyor, vuruş enerji düşürüyor, enerji bitince vurulamıyor (otomatik test).
+    - [x] Derleme geçiyor.
+    - [x] Futbol topu [E] ile ele geliyor, vuruş enerji düşürüyor, enerji bitince vurulamıyor (otomatik test).
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod ve otomatik test (`RocketYard.UseKeys`) tamam; oyunda denenmedi.
+  - Not: Vuruşun enerjisi `COMP_Stamina` içindeki `KickCost` (8). Vuruş ve atış [G] tuşunda.
 
 - [ ] **G-96** Ana menüde "Yeni Oyun" ve "Kayıtlı Oyunlar" — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`, `Core/RY_SaveSubsystem.*`, `Core/GM_PrisonIsland.cpp`.

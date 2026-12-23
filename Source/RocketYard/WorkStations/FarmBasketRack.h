@@ -1,4 +1,4 @@
-// Rocket Yard - G-78: the bench in the farm shed with the piles of empty corn baskets. [E] takes one, [E] with an empty one puts it back.
+// Rocket Yard - G-78: the bench in the farm shed with the piles of empty corn baskets. [F] takes one, [F] with an empty one puts it back.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -24,6 +24,7 @@ public:
 
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
+	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYUse::Hold; }
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Farming") TObjectPtr<UStaticMeshComponent> Bench;
