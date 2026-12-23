@@ -836,6 +836,8 @@ private:
 	void TickMowing(float DeltaSeconds);
 	void RegrowServer(double Now);
 	void PlayCut(const FVector& At, const FVector& Way);
+	/** What will fall and fly later is there from the start, hidden: the first cut waits for nothing */
+	void MakeMowingPools();
 	/** The sickle next to this place: the way the corn falls, and seconds until its blade is there. False: none */
 	bool FindSickle(const FVector& At, FVector& Way, float& After) const;
 	template <typename F> void EachPlaceNear(const FVector& At, float Reach, F Do) const;

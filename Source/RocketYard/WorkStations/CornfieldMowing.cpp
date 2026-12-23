@@ -288,19 +288,41 @@ bool ADenseCornfieldManager::FindSickle(const FVector& At, FVector& Way, float& 
 	return true;
 }
 
-void ADenseCornfieldManager::Topple(const FTransform& Stood)
+void ADenseCornfieldManager::MakeMowingPools()
 {
-	if (!URYTactileFX::ShowsCosmetics(this) || !ToppledISM)
+	Toppled.Reset();
+	FlyingCobs.Reset();
+	FreeStubble.Reset();
+	GrowingPlaces.Reset();
+	NextToppled = 0;
+	auto Hide = [](UInstancedStaticMeshComponent* C, int32 Count)
+	{
+		TArray<FTransform> Hidden;
+		Hidden.Init(RYMowing::Nowhere, Count);
+		C->ClearInstances();
+		C->AddInstances(Hidden, false, true);
+	};
+	if (!URYTactileFX::ShowsCosmetics(this))
 	{
 		return;
 	}
+	Toppled.SetNum(RYMowing::MostToppled);
+	FlyingCobs.SetNum(RYMowing::MostCobs);
+	Hide(ToppledISM, Toppled.Num());
+	Hide(FlyingCobISM, FlyingCobs.Num());
+	constexpr int32 FirstStubble = 64;
+	Hide(StubbleISM, FirstStubble);
+	for (int32 i = 0; i < FirstStubble; ++i)
+	{
+		FreeStubble.Add(i);
+	}
+}
+
+void ADenseCornfieldManager::Topple(const FTransform& Stood)
+{
 	if (Toppled.Num() == 0)
 	{
-		Toppled.SetNum(RYMowing::MostToppled);
-		TArray<FTransform> Hidden;
-		Hidden.Init(RYMowing::Nowhere, Toppled.Num());
-		ToppledISM->ClearInstances();
-		ToppledISM->AddInstances(Hidden, false, true);
+		return;
 	}
 	FToppled& One = Toppled[NextToppled];
 	NextToppled = (NextToppled + 1) % Toppled.Num();
@@ -338,17 +360,9 @@ void ADenseCornfieldManager::PlayCut(const FVector& At, const FVector& Way)
 
 void ADenseCornfieldManager::Multicast_CobsFly_Implementation(ACH_Prisoner* To, FVector_NetQuantize From, uint8 Cobs)
 {
-	if (!To || !URYTactileFX::ShowsCosmetics(this) || !FlyingCobISM)
+	if (!To)
 	{
 		return;
-	}
-	if (FlyingCobs.Num() == 0)
-	{
-		FlyingCobs.SetNum(RYMowing::MostCobs);
-		TArray<FTransform> Hidden;
-		Hidden.Init(RYMowing::Nowhere, FlyingCobs.Num());
-		FlyingCobISM->ClearInstances();
-		FlyingCobISM->AddInstances(Hidden, false, true);
 	}
 	int32 Left = FMath::Min<int32>(Cobs, 12);
 	for (FFlyingCob& One : FlyingCobs)
@@ -511,12 +525,6 @@ FString ADenseCornfieldManager::Debug_Grow(int32 Seed)
 	FieldSeed = Seed;
 	bBuiltInstances = false;
 	Mown.Reset();
-	FreeStubble.Reset();
-	GrowingPlaces.Reset();
-	Toppled.Reset();
-	NextToppled = 0;
-	StubbleISM->ClearInstances();
-	ToppledISM->ClearInstances();
 	BuildCornfieldInstances();
 	SpawnInteractiveFieldActorsServer();
 	int32 Ripe = 0;

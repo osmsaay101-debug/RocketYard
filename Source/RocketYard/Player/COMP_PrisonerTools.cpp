@@ -68,7 +68,7 @@ namespace RYPrisonerTools
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 15.f, -15.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Sickle (G-85): the same; one hand
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(28.f, 15.f, -12.5f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Sickle (G-85): the same; one hand
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).

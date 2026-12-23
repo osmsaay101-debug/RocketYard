@@ -30,10 +30,10 @@ namespace
 	};
 	const FSwingKey SwingKeys[] = {
 		{ 0.00f,  20.f,  68.f,   0.f, FVector(0.0, 0.0, 0.0) },
-		{ 0.14f,  74.f,  22.f,  12.f, FVector(-8.0, 10.0, 3.0) },   // drawn back to the right
-		{ 0.30f,   2.f, -14.f,   2.f, FVector(8.0, -9.0, 0.5) },    // level before him: it meets the corn
-		{ 0.42f, -50.f,  -8.f,  -8.f, FVector(1.0, -25.0, -0.5) },
-		{ 0.54f, -72.f,   8.f, -16.f, FVector(-7.0, -29.0, 2.0) },  // swung out to the left
+		{ 0.14f,  58.f,  44.f,  10.f, FVector(-5.0, 6.0, 4.0) },    // drawn back to the right
+		{ 0.30f,   4.f,  14.f,   0.f, FVector(8.0, -8.0, 1.5) },    // before him: it meets the corn. Its face stays turned up to his eyes
+		{ 0.42f, -46.f,  16.f,  -6.f, FVector(2.0, -23.0, 0.5) },
+		{ 0.54f, -66.f,  24.f, -12.f, FVector(-5.0, -27.0, 2.0) },  // swung out to the left
 		{ 0.68f, -14.f,  58.f,  -7.f, FVector(-2.0, -9.0, 3.5) },   // back, the blade up
 		{ 0.80f,  20.f,  68.f,   0.f, FVector(0.0, 0.0, 0.0) },
 	};
@@ -255,6 +255,11 @@ FVector UCOMP_Sickle::GetLeftHandSway() const
 	// Out of the blade's way while it comes, then it sweeps the falling stalks aside
 	const float Away = FMath::Square(FMath::Sin(UE_PI * FMath::Clamp((Swing - 0.10f) / 0.62f, 0.f, 1.f)));
 	return FVector(-3.0, -9.0, 5.0) * Away;
+}
+
+void UCOMP_Sickle::Debug_Own()
+{
+	Prisoner()->GetStashComponent()->bHasSickle = true;
 }
 
 FString UCOMP_Sickle::Debug_Say() const

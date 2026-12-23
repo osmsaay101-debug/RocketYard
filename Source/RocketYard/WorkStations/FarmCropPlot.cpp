@@ -2372,6 +2372,7 @@ void ADenseCornfieldManager::BuildCornfieldInstances()
 	{
 		CornIsCut.Init(0u, Places.Num() / 32 + 1);
 	}
+	MakeMowingPools();
 	ShowCutCorn(true);
 }
 

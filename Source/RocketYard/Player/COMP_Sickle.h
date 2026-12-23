@@ -59,6 +59,7 @@ protected:
 	virtual void MakeParts() override {}
 	virtual void UpdateFeel(float DeltaSeconds) override;
 	virtual void AddViewMotion(FVector& Move, FRotator& Turn) const override {}
+	virtual void Debug_Own() override;
 	virtual FString Debug_Say() const override;
 
 private:
