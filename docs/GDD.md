@@ -53,9 +53,9 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 ## 3. Değerli Buluntu, Şüphe Barı ve Dedektör Mini-Oyunu
 Çalışırken nadir/değerli bir eşya çıktığında oyuncu anlık karar verir:
 1. **Gardiyana Teslim Et:** Oyuncunun **Şüphe Barı** azalır ve günlük kotaya katkı sağlar.
-2. **Çal / Sakla:** Eşya gizli zulaya alınır. Akşam köprüden Mini Koğuş Adası'na geçerken **Dedektör Kontrolü** başlar:
+2. **Çal / Sakla:** Eşya bel çantasına (kaçak zula, 5 göz) girer; doluysa yere düşer. Normal eşyalar çantaya girmez, elde ya da tuktukta taşınır (2026-12-23, G-77). Akşam köprüden Mini Koğuş Adası'na geçerken **Dedektör Kontrolü** başlar:
    - *Karar (2026-12-15, K2):* ibreli mini oyun yok. X-ray kapısı **anında** karar verir: açıkta kaçak varsa alarm çalar, mala el konur, şüphe +%25 artar ve yakındaki gardiyan uyarılır.
-   - Kaçağı geçirmenin dört yolu var: **X-ray'e dayanıklı çanta**, kaçağı **balığın içine saklamak**, köprüden **korkuluğun üstünden atmak** ve **sigortayı indirip** X-ray'i kapatmak (sabotaj).
+   - Kaçağı geçirmenin üç yolu var (balığın içine saklamak 2026-12-23'te kaldırıldı): **X-ray'e dayanıklı çanta**, köprüden **korkuluğun üstünden atmak** ve **sigortayı indirip** X-ray'i kapatmak (sabotaj).
 
 ---
 

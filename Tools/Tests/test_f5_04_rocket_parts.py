@@ -32,7 +32,7 @@ def site(k):
 
 def stash_ids(p):
     st = p.get_stash_component()
-    return [str(i.item_id) for i in st.get_editor_property("secret_stash")] + [str(i.item_id) for i in st.get_editor_property("legal_basket")]
+    return [str(i.item_id) for i in st.get_editor_property("secret_stash")]
 
 
 def s_setup():

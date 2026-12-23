@@ -109,7 +109,7 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
 	int32 FloorIndex = 1;
 
-	/** If true, each timber piece costs 1 Wood from the prisoner's LegalBasket. */
+	/** If true, each timber piece costs 1 Wood the prisoner holds or that lies round him. */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|MineShaft")
 	bool bRequireWoodFromBasket = true;
 

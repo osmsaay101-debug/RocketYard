@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
 #include "Core/RocketYardTypes.h"
+#include "Core/RY_PersistTypes.h"
 #include "RYTestLibrary.generated.h"
 
 class APrisonMiniGameActor;
@@ -14,6 +15,7 @@ class APrisonMiniGameActor;
  * guard, so the test exercises the same network path as real input. Does nothing in Shipping builds.
  */
 class UUserWidget;
+class UWidget;
 class APC_PrisonerController;
 class ACH_Prisoner;
 
@@ -89,6 +91,14 @@ public:
 	/** F7-08 (server): drops Item at Location the way a prisoner's drop does (replicated pickup) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* DropItemForTest(UObject* WorldContext, const FInventoryItemData& Item, FVector Location);
+
+	/** G-77 (server): he comes back with this basket and secret stash, as from a save written before; returns what would be saved now */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FRYPrisonerRecord RestoreOldBagForTest(ACH_Prisoner* Prisoner, const TArray<FInventoryItemData>& Basket, const TArray<FInventoryItemData>& Stash);
+
+	/** G-77: the left mouse button goes down on From and up on To (none: the corner of Target), on the next tick */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void DragOn(UUserWidget* Target, UWidget* From, UWidget* To);
 
 	/**
 	 * G-61: a real prisoner's body with something in its hands, as the others see it (for pictures). What: a row of DT_CaveOddities,

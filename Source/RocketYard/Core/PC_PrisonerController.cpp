@@ -83,9 +83,14 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 	}
 	else
 	{
-		Prisoner->GetStashComponent()->AddContrabandItem(Item);
-		Prisoner->GetStashComponent()->AddSuspicion(10.f);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Esya calindi ve gizli zulaya eklendi!")), ENotifySeverity::Success);
+		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+		const bool bFits = Stash->HasRoomFor(Item);
+		Stash->AddContrabandItem(Item); // G-77: a full belt bag lets it fall and says so
+		if (bFits)
+		{
+			Stash->AddSuspicion(10.f);
+			Client_ShowStatusMessage(FText::FromString(TEXT("Esya calindi, artik bel cantanda!")), ENotifySeverity::Success);
+		}
 	}
 }
 

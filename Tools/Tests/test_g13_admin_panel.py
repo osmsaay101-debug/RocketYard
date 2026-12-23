@@ -93,7 +93,7 @@ def cheat_label(p):
 
 
 def basket(st):
-    return [(str(i.item_id), i.quantity, i.slot_index) for i in st.get_editor_property("legal_basket")]
+    return [(str(i.item_id), i.quantity, i.slot_index) for i in st.get_editor_property("secret_stash")]
 
 
 def furnace():

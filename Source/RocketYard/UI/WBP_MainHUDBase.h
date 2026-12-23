@@ -213,12 +213,6 @@ private:
 	UFUNCTION()
 	void HandleSplitCancelClicked();
 
-	UFUNCTION()
-	void HandleFishGutClicked();
-
-	UFUNCTION()
-	void HandleFishCancelClicked();
-
 	// Pause & Settings Menu Callbacks
 	UFUNCTION()
 	void HandlePauseResumeClicked();
@@ -303,8 +297,9 @@ private:
 	void BuildLayout_StatusTop(class UCanvasPanel* Canvas);
 	void BuildLayout_CenterPrompts(class UCanvasPanel* Canvas);
 	void BuildLayout_InventoryWindow(class UCanvasPanel* Canvas);
+	/** G-77: one more slot at the end of the belt bag's grid */
+	void AddBagCell();
 	void BuildLayout_SplitPopup(class UCanvasPanel* Canvas);
-	void BuildLayout_FishPopup(class UCanvasPanel* Canvas);
 	void BuildLayout_DragGhost(class UCanvasPanel* Canvas);
 	void BuildLayout_PauseAndSettings(class UCanvasPanel* Canvas);
 	void BuildLayout_UpgradeWindow(class UCanvasPanel* Canvas);
@@ -334,17 +329,15 @@ private:
 	UTexture2D* ResolveItemIcon(const FInventoryItemData& Item) const;
 	UCOMP_PrisonerStash* GetOwningPrisonerStash() const;
 
-	bool FindSlotUnderScreenPos(const FVector2D& ScreenPos, bool& OutIsContraband, int32& OutSlotIndex) const;
+	bool FindSlotUnderScreenPos(const FVector2D& ScreenPos, int32& OutSlotIndex) const;
 	bool IsScreenPosInsideInventoryCard(const FVector2D& ScreenPos) const;
-	void StartDraggingStack(bool bIsContraband, int32 SlotIndex, int32 Quantity, const FInventoryItemData& Item, bool bHoldMode, const FVector2D& ScreenPos);
+	void StartDraggingStack(int32 SlotIndex, int32 Quantity, const FInventoryItemData& Item, bool bHoldMode, const FVector2D& ScreenPos);
 	void UpdateDragGhostPosition(const FVector2D& ScreenPos);
 	void CompleteDragAtScreenPos(const FVector2D& ScreenPos);
 	void CancelActiveDrag();
-	void OpenSplitPopup(bool bIsContraband, int32 SlotIndex, const FInventoryItemData& Item);
+	void OpenSplitPopup(int32 SlotIndex, const FInventoryItemData& Item);
 	void CloseSplitPopup();
 	void UpdateSplitPopupLabels();
-	void OpenFishActionPopup(int32 SlotIndex, const FInventoryItemData& Item);
-	void CloseFishActionPopup();
 	void RefreshSettingsMenuLabels();
 	void TrackInventoryChangesForLootPop(UCOMP_PrisonerStash* Stash);
 	void TriggerLootPopup(const FInventoryItemData& Item, int32 AddedQty);
@@ -432,18 +425,11 @@ private:
 	bool bHasMovedBeyondClickThreshold = false;
 	FVector2D DragStartScreenPos = FVector2D::ZeroVector;
 	FInventoryItemData DraggedItemSnapshot;
-	bool bDragSourceContraband = false;
 	int32 DragSourceSlot = -1;
 	int32 DragQuantity = 0;
 
-	// Fish Gut Action Popup State
-	bool bIsFishPopupOpen = false;
-	int32 FishActionSlot = -1;
-	FInventoryItemData FishActionItemData;
-
 	// Split Popup State
 	bool bIsSplitPopupOpen = false;
-	bool bSplitSourceContraband = false;
 	int32 SplitSourceSlot = -1;
 	int32 SplitMaxQuantity = 1;
 	int32 SplitSelectedQuantity = 1;
@@ -597,13 +583,10 @@ private:
 	TObjectPtr<UWidget> InvCardRoot;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_LegalHeaderCount;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_ContrabandHeaderCount;
 
 	UPROPERTY(Transient)
-	TArray<FInventorySlotWidgets> LegalSlots;
+	TObjectPtr<UUniformGridPanel> BagGrid;
 
 	UPROPERTY(Transient)
 	TArray<FInventorySlotWidgets> ContrabandSlots;
@@ -633,19 +616,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<USlider> Slider_SplitAmount;
-
-	// Fish Gutting & Smuggling Action Popup Widgets
-	UPROPERTY(Transient)
-	TObjectPtr<UBorder> FishPopupRoot;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_FishPopupTitle;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_FishPopupHint;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> Btn_FishGut;
 
 	// Pause & Settings Overlay Widgets
 	UPROPERTY(Transient)

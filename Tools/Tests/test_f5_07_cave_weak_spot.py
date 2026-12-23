@@ -52,11 +52,7 @@ def client_vein(n):
 
 
 def stone_count(p):
-    n = 0
-    for it in p.get_stash_component().get_editor_property("legal_basket"):
-        if str(it.item_id) == "Stone":
-            n += it.quantity
-    return n
+    return p.get_stash_component().count_item(False, "Stone")
 
 
 def go_to_vein(key):

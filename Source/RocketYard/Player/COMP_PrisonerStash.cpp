@@ -63,7 +63,6 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	// F1-12: Stash arrays and personal cash replicate strictly to owning client (COND_OwnerOnly)
-	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, LegalBasket, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, SecretStash, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_PrisonerStash, PersonalBlackMarketCoins, COND_OwnerOnly);
 	DOREPLIFETIME(UCOMP_PrisonerStash, SuspicionLevel);
@@ -81,42 +80,21 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInsideCave);
 }
 
-int32 UCOMP_PrisonerStash::FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots)
-{
-	TSet<int32> Used;
-	for (const FInventoryItemData& It : Items)
-	{
-		if (It.SlotIndex >= 0 && It.SlotIndex < MaxSlots)
-		{
-			Used.Add(It.SlotIndex);
-		}
-	}
-	for (int32 i = 0; i < MaxSlots; ++i)
-	{
-		if (!Used.Contains(i))
-		{
-			return i;
-		}
-	}
-	return -1;
-}
-
 bool UCOMP_PrisonerStash::HasRoomFor(const FInventoryItemData& Item) const
 {
 	if (ACaveOddity::IsGoods(Item))
 	{
 		return true; // G-89: into the hands or before his feet
 	}
-	const bool bLegal = Item.Category == EItemCategory::LegalQuota;
-	const TArray<FInventoryItemData>& Items = bLegal ? LegalBasket : SecretStash;
-	return Items.Num() < (bLegal ? MaxLegalSlots : MaxContrabandSlots)
-		|| Items.ContainsByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; });
+	return SecretStash.Num() < MaxContrabandSlots
+		|| SecretStash.ContainsByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; });
 }
 
-void UCOMP_PrisonerStash::EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots)
+void UCOMP_PrisonerStash::EnsureValidSlots()
 {
+	const int32 MaxSlots = GetBagSlots();
 	TSet<int32> Used;
-	for (FInventoryItemData& It : Items)
+	for (FInventoryItemData& It : SecretStash)
 	{
 		if (It.SlotIndex >= 0 && It.SlotIndex < MaxSlots && !Used.Contains(It.SlotIndex))
 		{
@@ -127,7 +105,7 @@ void UCOMP_PrisonerStash::EnsureValidSlotIndices(TArray<FInventoryItemData>& Ite
 			It.SlotIndex = -1;
 		}
 	}
-	for (FInventoryItemData& It : Items)
+	for (FInventoryItemData& It : SecretStash)
 	{
 		if (It.SlotIndex < 0)
 		{
@@ -144,10 +122,10 @@ void UCOMP_PrisonerStash::EnsureValidSlotIndices(TArray<FInventoryItemData>& Ite
 	}
 }
 
-const FInventoryItemData* UCOMP_PrisonerStash::FindItemAtSlot(bool bIsContraband, int32 SlotIndex) const
+const FInventoryItemData* UCOMP_PrisonerStash::FindItemAtSlot(int32 SlotIndex) const
 {
-	const TArray<FInventoryItemData>& Items = bIsContraband ? SecretStash : LegalBasket;
-	const int32 MaxSlots = bIsContraband ? MaxContrabandSlots : MaxLegalSlots;
+	const TArray<FInventoryItemData>& Items = SecretStash;
+	const int32 MaxSlots = GetBagSlots();
 	if (SlotIndex < 0 || SlotIndex >= MaxSlots)
 	{
 		return nullptr;
@@ -162,7 +140,7 @@ const FInventoryItemData* UCOMP_PrisonerStash::FindItemAtSlot(bool bIsContraband
 		}
 	}
 
-	// Fallback for any legacy item with SlotIndex == -1
+	// An item without a slot, or whose slot is gone since the bag got smaller: the same free slot EnsureValidSlots will give it
 	int32 FallbackSlot = 0;
 	TSet<int32> ExplicitUsed;
 	for (const FInventoryItemData& It : Items)
@@ -174,7 +152,7 @@ const FInventoryItemData* UCOMP_PrisonerStash::FindItemAtSlot(bool bIsContraband
 	}
 	for (const FInventoryItemData& It : Items)
 	{
-		if (It.SlotIndex < 0)
+		if (It.SlotIndex < 0 || It.SlotIndex >= MaxSlots)
 		{
 			while (ExplicitUsed.Contains(FallbackSlot))
 			{
@@ -197,37 +175,13 @@ void UCOMP_PrisonerStash::AddLegalItem(const FInventoryItemData& NewItem)
 		return;
 	}
 
-	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner()); Prisoner && ACaveOddity::IsGoods(NewItem))
+	if (ACaveOddity::IsGoods(NewItem))
 	{
-		ACaveOddity::GiveGoods(Prisoner, NewItem); // G-89: no goods in the bag, every one is a piece to carry
-		return;
-	}
-
-	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
-
-	const bool bAllowStacking = (NewItem.HiddenContrabandId == NAME_None);
-	if (bAllowStacking)
-	{
-		for (FInventoryItemData& Existing : LegalBasket)
-		{
-			if (Existing.ItemId == NewItem.ItemId && Existing.HiddenContrabandId == NAME_None)
-			{
-				Existing.Quantity += FMath::Max(1, NewItem.Quantity);
-				return;
-			}
-		}
-	}
-
-	FInventoryItemData Copy = NewItem;
-	Copy.Quantity = FMath::Max(1, Copy.Quantity);
-	Copy.SlotIndex = FindFirstFreeSlotIndex(LegalBasket, MaxLegalSlots);
-	if (Copy.SlotIndex >= 0)
-	{
-		LegalBasket.Add(Copy);
+		ACaveOddity::GiveGoods(Cast<ACH_Prisoner>(GetOwner()), NewItem); // G-89: every one is a piece to carry
 	}
 	else
 	{
-		DropOverflow(Copy, false);
+		PutInBag(NewItem, false);
 	}
 }
 
@@ -240,7 +194,7 @@ void UCOMP_PrisonerStash::TellOwner(const FString& Message, ENotifySeverity Seve
 	}
 }
 
-void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item, bool bContraband)
+void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item)
 {
 	AActor* OwnerActor = GetOwner();
 	UWorld* World = GetWorld();
@@ -254,11 +208,11 @@ void UCOMP_PrisonerStash::DropOverflow(const FInventoryItemData& Item, bool bCon
 	const FVector SpawnLoc = OwnerActor->GetActorLocation() + OwnerActor->GetActorForwardVector() * 70.f;
 	if (AItemPickupActor* Pickup = World->SpawnActor<AItemPickupActor>(AItemPickupActor::StaticClass(), SpawnLoc, FRotator::ZeroRotator, SpawnParams))
 	{
-		Pickup->InitDroppedItem(Item, bContraband, OwnerActor->GetActorForwardVector() * 60.f);
+		Pickup->InitDroppedItem(Item, true, OwnerActor->GetActorForwardVector() * 60.f);
 	}
 
 	const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-	TellOwner(FString::Printf(TEXT("%s dolu! Yere dustu: %s x%d"), bContraband ? TEXT("Gizli zula") : TEXT("Sepet"), *Label, Item.Quantity), ENotifySeverity::Warning);
+	TellOwner(FString::Printf(TEXT("Bel cantan dolu! Yere dustu: %s x%d"), *Label, Item.Quantity), ENotifySeverity::Warning);
 }
 
 void UCOMP_PrisonerStash::EquipOxygenTank()
@@ -300,15 +254,19 @@ int32 UCOMP_PrisonerStash::CountItem(bool bContraband, FName ItemId) const
 	{
 		return InfiniteItemCount;
 	}
+	if (!bContraband)
+	{
+		return ACaveOddity::CountGoods(Cast<ACH_Prisoner>(GetOwner()), ItemId, GoodsReach);
+	}
 	int32 Total = 0;
-	for (const FInventoryItemData& Item : bContraband ? SecretStash : LegalBasket)
+	for (const FInventoryItemData& Item : SecretStash)
 	{
 		if (Item.ItemId == ItemId)
 		{
 			Total += FMath::Max(1, Item.Quantity);
 		}
 	}
-	return Total + (bContraband ? 0 : ACaveOddity::CountGoods(Cast<ACH_Prisoner>(GetOwner()), ItemId, GoodsReach));
+	return Total;
 }
 
 int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
@@ -323,7 +281,12 @@ int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
 		return Count;
 	}
 
-	TArray<FInventoryItemData>& Items = bContraband ? SecretStash : LegalBasket;
+	if (!bContraband)
+	{
+		return ACaveOddity::TakeGoodsFrom(Cast<ACH_Prisoner>(GetOwner()), ItemId, Count, GoodsReach);
+	}
+
+	TArray<FInventoryItemData>& Items = SecretStash;
 	int32 Taken = 0;
 	for (int32 i = Items.Num() - 1; i >= 0 && Taken < Count; --i)
 	{
@@ -343,10 +306,6 @@ int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
 			Items[i].Quantity = Have - Take;
 		}
 	}
-	if (!bContraband && Taken < Count)
-	{
-		Taken += ACaveOddity::TakeGoodsFrom(Cast<ACH_Prisoner>(GetOwner()), ItemId, Count - Taken, GoodsReach);
-	}
 	return Taken;
 }
 
@@ -357,28 +316,34 @@ void UCOMP_PrisonerStash::AddContrabandItem(const FInventoryItemData& NewItem)
 		return;
 	}
 
-	EnsureValidSlotIndices(SecretStash, MaxContrabandSlots);
-
-	for (FInventoryItemData& Existing : SecretStash)
+	if (ACaveOddity::IsGoods(NewItem))
 	{
-		if (Existing.ItemId == NewItem.ItemId)
-		{
-			Existing.Quantity += FMath::Max(1, NewItem.Quantity);
-			return;
-		}
-	}
-
-	FInventoryItemData Copy = NewItem;
-	Copy.Quantity = FMath::Max(1, Copy.Quantity);
-	Copy.SlotIndex = FindFirstFreeSlotIndex(SecretStash, MaxContrabandSlots);
-	if (Copy.SlotIndex >= 0)
-	{
-		SecretStash.Add(Copy);
+		AddLegalItem(NewItem);
 	}
 	else
 	{
-		DropOverflow(Copy, true);
+		PutInBag(NewItem, false);
 	}
+}
+
+void UCOMP_PrisonerStash::PutInBag(const FInventoryItemData& Item, bool bEvenWhenFull)
+{
+	if (FInventoryItemData* Same = SecretStash.FindByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; }))
+	{
+		Same->Quantity += FMath::Max(1, Item.Quantity);
+		return;
+	}
+
+	FInventoryItemData Copy = Item;
+	Copy.Quantity = FMath::Max(1, Copy.Quantity);
+	Copy.SlotIndex = -1;
+	if (SecretStash.Num() >= MaxContrabandSlots && !bEvenWhenFull)
+	{
+		DropOverflow(Copy);
+		return;
+	}
+	SecretStash.Add(Copy);
+	EnsureValidSlots();
 }
 
 void UCOMP_PrisonerStash::AddSuspicion(float Amount)
@@ -417,33 +382,32 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 	{
 		return;
 	}
-	LegalBasket = Record.LegalBasket;
+	// G-77: a save from before can hold nine kinds: they all stay until he takes them out, only nothing new fits
 	SecretStash = Record.SecretStash;
-	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
-	EnsureValidSlotIndices(SecretStash, MaxContrabandSlots);
-	// G-77: saves from before then can hold a fish with contraband inside: it comes out, and nothing is lost
-	for (int32 i = LegalBasket.Num() - 1; i >= 0; --i)
+	EnsureValidSlots();
+	// and a basket as well: its goods lie before him now, the contraband of a stuffed fish comes out
+	for (const FInventoryItemData& Item : Record.LegalBasket)
 	{
-		if (LegalBasket[i].HiddenContrabandId.IsNone())
+		if (ACaveOddity::IsGoods(Item))
 		{
+			AddLegalItem(Item);
 			continue;
 		}
-		FInventoryItemData Hidden;
-		Hidden.ItemId = LegalBasket[i].HiddenContrabandId;
-		Hidden.DisplayName = LegalBasket[i].HiddenContrabandName;
-		Hidden.Category = EItemCategory::Contraband;
-		Hidden.BaseValue = FMath::Max(50, LegalBasket[i].HiddenContrabandValue);
-		Hidden.QuotaValue = 1;
-		Hidden.Quantity = FMath::Max(1, LegalBasket[i].Quantity);
-		LegalBasket.RemoveAt(i);
-		AddContrabandItem(Hidden);
-	}
-	// G-89: goods in the bag of an older save lie before him now
-	TArray<FInventoryItemData> Old;
-	Exchange(Old, LegalBasket);
-	for (const FInventoryItemData& Item : Old)
-	{
-		AddLegalItem(Item);
+		FInventoryItemData Kept = Item;
+		if (!Item.HiddenContrabandId.IsNone())
+		{
+			Kept = FInventoryItemData();
+			Kept.ItemId = Item.HiddenContrabandId;
+			Kept.DisplayName = Item.HiddenContrabandName;
+			Kept.Category = EItemCategory::Contraband;
+			Kept.BaseValue = FMath::Max(50, Item.HiddenContrabandValue);
+			Kept.QuotaValue = 1;
+			Kept.Quantity = Item.Quantity;
+		}
+		if (!Kept.ItemId.IsNone())
+		{
+			PutInBag(Kept, true);
+		}
 	}
 	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
 	SuspicionLevel = FMath::Clamp(Record.Suspicion, 0.f, 100.f);
@@ -563,21 +527,21 @@ void UCOMP_PrisonerStash::Server_DepositToSharedVault_Implementation(int32 Amoun
 	}
 }
 
-void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(bool bIsContraband, int32 FromSlot, int32 ToSlot, int32 QuantityToMove)
+void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(int32 FromSlot, int32 ToSlot, int32 QuantityToMove)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority() || FromSlot == ToSlot)
 	{
 		return;
 	}
 
-	TArray<FInventoryItemData>& Items = bIsContraband ? SecretStash : LegalBasket;
-	const int32 MaxSlots = bIsContraband ? MaxContrabandSlots : MaxLegalSlots;
+	TArray<FInventoryItemData>& Items = SecretStash;
+	const int32 MaxSlots = GetBagSlots();
 	if (FromSlot < 0 || FromSlot >= MaxSlots || ToSlot < 0 || ToSlot >= MaxSlots)
 	{
 		return;
 	}
 
-	EnsureValidSlotIndices(Items, MaxSlots);
+	EnsureValidSlots();
 
 	int32 FromIdx = INDEX_NONE;
 	int32 ToIdx = INDEX_NONE;
@@ -635,21 +599,20 @@ void UCOMP_PrisonerStash::Server_MoveOrSplitItem_Implementation(bool bIsContraba
 	}
 }
 
-void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(bool bIsContraband, int32 FromSlot, int32 QuantityToDrop)
+void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(int32 FromSlot, int32 QuantityToDrop)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority() || !GetWorld())
 	{
 		return;
 	}
 
-	TArray<FInventoryItemData>& Items = bIsContraband ? SecretStash : LegalBasket;
-	const int32 MaxSlots = bIsContraband ? MaxContrabandSlots : MaxLegalSlots;
-	if (FromSlot < 0 || FromSlot >= MaxSlots)
+	TArray<FInventoryItemData>& Items = SecretStash;
+	if (FromSlot < 0 || FromSlot >= GetBagSlots())
 	{
 		return;
 	}
 
-	EnsureValidSlotIndices(Items, MaxSlots);
+	EnsureValidSlots();
 
 	int32 FromIdx = INDEX_NONE;
 	for (int32 i = 0; i < Items.Num(); ++i)
@@ -698,7 +661,7 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(bool bIsContrab
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
 	if (AItemPickupActor* Pickup = GetWorld()->SpawnActor<AItemPickupActor>(AItemPickupActor::StaticClass(), SpawnLoc, FRotator::ZeroRotator, SpawnParams))
 	{
-		Pickup->InitDroppedItem(DroppedData, bIsContraband, TossVel);
+		Pickup->InitDroppedItem(DroppedData, true, TossVel);
 	}
 
 	if (APawn* OwnerPawn = Cast<APawn>(OwnerActor))
@@ -709,55 +672,6 @@ void UCOMP_PrisonerStash::Server_DropItemFromSlot_Implementation(bool bIsContrab
 			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Yere birakildi: %s x%d"), *Label, DropQty)));
 		}
 	}
-}
-
-void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority())
-	{
-		return;
-	}
-
-	if (FromSlot < 0 || FromSlot >= MaxLegalSlots)
-	{
-		return;
-	}
-
-	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
-
-	int32 FoundIdx = INDEX_NONE;
-	for (int32 i = 0; i < LegalBasket.Num(); ++i)
-	{
-		if (LegalBasket[i].SlotIndex == FromSlot)
-		{
-			FoundIdx = i;
-			break;
-		}
-	}
-
-	if (FoundIdx == INDEX_NONE)
-	{
-		return;
-	}
-
-	const FString IdLower = LegalBasket[FoundIdx].ItemId.ToString().ToLower();
-	const FString NameLower = LegalBasket[FoundIdx].DisplayName.ToString().ToLower();
-	const bool bIsWholeFish = (IdLower == TEXT("fish") || NameLower.Contains(TEXT("uskumru")) || NameLower.Contains(TEXT("mercan"))) && !IdLower.Contains(TEXT("fishmeat"));
-	if (!bIsWholeFish)
-	{
-		return;
-	}
-
-	const int32 CurrentQty = FMath::Max(1, LegalBasket[FoundIdx].Quantity);
-	if (CurrentQty <= 1)
-	{
-		LegalBasket.RemoveAt(FoundIdx);
-	}
-	else
-	{
-		LegalBasket[FoundIdx].Quantity = CurrentQty - 1;
-	}
-	GiveFishInside();
 }
 
 void UCOMP_PrisonerStash::GiveFishInside()
@@ -782,6 +696,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 
 	// Now and then there is a pearl inside
 	const bool bFoundPearl = FMath::FRand() < 0.10f;
+	bool bPearlFits = false;
 	if (bFoundPearl)
 	{
 		FInventoryItemData Pearl;
@@ -790,6 +705,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 		Pearl.Category = EItemCategory::Contraband;
 		Pearl.BaseValue = 120;
 		Pearl.QuotaValue = 2;
+		bPearlFits = HasRoomFor(Pearl);
 		AddContrabandItem(Pearl);
 	}
 
@@ -798,7 +714,7 @@ void UCOMP_PrisonerStash::GiveFishInside()
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
 		{
 			PC->Client_ShowStatusMessage(FText::FromString(bFoundPearl
-				? TEXT("Baligin icinden NADIR INCI cikti! Gizli zulaya eklendi.")
+				? (bPearlFits ? TEXT("Baligin icinden NADIR INCI cikti! Bel cantanda.") : TEXT("Baligin icinden NADIR INCI cikti!"))
 				: TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")), ENotifySeverity::Success);
 		}
 	}

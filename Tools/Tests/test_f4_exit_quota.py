@@ -34,7 +34,7 @@ def stash(p):
 
 
 def basket(p, item):
-    return sum(i.quantity for i in stash(p).get_editor_property("legal_basket") if str(i.item_id) == item)
+    return stash(p).count_item(False, item)
 
 
 def quotas():

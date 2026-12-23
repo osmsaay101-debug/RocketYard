@@ -17,7 +17,7 @@ V = unreal.Vector
 
 def boat(k):
     # actor names differ on the client: the client's copy is the boat at the server boat's place
-    b = sorted(T.actors(0, unreal.PirateBoatBase), key=lambda a: a.get_name())[0]
+    b = S.get("boat") or sorted(T.actors(0, unreal.PirateBoatBase), key=lambda a: a.get_name())[0]
     if k == 0:
         return b
     loc = b.get_actor_location()
@@ -64,9 +64,26 @@ def ps_by_id(k, pid):
     return None
 
 
+def s_night():
+    # trade is aboard only (G-09): tonight's boat has to come in; one that buys diamonds
+    gm = unreal.GameplayStatics.get_game_mode(T.world(0))
+    gm.set_editor_property("phase_timer_frozen", True)
+    for b in T.actors(0, unreal.PirateBoatBase):
+        b.voyage.set_editor_property("arrive_seconds", 2.0)
+    gm.advance_phase()
+    gm.advance_phase()
+    T.log("tonight: %s" % T.gs(0).get_editor_property("active_night_boat_id"))
+
+
+def docked():
+    on = [b for b in T.actors(0, unreal.PirateBoatBase) if b.voyage.is_docked() and b.get_editor_property("is_present")]
+    if on:
+        S["boat"] = on[0]
+    return bool(on)
+
+
 def s_setup():
     b = boat(0)
-    b.set_editor_property("is_present", True)
     b.set_editor_property("player_patience", [])
     S["copy"] = server_copy_of_client()
     T.check("boat on the pier and server copy of the client found", b is not None and S["copy"] is not None)
@@ -76,7 +93,9 @@ def s_setup():
     cs = S["copy"].get_stash_component()
     cs.add_contraband_item(item("Diamond", 3))
     cs.add_contraband_item(item("GoldPouch", 2))
-    S["copy"].set_actor_location(b.get_actor_location() + V(0, 150, 100), False, True)
+    mid = b.voyage.get_boat_location() - b.get_actor_location()  # a step from the trader towards the middle of the deck
+    mid = V(mid.x, mid.y, 0).normal() * 110
+    unreal.RYTestLibrary.move_later(S["copy"], b.get_actor_location() + mid + V(0, 0, 40), 0.0)
 
 
 def s_host_haggles():
@@ -180,6 +199,7 @@ def check_all():
     T.check("sell-all still sells every contraband item", sold(S["all"]) and count(cs, "Diamond") == 0 and count(cs, "GoldPouch") == 0, str(S["all"]))
 
 
-steps = [(3.0, s_setup), (0.5, s_host_haggles), (1.0, check_host), (0.6, s_client_sells_one), (1.2, check_client_sold),
+steps = [(2.0, s_night), ("until", 25.0, docked, "the boat is at the pier"), (1.0, s_setup), (1.5, lambda: T.check("the client stands aboard", boat(0).voyage.is_aboard(S["copy"]))),
+         (0.5, s_host_haggles), (1.0, check_host), (0.6, s_client_sells_one), (1.2, check_client_sold),
          (0.2, s_bad_requests), (0.6, check_bad), (0.2, s_open_window), (0.8, s_click_sell_one), (1.5, check_click), (0.6, s_sell_all), (0.6, check_all)]
 T.run("f5_03_boat_patience", steps)

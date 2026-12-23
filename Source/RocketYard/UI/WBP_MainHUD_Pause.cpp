@@ -220,10 +220,7 @@ void UWBP_MainHUDBase::SetPauseOpen(bool bOpen)
 			}
 			if (Txt_PauseStatStash)
 			{
-				int32 LegalCnt = 0, SecretCnt = 0;
-				for (const FInventoryItemData& It : Stash->LegalBasket) LegalCnt += FMath::Max(1, It.Quantity);
-				for (const FInventoryItemData& It : Stash->SecretStash) SecretCnt += FMath::Max(1, It.Quantity);
-				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), LegalCnt, SecretCnt)));
+				Txt_PauseStatStash->SetText(FText::FromString(FString::Printf(TEXT("%d / %d"), Stash->SecretStash.Num(), UCOMP_PrisonerStash::MaxContrabandSlots)));
 			}
 		}
 	}

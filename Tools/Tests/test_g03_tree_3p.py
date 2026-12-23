@@ -37,7 +37,7 @@ def on_server(k):
 
 def wood(p):
     st = p.get_stash_component()
-    return sum(i.quantity for i in st.get_editor_property("legal_basket") if str(i.item_id) == "Wood")
+    return st.count_item(False, "Wood")
 
 
 def per_tick(dt):
