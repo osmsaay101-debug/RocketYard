@@ -150,7 +150,10 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> DirtMoundMesh;
 
-	/** G-15: the furry back that ploughs through the soil */
+	/** G-81: the whole mole (at its hips); the body, the head and the arms hang on it */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USceneComponent> MolePivot;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> MoleBodyMesh;
 
@@ -159,6 +162,19 @@ public:
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> MoleNoseMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMeshComponent> MoleArmLeftMesh;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMeshComponent> MoleArmRightMesh;
+
+	/** G-81: the hill round it while it stands, and the ridge it pushes along while it dashes */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMesh> OpenHillMesh;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UStaticMesh> PloughedHillMesh;
 
 	/** Visual mesh of the stolen weed/corn the mole shows off (big and bobbing) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
@@ -281,6 +297,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Tests")
 	static AFarmMole* Debug_ForceAmbush(ACH_Prisoner* Victim);
 
+	/** G-81 (pictures): puts this machine's mole into the pose it has Seconds after entering State */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tests")
+	void Debug_Pose(EFarmMoleState State, float Seconds, bool bWithLoot);
+
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
 	EFarmMoleState GetMoleState() const { return MoleState; }
 
@@ -353,6 +373,8 @@ private:
 	// ---- every machine (cosmetic)
 	void OnStateEnteredLocal(bool bFreshChange);
 	void TickCosmetics(float DeltaTime);
+	/** G-81: moves the parts of the model; E: seconds in the state */
+	void PoseMole(float E, float DeltaTime);
 	FLinearColor LootColor() const;
 
 	int32 ShownStateSeq = -1;
@@ -367,6 +389,13 @@ private:
 	/** How far out of the soil (0 under, 1 up) and the squash of being caught, with overshoot */
 	FRYSpring UpSpring;
 	FRYSpring SquashSpring;
+	/** G-81: 0 under the ground .. 1 hips level with it */
+	FRYSpring LiftSpring;
+	float LeanNow = 0.f;
+	float ArmSwingNow = 0.f;
+	float ArmSweepNow = 0.f;
+	FRotator HeadNow = FRotator::ZeroRotator;
+	FRotator ArmNow = FRotator(60.f, 10.f, 0.f);
 	float SqueakTimer = 0.6f;
 	float RustleTimer = 0.f;
 	float DustTimer = 0.f;
