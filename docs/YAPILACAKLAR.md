@@ -2640,9 +2640,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Madene, [E] ile açılan bir kazma geliştirme yeri.
     2. Her seviyede kazılan alan genişler; seviye başına genişlik veri tablosundan okunur.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her seviyede kazılan genişlik ölçülüp yazıldı ve bir öncekinden büyük.
+    - [x] Derleme geçiyor.
+    - [x] Her seviyede kazılan genişlik ölçülüp yazıldı ve bir öncekinden büyük.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan (2026-12-23):**
+    - Kazılan tünelin genişliği, editörde 3 gün düzeninde ölçüldü:
+
+      | Kazma seviyesi | 1 | 2 | 3 | 4 | 5 |
+      | :--- | :--- | :--- | :--- | :--- | :--- |
+      | Tek kişi (42 tünel) | 126 cm | 151 cm | 175 cm | 203 cm | 230 cm |
+      | 4 kişi (52 tünel) | 126 cm | 151 cm | 176 cm | 204 cm | 232 cm |
+
+    - 1. seviyenin vuruşu değişmedi. Artış `DT_ToolUpgrades` tablosundaki `DigWider` sütunundan okunuyor (25'er cm).
+    - Asansör salonunun duvarına kazma tezgâhı kondu (`SM_PickBench`). [E], geliştirme ekranını kazma seçili açar. Çantadaki düğme duruyor.
+    - Geliştirme ekranında kazmanın satırı artık gerçek kazı genişliğini gösteriyor; karşılığı olmayan üç satır kalktı.
+  - ⚠️ Kısmen: oyunda denenmedi (host ve misafir).
 
 - [ ] **G-73** Vagonu itme animasyonu
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/BrakeCart.*`, `Player/RYFirstPersonHands.*`, `Player/RYHandPoses.*`, `Animation/`.

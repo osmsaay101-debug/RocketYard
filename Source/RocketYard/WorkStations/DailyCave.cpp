@@ -160,7 +160,7 @@ ADailyCave::ADailyCave()
 	BenchMesh = Fixed(TEXT("PickBench"), TEXT("SM_PickBench"), RootScene, FVector(-262.f, 352.f, -2.f), -53.f);
 	BenchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PickBenchLight"));
 	BenchLight->SetupAttachment(BenchMesh);
-	BenchLight->SetRelativeLocation(FVector(10.f, 60.f, 165.f));
+	BenchLight->SetRelativeLocation(FVector(14.f, 66.5f, 156.f));
 	BenchLight->SetIntensityUnits(ELightUnits::Candelas);
 	BenchLight->SetIntensity(2.2f);
 	BenchLight->SetAttenuationRadius(300.f);
