@@ -61,7 +61,7 @@ def main():
 
     # Known non-boat utility/material/food/flavor items crafted or consumed in-game
     known_non_boat = {
-        "IronOre", "Iron", "MetalSupport", "Tallow", "FishMeat", "CookedFish", "StuffedFish",
+        "IronOre", "Iron", "MetalSupport", "Tallow", "FishMeat", "CookedFish",
         "OldBoot", "YellowBoot", "FakeContraband", "FoolsDiamond", "CaveDust", "HeliumCanister",
         "SF6Canister", "RubberChicken", "ToiletPlunger", "PrisonRadio",
         "Corn", "Crop", "Mackerel", "Snapper", "TestGold",

@@ -79,7 +79,7 @@ struct ROCKETYARD_API FInventoryItemData
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	int32 SlotIndex = -1;
 
-	/** Optional hidden contraband smuggled inside a StuffedFish (passes X-Ray undetected!) */
+	/** Contraband inside a stuffed fish. Only saves written before G-77 still hold it (UCOMP_PrisonerStash::RestoreFromRecord) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Item")
 	FName HiddenContrabandId = NAME_None;
 

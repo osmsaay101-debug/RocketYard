@@ -16,7 +16,7 @@ class ACH_Prisoner;
  * Physical X-Ray Detector Gate at the Main Island bridge checkpoint.
  * - Powered ON: Instantly alarms if prisoner carries exposed contraband in SecretStash
  *   (confiscates + +25% Suspicion + alerts nearest guard with taser).
- *   Contraband hidden inside a StuffedFish (LegalBasket) or tossed over the railing passes clean!
+ *   Contraband tossed over the railing passes clean!
  * - Powered OFF (via XRayFuseBox sabotage): Any prisoner crosses undetected for ~6.5s.
  */
 UCLASS(Blueprintable)

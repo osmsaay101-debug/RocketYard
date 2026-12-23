@@ -212,12 +212,6 @@ private:
 	void HandleFishGutClicked();
 
 	UFUNCTION()
-	void HandleFishHideContrabandClicked();
-
-	UFUNCTION()
-	void HandleFishExtractContrabandClicked();
-
-	UFUNCTION()
 	void HandleFishCancelClicked();
 
 	// Pause & Settings Menu Callbacks
@@ -652,12 +646,6 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UButton> Btn_FishGut;
 
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> Btn_FishHideContraband;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UButton> Btn_FishExtractContraband;
-
 	// Pause & Settings Overlay Widgets
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> PauseOverlayRoot;
@@ -786,12 +774,6 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UProgressBar>> Bar_UpgNewStats;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_UpgCostWood;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_UpgCostMetal;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_UpgCostCash;

@@ -408,10 +408,9 @@ void UWBP_MainHUDBase::CompleteDragAtScreenPos(const FVector2D& ScreenPos)
 	{
 		const FString IdLow = DraggedItemSnapshot.ItemId.ToString().ToLower();
 		const FString NameLow = DraggedItemSnapshot.DisplayName.ToString().ToLower();
-		const bool bIsStuffedFish = (IdLow == TEXT("stuffedfish") || DraggedItemSnapshot.HiddenContrabandId != NAME_None);
 		const bool bIsWholeFish = (IdLow == TEXT("fish") || NameLow.Contains(TEXT("uskumru")) || NameLow.Contains(TEXT("mercan")))
 			&& !IdLow.Contains(TEXT("fishmeat"));
-		if (bIsWholeFish || bIsStuffedFish)
+		if (bIsWholeFish)
 		{
 			const int32 ClickedSlot = DragSourceSlot;
 			const FInventoryItemData ClickedItem = DraggedItemSnapshot;
