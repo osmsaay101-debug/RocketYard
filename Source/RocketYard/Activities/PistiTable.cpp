@@ -1191,7 +1191,7 @@ void APistiTable::Tick(float DeltaSeconds)
 	const bool bStools = UpdateStools(DeltaSeconds, false);
 
 	// Still: nothing on its way and nobody of this machine sits here
-	bool bBusy = bStools || Steps.Num() > 0 || LocalPlayer() || Now < SettledAt;
+	const bool bBusy = bStools || Steps.Num() > 0 || LocalPlayer() || Now < SettledAt;
 	if (Steps.Num() > 0)
 	{
 		SettledAt = Now + 1.0; // the hands close their gaps after the last step
@@ -1282,6 +1282,23 @@ void APistiTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Act
 		SentTime = GetWorld()->GetTimeSeconds();
 		Tactile->LocalSendChoice(this, SentCard);
 	}
+}
+
+FString APistiTable::GetTestState() const
+{
+	int32 Own = 0, Strange = 0;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		for (const int32 Index : HandZone[i])
+		{
+			(i == LocalSeat ? Own : Strange) += Cards[Index].Id != RYPisti::Closed;
+		}
+		if (i != LocalSeat && IsValid(Sitters[i]) && Sitters[i]->GetTactileComponent())
+		{
+			Strange += Sitters[i]->GetTactileComponent()->GetStationPrivate().Num();
+		}
+	}
+	return FString::Printf(TEXT("%d %d %d %d %d %d %d"), static_cast<int32>(Shown.Phase), LocalSeat, Shown.Turn, Shown.Move, IsMyTurn() ? 1 : 0, Own, Strange);
 }
 
 bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const

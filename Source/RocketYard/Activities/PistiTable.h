@@ -114,6 +114,11 @@ public:
 	int32 SeatOf(const ACH_Prisoner* Prisoner) const;
 	const FPistiShown& GetShown() const { return Shown; }
 
+	/** Tools/Tests/test_g08_pisti.py: "phase seat turn move ready own strange": own = cards of the own hand with a face on this machine,
+	 *  strange = cards of the other players this machine knows (0 on a client) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString GetTestState() const;
+
 protected:
 	/** Time for one card; who let it run out gets the short one until he plays himself again */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Pisti", meta = (ClampMin = "3.0"))
