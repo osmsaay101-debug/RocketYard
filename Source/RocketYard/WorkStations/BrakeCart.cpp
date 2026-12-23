@@ -1358,13 +1358,7 @@ void ACaveHopper::ShowLoad(float DeltaSeconds)
 	Heap->SetVisibility(bAny);
 	Heap->SetRelativeLocation(FVector(0.f, 0.f, Low));
 	Heap->SetRelativeScale3D(FVector(Wide, Wide, 1.f));
-	if (NuggetLooks.Num() == 0)
-	{
-		for (UStaticMeshComponent* C : Nuggets)
-		{
-			NuggetLooks.Add(C->CreateDynamicMaterialInstance(0));
-		}
-	}
+	NuggetLooks.SetNum(MaxNuggets);
 	for (int32 i = 0; i < MaxNuggets; ++i)
 	{
 		const bool bThere = bAny && i < Finds.Num();
@@ -1378,7 +1372,16 @@ void ACaveHopper::ShowLoad(float DeltaSeconds)
 		const float Turn = 2.39996f * i + 0.7f;
 		const float Out = FMath::Sqrt((i + 0.6f) / MaxNuggets);
 		const FVector2D At(FMath::Cos(Turn) * Out * 56.f, FMath::Sin(Turn) * Out * 34.f);
-		Nuggets[i]->SetRelativeLocationAndRotation(FVector(At * Wide, Low + 73.f - 19.f * Out * Out), FRotator(37.f * i, 71.f * i, 23.f * i));
+		Nuggets[i]->SetRelativeLocationAndRotation(FVector(At * Wide, Low + 79.f - 19.f * Out * Out), FRotator((37 * i) % 40 - 20, 71.f * i, (23 * i) % 40 - 20));
+		Nuggets[i]->SetRelativeScale3D(FVector(1.25f)); // seen from beside the cart
+		// G-76: every ore has its own model
+		UStaticMesh* Ore = Cave->GetFindMesh(static_cast<uint8>(Find));
+		if (!NuggetLooks[i] || (Ore && Nuggets[i]->GetStaticMesh() != Ore))
+		{
+			Nuggets[i]->EmptyOverrideMaterials();
+			Nuggets[i]->SetStaticMesh(Ore ? Ore : Nuggets[i]->GetStaticMesh().Get());
+			NuggetLooks[i] = Nuggets[i]->CreateDynamicMaterialInstance(0);
+		}
 		if (NuggetLooks[i])
 		{
 			NuggetLooks[i]->SetVectorParameterValue(TEXT("Color"), Cave->GetFindColor(static_cast<uint8>(Find)));

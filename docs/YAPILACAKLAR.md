@@ -2688,10 +2688,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Gümüş, altın, elmas ve zümrüt için ayrı, detaylı modeller.
     2. Yerdeki parça iki yoldan alınabilir: vagona taşımak ya da cebe, yani bel çantasına (G-77) atmak.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Modeller motordan alınan resimlerde detaylı ve birbirinden ayırt ediliyor.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Modeller motordan alınan resimlerde detaylı ve birbirinden ayırt ediliyor.
+    - [x] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi: hem vagona koyma hem cebe atma.
+  - ⚠️ Kısmen: kullanıcının oyunda denemesi kaldı. İki oyunculu otomatik test 16/16 geçti: [E] ile alıp hazneye koyma ve [SOL TIK] ile cebe atma, host ve misafir. Taş cebe girmez, cep doluysa maden elde kalır.
 
 - [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `UI/WBP_MainHUD_Inventory.cpp`, `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, çantadan ödeme alan yerler.

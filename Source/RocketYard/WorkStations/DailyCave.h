@@ -178,6 +178,8 @@ struct FCaveLuckRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") EItemCategory Category = EItemCategory::Contraband;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") int32 BaseValue = 0;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") FLinearColor Color = FLinearColor::White;
+	/** G-76: what it looks like on the floor, in the hands and on the heap of the cart; origin in the middle */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") TObjectPtr<UStaticMesh> Mesh = nullptr;
 	/** Everybody in the cave hears of it */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") bool bTellEverybody = false;
 };
@@ -267,6 +269,8 @@ public:
 	FInventoryItemData MakeStone(int32 Count) const;
 	bool MakeFind(uint8 Luck, FInventoryItemData& Out) const;
 	FLinearColor GetFindColor(uint8 Luck) const;
+	/** G-76: the model of a find; null without one in the table. Needs no mine in the world: a client can ask before it has arrived */
+	static UStaticMesh* GetFindMesh(uint8 Luck);
 	/** Stone or finds of the cave in somebody's pockets */
 	bool HasCaveLoot(const UCOMP_PrisonerStash* Stash) const;
 

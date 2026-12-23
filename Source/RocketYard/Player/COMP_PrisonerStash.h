@@ -171,6 +171,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
 	void Server_ExtractContrabandFromFish(int32 FishSlot);
 
+	/** G-76: it would find a place in the bag and not fall to the floor */
+	bool HasRoomFor(const FInventoryItemData& Item) const;
+
 	static constexpr int32 MaxLegalSlots = 12;
 	static constexpr int32 MaxContrabandSlots = 9;
 

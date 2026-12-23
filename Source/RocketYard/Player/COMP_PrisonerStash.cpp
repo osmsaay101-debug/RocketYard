@@ -98,6 +98,14 @@ int32 UCOMP_PrisonerStash::FindFirstFreeSlotIndex(const TArray<FInventoryItemDat
 	return -1;
 }
 
+bool UCOMP_PrisonerStash::HasRoomFor(const FInventoryItemData& Item) const
+{
+	const bool bLegal = Item.Category == EItemCategory::LegalQuota;
+	const TArray<FInventoryItemData>& Items = bLegal ? LegalBasket : SecretStash;
+	return Items.Num() < (bLegal ? MaxLegalSlots : MaxContrabandSlots)
+		|| Items.ContainsByPredicate([&Item](const FInventoryItemData& It) { return It.ItemId == Item.ItemId; });
+}
+
 void UCOMP_PrisonerStash::EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots)
 {
 	TSet<int32> Used;
