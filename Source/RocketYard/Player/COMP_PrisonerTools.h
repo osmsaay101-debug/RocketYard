@@ -28,6 +28,12 @@ struct FToolUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ChopPower = 1.f;
 	/** G-82: how many cobs more than at the first level the corn basket holds at this level */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketMore = 0;
+	/** G-92, the rod: how much wider than at the first level the reel's green band is at this level, to each side (share of the whole gauge) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelBandMore = 0.f;
+	/** G-92, the rod: how much likelier than at the first level a rare catch is at this level (0..1) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float RareMore = 0.f;
+	/** G-92, the rod: how many times as fast as at the first level the catch comes in at this level */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelPace = 1.f;
 };
 
 /**
@@ -149,6 +155,10 @@ public:
 	/** G-82: FToolUpgradeRow::ChopPower of this axe level (1 at the first) and ::BasketMore of this basket level (0 at the first) */
 	static float GetChopPower(int32 Level);
 	static int32 GetBasketMore(int32 Level);
+	/** G-92: FToolUpgradeRow::ReelBandMore, ::RareMore (0 at the first) and ::ReelPace (1 at the first) of this rod level */
+	static float GetReelBandMore(int32 Level);
+	static float GetRareMore(int32 Level);
+	static float GetReelPace(int32 Level);
 	/** Server: levels from a save or from before he left */
 	void RestoreLevels(const TArray<int32>& Levels);
 	const TArray<int32>& GetToolLevels() const { return ToolLevels; }
@@ -158,7 +168,6 @@ public:
 	static UStaticMesh* GetToolMesh(int32 ToolIndex, int32 Level);
 	static UStaticMesh* GetReelMesh(int32 Level);
 	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(Pick) - 1) * 0.30f; }
-	float GetFishingSweetSpotBonus() const { return (GetToolLevel(Rod) - 1) * 0.04f; }
 	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(Lamp) - 1) * 0.35f; }
 	/** G-01: the beam's brightness on this screen: a little more per level, and other prisoners' beams dimmer (F7-11) */
 	float GetFlashlightBrightness(bool bOwnBeam) const

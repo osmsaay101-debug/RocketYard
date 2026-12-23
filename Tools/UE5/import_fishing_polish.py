@@ -67,6 +67,14 @@ def build_fish_tension_dial_mat(asset_tools):
     p_danger.set_editor_property("parameter_name", unreal.Name("DangerPct"))
     p_danger.set_editor_property("default_value", 0.0)
 
+    # G-92: the green part, wider with a better rod (AFishingBobber::GetBandLow / GetBandHigh)
+    p_low = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -680, 340)
+    p_low.set_editor_property("parameter_name", unreal.Name("BandLow"))
+    p_low.set_editor_property("default_value", 0.32)
+    p_high = mel.create_material_expression(mat, unreal.MaterialExpressionScalarParameter, -680, 460)
+    p_high.set_editor_property("parameter_name", unreal.Name("BandHigh"))
+    p_high.set_editor_property("default_value", 0.68)
+
     hlsl = """
 // Aligned to 512x288 Dial Frame (pivot at (256, 244) -> UV (0.5, 0.84722))
 float2 p = float2((UV.x - 0.5) * 1.777778, UV.y - 0.847222);
@@ -80,9 +88,9 @@ float t = saturate(1.0 - (rawAng / 3.14159265));
 // Outer Gauge Arc Track: r in [0.515 .. 0.740] (matches 148..213 px out of 288)
 float band = smoothstep(0.505, 0.520, r) * (1.0 - smoothstep(0.730, 0.745, r)) * upper;
 
-// Sweet spot 0.32 .. 0.68
-float slowMask  = 1.0 - smoothstep(0.312, 0.326, t);
-float fastMask  = smoothstep(0.674, 0.688, t);
+// Sweet spot BandLow .. BandHigh
+float slowMask  = 1.0 - smoothstep(BandLow - 0.007, BandLow + 0.007, t);
+float fastMask  = smoothstep(BandHigh - 0.007, BandHigh + 0.007, t);
 float sweetMask = saturate(1.0 - slowMask - fastMask);
 
 // Zone colors
@@ -91,14 +99,14 @@ float3 sweetCol = float3(0.16, 0.78, 0.34);
 float3 fastCol  = float3(0.84, 0.24, 0.14);
 float3 baseCol  = slowCol * slowMask + sweetCol * sweetMask + fastCol * fastMask;
 
-// Crisp gold boundary dividers at 0.32 and 0.68
-float divL = exp(-abs(t - 0.32) * 160.0);
-float divR = exp(-abs(t - 0.68) * 160.0);
+// Crisp gold boundary dividers at both ends of it
+float divL = exp(-abs(t - BandLow) * 160.0);
+float divR = exp(-abs(t - BandHigh) * 160.0);
 baseCol = lerp(baseCol, float3(1.0, 0.86, 0.30), saturate(divL + divR));
 
 // Spotlight glow directly behind active needle angle
 float beam = exp(-abs(t - NeedleVal) * 24.0);
-bool bInSweet = (NeedleVal >= 0.32 && NeedleVal <= 0.68);
+bool bInSweet = (NeedleVal >= BandLow && NeedleVal <= BandHigh);
 float3 activeTint = bInSweet ? float3(0.35, 1.0, 0.55) : float3(1.0, 0.32, 0.20);
 float3 col = baseCol * 0.68 + activeTint * (beam * 0.72);
 
@@ -122,12 +130,16 @@ return float4(col, alpha);
     in_tm = unreal.CustomInput(); in_tm.set_editor_property("input_name", unreal.Name("TimeSec"))
     in_nd = unreal.CustomInput(); in_nd.set_editor_property("input_name", unreal.Name("NeedleVal"))
     in_dg = unreal.CustomInput(); in_dg.set_editor_property("input_name", unreal.Name("DangerPct"))
-    cust.set_editor_property("inputs", [in_uv, in_tm, in_nd, in_dg])
+    in_lo = unreal.CustomInput(); in_lo.set_editor_property("input_name", unreal.Name("BandLow"))
+    in_hi = unreal.CustomInput(); in_hi.set_editor_property("input_name", unreal.Name("BandHigh"))
+    cust.set_editor_property("inputs", [in_uv, in_tm, in_nd, in_dg, in_lo, in_hi])
 
     mel.connect_material_expressions(uv, "", cust, "UV")
     mel.connect_material_expressions(tm, "", cust, "TimeSec")
     mel.connect_material_expressions(p_needle, "", cust, "NeedleVal")
     mel.connect_material_expressions(p_danger, "", cust, "DangerPct")
+    mel.connect_material_expressions(p_low, "", cust, "BandLow")
+    mel.connect_material_expressions(p_high, "", cust, "BandHigh")
 
     mask_rgb = mel.create_material_expression(mat, unreal.MaterialExpressionComponentMask, -120, -60)
     mask_rgb.set_editor_property("r", True); mask_rgb.set_editor_property("g", True); mask_rgb.set_editor_property("b", True); mask_rgb.set_editor_property("a", False)

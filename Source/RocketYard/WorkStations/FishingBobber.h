@@ -26,7 +26,7 @@ enum class EFishingBobberState : uint8
  * Physical Hurda-Pop fishing bobber:
  * - Charge-cast arc into water
  * - Fish/boot/necklace hooks bobber -> enters Reeling tug-of-war minigame
- * - Hold/pulse [Left Click] to keep reel speed in the GREEN medium sweet spot (0.32..0.68)
+ * - Hold/pulse [Left Click] to keep reel speed in the GREEN medium sweet spot (0.32..0.68, wider with a better rod: G-92)
  * - Too fast or too slow builds EscapeDanger until it snaps free; steady medium pulls catch to shore!
  * - Launches ACaughtSeaActor onto shore where fish flop back toward sea unless grabbed & double-slapped!
  */
@@ -82,6 +82,26 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
 	float BiteWindowSeconds = 0.8f;
 
+	/** G-92: what a first-level rod does; what each level adds is in DT_ToolUpgrades. Half of the reel's green band (its middle is 0.5) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float FirstBandHalf = 0.18f;
+	/** The chance that a bite is the gold necklace */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float FirstRareChance = 0.10f;
+
+	/** G-92: the rod's numbers at this level: the upgrade screen, the gauge, the bite and the reel all read them here */
+	static float GetBandHalfAt(int32 RodLevel);
+	static float GetRareChanceAt(int32 RodLevel);
+	/** What bites for this roll (0..1): the rare catch first, the other three share the rest as 42 : 32 : 16 */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	static ESeaCatchType CatchForRoll(float Roll, int32 RodLevel);
+
+	/** The green part of the reel gauge with the caster's rod */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	float GetBandLow() const { return 0.5f - GetBandHalfAt(GetRodLevel()); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	float GetBandHigh() const { return 0.5f + GetBandHalfAt(GetRodLevel()); }
+
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
 	TObjectPtr<USoundBase> SplashSound;
 
@@ -100,7 +120,7 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_BobberState, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	ESeaCatchType RolledCatchType = ESeaCatchType::Mackerel;
 
-	/** Current reel speed gauge value [0..1]; medium green zone is [0.32 .. 0.68]. */
+	/** Current reel speed gauge value [0..1]; the medium green zone is GetBandLow() .. GetBandHigh(). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	float ReelSpeed = 0.48f;
 
@@ -221,12 +241,16 @@ protected:
 	void OnRep_BobberState();
 
 private:
+	/** The caster's rod, as the server gave it to every machine (UCOMP_PrisonerTools::ToolLevels) */
+	int32 GetRodLevel() const;
+	/** What steady reeling brings in per second with a first-level rod: ~3.7 s to the shore */
+	static constexpr float ReelPerSecond = 0.27f;
 	/** The reel rules, the same on every machine: holding speeds the reel up, letting go slows it down */
-	static void StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger, float ProgressScale = 1.f);
+	static void StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger, float ProgressScale, float BandHalf);
 	/** G-15: how well looking Offset degrees right of the line counters a pull (0..1) */
 	static float CounterFor(float Pull, float OffsetDeg, float FullDeg);
-	/** G-15: a fish pulling uncountered fights the reel: progress comes slower */
-	float FightProgressScale(float Counter) const { return 1.f - 0.55f * FMath::Abs(FishPull) * (1.f - Counter); }
+	/** G-15: a fish pulling uncountered fights the reel: progress comes slower. G-92: a better rod reels faster */
+	float FightProgressScale(float Counter) const;
 	bool IsCasterLocalHere() const;
 	/** Server: extra time a remote caster gets for the round trip (0 for the host's own prisoner) */
 	float GetRemoteAllowance() const;
@@ -255,7 +279,7 @@ private:
 	float ShadowProgress = 0.f;
 	float ShadowDanger = 0.f;
 	bool bServerHeldIntent = false;
-	/** The best progress the server allows: 0.27 per second times the fight's slow-down, by the server's own counter */
+	/** The best progress the server allows: ReelPerSecond times the rod's pace and the fight's slow-down, by the server's own counter */
 	float ServerBestProgress = 0.f;
 	float ReportBudget = 6.f;
 	double LastBudgetTime = 0.0;
