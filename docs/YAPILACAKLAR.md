@@ -2656,7 +2656,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Geliştirme ekranında kazmanın satırı artık gerçek kazı genişliğini gösteriyor; karşılığı olmayan üç satır kalktı.
   - ⚠️ Kısmen: oyunda denenmedi (host ve misafir).
 
-- [ ] **G-73** Vagonu itme animasyonu
+- [ ] **G-73** Vagonu itme animasyonu — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-73-vagon-itme
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/BrakeCart.*`, `Player/RYFirstPersonHands.*`, `Player/RYHandPoses.*`, `Animation/`.
   - **Sorun:** Vagon arkasından yürüyerek itiliyor ama itme için özel bir vücut animasyonu yok (G-45'ten kaldı).
   - **Yapılacak:** İterken eller vagona dayansın, gövde öne eğilsin. İten kişi kendi ellerini, diğer oyuncular bütün hareketi görsün.
