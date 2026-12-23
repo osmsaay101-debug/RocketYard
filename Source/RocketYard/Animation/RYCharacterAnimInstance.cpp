@@ -274,6 +274,7 @@ namespace RYAnim
 		case ERYAnimState::SitStool:   return TEXT("SitStool");
 		case ERYAnimState::SitToilet:  return TEXT("SitToilet");
 		case ERYAnimState::LieBed:     return TEXT("LieBed");
+		case ERYAnimState::SitCards:   return TEXT("SitCards");
 		case ERYAnimState::Push:       return TEXT("Push");
 		default:                       return TEXT("?");
 		}
@@ -692,7 +693,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 
 	// F5-05: seated (attached to a seat, no walking)
 	{
-		const ERYAnimState SitState = In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		const ERYAnimState SitState = In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
 		if (In.SeatPose != 0 && In.SeatPose != 4 && Has(SitState)) // 4 = stands on a step (G-45)
 		{
 			if (Current != SitState)
@@ -702,7 +703,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 			return;
 		}
 		if (Current == ERYAnimState::SitRocket || Current == ERYAnimState::SitBoat || Current == ERYAnimState::SitStool
-			|| Current == ERYAnimState::SitToilet || Current == ERYAnimState::LieBed)
+			|| Current == ERYAnimState::SitToilet || Current == ERYAnimState::LieBed || Current == ERYAnimState::SitCards)
 		{
 			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.3f);
 			return;
@@ -1766,6 +1767,7 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::SitStool, SitStool);
 	SetClip(ERYAnimState::SitToilet, SitToilet);
 	SetClip(ERYAnimState::LieBed, LieBed);
+	SetClip(ERYAnimState::SitCards, SitCards);
 	SetClip(ERYAnimState::Push, PushBrace);
 	Config.Acts = Acts;
 	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)

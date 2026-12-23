@@ -1874,6 +1874,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] 2 (1v1) veya 4 (2v2) oyuncu tam Pişti kurallarıyla oynayıp puanlanıyor; bahis ve gardiyan şüphesi yok.
     - [ ] Diğer istemcilerin belleğinde rakibin eli bulunmuyor; oyun ortasında ESC/disconnect masayı kilitlemiyor.
     - [ ] `test_f2_04_windows`, `test_f7_06` UI doku denetimi, `test_f7_07_lights`, `test_f7_10_ui_perf`, yeni `test_g08_pisti` ve F0-08 duman testi geçiyor.
+  - **Nasıl yapıldı:** `G-15` kuralı gereği ayrı bir 2B pencere (`UWBP_PistiGame`) yok, oyun masanın başında oynanıyor. Masa ve dört tabure hücre 3'te; `[F]` ile oturulur, sol tık kartları dağıtır ve bakılan kartı oynar, `[F]`, `[E]` ya da `[Esc]` kaldırır. Harita dosyası değişmedi, masayı sunucu maç başında koyuyor.
+  - ⚠️ Kısmen: Kod, modeller, sesler ve otomatik testler (`RocketYard.Pisti.Rules`, `RocketYard.Pisti.Table`) tamam, resimler `docs/img/g08`. Oyunda ve iki bilgisayarla denenmedi; `test_g08_pisti` yazıldı ama o da öbür oyun testleri gibi çalıştırılmadı.
 
 - [ ] **G-09** Yanaşan gemilerin içine girip etkileşim kurma (iç mekan & eşzamanlı istasyonlar) — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-09-gemi-ici
   - **Sahip:** Kişi 1 + Kişi 2 + Kişi 3 · **Boyut:** L

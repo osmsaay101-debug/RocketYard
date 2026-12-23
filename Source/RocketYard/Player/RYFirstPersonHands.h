@@ -72,6 +72,11 @@ public:
 	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. */
 	void HoldBetweenHands(const FTransform& InView, const FVector& HalfSize);
 
+	/** G-08: a fan of cards in the left hand, the right one stays free. Called every frame by the table, ends when the calls end.
+	 *  Fan, relative to the eye: the point the cards turn about, x up along the middle card, z out of its face.
+	 *  Up: from there to where the fingers hold them. Shoulder: relative to the eye. Works on a seat too. */
+	void HoldCards(const FTransform& Fan, float Up, const FVector& Shoulder);
+
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
 	 *  it never delays or decides anything. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
@@ -175,7 +180,7 @@ protected:
 	float WidestGrip = 24.f;
 
 private:
-	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push };
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards };
 
 	/** Where a hand belongs: hand space, view axes */
 	struct FGoal
@@ -237,6 +242,7 @@ private:
 	FGoal PropGoal(const class USceneComponent* Prop) const;
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
+	FGoal CardsGoal() const;
 	/** G-73: the palm against the outer side of the edge, the fingers over it. Fixed to the cart, not to the view. */
 	FGoal PushGoal(int32 Side, const FRYPushGrip& Push, const FTransform& Eye, float DeltaSeconds);
 	/** He looks so far away from the cart that his hands let go of it */
@@ -250,6 +256,10 @@ private:
 	void SetPose(FHand& Hand, ERYHandPose Pose);
 	void BlendFingers(int32 Side, float DeltaSeconds);
 	void WriteBones(const FVector (&Anchors)[2]);
+
+	FTransform CardsFan;
+	FVector CardsShoulder = FVector::ZeroVector;
+	uint64 CardsFrame = 0;
 
 	FRYHandRig Rig;
 	TArray<FTransform> Bones; // component space, kept to spare an allocation per frame

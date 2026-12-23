@@ -624,7 +624,7 @@ CELLS = {
     # the radio (an actor of its own) stands on the little shelf under the mirror
     1: shelf("shelf", 4.35, 1.50, ("radio", -0.12, 0), ("jar", 0.22, 0)) + [wall_o("gala", 1.86, 1.82, 0.012), wall_l("calendar", 3.60, 1.62), at("slippers", 1.05, 4.05, 0, 0.2)],
     2: line(3.0, ("shirt", -0.35), ("towel", 0.42)) + [wall_o("ball", 1.90, 1.72, -0.02), wall_o("letter", 0.80, 1.70, -0.05), at("saz", 0.10, 3.58, 0, "L")],
-    3: [wall_o("travel", 1.90, 1.70, 0.02), wall_h("wallclock", 3.02, 1.66), at("crate", 1.60, 2.02, 0, 0.08), at("cards", 1.60, 2.02, 0.400, 0.1), at("wstool", 1.08, 2.04, 0, 0.15)],
+    3: [wall_o("travel", 1.90, 1.70, 0.02), wall_h("wallclock", 3.02, 1.66)],                # G-08: the Pişti table and its stools stand here (build_card_table_g08.py)
     4: [wall_l("crateshelf", 4.38, 1.64), ("L", "plant", 4.52, 1.64, 0.0, 0.105, 1.0), wall_o("film", 1.90, 1.70, 0.015), wall_l("news", 3.60, 1.60, -0.03), at("bookpile", 0.42, 3.92, 0, 0.5)],
     5: [wall_o("worldmap", 1.72, 1.74, 0.012), wall_l("handbill", 3.60, 1.66, 0.03), at("bench", 3.665, 3.02, 0, "in"), at("tea", 3.66, 3.36, 0.420, "in"), at("boots", 0.36, 3.72, 0, "L")],
     6: [wall_o("dartboard", 0.82, 1.72), wall_o("face", 1.80, 1.66, 0.04), at("locker", 3.70, 2.70, 0, "in"), at("tins", 3.70, 2.88, 0.386, "in"), at("kilim", 1.72, 3.25, 0, 0.06)],

@@ -1,4 +1,5 @@
 #include "Activities/DormFixture.h"
+#include "Activities/PistiTable.h"
 #include "Activities/DormMirror.h"
 #include "AI_And_Events/DormEscapePoster.h"
 #include "AI_And_Events/DormMainDoor.h"
@@ -176,6 +177,9 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 	// G-60: the front door that is locked at night, and the poster over the way out
 	World->SpawnActor<ADormMainDoor>(ADormMainDoor::StaticClass(), House);
 	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(ADormEscapePoster::HouseSpot)));
+
+	// G-08: the card table in cell 3
+	World->SpawnActor<APistiTable>(APistiTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(APistiTable::HouseSpot)));
 
 	// G-70: the sheets that hide the hole in the wall round the island
 	if (const FPiece* Gap = Pieces.FindByPredicate([](const FPiece& P) { return P.Mesh == FName(TEXT("SM_Dorm_Wall_Hole")); }))

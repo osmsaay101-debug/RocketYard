@@ -24,6 +24,7 @@
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/DormFixture.h"
+#include "Activities/PistiTable.h"
 #include "TimerManager.h"
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
@@ -250,7 +251,12 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 		Server_LeaveTuktuk();
 		return;
 	}
-	const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	if (Tactile && Cast<APistiTable>(Tactile->GetActiveStation()))
+	{
+		Tactile->LocalRequestEnd(); // G-08: the key that sat him down gets him up again
+		return;
+	}
 	ERYUse Use;
 	if (!(Tactile && Tactile->GetActiveStation()) && !Prisoner()->GetHeldFloppingFish() && FindUse(Use) && RYUseKeys::IsHoldKey(Use))
 	{

@@ -84,7 +84,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tactile")
 	uint8 GetStationProgress() const { return StationProgress; }
 
+	/** G-08, server: what only the working player may know (the cards in his hand). Owner-only replication: it never reaches
+	 *  another client's machine. Emptied with every new session. */
+	void ServerSetPrivate(const TArray<uint8>& Private);
+
+	const TArray<uint8>& GetStationPrivate() const { return StationPrivate; }
+
 	// ------------------------------------------------------------------ owning client
+
+	/** G-08, owning client: chooses one of the things only he sees; the station's TactileServerChoice judges it */
+	void LocalSendChoice(AActor* InStation, int32 Choice);
 
 	/** Owning client: the tools' buttons ask this first; true = the station took the input */
 	bool LocalHandleInput(ERYTactileAction Action);
@@ -176,6 +185,11 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_TactileEnd(AActor* Station);
 
+	/** G-08. Who: the owner of this pawn, at the station of his session, not tased. How far: the server's own measure.
+	 *  How often: the budget of the 2D screens' inputs (40 a second). */
+	UFUNCTION(Server, Reliable)
+	void Server_StationChoice(AActor* InStation, int32 Choice);
+
 	/** Test hook: an input as if the owning player pressed it (runs the client path). 0 Press, 1 Release,
 	 *  2 AltPress, 3 AltRelease, 4 Cancel */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
@@ -202,6 +216,9 @@ protected:
 
 	UPROPERTY(Replicated)
 	uint8 StationProgress = 0;
+
+	UPROPERTY(Replicated)
+	TArray<uint8> StationPrivate;
 
 	UFUNCTION()
 	void OnRep_ActiveStation();

@@ -167,6 +167,10 @@ public:
 	/** Server: an input from a player in this station's session. Owner, range and rate are already checked. */
 	virtual void TactileServerInput(APC_PrisonerController* PC, ERYTactileAction Action, const FRYTactileAim& Aim) {}
 
+	/** G-08, server: the player chose one of the things only he sees (a card of his hand: URYTactileComponent::LocalSendChoice).
+	 *  Owner, range and rate are already checked; whether he has it and may use it now is the station's own check. */
+	virtual void TactileServerChoice(APC_PrisonerController* PC, int32 Choice) {}
+
 	/** Server: the session of PC ended (finished, cancelled, walked off, tased...) */
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) {}
 

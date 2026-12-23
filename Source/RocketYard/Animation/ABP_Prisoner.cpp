@@ -67,6 +67,7 @@ UABP_Prisoner::UABP_Prisoner()
 	SitStool = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_ArmWrestle"), 0.f, -1.f, true);
 	SitToilet = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Toilet"), 0.f, -1.f, true); // G-47
 	LieBed = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Lie_Bed"), 0.f, -1.f, true);
+	SitCards = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Cards"), 0.f, -1.f, true); // G-08
 
 	// G-73
 	PushWalk = RY_PRISONER_CLIP("Anim_Prisoner_V3_Push_Walk");
