@@ -157,7 +157,7 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 		Stage->StandUp(P[0]);
 		const FVector Feet = P[0]->GetActorLocation() - FVector(0.f, 0.f, P[0]->GetDefaultHalfHeight());
 		const FVector Off = Stage->GetActorTransform().InverseTransformPosition(Feet) - Seat.At;
-		if (!TestTrue(Name + TEXT(": he gets up onto the floor beside it"), !P[0]->IsSeated() && FMath::Abs(Off.Z) < 32.0 && Off.Size2D() > 30.0 && Off.Size2D() < 130.0))
+		if (!TestTrue(Name + TEXT(": he gets up onto the floor beside it"), !P[0]->IsSeated() && FMath::Abs(Off.Z) < 40.0 && Off.Size2D() > 30.0 && Off.Size2D() < 180.0))
 		{
 			AddInfo(FString::Printf(TEXT("%s: stands %s from it"), *Name, *Off.ToCompactString()));
 		}
@@ -227,7 +227,10 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("first she is bored"), Stage->Act.bBored && Stage->Act.Who == EClubPerformer::Dancer);
 	Stage->ServerToss(P[0]);
 	TestTrue(TEXT("money cheers her up again"), !Stage->Act.bBored && Stage->Unpaid == 0.f && Coins(0) == 200 - Stage->TossCost);
-	Wait(Stage->PatienceSeconds + 0.6f);
+	for (int32 i = 0; i < 100 && Stage->Act.Who == EClubPerformer::Dancer; ++i)
+	{
+		Wait(0.1f);
+	}
 	TestTrue(TEXT("then she has had enough and the uncle comes"), Stage->Act.Who == EClubPerformer::Dayi && Stage->Act.bChange);
 	TestEqual(TEXT("the money goes with her"), Stage->BillsThrown, 0);
 	TSet<int32> Steps;

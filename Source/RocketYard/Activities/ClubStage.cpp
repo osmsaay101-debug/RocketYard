@@ -51,6 +51,8 @@ namespace ClubLocal
 	const FVector DrinkBox(8.0, 8.0, 14.0);
 	/** Somebody a floor above or below does not reach a seat (cm) */
 	constexpr double SameFloor = 90.0;
+	/** The dance floor and the podium's steps are floor, a table is not (cm) */
+	constexpr double StepHeight = 36.0;
 	/** The way of a thrown note */
 	constexpr float FlightSeconds = 0.95f;
 	constexpr float FlightGap = 0.09f;
@@ -736,7 +738,7 @@ void AClubStage::StandUp(ACH_Prisoner* Prisoner)
 	}
 
 	// In front of the sofa; behind or beside the stool, whose front is the counter
-	static const FVector2D SofaSpots[] = { { 72.f, 0.f }, { 66.f, 38.f }, { 66.f, -38.f }, { 92.f, 0.f }, { 84.f, 60.f }, { 84.f, -60.f }, { 120.f, 0.f }, { 0.f, 85.f }, { 0.f, -85.f }, { -80.f, 0.f } };
+	static const FVector2D SofaSpots[] = { { 72.f, 0.f }, { 66.f, 38.f }, { 66.f, -38.f }, { 92.f, 0.f }, { 84.f, 60.f }, { 84.f, -60.f }, { 120.f, 0.f }, { 0.f, 85.f }, { 0.f, -85.f }, { 45.f, 85.f }, { 45.f, -85.f }, { 110.f, 60.f }, { 110.f, -60.f }, { 150.f, 0.f }, { 172.f, 0.f }, { -80.f, 0.f } };
 	static const FVector2D StoolSpots[] = { { -62.f, 0.f }, { -56.f, 36.f }, { -56.f, -36.f }, { 0.f, 66.f }, { 0.f, -66.f }, { -90.f, 0.f }, { -84.f, 55.f }, { -84.f, -55.f }, { 62.f, 0.f } };
 	const TConstArrayView<FVector2D> Spots = bStool ? TConstArrayView<FVector2D>(StoolSpots) : TConstArrayView<FVector2D>(SofaSpots);
 	const UCapsuleComponent* Capsule = Prisoner->GetCapsuleComponent();
@@ -761,9 +763,10 @@ void AClubStage::StandUp(ACH_Prisoner* Prisoner)
 	{
 		const FVector At = Seat.TransformPositionNoScale(FVector(Spot.X, Spot.Y, HalfHeight));
 		FHitResult Ground;
-		if (!World->LineTraceSingleByChannel(Ground, At, At - FVector(0.f, 0.f, HalfHeight + 40.f), ECC_Pawn, Params) || Ground.bStartPenetrating || Ground.ImpactNormal.Z < 0.7f)
+		if (!World->LineTraceSingleByChannel(Ground, At, At - FVector(0.f, 0.f, HalfHeight + 40.f), ECC_Pawn, Params) || Ground.bStartPenetrating || Ground.ImpactNormal.Z < 0.7f
+			|| FMath::Abs(Ground.ImpactPoint.Z - Seat.GetLocation().Z) > ClubLocal::StepHeight)
 		{
-			continue;
+			continue; // not up onto the table
 		}
 		const FVector Loc = Ground.ImpactPoint + FVector(0.f, 0.f, HalfHeight + 3.f);
 		FHitResult Wall;
