@@ -85,6 +85,7 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawCut)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Cut");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SickleHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Sickle_Hold");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Drink_Hold");
 }
 
 void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
@@ -126,7 +127,7 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	}
 	else if (AClubStage::DrinkOf(Prisoner)) // G-100
 	{
-		Out.Overlay = ERYAnimOverlay::ToolHold;
+		Out.Overlay = ERYAnimOverlay::DrinkHold;
 	}
 	else if (Slot == 4)
 	{

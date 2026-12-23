@@ -108,7 +108,11 @@ namespace ClubStageTestLocal
 				});
 			}
 			IStreamingManager::Get().StreamAllResources(10.f);
-			const UCameraComponent* View = Mine ? Mine->FindComponentByClass<UCameraComponent>() : nullptr;
+			UCameraComponent* View = Mine ? Mine->FindComponentByClass<UCameraComponent>() : nullptr;
+			if (View)
+			{
+				View->SetWorldRotation(Mine->GetControlRotation()); // no player's camera does it here
+			}
 			Eye->SetWorldLocationAndRotation(View ? View->GetComponentLocation() : From, View ? View->GetComponentRotation() : (To - From).Rotation());
 			Eye->FOVAngle = Fov;
 			for (int32 i = 0; i < 8; ++i)
@@ -469,17 +473,17 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 		LookAt(0, Chest());
 		Wait(0.2f);
 		Pictures.Shoot(TEXT("own_sofa"), P[0]);
-		Stage->ServerToss(P[0]);
-		for (int32 i = 0; i < 5; ++i)
+		AClubStage::HandleUseKey(P[0]);
+		for (int32 i = 0; i < 6; ++i)
 		{
-			Wait(i ? 0.2f : 0.12f);
+			Wait(i == 5 ? 1.f : i ? 0.14f : 0.1f);
 			Pictures.Shoot(*FString::Printf(TEXT("own_toss_%d"), i), P[0]);
 		}
 		Wait(1.f);
 		P[0]->ToggleCameraPerspective();
 		const FVector Sofa = World_(Fit.Seats[Front].At);
 		const FVector Beside = InFrontOf(Front, 150.f) + (Sofa - World_(Stage->Podium)).GetSafeNormal2D().RotateAngleAxis(90.0, FVector::UpVector) * 170.0 + FVector(0.0, 0.0, 150.0);
-		Stage->ServerToss(P[0]);
+		AClubStage::HandleUseKey(P[0]);
 		for (int32 i = 0; i < 4; ++i)
 		{
 			Wait(i ? 0.2f : 0.12f);

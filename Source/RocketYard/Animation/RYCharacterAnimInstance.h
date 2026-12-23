@@ -168,6 +168,8 @@ enum class ERYAnimOverlay : uint8
 	SawCut,
 	/** G-85: the sickle low at his side; its swings are one-shot clips */
 	SickleHold,
+	/** G-100: a glass upright in front of him; the sip is a one-shot clip */
+	DrinkHold,
 	Count UMETA(Hidden)
 };
 

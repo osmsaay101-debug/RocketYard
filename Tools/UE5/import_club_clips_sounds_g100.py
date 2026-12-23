@@ -1,6 +1,6 @@
 """G-100: import the club's prisoner clips and sounds.
 
-clips   SourceArt/Art/Characters/Rigged/Anim_Prisoner_V3_{Sit_Sofa,Sit_Bar,Drink,TossMoney}.fbx (Tools/Blender/build_club_anims_g100.py)
+clips   SourceArt/Art/Characters/Rigged/Anim_Prisoner_V3_{Sit_Sofa,Sit_Bar,Drink,Drink_Hold,TossMoney}.fbx (Tools/Blender/build_club_anims_g100.py)
         -> /Game/Art/Characters/Rigged, on the V3 skeleton, root motion off
 sounds  SourceArt/Audio/Club/*.wav (Tools/Blender/generate_club_sounds_g100.py) -> /Game/Audio/Club, with
         ATT_Club_Music (the band and everything that happens on the stage) and ATT_Club_Close (what a guest does)
@@ -18,7 +18,7 @@ ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), 
 RIG_DIR = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Rigged")
 WAV_DIR = os.path.join(ROOT, "SourceArt", "Audio", "Club")
 RIG, CLUB = "/Game/Art/Characters/Rigged", "/Game/Audio/Club"
-CLIPS = {"Anim_Prisoner_V3_Sit_Sofa": 4.0, "Anim_Prisoner_V3_Sit_Bar": 4.0, "Anim_Prisoner_V3_Drink": 1.6, "Anim_Prisoner_V3_TossMoney": .8}
+CLIPS = {"Anim_Prisoner_V3_Sit_Sofa": 4.0, "Anim_Prisoner_V3_Sit_Bar": 4.0, "Anim_Prisoner_V3_Drink": 1.6, "Anim_Prisoner_V3_Drink_Hold": 2.0, "Anim_Prisoner_V3_TossMoney": .8}
 WAVES = ["MUS_Club_Dancer_Loop", "MUS_Club_Dayi_Loop", "SFX_Club_RecordScratch", "SFX_Club_DrumRoll", "SFX_Club_Cheer", "SFX_Club_Boo", "SFX_Club_MoneyFlick_01", "SFX_Club_MoneyFlick_02",
          "SFX_Club_MoneyFlick_03", "SFX_Club_CoinJingle", "SFX_Club_SodaOpen", "SFX_Club_Pour", "SFX_Club_Gulp_01", "SFX_Club_Gulp_02", "SFX_Club_Burp_01", "SFX_Club_Burp_02", "SFX_Club_GlassDown"]
 STAGE = ("MUS_", "SFX_Club_RecordScratch", "SFX_Club_DrumRoll", "SFX_Club_Cheer", "SFX_Club_Boo")

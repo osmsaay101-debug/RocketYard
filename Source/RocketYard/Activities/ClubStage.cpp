@@ -1242,7 +1242,8 @@ void AClubStage::Multicast_Fx_Implementation(ACH_Prisoner* Who, EClubFx Fx, uint
 			FFlight& F = Flights.AddDefaulted_GetRef();
 			F.Bill = FirstBill + i;
 			F.From = GetActorTransform().InverseTransformPosition(Hand);
-			F.Age = -(bOwnView ? 0.05f : ClubLocal::LetGo) - i * ClubLocal::FlightGap;
+			// On his own screen the hand threw as he pressed the key, on the others' it starts now
+			F.Age = -(bOwnView ? FMath::Max(0.05f, ClubLocal::LetGo - ThrowAge) : ClubLocal::LetGo) - i * ClubLocal::FlightGap;
 		}
 		Who->PlayOneShot(TossClip);
 		PlayAt(OneOf(FlickSounds), Hand);
@@ -1376,8 +1377,8 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 		if (bOwnView)
 		{
 			const float Sway = FMath::Clamp(static_cast<float>(Who->GetVelocity().Size2D()) / 300.f, 0.f, 1.f) * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f) * 0.5f;
-			const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), FVector(19.0, 3.0, -17.0), static_cast<double>(Up));
-			const FTransform InView(FRotator(FMath::Lerp(3.f, 62.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 0.f, Up)), At);
+			const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), FVector(30.0, 3.0, -10.0), static_cast<double>(Up));
+			const FTransform InView(FRotator(FMath::Lerp(3.f, 114.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 0.f, Up)), At);
 			G->Glass->SetRelativeLocationAndRotation(InView.GetLocation(), InView.GetRotation());
 			if (Who->FirstPersonHands)
 			{

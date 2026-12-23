@@ -3,6 +3,8 @@
 Anim_Prisoner_V3_Sit_Sofa    4 s loop: leaning back on a sofa, hands on the thighs, breathing, a foot taps to the music (120 beats a minute)
 Anim_Prisoner_V3_Sit_Bar     4 s loop: on a high bar stool, legs dangling, hands on the thighs, nodding along
 Anim_Prisoner_V3_Drink       1.6 s, played on the upper body: the glass in the right hand goes from the chest to the mouth, two gulps, back
+Anim_Prisoner_V3_Drink_Hold  2 s loop, only the right arm counts (from RightShoulder down, over any other clip): the glass held in front of the
+                             belly, exactly as Drink begins and ends, with a trace of breath
 Anim_Prisoner_V3_TossMoney   0.8 s, played on the upper body: the right hand flicks notes off the left palm, forward and up (they leave at 0.23 s)
 
 Origin of the sitting clips: on the floor straight below the pelvis; the body faces Blender -Y (Unreal +X of the seat point), his left is +X.
@@ -42,6 +44,7 @@ R.CLIPS.update({
     "Sit_Sofa": ("flat*.45+relaxed", "flat*.45+relaxed", 2.5, 2),
     "Sit_Bar": ("flat*.35+relaxed", "flat*.45+relaxed", 2.5, 2),
     "Drink": ("grip", "relaxed", 1.0, 1),
+    "Drink_Hold": ("grip", "relaxed", .6, 1),
     "TossMoney": ([(0, "pinch"), (.20, "pinch"), (.31, "open*.8+relaxed"), (.52, "open*.6+relaxed"), (.80, "pinch*.5+relaxed"), (1, "pinch*.7+relaxed")], "cup*.75+flat", 0, 1),
 })
 
@@ -148,12 +151,13 @@ def bar_pose(arm, t):
 
 
 # ---- one-shots, upper body (his pelvis as it stands; the legs come from the clip below them)
-DRINK, TOSS = 48, 24
+DRINK, TOSS, HOLD = 48, 24, 60
+READY = (.205, .285, 1.030)                                                                       # the fist with the glass between two sips: right of the middle, forward, up
 # frame: how far the glass is on its way to the mouth, how far its top leans to him (degrees), head back, chest back
 SIPS = [(0, (0, 2, 0, 0)), (11, (1, 16, 2, 1)), (15, (1, 38, 7, 2)), (20, (1, 56, 11, 3)), (30, (1, 68, 14, 4)), (35, (.93, 30, 5, 2)), (42, (.25, 6, -2, 0)), (48, (0, 2, 0, 0))]
 
 
-def drink_pose(arm, f):
+def drink_pose(arm, f, breath=0.0):
     way, tip, back, chest = keyed(SIPS, f)
     gulp = sum(math.exp(-((f - c) / 1.7) ** 2) for c in (21.5, 27.5))                              # the head gives a little with every gulp
     reset(arm)
@@ -163,13 +167,18 @@ def drink_pose(arm, f):
     q = math.radians(tip)
     axis = Vector((.10 * (1 - way), math.sin(q), math.cos(q))).normalized()                        # its top towards him (+Y is behind him)
     rim = Vector((0, -math.cos(q), math.sin(q))) * GLASS_R * .8                                    # from the edge at the lip to the middle of the rim
-    ready, lip = Vector((CX - .185, -.330, 1.085)), on_head(arm, MOUTH) + rim - axis * (GLASS_H - GRIP_UP)
+    ready, lip = Vector((CX - READY[0], -READY[1], READY[2] + .003 * breath)), on_head(arm, MOUTH) + rim - axis * (GLASS_H - GRIP_UP)
     at = ready.lerp(lip, way) + Vector((0, -.045, 0)) * 4 * way * (1 - way)                        # round the beard
     miss = hold(arm, "Right", at, axis, Vector((.75, -.55 + .35 * way, .10)), Vector((-.85, .30 - .35 * way, -.75 + .45 * way)))
     if miss > .004:
         print("[REACH] Drink frame %d: %.1f cm short" % (f, miss * 100))
     # the left hand rests at the belt; sitting, that is the lap
     rx.limb_arm(arm, "Left", (CX + .165, -.185, .775), (.9, .45, -.2), (-.55, -.80, -.25), (-.35, .55, -.75), 0.0)
+
+
+def elbow_angle(arm):
+    a, b, c = (bone(arm, "Right" + n).head for n in ("Arm", "ForeArm", "Hand"))
+    return math.degrees((a - b).angle(c - b))
 
 
 # frame: right wrist (sideways from the middle, forward, up), fingers, palm, elbow; body: lean, turn
@@ -194,7 +203,8 @@ def toss_pose(arm, f):
     rx.limb_arm(arm, "Right", (CX + w[0], -w[1], w[2]), tuple(elbow), tuple(fingers), tuple(palm), 0.0)
 
 
-CLIPS = {"Sit_Sofa": (LOOP, lambda a, f: sofa_pose(a, f % LOOP / LOOP)), "Sit_Bar": (LOOP, lambda a, f: bar_pose(a, f % LOOP / LOOP)), "Drink": (DRINK, drink_pose), "TossMoney": (TOSS, toss_pose)}
+CLIPS = {"Sit_Sofa": (LOOP, lambda a, f: sofa_pose(a, f % LOOP / LOOP)), "Sit_Bar": (LOOP, lambda a, f: bar_pose(a, f % LOOP / LOOP)), "Drink": (DRINK, drink_pose),
+         "Drink_Hold": (HOLD, lambda a, f: drink_pose(a, 0, math.sin(TAU * f / HOLD))), "TossMoney": (TOSS, toss_pose)}
 
 
 def build():
@@ -211,6 +221,8 @@ def build():
             bpy.context.view_layer.update()
             G.append(unscaled(arm))
             eyes.append(eye(arm))
+            if name == "Drink_Hold" and f == 0:
+                print("[HOLD] elbow %.0f degrees" % elbow_angle(arm))
         eyes = np.array(eyes)
         h = bone(arm, "Hips").head
         if name.startswith("Sit"):
@@ -290,13 +302,13 @@ def preview(out):
             bpy.data.objects.remove(o)
         return frames
 
-    def fit(G, top=None):
-        """The body's own bone lengths; from the spine upwards another clip, as the upper body slot plays it"""
+    def fit(G, top=None, root="Spine"):
+        """The body's own bone lengths; from that bone on another clip, as the upper body slot (Spine) or the glass' arm (RightShoulder) plays it"""
         out_ = {}
         for b in names:
             p = up[b]
             src = G
-            if top and (b == PRE + "Spine" or (p and p in fit.upper)):
+            if top and (b == PRE + root or (p and p in fit.upper)):
                 src = top
                 fit.upper.add(b)
             if b not in src:
@@ -355,7 +367,7 @@ def preview(out):
             solid("tube", (x, 0, .252), (.27, .27, .015), (.6, .6, .65))
         solid("box", (x, 0, -.01), (1.0, 1.2, .02), (.25, .22, .2))
     have = {n: clip(n) for n in CLIPS}
-    have["Idle"] = clip("Idle")
+    have.update({n: clip(n) for n in ("Idle", "Walk", "Run", "Crouch_Idle", "Crouch_Walk")})
     yaw = Matrix.Rotation(math.radians(-38), 4, "Z")
     cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
     sc.collection.objects.link(cam)
@@ -403,21 +415,58 @@ def preview(out):
                 bpy.data.objects.remove(o)
         print("[SHEET]", file)
 
-    def pose(low, f, top=None, g=0):
+    def pose(low, f, top=None, g=0, root="Spine"):
         fit.upper = set()
-        return fit(have[low][f], have[top][g] if top else None)
+        return fit(have[low][f % len(have[low])], have[top][g] if top else None, root)
 
-    for name, seat in (("Sit_Sofa", SOFA), ("Sit_Bar", STOOL)):
-        V = skin(pose(name, 0))
-        own = {k: np.array([k in n for n in owner]) for k in ("Hips", "UpLeg", "Spine", "Foot", "Toe")}
-        low = own["Hips"] | (own["UpLeg"] & (V[:, 1] > -.16))
-        behind = own["Spine"] | own["Hips"]
-        zb = lambda a, b: V[behind & (V[:, 2] > a) & (V[:, 2] < b), 1].max() * 100
-        print("[SKIN] %s: lowest of the seat %.1f cm (surface %.0f), soles %.1f, toes %.1f; back behind the origin: at 50-65 %.1f, 65-80 %.1f, 80-95 %.1f, 95-110 %.1f cm" % (
-            name, V[low, 2].min() * 100, seat * 100, V[own["Foot"], 2].min() * 100, V[own["Toe"], 2].min() * 100,
-            *(zb(seat + a, seat + a + .15) for a in (.08, .23, .38, .53))))
+    # the arm with the glass over whatever the rest of him does: how deep do the forearm, the fist and the glass get into him?
+    from mathutils.bvhtree import BVHTree
+    side = np.array([PRE + "Right" + k in n for n in owner for k in ("Shoulder",)]) | np.array(["RightArm" in n or "RightForeArm" in n or "RightHand" in n for n in owner])
+    hand = np.array(["RightForeArm" in n or "RightHand" in n for n in owner])
+    me.calc_loop_triangles()
+    tris = np.array([t_.vertices[:] for t_ in me.loop_triangles])
+    tris = tris[~side[tris].any(1)]
+
+    def inside(pts, T):
+        """How often the body's surface goes round each point (1 = in it, 0 = outside)"""
+        out_ = np.zeros(len(pts))
+        for i, p in enumerate(pts):
+            q = T - p
+            l = np.linalg.norm(q, axis=2)
+            num = np.einsum("ij,ij->i", q[:, 0], np.cross(q[:, 1], q[:, 2]))
+            den = l.prod(1) + (q[:, 0] * q[:, 1]).sum(1) * l[:, 2] + (q[:, 1] * q[:, 2]).sum(1) * l[:, 0] + (q[:, 2] * q[:, 0]).sum(1) * l[:, 1]
+            out_[i] = np.arctan2(num, den).sum() / TAU
+        return np.abs(out_)
+    for low in ("Idle", "Walk", "Run", "Crouch_Idle", "Crouch_Walk", "Sit_Sofa", "Sit_Bar"):
+        near, deep, lean_ = {"arm": 9, "glass": 9}, {"arm": 0, "glass": 0}, []
+        n = len(have[low])
+        for f in np.linspace(0, n - 1, 5).astype(int):
+            P = pose(low, f, "Drink_Hold", f % HOLD, "RightShoulder")
+            V = skin(P)
+            T = V[tris].astype(np.float64)
+            tree = BVHTree.FromPolygons([Vector(v) for v in V], [tuple(int(i) for i in t_) for t_ in tris])
+            b0, a = glass_in(P)
+            u = np.cross(a, (1, 0, 0))
+            u /= np.linalg.norm(u)
+            w = np.cross(a, u)
+            glass = np.array([b0 + a * GLASS_H * h + GLASS_R * (math.cos(q) * u + math.sin(q) * w) for h in (0, .5, 1) for q in np.linspace(0, TAU, 12, False)])
+            lean_.append((math.degrees(math.atan2(-a[1], a[2])), math.degrees(math.atan2(-a[0], a[2]))))
+            for what, pts in (("arm", V[hand][::16]), ("glass", glass)):
+                dist = np.array([tree.find_nearest(Vector(v))[3] for v in pts])
+                near[what] = min(near[what], dist.min())
+                close = np.argsort(dist)[:50]
+                into = inside(pts[close], T) > .5
+                deep[what] = max(deep[what], dist[close][into].max() if into.any() else 0)
+        lean_ = np.array(lean_)
+        h = P[PRE + "RightHand"][:3, 3]
+        print("[GAP] %-11s nearest: arm %.1f, glass %.1f cm; inside the body: arm %.1f, glass %.1f cm deep | glass leans forward %.0f..%.0f, right %.0f..%.0f degrees | wrist %.0f forward, %.0f right, %.0f up" % (
+            low, near["arm"] * 100, near["glass"] * 100, deep["arm"] * 100, deep["glass"] * 100, lean_[:, 0].min(), lean_[:, 0].max(), lean_[:, 1].min(), lean_[:, 1].max(), -h[1] * 100, -h[0] * 100, h[2] * 100))
     d = [0, 10, 15, 21, 28, 36]
     m = [0, 3, 7, 10, 14, 24]
+    shoot("hold.png", [(pose(low, f, "Drink_Hold", f % HOLD, "RightShoulder"), kind, True) for low, f, kind in (("Idle", 0, ""), ("Walk", 0, ""), ("Walk", 14, ""), ("Run", 6, ""), ("Crouch_Walk", 0, ""), ("Sit_Sofa", 10, "sofa"), ("Sit_Bar", 10, "stool"))],
+          views=((-3, -.35, .35), (-1.2, -2.8, .5)))
+    if "hold" in O:
+        return
     shoot("sit.png", [(pose("Sit_Sofa", f), "sofa", False) for f in (0, 8, 45)] + [(pose("Sit_Bar", f), "stool", False) for f in (0, 15, 45)])
     shoot("drink_stand.png", [(pose("Idle", 0, "Drink", f), "", True) for f in d])
     shoot("drink_sofa.png", [(pose("Sit_Sofa", f, "Drink", f), "sofa", True) for f in d[:4]] + [(pose("Sit_Bar", f, "Drink", f), "stool", True) for f in (0, 21)])

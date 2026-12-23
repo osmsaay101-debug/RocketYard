@@ -534,7 +534,7 @@ def club():
         T = 0.97                                                        # the counter; guests look along +y here, x = the ship's y
         for q, x in enumerate(DRINK_Y):                                 # the four drinks for sale stand on these mats, each with its name
             i.lathe([(0.066, T), (0.066, T + 0.006), (0.056, T + 0.007), (0, T + 0.006)], (x, 0.18, 0), BRASS, GOLD, 16)
-            i.box((x, 0.045, T + 0.026), (0.21 if q > 0 else 0.15, 0.010, 0.056), PAINT, NIGHT, rot=(-0.30, 0, 0), bevel=0)
+            i.box((x, 0.045, T + 0.026), (0.21 if q > 0 else 0.15, 0.010, 0.056), GLOW, shade(NIGHT, 0.5), rot=(-0.30, 0, 0), bevel=0)  # the paint has scratches, they ran through the names
             i.text(DRINKS[q][1], 0.036, (x, 0.038, T + 0.027), (1, 0, 0), (0, 0.2955, 0.9553), (0, -0.9553, 0.2955), 0.002, GLOW, shade(lin(DRINKS[q][2]), 0.75), 0.0)
         with at(i, 0.74, 0.50, T, -90):
             ayran_fountain(i, (0, 0, 0))
