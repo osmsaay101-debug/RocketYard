@@ -7,16 +7,17 @@ DATA_TABLES = [
     ("DT_NightBoats.csv", "DT_NightBoats", "/Script/RocketYard.NightBoatRow"),
     ("DT_BlackMarket.csv", "DT_BlackMarket", "/Script/RocketYard.BlackMarketItemRow"),
     ("DT_RocketParts.csv", "DT_RocketParts", "/Script/RocketYard.RocketPartRow"),
+    ("DT_TradeGoods.csv", "DT_TradeGoods", "/Script/RocketYard.RYTradeGoodsRow"),
+    ("DT_Haggle.csv", "DT_Haggle", "/Script/RocketYard.RYHaggleRow"),
 ]
 
+# G-98: the trade window of the ships (UWBP_TradeWindow) is all C++, it has no Blueprint
 WIDGET_BLUEPRINTS = [
     ("WBP_MainMenu", "/Script/RocketYard.WBP_MainMenuBase", "main_menu_class"),
     ("WBP_MainHUD", "/Script/RocketYard.WBP_MainHUDBase", "main_hud_class"),
     ("WBP_ChoicePrompt", "/Script/RocketYard.WBP_ChoicePromptBase", "choice_prompt_class"),
     ("WBP_DetectorMiniGame", "/Script/RocketYard.WBP_DetectorMiniGameBase", "detector_mini_game_class"),
     ("WBP_WorkMiniGame", "/Script/RocketYard.WBP_WorkMiniGameBase", "work_mini_game_class"),
-    ("WBP_NightBoatTrade", "/Script/RocketYard.WBP_NightBoatTradeBase", "night_boat_trade_class"),
-    ("WBP_BlackMarket", "/Script/RocketYard.WBP_BlackMarketBase", "black_market_class"),
     ("WBP_RocketAssembly", "/Script/RocketYard.WBP_RocketAssemblyBase", "rocket_assembly_class"),
     ("WBP_MatchEnd", "/Script/RocketYard.WBP_MatchEndBase", "match_end_class"),
 ]
@@ -86,7 +87,7 @@ def import_k2_datatables():
 
     if tasks:
         asset_tools.import_asset_tasks(tasks)
-        unreal.log("[K2_UE5_Setup] 4 DataTable varligi /Game/Data/ altina aktarildi.")
+        unreal.log(f"[K2_UE5_Setup] {len(tasks)} DataTable varligi /Game/Data/ altina aktarildi.")
 
 
 def create_widget_blueprints():
@@ -94,9 +95,6 @@ def create_widget_blueprints():
     ensure_dir(ui_dir)
     asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
     created_widgets = {}
-
-    dt_boats = unreal.EditorAssetLibrary.load_asset("/Game/Data/DT_NightBoats")
-    dt_market = unreal.EditorAssetLibrary.load_asset("/Game/Data/DT_BlackMarket")
 
     for wb_name, parent_path, controller_prop in WIDGET_BLUEPRINTS:
         asset_path = f"{ui_dir}/{wb_name}"
@@ -120,13 +118,6 @@ def create_widget_blueprints():
             compile_and_save_bp(wb)
             gen_cls = wb.generated_class()
             if gen_cls:
-                cdo = unreal.get_default_object(gen_cls)
-                if cdo and wb_name == "WBP_NightBoatTrade" and dt_boats:
-                    cdo.set_editor_property("night_boats_data_table", dt_boats)
-                    compile_and_save_bp(wb)
-                elif cdo and wb_name == "WBP_BlackMarket" and dt_market:
-                    cdo.set_editor_property("black_market_data_table", dt_market)
-                    compile_and_save_bp(wb)
                 created_widgets[controller_prop] = gen_cls
 
     return created_widgets
@@ -149,7 +140,7 @@ def create_k2_controller_blueprint(widget_classes):
             for prop_name, widget_cls in widget_classes.items():
                 cdo.set_editor_property(prop_name, widget_cls)
         compile_and_save_bp(pc_bp)
-        unreal.log("[K2_UE5_Setup] BP_PrisonerController_K2 uzerine 9 Widget sinifi baglandi.")
+        unreal.log("[K2_UE5_Setup] BP_PrisonerController_K2 uzerine Widget siniflari baglandi.")
         return pc_bp.generated_class()
     return None
 
@@ -195,10 +186,10 @@ def create_workstation_blueprints():
         return {}
 
     stations = [
-        ("BP_WoodNode", unreal.WorkJobType.WOODCUTTING, "Wood", "Odun", "GoldPouch", "Altin Kesesi", 300, "/Game/Art/LowPoly/SM_PineTree"),
+        ("BP_WoodNode", unreal.WorkJobType.WOODCUTTING, "Wood", "Odun", "GoldWatch", "Altin Saat", 180, "/Game/Art/LowPoly/SM_PineTree"),
         ("BP_MineRock", unreal.WorkJobType.MINING, "Stone", "Tas", "Diamond", "Kacak Elmas", 500, "/Game/Art/LowPoly/SM_MineRock"),
-        ("BP_FarmPlot", unreal.WorkJobType.FARMING, "Hay", "Saman", "ContrabandHerb", "Kacak Bitki", 400, "/Game/Art/LowPoly/SM_FarmPlot"),
-        ("BP_FishingSpot", unreal.WorkJobType.FISHING, "Fish", "Balik", "RarePearl", "Nadir Inci", 450, "/Game/Art/LowPoly/SM_FishingPier"),
+        ("BP_FarmPlot", unreal.WorkJobType.FARMING, "Hay", "Saman", "Weed_Green", "Ada Yesili", 120, "/Game/Art/LowPoly/SM_FarmPlot"),
+        ("BP_FishingSpot", unreal.WorkJobType.FISHING, "Fish", "Balik", "RarePearl", "Nadir Inci", 320, "/Game/Art/LowPoly/SM_FishingPier"),
     ]
 
     station_classes = {}

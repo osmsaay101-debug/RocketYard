@@ -185,13 +185,15 @@ for who in opt.get("who", "Dancer,Dayi").split(","):
     if who == "Dancer":
         for i, s in enumerate(sofas[:1] + stools[:1]):
             e = eye_of(s)
-            y = math.radians(s["yaw"])
-            shoot("sitter_%d" % i, P([s["at"][0] + 190 * math.cos(y + .7), s["at"][1] + 190 * math.sin(y + .7), s["at"][2] + 135]), P([s["at"][0], s["at"][1], s["at"][2] + 80]), 60)
+            y = math.radians(s["yaw"]) + (2.2 if s["pose"] == "Bar" else .7)      # the stools face the counter: from behind
+            shoot("sitter_%d" % i, P([s["at"][0] + 230 * math.cos(y), s["at"][1] + 230 * math.sin(y), s["at"][2] + 135]), P([s["at"][0], s["at"][1], s["at"][2] + 85]), 60)
         g = J["drinks"]
         m = [sum(q["at"][k] for q in g) / len(g) for k in range(3)]
         side = math.copysign(1, stools[0]["at"][0] - m[0]) if stools else -1
         shoot("bar", P([m[0] + side * 170, m[1], m[2] + 50]), P([m[0], m[1], m[2] + 12]), 65, True)
-        shoot("drinks", P([m[0] + side * 62, m[1], m[2] + 30]), P([m[0], m[1], m[2] + 8]), 60)
+        for i in (0, 2):
+            h = [(g[i]["at"][k] + g[i + 1]["at"][k]) / 2 for k in range(3)] if len(g) > i + 1 else g[i]["at"]
+            shoot("drinks_%d" % (i // 2), P([h[0] + side * 48, h[1], h[2] + 26]), P([h[0], h[1], h[2] + 7]), 62)
     A.destroy_actor(b)
 if "time" in opt:
     shoot("pier", P((900, 1300, 420)), P((-60, 0, 230)), 70, True)

@@ -3,7 +3,7 @@
 # for the host (player 0) and for the client (player 1), and the colour is read on that player's own HUD:
 #   item pickup (ItemPickupActor.Interact) -> Success, quota delivery (QuotaDropoffActor.Interact) -> Success,
 #   X-ray alarm (walk into BridgeDetectorGate with contraband) -> Danger,
-#   solitary penalty (GM.SendToSolitary) -> Danger, night boat sale (Server_SellToNightBoat) -> Success.
+#   solitary penalty (GM.SendToSolitary) -> Danger, night boat sale (Server_OfferSale) -> Success.
 # Also: stack limit, repeat counter, the work progress ring (no longer read from message text).
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -181,10 +181,12 @@ def s_sale(k):
         T.check("a night boat is at the pier", len(boats) > 0, "%d boats present" % len(boats))
         if not boats:
             return
-        stash(k).add_contraband_item(item("Necklace", "Kolye", unreal.ItemCategory.CONTRABAND, 80))
+        necklace = item("GoldNecklace", "Altin Kolye", unreal.ItemCategory.CONTRABAND, 80)
+        stash(k).add_contraband_item(necklace)
         move_to(k, boats[0].get_actor_location() + unreal.Vector(0, 0, 150))
-        later(spc(k), "Server_SellToNightBoat %s false 0" % boats[0].get_path_name())
-        T.log("%s: sold the stash to %s" % (T.side(k), boats[0].get_name()))
+        price = boats[0].trader.get_price(necklace)  # asked no more than he pays, he always says yes
+        later(spc(k), "Server_OfferSale %s GoldNecklace 1 %d false" % (boats[0].get_path_name(), price))
+        T.log("%s: offered a necklace to %s for %d" % (T.side(k), boats[0].get_name(), price))
     return f
 
 
@@ -260,7 +262,7 @@ steps += [(4.5, s_stack_and_repeat), (0.7, lambda: None), ("until", 3.0, stack_r
 # night: the boat comes to the pier
 steps += [(0.1, fast_boats), (1.0, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase())]
 for k in (0, 1):
-    steps += [(4.5, s_sale(k)), wait_notice(k, "Satış tamamlandı", "boat sale"), (0.1, lambda k=k: expect(k, "boat sale", "Success"))]
+    steps += [(4.5, s_sale(k)), wait_notice(k, "Anlaştık", "boat sale"), (0.1, lambda k=k: expect(k, "boat sale", "Success"))]
 for k in (0, 1):
     steps += [(0.5, s_penalty(k)), wait_notice(k, "HUCREYE ATILDIN", "solitary penalty"), (0.1, lambda k=k: expect(k, "solitary penalty", "Danger"))]
 steps += [(0.3, lambda: T.shot(0, "4_sale_and_penalty")), (6.0, s_expire), (1.0, lambda: None)]

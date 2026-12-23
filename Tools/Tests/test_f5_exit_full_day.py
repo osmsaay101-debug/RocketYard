@@ -423,57 +423,53 @@ def c_boat():
     for k in (0, 1):
         spawn(k).set_actor_location(b.get_actor_location() + V(0, 150 + 120 * k, 120), False, True)
     unreal.RYTestLibrary.move_later(T.pawn(1), b.get_actor_location() + V(0, 270, 120), 0.0)
-    stash(1).add_contraband_item(item("GoldPouch", "Altin Kesesi", unreal.ItemCategory.CONTRABAND, 2, 150))
+    stash(1).add_contraband_item(item("GoldWatch", "Altin Saat", unreal.ItemCategory.CONTRABAND, 2, 150))
     stash(0).add_contraband_item(item("Diamond", "Elmas", unreal.ItemCategory.CONTRABAND, 6, 120))
     T.shot(1, "7_boat_client1")
 
 
 def s_open_trade():
-    T.pc(1).client_open_pirate_haggle_ui(tonight(1), 0)   # runs on the client, as the server's Client RPC would
-
-
-def trade_window():
-    ws = [w for w in unreal.ObjectIterator(unreal.WBP_NightBoatTradeBase) if w.get_owning_player() == T.pc(1) and w.is_in_viewport()]
-    return ws[0] if ws else None
+    T.open_trade(1, tonight(1))
 
 
 def s_sell_one():
-    w = trade_window()
+    w = T.trade_window(1)
     tw = T.pc(1).get_top_window()
     T.log("client1 top window %s, notices %s, stash on client %s" % (tw.get_class().get_name() if tw else None, S["seen"][1][-4:],
           [(str(i.item_id), i.quantity) for i in T.pawn(1).get_stash_component().get_editor_property("secret_stash")]))
-    S["sold_id"] = str(w.get_editor_property("selected_item_id")) if w else "-"
+    S["sold_id"] = "GoldWatch"
     S["sold_before"] = hidden(1, S["sold_id"])
     S["c1_before"] = coins(1)
-    T.check("client1: the trade window is open, %s picked" % S["sold_id"], w is not None and S["sold_id"] not in ("-", "None"))
-    if w:
-        later(w, "SellSelectedItem false", 0.0)
+    S["price"] = tonight(1).trader.get_price(item(S["sold_id"], "Altin Saat", unreal.ItemCategory.CONTRABAND))
+    T.check("client1: the trade window is open and shows his goods", w is not None and T.widget(1, "Btn_Goods_0", w) is not None)
+    # what the offer button sends, over the network; asked no more than he pays, he always says yes
+    T.offer_later(1, tonight(1), S["sold_id"], 1, S["price"])
+
+
+def trader_said_yes():
+    w = T.trade_window(1)
+    return w is not None and "Anlaştık" in (T.text(1, "Txt_Answer", w) or "")   # G-98: he answers in his window, not among the notices
 
 
 def c_sold_one():
     n = hidden(1, S["sold_id"])
     T.check("client1 sold ONE %s (%d -> %d) for $%d" % (S["sold_id"], S["sold_before"], n, coins(1) - S["c1_before"]),
-            n == S["sold_before"] - 1 and coins(1) > S["c1_before"])
-    w = trade_window()
+            n == S["sold_before"] - 1 and coins(1) == S["c1_before"] + S["price"])
+    w = T.trade_window(1)
     if w:
-        w.close_trade_ui()
-
-
-def line(iid, qty):
-    l = unreal.BoatSaleLine()
-    l.set_editor_property("item_id", iid)
-    l.set_editor_property("quantity", qty)
-    return l
+        T.press(1, "Btn_TradeCloseX", w)
 
 
 def s_host_vault():
     S["vault0"] = gs(0).get_editor_property("shared_vault_coins")
-    S["host_sale"] = tonight().sell_items_to_boat(T.pc(0), [line("Diamond", 6)], True, 0.0)
+    t = tonight().trader
+    S["host_sale"] = t.offer(T.pc(0), "Diamond", 6, t.get_price(item("Diamond", "Elmas", unreal.ItemCategory.CONTRABAND)), True)   # (answer, paid)
 
 
 def c_vault():
     v = gs(0).get_editor_property("shared_vault_coins")
-    T.check("host sold to the shared vault ($%d -> $%d)" % (S["vault0"], v), S["host_sale"] is not None and v > S["vault0"])
+    T.check("host sold to the shared vault ($%d -> $%d)" % (S["vault0"], v),
+            S["host_sale"][0] == unreal.RYSaleAnswer.SOLD and S["host_sale"][1] > 0 and v == S["vault0"] + S["host_sale"][1])
 
 
 # ------------------------------------------------------------ step 8: the black market
@@ -576,7 +572,7 @@ steps = [(0.1, s_mark), (4.0, s_start),
          (1.0, c_night),
          # 7 boat
          ("until", 20.0, boat_open, "tonight's boat moors and opens"), (1.5, c_boat),
-         (0.5, s_open_trade), (1.0, s_sell_one), wait_seen(1, "Sat", "its sale", 5.0), (0.8, c_sold_one),
+         (0.5, s_open_trade), (1.0, s_sell_one), ("until", 5.0, trader_said_yes, "client1 sees its sale in the window"), (0.8, c_sold_one),
          (0.3, s_host_vault), (0.5, c_vault),
          # 8 market
          (0.3, s_market), (1.0, c_market),
