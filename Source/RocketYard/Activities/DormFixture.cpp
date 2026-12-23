@@ -176,6 +176,12 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 	World->SpawnActor<ADormMainDoor>(ADormMainDoor::StaticClass(), House);
 	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(ADormEscapePoster::HouseSpot)));
 
+	// G-70: the sheets that hide the hole in the wall round the island
+	if (const FPiece* Gap = Pieces.FindByPredicate([](const FPiece& P) { return P.Mesh == FName(TEXT("SM_Dorm_Wall_Hole")); }))
+	{
+		World->SpawnActor<ADormWallSheet>(ADormWallSheet::StaticClass(), ADormWallSheet::SpotOnWall() * FTransform(Gap->At.GetRotation(), Gap->At.GetLocation()));
+	}
+
 	for (const FPiece& P : Pieces)
 	{
 		const FVector L = House.InverseTransformPosition(P.At.GetLocation());
