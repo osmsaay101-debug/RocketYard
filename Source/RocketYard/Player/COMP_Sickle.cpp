@@ -124,10 +124,7 @@ int32 UCOMP_Sickle::Reap()
 	int32 Ripe = 0;
 	FVector Middle;
 	const int32 Fell = Field->CutCorn(Me, Reach, HalfAngle, Ripe, Middle);
-	CobsDue += FMath::Max(0, Fell - Ripe) * CobsPerCluster;
-	const int32 Plain = FMath::FloorToInt(CobsDue);
-	CobsDue -= Plain;
-	const int32 Cobs = Plain + Ripe * CobsPerRipe;
+	const int32 Cobs = FMath::Max(0, Fell - Ripe) * CobsPerCorn + Ripe * CobsPerRipe;
 	if (Cobs <= 0)
 	{
 		return 0;
@@ -291,17 +288,20 @@ FString UCOMP_Sickle::Debug_Mow(int32 Cobs, float WalkSpeed)
 		Cost += Took;
 		Worst = FMath::Max(Worst, Took);
 		Got += Now;
-		++Swings;
-		Empty += Now == 0;
-		Several += Now > 1;
-		Seconds += SwingSeconds;
+		if (Got > 0) // the clock starts at the first corn
+		{
+			++Swings;
+			Empty += Now == 0;
+			Several += Now > 1;
+			Seconds += SwingSeconds;
+		}
 		At.Y += Way * WalkSpeed * SwingSeconds;
 		if (FMath::Abs(At.Y - Middle.Y) > Ends)
 		{
 			At.Y = Middle.Y + Way * Ends;
 			Way = -Way;
 			At.X += Lane;
-			Seconds += Lane / WalkSpeed;
+			Seconds += Got > 0 ? Lane / WalkSpeed : 0.0;
 		}
 	}
 	return FString::Printf(TEXT("sickle: %d cobs in %.1f s, %d swings, %d of them with more than one cob, %d with none; %.2f ms a swing, worst %.2f"), Got, Seconds - SwingSeconds, Swings, Several, Empty, 1000.0 * Cost / FMath::Max(1, Swings), 1000.0 * Worst);

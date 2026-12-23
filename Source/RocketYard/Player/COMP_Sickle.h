@@ -44,8 +44,8 @@ protected:
 	/** How far before him the corn falls (cm), and how far to either side (degrees) */
 	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float Reach = 230.f;
 	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float HalfAngle = 65.f;
-	/** Cobs from the plain corn of the field, per cluster that falls; what is less than one is kept for the next swing */
-	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float CobsPerCluster = 0.4f;
+	/** Cobs from the plain corn of the field, for each that falls */
+	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") int32 CobsPerCorn = 1;
 	/** Cobs from one of the ripe stalks (by hand it gives one) */
 	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") int32 CobsPerRipe = 2;
 	/** One swing that brought corn wakes a mole as often as this (by hand: 0.2 for each cob) */
@@ -75,8 +75,6 @@ private:
 	int32 SwingCount = 0;
 	/** Own machine: the button is up, but the swing is not over */
 	bool bLetGo = false;
-	/** 1 when this swing has met corn */
+	/** This swing has met corn */
 	bool bBit = false;
-	/** Server */
-	float CobsDue = 0.f;
 };

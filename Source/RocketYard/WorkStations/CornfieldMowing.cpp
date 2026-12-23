@@ -579,8 +579,8 @@ FString ADenseCornfieldManager::Debug_PickByHand(int32 Cobs, float WalkSpeed, fl
 		const double Far = FVector::Dist2D(Ripe[Next], At);
 		const double Walk = FMath::Max(0.0, Far - Arm);
 		At = FMath::Lerp(At, Ripe[Next], Far > 1.0 ? Walk / Far : 0.0);
-		Walked += Walk;
-		Seconds += Walk / WalkSpeed + Aim;
+		Walked += Got > 0 ? Walk : 0.0; // the clock starts at the first cob
+		Seconds += (Got > 0 ? Walk / WalkSpeed : 0.0) + Aim;
 		Ripe.RemoveAtSwap(Next);
 		++Got;
 	}
