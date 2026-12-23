@@ -12,6 +12,7 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ChainSaw.h"
+#include "Player/COMP_Sickle.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_ProximityVoice.h"
@@ -127,6 +128,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	ToolsComponent = CreateDefaultSubobject<UCOMP_PrisonerTools>(TEXT("ToolsComponent"));
 	VacuumComponent = CreateDefaultSubobject<UCOMP_SoilVacuum>(TEXT("VacuumComponent"));
 	SawComponent = CreateDefaultSubobject<UCOMP_ChainSaw>(TEXT("SawComponent"));
+	SickleComponent = CreateDefaultSubobject<UCOMP_Sickle>(TEXT("SickleComponent"));
 	CarryComponent = CreateDefaultSubobject<UCOMP_PrisonerCarry>(TEXT("CarryComponent"));
 	InteractionComponent = CreateDefaultSubobject<UCOMP_PrisonerInteraction>(TEXT("InteractionComponent"));
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));
@@ -231,7 +233,8 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 UCOMP_PowerTool* ACH_Prisoner::GetPowerTool(int32 ToolSlot) const
 {
 	return ToolSlot == UCOMP_SoilVacuum::ToolSlot ? static_cast<UCOMP_PowerTool*>(VacuumComponent)
-		: ToolSlot == UCOMP_ChainSaw::ToolSlot ? static_cast<UCOMP_PowerTool*>(SawComponent) : nullptr;
+		: ToolSlot == UCOMP_ChainSaw::ToolSlot ? static_cast<UCOMP_PowerTool*>(SawComponent)
+		: ToolSlot == UCOMP_Sickle::ToolSlot ? static_cast<UCOMP_PowerTool*>(SickleComponent) : nullptr;
 }
 
 void ACH_Prisoner::BeginPlay()

@@ -4,3 +4,4 @@ XRayProofBag,XRayProofBag,"X-Ray Korumalı Çanta",IllegalGear,250,False
 OxygenTank,OxygenTank,"Su Altı Oksijen Tüpü",IllegalGear,200,False
 SoilVacuum,SoilVacuum,"Toprak Süpürgesi",IllegalGear,400,False
 ChainSaw,ChainSaw,"Elektrikli Testere",IllegalGear,400,False
+Sickle,Sickle,"Orak",IllegalGear,300,False
