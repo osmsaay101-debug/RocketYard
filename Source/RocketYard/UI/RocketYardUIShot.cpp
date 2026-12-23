@@ -10,6 +10,8 @@
 #include "Slate/WidgetRenderer.h"
 #include "Widgets/SWidget.h"
 
+#include "EngineUtils.h"
+#include "UI/ItemUpgradePreviewStage.h"
 #include "UI/WBP_AdminPanel.h"
 #include "UI/WBP_BlackMarketBase.h"
 #include "UI/WBP_CaveDiamondExtractMiniGame.h"
@@ -27,24 +29,8 @@
 #include "UI/WBP_SettingsPanel.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 
-bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSubclassOf<UUserWidget> WidgetClass, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
+static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
 {
-	if (!WidgetClass || !WorldContextObject)
-	{
-		return false;
-	}
-	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
-	if (!World)
-	{
-		return false;
-	}
-
-	UUserWidget* Widget = CreateWidget<UUserWidget>(World, WidgetClass);
-	if (!Widget)
-	{
-		return false;
-	}
-
 #if WITH_EDITOR
 	FAssetCompilingManager::Get().FinishAllCompilation();
 #endif
@@ -70,6 +56,48 @@ bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSu
 	UKismetRenderingLibrary::ExportRenderTarget(World, RT, OutDir, FileName);
 	UE_LOG(LogTemp, Log, TEXT("UI_SHOT_SAVED=%s/%s"), *OutDir, *FileName);
 	return true;
+}
+
+bool URocketYardUIShot::CaptureWidgetClassToPng(UObject* WorldContextObject, TSubclassOf<UUserWidget> WidgetClass, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
+{
+	if (!WidgetClass || !WorldContextObject)
+	{
+		return false;
+	}
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	if (!World)
+	{
+		return false;
+	}
+
+	UUserWidget* Widget = CreateWidget<UUserWidget>(World, WidgetClass);
+	return Widget && CaptureWidget(World, Widget, OutDir, FileName, Width, Height);
+}
+
+bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, int32 Level, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UClass* HudClass = LoadClass<UWBP_MainHUDBase>(nullptr, TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"));
+	UWBP_MainHUDBase* Hud = World && HudClass ? CreateWidget<UWBP_MainHUDBase>(World, HudClass) : nullptr;
+	if (!Hud)
+	{
+		return false;
+	}
+	Hud->TakeWidget();
+	Hud->OpenUpgradeAt(ToolIdx);
+	for (TActorIterator<AItemUpgradePreviewStage> Stage(World); Stage; ++Stage)
+	{
+		for (int32 i = 0; i < 6; ++i)
+		{
+			Stage->UpdateToolUpgradeAttachments(ToolIdx, Level); // takes its picture
+		}
+	}
+	const bool bDone = CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
+	for (TActorIterator<AItemUpgradePreviewStage> Stage(World); Stage; ++Stage)
+	{
+		Stage->Destroy();
+	}
+	return bDone;
 }
 
 int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir)

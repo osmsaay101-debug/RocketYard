@@ -100,7 +100,11 @@ public:
 
 	/** G-78: a basket with so much corn in it stands there (for pictures) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
-	static AActor* PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where);
+	static AActor* PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where, int32 Level = 1);
+
+	/** G-82: levels in the order of UCOMP_PrisonerTools::Pick, Hoe...; the ones left out are 1 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<int32>& Levels);
 
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);

@@ -413,7 +413,12 @@ void UWBP_MainHUDBase::OpenUpgradeMenu()
 
 void UWBP_MainHUDBase::OpenPickBench()
 {
-	SelectedUpgradeTool = 0;
+	OpenUpgradeAt(FTools::Pick);
+}
+
+void UWBP_MainHUDBase::OpenUpgradeAt(int32 ToolIdx)
+{
+	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, FTools::NumLevels - 1);
 	OpenUpgradeMenu();
 }
 
@@ -442,15 +447,11 @@ void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
 
 	if (UpgradePreviewStage)
 	{
-		if (APlayerController* PC = GetOwningPlayer())
-		{
-			if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
-			{
-				UStaticMesh* OptionalReel = nullptr;
-				UStaticMesh* MainMesh = Prisoner->GetToolPreviewMesh(SelectedUpgradeTool, OptionalReel);
-				UpgradePreviewStage->ShowToolMesh(SelectedUpgradeTool, Prisoner->GetToolLevel(SelectedUpgradeTool), MainMesh, OptionalReel);
-			}
-		}
+		const ACH_Prisoner* Prisoner = GetOwningPlayer() ? Cast<ACH_Prisoner>(GetOwningPlayer()->GetPawn()) : nullptr;
+		const FTools* Tools = Prisoner ? Prisoner->GetToolsComponent() : GetDefault<FTools>();
+		UStaticMesh* OptionalReel = nullptr;
+		UStaticMesh* MainMesh = Tools->GetToolPreviewMesh(SelectedUpgradeTool, OptionalReel);
+		UpgradePreviewStage->ShowToolMesh(SelectedUpgradeTool, Tools->GetToolLevel(SelectedUpgradeTool), MainMesh, OptionalReel);
 	}
 
 	RefreshUpgradeWorkbenchUI();

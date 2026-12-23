@@ -17,4 +17,8 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI", meta = (WorldContext = "WorldContextObject"))
 	static int32 CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir);
+
+	/** G-82: the upgrade screen with this tool chosen, the pieces of this level on its model */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, int32 Level, const FString& OutDir, const FString& FileName);
 };

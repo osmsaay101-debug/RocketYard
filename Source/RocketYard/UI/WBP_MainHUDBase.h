@@ -99,6 +99,8 @@ public:
 
 	/** G-72: the same screen with the pick on the stage */
 	void OpenPickBench();
+	/** The upgrade screen with this tool chosen (UCOMP_PrisonerTools::Pick, Axe, Basket...) */
+	void OpenUpgradeAt(int32 ToolIdx);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void CloseUpgradeMenu();
