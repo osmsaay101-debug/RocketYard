@@ -2772,7 +2772,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan:** Köstebek beş parça, kürklü ve detaylı bir model (gövde, kafa, burun, iki kazıcı kol); çevresinde ve kaçtığı yolda kesekli toprak yığınları var. Çaldığını iki pençesiyle göğsünde tutup gösterir; kaçarken ve kazarken ağzında taşır, yakalanınca sersemler, dalarken deliğe iner. Kullanıcı isteğiyle (2026-12-23) eller havadan indi ve köstebek kaçıyor: bir oyuncu 2,6 m'den yakında 0,8 sn kalırsa 3,5–5 m öteye koşar (en çok 3 kez, her kaçıştan sonra 1,6 sn soluklanır; sayılar `AFarmMole` içinde `EditDefaultsOnly`, karar sunucuda). Resimler: `docs/img/g81/kostebek.jpg`.
   - **Deneme:** Kullanıcı oyunda host ve misafir olarak denedi, onayladı (2026-12-23). Ölçüm: 1080p, kameranın önünde 2 köstebek, 30 tur ortancası: eski küreler 6,24 ms, yeni model 6,29 ms (`Tools/UE5/check_farm_mole_g81.py`).
 
-- [ ] **G-82** Balta ve mısır sepeti de geliştirilebilsin
+- [ ] **G-82** Balta ve mısır sepeti de geliştirilebilsin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-82-balta-sepet
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `WorkStations/ChoppableTree.*`, `WorkStations/FarmCropPlot.*`.
   - **Sorun:** Geliştirilebilen aletler kazma/balta (tek alet, tek seviye), çapa, olta ve fener. Baltanın kendi seviyesi yok, sepet hiç yok.
   - **Yapılacak:** Baltaya ve sepete (G-78) ayrı seviyeler. Gelişen balta daha hızlı keser, gelişen sepet daha çok mısır alır.
