@@ -1377,8 +1377,8 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 		if (bOwnView)
 		{
 			const float Sway = FMath::Clamp(static_cast<float>(Who->GetVelocity().Size2D()) / 300.f, 0.f, 1.f) * FMath::Sin(GetWorld()->GetTimeSeconds() * 9.f) * 0.5f;
-			const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), FVector(30.0, 3.0, -10.0), static_cast<double>(Up));
-			const FTransform InView(FRotator(FMath::Lerp(3.f, 114.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 0.f, Up)), At);
+			const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), FVector(34.0, 2.0, -7.0), static_cast<double>(Up));
+			const FTransform InView(FRotator(FMath::Lerp(3.f, 112.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 15.f, Up)), At);
 			G->Glass->SetRelativeLocationAndRotation(InView.GetLocation(), InView.GetRotation());
 			if (Who->FirstPersonHands)
 			{
