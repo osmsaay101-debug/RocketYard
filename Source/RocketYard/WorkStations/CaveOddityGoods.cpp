@@ -26,6 +26,7 @@
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/OddityLocal.h"
+#include "Environment/SeaWaterVolume.h"
 
 namespace
 {
@@ -480,6 +481,25 @@ void ACaveOddity::Spill(const FVector& Velocity)
 {
 	if (HasAuthority() && !GetHolder())
 	{
+		// G-90: the low edge of a tipped bed reaches into the ground. A piece let go in there falls through it, and would
+		// come back where it last lay, far behind: it starts above the ground, and this is where it belongs from now on
+		const FVector At = GetActorLocation();
+		const double Up = Body->Bounds.BoxExtent.Z + 4.0;
+		const FCollisionQueryParams Params(SCENE_QUERY_STAT(GoodsSpill), false, this);
+		FHitResult Ground;
+		if (GetWorld()->LineTraceSingleByObjectType(Ground, At + FVector(0.0, 0.0, 150.0), At - FVector(0.0, 0.0, 400.0), FCollisionObjectQueryParams(ECC_WorldStatic), Params) && !Ground.bStartPenetrating)
+		{
+			const FVector Clear = Ground.ImpactPoint + FVector(0.0, 0.0, Up);
+			if (!USeaWaterLibrary::IsPointInWater(this, Clear))
+			{
+				SafeSpot = Clear;
+			}
+			if (At.Z < Clear.Z)
+			{
+				DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
+				SetActorLocation(Clear, false, nullptr, ETeleportType::TeleportPhysics);
+			}
+		}
 		Loosen(Velocity);
 		Body->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * 120.f);
 	}

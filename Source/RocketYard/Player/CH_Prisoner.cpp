@@ -975,6 +975,7 @@ void ACH_Prisoner::ApplySeatState()
 				{
 					View.Pitch += Fixture->GetSeatViewPitch(); // G-47
 				}
+				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);
 			}
 		}
@@ -991,6 +992,11 @@ void ACH_Prisoner::ApplySeatState()
 			DetachFromActor(FDetachmentTransformRules(EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, false));
 		}
 		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
+		if (AController* C = GetController(); C && C->GetControlRotation().Roll != 0.f)
+		{
+			const FRotator View = C->GetControlRotation();
+			C->SetControlRotation(FRotator(View.Pitch, View.Yaw, 0.f)); // G-90
+		}
 		if (Capsule)
 		{
 			Capsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
