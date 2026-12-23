@@ -2741,7 +2741,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Fazlalık oyun kaydedilip açılınca duruyor.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-81** Tarladaki köstebeğin modeli bitsin
+- [ ] **G-81** Tarladaki köstebeğin modeli bitsin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-81-kostebek
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm`, `Tools/Blender`.
   - **Sorun:** Köstebeğin gövdesi, kafası ve burnu hâlâ düz kürelerden yapılmış.
   - **Yapılacak:** Oyunun çizgisinde, detaylı bir köstebek modeli; topraktan çıkma, kaçma ve yakalanma hareketleri yeni modelle çalışır.
