@@ -214,6 +214,8 @@ ACaveOddity::ACaveOddity(const FObjectInitializer& ObjectInitializer)
 	Table = TableFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> ArmsFinder(TEXT("/Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArms_Ball.SM_Prisoner_V3_FPArms_Ball"));
 	Arms->SetStaticMesh(ArmsFinder.Object);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CobFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_Corn.SM_Goods_Corn"));
+	CobMesh = CobFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> HornFinder(TEXT("/Game/Audio/Radio/SFX_Prop_RustyAirhorn.SFX_Prop_RustyAirhorn"));
 	HornSound = HornFinder.Object;
 	static ConstructorHelpers::FObjectFinder<USoundBase> DrumFinder(TEXT("/Game/Audio/Radio/SFX_Prop_SnareDrum.SFX_Prop_SnareDrum"));
@@ -304,6 +306,10 @@ FString ACaveOddity::GetFindName() const
 	{
 		return FString::Printf(TEXT("%s x%d"), *Info.DisplayName, LootStone);
 	}
+	if (IsBasket())
+	{
+		return FString::Printf(TEXT("%s (%d/%d)"), *Info.DisplayName, GetCorn(), Info.Capacity);
+	}
 	if (IsGoodsPiece())
 	{
 		const FString Name = Goods.DisplayName.IsEmpty() ? Goods.ItemId.ToString() : Goods.DisplayName.ToString();
@@ -369,7 +375,12 @@ void ACaveOddity::EndPlay(const EEndPlayReason::Type Reason)
 	Super::EndPlay(Reason);
 }
 
-void ACaveOddity::OnRep_Row() { ApplyRow(); }
+void ACaveOddity::OnRep_Row()
+{
+	ApplyRow();
+	ShowCorn();
+}
+
 void ACaveOddity::OnRep_Wake() { Wake(); }
 
 void ACaveOddity::ApplyRow()
@@ -752,7 +763,9 @@ FTransform ACaveOddity::HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const
 	}
 	if (!bOwnView && Holder->GetMesh())
 	{
-		return Holder->GetCarryComponent()->HoldInBodyHands(HalfSize()); // G-61
+		FTransform InHands = Holder->GetCarryComponent()->HoldInBodyHands(HalfSize()); // G-61
+		InHands.AddToTranslation(FVector(0.0, 0.0, -GripLift()));
+		return InHands;
 	}
 
 	FVector Eye, Unused;
@@ -828,7 +841,8 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 	{
 		FVector Eye, Unused;
 		Holder->GetInteractionTrace(Eye, Unused);
-		LivingHands->HoldBetweenHands(At.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
+		const FTransform Grip(At.GetRotation(), At.TransformPosition(FVector(0.0, 0.0, GripLift())));
+		LivingHands->HoldBetweenHands(Grip.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
 	}
 	if (bArms)
 	{

@@ -120,6 +120,10 @@ struct ROCKETYARD_API FRYSavedGoods
 
 	UPROPERTY()
 	bool bOnTuktuk = false;
+
+	/** G-78: the corn basket; Item.Quantity cobs in it, 0 = empty */
+	UPROPERTY()
+	bool bBasket = false;
 };
 
 /** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */
