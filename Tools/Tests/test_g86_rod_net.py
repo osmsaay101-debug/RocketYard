@@ -11,7 +11,7 @@ import ry_pie as T
 V, R, L = unreal.Vector, unreal.Rotator, unreal.RYTestLibrary
 SECONDS = float(os.environ.get("G86_SECONDS", "60"))
 HOOKS = [1, 2, 3, 4, 5]
-S = {"clock": 0.0, "bots": [], "new": set(), "log": [], "err": [], "measuring": False}
+S = {"clock": 0.0, "bots": [], "new": set(), "log": [], "err": [], "measuring": False, "watch": True, "shore": {0: (0, 0.0), 1: (0, 0.0)}}
 WHO = ("host", "guest")
 
 
@@ -207,6 +207,8 @@ def per_tick(dt):
     S["clock"] += dt
     try:
         count(0)
+        if S["watch"]:
+            watch_shore()
         for b in S["bots"]:
             b.tick(S["clock"])
     except Exception as e:
@@ -290,12 +292,20 @@ def c_line():
     S["bots"] = []
 
 
-def c_line_landed():
-    fish = [a for a in T.actors(0, unreal.CaughtSeaActor) if a.is_living_fish()]
+def watch_shore():
+    """The first fish makes for the sea at once, and one line is in before the other: the most that lay there at one time counts."""
+    fish = [a for a in T.actors(0, unreal.CaughtSeaActor) if a.is_living_fish() and a.get_catch_state() == unreal.CaughtSeaState.FLOPPING_ON_GROUND]
     for k in (0, 1):
         mine = [a.get_actor_location() for a in fish if (a.get_actor_location() - srv(k).get_actor_location()).length() < 400]
-        near = min([(a - b).length() for i, a in enumerate(mine) for b in mine[:i]] or [0.0])
-        T.check("%s: five fish lie on the shore, each in its own place" % WHO[k], len(mine) == 5 and near > 15.0, "%d fish, the nearest two %.0f cm apart" % (len(mine), near))
+        if len(mine) > S["shore"][k][0]:
+            S["shore"][k] = (len(mine), min([(a - b).length() for i, a in enumerate(mine) for b in mine[:i]] or [0.0]))
+
+
+def c_line_landed():
+    S["watch"] = False
+    for k in (0, 1):
+        num, near = S["shore"][k]
+        T.check("%s: five fish lie on the shore, each in its own place" % WHO[k], num == 5 and near > 15.0, "%d fish, the nearest two %.0f cm apart" % (num, near))
         T.capture(0, srv(k).get_actor_location() + V(-330, 160, 190), srv(k).get_actor_location() + V(-70, 0, -60), "five_fish_%s" % WHO[k])
     for a in T.actors(0, unreal.CaughtSeaActor):
         a.destroy_actor()
