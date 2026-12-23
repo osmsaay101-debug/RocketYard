@@ -11,6 +11,7 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Environment/SeaWaterVolume.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
@@ -120,11 +121,11 @@ ATuktuk::ATuktuk()
 	HeadLight->SetupAttachment(RootScene);
 	HeadLight->SetRelativeLocationAndRotation(FVector(148.0, 0.0, 88.0), FRotator(-7.f, 0.f, 0.f));
 	HeadLight->SetIntensityUnits(ELightUnits::Candelas);
-	HeadLight->SetIntensity(1400.f);
+	HeadLight->SetIntensity(130.f);
 	HeadLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.62f));
 	HeadLight->SetAttenuationRadius(2400.f);
-	HeadLight->SetInnerConeAngle(14.f);
-	HeadLight->SetOuterConeAngle(36.f);
+	HeadLight->SetInnerConeAngle(3.f);
+	HeadLight->SetOuterConeAngle(38.f);
 	HeadLight->SetCastShadows(false);
 	HeadLight->SetVisibility(false);
 
@@ -322,6 +323,7 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 		if (!InSeat(i))
 		{
 			Who->SitInSeat(Seats[i], ERYSeatPose::Boat);
+			Who->GetToolsComponent()->Server_EquipToolSlot(0); // the hands are on the bar
 			if (i == 0)
 			{
 				Wish = FVector2D::ZeroVector;
@@ -427,9 +429,9 @@ void ATuktuk::ServerWish(ACH_Prisoner* From, uint8 Id, float Gas, float Turn)
 FCollisionQueryParams ATuktuk::QueryParams() const
 {
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukDrive), false, this);
-	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
-		Params.AddIgnoredActor(*It); // people are pushed aside, not driven against
+		Params.AddIgnoredActor(*It); // people and guards are pushed aside, not driven against
 	}
 	return Params;
 }
@@ -647,13 +649,14 @@ void ATuktuk::ServerHits()
 	const double Sign = FMath::Sign(Now_.Speed);
 	const FTransform Here(Now_.Rot, Now_.At);
 	const FVector Way = Now_.Rot.GetForwardVector() * Sign;
-	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
+		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(*It);
 		const FVector Off = Here.InverseTransformPosition(It->GetActorLocation());
 		const double Ahead = Off.X * Sign;
 		const double Nose = Sign > 0.0 ? 147.0 : 175.0;
 		// Whoever sits in it or stands on the bed rides along
-		if (It->IsSeated() || It->IsAdminSpectating() || Off.Z < -30.0 || Off.Z > 145.0 || Ahead < Nose - 90.0 || Ahead > Nose + 45.0 + Fast * 0.05 || FMath::Abs(Off.Y) > 98.0)
+		if ((Prisoner && (Prisoner->IsSeated() || Prisoner->IsAdminSpectating())) || Off.Z < -30.0 || Off.Z > 145.0 || Ahead < Nose - 90.0 || Ahead > Nose + 45.0 + Fast * 0.05 || FMath::Abs(Off.Y) > 98.0)
 		{
 			continue;
 		}
@@ -670,9 +673,10 @@ void ATuktuk::ServerHits()
 			continue;
 		}
 		const float Hard = FMath::Clamp(Fast / 600.f, 0.5f, 1.4f);
-		It->LaunchCharacter(Across * 420.0 * Hard + Way * 300.0 * Hard + FVector(0.0, 0.0, 240.0), true, true);
+		// As fast ahead as the tuktuk itself: he flies out to the side before it reaches him, and does not land on its roof
+		It->LaunchCharacter(Across * 460.0 * Hard + Way * (Fast + 60.0) + FVector(0.0, 0.0, 200.0), true, true);
 		Multicast_Bump(It->GetActorLocation(), 0.5f * Hard);
-		Tell(*It, TEXT("Tuktuk carpti! Yoldan cekil."), ENotifySeverity::Danger);
+		Tell(Prisoner, TEXT("Tuktuk carpti! Yoldan cekil."), ENotifySeverity::Danger);
 	}
 }
 
@@ -690,6 +694,15 @@ void ATuktuk::ServerSea()
 	}
 	if (Now_.At.Z > SeaZ - 75.0)
 	{
+		if (Now_.bGrounded && Now_.At.Z > SeaZ + 30.0 && (Time >= NextDry || NextDry > Time + 5.f))
+		{
+			NextDry = Time + 1.f;
+			if (Dry.Num() >= 3)
+			{
+				Dry.RemoveAt(0);
+			}
+			Dry.Add(FTransform(Now_.Rot, Now_.At));
+		}
 		return;
 	}
 	for (int32 i = 0; i < NumSeats; ++i)
@@ -699,10 +712,13 @@ void ATuktuk::ServerSea()
 			const FVector From = Rider->GetActorLocation();
 			Rider->LeaveSeat();
 			Rider->SetActorLocation(FVector(From.X, From.Y, FMath::Max<double>(From.Z, SeaZ + 20.0)), false, nullptr, ETeleportType::TeleportPhysics);
-			Tell(Rider, TEXT("Tuktuk denize dustu! Yukuyle birlikte park yerine cekildi."), ENotifySeverity::Warning);
+			Tell(Rider, TEXT("Tuktuk denize dustu! Dustugu yerin yakinina cekildi."), ENotifySeverity::Warning);
 		}
 	}
-	DebugPut(Settings().Park, Settings().ParkYaw);
+	// Not to the parking place beside the quota box: the sea would be the fastest delivery on the island
+	const FTransform Back = Dry.Num() > 0 ? Dry[0] : FTransform(FRotator(0.f, Settings().ParkYaw, 0.f), Settings().Park);
+	Dry.Reset();
+	DebugPut(Back.GetLocation(), Back.Rotator().Yaw);
 }
 
 void ATuktuk::OnRep_Motion()
@@ -799,6 +815,13 @@ void ATuktuk::Tick(float DeltaSeconds)
 	if (!bPlaced)
 	{
 		return;
+	}
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		if (ACH_Prisoner* Rider = InSeat(i))
+		{
+			Rider->AddTickPrerequisiteActor(this); // he follows his seat after it has moved, not a frame later
+		}
 	}
 	if (HasAuthority())
 	{
@@ -1184,9 +1207,9 @@ FText ATuktuk::GetInteractPrompt_Implementation() const
 FText ATuktuk::HandsPrompt(const ACH_Prisoner* Prisoner)
 {
 	const ATuktuk* Tuktuk = RiddenBy(Prisoner);
-	if (!Tuktuk)
+	if (!Tuktuk || FMath::Abs(Tuktuk->GetSpeed()) > 40.f)
 	{
-		return FText::GetEmpty();
+		return FText::GetEmpty(); // the middle of the view stays free on the way
 	}
 	return FText::FromString(Tuktuk->IsDriver(Prisoner) ? TEXT("[E] Korna   (Bosluk: in)") : TEXT("[E] Tuktuktan In"));
 }

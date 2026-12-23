@@ -37,7 +37,7 @@ SIDE = 0.40                                               # height of the boards
 ROOF = 1.86
 HEAD = (Vector((0.98, 0, 0.62)), Vector((-0.34, 0, 1.0)).normalized())                             # steering axis
 
-PAINTS = {"red": ("#A93A2C", "#86291F"), "blue": ("#3E7F86", "#2F636A"), "yellow": ("#D09A34", "#A87723")}
+PAINTS = {"red": ("#A93A2C", "#86291F"), "blue": ("#2F6CA3", "#235283"), "yellow": ("#D09A34", "#A87723")}
 style("tt_cream", like="paint_white", a="#D9CDAE", b="#B9AC8C", wear=0.55, rust=0.35)
 style("tt_dark", like="paint_red", a="#3A3C3C", b="#2B2D2D", wear=0.5, rough=0.6)
 style("tt_seat", like="leather_black", a="#5A3B28", b="#45301F", under="#A07850", wear=0.6, rough=0.6, bump=0.3)

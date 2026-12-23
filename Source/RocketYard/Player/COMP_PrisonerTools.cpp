@@ -31,6 +31,7 @@
 #include "WorkStations/MineOreNode.h"
 #include "WorkStations/VoxelMineGrid.h"
 #include "WorkStations/TunnelMine.h"
+#include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "AI_And_Events/MineCreature.h"
@@ -1093,6 +1094,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	if (NewSlot != 0 && (ARocketChair::CarriedBy(Prisoner()) || ARocketChair::SatOn(Prisoner())))
 	{
 		return; // G-53
+	}
+	if (NewSlot != 0 && ATuktuk::RiddenBy(Prisoner()))
+	{
+		return; // G-79
 	}
 	if (NewSlot != 0 && ADormFixture::SatOn(Prisoner()))
 	{

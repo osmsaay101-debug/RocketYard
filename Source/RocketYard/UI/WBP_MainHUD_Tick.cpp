@@ -113,7 +113,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const URYTactileComponent* LocalTactile = TactilePrisoner ? TactilePrisoner->GetTactileComponent() : nullptr;
 			const bool bWorkingStation = LocalTactile && LocalTactile->GetActiveStation() != nullptr;
 
-			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation)
+			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{
 				if (UWorld* World = GetWorld())
 				{

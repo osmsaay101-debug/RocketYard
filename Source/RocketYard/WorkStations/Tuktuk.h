@@ -12,6 +12,7 @@
 #include "GameFramework/Actor.h"
 #include "Tuktuk.generated.h"
 
+class ACharacter;
 class ACH_Prisoner;
 class UAudioComponent;
 class UBoxComponent;
@@ -234,7 +235,10 @@ private:
 	float WishBudget = 0.f;
 	float StillFor = 0.f;
 	float NextSeaCheck = 0.f;
+	/** Places on dry land, a second apart, the oldest first: where it comes back to from the sea */
+	TArray<FTransform> Dry;
+	float NextDry = 0.f;
 	float SeaZ = -BIG_NUMBER;
-	TMap<TWeakObjectPtr<ACH_Prisoner>, float> HitAt;
+	TMap<TWeakObjectPtr<ACharacter>, float> HitAt;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
 };
