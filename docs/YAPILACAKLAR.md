@@ -2726,7 +2726,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Çanta 5 göz ve normal eşya almıyor.
     - [x] Eski kayıt açılınca eşyalar kaybolmuyor.
     - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Kod bitti, elle oynanış denemesi kaldı (PR #PRNO). Normal sepet ve balık menüsü kalktı. Bel çantası 5 göz (`UCOMP_PrisonerStash::MaxContrabandSlots`); aynı tür eşya tek gözde birikiyor, altıncı tür yere düşüyor. Eski kayıtta 5'ten çok tür varsa hepsi çantada kalıyor, çanta 5'in altına inene kadar yeni tür girmiyor; eski sepetteki normal eşyalar bir kez oyuncunun önüne çıkıyor. `Tools/Tests/test_g77_belt_bag.py` iki oyunculu 36/36. Denenmeyen: 2'den çok oyuncu, ağ gecikmesi, Shipping, diskteki gerçek bir eski kayıt dosyası.
+  - ⚠️ Kısmen: Kod bitti, elle oynanış denemesi kaldı (PR #144). Normal sepet ve balık menüsü kalktı. Bel çantası 5 göz (`UCOMP_PrisonerStash::MaxContrabandSlots`); aynı tür eşya tek gözde birikiyor, altıncı tür yere düşüyor. Eski kayıtta 5'ten çok tür varsa hepsi çantada kalıyor, çanta 5'in altına inene kadar yeni tür girmiyor; eski sepetteki normal eşyalar bir kez oyuncunun önüne çıkıyor. `Tools/Tests/test_g77_belt_bag.py` iki oyunculu 36/36. Denenmeyen: 2'den çok oyuncu, ağ gecikmesi, Shipping, diskteki gerçek bir eski kayıt dosyası.
 
 - [x] **G-78** Mısır tarlası: kulübeden sepet alınır, mısır sepete dolar — ✅ 2026-12-23 · Kişi 3 · c2ac14de · PR #138
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Player/COMP_PrisonerCarry.*`, `Content/Art/MapOverhaul/Farm`, `Map_Island_Main` (yalnız Kişi 3).
