@@ -74,6 +74,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing|Meshes")
 	TObjectPtr<UStaticMesh> Mesh_GoldNecklace;
 
+	/** G-86: how likely each hook beyond the first takes a fish too while the first catch is reeled in */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	float MoreBiteChance = 0.6f;
+
 	/** Surface of the water the bobber landed in (from the sea water volume it hit) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
 	float WaterSurfaceZ = 65.f;
@@ -119,6 +123,14 @@ public:
 
 	UPROPERTY(ReplicatedUsing = OnRep_BobberState, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	ESeaCatchType RolledCatchType = ESeaCatchType::Mackerel;
+
+	/** G-86: what hangs on the other hooks, in the order they bit. A rod has UCOMP_PrisonerTools::GetHooks hooks; the first one's catch is RolledCatchType */
+	UPROPERTY(ReplicatedUsing = OnRep_BobberState, BlueprintReadOnly, Category = "RocketYard|Fishing")
+	TArray<ESeaCatchType> MoreCatches;
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	int32 GetCatchCount() const { return 1 + MoreCatches.Num(); }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	int32 GetHookCount() const;
 
 	/** Current reel speed gauge value [0..1]; the medium green zone is GetBandLow() .. GetBandHigh(). */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Fishing")
@@ -181,6 +193,15 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
 	void Debug_ForceCatch(int32 CatchType);
 	int32 ForcedCatchType = -1;
+
+	/** Test hook (server): so many more fish take the other hooks of the next reeling (-1 = roll); never more than there are hooks */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Debug")
+	void Debug_ForceMoreBites(int32 Count) { ForcedMoreBites = Count; }
+	int32 ForcedMoreBites = -1;
+
+	/** G-86, this machine (tests): fish seen on the other hooks */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
+	int32 GetShownMoreCatches() const;
 
 	/** The line's direction from the angler to the bobber (yaw, degrees) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Fishing")
@@ -296,6 +317,24 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> LineSegs;
 	void RefreshHookedCatchVisual();
+	/** What a catch looks like on a hook */
+	UStaticMesh* MeshFor(ESeaCatchType Type, FVector& OutScale) const;
+
+	// ---- G-86: the other hooks
+	/** Server: at which reel progress each of them takes a fish, the soonest first */
+	TArray<float> NextBites;
+	void ServerRollMoreBites();
+	void ServerStepMoreBites();
+	/** This machine: the hooks and the fish on them trail behind the float and hang below it when it leaves the water */
+	void UpdateMoreHooks();
+	UPROPERTY(Transient)
+	TObjectPtr<class UInstancedStaticMeshComponent> HooksMesh;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> LeaderMesh;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> MoreCatchMeshes;
+	static constexpr float HookSpacing = 27.f;
+
 	void SpawnShoreCatchAndFinish();
 
 	FVector Velocity = FVector::ZeroVector;

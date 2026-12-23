@@ -2864,19 +2864,29 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Olta seviyesi balığı çekmeyi kolaylaştırıyor; kanca hep tek.
   - **Yapılacak:** Seviye arttıkça oltadaki kanca artar, bir atışta kanca sayısı kadar balık gelebilir. Kancalar oltada görünür.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her seviyenin kanca sayısı veri tablosundan okunuyor ve resimlerde görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Her seviyenin kanca sayısı veri tablosundan okunuyor ve resimlerde görünüyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik test geçti.
+  - **Nasıl:** Seviye 1 tek kanca, sonraki her seviye bir kanca daha (seviye 5: beş kanca). İlk balık vurduktan sonra boştaki kancalara da balık takılabilir; misina çekilirken hepsi suda görünür ve her biri kıyıda kendi yerine düşer. Kaç balık geldiğine sunucu karar verir. Yükseltme ekranında "Kanca" satırı var.
+  - **Ayar:** `Content/Data/DT_ToolUpgrades.csv`, `Hooks` sütunu. Model: `SM_Rod_Dropper` (402 üçgen, 3 LOD, bütün ek kancalar tek çizim çağrısı).
+  - Test: `test_g86_rod_net`. Resim: `docs/img/g86/kancalar.jpg`
 
 - [ ] **G-87** Balık ağı: toplu yakalama — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-86-87-olta-ag
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `Content/Art/Fishing`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Balık yalnızca oltayla tutuluyor.
   - **Yapılacak:** Satın alınabilen ağ; denize atılır, çekilince balıklar topluca gelir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ağın atılışı, sudaki hâli ve dolu hâli resimlerde düzgün.
-    - [ ] Aynı sürede tutulan balık oltayla karşılaştırıldı.
+    - [x] Derleme geçiyor.
+    - [x] Ağın atılışı, sudaki hâli ve dolu hâli resimlerde düzgün.
+    - [x] Aynı sürede tutulan balık oltayla karşılaştırıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik test geçti.
+  - **Nasıl:** Kara Borsa'da $350. [8] ile ele alınır. Deniz kenarında sol tık basılı tutulur ve bırakılır; ne kadar basılırsa o kadar uzağa gider. Ağ suda açılır, balıklar teker teker altına girer. Sonra sol tık basılı tutulup çekilir; bırakılırsa ağ olduğu yerde bekler. Kıyıya gelince balıklar yere dökülür. Karaya düşen ağ boş döner. Balıkları sunucu sayar, istemci yalnızca tuşu yollar.
+  - **Aynı sürede tutulan balık** (otomatik oyuncular, her ölçüm 60 sn): seviye 1 olta 4, seviye 5 olta 18, ağ 18 (üç koşunun ortalaması). Ağ, ilk oltanın dört katı; en iyi oltayı kusursuz kullananla başa baş, böylece olta yükseltmek de anlamlı kalıyor.
+  - **Ayar:** `Content/Data/DT_FishingNet.csv` (balık sayısı, süreler, atış hızı), fiyat `DT_BlackMarket.csv`.
+  - **Modeller:** elde toplanmış ağ 7974, elde kalan ip 1548, açık ağ 4800, dolu ağ 6388 üçgen; hepsinde 3 LOD var, son LOD'lar 354 - 728.
+  - Test: `test_g86_rod_net`. Resim: `docs/img/g87/balik_agi.jpg`
 
 - [ ] **G-88** Kota: odun, taş, mısır ve balık — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-80-kota
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Content/Data/DT_DailyQuotas`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Status.cpp`.

@@ -34,6 +34,8 @@ struct FToolUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float RareMore = 0.f;
 	/** G-92, the rod: how many times as fast as at the first level the catch comes in at this level */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelPace = 1.f;
+	/** G-86, the rod: how many hooks hang on the line at this level: at most so many fish come with one cast */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Hooks = 1;
 };
 
 /**
@@ -130,6 +132,8 @@ public:
 	void HandleEquipSlot6();
 	/** G-85: the sickle, once he has bought it */
 	void HandleEquipSlot7();
+	/** G-87: the throw net, once he has bought it */
+	void HandleEquipSlot8();
 	/** The tool in the hand as it sits in the body's right hand (its bone's space) */
 	FTransform GetToolInBodyHand() const;
 	void HandleHolster();
@@ -165,6 +169,12 @@ public:
 	static float GetReelBandMore(int32 Level);
 	static float GetRareMore(int32 Level);
 	static float GetReelPace(int32 Level);
+	/** G-86: FToolUpgradeRow::Hooks of this rod level (1 at the first) */
+	static constexpr int32 MostHooks = 6;
+	static int32 GetHooks(int32 Level);
+	/** G-86: the hooks beyond the first (that one is on the rod's own model) hang along the line on the rod: On is a child of the rod */
+	static void HangHooksOnRod(class UInstancedStaticMeshComponent* On, int32 Level);
+	static UStaticMesh* GetHookMesh();
 	/** Server: levels from a save or from before he left */
 	void RestoreLevels(const TArray<int32>& Levels);
 	const TArray<int32>& GetToolLevels() const { return ToolLevels; }
@@ -211,6 +221,10 @@ protected:
 
 	UPROPERTY()
 	TArray<TObjectPtr<UStaticMesh>> ReelMeshes;
+
+	/** G-86: one hook with its short line; its knot is the origin, it hangs down */
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> HookMesh;
 
 	/** G-82: only for the picture on the upgrade screen */
 	UPROPERTY()

@@ -48,6 +48,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasSickle = false;
 
+	/** G-87: the throw net from the black market: tool slot 8 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasFishingNet = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
@@ -143,6 +147,10 @@ public:
 	/** G-85: and for the sickle */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasSickle() const { return bHasSickle || HasInfiniteItems(); }
+
+	/** G-87: and for the throw net */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	bool HasFishingNet() const { return bHasFishingNet || HasInfiniteItems(); }
 
 	/** What CountItem reports for any item while the cheat is on */
 	static constexpr int32 InfiniteItemCount = 999;

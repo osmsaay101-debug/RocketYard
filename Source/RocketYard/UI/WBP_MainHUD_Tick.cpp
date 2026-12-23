@@ -386,19 +386,25 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th to 7th = soil vacuum, chainsaw and sickle once owned)
+			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th to 8th = soil vacuum, chainsaw, sickle and throw net once owned)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
 			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
 			const bool bChainSaw = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasChainSaw();
 			const bool bSickle = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSickle();
-			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bSickle != CachedSickle)
+			const bool bFishingNet = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasFishingNet();
+			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bSickle != CachedSickle || bFishingNet != CachedFishingNet)
 			{
 				CachedEquippedSlot = ToolSlot;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
 				CachedChainSaw = bChainSaw;
 				CachedSickle = bSickle;
+				CachedFishingNet = bFishingNet;
+				if (UWidget* NetCol = WidgetTree->FindWidget(TEXT("HotbarCol_8")))
+				{
+					NetCol->SetVisibility(bFishingNet ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+				}
 				if (UWidget* VacuumCol = WidgetTree->FindWidget(TEXT("HotbarCol_5")))
 				{
 					VacuumCol->SetVisibility(bSoilVacuum ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);

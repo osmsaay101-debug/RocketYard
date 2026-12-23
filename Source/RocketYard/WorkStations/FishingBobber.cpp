@@ -1,6 +1,7 @@
 #include "WorkStations/FishingBobber.h"
 #include "Player/CH_Prisoner.h"
 #include "Core/PC_PrisonerController.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SceneComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -109,6 +110,7 @@ void AFishingBobber::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AFishingBobber, CasterPrisoner);
 	DOREPLIFETIME(AFishingBobber, BobberState);
 	DOREPLIFETIME(AFishingBobber, RolledCatchType);
+	DOREPLIFETIME(AFishingBobber, MoreCatches);
 	// F4-06: the caster's own client runs the reel itself, so it does not get these back from the server
 	DOREPLIFETIME_CONDITION(AFishingBobber, ReelSpeed, COND_SkipOwner);
 	DOREPLIFETIME_CONDITION(AFishingBobber, ReelProgress, COND_SkipOwner);
@@ -310,7 +312,148 @@ void AFishingBobber::ServerTryStartReeling(bool bFromRemote, float ClientReactio
 	ShadowProgress = ShadowDanger = ServerBestProgress = 0.f;
 	bServerHeldIntent = true;
 	ReelStartTime = LastReelReportTime = GetWorld()->GetTimeSeconds();
+	ServerRollMoreBites();
 	RefreshHookedCatchVisual();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-86: the other hooks. While the first catch is reeled in, a fish may take each of them
+
+int32 AFishingBobber::GetHookCount() const
+{
+	return UCOMP_PrisonerTools::GetHooks(GetRodLevel());
+}
+
+void AFishingBobber::ServerRollMoreBites()
+{
+	MoreCatches.Reset();
+	NextBites.Reset();
+	const int32 More = GetHookCount() - 1;
+	for (int32 i = 0; i < More; ++i)
+	{
+		if (ForcedMoreBites >= 0 ? i < ForcedMoreBites : FMath::FRand() < MoreBiteChance)
+		{
+			NextBites.Add(FMath::FRandRange(0.06f, 0.6f)); // the last one while the float is still well out
+		}
+	}
+	NextBites.Sort();
+}
+
+void AFishingBobber::ServerStepMoreBites()
+{
+	// The progress is the server's own or cut down to what it allows, so nobody gets them sooner than he reels
+	if (NextBites.IsEmpty() || ReelProgress < NextBites[0])
+	{
+		return;
+	}
+	NextBites.RemoveAt(0, 1, EAllowShrinking::No);
+	MoreCatches.Add(FMath::FRand() < 0.57f ? ESeaCatchType::Mackerel : ESeaCatchType::Snapper); // 42 : 32, as at the first hook
+	RefreshHookedCatchVisual();
+	Multicast_PlayFishingSFX(1, GetActorLocation());
+	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Bir balik daha takildi! (%d)"), GetCatchCount())), ENotifySeverity::Success);
+	}
+}
+
+int32 AFishingBobber::GetShownMoreCatches() const
+{
+	int32 Shown = 0;
+	for (const UStaticMeshComponent* Fish : MoreCatchMeshes)
+	{
+		Shown += Fish && Fish->IsVisible() && Fish->GetStaticMesh() ? 1 : 0;
+	}
+	return Shown;
+}
+
+void AFishingBobber::UpdateMoreHooks()
+{
+	const int32 More = GetHookCount() - 1;
+	if (More <= 0 || !IsValid(CasterPrisoner))
+	{
+		return;
+	}
+	if (!HooksMesh)
+	{
+		HooksMesh = NewObject<UInstancedStaticMeshComponent>(this);
+		HooksMesh->SetStaticMesh(UCOMP_PrisonerTools::GetHookMesh());
+		LeaderMesh = NewObject<UStaticMeshComponent>(this);
+		LeaderMesh->SetStaticMesh(FishingLineMesh->GetStaticMesh());
+		LeaderMesh->SetMaterial(0, FishingLineMesh->GetMaterial(0));
+		for (UStaticMeshComponent* Part : { static_cast<UStaticMeshComponent*>(HooksMesh), LeaderMesh.Get() })
+		{
+			Part->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			Part->SetCastShadow(false);
+			Part->SetupAttachment(BobberRoot);
+			Part->RegisterComponent();
+		}
+	}
+	while (MoreCatchMeshes.Num() < MoreCatches.Num())
+	{
+		UStaticMeshComponent* Fish = NewObject<UStaticMeshComponent>(this);
+		Fish->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Fish->SetCastShadow(false);
+		Fish->SetupAttachment(BobberRoot);
+		Fish->RegisterComponent();
+		MoreCatchMeshes.Add(Fish);
+	}
+
+	const bool bPulled = IsReelingForDisplay();
+	// 0 in the water, 1 when the float is up at the rod's tip: the same rule as the float's own height
+	const float Lift = bPulled ? FMath::Clamp((ReelProgress - 0.75f) / 0.25f, 0.f, 1.f) : 0.f;
+	const FVector ToRod = (CasterPrisoner->GetActorLocation() - GetActorLocation()).GetSafeNormal2D();
+	const FVector Trails = (-ToRod * 0.96f - FVector::UpVector * 0.28f).GetSafeNormal();
+	const FVector Along = BobberState == EFishingBobberState::LandedOnGround ? ToRod
+		: bPulled ? FMath::Lerp(Trails, -FVector::UpVector, FMath::Min(1.f, Lift * 2.5f)).GetSafeNormal() : -FVector::UpVector;
+	const FVector Top = GetActorLocation() - FVector(0.f, 0.f, 4.f);
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, ToRod);
+	auto HookAt = [&](int32 i) { return Top + Along * (22.f + HookSpacing * (i + 1)); };
+
+	const FVector PieceSize = LeaderMesh->GetStaticMesh() ? LeaderMesh->GetStaticMesh()->GetBoundingBox().GetSize().ComponentMax(FVector(0.01f)) : FVector(100.f);
+	const FVector End = HookAt(More - 1);
+	const float Thick = 0.5f / FMath::Max(PieceSize.X, PieceSize.Y);
+	LeaderMesh->SetWorldTransform(FTransform(FRotationMatrix::MakeFromZ(Along).ToQuat(), 0.5f * (Top + End), FVector(Thick, Thick, FVector::Dist(Top, End) / PieceSize.Z)));
+
+	TArray<FTransform> Hooks;
+	for (int32 i = 0; i < More; ++i)
+	{
+		const float Sway = FMath::Sin(WaveClock * 5.f + i * 1.7f) * (bPulled ? 16.f : 5.f);
+		Hooks.Add(FTransform(FRotator(Sway, ToRod.Rotation().Yaw + (i % 2 ? 180.f : 0.f), 0.f), HookAt(i), FVector(1.4f)));
+	}
+	if (HooksMesh->GetInstanceCount() != More)
+	{
+		HooksMesh->ClearInstances();
+		HooksMesh->AddInstances(Hooks, false, true);
+	}
+	else
+	{
+		HooksMesh->BatchUpdateInstancesTransforms(0, Hooks, true, true, true);
+	}
+
+	for (int32 i = 0; i < MoreCatchMeshes.Num(); ++i)
+	{
+		UStaticMeshComponent* Fish = MoreCatchMeshes[i];
+		const bool bOn = bPulled && MoreCatches.IsValidIndex(i);
+		Fish->SetVisibility(bOn);
+		if (!bOn)
+		{
+			continue;
+		}
+		FVector Scale;
+		if (UStaticMesh* Mesh = MeshFor(MoreCatches[i], Scale))
+		{
+			Fish->SetStaticMesh(Mesh);
+		}
+		// Behind the float it swims, to one side and the other; out of the water it hangs by its mouth and thrashes
+		const float Beat = WaveClock * (17.f + i * 1.3f) + i * 2.1f;
+		const float Left = i % 2 ? -1.f : 1.f;
+		const FRotator Swims(0.f, ToRod.Rotation().Yaw + FMath::Sin(Beat) * 24.f - FishPull * 40.f, FMath::Sin(Beat * 0.7f) * 18.f);
+		const FRotator Hangs(82.f + FMath::Sin(Beat * 0.8f) * 9.f, ToRod.Rotation().Yaw + Left * 60.f, FMath::Sin(Beat) * 14.f);
+		const FQuat Turn = FQuat::Slerp(Swims.Quaternion(), Hangs.Quaternion(), FMath::Min(1.f, Lift * 2.5f));
+		const float NoseX = Fish->GetStaticMesh() ? Fish->GetStaticMesh()->GetBoundingBox().Max.X * Scale.X : 15.f;
+		const FVector Mouth = HookAt(i) + Side * (Left * 13.f * (1.f - Lift)) - FVector(0.f, 0.f, 11.f);
+		Fish->SetWorldTransform(FTransform(Turn, Mouth - Turn.RotateVector(FVector(NoseX, 0.f, 0.f)), Scale));
+	}
 }
 
 void AFishingBobber::ServerFishTookBait()
@@ -413,19 +556,22 @@ void AFishingBobber::RefreshHookedCatchVisual()
 		return;
 	}
 
-	UStaticMesh* MeshToUse = Mesh_Mackerel;
-	FVector ScaleToUse(1.35f);
-	switch (RolledCatchType)
-	{
-	case ESeaCatchType::Mackerel:     MeshToUse = Mesh_Mackerel;     ScaleToUse = FVector(1.35f); break;
-	case ESeaCatchType::Snapper:      MeshToUse = Mesh_Snapper;      ScaleToUse = FVector(1.35f); break;
-	case ESeaCatchType::YellowBoot:   MeshToUse = Mesh_YellowBoot;   ScaleToUse = FVector(1.15f); break;
-	case ESeaCatchType::GoldNecklace: MeshToUse = Mesh_GoldNecklace; ScaleToUse = FVector(1.45f); break;
-	}
-	if (MeshToUse)
+	FVector ScaleToUse;
+	if (UStaticMesh* MeshToUse = MeshFor(RolledCatchType, ScaleToUse))
 	{
 		HookedCatchMesh->SetStaticMesh(MeshToUse);
 		HookedCatchMesh->SetRelativeScale3D(ScaleToUse);
+	}
+}
+
+UStaticMesh* AFishingBobber::MeshFor(ESeaCatchType Type, FVector& OutScale) const
+{
+	switch (Type)
+	{
+	case ESeaCatchType::Snapper:      OutScale = FVector(1.35f); return Mesh_Snapper;
+	case ESeaCatchType::YellowBoot:   OutScale = FVector(1.15f); return Mesh_YellowBoot;
+	case ESeaCatchType::GoldNecklace: OutScale = FVector(1.45f); return Mesh_GoldNecklace;
+	default:                          OutScale = FVector(1.35f); return Mesh_Mackerel;
 	}
 }
 
@@ -628,37 +774,28 @@ void AFishingBobber::SpawnShoreCatchAndFinish()
 
 	Multicast_PlayFishingSFX(2, GetActorLocation());
 
-	const FVector CasterLoc = CasterPrisoner->GetActorLocation();
-	const FVector Forward2D = CasterPrisoner->GetActorForwardVector().GetSafeNormal2D();
 	const FVector RodTip = CasterPrisoner->GetFishingRodTipWorldLocation();
-
-	// Resolve dry shore ground point right in front of the angler so catch lands cleanly on pier/beach
-	FVector ShoreTarget = CasterLoc + Forward2D * 85.f - FVector(0.f, 0.f, 75.f);
-	FCollisionQueryParams Params;
-	Params.AddIgnoredActor(this);
-	Params.AddIgnoredActor(CasterPrisoner);
-
-	FHitResult ShoreHit;
-	const FVector FrontStart = CasterLoc + Forward2D * 105.f + FVector(0.f, 0.f, 120.f);
-	const FVector FrontEnd = CasterLoc + Forward2D * 105.f - FVector(0.f, 0.f, 180.f);
-	if (GetWorld()->LineTraceSingleByChannel(ShoreHit, FrontStart, FrontEnd, ECC_Visibility, Params)
-		&& !USeaWaterLibrary::IsPointInWater(this, ShoreHit.ImpactPoint - FVector(0.f, 0.f, 8.f)))
-	{
-		ShoreTarget = ShoreHit.ImpactPoint + FVector(0.f, 0.f, 8.f);
-	}
-	else if (GetWorld()->LineTraceSingleByChannel(ShoreHit, CasterLoc + FVector(0.f, 0.f, 80.f), CasterLoc - FVector(0.f, 0.f, 160.f), ECC_Visibility, Params)
-		&& !USeaWaterLibrary::IsPointInWater(this, ShoreHit.ImpactPoint - FVector(0.f, 0.f, 4.f)))
-	{
-		ShoreTarget = ShoreHit.ImpactPoint + Forward2D * 28.f + FVector(0.f, 0.f, 8.f);
-	}
 
 	FActorSpawnParameters SpawnParams;
 	SpawnParams.Owner = CasterPrisoner;
 	SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
 
-	if (ACaughtSeaActor* CatchActor = GetWorld()->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), RodTip, FRotator::ZeroRotator, SpawnParams))
+	// G-86: each catch comes down in its own place round the angler, and the fish start for the sea one after the other
+	TArray<ESeaCatchType> All = { RolledCatchType };
+	All.Append(MoreCatches);
+	const int32 NumFish = All.FilterByPredicate([](ESeaCatchType Type) { return Type == ESeaCatchType::Mackerel || Type == ESeaCatchType::Snapper; }).Num();
+	int32 Fish = 0;
+	for (int32 i = 0; i < All.Num(); ++i)
 	{
-		CatchActor->InitCatch(RolledCatchType, RodTip, ShoreTarget, WaterHookLoc, WaterSurfaceZ, CasterPrisoner);
+		const FVector Target = ACaughtSeaActor::ShoreSpot(*CasterPrisoner, i, this);
+		if (ACaughtSeaActor* CatchActor = GetWorld()->SpawnActor<ACaughtSeaActor>(ACaughtSeaActor::StaticClass(), RodTip, FRotator::ZeroRotator, SpawnParams))
+		{
+			CatchActor->InitCatch(All[i], RodTip, Target, WaterHookLoc, WaterSurfaceZ, CasterPrisoner);
+			if (CatchActor->IsLivingFish())
+			{
+				CatchActor->SetPlaceInCatch(Fish++, NumFish);
+			}
+		}
 	}
 
 	ServerFinishSoon();
@@ -678,6 +815,7 @@ void AFishingBobber::Tick(float DeltaTime)
 	{
 		UpdateFishingLineVisual();
 		UpdateFightFx(DeltaTime);
+		UpdateMoreHooks();
 	}
 
 	if (bShow && SplashRingMesh)
@@ -868,6 +1006,7 @@ void AFishingBobber::Tick(float DeltaTime)
 		ServerBestProgress = FMath::Min(1.f, ServerBestProgress + DeltaTime * ReelPerSecond * FightProgressScale(ServerCounter));
 
 		ServerStepPull(DeltaTime);
+		ServerStepMoreBites();
 
 		// Physically drag bobber + hooked 3D catch across water surface toward the caster's rod!
 		const FVector RodTip = CasterPrisoner->GetFishingRodTipWorldLocation();

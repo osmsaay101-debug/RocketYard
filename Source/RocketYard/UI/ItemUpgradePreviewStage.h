@@ -56,6 +56,10 @@ protected:
 	UPROPERTY(VisibleAnywhere)
 	TObjectPtr<UStaticMeshComponent> SecondaryReelMesh;
 
+	/** G-86: the rod's further hooks */
+	UPROPERTY(VisibleAnywhere)
+	TObjectPtr<class UInstancedStaticMeshComponent> RodHooks;
+
 	/** The corn basket's pieces of LV.2..LV.5 */
 	UPROPERTY(VisibleAnywhere)
 	TArray<TObjectPtr<UStaticMeshComponent>> BasketPieces;

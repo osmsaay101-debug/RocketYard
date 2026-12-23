@@ -18,6 +18,7 @@ XRayProofBag,"X-Ray Korumalı Çanta",0,"()","(""/Game/Art/Props/Goods/SM_Goods_
 SoilVacuum,"Toprak Süpürgesi",0,"()","(""/Game/Art/Tools/SoilVacuum/SM_SoilVacuum.SM_SoilVacuum"")","(Pitch=-18,Yaw=128,Roll=0)",0.99
 ChainSaw,"Elektrikli Testere",0,"()","(""/Game/Art/Tools/ChainSaw/SM_ChainSaw.SM_ChainSaw"",""/Game/Art/Tools/ChainSaw/SM_ChainSaw_Bar.SM_ChainSaw_Bar"")","(Pitch=28,Yaw=112,Roll=0)",1.13
 Sickle,"Orak",0,"()","(""/Game/Art/Tools/Sickle/SM_Tool_Sickle.SM_Tool_Sickle"")","(Pitch=-22,Yaw=105,Roll=0)",1.0
+FishingNet,"Balık Ağı",0,"()","(""/Game/Art/Tools/Net/SM_Tool_Net.SM_Tool_Net"")","(Pitch=0,Yaw=60,Roll=0)",1.0
 RocketChair,"Eski Sandalye",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketChair_Wood.SM_RocketChair_Wood"")","(Pitch=0,Yaw=235,Roll=0)",0.95
 RocketLegs,"Ayaklar ve kanatlar",0,"()","(""/Game/Art/Props/Goods/SM_Goods_RocketLegs.SM_Goods_RocketLegs"")","(Pitch=0,Yaw=68,Roll=0)",0.96
 RocketTail,"Kuyruk sacları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_02.SM_RocketPart_02"")","(Pitch=0,Yaw=270,Roll=0)",0.97
