@@ -488,6 +488,18 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		UpdateNotchVisual(); // the host gets no OnRep
 	}
 
+	// The first blow brings the sparkle out, a blow on it sends it elsewhere; one left behind the trunk comes round to a lone chopper
+	bool bBehind = false;
+	if (!SparkAt.IsZero() && !bCoop)
+	{
+		const FVector ToChopper = GetActorTransform().InverseTransformPosition(Chopper->GetActorLocation()).GetSafeNormal2D();
+		bBehind = FVector::DotProduct(SparkAt.GetSafeNormal2D(), ToChopper) < 0.2f;
+	}
+	if (CurrentHealth <= 0 || SparkAt.IsZero() || bSpark || bBehind)
+	{
+		PlaceSpark(Chopper); // a felled tree has none
+	}
+
 	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
 
 	if (CurrentHealth <= 0)
@@ -995,15 +1007,15 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 
 		// the bites of the blade: shallow scallops, each blow adds some (the older ones stay where they were)
 		TArray<FVector4f> Bites;
-		const int32 NumBites = 7 + FMath::RoundToInt(Depth * 14.f);
+		const int32 NumBites = 9 + FMath::RoundToInt(Depth * 22.f);
 		for (int32 i = 0; i < NumBites; ++i)
 		{
 			const float R = Rand.FRandRange(-0.1f, 1.7f) * CutRadius;
-			Bites.Emplace(static_cast<float>(CutRadius - R), Rand.FRandRange(-1.f, 1.f) * CutRadius, Rand.FRandRange(6.f, 11.f), Rand.FRandRange(0.7f, 1.7f));
+			Bites.Emplace(static_cast<float>(CutRadius - R), Rand.FRandRange(-1.f, 1.f) * CutRadius, Rand.FRandRange(5.f, 9.5f), Rand.FRandRange(0.9f, 2.2f));
 		}
 
-		const int32 Cols = bBroken ? 44 : 26;
-		constexpr int32 Rows = 9;
+		const int32 Cols = bBroken ? 64 : 34;
+		constexpr int32 Rows = 12;
 		const float From = bBroken ? -180.f : -90.f;
 		const float Sweep = bBroken ? 360.f : 180.f;
 		TArray<FVector> Grid;
@@ -1073,48 +1085,56 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 				const float FromMiddle = static_cast<float>((Mid - CutCentre).Size2D()) / CutRadius;
 				// dark deep in the crease, lighter towards the open side
 				const float Deep = bTorn ? 0.8f : FMath::Clamp(0.34f + 0.9f * static_cast<float>(FVector::DotProduct(Mid - O, F)) / FMath::Max(4.f, DepthCm * 0.6f), 0.34f, 1.f);
-				const float Light = Deep * Rand.FRandRange(0.88f, 1.f);
-				const FLinearColor Color(bBark ? 1.f : 0.f, bBark ? FMath::Max(0.6f, Light) : Light, FromMiddle < 0.55f ? 0.85f : 0.15f, 1.f);
+				const float Light = Deep * Rand.FRandRange(0.95f, 1.f);
+				const FLinearColor Color(bBark ? 1.f : 0.f, bBark ? FMath::Max(0.6f, Light) : Light, 0.6f * FMath::Clamp(1.4f - FromMiddle * 1.5f, 0.1f, 1.f), 1.f);
 				// the grain runs up the trunk: the blade lays it open lengthwise, a tear shows its ends
 				M.Quad(P00, P01, P11, P10, Out, Color, S, F, bTorn ? 60.f : 30.f);
 			}
 		}
 
-		// torn fibres: thin splinters standing in the cut and along its lip
-		const int32 Splinters = bBroken ? 46 : 9 + FMath::RoundToInt(Depth * 15.f);
+		// torn fibres: on the tear they stand up, on the bladed faces thin curls lie along the grain, at the lip some hang loose
+		const int32 Splinters = bBroken ? 70 : 12 + FMath::RoundToInt(Depth * 20.f);
 		for (int32 i = 0; i < Splinters; ++i)
 		{
 			const int32 c = Rand.RandRange(1, Cols - 1);
 			const float A = FMath::DegreesToRadians(From + Sweep * c / Cols);
-			const bool bTorn = FMath::Cos(A) < 0.05f;
-			const bool bLip = Rand.FRand() < 0.4f;
-			const float K = Rim[c] * (bLip ? Rand.FRandRange(0.9f, 0.97f) : Rand.FRandRange(bTorn ? 0.1f : 0.35f, 0.9f));
 			const float Fwd = FMath::Cos(A);
+			const bool bTorn = bBroken && Fwd < 0.05f;
+			const bool bLip = !bTorn && Rand.FRand() < 0.55f;
+			const float K = Rim[c] * (bLip ? Rand.FRandRange(0.95f, 0.99f) : Rand.FRandRange(bTorn ? 0.05f : 0.3f, 0.85f));
 			const FVector Dir = F * Fwd + S * FMath::Sin(A) + FVector(0.f, 0.f, FMath::Max(0.f, Fwd) * Tan);
-			const FVector Root = O + Dir * K - Out * 1.2f;
-			// it must fit into the opening at this place
-			const float Room = bBroken ? 12.f : FMath::Max(0.f, Fwd) * K * (CutTanU + CutTanL) * 0.5f;
-			const float Len = FMath::Min(bTorn && bBroken ? Rand.FRandRange(4.f, 12.f) : Rand.FRandRange(2.f, 6.f), Room) + 1.2f;
-			if (Len < 2.f)
+			const FVector Slope = FVector(F.X, F.Y, Tan).GetSafeNormal();
+			const FVector Root = O + Dir * K - Out * (bTorn ? 1.2f : (bLip ? 0.4f : 1.5f));
+			FVector Lean;
+			float Len;
+			if (bTorn)
 			{
-				continue;
+				Lean = (Out + F * Rand.FRandRange(-0.1f, 0.35f) + S * Rand.FRandRange(-0.2f, 0.2f)).GetSafeNormal();
+				Len = Rand.FRandRange(4.f, 11.f);
 			}
-			const float Wide = Rand.FRandRange(0.35f, 0.95f);
-			const FVector Lean = (Out + F * Rand.FRandRange(-0.1f, 0.45f) + S * Rand.FRandRange(-0.25f, 0.25f)).GetSafeNormal();
+			else if (bLip)
+			{
+				// it follows the bark over the edge of the opening
+				Lean = (Out * Rand.FRandRange(0.5f, 1.f) + S * Rand.FRandRange(-0.9f, 0.9f) + Dir.GetSafeNormal2D() * 0.25f).GetSafeNormal();
+				Len = Rand.FRandRange(1.2f, 3.2f);
+			}
+			else
+			{
+				Lean = (Slope * (Rand.FRand() < 0.5f ? 1.f : -1.f) + Out * Rand.FRandRange(0.3f, 0.5f) + S * Rand.FRandRange(-0.3f, 0.3f)).GetSafeNormal();
+				Len = Rand.FRandRange(3.f, 6.5f);
+			}
+			const float Wide = bTorn ? Rand.FRandRange(0.3f, 0.8f) : Rand.FRandRange(0.18f, 0.42f);
 			const FVector Tip = Root + Lean * Len;
-			const float Spin = Rand.FRandRange(0.f, 2.f);
-			FVector Foot[3];
-			for (int32 k = 0; k < 3; ++k)
-			{
-				const float B = Spin + k * UE_TWO_PI / 3.f;
-				Foot[k] = Root + (F * FMath::Cos(B) + S * FMath::Sin(B) * 1.7f) * Wide;
-			}
-			const FLinearColor Color(bLip && Rand.FRand() < 0.4f ? 1.f : 0.f, Rand.FRandRange(0.8f, 1.f), 0.1f, 1.f);
+			const FVector Wing = FVector::CrossProduct(Lean, Out).GetSafeNormal(UE_SMALL_NUMBER, S);
+			const FVector Thick = FVector::CrossProduct(Wing, Lean);
+			const FVector Foot[3] = { Root + Wing * Wide * 1.5f, Root - Wing * Wide * 1.5f, Root + Thick * Wide * 0.7f };
+			const FLinearColor Color(bLip ? Rand.FRandRange(0.f, 1.f) : 0.f, Rand.FRandRange(0.8f, 1.f), 0.1f, 1.f);
+			const FVector Heart = (Foot[0] + Foot[1] + Foot[2]) / 3.f;
 			for (int32 k = 0; k < 3; ++k)
 			{
 				const FVector& P = Foot[k];
 				const FVector& Q = Foot[(k + 1) % 3];
-				M.Tri(P, Q, Tip, (P + Q) * 0.5f - Root, Color, S, FVector::UpVector, 25.f);
+				M.Tri(P, Q, Tip, (P + Q) * 0.5f - Heart, Color, Wing, Lean, 25.f);
 			}
 		}
 		Target->CreateMeshSection_LinearColor(Section, M.V, M.I, M.N, M.UV, M.C, M.T, false);
@@ -1526,6 +1546,42 @@ FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, fl
 	bFallThudDone = true;
 	const double Start = FPlatformTime::Seconds();
 	ApplyStateVisuals(FMath::Max(0.f, FallSeconds), false);
+	SparkAt = FVector::ZeroVector;
+	if (TreeState == ETreeState::Standing && bTrunkMeasured && Blows > 0)
+	{
+		// one sparkle, two axe marks and a throw of chips a tenth of a second old
+		const FTransform Rest = TreeRest();
+		auto Bark = [&](float H, float Turn)
+		{
+			const FVector D = CutFront.RotateAngleAxis(Turn, FVector::UpVector);
+			const FVector Axis = CutCentre + FVector(0.f, 0.f, H);
+			FVector At = Axis + D * CutRadius;
+			FTrunkQuery(TreeMesh).Ray(Axis + D * 150.f, Axis, At);
+			return Rest.TransformPosition(At + D * 1.5f);
+		};
+		SparkAt = Bark(48.f, 14.f);
+		AddScar(GetActorTransform().TransformPosition(Bark(39.f, -24.f)));
+		AddScar(GetActorTransform().TransformPosition(Bark(-26.f, 12.f)));
+		FRYTreeDebrisThrow D;
+		D.Loc = GetActorTransform().TransformPosition(Bark(4.f, 0.f));
+		D.Dir = GetActorTransform().TransformVectorNoScale(Rest.TransformVectorNoScale(CutFront + FVector::CrossProduct(FVector::UpVector, CutFront) + FVector(0.f, 0.f, 0.45f)));
+		D.Chips = 24;
+		D.Bark = 7;
+		D.Dust = 6;
+		D.DustSize = 13.f;
+		D.Leaves = 5;
+		D.LeafAt = D.Loc + FVector(0.f, 0.f, 60.f);
+		D.LeafSpread = FVector(60.f, 60.f, 40.f);
+		ARYTreeDebris::Throw(this, D);
+		for (TActorIterator<ARYTreeDebris> It(World); It; ++It)
+		{
+			for (int32 i = 0; i < 6; ++i)
+			{
+				It->Tick(0.02f);
+			}
+		}
+	}
+	UpdateSparkVisual();
 	return FString::Printf(TEXT("cut %d measured %d radius %.1f depth %.1f end %.0f deg, %.2f ms"), DrawnCut.X >= 0.f, bTrunkMeasured, CutRadius, LocalNotchDrawnDepthCm,
 		FallEndDeg, (FPlatformTime::Seconds() - Start) * 1000.0);
 #else
