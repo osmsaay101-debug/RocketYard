@@ -1,17 +1,20 @@
 """
 G-82: what every level of the axe and the corn basket does (blows to fell a tree, room for corn), and their pictures. Nothing is saved.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_tool_levels_g82.py out=C:/... [only=numbers,stand,hands,screen]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_tool_levels_g82.py out=C:/... [only=numbers,stand,hands]"
+The upgrade screen needs the editor itself (Slate):
+  UnrealEditor.exe RocketYard.uproject -ExecutePythonScript="Tools/UE5/view_tool_levels_g82.py out=C:/... only=screen" -RenderOffscreen -unattended
 """
 import sys
 
 import unreal
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-OUT, ONLY = opt["out"], opt.get("only", "numbers,stand,hands,screen").split(",")
+OUT, ONLY = opt["out"], opt.get("only", "numbers,stand,hands").split(",")
 V, R, RL, M, X = unreal.Vector, unreal.Rotator, unreal.RenderingLibrary, unreal.MathLibrary, unreal.Transform
 T = unreal.RYTestLibrary
-unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
+if ONLY != ["screen"]:
+    unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 READY = [unreal.load_asset("/Game/Art/Tools/Upgrades/SM_Upg_%s_Lv%d" % (k, n)) for k in ("Axe", "Basket", "PickAxe") for n in (2, 3, 4, 5)]
@@ -89,5 +92,7 @@ if "hands" in ONLY:
     shot("b_near", O + V(60, 190, 215), O + V(0, 10, 125), 62)
 if "screen" in ONLY:
     P = unreal.RocketYardUIShot
-    for name, tool, level in (("axe5", 4, 5), ("basket3", 5, 3), ("hoe1", 1, 1)):
+    screens = (("hoe1", 1, 1), ("axe5", 4, 5), ("basket3", 5, 3), ("pick3", 0, 3))
+    for name, tool, level in screens + screens:                                                    # the first round is for the textures to come in
+        unreal.AutomationLibrary.finish_loading_before_screenshot()
         say("screen %s %s" % (name, P.capture_upgrade_screen(world, tool, level, OUT, "d_%s.png" % name)))

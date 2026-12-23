@@ -83,7 +83,7 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 	{
 		return false;
 	}
-	Hud->TakeWidget();
+	const TSharedRef<SWidget> Kept = Hud->TakeWidget(); // let go of, it would be built anew, with the screen closed
 	Hud->OpenUpgradeAt(ToolIdx);
 	for (TActorIterator<AItemUpgradePreviewStage> Stage(World); Stage; ++Stage)
 	{

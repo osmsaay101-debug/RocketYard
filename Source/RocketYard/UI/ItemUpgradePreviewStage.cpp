@@ -87,7 +87,7 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	KeyLight->SetRelativeLocation(FVector(-110.f, -95.f, 95.f));
 	KeyLight->SetLightColor(FLinearColor(1.0f, 0.92f, 0.78f));
 	KeyLight->bUseInverseSquaredFalloff = false;
-	KeyLight->SetIntensity(8.5f);
+	KeyLight->SetIntensity(5.2f);
 	KeyLight->SetAttenuationRadius(600.f);
 	KeyLight->SetCastShadows(false);
 
@@ -96,7 +96,7 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	RimLight->SetRelativeLocation(FVector(105.f, 85.f, 80.f));
 	RimLight->SetLightColor(FLinearColor(1.0f, 0.62f, 0.22f));
 	RimLight->bUseInverseSquaredFalloff = false;
-	RimLight->SetIntensity(11.0f);
+	RimLight->SetIntensity(7.0f);
 	RimLight->SetAttenuationRadius(600.f);
 	RimLight->SetCastShadows(false);
 
@@ -105,7 +105,7 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	FillLight->SetRelativeLocation(FVector(-90.f, 105.f, -35.f));
 	FillLight->SetLightColor(FLinearColor(0.62f, 0.78f, 0.98f));
 	FillLight->bUseInverseSquaredFalloff = false;
-	FillLight->SetIntensity(4.5f);
+	FillLight->SetIntensity(2.8f);
 	FillLight->SetAttenuationRadius(600.f);
 	FillLight->SetCastShadows(false);
 
@@ -117,6 +117,20 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	UpgradeFlashLight->SetIntensity(0.f);
 	UpgradeFlashLight->SetAttenuationRadius(500.f);
 	UpgradeFlashLight->SetCastShadows(false);
+
+	// G-82: only these four light the tool; the sun of the island reaches the stage too and washed it out
+	TInlineComponentArray<UActorComponent*> Parts(this);
+	for (UActorComponent* Part : Parts)
+	{
+		if (UPrimitiveComponent* Seen = Cast<UPrimitiveComponent>(Part))
+		{
+			Seen->SetLightingChannels(false, false, true);
+		}
+		else if (ULightComponent* Light = Cast<ULightComponent>(Part))
+		{
+			Light->SetLightingChannels(false, false, true);
+		}
+	}
 }
 
 void AItemUpgradePreviewStage::RefreshShowOnlyList()
@@ -245,8 +259,10 @@ void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, int32 ToolLevel, US
 		}
 	}
 
-	UserYawDeg = -20.f;
+	// G-82: the pick and the axe are two ends of one tool: it starts with the end that is asked for in front, from its side
+	UserYawDeg = ToolIndex == 4 ? 62.f : ToolIndex == 0 ? -118.f : -20.f;
 	UserPitchDeg = 6.f;
+	ItemPivot->SetRelativeRotation(FRotator(UserPitchDeg, UserYawDeg, 0.f));
 	CameraDistCm = 118.f;
 	DragCooldownTimer = 0.f;
 

@@ -258,7 +258,7 @@ def icons():
     """256 x 256, the model itself with a dark line round it, like the painted ones beside it"""
     import numpy as np
     for name, make, cam, up, wide in (
-            ("Hoe", lambda: textured(os.path.join(ART, "Tools", "SM_Tool_Hoe.fbx"), os.path.join(ART, "Tools", "Textures", "T_SM_Tool_Hoe")), (1.0, -0.75, 0.30), 0.72, 1.10),
+            ("Hoe", lambda: textured(os.path.join(ART, "Tools", "SM_Tool_Hoe.fbx"), os.path.join(ART, "Tools", "Textures", "T_SM_Tool_Hoe")), (0.50, -1.0, 0.30), 0.72, 1.06),
             ("CornBasket", lambda: base("basket"), (0.55, -1.0, 0.62), 0.0, 0.68)):
         bpy.ops.wm.read_factory_settings(use_empty=True)
         sc = bpy.context.scene
@@ -286,13 +286,13 @@ def icons():
         c.matrix_world = Matrix.Translation(mid + d * 3) @ d.to_track_quat("Z", "Y").to_matrix().to_4x4() @ Matrix.Rotation(up, 4, "Z")
         for e, power, size in (((-1.2, -1.6, 2.0), 90, 1.2), ((1.8, -0.6, 0.8), 35, 1.0), ((0.5, 1.8, 1.4), 60, 0.8)):
             l = bpy.data.objects.new("l", bpy.data.lights.new("l", "AREA"))
-            l.data.energy, l.data.size = power * (0.55 if name == "Hoe" else 1.0), size
+            l.data.energy, l.data.size = power * (0.8 if name == "Hoe" else 1.0), size
             sc.collection.objects.link(l)
             l.matrix_world = Matrix.Translation(mid + Vector(e)) @ Vector(e).to_track_quat("Z", "Y").to_matrix().to_4x4()
         w = bpy.data.worlds.new("w")
         sc.world = w
         w.use_nodes = True
-        next(n for n in w.node_tree.nodes if n.type == "BACKGROUND").inputs[1].default_value = 0.6
+        next(n for n in w.node_tree.nodes if n.type == "BACKGROUND").inputs[1].default_value = 1.5 if name == "Hoe" else 0.6
         sc.render.engine = "CYCLES"
         sc.cycles.samples, sc.cycles.use_denoising = 64, True
         sc.render.film_transparent = True

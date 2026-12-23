@@ -121,7 +121,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 
 	UpgToolSlotBgs.Empty();
 	UpgToolLvTexts.Empty();
-	const TCHAR* UpgToolNames[FTools::NumLevels] = { TEXT("KAZMA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("KAFA ISIGI"), TEXT("BALTA"), TEXT("MISIR SEPETI") };
+	const TCHAR* UpgToolNames[FTools::NumLevels] = { TEXT("KAZMA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("KAFA ISIGI"), TEXT("BALTA"), TEXT("SEPET") };
 	for (int32 Place = 0; Place < UE_ARRAY_COUNT(ShownTools); ++Place)
 	{
 		const int32 t = ShownTools[Place];
