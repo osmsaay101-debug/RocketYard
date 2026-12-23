@@ -56,6 +56,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	bool bHasChainSaw = false;
 
+	/** G-85: the sickle (older saves: not bought) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bHasSickle = false;
+
 	/** G-82: what he paid for (UCOMP_PrisonerTools::ToolLevels); empty in a save from before: everything at the first level */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<int32> ToolLevels;

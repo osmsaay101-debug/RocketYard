@@ -255,7 +255,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddSectionTitle(PageControls, TEXT("Txt_KeysTitle"), TEXT("TUSLAR"));
 	AddKeyRow(PageControls, TEXT("Key_Move"), TEXT("Hareket"), TEXT("W A S D"));
 	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Etkilesim"), TEXT("E"));
-	AddKeyRow(PageControls, TEXT("Key_Tools"), TEXT("Aletler"), TEXT("1 - 6"));
+	AddKeyRow(PageControls, TEXT("Key_Tools"), TEXT("Aletler"), TEXT("1 - 7"));
 	AddKeyRow(PageControls, TEXT("Key_Inventory"), TEXT("Canta / Envanter"), TEXT("TAB"));
 	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konus"), TEXT("V"));
 	AddKeyRow(PageControls, TEXT("Key_Pause"), TEXT("Duraklat"), TEXT("ESC"));

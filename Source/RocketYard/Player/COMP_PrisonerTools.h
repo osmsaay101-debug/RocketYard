@@ -128,6 +128,8 @@ public:
 	void HandleEquipSlot5();
 	/** G-84: the chainsaw, once he has bought it */
 	void HandleEquipSlot6();
+	/** G-85: the sickle, once he has bought it */
+	void HandleEquipSlot7();
 	/** The tool in the hand as it sits in the body's right hand (its bone's space) */
 	FTransform GetToolInBodyHand() const;
 	void HandleHolster();

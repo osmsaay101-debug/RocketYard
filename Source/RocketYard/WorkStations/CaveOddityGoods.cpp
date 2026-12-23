@@ -14,6 +14,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/ItemUpgradePreviewStage.h"
+#include "WorkStations/CornBasketBack.h"
 #include "WorkStations/CornBasketCobs.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyLabyrinthMine.h"
@@ -343,6 +344,66 @@ void ACaveOddity::ShowBasketLevel()
 		Piece->RegisterComponent();
 		BasketPieces.Add(Piece);
 	}
+}
+
+FTransform ACaveOddity::BackAt(const ACH_Prisoner* Holder, bool bOwnView) const
+{
+	const USkeletalMeshComponent* Body = Holder->GetMesh();
+	if (bOwnView || !Body)
+	{
+		// Behind the own eyes
+		const FRotator Yaw(0.f, Holder->GetActorRotation().Yaw, 0.f);
+		return FTransform(Yaw, Holder->GetActorLocation() + Yaw.RotateVector(FVector(-52.0, 0.0, 12.0)));
+	}
+	const CornBasket::FBackFit& Fit = CornBasket::FitOf(Body->GetSkeletalMeshAsset());
+	const FTransform Bone = Body->GetSocketTransform(CornBasket::BackBone);
+	const FTransform Spine(Bone.GetRotation(), Bone.GetLocation()); // the bones carry a scale of their own
+	return FTransform(Fit.Turn, Fit.At) * Spine;
+}
+
+void ACaveOddity::UpdateOnBack(float DeltaSeconds, const ACH_Prisoner* Holder)
+{
+	const bool bOn = Holder && OnBackOf(Holder) == this;
+	OnBack = Holder ? FMath::FInterpConstantTo(OnBack, bOn ? 1.f : 0.f, DeltaSeconds, 1.f / 0.35f) : 0.f;
+	const bool bStraps = OnBack >= 1.f && Holder->GetCarryComponent()->IsShownOnBody();
+	if (bStraps && !Straps && StrapMesh)
+	{
+		Straps = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+		Straps->SetMobility(EComponentMobility::Movable);
+		Straps->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Straps->SetCanEverAffectNavigation(false);
+		Straps->SetCastShadow(false);
+		Straps->SetStaticMesh(StrapMesh);
+		Straps->SetCullDistance(3500.f);
+		Straps->SetupAttachment(Visual);
+		Straps->RegisterComponent();
+	}
+	if (!Straps)
+	{
+		return;
+	}
+	if (bStraps && !Straps->IsVisible())
+	{
+		const CornBasket::FBackFit& Fit = CornBasket::FitOf(Holder->GetMesh()->GetSkeletalMeshAsset());
+		Straps->SetRelativeTransform(FTransform(FQuat::Identity, Fit.StrapMove, Fit.StrapSize));
+	}
+	Straps->SetVisibility(bStraps);
+}
+
+FString ACaveOddity::Debug_BasketOn(ACH_Prisoner* Who, int32 Corn, int32 Level)
+{
+	UWorld* World = Who ? Who->GetWorld() : nullptr;
+	ACaveOddity* Basket = World && !World->IsGameWorld() ? PopBasket(World, Corn, Who->GetActorLocation(), Level) : nullptr;
+	if (!Basket)
+	{
+		return TEXT("no basket");
+	}
+	Basket->PickUp(Who);
+	Basket->ShowBasketLevel();
+	Basket->ShowCorn();
+	Basket->UpdateVisual(1.f, Who);
+	Basket->UpdateVisual(1.f, Who);
+	return FString::Printf(TEXT("%s carried %d back %.1f corn %d at %s"), *Basket->GetName(), CarriedBy(Who) == Basket, Basket->OnBack, Basket->GetCorn(), *Basket->Visual->GetComponentLocation().ToCompactString());
 }
 
 ACaveOddity* ACaveOddity::PopBasket(UWorld* World, int32 Corn, const FVector& Where, int32 Level)

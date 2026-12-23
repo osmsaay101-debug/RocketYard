@@ -43,6 +43,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Player/RYImpactCameraShake.h"
 #include "Player/COMP_ChainSaw.h"
+#include "Player/COMP_Sickle.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Tactile/RYTactileFX.h"
 
@@ -58,7 +59,7 @@ namespace RYPrisonerTools
 		FVector OtherGrip;   // G-55: where the left hand holds on, in tool space; the rod: zero, it turns the reel's crank
 	};
 
-	constexpr int32 NumHeldTools = 6;
+	constexpr int32 NumHeldTools = 7;
 	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Pick
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Axe (G-91)
@@ -67,6 +68,7 @@ namespace RYPrisonerTools
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 15.f, -15.f), FVector(2.f, 32.f, -38.f), FVector::ZeroVector }, // Sickle (G-85): the same; one hand
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
@@ -631,6 +633,8 @@ void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleEquipSlot6() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_ChainSaw::ToolSlot ? 0 : UCOMP_ChainSaw::ToolSlot); }
 
+void UCOMP_PrisonerTools::HandleEquipSlot7() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_Sickle::ToolSlot ? 0 : UCOMP_Sickle::ToolSlot); }
+
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
 void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
@@ -1065,7 +1069,9 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return; // G-45: both hands hold the hopper
 	}
-	if (NewSlot != 0 && (ACaveOddity::CarriedBy(Prisoner()) || ACaveOddity::HelpedBy(Prisoner()) || ACaveOddity::SatOn(Prisoner())))
+	const ACaveOddity* Carried = ACaveOddity::CarriedBy(Prisoner());
+	const bool bOntoBack = Carried && Carried->IsBasket() && NewSlot == UCOMP_Sickle::ToolSlot; // G-85: the corn basket goes onto his back
+	if (NewSlot != 0 && ((Carried && !bOntoBack) || ACaveOddity::HelpedBy(Prisoner()) || ACaveOddity::SatOn(Prisoner())))
 	{
 		return; // G-52: so does a find; and nobody chops wood on the toilet
 	}
@@ -1085,7 +1091,7 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		if (!Power->IsOwned())
 		{
-			return; // G-83, G-84: not bought
+			return; // G-83, G-84, G-85: not bought
 		}
 		EquippedToolSlot = NewSlot;
 	}
@@ -1152,6 +1158,11 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 		Hold.bOtherOnCrank = true;
 		Hold.OtherGrip = (Prisoner()->ToolReelMesh->GetRelativeTransform() * ToolRel).TransformPosition(ReelKnob);
 		Hold.OtherAxis = -ToolRel.GetUnitAxis(EAxis::X); // the knob sticks out towards the player
+	}
+	if (EquippedToolSlot == UCOMP_Sickle::ToolSlot)
+	{
+		Hold.bOneHand = true;
+		Hold.FreeSway = Prisoner()->GetSickle()->GetLeftHandSway();
 	}
 	Hands->UpdateHands(DeltaSeconds, true, &Hold);
 }
@@ -1255,6 +1266,10 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = Prisoner()->GetChainSaw()->GetBodyMesh();
 				BaseToolRelRot = FRotator(28.f, -20.f, -12.f); // the bar up, where he sees it
 				break;
+			case UCOMP_Sickle::ToolSlot:
+				TargetMesh = Prisoner()->GetSickle()->GetBodyMesh();
+				BaseToolRelRot = UCOMP_Sickle::RestingPose();
+				break;
 			default:
 				TargetMesh = nullptr;
 				break;
@@ -1263,6 +1278,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			Prisoner()->EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
 			Prisoner()->GetSoilVacuum()->OnEquipChanged();
 			Prisoner()->GetChainSaw()->OnEquipChanged();
+			Prisoner()->GetSickle()->OnEquipChanged();
 
 			if (TargetMesh)
 			{

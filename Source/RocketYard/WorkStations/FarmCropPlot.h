@@ -447,6 +447,10 @@ private:
 	TObjectPtr<UMaterialInstanceDynamic> BeaconMID;
 };
 
+/** G-85: how big corn is (0.06 .. 1) so many seconds after it began to grow again, and its shape then */
+float CornGrowth(float Seconds);
+FVector CornShape(float Size);
+
 /** Dense tall corn stalk cluster with a ripe drooping golden corn cob. G-23: one [E] picks it, no mini-game (+1 Misir for the corn quota). */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ACornStalkHarvestActor : public AActor, public IInteractableInterface
@@ -489,11 +493,27 @@ public:
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Farming")
 	int32 LastHarvestYield = 0;
 
+	/** Server: so many cobs for him, and CoopExtra more when another prisoner works these rows with him (Partner: who).
+	 *  Into the basket he has, else to the ground. Gives how many it was */
+	static int32 GiveCorn(ACH_Prisoner* To, int32 Cobs, int32 CoopExtra, const FVector& Where, AController** Partner = nullptr);
+
+	/** G-85, server: the sickle takes the whole stalk. True when it had a ripe cob */
+	bool MowDown();
+	bool IsMown() const { return bMown; }
+
 private:
 	UFUNCTION()
 	void OnRep_RipeState();
 
 	void RefreshCobVisual();
+	/** G-85: only the stubble stands, until the next cob is ripe */
+	UPROPERTY(ReplicatedUsing = OnRep_RipeState)
+	bool bMown = false;
+	bool bShownMown = false;
+	/** Seconds since it began to grow again; below 0 = stands as it is */
+	float Growing = -1.f;
+	UPROPERTY() TObjectPtr<UStaticMesh> StalkMesh;
+	UPROPERTY() TObjectPtr<UStaticMesh> StubbleMesh;
 	float RegrowTimer = 0.f;
 	/** G-06: the cob state last shown, so a picked cob shakes the corn around it once */
 	bool bShownRipe = true;
@@ -739,6 +759,41 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
 	int32 GetTrailMoundsMade() const { return TrailMoundsMade; }
 
+	// ---- G-85: the sickle. The field is the same grid of places on every machine; CutCorn says for each whether its corn is down.
+	// Each machine shows for itself what changes in it: the corn falls over, the stubble stays, later it grows again.
+
+	/** Server: the corn before him (cm; degrees to either side) comes down. Gives how many clusters, the ripe stalks among them
+	 *  (Ripe) and the middle of it all */
+	int32 CutCorn(ACH_Prisoner* Who, float Reach, float HalfAngle, int32& Ripe, FVector& Middle);
+	/** Every machine: something stands there */
+	bool IsCornAhead(const ACH_Prisoner* Who, float Reach, float HalfAngle) const;
+	/** Every machine, looks only: what stood here falls away from the nearest sickle */
+	void Topple(const FTransform& Stood);
+	/** Looks only: so many cobs fly from the cut corn into the basket on his back */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_CobsFly(ACH_Prisoner* To, FVector_NetQuantize From, uint8 Cobs);
+
+	/** Pictures and measurements in the editor (never in a game): the field as this seed grows it */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString Debug_Grow(int32 Seed);
+	/** ... so many seconds pass for the corn that falls, lies and grows */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString Debug_Pass(float Seconds);
+	/** ... by hand: from ripe cob to the nearest ripe cob, so many. Aim: seconds for each to look at it and press the key */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString Debug_PickByHand(int32 Cobs, float WalkSpeed, float Aim) const;
+
+	/** Mown corn stands again after so many seconds, as long as nobody is next to it */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Farming", meta = (ClampMin = "5.0"))
+	float MownRegrowSeconds = 60.f;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UInstancedStaticMeshComponent> StubbleISM;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UInstancedStaticMeshComponent> ToppledISM;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<UInstancedStaticMeshComponent> FlyingCobISM;
+
 	/** G-15 (tests): the shown size (0..1) of every live mound on this machine */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
 	TArray<float> GetTrailMoundScales() const;
@@ -748,6 +803,63 @@ private:
 	void OnRep_FieldSeed();
 
 	void BuildCornfieldInstances();
+
+	/** G-85: one place of the grid */
+	struct FCornPlace
+	{
+		FTransform Stands;
+		int32 Corn = INDEX_NONE;    // its instance in DenseCornISM; none = nothing grows here
+		int32 Stubble = INDEX_NONE; // in StubbleISM while it is cut
+		float Growing = -1.f;       // seconds since it began to grow again
+		bool bShownCut = false;
+	};
+	/** Cut corn on its way down, on the ground, and sinking away */
+	struct FToppled
+	{
+		FTransform Stood;
+		FVector Way = FVector::ForwardVector;
+		float Age = 0.f;
+		float Lies = 0.f; // 0 = free
+	};
+	struct FFlyingCob
+	{
+		TWeakObjectPtr<ACH_Prisoner> To;
+		FVector From = FVector::ZeroVector;
+		float Age = 0.f;
+		float Turn = 0.f;
+		bool bFlies = false;
+	};
+	UFUNCTION()
+	void OnRep_CutCorn();
+	/** Shows on this machine what CutCorn says; bAtOnce: without the falling (he has just joined) */
+	void ShowCutCorn(bool bAtOnce);
+	void TickMowing(float DeltaSeconds);
+	void RegrowServer(double Now);
+	void PlayCut(const FVector& At, const FVector& Way);
+	/** The sickle next to this place: the way the corn falls, and seconds until its blade is there. False: none */
+	bool FindSickle(const FVector& At, FVector& Way, float& After) const;
+	template <typename F> void EachPlaceNear(const FVector& At, float Reach, F Do) const;
+	bool IsCut(int32 Place) const { return CornIsCut.IsValidIndex(Place / 32) && (CornIsCut[Place / 32] >> (Place % 32)) & 1u; }
+
+	/** One bit for each place */
+	UPROPERTY(ReplicatedUsing = OnRep_CutCorn)
+	TArray<uint32> CornIsCut;
+	TArray<FCornPlace> Places;
+	int32 PlacesAcross = 0;
+	/** Server: place and the time it grows again */
+	TArray<TPair<int32, double>> Mown;
+	double NextRegrowLook = 0.0;
+	TArray<int32> FreeStubble;
+	TArray<int32> GrowingPlaces;
+	TArray<FToppled> Toppled;
+	int32 NextToppled = 0;
+	TArray<FFlyingCob> FlyingCobs;
+	bool bMowingMoves = false;
+	double NextCutSound = 0.0;
+	UPROPERTY() TArray<TObjectPtr<class USoundBase>> CutSounds;
+	UPROPERTY() TArray<TObjectPtr<class USoundBase>> CobSounds;
+	UPROPERTY() TObjectPtr<class USoundAttenuation> CutHearing;
+	UPROPERTY() TObjectPtr<class UNiagaraSystem> CutEffect;
 	void SpawnInteractiveFieldActorsServer();
 
 	/** G-15: the moles' places for the corn material, and the trail mounds' sizes */

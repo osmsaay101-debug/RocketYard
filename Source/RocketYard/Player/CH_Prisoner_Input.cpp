@@ -69,6 +69,10 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(ToolSlot6Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot6);
 		}
+		if (ToolSlot7Action)
+		{
+			EnhancedInput->BindAction(ToolSlot7Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot7);
+		}
 		if (ToolSlot4Action)
 		{
 			EnhancedInput->BindAction(ToolSlot4Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot4);
@@ -169,6 +173,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolSlot4Action);
 	EnsureBoolAction(ToolSlot5Action);
 	EnsureBoolAction(ToolSlot6Action);
+	EnsureBoolAction(ToolSlot7Action);
 	EnsureBoolAction(ToolHolsterAction);
 	EnsureBoolAction(FlashlightToggleAction);
 	EnsureBoolAction(PrimaryUseAction);
@@ -220,6 +225,7 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolSlot4Action, EKeys::Four);
 		Context->MapKey(ToolSlot5Action, EKeys::Five);
 		Context->MapKey(ToolSlot6Action, EKeys::Six);
+		Context->MapKey(ToolSlot7Action, EKeys::Seven);
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
 		Context->MapKey(FlashlightToggleAction, EKeys::T);
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
