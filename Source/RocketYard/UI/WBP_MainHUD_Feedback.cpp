@@ -10,8 +10,8 @@ namespace
 {
 	const TCHAR* ExhaustedBreathSoundPath = TEXT("/Game/Audio/Player/SFX_Player_ExhaustedBreath.SFX_Player_ExhaustedBreath");
 
-	const FLinearColor StaminaYellow(0.918f, 0.702f, 0.031f, 1.f); // the bar's own colour (WBP_MainHUD_Hotbar.cpp)
-	const FLinearColor StaminaRed(0.86f, 0.22f, 0.12f, 1.f);
+	const FLinearColor StaminaYellow = RYStyle::Warn; // the bar's own colour (WBP_MainHUD_Hotbar.cpp)
+	const FLinearColor StaminaRed = RYStyle::Bad;
 
 	constexpr float BreathCooldownSeconds = 3.f;
 }

@@ -8,9 +8,8 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 	// =========================================================================
 	// 6. CTRL + CLICK SPLIT QUANTITY POPUP
 	// =========================================================================
-	SplitPopupRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SplitPopupRoot"));
-	SplitPopupRoot->SetBrushColor(Col_MustardGold);
-	SplitPopupRoot->SetPadding(FMargin(3.f));
+	SplitPopupRoot = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("SplitPopupRoot"));
+	SplitPopupRoot->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::PanelFill, 1.f), RYStyle::GlassRim, 16.f, 1.5f)); // lies on the bag: nothing shows through
 	SplitPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* SplitSlot = Canvas->AddChildToCanvas(SplitPopupRoot))
 	{
@@ -21,13 +20,8 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 		SplitSlot->SetZOrder(25);
 	}
 
-	UBorder* SplitInner = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SplitPopupInner"));
-	SplitInner->SetBrushColor(Col_ScrapCard);
-	SplitInner->SetPadding(FMargin(18.f, 14.f));
-	SplitPopupRoot->AddChild(SplitInner);
-
 	UVerticalBox* SplitVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SplitPopupVBox"));
-	SplitInner->AddChild(SplitVBox);
+	SplitPopupRoot->AddChild(SplitVBox);
 
 	Txt_SplitTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SplitTitle"), TEXT("ADET SEC"), 15, Col_WarmCream);
 	Txt_SplitTitle->SetJustification(ETextJustify::Center);
@@ -62,6 +56,8 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 	Slider_SplitAmount->SetStepSize(1.f);
 	Slider_SplitAmount->SetValue(1.f);
 	Slider_SplitAmount->OnValueChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitSliderChanged);
+	Slider_SplitAmount->SetSliderBarColor(RYStyle::GlassRim);
+	Slider_SplitAmount->SetSliderHandleColor(RYStyle::Accent);
 	SliderBox->AddChild(Slider_SplitAmount);
 
 	UButton* PlusBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitPlus"), TEXT(" + "), Col_SteelRim);
@@ -72,7 +68,7 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 		S->SetPadding(FMargin(8.f, 0.f, 8.f, 0.f));
 	}
 
-	UButton* HalfBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitHalf"), TEXT("YARISI"), Col_ScrapOrange);
+	UButton* HalfBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitHalf"), TEXT("YARISI"));
 	HalfBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitHalfClicked);
 	if (UHorizontalBoxSlot* S = SliderRow->AddChildToHorizontalBox(HalfBtn))
 	{
@@ -83,14 +79,14 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 	UHorizontalBox* ActionRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SplitActionRow"));
 	FRocketYardUIBuilder::AddToVBox(SplitVBox, ActionRow, 8.f);
 
-	UButton* PickBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitPickUp"), TEXT("YUVAYA KOY"), Col_RocketTeal);
+	UButton* PickBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitPickUp"), TEXT("YUVAYA KOY"), RYStyle::Accent);
 	PickBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitPickUpClicked);
 	if (UHorizontalBoxSlot* S = ActionRow->AddChildToHorizontalBox(PickBtn))
 	{
 		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 	}
 
-	UButton* DropBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitDrop"), TEXT("YERE BIRAK"), Col_FadedRed);
+	UButton* DropBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SplitDrop"), TEXT("YERE BIRAK"), RYStyle::BadFill);
 	DropBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSplitDropClicked);
 	if (UHorizontalBoxSlot* S = ActionRow->AddChildToHorizontalBox(DropBtn))
 	{

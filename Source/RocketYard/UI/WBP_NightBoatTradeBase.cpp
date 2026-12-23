@@ -53,22 +53,22 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 		return;
 	}
 
-	Txt_BoatName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_BoatName"), TEXT("Gece Teknesi"), 22, FLinearColor(1.f, 0.84f, 0.25f, 1.f));
+	Txt_BoatName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_BoatName"), TEXT("Gece Teknesi"), 22, RYStyle::TextMain);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_BoatName, 4.f);
 
-	Bar_Patience = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Patience"), FLinearColor(0.25f, 0.90f, 0.35f, 1.f), 1.f);
+	Bar_Patience = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Patience"), RYStyle::Good, 1.f);
 	FRocketYardUIBuilder::AddToVBox(Box, Bar_Patience, 4.f);
 
-	Txt_PriceComparison = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PriceComparison"), TEXT("Fiyatlar yukleniyor..."), 13);
+	Txt_PriceComparison = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PriceComparison"), TEXT("Fiyatlar yukleniyor..."), 13, RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_PriceComparison, 4.f);
 
-	Txt_MarkupInfo = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_MarkupInfo"), TEXT("Pazarlik Zammi: +%0"), 15, FLinearColor(0.8f, 0.9f, 1.f, 1.f));
+	Txt_MarkupInfo = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_MarkupInfo"), TEXT("Pazarlik Zammi: +%0"), 15, RYStyle::TextMain);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_MarkupInfo, 4.f);
 
 	UHorizontalBox* MarkupRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Markup"));
-	Btn_Markup0 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup0"), TEXT("+%0"), FLinearColor(0.25f, 0.45f, 0.65f, 1.f));
-	Btn_Markup15 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup15"), TEXT("+%15"), FLinearColor(0.65f, 0.50f, 0.15f, 1.f));
-	Btn_Markup30 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup30"), TEXT("+%25 (Riskli)"), FLinearColor(0.75f, 0.25f, 0.20f, 1.f));
+	Btn_Markup0 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup0"), TEXT("+%0"));
+	Btn_Markup15 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup15"), TEXT("+%15"));
+	Btn_Markup30 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Markup30"), TEXT("+%25 (Riskli)"), RYStyle::BadFill);
 	for (UButton* B : { Btn_Markup0.Get(), Btn_Markup15.Get(), Btn_Markup30.Get() })
 	{
 		if (UHorizontalBoxSlot* HSlot = MarkupRow->AddChildToHorizontalBox(B))
@@ -80,8 +80,8 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 	FRocketYardUIBuilder::AddToVBox(Box, MarkupRow, 4.f);
 
 	UHorizontalBox* SellRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Sell"));
-	Btn_SellToPersonal = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellToPersonal"), TEXT("Cebe Sat"), FLinearColor(0.70f, 0.45f, 0.15f, 1.f));
-	Btn_SellToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellToVault"), TEXT("Ortak Kasaya Sat"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+	Btn_SellToPersonal = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellToPersonal"), TEXT("Cebe Sat"), RYStyle::Accent);
+	Btn_SellToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellToVault"), TEXT("Ortak Kasaya Sat"), RYStyle::GoodFill);
 	for (UButton* B : { Btn_SellToPersonal.Get(), Btn_SellToVault.Get() })
 	{
 		if (UHorizontalBoxSlot* HSlot = SellRow->AddChildToHorizontalBox(B))
@@ -94,9 +94,9 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 
 	// F5-03: pick one stash item and sell just one of it
 	UHorizontalBox* ItemRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_Item"));
-	Btn_PrevItem = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PrevItem"), TEXT("<"), FLinearColor(0.25f, 0.30f, 0.40f, 1.f));
-	Txt_SelectedItem = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SelectedItem"), TEXT("Secili: -"), 14, FLinearColor(1.f, 0.95f, 0.8f, 1.f));
-	Btn_NextItem = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_NextItem"), TEXT(">"), FLinearColor(0.25f, 0.30f, 0.40f, 1.f));
+	Btn_PrevItem = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PrevItem"), TEXT("<"));
+	Txt_SelectedItem = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SelectedItem"), TEXT("Secili: -"), 14, RYStyle::TextMain);
+	Btn_NextItem = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_NextItem"), TEXT(">"));
 	if (UHorizontalBoxSlot* HSlot = ItemRow->AddChildToHorizontalBox(Btn_PrevItem)) { HSlot->SetPadding(FMargin(4.f, 0.f)); }
 	if (UHorizontalBoxSlot* HSlot = ItemRow->AddChildToHorizontalBox(Txt_SelectedItem))
 	{
@@ -108,8 +108,8 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 	FRocketYardUIBuilder::AddToVBox(Box, ItemRow, 4.f);
 
 	UHorizontalBox* SellOneRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("Row_SellOne"));
-	Btn_SellOneToPersonal = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellOneToPersonal"), TEXT("Seciliden 1 Cebe Sat"), FLinearColor(0.55f, 0.38f, 0.15f, 1.f));
-	Btn_SellOneToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellOneToVault"), TEXT("Seciliden 1 Kasaya Sat"), FLinearColor(0.14f, 0.45f, 0.26f, 1.f));
+	Btn_SellOneToPersonal = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellOneToPersonal"), TEXT("Seciliden 1 Cebe Sat"));
+	Btn_SellOneToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SellOneToVault"), TEXT("Seciliden 1 Kasaya Sat"));
 	for (UButton* B : { Btn_SellOneToPersonal.Get(), Btn_SellOneToVault.Get() })
 	{
 		if (UHorizontalBoxSlot* HSlot = SellOneRow->AddChildToHorizontalBox(B))
@@ -120,19 +120,19 @@ void UWBP_NightBoatTradeBase::BuildDefaultLayout()
 	}
 	FRocketYardUIBuilder::AddToVBox(Box, SellOneRow, 4.f);
 
-	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("Cep: $0"), 15, FLinearColor(1.f, 0.9f, 0.4f, 1.f));
+	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("Cep: $0"), 15, RYStyle::Warn);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_PersonalCash, 2.f);
 
-	Txt_SharedVault = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SharedVault"), TEXT("Ortak Kasa: $0"), 15, FLinearColor(0.4f, 1.f, 0.6f, 1.f));
+	Txt_SharedVault = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SharedVault"), TEXT("Ortak Kasa: $0"), 15, RYStyle::Warn);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_SharedVault, 4.f);
 
-	Btn_DepositHalfToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositHalfToVault"), TEXT("Ceptekinin Yarisini Kasaya At"), FLinearColor(0.18f, 0.45f, 0.78f, 1.f));
+	Btn_DepositHalfToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositHalfToVault"), TEXT("Ceptekinin Yarisini Kasaya At"));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_DepositHalfToVault, 3.f);
 
-	Btn_DepositAllToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositAllToVault"), TEXT("Ceptekinin Hepsini Kasaya At"), FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+	Btn_DepositAllToVault = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DepositAllToVault"), TEXT("Ceptekinin Hepsini Kasaya At"));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_DepositAllToVault, 3.f);
 
-	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), FLinearColor(0.55f, 0.22f, 0.22f, 1.f));
+	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("Kapat"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 4.f);
 }
 

@@ -2940,10 +2940,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Ayarlar ekranı ile oyun içi paneller ayrı görünümde: kiminde perçinli metal doku, kiminde pirinç düğme, kiminde koyu cam var. Renkler dosya dosya elle yazılmış. Etkileşim kartı ve üstteki uyarı yazıları da uymuyor.
   - **Yapılacak:** Ayarlar ekranının renkleri, köşeleri ve düğmeleri tek ortak stile taşınsın; bütün ekranlar oradan okusun. Etkileşim kartı, uyarı yazıları ve göstergeler de aynı stilden geçsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Bütün ekranların listesi yazıldı: hangisi uyuyordu, hangisi temaya geçti.
-    - [ ] Ekranların önce ve sonra resimleri gözle kontrol edildi.
+    - [x] Derleme geçiyor.
+    - [x] Bütün ekranların listesi yazıldı: hangisi uyuyordu, hangisi temaya geçti.
+    - [x] Ekranların önce ve sonra resimleri gözle kontrol edildi.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Oyunda deneme kullanıcıda. Resimler oyun açılmadan alındı: `docs/img/g93` (`once_*` eski, `sonra_*` yeni).
+  - Not: Renkler, köşeler ve düğmeler `UI/RocketYardUIBuilder.h` içindeki `RYStyle` listesinde; bir rengi değiştirmek için yalnız orası değişir.
+  - Not: Zaten uyan: ayarlar ekranı (örnek alındı, görünüşü değişmedi).
+  - Not: Temaya geçen oyun içi göstergeler: etkileşim kartı, üstteki uyarı yazıları, para kutusu, gün ve saat, şüphe ve enerji barları, hava barı, alet yuvaları, kota kutusu, iş ilerlemesi, ganimet yazısı, olta göstergesi, elle yapılan işlerin paneli (kazma, odun, ocak, kaynak).
+  - Not: Temaya geçen pencereler: çanta, eşya bölme, duraklatma, alet geliştirme, kara borsa, gece teknesi, kaçak eşya seçimi, roket montajı, kalkış onayı, maden çatlak ve elmas oyunları, eski iş ve hapishane mini oyunları, maç sonu, bağlantı hatası, yönetici paneli.
+  - Not: Resim gibi çizilen 2D oyunlarda (hücre kilidi, zar, roket görevleri) yalnız alttaki tuş yazısı temaya geçti; çizimlere dokunulmadı. Ana menü ve lobi G-96 ile G-97'de.
 
 - [ ] **G-94** Tuşlar: eline alma [E], araca binme ve sepet tutma [F] — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/InteractableInterface.h`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `WorkStations/Tuktuk.*`, `WorkStations/BrakeCart.*`, `WorkStations/CaveOddity*`.

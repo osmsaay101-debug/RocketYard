@@ -66,7 +66,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
-	UButton* BtnTabItems = MakeBrassActionBtn(TEXT("Btn_UpgTabItems"), TEXT("ESYA YUKSELTMELERI"), 15, 44.f);
+	UButton* BtnTabItems = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgTabItems"), TEXT("ESYA YUKSELTMELERI"), RYStyle::Accent);
 	BtnTabItems->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeTabItemsClicked);
 	if (UHorizontalBoxSlot* S = UpgTabsCenter->AddChildToHorizontalBox(BtnTabItems))
 	{
@@ -83,7 +83,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
 	}
 
-	UButton* BtnUpgBack = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgClose"), TEXT("X   GERI"), Col_SteelRim);
+	UButton* BtnUpgBack = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgClose"), TEXT("X   GERI"), RYStyle::BadFill);
 	BtnUpgBack->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeCloseClicked);
 	if (UHorizontalBoxSlot* S = UpgTopBar->AddChildToHorizontalBox(BtnUpgBack))
 	{
@@ -107,7 +107,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 
 	// === LEFT COLUMN: TOOL SELECTORS + CURRENT (OLD) LEVEL STATS ===
 	UVerticalBox* UpgLeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgLeftVBox"));
-	UOverlay* UpgLeftCard = WrapInRivetedPanel(TEXT("UpgLeftCard"), UpgLeftVBox, FMargin(22.f, 20.f), Tex_IB_PanelFrame);
+	UOverlay* UpgLeftCard = WrapInPanel(TEXT("UpgLeftCard"), UpgLeftVBox, FMargin(22.f, 20.f));
 	USizeBox* UpgLeftSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgLeftSize"));
 	UpgLeftSize->SetWidthOverride(356.f);
 	UpgLeftSize->AddChild(UpgLeftCard);
@@ -156,7 +156,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 			BS->SetPadding(FMargin(0.f));
 		}
 
-		UImage* TBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgToolBg_%d"), t), (t == 0) ? Tex_SlotActive : Tex_SlotIdle, FVector2D(138.f, 124.f));
+		UImage* TBg = MakeSlotBg(WidgetTree, *FString::Printf(TEXT("UpgToolBg_%d"), t), t == SelectedUpgradeTool);
 		if (UOverlaySlot* S = TOv->AddChildToOverlay(TBg))
 		{
 			S->SetHorizontalAlignment(HAlign_Fill);
@@ -194,11 +194,10 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	// Left Header Strip: MEVCUT SEVIYE • LV. 1
 	UOverlay* CurHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgCurHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, CurHdrOv, 10.f);
-	UImage* CurHdrBg = MakeTexImage(WidgetTree, TEXT("UpgCurHdrBg"), Tex_IB_HeaderSteel, FVector2D(300.f, 36.f));
-	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(CurHdrBg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(FRocketYardUIBuilder::MakeCard(WidgetTree, TEXT("UpgCurHdrBg")))) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
 	Txt_UpgCurHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCurHeader"), TEXT("MEVCUT SEVIYE  •  LV. 1"), 14, Col_WarmCream);
 	Txt_UpgCurHeader->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(Txt_UpgCurHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
+	if (UOverlaySlot* S = CurHdrOv->AddChildToOverlay(Txt_UpgCurHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
 
 	Txt_UpgCurLabels.Empty(); Txt_UpgCurVals.Empty(); Bar_UpgCurStats.Empty();
 	for (int32 s = 0; s < 3; ++s)
@@ -209,7 +208,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		if (UHorizontalBoxSlot* HS = R->AddChildToHorizontalBox(L)) { HS->SetSize(FSlateChildSize(ESlateSizeRule::Fill)); }
 		UTextBlock* V = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_UpgCurVal_%d"), s), TEXT("%100"), 13, Col_WarmCream);
 		R->AddChildToHorizontalBox(V);
-		UProgressBar* PB = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("Bar_UpgCur_%d"), s), SRGB(118, 162, 184, 255), 0.4f);
+		UProgressBar* PB = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("Bar_UpgCur_%d"), s), RYStyle::TextDim, 0.4f);
 		FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, PB, 9.f);
 		Txt_UpgCurLabels.Add(L); Txt_UpgCurVals.Add(V); Bar_UpgCurStats.Add(PB);
 	}
@@ -238,9 +237,9 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		RS->SetPadding(FMargin(0.f, -24.f, 0.f, 0.f));
 	}
 
-	// === RIGHT COLUMN: NEW LEVEL (+DELTAS) + PRICE + ANTIQUE-BRASS [YUKSELT] BUTTON ===
+	// === RIGHT COLUMN: NEW LEVEL (+DELTAS) + PRICE + [YUKSELT] BUTTON ===
 	UVerticalBox* UpgRightVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgRightVBox"));
-	UOverlay* UpgRightCard = WrapInRivetedPanel(TEXT("UpgRightCard"), UpgRightVBox, FMargin(22.f, 20.f), Tex_IB_PanelFrame);
+	UOverlay* UpgRightCard = WrapInPanel(TEXT("UpgRightCard"), UpgRightVBox, FMargin(22.f, 20.f));
 	USizeBox* UpgRightSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgRightSize"));
 	UpgRightSize->SetWidthOverride(356.f);
 	UpgRightSize->AddChild(UpgRightCard);
@@ -251,11 +250,10 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 
 	UOverlay* NewHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgNewHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, NewHdrOv, 10.f);
-	UImage* NewHdrBg = MakeTexImage(WidgetTree, TEXT("UpgNewHdrBg"), Tex_IB_HeaderSteel, FVector2D(300.f, 36.f));
-	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(NewHdrBg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(FRocketYardUIBuilder::MakeCard(WidgetTree, TEXT("UpgNewHdrBg")))) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
 	Txt_UpgNewHeader = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgNewHeader"), TEXT("YENI SEVIYE  •  LV. 2"), 15, Col_MustardGold);
 	Txt_UpgNewHeader->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(Txt_UpgNewHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
+	if (UOverlaySlot* S = NewHdrOv->AddChildToOverlay(Txt_UpgNewHeader)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
 
 	Txt_UpgNewLabels.Empty(); Txt_UpgNewVals.Empty(); Bar_UpgNewStats.Empty();
 	for (int32 s = 0; s < 3; ++s)
@@ -274,11 +272,10 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	// Price header
 	UOverlay* CostHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgCostHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, CostHdrOv, 10.f);
-	UImage* CostHdrBg = MakeTexImage(WidgetTree, TEXT("UpgCostHdrBg"), Tex_IB_HeaderSteel, FVector2D(300.f, 34.f));
-	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(CostHdrBg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
+	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(FRocketYardUIBuilder::MakeCard(WidgetTree, TEXT("UpgCostHdrBg")))) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
 	UTextBlock* CostHdrTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCostHdr"), TEXT("FIYAT"), 13, Col_WarmCream);
 	CostHdrTxt->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(CostHdrTxt)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
+	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(CostHdrTxt)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); S->SetPadding(FMargin(0.f, 8.f)); }
 
 	// G-77: paid with money only
 	UHorizontalBox* CostRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UpgCostRow"));
@@ -295,7 +292,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		}
 		UOverlay* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("UpgCostOv_%s"), Tag));
 		SB->AddChild(Ov);
-		UImage* Bg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgCostBg_%s"), Tag), Tex_SlotIdle, FVector2D(92.f, 96.f));
+		UImage* Bg = MakeSlotBg(WidgetTree, *FString::Printf(TEXT("UpgCostBg_%s"), Tag));
 		if (UOverlaySlot* S = Ov->AddChildToOverlay(Bg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
 		UImage* Ic = MakeTexImage(WidgetTree, *FString::Printf(TEXT("UpgCostIc_%s"), Tag), IcTex, FVector2D(46.f, 46.f));
 		if (UOverlaySlot* S = Ov->AddChildToOverlay(Ic)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Top); S->SetPadding(FMargin(0.f, 12.f, 0.f, 0.f)); }
@@ -305,8 +302,8 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	};
 	AddCostTile(TEXT("Cash"), Tex_IconCoin, Txt_UpgCostCash, 0.f);
 
-	// Antique-Brass Riveted [YUKSELT] Button
-	Btn_UpgAction = MakeBrassActionBtn(TEXT("Btn_UpgAction"), TEXT("YUKSELT"), 18, 52.f, &Txt_UpgActionLabel);
+	Btn_UpgAction = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_UpgAction"), TEXT("YUKSELT"), RYStyle::GoodFill, 18);
+	Txt_UpgActionLabel = Cast<UTextBlock>(Btn_UpgAction->GetContent());
 	Btn_UpgAction->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeActionClicked);
 	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, Btn_UpgAction, 2.f);
 
@@ -318,7 +315,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 	UTextBlock* CharPhSub = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCharPhSub"), TEXT("YAKINDA EKLENECEK"), 15, Col_SoftSilver);
 	CharPhSub->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(CharPhVBox, CharPhSub, 4.f, HAlign_Center);
-	UOverlay* CharPhCard = WrapInRivetedPanel(TEXT("UpgCharPhCard"), CharPhVBox, FMargin(48.f, 36.f), Tex_IB_PanelFrame);
+	UOverlay* CharPhCard = WrapInPanel(TEXT("UpgCharPhCard"), CharPhVBox, FMargin(48.f, 36.f));
 	CharPhCard->SetVisibility(ESlateVisibility::Collapsed);
 	UpgradeCharPlaceholderRoot = CharPhCard;
 	if (UOverlaySlot* S = UpgBodyOv->AddChildToOverlay(CharPhCard))
@@ -465,20 +462,13 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	APlayerController* PC = GetOwningPlayer();
 	ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
 
-	// 1. Update the Tool Selector Slot Frames (Active Gold vs Normal Iron) & LV badges
+	// 1. Update the Tool Selector Slot Frames & LV badges
 	for (int32 t = 0; t < UpgToolSlotBgs.Num(); ++t)
 	{
 		const bool bSel = (ShownTools[t] == SelectedUpgradeTool);
 		if (UpgToolSlotBgs[t])
 		{
-			if (UTexture2D* Tex = bSel ? Tex_SlotActive.Get() : Tex_SlotIdle.Get())
-			{
-				FSlateBrush B;
-				B.SetResourceObject(Tex);
-				B.ImageSize = FVector2D(138.f, 124.f);
-				B.DrawAs = ESlateBrushDrawType::Image;
-				UpgToolSlotBgs[t]->SetBrush(B);
-			}
+			UpgToolSlotBgs[t]->SetBrush(MakeSlotBrush(bSel));
 		}
 		if (UpgToolLvTexts.IsValidIndex(t) && UpgToolLvTexts[t])
 		{

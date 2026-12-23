@@ -23,7 +23,7 @@ TSharedRef<SWidget> UWBP_RocketAssemblyBase::RebuildWidget()
 
 void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(540.f, 340.f), RYStyle::Accent);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(540.f, 340.f));
 	if (!Box)
 	{
 		return;
@@ -48,11 +48,10 @@ void UWBP_RocketAssemblyBase::BuildDefaultLayout()
 	USizeBox* BarSizer = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("Bar_AssemblyProgress_Size"));
 	BarSizer->SetHeightOverride(14.f);
 	Bar_AssemblyProgress = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_AssemblyProgress"), RYStyle::Accent, 0.f);
-	FRocketYardUIBuilder::StyleGlassProgressBar(Bar_AssemblyProgress, RYStyle::Accent);
 	BarSizer->AddChild(Bar_AssemblyProgress);
 	FRocketYardUIBuilder::AddToVBox(Box, BarSizer, 10.f);
 
-	Btn_Close = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Close"), TEXT("[ESC] KAPAT"), RYStyle::TextDim);
+	Btn_Close = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Close"), TEXT("[ESC] KAPAT"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Close, 4.f);
 }
 

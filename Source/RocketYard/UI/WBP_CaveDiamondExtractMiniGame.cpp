@@ -49,7 +49,7 @@ TSharedRef<SWidget> UWBP_CaveDiamondExtractMiniGame::RebuildWidget()
 
 void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(620.f, 540.f), RYStyle::Accent);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(620.f, 540.f));
 	if (!Box)
 	{
 		return;
@@ -95,7 +95,7 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	}
 
 	Border_Needle = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("Border_Needle"));
-	Border_Needle->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.97f, 0.95f, 0.90f, 1.f), FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f));
+	Border_Needle->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TextMain, FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f));
 	Border_Needle->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* NeedleSlot = Canvas_PrecisionTrack->AddChildToCanvas(Border_Needle))
 	{
@@ -120,16 +120,16 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 		}
 	};
 
-	Btn_Lock_0 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_0"), TEXT("1. UST KILIT"), FLinearColor(0.24f, 0.27f, 0.32f, 1.f));
-	Btn_Lock_1 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_1"), TEXT("2. SAG KILIT"), FLinearColor(0.24f, 0.27f, 0.32f, 1.f));
-	Btn_Lock_2 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_2"), TEXT("3. ALT KILIT"), FLinearColor(0.24f, 0.27f, 0.32f, 1.f));
-	Btn_Lock_3 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_3"), TEXT("4. SOL KILIT"), FLinearColor(0.24f, 0.27f, 0.32f, 1.f));
-	Btn_DiamondCore = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DiamondCore"), TEXT("ELMAS CEKIRDEGI\n(DOKUNMA!)"), FLinearColor(0.10f, 0.56f, 0.78f, 1.f));
-	// The diamond: a cool teal glass gem with a red warning rim on hover
-	StyleLockButton(Btn_DiamondCore, RYStyle::WithAlpha(RYStyle::Accent, 0.28f), RYStyle::WithAlpha(RYStyle::Accent, 0.85f), RYStyle::TextMain);
+	Btn_Lock_0 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_0"), TEXT("1. UST KILIT"), RYStyle::BtnFill, 12);
+	Btn_Lock_1 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_1"), TEXT("2. SAG KILIT"), RYStyle::BtnFill, 12);
+	Btn_Lock_2 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_2"), TEXT("3. ALT KILIT"), RYStyle::BtnFill, 12);
+	Btn_Lock_3 = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Lock_3"), TEXT("4. SOL KILIT"), RYStyle::BtnFill, 12);
+	Btn_DiamondCore = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_DiamondCore"), TEXT("ELMAS CEKIRDEGI\n(DOKUNMA!)"), RYStyle::BtnFill, 12);
+	// The diamond: a cool blue glass gem with a red warning rim on hover
+	StyleLockButton(Btn_DiamondCore, RYStyle::WithAlpha(RYStyle::Air, 0.28f), RYStyle::WithAlpha(RYStyle::Air, 0.85f), RYStyle::TextMain);
 	{
 		FButtonStyle CoreStyle = Btn_DiamondCore->GetStyle();
-		CoreStyle.SetHovered(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Accent, 0.34f), RYStyle::Bad, 7.f, 2.f));
+		CoreStyle.SetHovered(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::WithAlpha(RYStyle::Air, 0.34f), RYStyle::Bad, 7.f, 2.f));
 		Btn_DiamondCore->SetStyle(CoreStyle);
 	}
 
@@ -139,7 +139,7 @@ void UWBP_CaveDiamondExtractMiniGame::BuildDefaultLayout()
 	PlaceBtn(Btn_Lock_3, 10.f, 104.f, 160.f, 46.f);
 	PlaceBtn(Btn_DiamondCore, 185.f, 88.f, 190.f, 78.f);
 
-	Btn_Cancel = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] SOKMEYI IPTAL ET"), RYStyle::Bad);
+	Btn_Cancel = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Cancel"), TEXT("[ESC] SOKMEYI IPTAL ET"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Cancel, 4.f);
 }
 
