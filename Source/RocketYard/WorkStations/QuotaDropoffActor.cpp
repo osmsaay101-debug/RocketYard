@@ -3,7 +3,9 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
+#include "WorkStations/Tuktuk.h"
 #include "Components/StaticMeshComponent.h"
+#include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -84,6 +86,12 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 			GM->AddResourceToQuota(ItemId, QuotaPoints);
 			TotalDelivered += QuotaPoints;
 		}
+	}
+
+	// G-79: a tuktuk that is parked beside the box is unloaded along with it
+	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
+	{
+		TotalDelivered += It->DeliverTo(this);
 	}
 
 	if (TotalDelivered > 0)

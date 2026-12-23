@@ -1,5 +1,6 @@
 // ACH_Prisoner: input setup and handlers (split out of CH_Prisoner.cpp in F3-08)
 #include "Player/CH_Prisoner.h"
+#include "WorkStations/Tuktuk.h"
 
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
@@ -254,6 +255,14 @@ void ACH_Prisoner::HandleMove(const FInputActionValue& Value)
 		return;
 	}
 	const FVector2D MovementVector = Value.Get<FVector2D>();
+	if (ATuktuk* Tuktuk = ATuktuk::RiddenBy(this))
+	{
+		if (Tuktuk->IsDriver(this))
+		{
+			Tuktuk->AddLocalWish(MovementVector); // G-79
+		}
+		return;
+	}
 	if (Controller)
 	{
 		AddMovementInput(IsAdminFlying() ? GetControlRotation().Vector() : GetActorForwardVector(), MovementVector.Y);

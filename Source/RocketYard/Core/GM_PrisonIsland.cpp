@@ -27,6 +27,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Core/PS_Prisoner.h"
 #include "Core/RY_SaveGame.h"
+#include "WorkStations/Tuktuk.h"
 #include "Core/RY_SaveSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "TimerManager.h"
@@ -290,6 +291,10 @@ bool AGM_PrisonIsland::SaveIslandNow()
 		Rec.OfflineSince = 0.0;
 		Save->Players.Add(Rec);
 	}
+	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
+	{
+		Save->TuktukLoad = It->GetLoad();
+	}
 	const bool bOk = Saves->WriteSave(Save);
 	UE_LOG(LogTemp, Log, TEXT("RY save: day %d, vault $%d, rocket %d, %d prisoners -> %s"), Save->Day, Save->SharedVaultCoins,
 		Save->RocketPartsBuilt, Save->Players.Num(), bOk ? TEXT("written") : TEXT("FAILED"));
@@ -312,6 +317,10 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
 		It->ApplyLoadedRocket(PendingLoad->RocketPartsBuilt, PendingLoad->RocketChairs);
+	}
+	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
+	{
+		It->SetLoad(PendingLoad->TuktukLoad);
 	}
 	InitializeDailyQuotas();
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
@@ -428,6 +437,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 			Table->FinishSpawning(FTransform(ACasinoShipBase::PierSpot + FVector(i * 400.f, 0.f, 0.f)));
 		}
 	}
+	ATuktuk::SpawnParked(World); // G-79
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }

@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
@@ -67,6 +68,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			if (!bShowPrompt)
 			{
 				RawPrompt = ABrakeCart::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
+			// G-79: in the tuktuk
+			if (!bShowPrompt)
+			{
+				RawPrompt = ATuktuk::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
 				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 

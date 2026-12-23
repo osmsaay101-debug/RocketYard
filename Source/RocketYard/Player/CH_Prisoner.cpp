@@ -1,5 +1,6 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/Tuktuk.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 #include "Player/RYPrisonerMovementComponent.h"
@@ -326,10 +327,12 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			SetActorRelativeRotation(FRotator::ZeroRotator);
 		}
 		// G-47: lying / sitting low, the eyes go down with the head (on the server too: [E] looks along this camera)
-		if (const ADormFixture* Fixture = ADormFixture::SatOn(this); Fixture && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		const ADormFixture* Fixture = ADormFixture::SatOn(this);
+		const bool bInTuktuk = ATuktuk::RiddenBy(this) != nullptr; // G-79: below its roof
+		if ((Fixture || bInTuktuk) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
 		{
 			bDormEye = true;
-			const FVector Eye = Fixture->GetSeatEye() - SeatSpot;
+			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
 	}
@@ -340,7 +343,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && TaseCameraAlpha < 0.01f)
 	{
 		bDormEye = false;
 		if (FirstPersonCamera)
@@ -423,6 +426,11 @@ void ACH_Prisoner::Jump()
 	if (ABrakeCart::RiddenBy(this))
 	{
 		InteractionComponent->Server_LeaveCart(); // G-45
+		return;
+	}
+	if (ATuktuk::RiddenBy(this))
+	{
+		InteractionComponent->Server_LeaveTuktuk(); // G-79
 		return;
 	}
 	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this))

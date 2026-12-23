@@ -63,6 +63,18 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveCart();
 
+	/** G-79: the driver's keys, about 30 times a second: gas and steering, -1..1 */
+	UFUNCTION(Server, Unreliable)
+	void Server_TuktukWish(uint8 Id, float Gas, float Turn);
+
+	/** G-79: [E] in the tuktuk: the driver honks, the one beside him gets off */
+	UFUNCTION(Server, Reliable)
+	void Server_TuktukKey();
+
+	/** G-79: [Space] gets off the tuktuk */
+	UFUNCTION(Server, Reliable)
+	void Server_LeaveTuktuk();
+
 	/** G-47, G-53: [Space] gets up from a dorm bed or toilet, or from a chair in the rocket */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveDormSeat();

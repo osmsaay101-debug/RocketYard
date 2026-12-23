@@ -62,6 +62,10 @@ public:
 	UPROPERTY()
 	TArray<FRYPrisonerRecord> Players;
 
+	/** G-79: what lies on the bed of the tuktuk */
+	UPROPERTY()
+	TArray<FInventoryItemData> TuktukLoad;
+
 	/** After loading: turns an older version into this one */
 	void Upgrade();
 };

@@ -68,6 +68,8 @@ protected:
 	float BeaconFeedbackTimer = 0.f;
 	bool bBeaconAlarmActive = false;
 
+	void ScanPrisoner(class ACH_Prisoner* Prisoner);
+
 	UFUNCTION()
 	void OnDetectorBeginOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
 };
