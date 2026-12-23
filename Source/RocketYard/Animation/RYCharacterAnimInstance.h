@@ -143,6 +143,8 @@ enum class ERYAnimState : uint8
 	/** G-47: on a toilet chair, on the back in bed */
 	SitToilet,
 	LieBed,
+	/** G-73: leaning on the mine cart, both hands on its edge */
+	Push,
 	Count UMETA(Hidden)
 };
 
@@ -174,6 +176,12 @@ struct FRYAnimInputs
 	/** Guards: 0 none, 1 tripped and lying, 2 standing up. */
 	uint8 DownPhase = 0;
 	ERYAnimOverlay Overlay = ERYAnimOverlay::None;
+	/** G-73: pushes something heavy. All in the mesh component's space: the edge under the left and the right palm, the way he pushes */
+	bool bPushing = false;
+	FVector PushRim[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector PushInto = FVector::ForwardVector;
+	/** 0 = light, 1 = he can hardly move it */
+	float PushEffort = 0.f;
 	/** Aim pitch in degrees (+ up), used by the aim offset. */
 	float AimPitch = 0.f;
 	/** Foot IK (F3-05): ground height under each foot relative to the capsule's bottom (cm, + higher), left then right */
@@ -265,6 +273,17 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip LieBed;
 
+	/** G-73: one cycle of driving steps, and braced against something that does not move. Made for hands on PushReference; empty = no push pose */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	TObjectPtr<UAnimSequence> PushWalk;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	FRYClip PushBrace;
+
+	/** Where the clips have the edge: in front of the body, to each side of it, above the floor (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	FVector PushReference = FVector(53.0, 21.0, 112.0);
+
 	/** Standing activities picked by FRYAnimInputs::ActIndex (guard watch, point, search, inspect). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TArray<FRYClip> Acts;
@@ -327,6 +346,10 @@ public:
 	/** G-58: left and right hand bones that never go through the ground: the elbow bends more instead. Empty = off. The two parents above each are the forearm and the arm. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TArray<FName> GroundedHandBones;
+
+	/** G-73: left and right hand bones that are put on what he pushes */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	TArray<FName> PushHandBones;
 
 	/** Most aim pitch the spine shows (degrees). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")

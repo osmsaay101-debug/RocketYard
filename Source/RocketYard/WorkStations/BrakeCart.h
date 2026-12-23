@@ -37,6 +37,21 @@ struct FCaveCartMotion
 	UPROPERTY() uint8 Heaves = 0;
 };
 
+/** G-73: what somebody who pushes the cart has under his hands, in the world and as this machine shows the cart */
+struct FRYPushHold
+{
+	/** Left and right hand: the point of the end wall's upper edge that the palm leans on (of the end beam when the tub is away) */
+	FVector Rim[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	/** From him into the cart, along the track; the wall looks the other way */
+	FVector Into = FVector::ForwardVector;
+	/** Speed of the cart the way he pushes (cm/s); below 0 it rolls against him */
+	float Speed = 0.f;
+	/** 0 = it nearly runs by itself, 1 = he can hardly move it */
+	float Effort = 0.f;
+	/** false: no tub, his hands are on the low end beam */
+	bool bTub = true;
+};
+
 UCLASS()
 class ROCKETYARD_API ABrakeCart : public AActor, public IInteractableInterface
 {
@@ -57,6 +72,9 @@ public:
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
 	/** The cart this prisoner sits in or stands on the step of */
 	static ABrakeCart* RiddenBy(const ACH_Prisoner* Prisoner);
+
+	/** G-73: true while he pushes a cart. Good for every machine: his own knows it at once, the others hear it from the server */
+	static bool GetPushHold(const ACH_Prisoner* Who, FRYPushHold& Out);
 
 	/** Server: the [E] key of somebody who rides (the brakeman holds it) */
 	void SeatKey(ACH_Prisoner* Rider, bool bDown);
@@ -87,6 +105,12 @@ public:
 	/** Pictures: puts the cart somewhere at once */
 	void Debug_Put(ADailyCave* InCave, float Along, int32 Tipped);
 
+	/** G-73, pictures in the editor: he pushes it, the cart rolls at this speed (> 0 = downhill) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_Push(ACH_Prisoner* Who, float Speed);
+	/** G-73, pictures in the editor: puts him to one end of the cart (Gap cm away from it, turned by Yaw), lets his body move for so long;
+	 *  tells how far the palms end from the edge and how much the planted feet slide */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_PushPose(ACH_Prisoner* Who, bool bUphill, float Speed, float Gap, float Across, float Yaw, float Seconds);
+
 	/** The hopper's underside over the chassis' origin */
 	static constexpr float HopperZ = 42.f;
 	/** Half the cart's length, buffers included */
@@ -109,6 +133,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Cart") TArray<TObjectPtr<USceneComponent>> Seats;
 
 	UPROPERTY(Replicated) FCaveCartMotion Motion;
+	/** G-73: who pushes right now */
+	UPROPERTY(Replicated) TArray<TObjectPtr<ACH_Prisoner>> Pushing;
 
 	/** A bump at the end of the track, a fall, a cart put back on its wheels */
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Crash(FVector_NetQuantize Loc, float Strength);
@@ -118,6 +144,9 @@ private:
 	void ServerHits();
 	/** Speed the people behind the cart can give it; the sign is the way they push */
 	float ServerPush();
+	/** He walks against one end of the cart: -1 = from behind (downhill), 1 = from the front, 0 = he does not */
+	int32 PushSide(const ACH_Prisoner* Who) const;
+	void TickPushers();
 	void Tip(int32 Side);
 	void ThrowOff(ACH_Prisoner* Rider, const FVector& Speed);
 	void Send(bool bNow);
@@ -138,6 +167,8 @@ private:
 	float BrakeLean = 0.f;
 	float NextRattle = 0.f;
 	float NextSpark = 0.f;
+	/** This machine's own prisoner has leaned on it until then */
+	double OwnPushUntil = 0.0;
 
 	// server only
 	float NextSend = 0.f;
@@ -146,6 +177,7 @@ private:
 	bool bKeyDown = false;
 	TMap<TWeakObjectPtr<ACH_Prisoner>, float> HitAt;
 	TSet<TWeakObjectPtr<ACH_Prisoner>> Pushers;
+	TMap<TWeakObjectPtr<ACH_Prisoner>, double> PushedAt;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
 };
 

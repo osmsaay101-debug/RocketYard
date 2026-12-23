@@ -5,6 +5,8 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/BrakeCart.h"
+#include "Components/SkeletalMeshComponent.h"
 
 namespace
 {
@@ -61,6 +63,11 @@ UABP_Prisoner::UABP_Prisoner()
 	SitToilet = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Toilet"), 0.f, -1.f, true); // G-47
 	LieBed = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Lie_Bed"), 0.f, -1.f, true);
 
+	// G-73
+	PushWalk = RY_PRISONER_CLIP("Anim_Prisoner_V3_Push_Walk");
+	PushBrace = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Push_Brace"), 0.f, -1.f, true);
+	PushHandBones = { TEXT("LeftHand"), TEXT("RightHand") };
+
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::ToolHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Flashlight)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Flash");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Carry)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Carry");
@@ -84,6 +91,18 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.bHandsUp = Prisoner->IsHandsUp();
 	Out.SeatPose = static_cast<uint8>(Prisoner->GetSeatPose());
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
+
+	// G-73: turned further away than this he only happens to stand there
+	FRYPushHold Hold;
+	if (ABrakeCart::GetPushHold(Prisoner, Hold) && (Hold.Into | Prisoner->GetActorForwardVector()) > 0.17)
+	{
+		const FTransform& Body = GetSkelMeshComponent()->GetComponentTransform();
+		Out.bPushing = true;
+		Out.PushRim[0] = Body.InverseTransformPosition(Hold.Rim[0]);
+		Out.PushRim[1] = Body.InverseTransformPosition(Hold.Rim[1]);
+		Out.PushInto = Body.InverseTransformVectorNoScale(Hold.Into);
+		Out.PushEffort = Hold.Effort;
+	}
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
 	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61

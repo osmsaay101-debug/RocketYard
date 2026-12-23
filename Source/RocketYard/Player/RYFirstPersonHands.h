@@ -20,6 +20,23 @@ struct FRYToolHold
 	float HandScale = 1.f;                   // tools are drawn small and near; the hands have to be as small
 };
 
+/** G-73: a mine cart under both hands, in the world, as this machine shows it (UCOMP_PrisonerTools works it out) */
+struct FRYPushGrip
+{
+	/** Left and right hand: the outer upper edge of the tub's end wall, or of the end beam when the tub is away */
+	FVector Edge[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector Into = FVector::ForwardVector;
+	/** 0 = the hand leans on it, 1 = it is in the air on its way to a new place along the edge */
+	float Lift[2] = { 0.f, 0.f };
+	float Effort = 0.f;
+	/** 1 = the cart runs by itself, the hands only lie on it */
+	float Loose = 0.f;
+	/** The steps: two of them in 2 pi, and 0 standing .. 1 walking */
+	float Phase = 0.f;
+	float Pace = 0.f;
+	bool bTub = true;
+};
+
 /**
  * G-55: the two living hands of the own first-person view.
  *
@@ -46,7 +63,7 @@ public:
 	void SetHandMesh(USkeletalMesh* Mesh);
 
 	/** Once per frame, after the tool has moved. Tool: null = none in the hand */
-	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool);
+	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool, const FRYPushGrip* Push = nullptr);
 
 	/** Something big is held between both hands: called every frame by the thing itself, ends when the calls end.
 	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. */
@@ -155,7 +172,7 @@ protected:
 	float WidestGrip = 24.f;
 
 private:
-	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim };
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push };
 
 	/** Where a hand belongs: hand space, view axes */
 	struct FGoal
@@ -165,6 +182,8 @@ private:
 		FVector Wrist = FVector::ZeroVector;
 		FQuat Turn = FQuat::Identity; // reference axes -> view axes
 		FVector Anchor = FVector::ZeroVector;
+		FVector Pole = FVector::ZeroVector; // where the elbow points; zero = ElbowPole
+		bool bAgain = false;                // the same mode, but the thing it holds has jumped
 	};
 
 	struct FHand
@@ -190,6 +209,18 @@ private:
 		float GestureWeight = 0.f;
 		FVector GestureTarget = FVector::ZeroVector; // world
 		bool bFromHere = false;                      // a new gesture broke into an old one
+
+		// G-73, on a cart
+		FVector ArmAnchor = FVector::ZeroVector; // last frame; the way from the goal's dies away like OffPos
+		FVector ArmAnchorOff = FVector::ZeroVector;
+		FVector ArmPole = FVector::ZeroVector;
+		FVector ArmPoleOff = FVector::ZeroVector;
+		FVector PushRel = FVector::ZeroVector;   // the edge, seen from the eye
+		float PushTime = 0.f;
+		float PushRock = 0.f;                    // degrees the hand has rolled over the edge
+		float PushDig = 0.f;
+		float PushBeam = 0.f;                    // 0 = the tub's thin rim, 1 = the wide end beam
+		float PushClose[FRYHandRig::NumFingers] = { 0.f, 0.f, 0.f, 0.f, 0.f };
 	};
 
 	ACH_Prisoner* Prisoner() const;
@@ -203,6 +234,12 @@ private:
 	FGoal PropGoal(const class USceneComponent* Prop) const;
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
+	/** G-73: the palm against the outer side of the edge, the fingers over it. Fixed to the cart, not to the view. */
+	FGoal PushGoal(int32 Side, const FRYPushGrip& Push, const FTransform& Eye, float DeltaSeconds);
+	/** He looks so far away from the cart that his hands let go of it */
+	bool LooksAwayFrom(const FVector& Into, const FTransform& Eye);
+	/** The turn of a finger bone in the pose the hand should have now */
+	FQuat FingerGoal(int32 Side, int32 Index) const;
 	void UpdateBody(float DeltaSeconds);
 	void ApplyGoal(int32 Side, const FGoal& Goal, float DeltaSeconds);
 	/** Moves Pos and Turn towards the thing touched; returns the pose the fingers should have */
@@ -215,6 +252,7 @@ private:
 	TArray<FTransform> Bones; // component space, kept to spare an allocation per frame
 	FHand Hands[2];
 	float HandScale = 1.f;
+	bool bPushAway = false;
 
 	// The body's movement (empty hands)
 	float Clock = 0.f;

@@ -386,7 +386,8 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			const float TimeSec = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.f;
 			const float Jitter = bOnGround ? (FMath::Sin(TimeSec * 52.f) * 3.8f) : 0.f;
 			const float CamZ = FMath::Lerp(64.f, -55.f, TaseCameraAlpha);
-			FirstPersonCamera->SetRelativeLocation(FVector(0.f, Jitter * 0.5f, CamZ));
+			// G-73: knocked down behind a mine cart he falls from where he leant
+			FirstPersonCamera->SetRelativeLocation(FVector(0.f, Jitter * 0.5f, CamZ) + ToolsComponent->GetPushLean() * (1.f - TaseCameraAlpha));
 			// Control rotation overrides the component's own, so the tilt only shows while that is off
 			FirstPersonCamera->bUsePawnControlRotation = TaseCameraAlpha < 0.01f;
 			FRotator LyingView = GetControlRotation();

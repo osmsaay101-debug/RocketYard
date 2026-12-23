@@ -3,9 +3,11 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "Engine/DataTable.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Tactile/RYTactileStation.h"
 #include "COMP_PrisonerTools.generated.h"
 
+class ABrakeCart;
 class ACH_Prisoner;
 class ACaughtSeaActor;
 class AFishingBobber;
@@ -151,6 +153,16 @@ public:
 		return FlashlightBrightness * (1.0f + (GetToolLevel(3) - 1) * FlashlightBrightnessPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
 	}
 
+	/** G-73: leaning into a mine cart, how far the eyes are from their usual place, in the prisoner's own axes. Called once
+	 *  per frame by the prisoner's camera code. The server leans its copy of him as well: [E] is aimed from this camera there. */
+	FVector UpdatePushLean(float DeltaSeconds);
+	const FVector& GetPushLean() const { return PushLean; }
+
+	/** G-73, pictures in the editor (never in a game): he looks Yaw / Pitch degrees off the cart that ABrakeCart::Debug_Push gave
+	 *  him, walking at Speed, for so many seconds. Says where the wrists are and what the view shows. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed);
+
 	/** G-64, for the mirror: the tool in the own view and where it would lie in the body's hand; null = no tool in the view */
 	class UStaticMeshComponent* GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const;
 
@@ -275,11 +287,39 @@ private:
 	void UpdateFirstPersonHands(float DeltaSeconds, bool bHoldsTool);
 	void TriggerToolSwing();
 	void UpdateToolSwing(float DeltaSeconds);
+
+	// ---- G-73: pushing the mine cart. Looks only, worked out on every machine for itself
+	/** Is he pushing, and where are his hands; shows or hides the tool when that changes */
+	void UpdatePush(float DeltaSeconds);
+	void PlacePushHands(const struct FRYPushHold& Hold, bool bStarts, float DeltaSeconds);
+	/** The own view: the tool sinks out of the picture and comes back up */
+	void StowTool(float DeltaSeconds);
 	/** Server: the swing's trace and its effect on what it hits, run when the blow lands */
 	void ResolveSwingHit();
 
 	/** Server: world times at which accepted swings land */
 	TArray<double> PendingSwingHits;
+
+	/** He leans on a cart / and has both hands on it (not while he strikes with the tool) */
+	bool bPushHold = false;
+	bool bPushHands = false;
+	/** The tool is not shown because of it */
+	bool bToolAway = false;
+	/** 0 = the tool is where it is held, 1 = below the picture */
+	float ToolStow = 0.f;
+	bool bToolStowed = false;
+	FRYPushGrip PushGrip;
+	/** Across the cart, in its own axes: a palm stays on its place until he has moved on, then the hand goes after him */
+	double PushAcross[2] = { 0.0, 0.0 };
+	double PushFrom[2] = { 0.0, 0.0 };
+	float PushStep[2] = { 1.f, 1.f };
+	TWeakObjectPtr<ABrakeCart> NearCart;
+	TWeakObjectPtr<ABrakeCart> PushedCart;
+	double NextCartLook = 0.0;
+	float LeanWeight = 0.f;
+	float LeanDrop = 0.f;
+	float LeanPace = 0.f;
+	FVector PushLean = FVector::ZeroVector;
 
 	bool bToolOnBody = false;
 	float ToolSwingTimer = 0.f;
