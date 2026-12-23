@@ -131,7 +131,7 @@ def s_drop():
 
 def c_drop():
     p = S["race"]
-    T.check("put down on the road it lies still where he aimed", held(S["who"]) is None and p.get_velocity().length() < 5 and p.get_attach_parent_actor() is None, str(p.get_actor_location()))
+    T.check("put down on the road it lies still before him", held(S["who"]) is None and p.get_velocity().length() < 5 and p.get_attach_parent_actor() is None, str(p.get_actor_location()))
     for n, c in (("Hay", 8), ("Fish", 5), ("Stone", 6), ("Wood", 7), ("Mackerel", 0)):
         if c:
             tuk().debug_load(n, c)
@@ -230,6 +230,6 @@ def c_gut():
 
 T.run("g89_goods", [
     (2.5, s_place), (0.8, s_stand), (0.9, s_give), (0.9, c_give), (0.4, lambda: use(1)), (0.7, c_on_bed), (0.8, s_race), (0.4, s_grab), (0.7, c_race), (0.3, s_drop),
-    (0.4, lambda: use(S["who"])), (0.9, c_drop), (0.8, c_load), (0.8, s_top), (0.4, lambda: use(1)), (0.7, c_top), (0.4, lambda: use(1)), (0.7, c_board), (0.8, s_cab),
+    (0.4, lambda: use(S["who"])), ("until", 5, lambda: S["race"].get_velocity().length() < 1, "the log came to rest"), (0.1, c_drop), (0.8, c_load), (0.8, s_top), (0.4, lambda: use(1)), (0.7, c_top), (0.4, lambda: use(1)), (0.7, c_board), (0.8, s_cab),
     (0.4, lambda: use(1)), (0.7, s_drive), ("until", 12, d_drive, "drive"), (0.2, c_drive), (0.8, s_box), (0.9, s_box_give), (0.8, lambda: use(0)), (0.8, c_box),
     (0.6, s_gut), (0.7, s_gut2), (0.8, c_gut)])

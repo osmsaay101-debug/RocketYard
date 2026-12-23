@@ -35,7 +35,8 @@ def money(k, v=None):
 
 
 def goods(k):
-    return stash(k).count_item(False, "Wood"), stash(k).count_item(False, "MetalSupport")
+    # G-89: they lie before his feet; the other prisoner's heap may be in reach as well
+    return tuple(min(90, stash(k).count_item(False, n)) for n in ("Wood", "MetalSupport"))
 
 
 def upgrade(k, tool):

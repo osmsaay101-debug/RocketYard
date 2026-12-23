@@ -236,7 +236,7 @@ def c_far():
 
 def c_helped():
     c_caught("the host caught it")
-    T.check("the host got nothing of it", (purple(0), hay(0)) == S["host_had"])
+    T.check("the host got nothing of it", purple(0) == S["host_had"][0] and spawn(0).get_carry_component().get_carried_actor() is None)  # G-89: the corn lies on the ground now
 
 
 # ---------------------------------------------------------------- 4) nobody catches it

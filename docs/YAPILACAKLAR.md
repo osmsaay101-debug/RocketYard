@@ -2833,22 +2833,24 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Odun, taş, mısır ve balık toplanınca çantaya sayı olarak giriyor. Tuktuk kasasına ve kota kutusuna da hepsi tek tuşla sayı olarak geçiyor.
   - **Yapılacak:** Toplanan her şey yere gerçek bir parça olarak düşer. Oyuncu parçayı tek tek alır, taşır, istediği yere koyar: yere, tuktuk kasasına, kota kutusuna. Kaçak eşya bel çantasında kalır (G-77).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Odun, taş, mısır ve balık çantaya girmiyor; yere parça olarak düşüyor.
-    - [ ] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
-    - [ ] Kasaya konan parça koyulduğu yerde duruyor ve tuktukla gidiyor; kota kutusuna konan parça sayılıyor.
-    - [ ] Çok parça varken kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Odun, taş, mısır ve balık çantaya girmiyor; yere parça olarak düşüyor.
+    - [x] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
+    - [x] Kasaya konan parça koyulduğu yerde duruyor ve tuktukla gidiyor; kota kutusuna konan parça sayılıyor.
+    - [x] Çok parça varken kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Kasa 40 parça alıyor (`DT_Tuktuk`), hepsi büyük odunsa yer daha erken bitiyor. 80 parça yerdeyken iki pencerede oyun süresi 0,3 ile 1,2 ms arttı, GPU artmadı. Yerdeki ve kasadaki parçalar kayda giriyor, eski kayıttaki sepet parçaya dönüşüyor. Testler: `test_g89_goods.py`, `test_g89_work.py`, `test_g89_ms.py`.
 
 - [ ] **G-90** Tuktuk ani dönüşte yan devrilsin, kasadaki eşyalar saçılsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-89-tek-tek-esya
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/Tuktuk.*`, `Content/Data/DT_Tuktuk`.
   - **Sorun:** Tuktuk her hızda her dönüşü alıyor, yükü hiç düşmüyor.
   - **Yapılacak:** Hızlı giderken ani dönülürse tuktuk yan yatar, içindekiler ve kasadaki parçalar yere saçılır. Oyuncular onu yeniden doğrultabilir. Hasar yok.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Hangi hızda ve direksiyonda devrildiği ölçülüp yazıldı; yolda normal sürüşte devrilmiyor.
-    - [ ] Kasadaki her parça yere düşüyor, kaybolan yok.
+    - [x] Derleme geçiyor.
+    - [x] Hangi hızda ve direksiyonda devrildiği ölçülüp yazıldı; yolda normal sürüşte devrilmiyor.
+    - [x] Kasadaki her parça yere düşüyor, kaybolan yok.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Ölçülen: boşken 860 cm/sn'de ve yüklüyken 635 cm/sn'de tam direksiyonla devriliyor; 500 (boş) ve 450 (yüklü) cm/sn'de tam direksiyonla, tam hızda yarım direksiyonla devrilmiyor. Beş yol 25 parça yükle, virajda yavaşlayarak uçtan uca sürüldü, devrilmedi. Test: `test_g90_tip.py`.
 
 
 ### Acil düzeltmeler
