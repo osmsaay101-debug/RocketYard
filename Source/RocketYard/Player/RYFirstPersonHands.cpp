@@ -106,6 +106,10 @@ URYFirstPersonHands::URYFirstPersonHands(const FObjectInitializer& ObjectInitial
 
 void URYFirstPersonHands::SetHandMesh(USkeletalMesh* Mesh)
 {
+	if (Mesh && Mesh == GetSkinnedAsset() && Rig.IsValid())
+	{
+		return; // the look comes again with every possession and replication
+	}
 	Rig = FRYHandRig();
 	if (Mesh && Rig.Init(Mesh->GetRefSkeleton()))
 	{

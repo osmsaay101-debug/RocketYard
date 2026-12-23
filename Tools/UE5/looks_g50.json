@@ -25,6 +25,34 @@
   ],
   "tris": 46719
  },
+ "Prisoner_2": {
+  "body": "Zargana",
+  "name": "Zargana",
+  "arm_material": "/Game/Art/Characters/Rigged/M_ArmW_Skin",
+  "fp_arms": "Zargana_FPArms",
+  "card_at": [
+   16.717,
+   10.674,
+   93.475
+  ],
+  "card_normal": [
+   0.3994,
+   0.8716,
+   0.2842
+  ],
+  "card_up": [
+   -0.0881,
+   -0.2721,
+   0.9582
+  ],
+  "headlamp_shift": [
+   4.7,
+   -3.5,
+   1.4
+  ],
+  "headlamp_scale": 1.11,
+  "tris": 54018
+ },
  "Guard_1": {
   "body": "Guard_G50_2",
   "name": "Gardiyan",

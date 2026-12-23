@@ -26,6 +26,10 @@ struct ROCKETYARD_API FRYCharacterLookRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	TObjectPtr<UMaterialInterface> ArmMaterial;
 
+	/** G-63: his own arms for the first-person view (they bring their material); none: Koca's stay */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	TObjectPtr<USkeletalMesh> FirstPersonArms;
+
 	/** The white number card on the chest, in the mesh's rest pose: its middle, the way it faces and its up */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	FVector CardAt = FVector(16.0, 8.53, 93.46);
@@ -39,6 +43,10 @@ struct ROCKETYARD_API FRYCharacterLookRow : public FTableRowBase
 	/** How far this head needs the headlamp moved from its place on the V3 head, in the mesh's rest pose, cm */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	FVector HeadlampShift = FVector::ZeroVector;
+
+	/** The strap goes around a cap or a bald head: how much larger the headlamp is worn */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	float HeadlampScale = 1.f;
 
 	/** How many looks there are: rows <Prefix>_1, _2, ... up to the first one missing or without a body */
 	static int32 Count(const UDataTable* Table, const TCHAR* Prefix)
