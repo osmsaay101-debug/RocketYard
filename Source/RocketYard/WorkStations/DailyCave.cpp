@@ -1595,9 +1595,10 @@ TArray<int32> ADailyCave::BlowCells(const FVector2D& Hit, const FVector2D& Way, 
 
 	// G-72: a wider pick opens the wall to both sides of it as well; the places overlap, so nothing is left standing between them
 	const FVector2D Side(-Way.Y, Way.X);
-	for (const float Out : { -0.5f * Wider, 0.5f * Wider })
+	const int32 Steps = FMath::Max(0, FMath::RoundToInt(Wider / DigCell)); // digs lie on the grid: whole steps, or two levels would dig alike
+	for (const int32 Step : { -(Steps / 2), Steps - Steps / 2 })
 	{
-		const FVector2D At = DigPoint(Best) + Side * Out;
+		const FVector2D At = DigPoint(Best) + Side * (Step * DigCell);
 		const FIntPoint C(FMath::FloorToInt((At.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((At.Y - Layout->SoilMin.Y) / DigCell));
 		if (C.X < 0 || C.Y < 0 || C.X >= Grid.X || C.Y >= Grid.Y || Layout->SoilEdge(At) > -4.f)
 		{
@@ -2663,6 +2664,8 @@ FString ADailyCave::Debug_Tunnel(int32 Level, const FVector& From, const FVector
 	const FVector2D Side(-Ahead.Y, Ahead.X);
 	const TBitArray<> Before = SoilLeft;
 	int32 Blows = 0;
+	float First = -1.f;
+	float Last = 0.f;
 	for (float Along = 0.f; Along < Length && Blows < 200;)
 	{
 		// the wall straight ahead, as the player's aim finds it
@@ -2684,6 +2687,8 @@ FString ADailyCave::Debug_Tunnel(int32 Level, const FVector& From, const FVector
 			State.Digs[Cell / 32] |= 1u << (Cell % 32);
 			SoilIn(DigPoint(Cell), TeamRow(State.Team).DigRadius, true);
 		}
+		First = First < 0.f ? Along : First;
+		Last = Along;
 		++Blows;
 	}
 	// how wide the soil is gone across the tunnel, over its middle part
@@ -2694,7 +2699,7 @@ FString ADailyCave::Debug_Tunnel(int32 Level, const FVector& From, const FVector
 	{
 		Gone += Before[i] && !SoilLeft[i] ? 1 : 0;
 	}
-	for (float Along = 0.3f * Length; Along <= 0.7f * Length; Along += 10.f)
+	for (float Along = First + 90.f; First >= 0.f && Along <= Last - 20.f; Along += 10.f)
 	{
 		double Row = 0.0;
 		for (float Out = -200.f; Out <= 200.f; Out += 5.f)

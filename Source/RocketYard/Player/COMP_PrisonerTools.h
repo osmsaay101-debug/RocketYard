@@ -20,7 +20,7 @@ struct FToolUpgradeRow : public FTableRowBase
 
 	/** Paid with the player's own money */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Price = 0;
-	/** G-72: how much wider than at the first level the pick digs in the mine at this level (cm) */
+	/** G-72: how much wider than at the first level the pick digs in the mine at this level (cm, in steps of ADailyCave::DigCell) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float DigWider = 0.f;
 };
 
