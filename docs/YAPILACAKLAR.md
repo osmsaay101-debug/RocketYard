@@ -2648,7 +2648,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın
+- [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp`, `Player/CH_Prisoner.cpp`, `UI/WBP_SettingsPanel.*` (nedeni bulununca kesinleşir).
   - **Sorun:** Oyuncunun ayarladığı ses, madene girerken de çıkarken de sıfırlanıyor. Nedeni henüz bilinmiyor.
   - **Yapılacak:** Nedeni bul ve düzelt; oyuncunun ayarı giriş ve çıkışta aynı kalsın.
