@@ -2793,8 +2793,13 @@ FString ADailyCave::Debug_DigCost(int32 Level, const FVector& From, const FVecto
 	const FVector2D Side(-Ahead.Y, Ahead.X);
 	const float Wider = Level > 100 ? UCOMP_PrisonerTools::GetDigWider(Level - 100) + Settings().VacuumWider : UCOMP_PrisonerTools::GetDigWider(Level);
 	const int32 Frames = FMath::RoundToInt(FMath::Clamp(Seconds, 1.f, 60.f) * 60.f);
-	double Along = 0.0, Next = 0.0, Sum = 0.0, Worst = 0.0, BiteSum = 0.0;
+	double Along = 0.0, Next = 0.0, Sum = 0.0, Worst = 0.0, BiteSum = 0.0, ShowSum = 0.0, BackSum = 0.0;
+	int32 Shows = 0;
+	TArray<TPair<double, FString>> Slow; // the slowest frames and where their time went
 	int32 Lane = 0, Bites = 0, Over1 = 0;
+	// A wall cooks its collision on another thread only in a game's world: this one counts as one for as long as the measuring takes
+	TGuardValue<TEnumAsByte<EWorldType::Type>> AsGame(GetWorld()->WorldType, EWorldType::Game);
+	GetWorld()->SendAllEndOfFrameUpdates();
 	for (int32 Frame = 0; Frame < Frames; ++Frame)
 	{
 		const double Start = FPlatformTime::Seconds();
@@ -2827,16 +2832,34 @@ FString ADailyCave::Debug_DigCost(int32 Level, const FVector& From, const FVecto
 			}
 			ApplyDigs(true);
 		}
+		const double Dug = FPlatformTime::Seconds();
+		const int32 Jobs = DigJobs.Num() + DirtyChunks.Num();
 		TickDigs();
+		Shows += Jobs - DigJobs.Num() - DirtyChunks.Num();
+		const double Shown = FPlatformTime::Seconds();
 		FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); // the cooked collision comes back here
+		ShowSum += Shown - Dug;
+		BackSum += FPlatformTime::Seconds() - Shown;
+		const double Back = FPlatformTime::Seconds();
+		GetWorld()->SendAllEndOfFrameUpdates(); // the new wall goes to the renderer
 		const double Took = FPlatformTime::Seconds() - Start;
 		Sum += Took;
 		BiteSum += bBite ? Took : 0.0;
 		Worst = FMath::Max(Worst, Took);
 		Over1 += Took > 0.001 ? 1 : 0;
+		if (Took > 0.002)
+		{
+			Slow.Emplace(Took, FString::Printf(TEXT("#%d %.1f (dig %.1f show %.1f collision %.1f send %.1f)"), Frame, 1000.0 * Took, 1000.0 * (Dug - Start), 1000.0 * (Shown - Dug), 1000.0 * (Back - Shown), 1000.0 * (Start + Took - Back)));
+		}
 		FPlatformProcess::Sleep(FMath::Max(0.f, static_cast<float>(1.0 / 60.0 - Took)));
 	}
-	return FString::Printf(TEXT("%d bites in %d frames: %.3f ms per frame on average, %.3f ms in a frame with a bite, worst %.2f ms, %d frames over 1 ms"), Bites, Frames, 1000.0 * Sum / Frames, 1000.0 * BiteSum / FMath::Max(1, Bites), 1000.0 * Worst, Over1);
+	Slow.Sort([](const TPair<double, FString>& A, const TPair<double, FString>& B) { return A.Key > B.Key; });
+	FString Slowest;
+	for (int32 i = 0; i < FMath::Min(5, Slow.Num()); ++i)
+	{
+		Slowest += TEXT(" ") + Slow[i].Value;
+	}
+	return FString::Printf(TEXT("%d bites in %d frames: %.3f ms per frame on average, %.3f ms in a frame with a bite, worst %.2f ms, %d frames over 1 ms; %d walls shown, %.2f ms each, %.2f ms when the collision comes back; slowest:%s"), Bites, Frames, 1000.0 * Sum / Frames, 1000.0 * BiteSum / FMath::Max(1, Bites), 1000.0 * Worst, Over1, Shows, 1000.0 * ShowSum / FMath::Max(1, Shows), 1000.0 * BackSum / FMath::Max(1, Shows), *Slowest);
 }
 
 FString ADailyCave::Debug_DigLine(const TArray<FVector>& Line)
