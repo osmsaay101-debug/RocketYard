@@ -34,7 +34,7 @@
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
-#include "UObject/ConstructorHelpers.h"
+#include "TimerManager.h"
 
 namespace ClubLocal
 {
@@ -43,8 +43,8 @@ namespace ClubLocal
 
 	const FName HandBone(TEXT("RightHand"));
 	/** The eyes from the seat point, as the sitting clips have the head */
-	const FVector SofaEye(-4.0, 0.0, 118.0);
-	const FVector StoolEye(8.0, 0.0, 148.0);
+	const FVector SofaEye(10.0, 0.0, 135.0);
+	const FVector StoolEye(37.0, 0.0, 168.0);
 	/** Half the size of the box a seat is looked at by; its middle is on the floor */
 	const FVector SofaBox(38.0, 32.0, 80.0);
 	const FVector StoolBox(24.0, 24.0, 90.0);
@@ -78,7 +78,6 @@ namespace ClubLocal
 	bool IsDancer(EClubPerformer Who) { return Who == EClubPerformer::Dancer; }
 	EClubPerformer OtherOne(EClubPerformer Who) { return IsDancer(Who) ? EClubPerformer::Dayi : EClubPerformer::Dancer; }
 }
-using namespace ClubLocal;
 
 const FName AClubStage::BoatId(TEXT("Dancer"));
 
@@ -173,20 +172,20 @@ AClubStage::AClubStage()
 	Music->bIsUISound = false;
 
 	// Not plain FObjectFinders: a picture or a sound that is not there yet leaves a gap, not an error at every start
-	DrinksTable = Load<UDataTable>(TEXT("/Game/Data/DT_ClubDrinks.DT_ClubDrinks"));
-#define CLUB_CLIP(Name) Load<UAnimSequence>(TEXT("/Game/Art/Characters/G50/Anim_Club_" Name ".Anim_Club_" Name))
-	BodyMeshes = { Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dancer.SK_Club_Dancer")), Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dayi.SK_Club_Dayi")) };
+	DrinksTable = ClubLocal::Load<UDataTable>(TEXT("/Game/Data/DT_ClubDrinks.DT_ClubDrinks"));
+#define CLUB_CLIP(Name) ClubLocal::Load<UAnimSequence>(TEXT("/Game/Art/Characters/G50/Anim_Club_" Name ".Anim_Club_" Name))
+	BodyMeshes = { ClubLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dancer.SK_Club_Dancer")), ClubLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Club_Dayi.SK_Club_Dayi")) };
 	DanceClips = { CLUB_CLIP("Dancer_Dance"), CLUB_CLIP("Dayi_Dance") };
 	WalkClips = { CLUB_CLIP("Dancer_Walk"), CLUB_CLIP("Dayi_Walk") };
 	LeaveClips = { CLUB_CLIP("Dancer_Huff"), CLUB_CLIP("Dayi_Bow") };
 	ThanksClips = { CLUB_CLIP("Dancer_Thanks"), CLUB_CLIP("Dayi_Thanks") };
 	BoredClip = CLUB_CLIP("Dancer_Bored");
 #undef CLUB_CLIP
-#define CLUB_BODY_CLIP(Name) Load<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/" Name "." Name))
+#define CLUB_BODY_CLIP(Name) ClubLocal::Load<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/" Name "." Name))
 	DrinkClip = CLUB_BODY_CLIP("Anim_Prisoner_V3_Drink");
 	TossClip = CLUB_BODY_CLIP("Anim_Prisoner_V3_TossMoney");
 #undef CLUB_BODY_CLIP
-#define CLUB_SOUND(Name) Load<USoundBase>(TEXT("/Game/Audio/Club/" Name "." Name))
+#define CLUB_SOUND(Name) ClubLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/" Name "." Name))
 	MusicLoops = { CLUB_SOUND("MUS_Club_Dancer_Loop"), CLUB_SOUND("MUS_Club_Dayi_Loop") };
 	FlickSounds = { CLUB_SOUND("SFX_Club_MoneyFlick_01"), CLUB_SOUND("SFX_Club_MoneyFlick_02"), CLUB_SOUND("SFX_Club_MoneyFlick_03") };
 	GulpSounds = { CLUB_SOUND("SFX_Club_Gulp_01"), CLUB_SOUND("SFX_Club_Gulp_02") };
@@ -200,9 +199,9 @@ AClubStage::AClubStage()
 	PourSound = CLUB_SOUND("SFX_Club_Pour");
 	GlassDownSound = CLUB_SOUND("SFX_Club_GlassDown");
 #undef CLUB_SOUND
-	CloseSounds = Load<USoundAttenuation>(TEXT("/Game/Audio/Club/ATT_Club_Close.ATT_Club_Close"));
-	Music->AttenuationSettings = Load<USoundAttenuation>(TEXT("/Game/Audio/Club/ATT_Club_Music.ATT_Club_Music"));
-	if (UStaticMesh* Note = Load<UStaticMesh>(TEXT("/Game/Art/Ships/Club/SM_Club_Bill.SM_Club_Bill")))
+	CloseSounds = ClubLocal::Load<USoundAttenuation>(TEXT("/Game/Audio/Club/ATT_Club_Close.ATT_Club_Close"));
+	Music->AttenuationSettings = ClubLocal::Load<USoundAttenuation>(TEXT("/Game/Audio/Club/ATT_Club_Music.ATT_Club_Music"));
+	if (UStaticMesh* Note = ClubLocal::Load<UStaticMesh>(TEXT("/Game/Art/Ships/Club/SM_Club_Bill.SM_Club_Bill")))
 	{
 		Bills->SetStaticMesh(Note);
 	}
@@ -249,7 +248,7 @@ AClubStage* AClubStage::SpawnFor(APirateBoatBase* InBoat)
 void AClubStage::BeginPlay()
 {
 	Super::BeginPlay();
-	All.AddUnique(this);
+	ClubLocal::All.AddUnique(this);
 	if (Bills->GetStaticMesh() && URYTactileFX::ShowsCosmetics(this))
 	{
 		for (int32 i = 0; i < MostBills; ++i)
@@ -262,14 +261,14 @@ void AClubStage::BeginPlay()
 
 void AClubStage::EndPlay(const EEndPlayReason::Type Reason)
 {
-	All.RemoveAll([this](const TWeakObjectPtr<AClubStage>& S) { return !S.IsValid() || S.Get() == this; });
+	ClubLocal::All.RemoveAll([this](const TWeakObjectPtr<AClubStage>& S) { return !S.IsValid() || S.Get() == this; });
 	Super::EndPlay(Reason);
 }
 
 AClubStage* AClubStage::Get(const UObject* WorldContext)
 {
 	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
-	for (const TWeakObjectPtr<AClubStage>& S : All)
+	for (const TWeakObjectPtr<AClubStage>& S : ClubLocal::All)
 	{
 		if (S.IsValid() && S->GetWorld() == World)
 		{
@@ -331,7 +330,7 @@ bool AClubStage::GoAboard()
 	{
 		const FRYShipSeat& Seat = Fit->Seats[i];
 		SeatBoxes[i]->SetRelativeLocationAndRotation(Seat.At, FRotator(0.f, Seat.Yaw, 0.f));
-		SeatBoxes[i]->SetBoxExtent(Seat.bBarStool ? StoolBox : SofaBox);
+		SeatBoxes[i]->SetBoxExtent(Seat.bBarStool ? ClubLocal::StoolBox : ClubLocal::SofaBox);
 		SeatBoxes[i]->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
 	for (int32 i = 0; i < FMath::Min3(Fit->DrinkKinds.Num(), Fit->DrinkPlaces.Num(), MaxDrinks); ++i)
@@ -346,8 +345,8 @@ bool AClubStage::GoAboard()
 		DrinkMeshes[i]->SetRelativeLocationAndRotation(FVector(At), FRotator(0.f, At.W, 0.f));
 		DrinkLiquids[i]->SetStaticMesh(Drink->Liquid);
 		DrinkLiquids[i]->SetRelativeLocation(FVector(0.0, 0.0, Drink->LiquidBottom));
-		DrinkBoxes[i]->SetRelativeLocation(FVector(At) + FVector(0.0, 0.0, DrinkBox.Z));
-		DrinkBoxes[i]->SetBoxExtent(DrinkBox);
+		DrinkBoxes[i]->SetRelativeLocation(FVector(At) + FVector(0.0, 0.0, ClubLocal::DrinkBox.Z));
+		DrinkBoxes[i]->SetBoxExtent(ClubLocal::DrinkBox);
 		DrinkBoxes[i]->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	}
 	StageBlock->SetRelativeLocation(Podium + FVector(0.0, 0.0, StageBlock->GetUnscaledCapsuleHalfHeight()));
@@ -397,7 +396,7 @@ ACH_Prisoner* AClubStage::SeatedIn(int32 Seat) const
 
 FVector AClubStage::GetSeatEye(const ACH_Prisoner* Prisoner)
 {
-	return Prisoner->GetSeatPose() == ERYSeatPose::BarStool ? StoolEye : SofaEye;
+	return Prisoner->GetSeatPose() == ERYSeatPose::BarStool ? ClubLocal::StoolEye : ClubLocal::SofaEye;
 }
 
 // =====================================================================================================================
@@ -430,8 +429,8 @@ FClubMoment AClubStage::MomentAt(double Age) const
 	float T = static_cast<float>(FMath::Max(0.0, Age));
 	if (Act.bChange)
 	{
-		const EClubPerformer Gone = OtherOne(Act.Who);
-		const auto Of = [](const FVector2D& Pair, EClubPerformer Who) { return static_cast<float>(IsDancer(Who) ? Pair.X : Pair.Y); };
+		const EClubPerformer Gone = ClubLocal::OtherOne(Act.Who);
+		const auto Of = [](const FVector2D& Pair, EClubPerformer Who) { return static_cast<float>(ClubLocal::IsDancer(Who) ? Pair.X : Pair.Y); };
 		const float Out = WayLength / FMath::Max(20.f, Of(WalkSpeed, Gone)), In = WayLength / FMath::Max(20.f, Of(WalkSpeed, Act.Who));
 		const float Parts[] = { Of(LeaveSeconds, Gone), Out, EmptySeconds, In };
 		int32 Step = 0;
@@ -508,7 +507,7 @@ void AClubStage::TellAboard(const FString& Text) const
 	{
 		if (Boat->Voyage->IsAboard(*It))
 		{
-			Tell(*It, Text);
+			ClubLocal::Tell(*It, Text);
 		}
 	}
 }
@@ -547,7 +546,7 @@ void AClubStage::ServerWatch(float Seconds)
 			StandUp(*It); // the shock throws him out; nobody sails away on a sofa
 		}
 	}
-	if (!bOpen || !IsDancer(Act.Who) || GetMoment().Step != FClubMoment::EStep::Dancing || !AnyoneAboard())
+	if (!bOpen || !ClubLocal::IsDancer(Act.Who) || GetMoment().Step != FClubMoment::EStep::Dancing || !AnyoneAboard())
 	{
 		return;
 	}
@@ -611,7 +610,7 @@ void AClubStage::ServerToss(ACH_Prisoner* Prisoner)
 	}
 	if (!Prisoner->GetStashComponent()->SpendPersonalCoins(TossCost))
 	{
-		Tell(Prisoner, FString::Printf(TEXT("Atacak paran yok, %d lazim."), TossCost), ENotifySeverity::Warning);
+		ClubLocal::Tell(Prisoner, FString::Printf(TEXT("Atacak paran yok, %d lazim."), TossCost), ENotifySeverity::Warning);
 		return;
 	}
 	const int32 First = BillsThrown;
@@ -621,7 +620,7 @@ void AClubStage::ServerToss(ACH_Prisoner* Prisoner)
 	bWarned = false;
 	Multicast_Fx(Prisoner, EClubFx::Toss, 0, First);
 	OnRep_Bills();
-	if (!IsDancer(Act.Who))
+	if (!ClubLocal::IsDancer(Act.Who))
 	{
 		PaidForReturn += TossCost;
 		if (PaidForReturn >= ReturnCost)
@@ -650,12 +649,12 @@ void AClubStage::ServerBuy(ACH_Prisoner* Prisoner, int32 Kind)
 	}
 	if (DrinkOf(Prisoner))
 	{
-		Tell(Prisoner, TEXT("Once elindekini bitir."));
+		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
 		return;
 	}
 	if (Drink->Price > 0 && !Prisoner->GetStashComponent()->SpendPersonalCoins(Drink->Price))
 	{
-		Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, %d lazim."), Drink->Price), ENotifySeverity::Warning);
+		ClubLocal::Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, %d lazim."), Drink->Price), ENotifySeverity::Warning);
 		return;
 	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
@@ -705,13 +704,13 @@ void AClubStage::SitDown(ACH_Prisoner* Prisoner, int32 Seat)
 		return;
 	}
 	const double Floor = SeatBoxes[Seat]->GetComponentLocation().Z;
-	if (FMath::Abs(Prisoner->GetActorLocation().Z - Prisoner->GetSimpleCollisionHalfHeight() - Floor) > SameFloor)
+	if (FMath::Abs(Prisoner->GetActorLocation().Z - Prisoner->GetSimpleCollisionHalfHeight() - Floor) > ClubLocal::SameFloor)
 	{
 		return; // a sofa of the deck above
 	}
 	if (const ACH_Prisoner* Other = SeatedIn(Seat); Other && Other != Prisoner)
 	{
-		Tell(Prisoner, TEXT("Burasi dolu."));
+		ClubLocal::Tell(Prisoner, TEXT("Burasi dolu."));
 		return;
 	}
 	if (Prisoner->GetEquippedToolSlot() != 0)
@@ -854,7 +853,7 @@ AClubStage::FLook AClubStage::FindLook(const ACH_Prisoner* Prisoner) const
 			}
 			Look.Index = SeatIndexOf(Hit.GetComponent());
 			if (Look.Index != INDEX_NONE && !Prisoner->IsSeated()
-				&& FMath::Abs(Prisoner->GetActorLocation().Z - Prisoner->GetSimpleCollisionHalfHeight() - SeatBoxes[Look.Index]->GetComponentLocation().Z) <= SameFloor)
+				&& FMath::Abs(Prisoner->GetActorLocation().Z - Prisoner->GetSimpleCollisionHalfHeight() - SeatBoxes[Look.Index]->GetComponentLocation().Z) <= ClubLocal::SameFloor)
 			{
 				Look.What = ELook::Seat;
 				return Look;
@@ -964,7 +963,7 @@ FText AClubStage::HandsPrompt(const ACH_Prisoner* Prisoner, float& OutProgress)
 			return FText::FromString(FString::Printf(TEXT("Atacak paran yok (%d lazim)"), Stage->TossCost) + More);
 		}
 		FString Line = FString::Printf(TEXT("%s Para At (%d)"), *Use, Stage->TossCost);
-		if (!IsDancer(Stage->Act.Who))
+		if (!ClubLocal::IsDancer(Stage->Act.Who))
 		{
 			OutProgress = FMath::Clamp(static_cast<float>(Stage->PaidForReturn) / Stage->ReturnCost, 0.02f, 1.f);
 			Line += FString::Printf(TEXT("   -   Dansoz icin %d/%d"), Stage->PaidForReturn, Stage->ReturnCost);
@@ -1121,7 +1120,7 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 		if (Now.Step == FClubMoment::EStep::Leaving)
 		{
 			PlayAt(ScratchSound, Mid);
-			PlayAt(IsDancer(Now.Who) ? BooSound : CheerSound, Mid, 0.9f);
+			PlayAt(ClubLocal::IsDancer(Now.Who) ? BooSound : CheerSound, Mid, 0.9f);
 		}
 		else if (Now.Step == FClubMoment::EStep::Empty)
 		{
@@ -1154,8 +1153,8 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 	}
 
 	const bool bDances = Now.Step == FClubMoment::EStep::Dancing;
-	LightMix = FMath::FInterpTo(LightMix, IsDancer(Now.Who) ? 0.f : 1.f, DeltaSeconds, 3.f);
-	const float OnBeat = bDances ? 1.f - 0.35f * FMath::Fmod(Now.Time, Beat) / Beat : 0.3f;
+	LightMix = FMath::FInterpTo(LightMix, ClubLocal::IsDancer(Now.Who) ? 0.f : 1.f, DeltaSeconds, 3.f);
+	const float OnBeat = bDances ? 1.f - 0.35f * FMath::Fmod(Now.Time, ClubLocal::Beat) / ClubLocal::Beat : 0.3f;
 	static const FLinearColor Colors[2][MaxStageLights] = {
 		{ FLinearColor(1.f, 0.42f, 0.55f), FLinearColor(1.f, 0.72f, 0.35f), FLinearColor(0.72f, 0.45f, 1.f) },
 		{ FLinearColor(0.45f, 1.f, 0.35f), FLinearColor(1.f, 0.55f, 0.1f), FLinearColor(0.3f, 0.85f, 1.f) } };
@@ -1197,7 +1196,7 @@ void AClubStage::UpdateBills(float DeltaSeconds)
 	{
 		FFlight& F = Flights[i];
 		F.Age += DeltaSeconds;
-		if (F.Age >= FlightSeconds)
+		if (F.Age >= ClubLocal::FlightSeconds)
 		{
 			BillsShown = -1; // once more, at rest or taken along
 			Flights.RemoveAtSwap(i);
@@ -1209,7 +1208,7 @@ void AClubStage::UpdateBills(float DeltaSeconds)
 			continue;
 		}
 		// Up in a bow, then fluttering down
-		const float T = F.Age / FlightSeconds;
+		const float T = F.Age / ClubLocal::FlightSeconds;
 		const FTransform Rest = BillAtRest(F.Bill);
 		FVector At = FMath::Lerp(F.From, Rest.GetLocation(), static_cast<double>(1.f - FMath::Square(1.f - T)));
 		At.Z = FMath::Lerp(F.From.Z, Rest.GetLocation().Z, static_cast<double>(T * T)) + 75.0 * FMath::Sin(UE_PI * T);
@@ -1234,17 +1233,17 @@ void AClubStage::Multicast_Fx_Implementation(ACH_Prisoner* Who, EClubFx Fx, uint
 	{
 	case EClubFx::Toss:
 	{
-		const FVector Hand = bOwnView || !Who->GetMesh() ? Eye + (End - Eye).GetSafeNormal() * 48.0 - FVector(0.0, 0.0, 8.0) : Who->GetMesh()->GetSocketLocation(HandBone) + FVector(0.0, 0.0, 20.0);
+		const FVector Hand = bOwnView || !Who->GetMesh() ? Eye + (End - Eye).GetSafeNormal() * 48.0 - FVector(0.0, 0.0, 8.0) : Who->GetMesh()->GetSocketLocation(ClubLocal::HandBone) + FVector(0.0, 0.0, 20.0);
 		for (int32 i = 0; i < BillsPerToss; ++i)
 		{
 			FFlight& F = Flights.AddDefaulted_GetRef();
 			F.Bill = FirstBill + i;
 			F.From = GetActorTransform().InverseTransformPosition(Hand);
-			F.Age = -(bOwnView ? 0.05f : LetGo) - i * FlightGap;
+			F.Age = -(bOwnView ? 0.05f : ClubLocal::LetGo) - i * ClubLocal::FlightGap;
 		}
 		Who->PlayOneShot(TossClip);
 		PlayAt(OneOf(FlickSounds), Hand);
-		if (ThanksAge > ThanksEvery)
+		if (ThanksAge > ClubLocal::ThanksEvery)
 		{
 			ThanksAge = -0.7f; // when the notes arrive
 			PlayAt(JingleSound, GetPerformerLocation() + FVector(0.0, 0.0, 100.0), 0.8f);
@@ -1262,18 +1261,23 @@ void AClubStage::Multicast_Fx_Implementation(ACH_Prisoner* Who, EClubFx Fx, uint
 			Glass->SipAge = 0.f;
 		}
 		Who->PlayOneShot(DrinkClip);
-		PlayAt(OneOf(GulpSounds), Eye, 0.8f, FMath::FRandRange(0.93f, 1.07f));
-		if (USoundBase* Burp = Fx == EClubFx::Burp ? OneOf(BurpSounds) : nullptr)
+		const auto Later = [this, Who](USoundBase* Sound, float Wait, float Volume)
 		{
 			TWeakObjectPtr<ACH_Prisoner> Weak(Who);
-			FTimerHandle Later;
-			GetWorldTimerManager().SetTimer(Later, FTimerDelegate::CreateWeakLambda(this, [this, Weak, Burp]()
+			FTimerHandle Timer;
+			GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(this, [this, Weak, Sound, Volume]()
 			{
 				if (Weak.IsValid())
 				{
-					PlayAt(Burp, Weak->GetPawnViewLocation(), 1.f, FMath::FRandRange(0.85f, 1.15f));
+					PlayAt(Sound, Weak->GetPawnViewLocation(), Volume, FMath::FRandRange(0.9f, 1.1f));
 				}
-			}), SipSeconds * 0.9f, false);
+			}), Wait, false);
+		};
+		Later(OneOf(GulpSounds), SipSeconds * 0.45f, 0.8f); // where the clip swallows
+		Later(OneOf(GulpSounds), SipSeconds * 0.575f, 0.7f);
+		if (Fx == EClubFx::Burp)
+		{
+			Later(OneOf(BurpSounds), SipSeconds * 0.95f, 1.f);
 		}
 		break;
 	}
@@ -1361,7 +1365,7 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 		if (G->bInView != bOwnView)
 		{
 			G->bInView = bOwnView;
-			G->Glass->AttachToComponent(bOwnView ? static_cast<USceneComponent*>(Who->FirstPersonCamera) : Who->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, bOwnView ? NAME_None : HandBone);
+			G->Glass->AttachToComponent(bOwnView ? static_cast<USceneComponent*>(Who->FirstPersonCamera) : Who->GetMesh(), FAttachmentTransformRules::KeepWorldTransform, bOwnView ? NAME_None : ClubLocal::HandBone);
 		}
 		// 0: in front of him, 1: at the mouth
 		const float T = G->SipAge / FMath::Max(0.1f, SipSeconds);
@@ -1383,7 +1387,7 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 			if (FRYHandRig::BodyGrip(Who->GetMesh()->GetSkeletalMeshAsset(), Grip))
 			{
 				// Upright in the fist, as far as the wrist can do that; at the mouth it tilts with the hand
-				const FTransform Hand = Grip * Who->GetMesh()->GetSocketTransform(HandBone);
+				const FTransform Hand = Grip * Who->GetMesh()->GetSocketTransform(ClubLocal::HandBone);
 				const FQuat Held = Hand.GetRotation().GetNormalized();
 				FVector Axis;
 				float Angle = 0.f;
@@ -1396,10 +1400,10 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 
 	// The notes in the own fist until they fly
 	const ACH_Prisoner* Throws = Thrower.Get();
-	if (Throws && ThrowAge < ThrowSeconds && Throws->FirstPersonHands && !Throws->IsThirdPerson() && !DrinkOf(Throws) && Throws->GetEquippedToolSlot() == 0)
+	if (Throws && ThrowAge < ClubLocal::ThrowSeconds && Throws->FirstPersonHands && !Throws->IsThirdPerson() && !DrinkOf(Throws) && Throws->GetEquippedToolSlot() == 0)
 	{
-		const float Back = FMath::SmoothStep(0.f, LetGo * 0.55f, ThrowAge) * (1.f - FMath::SmoothStep(LetGo * 0.55f, LetGo, ThrowAge));
-		const float Out = FMath::SmoothStep(LetGo * 0.55f, LetGo, ThrowAge) * (1.f - FMath::SmoothStep(LetGo * 1.4f, ThrowSeconds, ThrowAge));
+		const float Back = FMath::SmoothStep(0.f, ClubLocal::LetGo * 0.55f, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge));
+		const float Out = FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 1.4f, ClubLocal::ThrowSeconds, ThrowAge));
 		const FVector At = FVector(36.0, 17.0, -27.0) + FVector(-7.0, 2.0, 10.0) * Back + FVector(17.0, -7.0, 17.0) * Out;
 		Throws->FirstPersonHands->HoldInFist(FTransform(FRotator(35.f * Back - 40.f * Out, -10.f, 0.f), At));
 	}

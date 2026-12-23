@@ -17,7 +17,7 @@ class ROCKETYARD_API UABP_ClubPerformer : public UAnimInstance
 
 public:
 	/** Game thread, before the body ticks */
-	void Show(UAnimSequence* Clip, float Time, bool bLoop, float FadeSeconds = 0.3f);
+	void Show(UAnimSequence* Clip, float Time, bool bLoop, float BlendTime = 0.3f);
 
 	const UAnimSequence* GetShown() const { return Now; }
 

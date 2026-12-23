@@ -72,7 +72,7 @@ void UABP_ClubPerformer::DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy)
 	delete InProxy;
 }
 
-void UABP_ClubPerformer::Show(UAnimSequence* Clip, float Time, bool bLoop, float FadeSeconds)
+void UABP_ClubPerformer::Show(UAnimSequence* Clip, float Time, bool bLoop, float BlendTime)
 {
 	if (!Clip)
 	{
@@ -84,8 +84,8 @@ void UABP_ClubPerformer::Show(UAnimSequence* Clip, float Time, bool bLoop, float
 		Before = Now;
 		BeforeTime = NowTime;
 		bBeforeLoops = bNowLoops;
-		Fade = Before && FadeSeconds > 0.f ? 0.f : 1.f;
-		FadeRate = 1.f / FMath::Max(0.01f, FadeSeconds);
+		Fade = Before && BlendTime > 0.f ? 0.f : 1.f;
+		FadeRate = 1.f / FMath::Max(0.01f, BlendTime);
 	}
 	Now = Clip;
 	bNowLoops = bLoop;
