@@ -2665,7 +2665,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Neden: girişte ve çıkışta ekran kısaca kararıyor; Unreal her kararma bitince sesi %100 yapıyor (ölçüldü: %5 → %100). Artık oyuncunun kayıtlı ayarına dönüyor.
     - Ölçüm: 2 oyunculu PIE, ayar %5; girişten önce, içeride ve çıkışta sunucuda ve istemcide %5 (`Tools/Tests/test_g74_volume.py`).
 
-- [ ] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı)
+- [ ] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-75-elle-tasima
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Player/COMP_PrisonerCarry.*`.
   - **Sorun:** Kırılan kayadan çıkanlar yakındaki vagona ya da çantaya kendiliğinden giriyor.
   - **Yapılacak:** Taş ve değerli eşya yere düşer. Oyuncu tutar, taşır ve vagona kendisi koyar.
