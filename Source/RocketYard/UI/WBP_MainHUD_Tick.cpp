@@ -3,6 +3,7 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "WorkStations/BrakeCart.h"
+#include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
@@ -70,6 +71,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
+			// G-79: in the tuktuk
+			if (!bShowPrompt)
+			{
+				RawPrompt = ATuktuk::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
+				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
 			// G-52: an absurd find in the hands, its free other side, or the golden toilet below him
 			if (!bShowPrompt)
 			{
@@ -105,7 +113,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const URYTactileComponent* LocalTactile = TactilePrisoner ? TactilePrisoner->GetTactileComponent() : nullptr;
 			const bool bWorkingStation = LocalTactile && LocalTactile->GetActiveStation() != nullptr;
 
-			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation)
+			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{
 				if (UWorld* World = GetWorld())
 				{

@@ -20,6 +20,7 @@
 #include "Props/SportsBall.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/Tuktuk.h"
 #include "Activities/DormFixture.h"
 #include "TimerManager.h"
 #include "Misc/PackageName.h"
@@ -79,6 +80,11 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_CartKey(true);
 		return;
 	}
+	if (ATuktuk::RiddenBy(Prisoner()))
+	{
+		Server_TuktukKey(); // G-79
+		return;
+	}
 	if (ADormFixture::PaperLookedAtFromSeat(Prisoner()))
 	{
 		Server_UseSeatPaper(); // G-56
@@ -133,6 +139,33 @@ void UCOMP_PrisonerInteraction::Server_LeaveCart_Implementation()
 	if (ABrakeCart* Cart = ABrakeCart::RiddenBy(Prisoner()))
 	{
 		Cart->GetOff(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_TuktukWish_Implementation(uint8 Id, float Gas, float Turn)
+{
+	// Who, where and how often: ATuktuk::ServerWish - only its driver, a limited number of wishes a second
+	if (ATuktuk* Tuktuk = ATuktuk::RiddenBy(Prisoner()))
+	{
+		Tuktuk->ServerWish(Prisoner(), Id, Gas, Turn);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_TuktukKey_Implementation()
+{
+	// Who and where: only his own seat. How often: the tuktuk's own clock
+	if (ATuktuk* Tuktuk = ATuktuk::RiddenBy(Prisoner()))
+	{
+		Tuktuk->SeatKey(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_LeaveTuktuk_Implementation()
+{
+	// Who and where: only his own seat. How often: getting off ends the seat, a second call finds none
+	if (ATuktuk* Tuktuk = ATuktuk::RiddenBy(Prisoner()))
+	{
+		Tuktuk->GetOff(Prisoner());
 	}
 }
 

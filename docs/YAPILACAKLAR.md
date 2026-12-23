@@ -2725,10 +2725,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Sürülebilen, detaylı bir tuktuk modeli.
     2. Kasasına mısır sepetleri ve odunlar konur, kota yerine onunla götürülür. Balık, et ve metal gibi diğer normal eşyalar da kasada durur (kullanıcı kararı, 2026-12-23, G-77). Yük fizikle değil, kasadaki yerine oturarak taşınır (`GEMINI.md` 4. kural).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tuktuk boş ve yüklü hâliyle resimlerde düzgün; kare süresi önce ve sonra ölçüldü.
-    - [ ] Adanın yollarından ve köprüden geçebildiği ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Tuktuk boş ve yüklü hâliyle resimlerde düzgün; kare süresi önce ve sonra ölçüldü.
+    - [x] Adanın yollarından ve köprüden geçebildiği ölçüldü.
     - [ ] Oyunda denendi (host ve misafir: sürme, yükleme, boşaltma).
+  - ⚠️ Kısmen: Mavi tuktuk adada, kota kutusunun yanında duruyor. Ölçümler: ana yol, kuzey, doğu, orman kenarı ve köprü uçtan uca sürüldü (saatte 29 km, en dik yer 19°); yüklü tuktuk karşıdayken kare süresi GPU'da en çok 0,2 ms arttı (2 pencere). İki oyunculu otomatik test geçti (`Tools/Tests/test_g79_tuktuk*.py`): sürme, yükleme, geri alma, kotaya boşaltma, dedektör, deniz, kayıt. Kaldı: elle oynanış denemesi (host ve misafir). Sürücünün elleri gidonu tutmuyor, kucağında duruyor.
 
 - [ ] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır)
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Core/GM_PrisonIsland.*`, `Core/RY_SaveGame.*`, tuktuk (G-79).

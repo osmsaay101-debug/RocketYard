@@ -2,6 +2,7 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/Tuktuk.h"
 #include "Core/PC_PrisonerController.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -166,8 +167,20 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 	{
 		return;
 	}
+	if (const ATuktuk* Tuktuk = Cast<ATuktuk>(OtherActor))
+	{
+		// G-79: whoever sits in it has no collision of his own, and is looked through all the same
+		for (int32 Seat = 0; Seat < ATuktuk::NumSeats; ++Seat)
+		{
+			ScanPrisoner(Tuktuk->InSeat(Seat));
+		}
+		return;
+	}
+	ScanPrisoner(Cast<ACH_Prisoner>(OtherActor));
+}
 
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(OtherActor);
+void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
+{
 	if (!Prisoner)
 	{
 		return;
