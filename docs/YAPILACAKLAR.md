@@ -2624,9 +2624,184 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Parıltı ilk vurulan yerden çok uzağa kayıyor.
   - **Yapılacak:** Parıltı ilk vurulan yerin yakınında çıksın, vuruldukça kesiğin dibinde kısa mesafelerle yer değiştirsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
     - [ ] Oyunda denendi (kullanıcı).
+  - **Yapılan:** Parıltı kesiğin dudağında duruyor (160 ağaç: ilk vuruş noktasına uzaklık ortanca 14 cm, en fazla 21 cm). Kesik büyüyüp altındaki kabuğu yerse dudağa geri çıkıyor. Kesik ve efekt dosyaları harita açılırken yükleniyor; ilk vuruşta odun bir an damalı görünüyordu.
+  - ⚠️ Kısmen: oyunda denenmedi.
+
+#### Toplama, taşıma ve kota yenilemesi (2026-12-23, kullanıcı istedi: G-72 … G-88)
+> Birbirine bağlı olanlar: G-75, G-78 ve G-79, G-77'den önce bitmeli; yoksa taş, mısır ve odunun gideceği yer kalmaz. G-80, vagon ve tuktuk (G-75, G-79) üzerine kurulur.
+
+- [ ] **G-72** Madende kazma geliştirme yeri: her seviyede daha geniş alan kazılsın
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_CaveTeam`.
+  - **Sorun:** Geliştirme ekranı yalnızca çantadan açılıyor, madende bir yeri yok. Kazma seviyesi vuruş gücünü artırıyor.
+  - **Yapılacak:**
+    1. Madene, [E] ile açılan bir kazma geliştirme yeri.
+    2. Her seviyede kazılan alan genişler; seviye başına genişlik veri tablosundan okunur.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her seviyede kazılan genişlik ölçülüp yazıldı ve bir öncekinden büyük.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-73** Vagonu itme animasyonu
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/BrakeCart.*`, `Player/RYFirstPersonHands.*`, `Player/RYHandPoses.*`, `Animation/`.
+  - **Sorun:** Vagon arkasından yürüyerek itiliyor ama itme için özel bir vücut animasyonu yok (G-45'ten kaldı).
+  - **Yapılacak:** İterken eller vagona dayansın, gövde öne eğilsin. İten kişi kendi ellerini, diğer oyuncular bütün hareketi görsün.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
+  - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Cave/CaveEntrancePortalActor.cpp`, `Player/CH_Prisoner.cpp`, `UI/WBP_SettingsPanel.*` (nedeni bulununca kesinleşir).
+  - **Sorun:** Oyuncunun ayarladığı ses, madene girerken de çıkarken de sıfırlanıyor. Nedeni henüz bilinmiyor.
+  - **Yapılacak:** Nedeni bul ve düzelt; oyuncunun ayarı giriş ve çıkışta aynı kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ses düzeyi girişten önce, içeride ve çıkıştan sonra ölçüldü; üçü aynı.
+    - [ ] Oyunda denendi (kullanıcı).
+
+- [ ] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı)
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Player/COMP_PrisonerCarry.*`.
+  - **Sorun:** Kırılan kayadan çıkanlar yakındaki vagona ya da çantaya kendiliğinden giriyor.
+  - **Yapılacak:** Taş ve değerli eşya yere düşer. Oyuncu tutar, taşır ve vagona kendisi koyar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Hiçbir şey kendiliğinden vagona ya da çantaya girmiyor.
+    - [ ] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
+    - [ ] Yerde çok parça varken kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-76** Gümüş, altın ve diğer madenlerin modelleri; yerden alıp cebe atma
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Content/Art/DailyCave`, `Tools/Blender`, `WorkStations/DailyCave.*`, `Player/COMP_PrisonerStash.*`.
+  - **Sorun:** Vagondaki bütün değerli parçalar aynı modeli kullanıyor (`SM_MineCart_Nugget`).
+  - **Yapılacak:**
+    1. Gümüş, altın, elmas ve zümrüt için ayrı, detaylı modeller.
+    2. Yerdeki parça iki yoldan alınabilir: vagona taşımak ya da cebe, yani bel çantasına (G-77) atmak.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Modeller motordan alınan resimlerde detaylı ve birbirinden ayırt ediliyor.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi: hem vagona koyma hem cebe atma.
+
+- [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `UI/WBP_MainHUD_Inventory.cpp`, `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, çantadan ödeme alan yerler.
+  - **Sorun:** Bugün 12 göz normal sepet, 9 göz gizli zula var.
+  - **Yapılacak:** Normal sepet kalkar. Oyuncuda yalnızca kaçak eşya alan 5 gözlük bir bel çantası kalır.
+  - **Karar gerekli (kullanıcı):**
+    - [ ] Balık, et ve metal gibi normal eşyalar nerede duracak?
+    - [ ] Alet geliştirme bugün çantadaki odun ve metalle ödeniyor; yerine ne geçecek?
+    - [ ] Kaçak eşyayı içi doldurulmuş balıkta saklama bugün normal sepeti kullanıyor; kalacak mı?
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Çanta 5 göz ve normal eşya almıyor.
+    - [ ] Eski kayıt açılınca eşyalar kaybolmuyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-78** Mısır tarlası: kulübeden sepet alınır, mısır sepete dolar
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Player/COMP_PrisonerCarry.*`, `Content/Art/MapOverhaul/Farm`, `Map_Island_Main` (yalnız Kişi 3).
+  - **Sorun:** Mısır toplanınca doğrudan çantaya giriyor.
+  - **Yapılacak:** Tarlanın başındaki kulübeden sepet alınır, tarlaya onunla girilir, toplanan mısır sepete dolar. Doluluk sepette görünür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Sepet boş, yarım ve dolu hâliyle resimlerde düzgün.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** yeni araç sınıfı, `Player/COMP_PrisonerCarry.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Map_Island_Main` (yalnız Kişi 3).
+  - **Sorun:** Adada araç yok; odun ve mısır çantada taşınıyor.
+  - **Yapılacak:**
+    1. Sürülebilen, detaylı bir tuktuk modeli.
+    2. Kasasına mısır sepetleri ve odunlar konur, kota yerine onunla götürülür. Yük fizikle değil, kasadaki yerine oturarak taşınır (`GEMINI.md` 4. kural).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Tuktuk boş ve yüklü hâliyle resimlerde düzgün; kare süresi önce ve sonra ölçüldü.
+    - [ ] Adanın yollarından ve köprüden geçebildiği ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir: sürme, yükleme, boşaltma).
+
+- [ ] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır)
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Core/GM_PrisonIsland.*`, `Core/RY_SaveGame.*`, tuktuk (G-79).
+  - **Sorun:** Vagon boşaltılınca taşın hepsi gidiyor, kotayı aşan kısım sayılmıyor. Vagon her yeni günde de boşalıyor.
+  - **Yapılacak:** Kota kadarı sayılır, fazlası durur: taş vagonda, odun ve mısır da aynı şekilde. Sonraki günün kotasında kullanılır. Örnek: kota 29, toplanan 40 ise 29 sayılır, 11 vagonda kalır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] 29 kota ve 40 taşla denendi: 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılabiliyor. Odun ve mısır da aynı.
+    - [ ] Fazlalık oyun kaydedilip açılınca duruyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-81** Tarladaki köstebeğin modeli bitsin
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm`, `Tools/Blender`.
+  - **Sorun:** Köstebeğin gövdesi, kafası ve burnu hâlâ düz kürelerden yapılmış.
+  - **Yapılacak:** Oyunun çizgisinde, detaylı bir köstebek modeli; topraktan çıkma, kaçma ve yakalanma hareketleri yeni modelle çalışır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Köstebek motordan alınan resimlerde her hareketinde düzgün; kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-82** Balta ve mısır sepeti de geliştirilebilsin
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `WorkStations/ChoppableTree.*`, `WorkStations/FarmCropPlot.*`.
+  - **Sorun:** Geliştirilebilen aletler kazma/balta (tek alet, tek seviye), çapa, olta ve fener. Baltanın kendi seviyesi yok, sepet hiç yok.
+  - **Yapılacak:** Baltaya ve sepete (G-78) ayrı seviyeler. Gelişen balta daha hızlı keser, gelişen sepet daha çok mısır alır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her seviyenin etkisi ölçülüp yazıldı.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-83** Madende toprağı içine çeken süpürge
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
+  - **Sorun:** Toprak yalnızca kazmayla kazılıyor.
+  - **Yapılacak:** Toprağı içine çekerek kazmadan daha hızlı kazan, süpürge gibi bir alet; modeli, sesi ve efektiyle.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-84** Odunda elektrikli testere
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
+  - **Sorun:** Ağaç yalnızca baltayla kesiliyor.
+  - **Yapılacak:** Satın alınabilen elektrikli testere; baltadan hızlı ve çok toplar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Bir ağacın kesilme süresi baltayla karşılaştırıldı.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-85** Mısır tarlasında orak
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FarmCropPlot.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
+  - **Sorun:** Mısır tek tek toplanıyor.
+  - **Yapılacak:** Satın alınabilen orak; bir savuruşta birden çok mısır toplar.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Aynı sürede toplanan mısır elle toplamayla karşılaştırıldı.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-86** Olta geliştikçe kanca sayısı artsın
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Fishing`.
+  - **Sorun:** Olta seviyesi balığı çekmeyi kolaylaştırıyor; kanca hep tek.
+  - **Yapılacak:** Seviye arttıkça oltadaki kanca artar, bir atışta kanca sayısı kadar balık gelebilir. Kancalar oltada görünür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Her seviyenin kanca sayısı veri tablosundan okunuyor ve resimlerde görünüyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-87** Balık ağı: toplu yakalama
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `Content/Art/Fishing`, `Content/Data/DT_BlackMarket`.
+  - **Sorun:** Balık yalnızca oltayla tutuluyor.
+  - **Yapılacak:** Satın alınabilen ağ; denize atılır, çekilince balıklar topluca gelir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ağın atılışı, sudaki hâli ve dolu hâli resimlerde düzgün.
+    - [ ] Aynı sürede tutulan balık oltayla karşılaştırıldı.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-88** Kota: odun, taş, mısır ve balık
+  - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Content/Data/DT_DailyQuotas`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Status.cpp`.
+  - **Sorun:** Tabloda bu dört ürün zaten var; oyunda ve kota ekranında böyle göründüğü henüz kontrol edilmedi.
+  - **Yapılacak:** Kotada yalnızca bu dördünün istendiğini ve ekranda dördünün ayrı ayrı göründüğünü kontrol et, eksik varsa düzelt.
+  - **Bitti sayılır:**
+    - [ ] Kota ekranının resminde dört ürün de ayrı satırda.
+    - [ ] Dördü de teslim edilince kendi satırında sayılıyor.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
