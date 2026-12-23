@@ -2859,7 +2859,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Model, duruşlar, ses ve efekt: `Tools/Blender/build_sickle_g85.py`, `build_basket_straps_g85.py`, `build_corn_cut_g85.py`, `build_sickle_anims_g85.py`; `Tools/Audio/build_sickle_sounds_g85.py`; `Tools/UE5/import_sickle_g85.py`, `import_corn_cut_g85.py`, `import_sickle_anims_g85.py`, `build_sickle_fx_g85.py`, `import_sickle_table_g85.py`.
   - Resim: `docs/img/g85/orak.jpg`
 
-- [ ] **G-86** Olta geliştikçe kanca sayısı artsın
+- [ ] **G-86** Olta geliştikçe kanca sayısı artsın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-86-87-olta-ag
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Fishing`.
   - **Sorun:** Olta seviyesi balığı çekmeyi kolaylaştırıyor; kanca hep tek.
   - **Yapılacak:** Seviye arttıkça oltadaki kanca artar, bir atışta kanca sayısı kadar balık gelebilir. Kancalar oltada görünür.
@@ -2868,7 +2868,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Her seviyenin kanca sayısı veri tablosundan okunuyor ve resimlerde görünüyor.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-87** Balık ağı: toplu yakalama
+- [ ] **G-87** Balık ağı: toplu yakalama — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-86-87-olta-ag
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `Content/Art/Fishing`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Balık yalnızca oltayla tutuluyor.
   - **Yapılacak:** Satın alınabilen ağ; denize atılır, çekilince balıklar topluca gelir.
