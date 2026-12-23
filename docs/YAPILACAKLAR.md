@@ -2561,10 +2561,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Mağaranın içi çok aydınlık, kafa lambasının mantığı kalmıyor. Tek vuruşta neredeyse bir blok toprak gidiyor. Raylı ana hat çok kısa, vagonun mantığı kalmıyor.
   - **Yapılacak:** Fenerler yalnızca yolu gösterecek kadar loş olur. Bir vuruş çok daha az toprak alır. Ana hat birkaç kat uzar; toprak hattın iki yanında gider, asansörün dibinde başlamaz.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Farklı günler ve kişi sayıları için planlar kontrol edildi.
-    - [ ] Lambasız ve lambalı resimler karşılaştırıldı; vuruş boyu ve hat uzunluğu ölçülüp yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Farklı günler ve kişi sayıları için planlar kontrol edildi. 6 ekip boyu × 40 gün = 240 plan, 0 hata.
+    - [x] Lambasız ve lambalı resimler karşılaştırıldı; vuruş boyu ve hat uzunluğu ölçülüp yazıldı. Fener 22 → 7 kandela. Vuruş tek kişide 2,16 m × 69 cm → 1,24 m × 37 cm. Hat tek kişide ort. 57 m, sekiz kişide 77 m.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
