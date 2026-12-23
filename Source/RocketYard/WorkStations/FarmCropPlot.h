@@ -176,7 +176,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMesh> PloughedHillMesh;
 
-	/** Visual mesh of the stolen weed/corn the mole shows off (big and bobbing) */
+	/** G-81: the middle of the loot: in the paws on its chest, or across its teeth */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
+	TObjectPtr<USceneComponent> LootPivot;
+
+	/** Visual mesh of the stolen weed/corn the mole shows off */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")
 	TObjectPtr<UStaticMeshComponent> CarriedLootMesh;
 
@@ -253,6 +257,30 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "0.1"))
 	float DiveSeconds = 0.9f;
 
+	/** G-81: it runs from a prisoner who has been this near (cm) for FleeReactSeconds, at most MaxFlees times (0: never) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
+	float FleeDistance = 260.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
+	float FleeReactSeconds = 0.8f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
+	int32 MaxFlees = 3;
+
+	/** How far it runs (cm) and how fast: quicker than a walk, slower than a sprint */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "100"))
+	float FleeStepMin = 350.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "100"))
+	float FleeStepMax = 500.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "50"))
+	float FleeSpeed = 520.f;
+
+	/** Out of breath after a run: it stays up this long, whoever comes */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Mole", meta = (ClampMin = "0"))
+	float FleeRestSeconds = 1.6f;
+
 	/** A dirt mound is left every this many cm while it dashes */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Mole", meta = (ClampMin = "20"))
 	float TrailSpacing = 75.f;
@@ -299,7 +327,7 @@ public:
 
 	/** G-81 (pictures): puts this machine's mole into the pose it has Seconds after entering State */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tests")
-	void Debug_Pose(EFarmMoleState State, float Seconds, bool bWithLoot);
+	void Debug_Pose(EFarmMoleState State, float Seconds, FName Loot);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Mole")
 	EFarmMoleState GetMoleState() const { return MoleState; }
@@ -346,6 +374,9 @@ private:
 	void EnterPeek();
 	void ServerTickMole();
 	void ServerSetCatchable(bool bNow);
+	/** G-81: runs from a prisoner who stands too near; true when it does */
+	bool ServerTryFlee();
+	void ServerDashTo(const FVector& Spot, float Speed);
 	/** Dives in; with the loot still in its mouth the victim hears about it */
 	void ServerDive();
 	/** The mounds around Spot */
@@ -366,6 +397,10 @@ private:
 	/** Server clock: when it can be caught, and when it is gone with the loot (0: not set yet) */
 	float CatchFromTime = 0.f;
 	float LeaveTime = 0.f;
+	/** G-81: runs left; since when somebody stands too near (-1: nobody); out of breath until then */
+	int32 FleesLeft = 0;
+	float ThreatSince = -1.f;
+	float RestUntil = 0.f;
 
 	ADenseCornfieldManager* GetField() const;
 	mutable TWeakObjectPtr<ADenseCornfieldManager> CachedField;
@@ -382,7 +417,6 @@ private:
 	bool bShownAny = false;
 	FName ShownLootId = NAME_None;
 	FLinearColor ShownLootColor = FLinearColor::White;
-	FVector LootRestLoc = FVector(-12.f, 0.f, 34.f);
 	FVector SmoothLoc = FVector::ZeroVector;
 	FRotator SmoothRot = FRotator::ZeroRotator;
 	bool bSmoothInit = false;
@@ -394,6 +428,8 @@ private:
 	float LeanNow = 0.f;
 	float ArmSwingNow = 0.f;
 	float ArmSweepNow = 0.f;
+	/** 1: the loot is in its paws, 0: in its teeth */
+	float HugNow = 1.f;
 	FRotator HeadNow = FRotator::ZeroRotator;
 	FRotator ArmNow = FRotator(60.f, 10.f, 0.f);
 	float SqueakTimer = 0.6f;
@@ -685,6 +721,9 @@ public:
 
 	/** G-06/G-15: inside one of the spots where nothing grows (and no mole comes up) */
 	bool IsInsideAvoidZone(float WorldX, float WorldY) const;
+
+	/** G-81: within the rectangle the corn stands in */
+	bool IsInsideField(float WorldX, float WorldY) const;
 
 	/** G-15: the dirt mounds the moles leave (pooled, cosmetic, on every machine with a screen) */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Farming")

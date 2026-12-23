@@ -2493,7 +2493,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: her şey bitti, oyunda hiç denenmedi; kullanıcı deneyecek. `RocketYard.DormNight` testi geçiyor (posterliyken geçilmiyor, kaldırılınca eğilerek iki yöne geçiliyor, ayakta geçilmiyor, gardiyan gelip kilitliyor, sabah açılıyor). Kare süresi koğuşun sekiz bakışında ortalama 6,44 ms → 6,46 ms.
     - Kararlar (kullanıcı söylemedi): kapıyı gece başlayınca en yakın boştaki gardiyan kilitler, 25 saniyede gelemezse kapı kendiliğinden kilitlenir; kapıda duran itilir. Poster asılıyken geçilmez, delikte biri varken örtülemez, dışarıdan da kaldırılıp örtülebilir. Dışarıda kalan da delikten girer. Duvardaki çentikler yalnızca 7 numaralı odada kaldı.
 
-- [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor
+- [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-61-elde-tasima
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`
   - **Sorun:** (2026-12-23, G-58 kontrolünde bulundu) `CarryAttachPoint` kameranın 90 cm önünde ve 20 cm altında. Taşıma hareketinde eller gövdenin 40-50 cm önünde ve yerden 80-90 cm yüksekte; eşyanın noktası 90 cm önde ve 132 cm yüksekte. Eski kolda da böyleydi. Motorda bir küple ölçüldü, gerçek eşyalarla oyunda bakılmadı.
   - **Yapılacak:** Taşıyanın kendi görünüşü aynı kalır; diğer oyuncularda eşya iki elin arasına oturur.
@@ -2661,9 +2661,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Vagon arkasından yürüyerek itiliyor ama itme için özel bir vücut animasyonu yok (G-45'ten kaldı).
   - **Yapılacak:** İterken eller vagona dayansın, gövde öne eğilsin. İten kişi kendi ellerini, diğer oyuncular bütün hareketi görsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
+    - [x] Derleme geçiyor.
+    - [x] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan (2026-12-23):**
+    - İki yeni vücut animasyonu: uzun, ağır itme adımları ve vagon kıpırdamayınca dayanıp zorlanma. Adımlar vagonun hızına uyuyor, geri kayan vagonda ayaklar geri gidiyor. Editörde ölçülen kayma: basan ayak ortalama 1–5 cm/s.
+    - Eller her makinede vagonun gerçek kenarına oturuyor. Hazne yoksa gövde daha çok eğilip kirişe dayanıyor. Yandan ya da dönük itince gövde vagona dönüyor.
+    - İten kişi kendi ellerini kenarı kavramış görüyor (avuç ile kenar arası 0,1–0,3 cm), bakışı 15–18 cm alçalıyor. Elindeki alet itme boyunca kalkıyor, bırakınca geri geliyor.
+    - Kimin ittiğini sunucu söylüyor (`ABrakeCart::Pushing`), iten kişinin kendi makinesi beklemiyor.
+  - ⚠️ Kısmen: oyunda denenmedi (host ve misafir). Hareket yalnızca duran karelerde görüldü, akarken izlenmedi. Düz ileri bakınca kendi ellerinin yalnızca parmak uçları görünüyor. Bazı duruşlarda bilek vagonun tutma koluna 1,4 cm kadar giriyor.
 
 - [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Player/RYCameraManager.*` (yeni), `Core/PC_PrisonerController.*`, `Player/CH_Prisoner.cpp`, `Core/RYTestLibrary.*`, `Tools/Tests/test_g74_volume.py`.
@@ -2753,16 +2759,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Fazlalık oyun kaydedilip açılınca duruyor.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-81** Tarladaki köstebeğin modeli bitsin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-81-kostebek
+- [x] **G-81** Tarladaki köstebeğin modeli bitsin — ✅ 2026-12-23 · Kişi 3 · 7f1192dd · PR #132, #134
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm`, `Tools/Blender`.
   - **Sorun:** Köstebeğin gövdesi, kafası ve burnu hâlâ düz kürelerden yapılmış.
   - **Yapılacak:** Oyunun çizgisinde, detaylı bir köstebek modeli; topraktan çıkma, kaçma ve yakalanma hareketleri yeni modelle çalışır.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Köstebek motordan alınan resimlerde her hareketinde düzgün; kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
-  - **Yapılan:** Köstebek beş parça, kürklü ve detaylı bir model (gövde, kafa, burun, iki kazıcı kol); çevresinde ve kaçtığı yolda kesekli toprak yığınları var. Çıkarken çaldığını pençelerinin arasında başının üstünde tutar, kaçarken toprakta kulaç atar, kazarken pençelerini sırayla vurur, yakalanınca sersemler, dalarken deliğe iner. Oyun kuralları değişmedi. Resimler: `docs/img/g81/kostebek.jpg`.
-  - ⚠️ Kısmen: oyunda denenmedi (host ve misafir). Ölçüm: 1080p, kameranın önünde 2 köstebek, 30 tur ortancası: eski küreler 6,24 ms, yeni model 6,29 ms (`Tools/UE5/check_farm_mole_g81.py`).
+    - [x] Oyunda denendi (host ve misafir).
+  - **Yapılan:** Köstebek beş parça, kürklü ve detaylı bir model (gövde, kafa, burun, iki kazıcı kol); çevresinde ve kaçtığı yolda kesekli toprak yığınları var. Çaldığını iki pençesiyle göğsünde tutup gösterir; kaçarken ve kazarken ağzında taşır, yakalanınca sersemler, dalarken deliğe iner. Kullanıcı isteğiyle (2026-12-23) eller havadan indi ve köstebek kaçıyor: bir oyuncu 2,6 m'den yakında 0,8 sn kalırsa 3,5–5 m öteye koşar (en çok 3 kez, her kaçıştan sonra 1,6 sn soluklanır; sayılar `AFarmMole` içinde `EditDefaultsOnly`, karar sunucuda). Resimler: `docs/img/g81/kostebek.jpg`.
+  - **Deneme:** Kullanıcı oyunda host ve misafir olarak denedi, onayladı (2026-12-23). Ölçüm: 1080p, kameranın önünde 2 köstebek, 30 tur ortancası: eski küreler 6,24 ms, yeni model 6,29 ms (`Tools/UE5/check_farm_mole_g81.py`).
 
 - [ ] **G-82** Balta ve mısır sepeti de geliştirilebilsin
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `WorkStations/ChoppableTree.*`, `WorkStations/FarmCropPlot.*`.
