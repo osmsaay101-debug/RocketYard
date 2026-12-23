@@ -55,6 +55,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	}
 	Txt_ContrabandHeaderCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ContrabandHeaderCount"), TEXT("KACAK ZULA"), 15, Col_WarmCream);
 	Txt_ContrabandHeaderCount->SetJustification(ETextJustify::Center);
+	Txt_ContrabandHeaderCount->SetAutoWrapText(false);
 	if (UOverlaySlot* S = SecretHdrOv->AddChildToOverlay(Txt_ContrabandHeaderCount))
 	{
 		S->SetHorizontalAlignment(HAlign_Center);

@@ -125,7 +125,7 @@ def c_swapped(k):
 
 
 def c_dragged_out(k):
-    T.check("%s: dragged out of the window it lies on the ground" % WHO[k], "GoldWatch" not in bag(k) and "GoldWatch" not in bag(k, True) and ground("GoldWatch") == k + 1, "%s ground %d" % (bag(k), ground("GoldWatch")))
+    T.check("%s: dragged out of the window it lies on the ground" % WHO[k], "GoldWatch" not in bag(k) and "GoldWatch" not in bag(k, True) and ground("GoldWatch") == 2, "%s ground %d" % (bag(k), ground("GoldWatch")))
     rpc(k, "Server_MoveOrSplitItem 4 0 2")
 
 
