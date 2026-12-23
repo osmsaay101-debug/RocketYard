@@ -48,7 +48,7 @@ def body(mesh, clip, at, yaw, shift=None):
         d = h.inverse_transform_direction(V(*shift))
         lamp = A.spawn_actor_from_class(unreal.StaticMeshActor, at)
         lamp.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-        lamp.static_mesh_component.set_static_mesh(unreal.load_asset("/Game/Art/Tools/SM_Tool_Headlamp"))
+        lamp.static_mesh_component.set_static_mesh(unreal.load_asset("/Game/Art/Tools/Levels/SM_Tool_Lamp_L1"))
         lamp.root_component.set_absolute(False, False, True)
         lamp.attach_to_component(k, "Head", unreal.AttachmentRule.KEEP_RELATIVE, unreal.AttachmentRule.KEEP_RELATIVE, unreal.AttachmentRule.KEEP_WORLD, False)
         lamp.set_actor_relative_location(V(-0.033091 + d.x / h.scale3d.x, -0.400387 + d.y / h.scale3d.y, 0.078605 + d.z / h.scale3d.z), False, True)

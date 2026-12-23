@@ -1,5 +1,5 @@
 """
-G-82: imports what the levels put on the axe and on the corn basket, the two icons of the upgrade screen, and DT_ToolUpgrades.
+G-82: imports what the levels put on the corn basket (the axe has its own models since G-91), its icon for the upgrade screen, and DT_ToolUpgrades.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_tool_levels_g82.py [mesh] [icons] [table]"      (nothing = all)
 """
@@ -33,7 +33,7 @@ def do_mesh():
     unreal.load_module("StaticMeshEditor")
     sm = unreal.get_editor_subsystem(unreal.StaticMeshEditorSubsystem) or unreal.new_object(unreal.StaticMeshEditorSubsystem)
     src = ROOT + "SourceArt/Art/Tools/Upgrades/"
-    for kind, lods in (("Axe", ((1.0, 1.0), (0.45, 0.12))), ("Basket", ((1.0, 1.0), (0.45, 0.20), (0.14, 0.08)))):
+    for kind, lods in (("Basket", ((1.0, 1.0), (0.45, 0.20), (0.14, 0.08)))):
         for lv in (2, 3, 4, 5):
             short = "Upg_%s_Lv%d" % (kind, lv)
             o = unreal.FbxImportUI()
@@ -66,7 +66,7 @@ def do_mesh():
 
 
 def do_icons():
-    for name in ("T_Icon_IB_Hoe", "T_Icon_IB_CornBasket"):
+    for name in ("T_Icon_IB_CornBasket",):
         t = task(ROOT + "SourceArt/UI/Theme/IronBrass/" + name + ".png", UI, name)
         t.set_editor_property("compression_settings", unreal.TextureCompressionSettings.TC_EDITOR_ICON)
         t.set_editor_property("lod_group", unreal.TextureGroup.TEXTUREGROUP_UI)
