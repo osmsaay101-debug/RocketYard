@@ -22,7 +22,7 @@ TSharedRef<SWidget> UWBP_ChoicePromptBase::RebuildWidget()
 
 void UWBP_ChoicePromptBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(480.f, 330.f));
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(620.f, 350.f));
 	if (!Box)
 	{
 		return;
@@ -31,7 +31,7 @@ void UWBP_ChoicePromptBase::BuildDefaultLayout()
 	UTextBlock* Header = FRocketYardUIBuilder::MakeText(
 		WidgetTree, TEXT("Txt_Header"),
 		TEXT("DEGERLI KACAK BULUNTU!"),
-		21, FLinearColor(0.98f, 0.80f, 0.22f, 1.f));
+		21, RYStyle::TextMain);
 	Header->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Header, 6.f);
 
@@ -42,24 +42,22 @@ void UWBP_ChoicePromptBase::BuildDefaultLayout()
 		IconSlot->SetPadding(FMargin(0.f, 4.f, 0.f, 6.f));
 	}
 
-	Txt_ItemName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemName"), TEXT("Esya"), 18, FLinearColor(0.96f, 0.93f, 0.85f, 1.f));
+	Txt_ItemName = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemName"), TEXT("Esya"), 18, RYStyle::TextMain);
 	Txt_ItemName->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemName, 2.f);
 
-	Txt_ItemValue = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemValue"), TEXT("Kara Borsa Degeri: $0"), 15, FLinearColor(0.42f, 0.94f, 0.56f, 1.f));
+	Txt_ItemValue = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ItemValue"), TEXT("Kara Borsa Degeri: $0"), 15, RYStyle::Warn);
 	Txt_ItemValue->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ItemValue, 10.f);
 
 	Btn_HandOverToGuard = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_HandOverToGuard"),
-		TEXT("[E] GARDIYANA TESLIM ET  (-20% SUPHE, +KOTA)"),
-		FLinearColor(0.16f, 0.58f, 0.30f, 1.f));
+		TEXT("[E] GARDIYANA TESLIM ET  (-20% SUPHE, +KOTA)"), RYStyle::GoodFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_HandOverToGuard, 6.f);
 
 	Btn_StealToStash = FRocketYardUIBuilder::MakeButton(
 		WidgetTree, TEXT("Btn_StealToStash"),
-		TEXT("[F] GIZLI ZULAYA CAL  (+10% SUPHE, GECE SAT)"),
-		FLinearColor(0.76f, 0.20f, 0.18f, 1.f));
+		TEXT("[F] GIZLI ZULAYA CAL  (+10% SUPHE, GECE SAT)"), RYStyle::BadFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_StealToStash, 4.f);
 }
 

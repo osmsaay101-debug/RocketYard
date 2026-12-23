@@ -15,17 +15,6 @@ namespace
 		default:                       return Col_SoftSilver;
 		}
 	}
-
-	FLinearColor NoticeFill(ENotifySeverity Severity)
-	{
-		switch (Severity)
-		{
-		case ENotifySeverity::Success: return FLinearColor(0.05f, 0.16f, 0.09f, 0.90f);
-		case ENotifySeverity::Warning: return FLinearColor(0.20f, 0.15f, 0.04f, 0.90f);
-		case ENotifySeverity::Danger:  return FLinearColor(0.26f, 0.05f, 0.05f, 0.92f);
-		default:                       return FLinearColor(0.07f, 0.09f, 0.12f, 0.88f);
-		}
-	}
 }
 
 void UWBP_MainHUDBase::BuildLayout_Notifications(UCanvasPanel* Canvas)
@@ -89,14 +78,14 @@ void UWBP_MainHUDBase::ShowNotification(const FText& Message, ENotifySeverity Se
 
 	const int32 Serial = ++NoticeSerial;
 	UBorder* Root = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("Notice_%d"), Serial));
-	Root->SetBrush(MakeC2TileBrush(NoticeFill(Severity), NoticeAccent(Severity), 4.f, 1.5f));
-	Root->SetPadding(FMargin(14.f, 7.f));
+	const FLinearColor Accent = NoticeAccent(Severity);
+	Root->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, Severity == ENotifySeverity::Info ? RYStyle::GlassRim : RYStyle::WithAlpha(Accent, 0.6f), 10.f, 1.5f));
+	Root->SetPadding(FMargin(12.f, 9.f, 18.f, 9.f));
 
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("NoticeRow_%d"), Serial));
 	Root->SetContent(Row);
 
-	UBorder* Pip = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("NoticePip_%d"), Serial));
-	Pip->SetBrushColor(NoticeAccent(Severity));
+	UBorder* Pip = FRocketYardUIBuilder::MakeAccentStrip(WidgetTree, *FString::Printf(TEXT("NoticePip_%d"), Serial), Accent, 4.f);
 	USizeBox* PipBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("NoticePipBox_%d"), Serial));
 	PipBox->SetWidthOverride(4.f);
 	PipBox->SetContent(Pip);
@@ -108,8 +97,7 @@ void UWBP_MainHUDBase::ShowNotification(const FText& Message, ENotifySeverity Se
 
 	USizeBox* TextBox = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("NoticeTextBox_%d"), Serial));
 	TextBox->SetMaxDesiredWidth(560.f);
-	UTextBlock* Label = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_Notice_%d"), Serial), Message.ToString(), 13,
-		Severity == ENotifySeverity::Info ? Col_WarmCream : NoticeAccent(Severity));
+	UTextBlock* Label = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("Txt_Notice_%d"), Serial), Message.ToString(), 15, RYStyle::TextMain);
 	TextBox->SetContent(Label);
 	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(TextBox))
 	{

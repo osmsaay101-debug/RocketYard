@@ -1,8 +1,14 @@
 #include "UI/RocketYardUIShot.h"
+#include "Core/RY_SaveGame.h"
+#include "Core/RY_SaveSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #endif
 #include "Blueprint/UserWidget.h"
+#include "Blueprint/WidgetTree.h"
+#include "Components/TextBlock.h"
+#include "Components/WidgetSwitcher.h"
 #include "Engine/Engine.h"
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
@@ -27,6 +33,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_SettingsPanel.h"
+#include "UI/WBP_TactileHud.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 
 static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
@@ -98,6 +105,121 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 		Stage->Destroy();
 	}
 	return bDone;
+}
+
+bool URocketYardUIShot::CaptureQuotas(UObject* WorldContextObject, TArray<FResourceQuotaEntry> Quotas, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UClass* HudClass = LoadClass<UWBP_MainHUDBase>(nullptr, TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"));
+	UWBP_MainHUDBase* Hud = World && HudClass ? CreateWidget<UWBP_MainHUDBase>(World, HudClass) : nullptr;
+	if (!Hud)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Hud->TakeWidget();
+	Hud->ProcessEvent(Hud->FindFunctionChecked(TEXT("HandleDailyQuotasUpdated")), &Quotas); // its only parameter
+	return CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
+}
+
+bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FString& ClassPath, const TArray<FName>& Show, const TArray<FName>& Hide,
+	const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UClass* Class = LoadClass<UUserWidget>(nullptr, *ClassPath);
+	UUserWidget* Widget = World && Class ? CreateWidget<UUserWidget>(World, Class) : nullptr;
+	if (!Widget)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Widget->TakeWidget(); // builds the layout; let go of, it would be built anew
+	for (const FString& Notice : Notices)
+	{
+		if (UWBP_MainHUDBase* Hud = Cast<UWBP_MainHUDBase>(Widget))
+		{
+			Hud->ShowNotification(FText::FromString(Notice.Mid(2)), static_cast<ENotifySeverity>(FCString::Atoi(*Notice.Left(1))), 60.f);
+		}
+	}
+	auto Find = [Widget](FName Name)
+	{
+		UWidget* Found = Widget->WidgetTree ? Widget->WidgetTree->FindWidget(Name) : nullptr;
+		UE_CLOG(!Found, LogTemp, Warning, TEXT("UI_SHOT_NO_WIDGET=%s"), *Name.ToString());
+		return Found;
+	};
+	for (const FName& Name : Hide)
+	{
+		if (UWidget* W = Find(Name))
+		{
+			W->SetVisibility(ESlateVisibility::Collapsed);
+		}
+	}
+	for (const FName& Name : Show)
+	{
+		if (UWidget* W = Find(Name))
+		{
+			W->SetVisibility(ESlateVisibility::Visible);
+			if (UWidgetSwitcher* Pages = Cast<UWidgetSwitcher>(W->GetParent()))
+			{
+				Pages->SetActiveWidget(W);
+			}
+		}
+	}
+	for (const TPair<FName, FString>& Text : Texts)
+	{
+		if (UTextBlock* T = Cast<UTextBlock>(Find(Text.Key)))
+		{
+			T->SetText(FText::FromString(Text.Value));
+		}
+	}
+	return CaptureWidget(World, Widget, OutDir, FileName, 1920, 1080);
+}
+
+void URocketYardUIShot::SampleSaves(bool bWrite)
+{
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FString Slot = FString::Printf(TEXT("%s_Picture%d"), *URY_SaveSubsystem::SlotName, i);
+		if (!bWrite)
+		{
+			UGameplayStatics::DeleteGameInSlot(Slot, 0);
+			continue;
+		}
+		URY_SaveGame* Save = NewObject<URY_SaveGame>();
+		Save->SaveVersion = URY_SaveGame::CurrentVersion;
+		Save->SavedAt = FDateTime(2026, 12, 23, 19, 40) - FTimespan::FromHours(31 * i);
+		Save->Day = 9 - 3 * i;
+		Save->SharedVaultCoins = 4350 - 1700 * i;
+		Save->RocketPartsBuilt = 7 - 3 * i;
+		Save->Players.SetNum(1 + i);
+		UGameplayStatics::SaveGameToSlot(Save, Slot, 0);
+	}
+}
+
+bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UWBP_TactileHud* Hud = World ? CreateWidget<UWBP_TactileHud>(World, UWBP_TactileHud::StaticClass()) : nullptr;
+	if (!Hud)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Hud->TakeWidget();
+	FRYTactileHudState State;
+	State.Title = FText::FromString(TEXT("Kazma"));
+	State.Subtitle = FText::FromString(TEXT("Parlayan catlaga vur"));
+	State.Progress = 0.6f;
+	State.ProgressText = FText::FromString(TEXT("%60"));
+	State.Status = FText::FromString(TEXT("Iyi vurus"));
+	State.StatusTone = ERYTactileHudTone::Good;
+	FRYTactileHudMeter Meter;
+	Meter.Label = FText::FromString(TEXT("Guc"));
+	Meter.Value = 0.55f;
+	Meter.ZoneMin = 0.45f;
+	Meter.ZoneMax = 0.7f;
+	State.Meters.Add(Meter);
+	State.Controls.Emplace(FText::FromString(TEXT("Sol Tik")), FText::FromString(TEXT("Vur")), true);
+	State.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")));
+	Hud->ShowForShot(State);
+	return CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
 }
 
 int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir)

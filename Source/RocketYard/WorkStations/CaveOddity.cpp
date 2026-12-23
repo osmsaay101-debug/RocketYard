@@ -11,6 +11,7 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/AssetManager.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StreamableManager.h"
@@ -1033,6 +1034,33 @@ void ACaveOddity::Multicast_Fx_Implementation(ECaveOddityFx Fx, FVector_NetQuant
 // Prompts
 // =====================================================================================================================
 
+ERYUse ACaveOddity::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	return IsBasket() ? ERYUse::Hold : ERYUse::Take;
+}
+
+bool ACaveOddity::FindHandsUse(const ACH_Prisoner* Prisoner, ERYUse& OutUse)
+{
+	if (OddLocal::All.Num() == 0 || !Prisoner)
+	{
+		return false;
+	}
+	if (const ACaveOddity* O = CarriedBy(Prisoner))
+	{
+		AActor* Goal = nullptr;
+		const EGoal At = O->GoalOf(Prisoner, Goal);
+		if (At == EGoal::Station)
+		{
+			return false;
+		}
+		// The basket is let go with the key that took hold of it; corn goes in and out of it with the other one
+		OutUse = !O->IsBasket() ? ERYUse::Take : At == EGoal::Fill || At == EGoal::QuotaBox ? ERYUse::Use : ERYUse::Hold;
+		return true;
+	}
+	OutUse = SatOn(Prisoner) ? ERYUse::Ride : ERYUse::Take;
+	return HelpedBy(Prisoner) || SatOn(Prisoner) || HelpInReach(Prisoner);
+}
+
 FText ACaveOddity::GetInteractPrompt_Implementation() const
 {
 	const APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
@@ -1044,7 +1072,7 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 	const FString Name = GetFindName().ToUpper();
 	if (!HasSeat())
 	{
-		return FText::FromString(FString::Printf(TEXT("[E] AL: %s"), *Name));
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, TEXT("AL: ") + Name);
 	}
 	if (IsValid(Sitter))
 	{
@@ -1111,7 +1139,7 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	if (SatOn(Prisoner))
 	{
-		return FText::FromString(TEXT("[E] KALK   [SOL TIK] SIFONU CEK"));
+		return RYUseKeys::Line(ERYUse::Ride, TEXT("KALK   [SOL TIK] SIFONU CEK"));
 	}
 	if (const ACaveOddity* O = HelpInReach(Prisoner))
 	{

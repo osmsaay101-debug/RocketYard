@@ -6,10 +6,10 @@
 void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 {
 	// =========================================================================
-	// 5. CENTER [TAB] INVENTORY OVERLAY (1:1 CONCEPT 2 BRUSHED STEEL & GLASS)
+	// 5. CENTER [TAB] INVENTORY OVERLAY
 	// =========================================================================
 	UBorder* InvBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("InventoryBackdrop"));
-	InvBackdrop->SetBrushColor(FLinearColor(0.02f, 0.03f, 0.04f, 0.28f));
+	InvBackdrop->SetBrushColor(RYStyle::WithAlpha(RYStyle::Dim, 0.35f)); // lighter than a window's: the game goes on
 	InvBackdrop->SetVisibility(ESlateVisibility::Collapsed);
 	InventoryOverlayRoot = InvBackdrop;
 	if (UCanvasPanelSlot* BackSlot = Canvas->AddChildToCanvas(InvBackdrop))
@@ -26,7 +26,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	UOverlay* InvCenterAlign = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("InvCenterAlign"));
 	InvBlur->AddChild(InvCenterAlign);
 
-	// Outer Vertical Wrapper: Main Iron-Brass Inventory Frame + Attached Bottom Trapezoid Tabs (ORTAK KASA / KISISEL)
+	// The bag, and under it the money (ORTAK KASA / KISISEL)
 	UVerticalBox* InvOuterStack = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InvOuterStack"));
 	if (UOverlaySlot* RimSlot = InvCenterAlign->AddChildToOverlay(InvOuterStack))
 	{
@@ -35,19 +35,20 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	}
 
 	UVerticalBox* InvMainVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("InvMainVBox"));
-	UOverlay* InvPaintedCard = WrapInRivetedPanel(TEXT("InvPaintedCard"), InvMainVBox, FMargin(26.f, 22.f), Tex_IB_PanelFrame);
+	UOverlay* InvPaintedCard = WrapInPanel(TEXT("InvPaintedCard"), InvMainVBox, FMargin(26.f, 22.f));
 	InvCardRoot = InvOuterStack;
 	FRocketYardUIBuilder::AddToVBox(InvOuterStack, InvPaintedCard, 0.f, HAlign_Center);
 
-	// Top Header (centered, matching Concept C-2!)
+	// Top Header (centered)
 	UTextBlock* InvTitleTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("InvTitleTxt"), TEXT("BEL CANTASI"), 22, Col_WarmCream);
 	InvTitleTxt->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, InvTitleTxt, 8.f, HAlign_Center);
 
-	// --- KACAK ZULA (Crimson Diagonal-Striped Header + one row of Recessed Maroon Slots) ---
+	// --- KACAK ZULA: a header and one row of slots ---
 	UOverlay* SecretHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SecretHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, SecretHdrOv, 6.f);
-	UImage* SecretHdrBg = MakeTexImage(WidgetTree, TEXT("SecretHdrBg"), Tex_IB_HeaderCrimson, FVector2D(348.f, 36.f));
+	UImage* SecretHdrBg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), TEXT("SecretHdrBg"));
+	SecretHdrBg->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::BadFill, FLinearColor::Transparent, 8.f, 0.f));
 	if (UOverlaySlot* S = SecretHdrOv->AddChildToOverlay(SecretHdrBg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
@@ -73,21 +74,21 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 
 	// (Clean concept look — no verbose control hint text inside inventory)
 
-	// --- ATTACHED BOTTOM TRAPEZOID TABS: ORTAK KASA | KISISEL (matching Concept C-2!) ---
+	// --- the money: ORTAK KASA | KISISEL ---
 	UHorizontalBox* BottomTabsRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("InvBottomTabsRow"));
 	if (UVerticalBoxSlot* TS = InvOuterStack->AddChildToVerticalBox(BottomTabsRow))
 	{
 		TS->SetHorizontalAlignment(HAlign_Center);
-		TS->SetPadding(FMargin(0.f, -5.f, 0.f, 0.f));
+		TS->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
 	}
 
-	// Left Trapezoid Tab: ORTAK KASA
+	// Left: ORTAK KASA
 	UOverlay* VaultTabOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("VaultTabOv"));
 	if (UHorizontalBoxSlot* S = BottomTabsRow->AddChildToHorizontalBox(VaultTabOv))
 	{
-		S->SetPadding(FMargin(0.f, 0.f, 4.f, 0.f));
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 	}
-	UImage* VaultTabBg = MakeTexImage(WidgetTree, TEXT("VaultTabBg"), Tex_IB_TabPlate, FVector2D(188.f, 44.f));
+	UImage* VaultTabBg = MakePanelBg(WidgetTree, TEXT("VaultTabBg"));
 	if (UOverlaySlot* S = VaultTabOv->AddChildToOverlay(VaultTabBg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
@@ -98,7 +99,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
 		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(16.f, 4.f));
+		S->SetPadding(FMargin(18.f, 11.f));
 	}
 	UImage* SafeIc = MakeTexImage(WidgetTree, TEXT("Img_SafeIcon"), Tex_IconSafe, FVector2D(22.f, 22.f));
 	if (UHorizontalBoxSlot* S = VaultContent->AddChildToHorizontalBox(SafeIc))
@@ -107,15 +108,16 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
 	}
 	Txt_SharedVault = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SharedVault"), TEXT("ORTAK KASA: $0"), 13, Col_WarmCream);
+	Txt_SharedVault->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = VaultContent->AddChildToHorizontalBox(Txt_SharedVault))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
-	// Right Trapezoid Tab: KISISEL PARA
+	// Right: KISISEL PARA
 	UOverlay* CashTabOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("CashTabOv"));
 	BottomTabsRow->AddChildToHorizontalBox(CashTabOv);
-	UImage* CashTabBg = MakeTexImage(WidgetTree, TEXT("CashTabBg"), Tex_IB_TabPlate, FVector2D(168.f, 44.f));
+	UImage* CashTabBg = MakePanelBg(WidgetTree, TEXT("CashTabBg"));
 	if (UOverlaySlot* S = CashTabOv->AddChildToOverlay(CashTabBg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
@@ -126,7 +128,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
 		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(16.f, 4.f));
+		S->SetPadding(FMargin(18.f, 11.f));
 	}
 	UImage* CoinIc = MakeTexImage(WidgetTree, TEXT("Img_CoinIcon"), Tex_IconCoin, FVector2D(22.f, 22.f));
 	if (UHorizontalBoxSlot* S = CashContent->AddChildToHorizontalBox(CoinIc))
@@ -135,6 +137,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetPadding(FMargin(0.f, 0.f, 6.f, 0.f));
 	}
 	Txt_PersonalCash = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_PersonalCash"), TEXT("KISISEL: $0"), 13, Col_MustardGold);
+	Txt_PersonalCash->SetAutoWrapText(false);
 	if (UHorizontalBoxSlot* S = CashContent->AddChildToHorizontalBox(Txt_PersonalCash))
 	{
 		S->SetVerticalAlignment(VAlign_Center);
@@ -153,7 +156,7 @@ void UWBP_MainHUDBase::AddBagCell()
 	UOverlay* CellOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("SecretCellOv_%d"), i));
 	CellSize->AddChild(CellOverlay);
 
-	UImage* CellBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("SecretCellBg_%d"), i), Tex_PocketContraband, FVector2D(78.f, 78.f));
+	UImage* CellBg = MakeSlotBg(WidgetTree, *FString::Printf(TEXT("SecretCellBg_%d"), i));
 	if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellBg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
@@ -194,7 +197,7 @@ void UWBP_MainHUDBase::BuildLayout_DragGhost(UCanvasPanel* Canvas)
 	// 7. FLOATING DRAG / SPLIT-HOLD GHOST ICON
 	// =========================================================================
 	DragGhostRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("DragGhostRoot"));
-	DragGhostRoot->SetBrushColor(FLinearColor(0.12f, 0.10f, 0.08f, 0.88f));
+	DragGhostRoot->SetBrush(MakeSlotBrush());
 	DragGhostRoot->SetPadding(FMargin(6.f));
 	DragGhostRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UCanvasPanelSlot* GhostSlot = Canvas->AddChildToCanvas(DragGhostRoot))
@@ -302,7 +305,7 @@ void UWBP_MainHUDBase::UpdateDragGhostPosition(const FVector2D& ScreenPos)
 		DragGhostHint->SetText(bOutside
 			? FText::FromString(TEXT("YERE BIRAK"))
 			: (bDragIsClickHoldMode ? FText::FromString(TEXT("YUVAYA TIKLA")) : FText::GetEmpty()));
-		DragGhostHint->SetColorAndOpacity(FSlateColor(bOutside ? Col_FadedRed : Col_RocketTeal));
+		DragGhostHint->SetColorAndOpacity(FSlateColor(bOutside ? Col_FadedRed : RYStyle::Good));
 	}
 }
 

@@ -17,16 +17,6 @@
 
 namespace
 {
-	// Colours are written as sRGB hex and converted: FLinearColor takes linear values, so passing the hex
-	// fractions straight in washed the panel out to a light grey-blue (G-13)
-	const FLinearColor Col_Idle = FLinearColor(FColor(0xF1, 0xF5, 0xF9));          // #f1f5f9
-	const FLinearColor Col_Active = FLinearColor(FColor(0x4A, 0xDE, 0x80));        // #4ade80
-	const FLinearColor Col_Header = FLinearColor(FColor(0xF1, 0xF5, 0xF9));        // #f1f5f9
-	const FLinearColor Col_Hint = FLinearColor(FColor(0xA8, 0xB6, 0xC8));          // #a8b6c8
-	const FLinearColor Col_PanelBg = FLinearColor(FColor(0x1E, 0x29, 0x3B, 0xF5)); // #1e293b
-	const FLinearColor Col_PanelBorder = FLinearColor(FColor(0x47, 0x55, 0x69));   // #475569
-	const FLinearColor Col_BtnBg = FLinearColor(FColor(0x33, 0x41, 0x55));         // #334155
-
 	struct FModeRow { EAdminGameMode Mode; const TCHAR* Label; const TCHAR* Hint; };
 	const FModeRow ModeRows[] = {
 		{ EAdminGameMode::Normal,    TEXT("NORMAL"),   TEXT("Normal oyun kurallari.") },
@@ -83,32 +73,32 @@ bool UWBP_AdminPanel::PopulateDesignerTemplate(UObject* WidgetBlueprintObj)
 	};
 
 	UBorder* Bg = WT->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("AdminPanelBg"));
-	Bg->SetBrushColor(Col_PanelBg);
+	FRocketYardUIBuilder::StylePanel(Bg);
 	Place(Bg, 0.10f, 0.05f, 0.90f, 0.95f, 2);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 20, Col_Header), 0.13f, 0.07f, 0.45f, 0.14f, 10);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"), 13, Col_Header), 0.13f, 0.15f, 0.35f, 0.20f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode0"), TEXT("NORMAL"), Col_BtnBg), 0.13f, 0.21f, 0.36f, 0.28f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode1"), TEXT("YARATICI"), Col_BtnBg), 0.38f, 0.21f, 0.61f, 0.28f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode2"), TEXT("IZLEYICI"), Col_BtnBg), 0.63f, 0.21f, 0.87f, 0.28f, 12);
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_ModeHint"), TEXT("Normal oyun kurallari."), 11, Col_Hint), 0.13f, 0.29f, 0.87f, 0.34f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 20, RYStyle::TextMain), 0.13f, 0.07f, 0.45f, 0.14f, 10);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionMode"), TEXT("OYUN MODU"), 13, RYStyle::TextMain), 0.13f, 0.15f, 0.35f, 0.20f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode0"), TEXT("NORMAL")), 0.13f, 0.21f, 0.36f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode1"), TEXT("YARATICI")), 0.38f, 0.21f, 0.61f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Mode2"), TEXT("IZLEYICI")), 0.63f, 0.21f, 0.87f, 0.28f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_ModeHint"), TEXT("Normal oyun kurallari."), 11, RYStyle::TextDim), 0.13f, 0.29f, 0.87f, 0.34f, 10);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionCheats"), TEXT("HILELER"), 13, Col_Header), 0.13f, 0.35f, 0.35f, 0.40f, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("TUM ESYALAR SINIRSIZ"), Col_BtnBg), 0.13f, 0.41f, 0.49f, 0.48f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat1"), TEXT("STAMINA BITMESIN"), Col_BtnBg), 0.51f, 0.41f, 0.87f, 0.48f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROSOK ETKILEMESIN"), Col_BtnBg), 0.13f, 0.49f, 0.49f, 0.56f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN"), Col_BtnBg), 0.51f, 0.49f, 0.87f, 0.56f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN"), Col_BtnBg), 0.13f, 0.57f, 0.49f, 0.64f, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ"), Col_BtnBg), 0.51f, 0.57f, 0.87f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionCheats"), TEXT("HILELER"), 13, RYStyle::TextMain), 0.13f, 0.35f, 0.35f, 0.40f, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat0"), TEXT("TUM ESYALAR SINIRSIZ")), 0.13f, 0.41f, 0.49f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat1"), TEXT("STAMINA BITMESIN")), 0.51f, 0.41f, 0.87f, 0.48f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat2"), TEXT("ELEKTROSOK ETKILEMESIN")), 0.13f, 0.49f, 0.49f, 0.56f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat3"), TEXT("OKSIJEN BITMESIN")), 0.51f, 0.49f, 0.87f, 0.56f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat4"), TEXT("SUPHE ARTMASIN")), 0.13f, 0.57f, 0.49f, 0.64f, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Cheat5"), TEXT("2X HIZ")), 0.51f, 0.57f, 0.87f, 0.64f, 12);
 
-	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, Col_Header), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("STAMINA DOLDUR"), Col_BtnBg), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA"), Col_BtnBg), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER"), Col_BtnBg), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ"), Col_BtnBg), 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR"), Col_BtnBg), 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action5"), TEXT("ROKETI KUR"), Col_BtnBg), 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2, 12);
-	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT"), Col_BtnBg), CloseX1, CloseY1, CloseX2, CloseY2, 12);
+	Place(FRocketYardUIBuilder::MakeText(WT, TEXT("Txt_SectionActions"), TEXT("ISLEMLER"), 13, RYStyle::TextMain), 0.13f, ActionsTitleY1, 0.35f, ActionsTitleY2, 10);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action0"), TEXT("STAMINA DOLDUR")), 0.13f, ActionRow1Y1, 0.36f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action1"), TEXT("SUPHEYI SIFIRLA")), 0.38f, ActionRow1Y1, 0.61f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action2"), TEXT("+$500 VER")), 0.63f, ActionRow1Y1, 0.87f, ActionRow1Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action3"), TEXT("SONRAKI FAZ")), 0.13f, ActionRow2Y1, 0.36f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action4"), TEXT("ZAMANI DURDUR")), 0.38f, ActionRow2Y1, 0.61f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Action5"), TEXT("ROKETI KUR")), 0.63f, ActionRow2Y1, 0.87f, ActionRow2Y2, 12);
+	Place(FRocketYardUIBuilder::MakeButton(WT, TEXT("Btn_Close"), TEXT("[F10] KAPAT")), CloseX1, CloseY1, CloseX2, CloseY2, 12);
 
 	WidgetBlueprintObj->MarkPackageDirty();
 	return true;
@@ -127,13 +117,13 @@ void UWBP_AdminPanel::NativeConstruct()
 	{
 		if (UBorder* Bg = Cast<UBorder>(WidgetTree->FindWidget(TEXT("AdminPanelBg"))))
 		{
-			Bg->SetBrushColor(Col_PanelBg);
+			FRocketYardUIBuilder::StylePanel(Bg);
 		}
-		WidgetTree->ForEachWidget([](UWidget* W)
+		WidgetTree->ForEachWidget([this](UWidget* W)
 		{
 			if (UButton* Btn = Cast<UButton>(W))
 			{
-				FRocketYardUIBuilder::ApplyCustomButtonTheme(Btn);
+				FRocketYardUIBuilder::StyleButton(Btn, Btn == Btn_Close ? RYStyle::BadFill : RYStyle::BtnFill);
 			}
 			// Button labels stay on one line: a wrapped "+$500 VER" took two rows in a wide button
 			if (UTextBlock* Txt = Cast<UTextBlock>(W); Txt && Cast<UButton>(Txt->GetParent()))
@@ -229,7 +219,7 @@ void UWBP_AdminPanel::AddMissingCheatButton()
 		{
 			return false;
 		}
-		Btn = FRocketYardUIBuilder::MakeButton(WidgetTree, Name, Label, Col_BtnBg);
+		Btn = FRocketYardUIBuilder::MakeButton(WidgetTree, Name, Label);
 		if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(Btn))
 		{
 			S->SetZOrder(12);
@@ -270,7 +260,7 @@ TSharedRef<SWidget> UWBP_AdminPanel::RebuildWidget()
 
 void UWBP_AdminPanel::AddSectionTitle(UVerticalBox* Box, const TCHAR* Name, const TCHAR* Title)
 {
-	FRocketYardUIBuilder::AddToVBox(Box, FRocketYardUIBuilder::MakeText(WidgetTree, Name, Title, 17, Col_Header), 5.f);
+	FRocketYardUIBuilder::AddToVBox(Box, FRocketYardUIBuilder::MakeText(WidgetTree, Name, Title, 17, RYStyle::TextMain), 5.f);
 }
 
 UUniformGridPanel* UWBP_AdminPanel::AddGrid(UVerticalBox* Box, const TCHAR* Name)
@@ -283,7 +273,7 @@ UUniformGridPanel* UWBP_AdminPanel::AddGrid(UVerticalBox* Box, const TCHAR* Name
 
 UTextBlock* UWBP_AdminPanel::AddGridButton(UUniformGridPanel* Grid, int32 Column, int32 Row, const FString& Name, const FString& Label, TFunction<void()> OnClick)
 {
-	UButton* Button = FRocketYardUIBuilder::MakeButton(WidgetTree, FName(*Name), Label, Col_BtnBg);
+	UButton* Button = FRocketYardUIBuilder::MakeButton(WidgetTree, FName(*Name), Label);
 
 	UAdminPanelClick* Handler = NewObject<UAdminPanelClick>(this);
 	Handler->Callback = MoveTemp(OnClick);
@@ -309,24 +299,17 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 	UCanvasPanel* RootCanvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("AdminRootCanvas"));
 	WidgetTree->RootWidget = RootCanvas;
 
-	UBorder* Border = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("AdminPanelBorder"));
-	Border->SetBrushColor(Col_PanelBorder);
-	Border->SetPadding(FMargin(1.5f));
-	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(Border))
+	UBorder* Bg = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("AdminPanelBg"));
+	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(Bg))
 	{
 		S->SetAnchors(FAnchors(0.10f, 0.05f, 0.90f, 0.95f));
 		S->SetOffsets(FMargin(0.f));
 	}
 
-	UBorder* Bg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("AdminPanelBg"));
-	Bg->SetBrushColor(Col_PanelBg);
-	Bg->SetPadding(FMargin(28.f, 22.f));
-	Border->AddChild(Bg);
-
 	UVerticalBox* Box = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("AdminPanelVBox"));
 	Bg->AddChild(Box);
 
-	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 22, Col_Header);
+	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_AdminTitle"), TEXT("ADMIN PANELI"), 22, RYStyle::TextMain);
 	Title->SetJustification(ETextJustify::Left);
 	// G-16: the title and the close button share the top row, so the actions keep two rows
 	UUniformGridPanel* TitleGrid = AddGrid(Box, TEXT("Grid_Title"));
@@ -349,7 +332,7 @@ void UWBP_AdminPanel::BuildDefaultLayout()
 			}
 		}));
 	}
-	Txt_ModeHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ModeHint"), TEXT(""), 14, Col_Hint);
+	Txt_ModeHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ModeHint"), TEXT(""), 14, RYStyle::TextDim);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_ModeHint, 4.f);
 
 	AddSectionTitle(Box, TEXT("Txt_SectionCheats"), TEXT("HILELER"));
@@ -409,7 +392,7 @@ void UWBP_AdminPanel::RefreshState()
 		const bool bActive = Prisoner->GetAdminGameMode() == ModeRows[i].Mode;
 		if (ModeLabels[i])
 		{
-			ModeLabels[i]->SetColorAndOpacity(FSlateColor(bActive ? Col_Active : Col_Idle));
+			ModeLabels[i]->SetColorAndOpacity(FSlateColor(bActive ? RYStyle::Good : RYStyle::TextMain));
 		}
 		if (bActive && Txt_ModeHint)
 		{
@@ -428,14 +411,14 @@ void UWBP_AdminPanel::RefreshState()
 		const bool bActive = Prisoner->HasAdminCheat(Cheat);
 		const TCHAR* State = bToggled ? TEXT("ACIK") : (bActive ? TEXT("ACIK (MOD)") : TEXT("KAPALI"));
 		CheatLabels[i]->SetText(FText::FromString(FString::Printf(TEXT("%s: %s"), CheatRows[i].Label, State)));
-		CheatLabels[i]->SetColorAndOpacity(FSlateColor(bActive ? Col_Active : Col_Idle));
+		CheatLabels[i]->SetColorAndOpacity(FSlateColor(bActive ? RYStyle::Good : RYStyle::TextMain));
 	}
 
 	const AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
 	if (GM && Txt_TimeFreeze)
 	{
 		Txt_TimeFreeze->SetText(FText::FromString(GM->bPhaseTimerFrozen ? TEXT("ZAMANI BASLAT") : TEXT("ZAMANI DURDUR")));
-		Txt_TimeFreeze->SetColorAndOpacity(FSlateColor(GM->bPhaseTimerFrozen ? Col_Active : Col_Idle));
+		Txt_TimeFreeze->SetColorAndOpacity(FSlateColor(GM->bPhaseTimerFrozen ? RYStyle::Good : RYStyle::TextMain));
 	}
 }
 

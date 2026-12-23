@@ -9,10 +9,10 @@
 void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 {
 	// =========================================================================
-	// 8. CLEAN, MINIMAL IRON-BRASS PAUSE & SETTINGS MENU [ESC / P]
+	// 8. PAUSE MENU [ESC / P]
 	// =========================================================================
 	UBorder* PauseBackdrop = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("PauseBackdrop"));
-	PauseBackdrop->SetBrushColor(FLinearColor(0.01f, 0.012f, 0.015f, 0.72f));
+	PauseBackdrop->SetBrushColor(RYStyle::Dim);
 	PauseBackdrop->SetVisibility(ESlateVisibility::Collapsed);
 	PauseOverlayRoot = PauseBackdrop;
 	if (UCanvasPanelSlot* PSlot = Canvas->AddChildToCanvas(PauseBackdrop))
@@ -38,7 +38,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	}
 
 	UOverlay* PauseContentSwitch = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("PauseRightPaneOv"));
-	UBorder* PauseCardBorder = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("PauseCard"), FLinearColor(0.118f, 0.161f, 0.231f, 0.94f));
+	UBorder* PauseCardBorder = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("PauseCard"));
 	PauseCardBorder->SetPadding(FMargin(28.f, 24.f));
 	PauseCardBorder->AddChild(PauseContentSwitch);
 	PauseShellSize->AddChild(PauseCardBorder);
@@ -56,7 +56,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	PauseHdr->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, PauseHdr, 12.f, HAlign_Center);
 
-	UButton* BtnResume = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseResume"), TEXT("DEVAM ET"), Col_SteelRim);
+	UButton* BtnResume = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseResume"), TEXT("DEVAM ET"), RYStyle::Accent);
 	BtnResume->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseResumeClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnResume, 8.f);
 
@@ -72,7 +72,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	BtnReturnMenu->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseReturnMenuClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnReturnMenu, 8.f);
 
-	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("KAYDET VE CIK"), Col_FadedRed);
+	UButton* BtnQuit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_PauseQuit"), TEXT("KAYDET VE CIK"), RYStyle::BadFill);
 	BtnQuit->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandlePauseQuitClicked);
 	FRocketYardUIBuilder::AddToVBox(MinimalPauseVBox, BtnQuit, 2.f);
 
@@ -98,9 +98,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 
 	auto AddSettingCycleRow = [&](const TCHAR* RowName, const TCHAR* Label, TObjectPtr<UTextBlock>& OutValText, const TCHAR* BtnName) -> UButton*
 	{
-		UBorder* RowBg = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), *FString::Printf(TEXT("%s_Bg"), RowName));
-		RowBg->SetBrushColor(SRGB(28, 32, 36, 220));
-		RowBg->SetPadding(FMargin(10.f, 5.f));
+		UBorder* RowBg = FRocketYardUIBuilder::MakeCard(WidgetTree, *FString::Printf(TEXT("%s_Bg"), RowName));
 		FRocketYardUIBuilder::AddToVBox(SetVBox, RowBg, 5.f);
 
 		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
@@ -159,7 +157,7 @@ void UWBP_MainHUDBase::BuildLayout_PauseAndSettings(UCanvasPanel* Canvas)
 	Slider_SettingsVolume->OnValueChanged.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsVolumeChanged);
 	FRocketYardUIBuilder::AddToVBox(SetVBox, Slider_SettingsVolume, 8.f);
 
-	UButton* BtnApply = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SetApply"), TEXT("UYGULA"), Col_CashGreen);
+	UButton* BtnApply = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_SetApply"), TEXT("UYGULA"), RYStyle::GoodFill);
 	BtnApply->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleSettingsApplyClicked);
 	FRocketYardUIBuilder::AddToVBox(SetVBox, BtnApply, 6.f);
 

@@ -11,6 +11,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
@@ -823,6 +824,11 @@ ERYHandGesture ADormFixture::GetHandGesture_Implementation(APawn* Who, const FHi
 	}
 }
 
+ERYUse ADormFixture::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
+{
+	return Type == EDormFixture::Bed || Type == EDormFixture::Toilet ? ERYUse::Ride : ERYUse::Use;
+}
+
 FText ADormFixture::GetInteractPrompt_Implementation() const
 {
 	switch (Type)
@@ -833,11 +839,11 @@ FText ADormFixture::GetInteractPrompt_Implementation() const
 		{
 			if (Occupant->IsLocallyControlled())
 			{
-				return FText::FromString(TEXT("[E] Kalk"));
+				return RYUseKeys::Line(ERYUse::Ride, TEXT("Kalk"));
 			}
 			return FText::FromString(Type == EDormFixture::Bed ? TEXT("Yatak Dolu") : TEXT("Tuvalet Dolu"));
 		}
-		return FText::FromString(Type == EDormFixture::Bed ? TEXT("[E] Yataga Uzan") : TEXT("[E] Tuvalete Otur"));
+		return RYUseKeys::Line(ERYUse::Ride, Type == EDormFixture::Bed ? TEXT("Yataga Uzan") : TEXT("Tuvalete Otur"));
 	case EDormFixture::Sink:
 		return FText::FromString(bOn ? TEXT("[E] Muslugu Kapat") : TEXT("[E] Muslugu Ac"));
 	case EDormFixture::Lamp:

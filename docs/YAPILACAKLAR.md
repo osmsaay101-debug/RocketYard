@@ -1861,7 +1861,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Testler: yeni `test_g07_sounds` 50/50 (dosya biçimi, varyasyon, 3D sönüm, 4'lük sınır, zıplama/iniş ve hücre sesleri iki makinede), `test_f3_10_sounds` 39/39, `test_f2_07_feedback` 25/25 (ikisi `PIE_SOUND=1`), `f7_03_missing_check` 929 paket / 0 hata, `test_f7_09_eight_players` 7/7, `test_g04_cell_lock` 21/21, duman testi 14/14. F7-09 kare süreleri bu ölçümde yüksek çıktı (gündüz 46 ms) çünkü makinede League of Legends açıktı; temiz karşılaştırma yapılmadı.
     - Kulakla seçim (2026-12-18, örnekler tarayıcıda dinlenerek): metal adım çıplak ayak metal (ses 0,65), taş adım spor ayakkabı sert zemin, kum adım makosen çakıl, çimen adım çıplak ayak çimen (ses 0,55), yorgun nefes derin nefes alıp verme (ses 0,25), balta savurup vurma (2 vuruş + 3 hafif perdeli kopya). Oyun içinde dinleme hâlâ yapılmadı.
 
-- [ ] **G-08** Hapishane içi Pişti kart oyunu (2 veya 4 kişi, 1v1 / 2v2, eğlence amaçlı)
+- [ ] **G-08** Hapishane içi Pişti kart oyunu (2 veya 4 kişi, 1v1 / 2v2, eğlence amaçlı) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-08-pisti
   - **Sahip:** Kişi 2 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** yeni `Activities/PistiTable.*`, yeni `UI/WBP_PistiGame.*`, `UI/PC_PrisonerController_K2*`, `Content/Art/Props/*`, `Content/UI/Pisti/*`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun / Amaç:** Koğuş hücrelerinden birine konulacak kart destesi/masasıyla mahkûmlar kendi arasında tamamen eğlence amaçlı (bahissiz, gardiyan yakalanması/şüphesi olmadan) 2 kişi (1v1) veya 4 kişi (2v2 eşli) Pişti oynayabilsin.
@@ -2751,15 +2751,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir: sürme, yükleme, boşaltma).
   - ⚠️ Kısmen: Mavi tuktuk adada, kota kutusunun yanında duruyor. Ölçümler: ana yol, kuzey, doğu, orman kenarı ve köprü uçtan uca sürüldü (saatte 29 km, en dik yer 19°); yüklü tuktuk karşıdayken kare süresi GPU'da en çok 0,2 ms arttı (2 pencere). İki oyunculu otomatik test geçti (`Tools/Tests/test_g79_tuktuk*.py`): sürme, yükleme, geri alma, kotaya boşaltma, dedektör, deniz, kayıt. Kaldı: elle oynanış denemesi (host ve misafir). Sürücünün elleri gidonu tutmuyor, kucağında duruyor.
 
-- [ ] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır)
+- [ ] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-80-kota
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Core/GM_PrisonIsland.*`, `Core/RY_SaveGame.*`, tuktuk (G-79).
   - **Sorun:** Vagon boşaltılınca taşın hepsi gidiyor, kotayı aşan kısım sayılmıyor. Vagon her yeni günde de boşalıyor.
   - **Yapılacak:** Kota kadarı sayılır, fazlası durur: taş vagonda, odun ve mısır da aynı şekilde. Sonraki günün kotasında kullanılır. Örnek: kota 29, toplanan 40 ise 29 sayılır, 11 vagonda kalır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] 29 kota ve 40 taşla denendi: 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılabiliyor. Odun ve mısır da aynı.
-    - [ ] Fazlalık oyun kaydedilip açılınca duruyor.
+    - [x] Derleme geçiyor.
+    - [x] 29 kota ve 40 taşla denendi: 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılabiliyor. Odun ve mısır da aynı.
+    - [x] Fazlalık oyun kaydedilip açılınca duruyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Yalnız oyunda deneme (host ve misafir) kaldı.
+  - Not: 29/40 örneği, gece, ertesi sabah ve kayıt, oyun açılmadan kurulan bir adada tek oyuncuyla denendi (`QuotaSurplusTest.cpp`): dört üründe de 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılıyor; 29 taşın parası ödeniyor.
+  - Not: Taş: tartı yalnız kotanın istediği kadarını sayar ve parasını öder, kalanı haznede durur; hazne yeni günde ve kayıtta yüküyle kalır (`CartStone`, `CartFinds`). Değerli parçaların hepsi eskisi gibi hemen paraya çevrilir.
+  - Not: Odun, mısır ve balıkta fazlası G-89'dan beri kutunun yanında, elde ya da tuktukta kalıyordu; kutu artık kaç tanenin yarına kaldığını söylüyor.
+  - Not: Kota gece yoklamasında sayıldığı için gece getirilen de yarına kalır (önceden kapanmış kotaya gidip kayboluyordu).
 
 - [x] **G-81** Tarladaki köstebeğin modeli bitsin — ✅ 2026-12-23 · Kişi 3 · 7f1192dd · PR #132, #134
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm`, `Tools/Blender`.
@@ -2861,14 +2866,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Aynı sürede tutulan balık oltayla karşılaştırıldı.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-88** Kota: odun, taş, mısır ve balık
+- [ ] **G-88** Kota: odun, taş, mısır ve balık — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-80-kota
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Content/Data/DT_DailyQuotas`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Status.cpp`.
   - **Sorun:** Tabloda bu dört ürün zaten var; oyunda ve kota ekranında böyle göründüğü henüz kontrol edilmedi.
   - **Yapılacak:** Kotada yalnızca bu dördünün istendiğini ve ekranda dördünün ayrı ayrı göründüğünü kontrol et, eksik varsa düzelt.
   - **Bitti sayılır:**
-    - [ ] Kota ekranının resminde dört ürün de ayrı satırda.
-    - [ ] Dördü de teslim edilince kendi satırında sayılıyor.
+    - [x] Kota ekranının resminde dört ürün de ayrı satırda.
+    - [x] Dördü de teslim edilince kendi satırında sayılıyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Balık kotada isteniyordu ama ekranda yoktu; şerit dört gözlü oldu (`docs/img/g88`). Teslim edilen her ürün kendi satırında sayılıyor (`QuotaSurplusTest.cpp`). Yalnız oyunda deneme (host ve misafir) kaldı.
+  - Not: Tabloda yalnız bu dört ürün var: odun 50, taş 20, mısır 30, balık 15 (birinci gün, kişi sayısı çarpanından önce). Dünden kalan açığın bildirimi artık ürünlerin Türkçe adını yazıyor.
 
 - [x] **G-89** Eşya sistemi baştan: her parça tek tek alınıp konsun (REPO tarzı) — ✅ 2026-12-23 · Kişi 3 · 09ba8983 · PR #137
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity.*`, `WorkStations/Tuktuk.*`, `WorkStations/QuotaDropoffActor.*`, `WorkStations/ChoppableTree.cpp`, `WorkStations/FarmCropPlot.cpp`, `WorkStations/CaughtSeaActor.cpp`, `Core/RY_SaveGame.h`, `Content/Data`.
@@ -2927,6 +2934,68 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Çekme hızının sınırını sunucu kendi bildiği olta seviyesinden hesaplıyor (`Server_ReportReel`), ama değiştirilmiş bir istemciyle denenmedi. Resimler: `docs/img/g92`.
   - Not: 1–5. seviye: yeşil bant ±%18, 22, 26, 30, 34; nadir av (altın kolye) %10, 19, 28, 37, 46 (seviye başına 20.000 örnekle sayıldı); çekme hızı %100, 118, 136, 154, 172 (kıyıya en az 3,7 sn'den 2,2 sn'ye).
   - Not: Av başına ortalama değer 57 dolardan 146 dolara çıkıyor, çünkü kolye 280 dolar. Fazla gelirse `DT_ToolUpgrades` içindeki `RareMore` düşürülür.
+
+- [ ] **G-93** Bütün paneller, etkileşim yazıları ve uyarılar ayarlar ekranının temasında — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-93-ortak-tema
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/RocketYardUIBuilder.*`, `UI/WBP_SettingsPanel.cpp`, `UI/WBP_MainHUD*`, `UI/WBP_TactileHud.cpp` ve öbür `UI/WBP_*` ekranları.
+  - **Sorun:** Ayarlar ekranı ile oyun içi paneller ayrı görünümde: kiminde perçinli metal doku, kiminde pirinç düğme, kiminde koyu cam var. Renkler dosya dosya elle yazılmış. Etkileşim kartı ve üstteki uyarı yazıları da uymuyor.
+  - **Yapılacak:** Ayarlar ekranının renkleri, köşeleri ve düğmeleri tek ortak stile taşınsın; bütün ekranlar oradan okusun. Etkileşim kartı, uyarı yazıları ve göstergeler de aynı stilden geçsin.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Bütün ekranların listesi yazıldı: hangisi uyuyordu, hangisi temaya geçti.
+    - [x] Ekranların önce ve sonra resimleri gözle kontrol edildi.
+    - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Oyunda deneme kullanıcıda. Resimler oyun açılmadan alındı: `docs/img/g93` (`once_*` eski, `sonra_*` yeni).
+  - Not: Renkler, köşeler ve düğmeler `UI/RocketYardUIBuilder.h` içindeki `RYStyle` listesinde; bir rengi değiştirmek için yalnız orası değişir.
+  - Not: Zaten uyan: ayarlar ekranı (örnek alındı, görünüşü değişmedi).
+  - Not: Temaya geçen oyun içi göstergeler: etkileşim kartı, üstteki uyarı yazıları, para kutusu, gün ve saat, şüphe ve enerji barları, hava barı, alet yuvaları, kota kutusu, iş ilerlemesi, ganimet yazısı, olta göstergesi, elle yapılan işlerin paneli (kazma, odun, ocak, kaynak).
+  - Not: Temaya geçen pencereler: çanta, eşya bölme, duraklatma, alet geliştirme, kara borsa, gece teknesi, kaçak eşya seçimi, roket montajı, kalkış onayı, maden çatlak ve elmas oyunları, eski iş ve hapishane mini oyunları, maç sonu, bağlantı hatası, yönetici paneli.
+  - Not: Resim gibi çizilen 2D oyunlarda (hücre kilidi, zar, roket görevleri) yalnız alttaki tuş yazısı temaya geçti; çizimlere dokunulmadı. Ana menü ve lobi G-96 ile G-97'de.
+
+- [ ] **G-94** Tuşlar: eline alma [E], araca binme ve sepet tutma [F] — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/InteractableInterface.h`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `WorkStations/Tuktuk.*`, `WorkStations/BrakeCart.*`, `WorkStations/CaveOddity*`.
+  - **Sorun:** Her etkileşim [E] tuşunda. [F] yalnız itme (vurma) için kullanılıyor.
+  - **Yapılacak:** Bir ürünü eline alma [E]; araca binme, vagona binme, sepet ve hazne tutma [F]. Hangi etkileşimin hangi tuşta olduğu tek yerde yazılsın; ekrandaki tuş yazıları, inme ve bırakma tuşları oradan gelsin. Sunucu da yanlış tuşla geleni reddetsin. Kapı, düğme ve satıcılar [E] kalır.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Tuş ayrımı tek yerden geliyor; ekrandaki tuş ile çalışan tuş aynı (otomatik test).
+    - [x] Binme, inme, tutma ve bırakma [F] ile; eline alma [E] ile (otomatik test).
+    - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod, otomatik test (`RocketYard.UseKeys`) ve resimler (`docs/img/g94`) tamam; oyunda denenmedi. Maden arabası ile haznenin tuşları testte yok, aynı tablodan geliyor.
+  - Not: Tablo `Core/RYUseKeys.h` içinde. [F]: tuktuk (sür, yanına otur, in, kaldır), maden arabası (kaldır, frenin başına geç, bin, in), hazne (kaldır, sök, tak, boşalt, bırak), mısır sepeti (al, bırak, kasaya koy, yerine koy), eski vagon, yatak, tuvalet ve roket sandalyesine oturma. [E]: ürün, eşya ve sandalyeyi ele alma, kapı, düğme, satıcı, korna, fren, hazneye ürün koyma. Önünde binilecek ya da tutulacak bir şey yoksa [F] eskisi gibi iter. [Boşluk] ile inmek de duruyor.
+
+- [ ] **G-95** Futbol topu ele alınabilsin, topa vurmak enerji harcasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/COMP_Stamina.*`.
+  - **Sorun:** Futbol topu yalnız tekmeleniyor, ele alınamıyor. Topa vurmak enerji harcamıyor.
+  - **Yapılacak:** Futbol topu [E] ile ele alınsın, atılabilsin ve bırakılabilsin. Topa vurunca enerjiyi sunucu düşsün; miktar öbür enerji ayarlarının yanında dursun.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Futbol topu [E] ile ele geliyor, vuruş enerji düşürüyor, enerji bitince vurulamıyor (otomatik test).
+    - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod ve otomatik test (`RocketYard.UseKeys`) tamam; oyunda denenmedi.
+  - Not: Vuruşun enerjisi `COMP_Stamina` içindeki `KickCost` (8). Vuruş ve atış [G] tuşunda.
+
+- [ ] **G-96** Ana menüde "Yeni Oyun" ve "Kayıtlı Oyunlar" — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`, `Core/RY_SaveSubsystem.*`, `Core/GM_PrisonIsland.cpp`.
+  - **Sorun:** Ana menüde yalnız "Devam Et" var. Tek kayıt yeri olduğu için yeni başlanan oyun, ilk sabah eski kaydın üstüne sessizce yazıyor.
+  - **Yapılacak:** Ana menüye iki seçenek eklensin. Yeni oyun eski kaydı sormadan silmesin. Kayıt yoksa "Kayıtlı Oyunlar" seçilemez görünsün.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Yeni oyun eski kaydı bozmuyor; eski biçimdeki kayıt açılıyor (otomatik test).
+    - [x] Kayıt yokken ve varken menünün resmi kontrol edildi.
+    - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod, otomatik test (`RocketYard.Saves`) ve resimler (`docs/img/g96`) tamam; oyunda denenmedi.
+  - Not: "Devam Et" kalktı, yerine "Yeni Oyun" ve "Kayıtlı Oyunlar" geldi. Her oyunun kendi kayıt dosyası var, eski tek kayıt da listede çıkıyor. Kaybedilen ada yalnız kendi kaydını siler. Listede silme düğmesi ve sayı sınırı yok. Oda kurulamazsa lobi penceresi açılıp nedenini yazar.
+
+- [ ] **G-97** Co-op lobi ekranı ayarlar ekranıyla aynı tasarımda — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`.
+  - **Sorun:** Lobi ekranının paneli, düğmeleri ve renkleri ayarlar ekranından farklı.
+  - **Yapılacak:** Lobi, ayarlar ekranının paneli, başlığı, satırları ve düğmeleriyle kurulsun. Lobinin işlevi değişmez.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Önce ve sonra resimleri kontrol edildi; menüden ve oyun içinden açılan hâli aynı tasarımda.
+    - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod ve resimler (`docs/img/g97`) tamam; oyunda denenmedi, sekiz kişilik ad listesi yalnız resimde denendi.
+  - Not: Pencere parçaları `FRocketYardUIBuilder::AddWindow` ve satır, düğme yardımcılarında; ayarlar, lobi ve kayıtlı oyunlar aynı kodu kullanıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

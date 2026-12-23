@@ -272,8 +272,10 @@ public:
 	UStaticMeshComponent* GetCage() const { return CageMesh; }
 	UStaticMeshComponent* GetCradle() const { return CradleMesh; }
 	bool IsChuteTipping() const;
-	/** Server: the hopper lies on the scale; its load goes into the shared vault */
+	/** Server: the hopper lies on the scale; its load goes into the shared vault. G-80: of the stone only what the quota still asks for */
 	void TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who);
+	/** G-80, server: a saved game's load of the cart; may come before the cart is there */
+	void LoadCart(int32 Stone, const TArray<uint8>& Finds);
 	void TellCave(const FString& Text, ENotifySeverity Severity) const;
 	ACaveHopper* GetHopper() const;
 	/** G-75, server: stone (in pieces of PieceStone) and one find (row of DT_CaveLuck, 255 = none) fall to the floor; SafeSpot = where a lost piece comes back to */
@@ -552,6 +554,9 @@ private:
 	int32 StepCount = 0;
 	int32 RunSeed = 0;
 	int32 SkippedDays = 0;
+	/** G-80: LoadCart() came before the cart */
+	int32 SavedStone = 0;
+	TArray<uint8> SavedFinds;
 	TMap<int32, int32> BlowsTaken;
 	/** Something has been dug, broken or searched today: the mine keeps its size when somebody joins */
 	bool bTouched = false;

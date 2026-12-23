@@ -32,12 +32,8 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	{
 		return LoadObject<UTexture2D>(nullptr, *FString::Printf(TEXT("/Game/UI/CustomHUD/%s.%s"), Name, Name));
 	};
-	UTexture2D* Tex_Track       = LoadCHUD(TEXT("T_CHUD_BarTrack"));
-	UTexture2D* Tex_FillRed     = LoadCHUD(TEXT("T_CHUD_FillRed"));
-	UTexture2D* Tex_FillYellow  = LoadCHUD(TEXT("T_CHUD_FillYellow"));
 	UTexture2D* Tex_Exclam      = LoadCHUD(TEXT("T_CHUD_IconExclam"));
 	UTexture2D* Tex_Bolt        = LoadCHUD(TEXT("T_CHUD_IconBolt"));
-	UTexture2D* Tex_SlotBox     = LoadCHUD(TEXT("T_CHUD_HotbarSlot"));
 	UTexture2D* Tex_Backpack    = LoadCHUD(TEXT("T_CHUD_IconBackpack"));
 
 	// 1B. BOTTOM-LEFT: SUSPICION (RED) & ENERGY (YELLOW) ON GREY TRACK BARS
@@ -50,11 +46,11 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		BS->SetAutoSize(true);
 	}
 
-	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), Col_RocketTeal, 1.f);
+	Bar_Oxygen = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, TEXT("Bar_Oxygen"), RYStyle::Air, 1.f);
 	Bar_Oxygen->SetVisibility(ESlateVisibility::Collapsed);
 	FRocketYardUIBuilder::AddToVBox(BarsStack, Bar_Oxygen, 4.f);
 
-	auto MakeTrackedBarRow = [&](const TCHAR* RowName, UTexture2D* IconTex, FVector2D IconSize, UTexture2D* FillTex, FLinearColor FallbackCol, UProgressBar*& OutBar)
+	auto MakeTrackedBarRow = [&](const TCHAR* RowName, UTexture2D* IconTex, FVector2D IconSize, const FLinearColor& Fill, UProgressBar*& OutBar)
 	{
 		UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
 		FRocketYardUIBuilder::AddToVBox(BarsStack, Row, 6.f);
@@ -74,58 +70,29 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 		USizeBox* TrackSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_TrackSize"), RowName));
 		TrackSize->SetWidthOverride(290.f);
-		TrackSize->SetHeightOverride(20.f);
+		TrackSize->SetHeightOverride(16.f);
 		if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(TrackSize))
 		{
 			S->SetVerticalAlignment(VAlign_Center);
 		}
 
-		UOverlay* TrackOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("%s_Ov"), RowName));
-		TrackSize->AddChild(TrackOv);
-
-		if (Tex_Track)
-		{
-			UImage* TrackBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("%s_Bg"), RowName), Tex_Track, FVector2D(290.f, 20.f));
-			if (UOverlaySlot* OS = TrackOv->AddChildToOverlay(TrackBg))
-			{
-				OS->SetHorizontalAlignment(HAlign_Fill);
-				OS->SetVerticalAlignment(VAlign_Fill);
-			}
-		}
-
-		OutBar = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("%s_Bar"), RowName), FLinearColor::White, 0.f);
-		FProgressBarStyle PStyle = OutBar->GetWidgetStyle();
-		FSlateBrush EmptyBg;
-		EmptyBg.DrawAs = ESlateBrushDrawType::NoDrawType;
-		PStyle.SetBackgroundImage(EmptyBg);
-		// Use pure color code fill (no stretched PNG fill image) so the bar fills/empties cleanly inside the track
-		FSlateBrush FillBr = FRocketYardUIBuilder::MakeRoundedBrush(FallbackCol, FLinearColor::Transparent, 7.f, 0.f);
-		FillBr.ImageSize = FVector2D(290.f, 18.f);
-		PStyle.SetFillImage(FillBr);
-		OutBar->SetWidgetStyle(PStyle);
-		OutBar->SetBarFillType(EProgressBarFillType::LeftToRight);
-		OutBar->SetFillColorAndOpacity(FLinearColor::White);
-		if (UOverlaySlot* OS = TrackOv->AddChildToOverlay(OutBar))
-		{
-			OS->SetHorizontalAlignment(HAlign_Fill);
-			OS->SetVerticalAlignment(VAlign_Fill);
-			OS->SetPadding(FMargin(2.f));
-		}
+		OutBar = FRocketYardUIBuilder::MakeProgressBar(WidgetTree, *FString::Printf(TEXT("%s_Bar"), RowName), Fill, 0.f);
+		TrackSize->AddChild(OutBar);
 	};
 
 	UProgressBar* SuspBarPtr = nullptr;
-	MakeTrackedBarRow(TEXT("RowSuspicion"), Tex_Exclam, FVector2D(13.f, 32.f), nullptr, FLinearColor::FromSRGBColor(FColor(0xE0, 0x50, 0x3E, 255)), SuspBarPtr);
+	MakeTrackedBarRow(TEXT("RowSuspicion"), Tex_Exclam, FVector2D(13.f, 32.f), RYStyle::Bad, SuspBarPtr);
 	Bar_Suspicion = SuspBarPtr;
 
 	UProgressBar* StamBarPtr = nullptr;
-	MakeTrackedBarRow(TEXT("RowStamina"), Tex_Bolt, FVector2D(22.f, 34.f), nullptr, FLinearColor::FromSRGBColor(FColor(0xE8, 0xBD, 0x54, 255)), StamBarPtr);
+	MakeTrackedBarRow(TEXT("RowStamina"), Tex_Bolt, FVector2D(22.f, 34.f), RYStyle::Warn, StamBarPtr);
 	Bar_HudStamina = StamBarPtr;
 	if (Bar_HudStamina)
 	{
 		Bar_HudStamina->SetPercent(1.f);
 	}
 
-	// 1C. BOTTOM-CENTER: GREY ROUNDED HOTBAR SLOTS (1-3, T, 5 once the soil vacuum is bought + TAB BACKPACK)
+	// 1C. BOTTOM-CENTER: HOTBAR SLOTS (1-3, T, 5 once the soil vacuum is bought + TAB BACKPACK)
 	UHorizontalBox* HotbarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
 	if (UCanvasPanelSlot* DockSlot = Canvas->AddChildToCanvas(HotbarRow))
 	{
@@ -146,20 +113,6 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Sickle.T_Icon_IB_Sickle"))
 	};
 	const TCHAR* ToolKeys[NumTools] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5"), TEXT("6"), TEXT("7") };
-
-	auto MakeKeyPillBadge = [&](const FName BadgeName, const TCHAR* KeyStr, bool bGold) -> UBorder*
-	{
-		UBorder* Badge = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), BadgeName);
-		Badge->SetBrush(MakeC2TileBrush(
-			bGold ? SRGB(218, 170, 56, 255) : SRGB(36, 40, 44, 245),
-			bGold ? SRGB(110, 80, 24, 255) : SRGB(92, 96, 102, 245),
-			3.f, 1.f));
-		Badge->SetPadding(FMargin(6.f, 0.5f));
-		UTextBlock* Kt = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Txt"), *BadgeName.ToString()), KeyStr, 10, bGold ? SRGB(24, 20, 14, 255) : Col_WarmCream);
-		Kt->SetJustification(ETextJustify::Center);
-		Badge->AddChild(Kt);
-		return Badge;
-	};
 
 	for (int32 Idx = 0; Idx < NumTools; ++Idx)
 	{
@@ -182,7 +135,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		UOverlay* SlotOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("HotbarSlotOverlay_%d"), Idx + 1));
 		SlotBox->AddChild(SlotOverlay);
 
-		UImage* SlotBgImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotBg_%d"), Idx + 1), Tex_SlotBox ? Tex_SlotBox : Tex_SlotIdle.Get(), FVector2D(79.f, 79.f));
+		UImage* SlotBgImg = MakeSlotBg(WidgetTree, *FString::Printf(TEXT("HotbarSlotBg_%d"), Idx + 1));
 		if (UOverlaySlot* BgS = SlotOverlay->AddChildToOverlay(SlotBgImg))
 		{
 			BgS->SetHorizontalAlignment(HAlign_Fill);
@@ -201,7 +154,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 			IconSlot->SetPadding(FMargin(9.f));
 		}
 
-		UBorder* KeyPill = MakeKeyPillBadge(*FString::Printf(TEXT("HotbarKeyPill_%d"), Idx + 1), ToolKeys[Idx], Idx == 0);
+		UBorder* KeyPill = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, *FString::Printf(TEXT("HotbarKeyPill_%d"), Idx + 1), ToolKeys[Idx]);
 		if (UVerticalBoxSlot* KP = SlotCol->AddChildToVerticalBox(KeyPill))
 		{
 			KP->SetHorizontalAlignment(HAlign_Center);
@@ -212,7 +165,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 	// Subtle vertical iron divider between Tool Slots and [TAB] Backpack Slot
 	UBorder* TabDiv = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("HotbarTabDiv"));
-	TabDiv->SetBrushColor(SRGB(110, 104, 92, 175));
+	TabDiv->SetBrushColor(RYStyle::GlassRim);
 	TabDiv->SetPadding(FMargin(1.f, 24.f));
 	if (UHorizontalBoxSlot* S = HotbarRow->AddChildToHorizontalBox(TabDiv))
 	{
@@ -233,7 +186,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 	UOverlay* TabSlotOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HotbarTabSlotOv"));
 	TabSlotBox->AddChild(TabSlotOv);
-	UImage* TabSlotBg = MakeTexImage(WidgetTree, TEXT("HotbarTabSlotBg"), Tex_SlotBox ? Tex_SlotBox : Tex_SlotIdle.Get(), FVector2D(79.f, 79.f));
+	UImage* TabSlotBg = MakeSlotBg(WidgetTree, TEXT("HotbarTabSlotBg"));
 	if (UOverlaySlot* S = TabSlotOv->AddChildToOverlay(TabSlotBg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
@@ -246,7 +199,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Center);
 		S->SetPadding(FMargin(9.f));
 	}
-	UBorder* TabKeyPill = MakeKeyPillBadge(TEXT("HotbarKeyPill_TAB"), TEXT("TAB"), false);
+	UBorder* TabKeyPill = FRocketYardUIBuilder::MakeKeyCap(WidgetTree, TEXT("HotbarKeyPill_TAB"), TEXT("TAB"));
 	if (UVerticalBoxSlot* KP = TabSlotCol->AddChildToVerticalBox(TabKeyPill))
 	{
 		KP->SetHorizontalAlignment(HAlign_Center);
@@ -269,7 +222,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	{
 		S->SetVerticalAlignment(VAlign_Center);
 	}
-	UOverlay* LootPanel = WrapInRivetedPanel(TEXT("LootPop"), LootContent, FMargin(12.f, 6.f), Tex_C2_SteelPanel);
+	UOverlay* LootPanel = WrapInPanel(TEXT("LootPop"), LootContent, FMargin(12.f, 6.f));
 	LootPanel->SetVisibility(ESlateVisibility::Collapsed);
 	LootPopRoot = LootPanel;
 	if (UCanvasPanelSlot* LootSlot = Canvas->AddChildToCanvas(LootPanel))

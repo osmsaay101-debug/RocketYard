@@ -51,16 +51,14 @@
 
 namespace RYMainHUD
 {
-	inline const FLinearColor Col_ScrapBg      (0.09f, 0.08f, 0.07f, 0.94f);
-	inline const FLinearColor Col_ScrapCard    (0.13f, 0.11f, 0.09f, 0.96f);
-	inline const FLinearColor Col_SteelRim     (0.43f, 0.46f, 0.48f, 1.00f);
-	inline const FLinearColor Col_RocketTeal   (0.24f, 0.61f, 0.58f, 1.00f);
-	inline const FLinearColor Col_MustardGold  (0.89f, 0.72f, 0.18f, 1.00f);
-	inline const FLinearColor Col_FadedRed     (0.78f, 0.20f, 0.16f, 1.00f);
-	inline const FLinearColor Col_ScrapOrange  (0.85f, 0.42f, 0.15f, 1.00f);
-	inline const FLinearColor Col_WarmCream    (0.95f, 0.93f, 0.87f, 1.00f);
-	inline const FLinearColor Col_SoftSilver   (0.76f, 0.80f, 0.82f, 1.00f);
-	inline const FLinearColor Col_CashGreen    (0.35f, 0.86f, 0.48f, 1.00f);
+	// G-93: the HUD's names for the shared colours (RYStyle)
+	inline const FLinearColor Col_SteelRim     = RYStyle::BtnFill;
+	inline const FLinearColor Col_MustardGold  = RYStyle::Warn;
+	inline const FLinearColor Col_FadedRed     = RYStyle::Bad;
+	inline const FLinearColor Col_ScrapOrange  = RYStyle::Accent;
+	inline const FLinearColor Col_WarmCream    = RYStyle::TextMain;
+	inline const FLinearColor Col_SoftSilver   = RYStyle::TextDim;
+	inline const FLinearColor Col_CashGreen    = RYStyle::Good;
 
 	inline UTexture2D* LoadUITex(const TCHAR* AssetPath)
 	{
@@ -81,22 +79,24 @@ namespace RYMainHUD
 		return Img;
 	}
 
-	inline FLinearColor SRGB(uint8 R, uint8 G, uint8 B, uint8 A = 255)
+	/** The background of a HUD panel */
+	inline UImage* MakePanelBg(UWidgetTree* Tree, const FName Name, const FLinearColor& Rim = RYStyle::GlassRim)
 	{
-		return FLinearColor::FromSRGBColor(FColor(R, G, B, A));
+		UImage* Img = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+		Img->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, Rim, 12.f, 1.5f));
+		return Img;
 	}
 
-	inline FSlateBrush MakeC2TileBrush(const FLinearColor& FillCol, const FLinearColor& BorderCol, float Radius = 4.f, float BorderW = 1.f)
+	/** A square for an item or a tool; the chosen one has the accent rim */
+	inline FSlateBrush MakeSlotBrush(bool bActive = false)
 	{
-		FSlateBrush B;
-		B.DrawAs = ESlateBrushDrawType::RoundedBox;
-		B.TintColor = FSlateColor(FillCol);
-		B.OutlineSettings.CornerRadii = FVector4(Radius, Radius, Radius, Radius);
-		B.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-		B.OutlineSettings.Width = BorderW;
-		B.OutlineSettings.Color = FSlateColor(BorderCol);
-		B.OutlineSettings.bUseBrushTransparency = false;
-		return B;
+		return FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, bActive ? RYStyle::Accent : RYStyle::GlassRim, 10.f, bActive ? 2.5f : 1.5f);
+	}
+	inline UImage* MakeSlotBg(UWidgetTree* Tree, const FName Name, bool bActive = false)
+	{
+		UImage* Img = Tree->ConstructWidget<UImage>(UImage::StaticClass(), Name);
+		Img->SetBrush(MakeSlotBrush(bActive));
+		return Img;
 	}
 }
 

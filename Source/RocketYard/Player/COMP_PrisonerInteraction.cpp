@@ -3,12 +3,14 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Stamina.h"
 #include "Player/RYFirstPersonHands.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Core/InteractableInterface.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Escape/RocketChair.h"
 #include "Escape/RocketSiteBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -95,8 +97,52 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_UseRocketButton(); // G-53
 		return;
 	}
-	ReachLocally();
-	Server_TryInteract();
+	ERYUse Use;
+	if (!FindUse(Use) && CanPlayBall() && !IsWindowOpen() && (GetHeldBall() || (!Prisoner()->GetCarriedActor() && FindBallForKey())))
+	{
+		Server_TakeBall(); // G-95
+		return;
+	}
+	if (!RYUseKeys::IsHoldKey(Use))
+	{
+		ReachLocally();
+	}
+	Server_TryInteract(false);
+}
+
+bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
+{
+	OutUse = ERYUse::Use;
+	ACH_Prisoner* P = Prisoner();
+	if (Cast<ACaveHopper>(P->GetCarriedActor()))
+	{
+		OutUse = ERYUse::Hold;
+		return true;
+	}
+	if (ARocketChair::CarriedBy(P))
+	{
+		OutUse = ERYUse::Take;
+		return true;
+	}
+	if (ACaveOddity::FindHandsUse(P, OutUse))
+	{
+		return true;
+	}
+	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P))
+	{
+		OutUse = ERYUse::Ride;
+		return true;
+	}
+	FVector Start, End;
+	GetInteractionTrace(Start, End);
+	FHitResult Hit;
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(FindUse), false, P);
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) || !Hit.GetActor() || !Hit.GetActor()->Implements<UInteractableInterface>())
+	{
+		return false;
+	}
+	OutUse = IInteractableInterface::Execute_GetUseKind(Hit.GetActor(), P, Hit);
+	return true;
 }
 
 void UCOMP_PrisonerInteraction::ReachLocally()
@@ -188,10 +234,28 @@ void UCOMP_PrisonerInteraction::Server_UseSeatPaper_Implementation()
 	ADormFixture::UsePaperFromSeat(Prisoner());
 }
 
-void UCOMP_PrisonerInteraction::HandleShove()
+void UCOMP_PrisonerInteraction::HandleHoldKey()
 {
 	if (Prisoner()->IsAdminSpectating() || Prisoner()->bIsTased)
 	{
+		return;
+	}
+	if (ABrakeCart::RiddenBy(Prisoner()))
+	{
+		Server_LeaveCart();
+		return;
+	}
+	if (ATuktuk::RiddenBy(Prisoner()))
+	{
+		Server_LeaveTuktuk();
+		return;
+	}
+	const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
+	ERYUse Use;
+	if (!(Tactile && Tactile->GetActiveStation()) && !Prisoner()->GetHeldFloppingFish() && FindUse(Use) && RYUseKeys::IsHoldKey(Use))
+	{
+		ReachLocally();
+		Server_TryInteract(true);
 		return;
 	}
 	if (Prisoner()->FirstPersonHands && !Prisoner()->IsSeated())
@@ -258,9 +322,18 @@ void UCOMP_PrisonerInteraction::HandleBallPress()
 	{
 		BallChargeStart = GetWorld()->GetTimeSeconds();
 	}
-	else if (FindBallForKey())
+	else if (const ASportsBall* Ball = FindBallForKey(); Ball && Ball->BallType == ESportsBallType::Football)
 	{
-		Server_UseBall();
+		UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
+		if (Energy && !Energy->CanKick())
+		{
+			return;
+		}
+		if (Energy && !Prisoner()->HasAuthority())
+		{
+			Energy->TryConsumeKick(); // foreseen as with a tool swing; the server takes it when the foot meets the ball
+		}
+		Server_KickBall();
 	}
 }
 
@@ -293,13 +366,15 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 	{
 		return FText::GetEmpty();
 	}
+	const FString Key = RYUseKeys::Tag(RYUseKeys::BallKey());
 	if (GetHeldBall())
 	{
-		return FText::FromString(BallChargeStart >= 0.0 ? TEXT("BIRAK VE AT") : TEXT("BASILI TUT: AT"));
+		return FText::FromString(BallChargeStart >= 0.0 ? Key + TEXT(" Birak ve At")
+			: FString::Printf(TEXT("%s Basili Tut: At   -   %s Birak"), *Key, *RYUseKeys::Tag(ERYUse::Take)));
 	}
-	if (const ASportsBall* Ball = FindBallForKey())
+	if (const ASportsBall* Ball = Prisoner()->GetCarriedActor() ? nullptr : FindBallForKey())
 	{
-		return FText::FromString(Ball->BallType == ESportsBallType::Football ? TEXT("GUCLU VUR") : TEXT("TOPU AL"));
+		return RYUseKeys::Line(ERYUse::Take, Ball->BallType == ESportsBallType::Football ? FString::Printf(TEXT("Topu Al   -   %s Guclu Vur"), *Key) : FString(TEXT("Topu Al")));
 	}
 	return FText::GetEmpty();
 }
@@ -365,32 +440,51 @@ void UCOMP_PrisonerInteraction::Server_UntieChair_Implementation()
 	ARocketChair::HandleUntie(Prisoner());
 }
 
-void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
+void UCOMP_PrisonerInteraction::Server_TakeBall_Implementation()
 {
-	// Who: the owner, on his feet with free hands. How far: the server looks for the ball itself. How often: every 0.4 s.
+	// Who: the owner, on his feet, the ball in his hands or nothing. How far: the server looks for the ball itself. How often: every 0.4 s.
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now < NextBallTime || !CanPlayBall() || Prisoner()->GetCarriedActor())
+	if (Now < NextBallTime || !CanPlayBall())
 	{
 		return;
 	}
 	NextBallTime = Now + 0.1;
-	ASportsBall* Ball = ASportsBall::FindInReach(Prisoner(), 70.f);
+	if (GetHeldBall())
+	{
+		NextBallTime = Now + 0.4;
+		Prisoner()->GetCarryComponent()->Server_DropCarriedActor(); // the ball puts itself down (ASportsBall::ServerTick)
+		return;
+	}
+	ASportsBall* Ball = Prisoner()->GetCarriedActor() ? nullptr : ASportsBall::FindInReach(Prisoner(), 70.f);
 	if (!Ball)
 	{
 		return;
 	}
 	NextBallTime = Now + 0.4;
-
-	if (Ball->BallType == ESportsBallType::Basketball)
+	if (Prisoner()->GetEquippedToolSlot() != 0)
 	{
-		if (Prisoner()->GetEquippedToolSlot() != 0)
-		{
-			Prisoner()->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
-		}
-		Prisoner()->GetCarryComponent()->AttachCheckedActor(Ball);
-		BallHeldSince = Now;
+		Prisoner()->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
+	}
+	Prisoner()->GetCarryComponent()->AttachCheckedActor(Ball);
+	BallHeldSince = Now;
+}
+
+void UCOMP_PrisonerInteraction::Server_KickBall_Implementation()
+{
+	// Who: the owner, on his feet with free hands and energy left. How far: the server looks for the ball itself. How often: every 0.4 s.
+	const double Now = GetWorld()->GetTimeSeconds();
+	const UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
+	if (Now < NextBallTime || !CanPlayBall() || Prisoner()->GetCarriedActor() || (Energy && !Energy->CanKick()))
+	{
 		return;
 	}
+	NextBallTime = Now + 0.1;
+	ASportsBall* Ball = ASportsBall::FindInReach(Prisoner(), 70.f);
+	if (!Ball || Ball->BallType != ESportsBallType::Football)
+	{
+		return;
+	}
+	NextBallTime = Now + 0.4;
 
 	Multicast_PlayBallAnim(true);
 	TWeakObjectPtr<ASportsBall> WeakBall(Ball);
@@ -399,7 +493,12 @@ void UCOMP_PrisonerInteraction::Server_UseBall_Implementation()
 		ASportsBall* Target = WeakBall.Get();
 		if (Target && CanPlayBall() && FVector::Dist2D(Target->GetActorLocation(), Prisoner()->GetActorLocation()) < Target->Reach + 120.f)
 		{
-			Target->Kick(Prisoner());
+			// G-95: the foot has met the ball, so it costs energy; a kick into the air costs none
+			UCOMP_Stamina* Stamina = Prisoner()->GetStaminaComponent();
+			if (!Stamina || Stamina->TryConsumeKick())
+			{
+				Target->Kick(Prisoner());
+			}
 		}
 	}), FMath::Max(0.02f, KickDelay), false);
 }
@@ -450,11 +549,18 @@ void UCOMP_PrisonerInteraction::Server_UseRocketButton_Implementation()
 	}
 }
 
-void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation()
+void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 {
 	if (!Prisoner()->FirstPersonCamera || Prisoner()->bIsTased)
 	{
 		return;
+	}
+	// G-94. Who: only the caller's own body. How far: the server's own trace, seat and hands (FindUse), nothing from the client but
+	// the key. How often: every thing below keeps its own clock.
+	ERYUse Use;
+	if (FindUse(Use) && RYUseKeys::IsHoldKey(Use) != bHoldKey)
+	{
+		return; // the wrong key for it
 	}
 
 	if (ACaveHopper* Hopper = Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))

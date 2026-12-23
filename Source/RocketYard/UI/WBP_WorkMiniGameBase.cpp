@@ -26,7 +26,7 @@ TSharedRef<SWidget> UWBP_WorkMiniGameBase::RebuildWidget()
 
 void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 {
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(520.f, 290.f), RYStyle::Accent);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(520.f, 290.f));
 	if (!Box)
 	{
 		return;
@@ -67,7 +67,7 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 	}
 
 	NeedleBorder = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("NeedleBorder"));
-	NeedleBorder->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(FLinearColor(0.97f, 0.95f, 0.90f, 1.f), FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f));
+	NeedleBorder->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::TextMain, FLinearColor(0.f, 0.f, 0.f, 0.80f), 3.f, 1.5f));
 	NeedleBorder->SetBrushColor(FLinearColor::White);
 	if (UCanvasPanelSlot* NSlot = TrackCanvas->AddChildToCanvas(NeedleBorder))
 	{
@@ -75,13 +75,13 @@ void UWBP_WorkMiniGameBase::BuildDefaultLayout()
 		NSlot->SetSize(FVector2D(10.f, 40.f));
 	}
 
-	FRocketYardUIBuilder::AddToVBox(Box, TrackSizer, 10.f);
+	FRocketYardUIBuilder::AddToVBox(Box, TrackSizer, 10.f, HAlign_Center);
 
 	Txt_Feedback = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Feedback"), TEXT("[SPACE] veya [SOL TIK] ile yesilde vur  |  [ESC] Cikis"), 13, RYStyle::TextDim);
 	Txt_Feedback->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(Box, Txt_Feedback, 6.f);
 
-	Btn_ActionHit = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR!  [SPACE / TIKLA]"), RYStyle::Good);
+	Btn_ActionHit = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_ActionHit"), TEXT("VUR!  [SPACE / TIKLA]"), RYStyle::GoodFill);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_ActionHit, 6.f);
 }
 

@@ -264,5 +264,5 @@ FText AXRayFuseBox::GetInteractPrompt_Implementation() const
 	{
 		return FText::FromString(FString::Printf(TEXT("Sigorta Hazirlaniyor (%dsn)"), FMath::CeilToInt(RemainingCooldown)));
 	}
-	return FText::FromString(TEXT("Sigortayi Indir (X-Ray Kapat)"));
+	return FText::FromString(TEXT("[E] Sigortayi Indir (X-Ray Kapat)"));
 }

@@ -55,7 +55,7 @@ def look(k, target):
 
 
 def use(k):
-    unreal.RYTestLibrary.call_later(T.pawn(k).get_interaction_component(), "Server_TryInteract", 0.0)
+    unreal.RYTestLibrary.press_use_key(T.pawn(k).get_interaction_component())
 
 
 def held(k):
@@ -114,6 +114,13 @@ def s_race():
 
 
 def s_grab():
+    for k in (0, 1):
+        cam = srv(k).get_editor_property("first_person_camera")
+        eye, way = cam.get_world_location(), srv(k).get_base_aim_rotation().get_forward_vector()
+        hit = unreal.SystemLibrary.line_trace_single(T.world(0), eye, eye + way * 300, unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [srv(k)], unreal.DrawDebugTrace.NONE, True)
+        a = hit.to_tuple()[9] if hit else None
+        T.log("%s aims at %s, the log is %s, %.0f cm away, he moves %.0f cm/s" % (("host", "guest")[k], a.get_name() if a else None, S["race"].get_name(),
+              eye.distance(S["race"].get_actor_location()), srv(k).get_velocity().length()))
     use(1)
     use(0)
 
@@ -129,7 +136,16 @@ def s_drop():
     look(S["who"], srv(S["who"]).get_actor_location() + srv(S["who"]).get_actor_forward_vector() * 120 + V(0, 0, -90))
 
 
+def came_to_rest():
+    # still for 15 frames: in the hands and in the first frame after them it does not move either
+    v = S["race"].get_velocity().length()
+    S.setdefault("fall", []).append(round(v))
+    S["still"] = S.get("still", 0) + 1 if held(S["who"]) is None and v < 1 else 0
+    return S["still"] >= 15
+
+
 def c_drop():
+    T.log("speed after the key: %s" % S.get("fall"))
     p = S["race"]
     T.check("put down on the road it lies still before him", held(S["who"]) is None and p.get_velocity().length() < 5 and p.get_attach_parent_actor() is None, str(p.get_actor_location()))
     for n, c in (("Hay", 8), ("Fish", 5), ("Stone", 6), ("Wood", 7), ("Mackerel", 0)):
@@ -230,6 +246,6 @@ def c_gut():
 
 T.run("g89_goods", [
     (2.5, s_place), (0.8, s_stand), (0.9, s_give), (0.9, c_give), (0.4, lambda: use(1)), (0.7, c_on_bed), (0.8, s_race), (0.4, s_grab), (0.7, c_race), (0.3, s_drop),
-    (0.4, lambda: use(S["who"])), ("until", 5, lambda: S["race"].get_velocity().length() < 1, "the log came to rest"), (0.1, c_drop), (0.8, c_load), (0.8, s_top), (0.4, lambda: use(1)), (0.7, c_top), (0.4, lambda: use(1)), (0.7, c_board), (0.8, s_cab),
+    (0.4, lambda: use(S["who"])), ("until", 5, came_to_rest, "the log left the hands and came to rest"), (0.1, c_drop), (0.8, c_load), (0.8, s_top), (0.4, lambda: use(1)), (0.7, c_top), (0.4, lambda: use(1)), (0.7, c_board), (0.8, s_cab),
     (0.4, lambda: use(1)), (0.7, s_drive), ("until", 12, d_drive, "drive"), (0.2, c_drive), (0.8, s_box), (0.9, s_box_give), (0.8, lambda: use(0)), (0.8, c_box),
     (0.6, s_gut), (0.7, s_gut2), (0.8, c_gut)])

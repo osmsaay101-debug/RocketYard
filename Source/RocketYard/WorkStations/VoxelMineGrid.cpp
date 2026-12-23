@@ -1878,7 +1878,7 @@ ERYHandGesture AVoxelMineGrid::GetHandGesture_Implementation(APawn* Who, const F
 
 FText AVoxelMineGrid::GetInteractPrompt_Implementation() const
 {
-	return FText::FromString(TEXT("ISKELET KUR"));
+	return FText::FromString(TEXT("[E] ISKELET KUR"));
 }
 
 bool AVoxelMineGrid::IsGhostSupportComponent(const UPrimitiveComponent* Comp) const

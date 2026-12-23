@@ -4,6 +4,7 @@
 #include "Blueprint/UserWidget.h"
 #include "Core/RocketYardTypes.h"
 #include "UI/RYTextCache.h"
+#include "UI/RocketYardUIBuilder.h"
 #include "WBP_MainHUDBase.generated.h"
 
 class UBorder;
@@ -303,8 +304,8 @@ private:
 	void BuildLayout_DragGhost(class UCanvasPanel* Canvas);
 	void BuildLayout_PauseAndSettings(class UCanvasPanel* Canvas);
 	void BuildLayout_UpgradeWindow(class UCanvasPanel* Canvas);
-	class UOverlay* WrapInRivetedPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, UTexture2D* PanelTex);
-	UButton* MakeBrassActionBtn(const FName BtnName, const TCHAR* LabelStr, int32 FontSz, float MinH, TObjectPtr<UTextBlock>* OutLblPtr = nullptr);
+	/** Content on a HUD panel ("<Prefix>_Ov", its background "<Prefix>_Bg") */
+	class UOverlay* WrapInPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, const FLinearColor& Rim = RYStyle::GlassRim);
 	void LoadConceptCAssets();
 	void RefreshAllFromIslandState();
 
@@ -435,11 +436,11 @@ private:
 	int32 SplitSelectedQuantity = 1;
 	FInventoryItemData SplitSourceItemData;
 
-	// Concept C UI Widgets
+	// HUD widgets
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CrosshairDot;
 
-	// Concept C Center Radial Progress Ring
+	// Center radial Progress Ring
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> RadialProgressRoot;
 
@@ -452,14 +453,14 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_RadialProgressLabel;
 
-	// Concept C Red Hazard-Striped Warning Stamp
+	// Warning stamp
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> HazardStampRoot;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_HazardStamp;
 
-	// Concept A Riveted [E] Interaction Card beside Crosshair
+	// Prompt card beside the crosshair
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> InteractCardRoot;
 
@@ -480,6 +481,8 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_InteractKeyLabel;
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> InteractKeyBox;
 
 	// F2-02: top-right island status panel. Quota rows are built from GameState's DailyQuotas (DT_DailyQuotas).
 	UPROPERTY(Transient)
@@ -508,7 +511,7 @@ private:
 	void RebuildQuotaRows(const TArray<FResourceQuotaEntry>& Quotas);
 	void RefreshNightBoatLine();
 
-	// Concept C Rising Loot Pop-up above [TAB]
+	// Rising Loot Pop-up above [TAB]
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> LootPopRoot;
 
@@ -518,7 +521,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_LootPopQty;
 
-	// Concept C Fishing Medium-Speed Tension Dial
+	// Fishing Tension Dial
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> FishingGaugeRoot;
 
@@ -640,25 +643,6 @@ private:
 	TObjectPtr<UTextBlock> Txt_PauseStatStash;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_UI_PauseCardBg;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_UI_PauseDivider;
-
-	// Concept 2 Industrial Steel & Glass Textures
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_C2_SteelPanel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_C2_SubFrame;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_C2_TealHeader;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_C2_CrimsonHeader;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_SettingsQuality;
 
 	UPROPERTY(Transient)
@@ -682,7 +666,7 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<USlider> Slider_SettingsVolume;
 
-	// Loaded Concept C Assets
+	// Loaded textures
 	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Mat_DualRing;
 
@@ -756,18 +740,6 @@ private:
 	TObjectPtr<UTextBlock> Txt_UpgActionLabel;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_RingFrame;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_RivetedPanel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_HazardStamp;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_KeycapE;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconBackpack;
 
 	UPROPERTY(Transient)
@@ -793,18 +765,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconBolt;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_SlotIdle;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_SlotActive;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_SlotLegal;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_PocketContraband;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconPickAxe;
@@ -850,18 +810,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconMetalSupport;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_IB_PanelFrame;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_IB_HeaderSteel;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_IB_HeaderCrimson;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_IB_TabPlate;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconSafe;

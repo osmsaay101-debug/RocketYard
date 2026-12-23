@@ -2,6 +2,7 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "Core/RYUseKeys.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
@@ -43,7 +44,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	if (APlayerController* PC = GetOwningPlayer())
 	{
-		// Concept A Riveted [E] Interact Card Trace (or Held Flopping Fish double-slap prompt!)
+		// The prompt card (or Held Flopping Fish double-slap prompt!)
 		if (InteractCardRoot && Txt_InteractPrompt)
 		{
 			bool bShowPrompt = false;
@@ -57,7 +58,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (ACaughtSeaActor* HeldFish = MyPrisoner->GetHeldFloppingFish())
 				{
 					const int32 DoneSlaps = 2 - HeldFish->GetSlapsRemaining();
-					RawPrompt = FText::FromString(FString::Printf(TEXT("BALIGI TOKATLA (%d/2)"), DoneSlaps));
+					RawPrompt = FText::FromString(FString::Printf(TEXT("[E] BALIGI TOKATLA (%d/2)"), DoneSlaps));
 					bShowPrompt = true;
 					bForceBarOnly = true;
 					MatProgress = static_cast<float>(DoneSlaps) / 2.f;
@@ -203,8 +204,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// G-31: a ball in the hands or at the feet; its key is [G]
-			bool bBallPrompt = false;
+			// G-31: a ball in the hands or at the feet
 			const UCOMP_PrisonerInteraction* Hands = TactilePrisoner ? TactilePrisoner->GetInteractionComponent() : nullptr;
 			if (Hands && !bIsInventoryOpen && !bWorkingStation && (!bShowPrompt || Hands->GetBallCharge() > 0.f))
 			{
@@ -212,23 +212,21 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (!BallPrompt.IsEmpty())
 				{
 					RawPrompt = BallPrompt;
-					bShowPrompt = bBallPrompt = true;
+					bShowPrompt = true;
 					bShowMatRow = false;
 					MatProgress = Hands->GetBallCharge();
 					bForceBarOnly = MatProgress > 0.f;
 				}
 			}
-			if (Txt_InteractKeyLabel)
-			{
-				HudTexts.Set(Txt_InteractKeyLabel, bBallPrompt ? TEXT("G") : TEXT("E"));
-			}
-
 			if (bShowPrompt)
 			{
 				FString TitleStr = RawPrompt.ToString().TrimStartAndEnd();
-				if (TitleStr.StartsWith(TEXT("[E] ")))
+				// G-94: the key cap shows the key the prompt names; one without a key ("Koltuklar Dolu") has no cap
+				const FString Key = RYUseKeys::TakeKeyOff(TitleStr);
+				if (Txt_InteractKeyLabel && InteractKeyBox)
 				{
-					TitleStr = TitleStr.Mid(4);
+					HudTexts.Set(Txt_InteractKeyLabel, Key.ToUpper());
+					InteractKeyBox->SetVisibility(Key.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::HitTestInvisible);
 				}
 				HudTexts.Set(Txt_InteractPrompt, TitleStr.ToUpper());
 			}
@@ -244,7 +242,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			InteractCardRoot->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
-		// Concept C Modern Speedometer Fishing Tension Dial while pulling a catch
+		// Fishing Tension Dial while pulling a catch
 		if (FishingGaugeRoot)
 		{
 			bool bShowFishing = false;
@@ -424,29 +422,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					const bool bActive = (Idx == 3) ? bHeadlampOn : (ToolSlot == (Idx + 1));
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
-						BgImg->SetColorAndOpacity(bActive ? FLinearColor(1.f, 0.88f, 0.55f, 1.f) : FLinearColor::White);
+						BgImg->SetBrush(MakeSlotBrush(bActive));
 					}
 					if (HotbarSlotBorders.IsValidIndex(Idx) && HotbarSlotBorders[Idx])
 					{
-						FSlateBrush KB;
-						KB.DrawAs = ESlateBrushDrawType::RoundedBox;
-						KB.TintColor = FSlateColor(bActive
-							? FLinearColor::FromSRGBColor(FColor(218, 170, 56, 255))
-							: FLinearColor::FromSRGBColor(FColor(36, 40, 44, 245)));
-						KB.OutlineSettings.CornerRadii = FVector4(3.f, 3.f, 3.f, 3.f);
-						KB.OutlineSettings.RoundingType = ESlateBrushRoundingType::FixedRadius;
-						KB.OutlineSettings.Width = 1.f;
-						KB.OutlineSettings.Color = FSlateColor(bActive
-							? FLinearColor::FromSRGBColor(FColor(110, 80, 24, 255))
-							: FLinearColor::FromSRGBColor(FColor(92, 96, 102, 245)));
-						KB.OutlineSettings.bUseBrushTransparency = false;
-						HotbarSlotBorders[Idx]->SetBrush(KB);
-						if (UTextBlock* Kt = Cast<UTextBlock>(HotbarSlotBorders[Idx]->GetContent()))
-						{
-							Kt->SetColorAndOpacity(FSlateColor(bActive
-								? FLinearColor::FromSRGBColor(FColor(24, 20, 14, 255))
-								: Col_WarmCream));
-						}
+						FRocketYardUIBuilder::SetKeyCapLit(HotbarSlotBorders[Idx], bActive, 1.f);
 					}
 				}
 			}

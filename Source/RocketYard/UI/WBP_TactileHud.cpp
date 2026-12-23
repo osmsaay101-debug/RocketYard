@@ -763,12 +763,21 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 	Animate(InDeltaTime);
 }
 
+void UWBP_TactileHud::ShowForShot(const FRYTactileHudState& State)
+{
+	PolledState = State;
+	bWantVisible = true;
+	PollTimer = 60.f;
+	ApplyState();
+	PaintTone(StripTarget);
+	Animate(1.f);
+}
+
 void UWBP_TactileHud::PaintTone(const FLinearColor& Color)
 {
 	StripShown = Color;
 	Strip->SetBrushColor(Color);
 	ProgressFill->SetBrushColor(Color);
-	Panel->SetBrush(FRocketYardUIBuilder::MakeRoundedBrush(RYStyle::GlassFill, RYStyle::WithAlpha(Color, 0.22f), 12.f, 1.f));
 }
 
 void UWBP_TactileHud::Animate(float Dt)

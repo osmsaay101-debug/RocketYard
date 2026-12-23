@@ -15,9 +15,8 @@ class UStaticMeshComponent;
 UENUM(BlueprintType)
 enum class ESportsBallType : uint8
 {
-	/** Pushed along by the body, [G] kicks it hard */
+	/** Pushed along by the body, [G] kicks it hard. [E] picks up either ball; hold [G] and let go to throw it where you look (G-95) */
 	Football,
-	/** [G] picks it up; hold [G] and let go to throw it where you look */
 	Basketball
 };
 

@@ -21,7 +21,7 @@ TSharedRef<SWidget> UWBP_RocketLaunchConfirm::RebuildWidget()
 void UWBP_RocketLaunchConfirm::BuildLayout()
 {
 	// Red accent: this is the point of no return
-	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredGlassModal(WidgetTree, FVector2D(503.f, 327.f), RYStyle::Bad);
+	UVerticalBox* Box = FRocketYardUIBuilder::AddCenteredModal(WidgetTree, FVector2D(503.f, 327.f));
 	if (!Box)
 	{
 		return;
@@ -40,9 +40,9 @@ void UWBP_RocketLaunchConfirm::BuildLayout()
 	Warning->SetAutoWrapText(true);
 	FRocketYardUIBuilder::AddToVBox(Box, Warning, 10.f);
 
-	Btn_Yes = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_Yes"), TEXT("[E] EVET, KALKIS!"), RYStyle::Bad);
+	Btn_Yes = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_Yes"), TEXT("[E] EVET, KALKIS!"), RYStyle::Accent);
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_Yes, 5.f);
-	Btn_No = FRocketYardUIBuilder::MakeGlassButton(WidgetTree, TEXT("Btn_No"), TEXT("[ESC] VAZGEC"), RYStyle::TextDim);
+	Btn_No = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_No"), TEXT("[ESC] VAZGEC"));
 	FRocketYardUIBuilder::AddToVBox(Box, Btn_No, 4.f);
 }
 

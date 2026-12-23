@@ -110,9 +110,14 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Economy")
 	void AddDailyQuotaProgress(int32 Amount);
 
-	/** How much of a delivered item today's quota still needs (0 for items it does not ask for) */
+	/** How much of a delivered item today's quota still needs (0 for items it does not ask for).
+	 *  G-80: 0 at night too, the day has been counted: what comes now waits for tomorrow's quota */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
 	int32 GetRemainingQuota(FName ItemId) const;
+
+	/** G-80: the quota asks for this item at all, full or not */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
+	bool IsQuotaItem(FName ItemId) const;
 
 	/** Paid to every prisoner when the daily quota is complete at nightfall */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Economy")

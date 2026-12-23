@@ -20,15 +20,7 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 		Mat_ItemPreview3D = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/IronBrass/M_UI_ItemPreview3D.M_UI_ItemPreview3D"));
 	}
 	if (!Tex_IB_UpgradeBackdrop) Tex_IB_UpgradeBackdrop = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_UpgradeBackdrop.T_UI_IB_UpgradeBackdrop"));
-	if (!Tex_IB_PanelFrame)     Tex_IB_PanelFrame     = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_PanelFrame.T_UI_IB_PanelFrame"));
-	if (!Tex_IB_HeaderSteel)    Tex_IB_HeaderSteel    = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_HeaderSteel.T_UI_IB_HeaderSteel"));
-	if (!Tex_IB_HeaderCrimson)  Tex_IB_HeaderCrimson  = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_HeaderCrimson.T_UI_IB_HeaderCrimson"));
-	if (!Tex_IB_TabPlate)       Tex_IB_TabPlate       = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_TabPlate.T_UI_IB_TabPlate"));
 	if (!Tex_IconSafe)          Tex_IconSafe          = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Safe.T_Icon_IB_Safe"));
-	if (!Tex_RingFrame)         Tex_RingFrame         = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_HUD_RingFrame.T_HUD_RingFrame"));
-	if (!Tex_RivetedPanel)      Tex_RivetedPanel      = Tex_IB_PanelFrame ? Tex_IB_PanelFrame.Get() : LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_RivetedPanel.T_UI_RivetedPanel"));
-	if (!Tex_HazardStamp)       Tex_HazardStamp       = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_HazardStamp.T_UI_HazardStamp"));
-	if (!Tex_KeycapE)           Tex_KeycapE           = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_KeycapE.T_UI_IB_KeycapE"));
 	if (!Tex_IconBackpack)      Tex_IconBackpack      = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Backpack.T_Icon_IB_Backpack"));
 	if (!Tex_IconTallow)        Tex_IconTallow        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Tallow.T_Icon_IB_Tallow"));
 	if (!Tex_IconYellowBoot)    Tex_IconYellowBoot    = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_YellowBoot.T_Icon_IB_YellowBoot"));
@@ -36,18 +28,8 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_IconFishMeat)      Tex_IconFishMeat      = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Fish.T_Icon_IB_Fish"));
 	if (!Tex_UI_FishDialFrame)  Tex_UI_FishDialFrame  = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialFrame.T_UI_FishDialFrame"));
 	if (!Tex_UI_FishDialNeedle) Tex_UI_FishDialNeedle = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialNeedle.T_UI_FishDialNeedle"));
-	if (!Tex_UI_PauseCardBg)    Tex_UI_PauseCardBg    = Tex_IB_PanelFrame ? Tex_IB_PanelFrame.Get() : LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_PauseCardBg.T_UI_PauseCardBg"));
-	if (!Tex_UI_PauseDivider)   Tex_UI_PauseDivider   = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_PauseDivider.T_UI_PauseDivider"));
-	if (!Tex_C2_SteelPanel)     Tex_C2_SteelPanel     = Tex_IB_PanelFrame;
-	if (!Tex_C2_SubFrame)       Tex_C2_SubFrame       = Tex_IB_PanelFrame;
-	if (!Tex_C2_TealHeader)     Tex_C2_TealHeader     = Tex_IB_HeaderSteel;
-	if (!Tex_C2_CrimsonHeader)  Tex_C2_CrimsonHeader  = Tex_IB_HeaderCrimson;
 	if (!Tex_IconHeart)         Tex_IconHeart         = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Heart.T_Icon_IB_Heart"));
 	if (!Tex_IconBolt)          Tex_IconBolt          = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Bolt.T_Icon_IB_Bolt"));
-	if (!Tex_SlotIdle)        Tex_SlotIdle        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotIdle.T_UI_IB_SlotIdle"));
-	if (!Tex_SlotActive)        Tex_SlotActive        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotActive.T_UI_IB_SlotActive"));
-	if (!Tex_SlotLegal)         Tex_SlotLegal         = Tex_SlotIdle;
-	if (!Tex_PocketContraband)  Tex_PocketContraband  = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotSecret.T_UI_IB_SlotSecret"));
 	if (!Tex_IconPickAxe)       Tex_IconPickAxe       = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_PickAxe.T_Icon_IB_PickAxe"));
 	if (!Tex_IconAxe)           Tex_IconAxe           = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Axe.T_Icon_IB_Axe"));
 	if (!Tex_IconBasket)        Tex_IconBasket        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_CornBasket.T_Icon_IB_CornBasket"));
@@ -118,21 +100,10 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	BuildLayout_Feedback(Canvas);           // WBP_MainHUD_Feedback.cpp (drawn under the rest by z-order)
 }
 
-UOverlay* UWBP_MainHUDBase::WrapInRivetedPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, UTexture2D* PanelTex)
+UOverlay* UWBP_MainHUDBase::WrapInPanel(const FString& Prefix, UWidget* Content, FMargin ContentPadding, const FLinearColor& Rim)
 {
 	UOverlay* Ov = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("%s_Ov"), *Prefix));
-	UTexture2D* UseTex = PanelTex ? PanelTex : (Tex_IB_PanelFrame ? Tex_IB_PanelFrame.Get() : Tex_RivetedPanel.Get());
-	UImage* Bg = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("%s_Bg"), *Prefix));
-	if (UseTex)
-	{
-		FSlateBrush Brush;
-		Brush.SetResourceObject(UseTex);
-		Brush.DrawAs = ESlateBrushDrawType::Box;
-		Brush.Margin = FMargin(0.18f, 0.24f);
-		// Compact 9-slice reference size so panels hug their content tightly while keeping crisp brass corners!
-		Brush.ImageSize = FVector2D(104.f, 54.f);
-		Bg->SetBrush(Brush);
-	}
+	UImage* Bg = MakePanelBg(WidgetTree, *FString::Printf(TEXT("%s_Bg"), *Prefix), Rim);
 	if (UOverlaySlot* S = Ov->AddChildToOverlay(Bg))
 	{
 		S->SetHorizontalAlignment(HAlign_Fill);
@@ -145,41 +116,6 @@ UOverlay* UWBP_MainHUDBase::WrapInRivetedPanel(const FString& Prefix, UWidget* C
 		C->SetPadding(ContentPadding);
 	}
 	return Ov;
-}
-
-UButton* UWBP_MainHUDBase::MakeBrassActionBtn(const FName BtnName, const TCHAR* LabelStr, int32 FontSz, float MinH, TObjectPtr<UTextBlock>* OutLblPtr)
-{
-	UButton* B = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), BtnName);
-	FButtonStyle St = B->GetStyle();
-	if (Tex_KeycapE)
-	{
-		auto MakeBrassBrush = [&](FColor Tint)
-		{
-			FSlateBrush Br;
-			Br.SetResourceObject(Tex_KeycapE);
-			Br.DrawAs = ESlateBrushDrawType::Box;
-			Br.Margin = FMargin(0.24f);
-			Br.ImageSize = FVector2D(128.f, MinH);
-			Br.TintColor = FSlateColor(FLinearColor::FromSRGBColor(Tint));
-			return Br;
-		};
-		St.SetNormal(MakeBrassBrush(FColor(232, 212, 168, 255)));
-		St.SetHovered(MakeBrassBrush(FColor(255, 240, 196, 255)));
-		St.SetPressed(MakeBrassBrush(FColor(186, 162, 118, 255)));
-	}
-	B->SetStyle(St);
-	B->SetBackgroundColor(FLinearColor::White);
-	UTextBlock* Lbl = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Lbl"), *BtnName.ToString()), LabelStr, FontSz, SRGB(24, 18, 10, 255));
-	Lbl->SetJustification(ETextJustify::Center);
-	Lbl->SetShadowOffset(FVector2D(0.f, 0.f));
-	if (OutLblPtr) { *OutLblPtr = Lbl; }
-	if (UButtonSlot* BS = Cast<UButtonSlot>(B->AddChild(Lbl)))
-	{
-		BS->SetHorizontalAlignment(HAlign_Center);
-		BS->SetVerticalAlignment(VAlign_Center);
-		BS->SetPadding(FMargin(22.f, 8.f));
-	}
-	return B;
 }
 
 void UWBP_MainHUDBase::NativeConstruct()

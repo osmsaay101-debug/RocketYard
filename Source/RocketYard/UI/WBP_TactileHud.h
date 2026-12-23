@@ -108,6 +108,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|TactileHud")
 	int32 GetPollCount() const { return PollCount; }
 
+	/** For pictures of the panel (G-93): shows this state at once, without a player */
+	void ShowForShot(const FRYTactileHudState& State);
+
 	/** Max meters and controls the panel has room for */
 	static constexpr int32 MaxMeters = 3;
 	static constexpr int32 MaxControls = 6;

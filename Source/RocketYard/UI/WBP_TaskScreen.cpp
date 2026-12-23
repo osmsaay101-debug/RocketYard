@@ -12,6 +12,7 @@
 #include "Tasks/Task.h"
 #include "TextureResource.h"
 #include "UI/PC_PrisonerController_K2.h"
+#include "UI/RocketYardUIBuilder.h"
 
 namespace
 {
@@ -307,11 +308,11 @@ int32 UWBP_TaskScreen::NativePaint(const FPaintArgs& Args, const FGeometry& Allo
 			&PictureBrush, ESlateDrawEffect::PreMultipliedAlpha, FLinearColor(Ease, Ease, Ease, Ease));
 	}
 	// the key line
-	const FSlateFontInfo Font = FCoreStyle::GetDefaultFontStyle("Bold", FMath::Max(8, FMath::RoundToInt(14.0 * Unit)));
+	const FSlateFontInfo Font = FRocketYardUIBuilder::GameFont(FMath::Max(8, FMath::RoundToInt(14.0 * Unit)));
 	const FText Line = INVTEXT("[E] / [Esc]  B\u0131rak");
 	FSlateDrawElement::MakeText(OutDrawElements, ++LayerId,
 		AllottedGeometry.ToPaintGeometry(FVector2f(300.f * Unit, 24.f * Unit), FSlateLayoutTransform(FVector2f(Pos.X + 338.0 * Unit, Pos.Y + 564.0 * Unit))),
-		Line, Font, ESlateDrawEffect::None, FLinearColor(0.91f, 0.88f, 0.82f, 0.7f * Ease));
+		Line, Font, ESlateDrawEffect::None, RYStyle::WithAlpha(RYStyle::TextMain, Ease));
 	return LayerId;
 }
 
