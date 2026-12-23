@@ -2699,14 +2699,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Bugün 12 göz normal sepet, 9 göz gizli zula var.
   - **Yapılacak:** Normal sepet kalkar. Oyuncuda yalnızca kaçak eşya alan 5 gözlük bir bel çantası kalır.
   - **Karar gerekli (kullanıcı):**
-    - [ ] Balık, et ve metal gibi normal eşyalar nerede duracak?
-    - [ ] Alet geliştirme bugün çantadaki odun ve metalle ödeniyor; yerine ne geçecek?
-    - [ ] Kaçak eşyayı içi doldurulmuş balıkta saklama bugün normal sepeti kullanıyor; kalacak mı?
+    - [x] Balık, et ve metal gibi normal eşyalar nerede duracak? → Tuktukta (G-79). (2026-12-23)
+    - [x] Alet geliştirme bugün çantadaki odun ve metalle ödeniyor; yerine ne geçecek? → Yalnızca para. (2026-12-23)
+    - [x] Kaçak eşyayı içi doldurulmuş balıkta saklama bugün normal sepeti kullanıyor; kalacak mı? → Hayır, kalkıyor. (2026-12-23)
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
     - [ ] Çanta 5 göz ve normal eşya almıyor.
     - [ ] Eski kayıt açılınca eşyalar kaybolmuyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Alet geliştirme yalnız parayla (`DT_ToolUpgrades`: 100, 250, 500, 900) ve balığa saklama kalktı; eski kayıttaki dolu balığın içindeki kaçak eşya zulaya çıkıyor. İkisi `Tools/Tests/test_g77_money_fish.py` ile iki oyunculu denendi. 5 gözlü çanta kaldı: normal sepet, tuktuk (G-79) ve mısır sepeti (G-78) olmadan kaldırılamıyor.
 
 - [ ] **G-78** Mısır tarlası: kulübeden sepet alınır, mısır sepete dolar
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Player/COMP_PrisonerCarry.*`, `Content/Art/MapOverhaul/Farm`, `Map_Island_Main` (yalnız Kişi 3).
@@ -2722,7 +2723,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Adada araç yok; odun ve mısır çantada taşınıyor.
   - **Yapılacak:**
     1. Sürülebilen, detaylı bir tuktuk modeli.
-    2. Kasasına mısır sepetleri ve odunlar konur, kota yerine onunla götürülür. Yük fizikle değil, kasadaki yerine oturarak taşınır (`GEMINI.md` 4. kural).
+    2. Kasasına mısır sepetleri ve odunlar konur, kota yerine onunla götürülür. Balık, et ve metal gibi diğer normal eşyalar da kasada durur (kullanıcı kararı, 2026-12-23, G-77). Yük fizikle değil, kasadaki yerine oturarak taşınır (`GEMINI.md` 4. kural).
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
     - [ ] Tuktuk boş ve yüklü hâliyle resimlerde düzgün; kare süresi önce ve sonra ölçüldü.
