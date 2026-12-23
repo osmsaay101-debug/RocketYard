@@ -2934,6 +2934,54 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Not: 1–5. seviye: yeşil bant ±%18, 22, 26, 30, 34; nadir av (altın kolye) %10, 19, 28, 37, 46 (seviye başına 20.000 örnekle sayıldı); çekme hızı %100, 118, 136, 154, 172 (kıyıya en az 3,7 sn'den 2,2 sn'ye).
   - Not: Av başına ortalama değer 57 dolardan 146 dolara çıkıyor, çünkü kolye 280 dolar. Fazla gelirse `DT_ToolUpgrades` içindeki `RareMore` düşürülür.
 
+- [ ] **G-93** Bütün paneller, etkileşim yazıları ve uyarılar ayarlar ekranının temasında — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-93-ortak-tema
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/RocketYardUIBuilder.*`, `UI/WBP_SettingsPanel.cpp`, `UI/WBP_MainHUD*`, `UI/WBP_TactileHud.cpp` ve öbür `UI/WBP_*` ekranları.
+  - **Sorun:** Ayarlar ekranı ile oyun içi paneller ayrı görünümde: kiminde perçinli metal doku, kiminde pirinç düğme, kiminde koyu cam var. Renkler dosya dosya elle yazılmış. Etkileşim kartı ve üstteki uyarı yazıları da uymuyor.
+  - **Yapılacak:** Ayarlar ekranının renkleri, köşeleri ve düğmeleri tek ortak stile taşınsın; bütün ekranlar oradan okusun. Etkileşim kartı, uyarı yazıları ve göstergeler de aynı stilden geçsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Bütün ekranların listesi yazıldı: hangisi uyuyordu, hangisi temaya geçti.
+    - [ ] Ekranların önce ve sonra resimleri gözle kontrol edildi.
+    - [ ] Oyunda denendi (kullanıcı).
+
+- [ ] **G-94** Tuşlar: eline alma [E], araca binme ve sepet tutma [F] — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/InteractableInterface.h`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD_Tick.cpp`, `WorkStations/Tuktuk.*`, `WorkStations/BrakeCart.*`, `WorkStations/CaveOddity*`.
+  - **Sorun:** Her etkileşim [E] tuşunda. [F] yalnız itme (vurma) için kullanılıyor.
+  - **Yapılacak:** Bir ürünü eline alma [E]; araca binme, vagona binme, sepet ve hazne tutma [F]. Hangi etkileşimin hangi tuşta olduğu tek yerde yazılsın; ekrandaki tuş yazıları, inme ve bırakma tuşları oradan gelsin. Sunucu da yanlış tuşla geleni reddetsin. Kapı, düğme ve satıcılar [E] kalır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Tuş ayrımı tek yerden geliyor; ekrandaki tuş ile çalışan tuş aynı (otomatik test).
+    - [ ] Binme, inme, tutma ve bırakma [F] ile; eline alma [E] ile (otomatik test).
+    - [ ] Oyunda denendi (kullanıcı).
+
+- [ ] **G-95** Futbol topu ele alınabilsin, topa vurmak enerji harcasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-94-e-f-tuslari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Props/SportsBall.*`, `Player/COMP_PrisonerInteraction.*`, `Player/COMP_Stamina.*`.
+  - **Sorun:** Futbol topu yalnız tekmeleniyor, ele alınamıyor. Topa vurmak enerji harcamıyor.
+  - **Yapılacak:** Futbol topu [E] ile ele alınsın, atılabilsin ve bırakılabilsin. Topa vurunca enerjiyi sunucu düşsün; miktar öbür enerji ayarlarının yanında dursun.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Futbol topu [E] ile ele geliyor, vuruş enerji düşürüyor, enerji bitince vurulamıyor (otomatik test).
+    - [ ] Oyunda denendi (kullanıcı).
+
+- [ ] **G-96** Ana menüde "Yeni Oyun" ve "Kayıtlı Oyunlar" — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`, `Core/RY_SaveSubsystem.*`, `Core/GM_PrisonIsland.cpp`.
+  - **Sorun:** Ana menüde yalnız "Devam Et" var. Tek kayıt yeri olduğu için yeni başlanan oyun, ilk sabah eski kaydın üstüne sessizce yazıyor.
+  - **Yapılacak:** Ana menüye iki seçenek eklensin. Yeni oyun eski kaydı sormadan silmesin. Kayıt yoksa "Kayıtlı Oyunlar" seçilemez görünsün.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yeni oyun eski kaydı bozmuyor; eski biçimdeki kayıt açılıyor (otomatik test).
+    - [ ] Kayıt yokken ve varken menünün resmi kontrol edildi.
+    - [ ] Oyunda denendi (kullanıcı).
+
+- [ ] **G-97** Co-op lobi ekranı ayarlar ekranıyla aynı tasarımda — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`.
+  - **Sorun:** Lobi ekranının paneli, düğmeleri ve renkleri ayarlar ekranından farklı.
+  - **Yapılacak:** Lobi, ayarlar ekranının paneli, başlığı, satırları ve düğmeleriyle kurulsun. Lobinin işlevi değişmez.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Önce ve sonra resimleri kontrol edildi; menüden ve oyun içinden açılan hâli aynı tasarımda.
+    - [ ] Oyunda denendi (kullanıcı).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
