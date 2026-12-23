@@ -58,10 +58,10 @@ def present_boat(k):
 
 
 def open_dice(k):
-    """The real path: the player walks to the dealer and presses E; the server opens the screen."""
+    """The real path: the player stands at the table on the casino ship and presses E; the server opens the screen."""
     dealer = first(0, unreal.DiceDealer)
     p = spc(k).get_controlled_pawn()
-    p.set_actor_location(dealer.get_actor_location() + unreal.Vector(120, 160 * k - 80, 100), False, True)  # apart, so they do not push each other
+    p.set_actor_location(dealer.get_actor_transform().transform_location(unreal.Vector(212, 90 * k - 45, 95)), False, True)  # apart, so they do not push each other
     unreal.RYTestLibrary.call_later(dealer, "Interact %s" % spc(k).get_path_name(), 0.1)
 
 
@@ -247,7 +247,8 @@ def fast_boats():
         m.voyage.set_editor_property("arrive_seconds", 0.5)
 
 steps = [(3.0, lambda: immune(True)), (0.1, fast_boats), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier, dice open
-         (2.0, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase"))))]
+         (0.5, T.casino_in), ("until", 10.0, T.casino_moored, "the casino ship is moored"),
+         (1.5, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase"))))]
 for k in (0, 1):
     steps += esc_steps(k)
     steps += two_window_steps(k)

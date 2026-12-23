@@ -4,11 +4,13 @@
 #include "GameFramework/Actor.h"
 #include "CasinoShipBase.generated.h"
 
+class ACasinoGame;
 class UCOMP_BoatVoyage;
 
 /**
  * The map's casino ship (SM_Boat_Casino with its games and gangplank). G-09: it is one of the night's boats; its dice
- * tables (ADiceDealer) stand on board, sail with it and are open while it is moored.
+ * tables (ADiceDealer) and its other games (ACasinoGame: slot machines, wheel, blackjack, roulette) stand on board, sail with
+ * it and are open while it is moored.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API ACasinoShipBase : public AActor
@@ -26,6 +28,8 @@ public:
 
 	/** Every machine: takes the dice tables aboard, each on its own place (ADiceDealer::TableIndex) */
 	void TakeTablesAboard();
+	/** Every machine: one of the other games, on its place in DT_CasinoGames */
+	void TakeAboard(ACasinoGame* Game);
 
 	/** The map has the ship model */
 	bool HasShip() const;

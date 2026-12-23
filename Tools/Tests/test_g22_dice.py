@@ -41,8 +41,9 @@ def set_coins(k, n):
 
 
 def dealer(k):
-    found = T.actors(k, unreal.DiceDealer)
-    return found[0] if found else None
+    """The same one of the two croupiers on both machines"""
+    first = T.actors(0, unreal.DiceDealer)[0].get_actor_location()
+    return min(T.actors(k, unreal.DiceDealer), key=lambda d: (d.get_actor_location() - first).length(), default=None)
 
 
 def tactile(k):
@@ -75,10 +76,12 @@ def roll():
     return r.get_editor_property("roll_id"), [int(f) for f in r.get_editor_property("faces")], r
 
 
-def stand(k, offset):
-    at = dealer(0).get_actor_location() + offset
+def stand(k):
+    """in front of the table, on board: the guest on the croupier's left, the host on his right"""
+    tm = dealer(0).get_actor_transform()
+    at = tm.transform_location(V(212, 45 if k else -45, 95))
     spawn(k).set_actor_location(at, False, True)
-    rot = unreal.MathLibrary.find_look_at_rotation(at + V(0, 0, 64), dealer(0).get_actor_location() + V(0, 0, 90))
+    rot = unreal.MathLibrary.find_look_at_rotation(at + V(0, 0, 64), tm.transform_location(V(60, 0, 95)))
     spc(k).set_control_rotation(rot)
     T.pc(k).set_control_rotation(rot)
 
@@ -88,8 +91,6 @@ def s_start():
     for k in (0, 1):  # night guards must not stun anybody in the middle of a round
         spawn(k).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
     set_coins(1, 200)
-    stand(1, V(120, 80, 100))
-    stand(0, V(-120, 80, 100))
 
 
 def c_day():
@@ -99,8 +100,8 @@ def c_day():
 
 def s_table():
     T.check("it is night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")))
-    stand(1, V(120, 80, 100))
-    stand(0, V(-120, 80, 100))
+    stand(1)
+    stand(0)
     set_coins(1, 200)
 
 
@@ -161,7 +162,7 @@ def c_still_open():
 def c_left():
     T.check("leaving frees the table", station(1) is None and screen(1) is None)
     set_coins(0, 0)
-    stand(0, V(-120, 80, 100))
+    stand(0)
     interact(0)
 
 
@@ -201,7 +202,8 @@ for n in (1, 2, 3):
     ROUNDS += [("until", 30.0, rolled, "round %d rolled" % n), (0.0, c_money(1, n)), (1.9, c_table_dice(n))]
 
 steps = [
-    (3.0, s_start), (0.8, lambda: interact(1)), (1.0, c_day), (1.0, lambda: T.gm().advance_phase()), (1.5, s_table),
+    (3.0, s_start), (0.8, lambda: interact(1)), (1.0, c_day), (1.0, lambda: T.gm().advance_phase()),
+    (1.0, T.casino_in), ("until", 10.0, T.casino_moored, "the casino ship is moored"), (0.8, s_table),
     (0.8, lambda: interact(1)), ("until", 4.0, lambda: screen(1) is not None, "client screen open"), (0.5, c_open), (0.8, c_busy),
     (0.2, s_bot(1)),
 ] + ROUNDS + [

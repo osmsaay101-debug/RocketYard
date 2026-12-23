@@ -1,7 +1,7 @@
 # F2-03 - Messages carry a severity and the HUD shows them as a colour-coded stack (max 3, repeats "xN").
 # Each of the five message kinds of the item is triggered through its real game path on the server,
 # for the host (player 0) and for the client (player 1), and the colour is read on that player's own HUD:
-#   item pickup (ItemPickupActor.Interact) -> Success, quota delivery (QuotaDropoffActor.Interact) -> Success,
+#   contraband dropped from the belt bag -> Info, quota delivery (QuotaDropoffActor.Interact) -> Success,
 #   X-ray alarm (walk into BridgeDetectorGate with contraband) -> Danger,
 #   solitary penalty (GM.SendToSolitary) -> Danger, night boat sale (Server_OfferSale) -> Success.
 # Also: stack limit, repeat counter, the work progress ring (no longer read from message text).
@@ -10,11 +10,17 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 G = unreal.GameplayStatics
-COL = {  # text colour of a notice, from WBP_MainHUDInternal.h
-    "Info": (0.95, 0.93, 0.87),
-    "Success": (0.35, 0.86, 0.48),
-    "Warning": (0.89, 0.72, 0.18),
-    "Danger": (0.78, 0.20, 0.16),
+
+
+def linear(*rgb):
+    return tuple((c / 255 / 12.92) if c <= 10 else ((c / 255 + 0.055) / 1.055) ** 2.4 for c in rgb)
+
+
+COL = {  # the strip in front of a notice: RYStyle in RocketYardUIBuilder.h (TextDim, Good, Warn, Bad)
+    "Info": linear(160, 172, 188),
+    "Success": linear(92, 200, 130),
+    "Warning": linear(255, 196, 92),
+    "Danger": linear(232, 92, 80),
 }
 S = {}
 
@@ -76,12 +82,13 @@ def notices(k):
         return out
     for border in stack.get_all_children():
         row = border.get_content()
-        label = None
+        label, col = None, None
         for c in row.get_all_children():
             if isinstance(c, unreal.SizeBox) and c.get_content() and isinstance(c.get_content(), unreal.TextBlock):
                 label = c.get_content()
-        if label:
-            col = label.get_editor_property("color_and_opacity").get_editor_property("specified_color")
+            elif isinstance(c, unreal.SizeBox) and isinstance(c.get_content(), unreal.Border):
+                col = c.get_content().get_editor_property("brush_color")  # the strip in front of the text
+        if label and col:
             out.append((str(label.get_text()), (col.r, col.g, col.b)))
     return out
 
@@ -124,25 +131,21 @@ def s_start():
         T.check("%s: stack starts empty" % T.side(k), notices(k) == [], repr(notices(k)))
 
 
-def s_pickup(k):
+def s_drop(k):
     def f():
-        # the game's own drop puts an ItemPickupActor on the ground; picking it up is the message under test
         st = stash(k)
-        st.add_legal_item(item("Wood", "Odun", unreal.ItemCategory.LEGAL_QUOTA, 2, 3))
-        slot = next(i.slot_index for i in st.get_editor_property("legal_basket") if str(i.item_id) == "Wood")
-        S["pickups_before"] = set(x.get_name() for x in T.actors(0, unreal.ItemPickupActor))
-        st.server_drop_item_from_slot(False, slot, 3)
-        T.log("%s: dropped Wood x3 from slot %d" % (T.side(k), slot))
+        st.add_contraband_item(item("GoldWatch", "Altin Saat", unreal.ItemCategory.CONTRABAND, 80))
+        slot = next(i.slot_index for i in st.get_editor_property("secret_stash") if str(i.item_id) == "GoldWatch")
+        later(st, "Server_DropItemFromSlot %d 1" % slot)
+        T.log("%s: drops the watch from slot %d" % (T.side(k), slot))
     return f
 
 
-def s_pickup_take(k):
+def s_wood(k):
     def f():
-        new = [x for x in T.actors(0, unreal.ItemPickupActor) if x.get_name() not in S["pickups_before"]]
-        T.check("%s: dropped item lies on the ground" % T.side(k), len(new) == 1, "%d new pickups" % len(new))
-        if new:
-            interact(new[0], spc(k))
-            T.log("%s: picked the Wood back up" % T.side(k))
+        # G-89: goods are pieces in the hands or on the ground, the box takes what is near it
+        move_to(k, T.actors(0, unreal.QuotaDropoffActor)[0].get_actor_location() + unreal.Vector(170, 60, 90))
+        stash(k).add_legal_item(item("Wood", "Odun", unreal.ItemCategory.LEGAL_QUOTA, 2, 1))
     return f
 
 
@@ -247,10 +250,10 @@ def fast_boats():
 steps = [(3.0, s_start)]
 for k in (0, 1):
     steps += [
-        (0.5, s_pickup(k)), (0.5, s_pickup_take(k)), wait_notice(k, "Yerden alindi", "item pickup"), (0.1, lambda k=k: expect(k, "item pickup", "Success")),
-        (0.5, s_delivery(k)), wait_notice(k, "kotaya teslim edildi", "quota delivery"), (0.1, lambda k=k: expect(k, "quota delivery", "Success")),
+        (0.5, s_drop(k)), wait_notice(k, "Yere birakildi", "item dropped"), (0.1, lambda k=k: expect(k, "item dropped", "Info")),
+        (0.5, s_wood(k)), (0.8, s_delivery(k)), wait_notice(k, "kotaya teslim edildi", "quota delivery"), (0.1, lambda k=k: expect(k, "quota delivery", "Success")),
     ]
-steps += [(0.3, lambda: T.shot(0, "1_pickup_and_delivery"))]
+steps += [(0.3, lambda: T.shot(0, "1_drop_and_delivery"))]
 for k in (0, 1):
     steps += [(4.5, s_xray(k)), wait_notice(k, "X-RAY ALARMI", "x-ray alarm"),
               (0.1, lambda k=k: T.log("%s pawn at %s" % (T.side(k), spawn(k).get_actor_location()))),

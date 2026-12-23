@@ -190,7 +190,7 @@ def do_table(_):
                  if m.startswith("SM_Ship_") and not m.endswith(("_Boarding", "_BoardingLeft", "_NightKit"))]
         row = dict(Name=n, Parts=parts, TraderMesh=ref("%s/SK_Trader_%s" % (TRADERS, n)), TraderIdle=ref("%s/Anim_Trader_%s_Idle" % (TRADERS, n)),
                    Lights=[dict(At=v(q["at"], k), Color=dict(R=q["color"][0], G=q["color"][1], B=q["color"][2], A=1.0), Lumens=q["lumens"] * extra["lamp_scale"].get(n, extra["lamp_scale"]["default"]), Radius=q["radius"]) for q in d["lights"]],
-                   Dealers=[dict(X=q["feet"][0] / k, Y=q["feet"][1] / k, Z=q["feet"][2] / k, W=q["yaw"]) for q in (d.get("dealer0"), d.get("dealer1")) if q],
+                   Dealers=[dict(X=q["feet"][0] / k, Y=q["feet"][1] / k, Z=q["feet"][2] / k, W=q["yaw"]) for q in (d.get("dealer%d" % j) for j in range(8)) if q],
                    HiddenRiders=extra["hidden_riders"].get(n, []), ShoreSpot=v(extra.get("shore_spot", {}).get(n, (0, 0, 0)), 1.0),
                    MooringShift=v(extra.get("mooring_shift", {}).get(n, (0, 0, 0)), 1.0),
                    Ladder=ref(INNER + "/SM_Ship_Guard_Boarding") if n == "GuardShip" else "None")

@@ -11,7 +11,12 @@
 #include "TimerManager.h"
 #include "Misc/OutputDeviceNull.h"
 #include "Blueprint/UserWidget.h"
+#include "AI_And_Events/BlackMarketShipBase.h"
+#include "AI_And_Events/CasinoShipBase.h"
+#include "AI_And_Events/PirateBoatBase.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/GS_IslandState.h"
+#include "EngineUtils.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/PS_Prisoner.h"
 #include "GameFramework/GameStateBase.h"
@@ -66,6 +71,31 @@ void URYTestLibrary::RunLater(UWorld* World, float DelaySeconds, TFunction<void(
 	{
 		FTimerHandle Handle;
 		World->GetTimerManager().SetTimer(Handle, Call, DelaySeconds, false);
+	}
+#endif
+}
+
+void URYTestLibrary::CallBoatsForTest(UObject* WorldContext, const TArray<FName>& BoatIds)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	AGS_IslandState* IslandState = World ? World->GetGameState<AGS_IslandState>() : nullptr;
+	if (!IslandState || !IslandState->HasAuthority())
+	{
+		return;
+	}
+	IslandState->ActiveNightBoatIds = BoatIds;
+	for (TActorIterator<APirateBoatBase> It(World); It; ++It)
+	{
+		It->SetPresentTonight(BoatIds.Contains(It->GetBoatId()));
+	}
+	for (TActorIterator<ABlackMarketShipBase> It(World); It; ++It)
+	{
+		It->SetTonight(BoatIds.Contains(AGS_IslandState::BlackMarketBoatId()));
+	}
+	for (TActorIterator<ACasinoShipBase> It(World); It; ++It)
+	{
+		It->SetTonight(BoatIds.Contains(AGS_IslandState::CasinoBoatId()));
 	}
 #endif
 }
