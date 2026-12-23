@@ -3040,6 +3040,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Tek kişi kuralı artık `ACH_Prisoner::SitInSeat` içinde; altın tuvalet, tuktuk, vagon, roket sandalyesi, bilek güreşi ve Pişti tabureleri de buradan geçiyor.
   - ⚠️ Kısmen: Düz oturma yalnızca host ekranı için otomatik testle ölçüldü. Misafir ekranı ve oyunun içi denenmedi.
 
+- [ ] **G-100** Dansöz gemisi yayına hazır: para atma, oturma, alkolsüz bar, para gelmezse sahneye çıkan dayı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-100-dansoz-gemisi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Activities/ClubStage.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Player/COMP_PrisonerInteraction.cpp`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Ships`, `Content/Art/Characters`, `Content/Audio`, `Content/Data`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
+  - **Sorun (kullanıcı):** Gemide yalnız satıcıyla pazarlık var. Dansöze para atılamıyor, koltuklara oturulamıyor, bardan bir şey alınamıyor; bar alkollü görünüyor.
+  - **Yapılacak:**
+    1. Oyuncu dansöze kendi parasından atar: para sunucuda düşer, atılan para herkeste uçar, dansöz tepki verir.
+    2. Gemideki koltuklara oturulur ve kalkılır; her koltukta tek kişi. Otururken para atılır ve içilir.
+    3. Barda alkol yok: soda, şalgam ve benzerleri alınıp içilir. Alkol gibi görünen şişe, model ve yazılar değişir.
+    4. Ayarlı bir süre para atılmazsa kadın gider, yerine çirkin bir dayı dans eder. Süreyi ve sahnedekini sunucu tutar; sonradan katılan doğru görür. Yeterince para toplanınca kadın geri gelir.
+    5. Müzik, ışık ve küçük tepkilerle gemi bitmiş görünür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Otomatik testler: para düşmesi, sahne değişimi ve dönüşü, tek kişilik koltuk, içecek alma ve içme, uzaktan ve art arda istek reddi.
+    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Yeni modellerin Unreal resimlerine bakıldı; kare süresine yükü ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
