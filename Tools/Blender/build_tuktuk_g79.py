@@ -10,6 +10,8 @@ Moving parts are built round their own pivot, so that the game can turn them:
 
   blender --background --factory-startup --python Tools/Blender/build_tuktuk_g79.py -- sketch [red blue yellow] [views=front,rear,side,cab,loaded]
      sketch = pictures with the procedural materials, nothing is baked or exported -> Saved/TuktukPreview
+  ... -- count                       triangles of the game's pieces
+  ... -- bake [Cab Bed Gate ...]     the game's pieces: fewer segments, one baked texture set each -> SourceArt/Art/Props/Tuktuk
 """
 import math
 import os
@@ -21,7 +23,7 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import build_dorm_gym_g27 as gym                                                                   # noqa: E402
 import dorm_detail_kit as kit                                                                      # noqa: E402
-from build_dorm_gym_g27 import around, at, beam, dens, hard, loft, move, pipe, plate, rotm, shell, strap, turn  # noqa: E402
+from build_dorm_gym_g27 import around, at, beam, dens, hard, loft, move, pipe, rotm, strap, turn     # noqa: E402
 from dorm_detail_kit import Asset, style                                                           # noqa: E402
 
 PI = math.pi
@@ -44,6 +46,34 @@ style("tt_lamp", kind="plain", a="#F1E6BE", b="#E4D6A4", under="#F6EFD4", wear=0
 style("tt_amber", kind="plain", a="#D9791E", b="#C0661A", under="#E8A55A", wear=0.15, rough=0.2, bump=0.03, grime=0.15)
 style("tt_ruby", kind="plain", a="#A81F1A", b="#8A1713", under="#C9544E", wear=0.15, rough=0.2, bump=0.03, grime=0.15)
 style("tt_dial", kind="plain", a="#E6E0CC", b="#D5CDB4", under="#E6E0CC", wear=0.1, rough=0.4, bump=0.02)
+
+
+class Light(Asset):
+    """The same shapes with fewer segments: what the game gets"""
+    lean = 0.66
+
+    def tube(self, pts, r, mat, segs=10, closed=False, smooth_path=0):
+        pts = list(pts)
+        if not smooth_path and len(pts) >= 22:
+            pts = pts[::2] if closed else pts[:-1:2] + [pts[-1]]
+        super().tube(pts, r, mat, max(4 if r < 0.0065 else 6, round(segs * (0.5 if r < 0.0065 else 0.62))), closed, (max(2, round(smooth_path * 0.6)) if smooth_path else 0))
+
+    def lathe(self, profile, loc, mat, rot=(0, 0, 0), segs=24):
+        super().lathe(profile, loc, mat, rot, max(8, round(segs * self.lean)))
+
+    def cyl(self, r, h, loc, mat, rot=(0, 0, 0), segs=20, r2=None, bevel=0.0, cap=True):
+        super().cyl(r, h, loc, mat, rot, 5 if r < 0.0088 and segs == 6 else max(6, round(segs * 0.7)), r2, bevel if r > 0.03 else 0.0, cap)
+
+    def sphere(self, r, loc, mat, scale=(1, 1, 1), rot=(0, 0, 0), u=20, v=12):
+        super().sphere(r, loc, mat, scale, rot, max(8, round(u * 0.6)), max(5, round(v * 0.6)))
+
+    def box(self, size, loc, mat, rot=(0, 0, 0), bevel=0.004, segs=1, warp=0.0, cuts=0):
+        super().box(size, loc, mat, rot, bevel if min(size) >= 0.012 and max(size) > 0.05 else 0.0, 1, warp, min(cuts, 3))
+
+
+def shell(a, fn, nu, nv, mat):
+    k = 0.70 if isinstance(a, Light) else 1.0
+    gym.shell(a, fn, max(4, round(nu * k)), max(5, round(nv * k)), mat)
 
 
 def bar(a, pts, r, mat, segs=10, smooth=0):
@@ -534,9 +564,148 @@ def sketch(colour, views):
             kit.shoot("tuktuk_%s_%s" % (colour, v), kw.pop("box", box), size=(1280, 860), **kw)
 
 
+# -- the game's pieces --------------------------------------------------------------------------------------------------
+def fish(a, c, yaw, ln, mat):
+    """Lies on its side, head towards -x: back, pale belly, fins, eye, gill"""
+    prof = ((0.0, 0.004, 0.005), (0.05, 0.018, 0.013), (0.14, 0.032, 0.021), (0.30, 0.043, 0.026), (0.50, 0.040, 0.025), (0.68, 0.027, 0.018), (0.80, 0.014, 0.011), (0.86, 0.011, 0.008))
+    with at(a, move(*c) @ rotm("Z", yaw) @ rotm("X", a.rng.uniform(-10, 10))):
+        for m, y0, k in ((mat, 0.0, 1.0), ("tt_belly", -0.0045, 0.955)):
+            loft(a, [[Vector(((t - 0.5) * ln, w * k * math.cos(g) + y0, h * (1.0 if m == mat else 1.035) * math.sin(g))) for g in ([2 * PI * j / 10 for j in range(10)] if m == mat else [PI + PI * j / 6 for j in range(7)] + [0.0])] for t, w, h in prof], m)
+        fin = lambda pts, m=mat: loft(a, [[Vector((x * ln, y, z)) for z in (-0.0022, 0.0022)] + [Vector((x * ln, y2, 0.0012)), Vector((x * ln, y2, -0.0012))] for x, y, y2 in pts], m, smooth=False)
+        fin([(0.34, -0.009, 0.009), (0.42, -0.026, 0.026), (0.51, -0.050, 0.048)])
+        fin([(-0.18, 0.036, 0.042), (-0.08, 0.036, 0.062), (0.08, 0.034, 0.052), (0.18, 0.022, 0.030)])
+        fin([(0.08, -0.034, -0.030), (0.14, -0.048, -0.024), (0.22, -0.036, -0.014)])
+        loft(a, [[Vector(((x) * ln, y, z)) for y, z in ((0.004 + s, 0.026), (-0.012 - s, 0.025), (-0.012 - s, 0.029), (0.004 + s, 0.030))] for x, s in ((-0.24, 0.001), (-0.17, 0.006), (-0.10, 0.012))], mat, smooth=False)
+        a.sphere(0.0066, (-0.395 * ln, 0.008, 0.0185), "tt_dial", scale=(1, 1, 0.5), u=14, v=8)
+        a.sphere(0.0040, (-0.395 * ln, 0.008, 0.0215), "tt_dark", scale=(1, 1, 0.5), u=14, v=8)
+        a.tube([(-0.285 * ln, y, 0.0255 - 11 * (y - 0.002) ** 2) for y in (0.030, 0.016, 0.002, -0.012, -0.026)], 0.0014, "tt_dark", segs=8)
+
+
+def crate(a, lid=False):
+    """0.44 x 0.54, 0.25 high, stands on the origin"""
+    x, y, h = 0.44, 0.54, 0.25
+    for i in range(4):
+        a.box((x / 4 - 0.006, y - 0.03, 0.012), (-x / 2 + x / 4 * (i + 0.5), 0, 0.010), "wood_weathered", bevel=0.002)
+    for k in range(2):
+        z = 0.068 + 0.116 * k
+        for s in (1, -1):
+            a.box((x, 0.016, 0.104), (0, s * (y / 2 - 0.008), z), "wood_pale" if (k + s) % 3 else "wood_weathered", rot=(0, a.rng.uniform(-0.01, 0.01), 0), bevel=0.003)
+            a.box((0.016, y - 0.034, 0.104), (s * (x / 2 - 0.008), 0, z), "wood_weathered" if k else "wood_pale", rot=(a.rng.uniform(-0.01, 0.01), 0, 0), bevel=0.003)
+    for s in (1, -1):
+        for t in (1, -1):
+            a.box((0.034, 0.034, h - 0.02), (s * (x / 2 - 0.034), t * (y / 2 - 0.034), h / 2), "wood_pale", bevel=0.003)
+    if lid:
+        for i in range(4):
+            a.box((x / 4 - 0.005, y + 0.01, 0.014), (-x / 2 + x / 4 * (i + 0.5), 0, h + 0.004), "wood_weathered" if i % 2 else "wood_pale", rot=(0, 0, a.rng.uniform(-0.01, 0.01)), bevel=0.002)
+        for t in (1, -1):
+            a.box((x - 0.01, 0.040, 0.012), (0, t * 0.17, h + 0.016), "wood_weathered", bevel=0.002)
+            for i in range(4):
+                a.bolt((-x / 2 + x / 4 * (i + 0.5), t * 0.17, h + 0.022), "steel_rusty", (0, 0, 1), 0.005)
+
+
+def load_fish(a):
+    crate(a)
+    a.box((0.40, 0.50, 0.02), (0, 0, 0.150), "tt_ice", bevel=0.004)
+    for i in range(24):                                                                            # broken ice
+        a.box((0.03, 0.025, 0.02), (a.rng.uniform(-0.17, 0.17), a.rng.uniform(-0.22, 0.22), 0.166), "tt_ice", rot=tuple(a.rng.uniform(0, 3) for _ in range(3)), bevel=0.0)
+    for i in range(10):
+        fish(a, (a.rng.uniform(-0.025, 0.025), -0.185 + 0.041 * i, 0.190 + 0.022 * (i % 2)), a.rng.uniform(-9, 9) + (180 if i % 4 == 1 else 0), a.rng.uniform(0.27, 0.32), "tt_fish2" if i in (2, 5, 8) else "tt_fish")
+
+
+def load_stone(a):
+    crate(a)
+    for i in range(17):
+        r = a.rng.uniform(0.050, 0.078)
+        t = bpy_stone(a.rng, r)
+        a.add(t, "tt_stone" if i % 4 else "tt_ore", (a.rng.uniform(-0.13, 0.13), -0.20 + 0.40 * i / 16, 0.175 + 0.05 * a.rng.random() + (0.045 if i % 2 else 0)), (a.rng.uniform(0, 6), a.rng.uniform(0, 6), a.rng.uniform(0, 6)))
+
+
+def bpy_stone(rng, r):
+    import bmesh
+    t = bmesh.new()
+    bmesh.ops.create_icosphere(t, subdivisions=1, radius=r)
+    for v in t.verts:
+        v.co *= rng.uniform(0.82, 1.15)
+        v.co.z *= 0.8
+    return t
+
+
+def load_corn(a):
+    turn(a, [(0.0, 0.004), (0.175, 0.004), (0.215, 0.13), (0.245, 0.29), (0.250, 0.30), (0.236, 0.30), (0.216, 0.22), (0.0, 0.22)], (0, 0, 0), "rope", segs=36)
+    for k in range(6):
+        rr = 0.182 + 0.012 * k
+        a.tube([(rr * math.cos(2 * PI * j / 40), rr * math.sin(2 * PI * j / 40), 0.030 + 0.048 * k + 0.006 * (1 if j % 4 < 2 else -1)) for j in range(40)], 0.011, "rope", segs=6, closed=True)
+    for k in range(24):
+        g, rr = k * 2.39996, 0.185 * math.sqrt((k + 0.5) / 24)
+        with at(a, move(rr * math.cos(g), rr * math.sin(g), 0.285 + 0.075 * (1 - (rr / 0.19) ** 2)) @ rotm("Z", a.rng.uniform(0, 360)) @ rotm("Y", 90 + a.rng.uniform(-20, 20))):
+            turn(a, [(0.0, -0.085), (0.026, -0.03), (0.024, 0.03), (0.013, 0.080), (0.0, 0.088)], (0, 0, 0), "tt_corn", segs=10)
+            turn(a, [(0.0, -0.10), (0.020, -0.092), (0.031, -0.045), (0.029, 0.0)], (0, 0, 0), "tt_husk", segs=10)
+
+
+def load_log(a):
+    """1.38 long along x, its middle on the origin"""
+    n, L, r = 12, 1.38, 0.090
+    rings = [[Vector((-L / 2 + L * k / 6, r * (1 + 0.05 * math.sin(3 * g) + 0.03 * math.sin(7 * g + k)) * math.cos(g), r * (1 + 0.05 * math.sin(3 * g + 1)) * math.sin(g))) for g in [2 * PI * j / n for j in range(n)]] for k in range(7)]
+    with hard(a, 0.8):
+        loft(a, rings, "wood_dark")
+    for s in (-1, 1):
+        with at(a, around((s, 0, 0), (s * L / 2, 0, 0))):
+            turn(a, [(r * 0.92, 0.001), (r * 0.89, 0.004), (0.0, 0.004)], (0, 0, 0), "wood_pale", segs=18)
+    for x, g in ((-0.35, 0.8), (0.28, 2.6)):                                                       # cut branches
+        d = Vector((0.25, math.cos(g), math.sin(g))).normalized()
+        with at(a, around(d, Vector((x, r * 0.8 * math.cos(g), r * 0.8 * math.sin(g))))):
+            turn(a, [(0.026, 0.0), (0.020, 0.030), (0.018, 0.032), (0.0, 0.032)], (0, 0, 0), "wood_dark", segs=10)
+
+
+style("tt_ice", kind="plain", a="#BFD0D2", b="#A7BCC0", under="#D8E4E6", wear=0.3, rough=0.25, bump=0.4)
+style("tt_fish", kind="plain", a="#7E949B", b="#5D747D", under="#B9C6C8", wear=0.4, rough=0.3, bump=0.25)
+style("tt_belly", kind="plain", a="#D2D3C6", b="#B9BDB2", under="#E9E8DC", wear=0.3, rough=0.3, bump=0.2)
+style("tt_fish2", kind="plain", a="#A9654F", b="#8B4C3B", under="#D3A48F", wear=0.4, rough=0.3, bump=0.25)
+style("tt_stone", kind="plain", a="#7D7A74", b="#64615C", under="#A29E95", wear=0.4, rough=0.9, bump=0.5)
+style("tt_ore", kind="plain", a="#8C6A50", b="#6E513D", under="#B98F6C", wear=0.4, rough=0.8, bump=0.5)
+
+
+def moved(fn, x, y, z):
+    def build(a):
+        with at(a, move(x, y, z)):
+            fn(a)
+    return build
+
+
+def cab_all(a):
+    cab(a)
+    with dens(a, 0.7):
+        under(a)
+
+
+# piece: (builder, texture size). Steer and gate are moved so that their pivot is the origin
+PIECES = {"Cab": (cab_all, 2048), "Bed": (bed, 2048), "Gate": (moved(gate, -BED0, 0, -BED), 1024), "Steer": (moved(steer, *(-HEAD[0])), 1024), "Wheel": (wheel, 1024),
+          "Load_Log": (load_log, 512), "Load_Corn": (load_corn, 1024), "Load_Fish": (load_fish, 1024), "Load_Stone": (load_stone, 1024), "Load_Crate": (lambda a: crate(a, True), 512)}
+
+
+def pieces(names, bake, colour="blue"):
+    style("tt_body", like="paint_red", a=PAINTS[colour][0], b=PAINTS[colour][1], under="#7C776F", wear=0.5, rough=0.42, rust=0.4)
+    kit.OUT = os.path.join(kit.ROOT, "SourceArt", "Art", "Props", "Tuktuk")
+    kit.TEX = os.path.join(kit.OUT, "Textures")
+    os.makedirs(kit.TEX, exist_ok=True)
+    whole = 0
+    for n in names:
+        fn, tex = PIECES[n]
+        a = Light("SM_Tuktuk_" + n, 79)
+        fn(a)
+        tris = sum(len(f.verts) - 2 for f in a.bm.faces)
+        whole += tris * (3 if n == "Wheel" else 0 if n.startswith("Load") else 1)
+        print("[G79] %s: %d tris" % (n, tris))
+        if bake:
+            a.finish(tex=tex, samples=16, preview=True, cam=(-0.7, -1.2, 0.6))
+    print("[G79] tuktuk without load: %d tris" % whole)
+
+
 if __name__ == "__main__":
     args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     shots = next((x[6:].split(",") for x in args if x.startswith("views=")), ["front", "rear", "side", "cab", "loaded"])
     if "sketch" in args:
         for name in [x for x in args if x in PAINTS] or ["blue"]:
             sketch(name, shots)
+    if "count" in args or "bake" in args:
+        pieces([x for x in args if x in PIECES] or list(PIECES), "bake" in args)
