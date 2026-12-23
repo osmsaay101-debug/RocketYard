@@ -21,7 +21,7 @@ namespace
 {
 	const FVector InsideSpot(11850.f, -16890.f, 446.f + 90.f);
 	constexpr float SentenceSeconds = 60.f;
-	constexpr float OpenDoorYaw = -90.f;   // Folded back along the side wall of the cell
+	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
 	constexpr float EscapedDistance = 600.f;
 }
 
@@ -33,8 +33,10 @@ ASolitaryCell::ASolitaryCell()
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
 	DoorMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DoorMesh"));
 	DoorMesh->SetupAttachment(RootComponent);
-	DoorMesh->SetRelativeRotation(FRotator(0.f, OpenDoorYaw, 0.f));
+	DoorMesh->SetRelativeLocation(FVector(0.f, -OpenDoorSlide, 0.f));
 	DoorMesh->SetCollisionProfileName(TEXT("BlockAll"));
+	DoorMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	DoorMesh->SetVisibility(false);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> DoorFinder(TEXT("/Game/Art/Props/Gameplay/SM_SolitaryDoor.SM_SolitaryDoor"));
 	if (DoorFinder.Succeeded())
 	{
@@ -126,12 +128,14 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
 
-	const float TargetYaw = bLocked ? 0.f : OpenDoorYaw;
-	if (DoorYaw != TargetYaw)
+	const float TargetSlide = bLocked ? 0.f : OpenDoorSlide;
+	if (DoorSlide != TargetSlide)
 	{
-		// Shut at once so nobody slips out behind the slam; swing open slowly
-		DoorYaw = bLocked ? 0.f : FMath::FInterpConstantTo(DoorYaw, TargetYaw, DeltaSeconds, 120.f);
-		DoorMesh->SetRelativeRotation(FRotator(0.f, DoorYaw, 0.f));
+		// Shut at once so nobody slips out behind the slam; slide open slowly
+		DoorSlide = bLocked ? 0.f : FMath::FInterpConstantTo(DoorSlide, TargetSlide, DeltaSeconds, 170.f);
+		DoorMesh->SetRelativeLocation(FVector(0.f, -DoorSlide, 0.f));
+		DoorMesh->SetVisibility(DoorSlide != OpenDoorSlide);
+		DoorMesh->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	}
 	UpdateDoorInteraction();
 	UpdateDoorSounds();

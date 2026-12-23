@@ -2506,10 +2506,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Kullanıcı koğuşu denedi, beğendi, üç pürüz buldu. Hücrelerin sabit parmaklıkları önünde bir de açık duran sürgülü kapı modeli var. Deliğin üstünde "SESSİZLİK" yazıyor ve poster kısa. Hücre numarası tabelaları çok basit.
   - **Yapılacak:** Sürgülü kapıyı rayı ve kilidiyle kaldır, yalnızca parmaklık kalsın. Yazıyı sil, posteri yazının yerini de kaplayacak kadar uzat. Tabelaları detaylı modelle. Harita değişmez.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor
-    - [ ] Kapısız parmaklıklar, uzun poster ve yeni tabelalar motordan alınan resimlerde görülüyor
-    - [ ] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
+    - [x] Editör modülü derleniyor
+    - [x] Kapısız parmaklıklar, uzun poster ve yeni tabelalar motordan alınan resimlerde görülüyor
+    - [x] `RocketYard.DormNight` geçiyor: posterliyken delikten geçilmiyor, kaldırılınca geçiliyor
     - [ ] Oyunda denendi (kullanıcı)
+  - ⚠️ Kısmen: her şey bitti, oyunda denenmedi; kullanıcı deneyecek. Koğuşun kare süresi aynı (6,46 → 6,49 ms).
+    - 8 numaralı odadaki ceza hücresinin kapısı (`ASolitaryCell`) oynanış için kaldı, ama artık yalnızca biri kilitliyken görünüyor. Ceza bitince yana kayıp kayboluyor. Bunun testi yok.
+    - Tabelalardaki meslek levhalarını (MÜZİSYEN, SPORCU, DENİZCİ, BAHÇIVAN, YAZAR, ÇAYCI, MUCİT, RESSAM) kullanıcı istemedi, odaların temasından eklendi.
 
 - [ ] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-63-zargana
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/sketch_zargana_g63.py`, `docs/tasarim/zargana.md`, `docs/img/g63/`. Oyundaki modellere dokunulmaz.
@@ -2519,6 +2522,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] X çizgisinin ne olduğu `docs/tasarim/` altında yazılı.
     - [x] Konsept önden, yandan, arkadan, yakından ve Koca'nın yanında gösterildi.
     - [ ] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
+
+- [ ] **G-64** Koğuş: tabelada yalnızca numara, odalar meslek değil hafif kişisel, aynalar gerçek ayna — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-64-ayna-sade-kogus
+  - Sahip rolü: Kişi 3 · Boyut: M · Dosyalar: `Tools/Blender/build_dorm_cell_signs_g62.py`, `Tools/Blender/build_dorm_cell_decor_g47.py`, `Activities/DormMirror*`, `Activities/DormFixture.*`
+  - **Sorun:** Kullanıcı numara tabelasında "KOĞUŞ" ve meslek adı istemiyor, odaların mesleğe göre döşenmesini de istemedi. Lavabo aynaları düz bir doku, kimse kendini göremiyor.
+  - **Yapılacak:** Tabelada yalnızca numara kalsın. Her odada az sayıda, karışık, gündelik kişisel eşya olsun; iki odada aynı eşya olmaz, radyo ve "bu gala taşlı gala" posteri kalır. Aynaya bakan oyuncu kendini ve odayı görsün; yansıma her makinede yerel çizilir, yalnızca yakındayken ve bakarken.
+  - **Bitti sayılır:**
+    - [x] Editör modülü derleniyor
+    - [x] Tabelalar yalnızca numara gösteriyor (motordan resim)
+    - [x] Odalarda meslek teması yok, hiçbir eşya iki kez geçmiyor (motordan resim)
+    - [x] Mahkûm aynada kendini görüyor, birinci şahıs kolları yansımada yok (motordan resim)
+    - [x] Aynanın kare süresine etkisi ölçüldü
+    - [ ] Oyunda denendi (kullanıcı)
+  - ⚠️ Kısmen: her şey bitti, oyunda denenmedi; kullanıcı deneyecek.
+    - Aynanın bedeli: aynaya yakından bakarken kare başına yaklaşık 2,6 ms (5,2 → 7,8 ms). Bakmayınca çizilmez; koğuşun genel ortalaması 6,41 ms (önce 6,49).
+    - Aynanın önünde yalnızca karaktere vuran hafif bir ışık var, yoksa yüz karanlık kalıyordu.
+    - Lavabo aynasının ortasındaki büyük çatlak yansımayı böldüğü için kalktı, köşedeki kırık duruyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

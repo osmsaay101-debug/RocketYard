@@ -618,31 +618,18 @@ def line(v, *things):
     return [wall_h("line", v, 2.08)] + [("H", n, v + d, 2.08 + 0.010 - 0.050 * (1 - d * d), 0.0, 0.168) for n, d in things]
 
 
+# G-64: a few ordinary things a cell, mixed on purpose. The user does not want cells furnished after a trade (musician, sailor, painter ...):
+# keep it at "somebody lives here". What the library builds and nobody has here is spare and is not exported.
 CELLS = {
-    # the musician; his radio (an actor of its own) stands on the little shelf under the mirror
-    1: shelf("shelf", 4.35, 1.50, ("radio", -0.12, 0), ("jar", 0.22, 0)) + [wall_o("gala", 1.86, 1.82, 0.012), wall_o("music", 0.82, 1.70, -0.05), wall_o("records", 3.22, 1.86), wall_l("handbill", 3.60, 1.66, 0.03), wall_h("def", 2.95, 1.72),
-        at("saz", 0.10, 3.58, 0, "L"), at("recbox", 3.695, 2.65, 0, "in"), at("darbuka", 3.66, 3.18, 0, 0.6)],
-    # the sportsman
-    2: line(3.0, ("shirt", -0.35), ("towel", 0.42)) + [wall_o("ball", 1.90, 1.72, -0.02), wall_o("pennants", 0.80, 1.74), wall_o("skiprope", 3.25, 1.98), wall_l("plan", 3.60, 1.60, 0.03), wall_l("gloves", 4.62, 1.80),
-        at("locker", 3.70, 2.70, 0, "in"), at("trophy", 3.70, 2.52, 0.386, "in"), at("tins", 3.70, 2.88, 0.386, "in"), at("dumbbell", 1.25, 1.95, 0, 0.12), at("medball", 2.42, 4.92, 0, 0.5)],
-    # the sailor
-    3: shelf("ropeshelf", 4.38, 1.42, ("bottleship", 0.0, 0)) + [wall_o("travel", 1.90, 1.70, 0.02), wall_o("lifebuoy", 0.80, 1.72, 0.0), wall_o("fish", 3.22, 1.80, -0.04), wall_h("net", 3.0, 2.12), wall_l("knotboard", 3.62, 1.60),
-        at("boots", 0.36, 3.72, 0, "L"), at("oar", 0.10, 2.02, 0, "L"), at("ropecoil", 3.52, 2.95, 0, 0.4), at("fishcrate", 1.45, 1.98, 0, 0.10)],
-    # the gardener
-    4: [wall_l("crateshelf", 4.38, 1.64), ("L", "plant", 4.52, 1.64, 0.0, 0.105, 1.0), wall_o("tomato", 1.88, 1.70, 0.015), wall_o("strawhat", 0.82, 1.78), wall_o("hangpot", 3.40, 2.28), wall_h("herbs", 3.0, 2.14), wall_l("news", 3.60, 1.60, -0.03),
-        at("seedtray", 3.705, 2.75, 0, "in"), at("wateringcan", 3.60, 3.42, 0, 1.1)],
-    # the reader
-    5: [wall_o("worldmap", 1.72, 1.74, 0.012), wall_o("letter", 0.80, 1.70, -0.05), wall_l("calendar", 3.58, 1.62), wall_h("liblist", 2.58, 1.46, 0.04), at("bookcase", 3.770, 2.58, 0, "in"), at("globe", 3.76, 2.30, 0.560, "in"),
-        at("books", 3.77, 2.78, 0.560, "in"), at("desk", 3.665, 3.52, 0, "in"), at("typewriter", 3.67, 3.42, 0.660, "in"), at("oillamp", 3.74, 3.78, 0.660, "in"), at("chair", 3.14, 3.46, 0, "L"), at("bookpile", 0.42, 3.92, 0, 0.5)],
-    # the tea house
-    6: [wall_o("film", 1.90, 1.70, 0.015), wall_o("dartboard", 0.82, 1.72), wall_l("chalk", 3.60, 1.60), wall_h("wallclock", 3.02, 1.66), at("bench", 3.665, 3.02, 0, "in"), at("gammon", 3.66, 2.76, 0.420, "in"), at("tea", 3.66, 3.36, 0.420, "in"),
-        at("crate", 1.60, 2.02, 0, 0.08), at("cards", 1.60, 2.02, 0.400, 0.1), at("wstool", 1.08, 2.04, 0, 0.15), at("kilim", 1.72, 3.25, 0, 0.06), at("slippers", 1.05, 4.05, 0, 0.2)],
-    # the planner
-    7: shelf("spoonshelf", 4.38, 1.52, ("clock", -0.13, 0.15), ("opentin", 0.12, 0)) + [wall_o("plotboard", 1.84, 1.78), wall_o("island", 0.80, 1.68, -0.03), wall_l("tally", 3.60, 1.60, 0.03), wall_h("rocket", 3.05, 1.62, 0.02),
-        at("suitcase", 3.665, 2.70, 0, "in"), at("chess", 3.665, 2.72, 0.181, "in"), at("telescope", 2.46, 4.62, 0, 0.12), at("sheetrope", 1.35, 3.92, 0, 0.0), at("dirtbag", 0.34, 3.72, 0, 0.7)],
-    # the painter
-    8: [wall_o("stilllife", 1.92, 1.68, 0.01), wall_o("face", 1.36, 1.66, 0.04), wall_o("model", 0.78, 1.66, -0.04), wall_o("cage", 3.40, 2.26), wall_l("cabinet", 4.42, 1.88), wall_l("palette", 3.62, 1.62),
-        at("canvases", 0.10, 3.66, 0, "L"), at("easel", 3.36, 3.42, 0, 0.95), at("stepstool", 3.68, 2.50, 0, "in"), at("paintjars", 3.73, 2.50, 0.500, "in")],
+    # the radio (an actor of its own) stands on the little shelf under the mirror
+    1: shelf("shelf", 4.35, 1.50, ("radio", -0.12, 0), ("jar", 0.22, 0)) + [wall_o("gala", 1.86, 1.82, 0.012), wall_l("calendar", 3.60, 1.62), at("slippers", 1.05, 4.05, 0, 0.2)],
+    2: line(3.0, ("shirt", -0.35), ("towel", 0.42)) + [wall_o("ball", 1.90, 1.72, -0.02), wall_o("letter", 0.80, 1.70, -0.05), at("saz", 0.10, 3.58, 0, "L")],
+    3: [wall_o("travel", 1.90, 1.70, 0.02), wall_h("wallclock", 3.02, 1.66), at("crate", 1.60, 2.02, 0, 0.08), at("cards", 1.60, 2.02, 0.400, 0.1), at("wstool", 1.08, 2.04, 0, 0.15)],
+    4: [wall_l("crateshelf", 4.38, 1.64), ("L", "plant", 4.52, 1.64, 0.0, 0.105, 1.0), wall_o("film", 1.90, 1.70, 0.015), wall_l("news", 3.60, 1.60, -0.03), at("bookpile", 0.42, 3.92, 0, 0.5)],
+    5: [wall_o("worldmap", 1.72, 1.74, 0.012), wall_l("handbill", 3.60, 1.66, 0.03), at("bench", 3.665, 3.02, 0, "in"), at("tea", 3.66, 3.36, 0.420, "in"), at("boots", 0.36, 3.72, 0, "L")],
+    6: [wall_o("dartboard", 0.82, 1.72), wall_o("face", 1.80, 1.66, 0.04), at("locker", 3.70, 2.70, 0, "in"), at("tins", 3.70, 2.88, 0.386, "in"), at("kilim", 1.72, 3.25, 0, 0.06)],
+    7: shelf("spoonshelf", 4.38, 1.52, ("clock", -0.13, 0.15), ("opentin", 0.12, 0)) + [wall_o("island", 1.80, 1.68, -0.03), wall_l("tally", 3.60, 1.60, 0.03), at("suitcase", 3.665, 2.70, 0, "in"), at("chess", 3.665, 2.72, 0.181, "in")],
+    8: [wall_o("cage", 3.40, 2.26), wall_o("rocket", 1.86, 1.66, 0.02), at("desk", 3.665, 3.52, 0, "in"), at("oillamp", 3.74, 3.78, 0.660, "in"), at("chair", 3.14, 3.46, 0, "L"), at("dumbbell", 1.25, 1.95, 0, 0.12)],
 }
 FREE = [("mop", (-8.56, -1.18, 0.016), 0.0), ("rules", (7.7025, 2.35, 1.70), 0.0)]        # corridor: far end; the wall that looks to the entrance
 FLOOR = 0.016                                                                # top of the floor tiles
@@ -653,14 +640,14 @@ X0 = lambda c: (-8.4, -4.4, -0.4, 3.6)[(c - 1) % 4]
 
 
 def check(things=None):
-    """The user's rule: nothing twice in the whole building. things: what the library holds, all of it must have a place."""
+    """The user's rule: nothing twice in the whole building. things: what the library holds."""
     seen = {}
     for where, n in [("corridor", f[0]) for f in FREE] + [("cell %d" % c, it[1]) for c, its in CELLS.items() for it in its]:
         if n in seen:
             raise SystemExit("[G60] %s stands twice: %s and %s" % (n, seen[n], where))
         seen[n] = where
-    if things is not None and set(things) != set(seen):
-        raise SystemExit("[G60] without a place or unknown: %s" % sorted(set(things) ^ set(seen)))
+    if things is not None and set(seen) - set(things):
+        raise SystemExit("[G60] unknown: %s" % sorted(set(seen) - set(things)))
     return seen
 
 

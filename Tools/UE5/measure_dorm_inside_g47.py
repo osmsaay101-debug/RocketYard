@@ -2,6 +2,7 @@
 
   UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [only=a,b] [time=0] [dump=1] [fix=1] [old=1: without the G-60 pieces]"
   fix=1 also puts up what the server adds when a match starts (ADormFixture: loose objects, a lamp in every cell, the paper rolls).
+  mirror=<cell 1..8> [still=1]: a working mirror there (G-64) with only=mirror,mirror_side,mirror_far; still=1 times the views without redrawing the reflection
   only=c1a,c1b .. c8b, hole, hole_half, hole_open, hole_out, door_out, door_in, radio (G-60)
   only=paper,paper_seat (with fix=1): the first cell's paper roll, standing in front of it and from the toilet (G-57)
 """
@@ -32,6 +33,12 @@ VIEWS.update({
     "hole_out": ((11950, -18530, 610), (12160, -18370, 500), 95),
     "door_out": ((12330, -16050, 615), (12150, -16620, 575), 70),
     "door_in": ((12110, -17020, 610), (12150, -16620, 575), 80),
+    "sign4": ((12185, -16880, 640), (12293, -16945, 690), 45),          # G-62: the number signs from the corridor and from inside
+    "sign6": ((12105, -17800, 650), (12007, -17740, 690), 45),
+    "sign_in": ((11830, -17770, 640), (11985, -17740, 685), 45),
+    "fronts": ((12050, -17600, 610), (12330, -17200, 560), 90),
+    "mirror": ((12385, -18130, 612), (12425, -18240, 597), 70),          # G-64, with mirror=1: the first cell's mirror (found on the map below)
+    "mirror_side": None, "mirror_far": None,
     "radio": ((12475, -18225, 600), (12425, -18320, 572), 50),
 })
 VIEWS["hole_half"] = VIEWS["hole_open"] = VIEWS["hole"]
@@ -100,6 +107,28 @@ if "fix" in opt:
     for k, a in (("paper", at(rolls[0], 95, 45, 125)), ("paper_seat", at(seat, 60, 0, 116))):
         if k in VIEWS:
             VIEWS[k] = (v(a), v(at(rolls[0], 17, 0, 66)), 70)
+MIRROR = None
+if "mirror" in opt:                      # mirror=<cell>: ADormMirror over that sink, with a prisoner where the player stands
+    sinks = [a for a in actors.get_all_level_actors() if isinstance(a, unreal.StaticMeshActor) and a.static_mesh_component.static_mesh
+             and a.static_mesh_component.static_mesh.get_name() == "SM_PrisonSinkMirror"]
+    want = (12150 + (1 if int(opt["mirror"]) < 5 else -1) * 275, -18340 + 400 * ((int(opt["mirror"]) - 1) % 4) + 12)
+    sink = min(sinks, key=lambda a: abs(a.get_actor_location().x - want[0]) + abs(a.get_actor_location().y - want[1]))
+    T = unreal.Transform(sink.get_actor_location(), sink.get_actor_rotation(), unreal.Vector(1, 1, 1))
+    on = lambda x, y, z: T.transform_location(unreal.Vector(x, y, z))
+    MIRROR = actors.spawn_actor_from_class(unreal.DormMirror, on(3.75, 0, 152), sink.get_actor_rotation())
+    unreal.log_warning("VV [G64] %s, mirror %s" % (sink.get_actor_label(), MIRROR))
+    who = actors.spawn_actor_from_class(unreal.SkeletalMeshActor, on(78, 0, 0), unreal.Rotator(yaw=sink.get_actor_rotation().yaw + 90))
+    body = who.skeletal_mesh_component
+    body.set_skinned_asset_and_update(unreal.load_asset("/Game/Art/Characters/G50/SK_Prisoner_G50_1"))
+    idle = unreal.load_asset("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Idle")
+    body.set_editor_property("animation_mode", unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+    body.override_animation_data(idle, False, False, 0.5, 1.0)
+    body.set_update_animation_in_editor(True)
+    body.set_lighting_channels(True, True, False)
+    v3 = lambda p: (p.x, p.y, p.z)
+    VIEWS.update({k: q for k, q in {"mirror": (v3(on(92, 0, 160)), v3(on(0, 0, 152)), 75), "mirror_side": (v3(on(120, 70, 162)), v3(on(0, 0, 150)), 75),
+                                    "mirror_far": (v3(on(260, -60, 162)), v3(on(0, 0, 130)), 75)}.items() if k in VIEWS})
+VIEWS = {k: q for k, q in VIEWS.items() if q}
 cap = actors.spawn_actor_from_class(unreal.SceneCapture2D, unreal.Vector(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
@@ -113,8 +142,13 @@ for name, (a, b, fov) in VIEWS.items():
     a, b = unreal.Vector(*a), unreal.Vector(*b)
     cap.set_actor_location_and_rotation(a, unreal.MathLibrary.find_look_at_rotation(a, b), False, False)
     c.fov_angle = fov
+    if MIRROR:                           # through his own eyes: he sees his body only in the glass
+        c.hide_actor_components(who, True) if name == "mirror" else c.clear_hidden_components()
     if POSTER:
         POSTER.set_scalar_parameter_value("Roll", ROLL.get(name, 0.0))
+    if MIRROR:
+        for _ in range(4):
+            MIRROR.reflect_now(a)
     for _ in range(10):
         c.capture_scene()
     unreal.AutomationLibrary.finish_loading_before_screenshot()
@@ -125,12 +159,16 @@ for name, (a, b, fov) in VIEWS.items():
             RL.read_render_target_pixel(world, big, 0, 0)
             t = time.perf_counter()
             for _ in range(15):
+                if MIRROR and "still" not in opt:
+                    MIRROR.reflect_now(a)
                 c.capture_scene()
             RL.read_render_target_pixel(world, big, 0, 0)
             runs.append((time.perf_counter() - t) / 15 * 1000)
         best = min(runs)
         total += best
     if "out" in opt:
+        if MIRROR:
+            MIRROR.reflect_now(a)
         for _ in range(12):
             c.capture_scene()
         RL.export_render_target(world, big, opt["out"], "in_%s.png" % name)

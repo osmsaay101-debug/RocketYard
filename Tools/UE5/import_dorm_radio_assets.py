@@ -1,73 +1,11 @@
-"""Import SFX_DormRadio_Track.wav (looping SoundWave) + SM_PrisonRadio + SM_CellNumberPlaque
-with Hurda-Pop materials into UE5.
-"""
+"""Import SFX_DormRadio_Track.wav as a looping SoundWave. The radio and the number signs: import_dorm_cell_props_g47.py (G-60, G-62)."""
 
 import os
 import unreal
 
 CONTENT_DIR = unreal.Paths.project_content_dir()
-DORM_DIR = os.path.join(CONTENT_DIR, "Art", "DormIsland")
 AUDIO_DIR = os.path.join(CONTENT_DIR, "Audio", "Environment")
-UE_DORM = "/Game/Art/DormIsland"
 UE_AUDIO = "/Game/Audio/Environment"
-
-
-def make_mat(at, name, color, metallic=0.0, roughness=0.75, emissive=None):
-    path = f"{UE_DORM}/{name}"
-    if unreal.EditorAssetLibrary.does_asset_exist(path):
-        unreal.EditorAssetLibrary.delete_asset(path)
-    mat = at.create_asset(name, UE_DORM, unreal.Material, unreal.MaterialFactoryNew())
-    mel = unreal.MaterialEditingLibrary
-    c = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -360, -140)
-    c.set_editor_property("constant", unreal.LinearColor(*color))
-    mel.connect_material_property(c, "", unreal.MaterialProperty.MP_BASE_COLOR)
-    m = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -360, 40)
-    m.set_editor_property("r", metallic)
-    mel.connect_material_property(m, "", unreal.MaterialProperty.MP_METALLIC)
-    r = mel.create_material_expression(mat, unreal.MaterialExpressionConstant, -360, 140)
-    r.set_editor_property("r", roughness)
-    mel.connect_material_property(r, "", unreal.MaterialProperty.MP_ROUGHNESS)
-    if emissive:
-        e = mel.create_material_expression(mat, unreal.MaterialExpressionConstant3Vector, -360, 260)
-        e.set_editor_property("constant", unreal.LinearColor(*emissive))
-        mel.connect_material_property(e, "", unreal.MaterialProperty.MP_EMISSIVE_COLOR)
-    mel.recompile_material(mat)
-    unreal.EditorAssetLibrary.save_asset(mat.get_path_name(), only_if_is_dirty=False)
-    return mat
-
-
-def import_mesh(at, name, mat_map):
-    task = unreal.AssetImportTask()
-    task.filename = os.path.join(DORM_DIR, f"{name}.fbx")
-    task.destination_path = UE_DORM
-    task.destination_name = name
-    task.replace_existing = True
-    task.automated = True
-    task.save = False
-    opts = unreal.FbxImportUI()
-    opts.import_mesh = True
-    opts.import_as_skeletal = False
-    opts.import_animations = False
-    opts.import_materials = False
-    opts.import_textures = False
-    opts.mesh_type_to_import = unreal.FBXImportType.FBXIT_STATIC_MESH
-    opts.static_mesh_import_data.combine_meshes = True
-    opts.static_mesh_import_data.auto_generate_collision = True
-    task.options = opts
-    at.import_asset_tasks([task])
-
-    sm = unreal.EditorAssetLibrary.load_asset(f"{UE_DORM}/{name}")
-    if not sm:
-        raise RuntimeError(f"Failed to import {name}")
-    slots = list(sm.get_editor_property("static_materials") or [])
-    for idx, s in enumerate(slots):
-        sname = str(s.get_editor_property("material_slot_name"))
-        m = mat_map.get(sname)
-        if m:
-            sm.set_material(idx, m)
-    sm.modify()
-    unreal.EditorAssetLibrary.save_asset(sm.get_path_name(), only_if_is_dirty=False)
-    unreal.log(f"[DORM_RADIO_UE5_OK] {name} slots={len(slots)}")
 
 
 def run():
@@ -90,14 +28,6 @@ def run():
         unreal.log("[DORM_RADIO_WAV_OK] SFX_DormRadio_Track imported (looping=True)")
     else:
         raise RuntimeError("Failed to import SFX_DormRadio_Track.wav")
-
-    # 2) Materials & Meshes
-    mat_map = {
-        "M_CellPlaque_Steel":   make_mat(at, "M_CellPlaque_Steel",   (0.14, 0.15, 0.16, 1.0), 0.72, 0.50),
-        "M_CellPlaque_Mustard": make_mat(at, "M_CellPlaque_Mustard", (0.86, 0.68, 0.16, 1.0), 0.30, 0.55),
-    }
-    # SM_PrisonRadio: import_dorm_cell_props_g47.py (G-60)
-    import_mesh(at, "SM_CellNumberPlaque", mat_map)
     unreal.log("[DORM_RADIO_ALL_IMPORTED]")
 
 
