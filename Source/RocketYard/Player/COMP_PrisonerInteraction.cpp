@@ -392,6 +392,10 @@ bool UCOMP_PrisonerInteraction::HandleOddityPress()
 {
 	OddityChargeStart = -1.0;
 	const ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner());
+	if (Held && ACaveOddity::OnBackOf(Prisoner()) == Held)
+	{
+		return false; // G-85: his hands have the sickle
+	}
 	const bool bSeat = !Held && (ACaveOddity::SatOn(Prisoner()) || ACaveOddity::SeatInReach(Prisoner()));
 	if (!Held && !bSeat)
 	{
@@ -414,7 +418,7 @@ bool UCOMP_PrisonerInteraction::HandleOddityPress()
 
 void UCOMP_PrisonerInteraction::HandleOddityRelease()
 {
-	if (OddityChargeStart >= 0.0 && ACaveOddity::CarriedBy(Prisoner()) && !Prisoner()->bIsTased && !IsWindowOpen())
+	if (OddityChargeStart >= 0.0 && ACaveOddity::CarriedBy(Prisoner()) && !ACaveOddity::OnBackOf(Prisoner()) && !Prisoner()->bIsTased && !IsWindowOpen())
 	{
 		Server_UseOddity(GetOddityCharge());
 	}

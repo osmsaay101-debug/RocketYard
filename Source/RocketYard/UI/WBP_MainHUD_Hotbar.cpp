@@ -102,23 +102,24 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		DockSlot->SetAutoSize(true);
 	}
 
-	constexpr int32 NumTools = 6;
+	constexpr int32 NumTools = 7;
 	UTexture2D* ToolIcons[NumTools] = {
 		Tex_IconPickAxe.Get(),
 		Tex_IconAxe.Get(),
 		Tex_IconFishingRod.Get(),
 		Tex_IconFlashlight.Get(),
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_SoilVacuum.T_Icon_IB_SoilVacuum")),
-		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_ChainSaw.T_Icon_IB_ChainSaw"))
+		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_ChainSaw.T_Icon_IB_ChainSaw")),
+		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Sickle.T_Icon_IB_Sickle"))
 	};
-	const TCHAR* ToolKeys[NumTools] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5"), TEXT("6") };
+	const TCHAR* ToolKeys[NumTools] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5"), TEXT("6"), TEXT("7") };
 
 	for (int32 Idx = 0; Idx < NumTools; ++Idx)
 	{
 		UVerticalBox* SlotCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("HotbarCol_%d"), Idx + 1));
 		if (Idx >= 4)
 		{
-			SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83, G-84: the tick shows them to who has bought them
+			SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83, G-84, G-85: the tick shows them to who has bought them
 		}
 		if (UHorizontalBoxSlot* HSlot = HotbarRow->AddChildToHorizontalBox(SlotCol))
 		{

@@ -2843,9 +2843,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Mısır tek tek toplanıyor.
   - **Yapılacak:** Satın alınabilen orak; bir savuruşta birden çok mısır toplar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Aynı sürede toplanan mısır elle toplamayla karşılaştırıldı.
+    - [x] Derleme geçiyor.
+    - [x] Aynı sürede toplanan mısır elle toplamayla karşılaştırıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; animasyonlar hareket halinde izlenmedi, sesler kulakla dinlenmedi, araç çubuğundaki 7. kutu yerinde görülmedi, mısırın yeniden büyümesi ve sonradan katılan oyuncu denenmedi.
+  - **Nasıl:** Kara Borsa'da "Orak", 300 (cepteki para), oyuncunun kaydında kalır. [7] ile ele alınır, mısırın içinde sol tık savurur, basılı tutunca arka arkaya savurur. Mini oyun ve alt menü yok.
+  - Orak eldeyken mısır sepeti kayışlarıyla sırtta durur ve biçilen koçanlar içine uçar. Sepet yoksa ya da doluysa koçanlar oyuncunun önüne düşer.
+  - **Hız** (motorda, aynı tarlada ölçüldü): Orakla 32 mısır 4,3 saniye (yürüyerek), 35 mısır 5,7 saniye (koşarak); boş savuruş yok. Elle 30 mısır 19 - 30 saniye (yürüme yolu ölçüm, her koçana nişan alma 0,35 - 0,6 saniye varsayım). Yaklaşık 4 - 5 kat hızlı.
+  - Biçilen mısırın kökü kalır, üstü devrilir, yaklaşık bir dakika sonra yeniden büyür. Tarlanın her yeri biçilebilir, yalnızca olgun koçanlılar değil: sıradan bir öbek 1, olgun olan 2 koçan verir.
+  - **Kare süresi:** Bir savuruş ortalama 2,5 ms, en kötü 6,9 ms (açılıştan sonraki ilk biçiş); devrilen mısırlar kare başına 0,04 - 0,13 ms.
+  - Bilinen küçük kusurlar: Zargana'nın sol yumruğu kayışı tam tutmuyor, göğsün biraz önünde duruyor. Koca eğilince kolları gövdesine hafifçe giriyor.
+  - Ayarlar: karakterin `COMP_Sickle` parçasında `Reach`, `HalfAngle`, `CobsPerCorn`, `CobsPerRipe`; tarlada `MownRegrowSeconds`. Kod: `COMP_Sickle`, `CornfieldMowing`, `CornBasketBack`.
+  - Model, duruşlar, ses ve efekt: `Tools/Blender/build_sickle_g85.py`, `build_basket_straps_g85.py`, `build_corn_cut_g85.py`, `build_sickle_anims_g85.py`; `Tools/Audio/build_sickle_sounds_g85.py`; `Tools/UE5/import_sickle_g85.py`, `import_corn_cut_g85.py`, `import_sickle_anims_g85.py`, `build_sickle_fx_g85.py`, `import_sickle_table_g85.py`.
+  - Resim: `docs/img/g85/orak.jpg`
 
 - [ ] **G-86** Olta geliştikçe kanca sayısı artsın
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `Content/Art/Fishing`.

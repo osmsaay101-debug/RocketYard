@@ -71,6 +71,8 @@ public:
 	static const FName SoilVacuumId;
 	/** DT_BlackMarket: the chainsaw for the trees (G-84) */
 	static const FName ChainSawId;
+	/** DT_BlackMarket: the sickle for the cornfield (G-85) */
+	static const FName SickleId;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
 	bool PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault);

@@ -467,7 +467,7 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	Wait(0.8f);
 	Camera.Shoot(World, TEXT("a_four"), nullptr, FVector(-150.0, 150.0, 185.0), FVector(0.0, 0.0, 70.0), 62.f);
 	Camera.Shoot(World, TEXT("b_four_seat"), P[0]);
-	Camera.Shoot(World, TEXT("c_hand_close"), nullptr, FVector(-6.0, -8.0, 104.0), FVector(37.0, 5.0, 82.0), 50.f);
+	Camera.Shoot(World, TEXT("c_hand_close"), nullptr, FVector(-2.0, 22.0, 100.0), FVector(37.0, 4.0, 86.0), 50.f);
 	for (int32 n = 0; n < 9 && Shown.Phase == EPistiPhase::Play; ++n)
 	{
 		PlayOne();
@@ -494,6 +494,7 @@ bool FRYPistiTableTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("the empty table rests again"), Table->NumSeated() == 0 && !Table->IsActorTickEnabled() && !World->GetTimerManager().IsTimerActive(Table->WatchTimer)
 		&& !World->GetTimerManager().IsTimerActive(Table->TurnTimer));
 
+	World->EndPlay(EEndPlayReason::Quit); // this world has begun play: without it the water plugin falls over at the next garbage collection
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;

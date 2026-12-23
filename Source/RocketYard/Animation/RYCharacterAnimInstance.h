@@ -163,6 +163,8 @@ enum class ERYAnimOverlay : uint8
 	/** G-84: the chainsaw; Cut lies over Hold while it runs */
 	SawHold,
 	SawCut,
+	/** G-85: the sickle low at his side; its swings are one-shot clips */
+	SickleHold,
 	Count UMETA(Hidden)
 };
 

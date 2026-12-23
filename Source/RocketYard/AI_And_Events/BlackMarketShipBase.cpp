@@ -39,6 +39,7 @@ namespace
 const FName ABlackMarketShipBase::RocketChairId(TEXT("RocketChair"));
 const FName ABlackMarketShipBase::SoilVacuumId(TEXT("SoilVacuum"));
 const FName ABlackMarketShipBase::ChainSawId(TEXT("ChainSaw"));
+const FName ABlackMarketShipBase::SickleId(TEXT("Sickle"));
 
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
@@ -285,7 +286,8 @@ bool ABlackMarketShipBase::IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FNam
 	return Stash && ((ItemId == FName(TEXT("XRayProofBag")) && Stash->bHasXRayProofBag)
 		|| (ItemId == FName(TEXT("OxygenTank")) && Stash->bHasOxygenTank)
 		|| (ItemId == SoilVacuumId && Stash->bHasSoilVacuum)
-		|| (ItemId == ChainSawId && Stash->bHasChainSaw));
+		|| (ItemId == ChainSawId && Stash->bHasChainSaw)
+		|| (ItemId == SickleId && Stash->bHasSickle));
 }
 
 bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault)
@@ -335,6 +337,10 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	else if (ItemId == ChainSawId)
 	{
 		Stash->bHasChainSaw = true; // G-84: the same
+	}
+	else if (ItemId == SickleId)
+	{
+		Stash->bHasSickle = true; // G-85
 	}
 	else if (ItemId == RocketChairId)
 	{

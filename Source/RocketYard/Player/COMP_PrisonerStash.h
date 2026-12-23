@@ -44,6 +44,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasChainSaw = false;
 
+	/** G-85: the sickle from the black market: tool slot 7 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasSickle = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
@@ -135,6 +139,10 @@ public:
 	/** G-84: the same for the chainsaw */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasChainSaw() const { return bHasChainSaw || HasInfiniteItems(); }
+
+	/** G-85: and for the sickle */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	bool HasSickle() const { return bHasSickle || HasInfiniteItems(); }
 
 	/** What CountItem reports for any item while the cheat is on */
 	static constexpr int32 InfiniteItemCount = 999;

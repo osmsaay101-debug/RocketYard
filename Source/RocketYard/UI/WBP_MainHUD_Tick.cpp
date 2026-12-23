@@ -386,17 +386,19 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th and 6th = soil vacuum and chainsaw once owned)
+			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th to 7th = soil vacuum, chainsaw and sickle once owned)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
 			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
 			const bool bChainSaw = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasChainSaw();
-			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw)
+			const bool bSickle = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSickle();
+			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bSickle != CachedSickle)
 			{
 				CachedEquippedSlot = ToolSlot;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
 				CachedChainSaw = bChainSaw;
+				CachedSickle = bSickle;
 				if (UWidget* VacuumCol = WidgetTree->FindWidget(TEXT("HotbarCol_5")))
 				{
 					VacuumCol->SetVisibility(bSoilVacuum ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
@@ -404,6 +406,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (UWidget* SawCol = WidgetTree->FindWidget(TEXT("HotbarCol_6")))
 				{
 					SawCol->SetVisibility(bChainSaw ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+				}
+				if (UWidget* SickleCol = WidgetTree->FindWidget(TEXT("HotbarCol_7")))
+				{
+					SickleCol->SetVisibility(bSickle ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 				}
 
 				for (int32 Idx = 0; Idx < HotbarSlotBgs.Num(); ++Idx)

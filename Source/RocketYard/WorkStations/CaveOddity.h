@@ -184,6 +184,11 @@ public:
 	static int32 CountBaskets(const UWorld* World);
 	/** Server: returns how many of them found room */
 	int32 PutCornIn(int32 Count);
+	/** Pictures in the editor (never in a game): a basket with so much corn in it, carried by him */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FString Debug_BasketOn(ACH_Prisoner* Who, int32 Corn, int32 Level);
+	/** Where it hangs on this back (world) */
+	FTransform BackAt(const ACH_Prisoner* Holder, bool bOwnView) const;
 
 	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores */
 	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
@@ -203,6 +208,8 @@ public:
 	// ---- for the interaction, tool, movement and HUD code of the prisoner; every machine ----
 	/** The find this prisoner carries, alone or as the first of two */
 	static ACaveOddity* CarriedBy(const ACH_Prisoner* Prisoner);
+	/** G-85: the corn basket that hangs on his back, because his hands have the sickle; else null */
+	static ACaveOddity* OnBackOf(const ACH_Prisoner* Prisoner);
 	/** The find this prisoner holds the other side of */
 	static ACaveOddity* HelpedBy(const ACH_Prisoner* Prisoner);
 	/** The golden toilet he sits on */
@@ -291,6 +298,11 @@ private:
 	bool HasSeat() const { return Info.Kind == ECaveOddity::GoldToilet; }
 	/** G-78: the hands hold the basket this far above its middle: a little below, where it is narrower, so that no finger goes through the weave */
 	double GripLift() const { return IsBasket() ? HalfSize().Z * -0.3 : 0.0; }
+	/** G-85: 0 = in the hands .. 1 = on the back; it swings over his shoulder in between */
+	float OnBack = 0.f;
+	void UpdateOnBack(float DeltaSeconds, const ACH_Prisoner* Holder);
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Straps;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UStaticMesh> StrapMesh;
 	FVector HalfSize() const { return Info.bBall ? FVector(Info.Size.Z * 0.5) : Info.Size * 0.5; }
 
 	// ---- server ----

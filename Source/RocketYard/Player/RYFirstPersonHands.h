@@ -17,6 +17,9 @@ struct FRYToolHold
 	FVector OtherGrip = FVector::ZeroVector; // the left hand: further up the handle, or the knob of the reel's crank
 	FVector OtherAxis = FVector::UpVector;
 	bool bOtherOnCrank = false;
+	/** G-85: only the right hand holds it; the left one is free and moved by this much (hand space) */
+	bool bOneHand = false;
+	FVector FreeSway = FVector::ZeroVector;
 	float HandScale = 1.f;                   // tools are drawn small and near; the hands have to be as small
 };
 

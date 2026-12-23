@@ -63,7 +63,7 @@ namespace
 		return FRandomStream(Seed * 7919 + Salt * 104729 + 17).FRandRange(-1.f, 1.f);
 	}
 
-	FString NameOf(const ACH_Prisoner* Prisoner)
+	FString SitterName(const ACH_Prisoner* Prisoner)
 	{
 		const APlayerState* PS = Prisoner ? Prisoner->GetPlayerState() : nullptr;
 		const FString Name = PS ? PS->GetPlayerName() : FString();
@@ -71,7 +71,7 @@ namespace
 	}
 
 	template <typename T>
-	T* Load(const TCHAR* Path)
+	T* LoadCardAsset(const TCHAR* Path)
 	{
 		return LoadObject<T>(nullptr, Path, nullptr, LOAD_NoWarn | LOAD_Quiet);
 	}
@@ -91,9 +91,9 @@ APistiTable::APistiTable()
 	TableMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TableMesh"));
 	TableMesh->SetupAttachment(Root);
 	TableMesh->SetCollisionProfileName(TEXT("BlockAll"));
-	TableMesh->SetStaticMesh(Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardTable.SM_Dorm_CardTable")));
+	TableMesh->SetStaticMesh(LoadCardAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardTable.SM_Dorm_CardTable")));
 
-	UStaticMesh* Stool = Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardStool.SM_Dorm_CardStool"));
+	UStaticMesh* Stool = LoadCardAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardStool.SM_Dorm_CardStool"));
 	for (int32 i = 0; i < NumSeats; ++i)
 	{
 		const FTransform Frame = SeatFrame(i);
@@ -124,7 +124,7 @@ APistiTable::APistiTable()
 
 	CardMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Cards"));
 	CardMesh->SetupAttachment(Root);
-	CardMesh->SetStaticMesh(Load<UStaticMesh>(TEXT("/Game/Art/Props/Cards/SM_PlayingCard.SM_PlayingCard")));
+	CardMesh->SetStaticMesh(LoadCardAsset<UStaticMesh>(TEXT("/Game/Art/Props/Cards/SM_PlayingCard.SM_PlayingCard")));
 	CardMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	CardMesh->SetCanEverAffectNavigation(false);
 	CardMesh->SetNumCustomDataFloats(2);
@@ -133,7 +133,7 @@ APistiTable::APistiTable()
 
 	auto AddSound = [](TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Path)
 	{
-		if (USoundBase* Sound = Load<USoundBase>(Path))
+		if (USoundBase* Sound = LoadCardAsset<USoundBase>(Path))
 		{
 			To.Add(Sound);
 		}
@@ -143,10 +143,10 @@ APistiTable::APistiTable()
 	AddSound(PlaySounds, TEXT("/Game/Audio/Cards/SFX_Card_Play_03.SFX_Card_Play_03"));
 	AddSound(DealSounds, TEXT("/Game/Audio/Cards/SFX_Card_Deal_01.SFX_Card_Deal_01"));
 	AddSound(DealSounds, TEXT("/Game/Audio/Cards/SFX_Card_Deal_02.SFX_Card_Deal_02"));
-	ShuffleSound = Load<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Shuffle.SFX_Card_Shuffle"));
-	TakeSound = Load<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Take.SFX_Card_Take"));
-	PistiSound = Load<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Pisti.SFX_Card_Pisti"));
-	PlayAnim = Load<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Sit_Cards_Play.Anim_Prisoner_V3_Sit_Cards_Play"));
+	ShuffleSound = LoadCardAsset<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Shuffle.SFX_Card_Shuffle"));
+	TakeSound = LoadCardAsset<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Take.SFX_Card_Take"));
+	PistiSound = LoadCardAsset<USoundBase>(TEXT("/Game/Audio/Cards/SFX_Card_Pisti.SFX_Card_Pisti"));
+	PlayAnim = LoadCardAsset<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Sit_Cards_Play.Anim_Prisoner_V3_Sit_Cards_Play"));
 }
 
 void APistiTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -348,7 +348,7 @@ void APistiTable::Leave(int32 Seat)
 		return;
 	}
 	ACH_Prisoner* Prisoner = Sitters[Seat];
-	const FString Name = NameOf(Prisoner);
+	const FString Name = SitterName(Prisoner);
 	const bool bPlayed = Shown.Phase == EPistiPhase::Play && (Shown.Seats & (1 << Seat));
 	// Out of the books first: ending the session below comes back here
 	Sitters[Seat] = nullptr;
@@ -1328,7 +1328,7 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 		else if (Shown.Phase == EPistiPhase::Play && Now >= Shown.ReadyAt)
 		{
 			const bool bMine = Shown.Turn == Me;
-			Out.Status = bMine ? INVTEXT("Sıra sende") : FText::FromString(FString::Printf(TEXT("Sıra: %s"), *NameOf(Sitters[Shown.Turn & 3])));
+			Out.Status = bMine ? INVTEXT("Sıra sende") : FText::FromString(FString::Printf(TEXT("Sıra: %s"), *SitterName(Sitters[Shown.Turn & 3])));
 			Out.StatusTone = bMine ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral;
 			const float Left = FMath::Max(0.f, Shown.TurnEnd - Now);
 			if (Left < 10.f || bMine)

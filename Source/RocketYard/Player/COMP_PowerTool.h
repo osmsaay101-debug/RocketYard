@@ -14,7 +14,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 
 /**
- * What the machines with a motor have in common (the soil vacuum of G-83, the chainsaw of G-84): held down, they run.
+ * What the tools have in common that work while the button is held (the soil vacuum of G-83, the chainsaw of G-84, the sickle of G-85).
  *
  * The owner only says "the button is down / up". While it runs the server works in its own rhythm and looks along the
  * prisoner's eyes itself (Work). Everything one sees and hears each machine works out for itself from that one switch.
@@ -39,7 +39,7 @@ public:
 	virtual bool IsOwned() const { return false; }
 
 	/** Owning client: the left button */
-	void SetHeld(bool bHeld);
+	virtual void SetHeld(bool bHeld);
 	/** Its motor runs, as this machine knows it (the owner's own machine does not wait for the server) */
 	bool IsOn() const;
 	/** The tool in the hand has changed */
@@ -70,6 +70,8 @@ protected:
 	ACH_Prisoner* Prisoner() const;
 	/** He has it, holds it and his hands are free for it */
 	bool MayRun() const;
+	/** What he carries does not keep his hands from it */
+	virtual bool MayCarry(const AActor& Thing) const { return false; }
 	/** What he looks at: the server for the work, the others for the looks */
 	bool Look(FHitResult& OutHit) const;
 	void Tell(const TCHAR* What, double Now);
