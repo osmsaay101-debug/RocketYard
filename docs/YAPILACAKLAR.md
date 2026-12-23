@@ -2493,14 +2493,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: her şey bitti, oyunda hiç denenmedi; kullanıcı deneyecek. `RocketYard.DormNight` testi geçiyor (posterliyken geçilmiyor, kaldırılınca eğilerek iki yöne geçiliyor, ayakta geçilmiyor, gardiyan gelip kilitliyor, sabah açılıyor). Kare süresi koğuşun sekiz bakışında ortalama 6,44 ms → 6,46 ms.
     - Kararlar (kullanıcı söylemedi): kapıyı gece başlayınca en yakın boştaki gardiyan kilitler, 25 saniyede gelemezse kapı kendiliğinden kilitlenir; kapıda duran itilir. Poster asılıyken geçilmez, delikte biri varken örtülemez, dışarıdan da kaldırılıp örtülebilir. Dışarıda kalan da delikten girer. Duvardaki çentikler yalnızca 7 numaralı odada kaldı.
 
-- [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-61-elde-tasima
+- [x] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor — ✅ 2026-12-23 · Kişi 3 · 90fa60b4 · PR #136
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`
   - **Sorun:** (2026-12-23, G-58 kontrolünde bulundu) `CarryAttachPoint` kameranın 90 cm önünde ve 20 cm altında. Taşıma hareketinde eller gövdenin 40-50 cm önünde ve yerden 80-90 cm yüksekte; eşyanın noktası 90 cm önde ve 132 cm yüksekte. Eski kolda da böyleydi. Motorda bir küple ölçüldü, gerçek eşyalarla oyunda bakılmadı.
   - **Yapılacak:** Taşıyanın kendi görünüşü aynı kalır; diğer oyuncularda eşya iki elin arasına oturur.
-  - ⚠️ Kısmen: Kod bitti. Başkasının gözünde kutu, balık, taş, cevher, top, bütün mağara buluntuları, roket koltuğu ve vagon haznesi iki elin arasında; motordan alınan resimlerde dururken, yürürken, yukarı ve aşağı bakarken bakıldı (`Tools/UE5/view_carry_g61.py`, `docs/img/g61/elde_tasima.jpg`). Taşıyanın kendi görünüşüne dokunulmadı. Kalan: oyunda host ve misafir olarak denenmedi.
+  - **Deneme:** Kullanıcı oyunda host ve misafir olarak denedi, onayladı (2026-12-23). Başkasının gözünde kutu, balık, taş, cevher, top, bütün mağara buluntuları, roket koltuğu ve vagon haznesi iki elin arasında; motordan alınan resimlerde dururken, yürürken, yukarı ve aşağı bakarken bakıldı (`Tools/UE5/view_carry_g61.py`, `docs/img/g61/elde_tasima.jpg`). Taşıyanın kendi görünüşüne dokunulmadı.
   - **Bitti sayılır:**
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
-    - [ ] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
+    - [x] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
 
 - [ ] **G-62** Koğuş pürüzleri: hücre kapıları kalkar, "SESSİZLİK" yazısı silinir, poster uzar, numara tabelaları detaylanır — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-62-kogus-puruzler
   - Sahip rolü: Kişi 3 · Boyut: S · Dosyalar: `Tools/Blender/build_dorm_cellblock_g47.py`, `Tools/Blender/build_dorm_escape_poster_g60.py`, `AI_And_Events/DormEscapePoster.*`, `Content/Art/DormIsland/SM_CellNumber*`
