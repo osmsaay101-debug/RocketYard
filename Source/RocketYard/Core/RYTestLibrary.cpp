@@ -18,6 +18,16 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "InputCoreTypes.h"
 #include "WorkStations/CaughtSeaActor.h"
+#include "WorkStations/CaveOddity.h"
+#include "Animation/ABP_Prisoner.h"
+#include "Components/SkeletalMeshComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "GameFramework/CharacterMovementComponent.h"
+#include "Player/COMP_PrisonerCarry.h"
+#include "Props/SportsBall.h"
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
 {
@@ -327,4 +337,124 @@ AActor* URYTestLibrary::DropItemForTest(UObject* WorldContext, const FInventoryI
 #else
 	return nullptr;
 #endif
+}
+
+TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed, float Pitch)
+{
+	TArray<FVector> Palms;
+#if !UE_BUILD_SHIPPING
+	USkeletalMeshComponent* Body = Prisoner ? Prisoner->GetMesh() : nullptr;
+	if (!Body || !Look)
+	{
+		return Palms;
+	}
+	UWorld* World = Prisoner->GetWorld();
+	Body->SetSkeletalMesh(Look);
+	for (int32 i = 0; i < Body->GetNumMaterials(); ++i)
+	{
+		Body->SetMaterial(i, Look->GetMaterials()[i].MaterialInterface);
+	}
+	Body->SetAnimInstanceClass(UABP_Prisoner::StaticClass());
+	Body->InitAnim(true);
+	UCOMP_PrisonerCarry* Carry = Prisoner->GetCarryComponent();
+	Prisoner->GetToolsComponent()->Server_EquipToolSlot(0); // as every pick-up does
+	AActor* Thing = nullptr;
+	const bool bOwnPlace = What == TEXT("Mesh"), bBox = What == TEXT("Box"), bFish = What == TEXT("Fish");
+	if (bOwnPlace || bBox)
+	{
+		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(Prisoner->GetActorLocation(), Prisoner->GetActorRotation());
+		A->SetMobility(EComponentMobility::Movable);
+		A->GetStaticMeshComponent()->SetStaticMesh(Mesh);
+		A->SetActorRelativeScale3D(MeshAt.GetScale3D());
+		Thing = A;
+		if (bOwnPlace)
+		{
+			A->AttachToComponent(Prisoner->GetRootComponent(), FAttachmentTransformRules::SnapToTargetNotIncludingScale);
+			A->SetActorRelativeLocation(MeshAt.GetLocation());
+			A->SetActorRelativeRotation(MeshAt.Rotator());
+		}
+	}
+	else if (What == TEXT("None"))
+	{
+		Thing = nullptr;
+	}
+	else if (bFish)
+	{
+		ACaughtSeaActor* Fish = World->SpawnActor<ACaughtSeaActor>(Prisoner->GetActorLocation(), FRotator::ZeroRotator);
+		Fish->CatchState = ECaughtSeaState::HeldInHand;
+		Fish->HoldingPrisoner = Prisoner;
+		Prisoner->PickupFloppingFish(Fish);
+		Thing = Fish;
+	}
+	else
+	{
+		const FVector At = Prisoner->GetActorLocation();
+		if (What == TEXT("Ball"))
+		{
+			ASportsBall* Ball = World->SpawnActorDeferred<ASportsBall>(ASportsBall::StaticClass(), FTransform(At), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+			Ball->BallMesh = Mesh;
+			Ball->FinishSpawning(FTransform(At));
+			Thing = Ball;
+		}
+		else if (What == TEXT("LootStone") || What == TEXT("LootFind"))
+		{
+			Thing = ACaveOddity::PopLoot(World, What == TEXT("LootStone") ? 4 : 0, 0, At, FVector::ZeroVector, At);
+		}
+		else
+		{
+			Thing = ACaveOddity::Pop(World, What, At, FVector::ZeroVector);
+		}
+	}
+	if (Thing)
+	{
+		Thing->DispatchBeginPlay(); // an editor world does not; most of them put on their mesh there
+	}
+	else if (What != TEXT("None"))
+	{
+		return Palms;
+	}
+	if (Thing && !bFish && !bOwnPlace)
+	{
+		Carry->AttachCheckedActor(Thing);
+	}
+	Prisoner->GetCharacterMovement()->Velocity = Prisoner->GetActorForwardVector() * Speed;
+	Prisoner->SetRemoteViewPitch(Pitch);
+	constexpr float Step = 1.f / 30.f;
+	double Cost = 0.0;
+	int32 Frames = 0;
+	for (float T = 0.f; T < Seconds; T += Step)
+	{
+		const double Before = FPlatformTime::Seconds();
+		if (!Thing)
+		{
+		}
+		else if (bOwnPlace)
+		{
+			Carry->HoldMeshInBodyHands(Cast<AStaticMeshActor>(Thing)->GetStaticMeshComponent());
+		}
+		else if (bBox)
+		{
+			Carry->TickComponent(Step, LEVELTICK_All, nullptr);
+		}
+		else
+		{
+			Thing->Tick(Step);
+		}
+		Body->TickAnimation(Step, false);
+		Body->RefreshBoneTransforms();
+		Cost += FPlatformTime::Seconds() - Before;
+		++Frames;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("VV %s: %.4f ms a frame for the body and what it carries"), *What.ToString(), 1000.0 * Cost / FMath::Max(1, Frames));
+	if (!Thing)
+	{
+		return Palms;
+	}
+	const FTransform Facing(FRotator(0.f, Prisoner->GetActorRotation().Yaw, 0.f), Thing->GetComponentsBoundingBox(true).GetCenter());
+	for (const TCHAR* Hand : { TEXT("LeftHandMiddle1"), TEXT("RightHandMiddle1") })
+	{
+		Palms.Add(Facing.InverseTransformPosition(Body->GetBoneLocation(FName(Hand))));
+	}
+#endif
+	return Palms;
 }

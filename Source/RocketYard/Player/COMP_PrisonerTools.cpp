@@ -9,6 +9,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AIController.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Cave/CaveCarvableWall.h"
@@ -20,6 +21,8 @@
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "UObject/ConstructorHelpers.h"
@@ -131,6 +134,7 @@ ACH_Prisoner* UCOMP_PrisonerTools::Prisoner() const
 void UCOMP_PrisonerTools::BeginPlay()
 {
 	Super::BeginPlay();
+	AddTickPrerequisiteActor(GetOwner()); // G-73: hands that hold on to something in the world need the place the eyes have now
 	SwingContactTime = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(ToolSwingAnim, SwingContactTime), 0.05f, 0.6f);
 	// G-05: the dig clip's pick lands at frame 11 of 30 fps; played faster so the blow comes when the swing's would
 	DigClipRate = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(DigSwingAnim, 11.f / 30.f) / SwingContactTime, 0.5f, 3.f);
@@ -398,7 +402,9 @@ void UCOMP_PrisonerTools::TickComponent(float DeltaTime, ELevelTick TickType, FA
 	{
 		RefreshEquippedToolVisuals();
 	}
+	UpdatePush(DeltaTime);
 	UpdateToolSwing(DeltaTime);
+	StowTool(DeltaTime);
 	UpdateFirstPersonArm(DeltaTime);
 
 	// F3-10: accepted swings land when the body clip lands the blow (its ToolContact notify), not when the request arrived
@@ -779,8 +785,7 @@ void UCOMP_PrisonerTools::AttachCatchMeshToView(ACaughtSeaActor* Fish)
 	}
 	if (ShouldShowToolOnBody())
 	{
-		Fish->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale, RightHandBone);
-		Fish->SetActorRelativeLocation(BodyHandGrip(Prisoner()).GetLocation());
+		Fish->AttachToComponent(Prisoner()->GetMesh(), FAttachmentTransformRules::SnapToTargetNotIncludingScale); // G-61: the fish itself goes between both hands
 		return;
 	}
 	Fish->AttachToComponent(Prisoner()->FirstPersonCamera, FAttachmentTransformRules::SnapToTargetNotIncludingScale);
@@ -1153,7 +1158,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	URYFirstPersonHands* Hands = Prisoner()->FirstPersonHands;
 	if (!bHoldsTool)
 	{
-		Hands->UpdateHands(DeltaSeconds, !bToolOnBody, nullptr);
+		Hands->UpdateHands(DeltaSeconds, !bToolOnBody, nullptr, bPushHands ? &PushGrip : nullptr);
 		return;
 	}
 	const FHeldToolSetup& Setup = HeldToolSetups[EquippedToolSlot - 1];
@@ -1181,7 +1186,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 		return;
 	}
 	const int32 ToolIdx = EquippedToolSlot - 1;
-	const bool bHoldsTool = !bToolOnBody && ToolIdx >= 0 && ToolIdx < 4 && Prisoner()->EquippedToolMesh->IsVisible();
+	const bool bHoldsTool = !bToolOnBody && !bPushHands && ToolIdx >= 0 && ToolIdx < 4 && Prisoner()->EquippedToolMesh->IsVisible();
 	const bool bLivingHands = Prisoner()->FirstPersonHands && Prisoner()->FirstPersonHands->IsUsable();
 	if (bLivingHands)
 	{
@@ -1239,7 +1244,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 	{
 		// Both hands are busy while holding a flopping fish (or a station's prop, G-15), so hide the tool completely
 		const URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
-		if (HeldFloppingFish != nullptr || (Tactile && Tactile->IsHoldingProp()))
+		if (HeldFloppingFish != nullptr || (Tactile && Tactile->IsHoldingProp()) || bToolAway) // G-73: or lean on a cart
 		{
 			Prisoner()->EquippedToolMesh->SetVisibility(false);
 			if (Prisoner()->ToolReelMesh)
@@ -1351,6 +1356,198 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			Prisoner()->FlashlightBeam->SetIntensity(Brightness);
 		}
 	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-73: pushing the mine cart
+
+void UCOMP_PrisonerTools::UpdatePush(float DeltaSeconds)
+{
+	const UWorld* World = GetWorld();
+	const ACH_Prisoner* Me = Prisoner();
+	if (!World || !Me)
+	{
+		return;
+	}
+	const double Now = World->GetTimeSeconds();
+	if (Now >= NextCartLook || !World->IsGameWorld())
+	{
+		// Only who is close to a cart is asked every frame whether he pushes it
+		NextCartLook = Now + 0.4 + 0.01 * (GetUniqueID() % 8);
+		NearCart.Reset();
+		double Nearest = FMath::Square(1000.0);
+		for (TActorIterator<ABrakeCart> It(World); It; ++It)
+		{
+			const double Far = It->GetChassis() ? FVector::DistSquared(It->GetChassis()->GetComponentLocation(), Me->GetActorLocation()) : Nearest;
+			if (Far < Nearest)
+			{
+				Nearest = Far;
+				NearCart = *It;
+			}
+		}
+	}
+
+	FRYPushHold Hold;
+	ABrakeCart* Cart = NearCart.Get();
+	const URYTactileComponent* Tactile = Me->GetTactileComponent();
+	const bool bHolds = Cart && Cart->GetChassis() && FVector::DistSquared(Cart->GetChassis()->GetComponentLocation(), Me->GetActorLocation()) < FMath::Square(280.0)
+		&& !Me->IsHandsUp() && !Me->IsGettingUp() && !HeldFloppingFish && !(Tactile && Tactile->GetActiveStation()) && ABrakeCart::GetPushHold(Me, Hold);
+	// Whoever strikes, or has a line in the water, takes his hands off the cart for it
+	const bool bStrikes = EquippedToolSlot > 0 && (ToolSwingTimer > 0.f || bChargingCast || ActiveFishingBobber
+		|| (LastSwingAnimTime >= 0.f && Now - LastSwingAnimTime < 0.9)); // long enough for the next blow
+	const bool bHands = bHolds && !bStrikes;
+
+	if (bHolds != bPushHold)
+	{
+		// The hands are placed after the cart has moved
+		if (bHolds && World->IsGameWorld())
+		{
+			PushedCart = Cart;
+			AddTickPrerequisiteActor(Cart);
+		}
+		else if (ABrakeCart* Old = PushedCart.Get())
+		{
+			RemoveTickPrerequisiteActor(Old);
+			PushedCart.Reset();
+		}
+	}
+	if (bHolds)
+	{
+		PlacePushHands(Hold, !bPushHold, DeltaSeconds);
+	}
+	bPushHold = bHolds;
+	bPushHands = bHands;
+
+	const float Stowed = bHands ? 1.f : 0.f;
+	ToolStow = bToolOnBody ? Stowed : FMath::FInterpConstantTo(ToolStow, Stowed, DeltaSeconds, bHands ? 7.f : (bStrikes ? 10.f : 4.5f));
+	const bool bAway = bHands && ToolStow >= 1.f;
+	if (bAway != bToolAway)
+	{
+		bToolAway = bAway;
+		RefreshEquippedToolVisuals();
+	}
+}
+
+void UCOMP_PrisonerTools::PlacePushHands(const FRYPushHold& Hold, bool bStarts, float DeltaSeconds)
+{
+	const ACH_Prisoner* Me = Prisoner();
+	const FTransform Cart = NearCart->GetChassis()->GetComponentTransform();
+	const FVector Into = Hold.Into.GetSafeNormal();
+	const FVector Up = Cart.GetUnitAxis(EAxis::Z);
+	const float Dt = FMath::Clamp(DeltaSeconds, 0.f, 0.1f);
+	// FRYPushHold::Rim is the middle of the iron's top (tub) and lies inside the timber (beam); the palms want the outer upper edge
+	const FVector ToEdge = Into * -2.05 + Up * (Hold.bTub ? 0.0 : 2.1);
+	for (int32 s = 0; s < 2; ++s)
+	{
+		FVector At = Cart.InverseTransformPosition(Hold.Rim[s]);
+		if (bStarts)
+		{
+			PushAcross[s] = PushFrom[s] = At.Y;
+			PushStep[s] = 1.f;
+		}
+		else if (PushStep[s] >= 1.f && PushStep[1 - s] >= 1.f && FMath::Abs(At.Y - PushAcross[s]) > 7.0)
+		{
+			PushFrom[s] = PushAcross[s];
+			PushAcross[s] = At.Y;
+			PushStep[s] = 0.f;
+		}
+		PushStep[s] = FMath::Min(1.f, PushStep[s] + Dt / 0.32f);
+		At.Y = FMath::Lerp(PushFrom[s], PushAcross[s], static_cast<double>(FMath::SmoothStep(0.f, 1.f, PushStep[s])));
+		PushGrip.Edge[s] = Cart.TransformPosition(At) + ToEdge;
+		PushGrip.Lift[s] = FMath::Square(FMath::Sin(UE_PI * PushStep[s]));
+	}
+	PushGrip.Into = Into;
+	PushGrip.bTub = Hold.bTub;
+
+	const FVector Walks = Me->GetVelocity();
+	const float Speed = static_cast<float>(Walks.Size2D());
+	const float Ahead = Hold.Speed - static_cast<float>(FVector::DotProduct(Walks, Into)); // the cart runs away from him
+	const float Loose = FMath::Max(1.f - FMath::SmoothStep(0.06f, 0.28f, Hold.Effort), FMath::SmoothStep(15.f, 60.f, Ahead));
+	PushGrip.Effort = bStarts ? Hold.Effort : FMath::FInterpTo(PushGrip.Effort, Hold.Effort, Dt, 4.f);
+	PushGrip.Loose = bStarts ? Loose : FMath::FInterpTo(PushGrip.Loose, Loose, Dt, 5.f);
+	PushGrip.Pace = FMath::FInterpTo(PushGrip.Pace, FMath::Clamp(Speed / 60.f, 0.f, 1.f), Dt, 6.f);
+	constexpr float TwoSteps = 125.f; // cm: short steps behind a heavy cart
+	PushGrip.Phase = FMath::Fmod(PushGrip.Phase + Speed * Dt * UE_TWO_PI / TwoSteps, UE_TWO_PI);
+}
+
+FVector UCOMP_PrisonerTools::UpdatePushLean(float DeltaSeconds)
+{
+	const ACH_Prisoner* Me = Prisoner();
+	const bool bEyes = Me && (Me->IsLocallyControlled() || Me->HasAuthority());
+	LeanWeight = FMath::FInterpConstantTo(LeanWeight, bPushHold && bEyes ? 1.f : 0.f, DeltaSeconds, 1.f / 0.32f);
+	if (!Me || LeanWeight <= 0.f)
+	{
+		LeanDrop = LeanPace = 0.f;
+		PushLean = FVector::ZeroVector;
+		return PushLean;
+	}
+	if (bPushHold)
+	{
+		// Crouched his eyes are hardly above the edge already
+		const double Above = Me->GetActorLocation().Z + 64.0 - 0.5 * (PushGrip.Edge[0].Z + PushGrip.Edge[1].Z);
+		const float Drop = FMath::Min(14.f + 5.f * PushGrip.Effort, static_cast<float>(FMath::Max(0.0, Above - 17.0)));
+		LeanDrop = LeanDrop <= 0.f ? Drop : FMath::FInterpTo(LeanDrop, Drop, DeltaSeconds, 5.f);
+	}
+	LeanPace = FMath::FInterpTo(LeanPace, bPushHold ? PushGrip.Pace : 0.f, DeltaSeconds, 6.f);
+	const double Weight = FMath::SmoothStep(0.f, 1.f, LeanWeight);
+	const FVector Into = PushGrip.Into.GetSafeNormal2D();
+	FVector Lean = (Into * (5.0 + 2.0 * PushGrip.Effort) - FVector(0.0, 0.0, LeanDrop)) * Weight;
+	if (Me->IsLocallyControlled())
+	{
+		// Millimetres: from foot to foot and a dip with each step
+		const double Sway = Weight * LeanPace * (0.25 + 0.45 * PushGrip.Effort);
+		Lean += FVector::CrossProduct(FVector::UpVector, Into) * (Sway * FMath::Sin(PushGrip.Phase)) + FVector(0.0, 0.0, 0.6 * Sway * FMath::Cos(2.f * PushGrip.Phase));
+	}
+	PushLean = Me->GetActorQuat().UnrotateVector(Lean);
+	return PushLean;
+}
+
+void UCOMP_PrisonerTools::StowTool(float DeltaSeconds)
+{
+	UStaticMeshComponent* Tool = Prisoner()->EquippedToolMesh;
+	if (!Tool || bToolOnBody || bToolAway || (ToolStow <= 0.f && !bToolStowed))
+	{
+		return;
+	}
+	// A swing, a flip or a fight with a fish has just put it somewhere itself
+	const bool bPlaced = ToolSwingTimer > 0.f || ToolFlipTimer > 0.f || bChargingCast || ActiveFishingBobber;
+	const float Down = FMath::SmoothStep(0.f, 1.f, ToolStow);
+	Tool->SetRelativeLocation((bPlaced ? Tool->GetRelativeLocation() : BaseToolRelLoc) + FVector(-6.0, 5.0, -34.0) * Down);
+	bToolStowed = ToolStow > 0.f;
+}
+
+FString UCOMP_PrisonerTools::Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed)
+{
+	ACH_Prisoner* Me = Prisoner();
+	UWorld* World = GetWorld();
+	if (!Me || !World || World->IsGameWorld() || !Me->FirstPersonCamera || !Me->FirstPersonHands)
+	{
+		return FString();
+	}
+	if (!Me->Controller)
+	{
+		Me->Controller = World->SpawnActor<AAIController>(); // not possessed: only the view is needed
+		Me->Controller->SetFlags(RF_Transient);
+	}
+	const float Dt = 1.f / 60.f;
+	FRotator Look = Me->GetControlRotation();
+	for (int32 i = 0; i < FMath::Max(1, FMath::RoundToInt(Seconds / Dt)); ++i)
+	{
+		if (bPushHold)
+		{
+			Look = FRotator(Pitch, PushGrip.Into.Rotation().Yaw + Yaw, 0.0);
+		}
+		Me->Controller->SetControlRotation(Look);
+		Me->SetActorRotation(FRotator(0.0, Look.Yaw, 0.0));
+		Me->GetCharacterMovement()->Velocity = PushGrip.Into * Speed;
+		Me->UpdateCrouchCamera(Dt);
+		TickComponent(Dt, LEVELTICK_All, nullptr);
+	}
+	Me->FirstPersonCamera->SetWorldRotation(Look);
+	Me->FirstPersonHands->SetOnlyOwnerSee(false);
+	return FString::Printf(TEXT("push %d hands %d effort %.2f loose %.2f eye %s lean %s edges %s %s tool shown %d"), bPushHold, bPushHands, PushGrip.Effort, PushGrip.Loose,
+		*Me->FirstPersonCamera->GetComponentLocation().ToCompactString(), *PushLean.ToCompactString(), *PushGrip.Edge[0].ToCompactString(), *PushGrip.Edge[1].ToCompactString(),
+		Me->EquippedToolMesh && Me->EquippedToolMesh->IsVisible());
 }
 
 void UCOMP_PrisonerTools::TriggerToolSwing()

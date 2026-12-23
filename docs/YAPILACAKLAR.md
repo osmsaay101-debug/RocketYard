@@ -2497,8 +2497,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`
   - **Sorun:** (2026-12-23, G-58 kontrolünde bulundu) `CarryAttachPoint` kameranın 90 cm önünde ve 20 cm altında. Taşıma hareketinde eller gövdenin 40-50 cm önünde ve yerden 80-90 cm yüksekte; eşyanın noktası 90 cm önde ve 132 cm yüksekte. Eski kolda da böyleydi. Motorda bir küple ölçüldü, gerçek eşyalarla oyunda bakılmadı.
   - **Yapılacak:** Taşıyanın kendi görünüşü aynı kalır; diğer oyuncularda eşya iki elin arasına oturur.
+  - ⚠️ Kısmen: Kod bitti. Başkasının gözünde kutu, balık, taş, cevher, top, bütün mağara buluntuları, roket koltuğu ve vagon haznesi iki elin arasında; motordan alınan resimlerde dururken, yürürken, yukarı ve aşağı bakarken bakıldı (`Tools/UE5/view_carry_g61.py`, `docs/img/g61/elde_tasima.jpg`). Taşıyanın kendi görünüşüne dokunulmadı. Kalan: oyunda host ve misafir olarak denenmedi.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [ ] Başka oyuncunun taşıdığı kutu, balık ve maden parçası ellerde duruyor (host ve misafir).
 
 - [ ] **G-62** Koğuş pürüzleri: hücre kapıları kalkar, "SESSİZLİK" yazısı silinir, poster uzar, numara tabelaları detaylanır — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-62-kogus-puruzler
@@ -2661,9 +2662,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Vagon arkasından yürüyerek itiliyor ama itme için özel bir vücut animasyonu yok (G-45'ten kaldı).
   - **Yapılacak:** İterken eller vagona dayansın, gövde öne eğilsin. İten kişi kendi ellerini, diğer oyuncular bütün hareketi görsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
+    - [x] Derleme geçiyor.
+    - [x] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan (2026-12-23):**
+    - İki yeni vücut animasyonu: uzun, ağır itme adımları ve vagon kıpırdamayınca dayanıp zorlanma. Adımlar vagonun hızına uyuyor, geri kayan vagonda ayaklar geri gidiyor. Editörde ölçülen kayma: basan ayak ortalama 1–5 cm/s.
+    - Eller her makinede vagonun gerçek kenarına oturuyor. Hazne yoksa gövde daha çok eğilip kirişe dayanıyor. Yandan ya da dönük itince gövde vagona dönüyor.
+    - İten kişi kendi ellerini kenarı kavramış görüyor (avuç ile kenar arası 0,1–0,3 cm), bakışı 15–18 cm alçalıyor. Elindeki alet itme boyunca kalkıyor, bırakınca geri geliyor.
+    - Kimin ittiğini sunucu söylüyor (`ABrakeCart::Pushing`), iten kişinin kendi makinesi beklemiyor.
+  - ⚠️ Kısmen: oyunda denenmedi (host ve misafir). Hareket yalnızca duran karelerde görüldü, akarken izlenmedi. Düz ileri bakınca kendi ellerinin yalnızca parmak uçları görünüyor. Bazı duruşlarda bilek vagonun tutma koluna 1,4 cm kadar giriyor.
 
 - [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Player/RYCameraManager.*` (yeni), `Core/PC_PrisonerController.*`, `Player/CH_Prisoner.cpp`, `Core/RYTestLibrary.*`, `Tools/Tests/test_g74_volume.py`.

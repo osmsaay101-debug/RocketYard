@@ -143,6 +143,8 @@ enum class ERYAnimState : uint8
 	/** G-47: on a toilet chair, on the back in bed */
 	SitToilet,
 	LieBed,
+	/** G-73: leaning on the mine cart, both hands on its edge */
+	Push,
 	Count UMETA(Hidden)
 };
 
@@ -174,6 +176,12 @@ struct FRYAnimInputs
 	/** Guards: 0 none, 1 tripped and lying, 2 standing up. */
 	uint8 DownPhase = 0;
 	ERYAnimOverlay Overlay = ERYAnimOverlay::None;
+	/** G-73: pushes something heavy. All in the mesh component's space: the edge under the left and the right palm, the way he pushes */
+	bool bPushing = false;
+	FVector PushRim[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector PushInto = FVector::ForwardVector;
+	/** 0 = light, 1 = he can hardly move it */
+	float PushEffort = 0.f;
 	/** Aim pitch in degrees (+ up), used by the aim offset. */
 	float AimPitch = 0.f;
 	/** Foot IK (F3-05): ground height under each foot relative to the capsule's bottom (cm, + higher), left then right */
@@ -184,6 +192,11 @@ struct FRYAnimInputs
 	bool bFootGroundValid = false;
 	/** The character's sideways axis in the mesh component's space: aim pitch turns the spine about it (F3-07) */
 	FVector AimAxis = FVector::ForwardVector;
+	/** G-61: both hands lie against a carried thing (the mesh component's space, left then right): where the palm touches, where palm and fingers look */
+	bool bHold = false;
+	FVector HoldAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector HoldPalm[2] = { FVector::UpVector, FVector::UpVector };
+	FVector HoldFingers[2] = { FVector::ForwardVector, FVector::ForwardVector };
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -260,6 +273,17 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip LieBed;
 
+	/** G-73: one cycle of driving steps, and braced against something that does not move. Made for hands on PushReference; empty = no push pose */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	TObjectPtr<UAnimSequence> PushWalk;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	FRYClip PushBrace;
+
+	/** Where the clips have the edge: in front of the body, to each side of it, above the floor (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	FVector PushReference = FVector(53.0, 21.0, 112.0);
+
 	/** Standing activities picked by FRYAnimInputs::ActIndex (guard watch, point, search, inspect). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TArray<FRYClip> Acts;
@@ -323,6 +347,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TArray<FName> GroundedHandBones;
 
+	/** G-73: left and right hand bones that are put on what he pushes */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")
+	TArray<FName> PushHandBones;
+
 	/** Most aim pitch the spine shows (degrees). */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	float MaxAimPitch = 55.f;
@@ -333,6 +361,9 @@ public:
 	/** Plays a one-shot over the upper body; the legs keep their locomotion. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Animation")
 	UAnimMontage* PlayUpperBody(UAnimSequenceBase* Anim, float BlendIn = 0.08f, float BlendOut = 0.15f, float PlayRate = 1.f);
+
+	/** G-61: the middle between the palms as the clip alone has them (the mesh component's space); null while nothing is carried */
+	const FVector* GetCarryPalms() const { return bCarryPalms ? &CarryPalms : nullptr; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Animation|Debug")
 	ERYAnimState GetAnimState() const { return DebugState; }
@@ -365,6 +396,9 @@ protected:
 	virtual void DestroyAnimInstanceProxy(FAnimInstanceProxy* InProxy) override;
 
 private:
+	FVector CarryPalms = FVector::ZeroVector;
+	bool bCarryPalms = false;
+
 	UPROPERTY(Transient)
 	ERYAnimState DebugState = ERYAnimState::Locomotion;
 

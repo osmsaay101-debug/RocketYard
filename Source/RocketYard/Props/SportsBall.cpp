@@ -14,6 +14,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "PhysicalMaterials/PhysicalMaterial.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
@@ -28,8 +29,6 @@ namespace
 	constexpr float HoopNetLength = 42.f;
 	constexpr float HoopRingRadius = 22.5f;
 	constexpr float HandsMeshRadius = 12.f; // the ball SM_Prisoner_V3_FPArms_Ball was modelled around
-	const FName BallLeftHand(TEXT("LeftHand"));
-	const FName BallRightHand(TEXT("RightHand"));
 }
 
 ASportsBall::ASportsBall()
@@ -575,10 +574,8 @@ void ASportsBall::UpdateVisual()
 			Hands->SetWorldLocationAndRotation(At, Tilt * FRotator(0.f, -90.f, 0.f).Quaternion());
 		}
 	}
-	else if (const USkeletalMeshComponent* Mesh = Holder->GetMesh())
+	else if (Holder->GetMesh())
 	{
-		const FVector Palms = (Mesh->GetBoneLocation(BallLeftHand) + Mesh->GetBoneLocation(BallRightHand)) * 0.5f;
-		const FRotator Facing(0.f, Holder->GetActorRotation().Yaw, 0.f);
-		Visual->SetWorldLocationAndRotation(Palms + Facing.Vector() * (BallRadius * 0.6f) + FVector(0.f, 0.f, BallRadius * 0.5f), Facing);
+		Visual->SetWorldTransform(Holder->GetCarryComponent()->HoldInBodyHands(FVector(BallRadius))); // G-61
 	}
 }
