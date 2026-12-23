@@ -2751,7 +2751,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir: sürme, yükleme, boşaltma).
   - ⚠️ Kısmen: Mavi tuktuk adada, kota kutusunun yanında duruyor. Ölçümler: ana yol, kuzey, doğu, orman kenarı ve köprü uçtan uca sürüldü (saatte 29 km, en dik yer 19°); yüklü tuktuk karşıdayken kare süresi GPU'da en çok 0,2 ms arttı (2 pencere). İki oyunculu otomatik test geçti (`Tools/Tests/test_g79_tuktuk*.py`): sürme, yükleme, geri alma, kotaya boşaltma, dedektör, deniz, kayıt. Kaldı: elle oynanış denemesi (host ve misafir). Sürücünün elleri gidonu tutmuyor, kucağında duruyor.
 
-- [ ] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır)
+- [ ] **G-80** Kotadan fazlası ertesi güne kalsın (taş, odun, mısır) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-80-kota
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Core/GM_PrisonIsland.*`, `Core/RY_SaveGame.*`, tuktuk (G-79).
   - **Sorun:** Vagon boşaltılınca taşın hepsi gidiyor, kotayı aşan kısım sayılmıyor. Vagon her yeni günde de boşalıyor.
   - **Yapılacak:** Kota kadarı sayılır, fazlası durur: taş vagonda, odun ve mısır da aynı şekilde. Sonraki günün kotasında kullanılır. Örnek: kota 29, toplanan 40 ise 29 sayılır, 11 vagonda kalır.
@@ -2861,7 +2861,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Aynı sürede tutulan balık oltayla karşılaştırıldı.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-88** Kota: odun, taş, mısır ve balık
+- [ ] **G-88** Kota: odun, taş, mısır ve balık — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-80-kota
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Content/Data/DT_DailyQuotas`, `Core/GM_PrisonIsland.*`, `UI/WBP_MainHUD_Status.cpp`.
   - **Sorun:** Tabloda bu dört ürün zaten var; oyunda ve kota ekranında böyle göründüğü henüz kontrol edilmedi.
   - **Yapılacak:** Kotada yalnızca bu dördünün istendiğini ve ekranda dördünün ayrı ayrı göründüğünü kontrol et, eksik varsa düzelt.
