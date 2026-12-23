@@ -891,6 +891,13 @@ void ACH_Prisoner::SitInSeat(USceneComponent* Seat, ERYSeatPose Pose)
 	{
 		return;
 	}
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		if (*It != this && It->GetSeat() == Seat)
+		{
+			return; // G-99: a seat holds one, whatever its owner thinks
+		}
+	}
 	SeatState.Seat = Seat;
 	SeatState.Pose = Pose == ERYSeatPose::None ? ERYSeatPose::Rocket : Pose;
 	ApplySeatState();
@@ -963,6 +970,11 @@ void ACH_Prisoner::ApplySeatState()
 		}
 		SetActorRelativeLocation(FVector(0.f, 0.f, Capsule ? Capsule->GetScaledCapsuleHalfHeight() : 90.f));
 		SetActorRelativeRotation(FRotator::ZeroRotator);
+		if (URYPrisonerMovementComponent* Walk = Cast<URYPrisonerMovementComponent>(Move))
+		{
+			// G-99: with its tick off the walk would never finish the glide: the others would see him sit askew for good
+			Walk->EndGlide();
+		}
 		if (bFirst)
 		{
 			if (AController* C = GetController())

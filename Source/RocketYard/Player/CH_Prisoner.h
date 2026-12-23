@@ -168,7 +168,8 @@ public:
 	bool IsHandsUp() const { return bHandsUp; }
 
 	/** F5-05 server: sits the prisoner in Seat. The body is attached to the seat (it moves with whatever the seat is on),
-	 *  walking is off and the sitting pose plays. The capsule's bottom goes to the seat's origin, facing its +X. */
+	 *  walking is off and the sitting pose plays. The capsule's bottom goes to the seat's origin, facing its +X.
+	 *  G-99: nothing happens when somebody else is in it: check GetSeat() afterwards. */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Seat")
 	void SitInSeat(USceneComponent* Seat, ERYSeatPose Pose);
 
