@@ -55,11 +55,14 @@ struct FDailyCaveRow : public FTableRowBase
 	/** How long the broken rock trembles and flickers before it shows what was in it */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Luck") float RevealSeconds = 0.8f;
 	/** G-52: how far a blow gets into the soil (part of the pick's reach, FCaveTeamRow::DigRadius) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float DigBite = 0.64f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float DigBite = 0.6f;
+	/** G-66: the lanterns of the mine, candela and how far they reach (cm): weak on purpose, the headlamp is what one sees by */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float LampLight = 7.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float LampReach = 640.f;
+	/** The glow of an open gas vent, candela */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float VentLight = 9.f;
 	/** The nearer a hidden place, the hollower the blow sounds; from this distance on (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float HollowHearing = 400.f;
-	/** So much of the soil counts as all of it: nobody has to scrape out the last corner */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float FullPart = 0.96f;
 	/** Until this percent of the soil the stone for the day's quota surely comes out, in step with the digging */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Reward") float QuotaPercent = 50.f;
 	/** From there on finds are this much more likely */
@@ -141,16 +144,19 @@ struct FCaveTeamRow : public FTableRowBase
 
 	/** For so many prisoners and more, up to the next row */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 Players = 1;
-	/** The block of soil (cm), away from the elevator and across */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float SoilLength = 4200.f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float SoilWidth = 3400.f;
+	/** G-66: the main corridor from the elevator to its far end (cm): what the cart is for */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float LineLength = 6600.f;
+	/** G-66: depth of the soil on both sides of the corridor (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float SoilDepth = 700.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 HiddenRooms = 4;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 MostClosedWays = 2;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float Stones = 1.f;
 	/** Absurd finds that wait in the soil */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") int32 BuriedFinds = 2;
 	/** Half the width of what one blow takes out (cm) */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float DigRadius = 86.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float DigRadius = 56.f;
+	/** So much of the soil counts as 100 percent: nobody has to scrape out the last corner. G-66: less for few, whose day is as long */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Team") float FullPart = 0.96f;
 };
 
 /** What can be in a rock besides stone (DT_CaveLuck); what is left to 100 percent is only stone */
