@@ -2586,6 +2586,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kesik ve efekt sahne resminde kontrol edildi.
     - [ ] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor.
 
+- [ ] **G-69** Mağarada kafa ışığı sabit yansın, göz yormasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-69-kafa-isigi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`.
+  - **Sorun:** (2026-12-23, kullanıcı) Mağarada gezerken kafa ışığı çok parlak; yürürken ışık gidip geliyor, sabit değil.
+  - **Yapılacak:** Işık yürürken ve duvara yaklaşıp uzaklaşırken sabit kalsın. Parlaklık göz yormayacak kadar insin, yol yine görünsün.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
+    - [ ] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
+    - [ ] Oyunda denendi (kullanıcı).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
