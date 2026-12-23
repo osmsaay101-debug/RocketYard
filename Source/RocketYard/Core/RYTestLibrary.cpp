@@ -339,6 +339,19 @@ AActor* URYTestLibrary::DropItemForTest(UObject* WorldContext, const FInventoryI
 #endif
 }
 
+AActor* URYTestLibrary::PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where)
+{
+#if !UE_BUILD_SHIPPING
+	if (ACaveOddity* Basket = WorldContext ? ACaveOddity::PopBasket(WorldContext->GetWorld(), Corn, Where) : nullptr)
+	{
+		Basket->DispatchBeginPlay();
+		Basket->SetActorLocationAndRotation(Where, FRotator::ZeroRotator);
+		return Basket;
+	}
+#endif
+	return nullptr;
+}
+
 TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed, float Pitch)
 {
 	TArray<FVector> Palms;
@@ -399,6 +412,10 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 		else if (What == TEXT("LootStone") || What == TEXT("LootFind"))
 		{
 			Thing = ACaveOddity::PopLoot(World, What == TEXT("LootStone") ? 4 : 0, 0, At, FVector::ZeroVector, At);
+		}
+		else if (FString Corn = What.ToString(); Corn.RemoveFromStart(TEXT("Basket"))) // G-78: Basket13 = with 13 cobs
+		{
+			Thing = ACaveOddity::PopBasket(World, FCString::Atoi(*Corn), At);
 		}
 		else
 		{
