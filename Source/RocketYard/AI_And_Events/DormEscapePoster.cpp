@@ -76,11 +76,21 @@ void ADormEscapePoster::BeginPlay()
 	}
 	// Whoever joins now sees it as it is, without the movement
 	Roll = bCovered ? 0.f : 1.f;
+	ShowRoll(Roll);
+	ApplyCovered();
+}
+
+void ADormEscapePoster::ShowRoll(float InRoll)
+{
 	if (Paper)
 	{
-		Paper->SetScalarParameterValue(TEXT("Roll"), Roll);
+		Paper->SetScalarParameterValue(TEXT("Roll"), FMath::InterpEaseInOut(0.f, 1.f, InRoll, 1.7f));
 	}
-	ApplyCovered();
+}
+
+FText ADormEscapePoster::GetBusyMessage() const
+{
+	return FText::FromString(TEXT("Delikte biri var, poster inmiyor."));
 }
 
 void ADormEscapePoster::ApplyCovered()
@@ -110,10 +120,7 @@ void ADormEscapePoster::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 	const float Goal = bCovered ? 0.f : 1.f;
 	Roll = FMath::FInterpConstantTo(Roll, Goal, DeltaSeconds, 1.f / FMath::Max(0.1f, RollSeconds));
-	if (Paper)
-	{
-		Paper->SetScalarParameterValue(TEXT("Roll"), FMath::InterpEaseInOut(0.f, 1.f, Roll, 1.7f));
-	}
+	ShowRoll(Roll);
 	if (Roll == Goal)
 	{
 		SetActorTickEnabled(false);
@@ -124,9 +131,9 @@ bool ADormEscapePoster::IsHoleBusy() const
 {
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
-		// The wall reaches from here 24 cm back; whoever stands flat against it on either side is out of the way
+		// The wall reaches from here WallDepth back; whoever stands flat against it on either side is out of the way
 		const FVector L = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
-		if (L.X > -52.f && L.X < 30.f && FMath::Abs(L.Y) < 90.f && L.Z > 0.f && L.Z < 200.f)
+		if (L.X > -(WallDepth + 28.f) && L.X < 30.f && FMath::Abs(L.Y) < 90.f && L.Z > 0.f && L.Z < 200.f)
 		{
 			return true;
 		}
@@ -164,11 +171,61 @@ void ADormEscapePoster::Interact_Implementation(AController* Interactor)
 	NextUseTime = Now + UseCooldown;
 	if (!SetCovered(!bCovered))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Delikte biri var, poster inmiyor.")));
+		PC->Client_ShowStatusMessage(GetBusyMessage());
 	}
 }
 
 FText ADormEscapePoster::GetInteractPrompt_Implementation() const
 {
 	return FText::FromString(bCovered ? TEXT("[E] Posteri Kaldir") : TEXT("[E] Deligi Posterle Kapat"));
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-70: the sheets in front of the hole in the outer wall
+
+ADormWallSheet::ADormWallSheet()
+{
+	WallDepth = 30.f;
+	RollSeconds = 1.1f;
+	UseCooldown = 1.0f;
+
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> SheetFinder(TEXT("/Game/Art/DormIsland/SM_Dorm_WallSheet.SM_Dorm_WallSheet"));
+	Mesh->SetStaticMesh(SheetFinder.Succeeded() ? SheetFinder.Object : nullptr);
+	Mesh->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+	// [E] works on the sheets themselves too, also where they lean when the way is free
+	Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+	Mesh->SetCollisionResponseToChannel(ECC_Visibility, ECR_Block);
+
+	InteractBox->SetRelativeLocation(FVector(4.f, 0.f, 70.f));
+	InteractBox->SetBoxExtent(FVector(3.f, 66.f, 68.f));
+	Blocker->SetRelativeLocation(FVector(-3.f, 0.f, 70.f));
+	Blocker->SetBoxExtent(FVector(3.f, 66.f, 70.f));
+
+	static ConstructorHelpers::FObjectFinder<USoundBase> MetalFinder(TEXT("/Game/Audio/Environment/SFX_Cell_DoorOpen_01.SFX_Cell_DoorOpen_01"));
+	PaperSound = MetalFinder.Succeeded() ? MetalFinder.Object : nullptr;
+}
+
+FTransform ADormWallSheet::SpotOnWall()
+{
+	return FTransform(FRotator(0.f, 90.f, 0.f), FVector(-75.f, 15.f, 0.f));
+}
+
+void ADormWallSheet::ShowRoll(float InRoll)
+{
+	// Lifted a little, dragged along the wall and left leaning askew on one corner
+	const float T = FMath::InterpEaseInOut(0.f, 1.f, InRoll, 1.6f);
+	const float Tilt = FMath::DegreesToRadians(3.f * T + 2.5f * FMath::Sin(T * PI));
+	const FQuat Turn = FQuat(FVector::ForwardVector, Tilt) * FQuat(FRotator(0.f, -90.f, 0.f));
+	Mesh->SetRelativeLocationAndRotation(FVector(0.f, -SlideDistance * T, 81.f * FMath::Sin(Tilt)), Turn);
+}
+
+FText ADormWallSheet::GetBusyMessage() const
+{
+	return FText::FromString(TEXT("Delikte biri var, sac kapanmiyor."));
+}
+
+FText ADormWallSheet::GetInteractPrompt_Implementation() const
+{
+	return FText::FromString(IsCovered() ? TEXT("[E] Saci Kenara Cek") : TEXT("[E] Deligi Sacla Kapat"));
 }
