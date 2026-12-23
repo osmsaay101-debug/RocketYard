@@ -2591,10 +2591,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Mağarada gezerken kafa ışığı çok parlak; yürürken ışık gidip geliyor, sabit değil.
   - **Yapılacak:** Işık yürürken ve duvara yaklaşıp uzaklaşırken sabit kalsın. Parlaklık göz yormayacak kadar insin, yol yine görünsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
-    - [ ] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
+    - [x] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: oyunda denenmedi; kullanıcı deneyecek.
+    - Gidip gelme: oyuncunun kendine görünmeyen gövdesi, koşarken kendi lambasının önünde gölge yapıyordu; ışık en kötü anda %16'ya düşüyordu. Lamba artık gölge düşürmüyor, ışık yürürken ve koşarken %100 sabit.
+    - Parlaklık: yakın duvara vuran ışık uzaktakiyle eşitlendi, 5 metreden ötesi önceki güçte. Mağarada göz ayarı (pozlama) sabit; `DT_DailyCave` tablosunda `EyeSetTo`, büyük sayı daha karanlık demek. Beyaza dönen alan en çok %8'den %0'a indi.
+    - Lamba aynı olduğu için dışarıda da 5 metreden yakın yerler eskisinden daha yumuşak aydınlanır.
+    - Ölçüm: `Tools/UE5/measure_headlamp_g69.py` (`old=1` eski hâli çizer). Resim: `docs/img/g69/once_sonra.jpg`.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

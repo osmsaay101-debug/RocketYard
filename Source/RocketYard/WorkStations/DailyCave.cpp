@@ -18,6 +18,8 @@
 #include "HAL/IConsoleManager.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/PostProcessComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -117,6 +119,13 @@ ADailyCave::ADailyCave()
 	CageLight->SetAttenuationRadius(520.f);
 	CageLight->SetLightColor(FLinearColor(1.f, 0.66f, 0.36f));
 	CageLight->SetCastShadows(false);
+	SteadyEye = CreateDefaultSubobject<UPostProcessComponent>(TEXT("SteadyEye"));
+	SteadyEye->SetupAttachment(RootScene);
+	SteadyEye->bUnbound = true;
+	SteadyEye->BlendWeight = 0.f;
+	SteadyEye->Priority = 10.f;
+	SteadyEye->Settings.bOverride_AutoExposureMinBrightness = true;
+	SteadyEye->Settings.bOverride_AutoExposureMaxBrightness = true;
 
 	auto Fixed = [this, &Mesh](const TCHAR* Name, const TCHAR* Asset, USceneComponent* Parent, const FVector& At, float Yaw)
 	{
@@ -1012,6 +1021,7 @@ void ADailyCave::ShowCarts()
 
 void ADailyCave::ShowLights()
 {
+	SteadyEye->Settings.AutoExposureMinBrightness = SteadyEye->Settings.AutoExposureMaxBrightness = FMath::Max(0.05f, Settings().EyeSetTo);
 	const FCaveDayRow& Kind = DayRow(State.Day);
 	const FLinearColor Blue = Kind.LampColor.B > Kind.LampColor.R ? Kind.LampColor : FLinearColor(0.22f, 0.48f, 1.f);
 	for (int32 i = 0; i < CaveLights.Num(); ++i)
@@ -2281,6 +2291,10 @@ void ADailyCave::Tick(float DeltaSeconds)
 		return;
 	}
 	TickTremor(Time);
+	if (const APlayerCameraManager* Camera = UGameplayStatics::GetPlayerCameraManager(this, 0))
+	{
+		SteadyEye->BlendWeight = FMath::FInterpConstantTo(SteadyEye->BlendWeight, IsInCave(Camera->GetCameraLocation(), false) ? 1.f : 0.f, DeltaSeconds, 1.5f);
+	}
 
 	if (Time >= NextGasPuff)
 	{

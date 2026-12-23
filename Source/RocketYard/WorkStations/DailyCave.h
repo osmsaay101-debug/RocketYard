@@ -28,6 +28,7 @@ class ULocalFogVolumeComponent;
 class UMaterialInstanceDynamic;
 class UMaterialInterface;
 class UPointLightComponent;
+class UPostProcessComponent;
 class UProceduralMeshComponent;
 class USoundBase;
 class UStaticMesh;
@@ -61,6 +62,9 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float LampReach = 640.f;
 	/** The glow of an open gas vent, candela */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float VentLight = 9.f;
+	/** G-69: in the mine the eye does not adapt, or the lamp's light would swell and fade with every wall one walks past.
+	 *  It is set to this scene brightness: higher = darker picture */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float EyeSetTo = 2.f;
 	/** The nearer a hidden place, the hollower the blow sounds; from this distance on (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float HollowHearing = 400.f;
 	/** Until this percent of the soil the stone for the day's quota surely comes out, in step with the digging */
@@ -294,6 +298,8 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<USceneComponent> RootScene;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CageMesh;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UPointLightComponent> CageLight;
+	/** G-69: the steady eye (FDailyCaveRow::EyeSetTo); on this screen only while its own camera is in the cave */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UPostProcessComponent> SteadyEye;
 	/** 0 = in the cage, 1 = in the hall, 2 = at the station */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TArray<TObjectPtr<UStaticMeshComponent>> LeverMeshes;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> DeckMesh;
