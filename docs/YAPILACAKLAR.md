@@ -2616,6 +2616,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Delikten eğilerek dışarı çıkılabildiği, başka yerden çıkılamadığı çarpışma ölçümüyle doğrulandı.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-71** Ağaç parıltısı ilk vurulan yerin yanında dursun, kesikten uzaklaşmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-71-parilti-yakin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`.
+  - **Sorun:** (2026-12-23, kullanıcı) Parıltı ilk vurulan yerden çok uzağa kayıyor.
+  - **Yapılacak:** Parıltı ilk vurulan yerin yakınında çıksın, vuruldukça kesiğin dibinde kısa mesafelerle yer değiştirsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
+    - [ ] Oyunda denendi (kullanıcı).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
