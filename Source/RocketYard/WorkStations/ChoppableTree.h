@@ -245,6 +245,11 @@ private:
 	void PrepareFall();
 	float FallAngle(float Elapsed) const;
 
+	/** The cut's, marks' and chips' assets, held from the start: the first blow must not wait for them */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UObject>> ChopArt;
+	void LoadChopArt();
+
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UMaterialInterface>> TreeMaterials;
 	UPROPERTY(Transient)

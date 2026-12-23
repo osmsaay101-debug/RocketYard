@@ -305,6 +305,7 @@ void AChoppableTree::BeginPlay()
 
 	// A late joiner may already have a felled tree's state here (replicated before BeginPlay)
 	bVisualsReady = true;
+	LoadChopArt();
 	ApplyStateVisuals(StateElapsed(), false);
 	UpdateTickNeed();
 }
@@ -829,6 +830,20 @@ namespace
 			Tri(A, D, E, Out, Color, Across, Along, FibreScale);
 		}
 	};
+}
+
+void AChoppableTree::LoadChopArt()
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	ChopArt.Reset();
+	for (const TCHAR* Path : { CutTreeMaterialPath, FreshWoodPath, SparkMaterialPath, ScarMeshPath })
+	{
+		ChopArt.Add(LoadObject<UObject>(nullptr, Path));
+	}
+	ARYTreeDebris::LoadArt(ChopArt);
 }
 
 float AChoppableTree::GetNotchDepth() const

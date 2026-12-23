@@ -15,6 +15,7 @@ namespace
 	constexpr int32 MaxDebrisActors = 10;
 	TArray<TWeakObjectPtr<ARYTreeDebris>> LiveDebris;
 
+	const TCHAR* const DustMaterialPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_Dust.M_Chop_Dust");
 	const TCHAR* const DebrisMeshPaths[] = {
 		TEXT("/Game/Art/MainIsland/Nature/Chop/SM_Chop_ChipA.SM_Chop_ChipA"),
 		TEXT("/Game/Art/MainIsland/Nature/Chop/SM_Chop_ChipB.SM_Chop_ChipB"),
@@ -30,6 +31,15 @@ ARYTreeDebris::ARYTreeDebris()
 	PrimaryActorTick.bCanEverTick = true;
 	SetReplicates(false);
 	RootComponent = CreateDefaultSubobject<USceneComponent>(TEXT("Root"));
+}
+
+void ARYTreeDebris::LoadArt(TArray<TObjectPtr<UObject>>& Out)
+{
+	for (const TCHAR* Path : DebrisMeshPaths)
+	{
+		Out.Add(LoadObject<UObject>(nullptr, Path));
+	}
+	Out.Add(LoadObject<UObject>(nullptr, DustMaterialPath));
 }
 
 bool ARYTreeDebris::FindGround(const UWorld* World, const FVector& At, float Up, float Down, FHitResult& OutHit, const AActor* Ignore)
@@ -119,7 +129,7 @@ void ARYTreeDebris::Begin(const FRYTreeDebrisThrow& What)
 		if (K == DustPuff)
 		{
 			C->SetNumCustomDataFloats(2);
-			if (UMaterialInterface* DustMat = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_Dust.M_Chop_Dust")))
+			if (UMaterialInterface* DustMat = LoadObject<UMaterialInterface>(nullptr, DustMaterialPath))
 			{
 				UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(DustMat, this);
 				Mid->SetVectorParameterValue(TEXT("Color"), What.DustColor);

@@ -40,6 +40,9 @@ public:
 	/** Throws it on this machine; the oldest debris goes when there is too much lying about */
 	static void Throw(const UObject* WorldContext, const FRYTreeDebrisThrow& What);
 
+	/** Loads what a throw needs into the caller's list, so that the first one does not stall */
+	static void LoadArt(TArray<TObjectPtr<UObject>>& Out);
+
 	/** The ground prisoners walk on under (or a little over) At: water volumes, triggers, trees, logs and people do not count */
 	static bool FindGround(const UWorld* World, const FVector& At, float Up, float Down, FHitResult& OutHit, const AActor* Ignore = nullptr);
 

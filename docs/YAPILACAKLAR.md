@@ -2621,9 +2621,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Parıltı ilk vurulan yerden çok uzağa kayıyor.
   - **Yapılacak:** Parıltı ilk vurulan yerin yakınında çıksın, vuruldukça kesiğin dibinde kısa mesafelerle yer değiştirsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
     - [ ] Oyunda denendi (kullanıcı).
+  - **Yapılan:** Parıltı kesiğin dudağında duruyor (160 ağaç: ilk vuruş noktasına uzaklık ortanca 14 cm, en fazla 21 cm). Kesik büyüyüp altındaki kabuğu yerse dudağa geri çıkıyor. Kesik ve efekt dosyaları harita açılırken yükleniyor; ilk vuruşta odun bir an damalı görünüyordu.
+  - ⚠️ Kısmen: oyunda denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
