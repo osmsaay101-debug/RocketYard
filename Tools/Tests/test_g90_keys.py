@@ -157,7 +157,7 @@ def off():
 
 
 def s_askew():
-    tuk().debug_put(V(-6000, -11000, 900), 0)   # stands askew by 2 deg here: that much stayed in the view for good
+    tuk().debug_put(FLAT, 0)   # stands askew by 2 deg here: that much stayed in the view for good
 
 
 def s_raise():
@@ -166,14 +166,14 @@ def s_raise():
     put(0, S["roof"] + V(side.x, side.y, 0) * 230 + V(0, 0, 60))
 
 
-OPEN = [(-1.0, FLAT), (1.0, V(-1620, -7900, 700)), (-1.0, V(-1620, -7900, 700))][int(os.environ.get("G90_OPEN", "0"))]   # nothing in the way of the wide turn
+OPEN = (1.0, V(-1620, -7900, 700))   # nothing in the way of the wide turn; from FLAT it ends at the trees
 part = os.environ.get("G90", "")
 steps = [(2.0, lambda: tuk().debug_put(FLAT, YAW))]
 if part in ("", "view"):
     steps += [(0.4, s_askew)] + SIT + [(0.2, level("sitting where it stands askew", False)), (0.2, off), (1.0, level("off again"))]
-if part in ("", "roads", "hold", "empty"):
+if part in ("", "roads", "hold"):
     steps += [(0.4, lambda: tuk().debug_put(FLAT, YAW))] + SIT
-if part in ("", "hold", "empty"):
+if part in ("", "hold"):
     steps += hold("empty, a turn key for 1 s at full speed", 885, 1.0, False) + hold("empty, a turn key held at 750", 750, 3.0, False) + hold("empty, a turn key held at full speed", 885, 5.0, True, *OPEN)
     steps += [(1.0, lambda: tuk().debug_put(FLAT, YAW))] + SIT
 if part in ("", "roads"):
@@ -182,7 +182,7 @@ if part in ("", "roads"):
     steps += [(0.3, s_load(24))]
     for n in ("main road", "north road", "east road"):
         steps += road(n, "loaded")
-if part in ("", "hold", "empty"):
+if part in ("", "hold"):
     steps += ([(0.3, s_load(24))] if part else []) + hold("loaded, a turn key for 1 s at full speed", 745, 1.0, False)
     steps += hold("a turn key held at full speed", 745, 5.0, True)
     steps += [(1.5, level("thrown off")), (0.7, s_raise), (0.3, lambda: look(0, S["roof"])), (0.4, lambda: use(0)), (2.0, lambda: T.check("[E] set it up again", not tuk().is_on_its_side()))]

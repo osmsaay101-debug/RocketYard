@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unrea
 import ry_pie as T
 
 V = unreal.Vector
-ROAD, YAW = V(-1700, -6200, 700), 95   # flat, open road
+ROAD, YAW = V(-1620, -7900, 700), 95   # flat, open road; nothing in the way of the widest turn
 S = {}
 
 

@@ -2858,7 +2858,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Hangi hızda ve direksiyonda devrildiği ölçülüp yazıldı; yolda normal sürüşte devrilmiyor.
     - [x] Kasadaki her parça yere düşüyor, kaybolan yok.
     - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Ölçülen: boşken 860 cm/sn'de ve yüklüyken 635 cm/sn'de tam direksiyonla devriliyor; 500 (boş) ve 450 (yüklü) cm/sn'de tam direksiyonla, tam hızda yarım direksiyonla devrilmiyor. Beş yol 25 parça yükle, virajda yavaşlayarak uçtan uca sürüldü, devrilmedi. Test: `test_g90_tip.py`.
+  - ⚠️ Kısmen: Kullanıcı denedi (2026-12-23): tuktuk çok kolay devriliyordu, devrildikten sonra ekranı yatık kalıyordu. İkisi düzeltildi; yeniden elle deneme kaldı. Devrilmesi için artık tam hızda A ya da D'ye yaklaşık 2 saniye basılı tutmak gerekiyor; 1 saniye basınca ya da 750 (boş) ve 580 (yüklü) cm/sn'nin altında devrilmiyor. Klavye gibi, gaz hiç bırakılmadan dört yol boş, üçü yüklü sürüldü; hiç devrilmedi. Testler: `test_g90_tip.py`, `test_g90_keys.py`.
 
 
 ### Acil düzeltmeler
