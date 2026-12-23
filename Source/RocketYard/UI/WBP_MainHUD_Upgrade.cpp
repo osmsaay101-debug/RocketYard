@@ -3,11 +3,20 @@
 
 #include "UI/WBP_MainHUDInternal.h"
 #include "EngineUtils.h"
+#include "WorkStations/CaveOddity.h"
+#include "WorkStations/ChoppableTree.h"
 #include "WorkStations/DailyCave.h"
+
+namespace
+{
+	using FTools = UCOMP_PrisonerTools;
+	/** The order on the screen, two in a row (G-82) */
+	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Hoe, FTools::Basket, FTools::Rod, FTools::Lamp };
+}
 
 void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 {
-	UTexture2D* ToolIcons[4] = { Tex_IconPickAxe, Tex_IconHoe, Tex_IconFishingRod, Tex_IconFlashlight };
+	UTexture2D* ToolIcons[FTools::NumLevels] = { Tex_IconPickAxe, Tex_IconHoe, Tex_IconFishingRod, Tex_IconFlashlight, Tex_IconAxe, Tex_IconBasket };
 
 	// =========================================================================
 	// 9. FULL-SCREEN 1:1 360-DEGREE INTERACTIVE 3D UPGRADE WORKBENCH
@@ -95,7 +104,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Fill);
 	}
 
-	// === LEFT COLUMN: 4 TOOL SELECTORS + CURRENT (OLD) LEVEL STATS ===
+	// === LEFT COLUMN: 6 TOOL SELECTORS + CURRENT (OLD) LEVEL STATS ===
 	UVerticalBox* UpgLeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgLeftVBox"));
 	UOverlay* UpgLeftCard = WrapInRivetedPanel(TEXT("UpgLeftCard"), UpgLeftVBox, FMargin(22.f, 20.f), Tex_IB_PanelFrame);
 	USizeBox* UpgLeftSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgLeftSize"));
@@ -112,9 +121,10 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 
 	UpgToolSlotBgs.Empty();
 	UpgToolLvTexts.Empty();
-	const TCHAR* UpgToolNames[4] = { TEXT("KAZMA / BALTA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("KAFA ISIGI") };
-	for (int32 t = 0; t < 4; ++t)
+	const TCHAR* UpgToolNames[FTools::NumLevels] = { TEXT("KAZMA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("KAFA ISIGI"), TEXT("BALTA"), TEXT("MISIR SEPETI") };
+	for (int32 Place = 0; Place < UE_ARRAY_COUNT(ShownTools); ++Place)
 	{
+		const int32 t = ShownTools[Place];
 		UButton* ToolBtn = WidgetTree->ConstructWidget<UButton>(UButton::StaticClass(), *FString::Printf(TEXT("Btn_UpgTool_%d"), t));
 		FButtonStyle TransStyle;
 		FSlateBrush EmptyB; EmptyB.DrawAs = ESlateBrushDrawType::NoDrawType;
@@ -124,12 +134,14 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		if (t == 1) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool1);
 		if (t == 2) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool2);
 		if (t == 3) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool3);
+		if (t == 4) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool4);
+		if (t == 5) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool5);
 
 		USizeBox* TSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("UpgToolSize_%d"), t));
 		TSize->SetWidthOverride(138.f);
 		TSize->SetHeightOverride(124.f);
 		TSize->AddChild(ToolBtn);
-		UpgToolGrid->AddChildToUniformGrid(TSize, t / 2, t % 2);
+		UpgToolGrid->AddChildToUniformGrid(TSize, Place / 2, Place % 2);
 
 		UOverlay* TOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("UpgToolOv_%d"), t));
 		if (UButtonSlot* BS = Cast<UButtonSlot>(ToolBtn->AddChild(TOv)))
@@ -426,7 +438,7 @@ void UWBP_MainHUDBase::CloseUpgradeMenu()
 
 void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
 {
-	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, 3);
+	SelectedUpgradeTool = FMath::Clamp(ToolIdx, 0, FTools::NumLevels - 1);
 
 	if (UpgradePreviewStage)
 	{
@@ -449,10 +461,10 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	APlayerController* PC = GetOwningPlayer();
 	ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
 
-	// 1. Update 4 Tool Selector Slot Frames (Active Gold vs Normal Iron) & LV badges
+	// 1. Update the Tool Selector Slot Frames (Active Gold vs Normal Iron) & LV badges
 	for (int32 t = 0; t < UpgToolSlotBgs.Num(); ++t)
 	{
-		const bool bSel = (t == SelectedUpgradeTool);
+		const bool bSel = (ShownTools[t] == SelectedUpgradeTool);
 		if (UpgToolSlotBgs[t])
 		{
 			if (UTexture2D* Tex = bSel ? Tex_SlotActive.Get() : Tex_SlotIdle.Get())
@@ -466,7 +478,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		}
 		if (UpgToolLvTexts.IsValidIndex(t) && UpgToolLvTexts[t])
 		{
-			const int32 Lv = Prisoner ? Prisoner->GetToolLevel(t) : 1;
+			const int32 Lv = Prisoner ? Prisoner->GetToolLevel(ShownTools[t]) : 1;
 			UpgToolLvTexts[t]->SetText(FText::FromString(FString::Printf(TEXT("LV. %d"), Lv)));
 		}
 	}
@@ -497,7 +509,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	};
 	FStatRowData Rows[3];
 
-	if (SelectedUpgradeTool == 0) // Kazma / Balta
+	if (SelectedUpgradeTool == FTools::Pick)
 	{
 		// G-72: the one thing a pick level changes, from the same table the mine digs by
 		float First = 112.f;
@@ -509,6 +521,23 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		const int32 New = FMath::RoundToInt(First + UCOMP_PrisonerTools::GetDigWider(NextLv));
 		const float Most = FMath::Max(1.f, First + UCOMP_PrisonerTools::GetDigWider(ACH_Prisoner::MaxToolLevel));
 		Rows[0] = { TEXT("Kazi Genisligi"), FString::Printf(TEXT("%d cm"), Cur), Cur / Most, bIsMax ? FString::Printf(TEXT("%d cm"), Cur) : FString::Printf(TEXT("%d cm (+%d)"), New, New - Cur), New / Most };
+	}
+	else if (SelectedUpgradeTool == FTools::Axe)
+	{
+		// G-82: how many blows fell a tree
+		const TActorIterator<AChoppableTree> Tree(GetWorld());
+		const float Health = Tree ? static_cast<float>(Tree->MaxHealth) : 8.f;
+		auto Blows = [Health](int32 Level) { return FMath::CeilToInt(Health / FTools::GetChopPower(Level) - 0.01f); };
+		const float Most = FTools::GetChopPower(ACH_Prisoner::MaxToolLevel);
+		const FString Cur = FString::Printf(TEXT("%d vurus"), Blows(CurLv));
+		Rows[0] = { TEXT("Agaci Devirme"), Cur, FTools::GetChopPower(CurLv) / Most, bIsMax ? Cur : FString::Printf(TEXT("%d vurus (-%d)"), Blows(NextLv), Blows(CurLv) - Blows(NextLv)), FTools::GetChopPower(NextLv) / Most };
+	}
+	else if (SelectedUpgradeTool == FTools::Basket)
+	{
+		const int32 Cur = ACaveOddity::GetBasketMostAt(CurLv);
+		const int32 New = ACaveOddity::GetBasketMostAt(NextLv);
+		const float Most = FMath::Max(1.f, static_cast<float>(ACaveOddity::GetBasketMostAt(ACH_Prisoner::MaxToolLevel)));
+		Rows[0] = { TEXT("Aldigi Misir"), FString::Printf(TEXT("%d tane"), Cur), Cur / Most, bIsMax ? FString::Printf(TEXT("%d tane"), Cur) : FString::Printf(TEXT("%d tane (+%d)"), New, New - Cur), New / Most };
 	}
 	else if (SelectedUpgradeTool == 1) // Capa
 	{
@@ -618,6 +647,8 @@ void UWBP_MainHUDBase::HandleUpgradeSelectTool0() { SelectUpgradeTool(0); }
 void UWBP_MainHUDBase::HandleUpgradeSelectTool1() { SelectUpgradeTool(1); }
 void UWBP_MainHUDBase::HandleUpgradeSelectTool2() { SelectUpgradeTool(2); }
 void UWBP_MainHUDBase::HandleUpgradeSelectTool3() { SelectUpgradeTool(3); }
+void UWBP_MainHUDBase::HandleUpgradeSelectTool4() { SelectUpgradeTool(4); }
+void UWBP_MainHUDBase::HandleUpgradeSelectTool5() { SelectUpgradeTool(5); }
 
 void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 {

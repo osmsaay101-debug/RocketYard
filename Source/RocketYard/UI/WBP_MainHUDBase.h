@@ -292,6 +292,12 @@ private:
 	void HandleUpgradeSelectTool3();
 
 	UFUNCTION()
+	void HandleUpgradeSelectTool4();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool5();
+
+	UFUNCTION()
 	void HandleUpgradeActionClicked();
 
 private:
@@ -843,6 +849,12 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconHoe;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconAxe;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconBasket;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconFishingRod;

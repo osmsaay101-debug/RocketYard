@@ -119,6 +119,8 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FlashFinder(TEXT("/Game/Art/Tools/SM_Tool_Flashlight.SM_Tool_Flashlight"));
 	if (HeadlampFinder.Succeeded()) { ToolMesh_Flashlight = HeadlampFinder.Object; }
 	else if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BasketFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_CornBasket.SM_Goods_CornBasket"));
+	ToolMesh_Basket = BasketFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
@@ -140,11 +142,7 @@ void UCOMP_PrisonerTools::BeginPlay()
 	DigClipRate = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(DigSwingAnim, 11.f / 30.f) / SwingContactTime, 0.5f, 3.f);
 	if (Prisoner()->HasAuthority())
 	{
-		if (ToolLevels.Num() < 4)
-		{
-			ToolLevels = { 1, 1, 1, 1 };
-		}
-		ApplyToolLevelEffects();
+		RestoreLevels(ToolLevels); // the ones that are missing start at 1
 	}
 }
 
@@ -465,20 +463,46 @@ int32 UCOMP_PrisonerTools::GetToolLevel(int32 ToolIndex) const
 
 int32 UCOMP_PrisonerTools::GetUpgradePrice(int32 CurrentLevel)
 {
-	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
-	if (!Table || CurrentLevel >= MaxToolLevel)
-	{
-		return 0;
-	}
-	const FToolUpgradeRow* Row = Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), CurrentLevel + 1)), TEXT("ToolUpgrade"), false);
+	const FToolUpgradeRow* Row = CurrentLevel < MaxToolLevel ? LevelRow(CurrentLevel + 1) : nullptr;
 	return Row ? FMath::Max(0, Row->Price) : 0;
+}
+
+const FToolUpgradeRow* UCOMP_PrisonerTools::LevelRow(int32 Level)
+{
+	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
+	return Table && Level > 1 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("ToolUpgrade"), false) : nullptr;
 }
 
 float UCOMP_PrisonerTools::GetDigWider(int32 Level)
 {
-	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
-	const FToolUpgradeRow* Row = Table && Level > 1 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("DigWider"), false) : nullptr;
+	const FToolUpgradeRow* Row = LevelRow(Level);
 	return Row ? FMath::Clamp(Row->DigWider, 0.f, 160.f) : 0.f;
+}
+
+float UCOMP_PrisonerTools::GetChopPower(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->ChopPower, 1.f, 8.f) : 1.f;
+}
+
+int32 UCOMP_PrisonerTools::GetBasketMore(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->BasketMore, 0, 180) : 0;
+}
+
+void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
+{
+	if (Prisoner()->HasAuthority())
+	{
+		TArray<int32> Now;
+		for (int32 i = 0; i < NumLevels; ++i)
+		{
+			Now.Add(Levels.IsValidIndex(i) ? FMath::Clamp(Levels[i], 1, MaxToolLevel) : 1);
+		}
+		ToolLevels = MoveTemp(Now);
+		ApplyToolLevelEffects();
+	}
 }
 
 bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex) const
@@ -498,19 +522,16 @@ UStaticMesh* UCOMP_PrisonerTools::GetToolPreviewMesh(int32 ToolIndex, UStaticMes
 		OutOptionalReelMesh = ToolMesh_FishingReel.Get();
 		return ToolMesh_FishingRod.Get();
 	case 3: return ToolMesh_Flashlight.Get();
+	case Basket: return ToolMesh_Basket.Get();
 	default: return ToolMesh_PickAxe.Get();
 	}
 }
 
 void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 {
-	if (!Prisoner()->HasAuthority() || ToolIndex < 0 || ToolIndex >= 4 || !Prisoner()->StashComponent)
+	if (!Prisoner()->HasAuthority() || !ToolLevels.IsValidIndex(ToolIndex) || !Prisoner()->StashComponent)
 	{
 		return;
-	}
-	if (ToolLevels.Num() < 4)
-	{
-		ToolLevels = { 1, 1, 1, 1 };
 	}
 	const int32 CurLv = GetToolLevel(ToolIndex);
 	if (CurLv >= MaxToolLevel)
@@ -527,6 +548,10 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 
 	ToolLevels[ToolIndex] = FMath::Clamp(CurLv + 1, 1, MaxToolLevel);
 	ApplyToolLevelEffects();
+	if (ACaveOddity* Held = ToolIndex == Basket ? ACaveOddity::CarriedBy(Prisoner()) : nullptr)
+	{
+		Held->RaiseBasket(ToolLevels[ToolIndex]); // the one in his hands too
+	}
 }
 
 void UCOMP_PrisonerTools::OnRep_ToolLevels()
@@ -1301,16 +1326,17 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			}
 
 			// Show cumulative LV.2..LV.5 3D upgrade attachments directly on the held tool!
-			const int32 ToolLv = (ToolIdx >= 0 && ToolIdx < 4) ? GetToolLevel(ToolIdx) : 1;
+			// (the pick's own pieces, then those of its axe end: G-82)
 			for (int32 i = 0; i < Prisoner()->EquippedUpgradeAttachments.Num(); ++i)
 			{
 				if (UStaticMeshComponent* Att = Prisoner()->EquippedUpgradeAttachments[i])
 				{
-					const int32 TierLv = i + 2;
-					const bool bShowAtt = (TargetMesh != nullptr && ToolIdx >= 0 && ToolIdx < 4 && ToolLv >= TierLv);
+					const int32 TierLv = i % 4 + 2;
+					const int32 Whose = i < 4 ? ToolIdx : ToolIdx == Pick ? static_cast<int32>(Axe) : INDEX_NONE;
+					const bool bShowAtt = (TargetMesh != nullptr && Whose != INDEX_NONE && GetToolLevel(Whose) >= TierLv);
 					if (bShowAtt)
 					{
-						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(ToolIdx, TierLv);
+						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(Whose, TierLv);
 						Att->SetStaticMesh(AttMesh);
 						Att->SetVisibility(AttMesh != nullptr);
 					}

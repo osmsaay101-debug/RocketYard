@@ -233,6 +233,7 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveOddity, LootStone);
 	DOREPLIFETIME(ACaveOddity, LootLuck);
 	DOREPLIFETIME(ACaveOddity, Goods);
+	DOREPLIFETIME(ACaveOddity, BasketLevel);
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
 	DOREPLIFETIME(ACaveOddity, bLit);
@@ -308,7 +309,7 @@ FString ACaveOddity::GetFindName() const
 	}
 	if (IsBasket())
 	{
-		return FString::Printf(TEXT("%s (%d/%d)"), *Info.DisplayName, GetCorn(), Info.Capacity);
+		return FString::Printf(TEXT("%s (%d/%d)"), *Info.DisplayName, GetCorn(), GetBasketMost());
 	}
 	if (IsGoodsPiece())
 	{
@@ -378,6 +379,7 @@ void ACaveOddity::EndPlay(const EEndPlayReason::Type Reason)
 void ACaveOddity::OnRep_Row()
 {
 	ApplyRow();
+	ShowBasketLevel();
 	ShowCorn();
 }
 
@@ -1260,6 +1262,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 		return;
 	}
 	Place = EPlace::Carried;
+	RaiseBasket(Prisoner->GetToolLevel(UCOMP_PrisonerTools::Basket));
 	Helper = nullptr;
 	HeldSince = GetWorld()->GetTimeSeconds();
 	HolderSpot = Prisoner->GetActorLocation();

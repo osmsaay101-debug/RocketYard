@@ -1,5 +1,5 @@
-Name,Price,DigWider
-Level2,100,25
-Level3,250,50
-Level4,500,75
-Level5,900,100
+Name,Price,DigWider,ChopPower,BasketMore
+Level2,100,25,1.15,5
+Level3,250,50,1.35,10
+Level4,500,75,1.6,15
+Level5,900,100,2,20

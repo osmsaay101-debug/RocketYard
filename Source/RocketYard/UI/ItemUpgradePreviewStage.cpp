@@ -8,11 +8,11 @@
 
 UStaticMesh* AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(int32 ToolIndex, int32 TierLevel)
 {
-	if (TierLevel < 2 || TierLevel > 5 || ToolIndex < 0 || ToolIndex > 3)
+	if (TierLevel < 2 || TierLevel > 5 || ToolIndex < 0 || ToolIndex > 5)
 	{
 		return nullptr;
 	}
-	static const TCHAR* ToolPrefixes[4] = { TEXT("PickAxe"), TEXT("Hoe"), TEXT("Rod"), TEXT("Flash") };
+	static const TCHAR* ToolPrefixes[6] = { TEXT("PickAxe"), TEXT("Hoe"), TEXT("Rod"), TEXT("Flash"), TEXT("Axe"), TEXT("Basket") };
 	const FString AssetPath = FString::Printf(
 		TEXT("/Game/Art/Tools/Upgrades/SM_Upg_%s_Lv%d.SM_Upg_%s_Lv%d"),
 		ToolPrefixes[ToolIndex], TierLevel, ToolPrefixes[ToolIndex], TierLevel);
@@ -227,7 +227,7 @@ void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, int32 ToolLevel, US
 		// Clean subtle display cant around the true center (no eccentric orbit!)
 		if (MeshCenterTilt)
 		{
-			const float TiltRoll = (ToolIndex == 3) ? 0.f : -16.f;
+			const float TiltRoll = (ToolIndex == 3 || ToolIndex == 5) ? 0.f : -16.f;
 			MeshCenterTilt->SetRelativeRotation(FRotator(0.f, 0.f, TiltRoll));
 		}
 	}

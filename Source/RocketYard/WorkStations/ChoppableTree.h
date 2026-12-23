@@ -107,13 +107,13 @@ public:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	TObjectPtr<UCapsuleComponent> TrunkCollider;
 
-	/** G-33: how many swings of the axe fell the tree */
+	/** G-33: how many swings of a first-level axe fell the tree (a better one needs fewer: G-82, DT_ToolUpgrades.ChopPower) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 MaxHealth = 8;
 
 	/** G-15: also drives how deep the notch is cut (replicated, every machine draws the same notch) */
 	UPROPERTY(ReplicatedUsing = OnRep_Notch, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
-	int32 CurrentHealth = 8;
+	float CurrentHealth = 8.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
 	int32 LogsToSpawn = 3;
