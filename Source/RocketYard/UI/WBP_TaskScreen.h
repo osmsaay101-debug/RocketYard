@@ -45,6 +45,8 @@ public:
 	/** Kind 0 move, 1 button down, 2 button up; X, Y in canvas units (800 x 560); Button 0 left, 2 right */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
 	void Debug_Mouse(int32 Kind, float X, float Y, int32 Button);
+	/** This machine's copy of the rules, to look at */
+	const FRYTaskLogic* Debug_GetLogic() const { return Logic.Get(); }
 
 protected:
 	virtual void NativeConstruct() override;

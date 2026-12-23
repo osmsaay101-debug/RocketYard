@@ -344,7 +344,9 @@ FReply UWBP_TaskScreen::NativeOnMouseButtonDown(const FGeometry& InGeometry, con
 		FlushInputs(true);
 	}
 	const TSharedPtr<SWidget> Me = GetCachedWidget();
-	return Me.IsValid()
+	// G-65: the second button while the first is held (the lock: tension + pin). Taking the mouse again would first count
+	// as losing it, and NativeOnMouseCaptureLost lets go of every held button.
+	return Me.IsValid() && !Me->HasMouseCapture()
 		? FReply::Handled().CaptureMouse(Me.ToSharedRef()).SetUserFocus(Me.ToSharedRef(), EFocusCause::Mouse)
 		: FReply::Handled();
 }

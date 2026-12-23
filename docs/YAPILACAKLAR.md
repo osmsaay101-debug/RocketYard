@@ -2544,9 +2544,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Kilit açarken gerilim için sağ tık basılı tutulurken sol tıkla pim kaldırılamıyor, bu yüzden kilit açılamıyor.
   - **Yapılacak:** İkinci tuşa basmak ilkini düşürmesin; iki tuş aynı anda basılı tutulabilsin.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor
-    - [ ] Gerçek fare olaylarıyla otomatik test: sağ tık basılıyken sol tıkla beş pim de oturuyor ve kilit açılıyor
+    - [x] Editör modülü derleniyor
+    - [x] Gerçek fare olaylarıyla otomatik test: sağ tık basılıyken sol tıkla beş pim de oturuyor ve kilit açılıyor
     - [ ] Oyunda denendi (kullanıcı)
+  - ⚠️ Kısmen: düzeltildi, oyunda denenmedi; kullanıcı deneyecek.
+    - Sebep: ikinci tuşa basınca pencere fareyi yeniden yakalıyordu; motor bunu "fare kayboldu" sayıp basılı iki tuşu da bıraktırıyordu. Fare zaten penceredeyse artık yeniden yakalanmıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
