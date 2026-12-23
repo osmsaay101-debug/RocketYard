@@ -2581,10 +2581,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Kütükler havada kalıyor, vuruş efekti ve kesik çizgileri çok basit, altta menü çıkıyor.
   - **Yapılacak:** Kütük yere otursun. Kesik ve efekt detaylansın. Alttaki menü kalksın, sadece sol tık. Gövdede küçük parıltılı nokta çıksın, oraya vurmak iki vuruş sayılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
-    - [ ] Kesik ve efekt sahne resminde kontrol edildi.
+    - [x] Derleme geçiyor.
+    - [x] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
+    - [x] Kesik ve efekt sahne resminde kontrol edildi.
     - [ ] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor.
+  - **Yapılan:** Kütük arama ışını adanın üstündeki deniz kutusuna çarpıyordu; artık gerçek zemine bakıyor (160 ağaç, 2880 kütük yeri: en büyük boşluk 6 cm). Gövde gerçekten oyuluyor, ağaç oradan devrilip kütüğünü bırakıyor. Yonga, kabuk, yaprak, toz ve balta izi eklendi. Ağaçta alttaki menü kalktı. Parıltı ilk vuruşta çıkıyor ve iki vuruş sayılıyor.
+  - ⚠️ Kısmen: oyunda denenmedi (iki oyuncuyla ve FPS dahil). 2880 yerin 4'ünde kütük çalının içinde kalıyor. Eski ağaç testleri (`test_f4_03_trees.py`, `test_g15_work_tactile.py`, `test_g03_tree_3p.py`) güncellenmedi.
 
 - [ ] **G-69** Mağarada kafa ışığı sabit yansın, göz yormasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-69-kafa-isigi
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`.
