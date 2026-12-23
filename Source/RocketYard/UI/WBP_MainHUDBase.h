@@ -818,4 +818,5 @@ private:
 	bool CachedSoilVacuum = false;
 	bool CachedChainSaw = false;
 	bool CachedSickle = false;
+	bool CachedFishingNet = false;
 };

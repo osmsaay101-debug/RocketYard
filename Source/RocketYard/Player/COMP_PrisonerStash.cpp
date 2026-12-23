@@ -71,6 +71,7 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSoilVacuum);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasChainSaw);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSickle);
+	DOREPLIFETIME(UCOMP_PrisonerStash, bHasFishingNet);
 	DOREPLIFETIME(UCOMP_PrisonerStash, MaxOxygen);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInSolitaryCell);
 	DOREPLIFETIME(UCOMP_PrisonerStash, CurrentOxygen);
@@ -416,6 +417,7 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 	bHasSoilVacuum = Record.bHasSoilVacuum;
 	bHasChainSaw = Record.bHasChainSaw;
 	bHasSickle = Record.bHasSickle;
+	bHasFishingNet = Record.bHasFishingNet;
 	if (Record.bHasOxygenTank)
 	{
 		EquipOxygenTank(); // doubles the air once (a fresh pawn has none)

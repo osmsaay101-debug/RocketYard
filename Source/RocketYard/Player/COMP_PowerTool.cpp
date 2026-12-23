@@ -88,13 +88,21 @@ void UCOMP_PowerTool::Server_SetRunning_Implementation(bool bRun)
 	{
 		NextStep = FMath::Max(NextStep, Now + WarmUp);
 	}
-	bRunning = bRun;
+	if (bRunning != bRun)
+	{
+		bRunning = bRun;
+		ServerSwitched(bRun, Now);
+	}
 }
 
 void UCOMP_PowerTool::OnEquipChanged()
 {
 	const bool bHad = bTakenOut;
 	bTakenOut = Prisoner()->GetEquippedToolSlot() == GetSlot();
+	if (bHad != bTakenOut)
+	{
+		OnTakenOut(bTakenOut);
+	}
 	if (bTakenOut)
 	{
 		if (!bHad)
