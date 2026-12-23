@@ -2493,7 +2493,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: her şey bitti, oyunda hiç denenmedi; kullanıcı deneyecek. `RocketYard.DormNight` testi geçiyor (posterliyken geçilmiyor, kaldırılınca eğilerek iki yöne geçiliyor, ayakta geçilmiyor, gardiyan gelip kilitliyor, sabah açılıyor). Kare süresi koğuşun sekiz bakışında ortalama 6,44 ms → 6,46 ms.
     - Kararlar (kullanıcı söylemedi): kapıyı gece başlayınca en yakın boştaki gardiyan kilitler, 25 saniyede gelemezse kapı kendiliğinden kilitlenir; kapıda duran itilir. Poster asılıyken geçilmez, delikte biri varken örtülemez, dışarıdan da kaldırılıp örtülebilir. Dışarıda kalan da delikten girer. Duvardaki çentikler yalnızca 7 numaralı odada kaldı.
 
-- [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor
+- [ ] **G-61** Taşınan eşya başkalarının gözünde ellerde değil, önde havada duruyor — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-61-elde-tasima
   - **Sahip rolü:** Kişi 2 · **Boyut:** S · **Dosyalar:** `Source/RocketYard/Player/COMP_PrisonerCarry.cpp`, `Source/RocketYard/Player/CH_Prisoner.cpp`
   - **Sorun:** (2026-12-23, G-58 kontrolünde bulundu) `CarryAttachPoint` kameranın 90 cm önünde ve 20 cm altında. Taşıma hareketinde eller gövdenin 40-50 cm önünde ve yerden 80-90 cm yüksekte; eşyanın noktası 90 cm önde ve 132 cm yüksekte. Eski kolda da böyleydi. Motorda bir küple ölçüldü, gerçek eşyalarla oyunda bakılmadı.
   - **Yapılacak:** Taşıyanın kendi görünüşü aynı kalır; diğer oyuncularda eşya iki elin arasına oturur.
