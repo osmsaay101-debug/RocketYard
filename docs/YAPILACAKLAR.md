@@ -2572,8 +2572,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Tek kişi girince görünüm rastgele geliyor.
   - **Yapılacak:** Odada başka kimse yokken giren oyuncu Zargana ile başlar, eski kayıtta başka görünüm yazsa bile. Sonradan girenler boştaki görünümü alır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (kullanıcı): tek kişi yeni oyun, kayıtlı oyun, ikinci oyuncu.
+  - ⚠️ Kısmen: oyunda denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

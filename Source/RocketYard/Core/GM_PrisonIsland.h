@@ -159,7 +159,11 @@ public:
 	/** The 4-digit inmate number printed on a player's chest card: picked once per player, kept on rejoin (F6-01) */
 	int32 GetPrisonerNumber(const APlayerState* PlayerState);
 
-	/** G-50: the player's body out of NumLooks: kept once given, else the one the fewest players here wear */
+	/** G-67: whoever is here first is this prisoner, also with an older save (0 = Koca, 1 = Zargana: rows Prisoner_1.. of DT_CharacterLooks) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Player")
+	int32 FirstPlayerLook = 1;
+
+	/** G-50: the player's body out of NumLooks: kept once given, else the one the fewest players here wear; the first one here is FirstPlayerLook */
 	int32 GetPrisonerLook(const APlayerState* PlayerState, int32 NumLooks);
 
 private:

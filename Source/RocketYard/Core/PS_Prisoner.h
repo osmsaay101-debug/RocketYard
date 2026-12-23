@@ -29,6 +29,9 @@ public:
 	/** G-50 (server): which of the prisoner bodies this player has; picked once and kept on rejoin (the pawn replicates it) */
 	int32 LookIndex = -1;
 
+	/** G-67 (server): the look was settled for this session; a look from the save or an earlier visit is looked at once more first */
+	bool bLookSettled = false;
+
 	/** Server: who this player is across reconnects (Steam id, else the player name) */
 	FString GetPlayerKey() const;
 
