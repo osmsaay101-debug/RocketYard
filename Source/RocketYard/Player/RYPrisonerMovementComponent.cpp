@@ -3,12 +3,14 @@
 #include "GameFramework/Character.h"
 #include "GameFramework/PhysicsVolume.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Escape/RocketChair.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "Player/COMP_Stamina.h"
+#include "Animation/RYRagdoll.h"
 
 const FName URYPrisonerMovementComponent::LadderTag(TEXT("Ladder"));
 
@@ -97,6 +99,35 @@ bool URYPrisonerMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 		TimeSinceWaterJump = 0.f;
 	}
 	return true;
+}
+
+void URYPrisonerMovementComponent::SmoothCorrection(const FVector& OldLocation, const FQuat& OldRotation, const FVector& NewLocation, const FQuat& NewRotation)
+{
+	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner); Prisoner && Prisoner->IsSeated())
+	{
+		return; // the prisoner puts his capsule back on the seat himself (ACH_Prisoner::Tick)
+	}
+	Super::SmoothCorrection(OldLocation, OldRotation, NewLocation, NewRotation);
+}
+
+void URYPrisonerMovementComponent::EndGlide()
+{
+	USkeletalMeshComponent* Body = CharacterOwner ? CharacterOwner->GetMesh() : nullptr;
+	if (!Body || RYRagdoll::IsActive(CharacterOwner))
+	{
+		return; // a limp body lies where it fell
+	}
+	if (HasPredictionData_Client())
+	{
+		FNetworkPredictionData_Client_Character* Data = GetPredictionData_Client_Character();
+		Data->OriginalMeshTranslationOffset = Data->MeshTranslationOffset = FVector::ZeroVector;
+		if (NetworkSmoothingMode != ENetworkSmoothingMode::Linear) // there these are the capsule's own turn in the world
+		{
+			Data->OriginalMeshRotationOffset = Data->MeshRotationOffset = Data->MeshRotationTarget = FQuat::Identity;
+		}
+	}
+	bNetworkSmoothingComplete = true;
+	Body->SetRelativeLocationAndRotation(CharacterOwner->GetBaseTranslationOffset(), CharacterOwner->GetBaseRotationOffset());
 }
 
 void URYPrisonerMovementComponent::OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity)
