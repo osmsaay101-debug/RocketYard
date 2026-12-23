@@ -35,7 +35,7 @@ CAP = TOP + 0.17
 LEAN = [(0.0, CAP + 0.42), (-0.46, CAP + 0.80)]   # the iron arm: upright, then towards the yard
 COIL_R, COIL_Z = 0.27, CAP + 0.25
 # the way out: middle, half width and height that a crouched prisoner needs (as in the dorm), and the piece of wall it is broken out of
-HX, HW, HH = -0.75, 0.57, 1.21
+HX, HW, HH = -0.75, 0.57, 1.26
 HA, HB, HT = HX - 0.86, HX + 0.86, 1.62
 SHEET_W, SHEET_H = 1.62, 1.66
 

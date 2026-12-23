@@ -33,7 +33,8 @@ count = {}
 
 
 def put(mesh, x, y, yaw, label, sx=1.0, wire=False):
-    a = EAS.spawn_actor_from_object(unreal.load_asset(D + mesh), unreal.Vector(x, y, Z), unreal.Rotator(0, 0, yaw))
+    a = EAS.spawn_actor_from_class(unreal.StaticMeshActor, unreal.Vector(x, y, Z), unreal.Rotator(0, 0, yaw))
+    a.static_mesh_component.set_static_mesh(unreal.load_asset(D + mesh))
     a.set_actor_label("Dorm_Wall_" + label)
     a.set_folder_path("DormIsland/Wall")
     a.set_actor_scale3d(unreal.Vector(sx, 1, 1))
