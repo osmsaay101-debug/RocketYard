@@ -1,4 +1,6 @@
 #include "UI/PC_PrisonerController_K2.h"
+#include "AI_And_Events/BlackMarketShipBase.h"
+#include "AI_And_Events/PirateBoatBase.h"
 #include "Blueprint/UserWidget.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Cave/CaveEmbeddedFindActor.h"
@@ -12,21 +14,21 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
+#include "Kismet/GameplayStatics.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_AdminPanel.h"
-#include "UI/WBP_BlackMarketBase.h"
 #include "UI/WBP_CaveDiamondExtractMiniGame.h" // CaveDiamondExtractClass names it
 #include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
-#include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_TactileHud.h"
+#include "UI/WBP_TradeWindow.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 #include "WorkStations/WorkNodeBase.h"
 
@@ -334,16 +336,10 @@ void APC_PrisonerController_K2::Client_OpenContrabandChoiceUI_Implementation(int
 	OpenChoicePromptAt(OfferId, FoundItem, GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0);
 }
 
-void APC_PrisonerController_K2::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
+void APC_PrisonerController_K2::Client_OpenTradeUI_Implementation(AActor* Ship)
 {
-	Super::Client_OpenPirateHaggleUI_Implementation(PirateBoatActor, BaseOffer);
-	OpenNightBoatTrade(PirateBoatActor, BaseOffer);
-}
-
-void APC_PrisonerController_K2::Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor)
-{
-	Super::Client_OpenBlackMarketUI_Implementation(MarketShipActor);
-	OpenBlackMarket(MarketShipActor);
+	Super::Client_OpenTradeUI_Implementation(Ship);
+	OpenTrade(Ship);
 }
 
 void APC_PrisonerController_K2::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
@@ -424,6 +420,11 @@ void APC_PrisonerController_K2::Client_CloseMiniGame_Implementation(APrisonMiniG
 void APC_PrisonerController_K2::Client_ShowStatusMessage_Implementation(const FText& Message, ENotifySeverity Severity)
 {
 	Super::Client_ShowStatusMessage_Implementation(Message, Severity);
+	if (TradeWindow && TradeWindow->IsInViewport() && Severity != ENotifySeverity::Danger)
+	{
+		TradeWindow->ShowAnswer(Message, Severity); // the trader answers in his window, not behind it
+		return;
+	}
 	ShowHUDToast(Message, Severity);
 }
 
@@ -579,55 +580,21 @@ void APC_PrisonerController_K2::OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode,
 	}
 }
 
-void APC_PrisonerController_K2::OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer)
+void APC_PrisonerController_K2::OpenTrade(AActor* Ship)
 {
-	if (!IsLocalController() || !NightBoatTradeClass)
+	if (!IsLocalController() || !Ship)
 	{
 		return;
 	}
-	if (QueueWindowIfBusy([this, WeakBoat = TWeakObjectPtr<AActor>(BoatActor), BaseOffer]()
-		{
-			if (WeakBoat.IsValid())
-			{
-				OpenNightBoatTrade(WeakBoat.Get(), BaseOffer);
-			}
-		}))
+	if (QueueWindowIfBusy([this, WeakShip = TWeakObjectPtr<AActor>(Ship)]() { OpenTrade(WeakShip.Get()); }))
 	{
 		return;
 	}
-
-	if (UWBP_NightBoatTradeBase* BoatUI = CreateWidget<UWBP_NightBoatTradeBase>(this, NightBoatTradeClass))
+	TradeWindow = CreateWidget<UWBP_TradeWindow>(this, UWBP_TradeWindow::StaticClass());
+	if (TradeWindow)
 	{
-		if (OpenWindow(BoatUI, 15))
-		{
-			BoatUI->InitWithBoat(BoatActor, BaseOffer);
-		}
-	}
-}
-
-void APC_PrisonerController_K2::OpenBlackMarket(AActor* ShipActor)
-{
-	if (!IsLocalController() || !BlackMarketClass)
-	{
-		return;
-	}
-	if (QueueWindowIfBusy([this, WeakShip = TWeakObjectPtr<AActor>(ShipActor)]()
-		{
-			if (WeakShip.IsValid())
-			{
-				OpenBlackMarket(WeakShip.Get());
-			}
-		}))
-	{
-		return;
-	}
-
-	if (UWBP_BlackMarketBase* MarketUI = CreateWidget<UWBP_BlackMarketBase>(this, BlackMarketClass))
-	{
-		if (OpenWindow(MarketUI, 15))
-		{
-			MarketUI->InitWithMarketShip(ShipActor);
-		}
+		TradeWindow->Ship = Ship;
+		OpenWindow(TradeWindow, 15);
 	}
 }
 
@@ -785,7 +752,7 @@ void APC_PrisonerController_K2::K2_TestBoat()
 {
 #if !UE_BUILD_SHIPPING
 	if (!IsHostAdmin()) { return; }
-	OpenNightBoatTrade(nullptr, 500);
+	OpenTrade(UGameplayStatics::GetActorOfClass(this, APirateBoatBase::StaticClass()));
 #endif
 }
 
@@ -793,7 +760,7 @@ void APC_PrisonerController_K2::K2_TestMarket()
 {
 #if !UE_BUILD_SHIPPING
 	if (!IsHostAdmin()) { return; }
-	OpenBlackMarket(nullptr);
+	OpenTrade(UGameplayStatics::GetActorOfClass(this, ABlackMarketShipBase::StaticClass()));
 #endif
 }
 

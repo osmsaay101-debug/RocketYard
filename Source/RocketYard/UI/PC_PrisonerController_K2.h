@@ -11,17 +11,16 @@ class ACaveWorkNode;
 class ARocketSiteBase;
 class AWorkNodeBase;
 class UWBP_AdminPanel;
-class UWBP_BlackMarketBase;
 class UWBP_CaveDiamondExtractMiniGame;
 class UWBP_CaveWeakSpotMiniGame;
 class UWBP_ChoicePromptBase;
 class UWBP_MainHUDBase;
 class UWBP_MainMenuBase;
 class UWBP_MatchEndBase;
-class UWBP_NightBoatTradeBase;
 class UWBP_PrisonMiniGame;
 class UWBP_RocketAssemblyBase;
 class UWBP_TactileHud;
+class UWBP_TradeWindow;
 class UWBP_WorkMiniGameBase;
 
 UCLASS(Blueprintable)
@@ -44,12 +43,6 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_WorkMiniGameBase> WorkMiniGameClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
-	TSubclassOf<UWBP_NightBoatTradeBase> NightBoatTradeClass;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
-	TSubclassOf<UWBP_BlackMarketBase> BlackMarketClass;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadWrite, Category = "RocketYard|UI")
 	TSubclassOf<UWBP_RocketAssemblyBase> RocketAssemblyClass;
@@ -83,8 +76,7 @@ public:
 	void Client_OpenWorkMiniGame(AWorkNodeBase* WorkNode, int32 SessionId);
 
 	virtual void Client_OpenContrabandChoiceUI_Implementation(int32 OfferId, const FInventoryItemData& FoundItem) override;
-	virtual void Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer) override;
-	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
+	virtual void Client_OpenTradeUI_Implementation(AActor* Ship) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenPickBench_Implementation() override;
@@ -150,11 +142,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenWorkMiniGameForNode(AWorkNodeBase* WorkNode, int32 SessionId = 0);
 
+	/** G-98: the black market ship or a night boat */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenNightBoatTrade(AActor* BoatActor, int32 BaseOffer);
-
-	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
-	void OpenBlackMarket(AActor* ShipActor);
+	void OpenTrade(AActor* Ship);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenRocketAssembly(ARocketSiteBase* RocketSite);
@@ -245,6 +235,9 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_PrisonMiniGame> MiniGame;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_TradeWindow> TradeWindow;
 
 private:
 	void FocusWidgetUI(UUserWidget* Widget, bool bGameAndUI);

@@ -3018,12 +3018,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Her ürüne bir alıcı grubu en çok parayı versin (elmas: Kara Borsa 500, dansöz 700, mafya 1000). Gece teknelerinde de aynı ekran ve aynı pazarlık olsun.
     4. Sonucu ve parayı sunucu hesaplasın; istemci yalnız ürünü, adedi ve istediği fiyatı yollasın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kara Borsa'da Alış ve Satış sekmeleri var; ürünler 3D modelleriyle, fiyatları altlarında.
+    - [x] Derleme geçiyor.
+    - [x] Kara Borsa'da Alış ve Satış sekmeleri var; ürünler 3D modelleriyle, fiyatları altlarında.
     - [ ] Satışta fiyatı oyuncu yazıyor, şans ekranda görünüyor ve sunucunun kullandığı şansla aynı.
     - [ ] Her ürünün en çok ödeyen bir alıcı grubu var; tekneler aynı ekranla pazarlık ediyor.
-    - [ ] Ekranın kare süresine yükü ölçüldü.
+    - [x] Ekranın kare süresine yükü ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde alışveriş yapılmadı (host ve misafir). Pencere oyunda açılıp resmi ve yükü alındı; fiyat yazma, teklif, kabul ve ret, satın alma, fareyle ürünü çevirme elle denenmedi. Ekrandaki şans ile sunucunun şansı aynı işlevden (`FRYTrade::GetChance`) geliyor, bu koddan biliniyor.
+  - **Nasıl:** Kara Borsa gemisinde ve gece teknelerinde aynı pencere açılır. Kara Borsa'da Alış ve Satış, teknelerde yalnız Satış var. Kartlarda ürünün 3D modeli, altında adı ve fiyatı durur; seçilen ürün sağda büyük görünür ve fareyle çevrilir. Yeşil fiyat, o alıcının ürüne Kara Borsa'dan çok verdiğini gösterir.
+  - **Pazarlık:** Oyuncu fiyatı yazar, "-" ve "+" ile ya da çubukla ayarlar; en çok alıcının fiyatının iki katını isteyebilir. Alıcının verdiği fiyat kesin kabul edilir; %20 fazlası %60, %50 fazlası yaklaşık %20 ihtimalle. Reddederse sabrı azalır, sabrı azaldıkça şans düşer, sabrı bitince o gece senden mal almaz. Bir teklif, adet kaç olursa olsun tek zar.
+  - **Kim neye çok öder:** Elmas: Kara Borsa 500, Dansöz 700, Mafya 1000. Mafya: elmas, altın, saat, volkan elması. Dansöz: zümrüt, gümüş, kolye, inci, yakut. Esrarkeş: otlar. Alkolik: rom, altın diş, sahte elmas.
+  - **Denge:** 60 000 gecelik hesapta kesin fiyatla satan 1,00, dikkatli pazarlık eden yaklaşık 1,25, hep %50 fazla isteyen 0,16 - 0,66 kazanıyor. Kara Borsa artık mal da aldığı için adaya giren para artar.
+  - **Kare süresi** (oyunda, 1920x1080, gece, geminin yanında; 12 ürün ve dönen büyük ürün): bir ürün resmi GPU'da 0,87 ms, oyun iş parçacığında 0,09 ms, çizim iş parçacığında 1,95 ms. Saniyede 30 resim çekilir; kare başına ortalama GPU artışı 0,2 ms. Pencerenin kendisi, 3D ürünler olmadan, oyun iş parçacığına yaklaşık 0,7 ms ekliyor. Pencere kapalıyken ikisi de yok. Satış sekmesinin yükü ayrıca ölçülmedi.
+  - **Modeller:** 9 yeni ürün (saat, inci, rom, X-Ray çanta, üç demet, yakut, volkan elması) ve dört roket parçasının vitrin için toplu hâli; 1600 - 4300 üçgen, 3 LOD. Diğer ürünler oyundaki modellerini kullanır.
+  - **Ayarlar:** fiyatlar, modeller ve duruşlar `Content/Data/DT_TradeGoods.csv`, pazarlık `DT_Haggle.csv`; içe aktarma `Tools/UE5/import_trade_tables_g98.py`. Kod: `Core/RYTrade`, `AI_And_Events/COMP_Trader`, `UI/WBP_TradeWindow`, `UI/TradeGoodsStage`. Eski `WBP_BlackMarket` ve `WBP_NightBoatTrade` pencereleri kalktı.
+  - Resim: `docs/img/g98/ticaret.jpg`
 
 - [ ] **G-99** Yatak ve tuvalet tek kişilik; oturan kişi başkasına yan görünmesin — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-99-tek-kisilik
   - **Sahip:** Kişi 3 · **Boyut:** S
@@ -3039,6 +3048,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Neden: Biri otururken yürüme bileşeni duruyordu; öbür ekranda gövdeyi yumuşakça kapsülüne çeken hareket yarıda donuyor, gövde yan kalıyordu. Testte düzeltmeden önce 35 derece ve 7,5 cm, sonra 0.
   - Tek kişi kuralı artık `ACH_Prisoner::SitInSeat` içinde; altın tuvalet, tuktuk, vagon, roket sandalyesi, bilek güreşi ve Pişti tabureleri de buradan geçiyor.
   - ⚠️ Kısmen: Düz oturma yalnızca host ekranı için otomatik testle ölçüldü. Misafir ekranı ve oyunun içi denenmedi.
+
+- [ ] **G-100** Dansöz gemisi yayına hazır: para atma, oturma, alkolsüz bar, para gelmezse sahneye çıkan dayı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-100-dansoz-gemisi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Activities/ClubStage.*`, `AI_And_Events/COMP_BoatVoyage.*`, `Player/COMP_PrisonerInteraction.cpp`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Ships`, `Content/Art/Characters`, `Content/Audio`, `Content/Data`, `Tools/Blender`, `Tools/UE5`. `Map_Island_Main` değişmez.
+  - **Sorun (kullanıcı):** Gemide yalnız satıcıyla pazarlık var. Dansöze para atılamıyor, koltuklara oturulamıyor, bardan bir şey alınamıyor; bar alkollü görünüyor.
+  - **Yapılacak:**
+    1. Oyuncu dansöze kendi parasından atar: para sunucuda düşer, atılan para herkeste uçar, dansöz tepki verir.
+    2. Gemideki koltuklara oturulur ve kalkılır; her koltukta tek kişi. Otururken para atılır ve içilir.
+    3. Barda alkol yok: soda, şalgam ve benzerleri alınıp içilir. Alkol gibi görünen şişe, model ve yazılar değişir.
+    4. Ayarlı bir süre para atılmazsa kadın gider, yerine çirkin bir dayı dans eder. Süreyi ve sahnedekini sunucu tutar; sonradan katılan doğru görür. Yeterince para toplanınca kadın geri gelir.
+    5. Müzik, ışık ve küçük tepkilerle gemi bitmiş görünür.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Otomatik testler: para düşmesi, sahne değişimi ve dönüşü, tek kişilik koltuk, içecek alma ve içme, uzaktan ve art arda istek reddi.
+    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Yeni modellerin Unreal resimlerine bakıldı; kare süresine yükü ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

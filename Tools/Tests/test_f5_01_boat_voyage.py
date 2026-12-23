@@ -36,6 +36,12 @@ def xy(a, b):
     return ((a.x - b.x) ** 2 + (a.y - b.y) ** 2) ** 0.5
 
 
+def sell_one():
+    """The host offers one diamond for exactly what this trader pays: with trade open he always takes it."""
+    t = S["boat"].trader
+    return t.offer(T.pc(0), "Diamond", 1, t.get_price(S["item"]), False)[0]
+
+
 def s_day():
     T.check("4 night traders and a guard ship on both machines",
             len(traders(0)) == 4 and len(traders(1)) == 4 and guard(0) is not None and guard(1) is not None)
@@ -89,11 +95,8 @@ def check_arriving():
     it.set_editor_property("quantity", 3)
     it.set_editor_property("base_value", 100)
     st0.add_contraband_item(it)
-    l = unreal.BoatSaleLine()
-    l.set_editor_property("item_id", "Diamond")
-    l.set_editor_property("quantity", 1)
-    S["line"] = l
-    T.check("a sale while it sails is refused", S["boat"].sell_items_to_boat(T.pc(0), [l], False, 0.0) is None)
+    S["item"] = it
+    T.check("a sale while it sails is refused", sell_one() == unreal.RYSaleAnswer.NO_DEAL)
     g = guard(0)
     T.check("the guard ship left at nightfall (%s)" % st(g.voyage.get_voyage_state()), g.voyage.get_voyage_state() in (EB.LEAVING, EB.AWAY))
 
@@ -105,7 +108,7 @@ def check_docked():
         T.check("%s: boat moored (%s, %.0f cm from the mooring)" % (T.side(k), st(b.voyage.get_voyage_state()), d),
                 b.voyage.get_voyage_state() == EB.DOCKED and d < 40)
         T.check("%s: trade is open" % T.side(k), b.get_editor_property("is_present"))
-    T.check("a sale at the moored boat goes through", S["boat"].sell_items_to_boat(T.pc(0), [S["line"]], False, 0.0) is not None)
+    T.check("a sale at the moored boat goes through", sell_one() == unreal.RYSaleAnswer.SOLD)
     g = guard(0)
     T.check("guard ship is out at sea by now (%s, hidden)" % st(g.voyage.get_voyage_state()), g.voyage.get_voyage_state() == EB.AWAY and not g.voyage.is_boat_shown())
 
@@ -133,7 +136,7 @@ def check_leaving():
         b = active(k)
         T.check("%s: before dawn the boat casts off (%s), trade shut" % (T.side(k), st(b.voyage.get_voyage_state())),
                 b.voyage.get_voyage_state() == EB.LEAVING and not b.get_editor_property("is_present"))
-    T.check("a sale after it cast off is refused", S["boat"].sell_items_to_boat(T.pc(0), [S["line"]], False, 0.0) is None)
+    T.check("a sale after it cast off is refused", sell_one() == unreal.RYSaleAnswer.NO_DEAL)
     S["leave_d"] = xy(active(1).voyage.get_boat_location(), active(1).voyage.get_moored_location())
 
 

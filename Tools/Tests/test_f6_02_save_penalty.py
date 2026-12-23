@@ -5,7 +5,7 @@
 #   day 4 done    -> streak 0, the boats pay full again, day 5 energy is back to 100%
 #   every morning the island is saved; the day-5 save holds the day, vault, rocket parts and both prisoners
 #   the expected values are written for part B (test_f6_02_load.py, run with -RYLoadSave)
-import os, sys, json, math, struct, unreal
+import os, re, sys, json, math, struct, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
@@ -134,21 +134,28 @@ def c_day2_targets():
     T.check("the island was saved this morning (day %d, %s)" % (sm.day, sm.saved_at_text), sm.valid and sm.day == 2 and saves(0).has_save())
 
 
+def table_price(item_id, buyer):
+    dt, lib = unreal.load_asset("/Game/Data/DT_TradeGoods"), unreal.DataTableFunctionLibrary
+    row = [str(n) for n in lib.get_data_table_row_names(dt)].index(item_id)
+    more = dict(re.findall(r'"?(\w+)"?,\s*(\d+)', str(lib.get_data_table_column_as_string(dt, "BuyerPrices")[row])))
+    return int(more.get(buyer, lib.get_data_table_column_as_string(dt, "Value")[row]))
+
+
 def c_day2_missed():
     T.check("day 2 missed: streak 2 (client %d)" % streak(1), streak(0) == 2 and streak(1) == 2)
     T.check("tonight the boats pay 75%% (server %.2f, client %.2f)" % (pay(0), pay(1)), pay(0) == 0.75 and pay(1) == 0.75)
-    boat = [b for b in T.actors(0, unreal.PirateBoatBase)][0]
     it = unreal.InventoryItemData()
     it.set_editor_property("item_id", "Diamond")
     it.set_editor_property("base_value", 100)
-    bid = boat.get_boat_id() if hasattr(boat, "get_boat_id") else gs().get_editor_property("active_night_boat_id")
-    bid = gs().get_editor_property("active_night_boat_id")
-    full = boat.get_table_price_for_item(bid, it) if hasattr(boat, "get_table_price_for_item") else None
-    srv = boat.get_buy_price_for_item(bid, it)
-    cb = [b for b in T.actors(1, unreal.PirateBoatBase)][0]
-    cli = cb.get_buy_price_for_item(bid, it)
+    # G-98: the same trader on both machines, and what DT_TradeGoods says he pays
+    ours, theirs = ({str(b.trader.buyer_id): b.trader for b in T.actors(k, unreal.PirateBoatBase)} for k in (0, 1))
+    bid = str(gs().get_editor_property("active_night_boat_id"))
+    if bid not in ours:
+        bid = sorted(ours)[0]
+    full = table_price("Diamond", bid)
+    srv, cli = ours[bid].get_price(it), theirs[bid].get_price(it)
     T.log("Diamond on %s: table %s, server %d, client %d" % (bid, full, srv, cli))
-    T.check("a Diamond is worth 75%% of its price on both machines (%d / %d)" % (srv, cli), srv == cli and srv > 0 and (full is None or srv == max(1, int(math.floor(full * 0.75 + 0.5)))))
+    T.check("a Diamond is worth 75%% of its price on both machines (%d / %d)" % (srv, cli), srv == cli == max(1, int(math.floor(full * 0.75 + 0.5))))
 
 
 def c_day3_morning():

@@ -80,25 +80,18 @@ def s_open_trade():
     b = boat(0)
     T.check("the client sees the boat on the pier", boat(1).get_editor_property("is_present"), "")
     S["copy"].set_actor_location(b.get_actor_location() + V(0, 150, 100), False, True)
-    T.pc(1).client_open_pirate_haggle_ui(boat(1), 0)  # runs locally on the client, as the server's Client RPC would
+    T.open_trade(1, boat(1))
 
 
-def trade_window():
-    pc = T.pc(1)
-    ws = [w for w in unreal.ObjectIterator(unreal.WBP_NightBoatTradeBase) if w.get_owning_player() == pc and w.is_in_viewport()]
-    return ws[0] if ws else None
-
-
-def trade_text(name):
-    w = trade_window()
-    t = T.text(1, name, w) if w else None
-    return t if t is not None else ""
+def goods_card():
+    w = T.trade_window(1)
+    return T.widget(1, "Btn_Goods_0", w) if w else None
 
 
 def s_trade_begin():
-    T.check("the trade window is open on the client", trade_window() is not None)
-    S["price_table"] = trade_text("Txt_PriceComparison")
-    T.check("the price table was built", "->" in S["price_table"], S["price_table"][:80])
+    T.check("the trade window is open on the client", T.trade_window(1) is not None)
+    S["card"] = goods_card()
+    T.check("the card of the diamonds was built", S["card"] is not None)
     unreal.RYTestLibrary.trace_region("F7_10_Trade", True)
 
 
@@ -108,9 +101,10 @@ def s_trade_coins():
 
 def s_trade_end():
     unreal.RYTestLibrary.trace_region("F7_10_Trade", False)
-    cash = trade_text("Txt_PersonalCash")
-    T.check("the trade window shows the new pocket money", ("$%d" % (S["coins0"] + 456)) in cash, cash)
-    T.check("the price table is unchanged", trade_text("Txt_PriceComparison") == S["price_table"], "")
+    w = T.trade_window(1)
+    cash = (T.text(1, "Txt_Pocket", w) if w else None) or ""
+    T.check("the trade window shows the new pocket money", str(S["coins0"] + 456) in cash.replace(".", "").replace(",", ""), cash)
+    T.check("the goods card is still the same one, not built again", S["card"] is not None and goods_card() == S["card"])
     T.shot(1, "trade_window")
 
 

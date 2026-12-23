@@ -16,6 +16,7 @@ class UStaticMesh;
 class UStaticMeshComponent;
 class UCOMP_BoatVoyage;
 class UCOMP_PrisonerStash;
+class UCOMP_Trader;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API ABlackMarketShipBase : public AActor, public IInteractableInterface
@@ -42,6 +43,10 @@ public:
 	/** G-02: sails the map's black-market ship (SM_Boat_BlackMarket) in and out */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UCOMP_BoatVoyage> Voyage;
+
+	/** G-98: he buys contraband too, at the plain value */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UCOMP_Trader> Trader;
 
 	/** G-02: the ship leaves this many seconds (plus its sailing time) before the night ends */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|BlackMarket")
