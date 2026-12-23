@@ -2,9 +2,10 @@
 G-100: the stage dancer of the club ship, fully dressed: high-collared silk blouse, closed velvet vest, sash, coin scarf over a long
 baggy salvar, slippers. Tools and method: build_traders_g50.py and character_kit_g50.py (only imported), bones: the prisoner V3 skeleton.
 
-  blender -b --factory-startup -P Tools/Blender/build_dancer_g100.py -- [clay|paint|mesh] [anim | Dance Bored Walk Thanks Huff] [pics] [tex=4096] [tile=520]
-    clay   shape only, grey, into the preview folder       mesh   shape, weights, UVs, textures       paint  textures again, shape and UVs kept
-    anim   all five clips (or name them)                   pics   front / back / face pictures and a contact sheet of every clip
+  blender -b --factory-startup -P Tools/Blender/build_dancer_g100.py -- [clay|paint|mesh] [anim | Dance Bored Walk Thanks Huff] [pics] [sheets] [tex=4096] [tile=520] [small=300]
+    clay   shape only, grey, into the preview folder (only=head,hair,.. for single parts)       mesh   shape, weights, UVs, textures       paint  textures again, shape and UVs kept
+    anim   all five clips (or name them), each with its numbers and a contact sheet; sheets: only those, from the files that exist
+    pics   front / side / back / face pictures
 
 Writes SourceArt/Art/Characters/G50/SK_Club_Dancer.fbx, Anim_Club_Dancer_<Clip>.fbx, Textures/T_Club_Dancer_BC/N/ORM.png;
 pictures go to Saved/G50/char (or the folder in G50_PREVIEW).
@@ -219,7 +220,8 @@ def build():
 
     def blouse(P):
         d = smax(solid(P), P[:, 2] - 1.208, .006)
-        d = np.maximum(smax(d, arm_u(P) * step(.2, .3, np.abs(P[:, 0])) * .20 - 1.90 * .20, .006), .74 - P[:, 2])
+        end = arm_u(P) * .20 + .9 * np.maximum(CU.tube(P), 0)              # the full sleeve closes round towards the cuff
+        d = np.maximum(smax(d, end * step(.2, .3, np.abs(P[:, 0])) - 1.90 * .20, .018), .74 - P[:, 2])
         return np.maximum(d, -skin_(P) - F(.004))
     cuff = lambda P: smax(CU.tube(P), np.abs(arm_u(P) - 1.905) * .205 - .0215, .005)
 
@@ -718,6 +720,8 @@ def pictures(tex, tile, clay=False):
             if player:
                 player.at(165)
             save_png(shot((.25, -1, .10), (0, 0, .92), 1.98, 900, 1100, 90), os.path.join(PREV, "dancer_front.png"))
+            if player:
+                player.at(60)
             save_png(shot((.30, -1, .03), tuple(np.array(ob_head(arm)) + np.array((0, 0, .20))), .62, 900, 900, 90), os.path.join(PREV, "dancer_face.png"))
     print("[DANCER] pictures in", PREV, flush=True)
 
