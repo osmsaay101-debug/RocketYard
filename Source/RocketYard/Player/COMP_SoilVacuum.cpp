@@ -3,6 +3,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
@@ -39,6 +40,7 @@ namespace RYSoilVacuum
 	constexpr int32 OwnClods = 40;
 	constexpr int32 OtherClods = 24;
 	constexpr float WallPatch = 34.f; // the soil comes off a patch of this radius
+	constexpr float MachineBrightness = 4.f; // no unit, like the headlamp (24): see LightMachine
 	const FLinearColor Dust(0.20f, 0.12f, 0.07f);
 }
 
@@ -313,6 +315,39 @@ void UCOMP_SoilVacuum::MakeParts()
 	Rattle = Loop(SoilLoop);
 }
 
+void UCOMP_SoilVacuum::LightMachine(bool bOn)
+{
+	ACH_Prisoner* Me = Prisoner();
+	if (bOn && !MachineLight)
+	{
+		MachineLight = NewObject<UPointLightComponent>(Me, NAME_None, RF_Transient);
+		MachineLight->SetMobility(EComponentMobility::Movable);
+		MachineLight->SetupAttachment(Me->FirstPersonCamera);
+		MachineLight->SetRelativeLocation(FVector(2.0, -6.0, 8.0));
+		MachineLight->SetUseInverseSquaredFalloff(false);
+		MachineLight->SetLightFalloffExponent(2.f);
+		MachineLight->SetIntensity(MachineBrightness);
+		MachineLight->SetAttenuationRadius(110.f);
+		MachineLight->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
+		MachineLight->SetCastShadows(false);
+		MachineLight->SetLightingChannels(false, true, false);
+		MachineLight->SetVisibility(false);
+		MachineLight->RegisterComponent();
+	}
+	if (!MachineLight || MachineLight->GetVisibleFlag() == bOn)
+	{
+		return;
+	}
+	MachineLight->SetVisibility(bOn);
+	for (UPrimitiveComponent* C : std::initializer_list<UPrimitiveComponent*>{ Me->EquippedToolMesh, Me->FirstPersonHands, Fan, Needle, Soil })
+	{
+		if (C)
+		{
+			C->SetLightingChannels(true, bOn, false);
+		}
+	}
+}
+
 void UCOMP_SoilVacuum::ShowParts(bool bShow)
 {
 	if (bShow && !Fan)
@@ -331,6 +366,7 @@ void UCOMP_SoilVacuum::ShowParts(bool bShow)
 	}
 	if (!bShow)
 	{
+		LightMachine(false);
 		Air->SetVisibility(false);
 		Clods->SetVisibility(false);
 		bClodsShown = false;
@@ -343,6 +379,7 @@ void UCOMP_SoilVacuum::UpdateFeel(float DeltaSeconds)
 	ACH_Prisoner* Me = Prisoner();
 	const bool bOn = IsOn();
 	const bool bOwn = Me->IsLocallyControlled();
+	LightMachine(bOwn && (Me->GetToolsComponent()->IsFlashlightLit() || !GetWorld()->IsGameWorld()));
 	Raised = FMath::Min(1.f, Raised + DeltaSeconds / 0.35f);
 	Spin = FMath::FInterpConstantTo(Spin, bOn ? 1.f : 0.f, DeltaSeconds, bOn ? 1.f / WarmUp : 1.f / RunDown);
 

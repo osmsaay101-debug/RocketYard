@@ -7,6 +7,7 @@
 class ACH_Prisoner;
 class ADailyCave;
 class UAudioComponent;
+class UPointLightComponent;
 class UInstancedStaticMeshComponent;
 class UMaterialInstanceDynamic;
 class USoundBase;
@@ -90,6 +91,9 @@ private:
 
 	void MakeParts();
 	void ShowParts(bool bShow);
+	/** Own view: the headlamp shines past the machine at the wall, so its dial and jar would be black. A small light without
+	 *  shadows reaches only the machine and the hands (lighting channel 1); the mine stays as dark as it is. */
+	void LightMachine(bool bOn);
 	void UpdateFeel(float DeltaSeconds);
 	void UpdateClods(float DeltaSeconds, const FTransform& Machine);
 	void UpdateSound(float DeltaSeconds);
@@ -110,6 +114,7 @@ private:
 	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> Air;
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> Clods;
 	UPROPERTY(Transient) TObjectPtr<UMaterialInstanceDynamic> AirLook;
+	UPROPERTY(Transient) TObjectPtr<UPointLightComponent> MachineLight;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Motor;
 	UPROPERTY(Transient) TObjectPtr<UAudioComponent> Rattle;
 
