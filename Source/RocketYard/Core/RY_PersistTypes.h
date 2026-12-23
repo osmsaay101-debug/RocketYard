@@ -152,6 +152,13 @@ struct ROCKETYARD_API FRYSaveSummary
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
 	bool bValid = false;
 
+	/** G-96: its file, for URY_SaveSubsystem::StartSavedGame */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	FString Slot;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
+	FDateTime SavedAt = FDateTime(0);
+
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Save")
 	int32 Day = 1;
 

@@ -5,14 +5,12 @@
 #include "Blueprint/WidgetTree.h"
 #include "Components/Border.h"
 #include "Components/Button.h"
-#include "Components/ButtonSlot.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/HorizontalBox.h"
 #include "Components/HorizontalBoxSlot.h"
 #include "Components/SizeBox.h"
 #include "Components/Slider.h"
-#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -101,76 +99,14 @@ void UWBP_SettingsPanel::Bind(UButton* Btn, TFunction<void()> Fn)
 	Btn->OnClicked.AddDynamic(H, &USettingsPanelClick::HandleClicked);
 }
 
-UButton* UWBP_SettingsPanel::MakeFlatButton(FName Name, const FString& Label, int32 FontSize, const FLinearColor& Fill)
-{
-	UButton* Btn = FRocketYardUIBuilder::MakeButton(WidgetTree, Name, Label, Fill, FontSize);
-	if (UTextBlock* Lbl = Cast<UTextBlock>(Btn->GetContent()))
-	{
-		Lbl->SetAutoWrapText(false);
-	}
-	if (UButtonSlot* S = Cast<UButtonSlot>(Btn->GetContentSlot()))
-	{
-		S->SetPadding(FMargin(4.f, 2.f)); // the rows give these buttons their size
-	}
-	return Btn;
-}
-
 void UWBP_SettingsPanel::BuildLayout()
 {
 	UCanvasPanel* Root = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("SettingsRoot"));
 	WidgetTree->RootWidget = Root;
 
-	// Dim backdrop
-	UBorder* Dim = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("SettingsDim"));
-	Dim->SetBrushColor(RYStyle::Dim);
-	if (UCanvasPanelSlot* S = Root->AddChildToCanvas(Dim))
-	{
-		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
-		S->SetOffsets(FMargin(0.f));
-	}
-
-	// Centered panel
-	USizeBox* PanelSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SettingsPanelSize"));
-	PanelSize->SetWidthOverride(860.f);
-	PanelSize->SetHeightOverride(640.f);
-	if (UCanvasPanelSlot* S = Root->AddChildToCanvas(PanelSize))
-	{
-		S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		S->SetAlignment(FVector2D(0.5f, 0.5f));
-		S->SetAutoSize(true);
-		S->SetZOrder(5);
-	}
-
-	UBorder* Panel = FRocketYardUIBuilder::MakeDarkPanel(WidgetTree, TEXT("SettingsPanel"));
-	Panel->SetPadding(FMargin(32.f, 26.f, 32.f, 24.f));
-	PanelSize->AddChild(Panel);
-
-	UVerticalBox* Main = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("SettingsMain"));
-	Panel->SetContent(Main);
-
-	// Header: title + close
-	UHorizontalBox* Header = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SettingsHeader"));
-	if (UVerticalBoxSlot* S = Main->AddChildToVerticalBox(Header))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
-	}
-	UTextBlock* Title = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_SettingsTitle"), TEXT("AYARLAR"), 28, RYStyle::TextMain);
-	Title->SetAutoWrapText(false);
-	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(Title))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-	USizeBox* CloseSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("SettingsCloseSize"));
-	CloseSize->SetWidthOverride(44.f);
-	CloseSize->SetHeightOverride(44.f);
-	UButton* CloseX = MakeFlatButton(TEXT("Btn_SettingsCloseX"), TEXT("X"), 18, RYStyle::BtnFill);
-	CloseSize->AddChild(CloseX);
-	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(CloseSize))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-	Bind(CloseX, [this]() { ClosePanel(); });
+	const FRYWindow Window = FRocketYardUIBuilder::AddWindow(WidgetTree, Root, TEXT("Settings"), TEXT("AYARLAR"), FVector2D(860.f, 640.f));
+	UVerticalBox* Main = Window.Main;
+	Bind(Window.CloseX, [this]() { ClosePanel(); });
 
 	// Tabs
 	UHorizontalBox* Tabs = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SettingsTabs"));
@@ -183,7 +119,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	{
 		USizeBox* TabSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SettingsTabSize_%d"), i));
 		TabSize->SetHeightOverride(48.f);
-		UButton* TabBtn = MakeFlatButton(*FString::Printf(TEXT("Btn_SettingsTab_%d"), i), TabLabels[i], 16, RYStyle::BtnFill);
+		UButton* TabBtn = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, *FString::Printf(TEXT("Btn_SettingsTab_%d"), i), TabLabels[i], 16, RYStyle::BtnFill);
 		TabSize->AddChild(TabBtn);
 		if (UHorizontalBoxSlot* S = Tabs->AddChildToHorizontalBox(TabSize))
 		{
@@ -224,7 +160,7 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddSliderRow(PageControls, TEXT("Row_Sensitivity"), TEXT("Fare Hassasiyeti"), Slider_Sensitivity, Val_Sensitivity, 0.2f, 2.5f, 0.05f);
 	Slider_Sensitivity->OnValueChanged.AddDynamic(this, &UWBP_SettingsPanel::HandleSensitivityChanged);
 	AddCycleRow(PageControls, TEXT("Row_InvertY"), TEXT("Fare Y Eksenini Ters Cevir"), Val_InvertY, [this](int32) { bInvertY = !bInvertY; });
-	AddSectionTitle(PageControls, TEXT("Txt_KeysTitle"), TEXT("TUSLAR"));
+	FRocketYardUIBuilder::AddSectionTitle(WidgetTree, PageControls, TEXT("Txt_KeysTitle"), TEXT("TUSLAR"));
 	AddKeyRow(PageControls, TEXT("Key_Move"), TEXT("Hareket"), TEXT("W A S D"));
 	// G-94: from the one place that decides the keys
 	AddKeyRow(PageControls, TEXT("Key_Interact"), TEXT("Al / Birak / Kullan"), RYUseKeys::KeyOf(ERYUse::Take).ToString());
@@ -235,33 +171,10 @@ void UWBP_SettingsPanel::BuildLayout()
 	AddKeyRow(PageControls, TEXT("Key_Voice"), TEXT("Bas-Konus"), TEXT("V"));
 	AddKeyRow(PageControls, TEXT("Key_Pause"), TEXT("Duraklat"), TEXT("ESC"));
 
-	// Footer
-	UHorizontalBox* Footer = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("SettingsFooter"));
-	if (UVerticalBoxSlot* S = Main->AddChildToVerticalBox(Footer))
+	UHorizontalBox* Footer = FRocketYardUIBuilder::AddFooter(WidgetTree, Main, TEXT("SettingsFooter"));
+	auto AddFooterBtn = [&](FName Name, const FString& Label, const FLinearColor& Fill, bool bFillSpace)
 	{
-		S->SetPadding(FMargin(0.f, 16.f, 0.f, 0.f));
-	}
-	auto AddFooterBtn = [&](FName Name, const FString& Label, const FLinearColor& Fill, bool bFillSpace) -> UButton*
-	{
-		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_Size"), *Name.ToString()));
-		SB->SetHeightOverride(50.f);
-		SB->SetMinDesiredWidth(170.f);
-		UButton* B = MakeFlatButton(Name, Label, 16, Fill);
-		SB->AddChild(B);
-		if (UHorizontalBoxSlot* S = Footer->AddChildToHorizontalBox(SB))
-		{
-			S->SetPadding(FMargin(0.f, 0.f, 10.f, 0.f));
-			S->SetVerticalAlignment(VAlign_Center);
-		}
-		if (bFillSpace)
-		{
-			USpacer* Sp = WidgetTree->ConstructWidget<USpacer>(USpacer::StaticClass(), *FString::Printf(TEXT("%s_Spacer"), *Name.ToString()));
-			if (UHorizontalBoxSlot* S = Footer->AddChildToHorizontalBox(Sp))
-			{
-				S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-			}
-		}
-		return B;
+		return FRocketYardUIBuilder::AddFooterButton(WidgetTree, Footer, Name, Label, Fill, bFillSpace);
 	};
 	Bind(AddFooterBtn(TEXT("Btn_SettingsDefaults"), TEXT("VARSAYILAN"), RYStyle::BtnFill, true), [this]() { ResetDefaults(); });
 	Bind(AddFooterBtn(TEXT("Btn_SettingsBack"), TEXT("GERI"), RYStyle::BadFill, false), [this]() { ClosePanel(); });
@@ -275,46 +188,15 @@ UVerticalBox* UWBP_SettingsPanel::MakePage(FName Name)
 	return Page;
 }
 
-UVerticalBox* UWBP_SettingsPanel::AddRowShell(UVerticalBox* Page, FName RowName, const FString& Label, UHorizontalBox*& OutControlRow)
-{
-	UBorder* RowBg = FRocketYardUIBuilder::MakeCard(WidgetTree, *FString::Printf(TEXT("%s_Bg"), *RowName.ToString()));
-	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(RowBg))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
-	}
-	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
-	RowBg->SetContent(Row);
-
-	UTextBlock* Lbl = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Lbl"), *RowName.ToString()), Label, 16, RYStyle::TextMain);
-	Lbl->SetAutoWrapText(false);
-	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Lbl))
-	{
-		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-
-	USizeBox* CtrlSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_CtrlSize"), *RowName.ToString()));
-	CtrlSize->SetWidthOverride(330.f);
-	CtrlSize->SetHeightOverride(40.f);
-	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(CtrlSize))
-	{
-		S->SetVerticalAlignment(VAlign_Center);
-	}
-	OutControlRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("%s_Ctrl"), *RowName.ToString()));
-	CtrlSize->AddChild(OutControlRow);
-	return Page;
-}
-
 void UWBP_SettingsPanel::AddCycleRow(UVerticalBox* Page, FName RowName, const FString& Label, TObjectPtr<UTextBlock>& OutValue, TFunction<void(int32)> OnStep)
 {
-	UHorizontalBox* Ctrl = nullptr;
-	AddRowShell(Page, RowName, Label, Ctrl);
+	UHorizontalBox* Ctrl = FRocketYardUIBuilder::AddRow(WidgetTree, Page, RowName, Label, 330.f);
 
 	auto MakeArrow = [&](const TCHAR* Suffix, const TCHAR* Glyph) -> UButton*
 	{
 		USizeBox* SB = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_%sSize"), *RowName.ToString(), Suffix));
 		SB->SetWidthOverride(44.f);
-		UButton* B = MakeFlatButton(*FString::Printf(TEXT("%s_%s"), *RowName.ToString(), Suffix), Glyph, 16, RYStyle::BtnFill);
+		UButton* B = FRocketYardUIBuilder::MakeFlatButton(WidgetTree, *FString::Printf(TEXT("%s_%s"), *RowName.ToString(), Suffix), Glyph, 16, RYStyle::BtnFill);
 		SB->AddChild(B);
 		if (UHorizontalBoxSlot* S = Ctrl->AddChildToHorizontalBox(SB))
 		{
@@ -342,8 +224,7 @@ void UWBP_SettingsPanel::AddCycleRow(UVerticalBox* Page, FName RowName, const FS
 
 void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const FString& Label, TObjectPtr<USlider>& OutSlider, TObjectPtr<UTextBlock>& OutValue, float Min, float Max, float Step)
 {
-	UHorizontalBox* Ctrl = nullptr;
-	AddRowShell(Page, RowName, Label, Ctrl);
+	UHorizontalBox* Ctrl = FRocketYardUIBuilder::AddRow(WidgetTree, Page, RowName, Label, 330.f);
 
 	OutSlider = WidgetTree->ConstructWidget<USlider>(USlider::StaticClass(), *FString::Printf(TEXT("%s_Slider"), *RowName.ToString()));
 	OutSlider->SetMinValue(Min);
@@ -370,22 +251,12 @@ void UWBP_SettingsPanel::AddSliderRow(UVerticalBox* Page, FName RowName, const F
 	}
 }
 
-void UWBP_SettingsPanel::AddSectionTitle(UVerticalBox* Page, FName Name, const FString& Title)
-{
-	UTextBlock* T = FRocketYardUIBuilder::MakeText(WidgetTree, Name, Title, 14, RYStyle::TextDim);
-	T->SetAutoWrapText(false);
-	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(T))
-	{
-		S->SetPadding(FMargin(4.f, 10.f, 0.f, 6.f));
-	}
-}
-
 void UWBP_SettingsPanel::AddKeyRow(UVerticalBox* Page, FName RowName, const FString& Action, const FString& Key)
 {
 	UHorizontalBox* Row = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), RowName);
 	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(Row))
 	{
-		S->SetPadding(FMargin(18.f, 2.f, 12.f, 2.f));
+		S->SetPadding(FMargin(18.f, 1.f, 12.f, 1.f)); // eight rows fit over the footer
 	}
 	UTextBlock* A = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("%s_Action"), *RowName.ToString()), Action, 14, RYStyle::TextMain);
 	A->SetAutoWrapText(false);

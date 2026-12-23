@@ -2979,19 +2979,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Ana menüde yalnız "Devam Et" var. Tek kayıt yeri olduğu için yeni başlanan oyun, ilk sabah eski kaydın üstüne sessizce yazıyor.
   - **Yapılacak:** Ana menüye iki seçenek eklensin. Yeni oyun eski kaydı sormadan silmesin. Kayıt yoksa "Kayıtlı Oyunlar" seçilemez görünsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Yeni oyun eski kaydı bozmuyor; eski biçimdeki kayıt açılıyor (otomatik test).
-    - [ ] Kayıt yokken ve varken menünün resmi kontrol edildi.
+    - [x] Derleme geçiyor.
+    - [x] Yeni oyun eski kaydı bozmuyor; eski biçimdeki kayıt açılıyor (otomatik test).
+    - [x] Kayıt yokken ve varken menünün resmi kontrol edildi.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod, otomatik test (`RocketYard.Saves`) ve resimler (`docs/img/g96`) tamam; oyunda denenmedi.
+  - Not: "Devam Et" kalktı, yerine "Yeni Oyun" ve "Kayıtlı Oyunlar" geldi. Her oyunun kendi kayıt dosyası var, eski tek kayıt da listede çıkıyor. Kaybedilen ada yalnız kendi kaydını siler. Listede silme düğmesi ve sayı sınırı yok. Oda kurulamazsa lobi penceresi açılıp nedenini yazar.
 
 - [ ] **G-97** Co-op lobi ekranı ayarlar ekranıyla aynı tasarımda — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-96-menu-ve-lobi
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `UI/WBP_MainMenuBase.*`.
   - **Sorun:** Lobi ekranının paneli, düğmeleri ve renkleri ayarlar ekranından farklı.
   - **Yapılacak:** Lobi, ayarlar ekranının paneli, başlığı, satırları ve düğmeleriyle kurulsun. Lobinin işlevi değişmez.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Önce ve sonra resimleri kontrol edildi; menüden ve oyun içinden açılan hâli aynı tasarımda.
+    - [x] Derleme geçiyor.
+    - [x] Önce ve sonra resimleri kontrol edildi; menüden ve oyun içinden açılan hâli aynı tasarımda.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: Kod ve resimler (`docs/img/g97`) tamam; oyunda denenmedi, sekiz kişilik ad listesi yalnız resimde denendi.
+  - Not: Pencere parçaları `FRocketYardUIBuilder::AddWindow` ve satır, düğme yardımcılarında; ayarlar, lobi ve kayıtlı oyunlar aynı kodu kullanıyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

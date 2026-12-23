@@ -6,7 +6,12 @@
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
 #include "Components/CheckBox.h"
+#include "Components/EditableTextBox.h"
+#include "Components/HorizontalBox.h"
+#include "Components/HorizontalBoxSlot.h"
 #include "Components/ProgressBar.h"
+#include "Components/SizeBox.h"
+#include "Components/Spacer.h"
 #include "Components/TextBlock.h"
 #include "Components/VerticalBox.h"
 #include "Components/VerticalBoxSlot.h"
@@ -179,8 +184,179 @@ UProgressBar* FRocketYardUIBuilder::MakeProgressBar(UWidgetTree* Tree, FName Nam
 UCheckBox* FRocketYardUIBuilder::MakeCheckBox(UWidgetTree* Tree, FName Name, bool bDefaultChecked)
 {
 	UCheckBox* Chk = Tree->ConstructWidget<UCheckBox>(UCheckBox::StaticClass(), Name);
+	auto Box = [](const FLinearColor& Fill, const FLinearColor& Rim)
+	{
+		FSlateBrush B = MakeRoundedBrush(Fill, Rim, 6.f, 1.5f);
+		B.ImageSize = FVector2D(26.f, 26.f);
+		return B;
+	};
+	const FLinearColor Lit = RYStyle::WithAlpha(RYStyle::TextMain, 0.6f);
+	FCheckBoxStyle Style = Chk->GetWidgetStyle();
+	Style.SetCheckBoxType(ESlateCheckBoxType::CheckBox);
+	Style.SetUncheckedImage(Box(RYStyle::TrackFill, RYStyle::GlassRim));
+	Style.SetUncheckedHoveredImage(Box(RYStyle::TrackFill, Lit));
+	Style.SetUncheckedPressedImage(Box(RYStyle::BtnFill, Lit));
+	Style.SetCheckedImage(Box(RYStyle::Accent, RYStyle::GlassRim));
+	Style.SetCheckedHoveredImage(Box(RYStyle::Accent, Lit));
+	Style.SetCheckedPressedImage(Box(RYStyle::Accent * 0.8f, Lit));
+	Chk->SetWidgetStyle(Style);
 	Chk->SetIsChecked(bDefaultChecked);
 	return Chk;
+}
+
+UButton* FRocketYardUIBuilder::MakeFlatButton(UWidgetTree* Tree, FName Name, const FString& Label, int32 FontSize, const FLinearColor& Fill)
+{
+	UButton* Btn = MakeButton(Tree, Name, Label, Fill, FontSize);
+	if (UTextBlock* Lbl = Cast<UTextBlock>(Btn->GetContent()))
+	{
+		Lbl->SetAutoWrapText(false);
+	}
+	if (UButtonSlot* S = Cast<UButtonSlot>(Btn->GetContentSlot()))
+	{
+		S->SetPadding(FMargin(4.f, 2.f)); // the rows give these buttons their size
+	}
+	return Btn;
+}
+
+UEditableTextBox* FRocketYardUIBuilder::MakeEditBox(UWidgetTree* Tree, FName Name, const FString& Hint, int32 FontSize)
+{
+	UEditableTextBox* Edit = Tree->ConstructWidget<UEditableTextBox>(UEditableTextBox::StaticClass(), Name);
+	const FSlateBrush Idle = MakeRoundedBrush(RYStyle::TrackFill, RYStyle::GlassRim, 8.f, 1.f);
+	const FSlateBrush Lit = MakeRoundedBrush(RYStyle::TrackFill, RYStyle::Accent, 8.f, 1.5f);
+	FEditableTextBoxStyle Style = Edit->GetWidgetStyle();
+	Style.SetBackgroundImageNormal(Idle);
+	Style.SetBackgroundImageHovered(Lit);
+	Style.SetBackgroundImageFocused(Lit);
+	Style.SetBackgroundImageReadOnly(Idle);
+	Style.SetBackgroundColor(FLinearColor::White);
+	Style.SetForegroundColor(RYStyle::TextMain);
+	Style.SetFocusedForegroundColor(RYStyle::TextMain);
+	Style.SetPadding(FMargin(12.f, 8.f));
+	Style.TextStyle.SetFont(GameFont(FontSize));
+	Style.TextStyle.SetColorAndOpacity(RYStyle::TextMain);
+	Edit->SetWidgetStyle(Style);
+	Edit->SetHintText(FText::FromString(Hint));
+	return Edit;
+}
+
+FRYWindow FRocketYardUIBuilder::AddWindow(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Prefix, const FString& Title, const FVector2D& Size, int32 ZOrder)
+{
+	auto Named = [&Prefix](const TCHAR* Before, const TCHAR* After) { return FName(*(Before + Prefix + After)); };
+	FRYWindow W;
+	W.Dim = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), Named(TEXT(""), TEXT("Dim")));
+	W.Dim->SetBrushColor(RYStyle::Dim);
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(W.Dim))
+	{
+		S->SetAnchors(FAnchors(0.f, 0.f, 1.f, 1.f));
+		S->SetOffsets(FMargin(0.f));
+		S->SetZOrder(ZOrder);
+	}
+
+	W.Frame = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT(""), TEXT("PanelSize")));
+	W.Frame->SetWidthOverride(Size.X);
+	W.Frame->SetHeightOverride(Size.Y);
+	if (UCanvasPanelSlot* S = Canvas->AddChildToCanvas(W.Frame))
+	{
+		S->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
+		S->SetAlignment(FVector2D(0.5f, 0.5f));
+		S->SetAutoSize(true);
+		S->SetZOrder(ZOrder + 5);
+	}
+	UBorder* Panel = MakeDarkPanel(Tree, Named(TEXT(""), TEXT("Panel")));
+	Panel->SetPadding(FMargin(32.f, 26.f, 32.f, 24.f));
+	W.Frame->AddChild(Panel);
+	W.Main = Tree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), Named(TEXT(""), TEXT("Main")));
+	Panel->SetContent(W.Main);
+
+	UHorizontalBox* Header = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), Named(TEXT(""), TEXT("Header")));
+	if (UVerticalBoxSlot* S = W.Main->AddChildToVerticalBox(Header))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 0.f, 18.f));
+	}
+	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(MakeHeading(Tree, Named(TEXT("Txt_"), TEXT("Title")), Title, 28)))
+	{
+		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	USizeBox* CloseSize = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), Named(TEXT(""), TEXT("CloseSize")));
+	CloseSize->SetWidthOverride(44.f);
+	CloseSize->SetHeightOverride(44.f);
+	W.CloseX = MakeFlatButton(Tree, Named(TEXT("Btn_"), TEXT("CloseX")), TEXT("X"), 18, RYStyle::BtnFill);
+	CloseSize->AddChild(W.CloseX);
+	if (UHorizontalBoxSlot* S = Header->AddChildToHorizontalBox(CloseSize))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	return W;
+}
+
+UHorizontalBox* FRocketYardUIBuilder::AddFooter(UWidgetTree* Tree, UVerticalBox* Main, FName Name)
+{
+	UHorizontalBox* Footer = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), Name);
+	if (UVerticalBoxSlot* S = Main->AddChildToVerticalBox(Footer))
+	{
+		S->SetPadding(FMargin(0.f, 16.f, 0.f, 0.f));
+	}
+	return Footer;
+}
+
+UButton* FRocketYardUIBuilder::AddFooterButton(UWidgetTree* Tree, UHorizontalBox* Footer, FName Name, const FString& Label, const FLinearColor& Fill, bool bFillSpace)
+{
+	USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_Size"), *Name.ToString()));
+	Size->SetHeightOverride(50.f);
+	Size->SetMinDesiredWidth(170.f);
+	UButton* Btn = MakeFlatButton(Tree, Name, Label, 16, Fill);
+	Size->AddChild(Btn);
+	if (UHorizontalBoxSlot* S = Footer->AddChildToHorizontalBox(Size))
+	{
+		S->SetPadding(FMargin(bFillSpace ? 0.f : 10.f, 0.f, 0.f, 0.f));
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	if (bFillSpace)
+	{
+		USpacer* Space = Tree->ConstructWidget<USpacer>(USpacer::StaticClass(), *FString::Printf(TEXT("%s_Spacer"), *Name.ToString()));
+		if (UHorizontalBoxSlot* S = Footer->AddChildToHorizontalBox(Space))
+		{
+			S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		}
+	}
+	return Btn;
+}
+
+UHorizontalBox* FRocketYardUIBuilder::AddRow(UWidgetTree* Tree, UVerticalBox* Page, FName Name, const FString& Label, float ControlWidth)
+{
+	UBorder* Card = MakeCard(Tree, *FString::Printf(TEXT("%s_Bg"), *Name.ToString()));
+	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(Card))
+	{
+		S->SetPadding(FMargin(0.f, 0.f, 0.f, 8.f));
+	}
+	UHorizontalBox* Row = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), Name);
+	Card->SetContent(Row);
+	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(MakeHeading(Tree, *FString::Printf(TEXT("%s_Lbl"), *Name.ToString()), Label, 16)))
+	{
+		S->SetSize(FSlateChildSize(ESlateSizeRule::Fill));
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	USizeBox* Size = Tree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("%s_CtrlSize"), *Name.ToString()));
+	Size->SetWidthOverride(ControlWidth);
+	Size->SetHeightOverride(40.f);
+	if (UHorizontalBoxSlot* S = Row->AddChildToHorizontalBox(Size))
+	{
+		S->SetVerticalAlignment(VAlign_Center);
+	}
+	UHorizontalBox* Controls = Tree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("%s_Ctrl"), *Name.ToString()));
+	Size->AddChild(Controls);
+	return Controls;
+}
+
+UTextBlock* FRocketYardUIBuilder::AddSectionTitle(UWidgetTree* Tree, UVerticalBox* Page, FName Name, const FString& Title)
+{
+	UTextBlock* T = MakeHeading(Tree, Name, Title, 14, RYStyle::TextDim);
+	if (UVerticalBoxSlot* S = Page->AddChildToVerticalBox(T))
+	{
+		S->SetPadding(FMargin(4.f, 10.f, 0.f, 6.f));
+	}
+	return T;
 }
 
 UVerticalBox* FRocketYardUIBuilder::AddCenteredModal(UWidgetTree* Tree, const FVector2D& Size, UCanvasPanel** OutCanvas)

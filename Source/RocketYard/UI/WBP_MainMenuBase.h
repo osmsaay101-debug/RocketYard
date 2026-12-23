@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "Core/RocketYardScaling.h"
+#include "Core/RY_PersistTypes.h"
 #include "WBP_MainMenuBase.generated.h"
 
 class UButton;
@@ -13,13 +14,14 @@ class UImage;
 class UMediaPlayer;
 class UMediaTexture;
 class UFileMediaSource;
-class UOverlay;
+class USizeBox;
 class UTextBlock;
 class UVerticalBox;
 class USteamLobbySubsystem;
 class URY_SaveSubsystem;
 class ACharacterPreviewStage;
 class UWBP_ConnectionError;
+class UWBP_SavedGames;
 class UWBP_SettingsPanel;
 
 UCLASS(Abstract, Blueprintable)
@@ -135,7 +137,11 @@ protected:
 	TObjectPtr<UImage> Img_MainMenuLogo;
 
 	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UButton> Btn_MenuContinue;
+	TObjectPtr<UButton> Btn_MenuNewGame;
+
+	/** G-96: opens the list of the saved games; dimmed as long as there is none */
+	UPROPERTY(meta = (BindWidgetOptional))
+	TObjectPtr<UButton> Btn_MenuSavedGames;
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UButton> Btn_MenuLobby;
@@ -152,6 +158,9 @@ protected:
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_SettingsPanel> ActiveSettingsPanel;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UWBP_SavedGames> ActiveSavedGames;
+
 	bool bLobbyOnlyMode = false;
 
 	UPROPERTY(Transient)
@@ -164,13 +173,16 @@ protected:
 	TObjectPtr<UFileMediaSource> MenuMediaSource;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UOverlay> CachedLobbyOverlay;
+	TObjectPtr<USizeBox> CachedLobbyWindow;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CachedLobbyBackdrop;
 
+	UPROPERTY(Transient)
+	TObjectPtr<UButton> Btn_LobbyCloseX;
+
 	UFUNCTION()
-	void HandleMenuContinueClicked();
+	void HandleMenuNewGameClicked();
 
 	UFUNCTION()
 	void HandleMenuLobbyClicked();
@@ -240,7 +252,12 @@ private:
 	void StartMenuBackgroundVideo();
 	void SetLobbyModalVisible(bool bVisible);
 	void RefreshLobbyStateUI(bool bOverwriteStatusText = false);
+	/** Reads the files of the saved games: when the menu or their list opens, not in the tick */
+	void ReadSaves();
 	void RefreshSaveUI(bool bIsHost, bool bIsClient);
+	void PlaySavedGame(const FString& SaveSlot);
+	void Host(const FString& Status);
+	bool IsLobbyOpen() const;
 	void RefreshVoiceModeLabel();
 	void ShowConnectionErrorModal(const FText& Reason, const FString& Detail);
 	USteamLobbySubsystem* GetLobbySubsystem() const;
@@ -248,5 +265,6 @@ private:
 	bool IsLANChecked() const;
 	void SetStatusText(const FText& Status);
 
+	TArray<FRYSaveSummary> Saves;
 	float PlayerListRefreshTimer = 0.f;
 };

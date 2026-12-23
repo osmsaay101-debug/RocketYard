@@ -1,4 +1,5 @@
 #include "UI/WBP_MatchEndBase.h"
+#include "Core/RY_SaveSubsystem.h"
 #include "UI/PC_PrisonerController_K2.h"
 #include "UI/RocketYardUIBuilder.h"
 #include "Blueprint/WidgetTree.h"
@@ -125,6 +126,10 @@ void UWBP_MatchEndBase::PlayAgain()
 	}
 	RemoveFromParent();
 
+	if (URY_SaveSubsystem* Saves = URY_SaveSubsystem::GetSaveSubsystem(World))
+	{
+		Saves->StartNewGame(); // G-96: the save of the island they got away from stays
+	}
 	const FString MapName = UWorld::RemovePIEPrefix(World->GetOutermost()->GetName());
 	if (World->GetNetMode() == NM_ListenServer)
 	{
