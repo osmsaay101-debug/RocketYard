@@ -2718,7 +2718,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Sepet boş, yarım ve dolu hâliyle resimlerde düzgün.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın
+- [ ] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-79-tuktuk
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** yeni araç sınıfı, `Player/COMP_PrisonerCarry.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Map_Island_Main` (yalnız Kişi 3).
   - **Sorun:** Adada araç yok; odun ve mısır çantada taşınıyor.
   - **Yapılacak:**
