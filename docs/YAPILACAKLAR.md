@@ -2539,6 +2539,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Aynanın önünde yalnızca karaktere vuran hafif bir ışık var, yoksa yüz karanlık kalıyordu.
     - Lavabo aynasının ortasındaki büyük çatlak yansımayı böldüğü için kalktı, köşedeki kırık duruyor.
 
+- [ ] **G-65** Hücre kilidi: sağ tık basılıyken sol tık çalışmıyor — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-65-kilit-iki-tus
+  - Sahip rolü: Kişi 3 · Boyut: S · Dosyalar: `UI/WBP_TaskScreen.*`
+  - **Sorun:** Kilit açarken gerilim için sağ tık basılı tutulurken sol tıkla pim kaldırılamıyor, bu yüzden kilit açılamıyor.
+  - **Yapılacak:** İkinci tuşa basmak ilkini düşürmesin; iki tuş aynı anda basılı tutulabilsin.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor
+    - [ ] Gerçek fare olaylarıyla otomatik test: sağ tık basılıyken sol tıkla beş pim de oturuyor ve kilit açılıyor
+    - [ ] Oyunda denendi (kullanıcı)
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
