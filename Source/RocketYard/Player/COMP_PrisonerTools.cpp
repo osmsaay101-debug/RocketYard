@@ -468,6 +468,13 @@ int32 UCOMP_PrisonerTools::GetUpgradePrice(int32 CurrentLevel)
 	return Row ? FMath::Max(0, Row->Price) : 0;
 }
 
+float UCOMP_PrisonerTools::GetDigWider(int32 Level)
+{
+	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
+	const FToolUpgradeRow* Row = Table && Level > 1 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("DigWider"), false) : nullptr;
+	return Row ? FMath::Clamp(Row->DigWider, 0.f, 160.f) : 0.f;
+}
+
 bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex) const
 {
 	const int32 Price = GetUpgradePrice(GetToolLevel(ToolIndex));

@@ -2,6 +2,8 @@
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
+#include "EngineUtils.h"
+#include "WorkStations/DailyCave.h"
 
 void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 {
@@ -397,6 +399,12 @@ void UWBP_MainHUDBase::OpenUpgradeMenu()
 	}
 }
 
+void UWBP_MainHUDBase::OpenPickBench()
+{
+	SelectedUpgradeTool = 0;
+	OpenUpgradeMenu();
+}
+
 void UWBP_MainHUDBase::CloseUpgradeMenu()
 {
 	bIsUpgradeOpen = false;
@@ -483,23 +491,24 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	{
 		FString Label;
 		FString CurText;
-		float CurPct;
+		float CurPct = 0.f;
 		FString NewText;
-		float NewPct;
+		float NewPct = 0.f;
 	};
 	FStatRowData Rows[3];
 
 	if (SelectedUpgradeTool == 0) // Kazma / Balta
 	{
-		const int32 CurPow = 100 + (CurLv - 1) * 30;
-		const int32 NewPow = 100 + (NextLv - 1) * 30;
-		const int32 CurHits = FMath::Max(2, 6 - CurLv);
-		const int32 NewHits = FMath::Max(2, 6 - NextLv);
-		const int32 CurStam = 100 - (CurLv - 1) * 10;
-		const int32 NewStam = 100 - (NextLv - 1) * 10;
-		Rows[0] = { TEXT("Kazma Gucu"),    FString::Printf(TEXT("%%%d"), CurPow),  CurPow / 220.f,  bIsMax ? FString::Printf(TEXT("%%%d"), CurPow) : FString::Printf(TEXT("%%%d (+30%%)"), NewPow), NewPow / 220.f };
-		Rows[1] = { TEXT("Cevher Vurusu"), FString::Printf(TEXT("%d"), CurHits),   (6 - CurHits) / 4.f, bIsMax ? FString::Printf(TEXT("%d"), CurHits) : FString::Printf(TEXT("%d (-1)"), NewHits), (6 - NewHits) / 4.f };
-		Rows[2] = { TEXT("Stamina"),       FString::Printf(TEXT("%%%d"), CurStam), CurStam / 100.f, bIsMax ? FString::Printf(TEXT("%%%d"), CurStam) : FString::Printf(TEXT("%%%d (-10%%)"), NewStam), NewStam / 100.f };
+		// G-72: the one thing a pick level changes, from the same table the mine digs by
+		float First = 112.f;
+		if (const TActorIterator<ADailyCave> Cave(GetWorld()); Cave)
+		{
+			First = Cave->GetFirstDigWidth();
+		}
+		const int32 Cur = FMath::RoundToInt(First + UCOMP_PrisonerTools::GetDigWider(CurLv));
+		const int32 New = FMath::RoundToInt(First + UCOMP_PrisonerTools::GetDigWider(NextLv));
+		const float Most = FMath::Max(1.f, First + UCOMP_PrisonerTools::GetDigWider(ACH_Prisoner::MaxToolLevel));
+		Rows[0] = { TEXT("Kazi Genisligi"), FString::Printf(TEXT("%d cm"), Cur), Cur / Most, bIsMax ? FString::Printf(TEXT("%d cm"), Cur) : FString::Printf(TEXT("%d cm (+%d)"), New, New - Cur), New / Most };
 	}
 	else if (SelectedUpgradeTool == 1) // Capa
 	{
@@ -540,6 +549,16 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 
 	for (int32 s = 0; s < 3; ++s)
 	{
+		// a row without a label is not used by this tool
+		const ESlateVisibility Shown = Rows[s].Label.IsEmpty() ? ESlateVisibility::Collapsed : ESlateVisibility::SelfHitTestInvisible;
+		for (UWidget* W : TArray<UWidget*>{ Txt_UpgCurLabels.IsValidIndex(s) ? Txt_UpgCurLabels[s] : nullptr, Txt_UpgCurVals.IsValidIndex(s) ? Txt_UpgCurVals[s] : nullptr, Bar_UpgCurStats.IsValidIndex(s) ? Bar_UpgCurStats[s] : nullptr,
+			Txt_UpgNewLabels.IsValidIndex(s) ? Txt_UpgNewLabels[s] : nullptr, Txt_UpgNewVals.IsValidIndex(s) ? Txt_UpgNewVals[s] : nullptr, Bar_UpgNewStats.IsValidIndex(s) ? Bar_UpgNewStats[s] : nullptr })
+		{
+			if (W)
+			{
+				W->SetVisibility(Shown);
+			}
+		}
 		if (Txt_UpgCurLabels.IsValidIndex(s) && Txt_UpgCurLabels[s]) Txt_UpgCurLabels[s]->SetText(FText::FromString(Rows[s].Label));
 		if (Txt_UpgCurVals.IsValidIndex(s)   && Txt_UpgCurVals[s])   Txt_UpgCurVals[s]->SetText(FText::FromString(Rows[s].CurText));
 		if (Bar_UpgCurStats.IsValidIndex(s)  && Bar_UpgCurStats[s])  Bar_UpgCurStats[s]->SetPercent(FMath::Clamp(Rows[s].CurPct, 0.05f, 1.f));

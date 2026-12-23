@@ -1,4 +1,4 @@
-"""G-77: creates/updates DT_ToolUpgrades (price of one step of any tool) from Content/Data/DT_ToolUpgrades.csv.
+"""G-77, G-72: creates/updates DT_ToolUpgrades (price of one step of any tool, and how much wider the pick digs) from Content/Data/DT_ToolUpgrades.csv.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_tool_upgrades_g77.py"
 """
@@ -16,4 +16,4 @@ if not table:
 lib = unreal.DataTableFunctionLibrary
 ok = lib.fill_data_table_from_csv_file(table, CSV)
 unreal.EditorAssetLibrary.save_loaded_asset(table, False)
-unreal.log_warning("VV %s ok=%s %s" % (NAME, ok, list(zip([str(r) for r in lib.get_data_table_row_names(table)], lib.get_data_table_column_as_string(table, "Price")))))
+unreal.log_warning("VV %s ok=%s %s" % (NAME, ok, list(zip([str(r) for r in lib.get_data_table_row_names(table)], lib.get_data_table_column_as_string(table, "Price"), lib.get_data_table_column_as_string(table, "DigWider")))))

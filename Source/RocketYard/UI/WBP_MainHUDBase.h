@@ -97,6 +97,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenUpgradeMenu();
 
+	/** G-72: the same screen with the pick on the stage */
+	void OpenPickBench();
+
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void CloseUpgradeMenu();
 

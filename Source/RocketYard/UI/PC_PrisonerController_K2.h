@@ -87,6 +87,7 @@ public:
 	virtual void Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor) override;
 	virtual void Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite) override;
 	virtual void Client_OpenRocketLaunchConfirm_Implementation(ARocketSiteBase* RocketSite) override;
+	virtual void Client_OpenPickBench_Implementation() override;
 	virtual void Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source) override;
 	virtual void Client_MiniGameFeedback_Implementation(const FString& Message, bool bGood, bool bClose, bool bRoundPlayed) override;
 	virtual void Client_CloseMiniGame_Implementation(APrisonMiniGameActor* Source) override;
