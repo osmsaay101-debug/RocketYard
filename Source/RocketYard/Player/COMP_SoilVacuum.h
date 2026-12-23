@@ -138,5 +138,7 @@ private:
 	double NextTug = 0.0;
 	/** 0 = just taken out .. 1 = up */
 	float Raised = 0.f;
+	bool bTakenOut = false;
+	bool bPuffNow = false;
 	float Clock = 0.f;
 };

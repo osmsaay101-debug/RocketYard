@@ -131,9 +131,11 @@ void UCOMP_SoilVacuum::Server_SetRunning_Implementation(bool bRun)
 
 void UCOMP_SoilVacuum::OnEquipChanged()
 {
-	if (Prisoner()->GetEquippedToolSlot() == ToolSlot)
+	const bool bHad = bTakenOut;
+	bTakenOut = Prisoner()->GetEquippedToolSlot() == ToolSlot;
+	if (bTakenOut)
 	{
-		if (!IsComponentTickEnabled())
+		if (!bHad)
 		{
 			Raised = 0.f;
 			SetComponentTickEnabled(true);
@@ -344,7 +346,7 @@ void UCOMP_SoilVacuum::UpdateFeel(float DeltaSeconds)
 	Raised = FMath::Min(1.f, Raised + DeltaSeconds / 0.35f);
 	Spin = FMath::FInterpConstantTo(Spin, bOn ? 1.f : 0.f, DeltaSeconds, bOn ? 1.f / WarmUp : 1.f / RunDown);
 
-	float Every = 0.4f;
+	float Every = 0.27f;
 	if (!bOn)
 	{
 		bSoilAhead = false;
@@ -371,7 +373,8 @@ void UCOMP_SoilVacuum::UpdateFeel(float DeltaSeconds)
 		// The wall gives way with a jerk; the dust hides that a whole piece of it goes at once
 		NextTug = Clock + Every;
 		Tug = 1.f;
-		if (bShown)
+		bPuffNow = !bPuffNow;
+		if (bShown && bPuffNow) // with every other bite is enough
 		{
 			URYTactileFX::Puff(this, AimedAt, (AimedFrom - AimedAt).GetSafeNormal(), Dust, 0.55f);
 		}
@@ -590,16 +593,20 @@ FString UCOMP_SoilVacuum::Debug_Picture(bool bOn, float Seconds, float Pitch)
 	}
 	Me->GetToolsComponent()->Debug_Equip(ToolSlot);
 	bHeldDown = bRunning = bOn;
-	for (int32 i = 0; i < FMath::Max(1, FMath::RoundToInt(Seconds / Dt)); ++i)
+	const int32 Steps = FMath::Max(1, FMath::RoundToInt(Seconds / Dt));
+	double Cost = 0.0;
+	for (int32 i = 0; i < Steps; ++i)
 	{
 		bRunning = bOn; // there is no server clock here
 		Me->GetToolsComponent()->TickComponent(Dt, LEVELTICK_All, nullptr);
+		const double Start = FPlatformTime::Seconds();
 		TickComponent(Dt, LEVELTICK_All, nullptr);
+		Cost += FPlatformTime::Seconds() - Start;
 	}
 	if (Me->FirstPersonHands)
 	{
 		Me->FirstPersonHands->SetOnlyOwnerSee(false);
 	}
-	return FString::Printf(TEXT("own %d shown %d spin %.2f load %.2f soil ahead %d at %s fill %.2f clods %d"), Me->IsLocallyControlled(), bShown, Spin, Load, bSoilAhead,
-		*AimedAt.ToCompactString(), Fill, bClodsShown ? Flying.Num() : 0);
+	return FString::Printf(TEXT("own %d shown %d spin %.2f load %.2f soil ahead %d at %s fill %.2f clods %d, %.3f ms a frame"), Me->IsLocallyControlled(), bShown, Spin, Load, bSoilAhead,
+		*AimedAt.ToCompactString(), Fill, bClodsShown ? Flying.Num() : 0, 1000.0 * Cost / Steps);
 }

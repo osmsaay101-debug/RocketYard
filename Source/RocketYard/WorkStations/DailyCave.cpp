@@ -2783,6 +2783,62 @@ FString ADailyCave::Debug_Tunnel(int32 Level, const FVector& From, const FVector
 	return FString::Printf(TEXT("%d / %d / %.0f"), Blows, Gone, Wide / FMath::Max(1, Rows));
 }
 
+FString ADailyCave::Debug_DigCost(int32 Level, const FVector& From, const FVector& Way, float Seconds, float Every)
+{
+	if (!GetWorld() || GetWorld()->IsGameWorld() || !Layout)
+	{
+		return FString();
+	}
+	const FVector2D Ahead = FVector2D(Way).GetSafeNormal();
+	const FVector2D Side(-Ahead.Y, Ahead.X);
+	const float Wider = Level > 100 ? UCOMP_PrisonerTools::GetDigWider(Level - 100) + Settings().VacuumWider : UCOMP_PrisonerTools::GetDigWider(Level);
+	const int32 Frames = FMath::RoundToInt(FMath::Clamp(Seconds, 1.f, 60.f) * 60.f);
+	double Along = 0.0, Next = 0.0, Sum = 0.0, Worst = 0.0, BiteSum = 0.0;
+	int32 Lane = 0, Bites = 0, Over1 = 0;
+	for (int32 Frame = 0; Frame < Frames; ++Frame)
+	{
+		const double Start = FPlatformTime::Seconds();
+		const bool bBite = Frame / 60.0 >= Next;
+		if (bBite)
+		{
+			Next += Every;
+			for (int32 Try = 0; Try < 400; ++Try)
+			{
+				const FVector2D Hit = FVector2D(From) + Ahead * Along + Side * (Lane * 150.0);
+				const FIntPoint C(FMath::FloorToInt((Hit.X - Layout->SoilMin.X) / DigCell), FMath::FloorToInt((Hit.Y - Layout->SoilMin.Y) / DigCell));
+				const int32 Here = C.Y * DigGrid().X + C.X;
+				const TArray<int32> Cells = C.X >= 0 && C.Y >= 0 && C.X < DigGrid().X && C.Y < DigGrid().Y && SoilLeft.IsValidIndex(Here) && SoilLeft[Here] ? BlowCells(Hit, Ahead, Wider) : TArray<int32>();
+				if (Cells.Num() > 0)
+				{
+					for (const int32 Cell : Cells)
+					{
+						State.Digs[Cell / 32] |= 1u << (Cell % 32);
+						SoilIn(DigPoint(Cell), TeamRow(State.Team).DigRadius, true);
+					}
+					++Bites;
+					break;
+				}
+				Along += 5.0;
+				if (Along > 1200.0)
+				{
+					Along = 0.0;
+					++Lane;
+				}
+			}
+			ApplyDigs(true);
+		}
+		TickDigs();
+		FTaskGraphInterface::Get().ProcessThreadUntilIdle(ENamedThreads::GameThread); // the cooked collision comes back here
+		const double Took = FPlatformTime::Seconds() - Start;
+		Sum += Took;
+		BiteSum += bBite ? Took : 0.0;
+		Worst = FMath::Max(Worst, Took);
+		Over1 += Took > 0.001 ? 1 : 0;
+		FPlatformProcess::Sleep(FMath::Max(0.f, static_cast<float>(1.0 / 60.0 - Took)));
+	}
+	return FString::Printf(TEXT("%d bites in %d frames: %.3f ms per frame on average, %.3f ms in a frame with a bite, worst %.2f ms, %d frames over 1 ms"), Bites, Frames, 1000.0 * Sum / Frames, 1000.0 * BiteSum / FMath::Max(1, Bites), 1000.0 * Worst, Over1);
+}
+
 FString ADailyCave::Debug_DigLine(const TArray<FVector>& Line)
 {
 	if (!GetWorld() || GetWorld()->IsGameWorld() || !Layout)

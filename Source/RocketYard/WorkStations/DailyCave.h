@@ -66,8 +66,8 @@ struct FDailyCaveRow : public FTableRowBase
 	 *  It is set to this scene brightness: higher = darker picture */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float EyeSetTo = 2.f;
 	/** G-83: the vacuum takes a bite every so many seconds, so much wider than the prisoner's own pick digs (cm, steps of DigCell), out to this distance from the eyes */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumEvery = 0.4f;
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumWider = 25.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumEvery = 0.27f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumWider = 0.f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumReach = 320.f;
 	/** The nearer a hidden place, the hollower the blow sounds; from this distance on (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float HollowHearing = 400.f;
@@ -304,6 +304,8 @@ public:
 	/** G-72: digs straight ahead with a pick of this level until the soil has gone back so far; "blows / soil cells / width of the tunnel in cm" */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_Tunnel(int32 Level, const FVector& From, const FVector& Way, float Length);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_DigLine(const TArray<FVector>& Line);
+	/** G-83: digs in real time for so many seconds, every Every seconds one bite, and says what that costs the game thread per frame */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_DigCost(int32 Level, const FVector& From, const FVector& Way, float Seconds, float Every);
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
