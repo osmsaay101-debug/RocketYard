@@ -763,7 +763,9 @@ FTransform ACaveOddity::HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const
 	}
 	if (!bOwnView && Holder->GetMesh())
 	{
-		return Holder->GetCarryComponent()->HoldInBodyHands(HalfSize()); // G-61
+		FTransform InHands = Holder->GetCarryComponent()->HoldInBodyHands(HalfSize()); // G-61
+		InHands.AddToTranslation(FVector(0.0, 0.0, -GripLift()));
+		return InHands;
 	}
 
 	FVector Eye, Unused;
@@ -839,7 +841,8 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 	{
 		FVector Eye, Unused;
 		Holder->GetInteractionTrace(Eye, Unused);
-		LivingHands->HoldBetweenHands(At.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
+		const FTransform Grip(At.GetRotation(), At.TransformPosition(FVector(0.0, 0.0, GripLift())));
+		LivingHands->HoldBetweenHands(Grip.GetRelativeTransform(FTransform(OddLocal::Aim(Holder), Eye)), HalfSize());
 	}
 	if (bArms)
 	{

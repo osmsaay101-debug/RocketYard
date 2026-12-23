@@ -339,6 +339,19 @@ AActor* URYTestLibrary::DropItemForTest(UObject* WorldContext, const FInventoryI
 #endif
 }
 
+AActor* URYTestLibrary::PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where)
+{
+#if !UE_BUILD_SHIPPING
+	if (ACaveOddity* Basket = WorldContext ? ACaveOddity::PopBasket(WorldContext->GetWorld(), Corn, Where) : nullptr)
+	{
+		Basket->DispatchBeginPlay();
+		Basket->SetActorLocationAndRotation(Where, FRotator::ZeroRotator);
+		return Basket;
+	}
+#endif
+	return nullptr;
+}
+
 TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed, float Pitch)
 {
 	TArray<FVector> Palms;

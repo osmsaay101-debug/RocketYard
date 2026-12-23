@@ -277,6 +277,8 @@ private:
 	void UpdateLights(float DeltaSeconds);
 	void UpdateSeatEye(float DeltaSeconds);
 	bool HasSeat() const { return Info.Kind == ECaveOddity::GoldToilet; }
+	/** G-78: the hands hold the basket this far above its middle: a little below, where it is narrower, so that no finger goes through the weave */
+	double GripLift() const { return IsBasket() ? HalfSize().Z * -0.3 : 0.0; }
 	FVector HalfSize() const { return Info.bBall ? FVector(Info.Size.Z * 0.5) : Info.Size * 0.5; }
 
 	// ---- server ----

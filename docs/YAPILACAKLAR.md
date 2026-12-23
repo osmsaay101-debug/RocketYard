@@ -2733,9 +2733,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Mısır toplanınca doğrudan çantaya giriyor.
   - **Yapılacak:** Tarlanın başındaki kulübeden sepet alınır, tarlaya onunla girilir, toplanan mısır sepete dolar. Doluluk sepette görünür.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Sepet boş, yarım ve dolu hâliyle resimlerde düzgün.
+    - [x] Derleme geçiyor.
+    - [x] Sepet boş, yarım ve dolu hâliyle resimlerde düzgün.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmesi kaldı (host ve misafir). Kulübede kapının yanındaki tezgâhta 8 boş sepet duruyor (`AFarmBasketRack`); [E] alıyor, boş sepetle [E] geri koyuyor. Sepet elindeyken koparılan ve yerden alınan mısır içine giriyor, 20 tane alıyor (`DT_CaveOddities`, `Capacity`). Kota kutusu sepeti boşaltıyor, sepet elde kalıyor. Yere ve tuktuka konuyor, içindekiyle kayda giriyor. Köstebek G-89'dan beri mısır için hiç çıkmıyordu, düzeltildi: eldeki, sepetteki ve yerdeki mısırdan çalıyor. Resim: `docs/img/g78/misir_sepeti.jpg`.
 
 - [ ] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-79-tuktuk
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** yeni araç sınıfı, `Player/COMP_PrisonerCarry.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Map_Island_Main` (yalnız Kişi 3).

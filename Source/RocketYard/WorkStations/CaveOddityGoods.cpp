@@ -304,6 +304,7 @@ ACaveOddity* ACaveOddity::PopBasket(UWorld* World, int32 Corn, const FVector& Wh
 	ACaveOddity* Basket = Make(World, FName(TEXT("Goods_CornBasket")), 0, NoLuck, Where, FVector::ZeroVector);
 	if (Basket)
 	{
+		Basket->ApplyRow(); // its size must be known, begun play or not
 		Basket->Goods = CornItem(FMath::Clamp(Corn, 0, Basket->Info.Capacity));
 		Basket->Goods.SlotIndex = INDEX_NONE;
 		Basket->ShowCorn();
