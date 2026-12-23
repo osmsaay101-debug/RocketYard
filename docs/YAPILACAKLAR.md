@@ -2757,10 +2757,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:** Kota kadarı sayılır, fazlası durur: taş vagonda, odun ve mısır da aynı şekilde. Sonraki günün kotasında kullanılır. Örnek: kota 29, toplanan 40 ise 29 sayılır, 11 vagonda kalır.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
-    - [ ] 29 kota ve 40 taşla denendi: 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılabiliyor. Odun ve mısır da aynı.
-    - [ ] Fazlalık oyun kaydedilip açılınca duruyor.
+    - [x] 29 kota ve 40 taşla denendi: 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılabiliyor. Odun ve mısır da aynı.
+    - [x] Fazlalık oyun kaydedilip açılınca duruyor.
     - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Kod bitti ve derlendi, oyunda hiç denenmedi: 29/40 örneği, ertesi gün, kaydedip açma ve misafir bekliyor.
+  - ⚠️ Kısmen: Yalnız oyunda deneme (host ve misafir) kaldı.
+  - Not: 29/40 örneği, gece, ertesi sabah ve kayıt, oyun açılmadan kurulan bir adada tek oyuncuyla denendi (`QuotaSurplusTest.cpp`): dört üründe de 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılıyor; 29 taşın parası ödeniyor.
   - Not: Taş: tartı yalnız kotanın istediği kadarını sayar ve parasını öder, kalanı haznede durur; hazne yeni günde ve kayıtta yüküyle kalır (`CartStone`, `CartFinds`). Değerli parçaların hepsi eskisi gibi hemen paraya çevrilir.
   - Not: Odun, mısır ve balıkta fazlası G-89'dan beri kutunun yanında, elde ya da tuktukta kalıyordu; kutu artık kaç tanenin yarına kaldığını söylüyor.
   - Not: Kota gece yoklamasında sayıldığı için gece getirilen de yarına kalır (önceden kapanmış kotaya gidip kayboluyordu).
@@ -2871,9 +2872,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:** Kotada yalnızca bu dördünün istendiğini ve ekranda dördünün ayrı ayrı göründüğünü kontrol et, eksik varsa düzelt.
   - **Bitti sayılır:**
     - [x] Kota ekranının resminde dört ürün de ayrı satırda.
-    - [ ] Dördü de teslim edilince kendi satırında sayılıyor.
+    - [x] Dördü de teslim edilince kendi satırında sayılıyor.
     - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Balık kotada isteniyordu ama ekranda yoktu; şerit dört gözlü oldu (`docs/img/g88`). Teslim edince sayılması ve oyunda deneme bekliyor.
+  - ⚠️ Kısmen: Balık kotada isteniyordu ama ekranda yoktu; şerit dört gözlü oldu (`docs/img/g88`). Teslim edilen her ürün kendi satırında sayılıyor (`QuotaSurplusTest.cpp`). Yalnız oyunda deneme (host ve misafir) kaldı.
   - Not: Tabloda yalnız bu dört ürün var: odun 50, taş 20, mısır 30, balık 15 (birinci gün, kişi sayısı çarpanından önce). Dünden kalan açığın bildirimi artık ürünlerin Türkçe adını yazıyor.
 
 - [x] **G-89** Eşya sistemi baştan: her parça tek tek alınıp konsun (REPO tarzı) — ✅ 2026-12-23 · Kişi 3 · 09ba8983 · PR #137
