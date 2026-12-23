@@ -158,6 +158,9 @@ enum class ERYAnimOverlay : uint8
 	/** G-83: the soil vacuum at the hip; Suck lies over Hold while its motor runs */
 	VacuumHold,
 	VacuumSuck,
+	/** G-84: the chainsaw; Cut lies over Hold while it runs */
+	SawHold,
+	SawCut,
 	Count UMETA(Hidden)
 };
 
@@ -200,6 +203,11 @@ struct FRYAnimInputs
 	FVector HoldAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
 	FVector HoldPalm[2] = { FVector::UpVector, FVector::UpVector };
 	FVector HoldFingers[2] = { FVector::ForwardVector, FVector::ForwardVector };
+	/** G-84: the tool in the right hand has its own place in the world (a saw in its cut) and both arms go with it: where the tool is
+	 *  (the mesh component's space), and how it sits in the hand (the right hand bone's space) */
+	bool bToolPlaced = false;
+	FTransform ToolPlace = FTransform::Identity;
+	FTransform ToolInHand = FTransform::Identity;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);

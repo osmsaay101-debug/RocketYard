@@ -288,6 +288,7 @@ void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMark
 		Client_ShowStatusMessage(FText::FromString(ItemId == ABlackMarketShipBase::RocketChairId ? TEXT("Sandalye alindi! Roketin yaninda duruyor, iceri tasiyip bagla.")
 			: ARocketSiteBase::GetPartNumber(ItemId) > 0 ? TEXT("Roket parcasi alindi! Roketin yaninda, montaj tezgahinda tak.")
 			: ItemId == ABlackMarketShipBase::SoilVacuumId ? TEXT("Toprak supurgesi alindi! [5] ile eline al, madende sol tiki basili tut.")
+			: ItemId == ABlackMarketShipBase::ChainSawId ? TEXT("Elektrikli testere alindi! [6] ile eline al, agacin yaninda sol tiki basili tut.")
 			: TEXT("Kara Borsa'dan ürün satın alındı!")), ENotifySeverity::Success);
 	}
 	else

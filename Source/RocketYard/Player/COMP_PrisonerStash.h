@@ -42,6 +42,10 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	bool bHasSoilVacuum = false;
 
+	/** G-84: the chainsaw from the black market: tool slot 6 */
+	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
+	bool bHasChainSaw = false;
+
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Security")
 	bool bIsInSolitaryCell = false;
 
@@ -126,6 +130,10 @@ public:
 	/** G-83: bought, or lent by the "all items, unlimited" cheat (every machine) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
 	bool HasSoilVacuum() const { return bHasSoilVacuum || HasInfiniteItems(); }
+
+	/** G-84: the same for the chainsaw */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	bool HasChainSaw() const { return bHasChainSaw || HasInfiniteItems(); }
 
 	/** What CountItem reports for any item while the cheat is on */
 	static constexpr int32 InfiniteItemCount = 999;

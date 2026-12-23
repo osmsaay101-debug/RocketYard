@@ -386,20 +386,26 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 			}
 
-			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th = soil vacuum once owned)
+			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th and 6th = soil vacuum and chainsaw once owned)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
 			const bool bAxeMode = Prisoner->IsPickAxeInAxeMode();
 			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
-			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum)
+			const bool bChainSaw = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasChainSaw();
+			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw)
 			{
 				CachedEquippedSlot = ToolSlot;
 				CachedAxeMode = bAxeMode;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
+				CachedChainSaw = bChainSaw;
 				if (UWidget* VacuumCol = WidgetTree->FindWidget(TEXT("HotbarCol_5")))
 				{
 					VacuumCol->SetVisibility(bSoilVacuum ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+				}
+				if (UWidget* SawCol = WidgetTree->FindWidget(TEXT("HotbarCol_6")))
+				{
+					SawCol->SetVisibility(bChainSaw ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
 				}
 
 				for (int32 Idx = 0; Idx < HotbarSlotBgs.Num(); ++Idx)

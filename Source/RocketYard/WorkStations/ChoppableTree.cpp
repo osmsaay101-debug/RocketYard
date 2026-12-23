@@ -270,6 +270,7 @@ void AChoppableTree::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AChoppableTree, FallDirWorld);
 	DOREPLIFETIME(AChoppableTree, NotchHeight);
 	DOREPLIFETIME(AChoppableTree, NotchYaw);
+	DOREPLIFETIME(AChoppableTree, bSawn);
 	DOREPLIFETIME(AChoppableTree, SparkAt);
 }
 
@@ -434,6 +435,7 @@ void AChoppableTree::ServerFallFinished()
 void AChoppableTree::ServerStartRegrow()
 {
 	CurrentHealth = MaxHealth;
+	SawnHealth = 0.f;
 	SetTreeState(ETreeState::Regrowing);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
 }
@@ -452,8 +454,32 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 	{
 		return;
 	}
+	NoteChopper(Chopper);
+
+	// G-68: a blow on the sparkle counts for two; the server judges it from its own camera ray
+	const bool bSpark = IsSparkHit(ImpactPoint, SwingDir);
+	// G-82: a better axe bites deeper; the level is the server's own
+	CurrentHealth -= (bSpark ? FMath::Max(1, SparkBlows) : 1) * UCOMP_PrisonerTools::GetChopPower(Chopper->GetToolLevel(UCOMP_PrisonerTools::Axe));
+	CurrentHealth = CurrentHealth < 0.01f ? 0.f : CurrentHealth;
+	StartNotch(ImpactPoint, Chopper, false);
+	UpdateNotchVisual(); // the host gets no OnRep
+
+	// The first blow brings the sparkle out beside the cut; a blow on it, or the cut growing over it, moves it along the lip
+	if (CurrentHealth <= 0 || SparkAt.IsZero() || bSpark || IsSparkCutAway())
+	{
+		PlaceSpark(); // a felled tree has none
+	}
+
+	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
+	if (CurrentHealth <= 0)
+	{
+		Fell(SwingDir, Chopper);
+	}
+}
+
+void AChoppableTree::NoteChopper(ACH_Prisoner* Chopper)
+{
 	LastChopper = Chopper;
-	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController());
 
 	// F5-06 co-op (server): another prisoner chopping this same tree right now -> the fall drops an extra log
 	AController* Partner = nullptr;
@@ -468,60 +494,47 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 			CoopChoppers.AddUnique(PartnerPawn);
 		}
 	}
+}
 
-	// G-68: a blow on the sparkle counts for two; the server judges it from its own camera ray
-	const bool bSpark = IsSparkHit(ImpactPoint, SwingDir);
-	// G-82: a better axe bites deeper; the level is the server's own
-	CurrentHealth -= (bSpark ? FMath::Max(1, SparkBlows) : 1) * UCOMP_PrisonerTools::GetChopPower(Chopper->GetToolLevel(UCOMP_PrisonerTools::Axe));
-	CurrentHealth = CurrentHealth < 0.01f ? 0.f : CurrentHealth;
+void AChoppableTree::StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* Chopper, bool bSaw)
+{
 	// G-15: the first chop that counts sets where the notch is cut: at the blow's height, on the chopper's side
 	if (NotchHeight <= 0.f)
 	{
 		NotchHeight = FMath::Clamp(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z), 55.f, 130.f);
 		const FVector LocalToChopper = GetActorTransform().InverseTransformVectorNoScale(Chopper->GetActorLocation() - GetActorLocation());
 		NotchYaw = FMath::RadiansToDegrees(FMath::Atan2(LocalToChopper.Y, LocalToChopper.X));
+		bSawn = bSaw;
 	}
-	if (HasAuthority())
+}
+
+void AChoppableTree::Fell(FVector FallDir, ACH_Prisoner* Chopper)
+{
+
+	FallDir.Z = 0.f;
+	if (FallDir.IsNearlyZero())
 	{
-		UpdateNotchVisual(); // the host gets no OnRep
+		FallDir = FVector(1.f, 0.f, 0.f);
 	}
+	FallDir.Normalize();
+	FallDirWorld = FallDir;
+	bKnockbackApplied = false;
+	SetTreeState(ETreeState::Falling);
+	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
 
-	// The first blow brings the sparkle out beside the cut; a blow on it, or the cut growing over it, moves it along the lip
-	if (CurrentHealth <= 0 || SparkAt.IsZero() || bSpark || IsSparkCutAway())
+	// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
+	if (FMath::FRand() <= 0.18f)
 	{
-		PlaceSpark(); // a felled tree has none
-	}
-
-	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
-
-	if (CurrentHealth <= 0)
-	{
-		FVector FallDir = SwingDir;
-		FallDir.Z = 0.f;
-		if (FallDir.IsNearlyZero())
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Chopper->GetController()))
 		{
-			FallDir = FVector(1.f, 0.f, 0.f);
-		}
-		FallDir.Normalize();
-		FallDirWorld = FallDir;
-		bKnockbackApplied = false;
-		SetTreeState(ETreeState::Falling);
-		GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerFallFinished, FallDuration, false);
-
-		// 18% chance to discover a hidden contraband Gold Watch inside the hollow trunk
-		if (FMath::FRand() <= 0.18f)
-		{
-			if (PC)
-			{
-				FInventoryItemData HiddenWatch;
-				HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
-				HiddenWatch.DisplayName = FText::FromString(TEXT("Kacak Altin Saat"));
-				HiddenWatch.Category = EItemCategory::Contraband;
-				HiddenWatch.BaseValue = 180;
-				HiddenWatch.QuotaValue = 1;
-				HiddenWatch.Quantity = 1;
-				PC->OfferContrabandFind(HiddenWatch, this);
-			}
+			FInventoryItemData HiddenWatch;
+			HiddenWatch.ItemId = FName(TEXT("GoldWatch"));
+			HiddenWatch.DisplayName = FText::FromString(TEXT("Kacak Altin Saat"));
+			HiddenWatch.Category = EItemCategory::Contraband;
+			HiddenWatch.BaseValue = 180;
+			HiddenWatch.QuotaValue = 1;
+			HiddenWatch.Quantity = 1;
+			PC->OfferContrabandFind(HiddenWatch, this);
 		}
 	}
 }
@@ -542,7 +555,7 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 	{
 		return;
 	}
-	if (ChopHitSound)
+	if (ChopHitSound && Kind != 4)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, ChopHitSound, ImpactPoint, 1.f, FMath::FRandRange(0.94f, 1.04f));
 	}
@@ -580,6 +593,13 @@ void AChoppableTree::CheckFallingTreeKnockback()
 	}
 }
 
+int32 AChoppableTree::CountLogs() const
+{
+	const int32 Coop = bCoopFell ? FMath::Max(0, CoopExtraLogs) : 0;
+	const int32 Saw = SawnHealth >= 0.5f * MaxHealth ? FMath::Max(0, SawExtraLogs) : 0; // G-84: the saw wastes less
+	return FMath::Clamp(LogsToSpawn + Coop + Saw, 1, 6);
+}
+
 void AChoppableTree::SpawnFallenLogs()
 {
 	if (!HasAuthority() || !GetWorld())
@@ -589,7 +609,7 @@ void AChoppableTree::SpawnFallenLogs()
 
 	const FVector BaseLoc = GetActorLocation();
 	const int32 Extra = bCoopFell ? FMath::Max(0, CoopExtraLogs) : 0;
-	const int32 Count = FMath::Clamp(LogsToSpawn + Extra, 1, 6);
+	const int32 Count = CountLogs();
 	LastLogsDropped = Count;
 	if (Extra > 0)
 	{
@@ -738,11 +758,15 @@ namespace
 	const TCHAR* const FreshWoodPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_FreshWood.M_Chop_FreshWood");
 	const TCHAR* const SparkMaterialPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_Spark.M_Chop_Spark");
 	const TCHAR* const ScarMeshPath = TEXT("/Game/Art/MainIsland/Nature/Chop/SM_Chop_Scar.SM_Chop_Scar");
+	const TCHAR* const PileMeshPath = TEXT("/Game/Art/Tools/ChainSaw/SM_ChainSaw_Pile.SM_ChainSaw_Pile");
 	const TCHAR* const CuttableParent = TEXT("M_Dorm_Foliage");
 
 	/** The upper face of the cut slopes steeply, the lower one is nearly flat */
 	constexpr float CutTanU = 0.72f;
 	constexpr float CutTanL = 0.24f;
+	/** G-84: a saw leaves a slit that hardly opens */
+	constexpr float SawTanU = 0.085f;
+	constexpr float SawTanL = 0.02f;
 	/** The tree goes over with this much of the way through (the rest tears) */
 	constexpr float BreakDepth = 0.875f;
 	constexpr int32 MaxScars = 10;
@@ -842,7 +866,7 @@ void AChoppableTree::LoadChopArt()
 		return;
 	}
 	ChopArt.Reset();
-	for (const TCHAR* Path : { CutTreeMaterialPath, FreshWoodPath, SparkMaterialPath, ScarMeshPath })
+	for (const TCHAR* Path : { CutTreeMaterialPath, FreshWoodPath, SparkMaterialPath, ScarMeshPath, PileMeshPath })
 	{
 		ChopArt.Add(LoadObject<UObject>(nullptr, Path));
 	}
@@ -996,7 +1020,7 @@ bool AChoppableTree::MeasureTrunk()
 void AChoppableTree::BuildCut(float Depth, bool bBroken)
 {
 	// how far the blade is in: a good bite at the first blow, well past the middle at the last
-	const float DepthCm = CutRadius * (0.24f + 1.12f * Depth);
+	const float DepthCm = CutDepthCm(Depth);
 	LocalNotchDrawnDepthCm = DepthCm;
 	const FVector F = CutFront;
 	const FVector S = FVector::CrossProduct(FVector::UpVector, F);
@@ -1014,12 +1038,12 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 			continue;
 		}
 		const FVector Out = bUpper ? FVector::DownVector : FVector::UpVector;
-		const float Tan = bUpper ? CutTanU : -CutTanL;
+		const float Tan = bUpper ? CutOpenUp() : -CutOpenDown();
 		FRandomStream Rand(GetTypeHash(GetFName()) + Half * 977);
 
 		// the bites of the blade: shallow scallops, each blow adds some (the older ones stay where they were)
 		TArray<FVector4f> Bites;
-		const int32 NumBites = 9 + FMath::RoundToInt(Depth * 22.f);
+		const int32 NumBites = bSawn ? 0 : 9 + FMath::RoundToInt(Depth * 22.f);
 		for (int32 i = 0; i < NumBites; ++i)
 		{
 			const float R = Rand.FRandRange(-0.1f, 1.7f) * CutRadius;
@@ -1097,7 +1121,9 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 				const float FromMiddle = static_cast<float>((Mid - CutCentre).Size2D()) / CutRadius;
 				// dark deep in the crease, lighter towards the open side
 				const float Deep = bTorn ? 0.8f : FMath::Clamp(0.34f + 0.9f * static_cast<float>(FVector::DotProduct(Mid - O, F)) / FMath::Max(4.f, DepthCm * 0.6f), 0.34f, 1.f);
-				const float Light = Deep * Rand.FRandRange(0.95f, 1.f);
+				// the saw's teeth leave bands across the way it went
+				const float Bands = bSawn && !bTorn ? 0.9f + 0.1f * FMath::PerlinNoise1D(static_cast<float>(FVector::DotProduct(Mid, F)) * 0.45f) : 1.f;
+				const float Light = Deep * Bands * Rand.FRandRange(0.95f, 1.f);
 				const FLinearColor Color(bBark ? 1.f : 0.f, bBark ? FMath::Max(0.6f, Light) : Light, 0.6f * FMath::Clamp(1.4f - FromMiddle * 1.5f, 0.1f, 1.f), 1.f);
 				// the grain runs up the trunk: the blade lays it open lengthwise, a tear shows its ends
 				M.Quad(P00, P01, P11, P10, Out, Color, S, F, bTorn ? 60.f : 30.f);
@@ -1105,14 +1131,14 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 		}
 
 		// torn fibres: on the tear they stand up, on the bladed faces thin curls lie along the grain, at the lip some hang loose
-		const int32 Splinters = bBroken ? 70 : 12 + FMath::RoundToInt(Depth * 20.f);
+		const int32 Splinters = bBroken ? 70 : bSawn ? 6 + FMath::RoundToInt(Depth * 10.f) : 12 + FMath::RoundToInt(Depth * 20.f);
 		for (int32 i = 0; i < Splinters; ++i)
 		{
 			const int32 c = Rand.RandRange(1, Cols - 1);
 			const float A = FMath::DegreesToRadians(From + Sweep * c / Cols);
 			const float Fwd = FMath::Cos(A);
 			const bool bTorn = bBroken && Fwd < 0.05f;
-			const bool bLip = !bTorn && Rand.FRand() < 0.55f;
+			const bool bLip = !bTorn && (bSawn || Rand.FRand() < 0.55f);
 			const float K = Rim[c] * (bLip ? Rand.FRandRange(0.95f, 0.99f) : Rand.FRandRange(bTorn ? 0.05f : 0.3f, 0.85f));
 			const FVector Dir = F * Fwd + S * FMath::Sin(A) + FVector(0.f, 0.f, FMath::Max(0.f, Fwd) * Tan);
 			const FVector Slope = FVector(F.X, F.Y, Tan).GetSafeNormal();
@@ -1163,8 +1189,8 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 		{
 			Mid->SetVectorParameterValue(TEXT("CutO"), FLinearColor(O.X, O.Y, O.Z, 0.f));
 			Mid->SetVectorParameterValue(TEXT("CutF"), FLinearColor(F.X, F.Y, F.Z, 0.f));
-			Mid->SetScalarParameterValue(TEXT("CutTanU"), CutTanU);
-			Mid->SetScalarParameterValue(TEXT("CutTanL"), CutTanL);
+			Mid->SetScalarParameterValue(TEXT("CutTanU"), CutOpenUp());
+			Mid->SetScalarParameterValue(TEXT("CutTanL"), CutOpenDown());
 			Mid->SetScalarParameterValue(TEXT("CutMode"), Mode);
 		}
 	};
@@ -1200,6 +1226,11 @@ void AChoppableTree::ShowWholeTree()
 		}
 	}
 	Scars.Reset();
+	if (Pile)
+	{
+		Pile->DestroyComponent();
+		Pile = nullptr;
+	}
 	DrawnCut = FVector(-1.f);
 	LocalNotchDrawnDepthCm = 0.f;
 }
@@ -1234,6 +1265,7 @@ void AChoppableTree::UpdateNotchVisual()
 	{
 		return;
 	}
+	UpdatePile();
 	// a growing tree is whole again; what is left of the old one stands until it is taller
 	const bool bGrowing = TreeState == ETreeState::Regrowing;
 	const bool bLowerShown = StumpMesh && bBroken && (!bGrowing || StateElapsed() < RegrowDuration * 0.48f);
@@ -1269,7 +1301,7 @@ void AChoppableTree::AddScar(const FVector& ImpactPoint)
 	const FVector Rel = Local - CutCentre;
 	const FVector Radial = Rel.GetSafeNormal2D();
 	const float Ahead = static_cast<float>(FVector::DotProduct(Radial, CutFront));
-	if (!ScarMesh || Radial.IsNearlyZero() || (Ahead > 0.1f && Rel.Z > -9.f && Rel.Z < CutRadius * CutTanU + 12.f))
+	if (!ScarMesh || Radial.IsNearlyZero() || (Ahead > 0.1f && Rel.Z > -9.f && Rel.Z < CutRadius * CutOpenUp() + 12.f))
 	{
 		return;
 	}
@@ -1292,15 +1324,155 @@ void AChoppableTree::AddScar(const FVector& ImpactPoint)
 	Scars.Add(Scar);
 }
 
+// ---------------------------------------------------------------- G-84: the saw
+
+float AChoppableTree::CutDepthCm(float Depth) const
+{
+	// the axe takes a good bite at the first blow; both end at the same depth, where the rest tears
+	return CutRadius * (bSawn ? 0.06f + 1.326f * Depth : 0.24f + 1.12f * Depth);
+}
+
+float AChoppableTree::CutOpenUp() const
+{
+	return bSawn ? SawTanU : CutTanU;
+}
+
+float AChoppableTree::CutOpenDown() const
+{
+	return bSawn ? SawTanL : CutTanL;
+}
+
+bool AChoppableTree::IsInSawReach(const ACH_Prisoner* Sawyer, const FVector& At) const
+{
+	return TreeState == ETreeState::Standing && Sawyer && FVector::DistSquared2D(Sawyer->GetActorLocation(), At) <= FMath::Square(SawReach);
+}
+
+void AChoppableTree::ApplySawCut(ACH_Prisoner* Sawyer, const FVector& ImpactPoint, float Seconds)
+{
+	// Who, how far and how often: UCOMP_ChainSaw::Work, on the server's own clock and with its own look along his eyes
+	if (!HasAuthority() || TreeState != ETreeState::Standing || !IsValid(Sawyer))
+	{
+		return;
+	}
+	NoteChopper(Sawyer);
+	const float Part = FMath::Min(CurrentHealth, MaxHealth * Seconds / FMath::Max(0.2f, SawSeconds));
+	SawnHealth += Part;
+	CurrentHealth -= Part;
+	CurrentHealth = CurrentHealth < 0.01f ? 0.f : CurrentHealth;
+	StartNotch(ImpactPoint, Sawyer, true);
+	UpdateNotchVisual();
+	if (!SparkAt.IsZero() && (CurrentHealth <= 0.f || IsSparkCutAway()))
+	{
+		PlaceSpark(); // an axe was here before
+	}
+	if (CurrentHealth <= 0.f)
+	{
+		Multicast_OnTreeHit(ImpactPoint, 4, Sawyer);
+		Fell(GetActorLocation() - Sawyer->GetActorLocation(), Sawyer);
+	}
+	else
+	{
+		ForceNetUpdate(); // the slit deepens in small steps, everybody should see them all
+	}
+}
+
+bool AChoppableTree::GetSawCut(const ACH_Prisoner* Sawyer, const FVector& AimedAt, FRYSawCut& Out)
+{
+	if (TreeState != ETreeState::Standing || !Sawyer || !TreeMesh)
+	{
+		return false;
+	}
+	const FTransform ToWorld = TreeRest() * GetActorTransform();
+	const bool bCut = NotchHeight > 0.f && MeasureTrunk();
+	if (bCut)
+	{
+		Out.Middle = ToWorld.TransformPosition(CutCentre);
+		Out.Radius = CutRadius * static_cast<float>(ToWorld.GetScale3D().X);
+	}
+	else
+	{
+		// Not cut yet: where StartNotch will put it
+		Out.Middle = GetActorLocation() + FVector(0.0, 0.0, FMath::Clamp(AimedAt.Z - GetActorLocation().Z, 55.0, 130.0));
+		Out.Radius = TrunkSurfaceRadius;
+	}
+	Out.Into = (Out.Middle - Sawyer->GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, Sawyer->GetActorForwardVector());
+	Out.Depth = 0.f;
+	if (bCut)
+	{
+		// From another side the bark is still whole
+		const FVector Front = ToWorld.TransformVectorNoScale(CutFront);
+		Out.Depth = CutDepthCm(FMath::Min(GetNotchDepth(), BreakDepth)) * static_cast<float>(ToWorld.GetScale3D().X * FMath::Max(0.0, -(Front | Out.Into)));
+	}
+	return true;
+}
+
+void AChoppableTree::ShakeFromSaw(const FVector& Into, float Strength, bool bLeaves)
+{
+	if (!URYTactileFX::ShowsCosmetics(this) || TreeState != ETreeState::Standing)
+	{
+		return;
+	}
+	HitWobbleTimer = WobbleSeconds;
+	WobbleAxis = FVector::CrossProduct(FVector::UpVector, GetActorTransform().InverseTransformVectorNoScale(Into)).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+	WobbleSize = (0.12f + 0.4f * GetNotchDepth()) * Strength;
+	UpdateTickNeed();
+	if (bLeaves)
+	{
+		FRYTreeDebrisThrow D;
+		D.Loc = TrunkAxisPoint(NotchHeight) - Into * TrunkSurfaceRadius;
+		D.Dir = -Into;
+		D.Leaves = 3;
+		D.Bark = 1;
+		D.LeafAt = TrunkAxisPoint(TreeHeightCm * 0.5f);
+		D.LeafSpread = FVector(170.f, 170.f, 70.f);
+		ARYTreeDebris::Throw(this, D);
+		// close to the end the wood begins to give way
+		if (GetNotchDepth() > 0.6f)
+		{
+			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, TrunkAxisPoint(180.f), 0.55f, 0.85f);
+		}
+	}
+}
+
+void AChoppableTree::UpdatePile()
+{
+	if (!bSawn || TreeState != ETreeState::Standing)
+	{
+		return; // it stays as it was when the tree fell
+	}
+	if (!Pile)
+	{
+		UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, PileMeshPath);
+		const FVector Front = GetActorTransform().TransformVectorNoScale(TreeRest().TransformVectorNoScale(CutFront)).GetSafeNormal2D();
+		// a little to the sawyer's right, where the chain throws it
+		const FVector At = GetActorLocation() + Front.RotateAngleAxis(-32.0, FVector::UpVector) * (TrunkSurfaceRadius + 20.f);
+		FHitResult Ground;
+		if (!Mesh || !ARYTreeDebris::FindGround(GetWorld(), At, 120.f, 260.f, Ground, this))
+		{
+			return;
+		}
+		Pile = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+		Pile->SetStaticMesh(Mesh);
+		Pile->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Pile->SetCanEverAffectNavigation(false);
+		Pile->SetCastShadow(false);
+		Pile->SetupAttachment(RootPivot);
+		Pile->RegisterComponent();
+		Pile->SetWorldLocationAndRotation(Ground.ImpactPoint, FRotationMatrix::MakeFromZX(Ground.ImpactNormal, Front).ToQuat());
+	}
+	const double Size = FMath::Sqrt(FMath::Clamp(GetNotchDepth(), 0.f, 1.f));
+	Pile->SetWorldScale3D(FVector(0.25 + 0.75 * Size, 0.25 + 0.75 * Size, 0.15 + 0.85 * Size));
+}
+
 // ---------------------------------------------------------------- the sparkle (picked by the server, shown to everyone)
 
 void AChoppableTree::CutLips(float YawFromCut, float& OutLow, float& OutHigh) const
 {
 	// the same wedge BuildCut draws, seen on the bark this far round from its middle
-	const float DepthCm = CutRadius * (0.24f + 1.12f * FMath::Min(GetNotchDepth(), BreakDepth));
+	const float DepthCm = CutDepthCm(FMath::Min(GetNotchDepth(), BreakDepth));
 	const float Open = FMath::Max(0.f, CutRadius * FMath::Cos(FMath::DegreesToRadians(YawFromCut)) - (CutRadius - DepthCm));
-	OutLow = -CutTanL * Open;
-	OutHigh = CutTanU * Open;
+	OutLow = -CutOpenDown() * Open;
+	OutHigh = CutOpenUp() * Open;
 }
 
 bool AChoppableTree::IsSparkCutAway()
@@ -1459,7 +1631,7 @@ void AChoppableTree::PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Pris
 		Out = (ImpactPoint - TrunkAxisPoint(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z))).GetSafeNormal2D();
 	}
 	const FVector Across = FVector::CrossProduct(FVector::UpVector, Out);
-	const bool bFell = Kind == 3;
+	const bool bFell = Kind >= 3;
 	const bool bSpark = Kind == 1;
 	// the chips fly off to one side of the blade, not into the chopper's face
 	const FVector Throw = (Out * 0.75f + Across * (FMath::RandBool() ? 0.75f : -0.75f) + FVector(0.f, 0.f, 0.45f)).GetSafeNormal();
@@ -1476,7 +1648,10 @@ void AChoppableTree::PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Pris
 	D.LeafAt = TrunkAxisPoint(TreeHeightCm * 0.5f);
 	D.LeafSpread = FVector(170.f, 170.f, 70.f);
 	ARYTreeDebris::Throw(this, D);
-	AddScar(ImpactPoint);
+	if (Kind != 4)
+	{
+		AddScar(ImpactPoint);
+	}
 
 	if (bSpark)
 	{
@@ -1559,7 +1734,7 @@ void AChoppableTree::PlayFallImpactFx()
 	}
 }
 
-FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, float Yaw, float FallSeconds)
+FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, float Yaw, float FallSeconds, bool bSaw)
 {
 #if WITH_EDITOR
 	UWorld* World = GetWorld();
@@ -1578,6 +1753,7 @@ FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, fl
 	}
 	NotchHeight = Blows > 0 ? Height : 0.f;
 	NotchYaw = Yaw;
+	bSawn = bSaw;
 	CurrentHealth = static_cast<float>(FMath::Max(0, MaxHealth - Blows));
 	TreeState = FallSeconds < 0.f ? ETreeState::Standing : (FallSeconds >= FallDuration ? ETreeState::Stump : ETreeState::Falling);
 	const float A = FMath::DegreesToRadians(Yaw);
@@ -1587,7 +1763,7 @@ FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, fl
 	const double Start = FPlatformTime::Seconds();
 	ApplyStateVisuals(FMath::Max(0.f, FallSeconds), false);
 	SparkAt = FVector::ZeroVector;
-	if (TreeState == ETreeState::Standing && bTrunkMeasured && Blows > 0)
+	if (TreeState == ETreeState::Standing && bTrunkMeasured && Blows > 0 && !bSaw)
 	{
 		// one sparkle, two axe marks and a throw of chips a tenth of a second old
 		const FTransform Rest = TreeRest();
