@@ -91,11 +91,6 @@ clear()
 def tool(k, what, at, yaw):
     s = spawn(unreal.StaticMeshActor, at)
     s.static_mesh_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    if what == "box":              # CarryAttachPoint: 90 ahead of the eye, 20 lower; the body looks along its +Y
-        s.static_mesh_component.set_static_mesh(unreal.load_asset("/Engine/BasicShapes/Cube"))
-        s.set_actor_scale3d(V(.35, .35, .3))
-        s.set_actor_location_and_rotation(at + R(0, 0, yaw).quaternion().rotate_vector(V(0, 90, 132)), R(0, 0, yaw), False, True)
-        return
     name, grip, size, back = TOOLS[what]
     d = k.get_socket_rotation("RightHand").quaternion() * hand0.inversed()
     q = d * grip0 * R(0, 0, 180 if back else 0).quaternion()
@@ -111,7 +106,7 @@ body(HE, "Idle", .3, O, 0, True)
 for n, p in (("lamba_on", V(20, 130, 160)), ("lamba_yan", V(135, 0, 160)), ("lamba_arka", V(-60, -125, 185)), ("yuz", V(-45, 120, 150))):
     shoot(n, O + p, O + V(0, 5, 148), 40, (750, 700))
 clear()
-for row, clips in enumerate(((("Idle_Hold", .4, "pick"), ("ToolSwing", .3, "pick"), ("Fish_Wait", .4, "rod"), ("Dig", .5, "hoe"), ("Carry_Walk", .3, "box")),
+for row, clips in enumerate(((("Idle_Hold", .4, "pick"), ("ToolSwing", .3, "pick"), ("Fish_Wait", .4, "rod"), ("Dig", .5, "hoe"), ("Carry_Walk", .3, None)),
                              (("Run", .3, None), ("Crouch_Walk", .5, None), ("Sit_Rocket", .5, None), ("Sit_Toilet", .5, None), ("HandsUp", .5, None)),
                              (("Swim", .5, None), ("Tased_GetUp", .4, None), ("Jump", .45, None), ("Kick", .45, None), ("Shove", .45, None)))):
     for i, (clip, t, what) in enumerate(clips):

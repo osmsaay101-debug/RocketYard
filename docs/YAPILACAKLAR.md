@@ -2522,11 +2522,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] X çizgisinin ne olduğu `docs/tasarim/` altında yazılı.
     - [x] Konsept önden, yandan, arkadan, yakından ve Koca'nın yanında gösterildi.
     - [x] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
-    - [ ] Oyun modeli: üçgen sayısı Koca'dan fazla değil, siperlik dikişi kopmuyor, iskelet ortak.
-    - [ ] 47 hareketin hepsinde bakıldı; aletler ve kafa lambası yerinde (motordan resim).
-    - [ ] Birinci şahısta kendi kolları var; editör modülü derleniyor.
-    - [ ] Çizim süresi Koca ile karşılaştırıldı.
+    - [x] Oyun modeli: üçgen sayısı Koca'dan fazla değil, siperlik dikişi kopmuyor, iskelet ortak.
+    - [x] 47 hareketin hepsinde bakıldı; aletler ve kafa lambası yerinde (motordan resim).
+    - [x] Birinci şahısta kendi kolları var; editör modülü derleniyor.
+    - [x] Çizim süresi Koca ile karşılaştırıldı.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: model oyunda, oyunda denenmedi; kullanıcı deneyecek (birinci şahıs kolları, kafa lambası, bilek güreşi, sunucu + istemci).
 
 - [ ] **G-64** Koğuş: tabelada yalnızca numara, odalar meslek değil hafif kişisel, aynalar gerçek ayna — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-64-ayna-sade-kogus
   - Sahip rolü: Kişi 3 · Boyut: M · Dosyalar: `Tools/Blender/build_dorm_cell_signs_g62.py`, `Tools/Blender/build_dorm_cell_decor_g47.py`, `Activities/DormMirror*`, `Activities/DormFixture.*`

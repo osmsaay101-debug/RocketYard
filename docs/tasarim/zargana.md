@@ -1,6 +1,6 @@
 # Zargana (G-63)
 
-**Durum:** Kaba 3D konsept, kullanıcı onayı bekleniyor. Oyunda değil.
+**Durum:** Konsept onaylandı (2026-12-23). Oyunda: ikinci mahkûm görünümü (`Prisoner_2`), Koca'nın yanında.
 
 **Adlar (2026-12-23, kullanıcı):**
 - **Zargana:** çizgili kasketli eski mahkûm modeli (`SK_Prisoner_V3_Clean`).
@@ -43,10 +43,18 @@ Gerçekçilik hedef değil; hedef oyunun kendi stilinde detay.
 
 ![](../img/g63/zargana_konsept.jpg)
 
+## Oyunda
+![](../img/g63/zargana_oyunda.jpg)
+
+![](../img/g63/zargana_hareketler.jpg)
+
+- Sunucu her yeni oyuncuya en az giyilen görünümü verir; kayıtlı oyuncular eski görünümünde kalır.
+- Kendi birinci şahıs kolları var (`SK_Zargana_FPArms`): dövmesiz, kısa turuncu kollu. Hangi görünümün hangi kolları kullandığı tablodadır (`FirstPersonArms`); boş kalırsa Koca'nınki kullanılır.
+- Kafa lambası kasketi sarsın diye %11 büyük takılır (`HeadlampScale`, `HeadlampShift`).
+
 ## Teknik
 - Dış hattın eski modelle örtüşmesi: önden %91, yandan %96. Ölçen betik: `Tools/Blender/compare_zargana_g63.py`.
-- İskelet Koca ile aynı. Yalnızca bekleme hareketinde bakıldı.
-- 62.667 üçgen; Koca 54.241. Oyuna girerse azaltılmalı.
-- Kafa lambasının kasketle nasıl duracağı çözülmedi. Birinci şahıs kolları yok.
-- Siperliğin yanında dikiş çizgisi kısa bir yerde kopuyor; son modelde düzeltilecek.
-- Betikler: `Tools/Blender/sketch_zargana_g63.py` (model), `Tools/Blender/sketch_zargana_sheet_g63.py` (resimler). Yalnızca `Saved/G63` içine yazarlar.
+- Yaklaşık 54.000 üçgen (Koca 54.241), dört uzaklık seviyesi, 4096 doku; iskelet, hareketler ve alet tutuşu Koca ile ortak.
+- Çizim süresi: 8 Zargana, 8 Koca'dan pahalı değil (yakında 0,47 ms, Koca 0,52–0,54 ms).
+- Bakıldı: 47 hareket Blender'da, 15 hareket ve üç alet motorda. Oyun içinde denenmedi.
+- Betikler: `Tools/Blender/build_zargana_g63.py` (model ve kollar), `Tools/Blender/view_zargana_g63.py` (Blender resimleri), `Tools/UE5/import_characters_g50.py` (aktarma), `Tools/UE5/view_zargana_g63.py` (motor resimleri).

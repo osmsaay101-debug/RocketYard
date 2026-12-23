@@ -280,7 +280,7 @@ def zargana():
 
     # ---- close-cropped hair with the old hairline, sideburns and nape
     YF = ([1.40, 1.475, 1.500, 1.528, 1.565, 1.600, 1.66], [-.017, -.018, -.034, -.046, -.030, -.019, -.012])
-    ZL = ([-.05, .036, .046, .108, .122, .150, .200, .30], [1.421, 1.421, 1.474, 1.474, 1.372, 1.330, 1.312, 1.308])
+    ZL = ([-.05, .036, .046, .108, .122, .150, .200, .30], [1.421, 1.421, 1.452, 1.452, 1.372, 1.330, 1.312, 1.308])
 
     def hreg(P):
         n = .0050 * (vnoise(P, (60, 60, 40), 4) - .5) + .0020 * (vnoise(P, (160, 160, 60), 6) - .5)
@@ -294,7 +294,7 @@ def zargana():
 
     def hair_col(c):
         r = hair_paint(HC, HC_LT, 3, .66)(c)
-        return dict(col=mix(r["col"], SK * A(.62, .47, .40), step(-.007, .002, hreg(c.P)) * .55), rough=r["rough"])
+        return dict(col=mix(r["col"], SK * A(.62, .47, .40), step(-.007, .002, hreg(c.P)) * .55), rough=np.clip(r["rough"] + .16, 0, .92))
 
     def brow(P):
         q = mx(P)
@@ -356,8 +356,11 @@ def zargana():
         col = mix(col, lc, vis)
         st = step(.50, .68, fbm(P, 13, 3, 17)) + step(.80, .88, vnoise(P, 34, 23)) * .8
         col = mix(col, hexc("#7A5A36"), np.clip(st, 0, 1) * .28)
-        return dict(col=grime(col, c, np.full(len(P), .10, F), hexc("#5E4A34"), 20), rough=mix(F(.9), F(.55), vis))
-    cap_det = lambda P: twill(P)
+        return dict(col=grime(col, c, np.full(len(P), .10, F), hexc("#5E4A34"), 20), rough=mix(F(.9), F(.72), vis))
+
+    def cap_det(P):                                                                                 # cloth, but the visor is smooth: threads glitter there in the sun
+        q = cq(P)
+        return twill(P) * (1 - .85 * step(.206, .2145, np.hypot(q[:, 0], q[:, 1])) * (q[:, 1] < 0) * step(.030, .020, q[:, 2]))
 
     # ================================================================ parts
     PK = [(-.186, .968), (-.082, .964), (-.080, .892), (-.096, .872), (-.168, .876), (-.184, .896)]
