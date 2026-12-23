@@ -333,20 +333,20 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 	{
 		const UCOMP_FishingNet* Hand = Me->GetFishingNet();
 		const AFishingNet* Net = Hand->GetNet();
-		Out.Title = INVTEXT("BALIK AGI");
+		Out.Title = INVTEXT("BALIK AĞI");
 		if (!IsValid(Net))
 		{
 			const float Charge = Hand->GetCharge();
 			if (Charge > 0.f)
 			{
-				AddMeter(INVTEXT("ATIS GUCU"), Charge, Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, 0.7f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Charge * 100.f)));
-				SetStatus(Charge >= 0.95f ? INVTEXT("Tam guc! Birak!") : INVTEXT("Gucleniyor..."), Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
-				AddControl(INVTEXT("LMB"), INVTEXT("Birakinca at"), true);
+				AddMeter(INVTEXT("ATIŞ GÜCÜ"), Charge, Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral, 0.7f, 1.f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Charge * 100.f)));
+				SetStatus(Charge >= 0.95f ? INVTEXT("Tam güç! Bırak!") : INVTEXT("Güçleniyor..."), Charge >= 0.95f ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
+				AddControl(INVTEXT("LMB"), INVTEXT("Bırakınca at"), true);
 				return true;
 			}
 			if (Hand->GetRestLeft() > 0.f)
 			{
-				SetStatus(INVTEXT("Agi topluyorsun..."), ERYTactileHudTone::Neutral);
+				SetStatus(INVTEXT("Ağı topluyorsun..."), ERYTactileHudTone::Neutral);
 				return true;
 			}
 			return false;
@@ -355,22 +355,22 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		switch (Net->GetPhase())
 		{
 		case EFishingNetPhase::Flying:
-			SetStatus(INVTEXT("Ag havada..."), ERYTactileHudTone::Neutral);
+			SetStatus(INVTEXT("Ağ havada..."), ERYTactileHudTone::Neutral);
 			return true;
 		case EFishingNetPhase::Missed:
-			SetStatus(INVTEXT("Karaya dustu! Agi denize at"), ERYTactileHudTone::Warn);
+			SetStatus(INVTEXT("Karaya düştü! Ağı denize at"), ERYTactileHudTone::Warn);
 			return true;
 		case EFishingNetPhase::Soaking:
-			Out.Subtitle = INVTEXT("Bekledikce balik girer");
-			SetStatus(In > 0 ? FText::FromString(FString::Printf(TEXT("Agda %d av var"), In)) : INVTEXT("Ag bos, bekle..."), In > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
-			AddControl(INVTEXT("LMB"), INVTEXT("Basili tut: cek"), In > 0);
+			Out.Subtitle = INVTEXT("Bekledikçe balık girer");
+			SetStatus(In > 0 ? FText::FromString(FString::Printf(TEXT("Ağda %d av var"), In)) : INVTEXT("Ağ boş, bekle..."), In > 0 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral);
+			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), In > 0);
 			return true;
 		case EFishingNetPhase::Hauled:
-			Out.Subtitle = FText::FromString(FString::Printf(TEXT("Agda %d av var"), In));
+			Out.Subtitle = FText::FromString(FString::Printf(TEXT("Ağda %d av var"), In));
 			Out.Progress = FMath::Clamp(Net->GetProgress(), 0.f, 1.f);
-			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kiyiya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
-			SetStatus(Hand->IsOn() ? INVTEXT("Cekiyorsun!") : INVTEXT("Durma, cek!"), Hand->IsOn() ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
-			AddControl(INVTEXT("LMB"), INVTEXT("Basili tut: cek"), !Hand->IsOn());
+			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kıyıya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
+			SetStatus(Hand->IsOn() ? INVTEXT("Çekiyorsun!") : INVTEXT("Durma, çek!"), Hand->IsOn() ? ERYTactileHudTone::Good : ERYTactileHudTone::Warn);
+			AddControl(INVTEXT("LMB"), INVTEXT("Basılı tut: çek"), !Hand->IsOn());
 			return true;
 		default:
 			return false;

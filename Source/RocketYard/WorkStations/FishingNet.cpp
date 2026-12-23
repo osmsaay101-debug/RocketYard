@@ -184,7 +184,7 @@ void AFishingNet::ServerFly(float Dt)
 		SetPhase(EFishingNetPhase::Missed);
 		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Thrower->GetController()))
 		{
-			PC->Client_ShowStatusMessage(INVTEXT("Ag karaya dustu! Denize dogru at."), ENotifySeverity::Warning);
+			PC->Client_ShowStatusMessage(INVTEXT("Ağ karaya düştü! Denize doğru at."), ENotifySeverity::Warning);
 		}
 		return;
 	}
@@ -276,9 +276,9 @@ void AFishingNet::ServerSpill()
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Thrower->GetController()))
 	{
 		PC->Client_ShowStatusMessage(LastSpilled + Boots > 0
-			? FText::FromString(FString::Printf(TEXT("Agdan %d balik cikti!"), LastSpilled) + (Boots > 0 ? FString::Printf(TEXT(" (%d cizme)"), Boots) : FString())
+			? FText::FromString(FString::Printf(TEXT("Ağdan %d balık çıktı!"), LastSpilled) + (Boots > 0 ? FString::Printf(TEXT(" (%d çizme)"), Boots) : FString())
 				+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(1, Partner) : FString()))
-			: INVTEXT("Ag bos cikti! Biraz daha bekle."), LastSpilled > 0 ? ENotifySeverity::Success : ENotifySeverity::Warning);
+			: INVTEXT("Ağ boş çıktı! Biraz daha bekle."), LastSpilled > 0 ? ENotifySeverity::Success : ENotifySeverity::Warning);
 	}
 	SetPhase(EFishingNetPhase::Spilled);
 }
@@ -363,7 +363,10 @@ void AFishingNet::Draw(float Dt)
 	{
 		const float Opened = Phase == EFishingNetPhase::Flying ? FMath::InterpEaseOut(0.f, 1.f, FMath::Clamp(DrawnPhaseTime / 0.6f, 0.f, 1.f), 1.8f) : 1.f;
 		const float Wide = Phase == EFishingNetPhase::Flying ? FMath::Lerp(0.14f, 1.f, Opened) : FMath::Lerp(1.f, 0.2f, FMath::SmoothStep(0.f, 1.f, Close));
-		const float Tall = Phase == EFishingNetPhase::Flying ? FMath::Lerp(2.4f, 0.85f, Opened) : FMath::Lerp(0.85f, 1.9f, Close);
+		// The sea is not clear: on it the net must lie flat, a hand deeper nobody sees it any more
+		constexpr float Flat = 0.09f;
+		const float Laid = Phase == EFishingNetPhase::Soaking ? FMath::SmoothStep(0.f, 0.7f, DrawnPhaseTime) : 1.f;
+		const float Tall = Phase == EFishingNetPhase::Flying ? FMath::Lerp(2.4f, 0.85f, Opened) : FMath::Lerp(FMath::Lerp(0.85f, Flat, Laid), 1.9f, Close);
 		FVector At(0.0, 0.0, 0.0);
 		FRotator Turn(0.f, DrawnPhaseTime * 170.f, 0.f);
 		if (Phase == EFishingNetPhase::Flying)
@@ -378,11 +381,11 @@ void AFishingNet::Draw(float Dt)
 		}
 		else
 		{
-			// Sinks until only its middle is near the surface; every fish tugs at it
+			// Floats on the waves; every fish tugs at it
 			Turn.Yaw = 102.f;
-			At.Z = -9.0 * FMath::Min(1.f, DrawnPhaseTime * 0.8f) + 2.2 * FMath::Sin(Clock * 2.4f) - 7.0 * Twitch * FMath::Abs(FMath::Sin(Clock * 21.f));
-			Turn.Pitch = 1.8f * FMath::Sin(Clock * 1.7f) + 3.f * Twitch * FMath::Sin(Clock * 26.f);
-			Turn.Roll = 1.6f * FMath::Cos(Clock * 2.1f);
+			At.Z = 7.0 + 1.2 * FMath::Sin(Clock * 2.4f) - 5.0 * Twitch * FMath::Abs(FMath::Sin(Clock * 21.f));
+			Turn.Pitch = 0.8f * FMath::Sin(Clock * 1.7f) + 1.5f * Twitch * FMath::Sin(Clock * 26.f);
+			Turn.Roll = 0.7f * FMath::Cos(Clock * 2.1f);
 		}
 		const float Ripple = 1.f + 0.03f * FMath::Sin(Clock * 3.1f);
 		OpenMesh->SetRelativeTransform(FTransform(Turn, At, FVector(Wide * Ripple, Wide / Ripple, Tall)));
@@ -429,12 +432,12 @@ void AFishingNet::Draw(float Dt)
 		const float Beat = Clock * (bBoot ? 0.f : 15.f + 1.7f * (i % 4)) + Own;
 		if (!bFull)
 		{
-			// Round and round under the net
+			// Round and round under the net, their backs out of the water
 			const float Way = Own + (bBoot ? 0.f : Clock * (i % 2 ? 0.9f : -1.1f));
-			const float Out = (55.f + 17.f * (i % 5)) * FMath::Lerp(1.f, 0.3f, Close);
+			const float Out = (55.f + 17.f * (i % 5)) * FMath::Lerp(1.f, 0.14f, FMath::SmoothStep(0.f, 0.8f, Close)); // drawn in ahead of the net's edge
 			const FVector Side(FMath::Cos(Way), FMath::Sin(Way), 0.0);
 			const float Heading = FMath::RadiansToDegrees(Way) + (i % 2 ? 90.f : -90.f) + 16.f * FMath::Sin(Beat);
-			C->SetRelativeTransform(FTransform(FRotator(0.f, Heading, bBoot ? 80.f : 10.f * FMath::Sin(Beat * 0.6f)), Side * Out - FVector(0.0, 0.0, 26.0 + 6.0 * (i % 3)), FVector(1.25f)));
+			C->SetRelativeTransform(FTransform(FRotator(0.f, Heading, bBoot ? 80.f : 10.f * FMath::Sin(Beat * 0.6f)), Side * Out - FVector(0.0, 0.0, 2.0 + 3.0 * (i % 2) + 2.5 * FMath::Sin(Beat * 0.35f) + 12.0 * Close), FVector(1.25f)));
 		}
 		else
 		{
@@ -495,7 +498,7 @@ void AFishingNet::DrawRope(const FVector& Hand)
 	const bool bShow = Phase != EFishingNetPhase::Spilled;
 	const float Long = FVector::Dist(Hand, Top);
 	const bool bTaut = Phase == EFishingNetPhase::Hauled && Thrower && Thrower->GetFishingNet()->IsOn();
-	const float Sag = Long * (bTaut ? 0.02f : Phase == EFishingNetPhase::Flying ? 0.05f : 0.12f);
+	const float Sag = Long * (bTaut ? 0.02f : 0.05f); // slack, but not under water: one must see where the net lies
 	const FVector Low = 0.5 * (Hand + Top) - FVector(0.0, 0.0, 2.0 * Sag);
 	auto Curve = [&](float T) { return FMath::Square(1.f - T) * Hand + 2.f * T * (1.f - T) * Low + FMath::Square(T) * Top; };
 	const FVector Size = RopeMesh ? RopeMesh->GetBoundingBox().GetSize().ComponentMax(FVector(0.01)) : FVector(100.0);

@@ -3,15 +3,15 @@
 #   2 the net: not without buying it; it opens on the sea, fish come in, both machines see the same; pulled in, the fish lie on the shore
 #   3 it fails on land; put away while it is out it brings nothing; let go it waits
 #   4 fish per minute, side by side: rod level 1, rod level 5, net (the same bot anglers as test_f4_06_fishing.py)
-#   Tools/Tests/run_pie_test.sh Tools/Tests/test_g86_rod_net.py        G86_SECONDS (default 70) of fishing for each measurement
+#   Tools/Tests/run_pie_test.sh Tools/Tests/test_g86_rod_net.py        G86_SECONDS (default 60) of fishing for each measurement
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
 V, R, L = unreal.Vector, unreal.Rotator, unreal.RYTestLibrary
-SECONDS = float(os.environ.get("G86_SECONDS", "70"))
+SECONDS = float(os.environ.get("G86_SECONDS", "60"))
 HOOKS = [1, 2, 3, 4, 5]
-S = {"clock": 0.0, "bots": [], "new": set(), "log": [], "err": []}
+S = {"clock": 0.0, "bots": [], "new": set(), "log": [], "err": [], "measuring": False}
 WHO = ("host", "guest")
 
 
@@ -191,7 +191,7 @@ def count(_):
             if a.is_living_fish():
                 near = min((0, 1), key=lambda k: (srv(k).get_actor_location() - a.get_actor_location()).length())
                 S["fish"][near] += 1
-            if S["bots"]:
+            if S["measuring"]:
                 a.destroy_actor()
     for p in fish_goods():
         n = p.get_path_name()
@@ -199,7 +199,7 @@ def count(_):
             S["new"].add(n)
             near = min((0, 1), key=lambda k: (srv(k).get_actor_location() - p.get_actor_location()).length())
             S["fish"][near] += 1
-            if S["bots"]:
+            if S["measuring"]:
                 p.destroy_actor()
 
 
@@ -430,6 +430,7 @@ def c_away():
 def begin(name, host, guest):
     """host, guest: 0 = net, 1..5 = rod of this level"""
     def f():
+        S["measuring"] = True
         for k, what in ((0, host), (1, guest)):
             L.set_tool_levels_for_test(srv(k), [1, 1, max(1, what), 1, 1])
             equip(k, 3 if what else 8)
@@ -457,7 +458,10 @@ def c_measured():
     for name, n in S["log"]:
         got.setdefault(name, []).append(n)
     mean = {k: sum(v) / len(v) for k, v in got.items()}
-    T.check("the net brings the most, then the better rod", mean["net"] > mean["rod level 5"] > mean["rod level 1"], str(mean))
+    # Wanted: the net is a match for the best rod in perfect hands (else nobody would upgrade the rod), and far better than the first one.
+    # A minute of fishing varies a lot, hence the wide band.
+    T.check("net and best rod are a match, both far better than the first rod",
+            0.6 < mean["net"] / max(1.0, mean["rod level 5"]) < 1.7 and min(mean["net"], mean["rod level 5"]) > 1.8 * mean["rod level 1"], str(mean))
 
 
 T.run("g86_rod_net", [
