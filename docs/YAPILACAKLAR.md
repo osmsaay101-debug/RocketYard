@@ -2814,6 +2814,29 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Dördü de teslim edilince kendi satırında sayılıyor.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-89** Eşya sistemi baştan: her parça tek tek alınıp konsun (REPO tarzı) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-89-tek-tek-esya
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity.*`, `WorkStations/Tuktuk.*`, `WorkStations/QuotaDropoffActor.*`, `WorkStations/ChoppableTree.cpp`, `WorkStations/FarmCropPlot.cpp`, `WorkStations/CaughtSeaActor.cpp`, `Core/RY_SaveGame.h`, `Content/Data`.
+  - **Sorun:** Odun, taş, mısır ve balık toplanınca çantaya sayı olarak giriyor. Tuktuk kasasına ve kota kutusuna da hepsi tek tuşla sayı olarak geçiyor.
+  - **Yapılacak:** Toplanan her şey yere gerçek bir parça olarak düşer. Oyuncu parçayı tek tek alır, taşır, istediği yere koyar: yere, tuktuk kasasına, kota kutusuna. Kaçak eşya bel çantasında kalır (G-77).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Odun, taş, mısır ve balık çantaya girmiyor; yere parça olarak düşüyor.
+    - [ ] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
+    - [ ] Kasaya konan parça koyulduğu yerde duruyor ve tuktukla gidiyor; kota kutusuna konan parça sayılıyor.
+    - [ ] Çok parça varken kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-90** Tuktuk ani dönüşte yan devrilsin, kasadaki eşyalar saçılsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-89-tek-tek-esya
+  - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/Tuktuk.*`, `Content/Data/DT_Tuktuk`.
+  - **Sorun:** Tuktuk her hızda her dönüşü alıyor, yükü hiç düşmüyor.
+  - **Yapılacak:** Hızlı giderken ani dönülürse tuktuk yan yatar, içindekiler ve kasadaki parçalar yere saçılır. Oyuncular onu yeniden doğrultabilir. Hasar yok.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Hangi hızda ve direksiyonda devrildiği ölçülüp yazıldı; yolda normal sürüşte devrilmiyor.
+    - [ ] Kasadaki her parça yere düşüyor, kaybolan yok.
+    - [ ] Oyunda denendi (host ve misafir).
+
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
