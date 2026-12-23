@@ -2603,7 +2603,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Lamba aynı olduğu için dışarıda da 5 metreden yakın yerler eskisinden daha yumuşak aydınlanır.
     - Ölçüm: `Tools/UE5/measure_headlamp_g69.py` (`old=1` eski hâli çizer). Resim: `docs/img/g69/once_sonra.jpg`.
 
-- [ ] **G-70** Koğuş adası: teller yerine dikenli telli beton duvar, koğuş deliğine yakın gizlenebilen duvar deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-70-beton-duvar
+- [x] **G-70** Koğuş adası: teller yerine dikenli telli beton duvar, koğuş deliğine yakın gizlenebilen duvar deliği — ✅ 2026-12-23 · Kişi 3 · 4a9c79fb · PR #126
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main` (yalnız `Dorm_Fence_*`), `Content/Art/DormIsland`, `Tools/Blender/*_g70.py`, `Tools/UE5/*_g70.py`, `Source/RocketYard/AI_And_Events` (duvar deliği), `Activities/DormFixture.cpp` (yerleştirme).
   - **Sorun:** (2026-12-23, kullanıcı) "koğuş adasındaki tellerin boşluğunun yerini değiştiricez. Önce mevcut telleri kaldır, teller yerine beton duvarlar olucak koğuştaki detaylılık ile. Sonra koğuştaki deliğe yakın bir yerde bu duvarın dışına bir delik olucak ama koğuş deliğindeki gibi bir şey ile kapatılıp gizlenebilecek. Beton duvarlar biraz yüksek olsun, üstünde de dikenli teller olsun, beton olduğu için üstüne güzel detaylar ekle".
   - **Yapılacak:**
@@ -2614,10 +2614,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
     - [x] Duvarlar, dikenli tel ve delik (açık ve örtülü) motordan alınan resimlerde düzgün; duvarda boşluk ve havada duran parça yok; kare süresi önce ve sonra ölçüldü.
     - [x] Delikten eğilerek dışarı çıkılabildiği, başka yerden çıkılamadığı çarpışma ölçümüyle doğrulandı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Oyunda denendi (host ve misafir).
   - **Yapılan:** (2026-12-23) 45 tel örgü parçası kalktı. Aynı çizgide 4,1 m duvar, telle birlikte 5 m: tahta kalıp izli beton, demiri görünen kırıklar, dikişli çatlak, sıva yaması, saç yama, boru ve pano, babalar, harpuşta, eğik kollarda 5 sıra dikenli tel ve jiletli rulo. Delik güney duvarında, koğuşun arka deliğinin 3,3 m yanında (12482, −18550); önünde iki parça oluklu sac durur, [E] ile iki yandan da kenara çekilir ve geri konur (`ADormWallSheet`, posterin sunucu kuralları). Duvarda benzer saç yamalar da var, delik onların arasında kaybolur. Resim: `docs/img/g70/duvar.jpg`.
   - **Ölçüm:** 25 cm ızgarada yürüyen eğilmiş gövde bahçeden, köprü kapısı hariç, delik kapalıyken duvarın dışında 0 noktaya, açıkken 24.812 noktaya ulaştı. Delikten ayakta geçilmiyor. Kare süresi (1080p, 8 görünüş, ikişer ölçümün iyisi) 6,77 → 6,96 ms. Harita betiği yeniden çalıştırılabilir: `Tools/UE5/place_dorm_wall_g70.py`.
-  - ⚠️ Kısmen: kullanıcı 2026-12-23'te baktı ve beğendi; misafirle denendiği henüz söylenmedi.
+  - **Deneme:** kullanıcı 2026-12-23'te host ve misafirle denedi, çalışıyor.
 
 - [ ] **G-71** Ağaç parıltısı ilk vurulan yerin yanında dursun, kesikten uzaklaşmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-71-parilti-yakin
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`.
