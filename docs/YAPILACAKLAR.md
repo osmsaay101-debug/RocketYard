@@ -2728,15 +2728,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
   - ⚠️ Kısmen: Alet geliştirme yalnız parayla (`DT_ToolUpgrades`: 100, 250, 500, 900) ve balığa saklama kalktı; eski kayıttaki dolu balığın içindeki kaçak eşya zulaya çıkıyor. İkisi `Tools/Tests/test_g77_money_fish.py` ile iki oyunculu denendi. 5 gözlü çanta kaldı: normal sepet, tuktuk (G-79) ve mısır sepeti (G-78) olmadan kaldırılamıyor.
 
-- [ ] **G-78** Mısır tarlası: kulübeden sepet alınır, mısır sepete dolar — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-78-misir-sepeti
+- [x] **G-78** Mısır tarlası: kulübeden sepet alınır, mısır sepete dolar — ✅ 2026-12-23 · Kişi 3 · c2ac14de · PR #138
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Player/COMP_PrisonerCarry.*`, `Content/Art/MapOverhaul/Farm`, `Map_Island_Main` (yalnız Kişi 3).
   - **Sorun:** Mısır toplanınca doğrudan çantaya giriyor.
   - **Yapılacak:** Tarlanın başındaki kulübeden sepet alınır, tarlaya onunla girilir, toplanan mısır sepete dolar. Doluluk sepette görünür.
   - **Bitti sayılır:**
     - [x] Derleme geçiyor.
     - [x] Sepet boş, yarım ve dolu hâliyle resimlerde düzgün.
-    - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Oyunda denenmesi kaldı (host ve misafir). Kulübede kapının yanındaki tezgâhta 8 boş sepet duruyor (`AFarmBasketRack`); [E] alıyor, boş sepetle [E] geri koyuyor. Sepet elindeyken koparılan ve yerden alınan mısır içine giriyor, 20 tane alıyor (`DT_CaveOddities`, `Capacity`). Kota kutusu sepeti boşaltıyor, sepet elde kalıyor. Yere ve tuktuka konuyor, içindekiyle kayda giriyor. Köstebek G-89'dan beri mısır için hiç çıkmıyordu, düzeltildi: eldeki, sepetteki ve yerdeki mısırdan çalıyor. Resim: `docs/img/g78/misir_sepeti.jpg`.
+    - [x] Oyunda denendi (host ve misafir).
+  - **Deneme:** Kullanıcı oyunda host ve misafir olarak denedi, onayladı (2026-12-23). Kulübede kapının yanındaki tezgâhta 8 boş sepet duruyor (`AFarmBasketRack`); [E] alıyor, boş sepetle [E] geri koyuyor. Sepet elindeyken koparılan ve yerden alınan mısır içine giriyor, 20 tane alıyor (`DT_CaveOddities`, `Capacity`). Kota kutusu sepeti boşaltıyor, sepet elde kalıyor. Yere ve tuktuka konuyor, içindekiyle kayda giriyor. Köstebek G-89'dan beri mısır için hiç çıkmıyordu, düzeltildi: eldeki, sepetteki ve yerdeki mısırdan çalıyor. Resim: `docs/img/g78/misir_sepeti.jpg`.
 
 - [ ] **G-79** Tuktuk: mısır sepetleri ve odunlar adada onunla taşınsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-79-tuktuk
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** yeni araç sınıfı, `Player/COMP_PrisonerCarry.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Map_Island_Main` (yalnız Kişi 3).
