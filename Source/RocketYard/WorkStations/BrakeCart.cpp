@@ -1510,6 +1510,10 @@ void ACaveHopper::Tick(float DeltaSeconds)
 		}
 	}
 	ApplyPlace();
+	if (Spot.Kind == EHopperPlace::Carried && IsValid(Spot.Carrier))
+	{
+		Spot.Carrier->GetCarryComponent()->HoldMeshInBodyHands(Tub); // G-61
+	}
 	ShowLoad(DeltaSeconds);
 }
 

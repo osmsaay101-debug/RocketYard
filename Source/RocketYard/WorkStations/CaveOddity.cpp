@@ -734,10 +734,7 @@ FTransform ACaveOddity::HeldAt(const ACH_Prisoner* Holder, bool bOwnView) const
 	}
 	if (!bOwnView && Holder->GetMesh())
 	{
-		static const FName Left(TEXT("LeftHand")), Right(TEXT("RightHand"));
-		const FRotator Rot(0.f, Yaw, 0.f);
-		const FVector Palms = (Holder->GetMesh()->GetBoneLocation(Left) + Holder->GetMesh()->GetBoneLocation(Right)) * 0.5;
-		return FTransform(Rot, Palms + Rot.Vector() * (HalfSize().X * 0.6) + FVector(0.0, 0.0, HalfSize().Z * 0.5));
+		return Holder->GetCarryComponent()->HoldInBodyHands(HalfSize()); // G-61
 	}
 
 	FVector Eye, Unused;
@@ -793,6 +790,17 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 	}
 	bVisualMoved = true;
 	const FTransform At = Holder ? HeldAt(Holder, bOwnView) : FTransform(GetActorQuat(), GetActorLocation());
+	if (Holder && Info.bAtBelly)
+	{
+		// G-61: the hands of one or both bodies go to where it hangs
+		for (const ACH_Prisoner* Who : { Holder, static_cast<const ACH_Prisoner*>(Helper.Get()) })
+		{
+			if (IsValid(Who) && Who->GetCarryComponent()->IsShownOnBody())
+			{
+				Who->GetCarryComponent()->HoldInBodyHandsAt(HalfSize(), At.GetLocation());
+			}
+		}
+	}
 	// Squeezed flat onto its own underside, wider to the sides; the disco ball turns
 	const double Down = -HalfSize().Z;
 	const FVector Scale(1.0 - Flat * 0.45, 1.0 - Flat * 0.45, 1.0 + Flat);

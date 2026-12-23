@@ -343,6 +343,10 @@ private:
 	FCompactPoseBoneIndex ElbowIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
 	FCompactPoseBoneIndex ArmIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
 	TArray<FCompactPoseBoneIndex, TInlineAllocator<3>> TipIndices[2];
+	// G-61: [hand] = roots of the index, middle and little finger; they span the palm
+	FCompactPoseBoneIndex PalmIndex[2][3] = { { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) },
+		{ FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) } };
+	float HoldWeight = 0.f;
 
 	// Aim offset: the look pitch spread over the spine, neck and head
 	TArray<FCompactPoseBoneIndex> AimIndices;
@@ -392,6 +396,10 @@ private:
 	void UpdateFootIK(float DeltaTime);
 	void ApplyFootIK(FPoseContext& Out) const;
 	void KeepHandsAboveGround(FPoseContext& Out) const;
+	/** G-61: the palms against what is carried */
+	void ApplyHold(FPoseContext& Out) const;
+	/** Two-bone arm: the wrist goes to WristCS, the elbow stays on the side where the pose has it */
+	void PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const;
 	void ApplyAim(FPoseContext& Out) const;
 	void UpdatePush(float DeltaTime);
 	void EvaluatePush(const FLayer& Layer, FPoseContext& Out) const;
@@ -429,6 +437,9 @@ struct FRYCharacterAnimProxy : public FAnimInstanceProxy
 	TArray<ERYAnimState> EnteredStates;
 	ERYAnimState State = ERYAnimState::Locomotion;
 	FString Debug;
+	/** G-61: written by the evaluation, read on the game thread after it */
+	FVector Palms = FVector::ZeroVector;
+	bool bPalms = false;
 };
 
 void FAnimNode_RYCharacter::Initialize_AnyThread(const FAnimationInitializeContext& Context)
@@ -535,6 +546,11 @@ void FAnimNode_RYCharacter::CacheBones_AnyThread(const FAnimationCacheBonesConte
 		ElbowIndex[H] = HandIndex[H].IsValid() ? BC.GetParentBoneIndex(HandIndex[H]) : FCompactPoseBoneIndex(INDEX_NONE);
 		ArmIndex[H] = ElbowIndex[H].IsValid() ? BC.GetParentBoneIndex(ElbowIndex[H]) : FCompactPoseBoneIndex(INDEX_NONE);
 		TipIndices[H].Reset();
+		static const TCHAR* const Roots[3] = { TEXT("Index1"), TEXT("Middle1"), TEXT("Pinky1") };
+		for (int32 R = 0; R < 3; ++R)
+		{
+			PalmIndex[H][R] = CompactOf(FName(*(Config.Hands[H].ToString() + Roots[R])));
+		}
 		if (HandIndex[H].IsValid())
 		{
 			for (const TCHAR* Tip : { TEXT("Middle4"), TEXT("Pinky4"), TEXT("Thumb4") })
@@ -954,6 +970,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 		OverlayWeights[O] = FMath::FInterpConstantTo(OverlayWeights[O], Target, DeltaTime, 5.f);
 	}
 	OverlayTime += DeltaTime;
+	HoldWeight = FMath::FInterpConstantTo(HoldWeight, In.bHold && bOverlayAllowed ? 1.f : 0.f, DeltaTime, 6.f);
 
 	Proxy->State = Current;
 	FString Weights = FString::Printf(TEXT("%.2f"), IdleWeight);
@@ -1295,28 +1312,74 @@ void FAnimNode_RYCharacter::KeepHandsAboveGround(FPoseContext& Out) const
 			continue;
 		}
 
-		const FCompactPoseBoneIndex ArmParent = Out.Pose.GetParentBoneIndex(ArmIndex[H]);
-		const FTransform ParentCS = ArmParent.IsValid() ? RYAnim::ComponentSpace(Out.Pose, ArmParent) : FTransform::Identity;
-		FTransform Arm = Out.Pose[ArmIndex[H]] * ParentCS;
-		FTransform Elbow = Out.Pose[ElbowIndex[H]] * Arm;
-		FTransform Hand = HandCS;
-		const FVector Effector = HandCS.GetLocation() + FVector(0.0, 0.0, FMath::Min(Lift, MostLift));
-		// Keep the elbow on the side where the animation has it, never below the ground
-		FVector Bend = Elbow.GetLocation() - (Arm.GetLocation() + HandCS.GetLocation()) * 0.5;
-		Bend.Z = FMath::Max(Bend.Z, 0.0);
-		if (Bend.SizeSquared() < 1.0)
-		{
-			Bend = FVector::UpVector;
-		}
-		AnimationCore::SolveTwoBoneIK(Arm, Elbow, Hand, Elbow.GetLocation() + Bend.GetSafeNormal() * 40.0, Effector, false, 1.0, 1.0);
-		Hand.SetRotation(HandCS.GetRotation());
+		PutHand(Out, H, HandCS.GetLocation() + FVector(0.0, 0.0, FMath::Min(Lift, MostLift)), HandCS.GetRotation(), true);
+	}
+}
 
-		Out.Pose[ArmIndex[H]] = Arm.GetRelativeTransform(ParentCS);
-		Out.Pose[ElbowIndex[H]] = Elbow.GetRelativeTransform(Arm);
-		Out.Pose[HandIndex[H]] = Hand.GetRelativeTransform(Elbow);
-		Out.Pose[ArmIndex[H]].NormalizeRotation();
-		Out.Pose[ElbowIndex[H]].NormalizeRotation();
-		Out.Pose[HandIndex[H]].NormalizeRotation();
+void FAnimNode_RYCharacter::PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const
+{
+	const FCompactPoseBoneIndex ArmParent = Out.Pose.GetParentBoneIndex(ArmIndex[H]);
+	const FTransform ParentCS = ArmParent.IsValid() ? RYAnim::ComponentSpace(Out.Pose, ArmParent) : FTransform::Identity;
+	FTransform Arm = Out.Pose[ArmIndex[H]] * ParentCS;
+	FTransform Elbow = Out.Pose[ElbowIndex[H]] * Arm;
+	FTransform Hand = Out.Pose[HandIndex[H]] * Elbow;
+	// Keep the elbow on the side where the animation has it, never below the ground
+	FVector Bend = Elbow.GetLocation() - (Arm.GetLocation() + Hand.GetLocation()) * 0.5;
+	if (bElbowUp)
+	{
+		Bend.Z = FMath::Max(Bend.Z, 0.0);
+	}
+	if (Bend.SizeSquared() < 1.0)
+	{
+		Bend = bElbowUp ? FVector::UpVector : FVector::DownVector;
+	}
+	AnimationCore::SolveTwoBoneIK(Arm, Elbow, Hand, Elbow.GetLocation() + Bend.GetSafeNormal() * 40.0, WristCS, false, 1.0, 1.0);
+	Hand.SetRotation(TurnCS);
+
+	Out.Pose[ArmIndex[H]] = Arm.GetRelativeTransform(ParentCS);
+	Out.Pose[ElbowIndex[H]] = Elbow.GetRelativeTransform(Arm);
+	Out.Pose[HandIndex[H]] = Hand.GetRelativeTransform(Elbow);
+	Out.Pose[ArmIndex[H]].NormalizeRotation();
+	Out.Pose[ElbowIndex[H]].NormalizeRotation();
+	Out.Pose[HandIndex[H]].NormalizeRotation();
+}
+
+void FAnimNode_RYCharacter::ApplyHold(FPoseContext& Out) const
+{
+	const FRYAnimInputs& In = Proxy->Inputs;
+	Proxy->bPalms = false;
+	if (!In.bHold && HoldWeight <= 0.001f)
+	{
+		return;
+	}
+	FTransform Wrist[2];
+	FVector Palm[2], ToPalm[2], Fingers[2], Out3[2];
+	for (int32 H = 0; H < 2; ++H)
+	{
+		if (!HandIndex[H].IsValid() || !ElbowIndex[H].IsValid() || !ArmIndex[H].IsValid() || !PalmIndex[H][0].IsValid() || !PalmIndex[H][1].IsValid() || !PalmIndex[H][2].IsValid())
+		{
+			return; // a body without finger bones keeps the clip's hands
+		}
+		Wrist[H] = RYAnim::ComponentSpace(Out.Pose, HandIndex[H]);
+		const FVector Middle = (Out.Pose[PalmIndex[H][1]] * Wrist[H]).GetLocation() - Wrist[H].GetLocation();
+		const FVector Across = (Out.Pose[PalmIndex[H][0]] * Wrist[H]).GetLocation() - (Out.Pose[PalmIndex[H][2]] * Wrist[H]).GetLocation();
+		Fingers[H] = Middle.GetSafeNormal();
+		Out3[H] = (FVector::CrossProduct(Middle, Across) * (H == 0 ? -1.0 : 1.0)).GetSafeNormal(); // out of the palm
+		ToPalm[H] = Middle * 0.75 + Out3[H] * (Middle.Size() * 0.28);
+		Palm[H] = Wrist[H].GetLocation() + ToPalm[H];
+	}
+	Proxy->Palms = (Palm[0] + Palm[1]) * 0.5;
+	Proxy->bPalms = true;
+	if (!In.bHold)
+	{
+		return; // let go: the clip has the hands again (the overlay fades out by itself)
+	}
+	for (int32 H = 0; H < 2; ++H)
+	{
+		const FQuat From = FRotationMatrix::MakeFromXZ(Fingers[H], Out3[H]).ToQuat();
+		const FQuat To = FRotationMatrix::MakeFromZX(In.HoldPalm[H], In.HoldFingers[H]).ToQuat();
+		const FQuat Turn = FQuat::Slerp(FQuat::Identity, To * From.Inverse(), HoldWeight);
+		PutHand(Out, H, FMath::Lerp(Palm[H], In.HoldAt[H], static_cast<double>(HoldWeight)) - Turn.RotateVector(ToPalm[H]), Turn * Wrist[H].GetRotation(), false);
 	}
 }
 
@@ -1572,6 +1635,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyAim(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);
+	ApplyHold(Output);
 	ApplyPushHands(Output, PushHands);
 	KeepHandsAboveGround(Output);
 }
@@ -1798,6 +1862,9 @@ void URYCharacterAnimInstance::TraceFeet(FRYAnimInputs& Inputs) const
 void URYCharacterAnimInstance::NativePostEvaluateAnimation()
 {
 	Super::NativePostEvaluateAnimation();
+	const FRYCharacterAnimProxy& Proxy = GetProxyOnGameThread<FRYCharacterAnimProxy>();
+	CarryPalms = Proxy.Palms;
+	bCarryPalms = Proxy.bPalms;
 }
 
 UAnimMontage* URYCharacterAnimInstance::PlayUpperBody(UAnimSequenceBase* Anim, float BlendIn, float BlendOut, float PlayRate)

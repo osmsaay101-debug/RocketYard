@@ -1,5 +1,6 @@
 #include "WorkStations/CaughtSeaActor.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -168,7 +169,19 @@ void ACaughtSeaActor::Tick(float DeltaTime)
 			const float WriggleYaw = FMath::Sin(FlopClock * 16.f) * 14.f;
 			const float WriggleRoll = FMath::Cos(FlopClock * 21.f) * 18.f;
 			const float SlapKick = (SlapRecoilTimer > 0.f) ? FMath::Sin((SlapRecoilTimer / 0.25f) * PI) * 48.f : 0.f;
-			SetActorRelativeRotation(FRotator(SlapKick, -85.f + WriggleYaw, WriggleRoll));
+			const FRotator Wriggle(SlapKick, -85.f + WriggleYaw, WriggleRoll);
+			UCOMP_PrisonerCarry* Hands = HoldingPrisoner->GetCarryComponent();
+			if (Hands->IsShownOnBody() && CatchMesh->GetStaticMesh() && CatchMesh->GetAttachParent() == HoldingPrisoner->GetMesh())
+			{
+				// G-61: everybody else sees it struggle between both hands, lying across
+				const FBox Box = CatchMesh->GetStaticMesh()->GetBoundingBox();
+				const FTransform Lies(FRotator(0.f, -90.f, 0.f).Quaternion(), FVector::ZeroVector, GetActorScale3D());
+				const FTransform Middle = Hands->HoldInBodyHands(Box.TransformBy(Lies).GetExtent());
+				const FQuat Turn = Middle.GetRotation() * Wriggle.Quaternion();
+				SetActorLocationAndRotation(Middle.GetLocation() - Turn.RotateVector(Box.GetCenter() * GetActorScale3D()), Turn);
+				return;
+			}
+			SetActorRelativeRotation(Wriggle);
 		}
 		return;
 	}
