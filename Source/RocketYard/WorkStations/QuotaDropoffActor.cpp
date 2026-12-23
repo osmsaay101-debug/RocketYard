@@ -3,6 +3,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
@@ -58,34 +59,17 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	// F4-09: Count each item's QuotaValue (e.g. cave finds worth 2 quota per unit) instead of raw item count.
-	TArray<FName> ItemIds;
-	TMap<FName, int32> ItemQuotaValues;
-	for (const FInventoryItemData& Item : Stash->LegalBasket)
-	{
-		ItemIds.AddUnique(Item.ItemId);
-		const int32 UnitVal = FMath::Max(1, Item.QuotaValue);
-		int32& BestVal = ItemQuotaValues.FindOrAdd(Item.ItemId);
-		BestVal = FMath::Max(BestVal, UnitVal);
-	}
-
+	// G-89: the piece in his hands, and what was put down round the box. A piece counts with its own quota worth (F4-09)
 	int32 TotalDelivered = 0;
-	for (const FName ItemId : ItemIds)
+	if (ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner))
 	{
-		const int32 Wanted = GM->GetRemainingQuota(ItemId);
-		if (Wanted <= 0)
-		{
-			continue;
-		}
-		const int32 UnitQuotaValue = FMath::Max(1, ItemQuotaValues.FindRef(ItemId));
-		const int32 MaxUnitsNeeded = FMath::DivideAndRoundUp(Wanted, UnitQuotaValue);
-		const int32 TakenUnits = Stash->TakeItem(false, ItemId, MaxUnitsNeeded);
-		if (TakenUnits > 0)
-		{
-			const int32 QuotaPoints = TakenUnits * UnitQuotaValue;
-			GM->AddResourceToQuota(ItemId, QuotaPoints);
-			TotalDelivered += QuotaPoints;
-		}
+		TotalDelivered += Held->DeliverQuota(GM);
+	}
+	TArray<ACaveOddity*> Near;
+	ACaveOddity::GoodsNear(GetWorld(), GetActorLocation(), 400.f, Near);
+	for (ACaveOddity* Piece : Near)
+	{
+		TotalDelivered += Piece->DeliverQuota(GM);
 	}
 
 	// G-79: a tuktuk that is parked beside the box is unloaded along with it

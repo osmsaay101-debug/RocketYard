@@ -105,6 +105,23 @@ struct ROCKETYARD_API FRYSavedChair
 	int32 Slot = INDEX_NONE;
 };
 
+/** G-89: one piece of goods that lies on the island */
+USTRUCT()
+struct ROCKETYARD_API FRYSavedGoods
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FInventoryItemData Item;
+
+	/** In the world, or on the bed of the tuktuk */
+	UPROPERTY()
+	FTransform At;
+
+	UPROPERTY()
+	bool bOnTuktuk = false;
+};
+
 /** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYSaveSummary

@@ -1225,13 +1225,9 @@ UStaticMesh* ADailyCave::GetFindMesh(uint8 Luck)
 
 bool ADailyCave::HasCaveLoot(const UCOMP_PrisonerStash* Stash) const
 {
-	if (Stash->CountItem(false, FName(TEXT("Stone"))) > 0)
-	{
-		return true;
-	}
 	for (const FCaveLuckRow* Row : LuckRows())
 	{
-		if (Stash->CountItem(Row->Category != EItemCategory::LegalQuota, Row->ItemId) > 0)
+		if (Row->Category != EItemCategory::LegalQuota && Stash->CountItem(true, Row->ItemId) > 0) // G-89: stone and plain ore are never in the bag
 		{
 			return true;
 		}
@@ -2732,10 +2728,9 @@ FString ADailyCave::Debug_LootState() const
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
-		InBags += Stash ? Stash->CountItem(false, FName(TEXT("Stone"))) : 0;
 		for (const FCaveLuckRow* Row : LuckRows())
 		{
-			InBags += Stash ? Stash->CountItem(Row->Category != EItemCategory::LegalQuota, Row->ItemId) : 0;
+			InBags += Stash && Row->Category != EItemCategory::LegalQuota ? Stash->CountItem(true, Row->ItemId) : 0;
 		}
 	}
 	const ACaveHopper* Hopper = GetHopper();

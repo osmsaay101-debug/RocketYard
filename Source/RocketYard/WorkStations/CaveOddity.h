@@ -7,12 +7,14 @@
 #include "GameFramework/Actor.h"
 #include "Engine/DataTable.h"
 #include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
 #include "Tactile/RYTactileFX.h"
 #include "CaveOddity.generated.h"
 
 class ACaveHopper;
 class ACH_Prisoner;
 struct FCollisionQueryParams;
+struct FRYSavedGoods;
 class UDataTable;
 class URYCharacterAnimInstance;
 class UShapeComponent;
@@ -56,6 +58,8 @@ struct FCaveOddityRow : public FTableRowBase
 	/** Origin in the middle of the underside (balls: the centre), +X = the front */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") TSoftObjectPtr<UStaticMesh> Mesh;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") int32 Value = 300;
+	/** G-89, stone, ores and goods: how the model lies in the body (a log across, a fish on its side) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") FRotator MeshTurn = FRotator::ZeroRotator;
 
 	/** The physical body (cm): length, width, height; a ball uses the height */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") FVector Size = FVector(30.0);
@@ -131,6 +135,36 @@ public:
 	uint8 GetLootLuck() const { return LootLuck; }
 	/** G-75: pieces that lie about do not stop a blow of the pick */
 	static void IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params);
+
+	// ---- G-89: goods (wood, corn, fish, stone...): every piece is picked up and put down by hand. CaveOddityGoods.cpp ----
+	/** Goods are pieces in the world; everything else stays in the bag */
+	static bool IsGoods(const FInventoryItemData& Item) { return !Item.ItemId.IsNone() && Item.Category == EItemCategory::LegalQuota && Item.HiddenContrabandId.IsNone(); }
+	bool IsGoodsPiece() const { return !Goods.ItemId.IsNone(); }
+	/** Server: one piece appears; Item.Quantity > 1 = a crate with that many inside */
+	static ACaveOddity* PopGoods(UWorld* World, const FInventoryItemData& Item, const FVector& Where, const FVector& Toss, const FRotator* Facing = nullptr);
+	/** Server: what he picked, caught or was given: the first piece into his hands when they are free, the others at his feet */
+	static void GiveGoods(ACH_Prisoner* To, const FInventoryItemData& Item, bool bPutToolAway = false);
+	/** This piece as goods, a stone of the mine too; false = it is something else */
+	bool AsGoods(FInventoryItemData& Out) const;
+	/** Server: uses up as many of this piece; it is gone when nothing is left. Returns how many */
+	int32 TakeGoods(int32 Count);
+	/** How many of these goods he holds (Reach = 0), or holds and has lying round him */
+	static int32 CountGoods(const ACH_Prisoner* Prisoner, FName ItemId, float Reach);
+	static int32 TakeGoodsFrom(ACH_Prisoner* Prisoner, FName ItemId, int32 Count, float Reach);
+	/** Server: gives as much of it as the quota still wants; returns the points. Can destroy it */
+	int32 DeliverQuota(class AGM_PrisonIsland* GM);
+	FVector GetHalfSize() const { return HalfSize(); }
+	/** Goods and stone that ride on this actor */
+	static void GoodsOn(const AActor* Carrier, TArray<ACaveOddity*>& Out);
+	/** Goods and stone that lie on the ground there */
+	static void GoodsNear(const UWorld* World, const FVector& Where, float Reach, TArray<ACaveOddity*>& Out);
+	/** Server: thrown off whatever it lies on */
+	void Spill(const FVector& Velocity);
+	/** Server: lies there from now on; Floor = what it lies on, null = the ground */
+	void LayDown(const FTransform& Where, UPrimitiveComponent* Floor);
+	static void SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out);
+	static void LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In);
+
 	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores */
 	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
 
@@ -188,6 +222,8 @@ protected:
 	static constexpr uint8 NoLuck = 255;
 	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 LootStone = 0;
 	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 LootLuck = NoLuck;
+	/** G-89: what this piece of goods is; empty = no goods */
+	UPROPERTY(ReplicatedUsing = OnRep_Row) FInventoryItemData Goods;
 	/** Holds the other side */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
@@ -247,6 +283,23 @@ private:
 	void Use(ACH_Prisoner* Prisoner, float Charge);
 	/** G-76: the ore he holds goes into his hidden pocket and this piece is gone; stays in his hands when there is no room */
 	void Pocket(ACH_Prisoner* Prisoner);
+
+	// ---- G-89 ----
+	enum class EGoal : uint8 { None, QuotaBox, Station, Bed };
+	/** What he aims at with this piece in his hands */
+	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor) const;
+	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there */
+	bool AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor) const;
+	/** What carries a thing that lies on this: the bed itself, or the bed below another piece; null = the ground */
+	static UPrimitiveComponent* CarrierOf(UPrimitiveComponent* Floor);
+	/** Whatever lies on this piece looks for its floor again */
+	void WakeAbove() const;
+	FText GoodsPrompt(const ACH_Prisoner* Holder) const;
+	/** [E] with goods in the hands; false = the thing he aims at takes them itself */
+	bool UseGoods(ACH_Prisoner* Holder);
+	/** A held fish is opened: fat, meat, now and then a pearl */
+	void GutFish(ACH_Prisoner* Holder);
+	bool IsWholeFish() const { return Goods.ItemId == FName(TEXT("Fish")); }
 	void Blow(ACH_Prisoner* Prisoner);
 	void Roll(ACH_Prisoner* Prisoner, float Charge);
 	void SitDown(ACH_Prisoner* Prisoner);

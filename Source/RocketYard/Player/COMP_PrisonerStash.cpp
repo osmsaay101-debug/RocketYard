@@ -8,6 +8,7 @@
 #include "GameFramework/Pawn.h"
 #include "Net/UnrealNetwork.h"
 #include "Environment/SeaWaterVolume.h"
+#include "WorkStations/CaveOddity.h"
 
 namespace
 {
@@ -100,6 +101,10 @@ int32 UCOMP_PrisonerStash::FindFirstFreeSlotIndex(const TArray<FInventoryItemDat
 
 bool UCOMP_PrisonerStash::HasRoomFor(const FInventoryItemData& Item) const
 {
+	if (ACaveOddity::IsGoods(Item))
+	{
+		return true; // G-89: into the hands or before his feet
+	}
 	const bool bLegal = Item.Category == EItemCategory::LegalQuota;
 	const TArray<FInventoryItemData>& Items = bLegal ? LegalBasket : SecretStash;
 	return Items.Num() < (bLegal ? MaxLegalSlots : MaxContrabandSlots)
@@ -187,6 +192,12 @@ void UCOMP_PrisonerStash::AddLegalItem(const FInventoryItemData& NewItem)
 {
 	if (!GetOwner() || !GetOwner()->HasAuthority())
 	{
+		return;
+	}
+
+	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwner()); Prisoner && ACaveOddity::IsGoods(NewItem))
+	{
+		ACaveOddity::GiveGoods(Prisoner, NewItem); // G-89: no goods in the bag, every one is a piece to carry
 		return;
 	}
 
@@ -295,7 +306,7 @@ int32 UCOMP_PrisonerStash::CountItem(bool bContraband, FName ItemId) const
 			Total += FMath::Max(1, Item.Quantity);
 		}
 	}
-	return Total;
+	return Total + (bContraband ? 0 : ACaveOddity::CountGoods(Cast<ACH_Prisoner>(GetOwner()), ItemId, GoodsReach));
 }
 
 int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
@@ -329,6 +340,10 @@ int32 UCOMP_PrisonerStash::TakeItem(bool bContraband, FName ItemId, int32 Count)
 		{
 			Items[i].Quantity = Have - Take;
 		}
+	}
+	if (!bContraband && Taken < Count)
+	{
+		Taken += ACaveOddity::TakeGoodsFrom(Cast<ACH_Prisoner>(GetOwner()), ItemId, Count - Taken, GoodsReach);
 	}
 	return Taken;
 }
@@ -420,6 +435,13 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 		Hidden.Quantity = FMath::Max(1, LegalBasket[i].Quantity);
 		LegalBasket.RemoveAt(i);
 		AddContrabandItem(Hidden);
+	}
+	// G-89: goods in the bag of an older save lie before him now
+	TArray<FInventoryItemData> Old;
+	Exchange(Old, LegalBasket);
+	for (const FInventoryItemData& Item : Old)
+	{
+		AddLegalItem(Item);
 	}
 	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
 	SuspicionLevel = FMath::Clamp(Record.Suspicion, 0.f, 100.f);
@@ -731,7 +753,11 @@ void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
 	{
 		LegalBasket[FoundIdx].Quantity = CurrentQty - 1;
 	}
+	GiveFishInside();
+}
 
+void UCOMP_PrisonerStash::GiveFishInside()
+{
 	FInventoryItemData TallowItem;
 	TallowItem.ItemId = FName(TEXT("Tallow"));
 	TallowItem.DisplayName = FText::FromString(TEXT("Ic Yagi"));
@@ -739,7 +765,6 @@ void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
 	TallowItem.BaseValue = 18;
 	TallowItem.QuotaValue = 0;
 	TallowItem.Quantity = 1;
-	AddLegalItem(TallowItem);
 
 	FInventoryItemData MeatItem;
 	MeatItem.ItemId = FName(TEXT("FishMeat"));
@@ -748,7 +773,8 @@ void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
 	MeatItem.BaseValue = 30;
 	MeatItem.QuotaValue = 1;
 	MeatItem.Quantity = 1;
-	AddLegalItem(MeatItem);
+	AddLegalItem(MeatItem); // into the hands
+	AddLegalItem(TallowItem);
 
 	// Now and then there is a pearl inside
 	const bool bFoundPearl = FMath::FRand() < 0.10f;

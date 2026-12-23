@@ -5,6 +5,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
+#include "WorkStations/CaveOddity.h"
 #include "Core/PC_PrisonerController.h"
 #include "Tactile/RYTactileFX.h"
 #include "Components/StaticMeshComponent.h"
@@ -612,9 +613,15 @@ void AChoppableTree::SpawnFallenLogs()
 	for (int32 i = 0; i < Count; ++i)
 	{
 		const FTransform Place = LogPlace(FallDirWorld, i, ((i % 2 == 0) ? 1.f : -1.f) * FMath::FRandRange(35.f, 70.f), FMath::FRandRange(-20.f, 20.f));
-		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-		GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), Place.GetLocation(), Place.Rotator(), Params);
+		FInventoryItemData Log;
+		Log.ItemId = FName(TEXT("Wood"));
+		Log.DisplayName = FText::FromString(TEXT("Odun"));
+		Log.QuotaValue = 1;
+		// G-89: a piece of goods. Its long side is Y, the place is along X
+		if (ACaveOddity* Piece = ACaveOddity::PopGoods(GetWorld(), Log, Place.GetLocation(), FVector::ZeroVector))
+		{
+			Piece->LayDown(FTransform(Place.GetRotation() * FQuat(FVector::UpVector, UE_HALF_PI), Place.GetLocation()), nullptr);
+		}
 	}
 }
 

@@ -1,0 +1,542 @@
+// G-89: goods as single pieces in the world - wood, corn, fish, stone. Picked up, put down where one aims, stacked, driven on the
+// tuktuk's bed, given to the quota box. The carrying itself is that of every find (CaveOddity.cpp).
+#include "WorkStations/CaveOddity.h"
+
+#include "Activities/CookingSpot.h"
+#include "Components/ShapeComponent.h"
+#include "Core/GM_PrisonIsland.h"
+#include "Core/PC_PrisonerController.h"
+#include "Core/RY_PersistTypes.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/DailyCave.h"
+#include "WorkStations/DailyLabyrinthMine.h"
+#include "WorkStations/MineElevator.h"
+#include "WorkStations/QuotaDropoffActor.h"
+#include "WorkStations/SmeltingFurnace.h"
+#include "WorkStations/Tuktuk.h"
+#include "WorkStations/TunnelMine.h"
+#include "WorkStations/VoxelMineGrid.h"
+#include "WorkStations/OddityLocal.h"
+
+namespace
+{
+	/** Handed out one by one up to here; more at once (old saves, the developers' kit) come as one crate */
+	constexpr int32 MostSingles = 8;
+	/** So many pieces of goods may exist; past it the one that has lain on the ground longest goes */
+	constexpr int32 MostPieces = 300;
+
+	FName GoodsRow(const UDataTable* Table, const FInventoryItemData& Item)
+	{
+		static const FName Crate(TEXT("Goods_Other"));
+		if (!Table || Item.Quantity > MostSingles)
+		{
+			return Crate;
+		}
+		if (Item.ItemId == FName(TEXT("Fish")) && Item.DisplayName.ToString().Contains(TEXT("Uskumru")))
+		{
+			return FName(TEXT("Goods_Mackerel"));
+		}
+		const FName Own(*FString::Printf(TEXT("Goods_%s"), *Item.ItemId.ToString()));
+		return Table->GetRowMap().Contains(Own) ? Own : Crate;
+	}
+
+	template <typename FnType>
+	void EachPiece(const UWorld* World, FnType Fn)
+	{
+		// A copy: what is called may destroy pieces
+		const TArray<TWeakObjectPtr<ACaveOddity>> Now = OddLocal::All;
+		for (const TWeakObjectPtr<ACaveOddity>& Weak : Now)
+		{
+			if (ACaveOddity* O = Weak.Get(); IsValid(O) && O->GetWorld() == World)
+			{
+				Fn(O);
+			}
+		}
+	}
+}
+
+// =====================================================================================================================
+// Coming and going
+// =====================================================================================================================
+
+ACaveOddity* ACaveOddity::PopGoods(UWorld* World, const FInventoryItemData& Item, const FVector& Where, const FVector& Toss, const FRotator* Facing)
+{
+	if (!World || World->GetNetMode() == NM_Client || !IsGoods(Item))
+	{
+		return nullptr;
+	}
+	int32 Pieces = 0;
+	ACaveOddity* Oldest = nullptr; // the list is in the order they came
+	EachPiece(World, [&](ACaveOddity* O)
+	{
+		if (O->IsGoodsPiece())
+		{
+			++Pieces;
+			Oldest = Oldest ? Oldest : (O->Place == EPlace::Resting && !O->GetAttachParentActor() ? O : nullptr);
+		}
+	});
+	if (Pieces >= MostPieces && Oldest)
+	{
+		Oldest->Destroy();
+	}
+	ACaveOddity* Piece = Make(World, GoodsRow(GetDefault<ACaveOddity>()->Table, Item), 0, NoLuck, Where, Toss);
+	if (Piece)
+	{
+		Piece->Goods = Item;
+		Piece->Goods.Quantity = FMath::Max(1, Item.Quantity);
+		Piece->Goods.SlotIndex = INDEX_NONE;
+		if (Facing)
+		{
+			Piece->SetActorRotation(*Facing, ETeleportType::TeleportPhysics);
+			Piece->Body->SetPhysicsAngularVelocityInDegrees(FVector::ZeroVector);
+		}
+	}
+	return Piece;
+}
+
+void ACaveOddity::GiveGoods(ACH_Prisoner* To, const FInventoryItemData& Item, bool bPutToolAway)
+{
+	if (!To || !To->HasAuthority() || !IsGoods(Item))
+	{
+		return;
+	}
+	const int32 Whole = FMath::Max(1, Item.Quantity);
+	const int32 Pieces = Whole > MostSingles ? 1 : Whole;
+	FInventoryItemData One = Item;
+	One.Quantity = Whole / Pieces;
+	const bool bIntoHands = OddLocal::HandsFree(To) && !HelpedBy(To) && (bPutToolAway || To->GetEquippedToolSlot() == 0);
+	const FVector Middle = To->GetActorLocation();
+	const FRotator Face(0.f, To->GetActorRotation().Yaw, 0.f);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GoodsGiven), false, To);
+	for (int32 i = 0; i < Pieces; ++i)
+	{
+		// Side by side before his feet, never on the far side of a wall
+		const FVector Out = (Face + FRotator(0.f, (i % 2 ? 1.f : -1.f) * ((i + 1) / 2) * 28.f, 0.f)).Vector();
+		FVector At = Middle + Out * 72.0;
+		FHitResult Wall;
+		if (To->GetWorld()->LineTraceSingleByChannel(Wall, Middle, At + Out * 30.0, ECC_WorldStatic, Params))
+		{
+			At = Middle + Out * FMath::Max(0.0, Wall.Distance - 40.0);
+		}
+		ACaveOddity* Piece = PopGoods(To->GetWorld(), One, At, Out * 40.0, &Face);
+		if (Piece)
+		{
+			Piece->SafeSpot = Middle;
+			if (i == 0 && bIntoHands)
+			{
+				Piece->PickUp(To);
+			}
+		}
+	}
+}
+
+bool ACaveOddity::AsGoods(FInventoryItemData& Out) const
+{
+	if (IsGoodsPiece())
+	{
+		Out = Goods;
+		return true;
+	}
+	if (LootStone > 0)
+	{
+		Out = FInventoryItemData();
+		Out.ItemId = FName(TEXT("Stone"));
+		Out.DisplayName = FText::FromString(Info.DisplayName);
+		Out.QuotaValue = 1;
+		Out.Quantity = LootStone;
+		return true;
+	}
+	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
+	return Cave && Cave->MakeFind(LootLuck, Out) && IsGoods(Out);
+}
+
+int32 ACaveOddity::TakeGoods(int32 Count)
+{
+	FInventoryItemData Item;
+	if (!HasAuthority() || Count <= 0 || !AsGoods(Item))
+	{
+		return 0;
+	}
+	const int32 Have = FMath::Max(1, Item.Quantity);
+	if (Count >= Have)
+	{
+		WakeAbove();
+		Destroy(); // EndPlay frees the hands
+		return Have;
+	}
+	if (LootStone > 0)
+	{
+		LootStone = static_cast<uint8>(Have - Count);
+		ApplyRow();
+	}
+	else
+	{
+		Goods.Quantity = Have - Count;
+	}
+	ForceNetUpdate();
+	return Count;
+}
+
+int32 ACaveOddity::DeliverQuota(AGM_PrisonIsland* GM)
+{
+	FInventoryItemData Item;
+	const int32 Wanted = GM && AsGoods(Item) ? GM->GetRemainingQuota(Item.ItemId) : 0;
+	if (Wanted <= 0)
+	{
+		return 0;
+	}
+	const int32 Each = FMath::Max(1, Item.QuotaValue);
+	const int32 Points = TakeGoods(FMath::DivideAndRoundUp(Wanted, Each)) * Each; // can destroy this
+	GM->AddResourceToQuota(Item.ItemId, Points);
+	return Points;
+}
+
+int32 ACaveOddity::CountGoods(const ACH_Prisoner* Prisoner, FName ItemId, float Reach)
+{
+	int32 Sum = 0;
+	if (Prisoner)
+	{
+		EachPiece(Prisoner->GetWorld(), [&](ACaveOddity* O)
+		{
+			FInventoryItemData Item;
+			const ACH_Prisoner* Holder = O->GetHolder();
+			if ((Holder ? Holder == Prisoner : Reach > 0.f && FVector::Dist(O->GetActorLocation(), Prisoner->GetActorLocation()) < Reach) && O->AsGoods(Item) && Item.ItemId == ItemId)
+			{
+				Sum += FMath::Max(1, Item.Quantity);
+			}
+		});
+	}
+	return Sum;
+}
+
+int32 ACaveOddity::TakeGoodsFrom(ACH_Prisoner* Prisoner, FName ItemId, int32 Count, float Reach)
+{
+	int32 Taken = 0;
+	if (Prisoner && Prisoner->HasAuthority())
+	{
+		for (const bool bHeld : { true, false }) // what he holds goes first
+		{
+			EachPiece(Prisoner->GetWorld(), [&](ACaveOddity* O)
+			{
+				FInventoryItemData Item;
+				const ACH_Prisoner* Holder = O->GetHolder();
+				if (Taken < Count && (bHeld ? Holder == Prisoner : !Holder && Reach > 0.f && FVector::Dist(O->GetActorLocation(), Prisoner->GetActorLocation()) < Reach)
+					&& O->AsGoods(Item) && Item.ItemId == ItemId)
+				{
+					Taken += O->TakeGoods(Count - Taken);
+				}
+			});
+		}
+	}
+	return Taken;
+}
+
+void ACaveOddity::GoodsOn(const AActor* Carrier, TArray<ACaveOddity*>& Out)
+{
+	Out.Reset();
+	if (Carrier)
+	{
+		EachPiece(Carrier->GetWorld(), [&](ACaveOddity* O)
+		{
+			if (O->GetAttachParentActor() == Carrier)
+			{
+				Out.Add(O);
+			}
+		});
+	}
+}
+
+void ACaveOddity::GoodsNear(const UWorld* World, const FVector& Where, float Reach, TArray<ACaveOddity*>& Out)
+{
+	Out.Reset();
+	EachPiece(World, [&](ACaveOddity* O)
+	{
+		FInventoryItemData Item;
+		if (!O->GetAttachParentActor() && FVector::Dist(O->GetActorLocation(), Where) < Reach && O->AsGoods(Item))
+		{
+			Out.Add(O);
+		}
+	});
+}
+
+// =====================================================================================================================
+// Lying somewhere
+// =====================================================================================================================
+
+UPrimitiveComponent* ACaveOddity::CarrierOf(UPrimitiveComponent* Floor)
+{
+	if (const ACaveOddity* Below = Floor ? Cast<ACaveOddity>(Floor->GetOwner()) : nullptr)
+	{
+		Floor = Below->GetHolder() ? nullptr : Cast<UPrimitiveComponent>(Below->Body->GetAttachParent());
+	}
+	return OddLocal::CarriesThings(Floor) ? Floor : nullptr;
+}
+
+void ACaveOddity::WakeAbove() const
+{
+	if (!HasAuthority() || !GetWorld())
+	{
+		return;
+	}
+	const FBox Mine = Body->Bounds.GetBox();
+	const FBox Over(Mine.Min, Mine.Max + FVector(0.0, 0.0, 20.0));
+	EachPiece(GetWorld(), [&](ACaveOddity* O)
+	{
+		if (O != this && O->Place == EPlace::Resting && O->GetActorLocation().Z > GetActorLocation().Z && Over.Intersect(O->Body->Bounds.GetBox()))
+		{
+			O->NextFloorCheck = 0.0;
+			O->FloorMissing = 1; // one look is enough
+			O->Wake();
+		}
+	});
+}
+
+void ACaveOddity::Spill(const FVector& Velocity)
+{
+	if (HasAuthority() && !GetHolder())
+	{
+		Loosen(Velocity);
+		Body->SetPhysicsAngularVelocityInDegrees(FMath::VRand() * 120.f);
+	}
+}
+
+void ACaveOddity::LayDown(const FTransform& Where, UPrimitiveComponent* Floor)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	Release();
+	SetActorLocationAndRotation(Where.GetLocation(), Where.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	Rest(Floor);
+}
+
+bool ACaveOddity::AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor) const
+{
+	OutFloor = nullptr;
+	const UWorld* World = GetWorld();
+	FVector Eye, End;
+	Holder->GetInteractionTrace(Eye, End);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GoodsDown), false, this);
+	for (TActorIterator<ACharacter> It(World); It; ++It)
+	{
+		Params.AddIgnoredActor(*It); // nothing is laid down on somebody's head
+	}
+	const FVector Half = HalfSize();
+	const double Out = FVector(Half.X, Half.Y, 0.0).Size();
+	FHitResult Aim;
+	FVector Point = End;
+	const bool bHit = World->LineTraceSingleByChannel(Aim, Eye, End, ECC_WorldStatic, Params);
+	if (!bHit || Aim.ImpactNormal.Z < 0.7)
+	{
+		// Into the air or against a wall: the floor below, as far from the wall as the piece is wide
+		Point = bHit ? Aim.ImpactPoint + FVector(Aim.ImpactNormal.X, Aim.ImpactNormal.Y, 0.0).GetSafeNormal() * (Out + 2.0) : End;
+		if (!World->LineTraceSingleByChannel(Aim, Point + FVector(0.0, 0.0, 4.0), Point - FVector(0.0, 0.0, 280.0), ECC_WorldStatic, Params) || Aim.ImpactNormal.Z < 0.7)
+		{
+			return false;
+		}
+	}
+	Point = Aim.ImpactPoint;
+	const FVector Up = Aim.ImpactNormal;
+	const FVector Ahead = FRotator(0.f, Holder->GetActorRotation().Yaw, 0.f).Vector();
+	const FQuat Rot = FRotationMatrix::MakeFromZX(Up, Ahead).ToQuat();
+	const FCollisionShape Box = FCollisionShape::MakeBox(Half - FVector(0.6));
+	// As low as there is room for it, then down onto whatever lies there
+	for (const double Lift : { 1.5, 14.0, 28.0, 45.0, 65.0, 90.0 })
+	{
+		const FVector From = Point + Up * (Half.Z + Lift);
+		if (World->OverlapBlockingTestByChannel(From, Rot, ECC_WorldStatic, Box, Params))
+		{
+			continue;
+		}
+		FHitResult Down;
+		if (!World->SweepSingleByChannel(Down, From, From - Up * (Lift + 12.0), Rot, ECC_WorldStatic, Box, Params))
+		{
+			return false;
+		}
+		OutAt = FTransform(Rot, Down.Location);
+		// It only stays there when something is under its middle; else it is let go and falls as it likes
+		FHitResult Under;
+		if (World->LineTraceSingleByChannel(Under, Down.Location, Down.Location - Up * (Half.Z + 7.0), ECC_WorldStatic, Params))
+		{
+			OutFloor = Under.GetComponent();
+		}
+		return true;
+	}
+	return false;
+}
+
+// =====================================================================================================================
+// The use key with goods in the hands
+// =====================================================================================================================
+
+ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor) const
+{
+	OutActor = nullptr;
+	FInventoryItemData Item;
+	if (!Holder || !AsGoods(Item))
+	{
+		return EGoal::None;
+	}
+	FVector Eye, End;
+	Holder->GetInteractionTrace(Eye, End);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GoodsGoal), false, Holder);
+	Params.AddIgnoredActor(this);
+	FHitResult Hit;
+	if (!GetWorld()->LineTraceSingleByChannel(Hit, Eye, End, ECC_Visibility, Params))
+	{
+		return EGoal::None;
+	}
+	AActor* At = Hit.GetActor();
+	if (const ACaveOddity* Other = Cast<ACaveOddity>(At))
+	{
+		At = Other->GetAttachParentActor(); // on top of a load
+	}
+	OutActor = At;
+	if (Cast<AQuotaDropoffActor>(At))
+	{
+		return EGoal::QuotaBox;
+	}
+	if (const ATuktuk* Tuktuk = Cast<ATuktuk>(At))
+	{
+		return Tuktuk->IsBedAt(Hit.ImpactPoint) ? EGoal::Bed : EGoal::None;
+	}
+	static const FName Wood(TEXT("Wood")), Meat(TEXT("FishMeat")), Ore(TEXT("IronOre")), Fat(TEXT("Tallow")), Metal(TEXT("MetalSupport"));
+	bool bTakes = false;
+	if (At && Item.ItemId == Meat)
+	{
+		bTakes = At->IsA<ACookingSpot>();
+	}
+	else if (At && Item.ItemId == Ore)
+	{
+		bTakes = At->IsA<ASmeltingFurnace>();
+	}
+	if (const AVoxelMineGrid* Grid = Cast<AVoxelMineGrid>(At); Grid && (Item.ItemId == Wood || Item.ItemId == Fat || Item.ItemId == Metal))
+	{
+		bTakes = Grid->IsGhostSupportComponent(Hit.GetComponent());
+	}
+	if (At && Item.ItemId == Wood)
+	{
+		const ATunnelMine* Tunnels = Cast<ATunnelMine>(At);
+		const ADailyLabyrinthMine* Maze = Cast<ADailyLabyrinthMine>(At);
+		bTakes |= At->IsA<AMineShaftFloorModule>() || (Tunnels && !Tunnels->GetDynamicInteractPrompt(Hit.GetComponent()).IsEmpty())
+			|| (Maze && !Maze->GetDynamicInteractPrompt(Hit.GetComponent()).IsEmpty());
+	}
+	return bTakes ? EGoal::Station : EGoal::None;
+}
+
+FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
+{
+	AActor* Goal = nullptr;
+	const FString Name = GetFindName().ToUpper();
+	switch (GoalOf(Holder, Goal))
+	{
+	case EGoal::Station:
+		return FText::GetEmpty(); // its own line is shown
+	case EGoal::QuotaBox:
+		return FText::FromString(FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
+	case EGoal::Bed:
+	{
+		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
+		return FText::FromString(FString::Printf(TEXT("[E] KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity));
+	}
+	default:
+		return FText::FromString(FString::Printf(TEXT("[E] BIRAK: %s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA") : TEXT("")));
+	}
+}
+
+bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
+{
+	AActor* Goal = nullptr;
+	switch (GoalOf(Holder, Goal))
+	{
+	case EGoal::Station:
+		return false;
+	case EGoal::QuotaBox:
+		IInteractableInterface::Execute_Interact(Goal, Holder->GetController()); // can destroy this
+		return true;
+	case EGoal::Bed:
+	{
+		ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
+		if (Tuktuk->CountLoad() >= Tuktuk->Settings().Capacity)
+		{
+			OddLocal::Tell(Holder, TEXT("Kasa dolu! Yuku kota kutusuna gotur."), ENotifySeverity::Warning);
+			return true;
+		}
+		FTransform At;
+		UPrimitiveComponent* Floor = nullptr;
+		if (AimedSpot(Holder, At, Floor) && Floor && CarrierOf(Floor) && CarrierOf(Floor)->GetOwner() == Tuktuk)
+		{
+			break; // exactly where he aims
+		}
+		if (Tuktuk->FindRoom(HalfSize(), this, At)) // he aims at the boards of the bed
+		{
+			LayDown(At, Tuktuk->GetBed());
+			Multicast_Fx(ECaveOddityFx::Thud, GetActorLocation(), 0.5f);
+		}
+		else
+		{
+			OddLocal::Tell(Holder, TEXT("Kasada buna yer yok."), ENotifySeverity::Warning);
+		}
+		return true;
+	}
+	default:
+		break;
+	}
+	PutDown();
+	return true;
+}
+
+void ACaveOddity::GutFish(ACH_Prisoner* Holder)
+{
+	if (IsWholeFish() && TakeGoods(1) > 0) // can destroy this
+	{
+		Holder->GetStashComponent()->GiveFishInside();
+	}
+}
+
+// =====================================================================================================================
+// Saves
+// =====================================================================================================================
+
+void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
+{
+	Out.Reset();
+	const ADailyCave* Cave = ADailyCave::Get(World);
+	EachPiece(World, [&](ACaveOddity* O)
+	{
+		FRYSavedGoods Saved;
+		if (!O->AsGoods(Saved.Item) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
+		{
+			return; // what lies in the mine goes with the old tunnels
+		}
+		const ATuktuk* Tuktuk = Cast<ATuktuk>(O->GetAttachParentActor());
+		Saved.bOnTuktuk = Tuktuk != nullptr;
+		Saved.At = Tuktuk ? O->GetActorTransform().GetRelativeTransform(Tuktuk->GetBed()->GetComponentTransform())
+			: FTransform(O->GetActorQuat(), O->GetHolder() || O->Place == EPlace::Loose ? O->SafeSpot : O->GetActorLocation());
+		Saved.At.SetScale3D(FVector::OneVector);
+		Out.Add(Saved);
+	});
+}
+
+void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
+{
+	ATuktuk* Tuktuk = nullptr;
+	for (TActorIterator<ATuktuk> It(World); It; ++It)
+	{
+		Tuktuk = *It;
+	}
+	for (const FRYSavedGoods& Saved : In)
+	{
+		UPrimitiveComponent* Bed = Saved.bOnTuktuk && Tuktuk ? Tuktuk->GetBed() : nullptr;
+		const FTransform At = Bed ? Saved.At * FTransform(Bed->GetComponentQuat(), Bed->GetComponentLocation()) : Saved.At;
+		if (ACaveOddity* Piece = PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
+		{
+			Piece->SafeSpot = At.GetLocation();
+			Piece->LayDown(At, Bed);
+		}
+	}
+}

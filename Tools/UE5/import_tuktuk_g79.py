@@ -1,5 +1,5 @@
 """
-G-79: imports the tuktuk (models with baked textures, far versions, simple collision), its two sounds and its two tables.
+G-79: imports the tuktuk (models with baked textures, far versions, simple collision), its two sounds and its table.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_tuktuk_g79.py [mesh] [sound] [table]"      (nothing = all)
 """
@@ -108,7 +108,7 @@ def do_sound():
 
 def do_table():
     lib = unreal.DataTableFunctionLibrary
-    for n, struct in (("DT_Tuktuk", "TuktukRow"), ("DT_TuktukGoods", "TuktukGoodsRow")):
+    for n, struct in (("DT_Tuktuk", "TuktukRow"),):
         path = "/Game/Data/" + n
         table = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
         if not table:
