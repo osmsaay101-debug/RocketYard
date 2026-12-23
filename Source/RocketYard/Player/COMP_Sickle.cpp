@@ -18,7 +18,7 @@
 namespace
 {
 	/** From here on the swing can be left: the server and the others hear of it before the next one would begin */
-	constexpr float LetGoAt = 0.6f;
+	constexpr float LetGoAt = 0.5f;
 	constexpr float WhooshAt = 0.13f;
 
 	/** The own view's swing. The blade points Yaw degrees to the right of straight ahead and Lift degrees up; its edge always
@@ -180,6 +180,11 @@ void UCOMP_Sickle::UpdateFeel(float DeltaSeconds)
 	if (Me->GetEquippedToolSlot() != ToolSlot || Me->IsTased())
 	{
 		Swing = -1.f;
+		if (bLetGo) // he put it away in the middle of the last swing
+		{
+			bLetGo = false;
+			Super::SetHeld(false);
+		}
 		return;
 	}
 	if (Swing < 0.f)

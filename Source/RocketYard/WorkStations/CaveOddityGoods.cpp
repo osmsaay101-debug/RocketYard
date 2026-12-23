@@ -375,6 +375,7 @@ void ACaveOddity::UpdateOnBack(float DeltaSeconds, const ACH_Prisoner* Holder)
 		Straps->SetCastShadow(false);
 		Straps->SetStaticMesh(StrapMesh);
 		Straps->SetCullDistance(3500.f);
+		Straps->SetVisibility(false); // not yet the size of this body
 		Straps->SetupAttachment(Visual);
 		Straps->RegisterComponent();
 	}

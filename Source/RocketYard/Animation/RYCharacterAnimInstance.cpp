@@ -962,7 +962,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	// Aim pitch shows while upright (not lying, falling over or getting up)
 	const float Upright = FMath::Clamp(LayerWeight(ERYAnimState::Locomotion) + LayerWeight(ERYAnimState::JumpStart) + LayerWeight(ERYAnimState::InAir)
 		+ LayerWeight(ERYAnimState::Land) + LayerWeight(ERYAnimState::Act) + 0.4f * LayerWeight(ERYAnimState::Push), 0.f, 1.f);
-	const float AimShare = In.Overlay == ERYAnimOverlay::SawCut ? 0.3f : 1.f; // he already bends over it
+	const float AimShare = In.Overlay == ERYAnimOverlay::SawCut ? 0.3f : In.Overlay == ERYAnimOverlay::SickleHold ? 0.5f : 1.f; // he already bends over it
 	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright * AimShare, DeltaTime, 4.f);
 	AimPitch = FMath::FInterpTo(AimPitch, FMath::Clamp(In.AimPitch, -Config.MaxAimPitch, Config.MaxAimPitch), DeltaTime, 15.f);
 

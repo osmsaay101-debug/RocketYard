@@ -28,6 +28,9 @@ namespace RYMowing
 	const FTransform Nowhere(FQuat::Identity, FVector(0.0, 0.0, -100000.0), FVector(0.001));
 
 	/** What one swing reaches */
+	/** A place holds five stalks; the outer ones stand this far (cm) from its middle */
+	constexpr float ClusterWide = 50.f;
+
 	struct FSweep
 	{
 		FVector Feet, Ahead;
@@ -41,12 +44,17 @@ namespace RYMowing
 		{
 		}
 
-		bool Meets(const FVector& At) const
+		/** Wide: how far the corn spreads round this point; one touched stalk brings all of it down */
+		bool Meets(const FVector& At, double Wide = 0.0) const
 		{
 			const FVector Off = At - Feet;
 			const double Far = Off.Size2D();
+			if (Far >= Reach + Wide || FMath::Abs(Off.Z) >= 170.0)
+			{
+				return false;
+			}
 			// He stands in the middle of the corn: what is round his feet comes down as well
-			return Far < Reach && FMath::Abs(Off.Z) < 170.0 && (Far < 50.0 || (Off.GetSafeNormal2D() | Ahead) > CosHalf);
+			return Far < 45.0 + Wide || (Off.GetSafeNormal2D() | Ahead) > FMath::Cos(FMath::Min(UE_DOUBLE_PI, FMath::Acos(CosHalf) + FMath::Asin(Wide / Far)));
 		}
 	};
 
@@ -115,10 +123,10 @@ int32 ADenseCornfieldManager::CutCorn(ACH_Prisoner* Who, float Reach, float Half
 	const RYMowing::FSweep Sweep(*Who, Reach, HalfAngle);
 	const double Again = GetWorld()->GetTimeSeconds() + MownRegrowSeconds;
 	int32 Fell = 0;
-	EachPlaceNear(Sweep.Feet, Reach, [&](int32 Place)
+	EachPlaceNear(Sweep.Feet, Reach + RYMowing::ClusterWide, [&](int32 Place)
 	{
 		const FVector At = Places[Place].Stands.GetLocation();
-		if (!IsCut(Place) && Sweep.Meets(At))
+		if (!IsCut(Place) && Sweep.Meets(At, RYMowing::ClusterWide))
 		{
 			CornIsCut[Place / 32] |= 1u << (Place % 32);
 			Mown.Emplace(Place, Again + FMath::FRandRange(0.f, 8.f));
@@ -197,9 +205,9 @@ bool ADenseCornfieldManager::IsCornAhead(const ACH_Prisoner* Who, float Reach, f
 	}
 	const RYMowing::FSweep Sweep(*Who, Reach, HalfAngle);
 	bool bAny = false;
-	EachPlaceNear(Sweep.Feet, Reach, [&](int32 Place)
+	EachPlaceNear(Sweep.Feet, Reach + RYMowing::ClusterWide, [&](int32 Place)
 	{
-		bAny |= !IsCut(Place) && Sweep.Meets(Places[Place].Stands.GetLocation());
+		bAny |= !IsCut(Place) && Sweep.Meets(Places[Place].Stands.GetLocation(), RYMowing::ClusterWide);
 	});
 	for (TActorIterator<ACornStalkHarvestActor> It(GetWorld()); It && !bAny; ++It)
 	{

@@ -42,8 +42,8 @@ public:
 
 protected:
 	/** How far before him the corn falls (cm), and how far to either side (degrees) */
-	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float Reach = 230.f;
-	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float HalfAngle = 65.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float Reach = 180.f;
+	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") float HalfAngle = 55.f;
 	/** Cobs from the plain corn of the field, for each that falls */
 	UPROPERTY(EditDefaultsOnly, Category = "Sickle|Work") int32 CobsPerCorn = 1;
 	/** Cobs from one of the ripe stalks (by hand it gives one) */
