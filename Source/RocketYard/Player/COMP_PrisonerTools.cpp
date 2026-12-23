@@ -68,7 +68,7 @@ namespace RYPrisonerTools
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
-		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(26.f, 17.f, -21.f), FVector(-2.f, 30.f, -38.f), FVector(22.f, -1.f, 16.f) }, // ChainSaw (G-84): the same
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
@@ -1340,7 +1340,7 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				break;
 			case UCOMP_ChainSaw::ToolSlot:
 				TargetMesh = Prisoner()->GetChainSaw()->GetBodyMesh();
-				BaseToolRelRot = FRotator(5.f, -10.f, -12.f);
+				BaseToolRelRot = FRotator(28.f, -20.f, -12.f); // the bar up, where he sees it
 				break;
 			default:
 				TargetMesh = nullptr;

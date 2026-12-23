@@ -28,6 +28,8 @@ public:
 	virtual bool IsOwned() const override;
 	virtual FTransform GetViewPose(const FVector& Loc, const FRotator& Rot, float Scale) const override;
 
+	virtual FVector GetEyeLean() const override { return EyeLean; }
+
 	/** True while the bar is in a trunk: where the saw is then (world, real size) */
 	bool GetPlaceInCut(FTransform& OutSaw) const;
 
@@ -70,6 +72,8 @@ private:
 	void StepUp(const AChoppableTree& To);
 	void UpdateCut(float DeltaSeconds);
 	FTransform PlaceInCut() const;
+	/** This point of the bar (cm from the fist) lies in the middle of the trunk */
+	double BarMiddle() const;
 	void MoveChain(float DeltaSeconds);
 	void UpdateDust(float DeltaSeconds);
 
@@ -97,6 +101,7 @@ private:
 	float Tip = 0.f;
 	/** The trunk that hides the bar in the own view, as the material knows it (cm) */
 	float HiddenNow = 0.f;
+	FVector EyeLean = FVector::ZeroVector;
 	double NextLook = 0.0;
 	double NextShake = 0.0;
 	double NextLeaves = 0.0;

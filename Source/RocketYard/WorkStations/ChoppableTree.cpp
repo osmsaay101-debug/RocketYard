@@ -496,12 +496,18 @@ void AChoppableTree::NoteChopper(ACH_Prisoner* Chopper)
 	}
 }
 
+float AChoppableTree::CutHeight(const FVector& At, bool bSaw) const
+{
+	// A saw is held with both arms: not so low and not so high that they no longer reach
+	return FMath::Clamp(static_cast<float>(At.Z - GetActorLocation().Z), bSaw ? 74.f : 55.f, bSaw ? 104.f : 130.f);
+}
+
 void AChoppableTree::StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* Chopper, bool bSaw)
 {
 	// G-15: the first chop that counts sets where the notch is cut: at the blow's height, on the chopper's side
 	if (NotchHeight <= 0.f)
 	{
-		NotchHeight = FMath::Clamp(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z), 55.f, 130.f);
+		NotchHeight = CutHeight(ImpactPoint, bSaw);
 		const FVector LocalToChopper = GetActorTransform().InverseTransformVectorNoScale(Chopper->GetActorLocation() - GetActorLocation());
 		NotchYaw = FMath::RadiansToDegrees(FMath::Atan2(LocalToChopper.Y, LocalToChopper.X));
 		bSawn = bSaw;
@@ -1392,7 +1398,7 @@ bool AChoppableTree::GetSawCut(const ACH_Prisoner* Sawyer, const FVector& AimedA
 	else
 	{
 		// Not cut yet: where StartNotch will put it
-		Out.Middle = GetActorLocation() + FVector(0.0, 0.0, FMath::Clamp(AimedAt.Z - GetActorLocation().Z, 55.0, 130.0));
+		Out.Middle = GetActorLocation() + FVector(0.0, 0.0, CutHeight(AimedAt, true));
 		Out.Radius = TrunkSurfaceRadius;
 	}
 	Out.Into = (Out.Middle - Sawyer->GetActorLocation()).GetSafeNormal2D(UE_SMALL_NUMBER, Sawyer->GetActorForwardVector());

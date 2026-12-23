@@ -962,7 +962,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	// Aim pitch shows while upright (not lying, falling over or getting up)
 	const float Upright = FMath::Clamp(LayerWeight(ERYAnimState::Locomotion) + LayerWeight(ERYAnimState::JumpStart) + LayerWeight(ERYAnimState::InAir)
 		+ LayerWeight(ERYAnimState::Land) + LayerWeight(ERYAnimState::Act) + 0.4f * LayerWeight(ERYAnimState::Push), 0.f, 1.f);
-	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright, DeltaTime, 4.f);
+	const float AimShare = In.Overlay == ERYAnimOverlay::SawCut ? 0.3f : 1.f; // he already bends over it
+	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright * AimShare, DeltaTime, 4.f);
 	AimPitch = FMath::FInterpTo(AimPitch, FMath::Clamp(In.AimPitch, -Config.MaxAimPitch, Config.MaxAimPitch), DeltaTime, 15.f);
 
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
@@ -1661,8 +1662,8 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 
 	FPushHands PushHands;
 	ApplyPushBody(Output, PushHands);
+	ApplyOverlays(Output); // before the hips turn: the saw's clips bring a spine of their own, which has to take the turn back
 	ApplyHipYaw(Output);
-	ApplyOverlays(Output);
 	ApplyUpperBodySlot(Output);
 	ApplyAim(Output);
 	Output.Pose.NormalizeRotations();
@@ -1685,8 +1686,8 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Carry)] = TEXT("LeftShoulder,RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::VacuumHold)] = TEXT("LeftShoulder,RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::VacuumSuck)] = TEXT("LeftShoulder,RightShoulder");
-	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawHold)] = TEXT("LeftShoulder,RightShoulder");
-	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawCut)] = TEXT("LeftShoulder,RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawHold)] = TEXT("Spine1"); // the back leans with the saw's weight
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawCut)] = TEXT("Spine");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };

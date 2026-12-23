@@ -2,6 +2,7 @@
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
 #include "Components/PointLightComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/World.h"
@@ -117,7 +118,7 @@ bool UCOMP_PowerTool::Look(FHitResult& OutHit) const
 	{
 		return false;
 	}
-	const FVector Start = Me->FirstPersonCamera->GetComponentLocation();
+	const FVector Start = Me->FirstPersonCamera->GetComponentLocation() - GetEyeLean();
 	const FRotator Aim = Me->GetController() ? Me->GetControlRotation() : Me->GetBaseAimRotation();
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(PowerTool), false, Me);
 	ACaveOddity::IgnoreLoot(GetWorld(), Params);
@@ -401,9 +402,21 @@ FString UCOMP_PowerTool::Debug_Picture(bool bOn, float Seconds, float Pitch, boo
 	NextStep = Clock + WarmUp;
 	const int32 Steps = FMath::Max(1, FMath::RoundToInt(Seconds / Dt));
 	double Cost = 0.0, Worst = 0.0;
+	// The body as the others see it, unless the picture has put it into a clip of its own
+	USkeletalMeshComponent* Body = Me->GetMesh();
+	const bool bBody = !Me->Controller && Body->GetAnimationMode() == EAnimationMode::AnimationBlueprint && Body->GetAnimInstance();
 	for (int32 i = 0; i < Steps; ++i)
 	{
 		bRunning = bOn;
+		if (bBody)
+		{
+			Body->TickAnimation(Dt, false);
+			Body->RefreshBoneTransforms();
+		}
+		if (Me->Controller)
+		{
+			Me->UpdateCrouchCamera(Dt);
+		}
 		Me->GetToolsComponent()->TickComponent(Dt, LEVELTICK_All, nullptr);
 		const double Start = FPlatformTime::Seconds();
 		if (bWork)

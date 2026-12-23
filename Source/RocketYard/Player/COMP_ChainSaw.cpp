@@ -24,13 +24,15 @@ namespace RYChainSaw
 	constexpr double Straight = NoseX - WheelX;
 	constexpr double Around = UE_DOUBLE_PI * ChainRadius;
 	constexpr double LinkLong = 2.0 * (Straight + Around) / Links;
-	constexpr double BarMiddle = 52.0;  // this point of the bar lies in the middle of the trunk
+	constexpr double BarFree = 38.0;    // so much of the saw stays outside of the bark: the housing and a piece of the bar
 	constexpr double CutRoll = 82.0;    // tipped to the left by this much
 
 	constexpr float Every = 0.1f;       // the server's rhythm
-	constexpr double GripAhead = 45.0;  // the right fist this far in front of the body
-	constexpr float StandOff = 78.f;    // he steps up to the tree until this far from the bark
+	constexpr double GripAhead = 44.0;  // the right fist this far in front of the body, as in the body's clip
+	constexpr float StandOff = 82.f;    // both arms reach from this far to the bark: he steps up to the tree ..
+	constexpr float TooNear = 72.f;     // .. and back from it
 	constexpr float StepFrom = 240.f;
+	constexpr float EyesOverCut = 34.f;
 	constexpr float ChainSpeed = 95.f;  // cm/s: as fast as the eye can still see it run the right way; the blur does the rest
 	constexpr int32 OwnChips = 72;
 	constexpr int32 OtherChips = 36;
@@ -175,14 +177,22 @@ void UCOMP_ChainSaw::ShowParts(bool bShow)
 
 void UCOMP_ChainSaw::StepUp(const AChoppableTree& To)
 {
-	// What the keys alone asked for: he walks where he wants, the saw only helps who stands still
 	ACH_Prisoner* Me = Prisoner();
-	const FVector Keys = Me->GetLastMovementInputVector() - Stepped;
 	const FVector Way = To.GetActorLocation() - Me->GetActorLocation();
-	const double Far = Way.Size2D() - Cut.Radius;
-	const bool bStep = Keys.SizeSquared2D() < 0.01 && Far > StandOff && Far < StepFrom;
-	Stepped = bStep ? Way.GetSafeNormal2D() * FMath::GetMappedRangeValueClamped(FVector2D(0.0, 40.0), FVector2D(0.35, 0.8), Far - StandOff) : FVector::ZeroVector;
-	if (bStep)
+	const float Far = static_cast<float>(Way.Size2D()) - Cut.Radius;
+	// What the keys alone asked for: he walks where he wants, the saw only helps who stands still ..
+	const bool bKeys = (Me->GetLastMovementInputVector() - Stepped).SizeSquared2D() > 0.01;
+	float Pace = 0.f;
+	if (Far > StandOff && Far < StepFrom && !bKeys)
+	{
+		Pace = FMath::GetMappedRangeValueClamped(FVector2f(0.f, 40.f), FVector2f(0.35f, 0.8f), Far - StandOff);
+	}
+	else if (Far < TooNear)
+	{
+		Pace = -FMath::GetMappedRangeValueClamped(FVector2f(0.f, 25.f), FVector2f(0.3f, 1.8f), TooNear - Far); // .. but it needs its room, also against the forward key
+	}
+	Stepped = Way.GetSafeNormal2D() * Pace;
+	if (Pace != 0.f)
 	{
 		Me->AddMovementInput(Stepped);
 	}
@@ -235,23 +245,35 @@ void UCOMP_ChainSaw::UpdateCut(float DeltaSeconds)
 	ShownDepth = FMath::FInterpTo(ShownDepth, Cut.Depth, DeltaSeconds, 9.f);
 	InCut = FMath::FInterpConstantTo(InCut, bInWood ? 1.f : 0.f, DeltaSeconds, bInWood ? 6.f : 4.5f);
 	Tip = FMath::FInterpConstantTo(Tip, IsOn() ? 1.f : 0.f, DeltaSeconds, 4.f);
+
+	// His own eyes go down with the body that bends over the saw, so he sees the cut also when he looks straight ahead
+	const FVector Eye = Me->FirstPersonCamera->GetComponentLocation() - EyeLean;
+	const float Down = bOwn ? FMath::Clamp(static_cast<float>(Eye.Z - Cut.Middle.Z) - EyesOverCut, 0.f, 30.f) : 0.f;
+	EyeLean = FVector(0.0, 0.0, -Down * FMath::SmoothStep(0.f, 1.f, InCut));
+}
+
+double UCOMP_ChainSaw::BarMiddle() const
+{
+	// A thick trunk takes more of the bar than a thin one, the housing never goes into the bark
+	return FMath::Min(BarFree + Cut.Radius, NoseX);
 }
 
 FTransform UCOMP_ChainSaw::PlaceInCut() const
 {
+	const double Middle = BarMiddle();
 	const FVector Into = Cut.Into;
 	const FVector Right = FVector::UpVector ^ Into;
-	// The teeth of the bar's lower edge are at the bottom of the cut; its middle line crosses the way in there
-	const FVector Front = Cut.Middle - Into * (Cut.Radius - (ShownDepth - ChainRadius));
+	// He pushes the bar in as the cut deepens, somewhat less than it does: his arms are short and the wood hides the rest
+	const FVector Front = Cut.Middle - Into * (Cut.Radius - (0.65 * ShownDepth - ChainRadius));
 	// Near the trunk the saw lies across, further off the nose points into it: so the fist stays before the body
 	const double Far = (Front - Prisoner()->GetActorLocation()) | Into;
-	const double Turn = FMath::Acos(FMath::Clamp((Far - GripAhead) / BarMiddle, 0.47, 0.97))
+	const double Turn = FMath::Acos(FMath::Clamp((Far - GripAhead) / Middle, 0.71, 0.93))
 		+ FMath::DegreesToRadians(2.4 * Load * FMath::Sin(Clock * 8.f)); // he works the bar through
 	const FVector Nose = Into * FMath::Cos(Turn) - Right * FMath::Sin(Turn);
 	const double Roll = FMath::DegreesToRadians(CutRoll);
 	const FVector Top = (Nose ^ FVector::UpVector) * FMath::Sin(Roll) + FVector::UpVector * FMath::Cos(Roll);
 	const FVector Shiver = URYTactileFX::Tremor(Clock * 1.9f, 0.22f * Spin + 0.25f * Tug, 4.f);
-	return FTransform(FRotationMatrix::MakeFromXZ(Nose, Top).ToQuat(), Front - Nose * BarMiddle + Shiver);
+	return FTransform(FRotationMatrix::MakeFromXZ(Nose, Top).ToQuat(), Front - Nose * Middle + Shiver);
 }
 
 bool UCOMP_ChainSaw::GetPlaceInCut(FTransform& OutSaw) const
@@ -283,8 +305,8 @@ void UCOMP_ChainSaw::AddViewMotion(FVector& Move, FRotator& Turn) const
 {
 	Super::AddViewMotion(Move, Turn);
 	const float A = FMath::SmoothStep(0.f, 1.f, Tip);
-	Move += FVector(1.5, -2.5, 1.0) * A;
-	Turn += FRotator(1.f, -14.f, -56.f) * A;
+	Move += FVector(2.0, -3.0, 3.0) * A;
+	Turn += FRotator(-8.f, 15.f, -50.f) * A;
 }
 
 void UCOMP_ChainSaw::UpdateFeel(float DeltaSeconds)
@@ -374,15 +396,15 @@ void UCOMP_ChainSaw::UpdateDust(float DeltaSeconds)
 	// The lower run of the chain pulls the dust out of the cut on the housing's side
 	const FTransform Saw = PlaceInCut();
 	const FVector Nose = Saw.GetUnitAxis(EAxis::X);
-	const FVector Front = Saw.GetLocation() + Nose * BarMiddle;
+	const FVector Front = Saw.GetLocation() + Nose * BarMiddle();
 	const FVector P = (Front - Cut.Middle) * FVector(1.0, 1.0, 0.0);
 	const double B = P | -Nose;
 	const FVector Exit = Front - Nose * (-B + FMath::Sqrt(FMath::Max(1.0, B * B - P.SizeSquared() + FMath::Square(Cut.Radius)))) + Cut.Into * ChainRadius;
-	const FVector Side = (Exit - Cut.Middle).GetSafeNormal2D();
-	const FVector Out = (Side * 0.75 - Nose * 0.75 - FVector::UpVector * 0.22).GetSafeNormal();
+	// past his right hand, where he sees it, not at his knees
+	const FVector Out = ((FVector::UpVector ^ Cut.Into) * 0.9 - Cut.Into * 0.28 - FVector::UpVector * 0.2).GetSafeNormal();
 	if (bDust)
 	{
-		Spray->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Out, FVector::UpVector).ToQuat(), Exit, FVector(0.75 + 0.2 * Tug, 1.0, 1.0)));
+		Spray->SetWorldTransform(FTransform(FRotationMatrix::MakeFromXZ(Out, FVector::UpVector).ToQuat(), Exit, FVector(0.85 + 0.25 * Tug, 1.35, 1.35)));
 		if (SprayLook)
 		{
 			SprayLook->SetScalarParameterValue(TEXT("Strength"), Load * (0.75f + 0.25f * Tug));

@@ -268,6 +268,8 @@ private:
 	void NoteChopper(ACH_Prisoner* Chopper);
 	/** Server: the first blow or bite says where the cut is */
 	void StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* Chopper, bool bSaw);
+	/** How high above the ground a tool that hits the trunk there begins the cut (cm) */
+	float CutHeight(const FVector& At, bool bSaw) const;
 	/** Server: through */
 	void Fell(FVector Dir, ACH_Prisoner* Chopper);
 	/** How far the blade is in at this depth (0 .. 1), in the tree mesh's cm */

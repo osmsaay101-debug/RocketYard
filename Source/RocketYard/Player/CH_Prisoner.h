@@ -568,6 +568,8 @@ protected:
 	void HandleCrouchStart();
 	void HandleCrouchStop();
 	void UpdateCrouchCamera(float DeltaSeconds);
+	/** The eyes stood out of their place in the last frame */
+	bool bEyesLeant = false;
 	void HandleToggleInventory();
 	void HandleTogglePauseMenu();
 

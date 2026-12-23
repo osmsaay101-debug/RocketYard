@@ -44,6 +44,8 @@ public:
 	bool IsOn() const;
 	/** The tool in the hand has changed */
 	void OnEquipChanged();
+	/** The owner's eyes move by this much (cm, world) while he bends over his work; what he aims at does not change by it */
+	virtual FVector GetEyeLean() const { return FVector::ZeroVector; }
 	/** Where the own view has it (camera space), from where it rests there: it comes up when it is taken out and trembles while it runs */
 	virtual FTransform GetViewPose(const FVector& Loc, const FRotator& Rot, float Scale) const;
 
