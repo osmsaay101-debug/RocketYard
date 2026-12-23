@@ -17,9 +17,13 @@
 #include "Widgets/SWidget.h"
 
 #include "EngineUtils.h"
+#include "AI_And_Events/BlackMarketShipBase.h"
+#include "AI_And_Events/COMP_Trader.h"
+#include "AI_And_Events/PirateBoatBase.h"
+#include "Core/RYTrade.h"
 #include "UI/ItemUpgradePreviewStage.h"
+#include "UI/TradeGoodsStage.h"
 #include "UI/WBP_AdminPanel.h"
-#include "UI/WBP_BlackMarketBase.h"
 #include "UI/WBP_CaveDiamondExtractMiniGame.h"
 #include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
@@ -27,13 +31,13 @@
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
 #include "UI/WBP_MatchEndBase.h"
-#include "UI/WBP_NightBoatTradeBase.h"
 #include "UI/WBP_PrisonMiniGame.h"
 #include "UI/WBP_RocketAssemblyBase.h"
 #include "Escape/RocketSiteBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_SettingsPanel.h"
 #include "UI/WBP_TactileHud.h"
+#include "UI/WBP_TradeWindow.h"
 #include "UI/WBP_WorkMiniGameBase.h"
 
 static bool CaptureWidget(UWorld* World, UUserWidget* Widget, const FString& OutDir, const FString& FileName, int32 Width, int32 Height)
@@ -104,6 +108,50 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 	{
 		Stage->Destroy();
 	}
+	return bDone;
+}
+
+bool URocketYardUIShot::CaptureTradeWindow(UObject* WorldContextObject, FName Buyer, bool bBuying, const TMap<FName, int32>& Pocket, FName Chosen,
+	int32 Asked, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	const bool bMarket = Buyer.IsNone();
+	AActor* Ship = World ? World->SpawnActor<AActor>(bMarket ? ABlackMarketShipBase::StaticClass() : APirateBoatBase::StaticClass()) : nullptr;
+	UWBP_TradeWindow* Window = Ship ? CreateWidget<UWBP_TradeWindow>(World, UWBP_TradeWindow::StaticClass()) : nullptr;
+	if (!Window)
+	{
+		return false;
+	}
+	Ship->FindComponentByClass<UCOMP_Trader>()->BuyerId = bMarket ? FRYTrade::BlackMarket : Buyer;
+	if (ABlackMarketShipBase* Market = Cast<ABlackMarketShipBase>(Ship))
+	{
+		Market->OfferStage = 0;
+	}
+	Window->Ship = Ship;
+	for (const TPair<FName, int32>& Held : Pocket)
+	{
+		FInventoryItemData& Item = Window->PocketForPicture.AddDefaulted_GetRef();
+		Item.ItemId = Held.Key;
+		Item.Category = EItemCategory::Contraband;
+		Item.Quantity = Held.Value;
+	}
+	const TSharedRef<SWidget> Kept = Window->TakeWidget();
+	Window->ShowTab(!bBuying);
+	Window->Choose(Chosen);
+	if (Asked > 0)
+	{
+		Window->SetAsked(Asked);
+	}
+	if (ATradeGoodsStage* Stage = Window->GetStage())
+	{
+		Stage->TakePicture();
+	}
+	const bool bDone = CaptureWidget(World, Window, OutDir, FileName, 1920, 1080);
+	if (ATradeGoodsStage* Stage = Window->GetStage())
+	{
+		Stage->Destroy();
+	}
+	Ship->Destroy();
 	return bDone;
 }
 
@@ -229,8 +277,6 @@ int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FS
 		{ TEXT("WBP_MainHUD.png"),                    TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"),                               UWBP_MainHUDBase::StaticClass() },
 		{ TEXT("WBP_MainMenu.png"),                   TEXT("/Game/UI/WBP_MainMenu.WBP_MainMenu_C"),                             UWBP_MainMenuBase::StaticClass() },
 		{ TEXT("WBP_AdminPanel.png"),                 TEXT("/Game/UI/WBP_AdminPanel.WBP_AdminPanel_C"),                         UWBP_AdminPanel::StaticClass() },
-		{ TEXT("WBP_BlackMarket.png"),                TEXT("/Game/UI/WBP_BlackMarket.WBP_BlackMarket_C"),                       UWBP_BlackMarketBase::StaticClass() },
-		{ TEXT("WBP_NightBoatTrade.png"),             TEXT("/Game/UI/WBP_NightBoatTrade.WBP_NightBoatTrade_C"),                 UWBP_NightBoatTradeBase::StaticClass() },
 		{ TEXT("WBP_RocketAssembly.png"),             TEXT("/Game/UI/WBP_RocketAssembly.WBP_RocketAssembly_C"),                 UWBP_RocketAssemblyBase::StaticClass() },
 		{ TEXT("WBP_RocketLaunchConfirm.png"),        nullptr,                                                                  UWBP_RocketLaunchConfirm::StaticClass() },
 		{ TEXT("WBP_MatchEnd.png"),                   TEXT("/Game/UI/WBP_MatchEnd.WBP_MatchEnd_C"),                             UWBP_MatchEndBase::StaticClass() },

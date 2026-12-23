@@ -7,6 +7,7 @@ import ry_pie as T
 
 G = unreal.GameplayStatics
 S = {}
+TRADE = "WBP_TradeWindow"  # G-98: one window for the black market and the night boats
 
 
 def L(k):
@@ -67,8 +68,8 @@ def open_dice(k):
 # what opens each window on player k's own controller (the same calls the server's Client RPCs end in)
 def openers(k):
     o = [
-        ("Kara Borsa", "WBP_BlackMarket", lambda: L(k).open_black_market(first(k, unreal.BlackMarketShipBase))),
-        ("Gece teknesi", "WBP_NightBoatTrade", lambda: L(k).open_night_boat_trade(present_boat(k), 100)),
+        ("Kara Borsa", TRADE, lambda: T.open_trade(k, first(k, unreal.BlackMarketShipBase))),
+        ("Gece teknesi", TRADE, lambda: T.open_trade(k, present_boat(k))),
         ("Roket montaji", "WBP_RocketAssembly", lambda: L(k).open_rocket_assembly(first(k, unreal.RocketSiteBase))),
         ("Secim penceresi", "WBP_ChoicePrompt", lambda: L(k).open_choice_prompt(0, item())),
         ("Is mini oyunu", "WBP_WorkMiniGame", lambda: L(k).open_work_mini_game(unreal.WorkJobType.FISHING)),
@@ -110,13 +111,13 @@ def esc_steps(k):
 
 def two_window_steps(k):
     def a():
-        L(k).open_black_market(first(k, unreal.BlackMarketShipBase))
+        T.open_trade(k, first(k, unreal.BlackMarketShipBase))
     def b():
         L(k).open_rocket_assembly(first(k, unreal.RocketSiteBase))  # second window: must wait
         L(k).toggle_inventory_ui()                                   # HUD panel: must not open either
     def c():
         sd = T.side(k)
-        T.check("%s: second window does not open on top" % sd, count(k) == 1 and (top(k) or "").startswith("WBP_BlackMarket"),
+        T.check("%s: second window does not open on top" % sd, count(k) == 1 and (top(k) or "").startswith(TRADE),
                 "count=%d top=%s" % (count(k), top(k)))
         T.check("%s: second window waits in the queue" % sd, L(k).get_pending_window_count() == 1, str(L(k).get_pending_window_count()))
         T.check("%s: inventory does not open over a window" % sd, not T.hud(k).is_inventory_open())
@@ -137,7 +138,7 @@ def two_window_steps(k):
     def f():
         sd = T.side(k)
         T.check("%s: inventory open" % sd, T.hud(k).is_inventory_open())
-        L(k).open_black_market(first(k, unreal.BlackMarketShipBase))
+        T.open_trade(k, first(k, unreal.BlackMarketShipBase))
     def g():
         sd = T.side(k)
         T.check("%s: a window closes the inventory first" % sd, not T.hud(k).is_inventory_open() and count(k) == 1,

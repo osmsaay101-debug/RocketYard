@@ -7,45 +7,15 @@
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "PirateBoatBase.generated.h"
 
-class APC_PrisonerController;
-class ACH_Prisoner;
 class UBoxComponent;
 class UDataTable;
 class UPointLightComponent;
 class USkeletalMeshComponent;
 class UStaticMeshComponent;
 class UCOMP_BoatVoyage;
+class UCOMP_Trader;
 class UStaticMesh;
 class USceneComponent;
-
-
-class APlayerState;
-
-/** F5-03: one line of a sale: which item from the secret stash and how many */
-USTRUCT(BlueprintType)
-struct ROCKETYARD_API FBoatSaleLine
-{
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Pirate")
-	FName ItemId = NAME_None;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Pirate")
-	int32 Quantity = 1;
-};
-
-/** F5-03: the captain's patience with one prisoner, for this night */
-USTRUCT(BlueprintType)
-struct ROCKETYARD_API FBoatPatienceEntry
-{
-	GENERATED_BODY()
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Pirate")
-	int32 PlayerId = INDEX_NONE;
-
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Pirate")
-	float Patience = 100.f;
-};
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API APirateBoatBase : public AActor, public IInteractableInterface
@@ -62,24 +32,9 @@ public:
 	UPROPERTY(ReplicatedUsing = OnRep_Presence, BlueprintReadOnly, Category = "RocketYard|Pirate")
 	bool bIsPresent = false;
 
-	/** Kept for older Blueprints; F5-03 keeps patience per prisoner in PlayerPatience (see GetPatienceFor) */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Pirate")
-	float CurrentPatience = 100.f;
-
-	/** F5-03: patience per prisoner for tonight; a prisoner who is not listed still has MaxPatience */
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Pirate")
-	TArray<FBoatPatienceEntry> PlayerPatience;
-
-	/** F5-03: the captain's patience with this prisoner tonight */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
-	float GetPatienceFor(const APlayerState* PlayerState) const;
-
-	/** F5-03: the boat pays for this stash item (contraband) */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
-	static bool CanSellItemToBoat(const FInventoryItemData& Item);
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Pirate")
-	float MaxPatience = 100.f;
+	/** G-98: buys the prisoners' contraband; prices, haggling and patience */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
+	TObjectPtr<UCOMP_Trader> Trader;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> NightBoatsTable;
@@ -109,27 +64,6 @@ public:
 
 	static constexpr int32 NumBoatSpots = 4;
 
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
-	int32 GetBuyPriceForItem(FName BoatId, const FInventoryItemData& Item) const;
-
-	/** The DT_NightBoats price before the F6-02 reward cut */
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
-	int32 GetTablePriceForItem(FName BoatId, const FInventoryItemData& Item) const;
-
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Pirate")
-	int32 CalculateTotalStashOffer(ACH_Prisoner* Prisoner) const;
-
-	/** F5-03: sells only the chosen items. The server checks every line against the seller's secret stash; one bad line
-	 *  refuses the whole sale and nothing is taken. The haggle uses the seller's own patience. */
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Pirate")
-	bool SellItemsToBoat(APC_PrisonerController* Seller, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice);
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Pirate")
-	bool SellStashToBoat(APC_PrisonerController* Seller, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice);
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Pirate")
-	bool EvaluateHaggleOffer(APC_PrisonerController* Seller, int32 BaseOffer, float RequestedMarkupPercent, float& InOutPatience, int32& OutFinalPrice);
-
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Give; }
@@ -153,8 +87,6 @@ protected:
 
 	UFUNCTION()
 	void HandleVoyageChanged(EBoatVoyageState NewState);
-
-	float& PatienceRef(const APlayerState* PlayerState);
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> TradeCrate;

@@ -112,6 +112,24 @@ def press(k, name, user_widget=None):
     b.on_clicked.broadcast()
 
 
+# ---------------------------------------------------------------- trade window of a ship (G-98)
+
+def open_trade(k, ship):
+    """Player k's machine opens the trade window of a ship (its own copy of it), what the server's Client_OpenTradeUI ends in"""
+    pc(k).open_trade(ship)
+
+
+def trade_window(k):
+    """Player k's open trade window (black market or night boat); None when there is none on top"""
+    w = pc(k).get_top_window()
+    return w if isinstance(w, unreal.WBP_TradeWindow) else None
+
+
+def offer_later(k, ship, item_id, count, asked, to_vault=False):
+    """Next tick, outside Python's script guard: what the window's offer button sends. From a client's machine it goes over the network."""
+    unreal.RYTestLibrary.call_later(pc(k), "Server_OfferSale %s %s %d %d %s" % (ship.get_path_name(), item_id, count, asked, "true" if to_vault else "false"), 0.0)
+
+
 # ---------------------------------------------------------------- screenshots (with UI)
 
 def shot(k, name):

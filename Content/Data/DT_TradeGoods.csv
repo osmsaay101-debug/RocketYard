@@ -1,0 +1,33 @@
+---,DisplayName,Value,BuyerPrices,Models,ModelTurn,ModelFill
+Diamond,"Elmas",500,"((Mafia,1000),(Dancer,700))","(""/Game/Art/DailyCave/SM_CaveOre_Diamond.SM_CaveOre_Diamond"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+Emerald,"Zümrüt",900,"((Dancer,1800),(Mafia,1250))","(""/Game/Art/DailyCave/SM_CaveOre_Emerald.SM_CaveOre_Emerald"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+GoldNugget,"Altın",180,"((Mafia,360),(Dancer,250))","(""/Game/Art/DailyCave/SM_CaveOre_Gold.SM_CaveOre_Gold"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+SilverOre,"Gümüş",90,"((Dancer,180),(Drunkard,130))","(""/Game/Art/DailyCave/SM_CaveOre_Silver.SM_CaveOre_Silver"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+GoldWatch,"Altın Saat",180,"((Mafia,360),(Drunkard,250))","(""/Game/Art/Props/Goods/SM_Goods_GoldWatch.SM_Goods_GoldWatch"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+GoldNecklace,"Altın Kolye",220,"((Dancer,440),(Mafia,310))","(""/Game/Art/Fishing/SM_Catch_GoldNecklace.SM_Catch_GoldNecklace"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RarePearl,"İnci",320,"((Dancer,640),(Drunkard,450))","(""/Game/Art/Props/Goods/SM_Goods_Pearl.SM_Goods_Pearl"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+MineRuby,"Yakut",210,"((Dancer,420),(Mafia,290))","(""/Game/Art/Props/Goods/SM_Goods_Ruby.SM_Goods_Ruby"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+VolcanoDiamond,"Volkan Elması",400,"((Mafia,800),(Dancer,560))","(""/Game/Art/Props/Goods/SM_Goods_VolcanoDiamond.SM_Goods_VolcanoDiamond"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+Weed_Green,"Ada Yeşili",120,"((Stoner,240),(Dancer,170))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Green.SM_Goods_Weed_Green"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+Weed_Purple,"Mor Sis",190,"((Stoner,380),(Dancer,270))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Purple.SM_Goods_Weed_Purple"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+Weed_Gold,"Altın Reçine",380,"((Stoner,760),(Mafia,530))","(""/Game/Art/Props/Goods/SM_Goods_Weed_Gold.SM_Goods_Weed_Gold"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+ContrabandRum,"Kaçak Rom",210,"((Drunkard,420),(Stoner,290))","(""/Game/Art/Props/Goods/SM_Goods_Rum.SM_Goods_Rum"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+GoldenTooth,"Altın Diş",160,"((Drunkard,320),(Mafia,220))","(""/Game/Art/CaveProps/SM_Prop_GoldenTooth.SM_Prop_GoldenTooth"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+FoolsDiamond,"Sahte Elmas",1,"((Drunkard,2))","(""/Game/Art/CaveProps/SM_Prop_FoolsDiamond.SM_Prop_FoolsDiamond"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+XRayProofBag,"X-Ray Korumalı Çanta",0,"()","(""/Game/Art/Props/Goods/SM_Goods_XRayBag.SM_Goods_XRayBag"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+SoilVacuum,"Toprak Süpürgesi",0,"()","(""/Game/Art/Tools/SoilVacuum/SM_SoilVacuum.SM_SoilVacuum"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+ChainSaw,"Elektrikli Testere",0,"()","(""/Game/Art/Tools/ChainSaw/SM_ChainSaw.SM_ChainSaw"",""/Game/Art/Tools/ChainSaw/SM_ChainSaw_Bar.SM_ChainSaw_Bar"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+Sickle,"Orak",0,"()","(""/Game/Art/Tools/Sickle/SM_Tool_Sickle.SM_Tool_Sickle"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketChair,"Eski Sandalye",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketChair_Wood.SM_RocketChair_Wood"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketLegs,"Ayaklar ve kanatlar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_01.SM_RocketPart_01"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketTail,"Kuyruk sacları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_02.SM_RocketPart_02"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketSill,"Kapı eşiği ve korkuluk",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_03.SM_RocketPart_03"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketHull,"Gövde sacları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_04.SM_RocketPart_04"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketNose,"Burun",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_05.SM_RocketPart_05"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketDoor,"Kapı ve lombozlar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_06.SM_RocketPart_06"",""/Game/Art/Rocket/Scrap/SM_RocketPart_06_Door.SM_RocketPart_06_Door"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketPipes,"Yakıt hatları",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_07.SM_RocketPart_07"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketInsulation,"Yalıtım ve oksijen",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_08.SM_RocketPart_08"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketTanks,"Yan tanklar",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_09.SM_RocketPart_09"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketEngine,"Ana motor",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_10.SM_RocketPart_10"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketHelm,"Kumanda masası ve çip",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_11.SM_RocketPart_11"",""/Game/Art/Rocket/Scrap/SM_RocketPart_11_Glow.SM_RocketPart_11_Glow"")","(Pitch=0,Yaw=0,Roll=0)",0.8
+RocketThrusters,"Yan iticiler ve ateşleyici",0,"()","(""/Game/Art/Rocket/Scrap/SM_RocketPart_12.SM_RocketPart_12"",""/Game/Art/Rocket/Scrap/SM_RocketPart_12_Igniter.SM_RocketPart_12_Igniter"")","(Pitch=0,Yaw=0,Roll=0)",0.8

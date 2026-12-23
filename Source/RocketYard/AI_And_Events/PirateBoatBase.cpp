@@ -1,6 +1,7 @@
 #include "AI_And_Events/PirateBoatBase.h"
 #include "AI_And_Events/DockNpc.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
+#include "AI_And_Events/COMP_Trader.h"
 #include "Props/DiscoBallActor.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
@@ -8,12 +9,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
-#include "Core/GM_PrisonIsland.h"
 #include "Core/RYLookTypes.h"
-#include "Player/CH_Prisoner.h"
-#include "Player/COMP_PrisonerStash.h"
 #include "Engine/DataTable.h"
-#include "GameFramework/PlayerState.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
 #include "Net/UnrealNetwork.h"
@@ -89,31 +86,6 @@ namespace
 		const FString Asset = FString::Printf(TEXT("SM_Ship_%s"), *FString(Format).Replace(TEXT("{0}"), Name));
 		return ConstructorHelpers::FObjectFinder<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/Ships/Interior/%s.%s"), *Asset, *Asset)).Object;
 	}
-
-	// The boats list a few headline goods; what prisoners actually find counts as one of those, at a discount
-	FName GetPriceAlias(FName ItemId)
-	{
-		static const TMap<FName, FName> Aliases = {
-			{ FName(TEXT("MineRuby")),       FName(TEXT("Diamond")) },
-			{ FName(TEXT("VolcanoDiamond")), FName(TEXT("Diamond")) },
-			{ FName(TEXT("GoldWatch")),      FName(TEXT("GoldPouch")) },
-			{ FName(TEXT("GoldNecklace")),   FName(TEXT("GoldPouch")) },
-			{ FName(TEXT("GoldNugget")),     FName(TEXT("GoldPouch")) },
-			{ FName(TEXT("GoldenTooth")),    FName(TEXT("GoldPouch")) },
-			{ FName(TEXT("Weed_Green")),     FName(TEXT("ContrabandHerb")) },
-			{ FName(TEXT("Weed_Purple")),    FName(TEXT("ContrabandHerb")) },
-			{ FName(TEXT("Weed_Gold")),      FName(TEXT("ContrabandHerb")) },
-		};
-		const FName* Alias = Aliases.Find(ItemId);
-		return Alias ? *Alias : NAME_None;
-	}
-
-	constexpr float AliasPriceRatio = 0.6f;
-
-	bool CanSellToBoat(const FInventoryItemData& Item)
-	{
-		return Item.Category == EItemCategory::Contraband;
-	}
 }
 
 APirateBoatBase::APirateBoatBase()
@@ -126,6 +98,7 @@ APirateBoatBase::APirateBoatBase()
 	RootComponent = Root;
 
 	Voyage = CreateDefaultSubobject<UCOMP_BoatVoyage>(TEXT("Voyage"));
+	Trader = CreateDefaultSubobject<UCOMP_Trader>(TEXT("Trader"));
 
 	TradeCrate = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TradeCrate"));
 	TradeCrate->SetupAttachment(Root);
@@ -176,8 +149,6 @@ void APirateBoatBase::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 
 	DOREPLIFETIME(APirateBoatBase, bIsPresent);
-	DOREPLIFETIME(APirateBoatBase, CurrentPatience);
-	DOREPLIFETIME(APirateBoatBase, PlayerPatience);
 	DOREPLIFETIME(APirateBoatBase, BoatIndex);
 }
 
@@ -192,6 +163,7 @@ void APirateBoatBase::AssignBoat(int32 NewBoatIndex)
 
 void APirateBoatBase::OnRep_BoatIndex()
 {
+	Trader->BuyerId = GetBoatId();
 	if (BoatIndex >= 0 && BoatIndex < NumBoatSpots)
 	{
 		const FBoatSpot& Spot = BoatSpots[BoatIndex];
@@ -359,11 +331,6 @@ void APirateBoatBase::HandleVoyageChanged(EBoatVoyageState NewState)
 		return;
 	}
 	const bool bOpen = NewState == EBoatVoyageState::Docked && bWantedTonight;
-	if (bOpen && !bIsPresent)
-	{
-		CurrentPatience = MaxPatience;
-		PlayerPatience.Reset(); // F5-03: every prisoner starts the night with full patience
-	}
 	bIsPresent = bOpen;
 	OnRep_Presence();
 }
@@ -384,6 +351,7 @@ void APirateBoatBase::Tick(float DeltaSeconds)
 
 void APirateBoatBase::OnRep_Presence()
 {
+	Trader->SetOpen(bIsPresent);
 	UpdateStall();
 }
 
@@ -403,60 +371,6 @@ FText APirateBoatBase::GetBoatDisplayName() const
 		}
 	}
 	return (BoatIndex >= 0 && BoatIndex < NumBoatSpots) ? FText::FromString(BoatSpots[BoatIndex].Label) : FText::GetEmpty();
-}
-
-int32 APirateBoatBase::GetBuyPriceForItem(FName BoatId, const FInventoryItemData& Item) const
-{
-	// F6-02: while the quota reward is cut the night boats pay less (the multiplier is replicated, the UI agrees)
-	const AGS_IslandState* PayState = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
-	const float PayMultiplier = PayState ? FMath::Clamp(PayState->NightBoatPayMultiplier, 0.f, 1.f) : 1.f;
-	const int32 Price = GetTablePriceForItem(BoatId, Item);
-	return PayMultiplier < 1.f ? FMath::Max(1, FMath::RoundToInt(Price * PayMultiplier)) : Price;
-}
-
-int32 APirateBoatBase::GetTablePriceForItem(FName BoatId, const FInventoryItemData& Item) const
-{
-	const FName Alias = GetPriceAlias(Item.ItemId);
-	if (NightBoatsTable)
-	{
-		TArray<FNightBoatRow*> Rows;
-		NightBoatsTable->GetAllRows<FNightBoatRow>(TEXT("GetBuyPriceForItem"), Rows);
-		for (const FNightBoatRow* Row : Rows)
-		{
-			if (!Row || Row->BoatId != BoatId)
-			{
-				continue;
-			}
-			if (const int32* ExactPrice = Row->ItemBuyPrices.Find(Item.ItemId))
-			{
-				return *ExactPrice;
-			}
-			if (const int32* AliasPrice = Alias.IsNone() ? nullptr : Row->ItemBuyPrices.Find(Alias))
-			{
-				return FMath::Max(Item.BaseValue, FMath::RoundToInt(*AliasPrice * AliasPriceRatio));
-			}
-		}
-	}
-
-	return Item.BaseValue;
-}
-
-int32 APirateBoatBase::CalculateTotalStashOffer(ACH_Prisoner* Prisoner) const
-{
-	if (!Prisoner || !Prisoner->GetStashComponent())
-	{
-		return 0;
-	}
-
-	int32 TotalOffer = 0;
-	for (const FInventoryItemData& Item : Prisoner->GetStashComponent()->SecretStash)
-	{
-		if (CanSellToBoat(Item))
-		{
-			TotalOffer += GetBuyPriceForItem(GetBoatId(), Item) * FMath::Max(1, Item.Quantity);
-		}
-	}
-	return TotalOffer;
 }
 
 void APirateBoatBase::Interact_Implementation(AController* Interactor)
@@ -493,13 +407,13 @@ void APirateBoatBase::Interact_Implementation(AController* Interactor)
 		return;
 	}
 
-	if (GetPatienceFor(PC->PlayerState) <= 0.f)
+	if (Trader->GetPatience(PC->PlayerState) <= 0.f)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kaptan seninle pazarliktan bikti, bu gece senden mal almiyor!")), ENotifySeverity::Warning);
 		return;
 	}
 
-	PC->Client_OpenPirateHaggleUI(this, CalculateTotalStashOffer(Cast<ACH_Prisoner>(PC->GetPawn())));
+	PC->Client_OpenTradeUI(this);
 }
 
 FText APirateBoatBase::GetInteractPrompt_Implementation() const
@@ -510,142 +424,3 @@ FText APirateBoatBase::GetInteractPrompt_Implementation() const
 		: FString::Printf(TEXT("[E] %s (Kapali)"), *Label));
 }
 
-bool APirateBoatBase::CanSellItemToBoat(const FInventoryItemData& Item)
-{
-	return CanSellToBoat(Item);
-}
-
-float APirateBoatBase::GetPatienceFor(const APlayerState* PlayerState) const
-{
-	const int32 Id = PlayerState ? PlayerState->GetPlayerId() : INDEX_NONE;
-	for (const FBoatPatienceEntry& Entry : PlayerPatience)
-	{
-		if (Entry.PlayerId == Id)
-		{
-			return Entry.Patience;
-		}
-	}
-	return MaxPatience;
-}
-
-float& APirateBoatBase::PatienceRef(const APlayerState* PlayerState)
-{
-	const int32 Id = PlayerState ? PlayerState->GetPlayerId() : INDEX_NONE;
-	for (FBoatPatienceEntry& Entry : PlayerPatience)
-	{
-		if (Entry.PlayerId == Id)
-		{
-			return Entry.Patience;
-		}
-	}
-	FBoatPatienceEntry& Added = PlayerPatience.AddDefaulted_GetRef();
-	Added.PlayerId = Id;
-	Added.Patience = MaxPatience;
-	return Added.Patience;
-}
-
-bool APirateBoatBase::SellItemsToBoat(APC_PrisonerController* Seller, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice)
-{
-	OutFinalPrice = 0;
-	ACH_Prisoner* Prisoner = Seller ? Cast<ACH_Prisoner>(Seller->GetPawn()) : nullptr;
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!HasAuthority() || !bIsPresent || !Stash || !Seller->PlayerState || Lines.Num() == 0 || Lines.Num() > 64
-		|| GetPatienceFor(Seller->PlayerState) <= 0.f)
-	{
-		return false;
-	}
-
-	// Merge the lines, then check each against what the stash really holds
-	TMap<FName, int32> Wanted;
-	for (const FBoatSaleLine& Line : Lines)
-	{
-		if (Line.ItemId.IsNone() || Line.Quantity <= 0)
-		{
-			return false;
-		}
-		Wanted.FindOrAdd(Line.ItemId) += Line.Quantity;
-	}
-
-	int32 BaseOffer = 0;
-	for (const TPair<FName, int32>& Want : Wanted)
-	{
-		const FInventoryItemData* Sample = Stash->SecretStash.FindByPredicate([&Want](const FInventoryItemData& Item) { return Item.ItemId == Want.Key; });
-		if (!Sample || !CanSellToBoat(*Sample) || Stash->CountItem(true, Want.Key) < Want.Value)
-		{
-			return false;
-		}
-		BaseOffer += GetBuyPriceForItem(GetBoatId(), *Sample) * Want.Value;
-	}
-
-	float& Patience = PatienceRef(Seller->PlayerState);
-	const bool bAccepted = EvaluateHaggleOffer(Seller, BaseOffer, RequestedMarkupPercent, Patience, OutFinalPrice);
-	ForceNetUpdate();
-	if (!bAccepted)
-	{
-		return false;
-	}
-
-	for (const TPair<FName, int32>& Want : Wanted)
-	{
-		Stash->TakeItem(true, Want.Key, Want.Value);
-	}
-
-	if (bSendToSharedVault)
-	{
-		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
-		{
-			GM->ContributeToSharedVault(OutFinalPrice);
-		}
-	}
-	else
-	{
-		Stash->AddPersonalCoins(OutFinalPrice);
-	}
-	return true;
-}
-
-bool APirateBoatBase::SellStashToBoat(APC_PrisonerController* Seller, bool bSendToSharedVault, float RequestedMarkupPercent, int32& OutFinalPrice)
-{
-	OutFinalPrice = 0;
-	ACH_Prisoner* Prisoner = Seller ? Cast<ACH_Prisoner>(Seller->GetPawn()) : nullptr;
-	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
-	if (!Stash)
-	{
-		return false;
-	}
-
-	// Everything the boat buys, as one sale
-	TArray<FBoatSaleLine> Lines;
-	for (const FInventoryItemData& Item : Stash->SecretStash)
-	{
-		if (CanSellToBoat(Item))
-		{
-			FBoatSaleLine& Line = Lines.AddDefaulted_GetRef();
-			Line.ItemId = Item.ItemId;
-			Line.Quantity = FMath::Max(1, Item.Quantity);
-		}
-	}
-	return SellItemsToBoat(Seller, Lines, bSendToSharedVault, RequestedMarkupPercent, OutFinalPrice);
-}
-
-bool APirateBoatBase::EvaluateHaggleOffer(APC_PrisonerController* Seller, int32 BaseOffer, float RequestedMarkupPercent, float& InOutPatience, int32& OutFinalPrice)
-{
-	OutFinalPrice = 0;
-	if (!HasAuthority() || !Seller || BaseOffer <= 0)
-	{
-		return false;
-	}
-
-	// A greedy offer costs patience; the captain may walk away from the deal, more likely the more annoyed he is
-	const float Markup = FMath::Clamp(RequestedMarkupPercent, 0.f, 25.f);
-	const float RefusalChance = Markup <= 0.f ? 0.f : (Markup / 100.f) * (2.f - InOutPatience / FMath::Max(1.f, MaxPatience));
-	const bool bRefused = FMath::FRand() < RefusalChance;
-	InOutPatience = FMath::Max(0.f, InOutPatience - Markup * (bRefused ? 2.f : 1.f));
-	if (bRefused)
-	{
-		return false;
-	}
-
-	OutFinalPrice = FMath::RoundToInt(BaseOffer * (1.f + Markup / 100.f));
-	return true;
-}

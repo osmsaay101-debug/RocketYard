@@ -7,7 +7,7 @@
 #include "WorkStations/WorkNodeBase.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
-#include "AI_And_Events/PirateBoatBase.h"
+#include "AI_And_Events/COMP_Trader.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "EngineUtils.h"
 #include "Escape/RocketSiteBase.h"
@@ -99,14 +99,9 @@ void APC_PrisonerController::Client_OpenContrabandChoiceUI_Implementation(int32 
 	BP_OnOpenContrabandChoiceUI(OfferId, FoundItem);
 }
 
-void APC_PrisonerController::Client_OpenPirateHaggleUI_Implementation(AActor* PirateBoatActor, int32 BaseOffer)
+void APC_PrisonerController::Client_OpenTradeUI_Implementation(AActor* Ship)
 {
-	BP_OnOpenPirateHaggleUI(PirateBoatActor, BaseOffer);
-}
-
-void APC_PrisonerController::Client_OpenBlackMarketUI_Implementation(AActor* MarketShipActor)
-{
-	BP_OnOpenBlackMarketUI(MarketShipActor);
+	// The window lives in the K2 controller
 }
 
 void APC_PrisonerController::Client_OpenRocketAssemblyUI_Implementation(ARocketSiteBase* RocketSite)
@@ -231,59 +226,46 @@ void APC_PrisonerController::Server_CancelWorkNode_Implementation(AWorkNodeBase*
 	}
 }
 
-void APC_PrisonerController::Server_SellToNightBoat_Implementation(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent)
+bool APC_PrisonerController::IsAtTrader(const AActor* Ship) const
 {
-	HandleBoatSale(BoatActor, nullptr, bSendToSharedVault, RequestedMarkupPercent);
+	const APawn* MyPawn = GetPawn();
+	const UCOMP_BoatVoyage* Voyage = Ship ? Ship->FindComponentByClass<UCOMP_BoatVoyage>() : nullptr;
+	return MyPawn && Voyage && FVector::Dist(MyPawn->GetActorLocation(), Ship->GetActorLocation()) <= 500.f && Voyage->IsAboard(MyPawn);
 }
 
-void APC_PrisonerController::Server_SellItemsToNightBoat_Implementation(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent)
+void APC_PrisonerController::Server_OfferSale_Implementation(AActor* Ship, FName ItemId, int32 Quantity, int32 Asked, bool bToVault)
 {
-	HandleBoatSale(BoatActor, &Lines, bSendToSharedVault, RequestedMarkupPercent);
-}
-
-void APC_PrisonerController::HandleBoatSale(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>* Lines, bool bSendToSharedVault, float RequestedMarkupPercent)
-{
-	// Who: this prisoner's own controller and pawn. How far: aboard the boat and within 5 m of the trader, measured by the
-	// server. How often: one haggle per 0.4 s.
-	APawn* MyPawn = GetPawn();
-	if (!BoatActor || !MyPawn || !BoatActor->bIsPresent)
-	{
-		return;
-	}
-	if (FVector::Dist(MyPawn->GetActorLocation(), BoatActor->GetActorLocation()) > 500.f || !BoatActor->Voyage->IsAboard(MyPawn))
-	{
-		return;
-	}
+	// Who: this prisoner's own controller, from his own bag. How far: IsAtTrader. How often: one offer per 0.4 s, and every "no"
+	// costs patience (UCOMP_Trader)
+	UCOMP_Trader* Trader = IsAtTrader(Ship) ? Ship->FindComponentByClass<UCOMP_Trader>() : nullptr;
 	const double Now = GetWorld()->GetTimeSeconds();
-	if (Now - LastBoatSaleTime < 0.4)
+	if (!Trader || Now - LastSaleTime < 0.4)
 	{
 		return;
 	}
-	LastBoatSaleTime = Now;
+	LastSaleTime = Now;
 
-	int32 FinalPrice = 0;
-	const bool bSold = Lines
-		? BoatActor->SellItemsToBoat(this, *Lines, bSendToSharedVault, RequestedMarkupPercent, FinalPrice)
-		: BoatActor->SellStashToBoat(this, bSendToSharedVault, RequestedMarkupPercent, FinalPrice);
-	if (bSold)
+	int32 Paid = 0;
+	switch (Trader->Offer(this, ItemId, Quantity, Asked, bToVault, Paid))
 	{
-		const FString TargetDest = bSendToSharedVault ? TEXT("Ortak Kasaya") : TEXT("Kişisel Cebine");
-		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Satış tamamlandı: $%d %s eklendi!"), FinalPrice, *TargetDest)), ENotifySeverity::Success);
-	}
-	else
-	{
-		Client_ShowStatusMessage(FText::FromString(BoatActor->GetPatienceFor(PlayerState) <= 0.f
-			? TEXT("Kaptan seninle pazarliktan bikti, bu gece senden mal almiyor!")
-			: (BoatActor->CalculateTotalStashOffer(Cast<ACH_Prisoner>(MyPawn)) > 0
-				? TEXT("Kaptan teklifi reddetti! Daha dusuk zam iste ya da zulanda olani sec.")
-				: TEXT("Gizli zulanda satilacak kacak mal yok."))), ENotifySeverity::Warning);
+	case ERYSaleAnswer::Sold:
+		Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Anlaştık! $%d %s girdi."), Paid, bToVault ? TEXT("kasaya") : TEXT("cebine"))), ENotifySeverity::Success);
+		break;
+	case ERYSaleAnswer::TooDear:
+		Client_ShowStatusMessage(FText::FromString(TEXT("Çok pahalı, bu fiyata almam.")), ENotifySeverity::Warning);
+		break;
+	case ERYSaleAnswer::FedUp:
+		Client_ShowStatusMessage(FText::FromString(TEXT("Seninle pazarlıktan bıktım. Bu gece senden mal almıyorum!")), ENotifySeverity::Warning);
+		break;
+	default:
+		Client_ShowStatusMessage(FText::FromString(TEXT("Satış olmadı.")), ENotifySeverity::Warning);
+		break;
 	}
 }
 
 void APC_PrisonerController::Server_BuyBlackMarketItem_Implementation(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault)
 {
-	APawn* MyPawn = GetPawn();
-	if (!MarketShip || !MyPawn || FVector::Dist(MyPawn->GetActorLocation(), MarketShip->GetActorLocation()) > 500.f || !MarketShip->Voyage->IsAboard(MyPawn))
+	if (!IsAtTrader(MarketShip))
 	{
 		return;
 	}

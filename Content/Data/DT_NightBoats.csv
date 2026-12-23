@@ -1,6 +1,6 @@
-Name,BoatId,BoatDisplayName,ItemBuyPrices,SpawnWeight
-Mafia,Mafia,"Mafya Teknesi","((Diamond,500),(GoldPouch,300),(ContrabandRum,150))",30
-Dancer,Dancer,"Dansöz Teknesi","((Diamond,650),(GoldPouch,250),(RarePearl,450))",25
-Stoner,Stoner,"Esrarkeş Teknesi","((ContrabandHerb,400),(GoldPouch,200),(Diamond,350))",25
-Drunkard,Drunkard,"Alkolik Teknesi","((ContrabandRum,420),(RarePearl,250),(GoldPouch,220))",20
-NoBoat,None,"",(),0
+Name,BoatId,BoatDisplayName,SpawnWeight
+Mafia,Mafia,"Mafya Teknesi",30
+Dancer,Dancer,"Dansöz Teknesi",25
+Stoner,Stoner,"Esrarkeş Teknesi",25
+Drunkard,Drunkard,"Alkolik Teknesi",20
+NoBoat,None,"",0
