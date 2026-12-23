@@ -3033,9 +3033,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Dolu bir yere ikinci kişi oturamasın; kural koltuğun kendisinde olsun ki bütün oturma yerlerinde geçerli olsun.
     2. Oturan gövde her ekranda koltuğun tam üstünde ve doğru yöne dönük dursun.
   - **Bitti sayılır:**
-    - [ ] Otomatik test: dolu yatağa ve tuvalete ikinci kişi oturamıyor, kalkınca sıradaki oturabiliyor.
+    - [x] Otomatik test: dolu yatağa ve tuvalete ikinci kişi oturamıyor, kalkınca sıradaki oturabiliyor.
     - [ ] Oturan kişi öbür oyuncunun ekranında düz oturuyor.
     - [ ] Oyunda iki oyuncuyla denendi.
+  - Neden: Biri otururken yürüme bileşeni duruyordu; öbür ekranda gövdeyi yumuşakça kapsülüne çeken hareket yarıda donuyor, gövde yan kalıyordu. Testte düzeltmeden önce 35 derece ve 7,5 cm, sonra 0.
+  - Tek kişi kuralı artık `ACH_Prisoner::SitInSeat` içinde; altın tuvalet, tuktuk, vagon, roket sandalyesi, bilek güreşi ve Pişti tabureleri de buradan geçiyor.
+  - ⚠️ Kısmen: Düz oturma yalnızca host ekranı için otomatik testle ölçüldü. Misafir ekranı ve oyunun içi denenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
