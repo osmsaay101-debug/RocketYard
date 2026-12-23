@@ -928,22 +928,25 @@ FString ABrakeCart::Debug_PushPose(ACH_Prisoner* Who, bool bUphill, float Speed,
 	const FName Feet[2] = { TEXT("LeftToeBase"), TEXT("RightToeBase") };
 	FVector Before[2];
 	double Slide = 0.0;
+	double Worst = 0.0;
 	int32 Planted = 0;
 	for (float T = 0.f; T < Seconds; T += Step)
 	{
 		Body->TickAnimation(Step, false);
 		Body->RefreshBoneTransforms();
 		Body->FinalizeBoneTransform();
-		int32 Low = 0;
 		FVector Now2[2];
 		for (int32 F = 0; F < 2; ++F)
 		{
 			Now2[F] = Body->GetSocketLocation(Feet[F]);
 		}
-		Low = Now2[0].Z < Now2[1].Z ? 0 : 1;
-		if (T > 0.6f && FMath::Abs(Now2[0].Z - Now2[1].Z) > 2.0)
+		if (T > 0.6f)
 		{
-			Slide += FMath::Abs(((Now2[Low] - Before[Low]) | Into) / Step + Speed);
+			// The foot that stands is the one that goes along with the floor (the floor is uneven, its height does not tell)
+			const double Off[2] = { FMath::Abs(((Now2[0] - Before[0]) | Into) / Step + Speed), FMath::Abs(((Now2[1] - Before[1]) | Into) / Step + Speed) };
+			const double Least = FMath::Min(Off[0], Off[1]);
+			Slide += Least;
+			Worst = FMath::Max(Worst, Least);
 			++Planted;
 		}
 		Before[0] = Now2[0];
@@ -964,7 +967,7 @@ FString ABrakeCart::Debug_PushPose(ACH_Prisoner* Who, bool bUphill, float Speed,
 		const FVector Off = (Wrist + Knuckle) * 0.5 - Hold.Rim[H];
 		Out += FString::Printf(TEXT(" | %s palm from edge: into %.1f across %.1f up %.1f"), Names[H], Off | Hold.Into, Off | (FVector::UpVector ^ Hold.Into), Off.Z);
 	}
-	return Out + FString::Printf(TEXT(" | effort %.2f, planted foot slides %.0f cm/s of %.0f"), Hold.Effort, Slide / FMath::Max(1, Planted), Speed);
+	return Out + FString::Printf(TEXT(" | effort %.2f, planted foot slides %.0f, at most %.0f cm/s of %.0f"), Hold.Effort, Slide / FMath::Max(1, Planted), Worst, Speed);
 }
 
 // =====================================================================================================================
