@@ -2713,7 +2713,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi: hem vagona koyma hem cebe atma.
   - ⚠️ Kısmen: kullanıcının oyunda denemesi kaldı. İki oyunculu otomatik test 16/16 geçti: [E] ile alıp hazneye koyma ve [SOL TIK] ile cebe atma, host ve misafir. Taş cebe girmez, cep doluysa maden elde kalır.
 
-- [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-77-para-ve-balik
+- [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-77-bel-cantasi
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `UI/WBP_MainHUD_Inventory.cpp`, `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, çantadan ödeme alan yerler.
   - **Sorun:** Bugün 12 göz normal sepet, 9 göz gizli zula var.
   - **Yapılacak:** Normal sepet kalkar. Oyuncuda yalnızca kaçak eşya alan 5 gözlük bir bel çantası kalır.
@@ -2861,7 +2861,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Dördü de teslim edilince kendi satırında sayılıyor.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-89** Eşya sistemi baştan: her parça tek tek alınıp konsun (REPO tarzı) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-89-tek-tek-esya
+- [x] **G-89** Eşya sistemi baştan: her parça tek tek alınıp konsun (REPO tarzı) — ✅ 2026-12-23 · Kişi 3 · 09ba8983 · PR #137
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity.*`, `WorkStations/Tuktuk.*`, `WorkStations/QuotaDropoffActor.*`, `WorkStations/ChoppableTree.cpp`, `WorkStations/FarmCropPlot.cpp`, `WorkStations/CaughtSeaActor.cpp`, `Core/RY_SaveGame.h`, `Content/Data`.
   - **Sorun:** Odun, taş, mısır ve balık toplanınca çantaya sayı olarak giriyor. Tuktuk kasasına ve kota kutusuna da hepsi tek tuşla sayı olarak geçiyor.
   - **Yapılacak:** Toplanan her şey yere gerçek bir parça olarak düşer. Oyuncu parçayı tek tek alır, taşır, istediği yere koyar: yere, tuktuk kasasına, kota kutusuna. Kaçak eşya bel çantasında kalır (G-77).
@@ -2871,10 +2871,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
     - [x] Kasaya konan parça koyulduğu yerde duruyor ve tuktukla gidiyor; kota kutusuna konan parça sayılıyor.
     - [x] Çok parça varken kare süresi önce ve sonra ölçüldü.
-    - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Kasa 40 parça alıyor (`DT_Tuktuk`), hepsi büyük odunsa yer daha erken bitiyor. 80 parça yerdeyken iki pencerede oyun süresi 0,3 ile 1,2 ms arttı, GPU artmadı. Yerdeki ve kasadaki parçalar kayda giriyor, eski kayıttaki sepet parçaya dönüşüyor. Testler: `test_g89_goods.py`, `test_g89_work.py`, `test_g89_ms.py`.
+    - [x] Oyunda denendi (host ve misafir). Kullanıcı onayladı (2026-12-23).
+  - Not: Kasa 40 parça alıyor (`DT_Tuktuk`), hepsi büyük odunsa yer daha erken bitiyor. 80 parça yerdeyken iki pencerede oyun süresi 0,3 ile 1,2 ms arttı, GPU artmadı. Yerdeki ve kasadaki parçalar kayda giriyor, eski kayıttaki sepet parçaya dönüşüyor. Testler: `test_g89_goods.py`, `test_g89_work.py`, `test_g89_ms.py`.
 
-- [ ] **G-90** Tuktuk ani dönüşte yan devrilsin, kasadaki eşyalar saçılsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-89-tek-tek-esya
+- [x] **G-90** Tuktuk ani dönüşte yan devrilsin, kasadaki eşyalar saçılsın — ✅ 2026-12-23 · Kişi 3 · f285c90c · PR #141
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/Tuktuk.*`, `Content/Data/DT_Tuktuk`.
   - **Sorun:** Tuktuk her hızda her dönüşü alıyor, yükü hiç düşmüyor.
   - **Yapılacak:** Hızlı giderken ani dönülürse tuktuk yan yatar, içindekiler ve kasadaki parçalar yere saçılır. Oyuncular onu yeniden doğrultabilir. Hasar yok.
@@ -2882,8 +2882,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Derleme geçiyor.
     - [x] Hangi hızda ve direksiyonda devrildiği ölçülüp yazıldı; yolda normal sürüşte devrilmiyor.
     - [x] Kasadaki her parça yere düşüyor, kaybolan yok.
-    - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Ölçülen: boşken 860 cm/sn'de ve yüklüyken 635 cm/sn'de tam direksiyonla devriliyor; 500 (boş) ve 450 (yüklü) cm/sn'de tam direksiyonla, tam hızda yarım direksiyonla devrilmiyor. Beş yol 25 parça yükle, virajda yavaşlayarak uçtan uca sürüldü, devrilmedi. Test: `test_g90_tip.py`.
+    - [x] Oyunda denendi (host ve misafir). Kullanıcı onayladı (2026-12-23).
+  - Not: İlk denemede çok kolay devriliyor ve ekran yatık kalıyordu, ikisi düzeltildi (PR #141); kullanıcı yeni ayarın kalmasını istedi. Devrilmesi için artık tam hızda A ya da D'ye yaklaşık 2 saniye basılı tutmak gerekiyor; 1 saniye basınca ya da 750 (boş) ve 580 (yüklü) cm/sn'nin altında devrilmiyor. Klavye gibi, gaz hiç bırakılmadan dört yol boş, üçü yüklü sürüldü; hiç devrilmedi. Testler: `test_g90_tip.py`, `test_g90_keys.py`.
 
 
 - [ ] **G-91** Aletler baştan: çapa kalkar, kazma ile balta ayrılır, dört alet yeniden modellenir, geliştirme yalnız mağara tezgâhında — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-91-aletler
@@ -2895,12 +2895,29 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Kazma, balta, olta ve kafa ışığı yeniden modellenir; her birinin beş seviyesi detaylı ve birbirinden ayırt edilir olur.
     - Aletler yalnız mağaradaki geliştirme tezgâhında gelişir; bunu sunucu da denetler.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Oyunda çapa kalmadı; kazma [1], balta [2].
-    - [ ] Dört aletin beş seviyesi resimlerde düzgün: elde, kendi gözünden ve geliştirme ekranında.
-    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor.
-    - [ ] Eski kayıttaki alet seviyeleri doğru alete geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Oyunda çapa kalmadı; kazma [1], balta [2].
+    - [x] Dört aletin beş seviyesi resimlerde düzgün: elde, kendi gözünden ve geliştirme ekranında.
+    - [x] Tezgâhtan uzaktayken alet geliştirilemiyor.
+    - [x] Eski kayıttaki alet seviyeleri doğru alete geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Ölçülen: tezgâha 5 m uzaktan geliştirme isteği reddediliyor (para da gitmiyor), 2,5 m'den kabul ediliyor. 4 ve 6 aletli eski kayıtlar doğru alete geçiyor. Resimler: `docs/img/g91`.
+  - Not: Her seviye artık tek parça model (tek malzeme, uzakta sadeleşiyor); eskiden seviye parçaları ayrı ayrı ekleniyordu. Kafa ışığı 19.404 üçgen ve yaklaşık 8 malzemeden 5.270–9.926 üçgen ve 2 malzemeye indi.
+  - Not: Olta seviyesi yalnız görünüşü değiştiriyor. Geliştirme ekranındaki "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" değerlerini balık tutma kodu okumuyor (`FishingBobber.cpp`). Bu işten önce de böyleydi.
+
+- [ ] **G-92** Olta seviyesi balık tutmayı gerçekten etkilesin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-92-olta-seviyesi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Tick.cpp`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_ToolUpgrades`, `M_UI_FishTensionDial`.
+  - **Sorun:** Geliştirme ekranı oltada "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" yazıyor, balık tutma kodu bunları okumuyor. Oyuncu parayla yalnız yeni görünüş alıyor.
+  - **Yapılacak:** Üç değer `DT_ToolUpgrades` tablosundan okunsun; ekran, gösterge ve balık tutma aynı sayıları kullansın. Sonucu sunucu hesaplasın. Balık tutma oyununun kendisi değişmez.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Üç değer tablodan okunuyor; ekranda yazan ile oyundaki aynı.
+    - [x] Göstergedeki yeşil bölüm seviyeyle genişliyor (resimde).
+    - [ ] Misafirin istemcisi olta seviyesinden hızlı çekemiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Çekme hızının sınırını sunucu kendi bildiği olta seviyesinden hesaplıyor (`Server_ReportReel`), ama değiştirilmiş bir istemciyle denenmedi. Resimler: `docs/img/g92`.
+  - Not: 1–5. seviye: yeşil bant ±%18, 22, 26, 30, 34; nadir av (altın kolye) %10, 19, 28, 37, 46 (seviye başına 20.000 örnekle sayıldı); çekme hızı %100, 118, 136, 154, 172 (kıyıya en az 3,7 sn'den 2,2 sn'ye).
+  - Not: Av başına ortalama değer 57 dolardan 146 dolara çıkıyor, çünkü kolye 280 dolar. Fazla gelirse `DT_ToolUpgrades` içindeki `RareMore` düşürülür.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

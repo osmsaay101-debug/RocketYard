@@ -1,6 +1,7 @@
 // Rocket Yard - F3-09 movement feel: coyote time, crouching and the crouch camera.
 // Air control, jump speed and the crouched capsule are set in the ACH_Prisoner constructor.
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_ChainSaw.h"
 #include "Camera/CameraComponent.h"
 #include "Engine/World.h"
 #include "GameFramework/CharacterMovementComponent.h"

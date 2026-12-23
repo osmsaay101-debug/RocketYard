@@ -5,8 +5,6 @@
 
 void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 {
-	const FLinearColor C2_Amber = SRGB(242, 172, 58, 255);
-
 	// =========================================================================
 	// 1. BOTTOM-LEFT: FLOATING 270-DEG DUAL-ARC GAUGE (NO BACKING PLATE!)
 	//    + HEART & BOLT AT 6 O'CLOCK START POINTS + FLOATING HOTBAR TUCKED INTO OPEN BOTTOM-RIGHT QUADRANT
@@ -40,9 +38,6 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 	UTexture2D* Tex_Exclam      = LoadCHUD(TEXT("T_CHUD_IconExclam"));
 	UTexture2D* Tex_Bolt        = LoadCHUD(TEXT("T_CHUD_IconBolt"));
 	UTexture2D* Tex_SlotBox     = LoadCHUD(TEXT("T_CHUD_HotbarSlot"));
-	UTexture2D* Tex_Pickaxe     = LoadCHUD(TEXT("T_CHUD_IconPickaxe"));
-	UTexture2D* Tex_Hoe         = LoadCHUD(TEXT("T_CHUD_IconHoe"));
-	UTexture2D* Tex_Rod         = LoadCHUD(TEXT("T_CHUD_IconRod"));
 	UTexture2D* Tex_Backpack    = LoadCHUD(TEXT("T_CHUD_IconBackpack"));
 
 	// 1B. BOTTOM-LEFT: SUSPICION (RED) & ENERGY (YELLOW) ON GREY TRACK BARS
@@ -142,9 +137,9 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 	constexpr int32 NumTools = 6;
 	UTexture2D* ToolIcons[NumTools] = {
-		Tex_Pickaxe ? Tex_Pickaxe : Tex_IconPickAxe.Get(),
-		Tex_Hoe ? Tex_Hoe : Tex_IconHoe.Get(),
-		Tex_Rod ? Tex_Rod : Tex_IconFishingRod.Get(),
+		Tex_IconPickAxe.Get(),
+		Tex_IconAxe.Get(),
+		Tex_IconFishingRod.Get(),
 		Tex_IconFlashlight.Get(),
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_SoilVacuum.T_Icon_IB_SoilVacuum")),
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_ChainSaw.T_Icon_IB_ChainSaw"))
@@ -212,12 +207,6 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 			KP->SetPadding(FMargin(0.f, -8.f, 0.f, 0.f));
 		}
 		HotbarSlotBorders.Add(KeyPill);
-
-		if (Idx == 0)
-		{
-			Txt_Slot1ModeBadge = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_Slot1ModeBadge"), TEXT(""), 8, C2_Amber);
-			Txt_Slot1ModeBadge->SetVisibility(ESlateVisibility::Collapsed);
-		}
 	}
 
 	// Subtle vertical iron divider between Tool Slots and [TAB] Backpack Slot

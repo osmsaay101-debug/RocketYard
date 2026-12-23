@@ -49,7 +49,6 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_SlotLegal)         Tex_SlotLegal         = Tex_SlotIdle;
 	if (!Tex_PocketContraband)  Tex_PocketContraband  = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_UI_IB_SlotSecret.T_UI_IB_SlotSecret"));
 	if (!Tex_IconPickAxe)       Tex_IconPickAxe       = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_PickAxe.T_Icon_IB_PickAxe"));
-	if (!Tex_IconHoe)           Tex_IconHoe           = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Hoe.T_Icon_IB_Hoe"));
 	if (!Tex_IconAxe)           Tex_IconAxe           = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Axe.T_Icon_IB_Axe"));
 	if (!Tex_IconBasket)        Tex_IconBasket        = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_CornBasket.T_Icon_IB_CornBasket"));
 	if (!Tex_IconFishingRod)    Tex_IconFishingRod    = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_FishingRod.T_Icon_IB_FishingRod"));

@@ -146,7 +146,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 
 	ToolReelMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("ToolReelMesh"));
 	ToolReelMesh->SetupAttachment(EquippedToolMesh);
-	ToolReelMesh->SetRelativeLocation(FVector(-15.5f, 0.1f, 44.3f));
+	ToolReelMesh->SetRelativeLocation(UCOMP_PrisonerTools::ReelPlace);
 	ToolReelMesh->SetRelativeRotation(FRotator::ZeroRotator);
 	ToolReelMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	ToolReelMesh->SetCastShadow(false);
@@ -161,19 +161,6 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 
 	FirstPersonHands = CreateDefaultSubobject<URYFirstPersonHands>(TEXT("FirstPersonHands"));
 	FirstPersonHands->SetupAttachment(FirstPersonCamera);
-
-	for (int32 i = 0; i < 8; ++i) // four of the tool, four of the pick's axe end (G-82)
-	{
-		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Equipped%sAttach_Lv%d"), i < 4 ? TEXT("Upg") : TEXT("Axe"), i % 4 + 2));
-		Att->SetupAttachment(EquippedToolMesh);
-		Att->SetRelativeLocation(FVector::ZeroVector);
-		Att->SetRelativeRotation(FRotator::ZeroRotator);
-		Att->SetRelativeScale3D(FVector(1.f));
-		Att->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		Att->SetCastShadow(false);
-		Att->SetVisibility(false);
-		EquippedUpgradeAttachments.Add(Att);
-	}
 
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
@@ -199,11 +186,8 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	HeadlampMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	HeadlampMesh->SetCastShadow(false);
 	HeadlampMesh->SetOwnerNoSee(true);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeadlampFinder(TEXT("/Game/Art/Tools/SM_Tool_Headlamp.SM_Tool_Headlamp"));
-	if (HeadlampFinder.Succeeded())
-	{
-		HeadlampMesh->SetStaticMesh(HeadlampFinder.Object);
-	}
+	HeadlampMesh->SetStaticMesh(UCOMP_PrisonerTools::GetToolMesh(UCOMP_PrisonerTools::Lamp, 1));
+	HeadlampMesh->SetDefaultCustomPrimitiveDataFloat(0, 1.f); // dark until it is switched on
 
 	ProximityVOIPTalker = CreateDefaultSubobject<UVOIPTalker>(TEXT("ProximityVOIPTalker"));
 
@@ -983,6 +967,7 @@ void ACH_Prisoner::ApplySeatState()
 				{
 					View.Pitch += Fixture->GetSeatViewPitch(); // G-47
 				}
+				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);
 			}
 		}
@@ -999,6 +984,11 @@ void ACH_Prisoner::ApplySeatState()
 			DetachFromActor(FDetachmentTransformRules(EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, EDetachmentRule::KeepWorld, false));
 		}
 		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f));
+		if (AController* C = GetController(); C && C->GetControlRotation().Roll != 0.f)
+		{
+			const FRotator View = C->GetControlRotation();
+			C->SetControlRotation(FRotator(View.Pitch, View.Yaw, 0.f)); // G-90
+		}
 		if (Capsule)
 		{
 			Capsule->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);

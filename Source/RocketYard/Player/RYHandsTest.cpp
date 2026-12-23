@@ -338,8 +338,8 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 			}
 		};
 
-		const FVector Grips[3] = { FVector(0.0, 0.0, 20.0), FVector(-15.2, 0.0, 36.0), FVector(-6.2, -3.0, 20.0) };
-		const TCHAR* Names[3] = { TEXT("pickaxe"), TEXT("hoe"), TEXT("rod") };
+		const FVector Grip(0.0, 0.0, 20.0);
+		const TCHAR* Names[3] = { TEXT("pickaxe"), TEXT("axe"), TEXT("rod") };
 		TArray<UStaticMeshComponent*> Statics;
 		P->GetComponents(Statics);
 		UStaticMeshComponent* const* ToolMesh = Statics.FindByPredicate([](const UStaticMeshComponent* C) { return C->GetFName() == TEXT("EquippedToolMesh"); });
@@ -353,7 +353,7 @@ bool FRYHandsTest::RunTest(const FString& Parameters)
 			{
 				const FVector Fist = H->GetRelativeScale3D().X * (H->Hands[1].Pos + H->Hands[1].Turn.RotateVector(FRYHandRig::HoldCentre(1, ERYHandPose::Grip)));
 				const FVector Wrist = Bone(H->Rig.Sides[1].Hand) - H->Hands[1].Pos;
-				return FMath::Max(FVector::Dist(Fist, (*ToolMesh)->GetRelativeTransform().TransformPosition(Grips[t])), Wrist.Size());
+				return FMath::Max(FVector::Dist(Fist, (*ToolMesh)->GetRelativeTransform().TransformPosition(Grip)), Wrist.Size());
 			};
 			const double Still = Miss();
 			double Swinging = 0.0;

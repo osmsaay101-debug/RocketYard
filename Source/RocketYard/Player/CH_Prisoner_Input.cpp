@@ -86,10 +86,6 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandlePrimaryUse);
 			EnhancedInput->BindAction(PrimaryUseAction, ETriggerEvent::Completed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandlePrimaryUseRelease);
 		}
-		if (FlipToolAction)
-		{
-			EnhancedInput->BindAction(FlipToolAction, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleFlipTool);
-		}
 		if (CameraToggleAction)
 		{
 			EnhancedInput->BindAction(CameraToggleAction, ETriggerEvent::Started, this, &ACH_Prisoner::HandleToggleCamera);
@@ -176,7 +172,6 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolHolsterAction);
 	EnsureBoolAction(FlashlightToggleAction);
 	EnsureBoolAction(PrimaryUseAction);
-	EnsureBoolAction(FlipToolAction);
 	EnsureBoolAction(CameraToggleAction);
 	EnsureBoolAction(SprintAction);
 	EnsureBoolAction(CrouchAction);
@@ -228,7 +223,6 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
 		Context->MapKey(FlashlightToggleAction, EKeys::T);
 		Context->MapKey(PrimaryUseAction, EKeys::LeftMouseButton);
-		Context->MapKey(FlipToolAction, EKeys::R);
 		Context->MapKey(CameraToggleAction, EKeys::C); // V is push-to-talk
 		Context->MapKey(SprintAction, EKeys::LeftShift);
 		Context->MapKey(CrouchAction, EKeys::LeftControl); // hold to crouch (C is the camera)

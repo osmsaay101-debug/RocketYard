@@ -66,7 +66,7 @@
 - Oyuncu dört işten birini seçer:
   - **Odun:** balta ile ağaç keser.
   - **Taş:** kazma ile madende çalışır.
-  - **Saman:** çapa ile tarlada çalışır.
+  - **Saman:** tarlada çalışır (çapa G-91 ile oyundan kalktı).
   - **Balık:** olta ile balık tutar.
 - Her vuruşun sesi, efekti ve animasyonu var; nesne vuruldukça değişir (ağaç sallanır, taş çatlar).
 - Ürün yere düşer ya da sepete girer. Ekranda "+1 Odun" gibi bir bildirim çıkar.

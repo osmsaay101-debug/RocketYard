@@ -249,15 +249,6 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
-	// Antique-Brass Riveted [YUKSELTMELER] Button right below Inventory tabs
-
-	UButton* BtnOpenUpgrades = MakeBrassActionBtn(TEXT("Btn_InvOpenUpgrades"), TEXT("YUKSELTMELER"), 15, 42.f);
-	BtnOpenUpgrades->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleOpenUpgradesFromInvClicked);
-	if (UVerticalBoxSlot* US = InvOuterStack->AddChildToVerticalBox(BtnOpenUpgrades))
-	{
-		US->SetHorizontalAlignment(HAlign_Center);
-		US->SetPadding(FMargin(0.f, 8.f, 0.f, 0.f));
-	}
 }
 
 void UWBP_MainHUDBase::BuildLayout_DragGhost(UCanvasPanel* Canvas)

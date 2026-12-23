@@ -632,7 +632,7 @@ void ATuktuk::Lean(FTuktukSim& S, float Dt) const
 	float Pull = S.bGrounded ? FMath::Square(S.Speed) * FMath::Tan(FMath::DegreesToRadians(S.Steer)) / static_cast<float>(WheelBase) : 0.f;
 	if (FMath::Abs(S.Speed) > 200.f)
 	{
-		Pull += static_cast<float>(S.Rot.GetRightVector().Z) * Gravity * 0.5f;
+		Pull += static_cast<float>(S.Rot.GetRightVector().Z) * Gravity * 0.25f;
 	}
 	const float Way = S.Tip != 0.f ? FMath::Sign(S.Tip) : FMath::Sign(Pull);
 	const float Angle = FMath::DegreesToRadians(FMath::Abs(S.Tip));

@@ -24,11 +24,9 @@
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
-#include "UI/ItemUpgradePreviewStage.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/ChoppableTree.h"
-#include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/MineOreNode.h"
@@ -62,9 +60,9 @@ namespace RYPrisonerTools
 
 	constexpr int32 NumHeldTools = 6;
 	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
-		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // PickAxe
-		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(-14.4f, 0.f, 63.f) }, // Hoe
-		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector }, // FishingRod
+		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Pick
+		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // Axe (G-91)
+		{ FVector(0.f, 0.f, 20.f),    0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector }, // Rod
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
 		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
@@ -85,10 +83,8 @@ namespace RYPrisonerTools
 		return FRYHandRig::BodyGrip(Body, Grip) ? Grip : OldHandGrip;
 	}
 
-	/** The middle of the red knob on the crank of SM_FishingRod_Reel, which turns about its X axis */
+	/** The middle of the knob on the crank of SM_Tool_Reel_L1..5 */
 	const FVector ReelKnob(-6.f, 0.f, 11.2f);
-
-
 
 	FVector ViewToolLocation(int32 ToolIdx, const FRotator& ToolRot)
 	{
@@ -112,20 +108,23 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FPArmFlashFinder(TEXT("/Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm_Flash.SM_Prisoner_V3_FPArm_Flash"));
 	if (FPArmFlashFinder.Succeeded()) { FirstPersonArm_Flashlight = FPArmFlashFinder.Object; }
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> PickAxeFinder(TEXT("/Game/Art/Tools/SM_Tool_PickAxe.SM_Tool_PickAxe"));
-	if (PickAxeFinder.Succeeded()) { ToolMesh_PickAxe = PickAxeFinder.Object; }
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> HoeFinder(TEXT("/Game/Art/Tools/SM_Tool_Hoe.SM_Tool_Hoe"));
-	if (HoeFinder.Succeeded()) { ToolMesh_Hoe = HoeFinder.Object; }
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> RodFinder(TEXT("/Game/Art/Tools/SM_Tool_FishingRod.SM_Tool_FishingRod"));
-	if (RodFinder.Succeeded()) { ToolMesh_FishingRod = RodFinder.Object; }
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> ReelFinder(TEXT("/Game/Art/Tools/SM_FishingRod_Reel.SM_FishingRod_Reel"));
-	if (ReelFinder.Succeeded()) { ToolMesh_FishingReel = ReelFinder.Object; }
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeadlampFinder(TEXT("/Game/Art/Tools/SM_Tool_Headlamp.SM_Tool_Headlamp"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> FlashFinder(TEXT("/Game/Art/Tools/SM_Tool_Flashlight.SM_Tool_Flashlight"));
-	if (HeadlampFinder.Succeeded()) { ToolMesh_Flashlight = HeadlampFinder.Object; }
-	else if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BasketFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_CornBasket.SM_Goods_CornBasket"));
-	ToolMesh_Basket = BasketFinder.Object;
+	if (HasAnyFlags(RF_ClassDefaultObject)) // G-91: see GetToolMesh
+	{
+		auto AddLevels = [](const TCHAR* Name, TArray<TObjectPtr<UStaticMesh>>& Out)
+		{
+			for (int32 Level = 1; Level <= MaxToolLevel; ++Level)
+			{
+				const FString Path = FString::Printf(TEXT("/Game/Art/Tools/Levels/SM_Tool_%s_L%d.SM_Tool_%s_L%d"), Name, Level, Name, Level);
+				Out.Add(ConstructorHelpers::FObjectFinder<UStaticMesh>(*Path).Object);
+			}
+		};
+		for (const TCHAR* Name : { TEXT("Pick"), TEXT("Axe"), TEXT("Rod"), TEXT("Lamp") }) // the order of the enum
+		{
+			AddLevels(Name, ToolMeshes);
+		}
+		AddLevels(TEXT("Reel"), ReelMeshes);
+		BasketMesh = ConstructorHelpers::FObjectFinder<UStaticMesh>(TEXT("/Game/Art/Props/Goods/SM_Goods_CornBasket.SM_Goods_CornBasket")).Object;
+	}
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
@@ -156,7 +155,6 @@ void UCOMP_PrisonerTools::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(UCOMP_PrisonerTools, EquippedToolSlot);
 	DOREPLIFETIME(UCOMP_PrisonerTools, bFlashlightOn);
-	DOREPLIFETIME(UCOMP_PrisonerTools, bPickAxeInAxeMode);
 	DOREPLIFETIME(UCOMP_PrisonerTools, ActiveFishingBobber);
 	DOREPLIFETIME(UCOMP_PrisonerTools, HeldFloppingFish);
 	DOREPLIFETIME(UCOMP_PrisonerTools, ToolLevels);
@@ -255,14 +253,14 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			const float Danger = FMath::Clamp(Bobber->EscapeDanger, 0.f, 1.f);
 			const float Pull = Bobber->FishPull;
 			const float Counter = Bobber->GetCounterForViewYaw(Me->GetControlRotation().Yaw);
-			const bool bSlow = Speed < 0.32f;
-			const bool bFast = Speed > 0.68f;
+			const bool bSlow = Speed < Bobber->GetBandLow();
+			const bool bFast = Speed > Bobber->GetBandHigh();
 			Out.Title = INVTEXT("OLTA - CEKISME");
 			Out.Subtitle = Bobber->RolledCatchType == ESeaCatchType::YellowBoot ? INVTEXT("Agir bir sey takildi...")
 				: (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace ? INVTEXT("Parlak bir sey takildi!") : INVTEXT("Balik oltada!"));
 			Out.Progress = FMath::Clamp(Bobber->ReelProgress, 0.f, 1.f);
 			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kiyiya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
-			AddMeter(INVTEXT("MAKARA HIZI"), Speed, (bSlow || bFast) ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good, 0.32f, 0.68f,
+			AddMeter(INVTEXT("MAKARA HIZI"), Speed, (bSlow || bFast) ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good, Bobber->GetBandLow(), Bobber->GetBandHigh(),
 				bSlow ? FString(TEXT("YAVAS")) : (bFast ? FString(TEXT("HIZLI")) : FString(TEXT("DENGE"))));
 			AddMeter(INVTEXT("MISINA GERGINLIGI"), Tension, Tension > 0.8f ? ERYTactileHudTone::Bad : (Tension > 0.55f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good),
 				0.f, 0.55f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Tension * 100.f)));
@@ -333,10 +331,6 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 
 	if (const AMineOreNode* Ore = Cast<AMineOreNode>(Target))
 	{
-		if (bPickAxeInAxeMode && !Ore->bIsDepleted)
-		{
-			return false; // the axe side is forward: not mining any more
-		}
 		const int32 MaxHits = FMath::Max(1, Ore->MaxHits);
 		const int32 Left = FMath::Clamp(Ore->CurrentHits, 0, MaxHits);
 		const float Health = static_cast<float>(Left) / MaxHits;
@@ -496,14 +490,36 @@ int32 UCOMP_PrisonerTools::GetBasketMore(int32 Level)
 	return Row ? FMath::Clamp(Row->BasketMore, 0, 180) : 0;
 }
 
+float UCOMP_PrisonerTools::GetReelBandMore(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->ReelBandMore, 0.f, 0.3f) : 0.f;
+}
+
+float UCOMP_PrisonerTools::GetRareMore(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->RareMore, 0.f, 1.f) : 0.f;
+}
+
+float UCOMP_PrisonerTools::GetReelPace(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->ReelPace, 1.f, 4.f) : 1.f;
+}
+
 void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
 {
 	if (Prisoner()->HasAuthority())
 	{
+		// G-91: a save from before was pick, hoe, rod, lamp and, since G-82, axe, basket. The hoe is gone, the rest keep their levels
+		static const int32 Before[NumLevels] = { 0, 4, 2, 3, 5 };
+		const bool bBefore = Levels.Num() == 4 || Levels.Num() == 6;
 		TArray<int32> Now;
 		for (int32 i = 0; i < NumLevels; ++i)
 		{
-			Now.Add(Levels.IsValidIndex(i) ? FMath::Clamp(Levels[i], 1, MaxToolLevel) : 1);
+			const int32 From = bBefore ? Before[i] : i;
+			Now.Add(Levels.IsValidIndex(From) ? FMath::Clamp(Levels[From], 1, MaxToolLevel) : 1);
 		}
 		ToolLevels = MoveTemp(Now);
 		ApplyToolLevelEffects();
@@ -516,25 +532,32 @@ bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex) const
 	return Price > 0 && Prisoner()->StashComponent && Prisoner()->StashComponent->PersonalBlackMarketCoins >= Price;
 }
 
-UStaticMesh* UCOMP_PrisonerTools::GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const
+UStaticMesh* UCOMP_PrisonerTools::GetToolMesh(int32 ToolIndex, int32 Level)
 {
-	OutOptionalReelMesh = nullptr;
-	switch (ToolIndex)
+	const UCOMP_PrisonerTools* Held = GetDefault<UCOMP_PrisonerTools>();
+	if (ToolIndex == Basket)
 	{
-	case 0: return ToolMesh_PickAxe.Get();
-	case 1: return ToolMesh_Hoe.Get();
-	case 2:
-		OutOptionalReelMesh = ToolMesh_FishingReel.Get();
-		return ToolMesh_FishingRod.Get();
-	case 3: return ToolMesh_Flashlight.Get();
-	case Basket: return ToolMesh_Basket.Get();
-	default: return ToolMesh_PickAxe.Get();
+		return Held->BasketMesh;
 	}
+	const int32 At = ToolIndex * MaxToolLevel + FMath::Clamp(Level, 1, MaxToolLevel) - 1;
+	return Held->ToolMeshes.IsValidIndex(At) ? Held->ToolMeshes[At].Get() : nullptr;
+}
+
+UStaticMesh* UCOMP_PrisonerTools::GetReelMesh(int32 Level)
+{
+	const UCOMP_PrisonerTools* Held = GetDefault<UCOMP_PrisonerTools>();
+	const int32 At = FMath::Clamp(Level, 1, MaxToolLevel) - 1;
+	return Held->ReelMeshes.IsValidIndex(At) ? Held->ReelMeshes[At].Get() : nullptr;
 }
 
 void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 {
 	if (!Prisoner()->HasAuthority() || !ToolLevels.IsValidIndex(ToolIndex) || !Prisoner()->StashComponent)
+	{
+		return;
+	}
+	// Who: the owner, for himself. How far: the server measures his way to the bench (G-91). How often: each of the four steps costs money
+	if (Prisoner()->bIsTased || !ADailyCave::IsAtBench(Prisoner()))
 	{
 		return;
 	}
@@ -571,7 +594,7 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 		const float Mult = GetFlashlightRangeMultiplier();
 		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightBrightness(Prisoner()->IsLocallyControlled()));
 		Prisoner()->FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
-		Prisoner()->FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
+		Prisoner()->FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(Lamp) - 1) * 5.f, 36.f, 58.f));
 	}
 	RefreshEquippedToolVisuals();
 }
@@ -677,7 +700,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 			CastChargeAlpha = 0.25f;
 		}
 	}
-	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f && ToolFlipTimer <= 0.02f)
+	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f)
 	{
 		if (EquippedToolSlot == 1 || EquippedToolSlot == 2)
 		{
@@ -858,7 +881,7 @@ FVector UCOMP_PrisonerTools::GetFishingRodTipWorldLocation() const
 {
 	if (Prisoner()->EquippedToolMesh && Prisoner()->EquippedToolMesh->IsVisible())
 	{
-		return Prisoner()->EquippedToolMesh->GetComponentTransform().TransformPosition(FVector(0.f, 0.f, 155.f));
+		return Prisoner()->EquippedToolMesh->GetComponentTransform().TransformPosition(FVector(0.f, 0.f, 160.f)); // the middle of the tip ring, at every level
 	}
 	if (Prisoner()->FirstPersonCamera)
 	{
@@ -872,50 +895,6 @@ void UCOMP_PrisonerTools::ClearActiveBobber(AFishingBobber* Bobber)
 	if (ActiveFishingBobber == Bobber)
 	{
 		ActiveFishingBobber = nullptr;
-	}
-}
-
-void UCOMP_PrisonerTools::HandleFlipTool()
-{
-	if (EquippedToolSlot == 1 && ToolFlipTimer <= 0.02f)
-	{
-		Server_FlipPickAxeMode();
-	}
-}
-
-void UCOMP_PrisonerTools::Server_FlipPickAxeMode_Implementation()
-{
-	if (EquippedToolSlot != 1)
-	{
-		return;
-	}
-	bPickAxeInAxeMode = !bPickAxeInAxeMode;
-	OnRep_PickAxeMode();
-
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-	{
-		const FString ModeMsg = bPickAxeInAxeMode
-			? TEXT("Alet cevrildi: BALTA (Agac Kesme)")
-			: TEXT("Alet cevrildi: KAZMA (Maden Kazma)");
-		PC->Client_ShowStatusMessage(FText::FromString(ModeMsg));
-	}
-}
-
-void UCOMP_PrisonerTools::OnRep_PickAxeMode()
-{
-	if (EquippedToolSlot == 1)
-	{
-		FlipStartYaw = bPickAxeInAxeMode ? 166.f : -14.f;
-		FlipTargetYaw = bPickAxeInAxeMode ? -14.f : 166.f;
-		BaseToolRelRot = bPickAxeInAxeMode
-			? FRotator(14.f, -14.f, -8.f)
-			: FRotator(-14.f, 166.f, 8.f);
-		BaseToolRelLoc = ViewToolLocation(0, BaseToolRelRot);
-		ToolFlipTimer = 0.22f;
-		if (bToolOnBody)
-		{
-			RefreshEquippedToolVisuals();
-		}
 	}
 }
 
@@ -994,134 +973,78 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 			return;
 		}
 
-		if (EquippedToolSlot == 1)
+		// G-91: the pick is for rock, the axe for wood
+		const bool bPick = EquippedToolSlot == Pick + 1;
+		auto Say = [this](const TCHAR* Text)
 		{
-			if (AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor))
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
 			{
-				if (!bPickAxeInAxeMode)
-				{
-					MineGrid->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
+				PC->Client_ShowStatusMessage(FText::FromString(Text), ENotifySeverity::Warning);
 			}
-			else if (ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					Tunnels->HandlePickaxeHit(Prisoner(), Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					DailyCave->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kirmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					LabMine->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi madeni kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (ACaveCarvableWall* CarveWall = Cast<ACaveCarvableWall>(HitActor))
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					CarveWall->HandlePickaxeCarve(Prisoner()->GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (ACaveDiggableGrid* DigGrid = Cast<ACaveDiggableGrid>(HitActor))
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					DigGrid->HandlePickaxeHit(Prisoner()->GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (ACaveWorkNode* Diamond = Cast<ACaveWorkNode>(HitActor); Diamond && Diamond->IsDiamond())
-			{
-				// G-25: a diamond (a find in the wall or a vein) takes plain pickaxe blows
-				if (!bPickAxeInAxeMode)
-				{
-					Diamond->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi elmasi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))
-			{
-				EmbeddedFind->Interact_Implementation(Prisoner()->GetController());
-			}
-			else if (AMineOreNode* OreNode = Cast<AMineOreNode>(HitActor))
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					OreNode->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi cevheri kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
-			{
-				if (!bPickAxeInAxeMode)
-				{
-					RockLayer->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balta tarafi kayayi kazmaz! [R] ile KAZMA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			else if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
-			{
-				if (bPickAxeInAxeMode)
-				{
-					Tree->ApplyAxeHit(Prisoner(), Hit.ImpactPoint, Dir);
-				}
-				else if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kazma tarafi agaci kesmez! [R] ile BALTA tarafina cevir!")), ENotifySeverity::Warning);
-				}
-			}
-			// G-15: the crop plots are scenery now (no hoe work, no warning)
+		};
+		ACaveWorkNode* Diamond = Cast<ACaveWorkNode>(HitActor);
+		if (Diamond && !Diamond->IsDiamond())
+		{
+			Diamond = nullptr;
 		}
-		else if (EquippedToolSlot == 2)
+		if (AChoppableTree* Tree = Cast<AChoppableTree>(HitActor))
 		{
-			if (Cast<AChoppableTree>(HitActor))
+			if (bPick)
 			{
-				if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
-				{
-					PC->Client_ShowStatusMessage(FText::FromString(TEXT("Agac kesmek icin [1] BALTA kullan!")), ENotifySeverity::Warning);
-				}
+				Say(TEXT("Kazma agac kesmez! [2] BALTA kullan."));
 			}
+			else
+			{
+				Tree->ApplyAxeHit(Prisoner(), Hit.ImpactPoint, Dir);
+			}
+		}
+		else if (ACaveEmbeddedFindActor* EmbeddedFind = Cast<ACaveEmbeddedFindActor>(HitActor))
+		{
+			EmbeddedFind->Interact_Implementation(Prisoner()->GetController());
+		}
+		else if (!bPick)
+		{
+			if (Diamond || Cast<ADailyCave>(HitActor) || Cast<AVoxelMineGrid>(HitActor) || Cast<ATunnelMine>(HitActor) || Cast<ADailyLabyrinthMine>(HitActor)
+				|| Cast<ACaveCarvableWall>(HitActor) || Cast<ACaveDiggableGrid>(HitActor) || Cast<AMineOreNode>(HitActor) || Cast<AMineShaftRockLayer>(HitActor))
+			{
+				Say(TEXT("Balta kaya kirmaz! [1] KAZMA kullan."));
+			}
+		}
+		else if (AVoxelMineGrid* MineGrid = Cast<AVoxelMineGrid>(HitActor))
+		{
+			MineGrid->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+		}
+		else if (ATunnelMine* Tunnels = Cast<ATunnelMine>(HitActor)) // G-41
+		{
+			Tunnels->HandlePickaxeHit(Prisoner(), Hit.ImpactPoint);
+		}
+		else if (ADailyCave* DailyCave = Cast<ADailyCave>(HitActor)) // G-43
+		{
+			DailyCave->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.Item, Hit.ImpactPoint);
+		}
+		else if (ADailyLabyrinthMine* LabMine = Cast<ADailyLabyrinthMine>(HitActor)) // G-42
+		{
+			LabMine->HandlePickaxeHit(Prisoner(), Hit.GetComponent(), Hit.ImpactPoint);
+		}
+		else if (ACaveCarvableWall* CarveWall = Cast<ACaveCarvableWall>(HitActor))
+		{
+			CarveWall->HandlePickaxeCarve(Prisoner()->GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
+		}
+		else if (ACaveDiggableGrid* DigGrid = Cast<ACaveDiggableGrid>(HitActor))
+		{
+			DigGrid->HandlePickaxeHit(Prisoner()->GetController(), Hit.ImpactPoint, Hit.ImpactNormal);
+		}
+		else if (Diamond)
+		{
+			Diamond->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint); // G-25: a find in the wall or a vein takes plain pickaxe blows
+		}
+		else if (AMineOreNode* OreNode = Cast<AMineOreNode>(HitActor))
+		{
+			OreNode->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
+		}
+		else if (AMineShaftRockLayer* RockLayer = Cast<AMineShaftRockLayer>(HitActor))
+		{
+			RockLayer->ApplyPickaxeHit(Prisoner(), Hit.ImpactPoint);
 		}
 	}
 }
@@ -1255,7 +1178,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 
 	Prisoner()->FirstPersonArmMesh->SetStaticMesh(EquippedToolSlot == 4 ? FirstPersonArm_Flashlight : FirstPersonArm_Shaft);
 
-	// Follow the tool's swing, flip and reel motion: fist on the handle, forearm toward the elbow
+	// Follow the tool's swing and reel motion: fist on the handle, forearm toward the elbow
 	const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
 	const FTransform ToolRel = Prisoner()->EquippedToolMesh->GetRelativeTransform();
 	const FVector Grip = ToolRel.TransformPosition(Setup.Grip);
@@ -1273,9 +1196,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 FTransform UCOMP_PrisonerTools::ToolInBodyHand(int32 ToolIdx) const
 {
 	const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
-	// The spike side faces forward in pick mode, the blade in axe mode
-	const FQuat Facing(FVector::UpVector, (ToolIdx == 0 && !bPickAxeInAxeMode) ? PI : 0.f);
-	const FTransform ToolInGrip(Facing, Facing.RotateVector(-Setup.Grip * Setup.BodyScale), FVector(Setup.BodyScale));
+	const FTransform ToolInGrip(FQuat::Identity, -Setup.Grip * Setup.BodyScale, FVector(Setup.BodyScale));
 	return ToolInGrip * BodyHandGrip(Prisoner());
 }
 
@@ -1310,28 +1231,20 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			{
 				Prisoner()->ToolReelMesh->SetVisibility(false);
 			}
-			for (UStaticMeshComponent* Att : Prisoner()->EquippedUpgradeAttachments)
-			{
-				if (Att) { Att->SetVisibility(false); }
-			}
 		}
 		else if (Prisoner()->FirstPersonCamera)
 		{
+			const int32 ToolIdx = EquippedToolSlot - 1;
 			UStaticMesh* TargetMesh = nullptr;
 			switch (EquippedToolSlot)
 			{
-			case 1:
-				TargetMesh = ToolMesh_PickAxe;
-				BaseToolRelRot = bPickAxeInAxeMode
-					? FRotator(14.f, -14.f, -8.f)
-					: FRotator(-14.f, 166.f, 8.f);
+			case Pick + 1:
+			case Axe + 1:
+				TargetMesh = GetToolMesh(ToolIdx, GetToolLevel(ToolIdx));
+				BaseToolRelRot = FRotator(14.f, -14.f, -8.f);
 				break;
-			case 2:
-				TargetMesh = ToolMesh_Hoe;
-				BaseToolRelRot = FRotator(16.f, -12.f, -6.f);
-				break;
-			case 3:
-				TargetMesh = ToolMesh_FishingRod;
+			case Rod + 1:
+				TargetMesh = GetToolMesh(Rod, GetToolLevel(Rod));
 				BaseToolRelRot = FRotator(-20.f, 0.f, -4.f);
 				break;
 			case UCOMP_SoilVacuum::ToolSlot:
@@ -1351,7 +1264,6 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			Prisoner()->GetSoilVacuum()->OnEquipChanged();
 			Prisoner()->GetChainSaw()->OnEquipChanged();
 
-			const int32 ToolIdx = EquippedToolSlot - 1;
 			if (TargetMesh)
 			{
 				const FHeldToolSetup& Setup = HeldToolSetups[ToolIdx];
@@ -1369,41 +1281,23 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				Prisoner()->EquippedToolMesh->SetCastShadow(bToolOnBody);
 			}
 
-			// Show cumulative LV.2..LV.5 3D upgrade attachments directly on the held tool!
-			// (the pick's own pieces, then those of its axe end: G-82)
-			for (int32 i = 0; i < Prisoner()->EquippedUpgradeAttachments.Num(); ++i)
-			{
-				if (UStaticMeshComponent* Att = Prisoner()->EquippedUpgradeAttachments[i])
-				{
-					const int32 TierLv = i % 4 + 2;
-					const int32 Whose = ToolIdx > Lamp ? INDEX_NONE : i < 4 ? ToolIdx : ToolIdx == Pick ? static_cast<int32>(Axe) : INDEX_NONE;
-					const bool bShowAtt = (TargetMesh != nullptr && Whose != INDEX_NONE && GetToolLevel(Whose) >= TierLv);
-					if (bShowAtt)
-					{
-						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(Whose, TierLv);
-						Att->SetStaticMesh(AttMesh);
-						Att->SetVisibility(AttMesh != nullptr);
-					}
-					else
-					{
-						Att->SetVisibility(false);
-					}
-				}
-			}
-
 			if (Prisoner()->ToolReelMesh)
 			{
-				const bool bShowReel = (EquippedToolSlot == 3 && TargetMesh != nullptr && ToolMesh_FishingReel != nullptr);
+				const bool bShowReel = EquippedToolSlot == Rod + 1 && TargetMesh;
 				if (bShowReel)
 				{
-					Prisoner()->ToolReelMesh->SetStaticMesh(ToolMesh_FishingReel);
-					Prisoner()->ToolReelMesh->SetRelativeLocation(FVector(-15.5f, 0.1f, 44.3f));
-					Prisoner()->ToolReelMesh->SetRelativeScale3D(FVector::OneVector);
+					Prisoner()->ToolReelMesh->SetStaticMesh(GetReelMesh(GetToolLevel(Rod)));
+					Prisoner()->ToolReelMesh->SetRelativeLocation(ReelPlace);
 					Prisoner()->ToolReelMesh->SetRelativeRotation(FRotator(0.f, 0.f, ReelSpinAngle));
 				}
 				Prisoner()->ToolReelMesh->SetVisibility(bShowReel);
 			}
 		}
+	}
+	if (UStaticMeshComponent* Worn = Prisoner()->HeadlampMesh)
+	{
+		Worn->SetStaticMesh(GetToolMesh(Lamp, GetToolLevel(Lamp)));
+		Worn->SetCustomPrimitiveDataFloat(0, bFlashlightOn ? 0.f : 1.f); // G-91: M_Tool_Lens, 1 = dark
 	}
 	if (Prisoner()->FlashlightBeam)
 	{
@@ -1579,8 +1473,8 @@ void UCOMP_PrisonerTools::StowTool(float DeltaSeconds)
 	{
 		return;
 	}
-	// A swing, a flip or a fight with a fish has just put it somewhere itself
-	const bool bPlaced = ToolSwingTimer > 0.f || ToolFlipTimer > 0.f || bChargingCast || ActiveFishingBobber;
+	// A swing or a fight with a fish has just put it somewhere itself
+	const bool bPlaced = ToolSwingTimer > 0.f || bChargingCast || ActiveFishingBobber;
 	const float Down = FMath::SmoothStep(0.f, 1.f, ToolStow);
 	Tool->SetRelativeLocation((bPlaced ? Tool->GetRelativeLocation() : BaseToolRelLoc) + FVector(-6.0, 5.0, -34.0) * Down);
 	bToolStowed = ToolStow > 0.f;
@@ -1681,7 +1575,6 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 	// On the body the tool is fixed in the hand; the motions below are for the first-person view only
 	if (bToolOnBody)
 	{
-		ToolFlipTimer = FMath::Max(0.f, ToolFlipTimer - DeltaSeconds);
 		ToolSwingTimer = FMath::Max(0.f, ToolSwingTimer - DeltaSeconds * GetSwingPace());
 		if (bChargingCast && EquippedToolSlot == 3)
 		{
@@ -1690,24 +1583,7 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 		return;
 	}
 
-	// 1) Smooth 180-deg flip animation between Axe blade & Pick spike ([R])
-	if (ToolFlipTimer > 0.f)
-	{
-		ToolFlipTimer = FMath::Max(0.f, ToolFlipTimer - DeltaSeconds);
-		const float Alpha = 1.f - (ToolFlipTimer / 0.22f);
-		const float Smooth = FMath::SmoothStep(0.f, 1.f, Alpha);
-		const float Toss = FMath::Sin(Alpha * PI);
-
-		FRotator FlipRot = BaseToolRelRot;
-		FlipRot.Yaw = FMath::Lerp(FlipStartYaw, FlipTargetYaw, Smooth);
-		FlipRot.Roll += Toss * 14.f;
-		FVector FlipLoc = BaseToolRelLoc + FVector(0.f, 0.f, Toss * 6.5f);
-		Prisoner()->EquippedToolMesh->SetRelativeLocation(FlipLoc);
-		Prisoner()->EquippedToolMesh->SetRelativeRotation(FlipRot);
-		return;
-	}
-
-	// 1.5) Fishing rod charge wind-up while holding Left Click
+	// 1) Fishing rod charge wind-up while holding Left Click
 	if (bChargingCast && EquippedToolSlot == 3)
 	{
 		CastChargeAlpha = FMath::Min(1.f, CastChargeAlpha + DeltaSeconds * 0.95f);
@@ -1750,9 +1626,8 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 	const float Swing = Elapsed < SwingContactTime
 		? FMath::Sin(0.5f * PI * Elapsed / FMath::Max(0.01f, SwingContactTime))
 		: FMath::Cos(0.5f * PI * FMath::Min(1.f, (Elapsed - SwingContactTime) / FirstPersonSwingRecovery));
-	const float PitchDir = (EquippedToolSlot == 1 && !bPickAxeInAxeMode) ? 1.f : -1.f;
 	FRotator SwingRot = BaseToolRelRot;
-	SwingRot.Pitch += PitchDir * Swing * 58.f;
+	SwingRot.Pitch -= Swing * 58.f;
 	SwingRot.Yaw   -= Swing * 18.f;
 	FVector SwingLoc = BaseToolRelLoc + FVector(Swing * 14.f, -Swing * 6.f, -Swing * 8.f);
 	Prisoner()->EquippedToolMesh->SetRelativeLocation(SwingLoc);

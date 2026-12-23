@@ -4,6 +4,7 @@
 #include "UI/WBP_MainHUDInternal.h"
 #include "EngineUtils.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/FishingBobber.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/DailyCave.h"
 
@@ -11,12 +12,12 @@ namespace
 {
 	using FTools = UCOMP_PrisonerTools;
 	/** The order on the screen, two in a row (G-82) */
-	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Hoe, FTools::Basket, FTools::Rod, FTools::Lamp };
+	constexpr int32 ShownTools[] = { FTools::Pick, FTools::Axe, FTools::Rod, FTools::Lamp, FTools::Basket };
 }
 
 void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 {
-	UTexture2D* ToolIcons[FTools::NumLevels] = { Tex_IconPickAxe, Tex_IconHoe, Tex_IconFishingRod, Tex_IconFlashlight, Tex_IconAxe, Tex_IconBasket };
+	UTexture2D* ToolIcons[FTools::NumLevels] = { Tex_IconPickAxe, Tex_IconAxe, Tex_IconFishingRod, Tex_IconFlashlight, Tex_IconBasket };
 
 	// =========================================================================
 	// 9. FULL-SCREEN 1:1 360-DEGREE INTERACTIVE 3D UPGRADE WORKBENCH
@@ -104,7 +105,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Fill);
 	}
 
-	// === LEFT COLUMN: 6 TOOL SELECTORS + CURRENT (OLD) LEVEL STATS ===
+	// === LEFT COLUMN: TOOL SELECTORS + CURRENT (OLD) LEVEL STATS ===
 	UVerticalBox* UpgLeftVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgLeftVBox"));
 	UOverlay* UpgLeftCard = WrapInRivetedPanel(TEXT("UpgLeftCard"), UpgLeftVBox, FMargin(22.f, 20.f), Tex_IB_PanelFrame);
 	USizeBox* UpgLeftSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgLeftSize"));
@@ -115,13 +116,10 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		S->SetVerticalAlignment(VAlign_Center);
 	}
 
-	UUniformGridPanel* UpgToolGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("UpgToolGrid"));
-	UpgToolGrid->SetSlotPadding(FMargin(5.f));
-	FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, UpgToolGrid, 12.f, HAlign_Center);
-
 	UpgToolSlotBgs.Empty();
 	UpgToolLvTexts.Empty();
-	const TCHAR* UpgToolNames[FTools::NumLevels] = { TEXT("KAZMA"), TEXT("CAPA"), TEXT("OLTA"), TEXT("KAFA ISIGI"), TEXT("BALTA"), TEXT("SEPET") };
+	const TCHAR* UpgToolNames[FTools::NumLevels] = { TEXT("KAZMA"), TEXT("BALTA"), TEXT("OLTA"), TEXT("KAFA ISIGI"), TEXT("SEPET") };
+	UHorizontalBox* ToolRow = nullptr;
 	for (int32 Place = 0; Place < UE_ARRAY_COUNT(ShownTools); ++Place)
 	{
 		const int32 t = ShownTools[Place];
@@ -135,13 +133,20 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		if (t == 2) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool2);
 		if (t == 3) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool3);
 		if (t == 4) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool4);
-		if (t == 5) ToolBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleUpgradeSelectTool5);
 
 		USizeBox* TSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("UpgToolSize_%d"), t));
 		TSize->SetWidthOverride(138.f);
 		TSize->SetHeightOverride(124.f);
 		TSize->AddChild(ToolBtn);
-		UpgToolGrid->AddChildToUniformGrid(TSize, Place / 2, Place % 2);
+		if (Place % 2 == 0) // two in a row, the odd one out in the middle of the last
+		{
+			ToolRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), *FString::Printf(TEXT("UpgToolRow_%d"), Place / 2));
+			FRocketYardUIBuilder::AddToVBox(UpgLeftVBox, ToolRow, Place + 2 < UE_ARRAY_COUNT(ShownTools) ? 0.f : 12.f, HAlign_Center);
+		}
+		if (UHorizontalBoxSlot* S = ToolRow->AddChildToHorizontalBox(TSize))
+		{
+			S->SetPadding(FMargin(5.f));
+		}
 
 		UOverlay* TOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("UpgToolOv_%d"), t));
 		if (UButtonSlot* BS = Cast<UButtonSlot>(ToolBtn->AddChild(TOv)))
@@ -449,9 +454,7 @@ void UWBP_MainHUDBase::SelectUpgradeTool(int32 ToolIdx)
 	{
 		const ACH_Prisoner* Prisoner = GetOwningPlayer() ? Cast<ACH_Prisoner>(GetOwningPlayer()->GetPawn()) : nullptr;
 		const FTools* Tools = Prisoner ? Prisoner->GetToolsComponent() : GetDefault<FTools>();
-		UStaticMesh* OptionalReel = nullptr;
-		UStaticMesh* MainMesh = Tools->GetToolPreviewMesh(SelectedUpgradeTool, OptionalReel);
-		UpgradePreviewStage->ShowToolMesh(SelectedUpgradeTool, Tools->GetToolLevel(SelectedUpgradeTool), MainMesh, OptionalReel);
+		UpgradePreviewStage->ShowTool(SelectedUpgradeTool, Tools->GetToolLevel(SelectedUpgradeTool));
 	}
 
 	RefreshUpgradeWorkbenchUI();
@@ -510,6 +513,16 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	};
 	FStatRowData Rows[3];
 
+	constexpr int32 MostLevel = ACH_Prisoner::MaxToolLevel;
+	auto Fill = [&](FStatRowData& Row, const TCHAR* Label, const TCHAR* Before, const TCHAR* After, auto Of)
+	{
+		Row.Label = Label;
+		Row.CurText = FString::Printf(TEXT("%s%d%s"), Before, Of(CurLv), After);
+		Row.CurPct = static_cast<float>(Of(CurLv)) / Of(MostLevel);
+		Row.NewText = bIsMax ? Row.CurText : FString::Printf(TEXT("%s%d%s (+%d)"), Before, Of(NextLv), After, Of(NextLv) - Of(CurLv));
+		Row.NewPct = static_cast<float>(Of(NextLv)) / Of(MostLevel);
+	};
+
 	if (SelectedUpgradeTool == FTools::Pick)
 	{
 		// G-72: the one thing a pick level changes, from the same table the mine digs by
@@ -540,41 +553,24 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		const float Most = FMath::Max(1.f, static_cast<float>(ACaveOddity::GetBasketMostAt(ACH_Prisoner::MaxToolLevel)));
 		Rows[0] = { TEXT("Aldigi Misir"), FString::Printf(TEXT("%d tane"), Cur), Cur / Most, bIsMax ? FString::Printf(TEXT("%d tane"), Cur) : FString::Printf(TEXT("%d tane (+%d)"), New, New - Cur), New / Most };
 	}
-	else if (SelectedUpgradeTool == 1) // Capa
+	else if (SelectedUpgradeTool == FTools::Rod)
 	{
-		const int32 CurBonus = (CurLv - 1) * 15;
-		const int32 NewBonus = (NextLv - 1) * 15;
-		const int32 CurSpd = 100 + (CurLv - 1) * 20;
-		const int32 NewSpd = 100 + (NextLv - 1) * 20;
-		const int32 CurStam = 100 - (CurLv - 1) * 10;
-		const int32 NewStam = 100 - (NextLv - 1) * 10;
-		Rows[0] = { TEXT("Ek Urun Sansi"), FString::Printf(TEXT("%%%d"), CurBonus), CurBonus / 60.f, bIsMax ? FString::Printf(TEXT("%%%d"), CurBonus) : FString::Printf(TEXT("%%%d (+15%%)"), NewBonus), NewBonus / 60.f };
-		Rows[1] = { TEXT("Hasat Hizi"),    FString::Printf(TEXT("%%%d"), CurSpd),   CurSpd / 180.f,  bIsMax ? FString::Printf(TEXT("%%%d"), CurSpd)   : FString::Printf(TEXT("%%%d (+20%%)"), NewSpd),   NewSpd / 180.f };
-		Rows[2] = { TEXT("Stamina"),       FString::Printf(TEXT("%%%d"), CurStam),  CurStam / 100.f, bIsMax ? FString::Printf(TEXT("%%%d"), CurStam)  : FString::Printf(TEXT("%%%d (-10%%)"), NewStam),  NewStam / 100.f };
+		// G-92: the same numbers the reel and the bite use
+		auto Band = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetBandHalfAt(Level)); };
+		auto Rare = [](int32 Level) { return FMath::RoundToInt(100.f * AFishingBobber::GetRareChanceAt(Level)); };
+		auto Pace = [](int32 Level) { return FMath::RoundToInt(100.f * UCOMP_PrisonerTools::GetReelPace(Level)); };
+		Fill(Rows[0], TEXT("Yesil Bant"), TEXT("+/-"), TEXT("%"), Band);
+		Fill(Rows[1], TEXT("Nadir Sans"), TEXT("%"), TEXT(""), Rare);
+		Fill(Rows[2], TEXT("Cekme Hizi"), TEXT("%"), TEXT(""), Pace);
 	}
-	else if (SelectedUpgradeTool == 2) // Olta
+	else // the headlamp: what its beam does with these levels
 	{
-		const int32 CurBand = 18 + (CurLv - 1) * 4;
-		const int32 NewBand = 18 + (NextLv - 1) * 4;
-		const int32 CurRare = 10 + (CurLv - 1) * 9;
-		const int32 NewRare = 10 + (NextLv - 1) * 9;
-		const int32 CurReel = 100 + (CurLv - 1) * 18;
-		const int32 NewReel = 100 + (NextLv - 1) * 18;
-		Rows[0] = { TEXT("Yesil Bant"),   FString::Printf(TEXT("+/-%d%%"), CurBand), CurBand / 34.f, bIsMax ? FString::Printf(TEXT("+/-%d%%"), CurBand) : FString::Printf(TEXT("+/-%d%% (+4%%)"), NewBand), NewBand / 34.f };
-		Rows[1] = { TEXT("Nadir Sans"),   FString::Printf(TEXT("%%%d"), CurRare),    CurRare / 46.f, bIsMax ? FString::Printf(TEXT("%%%d"), CurRare)    : FString::Printf(TEXT("%%%d (+9%%)"), NewRare),    NewRare / 46.f };
-		Rows[2] = { TEXT("Cekme Hizi"),   FString::Printf(TEXT("%%%d"), CurReel),    CurReel / 172.f,bIsMax ? FString::Printf(TEXT("%%%d"), CurReel)    : FString::Printf(TEXT("%%%d (+18%%)"), NewReel),   NewReel / 172.f };
-	}
-	else // El Feneri
-	{
-		const int32 CurRange = 12 + (CurLv - 1) * 4;
-		const int32 NewRange = 12 + (NextLv - 1) * 4;
-		const int32 CurBri = 100 + (CurLv - 1) * 35;
-		const int32 NewBri = 100 + (NextLv - 1) * 35;
-		const int32 CurCone = 36 + (CurLv - 1) * 5;
-		const int32 NewCone = 36 + (NextLv - 1) * 5;
-		Rows[0] = { TEXT("Isik Menzili"), FString::Printf(TEXT("%dm"), CurRange),  CurRange / 28.f, bIsMax ? FString::Printf(TEXT("%dm"), CurRange)  : FString::Printf(TEXT("%dm (+4m)"), NewRange),    NewRange / 28.f };
-		Rows[1] = { TEXT("Parlaklik"),    FString::Printf(TEXT("%%%d"), CurBri),   CurBri / 240.f,  bIsMax ? FString::Printf(TEXT("%%%d"), CurBri)   : FString::Printf(TEXT("%%%d (+35%%)"), NewBri),   NewBri / 240.f };
-		Rows[2] = { TEXT("Koni Acisi"),   FString::Printf(TEXT("%d°"), CurCone),   CurCone / 58.f,  bIsMax ? FString::Printf(TEXT("%d°"), CurCone)   : FString::Printf(TEXT("%d° (+5°)"), NewCone),     NewCone / 58.f };
+		auto Metres = [](int32 Level) { return FMath::RoundToInt(FTools::FlashlightRadius * (1.f + (Level - 1) * 0.35f) / 100.f); };
+		auto Bright = [](int32 Level) { return FMath::RoundToInt(100.f * (1.f + (Level - 1) * FTools::FlashlightBrightnessPerLevel)); };
+		auto Cone = [](int32 Level) { return 36 + (Level - 1) * 5; };
+		Fill(Rows[0], TEXT("Isik Menzili"), TEXT(""), TEXT(" m"), Metres);
+		Fill(Rows[1], TEXT("Parlaklik"), TEXT("%"), TEXT(""), Bright);
+		Fill(Rows[2], TEXT("Koni Acisi"), TEXT(""), TEXT("°"), Cone);
 	}
 
 	for (int32 s = 0; s < 3; ++s)
@@ -617,11 +613,6 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	}
 }
 
-void UWBP_MainHUDBase::HandleOpenUpgradesFromInvClicked()
-{
-	OpenUpgradeMenu();
-}
-
 void UWBP_MainHUDBase::HandleUpgradeCloseClicked()
 {
 	CloseUpgradeMenu();
@@ -649,7 +640,6 @@ void UWBP_MainHUDBase::HandleUpgradeSelectTool1() { SelectUpgradeTool(1); }
 void UWBP_MainHUDBase::HandleUpgradeSelectTool2() { SelectUpgradeTool(2); }
 void UWBP_MainHUDBase::HandleUpgradeSelectTool3() { SelectUpgradeTool(3); }
 void UWBP_MainHUDBase::HandleUpgradeSelectTool4() { SelectUpgradeTool(4); }
-void UWBP_MainHUDBase::HandleUpgradeSelectTool5() { SelectUpgradeTool(5); }
 
 void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 {
@@ -657,14 +647,19 @@ void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 	{
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
 		{
+			if (!ADailyCave::IsAtBench(Prisoner)) // G-91: pushed away from it; the server would refuse
+			{
+				CloseUpgradeMenu();
+				return;
+			}
 			if (Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool))
 			{
 				Prisoner->GetToolsComponent()->Server_UpgradeTool(SelectedUpgradeTool);
 				if (UpgradePreviewStage)
 				{
-					// Immediately snap on the new tier's 3D attachment + trigger golden flash!
+					// The next level's model at once, with a golden flash
 					const int32 PreviewNextLv = FMath::Min(Prisoner->GetToolLevel(SelectedUpgradeTool) + (Prisoner->HasAuthority() ? 0 : 1), ACH_Prisoner::MaxToolLevel);
-					UpgradePreviewStage->UpdateToolUpgradeAttachments(SelectedUpgradeTool, PreviewNextLv);
+					UpgradePreviewStage->ShowLevel(PreviewNextLv);
 					UpgradePreviewStage->TriggerUpgradeFlash();
 				}
 				RefreshUpgradeWorkbenchUI();

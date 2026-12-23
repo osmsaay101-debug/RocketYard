@@ -99,10 +99,7 @@ def equip(k):
 
 
 def side_to(k, axe):
-    def f():
-        if stools(k).get_editor_property("pick_axe_in_axe_mode") != axe:
-            later(stools(k), "Server_FlipPickAxeMode")
-    return f
+    return lambda: later(stools(k), "Server_EquipToolSlot %d" % (2 if axe else 1))
 
 
 def blow(k):

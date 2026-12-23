@@ -271,6 +271,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						{
 							FishDialMID->SetScalarParameterValue(TEXT("NeedleVal"), Spd);
 							FishDialMID->SetScalarParameterValue(TEXT("DangerPct"), Danger);
+							FishDialMID->SetScalarParameterValue(TEXT("BandLow"), Bobber->GetBandLow()); // G-92: a better rod has a wider green part
+							FishDialMID->SetScalarParameterValue(TEXT("BandHigh"), Bobber->GetBandHigh());
 						}
 						if (Img_FishDialNeedle)
 						{
@@ -298,14 +300,14 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						}
 						if (Txt_FishingGaugeHeader && Txt_FishZoneBadge)
 						{
-							if (Spd < 0.32f)
+							if (Spd < Bobber->GetBandLow())
 							{
 								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("COK YAVAS! [SOL TIK] BAS!"));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 								HudTexts.Set(Txt_FishZoneBadge, TEXT("YAVAS!"));
 								Txt_FishZoneBadge->SetColorAndOpacity(FSlateColor(Col_FadedRed));
 							}
-							else if (Spd > 0.68f)
+							else if (Spd > Bobber->GetBandHigh())
 							{
 								HudTexts.Set(Txt_FishingGaugeHeader, TEXT("COK HIZLI! [SOL TIK] BIRAK!"));
 								Txt_FishingGaugeHeader->SetColorAndOpacity(FSlateColor(Col_FadedRed));
@@ -388,14 +390,12 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th and 6th = soil vacuum and chainsaw once owned)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
-			const bool bAxeMode = Prisoner->IsPickAxeInAxeMode();
 			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
 			const bool bChainSaw = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasChainSaw();
-			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw)
+			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw)
 			{
 				CachedEquippedSlot = ToolSlot;
-				CachedAxeMode = bAxeMode;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
 				CachedChainSaw = bChainSaw;
@@ -442,11 +442,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								: Col_WarmCream));
 						}
 					}
-				}
-
-				if (Txt_Slot1ModeBadge)
-				{
-					Txt_Slot1ModeBadge->SetVisibility(ESlateVisibility::Collapsed);
 				}
 			}
 

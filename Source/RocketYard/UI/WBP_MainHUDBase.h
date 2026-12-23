@@ -97,7 +97,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenUpgradeMenu();
 
-	/** G-72: the same screen with the pick on the stage */
+	/** G-72: the same screen with the pick on the stage. G-91: the bench in the cave is the only thing that opens it */
 	void OpenPickBench();
 	/** The upgrade screen with this tool chosen (UCOMP_PrisonerTools::Pick, Axe, Basket...) */
 	void OpenUpgradeAt(int32 ToolIdx);
@@ -270,9 +270,6 @@ private:
 
 	// 360-Degree Upgrade Workbench Callbacks
 	UFUNCTION()
-	void HandleOpenUpgradesFromInvClicked();
-
-	UFUNCTION()
 	void HandleUpgradeCloseClicked();
 
 	UFUNCTION()
@@ -295,9 +292,6 @@ private:
 
 	UFUNCTION()
 	void HandleUpgradeSelectTool4();
-
-	UFUNCTION()
-	void HandleUpgradeSelectTool5();
 
 	UFUNCTION()
 	void HandleUpgradeActionClicked();
@@ -427,7 +421,6 @@ private:
 	float PendingSensitivity = 1.0f;
 	float PendingMasterVolume = 1.0f;
 	int32 CachedEquippedSlot = -1;
-	bool CachedAxeMode = true;
 
 	/** F7-10: per-frame HUD texts are only re-set when their value changes */
 	FRYTextCache HudTexts;
@@ -593,9 +586,6 @@ private:
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UImage>> HotbarSlotBgs;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_Slot1ModeBadge;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_TabBadgeCount;
@@ -848,9 +838,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconPickAxe;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_IconHoe;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconAxe;
