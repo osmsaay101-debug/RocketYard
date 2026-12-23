@@ -2694,7 +2694,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi: hem vagona koyma hem cebe atma.
   - ⚠️ Kısmen: kullanıcının oyunda denemesi kaldı. İki oyunculu otomatik test 16/16 geçti: [E] ile alıp hazneye koyma ve [SOL TIK] ile cebe atma, host ve misafir. Taş cebe girmez, cep doluysa maden elde kalır.
 
-- [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula
+- [ ] **G-77** Çanta yerine 5 gözlü bel çantası: yalnızca kaçak zula — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-77-para-ve-balik
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerStash.*`, `UI/WBP_MainHUD_Inventory.cpp`, `Core/RY_SaveGame.*`, `Core/RY_PersistTypes.h`, çantadan ödeme alan yerler.
   - **Sorun:** Bugün 12 göz normal sepet, 9 göz gizli zula var.
   - **Yapılacak:** Normal sepet kalkar. Oyuncuda yalnızca kaçak eşya alan 5 gözlük bir bel çantası kalır.
