@@ -966,7 +966,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land;
 	for (int32 O = 1; O < RYAnim::NumOverlays; ++O)
 	{
-		const float Target = (bOverlayAllowed && static_cast<int32>(In.Overlay) == O && Config.Overlays[O]) ? 1.f : 0.f;
+		const bool bUnder = O == static_cast<int32>(ERYAnimOverlay::VacuumHold) && In.Overlay == ERYAnimOverlay::VacuumSuck; // stays under it, so the arms never dip on the way
+		const float Target = (bOverlayAllowed && (static_cast<int32>(In.Overlay) == O || bUnder) && Config.Overlays[O]) ? 1.f : 0.f;
 		OverlayWeights[O] = FMath::FInterpConstantTo(OverlayWeights[O], Target, DeltaTime, 5.f);
 	}
 	OverlayTime += DeltaTime;
@@ -1650,6 +1651,8 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::ToolHold)] = TEXT("-RightHand");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Flashlight)] = TEXT("RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Carry)] = TEXT("LeftShoulder,RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::VacuumHold)] = TEXT("LeftShoulder,RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::VacuumSuck)] = TEXT("LeftShoulder,RightShoulder");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };

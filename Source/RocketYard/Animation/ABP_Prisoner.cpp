@@ -4,6 +4,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_SoilVacuum.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/BrakeCart.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -71,6 +72,8 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::ToolHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Flashlight)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Idle_Flash");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Carry)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Carry");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::VacuumHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Vacuum_Hold");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::VacuumSuck)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Vacuum_Suck");
 }
 
 void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
@@ -113,6 +116,10 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	else if (Slot == 4)
 	{
 		Out.Overlay = ERYAnimOverlay::Flashlight;
+	}
+	else if (Slot == UCOMP_SoilVacuum::ToolSlot && !Prisoner->GetHeldFloppingFish())
+	{
+		Out.Overlay = Prisoner->GetSoilVacuum()->IsOn() ? ERYAnimOverlay::VacuumSuck : ERYAnimOverlay::VacuumHold;
 	}
 	else if (Slot > 0 && !Prisoner->GetHeldFloppingFish())
 	{

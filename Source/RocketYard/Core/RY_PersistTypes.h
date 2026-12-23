@@ -47,6 +47,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	bool bHasOxygenTank = false;
 
+	/** G-83: the soil vacuum (older saves: not bought) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bHasSoilVacuum = false;
+
 	/** G-82: what he paid for (UCOMP_PrisonerTools::ToolLevels); empty in a save from before: everything at the first level */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<int32> ToolLevels;

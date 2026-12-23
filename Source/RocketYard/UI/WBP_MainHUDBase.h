@@ -910,4 +910,5 @@ private:
 	TObjectPtr<UTexture2D> Tex_IconSafe;
 
 	bool CachedFlashlightOn = false;
+	bool CachedSoilVacuum = false;
 };

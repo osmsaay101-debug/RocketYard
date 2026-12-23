@@ -85,6 +85,8 @@ private:
 	void BuildDefaultLayout();
 	void RefreshMarketDisplay();
 	void RefreshBalances();
+	/** Sold out, or a thing for his own pocket that the looking player has already (G-83) */
+	bool IsTaken(FName ItemId) const;
 	/** The goods as they are shown: one line each, changes when one is sold */
 	FString DescribeGoods() const;
 	FString ShownGoods;

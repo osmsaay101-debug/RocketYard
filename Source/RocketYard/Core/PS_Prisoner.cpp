@@ -49,6 +49,7 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 		Out.SecretStash = LiveStash->SecretStash;
 		Out.bHasXRayProofBag = LiveStash->bHasXRayProofBag;
 		Out.bHasOxygenTank = LiveStash->bHasOxygenTank;
+		Out.bHasSoilVacuum = LiveStash->bHasSoilVacuum;
 		if (const UCOMP_PrisonerTools* Tools = LiveStash->GetOwner() ? LiveStash->GetOwner()->FindComponentByClass<UCOMP_PrisonerTools>() : nullptr)
 		{
 			Out.ToolLevels = Tools->GetToolLevels();

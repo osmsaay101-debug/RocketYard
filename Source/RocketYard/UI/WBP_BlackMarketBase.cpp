@@ -136,13 +136,19 @@ TArray<FBlackMarketItemRow> UWBP_BlackMarketBase::GetAvailableItems() const
 	return Ship ? Ship->GetOffers() : TArray<FBlackMarketItemRow>();
 }
 
+bool UWBP_BlackMarketBase::IsTaken(FName ItemId) const
+{
+	const ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get());
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetOwningPlayerPawn());
+	return (Ship && Ship->IsSoldOut(ItemId)) || (Prisoner && ABlackMarketShipBase::IsAlreadyOwned(Prisoner->GetStashComponent(), ItemId));
+}
+
 FString UWBP_BlackMarketBase::DescribeGoods() const
 {
 	FString Text;
-	const ABlackMarketShipBase* Ship = Cast<ABlackMarketShipBase>(MarketShipActor.Get());
 	for (const FBlackMarketItemRow& Item : GetAvailableItems())
 	{
-		Text += Item.ItemId.ToString() + (Ship && Ship->IsSoldOut(Item.ItemId) ? TEXT("-") : TEXT("+"));
+		Text += Item.ItemId.ToString() + (IsTaken(Item.ItemId) ? TEXT("-") : TEXT("+"));
 	}
 	return Text;
 }
@@ -214,7 +220,7 @@ void UWBP_BlackMarketBase::RefreshMarketDisplay()
 				continue;
 			}
 			const FString PayType = Item.bRequiresSharedVault ? TEXT("Ortak Kasa") : TEXT("Cep");
-			const bool bSoldOut = Ship && Ship->IsSoldOut(Item.ItemId);
+			const bool bSoldOut = IsTaken(Item.ItemId);
 			const bool bChair = Item.ItemId == ABlackMarketShipBase::RocketChairId;
 			const FString BtnLabel = !bSoldOut ? FString::Printf(TEXT("%s - $%d (%s)"), *Label, Item.CoinPrice, *PayType)
 				: FString::Printf(TEXT("%s - %s"), *Label, bChair ? TEXT("YER KALMADI (8/8)") : TEXT("ALINDI"));

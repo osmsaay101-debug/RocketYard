@@ -15,6 +15,7 @@ class USkeletalMeshComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UCOMP_BoatVoyage;
+class UCOMP_PrisonerStash;
 
 UCLASS(Blueprintable)
 class ROCKETYARD_API ABlackMarketShipBase : public AActor, public IInteractableInterface
@@ -58,11 +59,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|BlackMarket")
 	bool IsSoldOut(FName ItemId) const;
 
+	/** G-83: every machine: this prisoner has bought this thing for himself already (bag, air tank, soil vacuum) */
+	static bool IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FName ItemId);
+
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> BlackMarketTable;
 
 	/** DT_BlackMarket: a chair for the rocket */
 	static const FName RocketChairId;
+	/** DT_BlackMarket: the soil vacuum for the mine (G-83) */
+	static const FName SoilVacuumId;
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|BlackMarket")
 	bool PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault);

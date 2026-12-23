@@ -2803,9 +2803,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Toprak yalnızca kazmayla kazılıyor.
   - **Yapılacak:** Toprağı içine çekerek kazmadan daha hızlı kazan, süpürge gibi bir alet; modeli, sesi ve efektiyle.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; sesler ölçüldü ama kulakla dinlenmedi.
+  - **Nasıl:** Kara Borsa'da "Toprak Süpürgesi", 400 (cepteki para), oyuncunun kaydında kalır. [5] ile ele alınır, sol tık basılı tutulunca toprağı çeker. Taşı ve kara kayayı çekmez, onlar kazmayla kırılır.
+  - **Hız** (madenin 8 yerinde ölçüldü): Bir ısırık, kazmanın aynı seviyedeki bir vuruşu kadar toprak alır (1. seviye 10,2 hücre, 3. seviye 14,3, 5. seviye 19,0) ama 0,27 saniyede bir ısırır. 30 saniyede süpürge yaklaşık 110 ısırık, kazma yaklaşık 45 vuruş (yorulma dahil, koddan hesap): kazmanın yaklaşık 2,4 katı. İlk 4 saniyede ikisi hemen hemen eşit.
+  - **Kare süresi** (12 saniye aralıksız kullanım): Toprağın yenilenmesi kare başına ortalama 0,20 ms, en kötü kare 11,3 ms. İlk denemede bir kez 121 ms'lik bir kare görüldü, ikincisinde görülmedi. Aletin kendi görüntüsü 0,05 - 0,3 ms.
+  - **Işık:** Kafa lambası aletin gövdesine vurmuyordu, ibre ve kavanoz karanlıkta kalıyordu. Lamba açıkken yalnız aleti ve elleri aydınlatan gölgesiz küçük bir ışık var (yalnız kendi gözünden); madenin karanlığı aynı.
+  - Ayarlar: `Content/Data/DT_DailyCave` (`VacuumEvery`, `VacuumWider`, `VacuumReach`). Kod: `COMP_SoilVacuum`.
+  - Model, duruşlar, ses ve efekt: `Tools/Blender/build_soil_vacuum_g83.py`, `build_vacuum_anims_g83.py`, `Tools/UE5/import_soil_vacuum_g83.py`, `import_vacuum_anims_g83.py`.
+  - Resim: `docs/img/g83/toprak_supurgesi.jpg`
 
 - [ ] **G-84** Odunda elektrikli testere
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.

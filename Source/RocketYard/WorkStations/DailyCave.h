@@ -65,6 +65,10 @@ struct FDailyCaveRow : public FTableRowBase
 	/** G-69: in the mine the eye does not adapt, or the lamp's light would swell and fade with every wall one walks past.
 	 *  It is set to this scene brightness: higher = darker picture */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Light") float EyeSetTo = 2.f;
+	/** G-83: the vacuum takes a bite every so many seconds, so much wider than the prisoner's own pick digs (cm, steps of DigCell), out to this distance from the eyes */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumEvery = 0.27f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumWider = 0.f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Vacuum") float VacuumReach = 320.f;
 	/** The nearer a hidden place, the hollower the blow sounds; from this distance on (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Dig") float HollowHearing = 400.f;
 	/** Until this percent of the soil the stone for the day's quota surely comes out, in step with the digging */
@@ -252,6 +256,13 @@ public:
 	// ---- G-45: for the cart and its hopper ----
 	const FDailyCaveLayout* GetPlan() const { return Layout.Get(); }
 	const FDailyCaveRow& GetSettings() const { return Settings(); }
+
+	/** G-83, server: one bite of the soil vacuum where its own trace has hit; false = there is no soil to take */
+	bool ServerSuck(ACH_Prisoner* Miner, const UPrimitiveComponent* HitComp, const FVector& HitWorldLoc);
+	/** G-83, any machine: is there still soil where somebody who looks along Way has hit the cave (for the looks only) */
+	bool IsSoil(const UPrimitiveComponent* HitComp, const FVector& HitWorldLoc, const FVector& Way) const;
+	/** 0 = solid all around .. 1 = a hidden place is right behind this */
+	float HollowNear(const FVector& WorldLoc) const;
 	/** Height of the cage over the hall's floor */
 	float GetLiftZ() const;
 	bool IsLiftDown() const { return GetLiftZ() < 1.f; }
@@ -293,6 +304,8 @@ public:
 	/** G-72: digs straight ahead with a pick of this level until the soil has gone back so far; "blows / soil cells / width of the tunnel in cm" */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_Tunnel(int32 Level, const FVector& From, const FVector& Way, float Length);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_DigLine(const TArray<FVector>& Line);
+	/** G-83: digs in real time for so many seconds, every Every seconds one bite, and says what that costs the game thread per frame */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_DigCost(int32 Level, const FVector& From, const FVector& Way, float Seconds, float Every);
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
@@ -469,6 +482,8 @@ private:
 	int32 PlayersNow() const;
 	/** The pick met the soil or the black rock */
 	void ServerDig(ACH_Prisoner* Miner, const FVector& HitWorld);
+	/** Takes these places out and gives what was in them */
+	void TakeOut(ACH_Prisoner* Miner, const TArray<int32>& Cells, const FVector& HitWorld);
 	void CountSoil();
 	/** Cells of the soil within a circle that are still there; bTake = they are gone now */
 	int32 SoilIn(const FVector2D& At, float Radius, bool bTake);
