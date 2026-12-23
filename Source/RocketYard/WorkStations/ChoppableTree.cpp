@@ -488,16 +488,10 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		UpdateNotchVisual(); // the host gets no OnRep
 	}
 
-	// The first blow brings the sparkle out, a blow on it sends it elsewhere; one left behind the trunk comes round to a lone chopper
-	bool bBehind = false;
-	if (!SparkAt.IsZero() && !bCoop)
+	// The first blow brings the sparkle out beside the cut; a blow on it, or the cut growing over it, moves it along the lip
+	if (CurrentHealth <= 0 || SparkAt.IsZero() || bSpark || IsSparkCutAway())
 	{
-		const FVector ToChopper = GetActorTransform().InverseTransformPosition(Chopper->GetActorLocation()).GetSafeNormal2D();
-		bBehind = FVector::DotProduct(SparkAt.GetSafeNormal2D(), ToChopper) < 0.2f;
-	}
-	if (CurrentHealth <= 0 || SparkAt.IsZero() || bSpark || bBehind)
-	{
-		PlaceSpark(Chopper); // a felled tree has none
+		PlaceSpark(); // a felled tree has none
 	}
 
 	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
@@ -1282,7 +1276,29 @@ void AChoppableTree::AddScar(const FVector& ImpactPoint)
 
 // ---------------------------------------------------------------- the sparkle (picked by the server, shown to everyone)
 
-void AChoppableTree::PlaceSpark(const ACH_Prisoner* Chopper)
+void AChoppableTree::CutLips(float YawFromCut, float& OutLow, float& OutHigh) const
+{
+	// the same wedge BuildCut draws, seen on the bark this far round from its middle
+	const float DepthCm = CutRadius * (0.24f + 1.12f * FMath::Min(GetNotchDepth(), BreakDepth));
+	const float Open = FMath::Max(0.f, CutRadius * FMath::Cos(FMath::DegreesToRadians(YawFromCut)) - (CutRadius - DepthCm));
+	OutLow = -CutTanL * Open;
+	OutHigh = CutTanU * Open;
+}
+
+bool AChoppableTree::IsSparkCutAway()
+{
+	if (SparkAt.IsZero() || !MeasureTrunk())
+	{
+		return false;
+	}
+	const FVector Rel = TreeRest().InverseTransformPosition(SparkAt) - CutCentre;
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, CutFront);
+	float Low, High;
+	CutLips(FMath::RadiansToDegrees(FMath::Atan2(static_cast<float>(FVector::DotProduct(Rel, Side)), static_cast<float>(FVector::DotProduct(Rel, CutFront)))), Low, High);
+	return Rel.Z > Low - 1.5f && Rel.Z < High + 1.5f;
+}
+
+void AChoppableTree::PlaceSpark()
 {
 	if (!HasAuthority())
 	{
@@ -1290,33 +1306,39 @@ void AChoppableTree::PlaceSpark(const ACH_Prisoner* Chopper)
 	}
 	const FVector Old = SparkAt;
 	SparkAt = FVector::ZeroVector;
-	if (Chopper && TreeState == ETreeState::Standing && CurrentHealth > 0 && TreeMesh)
+	if (TreeState == ETreeState::Standing && CurrentHealth > 0 && TreeMesh && MeasureTrunk())
 	{
-		const FTransform& Actor = GetActorTransform();
-		const FVector Eye = Actor.InverseTransformPosition(Chopper->GetPawnViewLocation());
-		const float Yaw0 = FMath::RadiansToDegrees(FMath::Atan2(Eye.Y, Eye.X));
+		// It stays on the bark right at the lip of the cut, so it never leaves the place of the first blow
 		const FTransform Rest = TreeRest();
 		const FTrunkQuery Trunk(TreeMesh);
-		for (int32 Try = 0; Try < 24 && SparkAt.IsZero(); ++Try)
+		const float MaxYaw = FMath::RadiansToDegrees(FMath::Min(SparkSideCm / FMath::Max(CutRadius, 1.f), 0.6f));
+		float BestHop = -1.f;
+		for (int32 Try = 0; Try < 10; ++Try)
 		{
-			const float Yaw = Yaw0 + FMath::FRandRange(-42.f, 42.f);
-			const float Height = FMath::FRandRange(FMath::Max(35.f, static_cast<float>(Eye.Z) - 115.f), FMath::Max(60.f, static_cast<float>(Eye.Z) + 8.f));
-			// not in the hole that is already cut there
-			if (FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw, NotchYaw)) < 85.f && Height > NotchHeight - 14.f && Height < NotchHeight + 34.f)
-			{
-				continue;
-			}
-			const FVector Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)), 0.f);
-			const FVector Axis(0.f, 0.f, Height);
+			const float Yaw = FMath::FRandRange(-MaxYaw, MaxYaw);
+			float Low, High;
+			CutLips(Yaw, Low, High);
+			// above the cut only while that is still close by
+			const bool bAbove = High < 9.f && FMath::RandBool();
+			const float Gap = FMath::FRandRange(3.5f, 6.f);
+			const FVector Dir = CutFront.RotateAngleAxis(Yaw, FVector::UpVector);
+			const FVector Axis = CutCentre + FVector(0.f, 0.f, bAbove ? High + Gap : Low - Gap);
 			FVector At, Normal;
-			if (!Trunk.Ray(Rest.InverseTransformPosition(Axis + Dir * 200.f), Rest.InverseTransformPosition(Axis - Dir * 40.f), At, &Normal))
+			if (!Trunk.Ray(Axis + Dir * (CutRadius * 2.f + 40.f), Axis, At, &Normal))
 			{
 				continue;
 			}
 			const FVector Found = Rest.TransformPosition(At) + Rest.TransformVectorNoScale(Normal) * 1.5f;
-			if (Old.IsZero() || FVector::DistSquared(Found, Old) > FMath::Square(26.f))
+			// a short hop, but one that is seen
+			const float Hop = Old.IsZero() ? 100.f : static_cast<float>(FVector::Dist(Found, Old));
+			if (Hop > BestHop)
 			{
+				BestHop = Hop;
 				SparkAt = Found;
+			}
+			if (Hop >= 9.f)
+			{
+				break;
 			}
 		}
 	}
@@ -1559,7 +1581,7 @@ FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, fl
 			FTrunkQuery(TreeMesh).Ray(Axis + D * 150.f, Axis, At);
 			return Rest.TransformPosition(At + D * 1.5f);
 		};
-		SparkAt = Bark(48.f, 14.f);
+		PlaceSpark();
 		AddScar(GetActorTransform().TransformPosition(Bark(39.f, -24.f)));
 		AddScar(GetActorTransform().TransformPosition(Bark(-26.f, 12.f)));
 		FRYTreeDebrisThrow D;

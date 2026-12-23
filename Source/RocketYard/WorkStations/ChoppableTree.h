@@ -200,6 +200,9 @@ public:
 	int32 SparkBlows = 2;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	float SparkRadius = 9.f;
+	/** G-71: how far to either side of the first blow it may stand (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float SparkSideCm = 10.f;
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	float SparkSizeCm = 6.f;
 
@@ -271,7 +274,11 @@ private:
 	UFUNCTION()
 	void OnRep_Spark();
 	/** Server: a new point on the bark the chopper sees (none when the tree is down) */
-	void PlaceSpark(const ACH_Prisoner* Chopper);
+	void PlaceSpark();
+	/** Is the bark under the sparkle gone? */
+	bool IsSparkCutAway();
+	/** Where the lips of the drawn cut are on the bark, above and below its middle (cm) */
+	void CutLips(float YawFromCut, float& OutLow, float& OutHigh) const;
 	bool IsSparkHit(const FVector& ImpactPoint, const FVector& SwingDir) const;
 	void UpdateSparkVisual();
 	UPROPERTY(Transient)
