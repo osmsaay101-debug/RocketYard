@@ -370,7 +370,7 @@ void AMineShaftFloorModule::Interact_Implementation(AController* Interactor)
 		{
 			if (PC)
 			{
-				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ahsap parca takmak icin sepetinde 1 ODUN olmali! (Ormandan kes)")), ENotifySeverity::Warning);
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Ahsap parca takmak icin elinde ya da yaninda 1 ODUN olmali! (Ormandan kes)")), ENotifySeverity::Warning);
 			}
 			return;
 		}

@@ -163,6 +163,12 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
 	void Server_GutFishFromSlot(int32 FromSlot);
 
+	/** G-89, server: what comes out of a fish: meat and fat as pieces, now and then a pearl into the hidden pocket */
+	void GiveFishInside();
+
+	/** G-89: goods are pieces in the world. From this far (cm) CountItem and TakeItem reach those that lie round the owner */
+	static constexpr float GoodsReach = 300.f;
+
 	/** G-76: it would find a place in the bag and not fall to the floor */
 	bool HasRoomFor(const FInventoryItemData& Item) const;
 

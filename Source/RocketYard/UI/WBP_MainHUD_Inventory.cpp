@@ -47,6 +47,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	// --- UPPER SECTION: SEPET / LEGAL (4x3 real painted T_UI_IB_SlotIdle tiles) ---
 	UOverlay* LegalHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("LegalHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, LegalHdrOv, 6.f);
+	LegalHdrOv->SetVisibility(ESlateVisibility::Collapsed); // G-89: goods are pieces in the world, the bag holds none
 	UImage* LegalHdrBg = MakeTexImage(WidgetTree, TEXT("LegalHdrBg"), Tex_IB_HeaderSteel, FVector2D(348.f, 36.f));
 	if (UOverlaySlot* S = LegalHdrOv->AddChildToOverlay(LegalHdrBg))
 	{
@@ -65,6 +66,7 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	UUniformGridPanel* LegalGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("LegalGrid"));
 	LegalGrid->SetSlotPadding(FMargin(4.f));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, LegalGrid, 8.f, HAlign_Center);
+	LegalGrid->SetVisibility(ESlateVisibility::Collapsed);
 
 	for (int32 i = 0; i < UCOMP_PrisonerStash::MaxLegalSlots; ++i)
 	{

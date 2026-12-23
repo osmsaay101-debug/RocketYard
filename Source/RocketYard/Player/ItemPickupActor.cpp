@@ -1,4 +1,5 @@
 #include "Player/ItemPickupActor.h"
+#include "WorkStations/CaveOddity.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
@@ -122,6 +123,19 @@ void AItemPickupActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 
 void AItemPickupActor::InitDroppedItem(const FInventoryItemData& InItem, bool bInIsContraband, const FVector& TossVelocity)
 {
+	if (HasAuthority() && !bInIsContraband && ACaveOddity::IsGoods(InItem))
+	{
+		// G-89: goods lie about as pieces
+		FInventoryItemData One = InItem;
+		One.Quantity = 1;
+		const int32 Pieces = InItem.Quantity > 8 ? 1 : FMath::Max(1, InItem.Quantity);
+		for (int32 i = 0; i < Pieces; ++i)
+		{
+			ACaveOddity::PopGoods(GetWorld(), Pieces == 1 ? InItem : One, GetActorLocation() + FVector(0.0, 0.0, i * 24.0), TossVelocity);
+		}
+		Destroy();
+		return;
+	}
 	ItemData = InItem;
 	ItemData.SlotIndex = -1;
 	bIsContraband = bInIsContraband;

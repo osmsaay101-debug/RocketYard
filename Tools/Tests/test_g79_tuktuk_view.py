@@ -38,7 +38,7 @@ def call(k, fn):
 
 def s_start():
     tuk(0).debug_put(V(-1700, -6200, 700), 95)                      # flat, open road
-    for iid, n in (("Wood", 24), ("Corn", 16), ("Fish", 12), ("Stone", 8), ("Tallow", 4)):
+    for iid, n in (("Wood", 12), ("Hay", 10), ("Fish", 6), ("Stone", 5)):
         tuk(0).debug_load(iid, n)
 
 

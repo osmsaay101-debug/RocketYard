@@ -432,10 +432,11 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 			FishItem.Quantity += 1;
 		}
 		LastFishGiven = FishItem.Quantity;
+		Holder->ClearHeldFloppingFish(this); // G-89: the hands are free for the fish that lies still now
 		Stash->AddLegalItem(FishItem);
 		if (PC)
 		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s sepete girdi!"), FishItem.Quantity, *FishItem.DisplayName.ToString())
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d %s tuttun!"), FishItem.Quantity, *FishItem.DisplayName.ToString())
 				+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(1, Partner) : FString())), ENotifySeverity::Success);
 		}
 	}

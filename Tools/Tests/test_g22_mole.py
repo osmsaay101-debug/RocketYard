@@ -74,7 +74,7 @@ def purple(k):
 
 
 def hay(k):
-    return count(k, "legal_basket", "Hay")
+    return stash(k).count_item(False, "Hay")  # G-89: in his hands or lying round him
 
 
 def give(k, n_purple, n_hay):
@@ -203,7 +203,7 @@ def c_world():
         T.check("%s: the [E] trace hits it" % T.side(k), trace_hits(k))
         T.check("%s: the prompt" % T.side(k), "Kostebegi Yakala" in str(live(k)[0].get_interact_prompt()), str(live(k)[0].get_interact_prompt()))
     T.check("it stays near the victim", S["far"] < 260, "%.0f cm" % S["far"])
-    T.check("nothing holds the victim", spawn(1).get_tactile_component().get_active_station() is None and not spawn(1).is_tased())
+    T.check("nothing holds the victim", spawn(1).get_tactile_component().get_active_station() is None and not spawn(1).get_editor_property("is_tased"))
     p = S["mole"].get_visual_location()
     T.capture(0, p + V(-330, -260, 240), p + V(0, 0, 40), "mole_seen_by_the_host")
 
@@ -236,7 +236,7 @@ def c_far():
 
 def c_helped():
     c_caught("the host caught it")
-    T.check("the host got nothing of it", (purple(0), hay(0)) == S["host_had"])
+    T.check("the host got nothing of it", purple(0) == S["host_had"][0] and spawn(0).get_carry_component().get_carried_actor() is None)  # G-89: the corn lies on the ground now
 
 
 # ---------------------------------------------------------------- 4) nobody catches it

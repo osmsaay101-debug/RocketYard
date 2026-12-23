@@ -40,13 +40,6 @@ namespace
 		return State ? State->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
 	}
 
-	/** Would AddLegalItem keep a plain item of this kind (else it drops it on the ground) */
-	bool BasketHasRoom(const UCOMP_PrisonerStash* Stash, FName ItemId)
-	{
-		return Stash && (Stash->LegalBasket.Num() < UCOMP_PrisonerStash::MaxLegalSlots
-			|| Stash->LegalBasket.ContainsByPredicate([ItemId](const FInventoryItemData& I) { return I.ItemId == ItemId && I.HiddenContrabandId.IsNone(); }));
-	}
-
 	void GiveMetal(UCOMP_PrisonerStash* Stash, APC_PrisonerController* PC, int32 Count)
 	{
 		FInventoryItemData MetalItem;
@@ -671,11 +664,6 @@ void ASmeltingFurnace::Interact_Implementation(AController* Interactor)
 	// 1) Metal that waits here is taken first, all of it
 	if (ReadyMetalSupports > 0)
 	{
-		if (!BasketHasRoom(Stash, MetalSupportId))
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sepet dolu! Metal Destek ocakta bekliyor, yer acinca [E] ile al.")), ENotifySeverity::Warning);
-			return;
-		}
 		const int32 Taken = ReadyMetalSupports;
 		SetReadyMetal(0);
 		GiveMetal(Stash, PC, Taken);
@@ -727,7 +715,7 @@ void ASmeltingFurnace::ServerFinishSmelt()
 	QueuedIronOre = OreOwners.Num();
 
 	UCOMP_PrisonerStash* Stash = FindStashNear(Loader, DeliverRange);
-	if (BasketHasRoom(Stash, MetalSupportId))
+	if (Stash)
 	{
 		GiveMetal(Stash, Loader, 1);
 	}
@@ -736,9 +724,7 @@ void ASmeltingFurnace::ServerFinishSmelt()
 		SetReadyMetal(ReadyMetalSupports + 1);
 		if (Loader)
 		{
-			Loader->Client_ShowStatusMessage(FText::FromString(Stash
-				? TEXT("Sepet dolu! Metal Destek ocakta bekliyor, yer acinca [E] ile al.")
-				: TEXT("Demir eridi, Metal Destek ocakta bekliyor. [E] ile al.")), ENotifySeverity::Warning);
+			Loader->Client_ShowStatusMessage(FText::FromString(TEXT("Demir eridi, Metal Destek ocakta bekliyor. [E] ile al.")), ENotifySeverity::Warning);
 		}
 	}
 	++SmeltsDone;

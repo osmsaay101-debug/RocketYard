@@ -22,6 +22,7 @@
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/CaveOddity.h"
 
 namespace
 {
@@ -32,6 +33,13 @@ namespace
 	const FVector HeadAxis = FVector(-0.34, 0.0, 1.0).GetSafeNormal();
 	const FVector HingeAt(-172.0, 0.0, 66.0);
 	constexpr double BedFloor = 66.0;
+	/** Behind this the bed begins */
+	constexpr double BedFrom = -14.0;
+	/** G-90: it rests on its side boards and the edge of the roof */
+	constexpr float OnSide = 82.f;
+	/** From here on the load slides off, and nobody holds on any more */
+	constexpr float LoadGoes = 38.f, RidersGo = 48.f;
+	constexpr float Gravity = 980.f;
 	/** The box that must not run into anything: above kerbs and roots, below the roof */
 	const FVector HullAt(-12.0, 0.0, 98.0);
 	const FVector HullHalf(158.0, 70.0, 44.0);
@@ -106,16 +114,6 @@ ATuktuk::ATuktuk()
 		C->SetRelativeLocation(SeatAt[i]);
 		Seats.Add(C);
 	}
-	for (int32 i = 0; i < MaxPieces; ++i)
-	{
-		UStaticMeshComponent* C = Part(*FString::Printf(TEXT("Piece_%d"), i), nullptr, RootScene, FVector::ZeroVector);
-		C->SetVisibility(false);
-		Pieces.Add(C);
-	}
-	for (const TCHAR* Name : { TEXT("Load_Log"), TEXT("Load_Corn"), TEXT("Load_Fish"), TEXT("Load_Stone"), TEXT("Load_Crate") }) // ETuktukGoods
-	{
-		GoodsMeshes.Add(Mesh(Name));
-	}
 
 	HeadLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadLight"));
 	HeadLight->SetupAttachment(RootScene);
@@ -156,15 +154,12 @@ ATuktuk::ATuktuk()
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> TableFinder(TEXT("/Game/Data/DT_Tuktuk.DT_Tuktuk"));
 	Table = TableFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UDataTable> GoodsFinder(TEXT("/Game/Data/DT_TuktukGoods.DT_TuktukGoods"));
-	GoodsTable = GoodsFinder.Object;
 }
 
 void ATuktuk::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ATuktuk, Motion);
-	DOREPLIFETIME(ATuktuk, Load);
 }
 
 const FTuktukRow& ATuktuk::Settings() const
@@ -199,7 +194,6 @@ void ATuktuk::BeginPlay()
 	{
 		DebugPut(GetActorLocation(), GetActorRotation().Yaw);
 	}
-	ShowLoad();
 }
 
 void ATuktuk::DebugPut(FVector Where, float Yaw)
@@ -214,6 +208,7 @@ void ATuktuk::DebugPut(FVector Where, float Yaw)
 	Settle(Now_, 0.f, true);
 	bPlaced = true;
 	StillFor = 0.f;
+	bThrown = bLanded = false;
 	Send(true);
 	Show(0.f);
 }
@@ -224,6 +219,8 @@ void ATuktuk::Send(bool bNow)
 	Motion.Rot = Now_.Rot.Rotator();
 	Motion.Speed = Now_.Speed;
 	Motion.Steer = Now_.Steer;
+	Motion.Tip = Now_.Tip;
+	Motion.Stand = Now_.Stand;
 	Motion.Time = ServerTime();
 	Motion.WishId = LastWishId;
 	Motion.SinceWish = static_cast<float>(FMath::Clamp(GetWorld()->GetTimeSeconds() - WishAt, 0.0, 1.0));
@@ -285,7 +282,7 @@ bool ATuktuk::LooksAtBed(const ACH_Prisoner* Who, bool& bOutBed) const
 	{
 		return false;
 	}
-	bOutBed = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).X < -14.0;
+	bOutBed = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).X < BedFrom;
 	return true;
 }
 
@@ -298,21 +295,21 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	if (bBed)
+	if (Now_.Stand != ETuktukStand::Wheels)
 	{
-		if (FMath::Abs(Now_.Speed) > 60.f)
+		if (Now_.Stand == ETuktukStand::Down && FMath::Abs(Now_.Tip) >= OnSide)
 		{
-			Tell(Who, TEXT("Once tuktuk dursun."), ENotifySeverity::Warning);
-		}
-		else if (HasGoods(Who))
-		{
-			PutOn(Who);
-		}
-		else if (!TakeOff(Who))
-		{
-			Tell(Who, TEXT("Sepetinde yuk yok, kasa da bos."), ENotifySeverity::Info);
+			ThrowLoad(); // what was put on its side meanwhile
+			Now_.Stand = ETuktukStand::Raising;
+			Now_.TipSpeed = 0.f;
+			StillFor = 0.f;
+			Tell(Who, TEXT("Tuktuku kaldirdin. Virajda yavasla!"), ENotifySeverity::Success);
 		}
 		return;
+	}
+	if (bBed)
+	{
+		return; // the pieces on it are taken one by one
 	}
 	if (FMath::Abs(Now_.Speed) > 200.f)
 	{
@@ -361,12 +358,18 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 	}
 	const bool bDriver = IsDriver(Rider);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukOff), false, Rider);
-	FVector Best = GetActorTransform().TransformPosition(FVector(31.0, 0.0, 310.0)); // on the roof if it is walled in
-	const double First = bDriver ? -1.0 : 1.0;
+	const FTransform Level(Now_.Rot, Now_.At); // without the lean of G-90
+	FVector Best = Level.TransformPosition(FVector(31.0, 0.0, 310.0)); // on the roof if it is walled in
+	const bool bFalling = Now_.Stand == ETuktukStand::Down;
+	const double First = bFalling ? (Now_.Tip > 0.f ? 1.0 : -1.0) : bDriver ? -1.0 : 1.0; // never where it comes down
 	const FVector Spots[] = { FVector(40.0, First * 125.0, 0.0), FVector(40.0, -First * 125.0, 0.0), FVector(-235.0, 0.0, 0.0), FVector(215.0, 0.0, 0.0) };
 	for (const FVector& Spot : Spots)
 	{
-		const FVector Beside = GetActorTransform().TransformPosition(Spot);
+		if (bFalling && Spot.Y * First < 0.0)
+		{
+			continue;
+		}
+		const FVector Beside = Level.TransformPosition(Spot);
 		FHitResult Ground;
 		if (!GetWorld()->LineTraceSingleByChannel(Ground, Beside + FVector(0.0, 0.0, 120.0), Beside - FVector(0.0, 0.0, 150.0), ECC_Pawn, Params))
 		{
@@ -379,7 +382,7 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 			break;
 		}
 	}
-	const FVector Going = Now_.Rot.GetForwardVector() * Now_.Speed * 0.6;
+	const FVector Going = Now_.Rot.GetForwardVector() * Now_.Speed * 0.6 + (bFalling ? Now_.Rot.GetRightVector() * First * 180.0 + FVector(0.0, 0.0, 240.0) : FVector::ZeroVector);
 	Rider->LeaveSeat();
 	Rider->SetActorLocation(Best, false, nullptr, ETeleportType::TeleportPhysics);
 	Rider->GetCharacterMovement()->StopMovementImmediately();
@@ -517,7 +520,12 @@ float ATuktuk::Step(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, float
 float ATuktuk::SubStep(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, float Dt) const
 {
 	const FTuktukRow& Set = Settings();
-	const float Top = Set.MaxSpeed * FMath::Lerp(1.f, Set.FullLoadPace, FMath::Clamp(static_cast<float>(CountLoad()) / FMath::Max(1, Set.Capacity), 0.f, 1.f));
+	const float Top = Set.MaxSpeed * FMath::Lerp(1.f, Set.FullLoadPace, Full);
+	if (S.Stand != ETuktukStand::Wheels)
+	{
+		Gas = Turn = 0.f; // it slides to a stop
+		bHandBrake = true;
+	}
 	if (S.bGrounded)
 	{
 		if (bHandBrake)
@@ -598,7 +606,110 @@ float ATuktuk::SubStep(FTuktukSim& S, float Gas, float Turn, bool bHandBrake, fl
 		}
 	}
 	Settle(S, Dt, false);
+	Lean(S, Dt);
 	return Bang;
+}
+
+void ATuktuk::Lean(FTuktukSim& S, float Dt) const
+{
+	const FTuktukRow& Set = Settings();
+	if (S.Stand == ETuktukStand::Raising)
+	{
+		S.Tip = FMath::FInterpConstantTo(S.Tip, 0.f, Dt, 95.f);
+		S.Stand = S.Tip == 0.f ? ETuktukStand::Wheels : S.Stand;
+		return;
+	}
+	if (S.Stand == ETuktukStand::Down)
+	{
+		const float Way = S.Tip < 0.f ? -1.f : 1.f;
+		S.TipSpeed = FMath::Abs(S.Tip) >= OnSide ? 0.f : S.TipSpeed + Way * 420.f * Dt;
+		S.Tip = FMath::Clamp(S.Tip + S.TipSpeed * Dt, -OnSide, OnSide);
+		return;
+	}
+	// The bend pulls outwards, a slope downhill; the weight holds against it until the wheel is over the edge
+	const float Limit = FMath::Max(100.f, FMath::Lerp(Set.TipLimit, Set.TipLimitFull, Full));
+	const float Edge = FMath::RadiansToDegrees(FMath::Atan(Limit / Gravity));
+	float Pull = S.bGrounded ? FMath::Square(S.Speed) * FMath::Tan(FMath::DegreesToRadians(S.Steer)) / static_cast<float>(WheelBase) : 0.f;
+	if (FMath::Abs(S.Speed) > 200.f)
+	{
+		Pull += static_cast<float>(S.Rot.GetRightVector().Z) * Gravity * 0.5f;
+	}
+	const float Way = S.Tip != 0.f ? FMath::Sign(S.Tip) : FMath::Sign(Pull);
+	const float Angle = FMath::DegreesToRadians(FMath::Abs(S.Tip));
+	const float Over = Pull * Way * FMath::Cos(Angle) - (Limit * FMath::Cos(Angle) - Gravity * FMath::Sin(Angle));
+	if (S.Tip == 0.f && Over <= 0.f)
+	{
+		S.TipSpeed = 0.f;
+		return;
+	}
+	S.TipSpeed += Way * Over * Set.TipQuick * Dt;
+	S.Tip += S.TipSpeed * Dt;
+	if (S.Tip * Way <= 0.f)
+	{
+		S.Tip = S.TipSpeed = 0.f; // back on all wheels
+	}
+	else if (FMath::Abs(S.Tip) > Edge)
+	{
+		if (HasAuthority())
+		{
+			S.Stand = ETuktukStand::Down;
+		}
+		else
+		{
+			S.Tip = Way * Edge; // whether it falls is the server's word
+			S.TipSpeed = 0.f;
+		}
+	}
+}
+
+FTransform ATuktuk::PlaceOf(const FTuktukSim& S)
+{
+	const FTransform Level(S.Rot, S.At);
+	if (S.Tip == 0.f)
+	{
+		return Level;
+	}
+	const FVector Edge(0.0, S.Tip > 0.f ? -HalfTrack : HalfTrack, 0.0);
+	return FTransform(-Edge) * FTransform(FQuat(FVector::ForwardVector, FMath::DegreesToRadians(S.Tip)), Edge) * Level;
+}
+
+void ATuktuk::ThrowLoad()
+{
+	TArray<ACaveOddity*> On;
+	ACaveOddity::GoodsOn(this, On);
+	const FVector Out = Now_.Rot.GetRightVector() * (Now_.Tip > 0.f ? -1.0 : 1.0);
+	for (ACaveOddity* Piece : On)
+	{
+		Piece->Spill(Now_.Rot.GetForwardVector() * Now_.Speed * 0.8 + Out * FMath::FRandRange(120.0, 280.0) + FVector(0.0, 0.0, FMath::FRandRange(40.0, 160.0)));
+	}
+}
+
+void ATuktuk::ServerTip()
+{
+	if (Now_.Stand != ETuktukStand::Down)
+	{
+		bThrown = bLanded = false;
+		return;
+	}
+	const float Far = FMath::Abs(Now_.Tip);
+	if (!bThrown && Far > LoadGoes)
+	{
+		bThrown = true;
+		ThrowLoad();
+	}
+	for (int32 i = 0; Far > RidersGo && i < NumSeats; ++i)
+	{
+		if (ACH_Prisoner* Rider = InSeat(i))
+		{
+			GetOff(Rider);
+			Tell(Rider, TEXT("Cok sert dondun, tuktuk devrildi! [E] ile kaldir."), ENotifySeverity::Danger);
+		}
+	}
+	if (!bLanded && Far >= OnSide)
+	{
+		bLanded = true;
+		Multicast_Bump(Now_.At + Now_.Rot.RotateVector(FVector(0.0, Now_.Tip > 0.f ? -120.0 : 120.0, 20.0)), 1.f);
+	}
 }
 
 void ATuktuk::ServerTick(float Dt)
@@ -623,12 +734,15 @@ void ATuktuk::ServerTick(float Dt)
 	{
 		Wish = FVector2D::ZeroVector; // the line is dead: let it roll out
 	}
-	StillFor = FMath::Abs(Now_.Speed) < 1.f && Now_.bGrounded && FMath::Abs(Now_.Steer) < 0.5f && Wish.IsNearlyZero() ? StillFor + Dt : 0.f;
+	StillFor = FMath::Abs(Now_.Speed) < 1.f && Now_.bGrounded && FMath::Abs(Now_.Steer) < 0.5f && Wish.IsNearlyZero()
+		&& Now_.Stand != ETuktukStand::Raising && (Now_.Stand == ETuktukStand::Down ? FMath::Abs(Now_.Tip) >= OnSide : Now_.Tip == 0.f) ? StillFor + Dt : 0.f;
 	if (StillFor > 0.6f)
 	{
 		return; // parked: costs nothing
 	}
+	Full = LoadShare();
 	const float Bang = Step(Now_, Wish.Y, Wish.X, !Driver, Dt);
+	ServerTip();
 	if (Bang > 220.f)
 	{
 		Multicast_Bump(Now_.At + Now_.Rot.RotateVector(FVector(140.0, 0.0, 70.0)), FMath::Clamp(Bang / 800.f, 0.2f, 1.f));
@@ -731,6 +845,11 @@ void ATuktuk::OnRep_Motion()
 		Now_.Speed = Motion.Speed;
 		Now_.Steer = Motion.Steer;
 	}
+	if (bWasDriving)
+	{
+		Now_.Stand = Motion.Stand;
+		Now_.Tip += (Motion.Tip - Now_.Tip) * (Motion.Stand == ETuktukStand::Wheels ? 0.1f : 0.5f);
+	}
 	if (!bWasDriving || Past.Num() < 2 || SentAt[Motion.WishId] <= 0.0)
 	{
 		return;
@@ -785,6 +904,7 @@ void ATuktuk::GuestDrive(float Dt)
 			Me->GetInteractionComponent()->Server_TuktukWish(WishId, static_cast<float>(Mine.Y), static_cast<float>(Mine.X));
 		}
 	}
+	Full = LoadShare();
 	Step(Now_, static_cast<float>(Mine.Y), static_cast<float>(Mine.X), false, Dt);
 	Past.Add({ Time, Now_.At, static_cast<float>(Now_.Rot.Rotator().Yaw), Now_.Speed });
 	while (Past.Num() > 2 && Time - Past[0].Time > 1.5)
@@ -807,6 +927,8 @@ void ATuktuk::GuestFollow(float Dt)
 	Now_.Rot = FQuat::Slerp(Now_.Rot, Goal, K).GetNormalized();
 	Now_.Speed = FMath::Lerp(Now_.Speed, Motion.Speed, K);
 	Now_.Steer = FMath::Lerp(Now_.Steer, Motion.Steer, K);
+	Now_.Tip = FMath::Abs(Now_.Tip - Motion.Tip) < 0.05f ? Motion.Tip : FMath::Lerp(Now_.Tip, Motion.Tip, K);
+	Now_.Stand = Motion.Stand;
 }
 
 void ATuktuk::Tick(float DeltaSeconds)
@@ -844,7 +966,7 @@ void ATuktuk::Tick(float DeltaSeconds)
 
 void ATuktuk::Show(float Dt)
 {
-	const FTransform At(Now_.Rot, Now_.At);
+	const FTransform At = PlaceOf(Now_);
 	if (!GetActorTransform().Equals(At, 0.01))
 	{
 		SetActorTransform(At);
@@ -939,91 +1061,65 @@ void ATuktuk::Multicast_Bump_Implementation(FVector_NetQuantize Loc, float Stren
 // The bed
 // ---------------------------------------------------------------------------------------------------------------------
 
-bool ATuktuk::IsGoods(const FInventoryItemData& Item)
-{
-	return Item.ItemId != NAME_None && Item.Category == EItemCategory::LegalQuota && Item.HiddenContrabandId == NAME_None;
-}
-
-bool ATuktuk::HasGoods(const ACH_Prisoner* Who) const
-{
-	const UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
-	return Stash && Stash->LegalBasket.ContainsByPredicate([](const FInventoryItemData& Item) { return IsGoods(Item); });
-}
-
 int32 ATuktuk::CountLoad() const
 {
-	int32 Sum = 0;
-	for (const FInventoryItemData& Item : Load)
-	{
-		Sum += Item.Quantity;
-	}
-	return Sum;
+	TArray<ACaveOddity*> On;
+	ACaveOddity::GoodsOn(this, On);
+	return On.Num();
 }
 
-bool ATuktuk::PutOn(ACH_Prisoner* Who)
+float ATuktuk::LoadShare() const
 {
-	UCOMP_PrisonerStash* Stash = Who->GetStashComponent();
-	const int32 Had = CountLoad();
-	int32 Room = Settings().Capacity - Had;
-	if (Room <= 0)
+	return FMath::Clamp(static_cast<float>(CountLoad()) / FMath::Max(1, Settings().Capacity), 0.f, 1.f);
+}
+
+bool ATuktuk::IsBedAt(const FVector& Point) const
+{
+	return Now_.Stand == ETuktukStand::Wheels && GetActorTransform().InverseTransformPosition(Point).X < BedFrom;
+}
+
+bool ATuktuk::FindRoom(const FVector& Half, const AActor* Ignore, FTransform& Out) const
+{
+	// Inside the boards: from the front wall to the gate, up to an arm's length above the floor
+	constexpr double Front = -26.0, Back = -168.0, Side = 65.0, High = 105.0, Gap = 1.0;
+	const FTransform Here = Bed->GetComponentTransform();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukRoom), false, Ignore);
+	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
-		Tell(Who, TEXT("Kasa dolu! Yuku kota kutusuna gotur."), ENotifySeverity::Warning);
-		return false;
+		Params.AddIgnoredActor(*It);
 	}
-	const TArray<FInventoryItemData> Bag = Stash->LegalBasket; // a copy: the bag changes meanwhile
-	for (const FInventoryItemData& Item : Bag)
+	double Lowest = High;
+	for (const bool bTurned : { false, true })
 	{
-		if (!IsGoods(Item) || Room <= 0)
+		const double A = (bTurned ? Half.Y : Half.X) + Gap, B = (bTurned ? Half.X : Half.Y) + Gap;
+		if (2.0 * A > Front - Back || B > Side)
 		{
 			continue;
 		}
-		const int32 Taken = Stash->TakeItem(false, Item.ItemId, FMath::Min(Room, FMath::Max(1, Item.Quantity)));
-		if (Taken <= 0)
+		const int32 Rows = FMath::FloorToInt((Front - Back) / (2.0 * A)), Files = FMath::Max(1, FMath::FloorToInt(Side / B));
+		const FQuat Rot = Here.GetRotation() * FRotator(0.f, bTurned ? 90.f : 0.f, 0.f).Quaternion();
+		for (int32 Row = 0; Row < Rows; ++Row)
 		{
-			continue;
+			for (int32 File = 0; File < Files; ++File)
+			{
+				const FVector Over(Front - A * (2 * Row + 1), (File - (Files - 1) * 0.5) * 2.0 * B, BedFloor + High + Half.Z);
+				const FVector From = Here.TransformPosition(Over), To = Here.TransformPosition(FVector(Over.X, Over.Y, BedFloor + Half.Z - 2.0));
+				FHitResult Down, Under;
+				if (!GetWorld()->SweepSingleByChannel(Down, From, To, Rot, ECC_WorldStatic, FCollisionShape::MakeBox(Half - FVector(0.4)), Params) || Down.bStartPenetrating)
+				{
+					continue;
+				}
+				const double Height = Here.InverseTransformPosition(Down.Location).Z - Half.Z - BedFloor;
+				// A little lower is no reason to leave the front
+				if (Height < Lowest - 3.0 && GetWorld()->LineTraceSingleByChannel(Under, Down.Location, Down.Location - Here.GetUnitAxis(EAxis::Z) * (Half.Z + 7.0), ECC_WorldStatic, Params))
+				{
+					Lowest = Height;
+					Out = FTransform(Rot, Down.Location);
+				}
+			}
 		}
-		Room -= Taken;
-		// The same goods of another worth stay apart, so that nobody loses or wins quota points on the way
-		FInventoryItemData* Same = Load.FindByPredicate([&Item](const FInventoryItemData& L) { return L.ItemId == Item.ItemId && L.QuotaValue == Item.QuotaValue && L.BaseValue == Item.BaseValue; });
-		if (!Same)
-		{
-			Same = &Load.Add_GetRef(Item);
-			Same->Quantity = 0;
-			Same->SlotIndex = -1;
-		}
-		Same->Quantity += Taken;
 	}
-	const int32 Put = CountLoad() - Had;
-	OnRep_Load();
-	ForceNetUpdate();
-	Tell(Who, FString::Printf(TEXT("Kasaya %d parca yuklendi (%d / %d)."), Put, Had + Put, Settings().Capacity), ENotifySeverity::Success);
-	return Put > 0;
-}
-
-bool ATuktuk::TakeOff(ACH_Prisoner* Who)
-{
-	if (Load.Num() == 0)
-	{
-		return false;
-	}
-	FInventoryItemData Item = Load.Last();
-	if (!Who->GetStashComponent()->HasRoomFor(Item))
-	{
-		Tell(Who, TEXT("Sepetinde yer yok."), ENotifySeverity::Warning);
-		return true;
-	}
-	const int32 Count = FMath::Min(Item.Quantity, FMath::Max(1, Settings().TakeBack));
-	Load.Last().Quantity -= Count;
-	if (Load.Last().Quantity <= 0)
-	{
-		Load.Pop();
-	}
-	Item.Quantity = Count;
-	Who->GetStashComponent()->AddLegalItem(Item);
-	OnRep_Load();
-	ForceNetUpdate();
-	Tell(Who, FString::Printf(TEXT("Kasadan %d %s alindi."), Count, *Item.DisplayName.ToString()), ENotifySeverity::Info);
-	return true;
+	return Lowest < High;
 }
 
 int32 ATuktuk::DeliverTo(const AActor* Box)
@@ -1033,28 +1129,12 @@ int32 ATuktuk::DeliverTo(const AActor* Box)
 	{
 		return 0;
 	}
+	TArray<ACaveOddity*> On;
+	ACaveOddity::GoodsOn(this, On);
 	int32 Points = 0;
-	for (int32 i = Load.Num() - 1; i >= 0; --i)
+	for (int32 i = On.Num() - 1; i >= 0; --i) // the last one put on lies on top
 	{
-		const int32 Wanted = GM->GetRemainingQuota(Load[i].ItemId);
-		if (Wanted <= 0)
-		{
-			continue;
-		}
-		const int32 Each = FMath::Max(1, Load[i].QuotaValue);
-		const int32 Count = FMath::Min(Load[i].Quantity, FMath::DivideAndRoundUp(Wanted, Each));
-		GM->AddResourceToQuota(Load[i].ItemId, Count * Each);
-		Points += Count * Each;
-		Load[i].Quantity -= Count;
-		if (Load[i].Quantity <= 0)
-		{
-			Load.RemoveAt(i);
-		}
-	}
-	if (Points > 0)
-	{
-		OnRep_Load();
-		ForceNetUpdate();
+		Points += On[i]->DeliverQuota(GM);
 	}
 	return Points;
 }
@@ -1065,19 +1145,29 @@ void ATuktuk::SetLoad(const TArray<FInventoryItemData>& InLoad)
 	{
 		return;
 	}
-	Load.Reset();
-	int32 Room = Settings().Capacity;
-	for (FInventoryItemData Item : InLoad)
+	int32 Room = Settings().Capacity - CountLoad();
+	for (const FInventoryItemData& Item : InLoad)
 	{
-		Item.Quantity = FMath::Min(Item.Quantity, Room);
-		if (IsGoods(Item) && Item.Quantity > 0)
+		// One by one as long as there is room; the rest of it comes in one crate, so that nothing is lost
+		int32 Left = ACaveOddity::IsGoods(Item) ? FMath::Max(1, Item.Quantity) : 0;
+		while (Left > 0)
 		{
-			Room -= Item.Quantity;
-			Load.Add(Item);
+			FInventoryItemData Part = Item;
+			Part.Quantity = Room > 6 ? 1 : Left;
+			ACaveOddity* Piece = ACaveOddity::PopGoods(GetWorld(), Part, GetActorTransform().TransformPosition(FVector(-96.0, 0.0, 220.0)), FVector::ZeroVector);
+			if (!Piece)
+			{
+				break;
+			}
+			Left -= Part.Quantity;
+			--Room;
+			FTransform At;
+			if (FindRoom(Piece->GetHalfSize(), Piece, At))
+			{
+				Piece->LayDown(At, Bed);
+			}
 		}
 	}
-	OnRep_Load();
-	ForceNetUpdate();
 }
 
 void ATuktuk::DebugLoad(FName ItemId, int32 Count)
@@ -1087,91 +1177,7 @@ void ATuktuk::DebugLoad(FName ItemId, int32 Count)
 	Item.DisplayName = FText::FromName(ItemId);
 	Item.QuotaValue = 1;
 	Item.Quantity = Count;
-	TArray<FInventoryItemData> More = Load;
-	More.Add(Item);
-	SetLoad(More);
-}
-
-void ATuktuk::OnRep_Load()
-{
-	ShowLoad();
-	if (HasActorBegunPlay() && URYTactileFX::ShowsCosmetics(this))
-	{
-		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, GetActorTransform().TransformPosition(FVector(-96.0, 0.0, BedFloor)), 0.5f, FMath::FRandRange(1.0f, 1.2f));
-	}
-}
-
-void ATuktuk::ShowLoad()
-{
-	// Logs lie on the right half, crates and baskets stand in three places on the left one, crates two high
-	static const FVector LogAt[] = { FVector(-96, 50, 9.5), FVector(-96, 31, 9.2), FVector(-96, 12, 9.6), FVector(-96, 41, 25), FVector(-96, 21, 25.2), FVector(-96, 31, 40.5) };
-	static const double StandX[] = { -50.0, -97.0, -144.0 };
-	const FTuktukGoodsRow Plain;
-	int32 Logs = 0, Next = 0;
-	TArray<ETuktukGoods> Standing;
-	for (const FInventoryItemData& Item : Load)
-	{
-		const FTuktukGoodsRow* Row = GoodsTable ? GoodsTable->FindRow<FTuktukGoodsRow>(Item.ItemId, TEXT("Tuktuk"), false) : nullptr;
-		if (!Row && GoodsTable)
-		{
-			Row = GoodsTable->FindRow<FTuktukGoodsRow>(TEXT("Other"), TEXT("Tuktuk"), false);
-		}
-		const FTuktukGoodsRow& Look = Row ? *Row : Plain;
-		const int32 Count = FMath::DivideAndRoundUp(Item.Quantity, FMath::Max(1, Look.PerPiece));
-		if (Look.Look == ETuktukGoods::Log)
-		{
-			Logs = FMath::Min(Logs + Count, static_cast<int32>(UE_ARRAY_COUNT(LogAt)));
-		}
-		else
-		{
-			for (int32 i = 0; i < FMath::Min(Count, 6); ++i)
-			{
-				Standing.Add(Look.Look);
-			}
-		}
-	}
-	// Baskets go on top: nothing stands on corn. Every kind is seen before the second one of a kind
-	Standing.StableSort([](ETuktukGoods A, ETuktukGoods B) { return (A == ETuktukGoods::Corn) < (B == ETuktukGoods::Corn); });
-	auto Place = [this, &Next](ETuktukGoods Kind, const FVector& At, float Yaw)
-	{
-		UStaticMeshComponent* C = Pieces.IsValidIndex(Next) ? Pieces[Next++].Get() : nullptr;
-		if (C)
-		{
-			C->SetStaticMesh(GoodsMeshes[static_cast<int32>(Kind)]);
-			C->SetRelativeLocationAndRotation(At + FVector(0.0, 0.0, BedFloor), FRotator(0.f, Yaw, 0.f));
-			C->SetVisibility(true);
-		}
-	};
-	for (int32 i = 0; i < Logs; ++i)
-	{
-		Place(ETuktukGoods::Log, LogAt[i], i % 2 ? 180.f : 0.f);
-	}
-	bool bCorn[3] = {};
-	double Height[3] = {};
-	int32 Shown = 0;
-	for (const ETuktukGoods Kind : Standing)
-	{
-		int32 Spot = INDEX_NONE;
-		for (int32 i = 0; i < 6 && Spot == INDEX_NONE; ++i)
-		{
-			const int32 Try = i % 3;
-			if (!bCorn[Try] && (i < 3 ? Height[Try] == 0.0 : Height[Try] < 30.0))
-			{
-				Spot = Try;
-			}
-		}
-		if (Spot == INDEX_NONE || ++Shown > 6)
-		{
-			break;
-		}
-		Place(Kind, FVector(StandX[Spot], -37.0, Height[Spot]), Shown % 2 ? 3.f : -4.f);
-		bCorn[Spot] = Kind == ETuktukGoods::Corn;
-		Height[Spot] += 27.0;
-	}
-	for (; Next < Pieces.Num(); ++Next)
-	{
-		Pieces[Next]->SetVisibility(false);
-	}
+	SetLoad({ Item });
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -1180,8 +1186,7 @@ void ATuktuk::ShowLoad()
 
 ERYHandGesture ATuktuk::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
 {
-	const bool bBed = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).X < -14.0;
-	return !bBed ? ERYHandGesture::None : HasGoods(Cast<ACH_Prisoner>(Who)) ? ERYHandGesture::Give : ERYHandGesture::Grab;
+	return Now_.Stand == ETuktukStand::Down ? ERYHandGesture::Push : ERYHandGesture::None;
 }
 
 FText ATuktuk::GetInteractPrompt_Implementation() const
@@ -1192,14 +1197,13 @@ FText ATuktuk::GetInteractPrompt_Implementation() const
 	{
 		return FText::GetEmpty();
 	}
+	if (Now_.Stand != ETuktukStand::Wheels)
+	{
+		return FMath::Abs(Now_.Tip) >= OnSide ? FText::FromString(TEXT("[E] Tuktuku Kaldir")) : FText::GetEmpty();
+	}
 	if (bBed)
 	{
-		const int32 Have = CountLoad();
-		if (HasGoods(Me))
-		{
-			return FText::FromString(FString::Printf(TEXT("[E] Yuku Kasaya Koy (%d / %d)"), Have, Settings().Capacity));
-		}
-		return FText::FromString(Have > 0 ? FString::Printf(TEXT("[E] Kasadan Al: %s   (%d / %d)"), *Load.Last().DisplayName.ToString(), Have, Settings().Capacity) : FString(TEXT("Kasa Bos")));
+		return FText::FromString(FString::Printf(TEXT("Kasa (%d / %d)"), CountLoad(), Settings().Capacity));
 	}
 	return FText::FromString(!InSeat(0) ? TEXT("[E] Tuktuku Sur") : !InSeat(1) ? TEXT("[E] Yanina Otur") : TEXT("Koltuklar Dolu"));
 }

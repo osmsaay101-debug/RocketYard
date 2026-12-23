@@ -27,6 +27,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Core/PS_Prisoner.h"
 #include "Core/RY_SaveGame.h"
+#include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
 #include "Core/RY_SaveSubsystem.h"
 #include "Engine/GameInstance.h"
@@ -291,10 +292,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 		Rec.OfflineSince = 0.0;
 		Save->Players.Add(Rec);
 	}
-	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
-	{
-		Save->TuktukLoad = It->GetLoad();
-	}
+	ACaveOddity::SaveGoods(GetWorld(), Save->Goods);
 	const bool bOk = Saves->WriteSave(Save);
 	UE_LOG(LogTemp, Log, TEXT("RY save: day %d, vault $%d, rocket %d, %d prisoners -> %s"), Save->Day, Save->SharedVaultCoins,
 		Save->RocketPartsBuilt, Save->Players.Num(), bOk ? TEXT("written") : TEXT("FAILED"));
@@ -322,6 +320,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	{
 		It->SetLoad(PendingLoad->TuktukLoad);
 	}
+	ACaveOddity::LoadGoods(GetWorld(), PendingLoad->Goods);
 	InitializeDailyQuotas();
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
 	ApplyEnergyCut();

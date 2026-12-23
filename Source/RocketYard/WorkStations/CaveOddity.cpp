@@ -34,6 +34,8 @@
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/OddityLocal.h"
+#include "WorkStations/Tuktuk.h"
 
 namespace OddLocal
 {
@@ -49,12 +51,13 @@ namespace OddLocal
 	const FName StoneRow(TEXT("LootStone")), FindRow(TEXT("LootFind"));
 	constexpr float FullPiece = 4.f;
 	constexpr float LootDrawDistance = 4500.f;
+	constexpr float GoodsDrawDistance = 9000.f; // G-89: out on the island
 	constexpr int32 NumLights = 6;
 	const FLinearColor LightColors[NumLights] = {
 		FLinearColor(1.f, 0.08f, 0.12f), FLinearColor(0.1f, 0.45f, 1.f), FLinearColor(0.15f, 1.f, 0.2f),
 		FLinearColor(1.f, 0.15f, 0.9f), FLinearColor(1.f, 0.75f, 0.08f), FLinearColor(0.1f, 1.f, 0.95f) };
 
-	void Tell(const APawn* Who, const FString& Text, ENotifySeverity Severity = ENotifySeverity::Info)
+	void Tell(const APawn* Who, const FString& Text, ENotifySeverity Severity)
 	{
 		if (APC_PrisonerController* PC = Who ? Cast<APC_PrisonerController>(Who->GetController()) : nullptr)
 		{
@@ -227,6 +230,7 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 	DOREPLIFETIME(ACaveOddity, RowName);
 	DOREPLIFETIME(ACaveOddity, LootStone);
 	DOREPLIFETIME(ACaveOddity, LootLuck);
+	DOREPLIFETIME(ACaveOddity, Goods);
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
 	DOREPLIFETIME(ACaveOddity, bLit);
@@ -287,7 +291,7 @@ void ACaveOddity::IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params)
 {
 	for (const TWeakObjectPtr<ACaveOddity>& Weak : OddLocal::All)
 	{
-		if (const ACaveOddity* O = Weak.Get(); O && O->IsLoot() && O->GetWorld() == World)
+		if (const ACaveOddity* O = Weak.Get(); O && (O->IsLoot() || O->IsGoodsPiece()) && O->GetWorld() == World)
 		{
 			Params.AddIgnoredActor(O);
 		}
@@ -299,6 +303,11 @@ FString ACaveOddity::GetFindName() const
 	if (LootStone > 0)
 	{
 		return FString::Printf(TEXT("%s x%d"), *Info.DisplayName, LootStone);
+	}
+	if (IsGoodsPiece())
+	{
+		const FString Name = Goods.DisplayName.IsEmpty() ? Goods.ItemId.ToString() : Goods.DisplayName.ToString();
+		return Goods.Quantity > 1 ? FString::Printf(TEXT("%s x%d"), *Name, Goods.Quantity) : Name;
 	}
 	FInventoryItemData Item;
 	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
@@ -432,11 +441,16 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 	{
 		const FBox Box = Mesh->GetBoundingBox();
 		const FVector Mid = Box.GetCenter();
-		if (IsLoot())
+		if (IsLoot() || Info.Kind == ECaveOddity::Loot)
 		{
 			// The rock and the nugget were made for other places: brought to the size of the body
-			const double Fit = Info.Size.GetMax() / FMath::Max(1.0, Box.GetSize().GetMax());
-			VisualRest = FTransform(FQuat::Identity, FVector(-Mid.X, -Mid.Y, -Box.Min.Z) * Fit - FVector(0.0, 0.0, HalfSize().Z), FVector(Fit));
+			// G-89: a bar drawn from corner to corner of its box (the metal support) is laid flat round its middle
+			const bool bSlanted = Info.MeshTurn.Pitch != 0.0;
+			const double Long = bSlanted ? FVector2D(Box.GetSize().X, Box.GetSize().Z).Size() : Box.GetSize().GetMax();
+			const double Fit = Info.Size.GetMax() / FMath::Max(1.0, Long);
+			const FBox Lies = Box.TransformBy(FTransform(Info.MeshTurn));
+			VisualRest = FTransform(Info.MeshTurn, bSlanted ? -Lies.GetCenter() * Fit
+				: FVector(-Lies.GetCenter().X, -Lies.GetCenter().Y, -Lies.Min.Z) * Fit - FVector(0.0, 0.0, HalfSize().Z), FVector(Fit));
 		}
 		else
 		{
@@ -452,6 +466,10 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 	}
 	Visual->SetStaticMesh(Mesh);
 	Visual->SetRelativeTransform(VisualRest);
+	if (Info.Kind == ECaveOddity::Loot)
+	{
+		Visual->SetCullDistance(OddLocal::GoodsDrawDistance);
+	}
 	if (IsLoot())
 	{
 		Visual->SetCullDistance(OddLocal::LootDrawDistance);
@@ -1004,6 +1022,14 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::GetEmpty();
 	}
+	if (const ACaveOddity* O = CarriedBy(Prisoner); O && O->IsGoodsPiece())
+	{
+		if (const ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr; Into && Into->Room() > 0)
+		{
+			return FText::FromString(FString::Printf(TEXT("[E] HAZNEYE KOY: %s   (%d/%d)"), *O->GetFindName().ToUpper(), Into->LoadNow(), Into->LoadNow() + Into->Room()));
+		}
+		return O->GoodsPrompt(Prisoner);
+	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner); O && O->IsLoot())
 	{
 		const ACaveHopper* Into = HopperInReach(Prisoner);
@@ -1011,7 +1037,11 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 		FString Pocket;
 		FInventoryItemData Item;
 		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
-		if (O->LootLuck != NoLuck && Cave && Cave->MakeFind(O->LootLuck, Item))
+		if (AActor* Goal = nullptr; !Into && O->GoalOf(Prisoner, Goal) != EGoal::None)
+		{
+			return O->GoodsPrompt(Prisoner);
+		}
+		if (O->LootLuck != NoLuck && Cave && Cave->MakeFind(O->LootLuck, Item) && !IsGoods(Item))
 		{
 			Pocket = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SOL TIK] CEBE AT") : TEXT("   CEBIN DOLU");
 		}
@@ -1095,6 +1125,27 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		O->NextInteract = Now + 0.35;
 		return false;
 	};
+	if (ACaveOddity* O = CarriedBy(Prisoner); O && O->IsGoodsPiece())
+	{
+		AActor* Goal = nullptr;
+		if (O->GoalOf(Prisoner, Goal) == EGoal::Station)
+		{
+			return false; // the grill or the furnace takes it out of his hands (UCOMP_PrisonerStash::TakeItem)
+		}
+		if (!TooSoon(O))
+		{
+			ACaveHopper* Into = O->Goods.ItemId == FName(TEXT("Stone")) ? HopperInReach(Prisoner) : nullptr;
+			const int32 Have = FMath::Max(1, O->Goods.Quantity);
+			int32 Stone = Have;
+			if (Into && Into->TakePiece(Prisoner, Stone, NoLuck))
+			{
+				O->TakeGoods(Have - Stone); // a stone that has been outside goes back into the cart like the others
+				return true;
+			}
+			O->UseGoods(Prisoner); // can destroy it. Nothing of O after this
+		}
+		return true;
+	}
 	if (ACaveOddity* O = CarriedBy(Prisoner))
 	{
 		if (!TooSoon(O))
@@ -1103,10 +1154,14 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 			if (O->IsLoot())
 			{
 				ACaveHopper* Into = HopperInReach(Prisoner);
+				if (AActor* Goal = nullptr; !Into && O->GoalOf(Prisoner, Goal) == EGoal::Station)
+				{
+					return false; // ore into the furnace
+				}
 				int32 Stone = O->LootStone;
 				if (!Into || !Into->TakePiece(Prisoner, Stone, O->LootLuck))
 				{
-					O->PutDown();
+					O->UseGoods(Prisoner); // into the quota box, or down. Can destroy it
 				}
 				else if (Stone > 0)
 				{
@@ -1178,6 +1233,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 	{
 		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
 	}
+	WakeAbove();
 	Body->SetSimulatePhysics(false);
 	if (GetAttachParentActor())
 	{
@@ -1247,7 +1303,25 @@ void ACaveOddity::PutDown()
 	}
 	const FVector Half = HalfSize();
 	const FVector Middle = Other && Holder ? HeldAt(Holder, false).GetLocation() : FVector::ZeroVector;
+	FTransform Aimed;
+	UPrimitiveComponent* AimedFloor = nullptr;
+	const bool bAimed = Holder && Info.Kind == ECaveOddity::Loot && OddLocal::CanHold(Holder) && AimedSpot(Holder, Aimed, AimedFloor);
 	Release();
+	if (bAimed)
+	{
+		SetActorLocationAndRotation(Aimed.GetLocation(), Aimed.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+		if (AimedFloor)
+		{
+			Rest(AimedFloor);
+		}
+		else
+		{
+			Loosen(FVector::ZeroVector);
+		}
+		Multicast_Fx(ECaveOddityFx::Thud, GetActorLocation(), 0.5f);
+		ForceNetUpdate();
+		return;
+	}
 
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(OddDown), false, this);
 	Params.AddIgnoredActor(Holder);
@@ -1332,11 +1406,11 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 	{
 		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f), ETeleportType::TeleportPhysics);
 	}
-	if (OddLocal::CarriesThings(Floor))
+	if (UPrimitiveComponent* Carrier = CarrierOf(Floor))
 	{
-		// It goes along with the elevator or the cart; the attachment is replicated
-		CarrierUp = Floor->GetUpVector();
-		AttachToComponent(Floor, FAttachmentTransformRules::KeepWorldTransform);
+		// It goes along with the elevator, the cart or the tuktuk; the attachment is replicated
+		CarrierUp = Carrier->GetUpVector();
+		AttachToComponent(Carrier, FAttachmentTransformRules::KeepWorldTransform);
 	}
 	else if (!USeaWaterLibrary::IsPointInWater(this, GetActorLocation()))
 	{
@@ -1460,7 +1534,7 @@ void ACaveOddity::TickResting(float DeltaSeconds)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
 	const USceneComponent* On = Body->GetAttachParent();
-	if (On && FVector::DotProduct(On->GetUpVector(), CarrierUp) < 0.8)
+	if (On && !On->GetOwner()->IsA<ATuktuk>() && FVector::DotProduct(On->GetUpVector(), CarrierUp) < 0.8) // G-90: the tuktuk climbs hills, and throws its load off itself
 	{
 		if (IsValid(Sitter))
 		{
@@ -1695,6 +1769,11 @@ bool ACaveOddity::HandleUse(ACH_Prisoner* Prisoner, float Charge)
 		return false;
 	}
 	O->NextUse = Now + FMath::Max(0.15f, O->Info.Kind == ECaveOddity::Drum ? 0.8f : O->Info.Cooldown);
+	if (Carried && O->IsGoodsPiece())
+	{
+		O->GutFish(Prisoner); // can destroy it. Nothing of O after this
+		return false;
+	}
 	if (Carried && O->IsLoot())
 	{
 		O->Pocket(Prisoner); // can destroy it. Nothing of O after this
@@ -1744,23 +1823,16 @@ void ACaveOddity::Pocket(ACH_Prisoner* Prisoner)
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	const ADailyCave* Cave = ADailyCave::Get(GetWorld());
 	FInventoryItemData Item;
-	if (!Stash || !Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item))
+	if (!Stash || !Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item) || IsGoods(Item))
 	{
-		return; // stone goes to the cart only
+		return; // stone and plain ore go to the cart only
 	}
 	if (!Stash->HasRoomFor(Item))
 	{
 		OddLocal::Tell(Prisoner, TEXT("Cebinde yer yok."), ENotifySeverity::Warning);
 		return;
 	}
-	if (Item.Category == EItemCategory::LegalQuota)
-	{
-		Stash->AddLegalItem(Item);
-	}
-	else
-	{
-		Stash->AddContrabandItem(Item);
-	}
+	Stash->AddContrabandItem(Item);
 	OddLocal::Tell(Prisoner, FString::Printf(TEXT("%s artik senin cebinde."), *Item.DisplayName.ToString()), ENotifySeverity::Success);
 	Destroy(); // EndPlay frees the hands
 }

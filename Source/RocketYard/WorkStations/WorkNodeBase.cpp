@@ -142,15 +142,9 @@ bool AWorkNodeBase::CompleteWorkMiniGame(APC_PrisonerController* Worker, int32 S
 
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 	Stash->AddLegalItem(Drop);
-
-	int32 TotalLegal = 0;
-	for (const FInventoryItemData& Entry : Stash->LegalBasket)
-	{
-		TotalLegal += FMath::Max(1, Entry.Quantity);
-	}
 	const FString ItemLabel = Drop.DisplayName.IsEmpty() ? Drop.ItemId.ToString() : Drop.DisplayName.ToString();
 	const FString CoopSuffix = bIsCoopAssisted ? TEXT(" [CO-OP BONUSU!]") : TEXT("");
 	Worker->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-		TEXT("+%d %s toplandi!%s (Sepet: %d)"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix, TotalLegal)), ENotifySeverity::Success);
+		TEXT("+%d %s toplandi!%s"), FMath::Max(1, Drop.Quantity), *ItemLabel, *CoopSuffix)), ENotifySeverity::Success);
 	return true;
 }

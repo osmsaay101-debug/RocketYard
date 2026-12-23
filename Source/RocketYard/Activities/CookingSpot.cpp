@@ -124,7 +124,7 @@ void ACookingSpot::Interact_Implementation(AController* Interactor)
 	}
 	if (Cast<ACH_Prisoner>(Player->GetPawn())->GetStashComponent()->TakeItem(false, FishMeatId, 1) == 0)
 	{
-		TellCook(Player, TEXT("Pisirecek balik eti yok. Envanterde baligin icini cikar."));
+		TellCook(Player, TEXT("Pisirecek balik eti yok. Baligi eline al, [SOL TIK] ile ayikla."));
 		return;
 	}
 	CookedBy = Player;

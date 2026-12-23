@@ -1,5 +1,6 @@
 #include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
+#include "WorkStations/CaveOddity.h"
 #include "Player/COMP_PrisonerTools.h"
 
 #include "Player/CH_Prisoner.h"
@@ -256,15 +257,9 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 	CornItem.QuotaValue = 1;
 	Stash->AddLegalItem(CornItem);
 
-	int32 TotalLegal = 0;
-	for (const FInventoryItemData& Entry : Stash->LegalBasket)
-	{
-		TotalLegal += FMath::Max(1, Entry.Quantity);
-	}
-
 	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Misir toplandi! (Sepet: %d)"), CornItem.Quantity, TotalLegal)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Misir toplandi!"), CornItem.Quantity)), ENotifySeverity::Success);
 	}
 
 	Destroy();
@@ -622,7 +617,18 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 		const int32 Index = FindMoleLoot(*Stash, bSecret);
 		if (Index == INDEX_NONE)
 		{
-			break;
+			// G-89: the corn he holds or has put down round him
+			if (ACaveOddity::TakeGoodsFrom(Victim, FName(TEXT("Hay")), 1, UCOMP_PrisonerStash::GoodsReach) == 0)
+			{
+				break;
+			}
+			FInventoryItemData Corn;
+			Corn.ItemId = FName(TEXT("Hay"));
+			Corn.DisplayName = FText::FromString(TEXT("Misir"));
+			Corn.QuotaValue = 1;
+			StolenItems.Add(Corn);
+			StolenFromSecret.Add(false);
+			continue;
 		}
 		TArray<FInventoryItemData>& From = bSecret ? Stash->SecretStash : Stash->LegalBasket;
 		FInventoryItemData Unit = From[Index];
@@ -1736,18 +1742,9 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	Stash->AddLegalItem(CornItem);
 	LastHarvestYield = CornItem.Quantity;
 
-	int32 CornCount = 0;
-	for (const FInventoryItemData& Entry : Stash->LegalBasket)
-	{
-		if (Entry.ItemId == FName(TEXT("Hay")))
-		{
-			CornCount += FMath::Max(1, Entry.Quantity);
-		}
-	}
-
 	if (PC)
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Olgun Misir koparildi! (Misir Sepeti: %d)"), CornItem.Quantity, CornCount)
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Olgun Misir koparildi!"), CornItem.Quantity)
 			+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraCorn, Partner) : FString())), ENotifySeverity::Success);
 	}
 

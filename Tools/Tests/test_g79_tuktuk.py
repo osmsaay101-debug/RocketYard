@@ -1,6 +1,7 @@
 # G-79 - the tuktuk: loading, driving (guest = driver, the slower case), the detector at the bridge, the roads, the quota box, the sea.
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g79_tuktuk.py
-# "Driving" steers with the same wish the move keys give; every road is driven from end to end, at full gas where the way ahead allows it.
+# "Driving" steers with the same wish the move keys give; every road is driven from end to end, at full gas where the way ahead allows it,
+# and slowed down in the bends (G-90: at full gas through a bend it falls over, test_g90_tip.py).
 import math, os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -69,8 +70,8 @@ def s_there():
     for k in (0, 1):
         t = tuk(k)
         T.check("%s: the tuktuk stands at its place" % ("host", "guest")[k], t is not None and (t.get_actor_location() - PARK).length() < 60, str(t and t.get_actor_location()))
-    for iid, n in (("Wood", 22), ("Corn", 14), ("Fish", 9), ("Stone", 8)):
-        stash(0).add_legal_item(item(iid, n))
+    for iid, n in (("Wood", 9), ("Hay", 7), ("Fish", 5), ("Stone", 4)):
+        tuk(0).debug_load(iid, n)
     stash(0).add_contraband_item(item("GoldWatch", 1, CAT.CONTRABAND))
     put(1, at(30, -150, 100))
     put(0, at(-95, -160, 100))
@@ -78,25 +79,15 @@ def s_there():
 
 def s_aim():
     look(1, at(30, -30, 60))
-    look(0, at(-95, -30, 75))
 
 
 def s_use():
     call(1, "Server_TryInteract")
-    call(0, "Server_TryInteract")
 
 
 def c_loaded():
     T.check("guest sits at the handlebar (host's and his own view)", seat(1) == 0 and seat(1, 1) == 0, "%s %s" % (seat(1), seat(1, 1)))
-    T.check("host put all goods on the bed, the contraband stayed in the bag", tuk(0).count_load() == 53 and stash(0).count_item(False, "Wood") == 0 and stash(0).count_item(True, "GoldWatch") == 1,
-            "bed %d" % tuk(0).count_load())
-    T.check("guest sees the load", tuk(1).count_load() == 53, str(tuk(1).count_load()))
-    call(0, "Server_TryInteract")
-
-
-def c_back():
-    T.check("empty hands take 5 pieces of the last kind back", tuk(0).count_load() == 48 and stash(0).count_item(False, "Stone") == 5, "bed %d stone %d" % (tuk(0).count_load(), stash(0).count_item(False, "Stone")))
-    call(0, "Server_TryInteract")
+    T.check("host and guest see 25 pieces on the bed", tuk(0).count_load() == 25 and tuk(1).count_load() == 25, "%d %d" % (tuk(0).count_load(), tuk(1).count_load()))
 
 
 def pics(name):
@@ -130,7 +121,7 @@ def go(name):
     def begin():
         a, b = pts[0], pts[1]
         tuk(0).debug_put(V(a[0], a[1], 470), math.degrees(math.atan2(b[1] - a[1], b[0] - a[0])))
-        S.update(i=1, t0=None, slow=0.0, last=None, top=0.0, gap=0.0, tilt=0.0, took=0, freed=0.0, back=0.0, bumps=[])
+        S.update(i=1, t0=None, slow=0.0, last=None, top=0.0, gap=0.0, tilt=0.0, lean=0.0, took=0, freed=0.0, back=0.0, bumps=[])
 
     def drive():
         t, now = tuk(1), unreal.GameplayStatics.get_time_seconds(T.world(1))
@@ -156,7 +147,8 @@ def go(name):
             if name == "into a tree" and now > S["back"]:
                 return True
         turn = max(-1, min(1, err / 14))
-        t.add_local_wish(unreal.Vector2D(1.0 if now < S["back"] and turn <= 0 else -1.0 if now < S["back"] else turn, -1.0 if now < S["back"] else 1.0 if abs(err) < 25 or t.get_speed() < 300 else 0.0))
+        t.add_local_wish(unreal.Vector2D(1.0 if now < S["back"] and turn <= 0 else -1.0 if now < S["back"] else turn, -1.0 if now < S["back"] else 1.0 if abs(err) < 10 or t.get_speed() < 460 else -1.0 if t.get_speed() > 540 else 0.0))  # G-90: slow in the bends
+        S["lean"] = max(S["lean"], abs(tuk(0).get_tip()))  # G-90
         S["top"], S["tilt"] = max(S["top"], t.get_speed()), max(S["tilt"], abs(r.pitch), abs(r.roll))
         if now - S["t0"] > 1:
             S["gap"] = max(S["gap"], (tuk(0).get_actor_location() - p).length())
@@ -171,6 +163,7 @@ def go(name):
             return
         T.check("%s: driven from end to end" % name, done, "%s, point %d of %d, %.1f s, top %.0f cm/s, steepest %.0f deg, guest ahead of the server by at most %.0f cm, at %.0f %.0f %.0f, against %s"
                 % ("arrived" if done else "STUCK", S["i"], len(pts), S.get("took", 0), S["top"], S["tilt"], S["gap"], p.x, p.y, p.z, S["bumps"]))
+        T.check("%s: it did not fall over, all 25 pieces are still on it" % name, S["lean"] < 30 and tuk(0).count_load() == 25, "leaned at most %.0f deg, bed %d" % (S["lean"], tuk(0).count_load()))
         if not done:
             T.capture(0, p + V(-500, -500, 450), p, "stuck_" + name.replace(" ", "_"))
     return [(0.1, begin), (0.5, lambda: None), ("until", 45, drive, name), (0.05, end)]
@@ -193,7 +186,7 @@ def c_off():
     T.check("both got off beside it", seat(0) == -1 and seat(1) == -1 and all((srv(k).get_actor_location() - tuk(0).get_actor_location()).length() < 330 for k in (0, 1)),
             "%s" % [str((srv(k).get_actor_location() - tuk(0).get_actor_location())) for k in (0, 1)])
     S["before"] = tuk(0).count_load()
-    S["want"] = {n: T.gm().get_remaining_quota(n) for n in ("Wood", "Corn", "Crop", "Fish", "Stone")}
+    S["want"] = {n: T.gm().get_remaining_quota(n) for n in ("Wood", "Hay", "Fish", "Stone")}
     box = T.actors(0, unreal.QuotaDropoffActor)[0].get_actor_location()
     put(0, box + V(170, 60, 90))
 
@@ -224,7 +217,7 @@ def c_sea():
 
 
 STEPS = [
-    (3.0, s_there), (0.9, s_aim), (0.5, s_use), (1.0, c_loaded), (0.9, c_back), (0.8, pics("loaded")), (0.1, s_passenger), (0.8, lambda: look(0, at(30, 30, 60))),
+    (3.0, s_there), (0.9, s_aim), (0.5, s_use), (1.0, c_loaded), (0.8, pics("loaded")), (0.1, s_passenger), (0.8, lambda: look(0, at(30, 30, 60))),
     (0.4, lambda: call(0, "Server_TryInteract")), (0.9, c_passenger),
 ] + go("bridge") + [(0.2, c_detector)] + go("main road") + go("north road") + go("to the forest") + go("into a tree") + go("east road") + [
     (0.2, s_park), (0.8, s_off), (1.0, c_off), (0.8, s_box), (0.3, lambda: call(0, "Server_TryInteract")), (0.8, c_quota),

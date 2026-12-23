@@ -2,7 +2,8 @@
 // and from there straight into the quota box when it is parked beside it.
 // The server drives it from the driver's wish (gas, steering), without physics simulation: three ground traces and one box
 // sweep. The driver's own machine works the same steps out ahead, so that a guest does not feel the delay, and is pulled
-// towards the server's answer. What lies on the bed is a list; the logs and crates one sees are only shown.
+// towards the server's answer. What lies on the bed are the pieces of G-89 themselves, attached to it.
+// G-90: turned sharply at speed it falls onto its side and throws off riders and load; [E] sets it up again.
 #pragma once
 
 #include "CoreMinimal.h"
@@ -13,6 +14,7 @@
 #include "Tuktuk.generated.h"
 
 class ACharacter;
+class ACaveOddity;
 class ACH_Prisoner;
 class UAudioComponent;
 class UBoxComponent;
@@ -41,10 +43,13 @@ struct ROCKETYARD_API FTuktukRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float SteerFast = 10.f;
 	/** Part of the top speed that is left with a full bed */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float FullLoadPace = 0.75f;
+	/** G-90: sideways pull of a bend (cm/s2) that lifts the inner wheel: empty, with a full bed */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimit = 450.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimitFull = 430.f;
+	/** How quickly it goes over then (degrees/s2 for every cm/s2 above the limit) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipQuick = 1.1f;
 	/** Pieces the bed holds */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") int32 Capacity = 120;
-	/** Pieces one use of [E] takes back into the bag */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") int32 TakeBack = 5;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") int32 Capacity = 40;
 	/** The quota box reaches this far for a parked tuktuk (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") float DeliverRange = 900.f;
 	/** Where it stands at first, and after it was fished out of the sea */
@@ -52,18 +57,16 @@ struct ROCKETYARD_API FTuktukRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Place") float ParkYaw = 0.f;
 };
 
-UENUM(BlueprintType)
-enum class ETuktukGoods : uint8 { Log, Corn, Fish, Stone, Crate };
-
-/** DT_TuktukGoods: how a kind of goods looks on the bed. Row = item id, "Other" for all the rest */
-USTRUCT(BlueprintType)
-struct ROCKETYARD_API FTuktukGoodsRow : public FTableRowBase
+/** G-90 */
+UENUM()
+enum class ETuktukStand : uint8
 {
-	GENERATED_BODY()
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") ETuktukGoods Look = ETuktukGoods::Crate;
-	/** Pieces that one log, basket or crate stands for */
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Load") int32 PerPiece = 10;
+	/** On its wheels, also while one of them is in the air */
+	Wheels,
+	/** Falls onto its side, or lies there */
+	Down,
+	/** Somebody sets it up again */
+	Raising
 };
 
 /** Where it is and how it moves */
@@ -76,6 +79,10 @@ struct FTuktukSim
 	float Steer = 0.f;
 	float FallSpeed = 0.f;
 	bool bGrounded = true;
+	/** G-90: degrees, + = towards its left side */
+	float Tip = 0.f;
+	float TipSpeed = 0.f;
+	ETuktukStand Stand = ETuktukStand::Wheels;
 };
 
 USTRUCT()
@@ -92,6 +99,8 @@ struct FTuktukMotion
 	/** The last wish of the driver that is in them, and how long before Time it came */
 	UPROPERTY() uint8 WishId = 0;
 	UPROPERTY() float SinceWish = 0.f;
+	UPROPERTY() float Tip = 0.f;
+	UPROPERTY() ETuktukStand Stand = ETuktukStand::Wheels;
 };
 
 UCLASS()
@@ -106,7 +115,7 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	/** [E] on the cab: get in. [E] on the bed: put the goods of the bag on it, or take some back */
+	/** [E] on the cab: get in. [E] anywhere while it lies on its side: set it up. Pieces go on and off the bed by themselves (ACaveOddity::UseGoods) */
 	virtual void Interact_Implementation(AController* Interactor) override;
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override;
@@ -138,8 +147,16 @@ public:
 	int32 DeliverTo(const AActor* Box);
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	int32 CountLoad() const;
-	const TArray<FInventoryItemData>& GetLoad() const { return Load; }
-	/** Server: from a save */
+	UStaticMeshComponent* GetBed() const { return Bed; }
+	/** It stands on its wheels and this point of it belongs to the bed */
+	bool IsBedAt(const FVector& Point) const;
+	/** Where a body of this half size finds room on the bed: as low and as far in front as there is some */
+	bool FindRoom(const FVector& Half, const AActor* Ignore, FTransform& Out) const;
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
+	float GetTip() const { return Now_.Tip; }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
+	bool IsOnItsSide() const { return Now_.Stand == ETuktukStand::Down; }
+	/** Server: from a save older than G-89 */
 	void SetLoad(const TArray<FInventoryItemData>& InLoad);
 
 	const FTuktukRow& Settings() const;
@@ -153,7 +170,6 @@ public:
 	void DebugLoad(FName ItemId, int32 Count);
 
 	static constexpr int32 NumSeats = 2; // 0 = driver
-	static constexpr int32 MaxPieces = 12;
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<USceneComponent> RootScene;
@@ -164,23 +180,18 @@ protected:
 	/** Front, left, right */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TArray<TObjectPtr<UStaticMeshComponent>> Wheels;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TArray<TObjectPtr<USceneComponent>> Seats;
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TArray<TObjectPtr<UStaticMeshComponent>> Pieces;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<USpotLightComponent> HeadLight;
 	/** What the detector at the bridge notices: the riders' own bodies have no collision while they sit */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UBoxComponent> Sensor;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UAudioComponent> Engine;
 
-	UPROPERTY() TArray<TObjectPtr<UStaticMesh>> GoodsMeshes;
 	UPROPERTY() TObjectPtr<UDataTable> Table;
-	UPROPERTY() TObjectPtr<UDataTable> GoodsTable;
 	UPROPERTY() TObjectPtr<USoundBase> HornSound;
 	UPROPERTY() TObjectPtr<USoundAttenuation> FarSound;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Motion) FTuktukMotion Motion;
-	UPROPERTY(ReplicatedUsing = OnRep_Load) TArray<FInventoryItemData> Load;
 
 	UFUNCTION() void OnRep_Motion();
-	UFUNCTION() void OnRep_Load();
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Horn();
 	UFUNCTION(NetMulticast, Unreliable) void Multicast_Bump(FVector_NetQuantize Loc, float Strength);
 
@@ -198,14 +209,16 @@ private:
 	void GuestDrive(float Dt);
 	void GuestFollow(float Dt);
 	void Show(float Dt);
-	void ShowLoad();
+	/** G-90: one step of leaning over, falling or being set up */
+	void Lean(FTuktukSim& S, float Dt) const;
+	/** Its place with the lean: it turns about the wheel it still stands on */
+	static FTransform PlaceOf(const FTuktukSim& S);
+	/** Server: throws off load and riders on the way down */
+	void ServerTip();
+	void ThrowLoad();
+	float LoadShare() const;
 	void Send(bool bNow);
-	bool PutOn(ACH_Prisoner* Who);
-	bool TakeOff(ACH_Prisoner* Who);
 	bool WasUsedNow(AController* Who);
-	/** Would [E] put something of this bag on the bed */
-	static bool IsGoods(const FInventoryItemData& Item);
-	bool HasGoods(const ACH_Prisoner* Who) const;
 	/** true = he looks at the bed, false = at the cab */
 	bool LooksAtBed(const ACH_Prisoner* Who, bool& bOutBed) const;
 	float ServerTime() const;
@@ -213,6 +226,8 @@ private:
 	/** This machine's place of the tuktuk */
 	FTuktukSim Now_;
 	bool bPlaced = false;
+	/** Part of the capacity that is on it, once a frame */
+	float Full = 0.f;
 	float LastYaw = 0.f;
 	float Rolled = 0.f;
 	float GateOpen = 0.f;
@@ -234,6 +249,8 @@ private:
 	double WishBudgetAt = 0.0;
 	float WishBudget = 0.f;
 	float StillFor = 0.f;
+	bool bThrown = false;
+	bool bLanded = false;
 	float NextSeaCheck = 0.f;
 	/** Places on dry land, a second apart, the oldest first: where it comes back to from the sea */
 	TArray<FTransform> Dry;

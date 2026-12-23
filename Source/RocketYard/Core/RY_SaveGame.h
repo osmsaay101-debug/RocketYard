@@ -62,7 +62,11 @@ public:
 	UPROPERTY()
 	TArray<FRYPrisonerRecord> Players;
 
-	/** G-79: what lies on the bed of the tuktuk */
+	/** G-89: every piece of goods outside the mine */
+	UPROPERTY()
+	TArray<FRYSavedGoods> Goods;
+
+	/** G-79: what lay on the bed of the tuktuk; only saves from before G-89 have it */
 	UPROPERTY()
 	TArray<FInventoryItemData> TuktukLoad;
 

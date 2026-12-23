@@ -1244,14 +1244,10 @@ void ACaveHopper::PourIn(ACH_Prisoner* Who)
 	for (int32 Row = Cave->NumFinds() - 1; Row >= 0; --Row)
 	{
 		FInventoryItemData Item;
-		while (Room() > 0 && Cave->MakeFind(static_cast<uint8>(Row), Item) && Stash->TakeItem(Item.Category != EItemCategory::LegalQuota, Item.ItemId, 1) > 0)
+		while (Room() > 0 && Cave->MakeFind(static_cast<uint8>(Row), Item) && Item.Category != EItemCategory::LegalQuota && Stash->TakeItem(true, Item.ItemId, 1) > 0)
 		{
 			Finds.Add(static_cast<uint8>(Row));
 		}
-	}
-	if (Room() > 0)
-	{
-		Stone += Stash->TakeItem(false, Cave->MakeStone(1).ItemId, Room());
 	}
 	Multicast_Rattle(GetActorLocation() + FVector(0.0, 0.0, 60.0), 0.8f);
 	TellRider(Who, FString::Printf(TEXT("Hazneye atildi. Yuk: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), LoadNow() > Before ? ENotifySeverity::Success : ENotifySeverity::Info);
