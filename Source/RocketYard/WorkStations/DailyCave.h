@@ -288,6 +288,10 @@ public:
 	/** Builds a day's cave in an editor world (no play session) for pictures */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_BuildForEditorPicture(int32 Day, int32 Seed, int32 Team = 4);
 	/** Editor picture: digs a tunnel along a line (the mine's own coordinates); returns the milliseconds one chunk took on average to be shaped and shown again */
+	/** G-72: width of the soil one blow takes out at the first pick level (cm) */
+	float GetFirstDigWidth() const;
+	/** G-72: digs straight ahead with a pick of this level until the soil has gone back so far; "blows / soil cells / width of the tunnel in cm" */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_Tunnel(int32 Level, const FVector& From, const FVector& Way, float Length);
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_DigLine(const TArray<FVector>& Line);
 	/** Editor picture: a rock at the moment it shows what is in it (Luck = row of DT_CaveLuck), or loose stones on the floor */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowReveal(int32 Rock, int32 Luck);
@@ -320,6 +324,9 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CradleMesh;
 	/** G-52: the dial in the hall shows how much of the soil is gone */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> GaugeMesh;
+	/** G-72: the bench where a pick is made wider, by the wall of the hall */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> BenchMesh;
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UPointLightComponent> BenchLight;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> GaugeNeedle;
 	float ShownPercent = -1.f;
 	UPROPERTY(Replicated) FCaveWorks Works;
@@ -465,8 +472,11 @@ private:
 	void CountSoil();
 	/** Cells of the soil within a circle that are still there; bTake = they are gone now */
 	int32 SoilIn(const FVector2D& At, float Radius, bool bTake);
+	int32 SoilCount(const FVector2D& At, float Radius) const;
 	/** After every loss of soil: percent, stone for the quota, finds in the ground, prizes */
-	void ServerRewards(ACH_Prisoner* Miner, const FVector2D& At);
+	/** Cells one blow marks as dug: the place ahead of the pick and, with a wide pick, one on each side of it. Empty = nothing to dig there */
+	TArray<int32> BlowCells(const FVector2D& Hit, const FVector2D& Way, float Wider) const;
+	void ServerRewards(ACH_Prisoner* Miner, const TArray<FVector2D>& Places);
 	void GivePrize(ACH_Prisoner* Miner, int32 AtPercent);
 	int32 StoneQuota() const;
 	void ServerStep();

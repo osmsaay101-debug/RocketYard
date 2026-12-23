@@ -1,5 +1,5 @@
-Name,Price
-Level2,100
-Level3,250
-Level4,500
-Level5,900
+Name,Price,DigWider
+Level2,100,25
+Level3,250,50
+Level4,500,75
+Level5,900,100

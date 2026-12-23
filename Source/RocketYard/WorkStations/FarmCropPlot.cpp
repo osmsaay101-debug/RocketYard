@@ -272,8 +272,19 @@ void AHarvestBundlePickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 namespace
 {
 	const FLinearColor MoleFurColor(0.20f, 0.13f, 0.09f, 1.f);
-	const FLinearColor MoleNoseColor(0.95f, 0.45f, 0.52f, 1.f);
 	const FLinearColor MoleSoilColor(0.30f, 0.21f, 0.13f, 1.f);
+
+	/** G-81: where the parts of the model hang on it (cm; the same numbers as in Tools/Blender/build_farm_mole_g81.py) */
+	const FVector MoleNeck(4.f, 0.f, 36.f);
+	const FVector MoleShoulder(-1.f, 18.5f, 31.f);
+	const FVector MoleSnout(29.8f, 0.f, 14.4f);
+	/** What it stole: hugged slantwise on its chest, or across its teeth (from the neck) when it needs its paws */
+	const FVector MoleChestLoot(30.f, 0.f, 17.f);
+	const FRotator MoleChestLootTurn(0.f, 0.f, 52.f);
+	const FVector MoleTeethLoot(25.f, 0.f, 6.5f);
+	const FRotator MoleTeethLootTurn(0.f, 0.f, 84.f);
+	/** Its hips this deep: nothing of it shows */
+	constexpr float MoleHiddenLift = -95.f;
 
 	/** No mound this near the victim's feet (cm) */
 	constexpr float MoleFeetClearance = 60.f;
@@ -356,11 +367,22 @@ AFarmMole::AFarmMole()
 		C->SetGenerateOverlapEvents(false);
 		return C;
 	};
-	DirtMoundMesh = MakePart(TEXT("DirtMoundMesh"), BodyRoot, FVector(0.f, 0.f, 2.f), FVector(0.95f, 0.95f, 0.3f));
-	MoleBodyMesh = MakePart(TEXT("MoleBodyMesh"), BodyRoot, FVector(-6.f, 0.f, 14.f), FVector(0.62f, 0.46f, 0.34f));
-	MoleHeadMesh = MakePart(TEXT("MoleHeadMesh"), BodyRoot, FVector(24.f, 0.f, 20.f), FVector(0.36f, 0.34f, 0.32f));
-	MoleNoseMesh = MakePart(TEXT("MoleNoseMesh"), MoleHeadMesh, FVector(46.f, 0.f, 4.f), FVector(0.28f, 0.34f, 0.24f));
-	CarriedLootMesh = MakePart(TEXT("CarriedLootMesh"), BodyRoot, LootRestLoc, FVector(0.75f));
+	// G-81: a sculpted mole in five parts; TickCosmetics moves them
+	DirtMoundMesh = MakePart(TEXT("DirtMoundMesh"), BodyRoot, FVector::ZeroVector, FVector::OneVector);
+	DirtMoundMesh->SetCastShadow(false);
+	MolePivot = CreateDefaultSubobject<USceneComponent>(TEXT("MolePivot"));
+	MolePivot->SetupAttachment(BodyRoot);
+	MolePivot->SetRelativeLocation(FVector(0.f, 0.f, MoleHiddenLift));
+	MoleBodyMesh = MakePart(TEXT("MoleBodyMesh"), MolePivot, FVector::ZeroVector, FVector::OneVector);
+	MoleHeadMesh = MakePart(TEXT("MoleHeadMesh"), MolePivot, MoleNeck, FVector::OneVector);
+	MoleNoseMesh = MakePart(TEXT("MoleNoseMesh"), MoleHeadMesh, MoleSnout, FVector::OneVector);
+	MoleNoseMesh->SetCastShadow(false);
+	MoleArmLeftMesh = MakePart(TEXT("MoleArmLeftMesh"), MolePivot, MoleShoulder * FVector(1.f, -1.f, 1.f), FVector::OneVector);
+	// the same arm, turned round
+	MoleArmRightMesh = MakePart(TEXT("MoleArmRightMesh"), MolePivot, MoleShoulder, FVector(1.f, -1.f, 1.f));
+	LootPivot = CreateDefaultSubobject<USceneComponent>(TEXT("LootPivot"));
+	LootPivot->SetupAttachment(MolePivot);
+	CarriedLootMesh = MakePart(TEXT("CarriedLootMesh"), LootPivot, FVector::ZeroVector, FVector(0.75f));
 	CarriedLootMesh->SetVisibility(false);
 	LootBeaconMesh = MakePart(TEXT("LootBeaconMesh"), BodyRoot, FVector(-12.f, 0.f, 112.f), FVector(0.15f));
 	LootBeaconMesh->SetCastShadow(false);
@@ -378,18 +400,23 @@ AFarmMole::AFarmMole()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> SphereFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
 	if (SphereFinder.Succeeded())
 	{
-		DirtMoundMesh->SetStaticMesh(SphereFinder.Object);
-		MoleBodyMesh->SetStaticMesh(SphereFinder.Object);
-		MoleHeadMesh->SetStaticMesh(SphereFinder.Object);
-		MoleNoseMesh->SetStaticMesh(SphereFinder.Object);
 		LootBeaconMesh->SetStaticMesh(SphereFinder.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> SoilMatFinder(TEXT("/Game/Art/MapOverhaul/Farm/Materials/M_Farm_SoilFurrow.M_Farm_SoilFurrow"));
-	if (SoilMatFinder.Succeeded())
-	{
-		DirtMoundMesh->SetMaterial(0, SoilMatFinder.Object);
-	}
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BodyFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Body.SM_FarmMole_Body"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HeadFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Head.SM_FarmMole_Head"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> NoseFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Nose.SM_FarmMole_Nose"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> ArmFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Arm.SM_FarmMole_Arm"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> HillFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Hill.SM_FarmMole_Hill"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> TrailFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Trail.SM_FarmMole_Trail"));
+	MoleBodyMesh->SetStaticMesh(BodyFinder.Object);
+	MoleHeadMesh->SetStaticMesh(HeadFinder.Object);
+	MoleNoseMesh->SetStaticMesh(NoseFinder.Object);
+	MoleArmLeftMesh->SetStaticMesh(ArmFinder.Object);
+	MoleArmRightMesh->SetStaticMesh(ArmFinder.Object);
+	OpenHillMesh = HillFinder.Object;
+	PloughedHillMesh = TrailFinder.Object;
+	DirtMoundMesh->SetStaticMesh(OpenHillMesh);
 
 	static ConstructorHelpers::FObjectFinder<USoundBase> PopSfx(TEXT("/Game/Audio/Environment/SFX_Mole_Pop.SFX_Mole_Pop"));
 	if (PopSfx.Succeeded()) { PopSound = PopSfx.Object; }
@@ -486,13 +513,6 @@ void AFarmMole::BeginPlay()
 {
 	Super::BeginPlay();
 
-	if (URYTactileFX::ShowsCosmetics(this))
-	{
-		URYTactileFX::Paint(MoleBodyMesh, MoleFurColor);
-		URYTactileFX::Paint(MoleHeadMesh, MoleFurColor * 1.15f);
-		URYTactileFX::Paint(MoleNoseMesh, MoleNoseColor);
-	}
-
 	if (HasAuthority())
 	{
 		// Hug the ground from the first frame
@@ -562,10 +582,8 @@ void AFarmMole::RefreshCarriedLootVisual()
 
 	if (UStaticMesh* Mesh = LoadObject<UStaticMesh>(nullptr, ResolveWeedMeshPathFromId(StolenItem.ItemId.ToString())))
 	{
-		// G-15: big, so it reads from far
-		ApplyNormalizedPlantMesh(CarriedLootMesh, Mesh, 62.f, FVector(-12.f, 0.f, 30.f));
-		CarriedLootMesh->SetRelativeRotation(FRotator::ZeroRotator);
-		LootRestLoc = CarriedLootMesh->GetRelativeLocation();
+		// G-15: big, so it reads from far. Its middle is what the mole holds
+		ApplyNormalizedPlantMesh(CarriedLootMesh, Mesh, 58.f, FVector(0.f, 0.f, -29.f));
 	}
 	if (LootBeaconMesh && URYTactileFX::ShowsCosmetics(this))
 	{
@@ -628,6 +646,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 	}
 
 	CatchFromTime = GetServerNow() + AmbushSeconds;
+	FleesLeft = MaxFlees;
 	bHasStolenLoot = StolenItems.Num() > 0;
 	if (bHasStolenLoot)
 	{
@@ -794,6 +813,93 @@ void AFarmMole::ServerSettleAt(const FVector& Spot)
 	}
 }
 
+bool AFarmMole::ServerTryFlee()
+{
+	const UWorld* World = GetWorld();
+	const float Now = GetServerNow();
+	if (!World || !bCatchable || FleesLeft <= 0 || Now < RestUntil)
+	{
+		ThreatSince = -1.f;
+		return false;
+	}
+	const FVector Here = GetActorLocation();
+	const ACH_Prisoner* Near = nullptr;
+	float NearDist = FleeDistance;
+	for (TActorIterator<ACH_Prisoner> It(World); It; ++It)
+	{
+		const float D = It->GetPlayerState() ? (float)FVector::Dist2D(It->GetActorLocation(), Here) : FleeDistance;
+		if (D < NearDist)
+		{
+			NearDist = D;
+			Near = *It;
+		}
+	}
+	if (!Near)
+	{
+		ThreatSince = -1.f;
+		return false;
+	}
+	if (ThreatSince < 0.f)
+	{
+		ThreatSince = Now;
+	}
+	if (Now - ThreatSince < FleeReactSeconds)
+	{
+		return false; // whoever is quick catches it now
+	}
+
+	FVector Away = (Here - Near->GetActorLocation()).GetSafeNormal2D();
+	if (Away.IsNearlyZero())
+	{
+		Away = GetActorForwardVector();
+	}
+	const ADenseCornfieldManager* Field = GetField();
+	const float Side = FMath::RandBool() ? 1.f : -1.f;
+	static const float Turns[] = { 0.f, 30.f, -30.f, 60.f, -60.f, 90.f, -90.f };
+	for (const float Turn : Turns)
+	{
+		const FVector Way = Away.RotateAngleAxis(Turn * Side + FMath::FRandRange(-12.f, 12.f), FVector::UpVector);
+		FVector Spot = Here + Way * FMath::FRandRange(FleeStepMin, FMath::Max(FleeStepMin, FleeStepMax));
+		if (Field)
+		{
+			// through the corn only: not into a clearing or out of the field, not up a crate, not over an edge
+			bool bFree = true;
+			float LastZ = Here.Z;
+			for (int32 i = 1; i <= 4 && bFree; ++i)
+			{
+				const FVector P = FMath::Lerp(Here, Spot, i / 4.f);
+				float Z = 0.f;
+				bFree = Field->IsInsideField(P.X, P.Y) && !Field->IsInsideAvoidZone(P.X, P.Y) && Field->SampleGroundZ(P.X, P.Y, Z) && FMath::Abs(Z - LastZ) < 60.f;
+				LastZ = Z;
+			}
+			if (!bFree)
+			{
+				continue;
+			}
+			Spot.Z = LastZ;
+		}
+		--FleesLeft;
+		ThreatSince = -1.f;
+		ServerSettleAt(Spot); // it goes on hopping round the new place
+		ServerDashTo(Spot, FleeSpeed);
+		RestUntil = Now + StateDuration + FleeRestSeconds;
+		return true;
+	}
+	return false; // cornered
+}
+
+void AFarmMole::ServerDashTo(const FVector& Spot, float Speed)
+{
+	DashFrom = GetActorLocation();
+	DashTo = Spot;
+	const FVector Way = (DashTo - DashFrom).GetSafeNormal2D();
+	if (!Way.IsNearlyZero())
+	{
+		SetActorRotation(FRotator(0.f, Way.Rotation().Yaw, 0.f));
+	}
+	EnterState(EFarmMoleState::Sneaking, FMath::Max(0.3f, (float)FVector::Dist2D(DashFrom, DashTo) / FMath::Max(50.f, Speed)));
+}
+
 void AFarmMole::ServerSetCatchable(bool bNow)
 {
 	if (bCatchable != bNow)
@@ -839,16 +945,30 @@ void AFarmMole::ServerTickMole()
 	switch (MoleState)
 	{
 	case EFarmMoleState::Sneaking:
-		SetActorLocation(FMath::Lerp(DashFrom, DashTo, FMath::Clamp(Elapsed / FMath::Max(0.05f, StateDuration), 0.f, 1.f)));
+	{
+		FVector P = FMath::Lerp(DashFrom, DashTo, FMath::Clamp(Elapsed / FMath::Max(0.05f, StateDuration), 0.f, 1.f));
+		// over the furrows, not through them
+		float Z = 0.f;
+		const ADenseCornfieldManager* Field = GetField();
+		if (Field && Field->SampleGroundZ(P.X, P.Y, Z) && FMath::Abs(Z - P.Z) < 60.f)
+		{
+			P.Z = Z;
+		}
+		SetActorLocation(P);
 		if (bOver)
 		{
 			EnterPeek();
 		}
 		break;
+	}
 	case EFarmMoleState::Peeking:
 		if (LeaveTime > 0.f && Now >= LeaveTime - BurrowSeconds)
 		{
 			EnterState(EFarmMoleState::Burrowing, FMath::Max(0.5f, LeaveTime - Now));
+		}
+		else if (ServerTryFlee())
+		{
+			break;
 		}
 		else if (bOver)
 		{
@@ -856,14 +976,7 @@ void AFarmMole::ServerTickMole()
 			{
 				MoundIndex = (MoundIndex + FMath::RandRange(1, Mounds.Num() - 1)) % Mounds.Num();
 			}
-			DashFrom = GetActorLocation();
-			DashTo = Mounds.IsValidIndex(MoundIndex) ? Mounds[MoundIndex] : DashFrom;
-			const FVector Way = (DashTo - DashFrom).GetSafeNormal2D();
-			if (!Way.IsNearlyZero())
-			{
-				SetActorRotation(FRotator(0.f, Way.Rotation().Yaw, 0.f));
-			}
-			EnterState(EFarmMoleState::Sneaking, FMath::Max(0.3f, (float)FVector::Dist2D(DashFrom, DashTo) / FMath::Max(50.f, SprintSpeed)));
+			ServerDashTo(Mounds.IsValidIndex(MoundIndex) ? Mounds[MoundIndex] : GetActorLocation(), SprintSpeed);
 		}
 		break;
 	case EFarmMoleState::Burrowing:
@@ -1040,6 +1153,173 @@ void AFarmMole::OnStateEnteredLocal(bool bFreshChange)
 	}
 }
 
+void AFarmMole::PoseMole(float E, float DeltaTime)
+{
+	// UpWanted: the loot and its light; Lift: how high the hips are; Lean: forwards is negative
+	float UpWanted = 0.f, Lift = 0.f, Lean = 0.f, Hug = 0.f, Glow = 3.f, LightLm = 140.f, Mound = 1.f, BeaconScale = 0.15f, Sink = 0.f;
+	FRotator Head = FRotator::ZeroRotator;
+	// the right arm; the left one is its mirror image. Left/right may differ by ArmSwing (pitch) and ArmSweep (yaw)
+	FRotator Arm(-25.f, 25.f, 10.f);
+	float ArmSwing = 0.f, ArmSweep = 0.f;
+	switch (MoleState)
+	{
+	case EFarmMoleState::Peeking:
+		// it hugs the loot, shows it off and looks round
+		UpWanted = 1.f;
+		Lift = 23.f + 1.5f * FMath::Sin(AnimTime * 4.f);
+		Head = FRotator(6.f + 4.f * FMath::Sin(AnimTime * 7.f), FMath::Sin(E * 2.6f) * 46.f, 4.f * FMath::Sin(AnimTime * 3.1f));
+		if (bHasStolenLoot)
+		{
+			// one paw below, one above
+			Arm = FRotator(-24.f + 2.f * FMath::Sin(AnimTime * 4.f), -12.f, 0.f);
+			ArmSwing = -11.f;
+		}
+		Hug = 1.f;
+		Glow = 7.f + 2.5f * FMath::Sin(AnimTime * 10.f);
+		LightLm = 420.f;
+		BeaconScale = 0.26f;
+		break;
+	case EFarmMoleState::Sneaking:
+		// flat in the soil, swimming with its shovels: head and back plough through
+		UpWanted = 0.12f;
+		Lift = -9.f + 2.f * FMath::Sin(AnimTime * 18.f);
+		Lean = -74.f;
+		Head = FRotator(62.f + 4.f * FMath::Sin(AnimTime * 18.f), 7.f * FMath::Sin(AnimTime * 9.f), 0.f);
+		Arm = FRotator(48.f, 34.f, 12.f);
+		ArmSwing = 16.f * FMath::Cos(AnimTime * 18.f);
+		ArmSweep = 34.f * FMath::Sin(AnimTime * 18.f);
+		LightLm = 60.f;
+		BeaconScale = 0.08f;
+		break;
+	case EFarmMoleState::Dazed:
+	{
+		const float Dizzy = FMath::Clamp(1.f - E / FMath::Max(0.1f, StateDuration), 0.f, 1.f);
+		UpWanted = 0.7f;
+		Lift = 6.f;
+		Lean = 8.f;
+		Head = FRotator(-6.f + 10.f * FMath::Sin(E * 13.f + 1.f), FMath::Cos(E * 13.f) * 18.f, FMath::Sin(E * 13.f) * 26.f * Dizzy);
+		Arm = FRotator(-28.f, 36.f, 10.f);
+		ArmSwing = 14.f * FMath::Sin(E * 17.f) * Dizzy;
+		Glow = 5.f;
+		LightLm = 280.f;
+		BeaconScale = 0.2f;
+		break;
+	}
+	case EFarmMoleState::Burrowing:
+	{
+		// one shovel after the other
+		const float Dig = FMath::Sin(AnimTime * 13.f);
+		UpWanted = 0.6f; // G-25: the loot still shows, it can be caught until it dives
+		Lift = 5.f + 3.f * FMath::Abs(Dig);
+		Lean = -26.f;
+		Head = FRotator(-16.f + 9.f * FMath::Abs(Dig), 9.f * Dig, 0.f);
+		Arm = FRotator(-10.f, 12.f, 0.f);
+		ArmSwing = 34.f * Dig;
+		Mound = 1.f + 0.35f * FMath::Clamp(E / FMath::Max(0.1f, StateDuration), 0.f, 1.f);
+		Glow = 5.f + 2.f * FMath::Sin(AnimTime * 14.f);
+		LightLm = 280.f;
+		break;
+	}
+	case EFarmMoleState::Gone:
+	{
+		const float A = FMath::Clamp(E / FMath::Max(0.1f, DiveSeconds), 0.f, 1.f);
+		Sink = A;
+		Lift = -130.f * A;
+		Head = FRotator(24.f, 0.f, 0.f);
+		Arm = FRotator(84.f, 10.f, -20.f);
+		Mound = 1.35f * FMath::Min(1.f, 2.f * (1.f - A)); // gone first, then the hole closes
+		Glow = 5.f * (1.f - A);
+		LightLm = 280.f * (1.f - A);
+		break;
+	}
+	}
+	const float UpNow = UpSpring.Update(UpWanted, DeltaTime, 3.6f, 0.45f);
+	// as a share of the way out of the ground, so that the spring starts below it
+	const float Out = LiftSpring.Update(1.f - Lift / MoleHiddenLift, DeltaTime, MoleState == EFarmMoleState::Gone ? 6.f : 3.6f, MoleState == EFarmMoleState::Gone ? 1.f : 0.5f);
+	const float Squash = FMath::Clamp(SquashSpring.Update(0.f, DeltaTime, 4.5f, 0.35f), -0.4f, 0.6f);
+	const float LootUp = FMath::Lerp(-110.f, 62.f, UpNow) - 110.f * Sink; // of the glowing orb and the light
+	const float Blend = 1.f - FMath::Exp(-14.f * DeltaTime);
+	LeanNow = FMath::Lerp(LeanNow, Lean, Blend);
+	HeadNow = FMath::Lerp(HeadNow, Head, Blend);
+	ArmNow = FMath::Lerp(ArmNow, Arm, Blend);
+	ArmSwingNow = FMath::Lerp(ArmSwingNow, ArmSwing, Blend);
+	ArmSweepNow = FMath::Lerp(ArmSweepNow, ArmSweep, Blend);
+	HugNow = FMath::Lerp(HugNow, Hug, Blend);
+
+	if (MolePivot)
+	{
+		MolePivot->SetRelativeLocationAndRotation(FVector(0.f, 0.f, MoleHiddenLift * (1.f - Out)), FRotator(LeanNow, 0.f, 0.f));
+		MolePivot->SetRelativeScale3D(FVector(1.f + 0.35f * Squash, 1.f + 0.35f * Squash, 1.f - 0.6f * Squash));
+	}
+	if (MoleHeadMesh)
+	{
+		MoleHeadMesh->SetRelativeRotation(HeadNow);
+	}
+	if (MoleNoseMesh)
+	{
+		// it sniffs in short fits
+		const float Sniff = FMath::Max(0.f, FMath::Sin(AnimTime * 1.7f)) * FMath::Sin(AnimTime * 26.f);
+		MoleNoseMesh->SetRelativeRotation(FRotator(7.f * Sniff, 0.f, 0.f));
+		MoleNoseMesh->SetRelativeScale3D(FVector(1.f + 0.05f * Sniff, 1.f - 0.05f * Sniff, 1.f + 0.05f * Sniff));
+	}
+	if (MoleArmRightMesh && MoleArmLeftMesh)
+	{
+		MoleArmRightMesh->SetRelativeRotation(FRotator(ArmNow.Pitch + ArmSwingNow, ArmNow.Yaw + ArmSweepNow, ArmNow.Roll));
+		MoleArmLeftMesh->SetRelativeRotation(FRotator(ArmNow.Pitch - ArmSwingNow, -(ArmNow.Yaw - ArmSweepNow), -ArmNow.Roll));
+	}
+	if (DirtMoundMesh)
+	{
+		// an open hill where it stands; on the way a low ridge it pushes along
+		const bool bPloughing = MoleState == EFarmMoleState::Sneaking;
+		UStaticMesh* Wanted = bPloughing ? PloughedHillMesh : OpenHillMesh;
+		if (DirtMoundMesh->GetStaticMesh() != Wanted)
+		{
+			DirtMoundMesh->SetStaticMesh(Wanted);
+		}
+		DirtMoundMesh->SetVisibility(Mound > 0.02f);
+		DirtMoundMesh->SetRelativeScale3D((bPloughing ? FVector(0.9f, 0.75f, 0.5f) : FVector::OneVector) * FMath::Max(Mound, 0.01f));
+	}
+	if (bHasStolenLoot)
+	{
+		if (LootPivot)
+		{
+			const FVector Teeth = MoleNeck + HeadNow.RotateVector(MoleTeethLoot);
+			const FQuat TeethTurn = HeadNow.Quaternion() * MoleTeethLootTurn.Quaternion();
+			LootPivot->SetRelativeLocationAndRotation(FMath::Lerp(Teeth, MoleChestLoot, HugNow), FQuat::Slerp(TeethTurn, MoleChestLootTurn.Quaternion(), HugNow));
+		}
+		if (LootBeaconMesh)
+		{
+			// the orb rises over the corn tops while it peeks: the others see from afar where it is
+			LootBeaconMesh->SetRelativeLocation(FVector(-12.f, 0.f, 112.f + LootUp + 80.f * UpNow + FMath::Sin(AnimTime * 3.f) * 4.f));
+			LootBeaconMesh->SetRelativeScale3D(FVector(BeaconScale));
+			if (BeaconMID)
+			{
+				BeaconMID->SetScalarParameterValue(TEXT("Glow"), FMath::Max(0.f, Glow));
+			}
+		}
+		if (LootLight)
+		{
+			LootLight->SetRelativeLocation(FVector(-12.f, 0.f, FMath::Max(20.f, 105.f + LootUp)));
+			LootLight->SetIntensity(FMath::Max(0.f, LightLm));
+		}
+	}
+}
+
+void AFarmMole::Debug_Pose(EFarmMoleState State, float Seconds, FName Loot)
+{
+	MoleState = State;
+	StolenItem.ItemId = Loot;
+	bHasStolenLoot = !Loot.IsNone();
+	RefreshCarriedLootVisual();
+	StateDuration = FMath::Max(StateDuration, 1.f);
+	constexpr float Step = 1.f / 60.f;
+	for (float T = 0.f; T < Seconds; T += Step)
+	{
+		AnimTime += Step;
+		PoseMole(T, Step);
+	}
+}
+
 void AFarmMole::TickCosmetics(float DeltaTime)
 {
 	UWorld* World = GetWorld();
@@ -1072,102 +1352,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 		SmoothRot = GetActorRotation();
 	}
 
-	// ------------------------------------------------ the pose of the state
-	const float E = GetStateElapsed();
-	float UpWanted = 0.f, HeadPitch = 0.f, HeadYaw = 0.f, HeadRoll = 0.f, HeadBob = 0.f;
-	float LootBob = 0.f, Glow = 3.f, LightLm = 140.f, Mound = 1.f, BeaconScale = 0.15f, Sink = 0.f;
-	switch (MoleState)
-	{
-	case EFarmMoleState::Peeking:
-		UpWanted = 1.f;
-		HeadYaw = FMath::Sin(E * 5.5f) * 50.f;
-		HeadPitch = 14.f;
-		HeadBob = FMath::Sin(AnimTime * 7.f) * 1.5f;
-		LootBob = FMath::Sin(AnimTime * 4.f) * 4.f;
-		Glow = 7.f + 2.5f * FMath::Sin(AnimTime * 10.f);
-		LightLm = 420.f;
-		BeaconScale = 0.26f;
-		break;
-	case EFarmMoleState::Sneaking:
-		// only its back ploughs through the soil
-		UpWanted = 0.12f;
-		HeadBob = FMath::Sin(AnimTime * 20.f) * 3.f;
-		LightLm = 60.f;
-		BeaconScale = 0.08f;
-		break;
-	case EFarmMoleState::Dazed:
-		UpWanted = 0.7f;
-		HeadRoll = FMath::Sin(E * 13.f) * 24.f * FMath::Clamp(1.f - E / FMath::Max(0.1f, StateDuration), 0.f, 1.f);
-		HeadYaw = FMath::Cos(E * 13.f) * 18.f;
-		Glow = 5.f;
-		LightLm = 280.f;
-		BeaconScale = 0.2f;
-		break;
-	case EFarmMoleState::Burrowing:
-	{
-		const float Dig = FMath::Abs(FMath::Sin(AnimTime * 13.f));
-		UpWanted = 0.6f; // G-25: the loot still shows, it can be caught until it dives
-		HeadBob = Dig * 14.f;
-		HeadPitch = -30.f * Dig;
-		LootBob = FMath::Sin(AnimTime * 22.f) * 3.f;
-		Mound = 1.f + 0.7f * FMath::Clamp(E / FMath::Max(0.1f, StateDuration), 0.f, 1.f);
-		Glow = 5.f + 2.f * FMath::Sin(AnimTime * 14.f);
-		LightLm = 280.f;
-		break;
-	}
-	case EFarmMoleState::Gone:
-	{
-		const float A = FMath::Clamp(E / FMath::Max(0.1f, DiveSeconds), 0.f, 1.f);
-		Sink = A;
-		Mound = 1.7f * (1.f - A); // the hole closes
-		Glow = 5.f * (1.f - A);
-		LightLm = 280.f * (1.f - A);
-		break;
-	}
-	}
-	const float UpNow = UpSpring.Update(UpWanted, DeltaTime, 3.6f, 0.45f);
-	const float Squash = FMath::Clamp(SquashSpring.Update(0.f, DeltaTime, 4.5f, 0.35f), -0.4f, 0.6f);
-	const float HeadZ = FMath::Lerp(-26.f, 64.f, UpNow) - 60.f * Sink + HeadBob;
-	const float BodyZ = FMath::Lerp(-4.f, 34.f, UpNow) - 50.f * Sink;
-	const float LootUp = FMath::Lerp(-110.f, 62.f, UpNow) - 110.f * Sink + LootBob;
-
-	if (MoleBodyMesh)
-	{
-		MoleBodyMesh->SetRelativeLocation(FVector(-6.f, 0.f, BodyZ * (1.f - 0.5f * Squash)));
-		MoleBodyMesh->SetRelativeScale3D(FVector(0.62f * (1.f + 0.5f * Squash), 0.46f * (1.f + 0.5f * Squash), 0.34f * (1.f - Squash)));
-	}
-	if (MoleHeadMesh)
-	{
-		MoleHeadMesh->SetRelativeLocationAndRotation(FVector(24.f, 0.f, HeadZ * (1.f - 0.5f * Squash)), FRotator(HeadPitch, HeadYaw, HeadRoll));
-		MoleHeadMesh->SetRelativeScale3D(FVector(0.36f * (1.f + 0.6f * Squash), 0.34f * (1.f + 0.6f * Squash), 0.32f * (1.f - Squash)));
-	}
-	if (DirtMoundMesh)
-	{
-		DirtMoundMesh->SetVisibility(Mound > 0.02f);
-		DirtMoundMesh->SetRelativeScale3D(FVector(0.95f, 0.95f, 0.3f) * FMath::Max(Mound, 0.01f));
-	}
-	if (bHasStolenLoot)
-	{
-		if (CarriedLootMesh)
-		{
-			CarriedLootMesh->SetRelativeLocation(LootRestLoc + FVector(0.f, 0.f, LootUp));
-		}
-		if (LootBeaconMesh)
-		{
-			// the orb rises over the corn tops while it peeks: the others see from afar where it is
-			LootBeaconMesh->SetRelativeLocation(FVector(-12.f, 0.f, 112.f + LootUp + 80.f * UpNow + FMath::Sin(AnimTime * 3.f) * 4.f));
-			LootBeaconMesh->SetRelativeScale3D(FVector(BeaconScale));
-			if (BeaconMID)
-			{
-				BeaconMID->SetScalarParameterValue(TEXT("Glow"), FMath::Max(0.f, Glow));
-			}
-		}
-		if (LootLight)
-		{
-			LootLight->SetRelativeLocation(FVector(-12.f, 0.f, FMath::Max(20.f, 105.f + LootUp)));
-			LootLight->SetIntensity(FMath::Max(0.f, LightLm));
-		}
-	}
+	PoseMole(GetStateElapsed(), DeltaTime);
 
 	// ------------------------------------------------ sounds, dust and the trail (local timers)
 	FVector ViewLoc = FVector(0.f, 0.f, -1.e9f);
@@ -1794,15 +1979,10 @@ ADenseCornfieldManager::ADenseCornfieldManager()
 	MoleTrailISM->SetCastShadow(false);
 	MoleTrailISM->SetGenerateOverlapEvents(false);
 	MoleTrailISM->SetMobility(EComponentMobility::Movable);
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> MoundFinder(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> MoundFinder(TEXT("/Game/Art/MapOverhaul/Farm/Mole/SM_FarmMole_Trail.SM_FarmMole_Trail"));
 	if (MoundFinder.Succeeded())
 	{
 		MoleTrailISM->SetStaticMesh(MoundFinder.Object);
-	}
-	static ConstructorHelpers::FObjectFinder<UMaterialInterface> MoundMatFinder(TEXT("/Game/Art/MapOverhaul/Farm/Materials/M_Farm_SoilFurrow.M_Farm_SoilFurrow"));
-	if (MoundMatFinder.Succeeded())
-	{
-		MoleTrailISM->SetMaterial(0, MoundMatFinder.Object);
 	}
 }
 
@@ -1850,6 +2030,12 @@ void ADenseCornfieldManager::OnRep_FieldSeed()
 	{
 		BuildCornfieldInstances();
 	}
+}
+
+bool ADenseCornfieldManager::IsInsideField(float WorldX, float WorldY) const
+{
+	const FVector Center = GetActorLocation();
+	return FMath::Abs(WorldX - Center.X) < HalfExtentX && FMath::Abs(WorldY - Center.Y) < HalfExtentY;
 }
 
 bool ADenseCornfieldManager::IsInsideAvoidZone(float WorldX, float WorldY) const
@@ -1994,9 +2180,9 @@ void ADenseCornfieldManager::UpdateTrailMounds()
 			Xf[i] = FTransform(FRotator::ZeroRotator, GetActorLocation() - FVector(0.f, 0.f, 100000.f), FVector(0.001f));
 			continue;
 		}
-		// a low dome of soil, half in the ground; it sinks as it fades
-		const FVector Scale(0.5f * M.Size, 0.38f * M.Size, 0.2f * M.Size * S);
-		Xf[i] = FTransform(FRotator(0.f, M.Yaw, 0.f), M.Loc + FVector(0.f, 0.f, -4.f - (1.f - S) * 6.f), FVector(Scale.X * (0.6f + 0.4f * S), Scale.Y * (0.6f + 0.4f * S), Scale.Z));
+		// a low heap of clods (G-81); it sinks as it fades
+		const FVector Scale(0.52f * M.Size, 0.40f * M.Size, 0.55f * M.Size * S);
+		Xf[i] = FTransform(FRotator(0.f, M.Yaw, 0.f), M.Loc + FVector(0.f, 0.f, -(1.f - S) * 5.f), FVector(Scale.X * (0.6f + 0.4f * S), Scale.Y * (0.6f + 0.4f * S), Scale.Z));
 	}
 	MoleTrailISM->BatchUpdateInstancesTransforms(0, Xf, true, true, true);
 	bTrailDirty = bAnyLive;
