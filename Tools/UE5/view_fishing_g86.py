@@ -89,7 +89,14 @@ if "ownrod" in ONLY or "ownnet" in ONLY:
             shot("own_net_back", eye.get_world_location(), None, 90, eye.get_world_rotation())
         A.destroy_actor(p)
 if "net" in ONLY:
-    sea = V(-8600, -7000, 0)                                           # west shore, off the beach
+    sea = V(0, float(opt.get("y", "-7000")), 0)                                 # west shore: 5 m out from where the ground goes under
+    for i in range(140):
+        sea.x = -5000.0 - i * 50.0
+        hit = unreal.SystemLibrary.line_trace_single(world, V(sea.x, sea.y, 3000), V(sea.x, sea.y, -500), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
+        if i > 20 and (not hit or hit.to_tuple()[4].z < 20.0):
+            break
+    sea.x -= 500.0
+    say("the net lies at %s" % sea)
     top = [v for v in A.get_all_level_actors() if isinstance(v, unreal.SeaWaterVolume)]
     say("sea volumes %s" % [(v.get_name(), v.get_actor_bounds(False)[0].z + v.get_actor_bounds(False)[1].z) for v in top])
     z = float(opt.get("z", "60"))

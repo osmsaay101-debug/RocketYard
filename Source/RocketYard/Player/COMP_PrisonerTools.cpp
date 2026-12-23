@@ -591,12 +591,13 @@ void UCOMP_PrisonerTools::HangHooksOnRod(UInstancedStaticMeshComponent* On, int3
 	On->ClearInstances();
 	// The line comes down from the tip to the lure on this side of the rod (build_tool_rod_g91.py: SIDE, line, park)
 	const FVector Side(FMath::Cos(PI * 1.39), -FMath::Sin(PI * 1.39), 0.0);
+	constexpr double HookSize = 1.45; // seen from the hand, a metre away
 	for (int32 i = 0; i < More; ++i)
 	{
 		const double Z = 142.0 - i * 15.0;
-		const double Out = FMath::GetMappedRangeValueClamped(FVector2D(158.8, 76.0), FVector2D(1.55, 3.2), Z);
+		const double Out = FMath::GetMappedRangeValueClamped(FVector2D(158.8, 76.0), FVector2D(1.55, 3.2), Z) + 0.7; // on the outside, or the rod hides them from its owner
 		// each turned a little further, so that they do not cover one another
-		On->AddInstance(FTransform(FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(Side.Y, Side.X)) + (i % 2 ? 38.0 : -38.0), 0.0), Side * Out + FVector(0.0, 0.0, Z)));
+		On->AddInstance(FTransform(FRotator(0.0, FMath::RadiansToDegrees(FMath::Atan2(Side.Y, Side.X)) + (i % 2 ? 38.0 : -38.0), 0.0), Side * Out + FVector(0.0, 0.0, Z), FVector(HookSize)));
 	}
 }
 

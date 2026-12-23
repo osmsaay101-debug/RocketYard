@@ -30,7 +30,7 @@ using RYUI = FRocketYardUIBuilder;
 
 namespace
 {
-	constexpr int32 Columns = 4;
+	constexpr int32 CardColumns = 4;
 
 	template <class T>
 	T* Make(UWidgetTree* Tree, FName Name)
@@ -195,7 +195,7 @@ void UWBP_TradeWindow::BuildTopRow(UVerticalBox* Main)
 void UWBP_TradeWindow::BuildCards(UHorizontalBox* Body)
 {
 	UVerticalBox* Left = Make<UVerticalBox>(WidgetTree, TEXT("TradeLeft"));
-	AddH(Body, Sized(WidgetTree, TEXT("TradeLeft_Size"), Left, Columns * 192.f, 0.f))->SetVerticalAlignment(VAlign_Fill);
+	AddH(Body, Sized(WidgetTree, TEXT("TradeLeft_Size"), Left, CardColumns * 192.f, 0.f))->SetVerticalAlignment(VAlign_Fill);
 
 	UOverlay* Over = Make<UOverlay>(WidgetTree, TEXT("TradeGrid_Ov"));
 	AddV(Left, Over, 0.f, true);
@@ -216,7 +216,7 @@ void UWBP_TradeWindow::BuildCards(UHorizontalBox* Body)
 		FCard& Card = Cards.AddDefaulted_GetRef();
 		UOverlay* CardOver = Make<UOverlay>(WidgetTree, Named(TEXT("Ov")));
 		Card.Root = Sized(WidgetTree, Named(TEXT("Size")), CardOver, 180.f, 184.f);
-		Grid->AddChildToUniformGrid(Card.Root, i / Columns, i % Columns);
+		Grid->AddChildToUniformGrid(Card.Root, i / CardColumns, i % CardColumns);
 
 		Card.Button = Make<UButton>(WidgetTree, FName(*FString::Printf(TEXT("Btn_Goods_%d"), i)));
 		RYUI::StyleButton(Card.Button, RYStyle::GlassFillHi, 10.f);
