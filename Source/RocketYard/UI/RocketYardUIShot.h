@@ -33,6 +33,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName);
 
+	/** G-96: three made-up saved games in this folder's own saves (true), or away with them (false), for the pictures of the menu */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot")
+	static void SampleSaves(bool bWrite);
+
 	/** G-88: the HUD after the server has sent these quotas */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureQuotas(UObject* WorldContextObject, TArray<FResourceQuotaEntry> Quotas, const FString& OutDir, const FString& FileName);

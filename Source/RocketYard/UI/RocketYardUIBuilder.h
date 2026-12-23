@@ -8,8 +8,10 @@ class UBorder;
 class UButton;
 class UCanvasPanel;
 class UCheckBox;
+class UEditableTextBox;
 class UHorizontalBox;
 class UProgressBar;
+class USizeBox;
 class UTextBlock;
 class UVerticalBox;
 class UWidgetTree;
@@ -46,8 +48,32 @@ namespace RYStyle
 	inline FLinearColor WithAlpha(const FLinearColor& C, float A) { return FLinearColor(C.R, C.G, C.B, A); }
 }
 
+/** G-97: the parts of a menu window (settings, lobby, saved games) made by FRocketYardUIBuilder::AddWindow */
+struct FRYWindow
+{
+	UBorder* Dim = nullptr;       // the screen behind it
+	USizeBox* Frame = nullptr;
+	UVerticalBox* Main = nullptr; // under the title
+	UButton* CloseX = nullptr;
+};
+
 struct FRocketYardUIBuilder
 {
+	/** A menu window as the settings have it: the screen behind it dimmed, the title and an X at the top. Its widgets are
+	 *  "<Prefix>Dim", "<Prefix>PanelSize", "<Prefix>Panel", "<Prefix>Main", "Txt_<Prefix>Title" and "Btn_<Prefix>CloseX" */
+	static FRYWindow AddWindow(UWidgetTree* Tree, UCanvasPanel* Canvas, const FString& Prefix, const FString& Title, const FVector2D& Size, int32 ZOrder = 0);
+	/** The row of buttons at the bottom of a window; the first button added with bFillSpace pushes the others to the right */
+	static UHorizontalBox* AddFooter(UWidgetTree* Tree, UVerticalBox* Main, FName Name);
+	static UButton* AddFooterButton(UWidgetTree* Tree, UHorizontalBox* Footer, FName Name, const FString& Label, const FLinearColor& Fill, bool bFillSpace = false);
+	/** A card with a label on the left; the controls go into the returned box, 40 high */
+	static UHorizontalBox* AddRow(UWidgetTree* Tree, UVerticalBox* Page, FName Name, const FString& Label, float ControlWidth);
+	/** A small dim title over some rows */
+	static UTextBlock* AddSectionTitle(UWidgetTree* Tree, UVerticalBox* Page, FName Name, const FString& Title);
+	/** A button with one line of text that takes its size from its row */
+	static UButton* MakeFlatButton(UWidgetTree* Tree, FName Name, const FString& Label, int32 FontSize, const FLinearColor& Fill);
+	/** A box to type in */
+	static UEditableTextBox* MakeEditBox(UWidgetTree* Tree, FName Name, const FString& Hint, int32 FontSize = 14);
+
 	static FSlateBrush MakeRoundedBrush(const FLinearColor& FillColor, const FLinearColor& OutlineColor, float CornerRadius = 8.f, float OutlineWidth = 1.5f);
 	/** A window: solid slate, thin rim, round corners */
 	static UBorder* MakeDarkPanel(UWidgetTree* Tree, FName Name);

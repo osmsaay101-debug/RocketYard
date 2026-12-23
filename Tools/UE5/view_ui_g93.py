@@ -37,7 +37,15 @@ for _ in range(2):                                                          # th
         shot("hud_bag", HUD, ["InventoryBackdrop"])
         shot("hud_split", HUD, ["InventoryBackdrop", "SplitPopupRoot"])
         shot("hud_pause", HUD, ["PauseBackdrop"])
-    if "menu" in ONLY:
+    if "menu" in ONLY:                                                      # not while RocketYard.QuotaSurplus runs: it saves a game too
+        LOBBY = ["LobbyDim", "LobbyPanelSize"]
+        P.sample_saves(False)
         shot("menu", MENU)
-        shot("lobby", MENU, [n for n in opt.get("lobby", "LobbyBackdrop,LobbyCardOv,Btn_CloseLobby").split(",") if n])
+        shot("lobby", MENU, LOBBY)
+        P.sample_saves(True)                                                # G-96: files in this folder's own Saved, gone again below
+        shot("menu_saves", MENU)
+        shot("saved_games", "/Script/RocketYard.WBP_SavedGames")
+        shot("lobby_saves", MENU, LOBBY, [], {"Txt_PlayersHdr": "ODADAKI MAHKUMLAR (8 / 8)", "Txt_PlayerList": "\n".join("%d. Mahkum %d" % (i, i) for i in range(1, 9))})
+        shot("lobby_in_game", MENU, LOBBY, ["MenuLandingStack", "Img_MainMenuBg", "Img_MainMenuLogo"])
+        P.sample_saves(False)
 unreal.log_warning("VV done")

@@ -68,12 +68,9 @@ private:
 	void Bind(UButton* Btn, TFunction<void()> Fn);
 
 	UVerticalBox* MakePage(FName Name);
-	UVerticalBox* AddRowShell(UVerticalBox* Page, FName RowName, const FString& Label, class UHorizontalBox*& OutControlRow);
 	void AddCycleRow(UVerticalBox* Page, FName RowName, const FString& Label, TObjectPtr<UTextBlock>& OutValue, TFunction<void(int32)> OnStep);
 	void AddSliderRow(UVerticalBox* Page, FName RowName, const FString& Label, TObjectPtr<USlider>& OutSlider, TObjectPtr<UTextBlock>& OutValue, float Min, float Max, float Step);
-	void AddSectionTitle(UVerticalBox* Page, FName Name, const FString& Title);
 	void AddKeyRow(UVerticalBox* Page, FName RowName, const FString& Action, const FString& Key);
-	UButton* MakeFlatButton(FName Name, const FString& Label, int32 FontSize, const FLinearColor& Fill);
 
 	UPROPERTY(Transient) TArray<TObjectPtr<USettingsPanelClick>> ClickHandlers;
 	UPROPERTY(Transient) TObjectPtr<UWidgetSwitcher> PageSwitcher;

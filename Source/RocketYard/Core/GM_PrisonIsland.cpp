@@ -108,6 +108,10 @@ void AGM_PrisonIsland::InitGame(const FString& MapName, const FString& Options, 
 		else
 		{
 			UE_LOG(LogTemp, Warning, TEXT("RY save: asked to load but there is no readable save"));
+			if (Saves->HasSave())
+			{
+				Saves->StartNewGame(); // G-96: day 1 must not be written over a file this build cannot read
+			}
 		}
 	}
 }

@@ -1,4 +1,7 @@
 #include "UI/RocketYardUIShot.h"
+#include "Core/RY_SaveGame.h"
+#include "Core/RY_SaveSubsystem.h"
+#include "Kismet/GameplayStatics.h"
 #if WITH_EDITOR
 #include "AssetCompilingManager.h"
 #endif
@@ -168,6 +171,27 @@ bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FS
 		}
 	}
 	return CaptureWidget(World, Widget, OutDir, FileName, 1920, 1080);
+}
+
+void URocketYardUIShot::SampleSaves(bool bWrite)
+{
+	for (int32 i = 0; i < 3; ++i)
+	{
+		const FString Slot = FString::Printf(TEXT("%s_Picture%d"), *URY_SaveSubsystem::SlotName, i);
+		if (!bWrite)
+		{
+			UGameplayStatics::DeleteGameInSlot(Slot, 0);
+			continue;
+		}
+		URY_SaveGame* Save = NewObject<URY_SaveGame>();
+		Save->SaveVersion = URY_SaveGame::CurrentVersion;
+		Save->SavedAt = FDateTime(2026, 12, 23, 19, 40) - FTimespan::FromHours(31 * i);
+		Save->Day = 9 - 3 * i;
+		Save->SharedVaultCoins = 4350 - 1700 * i;
+		Save->RocketPartsBuilt = 7 - 3 * i;
+		Save->Players.SetNum(1 + i);
+		UGameplayStatics::SaveGameToSlot(Save, Slot, 0);
+	}
 }
 
 bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName)
