@@ -2621,9 +2621,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Parıltı ilk vurulan yerden çok uzağa kayıyor.
   - **Yapılacak:** Parıltı ilk vurulan yerin yakınında çıksın, vuruldukça kesiğin dibinde kısa mesafelerle yer değiştirsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
     - [ ] Oyunda denendi (kullanıcı).
+  - **Yapılan:** Parıltı kesiğin dudağında duruyor (160 ağaç: ilk vuruş noktasına uzaklık ortanca 14 cm, en fazla 21 cm). Kesik büyüyüp altındaki kabuğu yerse dudağa geri çıkıyor. Kesik ve efekt dosyaları harita açılırken yükleniyor; ilk vuruşta odun bir an damalı görünüyordu.
+  - ⚠️ Kısmen: oyunda denenmedi.
 
 #### Toplama, taşıma ve kota yenilemesi (2026-12-23, kullanıcı istedi: G-72 … G-88)
 > Birbirine bağlı olanlar: G-75, G-78 ve G-79, G-77'den önce bitmeli; yoksa taş, mısır ve odunun gideceği yer kalmaz. G-80, vagon ve tuktuk (G-75, G-79) üzerine kurulur.
