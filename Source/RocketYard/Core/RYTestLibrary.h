@@ -98,6 +98,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static TArray<FVector> PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed = 0.f, float Pitch = 0.f);
 
+	/** G-78: a basket with so much corn in it stands there (for pictures) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
+	static AActor* PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where);
+
 private:
 	static void RunLater(UWorld* World, float DelaySeconds, TFunction<void()>&& Fn);
 };
