@@ -20,6 +20,8 @@ class ROCKETYARD_API APC_PrisonerController : public APlayerController
 	GENERATED_BODY()
 
 public:
+	APC_PrisonerController();
+
 	/** Server-only: registers a pending contraband offer (30s timeout) and opens choice UI on owning client. */
 	void OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor = nullptr);
 

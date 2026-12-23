@@ -2,6 +2,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/RYCameraManager.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/WorkNodeBase.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
@@ -13,6 +14,11 @@
 #include "GameFramework/PlayerState.h"
 
 #include "TimerManager.h"
+
+APC_PrisonerController::APC_PrisonerController()
+{
+	PlayerCameraManagerClass = ARYCameraManager::StaticClass(); // G-74
+}
 
 void APC_PrisonerController::OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor)
 {

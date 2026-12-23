@@ -2,6 +2,8 @@
 #include "Player/ItemPickupActor.h"
 #include "ProfilingDebugging/MiscTrace.h"
 #include "RenderTimer.h"
+#include "AudioDevice.h"
+#include "AudioThread.h"
 #include "DynamicRHI.h"
 #include "Activities/PrisonMiniGameActor.h"
 #include "Engine/World.h"
@@ -275,6 +277,21 @@ FVector4 URYTestLibrary::GetUnitTimesMs()
 {
 	const auto Ms = [](uint32 Cycles) { return static_cast<double>(FPlatformTime::ToMilliseconds(Cycles)); };
 	return FVector4(Ms(GGameThreadTime), Ms(GRenderThreadTime), Ms(GRHIThreadTime), Ms(RHIGetGPUFrameCycles(0)));
+}
+
+float URYTestLibrary::GetGameVolume(UObject* WorldContext)
+{
+	float Volume = -1.f;
+	const UWorld* World = WorldContext ? WorldContext->GetWorld() : nullptr;
+	if (FAudioDeviceHandle Device = World ? World->GetAudioDevice() : FAudioDeviceHandle())
+	{
+		FAudioDevice* Audio = Device.GetAudioDevice();
+		FAudioThread::RunCommandOnAudioThread([Audio, &Volume]() { Volume = Audio->GetTransientPrimaryVolume(); });
+		FAudioCommandFence Fence;
+		Fence.BeginFence();
+		Fence.Wait();
+	}
+	return Volume;
 }
 
 void URYTestLibrary::TraceRegion(const FString& Name, bool bBegin)

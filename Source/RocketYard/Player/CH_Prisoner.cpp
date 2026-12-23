@@ -5,6 +5,7 @@
 #include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/RYCameraManager.h"
 #include "Player/COMP_Stamina.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
@@ -267,17 +268,7 @@ void ACH_Prisoner::BeginPlay()
 			MouseSensitivity = FMath::Clamp(SavedSens, 0.2f, 2.5f);
 		}
 		GConfig->GetBool(TEXT("/Script/RocketYard.Settings"), TEXT("InvertMouseY"), bInvertMouseY, GGameUserSettingsIni);
-		float SavedVol = 1.0f;
-		if (GConfig->GetFloat(TEXT("/Script/RocketYard.Settings"), TEXT("MasterVolume"), SavedVol, GGameUserSettingsIni))
-		{
-			if (UWorld* World = GetWorld())
-			{
-				if (FAudioDeviceHandle AudioDev = World->GetAudioDevice())
-				{
-					AudioDev->SetTransientPrimaryVolume(FMath::Clamp(SavedVol, 0.f, 1.f));
-				}
-			}
-		}
+		ARYCameraManager::ApplySavedVolume(GetWorld());
 	}
 
 	VoiceComponent->RestoreSavedOpenMic();
