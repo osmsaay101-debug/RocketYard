@@ -47,6 +47,14 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	bool bHasOxygenTank = false;
 
+	/** G-83: the soil vacuum (older saves: not bought) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	bool bHasSoilVacuum = false;
+
+	/** G-82: what he paid for (UCOMP_PrisonerTools::ToolLevels); empty in a save from before: everything at the first level */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	TArray<int32> ToolLevels;
+
 	/** Server time it was stored as offline (not saved to disk) */
 	double OfflineSince = 0.0;
 };
@@ -124,6 +132,10 @@ struct ROCKETYARD_API FRYSavedGoods
 	/** G-78: the corn basket; Item.Quantity cobs in it, 0 = empty */
 	UPROPERTY()
 	bool bBasket = false;
+
+	/** G-82: how good a basket it is */
+	UPROPERTY()
+	uint8 BasketLevel = 1;
 };
 
 /** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */

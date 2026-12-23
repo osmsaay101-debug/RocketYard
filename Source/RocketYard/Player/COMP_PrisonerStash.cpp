@@ -69,6 +69,7 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, SuspicionLevel);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasXRayProofBag);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasOxygenTank);
+	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSoilVacuum);
 	DOREPLIFETIME(UCOMP_PrisonerStash, MaxOxygen);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInSolitaryCell);
 	DOREPLIFETIME(UCOMP_PrisonerStash, CurrentOxygen);
@@ -446,6 +447,7 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
 	SuspicionLevel = FMath::Clamp(Record.Suspicion, 0.f, 100.f);
 	bHasXRayProofBag = Record.bHasXRayProofBag;
+	bHasSoilVacuum = Record.bHasSoilVacuum;
 	if (Record.bHasOxygenTank)
 	{
 		EquipOxygenTank(); // doubles the air once (a fresh pawn has none)

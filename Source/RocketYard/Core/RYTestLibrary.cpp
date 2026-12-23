@@ -339,17 +339,28 @@ AActor* URYTestLibrary::DropItemForTest(UObject* WorldContext, const FInventoryI
 #endif
 }
 
-AActor* URYTestLibrary::PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where)
+AActor* URYTestLibrary::PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where, int32 Level)
 {
 #if !UE_BUILD_SHIPPING
-	if (ACaveOddity* Basket = WorldContext ? ACaveOddity::PopBasket(WorldContext->GetWorld(), Corn, Where) : nullptr)
+	if (ACaveOddity* Basket = WorldContext ? ACaveOddity::PopBasket(WorldContext->GetWorld(), Corn, Where, Level) : nullptr)
 	{
 		Basket->DispatchBeginPlay();
 		Basket->SetActorLocationAndRotation(Where, FRotator::ZeroRotator);
+		UE_LOG(LogTemp, Warning, TEXT("VV basket of level %d: %d corn in it, room for %d more"), Level, Basket->GetCorn(), Basket->GetBasketRoom());
 		return Basket;
 	}
 #endif
 	return nullptr;
+}
+
+void URYTestLibrary::SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<int32>& Levels)
+{
+#if !UE_BUILD_SHIPPING
+	if (Prisoner)
+	{
+		Prisoner->GetToolsComponent()->RestoreLevels(Levels);
+	}
+#endif
 }
 
 TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed, float Pitch)
@@ -391,6 +402,10 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 	{
 		Thing = nullptr;
 	}
+	else if (What == TEXT("Axe")) // G-82: with the levels he has
+	{
+		Prisoner->GetToolsComponent()->Server_EquipToolSlot(1);
+	}
 	else if (bFish)
 	{
 		ACaughtSeaActor* Fish = World->SpawnActor<ACaughtSeaActor>(Prisoner->GetActorLocation(), FRotator::ZeroRotator);
@@ -413,9 +428,11 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 		{
 			Thing = ACaveOddity::PopLoot(World, What == TEXT("LootStone") ? 4 : 0, 0, At, FVector::ZeroVector, At);
 		}
-		else if (FString Corn = What.ToString(); Corn.RemoveFromStart(TEXT("Basket"))) // G-78: Basket13 = with 13 cobs
+		else if (FString Corn = What.ToString(); Corn.RemoveFromStart(TEXT("Basket"))) // G-78: Basket13 = with 13 cobs, Basket13L5 = of the fifth level
 		{
-			Thing = ACaveOddity::PopBasket(World, FCString::Atoi(*Corn), At);
+			FString Level = TEXT("1");
+			Corn.Split(TEXT("L"), &Corn, &Level);
+			Thing = ACaveOddity::PopBasket(World, FCString::Atoi(*Corn), At, FCString::Atoi(*Level));
 		}
 		else
 		{
@@ -426,7 +443,7 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 	{
 		Thing->DispatchBeginPlay(); // an editor world does not; most of them put on their mesh there
 	}
-	else if (What != TEXT("None"))
+	else if (What != TEXT("None") && What != TEXT("Axe"))
 	{
 		return Palms;
 	}

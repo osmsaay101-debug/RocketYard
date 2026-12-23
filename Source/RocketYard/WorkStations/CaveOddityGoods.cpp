@@ -13,6 +13,7 @@
 #include "EngineUtils.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "UI/ItemUpgradePreviewStage.h"
 #include "WorkStations/CornBasketCobs.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyLabyrinthMine.h"
@@ -300,13 +301,58 @@ void ACaveOddity::GoodsNear(const UWorld* World, const FVector& Where, float Rea
 // G-78: the corn basket
 // =====================================================================================================================
 
-ACaveOddity* ACaveOddity::PopBasket(UWorld* World, int32 Corn, const FVector& Where)
+int32 ACaveOddity::GetBasketMostAt(int32 Level)
+{
+	const UDataTable* Rows = GetDefault<ACaveOddity>()->Table;
+	const FCaveOddityRow* Row = Rows ? Rows->FindRow<FCaveOddityRow>(TEXT("Goods_CornBasket"), TEXT("Basket"), false) : nullptr;
+	return Row ? Row->Capacity + UCOMP_PrisonerTools::GetBasketMore(Level) : 0;
+}
+
+int32 ACaveOddity::GetBasketMost() const
+{
+	return IsBasket() ? Info.Capacity + UCOMP_PrisonerTools::GetBasketMore(BasketLevel) : 0;
+}
+
+void ACaveOddity::RaiseBasket(int32 ToLevel)
+{
+	if (HasAuthority() && IsBasket() && ToLevel > BasketLevel)
+	{
+		BasketLevel = static_cast<uint8>(FMath::Min(ToLevel, UCOMP_PrisonerTools::MaxToolLevel));
+		ShowBasketLevel();
+		ShowCorn();
+		ForceNetUpdate();
+	}
+}
+
+void ACaveOddity::ShowBasketLevel()
+{
+	if (GetNetMode() == NM_DedicatedServer || !IsBasket())
+	{
+		return;
+	}
+	for (int32 Level = BasketPieces.Num() + 2; Level <= BasketLevel; ++Level)
+	{
+		UStaticMeshComponent* Piece = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+		Piece->SetMobility(EComponentMobility::Movable);
+		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Piece->SetCanEverAffectNavigation(false);
+		Piece->SetCastShadow(false);
+		Piece->SetStaticMesh(AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(UCOMP_PrisonerTools::Basket, Level));
+		Piece->SetCullDistance(3500.f);
+		Piece->SetupAttachment(Visual); // goes with the basket, in the hands too
+		Piece->RegisterComponent();
+		BasketPieces.Add(Piece);
+	}
+}
+
+ACaveOddity* ACaveOddity::PopBasket(UWorld* World, int32 Corn, const FVector& Where, int32 Level)
 {
 	ACaveOddity* Basket = Make(World, FName(TEXT("Goods_CornBasket")), 0, NoLuck, Where, FVector::ZeroVector);
 	if (Basket)
 	{
 		Basket->ApplyRow(); // its size must be known, begun play or not
-		Basket->Goods = CornItem(FMath::Clamp(Corn, 0, Basket->Info.Capacity));
+		Basket->RaiseBasket(Level);
+		Basket->Goods = CornItem(FMath::Clamp(Corn, 0, Basket->GetBasketMost()));
 		Basket->Goods.SlotIndex = INDEX_NONE;
 		Basket->ShowCorn();
 	}
@@ -370,8 +416,10 @@ void ACaveOddity::ShowCorn()
 	constexpr int32 Places = UE_ARRAY_COUNT(CornBasket::Cobs);
 	// Deeper ones cannot be seen under so many
 	constexpr int32 InSight = 14;
-	const int32 Shown = GetCorn() > 0 ? FMath::Clamp(FMath::DivideAndRoundUp(GetCorn() * Places, FMath::Max(Places, Info.Capacity)), 1, Places) : 0;
-	if (Shown == ShownCorn)
+	const int32 Shown = GetCorn() > 0 ? FMath::Clamp(FMath::DivideAndRoundUp(GetCorn() * Places, FMath::Max(Places, GetBasketMost())), 1, Places) : 0;
+	// G-82: the collar of the third level lets the heap stand higher
+	const float Lift = BasketLevel >= 3 ? 5.f * Shown / Places : 0.f;
+	if (Shown == ShownCorn && (!CornHeap || FMath::IsNearlyEqual(CornHeap->GetRelativeLocation().Z, Lift, 0.01)))
 	{
 		return;
 	}
@@ -392,6 +440,7 @@ void ACaveOddity::ShowCorn()
 	{
 		At.Emplace(FQuat(CornBasket::Cobs[i].Rot).GetNormalized(), FVector(CornBasket::Cobs[i].At), FVector(CornBasket::CobScale));
 	}
+	CornHeap->SetRelativeLocation(FVector(0.0, 0.0, Lift));
 	CornHeap->ClearInstances();
 	CornHeap->AddInstances(At, false);
 }
@@ -614,7 +663,7 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 	{
 		const ACaveOddity* Basket = IsBasket() ? this : CastChecked<ACaveOddity>(Goal);
 		return FText::FromString(FString::Printf(TEXT("%s   SEPET (%d/%d)"), Goal->IsA<ACornStalkHarvestActor>() ? TEXT("[E] MISIRI KOPAR") : TEXT("[E] MISIRI SEPETE KOY"),
-			Basket->GetCorn(), Basket->Info.Capacity));
+			Basket->GetCorn(), Basket->GetBasketMost()));
 	}
 	case EGoal::Rack:
 		return FText::FromString(TEXT("[E] BOS SEPETI YERINE KOY"));
@@ -704,6 +753,7 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 	{
 		FRYSavedGoods Saved;
 		Saved.bBasket = O->IsBasket(); // an empty one too
+		Saved.BasketLevel = O->BasketLevel;
 		if ((!O->AsGoods(Saved.Item) && !Saved.bBasket) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
 		{
 			return; // what lies in the mine goes with the old tunnels
@@ -728,7 +778,7 @@ void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
 	{
 		UPrimitiveComponent* Bed = Saved.bOnTuktuk && Tuktuk ? Tuktuk->GetBed() : nullptr;
 		const FTransform At = Bed ? Saved.At * FTransform(Bed->GetComponentQuat(), Bed->GetComponentLocation()) : Saved.At;
-		if (ACaveOddity* Piece = Saved.bBasket ? PopBasket(World, Saved.Item.Quantity, At.GetLocation()) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
+		if (ACaveOddity* Piece = Saved.bBasket ? PopBasket(World, Saved.Item.Quantity, At.GetLocation(), Saved.BasketLevel) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
 		{
 			Piece->SafeSpot = At.GetLocation();
 			Piece->LayDown(At, Bed);

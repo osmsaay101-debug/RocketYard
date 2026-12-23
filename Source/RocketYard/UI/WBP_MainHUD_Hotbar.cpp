@@ -130,7 +130,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		Bar_HudStamina->SetPercent(1.f);
 	}
 
-	// 1C. BOTTOM-CENTER: 5 GREY ROUNDED HOTBAR SLOTS (1-4 + TAB BACKPACK)
+	// 1C. BOTTOM-CENTER: GREY ROUNDED HOTBAR SLOTS (1-3, T, 5 once the soil vacuum is bought + TAB BACKPACK)
 	UHorizontalBox* HotbarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
 	if (UCanvasPanelSlot* DockSlot = Canvas->AddChildToCanvas(HotbarRow))
 	{
@@ -140,13 +140,14 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		DockSlot->SetAutoSize(true);
 	}
 
-	UTexture2D* ToolIcons[4] = {
+	UTexture2D* ToolIcons[5] = {
 		Tex_Pickaxe ? Tex_Pickaxe : Tex_IconPickAxe.Get(),
 		Tex_Hoe ? Tex_Hoe : Tex_IconHoe.Get(),
 		Tex_Rod ? Tex_Rod : Tex_IconFishingRod.Get(),
-		Tex_IconFlashlight.Get()
+		Tex_IconFlashlight.Get(),
+		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_SoilVacuum.T_Icon_IB_SoilVacuum"))
 	};
-	const TCHAR* ToolKeys[4] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T") };
+	const TCHAR* ToolKeys[5] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5") };
 
 	auto MakeKeyPillBadge = [&](const FName BadgeName, const TCHAR* KeyStr, bool bGold) -> UBorder*
 	{
@@ -162,9 +163,13 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		return Badge;
 	};
 
-	for (int32 Idx = 0; Idx < 4; ++Idx)
+	for (int32 Idx = 0; Idx < 5; ++Idx)
 	{
 		UVerticalBox* SlotCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("HotbarCol_%d"), Idx + 1));
+		if (Idx == 4)
+		{
+			SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83: the tick shows it to who has the soil vacuum
+		}
 		if (UHorizontalBoxSlot* HSlot = HotbarRow->AddChildToHorizontalBox(SlotCol))
 		{
 			HSlot->SetVerticalAlignment(VAlign_Bottom);
@@ -190,6 +195,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		// Keep hotbar slots clean until populated dynamically from the player's actual tools
 		UImage* IconImg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("HotbarSlotIcon_%d"), Idx + 1), ToolIcons[Idx], FVector2D(50.f, 50.f));
 		IconImg->SetVisibility(ESlateVisibility::Collapsed);
+		IconImg->SetRenderOpacity(ToolIcons[Idx] ? 1.f : 0.f); // an image without a texture is a white square
 		if (UOverlaySlot* IconSlot = SlotOverlay->AddChildToOverlay(IconImg))
 		{
 			IconSlot->SetHorizontalAlignment(HAlign_Center);

@@ -24,6 +24,10 @@ struct FToolUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Price = 0;
 	/** G-72: how much wider than at the first level the pick digs in the mine at this level (cm, in steps of ADailyCave::DigCell) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float DigWider = 0.f;
+	/** G-82: for how many blows of a first-level axe one blow in a tree counts at this axe level */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ChopPower = 1.f;
+	/** G-82: how many cobs more than at the first level the corn basket holds at this level */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketMore = 0;
 };
 
 /**
@@ -42,6 +46,8 @@ public:
 	UCOMP_PrisonerTools();
 
 	static constexpr int32 MaxToolLevel = 5;
+	/** What has a level of its own (index into ToolLevels). G-82: the axe is the other end of the pick; the basket is not in the belt */
+	enum : int32 { Pick, Hoe, Rod, Lamp, Axe, Basket, NumLevels };
 	/** G-69: the headlamp does not fall off with the square of the distance: that made a wall in front of the eyes glaring
 	 *  white and the way behind it black, and the picture changed with every step. Near things now get one even light; from
 	 *  about 5 m on it is as bright as the 500 lumens of G-01 were. No unit: with this falloff the engine takes the number as it is. */
@@ -112,6 +118,8 @@ public:
 	void HandleEquipSlot2();
 	void HandleEquipSlot3();
 	void HandleEquipSlot4();
+	/** G-83: the soil vacuum, once he has bought it */
+	void HandleEquipSlot5();
 	void HandleHolster();
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
@@ -140,6 +148,12 @@ public:
 	static int32 GetUpgradePrice(int32 CurrentLevel);
 	/** G-72: FToolUpgradeRow::DigWider of this pick level; 0 at the first */
 	static float GetDigWider(int32 Level);
+	/** G-82: FToolUpgradeRow::ChopPower of this axe level (1 at the first) and ::BasketMore of this basket level (0 at the first) */
+	static float GetChopPower(int32 Level);
+	static int32 GetBasketMore(int32 Level);
+	/** Server: levels from a save or from before he left */
+	void RestoreLevels(const TArray<int32>& Levels);
+	const TArray<int32>& GetToolLevels() const { return ToolLevels; }
 	/** The player's own money is enough for the next level of this tool */
 	bool CanAffordToolUpgrade(int32 ToolIndex) const;
 	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;
@@ -162,6 +176,9 @@ public:
 	 *  him, walking at Speed, for so many seconds. Says where the wrists are and what the view shows. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	FString Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed);
+
+	/** G-83, pictures in the editor (never in a game): this tool in the hand, without asking the server */
+	void Debug_Equip(int32 Slot);
 
 	/** G-64, for the mirror: the tool in the own view and where it would lie in the body's hand; null = no tool in the view */
 	class UStaticMeshComponent* GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const;
@@ -188,6 +205,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
+
+	/** G-82: only for the picture on the upgrade screen */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
+	TObjectPtr<UStaticMesh> ToolMesh_Basket;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ToolSwingAnim;
@@ -237,7 +258,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> UpgradeTable;
 
-	/** Upgrade level (1..MaxToolLevel) of PickAxe, Hoe, FishingRod, Flashlight */
+	/** Upgrade level (1..MaxToolLevel) of Pick, Hoe, Rod, Lamp, Axe, Basket */
 	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
 	TArray<int32> ToolLevels;
 
@@ -278,6 +299,7 @@ protected:
 private:
 	ACH_Prisoner* Prisoner() const;
 	void ApplyToolLevelEffects();
+	static const FToolUpgradeRow* LevelRow(int32 Level);
 	bool ShouldShowToolOnBody() const;
 	/** Relative to the body's right hand bone */
 	FTransform ToolInBodyHand(int32 ToolIdx) const;

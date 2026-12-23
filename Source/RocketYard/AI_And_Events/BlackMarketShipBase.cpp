@@ -37,6 +37,7 @@ namespace
 }
 
 const FName ABlackMarketShipBase::RocketChairId(TEXT("RocketChair"));
+const FName ABlackMarketShipBase::SoilVacuumId(TEXT("SoilVacuum"));
 
 ABlackMarketShipBase::ABlackMarketShipBase()
 {
@@ -278,6 +279,13 @@ bool ABlackMarketShipBase::IsSoldOut(FName ItemId) const
 	return ARocketSiteBase::GetPartNumber(ItemId) > 0 && (!Site || Site->IsPartOwnedOrInstalled(ItemId));
 }
 
+bool ABlackMarketShipBase::IsAlreadyOwned(const UCOMP_PrisonerStash* Stash, FName ItemId)
+{
+	return Stash && ((ItemId == FName(TEXT("XRayProofBag")) && Stash->bHasXRayProofBag)
+		|| (ItemId == FName(TEXT("OxygenTank")) && Stash->bHasOxygenTank)
+		|| (ItemId == SoilVacuumId && Stash->bHasSoilVacuum));
+}
+
 bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer, FName ItemId, bool bUseSharedVault)
 {
 	if (!HasAuthority() || !bIsDocked || !Buyer)
@@ -289,15 +297,9 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	const TArray<FBlackMarketItemRow> Offers = GetOffers();
 	const FBlackMarketItemRow* Offer = Offers.FindByPredicate([ItemId](const FBlackMarketItemRow& O) { return O.ItemId == ItemId; });
-	if (!Stash || !Offer || IsSoldOut(ItemId))
+	if (!Stash || !Offer || IsSoldOut(ItemId) || IsAlreadyOwned(Stash, ItemId))
 	{
 		return false;
-	}
-	const bool bIsBag = ItemId == FName(TEXT("XRayProofBag"));
-	const bool bIsTank = ItemId == FName(TEXT("OxygenTank"));
-	if ((bIsBag && Stash->bHasXRayProofBag) || (bIsTank && Stash->bHasOxygenTank))
-	{
-		return false; // Already owned
 	}
 
 	// F1-09: the table decides who pays, never the client: the team's things come from the vault, the rest from the pocket
@@ -316,13 +318,17 @@ bool ABlackMarketShipBase::PurchaseFromBlackMarket(APC_PrisonerController* Buyer
 		return false;
 	}
 
-	if (bIsBag)
+	if (ItemId == FName(TEXT("XRayProofBag")))
 	{
 		Stash->bHasXRayProofBag = true;
 	}
-	else if (bIsTank)
+	else if (ItemId == FName(TEXT("OxygenTank")))
 	{
 		Stash->EquipOxygenTank();
+	}
+	else if (ItemId == SoilVacuumId)
+	{
+		Stash->bHasSoilVacuum = true; // G-83: a tool, not contraband: no guard takes it
 	}
 	else if (ItemId == RocketChairId)
 	{

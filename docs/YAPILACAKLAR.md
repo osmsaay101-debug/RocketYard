@@ -2777,20 +2777,45 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Geliştirilebilen aletler kazma/balta (tek alet, tek seviye), çapa, olta ve fener. Baltanın kendi seviyesi yok, sepet hiç yok.
   - **Yapılacak:** Baltaya ve sepete (G-78) ayrı seviyeler. Gelişen balta daha hızlı keser, gelişen sepet daha çok mısır alır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her seviyenin etkisi ölçülüp yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Her seviyenin etkisi ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı.
+  - **Seviyeler** (fiyatlar bütün aletlerde aynı; sayılar `Content/Data/DT_ToolUpgrades`: `ChopPower`, `BasketMore`). Ölçen: `Tools/UE5/view_tool_levels_g82.py`.
+
+    | Seviye | Fiyat | Balta: ağacı deviren vuruş | Sepet: aldığı mısır |
+    | :--- | :--- | :--- | :--- |
+    | 1 | – | 8 | 20 |
+    | 2 | 100 | 7 | 25 |
+    | 3 | 250 | 6 | 30 |
+    | 4 | 500 | 5 | 35 |
+    | 5 | 900 | 4 | 40 |
+
+  - Parıltıya gelen vuruş yine iki sayılır, baltanın seviyesiyle çarpılır.
+  - Sepet, onu eline alanın seviyesine çıkar ve düşmez. Rafa geri konunca sıfırlanır.
+  - Her seviye alete bir parça ekler (balta: çelik ağız, yanak sacları, büyüyen ağız, pirinç; sepet: kemer, deri yaka, çelik çember, pirinç kenar). Parçalar: `Tools/Blender/build_tool_levels_g82.py`, `Tools/UE5/import_tool_levels_g82.py`.
+  - Yan düzeltme: Alet seviyeleri kayda hiç yazılmıyordu; oyun yüklenince satın alınan bütün seviyeler gidiyordu. Artık yazılıyor (`FRYPrisonerRecord::ToolLevels`). Kayıttan geri gelişi oyunda denenmedi.
+  - Yan düzeltme: Geliştirme ekranındaki önizlemeyi adanın güneşi de aydınlatıp solduruyordu; artık yalnız kendi ışıkları var. Çapa ekranda balta resmiyle duruyordu, kendi simgesini aldı.
+  - Resim: `docs/img/g82/balta_sepet_seviyeleri.jpg`
 
 - [ ] **G-83** Madende toprağı içine çeken süpürge — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-83-supurge
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Toprak yalnızca kazmayla kazılıyor.
   - **Yapılacak:** Toprağı içine çekerek kazmadan daha hızlı kazan, süpürge gibi bir alet; modeli, sesi ve efektiyle.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Aynı sürede kazmadan çok kazdığı ve sürekli kullanımda kare süresi ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; sesler ölçüldü ama kulakla dinlenmedi.
+  - **Nasıl:** Kara Borsa'da "Toprak Süpürgesi", 400 (cepteki para), oyuncunun kaydında kalır. [5] ile ele alınır, sol tık basılı tutulunca toprağı çeker. Taşı ve kara kayayı çekmez, onlar kazmayla kırılır.
+  - **Hız** (madenin 8 yerinde ölçüldü): Bir ısırık, kazmanın aynı seviyedeki bir vuruşu kadar toprak alır (1. seviye 10,2 hücre, 3. seviye 14,3, 5. seviye 19,0) ama 0,27 saniyede bir ısırır. 30 saniyede süpürge yaklaşık 110 ısırık, kazma yaklaşık 45 vuruş (yorulma dahil, koddan hesap): kazmanın yaklaşık 2,4 katı. İlk 4 saniyede ikisi hemen hemen eşit.
+  - **Kare süresi** (12 saniye aralıksız kullanım): Toprağın yenilenmesi kare başına ortalama 0,20 ms, en kötü kare 11,3 ms. İlk denemede bir kez 121 ms'lik bir kare görüldü, ikincisinde görülmedi. Aletin kendi görüntüsü 0,05 - 0,3 ms.
+  - **Işık:** Kafa lambası aletin gövdesine vurmuyordu, ibre ve kavanoz karanlıkta kalıyordu. Lamba açıkken yalnız aleti ve elleri aydınlatan gölgesiz küçük bir ışık var (yalnız kendi gözünden); madenin karanlığı aynı.
+  - Ayarlar: `Content/Data/DT_DailyCave` (`VacuumEvery`, `VacuumWider`, `VacuumReach`). Kod: `COMP_SoilVacuum`.
+  - Model, duruşlar, ses ve efekt: `Tools/Blender/build_soil_vacuum_g83.py`, `build_vacuum_anims_g83.py`, `Tools/UE5/import_soil_vacuum_g83.py`, `import_vacuum_anims_g83.py`.
+  - Resim: `docs/img/g83/toprak_supurgesi.jpg`
 
-- [ ] **G-84** Odunda elektrikli testere
+- [ ] **G-84** Odunda elektrikli testere — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-84-testere
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Ağaç yalnızca baltayla kesiliyor.
   - **Yapılacak:** Satın alınabilen elektrikli testere; baltadan hızlı ve çok toplar.
@@ -2860,6 +2885,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
   - ⚠️ Kısmen: Kullanıcı denedi (2026-12-23): tuktuk çok kolay devriliyordu, devrildikten sonra ekranı yatık kalıyordu. İkisi düzeltildi; yeniden elle deneme kaldı. Devrilmesi için artık tam hızda A ya da D'ye yaklaşık 2 saniye basılı tutmak gerekiyor; 1 saniye basınca ya da 750 (boş) ve 580 (yüklü) cm/sn'nin altında devrilmiyor. Klavye gibi, gaz hiç bırakılmadan dört yol boş, üçü yüklü sürüldü; hiç devrilmedi. Testler: `test_g90_tip.py`, `test_g90_keys.py`.
 
+
+- [ ] **G-91** Aletler baştan: çapa kalkar, kazma ile balta ayrılır, dört alet yeniden modellenir, geliştirme yalnız mağara tezgâhında — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-91-aletler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `Player/CH_Prisoner.*`, `UI/WBP_MainHUD_Hotbar.cpp`, `UI/WBP_MainHUD_Upgrade.cpp`, `UI/ItemUpgradePreviewStage.*`, `WorkStations/DailyCave.*`, `Content/Art/Tools`, `Content/Data/DT_ToolUpgrades`.
+  - **Sorun:** Kullanıcı balta ile sepetin geliştirmelerini beğendi (G-82), öbür aletleri kötü buldu. Kazma ile balta tek alet. Çapa işe yaramıyor. Geliştirme ekranı çantadan da açılıyor.
+  - **Yapılacak:**
+    - Çapa oyundan tamamen kalkar.
+    - Kazma ve balta iki ayrı alet olur.
+    - Kazma, balta, olta ve kafa ışığı yeniden modellenir; her birinin beş seviyesi detaylı ve birbirinden ayırt edilir olur.
+    - Aletler yalnız mağaradaki geliştirme tezgâhında gelişir; bunu sunucu da denetler.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda çapa kalmadı; kazma [1], balta [2].
+    - [ ] Dört aletin beş seviyesi resimlerde düzgün: elde, kendi gözünden ve geliştirme ekranında.
+    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor.
+    - [ ] Eski kayıttaki alet seviyeleri doğru alete geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

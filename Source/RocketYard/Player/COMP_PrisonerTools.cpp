@@ -44,6 +44,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "GameFramework/PlayerController.h"
 #include "Player/RYImpactCameraShake.h"
+#include "Player/COMP_SoilVacuum.h"
 #include "Tactile/RYTactileFX.h"
 
 namespace RYPrisonerTools
@@ -58,12 +59,14 @@ namespace RYPrisonerTools
 		FVector OtherGrip;   // G-55: where the left hand holds on, in tool space; the rod: zero, it turns the reel's crank
 	};
 
-	const FHeldToolSetup HeldToolSetups[4] = {
+	constexpr int32 NumHeldTools = 5;
+	const FHeldToolSetup HeldToolSetups[NumHeldTools] = {
 		{ FVector(0.f, 0.f, 20.f),    0.65f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(0.f, 0.f, 45.f) }, // PickAxe
 		{ FVector(-15.2f, 0.f, 36.f), 0.75f, 0.36f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector(-14.4f, 0.f, 63.f) }, // Hoe
 		{ FVector(-6.2f, -3.f, 20.f), 0.70f, 0.34f, FVector(43.f, 21.f, -17.f), FVector(4.f, 34.f, -40.f), FVector::ZeroVector }, // FishingRod
 		// G-01: the forearm rises from below the view (it ran out sideways to the right edge before)
 		{ FVector(0.f, 0.f, 6.5f),    0.68f, 0.44f, FVector(38.f, 18.f, -17.f), FVector(34.f, 52.f, -36.f), FVector::ZeroVector }, // Flashlight
+		{ FVector::ZeroVector,        1.00f, 0.50f, FVector(27.f, 14.f, -17.f), FVector(-2.f, 30.f, -38.f), FVector(25.f, -15.5f, 3.f) }, // SoilVacuum (G-83): real size, the right fist is its origin
 	};
 
 	// Grip frame under the palm relative to the RightHand bone (+Z toward the thumb, +X along the knuckles).
@@ -119,6 +122,8 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FlashFinder(TEXT("/Game/Art/Tools/SM_Tool_Flashlight.SM_Tool_Flashlight"));
 	if (HeadlampFinder.Succeeded()) { ToolMesh_Flashlight = HeadlampFinder.Object; }
 	else if (FlashFinder.Succeeded()) { ToolMesh_Flashlight = FlashFinder.Object; }
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BasketFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_CornBasket.SM_Goods_CornBasket"));
+	ToolMesh_Basket = BasketFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> SwingFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_ToolSwing.Anim_Prisoner_V3_ToolSwing"));
 	ToolSwingAnim = SwingFinder.Object;
@@ -140,11 +145,7 @@ void UCOMP_PrisonerTools::BeginPlay()
 	DigClipRate = FMath::Clamp(URYAnimNotify_ToolContact::FindContactTime(DigSwingAnim, 11.f / 30.f) / SwingContactTime, 0.5f, 3.f);
 	if (Prisoner()->HasAuthority())
 	{
-		if (ToolLevels.Num() < 4)
-		{
-			ToolLevels = { 1, 1, 1, 1 };
-		}
-		ApplyToolLevelEffects();
+		RestoreLevels(ToolLevels); // the ones that are missing start at 1
 	}
 }
 
@@ -465,20 +466,46 @@ int32 UCOMP_PrisonerTools::GetToolLevel(int32 ToolIndex) const
 
 int32 UCOMP_PrisonerTools::GetUpgradePrice(int32 CurrentLevel)
 {
-	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
-	if (!Table || CurrentLevel >= MaxToolLevel)
-	{
-		return 0;
-	}
-	const FToolUpgradeRow* Row = Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), CurrentLevel + 1)), TEXT("ToolUpgrade"), false);
+	const FToolUpgradeRow* Row = CurrentLevel < MaxToolLevel ? LevelRow(CurrentLevel + 1) : nullptr;
 	return Row ? FMath::Max(0, Row->Price) : 0;
+}
+
+const FToolUpgradeRow* UCOMP_PrisonerTools::LevelRow(int32 Level)
+{
+	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
+	return Table && Level > 1 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("ToolUpgrade"), false) : nullptr;
 }
 
 float UCOMP_PrisonerTools::GetDigWider(int32 Level)
 {
-	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
-	const FToolUpgradeRow* Row = Table && Level > 1 ? Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), FMath::Min(Level, MaxToolLevel))), TEXT("DigWider"), false) : nullptr;
+	const FToolUpgradeRow* Row = LevelRow(Level);
 	return Row ? FMath::Clamp(Row->DigWider, 0.f, 160.f) : 0.f;
+}
+
+float UCOMP_PrisonerTools::GetChopPower(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->ChopPower, 1.f, 8.f) : 1.f;
+}
+
+int32 UCOMP_PrisonerTools::GetBasketMore(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->BasketMore, 0, 180) : 0;
+}
+
+void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)
+{
+	if (Prisoner()->HasAuthority())
+	{
+		TArray<int32> Now;
+		for (int32 i = 0; i < NumLevels; ++i)
+		{
+			Now.Add(Levels.IsValidIndex(i) ? FMath::Clamp(Levels[i], 1, MaxToolLevel) : 1);
+		}
+		ToolLevels = MoveTemp(Now);
+		ApplyToolLevelEffects();
+	}
 }
 
 bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex) const
@@ -498,19 +525,16 @@ UStaticMesh* UCOMP_PrisonerTools::GetToolPreviewMesh(int32 ToolIndex, UStaticMes
 		OutOptionalReelMesh = ToolMesh_FishingReel.Get();
 		return ToolMesh_FishingRod.Get();
 	case 3: return ToolMesh_Flashlight.Get();
+	case Basket: return ToolMesh_Basket.Get();
 	default: return ToolMesh_PickAxe.Get();
 	}
 }
 
 void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 {
-	if (!Prisoner()->HasAuthority() || ToolIndex < 0 || ToolIndex >= 4 || !Prisoner()->StashComponent)
+	if (!Prisoner()->HasAuthority() || !ToolLevels.IsValidIndex(ToolIndex) || !Prisoner()->StashComponent)
 	{
 		return;
-	}
-	if (ToolLevels.Num() < 4)
-	{
-		ToolLevels = { 1, 1, 1, 1 };
 	}
 	const int32 CurLv = GetToolLevel(ToolIndex);
 	if (CurLv >= MaxToolLevel)
@@ -527,6 +551,10 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 
 	ToolLevels[ToolIndex] = FMath::Clamp(CurLv + 1, 1, MaxToolLevel);
 	ApplyToolLevelEffects();
+	if (ACaveOddity* Held = ToolIndex == Basket ? ACaveOddity::CarriedBy(Prisoner()) : nullptr)
+	{
+		Held->RaiseBasket(ToolLevels[ToolIndex]); // the one in his hands too
+	}
 }
 
 void UCOMP_PrisonerTools::OnRep_ToolLevels()
@@ -574,6 +602,8 @@ void UCOMP_PrisonerTools::HandleEquipSlot3() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleEquipSlot4() { Server_ToggleFlashlight(); }
 
+void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? 0 : UCOMP_SoilVacuum::ToolSlot); }
+
 void UCOMP_PrisonerTools::HandleHolster()    { Server_EquipToolSlot(0); }
 
 void UCOMP_PrisonerTools::HandleToggleFlashlight() { Server_ToggleFlashlight(); }
@@ -612,6 +642,11 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	if (Prisoner()->GetInteractionComponent()->HandleOddityPress())
 	{
 		return; // G-52: a find in the hands, or the golden toilet
+	}
+	if (EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot)
+	{
+		Prisoner()->GetSoilVacuum()->SetHeld(true); // G-83
+		return;
 	}
 	if (EquippedToolSlot == 4)
 	{
@@ -660,6 +695,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
+	Prisoner()->GetSoilVacuum()->SetHeld(false);
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && Tactile->LocalHandleInput(ERYTactileAction::Release))
 	{
 		return;
@@ -1115,7 +1151,18 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return; // G-47: no tools in bed
 	}
-	EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
+	if (NewSlot == UCOMP_SoilVacuum::ToolSlot)
+	{
+		if (!Prisoner()->StashComponent || !Prisoner()->StashComponent->HasSoilVacuum())
+		{
+			return; // G-83: not bought
+		}
+		EquippedToolSlot = NewSlot;
+	}
+	else
+	{
+		EquippedToolSlot = FMath::Clamp(NewSlot, 0, 3);
+	}
 	if (EquippedToolSlot != 3 && ActiveFishingBobber)
 	{
 		ActiveFishingBobber->Destroy();
@@ -1169,7 +1216,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	Hold.Elbow = Setup.ViewElbow;
 	Hold.HandScale = Setup.ViewScale / Setup.BodyScale;
 	Hold.OtherGrip = ToolRel.TransformPosition(Setup.OtherGrip);
-	Hold.OtherAxis = Hold.Shaft;
+	Hold.OtherAxis = EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? ToolRel.GetUnitAxis(EAxis::Y) : Hold.Shaft; // G-83: its side handle sticks out to the left
 	if (EquippedToolSlot == 3 && Prisoner()->ToolReelMesh)
 	{
 		Hold.bOtherOnCrank = true;
@@ -1186,7 +1233,7 @@ void UCOMP_PrisonerTools::UpdateFirstPersonArm(float DeltaSeconds)
 		return;
 	}
 	const int32 ToolIdx = EquippedToolSlot - 1;
-	const bool bHoldsTool = !bToolOnBody && !bPushHands && ToolIdx >= 0 && ToolIdx < 4 && Prisoner()->EquippedToolMesh->IsVisible();
+	const bool bHoldsTool = !bToolOnBody && !bPushHands && ToolIdx >= 0 && ToolIdx < NumHeldTools && Prisoner()->EquippedToolMesh->IsVisible();
 	const bool bLivingHands = Prisoner()->FirstPersonHands && Prisoner()->FirstPersonHands->IsUsable();
 	if (bLivingHands)
 	{
@@ -1228,7 +1275,7 @@ FTransform UCOMP_PrisonerTools::ToolInBodyHand(int32 ToolIdx) const
 UStaticMeshComponent* UCOMP_PrisonerTools::GetViewToolOnBody(FTransform& OutRelative, FName& OutBone) const
 {
 	const int32 ToolIdx = EquippedToolSlot - 1;
-	if (bToolOnBody || ToolIdx < 0 || ToolIdx >= 4 || !Prisoner()->EquippedToolMesh || !Prisoner()->EquippedToolMesh->IsVisible())
+	if (bToolOnBody || ToolIdx < 0 || ToolIdx >= NumHeldTools || !Prisoner()->EquippedToolMesh || !Prisoner()->EquippedToolMesh->IsVisible())
 	{
 		return nullptr;
 	}
@@ -1275,12 +1322,17 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 				TargetMesh = ToolMesh_FishingRod;
 				BaseToolRelRot = FRotator(-20.f, 0.f, -4.f);
 				break;
+			case UCOMP_SoilVacuum::ToolSlot:
+				TargetMesh = Prisoner()->GetSoilVacuum()->GetBodyMesh();
+				BaseToolRelRot = FRotator(3.f, -9.f, -3.f);
+				break;
 			default:
 				TargetMesh = nullptr;
 				break;
 			}
 			Prisoner()->EquippedToolMesh->SetStaticMesh(TargetMesh);
 			Prisoner()->EquippedToolMesh->SetVisibility(TargetMesh != nullptr);
+			Prisoner()->GetSoilVacuum()->OnEquipChanged();
 
 			const int32 ToolIdx = EquippedToolSlot - 1;
 			if (TargetMesh)
@@ -1301,16 +1353,17 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			}
 
 			// Show cumulative LV.2..LV.5 3D upgrade attachments directly on the held tool!
-			const int32 ToolLv = (ToolIdx >= 0 && ToolIdx < 4) ? GetToolLevel(ToolIdx) : 1;
+			// (the pick's own pieces, then those of its axe end: G-82)
 			for (int32 i = 0; i < Prisoner()->EquippedUpgradeAttachments.Num(); ++i)
 			{
 				if (UStaticMeshComponent* Att = Prisoner()->EquippedUpgradeAttachments[i])
 				{
-					const int32 TierLv = i + 2;
-					const bool bShowAtt = (TargetMesh != nullptr && ToolIdx >= 0 && ToolIdx < 4 && ToolLv >= TierLv);
+					const int32 TierLv = i % 4 + 2;
+					const int32 Whose = ToolIdx > Lamp ? INDEX_NONE : i < 4 ? ToolIdx : ToolIdx == Pick ? static_cast<int32>(Axe) : INDEX_NONE;
+					const bool bShowAtt = (TargetMesh != nullptr && Whose != INDEX_NONE && GetToolLevel(Whose) >= TierLv);
 					if (bShowAtt)
 					{
-						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(ToolIdx, TierLv);
+						UStaticMesh* AttMesh = AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(Whose, TierLv);
 						Att->SetStaticMesh(AttMesh);
 						Att->SetVisibility(AttMesh != nullptr);
 					}
@@ -1393,7 +1446,7 @@ void UCOMP_PrisonerTools::UpdatePush(float DeltaSeconds)
 	const bool bHolds = Cart && Cart->GetChassis() && FVector::DistSquared(Cart->GetChassis()->GetComponentLocation(), Me->GetActorLocation()) < FMath::Square(280.0)
 		&& !Me->IsHandsUp() && !Me->IsGettingUp() && !HeldFloppingFish && !(Tactile && Tactile->GetActiveStation()) && ABrakeCart::GetPushHold(Me, Hold);
 	// Whoever strikes, or has a line in the water, takes his hands off the cart for it
-	const bool bStrikes = EquippedToolSlot > 0 && (ToolSwingTimer > 0.f || bChargingCast || ActiveFishingBobber
+	const bool bStrikes = EquippedToolSlot > 0 && (ToolSwingTimer > 0.f || Me->GetSoilVacuum()->IsOn() || bChargingCast || ActiveFishingBobber
 		|| (LastSwingAnimTime >= 0.f && Now - LastSwingAnimTime < 0.9)); // long enough for the next blow
 	const bool bHands = bHolds && !bStrikes;
 
@@ -1514,6 +1567,15 @@ void UCOMP_PrisonerTools::StowTool(float DeltaSeconds)
 	const float Down = FMath::SmoothStep(0.f, 1.f, ToolStow);
 	Tool->SetRelativeLocation((bPlaced ? Tool->GetRelativeLocation() : BaseToolRelLoc) + FVector(-6.0, 5.0, -34.0) * Down);
 	bToolStowed = ToolStow > 0.f;
+}
+
+void UCOMP_PrisonerTools::Debug_Equip(int32 Slot)
+{
+	if (GetWorld() && !GetWorld()->IsGameWorld() && Slot != EquippedToolSlot)
+	{
+		EquippedToolSlot = Slot;
+		RefreshEquippedToolVisuals();
+	}
 }
 
 FString UCOMP_PrisonerTools::Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed)
@@ -1643,6 +1705,14 @@ void UCOMP_PrisonerTools::UpdateToolSwing(float DeltaSeconds)
 	// 2) Punchy Hurda-Pop swing curve: fast snap forward + bouncy settle
 	if (ToolSwingTimer <= 0.f)
 	{
+		if (EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot) // G-83
+		{
+			FVector Move;
+			FRotator Turn;
+			Prisoner()->GetSoilVacuum()->GetViewMotion(Move, Turn);
+			Prisoner()->EquippedToolMesh->SetRelativeLocationAndRotation(BaseToolRelLoc + Move, BaseToolRelRot + Turn);
+			return;
+		}
 		// Gentle rod pull wobble while reeling a hooked catch in first-person
 		if (EquippedToolSlot == 3 && ActiveFishingBobber && ActiveFishingBobber->BobberState == EFishingBobberState::Reeling)
 		{

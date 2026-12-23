@@ -99,6 +99,8 @@ public:
 
 	/** G-72: the same screen with the pick on the stage */
 	void OpenPickBench();
+	/** The upgrade screen with this tool chosen (UCOMP_PrisonerTools::Pick, Axe, Basket...) */
+	void OpenUpgradeAt(int32 ToolIdx);
 
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void CloseUpgradeMenu();
@@ -290,6 +292,12 @@ private:
 
 	UFUNCTION()
 	void HandleUpgradeSelectTool3();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool4();
+
+	UFUNCTION()
+	void HandleUpgradeSelectTool5();
 
 	UFUNCTION()
 	void HandleUpgradeActionClicked();
@@ -845,6 +853,12 @@ private:
 	TObjectPtr<UTexture2D> Tex_IconHoe;
 
 	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconAxe;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UTexture2D> Tex_IconBasket;
+
+	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconFishingRod;
 
 	UPROPERTY(Transient)
@@ -896,4 +910,5 @@ private:
 	TObjectPtr<UTexture2D> Tex_IconSafe;
 
 	bool CachedFlashlightOn = false;
+	bool CachedSoilVacuum = false;
 };

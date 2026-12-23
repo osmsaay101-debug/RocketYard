@@ -14,6 +14,7 @@ class USpringArmComponent;
 class UCOMP_PrisonerStash;
 class UCOMP_Stamina;
 class UCOMP_Footsteps;
+class UCOMP_SoilVacuum;
 class URYTactileComponent;
 class USceneComponent;
 class UStaticMeshComponent;
@@ -93,6 +94,9 @@ public:
 	/** F3-08: tools, carrying, the use key and proximity voice live in their own components; their RPCs are there */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_PrisonerTools* GetToolsComponent() const { return ToolsComponent; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
+	UCOMP_SoilVacuum* GetSoilVacuum() const { return VacuumComponent; }
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_PrisonerCarry* GetCarryComponent() const { return CarryComponent; }
@@ -310,6 +314,10 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerTools> ToolsComponent;
 
+	/** G-83 */
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
+	TObjectPtr<UCOMP_SoilVacuum> VacuumComponent;
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_PrisonerCarry> CarryComponent;
 
@@ -324,6 +332,7 @@ protected:
 
 	// The components work on this prisoner's meshes, camera and state
 	friend class UCOMP_PrisonerTools;
+	friend class UCOMP_SoilVacuum;
 	friend class UCOMP_PrisonerCarry;
 	friend class UCOMP_PrisonerInteraction;
 	friend class UCOMP_ProximityVoice;
@@ -432,6 +441,10 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolSlot4Action;
+
+	/** G-83: the soil vacuum */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
+	TObjectPtr<UInputAction> ToolSlot5Action;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolHolsterAction;
