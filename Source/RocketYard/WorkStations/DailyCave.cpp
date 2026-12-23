@@ -2273,6 +2273,12 @@ void ADailyCave::Multicast_Paid_Implementation(int32 Coins)
 // [E]
 // =====================================================================================================================
 
+bool ADailyCave::IsAtBench(const AActor* Who)
+{
+	const ADailyCave* Cave = Who ? Get(Who->GetWorld()) : nullptr;
+	return Cave && Cave->BenchMesh && Cave->BenchMesh->Bounds.GetBox().ComputeSquaredDistanceToPoint(Who->GetActorLocation()) < FMath::Square(Cave->BenchReach);
+}
+
 FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const
 {
 	if (HitComp && LeverMeshes.Contains(HitComp))
@@ -2286,7 +2292,7 @@ FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) c
 	}
 	if (HitComp && HitComp == BenchMesh)
 	{
-		return FText::FromString(TEXT("[E] Kazmani Gelistir"));
+		return FText::FromString(TEXT("[E] Aletlerini Gelistir"));
 	}
 	if (HitComp && HitComp == CageMesh && bElevatorSkipsDay)
 	{

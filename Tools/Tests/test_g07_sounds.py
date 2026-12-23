@@ -20,7 +20,7 @@ S = {}
 
 ENV = "/Game/Audio/Environment/"
 STEPS = "/Game/Audio/Player/Footsteps/"
-TOOL_CUES = ["SC_Wood_Chop", "SC_Mine_PickHit", "SC_Farm_Hoe", "SC_Fish_Splash", "SC_Mole_Whack", "SC_Mine_RockBreak", "SC_Cell_LockPick"]
+TOOL_CUES = ["SC_Wood_Chop", "SC_Mine_PickHit", "SC_Fish_Splash", "SC_Mole_Whack", "SC_Mine_RockBreak", "SC_Cell_LockPick"]
 OTHER_CUES = ["SC_Tree_Fall", "SC_Guard_Taser", "SC_Cell_LockUp", "SC_Cell_DoorOpen"]
 
 DOOR_SHUT = V(12000, -16840, 556)

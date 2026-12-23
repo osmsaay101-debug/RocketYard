@@ -89,7 +89,7 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 	{
 		for (int32 i = 0; i < 6; ++i)
 		{
-			Stage->UpdateToolUpgradeAttachments(ToolIdx, Level); // takes its picture
+			Stage->ShowLevel(Level); // takes its picture
 		}
 	}
 	const bool bDone = CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);

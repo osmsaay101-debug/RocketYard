@@ -552,9 +552,9 @@ private:
 };
 
 /**
- * Farm crop plot. G-15: scenery only - always in its ready look; no hoe work, no tilling, no [E] watering, no tick.
- * The farm's work is picking corn (ACornStalkHarvestActor) and weed. The old properties and functions stay so old
- * data and Blueprints still load; ApplyHoeHit and Interact do nothing.
+ * Farm crop plot. G-15: scenery only - always in its ready look; no tilling, no [E] watering, no tick.
+ * The farm's work is picking corn (ACornStalkHarvestActor) and weed. The old properties stay so old
+ * data and Blueprints still load; Interact does nothing.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AFarmCropPlot : public AActor, public IInteractableInterface
@@ -617,15 +617,6 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Farming")
 	float GetEffectiveGrowthDuration() const;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Audio")
-	TObjectPtr<USoundBase> HoeSound;
-
-	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Farming")
-	void ApplyHoeHit(ACH_Prisoner* Farmer, const FVector& ImpactPoint);
-
-	UFUNCTION(NetMulticast, Unreliable)
-	void Multicast_OnHoeHit(const FVector& ImpactPoint);
 
 private:
 	UFUNCTION()

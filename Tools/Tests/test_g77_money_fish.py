@@ -3,6 +3,7 @@
 #   2 every step costs what DT_ToolUpgrades says, the last level cannot be bought again
 #   3 the upgrade window shows one price; the fish window has no hide / take out buttons
 #   4 a record from before with a full fish: after the rejoin the contraband is in the secret stash, the fish is gone
+#   5 G-91: tools are upgraded only at the bench in the cave
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g77_money_fish.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -46,6 +47,20 @@ def upgrade(k, tool):
 
 def levels(k):
     return [server_pawn(k).get_tool_level(i) for i in range(4)]
+
+
+def s_far():
+    for k in (0, 1):
+        money(k, 5000)
+        upgrade(k, k)
+
+
+def c_far():
+    cave = T.actors(0, unreal.DailyCave)[0]
+    for k in (0, 1):
+        T.check("%s: nothing is sold away from the bench" % ("host", "guest")[k], levels(k) == [1, 1, 1, 1] and money(k) == 5000, "%s $%d" % (levels(k), money(k)))
+        at = unreal.MathLibrary.transform_location(cave.get_actor_transform(), unreal.Vector(-190.0 + 70.0 * k, 270.0, 95.0))  # before the bench (ADailyCave: BenchMesh)
+        unreal.RYTestLibrary.move_later(server_pawn(k), at, 0.0)
 
 
 def s_goods():
@@ -109,7 +124,7 @@ def c_back():
                 str([(str(i.item_id), i.quantity, i.base_value) for i in d]))
 
 
-steps = [(2.0, s_goods), (1.0, c_refused), (1.0, c_paid), (0.8, step(3)), (0.8, step(4)), (0.8, step(5)), (0.8, c_last),
+steps = [(2.0, s_far), (1.0, c_far), (1.5, s_goods), (1.0, c_refused), (1.0, c_paid), (0.8, step(3)), (0.8, step(4)), (0.8, step(5)), (0.8, c_last),
          (0.2, lambda: money(0, 400)), (0.5, lambda: [T.hud(k).open_upgrade_menu() for k in (0, 1)]), (2.0, c_window(0, True)), (1.0, c_window(1, False)),
          (1.0, c_fish_window), (0.8, lambda: T.disconnect_client(1)), ("until", 15.0, lambda: len(T.gs(0).player_array) == 1, "the guest left"),
          (2.0, lambda: T.reconnect_client(1)), ("until", 40.0, lambda: T.client_joined(1), "the guest is back"), (3.0, c_back)]
