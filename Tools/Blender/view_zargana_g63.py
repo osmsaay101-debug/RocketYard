@@ -1,5 +1,5 @@
 """G-63: pictures of the concept built by sketch_zargana_g63.py -> Saved/G63/<name>.png
-  blender -b --factory-startup -P Tools/Blender/sketch_zargana_sheet_g63.py -- <picture> ... [clay] [px=700] [samples=24]
+  blender -b --factory-startup -P Tools/Blender/view_zargana_g63.py -- <picture> ... [clay] [px=700] [samples=24]
 Pictures: on, yan, arka, tpoz (whole body), yuz, profil, detay_ust, detay_el, detay_kemer, detay_bot (close), grup (old model, Zargana and Koca side by side)
 """
 import os
@@ -11,7 +11,7 @@ OP = {a.split("=")[0]: a.split("=")[1] for a in AR if "=" in a}
 S = os.path.join(ROOT, "Saved", "G63")
 TV = os.path.join(ROOT, "SourceArt", "Art", "Characters", "Textures", "T_SK_Prisoner_V3_%s.png")
 IDLE = os.path.join(RIGGED, "Anim_Prisoner_V3_Idle.fbx")
-W = {"zargana": (os.path.join(S, "SK_Zargana.fbx"), {k: os.path.join(S, "T_Zargana_%s.png" % k) for k in ("BC", "N", "ORM")}),
+W = {"zargana": (os.path.join(OUT, "SK_Zargana.fbx"), {k: os.path.join(TEX, "T_Zargana_%s.png" % k) for k in ("BC", "N", "ORM")}),
      "koca": (os.path.join(OUT, "SK_Prisoner_G50_1.fbx"), {k: os.path.join(TEX, "T_Prisoner_G50_1_%s.png" % k) for k in ("BC", "N", "ORM")}),
      "eski": (os.path.join(RIGGED, "SK_Prisoner_V3_Clean.fbx"), dict(BC=TV % "BaseColor", N=TV % "Normal", ORM=TV % "ORM"))}
 bpy.ops.wm.read_factory_settings(use_empty=True)

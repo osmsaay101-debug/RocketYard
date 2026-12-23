@@ -564,6 +564,10 @@ void ACH_Prisoner::ApplyLook()
 		{
 			FirstPersonArmMesh->SetMaterial(0, Look->ArmMaterial);
 		}
+		if (FirstPersonHands && Look->FirstPersonArms)
+		{
+			FirstPersonHands->SetHandMesh(Look->FirstPersonArms); // G-63
+		}
 		if (HeadlampMesh)
 		{
 			// the lamp sits on the head bone; the table says how far this head differs, in the body's rest pose

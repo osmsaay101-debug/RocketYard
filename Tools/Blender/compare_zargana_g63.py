@@ -33,7 +33,7 @@ def mask(Q, ax):
     return m
 
 
-old, new = points(os.path.join(RIGGED, "SK_Prisoner_V3_Clean.fbx")), points(os.path.join(S, "SK_Zargana.fbx"))
+old, new = points(os.path.join(RIGGED, "SK_Prisoner_V3_Clean.fbx")), points(os.path.join(OUT, "SK_Zargana.fbx"))
 print("[CMP] height %.3f -> %.3f, reach %.3f -> %.3f" % (old[:, 2].max(), new[:, 2].max(), np.abs(old[:, 0]).max(), np.abs(new[:, 0]).max()))
 for n, ax in (("on", 0), ("yan", 1)):
     a, b = mask(old, ax), mask(new, ax)

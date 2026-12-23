@@ -26,6 +26,10 @@ struct ROCKETYARD_API FRYCharacterLookRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	TObjectPtr<UMaterialInterface> ArmMaterial;
 
+	/** G-63: his own arms for the first-person view (they bring their material); none: Koca's stay */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	TObjectPtr<USkeletalMesh> FirstPersonArms;
+
 	/** The white number card on the chest, in the mesh's rest pose: its middle, the way it faces and its up */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	FVector CardAt = FVector(16.0, 8.53, 93.46);

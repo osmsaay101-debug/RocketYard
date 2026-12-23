@@ -1,8 +1,10 @@
-"""G-63: Zargana, a new version of the old prisoner (SK_Prisoner_V3_Clean): his own shape and clothes, with the detail and materials of Koca's line ("X"). Concept only.
-  blender -b --factory-startup -P Tools/Blender/sketch_zargana_g63.py -- [tex=1024] [clay] [only=cap,head]
-Writes only into Saved/G63 (SK_Zargana.fbx, T_Zargana_*.png). Pictures: sketch_zargana_sheet_g63.py. Check against the old model: compare_zargana_g63.py.
+"""G-63: Zargana, a new version of the old prisoner (SK_Prisoner_V3_Clean): his own shape and clothes, with the detail and materials of Koca's line ("X").
+  blender -b --factory-startup -P Tools/Blender/build_zargana_g63.py -- [game] [fp] [tex=4096] [clay] [paint] [only=cap,head]
+game: SourceArt/Art/Characters/G50/SK_Zargana.fbx, Textures/T_Zargana_*.png and Saved/G63/look.json (his row for Tools/UE5/looks_g50.json); without it everything goes to Saved/G63.
+fp: SK_Zargana_FPArms, both arms with their sleeves alone, for the owner's camera. Pictures: view_zargana_g63.py. Check against the old model: compare_zargana_g63.py.
 Every shape table below was measured on the old mesh (metres, sculpt space, front = -y). Keep the proportions: the first concept was rejected for changing them.
 """
+import json
 import os
 import sys
 
@@ -15,7 +17,11 @@ import character_kit_g50 as K  # noqa: E402
 from build_prisoners_g54 import *  # noqa: E402,F403
 import build_traders_g50 as T  # noqa: E402
 
-K.OUT = K.TEX = K.PREV = SAVE                                                                       # never over the game's files
+GAME, FP = "game" in T.ARGS, "fp" in T.ARGS
+if not GAME:
+    K.OUT = K.TEX = SAVE                                                                           # never over the game's files by accident
+if FP:
+    ARM_OPT.update(tris=6600, vox=.0019, root=.285)
 CREAM, COAL = hexc("#DDD5C4"), hexc("#2A292D")
 BRONZE = (hexc("#8A6A3E"), hexc("#3E2C16"), hexc("#D9B878"))
 
@@ -35,7 +41,7 @@ def oval(rows):
 
 
 def zargana():
-    ch = LongArms("Zargana")
+    ch = LongArms("Zargana_FPArms" if FP else "Zargana")
     J = ch.J
     SK = hexc("#D2A17F")
     HC, HC_LT = hexc("#40291E"), hexc("#80604A")
@@ -346,7 +352,7 @@ def zargana():
         w = .082 * np.sqrt(np.clip(step(-.02, -.19, q[:, 1]), 0, 1))
         vis = step(.2145, .2175, r) * (z < .02)
         lc = mix(hexc("#2B2A2E") * (.75 + .5 * fbm(P, 22, 3, 5))[:, None], hexc("#77706C"), np.clip(c.edge * .8, 0, 1))
-        lc = mix(lc, hexc("#A59A84"), stitches(np.abs(r - .207 - w + .013) - .0004, u, .0092, .0012) * .8)
+        lc = mix(lc, hexc("#A59A84"), stitches(np.abs(np.maximum(r - .207 - w, np.abs(q[:, 0]) - .2125) + .013) - .0004, u, .0092, .0012) * .8)
         col = mix(col, lc, vis)
         st = step(.50, .68, fbm(P, 13, 3, 17)) + step(.80, .88, vnoise(P, 34, 23)) * .8
         col = mix(col, hexc("#7A5A36"), np.clip(st, 0, 1) * .28)
@@ -390,13 +396,29 @@ def zargana():
     ch.add(Part("pants", pants, ((-.29, -.20, .14), (.29, .31, .71)), pants_paint, 4000, pants_det, None, .0052, smooth=4, uv=.95))
     boot_part(ch, work_boot(hexc("#2B2829"), hexc("#5E5751"), hexc("#322E2F"), clean=.35, lace=hexc("#3E3936"), stitch=hexc("#8C8374"), l=.166), c=(.169, .018), w=.086, l=.166, shaft=.078, top=.175, toe=1.12, tris=2300)
     real_arms(ch, b, SK, None, lambda c: dict(col=np.zeros((len(c.P), 3), F), rough=F(.8), metal=F(0)), lambda c, r: r, lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0], lambda P: 0 * P[:, 0],
-              xc=-1., x0=-2., shape=arm, dx=(.133, .078), hairy=.14)
-    flatten_collapsed(ch)
-    return ch
+              xc=-1., x0=-2., shape=arm, dx=(.133, .078), hairy=.14, **ARM_OPT)
+    if FP:                                                                                          # the sleeve he sees himself: the suit's own, cut where the arm is cut
+        def on_arm(P, W, ix):
+            W = W.copy()
+            for s, n in ((1, "Left"), (-1, "Right")):
+                m = P[:, 0] * s > 0
+                away = [i for k, i in ix.items() if k not in (n + "Arm", n + "ForeArm")]
+                W[m, ix[n + "Arm"]] += W[np.ix_(m, away)].sum(1)
+                W[np.ix_(m, away)] = 0
+            return W
+        for n, s in (("sleeveL", 1), ("sleeveR", -1)):
+            ch.add(Part(n, lambda P, s=s: smax(suit(P), ARM_OPT["root"] - P[:, 0] * s, .003), ((.27, -.02, .92), (.52, .22, 1.16)) if s > 0 else ((-.52, -.02, .92), (-.27, .22, 1.16)), suit_paint, 1500, suit_det, None,
+                        .0034, smooth=6, carry=False, bone_mix=on_arm, uv=1.1))
+        ch.parts, ch._car = [p for p in ch.parts if p.name[:3] in ("arm", "sle")], None
+        return ch, None, None
+    return finish(ch, CARD, tuple(ch.v3_lamp()[0]), 2, "Zargana", .86)
 
 
 if __name__ == "__main__":
     opt = {a.split("=")[0]: a.split("=")[1] for a in T.ARGS if "=" in a}
-    ch = zargana()
-    ch.build(tex=int(opt.get("tex", 1024)), clay="clay" in T.ARGS, reuse="paint" in T.ARGS, only=opt["only"].split(",") if "only" in opt else None)
-    print("[G63] tris", ch.tris)
+    ch, info, lamp = zargana()
+    ch.build(tex=int(opt.get("tex", 4096 if GAME else 1024)), clay="clay" in T.ARGS, reuse="paint" in T.ARGS, only=opt["only"].split(",") if "only" in opt else None)
+    if info and GAME:
+        info["tris"] = ch.tris
+        json.dump({info.pop("row"): info}, open(os.path.join(SAVE, "look.json"), "w", encoding="utf8"), indent=1)
+    print("[G63] tris", ch.tris, json.dumps(info))

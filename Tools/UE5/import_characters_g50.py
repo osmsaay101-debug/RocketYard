@@ -255,6 +255,7 @@ def do_table(_):
         row = dict(Name=name, Mesh=ref("%s/SK_%s" % (folder, body)), Material=ref(q.get("material") or "%s/MI_%s" % (folder, body)))
         if name.startswith("Prisoner"):
             row["ArmMaterial"] = ref(q["arm_material"]) if q.get("arm_material") else row["Material"]
+            row["FirstPersonArms"] = ref("%s/SK_%s" % (folder, q.get("fp_arms", "Koca_FPArms")))
             row.update(CardAt=v(q["card_at"]), CardNormal=v(q["card_normal"]), CardUp=v(q["card_up"]), HeadlampShift=v(q.get("headlamp_shift", (0, 0, 0))))
         rows.append(row)
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
