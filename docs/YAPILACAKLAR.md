@@ -2815,7 +2815,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Model, duruşlar, ses ve efekt: `Tools/Blender/build_soil_vacuum_g83.py`, `build_vacuum_anims_g83.py`, `Tools/UE5/import_soil_vacuum_g83.py`, `import_vacuum_anims_g83.py`.
   - Resim: `docs/img/g83/toprak_supurgesi.jpg`
 
-- [ ] **G-84** Odunda elektrikli testere
+- [ ] **G-84** Odunda elektrikli testere — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-84-testere
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ChoppableTree.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Ağaç yalnızca baltayla kesiliyor.
   - **Yapılacak:** Satın alınabilen elektrikli testere; baltadan hızlı ve çok toplar.
