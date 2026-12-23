@@ -109,14 +109,14 @@ public:
 
 	// Shortcuts kept for the HUD, work stations and anim graph (forward to the components)
 	static constexpr int32 MaxToolLevel = UCOMP_PrisonerTools::MaxToolLevel;
-	static void GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash) { UCOMP_PrisonerTools::GetUpgradeCostForNextLevel(CurrentLevel, OutWood, OutMetal, OutCash); }
+	static int32 GetUpgradePrice(int32 CurrentLevel) { return UCOMP_PrisonerTools::GetUpgradePrice(CurrentLevel); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	int32 GetEquippedToolSlot() const { return ToolsComponent->GetEquippedToolSlot(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	bool IsPickAxeInAxeMode() const { return ToolsComponent->IsPickAxeInAxeMode(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	int32 GetToolLevel(int32 ToolIndex) const { return ToolsComponent->GetToolLevel(ToolIndex); }
-	bool CanAffordToolUpgrade(int32 ToolIndex, int32& OutWood, int32& OutMetal, int32& OutCash) const { return ToolsComponent->CanAffordToolUpgrade(ToolIndex, OutWood, OutMetal, OutCash); }
+	bool CanAffordToolUpgrade(int32 ToolIndex) const { return ToolsComponent->CanAffordToolUpgrade(ToolIndex); }
 	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutReel) const { return ToolsComponent->GetToolPreviewMesh(ToolIndex, OutReel); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	float GetPickAxePowerMultiplier() const { return ToolsComponent->GetPickAxePowerMultiplier(); }

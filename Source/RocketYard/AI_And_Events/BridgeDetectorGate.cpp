@@ -218,12 +218,12 @@ void ABridgeDetectorGate::OnDetectorBeginOverlap(UPrimitiveComponent* Overlapped
 		}
 
 		PC->Client_ShowStatusMessage(FText::FromString(bGuardAlerted
-			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Baliga gizle, korkuluktan at veya sigortayi indir!)"), Confiscated)
+			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Korkuluktan at veya sigortayi indir!)"), Confiscated)
 			: FString::Printf(TEXT("X-RAY ALARMI! %d kacak esyaya el konuldu (+25%% Suphe)!"), Confiscated)), ENotifySeverity::Danger);
 		return;
 	}
 
-	// 3) Clean pass (or contraband safely hidden inside a StuffedFish in LegalBasket!)
+	// 3) Clean pass
 	PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
 	Multicast_PlayGateFeedback(false);
 	PC->Client_ShowStatusMessage(FText::FromString(

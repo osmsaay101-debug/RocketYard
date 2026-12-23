@@ -404,6 +404,23 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 	SecretStash = Record.SecretStash;
 	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
 	EnsureValidSlotIndices(SecretStash, MaxContrabandSlots);
+	// G-77: saves from before then can hold a fish with contraband inside: it comes out, and nothing is lost
+	for (int32 i = LegalBasket.Num() - 1; i >= 0; --i)
+	{
+		if (LegalBasket[i].HiddenContrabandId.IsNone())
+		{
+			continue;
+		}
+		FInventoryItemData Hidden;
+		Hidden.ItemId = LegalBasket[i].HiddenContrabandId;
+		Hidden.DisplayName = LegalBasket[i].HiddenContrabandName;
+		Hidden.Category = EItemCategory::Contraband;
+		Hidden.BaseValue = FMath::Max(50, LegalBasket[i].HiddenContrabandValue);
+		Hidden.QuotaValue = 1;
+		Hidden.Quantity = FMath::Max(1, LegalBasket[i].Quantity);
+		LegalBasket.RemoveAt(i);
+		AddContrabandItem(Hidden);
+	}
 	PersonalBlackMarketCoins = FMath::Max(0, Record.Coins);
 	SuspicionLevel = FMath::Clamp(Record.Suspicion, 0.f, 100.f);
 	bHasXRayProofBag = Record.bHasXRayProofBag;
@@ -753,145 +770,6 @@ void UCOMP_PrisonerStash::Server_GutFishFromSlot_Implementation(int32 FromSlot)
 			PC->Client_ShowStatusMessage(FText::FromString(bFoundPearl
 				? TEXT("Baligin icinden NADIR INCI cikti! Gizli zulaya eklendi.")
 				: TEXT("Baligin ici cikarildi: +1 Ic Yagi, +1 Balik Eti")), ENotifySeverity::Success);
-		}
-	}
-}
-
-void UCOMP_PrisonerStash::Server_HideContrabandInFish_Implementation(int32 FishSlot)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority())
-	{
-		return;
-	}
-	if (FishSlot < 0 || FishSlot >= MaxLegalSlots || SecretStash.Num() == 0)
-	{
-		return;
-	}
-
-	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
-	EnsureValidSlotIndices(SecretStash, MaxContrabandSlots);
-
-	int32 FishIdx = INDEX_NONE;
-	for (int32 i = 0; i < LegalBasket.Num(); ++i)
-	{
-		if (LegalBasket[i].SlotIndex == FishSlot)
-		{
-			FishIdx = i;
-			break;
-		}
-	}
-	if (FishIdx == INDEX_NONE)
-	{
-		return;
-	}
-
-	const FString IdLow = LegalBasket[FishIdx].ItemId.ToString().ToLower();
-	const FString NameLow = LegalBasket[FishIdx].DisplayName.ToString().ToLower();
-	const bool bIsWholeFish = (IdLow == TEXT("fish") || NameLow.Contains(TEXT("uskumru")) || NameLow.Contains(TEXT("mercan")))
-		&& !IdLow.Contains(TEXT("fishmeat")) && LegalBasket[FishIdx].HiddenContrabandId == NAME_None;
-	if (!bIsWholeFish)
-	{
-		return;
-	}
-
-	// Consume 1 contraband item from SecretStash[0]
-	FInventoryItemData HiddenItem = SecretStash[0];
-	if (SecretStash[0].Quantity > 1)
-	{
-		SecretStash[0].Quantity -= 1;
-	}
-	else
-	{
-		SecretStash.RemoveAt(0);
-	}
-
-	// Consume 1 fish
-	if (LegalBasket[FishIdx].Quantity > 1)
-	{
-		LegalBasket[FishIdx].Quantity -= 1;
-	}
-	else
-	{
-		LegalBasket.RemoveAt(FishIdx);
-	}
-
-	const FString HiddenLabel = HiddenItem.DisplayName.IsEmpty() ? HiddenItem.ItemId.ToString() : HiddenItem.DisplayName.ToString();
-
-	FInventoryItemData Stuffed;
-	Stuffed.ItemId = FName(TEXT("StuffedFish"));
-	Stuffed.DisplayName = FText::FromString(FString::Printf(TEXT("Dolu Balik [%s]"), *HiddenLabel));
-	Stuffed.Category = EItemCategory::LegalQuota;
-	Stuffed.BaseValue = 25;
-	Stuffed.QuotaValue = 0;
-	Stuffed.Quantity = 1;
-	Stuffed.HiddenContrabandId = HiddenItem.ItemId;
-	Stuffed.HiddenContrabandName = HiddenItem.DisplayName;
-	Stuffed.HiddenContrabandValue = HiddenItem.BaseValue;
-	AddLegalItem(Stuffed);
-
-	if (APawn* OwnerPawn = Cast<APawn>(GetOwner()))
-	{
-		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("%s baligin icine gizlendi! Artik X-Ray'den temiz gecebilirsin."), *HiddenLabel)), ENotifySeverity::Success);
-		}
-	}
-}
-
-void UCOMP_PrisonerStash::Server_ExtractContrabandFromFish_Implementation(int32 FishSlot)
-{
-	if (!GetOwner() || !GetOwner()->HasAuthority())
-	{
-		return;
-	}
-	if (FishSlot < 0 || FishSlot >= MaxLegalSlots)
-	{
-		return;
-	}
-
-	EnsureValidSlotIndices(LegalBasket, MaxLegalSlots);
-
-	int32 FishIdx = INDEX_NONE;
-	for (int32 i = 0; i < LegalBasket.Num(); ++i)
-	{
-		if (LegalBasket[i].SlotIndex == FishSlot)
-		{
-			FishIdx = i;
-			break;
-		}
-	}
-	if (FishIdx == INDEX_NONE || LegalBasket[FishIdx].HiddenContrabandId == NAME_None)
-	{
-		return;
-	}
-
-	FInventoryItemData Restored;
-	Restored.ItemId = LegalBasket[FishIdx].HiddenContrabandId;
-	Restored.DisplayName = LegalBasket[FishIdx].HiddenContrabandName;
-	Restored.Category = EItemCategory::Contraband;
-	Restored.BaseValue = FMath::Max(50, LegalBasket[FishIdx].HiddenContrabandValue);
-	Restored.QuotaValue = 1;
-	Restored.Quantity = 1;
-
-	if (LegalBasket[FishIdx].Quantity > 1)
-	{
-		LegalBasket[FishIdx].Quantity -= 1;
-	}
-	else
-	{
-		LegalBasket.RemoveAt(FishIdx);
-	}
-
-	AddContrabandItem(Restored);
-
-	if (APawn* OwnerPawn = Cast<APawn>(GetOwner()))
-	{
-		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(OwnerPawn->GetController()))
-		{
-			const FString Label = Restored.DisplayName.IsEmpty() ? Restored.ItemId.ToString() : Restored.DisplayName.ToString();
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-				TEXT("Baliktan cikarildi: %s (Gizli Zulaya eklendi)"), *Label)), ENotifySeverity::Success);
 		}
 	}
 }

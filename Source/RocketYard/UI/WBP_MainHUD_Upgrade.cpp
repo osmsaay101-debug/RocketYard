@@ -219,7 +219,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		RS->SetPadding(FMargin(0.f, -24.f, 0.f, 0.f));
 	}
 
-	// === RIGHT COLUMN: NEW LEVEL (+DELTAS) + MATERIAL COSTS + ANTIQUE-BRASS [YUKSELT] BUTTON ===
+	// === RIGHT COLUMN: NEW LEVEL (+DELTAS) + PRICE + ANTIQUE-BRASS [YUKSELT] BUTTON ===
 	UVerticalBox* UpgRightVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("UpgRightVBox"));
 	UOverlay* UpgRightCard = WrapInRivetedPanel(TEXT("UpgRightCard"), UpgRightVBox, FMargin(22.f, 20.f), Tex_IB_PanelFrame);
 	USizeBox* UpgRightSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("UpgRightSize"));
@@ -252,16 +252,16 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		Txt_UpgNewLabels.Add(L); Txt_UpgNewVals.Add(V); Bar_UpgNewStats.Add(PB);
 	}
 
-	// Required Materials Header
+	// Price header
 	UOverlay* CostHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("UpgCostHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, CostHdrOv, 10.f);
 	UImage* CostHdrBg = MakeTexImage(WidgetTree, TEXT("UpgCostHdrBg"), Tex_IB_HeaderSteel, FVector2D(300.f, 34.f));
 	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(CostHdrBg)) { S->SetHorizontalAlignment(HAlign_Fill); S->SetVerticalAlignment(VAlign_Fill); }
-	UTextBlock* CostHdrTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCostHdr"), TEXT("GEREKEN MALZEME"), 13, Col_WarmCream);
+	UTextBlock* CostHdrTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_UpgCostHdr"), TEXT("FIYAT"), 13, Col_WarmCream);
 	CostHdrTxt->SetJustification(ETextJustify::Center);
 	if (UOverlaySlot* S = CostHdrOv->AddChildToOverlay(CostHdrTxt)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Center); }
 
-	// 3 Real Painted Slot Cost Tiles: Wood | Metal | Cash
+	// G-77: paid with money only
 	UHorizontalBox* CostRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UpgCostRow"));
 	FRocketYardUIBuilder::AddToVBox(UpgRightVBox, CostRow, 14.f, HAlign_Center);
 
@@ -284,9 +284,7 @@ void UWBP_MainHUDBase::BuildLayout_UpgradeWindow(UCanvasPanel* Canvas)
 		OutTxt->SetJustification(ETextJustify::Center);
 		if (UOverlaySlot* S = Ov->AddChildToOverlay(OutTxt)) { S->SetHorizontalAlignment(HAlign_Center); S->SetVerticalAlignment(VAlign_Bottom); S->SetPadding(FMargin(0.f, 0.f, 0.f, 9.f)); }
 	};
-	AddCostTile(TEXT("Wood"),  Tex_IconWood,         Txt_UpgCostWood,  8.f);
-	AddCostTile(TEXT("Metal"), Tex_IconMetalSupport, Txt_UpgCostMetal, 8.f);
-	AddCostTile(TEXT("Cash"),  Tex_IconCoin,         Txt_UpgCostCash,  0.f);
+	AddCostTile(TEXT("Cash"), Tex_IconCoin, Txt_UpgCostCash, 0.f);
 
 	// Antique-Brass Riveted [YUKSELT] Button
 	Btn_UpgAction = MakeBrassActionBtn(TEXT("Btn_UpgAction"), TEXT("YUKSELT"), 18, 52.f, &Txt_UpgActionLabel);
@@ -551,26 +549,13 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 		if (Bar_UpgNewStats.IsValidIndex(s)  && Bar_UpgNewStats[s])  Bar_UpgNewStats[s]->SetPercent(FMath::Clamp(Rows[s].NewPct, 0.05f, 1.f));
 	}
 
-	// 3. Update Required Materials & [YUKSELT] Button State
-	int32 HaveWood = 0, HaveMetal = 0, HaveCash = 0;
-	const bool bCanAfford = Prisoner ? Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool, HaveWood, HaveMetal, HaveCash) : false;
-	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
-	ACH_Prisoner::GetUpgradeCostForNextLevel(CurLv, ReqWood, ReqMetal, ReqCash);
+	// 3. Update the price & [YUKSELT] Button State
+	const bool bCanAfford = Prisoner && Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool);
 
-	if (Txt_UpgCostWood)
-	{
-		Txt_UpgCostWood->SetText(bIsMax ? FText::FromString(TEXT("MAX")) : FText::FromString(FString::Printf(TEXT("%d / %d"), ReqWood, HaveWood)));
-		Txt_UpgCostWood->SetColorAndOpacity(FSlateColor((bIsMax || HaveWood >= ReqWood) ? Col_CashGreen : Col_FadedRed));
-	}
-	if (Txt_UpgCostMetal)
-	{
-		Txt_UpgCostMetal->SetText(bIsMax ? FText::FromString(TEXT("MAX")) : FText::FromString(FString::Printf(TEXT("%d / %d"), ReqMetal, HaveMetal)));
-		Txt_UpgCostMetal->SetColorAndOpacity(FSlateColor((bIsMax || HaveMetal >= ReqMetal) ? Col_CashGreen : Col_FadedRed));
-	}
 	if (Txt_UpgCostCash)
 	{
-		Txt_UpgCostCash->SetText(bIsMax ? FText::FromString(TEXT("MAX")) : FText::FromString(FString::Printf(TEXT("$%d"), ReqCash)));
-		Txt_UpgCostCash->SetColorAndOpacity(FSlateColor((bIsMax || HaveCash >= ReqCash) ? Col_MustardGold : Col_FadedRed));
+		Txt_UpgCostCash->SetText(bIsMax ? FText::FromString(TEXT("MAX")) : FText::FromString(FString::Printf(TEXT("$%d"), ACH_Prisoner::GetUpgradePrice(CurLv))));
+		Txt_UpgCostCash->SetColorAndOpacity(FSlateColor((bIsMax || bCanAfford) ? Col_MustardGold : Col_FadedRed));
 	}
 
 	if (Btn_UpgAction)
@@ -579,7 +564,7 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	}
 	if (Txt_UpgActionLabel)
 	{
-		Txt_UpgActionLabel->SetText(FText::FromString(bIsMax ? TEXT("MAKSIMUM SEVIYE") : (bCanAfford ? TEXT("YUKSELT") : TEXT("MALZEME EKSIK"))));
+		Txt_UpgActionLabel->SetText(FText::FromString(bIsMax ? TEXT("MAKSIMUM SEVIYE") : (bCanAfford ? TEXT("YUKSELT") : TEXT("PARAN YETMIYOR"))));
 	}
 }
 
@@ -621,8 +606,7 @@ void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 	{
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
 		{
-			int32 HW = 0, HM = 0, HC = 0;
-			if (Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool, HW, HM, HC))
+			if (Prisoner->CanAffordToolUpgrade(SelectedUpgradeTool))
 			{
 				Prisoner->GetToolsComponent()->Server_UpgradeTool(SelectedUpgradeTool);
 				if (UpgradePreviewStage)

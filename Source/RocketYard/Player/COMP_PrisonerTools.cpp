@@ -95,6 +95,9 @@ UCOMP_PrisonerTools::UCOMP_PrisonerTools()
 	PrimaryComponentTick.bCanEverTick = true;
 	SetIsReplicatedByDefault(true);
 
+	static ConstructorHelpers::FObjectFinder<UDataTable> UpgradeFinder(TEXT("/Game/Data/DT_ToolUpgrades.DT_ToolUpgrades"));
+	UpgradeTable = UpgradeFinder.Object;
+
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FPArmFinder(TEXT("/Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm.SM_Prisoner_V3_FPArm"));
 	if (FPArmFinder.Succeeded()) { FirstPersonArm_Shaft = FPArmFinder.Object; }
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FPArmFlashFinder(TEXT("/Game/Art/Characters/Rigged/SM_Prisoner_V3_FPArm_Flash.SM_Prisoner_V3_FPArm_Flash"));
@@ -453,36 +456,21 @@ int32 UCOMP_PrisonerTools::GetToolLevel(int32 ToolIndex) const
 	return 1;
 }
 
-void UCOMP_PrisonerTools::GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash)
+int32 UCOMP_PrisonerTools::GetUpgradePrice(int32 CurrentLevel)
 {
-	switch (CurrentLevel)
+	const UDataTable* Table = GetDefault<UCOMP_PrisonerTools>()->UpgradeTable;
+	if (!Table || CurrentLevel >= MaxToolLevel)
 	{
-	case 1:  OutWood = 10; OutMetal = 4;  OutCash = 50;  break;
-	case 2:  OutWood = 20; OutMetal = 8;  OutCash = 120; break;
-	case 3:  OutWood = 30; OutMetal = 14; OutCash = 250; break;
-	case 4:  OutWood = 45; OutMetal = 22; OutCash = 450; break;
-	default: OutWood = 0;  OutMetal = 0;  OutCash = 0;   break;
+		return 0;
 	}
+	const FToolUpgradeRow* Row = Table->FindRow<FToolUpgradeRow>(FName(*FString::Printf(TEXT("Level%d"), CurrentLevel + 1)), TEXT("ToolUpgrade"), false);
+	return Row ? FMath::Max(0, Row->Price) : 0;
 }
 
-bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWood, int32& OutHaveMetal, int32& OutHaveCash) const
+bool UCOMP_PrisonerTools::CanAffordToolUpgrade(int32 ToolIndex) const
 {
-	OutHaveWood = 0;
-	OutHaveMetal = 0;
-	OutHaveCash = 0;
-	const int32 CurLv = GetToolLevel(ToolIndex);
-	if (CurLv >= MaxToolLevel || !Prisoner()->StashComponent)
-	{
-		return false;
-	}
-	// CountItem also answers for the admin "all items, unlimited" cheat (G-13)
-	OutHaveWood = Prisoner()->StashComponent->CountItem(false, FName(TEXT("Wood")));
-	OutHaveMetal = Prisoner()->StashComponent->CountItem(false, FName(TEXT("MetalSupport")));
-	OutHaveCash = Prisoner()->StashComponent->PersonalBlackMarketCoins;
-
-	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
-	GetUpgradeCostForNextLevel(CurLv, ReqWood, ReqMetal, ReqCash);
-	return (OutHaveWood >= ReqWood && OutHaveMetal >= ReqMetal && OutHaveCash >= ReqCash);
+	const int32 Price = GetUpgradePrice(GetToolLevel(ToolIndex));
+	return Price > 0 && Prisoner()->StashComponent && Prisoner()->StashComponent->PersonalBlackMarketCoins >= Price;
 }
 
 UStaticMesh* UCOMP_PrisonerTools::GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const
@@ -516,19 +504,12 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 		return;
 	}
 
-	int32 HaveWood = 0, HaveMetal = 0, HaveCash = 0;
-	if (!CanAffordToolUpgrade(ToolIndex, HaveWood, HaveMetal, HaveCash))
+	// G-77: the server's own price, out of the player's own money; no money, no step
+	const int32 Price = GetUpgradePrice(CurLv);
+	if (Price <= 0 || !Prisoner()->StashComponent->SpendPersonalCoins(Price))
 	{
 		return;
 	}
-
-	int32 ReqWood = 0, ReqMetal = 0, ReqCash = 0;
-	GetUpgradeCostForNextLevel(CurLv, ReqWood, ReqMetal, ReqCash);
-
-	// TakeItem uses nothing up under the admin "all items, unlimited" cheat (G-13)
-	Prisoner()->StashComponent->TakeItem(false, FName(TEXT("Wood")), ReqWood);
-	Prisoner()->StashComponent->TakeItem(false, FName(TEXT("MetalSupport")), ReqMetal);
-	Prisoner()->StashComponent->PersonalBlackMarketCoins = FMath::Max(0, Prisoner()->StashComponent->PersonalBlackMarketCoins - ReqCash);
 
 	ToolLevels[ToolIndex] = FMath::Clamp(CurLv + 1, 1, MaxToolLevel);
 	ApplyToolLevelEffects();

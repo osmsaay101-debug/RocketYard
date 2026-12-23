@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "Engine/DataTable.h"
 #include "Tactile/RYTactileStation.h"
 #include "COMP_PrisonerTools.generated.h"
 
@@ -10,6 +11,16 @@ class ACaughtSeaActor;
 class AFishingBobber;
 class UAnimSequence;
 class UStaticMesh;
+
+/** G-77: price of one step of any tool (DT_ToolUpgrades); the row name is the level it leads to: Level2, Level3... */
+USTRUCT(BlueprintType)
+struct FToolUpgradeRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** Paid with the player's own money */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Price = 0;
+};
 
 /**
  * F3-08: the prisoner's tools - equip slots, swing hits, pick/axe flip, flashlight, fishing and tool upgrades.
@@ -121,8 +132,10 @@ public:
 	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
 	int32 GetToolLevel(int32 ToolIndex) const;
-	static void GetUpgradeCostForNextLevel(int32 CurrentLevel, int32& OutWood, int32& OutMetal, int32& OutCash);
-	bool CanAffordToolUpgrade(int32 ToolIndex, int32& OutHaveWood, int32& OutHaveMetal, int32& OutHaveCash) const;
+	/** G-77: what the step from this level to the next costs (DT_ToolUpgrades); 0 = there is no next step */
+	static int32 GetUpgradePrice(int32 CurrentLevel);
+	/** The player's own money is enough for the next level of this tool */
+	bool CanAffordToolUpgrade(int32 ToolIndex) const;
 	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;
 	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(0) - 1) * 0.30f; }
 	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
@@ -203,6 +216,10 @@ protected:
 
 	UPROPERTY(ReplicatedUsing = OnRep_HeldFloppingFish, BlueprintReadOnly, Category = "RocketYard|Fishing")
 	TObjectPtr<ACaughtSeaActor> HeldFloppingFish;
+
+	/** G-77: rows Level2..Level5 */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> UpgradeTable;
 
 	/** Upgrade level (1..MaxToolLevel) of PickAxe, Hoe, FishingRod, Flashlight */
 	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")

@@ -146,22 +146,6 @@ void UWBP_MainHUDBase::BuildLayout_FishPopup(UCanvasPanel* Canvas)
 		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
 	}
 
-	Btn_FishHideContraband = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishHideContraband"), TEXT("KACAK GIZLE"), Col_ScrapOrange);
-	Btn_FishHideContraband->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishHideContrabandClicked);
-	Btn_FishHideContraband->SetVisibility(ESlateVisibility::Collapsed);
-	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(Btn_FishHideContraband))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
-	}
-
-	Btn_FishExtractContraband = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishExtractContraband"), TEXT("BALIKTAN CIKAR"), Col_CashGreen);
-	Btn_FishExtractContraband->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishExtractContrabandClicked);
-	Btn_FishExtractContraband->SetVisibility(ESlateVisibility::Collapsed);
-	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(Btn_FishExtractContraband))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
-	}
-
 	UButton* FishCancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishCancel"), TEXT("IPTAL"), Col_SteelRim);
 	FishCancelBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishCancelClicked);
 	FishBtnRow->AddChildToHorizontalBox(FishCancelBtn);
@@ -176,49 +160,10 @@ void UWBP_MainHUDBase::OpenFishActionPopup(int32 SlotIndex, const FInventoryItem
 	FishActionSlot = SlotIndex;
 	FishActionItemData = Item;
 
-	const bool bIsStuffed = (Item.HiddenContrabandId != NAME_None || Item.ItemId == FName(TEXT("StuffedFish")));
-	UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash();
-	const bool bHasContraband = (Stash && Stash->HasContraband());
-
 	if (Txt_FishPopupTitle)
 	{
 		const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-		Txt_FishPopupTitle->SetText(FText::FromString(bIsStuffed
-			? FString::Printf(TEXT("DOLU BALIK: %s"), *Label)
-			: FString::Printf(TEXT("BALIK ISLEME: %s"), *Label)));
-	}
-	if (Txt_FishPopupHint)
-	{
-		if (bIsStuffed)
-		{
-			const FString HiddenName = Item.HiddenContrabandName.IsEmpty()
-				? Item.HiddenContrabandId.ToString()
-				: Item.HiddenContrabandName.ToString();
-			Txt_FishPopupHint->SetText(FText::FromString(FString::Printf(
-				TEXT("Icinde gizli: %s (X-Ray'den temiz gecer!)"), *HiddenName)));
-		}
-		else if (bHasContraband)
-		{
-			Txt_FishPopupHint->SetText(FText::FromString(
-				TEXT("Icini cikar (+1 Ic Yagi, +1 Balik Eti) veya Kacak Esyayi Baliga Gizle!")));
-		}
-		else
-		{
-			Txt_FishPopupHint->SetText(FText::FromString(TEXT("Kazanim: +1 Ic Yagi  &  +1 Balik Eti")));
-		}
-	}
-
-	if (Btn_FishGut)
-	{
-		Btn_FishGut->SetVisibility(bIsStuffed ? ESlateVisibility::Collapsed : ESlateVisibility::Visible);
-	}
-	if (Btn_FishHideContraband)
-	{
-		Btn_FishHideContraband->SetVisibility((!bIsStuffed && bHasContraband) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
-	}
-	if (Btn_FishExtractContraband)
-	{
-		Btn_FishExtractContraband->SetVisibility(bIsStuffed ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		Txt_FishPopupTitle->SetText(FText::FromString(FString::Printf(TEXT("BALIK ISLEME: %s"), *Label)));
 	}
 
 	if (FishPopupRoot)
@@ -246,34 +191,6 @@ void UWBP_MainHUDBase::HandleFishGutClicked()
 	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
 	{
 		Stash->Server_GutFishFromSlot(FishActionSlot);
-		RefreshInventoryGrid(Stash);
-	}
-	CloseFishActionPopup();
-}
-
-void UWBP_MainHUDBase::HandleFishHideContrabandClicked()
-{
-	if (!bIsFishPopupOpen || FishActionSlot < 0)
-	{
-		return;
-	}
-	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
-	{
-		Stash->Server_HideContrabandInFish(FishActionSlot);
-		RefreshInventoryGrid(Stash);
-	}
-	CloseFishActionPopup();
-}
-
-void UWBP_MainHUDBase::HandleFishExtractContrabandClicked()
-{
-	if (!bIsFishPopupOpen || FishActionSlot < 0)
-	{
-		return;
-	}
-	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
-	{
-		Stash->Server_ExtractContrabandFromFish(FishActionSlot);
 		RefreshInventoryGrid(Stash);
 	}
 	CloseFishActionPopup();
