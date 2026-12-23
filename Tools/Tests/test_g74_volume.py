@@ -1,16 +1,15 @@
 # G-74 - the player's volume stays as set when the camera fade at the mine's entrance ends, on the way in and out.
-# Needs a sound device:  PIE_SOUND=1 Tools/Tests/run_pie_test.sh Tools/Tests/test_g74_volume.py
-# RY_OLD=1 plays with the engine's own camera manager (the game before G-74): the checks fail then.
+# Needs a sound device and a volume in the settings:
+#   PIE_SOUND=1 PIE_EXTRA_ARGS="-ini:GameUserSettings:[/Script/RocketYard.Settings]:MasterVolume=0.05" Tools/Tests/run_pie_test.sh Tools/Tests/test_g74_volume.py
+# RY_OLD=1 also ends one fade of the engine's own camera manager (the one the game had before G-74): the volume jumps to 1.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
-SET = 0.05  # what the settings of this project copy hold, see run below
+SET = 0.05
 V = unreal.Vector
 
-if os.environ.get("RY_OLD") == "1":
-    for c in (unreal.PC_PrisonerController, unreal.PC_PrisonerController_K2):
-        unreal.get_default_object(c).set_editor_property("player_camera_manager_class", unreal.PlayerCameraManager)
+OLD = os.environ.get("RY_OLD") == "1"
 
 
 def volume(k):
@@ -36,8 +35,19 @@ def go(forward):
     guest.set_actor_location(to + V(0, 120, 0), False, True)
 
 
+def engine_camera():
+    """Logs which camera manager is in use; with RY_OLD=1 shows what a fade of the engine's own one does to the volume"""
+    for k in (0, 1):
+        pc = T.pc(k)
+        T.log("%s controller %s, camera manager %s" % (T.side(k), pc.get_class().get_name(), pc.player_camera_manager.get_class().get_name()))
+        if OLD:
+            cam = unreal.RYTestLibrary.spawn_actor_for_test(T.pawn(k), unreal.PlayerCameraManager, V(0, 0, 0), unreal.Rotator(0, 0, 0))
+            cam.start_camera_fade(0.85, 0.0, 0.45, unreal.LinearColor(0, 0, 0, 1), False, False)
+            cam.stop_camera_fade()
+            T.log("%s: a fade of the engine's own camera manager ended, volume=%.3f" % (T.side(k), volume(k)))
+
+
 def outside():
-    T.log("camera manager: %s" % T.pc(0).player_camera_manager.get_class().get_name())
     expect("before")
     go(-900.0)
 
@@ -54,4 +64,4 @@ def back():
     expect("outside again")
 
 
-T.run("g74_volume", [(2.0, outside), (2.0, lambda: go(200.0)), (2.5, inside), (2.5, back)])
+T.run("g74_volume", [(2.0, engine_camera), (0.5, outside), (2.0, lambda: go(200.0)), (2.5, inside), (2.5, back)])
