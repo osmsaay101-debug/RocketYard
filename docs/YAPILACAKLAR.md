@@ -3009,6 +3009,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: Kod ve resimler (`docs/img/g97`) tamam; oyunda denenmedi, sekiz kişilik ad listesi yalnız resimde denendi.
   - Not: Pencere parçaları `FRocketYardUIBuilder::AddWindow` ve satır, düğme yardımcılarında; ayarlar, lobi ve kayıtlı oyunlar aynı kodu kullanıyor.
 
+- [ ] **G-98** Kara Borsa: 3D ürünlü alış ve satış ekranı, kendi fiyatını yazıp pazarlık (Schedule 1 tarzı) — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-98-kara-borsa
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_BlackMarketBase.*`, `UI/WBP_NightBoatTradeBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/PirateBoatBase.*`, `Core/PC_PrisonerController.*`, `Content/Data`.
+  - **Sorun:** Kara Borsa penceresi yalnız yazılardan oluşuyor ve orada satış yok. Gece teknelerinde pazarlık üç hazır zam düğmesinden ibaret.
+  - **Yapılacak:**
+    1. Kara Borsa penceresinde ürünler 3D modelleriyle, fiyatları altlarında dursun. Üstte Alış ve Satış sekmeleri olsun.
+    2. Satışta oyuncunun cebindeki ürünler 3D modelleriyle dursun. Oyuncu fiyatı kendi yazsın; ürünün değerinin üstüne çıktıkça satma şansı düşsün.
+    3. Her ürüne bir alıcı grubu en çok parayı versin (elmas: Kara Borsa 500, dansöz 700, mafya 1000). Gece teknelerinde de aynı ekran ve aynı pazarlık olsun.
+    4. Sonucu ve parayı sunucu hesaplasın; istemci yalnız ürünü, adedi ve istediği fiyatı yollasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kara Borsa'da Alış ve Satış sekmeleri var; ürünler 3D modelleriyle, fiyatları altlarında.
+    - [ ] Satışta fiyatı oyuncu yazıyor, şans ekranda görünüyor ve sunucunun kullandığı şansla aynı.
+    - [ ] Her ürünün en çok ödeyen bir alıcı grubu var; tekneler aynı ekranla pazarlık ediyor.
+    - [ ] Ekranın kare süresine yükü ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
