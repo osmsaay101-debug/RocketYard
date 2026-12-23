@@ -2576,6 +2576,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (kullanıcı): tek kişi yeni oyun, kayıtlı oyun, ikinci oyuncu.
   - ⚠️ Kısmen: oyunda denenmedi.
 
+- [ ] **G-68** Ağaç kesme: yere oturan kütük, detaylı kesik ve efekt, parıltılı nokta — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-68-agac-kesme
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `WorkStations/ChoppableTree.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_TactileHud.*`, `Content/Art/MainIsland/Nature/`.
+  - **Sorun:** (2026-12-23, kullanıcı) Kütükler havada kalıyor, vuruş efekti ve kesik çizgileri çok basit, altta menü çıkıyor.
+  - **Yapılacak:** Kütük yere otursun. Kesik ve efekt detaylansın. Alttaki menü kalksın, sadece sol tık. Gövdede küçük parıltılı nokta çıksın, oraya vurmak iki vuruş sayılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
+    - [ ] Kesik ve efekt sahne resminde kontrol edildi.
+    - [ ] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
