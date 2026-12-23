@@ -693,7 +693,8 @@ AFarmMole* AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, flo
 	// Only ambush if the prisoner actually has something harvested to steal!
 	const UCOMP_PrisonerStash* Stash = Victim->GetStashComponent();
 	bool bSecret = false;
-	if (!Stash || FindMoleLoot(*Stash, bSecret) == INDEX_NONE)
+	// G-78: corn is no longer in the bag (G-89) but in his hands, in the basket or round him, as InitializeThiefTarget takes it
+	if (!Stash || (FindMoleLoot(*Stash, bSecret) == INDEX_NONE && ACaveOddity::CountGoods(Victim, FName(TEXT("Hay")), UCOMP_PrisonerStash::GoodsReach) == 0))
 	{
 		return nullptr;
 	}

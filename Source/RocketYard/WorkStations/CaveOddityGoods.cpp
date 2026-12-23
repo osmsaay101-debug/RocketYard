@@ -3,7 +3,9 @@
 #include "WorkStations/CaveOddity.h"
 
 #include "Activities/CookingSpot.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/ShapeComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RY_PersistTypes.h"
@@ -11,8 +13,11 @@
 #include "EngineUtils.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "WorkStations/CornBasketCobs.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/DailyLabyrinthMine.h"
+#include "WorkStations/FarmBasketRack.h"
+#include "WorkStations/FarmCropPlot.h"
 #include "WorkStations/MineElevator.h"
 #include "WorkStations/QuotaDropoffActor.h"
 #include "WorkStations/SmeltingFurnace.h"
@@ -27,6 +32,18 @@ namespace
 	constexpr int32 MostSingles = 8;
 	/** So many pieces of goods may exist; past it the one that has lain on the ground longest goes */
 	constexpr int32 MostPieces = 300;
+	/** Corn goes by its old name (the quota's) */
+	const FName CornId(TEXT("Hay"));
+
+	FInventoryItemData CornItem(int32 Count)
+	{
+		FInventoryItemData Corn;
+		Corn.ItemId = CornId;
+		Corn.DisplayName = FText::FromString(TEXT("Misir"));
+		Corn.QuotaValue = 1;
+		Corn.Quantity = Count;
+		return Corn;
+	}
 
 	FName GoodsRow(const UDataTable* Table, const FInventoryItemData& Item)
 	{
@@ -72,7 +89,7 @@ ACaveOddity* ACaveOddity::PopGoods(UWorld* World, const FInventoryItemData& Item
 	ACaveOddity* Oldest = nullptr; // the list is in the order they came
 	EachPiece(World, [&](ACaveOddity* O)
 	{
-		if (O->IsGoodsPiece())
+		if (O->IsGoodsPiece() && !O->IsBasket()) // a basket is never cleared away
 		{
 			++Pieces;
 			Oldest = Oldest ? Oldest : (O->Place == EPlace::Resting && !O->GetAttachParentActor() ? O : nullptr);
@@ -103,7 +120,15 @@ void ACaveOddity::GiveGoods(ACH_Prisoner* To, const FInventoryItemData& Item, bo
 	{
 		return;
 	}
-	const int32 Whole = FMath::Max(1, Item.Quantity);
+	int32 Whole = FMath::Max(1, Item.Quantity);
+	if (ACaveOddity* Basket = Item.ItemId == CornId ? CarriedBy(To) : nullptr)
+	{
+		Whole -= Basket->PutCornIn(Whole); // G-78: only what finds no room in the basket falls to the ground
+		if (Whole <= 0)
+		{
+			return;
+		}
+	}
 	const int32 Pieces = Whole > MostSingles ? 1 : Whole;
 	FInventoryItemData One = Item;
 	One.Quantity = Whole / Pieces;
@@ -138,7 +163,7 @@ bool ACaveOddity::AsGoods(FInventoryItemData& Out) const
 	if (IsGoodsPiece())
 	{
 		Out = Goods;
-		return true;
+		return !IsBasket() || Goods.Quantity > 0;
 	}
 	if (LootStone > 0)
 	{
@@ -161,6 +186,14 @@ int32 ACaveOddity::TakeGoods(int32 Count)
 		return 0;
 	}
 	const int32 Have = FMath::Max(1, Item.Quantity);
+	if (IsBasket())
+	{
+		const int32 Out = FMath::Min(Count, Have);
+		Goods.Quantity = Have - Out; // the basket itself stays where it is
+		ShowCorn();
+		ForceNetUpdate();
+		return Out;
+	}
 	if (Count >= Have)
 	{
 		WakeAbove();
@@ -260,6 +293,105 @@ void ACaveOddity::GoodsNear(const UWorld* World, const FVector& Where, float Rea
 			Out.Add(O);
 		}
 	});
+}
+
+// =====================================================================================================================
+// G-78: the corn basket
+// =====================================================================================================================
+
+ACaveOddity* ACaveOddity::PopBasket(UWorld* World, int32 Corn, const FVector& Where)
+{
+	ACaveOddity* Basket = Make(World, FName(TEXT("Goods_CornBasket")), 0, NoLuck, Where, FVector::ZeroVector);
+	if (Basket)
+	{
+		Basket->Goods = CornItem(FMath::Clamp(Corn, 0, Basket->Info.Capacity));
+		Basket->Goods.SlotIndex = INDEX_NONE;
+		Basket->ShowCorn();
+	}
+	return Basket;
+}
+
+bool ACaveOddity::GiveBasket(ACH_Prisoner* To, int32 Most)
+{
+	if (!To || !To->HasAuthority() || !OddLocal::HandsFree(To) || HelpedBy(To))
+	{
+		return false;
+	}
+	ACaveOddity* Idle = nullptr;
+	EachPiece(To->GetWorld(), [&](ACaveOddity* O)
+	{
+		Idle = !Idle && O->IsBasket() && O->GetCorn() == 0 && O->Place == EPlace::Resting && !O->GetAttachParentActor() ? O : Idle;
+	});
+	if (CountBaskets(To->GetWorld()) >= Most)
+	{
+		if (!Idle)
+		{
+			return false;
+		}
+		Idle->WakeAbove();
+		Idle->Destroy();
+	}
+	ACaveOddity* Basket = PopBasket(To->GetWorld(), 0, To->GetActorLocation());
+	if (Basket)
+	{
+		Basket->PickUp(To);
+	}
+	return Basket != nullptr;
+}
+
+int32 ACaveOddity::CountBaskets(const UWorld* World)
+{
+	int32 Sum = 0;
+	EachPiece(World, [&Sum](const ACaveOddity* O) { Sum += O->IsBasket() ? 1 : 0; });
+	return Sum;
+}
+
+int32 ACaveOddity::PutCornIn(int32 Count)
+{
+	const int32 In = HasAuthority() ? FMath::Clamp(Count, 0, GetBasketRoom()) : 0;
+	if (In > 0)
+	{
+		Goods.Quantity = GetCorn() + In;
+		ShowCorn();
+		Multicast_Fx(ECaveOddityFx::Thud, Centre(), 0.35f);
+		ForceNetUpdate();
+	}
+	return In;
+}
+
+void ACaveOddity::ShowCorn()
+{
+	if (GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	constexpr int32 Places = UE_ARRAY_COUNT(CornBasket::Cobs);
+	// Deeper ones cannot be seen under so many
+	constexpr int32 InSight = 14;
+	const int32 Shown = GetCorn() > 0 ? FMath::Clamp(FMath::DivideAndRoundUp(GetCorn() * Places, FMath::Max(Places, Info.Capacity)), 1, Places) : 0;
+	if (Shown == ShownCorn)
+	{
+		return;
+	}
+	ShownCorn = Shown;
+	if (!CornHeap)
+	{
+		CornHeap = NewObject<UInstancedStaticMeshComponent>(this, NAME_None, RF_Transient);
+		CornHeap->SetMobility(EComponentMobility::Movable);
+		CornHeap->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		CornHeap->SetCanEverAffectNavigation(false);
+		CornHeap->SetStaticMesh(CobMesh);
+		CornHeap->SetCullDistances(0, 6000);
+		CornHeap->SetupAttachment(Visual); // goes with the basket, in the hands too
+		CornHeap->RegisterComponent();
+	}
+	TArray<FTransform> At;
+	for (int32 i = FMath::Max(0, Shown - InSight); i < Shown; ++i)
+	{
+		At.Emplace(FQuat(CornBasket::Cobs[i].Rot).GetNormalized(), FVector(CornBasket::Cobs[i].At), FVector(CornBasket::CobScale));
+	}
+	CornHeap->ClearInstances();
+	CornHeap->AddInstances(At, false);
 }
 
 // =====================================================================================================================
@@ -377,7 +509,7 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 {
 	OutActor = nullptr;
 	FInventoryItemData Item;
-	if (!Holder || !AsGoods(Item))
+	if (!Holder || (!AsGoods(Item) && !IsBasket()))
 	{
 		return EGoal::None;
 	}
@@ -391,11 +523,32 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 		return EGoal::None;
 	}
 	AActor* At = Hit.GetActor();
+	OutActor = At;
 	if (const ACaveOddity* Other = Cast<ACaveOddity>(At))
 	{
-		At = Other->GetAttachParentActor(); // on top of a load
+		// G-78: a cob from the ground into the held basket, a held cob into the basket he aims at
+		if (IsBasket() ? GetBasketRoom() > 0 && !Other->IsBasket() && Other->Goods.ItemId == CornId && !Other->GetAttachParentActor()
+			: Goods.ItemId == CornId && Other->GetBasketRoom() > 0)
+		{
+			return EGoal::Fill;
+		}
+		OutActor = At = Other->GetAttachParentActor(); // on top of a load
 	}
-	OutActor = At;
+	if (IsBasket())
+	{
+		if (const ACornStalkHarvestActor* Stalk = Cast<ACornStalkHarvestActor>(At); Stalk && Stalk->bHasRipeCob && GetBasketRoom() > 0)
+		{
+			return EGoal::Fill;
+		}
+		if (GetCorn() == 0 && At && At->IsA<AFarmBasketRack>())
+		{
+			return EGoal::Rack;
+		}
+	}
+	if (At && (At->IsA<AFarmMole>() || At->IsA<AContrabandWeedPickup>()))
+	{
+		return EGoal::Station; // the thief is caught and the weed picked without putting anything down
+	}
 	if (Cast<AQuotaDropoffActor>(At))
 	{
 		return EGoal::QuotaBox;
@@ -436,15 +589,24 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 	{
 	case EGoal::Station:
 		return FText::GetEmpty(); // its own line is shown
+	case EGoal::Fill:
+	{
+		const ACaveOddity* Basket = IsBasket() ? this : CastChecked<ACaveOddity>(Goal);
+		return FText::FromString(FString::Printf(TEXT("%s   SEPET (%d/%d)"), Goal->IsA<ACornStalkHarvestActor>() ? TEXT("[E] MISIRI KOPAR") : TEXT("[E] MISIRI SEPETE KOY"),
+			Basket->GetCorn(), Basket->Info.Capacity));
+	}
+	case EGoal::Rack:
+		return FText::FromString(TEXT("[E] BOS SEPETI YERINE KOY"));
 	case EGoal::QuotaBox:
-		return FText::FromString(FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
+		return FText::FromString(IsBasket() && GetCorn() == 0 ? FString(TEXT("[E] GUNLUK KOTAYI TESLIM ET")) : FString::Printf(TEXT("[E] KOTAYA VER: %s"), *Name));
 	case EGoal::Bed:
 	{
 		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
 		return FText::FromString(FString::Printf(TEXT("[E] KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity));
 	}
 	default:
-		return FText::FromString(FString::Printf(TEXT("[E] BIRAK: %s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA") : TEXT("")));
+		return FText::FromString(FString::Printf(TEXT("[E] BIRAK: %s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA")
+			: IsBasket() && GetBasketRoom() == 0 ? TEXT("   SEPET DOLU: KOTA KUTUSUNA GOTUR") : TEXT("")));
 	}
 }
 
@@ -455,6 +617,17 @@ bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 	{
 	case EGoal::Station:
 		return false;
+	case EGoal::Fill:
+		if (ACaveOddity* Other = Cast<ACaveOddity>(Goal))
+		{
+			ACaveOddity* Basket = IsBasket() ? this : Other;
+			ACaveOddity* Cob = IsBasket() ? Other : this;
+			Cob->TakeGoods(Basket->PutCornIn(FMath::Max(1, Cob->Goods.Quantity))); // can destroy this
+			return true;
+		}
+		IInteractableInterface::Execute_Interact(Goal, Holder->GetController()); // the stalk gives its corn through GiveGoods
+		return true;
+	case EGoal::Rack:
 	case EGoal::QuotaBox:
 		IInteractableInterface::Execute_Interact(Goal, Holder->GetController()); // can destroy this
 		return true;
@@ -509,7 +682,8 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 	EachPiece(World, [&](ACaveOddity* O)
 	{
 		FRYSavedGoods Saved;
-		if (!O->AsGoods(Saved.Item) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
+		Saved.bBasket = O->IsBasket(); // an empty one too
+		if ((!O->AsGoods(Saved.Item) && !Saved.bBasket) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
 		{
 			return; // what lies in the mine goes with the old tunnels
 		}
@@ -533,7 +707,7 @@ void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
 	{
 		UPrimitiveComponent* Bed = Saved.bOnTuktuk && Tuktuk ? Tuktuk->GetBed() : nullptr;
 		const FTransform At = Bed ? Saved.At * FTransform(Bed->GetComponentQuat(), Bed->GetComponentLocation()) : Saved.At;
-		if (ACaveOddity* Piece = PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
+		if (ACaveOddity* Piece = Saved.bBasket ? PopBasket(World, Saved.Item.Quantity, At.GetLocation()) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
 		{
 			Piece->SafeSpot = At.GetLocation();
 			Piece->LayDown(At, Bed);

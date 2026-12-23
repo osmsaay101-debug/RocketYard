@@ -400,6 +400,10 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 		{
 			Thing = ACaveOddity::PopLoot(World, What == TEXT("LootStone") ? 4 : 0, 0, At, FVector::ZeroVector, At);
 		}
+		else if (FString Corn = What.ToString(); Corn.RemoveFromStart(TEXT("Basket"))) // G-78: Basket13 = with 13 cobs
+		{
+			Thing = ACaveOddity::PopBasket(World, FCString::Atoi(*Corn), At);
+		}
 		else
 		{
 			Thing = ACaveOddity::Pop(World, What, At, FVector::ZeroVector);

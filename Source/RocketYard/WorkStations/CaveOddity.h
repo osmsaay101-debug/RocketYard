@@ -13,6 +13,7 @@
 
 class ACaveHopper;
 class ACH_Prisoner;
+class UInstancedStaticMeshComponent;
 struct FCollisionQueryParams;
 struct FRYSavedGoods;
 class UDataTable;
@@ -60,6 +61,8 @@ struct FCaveOddityRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") int32 Value = 300;
 	/** G-89, stone, ores and goods: how the model lies in the body (a log across, a fish on its side) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") FRotator MeshTurn = FRotator::ZeroRotator;
+	/** G-78: > 0 = the corn basket: so many cobs go in */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") int32 Capacity = 0;
 
 	/** The physical body (cm): length, width, height; a ball uses the height */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") FVector Size = FVector(30.0);
@@ -165,6 +168,18 @@ public:
 	static void SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out);
 	static void LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In);
 
+	// ---- G-78: the corn basket. A piece of goods whose Quantity is the corn inside; 0 = an empty basket, which is no goods for anybody ----
+	bool IsBasket() const { return Info.Capacity > 0; }
+	int32 GetCorn() const { return IsBasket() ? FMath::Max(0, Goods.Quantity) : 0; }
+	int32 GetBasketRoom() const { return IsBasket() ? FMath::Max(0, Info.Capacity - Goods.Quantity) : 0; }
+	/** Server: a basket with so much corn in it appears */
+	static ACaveOddity* PopBasket(UWorld* World, int32 Corn, const FVector& Where);
+	/** Server: an empty basket into his free hands. When there are Most already, the empty one that has lain about longest is fetched; false = none left */
+	static bool GiveBasket(ACH_Prisoner* To, int32 Most);
+	static int32 CountBaskets(const UWorld* World);
+	/** Server: returns how many of them found room */
+	int32 PutCornIn(int32 Count);
+
 	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores */
 	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
 
@@ -210,6 +225,9 @@ protected:
 	/** Without collision: every machine draws a held find in the right place */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UStaticMeshComponent> Visual;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Oddity") TObjectPtr<UStaticMeshComponent> Arms;
+	/** G-78: the cobs in the basket; made when the first one goes in */
+	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> CornHeap;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UStaticMesh> CobMesh;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundBase> HornSound;
@@ -285,7 +303,8 @@ private:
 	void Pocket(ACH_Prisoner* Prisoner);
 
 	// ---- G-89 ----
-	enum class EGoal : uint8 { None, QuotaBox, Station, Bed };
+	/** Fill: corn for the basket, from a stalk or the ground; Rack: where the empty basket goes back to */
+	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack };
 	/** What he aims at with this piece in his hands */
 	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor) const;
 	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there */
@@ -300,6 +319,8 @@ private:
 	/** A held fish is opened: fat, meat, now and then a pearl */
 	void GutFish(ACH_Prisoner* Holder);
 	bool IsWholeFish() const { return Goods.ItemId == FName(TEXT("Fish")); }
+	/** G-78, every machine: as many cobs in the basket as it holds */
+	void ShowCorn();
 	void Blow(ACH_Prisoner* Prisoner);
 	void Roll(ACH_Prisoner* Prisoner, float Charge);
 	void SitDown(ACH_Prisoner* Prisoner);
@@ -308,6 +329,7 @@ private:
 	FCaveOddityRow Info;
 	FName AppliedRow;
 	uint8 AppliedStone = 0;
+	int32 ShownCorn = 0;
 	/** The mesh on the body's centre */
 	FTransform VisualRest;
 	bool bVisualMoved = false;
