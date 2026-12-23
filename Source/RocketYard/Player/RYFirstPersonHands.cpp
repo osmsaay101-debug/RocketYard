@@ -72,6 +72,48 @@ namespace RYHandsLocal
 	{
 		return FVector(V.X, V.Y * Sign(Side), V.Z);
 	}
+
+	// ---- G-73: a hand on the edge of the mine cart. No pose of the modelling script bends the first joint that far, so the
+	// fingers are bent here, about the axes of the fist; the numbers are fitted to the iron of SM_MineCart_Hopper and the
+	// beam of SM_MineCart_Chassis with the skin of SK_Koca_FPArms.
+	constexpr ERYHandPose OverEdge = ERYHandPose::Count;
+	constexpr float PushReach = 0.24f; // s until the palm touches
+	constexpr double PushYaw = 10.0;   // the fingers point a little towards each other
+
+	struct FPushFit
+	{
+		double Tilt;            // degrees the fingers lean from straight up into the cart
+		double Back, Down;      // the wrist from the edge, before any rolling
+		float Bend[4][3];       // forefinger to little finger, degrees
+		float Thumb[4];         // away from the fingers, towards the palm, middle joint, last joint
+	};
+	const FPushFit OnRim = { 22.0, 8.12, 10.6, { { 56.f, 36.f, 24.f }, { 64.f, 42.f, 24.f }, { 56.f, 36.f, 24.f }, { 32.f, 48.f, 24.f } }, { 10.f, -36.f, -11.f, 2.f } };
+	const FPushFit OnBeam = { 35.0, 10.41, 9.5, { { 35.f, 0.f, 8.f }, { 40.f, 0.f, 0.f }, { 35.f, 0.f, 0.f }, { 15.f, 24.f, 8.f } }, { 10.f, -28.f, -12.f, -8.f } };
+	constexpr float OpenBend[4][3] = { { 14.f, 14.f, 8.f }, { 12.f, 16.f, 9.f }, { 14.f, 16.f, 9.f }, { 16.f, 14.f, 8.f } };
+	constexpr float OpenThumb[4] = { 16.f, -40.f, -6.f, 0.f };
+	constexpr float Spread[4] = { 5.f, 1.5f, -2.f, -6.f };
+	constexpr float DigBend[3] = { 1.5f, 5.f, 7.f };
+
+	/** The axis a finger bone bends about, taken from the fist */
+	const FVector& BendAxis(int32 Side, int32 Index)
+	{
+		struct FAxes
+		{
+			FVector Axis[2][FRYHandRig::NumTurns];
+			FAxes()
+			{
+				for (int32 s = 0; s < 2; ++s)
+				{
+					for (int32 i = 0; i < FRYHandRig::NumTurns; ++i)
+					{
+						Axis[s][i] = FRYHandRig::PoseTurn(s, ERYHandPose::Fist, i).GetRotationAxis();
+					}
+				}
+			}
+		};
+		static const FAxes Axes;
+		return Axes.Axis[Side][Index];
+	}
 }
 
 using namespace RYHandsLocal;
@@ -299,6 +341,110 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SwimGoal(int32 Side) const
 	return Goal;
 }
 
+bool URYFirstPersonHands::LooksAwayFrom(const FVector& Into, const FTransform& Eye)
+{
+	const FVector Look = Eye.GetUnitAxis(EAxis::X).GetSafeNormal2D();
+	const FVector Way = Into.GetSafeNormal2D();
+	if (!Look.IsNearlyZero() && !Way.IsNearlyZero())
+	{
+		static const double Leave = FMath::Cos(FMath::DegreesToRadians(75.0));
+		static const double Return = FMath::Cos(FMath::DegreesToRadians(65.0));
+		bPushAway = FVector::DotProduct(Look, Way) < (bPushAway ? Return : Leave);
+	}
+	return bPushAway;
+}
+
+URYFirstPersonHands::FGoal URYFirstPersonHands::PushGoal(int32 Side, const FRYPushGrip& Push, const FTransform& Eye, float DeltaSeconds)
+{
+	FHand& Hand = Hands[Side];
+	const double S = Sign(Side);
+	FGoal Goal;
+	Goal.Mode = EMode::Push;
+	Goal.Pose = OverEdge;
+
+	const FVector Rel = Push.Edge[Side] - Eye.GetLocation();
+	const bool bNew = Hand.Mode != EMode::Push;
+	if (bNew || FVector::DistSquared(Rel, Hand.PushRel) > FMath::Square(7.0)) // the tub is lifted off, or put on again
+	{
+		Goal.bAgain = !bNew;
+		Hand.PushTime = Side == FRYHandRig::Left ? 0.f : -0.045f;
+		if (bNew)
+		{
+			Hand.PushBeam = Push.bTub ? 0.f : 1.f;
+			Hand.PushDig = Hand.PushRock = 0.f;
+			for (float& Close : Hand.PushClose)
+			{
+				Close = 0.f;
+			}
+		}
+	}
+	Hand.PushRel = Rel;
+	Hand.PushTime = FMath::Min(10.f, Hand.PushTime + DeltaSeconds);
+	Hand.PushBeam = FMath::FInterpTo(Hand.PushBeam, Push.bTub ? 0.f : 1.f, DeltaSeconds, 14.f);
+
+	const double Ahead = 1.0 - FMath::SmoothStep(0.f, PushReach, Hand.PushTime); // still on the way to the edge
+	const double Lift = Push.Lift[Side];
+	// Every step presses the one wrist in and lets the other one give
+	const float Step = FMath::Sin(Push.Phase + (Side == FRYHandRig::Left ? 0.f : UE_PI)) * Push.Pace * (0.35f + 0.65f * Push.Effort) * (1.f - 0.6f * Push.Loose);
+	const float Hard = FMath::SmoothStep(0.6f, 1.f, Push.Effort) * (1.f - Push.Loose);
+	const float Shiver = Hard * (FMath::Sin(Clock * 71.f + 2.f * Side) + 0.6f * FMath::Sin(Clock * 97.f + 0.7f * Side));
+	Hand.PushDig = FMath::FInterpTo(Hand.PushDig, (1.f - Push.Loose) * FMath::Clamp(Push.Effort + 0.25f * Step, 0.f, 1.f), DeltaSeconds, 9.f);
+	Hand.PushRock = -3.f * Step - 1.5f * Hand.PushDig + 0.22f * Shiver;
+
+	for (int32 f = 0; f < FRYHandRig::NumFingers; ++f)
+	{
+		const float Order = f == 0 ? 5.f : 4.f - f; // the little finger first, the thumb last
+		const float Wanted = Hand.PushTime < PushReach * 0.85f + Order * FingerDelay ? 0.f : 1.f - 0.3f * Push.Loose - 0.5f * Push.Lift[Side];
+		Hand.PushClose[f] = FMath::FInterpTo(Hand.PushClose[f], Wanted, DeltaSeconds, 20.f);
+	}
+
+	const FVector Into = Push.Into.GetSafeNormal();
+	const FVector Right = FVector::CrossProduct(FVector::UpVector, Into).GetSafeNormal();
+	const FVector Up = FVector::CrossProduct(Into, Right);
+	const double Beam = Hand.PushBeam;
+
+	// The whole hand rolls over the edge, so the palm stays on it whatever the wrist does
+	const double Rolled = FMath::DegreesToRadians(Hand.PushRock + 14.0 * Ahead + 9.0 * Lift);
+	const double Tilt = FMath::DegreesToRadians(FMath::Lerp(OnRim.Tilt, OnBeam.Tilt, Beam)) + Rolled;
+	const double Yaw = FMath::DegreesToRadians(PushYaw + 0.25 * Shiver);
+	const double Back = -FMath::Lerp(OnRim.Back, OnBeam.Back, Beam), Down = -FMath::Lerp(OnRim.Down, OnBeam.Down, Beam);
+	const double Cos = FMath::Cos(Rolled), Sin = FMath::Sin(Rolled);
+	const FVector Wrist = Push.Edge[Side] + Into * (Back * Cos + Down * Sin - 5.0 * Ahead - 2.0 * Lift) + Up * (Down * Cos - Back * Sin + 4.5 * Ahead + 3.0 * Lift);
+	const FVector Fingers = Into * (FMath::Sin(Tilt) * FMath::Cos(Yaw)) - Right * (S * FMath::Sin(Yaw)) + Up * FMath::Cos(Tilt);
+	const FVector Palm = Into * FMath::Cos(Tilt) - Up * FMath::Sin(Tilt);
+	Goal.Wrist = Eye.InverseTransformPosition(Wrist);
+	Goal.Turn = Rig.TurnByFingers(Side, Eye.InverseTransformVectorNoScale(Fingers), Eye.InverseTransformVectorNoScale(Palm));
+
+	// The body stands behind the cart, wherever the eyes look
+	const FVector Shoulder = Into * (-4.0 + 1.5 * Step) + Right * (S * 20.0) - FVector(0.0, 0.0, 25.5 + 2.0 * Push.Effort);
+	Goal.Anchor = Eye.InverseTransformVectorNoScale(Shoulder);
+	Goal.Pole = Eye.InverseTransformVectorNoScale(Right * (S * 0.85) - Into * 0.1 - FVector(0.0, 0.0, 0.1 + 0.1 * Push.Effort));
+	return Goal;
+}
+
+FQuat URYFirstPersonHands::FingerGoal(int32 Side, int32 Index) const
+{
+	const FHand& Hand = Hands[Side];
+	if (Hand.Pose != OverEdge)
+	{
+		return FRYHandRig::PoseTurn(Side, Hand.Pose, Index);
+	}
+	const int32 Finger = Index / 3, Joint = Index % 3;
+	const double S = Sign(Side);
+	const float Close = Hand.PushClose[Finger];
+	const FRYHandRig::FSide& Bones1 = Rig.Sides[Side];
+	if (Finger == 0)
+	{
+		auto Thumb = [&](int32 i) { return FMath::DegreesToRadians(FMath::Lerp(OpenThumb[i], FMath::Lerp(OnRim.Thumb[i], OnBeam.Thumb[i], Hand.PushBeam), Close)); };
+		return Joint == 0 ? FQuat(Bones1.Palm, S * Thumb(0)) * FQuat(Bones1.Fingers, S * Thumb(1)) : FQuat(BendAxis(Side, Index), Thumb(Joint + 1));
+	}
+	const int32 f = Finger - 1;
+	float Bend = FMath::Lerp(OpenBend[f][Joint], FMath::Lerp(OnRim.Bend[f][Joint], OnBeam.Bend[f][Joint], Hand.PushBeam), Close);
+	Bend += DigBend[Joint] * Hand.PushDig * Close * (1.f - Hand.PushBeam) - (Joint == 0 ? Hand.PushRock * Close : 0.f); // the fingers stay where they are while the hand rolls
+	const FQuat Turn(BendAxis(Side, Index), FMath::DegreesToRadians(Bend));
+	return Joint == 0 ? FQuat(Bones1.Palm, S * FMath::DegreesToRadians(Spread[f])) * Turn : Turn;
+}
+
 bool URYFirstPersonHands::FindHeldThing(FVector& OutMiddle, FVector& OutHalf)
 {
 	if (HeldFrame != 0 && GFrameCounter - HeldFrame <= 1)
@@ -338,7 +484,7 @@ bool URYFirstPersonHands::FindHeldThing(FVector& OutMiddle, FVector& OutHalf)
 // Every frame
 // =====================================================================================================================
 
-void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool)
+void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool, const FRYPushGrip* Push)
 {
 	const ACH_Prisoner* P = Prisoner();
 	if (!bOwnView || !IsUsable() || !P || BoneSpaceTransforms.Num() != Bones.Num())
@@ -384,9 +530,15 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		{
 			const UCharacterMovementComponent* Move = P->GetCharacterMovement();
 			const bool bSwim = Move && Move->IsSwimming();
+			const FTransform Eye = Push ? View() : FTransform::Identity;
+			const bool bOnCart = Push && !bSwim && !Prop && !LooksAwayFrom(Push->Into, Eye);
 			for (int32 s = 0; s < 2; ++s)
 			{
-				Goals[s] = bSwim ? SwimGoal(s) : EmptyGoal(s);
+				Goals[s] = bOnCart ? PushGoal(s, *Push, Eye, Dt) : bSwim ? SwimGoal(s) : EmptyGoal(s);
+			}
+			if (bOnCart)
+			{
+				Scale = 1.f; // the real size: they touch it
 			}
 			if (Prop)
 			{
@@ -400,6 +552,21 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 	FVector Anchors[2];
 	for (int32 s = 0; s < 2; ++s)
 	{
+		FHand& Hand = Hands[s];
+		if (Goals[s].Pole.IsZero())
+		{
+			Goals[s].Pole = Mirror(ElbowPole, s);
+		}
+		if (Hand.Mode != Goals[s].Mode && Hand.Mode != EMode::Hidden && (Hand.Mode == EMode::Push || Goals[s].Mode == EMode::Push))
+		{
+			Hand.ArmAnchorOff = Hand.ArmAnchor - Goals[s].Anchor;
+			Hand.ArmPoleOff = Hand.ArmPole - Goals[s].Pole;
+		}
+		const double Fades = FMath::Exp(-10.0 * Dt);
+		Hand.ArmAnchorOff *= Fades;
+		Hand.ArmPoleOff *= Fades;
+		Hand.ArmAnchor = Goals[s].Anchor += Hand.ArmAnchorOff;
+		Hand.ArmPole = Goals[s].Pole += Hand.ArmPoleOff;
 		ApplyGoal(s, Goals[s], Dt);
 		SetPose(Hands[s], ApplyGesture(s, Goals[s].Pose, Dt));
 		BlendFingers(s, Dt);
@@ -458,12 +625,13 @@ void URYFirstPersonHands::ApplyGoal(int32 Side, const FGoal& Goal, float DeltaSe
 		Hand.OffPosSpeed = Hand.OffTurn = Hand.OffTurnSpeed = FVector::ZeroVector;
 		Hand.Pose = Goal.Pose;
 		Hand.PoseTime = 10.f;
+		Hand.ArmAnchorOff = Hand.ArmPoleOff = FVector::ZeroVector;
 		for (int32 i = 0; i < FRYHandRig::NumTurns; ++i)
 		{
-			Hand.From[i] = Hand.Now[i] = FRYHandRig::PoseTurn(Side, Goal.Pose, i);
+			Hand.From[i] = Hand.Now[i] = FingerGoal(Side, i);
 		}
 	}
-	else if (Hand.Mode != Goal.Mode || Hand.bFromHere)
+	else if (Hand.Mode != Goal.Mode || Hand.bFromHere || Goal.bAgain)
 	{
 		Hand.OffPos = (Hand.bFromHere ? Hand.Pos : Hand.BasePos) - Goal.Wrist;
 		Hand.OffTurn = ShortestTurn(Hand.bFromHere ? Hand.Turn : Hand.BaseTurn, Goal.Turn);
@@ -471,8 +639,9 @@ void URYFirstPersonHands::ApplyGoal(int32 Side, const FGoal& Goal, float DeltaSe
 	}
 	Hand.bFromHere = false;
 	Hand.Mode = Goal.Mode;
-	Settle(Hand.OffPos, Hand.OffPosSpeed, SettleRate, DeltaSeconds);
-	Settle(Hand.OffTurn, Hand.OffTurnSpeed, SettleRate, DeltaSeconds);
+	const float Rate = Goal.Mode == EMode::Push ? SettleRate * 1.5f : SettleRate; // there before the fingers close
+	Settle(Hand.OffPos, Hand.OffPosSpeed, Rate, DeltaSeconds);
+	Settle(Hand.OffTurn, Hand.OffTurnSpeed, Rate, DeltaSeconds);
 	Hand.BasePos = Goal.Wrist + Hand.OffPos;
 	Hand.BaseTurn = (FQuat::MakeFromRotationVector(Hand.OffTurn) * Goal.Turn).GetNormalized();
 	Hand.Pos = Hand.BasePos;
@@ -584,8 +753,7 @@ void URYFirstPersonHands::BlendFingers(int32 Side, float DeltaSeconds)
 		const float Alpha = 1.f - (1.f + T) * FMath::Exp(-T); // a critically damped spring from rest
 		for (int32 i = f * 3; i < f * 3 + 3; ++i)
 		{
-			Hand.Now[i] = Alpha > 0.999f ? FRYHandRig::PoseTurn(Side, Hand.Pose, i)
-				: FQuat::Slerp(Hand.From[i], FRYHandRig::PoseTurn(Side, Hand.Pose, i), Alpha).GetNormalized();
+			Hand.Now[i] = Alpha > 0.999f ? FingerGoal(Side, i) : FQuat::Slerp(Hand.From[i], FingerGoal(Side, i), Alpha).GetNormalized();
 		}
 	}
 }
@@ -599,7 +767,7 @@ void URYFirstPersonHands::WriteBones(const FVector (&Anchors)[2])
 		const FVector Shoulder = FRYHandRig::PlaceShoulder(Anchors[s], Hand.Pos, Rig.Reach(s), ViewEdge, ShoulderMargin);
 		const FQuat Turn = ToBody * Hand.Turn;
 		const FVector Reached = Rig.PoseArm(s, ToBody.RotateVector(Shoulder), ToBody.RotateVector(Hand.Pos),
-			ToBody.RotateVector(Mirror(ElbowPole, s)), Turn, MaxArmStretch, Bones);
+			ToBody.RotateVector(Hand.ArmPole), Turn, MaxArmStretch, Bones);
 		Rig.PoseHand(s, Hand.Now, Turn, Reached, Bones);
 
 		// Only the bones of the arm move; each one is stored against its parent

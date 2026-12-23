@@ -1496,7 +1496,9 @@ void FAnimNode_RYCharacter::ApplyPushBody(FPoseContext& Out, FPushHands& Hands) 
 
 void FAnimNode_RYCharacter::ApplyPushHands(FPoseContext& Out, const FPushHands& Hands) const
 {
-	if (Hands.Weight <= 0.001f)
+	// A blow with the tool (or any other gesture of the arms) takes them off the cart
+	const float Weight = Hands.Weight * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	if (Weight <= 0.001f)
 	{
 		return;
 	}
@@ -1522,11 +1524,11 @@ void FAnimNode_RYCharacter::ApplyPushHands(FPoseContext& Out, const FPushHands& 
 		// The clip's hand, moved with the edge: from where the clip has it to where the cart has it
 		const FVector Edge = Hands.Body.TransformPosition(FVector::ZeroVector) + Into * Ref.X + Across * (H == 0 ? -Ref.Y : Ref.Y) + FVector(0.0, 0.0, Ref.Z);
 		const FVector Wanted = Hands.Hand[H].GetLocation() + Push.Rim[H] - Edge;
-		const FVector Effector = FMath::Lerp(Hand.GetLocation(), Wanted, static_cast<double>(Hands.Weight));
+		const FVector Effector = FMath::Lerp(Hand.GetLocation(), Wanted, static_cast<double>(Weight));
 		// Elbows stay on the side where the clip has them: a little out and down
 		FVector Bend = Elbow.GetLocation() - (Arm.GetLocation() + Hand.GetLocation()) * 0.5;
 		Bend = Bend.GetSafeNormal() + Across * (H == 0 ? -0.35 : 0.35) - FVector(0.0, 0.0, 0.5);
-		const FQuat Turn = FQuat::Slerp(Hand.GetRotation(), Hands.Hand[H].GetRotation(), Hands.Weight);
+		const FQuat Turn = FQuat::Slerp(Hand.GetRotation(), Hands.Hand[H].GetRotation(), Weight);
 		AnimationCore::SolveTwoBoneIK(Arm, Elbow, Hand, Elbow.GetLocation() + Bend.GetSafeNormal() * 40.0, Effector, false, 1.0, 1.0);
 		Hand.SetRotation(Turn);
 
