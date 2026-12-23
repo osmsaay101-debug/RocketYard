@@ -2777,9 +2777,26 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Geliştirilebilen aletler kazma/balta (tek alet, tek seviye), çapa, olta ve fener. Baltanın kendi seviyesi yok, sepet hiç yok.
   - **Yapılacak:** Baltaya ve sepete (G-78) ayrı seviyeler. Gelişen balta daha hızlı keser, gelişen sepet daha çok mısır alır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Her seviyenin etkisi ölçülüp yazıldı.
+    - [x] Derleme geçiyor.
+    - [x] Her seviyenin etkisi ölçülüp yazıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı.
+  - **Seviyeler** (fiyatlar bütün aletlerde aynı; sayılar `Content/Data/DT_ToolUpgrades`: `ChopPower`, `BasketMore`). Ölçen: `Tools/UE5/view_tool_levels_g82.py`.
+
+    | Seviye | Fiyat | Balta: ağacı deviren vuruş | Sepet: aldığı mısır |
+    | :--- | :--- | :--- | :--- |
+    | 1 | – | 8 | 20 |
+    | 2 | 100 | 7 | 25 |
+    | 3 | 250 | 6 | 30 |
+    | 4 | 500 | 5 | 35 |
+    | 5 | 900 | 4 | 40 |
+
+  - Parıltıya gelen vuruş yine iki sayılır, baltanın seviyesiyle çarpılır.
+  - Sepet, onu eline alanın seviyesine çıkar ve düşmez. Rafa geri konunca sıfırlanır.
+  - Her seviye alete bir parça ekler (balta: çelik ağız, yanak sacları, büyüyen ağız, pirinç; sepet: kemer, deri yaka, çelik çember, pirinç kenar). Parçalar: `Tools/Blender/build_tool_levels_g82.py`, `Tools/UE5/import_tool_levels_g82.py`.
+  - Yan düzeltme: Alet seviyeleri kayda hiç yazılmıyordu; oyun yüklenince satın alınan bütün seviyeler gidiyordu. Artık yazılıyor (`FRYPrisonerRecord::ToolLevels`). Kayıttan geri gelişi oyunda denenmedi.
+  - Yan düzeltme: Geliştirme ekranındaki önizlemeyi adanın güneşi de aydınlatıp solduruyordu; artık yalnız kendi ışıkları var. Çapa ekranda balta resmiyle duruyordu, kendi simgesini aldı.
+  - Resim: `docs/img/g82/balta_sepet_seviyeleri.jpg`
 
 - [ ] **G-83** Madende toprağı içine çeken süpürge — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-83-supurge
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.

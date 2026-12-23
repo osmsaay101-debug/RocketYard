@@ -158,9 +158,9 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	FirstPersonHands = CreateDefaultSubobject<URYFirstPersonHands>(TEXT("FirstPersonHands"));
 	FirstPersonHands->SetupAttachment(FirstPersonCamera);
 
-	for (int32 i = 0; i < 4; ++i)
+	for (int32 i = 0; i < 8; ++i) // four of the tool, four of the pick's axe end (G-82)
 	{
-		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("EquippedUpgAttach_Lv%d"), i + 2));
+		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Equipped%sAttach_Lv%d"), i < 4 ? TEXT("Upg") : TEXT("Axe"), i % 4 + 2));
 		Att->SetupAttachment(EquippedToolMesh);
 		Att->SetRelativeLocation(FVector::ZeroVector);
 		Att->SetRelativeRotation(FRotator::ZeroRotator);
