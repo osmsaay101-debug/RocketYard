@@ -45,8 +45,6 @@ def s_setup():
 def s_aim_down():
     if S.get("surface") is None:
         return
-    if T.pawn(0).is_pick_axe_in_axe_mode():
-        unreal.RYTestLibrary.call_later(tools(), "Server_FlipPickAxeMode", 0.0)
     T.pc(0).set_control_rotation(unreal.Rotator(roll=0.0, pitch=-70.0, yaw=0.0))
     S["before"] = tools().get_editor_property("local_shaft_hit_stops")
 

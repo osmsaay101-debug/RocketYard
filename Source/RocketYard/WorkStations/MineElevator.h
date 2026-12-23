@@ -18,7 +18,7 @@ class ACH_Prisoner;
 /**
  * Diggable Volcanic Rock Layer matching the EXACT elevator cage hitbox footprint (259cm x 259cm).
  * Stacked vertically straight down beneath the elevator base; ONLY diggable within this exact width
- * using [1] Pickaxe mode (!bPickAxeInAxeMode). Breaking a layer drops Stone (+ deeper rare gems)
+ * with the [1] pickaxe. Breaking a layer drops Stone (+ deeper rare gems)
  * and deepens the linked elevator's DugDepthCm!
  */
 UCLASS(Blueprintable)

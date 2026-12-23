@@ -102,7 +102,7 @@ public:
 
 	/**
 	 * G-61: a real prisoner's body with something in its hands, as the others see it (for pictures). What: a row of DT_CaveOddities,
-	 * "Ball" (Mesh), "Fish", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
+	 * "Ball" (Mesh), "Fish", "Pick", "Axe", "Rod", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
 	 * Speed walks him on the spot; Pitch is where he looks. Returns the palms' distance from the thing's middle: left, right (cm, the body's forward/right/up).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
@@ -112,7 +112,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where, int32 Level = 1);
 
-	/** G-82: levels in the order of UCOMP_PrisonerTools::Pick, Hoe...; the ones left out are 1 */
+	/** G-82: levels in the order of UCOMP_PrisonerTools::Pick, Axe...; the ones left out are 1 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<int32>& Levels);
 

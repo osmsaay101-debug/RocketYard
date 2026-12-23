@@ -406,7 +406,7 @@ void URYTestLibrary::SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<i
 #if !UE_BUILD_SHIPPING
 	if (Prisoner)
 	{
-		Prisoner->GetToolsComponent()->RestoreLevels(Levels);
+		Prisoner->GetToolsComponent()->RestoreLevels(Levels); // four or six of them are read as a save from before G-91
 	}
 #endif
 }
@@ -431,7 +431,7 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 	UCOMP_PrisonerCarry* Carry = Prisoner->GetCarryComponent();
 	Prisoner->GetToolsComponent()->Server_EquipToolSlot(0); // as every pick-up does
 	AActor* Thing = nullptr;
-	const bool bOwnPlace = What == TEXT("Mesh"), bBox = What == TEXT("Box"), bFish = What == TEXT("Fish");
+	const bool bOwnPlace = What == TEXT("Mesh"), bBox = What == TEXT("Box"), bFish = What == TEXT("Fish"), bTool = What == TEXT("Pick") || What == TEXT("Axe") || What == TEXT("Rod");
 	if (bOwnPlace || bBox)
 	{
 		AStaticMeshActor* A = World->SpawnActor<AStaticMeshActor>(Prisoner->GetActorLocation(), Prisoner->GetActorRotation());
@@ -450,9 +450,9 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 	{
 		Thing = nullptr;
 	}
-	else if (What == TEXT("Axe")) // G-82: with the levels he has
+	else if (bTool) // G-82: of the levels he has
 	{
-		Prisoner->GetToolsComponent()->Server_EquipToolSlot(1);
+		Prisoner->GetToolsComponent()->Server_EquipToolSlot(What == TEXT("Pick") ? 1 : What == TEXT("Axe") ? 2 : 3);
 	}
 	else if (bFish)
 	{
@@ -491,7 +491,7 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 	{
 		Thing->DispatchBeginPlay(); // an editor world does not; most of them put on their mesh there
 	}
-	else if (What != TEXT("None") && What != TEXT("Axe"))
+	else if (What != TEXT("None") && !bTool)
 	{
 		return Palms;
 	}

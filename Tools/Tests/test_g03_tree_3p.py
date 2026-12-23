@@ -95,14 +95,10 @@ def s_setup():
         place(OTHER, S["other_spot"])
     for k in range(4):
         tl = on_server(k).get_tools_component()
-        unreal.RYTestLibrary.call_later(tl, "Server_EquipToolSlot 1", 0.0)
+        unreal.RYTestLibrary.call_later(tl, "Server_EquipToolSlot 2", 0.0)
 
 
 def s_check_start():
-    for k in CHOPPERS:
-        tl = on_server(k).get_tools_component()
-        if not on_server(k).is_pick_axe_in_axe_mode():
-            unreal.RYTestLibrary.call_later(tl, "Server_FlipPickAxeMode", 0.0)
     S["wood_before"] = {k: wood(on_server(k)) for k in range(4)}
     S["z_before"] = {k: on_server(k).get_actor_location().z for k in range(4)}
     T.log("wood before: %s" % S["wood_before"])

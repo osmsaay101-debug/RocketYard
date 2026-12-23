@@ -116,16 +116,11 @@ public:
 	static int32 GetUpgradePrice(int32 CurrentLevel) { return UCOMP_PrisonerTools::GetUpgradePrice(CurrentLevel); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
 	int32 GetEquippedToolSlot() const { return ToolsComponent->GetEquippedToolSlot(); }
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Tools")
-	bool IsPickAxeInAxeMode() const { return ToolsComponent->IsPickAxeInAxeMode(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	int32 GetToolLevel(int32 ToolIndex) const { return ToolsComponent->GetToolLevel(ToolIndex); }
 	bool CanAffordToolUpgrade(int32 ToolIndex) const { return ToolsComponent->CanAffordToolUpgrade(ToolIndex); }
-	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutReel) const { return ToolsComponent->GetToolPreviewMesh(ToolIndex, OutReel); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	float GetPickAxePowerMultiplier() const { return ToolsComponent->GetPickAxePowerMultiplier(); }
-	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
-	float GetHoeYieldBonusChance() const { return ToolsComponent->GetHoeYieldBonusChance(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
 	float GetFishingSweetSpotBonus() const { return ToolsComponent->GetFishingSweetSpotBonus(); }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Upgrades")
@@ -355,9 +350,6 @@ protected:
 	TObjectPtr<UStaticMeshComponent> FirstPersonArmMesh;
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TArray<TObjectPtr<UStaticMeshComponent>> EquippedUpgradeAttachments;
-
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<USpotLightComponent> FlashlightBeam;
 
 	/** Hands-free headlamp worn on the prisoner's forehead (visible in 3rd-person and to co-op teammates). */
@@ -454,9 +446,6 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> PrimaryUseAction;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
-	TObjectPtr<UInputAction> FlipToolAction;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Movement")
 	float WalkSpeed = 340.f;

@@ -31,7 +31,7 @@ struct FToolUpgradeRow : public FTableRowBase
 };
 
 /**
- * F3-08: the prisoner's tools - equip slots, swing hits, pick/axe flip, flashlight, fishing and tool upgrades.
+ * F3-08: the prisoner's tools - equip slots, swing hits, headlamp, fishing and tool upgrades.
  * The meshes it moves (held tool, reel, first-person arm, flashlight beam) stay components of ACH_Prisoner.
  */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
@@ -46,8 +46,10 @@ public:
 	UCOMP_PrisonerTools();
 
 	static constexpr int32 MaxToolLevel = 5;
-	/** What has a level of its own (index into ToolLevels). G-82: the axe is the other end of the pick; the basket is not in the belt */
-	enum : int32 { Pick, Hoe, Rod, Lamp, Axe, Basket, NumLevels };
+	/** What has a level of its own (index into ToolLevels). G-91: the first four are the belt's slots 1, 2, 3 and T; the basket is not in the belt */
+	enum : int32 { Pick, Axe, Rod, Lamp, Basket, NumLevels };
+	/** G-91: where the reel (SM_Tool_Reel_L1..5, it turns about its own X axis) sits on the rod */
+	static inline const FVector ReelPlace = FVector(-9.0, 0.0, 44.3);
 	/** G-69: the headlamp does not fall off with the square of the distance: that made a wall in front of the eyes glaring
 	 *  white and the way behind it black, and the picture changed with every step. Near things now get one even light; from
 	 *  about 5 m on it is as bright as the 500 lumens of G-01 were. No unit: with this falloff the engine takes the number as it is. */
@@ -76,9 +78,6 @@ public:
 	void Server_SwingTool();
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_FlipPickAxeMode();
-
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_CastFishingLine(float ChargeAlpha);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
@@ -90,6 +89,7 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
 	void Server_SlapHeldFish();
 
+	/** G-91: only at the bench in the cave (ADailyCave::IsAtBench) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
 	void Server_UpgradeTool(int32 ToolIndex);
 
@@ -108,8 +108,8 @@ public:
 	/** G-15: the first-person swing of the held tool only (a tactile station judges the blow itself) */
 	void PlayTactileSwing() { TriggerToolSwing(); }
 
-	/** G-05: the pickaxe with its spike forward digs (mine rock, ore, cave walls); everything else swings */
-	bool IsDigSwing() const { return EquippedToolSlot == 1 && !bPickAxeInAxeMode; }
+	/** G-05: the pickaxe digs (mine rock, ore, cave walls); everything else swings */
+	bool IsDigSwing() const { return EquippedToolSlot == Pick + 1; }
 	/** G-43: swings follow the body's pace (cave gas) */
 	float GetSwingPace() const;
 
@@ -124,7 +124,6 @@ public:
 	void HandleToggleFlashlight();
 	void HandlePrimaryUse();
 	void HandlePrimaryUseRelease();
-	void HandleFlipTool();
 	/** Right mouse button: the second hand at a tactile station */
 	void HandleSecondaryUse();
 	void HandleSecondaryUseRelease();
@@ -139,7 +138,6 @@ public:
 	void RefreshEquippedToolVisuals();
 
 	int32 GetEquippedToolSlot() const { return EquippedToolSlot; }
-	bool IsPickAxeInAxeMode() const { return bPickAxeInAxeMode; }
 	AFishingBobber* GetActiveFishingBobber() const { return ActiveFishingBobber.Get(); }
 	ACaughtSeaActor* GetHeldFloppingFish() const { return HeldFloppingFish.Get(); }
 
@@ -156,15 +154,16 @@ public:
 	const TArray<int32>& GetToolLevels() const { return ToolLevels; }
 	/** The player's own money is enough for the next level of this tool */
 	bool CanAffordToolUpgrade(int32 ToolIndex) const;
-	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;
-	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(0) - 1) * 0.30f; }
-	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
-	float GetFishingSweetSpotBonus() const { return (GetToolLevel(2) - 1) * 0.04f; }
-	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(3) - 1) * 0.35f; }
+	/** G-91: the model of this tool at this level; the basket has one model and pieces that are put on it */
+	static UStaticMesh* GetToolMesh(int32 ToolIndex, int32 Level);
+	static UStaticMesh* GetReelMesh(int32 Level);
+	float GetPickAxePowerMultiplier() const { return 1.0f + (GetToolLevel(Pick) - 1) * 0.30f; }
+	float GetFishingSweetSpotBonus() const { return (GetToolLevel(Rod) - 1) * 0.04f; }
+	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(Lamp) - 1) * 0.35f; }
 	/** G-01: the beam's brightness on this screen: a little more per level, and other prisoners' beams dimmer (F7-11) */
 	float GetFlashlightBrightness(bool bOwnBeam) const
 	{
-		return FlashlightBrightness * (1.0f + (GetToolLevel(3) - 1) * FlashlightBrightnessPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
+		return FlashlightBrightness * (1.0f + (GetToolLevel(Lamp) - 1) * FlashlightBrightnessPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
 	}
 
 	/** G-73: leaning into a mine cart, how far the eyes are from their usual place, in the prisoner's own axes. Called once
@@ -191,24 +190,16 @@ protected:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<UStaticMesh> FirstPersonArm_Flashlight;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_PickAxe;
+	/** G-91: Pick, Axe, Rod, Lamp, five levels each, and the reel's five. Only the class default object holds them */
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> ToolMeshes;
 
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_Hoe;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_FishingRod;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_FishingReel;
-
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_Flashlight;
+	UPROPERTY()
+	TArray<TObjectPtr<UStaticMesh>> ReelMeshes;
 
 	/** G-82: only for the picture on the upgrade screen */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Tools")
-	TObjectPtr<UStaticMesh> ToolMesh_Basket;
+	UPROPERTY()
+	TObjectPtr<UStaticMesh> BasketMesh;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	TObjectPtr<UAnimSequence> ToolSwingAnim;
@@ -244,10 +235,6 @@ protected:
 	double LastReelHeldTime = 0.0;
 	static constexpr double FlashlightToggleCooldown = 0.2;
 
-	/** true = axe blade forward (trees), false = pick spike forward (mine) */
-	UPROPERTY(ReplicatedUsing = OnRep_PickAxeMode, BlueprintReadOnly, Category = "RocketYard|Tools")
-	bool bPickAxeInAxeMode = true;
-
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Tools")
 	TObjectPtr<AFishingBobber> ActiveFishingBobber;
 
@@ -258,7 +245,7 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> UpgradeTable;
 
-	/** Upgrade level (1..MaxToolLevel) of Pick, Hoe, Rod, Lamp, Axe, Basket */
+	/** Upgrade level (1..MaxToolLevel) of Pick, Axe, Rod, Lamp, Basket */
 	UPROPERTY(ReplicatedUsing = OnRep_ToolLevels, BlueprintReadOnly, Category = "RocketYard|Upgrades")
 	TArray<int32> ToolLevels;
 
@@ -286,9 +273,6 @@ protected:
 
 	UFUNCTION()
 	void OnRep_FlashlightOn();
-
-	UFUNCTION()
-	void OnRep_PickAxeMode();
 
 	UFUNCTION()
 	void OnRep_HeldFloppingFish();
@@ -346,10 +330,7 @@ private:
 	bool bToolOnBody = false;
 	float ToolSwingTimer = 0.f;
 	static constexpr float FirstPersonSwingRecovery = 0.1f;
-	float ToolFlipTimer = 0.f;
 	double LastServerSwingTime = -10.0;
-	float FlipStartYaw = -14.f;
-	float FlipTargetYaw = -14.f;
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;
 	float ReelSpinAngle = 0.f;

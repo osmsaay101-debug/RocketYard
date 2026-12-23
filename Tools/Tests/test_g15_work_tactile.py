@@ -119,11 +119,6 @@ def m_setup():
     unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 1", 0.0)
 
 
-def m_pick_mode():
-    if tools(1).get_editor_property("pick_axe_in_axe_mode"):
-        unreal.RYTestLibrary.call_later(tools(1), "Server_FlipPickAxeMode", 0.0)
-
-
 def m_same_spot():
     o = S["ore"]
     oc = mirror(1, o, unreal.MineOreNode)
@@ -135,9 +130,7 @@ def m_same_spot():
             ok and o.get_editor_property("vein_seed") == oc.get_editor_property("vein_seed") and o.get_editor_property("vein_seed") != 0 and d < 3.0)
     marks = [m for m in oc.get_components_by_class(unreal.StaticMeshComponent) if m.get_name().startswith("VeinMark") and m.is_visible()] if ok else []
     T.check("mine: the client draws the glowing vein marks on the rock (%d)" % len(marks), len(marks) >= 1)
-    T.check("mine: the client holds the pickaxe, pick side forward (slot %d, axe mode %s)" % (
-        tools(1).get_editor_property("equipped_tool_slot"), tools(1).get_editor_property("pick_axe_in_axe_mode")),
-            tools(1).get_editor_property("equipped_tool_slot") == 1 and not tools(1).get_editor_property("pick_axe_in_axe_mode"))
+    T.check("mine: the client holds the pickaxe (slot %d)" % tools(1).get_editor_property("equipped_tool_slot"), tools(1).get_editor_property("equipped_tool_slot") == 1)
 
 
 def m_go_spot():
@@ -300,7 +293,7 @@ def m_cleanup():
     unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 0", 0.0)
 
 
-MINE = [(1.0, m_setup), (0.6, m_pick_mode), (1.2, m_same_spot), (0.0, m_go_spot), (1.0, m_aim_spot), (0.6, m_shot_spot), (0.3, m_swing), (0.42, m_shot_hit),
+MINE = [(1.0, m_setup), (1.2, m_same_spot), (0.0, m_go_spot), (1.0, m_aim_spot), (0.6, m_shot_spot), (0.3, m_swing), (0.42, m_shot_hit),
         (0.6, m_strong), (0.4, m_strong_fx), (0.6, m_aim_bare), (0.6, m_swing), (1.0, m_normal), (0.2, m_host_finish), (0.3, m_cleanup)]
 
 
@@ -314,9 +307,7 @@ def w_setup():
     p = b + d * 105.0
     g = ground(p.x, p.y, b.z + 150)
     move_client(V(g.x, g.y, g.z + 95))
-    unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 1", 0.0)
-    if not tools(1).get_editor_property("pick_axe_in_axe_mode"):
-        unreal.RYTestLibrary.call_later(tools(1), "Server_FlipPickAxeMode", 0.4)
+    unreal.RYTestLibrary.call_later(tools(1), "Server_EquipToolSlot 2", 0.0)
     T.check("wood: the client's copy of the tree (%s)" % t.get_name(), S["tree_c"] is not None)
 
 
@@ -329,8 +320,8 @@ def w_aim():
 
 def w_first():
     t, tc = S["tree"], S["tree_c"]
-    T.check("wood: the client's axe chop counted on the server (health %d -> %d, axe mode %s)" % (
-        S["hp0"], t.get_editor_property("current_health"), tools(1).get_editor_property("pick_axe_in_axe_mode")),
+    T.check("wood: the client's axe chop counted on the server (health %d -> %d, tool slot %d)" % (
+        S["hp0"], t.get_editor_property("current_health"), tools(1).get_editor_property("equipped_tool_slot")),
             t.get_editor_property("current_health") < S["hp0"])
     T.check("wood: the notch is set where the axe bit (server height %.0f, yaw %.0f; client %.0f, %.0f)" % (
         t.get_editor_property("notch_height"), t.get_editor_property("notch_yaw"), tc.get_editor_property("notch_height"), tc.get_editor_property("notch_yaw")),

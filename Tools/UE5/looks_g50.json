@@ -19,10 +19,11 @@
    0.9706
   ],
   "headlamp_shift": [
-   6.19,
-   -0.5,
-   -0.31
+   6.03,
+   -0.38,
+   -1.14
   ],
+  "headlamp_scale": 1.015,
   "tris": 46719
  },
  "Prisoner_2": {
@@ -46,11 +47,11 @@
    0.9582
   ],
   "headlamp_shift": [
-   4.7,
-   -3.5,
-   1.4
+   5.56,
+   -1.53,
+   1.42
   ],
-  "headlamp_scale": 1.11,
+  "headlamp_scale": 1.17,
   "tris": 54018
  },
  "Guard_1": {

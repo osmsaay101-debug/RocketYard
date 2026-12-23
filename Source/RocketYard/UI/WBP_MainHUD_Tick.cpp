@@ -388,13 +388,11 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 			// 2. Update Square Hotbar Slots Active Frame (4th square = hands-free Headlamp on/off state, 5th = soil vacuum once owned)
 			const int32 ToolSlot = Prisoner->GetEquippedToolSlot();
-			const bool bAxeMode = Prisoner->IsPickAxeInAxeMode();
 			const bool bHeadlampOn = Prisoner->IsFlashlightOn();
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
-			if (ToolSlot != CachedEquippedSlot || bAxeMode != CachedAxeMode || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum)
+			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum)
 			{
 				CachedEquippedSlot = ToolSlot;
-				CachedAxeMode = bAxeMode;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
 				if (UWidget* VacuumCol = WidgetTree->FindWidget(TEXT("HotbarCol_5")))
@@ -436,11 +434,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 								: Col_WarmCream));
 						}
 					}
-				}
-
-				if (Txt_Slot1ModeBadge)
-				{
-					Txt_Slot1ModeBadge->SetVisibility(ESlateVisibility::Collapsed);
 				}
 			}
 

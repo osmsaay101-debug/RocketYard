@@ -14,7 +14,7 @@ class ACH_Prisoner;
 
 /**
  * Rust-style 5-hit Ore Node (e.g., Iron Ore in Cave Room 2, or deeper Rare Ore).
- * - Takes 5 pickaxe hits (!bPickAxeInAxeMode), shrinking visibly with each strike.
+ * - Takes 5 pickaxe hits, shrinking visibly with each strike.
  * - On the 5th hit, shatters and physically drops raw Ore (AItemPickupActor) onto the ground.
  * - Automatically respawns at the start of every new Day phase!
  * - G-15: a glowing vein spot sits on the ore (a replicated seed + spot index, so every machine draws it in the same

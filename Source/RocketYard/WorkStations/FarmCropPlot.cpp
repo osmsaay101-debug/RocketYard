@@ -1439,7 +1439,7 @@ void AFarmMole::TickCosmetics(float DeltaTime)
 }
 
 // ============================================================================
-// AFarmCropPlot (G-15: scenery - always ready, no hoe work, no watering, no tick)
+// AFarmCropPlot (G-15: scenery - always ready, no work, no watering, no tick)
 // ============================================================================
 
 AFarmCropPlot::AFarmCropPlot()
@@ -1490,8 +1490,6 @@ AFarmCropPlot::AFarmCropPlot()
 		CropMesh->SetStaticMesh(CropDefaultFinder.Object);
 	}
 
-	static ConstructorHelpers::FObjectFinder<USoundBase> HoeSfx(TEXT("/Game/Audio/Environment/SC_Farm_Hoe.SC_Farm_Hoe"));
-	if (HoeSfx.Succeeded()) { HoeSound = HoeSfx.Object; }
 }
 
 void AFarmCropPlot::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -1559,16 +1557,6 @@ void AFarmCropPlot::RefreshVisualState()
 		CropMesh->SetVisibility(true);
 		CropMesh->SetRelativeScale3D(SavedCropScale);
 	}
-}
-
-void AFarmCropPlot::Multicast_OnHoeHit_Implementation(const FVector& ImpactPoint)
-{
-	// G-15: nothing hits a plot any more (kept for old Blueprints)
-}
-
-void AFarmCropPlot::ApplyHoeHit(ACH_Prisoner* Farmer, const FVector& ImpactPoint)
-{
-	// G-15: no hoe work on the plots (no harvest / tilling / regrowth loop)
 }
 
 void AFarmCropPlot::Tick(float DeltaTime)

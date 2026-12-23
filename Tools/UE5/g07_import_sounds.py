@@ -105,7 +105,6 @@ con_steps = concurrency("SCON_Footsteps", STEPS)
 CUES = {
     "Wood_Chop": ("SFX_Wood_Chop", att_tool, con_tool, (0.94, 1.06)),
     "Mine_PickHit": ("SFX_Mine_PickHit", att_tool, con_tool, (0.94, 1.06)),
-    "Farm_Hoe": ("SFX_Farm_Hoe", att_tool, con_tool, (0.94, 1.06)),
     "Fish_Splash": ("SFX_Fish_Splash", att_tool, con_tool, (0.95, 1.05)),
     "Mole_Whack": ("SFX_Mole_Whack", att_tool, con_tool, (0.94, 1.06)),
     "Tree_Fall": ("SFX_Tree_Fall", att_loud, None, (0.97, 1.03)),

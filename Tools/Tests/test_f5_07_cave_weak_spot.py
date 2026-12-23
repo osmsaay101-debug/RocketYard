@@ -98,8 +98,8 @@ def check_open(key):
                 cn is not None and cn.get_editor_property("dig_state").active and cn.get_editor_property("dig_state").session_id == d.session_id)
         marks = [m for m in (cn.get_components_by_class(unreal.StaticMeshComponent) if cn else []) if m.get_name().startswith("DigCrack") and m.is_visible()]
         T.check("%s: a glowing crack is drawn on the rock on the client (%d parts)" % (key, len(marks)), len(marks) >= 1)
-        T.check("%s: the pickaxe is in hand, pick side forward" % key,
-                srv_copy().get_tools_component().get_editor_property("equipped_tool_slot") == 1 and not srv_copy().get_tools_component().get_editor_property("pick_axe_in_axe_mode"))
+        T.check("%s: the pickaxe is in hand" % key,
+                srv_copy().get_tools_component().get_editor_property("equipped_tool_slot") == 1)
         S["sid"] = d.session_id
         T.log("%s: face scale %.3f cm/unit, cam client %s server %s" % (key, d.scale, cam_loc(T.pawn(1)), cam_loc(srv_copy())))
     return f

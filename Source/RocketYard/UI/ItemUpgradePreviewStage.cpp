@@ -5,18 +5,12 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/TextureRenderTarget2D.h"
+#include "Player/COMP_PrisonerTools.h"
 
-UStaticMesh* AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(int32 ToolIndex, int32 TierLevel)
+UStaticMesh* AItemUpgradePreviewStage::LoadBasketPiece(int32 Level)
 {
-	if (TierLevel < 2 || TierLevel > 5 || ToolIndex < 0 || ToolIndex > 5)
-	{
-		return nullptr;
-	}
-	static const TCHAR* ToolPrefixes[6] = { TEXT("PickAxe"), TEXT("Hoe"), TEXT("Rod"), TEXT("Flash"), TEXT("Axe"), TEXT("Basket") };
-	const FString AssetPath = FString::Printf(
-		TEXT("/Game/Art/Tools/Upgrades/SM_Upg_%s_Lv%d.SM_Upg_%s_Lv%d"),
-		ToolPrefixes[ToolIndex], TierLevel, ToolPrefixes[ToolIndex], TierLevel);
-	return LoadObject<UStaticMesh>(nullptr, *AssetPath);
+	return Level < 2 || Level > UCOMP_PrisonerTools::MaxToolLevel ? nullptr
+		: LoadObject<UStaticMesh>(nullptr, *FString::Printf(TEXT("/Game/Art/Tools/Upgrades/SM_Upg_Basket_Lv%d.SM_Upg_Basket_Lv%d"), Level, Level));
 }
 
 AItemUpgradePreviewStage::AItemUpgradePreviewStage()
@@ -51,7 +45,7 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 	SecondaryReelMesh->SetBoundsScale(10.f);
 	SecondaryReelMesh->SetVisibility(false);
 
-	// 4 cumulative 3D upgrade attachment slots (LV.2, LV.3, LV.4, LV.5) attached at exact local origin of PreviewMesh
+	// The corn basket's pieces, at the basket's own origin
 	for (int32 i = 0; i < 4; ++i)
 	{
 		UStaticMeshComponent* Att = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("UpgradeAttach_Lv%d"), i + 2));
@@ -63,7 +57,7 @@ AItemUpgradePreviewStage::AItemUpgradePreviewStage()
 		Att->SetCastShadow(false);
 		Att->SetBoundsScale(10.f);
 		Att->SetVisibility(false);
-		UpgradeAttachMeshes.Add(Att);
+		BasketPieces.Add(Att);
 	}
 
 	SceneCapture = CreateDefaultSubobject<USceneCaptureComponent2D>(TEXT("SceneCapture"));
@@ -148,7 +142,7 @@ void AItemUpgradePreviewStage::RefreshShowOnlyList()
 	{
 		SceneCapture->ShowOnlyComponents.Add(SecondaryReelMesh);
 	}
-	for (UStaticMeshComponent* Att : UpgradeAttachMeshes)
+	for (UStaticMeshComponent* Att : BasketPieces)
 	{
 		if (Att && Att->IsVisible())
 		{
@@ -187,28 +181,29 @@ void AItemUpgradePreviewStage::SetStageActive(bool bActive)
 	}
 }
 
-void AItemUpgradePreviewStage::UpdateToolUpgradeAttachments(int32 ToolIndex, int32 ToolLevel)
+void AItemUpgradePreviewStage::ShowLevel(int32 ToolLevel)
 {
-	for (int32 i = 0; i < UpgradeAttachMeshes.Num(); ++i)
+	using FTools = UCOMP_PrisonerTools;
+	UStaticMesh* Mesh = FTools::GetToolMesh(ShownTool, ToolLevel);
+	PreviewMesh->SetStaticMesh(Mesh);
+	if (const UStaticMesh* Largest = FTools::GetToolMesh(ShownTool, FTools::MaxToolLevel); Mesh && Largest)
 	{
-		UStaticMeshComponent* Att = UpgradeAttachMeshes[i];
-		if (!Att)
-		{
-			continue;
-		}
-		const int32 TierLv = i + 2; // 2..5
-		const bool bUnlocked = (ToolLevel >= TierLv);
-		if (bUnlocked)
-		{
-			UStaticMesh* AttMesh = LoadUpgradeAttachmentMesh(ToolIndex, TierLv);
-			Att->SetStaticMesh(AttMesh);
-			Att->SetVisibility(AttMesh != nullptr);
-		}
-		else
-		{
-			Att->SetStaticMesh(nullptr);
-			Att->SetVisibility(false);
-		}
+		// One scale for all levels: the tool is seen to grow. Its own middle stands on the pivot, so it does not wobble
+		const float Half = ShownTool == FTools::Rod ? 44.f : 34.f; // the rod lies across the picture
+		const float Scale = FMath::Clamp(Half / FMath::Max(1.f, static_cast<float>(Largest->GetBounds().BoxExtent.GetMax())), 0.12f, 4.f);
+		PreviewMesh->SetRelativeTransform(FTransform(FQuat::Identity, -Mesh->GetBounds().Origin * Scale, FVector(Scale)));
+	}
+
+	UStaticMesh* Reel = ShownTool == FTools::Rod ? FTools::GetReelMesh(ToolLevel) : nullptr;
+	SecondaryReelMesh->SetStaticMesh(Reel);
+	SecondaryReelMesh->SetVisibility(Reel != nullptr);
+	SecondaryReelMesh->SetRelativeLocation(FTools::ReelPlace);
+
+	for (int32 i = 0; i < BasketPieces.Num(); ++i)
+	{
+		UStaticMesh* Piece = ShownTool == FTools::Basket && ToolLevel >= i + 2 ? LoadBasketPiece(i + 2) : nullptr;
+		BasketPieces[i]->SetStaticMesh(Piece);
+		BasketPieces[i]->SetVisibility(Piece != nullptr);
 	}
 	RefreshShowOnlyList();
 	if (bStageActive && SceneCapture)
@@ -217,56 +212,21 @@ void AItemUpgradePreviewStage::UpdateToolUpgradeAttachments(int32 ToolIndex, int
 	}
 }
 
-void AItemUpgradePreviewStage::ShowToolMesh(int32 ToolIndex, int32 ToolLevel, UStaticMesh* MainMesh, UStaticMesh* OptionalReelMesh)
+void AItemUpgradePreviewStage::ShowTool(int32 ToolIndex, int32 ToolLevel)
 {
-	if (!PreviewMesh)
-	{
-		return;
-	}
+	using FTools = UCOMP_PrisonerTools;
+	ShownTool = ToolIndex;
+	const bool bUpright = ToolIndex == FTools::Lamp || ToolIndex == FTools::Basket;
+	MeshCenterTilt->SetRelativeRotation(FRotator(0.f, 0.f, bUpright ? 0.f : ToolIndex == FTools::Rod ? -40.f : -16.f));
 
-	PreviewMesh->SetStaticMesh(MainMesh);
-
-	// Center the mesh's EXACT bounding midpoint onto MeshCenterTilt's (0,0,0) BEFORE applying any display tilt -> ZERO wobble!
-	if (MainMesh)
-	{
-		const FBoxSphereBounds Bounds = MainMesh->GetBounds();
-		const float MaxExtent = FMath::Max3(Bounds.BoxExtent.X, Bounds.BoxExtent.Y, Bounds.BoxExtent.Z);
-		const float DesiredHalfExtent = 34.f;
-		const float UniformScale = (MaxExtent > 1.f) ? FMath::Clamp(DesiredHalfExtent / MaxExtent, 0.12f, 4.0f) : 1.0f;
-
-		PreviewMesh->SetRelativeScale3D(FVector(UniformScale));
-		PreviewMesh->SetRelativeRotation(FRotator::ZeroRotator);
-		PreviewMesh->SetRelativeLocation(-Bounds.Origin * UniformScale);
-
-		// Clean subtle display cant around the true center (no eccentric orbit!)
-		if (MeshCenterTilt)
-		{
-			const float TiltRoll = (ToolIndex == 3 || ToolIndex == 5) ? 0.f : -16.f;
-			MeshCenterTilt->SetRelativeRotation(FRotator(0.f, 0.f, TiltRoll));
-		}
-	}
-
-	if (SecondaryReelMesh)
-	{
-		const bool bShowReel = (ToolIndex == 2 && OptionalReelMesh != nullptr);
-		SecondaryReelMesh->SetStaticMesh(bShowReel ? OptionalReelMesh : nullptr);
-		SecondaryReelMesh->SetVisibility(bShowReel);
-		if (bShowReel)
-		{
-			SecondaryReelMesh->SetRelativeLocation(FVector(16.f, 0.f, -6.f));
-			SecondaryReelMesh->SetRelativeRotation(FRotator::ZeroRotator);
-			SecondaryReelMesh->SetRelativeScale3D(FVector(1.f));
-		}
-	}
-
-	// G-82: the pick and the axe are two ends of one tool: it starts with the end that is asked for in front, from its side
-	UserYawDeg = ToolIndex == 4 ? 62.f : ToolIndex == 0 ? -118.f : -20.f;
-	UserPitchDeg = 6.f;
+	// The camera looks along +X: the pick and the axe strike to the right, the lamp shines at us, the rod's reel is on our side
+	UserYawDeg = ToolIndex == FTools::Pick || ToolIndex == FTools::Axe ? 108.f : ToolIndex == FTools::Lamp ? 150.f : -20.f;
+	UserPitchDeg = ToolIndex == FTools::Lamp ? -20.f : 6.f; // the lamp's strap is a flat ring: seen a little from above
 	ItemPivot->SetRelativeRotation(FRotator(UserPitchDeg, UserYawDeg, 0.f));
-	CameraDistCm = 118.f;
+	CameraDistCm = ToolIndex == FTools::Lamp ? 98.f : 118.f;
 	DragCooldownTimer = 0.f;
 
-	UpdateToolUpgradeAttachments(ToolIndex, ToolLevel);
+	ShowLevel(ToolLevel);
 }
 
 void AItemUpgradePreviewStage::AddDragRotation(float DeltaYawDeg, float DeltaPitchDeg)

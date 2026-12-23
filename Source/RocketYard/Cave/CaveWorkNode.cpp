@@ -464,7 +464,7 @@ void ACaveWorkNode::BeginTactileDig(AController* Interactor)
 		return;
 	}
 
-	// The pickaxe in hand, pick side forward
+	// The pickaxe in hand
 	if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(Pawn))
 	{
 		if (UCOMP_PrisonerTools* Tools = Prisoner->GetToolsComponent())
@@ -472,10 +472,6 @@ void ACaveWorkNode::BeginTactileDig(AController* Interactor)
 			if (Tools->GetEquippedToolSlot() != 1)
 			{
 				Tools->Server_EquipToolSlot(1);
-			}
-			if (Tools->IsPickAxeInAxeMode())
-			{
-				Tools->Server_FlipPickAxeMode();
 			}
 		}
 	}
