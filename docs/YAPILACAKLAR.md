@@ -2633,7 +2633,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
 #### Toplama, taşıma ve kota yenilemesi (2026-12-23, kullanıcı istedi: G-72 … G-88)
 > Birbirine bağlı olanlar: G-75, G-78 ve G-79, G-77'den önce bitmeli; yoksa taş, mısır ve odunun gideceği yer kalmaz. G-80, vagon ve tuktuk (G-75, G-79) üzerine kurulur.
 
-- [ ] **G-72** Madende kazma geliştirme yeri: her seviyede daha geniş alan kazılsın
+- [ ] **G-72** Madende kazma geliştirme yeri: her seviyede daha geniş alan kazılsın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-72-kazma-gelistirme
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_CaveTeam`.
   - **Sorun:** Geliştirme ekranı yalnızca çantadan açılıyor, madende bir yeri yok. Kazma seviyesi vuruş gücünü artırıyor.
   - **Yapılacak:**
