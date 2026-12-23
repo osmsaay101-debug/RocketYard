@@ -27,10 +27,13 @@ public:
 	UCOMP_PrisonerTools();
 
 	static constexpr int32 MaxToolLevel = 5;
-	/** F7-11: 3000 before; with the night exposure limit (Map_Island_Main post process) 3000 turned what it lit white */
-	/** G-01: 1200 still washed the sea and the pier white at night; the level now grows the reach, the brightness only a little */
-	static constexpr float FlashlightLumens = 500.f;
-	static constexpr float FlashlightLumensPerLevel = 0.1f;
+	/** G-69: the headlamp does not fall off with the square of the distance: that made a wall in front of the eyes glaring
+	 *  white and the way behind it black, and the picture changed with every step. Near things now get one even light; from
+	 *  about 5 m on it is as bright as the 500 lumens of G-01 were. No unit: with this falloff the engine takes the number as it is. */
+	static constexpr float FlashlightBrightness = 24.f;
+	static constexpr float FlashlightFalloff = 6.f;
+	/** G-01: the level grows the reach, the brightness only a little */
+	static constexpr float FlashlightBrightnessPerLevel = 0.1f;
 	static constexpr float FlashlightRadius = 1800.f;
 	/** F7-11: other prisoners' beams are drawn this much dimmer on each screen, so eight beams on one spot do not wash it out */
 	static constexpr float OtherPlayersFlashlightScale = 0.35f;
@@ -125,10 +128,10 @@ public:
 	float GetHoeYieldBonusChance() const { return (GetToolLevel(1) - 1) * 0.15f; }
 	float GetFishingSweetSpotBonus() const { return (GetToolLevel(2) - 1) * 0.04f; }
 	float GetFlashlightRangeMultiplier() const { return 1.0f + (GetToolLevel(3) - 1) * 0.35f; }
-	/** G-01: the beam's lumens on this screen: a little more per level, and other prisoners' beams dimmer (F7-11) */
-	float GetFlashlightLumens(bool bOwnBeam) const
+	/** G-01: the beam's brightness on this screen: a little more per level, and other prisoners' beams dimmer (F7-11) */
+	float GetFlashlightBrightness(bool bOwnBeam) const
 	{
-		return FlashlightLumens * (1.0f + (GetToolLevel(3) - 1) * FlashlightLumensPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
+		return FlashlightBrightness * (1.0f + (GetToolLevel(3) - 1) * FlashlightBrightnessPerLevel) * (bOwnBeam ? 1.f : OtherPlayersFlashlightScale);
 	}
 
 	/** G-64, for the mirror: the tool in the own view and where it would lie in the body's hand; null = no tool in the view */

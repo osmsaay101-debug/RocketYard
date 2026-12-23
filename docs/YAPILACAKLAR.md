@@ -2581,10 +2581,40 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Kütükler havada kalıyor, vuruş efekti ve kesik çizgileri çok basit, altta menü çıkıyor.
   - **Yapılacak:** Kütük yere otursun. Kesik ve efekt detaylansın. Alttaki menü kalksın, sadece sol tık. Gövdede küçük parıltılı nokta çıksın, oraya vurmak iki vuruş sayılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
-    - [ ] Kesik ve efekt sahne resminde kontrol edildi.
+    - [x] Derleme geçiyor.
+    - [x] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
+    - [x] Kesik ve efekt sahne resminde kontrol edildi.
     - [ ] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor.
+  - **Yapılan:** Kütük arama ışını adanın üstündeki deniz kutusuna çarpıyordu; artık gerçek zemine bakıyor (160 ağaç, 2880 kütük yeri: en büyük boşluk 6 cm). Gövde gerçekten oyuluyor, ağaç oradan devrilip kütüğünü bırakıyor. Yonga, kabuk, yaprak, toz ve balta izi eklendi. Ağaçta alttaki menü kalktı. Parıltı ilk vuruşta çıkıyor ve iki vuruş sayılıyor.
+  - ⚠️ Kısmen: oyunda denenmedi (iki oyuncuyla ve FPS dahil). 2880 yerin 4'ünde kütük çalının içinde kalıyor. Eski ağaç testleri (`test_f4_03_trees.py`, `test_g15_work_tactile.py`, `test_g03_tree_3p.py`) güncellenmedi.
+
+- [ ] **G-69** Mağarada kafa ışığı sabit yansın, göz yormasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-69-kafa-isigi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`.
+  - **Sorun:** (2026-12-23, kullanıcı) Mağarada gezerken kafa ışığı çok parlak; yürürken ışık gidip geliyor, sabit değil.
+  - **Yapılacak:** Işık yürürken ve duvara yaklaşıp uzaklaşırken sabit kalsın. Parlaklık göz yormayacak kadar insin, yol yine görünsün.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
+    - [x] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
+    - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: oyunda denenmedi; kullanıcı deneyecek.
+    - Gidip gelme: oyuncunun kendine görünmeyen gövdesi, koşarken kendi lambasının önünde gölge yapıyordu; ışık en kötü anda %16'ya düşüyordu. Lamba artık gölge düşürmüyor, ışık yürürken ve koşarken %100 sabit.
+    - Parlaklık: yakın duvara vuran ışık uzaktakiyle eşitlendi, 5 metreden ötesi önceki güçte. Mağarada göz ayarı (pozlama) sabit; `DT_DailyCave` tablosunda `EyeSetTo`, büyük sayı daha karanlık demek. Beyaza dönen alan en çok %8'den %0'a indi.
+    - Lamba aynı olduğu için dışarıda da 5 metreden yakın yerler eskisinden daha yumuşak aydınlanır.
+    - Ölçüm: `Tools/UE5/measure_headlamp_g69.py` (`old=1` eski hâli çizer). Resim: `docs/img/g69/once_sonra.jpg`.
+
+- [ ] **G-70** Koğuş adası: teller yerine dikenli telli beton duvar, koğuş deliğine yakın gizlenebilen duvar deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-70-beton-duvar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main` (yalnız `Dorm_Fence_*`), `Content/Art/DormIsland`, `Tools/Blender/*_g70.py`, `Tools/UE5/*_g70.py`, `Source/RocketYard/AI_And_Events` (duvar deliği), `Activities/DormFixture.cpp` (yerleştirme).
+  - **Sorun:** (2026-12-23, kullanıcı) "koğuş adasındaki tellerin boşluğunun yerini değiştiricez. Önce mevcut telleri kaldır, teller yerine beton duvarlar olucak koğuştaki detaylılık ile. Sonra koğuştaki deliğe yakın bir yerde bu duvarın dışına bir delik olucak ama koğuş deliğindeki gibi bir şey ile kapatılıp gizlenebilecek. Beton duvarlar biraz yüksek olsun, üstünde de dikenli teller olsun, beton olduğu için üstüne güzel detaylar ekle".
+  - **Yapılacak:**
+    1. Tel örgü ve içindeki boşluk haritadan kalkar; aynı çizgide daha yüksek beton duvar, üstünde dikenli tel, koğuş binasının detay düzeyinde.
+    2. Koğuşun arka deliğine yakın duvarda dışarı çıkan, eğilerek geçilen bir delik.
+    3. Delik [E] ile örtülür ve açılır; örtülüyken geçilmez. Durumu sunucu tutar, herkes aynı hâli görür.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Duvarlar, dikenli tel ve delik (açık ve örtülü) motordan alınan resimlerde düzgün; duvarda boşluk ve havada duran parça yok; kare süresi önce ve sonra ölçüldü.
+    - [ ] Delikten eğilerek dışarı çıkılabildiği, başka yerden çıkılamadığı çarpışma ölçümüyle doğrulandı.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
