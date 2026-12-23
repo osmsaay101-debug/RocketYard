@@ -2661,9 +2661,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Vagon arkasından yürüyerek itiliyor ama itme için özel bir vücut animasyonu yok (G-45'ten kaldı).
   - **Yapılacak:** İterken eller vagona dayansın, gövde öne eğilsin. İten kişi kendi ellerini, diğer oyuncular bütün hareketi görsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
+    - [x] Derleme geçiyor.
+    - [x] Birinci ve üçüncü şahıs resimlerinde eller vagona değiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan (2026-12-23):**
+    - İki yeni vücut animasyonu: uzun, ağır itme adımları ve vagon kıpırdamayınca dayanıp zorlanma. Adımlar vagonun hızına uyuyor, geri kayan vagonda ayaklar geri gidiyor. Editörde ölçülen kayma: basan ayak ortalama 1–5 cm/s.
+    - Eller her makinede vagonun gerçek kenarına oturuyor. Hazne yoksa gövde daha çok eğilip kirişe dayanıyor. Yandan ya da dönük itince gövde vagona dönüyor.
+    - İten kişi kendi ellerini kenarı kavramış görüyor (avuç ile kenar arası 0,1–0,3 cm), bakışı 15–18 cm alçalıyor. Elindeki alet itme boyunca kalkıyor, bırakınca geri geliyor.
+    - Kimin ittiğini sunucu söylüyor (`ABrakeCart::Pushing`), iten kişinin kendi makinesi beklemiyor.
+  - ⚠️ Kısmen: oyunda denenmedi (host ve misafir). Hareket yalnızca duran karelerde görüldü, akarken izlenmedi. Düz ileri bakınca kendi ellerinin yalnızca parmak uçları görünüyor. Bazı duruşlarda bilek vagonun tutma koluna 1,4 cm kadar giriyor.
 
 - [ ] **G-74** Madene girince ve çıkınca ses ayarı sıfırlanmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-74-ses-ayari
   - **Sahip rolü:** boşta · **Boyut:** S · **Dosyalar:** `Player/RYCameraManager.*` (yeni), `Core/PC_PrisonerController.*`, `Player/CH_Prisoner.cpp`, `Core/RYTestLibrary.*`, `Tools/Tests/test_g74_volume.py`.

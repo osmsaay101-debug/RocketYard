@@ -46,15 +46,21 @@ void ACH_Prisoner::HandleCrouchStop()
 
 void ACH_Prisoner::UpdateCrouchCamera(float DeltaSeconds)
 {
+	// G-73: leaning into a mine cart; the frame in which that ends puts the eyes back
+	const bool bLeant = ToolsComponent && !ToolsComponent->GetPushLean().IsZero();
+	const FVector Lean = ToolsComponent ? ToolsComponent->UpdatePushLean(DeltaSeconds) : FVector::ZeroVector;
 	if (FMath::IsNearlyZero(CrouchCameraLag, 0.01f))
 	{
 		CrouchCameraLag = 0.f;
-		return;
+		if (!bLeant && Lean.IsZero())
+		{
+			return;
+		}
 	}
 	CrouchCameraLag = FMath::FInterpTo(CrouchCameraLag, 0.f, DeltaSeconds, 12.f);
-	// While tased the knockdown camera owns the view
-	if (FirstPersonCamera && TaseCameraAlpha < 0.01f)
+	// While tased the knockdown camera owns the view, on a dorm bed or in the tuktuk the seat does
+	if (FirstPersonCamera && TaseCameraAlpha < 0.01f && !(bDormEye && CrouchCameraLag == 0.f))
 	{
-		FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f + CrouchCameraLag));
+		FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f + CrouchCameraLag) + Lean);
 	}
 }
