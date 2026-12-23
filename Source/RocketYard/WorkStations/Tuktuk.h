@@ -143,8 +143,8 @@ public:
 	/** Server: gets off beside it, on the side with room */
 	void GetOff(ACH_Prisoner* Rider);
 
-	/** Server: brings what the quota still wants from the bed; returns the quota points */
-	int32 DeliverTo(const AActor* Box);
+	/** Server: adds what lies on the bed, when it is parked beside the quota box */
+	void BringTo(const AActor* Box, TArray<ACaveOddity*>& Out);
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	int32 CountLoad() const;
 	UStaticMeshComponent* GetBed() const { return Bed; }

@@ -27,6 +27,7 @@
 #include "Player/COMP_Stamina.h"
 #include "Core/PS_Prisoner.h"
 #include "Core/RY_SaveGame.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
 #include "Core/RY_SaveSubsystem.h"
@@ -293,6 +294,12 @@ bool AGM_PrisonIsland::SaveIslandNow()
 		Save->Players.Add(Rec);
 	}
 	ACaveOddity::SaveGoods(GetWorld(), Save->Goods);
+	const ADailyCave* Cave = ADailyCave::Get(GetWorld());
+	if (const ACaveHopper* Hopper = Cave ? Cave->GetHopper() : nullptr)
+	{
+		Save->CartStone = Hopper->Stone;
+		Save->CartFinds = Hopper->Finds;
+	}
 	const bool bOk = Saves->WriteSave(Save);
 	UE_LOG(LogTemp, Log, TEXT("RY save: day %d, vault $%d, rocket %d, %d prisoners -> %s"), Save->Day, Save->SharedVaultCoins,
 		Save->RocketPartsBuilt, Save->Players.Num(), bOk ? TEXT("written") : TEXT("FAILED"));
@@ -321,6 +328,10 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 		It->SetLoad(PendingLoad->TuktukLoad);
 	}
 	ACaveOddity::LoadGoods(GetWorld(), PendingLoad->Goods);
+	if (ADailyCave* Cave = ADailyCave::Get(GetWorld()))
+	{
+		Cave->LoadCart(PendingLoad->CartStone, PendingLoad->CartFinds);
+	}
 	InitializeDailyQuotas();
 	GS->OnVaultUpdated.Broadcast(GS->SharedVaultCoins);
 	ApplyEnergyCut();
@@ -868,7 +879,8 @@ void AGM_PrisonIsland::StartNewDay()
 		FString Parts;
 		for (const TPair<FName, int32>& Pair : CarriedDeficit)
 		{
-			Parts += FString::Printf(TEXT("%s+%d %s"), Parts.IsEmpty() ? TEXT("") : TEXT(", "), Pair.Value, *Pair.Key.ToString());
+			const FResourceQuotaEntry* Entry = IslandState->DailyQuotas.FindByPredicate([&Pair](const FResourceQuotaEntry& E) { return E.ResourceId == Pair.Key; });
+			Parts += FString::Printf(TEXT("%s+%d %s"), Parts.IsEmpty() ? TEXT("") : TEXT(", "), Pair.Value, Entry ? *Entry->DisplayName.ToString() : *Pair.Key.ToString());
 		}
 		TellEveryone(FString::Printf(TEXT("Dunun acigi bugunun kotasina eklendi: %s."), *Parts), ENotifySeverity::Warning);
 	}
@@ -961,9 +973,17 @@ void AGM_PrisonIsland::AddResourceToQuota(FName ResourceId, int32 Amount)
 	AddDailyQuotaProgress(Amount);
 }
 
+bool AGM_PrisonIsland::IsQuotaItem(FName ItemId) const
+{
+	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	const FName Resource = GetQuotaResource(ItemId);
+	return IslandState && IslandState->DailyQuotas.ContainsByPredicate([Resource](const FResourceQuotaEntry& Entry) { return Entry.ResourceId == Resource; });
+}
+
 int32 AGM_PrisonIsland::GetRemainingQuota(FName ItemId) const
 {
-	if (const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>())
+	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	if (IslandState && IslandState->CurrentPhase != EDayPhase::Night)
 	{
 		const FName Resource = GetQuotaResource(ItemId);
 		for (const FResourceQuotaEntry& Entry : IslandState->DailyQuotas)

@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Kismet/BlueprintFunctionLibrary.h"
+#include "Core/RocketYardTypes.h"
 #include "RocketYardUIShot.generated.h"
 
 class UUserWidget;
@@ -21,4 +22,8 @@ public:
 	/** G-82: the upgrade screen with this tool chosen, the pieces of this level on its model */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, int32 Level, const FString& OutDir, const FString& FileName);
+
+	/** G-88: the HUD after the server has sent these quotas */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureQuotas(UObject* WorldContextObject, TArray<FResourceQuotaEntry> Quotas, const FString& OutDir, const FString& FileName);
 };

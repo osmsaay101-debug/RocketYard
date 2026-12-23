@@ -66,6 +66,13 @@ public:
 	UPROPERTY()
 	TArray<FRYSavedGoods> Goods;
 
+	/** G-80: what is in the tub of the mine cart: stone, and finds as rows of DT_CaveLuck */
+	UPROPERTY()
+	int32 CartStone = 0;
+
+	UPROPERTY()
+	TArray<uint8> CartFinds;
+
 	/** G-79: what lay on the bed of the tuktuk; only saves from before G-89 have it */
 	UPROPERTY()
 	TArray<FInventoryItemData> TuktukLoad;

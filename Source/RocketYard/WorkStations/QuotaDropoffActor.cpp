@@ -60,32 +60,44 @@ void AQuotaDropoffActor::Interact_Implementation(AController* Interactor)
 	}
 
 	// G-89: the piece in his hands, and what was put down round the box. A piece counts with its own quota worth (F4-09)
-	int32 TotalDelivered = 0;
+	TArray<ACaveOddity*> Brought;
+	ACaveOddity::GoodsNear(GetWorld(), GetActorLocation(), 400.f, Brought);
 	if (ACaveOddity* Held = ACaveOddity::CarriedBy(Prisoner))
 	{
-		TotalDelivered += Held->DeliverQuota(GM);
+		Brought.Insert(Held, 0);
 	}
-	TArray<ACaveOddity*> Near;
-	ACaveOddity::GoodsNear(GetWorld(), GetActorLocation(), 400.f, Near);
-	for (ACaveOddity* Piece : Near)
-	{
-		TotalDelivered += Piece->DeliverQuota(GM);
-	}
-
 	// G-79: a tuktuk that is parked beside the box is unloaded along with it
 	for (TActorIterator<ATuktuk> It(GetWorld()); It; ++It)
 	{
-		TotalDelivered += It->DeliverTo(this);
+		It->BringTo(this, Brought);
 	}
 
+	// G-80: only what the quota still asks for is taken; the rest stays where it is and counts tomorrow
+	int32 TotalDelivered = 0;
+	int32 Rest = 0;
+	for (ACaveOddity* Piece : Brought)
+	{
+		TotalDelivered += Piece->DeliverQuota(GM);
+		FInventoryItemData Item;
+		if (IsValid(Piece) && Piece->AsGoods(Item) && GM->IsQuotaItem(Item.ItemId))
+		{
+			Rest += FMath::Max(1, Item.Quantity);
+		}
+	}
+
+	const FString Left = FString::Printf(TEXT("Fazla %d adet yarinin kotasina kaliyor."), Rest);
 	if (TotalDelivered > 0)
 	{
 		Stash->ReduceSuspicion(FMath::Min(10.f, TotalDelivered * 0.5f));
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak gunluk kotaya teslim edildi!"), TotalDelivered)), ENotifySeverity::Success);
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("%d adet kaynak gunluk kotaya teslim edildi! %s"), TotalDelivered, Rest > 0 ? *Left : TEXT(""))), ENotifySeverity::Success);
+	}
+	else if (Rest > 0)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Bugunun kotasi bunlari artik istemiyor. ") + Left), ENotifySeverity::Info);
 	}
 	else
 	{
-		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak yok (odun, tas, misir, balik) ya da kota doldu.")), ENotifySeverity::Warning);
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Kotanin istedigi bir kaynak getirmedin (odun, tas, misir, balik).")), ENotifySeverity::Warning);
 	}
 }
 

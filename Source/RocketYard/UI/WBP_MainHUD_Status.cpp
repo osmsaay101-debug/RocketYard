@@ -17,6 +17,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	UTexture2D* Tex_WoodIc   = LoadCHUD(TEXT("T_CHUD_IconWood"));
 	UTexture2D* Tex_StoneIc  = LoadCHUD(TEXT("T_CHUD_IconStone"));
 	UTexture2D* Tex_HayIc    = LoadCHUD(TEXT("T_CHUD_IconHay"));
+	UTexture2D* Tex_FishIc   = LoadCHUD(TEXT("T_CHUD_IconFish"));
 
 	// =========================================================================
 	// 2A. TOP-LEFT: GREY CASH BOX (19, 27, 247x87) WITH MONEY POUCH + TEXT
@@ -117,10 +118,10 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	}
 
 	// =========================================================================
-	// 2C. BOTTOM-RIGHT: 3-SLOT SEGMENTED GREY QUOTA BAR (438x57)
+	// 2C. BOTTOM-RIGHT: 4-SLOT SEGMENTED GREY QUOTA BAR (528x57), one slot for each row of DT_DailyQuotas (G-88)
 	// =========================================================================
 	USizeBox* QuotaBarSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudQuotaBarSize"));
-	QuotaBarSize->SetWidthOverride(438.f);
+	QuotaBarSize->SetWidthOverride(528.f);
 	QuotaBarSize->SetHeightOverride(57.f);
 	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBarSize))
 	{
@@ -133,7 +134,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	QuotaBarSize->AddChild(QuotaOv);
 	if (Tex_QuotaBar)
 	{
-		UImage* QuotaBgImg = MakeTexImage(WidgetTree, TEXT("HudQuotaBgImg"), Tex_QuotaBar, FVector2D(438.f, 57.f));
+		UImage* QuotaBgImg = MakeTexImage(WidgetTree, TEXT("HudQuotaBgImg"), Tex_QuotaBar, FVector2D(528.f, 57.f));
 		if (UOverlaySlot* OS = QuotaOv->AddChildToOverlay(QuotaBgImg))
 		{
 			OS->SetHorizontalAlignment(HAlign_Fill);
@@ -145,7 +146,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	{
 		OS->SetHorizontalAlignment(HAlign_Fill);
 		OS->SetVerticalAlignment(VAlign_Center);
-		OS->SetPadding(FMargin(10.f, 4.f));
+		OS->SetPadding(FMargin(0.f, 4.f)); // the cells lie between the drawn dividers
 	}
 
 	auto AddQuotaCell = [&](UTexture2D* IcTex, const TCHAR* TxtName, const TCHAR* DefStr, FName QuotaId)
@@ -184,6 +185,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	AddQuotaCell(Tex_WoodIc,  TEXT("Txt_QuotaWood"),  TEXT("0/0"), FName("Wood"));
 	AddQuotaCell(Tex_StoneIc, TEXT("Txt_QuotaStone"), TEXT("0/0"), FName("Stone"));
 	AddQuotaCell(Tex_HayIc,   TEXT("Txt_QuotaHay"),   TEXT("0/0"), FName("Hay"));
+	AddQuotaCell(Tex_FishIc,  TEXT("Txt_QuotaFish"),  TEXT("0/0"), FName("Fish"));
 	Txt_ActiveNightBoat = nullptr;
 	Txt_RocketStage = nullptr;
 	Bar_RocketProgress = nullptr;
@@ -539,9 +541,13 @@ void UWBP_MainHUDBase::HandleDailyQuotasUpdated(const TArray<FResourceQuotaEntry
 		}
 	}
 
-	for (int32 i = 0; i < Quotas.Num() && i < QuotaRowValues.Num(); ++i)
+	for (const FResourceQuotaEntry& Entry : Quotas)
 	{
-		const FResourceQuotaEntry& Entry = Quotas[i];
+		const int32 i = QuotaRowIds.IndexOfByKey(Entry.ResourceId); // by its name: the table's order is free
+		if (!QuotaRowValues.IsValidIndex(i))
+		{
+			continue;
+		}
 		const bool bDone = Entry.TargetAmount > 0 && Entry.CurrentAmount >= Entry.TargetAmount;
 		if (UProgressBar* Bar = QuotaRowBars[i])
 		{
