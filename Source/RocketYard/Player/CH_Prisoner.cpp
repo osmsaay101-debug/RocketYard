@@ -579,6 +579,7 @@ void ACH_Prisoner::ApplyLook()
 			}
 			const ACH_Prisoner* Defaults = GetClass()->GetDefaultObject<ACH_Prisoner>();
 			HeadlampMesh->SetRelativeLocation(Defaults->HeadlampMesh->GetRelativeLocation() + HeadInMesh.InverseTransformVector(Look->HeadlampShift));
+			HeadlampMesh->SetWorldScale3D(FVector(Look->HeadlampScale > 0.f ? Look->HeadlampScale : 1.f)); // absolute scale, see the constructor
 		}
 	}
 	RefreshChestCard();

@@ -16,7 +16,7 @@ A = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 unreal.SystemLibrary.execute_console_command(world, "Editor.AsyncStaticMeshCompilation 0")
 O = V(17700, -14900, 155)          # the pier: open light, flat floor
 ROWS = {q["body"]: q for n, q in json.load(open(ROOT + "Tools/UE5/looks_g50.json", encoding="utf8")).items() if n.startswith("Prisoner")}
-KOCA, HE = "Prisoner_G50_1", "Zargana"
+KOCA, HE, KOCA_ARMS = "Prisoner_G50_1", "Zargana", "Koca_FPArms"
 # tool: mesh, point of the handle in the fist, scale on the body, the tool looks backwards (HeldToolSetups in COMP_PrisonerTools.cpp)
 TOOLS = {"pick": ("Tool_PickAxe", V(0, 0, 20), .65, True), "hoe": ("Tool_Hoe", V(-15.2, 0, 36), .75, False), "rod": ("Tool_FishingRod", V(-6.2, -3, 20), .70, False)}
 inl = open(ROOT + "Source/RocketYard/Player/RYHandPoseData.inl", encoding="utf8").read()
@@ -68,7 +68,7 @@ def body(who, clip, t, at, yaw, lamp=False):
         s.attach_to_component(k, "Head", unreal.AttachmentRule.KEEP_RELATIVE, unreal.AttachmentRule.KEEP_RELATIVE, unreal.AttachmentRule.KEEP_WORLD, False)
         s.set_actor_relative_location(V(-0.033091 + d.x / h.scale3d.x, -0.400387 + d.y / h.scale3d.y, 0.078605 + d.z / h.scale3d.z), False, True)
         s.set_actor_relative_rotation(R(-81.428885, -19.294441, -20.706321), False, True)
-        s.set_actor_scale3d(V(1, 1, 1))
+        s.set_actor_scale3d(V(1, 1, 1) * ROWS[who].get("headlamp_scale", 1.0))
     if clip:
         k.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
         k.set_update_animation_in_editor(True)
@@ -81,7 +81,7 @@ def body(who, clip, t, at, yaw, lamp=False):
 
 lights = [A.spawn_actor_from_class(unreal.PointLight, O + V(i * 260, 380, 260)) for i in (-1, 1)]
 for l in lights:
-    l.point_light_component.set_intensity(380)
+    l.point_light_component.set_intensity(120)
 rest = body(HE, None, 0, O, 0)
 hand0 = rest.get_socket_rotation("RightHand").quaternion()
 grip0 = M.make_rot_from_zx(V(*hold[3:6]), rest.get_socket_location("RightHandMiddle1") - rest.get_socket_location("RightHand")).quaternion()
@@ -108,7 +108,7 @@ body(KOCA, "Idle", .3, O + V(110, 0, 0), 15, True), body(HE, "Idle", .3, O, 15),
 shoot("yan_yana", O + V(0, 420, 120), O + V(0, 0, 90), 52)
 clear()
 body(HE, "Idle", .3, O, 0, True)
-for n, p in (("lamba_on", V(35, 130, 160)), ("lamba_yan", V(135, 10, 160)), ("yuz", V(-45, 120, 150))):
+for n, p in (("lamba_on", V(20, 130, 160)), ("lamba_yan", V(135, 0, 160)), ("lamba_arka", V(-60, -125, 185)), ("yuz", V(-45, 120, 150))):
     shoot(n, O + p, O + V(0, 5, 148), 40, (750, 700))
 clear()
 for row, clips in enumerate(((("Idle_Hold", .4, "pick"), ("ToolSwing", .3, "pick"), ("Fish_Wait", .4, "rod"), ("Dig", .5, "hoe"), ("Carry_Walk", .3, "box")),
@@ -121,10 +121,12 @@ for row, clips in enumerate(((("Idle_Hold", .4, "pick"), ("ToolSwing", .3, "pick
             tool(k, what, at, 35)
     shoot("hareket_%d" % (row + 1), O + V(0, 420, 140), O + V(0, 0, 85), 72, (1700, 700))
     clear()
-# the arms alone, from about where his eyes are (the game bends them itself; this shows the mesh, the cut and the sleeve)
-for who, n in (("Koca_FPArms", "koca"), ("Zargana_FPArms", "zargana")):
-    for i, clip in enumerate(("Idle_Hold", "Lockpick")):
-        k = body(who, clip, .4, O, 0)
-        shoot("fp_%s_%d" % (n, i), O + V(0, 2, 150), O + V(-6, 60, 104), 90, (750, 500))
-        clear()
+# the owner's arms, Koca's on the right, seen from behind the shoulders (the game bends them itself; this shows the mesh, the cut and the sleeve)
+for i, who in enumerate((KOCA_ARMS, HE + "_FPArms")):
+    body(who, "Lockpick", .4, O + V(60 - 120 * i, 0, 0), 180)
+shoot("kollar", O + V(0, 95, 205), O + V(0, -20, 105), 70)
+clear()
+t = unreal.load_asset("/Game/Data/DT_CharacterLooks")
+for col in ("Mesh", "FirstPersonArms", "ArmMaterial", "HeadlampShift", "HeadlampScale"):
+    unreal.log_warning("VV %s %s" % (col, unreal.DataTableFunctionLibrary.get_data_table_column_as_string(t, col)[:2]))
 unreal.log_warning("VV done")

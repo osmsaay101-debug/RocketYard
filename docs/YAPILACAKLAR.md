@@ -2515,13 +2515,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Tabelalardaki meslek levhalarını (MÜZİSYEN, SPORCU, DENİZCİ, BAHÇIVAN, YAZAR, ÇAYCI, MUCİT, RESSAM) kullanıcı istemedi, odaların temasından eklendi.
 
 - [ ] **G-63** Zargana: eski mahkûm modeli Koca'nın çizgisiyle yeniden tasarlanır, önce kaba 3D konsept — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-63-zargana
-  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/sketch_zargana_g63.py`, `docs/tasarim/zargana.md`, `docs/img/g63/`. Oyundaki modellere dokunulmaz.
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Tools/Blender/build_zargana_g63.py`, `Tools/UE5/view_zargana_g63.py`, `Tools/UE5/looks_g50.json`, `DT_CharacterLooks`, `Core/RYLookTypes.h`, `docs/tasarim/zargana.md`. Konsept onaylanana kadar oyundaki modellere dokunulmadı; Koca'nın modeli değişmez.
   - **Sorun:** (2026-12-23, kullanıcı) Çizgili kasketli eski mahkûm modelinin (`SK_Prisoner_V3_Clean`) adı artık **Zargana**, Koca'nın tasarım çizgisinin adı **X**. Zargana'nın X ile esinlenmiş hâli kaba 3D konsept olarak isteniyor.
-  - **Yapılacak:** Eski modeli tanıtan parçalar (kasket, top burun, kalın kaş, asık surat, turuncu tulum) kalır; oranlar, detay ve malzeme X çizgisine geçer. Resimler Koca ile aynı düzende gösterilir.
+  - **Yapılacak:** Eski modeli tanıtan parçalar (kasket, top burun, kalın kaş, asık surat, turuncu tulum) kalır; oranlar, detay ve malzeme X çizgisine geçer. Resimler Koca ile aynı düzende gösterilir. **Konsept onaylandı (2026-12-23, "Onayla"):** model oyuna ikinci mahkûm görünümü olarak girer, Koca'nın yerini almaz.
   - **Bitti sayılır:**
     - [x] X çizgisinin ne olduğu `docs/tasarim/` altında yazılı.
     - [x] Konsept önden, yandan, arkadan, yakından ve Koca'nın yanında gösterildi.
-    - [ ] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
+    - [x] Kullanıcı konsepti onayladı ya da ne değişeceğini söyledi.
+    - [ ] Oyun modeli: üçgen sayısı Koca'dan fazla değil, siperlik dikişi kopmuyor, iskelet ortak.
+    - [ ] 47 hareketin hepsinde bakıldı; aletler ve kafa lambası yerinde (motordan resim).
+    - [ ] Birinci şahısta kendi kolları var; editör modülü derleniyor.
+    - [ ] Çizim süresi Koca ile karşılaştırıldı.
+    - [ ] Oyunda denendi (kullanıcı).
 
 - [ ] **G-64** Koğuş: tabelada yalnızca numara, odalar meslek değil hafif kişisel, aynalar gerçek ayna — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-64-ayna-sade-kogus
   - Sahip rolü: Kişi 3 · Boyut: M · Dosyalar: `Tools/Blender/build_dorm_cell_signs_g62.py`, `Tools/Blender/build_dorm_cell_decor_g47.py`, `Activities/DormMirror*`, `Activities/DormFixture.*`

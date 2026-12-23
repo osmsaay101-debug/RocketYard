@@ -44,6 +44,10 @@ struct ROCKETYARD_API FRYCharacterLookRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
 	FVector HeadlampShift = FVector::ZeroVector;
 
+	/** The strap goes around a cap or a bald head: how much larger the headlamp is worn */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Look")
+	float HeadlampScale = 1.f;
+
 	/** How many looks there are: rows <Prefix>_1, _2, ... up to the first one missing or without a body */
 	static int32 Count(const UDataTable* Table, const TCHAR* Prefix)
 	{

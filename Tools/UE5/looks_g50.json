@@ -46,11 +46,12 @@
    0.9582
   ],
   "headlamp_shift": [
-   0.0,
-   -0.0,
-   0.0
+   4.7,
+   -3.5,
+   1.4
   ],
-  "tris": 54014
+  "headlamp_scale": 1.11,
+  "tris": 54038
  },
  "Guard_1": {
   "body": "Guard_G50_2",

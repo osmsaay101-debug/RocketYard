@@ -256,7 +256,7 @@ def do_table(_):
         if name.startswith("Prisoner"):
             row["ArmMaterial"] = ref(q["arm_material"]) if q.get("arm_material") else row["Material"]
             row["FirstPersonArms"] = ref("%s/SK_%s" % (folder, q.get("fp_arms", "Koca_FPArms")))
-            row.update(CardAt=v(q["card_at"]), CardNormal=v(q["card_normal"]), CardUp=v(q["card_up"]), HeadlampShift=v(q.get("headlamp_shift", (0, 0, 0))))
+            row.update(CardAt=v(q["card_at"]), CardNormal=v(q["card_normal"]), CardUp=v(q["card_up"]), HeadlampShift=v(q.get("headlamp_shift", (0, 0, 0))), HeadlampScale=q.get("headlamp_scale", 1.0))
         rows.append(row)
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
     EAL.save_loaded_asset(dt, only_if_is_dirty=False)

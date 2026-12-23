@@ -213,7 +213,7 @@ def zargana():
         p = q - A(*E)
         t = p[:, 0]
         o = np.maximum(p[:, 2] - .0265 - .10 * t, -.0415 + 3.4 * t * t - p[:, 2])
-        return np.maximum(np.maximum(sphere(q, E, ER + .0072), -sphere(q, E, ER - .002)), -np.maximum(o, p[:, 1] + .004))
+        return np.maximum(np.maximum(sphere(q, E, ER + .0072), -sphere(q, E, ER - .002)), -np.maximum(o, p[:, 1] + .002 + 24 * (p[:, 2] - .008) ** 2))      # the outer corner is round, as on the old one
 
     def nose(P):
         d = smin(ell(P, NC, NR), chain(P, [(-.001, -.168, 1.512), (-.002, -.186, 1.472), (-.003, -.205, 1.435)], (.012, .017, .028), .02), .016)
@@ -411,7 +411,8 @@ def zargana():
                         .0034, smooth=6, carry=False, bone_mix=on_arm, uv=1.1))
         ch.parts, ch._car = [p for p in ch.parts if p.name[:3] in ("arm", "sle")], None
         return ch, None, None
-    return finish(ch, CARD, tuple(ch.v3_lamp()[0]), 2, "Zargana", .86)
+    x, y, z = ch.v3_lamp()[0]                                                                       # with this and headlamp_scale the strap clears the cap all around (seen in the engine)
+    return finish(ch, CARD, (x + .047, y + .035, z + .014), 2, "Zargana", .86)
 
 
 if __name__ == "__main__":
@@ -419,6 +420,6 @@ if __name__ == "__main__":
     ch, info, lamp = zargana()
     ch.build(tex=int(opt.get("tex", 4096 if GAME else 1024)), clay="clay" in T.ARGS, reuse="paint" in T.ARGS, only=opt["only"].split(",") if "only" in opt else None)
     if info and GAME:
-        info["tris"] = ch.tris
+        info.update(tris=ch.tris, headlamp_scale=1.11, arm_material="/Game/Art/Characters/Rigged/M_ArmW_Skin", fp_arms="Zargana_FPArms")
         json.dump({info.pop("row"): info}, open(os.path.join(SAVE, "look.json"), "w", encoding="utf8"), indent=1)
     print("[G63] tris", ch.tris, json.dumps(info))
