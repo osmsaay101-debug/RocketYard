@@ -43,6 +43,13 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming")
 	float MaxImmersionToJumpOut = 0.92f;
 
+	/** G-99: on other players' screens the drawn body glides after its capsule. A seat holds the body still, so there is
+	 *  nothing to glide after: a late move must not turn it on the seat. */
+	virtual void SmoothCorrection(const FVector& OldLocation, const FQuat& OldRotation, const FVector& NewLocation, const FQuat& NewRotation) override;
+
+	/** G-99: ends a glide at once: the drawn body stands exactly in its capsule again */
+	void EndGlide();
+
 protected:
 	virtual void OnMovementUpdated(float DeltaSeconds, const FVector& OldLocation, const FVector& OldVelocity) override;
 
