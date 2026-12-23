@@ -21,7 +21,7 @@ class ASmeltingBellows;
  * - [E] with IronOre (G-25: one key): one ore goes from the basket into the furnace and melts by itself in
  *   SmeltDurationSec; more ore, from anyone, waits in line. The metal (1 MetalSupport) goes to the player who put that ore
  *   in. If that player is away, out or has a full basket, the bar waits in the mould.
- * - [E] when MetalSupport(s) wait here collects them all into the LegalBasket first.
+ * - [E] when MetalSupport(s) wait here hands them all out first.
  * - Fire, roar, smoke, the bellows beside it (a prop, spawned by the furnace) and the pour play on every machine from
  *   replicated state.
  */

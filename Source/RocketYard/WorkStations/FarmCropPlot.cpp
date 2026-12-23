@@ -300,10 +300,9 @@ namespace
 		return IdStr.Contains(TEXT("Weed")) || IdStr.Contains(TEXT("Herb"));
 	}
 
-	/** What a mole takes first: the most valuable weed of the secret stash, else corn (ItemId "Hay") of the basket */
-	int32 FindMoleLoot(const UCOMP_PrisonerStash& Stash, bool& bOutSecret)
+	/** What a mole takes first: the most valuable weed of the belt bag (without any it takes corn: InitializeThiefTarget) */
+	int32 FindMoleLoot(const UCOMP_PrisonerStash& Stash)
 	{
-		bOutSecret = true;
 		int32 Best = INDEX_NONE;
 		int32 BestValue = -1;
 		for (int32 i = 0; i < Stash.SecretStash.Num(); ++i)
@@ -315,19 +314,7 @@ namespace
 				Best = i;
 			}
 		}
-		if (Best != INDEX_NONE)
-		{
-			return Best;
-		}
-		bOutSecret = false;
-		for (int32 i = 0; i < Stash.LegalBasket.Num(); ++i)
-		{
-			if (Stash.LegalBasket[i].ItemId == FName(TEXT("Hay")))
-			{
-				return i;
-			}
-		}
-		return INDEX_NONE;
+		return Best;
 	}
 }
 
@@ -613,8 +600,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 	// Up to 3 units, each time the best there is: the most valuable weed, else corn
 	for (int32 n = 0; n < MaxStolenItems; ++n)
 	{
-		bool bSecret = false;
-		const int32 Index = FindMoleLoot(*Stash, bSecret);
+		const int32 Index = FindMoleLoot(*Stash);
 		if (Index == INDEX_NONE)
 		{
 			// G-89: the corn he holds or has put down round him
@@ -630,7 +616,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 			StolenFromSecret.Add(false);
 			continue;
 		}
-		TArray<FInventoryItemData>& From = bSecret ? Stash->SecretStash : Stash->LegalBasket;
+		TArray<FInventoryItemData>& From = Stash->SecretStash;
 		FInventoryItemData Unit = From[Index];
 		Unit.Quantity = 1;
 		if (From[Index].Quantity > 1)
@@ -642,7 +628,7 @@ void AFarmMole::InitializeThiefTarget(ACH_Prisoner* Victim)
 			From.RemoveAt(Index);
 		}
 		StolenItems.Add(Unit);
-		StolenFromSecret.Add(bSecret);
+		StolenFromSecret.Add(true);
 	}
 
 	CatchFromTime = GetServerNow() + AmbushSeconds;
@@ -692,9 +678,8 @@ AFarmMole* AFarmMole::TryAmbushPrisoner(UWorld* World, ACH_Prisoner* Victim, flo
 
 	// Only ambush if the prisoner actually has something harvested to steal!
 	const UCOMP_PrisonerStash* Stash = Victim->GetStashComponent();
-	bool bSecret = false;
 	// G-78: corn is no longer in the bag (G-89) but in his hands, in the basket or round him, as InitializeThiefTarget takes it
-	if (!Stash || (FindMoleLoot(*Stash, bSecret) == INDEX_NONE && ACaveOddity::CountGoods(Victim, FName(TEXT("Hay")), UCOMP_PrisonerStash::GoodsReach) == 0))
+	if (!Stash || (FindMoleLoot(*Stash) == INDEX_NONE && ACaveOddity::CountGoods(Victim, FName(TEXT("Hay")), UCOMP_PrisonerStash::GoodsReach) == 0))
 	{
 		return nullptr;
 	}

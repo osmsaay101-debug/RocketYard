@@ -1,4 +1,4 @@
-// Inventory pop-ups: split quantity, fish gutting
+// Inventory pop-up: split quantity
 // Part of UWBP_MainHUDBase, split out of WBP_MainHUDBase.cpp in F2-01 (pure move, no behaviour change).
 
 #include "UI/WBP_MainHUDInternal.h"
@@ -102,111 +102,11 @@ void UWBP_MainHUDBase::BuildLayout_SplitPopup(UCanvasPanel* Canvas)
 	ActionRow->AddChildToHorizontalBox(CancelBtn);
 }
 
-void UWBP_MainHUDBase::BuildLayout_FishPopup(UCanvasPanel* Canvas)
-{
-	// =========================================================================
-	// 6B. FISH GUTTING POPUP (LEFT-CLICK ON FISH IN INVENTORY)
-	// =========================================================================
-	FishPopupRoot = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FishPopupRoot"));
-	FishPopupRoot->SetBrushColor(Col_MustardGold);
-	FishPopupRoot->SetPadding(FMargin(3.f));
-	FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
-	if (UCanvasPanelSlot* FishPopSlot = Canvas->AddChildToCanvas(FishPopupRoot))
-	{
-		FishPopSlot->SetAnchors(FAnchors(0.5f, 0.5f, 0.5f, 0.5f));
-		FishPopSlot->SetAlignment(FVector2D(0.5f, 0.5f));
-		FishPopSlot->SetPosition(FVector2D(0.f, 0.f));
-		FishPopSlot->SetAutoSize(true);
-		FishPopSlot->SetZOrder(26);
-	}
-
-	UBorder* FishPopInner = WidgetTree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("FishPopupInner"));
-	FishPopInner->SetBrushColor(Col_ScrapCard);
-	FishPopInner->SetPadding(FMargin(20.f, 16.f));
-	FishPopupRoot->AddChild(FishPopInner);
-
-	UVerticalBox* FishPopVBox = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), TEXT("FishPopupVBox"));
-	FishPopInner->AddChild(FishPopVBox);
-
-	Txt_FishPopupTitle = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishPopupTitle"), TEXT("BALIK ISLEME"), 15, Col_WarmCream);
-	Txt_FishPopupTitle->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(FishPopVBox, Txt_FishPopupTitle, 4.f);
-
-	Txt_FishPopupHint = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_FishPopupHint"), TEXT("Kazanim: +1 Ic Yagi  &  +1 Balik Eti"), 12, Col_MustardGold);
-	Txt_FishPopupHint->SetJustification(ETextJustify::Center);
-	FRocketYardUIBuilder::AddToVBox(FishPopVBox, Txt_FishPopupHint, 10.f);
-
-	UHorizontalBox* FishBtnRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("FishPopupBtnRow"));
-	FRocketYardUIBuilder::AddToVBox(FishPopVBox, FishBtnRow, 2.f);
-
-	Btn_FishGut = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishGut"), TEXT("ICINI CIKAR"), Col_RocketTeal);
-	Btn_FishGut->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishGutClicked);
-	if (UHorizontalBoxSlot* S = FishBtnRow->AddChildToHorizontalBox(Btn_FishGut))
-	{
-		S->SetPadding(FMargin(0.f, 0.f, 8.f, 0.f));
-	}
-
-	UButton* FishCancelBtn = FRocketYardUIBuilder::MakeButton(WidgetTree, TEXT("Btn_FishCancel"), TEXT("IPTAL"), Col_SteelRim);
-	FishCancelBtn->OnClicked.AddDynamic(this, &UWBP_MainHUDBase::HandleFishCancelClicked);
-	FishBtnRow->AddChildToHorizontalBox(FishCancelBtn);
-}
-
-void UWBP_MainHUDBase::OpenFishActionPopup(int32 SlotIndex, const FInventoryItemData& Item)
-{
-	CancelActiveDrag();
-	CloseSplitPopup();
-
-	bIsFishPopupOpen = true;
-	FishActionSlot = SlotIndex;
-	FishActionItemData = Item;
-
-	if (Txt_FishPopupTitle)
-	{
-		const FString Label = Item.DisplayName.IsEmpty() ? Item.ItemId.ToString() : Item.DisplayName.ToString();
-		Txt_FishPopupTitle->SetText(FText::FromString(FString::Printf(TEXT("BALIK ISLEME: %s"), *Label)));
-	}
-
-	if (FishPopupRoot)
-	{
-		FishPopupRoot->SetVisibility(ESlateVisibility::Visible);
-	}
-}
-
-void UWBP_MainHUDBase::CloseFishActionPopup()
-{
-	bIsFishPopupOpen = false;
-	FishActionSlot = -1;
-	if (FishPopupRoot)
-	{
-		FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
-	}
-}
-
-void UWBP_MainHUDBase::HandleFishGutClicked()
-{
-	if (!bIsFishPopupOpen || FishActionSlot < 0)
-	{
-		return;
-	}
-	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
-	{
-		Stash->Server_GutFishFromSlot(FishActionSlot);
-		RefreshInventoryGrid(Stash);
-	}
-	CloseFishActionPopup();
-}
-
-void UWBP_MainHUDBase::HandleFishCancelClicked()
-{
-	CloseFishActionPopup();
-}
-
-void UWBP_MainHUDBase::OpenSplitPopup(bool bIsContraband, int32 SlotIndex, const FInventoryItemData& Item)
+void UWBP_MainHUDBase::OpenSplitPopup(int32 SlotIndex, const FInventoryItemData& Item)
 {
 	CancelActiveDrag();
 
 	bIsSplitPopupOpen = true;
-	bSplitSourceContraband = bIsContraband;
 	SplitSourceSlot = SlotIndex;
 	SplitSourceItemData = Item;
 	SplitMaxQuantity = FMath::Max(1, Item.Quantity);
@@ -286,7 +186,6 @@ void UWBP_MainHUDBase::HandleSplitPickUpClicked()
 	{
 		return;
 	}
-	const bool bContraband = bSplitSourceContraband;
 	const int32 SourceSlot = SplitSourceSlot;
 	const int32 Qty = SplitSelectedQuantity;
 	const FInventoryItemData ItemCopy = SplitSourceItemData;
@@ -295,7 +194,7 @@ void UWBP_MainHUDBase::HandleSplitPickUpClicked()
 	const FVector2D CursorPos = FSlateApplication::IsInitialized()
 		? FSlateApplication::Get().GetCursorPos()
 		: FVector2D::ZeroVector;
-	StartDraggingStack(bContraband, SourceSlot, Qty, ItemCopy, true, CursorPos);
+	StartDraggingStack(SourceSlot, Qty, ItemCopy, true, CursorPos);
 }
 
 void UWBP_MainHUDBase::HandleSplitDropClicked()
@@ -306,7 +205,7 @@ void UWBP_MainHUDBase::HandleSplitDropClicked()
 	}
 	if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
 	{
-		Stash->Server_DropItemFromSlot(bSplitSourceContraband, SplitSourceSlot, SplitSelectedQuantity);
+		Stash->Server_DropItemFromSlot(SplitSourceSlot, SplitSelectedQuantity);
 		RefreshInventoryGrid(Stash);
 	}
 	CloseSplitPopup();

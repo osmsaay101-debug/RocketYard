@@ -101,7 +101,6 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 
 	HotbarSlotBgs.Empty();
 	HotbarSlotBorders.Empty();
-	LegalSlots.Empty();
 	ContrabandSlots.Empty();
 
 	UCanvasPanel* Canvas = WidgetTree->ConstructWidget<UCanvasPanel>(UCanvasPanel::StaticClass(), TEXT("HUDCanvas"));
@@ -113,7 +112,6 @@ void UWBP_MainHUDBase::BuildDefaultLayout()
 	BuildLayout_CenterPrompts(Canvas);      // WBP_MainHUD_Status.cpp
 	BuildLayout_InventoryWindow(Canvas);    // WBP_MainHUD_Inventory.cpp
 	BuildLayout_SplitPopup(Canvas);         // WBP_MainHUD_ItemPopups.cpp
-	BuildLayout_FishPopup(Canvas);          // WBP_MainHUD_ItemPopups.cpp
 	BuildLayout_DragGhost(Canvas);          // WBP_MainHUD_Inventory.cpp
 	BuildLayout_Notifications(Canvas);      // WBP_MainHUD_Notifications.cpp
 	BuildLayout_PauseAndSettings(Canvas);   // WBP_MainHUD_Pause.cpp
@@ -194,7 +192,6 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (LootPopRoot)        LootPopRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (InteractCardRoot)   InteractCardRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (FishingGaugeRoot)   FishingGaugeRoot->SetVisibility(ESlateVisibility::Collapsed);
-	if (FishPopupRoot)      FishPopupRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (PauseOverlayRoot)   PauseOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UpgradeOverlayRoot) UpgradeOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 
@@ -336,26 +333,11 @@ FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeome
 			CloseSplitPopup();
 			return FReply::Handled();
 		}
-		if (bIsFishPopupOpen)
-		{
-			CloseFishActionPopup();
-			return FReply::Handled();
-		}
 		return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
 	}
 
 	if (InMouseEvent.GetEffectingButton() == EKeys::LeftMouseButton)
 	{
-		if (bIsFishPopupOpen)
-		{
-			if (FishPopupRoot && FishPopupRoot->GetCachedGeometry().IsUnderLocation(ScreenPos))
-			{
-				return Super::NativeOnPreviewMouseButtonDown(InGeometry, InMouseEvent);
-			}
-			CloseFishActionPopup();
-			return FReply::Handled();
-		}
-
 		// If split popup is open, let buttons/slider inside SplitPopupRoot handle clicks normally
 		if (bIsSplitPopupOpen)
 		{
@@ -375,21 +357,20 @@ FReply UWBP_MainHUDBase::NativeOnPreviewMouseButtonDown(const FGeometry& InGeome
 		}
 
 		// Check if user clicked on a populated inventory slot
-		bool bSlotContraband = false;
 		int32 SlotIdx = -1;
-		if (FindSlotUnderScreenPos(ScreenPos, bSlotContraband, SlotIdx))
+		if (FindSlotUnderScreenPos(ScreenPos, SlotIdx))
 		{
 			if (UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash())
 			{
-				if (const FInventoryItemData* Item = Stash->FindItemAtSlot(bSlotContraband, SlotIdx))
+				if (const FInventoryItemData* Item = Stash->FindItemAtSlot(SlotIdx))
 				{
 					if (InMouseEvent.IsControlDown())
 					{
-						OpenSplitPopup(bSlotContraband, SlotIdx, *Item);
+						OpenSplitPopup(SlotIdx, *Item);
 						return FReply::Handled();
 					}
 
-					StartDraggingStack(bSlotContraband, SlotIdx, FMath::Max(1, Item->Quantity), *Item, false, ScreenPos);
+					StartDraggingStack(SlotIdx, FMath::Max(1, Item->Quantity), *Item, false, ScreenPos);
 					return FReply::Handled().CaptureMouse(TakeWidget());
 				}
 			}
@@ -489,11 +470,6 @@ FReply UWBP_MainHUDBase::NativeOnKeyDown(const FGeometry& InGeometry, const FKey
 	{
 		if (Key == EKeys::Escape)
 		{
-			if (bIsFishPopupOpen)
-			{
-				CloseFishActionPopup();
-				return FReply::Handled();
-			}
 			if (bIsSplitPopupOpen)
 			{
 				CloseSplitPopup();

@@ -74,7 +74,7 @@ def item(iid, nm, cat, qty=1, value=100):
 
 
 def basket(k, iid):
-    return sum(i.quantity for i in stash(k).get_editor_property("legal_basket") if str(i.item_id) == iid)
+    return stash(k).count_item(False, iid)
 
 
 def hidden(k, iid):
