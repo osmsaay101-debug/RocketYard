@@ -96,7 +96,7 @@ def pocketed(k, luck):
 
 def stone_stays():
     s = state()
-    T.check("stone does not go into the pocket", carried(0) == S["piece"] and s["bags"] == 0 and s["held"] == 1, str(s))
+    T.check("stone does not go into the pocket (the four ores are there)", carried(0) == S["piece"] and s["bags"] == 4 and s["held"] == 1, str(s))
 
 
 def fill_pocket():
