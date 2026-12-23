@@ -100,6 +100,20 @@ bool URocketYardUIShot::CaptureUpgradeScreen(UObject* WorldContextObject, int32 
 	return bDone;
 }
 
+bool URocketYardUIShot::CaptureQuotas(UObject* WorldContextObject, TArray<FResourceQuotaEntry> Quotas, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UClass* HudClass = LoadClass<UWBP_MainHUDBase>(nullptr, TEXT("/Game/UI/WBP_MainHUD.WBP_MainHUD_C"));
+	UWBP_MainHUDBase* Hud = World && HudClass ? CreateWidget<UWBP_MainHUDBase>(World, HudClass) : nullptr;
+	if (!Hud)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Hud->TakeWidget();
+	Hud->ProcessEvent(Hud->FindFunctionChecked(TEXT("HandleDailyQuotasUpdated")), &Quotas); // its only parameter
+	return CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
+}
+
 int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir)
 {
 	struct FShotEntry { const TCHAR* FileName; const TCHAR* BlueprintPath; TSubclassOf<UUserWidget> Fallback; };

@@ -86,7 +86,7 @@ public:
 
 	/** Server */
 	void StartIn(ADailyCave* InCave);
-	/** Server: back into the elevator, empty, brake set */
+	/** Server: back into the elevator, brake set. G-80: what is in the tub stays in it for the new day */
 	void ResetForDay();
 	/** Server: the ground shook, the brake gives way */
 	void Jolt();
@@ -223,7 +223,10 @@ public:
 	bool TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find);
 	/** Server: part of the load falls out onto the floor */
 	void Spill(float Part, const FVector& Around);
-	void Empty();
+	/** G-80, server: the scale has counted every find and this much of the stone; the rest stays in it for tomorrow's quota */
+	void TakeCounted(int32 CountedStone);
+	/** G-80, server: the load of a saved game */
+	void PutBack(int32 InStone, const TArray<uint8>& InFinds);
 	int32 LoadNow() const { return Stone + Finds.Num() * 2; }
 	int32 Room() const;
 	float FillPart() const;

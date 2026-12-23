@@ -165,8 +165,7 @@ void ABrakeCart::ResetForDay()
 	}
 	if (Hopper)
 	{
-		Hopper->Empty();
-		Hopper->PutOnCart();
+		Hopper->PutOnCart(); // G-80: with its load
 	}
 	Send(true);
 }
@@ -1049,10 +1048,19 @@ bool ACaveHopper::Fill(int32& InOutStone, uint8 Find)
 	return true;
 }
 
-void ACaveHopper::Empty()
+void ACaveHopper::TakeCounted(int32 CountedStone)
 {
-	Stone = 0;
+	Stone = FMath::Max(0, Stone - CountedStone);
 	Finds.Reset();
+	ForceNetUpdate();
+}
+
+void ACaveHopper::PutBack(int32 InStone, const TArray<uint8>& InFinds)
+{
+	const ADailyCave* Cave = GetCave();
+	const int32 Kinds = Cave ? Cave->NumFinds() : 0;
+	Stone = FMath::Max(0, InStone);
+	Finds = InFinds.FilterByPredicate([Kinds](uint8 Row) { return Row < Kinds; });
 	ForceNetUpdate();
 }
 

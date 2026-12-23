@@ -1,5 +1,6 @@
 #include "WorkStations/Tuktuk.h"
 
+#include "Algo/Reverse.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -1122,21 +1123,15 @@ bool ATuktuk::FindRoom(const FVector& Half, const AActor* Ignore, FTransform& Ou
 	return Lowest < High;
 }
 
-int32 ATuktuk::DeliverTo(const AActor* Box)
+void ATuktuk::BringTo(const AActor* Box, TArray<ACaveOddity*>& Out)
 {
-	AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
-	if (!HasAuthority() || !GM || !Box || FMath::Abs(Now_.Speed) > 60.f || FVector::Dist2D(Box->GetActorLocation(), GetActorLocation()) > Settings().DeliverRange)
+	if (HasAuthority() && Box && FMath::Abs(Now_.Speed) <= 60.f && FVector::Dist2D(Box->GetActorLocation(), GetActorLocation()) <= Settings().DeliverRange)
 	{
-		return 0;
+		TArray<ACaveOddity*> On;
+		ACaveOddity::GoodsOn(this, On);
+		Algo::Reverse(On); // the last one put on lies on top
+		Out.Append(On);
 	}
-	TArray<ACaveOddity*> On;
-	ACaveOddity::GoodsOn(this, On);
-	int32 Points = 0;
-	for (int32 i = On.Num() - 1; i >= 0; --i) // the last one put on lies on top
-	{
-		Points += On[i]->DeliverQuota(GM);
-	}
-	return Points;
 }
 
 void ATuktuk::SetLoad(const TArray<FInventoryItemData>& InLoad)

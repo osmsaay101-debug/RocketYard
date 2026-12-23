@@ -2756,10 +2756,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Vagon boşaltılınca taşın hepsi gidiyor, kotayı aşan kısım sayılmıyor. Vagon her yeni günde de boşalıyor.
   - **Yapılacak:** Kota kadarı sayılır, fazlası durur: taş vagonda, odun ve mısır da aynı şekilde. Sonraki günün kotasında kullanılır. Örnek: kota 29, toplanan 40 ise 29 sayılır, 11 vagonda kalır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] 29 kota ve 40 taşla denendi: 29 sayılıyor, 11 kalıyor ve ertesi gün kullanılabiliyor. Odun ve mısır da aynı.
     - [ ] Fazlalık oyun kaydedilip açılınca duruyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Kod bitti ve derlendi, oyunda hiç denenmedi: 29/40 örneği, ertesi gün, kaydedip açma ve misafir bekliyor.
+  - Not: Taş: tartı yalnız kotanın istediği kadarını sayar ve parasını öder, kalanı haznede durur; hazne yeni günde ve kayıtta yüküyle kalır (`CartStone`, `CartFinds`). Değerli parçaların hepsi eskisi gibi hemen paraya çevrilir.
+  - Not: Odun, mısır ve balıkta fazlası G-89'dan beri kutunun yanında, elde ya da tuktukta kalıyordu; kutu artık kaç tanenin yarına kaldığını söylüyor.
+  - Not: Kota gece yoklamasında sayıldığı için gece getirilen de yarına kalır (önceden kapanmış kotaya gidip kayboluyordu).
 
 - [x] **G-81** Tarladaki köstebeğin modeli bitsin — ✅ 2026-12-23 · Kişi 3 · 7f1192dd · PR #132, #134
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `Content/Art/MapOverhaul/Farm`, `Tools/Blender`.
@@ -2866,9 +2870,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Tabloda bu dört ürün zaten var; oyunda ve kota ekranında böyle göründüğü henüz kontrol edilmedi.
   - **Yapılacak:** Kotada yalnızca bu dördünün istendiğini ve ekranda dördünün ayrı ayrı göründüğünü kontrol et, eksik varsa düzelt.
   - **Bitti sayılır:**
-    - [ ] Kota ekranının resminde dört ürün de ayrı satırda.
+    - [x] Kota ekranının resminde dört ürün de ayrı satırda.
     - [ ] Dördü de teslim edilince kendi satırında sayılıyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Balık kotada isteniyordu ama ekranda yoktu; şerit dört gözlü oldu (`docs/img/g88`). Teslim edince sayılması ve oyunda deneme bekliyor.
+  - Not: Tabloda yalnız bu dört ürün var: odun 50, taş 20, mısır 30, balık 15 (birinci gün, kişi sayısı çarpanından önce). Dünden kalan açığın bildirimi artık ürünlerin Türkçe adını yazıyor.
 
 - [x] **G-89** Eşya sistemi baştan: her parça tek tek alınıp konsun (REPO tarzı) — ✅ 2026-12-23 · Kişi 3 · 09ba8983 · PR #137
   - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity.*`, `WorkStations/Tuktuk.*`, `WorkStations/QuotaDropoffActor.*`, `WorkStations/ChoppableTree.cpp`, `WorkStations/FarmCropPlot.cpp`, `WorkStations/CaughtSeaActor.cpp`, `Core/RY_SaveGame.h`, `Content/Data`.

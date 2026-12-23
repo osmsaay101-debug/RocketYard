@@ -392,6 +392,7 @@ void ADailyCave::BeginPlay()
 		{
 			MineCart->AddTickPrerequisiteActor(this);
 			MineCart->StartIn(this);
+			LoadCart(SavedStone, SavedFinds);
 		}
 		GetWorldTimerManager().SetTimer(StepTimer, this, &ADailyCave::ServerStep, 0.25f, true);
 	}
@@ -2215,6 +2216,31 @@ void ADailyCave::ServerLift()
 	}
 }
 
+void ADailyCave::LoadCart(int32 Stone, const TArray<uint8>& Finds)
+{
+	SavedStone = Stone;
+	SavedFinds = Finds;
+	if (ACaveHopper* Hopper = GetHopper())
+	{
+		Hopper->PutBack(SavedStone, SavedFinds);
+	}
+}
+
+namespace
+{
+	/** G-80: so much of this stone counts today, the rest waits for tomorrow's quota */
+	int32 StoneDue(const UWorld* World, int32 Stone)
+	{
+		const AGM_PrisonIsland* GM = World->GetAuthGameMode<AGM_PrisonIsland>();
+		return GM ? FMath::Min(Stone, GM->GetRemainingQuota(TEXT("Stone"))) : Stone;
+	}
+
+	FString StoneRests(int32 Stone)
+	{
+		return FString::Printf(TEXT("Bugunun tas kotasi kapandi: %d tas haznede yarina kaliyor."), Stone);
+	}
+}
+
 void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 {
 	if (!HasAuthority() || !Hopper)
@@ -2224,6 +2250,11 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 	if (Hopper->LoadNow() == 0)
 	{
 		TellMiner(Who, TEXT("Hazne bos. Kaldirip vagona geri tak."), ENotifySeverity::Info);
+		return;
+	}
+	if (Hopper->Finds.Num() == 0 && StoneDue(GetWorld(), Hopper->Stone) == 0)
+	{
+		TellMiner(Who, StoneRests(Hopper->Stone), ENotifySeverity::Info);
 		return;
 	}
 	Works.TipStart = Now();
@@ -2236,7 +2267,14 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 		{
 			return;
 		}
-		int32 Worth = From->Stone * MakeStone(1).BaseValue;
+		const int32 Counted = StoneDue(GetWorld(), From->Stone); // asked again: somebody may have filled the quota meanwhile
+		const int32 Rest = From->Stone - Counted;
+		if (Counted == 0 && From->Finds.Num() == 0)
+		{
+			TellCave(StoneRests(Rest), ENotifySeverity::Info);
+			return;
+		}
+		int32 Worth = Counted * MakeStone(1).BaseValue;
 		for (const uint8 Luck : From->Finds)
 		{
 			FInventoryItemData Item;
@@ -2246,13 +2284,14 @@ void ADailyCave::TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who)
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{
 			GM->ContributeToSharedVault(Coins);
-			if (From->Stone > 0)
-			{
-				GM->AddResourceToQuota(MakeStone(1).ItemId, From->Stone);
-			}
+			GM->AddResourceToQuota(MakeStone(1).ItemId, Counted);
 		}
-		TellCave(FString::Printf(TEXT("KASAYA +%d! %d tas, %d degerli parca (vagon primi yuzde %d)"), Coins, From->Stone, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
-		From->Empty();
+		TellCave(FString::Printf(TEXT("KASAYA +%d! %d tas, %d degerli parca (vagon primi yuzde %d)"), Coins, Counted, From->Finds.Num(), FMath::RoundToInt((Settings().CartValueFactor - 1.f) * 100.f)), ENotifySeverity::Success);
+		if (Rest > 0)
+		{
+			TellCave(StoneRests(Rest), ENotifySeverity::Info);
+		}
+		From->TakeCounted(Counted);
 		Multicast_Paid(Coins);
 	}), TipUp * 0.8f, false);
 }
