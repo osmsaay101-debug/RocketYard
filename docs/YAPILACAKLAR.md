@@ -1877,7 +1877,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Nasıl yapıldı:** `G-15` kuralı gereği ayrı bir 2B pencere (`UWBP_PistiGame`) yok, oyun masanın başında oynanıyor. Masa ve dört tabure hücre 3'te; `[F]` ile oturulur, sol tık kartları dağıtır ve bakılan kartı oynar, `[F]`, `[E]` ya da `[Esc]` kaldırır. Harita dosyası değişmedi, masayı sunucu maç başında koyuyor.
   - ⚠️ Kısmen: Kod, modeller, sesler ve otomatik testler (`RocketYard.Pisti.Rules`, `RocketYard.Pisti.Table`) tamam, resimler `docs/img/g08`. Oyunda ve iki bilgisayarla denenmedi; `test_g08_pisti` yazıldı ama o da öbür oyun testleri gibi çalıştırılmadı.
 
-- [ ] **G-09** Yanaşan gemilerin içine girip etkileşim kurma (iç mekan & eşzamanlı istasyonlar) — 🚧 Kişi 3 · 2026-12-19 · feat/k3-g-09-gemi-ici
+- [ ] **G-09** Yanaşan gemilerin içine girip etkileşim kurma (iç mekan & eşzamanlı istasyonlar) — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-09-kumar-oyunlari
   - **Sahip:** Kişi 1 + Kişi 2 + Kişi 3 · **Boyut:** L
   - **Dosyalar:** `Core/PC_PrisonerController.cpp`, `AI_And_Events/PirateBoatBase.*`, `AI_And_Events/BlackMarketShipBase.*`, `AI_And_Events/COMP_BoatVoyage.*`, yeni `Activities/BoatStationActor.*`, `UI/WBP_Casino*`, `Content/Art/Ships/*`, `Content/Maps/Main/Map_Island_Main.umap`
   - **Sorun:**
