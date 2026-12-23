@@ -2666,15 +2666,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Ölçüm: 2 oyunculu PIE, ayar %5; girişten önce, içeride ve çıkışta sunucuda ve istemcide %5 (`Tools/Tests/test_g74_volume.py`).
 
 - [ ] **G-75** Madende taşlar ve değerli eşyalar yere düşsün, vagona elle taşınsın (REPO tarzı) — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-75-elle-tasima
-  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `Player/COMP_PrisonerCarry.*`.
+  - **Sahip rolü:** boşta · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave.*`, `WorkStations/BrakeCart.*`, `WorkStations/CaveOddity.*`, `Player/COMP_PrisonerTools.cpp`, `Content/Data/DT_CaveOddities`, `Content/Data/DT_DailyCave`, `Tools/Tests/test_g75_carry.py`.
   - **Sorun:** Kırılan kayadan çıkanlar yakındaki vagona ya da çantaya kendiliğinden giriyor.
   - **Yapılacak:** Taş ve değerli eşya yere düşer. Oyuncu tutar, taşır ve vagona kendisi koyar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Hiçbir şey kendiliğinden vagona ya da çantaya girmiyor.
-    - [ ] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
-    - [ ] Yerde çok parça varken kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Hiçbir şey kendiliğinden vagona ya da çantaya girmiyor.
+    - [x] Aynı parçayı iki kişi birden alamıyor; kararı sunucu veriyor.
+    - [x] Yerde çok parça varken kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: kullanıcı oyunda denemedi.
+    - Şimdi: parça [E] ile iki ele alınır; haznenin yanında [E] hazneye koyar, başka yerde yere bırakır. Bir parçada en çok 4 taş var (`DT_DailyCave.PieceStone`). Hazne dolunca sığmayan taş elde kalır. Vagon devrilince dökülenler de aynı parçalar.
+    - Yeni gün başlayınca tünellerde kalan parçalar silinir; asansörde ve salonda duranlar kalır.
+    - Ölçüm: 2 oyunculu PIE, 16/16 (`Tools/Tests/test_g75_carry.py`). Yerde 60 parça oyun işlemcisine üç koşuda -0,10, +0,17 ve +0,35 ms ekledi (kare yaklaşık 9 ms); ekran kartı süresi üç koşuda da en çok 0,2 ms değişti.
+    - Denenmedi: topraktan çıkan kota taşı, eski vagonu aramak, devrilen vagondan dökülenler, asansörle taşımak, yeni güne geçiş.
 
 - [ ] **G-76** Gümüş, altın ve diğer madenlerin modelleri; yerden alıp cebe atma
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Content/Art/DailyCave`, `Tools/Blender`, `WorkStations/DailyCave.*`, `Player/COMP_PrisonerStash.*`.
