@@ -55,12 +55,12 @@ def aim(eye, at, fov, rt):
 
 
 SHOTS = {  # state, seconds in it, with loot, camera, looking at, fov
-    "cikis": (ST.PEEKING, 0.12, True, (210, 80, 130), (0, 0, 50), 45), "bakiyor": (ST.PEEKING, 1.6, True, (170, 60, 150), (0, 0, 70), 50),
-    "yuz": (ST.PEEKING, 2.42, True, (105, 28, 95), (8, 0, 72), 45), "arka": (ST.PEEKING, 3.0, True, (-150, 90, 120), (0, 0, 55), 50),
-    "kaciyor": (ST.SNEAKING, 0.40, False, (170, 110, 120), (10, 0, 5), 45), "kaciyor2": (ST.SNEAKING, 0.58, False, (60, 170, 90), (10, 0, 5), 45),
-    "yakalandi": (ST.DAZED, 0.25, False, (180, 60, 110), (0, 0, 40), 45), "yakalandi2": (ST.DAZED, 0.48, False, (120, -140, 110), (0, 0, 40), 45),
-    "kaziyor": (ST.BURROWING, 1.0, True, (180, 90, 110), (0, 0, 35), 48), "kaziyor2": (ST.BURROWING, 1.25, True, (150, -110, 120), (0, 0, 35), 48),
-    "daliyor": (ST.GONE, 0.30, False, (180, 80, 120), (0, 0, 30), 45), "oyuncu": (ST.PEEKING, 1.6, True, (-10, 260, 160), (0, 0, 60), 90),
+    "cikis": (ST.PEEKING, 0.12, "Hay", (210, 80, 130), (0, 0, 50), 45), "bakiyor": (ST.PEEKING, 1.6, "Hay", (170, 60, 150), (0, 0, 70), 50),
+    "yuz": (ST.PEEKING, 2.42, "Hay", (105, 28, 95), (8, 0, 72), 45), "mor": (ST.PEEKING, 1.0, "Weed_Purple", (180, 40, 130), (0, 0, 50), 45),
+    "kaciyor": (ST.SNEAKING, 0.40, "Hay", (170, 110, 120), (10, 0, 5), 45), "kaciyor2": (ST.SNEAKING, 0.58, "Hay", (60, 170, 90), (10, 0, 5), 45),
+    "yakalandi": (ST.DAZED, 0.25, "None", (180, 60, 110), (0, 0, 40), 45), "yakalandi2": (ST.DAZED, 0.48, "None", (120, -140, 110), (0, 0, 40), 45),
+    "kaziyor": (ST.BURROWING, 1.0, "Hay", (180, 90, 110), (0, 0, 35), 48), "kaziyor2": (ST.BURROWING, 1.25, "Hay", (150, -110, 120), (0, 0, 35), 48),
+    "daliyor": (ST.GONE, 0.30, "None", (180, 80, 120), (0, 0, 30), 45), "oyuncu": (ST.PEEKING, 1.6, "Hay", (-10, 260, 160), (0, 0, 60), 90),
 }
 
 
@@ -98,7 +98,7 @@ def cost():
     rt = RL.create_render_target2d(W, 1920, 1080, unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
     places = [ground(F.x, F.y + y) for y in (-70, 70)]
     aim(places[0] + V(260, 70, 150), places[0] + V(0, 70, 50), 90, rt)
-    sets = {"without": [], "balls": [a for p in places for a in balls(p)], "new": [mole(p.x, p.y, ST.PEEKING, 1.6, False) for p in places]}
+    sets = {"without": [], "balls": [a for p in places for a in balls(p)], "new": [mole(p.x, p.y, ST.PEEKING, 1.6, "None") for p in places]}
     got = {k: [] for k in sets}
 
     def show(k):

@@ -172,7 +172,7 @@ def all_gone():
 # ---------------------------------------------------------------- 1) robbed
 
 def s_setup():
-    mole_cdo(ambush_seconds=0.7, catch_seconds=60.0, peek_seconds_min=1.5, peek_seconds_max=2.0)
+    mole_cdo(max_flees=0, ambush_seconds=0.7, catch_seconds=60.0, peek_seconds_min=1.5, peek_seconds_max=2.0)
     for k in (0, 1):
         spawn(k).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
     for g in T.actors(0, unreal.AI_GuardPatrol):
