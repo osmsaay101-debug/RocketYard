@@ -2681,7 +2681,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Ölçüm: 2 oyunculu PIE, 16/16 (`Tools/Tests/test_g75_carry.py`). Yerde 60 parça oyun işlemcisine dört koşuda -0,14 ile +0,36 ms arasında fark yaptı (kare yaklaşık 9 ms); ekran kartı süresi dört koşuda da en çok 0,2 ms değişti.
     - Denenmedi: topraktan çıkan kota taşı, eski vagonu aramak, devrilen vagondan dökülenler, asansörle taşımak, yeni güne geçiş.
 
-- [ ] **G-76** Gümüş, altın ve diğer madenlerin modelleri; yerden alıp cebe atma
+- [ ] **G-76** Gümüş, altın ve diğer madenlerin modelleri; yerden alıp cebe atma — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-76-maden-modelleri
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Content/Art/DailyCave`, `Tools/Blender`, `WorkStations/DailyCave.*`, `Player/COMP_PrisonerStash.*`.
   - **Sorun:** Vagondaki bütün değerli parçalar aynı modeli kullanıyor (`SM_MineCart_Nugget`).
   - **Yapılacak:**
