@@ -19,6 +19,13 @@ void AUnderwaterVolume::BeginPlay()
 {
 	Super::BeginPlay();
 
+	// G-68: the sea box covers the whole island. Things that look for the ground by object type (cash, bars, logs) must
+	// not take it for the ground, so it is no "world" object; overlaps work as before.
+	if (WaterTrigger)
+	{
+		WaterTrigger->SetCollisionObjectType(ECC_Destructible);
+	}
+
 	if (HasAuthority() && WaterTrigger)
 	{
 		WaterTrigger->OnComponentBeginOverlap.AddDynamic(this, &AUnderwaterVolume::OnWaterBeginOverlap);

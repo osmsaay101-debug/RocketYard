@@ -2581,10 +2581,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Kütükler havada kalıyor, vuruş efekti ve kesik çizgileri çok basit, altta menü çıkıyor.
   - **Yapılacak:** Kütük yere otursun. Kesik ve efekt detaylansın. Alttaki menü kalksın, sadece sol tık. Gövdede küçük parıltılı nokta çıksın, oraya vurmak iki vuruş sayılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
-    - [ ] Kesik ve efekt sahne resminde kontrol edildi.
+    - [x] Derleme geçiyor.
+    - [x] Kütükler ana haritadaki kesilebilir ağaçların çevresinde yere değiyor (ölçüm).
+    - [x] Kesik ve efekt sahne resminde kontrol edildi.
     - [ ] Oyunda denendi (kullanıcı): parıltıya vuruş iki sayılıyor, altta menü çıkmıyor.
+  - **Yapılan:** Kütük arama ışını adanın üstündeki deniz kutusuna çarpıyordu; artık gerçek zemine bakıyor (160 ağaç, 2880 kütük yeri: en büyük boşluk 6 cm). Gövde gerçekten oyuluyor, ağaç oradan devrilip kütüğünü bırakıyor. Yonga, kabuk, yaprak, toz ve balta izi eklendi. Ağaçta alttaki menü kalktı. Parıltı ilk vuruşta çıkıyor ve iki vuruş sayılıyor.
+  - ⚠️ Kısmen: oyunda denenmedi (iki oyuncuyla ve FPS dahil). 2880 yerin 4'ünde kütük çalının içinde kalıyor. Eski ağaç testleri (`test_f4_03_trees.py`, `test_g15_work_tactile.py`, `test_g03_tree_3p.py`) güncellenmedi.
 
 - [ ] **G-69** Mağarada kafa ışığı sabit yansın, göz yormasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-69-kafa-isigi
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/CH_Prisoner.cpp`, `Player/COMP_PrisonerTools.*`, `WorkStations/DailyCave.*`.
@@ -2609,10 +2611,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Koğuşun arka deliğine yakın duvarda dışarı çıkan, eğilerek geçilen bir delik.
     3. Delik [E] ile örtülür ve açılır; örtülüyken geçilmez. Durumu sunucu tutar, herkes aynı hâli görür.
   - **Bitti sayılır:**
-    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
-    - [ ] Duvarlar, dikenli tel ve delik (açık ve örtülü) motordan alınan resimlerde düzgün; duvarda boşluk ve havada duran parça yok; kare süresi önce ve sonra ölçüldü.
-    - [ ] Delikten eğilerek dışarı çıkılabildiği, başka yerden çıkılamadığı çarpışma ölçümüyle doğrulandı.
+    - [x] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [x] Duvarlar, dikenli tel ve delik (açık ve örtülü) motordan alınan resimlerde düzgün; duvarda boşluk ve havada duran parça yok; kare süresi önce ve sonra ölçüldü.
+    - [x] Delikten eğilerek dışarı çıkılabildiği, başka yerden çıkılamadığı çarpışma ölçümüyle doğrulandı.
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:** (2026-12-23) 45 tel örgü parçası kalktı. Aynı çizgide 4,1 m duvar, telle birlikte 5 m: tahta kalıp izli beton, demiri görünen kırıklar, dikişli çatlak, sıva yaması, saç yama, boru ve pano, babalar, harpuşta, eğik kollarda 5 sıra dikenli tel ve jiletli rulo. Delik güney duvarında, koğuşun arka deliğinin 3,3 m yanında (12482, −18550); önünde iki parça oluklu sac durur, [E] ile iki yandan da kenara çekilir ve geri konur (`ADormWallSheet`, posterin sunucu kuralları). Duvarda benzer saç yamalar da var, delik onların arasında kaybolur. Resim: `docs/img/g70/duvar.jpg`.
+  - **Ölçüm:** 25 cm ızgarada yürüyen eğilmiş gövde bahçeden, köprü kapısı hariç, delik kapalıyken duvarın dışında 0 noktaya, açıkken 24.812 noktaya ulaştı. Delikten ayakta geçilmiyor. Kare süresi (1080p, 8 görünüş, ikişer ölçümün iyisi) 6,77 → 6,96 ms. Harita betiği yeniden çalıştırılabilir: `Tools/UE5/place_dorm_wall_g70.py`.
+  - ⚠️ Kısmen: oyunda host ve misafirle denenmedi (sacın hareketi, sesi, [E] yazısı ve geçiş); bunu kullanıcı deneyecek.
+
+- [ ] **G-71** Ağaç parıltısı ilk vurulan yerin yanında dursun, kesikten uzaklaşmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-71-parilti-yakin
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`.
+  - **Sorun:** (2026-12-23, kullanıcı) Parıltı ilk vurulan yerden çok uzağa kayıyor.
+  - **Yapılacak:** Parıltı ilk vurulan yerin yakınında çıksın, vuruldukça kesiğin dibinde kısa mesafelerle yer değiştirsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Parıltının ilk kesiğe uzaklığı ana haritadaki ağaçlarda ölçüldü.
+    - [ ] Oyunda denendi (kullanıcı).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

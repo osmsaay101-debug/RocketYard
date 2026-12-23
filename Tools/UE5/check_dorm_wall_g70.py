@@ -84,6 +84,15 @@ def walk():
     for off in (-20, -10, 0, 10, 20):                                             # straight through the hole
         r = [bool(SL.capsule_trace_single_by_profile(W, V(H.x + off, H.y + 95, H.z + h + 8), V(H.x + off, H.y - 110, H.z + h + 8), rad, h, "Pawn", False, none, no, True)) for h in (half, 90.0)]
         say("   through %+d cm: crouched %s, standing %s" % (off, *("blocked" if q else "free" for q in r)))
+    # the real actor of the game, as the server puts it there (it starts covered)
+    T = hole.get_actor_transform()
+    sheet = EAS.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.DormWallSheet"), unreal.MathLibrary.transform_location(T, V(-75, 15, 0)), unreal.Rotator(0, 0, hole.get_actor_rotation().yaw + 90))
+    m = sheet.get_component_by_class(unreal.StaticMeshComponent)
+    o, e = sheet.get_actor_bounds(False)
+    say("sheet %s, middle %s, half size %s" % (m.static_mesh.get_name() if m.static_mesh else "WITHOUT MESH", [round(q) for q in o.to_tuple()], [round(q) for q in e.to_tuple()]))
+    for a, b in ((95, -110), (-110, 95)):
+        say("   covered, from y %+d: %s" % (a, "blocked" if SL.capsule_trace_single_by_profile(W, V(H.x, H.y + a, H.z + half + 8), V(H.x, H.y + b, H.z + half + 8), rad, half, "Pawn", False, none, no, True) else "FREE"))
+    EAS.destroy_actor(sheet)
 
 
 VIEWS = {

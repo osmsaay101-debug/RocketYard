@@ -73,10 +73,10 @@ public:
 	void Server_UpgradeTool(int32 ToolIndex);
 
 	/** G-18, owning client: what the mini-game HUD shows for a tool job that runs without a tactile station
-	 *  (fishing, mining an ore node, chopping a tree). Reads replicated / local state only. False: no tool job. */
+	 *  (fishing, mining an ore node). Reads replicated / local state only. False: no tool job. */
 	bool GetToolHudState(FRYTactileHudState& Out) const;
 
-	/** G-18 (owning client): one of this prisoner's tool blows landed on Target (an ore node or a tree); Kind and Streak
+	/** G-18 (owning client): one of this prisoner's tool blows landed on Target (an ore node); Kind and Streak
 	 *  as the target's hit FX tells them. Cosmetic only: the HUD reads it, nothing is decided from it. */
 	void NoteLocalToolHit(AActor* Target, uint8 Kind, uint8 Streak);
 
@@ -270,7 +270,7 @@ private:
 	bool bChargingCast = false;
 	float CastChargeAlpha = 0.f;
 	float ReelSpinAngle = 0.f;
-	// G-18 (owning client): the last ore node / tree this prisoner's blow landed on, for the mini-game HUD
+	// G-18 (owning client): the last ore node this prisoner's blow landed on, for the mini-game HUD
 	TWeakObjectPtr<AActor> HudToolTarget;
 	double HudToolHitTime = -100.0;
 	uint8 HudToolHitKind = 0;
