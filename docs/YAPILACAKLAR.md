@@ -2567,6 +2567,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (kullanıcı).
   - ⚠️ Kısmen: oyunda denenmedi, kare hızı ölçülmedi.
 
+- [ ] **G-67** Oyuna ilk giren oyuncu Zargana olsun — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-67-zargana-ilk
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PS_Prisoner.h`, `UI/CharacterPreviewStage.cpp`.
+  - **Sorun:** (2026-12-23, kullanıcı) Tek kişi girince görünüm rastgele geliyor.
+  - **Yapılacak:** Odada başka kimse yokken giren oyuncu Zargana ile başlar, eski kayıtta başka görünüm yazsa bile. Sonradan girenler boştaki görünümü alır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (kullanıcı): tek kişi yeni oyun, kayıtlı oyun, ikinci oyuncu.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
