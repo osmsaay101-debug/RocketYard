@@ -364,6 +364,14 @@ void APC_PrisonerController_K2::Client_OpenRocketLaunchConfirm_Implementation(AR
 	}
 }
 
+void APC_PrisonerController_K2::Client_OpenPickBench_Implementation()
+{
+	if (IsLocalController() && ActiveHUD && !IsWindowOpen())
+	{
+		ActiveHUD->OpenPickBench();
+	}
+}
+
 void APC_PrisonerController_K2::Client_OpenMiniGame_Implementation(APrisonMiniGameActor* Source)
 {
 	if (!IsLocalController() || !Source)

@@ -20,6 +20,8 @@ struct FToolUpgradeRow : public FTableRowBase
 
 	/** Paid with the player's own money */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 Price = 0;
+	/** G-72: how much wider than at the first level the pick digs in the mine at this level (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float DigWider = 0.f;
 };
 
 /**
@@ -134,6 +136,8 @@ public:
 	int32 GetToolLevel(int32 ToolIndex) const;
 	/** G-77: what the step from this level to the next costs (DT_ToolUpgrades); 0 = there is no next step */
 	static int32 GetUpgradePrice(int32 CurrentLevel);
+	/** G-72: FToolUpgradeRow::DigWider of this pick level; 0 at the first */
+	static float GetDigWider(int32 Level);
 	/** The player's own money is enough for the next level of this tool */
 	bool CanAffordToolUpgrade(int32 ToolIndex) const;
 	UStaticMesh* GetToolPreviewMesh(int32 ToolIndex, UStaticMesh*& OutOptionalReelMesh) const;

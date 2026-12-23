@@ -114,6 +114,11 @@ void APC_PrisonerController::Client_OpenRocketLaunchConfirm_Implementation(ARock
 	// The screen lives in the K2 controller
 }
 
+void APC_PrisonerController::Client_OpenPickBench_Implementation()
+{
+	// The screen lives in the K2 controller
+}
+
 void APC_PrisonerController::Server_ConfirmRocketLaunch_Implementation(ARocketSiteBase* RocketSite)
 {
 	if (RocketSite)
