@@ -54,6 +54,9 @@ public:
 
 	void RefillFull();
 
+	/** G-100: server; a drink gives some energy back */
+	void AddStamina(float Amount);
+
 	/** F5-06: a work penalty (a rushed axe swing); server side. Returns how much was taken. */
 	float DrainStamina(float Amount);
 

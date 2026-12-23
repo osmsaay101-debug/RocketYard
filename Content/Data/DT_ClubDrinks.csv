@@ -1,0 +1,5 @@
+Name,DisplayName,Price,Sips,EnergyPerSip,BurpChance,bFizzy,Mesh,Liquid,LiquidBottom,GripHeight
+Soda,"Soda",8,4,15,0.6,True,"/Script/Engine.StaticMesh'/Game/Art/Ships/Club/SM_Club_Drink_Soda.SM_Club_Drink_Soda'",None,0,7
+Salgam,"Şalgam",6,4,12,0.15,False,"/Script/Engine.StaticMesh'/Game/Art/Ships/Club/SM_Club_Drink_Salgam.SM_Club_Drink_Salgam'","/Script/Engine.StaticMesh'/Game/Art/Ships/Club/SM_Club_Drink_Salgam_Liquid.SM_Club_Drink_Salgam_Liquid'",1,7
+Ayran,"Ayran",5,3,14,0.1,False,"/Script/Engine.StaticMesh'/Game/Art/Ships/Club/SM_Club_Drink_Ayran.SM_Club_Drink_Ayran'",None,0,6
+Limonata,"Limonata",7,4,13,0.05,False,"/Script/Engine.StaticMesh'/Game/Art/Ships/Club/SM_Club_Drink_Limonata.SM_Club_Drink_Limonata'","/Script/Engine.StaticMesh'/Game/Art/Ships/Club/SM_Club_Drink_Limonata_Liquid.SM_Club_Drink_Limonata_Liquid'",1,7

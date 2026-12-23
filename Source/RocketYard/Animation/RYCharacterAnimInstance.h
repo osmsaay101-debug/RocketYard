@@ -145,6 +145,9 @@ enum class ERYAnimState : uint8
 	LieBed,
 	/** G-08: at the card table */
 	SitCards,
+	/** G-100: on a sofa, on a bar stool */
+	SitSofa,
+	SitBar,
 	/** G-73: leaning on the mine cart, both hands on its edge */
 	Push,
 	Count UMETA(Hidden)
@@ -290,6 +293,12 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip SitCards;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitSofa;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitBar;
 
 	/** G-73: one cycle of driving steps, and braced against something that does not move. Made for hands on PushReference; empty = no push pose */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")

@@ -89,6 +89,18 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_UseSeatPaper();
 
+	/** G-100: throws money at who dances on the club ship. The client says only that he throws: a sitting guest's view does not reach the server */
+	UFUNCTION(Server, Reliable)
+	void Server_ClubToss();
+
+	/** G-100: takes the drink with this number from the club ship's counter */
+	UFUNCTION(Server, Reliable)
+	void Server_ClubBuy(uint8 Kind);
+
+	/** G-100: a sip from the glass in his hand, or puts it down */
+	UFUNCTION(Server, Reliable)
+	void Server_ClubSip(bool bPutDown);
+
 	/** G-52: uses the carried find, flushes, or sits down on the golden toilet */
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);

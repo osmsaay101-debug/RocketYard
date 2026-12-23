@@ -6,6 +6,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
+#include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
@@ -97,6 +98,14 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			{
 				RawPrompt = ARocketChair::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()));
 				bShowPrompt = !RawPrompt.IsEmpty();
+			}
+
+			// G-100: the club ship: money for the stage, drinks, seats
+			if (!bShowPrompt && !bIsInventoryOpen)
+			{
+				RawPrompt = AClubStage::HandsPrompt(Cast<ACH_Prisoner>(PC->GetPawn()), MatProgress);
+				bShowPrompt = !RawPrompt.IsEmpty();
+				bForceBarOnly = bForceBarOnly || (bShowPrompt && MatProgress > 0.f);
 			}
 
 			// G-47: on a dorm bed or toilet

@@ -1,6 +1,7 @@
 #include "Player/COMP_PrisonerTools.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
+#include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 
@@ -674,6 +675,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	{
 		return; // G-52: a find in the hands, or the golden toilet
 	}
+	if (AClubStage::HandleClick(Prisoner()))
+	{
+		return; // G-100: a sip
+	}
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(true); // G-83, G-84
@@ -1086,6 +1091,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	if (NewSlot != 0 && ADormFixture::SatOn(Prisoner()))
 	{
 		return; // G-47: no tools in bed
+	}
+	if (NewSlot != 0 && AClubStage::SatOn(Prisoner()))
+	{
+		return; // G-100: nor on the club ship's sofas
 	}
 	if (const UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(NewSlot))
 	{

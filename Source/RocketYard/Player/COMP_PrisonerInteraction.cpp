@@ -23,6 +23,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
+#include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
 #include "Activities/PistiTable.h"
 #include "TimerManager.h"
@@ -98,6 +99,10 @@ void UCOMP_PrisonerInteraction::HandleInteract()
 		Server_UseRocketButton(); // G-53
 		return;
 	}
+	if (AClubStage::HandleUseKey(Prisoner()))
+	{
+		return; // G-100: money for the stage, a drink
+	}
 	ERYUse Use;
 	if (!FindUse(Use) && CanPlayBall() && !IsWindowOpen() && (GetHeldBall() || (!Prisoner()->GetCarriedActor() && FindBallForKey())))
 	{
@@ -129,7 +134,7 @@ bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
 	{
 		return true;
 	}
-	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P))
+	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P))
 	{
 		OutUse = ERYUse::Ride;
 		return true;
@@ -226,6 +231,36 @@ void UCOMP_PrisonerInteraction::Server_LeaveDormSeat_Implementation()
 	else if (const ARocketChair* Chair = ARocketChair::SatOn(Prisoner()); Chair && Chair->GetSite() && !Prisoner()->bIsTased)
 	{
 		Chair->GetSite()->LeaveRocketSeat(Cast<APC_PrisonerController>(Prisoner()->GetController())); // G-53
+	}
+	else if (AClubStage* Club = AClubStage::SatOn(Prisoner()); Club && !Prisoner()->bIsTased)
+	{
+		Club->StandUp(Prisoner()); // G-100
+	}
+}
+
+// G-100. Who, how far and how often are answered in AClubStage: it is always the owner of this component, the server measures the
+// distance from the eyes it has for him, and one clock per prisoner holds back fast calls.
+void UCOMP_PrisonerInteraction::Server_ClubToss_Implementation()
+{
+	if (AClubStage* Club = AClubStage::Get(this))
+	{
+		Club->ServerToss(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_ClubBuy_Implementation(uint8 Kind)
+{
+	if (AClubStage* Club = AClubStage::Get(this))
+	{
+		Club->ServerBuy(Prisoner(), Kind);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_ClubSip_Implementation(bool bPutDown)
+{
+	if (AClubStage* Club = AClubStage::Get(this))
+	{
+		bPutDown ? Club->ServerPutDown(Prisoner()) : Club->ServerSip(Prisoner());
 	}
 }
 
@@ -589,6 +624,12 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	{
 		// G-47: on a bed or a toilet: get up. The paper roll comes through Server_UseSeatPaper (G-56)
 		IInteractableInterface::Execute_Interact(Seat, Prisoner()->GetController());
+		return;
+	}
+
+	if (AClubStage* Club = AClubStage::SatOn(Prisoner()))
+	{
+		Club->StandUp(Prisoner()); // G-100
 		return;
 	}
 

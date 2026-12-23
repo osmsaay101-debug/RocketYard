@@ -1,6 +1,7 @@
 #include "Player/CH_Prisoner.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
+#include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
 #include "Activities/PistiTable.h"
 #include "Escape/RocketChair.h"
@@ -328,10 +329,11 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		const ADormFixture* Fixture = ADormFixture::SatOn(this);
 		const bool bInTuktuk = ATuktuk::RiddenBy(this) != nullptr; // G-79: below its roof
 		const bool bAtCards = APistiTable::SatOn(this) != nullptr; // G-08
-		if ((Fixture || bInTuktuk || bAtCards) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		const bool bAtClub = AClubStage::SatOn(this) != nullptr; // G-100
+		if ((Fixture || bInTuktuk || bAtCards || bAtClub) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
 		{
 			bDormEye = true;
-			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtCards ? APistiTable::GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
+			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : bAtCards ? APistiTable::GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
 	}
@@ -342,7 +344,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !APistiTable::SatOn(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !APistiTable::SatOn(this) && !AClubStage::SatOn(this) && TaseCameraAlpha < 0.01f)
 	{
 		bDormEye = false;
 		if (FirstPersonCamera)
@@ -433,9 +435,9 @@ void ACH_Prisoner::Jump()
 		InteractionComponent->Server_LeaveTuktuk(); // G-79
 		return;
 	}
-	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this))
+	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this))
 	{
-		InteractionComponent->Server_LeaveDormSeat(); // G-47, G-53
+		InteractionComponent->Server_LeaveDormSeat(); // G-47, G-53, G-100
 		return;
 	}
 	if (IsAdminFlying() || bIsTased)
