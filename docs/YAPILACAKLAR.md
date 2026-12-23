@@ -2601,6 +2601,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Lamba aynı olduğu için dışarıda da 5 metreden yakın yerler eskisinden daha yumuşak aydınlanır.
     - Ölçüm: `Tools/UE5/measure_headlamp_g69.py` (`old=1` eski hâli çizer). Resim: `docs/img/g69/once_sonra.jpg`.
 
+- [ ] **G-70** Koğuş adası: teller yerine dikenli telli beton duvar, koğuş deliğine yakın gizlenebilen duvar deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-70-beton-duvar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main` (yalnız `Dorm_Fence_*`), `Content/Art/DormIsland`, `Tools/Blender/*_g70.py`, `Tools/UE5/*_g70.py`, `Source/RocketYard/AI_And_Events` (duvar deliği), `Activities/DormFixture.cpp` (yerleştirme).
+  - **Sorun:** (2026-12-23, kullanıcı) "koğuş adasındaki tellerin boşluğunun yerini değiştiricez. Önce mevcut telleri kaldır, teller yerine beton duvarlar olucak koğuştaki detaylılık ile. Sonra koğuştaki deliğe yakın bir yerde bu duvarın dışına bir delik olucak ama koğuş deliğindeki gibi bir şey ile kapatılıp gizlenebilecek. Beton duvarlar biraz yüksek olsun, üstünde de dikenli teller olsun, beton olduğu için üstüne güzel detaylar ekle".
+  - **Yapılacak:**
+    1. Tel örgü ve içindeki boşluk haritadan kalkar; aynı çizgide daha yüksek beton duvar, üstünde dikenli tel, koğuş binasının detay düzeyinde.
+    2. Koğuşun arka deliğine yakın duvarda dışarı çıkan, eğilerek geçilen bir delik.
+    3. Delik [E] ile örtülür ve açılır; örtülüyken geçilmez. Durumu sunucu tutar, herkes aynı hâli görür.
+  - **Bitti sayılır:**
+    - [ ] Editör modülü derleniyor, `UnrealEditor-RocketYard.dll` yeniden derlenip commitlendi.
+    - [ ] Duvarlar, dikenli tel ve delik (açık ve örtülü) motordan alınan resimlerde düzgün; duvarda boşluk ve havada duran parça yok; kare süresi önce ve sonra ölçüldü.
+    - [ ] Delikten eğilerek dışarı çıkılabildiği, başka yerden çıkılamadığı çarpışma ölçümüyle doğrulandı.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
