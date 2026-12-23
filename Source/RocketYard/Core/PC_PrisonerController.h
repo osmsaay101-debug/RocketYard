@@ -9,7 +9,6 @@
 
 class APlayerState;
 class AWorkNodeBase;
-class APirateBoatBase;
 class ABlackMarketShipBase;
 class ARocketSiteBase;
 class APrisonMiniGameActor;
@@ -28,11 +27,9 @@ public:
 	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
 	void Client_OpenContrabandChoiceUI(int32 OfferId, const FInventoryItemData& FoundItem);
 
-	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
-	void Client_OpenPirateHaggleUI(AActor* PirateBoatActor, int32 BaseOffer);
-
-	UFUNCTION(Client, Reliable, BlueprintCallable, Category = "RocketYard|UI")
-	void Client_OpenBlackMarketUI(AActor* MarketShipActor);
+	/** G-98: the window of the black market or of a night boat */
+	UFUNCTION(Client, Reliable, Category = "RocketYard|UI")
+	void Client_OpenTradeUI(AActor* Ship);
 
 	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
 	void Client_OpenRocketAssemblyUI(ARocketSiteBase* RocketSite);
@@ -82,12 +79,9 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Gameplay")
 	void Server_CancelWorkNode(AWorkNodeBase* WorkNode);
 
+	/** G-98: Quantity pieces for Asked each. Only what he wants: the server knows the price and rolls the dice (UCOMP_Trader) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
-	void Server_SellToNightBoat(APirateBoatBase* BoatActor, bool bSendToSharedVault, float RequestedMarkupPercent);
-
-	/** F5-03: sells only the chosen stash items (the server checks them against the stash) */
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Trade")
-	void Server_SellItemsToNightBoat(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>& Lines, bool bSendToSharedVault, float RequestedMarkupPercent);
+	void Server_OfferSale(AActor* Ship, FName ItemId, int32 Quantity, int32 Asked, bool bToVault);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|BlackMarket")
 	void Server_BuyBlackMarketItem(ABlackMarketShipBase* MarketShip, FName ItemId, bool bUseSharedVault);
@@ -103,12 +97,6 @@ public:
 	void BP_OnOpenContrabandChoiceUI(int32 OfferId, const FInventoryItemData& FoundItem);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
-	void BP_OnOpenPirateHaggleUI(AActor* PirateBoatActor, int32 BaseOffer);
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
-	void BP_OnOpenBlackMarketUI(AActor* MarketShipActor);
-
-	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|UI")
 	void BP_OnShowStatusMessage(const FText& Message);
 
 	UFUNCTION(BlueprintImplementableEvent, Category = "RocketYard|Escape")
@@ -116,10 +104,10 @@ public:
 
 protected:
 	/** F5-03: last sale request time on the server, so a modified client cannot spam haggles */
-	double LastBoatSaleTime = -1000.0;
+	double LastSaleTime = -1000.0;
 
-	/** Shared checks and the result message of both sale RPCs */
-	void HandleBoatSale(APirateBoatBase* BoatActor, const TArray<FBoatSaleLine>* Lines, bool bSendToSharedVault, float RequestedMarkupPercent);
+	/** This prisoner is aboard the trader's ship and within 5 m of him (measured by the server) */
+	bool IsAtTrader(const AActor* Ship) const;
 
 	void ResolveContrabandFindInternal(const FInventoryItemData& Item, bool bHandOverToGuard, bool bTimedOut);
 	void ExpirePendingContrabandFinds();

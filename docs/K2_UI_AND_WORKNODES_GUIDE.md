@@ -8,7 +8,7 @@ Bu rehber; `feat/k2-prototype-ui-minigames` dalında eklenen tüm Kişi 2 C++ ta
 
 `Tools/K2_UE5_Setup.py` scripti UE 5.8'de çalıştırıldığında şunları **tek seferde otomatik üretir**:
 1. `/Game/Data/` altında 4 DataTable (`DT_DailyQuotas`, `DT_NightBoats`, `DT_BlackMarket`, `DT_RocketParts`)
-2. `/Game/UI/` altında 9 Widget Blueprint (`WBP_MainMenu`, `WBP_MainHUD`, `WBP_ChoicePrompt`, `WBP_DetectorMiniGame`, `WBP_WorkMiniGame`, `WBP_NightBoatTrade`, `WBP_BlackMarket`, `WBP_RocketAssembly`, `WBP_MatchEnd`)
+2. `/Game/UI/` altında 7 Widget Blueprint (`WBP_MainMenu`, `WBP_MainHUD`, `WBP_ChoicePrompt`, `WBP_DetectorMiniGame`, `WBP_WorkMiniGame`, `WBP_RocketAssembly`, `WBP_MatchEnd`)
 3. `/Game/Blueprints/WorkStations/` altında `BP_WorkNode_Base` ve 4 iş istasyonu (`BP_WoodNode`, `BP_MineRock`, `BP_FarmPlot`, `BP_FishingSpot`)
 
 ---
@@ -34,14 +34,11 @@ Bu rehber; `feat/k2-prototype-ui-minigames` dalında eklenen tüm Kişi 2 C++ ta
 ### E) `WBP_WorkMiniGame` → Parent: `UWBP_WorkMiniGameBase` (Faz 2 — 4 İş Kolu)
 - `Bar_TimingNeedle` (`UProgressBar`), `Txt_JobTitle`, `Txt_HitsProgress` (`UTextBlock`), `Btn_ActionHit` (`UButton`, `[Space]`/`[E]`)
 
-### F) `WBP_NightBoatTrade` → Parent: `UWBP_NightBoatTradeBase` (Faz 3 — Gece Teknesi & Kasa/Cep)
-- `Txt_BoatName`, `Txt_PriceComparison`, `Txt_PersonalCash`, `Txt_SharedVault` (`UTextBlock`)
-- `Btn_DepositHalfToVault`, `Btn_DepositAllToVault`, `Btn_Close` (`UButton`)
-- `NightBoatsDataTable` özelliğine `DT_NightBoats` atanınca 4 teknenin fiyat karşılaştırmasını gösterir.
-
-### G) `WBP_BlackMarket` → Parent: `UWBP_BlackMarketBase` (Faz 4 — Bağımsız Kara Borsa Teknesi)
-- `Txt_MarketHeader`, `Txt_CatalogSummary`, `Txt_Balances` (`UTextBlock`), `Btn_Close` (`UButton`)
-- `BlackMarketDataTable` özelliğine `DT_BlackMarket` atanınca roket parçaları ve kaçak ekipmanları listeler (`BP_OnCatalogLoaded` event'ini tetikler).
+### F) ve G) `UWBP_TradeWindow` (G-98): Kara Borsa ve gece tekneleri, tek C++ penceresi (blueprint'i yok)
+- Kara Borsa'da ALIŞ ve SATIŞ sekmeleri, gece teknelerinde yalnız SATIŞ. Yerleşim `WBP_TradeWindow_Layout.cpp`, davranış `WBP_TradeWindow.cpp`.
+- Ürünler 3D: `ATradeGoodsStage` hepsinin tek resmini çeker, kartlar `M_UI_TradeGoods` ile kendi parçalarını gösterir.
+- Fiyatlar, alıcılar ve modeller `DT_TradeGoods`, pazarlık sayıları `DT_Haggle` (CSV'leri `Content/Data`, aktaran script `Tools/UE5/import_trade_tables_g98.py`).
+- Satışta istemci yalnız istenen fiyatı yollar (`Server_OfferSale`); kararı ve sabrı sunucuda `UCOMP_Trader` tutar.
 
 ### H) `WBP_RocketAssembly` → Parent: `UWBP_RocketAssemblyBase` (Faz 5 — Roket Montaj & Koltuklar)
 - `Txt_StageTitle`, `Txt_SeatStatus`, `Txt_LaunchCountdown` (`UTextBlock`), `Bar_AssemblyProgress` (`UProgressBar`)
@@ -59,7 +56,5 @@ Bu rehber; `feat/k2-prototype-ui-minigames` dalında eklenen tüm Kişi 2 C++ ta
 `PC_PrisonerController_K2` alt sınıfı içinde şu event'ler ilgili `WBP_*` widget'larını açar:
 1. `BP_OnOpenContrabandChoiceUI(FoundItem)` → `OpenChoicePrompt(FoundItem)`
 2. `BP_OnOpenDetectorMiniGame()` → `OpenDetectorMiniGame()`
-3. `BP_OnOpenPirateHaggleUI(PirateBoatActor, BaseOffer)` → `OpenNightBoatTrade(PirateBoatActor, BaseOffer)`
-4. `BP_OnOpenBlackMarketUI(MarketShipActor)` → `OpenBlackMarket(MarketShipActor)`
-5. `BP_OnShowStatusMessage(Message)` → `ShowHUDToast(Message)`
-6. `BP_OnMatchEnded(bEscaped, Reason)` → `OpenMatchEndScreen(bEscaped, Reason)`
+3. `BP_OnShowStatusMessage(Message)` → `ShowHUDToast(Message)`
+4. `BP_OnMatchEnded(bEscaped, Reason)` → `OpenMatchEndScreen(bEscaped, Reason)`

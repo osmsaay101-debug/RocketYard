@@ -137,9 +137,6 @@ struct ROCKETYARD_API FNightBoatRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	FText BoatDisplayName;
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	TMap<FName, int32> ItemBuyPrices;
-
 	/** F5-02: relative chance of this row being the night's boat (0 = never). A row with no BoatId is "no boat tonight". */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	float SpawnWeight = 1.f;

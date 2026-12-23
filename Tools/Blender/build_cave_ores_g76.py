@@ -330,4 +330,5 @@ def main():
         pictures([ob for _, ob in made])
 
 
-main()
+if __name__ == "__main__":
+    main()

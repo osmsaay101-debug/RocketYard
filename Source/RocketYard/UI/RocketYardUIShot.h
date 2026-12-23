@@ -23,6 +23,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
 	static bool CaptureUpgradeScreen(UObject* WorldContextObject, int32 ToolIdx, int32 Level, const FString& OutDir, const FString& FileName);
 
+	/** G-98: the trade window of this buyer (a BoatId, or None = the black market) with this pocket (ItemId, how many); Asked = the
+	 *  price typed in, 0 = none. bBuying: the counter of the black market */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))
+	static bool CaptureTradeWindow(UObject* WorldContextObject, FName Buyer, bool bBuying, const TMap<FName, int32>& Pocket, FName Chosen, int32 Asked,
+		const FString& OutDir, const FString& FileName);
+
 	/** G-93: a screen in a chosen state: widgets shown or hidden and texts written by their names, notices up
 	 *  ("2|text": severity and text; HUD only). ClassPath: a widget class, native or blueprint */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UIShot", meta = (WorldContext = "WorldContextObject"))

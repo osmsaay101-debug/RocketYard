@@ -1,6 +1,7 @@
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/DockNpc.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
+#include "AI_And_Events/COMP_Trader.h"
 #include "Components/BoxComponent.h"
 #include "Components/PointLightComponent.h"
 #include "Components/SkeletalMeshComponent.h"
@@ -10,6 +11,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
 #include "Core/RYLookTypes.h"
+#include "Core/RYTrade.h"
 #include "Escape/RocketSiteBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -57,6 +59,8 @@ ABlackMarketShipBase::ABlackMarketShipBase()
 	RootComponent = Root;
 
 	Voyage = CreateDefaultSubobject<UCOMP_BoatVoyage>(TEXT("Voyage"));
+	Trader = CreateDefaultSubobject<UCOMP_Trader>(TEXT("Trader"));
+	Trader->BuyerId = FRYTrade::BlackMarket;
 
 	StallMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("StallMesh"));
 	StallMesh->SetupAttachment(Root);
@@ -198,6 +202,7 @@ void ABlackMarketShipBase::SetDocked(bool bNewDocked)
 
 void ABlackMarketShipBase::OnRep_IsDocked()
 {
+	Trader->SetOpen(bIsDocked);
 	UpdateStall();
 }
 
@@ -219,7 +224,7 @@ void ABlackMarketShipBase::Interact_Implementation(AController* Interactor)
 		}
 		else if (bIsDocked)
 		{
-			PC->Client_OpenBlackMarketUI(this);
+			PC->Client_OpenTradeUI(this);
 		}
 		else if (Voyage->GetVoyageState() == EBoatVoyageState::Arriving)
 		{
