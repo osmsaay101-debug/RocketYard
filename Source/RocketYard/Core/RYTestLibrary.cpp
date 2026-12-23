@@ -11,7 +11,9 @@
 #include "TimerManager.h"
 #include "Misc/OutputDeviceNull.h"
 #include "Blueprint/UserWidget.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
+#include "Core/PS_Prisoner.h"
 #include "GameFramework/GameStateBase.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_Stamina.h"
@@ -315,6 +317,52 @@ void URYTestLibrary::TraceRegion(const FString& Name, bool bBegin)
 	{
 		TRACE_END_REGION(*Name);
 	}
+#endif
+}
+
+FRYPrisonerRecord URYTestLibrary::RestoreOldBagForTest(ACH_Prisoner* Prisoner, const TArray<FInventoryItemData>& Basket, const TArray<FInventoryItemData>& Stash)
+{
+	FRYPrisonerRecord Now;
+#if !UE_BUILD_SHIPPING
+	APS_Prisoner* PS = Prisoner && Prisoner->HasAuthority() ? Prisoner->GetPlayerState<APS_Prisoner>() : nullptr;
+	AGM_PrisonIsland* GM = PS ? Prisoner->GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
+	if (GM)
+	{
+		FRYPrisonerRecord Old = PS->BuildRecord(Prisoner->GetStashComponent());
+		Old.LegalBasket = Basket;
+		Old.SecretStash = Stash;
+		PS->SetPendingRecord(Old);
+		GM->RestorePrisoner(Prisoner);
+		Now = PS->BuildRecord(Prisoner->GetStashComponent());
+	}
+#endif
+	return Now;
+}
+
+void URYTestLibrary::DragOn(UUserWidget* Target, UWidget* From, UWidget* To)
+{
+#if !UE_BUILD_SHIPPING
+	UWorld* World = Target && From ? Target->GetWorld() : nullptr;
+	if (!World)
+	{
+		return;
+	}
+	const auto Middle = [](const UWidget* Of) { return FVector2D(Of->GetCachedGeometry().LocalToAbsolute(Of->GetCachedGeometry().GetLocalSize() * 0.5f)); };
+	const FVector2D A = Middle(From);
+	const FVector2D B = To ? Middle(To) : FVector2D(Target->GetCachedGeometry().LocalToAbsolute(FVector2D(4.0, 4.0)));
+	RunLater(World, 0.f, [WeakTarget = TWeakObjectPtr<UUserWidget>(Target), A, B]()
+	{
+		if (UUserWidget* Widget = WeakTarget.Get())
+		{
+			const TSharedRef<SWidget> Slate = Widget->TakeWidget();
+			const FGeometry Where = Slate->GetCachedGeometry();
+			const FModifierKeysState NoKeys;
+			const TSet<FKey> Held = { EKeys::LeftMouseButton };
+			Slate->OnPreviewMouseButtonDown(Where, FPointerEvent(0, A, A, Held, EKeys::LeftMouseButton, 0.f, NoKeys));
+			Slate->OnMouseMove(Where, FPointerEvent(0, B, A, Held, EKeys::Invalid, 0.f, NoKeys));
+			Slate->OnMouseButtonUp(Where, FPointerEvent(0, B, B, TSet<FKey>(), EKeys::LeftMouseButton, 0.f, NoKeys));
+		}
+	});
 #endif
 }
 

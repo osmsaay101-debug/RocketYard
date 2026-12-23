@@ -289,20 +289,14 @@ void UWBP_MainHUDBase::TrackInventoryChangesForLootPop(UCOMP_PrisonerStash* Stas
 	TMap<FName, int32> CurrentCounts;
 	TMap<FName, FInventoryItemData> SampleItems;
 
-	auto Accumulate = [&](const TArray<FInventoryItemData>& Arr)
+	for (const FInventoryItemData& It : Stash->SecretStash)
 	{
-		for (const FInventoryItemData& It : Arr)
+		CurrentCounts.FindOrAdd(It.ItemId) += FMath::Max(1, It.Quantity);
+		if (!SampleItems.Contains(It.ItemId))
 		{
-			const int32 Qty = FMath::Max(1, It.Quantity);
-			CurrentCounts.FindOrAdd(It.ItemId) += Qty;
-			if (!SampleItems.Contains(It.ItemId))
-			{
-				SampleItems.Add(It.ItemId, It);
-			}
+			SampleItems.Add(It.ItemId, It);
 		}
-	};
-	Accumulate(Stash->LegalBasket);
-	Accumulate(Stash->SecretStash);
+	}
 
 	if (!bItemTotalsInitialized)
 	{

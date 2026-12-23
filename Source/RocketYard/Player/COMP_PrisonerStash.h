@@ -19,9 +19,7 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
-	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
-	TArray<FInventoryItemData> LegalBasket;
-
+	/** G-77: the belt bag, contraband only (MaxContrabandSlots). Goods are pieces in the world (ACaveOddity::IsGoods) */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Stash")
 	TArray<FInventoryItemData> SecretStash;
 
@@ -81,9 +79,11 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "RocketYard|Events")
 	FOnVoicePitchChanged OnVoicePitchChanged;
 
+	/** Goods: into the hands or before his feet as pieces (G-89) */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
 	void AddLegalItem(const FInventoryItemData& NewItem);
 
+	/** Into the belt bag; when that is full it falls to the ground. Goods never get in (G-77) */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Stash")
 	void AddContrabandItem(const FInventoryItemData& NewItem);
 
@@ -108,7 +108,8 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Underwater")
 	void EquipOxygenTank();
 
-	/** Server: removes up to Count pieces of an item and returns how many were there.
+	/** Server: removes up to Count pieces of an item and returns how many were there. bContraband: from the belt bag, else the goods
+	 *  he holds or that lie round him (GoodsReach).
 	 *  With the admin "all items, unlimited" cheat nothing is removed and Count is returned (G-13). */
 	int32 TakeItem(bool bContraband, FName ItemId, int32 Count);
 
@@ -162,16 +163,12 @@ public:
 	float GetVoicePitchMultiplier() const;
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
-	void Server_MoveOrSplitItem(bool bIsContraband, int32 FromSlot, int32 ToSlot, int32 QuantityToMove);
+	void Server_MoveOrSplitItem(int32 FromSlot, int32 ToSlot, int32 QuantityToMove);
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
-	void Server_DropItemFromSlot(bool bIsContraband, int32 FromSlot, int32 QuantityToDrop);
+	void Server_DropItemFromSlot(int32 FromSlot, int32 QuantityToDrop);
 
-	/** Converts 1 Fish at FromSlot into 1 Tallow (Ic Yagi) + 1 FishMeat (Balik Eti) */
-	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Stash")
-	void Server_GutFishFromSlot(int32 FromSlot);
-
-	/** G-89, server: what comes out of a fish: meat and fat as pieces, now and then a pearl into the hidden pocket */
+	/** G-89, server: what comes out of a fish: meat and fat as pieces, now and then a pearl into the belt bag */
 	void GiveFishInside();
 
 	/** G-89: goods are pieces in the world. From this far (cm) CountItem and TakeItem reach those that lie round the owner */
@@ -180,12 +177,14 @@ public:
 	/** G-76: it would find a place in the bag and not fall to the floor */
 	bool HasRoomFor(const FInventoryItemData& Item) const;
 
-	static constexpr int32 MaxLegalSlots = 12;
-	static constexpr int32 MaxContrabandSlots = 9;
+	/** G-77: the slots of the belt bag. One slot holds any number of the same item */
+	static constexpr int32 MaxContrabandSlots = 5;
 
-	static int32 FindFirstFreeSlotIndex(const TArray<FInventoryItemData>& Items, int32 MaxSlots);
-	static void EnsureValidSlotIndices(TArray<FInventoryItemData>& Items, int32 MaxSlots);
-	const FInventoryItemData* FindItemAtSlot(bool bIsContraband, int32 SlotIndex) const;
+	/** The slots it has right now: more than MaxContrabandSlots only while a save from before G-77 fills them (nothing new gets in) */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stash")
+	int32 GetBagSlots() const { return FMath::Max(MaxContrabandSlots, SecretStash.Num()); }
+
+	const FInventoryItemData* FindItemAtSlot(int32 SlotIndex) const;
 
 protected:
 	UFUNCTION()
@@ -198,8 +197,14 @@ private:
 	/** Inside the ocean volume; air only runs out while the head is below the surface */
 	bool bInWaterVolume = false;
 
+	/** Onto the same item or into a free slot; bEvenWhenFull: what an older save holds is never lost */
+	void PutInBag(const FInventoryItemData& Item, bool bEvenWhenFull);
+
+	/** Every item gets a slot of its own (0 .. GetBagSlots() - 1), those that have one keep it */
+	void EnsureValidSlots();
+
 	/** No free slot left: the item lands at the owner's feet instead of disappearing */
-	void DropOverflow(const FInventoryItemData& Item, bool bContraband);
+	void DropOverflow(const FInventoryItemData& Item);
 
 	void TellOwner(const FString& Message, ENotifySeverity Severity = ENotifySeverity::Info) const;
 };

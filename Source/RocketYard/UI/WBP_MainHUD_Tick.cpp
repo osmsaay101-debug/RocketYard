@@ -448,7 +448,6 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				}
 
 				int32 TotalItems = 0;
-				for (const FInventoryItemData& It : Stash->LegalBasket) { TotalItems += FMath::Max(1, It.Quantity); }
 				for (const FInventoryItemData& It : Stash->SecretStash) { TotalItems += FMath::Max(1, It.Quantity); }
 
 				if (Txt_TabBadgeCount)

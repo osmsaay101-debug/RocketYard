@@ -39,81 +39,12 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 	InvCardRoot = InvOuterStack;
 	FRocketYardUIBuilder::AddToVBox(InvOuterStack, InvPaintedCard, 0.f, HAlign_Center);
 
-	// Top Header: ENVANTER (centered, matching Concept C-2!)
-	UTextBlock* InvTitleTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("InvTitleTxt"), TEXT("ENVANTER"), 22, Col_WarmCream);
+	// Top Header (centered, matching Concept C-2!)
+	UTextBlock* InvTitleTxt = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("InvTitleTxt"), TEXT("BEL CANTASI"), 22, Col_WarmCream);
 	InvTitleTxt->SetJustification(ETextJustify::Center);
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, InvTitleTxt, 8.f, HAlign_Center);
 
-	// --- UPPER SECTION: SEPET / LEGAL (4x3 real painted T_UI_IB_SlotIdle tiles) ---
-	UOverlay* LegalHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("LegalHdrOv"));
-	FRocketYardUIBuilder::AddToVBox(InvMainVBox, LegalHdrOv, 6.f);
-	LegalHdrOv->SetVisibility(ESlateVisibility::Collapsed); // G-89: goods are pieces in the world, the bag holds none
-	UImage* LegalHdrBg = MakeTexImage(WidgetTree, TEXT("LegalHdrBg"), Tex_IB_HeaderSteel, FVector2D(348.f, 36.f));
-	if (UOverlaySlot* S = LegalHdrOv->AddChildToOverlay(LegalHdrBg))
-	{
-		S->SetHorizontalAlignment(HAlign_Fill);
-		S->SetVerticalAlignment(VAlign_Fill);
-	}
-	Txt_LegalHeaderCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_LegalHeaderCount"), TEXT("SEPET / LEGAL"), 15, Col_WarmCream);
-	Txt_LegalHeaderCount->SetJustification(ETextJustify::Center);
-	if (UOverlaySlot* S = LegalHdrOv->AddChildToOverlay(Txt_LegalHeaderCount))
-	{
-		S->SetHorizontalAlignment(HAlign_Center);
-		S->SetVerticalAlignment(VAlign_Center);
-		S->SetPadding(FMargin(0.f, 6.f));
-	}
-
-	UUniformGridPanel* LegalGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("LegalGrid"));
-	LegalGrid->SetSlotPadding(FMargin(4.f));
-	FRocketYardUIBuilder::AddToVBox(InvMainVBox, LegalGrid, 8.f, HAlign_Center);
-	LegalGrid->SetVisibility(ESlateVisibility::Collapsed);
-
-	for (int32 i = 0; i < UCOMP_PrisonerStash::MaxLegalSlots; ++i)
-	{
-		USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("LegalCellSize_%d"), i));
-		CellSize->SetWidthOverride(78.f);
-		CellSize->SetHeightOverride(78.f);
-		LegalGrid->AddChildToUniformGrid(CellSize, i / 4, i % 4);
-
-		UOverlay* CellOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("LegalCellOv_%d"), i));
-		CellSize->AddChild(CellOverlay);
-
-		UImage* CellBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("LegalCellBg_%d"), i), Tex_SlotIdle, FVector2D(78.f, 78.f));
-		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellBg))
-		{
-			S->SetHorizontalAlignment(HAlign_Fill);
-			S->SetVerticalAlignment(VAlign_Fill);
-		}
-
-		UImage* CellIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("LegalCellIcon_%d"), i));
-		CellIcon->SetVisibility(ESlateVisibility::Collapsed);
-		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellIcon))
-		{
-			S->SetHorizontalAlignment(HAlign_Center);
-			S->SetVerticalAlignment(VAlign_Center);
-			S->SetPadding(FMargin(11.f));
-		}
-
-		UTextBlock* CellName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("LegalCellName_%d"), i), TEXT(""), 1, FLinearColor::Transparent);
-		CellName->SetVisibility(ESlateVisibility::Collapsed);
-
-		UTextBlock* CellQty = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("LegalCellQty_%d"), i), TEXT(""), 14, Col_WarmCream);
-		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellQty))
-		{
-			S->SetHorizontalAlignment(HAlign_Right);
-			S->SetVerticalAlignment(VAlign_Bottom);
-			S->SetPadding(FMargin(0.f, 0.f, 8.f, 5.f));
-		}
-
-		FInventorySlotWidgets SlotW;
-		SlotW.RootWidget = CellSize;
-		SlotW.IconImage = CellIcon;
-		SlotW.NameText = CellName;
-		SlotW.QtyText = CellQty;
-		LegalSlots.Add(SlotW);
-	}
-
-	// --- LOWER SECTION: GIZLI ZULA (Crimson Diagonal-Striped Header + 4-col Recessed Maroon Slots) ---
+	// --- KACAK ZULA (Crimson Diagonal-Striped Header + one row of Recessed Maroon Slots) ---
 	UOverlay* SecretHdrOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("SecretHdrOv"));
 	FRocketYardUIBuilder::AddToVBox(InvMainVBox, SecretHdrOv, 6.f);
 	UImage* SecretHdrBg = MakeTexImage(WidgetTree, TEXT("SecretHdrBg"), Tex_IB_HeaderCrimson, FVector2D(348.f, 36.f));
@@ -122,8 +53,9 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetHorizontalAlignment(HAlign_Fill);
 		S->SetVerticalAlignment(VAlign_Fill);
 	}
-	Txt_ContrabandHeaderCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ContrabandHeaderCount"), TEXT("GIZLI ZULA"), 15, Col_WarmCream);
+	Txt_ContrabandHeaderCount = FRocketYardUIBuilder::MakeText(WidgetTree, TEXT("Txt_ContrabandHeaderCount"), TEXT("KACAK ZULA"), 15, Col_WarmCream);
 	Txt_ContrabandHeaderCount->SetJustification(ETextJustify::Center);
+	Txt_ContrabandHeaderCount->SetAutoWrapText(false);
 	if (UOverlaySlot* S = SecretHdrOv->AddChildToOverlay(Txt_ContrabandHeaderCount))
 	{
 		S->SetHorizontalAlignment(HAlign_Center);
@@ -131,53 +63,12 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 		S->SetPadding(FMargin(0.f, 6.f));
 	}
 
-	UUniformGridPanel* ContrabandGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("ContrabandGrid"));
-	ContrabandGrid->SetSlotPadding(FMargin(4.f));
-	FRocketYardUIBuilder::AddToVBox(InvMainVBox, ContrabandGrid, 4.f, HAlign_Center);
-
-	for (int32 i = 0; i < UCOMP_PrisonerStash::MaxContrabandSlots; ++i)
+	BagGrid = WidgetTree->ConstructWidget<UUniformGridPanel>(UUniformGridPanel::StaticClass(), TEXT("ContrabandGrid"));
+	BagGrid->SetSlotPadding(FMargin(4.f));
+	FRocketYardUIBuilder::AddToVBox(InvMainVBox, BagGrid, 4.f, HAlign_Center);
+	while (ContrabandSlots.Num() < UCOMP_PrisonerStash::MaxContrabandSlots)
 	{
-		USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SecretCellSize_%d"), i));
-		CellSize->SetWidthOverride(78.f);
-		CellSize->SetHeightOverride(78.f);
-		ContrabandGrid->AddChildToUniformGrid(CellSize, i / 4, i % 4);
-
-		UOverlay* CellOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("SecretCellOv_%d"), i));
-		CellSize->AddChild(CellOverlay);
-
-		UImage* CellBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("SecretCellBg_%d"), i), Tex_PocketContraband, FVector2D(78.f, 78.f));
-		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellBg))
-		{
-			S->SetHorizontalAlignment(HAlign_Fill);
-			S->SetVerticalAlignment(VAlign_Fill);
-		}
-
-		UImage* CellIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("SecretCellIcon_%d"), i));
-		CellIcon->SetVisibility(ESlateVisibility::Collapsed);
-		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellIcon))
-		{
-			S->SetHorizontalAlignment(HAlign_Center);
-			S->SetVerticalAlignment(VAlign_Center);
-			S->SetPadding(FMargin(11.f));
-		}
-
-		UTextBlock* CellName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellName_%d"), i), TEXT(""), 1, FLinearColor::Transparent);
-		CellName->SetVisibility(ESlateVisibility::Collapsed);
-
-		UTextBlock* CellQty = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellQty_%d"), i), TEXT(""), 14, Col_WarmCream);
-		if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellQty))
-		{
-			S->SetHorizontalAlignment(HAlign_Right);
-			S->SetVerticalAlignment(VAlign_Bottom);
-			S->SetPadding(FMargin(0.f, 0.f, 8.f, 5.f));
-		}
-
-		FInventorySlotWidgets SlotW;
-		SlotW.RootWidget = CellSize;
-		SlotW.IconImage = CellIcon;
-		SlotW.NameText = CellName;
-		SlotW.QtyText = CellQty;
-		ContrabandSlots.Add(SlotW);
+		AddBagCell();
 	}
 
 	// (Clean concept look — no verbose control hint text inside inventory)
@@ -251,6 +142,52 @@ void UWBP_MainHUDBase::BuildLayout_InventoryWindow(UCanvasPanel* Canvas)
 
 }
 
+void UWBP_MainHUDBase::AddBagCell()
+{
+	const int32 i = ContrabandSlots.Num();
+	USizeBox* CellSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), *FString::Printf(TEXT("SecretCellSize_%d"), i));
+	CellSize->SetWidthOverride(78.f);
+	CellSize->SetHeightOverride(78.f);
+	BagGrid->AddChildToUniformGrid(CellSize, i / UCOMP_PrisonerStash::MaxContrabandSlots, i % UCOMP_PrisonerStash::MaxContrabandSlots);
+
+	UOverlay* CellOverlay = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), *FString::Printf(TEXT("SecretCellOv_%d"), i));
+	CellSize->AddChild(CellOverlay);
+
+	UImage* CellBg = MakeTexImage(WidgetTree, *FString::Printf(TEXT("SecretCellBg_%d"), i), Tex_PocketContraband, FVector2D(78.f, 78.f));
+	if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellBg))
+	{
+		S->SetHorizontalAlignment(HAlign_Fill);
+		S->SetVerticalAlignment(VAlign_Fill);
+	}
+
+	UImage* CellIcon = WidgetTree->ConstructWidget<UImage>(UImage::StaticClass(), *FString::Printf(TEXT("SecretCellIcon_%d"), i));
+	CellIcon->SetVisibility(ESlateVisibility::Collapsed);
+	if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellIcon))
+	{
+		S->SetHorizontalAlignment(HAlign_Center);
+		S->SetVerticalAlignment(VAlign_Center);
+		S->SetPadding(FMargin(11.f));
+	}
+
+	UTextBlock* CellName = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellName_%d"), i), TEXT(""), 1, FLinearColor::Transparent);
+	CellName->SetVisibility(ESlateVisibility::Collapsed);
+
+	UTextBlock* CellQty = FRocketYardUIBuilder::MakeText(WidgetTree, *FString::Printf(TEXT("SecretCellQty_%d"), i), TEXT(""), 14, Col_WarmCream);
+	if (UOverlaySlot* S = CellOverlay->AddChildToOverlay(CellQty))
+	{
+		S->SetHorizontalAlignment(HAlign_Right);
+		S->SetVerticalAlignment(VAlign_Bottom);
+		S->SetPadding(FMargin(0.f, 0.f, 8.f, 5.f));
+	}
+
+	FInventorySlotWidgets SlotW;
+	SlotW.RootWidget = CellSize;
+	SlotW.IconImage = CellIcon;
+	SlotW.NameText = CellName;
+	SlotW.QtyText = CellQty;
+	ContrabandSlots.Add(SlotW);
+}
+
 void UWBP_MainHUDBase::BuildLayout_DragGhost(UCanvasPanel* Canvas)
 {
 	// =========================================================================
@@ -293,22 +230,12 @@ void UWBP_MainHUDBase::BuildLayout_DragGhost(UCanvasPanel* Canvas)
 	FRocketYardUIBuilder::AddToVBox(GhostVBox, DragGhostHint, 2.f);
 }
 
-bool UWBP_MainHUDBase::FindSlotUnderScreenPos(const FVector2D& ScreenPos, bool& OutIsContraband, int32& OutSlotIndex) const
+bool UWBP_MainHUDBase::FindSlotUnderScreenPos(const FVector2D& ScreenPos, int32& OutSlotIndex) const
 {
-	for (int32 i = 0; i < LegalSlots.Num(); ++i)
-	{
-		if (LegalSlots[i].RootWidget && LegalSlots[i].RootWidget->GetCachedGeometry().IsUnderLocation(ScreenPos))
-		{
-			OutIsContraband = false;
-			OutSlotIndex = i;
-			return true;
-		}
-	}
 	for (int32 i = 0; i < ContrabandSlots.Num(); ++i)
 	{
-		if (ContrabandSlots[i].RootWidget && ContrabandSlots[i].RootWidget->GetCachedGeometry().IsUnderLocation(ScreenPos))
+		if (ContrabandSlots[i].RootWidget && ContrabandSlots[i].RootWidget->IsVisible() && ContrabandSlots[i].RootWidget->GetCachedGeometry().IsUnderLocation(ScreenPos))
 		{
-			OutIsContraband = true;
 			OutSlotIndex = i;
 			return true;
 		}
@@ -321,14 +248,13 @@ bool UWBP_MainHUDBase::IsScreenPosInsideInventoryCard(const FVector2D& ScreenPos
 	return InvCardRoot && InvCardRoot->GetCachedGeometry().IsUnderLocation(ScreenPos);
 }
 
-void UWBP_MainHUDBase::StartDraggingStack(bool bIsContraband, int32 SlotIndex, int32 Quantity, const FInventoryItemData& Item, bool bHoldMode, const FVector2D& ScreenPos)
+void UWBP_MainHUDBase::StartDraggingStack(int32 SlotIndex, int32 Quantity, const FInventoryItemData& Item, bool bHoldMode, const FVector2D& ScreenPos)
 {
 	bIsDraggingItem = true;
 	bDragIsClickHoldMode = bHoldMode;
 	bHasMovedBeyondClickThreshold = bHoldMode;
 	DragStartScreenPos = ScreenPos;
 	DraggedItemSnapshot = Item;
-	bDragSourceContraband = bIsContraband;
 	DragSourceSlot = SlotIndex;
 	DragQuantity = FMath::Max(1, Quantity);
 
@@ -388,43 +314,21 @@ void UWBP_MainHUDBase::CompleteDragAtScreenPos(const FVector2D& ScreenPos)
 	}
 
 	UCOMP_PrisonerStash* Stash = GetOwningPrisonerStash();
-	bool bTargetContraband = false;
 	int32 TargetSlot = -1;
-	const bool bHitSlot = FindSlotUnderScreenPos(ScreenPos, bTargetContraband, TargetSlot);
-
-	// Detect quick Left-Click (without drag) on a Fish in LegalBasket -> open Gut Fish menu!
-	const bool bIsQuickClickSameSlot = !bDragIsClickHoldMode && !bHasMovedBeyondClickThreshold
-		&& FVector2D::Distance(ScreenPos, DragStartScreenPos) <= 10.f
-		&& bHitSlot && !bDragSourceContraband && !bTargetContraband && TargetSlot == DragSourceSlot;
-
-	if (bIsQuickClickSameSlot)
-	{
-		const FString IdLow = DraggedItemSnapshot.ItemId.ToString().ToLower();
-		const FString NameLow = DraggedItemSnapshot.DisplayName.ToString().ToLower();
-		const bool bIsWholeFish = (IdLow == TEXT("fish") || NameLow.Contains(TEXT("uskumru")) || NameLow.Contains(TEXT("mercan")))
-			&& !IdLow.Contains(TEXT("fishmeat"));
-		if (bIsWholeFish)
-		{
-			const int32 ClickedSlot = DragSourceSlot;
-			const FInventoryItemData ClickedItem = DraggedItemSnapshot;
-			CancelActiveDrag();
-			OpenFishActionPopup(ClickedSlot, ClickedItem);
-			return;
-		}
-	}
+	const bool bHitSlot = FindSlotUnderScreenPos(ScreenPos, TargetSlot);
 
 	if (Stash)
 	{
 		if (bHitSlot)
 		{
-			if (bTargetContraband == bDragSourceContraband && TargetSlot != DragSourceSlot)
+			if (TargetSlot != DragSourceSlot)
 			{
-				Stash->Server_MoveOrSplitItem(bDragSourceContraband, DragSourceSlot, TargetSlot, DragQuantity);
+				Stash->Server_MoveOrSplitItem(DragSourceSlot, TargetSlot, DragQuantity);
 			}
 		}
 		else if (!IsScreenPosInsideInventoryCard(ScreenPos))
 		{
-			Stash->Server_DropItemFromSlot(bDragSourceContraband, DragSourceSlot, DragQuantity);
+			Stash->Server_DropItemFromSlot(DragSourceSlot, DragQuantity);
 		}
 	}
 
@@ -461,7 +365,6 @@ void UWBP_MainHUDBase::SetInventoryOpen(bool bOpen)
 	{
 		CancelActiveDrag();
 		CloseSplitPopup();
-		CloseFishActionPopup();
 	}
 
 	if (InventoryOverlayRoot)
@@ -566,70 +469,63 @@ void UWBP_MainHUDBase::RefreshInventoryGrid(UCOMP_PrisonerStash* Stash)
 		return;
 	}
 
-	auto PopulateSlots = [this, Stash](bool bIsContraband, TArray<FInventorySlotWidgets>& Slots, bool bShowValue) -> int32
+	// Extra cells only while an older save still fills them; they go one by one as he empties them
+	const int32 BagSlots = Stash->GetBagSlots();
+	while (BagGrid && ContrabandSlots.Num() < BagSlots)
 	{
-		const TArray<FInventoryItemData>& Items = bIsContraband ? Stash->SecretStash : Stash->LegalBasket;
-		int32 TotalCount = 0;
-		for (const FInventoryItemData& It : Items)
-		{
-			TotalCount += FMath::Max(1, It.Quantity);
-		}
-
-		for (int32 i = 0; i < Slots.Num(); ++i)
-		{
-			FInventorySlotWidgets& W = Slots[i];
-			const FInventoryItemData* Item = Stash->FindItemAtSlot(bIsContraband, i);
-			if (Item)
-			{
-				if (W.IconImage)
-				{
-					if (UTexture2D* IconTex = ResolveItemIcon(*Item))
-					{
-						FSlateBrush Brush;
-						Brush.SetResourceObject(IconTex);
-						Brush.ImageSize = FVector2D(52.f, 52.f);
-						Brush.DrawAs = ESlateBrushDrawType::Image;
-						W.IconImage->SetBrush(Brush);
-					}
-					W.IconImage->SetVisibility(ESlateVisibility::Visible);
-				}
-				if (W.NameText)
-				{
-					FString Label = Item->DisplayName.IsEmpty() ? Item->ItemId.ToString() : Item->DisplayName.ToString();
-					if (Label.Len() > 11)
-					{
-						Label = Label.Left(10) + TEXT(".");
-					}
-					W.NameText->SetText(FText::FromString(Label));
-				}
-				if (W.QtyText)
-				{
-					const int32 Qty = FMath::Max(1, Item->Quantity);
-					const FString QtyStr = (bShowValue && Item->BaseValue > 0 && Qty == 1)
-						? FString::Printf(TEXT("$%d"), Item->BaseValue)
-						: FString::Printf(TEXT("x%d"), Qty);
-					W.QtyText->SetText(FText::FromString(QtyStr));
-				}
-			}
-			else
-			{
-				if (W.IconImage) W.IconImage->SetVisibility(ESlateVisibility::Collapsed);
-				if (W.NameText)  W.NameText->SetText(FText::GetEmpty());
-				if (W.QtyText)   W.QtyText->SetText(FText::GetEmpty());
-			}
-		}
-		return TotalCount;
-	};
-
-	const int32 LegalTotal = PopulateSlots(false, LegalSlots, false);
-	const int32 SecretTotal = PopulateSlots(true, ContrabandSlots, true);
-
-	if (Txt_LegalHeaderCount)
-	{
-		Txt_LegalHeaderCount->SetText(FText::FromString(FString::Printf(TEXT("SEPET / LEGAL  (%d)"), LegalTotal)));
+		AddBagCell();
 	}
+
+	for (int32 i = 0; i < ContrabandSlots.Num(); ++i)
+	{
+		FInventorySlotWidgets& W = ContrabandSlots[i];
+		if (W.RootWidget)
+		{
+			W.RootWidget->SetVisibility(i < BagSlots ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+		}
+		const FInventoryItemData* Item = Stash->FindItemAtSlot(i);
+		if (Item)
+		{
+			if (W.IconImage)
+			{
+				if (UTexture2D* IconTex = ResolveItemIcon(*Item))
+				{
+					FSlateBrush Brush;
+					Brush.SetResourceObject(IconTex);
+					Brush.ImageSize = FVector2D(52.f, 52.f);
+					Brush.DrawAs = ESlateBrushDrawType::Image;
+					W.IconImage->SetBrush(Brush);
+				}
+				W.IconImage->SetVisibility(ESlateVisibility::Visible);
+			}
+			if (W.NameText)
+			{
+				FString Label = Item->DisplayName.IsEmpty() ? Item->ItemId.ToString() : Item->DisplayName.ToString();
+				if (Label.Len() > 11)
+				{
+					Label = Label.Left(10) + TEXT(".");
+				}
+				W.NameText->SetText(FText::FromString(Label));
+			}
+			if (W.QtyText)
+			{
+				const int32 Qty = FMath::Max(1, Item->Quantity);
+				const FString QtyStr = (Item->BaseValue > 0 && Qty == 1)
+					? FString::Printf(TEXT("$%d"), Item->BaseValue)
+					: FString::Printf(TEXT("x%d"), Qty);
+				W.QtyText->SetText(FText::FromString(QtyStr));
+			}
+		}
+		else
+		{
+			if (W.IconImage) W.IconImage->SetVisibility(ESlateVisibility::Collapsed);
+			if (W.NameText)  W.NameText->SetText(FText::GetEmpty());
+			if (W.QtyText)   W.QtyText->SetText(FText::GetEmpty());
+		}
+	}
+
 	if (Txt_ContrabandHeaderCount)
 	{
-		Txt_ContrabandHeaderCount->SetText(FText::FromString(FString::Printf(TEXT("GIZLI ZULA / KACAK  (%d)"), SecretTotal)));
+		Txt_ContrabandHeaderCount->SetText(FText::FromString(FString::Printf(TEXT("KACAK ZULA  (%d/%d)"), Stash->SecretStash.Num(), UCOMP_PrisonerStash::MaxContrabandSlots)));
 	}
 }

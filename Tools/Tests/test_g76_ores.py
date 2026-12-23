@@ -101,7 +101,7 @@ def stone_stays():
 
 def fill_pocket():
     stash = server_pawn(1).get_component_by_class(unreal.COMP_PrisonerStash)
-    for i in range(9):
+    for i in range(5):
         d = unreal.InventoryItemData()
         d.set_editor_property("item_id", "Test%d" % i)
         d.set_editor_property("quantity", 1)

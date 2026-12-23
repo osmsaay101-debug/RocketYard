@@ -33,7 +33,7 @@ def stash(k):
 
 
 def in_bag(k):
-    return sum(1 for i in stash(k).get_editor_property("legal_basket") if str(i.item_id) != "None")
+    return sum(1 for i in stash(k).get_editor_property("secret_stash") if i.category == CAT.LEGAL_QUOTA)
 
 
 def item(iid, qty=1, cat=CAT.LEGAL_QUOTA, name=None):

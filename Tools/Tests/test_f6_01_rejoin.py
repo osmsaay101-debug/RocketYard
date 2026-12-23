@@ -1,5 +1,5 @@
 # F6-01: a client leaves the island and joins again; its money, both bags, suspicion and chest number are the same.
-#   1 the client gets $345, 37 suspicion, 5 Wood, 2 Diamonds and the X-ray proof bag (on the server); it sees them
+#   1 the client gets $345, 37 suspicion, 2 Diamonds and the X-ray proof bag (on the server); it sees them
 #   2 it disconnects: the server keeps its record (PS_Prisoner), the host is untouched
 #   3 it joins again after 100 s away: the server gives the record back to its new pawn; the client sees the same money, bags,
 #     suspicion and chest number, and a welcome-back notice; the offline list is empty again
@@ -30,15 +30,15 @@ def server_client_pawn():
     return None
 
 
-def count(stash, contraband, iid):
-    arr = stash.get_editor_property("secret_stash" if contraband else "legal_basket")
+def count(stash, iid):
+    arr = stash.get_editor_property("secret_stash")
     return sum(i.quantity for i in arr if str(i.item_id) == iid)
 
 
 def snap(p):
     s = p.get_stash_component()
     return {"coins": s.get_editor_property("personal_black_market_coins"), "susp": round(s.get_editor_property("suspicion_level"), 1),
-            "wood": count(s, False, "Wood"), "diamond": count(s, True, "Diamond"), "bag": s.get_editor_property("has_x_ray_proof_bag"),
+            "diamond": count(s, "Diamond"), "bag": s.get_editor_property("has_x_ray_proof_bag"),
             "number": p.get_prisoner_number(), "ps_number": p.player_state.get_editor_property("prisoner_number")}
 
 
@@ -55,7 +55,7 @@ def notices(k):
 # the criterion: back within 2 minutes; the client stays away 100 s (F6_AWAY=5 for a quick run)
 AWAY = float(os.environ.get("F6_AWAY", "100"))
 
-WANT = {"coins": 345, "susp": 37.0, "wood": 5, "diamond": 2, "bag": True}
+WANT = {"coins": 345, "susp": 37.0, "diamond": 2, "bag": True}
 
 
 def s_give():
@@ -63,7 +63,6 @@ def s_give():
     st = p.get_stash_component()
     st.set_editor_property("personal_black_market_coins", 345)
     st.set_editor_property("suspicion_level", 37.0)
-    st.add_legal_item(item("Wood", "Odun", unreal.ItemCategory.LEGAL_QUOTA, 5))
     st.add_contraband_item(item("Diamond", "Elmas", unreal.ItemCategory.CONTRABAND, 2))
     st.set_editor_property("has_x_ray_proof_bag", True)
     S["host"] = snap(T.pawn(0))
@@ -74,7 +73,7 @@ def c_given():
     srv, cli = snap(server_client_pawn()), snap(T.pawn(1))
     S["before"] = srv
     T.log("before leaving: server %s | client %s | host %s" % (srv, cli, S["host"]))
-    T.check("the client has $345, 37 suspicion, 5 Wood, 2 Diamonds and the proof bag (server)", all(srv[k] == v for k, v in WANT.items()))
+    T.check("the client has $345, 37 suspicion, 2 Diamonds and the proof bag (server)", all(srv[k] == v for k, v in WANT.items()))
     T.check("the client sees the same on its machine (#%d)" % cli["number"], all(cli[k] == srv[k] for k in WANT) and cli["number"] == srv["number"] > 999)
     T.check("the chest number lives on the PlayerState (%d)" % srv["ps_number"], srv["ps_number"] == srv["number"])
 
@@ -100,9 +99,9 @@ def c_back():
     srv, cli = snap(p), snap(T.pawn(1))
     T.log("after joining again: server %s | client %s" % (srv, cli))
     T.check("same player name after the rejoin (%s)" % p.player_state.get_player_name(), p.player_state.get_player_name() == S["name"])
-    for k in ("coins", "susp", "wood", "diamond", "bag", "number"):
+    for k in ("coins", "susp", "diamond", "bag", "number"):
         T.check("server: %s is the same after the rejoin (%s -> %s)" % (k, S["before"][k], srv[k]), srv[k] == S["before"][k])
-    for k in ("coins", "susp", "wood", "diamond", "bag", "number"):
+    for k in ("coins", "susp", "diamond", "bag", "number"):
         T.check("client sees %s the same on its machine (%s)" % (k, cli[k]), cli[k] == S["before"][k])
     card = [c for c in T.pawn(1).get_components_by_class(unreal.TextRenderComponent)]
     T.log("client chest card texts: %s" % [str(c.get_editor_property("text")) for c in card])
