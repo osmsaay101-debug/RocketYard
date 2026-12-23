@@ -2905,6 +2905,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Not: Her seviye artık tek parça model (tek malzeme, uzakta sadeleşiyor); eskiden seviye parçaları ayrı ayrı ekleniyordu. Kafa ışığı 19.404 üçgen ve yaklaşık 8 malzemeden 5.270–9.926 üçgen ve 2 malzemeye indi.
   - Not: Olta seviyesi yalnız görünüşü değiştiriyor. Geliştirme ekranındaki "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" değerlerini balık tutma kodu okumuyor (`FishingBobber.cpp`). Bu işten önce de böyleydi.
 
+- [ ] **G-92** Olta seviyesi balık tutmayı gerçekten etkilesin — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-92-olta-seviyesi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FishingBobber.*`, `Player/COMP_PrisonerTools.*`, `UI/WBP_MainHUD_Tick.cpp`, `UI/WBP_MainHUD_Upgrade.cpp`, `Content/Data/DT_ToolUpgrades`, `M_UI_FishTensionDial`.
+  - **Sorun:** Geliştirme ekranı oltada "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" yazıyor, balık tutma kodu bunları okumuyor. Oyuncu parayla yalnız yeni görünüş alıyor.
+  - **Yapılacak:** Üç değer `DT_ToolUpgrades` tablosundan okunsun; ekran, gösterge ve balık tutma aynı sayıları kullansın. Sonucu sunucu hesaplasın. Balık tutma oyununun kendisi değişmez.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Üç değer tablodan okunuyor; ekranda yazan ile oyundaki aynı.
+    - [ ] Göstergedeki yeşil bölüm seviyeyle genişliyor (resimde).
+    - [ ] Misafirin istemcisi olta seviyesinden hızlı çekemiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
