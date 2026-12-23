@@ -348,15 +348,15 @@ void ACaveOddity::ShowBasketLevel()
 
 FTransform ACaveOddity::BackAt(const ACH_Prisoner* Holder, bool bOwnView) const
 {
-	const USkeletalMeshComponent* Body = Holder->GetMesh();
-	if (bOwnView || !Body)
+	const USkeletalMeshComponent* Skin = Holder->GetMesh();
+	if (bOwnView || !Skin)
 	{
 		// Behind the own eyes
 		const FRotator Yaw(0.f, Holder->GetActorRotation().Yaw, 0.f);
 		return FTransform(Yaw, Holder->GetActorLocation() + Yaw.RotateVector(FVector(-52.0, 0.0, 12.0)));
 	}
-	const CornBasket::FBackFit& Fit = CornBasket::FitOf(Body->GetSkeletalMeshAsset());
-	const FTransform Bone = Body->GetSocketTransform(CornBasket::BackBone);
+	const CornBasket::FBackFit& Fit = CornBasket::FitOf(Skin->GetSkeletalMeshAsset());
+	const FTransform Bone = Skin->GetSocketTransform(CornBasket::BackBone);
 	const FTransform Spine(Bone.GetRotation(), Bone.GetLocation()); // the bones carry a scale of their own
 	return FTransform(Fit.Turn, Fit.At) * Spine;
 }
