@@ -2820,9 +2820,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** Ağaç yalnızca baltayla kesiliyor.
   - **Yapılacak:** Satın alınabilen elektrikli testere; baltadan hızlı ve çok toplar.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Bir ağacın kesilme süresi baltayla karşılaştırıldı.
+    - [x] Derleme geçiyor.
+    - [x] Bir ağacın kesilme süresi baltayla karşılaştırıldı.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Resimler ve ölçümler motorda alındı; animasyonlar hareket halinde izlenmedi, sesler kulakla dinlenmedi, araç çubuğundaki 6. kutu yerinde görülmedi.
+  - **Nasıl:** Kara Borsa'da "Elektrikli Testere", 400 (cepteki para), oyuncunun kaydında kalır. [6] ile ele alınır, ağaca bakıp sol tık basılı tutulunca keser. Mini oyun ve alt menü yok. Karakter ağaca uzaksa kendiliğinden yanaşır, fazla yakınsa geri çekilir.
+  - **Hız** (5 ağaçta ölçüldü): Testere 1,62 saniye ve 5 kütük (her ağaçta aynı). 1. seviye balta 8 vuruş ve 3 kütük; en hızlı tıklamayla 2,33 saniye (vuruş sayısı ölçüm, saniye koddan hesap). Aynı sürede yaklaşık 2,4 kat odun.
+  - Baltayla başlanan ağaç testereyle bitirilebilir. Fazladan 2 kütük, ağacın en az yarısı testereyle kesildiyse düşer.
+  - **Kare süresi:** Kesiğin bir adımı en kötü 3,4 ms. Ağaca ilk değen alet bir kereliğine yükleme bekletiyor (motorda 36 - 112 ms ölçüldü; ilk çalıştırmalarda bir kez 3,5 saniye görüldü, tekrarlanmadı). Aletin kendi görüntüsü 0,05 - 0,2 ms.
+  - G-83 süpürgesiyle ortak taban: `COMP_PowerTool`. Süpürge taşındıktan sonra resimlerle yeniden kontrol edildi.
+  - Ayarlar: ağacın üstünde `SawSeconds`, `SawExtraLogs`, `SawReach`. Kod: `COMP_ChainSaw`, `ChoppableTree`.
+  - Model, duruşlar, ses ve efekt: `Tools/Blender/build_chain_saw_g84.py`, `build_chain_saw_fx_g84.py`, `build_saw_anims_g84.py`; `Tools/UE5/import_chain_saw_g84.py`, `build_chain_saw_fx_g84.py`, `import_saw_anims_g84.py`, `import_chain_saw_table_g84.py`.
+  - Resim: `docs/img/g84/elektrikli_testere.jpg`
 
 - [ ] **G-85** Mısır tarlasında orak
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FarmCropPlot.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.

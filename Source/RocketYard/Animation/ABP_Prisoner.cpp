@@ -4,6 +4,8 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_ChainSaw.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/BrakeCart.h"
@@ -74,6 +76,8 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::Carry)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Carry");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::VacuumHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Vacuum_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::VacuumSuck)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Vacuum_Suck");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Hold");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawCut)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Cut");
 }
 
 void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
@@ -120,6 +124,18 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	else if (Slot == UCOMP_SoilVacuum::ToolSlot && !Prisoner->GetHeldFloppingFish())
 	{
 		Out.Overlay = Prisoner->GetSoilVacuum()->IsOn() ? ERYAnimOverlay::VacuumSuck : ERYAnimOverlay::VacuumHold;
+	}
+	else if (Slot == UCOMP_ChainSaw::ToolSlot && !Prisoner->GetHeldFloppingFish())
+	{
+		const UCOMP_ChainSaw* Saw = Prisoner->GetChainSaw();
+		Out.Overlay = Saw->IsOn() ? ERYAnimOverlay::SawCut : ERYAnimOverlay::SawHold;
+		FTransform Place;
+		if (Saw->GetPlaceInCut(Place))
+		{
+			Out.bToolPlaced = true;
+			Out.ToolPlace = Place.GetRelativeTransform(GetSkelMeshComponent()->GetComponentTransform());
+			Out.ToolInHand = Prisoner->GetToolsComponent()->GetToolInBodyHand();
+		}
 	}
 	else if (Slot > 0 && !Prisoner->GetHeldFloppingFish())
 	{

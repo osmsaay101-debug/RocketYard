@@ -81,6 +81,18 @@ private:
 	FTimerHandle BlinkTimer;
 };
 
+/** G-84: a saw in a trunk, in the world: what every machine lays the shown saw by */
+struct FRYSawCut
+{
+	/** The trunk's middle at the height of the cut, and how thick the trunk is there */
+	FVector Middle = FVector::ZeroVector;
+	float Radius = 30.f;
+	/** Level, from the sawyer into the trunk */
+	FVector Into = FVector::ForwardVector;
+	/** How far the wood is cut on his side (cm) */
+	float Depth = 0.f;
+};
+
 /** Choppable forest tree: swings of the axe cut into the trunk (a blow on the small sparkle counts double, G-68), then it breaks at the cut and falls (knocking players), logs, regrowth */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AChoppableTree : public AActor
@@ -138,7 +150,35 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Woodcutting")
 	void ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir);
 
-	/** One-off hit effects. Kind: 0 a chop, 1 a chop on the sparkle, 3 the felling blow */
+	// ------------------------------------------------------------ G-84: the chainsaw (UCOMP_ChainSaw)
+
+	/** Seconds in which a saw goes through an untouched tree */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	float SawSeconds = 1.4f;
+
+	/** A tree that was at least half sawn drops this many logs more */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	int32 SawExtraLogs = 2;
+
+	/** How far from the bark the sawyer may stand (cm, on the flat) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Woodcutting")
+	float SawReach = 115.f;
+
+	/** The cut was begun with a saw: a narrow slit instead of the axe's open wedge */
+	UPROPERTY(ReplicatedUsing = OnRep_Notch, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	bool bSawn = false;
+
+	bool IsInSawReach(const ACH_Prisoner* Sawyer, const FVector& At) const;
+	/** Server: the saw runs in the trunk for so many seconds */
+	void ApplySawCut(ACH_Prisoner* Sawyer, const FVector& ImpactPoint, float Seconds);
+	/** Every machine: where the saw of somebody who aims at AimedAt lies in this trunk; false = there is nothing to saw */
+	bool GetSawCut(const ACH_Prisoner* Sawyer, const FVector& AimedAt, FRYSawCut& Out);
+	/** This machine's eyes: the tree trembles under the saw */
+	void ShakeFromSaw(const FVector& Into, float Strength, bool bLeaves);
+	/** Server: how many logs it drops if it falls now */
+	int32 CountLogs() const;
+
+	/** One-off hit effects. Kind: 0 a chop, 1 a chop on the sparkle, 3 the felling blow, 4 sawn through */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_OnTreeHit(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper);
 
@@ -208,7 +248,7 @@ public:
 
 	/** Editor pictures and checks only: shows the tree after some blows (cut height in cm, side in degrees) and, with FallSeconds >= 0, that far into its fall */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
-	FString Debug_ShowForEditorPicture(int32 Blows, float Height, float Yaw, float FallSeconds);
+	FString Debug_ShowForEditorPicture(int32 Blows, float Height, float Yaw, float FallSeconds, bool bSaw = false);
 	/** Editor checks only: where the logs of this tree would lie if it fell towards Yaw */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
 	TArray<FTransform> Debug_LogPlaces(float Yaw) const;
@@ -223,6 +263,22 @@ private:
 
 	UFUNCTION()
 	void OnRep_Notch();
+
+	/** Server: who works on it (two at once: co-op) */
+	void NoteChopper(ACH_Prisoner* Chopper);
+	/** Server: the first blow or bite says where the cut is */
+	void StartNotch(const FVector& ImpactPoint, const ACH_Prisoner* Chopper, bool bSaw);
+	/** How high above the ground a tool that hits the trunk there begins the cut (cm) */
+	float CutHeight(const FVector& At, bool bSaw) const;
+	/** Server: through */
+	void Fell(FVector Dir, ACH_Prisoner* Chopper);
+	/** How far the blade is in at this depth (0 .. 1), in the tree mesh's cm */
+	float CutDepthCm(float Depth) const;
+	/** How steeply the upper and the lower face of the cut open */
+	float CutOpenUp() const;
+	float CutOpenDown() const;
+	/** The heap of sawdust at its foot grows with the cut */
+	void UpdatePile();
 
 	/** Draws the cut in the trunk (and, once felled, the broken stump) for the replicated notch */
 	void UpdateNotchVisual();
@@ -265,6 +321,10 @@ private:
 	TObjectPtr<UProceduralMeshComponent> CutOnStump;
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<UStaticMeshComponent>> Scars;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Pile;
+	/** Server: how much of MaxHealth the saw took */
+	float SawnHealth = 0.f;
 	FVector DrawnCut = FVector(-1.f);
 	FVector TrunkKey = FVector(-1.f);
 	bool bTrunkMeasured = false;

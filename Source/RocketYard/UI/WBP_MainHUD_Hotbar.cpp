@@ -135,14 +135,16 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		DockSlot->SetAutoSize(true);
 	}
 
-	UTexture2D* ToolIcons[5] = {
+	constexpr int32 NumTools = 6;
+	UTexture2D* ToolIcons[NumTools] = {
 		Tex_IconPickAxe.Get(),
 		Tex_IconAxe.Get(),
 		Tex_IconFishingRod.Get(),
 		Tex_IconFlashlight.Get(),
-		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_SoilVacuum.T_Icon_IB_SoilVacuum"))
+		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_SoilVacuum.T_Icon_IB_SoilVacuum")),
+		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_ChainSaw.T_Icon_IB_ChainSaw"))
 	};
-	const TCHAR* ToolKeys[5] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5") };
+	const TCHAR* ToolKeys[NumTools] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5"), TEXT("6") };
 
 	auto MakeKeyPillBadge = [&](const FName BadgeName, const TCHAR* KeyStr, bool bGold) -> UBorder*
 	{
@@ -158,12 +160,12 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		return Badge;
 	};
 
-	for (int32 Idx = 0; Idx < 5; ++Idx)
+	for (int32 Idx = 0; Idx < NumTools; ++Idx)
 	{
 		UVerticalBox* SlotCol = WidgetTree->ConstructWidget<UVerticalBox>(UVerticalBox::StaticClass(), *FString::Printf(TEXT("HotbarCol_%d"), Idx + 1));
-		if (Idx == 4)
+		if (Idx >= 4)
 		{
-			SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83: the tick shows it to who has the soil vacuum
+			SlotCol->SetVisibility(ESlateVisibility::Collapsed); // G-83, G-84: the tick shows them to who has bought them
 		}
 		if (UHorizontalBoxSlot* HSlot = HotbarRow->AddChildToHorizontalBox(SlotCol))
 		{

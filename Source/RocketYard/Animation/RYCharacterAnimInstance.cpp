@@ -347,6 +347,9 @@ private:
 	FCompactPoseBoneIndex PalmIndex[2][3] = { { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) },
 		{ FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) } };
 	float HoldWeight = 0.f;
+	float PlaceWeight = 0.f;
+	FTransform ToolPlace = FTransform::Identity;
+	FTransform ToolInHand = FTransform::Identity;
 
 	// Aim offset: the look pitch spread over the spine, neck and head
 	TArray<FCompactPoseBoneIndex> AimIndices;
@@ -398,6 +401,7 @@ private:
 	void KeepHandsAboveGround(FPoseContext& Out) const;
 	/** G-61: the palms against what is carried */
 	void ApplyHold(FPoseContext& Out) const;
+	void ApplyToolPlace(FPoseContext& Out) const;
 	/** Two-bone arm: the wrist goes to WristCS, the elbow stays on the side where the pose has it */
 	void PutHand(FPoseContext& Out, int32 H, const FVector& WristCS, const FQuat& TurnCS, bool bElbowUp) const;
 	void ApplyAim(FPoseContext& Out) const;
@@ -958,7 +962,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	// Aim pitch shows while upright (not lying, falling over or getting up)
 	const float Upright = FMath::Clamp(LayerWeight(ERYAnimState::Locomotion) + LayerWeight(ERYAnimState::JumpStart) + LayerWeight(ERYAnimState::InAir)
 		+ LayerWeight(ERYAnimState::Land) + LayerWeight(ERYAnimState::Act) + 0.4f * LayerWeight(ERYAnimState::Push), 0.f, 1.f);
-	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright, DeltaTime, 4.f);
+	const float AimShare = In.Overlay == ERYAnimOverlay::SawCut ? 0.3f : 1.f; // he already bends over it
+	AimWeight = FMath::FInterpConstantTo(AimWeight, Upright * AimShare, DeltaTime, 4.f);
 	AimPitch = FMath::FInterpTo(AimPitch, FMath::Clamp(In.AimPitch, -Config.MaxAimPitch, Config.MaxAimPitch), DeltaTime, 15.f);
 
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
@@ -966,12 +971,20 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land;
 	for (int32 O = 1; O < RYAnim::NumOverlays; ++O)
 	{
-		const bool bUnder = O == static_cast<int32>(ERYAnimOverlay::VacuumHold) && In.Overlay == ERYAnimOverlay::VacuumSuck; // stays under it, so the arms never dip on the way
+		// stays under it, so the arms never dip on the way
+		const bool bUnder = (O == static_cast<int32>(ERYAnimOverlay::VacuumHold) && In.Overlay == ERYAnimOverlay::VacuumSuck)
+			|| (O == static_cast<int32>(ERYAnimOverlay::SawHold) && In.Overlay == ERYAnimOverlay::SawCut);
 		const float Target = (bOverlayAllowed && (static_cast<int32>(In.Overlay) == O || bUnder) && Config.Overlays[O]) ? 1.f : 0.f;
 		OverlayWeights[O] = FMath::FInterpConstantTo(OverlayWeights[O], Target, DeltaTime, 5.f);
 	}
 	OverlayTime += DeltaTime;
 	HoldWeight = FMath::FInterpConstantTo(HoldWeight, In.bHold && bOverlayAllowed ? 1.f : 0.f, DeltaTime, 6.f);
+	if (In.bToolPlaced)
+	{
+		ToolPlace = In.ToolPlace; // kept while the arms come back
+		ToolInHand = In.ToolInHand;
+	}
+	PlaceWeight = FMath::FInterpConstantTo(PlaceWeight, In.bToolPlaced && bOverlayAllowed ? 1.f : 0.f, DeltaTime, 5.f);
 
 	Proxy->State = Current;
 	FString Weights = FString::Printf(TEXT("%.2f"), IdleWeight);
@@ -1384,6 +1397,25 @@ void FAnimNode_RYCharacter::ApplyHold(FPoseContext& Out) const
 	}
 }
 
+void FAnimNode_RYCharacter::ApplyToolPlace(FPoseContext& Out) const
+{
+	if (PlaceWeight <= 0.001f || !HandIndex[0].IsValid() || !HandIndex[1].IsValid() || !ElbowIndex[0].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[0].IsValid() || !ArmIndex[1].IsValid())
+	{
+		return;
+	}
+	// Where the right hand has to be for the tool to lie in its place ..
+	const FTransform Right = RYAnim::ComponentSpace(Out.Pose, HandIndex[1]);
+	const FTransform Left = RYAnim::ComponentSpace(Out.Pose, HandIndex[0]);
+	const FQuat Turn = ToolPlace.GetRotation() * ToolInHand.GetRotation().Inverse();
+	const FTransform Wanted(Turn, ToolPlace.GetLocation() - Turn.RotateVector(ToolInHand.GetLocation() * Right.GetScale3D()));
+	// .. and the left one moves with it as if both were one piece
+	const FTransform By = FTransform(Right.GetRotation(), Right.GetLocation()).Inverse() * Wanted;
+	const FTransform LeftWanted = FTransform(Left.GetRotation(), Left.GetLocation()) * By;
+	const float A = FMath::SmoothStep(0.f, 1.f, PlaceWeight);
+	PutHand(Out, 1, FMath::Lerp(Right.GetLocation(), Wanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Right.GetRotation(), Turn, A), false);
+	PutHand(Out, 0, FMath::Lerp(Left.GetLocation(), LeftWanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Left.GetRotation(), LeftWanted.GetRotation(), A), false);
+}
+
 void FAnimNode_RYCharacter::ApplyAim(FPoseContext& Out) const
 {
 	const float Pitch = AimPitch * AimWeight;
@@ -1630,13 +1662,14 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 
 	FPushHands PushHands;
 	ApplyPushBody(Output, PushHands);
+	ApplyOverlays(Output); // before the hips turn: the saw's clips bring a spine of their own, which has to take the turn back
 	ApplyHipYaw(Output);
-	ApplyOverlays(Output);
 	ApplyUpperBodySlot(Output);
 	ApplyAim(Output);
 	Output.Pose.NormalizeRotations();
 	ApplyFootIK(Output);
 	ApplyHold(Output);
+	ApplyToolPlace(Output);
 	ApplyPushHands(Output, PushHands);
 	KeepHandsAboveGround(Output);
 }
@@ -1653,6 +1686,8 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::Carry)] = TEXT("LeftShoulder,RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::VacuumHold)] = TEXT("LeftShoulder,RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::VacuumSuck)] = TEXT("LeftShoulder,RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawHold)] = TEXT("Spine1"); // the back leans with the saw's weight
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawCut)] = TEXT("Spine");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };

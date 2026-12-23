@@ -868,4 +868,5 @@ private:
 
 	bool CachedFlashlightOn = false;
 	bool CachedSoilVacuum = false;
+	bool CachedChainSaw = false;
 };
