@@ -251,14 +251,14 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 			const float Danger = FMath::Clamp(Bobber->EscapeDanger, 0.f, 1.f);
 			const float Pull = Bobber->FishPull;
 			const float Counter = Bobber->GetCounterForViewYaw(Me->GetControlRotation().Yaw);
-			const bool bSlow = Speed < 0.32f;
-			const bool bFast = Speed > 0.68f;
+			const bool bSlow = Speed < Bobber->GetBandLow();
+			const bool bFast = Speed > Bobber->GetBandHigh();
 			Out.Title = INVTEXT("OLTA - CEKISME");
 			Out.Subtitle = Bobber->RolledCatchType == ESeaCatchType::YellowBoot ? INVTEXT("Agir bir sey takildi...")
 				: (Bobber->RolledCatchType == ESeaCatchType::GoldNecklace ? INVTEXT("Parlak bir sey takildi!") : INVTEXT("Balik oltada!"));
 			Out.Progress = FMath::Clamp(Bobber->ReelProgress, 0.f, 1.f);
 			Out.ProgressText = FText::FromString(FString::Printf(TEXT("Kiyiya %d%%"), FMath::RoundToInt(Out.Progress * 100.f)));
-			AddMeter(INVTEXT("MAKARA HIZI"), Speed, (bSlow || bFast) ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good, 0.32f, 0.68f,
+			AddMeter(INVTEXT("MAKARA HIZI"), Speed, (bSlow || bFast) ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good, Bobber->GetBandLow(), Bobber->GetBandHigh(),
 				bSlow ? FString(TEXT("YAVAS")) : (bFast ? FString(TEXT("HIZLI")) : FString(TEXT("DENGE"))));
 			AddMeter(INVTEXT("MISINA GERGINLIGI"), Tension, Tension > 0.8f ? ERYTactileHudTone::Bad : (Tension > 0.55f ? ERYTactileHudTone::Warn : ERYTactileHudTone::Good),
 				0.f, 0.55f, FString::Printf(TEXT("%d%%"), FMath::RoundToInt(Tension * 100.f)));
@@ -486,6 +486,24 @@ int32 UCOMP_PrisonerTools::GetBasketMore(int32 Level)
 {
 	const FToolUpgradeRow* Row = LevelRow(Level);
 	return Row ? FMath::Clamp(Row->BasketMore, 0, 180) : 0;
+}
+
+float UCOMP_PrisonerTools::GetReelBandMore(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->ReelBandMore, 0.f, 0.3f) : 0.f;
+}
+
+float UCOMP_PrisonerTools::GetRareMore(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->RareMore, 0.f, 1.f) : 0.f;
+}
+
+float UCOMP_PrisonerTools::GetReelPace(int32 Level)
+{
+	const FToolUpgradeRow* Row = LevelRow(Level);
+	return Row ? FMath::Clamp(Row->ReelPace, 1.f, 4.f) : 1.f;
 }
 
 void UCOMP_PrisonerTools::RestoreLevels(const TArray<int32>& Levels)

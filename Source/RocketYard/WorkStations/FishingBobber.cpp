@@ -191,17 +191,47 @@ float AFishingBobber::CounterFor(float Pull, float OffsetDeg, float FullDeg)
 	return FMath::Clamp(-OffsetDeg * (Pull >= 0.f ? 1.f : -1.f) / FMath::Max(1.f, FullDeg), 0.f, 1.f);
 }
 
-void AFishingBobber::StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger, float ProgressScale)
+int32 AFishingBobber::GetRodLevel() const
+{
+	return CasterPrisoner ? CasterPrisoner->GetToolLevel(UCOMP_PrisonerTools::Rod) : 1;
+}
+
+float AFishingBobber::GetBandHalfAt(int32 RodLevel)
+{
+	return FMath::Clamp(GetDefault<AFishingBobber>()->FirstBandHalf + UCOMP_PrisonerTools::GetReelBandMore(RodLevel), 0.05f, 0.45f);
+}
+
+float AFishingBobber::GetRareChanceAt(int32 RodLevel)
+{
+	return FMath::Clamp(GetDefault<AFishingBobber>()->FirstRareChance + UCOMP_PrisonerTools::GetRareMore(RodLevel), 0.f, 1.f);
+}
+
+ESeaCatchType AFishingBobber::CatchForRoll(float Roll, int32 RodLevel)
+{
+	const float Rare = GetRareChanceAt(RodLevel);
+	if (Roll < Rare)
+	{
+		return ESeaCatchType::GoldNecklace;
+	}
+	const float Rest = (Roll - Rare) / FMath::Max(1.f - Rare, KINDA_SMALL_NUMBER) * 90.f;
+	return Rest < 42.f ? ESeaCatchType::Mackerel : Rest < 74.f ? ESeaCatchType::Snapper : ESeaCatchType::YellowBoot;
+}
+
+float AFishingBobber::FightProgressScale(float Counter) const
+{
+	return (1.f - 0.55f * FMath::Abs(FishPull) * (1.f - Counter)) * UCOMP_PrisonerTools::GetReelPace(GetRodLevel());
+}
+
+void AFishingBobber::StepReelSim(float Dt, bool bHeld, float& Speed, float& Progress, float& Danger, float ProgressScale, float BandHalf)
 {
 	Speed = FMath::Clamp(Speed + (bHeld ? 0.85f : -0.68f) * Dt, 0.f, 1.f);
 
-	// Sweet spot = [0.32 .. 0.68]
-	if (Speed >= 0.32f && Speed <= 0.68f)
+	if (FMath::Abs(Speed - 0.5f) <= BandHalf)
 	{
 		Danger = FMath::Max(0.f, Danger - Dt * 0.45f);
-		Progress = FMath::Min(1.f, Progress + Dt * 0.27f * ProgressScale); // ~3.7 s of steady reeling
+		Progress = FMath::Min(1.f, Progress + Dt * ReelPerSecond * ProgressScale);
 	}
-	else if (Speed < 0.32f)
+	else if (Speed < 0.5f)
 	{
 		Danger += Dt * 0.30f;
 		Progress = FMath::Max(0.f, Progress - Dt * 0.04f);
@@ -340,7 +370,7 @@ void AFishingBobber::Server_ReactToBite_Implementation(float ClientReactionSecon
 void AFishingBobber::Server_ReportReel_Implementation(float InSpeed, float InProgress, float InDanger, bool bHeld)
 {
 	// Who: only the caster's connection (owner). How often: any rate, it gains nothing, because the progress the
-	// server accepts is capped by how long it has itself been reeling (0.27 per second, the best possible play).
+	// server accepts is capped by how long it has itself been reeling (the best possible play with the rod the server knows).
 	if (BobberState != EFishingBobberState::Reeling || bServerFinished || IsCasterLocalHere() || !GetWorld() || !IsValid(CasterPrisoner) || CasterPrisoner->IsTased()
 		|| !FMath::IsFinite(InSpeed) || !FMath::IsFinite(InProgress) || !FMath::IsFinite(InDanger))
 	{
@@ -356,7 +386,7 @@ void AFishingBobber::Server_ReportReel_Implementation(float InSpeed, float InPro
 	}
 	ReportBudget -= 1.f;
 	// G-15: no more than the best play could have reeled with the fight the server saw (an uncountered pull slows it)
-	const float MaxProgress = FMath::Min(1.f, ServerBestProgress + 0.27f * GetRemoteAllowance() + 0.03f);
+	const float MaxProgress = FMath::Min(1.f, ServerBestProgress + ReelPerSecond * UCOMP_PrisonerTools::GetReelPace(GetRodLevel()) * GetRemoteAllowance() + 0.03f);
 	if (InProgress > MaxProgress + KINDA_SMALL_NUMBER)
 	{
 		++ClampedReelReports;
@@ -707,7 +737,7 @@ void AFishingBobber::Tick(float DeltaTime)
 			}
 			// G-15: the same fight rule as the server, from this machine's own aim and the replicated pull
 			const float LocalCounter = CounterFor(FishPull, FMath::FindDeltaAngleDegrees(GetLineYaw(), CasterPrisoner->GetControlRotation().Yaw), PullCounterDegrees);
-			StepReelSim(DeltaTime, bLocalReelHeld, ReelSpeed, ReelProgress, EscapeDanger, FightProgressScale(LocalCounter));
+			StepReelSim(DeltaTime, bLocalReelHeld, ReelSpeed, ReelProgress, EscapeDanger, FightProgressScale(LocalCounter), GetBandHalfAt(GetRodLevel()));
 			ReportClock += DeltaTime;
 			if (ReportClock >= 1.f / 15.f)
 			{
@@ -796,12 +826,8 @@ void AFishingBobber::Tick(float DeltaTime)
 		StateTimer += DeltaTime;
 		if (StateTimer >= BiteWaitDuration)
 		{
-			// Roll sea catch: 42% Mackerel, 32% Snapper, 16% YellowBoot, 10% GoldNecklace
-			const float R = FMath::FRand();
-			if (R < 0.42f)      RolledCatchType = ESeaCatchType::Mackerel;
-			else if (R < 0.74f) RolledCatchType = ESeaCatchType::Snapper;
-			else if (R < 0.90f) RolledCatchType = ESeaCatchType::YellowBoot;
-			else                RolledCatchType = ESeaCatchType::GoldNecklace;
+			// 42% mackerel, 32% snapper, 16% boot, 10% necklace with a first-level rod
+			RolledCatchType = CatchForRoll(FMath::FRand(), GetRodLevel());
 			if (ForcedCatchType >= 0)
 			{
 				RolledCatchType = static_cast<ESeaCatchType>(FMath::Clamp(ForcedCatchType, 0, 3));
@@ -828,18 +854,18 @@ void AFishingBobber::Tick(float DeltaTime)
 	{
 		if (IsCasterLocalHere())
 		{
-			StepReelSim(DeltaTime, bIsReelHeld, ReelSpeed, ReelProgress, EscapeDanger, FightProgressScale(ServerCounter));
+			StepReelSim(DeltaTime, bIsReelHeld, ReelSpeed, ReelProgress, EscapeDanger, FightProgressScale(ServerCounter), GetBandHalfAt(GetRodLevel()));
 		}
 		else
 		{
 			// G-15: the server runs the same reel from the remote caster's reliable button state and judges the escape itself
-			StepReelSim(DeltaTime, bServerHeldIntent, ShadowSpeed, ShadowProgress, ShadowDanger, FightProgressScale(ServerCounter));
+			StepReelSim(DeltaTime, bServerHeldIntent, ShadowSpeed, ShadowProgress, ShadowDanger, FightProgressScale(ServerCounter), GetBandHalfAt(GetRodLevel()));
 			if (ShadowDanger >= 1.1f || GetWorld()->GetTimeSeconds() - LastReelReportTime > 3.0)
 			{
 				EscapeDanger = 1.f; // out of the band too long by the server's own count, or the caster stopped reporting
 			}
 		}
-		ServerBestProgress = FMath::Min(1.f, ServerBestProgress + DeltaTime * 0.27f * FightProgressScale(ServerCounter));
+		ServerBestProgress = FMath::Min(1.f, ServerBestProgress + DeltaTime * ReelPerSecond * FightProgressScale(ServerCounter));
 
 		ServerStepPull(DeltaTime);
 
@@ -861,7 +887,7 @@ void AFishingBobber::Tick(float DeltaTime)
 			Multicast_PlayFishingSFX(0, GetActorLocation());
 			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(CasterPrisoner->GetController()))
 			{
-				const TCHAR* Reason = (ReelSpeed > 0.68f)
+				const TCHAR* Reason = (ReelSpeed > 0.5f)
 					? TEXT("BALIK KACTI! (COK HIZLI CEKTIN!)")
 					: TEXT("BALIK KACTI! (COK YAVAS CEKTIN!)");
 				PC->Client_ShowStatusMessage(FText::FromString(Reason), ENotifySeverity::Warning);
