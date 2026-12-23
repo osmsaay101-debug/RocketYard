@@ -1,5 +1,5 @@
-Name,DisplayName,ItemId,Chance,Category,BaseValue,Color,bTellEverybody
-Silver,"Gumus",SilverOre,20,Contraband,90,"(R=0.75,G=0.85,B=1.0,A=1.0)",False
-Gold,"Altin",GoldNugget,10,Contraband,180,"(R=1.0,G=0.62,B=0.08,A=1.0)",False
-Diamond,"Elmas",Diamond,2,Contraband,400,"(R=0.25,G=0.9,B=1.0,A=1.0)",True
-Emerald,"Zumrut",Emerald,0.5,Contraband,900,"(R=0.05,G=1.0,B=0.25,A=1.0)",True
+Name,DisplayName,ItemId,Chance,Category,BaseValue,Color,bTellEverybody,Mesh
+Silver,"Gumus",SilverOre,20,Contraband,90,"(R=0.75,G=0.85,B=1.0,A=1.0)",False,/Game/Art/DailyCave/SM_CaveOre_Silver.SM_CaveOre_Silver
+Gold,"Altin",GoldNugget,10,Contraband,180,"(R=1.0,G=0.62,B=0.08,A=1.0)",False,/Game/Art/DailyCave/SM_CaveOre_Gold.SM_CaveOre_Gold
+Diamond,"Elmas",Diamond,2,Contraband,400,"(R=0.25,G=0.9,B=1.0,A=1.0)",True,/Game/Art/DailyCave/SM_CaveOre_Diamond.SM_CaveOre_Diamond
+Emerald,"Zumrut",Emerald,0.5,Contraband,900,"(R=0.05,G=1.0,B=0.25,A=1.0)",True,/Game/Art/DailyCave/SM_CaveOre_Emerald.SM_CaveOre_Emerald

@@ -6,7 +6,7 @@ Vertex colour "Col": R = ore, G = open to hollow, B = tone of the facet (on rock
 from DT_CaveLuck. Metres here, Unreal gets (x, -y, z) in cm. Origin = middle; about 18 cm across.
 
   blender --background --factory-startup --python Tools/Blender/build_cave_ores_g76.py -- [fbx] [pictures]
-Files go to Tools/Blender/Work/G76 (not in the repository).
+The meshes go to SourceArt/Art/MainIsland/Mine, pictures to Tools/Blender/Work/G76 (not in the repository).
 """
 import math
 import os
@@ -18,6 +18,7 @@ import bpy
 from mathutils import Matrix, Vector, noise
 
 OUT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "Work", "G76")
+MESHES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "SourceArt", "Art", "MainIsland", "Mine")
 SLOT = "M_CaveOre"
 COLORS = {"Silver": (0.75, 0.85, 1.0), "Gold": (1.0, 0.62, 0.08), "Diamond": (0.25, 0.9, 1.0), "Emerald": (0.05, 1.0, 0.25)}
 METAL = {"Silver": 1.0, "Gold": 1.0, "Diamond": 0.0, "Emerald": 0.0}
@@ -321,7 +322,7 @@ def main():
             bpy.ops.object.select_all(action="DESELECT")
             ob.select_set(True)
             bpy.context.view_layer.objects.active = ob
-            bpy.ops.export_scene.fbx(filepath=os.path.join(OUT, ob.name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z",
+            bpy.ops.export_scene.fbx(filepath=os.path.join(MESHES, ob.name + ".fbx"), use_selection=True, apply_scale_options="FBX_SCALE_UNITS", axis_forward="X", axis_up="Z",
                                      mesh_smooth_type="FACE", colors_type="LINEAR", use_mesh_modifiers=True, add_leaf_bones=False, bake_anim=False)
     if "pictures" in args:
         for kind, ob in made:

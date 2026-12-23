@@ -1217,6 +1217,12 @@ FLinearColor ADailyCave::GetFindColor(uint8 Luck) const
 	return Rows.IsValidIndex(Luck) ? Rows[Luck]->Color : FLinearColor::White;
 }
 
+UStaticMesh* ADailyCave::GetFindMesh(uint8 Luck)
+{
+	const TArray<const FCaveLuckRow*>& Rows = GetDefault<ADailyCave>()->LuckRows();
+	return Rows.IsValidIndex(Luck) ? Rows[Luck]->Mesh.Get() : nullptr;
+}
+
 bool ADailyCave::HasCaveLoot(const UCOMP_PrisonerStash* Stash) const
 {
 	if (Stash->CountItem(false, FName(TEXT("Stone"))) > 0)

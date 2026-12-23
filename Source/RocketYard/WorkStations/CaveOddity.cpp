@@ -24,6 +24,7 @@
 #include "Player/RYFirstPersonHands.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
+#include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ProximityVoice.h"
 #include "Sound/SoundAttenuation.h"
@@ -383,6 +384,10 @@ void ACaveOddity::ApplyRow()
 		Info.Size *= FMath::Clamp(FMath::Pow(Part, 1.f / 3.f), 0.55f, 1.5f);
 		Info.MassKg *= FMath::Clamp(Part, 0.25f, 3.f);
 		Info.Pace = FMath::Lerp(1.f, Info.Pace, FMath::Clamp(Part, 0.25f, 1.5f));
+	}
+	else if (UStaticMesh* Ore = LootLuck != NoLuck ? ADailyCave::GetFindMesh(LootLuck) : nullptr)
+	{
+		Info.Mesh = Ore; // G-76: every ore has a model of its own (DT_CaveLuck)
 	}
 	Info.Size = Info.Size.ComponentMax(FVector(4.0));
 
@@ -995,8 +1000,15 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		const ACaveHopper* Into = HopperInReach(Prisoner);
 		const FString Load = Into ? FString::Printf(TEXT("   (%d/%d)"), Into->LoadNow(), Into->LoadNow() + Into->Room()) : FString();
-		return FText::FromString(Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s%s"), *O->GetFindName().ToUpper(), *Load)
-			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *O->GetFindName().ToUpper(), Into ? *(TEXT("   HAZNE DOLU") + Load) : TEXT("")));
+		FString Pocket;
+		FInventoryItemData Item;
+		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
+		if (O->LootLuck != NoLuck && Cave && Cave->MakeFind(O->LootLuck, Item))
+		{
+			Pocket = Prisoner->GetStashComponent()->HasRoomFor(Item) ? TEXT("   [SOL TIK] CEBE AT") : TEXT("   CEBIN DOLU");
+		}
+		return FText::FromString((Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s%s"), *O->GetFindName().ToUpper(), *Load)
+			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *O->GetFindName().ToUpper(), Into ? *(TEXT("   HAZNE DOLU") + Load) : TEXT(""))) + Pocket);
 	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner))
 	{
@@ -1675,6 +1687,11 @@ bool ACaveOddity::HandleUse(ACH_Prisoner* Prisoner, float Charge)
 		return false;
 	}
 	O->NextUse = Now + FMath::Max(0.15f, O->Info.Kind == ECaveOddity::Drum ? 0.8f : O->Info.Cooldown);
+	if (Carried && O->IsLoot())
+	{
+		O->Pocket(Prisoner); // can destroy it. Nothing of O after this
+		return false;
+	}
 	if (Carried)
 	{
 		O->Use(Prisoner, Charge);
@@ -1712,6 +1729,32 @@ void ACaveOddity::Use(ACH_Prisoner* Prisoner, float Charge)
 	default:
 		break;
 	}
+}
+
+void ACaveOddity::Pocket(ACH_Prisoner* Prisoner)
+{
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	const ADailyCave* Cave = ADailyCave::Get(GetWorld());
+	FInventoryItemData Item;
+	if (!Stash || !Cave || LootLuck == NoLuck || !Cave->MakeFind(LootLuck, Item))
+	{
+		return; // stone goes to the cart only
+	}
+	if (!Stash->HasRoomFor(Item))
+	{
+		OddLocal::Tell(Prisoner, TEXT("Cebinde yer yok."), ENotifySeverity::Warning);
+		return;
+	}
+	if (Item.Category == EItemCategory::LegalQuota)
+	{
+		Stash->AddLegalItem(Item);
+	}
+	else
+	{
+		Stash->AddContrabandItem(Item);
+	}
+	OddLocal::Tell(Prisoner, FString::Printf(TEXT("%s artik senin cebinde."), *Item.DisplayName.ToString()), ENotifySeverity::Success);
+	Destroy(); // EndPlay frees the hands
 }
 
 void ACaveOddity::Blow(ACH_Prisoner* Prisoner)

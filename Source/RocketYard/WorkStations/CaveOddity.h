@@ -245,6 +245,8 @@ private:
 	void Loosen(const FVector& Velocity);
 	void Rest(UPrimitiveComponent* Floor);
 	void Use(ACH_Prisoner* Prisoner, float Charge);
+	/** G-76: the ore he holds goes into his hidden pocket and this piece is gone; stays in his hands when there is no room */
+	void Pocket(ACH_Prisoner* Prisoner);
 	void Blow(ACH_Prisoner* Prisoner);
 	void Roll(ACH_Prisoner* Prisoner, float Charge);
 	void SitDown(ACH_Prisoner* Prisoner);
