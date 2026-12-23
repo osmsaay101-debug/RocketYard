@@ -271,7 +271,7 @@ public:
 	float MusicVolume = 0.55f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Club")
-	float StageLumens = 2600.f;
+	float StageLumens = 24.f;
 
 	/** The night boat with the stage (DT_NightBoats) */
 	static const FName BoatId;

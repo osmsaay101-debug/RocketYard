@@ -124,14 +124,14 @@ t = J["trader"]
 body(load(CH + "/SK_Trader_Club"), load(CH + "/Anim_Trader_Club_Idle"), t["feet"], t["yaw"], 1.0)
 
 podium = J["stage_path"][0]
-COLORS = {"Dancer": [(1, .42, .55), (1, .72, .35), (.72, .45, 1)], "Dayi": [(.45, 1, .35), (1, .55, .1), (.3, .85, 1)]}
+COLORS = {"Dancer": [(1, .68, .7), (1, .82, .58), (.75, .6, 1)], "Dayi": [(.7, 1, .55), (1, .72, .38), (.4, .85, 1)]}
 spots = []
 for q in J.get("stage_lights", [])[:3]:
     e, w = P(q["at"]), P([podium[0], podium[1], podium[2] + 95])
     a = A.spawn_actor_from_class(unreal.SpotLight, e, unreal.MathLibrary.find_look_at_rotation(e, w))
     k = a.get_component_by_class(unreal.SpotLightComponent)
     k.set_mobility(unreal.ComponentMobility.MOVABLE)
-    k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=2600.0 * 0.85, attenuation_radius=650.0, cast_shadows=False, inner_cone_angle=16.0, outer_cone_angle=27.0))
+    k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(opt.get("lumens", 24)) * 0.85, attenuation_radius=650.0, cast_shadows=False, inner_cone_angle=16.0, outer_cone_angle=27.0))
     spots.append(k)
 random.seed(4)
 bill = load(CLUB + "/SM_Club_Bill")
@@ -176,7 +176,7 @@ for who in opt.get("who", "Dancer,Dayi").split(","):
         shoot("%s_stage_%d" % (who.lower(), i), P(e), P([podium[0], podium[1], podium[2] + 85]), 55, i == 0)
         if i == 0:
             y = math.radians(J["stage"].get("yaw", 180))
-            shoot("%s_room" % who.lower(), P([podium[0] + 430 * math.cos(y), podium[1] + 430 * math.sin(y) - 150, podium[2] + 165]), P([podium[0], podium[1], podium[2] + 70]), 85, True)
+            shoot("%s_room" % who.lower(), P([podium[0] + 300 * math.cos(y), podium[1] + 300 * math.sin(y) - 170, podium[2] + 150]), P([podium[0], podium[1], podium[2] + 70]), 85, True)
         A.destroy_actor(b)
     # the closest look, for the face
     b = body(mesh, clip, podium, J["stage"].get("yaw", 180), 4.1)

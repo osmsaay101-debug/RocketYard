@@ -119,9 +119,9 @@ def salgam_bottle(k, c, h=0.165, r=0.052):
 def lemonade_jar(k, c, h=0.17, r=0.056, yaw=0.0):
     """Short and plump with a wide mouth, a domed glass lid and a slice of lemon on it: nobody takes it for champagne."""
     k.lathe([(r * 0.80, 0), (r, h * 0.20), (r, h * 0.55), (r * 0.74, h * 0.76)], c, GLASS, LEMON, 7)
-    k.lathe([(r * 0.86, h * 0.76), (r * 0.80, h * 0.83), (r * 0.40, h * 0.94), (0, h * 0.96)], c, GLASS, lin("#E0F0FF"), 7)
-    k.lathe([(r * 0.15, h * 0.94), (r * 0.24, h * 1.02), (0, h * 1.07)], c, BRASS, GOLD, 5)
-    lemon_slice(k, V(c) + V((r * 0.20 * math.sin(yaw), -r * 0.99, h * 0.38)), 0.034, (PI / 2, 0, yaw * 0.3))
+    k.lathe([(r * 0.88, h * 0.76), (r * 0.74, h * 0.87), (0, h * 0.95)], c, GLASS, lin("#E0F0FF"), 7)
+    k.lathe([(r * 0.24, h * 0.92), (0, h * 1.07)], c, BRASS, GOLD, 4)
+    k.lathe([(0.036, -0.002), (0.029, 0.004), (0, 0.0045)], V(c) + V((r * 0.20 * math.sin(yaw), -r * 1.0, h * 0.38)), GLASS, W1, 8, rot=(PI / 2, 0, yaw * 0.3), tints=lambda j: (lin("#7FA81E", 1.2), (1.0, 0.95, 0.45), (1.0, 0.98, 0.70))[j])
 
 
 def salgam_jar(k, c, h=0.19, r=0.062):
@@ -157,9 +157,9 @@ def tea_glass(k, c, h=0.085):
 
 
 def ayran_mug(k, c, h=0.085, r=0.042):
-    """Flared copper cup with a dome of foam."""
+    """Flared copper cup, the foam low and level with the rim."""
     k.lathe([(r * 0.62, 0), (r * 0.94, h * 0.38), (r * 0.94, h * 0.78), (r * 1.10, h)], c, STEEL, CUP, 8)
-    k.lathe([(r * 1.07, h * 0.97), (r * 0.98, h * 1.22), (r * 0.52, h * 1.46), (0, h * 1.52)], c, FABRIC, FOAM, 8)
+    k.lathe([(r * 1.05, h * 0.99), (r * 0.62, h * 1.10), (0, h * 1.13)], c, FABRIC, FOAM, 8)
     k.pipe([V(c) + V((0, r * 0.92 + d, z * h)) for d, z in ((0, 0.80), (0.028, 0.76), (0.028, 0.36), (0, 0.26))], 0.006, STEEL, CUP, 3)
 
 
@@ -564,8 +564,8 @@ def club():
         z = 1.632
         for q in range(8):
             salgam_jar(i, (-1.29 + q * 0.17, 1.68, z), 0.21, 0.068)
-        for q in range(9):
-            salgam_bottle(i, (0.16 + q * 0.142, 1.68 + 0.02 * (q % 2), z), i.r.uniform(0.165, 0.175), 0.052)
+        for q, tall in enumerate([i.r.uniform(0.165, 0.175) for _ in range(9)][:8]):
+            salgam_bottle(i, (0.17 + q * 0.160, 1.68 + 0.02 * (q % 2), z), tall, 0.052)
         z = 2.032
         for q in range(4):
             copper_jug(i, (-1.24 + q * 0.23, 1.68, z), 0.27, PI if q < 2 else 0)
@@ -686,7 +686,7 @@ def club():
         sofa(i, 1.25, lin("#C02A7A", 1.3), BLK, 0.72)
     club_table(i, -6.98, 1.10, DZ, 0.42, YEL, 0.5)
     i.solid((-6.98, 1.10, DZ + 0.28), (0.66, 0.66, 0.56))
-    plant(i, -3.45, 1.22, DZ, 1.6, pot=lin("#C02A7A", 1.3))
+    plant(i, -3.88, 1.12, DZ, 1.6, pot=lin("#C02A7A", 1.3))                 # its leaves stay clear of the bar behind the wall
     plant(i, -8.3, -2.95, DZ, 1.3, pot=lin("#1F7A8C", 1.4))
     h.text("GİRİŞ", 0.22, (S0 - 0.07, 2.34, DZ + 2.52), (0, -1, 0), (0, 0, 1), (-1, 0, 0), 0.02, GLOW, shade(lin(CYAN), 0.7), 0.006)
     neon(h, [(S0 - 0.09, 1.60, DZ + 0.05), (S0 - 0.09, 1.60, DZ + 2.36), (S0 - 0.09, 3.08, DZ + 2.36), (S0 - 0.09, 3.08, DZ + 0.05)], CYAN, 0.018)

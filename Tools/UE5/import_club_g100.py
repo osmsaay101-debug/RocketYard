@@ -55,12 +55,7 @@ def textures():
 
 
 def fresh_material(name, **props):
-    path = DEST + "/" + name
-    if EAL.does_asset_exist(path):
-        m = unreal.load_asset(path)
-        MEL.delete_all_material_expressions(m)
-    else:
-        m = TOOLS.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
+    m = TOOLS.create_asset(name, DEST, unreal.Material, unreal.MaterialFactoryNew())
     for k, v in props.items():
         m.set_editor_property(k, v)
     return m
@@ -98,6 +93,8 @@ def drinks_material(tex):
 
 def glass_material():
     """Thin in the middle, denser at the edge, one side, no refraction: only the few pixels of a glass are drawn twice."""
+    if EAL.does_asset_exist(DEST + "/M_Club_Glass"):   # emptying a graph that is in use brings the editor down: delete the asset by hand to build it anew
+        return unreal.load_asset(DEST + "/M_Club_Glass")
     m = fresh_material("M_Club_Glass", blend_mode=unreal.BlendMode.BLEND_TRANSLUCENT, two_sided=False,
                        translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING)
     c = MEL.create_material_expression(m, unreal.MaterialExpressionVectorParameter, -600, -200)
@@ -121,6 +118,8 @@ def glass_material():
 
 def bill_material(tex):
     """A master of its own: the notes on the stage are instances of one mesh, and M_Dorm_Baked is not made for that."""
+    if EAL.does_asset_exist(DEST + "/M_Club_Bill"):   # emptying a graph that is in use brings the editor down: delete the asset by hand to build it anew
+        return unreal.load_asset(DEST + "/M_Club_Bill")
     m = fresh_material("M_Club_Bill", used_with_instanced_static_meshes=True, two_sided=False)
     for i, (k, kind, prop) in enumerate((("BC", unreal.MaterialSamplerType.SAMPLERTYPE_COLOR, P.MP_BASE_COLOR), ("N", unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL, P.MP_NORMAL),
                                          ("ORM", unreal.MaterialSamplerType.SAMPLERTYPE_MASKS, P.MP_ROUGHNESS))):

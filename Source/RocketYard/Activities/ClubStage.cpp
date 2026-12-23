@@ -1159,8 +1159,8 @@ void AClubStage::UpdateShow(const FClubMoment& Now, float DeltaSeconds)
 	LightMix = FMath::FInterpTo(LightMix, ClubLocal::IsDancer(Now.Who) ? 0.f : 1.f, DeltaSeconds, 3.f);
 	const float OnBeat = bDances ? 1.f - 0.35f * FMath::Fmod(Now.Time, ClubLocal::Beat) / ClubLocal::Beat : 0.3f;
 	static const FLinearColor Colors[2][MaxStageLights] = {
-		{ FLinearColor(1.f, 0.42f, 0.55f), FLinearColor(1.f, 0.72f, 0.35f), FLinearColor(0.72f, 0.45f, 1.f) },
-		{ FLinearColor(0.45f, 1.f, 0.35f), FLinearColor(1.f, 0.55f, 0.1f), FLinearColor(0.3f, 0.85f, 1.f) } };
+		{ FLinearColor(1.f, 0.68f, 0.7f), FLinearColor(1.f, 0.82f, 0.58f), FLinearColor(0.75f, 0.6f, 1.f) },
+		{ FLinearColor(0.7f, 1.f, 0.55f), FLinearColor(1.f, 0.72f, 0.38f), FLinearColor(0.4f, 0.85f, 1.f) } };
 	for (int32 i = 0; i < FMath::Min(Fit->StageLights.Num(), MaxStageLights); ++i)
 	{
 		StageLights[i]->SetVisibility(true);

@@ -80,6 +80,7 @@ namespace QuotaSurplus
 
 		~FIsland()
 		{
+			World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought the next test down
 			Game->Shutdown();
 			GEngine->DestroyWorldContext(World);
 			World->DestroyWorld(false);

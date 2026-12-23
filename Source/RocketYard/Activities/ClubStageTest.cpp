@@ -1,5 +1,6 @@
 // G-100: the show on the club ship: money for the stage, the uncle who takes over and the dancer's return, the seats, the drinks.
 //   UnrealEditor-Cmd.exe RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.ClubStage; Quit" -unattended -nullrhi
+// With -RenderOffScreen -RYClubPictures=<folder> instead of -nullrhi it also writes pictures of what the players see. Changes nothing in the checks.
 #include "CoreMinimal.h"
 #include "Misc/AutomationTest.h"
 
@@ -8,19 +9,128 @@
 #include "Activities/ClubStage.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/PirateBoatBase.h"
+#include "AssetCompilingManager.h"
+#include "Camera/CameraComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/SceneCaptureComponent2D.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "ContentStreaming.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYLookTypes.h"
 #include "Engine/Engine.h"
+#include "Engine/SceneCapture2D.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/StaticMeshActor.h"
+#include "Engine/Texture2D.h"
+#include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "GameFramework/WorldSettings.h"
+#include "ImageUtils.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
+#include "ShaderCompiler.h"
+
+namespace ClubStageTestLocal
+{
+	struct FPictures
+	{
+		FString Folder;
+		USceneCaptureComponent2D* Eye = nullptr;
+		UTextureRenderTarget2D* Target = nullptr;
+
+		bool Open(UWorld* World)
+		{
+			if (!FParse::Value(FCommandLine::Get(), TEXT("RYClubPictures="), Folder) || !FApp::CanEverRender())
+			{
+				return false;
+			}
+			if (IConsoleVariable* Streaming = IConsoleManager::Get().FindConsoleVariable(TEXT("r.TextureStreaming")))
+			{
+				Streaming->Set(0);
+			}
+			Target = NewObject<UTextureRenderTarget2D>(World);
+			Target->InitCustomFormat(1280, 720, PF_B8G8R8A8, false);
+			Target->TargetGamma = 2.2f;
+			Eye = World->SpawnActor<ASceneCapture2D>()->GetCaptureComponent2D();
+			Eye->TextureTarget = Target;
+			Eye->CaptureSource = SCS_FinalColorLDR;
+			Eye->bCaptureEveryFrame = Eye->bCaptureOnMovement = false;
+			Eye->bAlwaysPersistRenderingState = true;
+			Eye->PostProcessSettings.bOverride_AutoExposureMethod = true;
+			Eye->PostProcessSettings.AutoExposureMethod = AEM_Manual;
+			Eye->PostProcessSettings.bOverride_AutoExposureApplyPhysicalCameraExposure = true;
+			Eye->PostProcessSettings.AutoExposureApplyPhysicalCameraExposure = false;
+			Eye->PostProcessSettings.bOverride_AutoExposureBias = true;
+			Eye->PostProcessSettings.AutoExposureBias = -1.f;
+			FParse::Value(FCommandLine::Get(), TEXT("RYClubBias="), Eye->PostProcessSettings.AutoExposureBias);
+			for (TActorIterator<AActor> It(World); It; ++It)
+			{
+				It->ForEachComponent<USkeletalMeshComponent>(false, [](USkeletalMeshComponent* C)
+				{
+					C->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::AlwaysTickPoseAndRefreshBones;
+					C->SetForcedLOD(1);
+				});
+			}
+			return true;
+		}
+
+		/** Mine: through his own eyes; else from From to To, as another player sees him */
+		void Shoot(const TCHAR* Name, ACH_Prisoner* Mine, const FVector& From = FVector::ZeroVector, const FVector& To = FVector::ZeroVector, float Fov = 90.f)
+		{
+			for (TActorIterator<ACH_Prisoner> It(Eye->GetWorld()); It; ++It)
+			{
+				It->ForEachComponent<UPrimitiveComponent>(false, [&](UPrimitiveComponent* C) // the capture belongs to nobody
+				{
+					C->SetHiddenInSceneCapture(*It == Mine ? C->bOwnerNoSee : C->bOnlyOwnerSee || C->ComponentHasTag(TEXT("OwnerOnly")));
+					if (C->bOnlyOwnerSee)
+					{
+						C->ComponentTags.AddUnique(TEXT("OwnerOnly"));
+						C->SetOnlyOwnerSee(false);
+					}
+				});
+			}
+			for (TActorIterator<AActor> It(Eye->GetWorld()); It; ++It)
+			{
+				It->ForEachComponent<UMeshComponent>(false, [](UMeshComponent* C)
+				{
+					TArray<UTexture*> Used;
+					C->GetUsedTextures(Used, EMaterialQualityLevel::High);
+					for (UTexture* T : Used)
+					{
+						if (UTexture2D* T2 = Cast<UTexture2D>(T)) { T2->SetForceMipLevelsToBeResident(600.f); }
+					}
+				});
+			}
+			IStreamingManager::Get().StreamAllResources(10.f);
+			const UCameraComponent* View = Mine ? Mine->FindComponentByClass<UCameraComponent>() : nullptr;
+			Eye->SetWorldLocationAndRotation(View ? View->GetComponentLocation() : From, View ? View->GetComponentRotation() : (To - From).Rotation());
+			Eye->FOVAngle = Fov;
+			for (int32 i = 0; i < 8; ++i)
+			{
+				Eye->CaptureScene();
+				if (i < 2) // the first pictures only ask for the materials
+				{
+					FlushRenderingCommands();
+					FAssetCompilingManager::Get().FinishAllCompilation();
+					if (GShaderCompilingManager) { GShaderCompilingManager->FinishAllCompilation(); }
+				}
+			}
+			FlushRenderingCommands();
+			FImage Picture;
+			if (FImageUtils::GetRenderTargetImage(Target, Picture))
+			{
+				for (FColor& C : Picture.AsBGRA8()) { C.A = 255; }
+				FImageUtils::SaveImageByExtension(*(Folder / Name + TEXT(".png")), Picture);
+			}
+		}
+	};
+}
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYClubStageTest, "RocketYard.ClubStage", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -335,6 +445,84 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("not from across the room"), !AClubStage::DrinkOf(P[1]) && Coins(1) == 100);
 	Stage->ServerBuy(P[1], 200);
 	TestTrue(TEXT("nor one that does not exist"), !AClubStage::DrinkOf(P[1]) && Coins(1) == 100);
+
+	ClubStageTestLocal::FPictures Pictures;
+	if (Pictures.Open(World))
+	{
+		for (int32 i = 0; i < 2; ++i)
+		{
+			*ACH_Prisoner::StaticClass()->FindPropertyByName(TEXT("LookIndex"))->ContainerPtrToValuePtr<int32>(P[i]) = i;
+			P[i]->ProcessEvent(P[i]->FindFunctionChecked(TEXT("OnRep_LookIndex")), nullptr);
+		}
+		PC[0]->SetAsLocalPlayerController(); // the hands and the glass in front of his own eyes
+		const AClubStage* Usual = GetDefault<AClubStage>();
+		Stage->PatienceSeconds = Usual->PatienceSeconds;
+		Stage->LeaveSeconds = Usual->LeaveSeconds;
+		Stage->EmptySeconds = Usual->EmptySeconds;
+		Stage->WalkSpeed = Usual->WalkSpeed;
+		Stage->StartAct(EClubPerformer::Dancer, false);
+		SetCoins(0, 500);
+		StandAt(1, Pier);
+		StandAt(0, InFrontOf(Front, 85.f));
+		Stage->SitDown(P[0], Front);
+		Wait(1.f);
+		LookAt(0, Chest());
+		Wait(0.2f);
+		Pictures.Shoot(TEXT("own_sofa"), P[0]);
+		Stage->ServerToss(P[0]);
+		for (int32 i = 0; i < 5; ++i)
+		{
+			Wait(i ? 0.2f : 0.12f);
+			Pictures.Shoot(*FString::Printf(TEXT("own_toss_%d"), i), P[0]);
+		}
+		Wait(1.f);
+		P[0]->ToggleCameraPerspective();
+		const FVector Sofa = World_(Fit.Seats[Front].At);
+		const FVector Beside = InFrontOf(Front, 150.f) + (Sofa - World_(Stage->Podium)).GetSafeNormal2D().RotateAngleAxis(90.0, FVector::UpVector) * 170.0 + FVector(0.0, 0.0, 150.0);
+		Stage->ServerToss(P[0]);
+		for (int32 i = 0; i < 4; ++i)
+		{
+			Wait(i ? 0.2f : 0.12f);
+			Pictures.Shoot(*FString::Printf(TEXT("others_toss_%d"), i), nullptr, Beside, Sofa + FVector(0.0, 0.0, 95.0), 75.f);
+		}
+		P[0]->ToggleCameraPerspective();
+		Wait(1.f);
+		Stage->Unpaid = Stage->PatienceSeconds + 1.f;
+		const FVector Hall = World_(Stage->Podium + FVector(-330.f, 150.f, 140.f));
+		for (int32 i = 0; i < 9; ++i)
+		{
+			Wait(1.2f);
+			Pictures.Shoot(*FString::Printf(TEXT("change_%d"), i), nullptr, Hall, World_(Stage->Podium + FVector(60.f, -40.f, 70.f)), 80.f);
+		}
+		Stage->StandUp(P[0]);
+		for (int32 k = 0; k < Fit.DrinkKinds.Num(); ++k)
+		{
+			const FVector Glass = World_(FVector(Fit.DrinkPlaces[k]) + FVector(0.f, 0.f, 8.f));
+			const FString Name = Fit.DrinkKinds[k].ToString();
+			StandAt(0, FVector(Glass.X, Glass.Y, World_(Fit.Seats[Bar].At).Z) + FVector(FMath::Sign(World_(Fit.Seats[Bar].At).X - Glass.X) * 100.0, 0.0, 4.0));
+			LookAt(0, Glass);
+			Wait(0.3f);
+			Pictures.Shoot(*(TEXT("bar_") + Name), P[0]);
+			Stage->ServerBuy(P[0], k);
+			LookAt(0, Chest());
+			Wait(1.f);
+			for (int32 Others = 0; Others < 2; ++Others)
+			{
+				const FVector Head = P[0]->GetActorLocation() + FVector(0.0, 0.0, 35.0);
+				const FVector From = Head + (Chest() - Head).GetSafeNormal2D().RotateAngleAxis(25.0, FVector::UpVector) * 190.0;
+				const TCHAR* Who = Others ? TEXT("others") : TEXT("own");
+				Pictures.Shoot(*FString::Printf(TEXT("%s_hold_%s"), Who, *Name), Others ? nullptr : P[0], From, Head - FVector(0.0, 0.0, 20.0), Others ? 60.f : 90.f);
+				Stage->ServerSip(P[0]);
+				Wait(Stage->SipSeconds * 0.48f);
+				Pictures.Shoot(*FString::Printf(TEXT("%s_sip_%s"), Who, *Name), Others ? nullptr : P[0], From, Head - FVector(0.0, 0.0, 20.0), Others ? 60.f : 90.f);
+				Wait(Stage->SipSeconds);
+				P[0]->ToggleCameraPerspective();
+				Wait(0.5f);
+			}
+			Stage->ServerPutDown(P[0]);
+			Wait(0.6f);
+		}
+	}
 
 	// ---- the ship leaves
 	StandAt(0, InFrontOf(Bar, -110.f));
