@@ -11,7 +11,7 @@ import ry_pie as T
 V, R, L = unreal.Vector, unreal.Rotator, unreal.RYTestLibrary
 SECONDS = float(os.environ.get("G86_SECONDS", "70"))
 HOOKS = [1, 2, 3, 4, 5]
-S = {"clock": 0.0, "bots": [], "new": set(), "log": []}
+S = {"clock": 0.0, "bots": [], "new": set(), "log": [], "err": []}
 WHO = ("host", "guest")
 
 
@@ -54,8 +54,16 @@ def phase(n):
     return n.get_phase().name if n else None
 
 
-def fish_goods():
-    return [p for p in T.actors(0, unreal.CaveOddity) if "bal" in p.get_find_name().lower()]
+def fish_goods(kind="SM_Fish_"):
+    """fish (SM_Catch_: other finds) that lie about as goods: known by their model"""
+    out = []
+    for p in T.actors(0, unreal.CaveOddity):
+        m = p.get_component_by_class(unreal.StaticMeshComponent)
+        if m and m.static_mesh and m.static_mesh.get_name().startswith(kind):
+            out.append(p)
+    return out
+
+
 def trace_down(world, x, y):
     hit = unreal.SystemLibrary.line_trace_single(world, V(x, y, 3000), V(x, y, -500), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1,
                                                  False, [], unreal.DrawDebugTrace.NONE, True)
@@ -202,7 +210,9 @@ def per_tick(dt):
         for b in S["bots"]:
             b.tick(S["clock"])
     except Exception as e:
-        T.log("bot error: %s" % e)
+        if str(e) not in S["err"]:  # once is enough to read
+            S["err"].append(str(e))
+            T.check("the bots run", False, str(e))
 
 
 # ---------------------------------------------------------------------------------------------------------------- steps
@@ -396,7 +406,7 @@ def d_back():
 def c_back():
     for k in (0, 1):
         hold(k, False)
-        boots = [a for a in T.actors(0, unreal.CaughtSeaActor) if not a.is_living_fish() and (a.get_actor_location() - srv(k).get_actor_location()).length() < 500]
+        boots = [a for a in [c for c in T.actors(0, unreal.CaughtSeaActor) if not c.is_living_fish()] + fish_goods("SM_Catch_") if (a.get_actor_location() - srv(k).get_actor_location()).length() < 500]
         got = S["fish"][k] - S["at"][k]
         T.check("%s: all six lie on the shore" % WHO[k], got + len(boots) in (6, 7), "%d fish, %d boots" % (got, len(boots)))
         T.capture(0, srv(k).get_actor_location() + V(-330, 160, 190), srv(k).get_actor_location() + V(-70, 0, -60), "net_emptied_%s" % WHO[k])
