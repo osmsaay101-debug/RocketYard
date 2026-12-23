@@ -2617,7 +2617,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
   - **Yapılan:** (2026-12-23) 45 tel örgü parçası kalktı. Aynı çizgide 4,1 m duvar, telle birlikte 5 m: tahta kalıp izli beton, demiri görünen kırıklar, dikişli çatlak, sıva yaması, saç yama, boru ve pano, babalar, harpuşta, eğik kollarda 5 sıra dikenli tel ve jiletli rulo. Delik güney duvarında, koğuşun arka deliğinin 3,3 m yanında (12482, −18550); önünde iki parça oluklu sac durur, [E] ile iki yandan da kenara çekilir ve geri konur (`ADormWallSheet`, posterin sunucu kuralları). Duvarda benzer saç yamalar da var, delik onların arasında kaybolur. Resim: `docs/img/g70/duvar.jpg`.
   - **Ölçüm:** 25 cm ızgarada yürüyen eğilmiş gövde bahçeden, köprü kapısı hariç, delik kapalıyken duvarın dışında 0 noktaya, açıkken 24.812 noktaya ulaştı. Delikten ayakta geçilmiyor. Kare süresi (1080p, 8 görünüş, ikişer ölçümün iyisi) 6,77 → 6,96 ms. Harita betiği yeniden çalıştırılabilir: `Tools/UE5/place_dorm_wall_g70.py`.
-  - ⚠️ Kısmen: oyunda host ve misafirle denenmedi (sacın hareketi, sesi, [E] yazısı ve geçiş); bunu kullanıcı deneyecek.
+  - ⚠️ Kısmen: kullanıcı 2026-12-23'te baktı ve beğendi; misafirle denendiği henüz söylenmedi.
 
 - [ ] **G-71** Ağaç parıltısı ilk vurulan yerin yanında dursun, kesikten uzaklaşmasın — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-71-parilti-yakin
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/ChoppableTree.*`.
