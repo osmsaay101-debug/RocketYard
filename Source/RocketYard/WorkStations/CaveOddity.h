@@ -10,7 +10,9 @@
 #include "Tactile/RYTactileFX.h"
 #include "CaveOddity.generated.h"
 
+class ACaveHopper;
 class ACH_Prisoner;
+struct FCollisionQueryParams;
 class UDataTable;
 class URYCharacterAnimInstance;
 class UShapeComponent;
@@ -38,7 +40,9 @@ enum class ECaveOddity : uint8
 	/** Rolls and knocks prisoners over */
 	Bowling,
 	/** For two carriers; somebody can sit on it */
-	GoldToilet
+	GoldToilet,
+	/** G-75: a piece of stone or an ore of the mine; goes into the hopper of the cart. The row's Size is that of a piece of four stones */
+	Loot
 };
 
 /** One absurd find (DT_CaveOddities) */
@@ -119,12 +123,20 @@ public:
 	virtual void PostNetReceive() override;
 
 	/** Server: the find of this row appears and is tossed out; null without such a row */
-	static ACaveOddity* Pop(UWorld* World, FName Row, const FVector& Where, const FVector& Toss);
-	static void AllRows(const UObject* Context, TArray<FName>& OutRowsWithoutTheGoldToilet);
+	static ACaveOddity* Pop(UWorld* World, FName Row, const FVector& Where, const FVector& Toss) { return Make(World, Row, 0, NoLuck, Where, Toss); }
+	/** G-75, server: a piece of stone, or (Stone = 0) one find (row of DT_CaveLuck); SafeSpot = where it comes back to when it gets lost */
+	static ACaveOddity* PopLoot(UWorld* World, int32 Stone, uint8 Luck, const FVector& Where, const FVector& Toss, const FVector& SafeSpot);
+	bool IsLoot() const { return LootStone > 0 || LootLuck != NoLuck; }
+	int32 GetLootStone() const { return LootStone; }
+	uint8 GetLootLuck() const { return LootLuck; }
+	/** G-75: pieces that lie about do not stop a blow of the pick */
+	static void IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params);
+	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores */
+	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
 
 	FName GetRow() const { return RowName; }
 	int32 GetValue() const { return Info.Value; }
-	FString GetFindName() const { return Info.DisplayName; }
+	FString GetFindName() const;
 	FVector GetSafeSpot() const { return SafeSpot; }
 	/** Server: where it comes back to when it gets lost; bGoThere = it moves there now */
 	void NewSafeSpot(const FVector& Where, bool bGoThere);
@@ -172,6 +184,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<USoundAttenuation> LoudSound;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Row) FName RowName;
+	/** G-75: how many stones this piece counts for, or which find it is (row of DT_CaveLuck) */
+	static constexpr uint8 NoLuck = 255;
+	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 LootStone = 0;
+	UPROPERTY(ReplicatedUsing = OnRep_Row) uint8 LootLuck = NoLuck;
 	/** Holds the other side */
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Helper;
 	UPROPERTY(ReplicatedUsing = OnRep_Wake) TObjectPtr<ACH_Prisoner> Sitter;
@@ -189,6 +205,8 @@ private:
 	// ---- every machine ----
 	ACH_Prisoner* GetHolder() const;
 	void ApplyRow();
+	/** G-75: the hopper that stands near enough before him to take a piece, full or not; null = none */
+	static ACaveHopper* HopperInReach(const ACH_Prisoner* Prisoner);
 	void ShowMesh(UStaticMesh* Mesh);
 	/** Ticks every frame from now on */
 	void Wake();
@@ -208,6 +226,7 @@ private:
 	FVector HalfSize() const { return Info.bBall ? FVector(Info.Size.Z * 0.5) : Info.Size * 0.5; }
 
 	// ---- server ----
+	static ACaveOddity* Make(UWorld* World, FName Row, uint8 Stone, uint8 Luck, const FVector& Where, const FVector& Toss);
 	void ServerTick(float DeltaSeconds, ACH_Prisoner* Holder);
 	void TickLoose(float DeltaSeconds);
 	void TickResting(float DeltaSeconds);
@@ -233,6 +252,7 @@ private:
 
 	FCaveOddityRow Info;
 	FName AppliedRow;
+	uint8 AppliedStone = 0;
 	/** The mesh on the body's centre */
 	FTransform VisualRest;
 	bool bVisualMoved = false;

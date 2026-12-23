@@ -31,11 +31,12 @@
 #include "Sound/SoundWaveProcedural.h"
 #include "Tactile/RYTactileComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "WorkStations/BrakeCart.h"
 #include "WorkStations/DailyCave.h"
 
 namespace OddLocal
 {
-	/** Every find of every world in this process; at most a handful */
+	/** Every find of every world in this process: a handful of absurd ones and the stone that lies about */
 	TArray<TWeakObjectPtr<ACaveOddity>> All;
 
 	/** The camera of a prisoner on the toilet, from the seat point (the sitting clip of G-47 puts the head there) */
@@ -43,6 +44,10 @@ namespace OddLocal
 	/** How long before a stale floor counts as gone, and how far below the last good place a fall is a fall out of the world */
 	constexpr double FloorEvery = 1.0;
 	constexpr double LostDepth = 4000.0;
+	/** G-75: rows of DT_CaveOddities; the stones their Size stands for; from this distance on (cm) a lying piece is not drawn */
+	const FName StoneRow(TEXT("LootStone")), FindRow(TEXT("LootFind"));
+	constexpr float FullPiece = 4.f;
+	constexpr float LootDrawDistance = 4500.f;
 	constexpr int32 NumLights = 6;
 	const FLinearColor LightColors[NumLights] = {
 		FLinearColor(1.f, 0.08f, 0.12f), FLinearColor(0.1f, 0.45f, 1.f), FLinearColor(0.15f, 1.f, 0.2f),
@@ -219,12 +224,14 @@ void ACaveOddity::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifet
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACaveOddity, RowName);
+	DOREPLIFETIME(ACaveOddity, LootStone);
+	DOREPLIFETIME(ACaveOddity, LootLuck);
 	DOREPLIFETIME(ACaveOddity, Helper);
 	DOREPLIFETIME(ACaveOddity, Sitter);
 	DOREPLIFETIME(ACaveOddity, bLit);
 }
 
-ACaveOddity* ACaveOddity::Pop(UWorld* World, FName Row, const FVector& Where, const FVector& Toss)
+ACaveOddity* ACaveOddity::Make(UWorld* World, FName Row, uint8 Stone, uint8 Luck, const FVector& Where, const FVector& Toss)
 {
 	if (!World || World->GetNetMode() == NM_Client)
 	{
@@ -245,6 +252,8 @@ ACaveOddity* ACaveOddity::Pop(UWorld* World, FName Row, const FVector& Where, co
 		return nullptr;
 	}
 	Find->RowName = Row;
+	Find->LootStone = Stone;
+	Find->LootLuck = Luck;
 	Find->FinishSpawning(At);
 	if (!IsValid(Find))
 	{
@@ -258,16 +267,53 @@ ACaveOddity* ACaveOddity::Pop(UWorld* World, FName Row, const FVector& Where, co
 	return Find;
 }
 
-void ACaveOddity::AllRows(const UObject* Context, TArray<FName>& OutRowsWithoutTheGoldToilet)
+ACaveOddity* ACaveOddity::PopLoot(UWorld* World, int32 Stone, uint8 Luck, const FVector& Where, const FVector& Toss, const FVector& SafeSpot)
 {
-	OutRowsWithoutTheGoldToilet.Reset();
+	const bool bStone = Stone > 0;
+	if (!bStone && Luck == NoLuck)
+	{
+		return nullptr;
+	}
+	ACaveOddity* Piece = Make(World, bStone ? OddLocal::StoneRow : OddLocal::FindRow, static_cast<uint8>(FMath::Clamp(Stone, 0, 250)), bStone ? NoLuck : Luck, Where, Toss);
+	if (Piece)
+	{
+		Piece->SafeSpot = SafeSpot;
+	}
+	return Piece;
+}
+
+void ACaveOddity::IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params)
+{
+	for (const TWeakObjectPtr<ACaveOddity>& Weak : OddLocal::All)
+	{
+		if (const ACaveOddity* O = Weak.Get(); O && O->IsLoot() && O->GetWorld() == World)
+		{
+			Params.AddIgnoredActor(O);
+		}
+	}
+}
+
+FString ACaveOddity::GetFindName() const
+{
+	if (LootStone > 0)
+	{
+		return FString::Printf(TEXT("%s x%d"), *Info.DisplayName, LootStone);
+	}
+	FInventoryItemData Item;
+	const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
+	return Cave && Cave->MakeFind(LootLuck, Item) ? Item.DisplayName.ToString() : Info.DisplayName;
+}
+
+void ACaveOddity::AllRows(const UObject* Context, TArray<FName>& OutRows)
+{
+	OutRows.Reset();
 	if (const UDataTable* Rows = GetDefault<ACaveOddity>()->Table)
 	{
-		Rows->ForeachRow<FCaveOddityRow>(TEXT("CaveOddity"), [&OutRowsWithoutTheGoldToilet](const FName& Key, const FCaveOddityRow& Row)
+		Rows->ForeachRow<FCaveOddityRow>(TEXT("CaveOddity"), [&OutRows](const FName& Key, const FCaveOddityRow& Row)
 		{
-			if (Row.Kind != ECaveOddity::GoldToilet)
+			if (Row.Kind != ECaveOddity::GoldToilet && Row.Kind != ECaveOddity::Loot)
 			{
-				OutRowsWithoutTheGoldToilet.Add(Key);
+				OutRows.Add(Key);
 			}
 		});
 	}
@@ -318,7 +364,7 @@ void ACaveOddity::OnRep_Wake() { Wake(); }
 
 void ACaveOddity::ApplyRow()
 {
-	if (RowName.IsNone() || AppliedRow == RowName)
+	if (RowName.IsNone() || (AppliedRow == RowName && AppliedStone == LootStone))
 	{
 		return;
 	}
@@ -328,7 +374,16 @@ void ACaveOddity::ApplyRow()
 		return;
 	}
 	AppliedRow = RowName;
+	AppliedStone = LootStone;
 	Info = *Row;
+	if (LootStone > 0)
+	{
+		// More stones are a bigger and heavier piece
+		const float Part = LootStone / OddLocal::FullPiece;
+		Info.Size *= FMath::Clamp(FMath::Pow(Part, 1.f / 3.f), 0.55f, 1.5f);
+		Info.MassKg *= FMath::Clamp(Part, 0.25f, 3.f);
+		Info.Pace = FMath::Lerp(1.f, Info.Pace, FMath::Clamp(Part, 0.25f, 1.5f));
+	}
 	Info.Size = Info.Size.ComponentMax(FVector(4.0));
 
 	if (UBoxComponent* Box = Cast<UBoxComponent>(Body))
@@ -372,8 +427,17 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 	{
 		const FBox Box = Mesh->GetBoundingBox();
 		const FVector Mid = Box.GetCenter();
-		VisualRest = FTransform(Info.bBall ? (Box.Min.Z < -0.3 * Box.GetSize().Z ? FVector::ZeroVector : -Mid) // a ball drawn round its origin turns round it
+		if (IsLoot())
+		{
+			// The rock and the nugget were made for other places: brought to the size of the body
+			const double Fit = Info.Size.GetMax() / FMath::Max(1.0, Box.GetSize().GetMax());
+			VisualRest = FTransform(FQuat::Identity, FVector(-Mid.X, -Mid.Y, -Box.Min.Z) * Fit - FVector(0.0, 0.0, HalfSize().Z), FVector(Fit));
+		}
+		else
+		{
+			VisualRest = FTransform(Info.bBall ? (Box.Min.Z < -0.3 * Box.GetSize().Z ? FVector::ZeroVector : -Mid) // a ball drawn round its origin turns round it
 			: FVector(-Mid.X, -Mid.Y, -Box.Min.Z - HalfSize().Z));
+		}
 	}
 	else
 	{
@@ -383,6 +447,15 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 	}
 	Visual->SetStaticMesh(Mesh);
 	Visual->SetRelativeTransform(VisualRest);
+	if (IsLoot())
+	{
+		Visual->SetCullDistance(OddLocal::LootDrawDistance);
+		const ADailyCave* Cave = LootLuck != NoLuck ? ADailyCave::Get(GetWorld()) : nullptr;
+		if (UMaterialInstanceDynamic* Look = Cave ? Visual->CreateDynamicMaterialInstance(0) : nullptr)
+		{
+			Look->SetVectorParameterValue(TEXT("Color"), Cave->GetFindColor(LootLuck));
+		}
+	}
 }
 
 // =====================================================================================================================
@@ -918,6 +991,13 @@ FText ACaveOddity::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::GetEmpty();
 	}
+	if (const ACaveOddity* O = CarriedBy(Prisoner); O && O->IsLoot())
+	{
+		const ACaveHopper* Into = HopperInReach(Prisoner);
+		const FString Load = Into ? FString::Printf(TEXT("   (%d/%d)"), Into->LoadNow(), Into->LoadNow() + Into->Room()) : FString();
+		return FText::FromString(Into && Into->Room() > 0 ? FString::Printf(TEXT("[E] HAZNEYE KOY: %s%s"), *O->GetFindName().ToUpper(), *Load)
+			: FString::Printf(TEXT("[E] YERE BIRAK: %s%s"), *O->GetFindName().ToUpper(), Into ? *(TEXT("   HAZNE DOLU") + Load) : TEXT("")));
+	}
 	if (const ACaveOddity* O = CarriedBy(Prisoner))
 	{
 		const ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
@@ -1000,7 +1080,26 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		if (!TooSoon(O))
 		{
 			ADailyCave* Cave = ADailyCave::Get(Prisoner->GetWorld());
-			if (Cave && Cave->IsAtScale(Prisoner))
+			if (O->IsLoot())
+			{
+				ACaveHopper* Into = HopperInReach(Prisoner);
+				int32 Stone = O->LootStone;
+				if (!Into || !Into->TakePiece(Prisoner, Stone, O->LootLuck))
+				{
+					O->PutDown();
+				}
+				else if (Stone > 0)
+				{
+					O->LootStone = static_cast<uint8>(Stone); // the rest found no room and stays in his hands
+					O->ApplyRow();
+					O->ForceNetUpdate();
+				}
+				else
+				{
+					O->Destroy(); // EndPlay frees the hands. Nothing of O after this
+				}
+			}
+			else if (Cave && Cave->IsAtScale(Prisoner))
 			{
 				Cave->SellOddity(O, Prisoner); // destroys it: EndPlay frees the hands. Nothing of O after this
 			}
@@ -1037,6 +1136,20 @@ bool ACaveOddity::HandleInteract(ACH_Prisoner* Prisoner)
 		return true;
 	}
 	return false;
+}
+
+ACaveHopper* ACaveOddity::HopperInReach(const ACH_Prisoner* Prisoner)
+{
+	const ADailyCave* Cave = Prisoner ? ADailyCave::Get(Prisoner->GetWorld()) : nullptr;
+	ACaveHopper* Hopper = Cave ? Cave->GetHopper() : nullptr;
+	if (!Hopper || Hopper->Where() == EHopperPlace::Carried || (Hopper->Where() == EHopperPlace::OnCart && Hopper->Cart && Hopper->Cart->IsTipped())
+		|| (Hopper->Where() == EHopperPlace::OnChute && Cave->IsChuteTipping()))
+	{
+		return nullptr;
+	}
+	const FVector Front = Prisoner->GetActorLocation() + FRotator(0.f, OddLocal::Aim(Prisoner).Yaw, 0.f).Vector() * 70.0;
+	const FVector At = Hopper->GetActorLocation();
+	return FVector::Dist2D(Front, At) < Cave->GetSettings().LoadReach && FMath::Abs(Front.Z - At.Z) < 200.0 ? Hopper : nullptr;
 }
 
 void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)

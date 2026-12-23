@@ -187,6 +187,8 @@ public:
 
 	/** Server: puts stone and one find (row of DT_CaveLuck, 255 = none) into it and leaves the stone without room; false = full */
 	bool Fill(int32& InOutStone, uint8 Find);
+	/** G-75, server: he puts the piece in his hands into it; leaves the stone without room; false = full */
+	bool TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find);
 	/** Server: part of the load falls out onto the floor */
 	void Spill(float Part, const FVector& Around);
 	void Empty();
