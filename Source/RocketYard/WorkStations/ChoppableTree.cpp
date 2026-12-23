@@ -1,4 +1,5 @@
 #include "WorkStations/ChoppableTree.h"
+#include "WorkStations/TreeDebris.h"
 
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -9,6 +10,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/SphereComponent.h"
+#include "Components/MaterialBillboardComponent.h"
+#include "ProceduralMeshComponent.h"
+#include "Materials/Material.h"
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -210,6 +214,14 @@ void AFallenLogPickup::CollectByPrisoner(ACH_Prisoner* Prisoner)
 // AChoppableTree
 // ============================================================================
 
+namespace
+{
+	/** The tree shakes this long after a blow */
+	constexpr float WobbleSeconds = 0.55f;
+	/** The part of the fall in which the trunk comes down; the rest of the time it lies there */
+	constexpr float FallTouchDown = 0.8f;
+}
+
 AChoppableTree::AChoppableTree()
 {
 	bReplicates = true;
@@ -263,6 +275,7 @@ void AChoppableTree::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLi
 	DOREPLIFETIME(AChoppableTree, FallDirWorld);
 	DOREPLIFETIME(AChoppableTree, NotchHeight);
 	DOREPLIFETIME(AChoppableTree, NotchYaw);
+	DOREPLIFETIME(AChoppableTree, SparkAt);
 }
 
 void AChoppableTree::BeginPlay()
@@ -273,6 +286,7 @@ void AChoppableTree::BeginPlay()
 	{
 		CurrentHealth = MaxHealth; // G-15: a late joiner keeps the replicated damage (and its notch)
 	}
+	SavedInitialLoc = TreeMesh ? TreeMesh->GetRelativeLocation() : FVector::ZeroVector;
 	SavedInitialScale = TreeMesh ? TreeMesh->GetRelativeScale3D() : FVector::OneVector;
 	SavedInitialRot = TreeMesh ? TreeMesh->GetRelativeRotation() : FRotator::ZeroRotator;
 
@@ -368,22 +382,21 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 		TreeMesh->SetVisibility(TreeState != ETreeState::Stump);
 		if (TreeState == ETreeState::Falling)
 		{
-			const float T = FMath::Clamp(Elapsed / FallDuration, 0.f, 1.f);
-			const float FallDeg = T * T * 86.f;
-			const FVector LocalFall = GetActorTransform().InverseTransformVectorNoScale(FallDirWorld);
-			// the tilt comes on top of the mesh's own yaw (the dorm trees have one)
-			TreeMesh->SetRelativeRotation(FRotator(-LocalFall.X * FallDeg, 0.f, LocalFall.Y * FallDeg).Quaternion() * SavedInitialRot.Quaternion());
+			PrepareFall();
+			const FVector LocalFall = GetActorTransform().InverseTransformVectorNoScale(FallDirWorld).GetSafeNormal2D();
+			const FQuat Tilt(FVector::CrossProduct(FVector::UpVector, LocalFall), FMath::DegreesToRadians(FallAngle(Elapsed)));
+			TreeMesh->SetRelativeLocationAndRotation(FallHinge + Tilt.RotateVector(SavedInitialLoc - FallHinge), Tilt * SavedInitialRot.Quaternion());
 			TreeMesh->SetRelativeScale3D(SavedInitialScale);
 		}
 		else if (TreeState == ETreeState::Regrowing)
 		{
-			TreeMesh->SetRelativeRotation(SavedInitialRot);
+			TreeMesh->SetRelativeLocationAndRotation(SavedInitialLoc, SavedInitialRot);
 			const float A = FMath::Clamp(0.05f + Elapsed / RegrowDuration, 0.05f, 1.f);
 			TreeMesh->SetRelativeScale3D(SavedInitialScale * A);
 		}
 		else if (bStanding)
 		{
-			TreeMesh->SetRelativeRotation(SavedInitialRot);
+			TreeMesh->SetRelativeLocationAndRotation(SavedInitialLoc, SavedInitialRot);
 			TreeMesh->SetRelativeScale3D(SavedInitialScale);
 		}
 	}
@@ -400,17 +413,19 @@ void AChoppableTree::ApplyStateVisuals(float Elapsed, bool bPlayEffects)
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, TreeFallSound, GetActorLocation(), 1.0f);
 	}
-	if (TreeState == ETreeState::Standing || TreeState == ETreeState::Falling)
+	if (TreeState == ETreeState::Standing)
 	{
 		bFallThudDone = false;
+		bFallPrepared = false;
 	}
-	// G-15: the crown hits the ground as the trunk turns into the stump (and only when seen as it happens)
+	// the crown has hit the ground (Tick plays it at the moment it lands; here only if that was missed)
 	if (bPlayEffects && TreeState == ETreeState::Stump && !bFallThudDone)
 	{
 		bFallThudDone = true;
 		PlayFallImpactFx();
 	}
 	UpdateNotchVisual();
+	UpdateSparkVisual();
 }
 
 void AChoppableTree::ServerFallFinished()
@@ -423,13 +438,13 @@ void AChoppableTree::ServerFallFinished()
 void AChoppableTree::ServerStartRegrow()
 {
 	CurrentHealth = MaxHealth;
-	NotchHeight = 0.f; // a young tree has no notch
 	SetTreeState(ETreeState::Regrowing);
 	GetWorldTimerManager().SetTimer(StateTimer, this, &AChoppableTree::ServerRegrowFinished, RegrowDuration, false);
 }
 
 void AChoppableTree::ServerRegrowFinished()
 {
+	NotchHeight = 0.f; // a young tree has no notch
 	SetTreeState(ETreeState::Standing);
 }
 
@@ -458,7 +473,9 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		}
 	}
 
-	CurrentHealth = FMath::Max(0, CurrentHealth - 1); // G-33: every swing counts the same
+	// G-68: a blow on the sparkle counts for two; the server judges it from its own camera ray
+	const bool bSpark = IsSparkHit(ImpactPoint, SwingDir);
+	CurrentHealth = FMath::Max(0, CurrentHealth - (bSpark ? FMath::Max(1, SparkBlows) : 1));
 	// G-15: the first chop that counts sets where the notch is cut: at the blow's height, on the chopper's side
 	if (NotchHeight <= 0.f)
 	{
@@ -471,20 +488,7 @@ void AChoppableTree::ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoi
 		UpdateNotchVisual(); // the host gets no OnRep
 	}
 
-	if (PC)
-	{
-		const FString CoopText = bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraLogs, Partner) + TEXT(" devrilince kutuk") : FString();
-		if (CurrentHealth <= 0)
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(TEXT("AGAC DEVRILIYOR! Kutukleri topla!") + CoopText));
-		}
-		else
-		{
-			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Kut! Kalan: %d/%d"), CurrentHealth, MaxHealth) + CoopText));
-		}
-	}
-
-	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : 0, Chopper);
+	Multicast_OnTreeHit(ImpactPoint, CurrentHealth <= 0 ? 3 : (bSpark ? 1 : 0), Chopper);
 
 	if (CurrentHealth <= 0)
 	{
@@ -523,14 +527,13 @@ void AChoppableTree::Multicast_OnTreeHit_Implementation(const FVector& ImpactPoi
 	const bool bShow = URYTactileFX::ShowsCosmetics(this);
 	if (bShow)
 	{
-		HitWobbleTimer = 0.28f; // the shake is only for eyes
+		HitWobbleTimer = WobbleSeconds; // the shake is only for eyes
+		const FVector Away = Chopper ? GetActorTransform().InverseTransformVectorNoScale(GetActorLocation() - Chopper->GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
+		WobbleAxis = FVector::CrossProduct(FVector::UpVector, Away).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+		WobbleSize = (Kind == 1 ? 1.5f : 1.f) * (0.7f + 0.9f * GetNotchDepth());
 		UpdateTickNeed();
 	}
 	LastHitFXTime = GetWorld() ? GetWorld()->GetTimeSeconds() : -1.f;
-	if (UCOMP_PrisonerTools* Tools = (Chopper && Chopper->IsLocallyControlled()) ? Chopper->GetToolsComponent() : nullptr)
-	{
-		Tools->NoteLocalToolHit(this, Kind, 0); // G-18: the chopper's HUD
-	}
 	if (!bShow)
 	{
 		return;
@@ -597,35 +600,59 @@ void AChoppableTree::SpawnFallenLogs()
 	}
 	bCoopFell = false;
 	CoopChoppers.Reset();
-	FCollisionQueryParams TraceParams(SCENE_QUERY_STAT(FallenLogGroundTrace), false);
-	TraceParams.AddIgnoredActor(this);
-	FCollisionObjectQueryParams ObjParams;
-	ObjParams.AddObjectTypesToQuery(ECC_WorldStatic);
-	ObjParams.AddObjectTypesToQuery(ECC_WorldDynamic);
 
 	// G-03: the logs lie apart, along the fallen trunk and a little to either side of it in turn
-	const FVector Side = FVector::CrossProduct(FVector::UpVector, FallDirWorld).GetSafeNormal();
 	for (int32 i = 0; i < Count; ++i)
 	{
-		const float Dist = 140.f + static_cast<float>(i) * 125.f;
-		const float Offset = ((i % 2 == 0) ? 1.f : -1.f) * FMath::FRandRange(35.f, 70.f);
-		const FVector ProbeXY = BaseLoc + FallDirWorld * Dist + Side * Offset;
-		FVector SpawnLoc = ProbeXY + FVector(0.f, 0.f, 45.f);
-		FRotator SpawnRot = FallDirWorld.Rotation() + FRotator(0.f, FMath::FRandRange(-20.f, 20.f), 0.f);
-
-		// F4-11: Trace onto terrain so logs sit flush on slopes instead of floating/clipping in a flat line.
-		FHitResult GroundHit;
-		if (GetWorld()->LineTraceSingleByObjectType(GroundHit, ProbeXY + FVector(0.f, 0.f, 300.f), ProbeXY - FVector(0.f, 0.f, 600.f), ObjParams, TraceParams))
-		{
-			SpawnLoc = GroundHit.ImpactPoint + GroundHit.ImpactNormal * 18.f;
-			const FVector YawDir = FRotator(0.f, FMath::FRandRange(-20.f, 20.f), 0.f).RotateVector(FallDirWorld);
-			SpawnRot = FRotationMatrix::MakeFromZX(GroundHit.ImpactNormal, YawDir).Rotator();
-		}
-
+		const FTransform Place = LogPlace(FallDirWorld, i, ((i % 2 == 0) ? 1.f : -1.f) * FMath::FRandRange(35.f, 70.f), FMath::FRandRange(-20.f, 20.f));
 		FActorSpawnParameters Params;
-		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
-		GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), SpawnLoc, SpawnRot, Params);
+		Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		GetWorld()->SpawnActor<AFallenLogPickup>(AFallenLogPickup::StaticClass(), Place.GetLocation(), Place.Rotator(), Params);
 	}
+}
+
+FTransform AChoppableTree::LogPlace(const FVector& Dir, int32 Index, float Offset, float Turn) const
+{
+	// the log's middle is this high when it lies on flat ground, and its ends are this far out
+	constexpr float Radius = 15.5f;
+	constexpr float HalfLength = 46.f;
+	const FVector Along = Dir.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, Along);
+	const FVector Middle = GetActorLocation() + Along * (140.f + Index * 125.f) + Side * Offset;
+	const FVector Axis = FRotator(0.f, Turn, 0.f).RotateVector(Along);
+
+	FVector Ends[2];
+	FVector Normal = FVector::ZeroVector;
+	FHitResult Hit;
+	float Z = static_cast<float>(GetActorLocation().Z);
+	if (ARYTreeDebris::FindGround(GetWorld(), Middle, 300.f, 900.f, Hit, this))
+	{
+		Z = static_cast<float>(Hit.ImpactPoint.Z);
+		Normal = Hit.ImpactNormal;
+	}
+	for (int32 e = 0; e < 2; ++e)
+	{
+		Ends[e] = Middle + Axis * (e == 0 ? -HalfLength : HalfLength);
+		Ends[e].Z = Z;
+		if (ARYTreeDebris::FindGround(GetWorld(), Ends[e], 90.f, 120.f, Hit, this))
+		{
+			Ends[e].Z = Hit.ImpactPoint.Z;
+			Normal += FVector(Hit.ImpactNormal);
+		}
+	}
+	const FVector Lie = (Ends[1] - Ends[0]).GetSafeNormal(UE_SMALL_NUMBER, Axis);
+	const FMatrix Pose = FRotationMatrix::MakeFromXZ(Lie, Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
+	return FTransform(Pose.ToQuat(), (Ends[0] + Ends[1]) * 0.5f + Pose.GetUnitAxis(EAxis::Z) * Radius);
+}
+
+TArray<FTransform> AChoppableTree::Debug_LogPlaces(float Yaw) const
+{
+	TArray<FTransform> Out;
+	for (int32 i = 0; i < LogsToSpawn; ++i)
+	{
+		Out.Add(LogPlace(FRotator(0.f, Yaw, 0.f).Vector(), i, (i % 2 == 0) ? 52.f : -52.f, 0.f));
+	}
+	return Out;
 }
 
 void AChoppableTree::Tick(float DeltaTime)
@@ -638,13 +665,13 @@ void AChoppableTree::Tick(float DeltaTime)
 		HitWobbleTimer = FMath::Max(0.f, HitWobbleTimer - DeltaTime);
 		if (TreeMesh && TreeState == ETreeState::Standing)
 		{
-			const float Wobble = FMath::Sin(HitWobbleTimer * 55.f) * (HitWobbleTimer / 0.28f) * 4.5f;
-			TreeMesh->SetRelativeRotation(FRotator(Wobble, 0.f, Wobble * 0.7f).Quaternion() * SavedInitialRot.Quaternion());
+			const float Left = HitWobbleTimer / WobbleSeconds;
+			const float Shake = FMath::Sin((WobbleSeconds - HitWobbleTimer) * 34.f) * Left * Left * WobbleSize;
+			TreeMesh->SetRelativeRotation(FQuat(WobbleAxis, FMath::DegreesToRadians(Shake)) * SavedInitialRot.Quaternion());
 			if (HitWobbleTimer <= 0.f)
 			{
 				TreeMesh->SetRelativeRotation(SavedInitialRot);
 			}
-			UpdateNotchVisual();
 		}
 	}
 
@@ -653,12 +680,16 @@ void AChoppableTree::Tick(float DeltaTime)
 	{
 		const float Elapsed = StateElapsed();
 		ApplyStateVisuals(Elapsed, false);
-		if (TreeState == ETreeState::Falling && HasAuthority() && !bKnockbackApplied)
+		if (TreeState == ETreeState::Falling)
 		{
-			const float T = FMath::Clamp(Elapsed / FallDuration, 0.f, 1.f);
-			if (T * T * 86.f >= 42.f)
+			if (HasAuthority() && !bKnockbackApplied && FallAngle(Elapsed) >= 42.f)
 			{
 				CheckFallingTreeKnockback();
+			}
+			if (!bFallThudDone && Elapsed >= FallDuration * FallTouchDown)
+			{
+				bFallThudDone = true;
+				PlayFallImpactFx();
 			}
 		}
 	}
@@ -667,16 +698,112 @@ void AChoppableTree::Tick(float DeltaTime)
 }
 
 // ============================================================================
-// G-15: the notch, the chips and the fall
+// G-68: the cut (a real hole in the trunk), the marks, the sparkle, the chips and the fall
 // ============================================================================
 
 namespace
 {
-	const FLinearColor NotchDark(0.045f, 0.03f, 0.018f);
-	const FLinearColor NotchWood(0.64f, 0.47f, 0.27f);
-	const FLinearColor WoodChip(0.74f, 0.56f, 0.33f);
-	const FLinearColor BarkChip(0.26f, 0.17f, 0.10f);
-	constexpr int32 NotchSegments = 3;
+	const TCHAR* const CutTreeMaterialPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_TreeCut.M_Chop_TreeCut");
+	const TCHAR* const FreshWoodPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_FreshWood.M_Chop_FreshWood");
+	const TCHAR* const SparkMaterialPath = TEXT("/Game/Art/MainIsland/Nature/Chop/M_Chop_Spark.M_Chop_Spark");
+	const TCHAR* const ScarMeshPath = TEXT("/Game/Art/MainIsland/Nature/Chop/SM_Chop_Scar.SM_Chop_Scar");
+	const TCHAR* const CuttableParent = TEXT("M_Dorm_Foliage");
+
+	/** The upper face of the cut slopes steeply, the lower one is nearly flat */
+	constexpr float CutTanU = 0.72f;
+	constexpr float CutTanL = 0.24f;
+	/** The tree goes over with this much of the way through (the rest tears) */
+	constexpr float BreakDepth = 0.875f;
+	constexpr int32 MaxScars = 10;
+
+	/** The trunk mesh has no collision (no canopy walls): queries are on only while this lives; it blocks nothing */
+	struct FTrunkQuery
+	{
+		UStaticMeshComponent* Mesh = nullptr;
+		bool bToggled = false;
+		explicit FTrunkQuery(UStaticMeshComponent* InMesh) : Mesh(InMesh)
+		{
+			if (Mesh && Mesh->GetStaticMesh() && Mesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision)
+			{
+				bToggled = true;
+				Mesh->SetCanEverAffectNavigation(false);
+				Mesh->SetCollisionResponseToAllChannels(ECR_Ignore);
+				Mesh->SetGenerateOverlapEvents(false);
+				Mesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+			}
+		}
+		~FTrunkQuery()
+		{
+			if (bToggled)
+			{
+				Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			}
+		}
+		/** A ray in the mesh's own space */
+		bool Ray(const FVector& From, const FVector& To, FVector& OutAt, FVector* OutNormal = nullptr) const
+		{
+			if (!Mesh || !Mesh->GetStaticMesh())
+			{
+				return false;
+			}
+			const FTransform& Xf = Mesh->GetComponentTransform();
+			FHitResult Hit;
+			FCollisionQueryParams Params(SCENE_QUERY_STAT(TreeBark), true);
+			if (!Mesh->LineTraceComponent(Hit, Xf.TransformPosition(From), Xf.TransformPosition(To), Params))
+			{
+				return false;
+			}
+			OutAt = Xf.InverseTransformPosition(Hit.ImpactPoint);
+			if (OutNormal)
+			{
+				*OutNormal = Xf.InverseTransformVectorNoScale(Hit.ImpactNormal).GetSafeNormal();
+			}
+			return true;
+		}
+	};
+
+	/** Gathers flat-shaded pieces for one procedural section */
+	struct FCutMesh
+	{
+		TArray<FVector> V;
+		TArray<int32> I;
+		TArray<FVector> N;
+		TArray<FVector2D> UV;
+		TArray<FLinearColor> C;
+		TArray<FProcMeshTangent> T;
+
+		/** One triangle that is seen from the side Out points to */
+		void Tri(FVector A, FVector B, FVector D, const FVector& Out, const FLinearColor& Color, const FVector& Fibre, float FibreScale)
+		{
+			FVector Normal = FVector::CrossProduct(D - A, B - A);
+			if (FVector::DotProduct(Normal, Out) < 0.f)
+			{
+				Swap(B, D);
+				Normal = -Normal;
+			}
+			if (!Normal.Normalize(1.e-6f))
+			{
+				return;
+			}
+			const FVector Across = FVector::CrossProduct(Normal, Fibre).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
+			const FVector Along = FVector::CrossProduct(Across, Normal);
+			const int32 Base = V.Num();
+			for (const FVector& P : { A, B, D })
+			{
+				V.Add(P);
+				N.Add(Normal);
+				UV.Emplace(FVector::DotProduct(P, Across) / 25.f, FVector::DotProduct(P, Along) / FibreScale);
+				C.Add(Color);
+				T.Emplace(Across, false);
+			}
+			I.Append({ Base, Base + 1, Base + 2 });
+		}
+		void Quad(const FVector& A, const FVector& B, const FVector& D, const FVector& E, const FVector& Out, const FLinearColor& Color, const FVector& Fibre, float FibreScale)
+		{
+			Tri(A, B, D, Out, Color, Fibre, FibreScale);
+			Tri(A, D, E, Out, Color, Fibre, FibreScale);
+		}
+	};
 }
 
 float AChoppableTree::GetNotchDepth() const
@@ -696,180 +823,546 @@ void AChoppableTree::OnRep_Notch()
 	}
 }
 
+void AChoppableTree::OnRep_Spark()
+{
+	if (bVisualsReady)
+	{
+		UpdateSparkVisual();
+	}
+}
+
 FVector AChoppableTree::TrunkAxisPoint(float Height) const
 {
 	return GetActorLocation() + GetActorUpVector() * Height;
 }
 
-void AChoppableTree::UpdateNotchVisual()
+FTransform AChoppableTree::TreeRest() const
 {
-	if (!URYTactileFX::ShowsCosmetics(this) || !RootPivot)
-	{
-		return;
-	}
-	const float Depth = GetNotchDepth();
-	const bool bShow = Depth > 0.f && (TreeState == ETreeState::Standing || TreeState == ETreeState::Falling);
-	if (!bShow)
-	{
-		for (UStaticMeshComponent* C : NotchParts)
-		{
-			if (C) C->SetVisibility(false);
-		}
-		if (NotchHeight <= 0.f)
-		{
-			NotchProbeKey = FVector(-1.f);
-		}
-		LocalNotchDrawnDepthCm = 0.f;
-		return;
-	}
-
-	// two rows of thin plates hugging the bark around the notch's side: a dark gash and the pale cut wood at its floor
-	UStaticMesh* Mesh = NotchMesh ? NotchMesh.Get() : LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube"));
-	const int32 Want = NotchMesh ? 1 : NotchSegments * 3;
-	while (NotchParts.Num() < Want && Mesh)
-	{
-		UStaticMeshComponent* C = NewObject<UStaticMeshComponent>(this, *FString::Printf(TEXT("NotchPart%d"), NotchParts.Num()));
-		C->SetStaticMesh(Mesh);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCastShadow(false);
-		C->SetupAttachment(RootPivot);
-		C->RegisterComponent();
-		C->SetUsingAbsoluteLocation(true);
-		C->SetUsingAbsoluteRotation(true);
-		C->SetUsingAbsoluteScale(true);
-		// rows: 0 the dark crease deep in the cut, 1 the pale slanted upper face, 2 the pale flat lower face
-		const int32 Row = NotchParts.Num() / NotchSegments;
-		NotchMids.Add(NotchMesh ? nullptr : URYTactileFX::Paint(C, Row == 0 ? NotchDark : (Row == 1 ? NotchWood * 0.78f : NotchWood), 0.f));
-		NotchParts.Add(C);
-	}
-
-	const float R = TrunkSurfaceRadius;
-	const float DepthCm = Depth * R * 0.95f;
-	LocalNotchDrawnDepthCm = DepthCm;
-	const float CreaseH = 0.8f + DepthCm * 0.16f;
-	const float UpperH = 2.5f + DepthCm * 0.7f;
-	const float LowerH = 2.f + DepthCm * 0.4f;
-	// the notch wraps further round the trunk as it deepens
-	const float Spread = 24.f + 16.f * Depth; // degrees between segments
-	ProbeNotchBark(Spread);
-
-	// the probed bark points live in the tree mesh's own space, so they follow the hit wobble and the fall
-	const FTransform& TreeXf = TreeMesh ? TreeMesh->GetComponentTransform() : RootPivot->GetComponentTransform();
-	FVector SegWorld[NotchSegments];
-	FVector SegNormal[NotchSegments];
-	for (int32 s = 0; s < NotchSegments; ++s)
-	{
-		SegWorld[s] = TreeXf.TransformPosition(NotchSegLocal[s]);
-		SegNormal[s] = TreeXf.TransformVectorNoScale(NotchSegNormal[s]).GetSafeNormal();
-	}
-	const float SegW = 2.f * NotchBarkRadius * FMath::Tan(FMath::DegreesToRadians(Spread * 0.5f)) + 0.8f;
-	const FVector TrunkUp = TreeXf.GetRotation().GetUpVector();
-
-	for (int32 i = 0; i < NotchParts.Num(); ++i)
-	{
-		UStaticMeshComponent* C = NotchParts[i];
-		if (!C)
-		{
-			continue;
-		}
-		C->SetVisibility(true);
-		const int32 Seg = NotchMesh ? 1 : i % NotchSegments;
-		const int32 Row = NotchMesh ? 0 : i / NotchSegments;
-		const float H = Row == 0 ? CreaseH : (Row == 1 ? UpperH : LowerH);
-		const float Z = Row == 0 ? 0.f : (Row == 1 ? (CreaseH + UpperH) * 0.5f : -(CreaseH + LowerH) * 0.5f);
-		const FVector N = SegNormal[Seg];
-		const FVector Up = (TrunkUp - N * FVector::DotProduct(TrunkUp, N)).GetSafeNormal();
-		const FQuat Rot = FRotationMatrix::MakeFromXZ(N, Up.IsNearlyZero() ? FVector::UpVector : Up).ToQuat();
-		const FVector At = SegWorld[Seg] + N * (Row == 0 ? 0.5f : 0.8f) + Up * Z;
-		C->SetWorldLocationAndRotation(At, Rot);
-		if (NotchMesh)
-		{
-			C->SetWorldScale3D(FVector(FMath::Max(0.05f, Depth)));
-		}
-		else
-		{
-			C->SetWorldScale3D(FVector(0.006f, SegW / 100.f, H / 100.f));
-		}
-	}
+	return FTransform(SavedInitialRot, SavedInitialLoc, SavedInitialScale);
 }
 
-void AChoppableTree::ProbeNotchBark(float Spread)
+bool AChoppableTree::PrepareCutMaterials()
 {
-	const FVector Key(NotchHeight, NotchYaw, Spread);
-	if (Key.Equals(NotchProbeKey, 0.01f) || !RootPivot)
+	if (CutMids.Num() > 0)
 	{
-		return;
+		return true;
 	}
-	// only a standing, resting trunk is measured (a falling one keeps the last measure)
-	if (TreeState != ETreeState::Standing && NotchProbeKey.X >= 0.f)
+	UMaterialInterface* Master = TreeMesh ? LoadObject<UMaterialInterface>(nullptr, CutTreeMaterialPath) : nullptr;
+	const int32 Slots = TreeMesh ? TreeMesh->GetNumMaterials() : 0;
+	if (!Master || Slots == 0)
 	{
-		return;
+		return false;
 	}
-	NotchProbeKey = Key;
-	const FTransform& Root = RootPivot->GetComponentTransform();
-	const FTransform& TreeXf = TreeMesh ? TreeMesh->GetComponentTransform() : Root;
-	const FVector Axis = Root.TransformPosition(FVector(0.f, 0.f, NotchHeight));
-	// the trunk mesh has no collision (no canopy walls): switch queries on for the moment of the measure; it
-	// blocks nothing (every channel ignored) and never touches navigation
-	const bool bToggle = TreeMesh && TreeMesh->GetStaticMesh() && TreeMesh->GetCollisionEnabled() == ECollisionEnabled::NoCollision;
-	if (bToggle)
+	for (int32 i = 0; i < Slots; ++i)
 	{
-		TreeMesh->SetCanEverAffectNavigation(false);
-		TreeMesh->SetCollisionResponseToAllChannels(ECR_Ignore);
-		TreeMesh->SetGenerateOverlapEvents(false);
-		TreeMesh->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
-	}
-	// The trunk is no perfect cylinder round the actor's axis (it leans, bulges, thins): measure it at the notch's
-	// height from the front and both sides, then lay the notch on a circle of that size round the trunk's real middle.
-	const FVector Up = Root.GetRotation().GetUpVector();
-	const float A0 = FMath::DegreesToRadians(NotchYaw);
-	const FVector Front = Root.TransformVectorNoScale(FVector(FMath::Cos(A0), FMath::Sin(A0), 0.f)).GetSafeNormal();
-	const FVector Side = FVector::CrossProduct(Up, Front).GetSafeNormal();
-	const float Far = TrunkSurfaceRadius * 4.f + 80.f;
-	// a row of rays from the front, across the trunk: the outermost ones that hit give its width and middle
-	float MinOff = 1.e6f, MaxOff = -1.e6f, FrontAtMid = TrunkSurfaceRadius;
-	float BestMidErr = 1.e6f;
-	TArray<TPair<float, float>> Hits; // lateral offset, how far in front of the axis the bark is
-	for (float Off = -80.f; Off <= 80.f; Off += 4.f)
-	{
-		FHitResult Hit;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(TreeNotchBark), true);
-		const FVector O = Axis + Side * Off;
-		if (TreeMesh && TreeMesh->LineTraceComponent(Hit, O + Front * Far, O - Front * Far, Params))
+		UMaterialInterface* Mat = TreeMesh->GetMaterial(i);
+		if (!Mat || !Mat->GetBaseMaterial() || Mat->GetBaseMaterial()->GetName() != CuttableParent)
 		{
-			Hits.Emplace(Off, FVector::DotProduct(Hit.ImpactPoint - Axis, Front));
+			return false;
+		}
+	}
+	for (int32 i = 0; i < Slots; ++i)
+	{
+		UMaterialInterface* Mat = TreeMesh->GetMaterial(i);
+		TreeMaterials.Add(Mat);
+		for (TArray<TObjectPtr<UMaterialInstanceDynamic>>* Mids : { &CutMids, &LowerMids })
+		{
+			UMaterialInstanceDynamic* Mid = UMaterialInstanceDynamic::Create(Master, this);
+			Mid->K2_CopyMaterialInstanceParameters(Mat, false);
+			Mids->Add(Mid);
+		}
+	}
+	LowerTrunk = NewObject<UStaticMeshComponent>(this, TEXT("LowerTrunk"));
+	LowerTrunk->SetStaticMesh(TreeMesh->GetStaticMesh());
+	LowerTrunk->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LowerTrunk->SetCanEverAffectNavigation(false);
+	LowerTrunk->SetupAttachment(RootPivot);
+	LowerTrunk->SetRelativeTransform(TreeRest());
+	LowerTrunk->SetVisibility(false);
+	LowerTrunk->RegisterComponent();
+	UMaterialInterface* Wood = LoadObject<UMaterialInterface>(nullptr, FreshWoodPath);
+	auto MakeCut = [this, Wood](USceneComponent* Parent, const TCHAR* Name)
+	{
+		UProceduralMeshComponent* C = NewObject<UProceduralMeshComponent>(this, Name);
+		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		C->SetCanEverAffectNavigation(false);
+		C->bUseAsyncCooking = false;
+		C->SetupAttachment(Parent);
+		C->RegisterComponent();
+		C->SetMaterial(0, Wood);
+		return C;
+	};
+	CutOnTree = MakeCut(TreeMesh, TEXT("CutOnTree"));
+	CutOnStump = MakeCut(LowerTrunk, TEXT("CutOnStump"));
+	for (int32 i = 0; i < Slots; ++i)
+	{
+		LowerTrunk->SetMaterial(i, LowerMids[i]);
+	}
+	return true;
+}
+
+bool AChoppableTree::MeasureTrunk()
+{
+	const FVector Key(NotchHeight, NotchYaw, 1.f);
+	if (Key.Equals(TrunkKey, 0.01f))
+	{
+		return bTrunkMeasured;
+	}
+	TrunkKey = Key;
+	bTrunkMeasured = false;
+	const FTransform Rest = TreeRest();
+	const float A0 = FMath::DegreesToRadians(NotchYaw);
+	CutFront = Rest.InverseTransformVectorNoScale(FVector(FMath::Cos(A0), FMath::Sin(A0), 0.f)).GetSafeNormal2D();
+	const FVector Side = FVector::CrossProduct(FVector::UpVector, CutFront);
+	const FVector Axis = Rest.InverseTransformPosition(FVector(0.f, 0.f, NotchHeight));
+	const FTrunkQuery Trunk(TreeMesh);
+
+	// The trunk leans and bulges: rays across it from the front find where it stands at this height
+	float MinOff = 1.e6f, MaxOff = -1.e6f, FrontAtMid = 0.f, BestErr = 1.e6f;
+	TArray<TPair<float, float>> Hits;
+	for (float Off = -90.f; Off <= 90.f; Off += 4.f)
+	{
+		FVector At;
+		const FVector O = Axis + Side * Off;
+		if (Trunk.Ray(O + CutFront * 200.f, O - CutFront * 120.f, At))
+		{
+			Hits.Emplace(Off, FVector::DotProduct(At - Axis, CutFront));
 			MinOff = FMath::Min(MinOff, Off);
 			MaxOff = FMath::Max(MaxOff, Off);
 		}
 	}
-	float Radius = TrunkSurfaceRadius;
-	FVector Center = Axis;
-	if (Hits.Num() >= 2)
+	if (Hits.Num() < 3)
 	{
-		Radius = FMath::Clamp(0.5f * (MaxOff - MinOff) + 2.f, 6.f, 80.f);
-		const float MidOff = 0.5f * (MinOff + MaxOff);
-		for (const TPair<float, float>& H : Hits)
+		return false;
+	}
+	CutRadius = FMath::Clamp(0.5f * (MaxOff - MinOff) + 2.f, 7.f, 80.f);
+	const float Mid = 0.5f * (MinOff + MaxOff);
+	for (const TPair<float, float>& H : Hits)
+	{
+		if (FMath::Abs(H.Key - Mid) < BestErr)
 		{
-			if (FMath::Abs(H.Key - MidOff) < BestMidErr)
+			BestErr = FMath::Abs(H.Key - Mid);
+			FrontAtMid = H.Value;
+		}
+	}
+	CutCentre = Axis + Side * Mid + CutFront * (FrontAtMid - CutRadius);
+	bTrunkMeasured = true;
+	return true;
+}
+
+void AChoppableTree::BuildCut(float Depth, bool bBroken)
+{
+	// how far the blade is in: a good bite at the first blow, well past the middle at the last
+	const float DepthCm = CutRadius * (0.24f + 1.12f * Depth);
+	LocalNotchDrawnDepthCm = DepthCm;
+	const FVector F = CutFront;
+	const FVector S = FVector::CrossProduct(FVector::UpVector, F);
+	const FVector O = CutCentre + F * (CutRadius - DepthCm);
+	const FTrunkQuery Trunk(TreeMesh);
+	const float Reach = CutRadius * 3.f + 40.f;
+
+	for (int32 Half = 0; Half < 2; ++Half)
+	{
+		const bool bUpper = Half == 0;
+		UProceduralMeshComponent* Target = bBroken && !bUpper ? CutOnStump.Get() : CutOnTree.Get();
+		const int32 Section = bBroken ? 0 : Half;
+		if (!Target)
+		{
+			continue;
+		}
+		const FVector Out = bUpper ? FVector::DownVector : FVector::UpVector;
+		const float Tan = bUpper ? CutTanU : -CutTanL;
+		FRandomStream Rand(GetTypeHash(GetFName()) + Half * 977);
+
+		// the bites of the blade: shallow scallops, each blow adds some (the older ones stay where they were)
+		TArray<FVector4f> Bites;
+		const int32 NumBites = 7 + FMath::RoundToInt(Depth * 14.f);
+		for (int32 i = 0; i < NumBites; ++i)
+		{
+			const float R = Rand.FRandRange(-0.1f, 1.7f) * CutRadius;
+			Bites.Emplace(static_cast<float>(CutRadius - R), Rand.FRandRange(-1.f, 1.f) * CutRadius, Rand.FRandRange(6.f, 11.f), Rand.FRandRange(0.7f, 1.7f));
+		}
+
+		const int32 Cols = bBroken ? 44 : 26;
+		constexpr int32 Rows = 9;
+		const float From = bBroken ? -180.f : -90.f;
+		const float Sweep = bBroken ? 360.f : 180.f;
+		TArray<FVector> Grid;
+		TArray<float> Rim;
+		Grid.SetNum((Cols + 1) * (Rows + 1));
+		Rim.SetNum(Cols + 1);
+		for (int32 c = 0; c <= Cols; ++c)
+		{
+			const float A = FMath::DegreesToRadians(From + Sweep * c / Cols);
+			const float Fwd = FMath::Cos(A);
+			const FVector Dir = F * Fwd + S * FMath::Sin(A) + FVector(0.f, 0.f, FMath::Max(0.f, Fwd) * Tan);
+			FVector At;
+			float Dist = Trunk.Ray(O + Dir * Reach, O, At) ? static_cast<float>((At - O).Size() / Dir.Size()) : -1.f;
+			if (Dist <= 0.5f)
 			{
-				BestMidErr = FMath::Abs(H.Key - MidOff);
-				FrontAtMid = H.Value;
+				// the ring the trunk would have here
+				const FVector2D P(FVector::DotProduct(O - CutCentre, F), 0.f);
+				const FVector2D D(Fwd, FMath::Sin(A));
+				const float B = FVector2D::DotProduct(P, D);
+				Dist = -B + FMath::Sqrt(FMath::Max(1.f, B * B - P.SizeSquared() + CutRadius * CutRadius));
+			}
+			Rim[c] = Dist;
+			for (int32 r = 0; r <= Rows; ++r)
+			{
+				// the outermost ring is the bark, about two centimetres
+				const float Inner = FMath::Max(Dist * 0.6f, Dist - 2.1f);
+				const float K = r == Rows ? Dist : Inner * r / (Rows - 1);
+				FVector P = O + Dir * K;
+				const float Edge = FMath::Clamp((Dist - K) / 3.f, 0.f, 1.f);
+				const FVector Rel = P - CutCentre;
+				const float X = FVector::DotProduct(Rel, F);
+				const float Y = FVector::DotProduct(Rel, S);
+				float Dip = 0.f;
+				if (Fwd * K > 0.2f)
+				{
+					for (const FVector4f& B : Bites)
+					{
+						const float Q = 1.f - (FMath::Square(X - B.X) + FMath::Square(Y - B.Y)) / FMath::Square(B.Z);
+						Dip = FMath::Max(Dip, Q * B.W);
+					}
+				}
+				else if (bBroken)
+				{
+					// torn, not cut: the fibres stand up on the stump and leave holes in the trunk
+					const float Tear = FMath::PerlinNoise2D(FVector2D(X * 0.21f + 7.3f, Y * 0.21f + 1.7f)) + 0.5f * FMath::PerlinNoise2D(FVector2D(X * 0.55f, Y * 0.55f + 9.1f));
+					Dip = -(2.2f + Tear * 5.5f);
+				}
+				// into the wood (the fibres of the tear stand out of it)
+				P -= Out * Dip * Edge;
+				Grid[c * (Rows + 1) + r] = P;
 			}
 		}
-		Center = Axis + Side * MidOff + Front * (FrontAtMid - Radius);
+
+		FCutMesh M;
+		const FVector Fibre = FVector::UpVector + F * 0.4f;
+		for (int32 c = 0; c < Cols; ++c)
+		{
+			const float A = FMath::DegreesToRadians(From + Sweep * (c + 0.5f) / Cols);
+			const bool bTorn = bBroken && FMath::Cos(A) < 0.f;
+			for (int32 r = 0; r < Rows; ++r)
+			{
+				const FVector& P00 = Grid[c * (Rows + 1) + r];
+				const FVector& P01 = Grid[c * (Rows + 1) + r + 1];
+				const FVector& P10 = Grid[(c + 1) * (Rows + 1) + r];
+				const FVector& P11 = Grid[(c + 1) * (Rows + 1) + r + 1];
+				const bool bBark = r == Rows - 1;
+				const FVector Mid = (P00 + P11) * 0.5f;
+				const float FromMiddle = static_cast<float>((Mid - CutCentre).Size2D()) / CutRadius;
+				// dark deep in the crease, lighter towards the open side
+				const float Deep = bTorn ? 0.8f : FMath::Clamp(0.34f + 0.9f * static_cast<float>(FVector::DotProduct(Mid - O, F)) / FMath::Max(4.f, DepthCm * 0.6f), 0.34f, 1.f);
+				const float Light = Deep * Rand.FRandRange(0.88f, 1.f);
+				const FLinearColor Color(bBark ? 1.f : 0.f, bBark ? FMath::Max(0.6f, Light) : Light, FromMiddle < 0.55f ? 0.85f : 0.15f, 1.f);
+				M.Quad(P00, P01, P11, P10, Out, Color, bTorn ? FVector::UpVector + S * 0.2f : Fibre, bTorn ? 25.f : 14.f);
+			}
+		}
+
+		// torn fibres: thin splinters standing in the cut and along its lip
+		const int32 Splinters = bBroken ? 46 : 9 + FMath::RoundToInt(Depth * 15.f);
+		for (int32 i = 0; i < Splinters; ++i)
+		{
+			const int32 c = Rand.RandRange(1, Cols - 1);
+			const float A = FMath::DegreesToRadians(From + Sweep * c / Cols);
+			const bool bTorn = FMath::Cos(A) < 0.05f;
+			const bool bLip = Rand.FRand() < 0.4f;
+			const float K = Rim[c] * (bLip ? Rand.FRandRange(0.9f, 0.97f) : Rand.FRandRange(bTorn ? 0.1f : 0.35f, 0.9f));
+			const float Fwd = FMath::Cos(A);
+			const FVector Dir = F * Fwd + S * FMath::Sin(A) + FVector(0.f, 0.f, FMath::Max(0.f, Fwd) * Tan);
+			const FVector Root = O + Dir * K - Out * 1.2f;
+			// it must fit into the opening at this place
+			const float Room = bBroken ? 12.f : FMath::Max(0.f, Fwd) * K * (CutTanU + CutTanL) * 0.5f;
+			const float Len = FMath::Min(bTorn && bBroken ? Rand.FRandRange(4.f, 12.f) : Rand.FRandRange(2.f, 6.f), Room) + 1.2f;
+			if (Len < 2.f)
+			{
+				continue;
+			}
+			const float Wide = Rand.FRandRange(0.35f, 0.95f);
+			const FVector Lean = (Out + F * Rand.FRandRange(-0.1f, 0.45f) + S * Rand.FRandRange(-0.25f, 0.25f)).GetSafeNormal();
+			const FVector Tip = Root + Lean * Len;
+			const float Spin = Rand.FRandRange(0.f, 2.f);
+			FVector Foot[3];
+			for (int32 k = 0; k < 3; ++k)
+			{
+				const float B = Spin + k * UE_TWO_PI / 3.f;
+				Foot[k] = Root + (F * FMath::Cos(B) + S * FMath::Sin(B) * 1.7f) * Wide;
+			}
+			const FLinearColor Color(bLip && Rand.FRand() < 0.4f ? 1.f : 0.f, Rand.FRandRange(0.8f, 1.f), 0.1f, 1.f);
+			for (int32 k = 0; k < 3; ++k)
+			{
+				const FVector& P = Foot[k];
+				const FVector& Q = Foot[(k + 1) % 3];
+				M.Tri(P, Q, Tip, (P + Q) * 0.5f - Root, Color, FVector::UpVector, 25.f);
+			}
+		}
+		Target->CreateMeshSection_LinearColor(Section, M.V, M.I, M.N, M.UV, M.C, M.T, false);
+		Target->SetMaterial(Section, LoadObject<UMaterialInterface>(nullptr, FreshWoodPath));
 	}
-	Center.Z = Axis.Z;
-	NotchBarkRadius = Radius;
-	for (int32 s = 0; s < NotchSegments; ++s)
+	if (bBroken)
 	{
-		const float A = FMath::DegreesToRadians((s - 1) * Spread);
-		const FVector Dir = (Front * FMath::Cos(A) + Side * FMath::Sin(A)).GetSafeNormal();
-		NotchSegLocal[s] = TreeXf.InverseTransformPosition(Center + Dir * Radius);
-		NotchSegNormal[s] = TreeXf.InverseTransformVectorNoScale(Dir);
+		CutOnTree->ClearMeshSection(1);
 	}
-	if (bToggle)
+
+	const auto Aim = [&](const TArray<TObjectPtr<UMaterialInstanceDynamic>>& Mids, float Mode)
 	{
-		TreeMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		for (UMaterialInstanceDynamic* Mid : Mids)
+		{
+			Mid->SetVectorParameterValue(TEXT("CutO"), FLinearColor(O.X, O.Y, O.Z, 0.f));
+			Mid->SetVectorParameterValue(TEXT("CutF"), FLinearColor(F.X, F.Y, F.Z, 0.f));
+			Mid->SetScalarParameterValue(TEXT("CutTanU"), CutTanU);
+			Mid->SetScalarParameterValue(TEXT("CutTanL"), CutTanL);
+			Mid->SetScalarParameterValue(TEXT("CutMode"), Mode);
+		}
+	};
+	Aim(CutMids, bBroken ? 2.f : 1.f);
+	Aim(LowerMids, 3.f);
+}
+
+void AChoppableTree::ShowWholeTree()
+{
+	for (int32 i = 0; i < TreeMaterials.Num(); ++i)
+	{
+		if (TreeMesh && TreeMesh->GetMaterial(i) != TreeMaterials[i])
+		{
+			TreeMesh->SetMaterial(i, TreeMaterials[i]);
+		}
+	}
+	for (UProceduralMeshComponent* C : { CutOnTree.Get(), CutOnStump.Get() })
+	{
+		if (C)
+		{
+			C->ClearAllMeshSections();
+		}
+	}
+	if (LowerTrunk)
+	{
+		LowerTrunk->SetVisibility(false);
+	}
+	for (UStaticMeshComponent* Scar : Scars)
+	{
+		if (Scar)
+		{
+			Scar->DestroyComponent();
+		}
+	}
+	Scars.Reset();
+	DrawnCut = FVector(-1.f);
+	LocalNotchDrawnDepthCm = 0.f;
+}
+
+void AChoppableTree::UpdateNotchVisual()
+{
+	if (!URYTactileFX::ShowsCosmetics(this) || !RootPivot || !TreeMesh)
+	{
+		return;
+	}
+	const bool bBroken = TreeState == ETreeState::Falling || TreeState == ETreeState::Stump || TreeState == ETreeState::Regrowing;
+	const float Depth = bBroken ? BreakDepth : FMath::Min(GetNotchDepth(), BreakDepth);
+	if (NotchHeight <= 0.f || Depth <= 0.f)
+	{
+		if (DrawnCut.X >= 0.f || Scars.Num() > 0)
+		{
+			ShowWholeTree();
+		}
+		return;
+	}
+	const FVector Want(NotchHeight, NotchYaw, Depth + (bBroken ? 10.f : 0.f));
+	if (!Want.Equals(DrawnCut, 0.001f) && PrepareCutMaterials() && MeasureTrunk())
+	{
+		DrawnCut = Want;
+		BuildCut(Depth, bBroken);
+		for (int32 i = 0; i < CutMids.Num(); ++i)
+		{
+			TreeMesh->SetMaterial(i, CutMids[i]);
+		}
+	}
+	if (DrawnCut.X < 0.f)
+	{
+		return;
+	}
+	// a growing tree is whole again; what is left of the old one stands until it is taller
+	const bool bGrowing = TreeState == ETreeState::Regrowing;
+	const bool bLowerShown = StumpMesh && bBroken && (!bGrowing || StateElapsed() < RegrowDuration * 0.48f);
+	LowerTrunk->SetVisibility(bLowerShown);
+	CutOnStump->SetVisibility(bLowerShown);
+	StumpMesh->SetVisibility(false); // its collision stays
+	CutOnTree->SetVisibility(TreeMesh->GetVisibleFlag() && !bGrowing);
+	if (bGrowing)
+	{
+		for (int32 i = 0; i < TreeMaterials.Num(); ++i)
+		{
+			TreeMesh->SetMaterial(i, TreeMaterials[i]);
+		}
+	}
+	for (UStaticMeshComponent* Scar : Scars)
+	{
+		if (Scar)
+		{
+			Scar->SetVisibility(Scar->GetAttachParent() == LowerTrunk ? (!bBroken || bLowerShown) : (TreeMesh->GetVisibleFlag() && !bGrowing));
+		}
+	}
+}
+
+void AChoppableTree::AddScar(const FVector& ImpactPoint)
+{
+	// a blow outside the cut leaves its own mark in the bark
+	if (DrawnCut.X < 0.f || Scars.Num() >= MaxScars || TreeState != ETreeState::Standing)
+	{
+		return;
+	}
+	UStaticMesh* ScarMesh = LoadObject<UStaticMesh>(nullptr, ScarMeshPath);
+	const FVector Local = TreeRest().InverseTransformPosition(GetActorTransform().InverseTransformPosition(ImpactPoint));
+	const FVector Rel = Local - CutCentre;
+	const FVector Radial = Rel.GetSafeNormal2D();
+	const float Ahead = static_cast<float>(FVector::DotProduct(Radial, CutFront));
+	if (!ScarMesh || Radial.IsNearlyZero() || (Ahead > 0.1f && Rel.Z > -9.f && Rel.Z < CutRadius * CutTanU + 12.f))
+	{
+		return;
+	}
+	const FVector Axis = CutCentre + FVector(0.f, 0.f, Rel.Z);
+	FVector At, Normal;
+	if (!FTrunkQuery(TreeMesh).Ray(Axis + Radial * (CutRadius * 2.f + 40.f), Axis, At, &Normal))
+	{
+		return;
+	}
+	const bool bBelow = Rel.Z < 0.f && LowerTrunk;
+	UStaticMeshComponent* Scar = NewObject<UStaticMeshComponent>(this);
+	Scar->SetStaticMesh(ScarMesh);
+	Scar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Scar->SetCanEverAffectNavigation(false);
+	Scar->SetCastShadow(false);
+	Scar->SetupAttachment(bBelow ? LowerTrunk.Get() : TreeMesh.Get());
+	const FQuat Face = FRotationMatrix::MakeFromXZ(FVector(Normal.X, Normal.Y, Normal.Z * 0.5f).GetSafeNormal(), FVector::UpVector).ToQuat();
+	Scar->SetRelativeTransform(FTransform(Face * FQuat(FVector::ForwardVector, FMath::FRandRange(-0.35f, 0.35f)), At, FVector(FMath::FRandRange(0.85f, 1.15f))));
+	Scar->RegisterComponent();
+	Scars.Add(Scar);
+}
+
+// ---------------------------------------------------------------- the sparkle (picked by the server, shown to everyone)
+
+void AChoppableTree::PlaceSpark(const ACH_Prisoner* Chopper)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	const FVector Old = SparkAt;
+	SparkAt = FVector::ZeroVector;
+	if (Chopper && TreeState == ETreeState::Standing && CurrentHealth > 0 && TreeMesh)
+	{
+		const FTransform& Actor = GetActorTransform();
+		const FVector Eye = Actor.InverseTransformPosition(Chopper->GetPawnViewLocation());
+		const float Yaw0 = FMath::RadiansToDegrees(FMath::Atan2(Eye.Y, Eye.X));
+		const FTransform Rest = TreeRest();
+		const FTrunkQuery Trunk(TreeMesh);
+		for (int32 Try = 0; Try < 24 && SparkAt.IsZero(); ++Try)
+		{
+			const float Yaw = Yaw0 + FMath::FRandRange(-42.f, 42.f);
+			const float Height = FMath::FRandRange(FMath::Max(35.f, static_cast<float>(Eye.Z) - 115.f), FMath::Max(60.f, static_cast<float>(Eye.Z) + 8.f));
+			// not in the hole that is already cut there
+			if (FMath::Abs(FMath::FindDeltaAngleDegrees(Yaw, NotchYaw)) < 85.f && Height > NotchHeight - 14.f && Height < NotchHeight + 34.f)
+			{
+				continue;
+			}
+			const FVector Dir(FMath::Cos(FMath::DegreesToRadians(Yaw)), FMath::Sin(FMath::DegreesToRadians(Yaw)), 0.f);
+			const FVector Axis(0.f, 0.f, Height);
+			FVector At, Normal;
+			if (!Trunk.Ray(Rest.InverseTransformPosition(Axis + Dir * 200.f), Rest.InverseTransformPosition(Axis - Dir * 40.f), At, &Normal))
+			{
+				continue;
+			}
+			const FVector Found = Rest.TransformPosition(At) + Rest.TransformVectorNoScale(Normal) * 1.5f;
+			if (Old.IsZero() || FVector::DistSquared(Found, Old) > FMath::Square(26.f))
+			{
+				SparkAt = Found;
+			}
+		}
+	}
+	UpdateSparkVisual();
+	ForceNetUpdate();
+}
+
+bool AChoppableTree::IsSparkHit(const FVector& ImpactPoint, const FVector& SwingDir) const
+{
+	if (SparkAt.IsZero())
+	{
+		return false;
+	}
+	// how close the line of sight passes by the point (the trunk's collision stands a little off the bark)
+	const FVector Spark = GetActorTransform().TransformPosition(SparkAt);
+	const FVector Dir = SwingDir.GetSafeNormal();
+	const FVector ToSpark = Spark - ImpactPoint;
+	return ToSpark.SizeSquared() < FMath::Square(60.f)
+		&& (ToSpark - Dir * FVector::DotProduct(ToSpark, Dir)).SizeSquared() <= FMath::Square(SparkRadius);
+}
+
+void AChoppableTree::UpdateSparkVisual()
+{
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		return;
+	}
+	const bool bShow = !SparkAt.IsZero() && TreeState == ETreeState::Standing;
+	if (bShow && !SparkSprite)
+	{
+		if (UMaterialInterface* Mat = LoadObject<UMaterialInterface>(nullptr, SparkMaterialPath))
+		{
+			SparkSprite = NewObject<UMaterialBillboardComponent>(this, TEXT("SparkSprite"));
+			SparkSprite->SetupAttachment(RootPivot);
+			SparkSprite->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			SparkSprite->SetCastShadow(false);
+			SparkSprite->AddElement(Mat, nullptr, false, SparkSizeCm, SparkSizeCm, nullptr);
+			SparkSprite->RegisterComponent();
+		}
+	}
+	if (SparkSprite)
+	{
+		const FVector Outward = SparkAt.GetSafeNormal2D();
+		SparkSprite->SetRelativeLocation(SparkAt + Outward * 3.f);
+		SparkSprite->SetVisibility(bShow);
+	}
+}
+
+// ---------------------------------------------------------------- the fall
+
+float AChoppableTree::FallAngle(float Elapsed) const
+{
+	// it leans slowly, then comes down faster and faster, and rocks once where it lands
+	const float T = Elapsed / (FallDuration * FallTouchDown);
+	if (T < 1.f)
+	{
+		return FallEndDeg * FMath::Pow(FMath::Clamp(T, 0.f, 1.f), 2.7f);
+	}
+	const float After = Elapsed - FallDuration * FallTouchDown;
+	return FallEndDeg - 3.2f * FMath::Abs(FMath::Sin(After * 17.f)) * FMath::Exp(-After * 9.f);
+}
+
+void AChoppableTree::PrepareFall()
+{
+	if (bFallPrepared)
+	{
+		return;
+	}
+	bFallPrepared = true;
+	const FVector Base = GetActorLocation();
+	FVector Dir(FallDirWorld);
+	Dir.Z = 0.f;
+	Dir.Normalize();
+	// it hangs on the far edge of the cut until it lies on the ground
+	const FTransform Rest = TreeRest();
+	const bool bMeasured = NotchHeight > 0.f && MeasureTrunk();
+	const FVector LocalDir = GetActorTransform().InverseTransformVectorNoScale(Dir);
+	FallHinge = bMeasured ? Rest.TransformPosition(CutCentre) + LocalDir * CutRadius * 0.9f : FVector::ZeroVector;
+	FHitResult Ground;
+	const float Out = 430.f;
+	const float HingeZ = static_cast<float>(Base.Z + FallHinge.Z);
+	FallEndDeg = 86.f;
+	if (ARYTreeDebris::FindGround(GetWorld(), Base + Dir * Out, 260.f, 500.f, Ground, this))
+	{
+		FallEndDeg = FMath::Clamp(90.f + FMath::RadiansToDegrees(FMath::Atan2(HingeZ - static_cast<float>(Ground.ImpactPoint.Z) - 35.f, Out)), 66.f, 112.f);
 	}
 }
 
@@ -881,25 +1374,57 @@ void AChoppableTree::PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Pris
 	}
 	++LocalChipBursts;
 	const bool bMine = Chopper && Chopper->IsLocallyControlled();
-	FVector Out = ImpactPoint - TrunkAxisPoint(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z));
-	Out.Z = 0.f;
-	if (!Out.Normalize())
+	FVector Out = Chopper ? (Chopper->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() : FVector::ZeroVector;
+	if (Out.IsNearlyZero())
 	{
-		Out = Chopper ? (Chopper->GetActorLocation() - GetActorLocation()).GetSafeNormal2D() : FVector::ForwardVector;
+		Out = (ImpactPoint - TrunkAxisPoint(static_cast<float>(ImpactPoint.Z - GetActorLocation().Z))).GetSafeNormal2D();
 	}
-	const FVector Throw = (Out + FVector(0.f, 0.f, 0.35f)).GetSafeNormal();
-	switch (Kind)
+	const FVector Across = FVector::CrossProduct(FVector::UpVector, Out);
+	const bool bFell = Kind == 3;
+	const bool bSpark = Kind == 1;
+	// the chips fly off to one side of the blade, not into the chopper's face
+	const FVector Throw = (Out * 0.75f + Across * (FMath::RandBool() ? 0.75f : -0.75f) + FVector(0.f, 0.f, 0.45f)).GetSafeNormal();
+
+	FRYTreeDebrisThrow D;
+	D.Loc = ImpactPoint + Out * 3.f;
+	D.Dir = Throw;
+	D.Chips = bFell ? 34 : (bSpark ? 24 : 14);
+	D.Bark = bFell ? 12 : (bSpark ? 7 : 5);
+	D.Dust = bFell ? 9 : (bSpark ? 6 : 4);
+	D.DustSize = bFell ? 26.f : 13.f;
+	D.Speed = bSpark || bFell ? 400.f : 320.f;
+	D.Leaves = bFell ? 22 : (bSpark ? 7 : 4);
+	D.LeafAt = TrunkAxisPoint(TreeHeightCm * 0.5f);
+	D.LeafSpread = FVector(170.f, 170.f, 70.f);
+	ARYTreeDebris::Throw(this, D);
+	AddScar(ImpactPoint);
+
+	if (bSpark)
 	{
-	case 3: // the felling blow: the last chips, the trunk cracks
-		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 16), WoodChipsNiagara);
-		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(BarkChip, 8));
+		FRYBurstParams Glint;
+		Glint.Count = 9;
+		Glint.Color = FLinearColor(1.f, 0.78f, 0.35f);
+		Glint.Glow = 14.f;
+		Glint.Speed = 230.f;
+		Glint.ConeDegrees = 75.f;
+		Glint.Gravity = 260.f;
+		Glint.Drag = 2.f;
+		Glint.Life = 0.45f;
+		Glint.SizeCm = 0.8f;
+		Glint.EndSizeScale = 0.1f;
+		Glint.LightIntensity = 260.f;
+		Glint.LightRadius = 130.f;
+		URYTactileFX::Burst(this, ImpactPoint + Out * 2.f, Out, Glint);
+		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Crack, ImpactPoint, 0.55f, 1.25f);
+	}
+	if (bFell)
+	{
 		URYTactileFX::Sound(this, TrunkCrackSound, ERYProcSfx::Crack, TrunkAxisPoint(NotchHeight > 0.f ? NotchHeight : 80.f), 1.35f, 0.62f);
 		URYTactileFX::Sound(this, nullptr, ERYProcSfx::Strain, TrunkAxisPoint(200.f), 1.f, 0.7f);
-		if (bMine) URYTactileFX::HitStop(Chopper, 0.08f, 0.7f);
-		break;
-	default: // a normal chop
-		URYTactileFX::Burst(this, ImpactPoint, Throw, FRYBurstParams::Chips(WoodChip, 7), WoodChipsNiagara);
-		break;
+	}
+	if (bMine)
+	{
+		URYTactileFX::HitStop(Chopper, bFell ? 0.08f : (bSpark ? 0.06f : 0.035f), bFell ? 0.7f : (bSpark ? 0.4f : 0.2f));
 	}
 }
 
@@ -911,11 +1436,38 @@ void AChoppableTree::PlayFallImpactFx()
 	}
 	++LocalFallThuds;
 	const FVector Base = GetActorLocation();
-	const FVector Land = Base + FVector(FallDirWorld) * (TreeHeightCm * 0.62f) + FVector(0.f, 0.f, 40.f);
+	const FVector Dir(FallDirWorld);
+	FVector Land = Base + Dir * (TreeHeightCm * 0.62f);
+	FHitResult Ground;
+	if (ARYTreeDebris::FindGround(GetWorld(), Land, 260.f, 500.f, Ground, this))
+	{
+		Land = Ground.ImpactPoint;
+	}
 	URYTactileFX::Sound(this, FallThudSound, ERYProcSfx::Thud, Land, 1.5f, 0.55f);
-	URYTactileFX::Burst(this, Land, FVector::UpVector, FRYBurstParams::Dust(FLinearColor(0.38f, 0.31f, 0.22f), 14), FallImpactNiagara);
-	URYTactileFX::Burst(this, Base + FVector(FallDirWorld) * (TreeHeightCm * 0.35f) + FVector(0.f, 0.f, 30.f), FVector::UpVector,
-		FRYBurstParams::Dust(FLinearColor(0.34f, 0.28f, 0.2f), 8));
+	// dust all along the trunk, leaves thrown up round the crown
+	FRYTreeDebrisThrow Crown;
+	Crown.Loc = Land + FVector(0.f, 0.f, 25.f);
+	Crown.Dir = FVector::UpVector;
+	Crown.Spread = FVector(150.f, 150.f, 10.f);
+	Crown.Speed = 420.f;
+	Crown.Dust = 16;
+	Crown.DustSize = 90.f;
+	Crown.DustColor = FLinearColor(0.42f, 0.35f, 0.25f);
+	Crown.Leaves = 46;
+	Crown.LeafAt = Land + FVector(0.f, 0.f, 130.f);
+	Crown.LeafSpread = FVector(230.f, 230.f, 90.f);
+	ARYTreeDebris::Throw(this, Crown);
+	FRYTreeDebrisThrow Trunk;
+	Trunk.Loc = Base + Dir * (TreeHeightCm * 0.28f) + FVector(0.f, 0.f, 30.f);
+	Trunk.Dir = FVector::UpVector;
+	Trunk.Spread = FVector(110.f, 110.f, 8.f);
+	Trunk.Speed = 240.f;
+	Trunk.Bark = 14;
+	Trunk.Chips = 6;
+	Trunk.Dust = 8;
+	Trunk.DustSize = 55.f;
+	Trunk.DustColor = Crown.DustColor;
+	ARYTreeDebris::Throw(this, Trunk);
 	// everyone near feels it (the shake only touches the local player's own camera)
 	const APlayerController* LocalPC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	if (ACH_Prisoner* Local = (LocalPC && LocalPC->IsLocalController()) ? Cast<ACH_Prisoner>(LocalPC->GetPawn()) : nullptr)
@@ -926,4 +1478,38 @@ void AChoppableTree::PlayFallImpactFx()
 			URYTactileFX::Kick(Local, FMath::Lerp(1.1f, 0.2f, D / FMath::Max(1.f, FallShakeRadius)));
 		}
 	}
+}
+
+FString AChoppableTree::Debug_ShowForEditorPicture(int32 Blows, float Height, float Yaw, float FallSeconds)
+{
+#if WITH_EDITOR
+	UWorld* World = GetWorld();
+	if (!World || World->IsGameWorld())
+	{
+		return TEXT("only in the editor");
+	}
+	if (!bVisualsReady)
+	{
+		SavedInitialScale = TreeMesh->GetRelativeScale3D();
+		SavedInitialRot = TreeMesh->GetRelativeRotation();
+		SavedInitialLoc = TreeMesh->GetRelativeLocation();
+		TrunkSurfaceRadius = FMath::Clamp(13.5f * (SavedInitialScale.X + SavedInitialScale.Y), 18.f, 40.f);
+		TreeHeightCm = FMath::Max(200.f, TreeMesh->Bounds.BoxExtent.Z * 2.f);
+		bVisualsReady = true;
+	}
+	NotchHeight = Blows > 0 ? Height : 0.f;
+	NotchYaw = Yaw;
+	CurrentHealth = FMath::Max(0, MaxHealth - Blows);
+	TreeState = FallSeconds < 0.f ? ETreeState::Standing : (FallSeconds >= FallDuration ? ETreeState::Stump : ETreeState::Falling);
+	const float A = FMath::DegreesToRadians(Yaw);
+	FallDirWorld = GetActorTransform().TransformVectorNoScale(FVector(-FMath::Cos(A), -FMath::Sin(A), 0.f));
+	bFallPrepared = false;
+	bFallThudDone = true;
+	const double Start = FPlatformTime::Seconds();
+	ApplyStateVisuals(FMath::Max(0.f, FallSeconds), false);
+	return FString::Printf(TEXT("cut %d measured %d radius %.1f depth %.1f end %.0f deg, %.2f ms"), DrawnCut.X >= 0.f, bTrunkMeasured, CutRadius, LocalNotchDrawnDepthCm,
+		FallEndDeg, (FPlatformTime::Seconds() - Start) * 1000.0);
+#else
+	return FString();
+#endif
 }

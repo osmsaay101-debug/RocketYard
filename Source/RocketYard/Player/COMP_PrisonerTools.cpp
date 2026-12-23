@@ -311,7 +311,7 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		}
 	}
 
-	// ---- the pickaxe / axe: the last ore node or tree this prisoner's own blow landed on (a few seconds)
+	// ---- the pickaxe: the last ore node this prisoner's own blow landed on (a few seconds)
 	const AActor* Target = HudToolTarget.Get();
 	const float SinceHit = static_cast<float>(Now - HudToolHitTime);
 	if (!Target || EquippedToolSlot != 1 || SinceHit > 5.f || FVector::DistSquared(Target->GetActorLocation(), Me->GetActorLocation()) > FMath::Square(700.f))
@@ -360,33 +360,7 @@ bool UCOMP_PrisonerTools::GetToolHudState(FRYTactileHudState& Out) const
 		return true;
 	}
 
-	if (const AChoppableTree* Tree = Cast<AChoppableTree>(Target))
-	{
-		const bool bFalling = Tree->TreeState == ETreeState::Falling;
-		if (Tree->TreeState != ETreeState::Standing && !bFalling && SinceHit > 2.f)
-		{
-			return false;
-		}
-		if (!bPickAxeInAxeMode && !bFalling)
-		{
-			return false; // the pick side is forward: not chopping any more
-		}
-		const int32 MaxHealth = FMath::Max(1, Tree->MaxHealth);
-		const int32 Health = FMath::Clamp(Tree->CurrentHealth, 0, MaxHealth);
-		const float Depth = bFalling ? 1.f : Tree->GetNotchDepth();
-		Out.Title = INVTEXT("AGAC - KESIM");
-		Out.Subtitle = INVTEXT("Baltayla govdeye vur");
-		Out.Progress = Depth;
-		Out.ProgressText = FText::FromString(FString::Printf(TEXT("Centik %d%%"), FMath::RoundToInt(Depth * 100.f)));
-		AddMeter(INVTEXT("GOVDE"), static_cast<float>(Health) / MaxHealth, Health <= MaxHealth / 4 ? ERYTactileHudTone::Good : ERYTactileHudTone::Neutral,
-			-1.f, -1.f, FString::Printf(TEXT("%d"), Health));
-		if (bFalling || HudToolHitKind == 3)
-		{
-			SetStatus(INVTEXT("Devriliyor! Cekil!"), ERYTactileHudTone::Good);
-		}
-		AddControl(INVTEXT("LMB"), INVTEXT("Baltayla vur"), true);
-		return true;
-	}
+	// G-68: chopping a tree shows no menu
 	return false;
 }
 

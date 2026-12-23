@@ -11,7 +11,8 @@ class USphereComponent;
 class USoundBase;
 class UMaterialInterface;
 class UMaterialInstanceDynamic;
-class UNiagaraSystem;
+class UMaterialBillboardComponent;
+class UProceduralMeshComponent;
 class ACH_Prisoner;
 
 /** F4-03: replicated life cycle of a choppable tree (late joiners rebuild the look from it) */
@@ -80,7 +81,7 @@ private:
 	FTimerHandle BlinkTimer;
 };
 
-/** Choppable forest tree: every swing of the axe counts the same (G-33), hit wobble, a notch, a falling trunk that knocks players, logs, regrowth */
+/** Choppable forest tree: swings of the axe cut into the trunk (a blow on the small sparkle counts double, G-68), then it breaks at the cut and falls (knocking players), logs, regrowth */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AChoppableTree : public AActor
 {
@@ -137,7 +138,7 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Woodcutting")
 	void ApplyAxeHit(ACH_Prisoner* Chopper, const FVector& ImpactPoint, const FVector& SwingDir);
 
-	/** One-off hit effects. Kind: 0 a chop, 3 the felling blow */
+	/** One-off hit effects. Kind: 0 a chop, 1 a chop on the sparkle, 3 the felling blow */
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_OnTreeHit(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper);
 
@@ -162,18 +163,6 @@ public:
 	int32 LocalChipBursts = 0;
 	UPROPERTY(Transient, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
 	int32 LocalFallThuds = 0;
-
-	/** The notch wedge (null: a dark wedge made from the engine cube) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UStaticMesh> NotchMesh;
-
-	/** Chips flying off the axe (null: code wood chips) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UNiagaraSystem> WoodChipsNiagara;
-
-	/** Dust and leaves where the crown lands (null: code dust) */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
-	TObjectPtr<UNiagaraSystem> FallImpactNiagara;
 
 	/** The trunk cracking on the felling blow (null: a procedural crack) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|FX")
@@ -202,7 +191,27 @@ public:
 	UPROPERTY(Replicated)
 	FVector_NetQuantizeNormal FallDirWorld = FVector(1.f, 0.f, 0.f);
 
-	static constexpr float FallDuration = 1.25f;
+	/** G-68: a small point of light on the bark (actor space, zero = none). The server puts it where the chopper can see it. */
+	UPROPERTY(ReplicatedUsing = OnRep_Spark, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	FVector_NetQuantize10 SparkAt = FVector::ZeroVector;
+
+	/** How many blows a blow on the sparkle counts for, how near the aim must pass (cm) and how big it is drawn (cm) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	int32 SparkBlows = 2;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float SparkRadius = 9.f;
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Woodcutting")
+	float SparkSizeCm = 6.f;
+
+	/** Editor pictures and checks only: shows the tree after some blows (cut height in cm, side in degrees) and, with FallSeconds >= 0, that far into its fall */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	FString Debug_ShowForEditorPicture(int32 Blows, float Height, float Yaw, float FallSeconds);
+	/** Editor checks only: where the logs of this tree would lie if it fell towards Yaw */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	TArray<FTransform> Debug_LogPlaces(float Yaw) const;
+
+	/** The trunk comes down in the first 80 %, then lies there for a moment */
+	static constexpr float FallDuration = 1.9f;
 	static constexpr float RegrowDuration = 0.9f;
 
 private:
@@ -212,23 +221,62 @@ private:
 	UFUNCTION()
 	void OnRep_Notch();
 
-	/** Places the notch wedge on the trunk (follows the trunk while it falls) */
+	/** Draws the cut in the trunk (and, once felled, the broken stump) for the replicated notch */
 	void UpdateNotchVisual();
-	/** The crown hits the ground: thud, dust, shake for players near */
+	/** The crown hits the ground: thud, dust, leaves, shake for players near */
 	void PlayFallImpactFx();
 	void PlayChopFx(const FVector& ImpactPoint, uint8 Kind, ACH_Prisoner* Chopper);
-	/** Measures where the bark really is around the notch (the trunk is no perfect cylinder) */
-	void ProbeNotchBark(float Spread);
-	FVector NotchSegLocal[3];
-	FVector NotchSegNormal[3];
-	FVector NotchProbeKey = FVector(-1.f);
-	float NotchBarkRadius = 30.f;
 	FVector TrunkAxisPoint(float Height) const;
 
+	// ---- G-68: the cut is a real hole: the tree gets a material that leaves the wedge out, and a mesh fitted to the
+	//      bark shows the fresh wood inside. Made on each machine at the first blow; an untouched tree costs nothing.
+	/** The standing tree's transform in the actor's space (the mesh leans while it shakes or falls) */
+	FTransform TreeRest() const;
+	bool PrepareCutMaterials();
+	/** Where the trunk really stands at the height of the cut, and how thick it is (in the tree mesh's own space) */
+	bool MeasureTrunk();
+	void BuildCut(float Depth, bool bBroken);
+	void ShowWholeTree();
+	void AddScar(const FVector& ImpactPoint);
+	/** Where the falling trunk turns (actor space) and how far down it goes on this ground */
+	void PrepareFall();
+	float FallAngle(float Elapsed) const;
+
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UStaticMeshComponent>> NotchParts;
+	TArray<TObjectPtr<UMaterialInterface>> TreeMaterials;
 	UPROPERTY(Transient)
-	TArray<TObjectPtr<UMaterialInstanceDynamic>> NotchMids;
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> CutMids;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UMaterialInstanceDynamic>> LowerMids;
+	/** The part of the trunk below the cut, left standing as the stump */
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> LowerTrunk;
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> CutOnTree;
+	UPROPERTY(Transient)
+	TObjectPtr<UProceduralMeshComponent> CutOnStump;
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMeshComponent>> Scars;
+	FVector DrawnCut = FVector(-1.f);
+	FVector TrunkKey = FVector(-1.f);
+	bool bTrunkMeasured = false;
+	FVector CutFront = FVector::ForwardVector;
+	FVector CutCentre = FVector::ZeroVector;
+	float CutRadius = 28.f;
+	FVector FallHinge = FVector::ZeroVector;
+	float FallEndDeg = 86.f;
+	bool bFallPrepared = false;
+
+	// ---- G-68: the sparkle
+	UFUNCTION()
+	void OnRep_Spark();
+	/** Server: a new point on the bark the chopper sees (none when the tree is down) */
+	void PlaceSpark(const ACH_Prisoner* Chopper);
+	bool IsSparkHit(const FVector& ImpactPoint, const FVector& SwingDir) const;
+	void UpdateSparkVisual();
+	UPROPERTY(Transient)
+	TObjectPtr<UMaterialBillboardComponent> SparkSprite;
+
 	float TreeHeightCm = 600.f;
 	bool bFallThudDone = false;
 
@@ -243,6 +291,8 @@ private:
 	void ServerStartRegrow();
 	void ServerRegrowFinished();
 	void SpawnFallenLogs();
+	/** Lays a log on the ground beside the fallen trunk; both of its ends follow the slope */
+	FTransform LogPlace(const FVector& Dir, int32 Index, float Offset, float Turn) const;
 	void CheckFallingTreeKnockback();
 	/** G-03: the stump and the standing trunk have the same footprint, so the stump that appears when the tree
 	 *  starts to fall does not come up inside the prisoners who stand against the trunk (they were thrown on top) */
@@ -254,6 +304,9 @@ private:
 	float TrunkSurfaceRadius = 30.f;
 	FTimerHandle StateTimer;
 
+	FVector WobbleAxis = FVector::RightVector;
+	float WobbleSize = 1.f;
+	FVector SavedInitialLoc = FVector::ZeroVector;
 	FVector SavedInitialScale = FVector::OneVector;
 	FRotator SavedInitialRot = FRotator::ZeroRotator;
 	TWeakObjectPtr<ACH_Prisoner> LastChopper;
