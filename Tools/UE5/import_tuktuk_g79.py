@@ -99,7 +99,7 @@ def do_sound():
     for n in ("SFX_Tuktuk_Engine_Loop", "SFX_Tuktuk_Horn"):
         w = task(ROOT + "SourceArt/Audio/Environment/%s.wav" % n, "/Game/Audio/Environment", n)
         w.set_editor_property("looping", n.endswith("_Loop"))
-        like = unreal.load_asset("/Game/Audio/Environment/SFX_Farm_Hoe")
+        like = unreal.load_asset("/Game/Audio/Environment/SFX_Mine_PickHit")
         if like:                                                                                    # the same volume slider as the other effects
             w.set_editor_property("sound_class_object", like.get_editor_property("sound_class_object"))
         EAL.save_asset("/Game/Audio/Environment/" + n, only_if_is_dirty=False)

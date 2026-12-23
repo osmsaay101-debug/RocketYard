@@ -325,7 +325,7 @@ def s_spawn(cls, axe_mode):
         S["aim"] = unreal.Vector(o.x, o.y, min(o.z, gz + 110.0))
         S["stand"] = S["start"] + unreal.Vector(0, 0, 5.0)
         unreal.RYTestLibrary.move_later(host_in(0), S["stand"], 0.0)
-        unreal.RYTestLibrary.call_later(tools(T.pawn(SUBJECT)), "Server_EquipToolSlot 1", 0.0)
+        unreal.RYTestLibrary.call_later(tools(T.pawn(SUBJECT)), "Server_EquipToolSlot %d" % (2 if axe_mode else 1), 0.0)
         S["axe_mode"] = axe_mode
     return go
 
@@ -340,8 +340,6 @@ def s_aim():
     me = T.pawn(SUBJECT)
     eye = me.get_actor_location() + unreal.Vector(0, 0, 64)
     T.pc(SUBJECT).set_control_rotation(unreal.MathLibrary.find_look_at_rotation(eye, S["aim"]))
-    if host_in(0).is_pick_axe_in_axe_mode() != S["axe_mode"]:
-        unreal.RYTestLibrary.call_later(tools(me), "Server_FlipPickAxeMode", 0.0)
     s_cam(480.0, 160.0)  # ahead on the open path, looking back at the prisoner and its target
 
 

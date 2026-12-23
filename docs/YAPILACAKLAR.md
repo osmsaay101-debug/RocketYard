@@ -2895,12 +2895,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - Kazma, balta, olta ve kafa ışığı yeniden modellenir; her birinin beş seviyesi detaylı ve birbirinden ayırt edilir olur.
     - Aletler yalnız mağaradaki geliştirme tezgâhında gelişir; bunu sunucu da denetler.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Oyunda çapa kalmadı; kazma [1], balta [2].
-    - [ ] Dört aletin beş seviyesi resimlerde düzgün: elde, kendi gözünden ve geliştirme ekranında.
-    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor.
-    - [ ] Eski kayıttaki alet seviyeleri doğru alete geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Oyunda çapa kalmadı; kazma [1], balta [2].
+    - [x] Dört aletin beş seviyesi resimlerde düzgün: elde, kendi gözünden ve geliştirme ekranında.
+    - [x] Tezgâhtan uzaktayken alet geliştirilemiyor.
+    - [x] Eski kayıttaki alet seviyeleri doğru alete geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Elle oynanış denemesi kaldı. Ölçülen: tezgâha 5 m uzaktan geliştirme isteği reddediliyor (para da gitmiyor), 2,5 m'den kabul ediliyor. 4 ve 6 aletli eski kayıtlar doğru alete geçiyor. Resimler: `docs/img/g91`.
+  - Not: Her seviye artık tek parça model (tek malzeme, uzakta sadeleşiyor); eskiden seviye parçaları ayrı ayrı ekleniyordu. Kafa ışığı 19.404 üçgen ve yaklaşık 8 malzemeden 5.270–9.926 üçgen ve 2 malzemeye indi.
+  - Not: Olta seviyesi yalnız görünüşü değiştiriyor. Geliştirme ekranındaki "Yeşil Bant", "Nadir Şans" ve "Çekme Hızı" değerlerini balık tutma kodu okumuyor (`FishingBobber.cpp`). Bu işten önce de böyleydi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

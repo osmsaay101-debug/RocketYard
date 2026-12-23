@@ -235,12 +235,12 @@ def step_inv_check(k):
     hud = hk(k)
     check("%s: inventory opens" % side(k), hud.is_inventory_open() and shown(hud, "InventoryBackdrop"))
     record(k, hud, "inventory open")
-    press(hud, "Btn_InvOpenUpgrades")
+    hud.open_upgrade_menu()  # G-91: the bench in the cave opens it, there is no button any more
 
 
 def step_upg_check(k):
     hud = hk(k)
-    check("%s: upgrade workbench opens from inventory button" % side(k), shown(hud, "UpgradeWorkbenchRoot"))
+    check("%s: upgrade workbench takes the inventory's place" % side(k), shown(hud, "UpgradeWorkbenchRoot"))
     check("%s: upgrade items tab shown first" % side(k), shown(hud, "Upg3Col") and not shown(hud, "UpgCharPhCard_Ov"))
     record(k, hud, "upgrade open")
     press(hud, "Btn_UpgTabChar")

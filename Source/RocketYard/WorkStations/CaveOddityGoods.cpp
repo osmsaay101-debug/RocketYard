@@ -337,7 +337,7 @@ void ACaveOddity::ShowBasketLevel()
 		Piece->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 		Piece->SetCanEverAffectNavigation(false);
 		Piece->SetCastShadow(false);
-		Piece->SetStaticMesh(AItemUpgradePreviewStage::LoadUpgradeAttachmentMesh(UCOMP_PrisonerTools::Basket, Level));
+		Piece->SetStaticMesh(AItemUpgradePreviewStage::LoadBasketPiece(Level));
 		Piece->SetCullDistance(3500.f);
 		Piece->SetupAttachment(Visual); // goes with the basket, in the hands too
 		Piece->RegisterComponent();

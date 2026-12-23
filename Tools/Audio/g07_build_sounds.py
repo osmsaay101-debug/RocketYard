@@ -197,12 +197,6 @@ def build_oneshots():
               (whole("soil and dirt debris heavy 13", 0.0, 1.6), "soil and dirt debris heavy 13")]
     for i, (m, part) in enumerate(breaks):
         save(env + ("SFX_Mine_RockBreak.wav" if i == 0 else "SFX_Mine_RockBreak_%02d.wav" % (i + 1)), finish(m, fade_ms=150.0), [os.path.basename(src(part))])
-    # Hoe / shovel in the soil
-    dig = load_mono("0026_Shovel_Scraping_Dirt")
-    hoes = [(nth_hit("dig_shovel_shingle_roof_02", 0, 0.7), "dig_shovel_shingle_roof_02")]
-    hoes += [(s, "0026_Shovel_Scraping_Dirt") for s in pick_spread(segments(dig, 0.6, rel_db=-14.0, min_gap=0.35), 3)]
-    for i, (m, part) in enumerate(hoes):
-        save(env + ("SFX_Farm_Hoe.wav" if i == 0 else "SFX_Farm_Hoe_%02d.wav" % (i + 1)), finish(m), [os.path.basename(src(part))])
     # Bobber / catch splash
     splashes = [(nth_hit("water_splash_small_008", 0, 1.4), "water_splash_small_008"),
                 (loudest_hit("water_splash_drop_006", 1.0), "water_splash_drop_006"),
