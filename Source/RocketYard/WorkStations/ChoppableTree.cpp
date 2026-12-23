@@ -618,31 +618,52 @@ FTransform AChoppableTree::LogPlace(const FVector& Dir, int32 Index, float Offse
 	constexpr float HalfLength = 46.f;
 	const FVector Along = Dir.GetSafeNormal2D(UE_SMALL_NUMBER, FVector::ForwardVector);
 	const FVector Side = FVector::CrossProduct(FVector::UpVector, Along);
-	const FVector Middle = GetActorLocation() + Along * (140.f + Index * 125.f) + Side * Offset;
 	const FVector Axis = FRotator(0.f, Turn, 0.f).RotateVector(Along);
 
-	FVector Ends[2];
-	FVector Normal = FVector::ZeroVector;
-	FHitResult Hit;
-	float Z = static_cast<float>(GetActorLocation().Z);
-	if (ARYTreeDebris::FindGround(GetWorld(), Middle, 300.f, 900.f, Hit, this))
+	// A cliff edge, a boulder or a bush is no place for a log: it looks beside it and nearer to the stump
+	const FVector2D Shifts[] = { FVector2D(0.f, 1.f), FVector2D(0.f, -1.f), FVector2D(-55.f, 1.f), FVector2D(-55.f, -1.f), FVector2D(50.f, 1.f), FVector2D(0.f, 2.6f),
+		FVector2D(0.f, -2.6f), FVector2D(-110.f, 1.6f), FVector2D(-110.f, -1.6f), FVector2D(-190.f, 2.2f), FVector2D(-190.f, -2.2f), FVector2D(-300.f, 3.f), FVector2D(-300.f, -3.f) };
+	FTransform Best(Axis.Rotation(), GetActorLocation() + Along * 140.f + Side * Offset + FVector(0.f, 0.f, Radius));
+	float BestFault = TNumericLimits<float>::Max();
+	for (const FVector2D& Shift : Shifts)
 	{
-		Z = static_cast<float>(Hit.ImpactPoint.Z);
-		Normal = Hit.ImpactNormal;
-	}
-	for (int32 e = 0; e < 2; ++e)
-	{
-		Ends[e] = Middle + Axis * (e == 0 ? -HalfLength : HalfLength);
-		Ends[e].Z = Z;
-		if (ARYTreeDebris::FindGround(GetWorld(), Ends[e], 90.f, 120.f, Hit, this))
+		const FVector Middle = GetActorLocation() + Along * FMath::Max(95.f, 140.f + Index * 125.f + static_cast<float>(Shift.X)) + Side * Offset * Shift.Y;
+		FVector Points[3];
+		FVector Normal = FVector::ZeroVector;
+		float Fault = 0.f;
+		for (int32 p = 0; p < 3; ++p)
 		{
-			Ends[e].Z = Hit.ImpactPoint.Z;
+			Points[p] = Middle + Axis * HalfLength * (p - 1);
+			FHitResult Hit;
+			if (!ARYTreeDebris::FindGround(GetWorld(), Points[p], 300.f, 900.f, Hit, this))
+			{
+				Fault += 1000.f;
+				continue;
+			}
+			Points[p].Z = Hit.ImpactPoint.Z;
 			Normal += FVector(Hit.ImpactNormal);
+			// a small thing lies there (the ground itself is one big mesh)
+			Fault += Hit.GetComponent()->Bounds.SphereRadius < 600.f ? 60.f : 0.f;
+			Fault += FMath::Max(0.f, FMath::Abs(static_cast<float>(Points[p].Z - GetActorLocation().Z)) - 260.f);
+		}
+		const float Bend = static_cast<float>(Points[1].Z - 0.5 * (Points[0].Z + Points[2].Z));
+		const float Rise = FMath::Abs(static_cast<float>(Points[2].Z - Points[0].Z));
+		Fault += FMath::Max(0.f, FMath::Abs(Bend) - 5.f) * 4.f + FMath::Max(0.f, Rise - 60.f);
+		if (Fault < BestFault)
+		{
+			BestFault = Fault;
+			const FVector Lie = (Points[2] - Points[0]).GetSafeNormal(UE_SMALL_NUMBER, Axis);
+			const FMatrix Pose = FRotationMatrix::MakeFromXZ(Lie, Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
+			// on a hump the middle carries it
+			const FVector Foot = (Points[0] + Points[2]) * 0.5f + FVector(0.f, 0.f, FMath::Max(0.f, Bend));
+			Best = FTransform(Pose.ToQuat(), Foot + Pose.GetUnitAxis(EAxis::Z) * Radius);
+		}
+		if (Fault <= 0.f)
+		{
+			break;
 		}
 	}
-	const FVector Lie = (Ends[1] - Ends[0]).GetSafeNormal(UE_SMALL_NUMBER, Axis);
-	const FMatrix Pose = FRotationMatrix::MakeFromXZ(Lie, Normal.GetSafeNormal(UE_SMALL_NUMBER, FVector::UpVector));
-	return FTransform(Pose.ToQuat(), (Ends[0] + Ends[1]) * 0.5f + Pose.GetUnitAxis(EAxis::Z) * Radius);
+	return Best;
 }
 
 TArray<FTransform> AChoppableTree::Debug_LogPlaces(float Yaw) const
@@ -773,7 +794,7 @@ namespace
 		TArray<FProcMeshTangent> T;
 
 		/** One triangle that is seen from the side Out points to */
-		void Tri(FVector A, FVector B, FVector D, const FVector& Out, const FLinearColor& Color, const FVector& Fibre, float FibreScale)
+		void Tri(FVector A, FVector B, FVector D, const FVector& Out, const FLinearColor& Color, const FVector& Across, const FVector& Along, float FibreScale)
 		{
 			FVector Normal = FVector::CrossProduct(D - A, B - A);
 			if (FVector::DotProduct(Normal, Out) < 0.f)
@@ -785,8 +806,6 @@ namespace
 			{
 				return;
 			}
-			const FVector Across = FVector::CrossProduct(Normal, Fibre).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector);
-			const FVector Along = FVector::CrossProduct(Across, Normal);
 			const int32 Base = V.Num();
 			for (const FVector& P : { A, B, D })
 			{
@@ -794,14 +813,14 @@ namespace
 				N.Add(Normal);
 				UV.Emplace(FVector::DotProduct(P, Across) / 25.f, FVector::DotProduct(P, Along) / FibreScale);
 				C.Add(Color);
-				T.Emplace(Across, false);
+				T.Emplace((Across - Normal * FVector::DotProduct(Across, Normal)).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector), false);
 			}
 			I.Append({ Base, Base + 1, Base + 2 });
 		}
-		void Quad(const FVector& A, const FVector& B, const FVector& D, const FVector& E, const FVector& Out, const FLinearColor& Color, const FVector& Fibre, float FibreScale)
+		void Quad(const FVector& A, const FVector& B, const FVector& D, const FVector& E, const FVector& Out, const FLinearColor& Color, const FVector& Across, const FVector& Along, float FibreScale)
 		{
-			Tri(A, B, D, Out, Color, Fibre, FibreScale);
-			Tri(A, D, E, Out, Color, Fibre, FibreScale);
+			Tri(A, B, D, Out, Color, Across, Along, FibreScale);
+			Tri(A, D, E, Out, Color, Across, Along, FibreScale);
 		}
 	};
 }
@@ -1039,7 +1058,6 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 		}
 
 		FCutMesh M;
-		const FVector Fibre = FVector::UpVector + F * 0.4f;
 		for (int32 c = 0; c < Cols; ++c)
 		{
 			const float A = FMath::DegreesToRadians(From + Sweep * (c + 0.5f) / Cols);
@@ -1057,7 +1075,8 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 				const float Deep = bTorn ? 0.8f : FMath::Clamp(0.34f + 0.9f * static_cast<float>(FVector::DotProduct(Mid - O, F)) / FMath::Max(4.f, DepthCm * 0.6f), 0.34f, 1.f);
 				const float Light = Deep * Rand.FRandRange(0.88f, 1.f);
 				const FLinearColor Color(bBark ? 1.f : 0.f, bBark ? FMath::Max(0.6f, Light) : Light, FromMiddle < 0.55f ? 0.85f : 0.15f, 1.f);
-				M.Quad(P00, P01, P11, P10, Out, Color, bTorn ? FVector::UpVector + S * 0.2f : Fibre, bTorn ? 25.f : 14.f);
+				// the grain runs up the trunk: the blade lays it open lengthwise, a tear shows its ends
+				M.Quad(P00, P01, P11, P10, Out, Color, S, F, bTorn ? 60.f : 30.f);
 			}
 		}
 
@@ -1095,7 +1114,7 @@ void AChoppableTree::BuildCut(float Depth, bool bBroken)
 			{
 				const FVector& P = Foot[k];
 				const FVector& Q = Foot[(k + 1) % 3];
-				M.Tri(P, Q, Tip, (P + Q) * 0.5f - Root, Color, FVector::UpVector, 25.f);
+				M.Tri(P, Q, Tip, (P + Q) * 0.5f - Root, Color, S, FVector::UpVector, 25.f);
 			}
 		}
 		Target->CreateMeshSection_LinearColor(Section, M.V, M.I, M.N, M.UV, M.C, M.T, false);
@@ -1233,7 +1252,7 @@ void AChoppableTree::AddScar(const FVector& ImpactPoint)
 	Scar->SetStaticMesh(ScarMesh);
 	Scar->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Scar->SetCanEverAffectNavigation(false);
-	Scar->SetCastShadow(false);
+	Scar->SetCastShadow(false); // a shadow ring would make it look glued on
 	Scar->SetupAttachment(bBelow ? LowerTrunk.Get() : TreeMesh.Get());
 	const FQuat Face = FRotationMatrix::MakeFromXZ(FVector(Normal.X, Normal.Y, Normal.Z * 0.5f).GetSafeNormal(), FVector::UpVector).ToQuat();
 	Scar->SetRelativeTransform(FTransform(Face * FQuat(FVector::ForwardVector, FMath::FRandRange(-0.35f, 0.35f)), At, FVector(FMath::FRandRange(0.85f, 1.15f))));
