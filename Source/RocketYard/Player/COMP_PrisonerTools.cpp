@@ -570,7 +570,7 @@ void UCOMP_PrisonerTools::ApplyToolLevelEffects()
 	if (Prisoner()->FlashlightBeam)
 	{
 		const float Mult = GetFlashlightRangeMultiplier();
-		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightLumens(Prisoner()->IsLocallyControlled()));
+		Prisoner()->FlashlightBeam->SetIntensity(GetFlashlightBrightness(Prisoner()->IsLocallyControlled()));
 		Prisoner()->FlashlightBeam->SetAttenuationRadius(FlashlightRadius * Mult);
 		Prisoner()->FlashlightBeam->SetOuterConeAngle(FMath::Clamp(36.f + (GetToolLevel(3) - 1) * 5.f, 36.f, 58.f));
 	}
@@ -1374,18 +1374,13 @@ void UCOMP_PrisonerTools::RefreshEquippedToolVisuals()
 			Prisoner()->FlashlightBeam->SetWorldScale3D(FVector::OneVector);
 		}
 		Prisoner()->FlashlightBeam->SetRelativeLocationAndRotation(FVector(20.f, 0.f, 10.f), FRotator::ZeroRotator);
-		// F7-07: eight shadowed beams would cost more than all the island's lights; the beam you hold keeps its shadows
 		const bool bOwnBeam = Prisoner()->IsLocallyControlled();
-		if (Prisoner()->FlashlightBeam->CastShadows != bOwnBeam)
-		{
-			Prisoner()->FlashlightBeam->SetCastShadows(bOwnBeam);
-		}
 		// F7-11: the beam you hold stays at full strength; everyone else's is dimmer on your screen (looks only, guards
 		// react to bFlashlightOn). Checked here because whether the pawn is ours is known only once it is possessed.
-		const float Lumens = GetFlashlightLumens(bOwnBeam);
-		if (!FMath::IsNearlyEqual(Prisoner()->FlashlightBeam->Intensity, Lumens))
+		const float Brightness = GetFlashlightBrightness(bOwnBeam);
+		if (!FMath::IsNearlyEqual(Prisoner()->FlashlightBeam->Intensity, Brightness))
 		{
-			Prisoner()->FlashlightBeam->SetIntensity(Lumens);
+			Prisoner()->FlashlightBeam->SetIntensity(Brightness);
 		}
 	}
 }

@@ -172,13 +172,16 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	FlashlightBeam = CreateDefaultSubobject<USpotLightComponent>(TEXT("FlashlightBeam"));
 	FlashlightBeam->SetupAttachment(FirstPersonCamera);
 	FlashlightBeam->SetRelativeLocation(FVector(20.f, 0.f, 10.f)); // forehead headlamp position
-	FlashlightBeam->SetIntensityUnits(ELightUnits::Lumens);
-	FlashlightBeam->SetIntensity(UCOMP_PrisonerTools::FlashlightLumens);
+	FlashlightBeam->SetUseInverseSquaredFalloff(false); // G-69: even light, see FlashlightBrightness
+	FlashlightBeam->SetLightFalloffExponent(UCOMP_PrisonerTools::FlashlightFalloff);
+	FlashlightBeam->SetIntensity(UCOMP_PrisonerTools::FlashlightBrightness);
 	FlashlightBeam->SetAttenuationRadius(UCOMP_PrisonerTools::FlashlightRadius);
 	FlashlightBeam->SetInnerConeAngle(18.f);
 	FlashlightBeam->SetOuterConeAngle(36.f);
 	FlashlightBeam->SetLightColor(FLinearColor(1.0f, 0.92f, 0.74f));
-	FlashlightBeam->SetCastShadows(false); // F7-07: only the local player's own beam casts shadows (COMP_PrisonerTools)
+	// G-69: no shadows, the own beam neither: the player's unseen body swings through it while he runs, the light went down to a
+	// sixth and came back with every step. The lamp sits at the eyes, so the shadows it would cast are out of his sight anyway.
+	FlashlightBeam->SetCastShadows(false);
 	FlashlightBeam->SetVisibility(false);
 
 	HeadlampMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("HeadlampMesh"));

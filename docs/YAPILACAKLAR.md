@@ -2591,10 +2591,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-23, kullanıcı) Mağarada gezerken kafa ışığı çok parlak; yürürken ışık gidip geliyor, sabit değil.
   - **Yapılacak:** Işık yürürken ve duvara yaklaşıp uzaklaşırken sabit kalsın. Parlaklık göz yormayacak kadar insin, yol yine görünsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
-    - [ ] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
+    - [x] Derleme geçiyor.
+    - [x] Yürüyüş boyunca ışığın değişimi önce ve sonra ölçüldü.
+    - [x] Mağarada önce ve sonra resimleri karşılaştırıldı: yakın duvar beyaza dönmüyor, yol görünüyor.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: oyunda denenmedi; kullanıcı deneyecek.
+    - Gidip gelme: oyuncunun kendine görünmeyen gövdesi, koşarken kendi lambasının önünde gölge yapıyordu; ışık en kötü anda %16'ya düşüyordu. Lamba artık gölge düşürmüyor, ışık yürürken ve koşarken %100 sabit.
+    - Parlaklık: yakın duvara vuran ışık uzaktakiyle eşitlendi, 5 metreden ötesi önceki güçte. Mağarada göz ayarı (pozlama) sabit; `DT_DailyCave` tablosunda `EyeSetTo`, büyük sayı daha karanlık demek. Beyaza dönen alan en çok %8'den %0'a indi.
+    - Lamba aynı olduğu için dışarıda da 5 metreden yakın yerler eskisinden daha yumuşak aydınlanır.
+    - Ölçüm: `Tools/UE5/measure_headlamp_g69.py` (`old=1` eski hâli çizer). Resim: `docs/img/g69/once_sonra.jpg`.
 
 - [ ] **G-70** Koğuş adası: teller yerine dikenli telli beton duvar, koğuş deliğine yakın gizlenebilen duvar deliği — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-70-beton-duvar
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Map_Island_Main` (yalnız `Dorm_Fence_*`), `Content/Art/DormIsland`, `Tools/Blender/*_g70.py`, `Tools/UE5/*_g70.py`, `Source/RocketYard/AI_And_Events` (duvar deliği), `Activities/DormFixture.cpp` (yerleştirme).
