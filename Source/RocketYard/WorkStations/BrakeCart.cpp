@@ -2,7 +2,9 @@
 
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Animation/AnimInstance.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -115,6 +117,7 @@ void ABrakeCart::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifeti
 	DOREPLIFETIME(ABrakeCart, Cave);
 	DOREPLIFETIME(ABrakeCart, Hopper);
 	DOREPLIFETIME(ABrakeCart, Motion);
+	DOREPLIFETIME(ABrakeCart, Pushing);
 }
 
 float ABrakeCart::Now() const
@@ -255,27 +258,117 @@ float ABrakeCart::SafeSpeedAhead() const
 // ---------------------------------------------------------------------------------------------------------------------
 // Server: how it rolls
 
+int32 ABrakeCart::PushSide(const ACH_Prisoner* Who) const
+{
+	const UCharacterMovementComponent* Move = Who ? Who->GetCharacterMovement() : nullptr;
+	if (!Move || Who->IsSeated() || Who->IsTased() || Who->GetCarriedActor() || !Move->IsMovingOnGround())
+	{
+		return 0;
+	}
+	const FTransform At = Chassis->GetComponentTransform();
+	const FVector Off = At.InverseTransformPosition(Who->GetActorLocation());
+	const FVector Wish = At.InverseTransformVectorNoScale(Move->GetCurrentAcceleration().GetSafeNormal());
+	const float Gap = static_cast<float>(FMath::Abs(Off.X)) - HalfLength - Who->GetCapsuleComponent()->GetScaledCapsuleRadius();
+	const bool bPushes = Gap > -25.f && Gap < 38.f && FMath::Abs(Off.Y) < 78.0 && Off.Z > 20.0 && Off.Z < 170.0 && Wish.X * -FMath::Sign(Off.X) > 0.55;
+	return !bPushes ? 0 : (Off.X > 0.0 ? 1 : -1);
+}
+
+void ABrakeCart::TickPushers()
+{
+	const double Time = GetWorld()->GetTimeSeconds();
+	constexpr double Lasts = 0.2; // a stumble on a sleeper is not the end of a push
+	const bool bCanPush = !IsTipped() && !(IsInCage() && !Cave->IsLiftDown());
+	const ACH_Prisoner* Me = LocalPrisoner(this);
+	if (bCanPush && Me && PushSide(Me) != 0)
+	{
+		OwnPushUntil = Time + Lasts;
+	}
+	else if (!bCanPush)
+	{
+		OwnPushUntil = 0.0;
+	}
+	if (!HasAuthority())
+	{
+		return;
+	}
+	for (const TWeakObjectPtr<ACH_Prisoner>& Who : Pushers)
+	{
+		PushedAt.Add(Who, Time);
+	}
+	for (auto It = PushedAt.CreateIterator(); It; ++It)
+	{
+		if (!It.Key().IsValid() || !bCanPush || Time - It.Value() > Lasts)
+		{
+			It.RemoveCurrent();
+		}
+	}
+	bool bSame = Pushing.Num() == PushedAt.Num();
+	for (const TObjectPtr<ACH_Prisoner>& Who : Pushing)
+	{
+		bSame = bSame && Who && PushedAt.Contains(Who.Get());
+	}
+	if (!bSame)
+	{
+		Pushing.Reset();
+		for (const TPair<TWeakObjectPtr<ACH_Prisoner>, double>& Who : PushedAt)
+		{
+			Pushing.Add(Who.Key.Get());
+		}
+		ForceNetUpdate();
+	}
+}
+
+bool ABrakeCart::GetPushHold(const ACH_Prisoner* Who, FRYPushHold& Out)
+{
+	const UWorld* World = Who ? Who->GetWorld() : nullptr;
+	if (!World || Who->IsSeated() || Who->IsTased() || Who->GetCarriedActor())
+	{
+		return false;
+	}
+	for (TActorIterator<ABrakeCart> It(World); It; ++It)
+	{
+		const ABrakeCart* Cart = *It;
+		// His own machine does not wait for the server
+		if (Who->IsLocallyControlled() ? World->GetTimeSeconds() > Cart->OwnPushUntil : !Cart->Pushing.Contains(Who))
+		{
+			continue;
+		}
+		const FTransform At = Cart->Chassis->GetComponentTransform();
+		const FVector Off = At.InverseTransformPosition(Who->GetActorLocation());
+		const double End = Off.X < 0.0 ? -1.0 : 1.0;
+		Out.bTub = Cart->Hopper && Cart->Hopper->Where() == EHopperPlace::OnCart;
+		// The iron round the tub's upper edge; without it the timber of the end beam. The brake lever stands behind the one corner.
+		const FVector Rim = Out.bTub ? FVector(77.0, 0.0, HopperZ + 58.0) : FVector(93.0, 0.0, 41.0);
+		const bool bBrakeman = End < 0.0 && Cart->InSeat(0);
+		const double Apart = bBrakeman ? 38.0 : 21.0;
+		const double Middle = FMath::Clamp(Off.Y, -39.0 + Apart, 39.0 - Apart);
+		for (int32 Hand = 0; Hand < 2; ++Hand)
+		{
+			// Behind the cart he looks along +X and his left is -Y; at the other end it is the other way round
+			const double Left = End < 0.0 ? -1.0 : 1.0;
+			Out.Rim[Hand] = At.TransformPosition(FVector(Rim.X * End, Middle + (Hand == 0 ? Left : -Left) * Apart, Rim.Z));
+		}
+		Out.Into = At.TransformVectorNoScale(FVector(-End, 0.0, 0.0));
+		Out.Speed = Cart->Motion.Speed * static_cast<float>(-End);
+		const float Load = Out.bTub ? Cart->Hopper->FillPart() : 0.f;
+		const float Stuck = 1.f - FMath::Clamp(Out.Speed / 60.f, 0.f, 1.f);
+		Out.Effort = FMath::Clamp(0.3f + 0.35f * Load + 2.5f * static_cast<float>(Out.Into.Z) + 0.45f * Stuck, 0.f, 1.f);
+		return true;
+	}
+	return false;
+}
+
 float ABrakeCart::ServerPush()
 {
 	const FDailyCaveRow& Set = Cave->GetSettings();
-	const FTransform At = Chassis->GetComponentTransform();
 	TSet<TWeakObjectPtr<ACH_Prisoner>> NowPushing;
 	int32 Down = 0;
 	int32 Up = 0;
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
-		const UCharacterMovementComponent* Move = It->GetCharacterMovement();
-		if (It->IsSeated() || It->IsTased() || It->GetCarriedActor() || !Move || !Move->IsMovingOnGround())
+		if (const int32 Side = PushSide(*It))
 		{
-			continue;
-		}
-		// He walks against one end of the cart
-		const FVector Off = At.InverseTransformPosition(It->GetActorLocation());
-		const FVector Wish = At.InverseTransformVectorNoScale(Move->GetCurrentAcceleration().GetSafeNormal());
-		const float Gap = static_cast<float>(FMath::Abs(Off.X)) - HalfLength - It->GetCapsuleComponent()->GetScaledCapsuleRadius();
-		if (Gap > -25.f && Gap < 38.f && FMath::Abs(Off.Y) < 78.0 && Off.Z > 20.0 && Off.Z < 170.0 && Wish.X * -FMath::Sign(Off.X) > 0.55)
-		{
-			(Off.X > 0.0 ? Up : Down) += 1;
+			(Side > 0 ? Up : Down) += 1;
 			NowPushing.Add(*It);
 		}
 	}
@@ -690,6 +783,10 @@ void ABrakeCart::Tick(float DeltaSeconds)
 		ServerMove(DeltaSeconds);
 	}
 	Place(DeltaSeconds);
+	if (GetWorld()->IsGameWorld())
+	{
+		TickPushers();
+	}
 	Effects(DeltaSeconds);
 }
 
@@ -796,6 +893,78 @@ void ABrakeCart::Debug_Put(ADailyCave* InCave, float Along, int32 Tipped)
 	Place(0.f);
 	BrakeLean = -26.f;
 	Brake->SetRelativeRotation(FRotator(26.f, 0.f, 0.f));
+}
+
+void ABrakeCart::Debug_Push(ACH_Prisoner* Who, float Speed)
+{
+	if (GetWorld() && !GetWorld()->IsGameWorld())
+	{
+		Pushing.Reset();
+		if (Who)
+		{
+			Pushing.Add(Who);
+		}
+		Motion.Speed = Speed;
+	}
+}
+
+FString ABrakeCart::Debug_PushPose(ACH_Prisoner* Who, bool bUphill, float Speed, float Gap, float Across, float Yaw, float Seconds)
+{
+	USkeletalMeshComponent* Body = Who ? Who->GetMesh() : nullptr;
+	if (!Body || !GetWorld() || GetWorld()->IsGameWorld())
+	{
+		return FString();
+	}
+	const double End = bUphill ? 1.0 : -1.0;
+	Debug_Push(Who, Speed * static_cast<float>(-End));
+	const FTransform At = Chassis->GetComponentTransform();
+	const float Half = Who->GetCapsuleComponent()->GetScaledCapsuleHalfHeight();
+	const FVector Into = At.TransformVectorNoScale(FVector(-End, 0.0, 0.0));
+	Who->SetActorLocationAndRotation(At.TransformPosition(FVector(End * (HalfLength + Who->GetCapsuleComponent()->GetScaledCapsuleRadius() + Gap), Across, 0.0)) + FVector(0.0, 0.0, Half - 14.0),
+		FRotator(0.f, static_cast<float>(Into.Rotation().Yaw) + Yaw, 0.f));
+	Who->GetCharacterMovement()->Velocity = Into * Speed;
+	Body->InitAnim(true);
+	constexpr float Step = 1.f / 60.f;
+	const FName Feet[2] = { TEXT("LeftToeBase"), TEXT("RightToeBase") };
+	FVector Before[2];
+	double Slide = 0.0;
+	int32 Planted = 0;
+	for (float T = 0.f; T < Seconds; T += Step)
+	{
+		Body->TickAnimation(Step, false);
+		Body->RefreshBoneTransforms();
+		Body->FinalizeBoneTransform();
+		int32 Low = 0;
+		FVector Now2[2];
+		for (int32 F = 0; F < 2; ++F)
+		{
+			Now2[F] = Body->GetSocketLocation(Feet[F]);
+		}
+		Low = Now2[0].Z < Now2[1].Z ? 0 : 1;
+		if (T > 0.6f && FMath::Abs(Now2[0].Z - Now2[1].Z) > 2.0)
+		{
+			Slide += FMath::Abs(((Now2[Low] - Before[Low]) | Into) / Step + Speed);
+			++Planted;
+		}
+		Before[0] = Now2[0];
+		Before[1] = Now2[1];
+	}
+	FRYPushHold Hold;
+	if (!GetPushHold(Who, Hold))
+	{
+		return TEXT("no hold");
+	}
+	FString Out = Body->GetAnimInstance() ? Body->GetAnimInstance()->GetClass()->GetName() : FString(TEXT("no anim"));
+	const TCHAR* Names[2] = { TEXT("LeftHand"), TEXT("RightHand") };
+	for (int32 H = 0; H < 2; ++H)
+	{
+		// The middle of the palm: between the wrist and the first joint of the middle finger
+		const FVector Wrist = Body->GetSocketLocation(Names[H]);
+		const FVector Knuckle = Body->GetSocketLocation(*(FString(Names[H]) + TEXT("Middle1")));
+		const FVector Off = (Wrist + Knuckle) * 0.5 - Hold.Rim[H];
+		Out += FString::Printf(TEXT(" | %s palm from edge: into %.1f across %.1f up %.1f"), Names[H], Off | Hold.Into, Off | (FVector::UpVector ^ Hold.Into), Off.Z);
+	}
+	return Out + FString::Printf(TEXT(" | effort %.2f, planted foot slides %.0f cm/s of %.0f"), Hold.Effort, Slide / FMath::Max(1, Planted), Speed);
 }
 
 // =====================================================================================================================
