@@ -2,6 +2,7 @@
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/Tuktuk.h"
 #include "Activities/DormFixture.h"
+#include "Activities/PistiTable.h"
 #include "Escape/RocketChair.h"
 #include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
@@ -323,10 +324,11 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		// G-47: lying / sitting low, the eyes go down with the head (on the server too: [E] looks along this camera)
 		const ADormFixture* Fixture = ADormFixture::SatOn(this);
 		const bool bInTuktuk = ATuktuk::RiddenBy(this) != nullptr; // G-79: below its roof
-		if ((Fixture || bInTuktuk) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		const bool bAtCards = APistiTable::SatOn(this) != nullptr; // G-08
+		if ((Fixture || bInTuktuk || bAtCards) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
 		{
 			bDormEye = true;
-			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
+			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtCards ? APistiTable::GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
 	}
@@ -337,7 +339,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !APistiTable::SatOn(this) && TaseCameraAlpha < 0.01f)
 	{
 		bDormEye = false;
 		if (FirstPersonCamera)
@@ -966,6 +968,10 @@ void ACH_Prisoner::ApplySeatState()
 				if (const ADormFixture* Fixture = Cast<ADormFixture>(Seat->GetOwner()))
 				{
 					View.Pitch += Fixture->GetSeatViewPitch(); // G-47
+				}
+				else if (Seat->GetOwner() && Seat->GetOwner()->IsA<APistiTable>())
+				{
+					View.Pitch += APistiTable::GetSeatViewPitch(); // G-08: down to the table
 				}
 				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);

@@ -34,7 +34,7 @@ MESHES = {
     "SM_Dorm_CellLamp": (((1.0, 1.0), (0.45, 0.10), (0.15, 0.04)), 0),
     "SM_Dorm_CellLampCord": (((1.0, 1.0), (0.40, 0.20)), 0),
     "SM_Dorm_TapWater": (((1.0, 1.0),), 0),
-    "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 1),                      # cells 1-4 and the corridor
+    "SM_Dorm_CellDecor": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 0),                      # cells 1-4 and the corridor
     "SM_Dorm_CellDecorB": (((1.0, 1.0), (0.50, 0.72), (0.22, 0.48)), 5),                     # cells 5-8
     "SM_Dorm_EscapePoster": (((1.0, 1.0),), 0),
     "SM_PrisonRadio": (((1.0, 1.0), (0.45, 0.10), (0.15, 0.04)), 1),

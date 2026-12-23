@@ -208,6 +208,13 @@ void URYFirstPersonHands::HoldBetweenHands(const FTransform& InView, const FVect
 	HeldFrame = GFrameCounter;
 }
 
+void URYFirstPersonHands::HoldCards(const FTransform& Fan, float Up, const FVector& Shoulder)
+{
+	CardsFan = FTransform(Fan.GetRotation(), Fan.TransformPositionNoScale(FVector(Up, 0.0, 0.0)));
+	CardsShoulder = Shoulder;
+	CardsFrame = GFrameCounter;
+}
+
 void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarget)
 {
 	const ACH_Prisoner* P = Prisoner();
@@ -323,6 +330,19 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::EmptyGoal(int32 Side) const
 	const FVector Fingers(0.93, -S * 0.28, 0.10 + 0.35 * Run + 0.12 * Swing * (0.3 + Run));
 	const FVector Palm(0.0, -S * FMath::Lerp(0.45, 0.95, static_cast<double>(Run)), -FMath::Lerp(0.89, 0.3, static_cast<double>(Run)));
 	Goal.Turn = Rig.TurnByFingers(Side, Fingers, Palm);
+	return Goal;
+}
+
+URYFirstPersonHands::FGoal URYFirstPersonHands::CardsGoal() const
+{
+	// The fingers lie behind the cards, across them, and the thumb on their faces
+	FGoal Goal;
+	Goal.Mode = EMode::Cards;
+	Goal.Pose = ERYHandPose::Pinch;
+	Goal.Anchor = CardsShoulder;
+	const FVector Up = CardsFan.GetUnitAxis(EAxis::X), Right = CardsFan.GetUnitAxis(EAxis::Y), Face = CardsFan.GetUnitAxis(EAxis::Z);
+	Goal.Turn = Rig.TurnByFingers(FRYHandRig::Left, (Up * 0.75 + Right * 0.65 - Face * 0.1).GetSafeNormal(), (Face + Right * 0.35).GetSafeNormal());
+	Goal.Wrist = CardsFan.GetLocation() - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(FRYHandRig::Left, Goal.Pose));
 	return Goal;
 }
 
@@ -500,8 +520,9 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 	const URYTactileComponent* Tactile = P->GetTactileComponent();
 	const UStaticMeshComponent* Prop = Tactile && Tactile->IsHoldingProp() ? Tactile->GetHeldProp() : nullptr;
 	// A tool that is drawn is always held; everything else ends with a seat, a knockdown, a search or a station's own hands
-	const bool bNoHands = P->IsSeated() || P->IsTased() || P->IsGettingUp() || P->IsHandsUp() || P->IsAdminSpectating()
-		|| (Tactile && Tactile->GetActiveStation() && !Prop);
+	const bool bCards = CardsFrame != 0 && GFrameCounter - CardsFrame <= 1;
+	const bool bNoHands = (P->IsSeated() && !bCards) || P->IsTased() || P->IsGettingUp() || P->IsHandsUp() || P->IsAdminSpectating()
+		|| (Tactile && Tactile->GetActiveStation() && !Prop && !bCards);
 	FVector Middle, Half;
 	FGoal Goals[2];
 	float Scale = EmptyHandScale;
@@ -520,7 +541,13 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 	else
 	{
 		UpdateBody(Dt);
-		if (FindHeldThing(Middle, Half))
+		if (bCards)
+		{
+			Goals[FRYHandRig::Left] = CardsGoal();
+			Goals[FRYHandRig::Right] = EmptyGoal(FRYHandRig::Right);
+			Scale = 1.f; // the real size: it touches them
+		}
+		else if (FindHeldThing(Middle, Half))
 		{
 			Goals[0] = BetweenGoal(0, Middle, Half);
 			Goals[1] = BetweenGoal(1, Middle, Half);

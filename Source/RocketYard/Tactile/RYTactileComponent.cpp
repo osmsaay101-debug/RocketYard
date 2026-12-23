@@ -43,6 +43,39 @@ void URYTactileComponent::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(URYTactileComponent, ActiveStation);
 	DOREPLIFETIME_CONDITION(URYTactileComponent, StationFeel, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(URYTactileComponent, StationProgress, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(URYTactileComponent, StationPrivate, COND_OwnerOnly);
+}
+
+void URYTactileComponent::ServerSetPrivate(const TArray<uint8>& Private)
+{
+	if (GetOwner() && GetOwner()->HasAuthority() && ActiveStation && StationPrivate != Private)
+	{
+		StationPrivate = Private;
+		GetOwner()->ForceNetUpdate();
+	}
+}
+
+void URYTactileComponent::LocalSendChoice(AActor* InStation, int32 Choice)
+{
+	if (InStation)
+	{
+		Server_StationChoice(InStation, Choice);
+	}
+}
+
+void URYTactileComponent::Server_StationChoice_Implementation(AActor* InStation, int32 Choice)
+{
+	if (!ServerTaskAllowed(InStation))
+	{
+		return;
+	}
+	if (TaskInputBudget < 1.0)
+	{
+		++DroppedInputs;
+		return;
+	}
+	TaskInputBudget -= 1.0;
+	Station()->TactileServerChoice(ServerController(), Choice);
 }
 
 void URYTactileComponent::ServerSetFeel(uint8 Feel, uint8 Progress)
@@ -132,6 +165,7 @@ bool URYTactileComponent::ServerBeginSession(AActor* InStation)
 	}
 	ActiveStation = InStation;
 	StationFeel = StationProgress = 0;
+	StationPrivate.Reset();
 	bServerPrimaryHeld = false;
 	bServerAltHeld = false;
 	ServerPrimaryPressTime = 0.0;
@@ -162,6 +196,7 @@ void URYTactileComponent::ServerEndSession(ERYTactileEndReason Reason)
 	bServerAltHeld = false;
 	ServerPrimaryPressTime = 0.0;
 	StationFeel = StationProgress = 0;
+	StationPrivate.Reset();
 	GetOwner()->ForceNetUpdate();
 	OnRep_ActiveStation();
 	if (OldStation && IsValid(Old))
@@ -313,6 +348,7 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 				ServerDropTask();
 				bServerPrimaryHeld = bServerAltHeld = false;
 				StationFeel = StationProgress = 0;
+				StationPrivate.Reset();
 				SessionController.Reset();
 				GetOwner()->ForceNetUpdate();
 				OnRep_ActiveStation();
