@@ -2833,7 +2833,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - Model, duruşlar, ses ve efekt: `Tools/Blender/build_chain_saw_g84.py`, `build_chain_saw_fx_g84.py`, `build_saw_anims_g84.py`; `Tools/UE5/import_chain_saw_g84.py`, `build_chain_saw_fx_g84.py`, `import_saw_anims_g84.py`, `import_chain_saw_table_g84.py`.
   - Resim: `docs/img/g84/elektrikli_testere.jpg`
 
-- [ ] **G-85** Mısır tarlasında orak
+- [ ] **G-85** Mısır tarlasında orak — 🚧 Kişi 3 · 2026-12-23 · feat/k3-g-85-orak
   - **Sahip rolü:** boşta · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/FarmCropPlot.*`, `Content/Art`, `Content/Data/DT_BlackMarket`.
   - **Sorun:** Mısır tek tek toplanıyor.
   - **Yapılacak:** Satın alınabilen orak; bir savuruşta birden çok mısır toplar.
