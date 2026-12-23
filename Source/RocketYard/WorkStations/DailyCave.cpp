@@ -513,6 +513,11 @@ void ADailyCave::BringEverybodyToHall()
 	{
 		// Also what is carried or stands in the cage may have its last safe place in a tunnel of yesterday
 		const bool bLiesBelow = !It->GetAttachParentActor() && IsInCave(It->GetActorLocation(), true);
+		if (bLiesBelow && It->IsLoot())
+		{
+			It->Destroy(); // G-75: stone nobody carried off stays in the old tunnels
+			continue;
+		}
 		if (bLiesBelow || IsInCave(It->GetSafeSpot(), true))
 		{
 			It->NewSafeSpot(Spot(Next++) - FVector(0.0, 0.0, 40.0), bLiesBelow || (!It->GetAttachParentActor() && It->GetActorLocation().Z < GetActorLocation().Z - 1000.0));
@@ -1616,11 +1621,12 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
 	// Until half of the soil is gone, the stone for the quota keeps step with the digging
 	const float Quota = FMath::Max(1.f, Set.QuotaPercent);
 	const int32 Due = FMath::FloorToInt(StoneQuota() * FMath::Min(1.f, State.Percent / Quota));
-	if (StoneGiven < Due)
+	const FVector Dug = GetActorTransform().TransformPosition(FVector(At, Layout->FloorZ(At) + 70.f)); // where the soil is surely gone
+	if (Due - StoneGiven >= FMath::Max(1, Set.PieceStone) || (StoneGiven < Due && Due == StoneQuota()))
 	{
 		const int32 Missing = Due - StoneGiven;
 		StoneGiven = Due;
-		GiveFind(Miner, Missing, NoFind, true);
+		DropFind(Miner, Dug, Missing, NoFind, true);
 	}
 
 	// An absurd find lay here
@@ -1631,10 +1637,9 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
 			FindTaken[i] = true;
 			if (OddBag.Num() > 0)
 			{
-				const FVector Where = GetActorTransform().TransformPosition(FVector(At, Layout->FloorZ(At) + 70.f)); // where the soil is surely gone
-				if (const ACaveOddity* Odd = ACaveOddity::Pop(GetWorld(), OddBag.Pop(), Where, Toss))
+				if (const ACaveOddity* Odd = ACaveOddity::Pop(GetWorld(), OddBag.Pop(), Dug, Toss))
 				{
-					Multicast_Prize(Where, false);
+					Multicast_Prize(Dug, false);
 					TellCave(FString::Printf(TEXT("Topraktan %s cikti!"), *Odd->GetFindName().ToUpper()), ENotifySeverity::Success);
 				}
 			}
@@ -1643,7 +1648,7 @@ void ADailyCave::ServerRewards(ACH_Prisoner* Miner, const FVector2D& At)
 
 	if (Before < Quota && State.Percent >= Quota)
 	{
-		TellCave(FString::Printf(TEXT("TOPRAGIN YARISI GITTI! Kota tasi tamam, bundan sonra cevher sansi %.1f kat."), Set.BonusLuck), ENotifySeverity::Success);
+		TellCave(FString::Printf(TEXT("TOPRAGIN YARISI GITTI! Kota tasinin hepsi cikti, bundan sonra cevher sansi %.1f kat."), Set.BonusLuck), ENotifySeverity::Success);
 	}
 	while (NextPrize <= 100 && State.Percent >= NextPrize)
 	{
@@ -1676,7 +1681,7 @@ void ADailyCave::GivePrize(ACH_Prisoner* Miner, int32 AtPercent)
 		const FString Name = Rows[Luck]->DisplayName;
 		for (int32 i = 0; i < FMath::Max(1, Set.PrizeFindCount); ++i)
 		{
-			GiveFind(Miner, 0, static_cast<uint8>(Luck), true);
+			DropFind(Miner, Where, 0, static_cast<uint8>(Luck), true);
 		}
 		TellCave(FString::Printf(TEXT("YUZDE %d ODULU: %d %s!"), AtPercent, FMath::Max(1, Set.PrizeFindCount), *Name.ToUpper()), ENotifySeverity::Success);
 	}
@@ -1775,7 +1780,14 @@ void ADailyCave::HandlePickaxeHit(ACH_Prisoner* Miner, const UPrimitiveComponent
 	const int32 Stone = Size == 0 ? Set.SmallStone : (Size == 1 ? Set.MediumStone : Set.LargeStone);
 	StoneGiven += Stone; // on its way: the soil does not give it once more
 	FTimerHandle Handle;
-	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateUObject(this, &ADailyCave::GiveFind, TWeakObjectPtr<ACH_Prisoner>(Miner), Stone, Luck, false), FMath::Max(0.05f, Set.RevealSeconds), false);
+	const FVector Where = GetActorTransform().TransformPosition(Layout->Rocks[Rock].At + FVector(0.0, 0.0, 45.0));
+	GetWorldTimerManager().SetTimer(Handle, FTimerDelegate::CreateWeakLambda(this, [this, Who = TWeakObjectPtr<ACH_Prisoner>(Miner), Where, Stone, Luck, Seed = State.Seed]()
+	{
+		if (State.Seed == Seed) // else a new day has begun and another rock may stand there
+		{
+			DropFind(Who, Where, Stone, Luck, false);
+		}
+	}), FMath::Max(0.05f, Set.RevealSeconds), false);
 	ServerRewards(Miner, FVector2D(Layout->Rocks[Rock].At));
 }
 
@@ -1804,30 +1816,37 @@ uint8 ADailyCave::DrawLuck(AController* Who)
 	return Find;
 }
 
-void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck, bool bFromSoil)
+ACaveHopper* ADailyCave::GetHopper() const { return MineCart ? MineCart->GetHopper() : nullptr; }
+
+void ADailyCave::DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck)
 {
-	ACH_Prisoner* Who = Miner.Get();
-	UCOMP_PrisonerStash* Stash = Who ? Who->GetStashComponent() : nullptr;
-	if (!Stash)
+	if (!HasAuthority())
 	{
-		// He left while the rock was still showing what it had: the soil gives the stone to the others
-		StoneGiven = FMath::Max(0, StoneGiven - Stone);
 		return;
 	}
+	const int32 Most = FMath::Clamp(Settings().PieceStone, 1, 250);
+	auto Spread = [&Toss]() { return Toss + FVector(FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-70.f, 70.f), FMath::FRandRange(-30.f, 30.f)); };
+	double Up = 0.0; // one over the other, so that two do not start inside each other
+	for (int32 Left = Stone; Left > 0; Left -= Most, Up += 32.0)
+	{
+		ACaveOddity::PopLoot(GetWorld(), FMath::Min(Left, Most), NoFind, Where + FVector(0.0, 0.0, Up), Spread(), SafeSpot);
+	}
+	if (LuckRows().IsValidIndex(Luck))
+	{
+		ACaveOddity::PopLoot(GetWorld(), 0, Luck, Where + FVector(0.0, 0.0, Up), Spread(), SafeSpot);
+	}
+}
+
+void ADailyCave::DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil)
+{
+	ACH_Prisoner* Who = Miner.Get();
+	const FVector Home = Who ? Who->GetActorLocation() : Where;
+	const FVector Toss = (Home - Where).GetSafeNormal2D() * 110.0 + FVector(0.0, 0.0, 190.0);
+	DropPieces(Where, Toss, Home, Stone, Luck);
 	FString Text;
-	// G-45: near the cart everything lands in its hopper
-	ACaveHopper* Hopper = MineCart ? MineCart->GetHopper() : nullptr;
-	int32 Rest = Stone; // what finds no room in it
-	const bool bIntoCart = Hopper && Hopper->Where() == EHopperPlace::OnCart && !MineCart->IsTipped() && !MineCart->IsInCage()
-		&& FVector::Dist(MineCart->GetActorLocation(), Who->GetActorLocation()) < Settings().CartFillRadius && Hopper->Fill(Rest, Luck);
 	if (Stone > 0)
 	{
-		if (Rest > 0)
-		{
-			Stash->AddLegalItem(MakeStone(Rest));
-		}
-		Text = FString::Printf(TEXT("+%d Tas%s"), Stone, bIntoCart && Rest < Stone ? TEXT(" vagona") : TEXT(""));
-		Text += bFromSoil ? TEXT(" topraktan dokuldu") : TEXT("");
+		Text = FString::Printf(TEXT("%s%d tas yere dustu"), bFromSoil ? TEXT("Topraktan ") : TEXT(""), Stone);
 	}
 	const TArray<const FCaveLuckRow*>& Rows = LuckRows();
 	if (!Rows.IsValidIndex(Luck))
@@ -1836,28 +1855,10 @@ void ADailyCave::GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8
 		return;
 	}
 	const FCaveLuckRow& Row = *Rows[Luck];
-	FInventoryItemData Item;
-	Item.ItemId = Row.ItemId;
-	Item.DisplayName = FText::FromString(Row.DisplayName);
-	Item.Category = Row.Category;
-	Item.BaseValue = Row.BaseValue;
-	Item.Quantity = 1;
-	if (bIntoCart)
-	{
-		Text += Text.IsEmpty() ? TEXT("Vagona") : TEXT("");
-	}
-	else if (Row.Category == EItemCategory::LegalQuota)
-	{
-		Stash->AddLegalItem(Item);
-	}
-	else
-	{
-		Stash->AddContrabandItem(Item);
-	}
 	TellMiner(Who, FString::Printf(TEXT("%s%s%s %s cikti!"), *Text, Text.IsEmpty() ? TEXT("") : TEXT(" - "), bFromSoil ? TEXT("Topraktan") : TEXT("Kayadan"), *Row.DisplayName.ToUpper()), ENotifySeverity::Success);
 	if (Row.bTellEverybody)
 	{
-		const FString Name = Who->GetPlayerState() ? Who->GetPlayerState()->GetPlayerName() : FString(TEXT("Biri"));
+		const FString Name = Who && Who->GetPlayerState() ? Who->GetPlayerState()->GetPlayerName() : FString(TEXT("Biri"));
 		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 		{
 			if (*It != Who && IsInCave(It->GetActorLocation(), false))
@@ -2252,7 +2253,7 @@ void ADailyCave::SearchCart(int32 Cart, APC_PrisonerController* PC)
 	Multicast_Blow(CartMeshes[Cart]->GetComponentLocation() + FVector(0.0, 0.0, 95.0), 254);
 	const int32 Stone = FMath::RandRange(1, 3);
 	StoneGiven += Stone;
-	GiveFind(Who, Stone, DrawLuck(PC));
+	DropFind(Who, CartMeshes[Cart]->GetComponentLocation() + FVector(0.0, 0.0, 125.0), Stone, DrawLuck(PC), false);
 	Changed();
 }
 
@@ -2668,6 +2669,80 @@ void ADailyCave::Debug_DropLooseStones()
 			SetBit(State.Fallen, i);
 			AddRock(i);
 		}
+	}
+}
+
+bool ADailyCave::Debug_BreakRock(ACH_Prisoner* Miner)
+{
+	if (!HasAuthority() || !Miner || !Layout)
+	{
+		return false;
+	}
+	const FVector From = GetActorTransform().InverseTransformPosition(Miner->GetActorLocation());
+	int32 Rock = INDEX_NONE;
+	for (int32 i = 0; i < Layout->Rocks.Num(); ++i)
+	{
+		if (!Bit(State.Broken, i) && !Layout->Rocks[i].bLoose && (Rock == INDEX_NONE || FVector::DistSquared(Layout->Rocks[i].At, From) < FVector::DistSquared(Layout->Rocks[Rock].At, From)))
+		{
+			Rock = i;
+		}
+	}
+	if (Rock == INDEX_NONE)
+	{
+		return false;
+	}
+	for (const TObjectPtr<UInstancedStaticMeshComponent>& C : RockMeshes)
+	{
+		for (int32 i = 0; i < C->GetInstanceCount(); ++i)
+		{
+			FTransform At;
+			if (C->GetInstanceTransform(i, At, false) && FVector::DistSquared(At.GetLocation(), Layout->Rocks[Rock].At) < 4.0)
+			{
+				const FVector World = GetActorTransform().TransformPosition(Layout->Rocks[Rock].At);
+				for (int32 n = 0; n < 50 && !Bit(State.Broken, Rock); ++n)
+				{
+					HandlePickaxeHit(Miner, C, i, World);
+				}
+				return Bit(State.Broken, Rock);
+			}
+		}
+	}
+	return false;
+}
+
+FString ADailyCave::Debug_LootState() const
+{
+	int32 Pieces = 0, Held = 0, Stone = 0, Finds = 0, InBags = 0;
+	for (TActorIterator<ACaveOddity> It(GetWorld()); It; ++It)
+	{
+		if (It->IsLoot())
+		{
+			++Pieces;
+			Held += Cast<ACH_Prisoner>(It->GetAttachParentActor()) ? 1 : 0;
+			Stone += It->GetLootStone();
+			Finds += It->GetLootStone() == 0 ? 1 : 0;
+		}
+	}
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
+		InBags += Stash ? Stash->CountItem(false, FName(TEXT("Stone"))) : 0;
+		for (const FCaveLuckRow* Row : LuckRows())
+		{
+			InBags += Stash ? Stash->CountItem(Row->Category != EItemCategory::LegalQuota, Row->ItemId) : 0;
+		}
+	}
+	const ACaveHopper* Hopper = GetHopper();
+	return FString::Printf(TEXT("pieces=%d held=%d stone=%d finds=%d bags=%d hopperstone=%d hopperfinds=%d"), Pieces, Held, Stone, Finds, InBags, Hopper ? Hopper->Stone : -1, Hopper ? Hopper->Finds.Num() : -1);
+}
+
+void ADailyCave::Debug_DropPieces(FVector Where, int32 Pieces, int32 Stone, int32 Luck)
+{
+	for (int32 i = 0; i < Pieces; ++i)
+	{
+		const float Turn = 2.39996f * i;
+		const FVector At = Where + FVector(FMath::Cos(Turn), FMath::Sin(Turn), 0.0) * (24.0 * FMath::Sqrt(static_cast<float>(i)));
+		DropPieces(At, FVector::ZeroVector, At, Stone, static_cast<uint8>(FMath::Clamp(Luck, 0, 255)));
 	}
 }
 

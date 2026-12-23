@@ -942,6 +942,7 @@ void UCOMP_PrisonerTools::ResolveSwingHit()
 		}
 	}
 
+	ACaveOddity::IgnoreLoot(GetWorld(), Params); // G-75: stone on the floor does not stop the pick
 	if (GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
 	{
 		AActor* HitActor = Hit.GetActor();

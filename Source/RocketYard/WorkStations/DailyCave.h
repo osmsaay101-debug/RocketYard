@@ -107,8 +107,10 @@ struct FDailyCaveRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float TipSpill = 0.4f;
 	/** Pieces of stone the hopper holds; a find takes the room of two */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") int32 CartCapacity = 40;
-	/** What is broken this near to the cart (cm) lands in the hopper */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartFillRadius = 900.f;
+	/** G-75: the most stones in one piece that lies on the floor; the soil waits until it has that many */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") int32 PieceStone = 4;
+	/** G-75: a piece in the hands goes into the hopper when that is this near before the carrier (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float LoadReach = 150.f;
 	/** The hopper's load is worth this much more than the same things from a pocket */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float CartValueFactor = 1.5f;
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Cart") float LiftSpeed = 210.f;
@@ -258,6 +260,9 @@ public:
 	/** Server: the hopper lies on the scale; its load goes into the shared vault */
 	void TipOut(ACaveHopper* Hopper, ACH_Prisoner* Who);
 	void TellCave(const FString& Text, ENotifySeverity Severity) const;
+	ACaveHopper* GetHopper() const;
+	/** G-75, server: stone (in pieces of PieceStone) and one find (row of DT_CaveLuck, 255 = none) fall to the floor; SafeSpot = where a lost piece comes back to */
+	void DropPieces(const FVector& Where, const FVector& Toss, const FVector& SafeSpot, int32 Stone, uint8 Luck);
 	int32 NumFinds() const { return LuckRows().Num(); }
 	FInventoryItemData MakeStone(int32 Count) const;
 	bool MakeFind(uint8 Luck, FInventoryItemData& Out) const;
@@ -285,6 +290,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropLooseStones();
 	/** Editor picture: cage up or down, cart so far along the track, tipped to a side (-1, 0, 1), hopper place (EHopperPlace), load */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_ShowCart(bool bLiftUp, float Along, int32 Tipped, int32 HopperPlace, int32 Stone, int32 Finds);
+	/** G-75, tests: breaks the nearest rock with real blows; the pieces, the hopper's load and the bags as text; many pieces at once */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") bool Debug_BreakRock(ACH_Prisoner* Miner);
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_LootState() const;
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") void Debug_DropPieces(FVector Where, int32 Pieces, int32 Stone, int32 Luck);
 	/** The plan of a day as text, for a drawn map; builds nothing */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test") FString Debug_PlanAsJson(int32 Day, int32 Seed, int32 Team = 4) const;
 
@@ -463,7 +472,8 @@ private:
 	void PullLever(AController* Who);
 	void BringEverybodyToHall();
 	uint8 DrawLuck(AController* Who);
-	void GiveFind(TWeakObjectPtr<ACH_Prisoner> Miner, int32 Stone, uint8 Luck, bool bFromSoil = false);
+	/** G-75: what came out falls to the floor at Where; nothing goes into the cart or a bag by itself */
+	void DropFind(TWeakObjectPtr<ACH_Prisoner> Miner, FVector Where, int32 Stone, uint8 Luck, bool bFromSoil);
 	void SearchCart(int32 Cart, APC_PrisonerController* PC);
 	void Changed();
 	float Now() const;

@@ -884,35 +884,37 @@ void ACaveHopper::Empty()
 	ForceNetUpdate();
 }
 
+bool ACaveHopper::TakePiece(ACH_Prisoner* Who, int32& InOutStone, uint8 Find)
+{
+	if (!HasAuthority() || !Fill(InOutStone, Find))
+	{
+		return false;
+	}
+	Multicast_Rattle(GetActorLocation() + FVector(0.0, 0.0, 60.0), 0.8f);
+	TellRider(Who, FString::Printf(TEXT("Hazneye koydun. Yuk: %d/%d%s"), LoadNow(), LoadNow() + Room(), Room() == 0 ? TEXT(" - DOLU") : TEXT("")), ENotifySeverity::Success);
+	return true;
+}
+
 void ACaveHopper::Spill(float Part, const FVector& Around)
 {
-	const ADailyCave* Cave = GetCave();
+	ADailyCave* Cave = GetCave();
 	if (!Cave)
 	{
 		return;
 	}
-	auto Drop = [&](const FInventoryItemData& Item)
+	auto Drop = [&](int32 Lost, uint8 Find)
 	{
 		const FVector At = Around + FVector(FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(-50.f, 50.f), FMath::FRandRange(50.f, 80.f));
-		if (AItemPickupActor* Pickup = GetWorld()->SpawnActor<AItemPickupActor>(AItemPickupActor::StaticClass(), At, FRotator::ZeroRotator))
-		{
-			Pickup->InitDroppedItem(Item, Item.Category != EItemCategory::LegalQuota, FVector(FMath::FRandRange(-90.f, 90.f), FMath::FRandRange(-90.f, 90.f), 170.f));
-		}
+		Cave->DropPieces(At, FVector(0.0, 0.0, 170.0), Around + FVector(0.0, 0.0, 40.0), Lost, Find);
 	};
-	int32 Lost = FMath::CeilToInt(Stone * Part);
+	const int32 Lost = FMath::CeilToInt(Stone * Part);
 	Stone -= Lost;
-	while (Lost > 0)
-	{
-		const int32 Lump = FMath::Min(Lost, 5);
-		Drop(Cave->MakeStone(Lump));
-		Lost -= Lump;
-	}
+	Drop(Lost, 255);
 	for (int32 i = Finds.Num() - 1; i >= 0; --i)
 	{
-		FInventoryItemData Item;
-		if (FMath::FRand() < Part && Cave->MakeFind(Finds[i], Item))
+		if (FMath::FRand() < Part)
 		{
-			Drop(Item);
+			Drop(0, Finds[i]);
 			Finds.RemoveAt(i);
 		}
 	}
