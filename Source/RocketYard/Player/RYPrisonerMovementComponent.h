@@ -30,6 +30,9 @@ public:
 	float LadderSpeed = 62.f;
 	virtual bool CanAttemptJump() const override;
 	virtual bool DoJump(bool bReplayingMoves, float DeltaTime) override;
+	/** G-136: under water the way down gets slower and ends at MaxDiveDepth. Only place and speed count, so the server, the owning client
+	 *  and a replayed move all get the same. */
+	virtual void CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration) override;
 
 	/** Upward speed of a jump out of the water (higher than on land: a kick and a pull onto the edge) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming")
@@ -42,6 +45,15 @@ public:
 	/** A jump out of the water is possible while at most this much of the body is under water */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming")
 	float MaxImmersionToJumpOut = 0.92f;
+
+	/** G-136: how far under the surface the middle of the body can get, in cm (about two body heights). 0: no limit. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming", meta = (ClampMin = "0.0"))
+	float MaxDiveDepth = 360.f;
+
+	/** G-136: over the last so many cm the way down fades from the full swimming speed to nothing. A fall from a height is caught by the same
+	 *  rule: the less water is left below, the slower he sinks. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Swimming", meta = (ClampMin = "1.0"))
+	float DiveFadeDistance = 60.f;
 
 	/** G-99: on other players' screens the drawn body glides after its capsule. A seat holds the body still, so there is
 	 *  nothing to glide after: a late move must not turn it on the seat. */
