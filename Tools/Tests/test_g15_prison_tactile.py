@@ -1,6 +1,7 @@
 # Rocket Yard - G-15: prison activities in first person. 2 player PIE (listen server + 1 client).
+# (The grill is a 2D task screen since G-22: test_g22_cooking.py.)
 # Dice:
-# - At night the client sits down at the table (G-120), holds LMB to shake and lets go: four 3D dice tumble onto the
+# - At night the client shakes and throws at the table itself (G-120) for $25: four 3D dice tumble onto the
 #   table on both machines and come to rest showing exactly the faces the server rolled (read from each die's real rotation, not from the server's numbers).
 # Arm wrestling:
 # - G-17: the host and the client take the two sides of the platform ([E]): tactile sessions, the two forearms and
@@ -95,12 +96,8 @@ def s_dice():
 
 
 def s_roll():
-    T.check("[E] at the dice table: the client is at it", station(1) == dealer(1))
-    tactile(1).debug_local_input(0)  # shakes the dice
-
-
-def s_throw():
-    tactile(1).debug_local_input(1)  # lets go
+    T.check("[E] at the dice table: the client works at it", station(1) == dealer(1))
+    tactile(1).debug_local_input(0)  # the left button is held: he shakes
 
 
 def rolled():
@@ -122,7 +119,7 @@ def dice_meshes(k):
     out = {}
     for c in dealer(k).get_components_by_class(unreal.StaticMeshComponent):
         n = c.get_name()
-        if n.startswith("Die") and not n.startswith("DiePips") and n[3:].isdigit():
+        if n.startswith("Die") and n[3:].isdigit():
             out[int(n[3:])] = c
     return [out[i] for i in sorted(out)]
 
@@ -246,8 +243,8 @@ ARM_TICKS = [(0.15, arm_tick)] * 60
 
 steps = [
     (3.0, s_start),
-    (0.5, s_night), (1.0, s_night2), (1.0, s_dice), (1.0, s_roll), (0.8, s_throw),
-    ("until", 10.0, rolled, "the client's throw reached the server"), (1.8, c_dice_landed), (0.0, s_dice_leave), (0.0, lambda: look_at(0, sum((d.get_world_location() for d in dice_meshes(0)), V(0, 0, 0)) / 4.0, 55.0, 40.0)),
+    (0.5, s_night), (1.0, s_night2), (1.0, s_dice), (1.0, s_roll), (0.6, lambda: tactile(1).debug_local_input(1)),
+    ("until", 10.0, rolled, "the client's throw reached the server"), (2.6, c_dice_landed), (0.0, s_dice_leave), (0.0, lambda: look_at(0, sum((d.get_world_location() for d in dice_meshes(0)), V(0, 0, 0)) / 4.0, 55.0, 40.0)),
     (0.3, lambda: T.shot(0, "dice_landed_host")),
     (0.5, s_arm), (1.0, c_arm_seated), (0.3, lambda: None),
 ] + ARM_TICKS + [

@@ -88,8 +88,7 @@ def esc_steps(k):
                     for c in bd.get_content().get_all_children():
                         if isinstance(c, unreal.SizeBox) and isinstance(c.get_content(), unreal.TextBlock):
                             msgs.append(str(c.get_content().get_text()))
-                d = first(0, unreal.DiceDealer)
-                T.log("debug %s: notices=%s dist=%.0f" % (sd, msgs, (spc(k).get_controlled_pawn().get_actor_location() - d.get_actor_location()).length() if d else -1))
+                T.log("debug %s: notices=%s" % (sd, msgs))
             esc(k)
         def after_esc(label=label):
             sd = T.side(k)
@@ -236,7 +235,7 @@ def fast_boats():
     for m in T.actors(0, unreal.BlackMarketShipBase):
         m.voyage.set_editor_property("arrive_seconds", 0.5)
 
-steps = [(3.0, lambda: immune(True)), (0.1, fast_boats), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier, dice open
+steps = [(3.0, lambda: immune(True)), (0.1, fast_boats), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier
          (0.5, T.casino_in), ("until", 10.0, T.casino_moored, "the casino ship is moored"),
          (1.5, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase"))))]
 for k in (0, 1):

@@ -59,7 +59,6 @@ ABlackjackTable::ABlackjackTable()
 	PlayRange = 330.f;
 	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(76.f, 0.f, 56.f), FVector(60.f, 178.f, 54.f));
 	TableLight->SetRelativeLocation(FVector(80.f, 0.f, 205.f));
-	TableLight->SetIntensity(420.f); // the table is three and a half metres wide
 
 	CardMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Cards"));
 	CardMesh->SetupAttachment(RootComponent);
@@ -436,7 +435,7 @@ FTransform ABlackjackTable::PlaceFrame(int32 Place)
 	// The place as its player sees it: x away from him, y to his right
 	if (Place == HousePlace)
 	{
-		return FTransform(FRotator(0.f, 180.f, 0.f), FVector(45.f, 0.f, RYBlackjack::Felt));
+		return FTransform(FRotator(0.f, 180.f, 0.f), FVector(49.f, 0.f, RYBlackjack::Felt));
 	}
 	const float A = RYBlackjack::PlaceAngle(Place);
 	const FVector Out(FMath::Cos(A), FMath::Sin(A), 0.f);

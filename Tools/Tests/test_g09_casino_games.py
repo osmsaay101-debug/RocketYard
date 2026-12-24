@@ -131,7 +131,7 @@ def c_there():
 
 
 VIEWS = [("hall", (560, -30, 335), (-300, 10, 235)), ("hall_back", (-330, -20, 335), (400, 20, 230)), ("slots", (170, 120, 320), (300, 293, 265)),
-         ("wheel_near", (-35, -60, 320), (-35, -292, 300)), ("blackjack_near", (-300, 60, 345), (-405, 215, 262)), ("roulette_near", (-380, -150, 625), (-600, 0, 520))]
+         ("wheel_near", (-35, -60, 320), (-35, -292, 300)), ("blackjack_near", (-120, 0, 345), (-230, 170, 262)), ("roulette_near", (-380, -150, 625), (-600, 0, 520))]
 
 
 def view(name, eye, look_to):
@@ -291,8 +291,8 @@ def s_blackjack():
 def s_blackjack_go():
     for k in (0, 1):
         set_coins(k, 200)
-    stand(0, cards(), 120, -40, at(cards(), 60, -10, 95))
-    stand(1, cards(), 120, 40, at(cards(), 60, 10, 95))
+    stand(0, cards(), 172, -38, at(cards(), 60, -10, 95))
+    stand(1, cards(), 172, 38, at(cards(), 60, 10, 95))
 
 
 def s_blackjack_use():

@@ -305,16 +305,35 @@ def glass_cup(k, c, h=0.10, r=0.032, drink=lin("#C97A2A", 1.3)):
     k.lathe([(0, h * 0.6), (r * 0.9, h * 0.6)], c, FABRIC, drink, 7)
 
 
+CHIPS = {5: ("#C4242A", "#F0D9A8"), 10: ("#2159B4", "#F2E6C4"), 25: ("#1E8444", "#F2E6C4"), 50: ("#1B191F", "#F2D58A"), 100: ("#7E2C98", "#FFC63E")}    # body, spots
+CHIP_H, CHIP_SIDES = 0.0055, 18
+
+
+def chip_stack(k, c, n, value, r=0.0195, turn=0.0):
+    """n chips like SM_Casino_Chip_<value> (build_casino_games_g09.py) on top of each other, without the number: a spot on every third side."""
+    main, spot = (lin(q, 1.3) for q in CHIPS[value])
+    c, b, up = V(c), 0.0008, V((0, 0, 1))
+    P = [V((math.cos(turn + 2 * PI * i / CHIP_SIDES), math.sin(turn + 2 * PI * i / CHIP_SIDES), 0)) for i in range(CHIP_SIDES + 1)]
+    for j in range(n):
+        m, top = c + V((math.sin(j * 2.4 + turn), math.cos(j * 3.1), 0)) * 0.0007 + up * CHIP_H * j, j == n - 1
+        for i, (p, q) in enumerate(zip(P, P[1:])):
+            t = spot if (i + j * 2) % 3 == 0 else main
+            z = up * (CHIP_H - (b if top else 0))
+            k.poly([m + p * r, m + q * r, m + q * r + z, m + p * r + z], FABRIC, shade(t, 0.82 if j % 2 else 1.0), p + q)
+            if top:
+                h = up * CHIP_H
+                k.poly([m + p * r + z, m + q * r + z, m + q * (r - b) + h, m + p * (r - b) + h], FABRIC, shade(t, 1.1), p + q + up * 2)
+                k.poly([m + p * (r - b) + h, m + q * (r - b) + h, m + q * r * 0.73 + h, m + p * r * 0.73 + h], FABRIC, shade(t, 0.9), up)
+        if top:
+            k.poly([m + p * r * 0.73 + up * CHIP_H for p in P[:-1]], FABRIC, spot, up)
+
+
 def chips(k, c, n=3, r=0.02, spread=0.06):
     for i in range(n):
         a = k.r.uniform(0, 6.28)
-        h = k.r.randint(2, 9) * 0.006
+        h = k.r.randint(2, 9)
         p = V(c) + V((math.cos(a), math.sin(a), 0)) * k.r.uniform(0.3, 1) * spread
-        t, R = k.r.choice([RED, IVORY, GREEN, NAVY, lin("#D9A93A", 1.2)]), [V((r * math.cos(w * PI / 4), r * math.sin(w * PI / 4), 0)) for w in range(8)]
-        Z = V((0, 0, h))
-        k.poly([p + q + Z for q in R], FABRIC, t, (0, 0, 1))
-        for w in range(8):
-            k.poly([p + R[w], p + R[(w + 1) % 8], p + R[(w + 1) % 8] + Z, p + R[w] + Z], FABRIC, shade(t, 0.55 if w % 2 else 1.0), R[w] + R[(w + 1) % 8])
+        chip_stack(k, p, h, k.r.choice([5, 10, 25, 50, 100]), r, a)
 
 
 def card(k, c, yaw, face=True):
@@ -509,9 +528,7 @@ def dice_table(k, shortest=0.0):
         for i in range(20):
             p, q = i * PI / 10, (i + 1) * PI / 10
             k.poly([(1.27 + g * math.cos(u), g * math.sin(u), z) for g, u in ((w, p), (v, p), (v, q), (w, q))], FABRIC, GOLD, (0, 0, 1))
-    for i in range(8):                                              # chip rack before the dealer
-        k.lathe([(0, -0.055), (0.021, -0.055), (0.021, 0.055), (0, 0.055)], (0.355, -0.21 + i * 0.06, h + 0.02), FABRIC, (RED, IVORY, GREEN, NAVY)[i % 4], 8, rot=(0, PI / 2, 0))
-    k.box((0.355, 0, h + 0.006), (0.15, 0.52, 0.012), VARNISH, WALNUT, bevel=0.004)
+    chip_tray(k, 0.392, 0, h, 0.52, 8)
     chips(k, (1.36, -0.45, h + 0.002), 5, 0.021, 0.09)
     chips(k, (1.40, 0.40, h + 0.002), 4, 0.021, 0.08)
     k.solid((c[0], 0, h / 2), (x1 - x0, y1 - y0, h))
@@ -561,7 +578,7 @@ WHEEL_HUB, WHEEL_HINGE = (0.0, -0.24, 1.42), (0.0, -0.35, 2.30)
 ROULETTE_HUB, BOWL = (0.72, 0.0, 0.92), 0.38
 SIREN_DOME = [(0.052, 0), (0.052, 0.028), (0.045, 0.052), (0.026, 0.068), (0, 0.073)]
 REDS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
-CHIP_TINTS = [lin("#C22A2A", 1.3), lin("#2458A8", 1.4), lin("#1F7A3E", 1.4), lin("#1E1C22", 1.3), lin("#7A2F92", 1.4)]
+CHIP_TINTS = [tuple(lin(q, 1.3) for q in CHIPS[v]) for v in (5, 10, 25, 50, 100)]
 
 
 def pad(k, pts, z, slot=FABRIC, tint=WALNUT, r=0.04, closed=False, studs=0.07):
@@ -613,20 +630,21 @@ def panelled(k, ring, h, every=0.42, deep=0.20, rail=0.07):
 
 def chip_tray(k, x, y, z, L, rows=7, along="y"):
     """Low tray with lying rolls of chips, the middle of its underside at (x, y, z)."""
-    arc = [V((0, math.cos(a), math.sin(a))) * 0.0195 for a in [PI * q / 4 for q in range(5)]]       # the upper half is all one sees
+    arc = [V((0, math.cos(a), math.sin(a))) * 0.0195 for a in [PI * q / 9 for q in range(10)]]      # the upper half is all one sees
     with at(k, x, y, z, 0 if along == "y" else 90):
         k.box((0, 0, 0.010), (0.092, L, 0.020), VARNISH, WALNUT, bevel=0.004, skip="z")
         for s in (-1, 1):
             k.box((0, s * (L / 2 - 0.004), 0.016), (0.092, 0.008, 0.032), BRASS, GOLD, bevel=0, skip="z")
         w = (L - 0.02) / rows
         for i in range(rows):
-            t, c = CHIP_TINTS[i * 3 % 5], V((0, -L / 2 + 0.01 + (i + 0.5) * w, 0.021))
-            for q in range(4):                                       # a light chip after every three coloured ones
-                x0 = -0.042 + 0.021 * q
-                for a, b, tint in ((x0, x0 + 0.0155, t), (x0 + 0.0155, x0 + 0.021, IVORY)):
-                    k.sheet_of([[c + p + V((e, 0, 0)) for p in arc] for e in (a, b)], FABRIC, tint, outward=c)
+            (t, spot), c = CHIP_TINTS[i * 3 % 5], V((0, -L / 2 + 0.01 + (i + 0.5) * w, 0.021))
+            for q in range(7):                                       # the spots of the chips do not line up
+                a, b = V((-0.042 + 0.012 * q, 0, 0)), V((-0.030 + 0.012 * q, 0, 0))
+                for s, (p, o) in enumerate(zip(arc, arc[1:])):
+                    k.poly([c + p + a, c + o + a, c + o + b, c + p + b], FABRIC, shade(spot if (s + q * 2 + i) % 3 == 0 else t, 0.85 if q % 2 else 1.0), p + o)
             for e in (-1, 1):
-                k.poly([c + p + V((e * 0.042, 0, 0)) for p in arc], FABRIC, IVORY if e > 0 else t, (e, 0, 0))
+                k.poly([c + p + V((e * 0.042, 0, 0)) for p in arc], FABRIC, t, (e, 0, 0))
+                k.poly([c + p * 0.73 + V((e * 0.0422, 0, 0)) for p in arc], FABRIC, spot, (e, 0, 0))
 
 
 def drape(k, a, b, z0, z1, n, tint=RED, folds=4):
@@ -823,11 +841,11 @@ def blackjack_table(k):
         for s in (-1, 1):
             for m, u, v, l, b in ((c + f * s * 0.063, e, f, 0.088, 0.002), (c + e * s * 0.086, f, e, 0.065, 0.002)):
                 k.poly([m + u * l * i + v * b * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], FABRIC, IVORY, (0, 0, 1))
-    P = [[(0.27 + a * math.cos(t), b * math.sin(t), z) for t in [math.radians(-80 + 160 * i / 24) for i in range(25)]] for a, b in ((0.348, 0.715), (0.355, 0.722), (0.365, 0.732), (0.368, 0.735))]
+    P = [[(0.27 + a * math.cos(t), b * math.sin(t), z) for t in [math.radians(-37 + 74 * i / 24) for i in range(25)]] for a, b in ((0.348, 0.715), (0.355, 0.722), (0.365, 0.732), (0.368, 0.735))]
     for a, b in ((0, 1), (2, 3)):
         for i in range(24):
             k.poly([P[a][i], P[b][i], P[b][i + 1], P[a][i + 1]], FABRIC, GOLD, (0, 0, 1))
-    k.text("21", 0.155, (0.462, 0, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, IVORY, 0.004)
+    k.text("21", 0.105, (0.712, 0, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, IVORY, 0.004)
     chip_tray(k, 0.335, 0, h, 0.60, 9)
     with at(k, 0.42, 0.62, h, -62):                                  # shoe for four decks, its mouth to the middle of the table
         sweep(k, [(0, -0.056, 0), (0, 0.056, 0)], [(0.13, 0), (-0.17, 0), (-0.17, 0.020), (-0.07, 0.085), (0.13, 0.118)], VARNISH, shade(DARK, 1.5))
