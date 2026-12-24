@@ -1,4 +1,5 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/DormBridgeGate.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/GM_PrisonIsland.h"
@@ -39,6 +40,9 @@ namespace
 
 	const FVector BridgeCheckpoint(3730.f, -14345.f, 490.f);
 	const FVector DormGateSpot(8960.f, -14270.f, 490.f);
+	const FVector FreeNightSpot(4600.f, -14520.f, 490.f); // G-127: the far end of the bridge, where the dorm's guard spends a night without a watch
+	constexpr float GatePatience = 90.f;
+	constexpr float GateReach = 100.f; // wide enough that a prisoner on the spot does not keep him from it
 
 	// RightHand bone in the aiming pose of Anim_Guard_V3_Tase (component space, the skeleton carries a x100 scale)
 	const FTransform AimingHand(FQuat(-0.15959f, -0.01785f, -0.985f, -0.06308f), FVector(-29.8f, 48.5f, 100.5f), FVector(100.f));
@@ -312,8 +316,12 @@ void AAI_GuardPatrol::DirectToLocation(const FVector& TargetLoc, float HoldSecon
 	{
 		return;
 	}
-	// G-106: at night the dorm pier and docked boats are a safe zone.
-	if (GetPhase() == EDayPhase::Night && Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(TargetLoc))
+	// G-106: at night the dorm pier and docked boats are a safe zone. G-127: so is the free yard, and nobody walks through the locked gate.
+	if (GetPhase() == EDayPhase::Night && ((Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(TargetLoc)) || AGM_PrisonIsland::IsInFreeYard(GetWorld(), TargetLoc)))
+	{
+		return;
+	}
+	if (IsShutOff(TargetLoc))
 	{
 		return;
 	}
@@ -350,7 +358,8 @@ void AAI_GuardPatrol::InvestigateSuspiciousPrisoner(ACH_Prisoner* Target)
 		return;
 	}
 	const FVector TargetLoc = Target->GetActorLocation();
-	if (GetPhase() == EDayPhase::Night && Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(TargetLoc))
+	if ((GetPhase() == EDayPhase::Night && Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(TargetLoc))
+		|| AGM_PrisonIsland::IsInFreeYard(GetWorld(), TargetLoc) || IsShutOff(TargetLoc))
 	{
 		return;
 	}
@@ -377,7 +386,7 @@ int32 AAI_GuardPatrol::CallToNoise(UWorld* World, const FVector& Where, float Ra
 	}
 	const AGS_IslandState* GS = World->GetGameState<AGS_IslandState>();
 	const bool bNightSafePier = GS && GS->CurrentPhase == EDayPhase::Night && AGM_PrisonIsland::IsOnDormPier(Where);
-	if (bNightSafePier)
+	if (bNightSafePier || AGM_PrisonIsland::IsInFreeYard(World, Where))
 	{
 		return 0;
 	}
@@ -388,7 +397,7 @@ int32 AAI_GuardPatrol::CallToNoise(UWorld* World, const FVector& Where, float Ra
 		const bool bBusy = It->bIsAlerted || It->FriskTarget.IsValid() || It->GetDownPhase() != 0 || (It->DirectedTravelTimer > 0.f && !It->bDirectedByNoise)
 			|| (It->Post != EGuardPost::Road && It->Post != EGuardPost::Mine && It->GetPhase() == EDayPhase::EveningBridgeCheck); // the evening check stays manned
 		// They walk straight over the ground: nobody comes down the shaft or up a cliff
-		if (!bBusy && Off.Size() < Range && FMath::Abs(Off.Z) < 500.0)
+		if (!bBusy && Off.Size() < Range && FMath::Abs(Off.Z) < 500.0 && !It->IsShutOff(Where))
 		{
 			Ears.Add(*It);
 		}
@@ -513,7 +522,11 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		}
 		else
 		{
-			if (DirectedTravelTimer > 0.f)
+			if (TickGate(DeltaSeconds))
+			{
+				// G-127: on the way to the other side of the bridge gate
+			}
+			else if (DirectedTravelTimer > 0.f)
 			{
 				TickDirected(DeltaSeconds);
 			}
@@ -545,6 +558,198 @@ void AAI_GuardPatrol::Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message, E
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(Message), Severity);
 	}
+}
+
+AAI_GuardPatrol* AAI_GuardPatrol::FindDormGuard(const UWorld* World)
+{
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		if (It->Post == EGuardPost::Dorm)
+		{
+			return *It;
+		}
+	}
+	return nullptr;
+}
+
+bool AAI_GuardPatrol::IsLeftAlone(const FVector& Where) const
+{
+	return AGM_PrisonIsland::IsInsideCellblock(Where) || (Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(Where))
+		|| AGM_PrisonIsland::IsInFreeYard(GetWorld(), Where);
+}
+
+bool AAI_GuardPatrol::IsShutOff(const FVector& Where) const
+{
+	const ADormBridgeGate* Gate = Post == EGuardPost::Mine ? nullptr : ADormBridgeGate::Find(GetWorld());
+	return Gate && Gate->bIsLocked && Gate->IsInside(Where) != Gate->IsInside(GetActorLocation());
+}
+
+bool AAI_GuardPatrol::IsWatched(const FVector& Where) const
+{
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		if (FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 2500.0 || FVector::Dist(It->GetActorLocation(), Where) < 1500.0)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AAI_GuardPatrol::Reappear(const FVector& Where)
+{
+	TeleportTo(Where, GetActorRotation(), false, true);
+	SnapToGroundSafe();
+	NoProgressTimer = 0.f;
+}
+
+bool AAI_GuardPatrol::TickGate(float DeltaSeconds)
+{
+	const EDayPhase Phase = GetPhase();
+	ADormBridgeGate* Gate = Post == EGuardPost::Dorm && Phase != EDayPhase::EveningBridgeCheck ? ADormBridgeGate::Find(GetWorld()) : nullptr;
+	if (!Gate)
+	{
+		bInGate = false;
+		return false;
+	}
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	const bool bInside = !(GS && GS->bYardFree); // where he belongs now
+	const FVector Near = Gate->GetSpot(!bInside), Far = Gate->GetSpot(bInside);
+	if (bInGate && FVector::Dist2D(GetActorLocation(), Gate->GetActorLocation()) > 450.0)
+	{
+		bInGate = false; // called away on the way through
+	}
+	const bool bSentOut = !Gate->bIsLocked && DirectedTravelTimer > 0.f; // by day: he comes home once he has seen to it
+	if (!bInGate && (bSentOut || Gate->IsInside(GetActorLocation()) == bInside))
+	{
+		GateTimer = 0.f;
+		return false;
+	}
+
+	GateTimer += DeltaSeconds;
+	if (!bInGate)
+	{
+		if (WalkAround(Near, PatrolMoveSpeed * 1.2f, GateReach, DeltaSeconds))
+		{
+			bInGate = true;
+			GateTimer = 0.f;
+			return true;
+		}
+		// Fell down somewhere, or stuck behind a wall: he still has to be gone, or there
+		const bool bLost = GetActorLocation().Z < -100.f || GateTimer > GatePatience
+			|| (NoProgressTimer > 5.f && FVector::Dist2D(GetActorLocation(), Gate->GetActorLocation()) > 700.0);
+		if (bLost && (GateTimer > GatePatience * 1.5f || !IsWatched(Far)))
+		{
+			Reappear(Far);
+			GateTimer = 0.f;
+		}
+		return true;
+	}
+	if (!Gate->LetThrough(this))
+	{
+		FaceTowards(Far, DeltaSeconds);
+		GateTimer = 0.f;
+		return true;
+	}
+	const bool bThrough = WalkTo(Far, PatrolMoveSpeed, GateReach, DeltaSeconds);
+	if (bThrough || GateTimer > 8.f)
+	{
+		if (!bThrough)
+		{
+			Reappear(Far);
+		}
+		Gate->ShutBehind(this);
+		bInGate = false;
+		GateTimer = 0.f;
+		WaypointPauseTimer = 0.f;
+	}
+	return true;
+}
+
+bool AAI_GuardPatrol::WalkAround(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds)
+{
+	WayTimer -= DeltaSeconds;
+	if (WayTimer <= 0.f || FVector::DistSquared2D(Goal, WayGoal) > FMath::Square(60.f) || FVector::Dist2D(GetActorLocation(), WayNext) < 70.f)
+	{
+		WayTimer = 1.5f;
+		WayGoal = Goal;
+		const FVector Here = GetActorLocation();
+		WayNext = FindNextOnWay(FVector::Dist2D(Here, WayNext) < 70.f ? WayNext : Here, Goal);
+	}
+	if (FVector::DistSquared2D(WayNext, Goal) > 1.f)
+	{
+		WalkTo(WayNext, Speed, 40.f, DeltaSeconds);
+		return FVector::Dist2D(GetActorLocation(), Goal) <= AcceptRadius;
+	}
+	return WalkTo(Goal, Speed, AcceptRadius, DeltaSeconds);
+}
+
+FVector AAI_GuardPatrol::FindNextOnWay(const FVector& From, const FVector& Goal) const
+{
+	// The shortest way over the points of his round, from each to every other that can be reached in a straight line
+	const double Z = GetActorLocation().Z + 25.0;
+	TArray<FVector, TInlineAllocator<16>> At;
+	At.Add(FVector(From.X, From.Y, Z));
+	At.Add(FVector(Goal.X, Goal.Y, Z));
+	for (const FVector& P : PatrolWaypoints)
+	{
+		const FVector Flat(P.X, P.Y, Z);
+		if (!At.ContainsByPredicate([&Flat](const FVector& Q) { return FVector::DistSquared2D(Flat, Q) < 1.0; }))
+		{
+			At.Add(Flat);
+		}
+	}
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardWay), false, this);
+	FCollisionResponseParams Solid(ECR_Block);
+	Solid.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
+	Solid.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(42.f, 60.f); // what is lower than his knees he steps over
+	auto IsOpen = [&](int32 A, int32 B)
+	{
+		return !GetWorld()->SweepTestByChannel(At[A], At[B], FQuat::Identity, ECC_Pawn, Body, Params, Solid);
+	};
+	TArray<double, TInlineAllocator<16>> Far;
+	TArray<int32, TInlineAllocator<16>> Before;
+	TArray<bool, TInlineAllocator<16>> Done;
+	Far.Init(TNumericLimits<double>::Max(), At.Num());
+	Before.Init(INDEX_NONE, At.Num());
+	Done.Init(false, At.Num());
+	Far[0] = 0.0;
+	for (;;)
+	{
+		int32 Here = INDEX_NONE;
+		for (int32 i = 0; i < At.Num(); ++i)
+		{
+			if (!Done[i] && Far[i] < TNumericLimits<double>::Max() && (Here == INDEX_NONE || Far[i] < Far[Here]))
+			{
+				Here = i;
+			}
+		}
+		if (Here == INDEX_NONE)
+		{
+			return Goal; // no way known: straight ahead, WalkTo feels its way along what is there
+		}
+		if (Here == 1)
+		{
+			break;
+		}
+		Done[Here] = true;
+		for (int32 i = 1; i < At.Num(); ++i)
+		{
+			const double Way = Far[Here] + FVector::Dist2D(At[Here], At[i]);
+			if (!Done[i] && Way < Far[i] && IsOpen(Here, i))
+			{
+				Far[i] = Way;
+				Before[i] = Here;
+			}
+		}
+	}
+	int32 Next = 1;
+	while (Before[Next] != 0)
+	{
+		Next = Before[Next];
+	}
+	return Next == 1 ? Goal : At[Next];
 }
 
 AAI_GuardPatrol* AAI_GuardPatrol::FindNearest(const UWorld* World, const FVector& Location, float MaxDistance)
@@ -674,8 +879,7 @@ void AAI_GuardPatrol::TickChase(float DeltaSeconds)
 		StopChase();
 		return;
 	}
-	if (bNight && (AGM_PrisonIsland::IsInsideCellblock(Target->GetActorLocation())
-		|| (Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(Target->GetActorLocation()))))
+	if (bNight && IsLeftAlone(Target->GetActorLocation()))
 	{
 		if (AGM_PrisonIsland::IsInsideCellblock(Target->GetActorLocation()))
 		{
@@ -745,7 +949,8 @@ void AAI_GuardPatrol::EndFrisk(float Cooldown)
 void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 {
 	ACH_Prisoner* Target = FriskTarget.Get();
-	if (Target->IsTased() || Target->IsAdminSpectating() || Target->GetStashComponent()->bIsInSolitaryCell)
+	if (Target->IsTased() || Target->IsAdminSpectating() || Target->GetStashComponent()->bIsInSolitaryCell
+		|| AGM_PrisonIsland::IsInFreeYard(GetWorld(), Target->GetActorLocation()))
 	{
 		EndFrisk(10.f);
 		return;
@@ -800,6 +1005,13 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 
 void AAI_GuardPatrol::TickDirected(float DeltaSeconds)
 {
+	if (IsShutOff(DirectedTargetLocation))
+	{
+		DirectedTravelTimer = 0.f; // G-127: the gate was locked meanwhile
+		SuspiciousTarget.Reset();
+		return;
+	}
+
 	// G-106: pause briefly and turn chest lamp toward the noise/suspicion before walking over.
 	if (NoiseListenTimer > 0.f)
 	{
@@ -823,7 +1035,8 @@ void AAI_GuardPatrol::TickDirected(float DeltaSeconds)
 		}
 	}
 
-	if (WalkTo(DirectedTargetLocation, PatrolMoveSpeed * 1.15f, 110.f, DeltaSeconds))
+	const float DirectedSpeed = PatrolMoveSpeed * 1.15f;
+	if (Post == EGuardPost::Dorm ? WalkAround(DirectedTargetLocation, DirectedSpeed, 110.f, DeltaSeconds) : WalkTo(DirectedTargetLocation, DirectedSpeed, 110.f, DeltaSeconds))
 	{
 		if (ACH_Prisoner* Suspect = SuspiciousTarget.Get())
 		{
@@ -880,20 +1093,25 @@ void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 		return;
 	}
 
+	// G-127: no watch in the yard tonight
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	const bool bNoWatch = Post == EGuardPost::Dorm && GS && GS->bYardFree;
+	const FVector& Home = bNoWatch ? FreeNightSpot : HomeLocation;
+
 	// Lost after a chase (fell down somewhere, or behind a wall with no way back): reappear at the post once nobody watches
-	if (Post != EGuardPost::Mine && (GetActorLocation().Z < -100.f || (NoProgressTimer > 5.f && FVector::Dist2D(GetActorLocation(), HomeLocation) > 4500.f)))
+	if (Post != EGuardPost::Mine && (GetActorLocation().Z < -100.f || (NoProgressTimer > 5.f && FVector::Dist2D(GetActorLocation(), Home) > 4500.f)))
 	{
-		bool bSeen = false;
-		for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+		if (!IsWatched(Home))
 		{
-			bSeen |= FVector::Dist(It->GetActorLocation(), GetActorLocation()) < 2500.f || FVector::Dist(It->GetActorLocation(), HomeLocation) < 1500.f;
-		}
-		if (!bSeen)
-		{
-			TeleportTo(HomeLocation, GetActorRotation(), false, true);
-			NoProgressTimer = 0.f;
+			Reappear(Home);
 			return;
 		}
+	}
+
+	if (bNoWatch)
+	{
+		HoldPost(FreeNightSpot, FreeNightSpot - FVector(1000.f, 0.f, 0.f), DeltaSeconds);
+		return;
 	}
 
 	if (PatrolWaypoints.Num() == 0)
@@ -928,8 +1146,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 
 		if (Phase == EDayPhase::Night)
 		{
-			if (AGM_PrisonIsland::IsInsideCellblock(Prisoner->GetActorLocation())
-				|| (Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(Prisoner->GetActorLocation())))
+			if (IsLeftAlone(Prisoner->GetActorLocation()))
 			{
 				continue;
 			}

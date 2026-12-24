@@ -120,6 +120,13 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
 	bool bPirateBoatPresent = false;
 
+	/** G-127: enough has been delivered for today */
+	bool IsQuotaComplete() const { return DailyQuotaCurrent >= DailyQuotaTarget; }
+
+	/** G-127, server only: the quota was complete when night fell. Tonight only the bridge is shut: the dorm stays open and nobody
+	 *  keeps watch in its yard. False by day */
+	bool bYardFree = false;
+
 	/** F6-02: days in a row the quota was missed (0 after a completed day) */
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|Quota")
 	int32 QuotaFailStreak = 0;
