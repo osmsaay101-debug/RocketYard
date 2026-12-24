@@ -38,6 +38,9 @@ namespace TuktukShape
 	constexpr double BedFront = -72.0, BedBack = -258.0, BedSide = 75.0, BedFloor = 72.0, BoardTop = 116.0;
 	/** The tailgate's lower edge; closed it stands up to BoardTop, open it lies level with the floor behind the bed */
 	inline const FVector HingeAt(-260.0, 0.0, BedFloor);
+	/** The two chains that hold it: they hang down from the corner posts, and swing out to its ears (45 degrees) as it opens */
+	inline const FVector ChainAt(-260.0, 0.0, 112.0);
+	constexpr double ChainWide = 45.0;
 	/** Behind this the bed begins, for whoever aims at it */
 	constexpr double BedFrom = -69.0;
 }
