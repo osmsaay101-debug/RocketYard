@@ -3099,17 +3099,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yeniden üretme:** modeller `Tools/Blender/build_dancer_g100.py`, `build_dayi_g100.py`, `build_ship_club_g50.py`, bardaklar ve banknot `build_club_props_g100.py`, klipler `build_club_anims_g100.py`, sesler `generate_club_sounds_g100.py`; içe aktarma `Tools/UE5/import_club_g100.py`, `import_club_clips_sounds_g100.py`, `import_club_table_g100.py`. Gösterinin resimleri: `RocketYard.ClubStage` testi `-RenderOffScreen -RYClubPictures=<klasör>` ile.
   - Resim: `docs/img/g100/gemi.jpg`
 
-- [ ] **G-101** Haritadaki ışık sayısı sınırın üstünde: 22 ışık var, hedef 20'den az — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
+- [x] **G-101** Haritadaki ışık sayısı sınırın üstünde: 22 ışık var, hedef 20'den az — ✅ 2026-12-24 · Kişi 3 · b736c458 · PR #169
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/Main/Map_Island_Main.umap`, `Tools/UE5/ships_g50.json`
   - **Sorun:** (2026-12-24, G-09 sırasında bulundu) `test_f7_07_lights` haritaya konmuş 22 ışık sayıyor. Koğuş adasının dört ışığı sonradan eklenmiş; `Dorm_Boat_Casino_Lamp_2` ise yeni kumar gemisinde hiç görünmüyor, eski güverteden kalma. Aynı anda çizilen ışık sayısı sınırın altında (en çok 19), oyunu yavaşlatmıyor.
   - **Yapılacak:**
     1. Artık hiç görünmeyen eski gemi lambalarını haritadan kaldır (dansöz gemisinin `StagePink` ışığı kullanılıyor mu diye önce bak).
     2. Kalan fazlayı yakın ışıkları birleştirerek azalt; yerlerin görünüşü değişmesin.
   - **Bitti sayılır:**
-    - [ ] `test_f7_07_lights` 4/4, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` geçiyor.
+    - [x] `test_f7_07_lights` 4/4, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` geçiyor.
     - [x] Işığı değişen yerlerin önce ve sonra resimlerine bakıldı.
   - **Yapılan (2026-12-24, PR #169):** Haritanın kendisinde 20 ışık vardı (listedeki 22 eski sayıydı). Oyunda hiç görünmeyen `Dorm_Boat_Casino_Lamp_2` ile `Dorm_Boat_StripClub_Light_StagePink` çıktı; iki geminin gece resimleri önce ve sonra aynı. G-122'nin üç direği eski iki lambanın yerine geçti: şimdi **19 ışık** (`Tools/UE5/lights_g101.py`). Ana adanın iki küçük lambası (`WorkFish_Light_ArchL`, `Farm_Detailed_SecretLight`) 160 metreden sonra çizilmiyor.
-  - ⚠️ Kısmen: `test_f7_07_lights`, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` çalıştırılmadı (oyun testlerini kullanıcı yapıyor). Aynı anda çizilen ışık sayısı bu yüzden yeniden ölçülmedi.
+  - **Test (2026-12-24, 2 oyunculu PIE, main be0b707b):** `test_f7_07_lights` 4/4 (haritada 19 ışık; aynı anda en çok 19, koğuş avlusunda; gölge düşüren 4), `test_g09_boat_interiors` 87/87, `test_f5_12_boat_routes` 30/30, `test_g02_pier_views` 5/5. İki sayı da sınırın hemen altında: haritaya ya da avluya bir ışık daha eklenirse sınır aşılır.
 
 - [ ] **G-102** Tuktuk baştan: 4 kişilik, daha büyük ve ayrıntılı; direksiyonu tutan sürücü, açılan arka kapak, düzgün istiflenen kasa — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-102-tuktuk
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/Tuktuk*`, `WorkStations/CaveOddity*`, `Animation/RYCharacterAnimInstance.*`, `Player/CH_Prisoner.*`, `Content/Art/Props/Tuktuk`, `Content/Data/DT_Tuktuk`.
