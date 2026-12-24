@@ -3484,9 +3484,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Kota dolmadıysa gardiyan koğuş kapısını kilitler ve gece boyunca avluda tek başına nöbet tutar.
     4. Karar gece başlarken, kota sayılırken sunucuda verilir. Sabah her şey eski hâline döner.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekransız deneme: iki durumda da kapılar ve gardiyan doğru yerde; ertesi sabah kapılar açık, gardiyan avluda.
+    - [x] Derleme geçiyor.
+    - [x] Ekransız deneme: iki durumda da kapılar ve gardiyan doğru yerde; ertesi sabah kapılar açık, gardiyan avluda (`RocketYard.DormEvening`: haritanın kendi avlusu ve köprüsüyle beş akşam).
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi. Misafirin ekranında gardiyanın kilitli köprü kapısından geçişi yalnızca kodda; kullanıcı oyunda görecek.
 
 - [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
