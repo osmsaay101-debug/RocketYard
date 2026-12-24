@@ -136,12 +136,15 @@ private:
 	void Animate(float Dt);
 	/** Paints the top strip, the progress line and the rim in Color (the station's tone) */
 	void PaintTone(const FLinearColor& Color);
+	/** G-128: the pointer of a station whose view stands still */
+	void MovePointer(const AActor* Station);
 	void SetMeterShown(FRYTactileHudMeterRow& Row, float V);
 	void ParseHint(const FText& Hint);
 	static FText FallbackTitle(const AActor* Station);
 
 	UPROPERTY(Transient) TObjectPtr<UCanvasPanel> RootCanvas;
 	UPROPERTY(Transient) TObjectPtr<UWidget> PanelRoot;
+	UPROPERTY(Transient) TObjectPtr<UBorder> PointerDot;
 	UPROPERTY(Transient) TObjectPtr<UBorder> Panel;
 	UPROPERTY(Transient) TObjectPtr<UBorder> Strip;
 	UPROPERTY(Transient) TObjectPtr<UTextBlock> TitleText;
@@ -167,6 +170,7 @@ private:
 	bool bShownFallback = false;
 	/** The panel placement now applied (bottom centre or aside, FRYTactileHudState::bPanelAside) */
 	bool bPanelAsideApplied = false;
+	float AsideHeightApplied = 0.6f;
 	bool bThinApplied = false;
 	bool bWantVisible = false;
 	float ShowAlpha = 0.f;

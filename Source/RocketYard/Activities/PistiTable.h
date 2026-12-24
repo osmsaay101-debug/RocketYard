@@ -112,8 +112,8 @@ public:
 	static constexpr int32 BidChoice = 1100;
 	/** + suit */
 	static constexpr int32 TrumpChoice = 1200;
-	/** In the cellblock's own space: cell 3 */
-	static const FVector HouseSpot;
+	/** In the cellblock's own space: in the yard before it */
+	static const FVector YardSpot;
 
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
@@ -133,6 +133,12 @@ public:
 	 *  strange = cards of the other players this machine knows (0 on a client) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	FString GetTestState() const;
+
+#if WITH_EDITOR
+	/** For pictures in the editor (Tools/UE5/picture_yard_tables_g128.py), no game runs: a deck after so many moves, seen from a stool */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	void LayOutForPicture(bool bBatak, int32 Players, int32 Moves, int32 Seat, int32 Seed);
+#endif
 
 protected:
 	/** Batak: the lowest bid with two, three and four players; how much less the dealer has to take when everybody passes */
@@ -223,7 +229,14 @@ private:
 	/** Gives the cards of the local player's hand their faces, as far as the server has sent them */
 	void SyncOwnHand();
 	void UpdateCards(float DeltaSeconds, bool bAtOnce);
+	/** All 52, before they are put anywhere */
+	void MakeCards();
+	/** This stool's cards lie open before the eyes of whoever sits at this machine */
+	bool SeesOwnFan(int32 Seat) const;
+	bool bForPicture = false;
 	FTransform HomeOf(const FCard& Card, int32 Place, int32 Count) const;
+	/** The same without its size */
+	FTransform PlaceOf(const FCard& Card, int32 Place, int32 Count) const;
 	/** Four cards of Pisti or up to seventeen of Batak: how wide the own hand opens */
 	float OwnFanRadius() const;
 	FTransform FanCard(const FTransform& Fan, int32 Place, int32 Count, bool bOwn, float Lift) const;
@@ -252,8 +265,10 @@ private:
 	bool bSeenAny = false;
 
 	// ---- the local player's own view
-	/** The card looked at (index into Cards) */
+	/** The card under the pointer (index into Cards) */
 	int32 Pointed = INDEX_NONE;
+	/** Fan: his own, in the world. Before: the one pointed at until now */
+	int32 CardUnder(const FRYTactileAim& At, const FTransform& Fan, int32 Before) const;
 	/** Batak: the cards of the own hand he may play now */
 	TArray<uint8> Playable;
 	/** Batak: the number he would say now */

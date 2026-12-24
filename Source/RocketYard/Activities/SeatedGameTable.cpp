@@ -3,6 +3,7 @@
 #include "Animation/RYRagdoll.h"
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
+#include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYUseKeys.h"
@@ -12,6 +13,7 @@
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/GameStateBase.h"
 #include "GameFramework/PlayerState.h"
+#include "Materials/MaterialInterface.h"
 #include "Misc/Guid.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
@@ -38,8 +40,31 @@ ASeatedGameTable::ASeatedGameTable()
 	TableMesh->SetCollisionProfileName(TEXT("BlockAll"));
 }
 
-void ASeatedGameTable::CreateSeats(UStaticMesh* Stool)
+void ASeatedGameTable::CreateTable(const TCHAR* Cloth)
 {
+	TableMesh->SetStaticMesh(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/YardTables/SM_Yard_Table.SM_Yard_Table")));
+	if (UMaterialInterface* Worn = Cloth ? LoadQuiet<UMaterialInterface>(Cloth) : nullptr)
+	{
+		TableMesh->SetMaterialByName(TEXT("M_Yard_Cloth"), Worn);
+	}
+	const auto Small = [this](const TCHAR* Name, const TCHAR* Path, int32 Fades, int32 Gone)
+	{
+		UInstancedStaticMeshComponent* Mesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
+		Mesh->SetupAttachment(RootComponent);
+		Mesh->SetStaticMesh(LoadQuiet<UStaticMesh>(Path));
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		Mesh->SetCanEverAffectNavigation(false);
+		Mesh->SetCullDistances(Fades, Gone);
+		Mesh->bDisableCollision = true;
+		return Mesh;
+	};
+	Teas = Small(TEXT("Teas"), TEXT("/Game/Art/Props/YardTables/SM_Yard_Tea.SM_Yard_Tea"), 1800, 2200);
+	Ashtrays = Small(TEXT("Ashtrays"), TEXT("/Game/Art/Props/YardTables/SM_Yard_Ashtray.SM_Yard_Ashtray"), 1800, 2200);
+	Wisps = Small(TEXT("Wisps"), TEXT("/Game/Art/Props/YardTables/SM_Yard_Wisp.SM_Yard_Wisp"), 700, 700); // M_Yard_Wisp fades out before that
+	Wisps->SetCastShadow(false);
+	Wisps->SetNumCustomDataFloats(3); // where in its dance it is, how grey, how thick
+
+	UStaticMesh* Stool = LoadQuiet<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_CardStool.SM_Dorm_CardStool"));
 	const FVector BoxHalf(18.f, 18.f, 16.f);
 	for (int32 i = 0; i < NumSeats; ++i)
 	{
@@ -70,6 +95,33 @@ void ASeatedGameTable::CreateSeats(UStaticMesh* Stool)
 	}
 }
 
+void ASeatedGameTable::LayTheTable()
+{
+	if (GetNetMode() == NM_DedicatedServer || Teas->GetInstanceCount() > 0)
+	{
+		return;
+	}
+	const auto Rise = [this](const FVector& From, float Grey, float Thick, const FVector& Size)
+	{
+		const int32 Index = Wisps->AddInstance(FTransform(FRotator(0.f, Messy(Wisps->GetInstanceCount(), 21) * 180.f, 0.f), From, Size));
+		Wisps->SetCustomData(Index, { 0.5f + 0.5f * Messy(Index + (GetUniqueID() & 63), 22), Grey, Thick });
+	};
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		// Nobody puts his glass down as the others do
+		const FTransform Frame = SeatFrame(i);
+		const FTransform Tea = FTransform(FRotator(0.f, 35.f + Messy(i, 23) * 55.f, 0.f), FVector(TeaSpot, ClothHeight)) * Frame;
+		Teas->AddInstance(Tea);
+		Rise(Tea.TransformPosition(FVector(0.f, 0.f, 8.2f)), 0.f, 0.8f, FVector(0.9f, 0.9f, 0.85f));
+		if (i % 2 == 0)
+		{
+			const FTransform Tray = FTransform(FRotator(0.f, 150.f + Messy(i, 24) * 40.f, 0.f), FVector(AshtraySpot, ClothHeight)) * Frame;
+			Ashtrays->AddInstance(Tray);
+			Rise(Tray.TransformPosition(FVector(5.f, 0.f, 2.7f)), 1.f, 1.f, FVector(0.6f, 0.6f, 1.6f)); // from the tip of the lit cigarette
+		}
+	}
+}
+
 void ASeatedGameTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
@@ -79,6 +131,7 @@ void ASeatedGameTable::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& Out
 void ASeatedGameTable::BeginPlay()
 {
 	Super::BeginPlay();
+	LayTheTable();
 	UpdateStools(0.f, true);
 }
 
@@ -408,11 +461,76 @@ void ASeatedGameTable::TactileLocalBegin(ACH_Prisoner* Prisoner)
 {
 	LocalSitter = Prisoner;
 	LocalSeat = SeatOf(Prisoner);
+	Pointer = FVector2D(0.0, -0.12);
+	bWasThirdPerson = Prisoner && Prisoner->IsThirdPerson();
+	if (bWasThirdPerson)
+	{
+		Prisoner->ToggleCameraPerspective(); // his own head would be in the way
+	}
 	WakeUp();
+}
+
+void ASeatedGameTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
+{
+	LocalSeat = SeatOf(Prisoner); // the seat may arrive after the session
+	URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;
+	if (Tactile && LocalSeat != INDEX_NONE)
+	{
+		const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
+		Tactile->LocalHoldCloseUp(Seat.TransformPosition(SeatEye), FRotator(SeatViewPitch, Seat.Rotator().Yaw, 0.f), SeatFov);
+	}
+}
+
+bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move)
+{
+	// As far on the screen as the view would have turned, and never off it: a narrow window shows less of the sides
+	const double High = FMath::Tan(FMath::DegreesToRadians(SeatFov * 0.5)) * 9.0 / 16.0;
+	double Wide = High * 16.0 / 9.0;
+	const APlayerController* PC = Prisoner ? Cast<APlayerController>(Prisoner->GetController()) : nullptr;
+	int32 X = 0, Y = 0;
+	if (PC)
+	{
+		PC->GetViewportSize(X, Y);
+	}
+	if (X > 0 && Y > 0)
+	{
+		Wide = FMath::Min(Wide, High * X / Y);
+	}
+	constexpr double LookDegrees = 2.5; // what one unit of the mouse turns the view elsewhere (InputYawScale)
+	Pointer += Move * (FMath::DegreesToRadians(LookDegrees) * High * 16.0 / 9.0);
+	Pointer.X = FMath::Clamp(Pointer.X, -Wide * 0.97, Wide * 0.97);
+	Pointer.Y = FMath::Clamp(Pointer.Y, -High * 0.96, High * 0.96);
+	return true;
+}
+
+FRYTactileAim ASeatedGameTable::PointerAim() const
+{
+	FRYTactileAim Aim;
+	if (LocalSeat != INDEX_NONE)
+	{
+		const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
+		const FRotator View(SeatViewPitch, Seat.Rotator().Yaw, 0.f);
+		Aim.ViewLoc = Seat.TransformPosition(SeatEye);
+		Aim.ViewDir = View.RotateVector(FVector(1.0, Pointer.X, Pointer.Y)).GetSafeNormal();
+		Aim.ViewRot = Aim.ViewDir.Rotation();
+	}
+	return Aim;
+}
+
+bool ASeatedGameTable::TactilePointer(FVector& OutAt) const
+{
+	const FRYTactileAim Aim = PointerAim();
+	OutAt = Aim.ViewLoc + Aim.ViewDir * 60.f;
+	return LocalSeat != INDEX_NONE;
 }
 
 void ASeatedGameTable::TactileLocalEnd(ACH_Prisoner* Prisoner)
 {
+	if (bWasThirdPerson && Prisoner && !Prisoner->IsThirdPerson())
+	{
+		Prisoner->ToggleCameraPerspective();
+	}
+	bWasThirdPerson = false;
 	LocalSitter.Reset();
 	LocalSeat = INDEX_NONE;
 	WakeUp();

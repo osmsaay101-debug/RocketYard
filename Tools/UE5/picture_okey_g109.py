@@ -1,4 +1,4 @@
-"""G-109: the okey table where the game puts it (cell 4), without opening the game. Nothing is saved.
+"""G-128: the tables stand in the yard now, use picture_yard_tables_g128.py. G-109: the okey table where the game puts it (cell 4), without opening the game. Nothing is saved.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/picture_okey_g109.py out=<folder> [fit=1] [time=1] [pics=0]"
 

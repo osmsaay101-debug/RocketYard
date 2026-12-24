@@ -180,10 +180,19 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 	World->SpawnActor<ADormMainDoor>(ADormMainDoor::StaticClass(), House);
 	World->SpawnActor<ADormEscapePoster>(ADormEscapePoster::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(ADormEscapePoster::HouseSpot)));
 
-	// G-08: the card table in cell 3
-	World->SpawnActor<APistiTable>(APistiTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(APistiTable::HouseSpot)));
-	// G-109: the okey table in cell 4
-	World->SpawnActor<AOkeyTable>(AOkeyTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(AOkeyTable::HouseSpot)));
+	// G-08, G-109, G-128: the card table and the okey table in the yard, on the ground there, neither of them quite straight
+	const auto SetUp = [World, &House](UClass* Table, const FVector& Spot, float Askew)
+	{
+		FVector At = House.TransformPosition(Spot);
+		FHitResult Ground;
+		if (World->LineTraceSingleByObjectType(Ground, At + FVector(0.0, 0.0, 100.0), At - FVector(0.0, 0.0, 100.0), FCollisionObjectQueryParams(ECC_WorldStatic)))
+		{
+			At.Z = Ground.ImpactPoint.Z;
+		}
+		World->SpawnActor<ASeatedGameTable>(Table, FTransform(House.GetRotation() * FRotator(0.f, Askew, 0.f).Quaternion(), At));
+	};
+	SetUp(APistiTable::StaticClass(), APistiTable::YardSpot, 7.f);
+	SetUp(AOkeyTable::StaticClass(), AOkeyTable::YardSpot, -9.f);
 
 	// G-70: the sheets that hide the hole in the wall round the island
 	if (const FPiece* Gap = Pieces.FindByPredicate([](const FPiece& P) { return P.Mesh == FName(TEXT("SM_Dorm_Wall_Hole")); }))

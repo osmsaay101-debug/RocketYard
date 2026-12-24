@@ -1,5 +1,6 @@
 #include "UI/WBP_TactileHud.h"
 #include "Blueprint/WidgetTree.h"
+#include "Brushes/SlateRoundedBoxBrush.h"
 #include "Components/Border.h"
 #include "Components/CanvasPanel.h"
 #include "Components/CanvasPanelSlot.h"
@@ -24,6 +25,7 @@ namespace
 {
 	constexpr float PanelWidth = 480.f;
 	constexpr float ThinWidth = 640.f; // G-120: one line of controls
+	constexpr float PointerSize = 15.f; // G-128
 	constexpr float PanelBottomOffset = 150.f; // above the hotbar (bottom centre, 36 px up, ~95 px tall)
 	constexpr float FadeSeconds = 0.18f;
 	constexpr float SlidePixels = 22.f;
@@ -112,6 +114,7 @@ namespace
 		S.Meters.Reset();
 		S.Controls.Reset();
 		S.bPanelAside = false;
+		S.AsideHeight = 0.6f;
 		S.bThin = false;
 	}
 }
@@ -147,6 +150,16 @@ void UWBP_TactileHud::BuildLayout()
 	}
 	SizeBox->SetVisibility(ESlateVisibility::Collapsed);
 	SizeBox->SetRenderOpacity(0.f);
+
+	PointerDot = Tree->ConstructWidget<UBorder>(UBorder::StaticClass(), TEXT("TactileHud_Pointer"));
+	PointerDot->SetBrush(FSlateRoundedBoxBrush(FLinearColor(1.f, 1.f, 1.f, 0.95f), PointerSize * 0.5f, FLinearColor(0.02f, 0.02f, 0.02f, 0.9f), 2.5f));
+	if (UCanvasPanelSlot* S = RootCanvas->AddChildToCanvas(PointerDot))
+	{
+		S->SetAlignment(FVector2D(0.5f, 0.5f));
+		S->SetSize(FVector2D(PointerSize, PointerSize));
+		S->SetZOrder(5);
+	}
+	PointerDot->SetVisibility(ESlateVisibility::Collapsed);
 
 	Panel = FRocketYardUIBuilder::MakeGlassPanel(Tree, TEXT("TactileHud_Panel"), RYStyle::GlassRim, 12.f);
 	SizeBox->SetContent(Panel);
@@ -559,12 +572,13 @@ void UWBP_TactileHud::ApplyState()
 	const FRYTactileHudState& S = PolledState;
 
 	// placement: bottom centre (default) or at the right edge, a little below the middle (only set when it changes)
-	if (S.bPanelAside != bPanelAsideApplied && PanelRoot)
+	if ((S.bPanelAside != bPanelAsideApplied || (S.bPanelAside && S.AsideHeight != AsideHeightApplied)) && PanelRoot)
 	{
 		if (UCanvasPanelSlot* CS = Cast<UCanvasPanelSlot>(PanelRoot->Slot))
 		{
 			bPanelAsideApplied = S.bPanelAside;
-			CS->SetAnchors(bPanelAsideApplied ? FAnchors(1.f, 0.6f, 1.f, 0.6f) : FAnchors(0.5f, 1.f, 0.5f, 1.f));
+			AsideHeightApplied = S.AsideHeight;
+			CS->SetAnchors(bPanelAsideApplied ? FAnchors(1.f, S.AsideHeight, 1.f, S.AsideHeight) : FAnchors(0.5f, 1.f, 0.5f, 1.f));
 			CS->SetAlignment(bPanelAsideApplied ? FVector2D(1.f, 0.5f) : FVector2D(0.5f, 1.f));
 			CS->SetPosition(bPanelAsideApplied ? FVector2D(-24.f, 0.f) : FVector2D(0.f, -PanelBottomOffset));
 		}
@@ -769,7 +783,29 @@ void UWBP_TactileHud::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
 		}
 	}
 
+	MovePointer(Station);
 	Animate(InDeltaTime);
+}
+
+void UWBP_TactileHud::MovePointer(const AActor* Station)
+{
+	const IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
+	const APlayerController* PC = GetOwningPlayer();
+	FVector At;
+	FVector2D Pixel = FVector2D::ZeroVector;
+	int32 X = 0, Y = 0;
+	bool bShow = TS && PC && TS->TactilePointer(At) && PC->ProjectWorldLocationToScreen(At, Pixel, true);
+	if (bShow)
+	{
+		PC->GetViewportSize(X, Y);
+		bShow = X > 0 && Y > 0;
+	}
+	SetShown(PointerDot, bShow);
+	if (UCanvasPanelSlot* S = bShow ? Cast<UCanvasPanelSlot>(PointerDot->Slot) : nullptr)
+	{
+		const FVector2D Part(Pixel.X / X, Pixel.Y / Y);
+		S->SetAnchors(FAnchors(Part.X, Part.Y, Part.X, Part.Y));
+	}
 }
 
 void UWBP_TactileHud::ShowForShot(const FRYTactileHudState& State)
