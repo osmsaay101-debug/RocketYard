@@ -154,7 +154,9 @@ public:
 	void ServerWish(ACH_Prisoner* From, uint8 Id, float Gas, float Turn);
 	/** Server: [E] of somebody who sits in it: the driver honks */
 	void SeatKey(ACH_Prisoner* Rider);
-	/** Server: gets off beside it, on the side with room */
+	/** Server: [F] of somebody who sits in it */
+	void LeaveKey(ACH_Prisoner* Rider);
+	/** Server: gets off beside it, on the side with room; wherever it stands, he is never kept in it */
 	void GetOff(ACH_Prisoner* Rider);
 
 	/** Server: adds what lies on the bed, when it is parked beside the quota box */
@@ -308,4 +310,12 @@ private:
 	float SeaZ = -BIG_NUMBER;
 	TMap<TWeakObjectPtr<ACharacter>, float> HitAt;
 	TMap<TWeakObjectPtr<AController>, double> LastUse;
+	/** G-112: when the seat was taken */
+	double TakenAt[NumSeats] = { -100.0, -100.0, -100.0, -100.0 };
+
+	/** Who moves after the tuktuk now, on every machine */
+	TWeakObjectPtr<ACH_Prisoner> Follows[NumSeats];
+
+	/** RocketYard.TuktukSeat: lays it on its side */
+	friend struct FRYTuktukSeatProbe;
 };

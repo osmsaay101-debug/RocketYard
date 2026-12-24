@@ -223,10 +223,10 @@ void UCOMP_PrisonerInteraction::Server_TuktukGate_Implementation()
 
 void UCOMP_PrisonerInteraction::Server_LeaveTuktuk_Implementation()
 {
-	// Who and where: only his own seat. How often: getting off ends the seat, a second call finds none
+	// Who, where and how often: LeaveKey
 	if (ATuktuk* Tuktuk = ATuktuk::RiddenBy(Prisoner()))
 	{
-		Tuktuk->GetOff(Prisoner());
+		Tuktuk->LeaveKey(Prisoner());
 	}
 }
 
