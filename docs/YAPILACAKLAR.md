@@ -3522,8 +3522,8 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Delikler dışındaki parçalar tutamaçtan, tuşla ve açı yazarak dönüyor; açı da kaydediliyor.
     - [x] Ağaç, bank, direk, çeşme, pano, kaya, çalı ve bilek güreşi masası da editörde taşınıp dönüyor; pano koğuşla birlikte gidiyor.
     - [x] Editörde menüden ağaç ve bank ekleniyor, eklenen taşınıp dönüyor, kaydediliyor ve siliniyor.
-    - [ ] Eklenen ağaç ve bank "Oyuna uygula" ile haritaya geliyor, silinince haritadan da gidiyor.
-    - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
+    - [x] Eklenen ağaç ve bank "Oyuna uygula" ile haritaya geliyor, silinince haritadan da gidiyor.
+    - [x] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
     - [x] Kullanıcının kaydettiği yerleşim oyunda: kantin, masalar, hücre, kapı, poster, sahalar, ağaç ve banklar iki oyuncuda da yerinde, gardiyan yolunu tamamlıyor (`test_g129_dorm_layout.py`).
     - [x] Kullanıcı editörü denedi.
 
