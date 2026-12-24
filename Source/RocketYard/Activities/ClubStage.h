@@ -157,6 +157,7 @@ class ROCKETYARD_API AClubStage : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 	friend class FRYClubStageTest;
+	friend class AClubGlass;
 
 public:
 	AClubStage();
@@ -196,6 +197,10 @@ public:
 	void ServerBuy(ACH_Prisoner* Prisoner, int32 Kind);
 	void ServerSip(ACH_Prisoner* Prisoner);
 	void ServerPutDown(ACH_Prisoner* Prisoner);
+	/** G-103: the drop key: his glass stands on the ground before him; false = he has none, or there is no room */
+	bool ServerDrop(ACH_Prisoner* Prisoner);
+	/** G-103: takes a glass somebody let go of, as full as it is */
+	void ServerTake(ACH_Prisoner* Prisoner, class AClubGlass* Glass);
 	void SitDown(ACH_Prisoner* Prisoner, int32 Seat);
 	/** Up and onto a free spot beside the seat */
 	void StandUp(ACH_Prisoner* Prisoner);

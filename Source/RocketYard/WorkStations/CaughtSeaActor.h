@@ -64,8 +64,10 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
 	void ApplySlapFromHolder(ACH_Prisoner* Holder);
 
-	/** Server: the holder lets go (tased, knocked down): the fish falls at its feet and flops again */
-	void DropFromHolder(ACH_Prisoner* Holder);
+	/** Server: the holder lets go (tased, knocked down): the fish falls at its feet and flops again.
+	 *  G-103: bOnPurpose = the drop key: anybody may take it from then on, and it lies there for StillSecondsEach before it makes
+	 *  for the sea; false = there is no dry ground, he keeps it */
+	bool DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose = false);
 
 	/** F4-06: for this long after it is caught, only the angler who caught it can pick it up */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Fishing")
@@ -144,4 +146,6 @@ private:
 	/** G-86: fish that came with it, itself too; 0 = another one tells the angler */
 	int32 FishToTell = 1;
 	TWeakObjectPtr<ACH_Prisoner> OriginalCaster;
+	/** G-103: its catcher put it down himself: it is everybody's */
+	bool bPutDown = false;
 };

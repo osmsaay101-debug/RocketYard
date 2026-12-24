@@ -378,6 +378,21 @@ void ARocketChair::UseWhileCarried()
 	}
 }
 
+bool ARocketChair::HandleDrop(ACH_Prisoner* Prisoner)
+{
+	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only the chair in his own hands
+	ARocketChair* Held = CarriedBy(Prisoner);
+	if (!Held || !Held->HasAuthority())
+	{
+		return false;
+	}
+	if (!Held->PutDown(false))
+	{
+		Tell(Prisoner, TEXT("Sandalye buraya sigmiyor, biraz acil."));
+	}
+	return true;
+}
+
 bool ARocketChair::PutDown(bool bMust)
 {
 	const ACH_Prisoner* Who = IsValid(Spot.Carrier) ? Spot.Carrier.Get() : nullptr;
