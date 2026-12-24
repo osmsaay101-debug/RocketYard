@@ -3184,6 +3184,19 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor (9/9 PASS normal & 9/9 PASS `-PktLag=150`, raporlar `docs/test/g106/report.txt`, `docs/test/g106/report_lag150.txt`).
     - [x] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor (`test_f3_02_guard` 13/13 PASS, `test_f5_10_sabotage_suspicion` 9/9 PASS, duman testi 14/14 PASS).
 
+- [ ] **G-107** Kumar gemisi neredeyse hiç gelmiyor: ikinci gece kesin, sonra en çok 3 gece arayla — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-107-kumar-gemisi-sikligi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.h`, `Core/RY_SaveGame.h`, yeni `Core/NightBoatsTest.cpp`, `Tools/Tests/test_g02_night_boats.py`, `Tools/Tests/test_f5_02_night_boats.py`.
+  - **Sorun:** (2026-12-24, kullanıcı: "kumar gemisi adaya gelmiyor") Gemi Kara Borsa'yla ve Dansöz'le aynı gece gelemiyor; Kara Borsa ise ilk gece ve en geç iki gecede bir geliyor. Kumar gemisi bu yüzden ilk gece hiç, sonra ortalama 5 gecede bir seçiliyor; üç gecelik oyunların yarısında hiç görünmüyor.
+  - **Yapılacak:**
+    1. Kumar gemisi `MaxNightsWithoutCasino` (2) gece gelmediyse, Kara Borsa'nın zorunlu olmadığı ilk gece kesin gelsin. Yeni adada bu ikinci gecedir.
+    2. Sayaç sunucuda dursun ve kayda yazılsın; eski kayıtlarda gemi uygun olan ilk gecede gelsin.
+    3. Kara Borsa kuralı ve "her gece iki farklı gemi" değişmesin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] `RocketYard.NightBoats`: ikinci gece kesin, en çok 3 gece ara, Kara Borsa ve Dansöz'le çakışma yok, sayaç kayıttan geri geliyor.
+    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Oyunda denendi: kumar gemisi ikinci gece yanaşıyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
