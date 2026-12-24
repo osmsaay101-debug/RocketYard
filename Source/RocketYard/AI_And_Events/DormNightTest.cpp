@@ -107,6 +107,7 @@ bool FRYDormNightTest::RunTest(const FString& Parameters)
 	Wait(2.f);
 	TestTrue(TEXT("open in the morning"), Passes(700.f, 1000.f, 0.f, Tall));
 
+	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought a later test down
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;

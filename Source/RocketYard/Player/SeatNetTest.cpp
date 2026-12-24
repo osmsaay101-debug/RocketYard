@@ -144,6 +144,7 @@ bool FRYSeatNetTest::RunTest(const FString& Parameters)
 		}
 		Guest.Body->Destroy();
 	}
+	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought a later test down
 	GEngine->DestroyWorldContext(World);
 	World->DestroyWorld(false);
 	return true;
