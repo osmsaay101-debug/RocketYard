@@ -3517,6 +3517,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
     - [ ] Kullanıcı editörü denedi.
 
+- [ ] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-130-gardiyan-algi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.h/.cpp`, yeni `Tools/Tests/test_g130_guard_perception.py`.
+  - **Sorun (kullanıcı):** Gardiyanlar bazı bölgelerde alçak engel/eğim yüzünden oyuncuyu görmüyor (`+40 cm` tek ışın), görüş konisi dar (`35°` yarım açı), arkasında koşarken veya dibine girerken hiç hissetmiyor (`CallToNoise` ayak/koşma sesine bağlı değil), gece şüphe artışı yavaş (`15/sn`) ve durduğunda sabit yöne bakıyor.
+  - **Yapılacak:**
+    1. Ana görüş `55°` (`1400 cm`) + çevresel görüş `75°` (`550 cm`).
+    2. `CanSeePrisoner`: baş (`+68 cm`) ve gövde (`+22 cm`) çift ışın (biri açıksa görür).
+    3. Koşma duyusu (`≤ 750 cm`, hız `> 420 cm/s`, eğilmemiş) + yakınlık hissi (`≤ 220 cm`, eğilmemiş); eğilerek/yavaş yürüyerek gizlilik korunur.
+    4. Gece mesafeye göre hızlı tepki (`< 450 cm`: `3.5x`, `< 850 cm`: `1.8x`); gündüz yönlendirme sırasında yüksek şüpheliyi görmezden gelme kalkar.
+    5. Devriye noktasında durunca `±40°` sağa-sola tarama.
+  - **Bitti sayılır:**
+    - [ ] Derleme 0 hata ile geçiyor.
+    - [ ] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor.
+    - [ ] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
