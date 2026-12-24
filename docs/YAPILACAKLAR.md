@@ -3674,6 +3674,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Motor resminde kartlar ve taşlar sigarayla birlikte okunuyor, el görünmüyor.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-143** Şüphe, kaçak, rüşvet ve gardiyan dengesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-143-suphe-gardiyan
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/XRayFuseBox.*`, `AI_And_Events/GuardContrabandDropoff.*`, `AI_And_Events/GuardRules.*`, `Content/Data/DT_GuardRules`, `Content/Art/Security/SM_GuardDropoff*`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "kaçak eşya teslim kutusu etkileşiminde kapak açılması vs olsun.", "kaçak eşyayla geçme olayı çok daha zor olsun ki teslim vs etmeye yeltensin insanlar direkt şalteri kapatıp geçmeyelim.", "şüphe barı bi karakterin ne kadar yüksekse gardiyan ona o kadar çok baksın 100 şüphede başından ayrılmasın", "gardiyana kaçak eşya teslim ettikçe şüphe düşsün ya da rüşvetle ( rüşvetle daha az düşsün eşya teslimine göre)". Şimdi kutu %20, rüşvet %30 düşürüyor; sigorta inince kapıdan kaçakla bedelsiz geçiliyor; gardiyan şüpheye göre bakmıyor.
+  - **Yapılacak:**
+    1. Kutuya teslim şüpheyi rüşvetten belirgin fazla düşürsün. Üstünde kaçak olanın arama sırasındaki rüşveti pahalı olsun. Sayılar `DT_GuardRules` tablosundan okunsun.
+    2. Sigorta inince köprü gardiyanı kapıya gelsin ve geçeni elle arasın (bir seferde bir kişi). Gardiyan yokken kaçakla geçen şüphe alsın. Sigorta daha seyrek ve günde sınırlı sayıda inebilsin.
+    3. Gündüz ve akşam gardiyan, şüphesi yüksek oyuncuya dönüp baksın; şüphe arttıkça daha uzaktan, daha sık ve daha uzun. %100'de yanına gelip şüphe düşene kadar peşinden ayrılmasın.
+    4. Teslim kutusunun kapağı açılıp kapansın, herkes görsün.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, ada açılıyor.
+    - [ ] Kutuya teslim, rüşvetten fazla şüphe düşürüyor (tabloda ve kodda).
+    - [ ] Motor resminde kutunun kapağı kapalı ve açık hâliyle doğru duruyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
