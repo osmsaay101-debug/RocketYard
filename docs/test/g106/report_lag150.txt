@@ -1,0 +1,14 @@
+output folder: C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261224_142558_g106_guard_director
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  mine interior guard spawned inside DailyCave  count=1
+PASS  tier1 clean: no WBP_ChoicePrompt popup opened  top=None
+PASS  tier1 clean: item pocketed with +0 suspicion  got=True susp=0.0 res=<ContrabandPocketResult.CLEAN: 0>
+PASS  tier2 suspicious: nearby guard without LoS adds +12 suspicion  susp=12.0 res=<ContrabandPocketResult.SUSPICIOUS: 1>
+PASS  fishing away from fishing pier is refused  bobber=None
+PASS  fishing at fishing pier is allowed  bobber=<Object '/Game/Maps/Main/UEDPIE_0_Map_Island_Main.Map_Island_Main:PersistentLevel.FishingBobber_0' (0x000001F6AA75E000) Class 'FishingBobber'>
+PASS  tier3 caught: guard with LoS adds +35 suspicion and alerts  susp=35.0 alerted=True res=<ContrabandPocketResult.CAUGHT_RED_HANDED: 2>
+PASS  night dorm pier is safe zone (no guard suspicion added)  before=0.0 after=0.0
+PASS  fuse sabotage counter increments in director  before=0 after=1
+screenshots saved: 0 (requested 0)
+RESULT PASS  (9/9 checks passed, 0 errors)  -> C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261224_142558_g106_guard_director

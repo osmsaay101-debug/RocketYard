@@ -680,6 +680,38 @@ bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
 	return Location.X > 8780.f;
 }
 
+bool AGM_PrisonIsland::IsOnDormPier(const FVector& Location)
+{
+	return Location.X > 15000.f && Location.Y > -17000.f && Location.Y < -12800.f;
+}
+
+bool AGM_PrisonIsland::IsNearFishingPier(const UWorld* World, const FVector& Location)
+{
+	// Only enforce the pier boundary on the main island map (skip standalone mine/cave trial maps).
+	if (World && (ATunnelMine::Get(World) || ADailyLabyrinthMine::Get(World)))
+	{
+		return true;
+	}
+	if (const ADailyCave* Cave = World ? ADailyCave::Get(World) : nullptr; Cave && Cave->bElevatorSkipsDay)
+	{
+		return true;
+	}
+
+	FVector PierCenter(-9100.f, -7000.f, 200.f);
+	if (World)
+	{
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			if (It->GetName().Contains(TEXT("GrandPier")) || It->GetName().Contains(TEXT("Fish_GrandPier")))
+			{
+				PierCenter = It->GetActorLocation();
+				break;
+			}
+		}
+	}
+	return FVector::Dist2D(Location, PierCenter) <= 2200.f;
+}
+
 FVector AGM_PrisonIsland::GetDormWakeLocation() const
 {
 	// G-41: the trial map of the tunnel mine has no dorm island

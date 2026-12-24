@@ -6,6 +6,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/WorkNodeBase.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/COMP_Trader.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
@@ -20,31 +21,28 @@ APC_PrisonerController::APC_PrisonerController()
 	PlayerCameraManagerClass = ARYCameraManager::StaticClass(); // G-74
 }
 
-void APC_PrisonerController::OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* SourceActor)
+void APC_PrisonerController::OfferContrabandFind(const FInventoryItemData& FoundItem, AActor* /*SourceActor*/)
 {
 	if (!HasAuthority())
 	{
 		return;
 	}
 
-	const double Now = GetWorld() ? GetWorld()->GetTimeSeconds() : 0.0;
-	ExpirePendingContrabandFinds();
-
-	RocketYardSessions::FPendingContrabandFind Entry;
-	Entry.Item = FoundItem;
-	const int32 OfferId = PendingContrabandFinds.Create(this, SourceActor, Now, 0.0, 30.0, MoveTemp(Entry));
-
-	if (UWorld* World = GetWorld())
+	// G-106: no 2D choice popup. The item goes straight into the hidden stash (or drops if full),
+	// and nearby/seeing guards react in 3 tiers (clean / suspicious+frisk / caught red-handed).
+	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (!Prisoner || !Stash)
 	{
-		World->GetTimerManager().SetTimer(
-			ContrabandExpireTimerHandle,
-			this,
-			&APC_PrisonerController::ExpirePendingContrabandFinds,
-			30.5f,
-			false);
+		return;
 	}
 
-	Client_OpenContrabandChoiceUI(OfferId, FoundItem);
+	const bool bFits = Stash->HasRoomFor(FoundItem);
+	Stash->AddContrabandItem(FoundItem);
+	if (bFits)
+	{
+		URYGuardDirectorSubsystem::EvaluateContrabandPocket(GetWorld(), Prisoner, FoundItem);
+	}
 }
 
 void APC_PrisonerController::ExpirePendingContrabandFinds()
