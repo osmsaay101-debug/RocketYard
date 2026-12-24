@@ -3690,6 +3690,100 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
   - ⚠️ Kısmen: açık oyunda denenmedi (host ve misafir), kullanıcı deneyecek. Kutu %30, buluntuyu hemen verme %20, rüşvet %15 ($75, arama sırasında kaçak parça başına +$60), temiz çıkılan arama %10 düşürüyor. Sigorta 90 sn'de bir, günde 2 kez iner. Bütün sayılar `Content/Data/DT_GuardRules.csv` ve `XRayFuseBox` üstünde. Resimler: `docs/test/g143`.
 
+- [ ] **G-144** Hücre kilidi biraz daha zor olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Activities/LockPickRules.*`, `Tactile/HandGamesTest.cpp`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "hücre kilidi açma minigame i biraz daha zor olsun." Şimdi beş pim de aynı hızda kalkıyor, titreme aralığı geniş ve oturan pim hiç düşmüyor.
+  - **Yapılacak:**
+    1. Pim çizgide daha dar bir aralıkta titresin; her pim biraz farklı hızda kalksın.
+    2. Zorlayınca en son oturan pim geri düşsün. Hak sayısı aynı kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-145** Mısır toplamak enerji harcasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/FarmCropPlot.*`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "mısır toplarken de enerji yesin spam atamasınlar." Şimdi mısır koparmak bedava ve beklemesiz.
+  - **Yapılacak:**
+    1. Her koparış enerji harcasın, yorgunken koparılamasın ve iki koparış arasında kısa bekleme olsun. Hepsine sunucu karar versin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-146** Tuktuk yüklendikçe yolu daha iyi tutsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/Tuktuk.*`, `Content/Data/DT_Tuktuk`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "tuktukun arkası ne kadar doluysa yol tutuşu o kadar artsın." Şimdi tersi: dolu kasa daha kolay devriliyor.
+  - **Yapılacak:**
+    1. Kasa doldukça devrilme sınırı artsın; sayı tabloda dursun. Dolu kasanın düşük hızı aynı kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, tabloda dolu sınır boş sınırdan yüksek.
+    - [ ] Oyunda denendi (sürücü host ve misafir).
+
+- [ ] **G-147** Pakette 4 sigara olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_Canteen`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "sigaralar 4 adet olsun". Şimdi pakette 5 sigara var.
+  - **Yapılacak:**
+    1. Bütün paketler 4 sigaralık olsun; cep sınırı ve yazılar uysun.
+  - **Bitti sayılır:**
+    - [ ] Tabloda bütün paketler 4.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-148** Ağırlıkta kamera dönünce eller kaymasın, hareket tek animasyon olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/GymStation.*`, `Props/GymWeight.*`, `Player/RYFirstPersonHands.*`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "ağırlık kısmında kamerayı kaydırınca eler kayıyo sabit dursun hareketi tek bi animasyonla yapsın".
+  - **Yapılacak:**
+    1. Kamera dönerken eller tuttukları yerde sabit kalsın (barfiks, paralel bar, halter, dambıl).
+    2. Bir tık bir tekrar olsun; baştan sona kesintisiz tek hareket görünsün, arada zıplamasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde farklı bakış açılarında eller bardan ve ağırlıktan ayrılmıyor.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-149** Balık iskelesinin önü açılsın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/Main/Map_Island_Main`, `Tools/UE5/`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "balık iskelesinin tam önüğnde durmasın olta takımı bve kutular yanda dursun."
+  - **Yapılacak:**
+    1. Olta takımı, kasalar ve kutular iskelenin girişinden yana alınsın; yürüme yolu boş kalsın.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde iskelenin girişi boş, eşyalar yanda ve yere oturuyor.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-150** Oyuna aletsiz başlansın, aletler iş yerlerinden alınsın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerTools.*`, `WorkStations/ToolStand.*`, `Core/GM_PrisonIsland.cpp`, `Core/RY_PersistTypes.h`, `Core/PS_Prisoner.cpp`, `UI/WBP_MainHUD_*`, `Content/Data/DT_ToolStands`, `Content/Art/Tools/Stands`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "herkeste her item başta gözükmesin başta aşağıda slot olmasın mesela sahile gidip olta duruyo ya orda tıklayıp oltayı edinelim madenden kazmayı ve feneri alalım odunda da atölye kısmında baltayı alalım. slotlarda 1 kazma 2 balta 3 olta olsun. kafa feneri otomatik t de dursun."
+  - **Yapılacak:**
+    1. Yeni oyunda herkes elleri boş ve alet yuvası olmadan başlasın. Alınan aletin yuvası altta belirsin: 1 kazma, 2 balta, 3 olta; kafa feneri `T`.
+    2. Sahilde olta, maden girişinde kazma ve kafa feneri, odun atölyesinde balta duran birer sehpa olsun. `[E]` ile herkes kendi aletini alsın; sehpa boşalmasın.
+    3. Kimin hangi aleti aldığına sunucu karar versin; kayda ve oyuna geri dönene yazılsın. Eski kayıtta aletler durur.
+    4. Alınmamış alet geliştirme sayfasında satın alınamasın, nereden alınacağı yazsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, ada açılıyor ve sehpalar yerinde.
+    - [ ] Motor resminde sehpalar yere oturuyor, aletler havada durmuyor.
+    - [ ] Kaydedip açınca ve çıkıp dönünce alınan aletler duruyor (kodda ya da testte).
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-151** Halı saha: kale büyüsün, duvara girmesin; skorbord gelsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Props/SportsBall.*`, `Props/FootballScoreboard.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/DormIsland/SM_Dorm_Goal`, `Content/Art/DormIsland/Scoreboard`, `Content/Maps/Main/Map_Island_Main`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "duvar kenarı kaleyi duvar içine sokmasın kale biraz daha büyük olsun skorbord olsun".
+  - **Yapılacak:**
+    1. Kaleler biraz büyüsün; duvar kenarındaki kale duvarın içine girmesin, ağı ve direği tamamen dışarıda dursun.
+    2. Top kaleye girince sunucu golü saysın; saha kenarındaki skorbord iki takımın sayısını göstersin. `[F]` ile sıfırlansın.
+    3. Golde herkesin duyduğu kısa bir ses ve skorbordda küçük bir hareket olsun.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor, ada açılıyor.
+    - [ ] Motor resminde iki kale de duvarın dışında, skorbord okunuyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-152** Eşya geliştirme sayfası oyunun temasına uysun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-144-kalan-isler
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_MainHUD_Upgrade.cpp`, `UI/ItemUpgradePreviewStage.*`, `Content/UI/`
+  - **Sorun:** (2026-12-25, kullanıcının arkadaşları) "eşya geliştirme sayfası daha farklı yapılabilir oyun temasına uygun."
+  - **Yapılacak:**
+    1. Sayfa baştan düzenlensin: oyunun kendi tezgâhında duruyormuş gibi görünsün, sade ve okunaklı olsun. Şimdiki ve sonraki seviye, fark ve fiyat bir bakışta anlaşılsın.
+    2. Satın alma kuralı ve sunucu kontrolü değişmesin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekran resminde sayfa 1920×1080 ve 1280×720'de taşmıyor, okunuyor.
+    - [ ] Oyunda denendi.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
