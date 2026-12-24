@@ -185,6 +185,12 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 			It->AdminCompleteRocket();
 		}
 		break;
+	case EAdminAction::CompleteQuota:
+		if (!GM->AdminCompleteQuota())
+		{
+			Client_ShowStatusMessage(FText::FromString(TEXT("Kota bu gece sayildi. Sabah tekrar bas.")), ENotifySeverity::Warning);
+		}
+		break;
 	}
 }
 

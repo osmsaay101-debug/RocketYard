@@ -128,6 +128,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
 	int32 GetRemainingQuota(FName ItemId) const;
 
+	/** G-131, admin menu: everything that is asked for today counts as delivered. False at night, when it has been counted already */
+	bool AdminCompleteQuota();
+
 	/** G-80: the quota asks for this item at all, full or not */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
 	bool IsQuotaItem(FName ItemId) const;
