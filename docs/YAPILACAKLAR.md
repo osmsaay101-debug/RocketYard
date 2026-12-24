@@ -3259,9 +3259,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Oturan misafirin bakışı sunucuya gitsin (koltuğa göre, sınırlı sıklıkta).
     4. Tuktuk'ta düzeltme sıçramadan, her karede azar azar yapılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Bir dakika oturup kalkan misafirin ilk hareketi sunucuda kabul ediliyor (`RocketYard.SeatNet`).
+    - [x] Derleme geçiyor.
+    - [x] Bir dakika oturup kalkan misafirin ilk hareketi sunucuda kabul ediliyor (`RocketYard.SeatNet`): eskiden saati 60,03 sn ileri alınıyordu, şimdi 0,00 sn.
+    - [x] Misafir sürerken ekranı titremiyor (`RocketYard.TuktukGuest`, 80 ms gecikme, 361 m sürüş): kare başına sapma ortalama 0,53 cm'den 0,15 cm'ye indi; tuktuk'un yeri aynı doğrulukta.
     - [ ] Oyunda denendi (misafir: tuktuk sürme, inme, yatak, tuvalet, koltuk, bar, kart masası, vagon, roket).
+  - ⚠️ Kısmen: iki bilgisayarla ya da iki oyunculu oyunda denenmedi. Kalkan misafirin doğru yere konması (`StoodAt`) ve oturanın bakışının sunucuya gitmesi yalnızca kodda; ikisini de kullanıcı oyunda görecek.
 
 - [ ] **G-111** Kafa lambası yalnız `T` ile açılsın, `4` açmasın — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-111-lamba-top-kart
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Player/CH_Prisoner_Input.cpp`, `Player/COMP_PrisonerTools.cpp`, `UI/WBP_MainHUD_Hotbar.cpp`, `Tools/Tests/test_g01_flashlight.py`.
