@@ -154,6 +154,11 @@ function onLand(x, y) {                                               // the gro
   const row = L.z[Math.round((y - L.y) / L.step)], z = row && row[Math.round((x - L.x) / L.step)];
   return z != null && z > 250;
 }
+const route = () => base.route.map(p => p.dorm ? world(at.dorm, ...spin(p.x - base.home.dorm.x, p.y - base.home.dorm.y, -base.home.dorm.turn)) : [p.x, p.y]);   // the guard's way; its points at the building go with it
+const lane = () => route().slice(1).map((b, i) => {                    // as wide as he is
+  const a = route()[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  return corners({ x: a[0], y: a[1], turn: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI }, [-30, -30, l + 30, 30]);
+});
 function walls() {
   const [a, b, c, d] = base.yard, o = 50, g = base.gate;              // the yard ends 20 cm inside the middle of the wall
   return [[a - o, b - o, c + o, b], [c, b - o, c + o, d + o], [g[0], d, c + o, d + o], [a - o, b - o, a, g[1]]].map(flat);
@@ -167,15 +172,18 @@ function findProblems() {
     for (const q of SOLID) if (q > k && cross(S[k], S[q])) say([k, q], `${NAMES[k]} ile ${NAMES[q].toLocaleLowerCase("tr")} üst üste.`);
     for (const q of hard) if (cross(S[k], q.s)) say([k, q.k], `${NAMES[k]} ile ${low(q.t.name)} üst üste.`);
   }
-  hard.forEach((q, i) => { for (const r of hard.slice(i + 1)) if (Math.hypot(at.things[q.t.id].x - at.things[r.t.id].x, at.things[q.t.id].y - at.things[r.t.id].y) < 1500 && cross(q.s, r.s)) say([q.k, r.k], `${q.t.name} ile ${low(r.t.name)} üst üste.`); });
+  hard.forEach((q, i) => { for (const r of hard.slice(i + 1)) if ((q.t.kind !== "kaya" || r.t.kind !== "kaya") && Math.hypot(at.things[q.t.id].x - at.things[r.t.id].x, at.things[q.t.id].y - at.things[r.t.id].y) < 1500 && cross(q.s, r.s)) say([q.k, r.k], `${q.t.name} ile ${low(r.t.name)} üst üste.`); });
   for (const q of loose) {
     if (W.some(w => cross(w, q.s))) say([q.k], `${q.t.name} bahçe duvarının içinde kalıyor.`);
-    if (!onLand(at.things[q.t.id].x, at.things[q.t.id].y)) say([q.k], `${q.t.name} adanın dışında, denizde kalıyor.`);
+    if (q.t.kind !== "kaya" && !onLand(at.things[q.t.id].x, at.things[q.t.id].y)) say([q.k], `${q.t.name} adanın dışında, denizde kalıyor.`);
   }
   for (const t in TOOLS) if (!cross(S.gym, shape("gym." + t))) say(["gym." + t], `${TOOLS[t]} minderin dışında.`);
   const door = corners(at.dorm, [-130, base.dormFront, 130, base.dormFront + 250]);
   const all = [...SOLID.filter(k => k !== "dorm").map(k => [k, S[k], NAMES[k]]), ...hard.map(q => [q.k, q.s, q.t.name])];
   for (const [k, s, n] of all) if (cross(door, s)) say([k], `${n} koğuş kapısının önünü kapatıyor.`);
+  const way = lane();
+  for (const [k, s, n] of all) if (way.some(w => cross(w, s))) say([k], `${n} gardiyanın yolunun üstünde.`);
+  if (way.some(w => cross(w, S.dorm))) say(["dorm"], "Koğuş gardiyanın yolunun üstünde.");
   if (!inYard(door)) say(["dorm"], "Koğuş kapısının önünde yer kalmıyor.");
   const starts = (base.starts || []).map(p => corners(at.dorm, [p[0] - 40, p[1] - 40, p[0] + 40, p[1] + 40]));   // they go with the building
   for (const [k, s, n] of all) if (starts.some(q => cross(q, s))) say([k], `${n} oyuncuların doğduğu yerin üstünde.`);
@@ -291,7 +299,7 @@ function draw() {
   for (const key of keys) item(key, P);
   const high = t => ["ağaç", "palmiye"].includes(t.kind) ? 2 : t.kind === "direk" ? 1 : 0;
   for (const t of stuff().sort((a, b) => high(a) - high(b))) item("t:" + t.id, P);
-  el("polyline", { points: base.route.map(p => (p.dorm ? world(at.dorm, ...spin(p.x - base.home.dorm.x, p.y - base.home.dorm.y, -base.home.dorm.turn)) : [p.x, p.y]).join()).join(" "), class: "route" }, svg);
+  el("polyline", { points: route().map(p => p.join()).join(" "), class: "route" }, svg);
   for (const key of keys) named(key, text, px);
   if (pick && thing(pick)) { const q = around(shape(pick)); label(svg, (q[0] + q[2]) / 2, q[3] + text, thing(pick).name, text); }
   if (pick) grips(px);
