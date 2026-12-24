@@ -3511,9 +3511,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Futbol ve basket sahasının boyutu da değişir; öbürleri yalnız taşınır.
     3. "Kaydet" yerleşimi dosyaya yazar; bir betik kaydedileni haritaya ve oyuna uygular.
     4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir.
+    5. (2026-12-24, kullanıcı: "döndürme de ekle") Koğuş, iki saha, kantin, iki masa ve spor aletleri döner de; delikler duvarın parçası olduğu için dönmez.
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
-    - [ ] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
+    - [x] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
+    - [x] Delikler dışındaki parçalar tutamaçtan, tuşla ve açı yazarak dönüyor; açı da kaydediliyor.
     - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
     - [ ] Kullanıcı editörü denedi.
 
