@@ -111,7 +111,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 		Tex_IconFlashlight.Get(),
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_SoilVacuum.T_Icon_IB_SoilVacuum")),
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_ChainSaw.T_Icon_IB_ChainSaw")),
-		nullptr, // G-116: slot 7 has no tool
+		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Cigarette.T_Icon_IB_Cigarette")), // G-126: not a tool; the pack in his pocket
 		LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Net.T_Icon_IB_Net"))
 	};
 	const TCHAR* ToolKeys[NumTools] = { TEXT("1"), TEXT("2"), TEXT("3"), TEXT("T"), TEXT("5"), TEXT("6"), TEXT("7"), TEXT("8") };

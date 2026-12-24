@@ -15,5 +15,6 @@ public:
 	UABP_Prisoner();
 
 protected:
+	virtual void NativeInitializeAnimation() override;
 	virtual void GatherInputs(FRYAnimInputs& Out) const override;
 };

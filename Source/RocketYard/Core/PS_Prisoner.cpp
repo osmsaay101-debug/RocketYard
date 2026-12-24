@@ -1,6 +1,7 @@
 #include "Core/PS_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Smoking.h"
 #include "Net/UnrealNetwork.h"
 
 void APS_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -56,6 +57,10 @@ FRYPrisonerRecord APS_Prisoner::BuildRecord(const UCOMP_PrisonerStash* LiveStash
 		{
 			Out.ToolLevels = Tools->GetToolLevels();
 		}
+		if (const UCOMP_Smoking* Smoking = LiveStash->GetOwner() ? LiveStash->GetOwner()->FindComponentByClass<UCOMP_Smoking>() : nullptr)
+		{
+			Out.Cigarettes = Smoking->GetPacks(); // G-126
+		}
 	}
 	return Out;
 }
@@ -80,6 +85,10 @@ bool APS_Prisoner::ApplyPendingRecord(UCOMP_PrisonerStash* Stash)
 	if (UCOMP_PrisonerTools* Tools = Stash->GetOwner() ? Stash->GetOwner()->FindComponentByClass<UCOMP_PrisonerTools>() : nullptr)
 	{
 		Tools->RestoreLevels(Record.ToolLevels);
+	}
+	if (UCOMP_Smoking* Smoking = Stash->GetOwner() ? Stash->GetOwner()->FindComponentByClass<UCOMP_Smoking>() : nullptr)
+	{
+		Smoking->RestorePacks(Record.Cigarettes);
 	}
 	bRecordPending = false;
 	return true;

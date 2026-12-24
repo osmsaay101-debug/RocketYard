@@ -178,6 +178,9 @@ enum class ERYAnimOverlay : uint8
 	SawCut,
 	/** G-100: a glass upright in front of him; the sip is a one-shot clip */
 	DrinkHold,
+	/** G-126: a cigarette beside the hip; Draw, at the mouth, lies over Hold */
+	SmokeHold,
+	SmokeDraw,
 	/** G-124: a dumbbell beside the thigh */
 	WeightHold,
 	Count UMETA(Hidden)

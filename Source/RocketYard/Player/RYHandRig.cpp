@@ -124,6 +124,12 @@ FQuat FRYHandRig::TurnOnShaft(int32 Side, ERYHandPose Pose, const FVector& Shaft
 	return FQuat::Slerp(ShaftLed, FingersLed, FMath::SmoothStep(0.55f, 0.9f, Same)).GetNormalized();
 }
 
+FQuat FRYHandRig::TurnHolding(int32 Side, ERYHandPose Pose, const FQuat& Thing)
+{
+	const FRYHandPoseData& D = Data(Side, Pose);
+	return (Thing * BasisZX(Vec(D.HoldAxis), Vec(D.HoldOut)).Inverse()).GetNormalized();
+}
+
 void FRYHandRig::PoseHand(int32 Side, const FQuat* Turns, const FQuat& Turn, const FVector& Wrist, TArray<FTransform>& Bones) const
 {
 	const FSide& S = Sides[Side];
@@ -215,6 +221,11 @@ FVector FRYHandRig::PlaceShoulder(const FVector& Anchor, const FVector& Wrist, d
 
 bool FRYHandRig::BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip, int32 Side)
 {
+	return BodyHold(Mesh, Side, ERYHandPose::Grip, OutGrip);
+}
+
+bool FRYHandRig::BodyHold(const USkeletalMesh* Mesh, int32 Side, ERYHandPose Pose, FTransform& OutHold)
+{
 	FRYHandRig Rig;
 	if (!Mesh || !Rig.Init(Mesh->GetRefSkeleton()))
 	{
@@ -227,7 +238,9 @@ bool FRYHandRig::BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip, int32 
 	}
 	const FSide& S = Rig.Sides[Side];
 	const FTransform Hand = Rig.Ref[S.Hand];
-	const FTransform Grip(BasisZX(HoldAxis(Side, ERYHandPose::Grip), S.Fingers), Hand.GetLocation() + HoldCentre(Side, ERYHandPose::Grip));
-	OutGrip = Grip.GetRelativeTransform(Hand); // the bone's scale of 100 comes out as a scale of 0.01
+	// The poses of G-126 are made for one thing each and know where its front is
+	const FVector Front = Pose >= ERYHandPose::Smoke ? Vec(Data(Side, Pose).HoldOut) : S.Fingers;
+	const FTransform Hold(BasisZX(HoldAxis(Side, Pose), Front), Hand.GetLocation() + HoldCentre(Side, Pose));
+	OutHold = Hold.GetRelativeTransform(Hand); // the bone's scale of 100 comes out as a scale of 0.01
 	return true;
 }

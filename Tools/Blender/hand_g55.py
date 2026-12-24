@@ -339,6 +339,18 @@ POSES = {
     "cup": P_(Index=(24, 24, 14, 5), Middle=(24, 26, 14, 1), Ring=(26, 26, 14, -3), Pinky=(26, 26, 14, -7), Thumb=(18, 12, 26, 10, 10)),
     "claw": P_(Index=(10, 34, 20, 4), Middle=(10, 36, 22, 0), Ring=(12, 36, 22, -3), Pinky=(14, 34, 20, -6), Thumb=(6, 12, 18, 12, 14)),
     "pinch": P_(Index=(48, 46, 22, -2), Middle=(40, 40, 18, 0), Ring=(34, 34, 16, 2), Pinky=(28, 30, 14, 5), Thumb=(30, 4, 38, 16, 18)),
+    # G-126, new ones only at the end: the engine counts them. A cigarette between index and middle finger, a lighter in the fist with the
+    # thumb just off its wheel (1 cm beside the flame), an open pack between the thumb and two fingertips (its lid lies on the index finger)
+    "smoke": P_(Index=(11, 17, 8, -1.78), Middle=(17, 20, 10, 1.07), Ring=(38, 46, 22, 2), Pinky=(46, 48, 24, 5), Thumb=(13, -6, 16, 24, 18)),
+    "lighter": P_(Index=(50, 109.38, 56.88, -3), Middle=(56, 112.33, 58.41, -1), Ring=(74, 100, 52, 3), Pinky=(80, 98, 52, 9), Thumb=(-25, -38, 20.8, 20.15, 64)),
+    "packHold": P_(Index=(41.81, 36, 14, -3), Middle=(46, 40, 14, 0), Ring=(56, 50, 22, 2), Pinky=(63, 54, 24, 5), Thumb=(25.06, -10.81, -31.19, 2.88, -8)),
+}
+# Poses that hold one certain thing: where it is in the hand (cigarette: 3 cm above the filter's end; lighter: its origin; pack: the middle of
+# its bottom, its origin), its own up (cigarette: from the filter to the tip), its own front; local
+HOLDS = {
+    "smoke": ((.1748, .0289, -.0241), (.444, -.098, .891), (.896, .024, -.444)),
+    "lighter": ((.0987, .0350, -.0234), (0, 1, 0), (-.799, 0, -.602)),
+    "packHold": ((.1223, .0009, -.0663), (0, 1, 0), (-1, 0, 0)),
 }
 
 
@@ -394,6 +406,11 @@ def set_bones(arm, sd, cx):
 
 def hold(name):
     """What the hand of a pose holds: (centre, axis towards the thumb, out of the palm), local."""
+    if name in HOLDS:
+        c, a, o = (np.array(v, np.float64) for v in HOLDS[name])
+        a /= np.linalg.norm(a)
+        o -= a * (o @ a)
+        return c, a, o / np.linalg.norm(o)
     q = fk(POSES[name])
     if name == "pinch":
         (A0, a), (B0, b) = q["Index", 3], q["Thumb", 3]
@@ -426,7 +443,7 @@ def write_inl(path):
     o = ["// Written by Tools/Blender/hand_g55.py (inl=...): do not edit by hand.",
          "// Finger: turn of each phalanx against the one before it, from the rest pose, in the axes of the component (x, y, z, w).",
          "// Order: %s, three each. Hold: centre from the wrist joint (cm, rest pose), axis towards the thumb, direction out of the palm." % ", ".join(ALLF),
-         "enum class ERYHandPose : uint8 { %s, Count };" % ", ".join(n.capitalize() for n in names),
+         "enum class ERYHandPose : uint8 { %s, Count };" % ", ".join(n[0].upper() + n[1:] for n in names),
          "struct FRYHandPoseData { float Finger[15][4]; float HoldCentre[3]; float HoldAxis[3]; float HoldOut[3]; };",
          "static const FRYHandPoseData GRYHandPoses[2][%d] = { // [0] left, [1] right" % len(names)]
     M = np.diag([1., -1., 1.])

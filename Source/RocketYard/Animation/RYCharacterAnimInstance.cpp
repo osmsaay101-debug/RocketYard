@@ -442,6 +442,8 @@ private:
 	static void TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS);
 	void UpdateSeatHold();
 	void ApplySeatHold(FPoseContext& Out) const;
+	/** G-126: the clip has the hand at the lips of a man who stands still: it goes along with the head */
+	void ApplySmokeDraw(FPoseContext& Out) const;
 };
 
 struct FRYCharacterAnimProxy : public FAnimInstanceProxy
@@ -1011,7 +1013,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	{
 		// stays under it, so the arms never dip on the way
 		const bool bUnder = (O == static_cast<int32>(ERYAnimOverlay::VacuumHold) && In.Overlay == ERYAnimOverlay::VacuumSuck)
-			|| (O == static_cast<int32>(ERYAnimOverlay::SawHold) && In.Overlay == ERYAnimOverlay::SawCut);
+			|| (O == static_cast<int32>(ERYAnimOverlay::SawHold) && In.Overlay == ERYAnimOverlay::SawCut)
+			|| (O == static_cast<int32>(ERYAnimOverlay::SmokeHold) && In.Overlay == ERYAnimOverlay::SmokeDraw);
 		const float Target = (bOverlayAllowed && (static_cast<int32>(In.Overlay) == O || bUnder) && Config.Overlays[O]) ? 1.f : 0.f;
 		OverlayWeights[O] = FMath::FInterpConstantTo(OverlayWeights[O], Target, DeltaTime, 5.f);
 	}
@@ -1802,6 +1805,25 @@ void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 	}
 }
 
+void FAnimNode_RYCharacter::ApplySmokeDraw(FPoseContext& Out) const
+{
+	constexpr int32 Draw = static_cast<int32>(ERYAnimOverlay::SmokeDraw);
+	const UAnimSequence* Anim = Proxy->Config.Overlays[Draw];
+	const float Weight = OverlayWeights[Draw] * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	if (Weight <= 0.001f || !Anim || AimIndices.Num() != Proxy->Config.AimBones.Num() || !HandIndex[1].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[1].IsValid())
+	{
+		return;
+	}
+	const FCompactPoseBoneIndex Head = AimIndices.Last();
+	FPoseContext Clip(Out);
+	RYAnim::SampleClip(Anim, FMath::Fmod(OverlayTime, FMath::Max(0.01f, Anim->GetPlayLength())), true, Clip);
+	const FTransform InHead = RYAnim::ComponentSpace(Clip.Pose, HandIndex[1]).GetRelativeTransform(RYAnim::ComponentSpace(Clip.Pose, Head));
+	const FTransform Wanted = InHead * RYAnim::ComponentSpace(Out.Pose, Head);
+	const FTransform Hand = RYAnim::ComponentSpace(Out.Pose, HandIndex[1]);
+	const float A = FMath::SmoothStep(0.f, 1.f, Weight);
+	PutHand(Out, 1, FMath::Lerp(Hand.GetLocation(), Wanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Hand.GetRotation(), Wanted.GetRotation(), A), false);
+}
+
 void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 {
 	if (Layers.Num() == 0)
@@ -1837,6 +1859,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyToolPlace(Output);
 	ApplyPushHands(Output, PushHands);
 	ApplySeatHold(Output);
+	ApplySmokeDraw(Output);
 	KeepHandsAboveGround(Output);
 }
 
@@ -1855,6 +1878,8 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawHold)] = TEXT("Spine1"); // the back leans with the saw's weight
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawCut)] = TEXT("Spine");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = TEXT("RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SmokeHold)] = TEXT("RightShoulder"); // G-126
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = TEXT("RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::WeightHold)] = TEXT("RightShoulder");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };

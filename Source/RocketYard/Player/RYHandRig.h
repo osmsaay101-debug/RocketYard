@@ -57,6 +57,9 @@ struct ROCKETYARD_API FRYHandRig
 	 *  When the two are nearly the same direction the fingers lead, so that the hand never spins. */
 	FQuat TurnOnShaft(int32 Side, ERYHandPose Pose, const FVector& Shaft, const FVector& Fingers) const;
 
+	/** G-126: the turn of the hand that holds a small thing in Pose, when the thing itself is turned like this (+Z its axis, +X its front) */
+	static FQuat TurnHolding(int32 Side, ERYHandPose Pose, const FQuat& Thing);
+
 	// ---- writing bones (component space). Turn and Wrist: the hand in component space
 	void PoseHand(int32 Side, const FQuat* Turns, const FQuat& Turn, const FVector& Wrist, TArray<FTransform>& Bones) const;
 	/** Two bones from Shoulder to Wrist, the elbow towards Pole. Too far away: both bones get longer (up to MaxStretch), and
@@ -70,4 +73,6 @@ struct ROCKETYARD_API FRYHandRig
 	/** The grip frame of a hand of a body, relative to its bone RightHand / LeftHand (+Z towards the thumb, +X along the fingers).
 	 *  false: this body still has the old finger bones. */
 	static bool BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip, int32 Side = Right);
+	/** G-126: the same for a small thing with a pose of its own: its place between the fingers, +Z along its axis, +X its front */
+	static bool BodyHold(const USkeletalMesh* Mesh, int32 Side, ERYHandPose Pose, FTransform& OutHold);
 };

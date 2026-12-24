@@ -23,7 +23,9 @@ enum class ERYInHands : uint8
 	/** A glass of the club ship */
 	Drink,
 	/** Something from the canteen (G-115) */
-	Treat
+	Treat,
+	/** G-126 */
+	Cigarette
 };
 
 /** F3-08: what the prisoner carries in front of them (logs, crates, catches); snapped to the carry point, no physics. */

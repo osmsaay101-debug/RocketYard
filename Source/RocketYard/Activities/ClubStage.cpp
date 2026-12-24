@@ -30,6 +30,7 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Smoking.h"
 #include "Player/COMP_Stamina.h"
 #include "Player/RYFirstPersonHands.h"
 #include "Player/RYHandRig.h"
@@ -656,7 +657,7 @@ void AClubStage::ServerBuy(ACH_Prisoner* Prisoner, int32 Kind)
 	{
 		return;
 	}
-	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner))
+	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
 	{
 		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
 		return;
@@ -752,7 +753,7 @@ void AClubStage::ServerTake(ACH_Prisoner* Prisoner, AClubGlass* Glass)
 	{
 		return;
 	}
-	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner))
+	if (DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
 	{
 		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
 		return;
@@ -968,7 +969,7 @@ bool AClubStage::HandleUseKey(ACH_Prisoner* Prisoner)
 		{
 			Stage->Thrower = Prisoner;
 			Stage->ThrowAge = 0.f;
-			if ((Prisoner->GetEquippedToolSlot() != 0 || DrinkOf(Prisoner)) && Hands)
+			if ((Prisoner->GetEquippedToolSlot() != 0 || DrinkOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner)) && Hands)
 			{
 				Hands->PlayGesture(ERYHandGesture::Throw, Look.At); // the other hand
 			}
@@ -1369,7 +1370,7 @@ AClubStage::FGlass* AClubStage::GlassOf(const ACH_Prisoner* Who)
 	return Glasses.FindByPredicate([Who](const FGlass& G) { return G.Who.Get() == Who; });
 }
 
-void AClubStage::HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool& bInView, float GripHeight, float T, bool bLit)
+void AClubStage::HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool& bInView, float GripHeight, float T)
 {
 	const bool bOwnView = Who->IsLocallyControlled() && !Who->IsThirdPerson();
 	const FVector Fist(0.0, 0.0, GripHeight);
@@ -1383,8 +1384,8 @@ void AClubStage::HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool
 	if (bOwnView)
 	{
 		const float Sway = FMath::Clamp(static_cast<float>(Who->GetVelocity().Size2D()) / 300.f, 0.f, 1.f) * FMath::Sin(Who->GetWorld()->GetTimeSeconds() * 9.f) * 0.5f;
-		const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), bLit ? FVector(30.0, 3.0, -11.0) : FVector(34.0, 2.0, -7.0), static_cast<double>(Up));
-		const FTransform InView(FRotator(FMath::Lerp(bLit ? -20.f : 3.f, bLit ? -72.f : 112.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 15.f, Up)), At);
+		const FVector At = FMath::Lerp(FVector(37.0, 16.0, -25.0 + Sway), FVector(34.0, 2.0, -7.0), static_cast<double>(Up));
+		const FTransform InView(FRotator(FMath::Lerp(3.f, 112.f, Up), -6.f * (1.f - Up), FMath::Lerp(4.f, 15.f, Up)), At);
 		Thing->SetRelativeLocationAndRotation(InView.GetLocation(), InView.GetRotation());
 		if (Who->FirstPersonHands)
 		{
@@ -1401,11 +1402,7 @@ void AClubStage::HoldInHand(ACH_Prisoner* Who, UStaticMeshComponent* Thing, bool
 		FVector Axis;
 		float Angle = 0.f;
 		FQuat::FindBetweenNormals(Held.GetUpVector(), FVector::UpVector).ToAxisAndAngle(Axis, Angle);
-		FQuat Turn = FQuat(Axis, FMath::Min(Angle, FMath::DegreesToRadians(50.f)) * (1.f - Up)) * Held;
-		if (bLit)
-		{
-			Turn = FQuat::Slerp(Turn, FRotationMatrix::MakeFromZ(Who->GetActorForwardVector()).ToQuat(), Up);
-		}
+		const FQuat Turn = FQuat(Axis, FMath::Min(Angle, FMath::DegreesToRadians(50.f)) * (1.f - Up)) * Held;
 		Thing->SetWorldLocationAndRotation(Hand.GetLocation() - Turn.RotateVector(Fist), Turn);
 	}
 }
@@ -1482,7 +1479,7 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 
 	// The notes in the own fist until they fly
 	const ACH_Prisoner* Throws = Thrower.Get();
-	if (Throws && ThrowAge < ClubLocal::ThrowSeconds && Throws->FirstPersonHands && !Throws->IsThirdPerson() && !DrinkOf(Throws) && Throws->GetEquippedToolSlot() == 0)
+	if (Throws && ThrowAge < ClubLocal::ThrowSeconds && Throws->FirstPersonHands && !Throws->IsThirdPerson() && !DrinkOf(Throws) && !UCOMP_Smoking::Smokes(Throws) && Throws->GetEquippedToolSlot() == 0)
 	{
 		const float Back = FMath::SmoothStep(0.f, ClubLocal::LetGo * 0.55f, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge));
 		const float Out = FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 1.4f, ClubLocal::ThrowSeconds, ThrowAge));
