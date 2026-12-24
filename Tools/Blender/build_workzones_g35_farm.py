@@ -29,6 +29,10 @@ style("trousers", like="cloth_canvas", a="#4F5B66", b="#394550", under="#7F8A93"
 style("feather", kind="plain", a="#1E1F24", b="#121317", under="#383B45", wear=0.2, rough=0.5, bump=0.3, dust=0.0)
 style("turnip", kind="plain", a="#B9A0A8", b="#8A4E6B", under="#E2D3CC", wear=0.2, rough=0.6, bump=0.1)
 style("plant", kind="plain", a="#5F7A35", b="#435A25", under="#8FA25A", wear=0.2, rough=0.8, bump=0.3, dust=0.0, streaks=0.0)
+style("wood_light", like="wood_weathered", a="#AD9A7E", b="#7F6D55", under="#C8B698", wear=0.4)
+style("wood_light2", like="wood_light", a="#A19280", b="#776A58", under="#BDB09C")
+style("limewash", like="wood_weathered", a="#A2957F", b="#7D715E", under="#B9AC95", wear=0.3, grime=0.45, dust=0.4)
+style("tin_pale", like="tin", a="#BDBAAE", b="#A29E90", under="#D2CFC4", rust=0.22, wear=0.3, streaks=0.3, rough=0.85, metal=0.0, grime=0.4)
 style("footing", like="stone", a="#8A8375", b="#615B50", dust=0.6, bump=0.9)
 
 
@@ -53,7 +57,7 @@ def _spiral(m):
     layer(m, "#5F4A22", mask, depth=-0.012)
 
 
-COATS.update({"trim": lambda m: paint(m, "#CFC8B5", 0.66), "tank_wood": _tank, "hay_round": _spiral, "footing": lambda m: kitchen.cracks(m, 2.6, 0.02, "#2E2921", 0.9),
+COATS.update({"trim": lambda m: paint(m, "#CFC8B5", 0.66), "limewash": lambda m: paint(m, "#DAD4C3", 0.95), "tank_wood": _tank, "hay_round": _spiral, "footing": lambda m: kitchen.cracks(m, 2.6, 0.02, "#2E2921", 0.9),
               "split_rail": lambda m: moss(m, "#626C3C", 0.6, 3.0, 0.35), "split_rail2": lambda m: moss(m, "#626C3C", 0.6, 3.0, 0.3)})
 style("hay_round", like="hay")
 
@@ -70,9 +74,11 @@ def tufts(a, n, at, r, L=(0.10, 0.22), mat="straw", w=0.006, lie=0.5):
 
 
 def Shed(tex):
+    """Open barn: the long sides have boards up to a sill and are open above it, between posts; only the rear end is closed."""
     a = Zone("SM_Farm_Shed", 12)
     a.glow = {"lamp"}
     X, Y, EAVE, RIDGE = 3.1, 2.2, 3.0, 4.0
+    REAR, SILL, DOOR = -1.5, 1.09, 2.46  # the sides are open in front of REAR and above SILL; height of the doorway
     S = (RIDGE - EAVE) / Y - 0.03
     ang = math.atan(S)
     ca, sa = math.cos(ang), math.sin(ang)
@@ -84,10 +90,10 @@ def Shed(tex):
         a.low(n0, (0, 0, 1), 0.12)
     R = axes((0, 1, 0), (-1, 0, 0), (0, 0, 1))
     with a.dens(0.8):
-        for k in range(4):
-            with a.part("f%d" % k, (-2.97 + 0.247 * k, 0, 0.022), R):
-                board(a, 4.26, 0.24, 0.036, ("wood_weathered", "wood_grey")[k % 2], nails=(-1.9, 1.9), bevel=0.004, back_dens=0.02)
-        for i in range(4, 25):
+        for k in range(4):  # baked near the doorway: under the bench the whole floor would get its shade
+            with a.part("f%d" % k, (-2.97 + 0.247 * (20 + k), 0, 0.022), R):
+                board(a, 4.26, 0.24, 0.036, ("wood_light", "wood_light2")[k % 2], nails=(-1.9, 1.9), bevel=0.004, back_dens=0.02)
+        for i in [*range(20), 24]:
             a.again("f%d" % ((i * 3 + i // 4) % 4), (-2.97 + 0.247 * i, a.u(-0.01, 0.01), 0.022), R, (a.rng.choice((1, -1)), a.rng.choice((1, -1)), 1))
     # walls: eight boards, baked beside the shed
     wid = [0.235, 0.21, 0.25, 0.22, 0.24, 0.20, 0.245, 0.23]
@@ -97,7 +103,7 @@ def Shed(tex):
     with a.dens(1.1):
         for i, w in enumerate(wid):
             with a.part("w%d" % i, (-3.0 + 0.7 * i, -7.0, L / 2 + 0.03), side[-1], keep=False):
-                board(a, L, w, 0.024, "barn2" if i in (2, 5) else "barn", nails=(-1.75, -0.35, 0.85), warp=0.004, back="wood_weathered", back_dens=0.4)
+                board(a, L, w, 0.024, "barn2" if i in (2, 5) else "barn", nails=(-1.75, -0.35, 0.85), warp=0.004, back="limewash", back_dens=0.4)
     k = 0
     for s in (-1, 1):
         x = -X - 0.01
@@ -108,11 +114,14 @@ def Shed(tex):
             cut = [((X + 0.012, 0, 0), (1, 0, 0))] if x + wid[i] > X + 0.012 else []
             loc, flip = (xc, s * (Y + 0.012), L / 2 + 0.03 + a.u(-0.01, 0.01)), (1, a.rng.choice((1, -1)), 1)
             top = ((0, 0, under(Y) + 0.02), (0, 0, 1))
-            if s == 1 and abs(xc) < 0.8 + 0.06:
-                a.again("w%d" % i, loc, side[s], flip, cut + [((0, 0, 1.09), (0, 0, 1))])
-                a.again("w%d" % i, loc, side[s], flip, cut + [top, ((0, 0, 2.11), (0, 0, -1))])
-            else:
+            if x + wid[i] < REAR + 0.01:
                 a.again("w%d" % i, loc, side[s], flip, cut + [top])
+            else:
+                a.again("w%d" % i, loc, side[s], flip, cut + [((0, 0, SILL), (0, 0, 1))])
+                if x < REAR - 0.02:  # the board at the corner post: its upper part ends behind the trim
+                    a.again("w%d" % i, loc, side[s], flip, [top, ((0, 0, SILL), (0, 0, -1)), ((REAR, 0, 0), (1, 0, 0))])
+                for q in (-0.28, 0.28):
+                    a.dot((min(xc + q * wid[i], X - 0.02), s * (Y + 0.027), 1.035), (0, s, 0), r=0.008)
             x += wid[i] - 0.001
     for s in (-1, 1):
         y = -Y - 0.02
@@ -125,27 +134,30 @@ def Shed(tex):
                 if q * yc > -w / 2:
                     cut.append(((0, 0, RIDGE - 0.10), (0, q * sa, ca)))
             loc, flip = (s * (X + 0.012), yc, L / 2 + 0.03), (1, a.rng.choice((1, -1)), 1)
-            if s == 1 and abs(yc) < 1.0 + w * 0.3:
-                a.again("w%d" % i, loc, gab[s], flip, cut + [((0, 0, 2.46), (0, 0, -1))])
-            elif s == 1 and abs(yc) < 1.0 + w / 2:
-                a.again("w%d" % i, loc, gab[s], flip, cut + [((0, math.copysign(1.0, yc), 0), (0, -math.copysign(1.0, yc), 0))])
+            if s == 1 and abs(yc) < 1.0 + w / 2:
+                a.again("w%d" % i, loc, gab[s], flip, cut + [((0, 0, DOOR), (0, 0, -1))])
+                e = math.copysign(1.0, yc)
+                if abs(yc) + w / 2 > 1.02:  # what is left of the board beside the doorway
+                    a.again("w%d" % i, loc, gab[s], flip, cut + [((0, 0, DOOR), (0, 0, 1)), ((0, e, 0), (0, -e, 0))])
             else:
                 a.again("w%d" % i, loc, gab[s], flip, cut)
             y += w + (-0.001 if s > 0 else 0.004)
     # frame
     with a.dens(0.7):
-        for x in (-X + 0.07, 0.95, X - 0.07):
+        for x in (-X + 0.07, REAR, 0.95, X - 0.07):  # as deep as the trim outside, it closes the post where no boards are
             for s in (1, -1):
-                a.box((0.12, 0.12, 2.9), (x, s * (Y - 0.07), 1.47), "wood_dark", bevel=0.008)
+                a.box((0.12, 0.143, 2.9), (x, s * (Y - 0.0585), 1.47), "wood_light", bevel=0.008)
         for s in (1, -1):
-            for z in (0.12, 2.86) + ((1.55,) if s < 0 else ()):
-                a.box((6.1, 0.07 if z < 2 else 0.12, 0.11), (0, s * (Y - 0.045 if z < 2 else Y - 0.07), z), "wood_weathered", bevel=0.006)
+            for x, d in ((REAR, 1), (0.95, 1), (0.95, -1), (X - 0.07, -1)):
+                a.beam((x + d * 0.04, s * (Y - 0.07), 2.32), (x + d * 0.52, s * (Y - 0.07), 2.83), 0.08, 0.06, "limewash", up=(0, 1, 0), bevel=0)
+            for z in (0.12, 1.03, 2.86):
+                a.box((6.1, 0.07 if z < 2 else 0.12, 0.11), (0, s * (Y - 0.045 if z < 2 else Y - 0.07), z), "wood_light", bevel=0.006)
             for yy in (1.10, -1.10):
-                a.box((0.10, 0.10, 2.95), (s * (X - 0.06), yy, 1.5), "wood_dark", bevel=0.006)
+                a.box((0.10, 0.10, 2.95), (s * (X - 0.06), yy, 1.5), "wood_light", bevel=0.006)
         for x in (-1.5, 0.95):
-            a.box((0.10, 4.2, 0.13), (x, 0, 2.86), "wood_weathered", bevel=0.007, warp=0.005, cuts=1)
-            a.box((0.09, 0.09, 0.92), (x, 0, 3.38), "wood_weathered", bevel=0.006)
-        a.box((6.9, 0.06, 0.13), (0.05, 0, RIDGE - 0.16), "wood_dark", bevel=0)
+            a.box((0.10, 4.2, 0.13), (x, 0, 2.86), "wood_light", bevel=0.007, warp=0.005, cuts=1)
+            a.box((0.09, 0.09, 0.92), (x, 0, 3.38), "wood_light", bevel=0.006)
+        a.box((6.9, 0.06, 0.13), (0.05, 0, RIDGE - 0.16), "wood_light", bevel=0)
 
     def slope(s):  # local y runs down the roof
         return axes((s, 0, 0), (0, s * ca, -sa), (0, s * sa, ca))
@@ -153,25 +165,27 @@ def Shed(tex):
     with a.dens(0.6):
         for s in (1, -1):
             for x in (-3.45, -2.3, -1.15, 0.0, 1.15, 2.3, 3.45):
-                a.box((0.055, 2.92, 0.09), top + slope(s) @ Vector((s * x, 1.45, -0.06)), "wood_weathered", rot=slope(s), bevel=0)
+                a.box((0.055, 2.92, 0.09), top + slope(s) @ Vector((s * x, 1.45, -0.06)), "limewash", rot=slope(s), bevel=0)
     with a.dens(0.8):
         for i, m in enumerate(("tin_roof2", "tin_roof", "tin_roof2", "tin_roof")):
-            with a.part("t%d" % i, top + Vector((-3.0 + 1.0 * i, 0, 0)), slope(1)):
+            with a.part("t%d" % i, top + Vector((1.0 * i, 0, 0)), slope(1)):
+                n0 = len(a.bm.faces)
                 a.tin(1.09, 2.98, (0, 1.49, 0.01 + 0.007 * (i % 2)), m, rows=2, bent=(0.06, 0.0, 0.03, 0.0)[i], pitch=0.156, amp=0.017)
+                a.inner(n0, a.frame.to_3x3() @ Vector((0, 0, -1)), "tin_pale", 0.4)
                 for y in (0.14, 1.45, 2.8):
                     for x in (-0.36, 0.05, 0.4):
                         a.dot((x, y, 0.036 + 0.007 * (i % 2)), r=0.015)
         for i in range(4, 7):
-            a.again("t%d" % ((i * 3 + 1) % 4), top + Vector((-3.0 + i, 0, 0.002 * (i % 3))), slope(1), (-1, 1, 1))
+            a.again("t%d" % ((i * 3 + 1) % 4), top + Vector((-7.0 + i, 0, 0.002 * (i % 3))), slope(1), (-1, 1, 1))
         for i in range(7):
             a.again("t%d" % ((i * 3 + 2) % 4), top + Vector((-3.0 + i, 0, 0.002 * (i % 3))), slope(-1), (1 if i % 3 else -1, 1, 1))
         for s in (1, -1):
             a.box((7.05, 0.24, 0.004), top + slope(s) @ Vector((0, 0.10, 0.045)), "tin_roof2", rot=slope(s), bevel=0)
-    # white trim: corners, gable edge, doorway, window
+    # white trim: corners, gable edge, doorway, the open sides with their sill
     with a.dens(1.1):
         for x in (1, -1):
             for s in (1, -1):
-                a.box((0.14, 0.022, 2.95), (x * (X - 0.045), s * (Y + 0.036), 1.5), "trim", bevel=0.003)
+                a.box((0.14, 0.036, 2.95), (x * (X - 0.045), s * (Y + 0.029), 1.5), "trim", bevel=0.003)
                 a.box((0.022, 0.14, 2.95), (x * (X + 0.036), s * (Y - 0.045), 1.5), "trim", bevel=0.003)
                 a.beam((x * (X + 0.04), s * 0.01, RIDGE - 0.16), (x * (X + 0.04), s * 2.62, RIDGE - 0.16 - S * 2.62), 0.15, 0.024, "trim", up=(1, 0, 0), bevel=0.003)
         for s in (1, -1):
@@ -179,33 +193,33 @@ def Shed(tex):
             a.box((0.13, 0.05, 2.42), (X - 0.02, s * 1.015, 1.25), "wood_weathered", bevel=0.004)
         a.box((0.03, 2.42, 0.15), (X + 0.042, 0, 2.53), "trim", bevel=0.004)
         for s in (1, -1):
-            a.box((0.10, 0.07, 1.18), (s * 0.83, Y + 0.02, 1.60), "trim", bevel=0.004)
-        a.box((1.80, 0.07, 0.10), (0, Y + 0.02, 2.15), "trim", bevel=0.004)
-        a.box((1.86, 0.13, 0.05), (0, Y + 0.05, 1.07), "trim", bevel=0.005)
-        a.box((0.04, 0.035, 1.02), (0, Y + 0.01, 1.60), "trim", bevel=0.002)
-        a.box((1.60, 0.035, 0.04), (0, Y + 0.01, 1.60), "trim", bevel=0.002)
-        with a.part("shut", (1.22, Y + 0.052, 1.60), axes((1, 0, 0), (0, 0, 1), (0, -1, 0)) @ rot4((PI, 0, 0))):
-            for j in range(3):
-                a.box((0.205, 1.08, 0.022), (-0.212 + 0.212 * j, 0, 0), "barn", bevel=0.003)
-            for yy in (-0.36, 0.36):
-                a.box((0.62, 0.10, 0.02), (0, yy, 0.02), "trim", bevel=0.003)
-        a.again("shut", (-1.22, Y + 0.052, 1.60), axes((1, 0, 0), (0, 0, 1), (0, -1, 0)) @ rot4((PI, 0, 0)), (-1, 1, 1))
-    # the two doors stand open
+            a.box((4.70, 0.23, 0.045), (0.76, s * (Y - 0.025), SILL + 0.022), "trim", bevel=0.007, warp=0.003, cuts=2)
+            a.box((4.415, 0.062, 0.17), (0.7775, s * (Y + 0.016), 2.81), "trim", bevel=0.004)
+            a.box((0.14, 0.036, 1.845), (REAR, s * (Y + 0.029), SILL + 0.96), "trim", bevel=0.003)
+            a.box((0.12, 0.036, 1.60), (0.95, s * (Y + 0.029), SILL + 0.838), "trim", bevel=0.003)
+    # the two doors, swung open by 160 degrees: they hang on pins at the jambs and stand along the front wall
     with a.dens(1.15):
-        with a.part("door", (X + 0.45, 1.35, 1.24)):
-            F = rot4((0, 0, 0.42 + PI / 2)) @ axes((1, 0, 0), (0, 0, 1), (0, -1, 0))  # local x across, y up
+        with a.part("door", (X + 0.077, 1.04, 1.24)):  # origin: the pin
+            g = math.radians(20)
+            F = axes((math.sin(g), math.cos(g), 0), (0, 0, 1), (math.cos(g), -math.sin(g), 0)).to_4x4()  # local x from the pin across, y up, z away from the wall
+            out = F.to_3x3() @ Vector((0, 0, 1))
             for j in range(5):
-                a.box((0.188, 2.36, 0.026), F @ Vector((-0.388 + 0.194 * j, 0, 0)), "barn" if j != 3 else "barn2", rot=F, bevel=0.004, warp=0.002)
+                a.box((0.188, 2.36, 0.026), F @ Vector((0.117 + 0.194 * j, 0, 0.03)), "barn" if j != 3 else "barn2", rot=F, bevel=0.004, warp=0.002)
             for sg in (1, -1):
                 for yy in (-0.98, 0.98):
-                    a.box((0.97, 0.14, 0.022), F @ Vector((0, yy, sg * 0.025)), "trim", rot=F, bevel=0.003)
-                p, q = F @ Vector((-0.43, -0.88, sg * 0.025)), F @ Vector((0.43, 0.88, sg * 0.025))
-                a.beam(p, q, 0.13, 0.020, "trim", up=F.to_3x3() @ Vector((0, 0, 1)), bevel=0.003)
-            for yy in (-0.98, 0.98):
-                a.box((0.52, 0.045, 0.008), F @ Vector((-0.22, yy, -0.041)), "iron_rust", rot=F, bevel=0.002)
-                a.cyl(0.018, 0.12, F @ Vector((-0.50, yy, -0.02)), "iron_rust", segs=8)
-            a.tube([F @ Vector(p) for p in ((0.40, -0.12, -0.03), (0.40, -0.12, -0.08), (0.40, 0.08, -0.08), (0.40, 0.08, -0.03))], 0.011, "iron_rust", segs=6)
-        a.again("door", (X + 0.45, -1.35, 1.24), scale=(1, -1, 1))
+                    a.box((0.97, 0.14, 0.022), F @ Vector((0.505, yy, 0.03 + sg * 0.025)), "trim", rot=F, bevel=0.003)
+                p, q = F @ Vector((0.075, -0.88, 0.03 + sg * 0.025)), F @ Vector((0.935, 0.88, 0.03 + sg * 0.025))
+                a.beam(p, q, 0.13, 0.020, "trim", up=out, bevel=0.003)
+            for yy in (-0.98, 0.98):  # the strap runs round the edge of the door to the pin; the pin sits on a plate on the jamb
+                a.box((0.56, 0.05, 0.008), F @ Vector((0.28, yy, -0.010)), "iron_rust", rot=F, bevel=0)
+                a.box((0.54, 0.05, 0.008), F @ Vector((0.28, yy, 0.070)), "iron_rust", rot=F, bevel=0.002)
+                a.box((0.008, 0.05, 0.088), F @ Vector((0.014, yy, 0.030)), "iron_rust", rot=F, bevel=0)
+                a.cyl(0.018, 0.13, (0, 0, yy), "iron_rust", segs=8)
+                a.box((0.008, 0.10, 0.09), (-0.018, 0.03, yy), "iron_rust", bevel=0)
+                for x in (0.08, 0.28, 0.48):
+                    a.dot(F @ Vector((x, yy, 0.0742)), out, r=0.012, mat="steel_dark", h=0.004)
+            a.tube([F @ Vector(p) for p in ((0.91, -0.12, 0.04), (0.91, -0.12, 0.10), (0.91, 0.08, 0.10), (0.91, 0.08, 0.04))], 0.011, "iron_rust", segs=6)
+        a.again("door", (X + 0.077, -1.04, 1.24), scale=(1, -1, 1))
     # lamp over the doorway, horseshoe
     with a.dens(1.6):
         a.tube([(X + 0.04, 0, 2.84), (X + 0.20, 0, 2.90), (X + 0.26, 0, 2.84), (X + 0.26, 0, 2.78)], 0.012, "iron_rust", segs=6, smooth_path=2)
@@ -220,10 +234,10 @@ def Shed(tex):
         yg = -(Y + 0.60)
         zg = RIDGE - 0.10 - S * (Y + 0.60)
         a.shell(lambda u, v: (-3.45 + 6.95 * u, yg + 0.055 * math.cos(PI + PI * v), zg - 0.055 * math.sin(PI * v) - 0.04 * u), 3, 5, 0.003, "tin_roof")
-        a.tube([(2.95, yg, zg - 0.08), (2.95, yg, zg - 0.22), (2.85, -2.45, zg - 0.62), (2.85, -2.42, 1.35), (2.72, -2.55, 1.12), (2.66, -2.58, 1.02)], 0.035, "tin_roof", segs=8, smooth_path=2)
+        a.tube([(3.03, yg, zg - 0.08), (3.03, yg, zg - 0.22), (3.03, -2.45, zg - 0.62), (3.03, -2.42, 1.40), (2.86, -2.52, 1.13), (2.76, -2.58, 1.02)], 0.035, "tin_roof", segs=8, smooth_path=2)
         for z in (1.5, 2.0):
-            a.box((0.10, 0.03, 0.03), (2.85, -2.375, z), "iron_rust", bevel=0.002)
-            a.box((0.02, 0.17, 0.02), (2.85, -2.31, z), "iron_rust", bevel=0)
+            a.box((0.10, 0.03, 0.03), (3.03, -2.375, z), "iron_rust", bevel=0.002)
+            a.box((0.02, 0.17, 0.02), (3.03, -2.31, z), "iron_rust", bevel=0)
     # inside: bench, sacks, crate, tools on the far wall
     with a.dens(1.1):
         for j in range(4):
@@ -242,8 +256,8 @@ def Shed(tex):
             for j in range(11):
                 a.lump(0.055, (0.26 * math.cos(j * 2.4) * (j / 11) ** 0.5, 0.2 * math.sin(j * 2.4) * (j / 11) ** 0.5, 0.49 - 0.06 * (j / 11)), "potato", (1.3, 1, 0.9), sub=0, smooth=True, rough=0.15)
     with a.dens(1.3):
-        for j, r in enumerate((0.10, -0.06, 0.05)):  # rake, fork, hoe lean on the side walls
-            base = Matrix.Translation((-0.4 - 0.45 * j, Y - 0.32 if j < 2 else -Y + 0.32, 0.05)) @ rot4((-0.10 if j < 2 else 0.10, r, 0))
+        for j, r in enumerate((0.10, -0.06, 0.05)):  # rake, fork, hoe lean on the sills
+            base = Matrix.Translation((-0.4 - 0.45 * j, Y - 0.32 if j < 2 else -Y + 0.32, 0.043)) @ rot4((-0.152 if j < 2 else 0.152, r, 0))
             with a.at(base.translation, base.to_3x3()):
                 a.limb((0, 0, 0.0), (0, 0, 1.62), 0.016, 0.018, "wood_pale", wob=0.004, n=2, segs=6)
                 if j == 0:
@@ -269,6 +283,8 @@ def Shed(tex):
     look("Farm_Shed_front", (8.2, 1.8, 1.7), (1.5, 0.2, 1.9), 26)
     look("Farm_Shed_in", (2.7, 0.7, 1.7), (-2.4, -0.1, 1.1), 18)
     look("Farm_Shed_side", (2.0, 7.6, 1.8), (-0.4, 1.5, 1.9), 26)
+    look("Farm_Shed_out", (-2.0, 0.5, 1.7), (2.6, -0.3, 1.5), 18)
+    look("Farm_Shed_hinge", (5.2, 0.6, 1.9), (3.2, 1.5, 1.4), 24)
 
 
 def bale(a, L, W, H, mat, seed):
