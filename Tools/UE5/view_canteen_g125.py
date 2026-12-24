@@ -12,7 +12,10 @@ import unreal
 
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 V, R, RL, M = unreal.Vector, unreal.Rotator, unreal.RenderingLibrary, unreal.MathLibrary
-SPOT = (10640.0, -17400.0, 441.0)                                                  # ADormCanteen::Spot
+import re
+_row = re.search(r'^Canteen,"\(X=([-\d.]+),Y=([-\d.]+),Z=([-\d.]+)\)",([-\d.]+)', open(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()) + "Content/Data/DT_DormLayout.csv", encoding="utf-8").read(), re.M)
+SPOT, YAW = tuple(float(_row.group(i)) for i in (1, 2, 3)), float(_row.group(4))      # where the users have put it (G-129)
+PLACE = unreal.Transform(V(*SPOT), R(yaw=YAW))
 DIR = "/Game/Art/DormIsland/Canteen/"
 unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
@@ -48,7 +51,7 @@ def light(night):
 
 
 def aim(at, to, fov):
-    at, to = [V(*[s + d for s, d in zip(SPOT, p)]) for p in (at, to)]
+    at, to = [PLACE.transform_location(V(*p)) for p in (at, to)]
     cap.set_actor_location_and_rotation(at, M.find_look_at_rotation(at, to), False, False)
     c.fov_angle = fov
 
@@ -64,14 +67,30 @@ def shot(name, at, to, fov):
 
 
 def canteen():
-    return A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.DormCanteen"), V(*SPOT), R())
+    return A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.DormCanteen"), V(*SPOT), R(yaw=YAW))
 
 
 def clip(n):
     return unreal.load_asset("/Game/Art/Characters/G50/Anim_Trader_Canteen_" + n)
 
 
+def around():
+    """What of the map stands where the hut is, and the ground below it"""
+    kinds = [unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY1, unreal.ObjectTypeQuery.OBJECT_TYPE_QUERY2]
+    hit = unreal.SystemLibrary.box_overlap_components(world, PLACE.transform_location(V(-10, 0, 150)), V(215, 135, 125) if abs(YAW) % 180 > 45 else V(135, 215, 125), kinds, None, [])
+    for h in hit or []:
+        say("in the way: %s %s" % (h.get_owner().get_actor_label(), h.get_name()))
+    low = []
+    for x in (-120, -60, 0, 60, 130, 220):
+        for y in (-200, -100, 0, 100, 200):
+            at = PLACE.transform_location(V(x, y, 0))
+            r = unreal.SystemLibrary.line_trace_single(world, at + V(0, 0, 60), at - V(0, 0, 200), unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [], unreal.DrawDebugTrace.NONE, True)
+            low.append("%.1f" % (r.to_tuple()[4].z - SPOT[2]) if r else "none")
+    say("ground against the hut's floor: " + " ".join(low))
+
+
 def pictures():
+    around()
     hut = canteen()
     walk = unreal.load_asset("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk")
     # name, night, shutter, at the chain, clip, seconds into it, what he hands over, eye, looks at, fov

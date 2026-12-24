@@ -3460,11 +3460,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Sabah kepengi açar, akşam indirir. Kapalıyken satış yok; sunucu da satmaz. Sonradan giren de doğru hâli görür.
     4. Haritaya yeni ışık eklenmez.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde kantin gündüz açık, gece kapalı hâliyle düzgün; havada ya da gömülü parça yok.
-    - [ ] Motor resminde görevli tezgâhın arkasında, hiçbir ürünü kapatmıyor.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde kantin gündüz açık, gece kapalı hâliyle düzgün; havada ya da gömülü parça yok.
+    - [x] Motor resminde görevli tezgâhın arkasında, hiçbir ürünü kapatmıyor.
     - [ ] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi; kullanıcı oyunda görecek. Kare süresi (1080p) kantinsiz 5,9 / 6,2 / 8,3 ms, yeni kantinle 6,3 / 6,7 / 8,5 ms (müşteri, ön, avlu); eski kantinle ölçüm yapılamadı. Eski `SM_DormCanteen`, `SM_DormCanteen_Stock` ve `SM_Canteen_Cigarette` artık kullanılmıyor, silinmedi. Resimler: `docs/img/g125`.
 - [ ] **G-126** Sigara içme: paketten çıkar, yak, çek, üfle — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Player/COMP_Smoking.*`, `Activities/DormCanteen.*`, `Player/COMP_PrisonerTools.*`, `Animation/ABP_Prisoner.cpp`, `Content/Data/DT_Canteen`, yeni G-126 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "sigara içme mekaniği ekle oyuna." Şimdi kantinden tek sigara alınıyor, üç tıkla bitiyor; yakma, çekme ve üfleme yok.
@@ -3474,9 +3475,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Sigara yandıkça kısalır, izmariti yere atılır. Paket ve sigara yere bırakılabilir, başkası alabilir.
     4. Diğer oyuncular eli, ucun parlamasını ve dumanı görür. Süreyi, sayıyı ve etkiyi sunucu tutar. Yeni ışık yok.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi; sesler dinlenmedi. Kullanıcı oyunda görecek. Resimler: `docs/img/g126`.
 - [ ] **G-127** Akşam düzeni kotaya bağlansın: kota dolduysa avlu serbest, dolmadıysa koğuş kilitli ve avluda bir gardiyan — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-127-aksam-duzeni
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormMainDoor.*`, `AI_And_Events/DormBridgeGate.*`, `AI_And_Events/RYGuardDirectorSubsystem.cpp`, `Core/GM_PrisonIsland.cpp`, `Core/GS_IslandState.h`.
   - **Sorun:** (2026-12-24, kullanıcı) "günlük kota dolarsa akşamları sadece köprü kapısı kapanacak, mahkumlar avluda serbestçe gezebilecek, gardiyan nöbet tutmayacak. kota dolmazsa o akşam koğuşun kapısı da kapanacak ve avluda bir tane gardiyan nöbet tutacak." Şimdi her gece iki kapı da kilitleniyor ve gardiyan her gece avluda geziyor.
