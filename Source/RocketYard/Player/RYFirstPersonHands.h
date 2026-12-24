@@ -82,9 +82,9 @@ public:
 	void HoldInFist(const FTransform& InView);
 
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
-	 *  it never delays or decides anything. */
+	 *  it never delays or decides anything. OnlySide: 0 = the left hand, 1 = the right one; below 0 it takes the free one */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
-	void PlayGesture(ERYHandGesture Gesture, FVector WorldTarget);
+	void PlayGesture(ERYHandGesture Gesture, FVector WorldTarget, int32 OnlySide = -1);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Hands")
 	bool IsGesturing() const { return Hands[0].Gesture != ERYHandGesture::None || Hands[1].Gesture != ERYHandGesture::None; }

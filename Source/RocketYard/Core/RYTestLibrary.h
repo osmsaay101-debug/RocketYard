@@ -116,7 +116,7 @@ public:
 
 	/**
 	 * G-61: a real prisoner's body with something in its hands, as the others see it (for pictures). What: a row of DT_CaveOddities,
-	 * "Ball" (Mesh), "Fish", "Pick", "Axe", "Rod", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
+	 * "Ball" (Mesh), "Weight0".."Weight10" (G-124), "Fish", "Pick", "Axe", "Rod", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
 	 * Speed walks him on the spot; Pitch is where he looks. Returns the palms' distance from the thing's middle: left, right (cm, the body's forward/right/up).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

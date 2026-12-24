@@ -37,6 +37,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Core/RYUseKeys.h"
+#include "Props/GymWeight.h"
 #include "Props/SportsBall.h"
 
 void URYTestLibrary::ClickLater(UButton* Button)
@@ -538,6 +539,10 @@ TArray<FVector> URYTestLibrary::PoseCarrierForTest(ACH_Prisoner* Prisoner, USkel
 			Ball->BallMesh = Mesh;
 			Ball->FinishSpawning(FTransform(At));
 			Thing = Ball;
+		}
+		else if (FString Weight = What.ToString(); Weight.RemoveFromStart(TEXT("Weight"))) // G-124: Weight0 .. Weight10, a line of the table in GymWeight.cpp
+		{
+			Thing = AGymWeight::SpawnOne(World, FCString::Atoi(*Weight), FTransform(At));
 		}
 		else if (What == TEXT("LootStone") || What == TEXT("LootFind"))
 		{

@@ -52,6 +52,9 @@ public:
 	/** G-95: server; a kick at the ball. False = too tired */
 	bool TryConsumeKick();
 
+	/** G-124: for anything else that takes strength; on the server, and foreseen on his own machine. False = too tired, nothing is taken */
+	bool TryExert(float Cost);
+
 	void RefillFull();
 
 	/** G-100: server; a drink gives some energy back */

@@ -4,6 +4,7 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
+#include "Activities/GymStation.h"
 #include "Escape/RocketChair.h"
 
 #include "Player/CH_Prisoner.h"
@@ -769,6 +770,10 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	{
 		return; // G-52: a find in the hands, or the golden toilet
 	}
+	if (Prisoner()->GetInteractionComponent()->HandleGymPress())
+	{
+		return; // G-124: a repetition, a punch, a weight in the hands
+	}
 	if (AClubStage::HandleClick(Prisoner()))
 	{
 		return; // G-100: a sip
@@ -831,6 +836,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
 	Prisoner()->GetInteractionComponent()->HandleBallRelease(); // G-113
+	Prisoner()->GetInteractionComponent()->HandleGymRelease(); // G-124
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(false);
@@ -1199,6 +1205,10 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	if (NewSlot != 0 && AClubStage::SatOn(Prisoner()))
 	{
 		return; // G-100: nor on the club ship's sofas
+	}
+	if (NewSlot != 0 && AGymStation::SatOn(Prisoner()))
+	{
+		return; // G-124: both hands are on the bar
 	}
 	if (const UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(NewSlot))
 	{
@@ -1696,7 +1706,8 @@ FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Second
 			Me->Controller = World->SpawnActor<AAIController>(); // not possessed: only the view is needed
 			Me->Controller->SetFlags(RF_Transient);
 		}
-		Me->FirstPersonCamera->SetRelativeLocation(ATuktuk::GetSeatEye() + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+		const AGymStation* Gym = AGymStation::SatOn(Me);
+		Me->FirstPersonCamera->SetRelativeLocation((Gym ? Gym->GetSeatEye() : ATuktuk::GetSeatEye()) + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 		if (Look)
 		{
 			Me->FirstPersonHands->SetHandMesh(Look);

@@ -3,6 +3,7 @@
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
+#include "Activities/GymStation.h"
 #include "Activities/SeatedGameTable.h"
 #include "Escape/RocketChair.h"
 #include "Player/RYPrisonerMovementComponent.h"
@@ -344,6 +345,20 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : GameTable ? GameTable->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
+		const AGymStation* Gym = AGymStation::SatOn(this); // G-124
+		if (Gym && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		{
+			// With the hands on the bar, not behind them: only the way from where he stood is blended away
+			bDormEye = true;
+			const FVector Eye = Gym->GetSeatEye() - SeatSpot;
+			if (!bGymEye)
+			{
+				GymEyeOff = FirstPersonCamera->GetRelativeLocation() - Eye;
+			}
+			GymEyeOff *= FMath::Exp(-7.f * DeltaSeconds);
+			FirstPersonCamera->SetRelativeLocation(Eye + GymEyeOff);
+		}
+		bGymEye = Gym != nullptr;
 	}
 	else if (bSeatApplied)
 	{
@@ -359,9 +374,9 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && !AGymStation::SatOn(this) && TaseCameraAlpha < 0.01f)
 	{
-		bDormEye = false;
+		bDormEye = bGymEye = false;
 		if (FirstPersonCamera)
 		{
 			FirstPersonCamera->SetRelativeLocation(FVector(0.f, 0.f, 64.f));
@@ -450,9 +465,9 @@ void ACH_Prisoner::Jump()
 		InteractionComponent->Server_LeaveTuktuk(); // G-79
 		return;
 	}
-	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this))
+	if (ADormFixture::SatOn(this) || ARocketChair::SatOn(this) || AClubStage::SatOn(this) || AGymStation::SatOn(this))
 	{
-		InteractionComponent->Server_LeaveDormSeat(); // G-47, G-53, G-100
+		InteractionComponent->Server_LeaveDormSeat(); // G-47, G-53, G-100, G-124
 		return;
 	}
 	if (IsAdminFlying() || bIsTased)
@@ -1094,6 +1109,10 @@ void ACH_Prisoner::ApplySeatState()
 				else if (const ASeatedGameTable* GameTable = Cast<ASeatedGameTable>(Seat->GetOwner()))
 				{
 					View.Pitch += GameTable->GetSeatViewPitch(); // G-08, G-109: down to the table
+				}
+				else if (const AGymStation* Gym = Cast<AGymStation>(Seat->GetOwner()))
+				{
+					View.Pitch += Gym->GetSeatViewPitch(); // G-124
 				}
 				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);

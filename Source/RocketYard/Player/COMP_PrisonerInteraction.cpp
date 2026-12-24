@@ -19,6 +19,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Player/RYImpactCameraShake.h"
+#include "Props/GymWeight.h"
 #include "Props/SportsBall.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
@@ -26,6 +27,8 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
+#include "Activities/GymBag.h"
+#include "Activities/GymStation.h"
 #include "Activities/SeatedGameTable.h"
 #include "TimerManager.h"
 #include "Misc/PackageName.h"
@@ -57,6 +60,10 @@ UCOMP_PrisonerInteraction::UCOMP_PrisonerInteraction()
 	PressAnim = ReachClips[2];
 	PullAnim = ReachClips[3];
 	GiveAnim = ReachClips[4];
+	static UAnimSequence* const GymClips[] = { FindReachClip(TEXT("Gym_PunchR")), FindReachClip(TEXT("Gym_PunchL")), FindReachClip(TEXT("Gym_Curl")) }; // G-124
+	PunchRightAnim = GymClips[0];
+	PunchLeftAnim = GymClips[1];
+	CurlAnim = GymClips[2];
 }
 
 ACH_Prisoner* UCOMP_PrisonerInteraction::Prisoner() const
@@ -139,7 +146,7 @@ bool UCOMP_PrisonerInteraction::FindUse(ERYUse& OutUse) const
 	{
 		return true;
 	}
-	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P))
+	if (ABrakeCart::RiddenBy(P) || ATuktuk::RiddenBy(P) || ARocketChair::SatOn(P) || ADormFixture::SatOn(P) || AClubStage::SatOn(P) || AGymStation::SatOn(P))
 	{
 		OutUse = ERYUse::Ride;
 		return true;
@@ -256,6 +263,10 @@ void UCOMP_PrisonerInteraction::Server_LeaveDormSeat_Implementation()
 	else if (AClubStage* Club = AClubStage::SatOn(Prisoner()); Club && !Prisoner()->bIsTased)
 	{
 		Club->StandUp(Prisoner()); // G-100
+	}
+	else if (AGymStation* Gym = AGymStation::SatOn(Prisoner()); Gym && !Prisoner()->bIsTased)
+	{
+		Gym->StandUp(Prisoner()); // G-124
 	}
 }
 
@@ -477,6 +488,147 @@ FText UCOMP_PrisonerInteraction::GetBallPrompt() const
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
+// G-124: the gym of the dorm yard
+
+bool UCOMP_PrisonerInteraction::HandleGymPress()
+{
+	GymPressTime = -1.0;
+	ACH_Prisoner* P = Prisoner();
+	if (AGymStation::HandleClick(P))
+	{
+		return true;
+	}
+	if (AGymWeight::CarriedBy(P))
+	{
+		if (CanPlayBall() && !IsWindowOpen())
+		{
+			GymPressTime = GetWorld()->GetTimeSeconds();
+		}
+		return true;
+	}
+	return !IsWindowOpen() && AGymBag::HandleClick(P);
+}
+
+void UCOMP_PrisonerInteraction::HandleGymRelease()
+{
+	ACH_Prisoner* P = Prisoner();
+	AGymWeight* Weight = GymPressTime >= 0.0 ? AGymWeight::CarriedBy(P) : nullptr;
+	const float Held = static_cast<float>(GetWorld()->GetTimeSeconds() - GymPressTime);
+	const float Charge = GetGymCharge();
+	GymPressTime = -1.0;
+	if (!Weight || !CanPlayBall() || IsWindowOpen())
+	{
+		return; // opening a window lets go of every key: that is no throw
+	}
+	if (Held >= WeightTapTime)
+	{
+		Server_ThrowWeight(Charge);
+		if (P->FirstPersonHands)
+		{
+			P->FirstPersonHands->PlayGesture(ERYHandGesture::Throw, FVector::ZeroVector, Weight->IsDumbbell() ? FRYHandRig::Right : INDEX_NONE);
+		}
+		return;
+	}
+	UCOMP_Stamina* Energy = P->GetStaminaComponent();
+	if (!Weight->IsDumbbell() || Weight->IsCurling() || (Energy && !Energy->CanSwing()))
+	{
+		return;
+	}
+	if (Energy && !P->HasAuthority())
+	{
+		Energy->TryExert(Weight->CurlEnergy); // foreseen as with a tool swing
+	}
+	Weight->ShowCurl();
+	Server_CurlWeight();
+}
+
+float UCOMP_PrisonerInteraction::GetGymCharge() const
+{
+	if (GymPressTime < 0.0 || !AGymWeight::CarriedBy(Prisoner()))
+	{
+		return 0.f;
+	}
+	return FMath::Clamp((static_cast<float>(GetWorld()->GetTimeSeconds() - GymPressTime) - WeightTapTime) / FMath::Max(0.1f, WeightChargeTime), 0.f, 1.f);
+}
+
+FText UCOMP_PrisonerInteraction::GetGymPrompt() const
+{
+	const AGymWeight* Weight = AGymWeight::CarriedBy(Prisoner());
+	if (!Weight)
+	{
+		return AGymBag::HandsPrompt(Prisoner());
+	}
+	if (!CanPlayBall())
+	{
+		return FText::GetEmpty();
+	}
+	return FText::FromString(GetGymCharge() > 0.f ? TEXT("[Sol Tik] Birak ve At")
+		: Weight->IsDumbbell() ? TEXT("[Sol Tik] Dambil Kaldir   -   Basili Tut: At") : TEXT("[Sol Tik] Basili Tut: At"));
+}
+
+void UCOMP_PrisonerInteraction::Server_GymPunch_Implementation(bool bLeft)
+{
+	// Who: the owner, on his feet with empty hands (AGymBag::InFrontOf) and energy left. How far: the server's own trace, now and again
+	// when the fist lands. How often: PunchCooldown. The client says only which fist, that changes nothing but the picture.
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextPunchTime)
+	{
+		return;
+	}
+	NextPunchTime = Now + GetDefault<AGymBag>()->PunchCooldown * 0.9;
+	AGymBag::ServerPunch(Prisoner(), bLeft);
+}
+
+void UCOMP_PrisonerInteraction::Server_GymRep_Implementation()
+{
+	// Who, how far and how often: AGymStation::ServerRep - only from his own station, one repetition at a time
+	if (AGymStation* Gym = AGymStation::SatOn(Prisoner()))
+	{
+		Gym->ServerRep(Prisoner());
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_CurlWeight_Implementation()
+{
+	// Who: only with a dumbbell in his own hand, on his feet, with energy left. How far: it is in his hand. How often: CurlSeconds
+	if (AGymWeight* Weight = AGymWeight::DumbbellOf(Prisoner()); Weight && CanPlayBall() && Weight->ServerCurl(Prisoner()))
+	{
+		Multicast_PlayGymAnim(ERYGymMove::Curl);
+	}
+}
+
+void UCOMP_PrisonerInteraction::Server_ThrowWeight_Implementation(float Charge)
+{
+	// Who: only what is in his own hands, on his feet. How far: it leaves from there. How often: it is gone afterwards; the charge
+	// can be no longer than he has had it, and without energy it only falls before his feet
+	AGymWeight* Weight = AGymWeight::CarriedBy(Prisoner());
+	if (!Weight || !FMath::IsFinite(Charge) || !CanPlayBall())
+	{
+		return;
+	}
+	const float Most = (static_cast<float>(GetWorld()->GetTimeSeconds() - Weight->GetHeldSince()) - WeightTapTime) / FMath::Max(0.1f, WeightChargeTime) + 0.1f;
+	Charge = FMath::Clamp(FMath::Min(Charge, Most), 0.f, 1.f);
+	UCOMP_Stamina* Energy = Prisoner()->GetStaminaComponent();
+	if (Energy && !Energy->TryExert(Weight->ThrowEnergy * (0.35f + 0.65f * Charge)))
+	{
+		Charge = 0.f;
+	}
+	Multicast_PlayGymAnim(ERYGymMove::Throw);
+	Weight->Throw(Prisoner(), Charge);
+}
+
+void UCOMP_PrisonerInteraction::Multicast_PlayGymAnim_Implementation(ERYGymMove Move)
+{
+	switch (Move)
+	{
+	case ERYGymMove::PunchRight: Prisoner()->PlayOneShot(PunchRightAnim ? PunchRightAnim : ShoveAnim); break;
+	case ERYGymMove::PunchLeft:  Prisoner()->PlayOneShot(PunchLeftAnim ? PunchLeftAnim : ShoveAnim); break;
+	case ERYGymMove::Curl:       Prisoner()->PlayOneShot(CurlAnim); break;
+	case ERYGymMove::Throw:      Prisoner()->PlayOneShot(BallThrowAnim ? BallThrowAnim : ShoveAnim, 1.6f); break;
+	}
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
 // G-52: absurd finds
 
 bool UCOMP_PrisonerInteraction::HandleOddityPress()
@@ -682,6 +834,12 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	if (AClubStage* Club = AClubStage::SatOn(Prisoner()))
 	{
 		Club->StandUp(Prisoner()); // G-100
+		return;
+	}
+
+	if (AGymStation* Gym = AGymStation::SatOn(Prisoner()))
+	{
+		Gym->StandUp(Prisoner()); // G-124
 		return;
 	}
 
