@@ -22,11 +22,7 @@ try {
 
     # the engine this project uses
     $Version = (Get-Content $Project -Raw | ConvertFrom-Json).EngineAssociation
-    $Dat = Join-Path $env:ProgramData 'Epic\UnrealEngineLauncher\LauncherInstalled.dat'
-    $Places = @()
-    if (Test-Path $Dat) { $Places += (Get-Content $Dat -Raw | ConvertFrom-Json).InstallationList | Where-Object { $_.AppName -eq "UE_$Version" } | ForEach-Object { $_.InstallLocation } }
-    $Key = "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Version"
-    if (Test-Path $Key) { $Places += (Get-ItemProperty $Key).InstalledDirectory }
+    $Places = @((Get-ItemProperty 'HKCU:\Software\Epic Games\Unreal Engine\Builds' -ErrorAction SilentlyContinue).$Version, (Get-ItemProperty "HKLM:\SOFTWARE\EpicGames\Unreal Engine\$Version" -ErrorAction SilentlyContinue).InstalledDirectory)
     $Unreal = $Places | Where-Object { $_ } | ForEach-Object { Join-Path $_ 'Engine\Binaries\Win64\UnrealEditor-Cmd.exe' } | Where-Object { Test-Path $_ } | Select-Object -First 1
     if (-not $Unreal) { Stop-With "Uygulanmadı: Unreal $Version bulunamadı." }
 
