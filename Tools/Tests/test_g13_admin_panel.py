@@ -1,5 +1,5 @@
 # G-13 - F10 admin panel: every label is readable (text, size, colour, on screen), and the
-# "all items, unlimited" cheat. Host only: the panel opens for the host (player 0).
+# "all items, unlimited" cheat, on the host. What the guest does with the panel: test_g104_menu_everyone.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -83,10 +83,10 @@ def host_in_client():
 
 
 def cheat_label(p):
-    """Label TextBlock of Btn_Cheat6 (by name, else the button's first child)."""
-    lbl = T.widget(0, "Btn_Cheat6_Label", p)
+    """Label TextBlock of Btn_Cheat0 (by name, else the button's first child)."""
+    lbl = T.widget(0, "Btn_Cheat0_Label", p)
     if not lbl:
-        b = T.widget(0, "Btn_Cheat6", p)
+        b = T.widget(0, "Btn_Cheat0", p)
         c = b.get_child_at(0) if b else None
         lbl = c if isinstance(c, unreal.TextBlock) else None
     return lbl
@@ -112,13 +112,13 @@ def furnace_interact(delay=0.0):
 def c_cheat_button():
     p = panel(0)
     S["panel"] = p
-    btn = T.widget(0, "Btn_Cheat6", p) if p else None
-    T.check("the panel has the 'all items, unlimited' button (Btn_Cheat6)", btn is not None)
+    btn = T.widget(0, "Btn_Cheat0", p) if p else None
+    T.check("the panel has the 'all items, unlimited' button (Btn_Cheat0)", btn is not None)
     lbl = cheat_label(p) if p else None
     font = lbl.get_editor_property("font").get_editor_property("font_object") if lbl else None
-    T.check("Btn_Cheat6 label has a font", font is not None, font.get_name() if font else "-")
+    T.check("Btn_Cheat0 label has a font", font is not None, font.get_name() if font else "-")
     txt = str(lbl.get_text()) if lbl else None
-    T.check("Btn_Cheat6 reads '%s: KAPALI' before the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": KAPALI", repr(txt))
+    T.check("Btn_Cheat0 reads '%s: KAPALI' before the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": KAPALI", repr(txt))
     T.shot(0, "admin_panel_items_off")
 
 
@@ -134,10 +134,10 @@ def c_before_cheat():
 def s_click_cheat():
     p = S.get("panel")
     if not p:
-        T.check("click Btn_Cheat6", False, "no admin panel")
+        T.check("click Btn_Cheat0", False, "no admin panel")
         return
-    T.press(0, "Btn_Cheat6", p)
-    T.log("Btn_Cheat6 clicked")
+    T.press(0, "Btn_Cheat0", p)
+    T.log("Btn_Cheat0 clicked")
 
 
 def c_cheat_on():
@@ -153,7 +153,7 @@ def c_cheat_on():
     p = S.get("panel")
     lbl = cheat_label(p) if p else None
     txt = str(lbl.get_text()) if lbl else None
-    T.check("Btn_Cheat6 reads '%s: ACIK' after the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": ACIK", repr(txt))
+    T.check("Btn_Cheat0 reads '%s: ACIK' after the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": ACIK", repr(txt))
     T.shot(0, "admin_panel_items_on")
 
 
@@ -164,7 +164,7 @@ def s_prepare_furnace():
     if not found:
         S["furnace"] = None
         return
-    here = T.pawn(0).get_actor_location()
+    here = S["home"] = T.pawn(0).get_actor_location()
     f = min(found, key=lambda a: (a.get_actor_location() - here).length())
     S["furnace"] = f
     # G-15: the furnace [E] now needs the user within 350 cm (server check), so the host stands at its mouth
@@ -207,6 +207,16 @@ def c_furnace_with_cheat():
             "queued %d -> %d, ready %d -> %d" % (S["q0"], q, S["r0"], r))
 
 
+def s_back():
+    """At the furnace he is too far away for the client's world to have him."""
+    T.pawn(0).set_actor_location(S["home"], False, True)
+
+
+def c_off_in_client():
+    hc = host_in_client()
+    T.check("cheat off: the client's world sees it off too", hc is not None and not stash(hc).has_infinite_items(), hc.get_name() if hc else "host not found in client world")
+
+
 def furnace_idle():
     f = furnace()
     return f is None or furnace_state(f)[0] == 0
@@ -220,8 +230,6 @@ def s_cheat_off():
 def c_cheat_off():
     st = stash(T.pawn(0))
     T.check("cheat off: the host's server stash has no infinite items", not st.has_infinite_items())
-    hc = host_in_client()
-    T.check("cheat off: the client's world sees it off too", hc is not None and stash(hc) is not None and not stash(hc).has_infinite_items())
     ore = st.count_item(False, "IronOre")
     T.check("cheat off: IronOre count is the real count again", ore == S.get("ore0"), "%d (before %s)" % (ore, S.get("ore0")))
     f = furnace()
@@ -247,16 +255,6 @@ def c_furnace_no_ore():
         T.check("cheat off, no ore: the basket did not change", now == S["basket1"], "before %s after %s" % (S["basket1"], now))
 
 
-def s_client_toggle():
-    T.pc(1).toggle_admin_panel()
-
-
-def c_client_no_panel():
-    w = T.pc(1).get_top_window()
-    T.check("the client cannot open the admin panel (F10 shows only a toast)", panel(1) is None,
-            "top window: %s" % (w.get_class().get_name() if w else None))
-
-
 steps = [
     (2.0, open_panel),
     (1.5, dump),
@@ -271,8 +269,8 @@ steps = [
     (0.5, s_cheat_off),
     (1.0, c_cheat_off),
     (1.0, c_furnace_no_ore),
-    (0.5, s_client_toggle),
-    (1.0, c_client_no_panel),
+    (0.2, s_back),
+    (2.0, c_off_in_client),
 ]
 
 T.run("g13_admin_panel", steps)

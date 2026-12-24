@@ -14,6 +14,7 @@ class APrisonMiniGameActor;
  * on the server instead of being sent. CallLater runs the call on a later world tick, outside that
  * guard, so the test exercises the same network path as real input. Does nothing in Shipping builds.
  */
+class UButton;
 class UUserWidget;
 class UWidget;
 class APC_PrisonerController;
@@ -42,6 +43,10 @@ public:
 	 *  A real key press through Slate is not used: in PIE the editor takes ESC to stop the session. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static void PressKeyOn(UUserWidget* Target, FName KeyName);
+
+	/** G-104, next tick: clicks the button. A guest's click then goes to the server as from his mouse */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static void ClickLater(UButton* Button);
 
 	/** Server, next tick: offers Player a contraband find (the choice prompt the game shows after a dig) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

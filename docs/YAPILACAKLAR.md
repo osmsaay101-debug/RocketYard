@@ -2018,6 +2018,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] 2 oyunculu PIE: host tuşa basınca roket sunucuda ve istemcide bitmiş görünüyor, GameState %100; istemcinin isteği reddediliyor.
     - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
+  - 2026-12-24 (G-104): menü herkese açıldı, misafirin isteği artık reddedilmiyor. Test bugünkü rokete (G-53) göre yenilendi ve 11/11 geçti.
   - ⚠️ Kısmen: `test_g16_admin_rocket` ilk sürümde 12/12 geçti; agy düzeltmelerinden (parça temizliği, bildirim, panel düzeni) sonra test ve regresyon kullanıcının isteğiyle çalıştırılmadı, kullanıcı oyunda test edecek.
 
 - [x] **G-17** Bilek güreşi iki oyunculu platform: NPC yok, iki oyuncu masanın iki yanında karşılıklı — ✅ 2026-12-18 · Kişi 3 · 25adb42 · PR #77
@@ -3153,9 +3154,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. "Zamanı durdur" tuşu misafirde de doğru hâli gösterir.
     4. Konsoldaki `K2_*` deneme komutları host'ta kalır (F1-07).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
+    - [x] Derleme geçiyor.
+    - [x] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik testler geçti: `test_g104_menu_everyone` 20/20, `test_g16_admin_rocket` 11/11, `test_g13_admin_panel` 23/23.
+  - **Bilinmesi gereken:** `Sonraki faz`, `Zamanı durdur` ve `Roketi kur` herkesi etkiler, artık her misafir de basabilir. Menü paketlenmiş oyunda da var; mağaza sürümünden önce açık kalıp kalmayacağına karar verilmeli.
 
 - [ ] **G-105** Geliştirme tezgâhı x-ray binasının önünde; kotanın teslim edildiği yer baştan ve ayrıntılı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-105-tezgah-kota
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `WorkStations/ToolBench.*`, `WorkStations/DailyCave.*`, `WorkStations/QuotaDropoffActor.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Props/Gameplay`, `Tools/Blender`.
