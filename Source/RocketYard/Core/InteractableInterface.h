@@ -26,6 +26,8 @@ enum class ERYHandGesture : uint8
 	Give,
 	/** lets go of a ball */
 	Throw,
+	/** G-124: a fist against the punch bag */
+	Punch,
 	/** the hand stays where it is (sitting down, a wall that wants a tool) */
 	None
 };

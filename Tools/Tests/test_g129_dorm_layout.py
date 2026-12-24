@@ -72,6 +72,10 @@ def c_map():
         q = LAY[key] if key else LAY["gym"]["mat"]
         a = [a for m, a in meshes if m == name]
         T.check("%s stands where the editor has it" % name, len(a) == 1 and off(a[0], q["x"], q["y"]) < 3)
+    for k in (0, 1):
+        q = LAY["gym"]["mat"]
+        far = [round(off(a, q["x"], q["y"])) for c in (unreal.GymStation, unreal.GymBag) for a in T.actors(k, c)]
+        T.check("the gym's equipment went with its mat (%s)" % T.side(k), len(far) > 3 and max(far) < 420, str(far))
     like = {t["id"]: t for t in BASE["things"]}
     miss = []
     for k, q in LAY["things"].items():
