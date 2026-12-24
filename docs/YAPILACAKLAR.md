@@ -3197,6 +3197,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi: kumar gemisi ikinci gece yanaşıyor.
 
+- [ ] **G-108** Esrarkeş'in adı Hippi oldu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-107-kumar-gemisi-sikligi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_NightBoats.*`, `AI_And_Events/PirateBoatBase.cpp`, `Core/GM_PrisonIsland.cpp`, `docs/GDD.md`, `docs/DIKEY_DILIM.md`.
+  - **Sorun:** (2026-12-24, kullanıcı) "esrarkeşin adını hippi yap".
+  - **Yapılacak:** Ekranda görünen ad "Hippi Teknesi" olsun. Koddaki kimlik (`Stoner`) ve dosya adları aynı kalır; kayıtlar bozulmaz. Eski test raporları ve bitmiş maddeler değişmez.
+  - **Bitti sayılır:**
+    - [ ] Oyunun yazılarında "Esrarkeş" kalmadı; gecenin teknesi "Hippi Teknesi" diye yazılıyor (`RocketYard.NightBoats`).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99

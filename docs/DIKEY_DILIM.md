@@ -174,7 +174,7 @@
 ## Adım 7 — Gece gemisi: satış (7 dk)
 
 **Oyuncu ne görür, duyar, ne kazanır**
-- O gecenin teması belli bir gemi (Mafya, Dansöz, Esrarkeş, Alkolik) açık denizden gelir ve ışıklarıyla uzaktan görülür.
+- O gecenin teması belli bir gemi (Mafya, Dansöz, Hippi, Alkolik) açık denizden gelir ve ışıklarıyla uzaktan görülür.
 - HUD'da gelen gemi yazar.
 - Oyuncu gemideki satıcıyla pazarlık eder ve zuladaki eşyaları **tek tek** satar. Fiyatlar o geminin `DT_NightBoats` satırından gelir.
 - Para kişisel cebe ya da ortak kasaya gider.

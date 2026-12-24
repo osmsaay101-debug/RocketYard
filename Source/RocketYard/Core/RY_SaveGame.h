@@ -55,6 +55,10 @@ public:
 	UPROPERTY()
 	int32 NightsSinceBlackMarket = 1;
 
+	/** G-107: nights in a row without the casino ship (older saves read 1000: it comes on the next night it can) */
+	UPROPERTY()
+	int32 NightsSinceCasino = 1000;
+
 	/** Missing amounts carried into this day's targets */
 	UPROPERTY()
 	TMap<FName, int32> CarriedDeficit;

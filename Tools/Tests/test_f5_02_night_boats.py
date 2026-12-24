@@ -2,7 +2,8 @@
 # 1) Ten nights in a row: the server picks the boat each night (SelectNightBoat), the client sees the same boat.
 # 2) 10 000 simulated nights (the same roll, changing nothing). G-02: two boats a night, drawn without putting back,
 #    so the shares follow the weights in order instead of equalling them: a heavier row comes more often, equal
-#    weights come about as often (within 3 points), a weight-0 row never comes up.
+#    weights come about as often (within 3 points), a weight-0 row never comes up. The club (Dancer) is left out of the
+#    comparisons: it can not come on the casino ship's nights (G-09), so it falls behind its weight.
 import os, sys, collections, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -59,6 +60,8 @@ def check_sim():
             continue
         T.check("%s (weight %.0f) comes on %.1f%% of nights" % (k, w, share[k]), share[k] > 15.0)
         for o, wo in WEIGHTS.items():
+            if "Dancer" in (k, o):
+                continue
             if wo > 0 and o != k and w > wo:
                 T.check("%s (weight %.0f) comes more often than %s (%.0f): %.1f%% > %.1f%%" % (k, w, o, wo, share[k], share[o]), share[k] > share[o])
             elif wo > 0 and o > k and w == wo:
