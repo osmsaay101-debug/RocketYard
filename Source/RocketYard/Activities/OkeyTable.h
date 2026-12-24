@@ -253,6 +253,7 @@ private:
 		// what the instance has
 		uint8 DrawnFace = 254;
 		float DrawnGlow = -1.f;
+		float DrawnRead = -1.f;
 	};
 	struct FWant
 	{

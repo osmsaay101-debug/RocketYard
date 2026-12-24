@@ -82,8 +82,8 @@ AOkeyTable::AOkeyTable()
 {
 	StoolOut = 71.f;
 	StoolIn = 52.f;
-	SeatEye = FVector(-4.f, 0.f, 118.f);
-	SeatViewPitch = -47.f; // his rack and the middle of the table at once
+	SeatEye = FVector(4.f, 0.f, 117.f);
+	SeatViewPitch = -44.f; // his rack and the middle of the table at once
 	SeatPose = ERYSeatPose::Okey;
 	SitWords = TEXT("Okey Masasına Otur");
 	TurnSeconds = 40.f;
@@ -109,7 +109,7 @@ AOkeyTable::AOkeyTable()
 	TileMesh->SetStaticMesh(LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/Okey/SM_OkeyTile.SM_OkeyTile")));
 	TileMesh->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	TileMesh->SetCanEverAffectNavigation(false);
-	TileMesh->SetNumCustomDataFloats(2);
+	TileMesh->SetNumCustomDataFloats(3); // the face, the shine, how much of its own light the face has
 	TileMesh->SetCullDistances(1500, 2000);
 	TileMesh->bDisableCollision = true;
 
@@ -966,6 +966,14 @@ void AOkeyTable::UpdateTiles(float DeltaSeconds, bool bAtOnce)
 		{
 			Tile.DrawnFace = Face;
 			TileMesh->SetCustomDataValue(Index, 0, static_cast<float>(Face), false);
+			bDirty = true;
+		}
+		// Whoever sits with his back to the light has to read his tiles as well: only on his own machine
+		const float Read = LocalSeat == INDEX_NONE || Face == RYOkey::BlankFace ? 0.f : Tile.Zone == EZone::Rack ? 1.f : 0.6f;
+		if (Tile.DrawnRead != Read)
+		{
+			Tile.DrawnRead = Read;
+			TileMesh->SetCustomDataValue(Index, 2, Read, false);
 			bDirty = true;
 		}
 		if (FMath::Abs(Tile.DrawnGlow - Tile.Glow) > 0.003f)
