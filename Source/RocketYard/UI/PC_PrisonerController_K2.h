@@ -172,14 +172,15 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void TogglePauseMenuUI();
 
-	/** Opens or closes the admin panel (F10, or "ToggleAdminPanel" in the console). Host only. */
+	/** Opens or closes the admin panel (F10, or "ToggleAdminPanel" in the console). Every player has it (G-104). */
 	UFUNCTION(Exec, BlueprintCallable, Category = "RocketYard|Admin")
 	void ToggleAdminPanel();
 
-	/** The listen-server host or a solo player; joined clients never are */
+	/** The listen-server host or a solo player; joined clients never are. The K2_* console commands are for them only (F1-07) */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Admin")
 	bool IsHostAdmin() const { return HasAuthority() && IsLocalController(); }
 
+	// The panel's requests: from any player, always for his own prisoner; the server does the work and TakeAdminRequest sets the pace
 	UFUNCTION(Server, Reliable, Category = "RocketYard|Admin")
 	void Server_AdminSetGameMode(EAdminGameMode NewMode);
 
@@ -232,6 +233,10 @@ protected:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_AdminPanel> AdminPanel;
+
+	/** Server: true when this player may send a panel request now (one every 0.1 s) */
+	bool TakeAdminRequest();
+	double NextAdminRequestTime = 0.0;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UWBP_PrisonMiniGame> MiniGame;

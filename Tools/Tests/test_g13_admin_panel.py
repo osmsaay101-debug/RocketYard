@@ -1,5 +1,5 @@
 # G-13 - F10 admin panel: every label is readable (text, size, colour, on screen), and the
-# "all items, unlimited" cheat. Host only: the panel opens for the host (player 0).
+# "all items, unlimited" cheat, on the host. What the guest does with the panel: test_g104_menu_everyone.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
@@ -83,10 +83,10 @@ def host_in_client():
 
 
 def cheat_label(p):
-    """Label TextBlock of Btn_Cheat6 (by name, else the button's first child)."""
-    lbl = T.widget(0, "Btn_Cheat6_Label", p)
+    """Label TextBlock of Btn_Cheat0 (by name, else the button's first child)."""
+    lbl = T.widget(0, "Btn_Cheat0_Label", p)
     if not lbl:
-        b = T.widget(0, "Btn_Cheat6", p)
+        b = T.widget(0, "Btn_Cheat0", p)
         c = b.get_child_at(0) if b else None
         lbl = c if isinstance(c, unreal.TextBlock) else None
     return lbl
@@ -112,13 +112,13 @@ def furnace_interact(delay=0.0):
 def c_cheat_button():
     p = panel(0)
     S["panel"] = p
-    btn = T.widget(0, "Btn_Cheat6", p) if p else None
-    T.check("the panel has the 'all items, unlimited' button (Btn_Cheat6)", btn is not None)
+    btn = T.widget(0, "Btn_Cheat0", p) if p else None
+    T.check("the panel has the 'all items, unlimited' button (Btn_Cheat0)", btn is not None)
     lbl = cheat_label(p) if p else None
     font = lbl.get_editor_property("font").get_editor_property("font_object") if lbl else None
-    T.check("Btn_Cheat6 label has a font", font is not None, font.get_name() if font else "-")
+    T.check("Btn_Cheat0 label has a font", font is not None, font.get_name() if font else "-")
     txt = str(lbl.get_text()) if lbl else None
-    T.check("Btn_Cheat6 reads '%s: KAPALI' before the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": KAPALI", repr(txt))
+    T.check("Btn_Cheat0 reads '%s: KAPALI' before the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": KAPALI", repr(txt))
     T.shot(0, "admin_panel_items_off")
 
 
@@ -134,10 +134,10 @@ def c_before_cheat():
 def s_click_cheat():
     p = S.get("panel")
     if not p:
-        T.check("click Btn_Cheat6", False, "no admin panel")
+        T.check("click Btn_Cheat0", False, "no admin panel")
         return
-    T.press(0, "Btn_Cheat6", p)
-    T.log("Btn_Cheat6 clicked")
+    T.press(0, "Btn_Cheat0", p)
+    T.log("Btn_Cheat0 clicked")
 
 
 def c_cheat_on():
@@ -153,7 +153,7 @@ def c_cheat_on():
     p = S.get("panel")
     lbl = cheat_label(p) if p else None
     txt = str(lbl.get_text()) if lbl else None
-    T.check("Btn_Cheat6 reads '%s: ACIK' after the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": ACIK", repr(txt))
+    T.check("Btn_Cheat0 reads '%s: ACIK' after the click" % CHEAT_LABEL, txt == CHEAT_LABEL + ": ACIK", repr(txt))
     T.shot(0, "admin_panel_items_on")
 
 
@@ -247,16 +247,6 @@ def c_furnace_no_ore():
         T.check("cheat off, no ore: the basket did not change", now == S["basket1"], "before %s after %s" % (S["basket1"], now))
 
 
-def s_client_toggle():
-    T.pc(1).toggle_admin_panel()
-
-
-def c_client_no_panel():
-    w = T.pc(1).get_top_window()
-    T.check("the client cannot open the admin panel (F10 shows only a toast)", panel(1) is None,
-            "top window: %s" % (w.get_class().get_name() if w else None))
-
-
 steps = [
     (2.0, open_panel),
     (1.5, dump),
@@ -271,8 +261,6 @@ steps = [
     (0.5, s_cheat_off),
     (1.0, c_cheat_off),
     (1.0, c_furnace_no_ore),
-    (0.5, s_client_toggle),
-    (1.0, c_client_no_panel),
 ]
 
 T.run("g13_admin_panel", steps)

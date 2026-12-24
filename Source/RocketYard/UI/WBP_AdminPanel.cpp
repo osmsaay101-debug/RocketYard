@@ -10,7 +10,7 @@
 #include "Components/UniformGridPanel.h"
 #include "Components/UniformGridSlot.h"
 #include "Components/VerticalBox.h"
-#include "Core/GM_PrisonIsland.h"
+#include "Core/GS_IslandState.h"
 #include "Engine/World.h"
 #include "InputCoreTypes.h"
 #include "Player/CH_Prisoner.h"
@@ -414,11 +414,12 @@ void UWBP_AdminPanel::RefreshState()
 		CheatLabels[i]->SetColorAndOpacity(FSlateColor(bActive ? RYStyle::Good : RYStyle::TextMain));
 	}
 
-	const AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
-	if (GM && Txt_TimeFreeze)
+	// G-104: from the replicated state; a guest has no game mode
+	const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	if (GS && Txt_TimeFreeze)
 	{
-		Txt_TimeFreeze->SetText(FText::FromString(GM->bPhaseTimerFrozen ? TEXT("ZAMANI BASLAT") : TEXT("ZAMANI DURDUR")));
-		Txt_TimeFreeze->SetColorAndOpacity(FSlateColor(GM->bPhaseTimerFrozen ? RYStyle::Good : RYStyle::TextMain));
+		Txt_TimeFreeze->SetText(FText::FromString(GS->bPhaseTimerFrozen ? TEXT("ZAMANI BASLAT") : TEXT("ZAMANI DURDUR")));
+		Txt_TimeFreeze->SetColorAndOpacity(FSlateColor(GS->bPhaseTimerFrozen ? RYStyle::Good : RYStyle::TextMain));
 	}
 }
 

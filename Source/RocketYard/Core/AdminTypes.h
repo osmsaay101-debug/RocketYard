@@ -3,7 +3,7 @@
 #include "CoreMinimal.h"
 #include "AdminTypes.generated.h"
 
-/** Host-only play styles picked from the admin panel */
+/** Play styles picked from the admin panel (F10) */
 UENUM(BlueprintType)
 enum class EAdminGameMode : uint8
 {

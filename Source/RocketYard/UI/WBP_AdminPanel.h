@@ -24,7 +24,7 @@ public:
 	void HandleClicked();
 };
 
-/** Host-only admin screen: game mode, cheats and quick actions. Opened with F10. */
+/** Admin screen of every player (G-104): game mode, cheats and quick actions. Opened with F10. */
 UCLASS()
 class ROCKETYARD_API UWBP_AdminPanel : public UUserWidget, public IRYWindow
 {

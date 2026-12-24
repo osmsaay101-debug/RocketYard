@@ -1,8 +1,7 @@
 # G-16 - F10 admin panel "ROKETI KUR": one click and the rocket is finished.
 #   The host opens the panel: the button is there with a readable label, the close button too.
-#   The client asks the server for the same action: refused, the rocket does not move.
-#   The host clicks it: on the server and on the client the rocket is at its last stage (ready to launch), the island
-#   state shows 100 %, the finished rocket shows. A second click changes nothing. The finished rocket can be boarded
+#   The client asks the server for it (every player has the panel, G-104): on the server and on the client the rocket is at its last stage (ready to launch), the island
+#   state shows 100 %, the finished rocket shows. The host's click after that changes nothing. The finished rocket can be boarded
 #   (enter the cabin, sit in a chair) like one built part by part (G-14).
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -61,18 +60,6 @@ def s_client_asks():
     unreal.RYTestLibrary.call_later(T.pc(1), "Server_AdminAction CompleteRocket", 0.0)
 
 
-def c_client_refused():
-    T.check("the client's request is refused: the rocket did not change (%s)" % T.ename(stage(0)), stage(0) == S["start"])
-
-
-def s_click():
-    p = S.get("panel")
-    if not p:
-        T.check("click Btn_Action5", False, "no admin panel")
-        return
-    T.press(0, "Btn_Action5", p)
-
-
 def c_finished():
     for k in (0, 1):
         pct = gs(k).get_editor_property("rocket_progress_percent")
@@ -98,7 +85,7 @@ def s_press_again():
 
 
 def c_still_finished():
-    T.check("a second click changes nothing (%s)" % T.ename(stage(0)), stage(0) == READY)
+    T.check("the host's click on the finished rocket changes nothing (%s)" % T.ename(stage(0)), stage(0) == READY)
     T.pc(0).toggle_admin_panel()
 
 
@@ -115,6 +102,6 @@ def c_board():
     T.shot(0, "rocket_cabin_after_admin_build")
 
 
-T.run("g16_admin_rocket", [(3.0, s_setup), (1.5, c_button), (0.3, s_client_asks), (1.2, c_client_refused),
-                           (0.3, s_click), (1.5, c_finished), (0.5, s_click_again), (1.0, s_press_again),
+T.run("g16_admin_rocket", [(3.0, s_setup), (1.5, c_button), (0.3, s_client_asks),
+                           (1.5, c_finished), (0.5, s_click_again), (1.0, s_press_again),
                            (1.0, c_still_finished), (0.5, s_board), (1.5, c_board)])
