@@ -14,11 +14,12 @@ class UWBP_TaskScreen;
 
 class ACH_Prisoner;
 class APC_PrisonerController;
+class ARYCameraManager;
 class UStaticMesh;
 class UStaticMeshComponent;
 class UMaterialInterface;
 
-/** One hand move of a 2D task screen on its way to the server (FRYTaskInput) */
+/** One hand move of a 2D task screen or a hand game on its way to the server (FRYTaskInput) */
 USTRUCT()
 struct FRYTaskInputNet
 {
@@ -117,9 +118,37 @@ public:
 	void LocalHitStop(float Seconds);
 	float GetHitStopRemaining() const { return HitStopRemaining; }
 
+	// ------------------------------------------------------------------ G-120: hand games (rules on the real thing)
+
+	/** Owning client: his copy of the rules of the station he works at (null: none). Also there while the ending plays */
+	const FRYTaskLogic* GetLocalTask() const { return LocalTask.Get(); }
+
+	/** Owning client: seconds since his copy ended (0 while it runs) */
+	float GetLocalTaskEndSeconds() const { return LocalTaskEndSeconds; }
+
+	/** Owning client: what the hand did, for both copies of the rules */
+	void LocalTaskInput(int32 Id, int32 A = 0, int32 B = 0);
+
+	/** Owning client: a position the rules need all the time: sent at most every MinSteps and only if it moved by MinMove */
+	void LocalTaskAim(int32 Id, int32 A, int32 B, int32 MinSteps = 2, int32 MinMove = 4);
+
+	/** Owning client: the view close up at the work; call it every frame, it goes back by itself (ARYCameraManager) */
+	void LocalHoldCloseUp(const FVector& Location, const FRotator& Rotation, float Fov);
+
+	/** Owning client: the mouse moved; true = the hand at the station took it (the view stands still) */
+	bool LocalTakeLook(const FVector2D& Move);
+
+	/** Tests: the rules' own bot plays the hand game; the state as "step outcome grade" (empty: none); one input */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	void Debug_SetTaskBot(bool bOn) { bLocalTaskBot = bOn; }
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Debug")
+	FString Debug_LocalTaskState() const;
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	void Debug_LocalTaskInput(int32 Id, int32 A, int32 B) { LocalTaskInput(Id, A, B); }
+
 	// ------------------------------------------------------------------ G-22: 2D task screens
 
-	/** Server: the rules of the 2D screen the player is at (null: none) */
+	/** Server: the rules of the 2D screen or the hand game the player is at (null: none) */
 	const FRYTaskLogic* GetServerTask() const { return ServerTask.Get(); }
 
 	/** Server: whole numbers for the player's screen (FRYTaskView::OnServer), e.g. a dice roll */
@@ -238,6 +267,30 @@ private:
 	int32 ServerTaskSeed = 0;
 	int32 LocalTaskSeed = 0;
 	void ServerDropTask();
+	// G-120, owning client: his copy of a hand game
+	void LocalBeginHandGame(AActor* InStation, int32 Seed, const TArray<float>& Params);
+	void LocalRunTask(float DeltaTime);
+	void LocalDrainTask();
+	void LocalFlushTask();
+	void LocalDropTask();
+	/** The view stays a moment after the end of the session, for the ending */
+	bool LocalWaitsForEnding() const;
+	/** Pawns in front of the work are not drawn on this machine while the view is close up */
+	void LocalHideBystanders(float DeltaTime);
+	void LocalShowBystanders();
+	ARYCameraManager* LocalCamera() const;
+	TSharedPtr<FRYTaskLogic> LocalTask;
+	TWeakObjectPtr<AActor> LocalTaskStation;
+	std::vector<FRYTaskInput> LocalOutbox;
+	FRYTaskInput LastTaskAim;
+	double LocalTaskClock = 0.0;
+	double LocalTaskAcc = 0.0;
+	float LocalTaskEndSeconds = 0.f;
+	float LocalSendTimer = 0.f;
+	float LocalHideTimer = 0.f;
+	bool bLocalTaskBot = false;
+	TArray<TWeakObjectPtr<AActor>> LocalHidden;
+	TWeakObjectPtr<APlayerController> LocalHiddenFor;
 	double ServerTaskStart = 0.0;
 	double TaskInputBudget = 0.0;
 	double TaskBudgetTime = 0.0;

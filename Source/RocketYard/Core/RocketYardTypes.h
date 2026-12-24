@@ -163,7 +163,7 @@ struct ROCKETYARD_API FBlackMarketItemRow : public FTableRowBase
 	bool bRequiresSharedVault = false;
 };
 
-/** G-53: one of the rocket's twelve parts. The smuggler sells it, one task of the assembly screen fits it */
+/** G-53: one of the rocket's twelve parts. The smuggler sells it, one task of the assembly fits it */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 {
@@ -175,7 +175,7 @@ struct ROCKETYARD_API FRocketPartRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	FText DisplayName;
 
-	/** 1..12: the parts go on in this order, three in each stage of the assembly screen */
+	/** 1..12: the parts go on in this order, three in each stage of the assembly */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 Number = 1;
 

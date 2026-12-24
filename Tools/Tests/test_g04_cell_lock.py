@@ -1,9 +1,9 @@
 # Rocket Yard - G-04: the solitary cell lock. 2 player PIE (listen server + 1 client).
 # - Door open (nobody inside): the lock box has no collision, nobody sees a prompt, E does nothing (no window, no message).
-# - Client locked up: the lock box is back; only the prisoner inside sees "[E] Hucre Kilidini Kurcala" and can open the
-#   lock pick screen (G-22: the 2D task screen). The host outside sees no prompt and gets nothing.
-# - The 60 s sentence runs out while the client picks the lock: the door opens, the lock session ends at once and the
-#   screen closes.
+# - Client locked up: the lock box is back; only the prisoner inside sees "[E] Hucre Kilidini Kurcala" and can pick
+#   the lock (G-120: cut open on the door, in his own view). The host outside sees no prompt and gets nothing.
+# - The 60 s sentence runs out while the client picks the lock: the door opens, the lock session ends at once and
+#   his view comes back.
 # - Host locked up: the client outside sends lock pick input over the network (as a cheating client could), both the old
 #   screen RPC and the tactile press: the door stays locked. The host picks the lock from inside: a push without tension
 #   is a force and sets nothing, letting go too early sets nothing, then the test player sets all five pins: the door opens.
@@ -99,21 +99,20 @@ def in_lock(k):
     return bool(t) and t.get_active_station() == cell(k)
 
 
-def task_screen(k):
+def at_lock(k):
+    """k's own copy of the lock is up (step outcome grade)"""
     t = tactile(k)
-    return t.get_task_screen() if t else None
+    return bool(t) and bool(str(t.debug_local_task_state()))
+
+
+def hand(what, a=0, b=0):
+    """The host's hand: 1 tension on/off, 2 push pin a, 3 let go (RYLockPick::EInput)"""
+    tactile(0).debug_local_task_input(what, a, b)
 
 
 def push(hold, tension):
     """The host pushes the middle pin for a moment, with or without tension"""
-    def down():
-        s = task_screen(0)
-        s.debug_mouse(1 if tension else 2, 396, 470, 2)
-        s.debug_mouse(1, 396, 470, 0)
-
-    def up():
-        task_screen(0).debug_mouse(2, 396, 470, 0)
-    return [(0.5, lambda: task_screen(0).debug_mouse(0, 396, 470, 0)), (0.5, down), (hold, up)]
+    return [(0.5, lambda: hand(1, 1 if tension else 0)), (0.5, lambda: hand(2, 2)), (hold, lambda: hand(3))]
 
 
 # ------------------------------------------------------------------ steps
@@ -171,15 +170,15 @@ def c_locked():
 
 def c_screens():
     T.check("the host outside gets no lock and no screen", window(0) is None and not in_lock(0))
-    T.check("the host outside has no task screen either", task_screen(0) is None)
+    T.check("the host outside sees no open lock", not at_lock(0))
     T.check("the prisoner inside is at the lock (tactile session, server and client)",
             in_lock(1) and tactile(1) and cell(0) and spawn(1).get_tactile_component().get_active_station() == cell(0))
-    T.check("the 2D lock pick screen is open on the client", task_screen(1) is not None and window(1) is None)
+    T.check("the lock is open in the client's view, no screen", at_lock(1) and window(1) is None and tactile(1).get_task_screen() is None)
 
 
 def c_after_time_up():
     T.check("sentence over: client is out of the cell", not in_cell(1))
-    T.check("sentence over: the lock pick screen closed", task_screen(1) is None)
+    T.check("sentence over: the client's view is back", not at_lock(1))
     T.check("sentence over: the lock box is gone again (server and client)", not box_on(0) and not box_on(1))
     T.check("sentence over: the client sees no prompt", "HUCRE" not in prompt(1).upper(), repr(prompt(1)))
     interact(1)
@@ -212,7 +211,7 @@ def c_cheat_failed():
 
 
 def c_host_picks():
-    T.check("the host inside is at the lock, its screen is open", in_lock(0) and task_screen(0) is not None and window(0) is None)
+    T.check("the host inside is at the lock, open in his view", in_lock(0) and at_lock(0) and window(0) is None)
     S["clicks"] = cell(0).get_editor_property("pin_click_sounds_played")
     S["heard"] = cell(1).get_editor_property("pin_click_sounds_played")
     S["strikes"] = cell(0).get_editor_property("pin_strikes")
@@ -231,13 +230,13 @@ def c_no_tension():
 def c_too_early():
     n = cell(0).get_editor_property("pin_strikes") - S["strikes"]
     T.check("letting go before the line sets no pin and is no force", set_pins() == 0 and n == 1, "forces %d, pins %d" % (n, set_pins()))
-    task_screen(0).debug_set_bot(True)
+    tactile(0).debug_set_task_bot(True)
 
 
 def c_host_out():
     T.check("the host picked the lock: the door opened", not in_cell(0) and not box_on(0))
     T.check("the client outside hears the pins (>= 4 of 5: two clicks may come in one update)", set_pins() >= 4, "+%d" % set_pins())
-    T.check("the host's own screen made the clicks: none doubled", cell(0).get_editor_property("pin_click_sounds_played") == S["clicks"])
+    T.check("the host's own lock made the clicks: none doubled", cell(0).get_editor_property("pin_click_sounds_played") == S["clicks"])
     T.check("the host's lock session ended with the door", not in_lock(0))
 
 
@@ -250,7 +249,7 @@ steps = [
     (0.0, lambda: T.check("sentence over: the client's lock session closed at once (<0.4 s)",
                           (T.waited("client lock session closed") or 9.0) < 0.4,
                           "%.2f s" % (T.waited("client lock session closed") or -1))),
-    ("until", 2.0, lambda: task_screen(1) is None, "client screen closed"),
+    ("until", 2.0, lambda: not at_lock(1), "the client's view is back"),
     (1.0, c_after_time_up), (1.0, c_after_time_up_e),
     (0.3, s_lock_host), (0.6, s_aim_host), (1.0, s_cheat), (0.35, lambda: pick(1)), (0.35, lambda: pick(1)),
     (1.0, c_cheat_failed), (1.0, c_host_picks), (0.2, lambda: T.shot(0, "host_holds_lock")),

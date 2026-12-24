@@ -3,9 +3,9 @@
 # client only (the host, standing next to it, sees nothing), with the station's title, its meters and the controls as
 # key caps. Stepping back ([E] / Esc) or putting the tool away fades it out.
 #   1) a station without HUD state (the G-15 test station): the fallback panel (its name, the hint as key caps)
-#   2) the rocket assembly: G-24, a 2D task screen instead of the panel: it opens and closes
+#   2) the rocket assembly: G-120, only a thin line of controls: it opens and closes
 #   3) a tool job: the fishing rod being charged (no station): OLTA ...
-#   4) the cell lock (the client locked up): G-22, a 2D task screen instead of the panel: it opens and closes
+#   4) the cell lock (the client locked up): G-120, only a thin line of controls: it opens and closes
 #   5) visual pass: the HOST works the rod, the arm wrestle table (client on the other
 #      side), so the screenshots (T.shot = the host viewport) show the panel: hud_visual_*.png
 # Screenshots: one per panel, from the client's view.
@@ -338,10 +338,9 @@ steps = [
     ("until", 4.0, cond(lambda: gone(1)), "test station panel gone"), (0.0, guard(hidden_check("test station"))),
     # 2) rocket assembly
     (0.5, guard(s_rig)), (1.2, guard(s_rig_begin)),
-    ("until", 4.0, cond(lambda: station(1) == site(1) and tactile(1).get_task_screen() is not None), "rocket screen up"),
+    ("until", 4.0, cond(lambda: station(1) == site(1) and up(1)), "rocket controls up"),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "rocket panel gone"), (0.0, guard(hidden_check("rocket assembly"))),
-    ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "rocket screen gone"),
     # 3) tool job
     (0.5, guard(s_rod)), (1.0, guard(s_rod_charge)),
     ("until", 4.0, cond(tool_up), "rod panel up"),
@@ -352,10 +351,9 @@ steps = [
 ] + VISUAL + [
     # 4) cell lock
     (0.5, guard(s_lock_up)), (1.5, guard(s_cell_stand)), (1.0, guard(s_cell_begin)),
-    ("until", 4.0, cond(lambda: station(1) == cell(1) and tactile(1).get_task_screen() is not None), "lock screen up"),
+    ("until", 4.0, cond(lambda: station(1) == cell(1) and up(1)), "lock controls up"),
     (0.3, guard(cancel)),
     ("until", 4.0, cond(lambda: gone(1)), "lock panel gone"), (0.0, guard(hidden_check("cell lock"))),
-    ("until", 2.0, cond(lambda: tactile(1).get_task_screen() is None), "lock screen gone"),
 ]
 
 T.run("g18_tactile_hud", steps)

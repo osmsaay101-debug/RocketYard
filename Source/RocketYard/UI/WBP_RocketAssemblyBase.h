@@ -12,7 +12,7 @@ class UTextBlock;
 
 /**
  * The rocket panel ([E] at the console without the next part, or with the rocket finished): how far the rocket is, which
- * part is next and whether it is missing, and the chairs. The assembly itself is a 2D task screen (G-24).
+ * part is next and whether it is missing, and the chairs. The assembly itself is done by hand at the rig (G-120).
  */
 UCLASS(Abstract, Blueprintable)
 class ROCKETYARD_API UWBP_RocketAssemblyBase : public UUserWidget, public IRYWindow

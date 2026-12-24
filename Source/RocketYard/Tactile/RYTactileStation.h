@@ -5,7 +5,7 @@
 #pragma once
 
 #include "CoreMinimal.h"
-#include "UI/TaskScreen/RYTaskGame.h"
+#include "Tactile/RYTaskRules.h"
 #include "UObject/Interface.h"
 #include "RYTactileStation.generated.h"
 
@@ -151,6 +151,8 @@ struct ROCKETYARD_API FRYTactileHudState
 	/** Draw the panel at the right edge of the screen instead of bottom centre: for stations whose action fills the
 	 *  lower middle of the first-person view (the hands on the arm wrestling table) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bPanelAside = false;
+	/** G-120: only a thin line with the status and the controls: the work itself is seen close up */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bThin = false;
 };
 
 UINTERFACE(MinimalAPI, meta = (CannotImplementInterfaceInBlueprint))
@@ -199,9 +201,22 @@ public:
 	 *  state only (never decides anything). False: the HUD shows only the title from GetName and TactileHint. */
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const { return false; }
 
-	// ---- G-22: stations played on a 2D task screen ----
-	// A station whose TaskGame is not None opens that screen on the player's machine when the session begins. The server
-	// runs the same rules (FRYTaskLogic) and replays the player's inputs; only its copy decides.
+	// ---- G-22 / G-120: stations with rules that run on both machines ----
+	// The server runs the same rules (FRYTaskLogic) as the player's machine and replays his inputs; only its copy decides.
+	// A station whose TaskGame is not None opens a 2D screen for that. One that makes a hand game is worked on the real thing:
+	// the component keeps the player's copy (URYTactileComponent::GetLocalTask), the station draws it in TactileLocalTick.
+
+	/** The rules of this station's hand game (null: none) */
+	virtual TSharedPtr<FRYTaskLogic> MakeHandGame() const { return nullptr; }
+
+	/** Owning client: something happened in the player's copy of the rules (effects only) */
+	virtual void HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) {}
+
+	/** Owning client: how long the view stays after his copy ended (1 done, 2 failed), to see the lock turn */
+	virtual float HandGameEnding(int32 Outcome) const { return 0.f; }
+
+	/** Owning client: the mouse moved (X right, Y up, in the look's own units). True: the hand took it, the view stands still */
+	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) { return false; }
 
 	/** Which 2D screen this station opens (None: worked in the world) */
 	virtual ERYTask TaskGame() const { return ERYTask::None; }

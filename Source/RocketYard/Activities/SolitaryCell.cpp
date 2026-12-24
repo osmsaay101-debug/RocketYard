@@ -1,4 +1,6 @@
 #include "Activities/SolitaryCell.h"
+#include "Activities/LockPickRules.h"
+#include "Activities/SolitaryLockView.h"
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -13,7 +15,6 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Tactile/RYTactileComponent.h"
 #include "Tactile/RYTactileFX.h"
-#include "UI/TaskScreen/RYTaskLockPick.h"
 
 const FVector ASolitaryCell::DoorHinge(12000.f, -16772.f, 446.f);
 
@@ -23,6 +24,7 @@ namespace
 	constexpr float SentenceSeconds = 60.f;
 	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
 	constexpr float EscapedDistance = 600.f;
+	const FVector LockSpot(-21.f, -120.f, 108.f); // the keyway's face on the inside of the door
 }
 
 ASolitaryCell::ASolitaryCell()
@@ -42,6 +44,13 @@ ASolitaryCell::ASolitaryCell()
 	{
 		DoorMesh->SetStaticMesh(DoorFinder.Object);
 	}
+	LockCase = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("LockCase"));
+	LockCase->SetupAttachment(DoorMesh);
+	LockCase->SetRelativeLocation(LockSpot);
+	LockCase->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	LockCase->SetVisibility(false);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> CaseFinder(TEXT("/Game/Art/Tactile/SM_Lock_Case.SM_Lock_Case"));
+	LockCase->SetStaticMesh(CaseFinder.Object);
 	// The look trace would pass between the bars
 	DoorInteractBox = FDockNpc::CreateInteractBox(this, DoorMesh, FVector(0.f, -68.f, 110.f), FVector(8.f, 68.f, 110.f));
 
@@ -73,7 +82,7 @@ void ASolitaryCell::UpdateDoorSounds()
 		bDoorSoundLocked = bLocked;
 		return;
 	}
-	if (bDoorSoundLocked != bLocked)
+	if (bDoorSoundLocked != bLocked && (bLocked || !LockView)) // whoever picked it hears it slide once the lock has turned
 	{
 		bDoorSoundLocked = bLocked;
 		if (PlayDoorSound(bLocked ? LockUpSound.Get() : DoorOpenSound.Get()))
@@ -131,10 +140,11 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	const float TargetSlide = bLocked ? 0.f : OpenDoorSlide;
 	if (DoorSlide != TargetSlide)
 	{
-		// Shut at once so nobody slips out behind the slam; slide open slowly
-		DoorSlide = bLocked ? 0.f : FMath::FInterpConstantTo(DoorSlide, TargetSlide, DeltaSeconds, 170.f);
+		// Shut at once so nobody slips out behind the slam; slide open slowly, for whoever picked it once the lock has turned
+		DoorSlide = bLocked ? 0.f : FMath::FInterpConstantTo(DoorSlide, TargetSlide, LockView ? 0.f : DeltaSeconds, 170.f);
 		DoorMesh->SetRelativeLocation(FVector(0.f, -DoorSlide, 0.f));
 		DoorMesh->SetVisibility(DoorSlide != OpenDoorSlide);
+		LockCase->SetVisibility(DoorSlide != OpenDoorSlide && !LockView);
 		DoorMesh->SetCollisionEnabled(bLocked ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 	}
 	UpdateDoorInteraction();
@@ -192,16 +202,16 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 		: FString::Printf(TEXT("HUCREYE ATILDIN! Kilidi kurcala ya da %d sn bekle."), SecondsLeft), ENotifySeverity::Danger);
 }
 
-void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity, const APC_PrisonerController* KeepScreenOf)
+void ASolitaryCell::OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity, const APC_PrisonerController* Opener)
 {
 	bLocked = false;
 	SecondsLeft = 0;
 	UpdateDoorInteraction();
-	// G-04: in the same frame: no more lock input once the door is open, and the screens close
+	// G-04: in the same frame: no more lock input once the door is open
 	for (ACH_Prisoner* Inmate : Inmates)
 	{
 		URYTactileComponent* T = IsValid(Inmate) ? URYTactileComponent::FindFor(Inmate) : nullptr;
-		if (T && T->GetActiveStation() == this && (!KeepScreenOf || Inmate->GetController() != KeepScreenOf))
+		if (T && T->GetActiveStation() == this && (!Opener || Inmate->GetController() != Opener))
 		{
 			T->ServerEndSession(ERYTactileEndReason::Interrupted);
 		}
@@ -259,14 +269,143 @@ FText ASolitaryCell::GetInteractPrompt_Implementation() const
 		: FText::GetEmpty();
 }
 
+void ASolitaryCell::EndPlay(const EEndPlayReason::Type EndPlayReason)
+{
+	if (IsValid(LockView))
+	{
+		LockView->Destroy();
+	}
+	LockView = nullptr;
+	Super::EndPlay(EndPlayReason);
+}
+
 // ---------------------------------------------------------------------------------------------------------------
-// G-22: the lock pick screen (server side)
+// G-22 / G-120: picking the lock. The player's side: the lock cut open, the hand, the thin line of controls
 // ---------------------------------------------------------------------------------------------------------------
 
-void ASolitaryCell::TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const
+TSharedPtr<FRYTaskLogic> ASolitaryCell::MakeHandGame() const
 {
-	Out.Add(FMath::Max(0.f, TimeLeft)); // RYLockPick::ParamSecondsLeft
+	return MakeShared<RYLockPick::FLogic>();
 }
+
+float ASolitaryCell::HandGameEnding(int32 Outcome) const
+{
+	return Outcome == 1 ? ASolitaryLockView::OpenSeconds : ASolitaryLockView::BrokenSeconds;
+}
+
+void ASolitaryCell::TactileLocalBegin(ACH_Prisoner* Prisoner)
+{
+	if (IsValid(LockView) || !GetWorld())
+	{
+		return;
+	}
+	FActorSpawnParameters Params;
+	Params.Owner = this;
+	Params.ObjectFlags |= RF_Transient;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	LockView = GetWorld()->SpawnActor<ASolitaryLockView>(ASolitaryLockView::StaticClass(), LockCase->GetComponentTransform(), Params);
+	LockCase->SetVisibility(!LockView);
+}
+
+void ASolitaryCell::TactileLocalEnd(ACH_Prisoner* Prisoner)
+{
+	if (IsValid(LockView))
+	{
+		LockView->Destroy();
+	}
+	LockView = nullptr;
+	LockCase->SetVisibility(DoorMesh->IsVisible());
+}
+
+void ASolitaryCell::HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
+{
+	if (LockView)
+	{
+		LockView->React(Prisoner, Event, static_cast<const RYLockPick::FLogic&>(Logic));
+	}
+}
+
+bool ASolitaryCell::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move)
+{
+	if (LockView)
+	{
+		LockView->MoveHand(static_cast<float>(Move.X));
+	}
+	return LockView != nullptr;
+}
+
+void ASolitaryCell::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
+{
+	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Prisoner);
+	const RYLockPick::FLogic* Lock = Tactile ? static_cast<const RYLockPick::FLogic*>(Tactile->GetLocalTask()) : nullptr;
+	if (!Lock || !LockView)
+	{
+		return;
+	}
+	int32 Pin = -1, Offset = 0;
+	switch (Action)
+	{
+	case ERYTactileAction::Press:
+		LockView->FindPin(*Lock, Pin, Offset);
+		Tactile->LocalTaskInput(RYLockPick::InPress, Pin, Offset);
+		break;
+	case ERYTactileAction::Release:
+		Tactile->LocalTaskInput(RYLockPick::InRelease);
+		break;
+	case ERYTactileAction::AltPress:
+		Tactile->LocalTaskInput(RYLockPick::InTension, 1);
+		break;
+	case ERYTactileAction::AltRelease:
+		Tactile->LocalTaskInput(RYLockPick::InTension, 0);
+		break;
+	default:
+		break;
+	}
+}
+
+void ASolitaryCell::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim)
+{
+	URYTactileComponent* Tactile = URYTactileComponent::FindFor(Prisoner);
+	if (!Tactile || !LockView)
+	{
+		return;
+	}
+	if (const FRYTaskLogic* Lock = Tactile->GetLocalTask())
+	{
+		LockView->Show(*static_cast<const RYLockPick::FLogic*>(Lock), Tactile->GetLocalTaskEndSeconds(), DeltaSeconds);
+	}
+	FVector ViewLocation;
+	FRotator ViewRotation;
+	float ViewFov;
+	LockView->GetView(ViewLocation, ViewRotation, ViewFov);
+	Tactile->LocalHoldCloseUp(ViewLocation, ViewRotation, ViewFov);
+}
+
+bool ASolitaryCell::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const
+{
+	const URYTactileComponent* Tactile = URYTactileComponent::FindFor(Local);
+	const RYLockPick::FLogic* Lock = Tactile ? static_cast<const RYLockPick::FLogic*>(Tactile->GetLocalTask()) : nullptr;
+	Out.bThin = true;
+	Out.Controls.Emplace(FText::FromString(TEXT("RMB")), FText::FromString(TEXT("Basili tut: gerilim")), Lock && !Lock->bTension);
+	Out.Controls.Emplace(FText::FromString(TEXT("Mouse")), FText::FromString(TEXT("Pim sec")));
+	Out.Controls.Emplace(FText::FromString(TEXT("LMB")), FText::FromString(TEXT("Pimi kaldir")), Lock && Lock->bTension && !Lock->bHold);
+	Out.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")));
+	if (!Lock)
+	{
+		return true;
+	}
+	const bool bNear = Lock->Active >= 0 && Lock->IsNear(Lock->Active);
+	Out.StatusTone = bNear ? ERYTactileHudTone::Good : (Lock->bLock || Lock->Outcome == 2 ? ERYTactileHudTone::Bad : ERYTactileHudTone::Neutral);
+	Out.Status = FText::FromString(Lock->Outcome == 2 ? FString(TEXT("Maymuncuk kirildi!"))
+		: bNear ? FString(TEXT("Titriyor, simdi birak!"))
+		: Lock->bLock ? FString::Printf(TEXT("Zorladin! %d/%d"), Lock->Miss, RYLockPick::MaxMiss)
+		: FString::Printf(TEXT("%d/%d pim  -  %d sn"), Lock->NumSet(), RYLockPick::NumPins, SecondsLeft));
+	return true;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// The server's side
+// ---------------------------------------------------------------------------------------------------------------
 
 void ASolitaryCell::TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic)
 {
@@ -316,7 +455,6 @@ void ASolitaryCell::TaskServerFinished(APC_PrisonerController* PC, int32 Outcome
 	{
 		Prisoner->GetStashComponent()->AddSuspicion(10.f);
 	}
-	OutReward = FString::Printf(TEXT("Hata: %d / %d, +%%10 \u015F\u00FCphe"), static_cast<const RYLockPick::FLogic&>(Logic).Miss, RYLockPick::MaxMiss);
 	Tell(PC, TEXT("Kilit acildi! Gardiyana yakalanmadan kac (+%10 suphe)"), ENotifySeverity::Success);
 	OpenDoor(TEXT("Kilit acildi! Sessizce cik."), ENotifySeverity::Success, PC);
 }

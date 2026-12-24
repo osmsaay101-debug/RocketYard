@@ -5,6 +5,7 @@
 #include "Tactile/RYTactileStation.h"
 #include "SolitaryCell.generated.h"
 
+class ASolitaryLockView;
 class UBoxComponent;
 class USoundBase;
 class UStaticMeshComponent;
@@ -33,13 +34,23 @@ public:
 	virtual FText GetInteractPrompt_Implementation() const override;
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return bLocked ? ERYHandGesture::Turn : ERYHandGesture::None; }
 
-	// ---- G-22: the lock is picked on a 2D screen ----
-	// [E] at the lock opens the lock pick screen (UI/TaskScreen/RYTaskLockPick): five pins, tension on the right button, a
-	// pin pushed up with the left one and let go while it trembles. The server replays the hand on its own copy of the
-	// rules; three forces break the pick (start over with [E]).
+	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
+
+	// ---- G-22 / G-120: the lock is picked on the door itself ----
+	// [E] at the lock brings the view up to it, cut open (ASolitaryLockView): five pins, tension on the right button, a pin
+	// pushed up with the left one and let go while it trembles (LockPickRules). The server replays the hand on its own copy
+	// of the rules; three forces break the pick (start over with [E]).
 	virtual float TactileRange() const override { return PlayRange; }
-	virtual ERYTask TaskGame() const override { return ERYTask::LockPick; }
-	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const override;
+	virtual bool TactilePutsToolAway() const override { return true; }
+	virtual TSharedPtr<FRYTaskLogic> MakeHandGame() const override;
+	virtual void HandGameEvent(ACH_Prisoner* Prisoner, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
+	virtual float HandGameEnding(int32 Outcome) const override;
+	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
+	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
+	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) override;
+	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
+	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 	virtual void TaskServerEvent(APC_PrisonerController* PC, const FRYTaskEvent& Event, const FRYTaskLogic& Logic) override;
 	virtual void TaskServerFinished(APC_PrisonerController* PC, int32 Outcome, int32 Grade, const FRYTaskLogic& Logic, FString& OutReward) override;
 
@@ -66,8 +77,8 @@ public:
 	int32 PickBreakSoundsPlayed = 0;
 
 protected:
-	/** Server. Every open lock pick screen closes at once, except KeepScreenOf's (the one who picked it watches it open) */
-	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* KeepScreenOf = nullptr);
+	/** Server. Everybody at the lock lets go at once, except Opener (the one who picked it watches it turn) */
+	void OpenDoor(const FString& MessageToInmates, ENotifySeverity Severity = ENotifySeverity::Success, const APC_PrisonerController* Opener = nullptr);
 
 	/** G-04: the lock can be looked at and used only while the door is locked (every machine, from bLocked) */
 	void UpdateDoorInteraction();
@@ -80,6 +91,14 @@ protected:
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UBoxComponent> DoorInteractBox;
+
+	/** The closed lock on the inside of the door, as everybody sees it */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> LockCase;
+
+	/** G-120, only on the machine of whoever picks the lock: the same lock cut open */
+	UPROPERTY(Transient)
+	TObjectPtr<ASolitaryLockView> LockView;
 
 	bool bInteractionOn = true;
 
@@ -99,7 +118,7 @@ protected:
 	UFUNCTION()
 	void OnRep_PickBreaks();
 
-	/** Who set the last pin or broke the last pick: their own screen already played that sound */
+	/** Who set the last pin or broke the last pick: their own view of the lock already played that sound */
 	UPROPERTY(Replicated)
 	TObjectPtr<ACH_Prisoner> LastPicker;
 	/** This machine should play a sound of the lock: not the picker's own, and not for what happened before it joined */

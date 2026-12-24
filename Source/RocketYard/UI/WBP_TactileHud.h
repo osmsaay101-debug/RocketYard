@@ -167,6 +167,7 @@ private:
 	bool bShownFallback = false;
 	/** The panel placement now applied (bottom centre or aside, FRYTactileHudState::bPanelAside) */
 	bool bPanelAsideApplied = false;
+	bool bThinApplied = false;
 	bool bWantVisible = false;
 	float ShowAlpha = 0.f;
 	float PollTimer = 0.f;

@@ -1,101 +1,15 @@
 // Rocket Yard - G-22: one 2D task screen game = a Logic (the rules) and a View (the drawing). Plain C++, no engine headers.
-//
-// The same Logic runs on the player's machine and on the server, in fixed steps of 1/60 s from the same seed. The player's
-// machine sends only what the hand did (FRYTaskInput, stamped with the step it happened in); the server replays it on its
-// own Logic and alone decides the result. So everything that can change the result (timers, needles, physics of the judged
-// thing, random numbers of the rules) belongs in the Logic; sparks, springs, smoke and faces belong in the View.
+// The Logic (FRYTaskLogic) is in Tactile/RYTaskRules.h; sparks, springs, smoke and faces belong in the View.
 #pragma once
 
+#include "Tactile/RYTaskRules.h"
 #include "UI/TaskScreen/RYCanvas.h"
 
-#include <cmath>
-#include <cstdint>
 #include <functional>
 #include <map>
 #include <memory>
 #include <string>
 #include <vector>
-
-/** The games, in the order of the concept list (the number goes over the network) */
-enum class ERYTask : uint8_t { None, LockPick, Dice, Rocket, Count };
-
-/** One thing the player's hand did. Id and the meaning of A, B are the game's own; A, B are whole numbers (canvas units or x100) */
-struct FRYTaskInput
-{
-	int32_t Step = 0;
-	uint8_t Id = 0;
-	int16_t A = 0;
-	int16_t B = 0;
-};
-
-/** Something that happened in the rules: the View reacts with effects, the server's station with sounds for others / items */
-struct FRYTaskEvent
-{
-	int Id = 0;
-	double A = 0, B = 0, C = 0;
-};
-
-/** Small repeatable random numbers (the same on every machine) */
-struct FRYRng
-{
-	uint32_t S = 0x9E3779B9u;
-	void Seed(uint32_t In) { S = In * 2654435761u + 0x9E3779B9u; if (S == 0) { S = 1; } for (int I = 0; I < 4; ++I) { Next(); } }
-	uint32_t Next() { S ^= S << 13; S ^= S >> 17; S ^= S << 5; return S; }
-	double Unit() { return double(Next() >> 8) / 16777216.0; }          // 0 .. <1 (Math.random())
-	double Range(double A, double B) { return A + Unit() * (B - A); }
-	int Int(int A, int B) { return A + int(Unit() * double(B - A + 1)); } // A .. B, both included
-};
-
-class FRYTaskLogic
-{
-public:
-	static constexpr double Dt = 1.0 / 60.0;
-	virtual ~FRYTaskLogic() {}
-
-	/** Params: what the station hands to the game (its own order, see the game's header) */
-	void Start(uint32_t Seed, const std::vector<float>& InParams)
-	{
-		Rng.Seed(Seed);
-		Params = InParams;
-		StepIndex = 0; Outcome = 0; Grade = 0; FreezeLeft = 0;
-		Events.clear();
-		OnStart();
-	}
-	void Step()
-	{
-		++StepIndex;
-		if (FreezeLeft > 0) { --FreezeLeft; return; }
-		if (Outcome == 0) { OnStep(); }
-	}
-	void Input(const FRYTaskInput& In) { if (Outcome == 0) { OnInput(In); } }
-	/** Tests: what a good player's hand would do right now (called after every step while the bot plays) */
-	virtual void Bot(std::vector<FRYTaskInput>& Out) {}
-
-	bool IsFrozen() const { return FreezeLeft > 0; }
-	double Time() const { return StepIndex * Dt; }
-	double Param(size_t I, double Default) const { return I < Params.size() ? double(Params[I]) : Default; }
-
-	int StepIndex = 0;
-	/** 0 still playing, 1 done well, 2 failed. Once set the rules stop (the View plays the ending) */
-	int Outcome = 0;
-	/** The game's own measure of how well (mistakes made, coins won...) */
-	int Grade = 0;
-	/** Filled by the rules, emptied by the View (player) or the session (server) */
-	std::vector<FRYTaskEvent> Events;
-
-protected:
-	virtual void OnStart() = 0;
-	virtual void OnStep() = 0;
-	virtual void OnInput(const FRYTaskInput& In) = 0;
-	void Event(int Id, double A = 0, double B = 0, double C = 0) { Events.push_back({Id, A, B, C}); }
-	void Finish(int InOutcome, int InGrade) { if (Outcome == 0) { Outcome = InOutcome; Grade = InGrade; } }
-	/** Hit-stop: the rules (and with them the picture) hold still for this long, the same on both machines */
-	void Freeze(double Seconds) { const int N = int(Seconds / Dt + 0.5); if (N > FreezeLeft) { FreezeLeft = N; } }
-
-	FRYRng Rng;
-	std::vector<float> Params;
-	int FreezeLeft = 0;
-};
 
 /** The sounds a View can ask for; the window plays them with the game's procedural sounds (same order as ERYProcSfx) */
 enum class ERYTaskSfx : uint8_t { None, Ratchet, Click, Hiss, Arc, Sizzle, Crack, Thud, Squeak, Rustle, Splash, Pump, Strain };
@@ -235,9 +149,7 @@ private:
 #define RY_TASK_GAME(Name) \
 	std::unique_ptr<FRYTaskLogic> RYMake##Name##Logic(); \
 	std::unique_ptr<FRYTaskView> RYMake##Name##View(FRYTaskLogic& InLogic);
-RY_TASK_GAME(LockPick)
 RY_TASK_GAME(Dice)
-RY_TASK_GAME(Rocket)
 
 /** By number (RYTaskGames.cpp); null for None */
 std::unique_ptr<FRYTaskLogic> RYMakeTaskLogic(ERYTask Game);
