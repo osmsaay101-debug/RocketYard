@@ -212,15 +212,6 @@ bool ACaveWorkNode::HandleWeakSpotClick(AController* Miner, int32 SessionId, FVe
 		return false;
 	}
 	const double Now = GetCurrentWorldTime();
-	if (ClickPos.X == ClickReady)
-	{
-		if (!bWeakSpotReady)
-		{
-			bWeakSpotReady = true;
-			WeakSpotStart = Now;
-		}
-		return false;
-	}
 	if (!bWeakSpotReady)
 	{
 		bWeakSpotReady = true;
@@ -229,14 +220,7 @@ bool ACaveWorkNode::HandleWeakSpotClick(AController* Miner, int32 SessionId, FVe
 	ApplyWeakSpotTimeouts(Now);
 	if (WeakMisses < WeakSpotMaxMisses && WeakHits < WeakSpotRequiredHits)
 	{
-		if (ClickPos.X == ClickTimedOut)
-		{
-			// The client saw the spot run out (the server may not have yet): a miss, next spot
-			++WeakMisses;
-			++WeakSpotIndex;
-			WeakSpotStart = Now;
-		}
-		else if (GetWeakSpotRect(SessionId, WeakSpotIndex, WeakHits).ExpandBy(FMath::Max(0.f, HitMarginUnits)).IsInside(ClickPos))
+		if (GetWeakSpotRect(SessionId, WeakSpotIndex, WeakHits).ExpandBy(FMath::Max(0.f, HitMarginUnits)).IsInside(ClickPos))
 		{
 			++WeakHits;
 			++WeakSpotIndex;
@@ -773,14 +757,9 @@ void ACaveWorkNode::HandleTactileBlow(APC_PrisonerController* PC, const FRYTacti
 		Multicast_StrikeFx(FxLoc, Normal, 1, 0, Pawn); // a swing at nothing: no count
 		return;
 	}
-	FVector2D Click = Area;
-	if (Click.X == ClickTimedOut || Click.X == ClickReady)
-	{
-		Click.X += 0.01f;
-	}
 	const int32 HitsBefore = WeakHits;
 	bool bEnded = false;
-	HandleWeakSpotClick(PC, ActiveSessionId, Click, bEnded, TactileHitMargin / FMath::Max(0.01f, DigState.Scale));
+	HandleWeakSpotClick(PC, ActiveSessionId, Area, bEnded, TactileHitMargin / FMath::Max(0.01f, DigState.Scale));
 	const bool bHit = WeakHits > HitsBefore;
 	SyncDigState();
 	Multicast_StrikeFx(FxLoc, Normal, bHit ? 0 : 1, static_cast<uint8>(WeakHits), Pawn);
@@ -812,7 +791,6 @@ void ACaveWorkNode::EndTactileDig(APC_PrisonerController* PC, bool bResolve)
 	APC_PrisonerController_K2* PCK = Cast<APC_PrisonerController_K2>(PC);
 	if (bResolve && PCK)
 	{
-		PCK->Client_CaveMiniGameEnded(this);
 		PCK->ResolveCaveDig(this, Hits, Misses); // may pull an embedded find out of the wall: last
 	}
 	else

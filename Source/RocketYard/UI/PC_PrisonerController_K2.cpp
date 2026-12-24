@@ -18,8 +18,6 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "UI/WBP_AdminPanel.h"
-#include "UI/WBP_CaveDiamondExtractMiniGame.h" // CaveDiamondExtractClass names it
-#include "UI/WBP_CaveWeakSpotMiniGame.h"
 #include "UI/WBP_ChoicePromptBase.h"
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainMenuBase.h"
@@ -193,86 +191,6 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 void APC_PrisonerController_K2::Client_OpenWorkMiniGame_Implementation(AWorkNodeBase* WorkNode, int32 SessionId)
 {
 	OpenWorkMiniGameForNode(WorkNode, SessionId);
-}
-
-void APC_PrisonerController_K2::Client_OpenCaveMiniGame_Implementation(ACaveWorkNode* CaveNode, int32 SessionId)
-{
-	if (!IsLocalController() || !CaveNode)
-	{
-		return;
-	}
-	if (QueueWindowIfBusy([this, WeakNode = TWeakObjectPtr<ACaveWorkNode>(CaveNode), SessionId]()
-		{
-			if (WeakNode.IsValid())
-			{
-				Client_OpenCaveMiniGame_Implementation(WeakNode.Get(), SessionId);
-			}
-		}))
-	{
-		return;
-	}
-
-	if (CaveWeakSpotClass)
-	{
-		if (UWBP_CaveWeakSpotMiniGame* WeakUI = CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass))
-		{
-			if (OpenWindow(WeakUI, 20))
-			{
-				ActiveCaveWeakUI = WeakUI;
-				WeakUI->InitForCaveNode(CaveNode, SessionId);
-			}
-		}
-	}
-}
-
-void APC_PrisonerController_K2::Server_CancelCaveMiniGame_Implementation(ACaveWorkNode* CaveNode)
-{
-	if (!HasAuthority() || !CaveNode)
-	{
-		return;
-	}
-	CaveNode->CancelMiningSession(this);
-}
-
-void APC_PrisonerController_K2::Server_CaveWeakSpotClick_Implementation(ACaveWorkNode* CaveNode, int32 SessionId, FVector2D ClickPos)
-{
-	if (!HasAuthority() || !CaveNode)
-	{
-		return;
-	}
-	if (!CaveNode->IsActiveMiner(this) || SessionId <= 0 || CaveNode->GetActiveSessionId() != SessionId)
-	{
-		return; // late clicks of a finished dig
-	}
-	if (CaveNode->IsTactileDig())
-	{
-		return; // G-15: on the rock the server takes the point from its own view of the blow, not a screen click
-	}
-	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	if (Prisoner && FVector::DistSquared(Prisoner->GetActorLocation(), CaveNode->GetActorLocation()) > FMath::Square(CaveNode->MaxMineDistance + 120.f))
-	{
-		CaveNode->CancelMiningSession(this);
-		Client_CaveMiniGameEnded(CaveNode);
-		Client_ShowStatusMessage(FText::FromString(TEXT("Damardan cok uzaklastin, kazi iptal edildi.")), ENotifySeverity::Warning);
-		return;
-	}
-	bool bEnded = false;
-	CaveNode->HandleWeakSpotClick(this, SessionId, ClickPos, bEnded);
-	if (bEnded)
-	{
-		const int32 Hits = CaveNode->GetServerWeakHits();
-		const int32 Misses = CaveNode->GetServerWeakMisses();
-		Client_CaveMiniGameEnded(CaveNode);
-		ResolveCaveDig(CaveNode, Hits, Misses);
-	}
-}
-
-void APC_PrisonerController_K2::Client_CaveMiniGameEnded_Implementation(ACaveWorkNode* CaveNode)
-{
-	if (UWBP_CaveWeakSpotMiniGame* WeakUI = ActiveCaveWeakUI.Get())
-	{
-		WeakUI->EndFromServer();
-	}
 }
 
 void APC_PrisonerController_K2::ResolveCaveDig(ACaveWorkNode* CaveNode, int32 Hits, int32 Misses)
@@ -783,20 +701,5 @@ void APC_PrisonerController_K2::K2_TestMatchEnd()
 #if !UE_BUILD_SHIPPING
 	if (!IsHostAdmin()) { return; }
 	OpenMatchEndScreen(true, FText::FromString(TEXT("Roketle adadan basariyla kactin!")));
-#endif
-}
-
-void APC_PrisonerController_K2::K2_TestWeakSpot()
-{
-#if !UE_BUILD_SHIPPING
-	if (!IsHostAdmin()) { return; }
-	if (IsLocalController() && CaveWeakSpotClass)
-	{
-		UWBP_CaveWeakSpotMiniGame* WeakUI = IsWindowOpen() ? nullptr : CreateWidget<UWBP_CaveWeakSpotMiniGame>(this, CaveWeakSpotClass);
-		if (WeakUI && OpenWindow(WeakUI, 20))
-		{
-			WeakUI->InitForCaveNode(nullptr);
-		}
-	}
 #endif
 }

@@ -105,10 +105,6 @@ public:
 	/** How long spot number HitsSoFar stays up */
 	float GetWeakSpotTimeLimit(int32 HitsSoFar) const;
 
-	/** Client click events: a real click, the screen opened, or the spot ran out on the client */
-	static constexpr float ClickTimedOut = -1.f;
-	static constexpr float ClickReady = -2.f;
-
 	/** Server: one click of the active miner. Returns true when the dig ended with it (bOutSuccess tells how) */
 	bool HandleWeakSpotClick(AController* Miner, int32 SessionId, FVector2D ClickPos, bool& bOutEnded, float HitMarginUnits = 0.f);
 

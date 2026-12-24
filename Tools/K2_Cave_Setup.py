@@ -341,40 +341,6 @@ def import_cave_audio():
     return radio_wave, airhorn_wave
 
 
-def create_cave_widgets_and_bind_controller():
-    ui_dir = "/Game/UI"
-    ensure_dir(ui_dir)
-    asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
-
-    cave_widgets = [
-        ("WBP_CaveWeakSpot", "/Script/RocketYard.WBP_CaveWeakSpotMiniGame", "cave_weak_spot_class"),
-        ("WBP_CaveDiamondExtract", "/Script/RocketYard.WBP_CaveDiamondExtractMiniGame", "cave_diamond_extract_class"),
-    ]
-
-    pc_bp = unreal.EditorAssetLibrary.load_asset("/Game/Blueprints/Player/BP_PrisonerController_K2")
-    pc_cdo = unreal.get_default_object(pc_bp.generated_class()) if pc_bp else None
-
-    for wb_name, parent_path, prop_name in cave_widgets:
-        asset_path = f"{ui_dir}/{wb_name}"
-        wb = None
-        if unreal.EditorAssetLibrary.does_asset_exist(asset_path):
-            wb = unreal.EditorAssetLibrary.load_asset(asset_path)
-        else:
-            parent_cls = unreal.load_class(None, parent_path)
-            if parent_cls:
-                factory = unreal.WidgetBlueprintFactory()
-                factory.set_editor_property("parent_class", parent_cls)
-                wb = asset_tools.create_asset(wb_name, ui_dir, None, factory)
-        if wb:
-            compile_and_save_bp(wb)
-            if pc_cdo and wb.generated_class():
-                pc_cdo.set_editor_property(prop_name, wb.generated_class())
-            unreal.log(f"[K2_Cave_Setup] Widget hazir ve baglandi: {asset_path}")
-
-    if pc_bp:
-        compile_and_save_bp(pc_bp)
-
-
 def spawn_mesh(label, mesh, loc, rot=(0.0, 0.0, 0.0)):
     if not mesh:
         return None
@@ -888,7 +854,6 @@ def build_cave_test_map(meshes, interior_map_path):
 if __name__ == "__main__":
     loaded_meshes = import_cave_meshes()
     import_cave_audio()
-    create_cave_widgets_and_bind_controller()
     interior_path = build_cave_interior_map(loaded_meshes)
     build_cave_test_map(loaded_meshes, interior_path)
     unreal.log("[K2_Cave_Setup] Magara modelleri, WASD/stream portali, egimli ic mekan ve Map_Test_Cave hazir.")
