@@ -5,6 +5,7 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Activities/GymStation.h"
+#include "Activities/SeatedGameTable.h"
 #include "Escape/RocketChair.h"
 
 #include "Player/CH_Prisoner.h"
@@ -1280,7 +1281,8 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	{
 		FRYSeatGrips Seat; // G-102
 		const bool bSeat = !bToolOnBody && FRYSeatGrips::Find(Prisoner(), Seat);
-		Hands->UpdateHands(DeltaSeconds, !bToolOnBody, nullptr, bPushHands ? &PushGrip : nullptr, bSeat ? &Seat : nullptr);
+		const bool bShown = !bToolOnBody && !ASeatedGameTable::SatOn(Prisoner()); // G-142: at a game table only the cards and the tiles are in the view
+		Hands->UpdateHands(DeltaSeconds, bShown, nullptr, bPushHands ? &PushGrip : nullptr, bSeat ? &Seat : nullptr);
 		return;
 	}
 	const FHeldToolSetup& Setup = HeldToolSetups[EquippedToolSlot - 1];

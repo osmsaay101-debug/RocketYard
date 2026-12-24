@@ -3,6 +3,7 @@
 #include "AIController.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
+#include "Activities/SeatedGameTable.h"
 #include "Animation/AnimSequence.h"
 #include "Camera/CameraComponent.h"
 #include "Components/AudioComponent.h"
@@ -46,6 +47,8 @@ namespace SmokingLocal
 	constexpr float LetsGo = 0.3f;
 	/** The smoke streams out from then on */
 	constexpr float BlowFrom = 0.22f;
+	/** G-142: over a table it is a smaller cloud that is gone sooner, or nobody would see his cards */
+	constexpr float TableCloud = 0.6f;
 
 	// ---- SM_Cigarette: filter and paper along +Z (cm), the fingers hold it here
 	constexpr double FilterLength = 4.8; // with the last bit of paper, which never burns
@@ -167,7 +170,15 @@ bool UCOMP_Smoking::CanSmoke() const
 {
 	const ACH_Prisoner* P = Prisoner();
 	const UCharacterMovementComponent* Move = P->GetCharacterMovement();
-	return ADormCanteen::CanHold(P) && P->GetEquippedToolSlot() == 0 && !ADormCanteen::TreatOf(P) && !AClubStage::DrinkOf(P) && !(Move && Move->IsSwimming());
+	// At a game table his hands belong to the game, one of them has room for it all the same
+	const bool bFree = AtTable() ? !P->IsTased() && !P->IsGettingUp() && !P->IsHandsUp() && !P->IsAdminSpectating() && !P->GetCarriedActor() && !P->GetHeldFloppingFish()
+		: ADormCanteen::CanHold(P);
+	return bFree && P->GetEquippedToolSlot() == 0 && !ADormCanteen::TreatOf(P) && !AClubStage::DrinkOf(P) && !(Move && Move->IsSwimming());
+}
+
+bool UCOMP_Smoking::AtTable() const
+{
+	return ASeatedGameTable::SatOn(Prisoner()) != nullptr;
 }
 
 bool UCOMP_Smoking::IsDrawing() const
@@ -314,6 +325,16 @@ void UCOMP_Smoking::Server_Wish_Implementation(ERYSmokeWish Wish)
 		if (!IsOut())
 		{
 			TakeOut();
+			bLightNext = IsOut() && AtTable();
+			if (bLightNext && !bToldAtTable)
+			{
+				bToldAtTable = true;
+				SmokingLocal::Tell(Prisoner(), TEXT("[7] Basili tut: icine cek, birak: ufle"));
+			}
+		}
+		else if (AtTable())
+		{
+			break; // there the key lights it and draws on it
 		}
 		else if (State.bLit)
 		{
@@ -327,9 +348,7 @@ void UCOMP_Smoking::Server_Wish_Implementation(ERYSmokeWish Wish)
 	case ERYSmokeWish::Light:
 		if (IsOut() && !State.bLit && CanSmoke())
 		{
-			LitAt = T + SmokingLocal::Caught;
-			BusyUntil = T + SmokingLocal::LightSeconds;
-			Multicast_Fx(ERYSmokeFx::Light, 0);
+			Light();
 		}
 		break;
 	case ERYSmokeWish::DrawOn:
@@ -408,8 +427,17 @@ void UCOMP_Smoking::TakeOut()
 	Multicast_Fx(ERYSmokeFx::TakeOut, 0);
 }
 
+void UCOMP_Smoking::Light()
+{
+	bLightNext = false;
+	LitAt = Now() + SmokingLocal::Caught;
+	BusyUntil = Now() + SmokingLocal::LightSeconds;
+	Multicast_Fx(ERYSmokeFx::Light, 0);
+}
+
 void UCOMP_Smoking::PutBack()
 {
+	bLightNext = false;
 	const ADormCanteen* Canteen = ADormCanteen::Get(this);
 	const FName InHand = Canteen ? Canteen->NameOf(State.Product) : NAME_None;
 	State.Product = FRYSmokeState::NoProduct;
@@ -509,6 +537,10 @@ void UCOMP_Smoking::ServerTick(float DeltaTime)
 	}
 	if (!State.bLit)
 	{
+		if (bLightNext && T >= BusyUntil)
+		{
+			Light();
+		}
 		return;
 	}
 	const FRYCanteenRow* R = Row();
@@ -541,7 +573,21 @@ void UCOMP_Smoking::HandleKey()
 	const APlayerController* PC = Cast<APlayerController>(Prisoner()->GetController());
 	if (PC && !PC->bShowMouseCursor && !Prisoner()->IsTased() && !Prisoner()->IsAdminSpectating())
 	{
+		if (IsOut() && AtTable())
+		{
+			HandlePress(); // G-142: the mouse plays
+			bKeyHeld = bHeld;
+			return;
+		}
 		Server_Wish(ERYSmokeWish::Key);
+	}
+}
+
+void UCOMP_Smoking::HandleKeyRelease()
+{
+	if (bKeyHeld)
+	{
+		Release();
 	}
 }
 
@@ -573,6 +619,15 @@ bool UCOMP_Smoking::HandlePress()
 
 void UCOMP_Smoking::HandleRelease()
 {
+	if (!bKeyHeld) // that click was a card
+	{
+		Release();
+	}
+}
+
+void UCOMP_Smoking::Release()
+{
+	bKeyHeld = false;
 	if (bHeld)
 	{
 		bHeld = false;
@@ -662,7 +717,8 @@ void UCOMP_Smoking::Begin(ERYSmokeFx Fx, float Amount)
 	LocalBusyUntil = Now() + (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring ? SmokingLocal::NextDraw : SmokingLocal::Long[static_cast<int32>(Fx)]);
 	const USkeletalMeshComponent* Body = Prisoner()->GetMesh();
 	const TArray<TObjectPtr<UAnimSequence>>& Shots = ClipsOf(Body ? Body->GetSkeletalMeshAsset() : nullptr).Shots;
-	Prisoner()->PlayOneShot(Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr);
+	const bool bToTable = AtTable() && (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring); // the hand goes back onto the table; the clip would end it below the top
+	Prisoner()->PlayOneShot(!bToTable && Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr);
 	switch (Fx)
 	{
 	case ERYSmokeFx::TakeOut:
@@ -705,7 +761,9 @@ FString UCOMP_Smoking::Debug_Picture(USkeletalMesh* Look, int32 Product, ERYSmok
 		}
 		P->Controller->SetControlRotation(Aim);
 		P->FirstPersonHands->SetHandMesh(Look);
-		SeenFrom = P->FirstPersonCamera->GetComponentLocation();
+		FTransform Eye;
+		const USceneComponent* Parent = EyeParent(Eye);
+		SeenFrom = (Eye * Parent->GetComponentTransform()).GetLocation();
 	}
 	else
 	{
@@ -801,7 +859,8 @@ void UCOMP_Smoking::HideAll()
 void UCOMP_Smoking::Hang(TObjectPtr<UStaticMeshComponent>& Thing, UStaticMesh* Mesh, bool bShown, bool bOwnView, FName Bone, const FTransform& InView, const FTransform& InHand)
 {
 	ACH_Prisoner* P = Prisoner();
-	USceneComponent* Parent = bOwnView ? static_cast<USceneComponent*>(P->FirstPersonCamera) : P->GetMesh();
+	FTransform Eye;
+	USceneComponent* Parent = bOwnView ? EyeParent(Eye) : P->GetMesh();
 	if (!bShown || !Mesh || !Parent)
 	{
 		if (Thing)
@@ -829,23 +888,45 @@ void UCOMP_Smoking::Hang(TObjectPtr<UStaticMeshComponent>& Thing, UStaticMesh* M
 	{
 		Thing->AttachToComponent(Parent, FAttachmentTransformRules::KeepWorldTransform, Socket);
 	}
-	const FTransform& Place = bOwnView ? InView : InHand;
+	const FTransform Place = bOwnView ? InView * Eye : InHand;
 	Thing->SetRelativeLocationAndRotation(Place.GetLocation(), Place.GetRotation());
 	Thing->SetVisibility(true);
+}
+
+USceneComponent* UCOMP_Smoking::EyeParent(FTransform& OutEye) const
+{
+	const ACH_Prisoner* P = Prisoner();
+	if (const ASeatedGameTable* Table = ASeatedGameTable::SatOn(P))
+	{
+		OutEye = FTransform(FRotator(Table->GetSeatViewPitch(), 0.f, 0.f), Table->GetSeatEye());
+		return P->GetSeat();
+	}
+	OutEye = FTransform::Identity;
+	return P->FirstPersonCamera;
 }
 
 void UCOMP_Smoking::MouthNow(bool bOwnView, FVector& OutAt, FVector& OutWay) const
 {
 	const ACH_Prisoner* P = Prisoner();
 	const FVector Aim = P->GetBaseAimRotation().Vector();
+	const bool bTable = AtTable();
+	if (bTable)
+	{
+		OutWay = (P->GetSeat()->GetForwardVector() + FVector(0.0, 0.0, 0.5)).GetSafeNormal(); // over the heads of the others, not onto their cards
+	}
+	else
+	{
+		OutWay = (FVector(Aim.X, Aim.Y, FMath::Clamp(Aim.Z, -0.35, 0.6)) + FVector(0.0, 0.0, 0.06)).GetSafeNormal();
+	}
 	if (bOwnView)
 	{
-		const FTransform Eye = P->FirstPersonCamera->GetComponentTransform();
-		OutWay = Eye.TransformVectorNoScale(FVector(1.0, 0.0, -0.04)).GetSafeNormal();
+		FTransform Eye;
+		const USceneComponent* Parent = EyeParent(Eye);
+		Eye = Eye * Parent->GetComponentTransform();
+		OutWay = bTable ? OutWay : Eye.TransformVectorNoScale(FVector(1.0, 0.0, -0.04)).GetSafeNormal();
 		OutAt = Eye.TransformPositionNoScale(FVector(17.0, 0.5, -8.5));
 		return;
 	}
-	OutWay = (FVector(Aim.X, Aim.Y, FMath::Clamp(Aim.Z, -0.35, 0.6)) + FVector(0.0, 0.0, 0.06)).GetSafeNormal();
 	const USkeletalMeshComponent* Body = P->GetMesh();
 	OutAt = bLipsKnown && Body ? Body->GetSocketTransform(SmokingLocal::Head).TransformPosition(LipsInHead) : P->GetPawnViewLocation() + Aim * 16.0 - FVector(0.0, 0.0, 8.0);
 	OutAt += OutWay * 3.0;
@@ -877,6 +958,7 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	ACH_Prisoner* P = Prisoner();
 	const FRYCanteenRow* R = Row();
 	const bool bOwnView = P->IsLocallyControlled() && !P->IsThirdPerson();
+	const bool bAtTable = AtTable(), bLips = bOwnView && bAtTable; // G-142: no hands, only the cigarette
 	const FLinearColor Tint = R ? R->SmokeColor : FLinearColor(0.8f, 0.8f, 0.82f);
 
 	if (Act != ERYSmokeFx::None)
@@ -903,7 +985,22 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	const float Time = GetWorld()->GetTimeSeconds();
 	const float Up = Ramp(Mouth, 0.f, 1.f);
 	FTransform CigaretteInView, LighterInView, PackInView;
-	if (bOwnView)
+	if (bLips)
+	{
+		FVector Tip = FMath::Lerp(TableTip, TableDrawTip, static_cast<double>(Up)) + FVector(0.0, 0.0, 0.08 * FMath::Sin(Time * 1.5f));
+		if (Act == ERYSmokeFx::TakeOut)
+		{
+			Tip += FVector(0.0, 3.0, -6.0) * (1.f - Ramp(ActAge, OutOfPack, TakeOutSeconds)); // from below, out of the pack
+		}
+		else if (Act == ERYSmokeFx::Cough)
+		{
+			Tip.Z -= 0.7 * FMath::Abs(FMath::Sin(ActAge * 7.5f)) * (1.f - ActAge / CoughSeconds);
+		}
+		// The tip stays in sight while the paper gets shorter
+		const FVector Axis = FMath::Lerp(TableAxis, TableDrawAxis, static_cast<double>(Up)).GetSafeNormal();
+		CigaretteInView = InView(Tip - Axis * (FilterLength + PaperLength * ShownLeft), Axis, FVector::UpVector);
+	}
+	else if (bOwnView)
 	{
 		const float Walks = FMath::Clamp(static_cast<float>(P->GetVelocity().Size2D()) / 300.f, 0.f, 1.f);
 		const FVector Sway(0.0, 0.35 * Walks * FMath::Sin(Time * 4.5f), 0.55 * Walks * FMath::Sin(Time * 9.f) + 0.18 * FMath::Sin(Time * 1.5f));
@@ -963,9 +1060,9 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		FlameInLeft = Grip.TransformPosition(LighterFlameAt);
 	}
 	Hang(Cigarette, CigaretteMesh, bInFingers, bOwnView, RightHand, CigaretteInView, InRight);
-	Hang(Lighter, LighterMesh, bLighterOut, bOwnView, LeftHand, LighterInView, InLeft);
-	Hang(Pack, R ? R->HandMesh.Get() : nullptr, bPackOut, bOwnView, LeftHand, PackInView, InLeft);
-	Hang(Flame, FlameMesh, bFlameOn, bOwnView, LeftHand, FTransform(LighterInView.GetRotation(), LighterInView.TransformPosition(LighterFlameAt)),
+	Hang(Lighter, LighterMesh, bLighterOut && !bLips, bOwnView, LeftHand, LighterInView, InLeft);
+	Hang(Pack, R ? R->HandMesh.Get() : nullptr, bPackOut && !bLips, bOwnView, LeftHand, PackInView, InLeft);
+	Hang(Flame, FlameMesh, bFlameOn && !bLips, bOwnView, LeftHand, FTransform(LighterInView.GetRotation(), LighterInView.TransformPosition(LighterFlameAt)),
 		FTransform(InLeft.GetRotation(), FlameInLeft));
 	if (Cigarette)
 	{
@@ -979,7 +1076,7 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	}
 
 	// ---- the own hands
-	if (URYFirstPersonHands* Hands = bOwnView ? P->GetFirstPersonHands() : nullptr)
+	if (URYFirstPersonHands* Hands = bOwnView && !bLips ? P->GetFirstPersonHands() : nullptr)
 	{
 		if (IsOut() || bFlicks)
 		{
@@ -1022,7 +1119,10 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		{
 			if (Moment(i, 0.03f + 0.26f * i))
 			{
-				URYTactileFX::CameraKick(P, FVector(-1.5, 0.0, -2.5), FRotator(-2.6f, FMath::FRandRange(-0.8f, 0.8f), 0.f)); // only his own camera
+				if (!bAtTable) // there the view stands still
+				{
+					URYTactileFX::CameraKick(P, FVector(-1.5, 0.0, -2.5), FRotator(-2.6f, FMath::FRandRange(-0.8f, 0.8f), 0.f)); // only his own camera
+				}
 				PuffDebt += 7.f;
 			}
 		}
@@ -1032,8 +1132,16 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		PlayAtMouth(FlickSound, 0.8f);
 		if (ARYSmokeField* Field = ARYSmokeField::Get(this); Field && Cigarette)
 		{
-			const FVector Way = FRotator(0.0, P->GetBaseAimRotation().Yaw, 0.0).Vector();
-			Field->ThrowButt(ButtMesh, Cigarette->GetComponentLocation(), Way * 260.0 + FVector(0.0, 0.0, 130.0) + P->GetVelocity(), OutSound, CloseSounds);
+			FVector From = Cigarette->GetComponentLocation();
+			FVector Speed = FRotator(0.0, P->GetBaseAimRotation().Yaw, 0.0).Vector() * 260.0 + FVector(0.0, 0.0, 130.0) + P->GetVelocity();
+			if (bAtTable)
+			{
+				// Beside his stool, not among the cards
+				const FTransform Seat = P->GetSeat()->GetComponentTransform();
+				From = Seat.TransformPosition(FVector(0.0, 38.0, 75.0));
+				Speed = Seat.TransformVectorNoScale(FVector(0.0, 60.0, 30.0));
+			}
+			Field->ThrowButt(ButtMesh, From, Speed, OutSound, CloseSounds);
 		}
 	}
 	if (bDraws && Mouth > 0.7f && DrawLoop)
@@ -1078,6 +1186,7 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 	}
 	const ACH_Prisoner* P = Prisoner();
 	const FVector Carried = P->GetVelocity() * 0.75;
+	const float Cloud = AtTable() ? TableCloud : 1.f;
 
 	// The filter lies between the lips now: remembered for the smoke that comes out of there
 	if (IsDrawing() && !bOwnView && Mouth >= 1.f && Act == ERYSmokeFx::None && Cigarette && P->GetMesh())
@@ -1134,13 +1243,13 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 			Puff.LookFrom = bCore ? 8 : 0;
 			Puff.LookTo = bCore ? 9 : 7;
 			Puff.At = At + Way * FMath::FRandRange(0.f, 5.f);
-			Puff.Speed = FMath::VRandCone(Way, FMath::DegreesToRadians(FMath::Lerp(7.f, 12.f, ActAmount) * (bCore ? 0.5f : 1.f))) * Between(75.f, 135.f, 130.f, 270.f, ActAmount) * (bCore ? 1.1 : 1.0) + Carried;
+			Puff.Speed = FMath::VRandCone(Way, FMath::DegreesToRadians(FMath::Lerp(7.f, 12.f, ActAmount) * (bCore ? 0.5f : 1.f))) * Between(75.f, 135.f, 130.f, 270.f, ActAmount) * (bCore ? 1.1 : 1.0) * Cloud + Carried;
 			Puff.Drag = 2.1f;
 			Puff.Rise = 6.f;
 			Puff.Waver = 4.f;
 			Puff.Size = FMath::Lerp(4.f, 6.f, ActAmount);
-			Puff.EndSize = Between(28.f, 42.f, 62.f, 100.f, ActAmount) * (bCore ? 0.6f : 1.f);
-			Puff.Life = Between(1.5f, 2.3f, 2.6f, 4.f, ActAmount) * (bCore ? 0.55f : 1.f);
+			Puff.EndSize = Between(28.f, 42.f, 62.f, 100.f, ActAmount) * (bCore ? 0.6f : 1.f) * Cloud;
+			Puff.Life = Between(1.5f, 2.3f, 2.6f, 4.f, ActAmount) * (bCore ? 0.55f : 1.f) * Cloud;
 			Puff.Opacity = FMath::Lerp(0.34f, 0.46f, ActAmount) * (bCore ? 1.3f : 1.f);
 			Puff.Tint = Tint;
 			Field->Add(Puff);
@@ -1191,6 +1300,14 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 			Puff.Life = FMath::FRandRange(2.1f, 2.3f);
 			Puff.Opacity = bOwnView ? 0.55f : 0.75f;
 			Puff.Tint = Tint;
+			if (bOwnView && Cloud < 1.f)
+			{
+				// It would rise right before his eyes: a breath of air takes it away along the right edge
+				Puff.Speed = P->GetSeat()->GetComponentTransform().TransformVectorNoScale(FVector(9.0, 3.0, 11.0));
+				Puff.Life *= 0.7f;
+				Puff.Size = 1.2f;
+				Puff.EndSize = 3.6f;
+			}
 			Field->Add(Puff);
 		}
 	}
