@@ -58,7 +58,9 @@ struct ROCKETYARD_API FCasinoRulesRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") TArray<int32> BlackjackChips = { 10, 25, 50, 100 };
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") int32 BlackjackMaxStake = 200;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") float BlackjackBetSeconds = 12.f;
+	/** The longest a turn may take; at a full table everybody gets his share of BlackjackRoundSeconds instead */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") float BlackjackTurnSeconds = 15.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Blackjack") float BlackjackRoundSeconds = 64.f;
 };
 
 UCLASS(Abstract)

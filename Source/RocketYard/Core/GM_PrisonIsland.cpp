@@ -452,7 +452,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	for (int32 i = 0; i < ACasinoShipBase::NumDiceTables; ++i)
 	{
-		// G-09: they go aboard the casino ship, which puts them in their places
+		// G-09: it goes aboard the casino ship, which puts it in its place
 		if (ADiceDealer* Table = World->SpawnActorDeferred<ADiceDealer>(ADiceDealer::StaticClass(), FTransform(ACasinoShipBase::PierSpot + FVector(i * 400.f, 0.f, 0.f)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn))
 		{
 			Table->TableIndex = i;
