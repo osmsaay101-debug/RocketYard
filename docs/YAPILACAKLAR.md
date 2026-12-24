@@ -3229,6 +3229,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Oyunun yazılarında "Esrarkeş" kalmadı; gecenin teknesi "Hippi Teknesi" diye yazılıyor (`RocketYard.NightBoats`).
 
+- [ ] **G-109** Koğuş: kart masasına Batak, yanına Okey masası (düz okey ve 101) — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-109-batak-okey
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/PistiTable.*`, yeni `Activities/SeatedGameTable.*`, `Activities/BatakRules.*`, `Activities/OkeyRules.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Tactile/RYTactile*`, `Content/Art/Props/Okey`, `Content/Audio/Okey`. `Map_Island_Main` değişmez; masayı sunucu maç başında koyar.
+  - **Sorun:** (2026-12-24, kullanıcı) "koğuşta pişti masasına batak da ekle ve bir tane de okey masası koy düz okey ve 101 seçenekleri olsun".
+  - **Yapılacak:**
+    1. Kart masasında oturanlar dağıtmadan önce oyunu seçsin: Pişti, Batak (herkes tek) ya da Eşli Batak. Batakta ihale, koz, renge uyma ve el büyütme kuralları sunucuda işlesin.
+    2. 4 numaralı odaya ayrıntılı bir okey masası: dört ıstaka, 106 taş, dört tabure. Oturanlar düz okey ile 101 arasında seçim yapsın.
+    3. Taşlar kendi ıstakasında elle dizilsin; tek tuşla otomatik dizme de olsun. 101'de el açma, taş işleme ve çift açma çalışsın.
+    4. Kimsenin eli ve kapalı taşlar başka oyuncunun makinesine gitmesin; süresi biten oyuncunun yerine sunucu oynasın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Batak baştan sona oynanıyor: ihale, koz, 13 el ve puan (tek ve eşli).
+    - [ ] Düz okey ve 101 baştan sona oynanıyor: dağıtma, çekme, atma, bitirme ve puan.
+    - [ ] Başka oyuncunun eli hiçbir istemciye gitmiyor.
+    - [ ] Motor resminde okey masası, ıstakalar ve taşlar düzgün; rakamlar oturduğun yerden okunuyor.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
