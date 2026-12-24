@@ -3219,6 +3219,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [x] Editör modülü, `Intermediate` klasörü olmayan bir kopyada derleniyor. (Boş kopyada ilk derleme yalnızca bu hatada durdu; düzeltmeden sonra kalan dosyalar aynı kopyada derlendi ve DLL bağlandı.)
 
+- [ ] **G-H3** Maden ilk günden sonra host'ta yenilenmiyor: kaya duvarları eski günde kalıyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-h3-maden-yeni-gun
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/DailyCave.cpp`, yeni ekransız test.
+  - **Sorun:** G-106 (`15ed5783`), `ADailyCave::Build` sonundaki `if (bAtOnce) … else …` arasına `if (HasAuthority())` koymuş; `else` artık ona bağlı. Sunucu, ilk günden sonraki günlerin kaya şekillerini hiç hesaplamıyor. İstemci ise ilk kurulumu iki kez hesaplıyor. Kod okunarak bulundu.
+  - **Yapılacak:** `else` yeniden `bAtOnce` koşuluna bağlansın, `EnsureMineGuard()` ayrı çağrılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekransız test: ikinci güne geçince sunucudaki kaya yeni günün planından geliyor; test düzeltmeden önce kalıyor.
+    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ---
 
 ## F8 — Erişilebilirlik, yerelleştirme ve yayın hazırlığı ⏸ ERTELENDİ (2026-12-17)
