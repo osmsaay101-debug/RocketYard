@@ -1,7 +1,7 @@
 """
 G-122: the dorm yard at the game's own night (IslandAtmosphereController's preset), without opening the game. Nothing is saved.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_yard_g122.py [out=<folder>] [time=1] [only=yard,lamp] [day=1]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_yard_g122.py [out=<folder>] [time=1] [only=yard,lamp] [day=1] [noshadow=1,2,3]"
 """
 import sys
 import time
@@ -19,8 +19,11 @@ VIEWS = {                                                    # eye, target, fov,
     "court": ((10700, -14700, 605), (9000, -15700, 560), 90, True),
     "pier": ((17300, -14900, 330), (12600, -15300, 700), 70, True),
     "inside": ((12150, -16900, 610), (12150, -18200, 600), 90, True),
-    "lamp1": ((12750, -14750, 610), (13257, -14296, 1000), 60, False),
-    "lamp2": ((11500, -15750, 610), (11020, -16260, 1000), 60, False),
+    "lamp1": ((12500, -15200, 610), (13230, -14340, 1300), 50, False),
+    "lamp3": ((10300, -15750, 610), (8915, -16480, 1150), 60, False),
+    "head": ((12350, -14250, 1150), (13230, -14340, 1390), 40, False),
+    "over": ((14700, -12700, 1900), (11600, -15800, 600), 70, False),
+    "lamp2": ((11300, -15000, 610), (11080, -16180, 1200), 60, False),
 }
 unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
@@ -31,6 +34,8 @@ for a in EAS.get_all_level_actors():
         unreal.log_warning("VV night set on %s" % a.get_actor_label())
     elif a.get_actor_label().startswith("Dorm_Boat"):        # the ships are out
         a.set_is_temporarily_hidden_in_editor(True)
+    elif "noshadow" in opt and isinstance(a, unreal.SpotLight) and a.get_actor_label()[:6] in ["G122_" + i for i in opt["noshadow"].split(",")]:
+        a.light_component.set_cast_shadows(False)            # what the shadows cost
 cap = EAS.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False

@@ -3,11 +3,14 @@
 #include "Core/GS_IslandState.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/Light.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SpotLight.h"
 #include "Engine/PointLight.h"
 #include "Engine/StaticMeshActor.h"
+#include "Components/LightComponent.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/SkyLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -134,6 +137,27 @@ void AIslandAtmosphereController::CacheLevelActors()
 			NightLightBaseIntensities.Add(BaseInt);
 		}
 	}
+
+	// A lamp that is known already keeps its first intensity: by now it may be switched off
+	static const FName LampTag(TEXT("NightLamp"));
+	NightLampLights.RemoveAll([](const FNightLampLight& L) { return !L.Light.IsValid(); });
+	for (TActorIterator<ALight> It(World); It; ++It)
+	{
+		ULightComponent* Light = It->ActorHasTag(LampTag) ? It->GetLightComponent() : nullptr;
+		if (Light && !NightLampLights.ContainsByPredicate([Light](const FNightLampLight& L) { return L.Light == Light; }))
+		{
+			NightLampLights.Add({Light, Light->Intensity});
+		}
+	}
+	NightLampMeshes.Reset();
+	for (TActorIterator<AStaticMeshActor> It(World); It; ++It)
+	{
+		if (It->ActorHasTag(LampTag) && It->GetStaticMeshComponent())
+		{
+			NightLampMeshes.Add(It->GetStaticMeshComponent());
+		}
+	}
+	NightLampPower = -1.0f;
 }
 
 void AIslandAtmosphereController::OnConstruction(const FTransform& Transform)
@@ -160,6 +184,10 @@ void AIslandAtmosphereController::BeginPlay()
 	else if (const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 	{
 		ApplyAtmosphere(ComputeTargetForState(GS->CurrentPhase, GS->GetPhaseTimeRemaining()), 1.0f, true);
+	}
+	if (bStateInitialized)
+	{
+		UpdateNightLamps(CurrentState.NightLightAlpha);
 	}
 }
 
@@ -451,8 +479,39 @@ void AIslandAtmosphereController::ApplyAtmosphere(const FAtmosphereTarget& Targe
 	}
 }
 
+void AIslandAtmosphereController::UpdateNightLamps(float NightAlpha)
+{
+	const float Power = FMath::SmoothStep(static_cast<float>(NightLampRange.X), static_cast<float>(NightLampRange.Y), NightAlpha);
+	if (Power == NightLampPower || (FMath::Abs(Power - NightLampPower) < 0.01f && Power > 0.0f && Power < 1.0f))
+	{
+		return;
+	}
+	NightLampPower = Power;
+	const bool bOn = Power > 0.0f;
+	for (const FNightLampLight& Lamp : NightLampLights)
+	{
+		if (ULightComponent* Light = Lamp.Light.Get())
+		{
+			Light->SetIntensity(Lamp.BaseIntensity * Power);
+			Light->SetVisibility(bOn);
+		}
+	}
+	for (const TWeakObjectPtr<UStaticMeshComponent>& Weak : NightLampMeshes)
+	{
+		if (UStaticMeshComponent* Mesh = Weak.Get())
+		{
+			Mesh->SetCustomPrimitiveDataFloat(0, Power);
+			if (Mesh->GetOwner() && Mesh->GetOwner()->ActorHasTag(FName("NightLampBeam")))
+			{
+				Mesh->SetVisibility(bOn);
+			}
+		}
+	}
+}
+
 void AIslandAtmosphereController::UpdateSearchlights(float DeltaTime, float NightAlpha)
 {
+	UpdateNightLamps(NightAlpha);
 	SweepClock += DeltaTime * SearchlightSweepSpeed;
 	const bool bActive = NightAlpha > 0.45f;
 	const float SpotScale = FMath::Clamp((NightAlpha - 0.40f) / 0.60f, 0.0f, 1.0f);

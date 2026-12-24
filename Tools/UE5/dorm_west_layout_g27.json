@@ -13,7 +13,6 @@
   "SM_Dorm_Gym_Dumbbells": {"collision": "box"},
   "SM_Dorm_Gym_PlateStack": {"collision": "box"},
   "SM_Dorm_Gym_Sandbag": {"collision": "mesh"},
-  "SM_Dorm_Yard_LampPost": {"collision": "mesh"},
   "SM_Dorm_Yard_Loudspeaker": {"collision": "none"},
   "SM_Dorm_Yard_NoticeBoard": {"collision": "mesh"},
   "SM_Dorm_Yard_WaterTap": {"collision": "mesh"},
@@ -44,15 +43,11 @@
   ["SM_Dorm_Gym_Barbell", [12990, -16008, 546.0], 0],
   ["SM_Dorm_Gym_Dumbbells", [13290, -15950, 448.0], 0],
   ["SM_Dorm_Gym_PlateStack", [13210, -16150, 448.0], -15],
-  ["SM_Dorm_Yard_LampPost", [13290, -14270, 446.0], 129],
-  ["SM_Dorm_Yard_LampPost", [11010, -16270, 446.0], -44],
   ["SM_Dorm_Yard_Loudspeaker", [12620, -16451, 705], 0],
   ["SM_Dorm_Yard_NoticeBoard", [11800, -16402, 446.0], 0],
   ["SM_Dorm_Yard_WaterTap", [11510, -16900, 446.0], 90]
  ],
  "lights": [
-  {"name": "YardLamp1", "kind": "spot", "at": [13257.4, -14296.4, 928.0], "yaw": 219, "pitch": -36, "cone": 62, "lumens": 5200, "radius": 2400, "color": [1.0, 0.8, 0.56, 1]},
-  {"name": "YardLamp2", "kind": "spot", "at": [11039.2, -16239.8, 928.0], "yaw": 46, "pitch": -36, "cone": 62, "lumens": 5200, "radius": 2400, "color": [1.0, 0.8, 0.56, 1]}
  ],
  "move": {"MapV2_Amb_Fire_DormPier": [15580, -14760, 215], "Dorm_Nature_Tree_09": [9150, -15985, 412], "Dorm_Nature_Tree_10": [10560, -18380, 412], "Dorm_Nature_Tree_11": [10640, -14850, 412], "MapV2_Amb_Fire_DormYard": [12150, -15750, 505]}
 }
