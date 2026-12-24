@@ -4,7 +4,7 @@
 #include "Engine/DataTable.h"
 #include "DormLayout.generated.h"
 
-/** G-129: one place of the dorm island as it was set in the layout editor (Tools/DormEditor). Rows: Dorm, Canteen, PistiTable, OkeyTable, DormHole */
+/** G-129: one place of the dorm island as it was set in the layout editor (Tools/DormEditor). Rows: Dorm, Canteen, PistiTable, OkeyTable, ArmWrestleTable, DormHole */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYDormPlaceRow : public FTableRowBase
 {

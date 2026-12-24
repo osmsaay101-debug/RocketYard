@@ -2,7 +2,7 @@
 G-129: the dorm island's layout editor (Tools/DormEditor) and the map.
 
   list    logs every actor of the yard and what the editor takes it for
-  look    writes Tools/DormEditor/base.json (sizes, what stands around, which parts of the wall can carry the hole) and, with rendering, the pictures
+  look    writes Tools/DormEditor/base.json (sizes, everything else that can be moved, which parts of the wall can carry the hole) and, with rendering, the pictures
           seen from above to Saved/DormEditor/raw; Tools/DormEditor/pictures.py makes the page's pictures of them
   apply   puts Tools/DormEditor/layout.json into the map and into DT_DormLayout and saves both; moves nothing that already stands right
           import=ground,cellblock  takes in the ground meshes or the building first, when Blender made them anew (apply.ps1 does all of it)
@@ -33,8 +33,12 @@ GATE = (8845.0, -14724.0)
 SIDES = {"S": ((YARD[0], YARD[1]), (YARD[2], YARD[1]), 0.0, 12), "E": ((YARD[2], YARD[1]), (YARD[2], YARD[3]), 90.0, 11),
          "N": ((YARD[2], YARD[3]), (GATE[0], YARD[3]), 180.0, 12), "W": ((YARD[0], GATE[1]), (YARD[0], YARD[1]), -90.0, 10)}
 HOME_YAW = {"dorm": 90.0, "PlateStack": -15.0}                               # all others stood at 0
+TRUNKS = ("ağaç", "palmiye", "direk")
+GREEN = ("ağaç", "palmiye", "kaya", "çalı")
+KINDS = (("bank", "SM_Dorm_YardBench"), ("direk", "SM_Dorm_YardMast"), ("çeşme", "SM_Dorm_Yard_WaterTap"), ("pano", "SM_Dorm_NoticeBoard"), ("ağaç", "SM_Dorm_SeaTree"),
+         ("palmiye", "SM_Dorm_Palm"), ("kaya", "SM_Dorm_Rock"), ("çalı", "SM_Dorm_ShoreBush"))
 GYM = ("PullUpBars", "ParallelBars", "Sandbag", "Bench", "Dumbbells", "PlateStack")
-ROWS = (("Dorm", "dorm", 445.0), ("Canteen", "canteen", 441.0), ("PistiTable", "pisti", 446.6), ("OkeyTable", "okey", 446.6))
+ROWS = (("Dorm", "dorm", 445.0), ("Canteen", "canteen", 441.0), ("PistiTable", "pisti", 446.6), ("OkeyTable", "okey", 446.6), ("ArmWrestleTable", "ArmWrestleTable", 445.0))
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 EAL = unreal.EditorAssetLibrary
 
@@ -58,6 +62,11 @@ def way(deg):
     return (deg + 180.0) % 360.0 - 180.0
 
 
+def kind_of(mesh):
+    """What a thing is called on the page; None: not one that can be moved"""
+    return next((k for k, w in KINDS if mesh == w or k in ("palmiye", "kaya") and mesh.startswith(w)), None)
+
+
 # -- what stands in the map -------------------------------------------------------------------------------------------
 class Yard:
     def __init__(self):
@@ -71,12 +80,18 @@ class Yard:
             m = c.get_editor_property("static_mesh") if c else None
             self.mesh[a] = m.get_name() if m else ""
         self.house = self.one("SM_Dorm_Cellblock")
+        self.things = {}                                                    # id: [actor, what goes with it]
+        for a in self.all:
+            if kind_of(self.mesh[a]):
+                key = a.get_actor_label()
+                mine = (key + "_", key.replace("_YardMast", "_Light_YardMast") if "_YardMast" in key else key + "_")
+                self.things[key] = [a] + [b for b in self.all if b != a and b.get_actor_label().startswith(mine)]
         self.parts = self.sort()
 
     @staticmethod
     def near(a):
         p = a.get_actor_location()
-        return 8000 < p.x < 14500 and -19500 < p.y < -13000
+        return 7900 < p.x < 15100 and -20400 < p.y < -12200 and not a.get_class().get_name().startswith("Landscape")
 
     def named(self, mesh):
         return sorted((a for a in self.all if self.mesh[a] == mesh), key=lambda a: a.get_actor_label())
@@ -119,18 +134,22 @@ class Yard:
         parts["gym"] = {"mat": self.one("SM_Dorm_GymMat")}
         for n in GYM:
             parts["gym"][n] = self.one("SM_Dorm_Gym_" + n)
-        taken = {a for k in ("football", "basketball") for a, _ in parts[k]} | set(parts["gym"].values())
+        taken = {a for k in ("football", "basketball") for a, _ in parts[k]} | set(parts["gym"].values()) | {a for g in self.things.values() for a in g}
         parts["dorm"] = [a for a in self.all if a not in taken and self.is_house(a)]
         return parts
 
     def ground(self, x, y):
         """The height of the slab or the grass there, None beside the island"""
         if not hasattr(self, "above"):
-            self.above = [a for a in self.sub.get_all_level_actors() if self.mesh.get(a) not in ("SM_ConcreteYardPad", "SM_DormIsland_Grass", "SM_DormIsland_Beach")]
+            self.above = []
+            for a in self.sub.get_all_level_actors():
+                o, e = a.get_actor_bounds(False)
+                if self.mesh.get(a) not in ("SM_ConcreteYardPad", "SM_DormIsland_Grass", "SM_DormIsland_Beach") and abs(o.x - 11500) < e.x + 3700 and abs(o.y + 16300) < e.y + 4100:
+                    self.above.append(a)
         hit = unreal.SystemLibrary.line_trace_single_by_profile(self.world, V(x, y, 700), V(x, y, 0), "Pawn", False, self.above, unreal.DrawDebugTrace.NONE, True)
         return hit.to_tuple()[4].z if hit else None
 
-    def floor(self, q, s):
+    def floor(self, q, s, none=None):
         """The highest ground under the box s of the entry q: what stands half on the slab stands on the slab"""
         z = []
         for i in range(5):
@@ -138,6 +157,8 @@ class Yard:
                 ox, oy = spin(s[0] + (s[2] - s[0]) * i / 4.0, s[1] + (s[3] - s[1]) * j / 4.0, q["turn"])
                 z.append(self.ground(q["x"] + ox, q["y"] + oy))
         z = [v for v in z if v is not None]
+        if not z and none is not None:
+            return none
         if not z:
             raise RuntimeError("no ground at %.0f %.0f" % (q["x"], q["y"]))
         return max(z)
@@ -231,11 +252,13 @@ def footprint(lay, base, k):
     if k in ("football", "basketball"):
         q = lay[k]
         return q, [-q["w"] / 2, -q["l"] / 2, q["w"] / 2, q["l"] / 2]
+    if k not in lay:                                                        # one of the things
+        return lay.get("things", {}).get(k, base["home"]["things"][k]), next(t["box"] for t in base["things"] if t["id"] == k)
     return lay[k]["mat"] if k == "gym" else lay[k], base["size"][k]
 
 
 def footprints(lay, base):
-    return [footprint(lay, base, k) for k in ("football", "basketball", "dorm", "canteen", "pisti", "okey", "gym")]
+    return [footprint(lay, base, k) for k in ["football", "basketball", "dorm", "canteen", "pisti", "okey", "gym"] + [t["id"] for t in base["things"] if t["kind"] not in GREEN]]
 
 
 def lies_under(prints, x, y):
@@ -247,7 +270,7 @@ def lies_under(prints, x, y):
 
 
 def plants(yard, lay, base):
-    """Small plants and stones under something are switched off, and on again when it goes away. Trees, benches and lamps are not touched: the page warns."""
+    """Bushes and small stones under something are switched off, and on again when it goes away. Trees are not touched: the page warns."""
     now, home, off, on = footprints(lay, base), footprints(base["home"], base), 0, 0
     for a in yard.all:
         if "Nature" not in str(a.get_folder_path()):
@@ -268,7 +291,7 @@ def table(yard, lay, base):
     height = {k: z + yard.floor(*footprint(lay, base, k)) - yard.floor(*footprint(base["home"], base, k)) for _, k, z in ROWS}
     height["dorm"] = yard.house.get_actor_location().z
     name = unreal.SystemLibrary.get_project_directory() + "Content/Data/DT_DormLayout.csv"
-    lines = ["---,Location,Turn"] + ['%s,"(X=%.1f,Y=%.1f,Z=%.1f)",%.1f' % (row, lay[k]["x"], lay[k]["y"], height[k], lay[k]["turn"]) for row, k, z in ROWS]
+    lines = ["---,Location,Turn"] + ['%s,"(X=%.1f,Y=%.1f,Z=%.1f)",%.1f' % (row, q["x"], q["y"], height[k], q["turn"]) for row, k, q in ((r, k, footprint(lay, base, k)[0]) for r, k, _ in ROWS)]
     lines.append('DormHole,"(X=0.0,Y=%.1f,Z=0.0)",0.0' % (-lay["dormHole"]["bricks"] * BRICK))       # along the building's back wall, in its own axes
     text = "\r\n".join(lines) + "\r\n"
     path = "/Game/Data/DT_DormLayout"
@@ -337,6 +360,21 @@ def do_apply():
         for b, o in hang:
             t = a.get_actor_transform().transform_location(o)
             move(b, t.x, t.y, by, up, moved)
+    for t in base["things"]:
+        if t["id"] in yard.things:
+            group = yard.things[t["id"]]
+            q, p = footprint(lay, base, t["id"])[0], group[0].get_actor_location()
+            is_now = {"x": p.x, "y": p.y, "turn": way(group[0].get_actor_rotation().yaw - t["yaw"])}
+            by = way(q["turn"] - is_now["turn"])
+            if abs(q["x"] - p.x) < 0.5 and abs(q["y"] - p.y) < 0.5 and abs(by) < 0.1:
+                continue
+            up = yard.floor(q, t["box"], 0.0) - yard.floor(is_now, t["box"], 0.0)
+            spots = [(a, a.get_actor_location()) for a in group if a.get_attach_parent_actor() not in group]
+            for a, o in spots:
+                ox, oy = spin(o.x - p.x, o.y - p.y, by)
+                move(a, q["x"] + ox, q["y"] + oy, by, up, moved)
+        elif t["id"] != "ArmWrestleTable":
+            say("not in the map any more: %s" % t["id"])
     move_hole(yard, lay["wallHole"], moved)
     off, on = plants(yard, lay, base)
     new = table(yard, lay, base)
@@ -353,31 +391,39 @@ def do_apply():
 
 
 # -- the map into the editor ------------------------------------------------------------------------------------------
-NAMES = (("bank", ("Bench",)), ("bilek güreşi masası", ("ArmWrestle",)), ("ağaç", ("Tree", "Palm", "Pine")), ("kaya", ("Rock", "Boulder", "Cliff")), ("direk", ("Mast", "Lamp", "Pole")),
-         ("çeşme", ("Tap",)), ("pano", ("Board", "Sign")), ("çalı", ("Bush", "Shrub")), ("kasa", ("Crate", "Barrel", "Box")))
+def things(yard, keep, afresh):
+    """What else can be moved: [{id, name, kind, box and top round its point as it stood at first, mesh, yaw and scale of its picture}] and where it stood"""
+    old = {} if afresh or not keep else {t["id"]: t for t in keep["things"]}
+    first = {} if afresh or not keep else keep["home"].get("things", {})
+    lay = read("layout.json").get("things", {})
+    out, home, count = [], {}, {}
+    for key, group in yard.things.items():
+        p = group[0].get_actor_location()
+        home[key] = first.get(key) or {"x": round(p.x, 1), "y": round(p.y, 1), "turn": 0}
+    in_yard = {k: YARD[0] < q["x"] < YARD[2] and YARD[1] < q["y"] < YARD[3] for k, q in home.items()}
+    for key, group in sorted(yard.things.items(), key=lambda q: (not in_yard[q[0]], kind_of(yard.mesh[q[1][0]]), q[0])):
+        a, kind = group[0], kind_of(yard.mesh[group[0]])
+        r, s = a.get_actor_rotation(), a.get_actor_scale3d()
+        yaw = old[key]["yaw"] if key in old else round(way(r.yaw - lay.get(key, {}).get("turn", 0.0)), 1)
+        count[kind] = count.get(kind, 0) + 1
+        t = {"id": key, "kind": kind, "no": count[kind], "yaw": yaw, "mesh": yard.mesh[a], "scale": [round(s.x, 3), round(s.y, 3)], "top": own_box(a, yaw)}
+        t["box"] = [-45, -45, 45, 45] if kind in TRUNKS else t["top"]       # the trunk, not the crown; the pole, not the lamps
+        if in_yard[key]:
+            t["yard"] = True
+        if kind == "pano":
+            t["with"] = "dorm"                                              # stands before the building and goes along with it
+        out.append(t)
+    box = old.get("ArmWrestleTable", {}).get("box", [-90, -90, 90, 90])     # GM_PrisonIsland spawns it; pictures() measures it
+    out.append({"id": "ArmWrestleTable", "kind": "bilek güreşi masası", "no": 1, "yaw": 0, "mesh": "ArmWrestleTable", "scale": [1, 1], "top": box, "box": box, "yard": True})
+    home["ArmWrestleTable"] = first.get("ArmWrestleTable") or {"x": 12650, "y": -15350, "turn": 0}
+    return out, home
 
 
-def things(yard):
-    """What else stands in the yard and is in the way of a man: higher than 25 cm, not the ground, not the wall, not one of the parts"""
-    part = {a for k in ("football", "basketball") for a, _ in yard.parts[k]} | set(yard.parts["gym"].values()) | set(yard.parts["dorm"])
-    out = []
-    for a in yard.all:
-        m, c = yard.mesh[a], a.get_component_by_class(unreal.StaticMeshComponent)
-        if a in part or not m or m == "SM_Dorm_Gym_Barbell" or m.startswith("SM_Dorm_Wall") or "Terrain" in str(a.get_folder_path()):
-            continue
-        o, e = a.get_actor_bounds(False)
-        if not (YARD[0] + 40 < o.x < YARD[2] - 40 and YARD[1] + 40 < o.y < YARD[3] - 40) or o.z + e.z < 470 or e.x > 700 or e.y > 700 or o.z - e.z > 700:
-            continue
-        name = next((t for t, w in NAMES if any(x.lower() in (m + a.get_actor_label()).lower() for x in w)), None)
-        if name is None and ("Nature" in str(a.get_folder_path()) or c.get_collision_enabled() == unreal.CollisionEnabled.NO_COLLISION):
-            continue
-        box = bounds(a)
-        if name in ("ağaç", "direk"):                                       # the trunk, not the crown; the pole, not the lamps
-            p = a.get_actor_location()
-            box = [round(p.x - 45), round(p.y - 45), round(p.x + 45), round(p.y + 45)]
-        out.append({"name": name or "eşya", "box": box, "id": a.get_actor_label()})
-    out.append({"name": "bilek güreşi masası", "box": [12650 - 90, -15350 - 90, 12650 + 90, -15350 + 90], "id": "AArmWrestleTable"})     # GM_PrisonIsland spawns it
-    return out
+def land(yard):
+    """The height of the ground every 2 m: what stands beside it stands in the sea"""
+    x0, y0, step, nx, ny = 7900, -20300, 200, 37, 41
+    z = [[yard.ground(x0 + i * step, y0 + j * step) for i in range(nx)] for j in range(ny)]
+    return {"x": x0, "y": y0, "step": step, "z": [[None if v is None else round(v) for v in row] for row in z]}
 
 
 def wall_slots(yard):
@@ -404,11 +450,11 @@ def do_look(yard=None):
     for k in ("canteen", "pisti", "okey"):
         size[k] = keep["size"][k]
     base["size"] = size
-    base["things"], base["wallSlots"] = things(yard), wall_slots(yard)
+    (base["things"], base["home"]["things"]), base["wallSlots"], base["land"] = things(yard, keep, "home" in sys.argv), wall_slots(yard), land(yard)
     base["route"] = keep["route"]
     back = yard.house.get_actor_transform()
     base["starts"] = [[round(v) for v in spin(q.x, q.y, HOME_YAW["dorm"])] for q in (back.inverse_transform_location(a.get_actor_location()) for a in yard.parts["dorm"] if isinstance(a, unreal.PlayerStart))]
-    for k in ("picture", "sprites"):
+    for k in ("picture", "sprites", "looks"):
         if keep and k in keep:
             base[k] = keep[k]
     if "norender" not in sys.argv:
@@ -428,16 +474,18 @@ def pictures(yard, base, lay):
         if isinstance(a, unreal.IslandAtmosphereController):
             a.set_editor_property("preview_preset", unreal.IslandAtmospherePreset.DAY_NOON)
     spawned = {}
-    for key, cls in (("canteen", "DormCanteen"), ("pisti", "PistiTable"), ("okey", "OkeyTable")):
-        q = lay[key]
+    for key, cls in (("canteen", "DormCanteen"), ("pisti", "PistiTable"), ("okey", "OkeyTable"), ("ArmWrestleTable", "ArmWrestleTable")):
+        q = lay[key] if key in lay else lay.get("things", {}).get(key, base["home"]["things"][key])
         a = spawned[key] = sub.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard." + cls), V(q["x"], q["y"], next(z for _, k, z in ROWS if k == key)),
                                                       R(0, 0, q["turn"] + YAW.get(key, 0.0)))
         base["size"][key] = own_box(a, YAW.get(key, 0.0))
+    arm = spawned.pop("ArmWrestleTable")
+    base["things"][-1]["box"] = base["things"][-1]["top"] = base["size"].pop("ArmWrestleTable")
     groups = {k: [a] for k, a in spawned.items()}
     groups["dorm"] = yard.parts["dorm"]
     groups["gym"] = [yard.parts["gym"]["mat"]]
     groups.update({"gym." + n: [yard.parts["gym"][n]] for n in GYM})
-    parts = [a for g in groups.values() for a in g] + [a for k in ("football", "basketball") for a, _ in yard.parts[k]]
+    parts = [a for g in groups.values() for a in g] + [a for k in ("football", "basketball") for a, _ in yard.parts[k]] + [a for g in yard.things.values() for a in g] + [arm]
     cap = sub.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0), R(0, 0, 0))
     c = cap.capture_component2d
     c.capture_every_frame = c.capture_on_movement = False
@@ -473,12 +521,24 @@ def pictures(yard, base, lay):
         shoot(n, box, 0.5, group, at=at)
         shoot(n + "_cut", box, 0.5, group, True, 4, at)
         sprites[key] = {"file": "img/%s.png" % n, "box": box}
+    looks = {}                                                              # one picture for all that have the same mesh, at scale 1
+    for t in base["things"]:
+        if t["mesh"] in looks:
+            continue
+        group = [arm] if t["id"] == "ArmWrestleTable" else [a for a in yard.things[t["id"]] if "Beam" not in yard.mesh[a]]
+        a = group[0]
+        p, w, s = a.get_actor_location(), a.get_actor_scale3d(), own_box(a, 0.0)
+        box, n = [s[0] - 20, s[1] - 20, s[2] + 20, s[3] + 20], "thing_" + t["mesh"].replace("SM_Dorm_", "")
+        at = {"x": p.x, "y": p.y, "turn": a.get_actor_rotation().yaw}
+        shoot(n, box, 0.5, group, at=at)
+        shoot(n + "_cut", box, 0.5, group, True, 4, at)
+        looks[t["mesh"]] = {"file": "img/%s.png" % n, "box": [round(v / w_, 1) for v, w_ in zip(box, (w.x, w.y, w.x, w.y))]}
     for a in parts:
         a.set_is_temporarily_hidden_in_editor(True)
     c.hidden_actors = parts
     box = [YARD[0] - 700, YARD[1] - 700, YARD[2] + 700, YARD[3] + 700]
     shoot("yard", box, 0.4)
-    base["picture"], base["sprites"] = {"file": "img/yard.jpg", "box": box}, sprites
+    base["picture"], base["sprites"], base["looks"] = {"file": "img/yard.jpg", "box": box}, sprites, looks
     say("pictures in %s" % RAW)
 
 
@@ -487,6 +547,7 @@ def do_list(yard=None):
     where = {a: "dorm" for a in yard.parts["dorm"]}
     where.update({a: k for k in ("football", "basketball") for a, _ in yard.parts[k]})
     where.update({a: "gym." + n for n, a in yard.parts["gym"].items()})
+    where.update({a: "thing" for g in yard.things.values() for a in g})
     rows = []
     for a in yard.all:
         p, (o, e) = a.get_actor_location(), a.get_actor_bounds(False)

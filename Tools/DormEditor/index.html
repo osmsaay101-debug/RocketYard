@@ -18,6 +18,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: v
 #map.pan { cursor: grabbing; }
 .item { cursor: move; }
 .item .edge { fill: transparent; stroke: rgba(255, 255, 255, .55); vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+.item.free .edge { stroke: transparent; }
 .item:hover .edge { stroke: #fff; stroke-width: 2.5; }
 .item.on .edge { stroke: var(--pick); stroke-width: 3; }
 .item.bad .edge { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 8 5; }
@@ -27,7 +28,6 @@ body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: v
 .stem { stroke: var(--pick); vector-effect: non-scaling-stroke; stroke-width: 2; pointer-events: none; }
 .grip { fill: var(--pick); stroke: #171a1c; vector-effect: non-scaling-stroke; stroke-width: 1.5; }
 .thing { fill: rgba(255, 255, 255, .10); stroke: rgba(255, 255, 255, .35); vector-effect: non-scaling-stroke; stroke-width: 1; pointer-events: none; }
-.thing.hit { fill: rgba(255, 111, 94, .35); stroke: var(--bad); stroke-width: 2; }
 .route { fill: none; stroke: #8fc7ff; vector-effect: non-scaling-stroke; stroke-width: 1.5; stroke-dasharray: 3 7; opacity: .75; pointer-events: none; }
 #zoom { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; }
 aside { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: auto; }
@@ -43,6 +43,8 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--pick); outl
 #list { flex: 1 0 auto; padding: 8px; }
 #foot { position: sticky; bottom: 0; background: var(--panel); border-top: 1px solid var(--line); border-bottom: 0; margin-top: -1px; }
 #list button { padding: 5px 12px; display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; background: none; border-color: transparent; }
+#list h3 { margin: 12px 12px 4px; font-size: 12px; font-weight: 600; color: var(--dim); }
+#list p { margin: 4px 12px; font-size: 12px; color: var(--dim); }
 #list button.sub { padding-left: 28px; color: var(--dim); }
 #list button[aria-pressed="true"] { background: var(--field); border-color: var(--pick); color: var(--text); }
 #list i { font-style: normal; color: var(--dim); font-size: 12px; }
@@ -91,8 +93,9 @@ const NAMES = {
 };
 const TOOLS = { PullUpBars: "Barfiks", ParallelBars: "Paralel bar", Sandbag: "Kum torbası", Bench: "Halter sehpası", Dumbbells: "Dambıllar", PlateStack: "Ağırlık plakaları" };
 const LIMITS = { football: { w: [800, 2000], l: [1200, 3200] }, basketball: { w: [1000, 1800], l: [1040, 1700] } };
+const ISLAND = [7950, -20250, 15050, -12350];                            // trees and stones also stand outside the wall
 const STEP = 10, BRICK = 150 / 7, REACH = 4;                             // the building's hole goes by whole bricks (build_dorm_cellblock_g47.py)
-let base, at, saved, pick = null, past = [], future = [], busy = false;
+let THING = {}, base, at, saved, pick = null, past = [], future = [], busy = false;
 
 const copy = o => JSON.parse(JSON.stringify(o)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const m = cm => (Math.round(cm / 10) / 10 || 0).toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -102,7 +105,10 @@ const el = (tag, attrs, into) => { const e = document.createElementNS(NS, tag); 
 // ---------------------------------------------------------------- what is where
 // Every part has a point (x, y), a turn in degrees (clockwise, 0 = as it stood at first) and a box around that point in its own axes.
 const slotOf = s => base.wallSlots.find(q => q.side === s.side && q.slot === s.slot);
-const entry = key => { const [a, b] = key.split("."); return a === "gym" ? at.gym[b || "mat"] : at[a]; };
+const entryIn = (o, key) => { const [a, b] = key.split("."); return key.startsWith("t:") ? o.things[key.slice(2)] : a === "gym" ? o.gym[b || "mat"] : o[a]; };
+const entry = key => entryIn(at, key), thing = key => key.startsWith("t:") ? THING[key.slice(2)] : null;                // t:… = trees, benches, stones and so on
+const crew = key => key === "gym" ? Object.values(at.gym) : key === "dorm" ? [at.dorm, ...base.things.filter(t => t.with === "dorm").map(t => at.things[t.id])] : [entry(key)];   // who goes along
+const called = key => key.startsWith("gym.") ? TOOLS[key.slice(4)] : thing(key) ? thing(key).name : NAMES[key];
 const spin = (x, y, deg) => { const t = deg * Math.PI / 180, c = Math.cos(t), s = Math.sin(t); return [x * c - y * s, x * s + y * c]; };
 function frame(key) {                                                 // {x, y, turn} the part is drawn in
   if (key === "dormHole") return at.dorm;
@@ -113,7 +119,7 @@ function local(key) {                                                 // [x0, y0
   if (LIMITS[key]) { const p = at[key]; return [-p.w / 2, -p.l / 2, p.w / 2, p.l / 2]; }
   if (key === "dormHole") { const x = at.dormHole.bricks * BRICK; return [x - 75, base.dormBack - 35, x + 75, base.dormBack + 35]; }
   if (key === "wallHole") return "SN".includes(at.wallHole.side) ? [-100, -40, 100, 40] : [-40, -100, 40, 100];
-  return base.size[key];
+  return thing(key) ? thing(key).box : base.size[key];
 }
 const world = (f, x, y) => { const [a, b] = spin(x, y, f.turn || 0); return [f.x + a, f.y + b]; };
 const corners = (f, b) => [[b[0], b[1]], [b[2], b[1]], [b[2], b[3]], [b[0], b[3]]].map(p => world(f, ...p));
@@ -132,35 +138,50 @@ const SOLID = ["dorm", "football", "basketball", "canteen", "pisti", "okey", "gy
 
 let usual = new Set();                                                // what touches in the game as it is now is no mistake
 function problems() {
-  const all = findProblems(), bad = new Set(), hit = new Set(), list = [];
-  for (const p of all) if (!usual.has(p.text)) { list.push(p.text); p.keys.forEach(k => bad.add(k)); (p.things || []).forEach(i => hit.add(i)); }
-  return { list, bad, hit };
+  const bad = new Set(), list = [];
+  for (const p of findProblems()) if (!usual.has(p.text)) { list.push(p.text); p.keys.forEach(k => bad.add(k)); }
+  return { list, bad };
+}
+const low = t => t.toLocaleLowerCase("tr");
+function onLand(x, y) {                                               // the ground was measured every 2 m
+  const L = base.land; if (!L) return true;
+  const row = L.z[Math.round((y - L.y) / L.step)], z = row && row[Math.round((x - L.x) / L.step)];
+  return z != null && z > 250;
+}
+function walls() {
+  const [a, b, c, d] = base.yard, o = 50, g = base.gate;              // the yard ends 20 cm inside the middle of the wall
+  return [[a - o, b - o, c + o, b], [c, b - o, c + o, d + o], [g[0], d, c + o, d + o], [a - o, b - o, a, g[1]]].map(flat);
 }
 function findProblems() {
-  const out = [], say = (keys, text, things) => out.push({ keys, text, things }), S = {};
+  const out = [], say = (keys, text) => out.push({ keys, text }), S = {}, W = walls();
   for (const k of SOLID) S[k] = shape(k);
+  const loose = base.things.map(t => ({ t, k: "t:" + t.id, s: shape("t:" + t.id) })), hard = loose.filter(q => q.t.kind !== "çalı");
   for (const k of SOLID) {
     if (!inYard(S[k])) say([k], `${NAMES[k]} bahçe duvarına giriyor.`);
     for (const q of SOLID) if (q > k && cross(S[k], S[q])) say([k, q], `${NAMES[k]} ile ${NAMES[q].toLocaleLowerCase("tr")} üst üste.`);
-    const near = {};
-    base.things.forEach((t, i) => { if (cross(S[k], flat(t.box))) (near[t.name] ||= []).push(i); });
-    for (const n in near) say([k], `${NAMES[k]} şunun üstünde: ${n}.`, near[n]);
+    for (const q of hard) if (cross(S[k], q.s)) say([k, q.k], `${NAMES[k]} ile ${low(q.t.name)} üst üste.`);
+  }
+  hard.forEach((q, i) => { for (const r of hard.slice(i + 1)) if (Math.hypot(at.things[q.t.id].x - at.things[r.t.id].x, at.things[q.t.id].y - at.things[r.t.id].y) < 1500 && cross(q.s, r.s)) say([q.k, r.k], `${q.t.name} ile ${low(r.t.name)} üst üste.`); });
+  for (const q of loose) {
+    if (W.some(w => cross(w, q.s))) say([q.k], `${q.t.name} bahçe duvarının içinde kalıyor.`);
+    if (!onLand(at.things[q.t.id].x, at.things[q.t.id].y)) say([q.k], `${q.t.name} adanın dışında, denizde kalıyor.`);
   }
   for (const t in TOOLS) if (!cross(S.gym, shape("gym." + t))) say(["gym." + t], `${TOOLS[t]} minderin dışında.`);
   const door = corners(at.dorm, [-130, base.dormFront, 130, base.dormFront + 250]);
-  for (const k of SOLID) if (k !== "dorm" && cross(door, S[k])) say([k], `${NAMES[k]} koğuş kapısının önünü kapatıyor.`);
+  const all = [...SOLID.filter(k => k !== "dorm").map(k => [k, S[k], NAMES[k]]), ...hard.map(q => [q.k, q.s, q.t.name])];
+  for (const [k, s, n] of all) if (cross(door, s)) say([k], `${n} koğuş kapısının önünü kapatıyor.`);
   if (!inYard(door)) say(["dorm"], "Koğuş kapısının önünde yer kalmıyor.");
   const starts = (base.starts || []).map(p => corners(at.dorm, [p[0] - 40, p[1] - 40, p[0] + 40, p[1] + 40]));   // they go with the building
-  for (const k of SOLID) if (k !== "dorm" && starts.some(s => cross(s, S[k]))) say([k], `${NAMES[k]} oyuncuların doğduğu yerin üstünde.`);
+  for (const [k, s, n] of all) if (starts.some(q => cross(q, s))) say([k], `${n} oyuncuların doğduğu yerin üstünde.`);
   if (!starts.every(inYard)) say(["dorm"], "Oyuncuların doğduğu yer bahçe duvarının dışında kalıyor.");
-  for (const k of SOLID) if (cross(flat(base.gate), S[k])) say([k], `${NAMES[k]} köprü kapısının önünü kapatıyor.`);
+  for (const [k, s, n] of [["dorm", S.dorm, NAMES.dorm], ...all]) if (cross(flat(base.gate), s)) say([k], `${n} köprü kapısının önünü kapatıyor.`);
   return out;
 }
 
 // ---------------------------------------------------------------- moving, turning, sizes
 const round = v => Math.round(v * 10) / 10;
 function place(key, x, y) {                                           // puts the part's point there; keeps it in the yard
-  const Y = base.yard;
+  const Y = thing(key) ? ISLAND : base.yard;
   if (key === "dormHole") { const [u] = spin(x - at.dorm.x, y - at.dorm.y, -at.dorm.turn); at.dormHole.bricks = clamp(Math.round(u / BRICK), -REACH, REACH); return; }
   if (key === "wallHole") {
     const best = base.wallSlots.filter(s => s.ok).reduce((p, s) => Math.hypot(s.x - x, s.y - y) < Math.hypot(p.x - x, p.y - y) ? s : p);
@@ -168,11 +189,11 @@ function place(key, x, y) {                                           // puts th
   }
   const p = entry(key), b = around(shape(key));
   const dx = round(clamp(x, Y[0] + p.x - b[0], Y[2] + p.x - b[2]) - p.x), dy = round(clamp(y, Y[1] + p.y - b[1], Y[3] + p.y - b[3]) - p.y);
-  for (const q of key === "gym" ? Object.values(at.gym) : [p]) { q.x = round(q.x + dx); q.y = round(q.y + dy); }
+  for (const q of crew(key)) { q.x = round(q.x + dx); q.y = round(q.y + dy); }
 }
 function turn(key, deg) {                                             // the gym turns as one round the middle of its mat
   const p = entry(key), by = deg - p.turn;
-  for (const q of key === "gym" ? Object.values(at.gym) : [p]) {
+  for (const q of crew(key)) {
     const [dx, dy] = spin(q.x - p.x, q.y - p.y, by);
     q.x = round(p.x + dx); q.y = round(p.y + dy); q.turn = ((q.turn + by + 180) % 360 + 360) % 360 - 180 || 0;
     if (q.turn === -180) q.turn = 180;
@@ -196,7 +217,7 @@ function showAll() { const Y = base.yard, g = 260; Object.assign(view, { x: Y[0]
 const look = () => svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
 const mouse = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: p.x, y: p.y }; };
 function zoom(k, c = { x: view.x + view.w / 2, y: view.y + view.h / 2 }) {
-  if (view.w * k > 12000 || view.w * k < 500) return;
+  if (view.w * k > 14000 || view.w * k < 500) return;
   Object.assign(view, { x: c.x - (c.x - view.x) * k, y: c.y - (c.y - view.y) * k, w: view.w * k, h: view.h * k }); look(); draw();
 }
 const rect = (b, attrs, into) => el("rect", { x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1], ...attrs }, into);
@@ -245,20 +266,31 @@ function draw() {
   for (const s of base.wallSlots) if (s.ok) { const h = "SN".includes(s.side); el("rect", { x: s.x - (h ? 190 : 45), y: s.y - (h ? 45 : 190), width: h ? 380 : 90, height: h ? 90 : 380, class: "slot" }, slots); }
   const keys = ["football", "basketball", "gym", "canteen", "dorm", "pisti", "okey", "dormHole", "wallHole", ...Object.keys(TOOLS).map(t => "gym." + t)];
   for (const key of keys) item(key, P);
-  base.things.forEach((t, i) => rect(t.box, { rx: 12, class: "thing" + (P.hit.has(i) ? " hit" : "") }, svg));
+  const high = t => ["ağaç", "palmiye"].includes(t.kind) ? 2 : t.kind === "direk" ? 1 : 0;
+  for (const t of [...base.things].sort((a, b) => high(a) - high(b))) item("t:" + t.id, P);
   el("polyline", { points: base.route.map(p => (p.dorm ? world(at.dorm, ...spin(p.x - base.home.dorm.x, p.y - base.home.dorm.y, -base.home.dorm.turn)) : [p.x, p.y]).join()).join(" "), class: "route" }, svg);
   for (const key of keys) named(key, text, px);
+  if (pick && thing(pick)) { const q = around(shape(pick)); label(svg, (q[0] + q[2]) / 2, q[3] + text, thing(pick).name, text); }
   if (pick) grips(px);
   panel(P);
 }
 function label(g, x, y, t, size) { el("text", { x, y, "font-size": size, "stroke-width": size / 5, class: "tag" }, g).textContent = t; }
 function item(key, P) {
   const f = frame(key), b = local(key), pic = base.sprites && base.sprites[key];
-  const g = el("g", { class: "item" + (pick === key ? " on" : "") + (P.bad.has(key) ? " bad" : ""), "data-key": key, transform: `translate(${f.x} ${f.y}) rotate(${f.turn || 0})` }, svg);
-  if (LIMITS[key]) pitch(g, key);
+  const g = el("g", { class: "item" + (pick === key ? " on" : "") + (P.bad.has(key) ? " bad" : "") + (thing(key) ? " free" : ""), "data-key": key, transform: `translate(${f.x} ${f.y}) rotate(${f.turn || 0})` }, svg);
+  if (thing(key)) loose(g, thing(key));
+  else if (LIMITS[key]) pitch(g, key);
   else if (pic) el("image", { href: pic.file, x: pic.box[0], y: pic.box[1], width: pic.box[2] - pic.box[0], height: pic.box[3] - pic.box[1], preserveAspectRatio: "none" }, g);
   else plain(g, key, b);
   rect(b, { class: "edge" }, g);
+}
+const DAB = { bank: "#7a5735", direk: "#5a6064", çeşme: "#8b9296", pano: "#7a5735", kaya: "#8a857a", çalı: "#58743f", ağaç: "#47692f", palmiye: "#5b8036" };
+function loose(g, t) {
+  el("title", {}, g).textContent = t.name;
+  const look = base.looks && base.looks[t.mesh], b = look ? look.box : t.top;
+  if (look) el("image", { href: look.file, x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1], preserveAspectRatio: "none", transform: `rotate(${t.yaw}) scale(${t.scale[0]} ${t.scale[1]})` }, g);
+  else if (["ağaç", "palmiye", "çalı"].includes(t.kind)) el("ellipse", { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, rx: (b[2] - b[0]) / 2, ry: (b[3] - b[1]) / 2, fill: DAB[t.kind], "fill-opacity": .8 }, g);
+  else rect(t.box, { rx: 8, fill: DAB[t.kind] || "#7a5735" }, g);
 }
 function named(key, text, px) {                                       // names stay upright
   const q = around(shape(key)), x = (q[0] + q[2]) / 2, y = (q[1] + q[3]) / 2;
@@ -291,6 +323,7 @@ function button(key, name, note, sub, warn) {
   const i = document.createElement("i"); i.textContent = note; if (warn) i.className = "warn"; b.append(i);
   b.onclick = () => { pick = key; draw(); }; $("list").append(b);
 }
+let shownPick = null;
 function panel(P) {
   $("list").replaceChildren();
   for (const k in NAMES) {
@@ -298,9 +331,17 @@ function panel(P) {
     button(k, NAMES[k], w ? "çakışıyor" : LIMITS[k] ? `${m(p.w)} × ${m(p.l)} m` : "", false, w);
     if (k === "gym" && pick && pick.startsWith("gym")) for (const t in TOOLS) button("gym." + t, TOOLS[t], P.bad.has("gym." + t) ? "dışarıda" : "", true, true);
   }
+  const head = t => { const h = document.createElement("h3"); h.textContent = t; $("list").append(h); };
+  const row = t => button("t:" + t.id, t.name, P.bad.has("t:" + t.id) ? "çakışıyor" : "", false, true);
+  head("Avludaki eşyalar"); base.things.filter(t => t.yard).forEach(row);
+  const out = base.things.filter(t => !t.yard), shown = out.filter(t => pick === "t:" + t.id || P.bad.has("t:" + t.id));
+  if (out.length) { head("Duvarın dışı"); shown.forEach(row); const p = document.createElement("p"); p.textContent = "Dışarıdaki ağaç, kaya ve çalıları haritadan tutup taşı."; $("list").append(p); }
+  const on = $("list").querySelector('[aria-pressed="true"]');
+  if (on && pick !== shownPick) on.scrollIntoView({ block: "nearest" });
+  shownPick = pick;
   const d = $("detail"); d.replaceChildren(); d.hidden = !pick;
   if (pick) {
-    const h = document.createElement("h2"); h.textContent = pick.startsWith("gym.") ? TOOLS[pick.slice(4)] : NAMES[pick]; d.append(h);
+    const h = document.createElement("h2"); h.textContent = called(pick); d.append(h);
     const say = t => { const p = document.createElement("p"); p.textContent = t; d.append(p); }, q = around(shape(pick)), Y = base.yard;
     const r = document.createElement("div"); r.className = "row"; if (CAN_TURN(pick)) d.append(r);
     if (LIMITS[pick]) {
@@ -323,8 +364,10 @@ function panel(P) {
     }
     if (pick === "dormHole") say(`Koğuşun arka duvarında, ${at.dormHole.bricks ? "ortadan " + Math.round(Math.abs(at.dormHole.bricks) * BRICK) + " cm " + (at.dormHole.bricks < 0 ? "solda" : "sağda") : "tam ortada"}. Koridorun ucunda kaldığı için iki yana en çok ${Math.round(REACH * BRICK)} cm kayar.`);
     else if (pick === "wallHole") say("Duvar 4 metrelik parçalardan oluşur; delik sarı işaretli parçalara oturur.");
+    else if (thing(pick) && !inYard(shape(pick))) say("Duvarın dışında.");
     else say(`Soldaki duvara ${m(q[0] - Y[0])} m, sağdakine ${m(Y[2] - q[2])} m, üsttekine ${m(q[1] - Y[1])} m, alttakine ${m(Y[3] - q[3])} m.`);
     if (pick === "gym") say("Minderi sürükleyince ya da döndürünce hepsi birlikte gider; tek bir aleti de ayrıca taşıyıp döndürebilirsin.");
+    if (thing(pick) && thing(pick).with) say("Koğuş taşınınca onunla gider; ayrıca da taşınır.");
     say(pick === "wallHole" || pick === "dormHole" ? "Ok tuşlarıyla da kayar." : "Ok tuşları 10 cm, Shift ile 1 m taşır. Q ve E 5 derece döndürür.");
   }
   $("warn").replaceChildren(...P.list.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
@@ -350,7 +393,7 @@ svg.addEventListener("pointermove", e => {
   if (drag.pan) { view.x = drag.pan.vx - (e.clientX - drag.pan.x) * drag.k; view.y = drag.pan.vy - (e.clientY - drag.pan.y) * drag.k; look(); return; }
   const p = mouse(e);
   if (drag.turn) {
-    const f = drag.before, k = drag.turn, o = k.startsWith("gym") ? f.gym[k.slice(4) || "mat"] : f[k], s = e.shiftKey ? 1 : 5;
+    const f = drag.before, k = drag.turn, o = entryIn(f, k), s = e.shiftKey ? 1 : 5;
     at = copy(f); turn(k, Math.round((Math.atan2(p.y - o.y, p.x - o.x) * 180 / Math.PI + 90) / s) * s);
   }
   else if (drag.grip) resize(pick, ...drag.grip, p.x, p.y); else place(drag.key, snap(p.x + drag.dx), snap(p.y + drag.dy));
@@ -402,6 +445,9 @@ addEventListener("resize", () => base && draw());
 (async () => {
   try {
     [base, saved] = await Promise.all(["base.json", "layout.json"].map(async f => (await fetch(f)).json()));
+    const N = {}; base.things.forEach(t => N[t.kind] = (N[t.kind] || 0) + 1);
+    for (const t of base.things) { t.name = t.kind[0].toLocaleUpperCase("tr") + t.kind.slice(1) + (N[t.kind] > 1 ? " " + t.no : ""); THING[t.id] = t; }
+    saved.things = Object.fromEntries(base.things.map(t => [t.id, (saved.things || {})[t.id] || copy(base.home.things[t.id])]));     // what is new in the map stands where it was put
     at = copy(base.home); usual = new Set(findProblems().map(p => p.text));
     at = copy(saved); showAll(); draw();
     if ((await (await fetch("apply")).json()).running) watch();

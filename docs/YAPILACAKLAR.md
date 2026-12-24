@@ -3513,10 +3513,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. "Kaydet" yerleşimi dosyaya yazar; bir betik kaydedileni haritaya ve oyuna uygular.
     4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir.
     5. (2026-12-24, kullanıcı: "döndürme de ekle") Koğuş, iki saha, kantin, iki masa ve spor aletleri döner de; delikler duvarın parçası olduğu için dönmez.
+    6. (2026-12-24, kullanıcı: "ağaçlar bilek güreşi her şeyi oynatabilelim") Avludaki ağaçlar, banklar, ışık direkleri, çeşme, pano ve bilek güreşi masası da taşınır ve döner; duvarın dışındaki ağaç, kaya ve çalılar da. Yerinde kalanlar: bahçe duvarı ve köprü kapısı.
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
     - [x] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
     - [x] Delikler dışındaki parçalar tutamaçtan, tuşla ve açı yazarak dönüyor; açı da kaydediliyor.
+    - [x] Ağaç, bank, direk, çeşme, pano, kaya, çalı ve bilek güreşi masası da editörde taşınıp dönüyor; pano koğuşla birlikte gidiyor.
     - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
     - [ ] Kullanıcı editörü denedi.
 
