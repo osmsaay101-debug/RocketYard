@@ -505,6 +505,10 @@ def dice_table(k, shortest=0.0):
     for a in range(24):
         p, q = a * PI / 12, (a + 1) * PI / 12
         k.poly([(0.92 + g * math.cos(w), g * math.sin(w), z) for g, w in ((0.24, p), (0.25, p), (0.25, q), (0.24, q))], FABRIC, RED, (0, 0, 1))
+    for w, v in ((0.047, 0.055), (0.0, 0.012)):                      # where the player's stake lies (DiceDealer.cpp: StakeSpot)
+        for i in range(20):
+            p, q = i * PI / 10, (i + 1) * PI / 10
+            k.poly([(1.27 + g * math.cos(u), g * math.sin(u), z) for g, u in ((w, p), (v, p), (v, q), (w, q))], FABRIC, GOLD, (0, 0, 1))
     for i in range(8):                                              # chip rack before the dealer
         k.lathe([(0, -0.055), (0.021, -0.055), (0.021, 0.055), (0, 0.055)], (0.355, -0.21 + i * 0.06, h + 0.02), FABRIC, (RED, IVORY, GREEN, NAVY)[i % 4], 8, rot=(0, PI / 2, 0))
     k.box((0.355, 0, h + 0.006), (0.15, 0.52, 0.012), VARNISH, WALNUT, bevel=0.004)
@@ -780,18 +784,24 @@ def slot_cabinet(k, tint, light, name="777"):
     k.solid((0, 0.29, 0.88), (0.68, 0.58, 1.76))
 
 
-BJ_SPOTS = [(0.27 + 0.62 * math.cos(math.radians(a)), 0.80 * math.sin(math.radians(a))) for a in (-54, -18, 18, 54)]
+BJ_ANGLES = (-79, -53, -31, -10, 10, 31, 53, 79)                   # the eight places; BlackjackTable.cpp has the same numbers (PlaceDegrees, StakePlace, PlaceFrame)
+
+
+def bj_place(a, cx, fwd, side):
+    """A point of place a (degrees) on an arc round (cx, 0): fwd deep, side wide."""
+    return cx + fwd * math.cos(math.radians(a)), side * math.sin(math.radians(a))
 
 
 def blackjack_table(k):
-    """In the dealer's own space: he stands at 0 and looks to +x. Straight edge at x 0.27, half round to x 1.13, felt exactly 0.95 high."""
+    """In the dealer's own space: he stands at 0 and looks to +x. Straight edge at x 0.27, half oval to x 1.34 and 3.5 wide, felt exactly 0.95 high.
+    Eight stand round it 38 cm off the rim, 72 to 75 cm from one to the next."""
     x0, h = 0.27, 0.95
-    cx, R = 0.1753, 0.9547                                          # the circle through (0.27, +-0.95) and (1.13, 0)
+    cx, A, B = 0.20, 1.14, 1.76
 
-    def bow(q, n=20, s=0.0):
+    def bow(q, n=32, s=0.0):
         """The round edge moved q inwards, from -y to +y; it ends at x0 + s."""
-        w = math.acos((x0 + s - cx) / (R - q))
-        return [(cx + (R - q) * math.cos(-w + 2 * w * i / n), (R - q) * math.sin(-w + 2 * w * i / n)) for i in range(n + 1)]
+        w = math.acos((x0 + s - cx) / (A - q))
+        return [(cx + (A - q) * math.cos(-w + 2 * w * i / n), (B - q) * math.sin(-w + 2 * w * i / n)) for i in range(n + 1)]
     k.poly([(*p, h) for p in bow(0.07)], FABRIC, GREEN, (0, 0, 1))
     pad(k, bow(0.04), h)
     w = bow(0.0)[-1][1]
@@ -799,44 +809,46 @@ def blackjack_table(k):
     k.box((x0 + 0.012, 0, h + 0.013), (0.012, 2 * w - 0.17, 0.008), BRASS, GOLD, bevel=0)
 
     def base(q):                                                    # two more points on the straight edge keep the mouldings whole at the corners
-        P = bow(q, 10, q * 0.55)
+        P = bow(q, 14, q * 0.55)
         return P + [(P[-1][0], P[-1][1] - 0.25), (P[0][0], P[0][1] + 0.25)]
     panelled(k, base, h, deep=0.22, rail=0.10)
     z = h + 0.002                                                   # the print
     ring = lambda c, a, b, t, n=20: [k.poly([(c[0] + g * math.cos(v), c[1] + g * math.sin(v), z) for g, v in ((a, i * 2 * PI / n), (b, i * 2 * PI / n), (b, (i + 1) * 2 * PI / n), (a, (i + 1) * 2 * PI / n))], FABRIC, t, (0, 0, 1)) for i in range(n)]
-    for (px, py), a in zip(BJ_SPOTS, (-54, -18, 18, 54)):
+    for a in BJ_ANGLES:
+        px, py = bj_place(a, 0.26, 0.87, 1.54)
         ring((px, py), 0.047, 0.055, GOLD)
         ring((px, py), 0.0, 0.012, GOLD, 6)
-        c = V((0.27 + 0.38 * math.cos(math.radians(a)), 0.52 * math.sin(math.radians(a)), z))
-        e = (V((px, py, z)) - c).normalized()
+        c, e = V((*bj_place(a, 0.32, 0.57, 1.30), z)), V((math.cos(math.radians(a)), math.sin(math.radians(a)), 0))
         f = V((-e.y, e.x, 0))
         for s in (-1, 1):
-            for m, u, v, l, b in ((c + f * s * 0.048, e, f, 0.070, 0.002), (c + e * s * 0.068, f, e, 0.050, 0.002)):
+            for m, u, v, l, b in ((c + f * s * 0.063, e, f, 0.088, 0.002), (c + e * s * 0.086, f, e, 0.065, 0.002)):
                 k.poly([m + u * l * i + v * b * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], FABRIC, IVORY, (0, 0, 1))
-    P = [[(0.27 + a * math.cos(t), b * math.sin(t), z) for t in [math.radians(-80 + 160 * i / 24) for i in range(25)]] for a, b in ((0.268, 0.395), (0.275, 0.402), (0.285, 0.412), (0.288, 0.415))]
+    P = [[(0.27 + a * math.cos(t), b * math.sin(t), z) for t in [math.radians(-80 + 160 * i / 24) for i in range(25)]] for a, b in ((0.348, 0.715), (0.355, 0.722), (0.365, 0.732), (0.368, 0.735))]
     for a, b in ((0, 1), (2, 3)):
         for i in range(24):
             k.poly([P[a][i], P[b][i], P[b][i + 1], P[a][i + 1]], FABRIC, GOLD, (0, 0, 1))
     k.text("21", 0.155, (0.462, 0, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, IVORY, 0.004)
-    chip_tray(k, 0.335, 0, h, 0.44)
-    with at(k, 0.42, 0.62, h, -62):                                  # card shoe, its mouth to the middle of the table
-        sweep(k, [(0, -0.044, 0), (0, 0.044, 0)], [(0.11, 0), (-0.12, 0), (-0.12, 0.018), (-0.05, 0.075), (0.11, 0.100)], VARNISH, shade(DARK, 1.5))
+    chip_tray(k, 0.335, 0, h, 0.60, 9)
+    with at(k, 0.42, 0.62, h, -62):                                  # shoe for four decks, its mouth to the middle of the table
+        sweep(k, [(0, -0.056, 0), (0, 0.056, 0)], [(0.13, 0), (-0.17, 0), (-0.17, 0.020), (-0.07, 0.085), (0.13, 0.118)], VARNISH, shade(DARK, 1.5))
         for s in (-1, 1):
-            k.box((0, s * 0.047, 0.004), (0.235, 0.008, 0.010), BRASS, GOLD, bevel=0)
-        k.box((0.128, 0, 0.004), (0.050, 0.062, 0.003), FABRIC, RED, bevel=0)
-        k.box((0.128, 0, 0.0058), (0.040, 0.050, 0.0006), FABRIC, IVORY, bevel=0)
+            k.box((-0.02, s * 0.059, 0.004), (0.305, 0.008, 0.010), BRASS, GOLD, bevel=0)
+        k.box((0.152, 0, 0.004), (0.058, 0.090, 0.003), FABRIC, RED, bevel=0)
+        k.box((0.152, 0, 0.0058), (0.046, 0.076, 0.0006), FABRIC, IVORY, bevel=0)
     with at(k, 0.42, -0.62, h, 62):                                  # used cards
-        k.box((0, 0, 0.004), (0.125, 0.092, 0.008), VARNISH, shade(DARK, 1.5), bevel=0.002)
+        k.box((0, 0, 0.004), (0.165, 0.122, 0.008), VARNISH, shade(DARK, 1.5), bevel=0.002)
         for s in (-1, 1):
-            k.box((0, s * 0.044, 0.018), (0.125, 0.005, 0.030), VARNISH, shade(DARK, 1.5), bevel=0)
-        k.box((0.060, 0, 0.018), (0.005, 0.088, 0.030), VARNISH, shade(DARK, 1.5), bevel=0)
-        k.box((-0.003, 0, 0.016), (0.090, 0.063, 0.016), FABRIC, IVORY, rot=(0, 0, 0.06), bevel=0)
-        k.box((-0.003, 0, 0.0245), (0.080, 0.053, 0.001), FABRIC, RED, rot=(0, 0, 0.06), bevel=0)
-    k.solid((0.56, 0, h / 2), (0.58, 1.24, h))
-    for a in (-66, -40, -13.5, 13.5, 40, 66):                       # the round edge in short boxes
-        t = math.radians(a)
-        r0, r1 = 0.62, R * 0.97
-        k.solid((cx + (r0 + r1) / 2 * math.cos(t), (r0 + r1) / 2 * math.sin(t), h / 2), (r1 - r0, 0.44, h), t)
+            k.box((0, s * 0.059, 0.020), (0.165, 0.005, 0.034), VARNISH, shade(DARK, 1.5), bevel=0)
+        k.box((0.080, 0, 0.020), (0.005, 0.118, 0.034), VARNISH, shade(DARK, 1.5), bevel=0)
+        k.box((-0.003, 0, 0.016), (0.135, 0.095, 0.016), FABRIC, IVORY, rot=(0, 0, 0.06), bevel=0)
+        k.box((-0.003, 0, 0.0245), (0.120, 0.080, 0.001), FABRIC, RED, rot=(0, 0, 0.06), bevel=0)
+    k.solid((0.61, 0, h / 2), (0.68, 2.60, h))
+    rim = bow(0.03, 10)                                             # the round edge in short boxes
+    for p, q in zip(rim, rim[1:]):
+        e = V((q[0] - p[0], q[1] - p[1], 0))
+        n = V((e.y, -e.x, 0)).normalized()
+        m = (V((*p, 0)) + V((*q, 0))) / 2 - n * 0.20
+        k.solid((m.x, m.y, h / 2), (0.40, e.length, h), math.atan2(n.y, n.x))
 
 
 def roulette_table(k):
@@ -1303,7 +1315,7 @@ def casino():
     chandelier(i, (2.1, 0, CEIL), 0.52, 8, drop=0.10)
     chandelier(i, (-2.2, 0, CEIL), 0.52, 8, drop=0.10)
     rug(i, -5.2, 5.35, -0.95, 0.95, D0, WINE, GOLD, 0.44)
-    DEAL = [((2.55, 2.62), -90), ((-1.70, -2.62), 90)]
+    DEAL = [((2.55, 2.62), -90)]
     for q, ((x, y), yaw) in enumerate(DEAL):
         with at(i, x, y, D0, yaw):
             dice_table(i, shortest=0.12)
@@ -1349,16 +1361,16 @@ def casino():
         i.text("BAR", 0.24, (-0.1, 0.94, 2.20), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0.02, GLOW, lin("#FF6A4A"), 0.010)
         i.solid((-0.1, 1.05, 1.0), (2.9, 0.36, 2.0))
         i.solid((-1.45, 0.75, 0.5), (0.2, 0.7, 1.0))
-    # blackjack in the aft corner on -y
-    x, y = -4.05, -2.62
+    # blackjack on -y, between the slot machines and the aft wall
+    x, y = -2.30, -2.62
     with at(i, x, y, D0, 90):
         blackjack_table(i)
         i.box((-0.02, 0, 0.012), (0.55, 0.9, 0.024), FABRIC, DARK, bevel=0.01)
-    s.trader((x, y, D0), 90, (x, y + 0.9, D0 + 0.95), (1.94, 1.6, 1.9), name="dealer2")
+    s.trader((x, y, D0), 90, (x, y + 0.9, D0 + 0.95), (1.94, 3.6, 1.9), name="dealer1")
     GAMES.append(("blackjack", "blackjack", (x, y, D0), 90))
-    for dx in (-0.45, 0.45):
-        billiard_lamp(i, x + dx, y + 0.72, D0 + 2.02, CEIL)
-    i.pipe([(x - 0.5, y + 0.72, D0 + 2.19), (x + 0.5, y + 0.72, D0 + 2.19)], 0.012, BRASS, GOLD, 5, caps=True)
+    for dx in (-0.95, 0, 0.95):
+        billiard_lamp(i, x + dx, y + 0.80, D0 + 2.02, CEIL)
+    i.pipe([(x - 1.0, y + 0.80, D0 + 2.19), (x + 1.0, y + 0.80, D0 + 2.19)], 0.012, BRASS, GOLD, 5, caps=True)
     i.text("21", 0.26, (x, y - 0.33, D0 + 2.32), (-1, 0, 0), (0, 0, 1), (0, 1, 0), 0.02, GLOW, lin("#FFB03A"), 0.012)
     frame(i, (-5.43, -2.1, D0 + 1.65), 0.9, 0.65, (1, 0))
     frame(i, (-5.43, 1.55, D0 + 1.65), 0.65, 0.85, (1, 0))
@@ -1469,7 +1481,7 @@ def casino():
     with at(i, -7.10, 0, D1, 0):
         roulette_table(i)
         i.box((-0.02, 0, 0.022), (0.55, 0.9, 0.024), FABRIC, DARK, bevel=0.01)
-    s.trader((-7.10, 0, D1), 0, (-5.45, 0, D1 + 0.95), (3.0, 1.6, 1.9), name="dealer3")
+    s.trader((-7.10, 0, D1), 0, (-5.45, 0, D1 + 0.95), (3.0, 1.6, 1.9), name="dealer2")
     GAMES.append(("roulette", "roulette", (-7.10, 0, D1), 0))
     bows = [lerp(A0 + 0.1, A1 - 0.1, q / 4) for q in range(5)]
     i.pipe([(bows[1], 0, AZ - 0.02), (bows[3], 0, AZ - 0.02)], 0.018, BRASS, GOLD, 6)      # lamps over it on a bar between two bows
@@ -1551,7 +1563,6 @@ def casino():
     s.light("lounge", (-4.9, 0, D1 + 2.2), "#FFC98A", 1800, 850)
     g = [(8.3, 5.9), (8.3, 1.2)]
     s.walk("table0", g + [(7.4, 0.5), (5.0, 0), (3.6, -0.3), (2.55, 0.50)])
-    s.walk("table1", g + [(7.4, 0.5), (5.0, 0), (0.0, -0.3), (-0.6, 0.3), (-1.70, -0.48)])
     s.walk("cash", g + [(7.4, 0.5), (5.0, 0), (3.5, -0.4), (-0.5, 0.3), (-4.8, -0.05), (-6.3, -0.05), (-6.9, 1.0)])
     s.walk("upper", g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (2.9, 0.1)])
     s.walk("lounge", g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (-1.0, 0), (-3.7, 0), (-3.7, 1.4), (-7.9, 1.4), (-7.9, 0)])
@@ -1559,8 +1570,9 @@ def casino():
     for q in range(6):
         s.walk("slot_%d" % q, g + [(7.4, 0.5), (5.0, 0), (0.72 + q * 0.80, -0.5), (0.72 + q * 0.80, -1.98)])
     s.walk("wheel", g + [(7.4, 0.5), (5.0, 0), (0.0, -0.3), (-0.35, 0.3), (-0.35, 2.05)])
-    for q, p in enumerate(((-3.02, -1.58), (-3.72, -1.10), (-4.38, -1.10), (-5.08, -1.58))):          # behind the four betting circles
-        s.walk("blackjack_%d" % q, aft + [(p[0], -0.9), p])
+    for q, a in enumerate(BJ_ANGLES):                                  # the eight places, side by side
+        fwd, side = bj_place(a, 0.20, 1.52, 2.14)
+        s.walk("blackjack_%d" % q, aft + [(-2.30 - side * 1.06, -0.7), (-2.30 - side, -2.62 + fwd)])
     s.walk("slot_cash", g + [(7.4, 0.5), (5.0, 0), (3.5, -0.4), (-0.5, 0.3), (-4.8, -0.05), (-6.3, -0.05), (-6.6, -1.0), (-6.6, -1.98)])
     deck = g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (-1.0, 0), (-3.7, 0)]
     s.walk("sun_side", deck[:-2] + [(1.55, 1.85), (5.5, 1.85)])          # past the deck chairs to the telescope
@@ -1578,8 +1590,9 @@ def casino():
 
 VIEWS = [("out", (17, 14, 6.5), (0.2, 0, 3.2), 38), ("out2", (-19, -12, 7.5), (-1, 0, 3.0), 38), ("bow", (13.2, 6.8, 3.9), (6.5, 0, 3.2), 26), ("hall", (5.2, 0.0, D0 + 1.62), (-3, 0.0, D0 + 1.05), 19), ("hall2", (-5.1, 0.6, D0 + 1.62), (3, -0.4, D0 + 1.0), 19),
          ("dealer", (2.55, 0.42, D0 + 1.62), (2.55, 2.4, D0 + 1.05), 20), ("cash", (-5.8, 0.2, D0 + 1.62), (-9.4, -0.1, D0 + 1.15), 18), ("upper", (1.5, 0.9, D1 + 1.62), (-8, -0.6, D1 + 0.9), 20), ("pilot", (2.35, 0.2, D1 + 1.62), (5, 0, D1 + 1.1), 17),
+         ("blackjack", (-0.9, 1.5, D0 + 1.9), (-2.4, -2.0, D0 + 0.8), 19), ("blackjack_top", (-2.3, -1.6, D0 + 2.4), (-2.3, -1.95, D0), 13),
          ("stern", (-16, 7, 4.4), (-10, 0, 2.6), 30), ("side", (0, 24, 4.2), (0, 0, 3.6), 36)]
-MAN = [(8.9, 0.6, D0), (2.55, 2.62, D0), (-1.7, -2.62, D0), (-1.2, 0.0, D1)]
+MAN = [(8.9, 0.6, D0), (2.55, 2.62, D0), (-2.3, -2.62, D0), (-1.2, 0.0, D1)] + [(-2.30 - side, -2.62 + fwd, D0) for fwd, side in (bj_place(a, 0.20, 1.52, 2.14) for a in BJ_ANGLES[::2])]
 
 
 if __name__ == "__main__":
