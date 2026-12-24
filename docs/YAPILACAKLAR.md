@@ -3890,6 +3890,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Motor resminde branda ve kol yerinde, havada duran parça yok.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-161** Oyuna özgü ortak karakter bedeni ve giriş ekranında karakter düzenleyici; gardiyan ve satıcılar aynı bedenden — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-161-karakter-duzenleyici
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XL · **Dosyalar:** `docs/tasarim/karakter_stili.md`, `Tools/Blender/avatar_*_g161.py`, `Tools/UE5/*_g161.py`, `Content/Art/Characters/Avatar/`, `Content/Data/DT_Avatar*`, `Core/RYAvatarTypes.h`, `Player/COMP_Avatar.*`, `UI/WBP_CharacterEditor.*`, `UI/CharacterPreviewStage.*`, `Player/CH_Prisoner.*`, `AI_And_Events/AI_GuardPatrol.*`, satıcı sınıfları
+  - **Sorun:** (2026-12-25, kullanıcı) Her karakter ayrı bir model, oyuncu dış görünüşünü değiştiremiyor. "Bizim oyuna özgü bir karakter stili çıkart ... karakterin dış görünüşünü oyunun giriş ekranında değiştirilebilir yap ... aynı karakter fiziğinin dış görünüşlerini değiştirerek diğer npcleri (gardiyan, satıcılar) de tasarla ... kilosu ve bedeni artırılıp azaltılmasına rağmen animasyonda bozulma istemiyorum."
+  - **Yapılacak:**
+    1. Benzer oyunlar araştırılır, oyunun karakter stili `docs/tasarim/karakter_stili.md` içinde yazılır.
+    2. Bugünkü iskelette tek ortak beden. Kilo, irilik, göbek, boy ve yüz (göz, kaş, burun, ağız, kulak, çene) sürgüyle değişir; saç, sakal, bıyık, gözlük, şapka, üst, alt ve ayakkabı parça olarak takılır ve aynı şekle uyar.
+    3. Giriş ekranında karakter düzenleyici: döndürme, yakınlaştırma, renkler, rastgele, kaydet. Görünüm bilgisayarda saklanır, sunucu denetler, herkes aynısını görür (3. şahıs, 1. şahıs kolları, ayna).
+    4. Gardiyanlar ve satıcılar aynı bedenden, kendi kıyafetleriyle yeniden kurulur.
+  - **Bitti sayılır:**
+    - [ ] Stil belgesi yazıldı; editör modülü derleniyor.
+    - [ ] En zayıf, orta ve en kilolu/iri bedende hareketler motor resminde bozulmuyor (yürüme, koşma, oturma, çömelme, yüzme, taşıma, alet).
+    - [ ] Kıyafet, saç, sakal ve şapka her bedende birbirinin içinden çıkmıyor (motor resmi).
+    - [ ] Giriş ekranındaki düzenleyici her seçeneği gösteriyor ve seçim oyuna taşınıyor.
+    - [ ] Gardiyanlar ve satıcılar yeni bedenle motor resminde düzgün.
+    - [ ] Kare süresi önce ve sonra ölçülüp yazıldı.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
