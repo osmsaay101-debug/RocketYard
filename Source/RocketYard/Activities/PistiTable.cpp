@@ -1271,6 +1271,7 @@ bool APistiTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState&
 	const int32 Kind = FMath::Clamp(static_cast<int32>(Shown.Kind), 0, NumKinds - 1);
 	Out.Title = Titles[Kind];
 	Out.bPanelAside = true;
+	Out.AsideHeight = PanelHeight;
 	const int32 Seated = NumSeated();
 	const bool bPair = Shown.Phase == EPistiPhase::Open ? Seated == 4 : Shown.Seats == 15;
 	const TCHAR* Us = bPair ? TEXT("Siz") : TEXT("Sen");

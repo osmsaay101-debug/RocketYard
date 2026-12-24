@@ -170,6 +170,7 @@ private:
 	bool bShownFallback = false;
 	/** The panel placement now applied (bottom centre or aside, FRYTactileHudState::bPanelAside) */
 	bool bPanelAsideApplied = false;
+	float AsideHeightApplied = 0.6f;
 	bool bThinApplied = false;
 	bool bWantVisible = false;
 	float ShowAlpha = 0.f;

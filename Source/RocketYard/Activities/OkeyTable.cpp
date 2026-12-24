@@ -84,6 +84,10 @@ AOkeyTable::AOkeyTable()
 	SeatPose = ERYSeatPose::Okey;
 	SitWords = TEXT("Okey Masasına Otur");
 	TurnSeconds = 40.f;
+	// From the foot of the own rack to the top of the pile across the table: with two players that is the one he takes from
+	SeatEye = FVector(2.f, 0.f, 126.f);
+	SeatViewPitch = -48.7f;
+	SeatFov = 76.f;
 	CreateTable(TEXT("/Game/Art/Props/YardTables/MI_Yard_Cloth_Red.MI_Yard_Cloth_Red"));
 
 	UStaticMesh* RackMesh = LoadQuiet<UStaticMesh>(TEXT("/Game/Art/Props/Okey/SM_Okey_Rack.SM_Okey_Rack"));
@@ -1588,6 +1592,7 @@ bool AOkeyTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& 
 	}
 	Out.Title = Shown.bHundred ? INVTEXT("101 OKEY") : INVTEXT("DÜZ OKEY");
 	Out.bPanelAside = true;
+	Out.AsideHeight = PanelHeight;
 	const int32 Seated = NumSeated();
 	const float Now = ServerNow();
 	const bool bMine = Shown.Turn == Me;

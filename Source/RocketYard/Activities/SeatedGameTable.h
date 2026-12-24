@@ -105,6 +105,8 @@ protected:
 	FVector SeatEye = FVector(4.f, 0.f, 124.f);
 	float SeatViewPitch = -52.f;
 	float SeatFov = 74.f;
+	/** The panel stays beside the far half of the table: what lies near him on the right is his own */
+	static constexpr float PanelHeight = 0.36f;
 	/** In a corner on the right of every stool (as SeatFrame), clear of all that is played */
 	FVector2D TeaSpot = FVector2D(-40.4f, 40.4f);
 	FVector2D AshtraySpot = FVector2D(-29.4f, 40.7f);

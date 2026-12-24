@@ -151,6 +151,8 @@ struct ROCKETYARD_API FRYTactileHudState
 	/** Draw the panel at the right edge of the screen instead of bottom centre: for stations whose action fills the
 	 *  lower middle of the first-person view (the hands on the arm wrestling table) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bPanelAside = false;
+	/** G-128: with bPanelAside, how far down the right edge its middle is (0 top, 1 bottom) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float AsideHeight = 0.6f;
 	/** G-120: only a thin line with the status and the controls: the work itself is seen close up */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bThin = false;
 };

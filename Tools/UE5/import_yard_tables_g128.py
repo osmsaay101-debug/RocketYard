@@ -152,12 +152,13 @@ def materials():
     g, S = Graph("M_Yard_Set", used_with_instanced_static_meshes=True), unreal.MaterialSamplerType
     for i, (k, kind) in enumerate((("BC", S.SAMPLERTYPE_COLOR), ("N", S.SAMPLERTYPE_NORMAL), ("ORM", S.SAMPLERTYPE_MASKS))):
         t = g.node("TextureSampleParameter2D", parameter_name=k, texture=asset("T_Yard_Set_" + k), sampler_type=kind)
-        for pin, prop in {"BC": (("RGB", "BASE_COLOR"),), "N": (("RGB", "NORMAL"),), "ORM": (("R", "AMBIENT_OCCLUSION"), ("G", "ROUGHNESS"), ("B", "METALLIC"))}[k]:
+        for pin, prop in {"BC": (), "N": (("RGB", "NORMAL"),), "ORM": (("R", "AMBIENT_OCCLUSION"), ("G", "ROUGHNESS"), ("B", "METALLIC"))}[k]:
             g.out(t, pin, prop)
         if k == "BC":
-            # the ember glows, the tea a little: both are the only strongly orange things on this sheet
+            # the ember glows, the tea a little: both are the only strongly orange things on this sheet. Under the lamps the tea needs to be as dark as strong tea is.
+            g.out(g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * lerp(1, float3(0.40, 0.20, 0.14), Red * (1 - Ember));", 3, ("C", t, "RGB")), "", "BASE_COLOR")
             hot = g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * (Ember * EmberGlow + Red * TeaGlow);", 3, ("C", t, "RGB"),
-                           ("EmberGlow", g.node("ScalarParameter", parameter_name="EmberGlow", default_value=0.9), ""), ("TeaGlow", g.node("ScalarParameter", parameter_name="TeaGlow", default_value=0.10), ""))
+                           ("EmberGlow", g.node("ScalarParameter", parameter_name="EmberGlow", default_value=0.9), ""), ("TeaGlow", g.node("ScalarParameter", parameter_name="TeaGlow", default_value=0.05), ""))
             g.out(g.node("EyeAdaptationInverse", ("LightValueInput", hot, "")), "", "EMISSIVE_COLOR")
     g.done()
 

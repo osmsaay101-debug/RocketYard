@@ -135,6 +135,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				if (CrosshairDot->GetRenderOpacity() != Seen)
 				{
 					CrosshairDot->SetRenderOpacity(Seen);
+					if (ToolDockRow)
+					{
+						ToolDockRow->SetRenderOpacity(Seen); // the tools are put away there, and what lies nearest to him is behind them
+					}
 				}
 			}
 

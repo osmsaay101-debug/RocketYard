@@ -114,6 +114,7 @@ namespace
 		S.Meters.Reset();
 		S.Controls.Reset();
 		S.bPanelAside = false;
+		S.AsideHeight = 0.6f;
 		S.bThin = false;
 	}
 }
@@ -571,12 +572,13 @@ void UWBP_TactileHud::ApplyState()
 	const FRYTactileHudState& S = PolledState;
 
 	// placement: bottom centre (default) or at the right edge, a little below the middle (only set when it changes)
-	if (S.bPanelAside != bPanelAsideApplied && PanelRoot)
+	if ((S.bPanelAside != bPanelAsideApplied || (S.bPanelAside && S.AsideHeight != AsideHeightApplied)) && PanelRoot)
 	{
 		if (UCanvasPanelSlot* CS = Cast<UCanvasPanelSlot>(PanelRoot->Slot))
 		{
 			bPanelAsideApplied = S.bPanelAside;
-			CS->SetAnchors(bPanelAsideApplied ? FAnchors(1.f, 0.6f, 1.f, 0.6f) : FAnchors(0.5f, 1.f, 0.5f, 1.f));
+			AsideHeightApplied = S.AsideHeight;
+			CS->SetAnchors(bPanelAsideApplied ? FAnchors(1.f, S.AsideHeight, 1.f, S.AsideHeight) : FAnchors(0.5f, 1.f, 0.5f, 1.f));
 			CS->SetAlignment(bPanelAsideApplied ? FVector2D(1.f, 0.5f) : FVector2D(0.5f, 1.f));
 			CS->SetPosition(bPanelAsideApplied ? FVector2D(-24.f, 0.f) : FVector2D(0.f, -PanelBottomOffset));
 		}
@@ -790,7 +792,7 @@ void UWBP_TactileHud::MovePointer(const AActor* Station)
 	const IRYTactileStation* TS = IsValid(Station) ? Cast<IRYTactileStation>(Station) : nullptr;
 	const APlayerController* PC = GetOwningPlayer();
 	FVector At;
-	FVector2D Pixel;
+	FVector2D Pixel = FVector2D::ZeroVector;
 	int32 X = 0, Y = 0;
 	bool bShow = TS && PC && TS->TactilePointer(At) && PC->ProjectWorldLocationToScreen(At, Pixel, true);
 	if (bShow)
