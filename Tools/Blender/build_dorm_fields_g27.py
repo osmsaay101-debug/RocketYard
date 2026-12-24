@@ -6,12 +6,14 @@ Football pitch, basketball half court and gym mat of the dorm island (G-27).
 Names: goal hoop football basketball bench flag   (props, baked with dorm_detail_kit)
        turf dirt asphalt courtpaint rubber        (seamless tiling sets, 1024 px)
        masks grounds                              (2048 px masks; large meshes with a 0..1 UV)
+       fields                                     (masks and meshes of the two pitches only: what the layout editor needs, G-129)
        look_pitch look_court look_gym             (pictures of everything together, made from the exported files)
 Without names everything is built. FIELD_TEX=512 makes quick bakes of the props while shaping.
 
 Ground UV: u = 0..1 along Blender +x, v = 0..1 along Blender +y, so the FIRST (top) row of a mask picture is the +y edge
 in Blender, which is the -Y edge in Unreal. In Unreal: u = (X - Xmin) / size, v = (Y - Ymin) / size.
 """
+import json
 import math
 import os
 import random
@@ -365,7 +367,11 @@ def tile_rubber():
 # masks (R paint line, G worn, B dark stain)
 # ---------------------------------------------------------------------------------------------------------------------
 MASK = 2048
-PITCH, COURT, GYM = (13.0, 21.0), (13.0, 11.0), (5.4, 10.4)
+# G-129: the two sizes come from the layout editor. Worn spots, puddles and cracks were drawn for 13 x 21 and 13 x 11 m and spread with the field (PK, CK)
+LAYOUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "DormEditor", "layout.json"), encoding="utf-8"))
+PITCH, COURT = [(LAYOUT[k]["w"] / 100.0, LAYOUT[k]["l"] / 100.0) for k in ("football", "basketball")]
+GYM = (5.4, 10.4)
+PK, CK = (PITCH[0] / 13.0, PITCH[1] / 21.0), (COURT[0] / 13.0, COURT[1] / 11.0)
 RING_X = -COURT[0] / 2 + 1.25                                                    # the middle of the ring on the court
 BREAK = (Vector((COURT[0] / 2 - 1.75, -COURT[1] / 2)), Vector((COURT[0] / 2, -COURT[1] / 2 + 2.15)))  # the sunken corner
 
@@ -435,15 +441,15 @@ def pitch_wear():
     wob, mid, fine = metric_noise(PITCH, 1.2, 0.15, 2.5, 61), metric_noise(PITCH, 0.9, 0.8, 14, 62), metric_noise(PITCH, 0.3, 8, 80, 63)
     g = np.zeros_like(X)
     for s in (-1, 1):
-        g = np.maximum(g, blob(X, Y, 0.15 * s, s * 9.75, 1.75, 1.05, wob))
-        g = np.maximum(g, 0.8 * blob(X, Y, -0.3 * s, s * 8.0, 1.15, 1.3, wob))
+        g = np.maximum(g, blob(X, Y, 0.15 * s, s * (PITCH[1] / 2 - 0.75), 1.75, 1.05, wob))
+        g = np.maximum(g, 0.8 * blob(X, Y, -0.3 * s, s * (PITCH[1] / 2 - 2.5), 1.15, 1.3, wob))
     g = np.maximum(g, 0.85 * blob(X, Y, 0.1, 0.0, 1.35, 1.15, wob))
     # the short cut everybody takes across the pitch
-    bow = 0.55 * np.sin((Y + 10.5) / 21 * PI) + 0.12 * wob
-    path = np.abs((X - Y * 0.52 + bow) * 0.887)
+    bow = 0.55 * np.sin((Y / PK[1] + 10.5) / 21 * PI) + 0.12 * wob
+    path = np.abs((X - Y * 0.52 * PK[0] / PK[1] + bow) * 0.887)
     g = np.maximum(g, 0.9 * sm(0.62 - path + 0.12 * wob + 0.07 * mid, 0.0, 0.5))
     for cx, cy, r in ((-4.6, 5.4, 0.7), (3.9, -5.8, 0.85), (-3.6, -3.1, 0.5), (4.9, 2.4, 0.5), (-5.7, -8.9, 0.6)):
-        g = np.maximum(g, 0.75 * blob(X, Y, cx, cy, r, r * 0.8, wob))
+        g = np.maximum(g, 0.75 * blob(X, Y, cx * PK[0], cy * PK[1], r, r * 0.8, wob))
     edge = np.minimum(PITCH[0] / 2 - np.abs(X), PITCH[1] / 2 - np.abs(Y))
     g = np.maximum(g, 0.85 * sm(0.20 + 0.09 * wob + 0.05 * mid - edge, 0.0, 0.16))
     g = np.clip(g * (0.94 + 0.13 * mid) + 0.10 * sm(mid + 0.6 * wob, 0.9, 2.2) + 0.05 * fine * (g > 0.05), 0, 1)
@@ -470,7 +476,7 @@ def make_pitch_mask():
     brush = 0.82 + 0.14 * fine
     b = np.zeros_like(X)
     for cx, cy, rx, ry in ((4.6, 7.6, 1.15, 0.8), (-4.9, -6.3, 0.9, 1.2), (0.9, -9.3, 0.8, 0.5), (-3.0, 2.2, 0.55, 0.4)):
-        b = np.maximum(b, puddle(X, Y, cx, cy, rx, ry, wob + 0.35 * mid))
+        b = np.maximum(b, puddle(X, Y, cx * PK[0], cy * PK[1], rx, ry, wob + 0.35 * mid))
     b = np.clip(b + 0.18 * sm(wob, 0.8, 2.2) + 0.06 * sm(fine, 1.2, 2.4), 0, 1)
     save_png("T_Dorm_PitchMask", np.stack([np.clip(line * fade * brush, 0, 1), g, b], -1))
 
@@ -481,7 +487,7 @@ def make_court_mask():
     x, y = X + 0.006 * wob, Y + 0.006 * metric_noise(COURT, 1.4, 0.2, 2.0, 74)
     bx, sy = COURT[0] / 2 - 0.15, COURT[1] / 2 - 0.15
     d = rect_dist(x, y, -bx, -sy, bx, sy)
-    R3, ft, lane = 4.9, RING_X + 3.5, 1.8
+    R3, ft, lane = min(4.9, sy - 0.45), RING_X + 3.5, 1.8
     d = np.minimum(d, np.where(x >= RING_X, np.abs(np.hypot(x - RING_X, y) - R3), 9))                       # three points
     for s in (-1, 1):
         d = np.minimum(d, seg_dist(x, y, (-bx, s * R3), (RING_X, s * R3)))
@@ -498,7 +504,7 @@ def make_court_mask():
     g = blob(X, Y, RING_X + 0.25, 0.1, 1.45, 1.35, wob)
     g = np.maximum(g, 0.72 * blob(X, Y, ft - 0.1, -0.1, 0.8, 0.95, wob))
     for cx, cy, r in ((-3.9, 3.7, 0.75), (-4.2, -3.8, 0.65), (0.2, 2.1, 0.6), (3.1, -2.6, 0.9), (4.7, 3.3, 1.0), (1.4, -4.4, 0.5)):
-        g = np.maximum(g, 0.62 * blob(X, Y, cx, cy, r, r * 0.75, wob))
+        g = np.maximum(g, 0.62 * blob(X, Y, cx * CK[0], cy * CK[1], r, r * 0.75, wob))
     edge = np.minimum(COURT[0] / 2 - np.abs(X), COURT[1] / 2 - np.abs(Y))
     g = np.maximum(g, 0.8 * sm(0.09 + 0.06 * wob + 0.03 * mid - edge, 0, 0.12))
     # long cracks through the slab and the break at the sunken corner
@@ -507,7 +513,7 @@ def make_court_mask():
     cut = BREAK[1] - BREAK[0]
     for a, b, q in (((-6.5, 2.9), (0.6, 5.5), 0.10), ((-1.7, 4.65), (1.2, 0.9), 0.14), ((1.2, 0.9), (6.5, 1.9), 0.11), ((1.2, 0.9), (2.4, -5.5), 0.10),
                     ((-6.5, -2.4), (-2.8, -5.5), 0.12), ((2.0, -2.3), (4.3, -3.2), 0.14), ((3.9, 1.4), (5.0, 5.5), 0.12), ((-4.4, -4.1), (-2.6, -2.2), 0.16)):
-        P = crack_path(rng, a, b, q)
+        P = crack_path(rng, (a[0] * CK[0], a[1] * CK[1]), (b[0] * CK[0], b[1] * CK[1]), q)
         draw_path(D, X, Y, P, COURT)
         for _ in range(3):  # side branches
             p = P[rng.randrange(len(P) // 5, len(P) - 5)]
@@ -520,7 +526,7 @@ def make_court_mask():
     fade = sm(0.50 - 0.70 * g + 0.26 * mid + 0.20 * wob + 0.22 * fine, 0.0, 0.5)
     b = np.zeros_like(X)
     for cx, cy, rx, ry in ((5.7, -4.6, 1.5, 1.3), (-1.6, 3.5, 0.75, 0.55), (3.6, 4.4, 0.9, 0.6), (-5.6, -4.6, 0.8, 0.65), (-5.95, 0.2, 0.55, 0.75)):
-        b = np.maximum(b, puddle(X, Y, cx, cy, rx, ry, wob + 0.3 * mid))
+        b = np.maximum(b, puddle(X, Y, cx * CK[0], cy * CK[1], rx, ry, wob + 0.3 * mid))
     b = np.clip(np.maximum(b + 0.15 * sm(wob, 0.7, 2.2), np.maximum(crack, sm(0.026 + 0.012 * mid - brk, 0, 0.018))), 0, 1)
     save_png("T_Dorm_CourtMask", np.stack([np.clip(line * fade * (0.84 + 0.12 * fine), 0, 1), g, b], -1))
 
@@ -1829,11 +1835,11 @@ def look_gym():
 JOBS = [("goal", build_goal), ("hoop", build_hoop), ("football", build_football), ("basketball", build_basketball), ("bench", build_bench), ("flag", build_flag),
         ("turf", tile_turf), ("dirt", tile_dirt), ("asphalt", tile_asphalt), ("courtpaint", tile_courtpaint), ("rubber", tile_rubber),
         ("masks", lambda: (make_pitch_mask(), make_court_mask(), make_gym_mask())),
-        ("grounds", None), ("look_pitch", look_pitch), ("look_court", look_court), ("look_gym", look_gym)]
+        ("grounds", None), ("fields", lambda: (make_pitch_mask(), make_court_mask(), grounds((make_pitch_ground, make_court_ground)))), ("look_pitch", look_pitch), ("look_court", look_court), ("look_gym", look_gym)]
 
 
-def grounds():
-    for fn in (make_pitch_ground, make_court_ground, make_gym_mat):
+def grounds(which=(make_pitch_ground, make_court_ground, make_gym_mat)):
+    for fn in which:
         bpy.ops.wm.read_factory_settings(use_empty=True)
         fn()
 

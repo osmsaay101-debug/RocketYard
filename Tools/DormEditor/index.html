@@ -88,7 +88,7 @@ const NAMES = {
 };
 const TOOLS = { PullUpBars: "Barfiks", ParallelBars: "Paralel bar", Sandbag: "Kum torbası", Bench: "Halter sehpası", Dumbbells: "Dambıllar", PlateStack: "Ağırlık plakaları" };
 const LIMITS = { football: { w: [800, 2000], l: [1200, 3200] }, basketball: { w: [1000, 1800], l: [1040, 1700] } };
-const STEP = 10;
+const STEP = 10, BRICK = 150 / 7, REACH = 4;                             // the building's hole goes by whole bricks (build_dorm_cellblock_g47.py)
 let base, at, saved, pick = null, past = [], future = [], busy = false;
 
 const copy = o => JSON.parse(JSON.stringify(o)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -101,7 +101,7 @@ const slotOf = s => base.wallSlots.find(q => q.side === s.side && q.slot === s.s
 function box(key) {                                                   // [x0, y0, x1, y1]
   const [a, b] = key.split("."), p = b ? at.gym[b] : at[a];
   if (a === "football" || a === "basketball") return [p.x - p.w / 2, p.y - p.l / 2, p.x + p.w / 2, p.y + p.l / 2];
-  if (a === "dormHole") { const d = box("dorm"), x = at.dorm.x + p.off; return [x - 75, at.dorm.y + base.dormBack - 35, x + 75, at.dorm.y + base.dormBack + 35]; }
+  if (a === "dormHole") { const x = at.dorm.x + p.bricks * BRICK; return [x - 75, at.dorm.y + base.dormBack - 35, x + 75, at.dorm.y + base.dormBack + 35]; }
   if (a === "wallHole") { const s = slotOf(p), h = s.side === "S" || s.side === "N"; return h ? [s.x - 100, s.y - 40, s.x + 100, s.y + 40] : [s.x - 40, s.y - 100, s.x + 40, s.y + 100]; }
   const q = a === "gym" && !b ? at.gym.mat : p, s = base.size[key];
   return [q.x + s[0], q.y + s[1], q.x + s[2], q.y + s[3]];
@@ -137,7 +137,7 @@ function findProblems() {
 // ---------------------------------------------------------------- moving
 function place(key, x, y) {                                           // the item's own point; keeps it in the yard
   const [a, b] = key.split("."), Y = base.yard;
-  if (a === "dormHole") { at.dormHole.off = clamp(snap(x - at.dorm.x), -base.dormHoleReach, base.dormHoleReach); return; }
+  if (a === "dormHole") { at.dormHole.bricks = clamp(Math.round((x - at.dorm.x) / BRICK), -REACH, REACH); return; }
   if (a === "wallHole") {
     const best = base.wallSlots.filter(s => s.ok).reduce((p, s) => Math.hypot(s.x - x, s.y - y) < Math.hypot(p.x - x, p.y - y) ? s : p);
     at.wallHole = { side: best.side, slot: best.slot }; return;
@@ -264,11 +264,11 @@ function panel(P) {
         L.append(n); r.append(L);
       }
     }
-    if (pick === "dormHole") say(`Koğuşun arka duvarında, ortadan ${m(Math.abs(at.dormHole.off))} m ${at.dormHole.off < 0 ? "solda" : "sağda"}. Koridorun ucundan taşmasın diye en çok ${m(base.dormHoleReach)} m kayar.`);
+    if (pick === "dormHole") say(`Koğuşun arka duvarında, ${at.dormHole.bricks ? "ortadan " + Math.round(Math.abs(at.dormHole.bricks) * BRICK) + " cm " + (at.dormHole.bricks < 0 ? "solda" : "sağda") : "tam ortada"}. Koridorun ucunda kaldığı için iki yana en çok ${Math.round(REACH * BRICK)} cm kayar.`);
     else if (pick === "wallHole") say("Duvar 4 metrelik parçalardan oluşur; delik sarı işaretli parçalara oturur.");
     else say(`Soldaki duvara ${m(q[0] - Y[0])} m, sağdakine ${m(Y[2] - q[2])} m, üsttekine ${m(q[1] - Y[1])} m, alttakine ${m(Y[3] - q[3])} m.`);
     if (pick === "gym") say("Minderi sürükleyince hepsi birlikte gider; tek bir aleti de ayrıca sürükleyebilirsin.");
-    say("Ok tuşları 10 cm, Shift ile 1 m taşır.");
+    say(pick === "wallHole" || pick === "dormHole" ? "Ok tuşlarıyla da kayar." : "Ok tuşları 10 cm, Shift ile 1 m taşır.");
   }
   $("warn").replaceChildren(...P.list.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
   const dirty = !same(at, saved);
@@ -330,7 +330,7 @@ addEventListener("keydown", e => {
   const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
   if (!d || !pick) return;
   e.preventDefault();
-  const k = pick === "wallHole" ? 400 : e.shiftKey ? 100 : 10, p = point(pick), key = pick;
+  const k = pick === "wallHole" ? 400 : pick === "dormHole" ? BRICK : e.shiftKey ? 100 : 10, p = point(pick), key = pick;
   step(() => place(key, p.x + d[0] * k, p.y + d[1] * k));
 });
 addEventListener("beforeunload", e => { if (at && !same(at, saved)) e.preventDefault(); });

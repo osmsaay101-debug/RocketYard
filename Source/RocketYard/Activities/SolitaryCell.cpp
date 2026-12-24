@@ -20,7 +20,7 @@ const FVector ASolitaryCell::DoorHinge(12000.f, -16772.f, 446.f);
 
 namespace
 {
-	const FVector InsideSpot(11850.f, -16890.f, 446.f + 90.f);
+	const FVector InsideFromHinge(-150.f, -118.f, 90.f); // G-129: the cell moves with the building
 	constexpr float SentenceSeconds = 60.f;
 	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
 	constexpr float EscapedDistance = 600.f;
@@ -159,7 +159,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	for (int32 i = Inmates.Num() - 1; i >= 0; --i)
 	{
 		ACH_Prisoner* Inmate = Inmates[i];
-		const bool bGone = !IsValid(Inmate) || FVector::Dist(Inmate->GetActorLocation(), InsideSpot) > EscapedDistance;
+		const bool bGone = !IsValid(Inmate) || FVector::Dist(Inmate->GetActorLocation(), GetActorLocation() + InsideFromHinge) > EscapedDistance;
 		if (bGone)
 		{
 			if (IsValid(Inmate))
@@ -190,7 +190,7 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 	Stash->ResetSuspicion();
 	Stash->bIsInSolitaryCell = true;
 
-	const FVector Spot = InsideSpot + FVector(Inmates.Num() % 2 ? -110.f : 0.f, 0.f, 0.f);
+	const FVector Spot = GetActorLocation() + InsideFromHinge + FVector(Inmates.Num() % 2 ? -110.f : 0.f, 0.f, 0.f);
 	Prisoner->TeleportTo(Spot, FRotator::ZeroRotator, false, true);
 	Inmates.AddUnique(Prisoner);
 	TimeLeft = SentenceSeconds;

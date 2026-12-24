@@ -11,6 +11,7 @@ The materials are made by import_dorm_cellblock_g47.py, the pictures by build_do
 
   blender -b --python-exit-code 1 --python Tools/Blender/build_dorm_cellblock_g47.py [-- blend]
 """
+import json
 import math
 import os
 import random
@@ -52,11 +53,12 @@ SLOPE = math.atan2(1.18, 5.75)
 class Kit:
     def __init__(self, lod):
         self.L, self.r = lod, random.Random(47)
+        self.dy = 0.0                            # moves everything that is built along y, pictures too (G-129)
         self.v, self.f, self.slot, self.smooth, self.uv, self.uv1, self.col = [], [], [], [], [], [], []
 
     def poly(self, pts, slot, tint=W1, n=None, uv=None, uv1=None, ao=None, smooth=False, off=(0, 0)):
         """One face. n: the way it looks. uv: own coordinates in metres, else laid on from the nearest axis."""
-        pts = [V(p) for p in pts]
+        pts = [V(p) + V((0, self.dy, 0)) for p in pts]
         nn = (pts[1] - pts[0]).cross(pts[2] - pts[0])
         if nn.length < 1e-10 and len(pts) > 3:
             nn = (pts[2] - pts[0]).cross(pts[3] - pts[0])
@@ -70,7 +72,7 @@ class Kit:
         for i in idx:
             p = pts[i]
             self.v.append(p)
-            u = uv[i] if uv else ((p.y, p.z), (p.x, p.z), (p.x, p.y))[k]
+            u = (uv[i][0] + self.dy, uv[i][1]) if uv else ((p.y, p.z), (p.x, p.z), (p.x, p.y))[k]
             self.uv.append((u[0] + off[0], u[1] + off[1]))
             self.uv1.append(uv1[i] if uv1 else (0.0, 0.0))
             self.col.append((*tint, ao[i] if ao else 1.0))
@@ -393,15 +395,17 @@ def walls(k):
     for x, s in ((X0, -1), (X1, 1)):
         hole = [(-0.9, 0.9, 2.40, 3.15)] if s < 0 else [(-1.2, 1.2, 0.0, 2.70)]
         spots = [(-4.4, 0.6, 0.38), (3.6, 1.2, 0.36), (1.5, 3.9, 0.22), (-1.6, 0.4, 0.30)] if s < 0 else [(-4.55, 0.55, 0.36), (4.75, 2.55, 0.30), (2.35, 0.42, 0.26), (-3.3, 3.75, 0.24)]
-        hole += [HOLE if near else CRAWL] if s < 0 else []
+        hole += [shifted(HOLE if near else CRAWL)] if s < 0 else []
         k.wall("y", x, s, -Y1, Y1, 0.0, H, EXT, holes=hole, step=0.30, edge=(0, 0), cuts=(0.0,), marks=(around_hole if s < 0 else lambda f: f)(blobs(spots, [(0.0, 2.38, 0.8, 1.0)] if s < 0 else [(-2.5, 3.5, 0.5, 1.2), (3.9, 3.5, 0.6, 1.0)])))
         k.wall("y", x, s, -Y1, Y1, H, H + 0.001, EXT, step=0.45, edge=(0, 0), cuts=(0.0,), top=lambda y: max(roof(y) - 0.02, H), low=False, marks=blobs(spots))
         k.wall("y", x - s * T, -s, -YI, YI, H, H + 0.001, PLASTER, step=0.45, edge=(0, 0), cuts=(0.0,), top=lambda y: roof(y) - 0.02, low=False)
         for q in (-1, 1):                                                                        # skirting; at the back it stops at the prisoners' hole
-            k.box((x + s * 0.03, q * (3.13 if s < 0 else 3.40), 0.20), (0.06, 4.66 if s < 0 else 4.12, 0.40), SLAB, W1, bevel=0.015, skip="z" + ("x" if s > 0 else "X"))
+            k.box((x + s * 0.03, q * 3.13 + OFF / 2 if s < 0 else q * 3.40, 0.20), (0.06, 4.66 - q * OFF if s < 0 else 4.12, 0.40), SLAB, W1, bevel=0.015, skip="z" + ("x" if s > 0 else "X"))
     k.wall("y", XI, -1, -1.2, 1.2, 2.70, H, PLASTER, low=False)
-    inside("y", -XI, 1, -1.70, 1.70, holes=[(-0.9, 0.9, 2.40, 3.15), HOLE if near else CRAWL], marks=around_hole(blobs([(-1.3, 0.5, 0.2)], [(0, 2.4, 0.8, 1.2)])))
+    inside("y", -XI, 1, -1.70, 1.70, holes=[(-0.9, 0.9, 2.40, 3.15), shifted(HOLE if near else CRAWL)], marks=around_hole(blobs([(-1.3, 0.5, 0.2)], [(0, 2.4, 0.8, 1.2)])))
+    k.dy = OFF
     crawl_hole(k)
+    k.dy = 0.0
     # reveals of the back window and of the door
     for p, n in ((-0.9, 1), (0.9, -1)):
         k.poly([(X0, p, 2.40), (-XI, p, 2.40), (-XI, p, 3.15), (X0, p, 3.15)], PLASTER, W1, (0, n, 0), ao=[0.8] * 4)
@@ -429,6 +433,12 @@ def walls(k):
 CRAWL, HOLE = (-0.56, 0.56, 0.0, 1.20), (-0.80, 0.80, 0.0, 1.30)
 BRICK_L, BRICK_H = 1.5 / 7, 0.075                                                               # as in the picture T_DormB_Brick
 
+# G-129: the layout editor slides the hole along the wall, by whole bricks so that the courses still meet; +-4 stays between the bars of the corridor
+BRICKS = json.load(open(os.path.join(ROOT, "Tools", "DormEditor", "layout.json"), encoding="utf-8"))["dormHole"]["bricks"]
+OFF = max(-4, min(4, BRICKS)) * BRICK_L
+PILE = -1 if OFF > 0 else 1                                                                      # the loose bricks lie on the side away from the riser pipes
+shifted = lambda h: (h[0] + OFF, h[1] + OFF, *h[2:])
+
 
 def bared(a, z):
     """How bare the bricks lie around the hole: a ragged line that ends inside HOLE."""
@@ -440,7 +450,7 @@ def bared(a, z):
 
 
 def around_hole(f):
-    return lambda a, z: (max(f(a, z)[0], bared(a, z)), f(a, z)[1])
+    return lambda a, z: (max(f(a, z)[0], bared(a - OFF, z)), f(a, z)[1])
 
 
 def crawl_hole(k):
@@ -519,9 +529,9 @@ def crawl_hole(k):
     for q in range(26):
         row = 0 if q < 13 else 1 if q < 21 else 2
         i = q - (0, 13, 21)[row]
-        brick((X0 - 0.14 - 0.115 * (i % 2) + r.uniform(-0.02, 0.02), 0.92 + 0.225 * (i // 2) + 0.05 * row + r.uniform(-0.015, 0.015), 0.036 + 0.070 * row), S, (0, 0, r.uniform(-0.12, 0.12)))
+        brick((X0 - 0.14 - 0.115 * (i % 2) + r.uniform(-0.02, 0.02), PILE * (0.92 + 0.225 * (i // 2) + 0.05 * row + r.uniform(-0.015, 0.015)), 0.036 + 0.070 * row), S, (0, 0, r.uniform(-0.12, 0.12)))
     for x, y, q in ((X0 - 0.47, 1.05, 0.9), (X0 - 0.40, 0.72, 0.3), (X0 - 0.52, 1.62, 1.9)):
-        brick((x, y, 0.036), S, (0, 0, q))
+        brick((x, PILE * y, 0.036), S, (0, 0, q))
     # crumbs on the corridor side: the only thing that tells when the poster hangs
     for q in range(11):
         t = r.uniform(0.012, 0.030)
@@ -913,7 +923,7 @@ def outside(k):
                 for j in range(6 if d0 else 0):
                     k.box((x + 3.25, s * (Y1 + 0.030), 2.775 + j * 0.042), (0.31, 0.030, 0.006), STEEL, GREY, rot=(-s * 0.7, 0, 0))
     # back: riser pipes, meter box, condenser
-    cy = -1.22                                                                                   # the condenser: beside the hole, not over it (G-60)
+    cy = 1.22 if OFF < -0.3 else -1.22                                                                                   # the condenser: beside the hole, not over it (G-60)
     k.pipe([(X0 - 0.15, 2.4, 0.02), (X0 - 0.15, 2.4, 3.66)], 0.075, SHEET, RED, seg=12)
     k.pipe([(X0 - 0.15, 2.7, 0.02), (X0 - 0.15, 2.7, 3.66)], 0.045, SHEET, ZINC, seg=10)
     k.box((X0 - 0.17, -2.2, 1.48), (0.30, 0.68, 0.88), STEEL, GREY, bevel=0.012)
