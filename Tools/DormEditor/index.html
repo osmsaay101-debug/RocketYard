@@ -1,0 +1,349 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Koğuş adası editörü</title>
+<style>
+:root {
+  --bg: #171a1c; --panel: #202427; --line: #343a3e; --text: #e9ebe8; --dim: #a3aaa9;
+  --pick: #f2b63c; --bad: #ff6f5e; --good: #7fcf8f; --field: #2a2f33;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: var(--bg); color: var(--text); font: 14px/1.45 "Segoe UI", system-ui, sans-serif; }
+#stage { position: relative; min-width: 0; overflow: hidden; }
+#map { width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
+#map.pan { cursor: grabbing; }
+.item { cursor: move; }
+.item .edge { fill: transparent; stroke: rgba(255, 255, 255, .55); vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+.item:hover .edge { stroke: #fff; stroke-width: 2.5; }
+.item.on .edge { stroke: var(--pick); stroke-width: 3; }
+.item.bad .edge { stroke: var(--bad); stroke-width: 3; stroke-dasharray: 8 5; }
+.item text, .tag { fill: #fff; font-weight: 600; text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: rgba(0, 0, 0, .75); stroke-linejoin: round; pointer-events: none; }
+.slot { fill: rgba(242, 182, 60, .22); stroke: var(--pick); vector-effect: non-scaling-stroke; stroke-width: 1; display: none; }
+.showslots .slot { display: block; }
+.grip { fill: var(--pick); stroke: #171a1c; vector-effect: non-scaling-stroke; stroke-width: 1.5; }
+.thing { fill: rgba(255, 255, 255, .10); stroke: rgba(255, 255, 255, .35); vector-effect: non-scaling-stroke; stroke-width: 1; pointer-events: none; }
+.thing.hit { fill: rgba(255, 111, 94, .35); stroke: var(--bad); stroke-width: 2; }
+.route { fill: none; stroke: #8fc7ff; vector-effect: non-scaling-stroke; stroke-width: 1.5; stroke-dasharray: 3 7; opacity: .75; pointer-events: none; }
+#zoom { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; }
+aside { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+aside > div { padding: 14px 16px; border-bottom: 1px solid var(--line); }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 14px; margin: 0 0 8px; }
+p { margin: 6px 0 0; color: var(--dim); }
+button { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 7px 12px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--dim); }
+button:disabled { opacity: .45; cursor: default; }
+button.main { background: var(--pick); border-color: var(--pick); color: #1c1503; font-weight: 600; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--pick); outline-offset: 2px; }
+#list { overflow: auto; flex: 1 1 auto; min-height: 120px; padding: 8px; }
+#list button { display: flex; width: 100%; justify-content: space-between; gap: 8px; text-align: left; background: none; border-color: transparent; }
+#list button.sub { padding-left: 28px; color: var(--dim); }
+#list button[aria-pressed="true"] { background: var(--field); border-color: var(--pick); color: var(--text); }
+#list i { font-style: normal; color: var(--dim); font-size: 12px; }
+#list i.warn { color: var(--bad); }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+label { display: grid; gap: 3px; color: var(--dim); font-size: 12px; flex: 1 1 100px; }
+input { font: inherit; color: var(--text); background: var(--field); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; width: 100%; font-variant-numeric: tabular-nums; }
+#warn { color: var(--bad); margin: 0; padding-left: 18px; }
+#warn:empty { display: none; }
+#state { min-height: 20px; margin-top: 8px; color: var(--dim); }
+#state.bad { color: var(--bad); }
+#state.good { color: var(--good); }
+@media (max-width: 760px) { body { grid-template-columns: 1fr; grid-template-rows: 55% 45%; } aside { border-left: 0; border-top: 1px solid var(--line); overflow: auto; } #list { overflow: visible; } }
+</style>
+</head>
+<body>
+<div id="stage">
+  <svg id="map" aria-label="Koğuş adasının üstten görünüşü"></svg>
+  <div id="zoom"><button id="zin" aria-label="Yakınlaş">+</button><button id="zout" aria-label="Uzaklaş">−</button><button id="zall">Tümünü göster</button></div>
+</div>
+<aside>
+  <div>
+    <h1>Koğuş adası editörü</h1>
+    <p>Sürükleyerek taşı. Futbol ve basket sahasını seçince köşelerinden boyutlandır.</p>
+  </div>
+  <div id="list"></div>
+  <div id="detail"></div>
+  <div>
+    <ul id="warn"></ul>
+    <div class="row">
+      <button id="undo">Geri al</button><button id="redo">Yinele</button><button id="reset">Kayıtlıya dön</button>
+    </div>
+    <div class="row" style="margin-top:8px">
+      <button id="save" class="main">Kaydet</button><button id="apply">Oyuna uygula</button>
+    </div>
+    <div id="state" role="status"></div>
+  </div>
+</aside>
+<script>
+"use strict";
+// Everything is in Unreal's centimetres: x to the right, y down (that is how the island looks from above).
+const NS = "http://www.w3.org/2000/svg", $ = id => document.getElementById(id), svg = $("map");
+const NAMES = {
+  dorm: "Koğuş", dormHole: "Koğuş duvarındaki delik", wallHole: "Bahçe duvarındaki delik", football: "Futbol sahası", basketball: "Basket sahası",
+  canteen: "Kantin", pisti: "Pişti masası", okey: "Okey masası", gym: "Spor aletleri",
+};
+const TOOLS = { PullUpBars: "Barfiks", ParallelBars: "Paralel bar", Sandbag: "Kum torbası", Bench: "Halter sehpası", Dumbbells: "Dambıllar", PlateStack: "Ağırlık plakaları" };
+const LIMITS = { football: { w: [800, 2000], l: [1200, 3200] }, basketball: { w: [1000, 1800], l: [1040, 1700] } };
+const STEP = 10;
+let base, at, saved, pick = null, past = [], future = [], busy = false;
+
+const copy = o => JSON.parse(JSON.stringify(o)), same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const m = cm => (cm / 100).toLocaleString("tr-TR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const clamp = (v, a, b) => Math.min(Math.max(v, a), b), snap = v => Math.round(v / STEP) * STEP;
+const el = (tag, attrs, into) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (into) into.append(e); return e; };
+
+// ---------------------------------------------------------------- what is where
+const slotOf = s => base.wallSlots.find(q => q.side === s.side && q.slot === s.slot);
+function box(key) {                                                   // [x0, y0, x1, y1]
+  const [a, b] = key.split("."), p = b ? at.gym[b] : at[a];
+  if (a === "football" || a === "basketball") return [p.x - p.w / 2, p.y - p.l / 2, p.x + p.w / 2, p.y + p.l / 2];
+  if (a === "dormHole") { const d = box("dorm"), x = at.dorm.x + p.off; return [x - 75, at.dorm.y + base.dormBack - 35, x + 75, at.dorm.y + base.dormBack + 35]; }
+  if (a === "wallHole") { const s = slotOf(p), h = s.side === "S" || s.side === "N"; return h ? [s.x - 100, s.y - 40, s.x + 100, s.y + 40] : [s.x - 40, s.y - 100, s.x + 40, s.y + 100]; }
+  const q = a === "gym" && !b ? at.gym.mat : p, s = base.size[key];
+  return [q.x + s[0], q.y + s[1], q.x + s[2], q.y + s[3]];
+}
+const cross = (a, b, gap = 0) => a[0] < b[2] + gap && b[0] < a[2] + gap && a[1] < b[3] + gap && b[1] < a[3] + gap;
+const SOLID = ["dorm", "football", "basketball", "canteen", "pisti", "okey", "gym"];
+
+let usual = new Set();                                                // what touches in the game as it is now is no mistake
+function problems() {
+  const all = findProblems(), bad = new Set(), hit = new Set(), list = [];
+  for (const p of all) if (!usual.has(p.text)) { list.push(p.text); p.keys.forEach(k => bad.add(k)); (p.things || []).forEach(i => hit.add(i)); }
+  return { list, bad, hit };
+}
+function findProblems() {
+  const out = [], Y = base.yard, say = (keys, text, things) => out.push({ keys, text, things });
+  for (const k of SOLID) {
+    const b = box(k);
+    if (b[0] < Y[0] || b[1] < Y[1] || b[2] > Y[2] || b[3] > Y[3]) say([k], `${NAMES[k]} bahçe duvarına giriyor.`);
+    for (const q of SOLID) if (q > k && cross(b, box(q))) say([k, q], `${NAMES[k]} ile ${NAMES[q].toLocaleLowerCase("tr")} üst üste.`);
+    const near = {};
+    base.things.forEach((t, i) => { if (cross(b, t.box)) (near[t.name] ||= []).push(i); });
+    for (const n in near) say([k], `${NAMES[k]} şunun üstünde: ${n}.`, near[n]);
+  }
+  const mat = box("gym");
+  for (const t in TOOLS) { const p = at.gym[t]; if (p.x < mat[0] || p.x > mat[2] || p.y < mat[1] || p.y > mat[3]) say(["gym." + t], `${TOOLS[t]} minderin dışında.`); }
+  const door = [at.dorm.x - 130, at.dorm.y + base.dormFront, at.dorm.x + 130, at.dorm.y + base.dormFront + 250];
+  for (const k of SOLID) if (k !== "dorm" && cross(door, box(k))) say([k], `${NAMES[k]} koğuş kapısının önünü kapatıyor.`);
+  if (door[3] > Y[3]) say(["dorm"], "Koğuş kapısının önünde yer kalmıyor.");
+  for (const k of SOLID) if (cross(base.gate, box(k))) say([k], `${NAMES[k]} köprü kapısının önünü kapatıyor.`);
+  return out;
+}
+
+// ---------------------------------------------------------------- moving
+function place(key, x, y) {                                           // the item's own point; keeps it in the yard
+  const [a, b] = key.split("."), Y = base.yard;
+  if (a === "dormHole") { at.dormHole.off = clamp(snap(x - at.dorm.x), -base.dormHoleReach, base.dormHoleReach); return; }
+  if (a === "wallHole") {
+    const best = base.wallSlots.filter(s => s.ok).reduce((p, s) => Math.hypot(s.x - x, s.y - y) < Math.hypot(p.x - x, p.y - y) ? s : p);
+    at.wallHole = { side: best.side, slot: best.slot }; return;
+  }
+  const p = a === "gym" ? at.gym[b || "mat"] : at[a], old = box(key);
+  x = snap(x); y = snap(y);
+  x = clamp(x, Y[0] + p.x - old[0], Y[2] + p.x - old[2]); y = clamp(y, Y[1] + p.y - old[1], Y[3] + p.y - old[3]);
+  const dx = Math.round(x - p.x), dy = Math.round(y - p.y);
+  if (key === "gym") for (const t in at.gym) { at.gym[t].x += dx; at.gym[t].y += dy; } else { p.x += dx; p.y += dy; }
+}
+const point = key => { const [a, b] = key.split("."); if (a === "gym") return at.gym[b || "mat"]; if (a === "dormHole" || a === "wallHole") { const q = box(key); return { x: (q[0] + q[2]) / 2, y: (q[1] + q[3]) / 2 }; } return at[a]; };
+function resize(key, sx, sy, x, y) {                                  // the side across stays where it is
+  const p = at[key], L = LIMITS[key], Y = base.yard, b = box(key);
+  if (sx) { const fix = sx > 0 ? b[0] : b[2], w = clamp(snap(clamp(x, Y[0], Y[2]) * sx - fix * sx), ...L.w); p.w = w; p.x = fix + sx * w / 2; }
+  if (sy) { const fix = sy > 0 ? b[1] : b[3], l = clamp(snap(clamp(y, Y[1], Y[3]) * sy - fix * sy), ...L.l); p.l = l; p.y = fix + sy * l / 2; }
+}
+function step(change) { const before = copy(at); change(); if (!same(before, at)) { past.push(before); future = []; } draw(); }
+
+// ---------------------------------------------------------------- the picture
+const view = { x: 0, y: 0, w: 1, h: 1 };
+function showAll() { const Y = base.yard, g = 260; Object.assign(view, { x: Y[0] - g, y: Y[1] - g, w: Y[2] - Y[0] + 2 * g, h: Y[3] - Y[1] + 2 * g }); look(); }
+const look = () => svg.setAttribute("viewBox", `${view.x} ${view.y} ${view.w} ${view.h}`);
+const mouse = e => { const p = new DOMPoint(e.clientX, e.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: p.x, y: p.y }; };
+function zoom(k, c = { x: view.x + view.w / 2, y: view.y + view.h / 2 }) {
+  if (view.w * k > 12000 || view.w * k < 500) return;
+  Object.assign(view, { x: c.x - (c.x - view.x) * k, y: c.y - (c.y - view.y) * k, w: view.w * k, h: view.h * k }); look(); draw();
+}
+function pitch(g, key) {                                              // the lines as build_dorm_fields_g27.py draws them
+  const p = at[key], b = box(key), foot = key === "football", ln = { fill: "none", stroke: "#e9e4d2", "stroke-width": foot ? 9 : 6, "stroke-opacity": .85 };
+  el("rect", { x: b[0], y: b[1], width: p.w, height: p.l, fill: foot ? "#5f6f38" : "#8d4f3a" }, g);
+  const c = foot ? 25 : 15, hx = p.w / 2 - c, hy = p.l / 2 - c, G = el("g", { ...ln, transform: `translate(${p.x} ${p.y})` }, g);
+  el("rect", { x: -hx, y: -hy, width: 2 * hx, height: 2 * hy }, G);
+  if (foot) {
+    el("path", { d: `M${-hx} 0H${hx}M180 0A180 180 0 1 1 -180 0A180 180 0 1 1 180 0` }, G);
+    for (const s of [-1, 1]) {
+      el("rect", { x: -250, y: s > 0 ? hy - 220 : -hy, width: 500, height: 220 }, G);
+      for (const q of [-1, 1]) el("path", { d: `M${q * (hx - 60)} ${s * hy}A60 60 0 0 ${q * s > 0 ? 1 : 0} ${q * hx} ${s * (hy - 60)}` }, G);
+      el("rect", { x: -150, y: s > 0 ? hy : -hy - 90, width: 300, height: 90, fill: "rgba(255,255,255,.35)" }, G);
+    }
+  } else {
+    const ring = -p.w / 2 + 125, r3 = Math.min(490, hy - 45), ft = ring + 350, side = -hx;
+    el("path", { d: `M${side} ${-r3}H${ring}A${r3} ${r3} 0 0 1 ${ring} ${r3}H${side}M${side} -180H${ft}V180H${side}M${ft} -135A135 135 0 0 1 ${ft} 135A135 135 0 0 1 ${ft} -135M${hx} -150A150 150 0 0 0 ${hx} 150` }, G);
+    el("circle", { cx: ring, cy: 0, r: 24, stroke: "#ff8a4a" }, G);
+    el("path", { d: `M${ring - 40} -90V90`, stroke: "#fff", "stroke-width": 12 }, G);
+  }
+}
+const SHAPE = {
+  dorm(g, b) {
+    const x = (b[0] + b[2]) / 2;
+    el("rect", { x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1], fill: "#6d7478" }, g);
+    el("path", { d: `M${x} ${b[1]}V${b[3]}`, stroke: "#4a5054", "stroke-width": 14 }, g);
+    el("rect", { x: x - 120, y: b[3] - 24, width: 240, height: 24, fill: "#d8c48a" }, g);
+  },
+  canteen(g, b) { el("rect", { x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1], fill: "#a5763f" }, g); },
+  table(g, b, cloth) {
+    const x = (b[0] + b[2]) / 2, y = (b[1] + b[3]) / 2;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) el("circle", { cx: x + dx * 85, cy: y + dy * 85, r: 22, fill: "#7a5735" }, g);
+    el("rect", { x: x - 50, y: y - 50, width: 100, height: 100, rx: 6, fill: cloth }, g);
+  },
+};
+function draw() {
+  const P = problems(), px = view.w / (svg.clientWidth || 1000), text = 14 * px;
+  svg.replaceChildren();
+  const Y = base.yard;
+  if (base.picture) el("image", { href: base.picture.file, x: base.picture.box[0], y: base.picture.box[1], width: base.picture.box[2] - base.picture.box[0], height: base.picture.box[3] - base.picture.box[1], preserveAspectRatio: "none" }, svg);
+  else { el("rect", { x: Y[0] - 5000, y: Y[1] - 5000, width: 15000, height: 15000, fill: "#4d5a3c" }, svg); el("rect", { x: Y[0], y: Y[1], width: Y[2] - Y[0], height: Y[3] - Y[1], fill: "#a08c67", stroke: "#d6d2c8", "stroke-width": 26 }, svg); }
+  el("rect", { x: base.gate[0], y: base.gate[1], width: base.gate[2] - base.gate[0], height: base.gate[3] - base.gate[1], class: "thing" }, svg);
+  label(svg, (base.gate[0] + base.gate[2]) / 2, (base.gate[1] + base.gate[3]) / 2, "Köprü kapısı", text * .85);
+  const slots = el("g", { class: pick === "wallHole" ? "showslots" : "" }, svg);
+  for (const s of base.wallSlots) if (s.ok) { const h = s.side === "S" || s.side === "N"; el("rect", { x: s.x - (h ? 190 : 45), y: s.y - (h ? 45 : 190), width: h ? 380 : 90, height: h ? 90 : 380, class: "slot" }, slots); }
+  for (const key of ["football", "basketball", "gym", "canteen", "dorm", "pisti", "okey", "dormHole", "wallHole"]) item(key, P, text);
+  for (const t in TOOLS) item("gym." + t, P, text);
+  base.things.forEach((t, i) => el("rect", { x: t.box[0], y: t.box[1], width: t.box[2] - t.box[0], height: t.box[3] - t.box[1], rx: 12, class: "thing" + (P.hit.has(i) ? " hit" : "") }, svg));
+  el("polyline", { points: route().map(p => p.join()).join(" "), class: "route" }, svg);
+  if (LIMITS[pick]) {
+    const b = box(pick), r = 7 * px, X = [b[0], (b[0] + b[2]) / 2, b[2]], Z = [b[1], (b[1] + b[3]) / 2, b[3]];
+    for (const sx of [-1, 0, 1]) for (const sy of [-1, 0, 1]) if (sx || sy)
+      el("rect", { x: X[sx + 1] - r, y: Z[sy + 1] - r, width: 2 * r, height: 2 * r, class: "grip", "data-grip": sx + "," + sy, style: `cursor:${sx && sy ? (sx === sy ? "nwse" : "nesw") : sx ? "ew" : "ns"}-resize` }, svg);
+  }
+  panel(P);
+}
+const route = () => base.route.map(p => p.dorm ? [p.x + at.dorm.x - base.home.dorm.x, p.y + at.dorm.y - base.home.dorm.y] : [p.x, p.y]);
+function label(g, x, y, t, size) { el("text", { x, y, "font-size": size, "stroke-width": size / 5, class: "tag" }, g).textContent = t; }
+function item(key, P, text) {
+  const [a, b] = key.split("."), q = box(key), g = el("g", { class: "item" + (pick === key ? " on" : "") + (P.bad.has(key) ? " bad" : ""), "data-key": key }, svg);
+  const pic = base.sprites && base.sprites[key], c = [(q[0] + q[2]) / 2, (q[1] + q[3]) / 2];
+  if (LIMITS[a]) pitch(g, a);
+  else if (pic) { const p = point(key); el("image", { href: pic.file, x: p.x + pic.box[0], y: p.y + pic.box[1], width: pic.box[2] - pic.box[0], height: pic.box[3] - pic.box[1], preserveAspectRatio: "none" }, g); }
+  else if (a === "pisti" || a === "okey") SHAPE.table(g, q, a === "pisti" ? "#3f7a4c" : "#2f6687");
+  else if (SHAPE[a]) SHAPE[a](g, q);
+  else el("rect", { x: q[0], y: q[1], width: q[2] - q[0], height: q[3] - q[1], fill: a === "gym" ? (b ? "#8b9296" : "#3b3f42") : "#141210" }, g);
+  el("rect", { x: q[0], y: q[1], width: q[2] - q[0], height: q[3] - q[1], class: "edge" }, g);
+  const wide = (q[2] - q[0]) / text;
+  if (b) { if (pick === key || wide > 7) label(g, c[0], q[1] - text * .8, TOOLS[b], text * .8); }
+  else if (a === "gym") label(g, c[0], q[3] + text, NAMES.gym, text);
+  else if (a === "wallHole" || a === "dormHole") label(g, c[0], a === "wallHole" && c[1] < base.yard[1] + 400 ? q[1] - text : q[3] + text, a === "wallHole" ? "Bahçe deliği" : "Koğuş deliği", text * .85);
+  else if (a === "pisti" || a === "okey") label(g, c[0], q[3] + text * .8, a === "pisti" ? "Pişti" : "Okey", text);
+  else label(g, c[0], c[1], NAMES[a], text * 1.1);
+}
+
+// ---------------------------------------------------------------- the panel
+function button(key, name, note, sub, warn) {
+  const b = document.createElement("button"); b.textContent = name; b.setAttribute("aria-pressed", pick === key); if (sub) b.className = "sub";
+  const i = document.createElement("i"); i.textContent = note; if (warn) i.className = "warn"; b.append(i);
+  b.onclick = () => { pick = key; draw(); }; $("list").append(b);
+}
+function panel(P) {
+  $("list").replaceChildren();
+  for (const k in NAMES) {
+    const w = P.bad.has(k), p = at[k];
+    button(k, NAMES[k], w ? "çakışıyor" : LIMITS[k] ? `${m(p.w)} × ${m(p.l)} m` : "", false, w);
+    if (k === "gym" && pick && pick.startsWith("gym")) for (const t in TOOLS) button("gym." + t, TOOLS[t], P.bad.has("gym." + t) ? "dışarıda" : "", true, true);
+  }
+  const d = $("detail"); d.replaceChildren(); d.hidden = !pick;
+  if (pick) {
+    const h = document.createElement("h2"); h.textContent = pick.startsWith("gym.") ? TOOLS[pick.slice(4)] : NAMES[pick]; d.append(h);
+    const say = t => { const p = document.createElement("p"); p.textContent = t; d.append(p); }, q = box(pick), Y = base.yard;
+    if (LIMITS[pick]) {
+      const r = document.createElement("div"); r.className = "row"; d.append(r);
+      for (const [f, name] of [["w", "Genişlik (m)"], ["l", "Uzunluk (m)"]]) {
+        const L = document.createElement("label"), n = document.createElement("input"); L.textContent = name;
+        Object.assign(n, { type: "number", step: .1, min: LIMITS[pick][f][0] / 100, max: LIMITS[pick][f][1] / 100, value: at[pick][f] / 100 });
+        n.onchange = () => { const key = pick, v = clamp(snap(parseFloat(n.value) * 100 || at[key][f]), ...LIMITS[key][f]); step(() => { at[key][f] = v; const p = at[key]; place(key, p.x, p.y); }); };
+        L.append(n); r.append(L);
+      }
+    }
+    if (pick === "dormHole") say(`Koğuşun arka duvarında, ortadan ${m(Math.abs(at.dormHole.off))} m ${at.dormHole.off < 0 ? "solda" : "sağda"}. Koridorun ucundan taşmasın diye en çok ${m(base.dormHoleReach)} m kayar.`);
+    else if (pick === "wallHole") say("Duvar 4 metrelik parçalardan oluşur; delik sarı işaretli parçalara oturur.");
+    else say(`Soldaki duvara ${m(q[0] - Y[0])} m, sağdakine ${m(Y[2] - q[2])} m, üsttekine ${m(q[1] - Y[1])} m, alttakine ${m(Y[3] - q[3])} m.`);
+    if (pick === "gym") say("Minderi sürükleyince hepsi birlikte gider; tek bir aleti de ayrıca sürükleyebilirsin.");
+    say("Ok tuşları 10 cm, Shift ile 1 m taşır.");
+  }
+  $("warn").replaceChildren(...P.list.map(t => { const li = document.createElement("li"); li.textContent = t; return li; }));
+  const dirty = !same(at, saved);
+  $("undo").disabled = !past.length; $("redo").disabled = !future.length; $("reset").disabled = !dirty; $("save").disabled = !dirty; $("apply").disabled = dirty || busy;
+  if (dirty) state("Kaydedilmemiş değişiklik var."); else if ($("state").textContent.startsWith("Kaydedilmemiş")) state("");
+}
+function state(t, cls = "") { $("state").textContent = t; $("state").className = cls; }
+
+// ---------------------------------------------------------------- hands
+let drag = null;
+svg.addEventListener("pointerdown", e => {
+  if (e.button) return;
+  const p = mouse(e), grip = e.target.dataset.grip, g = e.target.closest(".item");
+  svg.setPointerCapture(e.pointerId);
+  if (grip) { const [sx, sy] = grip.split(",").map(Number); drag = { grip: [sx, sy], before: copy(at) }; }
+  else if (g) { pick = g.dataset.key; const q = point(pick); drag = { key: pick, dx: q.x - p.x, dy: q.y - p.y, before: copy(at) }; draw(); }
+  else { pick = null; drag = { pan: { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }, k: 1 / svg.getScreenCTM().a }; svg.classList.add("pan"); draw(); }
+});
+svg.addEventListener("pointermove", e => {
+  if (!drag) return;
+  if (drag.pan) { view.x = drag.pan.vx - (e.clientX - drag.pan.x) * drag.k; view.y = drag.pan.vy - (e.clientY - drag.pan.y) * drag.k; look(); return; }
+  const p = mouse(e);
+  if (drag.grip) resize(pick, ...drag.grip, p.x, p.y); else place(drag.key, p.x + drag.dx, p.y + drag.dy);
+  draw();
+});
+const drop = () => { if (drag && drag.before && !same(drag.before, at)) { past.push(drag.before); future = []; } drag = null; svg.classList.remove("pan"); draw(); };
+svg.addEventListener("pointerup", drop); svg.addEventListener("pointercancel", drop);
+svg.addEventListener("wheel", e => { e.preventDefault(); zoom(e.deltaY > 0 ? 1.15 : 1 / 1.15, mouse(e)); }, { passive: false });
+$("zin").onclick = () => zoom(1 / 1.3); $("zout").onclick = () => zoom(1.3); $("zall").onclick = () => { showAll(); draw(); };
+$("undo").onclick = () => { if (past.length) { future.push(at); at = past.pop(); draw(); } };
+$("redo").onclick = () => { if (future.length) { past.push(at); at = future.pop(); draw(); } };
+$("reset").onclick = () => step(() => { at = copy(saved); });
+$("save").onclick = async () => {
+  try {
+    const r = await fetch("layout.json", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(at, null, 1) });
+    if (!r.ok) throw 0;
+    saved = copy(at); draw(); state("Kaydedildi. Oyunda görmek için \"Oyuna uygula\"ya bas.", "good");
+  } catch { state("Kaydedilemedi: editörün siyah penceresi kapanmış olabilir. Editoru_Ac.bat ile yeniden aç.", "bad"); }
+};
+$("apply").onclick = async () => {
+  if (problems().list.length && !confirm("Çakışan yerler var. Yine de uygulansın mı?")) return;
+  try { const r = await fetch("apply", { method: "POST", headers: { "Content-Type": "application/json" }, body: "{}" }); if (!r.ok && r.status !== 409) throw 0; watch(); }
+  catch { state("Uygulama başlatılamadı.", "bad"); }
+};
+async function watch() {
+  busy = true; $("apply").disabled = true;
+  for (;;) {
+    let s; try { s = await (await fetch("apply")).json(); } catch { state("Editörün siyah penceresi kapandı.", "bad"); break; }
+    const end = !s.running; state(s.text + (end ? "" : "…"), end ? (s.text.startsWith("Bitti") ? "good" : "bad") : "");
+    if (end) break;
+    await new Promise(r => setTimeout(r, 1500));
+  }
+  busy = false; $("apply").disabled = !same(at, saved);
+}
+addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") return;
+  if ((e.ctrlKey || e.metaKey) && "zy".includes(e.key.toLowerCase())) { e.preventDefault(); $(e.key.toLowerCase() === "y" || e.shiftKey ? "redo" : "undo").click(); return; }
+  if (e.key === "Escape") { pick = null; draw(); return; }
+  const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+  if (!d || !pick) return;
+  e.preventDefault();
+  const k = pick === "wallHole" ? 400 : e.shiftKey ? 100 : 10, p = point(pick), key = pick;
+  step(() => place(key, p.x + d[0] * k, p.y + d[1] * k));
+});
+addEventListener("beforeunload", e => { if (at && !same(at, saved)) e.preventDefault(); });
+addEventListener("resize", () => base && draw());
+
+(async () => {
+  try {
+    [base, saved] = await Promise.all(["base.json", "layout.json"].map(async f => (await fetch(f)).json()));
+    at = copy(base.home); usual = new Set(findProblems().map(p => p.text));
+    at = copy(saved); showAll(); draw();
+    if ((await (await fetch("apply")).json()).running) watch();
+  } catch (e) { state("Yerleşim okunamadı: " + e.message, "bad"); }
+})();
+</script>
+</body>
+</html>
