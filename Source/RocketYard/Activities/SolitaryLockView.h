@@ -65,7 +65,7 @@ private:
 
 	/** The sun comes from behind the door: without it the lock is black. It lights nothing but the lock and goes with this actor */
 	UPROPERTY() TObjectPtr<UPointLightComponent> WorkLight;
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Lock") float WorkLumens = 20.f;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Lock") float WorkLumens = 10.f;
 
 	// the hand and what the picture adds to the rules (steps of the rules)
 	double HandAt = 396;
