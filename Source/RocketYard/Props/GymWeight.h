@@ -67,6 +67,11 @@ public:
 	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::Grab; }
 	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYUse::Take; }
 
+	/** G-148, editor only: his view turns by PerFrame in each of these frames, a curl runs meanwhile when CurlFrames > 0. Returns how far the thing
+	 *  slides in his hands at most (cm, of the hands' full size); the frame's order is the game's: controller, body, weight, hands, camera */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Gym")
+	float Debug_TurnView(ACH_Prisoner* Holder, FRotator PerFrame, int32 Frames, int32 CurlFrames);
+
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Gym")
 	float ThrowEnergy = 9.f;
 
@@ -144,6 +149,8 @@ private:
 	// Every other machine
 	void FollowServer(float DeltaSeconds);
 	void UpdateVisual();
+	/** G-148: in the picture of the one who holds it, it goes before his hands, which close round where it is in this frame. Null: after the bodies, as always */
+	void TickBeforeHandsOf(ACH_Prisoner* Prisoner);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> Iron;
@@ -163,6 +170,7 @@ private:
 	FVector HolderSpot = FVector::ZeroVector;
 	/** Own view: since when he curls it; below 0 = he does not */
 	double CurlStart = -1.0;
+	TWeakObjectPtr<ACH_Prisoner> BeforeHandsOf;
 
 	FVector NetLocation = FVector::ZeroVector;
 	FVector NetVelocity = FVector::ZeroVector;

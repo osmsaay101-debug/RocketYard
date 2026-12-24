@@ -203,10 +203,11 @@ void URYFirstPersonHands::SetHandScale(float Scale)
 	}
 }
 
-void URYFirstPersonHands::HoldBetweenHands(const FTransform& InView, const FVector& HalfSize)
+void URYFirstPersonHands::HoldBetweenHands(const FTransform& InView, const FVector& HalfSize, float Size)
 {
 	HeldInView = InView;
 	HeldHalf = HalfSize;
+	HeldSize = Size;
 	HeldFrame = GFrameCounter;
 }
 
@@ -217,9 +218,11 @@ void URYFirstPersonHands::HoldCards(const FTransform& Fan, float Up, const FVect
 	CardsFrame = GFrameCounter;
 }
 
-void URYFirstPersonHands::HoldInFist(const FTransform& InView)
+void URYFirstPersonHands::HoldInFist(const FTransform& InView, float Size, bool bSteady)
 {
 	FistInView = InView;
+	FistSize = Size;
+	bFistSteady = bSteady;
 	FistFrame = GFrameCounter;
 }
 
@@ -376,15 +379,17 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SeatGoal(int32 Side, const FRYSe
 	FGoal Goal;
 	Goal.Mode = EMode::Seat;
 	const double S = Sign(Side);
-	const double Breath = FMath::Sin(Clock * 1.55f + (Side == FRYHandRig::Left ? 0.35f : 0.f));
+	const double Breath = Grips.bBody ? 0.0 : FMath::Sin(Clock * 1.55f + (Side == FRYHandRig::Left ? 0.35f : 0.f));
 	auto Way = [&](const FVector& InSeat) { return Eye.InverseTransformVectorNoScale(Grips.Seat.TransformVectorNoScale(InSeat)); };
 	// The body sits in its seat, wherever the eyes look; the shoulders go along with the wheel
 	Goal.Anchor = Eye.InverseTransformPosition(Grips.Seat.TransformPosition(FVector(-24.0 - S * 9.0 * Grips.Steer, S * 20.0, 83.0 + 0.5 * Breath)));
 	Goal.Pole = Way(FVector(-0.15, S * (0.55 + 0.04 * Breath), -0.8)).GetSafeNormal();
 	if (Grips.bBody)
 	{
-		Goal.Anchor = Eye.InverseTransformPosition(Grips.Seat.TransformPosition(Grips.Shoulder[Side])); // G-124
+		// G-124. G-148: nothing of these arms depends on where he looks: they hold on in the world, the view only turns past them
+		Goal.Anchor = Way(Grips.Shoulder[Side]);
 		Goal.Pole = Way(Grips.Pole[Side]).GetSafeNormal();
+		Goal.bRooted = true;
 	}
 	if (!Grips.bOn[Side])
 	{
@@ -396,8 +401,8 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SeatGoal(int32 Side, const FRYSe
 	Goal.Pose = ERYHandPose::Grip;
 	const FVector At = Eye.InverseTransformPosition(Grips.At[Side]);
 	const FVector Thumb = Eye.InverseTransformVectorNoScale(Grips.Thumb[Side]).GetSafeNormal();
-	const FVector Elbow = (Goal.Anchor + At) * 0.5 + Goal.Pole * 14.0;
-	const FVector Knuckles = FQuat(Thumb, FMath::DegreesToRadians(1.5 * Breath)).RotateVector(FVector::VectorPlaneProject(At - Elbow, Thumb));
+	const FVector Forearm = Grips.bBody ? Way(Grips.Forearm[Side]) : At - ((Goal.Anchor + At) * 0.5 + Goal.Pole * 14.0);
+	const FVector Knuckles = FQuat(Thumb, FMath::DegreesToRadians(1.5 * Breath)).RotateVector(FVector::VectorPlaneProject(Forearm, Thumb));
 	Goal.Turn = Rig.TurnOnShaft(Side, Goal.Pose, Thumb, Knuckles.GetSafeNormal());
 	Goal.Wrist = At - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Pose));
 	return Goal;
@@ -618,7 +623,11 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		{
 			Goals[FRYHandRig::Left] = EmptyGoal(FRYHandRig::Left);
 			Goals[FRYHandRig::Right] = PropGoal(FistInView);
-			Scale = 1.f;
+			Scale = FistSize;
+			if (bFistSteady)
+			{
+				Goals[FRYHandRig::Left].Wrist -= Lag;
+			}
 		}
 		else if (bSmall[0] || bSmall[1])
 		{
@@ -639,7 +648,7 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		{
 			Goals[0] = BetweenGoal(0, Middle, Half);
 			Goals[1] = BetweenGoal(1, Middle, Half);
-			Scale = 1.f;
+			Scale = HeldFrame != 0 && GFrameCounter - HeldFrame <= 1 ? HeldSize : 1.f;
 		}
 		else
 		{
@@ -680,6 +689,7 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		const double Fades = FMath::Exp(-10.0 * Dt);
 		Hand.ArmAnchorOff *= Fades;
 		Hand.ArmPoleOff *= Fades;
+		Hand.bRooted = Goals[s].bRooted;
 		Hand.ArmAnchor = Goals[s].Anchor += Hand.ArmAnchorOff;
 		Hand.ArmPole = Goals[s].Pole += Hand.ArmPoleOff;
 		ApplyGoal(s, Goals[s], Dt);
@@ -887,7 +897,7 @@ void URYFirstPersonHands::WriteBones(const FVector (&Anchors)[2])
 	for (int32 s = 0; s < 2; ++s)
 	{
 		const FHand& Hand = Hands[s];
-		const FVector Shoulder = FRYHandRig::PlaceShoulder(Anchors[s], Hand.Pos, Rig.Reach(s), ViewEdge, ShoulderMargin);
+		const FVector Shoulder = Hand.bRooted ? Anchors[s] : FRYHandRig::PlaceShoulder(Anchors[s], Hand.Pos, Rig.Reach(s), ViewEdge, ShoulderMargin);
 		const FQuat Turn = ToBody * Hand.Turn;
 		const FVector Reached = Rig.PoseArm(s, ToBody.RotateVector(Shoulder), ToBody.RotateVector(Hand.Pos),
 			ToBody.RotateVector(Hand.ArmPole), Turn, MaxArmStretch, Bones);
