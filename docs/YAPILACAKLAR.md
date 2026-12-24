@@ -3420,7 +3420,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan (2026-12-24, PR #169):** 10,5 metrelik üç direk: avlunun kuzeydoğu ve güneybatı köşesi, sahaların batı duvarı. Model `Tools/Blender/build_dorm_yardmast_g122.py`, haritaya koyan `Tools/UE5/place_dorm_yardmast_g122.py`. Lambalar gündüz sönük, akşam yavaşça yanıyor (`IslandAtmosphereController`, etiket `NightLamp`). Gece avluda 7 bakışın ortalaması 5,10 ms'den yaklaşık 6,0 ms'ye çıktı; farkın çoğu üç lambanın gölgesi, gölge olmazsa ışık duvardan koğuşun içine giriyor. Resimler: `docs/img/g122`.
   - **Onay (2026-12-24):** Kullanıcı yeni lambaların oyunda iyi göründüğünü söyledi.
 
-- [ ] **G-123** Koğuşun önü: havada duran megafon duvara, eski ilan panosu baştan — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-123-megafon-pano
+- [x] **G-123** Koğuşun önü: havada duran megafon duvara, eski ilan panosu baştan — ✅ 2026-12-24 · Kişi 3 · 37dfeea7 · PR #173
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_gym_g27.py` (eski modeller) ve yeni G-123 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuş binasının önündeki megafon havada asılı duruyor onu düzelt ve yine önünde eskiden kalmış bir pano var düşük kaliteli bir şeyler var üstünde onu temaya uygun olarak ya kaldır ya da restore et." Ölçüldü: megafonun plakası y -16451'de, ön duvar y -16620'de; arada 1,7 metre boşluk var. Panodaki kâğıtlar bulanık ve üstlerinde okunmayan uydurma yazılar var.
   - **Yapılacak:**
@@ -3430,9 +3430,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Motor resminde megafon duvara oturuyor, arada boşluk yok.
     - [x] Motor resminde pano gündüz ve gece yakından net; uydurma yazı yok.
     - [x] Ada açılıyor, haritadaki ışık sayısı artmadı.
-    - [ ] Oyunda denendi (kullanıcı).
-  - ⚠️ Kısmen: yalnızca kullanıcının oyunda denemesi kaldı.
-  - **Yapılan (2026-12-24):** Megafon y -16620'ye, duvara alındı. Eski pano ve dosyaları silindi; yerine çelik direkli, mantarlı, saç çatılı yeni pano geldi (`SM_Dorm_NoticeBoard`, `SM_Dorm_NoticeBoard_Sheets`), duvara 75 cm yaklaştı. Üstünde: adanın gerçek planı ve dört işin yeri (oyunun kendi arazisinden çizildi, gizli roket gösterilmedi), 1-8 numaralı iş çizelgesi, iki mahkûmun önden ve yandan fotoğrafı, 12 gündüz ve 8 gece çizgisi. Yazı yok, yalnız rakam var. Haritada 19 ışık (değişmedi); pano gece ön cepheye bakarken 0,04 ms. Resimler: `docs/img/g123`.
+    - [x] Oyunda denendi (kullanıcı).
+  - **Yapılan (2026-12-24, PR #173):** Megafon y -16620'ye, duvara alındı. Eski pano ve dosyaları silindi; yerine çelik direkli, mantarlı, saç çatılı yeni pano geldi (`SM_Dorm_NoticeBoard`, `SM_Dorm_NoticeBoard_Sheets`), duvara 75 cm yaklaştı. Üstünde: adanın gerçek planı ve dört işin yeri (oyunun kendi arazisinden çizildi, gizli roket gösterilmedi), 1-8 numaralı iş çizelgesi, iki mahkûmun önden ve yandan fotoğrafı, 12 gündüz ve 8 gece çizgisi. Yazı yok, yalnız rakam var. Haritada 19 ışık (değişmedi); pano gece ön cepheye bakarken 0,04 ms. Resimler: `docs/img/g123`.
+  - **Onay (2026-12-24):** Kullanıcı megafonun ve panonun oyunda iyi göründüğünü söyledi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
