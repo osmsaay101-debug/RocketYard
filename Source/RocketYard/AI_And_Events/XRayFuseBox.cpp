@@ -1,4 +1,5 @@
 #include "AI_And_Events/XRayFuseBox.h"
+#include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "Core/PC_PrisonerController.h"
@@ -192,6 +193,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 
 	if (UWorld* World = GetWorld())
 	{
+		URYGuardDirectorSubsystem::NotifyFuseBoxSabotaged(World);
 		for (TActorIterator<ABridgeDetectorGate> It(World); It; ++It)
 		{
 			It->DisablePowerForSeconds(PowerDisableDuration);

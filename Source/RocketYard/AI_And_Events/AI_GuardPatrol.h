@@ -30,7 +30,8 @@ enum class EGuardPost : uint8
 {
 	Bridge,
 	Dorm,
-	Road
+	Road,
+	Mine
 };
 
 /**
@@ -108,6 +109,17 @@ public:
 	/** G-52, server: up to Most guards within Range who have nothing better to do walk over to a noise and look; no suspicion by itself. Returns how many go */
 	static int32 CallToNoise(UWorld* World, const FVector& Where, float Range, int32 Most);
 
+	/** G-106, server: assigns this guard to patrol inside the mine (exempt from evening bridge duty & Z < -100 respawn). */
+	void ConfigureAsMineGuard(const TArray<FVector>& InWaypoints);
+
+	/** G-106, server: guard heard something suspicious (e.g., contraband pocketed nearby without LoS); walks over and frisks if still close. */
+	void InvestigateSuspiciousPrisoner(ACH_Prisoner* Target);
+
+	/** G-106: true if the director may send this guard to watch a work zone or inspect a fuse box. */
+	bool CanAcceptDirectorWatch() const;
+
+	EGuardPost GetPost() const { return Post; }
+
 	UFUNCTION(NetMulticast, Reliable)
 	void Multicast_PlayTaserZap();
 
@@ -174,6 +186,11 @@ private:
 	float DirectedTravelTimer = 0.f;
 	/** G-52: on the way to a noise: the next noise may send him on */
 	bool bDirectedByNoise = false;
+	/** G-106: brief pause to turn chest lamp toward a noise before walking over */
+	float NoiseListenTimer = 0.f;
+	/** G-106: prisoner this guard heard pocketing contraband and is walking over to frisk */
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> SuspiciousTarget;
 
 	// Pat-down
 	UPROPERTY(Transient)

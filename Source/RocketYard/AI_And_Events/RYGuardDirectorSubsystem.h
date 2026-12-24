@@ -1,0 +1,97 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Subsystems/WorldSubsystem.h"
+#include "Core/RocketYardTypes.h"
+#include "RYGuardDirectorSubsystem.generated.h"
+
+class ACH_Prisoner;
+
+/** Outcome of pocketing a contraband find in front of / near / away from guards (G-106). */
+UENUM(BlueprintType)
+enum class EContrabandPocketResult : uint8
+{
+	/** No guard within hearing/suspicion range (> 1400 cm): +0 suspicion. */
+	Clean,
+	/** Guard nearby (<= 1400 cm) without line of sight: mild suspicion + comes to frisk. */
+	Suspicious,
+	/** Guard directly saw the prisoner pocketing contraband: red-handed chase/arrest. */
+	CaughtRedHanded
+};
+
+/**
+ * G-106: lightweight server-only Alien-style guard director.
+ *  - Evaluates 3-tier guard reaction when a prisoner pockets contraband (no 2D choice popup).
+ *  - Daytime: periodically sends at most one idle guard to watch one of the 4 work zones (farm, logging, fishing pier, mine entrance).
+ *  - Night: tracks a Menace Gauge (0..100) outside the safe dorm pier and cellblock; if high for too long, pulls the guard away to avoid camping.
+ *  - Tracks fuse-box sabotage count so guards inspect the fuse box more often after 2+ sabotages.
+ */
+UCLASS()
+class ROCKETYARD_API URYGuardDirectorSubsystem : public UWorldSubsystem
+{
+	GENERATED_BODY()
+
+public:
+	static constexpr float ContrabandHearRadius = 1400.f;
+	static constexpr float ContrabandSuspicionMild = 12.f;
+	static constexpr float ContrabandSuspicionCaught = 35.f;
+	static constexpr float MenaceRadius = 1500.f;
+	static constexpr float MenaceHighThreshold = 80.f;
+	static constexpr float MenaceHighHoldSeconds = 15.f;
+
+	virtual void OnWorldBeginPlay(UWorld& InWorld) override;
+	virtual void Deinitialize() override;
+
+	static URYGuardDirectorSubsystem* Get(const UObject* WorldContextObject);
+
+	/** Server: evaluates nearby guards when FoundItem is pocketed straight into the player's hidden stash. */
+	static EContrabandPocketResult EvaluateContrabandPocket(UWorld* World, ACH_Prisoner* Prisoner, const FInventoryItemData& FoundItem);
+
+	/** Server: records that a player sabotaged the X-ray fuse box. */
+	static void NotifyFuseBoxSabotaged(UWorld* World);
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
+	float GetMenaceGauge() const { return MenaceGauge; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
+	int32 GetFuseSabotageCount() const { return FuseSabotageCount; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
+	EContrabandPocketResult GetLastPocketResult() const { return LastPocketResult; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
+	int32 GetDayWatchDispatchCount() const { return DayWatchDispatchCount; }
+
+	UFUNCTION(BlueprintPure, Category = "RocketYard|GuardDirector")
+	int32 GetMenaceRetreatCount() const { return MenaceRetreatCount; }
+
+private:
+	void TickDirector();
+	void TickDayWatch(float DeltaSeconds);
+	void TickNightMenace(float DeltaSeconds);
+	void TickFuseHabit(float DeltaSeconds);
+
+	FTimerHandle DirectorTimerHandle;
+
+	UPROPERTY(Transient)
+	float MenaceGauge = 0.f;
+
+	UPROPERTY(Transient)
+	float MenaceHighDuration = 0.f;
+
+	UPROPERTY(Transient)
+	int32 FuseSabotageCount = 0;
+
+	UPROPERTY(Transient)
+	EContrabandPocketResult LastPocketResult = EContrabandPocketResult::Clean;
+
+	UPROPERTY(Transient)
+	int32 DayWatchDispatchCount = 0;
+
+	UPROPERTY(Transient)
+	int32 MenaceRetreatCount = 0;
+
+	float NextDayWatchTimer = 25.f;
+	int32 NextDayWatchZoneIndex = 0;
+	float NextFuseInspectTimer = 20.f;
+};

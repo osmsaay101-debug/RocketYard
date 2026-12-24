@@ -1,5 +1,6 @@
 #include "Player/COMP_FishingNet.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -97,6 +98,14 @@ void UCOMP_FishingNet::ServerSwitched(bool bRun, double Now)
 void UCOMP_FishingNet::ServerThrow(float Power)
 {
 	ACH_Prisoner* Me = Prisoner();
+	if (!AGM_PrisonIsland::IsNearFishingPier(GetWorld(), Me->GetActorLocation()))
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Me->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balikcilik sadece balikcilik iskelesi cevresinde yapilabilir!")), ENotifySeverity::Warning);
+		}
+		return;
+	}
 	const FFishingNetRow& Set = AFishingNet::Settings();
 	const FRotator Aim = Me->GetControlRotation();
 	const FVector Ahead = FRotator(0.f, Aim.Yaw, 0.f).Vector();

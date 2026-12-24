@@ -1,4 +1,5 @@
 #include "WorkStations/DailyCave.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -542,6 +543,41 @@ FVector ADailyCave::GetHallWakeLocation() const
 	return GetActorTransform().TransformPosition(FVector(-270.f, FMath::FRandRange(-60.f, 60.f), 110.f));
 }
 
+void ADailyCave::EnsureMineGuard()
+{
+	if (!HasAuthority() || !GetWorld() || !Layout.IsValid() || Layout->TrackLength < 600.f)
+	{
+		return;
+	}
+
+	TArray<FVector> Waypoints;
+	const FTransform& Xf = GetActorTransform();
+	const float MaxAlong = FMath::Min(Layout->TrackLength - 300.f, 5200.f);
+	for (float Along = 900.f; Along <= MaxAlong; Along += 1100.f)
+	{
+		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(Along) + FVector(0.f, 0.f, 96.f)));
+	}
+	if (Waypoints.Num() < 2)
+	{
+		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(600.f) + FVector(0.f, 0.f, 96.f)));
+		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(FMath::Max(800.f, Layout->TrackLength * 0.5f)) + FVector(0.f, 0.f, 96.f)));
+	}
+
+	if (AAI_GuardPatrol* Existing = MineGuard.Get())
+	{
+		Existing->ConfigureAsMineGuard(Waypoints);
+		return;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	if (AAI_GuardPatrol* Guard = GetWorld()->SpawnActor<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), FTransform(Waypoints[0]), Params))
+	{
+		Guard->ConfigureAsMineGuard(Waypoints);
+		MineGuard = Guard;
+	}
+}
+
 // =====================================================================================================================
 // Rock meshes
 // =====================================================================================================================
@@ -842,6 +878,10 @@ void ADailyCave::Build(bool bAtOnce)
 	{
 		Work();
 		TakeShapes(true);
+	}
+	if (HasAuthority())
+	{
+		EnsureMineGuard();
 	}
 	else
 	{

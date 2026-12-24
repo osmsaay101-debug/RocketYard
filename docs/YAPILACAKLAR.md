@@ -3172,7 +3172,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok.
     - [ ] Oyunda denendi (host ve misafir).
 
-- [ ] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-106-gardiyan-director
+- [x] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PC_PrisonerController.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_FishingNet.cpp`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.cpp`, yeni `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.*`, yeni `Tools/Tests/test_g106_guard_director.py`.
   - **Sorun / Amaç (kullanıcı):**
     - Kaçak mal bulunduğunda açılan 2D "Gardiyana Ver / Cebe At" penceresi (`WBP_ChoicePrompt`) yapay; mal doğrudan cebe atılsın ve gardiyan yakınlığı/görüş açısına göre 3 kademeli tepki versin (uzakta 0 şüphe / tam görmedi ama yakında şüphe+üst araması / tam gördü suçüstü).
@@ -3185,9 +3185,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. `ADailyCave` sunucuda 1 `EGuardPost::Mine` gardiyanı spawn etsin; `AAI_GuardPatrol` gece iskele güvenli bölgesi, 1.5 sn ses dinleme ve şüpheli yaklaşım desteği alsın.
     5. `URYGuardDirectorSubsystem` gündüz iş alanı gözetimi, gece Menace Gauge ve sigorta kutusu sabote sayacını yönetsin.
   - **Bitti sayılır:**
-    - [ ] Derleme 0 hata ile geçiyor.
-    - [ ] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor.
-    - [ ] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor.
+    - [x] Derleme 0 hata ile geçiyor (`Build.bat RocketYardEditor Win64 Development` -> `Result: Succeeded`).
+    - [x] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor (9/9 PASS normal & 9/9 PASS `-PktLag=150`, raporlar `docs/test/g106/report.txt`, `docs/test/g106/report_lag150.txt`).
+    - [x] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor (`test_f3_02_guard` 13/13 PASS, `test_f5_10_sabotage_suspicion` 9/9 PASS, duman testi 14/14 PASS).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -139,6 +139,12 @@ public:
 	/** The whole dorm island with its yard and pier */
 	static bool IsOnDormIsland(const FVector& Location);
 
+	/** G-106: the dorm pier and moored boats area (safe zone at night) */
+	static bool IsOnDormPier(const FVector& Location);
+
+	/** G-106: true when fishing is allowed here (near the fishing pier on the main map, or on non-island test maps) */
+	static bool IsNearFishingPier(const UWorld* World, const FVector& Location);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void SelectNightBoat();
 
