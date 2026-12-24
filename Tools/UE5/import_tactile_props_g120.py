@@ -3,7 +3,7 @@ G-120: the solitary cell's lock and the rocket rig, made by Tools/Blender/build_
 themselves (ASolitaryCell, ASolitaryLockView, ARocketSiteBase), nothing is changed on the map.
 
   import          textures, materials and meshes from SourceArt/Art/Tactile (only=SM_Rig_Bolt,.. imports only those meshes)
-  look out=C:/..  pictures from the player's close-up views with the real actors, and the triangle counts (shots=3_bolts,.. fill=0.25: the extra light, lamp=20: that of ASolitaryLockView, night=1)
+  look out=C:/..  pictures from the player's close-up views with the real actors, and the triangle counts (shots=3_bolts,.. fill=0.25: the extra light, lamp=10: the lock once more with so many lumens, night=1)
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/import_tactile_props_g120.py import"
 """
@@ -78,8 +78,8 @@ def lock_show(view, lifts, pick, up=0.0, tension=0.0):
     """ASolitaryLockView::Show with the pins lifted so far (steps) and the pick, up so far, under one of them"""
     p, x_of = Parts(view), lambda i: 2.6 + 78 * UNIT * i
     p.put("PlugRoot", roll=tension)
-    for i, (n, up) in enumerate(zip(PINS, lifts)):
-        low, roof = SHEAR_Z + (up - 88) * UNIT, SHEAR_Z + 128 * UNIT
+    for i, (n, lift) in enumerate(zip(PINS, lifts)):
+        low, roof = SHEAR_Z + (lift - 88) * UNIT, SHEAR_Z + 128 * UNIT
         top = low + n * UNIT
         p.put("KeyPin_%d" % i, V(x_of(i), 0, low), scale=V(1, 1, n * UNIT / 1.5))
         p.put("DriverPin_%d" % i, V(x_of(i), 0, top + 0.02))
@@ -167,12 +167,6 @@ def look(out):
     lamp.light_component.set_intensity(float(opt.get("fill", "0.25")))
     lamp.light_component.set_cast_shadows(False)
     lamp.light_component.set_editor_property("atmosphere_sun_light", False)
-    bulb = sub.spawn_actor_from_class(unreal.PointLight, M.transform_location(at, V(-9, 30, 20)))   # ASolitaryLockView::WorkLight
-    bulb.point_light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
-    bulb.point_light_component.set_editor_property("intensity_units", unreal.LightUnits.LUMENS)
-    bulb.point_light_component.set_editor_property("attenuation_radius", 80.0)
-    bulb.point_light_component.set_cast_shadows(False)
-    bulb.point_light_component.set_light_color(unreal.LinearColor(1.0, 0.86, 0.68))
     cap = sub.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0))
     c = cap.capture_component2d
     c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
@@ -186,12 +180,13 @@ def look(out):
              ("2_lock_near", at, lambda: lock_show(view, near, 2, near[2], 2.9), eye, to, 39), ("rig", rig, lambda: rig_show(site, "gauge", glow), V(230, -50, 165), V(0, 0, 90), 75),
              ("3_bolts", rig, lambda: rig_show(site, "bolts", glow), V(68, 54, 121), BOLTS, 60), ("4_seam", rig, lambda: rig_show(site, "seam", glow), V(62, -7, 124), SEAM, 60),
              ("5_gauge", rig, lambda: rig_show(site, "gauge", glow), V(98, -55, 122), GAUGE, 60))
+    if opt.get("lamp"):                                                            # the lock once more with other lumens than ASolitaryLockView::WorkLumens
+        shots += (("lock_lamp" + opt["lamp"], at, lambda: (lock_show(view, near, 2, near[2], 2.9), Parts(view).all["WorkLight"].set_intensity(float(opt["lamp"]))), eye, to, 39),)
     only = opt.get("shots", "").split(",") if opt.get("shots") else None
     for name, base, build, eye, to, fov in shots:
         if only and name not in only:
             continue
         build()
-        bulb.point_light_component.set_intensity(float(opt.get("lamp", "20")) if "lock" in name else 0.0)
         for x in view.get_components_by_class(unreal.StaticMeshComponent):         # the cut lock stands where the closed one hangs
             x.set_visibility("lock" in name)
         case.set_visibility(name == "door")
