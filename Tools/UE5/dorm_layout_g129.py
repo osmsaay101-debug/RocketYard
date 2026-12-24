@@ -8,7 +8,7 @@ G-129: the dorm island's layout editor (Tools/DormEditor) and the map.
           import=ground,cellblock  takes in the ground meshes or the building first, when Blender made them anew (apply.ps1 does all of it)
   dry     apply without saving
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/dorm_layout_g129.py apply"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/dorm_layout_g129.py apply" -AllowCommandletRendering     (not -nullrhi: no ground then)
 
 Every part has a turn: degrees clockwise from how it stood at first (HOME_YAW). An actor that belongs to the building keeps the tag RY_Dorm, so that it goes along
 wherever the building stands.
@@ -263,7 +263,7 @@ def footprint(lay, base, k):
 def loose(lay, base):
     """All that can be moved beside the parts, with what was added on the page"""
     about = {t["id"]: t for t in base["things"]}
-    return base["things"] + [dict(about[q["like"]], id=k) for k, q in lay.get("things", {}).items() if q.get("like") in about]
+    return base["things"] + [dict(about[q["like"]], id=k, yaw=about[q["like"]]["look"][2]) for k, q in lay.get("things", {}).items() if q.get("like") in about]
 
 
 def footprints(lay, base):
@@ -330,6 +330,29 @@ def do_import(what):
         block.do_mesh()
 
 
+def another(yard, a, name):
+    """One more of the same mesh. duplicate_actor() crashes in a commandlet; the new actor is turned itself, not the mesh inside it (see loose)."""
+    c = a.get_component_by_class(unreal.StaticMeshComponent)
+    p, (_, _, yaw, s) = a.get_actor_location(), seen(a)
+    b = yard.sub.spawn_actor_from_class(unreal.StaticMeshActor, V(p.x, p.y, c.get_world_location().z), R(0, 0, yaw))
+    n = b.static_mesh_component
+    n.set_static_mesh(c.get_editor_property("static_mesh"))
+    b.set_actor_scale3d(s)
+    for i in range(c.get_num_materials()):
+        n.set_material(i, c.get_material(i))
+    for k in ("cast_shadow", "min_draw_distance", "ld_max_draw_distance", "receives_decals", "affect_distance_field_lighting", "visible_in_ray_tracing", "world_position_offset_disable_distance"):
+        try:
+            n.set_editor_property(k, c.get_editor_property(k))
+        except Exception as e:
+            say("not copied: %s, %s" % (k, str(e)[:80]))
+    n.set_collision_profile_name(c.get_collision_profile_name())
+    n.set_collision_enabled(c.get_collision_enabled())
+    b.set_actor_label(name)
+    b.set_folder_path(a.get_folder_path())
+    b.set_editor_property("tags", [t for t in a.get_editor_property("tags") if str(t) not in (TAG, HIDDEN)])
+    return b
+
+
 def do_apply():
     lay, base = read("layout.json"), read("base.json")
     if "import" in opt:
@@ -377,8 +400,7 @@ def do_apply():
         yard.all.remove(gone)
         yard.sub.destroy_actor(gone)
     for k in sorted(set(want) - set(yard.things)):
-        a = yard.sub.duplicate_actor(yard.things[want[k]][0], yard.world)
-        a.set_actor_label(k)
+        a = another(yard, yard.things[want[k]][0], k)
         yard.things[k] = [a]
         yard.all.append(a)
         yard.mesh[a] = yard.mesh[yard.things[want[k]][0]]
@@ -525,7 +547,7 @@ def pictures(yard, base, lay):
     groups["dorm"] = yard.parts["dorm"]
     groups["gym"] = [yard.parts["gym"]["mat"]]
     groups.update({"gym." + n: [yard.parts["gym"][n]] for n in GYM})
-    parts = [a for g in groups.values() for a in g] + [a for k in ("football", "basketball") for a, _ in yard.parts[k]] + [a for g in yard.things.values() for a in g] + [arm] + [a for a in yard.all if "GuardPatrol" in a.get_class().get_name()]
+    parts = [a for g in groups.values() for a in g] + [a for k in ("football", "basketball") for a, _ in yard.parts[k]] + [a for g in yard.things.values() for a in g] + [arm] + [a for a in yard.all if "GuardPatrol" in a.get_class().get_name() or yard.mesh[a] == "SM_Dorm_Gym_Barbell"]
     cap = sub.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0), R(0, 0, 0))
     c = cap.capture_component2d
     c.capture_every_frame = c.capture_on_movement = False

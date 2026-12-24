@@ -48,7 +48,8 @@ try {
     $Do = if ($Dry) { 'dry' } else { 'apply' }
     if ($Import) { $Do += ' import=' + ($Import -join ',') }
     $Script = (Join-Path $Root 'Tools\UE5\dorm_layout_g129.py').Replace('\', '/')
-    [void](Invoke-Tool $Unreal "`"$Project`" -run=pythonscript -script=`"$Script $Do`" -unattended -nosplash -nullrhi -stdout")
+    # with -nullrhi the grass has no collision and the script finds no ground
+    [void](Invoke-Tool $Unreal "`"$Project`" -run=pythonscript -script=`"$Script $Do`" -unattended -nosplash -AllowCommandletRendering -stdout")
     $Said = Select-String -Path $Log -Pattern 'VV (map saved|map not saved.*)' | Select-Object -Last 1
     if (-not $Said) { Stop-With 'Olmadı: harita kaydedilmedi. Ayrıntı Saved\DormEditor\apply.log dosyasında.' }
     if (-not $Dry) { [IO.File]::WriteAllText((Join-Path $PSScriptRoot 'built.json'), (@{ pitches = $Size; dormHole = $Lay.dormHole.bricks } | ConvertTo-Json -Compress) + "`n", $Utf8) }
