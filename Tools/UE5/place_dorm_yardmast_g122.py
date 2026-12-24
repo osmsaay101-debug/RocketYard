@@ -20,17 +20,17 @@ EAL, MEL, V = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary, unreal.V
 DEST, MATS = west.DEST, west.MATS
 NAME = "SM_Dorm_YardMast"
 OLD = ("G27_Light_YardLamp1", "G27_Light_YardLamp2")
-FAR = ("WorkLog_Light_Sawmill1", "WorkFish_Light_ArchL", "VolcanoMine_Light_Ext_L", "Farm_Detailed_SecretLight")   # small lamps of the main island, 190 m away
+FAR = ("WorkFish_Light_ArchL", "Farm_Detailed_SecretLight")     # lamps of the main island that cannot be made out from 160 m (the sawmill and the mine can)
 WARM = (1.0, 0.83, 0.60, 1.0)
 
 # where the lamps look (yaw), the light on the ground
 MASTS = [
     dict(at=(13290, -14270, 446), yaw=219),                  # north-east corner of the concrete, over yard and gate
     dict(at=(11010, -16270, 446), yaw=46),                   # south-west corner, over yard and house front
-    dict(at=(8915, -16480, 442), yaw=4, lumens=7500.0, radius=3400.0),   # west wall, over pitch and court
+    dict(at=(8915, -16480, 442), yaw=4, lumens=7500.0, radius=3900.0),   # west wall, over pitch and court
 ]
 LAMP, PITCH = (0.0, 125.5, 938.4), -44.0                      # from the Blender script; the lamps look along the mast's +Y
-LIGHT = dict(lumens=6000.0, radius=3200.0, cone=72.0, inner=30.0, draw=9000.0, fade=1500.0, shadows=True)
+LIGHT = dict(lumens=6000.0, radius=3900.0, cone=72.0, inner=30.0, draw=9000.0, fade=1500.0, shadows=True)
 
 GLASS = """
 float2 p = (UV - 0.5) * float2(0.545, 0.385);
@@ -231,6 +231,7 @@ def do_map():
         k.set_inner_cone_angle(LIGHT["inner"])
         k.set_cast_shadows(LIGHT["shadows"])
         k.set_editor_property("source_radius", 25.0)
+        k.set_editor_property("shadow_resolution_scale", 0.5)  # a third of a millisecond cheaper, and softer
         k.set_editor_property("max_draw_distance", LIGHT["draw"])
         k.set_editor_property("max_distance_fade_range", LIGHT["fade"])
         log("mast %d at %s, lamp %.0f %.0f %.0f" % (i + 1, q["at"], p.x, p.y, p.z))
