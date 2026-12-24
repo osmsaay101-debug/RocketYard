@@ -40,7 +40,7 @@ namespace GymBagLocal
 	constexpr float MostTwist = 1.1f;
 
 	template <typename T>
-	T* FindAsset(const TCHAR* Path)
+	T* FindGymAsset(const TCHAR* Path)
 	{
 		ConstructorHelpers::FObjectFinder<T> Finder(Path);
 		return Finder.Succeeded() ? Finder.Object : nullptr;
@@ -82,7 +82,7 @@ AGymBag::AGymBag()
 	Bag->SetupAttachment(Hook);
 	Bag->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Bag->SetCanEverAffectNavigation(false);
-	Bag->SetStaticMesh(FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_Gym_Bag.SM_Dorm_Gym_Bag")));
+	Bag->SetStaticMesh(FindGymAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_Gym_Bag.SM_Dorm_Gym_Bag")));
 
 	Skin = CreateDefaultSubobject<UCapsuleComponent>(TEXT("Skin"));
 	Skin->SetupAttachment(Bag);
@@ -114,7 +114,7 @@ AGymBag::AGymBag()
 	NearSound->Attenuation.FalloffDistance = 2200.f;
 	auto AddSound = [](TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Path)
 	{
-		if (USoundBase* S = FindAsset<USoundBase>(Path))
+		if (USoundBase* S = FindGymAsset<USoundBase>(Path))
 		{
 			To.Add(S);
 		}

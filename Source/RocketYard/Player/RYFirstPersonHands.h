@@ -174,6 +174,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
 	FVector GestureAnchor = FVector(-22.0, 34.0, -42.0);
 
+	/** The same for a punch: from the shoulder straight behind the fist, or the wrist breaks */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	FVector PunchAnchor = FVector(-44.0, 20.0, -26.0);
+
 	/** How much the fingers of a reaching hand point up */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
 	float GestureRise = 0.58f;

@@ -350,7 +350,15 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		{
 			// With the hands on the bar, not behind them: only the way from where he stood is blended away
 			bDormEye = true;
-			const FVector Eye = Gym->GetSeatEye() - SeatSpot;
+			if (IsLocallyControlled() && GetController())
+			{
+				const FRotator View = GetController()->GetControlRotation();
+				if (const FRotator Limited = Gym->LimitView(View); !Limited.Equals(View, 0.01f))
+				{
+					GetController()->SetControlRotation(Limited);
+				}
+			}
+			const FVector Eye = Gym->GetSeatEye(GetControlRotation().Pitch) - SeatSpot;
 			if (!bGymEye)
 			{
 				GymEyeOff = FirstPersonCamera->GetRelativeLocation() - Eye;

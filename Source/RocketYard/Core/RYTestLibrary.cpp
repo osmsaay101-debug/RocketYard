@@ -500,6 +500,7 @@ FTransform URYTestLibrary::GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMe
 	const FRotator Eyes(Pitch, Prisoner->GetActorRotation().Yaw, 0.f);
 	Prisoner->Controller->SetControlRotation(Eyes);
 	Camera->SetWorldRotation(Eyes);
+	GFrameCounter = FMath::Max<uint64>(GFrameCounter, 1); // a commandlet stands at 0, which the hands read as "never held"
 	Prisoner->GetMesh()->SetVisibility(false, true);
 	Hands->SetHandMesh(Arms);
 	Hands->SetOnlyOwnerSee(false);

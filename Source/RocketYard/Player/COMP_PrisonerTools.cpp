@@ -1707,7 +1707,7 @@ FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Second
 			Me->Controller->SetFlags(RF_Transient);
 		}
 		const AGymStation* Gym = AGymStation::SatOn(Me);
-		Me->FirstPersonCamera->SetRelativeLocation((Gym ? Gym->GetSeatEye() : ATuktuk::GetSeatEye()) + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+		Me->FirstPersonCamera->SetRelativeLocation((Gym ? Gym->GetSeatEye(Pitch) : ATuktuk::GetSeatEye()) + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
 		if (Look)
 		{
 			Me->FirstPersonHands->SetHandMesh(Look);

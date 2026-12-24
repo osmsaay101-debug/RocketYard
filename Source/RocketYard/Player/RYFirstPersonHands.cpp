@@ -655,7 +655,7 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		SetPose(Hands[s], ApplyGesture(s, Goals[s].Pose, Dt));
 		BlendFingers(s, Dt);
 		// The arm of a reaching hand comes from further back: seen along the forearm, with the fingers beyond it instead of behind it
-		Anchors[s] = FMath::Lerp(Goals[s].Anchor, Mirror(GestureAnchor, s), static_cast<double>(Hands[s].GestureWeight));
+		Anchors[s] = FMath::Lerp(Goals[s].Anchor, Mirror(Hands[s].Gesture == ERYHandGesture::Punch ? PunchAnchor : GestureAnchor, s), static_cast<double>(Hands[s].GestureWeight));
 	}
 	WriteBones(Anchors);
 	if (!IsVisible())
@@ -779,9 +779,13 @@ ERYHandPose URYFirstPersonHands::ApplyGesture(int32 Side, ERYHandPose Pose, floa
 		Turn = Rig.TurnByFingers(Side, FVector(0.75, 0.0, 0.66), FVector(0.6, -S * 0.5, -0.6));
 		break;
 	case ERYHandGesture::Punch:
-		// Straight behind the knuckles, the thumb's side a little up
-		Turn = Rig.TurnByFingers(Side, (Way + FVector(0.0, 0.0, 0.12)).GetSafeNormal(), FVector(0.0, -S * 0.42, -0.9));
+	{
+		// The knuckles touch it, not the middle of the fist; the wrist is straight, the thumb's side a little up
+		Target += FVector(0.0, S * 4.0, -4.0) - Way * 11.0;
+		const FVector Forearm = (Target - Mirror(PunchAnchor, Side)).GetSafeNormal();
+		Turn = Rig.TurnByFingers(Side, (Forearm + Way * 0.3).GetSafeNormal(), FVector(0.0, -S * 0.42, -0.9));
 		break;
+	}
 	case ERYHandGesture::Turn:
 		Turn = Rig.TurnByFingers(Side, Rising, FVector(0.0, -S * 0.75, -0.66));
 		break;

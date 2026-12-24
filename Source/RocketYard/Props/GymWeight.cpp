@@ -64,7 +64,7 @@ namespace GymWeightLocal
 	}
 
 	template <typename T>
-	T* FindAsset(const TCHAR* Path)
+	T* FindGymAsset(const TCHAR* Path)
 	{
 		ConstructorHelpers::FObjectFinder<T> Finder(Path);
 		return Finder.Succeeded() ? Finder.Object : nullptr;
@@ -111,7 +111,7 @@ AGymWeight::AGymWeight()
 
 	for (const FKind& K : Kinds)
 	{
-		Meshes.Add(FindAsset<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/DormIsland/SM_Dorm_Gym_%s.SM_Dorm_Gym_%s"), K.Mesh, K.Mesh)));
+		Meshes.Add(FindGymAsset<UStaticMesh>(*FString::Printf(TEXT("/Game/Art/DormIsland/SM_Dorm_Gym_%s.SM_Dorm_Gym_%s"), K.Mesh, K.Mesh)));
 	}
 	NearSound = CreateDefaultSubobject<USoundAttenuation>(TEXT("NearSound"));
 	NearSound->Attenuation.bAttenuate = true;
@@ -120,7 +120,7 @@ AGymWeight::AGymWeight()
 	NearSound->Attenuation.FalloffDistance = 2400.f;
 	auto AddSound = [](TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Path)
 	{
-		if (USoundBase* S = FindAsset<USoundBase>(Path))
+		if (USoundBase* S = FindGymAsset<USoundBase>(Path))
 		{
 			To.Add(S);
 		}
@@ -130,7 +130,7 @@ AGymWeight::AGymWeight()
 	AddSound(ClankSounds, TEXT("/Game/Audio/Gym/SFX_Gym_Clank_01.SFX_Gym_Clank_01"));
 	AddSound(ClankSounds, TEXT("/Game/Audio/Gym/SFX_Gym_Clank_02.SFX_Gym_Clank_02"));
 	AddSound(ClankSounds, TEXT("/Game/Audio/Gym/SFX_Gym_Clank_03.SFX_Gym_Clank_03"));
-	WhooshSound = FindAsset<USoundBase>(TEXT("/Game/Audio/Gym/SFX_Gym_Whoosh.SFX_Gym_Whoosh"));
+	WhooshSound = FindGymAsset<USoundBase>(TEXT("/Game/Audio/Gym/SFX_Gym_Whoosh.SFX_Gym_Whoosh"));
 }
 
 void AGymWeight::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -614,8 +614,8 @@ void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float C
 	{
 		// The same times as the body's clip: up at 0.55 s, down again at the end
 		const float Up = FMath::SmoothStep(0.f, 0.44f, Curl) * (1.f - FMath::SmoothStep(0.54f, 1.f, Curl));
-		FVector At = FMath::Lerp(FVector(44.0, 20.0, -31.0 + Sway), FVector(33.0, 14.0, -12.0), static_cast<double>(Up));
-		At += FVector(-9.0, 5.0, 10.0) * Charge;
+		FVector At = FMath::Lerp(FVector(44.0, 19.0, -23.0 + Sway), FVector(33.0, 14.0, -12.0), static_cast<double>(Up));
+		At += FVector(-6.0, 2.0, 6.0) * Charge;
 		if (Charge >= 1.f)
 		{
 			At += FMath::VRand() * 0.25;
@@ -634,7 +634,7 @@ void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float C
 	{
 		const FVector Half(K.Radius, K.Radius, 0.5 * K.Thickness);
 		const double Away = 34.0 + 0.55 * K.Radius;
-		FVector At(Away - 8.0 * Charge, 0.0, -16.0 - 0.72 * K.Radius + Sway + 9.0 * Charge);
+		FVector At(Away - 8.0 * Charge, 0.0, -10.0 - 0.7 * K.Radius + Sway + 4.0 * Charge);
 		if (Charge >= 1.f)
 		{
 			At += FMath::VRand() * 0.25;

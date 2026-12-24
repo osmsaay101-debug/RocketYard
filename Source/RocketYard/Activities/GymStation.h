@@ -87,7 +87,11 @@ public:
 	/** 0 = arms straight .. 1 = the other end of the movement; the same for the body, the eyes and the hands within one frame */
 	float Phase() const;
 	/** His eyes, from the seat point */
-	FVector GetSeatEye() const;
+	/** ViewPitch: looking down his head comes forward, over the arms */
+	FVector GetSeatEye(float ViewPitch = 0.f) const;
+	/** How far he can turn his head up there. Further round he would look at where his own arms begin */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Gym")
+	FRotator LimitView(const FRotator& View) const;
 	float GetSeatViewPitch() const;
 	/** G-102's grips: both hands on the bar, and where his shoulders are */
 	bool FillGrips(const ACH_Prisoner* Prisoner, FRYSeatGrips& Out) const;

@@ -40,6 +40,13 @@ c.set_editor_property("always_persist_rendering_state", True)
 rt = {s: RL.create_render_target2d(world, s[0], s[1], unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB) for s in ((800, 800), (1280, 720))}
 
 
+fill = A.spawn_actor_from_class(unreal.PointLight, V(0, 0, 0)).point_light_component        # not saved: opens up the shaded sides near the eye
+fill.set_mobility(unreal.ComponentMobility.MOVABLE)
+fill.set_intensity(float(opt.get("fill", "2")))
+fill.set_attenuation_radius(900)
+fill.set_cast_shadows(False)
+
+
 def wear(prisoner, body):
     """The look's own materials: a fresh prisoner still has those of the class's mesh"""
     for i, m in enumerate(body.materials):
@@ -49,6 +56,7 @@ def wear(prisoner, body):
 def shoot(name, eye, rot, fov, size=(800, 800)):
     c.texture_target, c.fov_angle = rt[size], fov
     cap.set_actor_location_and_rotation(eye, rot, False, False)
+    fill.get_owner().set_actor_location(eye, False, False)
     for _ in range(8):
         c.capture_scene()
     unreal.AutomationLibrary.finish_loading_before_screenshot()
@@ -71,6 +79,7 @@ KINDS = {
 }
 WHAT = {"pull": unreal.GymStationType.PULL_UP, "low": unreal.GymStationType.PULL_UP, "dips": unreal.GymStationType.DIPS, "bench": unreal.GymStationType.BENCH}
 EYES = {"pull": (0, -4), "low": (0, -4), "dips": (0, -32), "bench": (0, 38)}
+LOOKS = {"pull": (("down", 0, -85), ("side", 60, -85)), "low": (), "dips": (("down", 0, -85), ("side", 60, -85)), "bench": (("down", 0, -20), ("side", 85, -20))}
 for kind, (mesh, bar, one, two) in KINDS.items():
     if kind not in ONLY:
         continue
@@ -98,6 +107,10 @@ for kind, (mesh, bar, one, two) in KINDS.items():
                     part_.set_hidden_in_game(True)                     # the head lamp: he does not see it himself
                     part_.set_visibility(False)
                 shoot(tag + "_own", cam.get_world_location(), cam.get_world_rotation(), 90, (1280, 720))
+                for name, turn, low in LOOKS[kind]:                         # down to his hands, over the shoulder: no cut arms
+                    v = st.limit_view(unreal.Rotator(0, low, p.get_actor_rotation().yaw + turn))
+                    tools.debug_seat_picture(ARMS[look_no], 0.5, True, turn, v.pitch if v.pitch < 90 else v.pitch - 360)
+                    shoot(tag + "_" + name, cam.get_world_location(), cam.get_world_rotation(), 90, (1280, 720))
         for a in [st, p]:
             A.destroy_actor(a)
 if "hold" in ONLY:                                            # dumbbells and plates in the hands
@@ -133,7 +146,16 @@ if "hands" in ONLY:                                           # his own view: we
         before = set(A.get_all_level_actors())
         p = A.spawn_actor_from_class(unreal.CH_Prisoner, O + (V(0, 0, 0) if fist >= 0 else V(250, 0, 0)), R(0, 0, -90))
         eye = unreal.RYTestLibrary.gym_own_view_for_test(p, ARMS[n % 2], pitch, kind, charge, curl, fist, V(12935, -15582, 575), sec)
-        shoot("hands_" + name, eye.translation, eye.rotation.rotator(), 90, (1280, 720))
+        if "fist" in ONLY and fist < 0:
+            pass
+        else:
+            shoot("hands_" + name, eye.translation, eye.rotation.rotator(), 90, (1280, 720))
+        if "fist" in ONLY and fist >= 0:                          # the arm from the side and from above
+            arm = p.get_component_by_class(unreal.RYFirstPersonHands)
+            side = ("Left", "Right")[fist]
+            unreal.log_warning("VV %s %s" % (name, [(b, [round(x) for x in eye.inverse_transform_location(arm.get_socket_location(side + b)).to_tuple()]) for b in ("Arm", "ForeArm", "Hand", "HandMiddle1", "HandMiddle3")]))
+            for k, off in enumerate((V(15, 90 if fist else -90, -20), V(25, 0, 80))):
+                look("fist_%s_%s" % (name, "ab"[k]), eye.transform_location(off), eye.transform_location(V(25, 0, -20)), 60)
         for a in A.get_all_level_actors():
             if a not in before:
                 A.destroy_actor(a)

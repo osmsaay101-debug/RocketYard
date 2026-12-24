@@ -63,7 +63,7 @@ namespace GymStationLocal
 	}
 
 	template <typename T>
-	T* FindAsset(const TCHAR* Path)
+	T* FindGymAsset(const TCHAR* Path)
 	{
 		ConstructorHelpers::FObjectFinder<T> Finder(Path);
 		return Finder.Succeeded() ? Finder.Object : nullptr;
@@ -100,7 +100,7 @@ AGymStation::AGymStation()
 	Barbell->SetupAttachment(Root);
 	Barbell->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	Barbell->SetCanEverAffectNavigation(false);
-	Barbell->SetStaticMesh(FindAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_Gym_Barbell.SM_Dorm_Gym_Barbell")));
+	Barbell->SetStaticMesh(FindGymAsset<UStaticMesh>(TEXT("/Game/Art/DormIsland/SM_Dorm_Gym_Barbell.SM_Dorm_Gym_Barbell")));
 	Barbell->SetVisibility(false);
 
 	NearSound = CreateDefaultSubobject<USoundAttenuation>(TEXT("NearSound"));
@@ -110,7 +110,7 @@ AGymStation::AGymStation()
 	NearSound->Attenuation.FalloffDistance = 1500.f;
 	auto AddSound = [](TArray<TObjectPtr<USoundBase>>& To, const TCHAR* Path)
 	{
-		if (USoundBase* S = FindAsset<USoundBase>(Path))
+		if (USoundBase* S = FindGymAsset<USoundBase>(Path))
 		{
 			To.Add(S);
 		}
@@ -119,7 +119,7 @@ AGymStation::AGymStation()
 	AddSound(CreakSounds, TEXT("/Game/Audio/Gym/SFX_Gym_Creak_02.SFX_Gym_Creak_02"));
 	AddSound(ClankSounds, TEXT("/Game/Audio/Gym/SFX_Gym_Clank_01.SFX_Gym_Clank_01"));
 	AddSound(ClankSounds, TEXT("/Game/Audio/Gym/SFX_Gym_Clank_02.SFX_Gym_Clank_02"));
-	RackSound = FindAsset<USoundBase>(TEXT("/Game/Audio/Gym/SFX_Gym_Rack.SFX_Gym_Rack"));
+	RackSound = FindGymAsset<USoundBase>(TEXT("/Game/Audio/Gym/SFX_Gym_Rack.SFX_Gym_Rack"));
 }
 
 void AGymStation::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -330,11 +330,23 @@ FVector AGymStation::BarAt(float At) const
 	return FMath::Lerp(BarUp, BarDown, static_cast<double>(At));
 }
 
-FVector AGymStation::GetSeatEye() const
+FVector AGymStation::GetSeatEye(float ViewPitch) const
 {
 	using namespace GymStationLocal;
 	const float At = Phase();
-	return Along(Paths[Kind()].Eye, At);
+	const double Down = Type == EGymStationType::PullUp ? FMath::SmoothStep(15.0, 50.0, -static_cast<double>(FRotator::NormalizeAxis(ViewPitch))) : 0.0;
+	return Along(Paths[Kind()].Eye, At) + FVector(16.0 * Down, 0.0, 0.0);
+}
+
+FRotator AGymStation::LimitView(const FRotator& View) const
+{
+	const USceneComponent* Seat = IsValid(Occupant) && Occupant->GetSeat() ? Occupant->GetSeat() : SeatPoints[0].Get();
+	const double Ahead = Seat->GetComponentRotation().Yaw;
+	const double Most = Type == EGymStationType::Bench ? 85.0 : 60.0;
+	const double Yaw = FMath::Clamp(FRotator::NormalizeAxis(View.Yaw - Ahead), -Most, Most);
+	const double Beside = FMath::Abs(Yaw) / Most;
+	const double Lowest = Type == EGymStationType::Bench ? 14.0 : Type == EGymStationType::PullUp ? FMath::Lerp(-50.0, -32.0, Beside) : FMath::Lerp(-80.0, -50.0, FMath::Min(1.0, 1.4 * Beside));
+	return FRotator(FMath::Max(FRotator::NormalizeAxis(View.Pitch), Lowest), Ahead + Yaw, View.Roll);
 }
 
 float AGymStation::GetSeatViewPitch() const
