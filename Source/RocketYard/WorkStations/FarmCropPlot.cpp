@@ -27,7 +27,6 @@
 #include "GameFramework/PlayerState.h"
 #include "Camera/PlayerCameraManager.h"
 #include "NiagaraSystem.h"
-#include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileFX.h"
 #include "Engine/Engine.h"
@@ -1599,9 +1598,6 @@ ACornStalkHarvestActor::ACornStalkHarvestActor()
 	{
 		StalkClusterMesh->SetStaticMesh(StalkFinder.Object);
 	}
-	StalkMesh = StalkFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> StubbleFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_CornStubble.SM_Farm_CornStubble"));
-	StubbleMesh = StubbleFinder.Object;
 	// G-06: ticks only while a picked cob regrows (server), not every frame for ~85 idle stalks
 	PrimaryActorTick.bStartWithTickEnabled = false;
 	StalkClusterMesh->SetBoundsScale(1.3f);
@@ -1626,7 +1622,6 @@ void ACornStalkHarvestActor::GetLifetimeReplicatedProps(TArray<FLifetimeProperty
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ACornStalkHarvestActor, bHasRipeCob);
-	DOREPLIFETIME(ACornStalkHarvestActor, bMown);
 }
 
 void ACornStalkHarvestActor::BeginPlay()
@@ -1657,54 +1652,37 @@ void ACornStalkHarvestActor::RefreshCobVisual()
 		{
 			Field->NotifyHarvestPulse(GetActorLocation());
 		}
-		if (URYTactileFX::ShowsCosmetics(this) && !bMown)
+		if (URYTactileFX::ShowsCosmetics(this))
 		{
 			URYTactileFX::Sound(this, nullptr, ERYProcSfx::Rustle, CobInteractSphere->GetComponentLocation(), 0.8f, 1.1f);
 		}
 	}
 	bShownRipe = bHasRipeCob;
-	// G-85: the sickle leaves only the stubble
-	if (bShownMown != bMown)
-	{
-		bShownMown = bMown;
-		StalkClusterMesh->SetStaticMesh(bMown && StubbleMesh ? StubbleMesh : StalkMesh);
-		StalkClusterMesh->SetRelativeScale3D(FVector::OneVector);
-		Growing = bMown ? -1.f : 0.f;
-		if (ADenseCornfieldManager* Field = bMown && (HasActorBegunPlay() || !GetWorld()->IsGameWorld()) ? ADenseCornfieldManager::Find(GetWorld()) : nullptr)
-		{
-			Field->Topple(StalkClusterMesh->GetComponentTransform());
-		}
-	}
-	SetActorTickEnabled((HasAuthority() && (!bHasRipeCob || bMown)) || Growing >= 0.f);
+	SetActorTickEnabled(HasAuthority() && !bHasRipeCob);
 }
 
 void ACornStalkHarvestActor::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
-	if (HasAuthority() && (!bHasRipeCob || bMown))
+	if (HasAuthority() && !bHasRipeCob)
 	{
 		RegrowTimer += DeltaTime;
 		if (RegrowTimer >= RegrowSeconds)
 		{
 			RegrowTimer = 0.f;
 			bHasRipeCob = true;
-			bMown = false;
 			RefreshCobVisual();
 		}
 	}
-	if (Growing >= 0.f)
-	{
-		Growing += DeltaTime;
-		const float Size = CornGrowth(Growing);
-		StalkClusterMesh->SetRelativeScale3D(CornShape(Size));
-		DroopingCobMesh->SetVisibility(bHasRipeCob && Size > 0.95f, true); // it hangs at the height of the grown stalk
-		if (Size >= 1.f)
-		{
-			Growing = -1.f;
-			SetActorTickEnabled(HasAuthority() && (!bHasRipeCob || bMown));
-		}
-	}
+}
+
+void ACornStalkHarvestActor::PickCob()
+{
+	bHasRipeCob = false;
+	RegrowTimer = 0.f;
+	RefreshCobVisual();
+	ForceNetUpdate();
 }
 
 void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
@@ -1719,63 +1697,63 @@ void ACornStalkHarvestActor::Interact_Implementation(AController* Interactor)
 	{
 		return;
 	}
-	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > 340.f)
+	if (FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) > ArmReach)
 	{
+		return;
+	}
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor);
+	const ACaveOddity* Basket = ACaveOddity::CarriedBy(Prisoner);
+	Basket = Basket && Basket->GetBasketFor() == FName(TEXT("Hay")) ? Basket : nullptr;
+	const int32 Room = Basket ? Basket->GetBasketRoom() : MAX_int32;
+	if (Room <= 0)
+	{
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Sepet dolu! Once kota kutusunda bosalt.")), ENotifySeverity::Warning);
+		}
 		return;
 	}
 
 	// G-23: one [E] picks the cob; how often: a picked cob is gone until it regrows
-	bHasRipeCob = false;
-	RegrowTimer = 0.f;
-	RefreshCobVisual();
+	PickCob();
+	int32 Cobs = 1;
+	if (Basket)
+	{
+		// G-116: and with the basket everything his arms reach from here
+		for (TActorIterator<ACornStalkHarvestActor> It(GetWorld()); It && Cobs < Room; ++It)
+		{
+			if (It->bHasRipeCob && FVector::Dist(Prisoner->GetActorLocation(), It->GetActorLocation()) <= ArmReach)
+			{
+				It->PickCob();
+				++Cobs;
+			}
+		}
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
 
 	// F5-06 co-op (server): another prisoner picking these rows right now -> one more corn
 	AController* Partner = nullptr;
-	LastHarvestYield = GiveCorn(Prisoner, 1, CoopExtraCorn, GetActorLocation(), &Partner);
-	if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Interactor))
-	{
-		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Olgun Misir koparildi!"), LastHarvestYield)
-			+ (Partner ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraCorn, Partner) : FString())), ENotifySeverity::Success);
-	}
-
-	// 20% chance a Thief Mole bursts out at your feet!
-	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.20f);
-}
-
-bool ACornStalkHarvestActor::MowDown()
-{
-	const bool bRipe = bHasRipeCob;
-	bHasRipeCob = false;
-	bMown = true;
-	RegrowTimer = 0.f;
-	RefreshCobVisual();
-	ForceNetUpdate();
-	return bRipe;
-}
-
-int32 ACornStalkHarvestActor::GiveCorn(ACH_Prisoner* To, int32 Cobs, int32 CoopExtra, const FVector& Where, AController** Partner)
-{
-	UCOMP_PrisonerStash* Stash = To ? To->GetStashComponent() : nullptr;
-	if (!Stash || !To->HasAuthority() || Cobs <= 0)
-	{
-		return 0;
-	}
-	AController* With = nullptr;
-	const bool bCoop = To->GetController() && URYWorkCoopSubsystem::NoteAndCheck(To, To->GetController(), EWorkJobType::Farming, Where,
-		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Farming), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Farming), &With);
-	if (Partner)
-	{
-		*Partner = bCoop ? With : nullptr;
-	}
+	const bool bCoop = URYWorkCoopSubsystem::NoteAndCheck(this, Interactor, EWorkJobType::Farming, GetActorLocation(),
+		URYWorkCoopSubsystem::CoopRadius(EWorkJobType::Farming), URYWorkCoopSubsystem::CoopWindow(EWorkJobType::Farming), &Partner);
 
 	FInventoryItemData CornItem;
 	CornItem.ItemId = FName(TEXT("Hay")); // Keeps existing Hay quota slot wired across GS_IslandState & QuotaDropoff!
 	CornItem.DisplayName = FText::FromString(TEXT("Misir"));
 	CornItem.Category = EItemCategory::LegalQuota;
-	CornItem.Quantity = Cobs + (bCoop ? FMath::Max(0, CoopExtra) : 0);
+	CornItem.Quantity = FMath::Min(Room, Cobs + (bCoop ? FMath::Max(0, CoopExtraCorn) : 0));
 	CornItem.QuotaValue = 1;
 	Stash->AddLegalItem(CornItem);
-	return CornItem.Quantity;
+	LastHarvestYield = CornItem.Quantity;
+
+	if (PC)
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("+%d Olgun Misir koparildi!"), CornItem.Quantity)
+			+ (bCoop ? URYWorkCoopSubsystem::CoopSuffix(CoopExtraCorn, Partner) : FString())), ENotifySeverity::Success);
+	}
+
+	// 20% chance a Thief Mole bursts out at your feet!
+	AFarmMole::TryAmbushPrisoner(GetWorld(), Prisoner, 0.20f);
 }
 
 FText ACornStalkHarvestActor::GetInteractPrompt_Implementation() const
@@ -2010,47 +1988,12 @@ ADenseCornfieldManager::ADenseCornfieldManager()
 	{
 		MoleTrailISM->SetStaticMesh(MoundFinder.Object);
 	}
-
-	// G-85: the stubble, the corn that falls, the cobs on their way into the basket: one draw call each
-	auto Pool = [this](const TCHAR* Name, UStaticMesh* Mesh, int32 Cull)
-	{
-		UInstancedStaticMeshComponent* C = CreateDefaultSubobject<UInstancedStaticMeshComponent>(Name);
-		C->SetupAttachment(FieldRoot);
-		C->SetMobility(EComponentMobility::Movable);
-		C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-		C->SetCanEverAffectNavigation(false);
-		C->SetGenerateOverlapEvents(false);
-		C->SetCastShadow(false);
-		C->SetStaticMesh(Mesh);
-		C->SetCullDistances(0, Cull);
-		return C;
-	};
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> StubbleFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_CornStubble.SM_Farm_CornStubble"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> TopFinder(TEXT("/Game/Art/MapOverhaul/Farm/SM_Farm_CornCutTop.SM_Farm_CornCutTop"));
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> CobFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_Corn.SM_Goods_Corn"));
-	StubbleISM = Pool(TEXT("StubbleISM"), StubbleFinder.Object, 5000);
-	ToppledISM = Pool(TEXT("ToppledISM"), TopFinder.Object, 6000);
-	FlyingCobISM = Pool(TEXT("FlyingCobISM"), CobFinder.Object, 3000);
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cut1(TEXT("/Game/Audio/Player/SW_Sickle_Cut_1.SW_Sickle_Cut_1"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cut2(TEXT("/Game/Audio/Player/SW_Sickle_Cut_2.SW_Sickle_Cut_2"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cut3(TEXT("/Game/Audio/Player/SW_Sickle_Cut_3.SW_Sickle_Cut_3"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cut4(TEXT("/Game/Audio/Player/SW_Sickle_Cut_4.SW_Sickle_Cut_4"));
-	CutSounds = { Cut1.Object, Cut2.Object, Cut3.Object, Cut4.Object };
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cob1(TEXT("/Game/Audio/Player/SW_Sickle_Cob_1.SW_Sickle_Cob_1"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cob2(TEXT("/Game/Audio/Player/SW_Sickle_Cob_2.SW_Sickle_Cob_2"));
-	static ConstructorHelpers::FObjectFinder<USoundBase> Cob3(TEXT("/Game/Audio/Player/SW_Sickle_Cob_3.SW_Sickle_Cob_3"));
-	CobSounds = { Cob1.Object, Cob2.Object, Cob3.Object };
-	static ConstructorHelpers::FObjectFinder<USoundAttenuation> HearFinder(TEXT("/Game/Audio/Environment/ATT_ToolHits.ATT_ToolHits"));
-	CutHearing = HearFinder.Object;
-	static ConstructorHelpers::FObjectFinder<UNiagaraSystem> EffectFinder(TEXT("/Game/FX/NS_Sickle_CornCut.NS_Sickle_CornCut"));
-	CutEffect = EffectFinder.Object;
 }
 
 void ADenseCornfieldManager::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ADenseCornfieldManager, FieldSeed);
-	DOREPLIFETIME(ADenseCornfieldManager, CornIsCut);
 }
 
 void ADenseCornfieldManager::BeginPlay()
@@ -2058,7 +2001,7 @@ void ADenseCornfieldManager::BeginPlay()
 	Super::BeginPlay();
 	DenseCornISM->SetBoundsScale(CornBoundsScale);
 	// G-06/G-15: ticks on every machine with a screen (the corn material's places, the moles' trail)
-	SetActorTickEnabled(true); // G-85: and on the server the mown corn grows again
+	SetActorTickEnabled(GetNetMode() != NM_DedicatedServer);
 
 	if (GetNetMode() != NM_DedicatedServer && MoleTrailISM)
 	{
@@ -2129,11 +2072,6 @@ void ADenseCornfieldManager::Tick(float DeltaSeconds)
 	Super::Tick(DeltaSeconds);
 
 	UWorld* World = GetWorld();
-	TickMowing(DeltaSeconds);
-	if (GetNetMode() == NM_DedicatedServer)
-	{
-		return;
-	}
 	UpdateTrailMounds();
 	UMaterialParameterCollectionInstance* Params = (World && FarmParams) ? World->GetParameterCollectionInstance(FarmParams) : nullptr;
 	if (!Params)
@@ -2332,21 +2270,11 @@ void ADenseCornfieldManager::BuildCornfieldInstances()
 	const float MaxY = Center.Y + HalfExtentY;
 	const float Step = FMath::Max(90.f, StalkSpacing);
 
-	// G-85: a place is known by where it is in the grid, not by its instance: a place left out on one machine moves no other
-	PlacesAcross = 0;
-	for (float GY = MinY; GY <= MaxY; GY += Step)
-	{
-		++PlacesAcross;
-	}
-	Places.Reset();
-
 	FRandomStream Rng(FieldSeed);
 	for (float GX = MinX; GX <= MaxX; GX += Step)
 	{
-		int32 Place = Places.AddDefaulted(PlacesAcross) - 1;
 		for (float GY = MinY; GY <= MaxY; GY += Step)
 		{
-			++Place;
 			const float PX = GX + Rng.FRandRange(-Step * 0.28f, Step * 0.28f);
 			const float PY = GY + Rng.FRandRange(-Step * 0.28f, Step * 0.28f);
 			if (IsInsideAvoidZone(PX, PY))
@@ -2364,16 +2292,9 @@ void ADenseCornfieldManager::BuildCornfieldInstances()
 			const float ScXY = Rng.FRandRange(1.12f, 1.42f);
 			const float ScZ = Rng.FRandRange(CornHeightScaleMin, FMath::Max(CornHeightScaleMin, CornHeightScaleMax));
 			const FTransform WorldTf(WorldRot, WorldPos, FVector(ScXY, ScXY, ScZ));
-			Places[Place].Stands = WorldTf;
-			Places[Place].Corn = DenseCornISM->AddInstance(WorldTf, true);
+			DenseCornISM->AddInstance(WorldTf, true);
 		}
 	}
-	if (HasAuthority())
-	{
-		CornIsCut.Init(0u, Places.Num() / 32 + 1);
-	}
-	MakeMowingPools();
-	ShowCutCorn(true);
 }
 
 void ADenseCornfieldManager::SpawnInteractiveFieldActorsServer()

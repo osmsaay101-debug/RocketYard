@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "Core/InteractableInterface.h"
+#include "Core/RocketYardTypes.h"
 #include "CaughtSeaActor.generated.h"
 
 class UStaticMesh;
@@ -60,6 +61,9 @@ public:
 	/** Dry ground before the angler for the Index-th thing he pulls out: the first straight ahead, the others to both sides.
 	 *  Where there is none (the edge of a pier) it is at his feet */
 	static FVector ShoreSpot(const ACH_Prisoner& Angler, int32 Index, const AActor* Ignore = nullptr);
+
+	/** A fish of this kind as goods, the way every catch is counted (rod and net) */
+	static FInventoryItemData FishItem(ESeaCatchType Type, int32 Quantity = 1);
 
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Fishing")
 	void ApplySlapFromHolder(ACH_Prisoner* Holder);
@@ -131,6 +135,8 @@ protected:
 	void OnRep_CatchVisuals();
 
 private:
+	/** Server: he has it now, as goods; this one is gone */
+	void GiveFishTo(ACH_Prisoner* To);
 	void RefreshMeshAndCollision();
 
 	FVector LaunchStartLoc = FVector::ZeroVector;

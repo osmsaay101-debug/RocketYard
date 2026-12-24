@@ -209,7 +209,7 @@ bool FRYQuotaSurplusTest::RunTest(const FString& Parameters)
 			const FVector At(-320.f, -180.f + 60.f * i, 25.f);
 			ACaveOddity* Basket = ACaveOddity::PopBasket(Day.World, Corn, At);
 			Basket->LayDown(FTransform(At), nullptr);
-			Corn -= Basket->GetCorn();
+			Corn -= Basket->GetInside();
 		}
 		FInventoryItemData Log;
 		Log.ItemId = Wood;

@@ -15,7 +15,7 @@ class UAnimSequence;
 class USkeletalMesh;
 class UStaticMesh;
 
-/** G-77: price of one step of any tool (DT_ToolUpgrades); the row name is the level it leads to: Level2, Level3... */
+/** G-77: price of one step of any tool (DT_ToolUpgrades); the row name is the level it leads to: Level2, Level3... Level1 = what everybody starts with */
 USTRUCT(BlueprintType)
 struct FToolUpgradeRow : public FTableRowBase
 {
@@ -27,8 +27,9 @@ struct FToolUpgradeRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float DigWider = 0.f;
 	/** G-82: for how many blows of a first-level axe one blow in a tree counts at this axe level */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ChopPower = 1.f;
-	/** G-82: how many cobs more than at the first level the corn basket holds at this level */
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketMore = 0;
+	/** G-116, G-118: so many cobs, so many fish a basket of this level holds */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketCorn = 0;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") int32 BasketFish = 0;
 	/** G-92, the rod: how much wider than at the first level the reel's green band is at this level, to each side (share of the whole gauge) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Upgrade") float ReelBandMore = 0.f;
 	/** G-92, the rod: how much likelier than at the first level a rare catch is at this level (0..1) */
@@ -131,8 +132,6 @@ public:
 	void HandleEquipSlot5();
 	/** G-84: the chainsaw, once he has bought it */
 	void HandleEquipSlot6();
-	/** G-85: the sickle, once he has bought it */
-	void HandleEquipSlot7();
 	/** G-87: the throw net, once he has bought it */
 	void HandleEquipSlot8();
 	/** The tool in the hand as it sits in the body's right hand (its bone's space) */
@@ -163,9 +162,10 @@ public:
 	static int32 GetUpgradePrice(int32 CurrentLevel);
 	/** G-72: FToolUpgradeRow::DigWider of this pick level; 0 at the first */
 	static float GetDigWider(int32 Level);
-	/** G-82: FToolUpgradeRow::ChopPower of this axe level (1 at the first) and ::BasketMore of this basket level (0 at the first) */
+	/** G-82: FToolUpgradeRow::ChopPower of this axe level (1 at the first) */
 	static float GetChopPower(int32 Level);
-	static int32 GetBasketMore(int32 Level);
+	/** G-116, G-118: so many of these goods (ItemId: corn "Hay", or "Fish") go into a basket of this level */
+	static int32 GetBasketHolds(FName ItemId, int32 Level);
 	/** G-92: FToolUpgradeRow::ReelBandMore, ::RareMore (0 at the first) and ::ReelPace (1 at the first) of this rod level */
 	static float GetReelBandMore(int32 Level);
 	static float GetRareMore(int32 Level);

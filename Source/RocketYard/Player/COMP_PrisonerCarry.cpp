@@ -170,7 +170,6 @@ ERYInHands UCOMP_PrisonerCarry::WhatIsInHands() const
 	{
 		return ERYInHands::Fish;
 	}
-	// Before what he carries: with the sickle in his hand the basket hangs on his back
 	const int32 Slot = P->GetEquippedToolSlot();
 	if (P->GetPowerTool(Slot) && ACaveOddity::OwnsTool(P, Slot))
 	{
