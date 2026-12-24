@@ -3402,6 +3402,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
     - [ ] 16:9 ve 16:10 ekran resminde çubuk ile panel çakışmıyor.
+- [ ] **G-122** Koğuş avlusu: yüksekten aydınlatan, ışığı lambanın içinden çıkan ayrıntılı lambalar — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_gym_g27.py` (eski direk) ve yeni G-122 betikleri.
+  - **Sorun:** (2026-12-24, kullanıcı) "ışıkları düzeltirken koğuşun ışıkları da düzelt, yüksekten avluyu aydınlatsın, detaylı olsun ve ışıklar lambanın içinden çıkıyormuş gibi görünsün."
+  - **Yapılacak:**
+    1. Avlu lambaları yüksek ve ayrıntılı direklerle değişsin, avluyu yukarıdan aydınlatsın.
+    2. Işık lambanın camından çıksın: cam parlasın, camdan aşağı ışık huzmesi insin.
+    3. Haritadaki ışık sayısı 20'nin altında kalsın (G-101).
+  - **Bitti sayılır:**
+    - [ ] Gece resimlerinde avlu yukarıdan aydınlık, ışık lambanın camından çıkıyor.
+    - [ ] Direkler yere oturuyor, yürüyüş ve gardiyan yolunu kapatmıyor.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (kullanıcı).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
