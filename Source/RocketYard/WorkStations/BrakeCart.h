@@ -215,6 +215,8 @@ public:
 
 	/** Server: [F] of the one who carries it: onto the cart, onto the scale, or down on the floor */
 	void UseWhileCarried(ACH_Prisoner* Carrier);
+	/** G-103, server: [Q] of the one who carries it: always down on the floor */
+	void DropFrom(ACH_Prisoner* Carrier);
 	FText CarryPrompt() const;
 	/** A full one is heavy */
 	float CarryPace() const;

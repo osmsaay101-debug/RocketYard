@@ -1383,6 +1383,15 @@ void ACaveHopper::UseWhileCarried(ACH_Prisoner* Carrier)
 	}
 }
 
+void ACaveHopper::DropFrom(ACH_Prisoner* Carrier)
+{
+	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only the box in his own hands
+	if (HasAuthority() && Spot.Kind == EHopperPlace::Carried && Spot.Carrier == Carrier && !PutOnFloor(false))
+	{
+		TellRider(Carrier, TEXT("Hazne buraya sigmiyor, biraz acil."), ENotifySeverity::Warning);
+	}
+}
+
 bool ACaveHopper::PutOnFloor(bool bMust)
 {
 	ADailyCave* Cave = GetCave();
