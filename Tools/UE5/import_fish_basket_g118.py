@@ -23,7 +23,7 @@ SRC, DEST = ROOT + "SourceArt/Art/Props/Goods/", "/Game/Art/Props/Goods"
 MAP = "/Game/Maps/Main/Map_Island_Main"
 MODELS = {"Goods_FishBasket": ((1.0, 1.0), (0.42, 0.22), (0.12, 0.09)), "Fish_BasketRack": ((1.0, 1.0), (0.45, 0.35), (0.14, 0.14))}
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
-PLACE = tuple(float(x) for x in opt.get("place", "-9378,-6504,174.5,145").split(","))    # x, y, z, yaw: beside the fishermen's hut, in line with its front; it is open towards its +Y
+PLACE = tuple(float(x) for x in opt.get("place", "-9378,-6504,175,145").split(","))    # x, y, z, yaw: beside the fishermen's hut, in line with its front; it is open towards its +Y
 
 
 def say(m):
