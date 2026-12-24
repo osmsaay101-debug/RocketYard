@@ -167,7 +167,7 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		if (TestTrue(TEXT("the drop key lays it down as it is"), Has() == INDEX_NONE && Item && Item->UsesLeft == 1))
 		{
 			ACanteenItem* There = *Item;
-			Wait(0.6f);
+			Wait(1.5f); // the puff before it counts too
 			IInteractableInterface::Execute_Interact(There, PC);
 			TestTrue(TEXT("and it can be taken again"), Has() == Smoke && ADormCanteen::TreatOf(P)->UsesLeft == 1);
 		}
