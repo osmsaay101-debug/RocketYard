@@ -3,6 +3,7 @@
 #include "WorkStations/Tuktuk.h"
 
 #include "Core/RYUseKeys.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_ProximityVoice.h"
@@ -125,6 +126,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		// G-31: balls
 		PlayerInputComponent->BindKey(RYUseKeys::BallKey(), IE_Pressed, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallPress);
 		PlayerInputComponent->BindKey(RYUseKeys::BallKey(), IE_Released, InteractionComponent.Get(), &UCOMP_PrisonerInteraction::HandleBallRelease);
+		// G-103: lets go of what is in the hands
+		PlayerInputComponent->BindKey(RYUseKeys::DropKey(), IE_Pressed, CarryComponent.Get(), &UCOMP_PrisonerCarry::HandleDropKey);
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
