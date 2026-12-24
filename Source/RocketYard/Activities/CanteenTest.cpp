@@ -1,4 +1,5 @@
-// G-115: the dorm canteen without starting the game: pointing at a product, buying one of each kind, and what the server refuses.
+// G-115: the dorm canteen without starting the game: pointing at a product, buying one of each kind, and what the server refuses; the
+// cigarettes (G-126), also at a game table (G-142).
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Canteen; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 
@@ -6,6 +7,7 @@
 
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
+#include "Activities/OkeyTable.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/Engine.h"
@@ -19,6 +21,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Smoking.h"
 #include "Player/COMP_Stamina.h"
+#include "Tactile/RYTactileComponent.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCanteenTest, "RocketYard.Canteen", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
 
@@ -190,6 +193,37 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 			Wait(0.6f);
 			IInteractableInterface::Execute_Interact(There, PC);
 			TestTrue(TEXT("and it can be taken again"), Smoking->CountInPocket() == 1);
+		}
+
+		// ---- at a game table the key does it all, the mouse belongs to the game (G-142)
+		Smoking->ServerAdd(Names[Smoke], 4);
+		AOkeyTable* Table = World->SpawnActor<AOkeyTable>(FVector(-900.0, 0.0, 0.0), FRotator::ZeroRotator, Always);
+		auto Sit = [&]()
+		{
+			P->TeleportTo(FVector(-900.0, -130.0, P->GetDefaultHalfHeight() + 3.0), FRotator(0.f, 90.f, 0.f), false, true);
+			Wait(0.8f);
+			IInteractableInterface::Execute_Interact(Table, PC);
+			Wait(0.5f);
+			return ASeatedGameTable::SatOn(P) == Table;
+		};
+		if (TestTrue(TEXT("he sits at the okey table"), Sit()))
+		{
+			Smoking->HandleKey();
+			Smoking->HandleKeyRelease();
+			Wait(3.2f);
+			TestTrue(TEXT("table: one press takes it out and lights it"), Smoking->IsLit());
+			Smoking->HandleKey();
+			Wait(0.6f);
+			Smoking->HandleRelease();
+			Wait(0.2f);
+			TestTrue(TEXT("table: the key draws, and a click for the game does not end it"), Smoking->IsDrawing());
+			Smoking->HandleKeyRelease();
+			Wait(1.f);
+			TestTrue(TEXT("table: until the key is let go"), Smoking->IsLit() && !Smoking->IsDrawing());
+			P->GetTactileComponent()->LocalRequestEnd();
+			Wait(1.f);
+			TestTrue(TEXT("he gets up with it"), !P->IsSeated() && Smoking->IsLit());
+			TestTrue(TEXT("and sits down with it"), Sit() && Smoking->IsLit());
 		}
 	}
 	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought the next test down
