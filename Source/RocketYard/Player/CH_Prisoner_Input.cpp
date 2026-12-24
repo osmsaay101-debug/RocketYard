@@ -71,10 +71,6 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		{
 			EnhancedInput->BindAction(ToolSlot6Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot6);
 		}
-		if (ToolSlot7Action)
-		{
-			EnhancedInput->BindAction(ToolSlot7Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot7);
-		}
 		if (ToolSlot8Action)
 		{
 			EnhancedInput->BindAction(ToolSlot8Action, ETriggerEvent::Started, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleEquipSlot8);
@@ -175,7 +171,6 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 	EnsureBoolAction(ToolSlot3Action);
 	EnsureBoolAction(ToolSlot5Action);
 	EnsureBoolAction(ToolSlot6Action);
-	EnsureBoolAction(ToolSlot7Action);
 	EnsureBoolAction(ToolSlot8Action);
 	EnsureBoolAction(ToolHolsterAction);
 	EnsureBoolAction(FlashlightToggleAction);
@@ -227,7 +222,6 @@ void ACH_Prisoner::EnsureFallbackInputSetup()
 		Context->MapKey(ToolSlot3Action, EKeys::Three);
 		Context->MapKey(ToolSlot5Action, EKeys::Five);
 		Context->MapKey(ToolSlot6Action, EKeys::Six);
-		Context->MapKey(ToolSlot7Action, EKeys::Seven);
 		Context->MapKey(ToolSlot8Action, EKeys::Eight);
 		Context->MapKey(ToolHolsterAction, EKeys::Zero);
 		Context->MapKey(FlashlightToggleAction, EKeys::T); // G-111: the only key of the headlamp; 4 is free

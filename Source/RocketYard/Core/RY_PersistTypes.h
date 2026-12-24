@@ -56,10 +56,6 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	bool bHasChainSaw = false;
 
-	/** G-85: the sickle (older saves: not bought) */
-	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
-	bool bHasSickle = false;
-
 	/** G-87: the throw net (older saves: not bought) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	bool bHasFishingNet = false;
@@ -142,9 +138,13 @@ struct ROCKETYARD_API FRYSavedGoods
 	UPROPERTY()
 	bool bOnTuktuk = false;
 
-	/** G-78: the corn basket; Item.Quantity cobs in it, 0 = empty */
+	/** G-78: a basket for Item.ItemId (corn; G-118: fish) with Item.Quantity in it, 0 = empty */
 	UPROPERTY()
 	bool bBasket = false;
+
+	/** G-118: what is in the basket, kind by kind; empty in a save from before: Item */
+	UPROPERTY()
+	TArray<FInventoryItemData> Inside;
 
 	/** G-82: how good a basket it is */
 	UPROPERTY()

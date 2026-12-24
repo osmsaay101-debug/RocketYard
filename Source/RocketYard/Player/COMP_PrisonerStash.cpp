@@ -70,7 +70,6 @@ void UCOMP_PrisonerStash::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& 
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasOxygenTank);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSoilVacuum);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasChainSaw);
-	DOREPLIFETIME(UCOMP_PrisonerStash, bHasSickle);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bHasFishingNet);
 	DOREPLIFETIME(UCOMP_PrisonerStash, MaxOxygen);
 	DOREPLIFETIME(UCOMP_PrisonerStash, bIsInSolitaryCell);
@@ -416,7 +415,6 @@ void UCOMP_PrisonerStash::RestoreFromRecord(const FRYPrisonerRecord& Record)
 	bHasXRayProofBag = Record.bHasXRayProofBag;
 	bHasSoilVacuum = Record.bHasSoilVacuum;
 	bHasChainSaw = Record.bHasChainSaw;
-	bHasSickle = Record.bHasSickle;
 	bHasFishingNet = Record.bHasFishingNet;
 	if (Record.bHasOxygenTank)
 	{

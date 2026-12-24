@@ -15,7 +15,6 @@ class UCOMP_PrisonerStash;
 class UCOMP_Stamina;
 class UCOMP_Footsteps;
 class UCOMP_ChainSaw;
-class UCOMP_Sickle;
 class UCOMP_FishingNet;
 class UCOMP_PowerTool;
 class UCOMP_SoilVacuum;
@@ -113,9 +112,6 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
 	UCOMP_ChainSaw* GetChainSaw() const { return SawComponent; }
-
-	/** G-85 */
-	UCOMP_Sickle* GetSickle() const { return SickleComponent; }
 
 	/** G-87 */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Player")
@@ -342,10 +338,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_ChainSaw> SawComponent;
 
-	/** G-85 */
-	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
-	TObjectPtr<UCOMP_Sickle> SickleComponent;
-
 	/** G-87 */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Player")
 	TObjectPtr<UCOMP_FishingNet> NetComponent;
@@ -367,7 +359,6 @@ protected:
 	friend class UCOMP_PowerTool;
 	friend class UCOMP_SoilVacuum;
 	friend class UCOMP_ChainSaw;
-	friend class UCOMP_Sickle;
 	friend class UCOMP_FishingNet;
 	friend class AFishingNet;
 	friend class UCOMP_PrisonerCarry;
@@ -486,10 +477,6 @@ protected:
 	/** G-84: the chainsaw */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
 	TObjectPtr<UInputAction> ToolSlot6Action;
-
-	/** G-85: the sickle */
-	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")
-	TObjectPtr<UInputAction> ToolSlot7Action;
 
 	/** G-87: the throw net */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Input")

@@ -79,7 +79,7 @@ def do_table():
     table = unreal.load_asset("/Game/Data/DT_ToolUpgrades")
     ok = lib.fill_data_table_from_csv_file(table, ROOT + "Content/Data/DT_ToolUpgrades.csv")
     EAL.save_loaded_asset(table, False)
-    log("table ok=%s %s" % (ok, [(str(r), *(str(lib.get_data_table_column_as_string(table, c)[i]) for c in ("Price", "DigWider", "ChopPower", "BasketMore"))) for i, r in enumerate(lib.get_data_table_row_names(table))]))
+    log("table ok=%s %s" % (ok, [(str(r), *(str(lib.get_data_table_column_as_string(table, c)[i]) for c in ("Price", "DigWider", "ChopPower", "BasketCorn", "BasketFish"))) for i, r in enumerate(lib.get_data_table_row_names(table))]))
 
 
 want = [a for a in sys.argv[1:] if a in ("mesh", "icons", "table")] or ["mesh", "icons", "table"]

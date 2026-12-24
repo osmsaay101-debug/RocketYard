@@ -568,7 +568,6 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		if (Tool->bOneHand)
 		{
 			Goals[FRYHandRig::Left] = EmptyGoal(FRYHandRig::Left);
-			Goals[FRYHandRig::Left].Wrist += Tool->FreeSway;
 		}
 		Scale = Tool->HandScale;
 	}

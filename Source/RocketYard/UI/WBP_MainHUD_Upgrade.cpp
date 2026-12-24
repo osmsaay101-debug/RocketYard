@@ -511,9 +511,9 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	{
 		Row.Label = Label;
 		Row.CurText = FString::Printf(TEXT("%s%d%s"), Before, Of(CurLv), After);
-		Row.CurPct = static_cast<float>(Of(CurLv)) / Of(MostLevel);
+		Row.CurPct = static_cast<float>(Of(CurLv)) / FMath::Max(1, Of(MostLevel));
 		Row.NewText = bIsMax ? Row.CurText : FString::Printf(TEXT("%s%d%s (+%d)"), Before, Of(NextLv), After, Of(NextLv) - Of(CurLv));
-		Row.NewPct = static_cast<float>(Of(NextLv)) / Of(MostLevel);
+		Row.NewPct = static_cast<float>(Of(NextLv)) / FMath::Max(1, Of(MostLevel));
 	};
 
 	if (SelectedUpgradeTool == FTools::Pick)
@@ -541,10 +541,9 @@ void UWBP_MainHUDBase::RefreshUpgradeWorkbenchUI()
 	}
 	else if (SelectedUpgradeTool == FTools::Basket)
 	{
-		const int32 Cur = ACaveOddity::GetBasketMostAt(CurLv);
-		const int32 New = ACaveOddity::GetBasketMostAt(NextLv);
-		const float Most = FMath::Max(1.f, static_cast<float>(ACaveOddity::GetBasketMostAt(ACH_Prisoner::MaxToolLevel)));
-		Rows[0] = { TEXT("Aldigi Misir"), FString::Printf(TEXT("%d tane"), Cur), Cur / Most, bIsMax ? FString::Printf(TEXT("%d tane"), Cur) : FString::Printf(TEXT("%d tane (+%d)"), New, New - Cur), New / Most };
+		// G-118: one level for both baskets
+		Fill(Rows[0], TEXT("Aldigi Misir"), TEXT(""), TEXT(" tane"), [](int32 Level) { return FTools::GetBasketHolds(TEXT("Hay"), Level); });
+		Fill(Rows[1], TEXT("Aldigi Balik"), TEXT(""), TEXT(" tane"), [](int32 Level) { return FTools::GetBasketHolds(TEXT("Fish"), Level); });
 	}
 	else if (SelectedUpgradeTool == FTools::Rod)
 	{

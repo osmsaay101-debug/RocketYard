@@ -41,6 +41,29 @@ AFarmBasketRack::AFarmBasketRack()
 	Bench->SetStaticMesh(BenchFinder.Object);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> BasketFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_CornBasket.SM_Goods_CornBasket"));
 	Piles->SetStaticMesh(BasketFinder.Object);
+
+	BasketFor = TEXT("Hay");
+	PilePlaces = { FTransform(FRotator(0.0, 14.0, 0.0), FVector(-29.0, 1.5, 39.6)), FTransform(FRotator(0.0, 51.0, 0.0), FVector(30.0, -1.0, 39.6)) };
+	TakenText = TEXT("Sepet elinde: tarlada kopardigin misir icine dolar.");
+	TakeLine = TEXT("MISIR SEPETI AL");
+}
+
+AFishBasketRack::AFishBasketRack()
+{
+	// Made by Tools/Blender/build_fish_basket_g118.py: the bench is 1.72 m long and 0.62 m deep, its boards are 38 cm high
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> StandFinder(TEXT("/Game/Art/Props/Goods/SM_Fish_BasketRack.SM_Fish_BasketRack"));
+	Bench->SetStaticMesh(StandFinder.Object);
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> FishBasketFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_FishBasket.SM_Goods_FishBasket"));
+	Piles->SetStaticMesh(FishBasketFinder.Object);
+	Block->SetBoxExtent(FVector(86.0, 31.0, 42.0));
+	Block->SetRelativeLocation(FVector(0.0, 0.0, 42.0));
+
+	BasketFor = TEXT("Fish");
+	PilePlaces = { FTransform(FRotator(0.0, 90.0, 0.0), FVector(-41.0, 0.0, 38.2)), FTransform(FRotator(0.0, 90.0, 0.0), FVector(41.0, 0.0, 38.2)) };
+	PileStep = 10.f;
+	PileTwist = 1.6f;
+	TakenText = TEXT("Balik sepeti elinde: yakinina koy ya da elinde tut, tuttugun balik icine girer.");
+	TakeLine = TEXT("BALIK SEPETI AL");
 }
 
 void AFarmBasketRack::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const
@@ -69,7 +92,7 @@ void AFarmBasketRack::OnRep_Left() { ShowPiles(); }
 
 void AFarmBasketRack::Count()
 {
-	const uint8 Now = static_cast<uint8>(FMath::Clamp(Baskets - ACaveOddity::CountBaskets(GetWorld()), 0, 255));
+	const uint8 Now = static_cast<uint8>(FMath::Clamp(Baskets - ACaveOddity::CountBaskets(GetWorld(), BasketFor), 0, 255));
 	if (Now != Left)
 	{
 		Left = Now;
@@ -80,16 +103,19 @@ void AFarmBasketRack::Count()
 
 void AFarmBasketRack::ShowPiles()
 {
-	if (GetNetMode() == NM_DedicatedServer || Piles->GetInstanceCount() == Left)
+	if (GetNetMode() == NM_DedicatedServer || Piles->GetInstanceCount() == Left || PilePlaces.Num() == 0)
 	{
 		return;
 	}
-	// Two piles, one basket in the other
+	// One basket in the other
 	TArray<FTransform> At;
 	for (int32 i = 0; i < Left; ++i)
 	{
-		const int32 Pile = i % 2, High = i / 2;
-		At.Emplace(FRotator(0.0, 14.0 + 37.0 * Pile + (High % 3 - 1) * 9.0, 0.0), FVector(Pile ? 30.0 : -29.0, Pile ? -1.0 : 1.5, 39.6 + 13.5 * High));
+		const int32 High = i / PilePlaces.Num();
+		FTransform One = PilePlaces[i % PilePlaces.Num()];
+		One.ConcatenateRotation(FQuat(FVector::UpVector, FMath::DegreesToRadians((High % 3 - 1) * PileTwist)));
+		One.AddToTranslation(FVector(0.0, 0.0, PileStep * High));
+		At.Add(One);
 	}
 	Piles->ClearInstances();
 	Piles->AddInstances(At, false);
@@ -108,14 +134,14 @@ void AFarmBasketRack::Interact_Implementation(AController* Interactor)
 	NextInteract = Now + 0.3;
 	if (ACaveOddity* Held = ACaveOddity::CarriedBy(Who))
 	{
-		if (Held->IsBasket() && Held->GetCorn() == 0)
+		if (Held->GetBasketFor() == BasketFor && Held->GetInside() == 0)
 		{
 			Held->Destroy(); // EndPlay frees the hands
 		}
 	}
-	else if (ACaveOddity::GiveBasket(Who, Baskets))
+	else if (ACaveOddity::GiveBasket(Who, BasketFor, Baskets))
 	{
-		OddLocal::Tell(Who, TEXT("Sepet elinde: tarlada kopardigin misir icine dolar."), ENotifySeverity::Success);
+		OddLocal::Tell(Who, TakenText, ENotifySeverity::Success);
 	}
 	else if (OddLocal::HandsFree(Who))
 	{
@@ -126,5 +152,5 @@ void AFarmBasketRack::Interact_Implementation(AController* Interactor)
 
 FText AFarmBasketRack::GetInteractPrompt_Implementation() const
 {
-	return RYUseKeys::Line(ERYUse::Hold, TEXT("MISIR SEPETI AL"));
+	return RYUseKeys::Line(ERYUse::Hold, TakeLine);
 }

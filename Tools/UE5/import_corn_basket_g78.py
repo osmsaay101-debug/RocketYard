@@ -71,7 +71,7 @@ def do_table():
     ok = lib.fill_data_table_from_csv_file(table, ROOT + "Content/Data/DT_CaveOddities.csv")
     EAL.save_loaded_asset(table, False)
     names = [str(r) for r in lib.get_data_table_row_names(table)]
-    log("table ok=%s, %d rows, capacity %s" % (ok, len(names), [(n, c) for n, c in zip(names, lib.get_data_table_column_as_string(table, "Capacity")) if str(c) != "0"]))
+    log("table ok=%s, %d rows, baskets %s" % (ok, len(names), [(n, c) for n, c in zip(names, lib.get_data_table_column_as_string(table, "BasketFor")) if str(c) != "None"]))
 
 
 def do_map():

@@ -19,20 +19,6 @@ namespace
 	constexpr float LandedFor = 1.1f;        // it lies there before it is back in his hand
 	constexpr float SpilledFor = 0.55f;
 	constexpr float LongestSoak = 90.f;
-
-	FInventoryItemData FishItem(ESeaCatchType Type, int32 Quantity)
-	{
-		// the same as ACaughtSeaActor::ApplySlapFromHolder gives
-		const bool bSnapper = Type == ESeaCatchType::Snapper;
-		FInventoryItemData Item;
-		Item.ItemId = FName(TEXT("Fish"));
-		Item.DisplayName = FText::FromString(bSnapper ? TEXT("Mercan Baligi") : TEXT("Uskumru Baligi"));
-		Item.Category = EItemCategory::LegalQuota;
-		Item.BaseValue = bSnapper ? 45 : 28;
-		Item.QuotaValue = 1;
-		Item.Quantity = Quantity;
-		return Item;
-	}
 }
 
 AFishingNet::AFishingNet()
@@ -241,10 +227,15 @@ void AFishingNet::ServerSpill()
 	int32 Fish = 0, Boots = 0, Place = 0;
 	auto LayFish = [&](ESeaCatchType Type)
 	{
+		if (ACaveOddity::GiveToBaskets(Thrower, ACaughtSeaActor::FishItem(Type)) > 0)
+		{
+			++Fish; // G-118: into the basket that stands beside him
+			return;
+		}
 		// One beside the other on dry ground; they lie still already, nobody has to slap them
 		const FVector Spot = ACaughtSeaActor::ShoreSpot(*Thrower, Place++, this) + FVector(0.0, 0.0, 14.0 + 3.0 * (Place % 3));
 		const FRotator Facing(0.f, FMath::FRandRange(-180.f, 180.f), 0.f);
-		Fish += ACaveOddity::PopGoods(GetWorld(), FishItem(Type, 1), Spot, FVector::ZeroVector, &Facing) ? 1 : 0;
+		Fish += ACaveOddity::PopGoods(GetWorld(), ACaughtSeaActor::FishItem(Type), Spot, FVector::ZeroVector, &Facing) ? 1 : 0;
 	};
 	for (const ESeaCatchType Type : Caught)
 	{
