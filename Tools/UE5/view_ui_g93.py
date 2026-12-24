@@ -14,8 +14,8 @@ P = unreal.RocketYardUIShot
 HUD, MENU = "/Game/UI/WBP_MainHUD.WBP_MainHUD_C", "/Game/UI/WBP_MainMenu.WBP_MainMenu_C"
 
 
-def shot(name, path, show=(), hide=(), texts=None, notices=()):
-    ok = P.capture_widget_state(world, path, list(show), list(hide), texts or {}, list(notices), OUT, name + ".png")
+def shot(name, path, show=(), hide=(), texts=None, notices=(), width=1920):
+    ok = P.capture_widget_state(world, path, list(show), list(hide), texts or {}, list(notices), OUT, name + ".png", width)
     unreal.log_warning("VV %s %s" % (name, ok))
 
 
@@ -30,6 +30,9 @@ for _ in range(2):                                                          # th
              ["0|Kota tamamlandi, yarin yeni kota gelir", "1|Balik eti pisti, ocakta bekliyor. [E] ile ye.", "2|Kara kaya kazilamaz", "3|Elektrosok yedin! 3.5 sn"])
         shot("hud_card_basket", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "AL: MISIR SEPETI (3/20)", "KeycapE_Txt": "F"})
         shot("hud_card_log", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "AL: ODUN", "KeycapE_Txt": "E"})
+        for name, width in (("hud_card_long", 1920), ("hud_card_long_1610", 1728)):  # G-114: a long prompt with everything that can be near it
+            shot(name, HUD, ["InteractCard_Ov", "HazardStamp_Ov", "LootPop_Ov", "RadialProgressRoot", "Bar_Oxygen"] + ["HotbarCol_%d" % i for i in range(5, 9)], [],
+                 {"Txt_InteractPrompt": "BASILI TUT: AT   -   [E] BIRAK   -   [Q] YERE AT", "KeycapE_Txt": "SOL TIK"}, width=width)
         shot("settings_keys", "/Script/RocketYard.WBP_SettingsPanel", ["Page_Controls"])
         shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "SAFT %40 / %95"})
         shot("hud_iskelet", HUD, ["InteractCard_Ov", "InteractMatRow", "Bar_InteractProgress"], [], {"Txt_InteractPrompt": "ISKELET KUR"})

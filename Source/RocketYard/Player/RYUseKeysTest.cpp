@@ -1,6 +1,6 @@
 // G-94 and G-95 without starting the game: the real game mode, a prisoner and the things he uses in a world of their own.
 // The key on the screen is the key that works, the other one does nothing (the server refuses it too), and a kick costs energy.
-// G-111: the headlamp has one switch, whatever is in the hands.
+// G-111: the headlamp has one switch, whatever is in the hands. G-113: empty hands kick and throw with the left mouse button, a tool keeps it.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.UseKeys; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 
@@ -269,25 +269,28 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	};
 	auto Holds = [&] { return P->GetCarriedActor() == Ball; };
 	Place();
-	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [G] Guclu Vur")));
+	TestEqual(TEXT("the prompt at the ball"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al   -   [Sol Tik] Guclu Vur")));
 	Yard.PressE();
 	TestTrue(TEXT("E takes the football"), Holds());
 	AddInfo(FString::Printf(TEXT("with the ball: %s"), *Yard.Hands->GetBallPrompt().ToString()));
 	Yard.PressE();
 	TestFalse(TEXT("E puts it down"), Holds());
 	Place();
+	TestTrue(TEXT("the football is as big as it says"), FMath::IsNearlyEqual(Ball->GetRootComponent()->Bounds.SphereRadius, static_cast<double>(Ball->FootballRadius), 0.1));
+	TestTrue(TEXT("and lies on the ground, not in it"), FMath::IsNearlyEqual(Ball->GetActorLocation().Z, static_cast<double>(Ball->FootballRadius), 2.0));
 	Yard.PressE();
-	Yard.Hands->HandleBallPress();
+	Tools->HandlePrimaryUse();
 	Yard.Wait(0.4f);
-	Yard.Hands->HandleBallRelease();
+	Tools->HandlePrimaryUseRelease();
 	Yard.Wait(0.1f);
-	TestFalse(TEXT("G throws it"), Holds());
+	TestFalse(TEXT("the left mouse button throws it"), Holds());
 
 	Energy->RefillFull();
 	Place();
 	const float Before = Energy->GetCurrentStamina();
 	FVector From = Ball->GetActorLocation();
-	Yard.Hands->HandleBallPress();
+	Tools->HandlePrimaryUse();
+	Tools->HandlePrimaryUseRelease();
 	Yard.Wait(0.3f);
 	AddInfo(FString::Printf(TEXT("kick: energy %.1f -> %.1f, the ball went %.0f cm"), Before, Energy->GetCurrentStamina(), FVector::Dist(From, Ball->GetActorLocation())));
 	TestTrue(TEXT("the kick moves the ball"), FVector::Dist(From, Ball->GetActorLocation()) > 50.0);
@@ -297,7 +300,8 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	Place();
 	Energy->DrainStamina(1000.f);
 	From = Ball->GetActorLocation();
-	Yard.Hands->HandleBallPress();
+	Tools->HandlePrimaryUse();
+	Tools->HandlePrimaryUseRelease();
 	Yard.Wait(0.3f);
 	TestTrue(TEXT("too tired: the ball stays"), FVector::Dist(From, Ball->GetActorLocation()) < 5.0);
 	Yard.Hands->Server_KickBall();
@@ -305,6 +309,21 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("too tired: the server refuses it too"), FVector::Dist(From, Ball->GetActorLocation()) < 5.0);
 
 	Energy->RefillFull();
+	Place();
+	Tools->Server_EquipToolSlot(1);
+	From = Ball->GetActorLocation();
+	TestEqual(TEXT("the prompt with a tool in the hand"), Yard.Hands->GetBallPrompt().ToString(), FString(TEXT("[E] Topu Al")));
+	Tools->HandlePrimaryUse();
+	Tools->HandlePrimaryUseRelease();
+	Yard.Hands->Server_KickBall();
+	Yard.Wait(0.5f);
+	TestTrue(TEXT("a tool in the hand: no kick, the server refuses it too"), FVector::Dist(From, Ball->GetActorLocation()) < 5.0);
+	Tools->Server_EquipToolSlot(0);
+
+	Place();
+	Yard.PC->SetControlRotation(FRotator(0.0, 150.0, 0.0));
+	TestFalse(TEXT("behind his back it is not kicked"), Yard.Hands->GetBallPrompt().ToString().Contains(TEXT("Sol Tik")));
+
 	Place(ESportsBallType::Basketball);
 	Yard.PressE();
 	TestTrue(TEXT("E takes the basketball too"), Holds());

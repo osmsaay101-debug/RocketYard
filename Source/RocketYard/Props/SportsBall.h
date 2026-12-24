@@ -15,7 +15,7 @@ class UStaticMeshComponent;
 UENUM(BlueprintType)
 enum class ESportsBallType : uint8
 {
-	/** Pushed along by the body, [G] kicks it hard. [E] picks up either ball; hold [G] and let go to throw it where you look (G-95) */
+	/** Pushed along by the body; the left mouse button of empty hands kicks it hard. [E] picks up either ball; hold the button and let go to throw it where you look (G-95, G-113) */
 	Football,
 	Basketball
 };
@@ -64,6 +64,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball", meta = (ClampMin = "5", ClampMax = "40"))
 	float BallRadius = 11.f;
+
+	/** G-113: every football is this big, whatever BallRadius the one in the map was saved with */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Ball", meta = (ClampMin = "5", ClampMax = "40"))
+	float FootballRadius = 19.f;
 
 	/** Both arms around the ball, seen only by the player who holds it in first person (origin = the ball's centre, facing +Y) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ball")
@@ -133,8 +137,13 @@ private:
 	UFUNCTION()
 	void OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit);
 
+	/** The body, the drawn ball and the static hands take the size of BallRadius */
+	void ApplySize();
+
 	// Server
 	void ServerTick(float DeltaSeconds);
+	/** A ball that has grown since it was placed starts on the ground, not in it */
+	void RiseFromGround();
 	bool CanKeepHolding(const ACH_Prisoner* Holder) const;
 	/** Bodies push, carry along and stop the ball */
 	void TouchBodies();

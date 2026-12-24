@@ -141,7 +141,7 @@ bool FRYDropKeyTest::RunTest(const FString& Parameters)
 	{
 		TestTrue(TEXT("no other use has it"), RYUseKeys::KeyOf(Use) != RYUseKeys::DropKey());
 	}
-	TestTrue(TEXT("nor the ball"), RYUseKeys::BallKey() != RYUseKeys::DropKey());
+	TestTrue(TEXT("nor a tied rocket chair"), RYUseKeys::UntieKey() != RYUseKeys::DropKey());
 
 	FYard Yard;
 	UWorld* World = Yard.World;

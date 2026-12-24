@@ -17,7 +17,8 @@ namespace RYUseKeys
 	/** The key that gets on and holds, not the one that takes and uses */
 	inline bool IsHoldKey(ERYUse Use) { return Use == ERYUse::Ride || Use == ERYUse::Hold; }
 	inline FKey KeyOf(ERYUse Use) { return IsHoldKey(Use) ? EKeys::F : EKeys::E; }
-	inline FKey BallKey() { return EKeys::G; }
+	/** G-53: takes a tied rocket chair off its hook. A ball has no key of its own: empty hands kick and throw with the left mouse button (G-113) */
+	inline FKey UntieKey() { return EKeys::G; }
 	inline FKey DropKey() { return EKeys::Q; }
 
 	inline FString Tag(const FKey& Key) { return FString::Printf(TEXT("[%s]"), *Key.GetFName().ToString()); }
