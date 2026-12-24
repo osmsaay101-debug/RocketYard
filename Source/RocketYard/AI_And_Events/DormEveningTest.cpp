@@ -93,7 +93,16 @@ namespace DormEveningTestLocal
 			}
 		}
 
-		void Bring(bool bEnough) const { State->DailyQuotaCurrent = bEnough ? State->DailyQuotaTarget : 0; }
+		/** The rest of the day's quota by the admin menu's button (G-131), or none of it. Returns whether the button did anything */
+		bool Bring(bool bEnough) const
+		{
+			if (bEnough)
+			{
+				return GM->AdminCompleteQuota();
+			}
+			State->DailyQuotaCurrent = 0;
+			return false;
+		}
 
 		bool IsGuardInYard() const { return Gate->IsInside(Guard->GetActorLocation()); }
 
@@ -167,7 +176,7 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 			{
 				return true;
 			}
-			Yard.Bring(bEnough);
+			TestTrue(Name + TEXT("the button fills the quota"), Yard.Bring(bEnough) == bEnough && Yard.State->IsQuotaComplete() == bEnough);
 			Yard.GM->AdvancePhase();
 			if (bRushed)
 			{
@@ -185,6 +194,7 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 			Yard.State->SetPhaseTimeRemaining(400.f);
 			AddInfo(FString::Printf(TEXT("%snight falls, the guard at %s"), *Name, *Yard.Guard->GetActorLocation().ToCompactString()));
 			TestTrue(Name + TEXT("night"), Yard.State->CurrentPhase == EDayPhase::Night);
+			TestFalse(Name + TEXT("too late for the button"), Yard.GM->AdminCompleteQuota());
 			Yard.Wait(0.1f);
 			TestTrue(Name + TEXT("the bridge is shut"), Yard.Gate->bIsLocked && Yard.IsBridgeShut());
 

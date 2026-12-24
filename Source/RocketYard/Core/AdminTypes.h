@@ -32,5 +32,6 @@ enum class EAdminAction : uint8
 	GiveCash,
 	NextPhase,
 	ToggleTimeFreeze,
-	CompleteRocket	// G-16: the rocket jumps to its finished state (ready to board and launch)
+	CompleteRocket,	// G-16: the rocket jumps to its finished state (ready to board and launch)
+	CompleteQuota	// G-131: everything that is asked for today counts as delivered
 };
