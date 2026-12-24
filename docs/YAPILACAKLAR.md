@@ -3246,6 +3246,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-110** Misafir oyuncu oturup kalkınca donuyor, tuktuk sürerken ekranı titriyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-110-misafir-oturma
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/CH_Prisoner.*`, `Player/RYPrisonerMovementComponent.*`, `Player/COMP_PrisonerInteraction.*`, `WorkStations/Tuktuk.*`.
+  - **Sorun:** (2026-12-24, kullanıcı) "tuktuk ve diğer etkileşimler (oturma kalkma) host olmayan oyuncuları laglıyor ve buga sokuyor".
+    - Misafirin günlüğünde tuktuk'tan inince hareketleri 63 saniyeye kadar cevapsız kalıyor ve karakter tuktuk'un içinde sıkışıyor. Koltukta oturduğu bütün süreyi motor kalkınca "kayıp zaman" sayıyor ve misafirin saatini o kadar ileri alıyor; o süre dolana kadar her hareketi reddediliyor.
+    - Kalkan misafir nereye konduğunu bilmiyor, koltuğun içinde ayağa kalkıyor.
+    - Sunucu oturan misafirin nereye baktığını bilmiyor.
+    - Tuktuk süren misafirin ekranında yer düzeltmesi saniyede 30 kez sıçrayarak yapılıyor.
+  - **Yapılacak:**
+    1. Oturma süresi kalkarken kayıp zaman sayılmasın; oturmadan önce yola çıkmış hareketler koltuktaki gövdeyi oynatmasın.
+    2. Kalkılan yer ve hız koltuk bilgisiyle birlikte gitsin; misafir doğrudan oraya kalksın.
+    3. Oturan misafirin bakışı sunucuya gitsin (koltuğa göre, sınırlı sıklıkta).
+    4. Tuktuk'ta düzeltme sıçramadan, her karede azar azar yapılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Bir dakika oturup kalkan misafirin ilk hareketi sunucuda kabul ediliyor (`RocketYard.SeatNet`).
+    - [ ] Oyunda denendi (misafir: tuktuk sürme, inme, yatak, tuvalet, koltuk, bar, kart masası, vagon, roket).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
