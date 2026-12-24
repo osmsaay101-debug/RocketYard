@@ -2,7 +2,7 @@
 G-124: the gym of the dorm yard with prisoners on it, as the others see them and with their own eyes. Nothing is saved.
 The game's own code poses them (AGymStation, FRYSeatGrips, AGymWeight, UABP_Prisoner, URYFirstPersonHands).
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_gym_g124.py out=C:/... [only=pull,low,dips,bench,hold,bag,yard] [at=0,0.5,1] [look=0,1] [own=0|1]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_gym_g124.py out=C:/... [only=pull,low,dips,bench,hold,bag,yard,hands] [at=0,0.5,1] [look=0,1] [own=0|1]"
 """
 import sys
 
@@ -30,11 +30,20 @@ for a in A.get_all_level_actors():
         if m and "Gym" in m.get_name():
             steel[m.get_name()] = a.get_actor_transform()
             unreal.log_warning("VV %s at %s" % (m.get_name(), a.get_actor_location().to_tuple()))
+for a in A.get_all_level_actors():
+    if isinstance(a, unreal.SkyLight):
+        a.light_component.recapture_sky()                              # after the preset, or the shaded sides stay black
 cap = A.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0))
 c = cap.capture_component2d
 c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
 c.set_editor_property("always_persist_rendering_state", True)
 rt = {s: RL.create_render_target2d(world, s[0], s[1], unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB) for s in ((800, 800), (1280, 720))}
+
+
+def wear(prisoner, body):
+    """The look's own materials: a fresh prisoner still has those of the class's mesh"""
+    for i, m in enumerate(body.materials):
+        prisoner.mesh.set_material(i, m.material_interface)
 
 
 def shoot(name, eye, rot, fov, size=(800, 800)):
@@ -61,7 +70,7 @@ KINDS = {
     "bench": ("SM_Dorm_Gym_Bench", V(0, -48, 98), ((60, 250, 150), (-10, 0, 60)), ((-190, 150, 190), (-10, 0, 60))),
 }
 WHAT = {"pull": unreal.GymStationType.PULL_UP, "low": unreal.GymStationType.PULL_UP, "dips": unreal.GymStationType.DIPS, "bench": unreal.GymStationType.BENCH}
-EYES = {"pull": (0, 20), "low": (0, 20), "dips": (0, -25), "bench": (0, 55)}
+EYES = {"pull": (0, -4), "low": (0, -4), "dips": (0, -32), "bench": (0, 38)}
 for kind, (mesh, bar, one, two) in KINDS.items():
     if kind not in ONLY:
         continue
@@ -78,12 +87,16 @@ for kind, (mesh, bar, one, two) in KINDS.items():
             tag = "%s_%d_%03d" % (kind, look_no, round(part * 100))
             if False in OWN:
                 unreal.log_warning("VV %s %s" % (tag, tools.debug_seat_picture(BODY[look_no], 0.6, False)))
+                wear(p, BODY[look_no])
                 for k, (e, t) in enumerate((one, two)):
                     look("%s_%s" % (tag, "ab"[k]), seat.transform_location(V(*e)), seat.transform_location(V(*t)), 62)
             if True in OWN:
                 yaw, pitch = EYES[kind]
                 unreal.log_warning("VV %s own %s" % (tag, tools.debug_seat_picture(ARMS[look_no], 0.8, True, yaw, pitch)))
                 cam = p.first_person_camera
+                for part_ in p.get_components_by_class(unreal.StaticMeshComponent):
+                    part_.set_hidden_in_game(True)                     # the head lamp: he does not see it himself
+                    part_.set_visibility(False)
                 shoot(tag + "_own", cam.get_world_location(), cam.get_world_rotation(), 90, (1280, 720))
         for a in [st, p]:
             A.destroy_actor(a)
@@ -110,3 +123,17 @@ if "yard" in ONLY or "bag" in ONLY:                            # everything the 
             for b in unreal.GameplayStatics.get_all_actors_of_class(world, unreal.GymBag):
                 b.debug_hang(x, y, turn)
             look("bag_%d" % k, V(13120, -15430, 610), V(12935, -15610, 560), 70)
+if "hands" in ONLY:                                           # his own view: weights, a curl, a throw, both fists on the bag
+    T.spawn_for_yard_picture(world)
+    bag = unreal.GameplayStatics.get_all_actors_of_class(world, unreal.GymBag)[0]
+    O = V(12935, -15540, 536.5)
+    shots = [("db", -20, 0, 0, 0, -1, 0), ("curl", -20, 1, 0, 0.49, -1, 0), ("db_throw", 0, 3, 1, 0, -1, 0), ("plate20", -20, 5, 0, 0, -1, 0), ("plate2", -20, 10, 0, 0, -1, 0), ("plate_throw", 0, 6, 1, 0, -1, 0),
+             ("punch_l", -8, -1, 0, 0, 0, 0.05), ("punch_l2", -8, -1, 0, 0, 0, 0.12), ("punch_r", -8, -1, 0, 0, 1, 0.12)]
+    for n, (name, pitch, kind, charge, curl, fist, sec) in enumerate(shots):
+        before = set(A.get_all_level_actors())
+        p = A.spawn_actor_from_class(unreal.CH_Prisoner, O + (V(0, 0, 0) if fist >= 0 else V(250, 0, 0)), R(0, 0, -90))
+        eye = unreal.RYTestLibrary.gym_own_view_for_test(p, ARMS[n % 2], pitch, kind, charge, curl, fist, V(12935, -15582, 575), sec)
+        shoot("hands_" + name, eye.translation, eye.rotation.rotator(), 90, (1280, 720))
+        for a in A.get_all_level_actors():
+            if a not in before:
+                A.destroy_actor(a)

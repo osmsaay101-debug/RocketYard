@@ -41,7 +41,7 @@ namespace GymWeightLocal
 		float Radius;    // cm
 		float Thickness; // a dumbbell: its length
 	};
-	/** scratch numbers of build_dorm_gym_g124.py: the places are exactly where G-27 had modelled them */
+	/** Measured by build_dorm_gym_g124.py: the places are where G-27 had modelled them, only Plate_04 leans on Plate_03 now instead of standing inside it */
 	const FKind Kinds[] = {
 		{ TEXT("Dumbbell_01"), true,  { 0.0,  42.0, 33.95 }, FRotator::ZeroRotator, 10.f, 5.8f, 29.6f },
 		{ TEXT("Dumbbell_02"), true,  { 0.0,  20.5, 33.95 }, FRotator::ZeroRotator, 12.f, 7.6f, 33.4f },
@@ -51,7 +51,7 @@ namespace GymWeightLocal
 		{ TEXT("Plate_01"),    false, { 0.0, 12.273, 20.05 },     FRotator(11.267, -4.158, 69.59),    20.f, 20.5f, 4.6f },
 		{ TEXT("Plate_02"),    false, { 5.5, 18.538, 14.677 },    FRotator(-26.178, 10.307, 67.597),  10.f, 15.f,  3.4f },
 		{ TEXT("Plate_03"),    false, { 1.958, -13.93, 19.532 },  FRotator(-9.128, -167.898, 65.672), 20.f, 20.f,  6.2f },
-		{ TEXT("Plate_04"),    false, { 6.763, 0.0, 17.319 },     FRotator(29.28, -96.845, 76.21),    5.f,  11.5f, 2.6f },
+		{ TEXT("Plate_04"),    false, { -2.786, -23.291, 11.135 }, FRotator(27.179, 174.785, 62.792), 5.f,  11.5f, 2.6f },
 		{ TEXT("Plate_05"),    false, { -42.0, 10.0, 2.15 },      FRotator(0.0, -35.0, 0.0),          15.f, 18.f,  4.3f },
 		{ TEXT("Plate_06"),    false, { -40.5, 8.5, 5.22 },       FRotator(0.0, 60.0, 0.0),           2.5f, 8.f,   1.8f },
 	};
@@ -437,7 +437,7 @@ void AGymWeight::ServerTick(float DeltaSeconds)
 	const FVector At = GetActorLocation();
 	const double FromHome = FVector::Dist(At, Home.GetLocation());
 	LostTime = FromHome > HomeRadius || At.Z < USeaWaterLibrary::GetSeaLevelZ(this) ? LostTime + DeltaSeconds : 0.f;
-	if (LostTime > 3.f || (Now - LastTouchTime > ReturnAfter && FromHome > 25.0))
+	if (LostTime > 3.f || Now - LastTouchTime > ReturnAfter)
 	{
 		GoHome();
 	}
@@ -599,11 +599,10 @@ bool AGymWeight::IsCurling() const
 	return CurlStart >= 0.0 && GetWorld()->GetTimeSeconds() - CurlStart < CurlSeconds;
 }
 
-void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder)
+void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float Curl)
 {
 	const GymWeightLocal::FKind& K = GymWeightLocal::Of(Kind);
 	URYFirstPersonHands* Hands = Holder.GetFirstPersonHands() && Holder.GetFirstPersonHands()->IsUsable() ? Holder.GetFirstPersonHands() : nullptr;
-	const float Charge = Holder.GetInteractionComponent()->GetGymCharge();
 	const double Now = GetWorld()->GetTimeSeconds();
 	FVector Eye, TraceEnd;
 	Holder.GetInteractionTrace(Eye, TraceEnd);
@@ -614,8 +613,7 @@ void AGymWeight::ShowInOwnView(const ACH_Prisoner& Holder)
 	if (K.bDumbbell)
 	{
 		// The same times as the body's clip: up at 0.55 s, down again at the end
-		const float T = IsCurling() ? static_cast<float>(Now - CurlStart) / CurlSeconds : 0.f;
-		const float Up = FMath::SmoothStep(0.f, 0.44f, T) * (1.f - FMath::SmoothStep(0.54f, 1.f, T));
+		const float Up = FMath::SmoothStep(0.f, 0.44f, Curl) * (1.f - FMath::SmoothStep(0.54f, 1.f, Curl));
 		FVector At = FMath::Lerp(FVector(44.0, 20.0, -31.0 + Sway), FVector(33.0, 14.0, -12.0), static_cast<double>(Up));
 		At += FVector(-9.0, 5.0, 10.0) * Charge;
 		if (Charge >= 1.f)
@@ -678,7 +676,7 @@ void AGymWeight::UpdateVisual()
 
 	if (Holder->IsLocallyControlled() && !Holder->IsThirdPerson())
 	{
-		ShowInOwnView(*Holder);
+		ShowInOwnView(*Holder, Holder->GetInteractionComponent()->GetGymCharge(), IsCurling() ? static_cast<float>(GetWorld()->GetTimeSeconds() - CurlStart) / CurlSeconds : 0.f);
 		return;
 	}
 	const USkeletalMeshComponent* Mesh = Holder->GetMesh();

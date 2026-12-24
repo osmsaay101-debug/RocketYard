@@ -33,13 +33,13 @@ namespace GymStationLocal
 	constexpr double PullUpBar = 235.0;
 	constexpr double PullUpHand = 24.0;
 	constexpr double DipsBar = 123.0;
-	constexpr double DipsHand = 27.5;
+	constexpr double DipsHand = 32.0; // the clip has 27.5; the arms follow the bars
 	constexpr double BenchHand = 42.0;
 
 	/** The barbell in the bench's seat space: in its hooks, over straight arms, on the chest */
 	const FVector BarHooks(-48.0, 0.0, 98.0);
-	const FVector BarUp(-20.0, 0.0, 112.0);
-	const FVector BarDown(-4.0, 0.0, 74.0);
+	const FVector BarUp(1.0, 0.0, 122.0);
+	const FVector BarDown(4.0, 0.0, 94.0);
 	constexpr float LiftFrom = 0.45f;
 	constexpr float LiftSeconds = 0.75f;
 	constexpr float BackSeconds = 0.45f;
@@ -163,7 +163,7 @@ void AGymStation::Setup()
 		break;
 	case EGymStationType::Dips:
 		Seat.Z = Middle.Z - DipsBar;
-		InteractBox->SetBoxExtent(FVector(33.0, 112.0, 13.0));
+		InteractBox->SetBoxExtent(FVector(38.0, 112.0, 13.0));
 		InteractBox->SetRelativeLocation(Middle - FVector(0.0, 0.0, 6.0));
 		break;
 	case EGymStationType::Bench:
@@ -309,7 +309,7 @@ void AGymStation::Refresh() const
 	else if (BarBack >= 0.f)
 	{
 		const float Home = FMath::Clamp(BarBack / BackSeconds, 0.f, 1.f);
-		BarNow = FMath::Lerp(BarLeft, BarHooks, static_cast<double>(FMath::SmoothStep(0.f, 0.85f, Home))) + FVector(0.0, 0.0, (BarLeft.Z < 90.0 ? 16.0 : 6.0) * FMath::Sin(UE_PI * Home));
+		BarNow = FMath::Lerp(BarLeft, BarHooks, static_cast<double>(FMath::SmoothStep(0.f, 0.85f, Home))) + FVector(0.0, 0.0, (BarLeft.Z < 110.0 ? 14.0 : 6.0) * FMath::Sin(UE_PI * Home));
 	}
 	else
 	{
@@ -339,7 +339,7 @@ FVector AGymStation::GetSeatEye() const
 
 float AGymStation::GetSeatViewPitch() const
 {
-	return Type == EGymStationType::PullUp ? 28.f : Type == EGymStationType::Dips ? -12.f : 62.f;
+	return Type == EGymStationType::PullUp ? -4.f : Type == EGymStationType::Dips ? -32.f : 38.f;
 }
 
 bool AGymStation::FillGrips(const ACH_Prisoner* Prisoner, FRYSeatGrips& Out) const
@@ -623,7 +623,7 @@ void AGymStation::StandUp(ACH_Prisoner* Prisoner)
 
 	// Under the bar, at the ends of the parallel bars, beside the bench
 	static const FVector2D BarSpots[] = { { -30.f, 0.f }, { 0.f, 0.f }, { 40.f, 0.f }, { -60.f, 0.f }, { 65.f, 0.f }, { -60.f, 50.f }, { -60.f, -50.f } };
-	static const FVector2D DipsSpots[] = { { 158.f, 0.f }, { -158.f, 0.f }, { 0.f, 92.f }, { 0.f, -92.f }, { 60.f, 92.f }, { 60.f, -92.f }, { 190.f, 0.f } };
+	static const FVector2D DipsSpots[] = { { 158.f, 0.f }, { -158.f, 0.f }, { 0.f, 97.f }, { 0.f, -97.f }, { 60.f, 97.f }, { 60.f, -97.f }, { 190.f, 0.f } };
 	static const FVector2D BenchSpots[] = { { 30.f, 74.f }, { 30.f, -74.f }, { 118.f, 0.f }, { 60.f, 80.f }, { 60.f, -80.f }, { 140.f, 40.f }, { 140.f, -40.f } };
 	const TConstArrayView<FVector2D> Spots = Type == EGymStationType::PullUp ? TConstArrayView<FVector2D>(BarSpots)
 		: Type == EGymStationType::Dips ? TConstArrayView<FVector2D>(DipsSpots) : TConstArrayView<FVector2D>(BenchSpots);

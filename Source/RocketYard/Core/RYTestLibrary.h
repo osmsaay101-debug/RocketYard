@@ -122,6 +122,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static TArray<FVector> PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed = 0.f, float Pitch = 0.f);
 
+	/**
+	 * G-124, pictures in the editor: his own view with a weight of the gym in his hands (Kind 0-10, -1: none) - Charge of a throw, Curl the
+	 * way through a curl - or PunchSeconds after a punch at PunchAt with one fist (0 left, 1 right). Returns where his camera is.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FTransform GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist = -1, FVector PunchAt = FVector::ZeroVector, float PunchSeconds = 0.f);
+
 	/** G-78: a basket with so much corn in it stands there (for pictures) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* PopBasketForTest(UObject* WorldContext, int32 Corn, FVector Where, int32 Level = 1);

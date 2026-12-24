@@ -37,6 +37,9 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Core/RYUseKeys.h"
+#include "AIController.h"
+#include "Camera/CameraComponent.h"
+#include "Player/RYFirstPersonHands.h"
 #include "Props/GymWeight.h"
 #include "Props/SportsBall.h"
 
@@ -476,6 +479,52 @@ void URYTestLibrary::SetToolLevelsForTest(ACH_Prisoner* Prisoner, const TArray<i
 	{
 		Prisoner->GetToolsComponent()->RestoreLevels(Levels); // four or six of them are read as a save from before G-91
 	}
+#endif
+}
+
+FTransform URYTestLibrary::GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist, FVector PunchAt, float PunchSeconds)
+{
+#if WITH_EDITOR
+	UWorld* World = Prisoner ? Prisoner->GetWorld() : nullptr;
+	URYFirstPersonHands* Hands = Prisoner ? Prisoner->GetFirstPersonHands() : nullptr;
+	UCameraComponent* Camera = Prisoner ? Prisoner->FindComponentByClass<UCameraComponent>() : nullptr;
+	if (!World || World->IsGameWorld() || !Hands || !Camera || !Arms)
+	{
+		return FTransform::Identity;
+	}
+	if (!Prisoner->Controller)
+	{
+		Prisoner->Controller = World->SpawnActor<AAIController>(); // not possessed: only the view is needed
+		Prisoner->Controller->SetFlags(RF_Transient);
+	}
+	const FRotator Eyes(Pitch, Prisoner->GetActorRotation().Yaw, 0.f);
+	Prisoner->Controller->SetControlRotation(Eyes);
+	Camera->SetWorldRotation(Eyes);
+	Prisoner->GetMesh()->SetVisibility(false, true);
+	Hands->SetHandMesh(Arms);
+	Hands->SetOnlyOwnerSee(false);
+	AGymWeight* Weight = Kind >= 0 ? AGymWeight::SpawnOne(World, Kind, Prisoner->GetActorTransform()) : nullptr;
+	if (Weight)
+	{
+		Weight->DispatchBeginPlay();
+		Prisoner->GetCarryComponent()->AttachCheckedActor(Weight);
+	}
+	constexpr float Step = 1.f / 60.f;
+	for (float T = -1.f; T < FMath::Max(0.f, PunchSeconds); T += Step)
+	{
+		if (Weight)
+		{
+			Weight->ShowInOwnView(*Prisoner, Charge, Curl);
+		}
+		if (PunchFist >= 0 && T < 0.f && T + Step >= 0.f)
+		{
+			Hands->PlayGesture(ERYHandGesture::Punch, PunchAt, PunchFist);
+		}
+		Hands->UpdateHands(Step, true, nullptr);
+	}
+	return FTransform(Eyes, Camera->GetComponentLocation());
+#else
+	return FTransform::Identity;
 #endif
 }
 

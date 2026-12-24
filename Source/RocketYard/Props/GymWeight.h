@@ -47,6 +47,9 @@ public:
 	bool IsDumbbell() const;
 	ACH_Prisoner* GetHolder() const;
 
+	/** Own view, once a frame before the hands are posed: Charge 0-1 of a throw, Curl 0-1 of the way through one curl (0: none) */
+	void ShowInOwnView(const ACH_Prisoner& Holder, float Charge, float Curl);
+
 	/** G-103, server: the drop key */
 	void DropFrom(ACH_Prisoner* Holder);
 	/** Server: where he looks, harder with Charge (0..1). The caller has checked who and how often */
@@ -141,7 +144,6 @@ private:
 	// Every other machine
 	void FollowServer(float DeltaSeconds);
 	void UpdateVisual();
-	void ShowInOwnView(const ACH_Prisoner& Holder);
 
 	UPROPERTY(Transient)
 	TObjectPtr<UPhysicalMaterial> Iron;
