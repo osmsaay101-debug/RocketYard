@@ -7,7 +7,10 @@
 #   SFX_Card_Deal_01/02      a card sliding off the deck
 #   SFX_Card_Shuffle         riffle, bridge, the deck squared on the table
 #   SFX_Card_Take            the pile swept together
-#   SFX_Card_Pisti           a flat hand with the card hard on the wooden table
+#   SFX_Card_Pisti           a flat hand slams the card on the wooden table: "şaaaak" (G-140); the hit is at 3 ms
+#   SFX_Card_Pisti_Swish     the arm and the card before it, 0.24 s, loudest at its end
+#   SFX_Card_Bury_01/02      Batak: a card pushed face down over the felt (hit at 0.115 s) and pressed with the flat hand
+#   SFX_Card_Bury_Done       the four buried cards squared with two taps and shoved aside
 # A card has no tone of its own: every tick is a bundle of many short, badly tuned rings; every slide is rough noise.
 import math
 import os
@@ -161,28 +164,101 @@ def take():
     return finish(np.tanh(1.6 * unit(mix(.47, layers))), -9.0, 45)
 
 
-def pisti():
-    rng = np.random.default_rng(1001)
-    n = int(.60 * R)
+def burst(rng, lo, hi, tau_ms, attack_ms=.25):
+    """one dry contact: noise between lo and hi Hz that dies at once"""
+    n = int(max(tau_ms * 9e-3, .01) * R)
     k = np.arange(n) / R
-    crack = biquad(biquad(rng.normal(0, 1, n), "hp", 700), "lp", 5200) * np.exp(-k / .0055)          # skin on wood: a dry burst ...
-    whap = biquad(biquad(rng.normal(0, 1, n), "bp", 420, .8), "lp", 1500) * np.exp(-k / .016)        # ... and the air pressed out under the palm
-    modes = ((96, .9, .095), (143, 1.0, .110), (212, .8, .092), (301, .62, .072), (418, .5, .058), (577, .34, .042), (790, .22, .028), (1130, .13, .017), (1610, .08, .011))
-    top = sum(g * np.sin(2 * math.pi * f * k * (1 + .012 * np.exp(-k / .02)) + rng.uniform(0, 6.28)) * np.exp(-k / t) for f, g, t in modes)     # the table top, soon over
-    dry = mix(.60, [(unit(crack), .95, .002), (unit(whap), .85, .0025), (unit(top), .62, .003), (wood("SFX_Step_Wood_01.wav", 1400, .9, .3), .55, .002), (thump(rng, 78, 34), .55, .002),
-                    (tick(rng, 900, 6500, 5.5, 20), .75, 0), (tick(rng, 1400, 5200, 2.6, 12), .16, .019),
-                    (wood("SFX_Step_Wood_04.wav", 900, 1.25, .2), .13, .088), (tick(rng, 350, 1500, 9, 12), .05, .094), (tick(rng, 420, 1700, 8, 12), .03, .141)])     # the legs and what stands on it jump a little
-    room = dry.copy()
-    for ms, g in ((13.1, .10), (19.7, .085), (27.9, .07), (41.3, .05), (58.9, .035), (83.0, .022)):  # the walls of the dormitory
+    return unit(biquad(biquad(rng.normal(0, 1, n), "hp", lo), "lp", hi) * np.exp(-k * 1000 / tau_ms) * np.minimum(k / (attack_ms * 1e-3), 1))
+
+
+def body(rng, modes, dur):
+    """a table top that is struck: a few badly tuned modes inside a band of noise of the same height, so that no single tone stands out"""
+    n = int(dur * R)
+    k = np.arange(n) / R
+    s = sum(g * np.sin(2 * math.pi * f * k + rng.uniform(0, 6.28)) * np.exp(-k / t) for f, g, t in modes)
+    mid = math.exp(sum(math.log(f) * g for f, g, _ in modes) / sum(g for _, g, _ in modes))
+    hum = biquad(biquad(rng.normal(0, 1, n), "bp", mid, .8), "lp", mid * 2.5) * np.exp(-k / (modes[0][2] * .8))
+    return unit((.55 * unit(s) + .75 * unit(hum)) * np.minimum(k / .0008, 1))
+
+
+def pisti():
+    """"şaaaak": the flat hand slams the card on the table. The game starts it when the card is down, so the hit is at 3 ms; the swish before it is SFX_Card_Pisti_Swish."""
+    rng = np.random.default_rng(1401)
+    dur, hit = 1.0, .003
+    # ş: a flat hand is never down all at once: the palm, the fingers, the thumb. Four contacts in 10 ms make it wide; a single one is a click
+    slam = [(burst(rng, 900, 6500, t), g, hit + at) for at, g, t in ((0, 1.0, 5.0), (.0027, .72, 4.2), (.0056, .60, 3.8), (.0098, .42, 5.5))]
+    slam += [(burst(rng, 1500, 4800, 15), 1.15, hit), (burst(rng, 600, 1900, 20), .62, hit + .0006),               # the smack of the skin; the air pressed out under the palm
+             (tick(rng, 1700, 7500, 4.0, 22), .50, hit), (tick(rng, 1500, 6000, 2.6, 14), .20, hit + .017),        # the card, and its corner that comes down last
+             (body(rng, ((131, .8, .050), (168, 1.0, .055), (213, .9, .046), (251, .7, .040), (337, .5, .030), (468, .3, .020)), .34), .64, hit),
+             (thump(rng, 118, 24), .34, hit), (wood("SFX_Step_Wood_01.wav", 1600, .95, .25), .34, hit)]
+    dry = np.tanh(3.2 * unit(mix(dur, slam)))                                                     # dense and loud by soft saturation; the tail stays well under it
+    # aaaa: the air of the slap, noise through the open mouth of an "a" (wide bands at 800, 1300 and 2700 Hz)
+    n = int(.80 * R)
+    air = rng.normal(0, 1, n)
+    vowel = sum(g * unit(biquad(air, "bp", f, q)) for f, q, g in ((800, 1.6, 1.0), (1300, 1.7, .95), (2700, 1.3, .60)))
+    step = R // 85
+    knots = np.arange(0, n + step, step)
+    vowel = unit(biquad(vowel, "lp", 5200)) * np.interp(np.arange(n), knots, .72 + .5 * rng.random(len(knots))) * curve([(0, 0), (.03, .75), (.08, .9), (.19, .85), (.30, .52), (.44, .22), (.62, .08), (.85, .02), (1, 0)], n)
+    out = dry + mix(dur, [(vowel, .31, hit + .006)])
+    # k: the walls. First a cloud of short echoes, then the clap comes back once from the far wall
+    m = int(.55 * R)
+    k = np.arange(m) / R
+    cloud = biquad(rng.normal(0, 1, m) * np.exp(-k / .078) * np.minimum(k / .010, 1), "lp", 3600)
+    out += unit(np.fft.irfft(np.fft.rfft(dry, 2 * len(dry)) * np.fft.rfft(cloud, 2 * len(dry)))[:len(dry)]) * .20
+    back = biquad(biquad(dry, "hp", 350), "lp", 3400)
+    for ms, g in ((104.0, .27), (107.3, .20), (111.9, .13), (190.0, .06), (196.3, .045)):
         d = int(ms * 1e-3 * R)
-        room[d:] += biquad(dry, "lp", 2600)[:-d] * g
-    return finish(np.tanh(1.5 * unit(room)), -3.0, 120)
+        out[d:] += back[:-d] * g
+    return finish(np.tanh(1.3 * unit(out)), -1.0, 180)
+
+
+def pisti_swish():
+    """the arm and the card on the way down: 0.24 s as the card's flight in the game, loudest at the very end, where the slap takes over"""
+    rng = np.random.default_rng(1402)
+    n = int(.24 * R)
+    u = np.arange(n) / n
+    x = rng.normal(0, 1, n)
+    out = np.zeros(n)
+    for f, q in ((380, .9), (760, .9), (1500, .9), (2900, .9)):                                 # the faster, the higher
+        b = biquad(biquad(x, "bp", f, q), "lp", 6000)
+        out += b / b.std() * np.exp(-((np.log2(f) - np.log2(340 * 7 ** (u ** 1.3))) / .85) ** 2)
+    flutter = np.interp(np.arange(n), np.arange(0, n + 700, 700), .8 + .35 * rng.random(len(np.arange(0, n + 700, 700))))     # the sleeve, the card's edge
+    m = np.asarray(biquad(out * flutter * (.03 * np.minimum(u / .1, 1) + .97 * u ** 2.8), "hp", 120), np.float32)
+    return A.normalize(A.fade_out(A.fade_in(m, ms=8), ms=3.5), -12.0)
+
+
+def bury(seed, pitch):
+    """one card pushed face down over the felt, then the flat hand on it: a deep, closed "güm" """
+    rng = np.random.default_rng(seed)
+    d, w = .115, wood("SFX_Step_Wood_04.wav", 700, .85 * pitch, .16)
+    return finish(np.tanh(1.5 * unit(mix(.42, [
+        (slide(rng, d + .02, [(0, .1), (.3, .7), (.75, 1), (.9, .6), (1, 0)], [(0, 1500), (1, 2000)], .45, 130), .125, 0),
+        (body(rng, ((92 * pitch, .8, .050), (124 * pitch, 1.0, .046), (171 * pitch, .8, .036), (229 * pitch, .5, .026), (318 * pitch, .3, .017)), .28), .80, d),
+        (thump(rng, 96 * pitch, 30, 4), .42, d), (w * curve([(0, 1), (.5, .8), (1, 0)], len(w)), .30, d),
+        (burst(rng, 180, 820, 17, 1.5), .55, d),                                                 # the palm on the cloth
+        (burst(rng, 500, 2100, 5, .8), .20, d + .001),                                          # the card gives in under it
+        (slide(rng, .10, [(0, .9), (.3, .4), (1, 0)], [(0, 1700), (1, 1500)], .4), .035, d + .02)]))), -6.0, 60)
+
+
+def bury_done():
+    """the four buried cards squared with two taps and shoved aside over the felt"""
+    rng = np.random.default_rng(1433)
+    layers = []
+    for at, g in ((.006, .80), (.148, 1.0)):
+        for i in range(4):                                                                      # four edges that do not come down together
+            layers.append((tick(rng, 800 * rng.uniform(.9, 1.15), 4200, 3.8, 14), g * (.60 - .09 * i), at + i * rng.uniform(.0016, .0034)))
+        layers += [(body(rng, ((118, 1.0, .030), (163, .9, .026), (232, .5, .018)), .16), g * .62, at), (burst(rng, 200, 900, 10, .8), g * .30, at)]
+        layers.append((slide(rng, .05, [(0, .7), (.4, .5), (1, 0)], [(0, 2300), (1, 1800)], .5), .07, at + .012))
+    layers.append((slide(rng, .30, [(0, .05), (.18, .75), (.45, 1), (.75, .6), (1, 0)], [(0, 1600), (.4, 2000), (1, 1500)], .5, 120), .34, .235))
+    layers.append((biquad(slide(rng, .28, [(0, 0), (.3, 1), (.6, .8), (1, 0)], [(0, 1500), (1, 1500)], .6, 60), "lp", 800), .35, .24))     # the weight of the hand on them
+    return finish(np.tanh(1.3 * unit(mix(.60, layers))), -6.0, 70)
 
 
 SOUNDS = {
     "SFX_Card_Play_01": lambda: play(11, 1.0, 0), "SFX_Card_Play_02": lambda: play(23, .90, .004), "SFX_Card_Play_03": lambda: play(37, 1.12, .002),
     "SFX_Card_Deal_01": lambda: deal(41, 1.0), "SFX_Card_Deal_02": lambda: deal(53, 1.14),
-    "SFX_Card_Shuffle": shuffle, "SFX_Card_Take": take, "SFX_Card_Pisti": pisti,
+    "SFX_Card_Shuffle": shuffle, "SFX_Card_Take": take, "SFX_Card_Pisti": pisti, "SFX_Card_Pisti_Swish": pisti_swish,
+    "SFX_Card_Bury_01": lambda: bury(1431, 1.0), "SFX_Card_Bury_02": lambda: bury(1426, .91), "SFX_Card_Bury_Done": bury_done,
 }
 
 
