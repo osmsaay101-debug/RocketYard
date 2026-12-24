@@ -26,3 +26,9 @@ FTransform RYDormLayout::Dorm()
 {
 	return FTransform(-MeasuredDorm) * Place(TEXT("Dorm"), FTransform(MeasuredDorm));
 }
+
+FVector RYDormLayout::InYard(const FVector& At)
+{
+	// the middle of the wall (Tools/UE5/place_dorm_wall_g70.py), 120 cm further in
+	return FVector(FMath::Clamp(At.X, 8900.0, 13430.0), FMath::Clamp(At.Y, -18430.0, -14240.0), At.Z);
+}

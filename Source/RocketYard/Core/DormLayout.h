@@ -30,4 +30,7 @@ namespace RYDormLayout
 
 	/** From where something at the building was when the fixed positions in the code were measured to where it is now */
 	ROCKETYARD_API FTransform Dorm();
+
+	/** The nearest spot a man can walk on inside the yard's wall: what goes along with the building must not end up in the wall */
+	ROCKETYARD_API FVector InYard(const FVector& At);
 }

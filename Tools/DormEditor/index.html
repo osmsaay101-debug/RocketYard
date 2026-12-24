@@ -154,7 +154,8 @@ function onLand(x, y) {                                               // the gro
   const row = L.z[Math.round((y - L.y) / L.step)], z = row && row[Math.round((x - L.x) / L.step)];
   return z != null && z > 250;
 }
-const route = () => base.route.map(p => p.dorm ? world(at.dorm, ...spin(p.x - base.home.dorm.x, p.y - base.home.dorm.y, -base.home.dorm.turn)) : [p.x, p.y]);   // the guard's way; its points at the building go with it
+const kept = p => [clamp(p[0], base.yard[0] + 100, base.yard[2] - 100), clamp(p[1], base.yard[1] + 100, base.yard[3] - 100)];      // RYDormLayout::InYard
+const route = () => base.route.map(p => p.dorm ? kept(world(at.dorm, ...spin(p.x - base.home.dorm.x, p.y - base.home.dorm.y, -base.home.dorm.turn))) : [p.x, p.y]);   // the guard's way; its points at the building go with it
 const lane = () => route().slice(1).map((b, i) => {                    // as wide as he is
   const a = route()[i], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
   return corners({ x: a[0], y: a[1], turn: Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / Math.PI }, [-30, -30, l + 30, 30]);
