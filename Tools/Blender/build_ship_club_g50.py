@@ -851,7 +851,7 @@ def club():
 
     # ================================================ data
     s.trader((-2.12, 0, DZ), 0, (-2.12, 0, DZ + 0.95), (0.90, 0.90, 1.90))      # the man only: the drinks on the counter have their own [E]
-    s.light("dance", (2.0, 0.0, DZ + 2.35), "#FF4FB0", 2400, 800)
+    s.light("dance", (1.2, 0.0, DZ + 2.94), "#FF4FB0", 3200, 800)          # not over the podium: it burned the dancer's face
     s.light("bar", (-0.95, 0, DZ + 2.4), "#B070FF", 1300, 480)
     s.light("lounge", (0.2, 0, UZ + 2.05), "#70A0FF", 1500, 750)
     g = [(1.72, 6.8), (1.72, 2.35)]

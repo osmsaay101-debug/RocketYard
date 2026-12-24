@@ -1,7 +1,8 @@
 """G-100: the show on the club ship at its berth: pictures and drawing time, without opening the game. Nothing is saved.
 Everything AClubStage puts aboard is put where DT_ShipFits (Club.json) says.
 
-  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [time=1] [who=Dancer,Dayi]"
+  UnrealEditor-Cmd RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="<this file> [out=<folder>] [time=1] [who=Dancer,Dayi] [without=sitters,show]"
+  without=show: no lights, notes, glasses; with who=None the ship as it was, to see what the show costs
 """
 import json
 import math
@@ -125,20 +126,20 @@ body(load(CH + "/SK_Trader_Club"), load(CH + "/Anim_Trader_Club_Idle"), t["feet"
 
 podium = J["stage_path"][0]
 COLORS = {"Dancer": [(1, .68, .7), (1, .82, .58), (.75, .6, 1)], "Dayi": [(.7, 1, .55), (1, .72, .38), (.4, .85, 1)]}
-spots = []
-for q in J.get("stage_lights", [])[:3]:
+spots, without = [], opt.get("without", "").split(",")
+for q in J.get("stage_lights", [])[:0 if "show" in without else 3]:
     e, w = P(q["at"]), P([podium[0], podium[1], podium[2] + 95])
     a = A.spawn_actor_from_class(unreal.SpotLight, e, unreal.MathLibrary.find_look_at_rotation(e, w))
     k = a.get_component_by_class(unreal.SpotLightComponent)
     k.set_mobility(unreal.ComponentMobility.MOVABLE)
-    k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(opt.get("lumens", 24)) * 0.85, attenuation_radius=650.0, cast_shadows=False, inner_cone_angle=16.0, outer_cone_angle=27.0))
+    k.set_editor_properties(dict(intensity_units=unreal.LightUnits.LUMENS, intensity=float(opt.get("lumens", 14)) * 0.85, attenuation_radius=650.0, cast_shadows=False, inner_cone_angle=16.0, outer_cone_angle=27.0))
     spots.append(k)
 random.seed(4)
 bill = load(CLUB + "/SM_Club_Bill")
-for i in range(30 if bill else 0):
+for i in range(30 if bill and "show" not in without else 0):
     f, r = math.sqrt(random.uniform(.03, 1)) * (J["stage"]["radius"] - 14), random.uniform(0, math.tau)
     thing(bill, [podium[0] + f * math.cos(r), podium[1] + f * math.sin(r), podium[2] + random.uniform(.8, 2.2)], rot=R(random.uniform(-7, 7), random.uniform(-7, 7), random.uniform(0, 360)))
-for q in J["drinks"]:
+for q in [] if "show" in without else J["drinks"]:
     g = load("%s/SM_Club_Drink_%s" % (CLUB, q["kind"]))
     if g:
         thing(g, q["at"], q["yaw"])
@@ -150,7 +151,7 @@ looks = json.load(open(old.ROOT + "Tools/UE5/looks_g50.json", encoding="utf8"))
 clothes = [load("%s/SK_%s" % (q.get("folder", CH), q["body"])) for n, q in looks.items() if n.startswith("Prisoner")]
 seats = sorted(J["seats"], key=lambda s: abs(s["at"][2] - podium[2]) * 5 + math.hypot(s["at"][0] - podium[0], s["at"][1] - podium[1]))
 sofas, stools = [s for s in seats if s["pose"] != "Bar"][:3], [s for s in seats if s["pose"] == "Bar"][:2]
-for i, s in enumerate(sofas + stools):
+for i, s in enumerate([] if "sitters" in without else sofas + stools):
     clip = load("%s/Anim_Prisoner_V3_Sit_%s" % (RIG, "Bar" if s["pose"] == "Bar" else "Sofa"))
     body(clothes[i % len(clothes)], clip, s["at"], s["yaw"], 0.7 * i)
 
@@ -162,7 +163,11 @@ def eye_of(s):
 
 
 log("seats %d (%d stools), podium %s" % (len(seats), len([s for s in seats if s["pose"] == "Bar"]), podium))
+y = math.radians(J["stage"].get("yaw", 180))
+ROOM = (P([podium[0] + 300 * math.cos(y), podium[1] + 300 * math.sin(y) - 170, podium[2] + 150]), P([podium[0], podium[1], podium[2] + 70]), 85, True)
 for who in opt.get("who", "Dancer,Dayi").split(","):
+    if who not in COLORS:
+        continue
     for k, col in zip(spots, COLORS[who]):
         k.set_light_color(unreal.LinearColor(*col))
     mesh, clip = load("%s/SK_Club_%s" % (CH, who)), load("%s/Anim_Club_%s_Dance" % (CH, who))
@@ -175,8 +180,7 @@ for who in opt.get("who", "Dancer,Dayi").split(","):
         e = [podium[0] + 300 * math.cos(front), podium[1] + 300 * math.sin(front), podium[2] + 95]
         shoot("%s_stage_%d" % (who.lower(), i), P(e), P([podium[0], podium[1], podium[2] + 85]), 55, i == 0)
         if i == 0:
-            y = math.radians(J["stage"].get("yaw", 180))
-            shoot("%s_room" % who.lower(), P([podium[0] + 300 * math.cos(y), podium[1] + 300 * math.sin(y) - 170, podium[2] + 150]), P([podium[0], podium[1], podium[2] + 70]), 85, True)
+            shoot("%s_room" % who.lower(), *ROOM)
         A.destroy_actor(b)
     # the closest look, for the face
     b = body(mesh, clip, podium, J["stage"].get("yaw", 180), 4.1)
@@ -196,5 +200,6 @@ for who in opt.get("who", "Dancer,Dayi").split(","):
             shoot("drinks_%d" % (i // 2), P([h[0] + side * 48, h[1], h[2] + 26]), P([h[0], h[1], h[2] + 7]), 62)
     A.destroy_actor(b)
 if "time" in opt:
+    shoot("room", *ROOM)                                                 # nobody on the podium
     shoot("pier", P((900, 1300, 420)), P((-60, 0, 230)), 70, True)
     shoot("deck", P((172, 60, 480)), P((-300, 0, 260)), 85, True)

@@ -3059,11 +3059,22 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Ayarlı bir süre para atılmazsa kadın gider, yerine çirkin bir dayı dans eder. Süreyi ve sahnedekini sunucu tutar; sonradan katılan doğru görür. Yeterince para toplanınca kadın geri gelir.
     5. Müzik, ışık ve küçük tepkilerle gemi bitmiş görünür.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Otomatik testler: para düşmesi, sahne değişimi ve dönüşü, tek kişilik koltuk, içecek alma ve içme, uzaktan ve art arda istek reddi.
-    - [ ] Bütün `RocketYard.*` testleri geçiyor.
-    - [ ] Yeni modellerin Unreal resimlerine bakıldı; kare süresine yükü ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Otomatik testler: para düşmesi, sahne değişimi ve dönüşü, tek kişilik koltuk, içecek alma ve içme, uzaktan ve art arda istek reddi.
+    - [x] Bütün `RocketYard.*` testleri geçiyor.
+    - [x] Yeni modellerin Unreal resimlerine bakıldı; kare süresine yükü ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Müzik ve sesleri kimse dinlemedi; yalnız uzunluk ve ses düzeyleri ölçüldü. Kurallar ekransız testte, görünüş oyunun kendi koduyla çizilen resimlerde denendi.
+  - **Nasıl:** Dansöze bakıp `[E]` ile 10 para atılır. Para oyuncunun kendi cebinden sunucuda düşer, üç banknot herkesin ekranında uçar ve sahnede kalır, dansöz teşekkür eder. Gemide biri varken 75 sn hiç para atılmazsa dansöz önce sıkılır (45. saniyede), sonra kızıp perdenin arkasına gider ve sahneye dayı çıkar. Dayı'ya toplam 60 para atılınca dansöz geri gelir; herkesin attığı birlikte sayılır, kalan tutar ekranda yazar.
+  - **Oturma:** İki katta 33 yer (31 koltuk, 2 bar taburesi), her yerde tek kişi. Otururken para atılır ve içilir. Kalkınca boş zemine çıkılır.
+  - **Bar:** Soda 8, Şalgam 6, Ayran 5, Limonata 7 para. İçecek elde durur, `[Sol Tık]` ile yudumlanır ve enerji verir; hasar yok. Alkol görünen şişe, model ve yazılar kalktı.
+  - **Sunucu:** Para, süre, sahnedeki kişi, koltuk ve bardak sunucuda. Sahne tek bir çoğaltılan kayıttan ve sunucu saatinden oynatılır; sonradan katılan aynı anı görür. İstekler sahiplik, mesafe, görüş ve bekleme süresiyle süzülür.
+  - **Ayarlar:** süreler ve tutarlar `AClubStage` içinde (`PatienceSeconds`, `BoredAfter`, `TossCost`, `ReturnCost`, `TossRange`, `StageLumens`), içecekler `Content/Data/DT_ClubDrinks.csv`, yerler `SourceArt/Art/Ships/G50/Club.json`.
+  - **Kare süresi** (iskeledeki gemi, aynı üç kamera, önce / sonra): iskele 4,71 / 4,68 ms, deniz 5,54 / 5,58 ms, güverte 3,89 / 3,87 ms (ikişer ölçümün en iyisi). Dansöz, üç sahne ışığı, 30 banknot ve dört bardak salonda 0,03, iskelede 0,2, güvertede 0,3 ms ekliyor. Sahne ışıklarının parlaklığı ve bir lambanın yeri bu ölçümden sonra değişti, ışık sayısı aynı kaldı.
+  - **Bilinen zayıf yerler:** Dansöz ve dayının yüz kemikleri yok, ifadeleri değişmiyor. Saç ve şal dönüşlerde sallanmıyor. Eller belde ya da yüze yakınken yer yer değiyor. Koşarken bardak 24-32 derece öne eğiliyor. Arka güvertedeki buzdolabı ve kasalarda uzun boyunlu şalgam ve limonata şişeleri duruyor.
+  - **Yan düzeltmeler:** `UseKeys` ve `QuotaSurplus` testleri dünyayı kapatmadan siliyordu, bütün testler tek seferde çalışınca Water eklentisinde çöküyordu; düzeltildi. Geminin pembe lambası sahnenin tam üstündeydi ve dansçıları beyaza yakıyordu; salonun ortasına, tavana alındı. `COMP_ChainSaw` ve `DailyCave` içindeki iki yerel ad, birleşik derlemede çakıştığı için değişti; davranış aynı.
+  - **Yeniden üretme:** modeller `Tools/Blender/build_dancer_g100.py`, `build_dayi_g100.py`, `build_ship_club_g50.py`, bardaklar ve banknot `build_club_props_g100.py`, klipler `build_club_anims_g100.py`, sesler `generate_club_sounds_g100.py`; içe aktarma `Tools/UE5/import_club_g100.py`, `import_club_clips_sounds_g100.py`, `import_club_table_g100.py`. Gösterinin resimleri: `RocketYard.ClubStage` testi `-RenderOffScreen -RYClubPictures=<klasör>` ile.
+  - Resim: `docs/img/g100/gemi.jpg`
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
