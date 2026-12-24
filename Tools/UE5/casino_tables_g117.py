@@ -3,6 +3,7 @@ G-117: the casino ship with one dice table and a blackjack table for eight, and 
 
   import            SM_Boat_Casino and SM_Boat_Casino_Games (build_ship_casino_g50.py), DT_CasinoGames, DT_ShipFits
   look out=C:/..    pictures of the blackjack table at night with cards on it; nothing is saved
+                    paper=0.6,0.3: these brightnesses of the cards, place after place; only=own,house: these views only
                     old=1: the table before G-117; needs the old M_PlayingCard and SM_Boat_Casino_Games in Content/_old_g117
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/casino_tables_g117.py import"
@@ -113,7 +114,7 @@ def look(out):
         m = k.create_dynamic_material_instance(0, paper)
         m.set_scalar_parameter_value("CardId", 255.0 if turned else float(number))
         m.set_scalar_parameter_value("Highlight", glow)
-        if "paper" in opt:                                                         # paper=0.3,0.4..: another brightness at every place
+        if "paper" in opt:
             m.set_scalar_parameter_value("Brightness", papers[len(made) % len(papers)])
     angles = (-54, -18, 18, 54) if before else (-79, -53, -31, -10, 10, 31, 53, 79)
     hands = ((0, 12), (16, 34, 41), (22, 48), (9, 30, 13), (27, 5), (36, 49), (44, 2, 20), (51, 7))
@@ -131,6 +132,8 @@ def look(out):
     put(house, (0, 3.9 * size, 0.2), 0, 0, 0.0, True)
 
     def shoot(name, eye, at, fov):
+        if "only" in opt and name.split("_", 1)[1] not in opt["only"].split(","):
+            return
         cap.set_actor_location_and_rotation(eye, unreal.MathLibrary.find_look_at_rotation(eye, at), False, False)
         c.fov_angle = fov
         for _ in range(30):
