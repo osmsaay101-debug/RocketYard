@@ -4,6 +4,7 @@
 #include "AI_And_Events/DockNpc.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
+#include "Components/PointLightComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
