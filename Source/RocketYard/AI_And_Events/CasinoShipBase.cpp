@@ -7,10 +7,9 @@
 
 namespace
 {
-	// the dealer's feet on the casino deck, in the hull's space
+	// the dice dealer's feet on the casino deck, in the hull's space
 	const FTransform DealerOnDeck[ACasinoShipBase::NumDiceTables] = {
 		FTransform(FRotator(0.f, 90.f, 0.f), FVector(21.88f, -81.25f, 50.94f)),
-		FTransform(FRotator(0.f, -90.f, 0.f), FVector(-47.81f, 81.25f, 50.94f)),
 	};
 }
 

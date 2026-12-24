@@ -16,15 +16,21 @@
 
 namespace RYBlackjack
 {
-	// In the croupier's space (SM_Boat_Casino_Games is built with the same numbers)
+	// In the croupier's space (SM_Boat_Casino_Games is built with the same numbers: blackjack_table in build_ship_casino_g50.py)
 	constexpr float Felt = 95.f;
-	constexpr float EdgeX = 27.f;
+	/** The eight places on their arc, in degrees: the players stand 72 to 75 cm apart, 38 cm off the rim */
+	constexpr float PlaceDegrees[] = { -79.f, -53.f, -31.f, -10.f, 10.f, 31.f, 53.f, 79.f };
+	static_assert(UE_ARRAY_COUNT(PlaceDegrees) == ABlackjackTable::NumPlaces);
+	/** Larger than the cards of Pişti: the house's hand is up to two metres away */
+	constexpr float CardScale = 1.3f;
 	const FVector ShoePlace(42.f, -62.f, Felt + 6.f);
 	const FVector DiscardPlace(42.f, 62.f, Felt + 2.f);
 	const FVector BankPlace(33.f, 0.f, Felt + 1.f);
 
 	constexpr float CardThick = 0.05f;
 	constexpr double DealGap = 0.42, HouseGap = 0.85, MoveGap = 0.40;
+	/** Once round a full table, the house included */
+	constexpr double DealRound = 2.5;
 	constexpr float CardSeconds = 0.34f;
 	constexpr double ResultTime = 4.8;
 	constexpr double PayStart = 0.9, PayEnd = 1.3, HomeStart = 2.8, HomeEnd = 3.3;
@@ -36,7 +42,7 @@ namespace RYBlackjack
 
 	float PlaceAngle(int32 Place)
 	{
-		return FMath::DegreesToRadians(-54.f + 36.f * Place);
+		return FMath::DegreesToRadians(PlaceDegrees[Place]);
 	}
 
 	FString ValueText(const TArray<uint8>& Cards)
@@ -50,7 +56,9 @@ namespace RYBlackjack
 ABlackjackTable::ABlackjackTable()
 {
 	PlayRange = 330.f;
-	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(66.f, 0.f, 56.f), FVector(52.f, 100.f, 54.f));
+	InteractBox = FDockNpc::CreateInteractBox(this, RootComponent, FVector(76.f, 0.f, 56.f), FVector(60.f, 178.f, 54.f));
+	TableLight->SetRelativeLocation(FVector(80.f, 0.f, 205.f));
+	TableLight->SetIntensity(420.f); // the table is three and a half metres wide
 
 	CardMesh = CreateDefaultSubobject<UInstancedStaticMeshComponent>(TEXT("Cards"));
 	CardMesh->SetupAttachment(RootComponent);
@@ -95,6 +103,22 @@ void ABlackjackTable::BeginPlay()
 int32 ABlackjackTable::PlaceOf(const ACH_Prisoner* Prisoner) const
 {
 	return Prisoner ? Shown.Places.IndexOfByPredicate([Prisoner](const FBlackjackPlace& P) { return P.Who == Prisoner; }) : INDEX_NONE;
+}
+
+int32 ABlackjackTable::NumStakes() const
+{
+	int32 Num = 0;
+	for (const FBlackjackPlace& Place : Shown.Places)
+	{
+		Num += Place.Bet > 0 ? 1 : 0;
+	}
+	return Num;
+}
+
+float ABlackjackTable::TurnSeconds() const
+{
+	const FCasinoRulesRow& Law = Rules();
+	return FMath::Min(Law.BlackjackTurnSeconds, Law.BlackjackRoundSeconds / FMath::Max(1, NumStakes()));
 }
 
 FText ABlackjackTable::GetInteractPrompt_Implementation() const
@@ -191,6 +215,13 @@ void ABlackjackTable::ServerStakesChanged(bool bFirst)
 	Publish();
 }
 
+void ABlackjackTable::ServerSetClock(int32 TurnBefore)
+{
+	// Another card in the same turn gives only a little more time: seven others are waiting
+	const bool bSameTurn = TurnBefore != INDEX_NONE && Game.GetStage() == FRYBlackjack::EStage::Players && Game.GetTurn() == TurnBefore;
+	Shown.PhaseEnd = bSameTurn ? FMath::Max(Shown.PhaseEnd, NextStep + 0.5 * TurnSeconds()) : NextStep + TurnSeconds();
+}
+
 void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choice)
 {
 	ACH_Prisoner* Prisoner = GetPrisoner(PC);
@@ -260,7 +291,7 @@ void ABlackjackTable::TactileServerChoice(APC_PrisonerController* PC, int32 Choi
 	if (bDone)
 	{
 		NextStep = Now + RYBlackjack::MoveGap;
-		Shown.PhaseEnd = NextStep + Law.BlackjackTurnSeconds;
+		ServerSetClock(Mine);
 		Publish();
 	}
 }
@@ -281,7 +312,8 @@ void ABlackjackTable::ServerStart()
 	++Shown.Round;
 	Shown.Phase = EBlackjackPhase::Play;
 	Shown.PhaseEnd = 0.0;
-	NextStep = ServerNow() + 0.9; // the shuffle
+	Shown.bShuffled = Game.WasShuffled();
+	NextStep = ServerNow() + (Shown.bShuffled ? 0.9 : 0.2);
 	Publish();
 }
 
@@ -355,15 +387,15 @@ void ABlackjackTable::ServerTick()
 			{
 				Game.Stand(Turn);
 				NextStep = Now + RYBlackjack::MoveGap;
-				Shown.PhaseEnd = NextStep + Rules().BlackjackTurnSeconds;
+				ServerSetClock(Turn);
 				Publish();
 			}
 			break;
 		}
 		if (Game.Step())
 		{
-			NextStep = Now + (Game.GetStage() == EStage::House ? RYBlackjack::HouseGap : RYBlackjack::DealGap);
-			Shown.PhaseEnd = NextStep + Rules().BlackjackTurnSeconds;
+			NextStep = Now + (Game.GetStage() == EStage::House ? RYBlackjack::HouseGap : FMath::Min(RYBlackjack::DealGap, RYBlackjack::DealRound / (NumStakes() + 1)));
+			ServerSetClock(INDEX_NONE);
 			Publish();
 		}
 		else if (Game.GetStage() == EStage::Done)
@@ -395,7 +427,7 @@ void ABlackjackTable::ServerTick()
 FVector ABlackjackTable::StakePlace(int32 Place)
 {
 	const float A = RYBlackjack::PlaceAngle(Place);
-	return FVector(RYBlackjack::EdgeX + 62.f * FMath::Cos(A), 80.f * FMath::Sin(A), RYBlackjack::Felt + 0.1f);
+	return FVector(26.f + 87.f * FMath::Cos(A), 154.f * FMath::Sin(A), RYBlackjack::Felt + 0.1f);
 }
 
 FTransform ABlackjackTable::PlaceFrame(int32 Place)
@@ -406,8 +438,8 @@ FTransform ABlackjackTable::PlaceFrame(int32 Place)
 		return FTransform(FRotator(0.f, 180.f, 0.f), FVector(45.f, 0.f, RYBlackjack::Felt));
 	}
 	const float A = RYBlackjack::PlaceAngle(Place);
-	const FVector Out = FVector(62.f * FMath::Cos(A), 80.f * FMath::Sin(A), 0.f).GetSafeNormal();
-	return FTransform((-Out).Rotation(), FVector(RYBlackjack::EdgeX + 38.f * FMath::Cos(A), 52.f * FMath::Sin(A), RYBlackjack::Felt));
+	const FVector Out(FMath::Cos(A), FMath::Sin(A), 0.f);
+	return FTransform((-Out).Rotation(), FVector(32.f + 57.f * FMath::Cos(A), 130.f * FMath::Sin(A), RYBlackjack::Felt));
 }
 
 FVector ABlackjackTable::GetStakeSpot(int32 Place) const
@@ -418,9 +450,9 @@ FVector ABlackjackTable::GetStakeSpot(int32 Place) const
 FTransform ABlackjackTable::HomeOf(int32 Place, int32 Index, int32 Num, bool bClosed) const
 {
 	// The next card lies on the last one, a little to the right: every corner with its number stays free
-	const float Step = Place == HousePlace ? FMath::Min(7.2f, 30.f / FMath::Max(1, Num)) : FMath::Min(2.6f, 13.f / FMath::Max(1, Num));
-	const FVector At(0.f, (Index - 0.5f * (Num - 1)) * Step, 0.05f + Index * 0.055f + (bClosed ? RYBlackjack::CardThick : 0.f));
-	return FTransform(bClosed ? FQuat(FVector::ForwardVector, UE_PI) : FQuat::Identity, At) * PlaceFrame(Place);
+	const float Step = Place == HousePlace ? FMath::Min(10.2f, 40.f / FMath::Max(1, Num)) : FMath::Min(3.4f, 17.f / FMath::Max(1, Num));
+	const FVector At(0.f, (Index - 0.5f * (Num - 1)) * Step, 0.05f + Index * 0.07f + (bClosed ? RYBlackjack::CardThick * RYBlackjack::CardScale : 0.f));
+	return FTransform(bClosed ? FQuat(FVector::ForwardVector, UE_PI) : FQuat::Identity, At, FVector(RYBlackjack::CardScale)) * PlaceFrame(Place);
 }
 
 void ABlackjackTable::OnRep_Shown()
@@ -443,7 +475,7 @@ void ABlackjackTable::OnRep_Shown()
 	{
 		SeenPhase = Shown.Phase;
 		SoundStep = 0;
-		if (Shown.Phase == EBlackjackPhase::Play)
+		if (Shown.Phase == EBlackjackPhase::Play && Shown.bShuffled)
 		{
 			PlayAt(ShuffleSound, ERYProcSfx::Rustle, RYBlackjack::ShoePlace, 0.7f, 1.15f);
 		}
@@ -534,7 +566,7 @@ bool ABlackjackTable::DrawCards()
 	};
 	for (int32 p = 0; p <= NumPlaces; ++p)
 	{
-		const float Glow = p == Shown.Turn ? 0.22f + 0.12f * FMath::Sin(Now * 4.0) : 0.f;
+		const float Glow = p == Shown.Turn ? 0.7f + 0.3f * FMath::Sin(Now * 4.0) : 0.f;
 		for (int32 i = 0; i < Lying[p].Num(); ++i)
 		{
 			Put(Lying[p][i], HomeOf(p, i, Lying[p].Num(), Lying[p][i].Id == RYPisti::Closed), Glow);
@@ -544,7 +576,7 @@ bool ABlackjackTable::DrawCards()
 	for (FLyingCard& Card : Leaving)
 	{
 		Card.bHeard = true;
-		Put(Card, FTransform(FQuat(FVector::ForwardVector, UE_PI), RYBlackjack::DiscardPlace), 0.f);
+		Put(Card, FTransform(FQuat(FVector::ForwardVector, UE_PI), RYBlackjack::DiscardPlace, FVector(RYBlackjack::CardScale)), 0.f);
 	}
 	while (At.Num() < MaxCards)
 	{
@@ -731,7 +763,7 @@ bool ABlackjackTable::TactileHudState(const ACH_Prisoner* Local, FRYTactileHudSt
 		Out.StatusTone = bMyTurn || State == ERYBlackjackHand::Blackjack ? ERYTactileHudTone::Good : State == ERYBlackjackHand::Bust ? ERYTactileHudTone::Bad : ERYTactileHudTone::Neutral;
 		if (bMyTurn)
 		{
-			AddClock(Rules().BlackjackTurnSeconds);
+			AddClock(TurnSeconds());
 		}
 	}
 	else if (Place.Bet > 0)

@@ -94,7 +94,8 @@ bool FRYCasinoBlackjackTest::RunTest(const FString& Parameters)
 	bool bSoft = false;
 	TestTrue(TEXT("aces"), RYCasino::HandValue({ Make(0, 0), Make(1, 0) }, &bSoft) == 12 && bSoft && RYCasino::HandValue({ Make(0, 0), Make(1, 12), Make(2, 5) }, &bSoft) == 17 && !bSoft);
 
-	const int32 One[4] = { 0, 20, 0, 0 };
+	constexpr int32 NumHands = FRYBlackjack::NumHands;
+	const int32 One[NumHands] = { 0, 20 };
 	FRYBlackjack G;
 	// player ace king, house nine seven
 	TestTrue(TEXT("starts"), G.StartWith(One, DeckOf({ Make(0, 0), Make(1, 8), Make(0, 12), Make(1, 6) })));
@@ -118,38 +119,62 @@ bool FRYCasinoBlackjackTest::RunTest(const FString& Parameters)
 	Run(G);
 	TestEqual(TEXT("and twice the win"), G.GetReturn(1), 80);
 	// everybody bust: the house shows its card and draws nothing
-	const int32 Two[4] = { 10, 0, 0, 10 };
+	const int32 Two[NumHands] = { 10, 0, 0, 0, 0, 0, 0, 10 };
 	G.StartWith(Two, DeckOf({ Make(0, 9), Make(1, 9), Make(2, 9), Make(0, 5), Make(1, 5), Make(2, 1), Make(3, 9), Make(3, 12) }));
 	Run(G);
-	TestTrue(TEXT("one after the other"), G.GetTurn() == 0 && G.Hit(0) && G.GetState(0) == ERYBlackjackHand::Bust && G.GetTurn() == 3 && G.Hit(3) && G.GetStage() == EStage::House);
+	TestTrue(TEXT("one after the other"), G.GetTurn() == 0 && G.Hit(0) && G.GetState(0) == ERYBlackjackHand::Bust && G.GetTurn() == 7 && G.Hit(7) && G.GetStage() == EStage::House);
 	Run(G);
-	TestTrue(TEXT("no card for a won round"), G.GetHouse().Num() == 2 && !G.IsHoleClosed() && G.GetReturn(0) == 0 && G.GetReturn(3) == 0);
+	TestTrue(TEXT("no card for a won round"), G.GetHouse().Num() == 2 && !G.IsHoleClosed() && G.GetReturn(0) == 0 && G.GetReturn(7) == 0);
 
-	// Many rounds with a plain player (stands on 17 like the house): the house wins a little
+	// Many rounds at a full table: seven plain players (stand on 17 like the house) and one who asks for cards until he has 21 or more
 	FRandomStream Random(99);
 	int64 In = 0, Out = 0;
-	for (int32 i = 0; i < 40000; ++i)
+	int32 Shuffles = 0, MostCards = 0, FewestLeft = MAX_int32;
+	G = FRYBlackjack();
+	for (int32 i = 0; i < 20000; ++i)
 	{
-		const int32 All[4] = { 10, 10, 10, 10 };
+		const int32 All[NumHands] = { 10, 10, 10, 10, 10, 10, 10, 10 };
+		const int32 LeftBefore = G.GetLeftInShoe();
 		G.Start(All, [&Random] { return Random.GetUnsignedInt(); });
+		Shuffles += G.WasShuffled() ? 1 : 0;
+		if (G.GetLeftInShoe() != (G.WasShuffled() ? FRYBlackjack::NumDecks * RYPisti::NumCards : LeftBefore) || G.WasShuffled() != (LeftBefore < FRYBlackjack::MinShoe))
+		{
+			AddError(FString::Printf(TEXT("round %d: the shoe had %d cards, now %d"), i, LeftBefore, G.GetLeftInShoe()));
+			return false;
+		}
+		const int32 LeftAtStart = G.GetLeftInShoe();
 		Run(G);
 		int32 Guard = 0;
-		while (G.GetStage() == EStage::Players && ++Guard < 100)
+		while (G.GetStage() == EStage::Players && ++Guard < 200)
 		{
 			const int32 Me = G.GetTurn();
-			RYCasino::HandValue(G.GetCards(Me)) < 17 ? G.Hit(Me) : G.Stand(Me);
+			Me == NumHands - 1 || RYCasino::HandValue(G.GetCards(Me)) < 17 ? G.Hit(Me) : G.Stand(Me);
 		}
 		Run(G);
+		int32 OnTable = G.GetHouse().Num();
+		for (int32 h = 0; h < NumHands; ++h)
+		{
+			OnTable += G.GetCards(h).Num();
+		}
+		MostCards = FMath::Max(MostCards, OnTable);
+		FewestLeft = FMath::Min(FewestLeft, G.GetLeftInShoe());
+		if (OnTable != LeftAtStart - G.GetLeftInShoe())
+		{
+			AddError(FString::Printf(TEXT("round %d: %d cards on the table, %d taken out of the shoe"), i, OnTable, LeftAtStart - G.GetLeftInShoe()));
+			return false;
+		}
 		if (!TestTrue(TEXT("every round comes to its end"), G.GetStage() == EStage::Done))
 		{
 			return false;
 		}
-		for (int32 h = 0; h < 4; ++h)
+		for (int32 h = 0; h < NumHands - 1; ++h)
 		{
 			In += 10;
 			Out += G.GetReturn(h);
 		}
 	}
+	TestTrue(FString::Printf(TEXT("the shoe never runs dry: %d cards at least, at most %d on the table, %d shuffles"), FewestLeft, MostCards, Shuffles),
+		FewestLeft >= FRYBlackjack::MinShoe - 76 && MostCards <= 76 && Shuffles > 2000 && Shuffles < 20000);
 	const float Back = static_cast<float>(Out) / In;
 	TestTrue(FString::Printf(TEXT("%.1f %% of the stakes come back to a plain player"), Back * 100.f), Back > 0.90f && Back < 0.98f);
 	return true;

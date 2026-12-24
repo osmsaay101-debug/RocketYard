@@ -208,12 +208,17 @@ namespace RYCasino
 
 bool FRYBlackjack::Start(const int32 (&InBets)[NumHands], TFunctionRef<uint32()> Random)
 {
-	TArray<uint8> Cards;
-	for (uint8 i = 0; i < RYPisti::NumCards; ++i)
+	TArray<uint8> Cards = MoveTemp(Shoe);
+	const bool bNew = Cards.Num() < MinShoe;
+	if (bNew)
 	{
-		Cards.Add(i);
+		Cards.Reset(NumDecks * RYPisti::NumCards);
+		for (int32 i = 0; i < NumDecks * RYPisti::NumCards; ++i)
+		{
+			Cards.Add(static_cast<uint8>(i % RYPisti::NumCards));
+		}
 	}
-	for (int32 i = Cards.Num() - 1; i > 0; --i)
+	for (int32 i = bNew ? Cards.Num() - 1 : 0; i > 0; --i)
 	{
 		// Without the small lean towards the low cards that a plain % would have
 		const uint32 Range = static_cast<uint32>(i + 1), Limit = MAX_uint32 - MAX_uint32 % Range;
@@ -224,12 +229,15 @@ bool FRYBlackjack::Start(const int32 (&InBets)[NumHands], TFunctionRef<uint32()>
 		}
 		Cards.Swap(i, static_cast<int32>(Bits % Range));
 	}
-	return StartWith(InBets, Cards);
+	const bool bStarted = StartWith(InBets, Cards);
+	bShuffled = bNew;
+	return bStarted;
 }
 
-bool FRYBlackjack::StartWith(const int32 (&InBets)[NumHands], const TArray<uint8>& InDeck)
+bool FRYBlackjack::StartWith(const int32 (&InBets)[NumHands], const TArray<uint8>& InShoe)
 {
 	*this = FRYBlackjack();
+	Shoe = InShoe;
 	bool bAny = false;
 	for (int32 i = 0; i < NumHands; ++i)
 	{
@@ -237,12 +245,10 @@ bool FRYBlackjack::StartWith(const int32 (&InBets)[NumHands], const TArray<uint8
 		States[i] = Bets[i] > 0 ? ERYBlackjackHand::Playing : ERYBlackjackHand::Out;
 		bAny |= Bets[i] > 0;
 	}
-	if (!bAny || InDeck.Num() != RYPisti::NumCards)
+	if (!bAny || Shoe.Num() < RYPisti::NumCards)
 	{
-		*this = FRYBlackjack();
-		return false;
+		return false; // Idle: nobody can move
 	}
-	Deck = InDeck;
 	Stage = EStage::Dealing;
 	return true;
 }
