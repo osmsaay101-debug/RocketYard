@@ -11,6 +11,7 @@
 #include "TimerManager.h"
 #include "Misc/OutputDeviceNull.h"
 #include "Blueprint/UserWidget.h"
+#include "Components/Button.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/PirateBoatBase.h"
@@ -37,6 +38,22 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Core/RYUseKeys.h"
 #include "Props/SportsBall.h"
+
+void URYTestLibrary::ClickLater(UButton* Button)
+{
+#if !UE_BUILD_SHIPPING
+	if (UWorld* World = Button ? Button->GetWorld() : nullptr)
+	{
+		RunLater(World, 0.f, [Weak = TWeakObjectPtr<UButton>(Button)]()
+		{
+			if (UButton* Clicked = Weak.Get())
+			{
+				Clicked->OnClicked.Broadcast();
+			}
+		});
+	}
+#endif
+}
 
 void URYTestLibrary::PressKeyOn(UUserWidget* Target, FName KeyName)
 {

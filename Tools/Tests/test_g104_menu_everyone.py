@@ -1,16 +1,14 @@
 # G-104 - the F10 menu belongs to every player, not only the host.
-#   The guest opens it and clicks its buttons: the clicks go over the network (CallLater), the server gives the result to
+#   The guest opens it and clicks its buttons: the clicks go over the network (ClickLater), the server gives the result to
 #   the guest's own prisoner and the host's stays as he was. Requests one after another are thinned out, and the K2_*
 #   console commands stay with the host (F1-07). The rocket button: test_g16_admin_rocket.
-import os, re, sys, unreal
+import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
 G = unreal.GameplayStatics
 MODE = unreal.AdminGameMode
 S = {"climb": False}
-# the clicks in the order the panel ties its buttons (WBP_AdminPanel.cpp, NativeConstruct)
-CLICKS = ["mode0", "mode1", "mode2"] + ["cheat%d" % i for i in range(6)] + ["action%d" % i for i in range(6)] + ["close"]
 
 
 def panel(k):
@@ -33,17 +31,11 @@ def coins(k):
 
 def click(what):
     """The guest clicks a button of his menu, outside the script guard: what it asks goes to the server."""
-    p = panel(1)
-    if not p:
-        T.check("click %s" % what, False, "the guest has no menu open")
+    b = T.widget(1, what, panel(1)) if panel(1) else None
+    if not b:
+        T.check("click %s" % what, False, "not on the guest's screen")
         return
-    key = p.get_path_name() + "."
-    mine = [x for x in unreal.ObjectIterator(unreal.AdminPanelClick) if x.get_path_name().startswith(key)]
-    mine.sort(key=lambda x: int(re.search(r"(\d+)$", x.get_name()).group(1)))
-    if len(mine) != len(CLICKS):
-        T.check("the menu has %d buttons" % len(CLICKS), False, str(len(mine)))
-        return
-    unreal.RYTestLibrary.call_later(mine[CLICKS.index(what)], "HandleClicked", 0.0)
+    unreal.RYTestLibrary.click_later(b)
 
 
 def flying(p):
@@ -77,7 +69,7 @@ def c_open():
     T.check("the host's screen has no menu opened by it", panel(0) is None)
     T.shot(1, "guest_menu")
     S["home"] = srv(1).get_actor_location()
-    click("mode1")
+    click("Btn_Mode1")
 
 
 def c_creative():
@@ -104,39 +96,39 @@ def c_climb():
 def c_spectator():
     T.check("spectator: on both sides, only the guest", modes() == ["SPECTATOR", "SPECTATOR", "NORMAL", "NORMAL"], str(modes()))
     T.check("spectator: the others do not see him", srv(1).get_editor_property("hidden"))
-    click("mode0")
+    click("Btn_Mode0")
 
 
 def c_normal():
     T.check("normal again: he is seen and does not fly", modes()[:2] == ["NORMAL", "NORMAL"] and not srv(1).get_editor_property("hidden")
             and not flying(srv(1)) and not flying(T.pawn(1)), str(modes()))
-    click("cheat0")
+    click("Btn_Cheat0")
 
 
 def c_items():
     has = [p.get_stash_component().has_infinite_items() for p in (srv(1), T.pawn(1), srv(0))]
     T.check("cheat: every item without end for the guest, not for the host", has == [True, True, False], str(has))
     T.check("cheat: the button says so on his screen", label("Btn_Cheat0") == "TUM ESYALAR SINIRSIZ: ACIK", repr(label("Btn_Cheat0")))
-    click("cheat0")
+    click("Btn_Cheat0")
     S["coins"] = [coins(0), coins(1)]
 
 
 def s_cash():
     T.check("cheat: off again", not srv(1).get_stash_component().has_infinite_items())
-    click("action2")
+    click("Btn_Action2")
 
 
 def c_cash():
     now = [coins(0), coins(1)]
     T.check("money: 500 to the guest, nothing to the host", now == [S["coins"][0], S["coins"][1] + 500], "%s -> %s" % (S["coins"], now))
     S["frozen"] = frozen(0)
-    click("action4")
+    click("Btn_Action4")
 
 
 def c_freeze():
     T.check("time: the guest stops the clock for everyone", not S["frozen"] and frozen(0) and frozen(1))
     T.check("time: his button offers to start it", label("Btn_Action4") == "ZAMANI BASLAT", repr(label("Btn_Action4")))
-    click("action4")
+    click("Btn_Action4")
 
 
 def c_unfreeze():
@@ -155,13 +147,13 @@ def c_spam():
 
 def c_debug():
     T.check("the console's phase command is still refused from the guest (F1-07)", phase(0) == S["phase"], "%s -> %s" % (S["phase"], phase(0)))
-    click("action3")
+    click("Btn_Action3")
 
 
 def c_phase():
     T.check("next phase: the guest's button works for everyone", phase(0) != S["phase"] and phase(1) == phase(0), "%s -> %s / %s" % (S["phase"], phase(0), phase(1)))
     if panel(1):
-        click("close")
+        click("Btn_Close")
 
 
 def c_closed():
@@ -175,5 +167,5 @@ def per_tick(dt):
 
 unreal.register_slate_post_tick_callback(per_tick)
 T.run("g104_menu_everyone", [(3.0, toggle), (1.5, c_open), (1.0, c_creative), (1.0, s_climb), (1.5, c_climb),
-                             (1.0, lambda: click("mode2")), (1.0, c_spectator), (1.5, c_normal), (1.0, c_items), (1.0, s_cash),
+                             (1.0, lambda: click("Btn_Mode2")), (1.0, c_spectator), (1.5, c_normal), (1.0, c_items), (1.0, s_cash),
                              (1.0, c_cash), (1.0, c_freeze), (1.0, c_unfreeze), (1.5, c_spam), (1.0, c_debug), (1.0, c_phase), (1.0, c_closed)])

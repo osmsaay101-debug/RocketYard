@@ -1,14 +1,13 @@
 # G-16 - F10 admin panel "ROKETI KUR": one click and the rocket is finished.
 #   The host opens the panel: the button is there with a readable label, the close button too.
-#   The client asks the server for it (every player has the panel, G-104): on the server and on the client the rocket is at its last stage (ready to launch), the island
-#   state shows 100 %, the finished rocket shows. The host's click after that changes nothing. The finished rocket can be boarded
-#   (enter the cabin, sit in a chair) like one built part by part (G-14).
+#   The client asks the server for it (every player has the panel, G-104): on the server and on the client all twelve parts are on (G-53), the island
+#   state shows 100 %, the finished rocket shows. The host's click after that changes nothing. There is a tied-down chair for
+#   every player, and one of them can be sat in.
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
 import ry_pie as T
 
 G = unreal.GameplayStatics
-READY = unreal.RocketStage.STAGE5_READY_TO_LAUNCH
 S = {}
 
 
@@ -26,9 +25,9 @@ def gs(k):
     return G.get_game_state(T.world(k))
 
 
-def stage(k):
+def parts(k):
     r = rocket(k)
-    return r.get_editor_property("current_stage") if r else None
+    return r.get_editor_property("parts_built") if r else None
 
 
 def label(p, name):
@@ -39,9 +38,7 @@ def label(p, name):
 
 def s_setup():
     T.check("the map has the rocket site on both sides", rocket(0) is not None and rocket(1) is not None)
-    S["start"] = stage(0)
-    T.log("rocket at the start: %s, island %.0f %%" % (T.ename(S["start"]), gs(0).get_editor_property("rocket_progress_percent")))
-    T.check("the rocket is not finished at the start", S["start"] != READY, T.ename(S["start"]))
+    T.check("the rocket is not finished at the start", not rocket(0).is_finished(), "%d parts, island %.0f %%" % (parts(0), gs(0).get_editor_property("rocket_progress_percent")))
     T.pc(0).toggle_admin_panel()
 
 
@@ -63,8 +60,7 @@ def s_client_asks():
 def c_finished():
     for k in (0, 1):
         pct = gs(k).get_editor_property("rocket_progress_percent")
-        T.check("%s: the rocket is finished (%s) and the island shows %.0f %%" % (T.side(k), T.ename(stage(k)), pct),
-                stage(k) == READY and pct >= 99.9 and gs(k).get_editor_property("rocket_stage") == READY)
+        T.check("%s: the rocket is finished (%d parts) and the island shows %.0f %%" % (T.side(k), parts(k), pct), rocket(k).is_finished() and pct >= 99.9)
     r = rocket(1)
     c = r.get_actor_location()
     # the rocket stands in the underground silo workshop (pad ~455 behind the console): look from inside the workshop
@@ -75,6 +71,7 @@ def c_finished():
 
 
 def s_click_again():
+    S["chairs"] = len(T.actors(0, unreal.RocketChair))
     T.pc(0).toggle_admin_panel()
 
 
@@ -85,20 +82,21 @@ def s_press_again():
 
 
 def c_still_finished():
-    T.check("the host's click on the finished rocket changes nothing (%s)" % T.ename(stage(0)), stage(0) == READY)
+    T.check("the host's click on the finished rocket changes nothing (%d parts)" % parts(0), rocket(0).is_finished() and len(T.actors(0, unreal.RocketChair)) == S["chairs"])
     T.pc(0).toggle_admin_panel()
 
 
 def s_board():
-    r = rocket(0)
-    S["entered"] = r.enter_cabin(T.pc(0))
-    S["seated"] = r.board_rocket(T.pc(0), -1)
+    tied = T.actors(0, unreal.RocketChair)
+    T.check("there is a chair for every player", len(tied) >= 2, "%d chairs" % len(tied))
+    if tied:
+        T.pawn(0).set_actor_location(tied[0].get_actor_location() + tied[0].get_actor_forward_vector() * 90.0 + unreal.Vector(0.0, 0.0, 100.0), False, True)
+        unreal.RYTestLibrary.call_later(tied[0], "Interact %s" % T.pc(0).get_path_name(), 0.5)
 
 
 def c_board():
     r = rocket(0)
-    T.check("the finished rocket can be entered (cabin)", S["entered"] and r.is_in_cabin(T.pawn(0)))
-    T.check("and a chair taken", S["seated"])
+    T.check("it stands in the rocket and he can sit in it", r.is_in_rocket(T.pawn(0)) and len(r.get_editor_property("seated_prisoners")) == 1 and T.pawn(0).is_seated())
     T.shot(0, "rocket_cabin_after_admin_build")
 
 

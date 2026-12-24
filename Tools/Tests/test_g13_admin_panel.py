@@ -164,7 +164,7 @@ def s_prepare_furnace():
     if not found:
         S["furnace"] = None
         return
-    here = T.pawn(0).get_actor_location()
+    here = S["home"] = T.pawn(0).get_actor_location()
     f = min(found, key=lambda a: (a.get_actor_location() - here).length())
     S["furnace"] = f
     # G-15: the furnace [E] now needs the user within 350 cm (server check), so the host stands at its mouth
@@ -207,6 +207,16 @@ def c_furnace_with_cheat():
             "queued %d -> %d, ready %d -> %d" % (S["q0"], q, S["r0"], r))
 
 
+def s_back():
+    """At the furnace he is too far away for the client's world to have him."""
+    T.pawn(0).set_actor_location(S["home"], False, True)
+
+
+def c_off_in_client():
+    hc = host_in_client()
+    T.check("cheat off: the client's world sees it off too", hc is not None and not stash(hc).has_infinite_items(), hc.get_name() if hc else "host not found in client world")
+
+
 def furnace_idle():
     f = furnace()
     return f is None or furnace_state(f)[0] == 0
@@ -220,8 +230,6 @@ def s_cheat_off():
 def c_cheat_off():
     st = stash(T.pawn(0))
     T.check("cheat off: the host's server stash has no infinite items", not st.has_infinite_items())
-    hc = host_in_client()
-    T.check("cheat off: the client's world sees it off too", hc is not None and stash(hc) is not None and not stash(hc).has_infinite_items())
     ore = st.count_item(False, "IronOre")
     T.check("cheat off: IronOre count is the real count again", ore == S.get("ore0"), "%d (before %s)" % (ore, S.get("ore0")))
     f = furnace()
@@ -261,6 +269,8 @@ steps = [
     (0.5, s_cheat_off),
     (1.0, c_cheat_off),
     (1.0, c_furnace_no_ore),
+    (0.2, s_back),
+    (2.0, c_off_in_client),
 ]
 
 T.run("g13_admin_panel", steps)
