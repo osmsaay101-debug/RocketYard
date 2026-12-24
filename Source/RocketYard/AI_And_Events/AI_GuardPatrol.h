@@ -66,10 +66,17 @@ public:
 	bool bIsAlerted = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float SightConeHalfAngleDegrees = 35.f;
+	float SightConeHalfAngleDegrees = 55.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float SightDistance = 1200.f;
+	float SightDistance = 1400.f;
+
+	/** G-130: wider peripheral vision angle used at close range so prisoners can't slip right beside the guard. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float PeripheralConeHalfAngleDegrees = 75.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float PeripheralSightDistance = 550.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	TArray<FVector> PatrolWaypoints;
@@ -254,6 +261,9 @@ private:
 
 	int32 CurrentWaypointIndex = 0;
 	float WaypointPauseTimer = 0.f;
+	/** G-130: yaw anchor and elapsed time for gentle look-around sweep during patrol pauses. */
+	float PauseLookBaseYaw = 0.f;
+	float PauseLookElapsed = 0.f;
 	float ChaseGiveUpTimer = 0.f;
 	float TaseCooldownTimer = 0.f;
 	float TaserFlashTimer = 0.f;

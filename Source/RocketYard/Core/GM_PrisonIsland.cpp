@@ -1081,6 +1081,21 @@ int32 AGM_PrisonIsland::GetRemainingQuota(FName ItemId) const
 	return 0;
 }
 
+bool AGM_PrisonIsland::AdminCompleteQuota()
+{
+	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	if (!IslandState || IslandState->CurrentPhase == EDayPhase::Night)
+	{
+		return false;
+	}
+	for (FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
+	{
+		Entry.CurrentAmount = Entry.TargetAmount;
+	}
+	RecountQuota();
+	return true;
+}
+
 void AGM_PrisonIsland::RecountQuota()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();

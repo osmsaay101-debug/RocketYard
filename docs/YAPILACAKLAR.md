@@ -3511,10 +3511,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Adanın üstten görünüşü üzerinde sürüklenen bir sayfa: koğuş, binadaki delik, bahçe duvarındaki delik, futbol sahası, basket sahası, kantin, pişti masası, okey masası, spor aletleri.
     2. Futbol ve basket sahasının boyutu da değişir; öbürleri yalnız taşınır.
     3. "Kaydet" yerleşimi dosyaya yazar; bir betik kaydedileni haritaya ve oyuna uygular.
-    4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir.
+    4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir. (2026-12-24: kullanıcı yerleşimini hemen istediği için masalar avluya bu maddeyle çıktı; masaların kendisini G-128 geliştirir.)
     5. (2026-12-24, kullanıcı: "döndürme de ekle") Koğuş, iki saha, kantin, iki masa ve spor aletleri döner de; delikler duvarın parçası olduğu için dönmez.
     6. (2026-12-24, kullanıcı: "ağaçlar bilek güreşi her şeyi oynatabilelim") Avludaki ağaçlar, banklar, ışık direkleri, çeşme, pano ve bilek güreşi masası da taşınır ve döner; duvarın dışındaki ağaç, kaya ve çalılar da. Yerinde kalanlar: bahçe duvarı ve köprü kapısı.
     7. (2026-12-24, kullanıcı: "menüden ağaç ve bank ekeleybilelim") Menüdeki "+ Ağaç" ve "+ Bank" yeni parça koyar; eklenen parça silinebilir. Betik eklenenleri haritadaki benzerinden çoğaltır, silineni kaldırır.
+    8. (2026-12-24, kullanıcı: "ben bi tane şekil kaydettim onu oyuna geçir direk") Kullanıcının editörde kaydettiği yerleşim haritaya ve oyuna işlenir.
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
     - [x] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
@@ -3523,9 +3524,10 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editörde menüden ağaç ve bank ekleniyor, eklenen taşınıp dönüyor, kaydediliyor ve siliniyor.
     - [ ] Eklenen ağaç ve bank "Oyuna uygula" ile haritaya geliyor, silinince haritadan da gidiyor.
     - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
-    - [ ] Kullanıcı editörü denedi.
+    - [x] Kullanıcının kaydettiği yerleşim oyunda: kantin, masalar, hücre, kapı, poster, sahalar, ağaç ve banklar iki oyuncuda da yerinde, gardiyan yolunu tamamlıyor (`test_g129_dorm_layout.py`).
+    - [x] Kullanıcı editörü denedi.
 
-- [ ] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-130-gardiyan-algi
+- [x] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.h/.cpp`, yeni `Tools/Tests/test_g130_guard_perception.py`.
   - **Sorun (kullanıcı):** Gardiyanlar bazı bölgelerde alçak engel/eğim yüzünden oyuncuyu görmüyor (`+40 cm` tek ışın), görüş konisi dar (`35°` yarım açı), arkasında koşarken veya dibine girerken hiç hissetmiyor (`CallToNoise` ayak/koşma sesine bağlı değil), gece şüphe artışı yavaş (`15/sn`) ve durduğunda sabit yöne bakıyor.
   - **Yapılacak:**
@@ -3535,9 +3537,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Gece mesafeye göre hızlı tepki (`< 450 cm`: `3.5x`, `< 850 cm`: `1.8x`); gündüz yönlendirme sırasında yüksek şüpheliyi görmezden gelme kalkar.
     5. Devriye noktasında durunca `±40°` sağa-sola tarama.
   - **Bitti sayılır:**
-    - [ ] Derleme 0 hata ile geçiyor.
-    - [ ] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor.
-    - [ ] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor.
+    - [x] Derleme 0 hata ile geçiyor (`Build.bat RocketYardEditor Win64 Development` -> `Result: Succeeded`).
+    - [x] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor (5/5 PASS normal & 5/5 PASS `-PktLag=150`, raporlar `docs/test/g130/report.txt`, `docs/test/g130/report_lag150.txt`).
+    - [x] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor (`g106` 9/9, `f3_02` 13/13, `f5_10` 9/9, duman testi 14/14).
+
+- [ ] **G-131** F10 menüsüne "KOTAYI DOLDUR" tuşu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-131-kota-tusu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `UI/WBP_AdminPanel.*`, `UI/PC_PrisonerController_K2.cpp`, `Core/AdminTypes.h`, `Core/GM_PrisonIsland.*`.
+  - **Sorun:** (2026-12-24, kullanıcı onayladı) G-127'nin iki akşamını denemek için kotayı elle taşımak gerekiyor.
+  - **Yapılacak:** Tuş, günün bütün kota kalemlerini sunucuda tamamlar. Gece sayım yapılmış olduğundan tuş o zaman bir şey değiştirmez, basana söyler.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Menünün görüntüsünde tuş düzgün duruyor, yazılar taşmıyor (16:9 ve 16:10).
+    - [x] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest (`RocketYard.DormEvening`).
+    - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

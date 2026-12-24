@@ -215,7 +215,7 @@ def slots():
 def move(a, x, y, by, up, moved):
     """by: how much it is turned on, up: how much higher the ground is there"""
     p, r = a.get_actor_location(), a.get_actor_rotation()
-    if abs(p.x - x) > 0.5 or abs(p.y - y) > 0.5 or abs(way(by)) > 0.05:
+    if abs(p.x - x) > 0.5 or abs(p.y - y) > 0.5 or abs(up) > 0.5 or abs(way(by)) > 0.05:
         a.set_actor_location_and_rotation(V(x, y, p.z + up), unreal.MathLibrary.compose_rotators(r, R(0, 0, by)), False, False)
         moved.append(a)
 
@@ -353,6 +353,9 @@ def another(yard, a, name):
     return b
 
 
+PITCH_UP = 1.0                                                              # the pitches' point lies this far over the grass or the slab
+
+
 def do_apply():
     lay, base = read("layout.json"), read("base.json")
     if "import" in opt:
@@ -378,7 +381,8 @@ def do_apply():
             move(a, lay["dorm"]["x"] + ox, lay["dorm"]["y"] + oy, by, up, moved)
     for k in ("football", "basketball"):
         by = lay[k]["turn"] - turned(yard.parts[k][0][0], k)                # the ground tells how the pitch stands
-        up = yard.floor(*footprint(lay, base, k)) - yard.floor(*now(yard.parts[k][0][0], k, own_box(yard.parts[k][0][0], 0)))
+        up = yard.floor(*footprint(lay, base, k)) + PITCH_UP - yard.parts[k][0][0].get_actor_location().z       # not from where it lies now: its mesh already has the new size
+        up = up if abs(up) > 0.7 else 0.0
         for a, at in yard.parts[k]:
             ox, oy = spin(*at(lay[k]), lay[k]["turn"])
             move(a, lay[k]["x"] + ox, lay[k]["y"] + oy, by, up, moved)

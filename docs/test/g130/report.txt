@@ -1,0 +1,10 @@
+output folder: C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261224_220019_g130_guard_perception
+starting 2 player PIE
+PIE ready: 2 worlds
+PASS  peripheral sight (65 deg, 400 cm) sees prisoner  got=True
+PASS  stationary behind guard (450 cm) is unseen  got=False
+PASS  close proximity behind guard at night raises suspicion  before=0.0 after=10.5
+PASS  point-blank night sight triggers fast chase/suspicion  susp=58.3 alerted=False
+PASS  night dorm pier remains safe zone even at close proximity  susp=0.0
+screenshots saved: 0 (requested 0)
+RESULT PASS  (5/5 checks passed, 0 errors)  -> C:/Users/osman/.gemini/antigravity/scratch/RocketYard/Saved/PieTests/20261224_220019_g130_guard_perception
