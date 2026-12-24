@@ -1,19 +1,12 @@
 #include "UI/WBP_MainHUDBase.h"
 #include "UI/WBP_MainHUDInternal.h"
+#include "TimerManager.h"
 
 void UWBP_MainHUDBase::LoadConceptCAssets()
 {
 	if (!Mat_DualRing)
 	{
 		Mat_DualRing = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/ConceptC/M_UI_DualRing.M_UI_DualRing"));
-	}
-	if (!Mat_RadialProgress)
-	{
-		Mat_RadialProgress = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/ConceptC/M_UI_RadialProgress.M_UI_RadialProgress"));
-	}
-	if (!Mat_FishTensionDial)
-	{
-		Mat_FishTensionDial = LoadObject<UMaterialInterface>(nullptr, TEXT("/Game/UI/Theme/ConceptC/M_UI_FishTensionDial.M_UI_FishTensionDial"));
 	}
 	if (!Mat_ItemPreview3D)
 	{
@@ -26,8 +19,6 @@ void UWBP_MainHUDBase::LoadConceptCAssets()
 	if (!Tex_IconYellowBoot)    Tex_IconYellowBoot    = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_YellowBoot.T_Icon_IB_YellowBoot"));
 	if (!Tex_IconGoldNecklace)  Tex_IconGoldNecklace  = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_GoldNecklace.T_Icon_IB_GoldNecklace"));
 	if (!Tex_IconFishMeat)      Tex_IconFishMeat      = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Fish.T_Icon_IB_Fish"));
-	if (!Tex_UI_FishDialFrame)  Tex_UI_FishDialFrame  = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialFrame.T_UI_FishDialFrame"));
-	if (!Tex_UI_FishDialNeedle) Tex_UI_FishDialNeedle = LoadUITex(TEXT("/Game/UI/Theme/ConceptC/T_UI_FishDialNeedle.T_UI_FishDialNeedle"));
 	if (!Tex_IconHeart)         Tex_IconHeart         = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Heart.T_Icon_IB_Heart"));
 	if (!Tex_IconBolt)          Tex_IconBolt          = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_Bolt.T_Icon_IB_Bolt"));
 	if (!Tex_IconPickAxe)       Tex_IconPickAxe       = LoadUITex(TEXT("/Game/UI/Theme/IronBrass/T_Icon_IB_PickAxe.T_Icon_IB_PickAxe"));
@@ -126,7 +117,6 @@ void UWBP_MainHUDBase::NativeConstruct()
 	if (HazardStampRoot)    HazardStampRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (LootPopRoot)        LootPopRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (InteractCardRoot)   InteractCardRoot->SetVisibility(ESlateVisibility::Collapsed);
-	if (FishingGaugeRoot)   FishingGaugeRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (PauseOverlayRoot)   PauseOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 	if (UpgradeOverlayRoot) UpgradeOverlayRoot->SetVisibility(ESlateVisibility::Collapsed);
 

@@ -23,7 +23,13 @@ for _ in range(2):                                                          # th
     unreal.AutomationLibrary.finish_loading_before_screenshot()
     if "all" in ONLY:
         P.capture_all_game_u_is(world, OUT)
-        P.capture_tactile_hud(world, OUT, "tactile.png")
+    if "all" in ONLY or "scrap" in ONLY:                                    # G-154, G-155
+        for i in range(4):
+            P.capture_tactile_hud(world, OUT, "tactile%d.png" % i, i)
+        W = unreal.RYWatched
+        for i, (level, watched, noise) in enumerate(((0, W.UNSEEN, 0), (30, W.NEAR, 0.2), (55, W.HIDDEN, 0.5), (80, W.SEEN, 0.9), (100, W.SEEN, 0))):
+            P.capture_guard_eye(world, level, watched, noise, OUT, "eye%d.png" % i)
+    if "all" in ONLY:
         P.capture_upgrade_screen(world, 0, 3, OUT, "upgrade.png")
     if "hud" in ONLY:
         shot("hud_card", HUD, ["InteractCard_Ov"], [], {"Txt_InteractPrompt": "TUKTUKU SUR", "KeycapE_Txt": "F", "Txt_HudCash": "CEP: $140   |   KASA: $1250"},
@@ -35,9 +41,8 @@ for _ in range(2):                                                          # th
                  dict({"Txt_Quota" + q: "120 / 120" for q in ("Wood", "Stone", "Hay", "Fish")},                   # G-121: the longest numbers of a late day
                       Txt_InteractPrompt="BASILI TUT: AT   -   [E] BIRAK   -   [Q] YERE AT", KeycapE_Txt="SOL TIK"), width=width)
         shot("settings_keys", "/Script/RocketYard.WBP_SettingsPanel", ["Page_Controls"])
-        shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "SAFT %40 / %95"})
+        shot("hud_work", HUD, ["RadialProgressRoot", "LootPop_Ov", "Bar_Oxygen"], [], {"Txt_RadialProgressLabel": "KAZILAN TOPRAK %40"})
         shot("hud_iskelet", HUD, ["InteractCard_Ov", "InteractMatRow", "Bar_InteractProgress"], [], {"Txt_InteractPrompt": "ISKELET KUR"})
-        shot("hud_fish", HUD, ["FishingGauge_Ov"])
         shot("hud_bag", HUD, ["InventoryBackdrop"])
         shot("hud_split", HUD, ["InventoryBackdrop", "SplitPopupRoot"])
         shot("hud_pause", HUD, ["PauseBackdrop"])

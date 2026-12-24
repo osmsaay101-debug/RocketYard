@@ -5,6 +5,7 @@
 #include "Core/RocketYardTypes.h"
 #include "UI/RYTextCache.h"
 #include "UI/RocketYardUIBuilder.h"
+#include "UI/RYScrapStyle.h"
 #include "WBP_MainHUDBase.generated.h"
 
 class UBorder;
@@ -156,9 +157,6 @@ private:
 
 	UPROPERTY(meta = (BindWidgetOptional))
 	TObjectPtr<UTextBlock> Txt_InteractPrompt;
-
-	UPROPERTY(meta = (BindWidgetOptional))
-	TObjectPtr<UProgressBar> Bar_Suspicion;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_SuspicionLabel;
@@ -440,18 +438,21 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<UBorder> CrosshairDot;
 
-	// Center radial Progress Ring
+	// How far the work in front of him is (G-154: marks or a stroke of paint)
 	UPROPERTY(Transient)
 	TObjectPtr<UWidget> RadialProgressRoot;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UImage> Img_RadialProgress;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> RadialProgressMID;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_RadialProgressLabel;
+
+	UPROPERTY(Transient)
+	FRYScrapTally WorkTally;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> WorkBarRoot;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UBorder> WorkFill;
 
 	// Warning stamp
 	UPROPERTY(Transient)
@@ -536,37 +537,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_LootPopQty;
-
-	// Fishing Tension Dial
-	UPROPERTY(Transient)
-	TObjectPtr<UWidget> FishingGaugeRoot;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_FishingGaugeHeader;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTextBlock> Txt_FishZoneBadge;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> Img_FishDialArc;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> Img_FishDialFrame;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> Img_FishDialNeedle;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UImage> Img_FishCatchBadge;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInstanceDynamic> FishDialMID;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> Bar_FishingProgress;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UProgressBar> Bar_FishingDanger;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UImage> Img_DualRingFill;
@@ -687,12 +657,6 @@ private:
 	TObjectPtr<UMaterialInterface> Mat_DualRing;
 
 	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> Mat_RadialProgress;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UMaterialInterface> Mat_FishTensionDial;
-
-	UPROPERTY(Transient)
 	TObjectPtr<UMaterialInterface> Mat_ItemPreview3D;
 
 	UPROPERTY(Transient)
@@ -769,12 +733,6 @@ private:
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconFishMeat;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_UI_FishDialFrame;
-
-	UPROPERTY(Transient)
-	TObjectPtr<UTexture2D> Tex_UI_FishDialNeedle;
 
 	UPROPERTY(Transient)
 	TObjectPtr<UTexture2D> Tex_IconHeart;

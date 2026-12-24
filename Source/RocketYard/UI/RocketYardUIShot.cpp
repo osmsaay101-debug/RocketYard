@@ -34,6 +34,7 @@
 #include "Escape/RocketSiteBase.h"
 #include "UI/WBP_RocketLaunchConfirm.h"
 #include "UI/WBP_SettingsPanel.h"
+#include "UI/WBP_GuardEye.h"
 #include "UI/WBP_TactileHud.h"
 #include "UI/WBP_TradeWindow.h"
 #include "UI/WBP_WorkMiniGameBase.h"
@@ -240,7 +241,7 @@ void URocketYardUIShot::SampleSaves(bool bWrite)
 	}
 }
 
-bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName)
+bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FString& OutDir, const FString& FileName, int32 Which)
 {
 	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
 	UWBP_TactileHud* Hud = World ? CreateWidget<UWBP_TactileHud>(World, UWBP_TactileHud::StaticClass()) : nullptr;
@@ -249,23 +250,70 @@ bool URocketYardUIShot::CaptureTactileHud(UObject* WorldContextObject, const FSt
 		return false;
 	}
 	const TSharedRef<SWidget> Kept = Hud->TakeWidget();
+	auto T = [](const TCHAR* Line) { return FText::FromString(Line); };
 	FRYTactileHudState State;
-	State.Title = FText::FromString(TEXT("Kazma"));
-	State.Subtitle = FText::FromString(TEXT("Parlayan catlaga vur"));
-	State.Progress = 0.6f;
-	State.ProgressText = FText::FromString(TEXT("%60"));
-	State.Status = FText::FromString(TEXT("Iyi vurus"));
-	State.StatusTone = ERYTactileHudTone::Good;
-	FRYTactileHudMeter Meter;
-	Meter.Label = FText::FromString(TEXT("Guc"));
-	Meter.Value = 0.55f;
-	Meter.ZoneMin = 0.45f;
-	Meter.ZoneMax = 0.7f;
-	State.Meters.Add(Meter);
-	State.Controls.Emplace(FText::FromString(TEXT("Sol Tik")), FText::FromString(TEXT("Vur")), true);
-	State.Controls.Emplace(FText::FromString(TEXT("E")), FText::FromString(TEXT("Birak")));
+	State.bThin = Which == 1 || Which == 2;
+	switch (Which)
+	{
+	case 1: // a thin line: the work is seen close up
+		State.Status = T(TEXT("Sağa kaçıyor, sola yatır!"));
+		State.StatusTone = ERYTactileHudTone::Warn;
+		State.Controls.Emplace(T(TEXT("SOL TIK")), T(TEXT("Sar")), true);
+		State.Controls.Emplace(T(TEXT("FARE")), T(TEXT("Oltayı yatır")));
+		State.Controls.Emplace(T(TEXT("SAĞ TIK")), T(TEXT("Bırak")));
+		break;
+	case 2: // ... with marks
+		State.Status = T(TEXT("Sus! Kıpırdama."));
+		State.StatusTone = ERYTactileHudTone::Bad;
+		State.TallyDone = 7;
+		State.TallyOf = 12;
+		State.Controls.Emplace(T(TEXT("SOL TIK")), T(TEXT("Somunu sık")));
+		State.Controls.Emplace(T(TEXT("E")), T(TEXT("Bırak")));
+		break;
+	case 3: // a table: marks and a longer line
+		State.Title = T(TEXT("Bilek Güreşi"));
+		State.Subtitle = T(TEXT("Karşındaki Mahkûm 3, ortada $50"));
+		State.TallyDone = 2;
+		State.TallyOf = 3;
+		State.Status = T(TEXT("Yüklendi! Dayan, sonra karşılık ver"));
+		State.StatusTone = ERYTactileHudTone::Neutral;
+		State.Controls.Emplace(T(TEXT("SOL TIK")), T(TEXT("Bastır")));
+		State.Controls.Emplace(T(TEXT("SAĞ TIK")), T(TEXT("Dayan")), true);
+		State.Controls.Emplace(T(TEXT("E")), T(TEXT("Kalk")));
+		break;
+	default:
+	{
+		State.Title = T(TEXT("Kazma"));
+		State.Subtitle = T(TEXT("Parlayan çatlağa vur"));
+		State.Progress = 0.6f;
+		State.ProgressText = T(TEXT("%60"));
+		State.Status = T(TEXT("İyi vuruş"));
+		State.StatusTone = ERYTactileHudTone::Good;
+		FRYTactileHudMeter Meter;
+		Meter.Label = T(TEXT("Güç"));
+		Meter.Value = 0.55f;
+		Meter.ZoneMin = 0.45f;
+		Meter.ZoneMax = 0.7f;
+		State.Meters.Add(Meter);
+		State.Controls.Emplace(T(TEXT("SOL TIK")), T(TEXT("Vur")), true);
+		State.Controls.Emplace(T(TEXT("E")), T(TEXT("Bırak")));
+	}
+	}
 	Hud->ShowForShot(State);
 	return CaptureWidget(World, Hud, OutDir, FileName, 1920, 1080);
+}
+
+bool URocketYardUIShot::CaptureGuardEye(UObject* WorldContextObject, float Suspicion, ERYWatched Watched, float Noise, const FString& OutDir, const FString& FileName)
+{
+	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
+	UWBP_GuardEye* Eye = World ? CreateWidget<UWBP_GuardEye>(World, UWBP_GuardEye::StaticClass()) : nullptr;
+	if (!Eye)
+	{
+		return false;
+	}
+	const TSharedRef<SWidget> Kept = Eye->TakeWidget();
+	Eye->ShowForShot(Suspicion, Watched, Noise);
+	return CaptureWidget(World, Eye, OutDir, FileName, 320, 100);
 }
 
 int32 URocketYardUIShot::CaptureAllGameUIs(UObject* WorldContextObject, const FString& OutDir)
