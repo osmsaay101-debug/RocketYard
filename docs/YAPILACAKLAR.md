@@ -3236,10 +3236,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** G-106 (`15ed5783`), `ADailyCave::Build` sonundaki `if (bAtOnce) … else …` arasına `if (HasAuthority())` koymuş; `else` artık ona bağlı. Sunucu, ilk günden sonraki günlerin kaya şekillerini hiç hesaplamıyor. İstemci ise ilk kurulumu iki kez hesaplıyor. Kod okunarak bulundu.
   - **Yapılacak:** `else` yeniden `bAtOnce` koşuluna bağlansın, `EnsureMineGuard()` ayrı çağrılsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ekransız test: ikinci güne geçince sunucudaki kaya yeni günün planından geliyor; test düzeltmeden önce kalıyor.
-    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Ekransız test: ikinci güne geçince sunucudaki kaya yeni günün planından geliyor; test düzeltmeden önce kalıyor.
+    - [x] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Ekransız `RocketYard.MineNewDay` testi sunucuda 2.-5. günleri dener; düzeltmeden önce kalıyordu (yeni yol kayayla kapalı), şimdi geçiyor.
+  - **Ek:** Yeni günde maden gardiyanı da oyuncular gibi salona alınır; yoksa yeni kayanın içinde kalırdı ve onu oradan çıkaran bir kural yok.
+  - **Not:** Aynı hata, kimse madene girmeden oyuncu sayısı değişince madenin yeniden kurulmasında da vardı; aynı düzeltme onu da kapsar.
 
 ---
 
