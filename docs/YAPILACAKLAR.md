@@ -3627,6 +3627,38 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek. Ölçüm: `Tools/UE5/check_dorm_inside_g138.py` (sekiz hücre içeride, kapının dışı dışarıda).
 
+- [ ] **G-139** Masa oyunları: fare yavaşlasın, tekerlekle kart seçilsin, arayüz gizlensin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Tactile/RYTactileStation.h`, `Tactile/RYTactileComponent.*`, `Player/CH_Prisoner_Input.cpp`, `UI/WBP_MainHUD*`
+  - **Sorun:** (2026-12-25, kullanıcı) "masa oyunlarında mouse aşırı hızlı ve aşırı aşağı bakmamız gerekiyo kartlara ve okeye bakmak için", "mouse scroll ile kart değişimi", "masa oyunlarında falan arayüz gözükmesine gerek yok". Aşağı bakmayı G-128 çözdü (görüntü sabit); imleç ise ekranı 2 cm'lik fare hareketiyle baştan sona geçiyor.
+  - **Yapılacak:**
+    1. İmleç Windows'un kendi imleci kadar hızlı olsun; ayarlardaki fare hassasiyeti yine etkilesin.
+    2. Tekerlek pişti ve batakta karttan karta, okeyde taştan taşa geçsin; ihalede sayıyı değiştirsin.
+    3. Masadayken kota, saat, araç çubuğu ve enerji halkası gizlensin; parayla oynanan masalarda yalnız para kalsın. Bildirimler görünmeye devam etsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-140** Pişti yapınca "şaaak" sesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/make_card_sounds_g08.py`, `Content/Audio/Cards`, `Activities/PistiTable.cpp`
+  - **Sorun:** (2026-12-25, kullanıcı) "pişti yapınca şaaaak etsin o ses". Şimdiki ses kısık ve kısa kalıyor.
+  - **Yapılacak:** Pişti kartı masaya çarpınca yüksek, dolgun bir şaplak sesi çıksın.
+  - **Bitti sayılır:**
+    - [ ] Yeni ses eskisinden belirgin yüksek (ölçüldü) ve oyuna bağlı.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-141** Gömmeli batak ve gömme sesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/BatakRules.*`, `Activities/PistiTable.*`, `Content/Audio/Cards`
+  - **Sorun:** (2026-12-25, kullanıcı) "batakta da gömme sesi olsun gömme sistem olsun". Şimdiki batakta ortada kart kalmıyor.
+  - **Yapılacak:**
+    1. Kart masasına "Gömmeli Batak" gelsin: 3 kişiye 16'şar, 4 kişiye 12'şer kart, ortada 4 kapalı kart. İhaleyi alan kozu söyler, ortadaki 4 kartı eline alır, istediği 4 kartı gömer. Eşli hâli de olsun.
+    2. Kuralları sunucu işletsin; ortadaki ve gömülen kartların yüzü kimseye gitmesin (yalnız ihaleyi alana kendi eli gider). Süresi dolanın yerine sunucu gömsün.
+    3. Her gömülen kartta gömme sesi çıksın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ortadaki ve gömülen kartlar başka oyuncunun makinesine gitmiyor (kodda).
+    - [ ] Motor resminde 20 kartlık el ve gömülen kartlar okunuyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
