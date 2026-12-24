@@ -1082,7 +1082,10 @@ void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 	if (WaypointPauseTimer > 0.f)
 	{
 		WaypointPauseTimer -= DeltaSeconds;
+		PauseLookElapsed += DeltaSeconds;
 		Act = EGuardAct::Watch;
+		const float SweepYaw = PauseLookBaseYaw + FMath::Sin(PauseLookElapsed * 1.4f) * 40.f;
+		SetActorRotation(FMath::RInterpTo(GetActorRotation(), FRotator(0.f, SweepYaw, 0.f), DeltaSeconds, 3.0f));
 		return;
 	}
 
@@ -1125,37 +1128,92 @@ void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 	{
 		CurrentWaypointIndex = (CurrentWaypointIndex + 1) % PatrolWaypoints.Num();
 		WaypointPauseTimer = bArrived ? FMath::Max(WaypointPauseSeconds, 3.f) : 0.f;
+		PauseLookBaseYaw = GetActorRotation().Yaw;
+		PauseLookElapsed = 0.f;
 	}
 }
 
 void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 {
 	const EDayPhase Phase = GetPhase();
+	const FVector MyLoc = GetActorLocation();
 	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
 	{
 		ACH_Prisoner* Prisoner = *It;
-		if (FVector::DistSquared(Prisoner->GetActorLocation(), GetActorLocation()) > FMath::Square(SightDistance + 100.f))
+		if (!IsValid(Prisoner) || Prisoner->IsAdminSpectating())
+		{
+			continue;
+		}
+		const FVector PLoc = Prisoner->GetActorLocation();
+		const float DistSq = FVector::DistSquared(PLoc, MyLoc);
+		if (DistSq > FMath::Square(SightDistance + 100.f))
 		{
 			continue; // F7-08: far prisoners cost no trace
 		}
 		UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
-		if (!Stash || Stash->bIsInSolitaryCell || Prisoner->IsTased() || !CanSeePrisoner(Prisoner))
+		if (!Stash || Stash->bIsInSolitaryCell || Prisoner->IsTased())
 		{
+			continue;
+		}
+		const bool bInNightSafeZone = (Phase == EDayPhase::Night)
+			&& (IsLeftAlone(PLoc) || AGM_PrisonIsland::IsInsideCellblock(PLoc) || (Post != EGuardPost::Mine && AGM_PrisonIsland::IsOnDormPier(PLoc)));
+		if (bInNightSafeZone)
+		{
+			continue;
+		}
+
+		const float Dist = FMath::Sqrt(DistSq);
+		const float AbsDZ = FMath::Abs(PLoc.Z - MyLoc.Z);
+		const bool bCrouched = Prisoner->bIsCrouched;
+		const bool bCanSee = CanSeePrisoner(Prisoner);
+
+		if (!bCanSee)
+		{
+			// G-130: close-proximity sense (right behind/beside while standing — crouching stays silent!)
+			if (!bCrouched && Dist <= 220.f && AbsDZ <= 160.f)
+			{
+				FaceTowards(PLoc, FMath::Max(DeltaSeconds, 0.25f) * 2.f);
+				if (Phase == EDayPhase::Night)
+				{
+					Stash->AddSuspicion(NightSpotSuspicionPerSecond * 3.5f * DeltaSeconds);
+					if (Stash->SuspicionLevel >= FriskSuspicion)
+					{
+						Tell(Prisoner, TEXT("GARDIYAN SENI HISSETTI! Kogusa kac!"), ENotifySeverity::Danger);
+						ProvokeByPrisoner(Prisoner);
+						return;
+					}
+				}
+				else if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !Prisoner->IsHandsUp())
+				{
+					BeginFrisk(Prisoner);
+					return;
+				}
+				continue;
+			}
+
+			// G-130: sprint hearing (running nearby without crouching makes the guard turn and check!)
+			if (!bCrouched && Dist <= 750.f && AbsDZ <= 260.f && Prisoner->GetVelocity().Size2D() > 420.f)
+			{
+				if (!bIsAlerted && !FriskTarget.IsValid() && GetDownPhase() == 0 && (DirectedTravelTimer <= 0.f || bDirectedByNoise))
+				{
+					DirectToLocation(PLoc, 4.f, PLoc, EGuardAct::Watch);
+					bDirectedByNoise = true;
+					NoiseListenTimer = 0.35f;
+				}
+			}
 			continue;
 		}
 
 		if (Phase == EDayPhase::Night)
 		{
-			if (IsLeftAlone(Prisoner->GetActorLocation()))
-			{
-				continue;
-			}
 			if (ShoutCooldown <= 0.f)
 			{
 				ShoutCooldown = 10.f;
 				Tell(Prisoner, TEXT("Fener isigi ustunde! Saklan, yoksa yakalanirsin."), ENotifySeverity::Warning);
 			}
-			Stash->AddSuspicion(NightSpotSuspicionPerSecond * DeltaSeconds);
+			// G-130: faster spotting when the prisoner is close to the guard
+			const float Mult = Dist < 450.f ? 3.5f : (Dist < 850.f ? 1.8f : 1.0f);
+			Stash->AddSuspicion(NightSpotSuspicionPerSecond * Mult * DeltaSeconds);
 			if (Stash->SuspicionLevel >= FriskSuspicion)
 			{
 				Tell(Prisoner, TEXT("GARDIYAN SENI GORDU! Kogusa kac!"), ENotifySeverity::Danger);
@@ -1166,18 +1224,18 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 		}
 
 		const bool bAlreadyFrisked = Prisoner->IsHandsUp();
-		if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !bAlreadyFrisked && DirectedTravelTimer <= 0.f
-			&& FVector::Dist(Prisoner->GetActorLocation(), GetActorLocation()) < FriskNoticeDistance)
+		if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !bAlreadyFrisked
+			&& Dist < FriskNoticeDistance)
 		{
 			BeginFrisk(Prisoner);
 			return;
 		}
-		if (Phase == EDayPhase::EveningBridgeCheck && ShoutCooldown <= 0.f && !AGM_PrisonIsland::IsOnDormIsland(Prisoner->GetActorLocation()))
+		if (Phase == EDayPhase::EveningBridgeCheck && ShoutCooldown <= 0.f && !AGM_PrisonIsland::IsOnDormIsland(PLoc))
 		{
 			ShoutCooldown = 12.f;
 			Tell(Prisoner, TEXT("Gardiyan: Herkes kogusa! Kapi kapanmak uzere!"), ENotifySeverity::Warning);
 			WaypointPauseTimer = FMath::Max(WaypointPauseTimer, 1.5f);
-			FaceTowards(Prisoner->GetActorLocation(), 1.f);
+			FaceTowards(PLoc, 1.f);
 		}
 	}
 }
@@ -1279,9 +1337,11 @@ bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 		return false;
 	}
 
-	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 60.f);
-	const FVector TargetLoc = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 40.f);
-	const FVector ToTarget = TargetLoc - EyeLoc;
+	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);
+	const FVector BaseTarget = TargetPrisoner->GetActorLocation();
+	const FVector TargetChest = BaseTarget + FVector(0.f, 0.f, 22.f);
+	const FVector TargetHead = BaseTarget + FVector(0.f, 0.f, 68.f);
+	const FVector ToTarget = TargetHead - EyeLoc;
 	const float DistSq = ToTarget.SizeSquared();
 
 	if (DistSq > FMath::Square(SightDistance) || DistSq <= KINDA_SMALL_NUMBER)
@@ -1289,22 +1349,30 @@ bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 		return false;
 	}
 
+	// G-130: 2-tier sight cone (wider peripheral angle at close range)
 	const FVector Dir = ToTarget.GetSafeNormal();
-	const float CosThreshold = FMath::Cos(FMath::DegreesToRadians(SightConeHalfAngleDegrees));
-	if (FVector::DotProduct(GetActorForwardVector(), Dir) < CosThreshold)
+	const float HalfAngle = (DistSq <= FMath::Square(PeripheralSightDistance))
+		? PeripheralConeHalfAngleDegrees
+		: SightConeHalfAngleDegrees;
+	if (FVector::DotProduct(GetActorForwardVector(), Dir) < FMath::Cos(FMath::DegreesToRadians(HalfAngle)))
 	{
 		return false;
 	}
 
-	FHitResult HitResult;
-	FCollisionQueryParams Params;
+	// G-130: 2-point LoS (head OR chest) so low fences/crates/slopes don't make prisoners invisible
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardSightLoS), false);
 	Params.AddIgnoredActor(this);
-	if (GetWorld()->LineTraceSingleByChannel(HitResult, EyeLoc, TargetLoc, ECC_Visibility, Params))
+	auto HasClearLine = [&](const FVector& Point) -> bool
 	{
-		return HitResult.GetActor() == TargetPrisoner;
-	}
+		FHitResult HitResult;
+		if (GetWorld()->LineTraceSingleByChannel(HitResult, EyeLoc, Point, ECC_Visibility, Params))
+		{
+			return HitResult.GetActor() == TargetPrisoner;
+		}
+		return true;
+	};
 
-	return true;
+	return HasClearLine(TargetHead) || HasClearLine(TargetChest);
 }
 
 bool AAI_GuardPatrol::PerformInspectionOnPrisoner(ACH_Prisoner* TargetPrisoner)
