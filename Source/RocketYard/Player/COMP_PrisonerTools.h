@@ -12,6 +12,7 @@ class ACH_Prisoner;
 class ACaughtSeaActor;
 class AFishingBobber;
 class UAnimSequence;
+class USkeletalMesh;
 class UStaticMesh;
 
 /** G-77: price of one step of any tool (DT_ToolUpgrades); the row name is the level it leads to: Level2, Level3... */
@@ -200,6 +201,11 @@ public:
 	 *  him, walking at Speed, for so many seconds. Says where the wrists are and what the view shows. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	FString Debug_PushPicture(float Yaw, float Pitch, float Seconds, float Speed);
+
+	/** G-102, pictures in the editor (never in a game): he sits in the tuktuk already. The body with this look, or (with the arms in Look) his own
+	 *  view turned by Yaw / Pitch, after so many seconds. Says how far the fists are from what they hold. */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	FString Debug_SeatPicture(USkeletalMesh* Look, float Seconds, bool bOwnView, float Yaw = 0.f, float Pitch = 0.f, FVector EyeOff = FVector::ZeroVector);
 
 	/** G-83, pictures in the editor (never in a game): this tool in the hand, without asking the server */
 	void Debug_Equip(int32 Slot);

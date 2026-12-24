@@ -12,10 +12,12 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AIController.h"
 #include "Animation/AnimSequence.h"
+#include "Animation/SeatGrips.h"
 #include "Camera/CameraComponent.h"
 #include "Cave/CaveCarvableWall.h"
 #include "Cave/CaveDiggableGrid.h"
 #include "Cave/CaveEmbeddedFindActor.h"
+#include "Components/CapsuleComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -1243,7 +1245,9 @@ void UCOMP_PrisonerTools::UpdateFirstPersonHands(float DeltaSeconds, bool bHolds
 	URYFirstPersonHands* Hands = Prisoner()->FirstPersonHands;
 	if (!bHoldsTool)
 	{
-		Hands->UpdateHands(DeltaSeconds, !bToolOnBody, nullptr, bPushHands ? &PushGrip : nullptr);
+		FRYSeatGrips Seat; // G-102
+		const bool bSeat = !bToolOnBody && FRYSeatGrips::Find(Prisoner(), Seat);
+		Hands->UpdateHands(DeltaSeconds, !bToolOnBody, nullptr, bPushHands ? &PushGrip : nullptr, bSeat ? &Seat : nullptr);
 		return;
 	}
 	const FHeldToolSetup& Setup = HeldToolSetups[EquippedToolSlot - 1];
@@ -1666,6 +1670,86 @@ FString UCOMP_PrisonerTools::Debug_PushPicture(float Yaw, float Pitch, float Sec
 	return FString::Printf(TEXT("push %d hands %d effort %.2f loose %.2f eye %s lean %s edges %s %s tool shown %d"), bPushHold, bPushHands, PushGrip.Effort, PushGrip.Loose,
 		*Me->FirstPersonCamera->GetComponentLocation().ToCompactString(), *PushLean.ToCompactString(), *PushGrip.Edge[0].ToCompactString(), *PushGrip.Edge[1].ToCompactString(),
 		Me->EquippedToolMesh && Me->EquippedToolMesh->IsVisible());
+}
+
+FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Seconds, bool bOwnView, float Yaw, float Pitch, FVector EyeOff)
+{
+	ACH_Prisoner* Me = Prisoner();
+	UWorld* World = GetWorld();
+	FRYSeatGrips Grips;
+	if (!Me || !World || World->IsGameWorld() || !Me->FirstPersonCamera || !Me->FirstPersonHands || !FRYSeatGrips::Find(Me, Grips))
+	{
+		return FString();
+	}
+	const float Dt = 1.f / 30.f;
+	USkeletalMeshComponent* Body = Me->GetMesh();
+	Body->SetVisibility(!bOwnView, false);
+	Me->FirstPersonHands->SetVisibility(false);
+	Debug_Equip(0); // ATuktuk::Board does it in the game
+	if (bOwnView)
+	{
+		if (!Me->Controller)
+		{
+			Me->Controller = World->SpawnActor<AAIController>(); // not possessed: only the view is needed
+			Me->Controller->SetFlags(RF_Transient);
+		}
+		Me->FirstPersonCamera->SetRelativeLocation(ATuktuk::GetSeatEye() + EyeOff - FVector(0.0, 0.0, Me->GetCapsuleComponent()->GetScaledCapsuleHalfHeight()));
+		if (Look)
+		{
+			Me->FirstPersonHands->SetHandMesh(Look);
+		}
+		const FRotator Eyes(Pitch, Me->GetActorRotation().Yaw + Yaw, 0.f);
+		Me->Controller->SetControlRotation(Eyes);
+		for (float T = 0.f; T < Seconds; T += Dt)
+		{
+			TickComponent(Dt, LEVELTICK_All, nullptr);
+		}
+		Me->FirstPersonCamera->SetWorldRotation(Eyes);
+		Me->FirstPersonHands->SetOnlyOwnerSee(false);
+		FString Out;
+		for (int32 H = 0; H < 2; ++H)
+		{
+			const FVector Knuckle = Me->FirstPersonHands->GetBoneLocation(H == 0 ? TEXT("LeftHandMiddle1") : TEXT("RightHandMiddle1"));
+			Out += FString::Printf(TEXT("%s knuckle at %s, %.1f cm from its hold; "), H == 0 ? TEXT("left") : TEXT("right"), *Grips.Seat.InverseTransformPosition(Knuckle).ToCompactString(),
+				FVector::Dist(Knuckle, Grips.bOn[H] ? Grips.At[H] : Grips.Knee));
+		}
+		return Out + FString::Printf(TEXT("eye %s hands shown %d, on the body %d, scale %s"), *Me->FirstPersonCamera->GetComponentLocation().ToCompactString(), Me->FirstPersonHands->IsVisible(),
+			bToolOnBody, *Me->FirstPersonHands->GetComponentScale().ToCompactString());
+	}
+	if (Look && Body->GetSkeletalMeshAsset() != Look)
+	{
+		Body->SetSkeletalMeshAsset(Look);
+	}
+	Body->SetOwnerNoSee(false);
+	Body->InitAnim(true);
+	double Cost = 0.0;
+	int32 Frames = 0;
+	for (float T = 0.f; T < Seconds; T += Dt, ++Frames)
+	{
+		const double Before = FPlatformTime::Seconds();
+		Body->TickAnimation(Dt, false);
+		Body->RefreshBoneTransforms();
+		Cost += FPlatformTime::Seconds() - Before;
+	}
+	Body->FinalizeBoneTransform();
+	// How far each fist's middle is from what it holds, and how straight the arm is
+	FString Out;
+	for (int32 H = 0; H < 2; ++H)
+	{
+		const FString Side = H == 0 ? TEXT("Left") : TEXT("Right");
+		FTransform Fist;
+		FRYHandRig::BodyGrip(Body->GetSkeletalMeshAsset(), Fist, H);
+		const FTransform Hand = Body->GetSocketTransform(FName(*(Side + TEXT("Hand"))));
+		const FVector Shoulder = Body->GetBoneLocation(FName(*(Side + TEXT("Arm")))), Elbow = Body->GetBoneLocation(FName(*(Side + TEXT("ForeArm"))));
+		const FTransform Now2 = Fist * Hand;
+		const double Straight = FVector::Dist(Shoulder, Hand.GetLocation()) / FMath::Max(1.0, FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Hand.GetLocation()));
+		const FVector Off = Now2.GetLocation() - Grips.At[H];
+		Out += Grips.bOn[H] ? FString::Printf(TEXT("%s off %.2f cm (along %.2f), %.1f deg, arm %.2f; "), *Side, Off.Size(), Off | Grips.Thumb[H],
+			FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Now2.GetUnitAxis(EAxis::Z) | Grips.Thumb[H], -1.0, 1.0))), Straight)
+			: FString::Printf(TEXT("%s free at %s; "), *Side, *Grips.Seat.InverseTransformPosition(Now2.GetLocation()).ToCompactString());
+	}
+	const FVector Top = Grips.Seat.InverseTransformPosition(Body->GetBoneLocation(TEXT("Head")));
+	return Out + FString::Printf(TEXT("steer %.2f head bone %s, %.4f ms a frame"), Grips.Steer, *Top.ToCompactString(), 1000.0 * Cost / FMath::Max(1, Frames));
 }
 
 void UCOMP_PrisonerTools::TriggerToolSwing()

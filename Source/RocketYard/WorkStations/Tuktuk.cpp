@@ -97,6 +97,7 @@ ATuktuk::ATuktuk()
 	Cab = Part(TEXT("Cab"), Mesh(TEXT("Cab")), RootScene, FVector::ZeroVector, true);
 	Bed = Part(TEXT("Bed"), Mesh(TEXT("Bed")), RootScene, FVector::ZeroVector, true);
 	Gate = Part(TEXT("Gate"), Mesh(TEXT("Gate")), Bed, HingeAt, true);
+	Chain = Part(TEXT("Chain"), Mesh(TEXT("Chain")), Bed, ChainAt);
 	Helm = Part(TEXT("Helm"), Mesh(TEXT("Helm")), RootScene, HelmAt);
 	Helm->SetRelativeRotation(FRotationMatrix::MakeFromZX(HelmAxis, FVector::ForwardVector).ToQuat());
 	Bar = Part(TEXT("Bar"), Mesh(TEXT("Steer")), RootScene, HeadAt);
@@ -116,7 +117,7 @@ ATuktuk::ATuktuk()
 
 	HeadLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadLight"));
 	HeadLight->SetupAttachment(RootScene);
-	HeadLight->SetRelativeLocationAndRotation(FVector(Nose + 2.0, 0.0, 88.0), FRotator(-7.f, 0.f, 0.f));
+	HeadLight->SetRelativeLocationAndRotation(FVector(168.0, 0.0, 85.0), FRotator(-7.f, 0.f, 0.f));
 	HeadLight->SetIntensityUnits(ELightUnits::Candelas);
 	HeadLight->SetIntensity(130.f);
 	HeadLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.62f));
@@ -352,8 +353,16 @@ void ATuktuk::UseGate(ACH_Prisoner* Who)
 
 void ATuktuk::ToggleGate(ACH_Prisoner* Who)
 {
+	// Two who hold their keys down do not make it flutter; and it is shut and opened standing
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (Time < NextGate || FMath::Abs(Now_.Speed) >= 60.f)
+	{
+		return;
+	}
+	NextGate = Time + 0.5;
 	if (!bGateOpen)
 	{
+		// The same space that it must have to itself on the way (Blocked)
 		FCollisionQueryParams Params = QueryParams();
 		TArray<ACaveOddity*> On;
 		ACaveOddity::GoodsOn(this, On);
@@ -362,8 +371,8 @@ void ATuktuk::ToggleGate(ACH_Prisoner* Who)
 			Params.AddIgnoredActor(Piece);
 		}
 		const FTransform At = GetActorTransform();
-		const FVector Half(GateLong * 0.5 - 3.0, BedSide - 6.0, 12.0);
-		if (GetWorld()->OverlapBlockingTestByChannel(At.TransformPosition(HingeAt - FVector(GateLong * 0.5 + 3.0, 0.0, -6.0)), At.GetRotation(), ECC_WorldStatic, FCollisionShape::MakeBox(Half), Params))
+		const FVector Half(GateLong * 0.5 + 2.0, HullSide + 1.0, (HullHigh - HullLow) * 0.5 + 1.0);
+		if (GetWorld()->OverlapBlockingTestByChannel(At.TransformPosition(FVector(HullTail - GateLong * 0.5, 0.0, (HullLow + HullHigh) * 0.5)), At.GetRotation(), ECC_Pawn, FCollisionShape::MakeBox(Half), Params))
 		{
 			Tell(Who, TEXT("Kapağın açılacağı yer yok, tuktuku biraz ileri al."), ENotifySeverity::Info);
 			return;
@@ -442,9 +451,10 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 	{
 		return;
 	}
-	const int32 Seat = SeatOf(Rider);
+	const int32 Seat = FMath::Max(0, SeatOf(Rider));
 	const bool bDriver = Seat == 0;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukOff), false, Rider);
+	const FCollisionQueryParams Way = QueryParams();
 	const FTransform Level(Now_.Rot, Now_.At); // without the lean of G-90
 	FVector Best = Level.TransformPosition(FVector(20.0, 0.0, RoofTop + 98.0)); // on the roof if it is walled in
 	const bool bFalling = Now_.Stand == ETuktukStand::Down;
@@ -452,7 +462,7 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 	// Beside his own seat, else beside the other row; four who fall out at once find four places
 	const double Out = HalfWide + 50.0, Row = SeatAt[Seat].X - 8.0, Other = SeatAt[(Seat + 2) % NumSeats].X - 8.0;
 	const FVector Spots[] = { FVector(Row, First * Out, 0.0), FVector(Other, First * Out, 0.0), FVector(Row, First * (Out + 85.0), 0.0), FVector(Other, First * (Out + 85.0), 0.0),
-		FVector(Row, -First * Out, 0.0), FVector(Other, -First * Out, 0.0), FVector(Tail - (bGateOpen ? GateLong : 0.0) - 55.0, 0.0, 0.0), FVector(Nose + 55.0, 0.0, 0.0) };
+		FVector(Row, -First * Out, 0.0), FVector(Other, -First * Out, 0.0), FVector(Tail - (bGateOpen || GateAngle > 0.f ? GateLong : 0.0) - 55.0, 0.0, 0.0), FVector(Nose + 55.0, 0.0, 0.0) };
 	for (const FVector& Spot : Spots)
 	{
 		if (bFalling && Spot.Y * First < 0.0)
@@ -466,6 +476,11 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 			continue;
 		}
 		const FVector Stand = Ground.ImpactPoint + FVector(0.0, 0.0, 96.0);
+		FHitResult Wall;
+		if (GetWorld()->LineTraceSingleByChannel(Wall, Level.TransformPosition(FVector(Spot.X, 0.0, 120.0)), Stand, ECC_Pawn, Way))
+		{
+			continue; // never to the other side of a wall
+		}
 		if (!GetWorld()->OverlapBlockingTestByChannel(Stand, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38.f, 86.f), Params))
 		{
 			Best = Stand;
@@ -861,7 +876,11 @@ void ATuktuk::ServerHits()
 		const FVector Off = Here.InverseTransformPosition(It->GetActorLocation());
 		const double Ahead = Off.X * Sign;
 		const double End = Sign > 0.0 ? Nose - 2.0 : (bGateOpen ? GateLong : 0.0) - Tail + 2.0;
-		// Whoever sits in it or stands on the bed rides along
+		// Whoever sits in it or stands (or crouches) on the bed rides along
+		if (It->GetMovementBase() && It->GetMovementBase()->GetOwner() == this)
+		{
+			continue;
+		}
 		if ((Prisoner && (Prisoner->IsSeated() || Prisoner->IsAdminSpectating())) || Off.Z < -30.0 || Off.Z > 145.0 || Ahead < End - 90.0 || Ahead > End + 45.0 + Fast * 0.05 || FMath::Abs(Off.Y) > HalfWide + 28.0)
 		{
 			continue;
@@ -1125,17 +1144,49 @@ void ATuktuk::Show(float Dt)
 
 void ATuktuk::ShowGate(float Dt)
 {
-	const bool bMoves = bGateOpen ? GateAngle < GateWide || GateSpeed != 0.f : GateAngle > 0.f;
-	if (bMoves != bGateMoves)
+	auto Turn = [this]()
 	{
-		// Nobody is caught by it while it swings; still, it is a wall or a step again
-		bGateMoves = bMoves;
-		Gate->SetCollisionResponseToChannel(ECC_Pawn, bMoves ? ECR_Ignore : ECR_Block);
+		Gate->SetRelativeRotation(FRotator(GateAngle, 0.f, 0.f));
+		// The chain's end follows the ear of the tailgate, which runs on a circle about the hinge
+		Chain->SetRelativeRotation(FRotator(ChainWide * GateAngle / GateWide, 0.f, 0.f));
+	};
+	if (!bGateShown)
+	{
+		bGateShown = true; // somebody who joins later finds it as it is
+		bGateWasOpen = bGateOpen;
+		GateAngle = bGateOpen ? GateWide : 0.f;
+		Turn();
+		return;
+	}
+	if (bGateWasOpen != bGateOpen)
+	{
+		bGateWasOpen = bGateOpen;
+		GateSpeed = 0.f;
+		GateKnocks = 0;
+	}
+	const bool bMoves = bGateOpen ? GateAngle < GateWide || GateSpeed != 0.f : GateAngle > 0.f;
+	if (bMoves && !bGateSoft)
+	{
+		bGateSoft = true; // nobody is caught by it while it swings
+		Gate->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
+	else if (!bMoves && bGateSoft)
+	{
+		// Still, it is a wall or a step again, as soon as nobody stands in it
+		const FTransform At = Gate->GetComponentTransform();
+		FCollisionObjectQueryParams People(ECC_Pawn);
+		FCollisionQueryParams NotMe(SCENE_QUERY_STAT(TuktukGateClear), false, this);
+		if (!GetWorld()->OverlapAnyTestByObjectType(At.TransformPosition(FVector(0.0, 0.0, GateLong * 0.5)), At.GetRotation(), People, FCollisionShape::MakeBox(FVector(4.0, BedSide, GateLong * 0.5)), NotMe))
+		{
+			bGateSoft = false;
+			Gate->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		}
 	}
 	if (!bMoves || Dt <= 0.f)
 	{
 		return;
 	}
+	Dt = FMath::Min(Dt, 0.05f);
 	auto Knock = [this](ERYProcSfx Sound, float Volume, float Pitch)
 	{
 		if (URYTactileFX::ShowsCosmetics(this))
@@ -1156,7 +1207,7 @@ void ATuktuk::ShowGate(float Dt)
 			// The chains catch it, it springs back once or twice
 			GateAngle = GateWide;
 			Knock(ERYProcSfx::Thud, FMath::Clamp(GateSpeed / 300.f, 0.1f, 0.8f), 1.15f);
-			GateSpeed = GateSpeed > 60.f ? GateSpeed * -0.28f : 0.f;
+			GateSpeed = GateSpeed > 60.f && ++GateKnocks < 3 ? GateSpeed * -0.28f : 0.f;
 		}
 	}
 	else
@@ -1171,7 +1222,7 @@ void ATuktuk::ShowGate(float Dt)
 			Knock(ERYProcSfx::Click, 0.6f, 0.75f);
 		}
 	}
-	Gate->SetRelativeRotation(FRotator(GateAngle, 0.f, 0.f));
+	Turn();
 }
 
 void ATuktuk::Multicast_Horn_Implementation()

@@ -4,10 +4,10 @@
 #include "Algo/Reverse.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/World.h"
-#include "EngineUtils.h"
-#include "GameFramework/Character.h"
+#include "TimerManager.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/TuktukShape.h"
+#include "WorkStations/TuktukStow.h"
 
 using namespace TuktukShape;
 
@@ -28,48 +28,179 @@ bool ATuktuk::IsBedAt(const FVector& Point) const
 	return Now_.Stand == ETuktukStand::Wheels && IsBehindCab(Point);
 }
 
-bool ATuktuk::FindRoom(const FVector& Half, const AActor* Ignore, FTransform& Out) const
+bool ATuktuk::HasRoom() const
 {
-	// Inside the boards: from the front wall to the gate, up to an arm's length above the floor
-	constexpr double Front = BedFront, Back = BedBack, Side = BedSide, High = 105.0, Gap = 1.0;
-	const FTransform Here = Bed->GetComponentTransform();
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukRoom), false, Ignore);
-	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
+	return CountLoad() < Settings().Capacity;
+}
+
+namespace
+{
+	struct FLying
 	{
-		Params.AddIgnoredActor(*It);
-	}
-	double Lowest = High;
-	for (const bool bTurned : { false, true })
+		ACaveOddity* Piece = nullptr;
+		TuktukStow::FThing Thing;
+		TuktukStow::FPut Put;
+	};
+
+	/** What lies level on the bed, the lowest first */
+	void LyingOn(const ATuktuk* Tuktuk, const ACaveOddity* Except, TArray<FLying>& Out)
 	{
-		const double A = (bTurned ? Half.Y : Half.X) + Gap, B = (bTurned ? Half.X : Half.Y) + Gap;
-		if (2.0 * A > Front - Back || B > Side)
+		TArray<ACaveOddity*> On;
+		ACaveOddity::GoodsOn(Tuktuk, On);
+		for (ACaveOddity* Piece : On)
 		{
-			continue;
-		}
-		const int32 Rows = FMath::FloorToInt((Front - Back) / (2.0 * A)), Files = FMath::Max(1, FMath::FloorToInt(Side / B));
-		const FQuat Rot = Here.GetRotation() * FRotator(0.f, bTurned ? 90.f : 0.f, 0.f).Quaternion();
-		for (int32 Row = 0; Row < Rows; ++Row)
-		{
-			for (int32 File = 0; File < Files; ++File)
+			FLying One;
+			One.Piece = Piece;
+			if (Piece != Except && Piece->GetRootComponent()->GetAttachParent() == Tuktuk->GetBed())
 			{
-				const FVector Over(Front - A * (2 * Row + 1), (File - (Files - 1) * 0.5) * 2.0 * B, BedFloor + High + Half.Z);
-				const FVector From = Here.TransformPosition(Over), To = Here.TransformPosition(FVector(Over.X, Over.Y, BedFloor + Half.Z - 2.0));
-				FHitResult Down, Under;
-				if (!GetWorld()->SweepSingleByChannel(Down, From, To, Rot, ECC_WorldStatic, FCollisionShape::MakeBox(Half - FVector(0.4)), Params) || Down.bStartPenetrating)
+				One.Thing = TuktukStow::ThingOf(Piece);
+				if (TuktukStow::FromBed(One.Thing, Piece->GetRootComponent()->GetRelativeTransform(), One.Put))
 				{
-					continue;
-				}
-				const double Height = Here.InverseTransformPosition(Down.Location).Z - Half.Z - BedFloor;
-				// A little lower is no reason to leave the front
-				if (Height < Lowest - 3.0 && GetWorld()->LineTraceSingleByChannel(Under, Down.Location, Down.Location - Here.GetUnitAxis(EAxis::Z) * (Half.Z + 7.0), ECC_WorldStatic, Params))
-				{
-					Lowest = Height;
-					Out = FTransform(Rot, Down.Location);
+					Out.Add(One);
 				}
 			}
 		}
+		Out.StableSort([](const FLying& A, const FLying& B) { return A.Put.Z < B.Put.Z; });
 	}
-	return Lowest < High;
+}
+
+bool ATuktuk::FindRoom(const ACaveOddity* Piece, const FVector* Aim, FTransform& OutOnBed) const
+{
+	TArray<FLying> Lying;
+	LyingOn(this, Piece, Lying);
+	TuktukStow::FLoad Load;
+	for (const FLying& One : Lying)
+	{
+		Load.Add(One.Thing, One.Put);
+	}
+	const TuktukStow::FThing Thing = TuktukStow::ThingOf(Piece);
+	const FVector2D On = Aim ? FVector2D(Bed->GetComponentTransform().InverseTransformPosition(*Aim)) : FVector2D::ZeroVector;
+	TuktukStow::FPut Put;
+	if (!Load.FindPlace(Thing, Aim ? &On : nullptr, Put))
+	{
+		return false;
+	}
+	OutOnBed = TuktukStow::ToBed(Thing, Put);
+	return true;
+}
+
+bool ATuktuk::Stow(ACaveOddity* Piece, const FVector* Aim)
+{
+	FTransform At;
+	if (!HasAuthority() || !Piece || Now_.Stand != ETuktukStand::Wheels || !FindRoom(Piece, Aim, At))
+	{
+		return false;
+	}
+	Piece->StowAt(Bed, At);
+	return true;
+}
+
+bool ATuktuk::IsInside(const FVector& Point) const
+{
+	const FVector On = Bed->GetComponentTransform().InverseTransformPosition(Point);
+	return On.X > BedBack + 3.0 && On.X < BedFront - 3.0 && FMath::Abs(On.Y) < BedSide - 3.0;
+}
+
+void ATuktuk::PutBeside(ACaveOddity* Piece) const
+{
+	const double Side = Bed->GetComponentTransform().InverseTransformPosition(Piece->GetActorLocation()).Y < 0.0 ? -1.0 : 1.0;
+	const FVector Half = Piece->GetHalfSize();
+	Piece->SetActorLocation(GetActorTransform().TransformPosition(FVector((BedFront + BedBack) * 0.5, Side * (HalfWide + 15.0 + Half.Size2D()), BoardTop)), false, nullptr, ETeleportType::TeleportPhysics);
+	Piece->Spill(FVector::ZeroVector);
+}
+
+void ATuktuk::RestackSoon()
+{
+	// Several can leave at once (the quota box): they are looked at together
+	if (HasAuthority() && !bRestack && !IsActorBeingDestroyed())
+	{
+		bRestack = true;
+		GetWorldTimerManager().SetTimerForNextTick(this, &ATuktuk::Restack);
+	}
+}
+
+void ATuktuk::Restack()
+{
+	bRestack = false;
+	if (!HasAuthority() || Now_.Stand != ETuktukStand::Wheels)
+	{
+		return;
+	}
+	TArray<FLying> Lying;
+	LyingOn(this, nullptr, Lying);
+	TuktukStow::FLoad Load;
+	for (FLying& One : Lying)
+	{
+		const TuktukStow::FPut Was = One.Put;
+		if (Load.Drop(One.Thing, One.Put) == TuktukStow::EHold::None)
+		{
+			// What held it is gone: the nearest place where it lies well
+			const FTransform Here = TuktukStow::ToBed(One.Thing, Was);
+			const FVector2D Aim(Here.GetLocation());
+			TuktukStow::FPut Other;
+			One.Put = Load.FindPlace(One.Thing, &Aim, Other) ? Other : One.Put;
+		}
+		Load.Add(One.Thing, One.Put);
+		if (Was.X != One.Put.X || Was.Y != One.Put.Y || Was.bTurned != One.Put.bTurned || FMath::Abs(Was.Z - One.Put.Z) > 0.3f)
+		{
+			One.Piece->StowAt(Bed, TuktukStow::ToBed(One.Thing, One.Put));
+		}
+	}
+}
+
+void ATuktuk::StowSaved(const TArray<TPair<ACaveOddity*, FTransform>>& Pieces)
+{
+	if (!HasAuthority())
+	{
+		return;
+	}
+	TArray<FLying> In, Rest;
+	for (const TPair<ACaveOddity*, FTransform>& Saved : Pieces)
+	{
+		FLying One;
+		One.Piece = Saved.Key;
+		One.Thing = TuktukStow::ThingOf(Saved.Key);
+		const bool bKnown = TuktukStow::FromBed(One.Thing, Saved.Value, One.Put);
+		One.Put.Z = static_cast<float>(Saved.Value.GetLocation().Z - BedFloor - One.Thing.HalfHeight);
+		(bKnown ? In : Rest).Add(One);
+	}
+	auto Lower = [](const FLying& A, const FLying& B) { return A.Put.Z < B.Put.Z; };
+	In.StableSort(Lower);
+	TArray<FLying> Before;
+	LyingOn(this, nullptr, Before);
+	TuktukStow::FLoad Load;
+	for (const FLying& One : Before)
+	{
+		Load.Add(One.Thing, One.Put);
+	}
+	for (FLying& One : In)
+	{
+		// As it was left, when that is still a place
+		const float Was = One.Put.Z;
+		if (Load.Drop(One.Thing, One.Put) != TuktukStow::EHold::None && FMath::Abs(One.Put.Z - Was) < 2.f && One.Put.Z + One.Thing.Way[One.Put.bTurned]->Tall <= TuktukStow::Most)
+		{
+			Load.Add(One.Thing, One.Put);
+			One.Piece->StowAt(Bed, TuktukStow::ToBed(One.Thing, One.Put));
+		}
+		else
+		{
+			One.Put.Z = Was;
+			Rest.Add(One);
+		}
+	}
+	Rest.StableSort(Lower);
+	for (FLying& One : Rest) // a save of the smaller bed
+	{
+		if (Load.FindPlace(One.Thing, nullptr, One.Put))
+		{
+			Load.Add(One.Thing, One.Put);
+			One.Piece->StowAt(Bed, TuktukStow::ToBed(One.Thing, One.Put));
+		}
+		else
+		{
+			PutBeside(One.Piece);
+		}
+	}
 }
 
 void ATuktuk::BringTo(const AActor* Box, TArray<ACaveOddity*>& Out)
@@ -105,10 +236,9 @@ void ATuktuk::SetLoad(const TArray<FInventoryItemData>& InLoad)
 			}
 			Left -= Part.Quantity;
 			--Room;
-			FTransform At;
-			if (FindRoom(Piece->GetHalfSize(), Piece, At))
+			if (!Stow(Piece))
 			{
-				Piece->LayDown(At, Bed);
+				PutBeside(Piece);
 			}
 		}
 	}

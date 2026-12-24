@@ -148,6 +148,10 @@ enum class ERYAnimState : uint8
 	/** G-100: on a sofa, on a bar stool */
 	SitSofa,
 	SitBar,
+	/** G-102: in the tuktuk: at the wheel, beside the driver, behind */
+	SitDrive,
+	SitRideFront,
+	SitRideBack,
 	/** G-73: leaning on the mine cart, both hands on its edge */
 	Push,
 	Count UMETA(Hidden)
@@ -217,6 +221,13 @@ struct FRYAnimInputs
 	bool bToolPlaced = false;
 	FTransform ToolPlace = FTransform::Identity;
 	FTransform ToolInHand = FTransform::Identity;
+	/** G-102: what each hand keeps hold of in his seat (FRYSeatGrips, but in the mesh component's space) */
+	bool bGrip[2] = { false, false };
+	FVector GripAt[2] = { FVector::ZeroVector, FVector::ZeroVector };
+	FVector GripThumb[2] = { FVector::UpVector, FVector::UpVector };
+	float GripSlide = 0.f;
+	/** The steering wheel, -1 .. 1: his shoulders go along */
+	float Steer = 0.f;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -301,6 +312,16 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip SitBar;
+
+	/** G-102 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitDrive;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitRideFront;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip SitRideBack;
 
 	/** G-73: one cycle of driving steps, and braced against something that does not move. Made for hands on PushReference; empty = no push pose */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")

@@ -7,6 +7,7 @@
 #include "RYFirstPersonHands.generated.h"
 
 class ACH_Prisoner;
+struct FRYSeatGrips;
 
 /** G-55: where the tool is held right now, everything in camera space (cm) */
 struct FRYToolHold
@@ -66,7 +67,7 @@ public:
 	void SetHandMesh(USkeletalMesh* Mesh);
 
 	/** Once per frame, after the tool has moved. Tool: null = none in the hand */
-	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool, const FRYPushGrip* Push = nullptr);
+	void UpdateHands(float DeltaSeconds, bool bOwnView, const FRYToolHold* Tool, const FRYPushGrip* Push = nullptr, const FRYSeatGrips* Seat = nullptr);
 
 	/** Something big is held between both hands: called every frame by the thing itself, ends when the calls end.
 	 *  InView: its middle and turn relative to the eye; HalfSize along its own axes. */
@@ -184,7 +185,7 @@ protected:
 	float WidestGrip = 24.f;
 
 private:
-	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards };
+	enum class EMode : uint8 { Hidden, Empty, Tool, Between, Prop, Swim, Push, Cards, Seat };
 
 	/** Where a hand belongs: hand space, view axes */
 	struct FGoal
@@ -247,6 +248,8 @@ private:
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
 	FGoal CardsGoal() const;
+	/** G-102: on the steering wheel, the handle or the rail, at their real place; without one the hand lies on the knee */
+	FGoal SeatGoal(int32 Side, const FRYSeatGrips& Grips, const FTransform& Eye) const;
 	/** G-73: the palm against the outer side of the edge, the fingers over it. Fixed to the cart, not to the view. */
 	FGoal PushGoal(int32 Side, const FRYPushGrip& Push, const FTransform& Eye, float DeltaSeconds);
 	/** He looks so far away from the cart that his hands let go of it */

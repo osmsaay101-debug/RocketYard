@@ -361,6 +361,7 @@ void ACaveOddity::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (HasAuthority() && Reason == EEndPlayReason::Destroyed)
 	{
+		LeaveBed();
 		// Sold or taken away with somebody's hands or body still on it
 		if (IsValid(Sitter) && Sitter->GetSeat() == SeatPoint)
 		{
@@ -389,6 +390,8 @@ void ACaveOddity::OnRep_Row()
 
 void ACaveOddity::OnRep_Wake() { Wake(); }
 
+float ACaveOddity::SizeOfStone(int32 Stone) { return FMath::Clamp(FMath::Pow(Stone / OddLocal::FullPiece, 1.f / 3.f), 0.55f, 1.5f); }
+
 void ACaveOddity::ApplyRow()
 {
 	if (RowName.IsNone() || (AppliedRow == RowName && AppliedStone == LootStone))
@@ -407,7 +410,7 @@ void ACaveOddity::ApplyRow()
 	{
 		// More stones are a bigger and heavier piece
 		const float Part = LootStone / OddLocal::FullPiece;
-		Info.Size *= FMath::Clamp(FMath::Pow(Part, 1.f / 3.f), 0.55f, 1.5f);
+		Info.Size *= SizeOfStone(LootStone);
 		Info.MassKg *= FMath::Clamp(Part, 0.25f, 3.f);
 		Info.Pace = FMath::Lerp(1.f, Info.Pace, FMath::Clamp(Part, 0.25f, 1.5f));
 	}
@@ -466,7 +469,9 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 			const double Long = bSlanted ? FVector2D(Box.GetSize().X, Box.GetSize().Z).Size() : Box.GetSize().GetMax();
 			const double Fit = Info.Size.GetMax() / FMath::Max(1.0, Long);
 			const FBox Lies = Box.TransformBy(FTransform(Info.MeshTurn));
-			VisualRest = FTransform(Info.MeshTurn, bSlanted ? -Lies.GetCenter() * Fit
+			// G-102: the bar goes through its origin. The middle of the turned box lies 4 cm beside it: the support hung in the air
+			const FVector Along = Info.Size.X >= Info.Size.Y ? FVector(Lies.GetCenter().X, 0.0, 0.0) : FVector(0.0, Lies.GetCenter().Y, 0.0);
+			VisualRest = FTransform(Info.MeshTurn, bSlanted ? -Along * Fit
 				: FVector(-Lies.GetCenter().X, -Lies.GetCenter().Y, -Lies.Min.Z) * Fit - FVector(0.0, 0.0, HalfSize().Z), FVector(Fit));
 		}
 		else
@@ -713,8 +718,32 @@ void ACaveOddity::OnStep(bool bLeft)
 
 void ACaveOddity::OnRep_AttachmentReplication()
 {
+	const FTransform Seen = SeenAt();
+	const USceneComponent* Before = Body->GetAttachParent();
 	Super::OnRep_AttachmentReplication();
+	if (HasActorBegunPlay() && Body->GetAttachParent() && Cast<ATuktuk>(GetAttachParentActor()))
+	{
+		Glide(Seen, Before == Body->GetAttachParent());
+	}
 	Wake();
+}
+
+FTransform ACaveOddity::SeenAt() const
+{
+	return bVisualMoved ? VisualRest.Inverse() * Visual->GetComponentTransform() : FTransform(GetActorQuat(), GetActorLocation());
+}
+
+void ACaveOddity::Glide(const FTransform& SeenBefore, bool bDown)
+{
+	const USceneComponent* On = Body->GetAttachParent();
+	if (On && URYTactileFX::ShowsCosmetics(this) && FVector::DistSquared(SeenBefore.GetLocation(), GetActorLocation()) > 0.25)
+	{
+		GlideFrom = SeenBefore.GetRelativeTransform(On->GetComponentTransform());
+		GlideFrom.SetScale3D(FVector::OneVector);
+		GlideSince = GetWorld()->GetTimeSeconds();
+		bGlideDown = bDown;
+		Wake();
+	}
 }
 
 void ACaveOddity::OnRep_ReplicatedMovement()
@@ -826,7 +855,25 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 	{
 		Arms->SetVisibility(bArms);
 	}
-	if (!Holder && !bSquashed && Glow <= 0.f)
+	const USceneComponent* On = Body->GetAttachParent();
+	constexpr float GlideTime = 0.24f;
+	const float Slid = GlideSince >= 0.0 ? static_cast<float>(GetWorld()->GetTimeSeconds() - GlideSince) / GlideTime : 1.f;
+	const bool bGlides = !Holder && On && Slid < 1.f;
+	if (GlideSince >= 0.0 && !bGlides)
+	{
+		GlideSince = -1.0;
+		if (bGlideDown && !Holder && On)
+		{
+			// Every machine sees and hears by itself how it lands; of many at once a few are heard
+			static double LastHeard = 0.0;
+			if (const double Now = FPlatformTime::Seconds(); Now - LastHeard > 0.06)
+			{
+				LastHeard = Now;
+				URYTactileFX::Sound(this, nullptr, ERYProcSfx::Thud, GetActorLocation(), 0.3f, FMath::GetMappedRangeValueClamped(FVector2D(2.f, 120.f), FVector2D(1.7f, 0.6f), Info.MassKg));
+			}
+		}
+	}
+	if (!Holder && !bSquashed && Glow <= 0.f && !bGlides)
 	{
 		if (bVisualMoved)
 		{
@@ -837,6 +884,14 @@ void ACaveOddity::UpdateVisual(float DeltaSeconds, const ACH_Prisoner* Holder)
 	}
 	bVisualMoved = true;
 	FTransform At = Holder ? HeldAt(Holder, bOwnView) : FTransform(GetActorQuat(), GetActorLocation());
+	if (bGlides)
+	{
+		const FTransform From = GlideFrom * On->GetComponentTransform();
+		// Down it falls and is caught; out of the hands it goes over the boards in a small arc
+		const float Way = bGlideDown ? FMath::Lerp(Slid * Slid, FMath::SmoothStep(0.f, 1.f, Slid), Slid) : FMath::SmoothStep(0.f, 1.f, Slid);
+		const double Arc = bGlideDown ? 0.0 : FMath::Min(24.0, FVector::Dist(From.GetLocation(), At.GetLocation()) * 0.2) * FMath::Sin(UE_PI * Way);
+		At = FTransform(FQuat::Slerp(From.GetRotation(), At.GetRotation(), Way), FMath::Lerp(From.GetLocation(), At.GetLocation(), static_cast<double>(Way)) + On->GetUpVector() * Arc);
+	}
 	if (Holder && OnBack > 0.f && OnBack < 1.f)
 	{
 		// Over the left shoulder: the right hand has the sickle
@@ -1299,6 +1354,7 @@ void ACaveOddity::PickUp(ACH_Prisoner* Prisoner)
 		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0); // both hands are needed
 	}
 	WakeAbove();
+	LeaveBed();
 	Body->SetSimulatePhysics(false);
 	if (GetAttachParentActor())
 	{
@@ -1444,6 +1500,7 @@ void ACaveOddity::PutDown()
 
 void ACaveOddity::Loosen(const FVector& Velocity)
 {
+	LeaveBed();
 	if (GetAttachParentActor())
 	{
 		DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
@@ -1472,7 +1529,18 @@ void ACaveOddity::Rest(UPrimitiveComponent* Floor)
 	{
 		SetActorRotation(FRotator(0.f, GetActorRotation().Yaw, 0.f), ETeleportType::TeleportPhysics);
 	}
-	if (UPrimitiveComponent* Carrier = CarrierOf(Floor))
+	UPrimitiveComponent* Carrier = CarrierOf(Floor);
+	if (ATuktuk* Tuktuk = Carrier ? Cast<ATuktuk>(Carrier->GetOwner()) : nullptr; Tuktuk && Tuktuk->IsOnWheels())
+	{
+		// G-102: whatever comes to lie on it - on the open tailgate or a seat too - is stowed tidily on the bed
+		const FVector At = GetActorLocation();
+		if (!Tuktuk->HasRoom() || !Tuktuk->Stow(this, &At))
+		{
+			Tuktuk->PutBeside(this);
+		}
+		return;
+	}
+	if (Carrier)
 	{
 		// It goes along with the elevator, the cart or the tuktuk; the attachment is replicated
 		CarrierUp = Carrier->GetUpVector();
@@ -1622,7 +1690,9 @@ void ACaveOddity::TickResting(float DeltaSeconds)
 		}
 		return;
 	}
-	if (Now >= NextFloorCheck)
+	const ATuktuk* Tuktuk = On ? Cast<ATuktuk>(On->GetOwner()) : nullptr;
+	const bool bStowed = Tuktuk && Tuktuk->IsOnWheels(); // G-102: the tuktuk itself keeps its load in order (ATuktuk::Restack)
+	if (!bStowed && Now >= NextFloorCheck)
 	{
 		NextFloorCheck = Now + OddLocal::FloorEvery;
 		FHitResult Floor;
@@ -1637,7 +1707,7 @@ void ACaveOddity::TickResting(float DeltaSeconds)
 	{
 		TickDuck();
 	}
-	else if (Info.Kind == ECaveOddity::Gnome)
+	else if (Info.Kind == ECaveOddity::Gnome && !bStowed)
 	{
 		TickGnome(DeltaSeconds);
 	}
@@ -1805,8 +1875,12 @@ void ACaveOddity::TickBowling()
 void ACaveOddity::OnBodyHit(UPrimitiveComponent* HitComponent, AActor* OtherActor, UPrimitiveComponent* OtherComp, FVector NormalImpulse, const FHitResult& Hit)
 {
 	const double Now = GetWorld()->GetTimeSeconds();
+	if (Place != EPlace::Loose || !Body->IsSimulatingPhysics())
+	{
+		return; // what lies still has no mass to ask for
+	}
 	const double Change = NormalImpulse.Size() / FMath::Max(0.01f, Body->GetMass()); // speed the hit took or gave, cm/s
-	if (Place != EPlace::Loose || Change < 110.0 || Now < NextThud)
+	if (Change < 110.0 || Now < NextThud)
 	{
 		return;
 	}

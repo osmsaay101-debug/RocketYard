@@ -144,7 +144,7 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	bool IsGateOpen() const { return bGateOpen; }
 	/** The eyes of whoever sits in it, from his feet */
-	static FVector GetSeatEye() { return FVector(-4.0, 0.0, 110.0); }
+	static FVector GetSeatEye() { return FVector(-16.0, 0.0, 110.0); }
 
 	/** Driver's machine: this frame's keys (X = right, Y = gas) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Tuktuk")
@@ -164,12 +164,27 @@ public:
 	UStaticMeshComponent* GetBed() const { return Bed; }
 	/** It stands on its wheels and this point of it belongs to the bed */
 	bool IsBedAt(const FVector& Point) const;
-	/** Where a body of this half size finds room on the bed: as low and as far in front as there is some */
-	bool FindRoom(const FVector& Half, const AActor* Ignore, FTransform& Out) const;
+	/** The capacity is not used up */
+	bool HasRoom() const;
+	/** This point is between the boards, not on them */
+	bool IsInside(const FVector& Point) const;
+	/** G-102: the tidy place this piece would get on the bed (from the bed): as low and as far in front as there is one, or as near to Aim (world) */
+	bool FindRoom(const ACaveOddity* Piece, const FVector* Aim, FTransform& OutOnBed) const;
+	/** Server: puts it there; false = no room for it, or it does not stand on its wheels */
+	bool Stow(ACaveOddity* Piece, const FVector* Aim = nullptr);
+	/** Server: something left the bed; with the next frame what lay on it comes down */
+	void RestackSoon();
+	void Restack();
+	/** Server: pieces of a save with their places on the bed; what does not fit there any more is stowed anew */
+	void StowSaved(const TArray<TPair<ACaveOddity*, FTransform>>& Pieces);
+	/** Server: onto the ground beside it */
+	void PutBeside(ACaveOddity* Piece) const;
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	float GetTip() const { return Now_.Tip; }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	bool IsOnItsSide() const { return Now_.Stand == ETuktukStand::Down; }
+	/** Then it keeps its load in order */
+	bool IsOnWheels() const { return Now_.Stand == ETuktukStand::Wheels; }
 	/** Server: from a save older than G-89 */
 	void SetLoad(const TArray<FInventoryItemData>& InLoad);
 
@@ -190,6 +205,7 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UStaticMeshComponent> Cab;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UStaticMeshComponent> Bed;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UStaticMeshComponent> Gate;
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UStaticMeshComponent> Chain;
 	/** The fork with the front mudguard */
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UStaticMeshComponent> Bar;
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Tuktuk") TObjectPtr<UStaticMeshComponent> Helm;
@@ -256,7 +272,11 @@ private:
 	/** The tailgate on this machine: degrees, 0 = shut, 90 = it hangs level in its chains */
 	float GateAngle = 0.f;
 	float GateSpeed = 0.f;
-	bool bGateMoves = false;
+	int32 GateKnocks = 0;
+	bool bGateShown = false;
+	bool bGateWasOpen = false;
+	/** People pass through it: while it swings, and until nobody stands in it any more */
+	bool bGateSoft = false;
 	float NextSmoke = 0.f;
 
 	// driver's machine
@@ -275,6 +295,8 @@ private:
 	double WishBudgetAt = 0.0;
 	float WishBudget = 0.f;
 	float StillFor = 0.f;
+	double NextGate = 0.0;
+	bool bRestack = false;
 	bool bThrown = false;
 	bool bLanded = false;
 	float NextSeaCheck = 0.f;

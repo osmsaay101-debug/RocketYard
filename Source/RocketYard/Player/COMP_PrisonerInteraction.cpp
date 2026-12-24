@@ -301,7 +301,7 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 		Tactile->LocalRequestEnd(); // G-08: the key that sat him down gets him up again
 		return;
 	}
-	if (ACaveOddity::CarriedBy(Prisoner()) && ATuktuk::GateInFront(Prisoner()))
+	if (!(Tactile && Tactile->GetActiveStation()) && ACaveOddity::CarriedBy(Prisoner()) && ATuktuk::GateInFront(Prisoner()))
 	{
 		Server_TuktukGate(); // G-102
 		return;

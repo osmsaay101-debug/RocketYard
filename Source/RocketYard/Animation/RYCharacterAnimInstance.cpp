@@ -10,7 +10,9 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Engine/World.h"
+#include "Engine/SkeletalMesh.h"
 #include "GameFramework/Character.h"
+#include "Player/RYHandRig.h"
 #include "TwoBoneIK.h"
 
 const FName URYCharacterAnimInstance::UpperBodySlotName(TEXT("UpperBody"));
@@ -210,6 +212,10 @@ namespace RYAnim
 		bool bPushMove = false;
 		float PushRightPlantRel = 0.5f;
 		FVector PushReference = FVector::ZeroVector;
+		// G-102: the fist's own frame in the bone of the hand (+Z towards the thumb, +X along the fingers)
+		FTransform Fist[2];
+		bool bFist = false;
+		float KneeDrop = 0.f;
 	};
 
 	FTransform ComponentSpace(const FCompactPose& Pose, FCompactPoseBoneIndex Bone)
@@ -275,6 +281,11 @@ namespace RYAnim
 		case ERYAnimState::SitToilet:  return TEXT("SitToilet");
 		case ERYAnimState::LieBed:     return TEXT("LieBed");
 		case ERYAnimState::SitCards:   return TEXT("SitCards");
+		case ERYAnimState::SitSofa:    return TEXT("SitSofa");
+		case ERYAnimState::SitBar:     return TEXT("SitBar");
+		case ERYAnimState::SitDrive:   return TEXT("SitDrive");
+		case ERYAnimState::SitRideFront: return TEXT("SitRideFront");
+		case ERYAnimState::SitRideBack: return TEXT("SitRideBack");
 		case ERYAnimState::Push:       return TEXT("Push");
 		default:                       return TEXT("?");
 		}
@@ -386,6 +397,16 @@ private:
 	};
 	FCompactPoseBoneIndex PushHandIndex[2] = { FCompactPoseBoneIndex(INDEX_NONE), FCompactPoseBoneIndex(INDEX_NONE) };
 
+	// G-102: what the hands hold in his seat; kept while the pose fades out
+	struct FSeatHold
+	{
+		bool bOn[2] = { false, false };
+		FVector At[2] = { FVector::ZeroVector, FVector::ZeroVector };
+		FVector Thumb[2] = { FVector::UpVector, FVector::UpVector };
+		float Slide = 0.f;
+		float Steer = 0.f;
+	} SeatHold;
+
 	void SetState(ERYAnimState State, int32 Act, float InBlendTime);
 	void UpdateStateMachine(float DeltaTime);
 	void UpdateLocomotion(float DeltaTime);
@@ -410,6 +431,10 @@ private:
 	void EvaluatePush(const FLayer& Layer, FPoseContext& Out) const;
 	void ApplyPushBody(FPoseContext& Out, FPushHands& Hands) const;
 	void ApplyPushHands(FPoseContext& Out, const FPushHands& Hands) const;
+	/** G-102: turns a bone and all below it about its own joint (component space) */
+	static void TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS);
+	void UpdateSeatHold();
+	void ApplySeatHold(FPoseContext& Out) const;
 };
 
 struct FRYCharacterAnimProxy : public FAnimInstanceProxy
@@ -693,7 +718,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 
 	// F5-05: seated (attached to a seat, no walking)
 	{
-		const ERYAnimState SitState = In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		const ERYAnimState SitState = In.SeatPose == 12 ? ERYAnimState::SitRideBack : In.SeatPose == 11 ? ERYAnimState::SitRideFront : In.SeatPose == 10 ? ERYAnimState::SitDrive : In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
 		if (In.SeatPose != 0 && In.SeatPose != 4 && Has(SitState)) // 4 = stands on a step (G-45)
 		{
 			if (Current != SitState)
@@ -703,7 +728,9 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 			return;
 		}
 		if (Current == ERYAnimState::SitRocket || Current == ERYAnimState::SitBoat || Current == ERYAnimState::SitStool
-			|| Current == ERYAnimState::SitToilet || Current == ERYAnimState::LieBed || Current == ERYAnimState::SitCards)
+			|| Current == ERYAnimState::SitToilet || Current == ERYAnimState::LieBed || Current == ERYAnimState::SitCards
+			|| Current == ERYAnimState::SitSofa || Current == ERYAnimState::SitBar
+			|| Current == ERYAnimState::SitDrive || Current == ERYAnimState::SitRideFront || Current == ERYAnimState::SitRideBack)
 		{
 			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.3f);
 			return;
@@ -958,6 +985,7 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	UpdateLocomotion(DeltaTime);
 	UpdateCrouch(DeltaTime);
 	UpdatePush(DeltaTime);
+	UpdateSeatHold();
 	UpdateFootIK(DeltaTime);
 
 	// Aim pitch shows while upright (not lying, falling over or getting up)
@@ -1639,6 +1667,128 @@ void FAnimNode_RYCharacter::ApplyPushHands(FPoseContext& Out, const FPushHands& 
 	}
 }
 
+// ---------------------------------------------------------------------------------------------------------------------
+// G-102: hands that hold on in a seat
+
+void FAnimNode_RYCharacter::TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS)
+{
+	const FCompactPoseBoneIndex Parent = Pose.GetParentBoneIndex(Bone);
+	const FTransform ParentCS = Parent.IsValid() ? RYAnim::ComponentSpace(Pose, Parent) : FTransform::Identity;
+	FTransform BoneCS = Pose[Bone] * ParentCS;
+	BoneCS.SetRotation(TurnCS * BoneCS.GetRotation());
+	Pose[Bone] = BoneCS.GetRelativeTransform(ParentCS);
+	Pose[Bone].NormalizeRotation();
+}
+
+void FAnimNode_RYCharacter::UpdateSeatHold()
+{
+	const FRYAnimInputs& In = Proxy->Inputs;
+	if (!In.bGrip[0] && !In.bGrip[1])
+	{
+		return; // on his way out: the last ones stay until the pose has faded
+	}
+	for (int32 H = 0; H < 2; ++H)
+	{
+		SeatHold.bOn[H] = In.bGrip[H];
+		SeatHold.At[H] = In.GripAt[H];
+		SeatHold.Thumb[H] = In.GripThumb[H].GetSafeNormal(KINDA_SMALL_NUMBER, FVector::UpVector);
+	}
+	SeatHold.Slide = In.GripSlide;
+	SeatHold.Steer = In.Steer;
+}
+
+void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
+{
+	const RYAnim::FConfig& Config = Proxy->Config;
+	const float Drives = LayerWeight(ERYAnimState::SitDrive);
+	const float Beside = LayerWeight(ERYAnimState::SitRideFront);
+	// Any other gesture of the arms takes them off
+	const float Weight = (Drives + Beside + LayerWeight(ERYAnimState::SitRideBack)) * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	if (Weight <= 0.001f || !Config.bFist || !HandIndex[0].IsValid() || !HandIndex[1].IsValid() || !ElbowIndex[0].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[0].IsValid() || !ArmIndex[1].IsValid())
+	{
+		return;
+	}
+	FCompactPose& Pose = Out.Pose;
+
+	// His arms are short: the chest and the shoulder blades go along with the wheel, the head stays ahead of them (Sitter.trunk in build_tuktuk_anims_g102.py)
+	if (const float Steer = SeatHold.Steer * Drives; FMath::Abs(Steer) > 0.003f && AimIndices.Num() == 5)
+	{
+		static constexpr double Share[5] = { 5.0, 5.0, 4.0, -3.85, -3.15 };
+		for (int32 I = 0; I < 5; ++I)
+		{
+			TurnBone(Pose, AimIndices[I], FQuat(FVector::UpVector, FMath::DegreesToRadians(Share[I] * Steer)));
+		}
+		for (int32 H = 0; H < 2; ++H)
+		{
+			if (const FCompactPoseBoneIndex Blade = Pose.GetParentBoneIndex(ArmIndex[H]); Blade.IsValid())
+			{
+				TurnBone(Pose, Blade, FQuat(FVector::UpVector, FMath::DegreesToRadians(18.0 * Steer)));
+			}
+		}
+	}
+
+	for (int32 H = 0; H < 2; ++H)
+	{
+		const FTransform Arm = RYAnim::ComponentSpace(Pose, ArmIndex[H]);
+		const FTransform Elbow = Pose[ElbowIndex[H]] * Arm;
+		const FTransform Hand = Pose[HandIndex[H]] * Elbow;
+		if (!SeatHold.bOn[H])
+		{
+			if (H == 0 && Beside > 0.f && Config.KneeDrop > 0.f)
+			{
+				PutHand(Out, H, Hand.GetLocation() - FVector(0.0, 0.0, Config.KneeDrop * Beside), Hand.GetRotation(), false);
+			}
+			continue;
+		}
+		const FTransform& Fist = Config.Fist[H];
+		const FVector InHand = Fist.GetLocation() * Hand.GetScale3D();
+		const FQuat FistInv = Fist.GetRotation().Inverse();
+		const FVector FistAt = Hand.GetLocation() + Hand.GetRotation().RotateVector(InHand);
+		const FQuat FistTurn = Hand.GetRotation() * Fist.GetRotation();
+
+		// How far the clip has the hand rolled round the bar, against its forearm: that stays, whatever the bar does
+		const FVector ClipThumb = FistTurn.GetAxisZ(), ClipKnuckles = FistTurn.GetAxisX();
+		const FVector ClipWay = FVector::VectorPlaneProject(FistAt - Elbow.GetLocation(), ClipThumb);
+		const double Roll = FMath::Atan2((ClipWay ^ ClipKnuckles) | ClipThumb, ClipWay | ClipKnuckles);
+
+		const FVector& Thumb = SeatHold.Thumb[H];
+		const FVector At = SeatHold.At[H] + Thumb * FMath::Clamp((FistAt - SeatHold.At[H]) | Thumb, -static_cast<double>(SeatHold.Slide), static_cast<double>(SeatHold.Slide));
+
+		// The knuckles go on from the forearm as far as the bar allows; where the elbow is depends on that again
+		const double Upper = FVector::Dist(Arm.GetLocation(), Elbow.GetLocation()), Lower = FVector::Dist(Elbow.GetLocation(), Hand.GetLocation());
+		const FVector Bend = Elbow.GetLocation() - (Arm.GetLocation() + Hand.GetLocation()) * 0.5;
+		FVector ElbowAt = Elbow.GetLocation(), Wrist = Hand.GetLocation();
+		FQuat Turn = Hand.GetRotation();
+		for (int32 I = 0; I < 4; ++I)
+		{
+			const FVector Knuckles = FQuat(Thumb, Roll).RotateVector(FVector::VectorPlaneProject(At - ElbowAt, Thumb));
+			Turn = FRotationMatrix::MakeFromZX(Thumb, Knuckles).ToQuat() * FistInv;
+			Wrist = At - Turn.RotateVector(InHand);
+			const FVector Way = Wrist - Arm.GetLocation();
+			const double Far = FMath::Clamp(Way.Size(), 1.0, (Upper + Lower) * 0.999);
+			const FVector Line = Way.GetSafeNormal(KINDA_SMALL_NUMBER, FVector::ForwardVector);
+			const double Along = (Upper * Upper - Lower * Lower + Far * Far) / (2.0 * Far);
+			ElbowAt = Arm.GetLocation() + Line * Along + FVector::VectorPlaneProject(Bend, Line).GetSafeNormal() * FMath::Sqrt(FMath::Max(0.0, Upper * Upper - Along * Along));
+		}
+
+		const FQuat ClipBend = Elbow.GetRotation().Inverse() * Hand.GetRotation();
+		PutHand(Out, H, FMath::Lerp(Hand.GetLocation(), Wrist, static_cast<double>(Weight)), FQuat::Slerp(Hand.GetRotation(), Turn, Weight), false);
+
+		// Half of what the hand has turned about the forearm goes to the forearm, so that the wrist is not wrung
+		const FTransform ArmNow = RYAnim::ComponentSpace(Pose, ArmIndex[H]);
+		FTransform ElbowNow = Pose[ElbowIndex[H]] * ArmNow;
+		const FTransform HandNow = Pose[HandIndex[H]] * ElbowNow;
+		const FVector Bone = (HandNow.GetLocation() - ElbowNow.GetLocation()).GetSafeNormal(KINDA_SMALL_NUMBER, FVector::ForwardVector);
+		const FQuat Over = HandNow.GetRotation() * (ElbowNow.GetRotation() * ClipBend).Inverse();
+		const double Twist = FMath::UnwindRadians(2.0 * FMath::Atan2(FVector(Over.X, Over.Y, Over.Z) | Bone, Over.W));
+		ElbowNow.SetRotation(FQuat(Bone, Twist * 0.5) * ElbowNow.GetRotation());
+		Pose[ElbowIndex[H]] = ElbowNow.GetRelativeTransform(ArmNow);
+		Pose[HandIndex[H]] = HandNow.GetRelativeTransform(ElbowNow);
+		Pose[ElbowIndex[H]].NormalizeRotation();
+		Pose[HandIndex[H]].NormalizeRotation();
+	}
+}
+
 void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 {
 	if (Layers.Num() == 0)
@@ -1673,6 +1823,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyHold(Output);
 	ApplyToolPlace(Output);
 	ApplyPushHands(Output, PushHands);
+	ApplySeatHold(Output);
 	KeepHandsAboveGround(Output);
 }
 
@@ -1772,6 +1923,15 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::SitCards, SitCards);
 	SetClip(ERYAnimState::SitSofa, SitSofa);
 	SetClip(ERYAnimState::SitBar, SitBar);
+	SetClip(ERYAnimState::SitDrive, SitDrive);
+	SetClip(ERYAnimState::SitRideFront, SitRideFront);
+	SetClip(ERYAnimState::SitRideBack, SitRideBack);
+	if (const USkeletalMesh* Body = SitDrive.Anim ? GetSkelMeshComponent()->GetSkeletalMeshAsset() : nullptr)
+	{
+		Config.bFist = FRYHandRig::BodyGrip(Body, Config.Fist[0], FRYHandRig::Left) && FRYHandRig::BodyGrip(Body, Config.Fist[1], FRYHandRig::Right);
+		// The clip's hand lies on Koca's knee; Zargana's is thinner
+		Config.KneeDrop = Body->GetFName() == TEXT("SK_Zargana") ? 5.f : 0.f;
+	}
 	SetClip(ERYAnimState::Push, PushBrace);
 	Config.Acts = Acts;
 	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)

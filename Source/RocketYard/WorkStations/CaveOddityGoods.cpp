@@ -195,6 +195,7 @@ int32 ACaveOddity::TakeGoods(int32 Count)
 		const int32 Out = FMath::Min(Count, Have);
 		Goods.Quantity = Have - Out; // the basket itself stays where it is
 		ShowCorn();
+		LeaveBed(); // what lies on the corn comes down with it
 		ForceNetUpdate();
 		return Out;
 	}
@@ -470,6 +471,12 @@ int32 ACaveOddity::PutCornIn(int32 Count)
 	return In;
 }
 
+int32 ACaveOddity::GetCobsShown() const
+{
+	constexpr int32 Places = UE_ARRAY_COUNT(CornBasket::Cobs);
+	return GetCorn() > 0 ? FMath::Clamp(FMath::DivideAndRoundUp(GetCorn() * Places, FMath::Max(Places, GetBasketMost())), 1, Places) : 0;
+}
+
 void ACaveOddity::ShowCorn()
 {
 	if (GetNetMode() == NM_DedicatedServer)
@@ -479,9 +486,9 @@ void ACaveOddity::ShowCorn()
 	constexpr int32 Places = UE_ARRAY_COUNT(CornBasket::Cobs);
 	// Deeper ones cannot be seen under so many
 	constexpr int32 InSight = 14;
-	const int32 Shown = GetCorn() > 0 ? FMath::Clamp(FMath::DivideAndRoundUp(GetCorn() * Places, FMath::Max(Places, GetBasketMost())), 1, Places) : 0;
+	const int32 Shown = GetCobsShown();
 	// G-82: the collar of the third level lets the heap stand higher
-	const float Lift = BasketLevel >= 3 ? 5.f * Shown / Places : 0.f;
+	const float Lift = GetCobsLift() * Shown / Places;
 	if (Shown == ShownCorn && (!CornHeap || FMath::IsNearlyEqual(CornHeap->GetRelativeLocation().Z, Lift, 0.01)))
 	{
 		return;
@@ -531,13 +538,47 @@ void ACaveOddity::WakeAbove() const
 	const FBox Over(Mine.Min, Mine.Max + FVector(0.0, 0.0, 20.0));
 	EachPiece(GetWorld(), [&](ACaveOddity* O)
 	{
-		if (O != this && O->Place == EPlace::Resting && O->GetActorLocation().Z > GetActorLocation().Z && Over.Intersect(O->Body->Bounds.GetBox()))
+		if (O != this && O->Place == EPlace::Resting && !Cast<ATuktuk>(O->GetAttachParentActor()) && O->GetActorLocation().Z > GetActorLocation().Z && Over.Intersect(O->Body->Bounds.GetBox()))
 		{
 			O->NextFloorCheck = 0.0;
 			O->FloorMissing = 1; // one look is enough
 			O->Wake();
 		}
 	});
+}
+
+void ACaveOddity::LeaveBed() const
+{
+	if (ATuktuk* Tuktuk = HasAuthority() ? Cast<ATuktuk>(GetAttachParentActor()) : nullptr)
+	{
+		Tuktuk->RestackSoon();
+	}
+}
+
+void ACaveOddity::StowAt(USceneComponent* Bed, const FTransform& OnBed)
+{
+	if (!HasAuthority() || !Bed)
+	{
+		return;
+	}
+	const FTransform Seen = SeenAt();
+	const bool bMoved = Body->GetAttachParent() == Bed;
+	if (!bMoved)
+	{
+		Release();
+		Body->SetSimulatePhysics(false);
+		Body->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+		AttachToComponent(Bed, FAttachmentTransformRules::KeepWorldTransform);
+	}
+	Body->SetRelativeLocationAndRotation(OnBed.GetLocation(), OnBed.GetRotation(), false, nullptr, ETeleportType::TeleportPhysics);
+	Place = EPlace::Resting;
+	StillFor = 0.f;
+	FloorMissing = 0;
+	CarrierUp = Bed->GetUpVector();
+	Glide(Seen, bMoved);
+	SetNetUpdateFrequency(Info.Kind == ECaveOddity::Gnome ? 10.f : 2.f);
+	Wake();
+	ForceNetUpdate();
 }
 
 void ACaveOddity::Spill(const FVector& Velocity)
@@ -638,7 +679,7 @@ bool ACaveOddity::AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrim
 // The use key with goods in the hands
 // =====================================================================================================================
 
-ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor) const
+ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint) const
 {
 	OutActor = nullptr;
 	FInventoryItemData Item;
@@ -657,6 +698,10 @@ ACaveOddity::EGoal ACaveOddity::GoalOf(const ACH_Prisoner* Holder, AActor*& OutA
 	}
 	AActor* At = Hit.GetActor();
 	OutActor = At;
+	if (OutPoint)
+	{
+		*OutPoint = Hit.ImpactPoint;
+	}
 	if (const ACaveOddity* Other = Cast<ACaveOddity>(At))
 	{
 		// G-78: a cob from the ground into the held basket, a held cob into the basket he aims at
@@ -735,7 +780,7 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 	case EGoal::Bed:
 	{
 		const ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
-		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity));
+		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("KASAYA KOY: %s   (%d/%d)"), *Name, Tuktuk->CountLoad(), Tuktuk->Settings().Capacity) + ATuktuk::GateHint(Holder));
 	}
 	default:
 		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, FString::Printf(TEXT("BIRAK: %s%s"), *Name, IsWholeFish() ? TEXT("   [SOL TIK] BALIGI AYIKLA")
@@ -746,7 +791,8 @@ FText ACaveOddity::GoodsPrompt(const ACH_Prisoner* Holder) const
 bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 {
 	AActor* Goal = nullptr;
-	switch (GoalOf(Holder, Goal))
+	FVector Point = FVector::ZeroVector;
+	switch (GoalOf(Holder, Goal, &Point))
 	{
 	case EGoal::Station:
 		return false;
@@ -767,20 +813,13 @@ bool ACaveOddity::UseGoods(ACH_Prisoner* Holder)
 	case EGoal::Bed:
 	{
 		ATuktuk* Tuktuk = CastChecked<ATuktuk>(Goal);
-		if (Tuktuk->CountLoad() >= Tuktuk->Settings().Capacity)
+		if (!Tuktuk->HasRoom())
 		{
 			OddLocal::Tell(Holder, TEXT("Kasa dolu! Yuku kota kutusuna gotur."), ENotifySeverity::Warning);
 			return true;
 		}
-		FTransform At;
-		UPrimitiveComponent* Floor = nullptr;
-		if (AimedSpot(Holder, At, Floor) && Floor && CarrierOf(Floor) && CarrierOf(Floor)->GetOwner() == Tuktuk)
+		if (Tuktuk->Stow(this, Tuktuk->IsInside(Point) ? &Point : nullptr)) // as near as it is tidy to where he aims; at the boards: from the front on
 		{
-			break; // exactly where he aims
-		}
-		if (Tuktuk->FindRoom(HalfSize(), this, At)) // he aims at the boards of the bed
-		{
-			LayDown(At, Tuktuk->GetBed());
 			Multicast_Fx(ECaveOddityFx::Thud, GetActorLocation(), 0.5f);
 		}
 		else
@@ -837,6 +876,7 @@ void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
 	{
 		Tuktuk = *It;
 	}
+	TArray<TPair<ACaveOddity*, FTransform>> OnBed;
 	for (const FRYSavedGoods& Saved : In)
 	{
 		UPrimitiveComponent* Bed = Saved.bOnTuktuk && Tuktuk ? Tuktuk->GetBed() : nullptr;
@@ -844,7 +884,18 @@ void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
 		if (ACaveOddity* Piece = Saved.bBasket ? PopBasket(World, Saved.Item.Quantity, At.GetLocation(), Saved.BasketLevel) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
 		{
 			Piece->SafeSpot = At.GetLocation();
-			Piece->LayDown(At, Bed);
+			if (Bed)
+			{
+				OnBed.Emplace(Piece, Saved.At);
+			}
+			else
+			{
+				Piece->LayDown(At, nullptr);
+			}
 		}
+	}
+	if (Tuktuk && OnBed.Num() > 0)
+	{
+		Tuktuk->StowSaved(OnBed);
 	}
 }
