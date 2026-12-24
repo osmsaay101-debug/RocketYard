@@ -1,7 +1,7 @@
 """
 G-122: the dorm yard at the game's own night (IslandAtmosphereController's preset), without opening the game. Nothing is saved.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_yard_g122.py [out=<folder>] [time=1] [only=yard,lamp] [day=1] [noshadow=1,2,3]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_yard_g122.py [out=<folder>] [time=1] [only=yard,lamp] [day=1] [noshadow=1,2,3] [hide=<part of a label>]"
 """
 import sys
 import time
@@ -24,6 +24,12 @@ VIEWS = {                                                    # eye, target, fov,
     "head": ((12350, -14250, 1150), (13230, -14340, 1390), 40, False),
     "over": ((14700, -12700, 1900), (11600, -15800, 600), 70, False),
     "lamp2": ((11300, -15000, 610), (11080, -16180, 1200), 60, False),
+    # G-123: the horns on the front wall and the board before it
+    "front": ((12050, -15350, 610), (12150, -16450, 640), 80, True),
+    "horn": ((12560, -16130, 610), (12620, -16451, 690), 50, False),
+    "horn_side": ((12470, -16585, 690), (12620, -16600, 702), 55, False),
+    "board": ((11800, -16330, 606), (11800, -16545, 590), 52, False),
+    "board_side": ((11560, -16260, 606), (11805, -16545, 560), 55, False),
 }
 unreal.EditorLoadingAndSavingUtils.load_map("/Game/Maps/Main/Map_Island_Main")
 world = unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
@@ -32,6 +38,9 @@ for a in EAS.get_all_level_actors():
     if isinstance(a, unreal.IslandAtmosphereController):
         a.set_editor_property("preview_preset", unreal.IslandAtmospherePreset.DAY_NOON if "day" in opt else unreal.IslandAtmospherePreset.NIGHT_MOON)
         unreal.log_warning("VV night set on %s" % a.get_actor_label())
+    elif "hide" in opt and opt["hide"] in a.get_actor_label():   # what a thing costs
+        a.set_is_temporarily_hidden_in_editor(True)
+        unreal.log_warning("VV hidden %s" % a.get_actor_label())
     elif a.get_actor_label().startswith("Dorm_Boat"):        # the ships are out
         a.set_is_temporarily_hidden_in_editor(True)
     elif "noshadow" in opt and isinstance(a, unreal.SpotLight) and a.get_actor_label()[:6] in ["G122_" + i for i in opt["noshadow"].split(",")]:

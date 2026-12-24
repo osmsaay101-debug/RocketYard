@@ -14,7 +14,6 @@
   "SM_Dorm_Gym_PlateStack": {"collision": "box"},
   "SM_Dorm_Gym_Sandbag": {"collision": "mesh"},
   "SM_Dorm_Yard_Loudspeaker": {"collision": "none"},
-  "SM_Dorm_Yard_NoticeBoard": {"collision": "mesh"},
   "SM_Dorm_Yard_WaterTap": {"collision": "mesh"},
   "SM_Dorm_PitchGround": {"ground": {"mask": "T_Dorm_PitchMask", "top": "Turf", "under": "Dirt", "top_cm": 150, "under_cm": 200, "line": [0.77, 0.74, 0.66, 1]}, "lods": false},
   "SM_Dorm_CourtGround": {"ground": {"mask": "T_Dorm_CourtMask", "top": "CourtPaint", "under": "Asphalt", "top_cm": 200, "under_cm": 200, "line": [0.77, 0.74, 0.66, 1]}, "lods": false},
@@ -43,8 +42,7 @@
   ["SM_Dorm_Gym_Barbell", [12990, -16008, 546.0], 0],
   ["SM_Dorm_Gym_Dumbbells", [13290, -15950, 448.0], 0],
   ["SM_Dorm_Gym_PlateStack", [13210, -16150, 448.0], -15],
-  ["SM_Dorm_Yard_Loudspeaker", [12620, -16451, 705], 0],
-  ["SM_Dorm_Yard_NoticeBoard", [11800, -16402, 446.0], 0],
+  ["SM_Dorm_Yard_Loudspeaker", [12620, -16620, 705], 0],
   ["SM_Dorm_Yard_WaterTap", [11510, -16900, 446.0], 90]
  ],
  "lights": [

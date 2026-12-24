@@ -3427,10 +3427,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     1. Megafon ön duvara vidalı dursun.
     2. Pano baştan yapılsın: uydurma yazı yok; kâğıtların üstünde oyunun kendisinden şeyler olsun, yakından net okunsun.
   - **Bitti sayılır:**
-    - [ ] Motor resminde megafon duvara oturuyor, arada boşluk yok.
-    - [ ] Motor resminde pano gündüz ve gece yakından net; uydurma yazı yok.
-    - [ ] Ada açılıyor, haritadaki ışık sayısı artmadı.
+    - [x] Motor resminde megafon duvara oturuyor, arada boşluk yok.
+    - [x] Motor resminde pano gündüz ve gece yakından net; uydurma yazı yok.
+    - [x] Ada açılıyor, haritadaki ışık sayısı artmadı.
     - [ ] Oyunda denendi (kullanıcı).
+  - ⚠️ Kısmen: yalnızca kullanıcının oyunda denemesi kaldı.
+  - **Yapılan (2026-12-24):** Megafon y -16620'ye, duvara alındı. Eski pano ve dosyaları silindi; yerine çelik direkli, mantarlı, saç çatılı yeni pano geldi (`SM_Dorm_NoticeBoard`, `SM_Dorm_NoticeBoard_Sheets`), duvara 75 cm yaklaştı. Üstünde: adanın gerçek planı ve dört işin yeri (oyunun kendi arazisinden çizildi, gizli roket gösterilmedi), 1-8 numaralı iş çizelgesi, iki mahkûmun önden ve yandan fotoğrafı, 12 gündüz ve 8 gece çizgisi. Yazı yok, yalnız rakam var. Haritada 19 ışık (değişmedi); pano gece ön cepheye bakarken 0,04 ms. Resimler: `docs/img/g123`.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
