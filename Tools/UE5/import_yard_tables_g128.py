@@ -156,9 +156,9 @@ def materials():
             g.out(t, pin, prop)
         if k == "BC":
             # the ember glows, the tea a little: both are the only strongly orange things on this sheet. Under the lamps the tea needs to be as dark as strong tea is.
-            g.out(g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * lerp(1, float3(0.40, 0.20, 0.14), Red * (1 - Ember));", 3, ("C", t, "RGB")), "", "BASE_COLOR")
+            g.out(g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * lerp(1, float3(0.52, 0.17, 0.07), Red * (1 - Ember));", 3, ("C", t, "RGB")), "", "BASE_COLOR")
             hot = g.custom("float Red = saturate((C.r - C.b * 4 - 0.02) * 8); float Ember = Red * smoothstep(0.55, 0.9, C.r); return C * (Ember * EmberGlow + Red * TeaGlow);", 3, ("C", t, "RGB"),
-                           ("EmberGlow", g.node("ScalarParameter", parameter_name="EmberGlow", default_value=0.9), ""), ("TeaGlow", g.node("ScalarParameter", parameter_name="TeaGlow", default_value=0.05), ""))
+                           ("EmberGlow", g.node("ScalarParameter", parameter_name="EmberGlow", default_value=0.9), ""), ("TeaGlow", g.node("ScalarParameter", parameter_name="TeaGlow", default_value=0.07), ""))
             g.out(g.node("EyeAdaptationInverse", ("LightValueInput", hot, "")), "", "EMISSIVE_COLOR")
     g.done()
 
