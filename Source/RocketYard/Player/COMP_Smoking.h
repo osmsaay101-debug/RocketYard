@@ -88,7 +88,7 @@ struct FRYSmokeState
  * button lets the smoke out as a ring. It burns away by itself, faster while he draws; then the butt flies off.
  *
  * G-142: at a card or okey table the mouse belongs to the game. There [7] takes one out and lights it, and holding it draws. On his own
- * screen it hangs between his lips at the lower edge, without hands; the others see it in his hand as always.
+ * screen only its tip stands in the lower right corner, without hands; the others see it in his hand as always.
  *
  * The client only says what he wants (Server_Wish). How long he drew, how much is left and whether he coughs the server works out from
  * its own clock. The hand on the own screen does not wait for it.
@@ -224,13 +224,16 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
 	FVector LighterFront = FVector(-0.6, 0.8, 0.0);
 
-	/** G-142, in the still view from the stool of a game table: the filter between the lips, the same while he draws, and where the tip points */
+	/** G-142, in the still view from the stool of a game table: where its tip is and where it points, in the hand that is not seen (the lower
+	 *  right corner) and at the lips (below the edge, beside the rack). Neither covers a card or a tile. */
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
-	FVector TableAt = FVector(17.0, 3.0, -9.5);
+	FVector TableTip = FVector(30.0, 18.6, -9.4);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
-	FVector TableDrawAt = FVector(17.0, 2.6, -9.0);
+	FVector TableAxis = FVector(0.58, -0.42, 0.69);
 	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
-	FVector TableAxis = FVector(0.97, 0.22, 0.0);
+	FVector TableDrawTip = FVector(28.0, 11.8, -10.9);
+	UPROPERTY(EditAnywhere, Category = "RocketYard|Smoking|Own view")
+	FVector TableDrawAxis = FVector(0.76, 0.63, -0.11);
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	FRYSmokeClips Clips;

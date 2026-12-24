@@ -3,6 +3,7 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/GymStation.h"
+#include "Activities/SeatedGameTable.h"
 #include "Props/GymWeight.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
@@ -97,6 +98,8 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Drink_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Draw");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeArm)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Okey");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeTable)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Hold"); // G-142
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::WeightHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Gym_DumbbellHold");
 }
 
@@ -179,7 +182,8 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	}
 	else if (UCOMP_Smoking::Smokes(Prisoner)) // G-126
 	{
-		Out.Overlay = Prisoner->GetSmokingComponent()->IsDrawing() ? ERYAnimOverlay::SmokeDraw : ERYAnimOverlay::SmokeHold;
+		Out.Overlay = Prisoner->GetSmokingComponent()->IsDrawing() ? ERYAnimOverlay::SmokeDraw
+			: ASeatedGameTable::SatOn(Prisoner) ? ERYAnimOverlay::SmokeTable : ERYAnimOverlay::SmokeHold;
 	}
 	else if (Slot == 4)
 	{

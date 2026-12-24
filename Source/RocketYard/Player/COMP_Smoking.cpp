@@ -717,7 +717,8 @@ void UCOMP_Smoking::Begin(ERYSmokeFx Fx, float Amount)
 	LocalBusyUntil = Now() + (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring ? SmokingLocal::NextDraw : SmokingLocal::Long[static_cast<int32>(Fx)]);
 	const USkeletalMeshComponent* Body = Prisoner()->GetMesh();
 	const TArray<TObjectPtr<UAnimSequence>>& Shots = ClipsOf(Body ? Body->GetSkeletalMeshAsset() : nullptr).Shots;
-	Prisoner()->PlayOneShot(Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr);
+	const bool bToTable = AtTable() && (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring); // the hand goes back onto the table; the clip would end it below the top
+	Prisoner()->PlayOneShot(!bToTable && Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr);
 	switch (Fx)
 	{
 	case ERYSmokeFx::TakeOut:
@@ -986,16 +987,18 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	FTransform CigaretteInView, LighterInView, PackInView;
 	if (bLips)
 	{
-		FVector At = FMath::Lerp(TableAt, TableDrawAt, static_cast<double>(Up)) + FVector(0.0, 0.0, 0.05 * FMath::Sin(Time * 1.5f));
+		FVector Tip = FMath::Lerp(TableTip, TableDrawTip, static_cast<double>(Up)) + FVector(0.0, 0.0, 0.08 * FMath::Sin(Time * 1.5f));
 		if (Act == ERYSmokeFx::TakeOut)
 		{
-			At.Z -= 6.0 * (1.f - Ramp(ActAge, OutOfPack, TakeOutSeconds)); // from below, out of the pack
+			Tip += FVector(0.0, 3.0, -6.0) * (1.f - Ramp(ActAge, OutOfPack, TakeOutSeconds)); // from below, out of the pack
 		}
 		else if (Act == ERYSmokeFx::Cough)
 		{
-			At.Z -= 0.7 * FMath::Abs(FMath::Sin(ActAge * 7.5f)) * (1.f - ActAge / CoughSeconds);
+			Tip.Z -= 0.7 * FMath::Abs(FMath::Sin(ActAge * 7.5f)) * (1.f - ActAge / CoughSeconds);
 		}
-		CigaretteInView = InView(At, TableAxis.GetSafeNormal(), FVector::UpVector);
+		// The tip stays in sight while the paper gets shorter
+		const FVector Axis = FMath::Lerp(TableAxis, TableDrawAxis, static_cast<double>(Up)).GetSafeNormal();
+		CigaretteInView = InView(Tip - Axis * (FilterLength + PaperLength * ShownLeft), Axis, FVector::UpVector);
 	}
 	else if (bOwnView)
 	{
@@ -1240,7 +1243,7 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 			Puff.LookFrom = bCore ? 8 : 0;
 			Puff.LookTo = bCore ? 9 : 7;
 			Puff.At = At + Way * FMath::FRandRange(0.f, 5.f);
-			Puff.Speed = FMath::VRandCone(Way, FMath::DegreesToRadians(FMath::Lerp(7.f, 12.f, ActAmount) * (bCore ? 0.5f : 1.f))) * Between(75.f, 135.f, 130.f, 270.f, ActAmount) * (bCore ? 1.1 : 1.0) + Carried;
+			Puff.Speed = FMath::VRandCone(Way, FMath::DegreesToRadians(FMath::Lerp(7.f, 12.f, ActAmount) * (bCore ? 0.5f : 1.f))) * Between(75.f, 135.f, 130.f, 270.f, ActAmount) * (bCore ? 1.1 : 1.0) * Cloud + Carried;
 			Puff.Drag = 2.1f;
 			Puff.Rise = 6.f;
 			Puff.Waver = 4.f;
@@ -1299,12 +1302,11 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 			Puff.Tint = Tint;
 			if (bOwnView && Cloud < 1.f)
 			{
-				// It would rise right before his eyes: a breath of air takes it to the side, and it is thin
-				Puff.Speed = P->GetSeat()->GetComponentTransform().TransformVectorNoScale(FVector(9.0, 11.0, 8.0));
-				Puff.Life *= 0.6f;
-				Puff.Size = 0.8f;
-				Puff.EndSize = 3.f;
-				Puff.Opacity = 0.35f;
+				// It would rise right before his eyes: a breath of air takes it away along the right edge
+				Puff.Speed = P->GetSeat()->GetComponentTransform().TransformVectorNoScale(FVector(9.0, 3.0, 11.0));
+				Puff.Life *= 0.7f;
+				Puff.Size = 1.2f;
+				Puff.EndSize = 3.6f;
 			}
 			Field->Add(Puff);
 		}
