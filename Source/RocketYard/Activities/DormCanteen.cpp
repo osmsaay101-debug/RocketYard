@@ -51,7 +51,7 @@ namespace CanteenLocal
 	}
 }
 
-const FVector ADormCanteen::Spot(10640.f, -17400.f, 446.f); // where the kitchen shack stood
+const FVector ADormCanteen::Spot(10640.f, -17400.f, 441.f); // where the kitchen shack stood
 
 ADormCanteen::ADormCanteen()
 {
