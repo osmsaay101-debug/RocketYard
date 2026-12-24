@@ -73,19 +73,23 @@ def count_lights():
     T.log("light actors placed in the map: %d" % len(placed))
     T.check("fewer than %d light actors placed in the map" % MAX_MOVABLE, len(placed) < MAX_MOVABLE, "%d" % len(placed))
     # lights drawn at once at each spot
-    drawn = {}
+    drawn, whose = {}, {}
     for name, at in SPOTS:
         eye = at + V(0, 0, 60)
-        n = 0
+        n, whose[name] = 0, []
         for a in T.actors(0, unreal.Actor):
+            if a.get_editor_property("hidden"):
+                continue  # a ship out at sea: the engine draws none of a hidden actor's lights, whatever the component says
             for c in a.get_components_by_class(unreal.LocalLightComponent):
                 on = isinstance(a, unreal.CH_Prisoner) or (c.is_visible() and c.get_editor_property("intensity") > 0.0)
                 d = c.get_editor_property("max_draw_distance")
                 if on and (d <= 0.0 or c.get_world_location().distance(eye) < d):
                     n += 1
+                    whose[name].append("%s.%s" % (owner_label(c), c.get_name()))
         drawn[name] = n
     T.log("lights drawn at once: " + ", ".join("%s %d" % kv for kv in drawn.items()))
     worst = max(drawn.items(), key=lambda kv: kv[1])
+    T.log("at the worst place: %s" % ", ".join(sorted(whose[worst[0]])))
     T.check("fewer than %d lights drawn at once anywhere" % MAX_MOVABLE, worst[1] < MAX_MOVABLE, "worst %s %d" % worst)
     T.check("fewer than %d shadow-casting lights" % MAX_SHADOW, shadow < MAX_SHADOW, "%d" % shadow)
 

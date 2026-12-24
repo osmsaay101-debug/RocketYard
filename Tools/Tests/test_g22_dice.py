@@ -12,7 +12,7 @@ import ry_pie as T
 G = unreal.GameplayStatics
 V = unreal.Vector
 S = {}
-DICE = "3"  # ERYTask::Dice
+DICE = "2"  # ERYTask::Dice
 BET = 25
 
 

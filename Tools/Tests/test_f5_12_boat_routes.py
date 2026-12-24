@@ -206,10 +206,10 @@ def c_riders():
     vs = voyages(1)
     labels = {n: sorted(a.get_actor_label() if hasattr(a, "get_actor_label") else a.get_name() for a in o.voyage.get_boat_actors()[1:]) for n, o in vs.items()}
     T.log("riders: %s" % labels)
-    posts = {n: sum(1 for x in v if "NightGuide" in x) for n, v in labels.items()}
+    # G-50: the lamps of a deck are the hull's own now, the lantern posts are gone
+    lamps = {n: sum(1 for c in o.voyage.get_lead_boat_actor().get_components_by_class(unreal.PointLightComponent) if c.get_name().startswith("G50_Lamp")) for n, o in vs.items()}
     club = labels["StripClub_Hull"]
-    T.check("client: the deck lanterns sail with their boats %s" % posts,
-            posts["Rich"] == 2 and posts["Weed"] == 2 and posts["Antique"] == 2 and posts["GuardShip"] >= 2)
+    T.check("client: the deck lamps sail with their boats %s" % lamps, all(lamps[n] >= 2 for n in ("Rich", "Weed", "Antique", "StripClub_Hull", "GuardShip")))
     # F7-07 (4404659) merged the club's four lights into one (StagePink)
     T.check("client: the club's dancer, bartender, disco ball and its light sail with it",
             all(any(w in x for x in club) for w in ("Dancer", "Bartender", "DiscoBall", "Interior", "Gangplank"))
