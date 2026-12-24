@@ -98,7 +98,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|UI")
 	void OpenUpgradeMenu();
 
-	/** G-72: the same screen with the pick on the stage. G-91: the bench in the cave is the only thing that opens it */
+	/** G-72: the same screen with the pick on the stage. G-91: the bench (AToolBench) is the only thing that opens it */
 	void OpenPickBench();
 	/** The upgrade screen with this tool chosen (UCOMP_PrisonerTools::Pick, Axe, Basket...) */
 	void OpenUpgradeAt(int32 ToolIdx);

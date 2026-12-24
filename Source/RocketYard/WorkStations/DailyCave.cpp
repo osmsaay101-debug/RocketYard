@@ -1,4 +1,5 @@
 #include "WorkStations/DailyCave.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -155,17 +156,6 @@ ADailyCave::ADailyCave()
 	GaugeNeedle->SetStaticMesh(Mesh(TEXT("/Game/Art/CaveFinds/SM_DigGauge_Needle.SM_DigGauge_Needle")));
 	GaugeNeedle->SetRelativeLocation(FVector(9.f, 0.f, 150.f)); // the axle of the dial
 	GaugeNeedle->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-
-	// G-72: by the wall behind the elevator, facing it; the track and the way out are on the other side
-	BenchMesh = Fixed(TEXT("PickBench"), TEXT("SM_PickBench"), RootScene, FVector(-262.f, 352.f, -2.f), -53.f);
-	BenchLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("PickBenchLight"));
-	BenchLight->SetupAttachment(BenchMesh);
-	BenchLight->SetRelativeLocation(FVector(14.f, 66.5f, 156.f));
-	BenchLight->SetIntensityUnits(ELightUnits::Candelas);
-	BenchLight->SetIntensity(2.2f);
-	BenchLight->SetAttenuationRadius(300.f);
-	BenchLight->SetLightColor(FLinearColor(1.f, 0.62f, 0.3f));
-	BenchLight->SetCastShadows(false);
 
 	// G-46: the rope the cage hangs from, and the winch over it where the station stands in a room of the map
 	auto Hanging = [this, &Mesh](const TCHAR* Name, const TCHAR* Asset)
@@ -513,6 +503,11 @@ void ADailyCave::BringEverybodyToHall()
 			It->TeleportTo(Spot(Next++), It->GetActorRotation(), false, true);
 		}
 	}
+	// G-H3: the guard would stand in the new rock, and nothing frees the one of the mine from there
+	if (AAI_GuardPatrol* Guard = MineGuard.Get(); Guard && IsInCave(Guard->GetActorLocation(), true))
+	{
+		Guard->TeleportTo(Spot(Next++), Guard->GetActorRotation(), false, true);
+	}
 	// What lay on the old floor would be inside the new rock
 	for (TActorIterator<AItemPickupActor> It(GetWorld()); It; ++It)
 	{
@@ -540,6 +535,41 @@ void ADailyCave::BringEverybodyToHall()
 FVector ADailyCave::GetHallWakeLocation() const
 {
 	return GetActorTransform().TransformPosition(FVector(-270.f, FMath::FRandRange(-60.f, 60.f), 110.f));
+}
+
+void ADailyCave::EnsureMineGuard()
+{
+	if (!HasAuthority() || !GetWorld() || !Layout.IsValid() || Layout->TrackLength < 600.f)
+	{
+		return;
+	}
+
+	TArray<FVector> Waypoints;
+	const FTransform& Xf = GetActorTransform();
+	const float MaxAlong = FMath::Min(Layout->TrackLength - 300.f, 5200.f);
+	for (float Along = 900.f; Along <= MaxAlong; Along += 1100.f)
+	{
+		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(Along) + FVector(0.f, 0.f, 96.f)));
+	}
+	if (Waypoints.Num() < 2)
+	{
+		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(600.f) + FVector(0.f, 0.f, 96.f)));
+		Waypoints.Add(Xf.TransformPosition(Layout->OnTrack(FMath::Max(800.f, Layout->TrackLength * 0.5f)) + FVector(0.f, 0.f, 96.f)));
+	}
+
+	if (AAI_GuardPatrol* Existing = MineGuard.Get())
+	{
+		Existing->ConfigureAsMineGuard(Waypoints);
+		return;
+	}
+
+	FActorSpawnParameters Params;
+	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AdjustIfPossibleButAlwaysSpawn;
+	if (AAI_GuardPatrol* Guard = GetWorld()->SpawnActor<AAI_GuardPatrol>(AAI_GuardPatrol::StaticClass(), FTransform(Waypoints[0]), Params))
+	{
+		Guard->ConfigureAsMineGuard(Waypoints);
+		MineGuard = Guard;
+	}
 }
 
 // =====================================================================================================================
@@ -846,6 +876,10 @@ void ADailyCave::Build(bool bAtOnce)
 	else
 	{
 		Async(EAsyncExecution::ThreadPool, MoveTemp(Work));
+	}
+	if (HasAuthority())
+	{
+		EnsureMineGuard();
 	}
 	ShowDay();
 }
@@ -2312,12 +2346,6 @@ void ADailyCave::Multicast_Paid_Implementation(int32 Coins)
 // [E]
 // =====================================================================================================================
 
-bool ADailyCave::IsAtBench(const AActor* Who)
-{
-	const ADailyCave* Cave = Who ? Get(Who->GetWorld()) : nullptr;
-	return Cave && Cave->BenchMesh && Cave->BenchMesh->Bounds.GetBox().ComputeSquaredDistanceToPoint(Who->GetActorLocation()) < FMath::Square(Cave->BenchReach);
-}
-
 FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) const
 {
 	if (HitComp && LeverMeshes.Contains(HitComp))
@@ -2328,10 +2356,6 @@ FText ADailyCave::GetDynamicInteractPrompt(const UPrimitiveComponent* HitComp) c
 		}
 		const bool bHere = HitComp == LeverMeshes[0] || (HitComp == LeverMeshes[2]) == Works.bUp;
 		return FText::FromString(!bHere ? TEXT("[E] Asansoru Cagir") : (Works.bUp ? TEXT("[E] Asagi In") : TEXT("[E] Yukari Cik")));
-	}
-	if (HitComp && HitComp == BenchMesh)
-	{
-		return FText::FromString(TEXT("[E] Aletlerini Gelistir"));
 	}
 	if (HitComp && HitComp == CageMesh && bElevatorSkipsDay)
 	{
@@ -2367,7 +2391,7 @@ ERYHandGesture ADailyCave::GetHandGesture_Implementation(APawn* Who, const FHitR
 	{
 		return ERYHandGesture::Pull;
 	}
-	return Part && (Part == BenchMesh || (Part == CageMesh && bElevatorSkipsDay)) ? ERYHandGesture::Press : ERYHandGesture::None; // bare rock
+	return Part && Part == CageMesh && bElevatorSkipsDay ? ERYHandGesture::Press : ERYHandGesture::None; // bare rock
 }
 
 void ADailyCave::Interact_Implementation(AController* Interactor)
@@ -2381,8 +2405,7 @@ void ADailyCave::Interact_Implementation(AController* Interactor)
 	const int32 Cart = CartMeshes.IndexOfByPredicate([Aimed](const TObjectPtr<UStaticMeshComponent>& C) { return Aimed && C.Get() == Aimed; });
 	const bool bCage = Aimed && Aimed == CageMesh && bElevatorSkipsDay;
 	const bool bLever = Aimed && LeverMeshes.Contains(Aimed);
-	const bool bBench = Aimed && Aimed == BenchMesh;
-	if (!bCage && !bLever && !bBench && Cart == INDEX_NONE)
+	if (!bCage && !bLever && Cart == INDEX_NONE)
 	{
 		return;
 	}
@@ -2397,14 +2420,6 @@ void ADailyCave::Interact_Implementation(AController* Interactor)
 	if (bLever)
 	{
 		PullLever(Interactor);
-		return;
-	}
-	if (bBench)
-	{
-		if (PC)
-		{
-			PC->Client_OpenPickBench(); // buying is the tool component's own server call, with the server's price
-		}
 		return;
 	}
 	if (!bCage)

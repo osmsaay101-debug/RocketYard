@@ -18,10 +18,13 @@
 #include "EngineUtils.h"
 #include "Core/InteractableInterface.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/DailyCave.h"
 #include "WorkStations/QuotaDropoffActor.h"
+#include "WorkStations/ToolBench.h"
 #include "WorkStations/Tuktuk.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYQuotaSurplusTest, "RocketYard.QuotaSurplus", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -65,7 +68,7 @@ namespace QuotaSurplus
 			Ground->SetActorScale3D(FVector(60.f, 60.f, 1.f));
 			Ground->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
 			Box = Spawn<AQuotaDropoffActor>(FVector::ZeroVector);
-			Tuktuk = Spawn<ATuktuk>(FVector(650.f, 0.f, 60.f));
+			Tuktuk = Spawn<ATuktuk>(FVector(665.f, 990.f, 60.f)); // as far from the box as its parking place is on the island
 			if (!bCaveFirst)
 			{
 				Cave = Spawn<ADailyCave>(FVector(60000.f, 0.f, 0.f));
@@ -292,6 +295,35 @@ bool FRYQuotaSurplusTest::RunTest(const FString& Parameters)
 		EachIs(TEXT("the saved surplus counts"), [&](FName Id) { return Again.Quota(Id).CurrentAmount == FMath::Min(11, Again.Quota(Id).TargetAmount); });
 	}
 	NewObject<URY_SaveSubsystem>(NewObject<UGameInstance>(GEngine))->DeleteSave(); // there was none before
+	return true;
+}
+
+// G-105: tools get better only beside the bench, which is no longer in the cave
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYToolBenchTest, "RocketYard.ToolBench", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYToolBenchTest::RunTest(const FString& Parameters)
+{
+	QuotaSurplus::FIsland Day(false, true);
+	if (!TestTrue(TEXT("the island is there"), Day.IsReady()))
+	{
+		return false;
+	}
+	const AToolBench* Bench = Day.Spawn<AToolBench>(FVector(-2000.f, -2000.f, 0.f)); // the game mode puts it down only where the boats are (SetupIslandActivities)
+	UCOMP_PrisonerTools* Tools = Day.Prisoner->FindComponentByClass<UCOMP_PrisonerTools>();
+	Day.Prisoner->FindComponentByClass<UCOMP_PrisonerStash>()->AddPersonalCoins(5000);
+	auto BuyAt = [&](const FVector& At)
+	{
+		Day.Prisoner->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+		const int32 Before = Tools->GetToolLevel(0);
+		Tools->Server_UpgradeTool(0);
+		return Tools->GetToolLevel(0) - Before;
+	};
+	const FTransform Place = Bench->GetActorTransform();
+	TestEqual(TEXT("nothing in the cave, where the bench stood"), BuyAt(Day.Cave->GetActorTransform().TransformPosition(FVector(-190.f, 270.f, 95.f))), 0);
+	TestEqual(TEXT("nothing ten metres before the bench"), BuyAt(Place.TransformPosition(FVector(1000.f, 0.f, 100.f))), 0);
+	TestEqual(TEXT("nothing four and a half metres before it"), BuyAt(Place.TransformPosition(FVector(450.f, 0.f, 100.f))), 0);
+	TestEqual(TEXT("one step beside it"), BuyAt(Place.TransformPosition(FVector(60.f, 0.f, 110.f))), 1);
+	TestEqual(TEXT("and one from the grass before the planks"), BuyAt(Place.TransformPosition(FVector(180.f, 0.f, 95.f))), 1);
 	return true;
 }
 

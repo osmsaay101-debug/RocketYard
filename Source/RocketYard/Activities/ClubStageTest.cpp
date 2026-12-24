@@ -7,6 +7,7 @@
 #if WITH_EDITOR && WITH_DEV_AUTOMATION_TESTS
 
 #include "Activities/ClubStage.h"
+#include "Activities/ClubGlass.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "AssetCompilingManager.h"
@@ -26,11 +27,13 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/WorldSettings.h"
 #include "ImageUtils.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_Stamina.h"
@@ -449,6 +452,53 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 	TestTrue(TEXT("not from across the room"), !AClubStage::DrinkOf(P[1]) && Coins(1) == 100);
 	Stage->ServerBuy(P[1], 200);
 	TestTrue(TEXT("nor one that does not exist"), !AClubStage::DrinkOf(P[1]) && Coins(1) == 100);
+
+	// ---- G-103: the drop key with a glass in the hand
+	auto Glasses = [World](AClubGlass*& OutOne) { int32 Num = 0; for (TActorIterator<AClubGlass> It(World); It; ++It) { OutOne = *It; ++Num; } return Num; };
+	AClubGlass* Stands = nullptr;
+	{
+		const FVector Counter = World_(FVector(Fit.DrinkPlaces[1]) + FVector(0.f, 0.f, 8.f));
+		const FVector StoolFeet = World_(Fit.Seats[Bar].At);
+		const float Side = StoolFeet.X < Counter.X ? -1.f : 1.f;
+		StandAt(0, FVector(Counter.X, Counter.Y, StoolFeet.Z) + FVector(Side * 105.0, 0.0, 4.0));
+		SetCoins(0, 50);
+		Wait(0.6f);
+		Stage->ServerBuy(P[0], 1);
+		Wait(0.6f);
+		Stage->ServerSip(P[0]);
+		const int32 Full = AClubStage::DrinkOf(P[0]) ? AClubStage::DrinkOf(P[0])->SipsLeft : 0;
+		// Nobody's own moves in this world: the server is told that they walk
+		auto WalkTo = [&](int32 i, const FVector& Feet) { StandAt(i, Feet); P[i]->GetCharacterMovement()->SetMovementMode(MOVE_Walking); Wait(0.1f); };
+		StandAt(1, Pier);
+		WalkTo(0, InFrontOf(Front, 85.f));
+		AddInfo(FString::Printf(TEXT("the hall's floor is %.0f above the sea"), InFrontOf(Front, 85.f).Z - 65.f));
+		TestEqual(TEXT("the hint for a glass"), P[0]->GetCarryComponent()->GetDropHint(false), FString(TEXT("[Q] Yere At")));
+		P[0]->GetCarryComponent()->HandleDropKey();
+		P[0]->GetCarryComponent()->HandleDropKey();
+		TestTrue(TEXT("the glass is out of his hand and stands there once"), Full > 0 && !AClubStage::DrinkOf(P[0]) && Glasses(Stands) == 1);
+		if (Stands)
+		{
+			const FVector Off = Stands->GetActorLocation() - (P[0]->GetActorLocation() - FVector(0.f, 0.f, P[0]->GetDefaultHalfHeight()));
+			AddInfo(FString::Printf(TEXT("the glass stands %.0f from his feet, %.0f higher"), Off.Size2D(), Off.Z));
+			TestTrue(TEXT("on the floor before him, as full as it was"), Off.Size2D() < 80.0 && FMath::Abs(Off.Z) < 12.0 && Stands->SipsLeft == Full && Stands->Kind == 1);
+			TestTrue(TEXT("it goes with the ship"), Stands->GetAttachParentActor() == Stage);
+			TestTrue(TEXT("it says how to take it"), IInteractableInterface::Execute_GetInteractPrompt(Stands).ToString().StartsWith(TEXT("[E] ")));
+			StandAt(1, Pier);
+			IInteractableInterface::Execute_Interact(Stands, PC[1]);
+			TestTrue(TEXT("nobody takes it from the pier"), !AClubStage::DrinkOf(P[1]) && Glasses(Stands) == 1);
+			StandAt(0, Pier);
+			WalkTo(1, InFrontOf(Front, 85.f));
+			Wait(0.6f);
+			LookAt(1, Stands->GetActorLocation() + FVector(0.f, 0.f, 8.f));
+			P[1]->GetInteractionComponent()->Server_TryInteract(false);
+			Wait(0.1f);
+			TestTrue(TEXT("the other one takes it with [E], and it is not refilled"), AClubStage::DrinkOf(P[1]) && AClubStage::DrinkOf(P[1])->SipsLeft == Full && AClubStage::DrinkOf(P[1])->Kind == 1);
+			TestEqual(TEXT("it stands nowhere then"), Glasses(Stands), 0);
+			P[1]->GetCarryComponent()->HandleDropKey();
+			TestEqual(TEXT("he lets go of it too"), Glasses(Stands), 1);
+		}
+		StandAt(0, Pier);
+	}
 
 	ClubStageTestLocal::FPictures Pictures;
 	if (Pictures.Open(World))

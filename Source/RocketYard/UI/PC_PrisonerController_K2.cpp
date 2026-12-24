@@ -104,11 +104,6 @@ void APC_PrisonerController_K2::ToggleAdminPanel()
 	{
 		return;
 	}
-	if (!IsHostAdmin())
-	{
-		ShowHUDToast(FText::FromString(TEXT("Admin panelini sadece oyunu kuran (host) acabilir.")), ENotifySeverity::Warning);
-		return;
-	}
 	// Only one window at a time (F2-04)
 	if (IsWindowOpen() || (ActiveHUD && ActiveHUD->IsAnyPanelOpen()))
 	{
@@ -126,10 +121,21 @@ void APC_PrisonerController_K2::ToggleAdminPanel()
 	}
 }
 
+bool APC_PrisonerController_K2::TakeAdminRequest()
+{
+	const double Now = FPlatformTime::Seconds();
+	if (!HasAuthority() || Now < NextAdminRequestTime)
+	{
+		return false;
+	}
+	NextAdminRequestTime = Now + 0.1;
+	return true;
+}
+
 void APC_PrisonerController_K2::Server_AdminSetGameMode_Implementation(EAdminGameMode NewMode)
 {
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	if (IsHostAdmin() && Prisoner)
+	if (Prisoner && TakeAdminRequest())
 	{
 		Prisoner->AdminSetGameMode(NewMode);
 	}
@@ -138,7 +144,7 @@ void APC_PrisonerController_K2::Server_AdminSetGameMode_Implementation(EAdminGam
 void APC_PrisonerController_K2::Server_AdminSetCheat_Implementation(EAdminCheat Cheat, bool bEnable)
 {
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
-	if (IsHostAdmin() && Prisoner)
+	if (Prisoner && TakeAdminRequest())
 	{
 		Prisoner->AdminSetCheat(Cheat, bEnable);
 	}
@@ -149,7 +155,7 @@ void APC_PrisonerController_K2::Server_AdminAction_Implementation(EAdminAction A
 	ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(GetPawn());
 	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
 	AGM_PrisonIsland* GM = GetWorld() ? GetWorld()->GetAuthGameMode<AGM_PrisonIsland>() : nullptr;
-	if (!IsHostAdmin() || !Stash || !GM)
+	if (!Stash || !GM || !TakeAdminRequest())
 	{
 		return;
 	}

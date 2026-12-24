@@ -17,6 +17,7 @@ class ROCKETYARD_API URY_SaveSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
 	friend class FRYSavesTest;
+	friend class FRYNightBoatsTest;
 
 public:
 	URY_SaveSubsystem() { SetPrefix(SlotName); }

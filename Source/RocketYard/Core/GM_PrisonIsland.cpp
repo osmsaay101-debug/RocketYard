@@ -1,6 +1,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/DailyCave.h" // G-43
+#include "WorkStations/ToolBench.h" // G-105
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -275,6 +276,7 @@ bool AGM_PrisonIsland::SaveIslandNow()
 	Save->RocketPartsOwned = GS->RocketPartsOwned;
 	Save->QuotaFailStreak = GS->QuotaFailStreak;
 	Save->NightsSinceBlackMarket = GS->NightsSinceBlackMarket;
+	Save->NightsSinceCasino = GS->NightsSinceCasino;
 	Save->CarriedDeficit = CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
@@ -323,6 +325,7 @@ void AGM_PrisonIsland::ApplyLoadedSave()
 	GS->RocketPartsOwned = PendingLoad->RocketPartsOwned;
 	GS->QuotaFailStreak = PendingLoad->QuotaFailStreak;
 	GS->NightsSinceBlackMarket = FMath::Max(0, PendingLoad->NightsSinceBlackMarket);
+	GS->NightsSinceCasino = FMath::Max(0, PendingLoad->NightsSinceCasino);
 	CarriedDeficit = PendingLoad->CarriedDeficit;
 	for (TActorIterator<ARocketSiteBase> It(GetWorld()); It; ++It)
 	{
@@ -457,6 +460,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 		}
 	}
 	ATuktuk::SpawnParked(World); // G-79
+	SpawnAt<AToolBench>(World, AToolBench::Spot, AToolBench::SpotYaw);    // G-105
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }
@@ -678,6 +682,38 @@ bool AGM_PrisonIsland::IsInsideCellblock(const FVector& Location)
 bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
 {
 	return Location.X > 8780.f;
+}
+
+bool AGM_PrisonIsland::IsOnDormPier(const FVector& Location)
+{
+	return Location.X > 15000.f && Location.Y > -17000.f && Location.Y < -12800.f;
+}
+
+bool AGM_PrisonIsland::IsNearFishingPier(const UWorld* World, const FVector& Location)
+{
+	// Only enforce the pier boundary on the main island map (skip standalone mine/cave trial maps).
+	if (World && (ATunnelMine::Get(World) || ADailyLabyrinthMine::Get(World)))
+	{
+		return true;
+	}
+	if (const ADailyCave* Cave = World ? ADailyCave::Get(World) : nullptr; Cave && Cave->bElevatorSkipsDay)
+	{
+		return true;
+	}
+
+	FVector PierCenter(-9100.f, -7000.f, 200.f);
+	if (World)
+	{
+		for (TActorIterator<AActor> It(World); It; ++It)
+		{
+			if (It->GetName().Contains(TEXT("GrandPier")) || It->GetName().Contains(TEXT("Fish_GrandPier")))
+			{
+				PierCenter = It->GetActorLocation();
+				break;
+			}
+		}
+	}
+	return FVector::Dist2D(Location, PierCenter) <= 2200.f;
 }
 
 FVector AGM_PrisonIsland::GetDormWakeLocation() const
@@ -1071,7 +1107,7 @@ void AGM_PrisonIsland::ContributeToSharedVault(int32 Amount)
 	}
 }
 
-void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName>& OutIds, TArray<FText>& OutNames)
+void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, int32 NightsSinceCasino, TArray<FName>& OutIds, TArray<FText>& OutNames)
 {
 	OutIds.Reset();
 	OutNames.Reset();
@@ -1104,7 +1140,7 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName
 		// No table: the four traders, alike
 		Traders.Add({ FName(TEXT("Mafia")), FText::FromString(TEXT("Mafya Teknesi")), 1.f });
 		Traders.Add({ FName(TEXT("Dancer")), FText::FromString(TEXT("Dansöz Teknesi")), 1.f });
-		Traders.Add({ FName(TEXT("Stoner")), FText::FromString(TEXT("Esrarkeş Teknesi")), 1.f });
+		Traders.Add({ FName(TEXT("Stoner")), FText::FromString(TEXT("Hippi Teknesi")), 1.f });
 		Traders.Add({ FName(TEXT("Drunkard")), FText::FromString(TEXT("Alkolik Teknesi")), 1.f });
 	}
 
@@ -1121,7 +1157,9 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName
 		Pool.Add(Market);
 	}
 	const FCandidate Casino{ AGS_IslandState::CasinoBoatId(), FText::FromString(TEXT("Kumar Gemisi")), FMath::Max(0.f, CasinoSpawnWeight) };
-	if (!bMarket && Casino.Weight > 0.f)
+	// G-107: the casino's turn; a weight of 0 still keeps it away for good
+	const bool bForceCasino = !bMarket && Casino.Weight > 0.f && NightsSinceCasino >= MaxNightsWithoutCasino;
+	if (!bMarket && !bForceCasino && Casino.Weight > 0.f)
 	{
 		Pool.Add(Casino);
 	}
@@ -1137,6 +1175,11 @@ void AGM_PrisonIsland::PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName
 
 	const int32 Wanted = FMath::Clamp(BoatsPerNight, 1, FMath::Min(ABoatRouteActor::NumBerths, Traders.Num() + 1)); // G-28: the pier has two berths
 	TArray<FCandidate> Picked;
+	if (bForceCasino)
+	{
+		Picked.Add(Casino);
+		DropRivals(Casino.Id);
+	}
 	while (Picked.Num() + (bMarket ? 1 : 0) < Wanted && Pool.Num() > 0)
 	{
 		float Total = 0.f;
@@ -1185,12 +1228,14 @@ TArray<FName> AGM_PrisonIsland::Debug_SimulateNightBoats(int32 Nights)
 	TArray<FName> Out;
 	const AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
 	int32 Since = IslandState ? IslandState->NightsSinceBlackMarket : 1;
+	int32 SinceCasino = IslandState ? IslandState->NightsSinceCasino : 0;
 	for (int32 i = 0; i < FMath::Clamp(Nights, 0, 100000); ++i)
 	{
 		TArray<FName> Ids;
 		TArray<FText> Names;
-		PickNightBoats(Since, Ids, Names);
+		PickNightBoats(Since, SinceCasino, Ids, Names);
 		Since = Ids.Contains(AGS_IslandState::BlackMarketBoatId()) ? 0 : Since + 1;
+		SinceCasino = Ids.Contains(AGS_IslandState::CasinoBoatId()) ? 0 : SinceCasino + 1;
 		for (int32 k = 0; k < BoatsPerNight; ++k)
 		{
 			Out.Add(Ids.IsValidIndex(k) ? Ids[k] : NAME_None);
@@ -1210,9 +1255,10 @@ void AGM_PrisonIsland::SelectNightBoat()
 	// G-02: two boats every night; the black market at most every other night (MaxNightsWithoutBlackMarket)
 	TArray<FName> Ids;
 	TArray<FText> Names;
-	PickNightBoats(IslandState->NightsSinceBlackMarket, Ids, Names);
+	PickNightBoats(IslandState->NightsSinceBlackMarket, IslandState->NightsSinceCasino, Ids, Names);
 	const bool bMarket = Ids.Contains(AGS_IslandState::BlackMarketBoatId());
 	IslandState->NightsSinceBlackMarket = bMarket ? 0 : IslandState->NightsSinceBlackMarket + 1;
+	IslandState->NightsSinceCasino = Ids.Contains(AGS_IslandState::CasinoBoatId()) ? 0 : IslandState->NightsSinceCasino + 1;
 	IslandState->ActiveNightBoatIds = Ids;
 
 	FName FirstTrader = NAME_None;

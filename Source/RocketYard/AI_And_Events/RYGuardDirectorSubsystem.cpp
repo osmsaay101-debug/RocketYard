@@ -1,0 +1,357 @@
+#include "AI_And_Events/RYGuardDirectorSubsystem.h"
+#include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/XRayFuseBox.h"
+#include "Core/GM_PrisonIsland.h"
+#include "Core/GS_IslandState.h"
+#include "Core/PC_PrisonerController.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "TimerManager.h"
+
+namespace
+{
+	constexpr float DirectorTickInterval = 2.0f;
+
+	struct FWorkZoneWatchSpot
+	{
+		FVector Spot;
+		FVector LookAt;
+	};
+
+	const FWorkZoneWatchSpot DayWatchSpots[] = {
+		{ FVector(-6780.f, -11800.f, 450.f), FVector(-7000.f, -11400.f, 450.f) }, // Cornfield edge
+		{ FVector(-1500.f, -3000.f, 450.f),  FVector(-1200.f, -2600.f, 450.f) },  // Logging camp edge
+		{ FVector(-8600.f, -7000.f, 220.f),  FVector(-9400.f, -7000.f, 200.f) },  // Fishing pier shore
+		{ FVector(-1800.f, 2700.f, 260.f),   FVector(-1800.f, 3400.f, 260.f) },   // Mine entrance
+	};
+
+	const FVector NightRetreatSpots[] = {
+		FVector(3730.f, -14345.f, 490.f),   // Bridge checkpoint
+		FVector(11300.f, -14700.f, 540.f),  // Dorm yard west
+		FVector(-2600.f, -5200.f, 450.f),   // Main road crossroads
+	};
+}
+
+void URYGuardDirectorSubsystem::OnWorldBeginPlay(UWorld& InWorld)
+{
+	Super::OnWorldBeginPlay(InWorld);
+	if (InWorld.GetNetMode() == NM_Client)
+	{
+		return;
+	}
+	InWorld.GetTimerManager().SetTimer(
+		DirectorTimerHandle,
+		this,
+		&URYGuardDirectorSubsystem::TickDirector,
+		DirectorTickInterval,
+		true,
+		DirectorTickInterval);
+}
+
+void URYGuardDirectorSubsystem::Deinitialize()
+{
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(DirectorTimerHandle);
+	}
+	Super::Deinitialize();
+}
+
+URYGuardDirectorSubsystem* URYGuardDirectorSubsystem::Get(const UObject* WorldContextObject)
+{
+	if (const UWorld* World = WorldContextObject ? WorldContextObject->GetWorld() : nullptr)
+	{
+		return World->GetSubsystem<URYGuardDirectorSubsystem>();
+	}
+	return nullptr;
+}
+
+EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWorld* World, ACH_Prisoner* Prisoner, const FInventoryItemData& /*FoundItem*/)
+{
+	if (!World || World->GetNetMode() == NM_Client || !Prisoner)
+	{
+		return EContrabandPocketResult::Clean;
+	}
+
+	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController());
+	URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>();
+
+	AAI_GuardPatrol* WitnessGuard = nullptr;
+	AAI_GuardPatrol* NearbyGuard = nullptr;
+	float BestNearbyDistSq = FMath::Square(ContrabandHearRadius);
+	float BestWitnessDistSq = MAX_flt;
+
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		AAI_GuardPatrol* Guard = *It;
+		if (!IsValid(Guard) || Guard->GetDownPhase() != 0)
+		{
+			continue;
+		}
+		const float DistSq = FVector::DistSquared(Guard->GetActorLocation(), Prisoner->GetActorLocation());
+		if (DistSq > FMath::Square(ContrabandHearRadius))
+		{
+			continue;
+		}
+		if (Guard->CanSeePrisoner(Prisoner))
+		{
+			if (DistSq < BestWitnessDistSq)
+			{
+				BestWitnessDistSq = DistSq;
+				WitnessGuard = Guard;
+			}
+		}
+		else if (DistSq < BestNearbyDistSq)
+		{
+			BestNearbyDistSq = DistSq;
+			NearbyGuard = Guard;
+		}
+	}
+
+	EContrabandPocketResult Result = EContrabandPocketResult::Clean;
+	if (WitnessGuard)
+	{
+		Result = EContrabandPocketResult::CaughtRedHanded;
+		if (Stash)
+		{
+			Stash->AddSuspicion(ContrabandSuspicionCaught);
+		}
+		WitnessGuard->ProvokeByPrisoner(Prisoner);
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(
+				FText::FromString(TEXT("SUCUSTU! Gardiyan mali cebine atarken seni gordu!")),
+				ENotifySeverity::Danger);
+		}
+	}
+	else if (NearbyGuard)
+	{
+		Result = EContrabandPocketResult::Suspicious;
+		if (Stash)
+		{
+			Stash->AddSuspicion(ContrabandSuspicionMild);
+		}
+		NearbyGuard->InvestigateSuspiciousPrisoner(Prisoner);
+		if (PC)
+		{
+			PC->Client_ShowStatusMessage(
+				FText::FromString(TEXT("Yakininda gardiyan var! Bir hisirti duydu, ustunu aramaya geliyor!")),
+				ENotifySeverity::Warning);
+		}
+	}
+	else if (PC)
+	{
+		PC->Client_ShowStatusMessage(
+			FText::FromString(TEXT("Kacak esya sessizce bel cantana girdi.")),
+			ENotifySeverity::Success);
+	}
+
+	if (Director)
+	{
+		Director->LastPocketResult = Result;
+	}
+	return Result;
+}
+
+void URYGuardDirectorSubsystem::NotifyFuseBoxSabotaged(UWorld* World)
+{
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+	if (URYGuardDirectorSubsystem* Director = World->GetSubsystem<URYGuardDirectorSubsystem>())
+	{
+		++Director->FuseSabotageCount;
+	}
+}
+
+void URYGuardDirectorSubsystem::TickDirector()
+{
+	UWorld* World = GetWorld();
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+	const AGS_IslandState* GS = World->GetGameState<AGS_IslandState>();
+	const EDayPhase Phase = GS ? GS->CurrentPhase : EDayPhase::Day;
+
+	if (Phase == EDayPhase::Day)
+	{
+		MenaceGauge = FMath::Max(0.f, MenaceGauge - 10.f * DirectorTickInterval);
+		MenaceHighDuration = 0.f;
+		TickDayWatch(DirectorTickInterval);
+	}
+	else if (Phase == EDayPhase::Night)
+	{
+		TickNightMenace(DirectorTickInterval);
+		TickFuseHabit(DirectorTickInterval);
+	}
+	else if (Phase == EDayPhase::EveningBridgeCheck)
+	{
+		TickFuseHabit(DirectorTickInterval);
+	}
+}
+
+void URYGuardDirectorSubsystem::TickDayWatch(float DeltaSeconds)
+{
+	NextDayWatchTimer -= DeltaSeconds;
+	if (NextDayWatchTimer > 0.f)
+	{
+		return;
+	}
+	NextDayWatchTimer = FMath::FRandRange(45.f, 60.f);
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	AAI_GuardPatrol* IdleGuard = nullptr;
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		AAI_GuardPatrol* G = *It;
+		if (IsValid(G) && G->CanAcceptDirectorWatch())
+		{
+			IdleGuard = G;
+			break;
+		}
+	}
+	if (!IdleGuard)
+	{
+		return;
+	}
+
+	const FWorkZoneWatchSpot& Zone = DayWatchSpots[NextDayWatchZoneIndex % UE_ARRAY_COUNT(DayWatchSpots)];
+	NextDayWatchZoneIndex = (NextDayWatchZoneIndex + 1) % UE_ARRAY_COUNT(DayWatchSpots);
+	IdleGuard->DirectToLocation(Zone.Spot, 18.f, Zone.LookAt, EGuardAct::Watch);
+	++DayWatchDispatchCount;
+}
+
+void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
+{
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	AAI_GuardPatrol* ClosestGuard = nullptr;
+	float BestDistSq = FMath::Square(MenaceRadius);
+
+	for (TActorIterator<ACH_Prisoner> PIt(World); PIt; ++PIt)
+	{
+		ACH_Prisoner* Prisoner = *PIt;
+		if (!IsValid(Prisoner) || Prisoner->IsAdminSpectating())
+		{
+			continue;
+		}
+		const UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+		if (Stash && Stash->bIsInSolitaryCell)
+		{
+			continue;
+		}
+		const FVector Loc = Prisoner->GetActorLocation();
+		if (AGM_PrisonIsland::IsInsideCellblock(Loc) || AGM_PrisonIsland::IsOnDormPier(Loc))
+		{
+			continue;
+		}
+
+		for (TActorIterator<AAI_GuardPatrol> GIt(World); GIt; ++GIt)
+		{
+			AAI_GuardPatrol* Guard = *GIt;
+			if (!IsValid(Guard) || Guard->GetPost() == EGuardPost::Mine)
+			{
+				continue;
+			}
+			const float DSq = FVector::DistSquared(Guard->GetActorLocation(), Loc);
+			if (DSq < BestDistSq)
+			{
+				BestDistSq = DSq;
+				ClosestGuard = Guard;
+			}
+		}
+	}
+
+	if (ClosestGuard)
+	{
+		MenaceGauge = FMath::Min(100.f, MenaceGauge + 6.f * DeltaSeconds);
+	}
+	else
+	{
+		MenaceGauge = FMath::Max(0.f, MenaceGauge - 8.f * DeltaSeconds);
+		MenaceHighDuration = 0.f;
+		return;
+	}
+
+	if (MenaceGauge >= MenaceHighThreshold)
+	{
+		MenaceHighDuration += DeltaSeconds;
+		if (MenaceHighDuration >= MenaceHighHoldSeconds && !ClosestGuard->bIsAlerted)
+		{
+			const FVector& Retreat = NightRetreatSpots[MenaceRetreatCount % UE_ARRAY_COUNT(NightRetreatSpots)];
+			ClosestGuard->DirectToLocation(Retreat, 25.f, Retreat + FVector(500.f, 0.f, 0.f), EGuardAct::Watch);
+			MenaceGauge = 20.f;
+			MenaceHighDuration = 0.f;
+			++MenaceRetreatCount;
+		}
+	}
+	else
+	{
+		MenaceHighDuration = FMath::Max(0.f, MenaceHighDuration - DeltaSeconds);
+	}
+}
+
+void URYGuardDirectorSubsystem::TickFuseHabit(float DeltaSeconds)
+{
+	if (FuseSabotageCount < 2)
+	{
+		return;
+	}
+	NextFuseInspectTimer -= DeltaSeconds;
+	if (NextFuseInspectTimer > 0.f)
+	{
+		return;
+	}
+	NextFuseInspectTimer = 45.f;
+
+	UWorld* World = GetWorld();
+	if (!World)
+	{
+		return;
+	}
+
+	AXRayFuseBox* FuseBox = nullptr;
+	for (TActorIterator<AXRayFuseBox> It(World); It; ++It)
+	{
+		FuseBox = *It;
+		break;
+	}
+	if (!FuseBox)
+	{
+		return;
+	}
+
+	AAI_GuardPatrol* NearestIdle = nullptr;
+	float BestDistSq = FMath::Square(4500.f);
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		AAI_GuardPatrol* G = *It;
+		if (IsValid(G) && G->CanAcceptDirectorWatch())
+		{
+			const float DSq = FVector::DistSquared(G->GetActorLocation(), FuseBox->GetActorLocation());
+			if (DSq < BestDistSq)
+			{
+				BestDistSq = DSq;
+				NearestIdle = G;
+			}
+		}
+	}
+	if (NearestIdle)
+	{
+		NearestIdle->DirectToLocation(FuseBox->GetActorLocation() + FuseBox->GetActorForwardVector() * 110.f, 10.f, FuseBox->GetActorLocation(), EGuardAct::Inspect);
+	}
+}

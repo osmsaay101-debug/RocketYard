@@ -179,6 +179,8 @@ public:
 	void StowSaved(const TArray<TPair<ACaveOddity*, FTransform>>& Pieces);
 	/** Server: onto the ground beside it */
 	void PutBeside(ACaveOddity* Piece) const;
+	/** The ground beside the bed, for what does not lie still on it. false = this point is not over a tuktuk, or there is no ground */
+	static bool FindGroundBeside(const UWorld* World, const FVector& Over, const AActor* Ignored, FVector& OutGround);
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")
 	float GetTip() const { return Now_.Tip; }
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Tuktuk")

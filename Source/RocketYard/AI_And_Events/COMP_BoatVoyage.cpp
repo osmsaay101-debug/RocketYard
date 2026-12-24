@@ -22,6 +22,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Components/SplineComponent.h"
 #include "Environment/SeaWaterVolume.h"
+#include "WorkStations/CaveOddity.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Materials/MaterialInterface.h"
 #include "UObject/ConstructorHelpers.h"
@@ -610,6 +611,18 @@ void UCOMP_BoatVoyage::StartLeave()
 						: ShoreGround(FVector(0.f, Step, 0.f));
 					At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : At.Z) + 14.f;
 					It->SetActorLocation(At, false, nullptr, ETeleportType::TeleportPhysics);
+				}
+			}
+			// G-103: so would tools and goods, and their safe place would be up there for good
+			for (TActorIterator<ACaveOddity> It(GetWorld()); It; ++It)
+			{
+				if (It->LiesFree() && IsAboard(*It))
+				{
+					const float Step = 55.f + 45.f * (Wad++ % 8);
+					FVector At = Berth ? Berth->GetActorLocation() + Berth->GetSeaSide() * 60.f + Berth->GetActorForwardVector() * Step
+						: ShoreGround(FVector(0.f, Step, 0.f));
+					At.Z = (Berth ? Berth->StallPoint->GetComponentLocation().Z : At.Z) + It->GetHalfSize().Z + 14.f;
+					It->NewSafeSpot(At, true);
 				}
 			}
 		}

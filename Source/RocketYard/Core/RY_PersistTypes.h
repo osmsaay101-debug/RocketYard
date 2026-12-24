@@ -149,6 +149,10 @@ struct ROCKETYARD_API FRYSavedGoods
 	/** G-82: how good a basket it is */
 	UPROPERTY()
 	uint8 BasketLevel = 1;
+
+	/** G-103: a bought tool somebody let go of (its slot); 0 = goods or a basket */
+	UPROPERTY()
+	uint8 ToolSlot = 0;
 };
 
 /** F6-02: what the main menu shows about the save (Kişi 2, F6-05) */

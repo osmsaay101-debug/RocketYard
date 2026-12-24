@@ -337,6 +337,18 @@ void ASportsBall::ServerTick(float DeltaSeconds)
 	}
 }
 
+void ASportsBall::DropFrom(ACH_Prisoner* Holder)
+{
+	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only the ball in his own hands
+	if (HasAuthority() && Holder && Holder->GetCarriedActor() == this)
+	{
+		HolderSpot = Holder->GetActorLocation();
+		Holder->GetCarryComponent()->Server_DropCarriedActor();
+		PutDownSafely();
+		ForceNetUpdate();
+	}
+}
+
 void ASportsBall::PutDownSafely()
 {
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(BallPutDown), false, this);

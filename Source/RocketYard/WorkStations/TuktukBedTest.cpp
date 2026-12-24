@@ -295,7 +295,8 @@ bool FRYTuktukBedTest::RunTest(const FString& Parameters)
 			Yard.Load(FCString::Strcmp(Load, TEXT("Mixed")) == 0 ? Kinds[Rand.RandHelper(UE_ARRAY_COUNT(Kinds))] : Load);
 		}
 		float WorstAfter = 0.f, HighAfter = 0.f;
-		double SlowestFrames = 0.0;
+		double SlowestStow = 0.0;
+		TArray<double> Frames;
 		int32 BadAfter = 0, Taken = 0;
 		for (; Yard.On().Num() > 3; ++Taken)
 		{
@@ -306,14 +307,21 @@ bool FRYTuktukBedTest::RunTest(const FString& Parameters)
 			{
 				Yard.Write(*(FString(Load) + TEXT("Taken")));
 			}
+			const double Begin = FPlatformTime::Seconds();
+			Yard.Tuktuk->Restack();
+			SlowestStow = FMath::Max(SlowestStow, (FPlatformTime::Seconds() - Begin) * 1000.0);
 			const double From = FPlatformTime::Seconds();
 			Yard.Wait(0.05f); // three frames
-			SlowestFrames = FMath::Max(SlowestFrames, (FPlatformTime::Seconds() - From) * 1000.0);
+			Frames.Add((FPlatformTime::Seconds() - From) * 1000.0);
 			WorstAfter = FMath::Max(WorstAfter, Yard.Hanging(Bad, High));
 			BadAfter += Bad;
 			HighAfter = FMath::Max(HighAfter, High);
 		}
-		AddInfo(FString::Printf(TEXT("%s: %d taken from below one by one; 0.05 s later the rest hangs %.2f cm at most, %d lie badly, never higher than %.0f cm; the three frames with the new stowing took %.1f ms at worst"), Load, Taken, WorstAfter, BadAfter, HighAfter, SlowestFrames));
+		const double SlowestFrames = FMath::Max(Frames);
+		const int32 SlowestAt = Frames.Find(SlowestFrames);
+		Frames.Sort();
+		AddInfo(FString::Printf(TEXT("%s: three frames after a taking: %.1f ms in the middle, %.1f ms the second slowest, %.1f ms the slowest (taking %d)"), Load, Frames[Frames.Num() / 2], Frames.Last(1), SlowestFrames, SlowestAt));
+		AddInfo(FString::Printf(TEXT("%s: %d taken from below one by one; 0.05 s later the rest hangs %.2f cm at most, %d lie badly, never higher than %.0f cm; the new stowing took %.2f ms at worst"), Load, Taken, WorstAfter, BadAfter, HighAfter, SlowestStow));
 		TestTrue(TEXT("what lay on it has come down"), WorstAfter < 0.6f && BadAfter == 0);
 		TestTrue(TEXT("and nothing has climbed"), HighAfter <= TuktukStow::Most + 0.1f);
 	}

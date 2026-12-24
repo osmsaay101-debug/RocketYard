@@ -85,6 +85,11 @@ public:
 	UPROPERTY(Replicated, BlueprintReadOnly, Category = "RocketYard|State")
 	int32 NightsSinceBlackMarket = 1;
 
+	/** G-107: nights in a row the casino ship has not come (server only, saved). A new game starts high, so it comes on the
+	 *  second night: the first one belongs to the black market. */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|State")
+	int32 NightsSinceCasino = 1000;
+
 	/** G-02: the black market's id in ActiveNightBoatIds */
 	static FName BlackMarketBoatId() { return FName(TEXT("BlackMarket")); }
 

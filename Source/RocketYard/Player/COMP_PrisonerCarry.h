@@ -8,6 +8,22 @@ class ACH_Prisoner;
 class UStaticMeshComponent;
 struct FRYAnimInputs;
 
+/** G-103: what the drop key lets go of */
+enum class ERYInHands : uint8
+{
+	Nothing,
+	/** A living fish */
+	Fish,
+	/** A bought tool; pick, axe and rod are everybody's own and stay with him */
+	Tool,
+	/** CarriedActor: goods, finds, a basket, a ball, a chair, the cart's box */
+	Thing,
+	/** The other side of a find somebody else carries */
+	OtherSide,
+	/** A glass of the club ship */
+	Drink
+};
+
 /** F3-08: what the prisoner carries in front of them (logs, crates, catches); snapped to the carry point, no physics. */
 UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
 class ROCKETYARD_API UCOMP_PrisonerCarry : public UActorComponent
@@ -33,6 +49,21 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Carry")
 	AActor* GetCarriedActor() const { return CarriedActor.Get(); }
 
+	// ---- G-103 [Q]: lets go of what is in his hands, whatever it is
+	/** Owning client */
+	void HandleDropKey();
+	/** The client says only "let go": what it is, where it lands and whether it may, the server finds out itself */
+	UFUNCTION(Server, Reliable)
+	void Server_DropHeld();
+	/** Every machine: what the key would let go of; the one answer for the prompt and the server */
+	ERYInHands WhatIsInHands() const;
+	/** On his feet and nothing else keeps his hands: no seat, no shock, no work at a station */
+	bool MayDrop() const;
+	/** The key and its words for the prompt card, empty when there is nothing to let go of. bAlone: there is no other line to hang it on */
+	FString GetDropHint(bool bAlone) const;
+	/** Dry ground before his feet, never behind a wall; else right below him. False: there is none */
+	static bool FindGroundBefore(const ACH_Prisoner& From, float Far, const AActor* Ignored, FVector& OutGround);
+
 	// ---- G-61: how everybody else sees it, on every machine: in the hands of the body. No game rule reads any of this.
 	/** This machine shows the body, not the prisoner's own view */
 	bool IsShownOnBody() const;
@@ -53,8 +84,19 @@ protected:
 	UFUNCTION()
 	void OnRep_CarriedActor(AActor* PreviousCarried);
 
+	/** G-103: the server takes one drop of a prisoner in this time (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry", meta = (ClampMin = "0.1"))
+	float DropCooldown = 0.35f;
+
+	/** G-103: so far before his feet things without a rule of their own land (cm) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Carry", meta = (ClampMin = "30"))
+	float DropDistance = 60.f;
+
 private:
 	ACH_Prisoner* Prisoner() const;
+	/** G-103, server: the carried thing goes to the ground the way its own class does it */
+	void DropThing();
+	double NextDropTime = 0.0;
 	/** A carried root that simulates physics would fall out of the hands: off while carried, back on when dropped */
 	static void SetCarriedPhysics(AActor* Actor, bool bCarried);
 	/** Finds of the cave, balls, chairs and the hopper draw themselves; anything else follows CarryAttachPoint */

@@ -109,6 +109,38 @@ void ATuktuk::PutBeside(ACaveOddity* Piece) const
 	Piece->Spill(FVector::ZeroVector);
 }
 
+bool ATuktuk::FindGroundBeside(const UWorld* World, const FVector& Over, const AActor* Ignored, FVector& OutGround)
+{
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukBeside), false, Ignored);
+	FHitResult Under;
+	if (!World || !World->LineTraceSingleByChannel(Under, Over + FVector(0.0, 0.0, 20.0), Over - FVector(0.0, 0.0, 60.0), ECC_Pawn, Params) || !Under.GetActor())
+	{
+		return false;
+	}
+	const ATuktuk* Tuktuk = Cast<ATuktuk>(Under.GetActor());
+	Tuktuk = Tuktuk ? Tuktuk : Cast<ATuktuk>(Under.GetActor()->GetAttachParentActor()); // or a piece of its load
+	if (!Tuktuk)
+	{
+		return false;
+	}
+	Params.AddIgnoredActor(Tuktuk);
+	const FTransform At = Tuktuk->GetActorTransform();
+	const FVector On = At.InverseTransformPosition(Over);
+	const double Near = On.Y < 0.0 ? -1.0 : 1.0;
+	for (const double Side : { Near, -Near })
+	{
+		const FVector Out = At.TransformPosition(FVector(FMath::Clamp(On.X, BedBack, BedFront), Side * (HalfWide + 45.0), BoardTop));
+		FHitResult Down;
+		if (!World->LineTraceTestByChannel(At.TransformPosition(FVector(On.X, 0.0, BoardTop + 20.0)), Out, ECC_WorldStatic, Params)
+			&& World->LineTraceSingleByChannel(Down, Out, Out - FVector(0.0, 0.0, 300.0), ECC_WorldStatic, Params) && Down.ImpactNormal.Z > 0.7)
+		{
+			OutGround = Down.ImpactPoint;
+			return true;
+		}
+	}
+	return false;
+}
+
 void ATuktuk::RestackSoon()
 {
 	// Several can leave at once (the quota box): they are looked at together

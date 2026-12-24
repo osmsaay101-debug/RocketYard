@@ -98,7 +98,7 @@ public:
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Fishing")
 	void Server_SlapHeldFish();
 
-	/** G-91: only at the bench in the cave (ADailyCave::IsAtBench) */
+	/** G-91: only at the bench (AToolBench::IsAtBench; G-105: in front of the x-ray building) */
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Upgrades")
 	void Server_UpgradeTool(int32 ToolIndex);
 

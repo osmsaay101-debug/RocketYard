@@ -11,6 +11,7 @@
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Tactile/RYTactileComponent.h"
 
@@ -225,6 +226,16 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 					bShowMatRow = false;
 					MatProgress = Hands->GetBallCharge();
 					bForceBarOnly = MatProgress > 0.f;
+				}
+			}
+			// G-103: the drop key, behind what the other keys do; not while a throw is being charged
+			if (Hands && !bIsInventoryOpen && !bWorkingStation && Hands->GetBallCharge() <= 0.f && Hands->GetOddityCharge() <= 0.f)
+			{
+				const FString Drop = TactilePrisoner->GetCarryComponent()->GetDropHint(!bShowPrompt);
+				if (!Drop.IsEmpty())
+				{
+					RawPrompt = FText::FromString(bShowPrompt ? RawPrompt.ToString().TrimStartAndEnd() + TEXT("   -   ") + Drop : Drop);
+					bShowPrompt = true;
 				}
 			}
 			if (bShowPrompt)

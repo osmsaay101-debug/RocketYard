@@ -44,6 +44,9 @@ public:
 	/** The nearest free ball this prisoner can reach; ExtraReach is the server's allowance for network delay */
 	static ASportsBall* FindInReach(const ACH_Prisoner* Prisoner, float ExtraReach = 0.f);
 
+	/** G-103, server: the drop key: out of his hands and down before him, not through a wall */
+	void DropFrom(ACH_Prisoner* Holder);
+
 	/** The prisoner that has the ball in the hands (every machine), or null */
 	ACH_Prisoner* GetHolder() const;
 

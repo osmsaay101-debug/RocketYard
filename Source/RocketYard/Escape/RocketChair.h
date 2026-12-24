@@ -77,6 +77,8 @@ public:
 	static bool HandleInteract(ACH_Prisoner* Prisoner);
 	/** Server: [G] */
 	static void HandleUntie(ACH_Prisoner* Prisoner);
+	/** G-103, server: [Q] with a chair in the hands: always down, never tied; false = he carries none */
+	static bool HandleDrop(ACH_Prisoner* Prisoner);
 
 protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Chair") TObjectPtr<UStaticMeshComponent> Body;

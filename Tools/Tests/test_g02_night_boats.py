@@ -6,7 +6,7 @@
 #   sees the same boats.
 # - One night waited out: both boats moor on both machines; on a black-market night the market opens (client too).
 # - Morning: everything sails off.
-# - The casino ship never comes (until G-09).
+# - The casino ship comes on some nights (G-09), with at most 3 nights between two visits (G-107).
 # - 4000 simulated nights: 2 different boats each night, the black-market gap never over 1 night, every trader with a
 #   weight comes, a weight-0 row never.
 # Run: Tools/Tests/run_pie_test.sh Tools/Tests/test_g02_night_boats.py
@@ -138,6 +138,11 @@ def sim():
         gap = 0 if BM in n else gap + 1
         worst = max(worst, gap)
     check("simulated: at most 1 night in a row without the black market (worst %d)" % worst, worst <= 1)
+    gap, worst = 0, 0
+    for n in nights:
+        gap = 0 if "Casino" in n else gap + 1
+        worst = max(worst, gap)
+    check("simulated: at most 3 nights in a row without the casino ship (worst %d)" % worst, worst <= 3)
     c = collections.Counter(x for n in nights for x in n)
     log("simulated counts: %s" % dict(c))
     dt = unreal.load_asset("/Game/Data/DT_NightBoats")

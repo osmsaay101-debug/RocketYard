@@ -298,7 +298,7 @@ void ACaveOddity::IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params)
 {
 	for (const TWeakObjectPtr<ACaveOddity>& Weak : OddLocal::All)
 	{
-		if (const ACaveOddity* O = Weak.Get(); O && (O->IsLoot() || O->IsGoodsPiece()) && O->GetWorld() == World)
+		if (const ACaveOddity* O = Weak.Get(); O && (O->IsLoot() || O->IsGoodsPiece() || O->IsTool()) && O->GetWorld() == World)
 		{
 			Params.AddIgnoredActor(O);
 		}
@@ -459,7 +459,7 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 {
 	if (Mesh)
 	{
-		const FBox Box = Mesh->GetBoundingBox();
+		const FBox Box = MeshBox(Mesh);
 		const FVector Mid = Box.GetCenter();
 		if (IsLoot() || Info.Kind == ECaveOddity::Loot)
 		{
@@ -467,7 +467,7 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 			// G-89: a bar drawn from corner to corner of its box (the metal support) is laid flat round its middle
 			const bool bSlanted = Info.MeshTurn.Pitch != 0.0;
 			const double Long = bSlanted ? FVector2D(Box.GetSize().X, Box.GetSize().Z).Size() : Box.GetSize().GetMax();
-			const double Fit = Info.Size.GetMax() / FMath::Max(1.0, Long);
+			const double Fit = IsTool() ? 1.0 : Info.Size.GetMax() / FMath::Max(1.0, Long); // G-103: a tool is as big as in the hand
 			const FBox Lies = Box.TransformBy(FTransform(Info.MeshTurn));
 			// G-102: the bar goes through its origin. The middle of the turned box lies 4 cm beside it: the support hung in the air
 			const FVector Along = Info.Size.X >= Info.Size.Y ? FVector(Lies.GetCenter().X, 0.0, 0.0) : FVector(0.0, Lies.GetCenter().Y, 0.0);
@@ -489,6 +489,7 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 	}
 	Visual->SetStaticMesh(Mesh);
 	Visual->SetRelativeTransform(VisualRest);
+	ShowSecondMesh();
 	if (Info.Kind == ECaveOddity::Loot)
 	{
 		Visual->SetCullDistance(OddLocal::GoodsDrawDistance);
@@ -1126,6 +1127,10 @@ FText ACaveOddity::GetInteractPrompt_Implementation() const
 		return FText::GetEmpty();
 	}
 	const FString Name = GetFindName().ToUpper();
+	if (IsTool() && OwnsTool(Me, Info.ToolSlot))
+	{
+		return FText::FromString(FString::Printf(TEXT("SENDE VAR: %s"), *Name));
+	}
 	if (!HasSeat())
 	{
 		return RYUseKeys::Line(IsBasket() ? ERYUse::Hold : ERYUse::Take, TEXT("AL: ") + Name);
@@ -1223,6 +1228,11 @@ void ACaveOddity::Interact_Implementation(AController* Interactor)
 	if (IsValid(Sitter))
 	{
 		OddLocal::Tell(Who, TEXT("Dolu! Once kalkmasi lazim."), ENotifySeverity::Warning);
+		return;
+	}
+	if (IsTool())
+	{
+		TakeTool(Who); // can destroy this
 		return;
 	}
 	PickUp(Who);
@@ -1415,9 +1425,9 @@ void ACaveOddity::Release()
 	NoteHolder(nullptr);
 }
 
-void ACaveOddity::PutDown()
+void ACaveOddity::PutDown(const ACH_Prisoner* From, bool bAtFeet)
 {
-	const ACH_Prisoner* Holder = GetHolder();
+	const ACH_Prisoner* Holder = From ? From : GetHolder();
 	const ACH_Prisoner* Other = Helper;
 	if (Holder)
 	{
@@ -1428,7 +1438,7 @@ void ACaveOddity::PutDown()
 	const FVector Middle = Other && Holder ? HeldAt(Holder, false).GetLocation() : FVector::ZeroVector;
 	FTransform Aimed;
 	UPrimitiveComponent* AimedFloor = nullptr;
-	const bool bAimed = Holder && Info.Kind == ECaveOddity::Loot && OddLocal::CanHold(Holder) && AimedSpot(Holder, Aimed, AimedFloor);
+	const bool bAimed = Holder && Info.Kind == ECaveOddity::Loot && OddLocal::CanHold(Holder) && AimedSpot(Holder, Aimed, AimedFloor, bAtFeet);
 	Release();
 	if (bAimed)
 	{

@@ -63,6 +63,10 @@ struct FCaveOddityRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") FRotator MeshTurn = FRotator::ZeroRotator;
 	/** G-78: > 0 = the corn basket: so many cobs go in */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") int32 Capacity = 0;
+	/** G-103: > 0 = a bought tool somebody let go of: the slot of UCOMP_PrisonerTools it goes back into */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") int32 ToolSlot = 0;
+	/** G-103: drawn together with Mesh, from the same origin (the chainsaw's bar) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Find") TSoftObjectPtr<UStaticMesh> SecondMesh;
 
 	/** The physical body (cm): length, width, height; a ball uses the height */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Body") FVector Size = FVector(30.0);
@@ -200,6 +204,19 @@ public:
 	/** The absurd finds the soil can hide: neither the golden toilet nor stone and ores */
 	static void AllRows(const UObject* Context, TArray<FName>& OutRows);
 
+	// ---- G-103: the drop key, and a bought tool that lies on the ground. It is never carried in both hands: whoever takes it has it in the belt ----
+	bool IsTool() const { return Info.ToolSlot > 0; }
+	int32 GetToolSlot() const { return Info.ToolSlot; }
+	/** In nobody's hands and tied to nothing (a tuktuk's bed) */
+	bool LiesFree() const { return !GetHolder() && !GetAttachParentActor(); }
+	/** He has bought this tool himself (or picked it up); one that only the cheat lends him does not count */
+	static bool OwnsTool(const ACH_Prisoner* Prisoner, int32 Slot);
+	static FString GetToolName(int32 Slot);
+	/** Server: the bought tool in his hand is no longer his and lies before him; false = it stays with him */
+	static bool DropTool(ACH_Prisoner* From, int32 Slot);
+	/** Server: the drop key of somebody who carries a find or holds the other side of one; false = he does neither */
+	static bool HandleDrop(ACH_Prisoner* Prisoner);
+
 	FName GetRow() const { return RowName; }
 	int32 GetValue() const { return Info.Value; }
 	FString GetFindName() const;
@@ -251,6 +268,8 @@ protected:
 	UPROPERTY(Transient) TObjectPtr<UInstancedStaticMeshComponent> CornHeap;
 	/** G-82: of the second level, the third... */
 	UPROPERTY(Transient) TArray<TObjectPtr<UStaticMeshComponent>> BasketPieces;
+	/** G-103: SecondMesh of the row */
+	UPROPERTY(Transient) TObjectPtr<UStaticMeshComponent> SecondVisual;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UStaticMesh> CobMesh;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Oddity") TObjectPtr<UDataTable> Table;
@@ -326,8 +345,16 @@ private:
 	bool FindFloor(FHitResult& OutHit) const;
 	void PickUp(ACH_Prisoner* Prisoner);
 	void TakeOtherSide(ACH_Prisoner* Prisoner);
-	/** Out of the hands and onto the floor before (or beside) the carrier, upright; falls when there is no room */
-	void PutDown();
+	/** Out of the hands and onto the floor before (or beside) the carrier, upright; falls when there is no room.
+	 *  G-103: From = somebody who did not carry it (the tool from his belt); bAtFeet = right before him, wherever he looks */
+	void PutDown(const ACH_Prisoner* From = nullptr, bool bAtFeet = false);
+	/** G-103, server: into the belt of who takes it, and out into his hand */
+	void TakeTool(ACH_Prisoner* Who);
+	static bool* ToolFlag(const ACH_Prisoner* Prisoner, int32 Slot);
+	static FName ToolRow(int32 Slot);
+	/** The size of the model; the second mesh counts too */
+	FBox MeshBox(const UStaticMesh* Mesh) const;
+	void ShowSecondMesh();
 	void Release();
 	void Loosen(const FVector& Velocity);
 	void Rest(UPrimitiveComponent* Floor);
@@ -340,8 +367,9 @@ private:
 	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack };
 	/** What he aims at with this piece in his hands */
 	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint = nullptr) const;
-	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there */
-	bool AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor) const;
+	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there.
+	 *  G-103: bAtFeet = one step before him, whatever he aims at */
+	bool AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor, bool bAtFeet = false) const;
 	/** What carries a thing that lies on this: the bed itself, or the bed below another piece; null = the ground */
 	static UPrimitiveComponent* CarrierOf(UPrimitiveComponent* Floor);
 	/** Whatever lies on this piece looks for its floor again */

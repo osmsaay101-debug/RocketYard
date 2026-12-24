@@ -4,6 +4,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
+#include "WorkStations/Tuktuk.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
@@ -349,7 +350,7 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 	{
 		const float Age = GetGameTimeSinceCreation();
 		const float CatcherOnly = CatcherOnlySeconds + StillFor; // G-86: he cannot take them all at once
-		if (Catcher != Prisoner && Age < CatcherOnly)
+		if (Catcher != Prisoner && Age < CatcherOnly && !bPutDown)
 		{
 			if (PC)
 			{
@@ -379,8 +380,7 @@ void ACaughtSeaActor::Interact_Implementation(AController* Interactor)
 				return;
 			}
 			CatchState = ECaughtSeaState::HeldInHand;
-			HoldingPrisoner = Prisoner;
-			SlapsRemaining = 2;
+			HoldingPrisoner = Prisoner; // G-103: a slap it has had before it was let go still counts
 			SetLifeSpan(0.f); // Never despawn while held in hand!
 			RefreshMeshAndCollision();
 			Prisoner->PickupFloppingFish(this);
@@ -487,34 +487,44 @@ void ACaughtSeaActor::ApplySlapFromHolder(ACH_Prisoner* Holder)
 	Destroy();
 }
 
-void ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder)
+bool ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose)
 {
 	if (!HasAuthority() || !IsValid(Holder) || HoldingPrisoner != Holder || CatchState != ECaughtSeaState::HeldInHand)
 	{
-		return;
+		return false;
+	}
+	FVector Drop;
+	if (UCOMP_PrisonerCarry::FindGroundBefore(*Holder, 45.f, this, Drop))
+	{
+		Drop.Z += 8.0;
+	}
+	else if (bOnPurpose)
+	{
+		return false;
+	}
+	else
+	{
+		Drop = Holder->GetActorLocation() - FVector(0.0, 0.0, Holder->GetSimpleCollisionHalfHeight() - 8.0);
+	}
+	// G-102: alive it does not lie still on the load of a tuktuk, and would stay in the air when that drives off: it jumps off beside it
+	FVector Beside;
+	if (ATuktuk::FindGroundBeside(GetWorld(), Drop, this, Beside))
+	{
+		Drop = Beside + FVector(0.0, 0.0, 8.0);
 	}
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
-	FVector Drop = Holder->GetActorLocation() + Holder->GetActorForwardVector().GetSafeNormal2D() * 45.f;
-	if (UWorld* World = GetWorld())
-	{
-		FHitResult Ground;
-		FCollisionQueryParams Params(SCENE_QUERY_STAT(FishDrop), false, this);
-		Params.AddIgnoredActor(Holder);
-		if (World->LineTraceSingleByChannel(Ground, Drop + FVector(0.f, 0.f, 60.f), Drop - FVector(0.f, 0.f, 220.f), ECC_Visibility, Params))
-		{
-			Drop = Ground.ImpactPoint + FVector(0.f, 0.f, 8.f);
-		}
-	}
 	SetActorLocation(Drop);
 	ShoreTargetLoc = Drop;
 	CatchState = ECaughtSeaState::FloppingOnGround;
 	HoldingPrisoner = nullptr;
 	FlopTotalTime = 0.f;
-	StillFor = 0.f;
+	StillFor = bOnPurpose ? StillSecondsEach : 0.f;
+	bPutDown = bPutDown || bOnPurpose;
 	SetLifeSpan(60.f);
 	RefreshMeshAndCollision();
 	Holder->ClearHeldFloppingFish(this);
 	ForceNetUpdate();
+	return true;
 }
 
 FText ACaughtSeaActor::GetInteractPrompt_Implementation() const

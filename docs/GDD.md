@@ -64,7 +64,7 @@ Ada iki yoldan kaybedilir. İkisinde de herkesin ekranına maç sonu ekranı gel
 - **Her Gece Farklı Tekne:** Gece boyunca kıyıya her akşam farklı bir alıcı tekne yanaşır ve her teknenin ürün bazlı alış fiyatı farklıdır (`DT_NightBoats` ile yönetilir):
   - **Mafya Teknesi:** Örneğin elması `$300` karşılığında alır, silah/metal parçalarına yüksek öder.
   - **Dansöz Teknesi:** Örneğin elması `$500` karşılığında alır, lüks/egzotik ürünlere yüksek öder.
-  - **Esrarkeş Teknesi:** Yasaklı egzotik bitkilere en yüksek fiyatı verir.
+  - **Hippi Teknesi:** Yasaklı egzotik bitkilere en yüksek fiyatı verir.
   - **Alkolik Teknesi:** Fermente/tarım ürünlerine ve nadir içeceklere yüksek fiyat verir.
   - *(Yeni tekneler ve fiyat çarpanları `DT_NightBoats` tablosuna satır eklenerek koda dokunmadan eklenebilir.)*
 

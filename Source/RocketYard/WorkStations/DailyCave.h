@@ -250,8 +250,6 @@ public:
 	FVector GetHallWakeLocation() const;
 
 	static ADailyCave* Get(const UWorld* World);
-	/** G-91: near enough to the bench to upgrade a tool there (the server asks before it sells, the screen before it sends) */
-	static bool IsAtBench(const AActor* Who);
 	/** Below ground, in the shaft or on the upper station; bOutsideHall = only what changes from day to day */
 	bool IsInCave(const FVector& WorldLoc, bool bOutsideHall) const;
 
@@ -341,11 +339,6 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> CradleMesh;
 	/** G-52: the dial in the hall shows how much of the soil is gone */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> GaugeMesh;
-	/** The bench where tools are upgraded (G-72, G-91: the only place for it), by the wall of the hall */
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> BenchMesh;
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UPointLightComponent> BenchLight;
-	/** cm from the bench; a bit more than the use key reaches (UCOMP_PrisonerInteraction::InteractRange) */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|DailyCave") float BenchReach = 320.f;
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|DailyCave") TObjectPtr<UStaticMeshComponent> GaugeNeedle;
 	float ShownPercent = -1.f;
 	UPROPERTY(Replicated) FCaveWorks Works;
@@ -583,4 +576,8 @@ private:
 	double NextSkipAt = 0.0;
 	double ConfirmUntil = 0.0;
 	TWeakObjectPtr<AController> ConfirmBy;
+	/** G-106: guard patrolling inside this mine so pocketing contraband underground carries risk */
+	UPROPERTY(Transient)
+	TWeakObjectPtr<class AAI_GuardPatrol> MineGuard;
+	void EnsureMineGuard();
 };

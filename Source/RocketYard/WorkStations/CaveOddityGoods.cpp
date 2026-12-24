@@ -13,7 +13,12 @@
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_ChainSaw.h"
+#include "Player/COMP_FishingNet.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Sickle.h"
+#include "Player/COMP_SoilVacuum.h"
 #include "UI/ItemUpgradePreviewStage.h"
 #include "WorkStations/CornBasketBack.h"
 #include "WorkStations/CornBasketCobs.h"
@@ -620,12 +625,18 @@ void ACaveOddity::LayDown(const FTransform& Where, UPrimitiveComponent* Floor)
 	Rest(Floor);
 }
 
-bool ACaveOddity::AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor) const
+bool ACaveOddity::AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor, bool bAtFeet) const
 {
 	OutFloor = nullptr;
 	const UWorld* World = GetWorld();
 	FVector Eye, End;
 	Holder->GetInteractionTrace(Eye, End);
+	if (bAtFeet)
+	{
+		// From the middle of his own body, which stands in no wall, straight ahead: the floor under that point
+		Eye = Holder->GetActorLocation();
+		End = Eye + FRotator(0.f, Holder->GetActorRotation().Yaw, 0.f).Vector() * (60.0 + HalfSize().X);
+	}
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(GoodsDown), false, this);
 	for (TActorIterator<ACharacter> It(World); It; ++It)
 	{
@@ -844,6 +855,146 @@ void ACaveOddity::GutFish(ACH_Prisoner* Holder)
 }
 
 // =====================================================================================================================
+// G-103: the drop key, and bought tools on the ground
+// =====================================================================================================================
+
+bool* ACaveOddity::ToolFlag(const ACH_Prisoner* Prisoner, int32 Slot)
+{
+	UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+	if (Stash)
+	{
+		switch (Slot)
+		{
+		case UCOMP_SoilVacuum::ToolSlot: return &Stash->bHasSoilVacuum;
+		case UCOMP_ChainSaw::ToolSlot:   return &Stash->bHasChainSaw;
+		case UCOMP_Sickle::ToolSlot:     return &Stash->bHasSickle;
+		case UCOMP_FishingNet::ToolSlot: return &Stash->bHasFishingNet;
+		default: break;
+		}
+	}
+	return nullptr;
+}
+
+bool ACaveOddity::OwnsTool(const ACH_Prisoner* Prisoner, int32 Slot)
+{
+	const bool* Flag = ToolFlag(Prisoner, Slot);
+	return Flag && *Flag;
+}
+
+FName ACaveOddity::ToolRow(int32 Slot)
+{
+	FName Out;
+	if (const UDataTable* Rows = Slot > 0 ? GetDefault<ACaveOddity>()->Table.Get() : nullptr)
+	{
+		Rows->ForeachRow<FCaveOddityRow>(TEXT("CaveOddity"), [&Out, Slot](const FName& Key, const FCaveOddityRow& Row)
+		{
+			Out = Row.ToolSlot == Slot ? Key : Out;
+		});
+	}
+	return Out;
+}
+
+FString ACaveOddity::GetToolName(int32 Slot)
+{
+	const UDataTable* Rows = GetDefault<ACaveOddity>()->Table.Get();
+	const FCaveOddityRow* Row = Rows ? Rows->FindRow<FCaveOddityRow>(ToolRow(Slot), TEXT("CaveOddity"), false) : nullptr;
+	return Row ? Row->DisplayName : FString();
+}
+
+bool ACaveOddity::DropTool(ACH_Prisoner* From, int32 Slot)
+{
+	bool* Flag = ToolFlag(From, Slot);
+	const FName Row = ToolRow(Slot);
+	if (!Flag || !*Flag || !From->HasAuthority() || Row.IsNone())
+	{
+		return false;
+	}
+	// First it is gone from his hand and his belt, then it lies there: never both
+	*Flag = false;
+	From->GetToolsComponent()->Server_EquipToolSlot(0);
+	ACaveOddity* Tool = Make(From->GetWorld(), Row, 0, NoLuck, From->GetActorLocation(), FVector::ZeroVector);
+	if (!Tool)
+	{
+		*Flag = true;
+		return false;
+	}
+	Tool->ApplyRow(); // its size must be known, begun play or not
+	Tool->SafeSpot = From->GetActorLocation(); // the caller has seen that he stands on dry ground
+	Tool->PutDown(From, true);
+	return true;
+}
+
+void ACaveOddity::TakeTool(ACH_Prisoner* Who)
+{
+	// Who, how far, how often: Interact. One flag for one tool: whoever has this kind already leaves it lying
+	bool* Flag = ToolFlag(Who, Info.ToolSlot);
+	if (!HasAuthority() || !Flag || IsActorBeingDestroyed())
+	{
+		return;
+	}
+	if (*Flag)
+	{
+		OddLocal::Tell(Who, FString::Printf(TEXT("Sende zaten var: %s"), *GetFindName()), ENotifySeverity::Warning);
+		return;
+	}
+	const int32 Slot = Info.ToolSlot;
+	WakeAbove();
+	Destroy();
+	*Flag = true;
+	Who->GetToolsComponent()->Server_EquipToolSlot(Slot);
+}
+
+bool ACaveOddity::HandleDrop(ACH_Prisoner* Prisoner)
+{
+	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only what is in his own hands
+	if (!Prisoner || !Prisoner->HasAuthority())
+	{
+		return false;
+	}
+	if (ACaveOddity* O = CarriedBy(Prisoner))
+	{
+		O->PutDown(nullptr, true);
+		return true;
+	}
+	if (ACaveOddity* O = HelpedBy(Prisoner))
+	{
+		O->Helper = nullptr;
+		O->ForceNetUpdate();
+		return true;
+	}
+	return false;
+}
+
+FBox ACaveOddity::MeshBox(const UStaticMesh* Mesh) const
+{
+	FBox Box = Mesh->GetBoundingBox();
+	if (const UStaticMesh* Second = Info.SecondMesh.IsNull() ? nullptr : Info.SecondMesh.LoadSynchronous()) // small, and in memory since somebody bought it
+	{
+		Box += Second->GetBoundingBox();
+	}
+	return Box;
+}
+
+void ACaveOddity::ShowSecondMesh()
+{
+	if (Info.SecondMesh.IsNull() || GetNetMode() == NM_DedicatedServer)
+	{
+		return;
+	}
+	if (!SecondVisual)
+	{
+		SecondVisual = NewObject<UStaticMeshComponent>(this, NAME_None, RF_Transient);
+		SecondVisual->SetMobility(EComponentMobility::Movable);
+		SecondVisual->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		SecondVisual->SetCanEverAffectNavigation(false);
+		SecondVisual->SetupAttachment(Visual);
+		SecondVisual->RegisterComponent();
+	}
+	SecondVisual->SetStaticMesh(Info.SecondMesh.LoadSynchronous());
+	SecondVisual->SetCullDistance(9000.f);
+}
+
+// =====================================================================================================================
 // Saves
 // =====================================================================================================================
 
@@ -856,7 +1007,8 @@ void ACaveOddity::SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out)
 		FRYSavedGoods Saved;
 		Saved.bBasket = O->IsBasket(); // an empty one too
 		Saved.BasketLevel = O->BasketLevel;
-		if ((!O->AsGoods(Saved.Item) && !Saved.bBasket) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
+		Saved.ToolSlot = static_cast<uint8>(O->GetToolSlot()); // G-103
+		if ((!O->AsGoods(Saved.Item) && !Saved.bBasket && !O->IsTool()) || (O->IsLoot() && Cave && Cave->IsInCave(O->GetActorLocation(), true)))
 		{
 			return; // what lies in the mine goes with the old tunnels
 		}
@@ -881,7 +1033,8 @@ void ACaveOddity::LoadGoods(UWorld* World, const TArray<FRYSavedGoods>& In)
 	{
 		UPrimitiveComponent* Bed = Saved.bOnTuktuk && Tuktuk ? Tuktuk->GetBed() : nullptr;
 		const FTransform At = Bed ? Saved.At * FTransform(Bed->GetComponentQuat(), Bed->GetComponentLocation()) : Saved.At;
-		if (ACaveOddity* Piece = Saved.bBasket ? PopBasket(World, Saved.Item.Quantity, At.GetLocation(), Saved.BasketLevel) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
+		if (ACaveOddity* Piece = Saved.ToolSlot > 0 ? Make(World, ToolRow(Saved.ToolSlot), 0, NoLuck, At.GetLocation(), FVector::ZeroVector)
+			: Saved.bBasket ? PopBasket(World, Saved.Item.Quantity, At.GetLocation(), Saved.BasketLevel) : PopGoods(World, Saved.Item, At.GetLocation(), FVector::ZeroVector))
 		{
 			Piece->SafeSpot = At.GetLocation();
 			if (Bed)

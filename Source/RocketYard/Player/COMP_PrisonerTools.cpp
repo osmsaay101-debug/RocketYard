@@ -22,6 +22,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -38,6 +39,7 @@
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
+#include "WorkStations/ToolBench.h"
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "AI_And_Events/MineCreature.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -653,7 +655,7 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 		return;
 	}
 	// Who: the owner, for himself. How far: the server measures his way to the bench (G-91). How often: each of the four steps costs money
-	if (Prisoner()->bIsTased || !ADailyCave::IsAtBench(Prisoner()))
+	if (Prisoner()->bIsTased || !AToolBench::IsAtBench(Prisoner()))
 	{
 		return;
 	}
@@ -860,6 +862,14 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 		|| HeldFloppingFish != nullptr || (Tactile && Tactile->GetActiveStation() != nullptr)
 		|| (LastCastTime >= 0.0 && GetWorld()->GetTimeSeconds() - LastCastTime < 0.4))
 	{
+		return;
+	}
+	if (!AGM_PrisonIsland::IsNearFishingPier(GetWorld(), Prisoner()->GetActorLocation()))
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balikcilik sadece balikcilik iskelesi cevresinde yapilabilir!")), ENotifySeverity::Warning);
+		}
 		return;
 	}
 	LastCastTime = GetWorld()->GetTimeSeconds();
