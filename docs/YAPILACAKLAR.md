@@ -3667,12 +3667,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Sorun:** (2026-12-25, kullanıcı) "Masada sigara içilebilsin, eller görünmesin." Şimdi kart ya da okey masasına oturan oyuncunun elindeki sigara düşüyor, masadayken de yenisi çıkmıyor.
   - **Yapılacak:**
     1. Kart ve okey masasında [7] sigarayı çıkarıp yaksın; [7] basılıyken çekilsin, bırakınca üflensin. Fare oyuna kalsın. Yanan sigarayla oturan içmeye devam etsin.
-    2. Kendi görüntünde el, çakmak ve paket görünmesin; sigara ağızda, ekranın alt kenarında dursun. Duman kartları ve taşları örtmesin, öksürük görüntüyü sallamasın.
+    2. Kendi görüntünde el, çakmak ve paket görünmesin; yalnız sigaranın ucu ekranın alt köşesinde dursun. Duman kartları ve taşları örtmesin, öksürük görüntüyü sallamasın.
     3. Masadaki ötekiler sigarayı sağ elde görsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde kartlar ve taşlar sigarayla birlikte okunuyor, el görünmüyor.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde kartlar ve taşlar sigarayla birlikte okunuyor, el görünmüyor. (`docs/test/g142/`; 20 kartlık gömmeli batak eli de)
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oyunda denenmedi. Ekransız `RocketYard.Canteen` testi masada yakma, çekme, üflemeyi ve yanan sigarayla oturup kalkmayı doğruluyor.
 
 - [ ] **G-143** Şüphe, kaçak, rüşvet ve gardiyan dengesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-143-suphe-gardiyan
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/BridgeDetectorGate.*`, `AI_And_Events/XRayFuseBox.*`, `AI_And_Events/GuardContrabandDropoff.*`, `AI_And_Events/GuardRules.*`, `Content/Data/DT_GuardRules`, `Content/Art/Security/SM_GuardDropoff*`
