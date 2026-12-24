@@ -299,35 +299,6 @@ namespace RYOkeyTestLocal
 		}
 	}
 
-	/** Uses the taken tile when it cannot be given back any more: what a table has to do for a player who stops playing in the middle of his turn */
-	bool UseTaken(FRYOkeyGame& Game, int32 Me)
-	{
-		const uint8 Tile = Game.GetTaken();
-		for (int32 m = 0; m < Game.GetMelds().Num(); ++m)
-		{
-			if (Game.AddTo(Me, m, Tile) == ERYOkeyNo::Yes)
-			{
-				return true;
-			}
-		}
-		const FTiles Hand = Game.GetHand(Me);
-		for (const uint8 A : Hand)
-		{
-			if (Game.Open(Me, { { Tile, A } }) == ERYOkeyNo::Yes)
-			{
-				return true;
-			}
-			for (const uint8 B : Hand)
-			{
-				if (Game.Open(Me, { { Tile, A, B } }) == ERYOkeyNo::Yes)
-				{
-					return true;
-				}
-			}
-		}
-		return false;
-	}
-
 	void PlayGame(ERYOkeyMode Mode, int32 Players, FRandomStream& Stream, FPlayed& Out)
 	{
 		FRYOkeyGame Game;
@@ -382,7 +353,7 @@ namespace RYOkeyTestLocal
 							}
 							else
 							{
-								Out.bNeverStuck &= UseTaken(Game, Me);
+								Out.bNeverStuck &= Game.UseTaken(Me);
 							}
 						}
 					}
@@ -661,7 +632,7 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 		const FTiles NoOkey = Join({ Span(0, 1, 5), Span(1, 11, 13), { Red(9), Blue(9), Yellow(9) }, Span(1, 2, 4) });
 		TestTrue(TEXT("the tile that is left over"), Throws(With(Fourteen, { Blue(5) }), Blue(5)));
 		TestTrue(TEXT("the okey if it is not needed"), Throws(With({ NoOkey }, { Okey1 }), Okey1));
-		TestTrue(TEXT("seven pairs"), Throws(With(Pairs7, { Blue(5) }), Blue(5)));
+		TestTrue(TEXT("seven pairs, one of the two single ones goes"), Throws(With(Pairs7, { Blue(5) }), Blue(5)) || Throws(With(Pairs7, { Blue(5) }), Black(10)));
 		TestTrue(TEXT("seven pairs and the other okey"), RYOkey::IsOkey(FRYOkeyGame::FindFinish(With(Pairs7, { Okey2 }), Shown), Shown));
 		TestTrue(TEXT("not finished"), Throws(Join({ Span(0, 1, 5), Span(1, 11, 13), { Red(9), Blue(9), Yellow(9) }, { Black(2), Black(3), Blue(4), Blue(6) } }), RYOkey::Closed));
 		TestTrue(TEXT("not with fourteen tiles"), Throws(Join(Fourteen), RYOkey::Closed));
@@ -751,7 +722,7 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 			&& Refuses(Game, [&](FRYOkeyGame& G) { return G.GiveBack(1); }, ENo::NothingThere) && Game.Discard(1, Game.GetHand(1).Last()) == ENo::Yes);
 		TestTrue(TEXT("opened without it, then it has to be used"), Begin(Yellow(3), Low) && Game.Open(1, { Nines, Run, Run2 }) == ENo::Yes && Game.GetTaken() == Yellow(3)
 			&& Refuses(Game, [&](FRYOkeyGame& G) { return G.GiveBack(1); }, ENo::UseTaken) && Refuses(Game, [&](FRYOkeyGame& G) { return G.Discard(1, Yellow(1)); }, ENo::UseTaken)
-			&& UseTaken(Game, 1) && Game.GetTaken() == RYOkey::Closed && Game.Discard(1, Game.GetHand(1).Last()) == ENo::Yes);
+			&& Game.UseTaken(1) && Game.GetTaken() == RYOkey::Closed && Game.Discard(1, Game.GetHand(1).Last()) == ENo::Yes);
 		TestTrue(TEXT("added to what lies there"), Begin(Yellow(9), {}) && Game.Open(1, { Nines, Run, Run2 }) == ENo::Yes && Game.AddTo(1, 0, Yellow(9)) == ENo::Yes && Game.GetTaken() == RYOkey::Closed && Game.GetMelds()[0].Tiles.Num() == 4);
 		TestTrue(TEXT("nothing laid down that would leave him with a tile he can neither use nor give back"), Begin(Yellow(3), { Blue(2), Blue(6), Blue(12), Black(7), Red(6), Yellow(8), Yellow(11), Black(4), Red(7), Black(5), Black(1) })
 			&& Refuses(Game, [&](FRYOkeyGame& G) { return G.Open(1, { Nines, Run, Run2 }); }, ENo::UseTaken) && Game.GiveBack(1) == ENo::Yes);
@@ -831,9 +802,9 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 			&& !RYOkey::IsOkey(Game.PickDiscard(0), Shown) && Game.PickDiscard(0) != Red(13));
 	}
 
-	// ---- quick enough while somebody plays: the slowest hands a long search found, and many crowded ones
+	// ---- quick enough while somebody plays: crowded hands with both okeys have the most ways
 	{
-		double Slowest = 0.0;
+		double Slowest[2] = { 0.0, 0.0 };
 		auto Time = [&](EMode Mode, const FTiles& Hand, uint8 Indicator)
 		{
 			double Best = 1.0;
@@ -845,7 +816,8 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 				FRYOkeyGame::Arrange(Mode, Hand, Indicator, false, Groups, Rest);
 				Best = FMath::Min(Best, FPlatformTime::Seconds() - From);
 			}
-			Slowest = FMath::Max(Slowest, Best);
+			double& Worst = Slowest[Mode == EMode::Plain ? 0 : 1];
+			Worst = FMath::Max(Worst, Best);
 		};
 		for (int32 n = 0; n < 600; ++n)
 		{
@@ -867,8 +839,8 @@ bool FRYOkeyRulesTest::RunTest(const FString& Parameters)
 			Time(Hundred, Hand, Shown);
 			Time(Plain, Hand, Shown);
 		}
-		AddInfo(FString::Printf(TEXT("the slowest hand of 22 with two okeys: %.3f ms"), Slowest * 1000.0));
-		TestTrue(TEXT("arranged in less than 25 ms"), Slowest < 0.025);
+		AddInfo(FString::Printf(TEXT("the slowest hand of 22 with two okeys: %.3f ms plain (where nobody has more than 15), %.3f ms 101"), Slowest[0] * 1000.0, Slowest[1] * 1000.0));
+		TestTrue(TEXT("arranged in less than 25 ms"), Slowest[0] < 0.025 && Slowest[1] < 0.025);
 	}
 	return true;
 }

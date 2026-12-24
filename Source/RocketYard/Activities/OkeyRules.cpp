@@ -191,7 +191,9 @@ namespace RYOkeyLocal
 	/** The best runs and sets in a hand. It goes through the numbers from 1 up; at each number first come the sets one can make there, then the
 	 *  colours one by one: which runs go on, which begin. For all that follows it only matters how many runs of a colour are still too short
 	 *  (one or two tiles: they have to go on), how many are long enough and could go on, and how many okeys are left. That makes few different
-	 *  states, of each only the best way there is kept, and the result is still the true best one. */
+	 *  states, of each only the best way there is kept, and the result is still the true best one.
+	 *  What it adds up is what a way gives away: the tiles that stay over. That never gets less on the way, so it first looks only at ways that give
+	 *  away a little, and at more only when none of them comes to the end. A full hand has many ways, but one that wastes almost nothing. */
 	class FSearch
 	{
 	public:
@@ -216,9 +218,9 @@ namespace RYOkeyLocal
 		}
 
 		/** How many tiles are in groups (plain) */
-		int32 GetCovered() const { return (States[Best].Score + OkeyLess) / RealScore; }
+		int32 GetCovered() const { return (GetScore() + RealScore - 1) / RealScore; }
 		/** The higher the better; plain: by the tiles, 101: by the sum */
-		int32 GetScore() const { return States[Best].Score; }
+		int32 GetScore() const { return Total - Least; }
 
 		void GetGroups(TArray<TArray<uint8>>& OutGroups) const
 		{
@@ -309,7 +311,8 @@ namespace RYOkeyLocal
 		struct FState
 		{
 			uint64 Key;
-			int32 Score;
+			/** What the tiles left over so far would have counted, and what the okeys could have counted more */
+			int32 Waste;
 			int32 From;
 			uint32 Choice;
 		};
@@ -344,7 +347,37 @@ namespace RYOkeyLocal
 
 		void Run()
 		{
+			// No okey can stand for more than the highest number that has a tile of the hand near enough
+			for (int32 Colour = 0; Colour < 4; ++Colour)
+			{
+				for (int32 Number = 1; Number <= 13; ++Number)
+				{
+					if (Places[Colour][Number].Num > 0)
+					{
+						OkeyTop = FMath::Max(OkeyTop, FMath::Min(Number + 2, 13));
+						Total += Places[Colour][Number].Num * ScoreOf(Number, false);
+					}
+				}
+			}
+			Total += Okeys.Num * ScoreOf(OkeyTop, true);
+			for (int32 Number = 1; Number <= Last; ++Number)
+			{
+				FindSets(Number);
+			}
 			States.Reserve(1024);
+			// Plain: one tile over at first; 101: tiles worth eight. Twice as much each time, so that it never looks at far more than it has to.
+			for (Limit = (Mode == ERYOkeyMode::Plain ? 1 : 8) * RealScore; !Try(); )
+			{
+				Limit = Least < MAX_int32 ? Least : Limit * 2;
+			}
+		}
+
+		/** All ways that give away no more than Limit. True: the best one is among them. Least: what the best one that came to the end gives away */
+		bool Try()
+		{
+			Least = MAX_int32;
+			States.Reset();
+			LayerBegin = 0;
 			Slots.Init(INDEX_NONE, 1 << SlotBits);
 			States.Add({ static_cast<uint64>(Okeys.Num) << OkeyBits, 0, INDEX_NONE, 0 });
 			int32 Begin = 0;
@@ -354,10 +387,6 @@ namespace RYOkeyLocal
 				{
 					const int32 End = States.Num();
 					LayerBegin = End;
-					if (Colour < 0)
-					{
-						FindSets(Number);
-					}
 					for (int32 i = Begin; i < End; ++i)
 					{
 						if (Colour < 0)
@@ -372,40 +401,41 @@ namespace RYOkeyLocal
 					Begin = End;
 				}
 			}
-			Best = Begin;
-			for (int32 i = Begin + 1; i < States.Num(); ++i)
+			for (int32 i = Begin; i < States.Num(); ++i)
 			{
-				if (States[i].Score > States[Best].Score)
+				const int32 Waste = States[i].Waste + Field(States[i].Key, OkeyBits, 2) * ScoreOf(OkeyTop, true);
+				if (Waste < Least)
 				{
+					Least = Waste;
 					Best = i;
 				}
 			}
+			return Least <= Limit;
 		}
 
 		/** What can go into sets at a number: how many tiles of each colour (2 bits each) and how many okeys (2 bits) */
 		void FindSets(int32 Number)
 		{
-			SetChoices.Reset();
-			SetChoices.Add(0);
+			SetChoices[Number].Add(0);
 			if (Number > 13)
 			{
 				return;
 			}
 			for (uint32 Choice = 1; Choice < 1u << 10; ++Choice)
 			{
-				int32 Total = Field(Choice, 8, 2), Most = 0;
-				bool bThere = Total <= Okeys.Num;
+				int32 Count = Field(Choice, 8, 2), Most = 0;
+				bool bThere = Count <= Okeys.Num;
 				for (int32 c = 0; c < 4; ++c)
 				{
 					const int32 Num = Field(Choice, c * 2, 2);
 					bThere &= Num <= Places[c][Number].Num;
-					Total += Num;
+					Count += Num;
 					Most = FMath::Max(Most, Num);
 				}
-				const int32 NumSets = (Total + 3) / 4;
-				if (bThere && NumSets * 3 <= Total && Most <= NumSets)
+				const int32 NumSets = (Count + 3) / 4;
+				if (bThere && NumSets * 3 <= Count && Most <= NumSets)
 				{
-					SetChoices.Add(Choice);
+					SetChoices[Number].Add(Choice);
 				}
 			}
 		}
@@ -414,23 +444,21 @@ namespace RYOkeyLocal
 		{
 			const FState State = States[From];
 			const int32 OkeysLeft = Field(State.Key, OkeyBits, 2);
-			for (const uint32 Choice : SetChoices)
+			for (const uint32 Choice : SetChoices[Number])
 			{
-				int32 Left = OkeysLeft - Field(Choice, 8, 2);
-				int32 Score = State.Score + Field(Choice, 8, 2) * ScoreOf(Number, true);
+				const int32 InOkeys = Field(Choice, 8, 2);
+				int32 Left = OkeysLeft - InOkeys;
 				for (int32 c = 0; c < 4 && Left >= 0; ++c)
 				{
 					// the short runs need their tile too
-					const int32 InSets = Field(Choice, c * 2, 2);
 					const int32 Short = Field(State.Key, RunBits(c, 1), 3) + Field(State.Key, RunBits(c, 2), 3);
-					Left -= FMath::Max(0, Short - (Ahead(State.Key, c, Number) - InSets));
-					Score += InSets * ScoreOf(Number, false);
+					Left -= FMath::Max(0, Short - (Ahead(State.Key, c, Number) - Field(Choice, c * 2, 2)));
 				}
 				if (Left >= 0)
 				{
-					uint64 Key = With(State.Key, OkeyBits, 2, OkeysLeft - Field(Choice, 8, 2));
+					uint64 Key = With(State.Key, OkeyBits, 2, OkeysLeft - InOkeys);
 					Key |= static_cast<uint64>(Choice & 255) << SetBits;
-					Keep(Key, Score, From, Choice);
+					Keep(Key, State.Waste + InOkeys * OkeyWaste(Number), From, Choice);
 				}
 			}
 		}
@@ -474,7 +502,7 @@ namespace RYOkeyLocal
 					const int32 Long = Number + 1 > Last ? 0 : FMath::Min(Twos + More - New, Next + Okey - New - Ones);
 					uint64 Key = With(Base, OkeyBits, 2, Okey);
 					Key |= static_cast<uint64>(New) << RunBits(Colour, 1) | static_cast<uint64>(Ones) << RunBits(Colour, 2) | static_cast<uint64>(Long) << RunBits(Colour, 3);
-					Keep(Key, State.Score + (Must + More - OkeysUsed) * ScoreOf(Number, false) + OkeysUsed * ScoreOf(Number, true), From,
+					Keep(Key, State.Waste + FMath::Max(0, Free - Must - More) * ScoreOf(Number, false) + OkeysUsed * OkeyWaste(Number), From,
 						static_cast<uint32>(More) | static_cast<uint32>(Kept) << 4);
 				}
 			}
@@ -485,22 +513,29 @@ namespace RYOkeyLocal
 			return Mode == ERYOkeyMode::Plain ? RealScore - (bOkey ? OkeyLess : 0) : Number * RealScore + 1;
 		}
 
+		/** What an okey gives away there instead of standing for the highest number it could */
+		int32 OkeyWaste(int32 Number) const { return Mode == ERYOkeyMode::Plain ? 0 : (OkeyTop - Number) * RealScore; }
+
 		/** A state of the next step, if there is not already a better way to it */
-		void Keep(uint64 Key, int32 Score, int32 From, uint32 Choice)
+		void Keep(uint64 Key, int32 Waste, int32 From, uint32 Choice)
 		{
+			if (Waste > Limit)
+			{
+				return;
+			}
 			int32& Slot = FindSlot(Key);
 			if (Slot >= LayerBegin)
 			{
 				FState& Known = States[Slot];
-				if (Score > Known.Score)
+				if (Waste < Known.Waste)
 				{
-					Known.Score = Score;
+					Known.Waste = Waste;
 					Known.From = From;
 					Known.Choice = Choice;
 				}
 				return;
 			}
-			Slot = States.Add({ Key, Score, From, Choice });
+			Slot = States.Add({ Key, Waste, From, Choice });
 			if ((States.Num() - LayerBegin) * 2 > Slots.Num())
 			{
 				++SlotBits;
@@ -530,10 +565,16 @@ namespace RYOkeyLocal
 		FPlace Okeys;
 		TArray<FState> States;
 		TArray<int32> Slots;
-		TArray<uint32> SetChoices;
+		/** by number; the 14 has none but "no set" */
+		TArray<uint32> SetChoices[15];
 		int32 SlotBits = 10;
 		int32 LayerBegin = 0;
 		int32 Best = 0;
+		int32 OkeyTop = 0;
+		/** What the hand would count if nothing stayed over */
+		int32 Total = 0;
+		int32 Limit = 0;
+		int32 Least = 0;
 	};
 
 	/** By colour and number, the okeys last */
@@ -1049,6 +1090,38 @@ ERYOkeyNo FRYOkeyGame::Finish(int32 Player, uint8 Tile)
 	return ERYOkeyNo::Yes;
 }
 
+bool FRYOkeyGame::UseTaken(int32 Player)
+{
+	const uint8 Tile = Taken;
+	if (Tile == RYOkey::Closed || Player != Turn)
+	{
+		return false;
+	}
+	for (int32 m = 0; m < Melds.Num(); ++m)
+	{
+		if (AddTo(Player, m, Tile) == ERYOkeyNo::Yes)
+		{
+			return true;
+		}
+	}
+	const TArray<uint8> Hand = Hands[Player];
+	for (const uint8 A : Hand)
+	{
+		if (Open(Player, { { Tile, A } }) == ERYOkeyNo::Yes)
+		{
+			return true;
+		}
+		for (const uint8 B : Hand)
+		{
+			if (Open(Player, { { Tile, A, B } }) == ERYOkeyNo::Yes)
+			{
+				return true;
+			}
+		}
+	}
+	return false;
+}
+
 uint8 FRYOkeyGame::PickDiscard(int32 Player) const
 {
 	if (Player < 0 || Player >= Players || Hands[Player].Num() == 0)
@@ -1076,9 +1149,15 @@ uint8 FRYOkeyGame::PickDiscard(int32 Player) const
 
 	uint8 Best = Hand[0];
 	int32 BestWorth = MIN_int32;
-	for (int32 i = 0; i < Hand.Num(); ++i)
+	// First what stands alone. Only when that is nothing, or costs a penalty: the tiles in groups (each of them is a search of its own)
+	for (int32 n = 0; n < Hand.Num() * 2 && (n < Hand.Num() || BestWorth < -1000000); ++n)
 	{
+		const int32 i = n % Hand.Num();
 		const uint8 Tile = Hand[i];
+		if (Loose.Contains(Tile) != (n < Hand.Num()))
+		{
+			continue;
+		}
 		const uint8 Face = RYOkeyLocal::WorthFace(Tile, Indicator);
 		const int32 Number = RYOkey::NumberOfFace(Face);
 		int32 Worth = 0; // of throwing it away

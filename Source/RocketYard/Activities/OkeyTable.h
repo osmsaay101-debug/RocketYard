@@ -159,6 +159,12 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	FString GetTestState() const;
 
+#if WITH_EDITOR
+	/** For pictures in the editor (Tools/UE5/picture_okey_g109.py), no game runs: a hand after so many turns, seen from a stool */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	void LayOutForPicture(bool bHundred, int32 Players, int32 Turns, int32 Seat, int32 Seed);
+#endif
+
 protected:
 	/** 101: a whole hand of tiles to think about; plain okey uses TurnSeconds */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Okey", meta = (ClampMin = "3.0")) float HundredTurnSeconds = 60.f;
@@ -257,6 +263,8 @@ private:
 	/** Sends every tile that is not where it belongs on its way. bDealing: one after the other */
 	void Settle(bool bDealing, bool bAtOnce);
 	void UpdateTiles(float DeltaSeconds, bool bAtOnce);
+	/** All 106, where the state wants them */
+	void MakeTiles();
 	FTransform HomeOf(const FTile& Tile) const;
 	/** Flat on the table, upright for whoever sits at this machine */
 	FTransform Flat(const FVector& At, float ExtraYaw = 0.f, bool bFaceDown = false) const;

@@ -141,6 +141,11 @@ void AOkeyTable::BeginPlay()
 	{
 		ClearTotals();
 	}
+	MakeTiles();
+}
+
+void AOkeyTable::MakeTiles()
+{
 	Tiles.SetNum(RYOkey::NumTiles);
 	TArray<FTransform> Start;
 	Start.Init(FTransform::Identity, RYOkey::NumTiles);
@@ -375,7 +380,15 @@ void AOkeyTable::OnTurnTimeout()
 	}
 	if (Rules.GetTaken() != RYOkey::Closed)
 	{
-		Moved(Seat, EOkeyMove::GiveBack, RYOkey::Closed, Rules.GiveBack(Player), true);
+		// Once he has laid something down it cannot go back: then it is laid down as well
+		if (Rules.GiveBack(Player) == ERYOkeyNo::Yes)
+		{
+			Moved(Seat, EOkeyMove::GiveBack, RYOkey::Closed, ERYOkeyNo::Yes, true);
+		}
+		else if (Rules.UseTaken(Player))
+		{
+			Moved(Seat, EOkeyMove::Open, RYOkey::Closed, ERYOkeyNo::Yes, true);
+		}
 	}
 	if (Rules.MustDraw())
 	{
@@ -497,8 +510,9 @@ void AOkeyTable::OnRep_Shown()
 		{
 			const int32 Who = Shown.MoveSeat & 3;
 			const FVector Spot = SeatFrame(Who).TransformPosition(FVector(-28.f, 0.f, Top + 2.f));
-			const bool bLoud = Shown.MoveKind == EOkeyMove::Open || Shown.MoveKind == EOkeyMove::Finish;
-			PlaySoundAt(Shown.MoveKind == EOkeyMove::Open ? OpenSound.Get() : Shown.MoveKind == EOkeyMove::Finish ? WinSound.Get()
+			const bool bWon = Shown.Phase == EOkeyPhase::Result && Shown.Winner != 255;
+			const bool bLoud = Shown.MoveKind == EOkeyMove::Open || bWon;
+			PlaySoundAt(bWon ? WinSound.Get() : Shown.MoveKind == EOkeyMove::Open ? OpenSound.Get()
 				: Shown.MoveKind == EOkeyMove::Draw || Shown.MoveKind == EOkeyMove::Take ? OneOf(DrawSounds) : OneOf(TileSounds), Spot, bLoud ? 0.95f : 0.7f);
 			if (Who == LocalSeat && LocalPlayer())
 			{
@@ -540,6 +554,10 @@ void AOkeyTable::WantedTiles(TArray<FWant>& Out) const
 	if (Shown.Phase != EOkeyPhase::Open && DealAt <= 0.0)
 	{
 		Add(EZone::Middle, 0, 0, Shown.Indicator);
+		if (Shown.MoveKind == EOkeyMove::Finish)
+		{
+			Add(EZone::Middle, 0, 1, Shown.MoveTile); // the rules count it to his thrown ones
+		}
 		for (int32 m = 0; m < Shown.Melds.Num(); ++m)
 		{
 			for (int32 i = 0; i < Shown.Melds[m].Tiles.Num(); ++i)
@@ -554,13 +572,9 @@ void AOkeyTable::WantedTiles(TArray<FWant>& Out) const
 				Add(EZone::Thrown, s, i, Shown.Thrown[s].Tiles[i]);
 			}
 		}
-		if (Shown.MoveKind == EOkeyMove::Finish)
-		{
-			Add(EZone::Middle, 0, 1, Shown.MoveTile);
-		}
 		for (int32 s = 0; s < NumSeats; ++s)
 		{
-			if (s == LocalSeat && LocalPlayer())
+			if (s == LocalSeat)
 			{
 				for (int32 i = 0; i < NumSlots; ++i)
 				{
@@ -1471,6 +1485,64 @@ FString AOkeyTable::GetTestState() const
 	}
 	return FString::Printf(TEXT("%d %d %d %d %d %d %d"), static_cast<int32>(Shown.Phase), LocalSeat, Shown.Turn, Shown.Move, IsMyTurn() ? 1 : 0, Own, Strange);
 }
+
+#if WITH_EDITOR
+void AOkeyTable::LayOutForPicture(bool bHundred, int32 Players, int32 Turns, int32 Seat, int32 Seed)
+{
+	FRandomStream Stream(Seed);
+	Shown = FOkeyShown();
+	Shown.bHundred = bHundred;
+	Shown.Phase = EOkeyPhase::Play;
+	Order.Reset();
+	for (int32 i = 0; i < Players; ++i)
+	{
+		Order.Add(Players == 2 ? i * 2 : i);
+		Shown.Seats |= 1 << Order[i];
+	}
+	Rules = FRYOkeyGame();
+	Rules.Start(bHundred ? ERYOkeyMode::Hundred : ERYOkeyMode::Plain, Players, 0, [&Stream]() { return Stream.GetUnsignedInt(); });
+	for (int32 n = 0; n < Turns && Rules.IsRunning(); ++n)
+	{
+		const int32 Player = Rules.GetTurn();
+		Rules.DrawStock(Player);
+		TArray<FRYOkeyGame::FGroup> Groups;
+		TArray<uint8> Rest;
+		FRYOkeyGame::Arrange(Rules.GetMode(), Rules.GetHand(Player), Rules.GetIndicator(), false, Groups, Rest);
+		if (bHundred)
+		{
+			Rules.Open(Player, Groups);
+		}
+		else if (const uint8 Last = FRYOkeyGame::FindFinish(Rules.GetHand(Player), Rules.GetIndicator()); Last != RYOkey::Closed && Rules.Finish(Player, Last) == ERYOkeyNo::Yes)
+		{
+			Shown.Phase = EOkeyPhase::Result;
+			Shown.MoveKind = EOkeyMove::Finish;
+			Shown.MoveTile = Last;
+			break;
+		}
+		Rules.Discard(Player, Rules.PickDiscard(Player));
+	}
+	if (Rules.IsOver())
+	{
+		Shown.Phase = EOkeyPhase::Result;
+	}
+	LocalSeat = Seat;
+	if (Tiles.Num() != RYOkey::NumTiles)
+	{
+		MakeTiles();
+	}
+	Publish(false);
+	DealAt = 0.0;
+	const TArray<uint8> Hand = PlayerOfSeat(Seat) != INDEX_NONE && Shown.InHand[Seat] > 0 ? Rules.GetHand(PlayerOfSeat(Seat)) : TArray<uint8>();
+	for (int32 i = 0; i < NumSlots; ++i)
+	{
+		Rack[i] = Hand.IsValidIndex(i) ? Hand[i] : RYOkey::Closed;
+	}
+	ArrangeRack(false);
+	Settle(false, true);
+	UE_LOG(LogTemp, Warning, TEXT("[OKEY] phase %d, stock %d, groups on the table %d, sum on the rack %d, pairs %d"), static_cast<int32>(Shown.Phase), Shown.Stock, Shown.Melds.Num(), RackSum,
+		RackPairs.Num());
+}
+#endif
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The panel

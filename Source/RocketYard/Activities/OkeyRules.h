@@ -133,6 +133,10 @@ public:
 	/** Plain: throws Tile into the middle and shows the other fourteen: all in runs and sets, or seven pairs */
 	ERYOkeyNo Finish(int32 Player, uint8 Tile);
 
+	/** For somebody who stops playing in the middle of his turn, 101: lays the tile he took from the left down somewhere, when it cannot be given
+	 *  back any more. That is always possible: Open and AddTo refuse whatever would leave it over. */
+	bool UseTaken(int32 Player);
+
 	/** What the server throws away for somebody who does not play: something that helps him least, never an okey while he has something else,
 	 *  in 101 never a tile that would cost him the penalty if there is another one */
 	uint8 PickDiscard(int32 Player) const;
