@@ -3152,6 +3152,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-105** Geliştirme tezgâhı x-ray binasının önünde; kotanın teslim edildiği yer baştan ve ayrıntılı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-105-tezgah-kota
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `WorkStations/ToolBench.*`, `WorkStations/DailyCave.*`, `WorkStations/QuotaDropoffActor.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Props/Gameplay`, `Tools/Blender`.
+  - **Sorun (kullanıcı):** "geliştirme tezgahını kotanın teslim edildiği xray binasının önüne koy. Kotanın teslim edildiği yeri de düzelt daha detaylı bir şeyler yap". Tezgâh mağaranın içinde. Kota yeri tek bir sandıktan ibaret.
+  - **Yapılacak:**
+    1. Geliştirme tezgâhı mağaradan kalkar, x-ray binasının önüne gelir; aletler yalnız orada gelişir, bunu sunucu da denetler.
+    2. Kota teslim yeri yeniden modellenir: dört ürünün (odun, taş, mısır, balık) yeri belli olan, ayrıntılı bir teslim yeri.
+    3. Yol, köprü kapısı ve tuktuk'un park yeri açık kalır; teslim ve tuktuk'tan boşaltma eskisi gibi çalışır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde tezgâh ve teslim yeri binanın önünde düzgün duruyor; havada ya da zemine gömülü parça yok.
+    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor, yanında geliştirilebiliyor.
+    - [ ] Kota tesliminin otomatik denemesi (`RocketYard.QuotaSurplus`) geçiyor.
+    - [ ] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
