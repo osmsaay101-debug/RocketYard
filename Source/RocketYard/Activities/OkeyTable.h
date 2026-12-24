@@ -151,6 +151,7 @@ public:
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual bool TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up) override;
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	const FOkeyShown& GetShown() const { return Shown; }

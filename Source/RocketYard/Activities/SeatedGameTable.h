@@ -57,6 +57,7 @@ public:
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual bool TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move) override;
 	virtual bool TactilePointer(FVector& OutAt) const override;
+	virtual ERYStationScreen TactileScreen() const override { return LocalSeat != INDEX_NONE ? ERYStationScreen::Nothing : ERYStationScreen::Whole; }
 	virtual float TactileRange() const override { return 260.f; }
 
 protected:
@@ -66,6 +67,11 @@ protected:
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "1.0"))
 	float AwayTurnSeconds = 5.f;
+
+	/** G-139: how fast the pointer is, as degrees of view for one unit of the mouse (the view itself turns 2.5). 1.0 is about the pointer of Windows;
+	 *  the player's own mouse setting comes on top */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|GameTable", meta = (ClampMin = "0.1"))
+	float PointerSpeed = 1.f;
 
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|GameTable")
 	TObjectPtr<UStaticMeshComponent> TableMesh;
@@ -183,4 +189,6 @@ protected:
 	bool bWasThirdPerson = false;
 	/** What the pointer points at, as if he looked there */
 	FRYTactileAim PointerAim() const;
+	/** Moves the pointer onto a point of the world, as the mouse would */
+	void PointAt(const FVector& World);
 };

@@ -1408,6 +1408,32 @@ void AOkeyTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, co
 	}
 }
 
+bool AOkeyTable::TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up)
+{
+	if (LocalSeat == INDEX_NONE || Shown.Phase != EOkeyPhase::Play || DealAt > 0.0 || SentTile != RYOkey::Closed)
+	{
+		return false;
+	}
+	// Down: to the next tile on the right, from the end of the upper row to the lower one. With a tile in the hand every place counts.
+	const auto Turned = [](int32 At) { return (At + RowSlots) % NumSlots; }; // 0: the left end of the upper row
+	const int32 Step = Up > 0 ? -1 : 1;
+	int32 At = AimAt == EAim::Slot && AimIndex >= 0 && AimIndex < NumSlots ? Turned(AimIndex) : Step > 0 ? -1 : NumSlots;
+	for (int32 i = 0; i < NumSlots; ++i)
+	{
+		At = (At + Step + NumSlots) % NumSlots;
+		const int32 Slot = Turned(At);
+		if (Held != RYOkey::Closed || Rack[Slot] != RYOkey::Closed)
+		{
+			const FVector Face = SlotSpot(Slot).GetLocation() + RYOkeyTable::RackFace * RYOkeyTable::TileThick;
+			PointAt((SeatFrame(LocalSeat) * GetActorTransform()).TransformPosition(Face));
+			AimAt = EAim::Slot;
+			AimIndex = Slot;
+			break;
+		}
+	}
+	return true;
+}
+
 void AOkeyTable::TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim)
 {
 	URYTactileComponent* Tactile = Prisoner ? Prisoner->GetTactileComponent() : nullptr;

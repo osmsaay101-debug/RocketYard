@@ -500,6 +500,13 @@ private:
 	UPROPERTY(Transient)
 	TObjectPtr<class UHorizontalBox> ToolDockRow;
 
+	/** G-139: at a game table these are away (ERYStationScreen): the clock, the bars, the tools and the quota; the money where it is not played for */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UWidget>> TableHidden;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UWidget> CashBox;
+
 	UPROPERTY(Transient)
 	TObjectPtr<class USizeBox> QuotaBarBox;
 

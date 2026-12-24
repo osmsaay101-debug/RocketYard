@@ -174,6 +174,7 @@ public:
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return PlayRange; }
 	virtual FText TactileHint() const override;
+	virtual ERYStationScreen TactileScreen() const override { return ERYStationScreen::Money; }
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	/** A push against a braced arm lands at this much */

@@ -483,7 +483,7 @@ void ASeatedGameTable::TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSecon
 
 bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D& Move)
 {
-	// As far on the screen as the view would have turned, and never off it: a narrow window shows less of the sides
+	// Never off the screen: a narrow window shows less of the sides
 	const double High = FMath::Tan(FMath::DegreesToRadians(SeatFov * 0.5)) * 9.0 / 16.0;
 	double Wide = High * 16.0 / 9.0;
 	const APlayerController* PC = Prisoner ? Cast<APlayerController>(Prisoner->GetController()) : nullptr;
@@ -496,8 +496,7 @@ bool ASeatedGameTable::TactileLocalLook(ACH_Prisoner* Prisoner, const FVector2D&
 	{
 		Wide = FMath::Min(Wide, High * X / Y);
 	}
-	constexpr double LookDegrees = 2.5; // what one unit of the mouse turns the view elsewhere (InputYawScale)
-	Pointer += Move * (FMath::DegreesToRadians(LookDegrees) * High * 16.0 / 9.0);
+	Pointer += Move * (FMath::DegreesToRadians(static_cast<double>(PointerSpeed)) * High * 16.0 / 9.0);
 	Pointer.X = FMath::Clamp(Pointer.X, -Wide * 0.97, Wide * 0.97);
 	Pointer.Y = FMath::Clamp(Pointer.Y, -High * 0.96, High * 0.96);
 	return true;
@@ -515,6 +514,21 @@ FRYTactileAim ASeatedGameTable::PointerAim() const
 		Aim.ViewRot = Aim.ViewDir.Rotation();
 	}
 	return Aim;
+}
+
+void ASeatedGameTable::PointAt(const FVector& World)
+{
+	if (LocalSeat == INDEX_NONE)
+	{
+		return;
+	}
+	const FTransform Seat = SeatPoints[LocalSeat]->GetComponentTransform();
+	const FVector To = FRotator(SeatViewPitch, Seat.Rotator().Yaw, 0.f).UnrotateVector(World - Seat.TransformPosition(SeatEye));
+	if (To.X > 1.0)
+	{
+		Pointer = FVector2D(To.Y / To.X, To.Z / To.X);
+		TactileLocalLook(LocalPlayer(), FVector2D::ZeroVector); // keeps it on the screen
+	}
 }
 
 bool ASeatedGameTable::TactilePointer(FVector& OutAt) const

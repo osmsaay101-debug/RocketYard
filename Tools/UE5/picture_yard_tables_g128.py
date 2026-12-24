@@ -135,7 +135,8 @@ if "okey" in ONLY:
         shoot(shot, *stool_view("okey", args[3]))
 if "cards" in ONLY:
     t = table["cards"]
-    for shot, args in (("pisti_seat0", (False, 2, 9, 0, 4)), ("pisti_four_seat1", (False, 4, 18, 1, 6)), ("batak_seat0", (True, 4, 19, 0, 5)), ("batak_seat2", (True, 4, 2, 2, 9))):
+    for shot, args in (("pisti_seat0", (False, 2, 9, 0, 4)), ("pisti_four_seat1", (False, 4, 18, 1, 6)), ("batak_seat0", (True, 4, 19, 0, 5)), ("batak_seat2", (True, 4, 2, 2, 9)),
+                       ("bury_three", (True, 3, 0, int(opt.get("seat", 2)), 5, 0)), ("bury_three_2", (True, 3, 0, int(opt.get("seat", 2)), 5, 2)), ("bury_four_played", (True, 4, 14, 3, 5, 4))):
         t.lay_out_for_picture(*args)
         shoot(shot, *stool_view("cards", args[3]))
 if "yard" in ONLY:

@@ -135,21 +135,24 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const ACH_Prisoner* TactilePrisoner = Cast<ACH_Prisoner>(PC->GetPawn());
 			const URYTactileComponent* LocalTactile = TactilePrisoner ? TactilePrisoner->GetTactileComponent() : nullptr;
 			const bool bWorkingStation = LocalTactile && LocalTactile->GetActiveStation() != nullptr;
-			if (CrosshairDot)
+			const IRYTactileStation* Worked = bWorkingStation ? Cast<IRYTactileStation>(LocalTactile->GetActiveStation()) : nullptr;
+			const auto Show = [](UWidget* Widget, bool bShown)
 			{
-				// G-128: where the mouse moves a pointer over the work (UWBP_TactileHud) nothing is in the middle of the screen
-				const IRYTactileStation* Worked = bWorkingStation ? Cast<IRYTactileStation>(LocalTactile->GetActiveStation()) : nullptr;
-				FVector Under;
-				const float Seen = Worked && Worked->TactilePointer(Under) ? 0.f : 1.f;
-				if (CrosshairDot->GetRenderOpacity() != Seen)
+				if (Widget && Widget->GetRenderOpacity() != (bShown ? 1.f : 0.f))
 				{
-					CrosshairDot->SetRenderOpacity(Seen);
-					if (ToolDockRow)
-					{
-						ToolDockRow->SetRenderOpacity(Seen); // the tools are put away there, and what lies nearest to him is behind them
-					}
+					Widget->SetRenderOpacity(bShown ? 1.f : 0.f);
 				}
+			};
+			// G-128: where the mouse moves a pointer over the work (UWBP_TactileHud) nothing is in the middle of the screen
+			FVector Under;
+			Show(CrosshairDot, !Worked || !Worked->TactilePointer(Under));
+			// G-139: at a game table only the game counts
+			const ERYStationScreen Screen = Worked ? Worked->TactileScreen() : ERYStationScreen::Whole;
+			for (UWidget* Part : TableHidden)
+			{
+				Show(Part, Screen == ERYStationScreen::Whole);
 			}
+			Show(CashBox, Screen != ERYStationScreen::Nothing);
 
 			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation && !ATuktuk::RiddenBy(TactilePrisoner)) // G-79: what he sees through is his own seat
 			{

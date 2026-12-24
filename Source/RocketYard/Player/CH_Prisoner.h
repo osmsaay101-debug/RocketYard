@@ -622,6 +622,9 @@ protected:
 	void ApplyDefaultInputMappingContext();
 	void HandleMove(const FInputActionValue& Value);
 	void HandleLook(const FInputActionValue& Value);
+	/** G-139: at a game table the wheel goes from card to card */
+	void HandleWheelUp();
+	void HandleWheelDown();
 	void HandleToggleCamera();
 	void HandleSprintStart();
 	void HandleSprintStop();

@@ -1013,6 +1013,14 @@ bool URYTactileComponent::LocalTakeLook(const FVector2D& Move)
 	return TS && TS->TactileLocalLook(Prisoner(), Move);
 }
 
+void URYTactileComponent::LocalScroll(int32 Up)
+{
+	if (IRYTactileStation* TS = Cast<IRYTactileStation>(LocalStation.Get()))
+	{
+		TS->TactileLocalScroll(Prisoner(), Up);
+	}
+}
+
 FString URYTactileComponent::Debug_LocalTaskState() const
 {
 	return LocalTask ? FString::Printf(TEXT("%d %d %d"), LocalTask->StepIndex, LocalTask->Outcome, LocalTask->Grade) : FString();
