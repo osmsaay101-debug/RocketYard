@@ -29,6 +29,7 @@ namespace
 	constexpr float HoopNetLength = 42.f;
 	constexpr float HoopRingRadius = 22.5f;
 	constexpr float HandsMeshRadius = 12.f; // the ball SM_Prisoner_V3_FPArms_Ball was modelled around
+	constexpr float WidestAtArm = 16.f; // a bigger ball is held no further from the eyes than one of this radius
 }
 
 ASportsBall::ASportsBall()
@@ -75,9 +76,18 @@ ASportsBall::ASportsBall()
 void ASportsBall::OnConstruction(const FTransform& Transform)
 {
 	Super::OnConstruction(Transform);
-	Body->SetSphereRadius(BallRadius);
 	Visual->SetStaticMesh(BallMesh);
 	Hands->SetStaticMesh(HandsMesh);
+	ApplySize();
+}
+
+void ASportsBall::ApplySize()
+{
+	if (BallType == ESportsBallType::Football)
+	{
+		BallRadius = FootballRadius;
+	}
+	Body->SetSphereRadius(BallRadius);
 	if (BallMesh)
 	{
 		// the drawn ball is always as big as the physical one
@@ -90,6 +100,11 @@ void ASportsBall::BeginPlay()
 {
 	Super::BeginPlay();
 
+	ApplySize(); // a placed ball is loaded with the size it was saved with, without its construction
+	if (HasAuthority() && !GetAttachParentActor())
+	{
+		RiseFromGround();
+	}
 	Home = GetActorTransform();
 	if (NetTime < 0.0) // the server's first position can arrive before this
 	{
@@ -117,6 +132,18 @@ void ASportsBall::BeginPlay()
 		TArray<AActor*> Found;
 		UGameplayStatics::GetAllActorsWithTag(this, BallHoopTag, Found);
 		Hoops.Append(Found);
+	}
+}
+
+void ASportsBall::RiseFromGround()
+{
+	const FVector At = GetActorLocation();
+	const FCollisionQueryParams Params(SCENE_QUERY_STAT(BallRise), false, this);
+	FHitResult Ground;
+	if (GetWorld()->SweepSingleByChannel(Ground, At + FVector(0.0, 0.0, BallRadius), At, FQuat::Identity, ECC_PhysicsBody, FCollisionShape::MakeSphere(BallRadius), Params)
+		&& !Ground.bStartPenetrating)
+	{
+		SetActorLocation(Ground.Location, false, nullptr, ETeleportType::TeleportPhysics);
 	}
 }
 
@@ -558,7 +585,8 @@ void ASportsBall::UpdateVisual()
 	{
 		// Own view: in front of the camera; charging pulls it back and up
 		const float Charge = Holder->GetInteractionComponent()->GetBallCharge();
-		FVector Offset(BallRadius * (4.1f - 0.7f * Charge), 0.f, BallRadius * (-1.75f + 0.25f * Charge));
+		const float Arm = FMath::Min(BallRadius, WidestAtArm);
+		FVector Offset(Arm * (4.1f - 0.7f * Charge), 0.f, -BallRadius - Arm * (0.75f - 0.25f * Charge));
 		if (Charge >= 1.f)
 		{
 			Offset += FMath::VRand() * 0.25f; // full power: the hands tremble

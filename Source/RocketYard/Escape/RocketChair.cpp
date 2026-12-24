@@ -214,7 +214,7 @@ FText ARocketChair::GetInteractPrompt_Implementation() const
 		{
 			return FText::FromString(TEXT("Dolu"));
 		}
-		return RYUseKeys::Line(ERYUse::Ride, Site && Site->bLaunchCountdownActive ? FString(TEXT("Otur")) : TEXT("Otur   -   ") + RYUseKeys::Tag(RYUseKeys::BallKey()) + TEXT(" Sok"));
+		return RYUseKeys::Line(ERYUse::Ride, Site && Site->bLaunchCountdownActive ? FString(TEXT("Otur")) : TEXT("Otur   -   ") + RYUseKeys::Tag(RYUseKeys::UntieKey()) + TEXT(" Sok"));
 	default:
 		return FText::GetEmpty();
 	}

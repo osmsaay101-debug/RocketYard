@@ -91,6 +91,15 @@ def load():
     return unreal.get_editor_subsystem(unreal.EditorActorSubsystem), unreal.get_editor_subsystem(unreal.UnrealEditorSubsystem).get_editor_world()
 
 
+def ground_under(world, ball):
+    """How high a ball lies does not say where the ground is: a football has grown since it was placed (G-113)"""
+    p = ball.get_actor_location()
+    h = unreal.SystemLibrary.line_trace_single(world, p + unreal.Vector(0, 0, 20), p - unreal.Vector(0, 0, 60),
+                                               unreal.TraceTypeQuery.TRACE_TYPE_QUERY1, False, [ball], unreal.DrawDebugTrace.NONE, True)
+    t = h.to_tuple() if h else None
+    return t[4] if t and t[0] else p - unreal.Vector(0, 0, ball.ball_radius)
+
+
 def do_map():
     sub, world = load()
     gone, spots = [], {}
@@ -98,7 +107,7 @@ def do_map():
         n = a.get_actor_label()
         if n in FIRE or n.startswith("G31_"):
             if n.startswith("G31_"):
-                spots[n[4:]] = (a.get_actor_location() - unreal.Vector(0, 0, a.ball_radius), a.get_actor_rotation())
+                spots[n[4:]] = (ground_under(world, a), a.get_actor_rotation())
             gone.append(n)
             sub.destroy_actor(a)
         elif n.endswith("_Dorm_Football") or n.endswith("_Dorm_Basketball"):
@@ -108,7 +117,7 @@ def do_map():
         elif n.endswith("_Dorm_Hoop") or n.endswith("_Dorm_Goal"):
             a.set_editor_property("tags", ["RY_Hoop" if n.endswith("Hoop") else "RY_Goal"])
             log("tagged %s %s" % (n, a.tags))
-    for name, kind, radius, bounce in (("Football", unreal.SportsBallType.FOOTBALL, 15.0, 0.62), ("Basketball", unreal.SportsBallType.BASKETBALL, 16.0, 0.76)):
+    for name, kind, radius, bounce in (("Football", unreal.SportsBallType.FOOTBALL, 19.0, 0.62), ("Basketball", unreal.SportsBallType.BASKETBALL, 16.0, 0.76)):
         ground, rot = spots[name]
         at = ground + unreal.Vector(0, 0, radius)
         a = sub.spawn_actor_from_class(unreal.SportsBall, at, rot)

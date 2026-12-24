@@ -774,6 +774,11 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	{
 		return; // G-100: a sip
 	}
+	if (EquippedToolSlot == 0)
+	{
+		Prisoner()->GetInteractionComponent()->HandleBallPress(); // G-113
+		return;
+	}
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(true); // G-83, G-84
@@ -800,7 +805,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 			CastChargeAlpha = 0.25f;
 		}
 	}
-	else if (EquippedToolSlot > 0 && ToolSwingTimer <= 0.04f)
+	else if (ToolSwingTimer <= 0.04f)
 	{
 		if (EquippedToolSlot == 1 || EquippedToolSlot == 2)
 		{
@@ -822,6 +827,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
+	Prisoner()->GetInteractionComponent()->HandleBallRelease(); // G-113
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(false);
