@@ -3659,6 +3659,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Motor resminde 20 kartlık el ve gömülen kartlar okunuyor.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-142** Masada sigara içilsin, eller görünmesin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-142-masada-sigara
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/COMP_Smoking.*`, `Activities/SeatedGameTable.*`, `Animation/RYCharacterAnimInstance.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/CH_Prisoner_Input.cpp`
+  - **Sorun:** (2026-12-25, kullanıcı) "Masada sigara içilebilsin, eller görünmesin." Şimdi kart ya da okey masasına oturan oyuncunun elindeki sigara düşüyor, masadayken de yenisi çıkmıyor.
+  - **Yapılacak:**
+    1. Kart ve okey masasında [7] sigarayı çıkarıp yaksın; [7] basılıyken çekilsin, bırakınca üflensin. Fare oyuna kalsın. Yanan sigarayla oturan içmeye devam etsin.
+    2. Kendi görüntünde el, çakmak ve paket görünmesin; sigara ağızda, ekranın alt kenarında dursun. Duman kartları ve taşları örtmesin, öksürük görüntüyü sallamasın.
+    3. Masadaki ötekiler sigarayı sağ elde görsün.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde kartlar ve taşlar sigarayla birlikte okunuyor, el görünmüyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
