@@ -1134,7 +1134,7 @@ void ATuktuk::Show(float Dt)
 		if (Time >= NextSmoke && URYTactileFX::ShowsCosmetics(this))
 		{
 			NextSmoke = Time + FMath::Lerp(0.9f, 0.35f, Fast);
-			URYTactileFX::Burst(this, At.TransformPosition(FVector(-64.0, -68.0, 27.0)), -At.GetUnitAxis(EAxis::Y), FRYBurstParams::Smoke(FLinearColor(0.22f, 0.22f, 0.23f), 1));
+			URYTactileFX::Burst(this, At.TransformPosition(FVector(-109.0, -76.0, 27.0)), -At.GetUnitAxis(EAxis::Y), FRYBurstParams::Smoke(FLinearColor(0.22f, 0.22f, 0.23f), 1));
 		}
 		if (bMine && Fast > 0.05f)
 		{
