@@ -3204,7 +3204,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - ⚠️ Kısmen: Oyunda denenmedi; güncellenen iki PIE testi (`test_f5_02_night_boats`, `test_g02_night_boats`) çalıştırılmadı.
   - **Sonuç:** 6000 gecelik testte kumar gemisi gecelerin %33,5'inde geliyor (önce %21), en çok 3 gece ara veriyor (önce sınır yoktu). Dansöz, aynı gece gelemedikleri için %26'dan %21'e indi. Ayar: `MaxNightsWithoutCasino`, `CasinoSpawnWeight`.
 
-- [ ] **G-108** Esrarkeş'in adı Hippi oldu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-107-kumar-gemisi-sikligi
+- [x] **G-108** Esrarkeş'in adı Hippi oldu — ✅ 2026-12-24 · Kişi 3 · a8435c93 · PR #160
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_NightBoats.*`, `AI_And_Events/PirateBoatBase.cpp`, `Core/GM_PrisonIsland.cpp`, `docs/GDD.md`, `docs/DIKEY_DILIM.md`.
   - **Sorun:** (2026-12-24, kullanıcı) "esrarkeşin adını hippi yap".
   - **Yapılacak:** Ekranda görünen ad "Hippi Teknesi" olsun. Koddaki kimlik (`Stoner`) ve dosya adları aynı kalır; kayıtlar bozulmaz. Eski test raporları ve bitmiş maddeler değişmez.
