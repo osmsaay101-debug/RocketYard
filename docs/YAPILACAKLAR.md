@@ -3125,6 +3125,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-103** [Q] ile elindekini yere bırakma — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-103-q-birakma
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerCarry.*`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `Core/RYUseKeys.h`, `UI/WBP_MainHUD_Tick.cpp`, yeni bırakma testi.
+  - **Sorun (kullanıcı):** "oyuna drop mekaniği ekle q ile elimizdeki itemleri yere atabilelim". Elde tutulan eşyayı yere bırakmanın tek bir tuşu yok.
+  - **Yapılacak:**
+    1. [Q] elde tutulan eşyayı önüne, yere bıraksın; herkes görsün ve [E] ile geri alabilsin.
+    2. Sunucu önce elden alsın, sonra yere koysun; eşya kopyalanmasın, kaybolmasın, durumu korunsun. Duvarın içine, zeminin altına ya da haritanın dışına düşmesin.
+    3. Oturma, bayılma, dokunsal görev, açık pencere ve yazı yazma sırasında [Q] eşya düşürmesin.
+    4. Elde eşya varken ekrandaki tuş yazısı [Q]'yu mevcut temayla göstersin. [E] ve [F] aynı kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Otomatik test: bırakma, geri alma, kopyalanmama, duvar dibi, art arda basma, el boşken basma.
+    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
