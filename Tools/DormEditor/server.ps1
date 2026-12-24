@@ -37,7 +37,7 @@ while ($Listener.IsListening) {
         if ($Ctx.Request.HttpMethod -eq 'POST') {
             # another web page must not be able to write here
             if ($Ctx.Request.Headers['Origin'] -ne $Self -or $Ctx.Request.ContentType -notlike 'application/json*') { Send-Json $Ctx 403 @{ error = 'origin' }; continue }
-            if ($Path -eq 'layout.json' -and $Ctx.Request.ContentLength64 -lt 20000) {
+            if ($Path -eq 'layout.json' -and $Ctx.Request.ContentLength64 -lt 400000) {
                 $Text = (New-Object IO.StreamReader($Ctx.Request.InputStream, $Utf8)).ReadToEnd()
                 $Doc = $Text | ConvertFrom-Json
                 if (-not $Doc.dorm -or -not $Doc.football -or -not $Doc.gym) { Send-Json $Ctx 400 @{ error = 'layout' }; continue }

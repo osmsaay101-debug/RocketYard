@@ -27,6 +27,7 @@ EDITOR = os.path.join(HERE, "..", "DormEditor")
 RAW = unreal.SystemLibrary.get_project_directory() + "Saved/DormEditor/raw/"
 MAP, V, R = "/Game/Maps/Main/Map_Island_Main", unreal.Vector, unreal.Rotator
 TAG, HIDDEN = "RY_Dorm", "RY_DormUnder"
+ADDED = "Eklenen_"                                                           # labels of the trees and benches that were added on the page: copies of one that is there ("like")
 BRICK = 150.0 / 7
 YARD = (8780.0, -18550.0, 13550.0, -14120.0)                               # the middle of the wall (place_dorm_wall_g70.py)
 GATE = (8845.0, -14724.0)
@@ -253,12 +254,18 @@ def footprint(lay, base, k):
         q = lay[k]
         return q, [-q["w"] / 2, -q["l"] / 2, q["w"] / 2, q["l"] / 2]
     if k not in lay:                                                        # one of the things
-        return lay.get("things", {}).get(k, base["home"]["things"][k]), next(t["box"] for t in base["things"] if t["id"] == k)
+        return lay.get("things", {}).get(k) or base["home"]["things"][k], next(t["box"] for t in loose(lay, base) if t["id"] == k)
     return lay[k]["mat"] if k == "gym" else lay[k], base["size"][k]
 
 
+def loose(lay, base):
+    """All that can be moved beside the parts, with what was added on the page"""
+    about = {t["id"]: t for t in base["things"]}
+    return base["things"] + [dict(about[q["like"]], id=k) for k, q in lay.get("things", {}).items() if q.get("like") in about]
+
+
 def footprints(lay, base):
-    return [footprint(lay, base, k) for k in ["football", "basketball", "dorm", "canteen", "pisti", "okey", "gym"] + [t["id"] for t in base["things"] if t["kind"] not in GREEN]]
+    return [footprint(lay, base, k) for k in ["football", "basketball", "dorm", "canteen", "pisti", "okey", "gym"] + [t["id"] for t in loose(lay, base) if t["kind"] not in GREEN]]
 
 
 def lies_under(prints, x, y):
@@ -360,7 +367,22 @@ def do_apply():
         for b, o in hang:
             t = a.get_actor_transform().transform_location(o)
             move(b, t.x, t.y, by, up, moved)
-    for t in base["things"]:
+    want = {k: q["like"] for k, q in lay.get("things", {}).items() if q.get("like") in yard.things}
+    for k in [k for k in yard.things if k.startswith(ADDED) and k not in want]:
+        say("taken away: %s" % k)
+        gone = yard.things.pop(k)[0]
+        moved.append(None)
+        yard.all.remove(gone)
+        yard.sub.destroy_actor(gone)
+    for k in sorted(set(want) - set(yard.things)):
+        a = yard.sub.duplicate_actor(yard.things[want[k]][0], yard.world)
+        a.set_actor_label(k)
+        yard.things[k] = [a]
+        yard.all.append(a)
+        yard.mesh[a] = yard.mesh[yard.things[want[k]][0]]
+        moved.append(a)
+        say("added: %s like %s" % (k, want[k]))
+    for t in loose(lay, base):
         if t["id"] in yard.things:
             group = yard.things[t["id"]]
             q, p = footprint(lay, base, t["id"])[0], group[0].get_actor_location()
@@ -379,7 +401,7 @@ def do_apply():
     off, on = plants(yard, lay, base)
     new = table(yard, lay, base)
     say("moved %d (building %d parts), plants off %d on %d, table %s" % (len(moved), len(yard.parts["dorm"]), off, on, "written" if new else "same"))
-    for a in moved[:40]:
+    for a in [a for a in moved if a][:40]:
         p = a.get_actor_location()
         say("  %s -> %.0f %.0f" % (a.get_actor_label(), p.x, p.y))
     if "dry" in sys.argv or not (moved or off or on or fresh):
@@ -397,11 +419,12 @@ def things(yard, keep, afresh):
     first = {} if afresh or not keep else keep["home"].get("things", {})
     lay = read("layout.json").get("things", {})
     out, home, count = [], {}, {}
-    for key, group in yard.things.items():
+    own = {k: g for k, g in yard.things.items() if not k.startswith(ADDED)} # what was added on the page is known from layout.json
+    for key, group in own.items():
         p = group[0].get_actor_location()
         home[key] = first.get(key) or {"x": round(p.x, 1), "y": round(p.y, 1), "turn": 0}
     in_yard = {k: YARD[0] < q["x"] < YARD[2] and YARD[1] < q["y"] < YARD[3] for k, q in home.items()}
-    for key, group in sorted(yard.things.items(), key=lambda q: (not in_yard[q[0]], kind_of(yard.mesh[q[1][0]]), q[0])):
+    for key, group in sorted(own.items(), key=lambda q: (not in_yard[q[0]], kind_of(yard.mesh[q[1][0]]), q[0])):
         a, kind = group[0], kind_of(yard.mesh[group[0]])
         r, s = a.get_actor_rotation(), a.get_actor_scale3d()
         yaw = old[key]["yaw"] if key in old else round(way(r.yaw - lay.get(key, {}).get("turn", 0.0)), 1)
@@ -457,10 +480,14 @@ def do_look(yard=None):
     for k in ("picture", "sprites", "looks"):
         if keep and k in keep:
             base[k] = keep[k]
+    def write():
+        with open(os.path.join(EDITOR, "base.json"), "w", encoding="utf-8", newline="\n") as f:
+            f.write(json.dumps(base, ensure_ascii=False, separators=(",", ":")) + "\n")
+
+    write()
     if "norender" not in sys.argv:
         pictures(yard, base, lay)
-    with open(os.path.join(EDITOR, "base.json"), "w", encoding="utf-8", newline="\n") as f:
-        f.write(json.dumps(base, ensure_ascii=False, separators=(",", ":")) + "\n")
+        write()
     say("base.json: %d things, %d of %d wall pieces can carry the hole" % (len(base["things"]), sum(s["ok"] for s in base["wallSlots"]), len(base["wallSlots"])))
 
 
@@ -503,7 +530,13 @@ def pictures(yard, base, lay):
         c.texture_target, c.ortho_width = rt, w
         c.capture_source = unreal.SceneCaptureSource.SCS_NORMAL if normals else unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR
         c.primitive_render_mode = unreal.SceneCapturePrimitiveRenderMode.PRM_USE_SHOW_ONLY_LIST if only and normals else unreal.SceneCapturePrimitiveRenderMode.PRM_LEGACY_SCENE_CAPTURE
-        c.show_only_actors = only or []
+        c.clear_show_only_components()
+        c.clear_hidden_components()
+        for a in only if normals else parts:                               # the lists of actors cannot be set from Python
+            if normals:
+                c.show_only_actor_components(a, True)
+            elif a not in (only or []):
+                c.hide_actor_components(a, True)
         at = at or {"x": 0, "y": 0, "turn": 0}
         ox, oy = spin((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, at["turn"])
         cap.set_actor_location_and_rotation(V(at["x"] + ox, at["y"] + oy, 4000), R(roll=0, pitch=-90, yaw=-90 + at["turn"]), False, False)
@@ -533,9 +566,6 @@ def pictures(yard, base, lay):
         shoot(n, box, 0.5, group, at=at)
         shoot(n + "_cut", box, 0.5, group, True, 4, at)
         looks[t["mesh"]] = {"file": "img/%s.png" % n, "box": [round(v / w_, 1) for v, w_ in zip(box, (w.x, w.y, w.x, w.y))]}
-    for a in parts:
-        a.set_is_temporarily_hidden_in_editor(True)
-    c.hidden_actors = parts
     box = [YARD[0] - 700, YARD[1] - 700, YARD[2] + 700, YARD[3] + 700]
     shoot("yard", box, 0.4)
     base["picture"], base["sprites"], base["looks"] = {"file": "img/yard.jpg", "box": box}, sprites, looks
