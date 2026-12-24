@@ -36,6 +36,7 @@ def pull(case, guard_at=None, guard_faces=None):
         g.set_actor_location_and_rotation(spot + guard_at, unreal.Rotator(0, 0, guard_faces), False, True)
     fb.set_editor_property("is_sabotaged", False)
     fb.set_cooldown_remaining(0.0)
+    fb.set_editor_property("pulls_per_day", 0)  # G-143: the padlock would stop the third pull
     st = p.get_stash_component()
     st.reset_suspicion()
     fb.interact(p.get_controller())

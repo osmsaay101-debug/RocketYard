@@ -1,5 +1,6 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/XRayFuseBox.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
@@ -182,6 +183,7 @@ void URYGuardDirectorSubsystem::TickDirector()
 	{
 		MenaceGauge = FMath::Max(0.f, MenaceGauge - 10.f * DirectorTickInterval);
 		MenaceHighDuration = 0.f;
+		TickFollowers();
 		TickDayWatch(DirectorTickInterval);
 	}
 	else if (Phase == EDayPhase::Night)
@@ -191,7 +193,39 @@ void URYGuardDirectorSubsystem::TickDirector()
 	}
 	else if (Phase == EDayPhase::EveningBridgeCheck)
 	{
+		TickFollowers();
 		TickFuseHabit(DirectorTickInterval);
+	}
+}
+
+void URYGuardDirectorSubsystem::TickFollowers()
+{
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
+		if (Stash && !Stash->bIsInSolitaryCell && Stash->SuspicionLevel >= Rules.FollowFrom - 0.5f)
+		{
+			Followed.FindOrAdd(*It);
+		}
+	}
+	for (auto It = Followed.CreateIterator(); It; ++It)
+	{
+		ACH_Prisoner* Prisoner = It.Key().Get();
+		const UCOMP_PrisonerStash* Stash = Prisoner ? Prisoner->GetStashComponent() : nullptr;
+		if (!Stash || Stash->bIsInSolitaryCell || Stash->SuspicionLevel <= Rules.FollowUntil)
+		{
+			It.RemoveCurrent();
+			continue;
+		}
+		if (AAI_GuardPatrol::CallToFollow(GetWorld(), Prisoner) && !It.Value())
+		{
+			It.Value() = true;
+			if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner->GetController()))
+			{
+				PC->Client_ShowStatusMessage(FText::FromString(TEXT("Suphen tavan yapti, gardiyan pesine takildi! Ustunu aramadan kacagi teslim et ya da rusvet ver.")), ENotifySeverity::Danger);
+			}
+		}
 	}
 }
 

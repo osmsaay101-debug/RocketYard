@@ -1,5 +1,6 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/DormBridgeGate.h"
+#include "AI_And_Events/GuardRules.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/DormLayout.h"
@@ -31,8 +32,6 @@
 namespace
 {
 	constexpr float FriskSuspicion = 50.f;          // From here on a guard takes an interest
-	constexpr float BribeWorthSuspicion = 20.f;
-	constexpr int32 BribePrice = 75;
 	constexpr float FriskNoticeDistance = 900.f;
 	constexpr float FriskReach = 150.f;
 	constexpr float FriskCooldownSeconds = 45.f;
@@ -97,6 +96,9 @@ AAI_GuardPatrol::AAI_GuardPatrol()
 
 	static ConstructorHelpers::FObjectFinder<UDataTable> LooksFinder(TEXT("/Game/Data/DT_CharacterLooks.DT_CharacterLooks"));
 	LooksTable = LooksFinder.Object;
+
+	static ConstructorHelpers::FObjectFinder<UDataTable> RulesFinder(TEXT("/Game/Data/DT_GuardRules.DT_GuardRules"));
+	RulesTable = RulesFinder.Object;
 
 	static ConstructorHelpers::FObjectFinder<UAnimSequence> TaseFinder(TEXT("/Game/Art/Characters/Rigged/Anim_Guard_V3_Tase.Anim_Guard_V3_Tase"));
 	TaseAnim = TaseFinder.Object;
@@ -248,6 +250,7 @@ void AAI_GuardPatrol::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutL
 	DOREPLIFETIME(AAI_GuardPatrol, bIsAlerted);
 	DOREPLIFETIME(AAI_GuardPatrol, Act);
 	DOREPLIFETIME(AAI_GuardPatrol, Look);
+	DOREPLIFETIME(AAI_GuardPatrol, FriskTarget);
 }
 
 void AAI_GuardPatrol::OnRep_Look()
@@ -301,6 +304,8 @@ void AAI_GuardPatrol::ProvokeByPrisoner(ACH_Prisoner* Offender)
 	}
 	DirectedTravelTimer = 0.f;
 	bIsAlerted = true;
+	WatchTarget.Reset();
+	StopFollowing(0.f);
 	ChaseTarget = Offender;
 	ChaseGiveUpTimer = 22.f;
 	WaypointPauseTimer = 0.f;
@@ -334,6 +339,7 @@ void AAI_GuardPatrol::DirectToLocation(const FVector& TargetLoc, float HoldSecon
 	DirectedTravelTimer = 20.f;
 	WaypointPauseTimer = 0.f;
 	bDirectedByNoise = false;
+	bDirectedInHaste = false;
 	NoiseListenTimer = 0.f;
 	SuspiciousTarget.Reset();
 }
@@ -375,6 +381,7 @@ bool AAI_GuardPatrol::CanAcceptDirectorWatch() const
 	return !bIsAlerted
 		&& !FriskTarget.IsValid()
 		&& !SuspiciousTarget.IsValid()
+		&& !FollowTarget.IsValid()
 		&& GetDownPhase() == 0
 		&& DirectedTravelTimer <= 0.f
 		&& (Post == EGuardPost::Road || Post == EGuardPost::Bridge);
@@ -396,7 +403,7 @@ int32 AAI_GuardPatrol::CallToNoise(UWorld* World, const FVector& Where, float Ra
 	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
 	{
 		const FVector Off = It->GetActorLocation() - Where;
-		const bool bBusy = It->bIsAlerted || It->FriskTarget.IsValid() || It->GetDownPhase() != 0 || (It->DirectedTravelTimer > 0.f && !It->bDirectedByNoise)
+		const bool bBusy = It->bIsAlerted || It->FriskTarget.IsValid() || It->FollowTarget.IsValid() || It->GetDownPhase() != 0 || (It->DirectedTravelTimer > 0.f && !It->bDirectedByNoise)
 			|| (It->Post != EGuardPost::Road && It->Post != EGuardPost::Mine && It->GetPhase() == EDayPhase::EveningBridgeCheck); // the evening check stays manned
 		// They walk straight over the ground: nobody comes down the shaft or up a cliff
 		if (!bBusy && Off.Size() < Range && FMath::Abs(Off.Z) < 500.0 && !It->IsShutOff(Where))
@@ -416,6 +423,70 @@ int32 AAI_GuardPatrol::CallToNoise(UWorld* World, const FVector& Where, float Ra
 		Ears[i]->NoiseListenTimer = 1.5f; // G-106: pause and shine chest lamp toward noise before walking over
 	}
 	return Going;
+}
+
+void AAI_GuardPatrol::CallToGate(UWorld* World, const FVector& Gate, float Seconds)
+{
+	if (!World || World->GetNetMode() == NM_Client)
+	{
+		return;
+	}
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	AAI_GuardPatrol* Runner = nullptr;
+	double Best = Rules.GateCallRange;
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		const double Away = FVector::Dist(It->GetActorLocation(), Gate);
+		if (Away < Best && It->Post != EGuardPost::Mine && !It->bIsAlerted && !It->FriskTarget.IsValid() && !It->FollowTarget.IsValid()
+			&& It->GetDownPhase() == 0 && !It->IsShutOff(Gate))
+		{
+			Best = Away;
+			Runner = *It;
+		}
+	}
+	if (Runner)
+	{
+		// Where the evening check stands: beside the way through, everyone with something to hide comes from the main island
+		Runner->DirectToLocation(BridgeCheckpoint, Seconds + Rules.GateStaySeconds, BridgeCheckpoint - FVector(1000.f, 0.f, 0.f), EGuardAct::Watch);
+		Runner->bDirectedInHaste = true;
+	}
+}
+
+bool AAI_GuardPatrol::SearchAtGate(UWorld* World, const FVector& Gate, ACH_Prisoner* Prisoner)
+{
+	if (!World || World->GetNetMode() == NM_Client || !Prisoner || Prisoner->IsTased())
+	{
+		return false;
+	}
+	const AGS_IslandState* GS = World->GetGameState<AGS_IslandState>();
+	if (GS && GS->CurrentPhase == EDayPhase::Night)
+	{
+		return false; // nobody is searched at night: whoever is seen is chased
+	}
+	const float Range = FGuardRulesRow::Get().HandSearchRange;
+	AAI_GuardPatrol* Searcher = nullptr;
+	double Best = Range;
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		if (It->FriskTarget == Prisoner)
+		{
+			return true; // already at it
+		}
+		const FVector Off = It->GetActorLocation() - Gate;
+		if (Off.Size() < Best && FMath::Abs(Off.Z) < 300.0 && !It->bIsAlerted && !It->FriskTarget.IsValid() && It->GetDownPhase() == 0
+			&& It->IsFairGame(Prisoner) && !It->IsShutOff(Prisoner->GetActorLocation()))
+		{
+			Best = Off.Size();
+			Searcher = *It;
+		}
+	}
+	if (!Searcher)
+	{
+		return false;
+	}
+	Searcher->BeginFrisk(Prisoner);
+	Searcher->bGateSearch = true;
+	return true;
 }
 
 void AAI_GuardPatrol::Multicast_PlayTaserZap_Implementation()
@@ -512,6 +583,7 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 		TaseCooldownTimer = FMath::Max(0.f, TaseCooldownTimer - DeltaSeconds);
 		FriskCooldown = FMath::Max(0.f, FriskCooldown - DeltaSeconds);
 		ShoutCooldown = FMath::Max(0.f, ShoutCooldown - DeltaSeconds);
+		FollowRestTimer = FMath::Max(0.f, FollowRestTimer - DeltaSeconds);
 
 		Act = EGuardAct::None;
 		if (bIsAlerted)
@@ -532,7 +604,7 @@ void AAI_GuardPatrol::Tick(float DeltaSeconds)
 			{
 				TickDirected(DeltaSeconds);
 			}
-			else
+			else if (!TickFollow(DeltaSeconds))
 			{
 				TickDuty(DeltaSeconds);
 			}
@@ -932,6 +1004,7 @@ void AAI_GuardPatrol::BeginFrisk(ACH_Prisoner* Prisoner)
 {
 	FriskTarget = Prisoner;
 	bSearching = false;
+	bGateSearch = false;
 	FriskTimer = 0.f;
 	Tell(Prisoner, TEXT("DUR! Ust aramasi, kimildama! (Rusvet icin gardiyana [E])"), ENotifySeverity::Danger);
 }
@@ -978,11 +1051,21 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 		Act = EGuardAct::Search;
 		if (FriskTimer >= SearchSeconds)
 		{
-			EndFrisk(FriskCooldownSeconds);
-			if (!PerformInspectionOnPrisoner(Target))
+			const bool bAtGate = bGateSearch && Target->GetStashComponent()->SuspicionLevel < FriskSuspicion;
+			EndFrisk(bAtGate ? 2.f : FriskCooldownSeconds); // G-143: the next one is already coming through
+			if (PerformInspectionOnPrisoner(Target))
 			{
-				Target->GetStashComponent()->ReduceSuspicion(25.f);
-				Tell(Target, TEXT("Temiz ciktin. (-%25 suphe) Yoluna devam et."), ENotifySeverity::Success);
+				return;
+			}
+			if (bAtGate)
+			{
+				Tell(Target, TEXT("Gardiyan: Temizsin, gec."), ENotifySeverity::Success);
+			}
+			else
+			{
+				const float Relief = FGuardRulesRow::Get().CleanRelief;
+				Target->GetStashComponent()->ReduceSuspicion(Relief);
+				Tell(Target, *FString::Printf(TEXT("Temiz ciktin. (-%%%.0f suphe) Yoluna devam et."), Relief), ENotifySeverity::Success);
 			}
 		}
 		return;
@@ -1037,7 +1120,7 @@ void AAI_GuardPatrol::TickDirected(float DeltaSeconds)
 		}
 	}
 
-	const float DirectedSpeed = PatrolMoveSpeed * 1.15f;
+	const float DirectedSpeed = bDirectedInHaste ? ChaseMoveSpeed : PatrolMoveSpeed * 1.15f;
 	if (Post == EGuardPost::Dorm ? WalkAround(DirectedTargetLocation, DirectedSpeed, 110.f, DeltaSeconds) : WalkTo(DirectedTargetLocation, DirectedSpeed, 110.f, DeltaSeconds))
 	{
 		if (ACH_Prisoner* Suspect = SuspiciousTarget.Get())
@@ -1079,8 +1162,235 @@ void AAI_GuardPatrol::HoldPost(const FVector& Spot, const FVector& LookAt, float
 	}
 }
 
+bool AAI_GuardPatrol::IsFairGame(const ACH_Prisoner* Prisoner) const
+{
+	if (!IsValid(Prisoner) || Prisoner->IsAdminSpectating() || Prisoner->IsTased() || !Prisoner->GetStashComponent() || Prisoner->GetStashComponent()->bIsInSolitaryCell)
+	{
+		return false;
+	}
+	return !AGM_PrisonIsland::IsInFreeYard(GetWorld(), Prisoner->GetActorLocation()) && (GetPhase() != EDayPhase::Night || !IsLeftAlone(Prisoner->GetActorLocation()));
+}
+
+ACH_Prisoner* AAI_GuardPatrol::PickSuspect() const
+{
+	// Everyone in sight in turn, but whoever is twice as suspicious comes up four times as often
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	ACH_Prisoner* Picked = nullptr;
+	float Sum = 0.f;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		if (!IsFairGame(*It))
+		{
+			continue;
+		}
+		const float Suspicion = It->GetStashComponent()->SuspicionLevel;
+		const FVector Off = It->GetActorLocation() - GetActorLocation();
+		if (Suspicion < Rules.WatchFrom || FMath::Abs(Off.Z) > 500.0
+			|| Off.Size2D() > FMath::Lerp(Rules.WatchDistance.X, Rules.WatchDistance.Y, static_cast<double>(Rules.GetHeat(Suspicion))) || !HasLineTo(*It))
+		{
+			continue;
+		}
+		const float Weight = FMath::Max(1.f, FMath::Square(Suspicion));
+		Sum += Weight;
+		if (FMath::FRand() * Sum <= Weight)
+		{
+			Picked = *It;
+		}
+	}
+	return Picked;
+}
+
+bool AAI_GuardPatrol::TickWatch(float DeltaSeconds)
+{
+	if (GetPhase() == EDayPhase::Night)
+	{
+		WatchTarget.Reset(); // whoever is seen at night is chased
+		return false;
+	}
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	WatchTimer -= DeltaSeconds;
+	if (!WatchTarget.IsValid())
+	{
+		if (WatchTimer > 0.f)
+		{
+			return false;
+		}
+		WatchTarget = PickSuspect();
+		if (!WatchTarget.IsValid())
+		{
+			WatchTimer = 0.7f;
+			return false;
+		}
+		const double Heat = Rules.GetHeat(WatchTarget->GetStashComponent()->SuspicionLevel);
+		WatchTimer = FMath::Lerp(Rules.LookSeconds.X, Rules.LookSeconds.Y, Heat);
+	}
+
+	const ACH_Prisoner* Suspect = WatchTarget.Get();
+	const float Suspicion = IsFairGame(Suspect) ? Suspect->GetStashComponent()->SuspicionLevel : 0.f;
+	if (WatchTimer <= 0.f || Suspicion < Rules.WatchFrom || FVector::Dist(Suspect->GetActorLocation(), GetActorLocation()) > Rules.WatchDistance.Y * 1.2)
+	{
+		WatchTarget.Reset();
+		WatchTimer = FMath::Lerp(Rules.RestSeconds.X, Rules.RestSeconds.Y, static_cast<double>(Rules.GetHeat(Suspicion)));
+		return false;
+	}
+	Act = EGuardAct::Watch;
+	FaceTowards(Suspect->GetActorLocation(), DeltaSeconds);
+	return true;
+}
+
+bool AAI_GuardPatrol::CanFollow(const ACH_Prisoner* Prisoner) const
+{
+	const EDayPhase Phase = GetPhase();
+	if (Phase == EDayPhase::Night || (Phase == EDayPhase::EveningBridgeCheck && (Post == EGuardPost::Bridge || Post == EGuardPost::Dorm)) || !IsFairGame(Prisoner))
+	{
+		return false; // the evening check stays manned
+	}
+	const FVector Where = Prisoner->GetActorLocation();
+	const double Height = FMath::Abs(Where.Z - GetActorLocation().Z);
+	if (Post == EGuardPost::Mine)
+	{
+		return Height < 600.0 && FVector::Dist2D(Where, GetActorLocation()) < 2000.0 && HasLineTo(Prisoner); // not into the side tunnels, he would not find back
+	}
+	// The dorm's guard and the others hand him over to each other at the bridge gate. Nobody climbs down the shaft or dives
+	const ADormBridgeGate* Gate = ADormBridgeGate::Find(GetWorld());
+	return Height < 1500.0 && Where.Z > -100.0 && (!Gate || Gate->IsInside(Where) == (Post == EGuardPost::Dorm))
+		&& FVector::Dist2D(Where, GetActorLocation()) < FGuardRulesRow::Get().FollowRange;
+}
+
+bool AAI_GuardPatrol::CallToFollow(UWorld* World, ACH_Prisoner* Prisoner)
+{
+	if (!World || World->GetNetMode() == NM_Client || !Prisoner)
+	{
+		return false;
+	}
+	AAI_GuardPatrol* Nearest = nullptr;
+	double Best = TNumericLimits<double>::Max();
+	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
+	{
+		if (It->FollowTarget == Prisoner || (It->bIsAlerted && It->ChaseTarget == Prisoner))
+		{
+			return false;
+		}
+		const double Away = FVector::DistSquared(It->GetActorLocation(), Prisoner->GetActorLocation());
+		if (Away < Best && !It->bIsAlerted && !It->FollowTarget.IsValid() && It->FollowRestTimer <= 0.f && It->GetDownPhase() == 0 && It->CanFollow(Prisoner))
+		{
+			Best = Away;
+			Nearest = *It;
+		}
+	}
+	if (Nearest)
+	{
+		Nearest->FollowTarget = Prisoner;
+		Nearest->FollowTimer = 0.f;
+		Nearest->FollowStuckTimer = 0.f;
+		Nearest->NoProgressTimer = 0.f;
+		Nearest->WatchTarget.Reset();
+	}
+	return Nearest != nullptr;
+}
+
+bool AAI_GuardPatrol::IsGivenTime(const ACH_Prisoner* Prisoner) const
+{
+	const float Grace = FGuardRulesRow::Get().FollowGrace;
+	for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
+	{
+		if (It->FollowTarget == Prisoner && It->FollowTimer < Grace)
+		{
+			return true;
+		}
+	}
+	return false;
+}
+
+void AAI_GuardPatrol::StopFollowing(float Rest)
+{
+	if (FollowTarget.IsValid())
+	{
+		NoProgressTimer = 0.f; // or he would take himself for lost on the way back
+	}
+	FollowTarget.Reset();
+	FollowStuckTimer = 0.f;
+	FollowRestTimer = FMath::Max(FollowRestTimer, Rest);
+}
+
+bool AAI_GuardPatrol::TickFollow(float DeltaSeconds)
+{
+	const ACH_Prisoner* Target = FollowTarget.Get();
+	if (!Target)
+	{
+		return false;
+	}
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	if (!CanFollow(Target))
+	{
+		StopFollowing(0.f);
+		return false;
+	}
+	if (Target->GetStashComponent()->SuspicionLevel <= Rules.FollowUntil)
+	{
+		Tell(Target, TEXT("Gardiyan pesini birakti."), ENotifySeverity::Success);
+		StopFollowing(0.f);
+		return false;
+	}
+
+	const FVector Where = Target->GetActorLocation();
+	const double Away = FVector::Dist2D(Where, GetActorLocation());
+	FollowTimer += Away < 1000.0 ? DeltaSeconds : 0.f;
+	// A step to the side does not make him move: he starts again when the prisoner is really leaving
+	const bool bStanding = GetVelocity().SizeSquared2D() < 100.0;
+	if (Away <= Rules.FollowDistance * (bStanding ? 1.6 : 1.0))
+	{
+		FollowStuckTimer = 0.f;
+		NoProgressTimer = 0.f;
+		BestGoalDistance = TNumericLimits<float>::Max();
+		Act = EGuardAct::Watch;
+		FaceTowards(Where, DeltaSeconds);
+		return true;
+	}
+
+	// Something is between them (a wall, a cliff): he feels his way along it for a while, then waits and looks, then tries again.
+	// In the end somebody else has to go
+	if (NoProgressTimer > 6.f)
+	{
+		FollowStuckTimer += DeltaSeconds;
+		if (FollowStuckTimer > 25.f)
+		{
+			StopFollowing(30.f);
+			return false;
+		}
+		if (FMath::Fmod(FollowStuckTimer, 8.f) < 5.f)
+		{
+			Act = EGuardAct::Watch;
+			FaceTowards(Where, DeltaSeconds);
+			return true;
+		}
+	}
+	const float Speed = Away > 700.0 ? ChaseMoveSpeed : FMath::Clamp(static_cast<float>(Target->GetVelocity().Size2D()) + 80.f, PatrolMoveSpeed, ChaseMoveSpeed);
+	if (FVector::DotProduct(GetVelocity(), (Where - GetActorLocation()).GetSafeNormal2D()) > Speed * 0.5)
+	{
+		// On somebody who walks away he hardly gains, on a runner he loses: as long as he gets on that way nothing is blocking him
+		NoProgressTimer = 0.f;
+		BestGoalDistance = TNumericLimits<float>::Max();
+	}
+	if (Post == EGuardPost::Dorm)
+	{
+		WalkAround(Where, Speed, Rules.FollowDistance, DeltaSeconds);
+	}
+	else
+	{
+		WalkTo(Where, Speed, Rules.FollowDistance, DeltaSeconds);
+	}
+	return true;
+}
+
 void AAI_GuardPatrol::TickDuty(float DeltaSeconds)
 {
+	const bool bHoldsCheck = GetPhase() == EDayPhase::EveningBridgeCheck && (Post == EGuardPost::Bridge || Post == EGuardPost::Dorm);
+	if ((!bHoldsCheck || FVector::Dist2D(GetActorLocation(), Post == EGuardPost::Bridge ? BridgeCheckpoint : DormGateSpot) < 250.0) && TickWatch(DeltaSeconds))
+	{
+		return; // G-143
+	}
+
 	if (WaypointPauseTimer > 0.f)
 	{
 		WaypointPauseTimer -= DeltaSeconds;
@@ -1185,7 +1495,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 						return;
 					}
 				}
-				else if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !Prisoner->IsHandsUp())
+				else if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !Prisoner->IsHandsUp() && !IsGivenTime(Prisoner))
 				{
 					BeginFrisk(Prisoner);
 					return;
@@ -1196,7 +1506,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 			// G-130: sprint hearing (running nearby without crouching makes the guard turn and check!)
 			if (!bCrouched && Dist <= 750.f && AbsDZ <= 260.f && Prisoner->GetVelocity().Size2D() > 420.f)
 			{
-				if (!bIsAlerted && !FriskTarget.IsValid() && GetDownPhase() == 0 && (DirectedTravelTimer <= 0.f || bDirectedByNoise))
+				if (!bIsAlerted && !FriskTarget.IsValid() && !FollowTarget.IsValid() && GetDownPhase() == 0 && (DirectedTravelTimer <= 0.f || bDirectedByNoise))
 				{
 					DirectToLocation(PLoc, 4.f, PLoc, EGuardAct::Watch);
 					bDirectedByNoise = true;
@@ -1227,7 +1537,7 @@ void AAI_GuardPatrol::LookForPrisoners(float DeltaSeconds)
 
 		const bool bAlreadyFrisked = Prisoner->IsHandsUp();
 		if (Stash->SuspicionLevel >= FriskSuspicion && FriskCooldown <= 0.f && !bAlreadyFrisked
-			&& Dist < FriskNoticeDistance)
+			&& Dist < FriskNoticeDistance && !IsGivenTime(Prisoner))
 		{
 			BeginFrisk(Prisoner);
 			return;
@@ -1256,20 +1566,22 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 	}
 
 	UCOMP_PrisonerStash* Stash = Prisoner->GetStashComponent();
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
 	const bool bMyFrisk = FriskTarget == Prisoner;
-	if (bMyFrisk || Stash->SuspicionLevel >= BribeWorthSuspicion)
+	if (bMyFrisk || Stash->SuspicionLevel >= Rules.BribeFrom)
 	{
-		if (!Stash->SpendPersonalCoins(BribePrice))
+		const int32 Price = GetBribePrice(Prisoner);
+		if (!Stash->SpendPersonalCoins(Price))
 		{
-			Tell(Prisoner, TEXT("Gardiyan: Bos cep konusmaz. ($75 lazim)"), ENotifySeverity::Warning);
+			Tell(Prisoner, *FString::Printf(TEXT("Gardiyan: Bos cep konusmaz. ($%d lazim)"), Price), ENotifySeverity::Warning);
 			return;
 		}
-		Stash->ReduceSuspicion(30.f);
+		Stash->ReduceSuspicion(Rules.BribeRelief);
 		if (bMyFrisk)
 		{
 			EndFrisk(FriskCooldownSeconds);
 		}
-		Tell(Prisoner, TEXT("Gardiyan parayi cebe atti: Ben bir sey gormedim. (-%30 suphe)"), ENotifySeverity::Success);
+		Tell(Prisoner, *FString::Printf(TEXT("Gardiyan parayi cebe atti: Ben bir sey gormedim. (-%%%.0f suphe)"), Rules.BribeRelief), ENotifySeverity::Success);
 		return;
 	}
 
@@ -1288,6 +1600,20 @@ void AAI_GuardPatrol::Interact_Implementation(AController* Interactor)
 	}
 }
 
+int32 AAI_GuardPatrol::GetBribePrice(const ACH_Prisoner* Prisoner) const
+{
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	int32 Pieces = 0;
+	if (Prisoner && Prisoner->GetStashComponent() && FriskTarget == Prisoner)
+	{
+		for (const FInventoryItemData& Item : Prisoner->GetStashComponent()->SecretStash)
+		{
+			Pieces += FMath::Max(1, Item.Quantity);
+		}
+	}
+	return Rules.BribePrice + Rules.BribePerPiece * Pieces;
+}
+
 FText AAI_GuardPatrol::GetInteractPrompt_Implementation() const
 {
 	if (bIsAlerted)
@@ -1296,8 +1622,9 @@ FText AAI_GuardPatrol::GetInteractPrompt_Implementation() const
 	}
 	const APlayerController* LocalPlayer = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr;
 	const ACH_Prisoner* Prisoner = LocalPlayer ? Cast<ACH_Prisoner>(LocalPlayer->GetPawn()) : nullptr;
-	const bool bBribe = Prisoner && (Prisoner->IsHandsUp() || Prisoner->GetStashComponent()->SuspicionLevel >= BribeWorthSuspicion);
-	return FText::FromString(bBribe ? FString::Printf(TEXT("[E] Rusvet Ver ($%d)"), BribePrice) : TEXT("[E] Gardiyanla Konus"));
+	const FGuardRulesRow& Rules = FGuardRulesRow::Get();
+	const bool bBribe = Prisoner && (FriskTarget == Prisoner || Prisoner->GetStashComponent()->SuspicionLevel >= Rules.BribeFrom);
+	return FText::FromString(bBribe ? FString::Printf(TEXT("[E] Rusvet Ver ($%d, -%%%.0f Suphe)"), GetBribePrice(Prisoner), Rules.BribeRelief) : TEXT("[E] Gardiyanla Konus"));
 }
 
 bool AAI_GuardPatrol::CanTasePrisoner(const ACH_Prisoner* TargetPrisoner) const
@@ -1340,9 +1667,7 @@ bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 	}
 
 	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);
-	const FVector BaseTarget = TargetPrisoner->GetActorLocation();
-	const FVector TargetChest = BaseTarget + FVector(0.f, 0.f, 22.f);
-	const FVector TargetHead = BaseTarget + FVector(0.f, 0.f, 68.f);
+	const FVector TargetHead = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 68.f);
 	const FVector ToTarget = TargetHead - EyeLoc;
 	const float DistSq = ToTarget.SizeSquared();
 
@@ -1361,7 +1686,15 @@ bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 		return false;
 	}
 
+	return HasLineTo(TargetPrisoner);
+}
+
+bool AAI_GuardPatrol::HasLineTo(const ACH_Prisoner* TargetPrisoner) const
+{
 	// G-130: 2-point LoS (head OR chest) so low fences/crates/slopes don't make prisoners invisible
+	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);
+	const FVector TargetHead = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 68.f);
+	const FVector TargetChest = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 22.f);
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(GuardSightLoS), false);
 	Params.AddIgnoredActor(this);
 	auto HasClearLine = [&](const FVector& Point) -> bool

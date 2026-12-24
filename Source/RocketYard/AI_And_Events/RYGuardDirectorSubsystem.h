@@ -70,8 +70,13 @@ private:
 	void TickDayWatch(float DeltaSeconds);
 	void TickNightMenace(float DeltaSeconds);
 	void TickFuseHabit(float DeltaSeconds);
+	/** G-143: whoever is at 100 has a guard at his side */
+	void TickFollowers();
 
 	FTimerHandle DirectorTimerHandle;
+
+	/** G-143: once at 100, until it is down to FollowUntil (or the cell); one guard may hand him over to the next meanwhile. True: he was told */
+	TMap<TWeakObjectPtr<ACH_Prisoner>, bool> Followed;
 
 	UPROPERTY(Transient)
 	float MenaceGauge = 0.f;

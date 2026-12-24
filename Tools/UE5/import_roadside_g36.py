@@ -41,6 +41,7 @@ MESHES = {
     "SM_XRay_FuseBox": (A + "Security", NEAR, (-12, -23, -34, 16.5, 23, 74.5)),
     "SM_XRay_FuseLever": (A + "Security", NO_LOD, (6, -7, -1, 13.7, 7, 24.8)),
     "SM_GuardDropoffBox": (A + "Security", NEAR, (-36, -48, 0, 36.5, 48, 126)),
+    "SM_GuardDropoffFlap": (A + "Security", ((1.0, 1.0), (0.45, 0.30)), None),     # G-143: split off the box by split_dropoff_flap_g143.py
     "SM_QuotaBin": (A + "Props/Gameplay", NEAR, (-51, -76, -0.5, 51, 76, 200)),
     "SM_TradeCrate": (A + "Props/Gameplay", NEAR, (-49, -48.5, -0.5, 33, 48.5, 90)),
     "SM_BurnBarrel": (A + "DormIsland", NEAR, (-36, -36, 0, 36, 36, 127)),
