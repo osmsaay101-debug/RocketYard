@@ -3500,12 +3500,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     5. Haritaya yeni ışık eklenmez.
   - **Bitti sayılır:**
     - [ ] Derleme ve bütün `RocketYard.*` testleri geçiyor.
-    - [ ] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor.
-    - [ ] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net.
-    - [ ] Okeyde atılan taşlar tek yığında üst üste duruyor; soldan taş alma ve taş atma imleç yığının üstündeyken çalışıyor (ekransız test ve motor resmi).
-    - [ ] Üç oyunda da fare oynarken görüntü dönmüyor; imleç ıstakanın her yerine, bütün kartlara ve ortaya ulaşıyor (ekransız test).
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor (`docs/img/g128/masalar.jpg`; sekiz taburenin de çevresi boş).
+    - [x] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net: ıstakadaki taş %17, eldeki kart %33, masadaki kart %56 daha büyük (eski değerler eski kameradan hesaplandı).
+    - [x] Okeyde atılan taşlar tek yığında üst üste duruyor; soldan taş alma ve taş atma imleç yığının üstündeyken çalışıyor (`RocketYard.Okey.Table` ve motor resmi).
+    - [x] Üç oyunda da fare oynarken görüntü dönmüyor; imleç ıstakanın her yerine, bütün kartlara ve ortaya ulaşıyor (`RocketYard.Okey.Table`, `RocketYard.Pisti.Table`).
+    - [x] Kare süresi önce ve sonra ölçüldü: avludan 7,28 → 7,30 ms, koğuş kapısından 8,85 → 9,07 ms, tabureden 6,94 → 7,34 ms.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi, kullanıcı deneyecek. Testlerden yalnız `RocketYard.DormEvening` kalıyor; masalar kaldırılınca da aynı yerde kaldığı için buradan değil, G-132'de.
 
 - [ ] **G-129** Koğuş adası için etkileşimli yerleşim editörü — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-129-kogus-editoru
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Tools/DormEditor/`, yeni `Tools/UE5/dorm_layout_g129.py`, `Activities/DormFixture.cpp` ve `Activities/DormCanteen.*` (yerin tablodan okunması), `Content/Data/DT_DormLayout`.
@@ -3545,6 +3546,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest (`RocketYard.DormEvening`).
     - [ ] Oyunda denendi.
   - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
+
+- [ ] **G-132** Gündüz köprünün öbür tarafına gönderilen gardiyan oraya varmadan dönüyor
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormEveningTest.cpp`
+  - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Main'de G-130 birleştikten sonra `RocketYard.DormEvening` "by day he goes where he is sent" satırında kalıyor. Gardiyan x 9862'den x 6000'e gönderiliyor, x 6904'te geri dönüyor (beklenen: 6300'ün altı). Her koşuda aynı değer; avludaki masalar kaldırılınca da aynı.
+  - **Yapılacak:**
+    1. Yolu neyin kestiğini bul (`DirectedTravelTimer` 20 sn'de bitiyor; G-130'un görme, duyma ve bekleme değişiklikleri).
+    2. Gardiyan gönderildiği yere varsın ya da süre yola göre hesaplansın.
+  - **Bitti sayılır:**
+    - [ ] `RocketYard.DormEvening` geçiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
