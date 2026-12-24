@@ -3139,6 +3139,51 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-104** F10 menüsünü (oyun modu, hileler, işlemler) herkes açabilsin, yalnız host değil — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-104-menu-herkese
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/PC_PrisonerController_K2.*`, `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Tools/Tests/test_g13_admin_panel.py`, `test_g16_admin_rocket.py`, yeni `test_g104_menu_everyone.py`
+  - **Sorun (kullanıcı):** F10 menüsünü yalnız oyunu kuran açabiliyor. Misafire "sadece host açabilir" yazısı çıkıyor, sunucu da misafirin isteklerini geri çeviriyor.
+  - **Yapılacak:**
+    1. Oyundaki her oyuncu F10 ile menüyü açar; oyun modu, hileler ve işlemler onda da çalışır.
+    2. Sunucu kuralı: istek yalnız isteyenin kendi mahkûmuna uygulanır, art arda istekler süzülür, sonucu sunucu yazar.
+    3. "Zamanı durdur" tuşu misafirde de doğru hâli gösterir.
+    4. Konsoldaki `K2_*` deneme komutları host'ta kalır (F1-07).
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-105** Geliştirme tezgâhı x-ray binasının önünde; kotanın teslim edildiği yer baştan ve ayrıntılı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-105-tezgah-kota
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `WorkStations/ToolBench.*`, `WorkStations/DailyCave.*`, `WorkStations/QuotaDropoffActor.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Props/Gameplay`, `Tools/Blender`.
+  - **Sorun (kullanıcı):** "geliştirme tezgahını kotanın teslim edildiği xray binasının önüne koy. Kotanın teslim edildiği yeri de düzelt daha detaylı bir şeyler yap". Tezgâh mağaranın içinde. Kota yeri tek bir sandıktan ibaret.
+  - **Yapılacak:**
+    1. Geliştirme tezgâhı mağaradan kalkar, x-ray binasının önüne gelir; aletler yalnız orada gelişir, bunu sunucu da denetler.
+    2. Kota teslim yeri yeniden modellenir: dört ürünün (odun, taş, mısır, balık) yeri belli olan, ayrıntılı bir teslim yeri.
+    3. Yol, köprü kapısı ve tuktuk'un park yeri açık kalır; teslim ve tuktuk'tan boşaltma eskisi gibi çalışır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde tezgâh ve teslim yeri binanın önünde düzgün duruyor; havada ya da zemine gömülü parça yok.
+    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor, yanında geliştirilebiliyor.
+    - [ ] Kota tesliminin otomatik denemesi (`RocketYard.QuotaSurplus`) geçiyor.
+    - [ ] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-106-gardiyan-director
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PC_PrisonerController.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_FishingNet.cpp`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.cpp`, yeni `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.*`, yeni `Tools/Tests/test_g106_guard_director.py`.
+  - **Sorun / Amaç (kullanıcı):**
+    - Kaçak mal bulunduğunda açılan 2D "Gardiyana Ver / Cebe At" penceresi (`WBP_ChoicePrompt`) yapay; mal doğrudan cebe atılsın ve gardiyan yakınlığı/görüş açısına göre 3 kademeli tepki versin (uzakta 0 şüphe / tam görmedi ama yakında şüphe+üst araması / tam gördü suçüstü).
+    - Balıkçılık sadece balıkçılık iskelesi çevresinde yapılabilsin; madenin içinde de gardiyan devriye gezsin.
+    - Hafif Alien-tarzı yönetmen (`URYGuardDirectorSubsystem`): gündüz 4 iş alanına (tarla, orman, balıkçılık iskelesi, maden girişi) aralıklı gözetim; gece koğuş–köprü–ada yollarında Menace Gauge + 1.5 sn dur-dinle-yaklaş + sigorta sabote sayacı; gece koğuş iskelesi & gemiler %100 güvenli bölge.
+  - **Yapılacak:**
+    1. `AGM_PrisonIsland::IsOnDormPier` ve `IsNearFishingPier` bölge yardımcıları (`Map_Island_Main.umap`'e dokunmadan C++).
+    2. `COMP_PrisonerTools` ve `COMP_FishingNet` olta/ağ atımını balıkçılık iskelesi çevresiyle sınırla.
+    3. `OfferContrabandFind` 2D pencere açmak yerine direkt gizli zulaya ekleyip `URYGuardDirectorSubsystem::EvaluateContrabandPocket` çalıştırsın.
+    4. `ADailyCave` sunucuda 1 `EGuardPost::Mine` gardiyanı spawn etsin; `AAI_GuardPatrol` gece iskele güvenli bölgesi, 1.5 sn ses dinleme ve şüpheli yaklaşım desteği alsın.
+    5. `URYGuardDirectorSubsystem` gündüz iş alanı gözetimi, gece Menace Gauge ve sigorta kutusu sabote sayacını yönetsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme 0 hata ile geçiyor.
+    - [ ] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor.
+    - [ ] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
