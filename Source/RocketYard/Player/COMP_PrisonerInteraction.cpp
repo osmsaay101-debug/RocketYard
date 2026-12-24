@@ -883,6 +883,17 @@ void UCOMP_PrisonerInteraction::Server_TryInteract_Implementation(bool bHoldKey)
 	}
 }
 
+bool UCOMP_PrisonerInteraction::TakeWorkTurn(double Seconds)
+{
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (Now < NextWorkTurn)
+	{
+		return false;
+	}
+	NextWorkTurn = Now + Seconds;
+	return true;
+}
+
 void UCOMP_PrisonerInteraction::Multicast_PlayReachAnim_Implementation(ERYHandGesture Gesture, bool bLow)
 {
 	if (GetNetMode() == NM_DedicatedServer)

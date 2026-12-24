@@ -35,6 +35,9 @@ public:
 	UFUNCTION(NetMulticast, Unreliable)
 	void Multicast_PlayReachAnim(ERYHandGesture Gesture, bool bLow);
 
+	/** G-145, server: one piece of handwork per Seconds, whatever he does it on; false = too soon */
+	bool TakeWorkTurn(double Seconds);
+
 	/** The line the use key traces along (camera forward, InteractRange long). */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Interaction")
 	void GetInteractionTrace(FVector& OutStart, FVector& OutEnd) const;
@@ -234,6 +237,7 @@ protected:
 private:
 	ACH_Prisoner* Prisoner() const;
 	double NextShoveTime = 0.0;
+	double NextWorkTurn = 0.0;
 	double NextReachTime = 0.0;
 	/** G-55 owning client: his own hand goes to what he looks at, at once and whatever the server says */
 	void ReachLocally();
