@@ -3099,7 +3099,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yeniden üretme:** modeller `Tools/Blender/build_dancer_g100.py`, `build_dayi_g100.py`, `build_ship_club_g50.py`, bardaklar ve banknot `build_club_props_g100.py`, klipler `build_club_anims_g100.py`, sesler `generate_club_sounds_g100.py`; içe aktarma `Tools/UE5/import_club_g100.py`, `import_club_clips_sounds_g100.py`, `import_club_table_g100.py`. Gösterinin resimleri: `RocketYard.ClubStage` testi `-RenderOffScreen -RYClubPictures=<klasör>` ile.
   - Resim: `docs/img/g100/gemi.jpg`
 
-- [ ] **G-101** Haritadaki ışık sayısı sınırın üstünde: 22 ışık var, hedef 20'den az
+- [ ] **G-101** Haritadaki ışık sayısı sınırın üstünde: 22 ışık var, hedef 20'den az — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/Main/Map_Island_Main.umap`, `Tools/UE5/ships_g50.json`
   - **Sorun:** (2026-12-24, G-09 sırasında bulundu) `test_f7_07_lights` haritaya konmuş 22 ışık sayıyor. Koğuş adasının dört ışığı sonradan eklenmiş; `Dorm_Boat_Casino_Lamp_2` ise yeni kumar gemisinde hiç görünmüyor, eski güverteden kalma. Aynı anda çizilen ışık sayısı sınırın altında (en çok 19), oyunu yavaşlatmıyor.
   - **Yapılacak:**
@@ -3395,7 +3395,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan:** A: hücre kilidi kesilmiş gerçek kilitte, roket montajı tezgâhtaki cıvata, dikiş ve göstergede oynanıyor. B: maden zaten kayada oynanıyordu; açılmayan iki eski 2D pencere silindi. C: zar masada sallanıp atılıyor; pişti elde yelpazeyle, masanın üstünde. `UWBP_TaskScreen` tamamen silindi, yani 2D ekran açılamaz. Ekransız `RocketYard.HandGames`: kilit ve montaj iki tarafta da bitiyor.
   - Resim: `docs/img/g120/kilit.jpg`, `docs/img/g120/montaj.jpg`, `docs/img/g120/zar.jpg`
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). `[Esc]` ve şokla çıkış yalnız kodda duruyor, denenmedi. Madendeki parlayan çatlağın yeni resmi yok; yalnız oyun içinde çiziliyor.
-- [ ] **G-121** 16:10 ekranda kota paneli alet çubuğunun TAB yuvasıyla çakışıyor
+- [ ] **G-121** 16:10 ekranda kota paneli alet çubuğunun TAB yuvasıyla çakışıyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
   - **Sahip rolü:** Kişi 2 · **Boyut:** XS · **Dosyalar:** `UI/WBP_MainHUD_Hotbar.cpp`, `UI/WBP_MainHUD_Status.cpp`.
   - **Sorun:** G-114'ün ekran resimlerine bakarken görüldü: bütün ek alet yuvaları açıkken 16:10 oranında çubuğun ucu kota panelinin altına giriyor. G-114'ten önce de vardı.
   - **Yapılacak:** Dar ekranda çubuk ya da panel biraz küçülsün.
