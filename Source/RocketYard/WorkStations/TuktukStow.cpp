@@ -12,7 +12,7 @@ namespace TuktukStow
 	{
 		constexpr float NoModel = 1.e6f;
 		/** Of the footprint, and how deep (cm) */
-		constexpr float TipShare = 0.03f, StoneShare = 0.065f, TipsDeep = 3.5f;
+		constexpr float TipShare = 0.03f, StoneShare = 0.07f, TipsDeep = 3.5f;
 		/** Straw and corn give way: what lies on a basket stands this far above its middle */
 		constexpr float RimHigh = 38.5f, CollarHigh = 5.f;
 
@@ -423,7 +423,7 @@ namespace TuktukStow
 	bool FLoad::FindPlace(const FThing& Thing, const FVector2D* Aim, FPut& Out) const
 	{
 		// Every corner the walls and the pieces make, first judged by the highest thing below, the likeliest ones then let down for real
-		constexpr int32 Looked = 320, LetDown = 110;
+		constexpr int32 Looked = 320, LetDown = 110, Others = 160;
 		constexpr float CostOf[] = { 0.f, 14.f, 40.f, 70.f, 0.f };
 		auto Base = [&](const FShape& S, const FPut& P)
 		{
@@ -477,52 +477,67 @@ namespace TuktukStow
 			}
 		}
 		auto Better = [](const FTry& A, const FTry& B) { return A.Score < B.Score; };
+		float Best = MAX_flt;
+		auto Look = [&](TArrayView<FTry> Some)
+		{
+			for (FTry& Try : Some)
+			{
+				float Cost = 0.f;
+				Try.Score += Fits(Thing, Try.Put, Aim != nullptr, Cost) ? Cost : 100.f; // it may still come down further than it looks
+			}
+			std::sort(Some.GetData(), Some.GetData() + Some.Num(), Better);
+			int32 Done = 0;
+			for (const FTry& Try : Some)
+			{
+				if (Best < MAX_flt && (Try.Score > Best + 6.f || Done >= LetDown))
+				{
+					break;
+				}
+				FPut Put = Try.Put;
+				const FShape& S = *Thing.Way[Put.bTurned];
+				const float First = FirstTouch(Thing, Put);
+				Put.Z = First - TipsDeep;
+				if (Put.Z + S.Tall > Most || Base(S, Put) >= Best)
+				{
+					continue; // too high, or worse whatever else it has
+				}
+				++Done;
+				float Held = 0.f, Cost = 0.f;
+				Put.Z = First;
+				if (!Fits(Thing, Put, Aim != nullptr, Cost))
+				{
+					continue; // it already stands in another one, and it only comes down further
+				}
+				const EHold Hold = Land(Thing, Put, First, &Held);
+				if (Hold == EHold::None || Put.Z + S.Tall > Most || !Fits(Thing, Put, Aim != nullptr, Cost))
+				{
+					continue;
+				}
+				const float Score = Base(S, Put) + Cost + 6.f * (1.f - Held) + CostOf[static_cast<int32>(Hold)];
+				if (Score < Best)
+				{
+					Best = Score;
+					Out = Put;
+				}
+			}
+		};
+		const int32 First = FMath::Min(Looked, Tries.Num());
 		if (Tries.Num() > Looked)
 		{
 			std::nth_element(Tries.GetData(), Tries.GetData() + Looked, Tries.GetData() + Tries.Num(), Better);
-			Tries.SetNum(Looked, EAllowShrinking::No);
 		}
-		for (FTry& Try : Tries)
+		Look(TArrayView<FTry>(Tries.GetData(), First));
+		if (const int32 Left = Tries.Num() - First; Best == MAX_flt && Left > 0)
 		{
-			float Cost = 0.f;
-			Try.Score += Fits(Thing, Try.Put, Aim != nullptr, Cost) ? Cost : 100.f; // it may still come down further than it looks
+			// Nothing among the likeliest ones, or nothing near where he aims: the lowest of all the others
+			FTry* From = Tries.GetData() + First;
+			const int32 More = FMath::Min(Others, Left);
+			if (Left > More)
+			{
+				std::nth_element(From, From + More, From + Left, [](const FTry& A, const FTry& B) { return A.Put.Z < B.Put.Z; });
+			}
+			Look(TArrayView<FTry>(From, More));
 		}
-		std::sort(Tries.GetData(), Tries.GetData() + Tries.Num(), Better);
-		float Best = MAX_flt;
-		int32 Done = 0;
-		for (const FTry& Try : Tries)
-		{
-			if (Best < MAX_flt && (Try.Score > Best + 6.f || Done >= LetDown))
-			{
-				break;
-			}
-			FPut Put = Try.Put;
-			const FShape& S = *Thing.Way[Put.bTurned];
-			const float First = FirstTouch(Thing, Put);
-			Put.Z = First - TipsDeep;
-			if (Put.Z + S.Tall > Most || Base(S, Put) >= Best)
-			{
-				continue; // too high, or worse whatever else it has
-			}
-			++Done;
-			float Held = 0.f, Cost = 0.f;
-			Put.Z = First;
-			if (!Fits(Thing, Put, Aim != nullptr, Cost))
-			{
-				continue; // it already stands in another one, and it only comes down further
-			}
-			const EHold Hold = Land(Thing, Put, First, &Held);
-			if (Hold == EHold::None || Put.Z + S.Tall > Most || !Fits(Thing, Put, Aim != nullptr, Cost))
-			{
-				continue;
-			}
-			const float Score = Base(S, Put) + Cost + 6.f * (1.f - Held) + CostOf[static_cast<int32>(Hold)];
-			if (Score < Best)
-			{
-				Best = Score;
-				Out = Put;
-			}
-		}
-		return Best < MAX_flt || (Aim && FindPlace(Thing, nullptr, Out)); // nothing near it: anywhere
+		return Best < MAX_flt;
 	}
 }

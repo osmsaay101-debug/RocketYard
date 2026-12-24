@@ -128,22 +128,78 @@ void ATuktuk::Restack()
 	}
 	TArray<FLying> Lying;
 	LyingOn(this, nullptr, Lying);
-	TuktukStow::FLoad Load;
-	for (FLying& One : Lying)
+	auto TooHigh = [](const FLying& One, const TuktukStow::FPut& Put)
 	{
-		const TuktukStow::FPut Was = One.Put;
-		if (Load.Drop(One.Thing, One.Put) == TuktukStow::EHold::None)
+		return Put.Z + One.Thing.Way[Put.bTurned]->Tall > TuktukStow::Most;
+	};
+	TArray<TuktukStow::FPut> Was;
+	TArray<int32> Moved;
+	TuktukStow::FLoad Load;
+	for (int32 i = 0; i < Lying.Num(); ++i)
+	{
+		// What still lies well stays, or comes straight down
+		FLying& One = Lying[i];
+		Was.Add(One.Put);
+		if (Load.Drop(One.Thing, One.Put) != TuktukStow::EHold::None && !TooHigh(One, One.Put))
 		{
-			// What held it is gone: the nearest place where it lies well
-			const FTransform Here = TuktukStow::ToBed(One.Thing, Was);
-			const FVector2D Aim(Here.GetLocation());
-			TuktukStow::FPut Other;
-			One.Put = Load.FindPlace(One.Thing, &Aim, Other) ? Other : One.Put;
+			Load.Add(One.Thing, One.Put);
+		}
+		else
+		{
+			One.Put = Was[i];
+			Moved.Add(i);
+		}
+	}
+	bool bAll = true;
+	for (const int32 i : Moved)
+	{
+		// What held it is gone: the nearest place where it lies well. After all the others, so that nothing slips in below them
+		FLying& One = Lying[i];
+		const FVector2D Aim(TuktukStow::ToBed(One.Thing, One.Put).GetLocation());
+		TuktukStow::FPut Other;
+		if (Load.FindPlace(One.Thing, &Aim, Other))
+		{
+			One.Put = Other;
+		}
+		else
+		{
+			bAll = false;
+			Load.Drop(One.Thing, One.Put);
 		}
 		Load.Add(One.Thing, One.Put);
-		if (Was.X != One.Put.X || Was.Y != One.Put.Y || Was.bTurned != One.Put.bTurned || FMath::Abs(Was.Z - One.Put.Z) > 0.3f)
+	}
+	if (!bAll)
+	{
+		// One found no place: all of them once more, the big ones first
+		TArray<int32> Order;
+		for (int32 i = 0; i < Lying.Num(); ++i)
 		{
-			One.Piece->StowAt(Bed, TuktukStow::ToBed(One.Thing, One.Put));
+			Order.Add(i);
+		}
+		Order.StableSort([&](int32 A, int32 B) { return Lying[A].Thing.Way[0]->Low.Num() > Lying[B].Thing.Way[0]->Low.Num(); });
+		TuktukStow::FLoad Anew;
+		TArray<TuktukStow::FPut> Puts;
+		Puts.SetNum(Lying.Num());
+		bAll = true;
+		for (const int32 i : Order)
+		{
+			bAll = bAll && Anew.FindPlace(Lying[i].Thing, nullptr, Puts[i]);
+			if (bAll)
+			{
+				Anew.Add(Lying[i].Thing, Puts[i]);
+			}
+		}
+		for (int32 i = 0; bAll && i < Lying.Num(); ++i)
+		{
+			Lying[i].Put = Puts[i];
+		}
+	}
+	for (int32 i = 0; i < Lying.Num(); ++i)
+	{
+		const TuktukStow::FPut& Put = Lying[i].Put;
+		if (Was[i].X != Put.X || Was[i].Y != Put.Y || Was[i].bTurned != Put.bTurned || FMath::Abs(Was[i].Z - Put.Z) > 0.3f)
+		{
+			Lying[i].Piece->StowAt(Bed, TuktukStow::ToBed(Lying[i].Thing, Put));
 		}
 	}
 }

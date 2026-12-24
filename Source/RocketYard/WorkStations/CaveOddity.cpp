@@ -471,7 +471,8 @@ void ACaveOddity::ShowMesh(UStaticMesh* Mesh)
 			const FBox Lies = Box.TransformBy(FTransform(Info.MeshTurn));
 			// G-102: the bar goes through its origin. The middle of the turned box lies 4 cm beside it: the support hung in the air
 			const FVector Along = Info.Size.X >= Info.Size.Y ? FVector(Lies.GetCenter().X, 0.0, 0.0) : FVector(0.0, Lies.GetCenter().Y, 0.0);
-			VisualRest = FTransform(Info.MeshTurn, bSlanted ? -Along * Fit
+			const bool bDiagonal = !FMath::IsNearlyZero(FMath::Fmod(Info.MeshTurn.Pitch, 90.0)); // what only stands on its end (the net of G-103) is centred as before
+			VisualRest = FTransform(Info.MeshTurn, bSlanted ? (bDiagonal ? -Along : -Lies.GetCenter()) * Fit
 				: FVector(-Lies.GetCenter().X, -Lies.GetCenter().Y, -Lies.Min.Z) * Fit - FVector(0.0, 0.0, HalfSize().Z), FVector(Fit));
 		}
 		else

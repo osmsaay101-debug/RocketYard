@@ -294,7 +294,8 @@ bool FRYTuktukBedTest::RunTest(const FString& Parameters)
 		{
 			Yard.Load(FCString::Strcmp(Load, TEXT("Mixed")) == 0 ? Kinds[Rand.RandHelper(UE_ARRAY_COUNT(Kinds))] : Load);
 		}
-		float WorstAfter = 0.f;
+		float WorstAfter = 0.f, HighAfter = 0.f;
+		double SlowestFrames = 0.0;
 		int32 BadAfter = 0, Taken = 0;
 		for (; Yard.On().Num() > 3; ++Taken)
 		{
@@ -305,12 +306,16 @@ bool FRYTuktukBedTest::RunTest(const FString& Parameters)
 			{
 				Yard.Write(*(FString(Load) + TEXT("Taken")));
 			}
+			const double From = FPlatformTime::Seconds();
 			Yard.Wait(0.05f); // three frames
+			SlowestFrames = FMath::Max(SlowestFrames, (FPlatformTime::Seconds() - From) * 1000.0);
 			WorstAfter = FMath::Max(WorstAfter, Yard.Hanging(Bad, High));
 			BadAfter += Bad;
+			HighAfter = FMath::Max(HighAfter, High);
 		}
-		AddInfo(FString::Printf(TEXT("%s: %d taken from below one by one; 0.05 s later the rest hangs %.2f cm at most, %d lie badly"), Load, Taken, WorstAfter, BadAfter));
+		AddInfo(FString::Printf(TEXT("%s: %d taken from below one by one; 0.05 s later the rest hangs %.2f cm at most, %d lie badly, never higher than %.0f cm; the three frames with the new stowing took %.1f ms at worst"), Load, Taken, WorstAfter, BadAfter, HighAfter, SlowestFrames));
 		TestTrue(TEXT("what lay on it has come down"), WorstAfter < 0.6f && BadAfter == 0);
+		TestTrue(TEXT("and nothing has climbed"), HighAfter <= TuktukStow::Most + 0.1f);
 	}
 	Yard.Ground->SetActorRotation(FRotator::ZeroRotator);
 	Yard.Tuktuk->DebugPut(FVector(0.0, 0.0, 20.0), 0.f);
