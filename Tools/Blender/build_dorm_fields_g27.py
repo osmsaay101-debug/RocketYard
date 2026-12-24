@@ -368,7 +368,7 @@ def tile_rubber():
 # ---------------------------------------------------------------------------------------------------------------------
 MASK = 2048
 # G-129: the two sizes come from the layout editor. Worn spots, puddles and cracks were drawn for 13 x 21 and 13 x 11 m and spread with the field (PK, CK)
-LAYOUT = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "DormEditor", "layout.json"), encoding="utf-8"))
+LAYOUT = json.load(open(os.environ.get("RY_DORM_LAYOUT") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "DormEditor", "layout.json"), encoding="utf-8"))
 PITCH, COURT = [(LAYOUT[k]["w"] / 100.0, LAYOUT[k]["l"] / 100.0) for k in ("football", "basketball")]
 GYM = (5.4, 10.4)
 PK, CK = (PITCH[0] / 13.0, PITCH[1] / 21.0), (COURT[0] / 13.0, COURT[1] / 11.0)

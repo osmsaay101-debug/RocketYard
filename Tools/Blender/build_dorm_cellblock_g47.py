@@ -434,7 +434,7 @@ CRAWL, HOLE = (-0.56, 0.56, 0.0, 1.20), (-0.80, 0.80, 0.0, 1.30)
 BRICK_L, BRICK_H = 1.5 / 7, 0.075                                                               # as in the picture T_DormB_Brick
 
 # G-129: the layout editor slides the hole along the wall, by whole bricks so that the courses still meet; +-4 stays between the bars of the corridor
-BRICKS = json.load(open(os.path.join(ROOT, "Tools", "DormEditor", "layout.json"), encoding="utf-8"))["dormHole"]["bricks"]
+BRICKS = json.load(open(os.environ.get("RY_DORM_LAYOUT") or os.path.join(ROOT, "Tools", "DormEditor", "layout.json"), encoding="utf-8"))["dormHole"]["bricks"]
 OFF = max(-4, min(4, BRICKS)) * BRICK_L
 PILE = -1 if OFF > 0 else 1                                                                      # the loose bricks lie on the side away from the riser pipes
 shifted = lambda h: (h[0] + OFF, h[1] + OFF, *h[2:])

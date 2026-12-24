@@ -49,7 +49,9 @@ def say(m):
 
 
 def read(name):
-    with open(os.path.join(EDITOR, name), encoding="utf-8") as f:
+    """RY_DORM_LAYOUT: another layout than the saved one, for a trial"""
+    path = name == "layout.json" and os.environ.get("RY_DORM_LAYOUT") or os.path.join(EDITOR, name)
+    with open(path, encoding="utf-8") as f:
         return json.load(f)
 
 
@@ -121,7 +123,7 @@ class Yard:
         side = lambda a: ground.get_actor_transform().inverse_transform_location(a.get_actor_location())       # in the pitch's own axes, however it stands
         goals = sorted(self.named("SM_Dorm_Goal"), key=lambda a: side(a).y)
         for a, s in zip(goals, (-1, 1)):
-            foot.append((a, lambda q, s=s: (0, half(q, s, "l") - 25 * s)))
+            foot.append((a, lambda q, s=s, x=round(side(a).x, 1): (x, half(q, s, "l") - 25 * s)))      # one goal stands a little off the middle
         flags = self.named("SM_Dorm_CornerFlag")
         for a in flags:
             p = side(a)

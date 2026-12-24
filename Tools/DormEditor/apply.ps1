@@ -27,7 +27,8 @@ try {
     if (-not $Unreal) { Stop-With "Uygulanmadı: Unreal $Version bulunamadı." }
 
     # lines, ground and the hole in the building are part of the models: made anew only when their numbers changed
-    $Lay = Get-Content (Join-Path $PSScriptRoot 'layout.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+    $File = if ($env:RY_DORM_LAYOUT) { $env:RY_DORM_LAYOUT } else { Join-Path $PSScriptRoot 'layout.json' }
+    $Lay = Get-Content $File -Raw -Encoding UTF8 | ConvertFrom-Json
     $Built = Get-Content (Join-Path $PSScriptRoot 'built.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $Size = '{0}x{1} {2}x{3}' -f $Lay.football.w, $Lay.football.l, $Lay.basketball.w, $Lay.basketball.l
     $Import = @()
