@@ -12,6 +12,7 @@ Same kit and material slots as the ships, real size (scale 1), pivots exact. Bui
   SM_Casino_WheelFlap       origin = hinge, hangs down, swings round X
   SM_Casino_RouletteRotor   origin at the height of the felt, turns round Z; pocket k at yaw k * 360 / 37
   SM_Casino_Ball, _Chip_5.._100 (origin in the middle of the underside), _Dolly
+  SM_Casino_Die, _DieHouse  5 cm, origin in the middle; in Unreal +Z 1, +X 2, +Y 3, -Y 4, -X 5, -Z 6 (DiceDealer.cpp: FaceNormals)
 CasinoGames.json: where they belong in the machine's own Unreal space (cm; origin on the floor at its back or the croupier's feet, +X = the way it looks).
 """
 import os
@@ -34,14 +35,14 @@ POCKET = dict(r0=17.0, r1=21.0, z=1.2)
 
 class Part(ShipKit):
     """A small thing: the occlusion is measured on it alone and ten times as big (the kit's distances are those of a ship)."""
-    true_sides, wood, bare = True, 0.08, False                       # wood: size of its picture; bare: without occlusion
+    true_sides, wood, cloth, bare = True, 0.08, 6.0, False           # wood, cloth: size of the picture; bare: without occlusion
 
     def grain(self):
         """The pictures are made for walls: cloth gets so fine that it looks like enamel or paper, wood so wide that it looks like lacquer."""
         g = {}
         for f, sl in zip(self.f, self.slot):
             for i in f:
-                g[i] = {FABRIC: 6.0, VARNISH: self.wood}.get(SLOTS[sl], 1.0)
+                g[i] = {FABRIC: self.cloth, VARNISH: self.wood}.get(SLOTS[sl], 1.0)
         self.uv = [(u * g.get(i, 1.0), v * g.get(i, 1.0)) for i, (u, v) in enumerate(self.uv)]
 
     def occlude(self, others=(), rays=20, reach=1.4):
@@ -332,8 +333,33 @@ def chip(k, value):
     flat_text(k, str(value), 0.0205, w * (h + 0.0002), (0, 1, 0), (-1, 0, 0), w, FABRIC, main if value != 100 else shade(main, 0.7), 0.0004, 2, 0.0225)
 
 
+PIPS = {1: ((0, 0),), 2: ((-1, -1), (1, 1)), 3: ((-1, -1), (0, 0), (1, 1)), 4: ((-1, -1), (1, -1), (-1, 1), (1, 1)), 5: ((-1, -1), (1, -1), (0, 0), (-1, 1), (1, 1)),
+        6: ((-1, -1), (1, -1), (-1, 0), (1, 0), (-1, 1), (1, 1))}
+
+
+def die(k, body, pip):
+    """A cube with round edges, about 800 triangles; opposite faces add up to 7."""
+    k.bare, k.cloth = True, 0.02                                     # no weave on it
+    h, r = 0.025, 0.0062
+    q = [math.tan(math.radians(a)) * r + h - r for a in (0, 15, 30, 45)]
+    line = [-c for c in reversed(q)] + q
+    for face, n in ((1, V((0, 0, 1))), (2, V((1, 0, 0))), (3, V((0, -1, 0))), (4, V((0, 1, 0))), (5, V((-1, 0, 0))), (6, V((0, 0, -1)))):
+        u = V((1, 0, 0)) if abs(n.z) > 0.5 else V((0, 0, 1))
+        v = n.cross(u)
+
+        def skin(x, y):
+            p = n * h + u * x + v * y
+            c = V([max(r - h, min(h - r, a)) for a in p])
+            return c + (p - c).normalized() * r
+        k.sheet_of([[skin(x, y) for x in line] for y in line], FABRIC, body, outward=V((0, 0, 0)))
+        for x, y in PIPS[face]:
+            c = n * (h + 0.00015) + u * x * 0.0125 + v * y * 0.0125
+            big = 0.0062 if face == 1 else 0.0046
+            k.poly([c + (u * math.cos(2 * PI * i / 14) + v * math.sin(2 * PI * i / 14)) * big for i in range(14)], FABRIC, pip, n)
+
+
 PARTS = {"SlotReel": slot_reel, "SlotLever": slot_lever, "SlotSiren": slot_siren, "WheelRotor": wheel_rotor, "WheelFlap": wheel_flap, "RouletteRotor": roulette_rotor, "Ball": ball,
-         "Dolly": dolly, **{"Chip_%d" % v: (lambda k, v=v: chip(k, v)) for v in CHIPS}}
+         "Dolly": dolly, "Die": lambda k: die(k, lin("#F6EBD0", 1.2), lin("#1A1512")), "DieHouse": lambda k: die(k, lin("#B3161C", 1.2), lin("#FBF4E2", 1.2)), **{"Chip_%d" % v: (lambda k, v=v: chip(k, v)) for v in CHIPS}}
 
 
 def places():

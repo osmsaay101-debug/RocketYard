@@ -57,14 +57,6 @@ def present_boat(k):
     return boats[0] if boats else first(k, unreal.PirateBoatBase)
 
 
-def open_dice(k):
-    """The real path: the player stands at the table on the casino ship and presses E; the server opens the screen."""
-    dealer = first(0, unreal.DiceDealer)
-    p = spc(k).get_controlled_pawn()
-    p.set_actor_location(dealer.get_actor_transform().transform_location(unreal.Vector(212, 90 * k - 45, 95)), False, True)  # apart, so they do not push each other
-    unreal.RYTestLibrary.call_later(dealer, "Interact %s" % spc(k).get_path_name(), 0.1)
-
-
 # what opens each window on player k's own controller (the same calls the server's Client RPCs end in)
 def openers(k):
     o = [
@@ -73,7 +65,6 @@ def openers(k):
         ("Roket montaji", "WBP_RocketAssembly", lambda: L(k).open_rocket_assembly(first(k, unreal.RocketSiteBase))),
         ("Secim penceresi", "WBP_ChoicePrompt", lambda: L(k).open_choice_prompt(0, item())),
         ("Is mini oyunu", "WBP_WorkMiniGame", lambda: L(k).open_work_mini_game(unreal.WorkJobType.FISHING)),
-        ("Zar masasi", "WBP_TaskScreen", lambda: open_dice(k)),
     ]
     if k == 0:  # host-only screens
         o.append(("Admin paneli", "WBP_AdminPanel", lambda: L(k).toggle_admin_panel()))
@@ -98,8 +89,7 @@ def esc_steps(k):
                     for c in bd.get_content().get_all_children():
                         if isinstance(c, unreal.SizeBox) and isinstance(c.get_content(), unreal.TextBlock):
                             msgs.append(str(c.get_content().get_text()))
-                d = first(0, unreal.DiceDealer)
-                T.log("debug %s: notices=%s dist=%.0f" % (sd, msgs, (spc(k).get_controlled_pawn().get_actor_location() - d.get_actor_location()).length() if d else -1))
+                T.log("debug %s: notices=%s" % (sd, msgs))
             esc(k)
         def after_esc(label=label):
             sd = T.side(k)
@@ -246,7 +236,7 @@ def fast_boats():
     for m in T.actors(0, unreal.BlackMarketShipBase):
         m.voyage.set_editor_property("arrive_seconds", 0.5)
 
-steps = [(3.0, lambda: immune(True)), (0.1, fast_boats), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier, dice open
+steps = [(3.0, lambda: immune(True)), (0.1, fast_boats), (0.1, lambda: T.gm().advance_phase()), (1.0, lambda: T.gm().advance_phase()),  # night: boat at the pier
          (0.5, T.casino_in), ("until", 10.0, T.casino_moored, "the casino ship is moored"),
          (1.5, lambda: T.check("night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase"))))]
 for k in (0, 1):

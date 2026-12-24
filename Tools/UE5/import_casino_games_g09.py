@@ -1,9 +1,9 @@
 """
 G-09: the casino ship with its playable games.
 
-  parts    SM_Casino_* (build_casino_games_g09.py) -> /Game/Art/Ships/Casino: the ships' materials, far versions, no collision
+  parts    SM_Casino_* (build_casino_games_g09.py) -> /Game/Art/Ships/Casino: the ships' materials, far versions, no collision; dice: only the dice
   ship     SM_Boat_Casino and SM_Boat_Casino_Games over the old assets, with their collision boxes (the map is not touched)
-  table    DT_ShipFits (all rows are written again; row "Casino" has four croupiers now: dice, dice, blackjack, roulette)
+  table    DT_ShipFits (all rows are written again; row "Casino" has three croupiers: dice, blackjack, roulette)
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_casino_games_g09.py parts ship table"
 
@@ -39,9 +39,11 @@ def allow_instances(mesh):
             ships.log("%s may be used by instances now: %s" % (base.get_name(), MEL.has_material_usage(base, use)))
 
 
-def do_parts():
+def do_parts(only="SM_Casino_"):
     sm = old.subsystem()
     for n in json.load(open(ships.SRC + "CasinoGames.json", encoding="utf8"))["culls"]:
+        if not n.startswith(only):
+            continue
         path = DEST + "/" + n
         if EAL.does_asset_exist(path):                       # the old slots and far versions would stay
             was = unreal.load_asset(path)
@@ -70,6 +72,6 @@ def do_parts():
 
 
 if __name__ == "__main__":
-    steps = {"parts": do_parts, "ship": lambda: ships.do_mesh(["Casino"]), "table": lambda: ships.do_table([])}
-    for w in sys.argv[1:] or list(steps):
+    steps = {"parts": do_parts, "dice": lambda: do_parts("SM_Casino_Die"), "ship": lambda: ships.do_mesh(["Casino"]), "table": lambda: ships.do_table([])}
+    for w in sys.argv[1:] or ["parts", "ship", "table"]:
         steps[w]()

@@ -9,7 +9,7 @@ G-08: the deck of cards into /Game/Art/Props/Cards and its sounds into /Game/Aud
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat mesh snd]"
 
-A material that is there already only gets the new code. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
+A material that is there already only gets the new code and SPECULAR. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
 """
 import glob
 import os
@@ -59,13 +59,14 @@ return (Cell + clamp(UV, 0.003, 0.997)) / float2(14, 4);
 """
 LOOK = """
 float Lum = dot(Pic, float3(0.3, 0.59, 0.11));
-Rough = lerp(0.50, 0.61, saturate(Lum * 1.25));                                  // the print shines a little more than the worn paper
+Rough = lerp(0.82, 0.87, saturate(Lum * 1.25));                                  // G-117: matt, a lamp close above leaves no white spot on a rank
 float2 Cm = min(UV, 1 - UV) * float2(7.5, 10.7);                                 // from the edge of the card
 float H = saturate(Highlight);
-float Rim = Vc.g > 0.5 ? 1 : 1 - smoothstep(0.06, 0.46, min(Cm.x, Cm.y));
-Glow = H * (Warm * Rim * RimGlow + Pic * float3(1.0, 0.80, 0.55) * FaceGlow);
-return lerp(Pic * Brightness, Pic * lerp(1, Warm, Rim * 0.9), H);               // the card he points at: full light and a warm golden rim
+float Rim = Vc.g > 0.5 ? 1 : 1 - smoothstep(0.05, 0.24, min(Cm.x, Cm.y));
+Glow = H * Warm * Rim * min(RimGlow, 0.2);                                       // the card he points at: a thin warm edge, its face stays paper
+return Pic * Brightness * lerp(1, Warm * 1.6, Rim * H);
 """
+SPECULAR = 0.12
 
 
 def material():
@@ -76,6 +77,7 @@ def material():
         pic = [n for n in MEL.get_inputs_for_material_expression(m, look) if isinstance(n, unreal.MaterialExpressionTextureSample)][0]
         look.set_editor_property("code", LOOK.strip())
         MEL.get_inputs_for_material_expression(m, pic)[0].set_editor_property("code", ATLAS_UV.strip())
+        MEL.get_material_property_input_node(m, P.MP_SPECULAR).set_editor_property("default_value", SPECULAR)
         MEL.recompile_material(m)
         EAL.save_asset(path, only_if_is_dirty=False)
         log("M_PlayingCard: new code")
@@ -116,11 +118,11 @@ def material():
     at = custom(ATLAS_UV, 2, (), ("UV", uv, ""), ("Vc", vc, ""), ("Id", data(0, "CardId", 52.0), ""))
     pic = node("TextureSample", ("UVs", at, ""), texture=unreal.load_asset(DEST + "/T_PlayingCards"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     look = custom(LOOK, 3, (("Rough", 1), ("Glow", 3)), ("Pic", pic, "RGB"), ("UV", uv, ""), ("Vc", vc, ""), ("Highlight", data(1, "Highlight", 0.0), ""),
-                  ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 1.0), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
+                  ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 0.2), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
                   ("Brightness", par("Brightness", 0.6), ""))
     # the same on the screen by day and by night
     glow = node("EyeAdaptationInverse", ("LightValueInput", look, "Glow"))
-    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", 0.2), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
+    for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", SPECULAR), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):
         assert MEL.connect_material_property(n, out, getattr(P, "MP_" + prop)), prop
     MEL.layout_material_expressions(m)
     MEL.recompile_material(m)
