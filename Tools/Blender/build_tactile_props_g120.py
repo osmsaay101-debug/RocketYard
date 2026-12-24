@@ -367,10 +367,10 @@ def frame(s, strokes, danger):
         for z in (88.0, 137.0):
             s.spin([(1.5, 0), (1.5, 0.25), (0.95, 0.3), (0.85, 0.75), (0, 0.9)], "tr_iron", GAUGE[1] + y, z, x=2.0, segs=14)
     s.density = 1.25
-    # a low rim: the shadow of a deep one would lie over the green band and the red end
+    # a low rim, and a narrow last ring on the dial: the smooth edge would shade the green band and the red end otherwise
     s.spin([(12.6, -3.6), (12.6, 0.1), (12.2, 0.5), (11.4, 0.5), (11.0, 0.25), (10.9, 0.0)], "tr_brass", DIAL[1], DIAL[2], x=DIAL[0] - 0.05, segs=56)
     s.density = 1.9
-    s.spin([(0, -0.3), (10.95, -0.3), (10.95, 0), (5.0, 0), (0, 0)], "tr_dial", DIAL[1], DIAL[2], x=DIAL[0] - 0.05, segs=56)
+    s.spin([(0, -0.3), (11.2, -0.3), (11.2, 0), (11.0, 0), (5.0, 0), (0, 0)], "tr_dial", DIAL[1], DIAL[2], x=DIAL[0] - 0.05, segs=56)
     s.density = 0.9
     for k in range(4):
         a = PI / 4 + PI / 2 * k
