@@ -3575,6 +3575,52 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:** Koşudan koşuya değişen şeyi bul; testte ise testi sabitle, oyunda ise düzelt.
   - **Bitti sayılır:**
     - [ ] Test üst üste on kez geçiyor.
+- [ ] **G-134** Mısır tarlasındaki kulübe: kapılar havada duruyor, içi çok karanlık — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Blender/build_workzones_g35_farm.py`, `Tools/UE5/import_workzones_g35.py`, `Content/Art/WorkZones` (`SM_Farm_Shed` ve kaplaması). `Map_Island_Main` değişmez.
+  - **Sorun:** (2026-12-25, kullanıcı) "mısır tarlasının başındaki kulübenin kapıları buglu duruyo düzelt. içi çok karanlık kulübenin düzelt. yanları açık olabilir gerekirse." Kapıların menteşesi duvardan 65 cm uzakta, havada; kapılar girişi daraltıyor.
+  - **Yapılacak:**
+    1. Kapılar kasadaki menteşeye bağlansın, ardına kadar açık dursun, girişi daraltmasın.
+    2. Yan duvarların üstü açılsın, içerisi gündüz aydınlık olsun. Yeni ışık eklenmez.
+    3. Sepet sırası, tezgâh ve aletler yerinde kalsın; çarpışma yeni şekle uysun.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde kapılar kasaya bağlı; havada ya da gömülü parça yok.
+    - [ ] Motor resminde içerisi öncekinden belirgin aydınlık.
+    - [ ] Oyunda denendi.
+- [ ] **G-135** Tuktuk küçük çalılara çarpmasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/Tuktuk.*`
+  - **Sorun:** (2026-12-25, kullanıcı) "tuktuk küçük çalılara çarpıyo onu düzelt". Adadaki 37 çalı (`SM_Nature_Bush`) duvar gibi durduruyor; öbür küçük bitkilerin çarpışması yok.
+  - **Yapılacak:** Tuktuk çalıların içinden geçsin, üstlerine tırmanmasın. Ağaç, kaya ve çit durdurmaya devam etsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (sürücü host ve misafir).
+- [ ] **G-136** Deniz altı masmavi görünsün, en fazla 2 karakter boyu inilebilsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Environment/` (yeni su altı görünümü), `Player/RYPrisonerMovementComponent.*`, `Content/Art/VFX`, yeni G-136 betiği. `Map_Island_Main` değişmez.
+  - **Sorun:** (2026-12-25, kullanıcı) "denizin altına girince masmavi gözükmesi lazım adanın çıplak hali gözüküyo onu düzelt. ve max 2 karakter boyu falan inilebilsin suyun altına dahası olmasın."
+  - **Yapılacak:**
+    1. Kamera su altındayken uzak her şey maviye karışsın; adanın altı ve gökyüzü görünmesin. Gece daha koyu olsun.
+    2. Yüzeyden en fazla 2 karakter boyu (yaklaşık 3,6 m) inilebilsin; sunucu ve istemci aynı hesabı yapsın.
+    3. Maden, mağara ve gemiler etkilenmesin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde su altı mavi; adanın altı ve gökyüzü görünmüyor.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-137** Hücre kilidinde ekran flaşı kalksın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Activities/SolitaryLockView.*`
+  - **Sorun:** (2026-12-25, kullanıcı) "kilit açma kısmında flash yiyoz o olmasın tutturunca minik bi animasyon yeter". Her pimde ve her hatada kilidin içinde parlak bir ışık çakıyor.
+  - **Yapılacak:** Işık çakması kalksın. Tutturunca yalnız o pim yerine otururken küçük bir hareket yapsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Kilit ekranında hiçbir olay ışık çakmıyor (kodda).
+    - [ ] Oyunda denendi.
+- [ ] **G-138** Koğuşun önündeki tente "koğuş içi" sayılmasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.cpp`, `Core/DormLayout.*`
+  - **Sorun:** (2026-12-25, kullanıcı) "koğuşun kapısının üstündeki tentenin altına gelince koğuş içinde sayıyo gardiyan kovalamıyo koğuşun içine girince kovalamasın sadece". G-129 ile koğuş 5,4 m kaydı, "içerisi" sayılan alan eski yerinde kaldı: avlunun bir kısmı içerisi, koğuşun bir kısmı dışarısı sayılıyor.
+  - **Yapılacak:** "İçerisi" koğuşun kendi duvarlarından hesaplansın ve koğuşla birlikte taşınsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Tente altı ve avlu dışarısı, bütün hücreler ve koridor içerisi sayılıyor (haritada ölçüldü).
+    - [ ] Oyunda denendi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
