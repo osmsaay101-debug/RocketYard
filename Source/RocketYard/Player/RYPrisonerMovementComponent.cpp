@@ -101,6 +101,25 @@ bool URYPrisonerMovementComponent::DoJump(bool bReplayingMoves, float DeltaTime)
 	return true;
 }
 
+void URYPrisonerMovementComponent::CalcVelocity(float DeltaTime, float Friction, bool bFluid, float BrakingDeceleration)
+{
+	Super::CalcVelocity(DeltaTime, Friction, bFluid, BrakingDeceleration);
+	if (!IsSwimming() || MaxDiveDepth <= 0.f || DeltaTime <= 0.f || !UpdatedComponent)
+	{
+		return;
+	}
+	const FVector Middle = UpdatedComponent->GetComponentLocation();
+	float SurfaceZ = 0.f;
+	if (!USeaWaterLibrary::GetWaterSurfaceAt(this, Middle, SurfaceZ))
+	{
+		return;
+	}
+	// Never pushed up: who is already deeper (an admin who flew there) only stops sinking, and the water lifts him as always
+	const double Left = FMath::Max(0.0, MaxDiveDepth - (SurfaceZ - Middle.Z));
+	const double PerSecond = FMath::Min(MaxSwimSpeed / FMath::Max(1.f, DiveFadeDistance), 1.f / DeltaTime); // a long step must not go past the end
+	Velocity.Z = FMath::Max(Velocity.Z, -Left * PerSecond);
+}
+
 void URYPrisonerMovementComponent::SmoothCorrection(const FVector& OldLocation, const FQuat& OldRotation, const FVector& NewLocation, const FQuat& NewRotation)
 {
 	if (const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(CharacterOwner); Prisoner && Prisoner->IsSeated())

@@ -20,6 +20,18 @@ namespace SolitaryLock
 	const FVector LookAt(6.4f, 0.f, 1.9f);
 	constexpr float ViewFov = 39.f;
 
+	constexpr float HopSpeed = 520.f; // steps per second: about nine steps up and back within a quarter of a second
+
+	/** What breaks off a steel pick. No light and no glow: that whites out the whole picture this close (G-137) */
+	FRYBurstParams Crumbs()
+	{
+		FRYBurstParams P = FRYBurstParams::Chips(FLinearColor(0.6f, 0.62f, 0.64f), 6);
+		P.SizeCm = 0.16f;
+		P.Speed = 45.f;
+		P.Gravity = 260.f;
+		return P;
+	}
+
 	double PinHeight(double Lift) { return (RYLockPick::Shear - RYLockPick::Rest + Lift) * ASolitaryLockView::UnitCm + ASolitaryLockView::ShearZ; }
 	double AtStep(double Step) { return ASolitaryLockView::FirstPinX + (Step - RYLockPick::PinX(0)) * ASolitaryLockView::UnitCm; }
 }
@@ -129,9 +141,10 @@ void ASolitaryLockView::Show(const RYLockPick::FLogic& Lock, float EndSeconds, f
 	{
 		const RYLockPick::FPin& Pin = Lock.Pins[i];
 		double Jitter = 0;
+		const double Hop = FMath::Max(0.f, SetHop[i].Update(0.f, DeltaSeconds, 7.f, 0.45f));
 		if (Pin.bSet)
 		{
-			PinLift[i] = Pin.Ok;
+			PinLift[i] = Pin.Ok + Hop;
 		}
 		else if (Lock.IsPushed(i))
 		{
@@ -170,7 +183,8 @@ void ASolitaryLockView::Show(const RYLockPick::FLogic& Lock, float EndSeconds, f
 		const double Bottom = PinHeight(PinLift[i]), Top = Bottom + Pin.Len * UnitCm;
 		const double DriverTop = Top + DriverLen * UnitCm, Roof = ShearZ + SpringTop * UnitCm;
 		KeyPins[i]->SetRelativeLocation(FVector(X, 0.0, Bottom));
-		KeyPins[i]->SetRelativeScale3D(FVector(1.0, 1.0, Pin.Len * UnitCm / PinModelCm));
+		const double Wide = 1.0 + 0.02 * FMath::Min(Hop, 10.0);
+		KeyPins[i]->SetRelativeScale3D(FVector(Wide, Wide, Pin.Len * UnitCm / PinModelCm));
 		DriverPins[i]->SetRelativeLocation(FVector(X, 0.0, Top + 0.02));
 		Springs[i]->SetRelativeLocation(FVector(X, 0.0, DriverTop));
 		Springs[i]->SetRelativeScale3D(FVector(1.0, 1.0, FMath::Max(0.1, Roof - DriverTop) / SpringModelCm));
@@ -187,7 +201,7 @@ void ASolitaryLockView::Show(const RYLockPick::FLogic& Lock, float EndSeconds, f
 	Lift += (Want - Lift) * FMath::Min(1.0, Dt * 30);
 
 	// the tension gives a little more with every pin that is set; then the whole plug turns
-	float Turn = Tension * (2.2f + 0.7f * Lock.NumSet()) + FMath::Abs(Bend.Value) * 0.1f;
+	float Turn = PlugTurn.Update(Tension * (2.2f + 0.7f * Lock.NumSet()), DeltaSeconds, 5.f, 0.4f) + FMath::Abs(Bend.Value) * 0.1f;
 	if (bOpen)
 	{
 		const float Share = FMath::Clamp((EndSeconds - 0.35f) / 0.75f, 0.f, 1.f);
@@ -197,7 +211,6 @@ void ASolitaryLockView::Show(const RYLockPick::FLogic& Lock, float EndSeconds, f
 			bTurned = true;
 			Sound(ERYProcSfx::Thud, 1.f, 1.15f);
 			Sound(ERYProcSfx::Click, 0.9f, 0.6f);
-			URYTactileFX::Burst(this, World(RYLockPick::PinX(2), ShearZ + 2.0), GetActorRightVector(), FRYBurstParams::Sparks(8));
 		}
 	}
 	PlugRoot->SetRelativeRotation(FRotator(0.f, 0.f, Turn));
@@ -235,13 +248,11 @@ void ASolitaryLockView::React(ACH_Prisoner* Picker, const FRYTaskEvent& Event, c
 	{
 	case RYLockPick::EvSet:
 		Sound(ERYProcSfx::Click, 0.9f, 0.95f + 0.07f * static_cast<float>(Event.B));
-		URYTactileFX::Burst(this, At, Out, FRYBurstParams::Sparks(4));
-		URYTactileFX::CameraKick(Picker, FVector(0.25f, 0.f, 0.f));
+		SetHop[Pin].Kick(SolitaryLock::HopSpeed);
 		break;
 	case RYLockPick::EvStrike:
 		PinSpeed[Pin] = -160;
 		Bend.Kick(420.f);
-		URYTactileFX::Burst(this, At, Out, FRYBurstParams::Sparks(8));
 		URYTactileFX::CameraKick(Picker, FVector(-0.8f, 0.3f, 0.f), FRotator(0.f, 0.f, 0.8f));
 		if (Event.B < RYLockPick::MaxMiss)
 		{
@@ -251,7 +262,7 @@ void ASolitaryLockView::React(ACH_Prisoner* Picker, const FRYTaskEvent& Event, c
 		break;
 	case RYLockPick::EvBreak:
 		TipSpeed = FVector(20.0, 0.0, 40.0);
-		URYTactileFX::Burst(this, At, Out, FRYBurstParams::Chips(FLinearColor(0.6f, 0.62f, 0.64f), 8));
+		URYTactileFX::Burst(this, At, Out, SolitaryLock::Crumbs());
 		URYTactileFX::CameraKick(Picker, FVector(-1.2f, 0.f, 0.3f), FRotator(0.6f, 0.f, -1.2f));
 		Sound(ERYProcSfx::Crack, 0.9f, 1.9f);
 		break;

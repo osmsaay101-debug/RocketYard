@@ -224,6 +224,9 @@ protected:
 	UPROPERTY() TObjectPtr<UDataTable> Table;
 	UPROPERTY() TObjectPtr<USoundBase> HornSound;
 	UPROPERTY() TObjectPtr<USoundAttenuation> FarSound;
+	/** G-135: it drives through these (the only small plant that is solid) */
+	UPROPERTY() TObjectPtr<UStaticMesh> Bush;
+	UPROPERTY() TArray<TObjectPtr<AActor>> Bushes;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Motion) FTuktukMotion Motion;
 	/** It stays as they leave it, on the way too */

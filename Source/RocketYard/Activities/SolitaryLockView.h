@@ -32,7 +32,7 @@ public:
 	/** Every frame. EndSeconds: since the lock opened or the pick broke */
 	void Show(const RYLockPick::FLogic& Lock, float EndSeconds, float DeltaSeconds);
 
-	/** Sounds, sparks and the knock in the view; Picker is the local player */
+	/** Sounds and the knock in the view; Picker is the local player. G-137: nothing here may flash, the eye is 37 cm away */
 	void React(ACH_Prisoner* Picker, const FRYTaskEvent& Event, const RYLockPick::FLogic& Lock);
 
 	/** Where the view stands (world) */
@@ -75,6 +75,9 @@ private:
 	double PinSpeed[5] = {};
 	int32 UnderPin = -1;
 	FRYSpring Bend;
+	/** G-137: a pin that has just been set hops once in its hole (steps of the rules), and the plug gives a little */
+	FRYSpring SetHop[5];
+	FRYSpring PlugTurn;
 	float Tension = 0.f;
 	float Clock = 0.f;
 	float TrembleTimer = 0.f;
