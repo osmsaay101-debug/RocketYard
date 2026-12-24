@@ -3420,6 +3420,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan (2026-12-24, PR #169):** 10,5 metrelik üç direk: avlunun kuzeydoğu ve güneybatı köşesi, sahaların batı duvarı. Model `Tools/Blender/build_dorm_yardmast_g122.py`, haritaya koyan `Tools/UE5/place_dorm_yardmast_g122.py`. Lambalar gündüz sönük, akşam yavaşça yanıyor (`IslandAtmosphereController`, etiket `NightLamp`). Gece avluda 7 bakışın ortalaması 5,10 ms'den yaklaşık 6,0 ms'ye çıktı; farkın çoğu üç lambanın gölgesi, gölge olmazsa ışık duvardan koğuşun içine giriyor. Resimler: `docs/img/g122`.
   - **Onay (2026-12-24):** Kullanıcı yeni lambaların oyunda iyi göründüğünü söyledi.
 
+- [ ] **G-123** Koğuşun önü: havada duran megafon duvara, eski ilan panosu baştan — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-123-megafon-pano
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_gym_g27.py` (eski modeller) ve yeni G-123 betikleri.
+  - **Sorun:** (2026-12-24, kullanıcı) "koğuş binasının önündeki megafon havada asılı duruyor onu düzelt ve yine önünde eskiden kalmış bir pano var düşük kaliteli bir şeyler var üstünde onu temaya uygun olarak ya kaldır ya da restore et." Ölçüldü: megafonun plakası y -16451'de, ön duvar y -16620'de; arada 1,7 metre boşluk var. Panodaki kâğıtlar bulanık ve üstlerinde okunmayan uydurma yazılar var.
+  - **Yapılacak:**
+    1. Megafon ön duvara vidalı dursun.
+    2. Pano baştan yapılsın: uydurma yazı yok; kâğıtların üstünde oyunun kendisinden şeyler olsun, yakından net okunsun.
+  - **Bitti sayılır:**
+    - [ ] Motor resminde megafon duvara oturuyor, arada boşluk yok.
+    - [ ] Motor resminde pano gündüz ve gece yakından net; uydurma yazı yok.
+    - [ ] Ada açılıyor, haritadaki ışık sayısı artmadı.
+    - [ ] Oyunda denendi (kullanıcı).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
