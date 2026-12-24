@@ -143,6 +143,9 @@ public:
 	/** Owning client: the mouse moved; true = the hand at the station took it (the view stands still) */
 	bool LocalTakeLook(const FVector2D& Move);
 
+	/** G-139, owning client: a notch of the wheel; the station decides what it chooses (nothing is sent) */
+	void LocalScroll(int32 Up);
+
 	/** Tests: the rules' own bot plays the hand game; the state as "step outcome grade" (empty: none); one input */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
 	void Debug_SetTaskBot(bool bOn) { bLocalTaskBot = bOn; }

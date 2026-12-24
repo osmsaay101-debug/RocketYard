@@ -86,6 +86,16 @@ struct ROCKETYARD_API FRYTactileAim
 
 // ---- G-18: what the mini-game HUD shows while a station is worked ----
 
+/** G-139: how much of the screen's own displays stays while a station is worked */
+UENUM(BlueprintType)
+enum class ERYStationScreen : uint8
+{
+	Whole,
+	/** he plays for money: what he has stays */
+	Money,
+	Nothing
+};
+
 /** How a line or meter should read: neutral, good (green), warning (amber), bad (red) */
 UENUM(BlueprintType)
 enum class ERYTactileHudTone : uint8
@@ -225,6 +235,12 @@ public:
 
 	/** G-128, owning client: the view stands still and the mouse moves a pointer over the work: a point under it. False: the crosshair, as always */
 	virtual bool TactilePointer(FVector& OutAt) const { return false; }
+
+	/** G-139, owning client: one notch of the mouse wheel, +1 away from him, -1 towards him. True: something was chosen with it */
+	virtual bool TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up) { return false; }
+
+	/** G-139, owning client: what stays of the screen's own displays (quota, clock, tools, bars, money) while he works here */
+	virtual ERYStationScreen TactileScreen() const { return ERYStationScreen::Whole; }
 
 	/** Server: the numbers the rules start with (the order is the game's own); sent to the player too, so no secrets */
 	virtual void TaskParams(APC_PrisonerController* PC, TArray<float>& Out) const {}

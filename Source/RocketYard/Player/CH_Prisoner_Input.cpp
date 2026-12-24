@@ -125,6 +125,8 @@ void ACH_Prisoner::SetupPlayerInputComponent(UInputComponent* PlayerInputCompone
 		// right mouse button (the second hand at a tactile station)
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Pressed, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUse);
 		PlayerInputComponent->BindKey(EKeys::RightMouseButton, IE_Released, ToolsComponent.Get(), &UCOMP_PrisonerTools::HandleSecondaryUseRelease);
+		PlayerInputComponent->BindKey(EKeys::MouseScrollUp, IE_Pressed, this, &ACH_Prisoner::HandleWheelUp);
+		PlayerInputComponent->BindKey(EKeys::MouseScrollDown, IE_Pressed, this, &ACH_Prisoner::HandleWheelDown);
 	}
 }
 
@@ -294,6 +296,22 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 		}
 		AddControllerYawInput(Look.X);
 		AddControllerPitchInput(Look.Y);
+	}
+}
+
+void ACH_Prisoner::HandleWheelUp()
+{
+	if (TactileComponent)
+	{
+		TactileComponent->LocalScroll(1);
+	}
+}
+
+void ACH_Prisoner::HandleWheelDown()
+{
+	if (TactileComponent)
+	{
+		TactileComponent->LocalScroll(-1);
 	}
 }
 

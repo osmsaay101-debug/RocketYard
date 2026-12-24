@@ -30,6 +30,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	// 2A. TOP-LEFT: GREY CASH BOX (19, 27, 247x87) WITH MONEY POUCH + TEXT
 	// =========================================================================
 	USizeBox* CashBoxSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudCashBoxSize"));
+	CashBox = CashBoxSize;
 	CashBoxSize->SetWidthOverride(340.f);
 	CashBoxSize->SetHeightOverride(87.f);
 	if (UCanvasPanelSlot* CS = Canvas->AddChildToCanvas(CashBoxSize))
@@ -74,6 +75,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	// 2B. TOP-CENTER: CLEAN TEXT-ONLY DAY & TIME (hasBg=false, borderWidth=0)
 	// =========================================================================
 	UHorizontalBox* UnifiedTopRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("UnifiedTopRow"));
+	TableHidden.Add(UnifiedTopRow);
 	if (UCanvasPanelSlot* TCS = Canvas->AddChildToCanvas(UnifiedTopRow))
 	{
 		TCS->SetAnchors(FAnchors(0.50f, 0.03f, 0.50f, 0.03f));
@@ -125,6 +127,7 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	// =========================================================================
 	USizeBox* QuotaBarSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudQuotaBarSize"));
 	QuotaBarBox = QuotaBarSize;
+	TableHidden.Add(QuotaBarSize);
 	QuotaBarSize->SetWidthOverride(QuotaBarWidth); // FitQuotaBar makes it narrower where the tools need the room
 	QuotaBarSize->SetHeightOverride(57.f);
 	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBarSize))

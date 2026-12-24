@@ -1,5 +1,5 @@
 // Rocket Yard - G-08, G-109: the card table of the dorm, just for fun (no stake, no suspicion): Pisti for two or two against two,
-// Batak with bidding for two to four, and Batak two against two.
+// Batak with bidding for two to four, Batak two against two, and both with four cards to take up and bury (G-141).
 //
 // Played at the table itself: [F] sits down on a free stool, the right button changes the game before the deal, the left button deals
 // and plays the card looked at, [F] / [E] / [Esc] gets up. The rules (FRYPistiGame, FRYBatakGame) run on the server only. What everybody
@@ -32,7 +32,10 @@ enum class ERYCardGame : uint8
 	Pisti,
 	Batak,
 	/** two against two */
-	BatakPairs
+	BatakPairs,
+	/** G-141: three or four, with burying; the same two against two */
+	BatakBury,
+	BatakBuryPairs
 };
 
 /** What everybody round the table may see. No hand, no closed card and nothing of the deck's order is in here.
@@ -83,6 +86,8 @@ struct FPistiShown
 	/** Per stool: 255 nothing said yet, 0 passed */
 	UPROPERTY() uint8 Said[4] = { 255, 255, 255, 255 };
 	UPROPERTY() uint8 Lead = 0;
+	/** G-141: how many the bidder has put away. Which ones: only the server knows, and he himself while he does it */
+	UPROPERTY() uint8 Buried = 0;
 	/** Tricks per side */
 	UPROPERTY() uint8 Tricks[4] = { 0, 0, 0, 0 };
 
@@ -91,6 +96,7 @@ struct FPistiShown
 	UPROPERTY() float TurnEnd = 0.f;
 
 	bool IsBatak() const { return Kind != ERYCardGame::Pisti; }
+	bool IsBury() const { return Kind == ERYCardGame::BatakBury || Kind == ERYCardGame::BatakBuryPairs; }
 };
 
 UCLASS()
@@ -107,11 +113,13 @@ public:
 	static constexpr int32 DealChoice = 1000;
 	/** + ERYCardGame */
 	static constexpr int32 KindChoice = 1010;
-	static constexpr int32 NumKinds = 3;
+	static constexpr int32 NumKinds = 5;
 	/** + tricks, 0: pass */
 	static constexpr int32 BidChoice = 1100;
 	/** + suit */
 	static constexpr int32 TrumpChoice = 1200;
+	/** The last buried card back into the hand */
+	static constexpr int32 TakeBackChoice = 1300;
 	/** In the cellblock's own space: in the yard before it */
 	static const FVector YardSpot;
 
@@ -125,6 +133,7 @@ public:
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
+	virtual bool TactileLocalScroll(ACH_Prisoner* Prisoner, int32 Up) override;
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
 	const FPistiShown& GetShown() const { return Shown; }
@@ -135,9 +144,10 @@ public:
 	FString GetTestState() const;
 
 #if WITH_EDITOR
-	/** For pictures in the editor (Tools/UE5/picture_yard_tables_g128.py), no game runs: a deck after so many moves, seen from a stool */
+	/** For pictures in the editor (Tools/UE5/picture_yard_tables_g128.py), no game runs: a deck after so many moves, seen from a stool.
+	 *  Buried 0..4: Batak with burying, so many are put away already (the last player buries) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
-	void LayOutForPicture(bool bBatak, int32 Players, int32 Moves, int32 Seat, int32 Seed);
+	void LayOutForPicture(bool bBatak, int32 Players, int32 Moves, int32 Seat, int32 Seed, int32 Buried = -1);
 #endif
 
 protected:
@@ -146,6 +156,11 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 MinBidThree = 7;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 MinBidFour = 5;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 ForcedLess = 1;
+	/** G-141, three players with burying (16 cards each): the lowest bid, and who takes fewer tricks than this loses the bid too */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 MinBidBury = 8;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 LeastTricksBury = 2;
+	/** For all four together, however often he takes one back */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak", meta = (ClampMin = "5.0")) float BurySeconds = 45.f;
 
 	/** All 52 cards, one draw call */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
@@ -156,6 +171,10 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> ShuffleSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> TakeSound;
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> PistiSound;
+	/** G-140: the arm coming down, over the way of the card */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> PistiSwishSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TArray<TObjectPtr<USoundBase>> BurySounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<USoundBase> BuryDoneSound;
 
 	/** What the others see of a player who puts a card down */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|FX") TObjectPtr<UAnimSequence> PlayAnim;
@@ -176,6 +195,10 @@ private:
 	void PlayCard(int32 Seat, uint8 Card, bool bByServer);
 	/** Batak: a bid (0: pass) or the trump suit */
 	void Speak(int32 Seat, int32 Number, bool bByServer);
+	/** With burying: one card away, or the last one back */
+	void BuryCard(int32 Seat, uint8 Card);
+	void TakeBack(int32 Seat);
+	static bool CanPlay(ERYCardGame Kind, int32 Players);
 	void OnTurnTimeout();
 	void EndDeck();
 	void ClearTotals();
@@ -207,7 +230,7 @@ private:
 		uint8 DrawnId = 254;
 		float DrawnGlow = -1.f;
 	};
-	enum class EStep : uint8 { Gather, Shuffle, Deal, DealTable, Play, Land, Take, Sweep, Done };
+	enum class EStep : uint8 { Gather, Shuffle, Deal, DealTable, Play, Land, Take, Sweep, LayOut, Bury, Press, Stow, Done };
 	struct FStep
 	{
 		double At = 0.0;
@@ -277,6 +300,12 @@ private:
 	double SentTime = -10.0;
 	double PistiTime = -10.0;
 	int32 PistiSide = 0;
+	/** The four closed cards lie in the middle (or what is buried so far), not on the deck's corner */
+	bool bMiddleOut = false;
+	/** The hand as it came last, and the four he has just taken up: he sees which ones they are */
+	TArray<uint8> Known;
+	TArray<uint8> Fresh;
+	bool IsFresh(const FCard& Card) const { return Card.Id != RYPisti::Closed && IsStage(ERYBatakStage::Bury) && Fresh.Contains(Card.Id); }
 	bool IsMyTurn() const;
 	bool IsStage(ERYBatakStage Stage) const { return Shown.IsBatak() && Shown.Phase == EPistiPhase::Play && Shown.Stage == static_cast<uint8>(Stage); }
 	void BatakHud(int32 Me, FRYTactileHudState& Out) const;
