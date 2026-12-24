@@ -3510,7 +3510,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
   - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi, kullanıcı deneyecek. Testlerden `RocketYard.DormEvening` kalıyor (masalar kaldırılınca da aynı yerde; G-132), `RocketYard.Baskets` bazen kalıyor (G-133).
 
-- [ ] **G-129** Koğuş adası için etkileşimli yerleşim editörü — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-129-kogus-editoru
+- [x] **G-129** Koğuş adası için etkileşimli yerleşim editörü — ✅ 2026-12-24 · Kişi 3 · 150fc33d · PR #180
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Tools/DormEditor/`, yeni `Tools/UE5/dorm_layout_g129.py`, `Activities/DormFixture.cpp` ve `Activities/DormCanteen.*` (yerin tablodan okunması), `Content/Data/DT_DormLayout`.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuş adasının etkileşimli editörünü oluştur ... basit bir editör olsun (sadece futbol sahası ve basket sahasını resize özelliği olsun diğerlerinde sadece move olsun)". Şimdi her yer değişikliği için betikteki sayıları elle değiştirmek gerekiyor.
   - **Yapılacak:**
@@ -3518,11 +3518,20 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Futbol ve basket sahasının boyutu da değişir; öbürleri yalnız taşınır.
     3. "Kaydet" yerleşimi dosyaya yazar; bir betik kaydedileni haritaya ve oyuna uygular.
     4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir.
+    5. (2026-12-24, kullanıcı: "döndürme de ekle") Koğuş, iki saha, kantin, iki masa ve spor aletleri döner de; delikler duvarın parçası olduğu için dönmez.
+    6. (2026-12-24, kullanıcı: "ağaçlar bilek güreşi her şeyi oynatabilelim") Avludaki ağaçlar, banklar, ışık direkleri, çeşme, pano ve bilek güreşi masası da taşınır ve döner; duvarın dışındaki ağaç, kaya ve çalılar da. Yerinde kalanlar: bahçe duvarı ve köprü kapısı.
+    7. (2026-12-24, kullanıcı: "menüden ağaç ve bank ekeleybilelim") Menüdeki "+ Ağaç" ve "+ Bank" yeni parça koyar; eklenen parça silinebilir. Betik eklenenleri haritadaki benzerinden çoğaltır, silineni kaldırır.
+    8. (2026-12-24, kullanıcı: "ben bi tane şekil kaydettim onu oyuna geçir direk") Kullanıcının editörde kaydettiği yerleşim haritaya ve oyuna işlenir.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
-    - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
-    - [ ] Kullanıcı editörü denedi.
+    - [x] Derleme geçiyor.
+    - [x] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
+    - [x] Delikler dışındaki parçalar tutamaçtan, tuşla ve açı yazarak dönüyor; açı da kaydediliyor.
+    - [x] Ağaç, bank, direk, çeşme, pano, kaya, çalı ve bilek güreşi masası da editörde taşınıp dönüyor; pano koğuşla birlikte gidiyor.
+    - [x] Editörde menüden ağaç ve bank ekleniyor, eklenen taşınıp dönüyor, kaydediliyor ve siliniyor.
+    - [x] Eklenen ağaç ve bank "Oyuna uygula" ile haritaya geliyor, silinince haritadan da gidiyor.
+    - [x] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
+    - [x] Kullanıcının kaydettiği yerleşim oyunda: kantin, masalar, hücre, kapı, poster, sahalar, ağaç ve banklar iki oyuncuda da yerinde, gardiyan yolunu tamamlıyor (`test_g129_dorm_layout.py`).
+    - [x] Kullanıcı editörü denedi.
 
 - [x] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.h/.cpp`, yeni `Tools/Tests/test_g130_guard_perception.py`.

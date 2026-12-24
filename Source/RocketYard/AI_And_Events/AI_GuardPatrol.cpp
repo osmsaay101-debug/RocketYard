@@ -2,6 +2,7 @@
 #include "AI_And_Events/DormBridgeGate.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GS_IslandState.h"
@@ -194,8 +195,9 @@ void AAI_GuardPatrol::BeginPlay()
 			Post = EGuardPost::Dorm;
 			// The placed route cuts through the cellblock; walk the yard, pass between the door and the gym (G-27) and look
 			// down the east side instead
-			PatrolWaypoints = { FVector(11300.f, -14700.f, 540.f), FVector(11300.f, -15900.f, 540.f), FVector(12400.f, -16330.f, 540.f), FVector(13000.f, -16345.f, 540.f),
-				FVector(13000.f, -17300.f, 540.f), FVector(13000.f, -16345.f, 540.f), FVector(12400.f, -16330.f, 540.f), FVector(11300.f, -15900.f, 540.f) };
+			const auto AtDorm = [Dorm = RYDormLayout::Dorm()](const FVector& At) { return RYDormLayout::InYard(Dorm.TransformPosition(At)); }; // G-129: the points along the building go where it goes
+			PatrolWaypoints = { FVector(11300.f, -14700.f, 540.f), FVector(11300.f, -15900.f, 540.f), AtDorm(FVector(12400.f, -16330.f, 540.f)), AtDorm(FVector(13000.f, -16345.f, 540.f)),
+				AtDorm(FVector(13000.f, -17300.f, 540.f)), AtDorm(FVector(13000.f, -16345.f, 540.f)), AtDorm(FVector(12400.f, -16330.f, 540.f)), FVector(11300.f, -15900.f, 540.f) };
 		}
 		else if (FVector::Dist2D(HomeLocation, BridgeCheckpoint) < 2500.f)
 		{
