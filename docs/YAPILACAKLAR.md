@@ -3134,10 +3134,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Oturma, bayılma, dokunsal görev, açık pencere ve yazı yazma sırasında [Q] eşya düşürmesin.
     4. Elde eşya varken ekrandaki tuş yazısı [Q]'yu mevcut temayla göstersin. [E] ve [F] aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Otomatik test: bırakma, geri alma, kopyalanmama, duvar dibi, art arda basma, el boşken basma.
-    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Otomatik test: bırakma, geri alma, kopyalanmama, duvar dibi, art arda basma, el boşken basma.
+    - [x] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Ekrandaki `[Q]` yazısının ve yerde duran aletlerin görünüşüne bakılmadı; kurallar ekransız testte denendi.
+  - **Nasıl:** İstemci yalnızca `Server_DropHeld` yollar. Elde ne olduğunu, yeri ve izni `UCOMP_PrisonerCarry` sunucuda bulur; sıra: canlı balık, satın alınan alet, taşınan eşya, ortak taşınanın diğer ucu, gemideki içecek. Otururken, bayılınca, dokunsal görevde ve pencere açıkken tuş çalışmaz.
+  - **Bırakılmayanlar:** kazma, balta ve olta (herkesin kendi aleti, seviyesi kişiye bağlı) ve hileyle verilen aletler. Ağ denizdeyken önce toplanır.
+  - **Aletler:** yerde `DT_CaveOddities` içindeki `Tool_*` satırlarıyla durur (`ToolSlot`, `SecondMesh`), kayda girer; aynı aletten olan alamaz. İçe aktarma `Tools/UE5/import_dropped_tools_g103.py`.
+  - **Gemi:** bırakılan içecek `AClubGlass`; gemiyle gider. Gemi kalkarken güvertede kalan eşya iskeleye konur.
 
 - [ ] **G-104** F10 menüsünü (oyun modu, hileler, işlemler) herkes açabilsin, yalnız host değil — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-104-menu-herkese
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/PC_PrisonerController_K2.*`, `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Tools/Tests/test_g13_admin_panel.py`, `test_g16_admin_rocket.py`, yeni `test_g104_menu_everyone.py`
