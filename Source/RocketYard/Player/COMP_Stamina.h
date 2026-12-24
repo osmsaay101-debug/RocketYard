@@ -57,6 +57,13 @@ public:
 	/** G-100: server; a drink gives some energy back */
 	void AddStamina(float Amount);
 
+	/** G-115: server; for so long the energy comes back faster and he moves faster (an energy drink) */
+	void StartBoost(float Seconds);
+
+	/** On the server and on his own machine */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Stamina")
+	bool IsBoosted() const;
+
 	/** F5-06: a work penalty (a rushed axe swing); server side. Returns how much was taken. */
 	float DrainStamina(float Amount);
 
@@ -85,6 +92,13 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float ToiletRegenScale = 1.5f;
+
+	/** G-115: while boosted */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float BoostRegenScale = 3.f;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
+	float BoostSpeedScale = 1.15f;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	float SprintRegenDelay = 0.75f;
@@ -122,6 +136,10 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_StaminaState, BlueprintReadOnly, Category = "RocketYard|Stamina")
 	bool bStaminaExhausted = false;
 
+	/** G-115: server world time at which the boost ends */
+	UPROPERTY(Replicated)
+	double BoostUntil = 0.0;
+
 	UFUNCTION()
 	void OnRep_StaminaState();
 
@@ -131,5 +149,7 @@ private:
 	void SyncOwnerMirror() const;
 
 	bool bWantsToSprint = false;
+	/** The movement speed was set with the boost */
+	bool bBoostApplied = false;
 	float RegenDelayTimer = 0.f;
 };

@@ -786,7 +786,7 @@ void ACH_Prisoner::SetMoveSpeed(bool bSprinting)
 {
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
-		const float Multiplier = HasAdminCheat(EAdminCheat::DoubleSpeed) ? 2.f : 1.f;
+		const float Multiplier = (HasAdminCheat(EAdminCheat::DoubleSpeed) ? 2.f : 1.f) * (StaminaComponent && StaminaComponent->IsBoosted() ? StaminaComponent->BoostSpeedScale : 1.f);
 		MoveComp->MaxWalkSpeed = (bSprinting ? SprintSpeed : WalkSpeed) * Multiplier;
 		MoveComp->MaxFlySpeed = (bSprinting ? 2400.f : 1000.f) * Multiplier;
 	}

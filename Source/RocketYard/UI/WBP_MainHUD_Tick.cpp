@@ -7,6 +7,7 @@
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/CaveOddity.h" // G-52
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
 #include "Escape/RocketChair.h"
 #include "WorkStations/DailyCave.h" // G-43
@@ -212,6 +213,13 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						}
 					}
 				}
+			}
+
+			// G-115: something from the canteen in his hand
+			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation)
+			{
+				RawPrompt = ADormCanteen::HandsPrompt(TactilePrisoner);
+				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
 			// G-31: a ball in the hands or at the feet

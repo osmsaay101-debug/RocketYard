@@ -1,0 +1,181 @@
+// G-115: the dorm canteen without starting the game: pointing at a product, buying one of each kind, and what the server refuses.
+//   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Canteen; Quit" -unattended -nosplash -nullrhi
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Activities/DormCanteen.h"
+#include "Activities/DormFixture.h"
+#include "Components/StaticMeshComponent.h"
+#include "Core/PC_PrisonerController.h"
+#include "Engine/Engine.h"
+#include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
+#include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/WorldSettings.h"
+#include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
+#include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Stamina.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCanteenTest, "RocketYard.Canteen", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYCanteenTest::RunTest(const FString& Parameters)
+{
+	UWorld* World = UWorld::CreateWorld(EWorldType::Game, false, TEXT("RYCanteenTestWorld"));
+	FWorldContext& Context = GEngine->CreateNewWorldContext(EWorldType::Game);
+	Context.SetCurrentWorld(World);
+	World->InitializeActorsForPlay(FURL());
+	World->BeginPlay();
+	World->GetWorldSettings()->NotifyBeginPlay(); // there is no game mode to do it
+	FActorSpawnParameters Always;
+	Always.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+	auto Wait = [World](float Seconds)
+	{
+		for (float t = 0.f; t < Seconds; t += 1.f / 30.f)
+		{
+			++GFrameCounter; // an actor ticks once per frame number
+			World->Tick(LEVELTICK_All, 1.f / 30.f);
+		}
+	};
+
+	AStaticMeshActor* Ground = World->SpawnActor<AStaticMeshActor>(FVector(0.0, 0.0, -50.0), FRotator::ZeroRotator, Always);
+	Ground->SetMobility(EComponentMobility::Movable);
+	Ground->GetStaticMeshComponent()->SetStaticMesh(LoadObject<UStaticMesh>(nullptr, TEXT("/Engine/BasicShapes/Cube.Cube")));
+	Ground->SetActorScale3D(FVector(60.0, 60.0, 1.0));
+	Ground->GetStaticMeshComponent()->SetCollisionProfileName(TEXT("BlockAll"));
+
+	ADormCanteen* Canteen = World->SpawnActor<ADormCanteen>(FVector::ZeroVector, FRotator::ZeroRotator, Always);
+	APC_PrisonerController* PC = World->SpawnActor<APC_PrisonerController>(FVector::ZeroVector, FRotator::ZeroRotator, Always);
+	ACH_Prisoner* P = World->SpawnActor<ACH_Prisoner>(FVector(170.0, 0.0, 100.0), FRotator::ZeroRotator, Always);
+	if (TestTrue(TEXT("canteen, prisoner and controller"), Canteen && PC && P))
+	{
+		PC->Possess(P);
+		PC->SetAsLocalPlayerController();
+		if (Canteen->Ids.Num() > 0) // the table of the game
+		{
+			int32 Of[3] = {};
+			for (int32 i = 0; i < Canteen->Ids.Num(); ++i)
+			{
+				const FRYCanteenRow* Row = Canteen->RowOf(i);
+				++Of[static_cast<int32>(Row->Kind)];
+				TestTrue(Canteen->Ids[i].ToString() + TEXT(" has a mesh, a name and a price"), Row->Mesh && !Row->DisplayName.IsEmpty() && Row->Price > 0);
+			}
+			TestTrue(TEXT("four cigarettes, three drinks, a paper roll"), Of[0] == 4 && Of[1] == 3 && Of[2] == 1);
+		}
+		else
+		{
+			AddInfo(TEXT("DT_Canteen is not there yet: only the test's own table"));
+		}
+
+		// Its own prices, so that the balance can change
+		Canteen->Table = NewObject<UDataTable>(Canteen);
+		Canteen->Table->RowStruct = FRYCanteenRow::StaticStruct();
+		enum { Smoke, Cola, Roll };
+		const TCHAR* Names[] = { TEXT("Sigara"), TEXT("Kola"), TEXT("Rulo") };
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FRYCanteenRow Row;
+			Row.DisplayName = FText::FromString(Names[i]);
+			Row.Kind = static_cast<ECanteenKind>(i);
+			Row.Price = 20;
+			Row.Uses = i == Smoke ? 2 : 1;
+			Row.Energy = i == Cola ? 35.f : 0.f;
+			Row.BoostSeconds = i == Cola ? 15.f : 0.f;
+			Row.Place = FVector(60.0, (i - 1) * 44.0, 112.0);
+			Canteen->Table->AddRow(Names[i], Row);
+		}
+		Canteen->FillShelf();
+
+		int32& Coins = P->GetStashComponent()->PersonalBlackMarketCoins;
+		auto Stand = [&](double Far) { P->TeleportTo(FVector(Far, 0.0, P->GetDefaultHalfHeight() + 3.0), FRotator(0.f, 180.f, 0.f), false, true); Wait(0.6f); };
+		auto Has = [&]() { return ADormCanteen::TreatOf(P) ? static_cast<int32>(ADormCanteen::TreatOf(P)->Product) : INDEX_NONE; };
+
+		// ---- pointing
+		Stand(170.0);
+		Coins = 50;
+		for (int32 i = 0; i < 3; ++i)
+		{
+			FVector Eye, End;
+			P->GetInteractionTrace(Eye, End);
+			PC->SetControlRotation((Canteen->MiddleOf(*Canteen->RowOf(i)) - Eye).Rotation());
+			TestEqual(FString(Names[i]) + TEXT(": he points at it"), Canteen->ProductAt(P), i);
+		}
+		PC->SetControlRotation(FRotator(0.f, 0.f, 0.f));
+		TestEqual(TEXT("he looks away"), Canteen->ProductAt(P), static_cast<int32>(INDEX_NONE));
+
+		// ---- refused
+		Stand(600.0);
+		Canteen->ServerBuy(P, Cola);
+		TestTrue(TEXT("too far away: nothing bought, nothing paid"), Has() == INDEX_NONE && Coins == 50);
+		Stand(170.0);
+		Coins = 19;
+		Canteen->ServerBuy(P, Cola);
+		TestTrue(TEXT("too little money: nothing bought, nothing paid"), Has() == INDEX_NONE && Coins == 19);
+		Wait(0.6f);
+		Coins = 100;
+		Canteen->ServerBuy(P, 7);
+		TestTrue(TEXT("no such product"), Has() == INDEX_NONE && Coins == 100);
+
+		// ---- the paper roll and the clock
+		Canteen->ServerBuy(P, Roll);
+		TestTrue(TEXT("a paper roll for 20"), Has() == Roll && Coins == 80);
+		TestTrue(TEXT("it leaves the hand"), ADormCanteen::TakePaper(P) && Has() == INDEX_NONE && !ADormCanteen::TakePaper(P));
+		Canteen->ServerBuy(P, Roll);
+		TestTrue(TEXT("again at once: refused"), Has() == INDEX_NONE && Coins == 80);
+		Wait(0.6f);
+		Canteen->ServerBuy(P, Roll);
+		TestTrue(TEXT("a moment later: sold"), Has() == Roll && Coins == 60);
+		Wait(0.6f);
+		Canteen->ServerBuy(P, Cola);
+		TestTrue(TEXT("one thing in the hand at a time"), Has() == Roll && Coins == 60);
+		ADormFixture* Holder = World->SpawnActorDeferred<ADormFixture>(ADormFixture::StaticClass(), FTransform(FVector(200.0, 100.0, 0.0)), nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+		Holder->Type = EDormFixture::Paper;
+		Holder->Paper.TearsLeft = 1;
+		Holder->FinishSpawning(FTransform(FVector(200.0, 100.0, 0.0)));
+		Wait(0.5f);
+		IInteractableInterface::Execute_Interact(Holder, PC);
+		TestTrue(TEXT("a holder with paper in it does not take the roll"), Has() == Roll);
+		Holder->Paper.TearsLeft = 0;
+		Wait(0.5f);
+		IInteractableInterface::Execute_Interact(Holder, PC);
+		TestTrue(TEXT("an empty holder does"), Has() == INDEX_NONE && Holder->Paper.TearsLeft == Holder->TearsPerRoll);
+
+		// ---- the drink
+		Wait(0.6f);
+		Canteen->ServerBuy(P, Cola);
+		TestTrue(TEXT("a drink for 20"), Has() == Cola && Coins == 40);
+		Wait(0.6f);
+		P->GetStaminaComponent()->DrainStamina(80.f);
+		const float Before = P->GetStaminaComponent()->GetCurrentStamina();
+		Canteen->ServerUse(P);
+		TestTrue(TEXT("it gives its energy and makes him fast"), P->GetStaminaComponent()->GetCurrentStamina() >= Before + 34.9f && P->GetStaminaComponent()->IsBoosted());
+		Wait(2.f);
+		TestTrue(TEXT("the empty can is gone"), Has() == INDEX_NONE);
+
+		// ---- the cigarette
+		Canteen->ServerBuy(P, Smoke);
+		TestTrue(TEXT("a cigarette for 20"), Has() == Smoke && Coins == 20);
+		Wait(0.6f);
+		Canteen->ServerUse(P);
+		Canteen->ServerUse(P);
+		TestTrue(TEXT("two clicks at once are one puff"), Has() == Smoke && ADormCanteen::TreatOf(P)->UsesLeft == 1);
+		Stand(400.0);
+		P->GetCarryComponent()->Server_DropHeld();
+		TActorIterator<ACanteenItem> Item(World);
+		if (TestTrue(TEXT("the drop key lays it down as it is"), Has() == INDEX_NONE && Item && Item->UsesLeft == 1))
+		{
+			ACanteenItem* There = *Item;
+			Wait(0.6f);
+			IInteractableInterface::Execute_Interact(There, PC);
+			TestTrue(TEXT("and it can be taken again"), Has() == Smoke && ADormCanteen::TreatOf(P)->UsesLeft == 1);
+		}
+	}
+	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought the next test down
+	GEngine->DestroyWorldContext(World);
+	World->DestroyWorld(false);
+	return true;
+}
+
+#endif

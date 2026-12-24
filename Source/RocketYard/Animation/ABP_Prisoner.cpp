@@ -1,6 +1,7 @@
 #include "Animation/ABP_Prisoner.h"
 
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -140,7 +141,7 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
 	}
-	else if (AClubStage::DrinkOf(Prisoner)) // G-100
+	else if (AClubStage::DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner)) // G-100, G-115
 	{
 		Out.Overlay = ERYAnimOverlay::DrinkHold;
 	}

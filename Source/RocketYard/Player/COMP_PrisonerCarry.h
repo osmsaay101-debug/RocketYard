@@ -21,7 +21,9 @@ enum class ERYInHands : uint8
 	/** The other side of a find somebody else carries */
 	OtherSide,
 	/** A glass of the club ship */
-	Drink
+	Drink,
+	/** Something from the canteen (G-115) */
+	Treat
 };
 
 /** F3-08: what the prisoner carries in front of them (logs, crates, catches); snapped to the carry point, no physics. */

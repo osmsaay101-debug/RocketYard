@@ -6,6 +6,7 @@
 #include "Player/COMP_PowerTool.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Activities/ClubStage.h"
+#include "Activities/DormCanteen.h"
 #include "Animation/RYCharacterAnimInstance.h"
 #include "Cave/CaveAbsurdPropActor.h"
 #include "Components/PrimitiveComponent.h"
@@ -183,6 +184,10 @@ ERYInHands UCOMP_PrisonerCarry::WhatIsInHands() const
 	{
 		return ERYInHands::OtherSide;
 	}
+	if (const FCanteenTreat* Treat = ADormCanteen::TreatOf(P); Treat && Treat->UsesLeft > 0)
+	{
+		return ERYInHands::Treat;
+	}
 	const FClubDrink* Drink = AClubStage::DrinkOf(P);
 	return Drink && Drink->SipsLeft > 0 ? ERYInHands::Drink : ERYInHands::Nothing;
 }
@@ -267,6 +272,10 @@ void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
 			return;
 		}
 		bDone = ACaveOddity::DropTool(P, Slot);
+	}
+	else if (What == ERYInHands::Treat)
+	{
+		bDone = ADormCanteen::Get(P)->ServerDrop(P); // WhatIsInHands found it there
 	}
 	else if (AClubStage* Club = AClubStage::Get(P))
 	{

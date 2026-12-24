@@ -1,5 +1,6 @@
 #include "Player/COMP_Stamina.h"
 #include "Player/CH_Prisoner.h"
+#include "GameFramework/GameStateBase.h"
 #include "Net/UnrealNetwork.h"
 #include "GameFramework/CharacterMovementComponent.h"
 
@@ -26,6 +27,7 @@ void UCOMP_Stamina::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLif
 	DOREPLIFETIME_CONDITION(UCOMP_Stamina, CurrentStamina, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_Stamina, bStaminaExhausted, COND_OwnerOnly);
 	DOREPLIFETIME_CONDITION(UCOMP_Stamina, MaxStamina, COND_OwnerOnly);
+	DOREPLIFETIME_CONDITION(UCOMP_Stamina, BoostUntil, COND_OwnerOnly);
 }
 
 void UCOMP_Stamina::SetMaxStaminaScale(float Scale)
@@ -206,6 +208,28 @@ void UCOMP_Stamina::AddStamina(float Amount)
 	SyncOwnerMirror();
 }
 
+namespace StaminaLocal
+{
+	double ServerNow(const UWorld* World)
+	{
+		const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
+		return GS ? GS->GetServerWorldTimeSeconds() : World ? World->GetTimeSeconds() : 0.0;
+	}
+}
+
+void UCOMP_Stamina::StartBoost(float Seconds)
+{
+	if (GetOwner() && GetOwner()->HasAuthority())
+	{
+		BoostUntil = StaminaLocal::ServerNow(GetWorld()) + Seconds;
+	}
+}
+
+bool UCOMP_Stamina::IsBoosted() const
+{
+	return BoostUntil > 0.0 && StaminaLocal::ServerNow(GetWorld()) < BoostUntil;
+}
+
 void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
@@ -220,6 +244,13 @@ void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	if (!Prisoner->HasAuthority() && !Prisoner->IsLocallyControlled())
 	{
 		return;
+	}
+
+	const bool bBoosted = IsBoosted();
+	if (bBoosted != bBoostApplied && !Prisoner->IsTased())
+	{
+		bBoostApplied = bBoosted;
+		Prisoner->SetMoveSpeed(bWantsToSprint && !bStaminaExhausted);
 	}
 
 	if (HasInfiniteStamina())
@@ -269,7 +300,7 @@ void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorCo
 	{
 		const ERYSeatPose Rest = Prisoner->GetSeatPose();
 		const float RestScale = Rest == ERYSeatPose::Bed ? BedRegenScale : Rest == ERYSeatPose::Toilet ? ToiletRegenScale : 1.f;
-		CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + RegenRate * RestScale * DeltaTime);
+		CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + RegenRate * RestScale * (bBoosted ? BoostRegenScale : 1.f) * DeltaTime);
 		if (bStaminaExhausted && CurrentStamina >= MaxStamina * ExhaustionRecoveryFraction)
 		{
 			bStaminaExhausted = false;

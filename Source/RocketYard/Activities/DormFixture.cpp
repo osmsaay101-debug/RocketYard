@@ -1,5 +1,6 @@
 #include "Activities/DormFixture.h"
 #include "Activities/PistiTable.h"
+#include "Activities/DormCanteen.h"
 #include "Activities/DormMirror.h"
 #include "AI_And_Events/DormEscapePoster.h"
 #include "AI_And_Events/DormMainDoor.h"
@@ -438,12 +439,17 @@ void ADormFixture::HandlePhaseChanged(EDayPhase NewPhase)
 {
 	if (NewPhase == EDayPhase::Day && HasAuthority() && Type == EDormFixture::Paper)
 	{
-		const FDormPaperRoll Old = Paper;
-		Paper.TearsLeft = static_cast<uint8>(FMath::Clamp(TearsPerRoll, 1, 255));
-		Paper.bOut = false;
-		PlayPaper(Old);
-		ForceNetUpdate();
+		NewRoll();
 	}
+}
+
+void ADormFixture::NewRoll()
+{
+	const FDormPaperRoll Old = Paper;
+	Paper.TearsLeft = static_cast<uint8>(FMath::Clamp(TearsPerRoll, 1, 255));
+	Paper.bOut = false;
+	PlayPaper(Old);
+	ForceNetUpdate();
 }
 
 void ADormFixture::OnRep_Paper(const FDormPaperRoll& Old)
@@ -810,7 +816,15 @@ void ADormFixture::Interact_Implementation(AController* Interactor)
 		SetOn(!bOn);
 		break;
 	case EDormFixture::Paper:
-		UsePaper();
+		if (Paper.TearsLeft == 0 && ADormCanteen::TakePaper(Prisoner)) // G-115
+		{
+			NewRoll();
+			Tell(Prisoner, TEXT("Yeni rulo takildi."));
+		}
+		else
+		{
+			UsePaper();
+		}
 		break;
 	default:
 		break;
@@ -822,7 +836,7 @@ ERYHandGesture ADormFixture::GetHandGesture_Implementation(APawn* Who, const FHi
 	switch (Type)
 	{
 	case EDormFixture::Sink:  return ERYHandGesture::Turn;
-	case EDormFixture::Paper: return Paper.TearsLeft > 0 ? ERYHandGesture::Pull : ERYHandGesture::None;
+	case EDormFixture::Paper: return Paper.TearsLeft > 0 ? ERYHandGesture::Pull : ADormCanteen::HoldsPaper(Cast<ACH_Prisoner>(Who)) ? ERYHandGesture::Push : ERYHandGesture::None;
 	case EDormFixture::Lamp:  return ERYHandGesture::Pull;
 	default:                  return ERYHandGesture::None; // lies or sits down
 	}
@@ -853,6 +867,10 @@ FText ADormFixture::GetInteractPrompt_Implementation() const
 	case EDormFixture::Lamp:
 		return FText::FromString(bOn ? TEXT("[E] Lambayi Sondur") : TEXT("[E] Lambayi Yak"));
 	case EDormFixture::Paper:
+		if (const APlayerController* PC = Paper.TearsLeft == 0 ? GetWorld()->GetFirstPlayerController() : nullptr; PC && ADormCanteen::HoldsPaper(Cast<ACH_Prisoner>(PC->GetPawn())))
+		{
+			return FText::FromString(TEXT("[E] Yeni Ruloyu Tak")); // G-115
+		}
 		return FText::FromString(Paper.TearsLeft == 0 ? TEXT("Kagit Bitti") : Paper.bOut ? TEXT("[E] Kagidi Kopar") : TEXT("[E] Ruloyu Cevir"));
 	default:
 		return FText::GetEmpty();

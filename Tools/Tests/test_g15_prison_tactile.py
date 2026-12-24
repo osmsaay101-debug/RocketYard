@@ -1,5 +1,4 @@
 # Rocket Yard - G-15: prison activities in first person. 2 player PIE (listen server + 1 client).
-# (The grill is a 2D task screen since G-22: test_g22_cooking.py.)
 # Dice:
 # - At night the client opens the table's 2D task screen (G-22) and its bot bets $25: four 3D dice tumble onto the
 #   table on both machines and come to rest showing exactly the faces the server rolled (read from each die's real rotation, not from the server's numbers).
