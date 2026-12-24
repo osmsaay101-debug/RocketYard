@@ -1,6 +1,7 @@
 #include "Activities/SolitaryLockView.h"
 
 #include "Activities/LockPickRules.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Player/CH_Prisoner.h"
@@ -41,6 +42,16 @@ ASolitaryLockView::ASolitaryLockView()
 	}
 	Pick = Part(TEXT("Pick"), RootComponent, TEXT("SM_Lock_Pick"));
 	PickTip = Part(TEXT("PickTip"), RootComponent, TEXT("SM_Lock_PickTip"));
+
+	WorkLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("WorkLight"));
+	WorkLight->SetupAttachment(RootComponent);
+	WorkLight->SetRelativeLocation(FVector(-9.f, 30.f, 20.f));
+	WorkLight->SetIntensityUnits(ELightUnits::Lumens);
+	WorkLight->SetIntensity(WorkLumens);
+	WorkLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.68f));
+	WorkLight->SetAttenuationRadius(80.f);
+	WorkLight->SetCastShadows(false);
+	WorkLight->SetLightingChannels(false, true, false);
 }
 
 UStaticMeshComponent* ASolitaryLockView::Part(const TCHAR* Name, USceneComponent* Parent, const TCHAR* Asset)
@@ -51,6 +62,7 @@ UStaticMeshComponent* ASolitaryLockView::Part(const TCHAR* Name, USceneComponent
 	C->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	C->SetGenerateOverlapEvents(false);
 	C->SetCanEverAffectNavigation(false);
+	C->SetLightingChannels(true, true, false); // the second one is WorkLight's
 	C->SetForcedLodModel(1); // it is always looked at from close by
 	return C;
 }

@@ -27,17 +27,18 @@ for d in (road.OUT, road.TEX, road.WORK):
 
 _near = dict(edge=0.004, dust=0.0, streaks=0.0)                                    # seen from near: thin worn edges, no dirt from the ground
 _lock = dict(edge=0.010, dust=0.0, streaks=0.0)                                    # the lock is modelled ten times as big
-style("tl_iron", like="iron_cast", a="#41474A", b="#2E3336", under="#8A9194", wear=0.6, rough=0.55, metal=0.75, rust=0.22, bump=0.5, **_lock)
-style("tl_plate", like="steel_dark", a="#565D5F", b="#3F4547", under="#9AA1A3", wear=0.65, rough=0.5, metal=0.8, rust=0.34, bump=0.3, **_lock)
-style("tl_cut", like="steel", a="#8E979B", b="#757E82", under="#C6CDD0", wear=0.4, rough=0.36, metal=0.85, rust=0.0, bump=0.10, grime=0.5, **_lock)
-style("tl_bore", like="steel_dark", a="#2E3133", b="#212425", under="#6B7072", wear=0.4, rough=0.5, metal=0.7, rust=0.05, bump=0.1, **_lock)
-style("tl_brass", like="steel", a="#B98A3A", b="#8F6526", under="#F0D28A", wear=0.6, rough=0.34, metal=0.9, rust=0.0, bump=0.12, grime=0.9, **_lock)
-style("tl_brass_cut", like="steel", a="#D9AE57", b="#BE9140", under="#F7E2A6", wear=0.4, rough=0.28, metal=0.88, rust=0.0, bump=0.06, grime=0.7, **_lock)
-style("tl_keyway", like="steel", a="#6E4F20", b="#4B3513", under="#B48C46", wear=0.3, rough=0.55, metal=0.7, rust=0.0, bump=0.1, **_lock)
-style("tl_pin", like="steel", a="#E2B14C", b="#C48F35", under="#FBE7B0", wear=0.55, rough=0.24, metal=0.92, rust=0.0, bump=0.05, grime=0.5, **_lock)
-style("tl_driver", like="steel", a="#B9C2C7", b="#98A2A8", under="#F0F4F6", wear=0.5, rough=0.24, metal=0.95, rust=0.0, bump=0.05, grime=0.6, **_lock)
-style("tl_spring", like="steel", a="#A9B1B5", b="#868F94", under="#E8ECEE", wear=0.4, rough=0.3, metal=0.92, rust=0.0, bump=0.04, grime=0.5, **_lock)
-style("tl_pick", like="steel_dark", a="#5F6B75", b="#46515A", under="#C5CDD3", wear=0.6, rough=0.3, metal=0.92, rust=0.02, bump=0.05, **_lock)
+# only half metal: in the dark cell there is little that a mirror could show
+style("tl_iron", like="iron_cast", a="#41474A", b="#2E3336", under="#8A9194", wear=0.6, rough=0.55, metal=0.4, rust=0.22, bump=0.5, **_lock)
+style("tl_plate", like="steel_dark", a="#565D5F", b="#3F4547", under="#9AA1A3", wear=0.65, rough=0.5, metal=0.4, rust=0.34, bump=0.3, **_lock)
+style("tl_cut", like="steel", a="#8E979B", b="#757E82", under="#C6CDD0", wear=0.4, rough=0.36, metal=0.35, rust=0.0, bump=0.10, grime=0.5, **_lock)
+style("tl_bore", like="steel_dark", a="#2E3133", b="#212425", under="#6B7072", wear=0.4, rough=0.5, metal=0.3, rust=0.05, bump=0.1, **_lock)
+style("tl_brass", like="steel", a="#B98A3A", b="#8F6526", under="#F0D28A", wear=0.6, rough=0.34, metal=0.5, rust=0.0, bump=0.12, grime=0.9, **_lock)
+style("tl_brass_cut", like="steel", a="#D9AE57", b="#BE9140", under="#F7E2A6", wear=0.4, rough=0.28, metal=0.35, rust=0.0, bump=0.06, grime=0.7, **_lock)
+style("tl_keyway", like="steel", a="#6E4F20", b="#4B3513", under="#B48C46", wear=0.3, rough=0.55, metal=0.3, rust=0.0, bump=0.1, **_lock)
+style("tl_pin", like="steel", a="#E2B14C", b="#C48F35", under="#FBE7B0", wear=0.55, rough=0.24, metal=0.55, rust=0.0, bump=0.05, grime=0.5, **_lock)
+style("tl_driver", like="steel", a="#B9C2C7", b="#98A2A8", under="#F0F4F6", wear=0.5, rough=0.24, metal=0.6, rust=0.0, bump=0.05, grime=0.6, **_lock)
+style("tl_spring", like="steel", a="#A9B1B5", b="#868F94", under="#E8ECEE", wear=0.4, rough=0.3, metal=0.6, rust=0.0, bump=0.04, grime=0.5, **_lock)
+style("tl_pick", like="steel_dark", a="#5F6B75", b="#46515A", under="#C5CDD3", wear=0.6, rough=0.3, metal=0.5, rust=0.02, bump=0.05, **_lock)
 style("tl_grip", kind="wood", a="#8A4527", b="#592613", under="#C98A57", wear=0.45, rough=0.5, bump=0.6, grime=0.5, **_lock)
 style("tl_rubber", kind="plain", a="#2B2B2D", b="#1D1D1F", under="#5B5956", wear=0.45, rough=0.62, bump=0.2, **_lock)
 
@@ -366,13 +367,14 @@ def frame(s, strokes, danger):
         for z in (88.0, 137.0):
             s.spin([(1.5, 0), (1.5, 0.25), (0.95, 0.3), (0.85, 0.75), (0, 0.9)], "tr_iron", GAUGE[1] + y, z, x=2.0, segs=14)
     s.density = 1.25
-    s.spin([(12.6, -3.6), (12.6, 1.3), (12.2, 1.8), (11.3, 1.8), (10.9, 1.4), (10.9, 0.0)], "tr_brass", DIAL[1], DIAL[2], x=DIAL[0] - 0.05, segs=56)
+    # a low rim: the shadow of a deep one would lie over the green band and the red end
+    s.spin([(12.6, -3.6), (12.6, 0.1), (12.2, 0.5), (11.4, 0.5), (11.0, 0.25), (10.9, 0.0)], "tr_brass", DIAL[1], DIAL[2], x=DIAL[0] - 0.05, segs=56)
     s.density = 1.9
     s.spin([(0, -0.3), (10.95, -0.3), (10.95, 0), (5.0, 0), (0, 0)], "tr_dial", DIAL[1], DIAL[2], x=DIAL[0] - 0.05, segs=56)
     s.density = 0.9
     for k in range(4):
         a = PI / 4 + PI / 2 * k
-        s.rivet((DIAL[0] + 1.75, DIAL[1] + 11.75 * math.cos(a), DIAL[2] + 11.75 * math.sin(a)), (1, 0, 0), 0.36, "tr_iron", segs=8)
+        s.rivet((DIAL[0] + 0.45, DIAL[1] + 11.75 * math.cos(a), DIAL[2] + 11.75 * math.sin(a)), (1, 0, 0), 0.36, "tr_iron", segs=8)
     px, pz = 6.0, 109.0                                                            # the pipes meet under the dial
     s.cyl(1.25, 9.0, (px, 64, 112.8), "tr_brass", segs=16)
     s.cyl(2.0, 1.6, (px, 64, 114.6), "tr_brass", segs=6, bevel=0.15)
