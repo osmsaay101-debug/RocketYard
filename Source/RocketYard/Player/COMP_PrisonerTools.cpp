@@ -20,6 +20,7 @@
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
@@ -858,6 +859,14 @@ void UCOMP_PrisonerTools::Server_CastFishingLine_Implementation(float ChargeAlph
 		|| HeldFloppingFish != nullptr || (Tactile && Tactile->GetActiveStation() != nullptr)
 		|| (LastCastTime >= 0.0 && GetWorld()->GetTimeSeconds() - LastCastTime < 0.4))
 	{
+		return;
+	}
+	if (!AGM_PrisonIsland::IsNearFishingPier(GetWorld(), Prisoner()->GetActorLocation()))
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Prisoner()->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(TEXT("Balikcilik sadece balikcilik iskelesi cevresinde yapilabilir!")), ENotifySeverity::Warning);
+		}
 		return;
 	}
 	LastCastTime = GetWorld()->GetTimeSeconds();

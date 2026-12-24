@@ -42,7 +42,7 @@ namespace
 			TEXT("Rich"), TEXT("Mafia"), TEXT("Mafia"), FVector(232.38f, 0.f, 135.f), -90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 		{ TEXT("Dancer"),   TEXT("Dansoz Teknesi"),   FVector(22050.f, -14765.f, 155.f), -90.f, 1, true,  810.f, // the gangplank is on one side only
 			nullptr, nullptr, TEXT("Club"), FVector(-120.f, 0.f, 335.f), 0.f, FVector(0.f, 0.f, 0.f), FVector(60.f, 135.f, 65.f) },
-		{ TEXT("Stoner"),   TEXT("Esrarkes Teknesi"), FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f,
+		{ TEXT("Stoner"),   TEXT("Hippi Teknesi"),    FVector(19750.f, -14765.f, 155.f), -90.f, 0, false, 700.f,
 			TEXT("Weed"), TEXT("Stoner"), TEXT("Stoner"), FVector(-119.44f, 0.f, 61.39f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },
 		{ TEXT("Drunkard"), TEXT("Alkolik Teknesi"),  FVector(20250.f, -15035.f, 155.f),  90.f, 1, false, 660.f,
 			TEXT("Antique"), TEXT("Drunkard"), TEXT("Drunkard"), FVector(-95.f, 0.f, 80.25f), 90.f, FVector(0.f, 40.f, 92.f), FVector(95.f, 90.f, 92.f) },

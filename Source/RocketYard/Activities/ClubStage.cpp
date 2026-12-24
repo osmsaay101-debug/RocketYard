@@ -1,4 +1,5 @@
 #include "Activities/ClubStage.h"
+#include "Activities/ClubGlass.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
 #include "AI_And_Events/PirateBoatBase.h"
 #include "Animation/ABP_ClubPerformer.h"
@@ -24,6 +25,7 @@
 #include "Kismet/GameplayStatics.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
+#include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
@@ -524,6 +526,10 @@ void AClubStage::ServerWatch(float Seconds)
 		StartAct(EClubPerformer::Dancer, false);
 		Drinks.Reset();
 		NextUse.Reset();
+		for (TActorIterator<AClubGlass> It(GetWorld()); It; ++It)
+		{
+			It->Destroy(); // G-103: those on the floor too
+		}
 	}
 	const double Now = GetWorld()->GetTimeSeconds();
 	for (int32 i = Drinks.Num() - 1; i >= 0; --i)
@@ -697,6 +703,70 @@ void AClubStage::ServerPutDown(ACH_Prisoner* Prisoner)
 		Drinks.RemoveAt(Mine);
 		ForceNetUpdate();
 	}
+}
+
+bool AClubStage::ServerDrop(ACH_Prisoner* Prisoner)
+{
+	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only the glass in his own hand, onto the ground before him
+	const int32 Mine = Drinks.IndexOfByPredicate([Prisoner](const FClubDrink& D) { return D.Who == Prisoner; });
+	FVector Ground;
+	if (!HasAuthority() || !Fit || Mine == INDEX_NONE || Drinks[Mine].SipsLeft == 0 || !UCOMP_PrisonerCarry::FindGroundBefore(*Prisoner, 55.f, nullptr, Ground))
+	{
+		return false;
+	}
+	// First out of his hand, then onto the floor: never both
+	const FClubDrink Was = Drinks[Mine];
+	Drinks.RemoveAt(Mine);
+	const FTransform At(FRotator(0.f, Prisoner->GetActorRotation().Yaw, 0.f), Ground);
+	AClubGlass* Glass = GetWorld()->SpawnActorDeferred<AClubGlass>(AClubGlass::StaticClass(), At, nullptr, nullptr, ESpawnActorCollisionHandlingMethod::AlwaysSpawn);
+	if (!Glass)
+	{
+		Drinks.Add(Was);
+		return false;
+	}
+	Glass->Stage = this;
+	Glass->Kind = Was.Kind;
+	Glass->SipsLeft = Was.SipsLeft;
+	Glass->FinishSpawning(At);
+	if (Boat->Voyage->IsAboard(Prisoner))
+	{
+		Glass->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform); // rocks with the ship
+	}
+	Multicast_Fx(Prisoner, EClubFx::PutDown, Was.Kind, 0);
+	ForceNetUpdate();
+	return true;
+}
+
+void AClubStage::ServerTake(ACH_Prisoner* Prisoner, AClubGlass* Glass)
+{
+	// Who: the caller's own body, his hands free. How far: ReachRange from the eyes the server has for him to the glass. How often:
+	// UseCooldown, and the glass is gone from the floor then.
+	if (!HasAuthority() || !IsValid(Glass) || Glass->Stage != this || !CanUseClub(Prisoner) || !TakeTurn(Prisoner))
+	{
+		return;
+	}
+	FVector Eye, End;
+	Prisoner->GetInteractionTrace(Eye, End);
+	if (FVector::Dist(Eye, Glass->GetActorLocation()) > ReachRange + 40.f)
+	{
+		return;
+	}
+	if (DrinkOf(Prisoner))
+	{
+		ClubLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
+		return;
+	}
+	if (Prisoner->GetEquippedToolSlot() != 0)
+	{
+		Prisoner->GetToolsComponent()->Server_EquipToolSlot(0);
+	}
+	FClubDrink New;
+	New.Who = Prisoner;
+	New.Kind = Glass->Kind;
+	New.SipsLeft = Glass->SipsLeft;
+	Glass->Destroy();
+	Drinks.Add(New);
+	ForceNetUpdate();
 }
 
 void AClubStage::SitDown(ACH_Prisoner* Prisoner, int32 Seat)

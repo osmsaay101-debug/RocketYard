@@ -2,15 +2,25 @@
 
 #include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
+#include "Player/COMP_FishingNet.h"
+#include "Player/COMP_PowerTool.h"
+#include "Player/COMP_PrisonerTools.h"
+#include "Activities/ClubStage.h"
 #include "Animation/RYCharacterAnimInstance.h"
 #include "Cave/CaveAbsurdPropActor.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/PC_PrisonerController.h"
+#include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Environment/SeaWaterVolume.h"
 #include "Escape/RocketChair.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
 #include "Props/SportsBall.h"
+#include "Tactile/RYTactileComponent.h"
 #include "WorkStations/BrakeCart.h"
 #include "WorkStations/CaughtSeaActor.h"
 #include "WorkStations/CaveOddity.h"
@@ -130,6 +140,197 @@ void UCOMP_PrisonerCarry::Server_DropCarriedActor_Implementation()
 	Dropped->SetReplicateMovement(true);
 	SetCarriedPhysics(Dropped, false);
 	RefreshCarryPoint();
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// G-103: the drop key
+
+namespace DropLocal
+{
+	void Tell(const ACH_Prisoner* Who, const TCHAR* Text)
+	{
+		if (APC_PrisonerController* PC = Cast<APC_PrisonerController>(Who->GetController()))
+		{
+			PC->Client_ShowStatusMessage(FText::FromString(Text), ENotifySeverity::Warning);
+		}
+	}
+}
+
+bool UCOMP_PrisonerCarry::MayDrop() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	const URYTactileComponent* Tactile = P->GetTactileComponent();
+	return !P->IsTased() && !P->IsGettingUp() && !P->IsHandsUp() && !P->IsSeated() && !P->IsAdminSpectating() && !(Tactile && Tactile->GetActiveStation());
+}
+
+ERYInHands UCOMP_PrisonerCarry::WhatIsInHands() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	if (P->GetHeldFloppingFish())
+	{
+		return ERYInHands::Fish;
+	}
+	// Before what he carries: with the sickle in his hand the basket hangs on his back
+	const int32 Slot = P->GetEquippedToolSlot();
+	if (P->GetPowerTool(Slot) && ACaveOddity::OwnsTool(P, Slot))
+	{
+		return ERYInHands::Tool;
+	}
+	if (CarriedActor)
+	{
+		return ERYInHands::Thing;
+	}
+	if (ACaveOddity::HelpedBy(P))
+	{
+		return ERYInHands::OtherSide;
+	}
+	const FClubDrink* Drink = AClubStage::DrinkOf(P);
+	return Drink && Drink->SipsLeft > 0 ? ERYInHands::Drink : ERYInHands::Nothing;
+}
+
+FString UCOMP_PrisonerCarry::GetDropHint(bool bAlone) const
+{
+	const ERYInHands What = MayDrop() ? WhatIsInHands() : ERYInHands::Nothing;
+	if (What == ERYInHands::Nothing)
+	{
+		return FString();
+	}
+	const FString Key = RYUseKeys::Tag(RYUseKeys::DropKey());
+	if (What == ERYInHands::Tool)
+	{
+		// The other lines are about what he looks at, not about the tool; and nothing covers the view while it runs
+		const int32 Slot = Prisoner()->GetEquippedToolSlot();
+		return bAlone && !Prisoner()->GetPowerTool(Slot)->IsOn() ? FString::Printf(TEXT("%s Yere At: %s"), *Key, *ACaveOddity::GetToolName(Slot)) : FString();
+	}
+	return Key + TEXT(" Yere At");
+}
+
+void UCOMP_PrisonerCarry::HandleDropKey()
+{
+	const ACH_Prisoner* P = Prisoner();
+	const APlayerController* PC = Cast<APlayerController>(P->GetController());
+	if (!MayDrop() || !PC || PC->bShowMouseCursor)
+	{
+		return; // a window is open, or he types in one
+	}
+	if (WhatIsInHands() != ERYInHands::Nothing)
+	{
+		Server_DropHeld();
+	}
+	else if (P->GetEquippedToolSlot() > 0)
+	{
+		DropLocal::Tell(P, P->GetPowerTool(P->GetEquippedToolSlot()) ? TEXT("Bu alet sana hileyle verildi, yere birakilmaz.") : TEXT("Kazma, balta ve olta yere birakilmaz."));
+	}
+}
+
+void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
+{
+	// Who: the owner of this component, on his feet with his hands free for it (MayDrop), and only what is in his own hands.
+	// How far: nowhere the client could name - the place is worked out from the body the server has. How often: DropCooldown,
+	// and what is out of his hands is not found a second time.
+	const double Now = GetWorld()->GetTimeSeconds();
+	const ERYInHands What = WhatIsInHands();
+	if (Now < NextDropTime || !MayDrop() || What == ERYInHands::Nothing)
+	{
+		return;
+	}
+	NextDropTime = Now + DropCooldown;
+
+	ACH_Prisoner* P = Prisoner();
+	if (What == ERYInHands::Thing)
+	{
+		DropThing();
+		return;
+	}
+	if (What == ERYInHands::OtherSide)
+	{
+		ACaveOddity::HandleDrop(P);
+		return;
+	}
+	// The sea would take these for good: only from dry ground under his feet
+	const UCharacterMovementComponent* Move = P->GetCharacterMovement();
+	if (!Move || !Move->IsMovingOnGround() || USeaWaterLibrary::IsPointInWater(P, P->GetActorLocation() - FVector(0.0, 0.0, P->GetSimpleCollisionHalfHeight() - 4.0)))
+	{
+		DropLocal::Tell(P, TEXT("Yere birakmak icin kuru zeminde dur."));
+		return;
+	}
+	bool bDone = false;
+	if (What == ERYInHands::Fish)
+	{
+		bDone = P->GetHeldFloppingFish()->DropFromHolder(P, true);
+	}
+	else if (What == ERYInHands::Tool)
+	{
+		const int32 Slot = P->GetEquippedToolSlot();
+		if (const UCOMP_FishingNet* Net = Cast<UCOMP_FishingNet>(P->GetPowerTool(Slot)); Net && Net->GetNet())
+		{
+			DropLocal::Tell(P, TEXT("Once agini topla."));
+			return;
+		}
+		bDone = ACaveOddity::DropTool(P, Slot);
+	}
+	else if (AClubStage* Club = AClubStage::Get(P))
+	{
+		bDone = Club->ServerDrop(P);
+	}
+	if (!bDone)
+	{
+		DropLocal::Tell(P, TEXT("Burada yere birakacak yer yok."));
+	}
+}
+
+void UCOMP_PrisonerCarry::DropThing()
+{
+	ACH_Prisoner* P = Prisoner();
+	AActor* Thing = CarriedActor;
+	if (ACaveOddity::HandleDrop(P) || ARocketChair::HandleDrop(P))
+	{
+		return;
+	}
+	if (ACaveHopper* Hopper = Cast<ACaveHopper>(Thing))
+	{
+		Hopper->DropFrom(P);
+		return;
+	}
+	if (ASportsBall* Ball = Cast<ASportsBall>(Thing))
+	{
+		Ball->DropFrom(P);
+		return;
+	}
+	// Anything else that is tagged as carryable: out of the hands, then its underside onto the ground
+	Server_DropCarriedActor_Implementation();
+	FVector Ground;
+	if (FindGroundBefore(*P, DropDistance, Thing, Ground))
+	{
+		FVector Middle, Half;
+		Thing->GetActorBounds(false, Middle, Half);
+		Thing->SetActorLocation(Thing->GetActorLocation() + Ground - FVector(Middle.X, Middle.Y, Middle.Z - Half.Z), false, nullptr, ETeleportType::TeleportPhysics);
+	}
+	Thing->ForceNetUpdate();
+}
+
+bool UCOMP_PrisonerCarry::FindGroundBefore(const ACH_Prisoner& From, float Far, const AActor* Ignored, FVector& OutGround)
+{
+	const UWorld* World = From.GetWorld();
+	const FVector Middle = From.GetActorLocation();
+	const FVector Ahead = From.GetActorForwardVector().GetSafeNormal2D();
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(DropGround), false, &From);
+	Params.AddIgnoredActor(Ignored);
+	for (const double Step : { 1.0, 0.65, 0.0 })
+	{
+		// The middle of his own body stands in no wall; from there straight ahead, then down
+		const FVector Over = Middle + Ahead * (Far * Step);
+		FHitResult Down;
+		if ((Step > 0.0 && World->LineTraceTestByChannel(Middle, Over + Ahead * 14.0, ECC_Pawn, Params))
+			|| !World->LineTraceSingleByChannel(Down, Over, Over - FVector(0.0, 0.0, From.GetSimpleCollisionHalfHeight() + 130.0), ECC_Pawn, Params)
+			|| Down.ImpactNormal.Z < 0.7 || Cast<APawn>(Down.GetActor()) || USeaWaterLibrary::IsPointInWater(&From, Down.ImpactPoint - FVector(0.0, 0.0, 4.0)))
+		{
+			continue;
+		}
+		OutGround = Down.ImpactPoint;
+		return true;
+	}
+	return false;
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

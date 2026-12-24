@@ -2018,6 +2018,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Editör modülü 0 hatayla derleniyor.
     - [ ] 2 oyunculu PIE: host tuşa basınca roket sunucuda ve istemcide bitmiş görünüyor, GameState %100; istemcinin isteği reddediliyor.
     - [ ] Bitmiş rokete girilip koltuğa oturulabiliyor (G-14 akışı bozulmuyor); mevcut admin ve roket testleri geçiyor.
+  - 2026-12-24 (G-104): menü herkese açıldı, misafirin isteği artık reddedilmiyor. Test bugünkü rokete (G-53) göre yenilendi ve 11/11 geçti.
   - ⚠️ Kısmen: `test_g16_admin_rocket` ilk sürümde 12/12 geçti; agy düzeltmelerinden (parça temizliği, bildirim, panel düzeni) sonra test ve regresyon kullanıcının isteğiyle çalıştırılmadı, kullanıcı oyunda test edecek.
 
 - [x] **G-17** Bilek güreşi iki oyunculu platform: NPC yok, iki oyuncu masanın iki yanında karşılıklı — ✅ 2026-12-18 · Kişi 3 · 25adb42 · PR #77
@@ -3134,10 +3135,15 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Oturma, bayılma, dokunsal görev, açık pencere ve yazı yazma sırasında [Q] eşya düşürmesin.
     4. Elde eşya varken ekrandaki tuş yazısı [Q]'yu mevcut temayla göstersin. [E] ve [F] aynı kalsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Otomatik test: bırakma, geri alma, kopyalanmama, duvar dibi, art arda basma, el boşken basma.
-    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [x] Derleme geçiyor.
+    - [x] Otomatik test: bırakma, geri alma, kopyalanmama, duvar dibi, art arda basma, el boşken basma.
+    - [x] Bütün `RocketYard.*` testleri geçiyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). Ekrandaki `[Q]` yazısının ve yerde duran aletlerin görünüşüne bakılmadı; kurallar ekransız testte denendi.
+  - **Nasıl:** İstemci yalnızca `Server_DropHeld` yollar. Elde ne olduğunu, yeri ve izni `UCOMP_PrisonerCarry` sunucuda bulur; sıra: canlı balık, satın alınan alet, taşınan eşya, ortak taşınanın diğer ucu, gemideki içecek. Otururken, bayılınca, dokunsal görevde ve pencere açıkken tuş çalışmaz.
+  - **Bırakılmayanlar:** kazma, balta ve olta (herkesin kendi aleti, seviyesi kişiye bağlı) ve hileyle verilen aletler. Ağ denizdeyken önce toplanır.
+  - **Aletler:** yerde `DT_CaveOddities` içindeki `Tool_*` satırlarıyla durur (`ToolSlot`, `SecondMesh`), kayda girer; aynı aletten olan alamaz. İçe aktarma `Tools/UE5/import_dropped_tools_g103.py`.
+  - **Gemi:** bırakılan içecek `AClubGlass`; gemiyle gider. Gemi kalkarken güvertede kalan eşya iskeleye konur.
 
 - [ ] **G-104** F10 menüsünü (oyun modu, hileler, işlemler) herkes açabilsin, yalnız host değil — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-104-menu-herkese
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `UI/PC_PrisonerController_K2.*`, `UI/WBP_AdminPanel.*`, `Core/AdminTypes.h`, `Tools/Tests/test_g13_admin_panel.py`, `test_g16_admin_rocket.py`, yeni `test_g104_menu_everyone.py`
@@ -3148,9 +3154,65 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. "Zamanı durdur" tuşu misafirde de doğru hâli gösterir.
     4. Konsoldaki `K2_*` deneme komutları host'ta kalır (F1-07).
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
+    - [x] Derleme geçiyor.
+    - [x] 2 oyunculu otomatik test: misafir menüyü açıyor; mod, hile, para, zaman ve roket tuşları sunucuda sonuç veriyor, host'un kendi mahkûmu değişmiyor; art arda istek süzülüyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: elle oynanıp denenmedi. 2 oyunculu otomatik testler geçti: `test_g104_menu_everyone` 20/20, `test_g16_admin_rocket` 11/11, `test_g13_admin_panel` 23/23.
+  - **Bilinmesi gereken:** `Sonraki faz`, `Zamanı durdur` ve `Roketi kur` herkesi etkiler, artık her misafir de basabilir. Menü paketlenmiş oyunda da var; mağaza sürümünden önce açık kalıp kalmayacağına karar verilmeli.
+
+- [ ] **G-105** Geliştirme tezgâhı x-ray binasının önünde; kotanın teslim edildiği yer baştan ve ayrıntılı — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-105-tezgah-kota
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** yeni `WorkStations/ToolBench.*`, `WorkStations/DailyCave.*`, `WorkStations/QuotaDropoffActor.*`, `Core/GM_PrisonIsland.cpp`, `Content/Art/Props/Gameplay`, `Tools/Blender`.
+  - **Sorun (kullanıcı):** "geliştirme tezgahını kotanın teslim edildiği xray binasının önüne koy. Kotanın teslim edildiği yeri de düzelt daha detaylı bir şeyler yap". Tezgâh mağaranın içinde. Kota yeri tek bir sandıktan ibaret.
+  - **Yapılacak:**
+    1. Geliştirme tezgâhı mağaradan kalkar, x-ray binasının önüne gelir; aletler yalnız orada gelişir, bunu sunucu da denetler.
+    2. Kota teslim yeri yeniden modellenir: dört ürünün (odun, taş, mısır, balık) yeri belli olan, ayrıntılı bir teslim yeri.
+    3. Yol, köprü kapısı ve tuktuk'un park yeri açık kalır; teslim ve tuktuk'tan boşaltma eskisi gibi çalışır.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde tezgâh ve teslim yeri binanın önünde düzgün duruyor; havada ya da zemine gömülü parça yok.
+    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor, yanında geliştirilebiliyor.
+    - [ ] Kota tesliminin otomatik denemesi (`RocketYard.QuotaSurplus`) geçiyor.
+    - [ ] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [x] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PC_PrisonerController.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_FishingNet.cpp`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.cpp`, yeni `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.*`, yeni `Tools/Tests/test_g106_guard_director.py`.
+  - **Sorun / Amaç (kullanıcı):**
+    - Kaçak mal bulunduğunda açılan 2D "Gardiyana Ver / Cebe At" penceresi (`WBP_ChoicePrompt`) yapay; mal doğrudan cebe atılsın ve gardiyan yakınlığı/görüş açısına göre 3 kademeli tepki versin (uzakta 0 şüphe / tam görmedi ama yakında şüphe+üst araması / tam gördü suçüstü).
+    - Balıkçılık sadece balıkçılık iskelesi çevresinde yapılabilsin; madenin içinde de gardiyan devriye gezsin.
+    - Hafif Alien-tarzı yönetmen (`URYGuardDirectorSubsystem`): gündüz 4 iş alanına (tarla, orman, balıkçılık iskelesi, maden girişi) aralıklı gözetim; gece koğuş–köprü–ada yollarında Menace Gauge + 1.5 sn dur-dinle-yaklaş + sigorta sabote sayacı; gece koğuş iskelesi & gemiler %100 güvenli bölge.
+  - **Yapılacak:**
+    1. `AGM_PrisonIsland::IsOnDormPier` ve `IsNearFishingPier` bölge yardımcıları (`Map_Island_Main.umap`'e dokunmadan C++).
+    2. `COMP_PrisonerTools` ve `COMP_FishingNet` olta/ağ atımını balıkçılık iskelesi çevresiyle sınırla.
+    3. `OfferContrabandFind` 2D pencere açmak yerine direkt gizli zulaya ekleyip `URYGuardDirectorSubsystem::EvaluateContrabandPocket` çalıştırsın.
+    4. `ADailyCave` sunucuda 1 `EGuardPost::Mine` gardiyanı spawn etsin; `AAI_GuardPatrol` gece iskele güvenli bölgesi, 1.5 sn ses dinleme ve şüpheli yaklaşım desteği alsın.
+    5. `URYGuardDirectorSubsystem` gündüz iş alanı gözetimi, gece Menace Gauge ve sigorta kutusu sabote sayacını yönetsin.
+  - **Bitti sayılır:**
+    - [x] Derleme 0 hata ile geçiyor (`Build.bat RocketYardEditor Win64 Development` -> `Result: Succeeded`).
+    - [x] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor (9/9 PASS normal & 9/9 PASS `-PktLag=150`, raporlar `docs/test/g106/report.txt`, `docs/test/g106/report_lag150.txt`).
+    - [x] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor (`test_f3_02_guard` 13/13 PASS, `test_f5_10_sabotage_suspicion` 9/9 PASS, duman testi 14/14 PASS).
+
+- [ ] **G-107** Kumar gemisi neredeyse hiç gelmiyor: ikinci gece kesin, sonra en çok 3 gece arayla — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-107-kumar-gemisi-sikligi
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/GS_IslandState.h`, `Core/RY_SaveGame.h`, yeni `Core/NightBoatsTest.cpp`, `Tools/Tests/test_g02_night_boats.py`, `Tools/Tests/test_f5_02_night_boats.py`.
+  - **Sorun:** (2026-12-24, kullanıcı: "kumar gemisi adaya gelmiyor") Gemi Kara Borsa'yla ve Dansöz'le aynı gece gelemiyor; Kara Borsa ise ilk gece ve en geç iki gecede bir geliyor. Kumar gemisi bu yüzden ilk gece hiç, sonra ortalama 5 gecede bir seçiliyor; üç gecelik oyunların yarısında hiç görünmüyor.
+  - **Yapılacak:**
+    1. Kumar gemisi `MaxNightsWithoutCasino` (2) gece gelmediyse, Kara Borsa'nın zorunlu olmadığı ilk gece kesin gelsin. Yeni adada bu ikinci gecedir.
+    2. Sayaç sunucuda dursun ve kayda yazılsın; eski kayıtlarda gemi uygun olan ilk gecede gelsin.
+    3. Kara Borsa kuralı ve "her gece iki farklı gemi" değişmesin.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] `RocketYard.NightBoats`: ikinci gece kesin, en çok 3 gece ara, Kara Borsa ve Dansöz'le çakışma yok, sayaç kayıttan geri geliyor.
+    - [x] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Oyunda denendi: kumar gemisi ikinci gece yanaşıyor.
+  - ⚠️ Kısmen: Oyunda denenmedi; güncellenen iki PIE testi (`test_f5_02_night_boats`, `test_g02_night_boats`) çalıştırılmadı.
+  - **Sonuç:** 6000 gecelik testte kumar gemisi gecelerin %33,5'inde geliyor (önce %21), en çok 3 gece ara veriyor (önce sınır yoktu). Dansöz, aynı gece gelemedikleri için %26'dan %21'e indi. Ayar: `MaxNightsWithoutCasino`, `CasinoSpawnWeight`.
+
+- [x] **G-108** Esrarkeş'in adı Hippi oldu — ✅ 2026-12-24 · Kişi 3 · a8435c93 · PR #160
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Data/DT_NightBoats.*`, `AI_And_Events/PirateBoatBase.cpp`, `Core/GM_PrisonIsland.cpp`, `docs/GDD.md`, `docs/DIKEY_DILIM.md`.
+  - **Sorun:** (2026-12-24, kullanıcı) "esrarkeşin adını hippi yap".
+  - **Yapılacak:** Ekranda görünen ad "Hippi Teknesi" olsun. Koddaki kimlik (`Stoner`) ve dosya adları aynı kalır; kayıtlar bozulmaz. Eski test raporları ve bitmiş maddeler değişmez.
+  - **Bitti sayılır:**
+    - [x] Oyunun yazılarında "Esrarkeş" kalmadı; gecenin teknesi "Hippi Teknesi" diye yazılıyor (`RocketYard.NightBoats`).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
@@ -3168,6 +3230,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılacak:** Testteki yerel adı değiştir. Davranış değişmez.
   - **Bitti sayılır:**
     - [x] Editör modülü, `Intermediate` klasörü olmayan bir kopyada derleniyor. (Boş kopyada ilk derleme yalnızca bu hatada durdu; düzeltmeden sonra kalan dosyalar aynı kopyada derlendi ve DLL bağlandı.)
+
+- [ ] **G-H3** Maden ilk günden sonra host'ta yenilenmiyor: kaya duvarları eski günde kalıyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-h3-maden-yeni-gun
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `WorkStations/DailyCave.cpp`, yeni ekransız test.
+  - **Sorun:** G-106 (`15ed5783`), `ADailyCave::Build` sonundaki `if (bAtOnce) … else …` arasına `if (HasAuthority())` koymuş; `else` artık ona bağlı. Sunucu, ilk günden sonraki günlerin kaya şekillerini hiç hesaplamıyor. İstemci ise ilk kurulumu iki kez hesaplıyor. Kod okunarak bulundu.
+  - **Yapılacak:** `else` yeniden `bAtOnce` koşuluna bağlansın, `EnsureMineGuard()` ayrı çağrılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekransız test: ikinci güne geçince sunucudaki kaya yeni günün planından geliyor; test düzeltmeden önce kalıyor.
+    - [ ] Bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
 
 ---
 

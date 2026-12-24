@@ -10,6 +10,7 @@
  *   E: takes a thing into the hand and puts it down again; doors, buttons, sellers, stations.
  *   F: gets on a vehicle, a cart or a seat and off again; takes hold of a basket or a cart's box and lets go of it.
  * With nothing to get on or to hold in front of him, F is the shove.
+ *   Q (G-103): lets go of what is in his hands, whatever it is: it lies on the ground before him.
  */
 namespace RYUseKeys
 {
@@ -17,6 +18,7 @@ namespace RYUseKeys
 	inline bool IsHoldKey(ERYUse Use) { return Use == ERYUse::Ride || Use == ERYUse::Hold; }
 	inline FKey KeyOf(ERYUse Use) { return IsHoldKey(Use) ? EKeys::F : EKeys::E; }
 	inline FKey BallKey() { return EKeys::G; }
+	inline FKey DropKey() { return EKeys::Q; }
 
 	inline FString Tag(const FKey& Key) { return FString::Printf(TEXT("[%s]"), *Key.GetFName().ToString()); }
 	/** "[F]", for a line that names several keys */

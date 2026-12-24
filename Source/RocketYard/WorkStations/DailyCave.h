@@ -583,4 +583,8 @@ private:
 	double NextSkipAt = 0.0;
 	double ConfirmUntil = 0.0;
 	TWeakObjectPtr<AController> ConfirmBy;
+	/** G-106: guard patrolling inside this mine so pocketing contraband underground carries risk */
+	UPROPERTY(Transient)
+	TWeakObjectPtr<class AAI_GuardPatrol> MineGuard;
+	void EnsureMineGuard();
 };

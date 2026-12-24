@@ -61,6 +61,11 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
 	int32 MaxNightsWithoutBlackMarket = 1;
 
+	/** G-107: after this many nights without the casino ship it is one of the boats for sure, on the first night the black
+	 *  market does not have to come (so one night later at the latest) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|NightBoats", meta = (ClampMin = "0"))
+	int32 MaxNightsWithoutCasino = 2;
+
 	/** F6-02: what a missed quota costs (row "Default", FQuotaPenaltyRow) */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> QuotaPenaltyTable;
@@ -139,6 +144,12 @@ public:
 	/** The whole dorm island with its yard and pier */
 	static bool IsOnDormIsland(const FVector& Location);
 
+	/** G-106: the dorm pier and moored boats area (safe zone at night) */
+	static bool IsOnDormPier(const FVector& Location);
+
+	/** G-106: true when fishing is allowed here (near the fishing pier on the main map, or on non-island test maps) */
+	static bool IsNearFishingPier(const UWorld* World, const FVector& Location);
+
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "RocketYard|Schedule")
 	void SelectNightBoat();
 
@@ -211,9 +222,10 @@ private:
 	float GetDurationForPhase(EDayPhase Phase) const;
 
 	/** G-02: the night's boats: BoatsPerNight different ones, weighted (DT_NightBoats SpawnWeight, the black market
-	 *  BlackMarketSpawnWeight); the black market for sure after MaxNightsWithoutBlackMarket nights without it.
+	 *  BlackMarketSpawnWeight); the black market for sure after MaxNightsWithoutBlackMarket nights without it, the casino
+	 *  ship after MaxNightsWithoutCasino.
 	 *  Traders come first, the black market last. */
-	void PickNightBoats(int32 NightsSinceBlackMarket, TArray<FName>& OutIds, TArray<FText>& OutNames);
+	void PickNightBoats(int32 NightsSinceBlackMarket, int32 NightsSinceCasino, TArray<FName>& OutIds, TArray<FText>& OutNames);
 	FRandomStream NightBoatRng;
 	void ApplyPhaseState(EDayPhase NewPhase);
 };
