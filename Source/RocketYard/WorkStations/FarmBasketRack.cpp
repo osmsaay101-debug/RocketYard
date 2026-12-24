@@ -50,17 +50,17 @@ AFarmBasketRack::AFarmBasketRack()
 
 AFishBasketRack::AFishBasketRack()
 {
-	// Made by Tools/Blender/build_fish_basket_g118.py: the bench is 1.72 m long and 0.62 m deep, its boards are 38 cm high
+	// Made by Tools/Blender/build_fish_basket_g118.py: the bench is 1.72 m long and 0.62 m deep, its boards are 38 cm high, it is open towards +Y
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> StandFinder(TEXT("/Game/Art/Props/Goods/SM_Fish_BasketRack.SM_Fish_BasketRack"));
 	Bench->SetStaticMesh(StandFinder.Object);
 	static ConstructorHelpers::FObjectFinder<UStaticMesh> FishBasketFinder(TEXT("/Game/Art/Props/Goods/SM_Goods_FishBasket.SM_Goods_FishBasket"));
 	Piles->SetStaticMesh(FishBasketFinder.Object);
-	Block->SetBoxExtent(FVector(86.0, 31.0, 42.0));
-	Block->SetRelativeLocation(FVector(0.0, 0.0, 42.0));
+	Block->SetBoxExtent(FVector(88.0, 33.5, 54.0));
+	Block->SetRelativeLocation(FVector(0.0, -2.5, 54.0));
 
 	BasketFor = TEXT("Fish");
-	PilePlaces = { FTransform(FRotator(0.0, 90.0, 0.0), FVector(-41.0, 0.0, 38.2)), FTransform(FRotator(0.0, 90.0, 0.0), FVector(41.0, 0.0, 38.2)) };
-	PileStep = 10.f;
+	PilePlaces = { FTransform(FRotator(0.0, 90.0, 0.0), FVector(-41.0, 4.0, 38.2)), FTransform(FRotator(0.0, 90.0, 0.0), FVector(41.0, 4.0, 38.2)) };
+	PileStep = 12.f;
 	PileTwist = 1.6f;
 	TakenText = TEXT("Balik sepeti elinde: yakinina koy ya da elinde tut, tuttugun balik icine girer.");
 	TakeLine = TEXT("BALIK SEPETI AL");
