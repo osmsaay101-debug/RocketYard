@@ -42,7 +42,7 @@ namespace CanteenLocal
 	const FVector WindowHalf(30.0, 123.0, 50.0);
 	/** The upper edge of the shutter when it is down, and how far it goes up */
 	const FVector ShutterPlace(56.0, 0.0, 206.0);
-	constexpr float ShutterWay = 104.f;
+	constexpr float ShutterWay = 96.f;
 	const FVector ChainPlace(42.0, 104.0, 206.0);
 	/** Where the keeper stands: at the counter, at the chain */
 	const FVector AtCounter(4.0, 0.0, 12.0);
@@ -813,6 +813,8 @@ void ADormCanteen::PutShutter()
 	const float Lit = ShutterUp > 0.02f ? 1.f : 0.f;
 	Hut->SetCustomPrimitiveDataFloat(1, Lit);
 	Stock->SetCustomPrimitiveDataFloat(1, Lit);
+	Keeper->SetCustomPrimitiveDataFloat(1, Lit);
+	Served->SetCustomPrimitiveDataFloat(1, Lit);
 	const bool bSeen = ShutterUp > 0.f;
 	Stock->SetVisibility(bSeen);
 	Chain->SetVisibility(bSeen);

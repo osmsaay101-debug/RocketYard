@@ -16,7 +16,6 @@ namespace SmokeLocal
 {
 	/** M_SmokePuff: opacity, which of the pictures, age, colour */
 	constexpr int32 NumData = 6;
-	constexpr int32 NumLooks = 16;
 	/** The quad of SM_SmokePuff is so wide (cm) */
 	constexpr double QuadSize = 100.0;
 }
@@ -82,10 +81,10 @@ void ARYSmokeField::Add(const FRYSmokePuff& Puff)
 	}
 	FRYSmokePuff& New = Puffs.Add_GetRef(Puff);
 	New.Age = 0.f;
-	New.Look = FMath::RandHelper(SmokeLocal::NumLooks);
-	New.Roll = Puff.Stretch > 1.f ? FMath::FRandRange(-0.12f, 0.12f) : FMath::FRandRange(0.f, UE_TWO_PI);
-	New.Spin = Puff.Stretch > 1.f ? 0.f : FMath::FRandRange(-0.7f, 0.7f);
-	New.Phase = FMath::FRandRange(0.f, UE_TWO_PI);
+	New.Look = FMath::RandRange(Puff.LookFrom, Puff.LookTo);
+	New.Roll = FMath::FRandRange(0.f, UE_TWO_PI);
+	New.Spin = FMath::FRandRange(-0.7f, 0.7f);
+	New.Phase = Puff.Phase < 0.f ? FMath::FRandRange(0.f, UE_TWO_PI) : Puff.Phase;
 	SetActorTickEnabled(true);
 }
 
@@ -196,13 +195,39 @@ void ARYSmokeField::ShowPuffs(const FVector& Eye, const FVector& EyeUp)
 		}
 		const FRYSmokePuff& P = Puffs[Order[i]];
 		const float Old = P.Age / P.Life;
-		const FVector To = (Eye - P.At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
-		const FVector Up = FQuat(To, P.Roll + P.Spin * P.Age).RotateVector(P.Stretch > 1.f ? FVector::UpVector : EyeUp);
-		const FMatrix Facing = FRotationMatrix::MakeFromXZ(To, Up);
 		const double Size = FMath::Lerp(P.Size, P.EndSize, 1.f - FMath::Square(1.f - Old)) / SmokeLocal::QuadSize;
-		const FVector Side = Facing.GetUnitAxis(EAxis::Y) * (P.Waver * Old * FMath::Sin(P.Phase + P.Age * 2.6f));
-		Places[i] = FTransform(Facing.ToQuat(), P.At + Side, FVector(1.0, Size, Size * P.Stretch));
-		Its[0] = P.Opacity * FMath::Min(1.f, Old / 0.07f) * FMath::Pow(1.f - Old, 1.25f);
+		constexpr float WaveSpeed = 2.6f;
+		const float Wave = P.Phase + P.Age * WaveSpeed;
+		FVector At = P.At;
+		double Long = P.Stretch;
+		const bool bRing = !P.Along.IsZero();
+		if (bRing)
+		{
+			// It turns inside out: its pieces run round its core
+			const float Turned = P.RollStart - UE_TWO_PI * 0.55f * P.Age;
+			At += (P.Out * FMath::Cos(Turned) + P.Way * FMath::Sin(Turned)) * (1.35 * (0.4 + Old));
+		}
+		const FVector To = (Eye - At).GetSafeNormal(UE_SMALL_NUMBER, FVector::ForwardVector);
+		FVector Up;
+		if (bRing)
+		{
+			Up = P.Along;
+			Long = FMath::Lerp(1.0, Long, FMath::Max(FVector::CrossProduct(P.Along, To).Size(), 0.35)); // shorter where one looks along it
+		}
+		else if (P.Stretch > 1.f)
+		{
+			// The thread's own slope at this place
+			const float Lean = P.Waver * (FMath::Sin(Wave) / P.Life + Old * FMath::Cos(Wave) * (WaveSpeed - ThreadWave)) / FMath::Max(static_cast<float>(P.Speed.Z), 5.f);
+			Up = FVector::UpVector + FRotationMatrix::MakeFromXZ(To, FVector::UpVector).GetUnitAxis(EAxis::Y) * Lean;
+		}
+		else
+		{
+			Up = FQuat(To, P.Roll + P.Spin * P.Age).RotateVector(EyeUp);
+		}
+		const FMatrix Facing = FRotationMatrix::MakeFromXZ(To, Up);
+		At += Facing.GetUnitAxis(EAxis::Y) * (P.Waver * Old * FMath::Sin(Wave));
+		Places[i] = FTransform(Facing.ToQuat(), At, FVector(1.0, Size, Size * Long));
+		Its[0] = P.Opacity * FMath::Min(1.f, Old / 0.06f) * FMath::Pow(1.f - Old, 0.8f);
 		Its[1] = static_cast<float>(P.Look);
 		Its[2] = Old;
 		Its[3] = P.Tint.R;

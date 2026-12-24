@@ -44,9 +44,8 @@ namespace SmokingLocal
 	constexpr float FlameTo = 1.15f;
 	constexpr float Caught = 0.95f;
 	constexpr float LetsGo = 0.3f;
-	/** The smoke streams out from .. to */
+	/** The smoke streams out from then on */
 	constexpr float BlowFrom = 0.22f;
-	constexpr float BlowTo = 0.9f;
 
 	// ---- SM_Cigarette: filter and paper along +Z (cm), the fingers hold it here
 	constexpr double FilterLength = 3.0;
@@ -661,7 +660,8 @@ void UCOMP_Smoking::Begin(ERYSmokeFx Fx, float Amount)
 		PlayAtMouth(AnyOf(BlowSounds), 0.35f + 0.5f * Amount);
 		break;
 	case ERYSmokeFx::Cough:
-		PlayAtMouth(AnyOf(CoughSounds));
+		CoughBursts = 1 + FMath::RandHelper(FMath::Max(1, CoughSounds.Num())); // the sounds are of one, two and three coughs
+		PlayAtMouth(CoughSounds.IsValidIndex(CoughBursts - 1) ? CoughSounds[CoughBursts - 1].Get() : nullptr);
 		break;
 	default:
 		break;
@@ -998,12 +998,12 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	}
 	else if (Act == ERYSmokeFx::Cough)
 	{
-		for (int32 i = 0; i < 3; ++i)
+		for (int32 i = 0; i < CoughBursts; ++i)
 		{
-			if (Moment(i, 0.12f + 0.38f * i))
+			if (Moment(i, 0.03f + 0.26f * i))
 			{
 				URYTactileFX::CameraKick(P, FVector(-1.5, 0.0, -2.5), FRotator(-2.6f, FMath::FRandRange(-0.8f, 0.8f), 0.f)); // only his own camera
-				PuffDebt += 4.f;
+				PuffDebt += 7.f;
 			}
 		}
 	}
@@ -1066,6 +1066,10 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 		bLipsKnown = true;
 	}
 
+	auto Between = [](float WeakLo, float WeakHi, float FullLo, float FullHi, float Share)
+	{
+		return FMath::FRandRange(FMath::Lerp(WeakLo, FullLo, Share), FMath::Lerp(WeakHi, FullHi, Share));
+	};
 	FVector At, Way;
 	MouthNow(bOwnView, At, Way);
 	if (Act == ERYSmokeFx::Ring)
@@ -1073,43 +1077,51 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 		if (bBlows && ActStep == 0)
 		{
 			ActStep = 1;
-			// One ring: every puff goes forward and slowly outwards
-			constexpr int32 Num = 16;
+			constexpr int32 Num = 18;
 			const FVector Side = FVector::CrossProduct(FVector::UpVector, Way).GetSafeNormal(UE_SMALL_NUMBER, FVector::RightVector), Over = FVector::CrossProduct(Way, Side);
 			for (int32 i = 0; i < Num; ++i)
 			{
 				const double Angle = UE_TWO_PI * i / Num;
-				const FVector Out = Side * FMath::Cos(Angle) + Over * FMath::Sin(Angle);
 				FRYSmokePuff Puff;
-				Puff.At = At + Way * 4.0 + Out * 2.4;
-				Puff.Speed = Way * 95.0 + Out * 11.0 + Carried;
+				Puff.LookFrom = 10;
+				Puff.LookTo = 11;
+				Puff.Out = Side * FMath::Cos(Angle) + Over * FMath::Sin(Angle);
+				Puff.Along = Over * FMath::Cos(Angle) - Side * FMath::Sin(Angle);
+				Puff.Way = Way;
+				Puff.RollStart = (i % 2) * UE_PI + FMath::FRandRange(-0.4f, 0.4f);
+				Puff.At = At + Way * 4.0 + Puff.Out * 2.6;
+				Puff.Speed = Way * 92.0 + Puff.Out * 9.5 + Carried;
 				Puff.Drag = 0.55f;
-				Puff.Rise = 1.5f;
-				Puff.Waver = 1.2f;
-				Puff.Size = 3.4f;
-				Puff.EndSize = 11.f;
+				Puff.Rise = 1.2f;
+				Puff.Size = 3.8f;
+				Puff.EndSize = 12.5f;
+				Puff.Stretch = 1.45f;
 				Puff.Life = FMath::FRandRange(2.5f, 2.9f);
-				Puff.Opacity = 0.62f;
+				Puff.Opacity = 0.8f;
 				Puff.Tint = Tint;
 				Field->Add(Puff);
 			}
 		}
 	}
-	else if (bBlows && ActAge <= BlowTo * (0.55f + 0.45f * ActAmount))
+	else if (bBlows && ActAge <= BlowFrom + FMath::Lerp(0.36f, 0.7f, ActAmount))
 	{
-		PuffDebt += DeltaTime * FMath::Lerp(10.f, 34.f, ActAmount);
+		PuffDebt += DeltaTime * FMath::Lerp(20.f, 46.f, ActAmount);
 		for (; PuffDebt >= 1.f; PuffDebt -= 1.f)
 		{
+			// Every fourth is a thick one in the middle
+			const bool bCore = ++PuffsBlown % 4 == 0;
 			FRYSmokePuff Puff;
+			Puff.LookFrom = bCore ? 8 : 0;
+			Puff.LookTo = bCore ? 9 : 7;
 			Puff.At = At + Way * FMath::FRandRange(0.f, 5.f);
-			Puff.Speed = FMath::VRandCone(Way, FMath::DegreesToRadians(7.f)) * FMath::FRandRange(120.f, 200.f) * (0.6f + 0.5f * ActAmount) + Carried;
+			Puff.Speed = FMath::VRandCone(Way, FMath::DegreesToRadians(FMath::Lerp(7.f, 12.f, ActAmount) * (bCore ? 0.5f : 1.f))) * Between(75.f, 135.f, 130.f, 270.f, ActAmount) * (bCore ? 1.1 : 1.0) + Carried;
 			Puff.Drag = 2.1f;
-			Puff.Rise = 7.f;
+			Puff.Rise = 6.f;
 			Puff.Waver = 4.f;
-			Puff.Size = 3.f;
-			Puff.EndSize = FMath::FRandRange(24.f, 40.f) * (0.65f + 0.5f * ActAmount);
-			Puff.Life = FMath::FRandRange(1.6f, 2.6f) * (0.7f + 0.4f * ActAmount);
-			Puff.Opacity = FMath::Lerp(0.22f, 0.42f, ActAmount);
+			Puff.Size = FMath::Lerp(4.f, 6.f, ActAmount);
+			Puff.EndSize = Between(28.f, 42.f, 62.f, 100.f, ActAmount) * (bCore ? 0.6f : 1.f);
+			Puff.Life = Between(1.5f, 2.3f, 2.6f, 4.f, ActAmount) * (bCore ? 0.55f : 1.f);
+			Puff.Opacity = FMath::Lerp(0.34f, 0.46f, ActAmount) * (bCore ? 1.3f : 1.f);
 			Puff.Tint = Tint;
 			Field->Add(Puff);
 		}
@@ -1118,16 +1130,19 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 	{
 		for (; PuffDebt >= 1.f; PuffDebt -= 1.f)
 		{
+			const bool bThick = ++PuffsBlown % 3 == 0;
 			FRYSmokePuff Puff;
+			Puff.LookFrom = bThick ? 8 : 0;
+			Puff.LookTo = bThick ? 9 : 7;
 			Puff.At = At;
-			Puff.Speed = FMath::VRandCone(Way - FVector(0.0, 0.0, 0.25), FMath::DegreesToRadians(24.f)) * FMath::FRandRange(70.f, 170.f) + Carried;
+			Puff.Speed = FMath::VRandCone(Way - FVector(0.0, 0.0, 0.22), FMath::DegreesToRadians(22.f)) * FMath::FRandRange(70.f, 180.f) + Carried;
 			Puff.Drag = 3.f;
-			Puff.Rise = 9.f;
+			Puff.Rise = 8.f;
 			Puff.Waver = 3.f;
-			Puff.Size = 3.f;
-			Puff.EndSize = FMath::FRandRange(13.f, 24.f);
-			Puff.Life = FMath::FRandRange(0.9f, 1.5f);
-			Puff.Opacity = 0.36f;
+			Puff.Size = 4.f;
+			Puff.EndSize = FMath::FRandRange(18.f, 34.f);
+			Puff.Life = FMath::FRandRange(0.9f, 1.6f);
+			Puff.Opacity = 0.5f;
 			Puff.Tint = Tint;
 			Field->Add(Puff);
 		}
@@ -1136,20 +1151,25 @@ void UCOMP_Smoking::SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor
 	if (bThread)
 	{
 		ThreadClock += DeltaTime;
-		if (ThreadClock >= 0.13f)
+		const float Every = bOwnView ? 0.15f : 0.22f;
+		if (ThreadClock >= Every)
 		{
-			ThreadClock = 0.f;
+			ThreadClock = FMath::Fmod(ThreadClock, Every);
 			FRYSmokePuff Puff;
+			const bool bCalm = ++PuffsBlown % 3 != 0;
+			Puff.LookFrom = 12;
+			Puff.LookTo = bCalm ? 12 : 15;
 			Puff.At = Cigarette->GetComponentTransform().TransformPosition(FVector(0.0, 0.0, FilterLength + PaperLength * ShownLeft + 0.6));
-			Puff.Speed = FVector(FMath::FRandRange(-1.5f, 1.5f), FMath::FRandRange(-1.5f, 1.5f), 17.0) + Carried * 0.5;
-			Puff.Drag = 0.4f;
+			Puff.Speed = FVector(0.0, 0.0, 15.0) + Carried * 0.5;
+			Puff.Phase = FMath::Fmod(GetWorld()->GetTimeSeconds(), 1000.0) * ARYSmokeField::ThreadWave;
+			Puff.Drag = 0.35f;
 			Puff.Rise = 4.f;
-			Puff.Waver = 2.6f;
-			Puff.Size = 0.8f;
-			Puff.EndSize = 3.6f;
-			Puff.Stretch = 2.6f;
-			Puff.Life = bOwnView ? 1.1f : 1.7f;
-			Puff.Opacity = bOwnView ? 0.2f : 0.3f;
+			Puff.Waver = 2.4f;
+			Puff.Size = bOwnView ? 1.7f : 2.6f;
+			Puff.EndSize = bOwnView ? 5.2f : 9.f;
+			Puff.Stretch = 2.1f;
+			Puff.Life = FMath::FRandRange(2.1f, 2.3f);
+			Puff.Opacity = bOwnView ? 0.55f : 0.75f;
 			Puff.Tint = Tint;
 			Field->Add(Puff);
 		}

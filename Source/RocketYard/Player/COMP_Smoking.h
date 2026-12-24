@@ -272,6 +272,8 @@ private:
 	float Glow = 0.f;
 	float ThreadClock = 0.f;
 	float PuffDebt = 0.f;
+	int32 PuffsBlown = 0;
+	int32 CoughBursts = 1;
 	/** Where the filter was while he drew, seen from the head bone: there the smoke comes out */
 	FVector LipsInHead = FVector::ZeroVector;
 	bool bLipsKnown = false;

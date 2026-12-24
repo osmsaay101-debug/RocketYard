@@ -22,8 +22,18 @@ struct FRYSmokePuff
 	float Waver = 0.f;
 	float Size = 4.f;
 	float EndSize = 30.f;
-	/** Longer than wide, along the way up: the thread over a resting cigarette */
+	/** Longer than wide: along the way up, or along Along */
 	float Stretch = 1.f;
+	/** Pictures of T_SmokePuffs, one of them by chance: 0-7 clouds, 8-9 thick ones, 10-11 strands, 12-15 threads */
+	int32 LookFrom = 0;
+	int32 LookTo = 7;
+	/** A piece of a ring: its long side lies along Along, and it runs round the ring's core, from Out (away from the middle) to Way */
+	FVector Along = FVector::ZeroVector;
+	FVector Out = FVector::ZeroVector;
+	FVector Way = FVector::ZeroVector;
+	float RollStart = 0.f;
+	/** Where it is in its wave; below 0: by chance. A thread gives it from the clock, so that its pieces lie on one line */
+	float Phase = -1.f;
 	float Life = 2.f;
 	float Opacity = 0.4f;
 	FLinearColor Tint = FLinearColor(0.8f, 0.8f, 0.82f);
@@ -32,7 +42,6 @@ struct FRYSmokePuff
 	float Age = 0.f;
 	float Roll = 0.f;
 	float Spin = 0.f;
-	float Phase = 0.f;
 	int32 Look = 0;
 };
 
@@ -61,8 +70,10 @@ public:
 	void Debug_Step(float DeltaSeconds, const FVector& Eye);
 
 	/** More than this at once are not shown: the oldest one goes */
-	static constexpr int32 MaxPuffs = 140;
+	static constexpr int32 MaxPuffs = 200;
 	static constexpr int32 MaxButts = 24;
+	/** Of a thread: its phase grows so much with every second of the clock */
+	static constexpr float ThreadWave = 5.4f;
 
 protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
