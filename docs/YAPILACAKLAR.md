@@ -3476,6 +3476,21 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
+  - **Sorun:** (2026-12-24, kullanıcı) "içerdeki pişti ve okey masasını avluya taşı ve geliştir.masalara küllük ve çay koy.bakış açısını daha güzel yap oyunlar detaylı gözüksün".
+  - **Yapılacak:**
+    1. İki masa hücre 3 ve 4'ten çıkıp koğuş avlusunda yan yana dursun; yürüyüşü, sahaları ve gardiyan yolunu kapatmasın.
+    2. Masalar ve tabureler daha ayrıntılı olsun; üstlerinde küllük ve ince belli bardakta çay dursun.
+    3. Oturunca kamera masaya eğilsin; kartlar, taşlar ve ortası oturduğun yerden büyük ve net görünsün.
+    4. Haritaya yeni ışık eklenmez.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor.
+    - [ ] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
