@@ -77,6 +77,10 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_TuktukKey();
 
+	/** G-102: [F] at the tailgate of the tuktuk with goods in the hands; with free hands it is an ordinary use */
+	UFUNCTION(Server, Reliable)
+	void Server_TuktukGate();
+
 	/** G-79: [Space] or [F] gets off the tuktuk */
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveTuktuk();

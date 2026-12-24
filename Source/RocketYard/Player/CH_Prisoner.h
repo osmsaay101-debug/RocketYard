@@ -52,7 +52,11 @@ enum class ERYSeatPose : uint8
 	Cards,
 	/** G-100: leaning back on a ship's sofa / on a bar stool */
 	Sofa,
-	BarStool
+	BarStool,
+	/** G-102: at the tuktuk's steering wheel / beside the driver, a hand on the front post / behind, both hands on the bar in front */
+	Drive,
+	RideFront,
+	RideBack
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */

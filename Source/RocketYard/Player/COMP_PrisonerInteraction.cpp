@@ -212,6 +212,15 @@ void UCOMP_PrisonerInteraction::Server_TuktukKey_Implementation()
 	}
 }
 
+void UCOMP_PrisonerInteraction::Server_TuktukGate_Implementation()
+{
+	// Who, how far and how often: ATuktuk::UseGate - its own trace from his eyes and its own clock
+	if (ATuktuk* Tuktuk = ATuktuk::GateInFront(Prisoner()))
+	{
+		Tuktuk->UseGate(Prisoner());
+	}
+}
+
 void UCOMP_PrisonerInteraction::Server_LeaveTuktuk_Implementation()
 {
 	// Who and where: only his own seat. How often: getting off ends the seat, a second call finds none
@@ -290,6 +299,11 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 	if (Tactile && Cast<APistiTable>(Tactile->GetActiveStation()))
 	{
 		Tactile->LocalRequestEnd(); // G-08: the key that sat him down gets him up again
+		return;
+	}
+	if (ACaveOddity::CarriedBy(Prisoner()) && ATuktuk::GateInFront(Prisoner()))
+	{
+		Server_TuktukGate(); // G-102
 		return;
 	}
 	ERYUse Use;

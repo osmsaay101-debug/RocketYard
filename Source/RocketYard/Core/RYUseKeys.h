@@ -8,7 +8,7 @@
  * G-94: which key does what to a thing. This is the only place that decides it: the key bindings, the server's check, the
  * prompts and the key list of the settings all ask here.
  *   E: takes a thing into the hand and puts it down again; doors, buttons, sellers, stations.
- *   F: gets on a vehicle, a cart or a seat and off again; takes hold of a basket or a cart's box and lets go of it.
+ *   F: gets on a vehicle, a cart or a seat and off again; opens and shuts the tuktuk's tailgate ([E] loads there); takes hold of a basket or a cart's box and lets go of it.
  * With nothing to get on or to hold in front of him, F is the shove.
  */
 namespace RYUseKeys
