@@ -191,9 +191,9 @@ void AAI_GuardPatrol::BeginPlay()
 			Post = EGuardPost::Dorm;
 			// The placed route cuts through the cellblock; walk the yard, pass between the door and the gym (G-27) and look
 			// down the east side instead
-			const FVector Dorm = RYDormLayout::DormShift(); // G-129: the points along the building go where it goes
-			PatrolWaypoints = { FVector(11300.f, -14700.f, 540.f), FVector(11300.f, -15900.f, 540.f), Dorm + FVector(12400.f, -16330.f, 540.f), Dorm + FVector(13000.f, -16345.f, 540.f),
-				Dorm + FVector(13000.f, -17300.f, 540.f), Dorm + FVector(13000.f, -16345.f, 540.f), Dorm + FVector(12400.f, -16330.f, 540.f), FVector(11300.f, -15900.f, 540.f) };
+			const FTransform Dorm = RYDormLayout::Dorm(); // G-129: the points along the building go where it goes
+			PatrolWaypoints = { FVector(11300.f, -14700.f, 540.f), FVector(11300.f, -15900.f, 540.f), Dorm.TransformPosition(FVector(12400.f, -16330.f, 540.f)), Dorm.TransformPosition(FVector(13000.f, -16345.f, 540.f)),
+				Dorm.TransformPosition(FVector(13000.f, -17300.f, 540.f)), Dorm.TransformPosition(FVector(13000.f, -16345.f, 540.f)), Dorm.TransformPosition(FVector(12400.f, -16330.f, 540.f)), FVector(11300.f, -15900.f, 540.f) };
 		}
 		else if (FVector::Dist2D(HomeLocation, BridgeCheckpoint) < 2500.f)
 		{

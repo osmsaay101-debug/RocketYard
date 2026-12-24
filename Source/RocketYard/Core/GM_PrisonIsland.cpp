@@ -475,10 +475,11 @@ void AGM_PrisonIsland::SetupIslandActivities()
 
 	FActorSpawnParameters Params;
 	Params.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
-	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge + RYDormLayout::DormShift(), FRotator::ZeroRotator, Params);
+	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), FTransform(ASolitaryCell::DoorHinge) * RYDormLayout::Dorm(), Params);
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
-	SpawnAt<ADormCanteen>(World, RYDormLayout::Spot(TEXT("Canteen"), ADormCanteen::Spot), ADormCanteen::SpotYaw); // G-115
+	const FTransform Canteen = RYDormLayout::Place(TEXT("Canteen"), FTransform(FRotator(0.f, ADormCanteen::SpotYaw, 0.f), ADormCanteen::Spot));
+	SpawnAt<ADormCanteen>(World, Canteen.GetLocation(), Canteen.Rotator().Yaw); // G-115
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
 	for (int32 i = 0; i < ACasinoShipBase::NumDiceTables; ++i)
@@ -764,7 +765,7 @@ FVector AGM_PrisonIsland::GetDormWakeLocation() const
 	{
 		return Lab->GetHallWakeLocation();
 	}
-	return RYDormLayout::DormShift() + FVector(12150.f, -17500.f + FMath::FRandRange(-250.f, 250.f), 446.f + 96.f);
+	return RYDormLayout::Dorm().TransformPosition(FVector(12150.f, -17500.f + FMath::FRandRange(-250.f, 250.f), 446.f + 96.f));
 }
 
 void AGM_PrisonIsland::SendToSolitary(ACH_Prisoner* Prisoner)

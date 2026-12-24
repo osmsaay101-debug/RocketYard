@@ -159,7 +159,7 @@ void ASolitaryCell::Tick(float DeltaSeconds)
 	for (int32 i = Inmates.Num() - 1; i >= 0; --i)
 	{
 		ACH_Prisoner* Inmate = Inmates[i];
-		const bool bGone = !IsValid(Inmate) || FVector::Dist(Inmate->GetActorLocation(), GetActorLocation() + InsideFromHinge) > EscapedDistance;
+		const bool bGone = !IsValid(Inmate) || FVector::Dist(Inmate->GetActorLocation(), GetActorTransform().TransformPosition(InsideFromHinge)) > EscapedDistance;
 		if (bGone)
 		{
 			if (IsValid(Inmate))
@@ -190,8 +190,8 @@ void ASolitaryCell::LockUp(ACH_Prisoner* Prisoner)
 	Stash->ResetSuspicion();
 	Stash->bIsInSolitaryCell = true;
 
-	const FVector Spot = GetActorLocation() + InsideFromHinge + FVector(Inmates.Num() % 2 ? -110.f : 0.f, 0.f, 0.f);
-	Prisoner->TeleportTo(Spot, FRotator::ZeroRotator, false, true);
+	const FVector Spot = GetActorTransform().TransformPosition(InsideFromHinge + FVector(Inmates.Num() % 2 ? -110.f : 0.f, 0.f, 0.f));
+	Prisoner->TeleportTo(Spot, GetActorRotation(), false, true);
 	Inmates.AddUnique(Prisoner);
 	TimeLeft = SentenceSeconds;
 	SecondsLeft = FMath::CeilToInt(TimeLeft);

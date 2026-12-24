@@ -4,15 +4,19 @@
 #include "Engine/DataTable.h"
 #include "DormLayout.generated.h"
 
-/** G-129: one place of the dorm island as it was set in the layout editor (Tools/DormEditor). Rows: Dorm, Canteen, PistiTable, OkeyTable */
+/** G-129: one place of the dorm island as it was set in the layout editor (Tools/DormEditor). Rows: Dorm, Canteen, PistiTable, OkeyTable, DormHole */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYDormPlaceRow : public FTableRowBase
 {
 	GENERATED_BODY()
 
-	/** cm, world */
+	/** cm, world. DormHole: how far the hole was moved, in the building's own axes */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DormLayout")
 	FVector Location = FVector::ZeroVector;
+
+	/** Degrees it was turned from how it stood at first, clockwise seen from above */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DormLayout")
+	float Turn = 0.f;
 };
 
 /**
@@ -21,9 +25,9 @@ struct ROCKETYARD_API FRYDormPlaceRow : public FTableRowBase
  */
 namespace RYDormLayout
 {
-	/** The place of a row, or Default when the table does not have it */
-	ROCKETYARD_API FVector Spot(FName Row, const FVector& Default);
+	/** Where a row's thing stands now; Default is where it stands without the table, its turn counts from there */
+	ROCKETYARD_API FTransform Place(FName Row, const FTransform& Default);
 
-	/** How far the building was moved from where the fixed positions in the code were measured */
-	ROCKETYARD_API FVector DormShift();
+	/** From where something at the building was when the fixed positions in the code were measured to where it is now */
+	ROCKETYARD_API FTransform Dorm();
 }

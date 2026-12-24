@@ -16,13 +16,13 @@ namespace
 	}
 }
 
-FVector RYDormLayout::Spot(FName Row, const FVector& Default)
+FTransform RYDormLayout::Place(FName Row, const FTransform& Default)
 {
-	const FRYDormPlaceRow* Place = FindPlace(Row);
-	return Place ? Place->Location : Default;
+	const FRYDormPlaceRow* At = FindPlace(Row);
+	return At ? FTransform(FRotator(0.f, At->Turn, 0.f).Quaternion() * Default.GetRotation(), At->Location) : Default;
 }
 
-FVector RYDormLayout::DormShift()
+FTransform RYDormLayout::Dorm()
 {
-	return Spot(TEXT("Dorm"), MeasuredDorm) - MeasuredDorm;
+	return FTransform(-MeasuredDorm) * Place(TEXT("Dorm"), FTransform(MeasuredDorm));
 }

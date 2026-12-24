@@ -10,10 +10,12 @@ G-129: the dorm island's layout editor (Tools/DormEditor) and the map.
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/dorm_layout_g129.py apply"
 
-Nothing is turned, only moved. An actor that belongs to the building keeps the tag RY_Dorm, so that it goes along wherever the building stands.
+Every part has a turn: degrees clockwise from how it stood at first (HOME_YAW). An actor that belongs to the building keeps the tag RY_Dorm, so that it goes along
+wherever the building stands.
 Scripts that place things of the yard again (place_dorm_west_g27.py map, place_dorm_wall_g70.py) put them to their old spots: run apply after them.
 """
 import json
+import math
 import os
 import sys
 
@@ -30,6 +32,7 @@ YARD = (8780.0, -18550.0, 13550.0, -14120.0)                               # the
 GATE = (8845.0, -14724.0)
 SIDES = {"S": ((YARD[0], YARD[1]), (YARD[2], YARD[1]), 0.0, 12), "E": ((YARD[2], YARD[1]), (YARD[2], YARD[3]), 90.0, 11),
          "N": ((YARD[2], YARD[3]), (GATE[0], YARD[3]), 180.0, 12), "W": ((YARD[0], GATE[1]), (YARD[0], YARD[1]), -90.0, 10)}
+HOME_YAW = {"dorm": 90.0, "PlateStack": -15.0}                               # all others stood at 0
 GYM = ("PullUpBars", "ParallelBars", "Sandbag", "Bench", "Dumbbells", "PlateStack")
 ROWS = (("Dorm", "dorm", 445.0), ("Canteen", "canteen", 441.0), ("PistiTable", "pisti", 446.6), ("OkeyTable", "okey", 446.6))
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
@@ -43,6 +46,16 @@ def say(m):
 def read(name):
     with open(os.path.join(EDITOR, name), encoding="utf-8") as f:
         return json.load(f)
+
+
+def spin(x, y, deg):
+    c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
+    return x * c - y * s, x * s + y * c
+
+
+def way(deg):
+    """-180..180"""
+    return (deg + 180.0) % 360.0 - 180.0
 
 
 # -- what stands in the map -------------------------------------------------------------------------------------------
@@ -88,14 +101,15 @@ class Yard:
         """{part of the layout: [actor, offset from the part's point as a function of the layout's entry]}"""
         half = lambda q, s, k: q[k] / 2.0 * s
         foot = [(self.one("SM_Dorm_PitchGround"), lambda q: (0, 0))]
-        goals = sorted(self.named("SM_Dorm_Goal"), key=lambda a: a.get_actor_location().y)
+        ground = foot[0][0]
+        side = lambda a: ground.get_actor_transform().inverse_transform_location(a.get_actor_location())       # in the pitch's own axes, however it stands
+        goals = sorted(self.named("SM_Dorm_Goal"), key=lambda a: side(a).y)
         for a, s in zip(goals, (-1, 1)):
             foot.append((a, lambda q, s=s: (0, half(q, s, "l") - 25 * s)))
         flags = self.named("SM_Dorm_CornerFlag")
-        mid = [sum(getattr(a.get_actor_location(), k) for a in flags) / max(1, len(flags)) for k in "xy"]
         for a in flags:
-            p = a.get_actor_location()
-            sx, sy = (1 if p.x > mid[0] else -1), (1 if p.y > mid[1] else -1)
+            p = side(a)
+            sx, sy = (1 if p.x > 0 else -1), (1 if p.y > 0 else -1)
             foot.append((a, lambda q, sx=sx, sy=sy: (half(q, sx, "w") - 22 * sx, half(q, sy, "l") - 22 * sy)))
         foot += [(a, lambda q: (230 * q["w"] / 1300.0, 400 * q["l"] / 2100.0)) for a in self.balls(True)]
         ring = lambda q: -q["w"] / 2.0 + 125
@@ -119,17 +133,31 @@ class Yard:
         o, e = a.get_actor_bounds(False)
         if e.x > 1000 or e.y > 1200:
             return False                                                    # volumes, sky, landscape
-        h, p = self.house.get_actor_location(), a.get_actor_location()
-        return abs(p.x - h.x) < 600 and -960 < p.y - h.y < 1100 and p.z < h.z + 700
+        p = self.house.get_actor_transform().inverse_transform_location(a.get_actor_location())
+        return -960 < p.x < 1100 and abs(p.y) < 600 and p.z < 700
 
 
-def bounds(a, home=None):
-    """[x0, y0, x1, y1] on the ground, against a point or in the world"""
-    o, e = a.get_actor_bounds(True)
-    if e.x < 1 and e.y < 1:
-        o, e = a.get_actor_bounds(False)
-    h = home or V(0, 0, 0)
-    return [round(o.x - e.x - h.x), round(o.y - e.y - h.y), round(o.x + e.x - h.x), round(o.y + e.y - h.y)]
+def bounds(a):
+    """[x0, y0, x1, y1] on the ground, in the world"""
+    o, e = a.get_actor_bounds(False)
+    return [round(o.x - e.x), round(o.y - e.y), round(o.x + e.x), round(o.y + e.y)]
+
+
+def own_box(a, yaw):
+    """[x0, y0, x1, y1] round the actor's point as it lies at that turn: from its meshes, so it does not matter how it stands now"""
+    pts = []
+    back = a.get_actor_transform()
+    for c in a.get_components_by_class(unreal.StaticMeshComponent):
+        m = c.get_editor_property("static_mesh")
+        if not m or not c.is_visible():
+            continue
+        b = m.get_bounding_box()
+        for x in (b.min.x, b.max.x):
+            for y in (b.min.y, b.max.y):
+                for z in (b.min.z, b.max.z):
+                    q = back.inverse_transform_location(c.get_world_transform().transform_location(V(x, y, z)))
+                    pts.append(spin(q.x, q.y, yaw))
+    return [round(f(p[i] for p in pts)) for f, i in ((min, 0), (min, 1), (max, 0), (max, 1))]
 
 
 def slots():
@@ -139,11 +167,17 @@ def slots():
 
 
 # -- the layout into the map ------------------------------------------------------------------------------------------
-def move(a, x, y, moved):
-    p = a.get_actor_location()
-    if abs(p.x - x) > 0.5 or abs(p.y - y) > 0.5:
-        a.set_actor_location(V(x, y, p.z), False, False)
+def move(a, x, y, by, moved):
+    """by: how much it is turned on"""
+    p, r = a.get_actor_location(), a.get_actor_rotation()
+    if abs(p.x - x) > 0.5 or abs(p.y - y) > 0.5 or abs(way(by)) > 0.05:
+        a.set_actor_location_and_rotation(V(x, y, p.z), unreal.MathLibrary.compose_rotators(r, R(0, 0, by)), False, False)
         moved.append(a)
+
+
+def turned(a, name):
+    """How far it is turned from how it stood at first"""
+    return way(a.get_actor_rotation().yaw - HOME_YAW.get(name, 0.0))
 
 
 def move_hole(yard, want, moved):
@@ -172,14 +206,17 @@ def move_hole(yard, want, moved):
 
 
 def footprints(lay, base):
-    out = {}
-    for k in ("football", "basketball"):
-        q = lay[k]
-        out[k] = [q["x"] - q["w"] / 2, q["y"] - q["l"] / 2, q["x"] + q["w"] / 2, q["y"] + q["l"] / 2]
-    for k in ("dorm", "canteen", "pisti", "okey", "gym"):
-        q, s = lay[k]["mat"] if k == "gym" else lay[k], base["size"][k]
-        out[k] = [q["x"] + s[0], q["y"] + s[1], q["x"] + s[2], q["y"] + s[3]]
-    return out
+    """[(entry of the layout, its box in its own axes)]"""
+    out = [(lay[k], [-lay[k]["w"] / 2, -lay[k]["l"] / 2, lay[k]["w"] / 2, lay[k]["l"] / 2]) for k in ("football", "basketball")]
+    return out + [(lay[k]["mat"] if k == "gym" else lay[k], base["size"][k]) for k in ("dorm", "canteen", "pisti", "okey", "gym")]
+
+
+def lies_under(prints, x, y):
+    for q, s in prints:
+        u, v = spin(x - q["x"], y - q["y"], -q["turn"])
+        if s[0] < u < s[2] and s[1] < v < s[3]:
+            return True
+    return False
 
 
 def plants(yard, lay, base):
@@ -190,8 +227,7 @@ def plants(yard, lay, base):
             continue
         o, e = a.get_actor_bounds(False)
         tags = [str(t) for t in a.get_editor_property("tags")]
-        inside = lambda f: any(q[0] < o.x < q[2] and q[1] < o.y < q[3] for q in f.values())
-        under = e.z < 90 and inside(now) and not inside(home)
+        under = e.z < 90 and lies_under(now, o.x, o.y) and not lies_under(home, o.x, o.y)
         if under == (HIDDEN in tags):
             continue
         a.set_editor_property("tags", [t for t in tags if t != HIDDEN] + ([HIDDEN] if under else []))
@@ -203,8 +239,8 @@ def plants(yard, lay, base):
 
 def table(lay):
     name = unreal.SystemLibrary.get_project_directory() + "Content/Data/DT_DormLayout.csv"
-    lines = ["---,Location"] + ['%s,"(X=%.1f,Y=%.1f,Z=%.1f)"' % (row, lay[k]["x"], lay[k]["y"], z) for row, k, z in ROWS]
-    lines.append('DormHole,"(X=0.0,Y=%.1f,Z=0.0)"' % (-lay["dormHole"]["bricks"] * BRICK))       # along the building's back wall, in its own axes
+    lines = ["---,Location,Turn"] + ['%s,"(X=%.1f,Y=%.1f,Z=%.1f)",%.1f' % (row, lay[k]["x"], lay[k]["y"], z, lay[k]["turn"]) for row, k, z in ROWS]
+    lines.append('DormHole,"(X=0.0,Y=%.1f,Z=0.0)",0.0' % (-lay["dormHole"]["bricks"] * BRICK))       # along the building's back wall, in its own axes
     text = "\r\n".join(lines) + "\r\n"
     path = "/Game/Data/DT_DormLayout"
     if EAL.does_asset_exist(path) and os.path.exists(name) and open(name, encoding="utf-8", newline="").read() == text:
@@ -239,22 +275,26 @@ def do_apply():
         do_import(opt["import"])
     yard, moved = Yard(), []
     h = yard.house.get_actor_location()
-    dx, dy = lay["dorm"]["x"] - h.x, lay["dorm"]["y"] - h.y
+    by = way(lay["dorm"]["turn"] - turned(yard.house, "dorm"))
+    away = abs(lay["dorm"]["x"] - h.x) > 0.5 or abs(lay["dorm"]["y"] - h.y) > 0.5 or abs(by) > 0.05
     fresh = 0
     for a in yard.parts["dorm"]:
         tags = [str(t) for t in a.get_editor_property("tags")]
-        if (dx or dy) and TAG not in tags:
+        if away and TAG not in tags:
             a.set_editor_property("tags", tags + [TAG])
             fresh += 1
         p = a.get_actor_location()
-        if a.get_attach_parent_actor() not in yard.parts["dorm"]:          # what hangs on another one goes with it
-            move(a, p.x + dx, p.y + dy, moved)
+        if away and a.get_attach_parent_actor() not in yard.parts["dorm"]: # what hangs on another one goes with it
+            ox, oy = spin(p.x - h.x, p.y - h.y, by)
+            move(a, lay["dorm"]["x"] + ox, lay["dorm"]["y"] + oy, by, moved)
     for k in ("football", "basketball"):
+        by = lay[k]["turn"] - turned(yard.parts[k][0][0], k)                # the ground tells how the pitch stands
         for a, at in yard.parts[k]:
-            ox, oy = at(lay[k])
-            move(a, lay[k]["x"] + ox, lay[k]["y"] + oy, moved)
+            ox, oy = spin(*at(lay[k]), lay[k]["turn"])
+            move(a, lay[k]["x"] + ox, lay[k]["y"] + oy, by, moved)
     for n, a in yard.parts["gym"].items():
-        move(a, lay["gym"][n]["x"], lay["gym"][n]["y"], moved)
+        q = lay["gym"][n]
+        move(a, q["x"], q["y"], q["turn"] - turned(a, n), moved)
     move_hole(yard, lay["wallHole"], moved)
     off, on = plants(yard, lay, base)
     new = table(lay)
@@ -316,15 +356,12 @@ def wall_slots(yard):
 
 def do_look(yard=None):
     yard, lay = yard or Yard(), read("layout.json")
-    P = lambda a: a.get_actor_location()
-    h = P(yard.house)
     base = {"yard": [YARD[0] + 20, YARD[1] + 20, YARD[2] - 20, YARD[3] - 20], "gate": [YARD[0], GATE[1], YARD[0] + 200, YARD[3]], "dormBack": -880, "dormFront": 880}
     keep = os.path.exists(os.path.join(EDITOR, "base.json")) and read("base.json")
     base["home"] = keep["home"] if keep else lay
-    size = {"dorm": bounds(yard.house, h), "gym": bounds(yard.parts["gym"]["mat"], P(yard.parts["gym"]["mat"]))}
+    size = {"dorm": own_box(yard.house, HOME_YAW["dorm"]), "gym": own_box(yard.parts["gym"]["mat"], 0)}
     for n in GYM:
-        a = yard.parts["gym"][n]
-        size["gym." + n] = bounds(a, P(a))
+        size["gym." + n] = own_box(yard.parts["gym"][n], HOME_YAW.get(n, 0.0))
     for k in ("canteen", "pisti", "okey"):
         size[k] = keep["size"][k]
     base["size"] = size
@@ -340,6 +377,9 @@ def do_look(yard=None):
     say("base.json: %d things, %d of %d wall pieces can carry the hole" % (len(base["things"]), sum(s["ok"] for s in base["wallSlots"]), len(base["wallSlots"])))
 
 
+YAW = {"pisti": 97.0, "okey": 81.0}                                          # how the game sets the tables up (DormFixture.cpp): the building's yaw and a little askew
+
+
 def pictures(yard, base, lay):
     """One picture of the yard without the parts, and of every part alone: colour and, to cut it out, its normals (nothing there = black)"""
     sub, world, RL = yard.sub, yard.world, unreal.RenderingLibrary
@@ -349,8 +389,9 @@ def pictures(yard, base, lay):
     spawned = {}
     for key, cls in (("canteen", "DormCanteen"), ("pisti", "PistiTable"), ("okey", "OkeyTable")):
         q = lay[key]
-        spawned[key] = sub.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard." + cls), V(q["x"], q["y"], next(z for _, k, z in ROWS if k == key)))
-        base["size"][key] = bounds(spawned[key], V(q["x"], q["y"], 0)) if "sizes" in opt else base["size"][key]
+        a = spawned[key] = sub.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard." + cls), V(q["x"], q["y"], next(z for _, k, z in ROWS if k == key)),
+                                                      R(0, 0, q["turn"] + YAW.get(key, 0.0)))
+        base["size"][key] = own_box(a, YAW.get(key, 0.0))
     groups = {k: [a] for k, a in spawned.items()}
     groups["dorm"] = yard.parts["dorm"]
     groups["gym"] = [yard.parts["gym"]["mat"]]
@@ -366,28 +407,31 @@ def pictures(yard, base, lay):
     unreal.AutomationLibrary.finish_loading_before_screenshot()
     os.makedirs(RAW, exist_ok=True)
 
-    def shoot(name, box, per_cm, only=None, normals=False, frames=20):
+    def shoot(name, box, per_cm, only=None, normals=False, frames=20, at=None):
+        """box: in the axes of the entry at, or of the world. x to the right, y down"""
         w, h_ = box[2] - box[0], box[3] - box[1]
         rt = RL.create_render_target2d(world, round(w * per_cm), round(h_ * per_cm), unreal.TextureRenderTargetFormat.RTF_RGBA8_SRGB)
         c.texture_target, c.ortho_width = rt, w
         c.capture_source = unreal.SceneCaptureSource.SCS_NORMAL if normals else unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR
         c.primitive_render_mode = unreal.SceneCapturePrimitiveRenderMode.PRM_USE_SHOW_ONLY_LIST if only and normals else unreal.SceneCapturePrimitiveRenderMode.PRM_LEGACY_SCENE_CAPTURE
         c.show_only_actors = only or []
-        cap.set_actor_location_and_rotation(V((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, 4000), R(roll=0, pitch=-90, yaw=-90), False, False)   # x to the right, y down
+        at = at or {"x": 0, "y": 0, "turn": 0}
+        ox, oy = spin((box[0] + box[2]) / 2, (box[1] + box[3]) / 2, at["turn"])
+        cap.set_actor_location_and_rotation(V(at["x"] + ox, at["y"] + oy, 4000), R(roll=0, pitch=-90, yaw=-90 + at["turn"]), False, False)
         for _ in range(frames):
             c.capture_scene()
         RL.export_render_target(world, rt, RAW, name + ".png")
 
     sprites = {}
     for key, group in groups.items():
-        home = V(lay[key]["x"], lay[key]["y"], 0) if key in lay and key != "gym" else V(*(lay["gym"]["mat" if key == "gym" else key[4:]][k] for k in "xy"), 0)
+        at = lay["gym"]["mat" if key == "gym" else key[4:]] if key.startswith("gym") else lay[key]                # the map stands as the layout says: run apply first
         s = base["size"][key]
         g = 90 if key == "dorm" else 45
-        box = [home.x + s[0] - g, home.y + s[1] - g, home.x + s[2] + g, home.y + s[3] + g]
+        box = [s[0] - g, s[1] - g, s[2] + g, s[3] + g]
         n = key.replace(".", "_")
-        shoot(n, box, 0.5, group)
-        shoot(n + "_cut", box, 0.5, group, True, 4)
-        sprites[key] = {"file": "img/%s.png" % n, "box": [round(v) for v in (box[0] - home.x, box[1] - home.y, box[2] - home.x, box[3] - home.y)]}
+        shoot(n, box, 0.5, group, at=at)
+        shoot(n + "_cut", box, 0.5, group, True, 4, at)
+        sprites[key] = {"file": "img/%s.png" % n, "box": box}
     for a in parts:
         a.set_is_temporarily_hidden_in_editor(True)
     c.hidden_actors = parts
