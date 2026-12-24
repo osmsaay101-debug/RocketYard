@@ -3518,7 +3518,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
     - [ ] Kullanıcı editörü denedi.
 
-- [ ] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-130-gardiyan-algi
+- [x] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.h/.cpp`, yeni `Tools/Tests/test_g130_guard_perception.py`.
   - **Sorun (kullanıcı):** Gardiyanlar bazı bölgelerde alçak engel/eğim yüzünden oyuncuyu görmüyor (`+40 cm` tek ışın), görüş konisi dar (`35°` yarım açı), arkasında koşarken veya dibine girerken hiç hissetmiyor (`CallToNoise` ayak/koşma sesine bağlı değil), gece şüphe artışı yavaş (`15/sn`) ve durduğunda sabit yöne bakıyor.
   - **Yapılacak:**
@@ -3528,9 +3528,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     4. Gece mesafeye göre hızlı tepki (`< 450 cm`: `3.5x`, `< 850 cm`: `1.8x`); gündüz yönlendirme sırasında yüksek şüpheliyi görmezden gelme kalkar.
     5. Devriye noktasında durunca `±40°` sağa-sola tarama.
   - **Bitti sayılır:**
-    - [ ] Derleme 0 hata ile geçiyor.
-    - [ ] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor.
-    - [ ] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor.
+    - [x] Derleme 0 hata ile geçiyor (`Build.bat RocketYardEditor Win64 Development` -> `Result: Succeeded`).
+    - [x] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor (5/5 PASS normal & 5/5 PASS `-PktLag=150`, raporlar `docs/test/g130/report.txt`, `docs/test/g130/report_lag150.txt`).
+    - [x] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor (`g106` 9/9, `f3_02` 13/13, `f5_10` 9/9, duman testi 14/14).
 
 - [ ] **G-131** F10 menüsüne "KOTAYI DOLDUR" tuşu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-131-kota-tusu
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `UI/WBP_AdminPanel.*`, `UI/PC_PrisonerController_K2.cpp`, `Core/AdminTypes.h`, `Core/GM_PrisonIsland.*`.
