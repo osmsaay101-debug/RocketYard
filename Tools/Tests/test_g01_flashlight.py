@@ -1,10 +1,8 @@
-# Rocket Yard - G-01: flashlight. 2 player PIE (listen server + 1 client), at night on the shore.
-# - The beam is on only while the flashlight is in the hand; another tool in the hand puts it out.
-# - The flashlight remembers its switch: put away on, it comes back on; put away off, it comes back off.
-# - T with another tool (or empty hands) takes the flashlight out and switches it on.
-# - Left click with the flashlight does nothing to it (code: HandlePrimaryUse; no input from Python).
+# Rocket Yard - G-01, G-111: the headlamp. 2 player PIE (listen server + 1 client), at night on the shore.
+# - Only T switches it, with empty hands and with every tool; the tool stays in the hand.
+# - Slot 4 (the key it had besides T) touches neither the lamp nor the tool; taking another tool does not touch the lamp.
 # - The client sees the host's beam the same way.
-# - Pictures: the host's first-person view and the host seen by the client from the front, for the hand pose and the brightness.
+# - Pictures: the host's first-person view and the host seen by the client from the front, for the brightness.
 # Run: Tools/Tests/run_pie_test.sh Tools/Tests/test_g01_flashlight.py
 
 import unreal, sys, os
@@ -69,8 +67,8 @@ def equip(n):
 
 
 def toggle():
+    """What T does (HandleToggleFlashlight)"""
     tools().server_toggle_flashlight()
-
 
 
 def expect(name, want_slot, want_on):
@@ -115,44 +113,33 @@ def pictures(tag):
 
 
 def beam_where():
-    """G-02: on the client's screen the host's beam leaves the flashlight in the hand at chest height; on the host's
-    own screen it stays on the first-person camera."""
-    host = tools(1, 0).get_owner()
-    b, tool = beam(1, 0), host.get_editor_property("equipped_tool_mesh")
-    parent = b.get_attach_parent()
-    feet = host.get_actor_location().z - host.capsule_component.get_scaled_capsule_half_height()
-    lens = b.get_world_location()
-    head = host.mesh.get_socket_location("Head")
-    log("client sees the host's beam on %s at %.0f cm above the feet (head %.0f), %.0f cm in front of the body" % (
-        parent.get_name() if parent else None, lens.z - feet, head.z - feet,
-        (lens - host.get_actor_location()).dot(host.get_actor_forward_vector())))
-    check("others see the beam leave the flashlight", parent == tool, "parent %s" % (parent.get_name() if parent else None))
-    check("the flashlight is held in front of the chest", 0.45 * (head.z - feet) < lens.z - feet < 0.85 * (head.z - feet)
-          and (lens - host.get_actor_location()).dot(host.get_actor_forward_vector()) > 15.0,
-          "lens %.0f cm, head %.0f cm" % (lens.z - feet, head.z - feet))
-    hand = host.mesh.get_socket_location("RightHand")
-    log("host's right hand on the client: %.0f cm above the feet, %.0f cm in front" % (
-        hand.z - feet, (hand - host.get_actor_location()).dot(host.get_actor_forward_vector())))
-    own = beam(0, 0).get_attach_parent()
-    check("own first-person beam stays on the camera", own == pawn(0).get_editor_property("first_person_camera"),
-          "parent %s" % (own.get_name() if own else None))
+    """The lamp is worn on the head: on both screens its beam hangs on the eyes of the prisoner who wears it."""
+    for k in (0, 1):
+        wearer = tools(k, 0).get_owner()
+        parent = beam(k, 0).get_attach_parent()
+        check("%s: the host's beam leaves his head" % side(k), parent == wearer.get_editor_property("first_person_camera"),
+              "parent %s" % (parent.get_name() if parent else None))
+
+
+def with_tool(n):
+    """T on and off with this in the hand, and slot 4 in between"""
+    return [(0.5, equip(n)), (1.0, expect("slot %d: taking it leaves the lamp off" % n, n, False)),
+            (0.0, equip(4)), (0.5, expect("slot %d: 4 does nothing" % n, n, False)),
+            (0.0, toggle), (0.7, expect("slot %d: T switches the lamp on" % n, n, True)), (0.0, client_agrees("slot %d: client sees it on" % n)),
+            (0.0, equip(4)), (0.5, expect("slot %d: 4 does not put it out" % n, n, True)),
+            (0.0, toggle), (0.7, expect("slot %d: T switches it off" % n, n, False)), (0.0, client_agrees("slot %d: client sees it off" % n))]
 
 
 steps = [
     (1.0, setup),
-    (3.0, equip(4)), (1.0, state("took the flashlight")),
-    (0.5, expect("taking the flashlight out switches it on", 4, True)), (0.0, client_agrees("client sees the beam on")),
+    (3.0, state("start")), (0.0, expect("empty hands, lamp off", 0, False)),
+]
+for tool in (0, 1, 2, 3):
+    steps += with_tool(tool)
+steps += [
+    (0.5, toggle), (0.5, equip(1)), (1.0, expect("another tool leaves the lamp on", 1, True)), (0.0, client_agrees("client sees it on")),
     (1.0, warm_up), (0.5, pictures("on")), (0.5, beam_where),
-    (2.0, equip(1)), (1.0, state("took the pickaxe")),
-    (0.5, expect("pickaxe in the hand: beam off", 1, False)), (0.0, client_agrees("client sees the beam off with the pickaxe")),
-    (1.0, equip(4)), (1.0, expect("flashlight back in the hand: on again (it was on)", 4, True)),
-    (0.5, toggle), (1.0, expect("T switches it off", 4, False)), (0.5, warm_up), (0.5, pictures("off")),
-    (0.5, equip(2)), (1.0, equip(4)), (1.0, expect("put away off, comes back off", 4, False)),
-    (0.5, toggle), (1.0, expect("T switches it on again", 4, True)),
-    (0.5, equip(3)), (1.0, toggle), (1.0, expect("T with the rod in the hand takes the flashlight out, on", 4, True)),
-    (0.5, equip(0)), (1.0, expect("empty hands: beam off", 0, False)),
-    (0.5, toggle), (1.0, expect("T with empty hands takes the flashlight out, on", 4, True)),
-    (0.0, client_agrees("client agrees at the end")),
+    (0.5, toggle), (0.5, warm_up), (0.5, pictures("off")),
     (0.5, state("end")),
 ]
 

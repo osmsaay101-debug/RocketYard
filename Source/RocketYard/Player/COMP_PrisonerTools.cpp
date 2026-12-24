@@ -723,8 +723,6 @@ void UCOMP_PrisonerTools::HandleEquipSlot2() { Server_EquipToolSlot(EquippedTool
 
 void UCOMP_PrisonerTools::HandleEquipSlot3() { Server_EquipToolSlot(EquippedToolSlot == 3 ? 0 : 3); }
 
-void UCOMP_PrisonerTools::HandleEquipSlot4() { Server_ToggleFlashlight(); }
-
 void UCOMP_PrisonerTools::HandleEquipSlot5() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_SoilVacuum::ToolSlot ? 0 : UCOMP_SoilVacuum::ToolSlot); }
 
 void UCOMP_PrisonerTools::HandleEquipSlot6() { Server_EquipToolSlot(EquippedToolSlot == UCOMP_ChainSaw::ToolSlot ? 0 : UCOMP_ChainSaw::ToolSlot); }
@@ -781,11 +779,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 		Power->SetHeld(true); // G-83, G-84
 		return;
 	}
-	if (EquippedToolSlot == 4)
-	{
-		return; // G-01: left click does not touch the flashlight; T switches it (clicks to work kept switching it)
-	}
-	else if (EquippedToolSlot == 3)
+	if (EquippedToolSlot == 3)
 	{
 		if (ActiveFishingBobber != nullptr)
 		{
@@ -1169,11 +1163,9 @@ void UCOMP_PrisonerTools::Server_EquipToolSlot_Implementation(int32 NewSlot)
 	{
 		return;
 	}
-	// Hands-free headlamp: slot 4 toggles the headlamp without putting away the held tool
-	if (NewSlot == 4)
+	if (NewSlot == Lamp + 1)
 	{
-		Server_ToggleFlashlight_Implementation();
-		return;
+		return; // G-111: the headlamp is worn, not held; only Server_ToggleFlashlight switches it
 	}
 	if (NewSlot != 0 && Cast<ACaveHopper>(Prisoner()->GetCarriedActor()))
 	{

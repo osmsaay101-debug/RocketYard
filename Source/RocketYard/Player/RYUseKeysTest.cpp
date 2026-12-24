@@ -1,5 +1,6 @@
 // G-94 and G-95 without starting the game: the real game mode, a prisoner and the things he uses in a world of their own.
 // The key on the screen is the key that works, the other one does nothing (the server refuses it too), and a kick costs energy.
+// G-111: the headlamp has one switch, whatever is in the hands.
 //   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.UseKeys; Quit" -unattended -nosplash -nullrhi
 #include "Misc/AutomationTest.h"
 
@@ -17,6 +18,7 @@
 #include "Escape/RocketChair.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerInteraction.h"
+#include "Player/COMP_PrisonerTools.h"
 #include "Player/COMP_Stamina.h"
 #include "Props/SportsBall.h"
 #include "WorkStations/CaveOddity.h"
@@ -233,7 +235,21 @@ bool FRYUseKeysTest::RunTest(const FString& Parameters)
 		TestNull(TEXT("E puts it down"), ACaveOddity::CarriedBy(P));
 	}
 
-	// ---- 4. The football
+	// ---- 4. The headlamp
+	UCOMP_PrisonerTools* Tools = P->GetToolsComponent();
+	for (const int32 Slot : { 0, 1, 2, 3 })
+	{
+		Tools->Server_EquipToolSlot(Slot);
+		const bool bLit = P->IsFlashlightOn();
+		Tools->Server_EquipToolSlot(4);
+		TestTrue(FString::Printf(TEXT("tool %d: slot 4 touches neither the lamp nor the hands"), Slot), P->IsFlashlightOn() == bLit && P->GetEquippedToolSlot() == Slot);
+		Tools->HandleToggleFlashlight();
+		TestTrue(FString::Printf(TEXT("tool %d: T switches the lamp"), Slot), P->IsFlashlightOn() != bLit && P->GetEquippedToolSlot() == Slot);
+		Yard.Wait(0.3f);
+	}
+	Tools->Server_EquipToolSlot(0);
+
+	// ---- 5. The football
 	UCOMP_Stamina* Energy = P->GetStaminaComponent();
 	const float Cost = CastFieldChecked<FFloatProperty>(UCOMP_Stamina::StaticClass()->FindPropertyByName(TEXT("KickCost")))->GetPropertyValue_InContainer(Energy);
 	TestTrue(TEXT("a kick has a price"), Cost > 0.f);

@@ -78,7 +78,7 @@ public:
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
-	void Server_EquipToolSlot(int32 NewSlot);
+	void Server_EquipToolSlot(int32 NewSlot); // 0 = empty hands; 4 is no slot, the headlamp has only its own key (G-111)
 
 	UFUNCTION(Server, Reliable, BlueprintCallable, Category = "RocketYard|Tools")
 	void Server_ToggleFlashlight();
@@ -126,7 +126,6 @@ public:
 	void HandleEquipSlot1();
 	void HandleEquipSlot2();
 	void HandleEquipSlot3();
-	void HandleEquipSlot4();
 	/** G-83: the soil vacuum, once he has bought it */
 	void HandleEquipSlot5();
 	/** G-84: the chainsaw, once he has bought it */
