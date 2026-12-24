@@ -163,6 +163,10 @@ struct ROCKETYARD_API FRYTactileHudState
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bPanelAside = false;
 	/** G-128: with bPanelAside, how far down the right edge its middle is (0 top, 1 bottom) */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") float AsideHeight = 0.6f;
+	/** G-154: how much is done as marks scratched on the wall (|||| with a stroke through the fifth): 3 of 7. Used instead of Progress wherever
+	 *  the work has pieces that can be counted; TallyOf 0: none */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") int32 TallyDone = 0;
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") int32 TallyOf = 0;
 	/** G-120: only a thin line with the status and the controls: the work itself is seen close up */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Tactile") bool bThin = false;
 };

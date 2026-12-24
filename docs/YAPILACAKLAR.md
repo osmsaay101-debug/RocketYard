@@ -3878,16 +3878,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Oyunda denendi (host ve misafir).
 
 - [ ] **G-160** Roket montajı ekip işi olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
-  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketAssembly*`, `Escape/RocketSiteBase.*`, `Escape/RocketRigHelper.*` (yeni), `Tactile/HandGamesTest.cpp`, `Content/Art/`
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketAssembly*`, `Escape/RocketSiteBase.*`, `Escape/RocketRigHelper.*` (yeni), `Escape/RocketHush.*` (yeni), `Tactile/HandGamesTest.cpp`, `Content/Art/`
   - **Sorun:** (2026-12-25, kullanıcı) "roketin birleştirilmesi ... oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Bir kişi çalışıyor, öteki bekliyor; hatanın bedeli yok; kaynak bitmiş görünüp bitmiyor; bırakınca iş siliniyor.
   - **Yapılacak:**
     1. İkinci kişi tezgâhın yanındaki kola asılsın: parça sabit durur, iş kolaylaşır ve ses azalır. Tek başına da yapılabilsin, ama daha gürültülü olsun.
-    2. Hata ses çıkarsın; ses birikince gardiyan bakmaya gelsin. Ekip brandayı çekip tezgâhı örtebilsin. Açıkta yakalanan şüphe alsın ve o anki işi yarı yarıya geri gitsin.
+    2. Hata ses çıkarsın. Silo gizli kapının ardında ve oraya gardiyan yürüyemiyor; ses taşınca gardiyan kapıyı dinlesin: "SUS!" anı. Işığı aralıktan vursun, ekip birkaç saniye çalışmadan ve koşmadan dursun. Ses çıkaran şüphe alsın, o anki iş yarı yarıya geri gitsin.
     3. Kaynak dikişi yalnız gerçekten dolunca dolu görünsün. Yarım kalan iş saklansın.
   - **Bitti sayılır:**
     - [ ] Derleme geçiyor.
     - [ ] `RocketYard.HandGames` kuralları iki makinede aynı sonucu veriyor (test yazıldı).
-    - [ ] Motor resminde branda ve kol yerinde, havada duran parça yok.
+    - [ ] Motor resminde kol ve teneke çanlar yerinde, havada duran parça yok.
     - [ ] Oyunda denendi (host ve misafir).
 
 ### Acil düzeltmeler

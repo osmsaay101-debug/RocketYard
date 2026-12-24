@@ -34,6 +34,7 @@
 #include "Engine/DataTable.h"
 #include "Core/PC_PrisonerController.h"
 #include "Tactile/RYTactileComponent.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Misc/ConfigCacheIni.h"
 #include "AudioDevice.h"
 #include "Net/VoiceConfig.h"
@@ -140,6 +141,7 @@ ACH_Prisoner::ACH_Prisoner(const FObjectInitializer& ObjectInitializer)
 	VoiceComponent = CreateDefaultSubobject<UCOMP_ProximityVoice>(TEXT("VoiceComponent"));
 	FootstepsComponent = CreateDefaultSubobject<UCOMP_Footsteps>(TEXT("FootstepsComponent"));
 	TactileComponent = CreateDefaultSubobject<URYTactileComponent>(TEXT("TactileComponent"));
+	WatchComponent = CreateDefaultSubobject<UCOMP_PrisonerWatch>(TEXT("WatchComponent"));
 
 	CarryAttachPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CarryAttachPoint"));
 	CarryAttachPoint->SetupAttachment(FirstPersonCamera);

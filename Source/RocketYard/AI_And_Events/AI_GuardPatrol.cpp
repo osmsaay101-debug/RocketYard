@@ -3,6 +3,7 @@
 #include "AI_And_Events/GuardRules.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_PrisonerWatch.h"
 #include "Core/DormLayout.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/PC_PrisonerController.h"
@@ -1691,6 +1692,10 @@ bool AAI_GuardPatrol::CanSeePrisoner(const ACH_Prisoner* TargetPrisoner) const
 
 bool AAI_GuardPatrol::HasLineTo(const ACH_Prisoner* TargetPrisoner) const
 {
+	if (UCOMP_PrisonerWatch::IsCoveredFrom(TargetPrisoner, GetActorLocation()))
+	{
+		return false; // G-155: the corn has no collision, but it hides whoever moves slowly in it
+	}
 	// G-130: 2-point LoS (head OR chest) so low fences/crates/slopes don't make prisoners invisible
 	const FVector EyeLoc = GetActorLocation() + FVector(0.f, 0.f, 62.f);
 	const FVector TargetHead = TargetPrisoner->GetActorLocation() + FVector(0.f, 0.f, 68.f);

@@ -47,6 +47,14 @@ public:
 	/** Server: evaluates nearby guards when FoundItem is pocketed straight into the player's hidden stash. */
 	static EContrabandPocketResult EvaluateContrabandPocket(UWorld* World, ACH_Prisoner* Prisoner, const FInventoryItemData& FoundItem);
 
+	/** G-155, server: Loudness piles up at Where; when it spills over, the nearest idle guard comes to look. True: one is on his way now.
+	 *  The jobs call UCOMP_PrisonerWatch::MakeNoise */
+	bool AddNoise(ACH_Prisoner* Who, const FVector& Where, float Loudness);
+	/** 0 quiet .. 1 it spills over */
+	float GetNoiseAt(const FVector& Where) const;
+	/** Whatever was heard there is forgotten, and nobody comes for a while */
+	void HushNoise(const FVector& Where);
+
 	/** Server: records that a player sabotaged the X-ray fuse box. */
 	static void NotifyFuseBoxSabotaged(UWorld* World);
 
@@ -74,6 +82,17 @@ private:
 	void TickFollowers();
 
 	FTimerHandle DirectorTimerHandle;
+
+	struct FNoisePlace
+	{
+		FVector Where = FVector::ZeroVector;
+		float Level = 0.f;
+		double Since = 0.0;     // Level is from then
+		double RestUntil = 0.0; // somebody just came to look
+	};
+	TArray<FNoisePlace> NoisePlaces;
+	float LevelNow(const FNoisePlace& Place) const;
+	FNoisePlace* PlaceOf(const FVector& Where);
 
 	/** G-143: once at 100, until it is down to FollowUntil (or the cell); one guard may hand him over to the next meanwhile. True: he was told */
 	TMap<TWeakObjectPtr<ACH_Prisoner>, bool> Followed;
