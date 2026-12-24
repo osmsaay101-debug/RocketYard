@@ -3508,7 +3508,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [x] Üç oyunda da fare oynarken görüntü dönmüyor; imleç ıstakanın her yerine, bütün kartlara ve ortaya ulaşıyor (`RocketYard.Okey.Table`, `RocketYard.Pisti.Table`).
     - [x] Kare süresi önce ve sonra ölçüldü: avludan 7,28 → 7,30 ms, koğuş kapısından 8,85 → 9,07 ms, tabureden 6,94 → 7,34 ms.
     - [ ] Oyunda denendi (host ve misafir).
-  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi, kullanıcı deneyecek. Testlerden yalnız `RocketYard.DormEvening` kalıyor; masalar kaldırılınca da aynı yerde kaldığı için buradan değil, G-132'de.
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi, kullanıcı deneyecek. Testlerden `RocketYard.DormEvening` kalıyor (masalar kaldırılınca da aynı yerde; G-132), `RocketYard.Baskets` bazen kalıyor (G-133).
 
 - [ ] **G-129** Koğuş adası için etkileşimli yerleşim editörü — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-129-kogus-editoru
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Tools/DormEditor/`, yeni `Tools/UE5/dorm_layout_g129.py`, `Activities/DormFixture.cpp` ve `Activities/DormCanteen.*` (yerin tablodan okunması), `Content/Data/DT_DormLayout`.
@@ -3557,6 +3557,13 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Gardiyan gönderildiği yere varsın ya da süre yola göre hesaplansın.
   - **Bitti sayılır:**
     - [ ] `RocketYard.DormEvening` geçiyor.
+
+- [ ] **G-133** `RocketYard.Baskets` testi bazen geçiyor, bazen kalıyor
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/BasketTest.cpp`, gerekirse `WorkStations/FarmCropPlot.cpp`
+  - **Sorun:** (2026-12-24, G-128 yapılırken bulundu) Aynı DLL ile üst üste koşularda bir geçti, iki kaldı: "one press: six cobs are in the basket". G-124 main'e girmeden önceki iki koşuda geçmişti; nedeni henüz bilinmiyor.
+  - **Yapılacak:** Koşudan koşuya değişen şeyi bul; testte ise testi sabitle, oyunda ise düzelt.
+  - **Bitti sayılır:**
+    - [ ] Test üst üste on kez geçiyor.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
