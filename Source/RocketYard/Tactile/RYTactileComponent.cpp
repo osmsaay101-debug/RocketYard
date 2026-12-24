@@ -84,6 +84,29 @@ void URYTactileComponent::Server_StationChoice_Implementation(AActor* InStation,
 	Station()->TactileServerChoice(ServerController(), Choice);
 }
 
+void URYTactileComponent::LocalSendLayout(AActor* InStation, const TArray<uint8>& Layout)
+{
+	if (InStation && Layout.Num() > 0 && Layout.Num() <= LayoutMax)
+	{
+		Server_StationLayout(InStation, Layout);
+	}
+}
+
+void URYTactileComponent::Server_StationLayout_Implementation(AActor* InStation, const TArray<uint8>& Layout)
+{
+	if (!ServerTaskAllowed(InStation))
+	{
+		return;
+	}
+	if (TaskInputBudget < 5.0 || Layout.Num() == 0 || Layout.Num() > LayoutMax)
+	{
+		++DroppedInputs;
+		return;
+	}
+	TaskInputBudget -= 5.0;
+	Station()->TactileServerLayout(ServerController(), Layout);
+}
+
 void URYTactileComponent::ServerSetFeel(uint8 Feel, uint8 Progress)
 {
 	if (GetOwner() && GetOwner()->HasAuthority())
