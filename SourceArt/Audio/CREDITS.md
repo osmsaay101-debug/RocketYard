@@ -85,3 +85,4 @@ AMB_Volcano_MineEcho, radyo sesleri) G-07'de değiştirilmedi.
 | `Environment/AMB_Forest_Wind.wav` | Wind,Ext,Breeze,Grass,Tall,Rustle,Buffeting.wav — *Hzandbits - Wind In Trees* (GDC 2017) |
 | `Environment/AMB_Campfire_Crackle.wav` | 24 Campfire, Dropping Fresh Pine Branches in Fire, Crackling, Sizzling Strong, Close 02.wav — *Ivo Vicic - Campfire - Bonfire FX* (GDC 2026) |
 | `Dorm/SFX_Dorm_*.wav` | G-47: depodaki kilit, kapi, adim ve su kayitlarindan kesildi ya da sentezlendi — `Tools/Audio/make_dorm_sounds_g47.py` |
+| `Club/*.wav` | G-100: hepsi kodla sentezlendi, kendi ezgilerimiz, kayit yok — `Tools/Blender/generate_club_sounds_g100.py` |

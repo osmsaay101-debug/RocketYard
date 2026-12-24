@@ -49,7 +49,10 @@ enum class ERYSeatPose : uint8
 	Toilet,
 	Bed,
 	/** G-08: on a stool of the card table, his cards in the left hand */
-	Cards
+	Cards,
+	/** G-100: leaning back on a ship's sofa / on a bar stool */
+	Sofa,
+	BarStool
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
@@ -367,6 +370,7 @@ protected:
 	friend class UCOMP_PrisonerInteraction;
 	friend class UCOMP_ProximityVoice;
 	friend class APistiTable; // G-08: a seated player puts a card down (PlayOneShot)
+	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
 
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Carry")
 	TObjectPtr<USceneComponent> CarryAttachPoint;

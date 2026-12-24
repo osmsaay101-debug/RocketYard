@@ -77,6 +77,10 @@ public:
 	 *  Up: from there to where the fingers hold them. Shoulder: relative to the eye. Works on a seat too. */
 	void HoldCards(const FTransform& Fan, float Up, const FVector& Shoulder);
 
+	/** G-100, every frame while it is so, seated or not: the right fist closes round something of real size: a glass, notes. In the
+	 *  view (x forward, z up), its origin where the fist closes, its z towards the thumb */
+	void HoldInFist(const FTransform& InView);
+
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
 	 *  it never delays or decides anything. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
@@ -239,7 +243,7 @@ private:
 	bool FindHeldThing(FVector& OutMiddle, FVector& OutHalf);
 	FGoal ToolGoal(int32 Side, const FRYToolHold& Tool) const;
 	FGoal BetweenGoal(int32 Side, const FVector& Middle, const FVector& Half) const;
-	FGoal PropGoal(const class USceneComponent* Prop) const;
+	FGoal PropGoal(const FTransform& InView) const;
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
 	FGoal CardsGoal() const;
@@ -260,6 +264,8 @@ private:
 	FTransform CardsFan;
 	FVector CardsShoulder = FVector::ZeroVector;
 	uint64 CardsFrame = 0;
+	FTransform FistInView; // G-100
+	uint64 FistFrame = 0;
 
 	FRYHandRig Rig;
 	TArray<FTransform> Bones; // component space, kept to spare an allocation per frame

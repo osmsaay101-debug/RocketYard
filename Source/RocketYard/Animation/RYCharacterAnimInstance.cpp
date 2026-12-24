@@ -693,7 +693,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 
 	// F5-05: seated (attached to a seat, no walking)
 	{
-		const ERYAnimState SitState = In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		const ERYAnimState SitState = In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
 		if (In.SeatPose != 0 && In.SeatPose != 4 && Has(SitState)) // 4 = stands on a step (G-45)
 		{
 			if (Current != SitState)
@@ -969,7 +969,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 
 	// Arm overlays follow the held item, but not while lying, getting up or with hands raised
 	const bool bOverlayAllowed = Current == ERYAnimState::Locomotion || Current == ERYAnimState::JumpStart
-		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land;
+		|| Current == ERYAnimState::InAir || Current == ERYAnimState::Land
+		|| Current == ERYAnimState::SitSofa || Current == ERYAnimState::SitBar; // G-100: his glass stays in the hand
 	for (int32 O = 1; O < RYAnim::NumOverlays; ++O)
 	{
 		// stays under it, so the arms never dip on the way
@@ -1690,6 +1691,7 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawHold)] = TEXT("Spine1"); // the back leans with the saw's weight
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawCut)] = TEXT("Spine");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SickleHold)] = TEXT("Spine");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = TEXT("RightShoulder");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };
@@ -1768,6 +1770,8 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::SitToilet, SitToilet);
 	SetClip(ERYAnimState::LieBed, LieBed);
 	SetClip(ERYAnimState::SitCards, SitCards);
+	SetClip(ERYAnimState::SitSofa, SitSofa);
+	SetClip(ERYAnimState::SitBar, SitBar);
 	SetClip(ERYAnimState::Push, PushBrace);
 	Config.Acts = Acts;
 	for (int32 O = 0; O < RYAnim::NumOverlays && O < OverlayAnims.Num(); ++O)

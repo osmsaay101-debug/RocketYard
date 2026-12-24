@@ -33,6 +33,7 @@
 #include "Core/RY_SaveSubsystem.h"
 #include "Engine/GameInstance.h"
 #include "TimerManager.h"
+#include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
 #include "UObject/ConstructorHelpers.h"
 
@@ -427,6 +428,10 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	for (TActorIterator<APirateBoatBase> It(World); It; ++It)
 	{
 		It->AssignBoat(NumBoats++);
+		if (It->GetBoatId() == AClubStage::BoatId)
+		{
+			AClubStage::SpawnFor(*It); // G-100
+		}
 	}
 	if (NumBoats == 0)
 	{

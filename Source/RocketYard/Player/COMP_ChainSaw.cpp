@@ -27,7 +27,7 @@ namespace RYChainSaw
 	constexpr double BarFree = 38.0;    // so much of the saw stays outside of the bark: the housing and a piece of the bar
 	constexpr double CutRoll = 82.0;    // tipped to the left by this much
 
-	constexpr float Every = 0.1f;       // the server's rhythm
+	constexpr float SawEvery = 0.1f;       // the server's rhythm
 	constexpr double GripAhead = 44.0;  // the right fist this far in front of the body, as in the body's clip
 	constexpr float StandOff = 82.f;    // both arms reach from this far to the bark: he steps up to the tree ..
 	constexpr float TooNear = 72.f;     // .. and back from it
@@ -108,9 +108,9 @@ void UCOMP_ChainSaw::Work(double Now)
 		NextStep = Now + 0.05;
 		return;
 	}
-	Ahead->ApplySawCut(Prisoner(), Hit.ImpactPoint, Every);
+	Ahead->ApplySawCut(Prisoner(), Hit.ImpactPoint, SawEvery);
 	// Kept in step with the clock, so a slow frame costs nothing
-	NextStep = FMath::Max(Now, NextStep + Every / Prisoner()->GetToolsComponent()->GetSwingPace());
+	NextStep = FMath::Max(Now, NextStep + SawEvery / Prisoner()->GetToolsComponent()->GetSwingPace());
 }
 
 // =====================================================================================================================
