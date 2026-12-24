@@ -514,6 +514,11 @@ void ADailyCave::BringEverybodyToHall()
 			It->TeleportTo(Spot(Next++), It->GetActorRotation(), false, true);
 		}
 	}
+	// G-H3: the guard would stand in the new rock, and nothing frees the one of the mine from there
+	if (AAI_GuardPatrol* Guard = MineGuard.Get(); Guard && IsInCave(Guard->GetActorLocation(), true))
+	{
+		Guard->TeleportTo(Spot(Next++), Guard->GetActorRotation(), false, true);
+	}
 	// What lay on the old floor would be inside the new rock
 	for (TActorIterator<AItemPickupActor> It(GetWorld()); It; ++It)
 	{
@@ -879,13 +884,13 @@ void ADailyCave::Build(bool bAtOnce)
 		Work();
 		TakeShapes(true);
 	}
-	if (HasAuthority())
-	{
-		EnsureMineGuard();
-	}
 	else
 	{
 		Async(EAsyncExecution::ThreadPool, MoveTemp(Work));
+	}
+	if (HasAuthority())
+	{
+		EnsureMineGuard();
 	}
 	ShowDay();
 }
