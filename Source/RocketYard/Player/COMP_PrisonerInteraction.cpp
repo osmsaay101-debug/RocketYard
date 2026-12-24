@@ -203,6 +203,13 @@ void UCOMP_PrisonerInteraction::Server_TuktukWish_Implementation(uint8 Id, float
 	}
 }
 
+void UCOMP_PrisonerInteraction::Server_SeatLook_Implementation(uint16 Pitch, uint16 Yaw)
+{
+	// Who: his own body, only while it sits. How far: it moves nothing, everything he uses from there is measured by the server as before.
+	// How often: a call only sets two angles, the last one counts.
+	Prisoner()->SetSeatLook(FRotator(FRotator::DecompressAxisFromShort(Pitch), FRotator::DecompressAxisFromShort(Yaw), 0.f));
+}
+
 void UCOMP_PrisonerInteraction::Server_TuktukKey_Implementation()
 {
 	// Who and where: only his own seat. How often: the tuktuk's own clock
