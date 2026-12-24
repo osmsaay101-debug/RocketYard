@@ -1,24 +1,19 @@
-// Rocket Yard - G-08: the card table of the dorm: Pisti for two, or two against two, just for fun (no stake, no suspicion).
+// Rocket Yard - G-08, G-109: the card table of the dorm, just for fun (no stake, no suspicion): Pisti for two or two against two,
+// Batak with bidding for two to four, and Batak two against two.
 //
-// Played at the table itself: [F] sits down on a free stool, the left button deals and plays the card looked at, [F] / [E] / [Esc]
-// gets up. The rules (FRYPistiGame) run on the server only. What everybody may see is replicated here (FPistiShown: the pile
-// without its closed cards, how many cards each one holds, the turn); a hand goes to its owner alone, through his
-// URYTactileComponent (COND_OwnerOnly), so no other client ever has it in memory.
+// Played at the table itself: [F] sits down on a free stool, the right button changes the game before the deal, the left button deals
+// and plays the card looked at, [F] / [E] / [Esc] gets up. The rules (FRYPistiGame, FRYBatakGame) run on the server only. What everybody
+// may see is replicated here (FPistiShown: the cards on the table without the closed ones, how many cards each one holds, the turn); a hand
+// goes to its owner alone, through his URYTactileComponent (COND_OwnerOnly), so no other client ever has it in memory.
 #pragma once
 
 #include "CoreMinimal.h"
+#include "Activities/BatakRules.h"
 #include "Activities/PistiRules.h"
-#include "Core/InteractableInterface.h"
-#include "GameFramework/Actor.h"
-#include "Tactile/RYTactileStation.h"
+#include "Activities/SeatedGameTable.h"
 #include "PistiTable.generated.h"
 
-class ACH_Prisoner;
-class UBoxComponent;
 class UInstancedStaticMeshComponent;
-class UStaticMeshComponent;
-class UAnimSequence;
-class USoundBase;
 
 UENUM()
 enum class EPistiPhase : uint8
@@ -30,12 +25,24 @@ enum class EPistiPhase : uint8
 	Result
 };
 
-/** What everybody round the table may see. No hand, no closed card and nothing of the deck's order is in here. */
+/** G-109: what is played at the card table */
+UENUM()
+enum class ERYCardGame : uint8
+{
+	Pisti,
+	Batak,
+	/** two against two */
+	BatakPairs
+};
+
+/** What everybody round the table may see. No hand, no closed card and nothing of the deck's order is in here.
+ *  A "side" counts together: two against two the seats opposite each other, otherwise everybody is a side of his own. */
 USTRUCT()
 struct FPistiShown
 {
 	GENERATED_BODY()
 
+	UPROPERTY() ERYCardGame Kind = ERYCardGame::Pisti;
 	UPROPERTY() EPistiPhase Phase = EPistiPhase::Open;
 	/** Bit per stool: who plays this deck */
 	UPROPERTY() uint8 Seats = 0;
@@ -47,29 +54,47 @@ struct FPistiShown
 	UPROPERTY() uint8 Game = 0;
 	UPROPERTY() uint8 Deals = 0;
 	UPROPERTY() uint8 Move = 0;
-	/** The last card played: from which stool, which card, what it did (ERYPistiTake) */
+	/** The last card played: from which stool, which card, what it did (Pisti: ERYPistiTake; Batak: 0, or 1 + the stool that takes the trick) */
 	UPROPERTY() uint8 MoveSeat = 0;
 	UPROPERTY() uint8 MoveCard = RYPisti::Closed;
 	UPROPERTY() uint8 MoveTake = 0;
 
 	UPROPERTY() uint8 Stock = RYPisti::NumCards;
 	UPROPERTY() uint8 InHand[4] = { 0, 0, 0, 0 };
-	/** Bottom to top; closed cards are RYPisti::Closed */
+	/** Bottom to top; closed cards are RYPisti::Closed. Batak: the trick, in the order it was played from the stool Lead on */
 	UPROPERTY() TArray<uint8> Pile;
 	/** Per side: cards taken, pistis made */
-	UPROPERTY() uint8 Taken[2] = { 0, 0 };
+	UPROPERTY() uint8 Taken[4] = { 0, 0, 0, 0 };
 	UPROPERTY() uint8 Pistis[2] = { 0, 0 };
 	/** Per side: the points of the finished deck, and of all decks since these players sat down together */
-	UPROPERTY() int16 Points[2] = { 0, 0 };
-	UPROPERTY() int16 Total[2] = { 0, 0 };
+	UPROPERTY() int16 Points[4] = { 0, 0, 0, 0 };
+	UPROPERTY() int16 Total[4] = { 0, 0, 0, 0 };
+
+	// ---- Batak
+	/** ERYBatakStage */
+	UPROPERTY() uint8 Stage = 0;
+	/** The suit, 255: not named yet */
+	UPROPERTY() uint8 Trump = 255;
+	UPROPERTY() bool bBroken = false;
+	/** The highest bid and the stool that made it (0 / 255: nobody yet), the lowest one possible now */
+	UPROPERTY() uint8 Bid = 0;
+	UPROPERTY() uint8 Bidder = 255;
+	UPROPERTY() uint8 LowestBid = 0;
+	/** Per stool: 255 nothing said yet, 0 passed */
+	UPROPERTY() uint8 Said[4] = { 255, 255, 255, 255 };
+	UPROPERTY() uint8 Lead = 0;
+	/** Tricks per side */
+	UPROPERTY() uint8 Tricks[4] = { 0, 0, 0, 0 };
 
 	/** Server time: from when the next card may be played (the last ones have landed), and when the server plays it itself */
 	UPROPERTY() float ReadyAt = 0.f;
 	UPROPERTY() float TurnEnd = 0.f;
+
+	bool IsBatak() const { return Kind != ERYCardGame::Pisti; }
 };
 
 UCLASS()
-class ROCKETYARD_API APistiTable : public AActor, public IInteractableInterface, public IRYTactileStation
+class ROCKETYARD_API APistiTable : public ASeatedGameTable
 {
 	GENERATED_BODY()
 
@@ -78,40 +103,30 @@ class ROCKETYARD_API APistiTable : public AActor, public IInteractableInterface,
 public:
 	APistiTable();
 
-	static constexpr int32 NumSeats = 4;
-	/** TactileServerChoice: deal, instead of a card */
+	/** TactileServerChoice, instead of a card (0..51) */
 	static constexpr int32 DealChoice = 1000;
+	/** + ERYCardGame */
+	static constexpr int32 KindChoice = 1010;
+	static constexpr int32 NumKinds = 3;
+	/** + tricks, 0: pass */
+	static constexpr int32 BidChoice = 1100;
+	/** + suit */
+	static constexpr int32 TrumpChoice = 1200;
 	/** In the cellblock's own space: cell 3 */
 	static const FVector HouseSpot;
 
-	/** The table whose stool the prisoner sits on (null: none) */
-	static APistiTable* SatOn(const ACH_Prisoner* Prisoner);
-	/** Seated: where the eyes are, from the stool's place on the floor, and how far down the view looks at first */
-	static FVector GetSeatEye();
-	static float GetSeatViewPitch() { return -38.f; }
-
 	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
 	virtual void BeginPlay() override;
-	virtual void EndPlay(const EEndPlayReason::Type EndPlayReason) override;
 	virtual void Tick(float DeltaSeconds) override;
-
-	// IInteractableInterface
-	virtual void Interact_Implementation(AController* Interactor) override;
-	virtual FText GetInteractPrompt_Implementation() const override;
-	virtual ERYHandGesture GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYHandGesture::None; }
-	virtual ERYUse GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const override { return ERYUse::Ride; }
 
 	// IRYTactileStation
 	virtual void TactileServerChoice(APC_PrisonerController* PC, int32 Choice) override;
-	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) override;
 	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
 	virtual void TactileLocalInput(ACH_Prisoner* Prisoner, ERYTactileAction Action, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalTick(ACH_Prisoner* Prisoner, float DeltaSeconds, const FRYTactileAim& Aim) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
-	virtual float TactileRange() const override { return 260.f; }
 	virtual bool TactileHudState(const ACH_Prisoner* Local, FRYTactileHudState& Out) const override;
 
-	int32 SeatOf(const ACH_Prisoner* Prisoner) const;
 	const FPistiShown& GetShown() const { return Shown; }
 
 	/** Tools/Tests/test_g08_pisti.py: "phase seat turn move ready own strange": own = cards of the own hand with a face on this machine,
@@ -120,25 +135,11 @@ public:
 	FString GetTestState() const;
 
 protected:
-	/** Time for one card; who let it run out gets the short one until he plays himself again */
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Pisti", meta = (ClampMin = "3.0"))
-	float TurnSeconds = 25.f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Pisti", meta = (ClampMin = "1.0"))
-	float AwayTurnSeconds = 5.f;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
-	TObjectPtr<UStaticMeshComponent> TableMesh;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
-	TArray<TObjectPtr<UStaticMeshComponent>> Stools;
-
-	/** Only for looking at a stool: nothing bumps into it */
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
-	TArray<TObjectPtr<UBoxComponent>> StoolBoxes;
-
-	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
-	TArray<TObjectPtr<USceneComponent>> SeatPoints;
+	/** Batak: the lowest bid with two, three and four players; how much less the dealer has to take when everybody passes */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 MinBidTwo = 7;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 MinBidThree = 7;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 MinBidFour = 5;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Batak") int32 ForcedLess = 1;
 
 	/** All 52 cards, one draw call */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Pisti")
@@ -156,39 +157,30 @@ protected:
 	UPROPERTY(ReplicatedUsing = OnRep_Shown)
 	FPistiShown Shown;
 
-	UPROPERTY(ReplicatedUsing = OnRep_Sitters)
-	TObjectPtr<ACH_Prisoner> Sitters[4]; // NumSeats: the header tool wants the number
-
 	UFUNCTION() void OnRep_Shown();
-	UFUNCTION() void OnRep_Sitters();
+
+	// ASeatedGameTable
+	virtual bool IsGameOn() const override { return Shown.Phase == EPistiPhase::Play; }
+	virtual void SeatTaken(int32 Seat) override;
+	virtual void SeatLeft(int32 Seat, const FString& Name) override;
 
 private:
 	// ---- server
-	bool SitDown(ACH_Prisoner* Prisoner, APC_PrisonerController* Player);
-	/** Frees the stool. In the middle of a deck that ends the deck for everybody. */
-	void Leave(int32 Seat);
-	void StandUp(ACH_Prisoner* Prisoner, int32 Seat) const;
-	/** Whoever is no longer really there (gone, knocked out, carried off) is taken off his stool */
-	void VacateLost();
 	bool Deal(int32 Seat);
 	void PlayCard(int32 Seat, uint8 Card, bool bByServer);
+	/** Batak: a bid (0: pass) or the trump suit */
+	void Speak(int32 Seat, int32 Number, bool bByServer);
 	void OnTurnTimeout();
 	void EndDeck();
+	void ClearTotals();
 	/** Copies what may be seen out of the rules, sends each hand to its owner alone and starts the clock of the next turn */
 	void Publish();
-	void SendHands();
-	float ServerNow() const;
-	int32 NumSeated() const;
 	int32 PlayerOfSeat(int32 Seat) const { return Order.IndexOfByKey(Seat); }
-	void Tell(int32 Seat, const FString& Message) const;
 
 	FRYPistiGame Rules;
+	FRYBatakGame Batak;
 	/** The stools that play, in the order they play */
 	TArray<int32> Order;
-	TWeakObjectPtr<APC_PrisonerController> SeatPlayer[NumSeats];
-	bool bAway[NumSeats] = { false, false, false, false };
-	FTimerHandle TurnTimer;
-	FTimerHandle WatchTimer;
 
 	// ---- every machine: the cards as they lie
 	enum class EZone : uint8 { Stock, Hand, Pile, Taken };
@@ -197,6 +189,8 @@ private:
 		uint8 Id = RYPisti::Closed;
 		EZone Zone = EZone::Stock;
 		uint8 Whose = 0;
+		/** Batak, on the table: which stool it came from */
+		uint8 By = 0;
 		FTransform Now;
 		FTransform From;
 		double Start = 0.0;
@@ -229,28 +223,27 @@ private:
 	/** Gives the cards of the local player's hand their faces, as far as the server has sent them */
 	void SyncOwnHand();
 	void UpdateCards(float DeltaSeconds, bool bAtOnce);
-	/** True while one still moves */
-	bool UpdateStools(float DeltaSeconds, bool bAtOnce);
 	FTransform HomeOf(const FCard& Card, int32 Place, int32 Count) const;
+	/** Four cards of Pisti or up to seventeen of Batak: how wide the own hand opens */
+	float OwnFanRadius() const;
 	FTransform FanCard(const FTransform& Fan, int32 Place, int32 Count, bool bOwn, float Lift) const;
 	/** The fan of a hand in the table's space: the pivot under the cards, x up along the middle card, z towards the player */
 	FTransform FanOf(int32 Seat) const;
-	/** The table seen from a stool: x away from the player, y to his right */
-	static FTransform SeatFrame(int32 Seat);
 	/** Which corner of the felt the deck / a side's cards lie on (corner k is to the right in front of stool k) */
 	int32 TakenCorner(int32 Side) const;
 	int32 StockCorner() const;
 	FTransform CornerSpot(int32 Corner) const;
+	bool IsInTeams() const;
+	int32 NumSides() const;
 	int32 SideOf(int32 Seat) const;
-	void WakeUp();
-	void PlaySoundAt(USoundBase* Sound, const FVector& Local, float Volume) const;
-	ACH_Prisoner* LocalPlayer() const { return LocalSitter.Get(); }
+	/** The stool that plays Steps places after Seat */
+	int32 SeatAfter(int32 Seat, int32 Steps) const;
 
 	TArray<FCard> Cards;
 	TArray<int32> StockZone;
 	TArray<int32> HandZone[NumSeats];
 	TArray<int32> PileZone;
-	TArray<int32> TakenZone[2];
+	TArray<int32> TakenZone[NumSeats];
 	TArray<FStep> Steps;
 	double StepsEnd = 0.0;
 	double SettledAt = 0.0;
@@ -259,13 +252,17 @@ private:
 	bool bSeenAny = false;
 
 	// ---- the local player's own view
-	TWeakObjectPtr<ACH_Prisoner> LocalSitter;
-	int32 LocalSeat = INDEX_NONE;
 	/** The card looked at (index into Cards) */
 	int32 Pointed = INDEX_NONE;
+	/** Batak: the cards of the own hand he may play now */
+	TArray<uint8> Playable;
+	/** Batak: the number he would say now */
+	int32 BidPick = 0;
 	uint8 SentCard = RYPisti::Closed;
 	double SentTime = -10.0;
 	double PistiTime = -10.0;
 	int32 PistiSide = 0;
 	bool IsMyTurn() const;
+	bool IsStage(ERYBatakStage Stage) const { return Shown.IsBatak() && Shown.Phase == EPistiPhase::Play && Shown.Stage == static_cast<uint8>(Stage); }
+	void BatakHud(int32 Me, FRYTactileHudState& Out) const;
 };

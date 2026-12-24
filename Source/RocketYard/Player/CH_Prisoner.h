@@ -55,7 +55,9 @@ enum class ERYSeatPose : uint8
 	/** G-102: at the tuktuk's steering wheel / beside the driver, a hand on the front post / behind, both hands on the bar in front */
 	Drive,
 	RideFront,
-	RideBack
+	RideBack,
+	/** G-109: on a stool of the okey table, both hands at his rack */
+	Okey
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
@@ -378,7 +380,7 @@ protected:
 	friend class UCOMP_PrisonerCarry;
 	friend class UCOMP_PrisonerInteraction;
 	friend class UCOMP_ProximityVoice;
-	friend class APistiTable; // G-08: a seated player puts a card down (PlayOneShot)
+	friend class ASeatedGameTable; // G-08, G-109: a seated player puts a card or a tile down (PlayOneShot)
 	friend class AClubStage; // G-100: the glass in his hand, a sip (PlayOneShot)
 	friend class ADormCanteen; // G-115: a sip, a puff (PlayOneShot)
 

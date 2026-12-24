@@ -26,7 +26,7 @@
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
 #include "Activities/DormFixture.h"
-#include "Activities/PistiTable.h"
+#include "Activities/SeatedGameTable.h"
 #include "TimerManager.h"
 #include "Misc/PackageName.h"
 #include "UObject/ConstructorHelpers.h"
@@ -325,7 +325,7 @@ void UCOMP_PrisonerInteraction::HandleHoldKey()
 		return;
 	}
 	URYTactileComponent* Tactile = Prisoner()->GetTactileComponent();
-	if (Tactile && Cast<APistiTable>(Tactile->GetActiveStation()))
+	if (Tactile && Cast<ASeatedGameTable>(Tactile->GetActiveStation()))
 	{
 		Tactile->LocalRequestEnd(); // G-08: the key that sat him down gets him up again
 		return;

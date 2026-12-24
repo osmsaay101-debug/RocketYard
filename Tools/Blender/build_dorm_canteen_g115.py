@@ -564,7 +564,7 @@ def hut(s):
     for k in range(2):
         s.box((0.026, 2 * OPEN - 0.004, 0.19), (FRONT + 0.064, 0, 2.125 + 0.195 * k), "c_front", bevel=0.005)
 
-    # window: frame, twin bars between the goods, two flat irons across them
+    # window: frame, twin bars between the goods, three flat irons across them
     x = FRONT + 0.088
     for f in (1, -1):
         s.box((0.045, 0.075, 1.09), (x, f * (OPEN + 0.012), 1.545), "c_frame", bevel=0.007)
@@ -572,7 +572,7 @@ def hut(s):
     for y in (-0.88, -0.44, 0.0, 0.44, 0.88):
         for f in (1, -1):
             s.cyl(0.0085, 1.06, (FRONT + 0.062, y + f * 0.036, 1.525), "q_iron", segs=8)
-    for z in (1.395, 1.775):
+    for z in (1.20, 1.525, 1.80):                                                  # seen from the step the middle one lies on the edge of the shelf, not on the goods
         s.box((0.010, 2 * OPEN + 0.02, 0.036), (FRONT + 0.076, 0, z), "q_iron", bevel=0.002)
         for y in (-0.88, -0.44, 0.0, 0.44, 0.88):
             for f in (1, -1):

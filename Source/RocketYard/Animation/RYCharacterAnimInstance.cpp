@@ -286,6 +286,7 @@ namespace RYAnim
 		case ERYAnimState::SitDrive:   return TEXT("SitDrive");
 		case ERYAnimState::SitRideFront: return TEXT("SitRideFront");
 		case ERYAnimState::SitRideBack: return TEXT("SitRideBack");
+		case ERYAnimState::SitOkey:    return TEXT("SitOkey");
 		case ERYAnimState::Push:       return TEXT("Push");
 		default:                       return TEXT("?");
 		}
@@ -718,7 +719,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 
 	// F5-05: seated (attached to a seat, no walking)
 	{
-		const ERYAnimState SitState = In.SeatPose == 12 ? ERYAnimState::SitRideBack : In.SeatPose == 11 ? ERYAnimState::SitRideFront : In.SeatPose == 10 ? ERYAnimState::SitDrive : In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		const ERYAnimState SitState = In.SeatPose == 13 ? ERYAnimState::SitOkey : In.SeatPose == 12 ? ERYAnimState::SitRideBack : In.SeatPose == 11 ? ERYAnimState::SitRideFront : In.SeatPose == 10 ? ERYAnimState::SitDrive : In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
 		if (In.SeatPose != 0 && In.SeatPose != 4 && Has(SitState)) // 4 = stands on a step (G-45)
 		{
 			if (Current != SitState)
@@ -730,7 +731,8 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 		if (Current == ERYAnimState::SitRocket || Current == ERYAnimState::SitBoat || Current == ERYAnimState::SitStool
 			|| Current == ERYAnimState::SitToilet || Current == ERYAnimState::LieBed || Current == ERYAnimState::SitCards
 			|| Current == ERYAnimState::SitSofa || Current == ERYAnimState::SitBar
-			|| Current == ERYAnimState::SitDrive || Current == ERYAnimState::SitRideFront || Current == ERYAnimState::SitRideBack)
+			|| Current == ERYAnimState::SitDrive || Current == ERYAnimState::SitRideFront || Current == ERYAnimState::SitRideBack
+			|| Current == ERYAnimState::SitOkey)
 		{
 			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.3f);
 			return;
@@ -1925,6 +1927,7 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::SitDrive, SitDrive);
 	SetClip(ERYAnimState::SitRideFront, SitRideFront);
 	SetClip(ERYAnimState::SitRideBack, SitRideBack);
+	SetClip(ERYAnimState::SitOkey, SitOkey);
 	if (const USkeletalMesh* Body = SitDrive.Anim ? GetSkelMeshComponent()->GetSkeletalMeshAsset() : nullptr)
 	{
 		Config.bFist = FRYHandRig::BodyGrip(Body, Config.Fist[0], FRYHandRig::Left) && FRYHandRig::BodyGrip(Body, Config.Fist[1], FRYHandRig::Right);
