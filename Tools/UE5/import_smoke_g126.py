@@ -56,7 +56,7 @@ return saturate(Tint) * Bright * lerp(1.0, 0.80, Smoke.r * Smoke.r);      // the
 """
 START = {"Curl": 0.9, "Open": 0.055, "Relief": 0.95, "Bright": 0.76, "NearFade": (9.0, 24.0, 0.0, 0.0)}
 CODES = {"Shared": SHARED, "Where": WHERE, "Billow": BILLOW, "Look": LOOK}
-LIGHT = dict(translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_PER_VERTEX_DIRECTIONAL, translucency_directional_lighting_intensity=1.25)
+LIGHT = dict(translucency_lighting_mode=unreal.TranslucencyLightingMode.TLM_VOLUMETRIC_PER_VERTEX_NON_DIRECTIONAL, translucency_directional_lighting_intensity=1.25)
 
 
 def say(m):

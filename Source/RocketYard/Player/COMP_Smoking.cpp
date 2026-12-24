@@ -48,11 +48,11 @@ namespace SmokingLocal
 	constexpr float BlowFrom = 0.22f;
 
 	// ---- SM_Cigarette: filter and paper along +Z (cm), the fingers hold it here
-	constexpr double FilterLength = 3.0;
-	constexpr double PaperLength = 7.5;
-	constexpr double GripAt = 2.6;
+	constexpr double FilterLength = 4.8; // with the last bit of paper, which never burns
+	constexpr double PaperLength = 6.4;
+	constexpr double GripAt = 3.0;
 	/** Where the flame stands on SM_Lighter */
-	const FVector LighterFlameAt(0.0, 0.0, 5.0);
+	const FVector LighterFlameAt(0.0, -0.3, 4.65);
 
 	const FName RightHand(TEXT("RightHand"));
 	const FName LeftHand(TEXT("LeftHand"));
@@ -76,10 +76,10 @@ namespace SmokingLocal
 		}
 	}
 
-	/** A place in the view: where it is, which way its +Z looks (x forward, y right, z up) */
-	FTransform InView(const FVector& At, const FVector& Axis)
+	/** A place in the view: where it is, which way its +Z and its front look (x forward, y right, z up) */
+	FTransform InView(const FVector& At, const FVector& Axis, const FVector& Front)
 	{
-		return FTransform(FRotationMatrix::MakeFromZX(Axis, FVector::UpVector).ToQuat(), At);
+		return FTransform(FRotationMatrix::MakeFromZX(Axis, Front).ToQuat(), At);
 	}
 
 	float Ramp(float T, float From, float To)
@@ -98,7 +98,15 @@ UCOMP_Smoking::UCOMP_Smoking()
 	ButtMesh = RY_SMOKE_MESH("SM_Cigarette_Butt");
 	LighterMesh = RY_SMOKE_MESH("SM_Lighter");
 	FlameMesh = RY_SMOKE_MESH("SM_Lighter_Flame");
-	Clips = { nullptr, RY_SMOKE_CLIP("Smoke_TakeOut"), RY_SMOKE_CLIP("Smoke_Light"), RY_SMOKE_CLIP("Smoke_Blow"), RY_SMOKE_CLIP("Smoke_Blow"), RY_SMOKE_CLIP("Smoke_Cough"), RY_SMOKE_CLIP("Smoke_Flick") };
+	UAnimSequence* TakeOutClip = RY_SMOKE_CLIP("Smoke_TakeOut");
+	UAnimSequence* FlickClip = RY_SMOKE_CLIP("Smoke_Flick");
+	UAnimSequence* BlowClip = RY_SMOKE_CLIP("Smoke_Blow");
+	Clips.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough"), FlickClip };
+	Clips.Draw = RY_SMOKE_CLIP("Smoke_Draw");
+	FRYSmokeClips& Zargana = BodyClips.Add(TEXT("SK_Zargana"));
+	BlowClip = RY_SMOKE_CLIP("Smoke_Blow_Zargana");
+	Zargana.Shots = { nullptr, TakeOutClip, RY_SMOKE_CLIP("Smoke_Light_Zargana"), BlowClip, BlowClip, RY_SMOKE_CLIP("Smoke_Cough_Zargana"), FlickClip };
+	Zargana.Draw = RY_SMOKE_CLIP("Smoke_Draw_Zargana");
 
 	PackSound = RY_SMOKE_SOUND("SFX_Smoke_Pack");
 	LighterOpenSound = RY_SMOKE_SOUND("SFX_Lighter_Open");
@@ -134,6 +142,12 @@ void UCOMP_Smoking::EndPlay(const EEndPlayReason::Type Reason)
 ACH_Prisoner* UCOMP_Smoking::Prisoner() const
 {
 	return CastChecked<ACH_Prisoner>(GetOwner());
+}
+
+const FRYSmokeClips& UCOMP_Smoking::ClipsOf(const USkeletalMesh* Body) const
+{
+	const FRYSmokeClips* Its = Body ? BodyClips.Find(Body->GetFName()) : nullptr;
+	return Its ? *Its : Clips;
 }
 
 bool UCOMP_Smoking::Smokes(const ACH_Prisoner* Prisoner)
@@ -646,7 +660,9 @@ void UCOMP_Smoking::Begin(ERYSmokeFx Fx, float Amount)
 		bHeld = false; // the server ended the draw
 	}
 	LocalBusyUntil = Now() + (Fx == ERYSmokeFx::Blow || Fx == ERYSmokeFx::Ring ? SmokingLocal::NextDraw : SmokingLocal::Long[static_cast<int32>(Fx)]);
-	Prisoner()->PlayOneShot(Clips.IsValidIndex(static_cast<int32>(Fx)) ? Clips[static_cast<int32>(Fx)].Get() : nullptr);
+	const USkeletalMeshComponent* Body = Prisoner()->GetMesh();
+	const TArray<TObjectPtr<UAnimSequence>>& Shots = ClipsOf(Body ? Body->GetSkeletalMeshAsset() : nullptr).Shots;
+	Prisoner()->PlayOneShot(Shots.IsValidIndex(static_cast<int32>(Fx)) ? Shots[static_cast<int32>(Fx)].Get() : nullptr);
 	switch (Fx)
 	{
 	case ERYSmokeFx::TakeOut:
@@ -694,6 +710,7 @@ FString UCOMP_Smoking::Debug_Picture(USkeletalMesh* Look, int32 Product, ERYSmok
 	{
 		P->SetRemoteViewPitch(Pitch);
 	}
+	GFrameCounter = FMath::Max<uint64>(GFrameCounter, 1); // stands at 0 in a commandlet: the hands would take it for "never"
 	State.Product = static_cast<uint8>(Product);
 	State.Left = static_cast<uint8>(FMath::RoundToInt(Left * FRYSmokeState::Steps));
 	State.bLit = bLit;
@@ -889,15 +906,18 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	{
 		const float Walks = FMath::Clamp(static_cast<float>(P->GetVelocity().Size2D()) / 300.f, 0.f, 1.f);
 		const FVector Sway(0.0, 0.35 * Walks * FMath::Sin(Time * 4.5f), 0.55 * Walks * FMath::Sin(Time * 9.f) + 0.18 * FMath::Sin(Time * 1.5f));
-		FVector At = FMath::Lerp(FVector(33.0, 12.5, -17.5) + Sway, FVector(13.0, 0.8, -8.6) + Sway * 0.25, static_cast<double>(Up));
+		FVector At = FMath::Lerp(FVector(38.0, 11.0, -15.0) + Sway, FVector(13.5, 0.8, -8.4) + Sway * 0.25, static_cast<double>(Up));
 		At += FVector(0.0, 3.0, -2.5) * FMath::Sin(Up * UE_PI); // round the own chin, not through it
-		FVector Axis = FMath::Lerp(FVector(0.62, -0.62, 0.48), FVector(0.985, -0.03, 0.10), static_cast<double>(Up));
+		// The palm towards him, the fingers up to the left
+		FVector Axis = FMath::Lerp(FVector(0.80, 0.10, 0.45), FVector(0.985, -0.03, 0.10), static_cast<double>(Up));
+		FVector Front = FMath::Lerp(FVector(-0.1, -0.63, 0.76), FVector(0.0, -0.8, 0.6), static_cast<double>(Up));
 		if (Act == ERYSmokeFx::TakeOut)
 		{
 			const float Out = Ramp(ActAge, OutOfPack - 0.12f, OutOfPack + 0.2f), Home = Ramp(ActAge, OutOfPack + 0.15f, TakeOutSeconds);
 			const FVector AtPack(30.0, -2.0, -14.0);
 			At = FMath::Lerp(FMath::Lerp(AtPack, AtPack + FVector(0.0, 3.5, 6.0), static_cast<double>(Out)), At, static_cast<double>(Home));
-			Axis = FMath::Lerp(FVector(0.1, -0.5, -0.86), Axis, static_cast<double>(Home)); // pulled out by the filter
+			Axis = FMath::Lerp(FVector(0.5, -0.6, -0.55), Axis, static_cast<double>(Home)); // pulled out by the filter
+			Front = FMath::Lerp(FVector(0.25, -0.5, 0.8), Front, static_cast<double>(Home));
 		}
 		else if (bFlicks)
 		{
@@ -910,14 +930,14 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		{
 			At += FVector(-2.0, 1.0, -3.0) * FMath::Abs(FMath::Sin(ActAge * 7.5f)) * (1.f - ActAge / CoughSeconds);
 		}
-		CigaretteInView = InView(At, Axis.GetSafeNormal());
+		CigaretteInView = InView(At, Axis.GetSafeNormal(), Front);
 
 		// The lighter comes up from the left to the tip, the pack the same way
 		const float LighterUp = bLighting ? Ramp(ActAge, 0.f, 0.35f) * (1.f - Ramp(ActAge, FlameTo, LightSeconds)) : 0.f;
 		const FVector Tip = CigaretteInView.TransformPosition(FVector(0.0, 0.0, FilterLength + PaperLength * ShownLeft));
-		LighterInView = InView(FMath::Lerp(FVector(27.0, -15.0, -30.0), Tip + FVector(1.2, -0.6, -LighterFlameAt.Z - 1.6), static_cast<double>(LighterUp)), FVector(-0.05, 0.1, 1.0).GetSafeNormal());
+		LighterInView = InView(FMath::Lerp(FVector(27.0, -15.0, -30.0), Tip + FVector(1.2, -0.6, -LighterFlameAt.Z - 1.6), static_cast<double>(LighterUp)), FVector(-0.05, 0.1, 1.0).GetSafeNormal(), FVector(-0.9, -0.4, 0.0));
 		const float PackUp = Act == ERYSmokeFx::TakeOut ? Ramp(ActAge, 0.f, 0.25f) * (1.f - Ramp(ActAge, OutOfPack + 0.2f, TakeOutSeconds)) : 0.f;
-		PackInView = FTransform(FRotator(12.f, 165.f, 0.f), FMath::Lerp(FVector(29.0, -14.0, -34.0), FVector(30.0, -6.0, -21.0), static_cast<double>(PackUp)));
+		PackInView = InView(FMath::Lerp(FVector(30.0, -16.0, -38.0), FVector(33.0, -7.0, -22.0), static_cast<double>(PackUp)), FVector(-0.2, 0.22, 0.95).GetSafeNormal(), FVector(-0.95, 0.3, -0.2));
 	}
 
 	// ---- the things themselves

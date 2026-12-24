@@ -43,6 +43,21 @@ enum class ERYSmokeFx : uint8
 	Flick
 };
 
+/** The clips of one body: where its lips are decides where the hand goes */
+USTRUCT(BlueprintType)
+struct FRYSmokeClips
+{
+	GENERATED_BODY()
+
+	/** One-shots by ERYSmokeFx */
+	UPROPERTY(EditDefaultsOnly, Category = "Smoking")
+	TArray<TObjectPtr<UAnimSequence>> Shots;
+
+	/** The loop with the hand at the lips */
+	UPROPERTY(EditDefaultsOnly, Category = "Smoking")
+	TObjectPtr<UAnimSequence> Draw;
+};
+
 /** The cigarette in his hand */
 USTRUCT()
 struct FRYSmokeState
@@ -95,6 +110,8 @@ public:
 	bool IsDrawing() const;
 	/** He has a cigarette in his hand (null: no) */
 	static bool Smokes(const ACH_Prisoner* Prisoner);
+	/** The hand at the lips of this body */
+	UAnimSequence* DrawClipOf(const USkeletalMesh* Body) const { return ClipsOf(Body).Draw; }
 
 	// ---- owning client
 	void HandleKey();
@@ -172,9 +189,12 @@ protected:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
 	TObjectPtr<UStaticMesh> FlameMesh;
 
-	/** One-shots by ERYSmokeFx */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
-	TArray<TObjectPtr<UAnimSequence>> Clips;
+	FRYSmokeClips Clips;
+
+	/** Bodies (names of their meshes) with a mouth somewhere else */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TMap<FName, FRYSmokeClips> BodyClips;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
 	TObjectPtr<USoundBase> PackSound;
@@ -199,6 +219,7 @@ protected:
 
 private:
 	ACH_Prisoner* Prisoner() const;
+	const FRYSmokeClips& ClipsOf(const USkeletalMesh* Body) const;
 	const FRYCanteenRow* Row() const;
 	/** His hands are free for it: as for a drink, no tool, nothing else from a counter, not in the water */
 	bool CanSmoke() const;

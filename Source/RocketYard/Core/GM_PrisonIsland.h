@@ -128,6 +128,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
 	int32 GetRemainingQuota(FName ItemId) const;
 
+	/** G-131, admin menu: everything that is asked for today counts as delivered. False at night, when it has been counted already */
+	bool AdminCompleteQuota();
+
 	/** G-80: the quota asks for this item at all, full or not */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Economy")
 	bool IsQuotaItem(FName ItemId) const;
@@ -151,6 +154,9 @@ public:
 
 	/** The whole dorm island with its yard and pier */
 	static bool IsOnDormIsland(const FVector& Location);
+
+	/** G-127, server: a place in the yard on a night when it is free (AGS_IslandState::bYardFree) */
+	static bool IsInFreeYard(const UWorld* World, const FVector& Location);
 
 	/** G-106: the dorm pier and moored boats area (safe zone at night) */
 	static bool IsOnDormPier(const FVector& Location);

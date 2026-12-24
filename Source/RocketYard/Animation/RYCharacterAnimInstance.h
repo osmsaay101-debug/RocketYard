@@ -154,6 +154,10 @@ enum class ERYAnimState : uint8
 	SitRideBack,
 	/** G-109: at the okey table */
 	SitOkey,
+	/** G-124: the exercise says how far the clip is, not the clock (FRYAnimInputs::SeatScrub) */
+	GymPullUp,
+	GymDips,
+	GymBench,
 	/** G-73: leaning on the mine cart, both hands on its edge */
 	Push,
 	Count UMETA(Hidden)
@@ -177,6 +181,8 @@ enum class ERYAnimOverlay : uint8
 	/** G-126: a cigarette beside the hip; Draw, at the mouth, lies over Hold */
 	SmokeHold,
 	SmokeDraw,
+	/** G-124: a dumbbell beside the thigh */
+	WeightHold,
 	Count UMETA(Hidden)
 };
 
@@ -231,6 +237,8 @@ struct FRYAnimInputs
 	float GripSlide = 0.f;
 	/** The steering wheel, -1 .. 1: his shoulders go along */
 	float Steer = 0.f;
+	/** G-124: how far the repetition is, 0 .. 1 */
+	float SeatScrub = 0.f;
 };
 
 DECLARE_MULTICAST_DELEGATE_OneParam(FRYOnFootPlant, bool /*bLeftFoot*/);
@@ -329,6 +337,16 @@ public:
 	/** G-109 */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
 	FRYClip SitOkey;
+
+	/** G-124 */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip GymPullUp;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip GymDips;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation")
+	FRYClip GymBench;
 
 	/** G-73: one cycle of driving steps, and braced against something that does not move. Made for hands on PushReference; empty = no push pose */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|Animation|Push")

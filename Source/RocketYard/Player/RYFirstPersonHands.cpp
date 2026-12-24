@@ -38,6 +38,7 @@ namespace RYHandsLocal
 			{ 0.13f, 0.17f, 0.15f, ERYHandPose::Claw,    ERYHandPose::Pinch, FVector(0.0, 0.0, 0.0),    48.f }, // Turn
 			{ 0.15f, 0.13f, 0.17f, ERYHandPose::Cup,     ERYHandPose::Cup,   FVector(3.0, 0.0, 1.0),    0.f },  // Give
 			{ 0.08f, 0.06f, 0.22f, ERYHandPose::Cup,     ERYHandPose::Open,  FVector(5.0, 0.0, 2.0),    0.f },  // Throw
+			{ 0.10f, 0.05f, 0.22f, ERYHandPose::Fist,    ERYHandPose::Fist,  FVector(4.0, -3.0, 0.0),   0.f },  // Punch
 		};
 		return Shapes[FMath::Clamp(static_cast<int32>(Gesture), 0, static_cast<int32>(UE_ARRAY_COUNT(Shapes)) - 1)];
 	}
@@ -227,7 +228,7 @@ void URYFirstPersonHands::HoldSmall(int32 Side, ERYHandPose Pose, const FTransfo
 	Small[Side] = { InView, Pose, GFrameCounter };
 }
 
-void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarget)
+void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarget, int32 OnlySide)
 {
 	const ACH_Prisoner* P = Prisoner();
 	if (!IsUsable() || !P || Gesture == ERYHandGesture::None || WorldTarget.ContainsNaN() || !IsVisible())
@@ -243,7 +244,7 @@ void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarge
 	const bool bRightFree = Hands[FRYHandRig::Right].Mode != EMode::Tool && Hands[FRYHandRig::Right].Mode != EMode::Prop;
 	for (int32 s = 0; s < 2; ++s)
 	{
-		if (!bBoth && s != (bRightFree ? FRYHandRig::Right : FRYHandRig::Left))
+		if (!bBoth && s != (OnlySide >= 0 ? OnlySide : bRightFree ? FRYHandRig::Right : FRYHandRig::Left))
 		{
 			continue;
 		}
@@ -330,7 +331,7 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SmallGoal(int32 Side) const
 	Goal.Pose = Its.Pose;
 	Goal.Anchor = Mirror(ShoulderAnchor, Side);
 	const FVector At = Its.InView.GetLocation();
-	Goal.Turn = Rig.TurnOnShaft(Side, Goal.Pose, Its.InView.GetUnitAxis(EAxis::Z), (At - Goal.Anchor).GetSafeNormal());
+	Goal.Turn = FRYHandRig::TurnHolding(Side, Goal.Pose, Its.InView.GetRotation());
 	Goal.Wrist = At - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, Goal.Pose));
 	return Goal;
 }
@@ -380,6 +381,11 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SeatGoal(int32 Side, const FRYSe
 	// The body sits in its seat, wherever the eyes look; the shoulders go along with the wheel
 	Goal.Anchor = Eye.InverseTransformPosition(Grips.Seat.TransformPosition(FVector(-24.0 - S * 9.0 * Grips.Steer, S * 20.0, 83.0 + 0.5 * Breath)));
 	Goal.Pole = Way(FVector(-0.15, S * (0.55 + 0.04 * Breath), -0.8)).GetSafeNormal();
+	if (Grips.bBody)
+	{
+		Goal.Anchor = Eye.InverseTransformPosition(Grips.Seat.TransformPosition(Grips.Shoulder[Side])); // G-124
+		Goal.Pole = Way(Grips.Pole[Side]).GetSafeNormal();
+	}
 	if (!Grips.bOn[Side])
 	{
 		Goal.Pose = ERYHandPose::Relaxed;
@@ -680,7 +686,7 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 		SetPose(Hands[s], ApplyGesture(s, Goals[s].Pose, Dt));
 		BlendFingers(s, Dt);
 		// The arm of a reaching hand comes from further back: seen along the forearm, with the fingers beyond it instead of behind it
-		Anchors[s] = FMath::Lerp(Goals[s].Anchor, Mirror(GestureAnchor, s), static_cast<double>(Hands[s].GestureWeight));
+		Anchors[s] = FMath::Lerp(Goals[s].Anchor, Mirror(Hands[s].Gesture == ERYHandGesture::Punch ? PunchAnchor : GestureAnchor, s), static_cast<double>(Hands[s].GestureWeight));
 	}
 	WriteBones(Anchors);
 	if (!IsVisible())
@@ -803,6 +809,14 @@ ERYHandPose URYFirstPersonHands::ApplyGesture(int32 Side, ERYHandPose Pose, floa
 	case ERYHandGesture::Throw:
 		Turn = Rig.TurnByFingers(Side, FVector(0.75, 0.0, 0.66), FVector(0.6, -S * 0.5, -0.6));
 		break;
+	case ERYHandGesture::Punch:
+	{
+		// The knuckles touch it, not the middle of the fist; the wrist is straight, the thumb's side a little up
+		Target += FVector(0.0, S * 4.0, -4.0) - Way * 11.0;
+		const FVector Forearm = (Target - Mirror(PunchAnchor, Side)).GetSafeNormal();
+		Turn = Rig.TurnByFingers(Side, (Forearm + Way * 0.3).GetSafeNormal(), FVector(0.0, -S * 0.42, -0.9));
+		break;
+	}
 	case ERYHandGesture::Turn:
 		Turn = Rig.TurnByFingers(Side, Rising, FVector(0.0, -S * 0.75, -0.66));
 		break;

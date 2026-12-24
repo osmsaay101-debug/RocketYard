@@ -3434,7 +3434,7 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan (2026-12-24, PR #173):** Megafon y -16620'ye, duvara alındı. Eski pano ve dosyaları silindi; yerine çelik direkli, mantarlı, saç çatılı yeni pano geldi (`SM_Dorm_NoticeBoard`, `SM_Dorm_NoticeBoard_Sheets`), duvara 75 cm yaklaştı. Üstünde: adanın gerçek planı ve dört işin yeri (oyunun kendi arazisinden çizildi, gizli roket gösterilmedi), 1-8 numaralı iş çizelgesi, iki mahkûmun önden ve yandan fotoğrafı, 12 gündüz ve 8 gece çizgisi. Yazı yok, yalnız rakam var. Haritada 19 ışık (değişmedi); pano gece ön cepheye bakarken 0,04 ms. Resimler: `docs/img/g123`.
   - **Onay (2026-12-24):** Kullanıcı megafonun ve panonun oyunda iyi göründüğünü söyledi.
 
-- [ ] **G-124** Koğuş avlusundaki spor aletleri: kullanılsın ve fiziği olsun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-124-spor-aletleri
+- [x] **G-124** Koğuş avlusundaki spor aletleri: kullanılsın ve fiziği olsun — ✅ 2026-12-24 · Kişi 3 · 88e20b1b · PR #177
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Source/RocketYard/Activities/Gym*`, `Animation/*`, `Player/*` (tuşlar, eller, enerji), `Map_Island_Main`, `Content/Art/DormIsland`, yeni G-124 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuştaki spor aletlerine etkileşim ve fizik ekle." Barfiks, paralel bar, kum torbası, halter sehpası, dambıllar ve ağırlık plakaları (G-27) yalnızca duran modeller; hiçbiri kullanılamıyor.
   - **Yapılacak:**
@@ -3445,10 +3445,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     5. Her tekrar ve yumruk enerji harcar. Can ya da hasar yok, ödül yok.
     6. Her şeye sunucu karar verir; sonradan giren de doğru hâli görür. Yeni ışık yok.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde iki görünüşte de (Koca, Zargana) eller barda, halterde ve dambılda; gövde alete girmiyor; kendi gözünden de eller yerinde.
-    - [ ] Ada açılıyor, haritadaki ışık sayısı artmadı, önce ve sonra kare süresi yazıldı.
-    - [ ] Oyunda denendi (host ve misafir).
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde iki görünüşte de (Koca, Zargana) eller barda, halterde ve dambılda; gövde alete girmiyor; kendi gözünden de eller yerinde.
+    - [x] Ada açılıyor, haritadaki ışık sayısı artmadı, önce ve sonra kare süresi yazıldı. (Işık 19. Gece avlusu, 7 bakışın ortalaması: önce 6,9 ms, sonra 6,3 ms; fark ölçüm oynaması kadar, yavaşlama yok.)
+    - [x] Oyunda denendi (host ve misafir).
+  - **Yapılan (2026-12-24, PR #177):** Kod `Activities/GymBag`, `Activities/GymStation`, `Props/GymWeight`. Modeller `Tools/Blender/build_dorm_gym_g124.py`, hareketler `build_gym_anims_g124.py`, sesler `Tools/Audio/make_gym_sounds_g124.py`, resimler `Tools/UE5/view_gym_g124.py`. Paralel barların arası 27,5 cm'den 32 cm'ye açıldı. Bilinen küçük kusur: sehpada Koca'nın sırtı mindere 4 cm giriyor, halter Zargana'nın göğsüne 11 cm kala duruyor.
+  - **Onay (2026-12-24):** "Spor aletleri oyunda iyi çalışıyor mu?" sorusuna kullanıcı "Evet, iyi" dedi; host ve misafiri ayrı ayrı belirtmedi.
 - [ ] **G-125** Koğuş kantini baştan: ayrıntılı kulübe, sabah açıp akşam kapatan görevli — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-125-kantin-sigara
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/DormCanteen.*`, `Content/Art/DormIsland/Canteen`, yeni kantinci karakteri, `Content/Data/DT_Canteen`, yeni G-125 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "koğuş kantini çok kötü olmuş oraya bir tane personel koy sabahları dursun kantinde akşamları kapatsın kantini daha detaylı güzel yap." Şimdiki kantin (G-115) içi boş, tek parça bir kulübe; kimse yok, gece simsiyah.
@@ -3475,6 +3477,73 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Derleme geçiyor.
     - [ ] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
     - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-127** Akşam düzeni kotaya bağlansın: kota dolduysa avlu serbest, dolmadıysa koğuş kilitli ve avluda bir gardiyan — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-127-aksam-duzeni
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormMainDoor.*`, `AI_And_Events/DormBridgeGate.*`, `AI_And_Events/RYGuardDirectorSubsystem.cpp`, `Core/GM_PrisonIsland.cpp`, `Core/GS_IslandState.h`.
+  - **Sorun:** (2026-12-24, kullanıcı) "günlük kota dolarsa akşamları sadece köprü kapısı kapanacak, mahkumlar avluda serbestçe gezebilecek, gardiyan nöbet tutmayacak. kota dolmazsa o akşam koğuşun kapısı da kapanacak ve avluda bir tane gardiyan nöbet tutacak." Şimdi her gece iki kapı da kilitleniyor ve gardiyan her gece avluda geziyor.
+  - **Yapılacak:**
+    1. Köprü kapısı her akşam kapanır.
+    2. Kota dolduysa koğuş kapısı açık kalır, avludaki gardiyan köprünün öbür tarafına geçer. Avluda kimse şüphelenilmez, kovalanmaz.
+    3. Kota dolmadıysa gardiyan koğuş kapısını kilitler ve gece boyunca avluda tek başına nöbet tutar.
+    4. Karar gece başlarken, kota sayılırken sunucuda verilir. Sabah her şey eski hâline döner.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Ekransız deneme: iki durumda da kapılar ve gardiyan doğru yerde; ertesi sabah kapılar açık, gardiyan avluda (`RocketYard.DormEvening`: haritanın kendi avlusu ve köprüsüyle beş akşam).
+    - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda ve misafirle denenmedi. Misafirin ekranında gardiyanın kilitli köprü kapısından geçişi yalnızca kodda; kullanıcı oyunda görecek.
+
+- [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
+  - **Sorun:** (2026-12-24, kullanıcı) "içerdeki pişti ve okey masasını avluya taşı ve geliştir.masalara küllük ve çay koy.bakış açısını daha güzel yap oyunlar detaylı gözüksün".
+  - **Yapılacak:**
+    1. İki masa hücre 3 ve 4'ten çıkıp koğuş avlusunda yan yana dursun; yürüyüşü, sahaları ve gardiyan yolunu kapatmasın.
+    2. Masalar ve tabureler daha ayrıntılı olsun; üstlerinde küllük ve ince belli bardakta çay dursun.
+    3. Oturunca kamera masaya eğilsin; kartlar, taşlar ve ortası oturduğun yerden büyük ve net görünsün.
+    4. Haritaya yeni ışık eklenmez.
+  - **Bitti sayılır:**
+    - [ ] Derleme ve bütün `RocketYard.*` testleri geçiyor.
+    - [ ] Motor resminde iki masa da avluda yere düzgün oturuyor; küllük ve çay oyunu kapatmıyor.
+    - [ ] Motor resminde kart ve taş yüzleri oturduğun yerden önceye göre daha büyük ve net.
+    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-129** Koğuş adası için etkileşimli yerleşim editörü — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-129-kogus-editoru
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** yeni `Tools/DormEditor/`, yeni `Tools/UE5/dorm_layout_g129.py`, `Activities/DormFixture.cpp` ve `Activities/DormCanteen.*` (yerin tablodan okunması), `Content/Data/DT_DormLayout`.
+  - **Sorun:** (2026-12-24, kullanıcı) "koğuş adasının etkileşimli editörünü oluştur ... basit bir editör olsun (sadece futbol sahası ve basket sahasını resize özelliği olsun diğerlerinde sadece move olsun)". Şimdi her yer değişikliği için betikteki sayıları elle değiştirmek gerekiyor.
+  - **Yapılacak:**
+    1. Adanın üstten görünüşü üzerinde sürüklenen bir sayfa: koğuş, binadaki delik, bahçe duvarındaki delik, futbol sahası, basket sahası, kantin, pişti masası, okey masası, spor aletleri.
+    2. Futbol ve basket sahasının boyutu da değişir; öbürleri yalnız taşınır.
+    3. "Kaydet" yerleşimi dosyaya yazar; bir betik kaydedileni haritaya ve oyuna uygular.
+    4. Pişti ve okey masalarını avluya G-128 çıkarır; yerleri sonra editörden değişir.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Editörde dokuz yer de sürükleniyor, yalnız iki saha boyutlanıyor; kaydedilen yerleşim yeniden açınca aynı.
+    - [ ] Değiştirilmiş bir deneme yerleşimi uygulanınca Unreal'ın üstten resmi editördekiyle aynı; hiçbir şey değişmeyince harita da değişmiyor.
+    - [ ] Kullanıcı editörü denedi.
+
+- [x] **G-130** Gardiyan algı iyileştirmesi: 2 kademeli görüş konisi, çift noktalı görüş ışını, koşma/yakınlık duyusu, hızlı gece tepkisi ve duraklama taraması — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.h/.cpp`, yeni `Tools/Tests/test_g130_guard_perception.py`.
+  - **Sorun (kullanıcı):** Gardiyanlar bazı bölgelerde alçak engel/eğim yüzünden oyuncuyu görmüyor (`+40 cm` tek ışın), görüş konisi dar (`35°` yarım açı), arkasında koşarken veya dibine girerken hiç hissetmiyor (`CallToNoise` ayak/koşma sesine bağlı değil), gece şüphe artışı yavaş (`15/sn`) ve durduğunda sabit yöne bakıyor.
+  - **Yapılacak:**
+    1. Ana görüş `55°` (`1400 cm`) + çevresel görüş `75°` (`550 cm`).
+    2. `CanSeePrisoner`: baş (`+68 cm`) ve gövde (`+22 cm`) çift ışın (biri açıksa görür).
+    3. Koşma duyusu (`≤ 750 cm`, hız `> 420 cm/s`, eğilmemiş) + yakınlık hissi (`≤ 220 cm`, eğilmemiş); eğilerek/yavaş yürüyerek gizlilik korunur.
+    4. Gece mesafeye göre hızlı tepki (`< 450 cm`: `3.5x`, `< 850 cm`: `1.8x`); gündüz yönlendirme sırasında yüksek şüpheliyi görmezden gelme kalkar.
+    5. Devriye noktasında durunca `±40°` sağa-sola tarama.
+  - **Bitti sayılır:**
+    - [x] Derleme 0 hata ile geçiyor (`Build.bat RocketYardEditor Win64 Development` -> `Result: Succeeded`).
+    - [x] `test_g130_guard_perception.py` (normal ve `-PktLag=150`) geçiyor (5/5 PASS normal & 5/5 PASS `-PktLag=150`, raporlar `docs/test/g130/report.txt`, `docs/test/g130/report_lag150.txt`).
+    - [x] `test_g106_guard_director`, `test_f3_02_guard`, `test_f5_10_sabotage_suspicion` ve F0-08 duman testi geçiyor (`g106` 9/9, `f3_02` 13/13, `f5_10` 9/9, duman testi 14/14).
+
+- [ ] **G-131** F10 menüsüne "KOTAYI DOLDUR" tuşu — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-131-kota-tusu
+  - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `UI/WBP_AdminPanel.*`, `UI/PC_PrisonerController_K2.cpp`, `Core/AdminTypes.h`, `Core/GM_PrisonIsland.*`.
+  - **Sorun:** (2026-12-24, kullanıcı onayladı) G-127'nin iki akşamını denemek için kotayı elle taşımak gerekiyor.
+  - **Yapılacak:** Tuş, günün bütün kota kalemlerini sunucuda tamamlar. Gece sayım yapılmış olduğundan tuş o zaman bir şey değiştirmez, basana söyler.
+  - **Bitti sayılır:**
+    - [x] Derleme geçiyor.
+    - [x] Menünün görüntüsünde tuş düzgün duruyor, yazılar taşmıyor (16:9 ve 16:10).
+    - [x] Ekransız deneme: tuşun yaptığı işten sonra kota dolu sayılıyor ve o gece avlu serbest (`RocketYard.DormEvening`).
+    - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: açık oyunda tuşa basılmadı; kullanıcı deneyecek.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -1,7 +1,7 @@
 """
 G-125: pictures of the canteen keeper in the engine: whole, face, beside two others, behind a stand-in counter, moments of every clip. Nothing is saved.
 
-  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_keeper_g125.py out=C:/... [shots=whole,face,back,line,counter,far,Idle,Wipe,...,Walk,hut]"
+  UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/view_keeper_g125.py out=C:/... [shots=whole,face,back,line,counter,far,Idle,Wipe,...,Walk]"
 """
 import sys
 
@@ -104,7 +104,7 @@ if want("back"):
 if want("face"):
     shoot("face", at(105, 28, 156), at(0, 0, 146), 38)
 if want("face_side"):
-    shoot("face_side", at(62, -92, 158), at(0, 0, 144), 38)
+    shoot("face_side", at(85, 80, 158), at(0, 0, 146), 38)
 if want("line"):
     others = [body(unreal.load_asset(D + "/SK_" + m), unreal.load_asset(a), at(0, r + 3.25, 0)) for m, a, r in (
         ("Prisoner_G50_1", RIG + "/Anim_Prisoner_V3_Idle", 105), ("Trader_Mafia", D + "/Anim_Trader_Mafia_Idle", -105), ("Club_Dayi", D + "/Anim_Club_Dayi_Thanks", -205), ("Trader_Drunkard", D + "/Anim_Trader_Drunkard_Idle", 205))]
@@ -121,9 +121,9 @@ if want("counter"):
 if want("near"):
     shoot("near", at(112, -16, 160), at(0, 0, 132), 62)
 if want("far"):
-    shoot("far", at(700, 160, 160), at(0, 0, 110), 40)
+    shoot("far", at(260, -760, 165), at(0, 0, 100), 40)
 VIEWS = dict(cust=((150, -28, 162), (8, 0, 118), 58), side=((60, 210, 135), (18, 0, 108), 40), left=((130, -190, 140), (18, 0, 112), 42), all=((230, 160, 130), (0, 0, 92), 48))
-MOMENTS = dict(Idle=(0, 55, 110, 170), Wipe=(0, 28, 60, 92), Serve=(6, 13, 20, 24, 27, 31), Greet=(5, 12, 18, 27), Shrug=(5, 10, 18, 30), Chain=(0, 9, 18, 27))
+MOMENTS = dict(Idle=(0, 55, 110, 170), Wipe=(0, 28, 60, 92), Serve=(6, 13, 20, 27, 31, 37), Greet=(5, 12, 18, 27), Shrug=(5, 10, 18, 30), Chain=(0, 9, 18, 27))
 for n, frames in MOMENTS.items():
     if not want(n):
         continue
@@ -160,20 +160,61 @@ if want("Walk"):
         for v in ("all", "side"):
             e, to, fov = VIEWS["all"] if v == "all" else ((20, 330, 110), (0, 0, 90), 40)
             shoot("Walk_%s_%d" % (v, i), at(*e), at(*to), fov, small, 6)
-if want("hut") and unreal.EditorAssetLibrary.does_asset_exist("/Game/Art/DormIsland/Canteen/SM_Kantin_Hut"):
-    # in the real hut: its floor inside is 12 cm up, he stands 4 cm before its origin, at the chain 8 cm before it and 88 cm to his right
-    for b in (top, front):
-        b.static_mesh_component.set_visibility(False)
-    inside = lambda x, y, z: at(x - 4, y, z - 12)
-    hut = [thing("/Game/Art/DormIsland/Canteen/SM_Kantin_" + n, None, inside(*q)) for n, q in (("Hut", (0, 0, 0)), ("Goods", (0, 0, 0)), ("Chain", (42, 104, 206)))]
-    for name, c_, f, chain in (("idle", "Idle", 0, 0), ("wipe", "Wipe", 60, 0), ("serve", "Serve", 27, 0), ("greet", "Greet", 12, 0), ("chain0", "Chain", 5, 1), ("chain1", "Chain", 23, 1)):
-        man.set_actor_location(inside(8, 88 + 3.25, 12) if chain else at(0, 3.25, 0), False, True)
-        pose(man, SK, clip(c_), f / 30.0)
-        held = [thing(D + "/SM_Trader_Canteen_Rag", "Rag")] if c_ == "Wipe" else [thing(ITEM, "Serve")] if c_ == "Serve" else []
-        if chain:
-            shoot("hut_" + name, inside(150, 70, 165), inside(20, 95, 148), 60)
-        else:
-            shoot("hut_" + name, inside(190, 6, 172), inside(50, 0, 140), 80)
+
+
+def hut_pictures():
+    """In his hut, by day and in the evening with the shutter half down. hut_<clip>_<frame>, eve_<clip>_<frame>"""
+    spot = V(10640, -17400, 441)                              # ADormCanteen::Spot
+    at_ = lambda p: V(spot.x + p[0], spot.y + p[1], spot.z + p[2])
+    hut = A.spawn_actor_from_class(unreal.load_class(None, "/Script/RocketYard.DormCanteen"), spot)
+    parts = {c.get_name(): c for c in hut.get_components_by_class(unreal.PrimitiveComponent)}
+    he = parts["Keeper"]
+    for c in parts.values():
+        c.set_custom_primitive_data_float(1, 1.0)
+    cust, front, near_ = ((190, 6, 172), (50, 0, 140), 90), ((330, -30, 172), (40, 0, 160), 60), ((130, -4, 170), (10, 0, 150), 60)
+    for name, night, c_, f, up, (eye_, to, fov) in (
+            ("hut_idle", 0, "Idle", 0, 1, cust), ("hut_near", 0, "Idle", 0, 1, near_), ("hut_greet", 0, "Greet", 14, 1, cust), ("hut_shrug", 0, "Shrug", 18, 1, cust), ("hut_wipe", 0, "Wipe", 60, 1, cust), ("hut_serve", 0, "Serve", 31, 1, cust),
+            ("hut_chain", 0, "Chain", 5, 1, ((230, -20, 168), (30, 70, 150), 60)), ("hut_chain2", 0, "Chain", 23, 1, ((150, 70, 165), (20, 95, 148), 60)),
+            ("eve_chain", 1, "Chain", 18, .6, front), ("eve_idle", 1, "Idle", 0, 1, cust)):
+        if "huts" in opt and name not in opt["huts"].split(","):
+            continue
+        for a in A.get_all_level_actors():                    # as IslandAtmosphereController has it in the morning and at night
+            if a == fill:
+                a.light_component.set_intensity(0.0 if night else float(opt.get("fill", 1.0)))
+            elif isinstance(a, unreal.DirectionalLight):
+                moon = a.actor_has_tag("MoonLight")
+                a.light_component.set_intensity((1.55 if moon else 0.0) if night else (0.0 if moon else 3.8))
+                a.set_actor_rotation((R(pitch=-44, yaw=130) if moon else R(pitch=16, yaw=25)) if night else R(pitch=-40, yaw=-100), False)
+            elif isinstance(a, unreal.SkyLight):
+                a.light_component.set_intensity(0.26 if night else 0.9)
+                a.light_component.recapture_sky()
+        parts["Shutter"].set_relative_location(V(56, 0, 206 + 96 * up), False, True)
+        parts["Shutter"].set_custom_primitive_data_float(0, 96.0 * up)
+        chained = c_ == "Chain"
+        he.set_relative_location_and_rotation(V(8, 88 + 3.25, 12) if chained else V(4, 3.25, 12), R(0, 0, -90), False, True)
+        he.set_animation_mode(unreal.AnimationMode.ANIMATION_SINGLE_NODE)
+        he.set_update_animation_in_editor(True)
+        he.override_animation_data(clip(c_), True, False, f / 30.0, 1.0)
+        he.set_skinned_asset_and_update(None)
+        he.set_skinned_asset_and_update(SK)
+        held = []
+        for path, sock, here in ((D + "/SM_Trader_Canteen_Rag", "Rag", c_ == "Wipe"), (ITEM, None, c_ == "Serve")):
+            if here:
+                a = A.spawn_actor_from_class(unreal.StaticMeshActor, at_((59.5, 2.6, 104)))
+                b = a.static_mesh_component
+                b.set_mobility(unreal.ComponentMobility.MOVABLE)
+                b.set_static_mesh(unreal.load_asset(path))
+                b.set_custom_primitive_data_float(1, 1.0)
+                if sock:
+                    a.root_component.set_absolute(False, False, True)
+                    a.root_component.k2_attach_to_component(he, sock, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.SNAP_TO_TARGET, unreal.AttachmentRule.KEEP_WORLD, False)
+                    a.set_actor_scale3d(V(1, 1, 1))
+                held.append(a)
+        shoot(name, at_(eye_), at_(to), fov)
         for a in held:
             A.destroy_actor(a)
+
+
+if want("hut"):
+    hut_pictures()
 say("done")

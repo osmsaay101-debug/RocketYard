@@ -37,6 +37,7 @@
 #include "TimerManager.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
+#include "Activities/GymStation.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
@@ -477,6 +478,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 	SolitaryCell = World->SpawnActor<ASolitaryCell>(ASolitaryCell::StaticClass(), ASolitaryCell::DoorHinge, FRotator::ZeroRotator, Params);
 
 	ADormFixture::SpawnForCellblock(World); // G-47: beds, toilets, sinks and lamps of the cells
+	AGymStation::SpawnForYard(World);       // G-124: bars, bench, punch bag and weights
 	SpawnAt<ADormCanteen>(World, ADormCanteen::Spot, ADormCanteen::SpotYaw); // G-115
 	SpawnAt<ACasinoShipBase>(World, ACasinoShipBase::PierSpot, 0.f);       // G-09: one of the night's boats
 	SpawnAt<AArmWrestleTable>(World, FVector(12650.f, -15350.f, 445.f), 0.f);
@@ -617,7 +619,7 @@ void AGM_PrisonIsland::TellEveryone(const FString& Message, ENotifySeverity Seve
 void AGM_PrisonIsland::EvaluateDailyQuota()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
-	const bool bComplete = IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget;
+	const bool bComplete = IslandState->IsQuotaComplete();
 
 	// F6-02: the penalties of a missed quota (GDD section 2, K3); one completed day ends the streak
 	const FQuotaPenaltyRow Pen = GetQuotaPenalty();
@@ -659,7 +661,7 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 		}
 	}
 	TellEveryone(bComplete
-		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe."), QuotaRewardCash)
+		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe. Bu gece kogusun kapisi acik, avlu serbest."), QuotaRewardCash)
 		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe. Eksik kalan yarina eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
 		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
 
@@ -712,6 +714,12 @@ bool AGM_PrisonIsland::IsInsideCellblock(const FVector& Location)
 bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
 {
 	return Location.X > 8780.f;
+}
+
+bool AGM_PrisonIsland::IsInFreeYard(const UWorld* World, const FVector& Location)
+{
+	const AGS_IslandState* GS = World ? World->GetGameState<AGS_IslandState>() : nullptr;
+	return GS && GS->bYardFree && IsOnDormIsland(Location);
 }
 
 bool AGM_PrisonIsland::IsOnDormPier(const FVector& Location)
@@ -1072,6 +1080,21 @@ int32 AGM_PrisonIsland::GetRemainingQuota(FName ItemId) const
 	return 0;
 }
 
+bool AGM_PrisonIsland::AdminCompleteQuota()
+{
+	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
+	if (!IslandState || IslandState->CurrentPhase == EDayPhase::Night)
+	{
+		return false;
+	}
+	for (FResourceQuotaEntry& Entry : IslandState->DailyQuotas)
+	{
+		Entry.CurrentAmount = Entry.TargetAmount;
+	}
+	RecountQuota();
+	return true;
+}
+
 void AGM_PrisonIsland::RecountQuota()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
@@ -1340,6 +1363,7 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 		// G-02: the black market comes only on the nights it is one of the boats
 		IslandState->bBlackMarketShipDocked = NewPhase == EDayPhase::Night && IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId());
 		RefreshTraders(NewPhase);
+		IslandState->bYardFree = NewPhase == EDayPhase::Night && IslandState->IsQuotaComplete(); // G-127: the doors and the guard go by it
 		IslandState->OnPhaseChanged.Broadcast(NewPhase);
 
 		if (NewPhase == EDayPhase::Night)

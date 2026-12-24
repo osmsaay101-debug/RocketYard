@@ -116,11 +116,18 @@ public:
 
 	/**
 	 * G-61: a real prisoner's body with something in its hands, as the others see it (for pictures). What: a row of DT_CaveOddities,
-	 * "Ball" (Mesh), "Fish", "Pick", "Axe", "Rod", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
+	 * "Ball" (Mesh), "Weight0".."Weight10" (G-124), "Fish", "Pick", "Axe", "Rod", "None", or "Mesh": Mesh hangs at MeshAt before him as a chair or the hopper does ("Box": carried as any actor is).
 	 * Speed walks him on the spot; Pitch is where he looks. Returns the palms' distance from the thing's middle: left, right (cm, the body's forward/right/up).
 	 */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
 	static TArray<FVector> PoseCarrierForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Look, FName What, UStaticMesh* Mesh, FTransform MeshAt, float Seconds, float Speed = 0.f, float Pitch = 0.f);
+
+	/**
+	 * G-124, pictures in the editor: his own view with a weight of the gym in his hands (Kind 0-10, -1: none) - Charge of a throw, Curl the
+	 * way through a curl - or PunchSeconds after a punch at PunchAt with one fist (0 left, 1 right). Returns where his camera is.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")
+	static FTransform GymOwnViewForTest(ACH_Prisoner* Prisoner, USkeletalMesh* Arms, float Pitch, int32 Kind, float Charge, float Curl, int32 PunchFist = -1, FVector PunchAt = FVector::ZeroVector, float PunchSeconds = 0.f);
 
 	/** G-78: a basket with so much corn in it stands there (for pictures) */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))

@@ -58,7 +58,11 @@ enum class ERYSeatPose : uint8
 	RideFront,
 	RideBack,
 	/** G-109: on a stool of the okey table, both hands at his rack */
-	Okey
+	Okey,
+	/** G-124: hangs from the pull-up bar / leans on the parallel bars / lies under the barbell */
+	GymPullUp,
+	GymDips,
+	GymBench
 };
 
 /** F5-05: the seat a prisoner is attached to (replicated so every machine attaches and poses him the same) */
@@ -460,6 +464,9 @@ protected:
 	void TickSeatLook();
 	FRotator SeatLook = FRotator::ZeroRotator;
 	bool bSeatLook = false;
+	/** G-124: his eyes go up and down with the exercise; what is left of the way there from where they were */
+	FVector GymEyeOff = FVector::ZeroVector;
+	bool bGymEye = false;
 	double NextSeatLook = 0.0;
 	double SeatLookAgain = 0.0;
 

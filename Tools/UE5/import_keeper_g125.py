@@ -2,7 +2,8 @@
 G-125: the canteen keeper: body, pictures, material instance, far versions, clips and the rag he wipes with. Made by Tools/Blender/build_keeper_g125.py.
 Everything lands beside the ship traders in /Game/Art/Characters/G50 and is written over, never deleted: C++ classes load it in their constructors.
 
-  body    SK_Trader_Canteen (skeleton of V3, 4 LODs), T_Trader_Canteen_BC/N/ORM, MI_Trader_Canteen (child of M_Character_G50)
+  body    SK_Trader_Canteen (skeleton of V3, 4 LODs), T_Trader_Canteen_BC/N/ORM, MI_Trader_Canteen
+  look    M_Character_Lamp_G125, parent of MI_Trader_Canteen: M_Character_G50 plus the light of the hut's lamps. selflight= skinlight= shade= try other values
   clips   Anim_Trader_Canteen_Idle, _Wipe, _Serve, _Greet, _Chain, _Shrug
   rag     SM_Trader_Canteen_Rag, and the sockets Rag and Serve of the right hand
   info    sizes for the report
@@ -20,8 +21,12 @@ import import_characters_g50 as G  # noqa: E402
 EAL, D, NAME = unreal.EditorAssetLibrary, G.D, "Trader_Canteen"
 V, R = unreal.Vector, unreal.Rotator
 FPS, FAR = 30.0, 27                        # frame of Serve in which the hand is furthest
+opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 RAG = V(-73.55, -6.20, 97.45)              # under side of the rag in the rest pose, component space (RAG0 and RAG_DROP of the Blender script)
 ITEM = V(0.65, 55.5, 92.0)                  # where the thing he serves stands at FAR, component space: on the counter, in the middle of his hand
+
+
+LOOK = dict(SelfLight=.6, SkinLight=1.4, Shade=.3)   # beside the shelves behind him, by day and in the evening
 
 
 def log(m):
@@ -34,6 +39,63 @@ def load(n):
 
 def body():
     G.do_body([NAME])
+    look()                                 # do_body hangs the instance on the traders' material
+
+
+def look():
+    """The light in the hut is baked and does not reach him: his material brings it along. Custom data 1 of the component: 1 = the lamps are on.
+    A copy of the traders' material, theirs stays as it is."""
+    P, MEL = unreal.MaterialProperty, G.MEL
+    path = D + "/M_Character_Lamp_G125"
+    if not EAL.does_asset_exist(path):
+        EAL.duplicate_asset(D + "/M_Character_G50", path)
+    m = unreal.load_asset(path)
+    if "SelfLight" not in [str(n) for n in MEL.get_scalar_parameter_names(m)]:
+        def node(c, x, y, **kw):
+            e = MEL.create_material_expression(m, getattr(unreal, "MaterialExpression" + c), x, y)
+            for k, v in kw.items():
+                e.set_editor_property(k, v)
+            return e
+        ok = []
+
+        def join(a, pin, b, to):
+            ok.append(MEL.connect_material_expressions(a, pin, b, to))
+            return b
+        att = MEL.get_material_property_input_node(m, P.MP_MATERIAL_ATTRIBUTES)
+        inputs = [e for e in MEL.get_inputs_for_material_expression(m, att) if e]
+        base = next(e for e in inputs if isinstance(e, unreal.MaterialExpressionMultiply))                  # base colour comes first
+        orm = next(e for e in inputs if isinstance(e, unreal.MaterialExpressionTextureSampleParameter2D) and str(e.get_editor_property("parameter_name")) == "ORM")
+        # the bulbs hang over the counter, before him and above his head. Wrapped round him: a room gives light back
+        way = node("Transform", -900, 1750, transform_source_type=unreal.MaterialVectorCoordTransformSource.TRANSFORMSOURCE_LOCAL, transform_type=unreal.MaterialVectorCoordTransform.TRANSFORM_WORLD)
+        join(node("Constant3Vector", -1100, 1750, constant=unreal.LinearColor(0.0, 0.72, 0.69, 1)), "", way, "")
+        code = "float W = saturate(dot(normalize(N), normalize(L)) * 0.5 + 0.5);\nreturn Base * Warm * (SelfLight * On * lerp(1, SkinLight, Skin) * lerp(0.5, 1, AO) * lerp(Shade, 1, W * W));"
+        pins = []
+        for n in ("N", "L", "Base", "Warm", "SelfLight", "On", "SkinLight", "Skin", "AO", "Shade"):
+            pins.append(unreal.CustomInput())
+            pins[-1].set_editor_property("input_name", n)
+        lamp = node("Custom", -300, 1700, code=code, output_type=unreal.CustomMaterialOutputType.CMOT_FLOAT3, description="LampOfTheHut", inputs=pins)
+        number = lambda n, v, y: node("ScalarParameter", -700, y, parameter_name=n, default_value=v)
+        join(node("PixelNormalWS", -700, 1600), "", lamp, "N")
+        join(way, "", lamp, "L")
+        join(base, "", lamp, "Base")
+        join(node("VectorParameter", -700, 1850, parameter_name="LampColour", default_value=unreal.LinearColor(1.0, 0.84, 0.64, 1)), "", lamp, "Warm")
+        join(number("SelfLight", 0.6, 2050), "", lamp, "SelfLight")
+        join(node("ScalarParameter", -700, 2150, parameter_name="LampsOn", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=1), "", lamp, "On")
+        join(number("SkinLight", 1.4, 2250), "", lamp, "SkinLight")
+        join(orm, "A", lamp, "Skin")
+        join(orm, "R", lamp, "AO")
+        join(number("Shade", 0.3, 2350), "", lamp, "Shade")
+        join(lamp, "", att, "EmissiveColor")
+        log("lamp links %s" % ok)
+        MEL.recompile_material(m)
+        EAL.save_loaded_asset(m, only_if_is_dirty=False)
+    mi = load("MI_" + NAME)
+    MEL.set_material_instance_parent(mi, m)
+    for k, v in LOOK.items():
+        MEL.set_material_instance_scalar_parameter_value(mi, k, float(opt.get(k.lower(), v)))
+    MEL.update_material_instance(mi)
+    EAL.save_loaded_asset(mi, only_if_is_dirty=False)
+    log("MI_%s on %s, %s" % (NAME, mi.get_editor_property("parent").get_name(), {k: round(MEL.get_material_instance_scalar_parameter_value(mi, k), 3) for k in LOOK}))
 
 
 def clips():
@@ -128,7 +190,7 @@ def info():
 
 
 if __name__ == "__main__":
-    steps = dict(body=body, clips=clips, rag=rag, info=info)
-    for w in sys.argv[1:] or list(steps):
+    steps = dict(body=body, look=look, clips=clips, rag=rag, info=info)
+    for w in [a for a in sys.argv[1:] if "=" not in a] or list(steps):
         steps[w]()
     log("done")

@@ -2,6 +2,8 @@
 
 #include "Activities/ClubStage.h"
 #include "Activities/DormCanteen.h"
+#include "Activities/GymStation.h"
+#include "Props/GymWeight.h"
 #include "Animation/AnimSequence.h"
 #include "Animation/SeatGrips.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -76,6 +78,9 @@ UABP_Prisoner::UABP_Prisoner()
 	SitRideFront = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_RideFront"), 0.f, -1.f, true);
 	SitRideBack = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_RideBack"), 0.f, -1.f, true);
 	SitOkey = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Okey"), 0.f, -1.f, true); // G-109
+	GymPullUp = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Gym_PullUp")); // G-124
+	GymDips = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Gym_Dips"));
+	GymBench = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Gym_Bench"));
 
 	// G-73
 	PushWalk = RY_PRISONER_CLIP("Anim_Prisoner_V3_Push_Walk");
@@ -92,6 +97,21 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Drink_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Draw");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::WeightHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Gym_DumbbellHold");
+}
+
+void UABP_Prisoner::NativeInitializeAnimation()
+{
+	// G-126: where the lips are depends on the body
+	const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(TryGetPawnOwner());
+	if (const UCOMP_Smoking* Smoking = Prisoner ? Prisoner->GetSmokingComponent() : nullptr)
+	{
+		if (UAnimSequence* Draw = Smoking->DrawClipOf(GetSkelMeshComponent()->GetSkeletalMeshAsset()))
+		{
+			OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = Draw;
+		}
+	}
+	Super::NativeInitializeAnimation();
 }
 
 void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
@@ -111,6 +131,10 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	Out.bGettingUp = Prisoner->IsGettingUp();
 	Out.bHandsUp = Prisoner->IsHandsUp();
 	Out.SeatPose = static_cast<uint8>(Prisoner->GetSeatPose());
+	if (const AGymStation* Gym = AGymStation::SatOn(Prisoner))
+	{
+		Out.SeatScrub = Gym->Phase(); // G-124
+	}
 	Out.AimPitch = FRotator::NormalizeAxis(Prisoner->GetBaseAimRotation().Pitch);
 
 	// G-73: turned further away than this he only happens to stand there
@@ -141,7 +165,11 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 
 	const int32 Slot = Prisoner->GetEquippedToolSlot();
 	const bool bHold = Prisoner->GetCarryComponent()->FillBodyHold(Out); // G-61
-	if (bHold || Prisoner->GetCarriedActor())
+	if (AGymWeight::DumbbellOf(Prisoner)) // G-124
+	{
+		Out.Overlay = ERYAnimOverlay::WeightHold;
+	}
+	else if (bHold || Prisoner->GetCarriedActor())
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
 	}

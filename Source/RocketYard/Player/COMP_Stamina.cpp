@@ -165,6 +165,16 @@ bool UCOMP_Stamina::TryConsumeKick()
 	return true;
 }
 
+bool UCOMP_Stamina::TryExert(float Cost)
+{
+	if (!CanSwing())
+	{
+		return false;
+	}
+	DrainStamina(Cost);
+	return true;
+}
+
 float UCOMP_Stamina::DrainStamina(float Amount)
 {
 	if (Amount <= 0.f || HasInfiniteStamina())

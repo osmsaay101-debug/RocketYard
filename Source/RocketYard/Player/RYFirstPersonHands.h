@@ -81,13 +81,14 @@ public:
 	 *  view (x forward, z up), its origin where the fist closes, its z towards the thumb */
 	void HoldInFist(const FTransform& InView);
 
-	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter */
+	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter.
+	 *  InView: +Z along it, +X its front; the hand turns with it */
 	void HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView);
 
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
-	 *  it never delays or decides anything. */
+	 *  it never delays or decides anything. OnlySide: 0 = the left hand, 1 = the right one; below 0 it takes the free one */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
-	void PlayGesture(ERYHandGesture Gesture, FVector WorldTarget);
+	void PlayGesture(ERYHandGesture Gesture, FVector WorldTarget, int32 OnlySide = -1);
 
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Hands")
 	bool IsGesturing() const { return Hands[0].Gesture != ERYHandGesture::None || Hands[1].Gesture != ERYHandGesture::None; }
@@ -176,6 +177,10 @@ protected:
 	/** Where the right shoulder is while the hand reaches (hand space) */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
 	FVector GestureAnchor = FVector(-22.0, 34.0, -42.0);
+
+	/** The same for a punch: from the shoulder straight behind the fist, or the wrist breaks */
+	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")
+	FVector PunchAnchor = FVector(-44.0, 20.0, -26.0);
 
 	/** How much the fingers of a reaching hand point up */
 	UPROPERTY(EditDefaultsOnly, Category = "Hands|Gesture")

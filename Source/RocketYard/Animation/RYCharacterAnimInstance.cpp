@@ -287,6 +287,9 @@ namespace RYAnim
 		case ERYAnimState::SitRideFront: return TEXT("SitRideFront");
 		case ERYAnimState::SitRideBack: return TEXT("SitRideBack");
 		case ERYAnimState::SitOkey:    return TEXT("SitOkey");
+		case ERYAnimState::GymPullUp:  return TEXT("GymPullUp");
+		case ERYAnimState::GymDips:    return TEXT("GymDips");
+		case ERYAnimState::GymBench:   return TEXT("GymBench");
 		case ERYAnimState::Push:       return TEXT("Push");
 		default:                       return TEXT("?");
 		}
@@ -407,6 +410,9 @@ private:
 		float Slide = 0.f;
 		float Steer = 0.f;
 	} SeatHold;
+	/** G-124: kept while the pose fades out */
+	float SeatScrub = 0.f;
+	static bool IsGym(ERYAnimState State) { return State == ERYAnimState::GymPullUp || State == ERYAnimState::GymDips || State == ERYAnimState::GymBench; }
 
 	void SetState(ERYAnimState State, int32 Act, float InBlendTime);
 	void UpdateStateMachine(float DeltaTime);
@@ -436,6 +442,8 @@ private:
 	static void TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex Bone, const FQuat& TurnCS);
 	void UpdateSeatHold();
 	void ApplySeatHold(FPoseContext& Out) const;
+	/** G-126: the clip has the hand at the lips of a man who stands still: it goes along with the head */
+	void ApplySmokeDraw(FPoseContext& Out) const;
 };
 
 struct FRYCharacterAnimProxy : public FAnimInstanceProxy
@@ -719,7 +727,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 
 	// F5-05: seated (attached to a seat, no walking)
 	{
-		const ERYAnimState SitState = In.SeatPose == 13 ? ERYAnimState::SitOkey : In.SeatPose == 12 ? ERYAnimState::SitRideBack : In.SeatPose == 11 ? ERYAnimState::SitRideFront : In.SeatPose == 10 ? ERYAnimState::SitDrive : In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
+		const ERYAnimState SitState = In.SeatPose == 16 ? ERYAnimState::GymBench : In.SeatPose == 15 ? ERYAnimState::GymDips : In.SeatPose == 14 ? ERYAnimState::GymPullUp : In.SeatPose == 13 ? ERYAnimState::SitOkey : In.SeatPose == 12 ? ERYAnimState::SitRideBack : In.SeatPose == 11 ? ERYAnimState::SitRideFront : In.SeatPose == 10 ? ERYAnimState::SitDrive : In.SeatPose == 9 ? ERYAnimState::SitBar : In.SeatPose == 8 ? ERYAnimState::SitSofa : In.SeatPose == 7 ? ERYAnimState::SitCards : In.SeatPose == 6 ? ERYAnimState::LieBed : In.SeatPose == 5 ? ERYAnimState::SitToilet : In.SeatPose == 3 ? ERYAnimState::SitStool : In.SeatPose == 2 ? ERYAnimState::SitBoat : ERYAnimState::SitRocket;
 		if (In.SeatPose != 0 && In.SeatPose != 4 && Has(SitState)) // 4 = stands on a step (G-45)
 		{
 			if (Current != SitState)
@@ -732,7 +740,7 @@ void FAnimNode_RYCharacter::UpdateStateMachine(float DeltaTime)
 			|| Current == ERYAnimState::SitToilet || Current == ERYAnimState::LieBed || Current == ERYAnimState::SitCards
 			|| Current == ERYAnimState::SitSofa || Current == ERYAnimState::SitBar
 			|| Current == ERYAnimState::SitDrive || Current == ERYAnimState::SitRideFront || Current == ERYAnimState::SitRideBack
-			|| Current == ERYAnimState::SitOkey)
+			|| Current == ERYAnimState::SitOkey || IsGym(Current))
 		{
 			SetState(ERYAnimState::Locomotion, INDEX_NONE, 0.3f);
 			return;
@@ -1168,7 +1176,8 @@ void FAnimNode_RYCharacter::EvaluateLayer(const FLayer& Layer, FPoseContext& Out
 		EvaluateLocomotion(Out);
 		return;
 	}
-	RYAnim::SampleClip(Clip->Anim, Clip->TimeAt(Layer.Time), Clip->bLoop || Clip->bPingPong, Out);
+	const float Time = IsGym(Layer.State) ? FMath::Lerp(Clip->GetStart(), Clip->GetEnd(), SeatScrub) : Clip->TimeAt(Layer.Time);
+	RYAnim::SampleClip(Clip->Anim, Time, Clip->bLoop || Clip->bPingPong, Out);
 }
 
 void FAnimNode_RYCharacter::ApplyHipYaw(FPoseContext& Out) const
@@ -1686,6 +1695,10 @@ void FAnimNode_RYCharacter::TurnBone(FCompactPose& Pose, FCompactPoseBoneIndex B
 void FAnimNode_RYCharacter::UpdateSeatHold()
 {
 	const FRYAnimInputs& In = Proxy->Inputs;
+	if (In.SeatPose >= 14)
+	{
+		SeatScrub = FMath::Clamp(In.SeatScrub, 0.f, 1.f);
+	}
 	if (!In.bGrip[0] && !In.bGrip[1])
 	{
 		return; // on his way out: the last ones stay until the pose has faded
@@ -1706,7 +1719,7 @@ void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 	const float Drives = LayerWeight(ERYAnimState::SitDrive);
 	const float Beside = LayerWeight(ERYAnimState::SitRideFront);
 	// Any other gesture of the arms takes them off
-	const float Weight = (Drives + Beside + LayerWeight(ERYAnimState::SitRideBack)) * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	const float Weight = (Drives + Beside + LayerWeight(ERYAnimState::SitRideBack) + LayerWeight(ERYAnimState::GymPullUp) + LayerWeight(ERYAnimState::GymDips) + LayerWeight(ERYAnimState::GymBench)) * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
 	if (Weight <= 0.001f || !Config.bFist || !HandIndex[0].IsValid() || !HandIndex[1].IsValid() || !ElbowIndex[0].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[0].IsValid() || !ArmIndex[1].IsValid())
 	{
 		return;
@@ -1792,6 +1805,25 @@ void FAnimNode_RYCharacter::ApplySeatHold(FPoseContext& Out) const
 	}
 }
 
+void FAnimNode_RYCharacter::ApplySmokeDraw(FPoseContext& Out) const
+{
+	constexpr int32 Draw = static_cast<int32>(ERYAnimOverlay::SmokeDraw);
+	const UAnimSequence* Anim = Proxy->Config.Overlays[Draw];
+	const float Weight = OverlayWeights[Draw] * (1.f - FMath::Clamp(UpperSlotWeight, 0.f, 1.f));
+	if (Weight <= 0.001f || !Anim || AimIndices.Num() != Proxy->Config.AimBones.Num() || !HandIndex[1].IsValid() || !ElbowIndex[1].IsValid() || !ArmIndex[1].IsValid())
+	{
+		return;
+	}
+	const FCompactPoseBoneIndex Head = AimIndices.Last();
+	FPoseContext Clip(Out);
+	RYAnim::SampleClip(Anim, FMath::Fmod(OverlayTime, FMath::Max(0.01f, Anim->GetPlayLength())), true, Clip);
+	const FTransform InHead = RYAnim::ComponentSpace(Clip.Pose, HandIndex[1]).GetRelativeTransform(RYAnim::ComponentSpace(Clip.Pose, Head));
+	const FTransform Wanted = InHead * RYAnim::ComponentSpace(Out.Pose, Head);
+	const FTransform Hand = RYAnim::ComponentSpace(Out.Pose, HandIndex[1]);
+	const float A = FMath::SmoothStep(0.f, 1.f, Weight);
+	PutHand(Out, 1, FMath::Lerp(Hand.GetLocation(), Wanted.GetLocation(), static_cast<double>(A)), FQuat::Slerp(Hand.GetRotation(), Wanted.GetRotation(), A), false);
+}
+
 void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 {
 	if (Layers.Num() == 0)
@@ -1827,6 +1859,7 @@ void FAnimNode_RYCharacter::Evaluate_AnyThread(FPoseContext& Output)
 	ApplyToolPlace(Output);
 	ApplyPushHands(Output, PushHands);
 	ApplySeatHold(Output);
+	ApplySmokeDraw(Output);
 	KeepHandsAboveGround(Output);
 }
 
@@ -1847,6 +1880,7 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = TEXT("RightShoulder");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SmokeHold)] = TEXT("RightShoulder"); // G-126
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = TEXT("RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::WeightHold)] = TEXT("RightShoulder");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };
@@ -1931,6 +1965,9 @@ void URYCharacterAnimInstance::NativeInitializeAnimation()
 	SetClip(ERYAnimState::SitRideFront, SitRideFront);
 	SetClip(ERYAnimState::SitRideBack, SitRideBack);
 	SetClip(ERYAnimState::SitOkey, SitOkey);
+	SetClip(ERYAnimState::GymPullUp, GymPullUp);
+	SetClip(ERYAnimState::GymDips, GymDips);
+	SetClip(ERYAnimState::GymBench, GymBench);
 	if (const USkeletalMesh* Body = SitDrive.Anim ? GetSkelMeshComponent()->GetSkeletalMeshAsset() : nullptr)
 	{
 		Config.bFist = FRYHandRig::BodyGrip(Body, Config.Fist[0], FRYHandRig::Left) && FRYHandRig::BodyGrip(Body, Config.Fist[1], FRYHandRig::Right);

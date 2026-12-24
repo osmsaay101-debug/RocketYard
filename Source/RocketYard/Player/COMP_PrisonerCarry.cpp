@@ -21,6 +21,7 @@
 #include "Escape/RocketChair.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Net/UnrealNetwork.h"
+#include "Props/GymWeight.h"
 #include "Props/SportsBall.h"
 #include "Tactile/RYTactileComponent.h"
 #include "WorkStations/BrakeCart.h"
@@ -319,6 +320,11 @@ void UCOMP_PrisonerCarry::DropThing()
 		Ball->DropFrom(P);
 		return;
 	}
+	if (AGymWeight* Weight = Cast<AGymWeight>(Thing))
+	{
+		Weight->DropFrom(P); // G-124
+		return;
+	}
 	// Anything else that is tagged as carryable: out of the hands, then its underside onto the ground
 	Server_DropCarriedActor_Implementation();
 	FVector Ground;
@@ -438,7 +444,7 @@ bool UCOMP_PrisonerCarry::FillBodyHold(FRYAnimInputs& Out) const
 void UCOMP_PrisonerCarry::RefreshCarryPoint()
 {
 	const AActor* Thing = CarriedActor.Get();
-	const bool bFollows = Thing && !Thing->IsA<ASportsBall>() && !Thing->IsA<ACaveOddity>() && !Thing->IsA<ARocketChair>() && !Thing->IsA<ACaveHopper>();
+	const bool bFollows = Thing && !Thing->IsA<ASportsBall>() && !Thing->IsA<ACaveOddity>() && !Thing->IsA<ARocketChair>() && !Thing->IsA<ACaveHopper>() && !Thing->IsA<AGymWeight>();
 	SetComponentTickEnabled(bFollows);
 	if (!bFollows && bCarryPointMoved)
 	{
