@@ -158,7 +158,9 @@ void ADormCanteen::FillShelf()
 		const FRYCanteenRow* Row = RowOf(i);
 		Products[i]->SetStaticMesh(Row ? Row->Mesh.Get() : nullptr);
 		Products[i]->SetRelativeLocation(Row ? Row->Place : FVector::ZeroVector);
+		Products[i]->SetCustomPrimitiveDataFloat(1, 1.f); // M_Canteen_Lit: under the bulb of the hut, so it is seen at night too
 	}
+	Stock->SetCustomPrimitiveDataFloat(1, 1.f);
 }
 
 const FRYCanteenRow* ADormCanteen::RowOf(int32 Product) const
@@ -504,7 +506,7 @@ void ADormCanteen::UpdateShelf(float DeltaSeconds)
 		{
 			Lifted[i] = FMath::FInterpConstantTo(Lifted[i], Wanted, DeltaSeconds, 7.f);
 			Products[i]->SetRelativeLocation(Row->Place + Lift * FMath::SmoothStep(0.f, 1.f, Lifted[i]));
-			Products[i]->SetCustomPrimitiveDataFloat(0, Lifted[i]); // the bright rim in M_Canteen_Goods
+			Products[i]->SetCustomPrimitiveDataFloat(0, Lifted[i]); // the bright rim in M_Canteen_Lit
 		}
 	}
 }
