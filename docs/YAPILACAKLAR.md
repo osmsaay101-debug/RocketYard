@@ -3635,16 +3635,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Tekerlek pişti ve batakta karttan karta, okeyde taştan taşa geçsin; ihalede sayıyı değiştirsin.
     3. Masadayken kota, saat, araç çubuğu ve enerji halkası gizlensin; parayla oynanan masalarda yalnız para kalsın. Bildirimler görünmeye devam etsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: kod hazır, ada açılışta çökmüyor; imlecin hızı, tekerlek ve gizlenen arayüz açık oyunda denenmedi, kullanıcı oyunda görecek. Hız `PointerSpeed` ile ayarlanır (2,5 idi, 1,0 oldu).
 
 - [ ] **G-140** Pişti yapınca "şaaak" sesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Tools/Audio/make_card_sounds_g08.py`, `Content/Audio/Cards`, `Activities/PistiTable.cpp`
   - **Sorun:** (2026-12-25, kullanıcı) "pişti yapınca şaaaak etsin o ses". Şimdiki ses kısık ve kısa kalıyor.
   - **Yapılacak:** Pişti kartı masaya çarpınca yüksek, dolgun bir şaplak sesi çıksın.
   - **Bitti sayılır:**
-    - [ ] Yeni ses eskisinden belirgin yüksek (ölçüldü) ve oyuna bağlı.
+    - [x] Yeni ses eskisinden belirgin yüksek (ölçüldü) ve oyuna bağlı.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: ses ölçüldü (ilk 0,1 sn eskisinden 5 dB, 1,5–5 kHz bandı 12 dB yüksek) ama kulakla dinlenmedi; kullanıcı oyunda dinleyecek.
 
 - [ ] **G-141** Gömmeli batak ve gömme sesi — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-139-masa-oyunlari
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Activities/BatakRules.*`, `Activities/PistiTable.*`, `Content/Audio/Cards`
@@ -3654,10 +3656,11 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kuralları sunucu işletsin; ortadaki ve gömülen kartların yüzü kimseye gitmesin (yalnız ihaleyi alana kendi eli gider). Süresi dolanın yerine sunucu gömsün.
     3. Her gömülen kartta gömme sesi çıksın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Ortadaki ve gömülen kartlar başka oyuncunun makinesine gitmiyor (kodda).
-    - [ ] Motor resminde 20 kartlık el ve gömülen kartlar okunuyor.
+    - [x] Derleme geçiyor.
+    - [x] Ortadaki ve gömülen kartlar başka oyuncunun makinesine gitmiyor (kodda).
+    - [x] Motor resminde 20 kartlık el ve gömülen kartlar okunuyor.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: açık oyunda denenmedi (host ve misafir), kullanıcı deneyecek. Kurallar (batak.gg): önce koz, sonra ortadaki 4 kart; gömülen kartlar el sayılmaz; 3 kişide ihale 8'den başlar, 2 elden az alan ihale kadar eksi yazar. 4 kişilik ve eşli hâlin kuralı kaynakta yok, 12'şer kartla uyarlandı.
 
 - [ ] **G-142** Masada sigara içilsin, eller görünmesin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-142-masada-sigara
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Player/COMP_Smoking.*`, `Activities/SeatedGameTable.*`, `Animation/RYCharacterAnimInstance.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/CH_Prisoner_Input.cpp`
