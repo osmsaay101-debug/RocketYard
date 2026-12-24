@@ -1,10 +1,11 @@
 """
 G-115: the dorm's canteen, where the kitchen was. The game mode spawns it (ADormCanteen::Spot), it is not in the map.
 
-  import          textures, materials and meshes from SourceArt/Art/DormIsland/Canteen (made by Tools/Blender/build_dorm_canteen_g115.py)
+  import          (only=SM_DormCanteen: the hut and its textures) textures, materials and meshes from SourceArt/Art/DormIsland/Canteen (made by Tools/Blender/build_dorm_canteen_g115.py)
   table           DT_Canteen from Content/Data/DT_Canteen.csv; needs the compiled RYCanteenRow, and the meshes for its Mesh columns
   map             takes the kitchen and its two lights out of the map and the plants out from under the hut, then saves the map
-  look out=C:/..  the same without saving, the ground under the hut, and pictures (night=1: in the dark)
+  look out=C:/..  the same without saving, the ground under the hut, and pictures by day and by night
+  shine           only sets how bright the inside and the goods are (inside=, self=)
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -AllowCommandletRendering -script="Tools/UE5/place_dorm_canteen_g115.py import table"
 """
@@ -23,8 +24,9 @@ EAL, MEL = unreal.EditorAssetLibrary, unreal.MaterialEditingLibrary
 opt = dict(a.split("=", 1) for a in sys.argv[1:] if "=" in a)
 DEST = "/Game/Art/DormIsland/Canteen"
 CSV = g36.ROOT + "Content/Data/DT_Canteen.csv"
-SPOT = tuple(float(x) for x in opt.get("spot", "10640,-17400,446").split(","))      # ADormCanteen::Spot
+SPOT = tuple(float(x) for x in opt.get("spot", "10640,-17400,441").split(","))      # ADormCanteen::Spot
 FLOOR = (-115, 225, 205)                                                           # back, front and half the width of what stands on the ground, cm
+INSIDE, SELF = float(opt.get("inside", 0.65)), float(opt.get("self", 0.34))                # how much of its colour the inside and the goods send out themselves
 KITCHEN = ("G27_Light_KitchenBulb", "G27_Light_GrillCoals")
 GOODS = ("Samsun", "Maltepe", "RoketGold", "Mentol", "Kola", "Gazoz", "Enerji", "Rulo", "Cigarette")
 
@@ -46,14 +48,10 @@ class InPlace:
 
 
 # -- assets ----------------------------------------------------------------------------------------------------------
-def do_import():
-    g36.EAL = InPlace()
-    tex = {n: {k: g36.texture("T_%s_%s" % (n, k)) for k in ("BC", "N", "ORM")} for n in ("Canteen", "CanteenGoods")}
-
+def materials(t):
     # what is lit by the bulb behind the window; no light in the level does it. Custom data of the primitive: 0 = how far the product is
     # lifted (somebody points at it), 1 = it is on the shelf
     g = g36.Graph("M_Canteen_Lit")
-    t = tex["CanteenGoods"]
     bc, n, orm = g.tex("BC", t["BC"], "COLOR"), g.tex("N", t["N"], "NORMAL"), g.tex("ORM", t["ORM"], "MASKS")
     lifted = g.node("ScalarParameter", parameter_name="Lifted", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=0)
     shelf = g.node("ScalarParameter", parameter_name="OnShelf", default_value=0.0, use_custom_primitive_data=True, primitive_data_index=1)
@@ -69,7 +67,7 @@ def do_import():
     g.out(orm, "ROUGHNESS", "G")
     g.out(orm, "METALLIC", "B")
     g.out(g.node("Add", ("A", g.node("Multiply", ("A", mul(bc, warm, "RGB"), ""), ("B", light, "")), ""), ("B", rim, "")), "EMISSIVE_COLOR")
-    lit = g.save()
+    g.save()
 
     g = g36.Graph("M_Canteen_Glow")
     c = g.node("VectorParameter", parameter_name="Colour", default_value=unreal.LinearColor(1.0, 0.50, 0.13, 1.0))
@@ -77,10 +75,31 @@ def do_import():
     g.out(g.node("Constant", r=0.5), "ROUGHNESS")
     g.out(g.node("Multiply", ("A", c, ""), ("B", g.node("ScalarParameter", parameter_name="Glow", default_value=float(opt.get("glow", 1.8))), "")), "EMISSIVE_COLOR")
     g.save()
+
+
+def do_import():
+    g36.EAL = InPlace()
+    hut = opt.get("only") == "SM_DormCanteen"                                      # only the hut was made again: the goods stay as they are
+    tex = {n: {k: unreal.load_asset("%s/T_%s_%s" % (DEST, n, k)) if hut and n != "Canteen" else g36.texture("T_%s_%s" % (n, k)) for k in ("BC", "N", "ORM")} for n in ("Canteen", "CanteenGoods")}
+
+    # The class holds the meshes and they hold their materials: emptying a material that is there stops the editor. To make them anew
+    # delete the two M_Canteen_*.uasset files first.
+    if not EAL.does_asset_exist(DEST + "/M_Canteen_Lit"):
+        materials(tex["CanteenGoods"])
+    lit = unreal.load_asset(DEST + "/M_Canteen_Lit")
     g36.instance("MI_Canteen", unreal.load_asset(g36.DORM + "M_Dorm_Baked"), tex["Canteen"])
-    g36.instance("MI_Canteen_Inside", lit, tex["Canteen"], {"Always": 1.0, "SelfLight": float(opt.get("inside", 0.10))})
-    g36.instance("MI_Canteen_Goods", lit, tex["CanteenGoods"], {"SelfLight": float(opt.get("self", 0.16))})
+    g36.instance("MI_Canteen_Inside", lit, tex["Canteen"], {"Always": 1.0, "SelfLight": INSIDE})
+    g36.instance("MI_Canteen_Goods", lit, tex["CanteenGoods"], {"SelfLight": SELF})
     g36.do_import(opt["only"].split(",") if opt.get("only") else list(g36.MESHES))
+
+
+def shine(save):
+    for name, v in (("MI_Canteen_Inside", INSIDE), ("MI_Canteen_Goods", SELF)):
+        mi = unreal.load_asset(DEST + "/" + name)
+        MEL.set_material_instance_scalar_parameter_value(mi, "SelfLight", v)
+        MEL.update_material_instance(mi)
+        if save:
+            say("%s SelfLight %.2f, saved %s" % (name, v, EAL.save_loaded_asset(mi, False)))
 
 
 def do_table():
@@ -177,14 +196,12 @@ def look(world, out):
         p, q = hut.get_actor_bounds(True)
         if a != hut and max(e.x, e.y) < 1500 and e.x > 0 and all(abs(getattr(o, k) - getattr(p, k)) < getattr(e, k) + getattr(q, k) for k in "xyz"):
             say("the hut's box touches the box of %s" % a.get_actor_label())
-    if opt.get("night"):
-        for a in A.get_all_level_actors():
-            if isinstance(a, unreal.DirectionalLight):                             # as IslandAtmosphereController has it at night
-                moon = a.actor_has_tag("MoonLight")
-                a.light_component.set_intensity(1.55 if moon else 0.0)
-                a.set_actor_rotation(R(pitch=-44, yaw=130) if moon else R(pitch=16, yaw=25), False)
-            if isinstance(a, unreal.SkyLight):
-                a.light_component.set_intensity(0.26)
+    shine(False)
+    fill = A.spawn_actor_from_class(unreal.DirectionalLight, V(*SPOT), R(pitch=-25, yaw=165))    # without a window the sky hardly lights anything; only for the pictures
+    fill.set_actor_label("OnlyForThePictures")
+    fill.light_component.set_mobility(unreal.ComponentMobility.MOVABLE)
+    fill.light_component.set_cast_shadows(False)
+    fill.light_component.set_editor_property("atmosphere_sun_light", False)
     cap = A.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0))
     c = cap.capture_component2d
     c.capture_source, c.capture_every_frame, c.capture_on_movement = unreal.SceneCaptureSource.SCS_FINAL_COLOR_LDR, False, False
@@ -193,13 +210,23 @@ def look(world, out):
     c.texture_target = rt
     x, y, z = SPOT
     eye = z + 172
-    shots = (("customer", (x + 178, y + 6, eye), (x + 60, y, z + 145), 90), ("front", (x + 420, y - 150, eye), (x + 60, y, z + 165), 80), ("goods", (x + 150, y + 30, eye - 12), (x + 60, y + 15, z + 140), 60),
-             ("yard", (x + 1500, y + 620, eye + 15), (x, y, z + 150), 75), ("side", (x + 260, y + 520, eye), (x + 20, y, z + 120), 75), ("back", (x - 480, y - 420, eye + 30), (x, y, z + 120), 75),
+    shots = (("whole", (x + 760, y - 330, eye), (x + 60, y, z + 165), 60), ("customer", (x + 178, y + 6, eye), (x + 60, y, z + 145), 90), ("front", (x + 420, y - 150, eye), (x + 60, y, z + 165), 80), ("goods", (x + 150, y + 30, eye - 12), (x + 60, y + 15, z + 140), 60),
+             ("yard", (x + 640, y + 1500, eye + 15), (x, y, z + 150), 75), ("side", (x + 260, y + 520, eye), (x + 20, y, z + 120), 75), ("back", (x - 480, y - 420, eye + 30), (x, y, z + 120), 75),
              ("step", (x + 420, y + 260, z + 90), (x + 160, y, z + 20), 65), ("top", (x + 60, y + 250, z + 2300), (x + 61, y + 250, 0), 75), ("old_kitchen", (x + 420, y + 100, eye + 60), (x - 60, y + 800, z), 90))
     only = opt.get("shots", "").split(",") if opt.get("shots") else None
-    for name, at, to, fov in shots:
+    for name, at, to, fov, night in [s + (n,) for n in (False, True) for s in shots]:
         if only and name not in only:
             continue
+        for a in A.get_all_level_actors():                                         # as IslandAtmosphereController has them in the morning and at night
+            if a == fill:
+                a.light_component.set_intensity(0.0 if night else float(opt.get("fill", 1.1)))
+            elif isinstance(a, unreal.DirectionalLight):
+                moon = a.actor_has_tag("MoonLight")
+                a.light_component.set_intensity((1.55 if moon else 0.0) if night else (0.0 if moon else 3.8))
+                a.set_actor_rotation((R(pitch=-44, yaw=130) if moon else R(pitch=16, yaw=25)) if night else R(pitch=-40, yaw=-100), False)
+            if isinstance(a, unreal.SkyLight):
+                a.light_component.set_intensity(0.26 if night else 0.9)
+                a.light_component.recapture_sky()
         cap.set_actor_location_and_rotation(V(*at), M.find_look_at_rotation(V(*at), V(*to)), False, False)
         c.fov_angle = fov
         for _ in range(6):
@@ -207,7 +234,7 @@ def look(world, out):
         unreal.AutomationLibrary.finish_loading_before_screenshot()
         for _ in range(8):
             c.capture_scene()
-        name += "_night" if opt.get("night") else ""
+        name += "_night" if night else ""
         RL.export_render_target(world, rt, out, name + ".png")
         say("picture " + name)
     ground(world, "under the hut", -105, 100, 150, [hut])                          # the world answers traces only after it has been drawn
@@ -216,6 +243,8 @@ def look(world, out):
 
 def main():
     modes = sys.argv[1:]
+    if "shine" in modes:
+        return shine(True)
     if "import" in modes or "table" in modes:
         for mode, work in (("import", do_import), ("table", do_table)):
             if mode in modes:
