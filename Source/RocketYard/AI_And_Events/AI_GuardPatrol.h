@@ -7,6 +7,7 @@
 #include "AI_GuardPatrol.generated.h"
 
 class ACH_Prisoner;
+class ADormBridgeGate;
 class UAnimSequence;
 class UStaticMeshComponent;
 class UPointLightComponent;
@@ -37,6 +38,7 @@ enum class EGuardPost : uint8
 /**
  * Day: patrol, and pat down prisoners with high suspicion. Evening: man the checkpoints and send everyone to the dorm.
  * Night: curfew patrol with a lamp. Runners and attackers are chased and tased; whoever is caught red-handed goes to solitary.
+ * G-127: the dorm's guard keeps watch in the yard only on a night after a missed quota; on the others he spends it across the bridge.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AAI_GuardPatrol : public ACharacter, public IInteractableInterface
@@ -57,14 +59,24 @@ public:
 
 	static AAI_GuardPatrol* FindNearest(const UWorld* World, const FVector& Location, float MaxDistance);
 
+	/** G-127: the guard of the dorm and its yard (one, whatever the map holds) */
+	static AAI_GuardPatrol* FindDormGuard(const UWorld* World);
+
 	UPROPERTY(ReplicatedUsing = OnRep_IsAlerted, BlueprintReadOnly, Category = "RocketYard|Guard")
 	bool bIsAlerted = false;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float SightConeHalfAngleDegrees = 35.f;
+	float SightConeHalfAngleDegrees = 55.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
-	float SightDistance = 1200.f;
+	float SightDistance = 1400.f;
+
+	/** G-130: wider peripheral vision angle used at close range so prisoners can't slip right beside the guard. */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float PeripheralConeHalfAngleDegrees = 75.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
+	float PeripheralSightDistance = 550.f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Guard")
 	TArray<FVector> PatrolWaypoints;
@@ -205,6 +217,13 @@ private:
 	FVector MoveGoal = FVector::ZeroVector;
 	float BestGoalDistance = 0.f;
 	float NoProgressTimer = 0.f;
+	FVector WayGoal = FVector::ZeroVector;
+	FVector WayNext = FVector::ZeroVector;
+	float WayTimer = 0.f;
+
+	// G-127: through the bridge gate at night
+	bool bInGate = false;
+	float GateTimer = 0.f;
 
 	EDayPhase GetPhase() const;
 	void TickChase(float DeltaSeconds);
@@ -220,6 +239,18 @@ private:
 	bool WalkTo(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
 	void FaceTowards(const FVector& Location, float DeltaSeconds);
 	void HoldPost(const FVector& Spot, const FVector& LookAt, float DeltaSeconds);
+
+	/** G-127: at night nobody is troubled here: the cells, the pier, and the whole yard when it is free */
+	bool IsLeftAlone(const FVector& Where) const;
+	/** G-127: the locked bridge gate stands between him and this place */
+	bool IsShutOff(const FVector& Where) const;
+	/** G-127: the dorm's guard on the wrong side of the bridge gate walks there and lets himself through. True while he is at it */
+	bool TickGate(float DeltaSeconds);
+	/** G-127: like WalkTo, around the dorm building and whatever stands in its yard */
+	bool WalkAround(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
+	FVector FindNextOnWay(const FVector& From, const FVector& Goal) const;
+	bool IsWatched(const FVector& Where) const;
+	void Reappear(const FVector& Where);
 	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message, ENotifySeverity Severity = ENotifySeverity::Info);
 
 	void RefreshTaserVisuals();
@@ -230,6 +261,9 @@ private:
 
 	int32 CurrentWaypointIndex = 0;
 	float WaypointPauseTimer = 0.f;
+	/** G-130: yaw anchor and elapsed time for gentle look-around sweep during patrol pauses. */
+	float PauseLookBaseYaw = 0.f;
+	float PauseLookElapsed = 0.f;
 	float ChaseGiveUpTimer = 0.f;
 	float TaseCooldownTimer = 0.f;
 	float TaserFlashTimer = 0.f;

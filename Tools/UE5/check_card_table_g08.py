@@ -1,4 +1,4 @@
-"""G-08: does the card table fit into cell 3? Loads the island, puts the real table where the game puts it (nothing is saved) and checks
+"""G-128: the tables stand in the yard now, use picture_yard_tables_g128.py. G-08: does the card table fit into cell 3? Loads the island, puts the real table where the game puts it (nothing is saved) and checks
 for every stool: the seat is free, the way there is free, and where APistiTable::StandUp would put a player who gets up.
 
 UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -nullrhi -script="Tools/UE5/check_card_table_g08.py"
