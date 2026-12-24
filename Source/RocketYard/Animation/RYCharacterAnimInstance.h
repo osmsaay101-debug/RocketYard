@@ -180,6 +180,9 @@ enum class ERYAnimOverlay : uint8
 	DrinkHold,
 	/** G-126: a cigarette beside the hip; Draw, at the mouth, lies over Hold */
 	SmokeHold,
+	/** G-142, instead of Hold at a game table: the arm on the table (at the card table it would be in the lap), and only the fingers over it */
+	SmokeArm,
+	SmokeTable,
 	SmokeDraw,
 	/** G-124: a dumbbell beside the thigh */
 	WeightHold,
