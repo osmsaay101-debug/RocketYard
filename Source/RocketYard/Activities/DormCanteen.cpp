@@ -1,13 +1,19 @@
 #include "Activities/DormCanteen.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
+#include "Animation/ABP_ClubPerformer.h"
 #include "Animation/AnimSequence.h"
+#include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
+#include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYUseKeys.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
 #include "Kismet/GameplayStatics.h"
 #include "Misc/PackageName.h"
 #include "Net/UnrealNetwork.h"
@@ -16,8 +22,10 @@
 #include "Player/COMP_PrisonerInteraction.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Smoking.h"
 #include "Player/COMP_Stamina.h"
 #include "Player/RYFirstPersonHands.h"
+#include "Player/RYHandRig.h"
 #include "Sound/SoundAttenuation.h"
 #include "Sound/SoundBase.h"
 #include "Tactile/RYTactileComponent.h"
@@ -29,9 +37,17 @@ namespace CanteenLocal
 	/** Every canteen of every world in this process: one per match */
 	TArray<TWeakObjectPtr<ADormCanteen>> All;
 
-	/** The window behind the counter, as built by Tools/Blender/build_dorm_canteen_g115.py (cm) */
-	const FVector WindowMiddle(64.0, 0.0, 152.0);
-	const FVector WindowHalf(30.0, 112.0, 50.0);
+	/** The opening over the counter with everything that is for sale, as built by Tools/Blender/build_dorm_canteen_g125.py (cm) */
+	const FVector WindowMiddle(66.0, 0.0, 155.0);
+	const FVector WindowHalf(30.0, 123.0, 50.0);
+	/** The upper edge of the shutter when it is down, and how far it goes up */
+	const FVector ShutterPlace(56.0, 0.0, 206.0);
+	constexpr float ShutterWay = 104.f;
+	const FVector ChainPlace(42.0, 104.0, 206.0);
+	/** Where the keeper stands: at the counter, at the chain */
+	const FVector AtCounter(4.0, 0.0, 12.0);
+	const FVector AtChainSpot(8.0, 88.0, 12.0);
+	const FName HandBone(TEXT("RightHand"));
 	/** Half as high as the products are */
 	constexpr double HalfProduct = 6.5;
 
@@ -72,13 +88,39 @@ ADormCanteen::ADormCanteen()
 		return C;
 	};
 	Hut = Part(TEXT("Hut"));
-	Hut->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/Canteen/SM_DormCanteen.SM_DormCanteen")));
+	Hut->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/Canteen/SM_Kantin_Hut.SM_Kantin_Hut")));
 	Hut->SetCollisionProfileName(TEXT("BlockAll"));
 	Hut->SetCanEverAffectNavigation(true);
 	Stock = Part(TEXT("Stock"));
-	Stock->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/Canteen/SM_DormCanteen_Stock.SM_DormCanteen_Stock")));
+	Stock->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/Canteen/SM_Kantin_Goods.SM_Kantin_Goods")));
 	Stock->SetCastShadow(false);
 	Stock->SetCullDistance(3500.f);
+	Shutter = Part(TEXT("Shutter"));
+	Shutter->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/Canteen/SM_Kantin_Shutter.SM_Kantin_Shutter")));
+	Chain = Part(TEXT("Chain"));
+	Chain->SetStaticMesh(CanteenLocal::Load<UStaticMesh>(TEXT("/Game/Art/DormIsland/Canteen/SM_Kantin_Chain.SM_Kantin_Chain")));
+	Chain->SetRelativeLocation(CanteenLocal::ChainPlace);
+	Chain->SetCastShadow(false);
+	Chain->SetCullDistance(2500.f);
+
+	Keeper = CreateDefaultSubobject<USkeletalMeshComponent>(TEXT("Keeper"));
+	Keeper->SetupAttachment(Root);
+	Keeper->SetRelativeLocationAndRotation(CanteenLocal::AtCounter, FRotator(0.f, -90.f, 0.f)); // the bodies look along +Y
+	Keeper->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Keeper->SetCanEverAffectNavigation(false);
+	Keeper->SetSkeletalMesh(CanteenLocal::Load<USkeletalMesh>(TEXT("/Game/Art/Characters/G50/SK_Trader_Canteen.SK_Trader_Canteen")));
+	Keeper->SetAnimInstanceClass(UABP_ClubPerformer::StaticClass());
+	Keeper->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
+	Keeper->bEnableUpdateRateOptimizations = true;
+	Keeper->SetCullDistance(6000.f);
+	Served = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Served"));
+	Served->SetupAttachment(Keeper, CanteenLocal::HandBone);
+	Served->SetUsingAbsoluteScale(true); // the bones have a scale of 100
+	Served->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	Served->SetCanEverAffectNavigation(false);
+	Served->SetCastShadow(false);
+	Served->SetVisibility(false);
+	Served->SetCullDistance(2500.f);
 	for (int32 i = 0; i < MaxProducts; ++i)
 	{
 		Products.Add(Part(*FString::Printf(TEXT("Product_%d"), i)));
@@ -100,6 +142,23 @@ ADormCanteen::ADormCanteen()
 
 	Table = CanteenLocal::Load<UDataTable>(TEXT("/Game/Data/DT_Canteen.DT_Canteen"));
 	MouthClip = CanteenLocal::Load<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Drink.Anim_Prisoner_V3_Drink"));
+	#define RY_KEEPER_CLIP(Name) CanteenLocal::Load<UAnimSequence>(TEXT("/Game/Art/Characters/G50/Anim_Trader_Canteen_" Name ".Anim_Trader_Canteen_" Name))
+	KeeperIdle = RY_KEEPER_CLIP("Idle");
+	KeeperWipe = RY_KEEPER_CLIP("Wipe");
+	KeeperServe = RY_KEEPER_CLIP("Serve");
+	KeeperGreet = RY_KEEPER_CLIP("Greet");
+	KeeperShrug = RY_KEEPER_CLIP("Shrug");
+	KeeperChain = RY_KEEPER_CLIP("Chain");
+	#undef RY_KEEPER_CLIP
+	KeeperWalk = CanteenLocal::Load<UAnimSequence>(TEXT("/Game/Art/Characters/Rigged/Anim_Prisoner_V3_Walk.Anim_Prisoner_V3_Walk"));
+	#define RY_CANTEEN_SOUND(Name) CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Canteen/" Name "." Name))
+	ShutterLoop = RY_CANTEEN_SOUND("SFX_Shutter_Run");
+	ShutterStopSound = RY_CANTEEN_SOUND("SFX_Shutter_Stop");
+	ShutterLockSound = RY_CANTEEN_SOUND("SFX_Shutter_Lock");
+	KeeperYesSounds = { RY_CANTEEN_SOUND("SFX_Keeper_Mm_01"), RY_CANTEEN_SOUND("SFX_Keeper_Mm_02") };
+	KeeperNoSound = RY_CANTEEN_SOUND("SFX_Keeper_No");
+	#undef RY_CANTEEN_SOUND
+	ShutterFar = CanteenLocal::Load<USoundAttenuation>(TEXT("/Game/Audio/Canteen/ATT_Canteen_Shutter.ATT_Canteen_Shutter"));
 	CoinSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_CoinJingle.SFX_Club_CoinJingle"));
 	OpenSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_SodaOpen.SFX_Club_SodaOpen"));
 	GulpSound = CanteenLocal::Load<USoundBase>(TEXT("/Game/Audio/Club/SFX_Club_Gulp_01.SFX_Club_Gulp_01"));
@@ -160,7 +219,7 @@ void ADormCanteen::FillShelf()
 		Products[i]->SetRelativeLocation(Row ? Row->Place : FVector::ZeroVector);
 		Products[i]->SetCustomPrimitiveDataFloat(1, 1.f); // M_Canteen_Lit: under the bulb of the hut, so it is seen at night too
 	}
-	Stock->SetCustomPrimitiveDataFloat(1, 1.f);
+	PutShutter();
 }
 
 const FRYCanteenRow* ADormCanteen::RowOf(int32 Product) const
@@ -177,7 +236,7 @@ int32 ADormCanteen::ProductAt(const ACH_Prisoner* Prisoner) const
 {
 	FVector Eye, End;
 	Prisoner->GetInteractionTrace(Eye, End);
-	if (Prisoner->IsSeated() || FVector::DistSquared(Eye, Window->GetComponentLocation()) > FMath::Square(400.0))
+	if (ShutterUp < 0.85f || Prisoner->IsSeated() || FVector::DistSquared(Eye, Window->GetComponentLocation()) > FMath::Square(400.0))
 	{
 		return INDEX_NONE; // nearly always: he is somewhere else
 	}
@@ -247,7 +306,7 @@ bool ADormCanteen::CanHold(const ACH_Prisoner* Prisoner)
 
 bool ADormCanteen::HasFullHand(const ACH_Prisoner* Prisoner)
 {
-	if (TreatOf(Prisoner) || AClubStage::DrinkOf(Prisoner))
+	if (TreatOf(Prisoner) || AClubStage::DrinkOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner))
 	{
 		CanteenLocal::Tell(Prisoner, TEXT("Once elindekini bitir."));
 		return true;
@@ -286,15 +345,31 @@ void ADormCanteen::Give(ACH_Prisoner* Prisoner, uint8 Product, uint8 Uses)
 
 void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 {
-	// Who: the caller's own body, standing, his hands free. How far: BuyRange from the body the server has for him to that product;
-	// the client only says which. How often: BuyCooldown.
+	// Who: the caller's own body, standing, his hands free unless it goes into the pocket. How far: BuyRange from the body the server
+	// has for him to that product; the client only says which. How often: BuyCooldown, and only by day.
 	const FRYCanteenRow* Row = RowOf(Product);
-	if (!HasAuthority() || !Row || !IsValid(Prisoner) || Prisoner->IsSeated() || FVector::Dist(Prisoner->GetActorLocation(), MiddleOf(*Row)) > BuyRange
-		|| !TakeTurn(Prisoner, BuyCooldown) || HasFullHand(Prisoner))
+	if (!HasAuthority() || !Row || !IsValid(Prisoner) || Prisoner->IsSeated() || Prisoner->IsTased() || Prisoner->IsHandsUp()
+		|| FVector::Dist(Prisoner->GetActorLocation(), MiddleOf(*Row)) > BuyRange || !TakeTurn(Prisoner, BuyCooldown))
 	{
 		return;
 	}
-	if (!CanHold(Prisoner))
+	if (!IsOpenNow())
+	{
+		CanteenLocal::Tell(Prisoner, TEXT("Kantin kapandi, sabah acilir."));
+		return;
+	}
+	const bool bPack = Row->Kind == ECanteenKind::Cigarette;
+	UCOMP_Smoking* Pocket = Prisoner->GetSmokingComponent();
+	if (bPack && !Pocket->HasRoomFor(Ids[Product], Row->Uses))
+	{
+		CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasina yer yok."));
+		return;
+	}
+	if (!bPack && HasFullHand(Prisoner))
+	{
+		return;
+	}
+	if (!bPack && !CanHold(Prisoner))
 	{
 		CanteenLocal::Tell(Prisoner, TEXT("Once ellerini bosalt."));
 		return;
@@ -302,19 +377,30 @@ void ADormCanteen::ServerBuy(ACH_Prisoner* Prisoner, int32 Product)
 	if (!Prisoner->GetStashComponent()->SpendPersonalCoins(Row->Price))
 	{
 		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("Paran yetmiyor, $%d lazim."), Row->Price), ENotifySeverity::Warning);
+		Multicast_Fx(Prisoner, ECanteenFx::NoMoney, static_cast<uint8>(Product));
 		return;
 	}
-	Give(Prisoner, static_cast<uint8>(Product), static_cast<uint8>(FMath::Clamp(Row->Uses, 1, 20)));
+	if (bPack)
+	{
+		const bool bFirst = Pocket->GetPacks().Num() == 0;
+		Pocket->ServerAdd(Ids[Product], Row->Uses);
+		CanteenLocal::Tell(Prisoner, bFirst ? FString(TEXT("Paket cebinde. [7] ile bir tane cikar, sol tik ile yak."))
+			: FString::Printf(TEXT("Paket cebinde: %d sigaran var."), Pocket->CountInPocket()), ENotifySeverity::Success);
+	}
+	else
+	{
+		Give(Prisoner, static_cast<uint8>(Product), static_cast<uint8>(FMath::Clamp(Row->Uses, 1, 20)));
+	}
 	Prisoner->GetInteractionComponent()->Multicast_PlayReachAnim(ERYHandGesture::Grab, false);
 	Multicast_Fx(Prisoner, ECanteenFx::Buy, static_cast<uint8>(Product));
 }
 
 void ADormCanteen::ServerUse(ACH_Prisoner* Prisoner)
 {
-	// Who, how far: only what is in his own hand. How often: one sip or puff per UseSeconds.
+	// Who, how far: only what is in his own hand. How often: one sip per UseSeconds.
 	const int32 Mine = TreatIndex(Prisoner);
 	const FRYCanteenRow* Row = Mine != INDEX_NONE ? RowOf(InHand[Mine].Product) : nullptr;
-	if (!HasAuthority() || !Row || Row->Kind == ECanteenKind::Paper || InHand[Mine].UsesLeft == 0 || !CanHold(Prisoner) || !TakeTurn(Prisoner, UseSeconds * 0.9f))
+	if (!HasAuthority() || !Row || Row->Kind != ECanteenKind::Drink || InHand[Mine].UsesLeft == 0 || !CanHold(Prisoner) || !TakeTurn(Prisoner, UseSeconds * 0.9f))
 	{
 		return;
 	}
@@ -333,8 +419,24 @@ bool ADormCanteen::ServerDrop(ACH_Prisoner* Prisoner)
 {
 	// Who, how far, how often: UCOMP_PrisonerCarry::Server_DropHeld; only what is in his own hand, onto the ground before him
 	const int32 Mine = TreatIndex(Prisoner);
+	if (!HasAuthority() || Mine == INDEX_NONE || InHand[Mine].UsesLeft == 0)
+	{
+		return false;
+	}
+	const FCanteenTreat Its = InHand[Mine];
+	InHand.RemoveAt(Mine); // out of his hand before anybody can take it from the ground
+	if (!ServerLayDown(Prisoner, Its.Product, Its.UsesLeft))
+	{
+		InHand.Insert(Its, Mine); // ServerWatch goes on with its place
+		return false;
+	}
+	return true;
+}
+
+bool ADormCanteen::ServerLayDown(ACH_Prisoner* Prisoner, uint8 Product, int32 Uses)
+{
 	FVector Ground;
-	if (!HasAuthority() || Mine == INDEX_NONE || InHand[Mine].UsesLeft == 0 || !UCOMP_PrisonerCarry::FindGroundBefore(*Prisoner, 55.f, nullptr, Ground))
+	if (!HasAuthority() || !UCOMP_PrisonerCarry::FindGroundBefore(*Prisoner, 55.f, nullptr, Ground))
 	{
 		return false;
 	}
@@ -344,11 +446,9 @@ bool ADormCanteen::ServerDrop(ACH_Prisoner* Prisoner)
 	{
 		return false;
 	}
-	// Out of his hand before anybody can take it from the ground
 	Item->Canteen = this;
-	Item->Product = InHand[Mine].Product;
-	Item->UsesLeft = InHand[Mine].UsesLeft;
-	InHand.RemoveAt(Mine);
+	Item->Product = Product;
+	Item->UsesLeft = static_cast<uint8>(FMath::Clamp(Uses, 1, 255));
 	Item->FinishSpawning(At);
 	Multicast_Fx(Prisoner, ECanteenFx::PutDown, Item->Product);
 	ForceNetUpdate();
@@ -359,12 +459,28 @@ void ADormCanteen::ServerTake(ACH_Prisoner* Prisoner, ACanteenItem* Item)
 {
 	// Who: the caller's own body, his hands free. How far: BuyRange from the body the server has for him. How often: BuyCooldown, and it
 	// is gone from the ground then.
-	if (!HasAuthority() || !IsValid(Item) || Item->Canteen != this || !CanHold(Prisoner) || FVector::Dist(Prisoner->GetActorLocation(), Item->GetActorLocation()) > BuyRange
-		|| !TakeTurn(Prisoner, BuyCooldown) || HasFullHand(Prisoner))
+	if (!HasAuthority() || !IsValid(Item) || Item->Canteen != this || !IsValid(Prisoner) || Prisoner->IsTased() || Prisoner->IsHandsUp()
+		|| FVector::Dist(Prisoner->GetActorLocation(), Item->GetActorLocation()) > BuyRange || !TakeTurn(Prisoner, BuyCooldown))
 	{
 		return;
 	}
 	const uint8 Product = Item->Product, Uses = Item->UsesLeft;
+	const FRYCanteenRow* Row = RowOf(Product);
+	if (Row && Row->Kind == ECanteenKind::Cigarette)
+	{
+		if (!Prisoner->GetSmokingComponent()->ServerAdd(Ids[Product], Uses))
+		{
+			CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasina yer yok."));
+			return;
+		}
+		Item->Destroy();
+		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%d sigara cebinde. [7] ile bir tane cikar."), static_cast<int32>(Uses)), ENotifySeverity::Success);
+		return;
+	}
+	if (!CanHold(Prisoner) || HasFullHand(Prisoner))
+	{
+		return;
+	}
 	Item->Destroy();
 	Give(Prisoner, Product, Uses);
 }
@@ -453,7 +569,7 @@ FText ADormCanteen::HandsPrompt(const ACH_Prisoner* Prisoner)
 	}
 	const FString Name = Row->DisplayName.ToString();
 	return FText::FromString(Row->Kind == ECanteenKind::Paper ? Name + TEXT(": biten rulonun yerine tak")
-		: FString::Printf(TEXT("[Sol Tik] %s %s (%d/%d)"), *Name, Row->Kind == ECanteenKind::Cigarette ? TEXT("Tuttur") : TEXT("Ic"), static_cast<int32>(Mine->UsesLeft), Row->Uses));
+		: FString::Printf(TEXT("[Sol Tik] %s Ic (%d/%d)"), *Name, static_cast<int32>(Mine->UsesLeft), Row->Uses));
 }
 
 FText ADormCanteen::GetInteractPrompt_Implementation() const
@@ -461,7 +577,11 @@ FText ADormCanteen::GetInteractPrompt_Implementation() const
 	const FRYCanteenRow* Row = RowOf(LookedAt);
 	const APlayerController* PC = GetWorld()->GetFirstPlayerController();
 	const ACH_Prisoner* Prisoner = PC ? Cast<ACH_Prisoner>(PC->GetPawn()) : nullptr;
-	if (!Row || !Prisoner || TreatOf(Prisoner))
+	if (!IsOpenNow())
+	{
+		return FText::FromString(TEXT("Kantin kapali, sabah acilir"));
+	}
+	if (!Row || !Prisoner || (TreatOf(Prisoner) && Row->Kind != ECanteenKind::Cigarette))
 	{
 		return FText::GetEmpty();
 	}
@@ -486,6 +606,7 @@ void ADormCanteen::Tick(float DeltaSeconds)
 			ServerWatch();
 		}
 	}
+	UpdateHours(DeltaSeconds);
 	if (URYTactileFX::ShowsCosmetics(this))
 	{
 		UpdateShelf(DeltaSeconds);
@@ -500,7 +621,7 @@ void ADormCanteen::UpdateShelf(float DeltaSeconds)
 	LookedAt = Mine ? ProductAt(Mine) : INDEX_NONE;
 	for (int32 i = 0; i < Ids.Num(); ++i)
 	{
-		const float Wanted = i == LookedAt && !TreatOf(Mine) ? 1.f : 0.f;
+		const float Wanted = i == LookedAt ? 1.f : 0.f;
 		const FRYCanteenRow* Row = Lifted[i] != Wanted ? RowOf(i) : nullptr;
 		if (Row)
 		{
@@ -517,22 +638,6 @@ void ADormCanteen::PlayAt(USoundBase* Sound, const FVector& At, float Volume) co
 	{
 		UGameplayStatics::PlaySoundAtLocation(this, Sound, At, FRotator::ZeroRotator, Volume, FMath::FRandRange(0.94f, 1.06f), 0.f, CloseSounds);
 	}
-}
-
-void ADormCanteen::BlowSmoke(const ACH_Prisoner& Who) const
-{
-	FVector Eye, End;
-	Who.GetInteractionTrace(Eye, End);
-	const FVector Aim = (End - Eye).GetSafeNormal();
-	const bool bOwnView = Who.IsLocallyControlled() && !Who.IsThirdPerson();
-	FRYBurstParams Smoke = FRYBurstParams::Smoke(FLinearColor(0.62f, 0.62f, 0.66f), 7);
-	Smoke.Speed = 60.f;
-	Smoke.ConeDegrees = 14.f;
-	Smoke.Gravity = -28.f;
-	Smoke.SizeCm = 2.2f;
-	Smoke.EndSizeScale = 4.f;
-	Smoke.Life = 1.5f;
-	URYTactileFX::Burst(this, Eye + Aim * (bOwnView ? 34.0 : 18.0) - FVector(0.0, 0.0, 9.0), Aim, Smoke);
 }
 
 void ADormCanteen::Multicast_Fx_Implementation(ACH_Prisoner* Who, ECanteenFx Fx, uint8 Product)
@@ -552,6 +657,15 @@ void ADormCanteen::Multicast_Fx_Implementation(ACH_Prisoner* Who, ECanteenFx Fx,
 		{
 			PlayAt(OpenSound, Chest);
 		}
+		KeeperDoes(KeeperServe);
+		ServedTo = Who;
+		ServeAge = 0.f;
+		Served->SetStaticMesh(Row->HandMesh ? Row->HandMesh : Row->Mesh);
+		PlayAt(KeeperYesSounds.Num() > 0 ? KeeperYesSounds[FMath::RandHelper(KeeperYesSounds.Num())].Get() : nullptr, Keeper->GetComponentLocation() + FVector(0.0, 0.0, 160.0), 0.8f);
+		break;
+	case ECanteenFx::NoMoney:
+		KeeperDoes(KeeperShrug);
+		PlayAt(KeeperNoSound, Keeper->GetComponentLocation() + FVector(0.0, 0.0, 160.0), 0.8f);
 		break;
 	case ECanteenFx::Use:
 	{
@@ -560,22 +674,16 @@ void ADormCanteen::Multicast_Fx_Implementation(ACH_Prisoner* Who, ECanteenFx Fx,
 			Mine->UseAge = 0.f;
 		}
 		Who->PlayOneShot(MouthClip);
-		// The swallow while it is at the mouth, the smoke when the hand is down again
+		// The swallow while it is at the mouth
 		const TWeakObjectPtr<ACH_Prisoner> Weak(Who);
 		FTimerHandle Timer;
-		GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(this, [this, Weak, bDrink]()
+		GetWorldTimerManager().SetTimer(Timer, FTimerDelegate::CreateWeakLambda(this, [this, Weak]()
 		{
-			const ACH_Prisoner* Still = Weak.Get();
-			if (Still && bDrink)
+			if (const ACH_Prisoner* Still = Weak.Get())
 			{
 				PlayAt(GulpSound, Still->GetPawnViewLocation(), 0.8f);
 			}
-			else if (Still)
-			{
-				BlowSmoke(*Still);
-				URYTactileFX::Sound(this, nullptr, ERYProcSfx::Hiss, Still->GetPawnViewLocation(), 0.12f, 0.6f);
-			}
-		}), UseSeconds * (bDrink ? 0.45f : 0.85f), false);
+		}), UseSeconds * 0.45f, false);
 		break;
 	}
 	case ECanteenFx::PutDown:
@@ -628,13 +736,261 @@ void ADormCanteen::UpdateHeld(float DeltaSeconds)
 			H->Thing = C;
 		}
 		H->UseAge += DeltaSeconds;
-		const bool bCigarette = Row->Kind == ECanteenKind::Cigarette;
-		if (bCigarette)
+		// G-125: the keeper still has it in his hand
+		const bool bComing = ServeAge < ServeSeconds && ServedTo.Get() == Who;
+		H->Thing->SetVisibility(!bComing);
+		if (!bComing)
 		{
-			H->Thing->SetRelativeScale3D(FVector(1.0, 1.0, FMath::Lerp(0.55, 1.0, static_cast<double>(T.UsesLeft) / FMath::Max(1, Row->Uses)))); // burns down
+			AClubStage::HoldInHand(Who, H->Thing.Get(), H->bInView, Row->GripHeight, H->UseAge / FMath::Max(0.1f, UseSeconds));
 		}
-		AClubStage::HoldInHand(Who, H->Thing.Get(), H->bInView, Row->GripHeight, H->UseAge / FMath::Max(0.1f, UseSeconds), bCigarette);
 	}
+}
+
+// =====================================================================================================================
+// G-125: the keeper and his hours
+// =====================================================================================================================
+
+FString ADormCanteen::Debug_Picture(float Up, float Chained, UAnimSequence* Clip, float Seconds, int32 Serves)
+{
+	if (GetWorld()->IsGameWorld())
+	{
+		return FString();
+	}
+	CanteenLocal::All.AddUnique(this);
+	if (Ids.Num() == 0)
+	{
+		FillShelf();
+	}
+	bHoursKnown = true;
+	ShutterUp = Up;
+	AtChain = Chained;
+	PutShutter();
+	const FRYCanteenRow* Row = RowOf(Serves);
+	Served->SetStaticMesh(Row ? (Row->HandMesh ? Row->HandMesh : Row->Mesh) : nullptr);
+	ServeAge = Row ? 0.f : 100.f;
+	const bool bWalks = Clip && Clip == KeeperWalk, bPulls = Clip && Clip == KeeperChain;
+	WipeWait = 1000.f;
+	LookWait = 1000.f;
+	KeeperYaw = bWalks ? 90.f : 0.f;
+	if (!bWalks && !bPulls)
+	{
+		KeeperDoes(Clip);
+	}
+	constexpr float Dt = 1.f / 30.f;
+	for (float T = 0.f; T < FMath::Max(Seconds, Dt); T += Dt)
+	{
+		UpdateKeeper(Dt, bPulls, bWalks, KeeperYaw);
+		Keeper->TickAnimation(Dt, false);
+		Keeper->RefreshBoneTransforms();
+	}
+	Keeper->MarkRenderDynamicDataDirty();
+	return FString::Printf(TEXT("%d products, keeper %s at %s, hand %s, serves %d"), Ids.Num(), Keeper->GetSkeletalMeshAsset() ? *Keeper->GetSkeletalMeshAsset()->GetName() : TEXT("none"),
+		*Keeper->GetRelativeLocation().ToCompactString(), *GetActorTransform().InverseTransformPosition(Keeper->GetSocketLocation(CanteenLocal::HandBone)).ToCompactString(), Served->IsVisible());
+}
+
+bool ADormCanteen::IsOpenNow() const
+{
+	const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
+	return !Island || Island->CurrentPhase == EDayPhase::Day; // a test map without the island's clock: always
+}
+
+void ADormCanteen::PutShutter()
+{
+	const float Raised = ShutterUp * CanteenLocal::ShutterWay;
+	Shutter->SetRelativeLocation(CanteenLocal::ShutterPlace + FVector(0.0, 0.0, Raised));
+	Shutter->SetCustomPrimitiveDataFloat(0, Raised); // what is above its box is not drawn
+	Chain->SetCustomPrimitiveDataFloat(0, Raised * 3.f); // three hands' lengths of chain for one of the shutter
+	// The sign, the lamps and everything behind the counter go out when it is down
+	const float Lit = ShutterUp > 0.02f ? 1.f : 0.f;
+	Hut->SetCustomPrimitiveDataFloat(1, Lit);
+	Stock->SetCustomPrimitiveDataFloat(1, Lit);
+	const bool bSeen = ShutterUp > 0.f;
+	Stock->SetVisibility(bSeen);
+	Chain->SetVisibility(bSeen);
+	for (UStaticMeshComponent* P : Products)
+	{
+		P->SetCustomPrimitiveDataFloat(1, Lit);
+		P->SetVisibility(bSeen);
+	}
+}
+
+void ADormCanteen::UpdateHours(float DeltaSeconds)
+{
+	const bool bOpen = IsOpenNow();
+	const float Wanted = bOpen ? 1.f : 0.f;
+	if (!bHoursKnown)
+	{
+		// Whoever joins in the night finds it shut
+		bHoursKnown = true;
+		ShutterUp = Wanted;
+		AtChain = 1.f - Wanted;
+		PutShutter();
+	}
+	const bool bWork = ShutterUp != Wanted;
+	const float Goal = bWork || !bOpen ? 1.f : 0.f;
+	const FVector Way = CanteenLocal::AtChainSpot - CanteenLocal::AtCounter;
+	const bool bWalks = AtChain != Goal;
+	float WantedYaw = 0.f;
+	bool bPulls = false;
+	if (bWalks)
+	{
+		WantedYaw = static_cast<float>((Goal > AtChain ? Way : -Way).Rotation().Yaw);
+		AtChain = FMath::FInterpConstantTo(AtChain, Goal, DeltaSeconds, KeeperSpeed / static_cast<float>(Way.Size()));
+	}
+	else if (bWork && FMath::Abs(KeeperYaw) < 12.f)
+	{
+		bPulls = true;
+		ShutterUp = FMath::FInterpConstantTo(ShutterUp, Wanted, DeltaSeconds, ShutterSpeed / CanteenLocal::ShutterWay);
+		PutShutter();
+	}
+	if (!URYTactileFX::ShowsCosmetics(this))
+	{
+		KeeperYaw = WantedYaw;
+		return;
+	}
+
+	if (bPulls && ShutterLoop && !(ShutterNoise && ShutterNoise->IsPlaying()))
+	{
+		ShutterNoise = UGameplayStatics::SpawnSoundAttached(ShutterLoop, Root, NAME_None, CanteenLocal::ShutterPlace, EAttachLocation::KeepRelativeOffset, true, 0.9f, 1.f, 0.f, ShutterFar);
+	}
+	if (ShutterNoise && (!bPulls || ShutterUp == Wanted))
+	{
+		ShutterNoise->FadeOut(0.08f, 0.f);
+		ShutterNoise = nullptr;
+	}
+	if (bPulls && ShutterUp == Wanted)
+	{
+		const FVector Bar = Shutter->GetComponentLocation() - FVector(0.0, 0.0, 100.0);
+		if (ShutterStopSound)
+		{
+			UGameplayStatics::PlaySoundAtLocation(this, ShutterStopSound, Bar, FRotator::ZeroRotator, bOpen ? 0.6f : 1.f, bOpen ? 1.15f : 1.f, 0.f, ShutterFar);
+		}
+		if (!bOpen)
+		{
+			PlayAt(ShutterLockSound, Bar);
+		}
+	}
+	UpdateKeeper(DeltaSeconds, bPulls, bWalks, WantedYaw);
+}
+
+const ACH_Prisoner* ADormCanteen::FindCustomer() const
+{
+	const ACH_Prisoner* Nearest = nullptr;
+	double Best = 420.0;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		const FVector At = GetActorTransform().InverseTransformPosition(It->GetActorLocation());
+		if (At.X > 100.0 && At.X < Best && FMath::Abs(At.Y) < 260.0 && FMath::Abs(At.Z) < 250.0)
+		{
+			Best = At.X;
+			Nearest = *It;
+		}
+	}
+	return Nearest;
+}
+
+void ADormCanteen::KeeperDoes(UAnimSequence* Clip)
+{
+	if (Clip && AtChain == 0.f && ShutterUp == 1.f)
+	{
+		Doing = Clip;
+		DoingAge = 0.f;
+	}
+}
+
+void ADormCanteen::UpdateKeeper(float DeltaSeconds, bool bPulls, bool bWalks, float WantedYaw)
+{
+	ServeAge += DeltaSeconds;
+	// Behind the shutter nobody sees him
+	ClosedAge = ShutterUp > 0.f ? 0.f : ClosedAge + DeltaSeconds;
+	const bool bSeen = ClosedAge < 0.3f;
+	if (Keeper->IsVisible() != bSeen)
+	{
+		Keeper->SetVisibility(bSeen);
+	}
+	UABP_ClubPerformer* Anim = Cast<UABP_ClubPerformer>(Keeper->GetAnimInstance());
+	if (!bSeen || !Anim)
+	{
+		Served->SetVisibility(false);
+		Doing = nullptr;
+		return;
+	}
+	if (!Keeper->WasRecentlyRendered(0.5f) && !bWalks && !bPulls && GetWorld()->IsGameWorld())
+	{
+		Doing = nullptr; // nobody looks
+		if (KeeperYaw != 0.f)
+		{
+			KeeperYaw = 0.f;
+			Keeper->SetRelativeRotation(FRotator(0.f, -90.f, 0.f));
+		}
+		return;
+	}
+
+	ClipTime += DeltaSeconds;
+	if (bWalks || bPulls)
+	{
+		Doing = nullptr;
+		Anim->Show(bWalks ? KeeperWalk : KeeperChain, ClipTime, true, 0.25f);
+	}
+	else if (AtChain > 0.f)
+	{
+		Doing = nullptr;
+		Anim->Show(KeeperIdle, ClipTime, true, 0.25f); // turns to the chain
+	}
+	else
+	{
+		LookWait -= DeltaSeconds;
+		if (LookWait <= 0.f)
+		{
+			LookWait = 0.3f;
+			Customer = FindCustomer();
+			const double Now = GetWorld()->GetTimeSeconds();
+			if (Customer.IsValid() && !bHadCustomer && !Doing.IsValid() && Now - LastGreet > 20.0)
+			{
+				LastGreet = Now;
+				KeeperDoes(KeeperGreet);
+				PlayAt(KeeperYesSounds.Num() > 0 ? KeeperYesSounds[0].Get() : nullptr, Keeper->GetComponentLocation() + FVector(0.0, 0.0, 160.0), 0.7f);
+			}
+			bHadCustomer = Customer.IsValid();
+		}
+		if (const ACH_Prisoner* Who = Customer.Get())
+		{
+			// He turns a little to him; his hands stay on the counter
+			const FVector At = GetActorTransform().InverseTransformPosition(Who->GetActorLocation()) - CanteenLocal::AtCounter;
+			WantedYaw = FMath::Clamp(static_cast<float>(At.Rotation().Yaw), -12.f, 12.f);
+		}
+		else if (!Doing.IsValid())
+		{
+			WipeWait -= DeltaSeconds;
+			if (WipeWait <= 0.f)
+			{
+				WipeWait = FMath::FRandRange(9.f, 20.f);
+				KeeperDoes(KeeperWipe);
+			}
+		}
+		UAnimSequence* Clip = Doing.Get();
+		DoingAge += DeltaSeconds;
+		if (Clip && DoingAge >= Clip->GetPlayLength())
+		{
+			Doing = nullptr;
+			Clip = nullptr;
+			ClipTime = 0.f; // the clips end as he stands at the beginning
+		}
+		Anim->Show(Clip ? Clip : KeeperIdle.Get(), Clip ? DoingAge : ClipTime, Clip == nullptr, 0.25f);
+	}
+	KeeperYaw = FMath::FixedTurn(KeeperYaw, WantedYaw, (FMath::Abs(FRotator::NormalizeAxis(KeeperYaw - WantedYaw)) > 25.f ? 300.f : 45.f) * DeltaSeconds);
+	Keeper->SetRelativeLocationAndRotation(FMath::Lerp(CanteenLocal::AtCounter, CanteenLocal::AtChainSpot, static_cast<double>(AtChain)), FRotator(0.f, KeeperYaw - 90.f, 0.f));
+
+	const bool bServes = Doing.Get() == KeeperServe && Doing.IsValid() && DoingAge > 0.12f && ServeAge < ServeSeconds;
+	if (bServes && !Served->IsVisible())
+	{
+		FTransform Grip;
+		if (FRYHandRig::BodyGrip(Keeper->GetSkeletalMeshAsset(), Grip))
+		{
+			Served->SetRelativeLocationAndRotation(Grip.TransformPosition(FVector(0.0, 0.0, -6.0)), Grip.GetRotation());
+		}
+	}
+	Served->SetVisibility(bServes);
 }
 
 // =====================================================================================================================
@@ -684,7 +1040,7 @@ void ACanteenItem::Tick(float DeltaSeconds)
 		Thing->SetStaticMesh(Row->HandMesh ? Row->HandMesh : Row->Mesh);
 		if (Row->Kind == ECanteenKind::Cigarette)
 		{
-			Thing->SetRelativeLocationAndRotation(FVector(-4.0, 0.0, 0.7), FRotator(-90.f, 0.f, 0.f)); // lies there
+			Thing->SetRelativeLocationAndRotation(FVector(5.0, 0.0, 1.5), FRotator(90.f, 0.f, 0.f)); // the pack lies on its back
 		}
 		SetActorTickEnabled(false);
 	}
@@ -703,5 +1059,9 @@ void ACanteenItem::Interact_Implementation(AController* Interactor)
 FText ACanteenItem::GetInteractPrompt_Implementation() const
 {
 	const FRYCanteenRow* Row = IsValid(Canteen) ? Canteen->RowOf(Product) : nullptr;
-	return Row ? RYUseKeys::Line(ERYUse::Take, Row->DisplayName.ToString() + TEXT(" Al")) : FText::GetEmpty();
+	if (!Row)
+	{
+		return FText::GetEmpty();
+	}
+	return RYUseKeys::Line(ERYUse::Take, Row->DisplayName.ToString() + (Row->Kind == ECanteenKind::Cigarette ? FString::Printf(TEXT(" Al (%d sigara)"), static_cast<int32>(UsesLeft)) : TEXT(" Al")));
 }

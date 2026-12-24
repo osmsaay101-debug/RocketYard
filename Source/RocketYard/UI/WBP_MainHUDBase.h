@@ -827,4 +827,5 @@ private:
 	bool CachedSoilVacuum = false;
 	bool CachedChainSaw = false;
 	bool CachedFishingNet = false;
+	uint8 CachedSmokeSlot = 0;
 };

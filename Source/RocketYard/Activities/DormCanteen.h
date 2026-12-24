@@ -9,7 +9,9 @@
 class ACanteenItem;
 class ACH_Prisoner;
 class UAnimSequence;
+class UAudioComponent;
 class UBoxComponent;
+class USkeletalMeshComponent;
 class USoundAttenuation;
 class USoundBase;
 class UStaticMesh;
@@ -18,6 +20,7 @@ class UStaticMeshComponent;
 UENUM(BlueprintType)
 enum class ECanteenKind : uint8
 {
+	/** A pack: goes into the pocket (UCOMP_Smoking) */
 	Cigarette,
 	Drink,
 	/** A toilet paper roll for an empty holder (ADormFixture) */
@@ -39,7 +42,7 @@ struct ROCKETYARD_API FRYCanteenRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
 	ECanteenKind Kind = ECanteenKind::Drink;
 
-	/** Sips or puffs */
+	/** Sips, or cigarettes in the pack */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen", meta = (ClampMin = "1", ClampMax = "20"))
 	int32 Uses = 1;
 
@@ -55,7 +58,7 @@ struct ROCKETYARD_API FRYCanteenRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
 	TObjectPtr<UStaticMesh> Mesh;
 
-	/** What he holds in his hand; null: the same */
+	/** What he holds in his hand, or lies on the ground: one pack, one can; null: the same */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
 	TObjectPtr<UStaticMesh> HandMesh;
 
@@ -66,6 +69,18 @@ struct ROCKETYARD_API FRYCanteenRow : public FTableRowBase
 	/** Its place on the shelf, in the canteen's space (cm) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
 	FVector Place = FVector::ZeroVector;
+
+	// ---- G-126, cigarettes only
+	/** One burns so long when nobody draws on it (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen", meta = (ClampMin = "5"))
+	float BurnSeconds = 80.f;
+
+	/** The biggest cloud comes of a draw as long as this; a little longer and he coughs (s) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen", meta = (ClampMin = "0.5"))
+	float HarshSeconds = 2.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Canteen")
+	FLinearColor SmokeColor = FLinearColor(0.8f, 0.8f, 0.82f);
 };
 
 /** Something from the canteen in somebody's hand */
@@ -91,13 +106,18 @@ enum class ECanteenFx : uint8
 {
 	Buy,
 	Use,
-	PutDown
+	PutDown,
+	/** He has not got the money: the keeper shrugs */
+	NoMoney
 };
 
 /**
  * G-115: the canteen of the dorm, where the kitchen was. No shop window: the products stand on the shelf, the one under the crosshair
- * comes forward a little and [E] buys it with the player's own money. It is then in his hand: a click is a sip or a puff, the drop key
- * puts it on the ground (ACanteenItem), and a paper roll goes into an empty holder beside a toilet (ADormFixture).
+ * comes forward a little and [E] buys it with the player's own money. A drink is then in his hand: a click is a sip, the drop key
+ * puts it on the ground (ACanteenItem), and a paper roll goes into an empty holder beside a toilet (ADormFixture). A pack of
+ * cigarettes goes into his pocket (UCOMP_Smoking).
+ * G-125: a man stands behind the counter by day. In the evening he lets the shutter down and nothing is sold until the morning. When
+ * that is follows from the island's phase alone, so every machine shows it by itself; what is sold the server decides.
  * The aim is the client's (a guest's view reaches the server late); who, how far, how often and the money are the server's.
  */
 UCLASS()
@@ -125,7 +145,7 @@ public:
 
 	/** Owning client, [E]: buys what he points at. False: he points at nothing here */
 	static bool HandleUseKey(ACH_Prisoner* Prisoner);
-	/** Owning client, left click: a sip or a puff */
+	/** Owning client, left click: a sip */
 	static bool HandleClick(ACH_Prisoner* Prisoner);
 	/** Owning client: the line for what he holds */
 	static FText HandsPrompt(const ACH_Prisoner* Prisoner);
@@ -143,8 +163,25 @@ public:
 	void ServerUse(ACH_Prisoner* Prisoner);
 	/** The drop key: it lies on the ground before him; false = he has nothing, or there is no room */
 	bool ServerDrop(ACH_Prisoner* Prisoner);
+	/** Puts it before him on the ground; false = there is no room */
+	bool ServerLayDown(ACH_Prisoner* Prisoner, uint8 Product, int32 Uses);
 	/** Takes something somebody put down, with as much in it as there was */
 	void ServerTake(ACH_Prisoner* Prisoner, ACanteenItem* Item);
+
+	/** Pictures in the editor (never in a game): the shutter and the keeper at that moment, Seconds into Clip (null: he stands there) */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	FString Debug_Picture(float Up, float Chained, UAnimSequence* Clip, float Seconds, int32 Serves = -1);
+
+	/** It is day: the counter is open (every machine) */
+	bool IsOpenNow() const;
+
+	// ---- the products, by their number in the table
+	const FRYCanteenRow* RowOf(int32 Product) const;
+	FName NameOf(int32 Product) const { return Ids.IsValidIndex(Product) ? Ids[Product] : NAME_None; }
+	int32 NumberOf(FName Name) const { return Ids.IndexOfByKey(Name); }
+
+	/** On his feet, on a dorm bed or toilet or on a seat of the club, nothing else in his hands */
+	static bool CanHold(const ACH_Prisoner* Prisoner);
 
 	// ---- settings
 	/** Farthest his body may be from the product (cm), measured by the server */
@@ -155,7 +192,7 @@ public:
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen", meta = (ClampMin = "0.05"))
 	float BuyCooldown = 0.5f;
 
-	/** One sip or puff takes this long (s) */
+	/** One sip takes this long (s) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen", meta = (ClampMin = "0.2"))
 	float UseSeconds = 1.6f;
 
@@ -166,6 +203,17 @@ public:
 	/** How far the product he points at comes out and up (cm) */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen")
 	FVector Lift = FVector(5.0, 0.0, 2.5);
+
+	/** G-125: the shutter runs so fast (cm/s), and he walks so fast behind the counter */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Keeper", meta = (ClampMin = "5"))
+	float ShutterSpeed = 26.f;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Keeper", meta = (ClampMin = "20"))
+	float KeeperSpeed = 85.f;
+
+	/** What he hands over is in the customer's hand so long after the money (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Keeper", meta = (ClampMin = "0"))
+	float ServeSeconds = 0.65f;
 
 	static constexpr int32 MaxProducts = 12;
 
@@ -187,6 +235,21 @@ protected:
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> Stock;
 
+	/** G-125: rolls up into its box over the counter */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> Shutter;
+
+	/** The chain he pulls it with */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> Chain;
+
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<USkeletalMeshComponent> Keeper;
+
+	/** In his hand while he hands it over */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UStaticMeshComponent> Served;
+
 	/** Fills the window: what is pointed at through it, and nobody climbs in */
 	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
 	TObjectPtr<UBoxComponent> Window;
@@ -200,6 +263,34 @@ protected:
 	/** The hand goes to the mouth */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
 	TObjectPtr<UAnimSequence> MouthClip;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperIdle;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperWipe;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperServe;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperGreet;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperShrug;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperChain;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Looks")
+	TObjectPtr<UAnimSequence> KeeperWalk;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TObjectPtr<USoundBase> ShutterLoop;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TObjectPtr<USoundBase> ShutterStopSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TObjectPtr<USoundBase> ShutterLockSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TArray<TObjectPtr<USoundBase>> KeeperYesSounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TObjectPtr<USoundBase> KeeperNoSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
+	TObjectPtr<USoundAttenuation> ShutterFar;
 
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Canteen|Sounds")
 	TObjectPtr<USoundBase> CoinSound;
@@ -215,13 +306,10 @@ protected:
 private:
 	/** Every machine: the table's products onto the shelf */
 	void FillShelf();
-	const FRYCanteenRow* RowOf(int32 Product) const;
 	/** The middle of a product on the shelf (world) */
 	FVector MiddleOf(const FRYCanteenRow& Row) const;
 	/** What his line of sight goes through the window to, INDEX_NONE when nothing */
 	int32 ProductAt(const ACH_Prisoner* Prisoner) const;
-	/** On his feet, on a dorm bed or toilet or on a seat of the club, nothing else in his hands */
-	static bool CanHold(const ACH_Prisoner* Prisoner);
 	/** Something in his hand already, from here or from the club's bar: tells him */
 	static bool HasFullHand(const ACH_Prisoner* Prisoner);
 	/** The server's clock for this prisoner; true once per Seconds */
@@ -232,8 +320,17 @@ private:
 
 	void UpdateShelf(float DeltaSeconds);
 	void UpdateHeld(float DeltaSeconds);
-	void BlowSmoke(const ACH_Prisoner& Who) const;
 	void PlayAt(USoundBase* Sound, const FVector& At, float Volume = 1.f) const;
+
+	// ---- G-125, every machine for itself
+	/** Where the shutter and he are at this hour; the first time at once, then they go there */
+	void UpdateHours(float DeltaSeconds);
+	void PutShutter();
+	void UpdateKeeper(float DeltaSeconds, bool bPulls, bool bWalks, float WantedYaw);
+	/** One movement at the counter, then he stands again */
+	void KeeperDoes(UAnimSequence* Clip);
+	/** Somebody stands before the counter: the nearest one */
+	const ACH_Prisoner* FindCustomer() const;
 
 	/** Rows of the table in its order */
 	TArray<FName> Ids;
@@ -244,6 +341,27 @@ private:
 
 	// ---- looks (this machine)
 	int32 LookedAt = INDEX_NONE;
+
+	bool bHoursKnown = false;
+	/** 0 = down, 1 = up */
+	float ShutterUp = 1.f;
+	/** 0 = he stands at the counter, 1 = at the chain */
+	float AtChain = 0.f;
+	float KeeperYaw = 0.f;
+	float ClipTime = 0.f;
+	/** What he is doing just now, null: he stands there */
+	TWeakObjectPtr<UAnimSequence> Doing;
+	float DoingAge = 0.f;
+	float WipeWait = 8.f;
+	float LookWait = 0.f;
+	double LastGreet = -1000.0;
+	bool bHadCustomer = false;
+	TWeakObjectPtr<const ACH_Prisoner> Customer;
+	TWeakObjectPtr<const ACH_Prisoner> ServedTo;
+	float ServeAge = 100.f;
+	float ClosedAge = 100.f;
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> ShutterNoise;
 	TArray<float> Lifted;
 
 	struct FHeld

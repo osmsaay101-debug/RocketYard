@@ -5,6 +5,20 @@
 #include "Core/RocketYardTypes.h"
 #include "RY_PersistTypes.generated.h"
 
+/** G-126: cigarettes of one brand in somebody's pocket */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYPocketPack
+{
+	GENERATED_BODY()
+
+	/** Row of DT_Canteen */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	FName Brand;
+
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	int32 Count = 0;
+};
+
 /** F6-01: what a prisoner keeps when they leave and come back (and what the morning save writes for them) */
 USTRUCT(BlueprintType)
 struct ROCKETYARD_API FRYPrisonerRecord
@@ -63,6 +77,10 @@ struct ROCKETYARD_API FRYPrisonerRecord
 	/** G-82: what he paid for (UCOMP_PrisonerTools::ToolLevels); empty in a save from before: everything at the first level */
 	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
 	TArray<int32> ToolLevels;
+
+	/** G-126: cigarettes (older saves: none) */
+	UPROPERTY(BlueprintReadOnly, Category = "RocketYard|Persist")
+	TArray<FRYPocketPack> Cigarettes;
 
 	/** Server time it was stored as offline (not saved to disk) */
 	double OfflineSince = 0.0;

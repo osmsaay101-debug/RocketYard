@@ -17,6 +17,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerStash.h"
+#include "Player/COMP_Smoking.h"
 #include "Player/COMP_Stamina.h"
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCanteenTest, "RocketYard.Canteen", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
@@ -154,22 +155,41 @@ bool FRYCanteenTest::RunTest(const FString& Parameters)
 		Wait(2.f);
 		TestTrue(TEXT("the empty can is gone"), Has() == INDEX_NONE);
 
-		// ---- the cigarette
+		// ---- the cigarettes (G-126): the pack goes into the pocket
 		Canteen->ServerBuy(P, Smoke);
-		TestTrue(TEXT("a cigarette for 20"), Has() == Smoke && Coins == 20);
-		Wait(0.6f);
-		Canteen->ServerUse(P);
-		Canteen->ServerUse(P);
-		TestTrue(TEXT("two clicks at once are one puff"), Has() == Smoke && ADormCanteen::TreatOf(P)->UsesLeft == 1);
+		UCOMP_Smoking* Smoking = P->GetSmokingComponent();
+		TestTrue(TEXT("a pack of two for 20, his hand stays free"), Has() == INDEX_NONE && Smoking->CountInPocket() == 2 && Coins == 20);
+		Smoking->HandleKey();
+		TestTrue(TEXT("the key takes one out"), Smoking->IsOut() && !Smoking->IsLit() && Smoking->CountInPocket() == 1);
+		Wait(1.2f);
+		Smoking->HandlePress();
+		Wait(1.6f);
+		TestTrue(TEXT("a click lights it"), Smoking->IsLit());
+		Smoking->HandlePress();
+		Wait(0.8f);
+		TestTrue(TEXT("the button draws"), Smoking->IsDrawing());
+		Smoking->HandleRelease();
+		Wait(1.f);
+		TestTrue(TEXT("until it is let go"), Smoking->IsLit() && !Smoking->IsDrawing());
+		const float Rested = P->GetStaminaComponent()->GetCurrentStamina();
+		Smoking->HandlePress();
+		Wait(2.5f);
+		TestTrue(TEXT("too long a draw: he coughs"), !Smoking->IsDrawing() && P->GetStaminaComponent()->GetCurrentStamina() < Rested);
+		Wait(1.5f);
+		Smoking->HandleKey();
+		TestTrue(TEXT("the key throws a lit one away"), !Smoking->IsOut() && Smoking->CountInPocket() == 1);
+		Wait(1.f);
 		Stand(400.0);
+		Smoking->HandleKey();
+		Wait(1.2f);
 		P->GetCarryComponent()->Server_DropHeld();
 		TActorIterator<ACanteenItem> Item(World);
-		if (TestTrue(TEXT("the drop key lays it down as it is"), Has() == INDEX_NONE && Item && Item->UsesLeft == 1))
+		if (TestTrue(TEXT("the drop key lays the pack down with the unlit one"), !Smoking->IsOut() && Smoking->CountInPocket() == 0 && Item && Item->UsesLeft == 1))
 		{
 			ACanteenItem* There = *Item;
-			Wait(1.5f); // the puff before it counts too
+			Wait(0.6f);
 			IInteractableInterface::Execute_Interact(There, PC);
-			TestTrue(TEXT("and it can be taken again"), Has() == Smoke && ADormCanteen::TreatOf(P)->UsesLeft == 1);
+			TestTrue(TEXT("and it can be taken again"), Smoking->CountInPocket() == 1);
 		}
 	}
 	World->EndPlay(EEndPlayReason::Quit); // a world that is deleted while it plays brought the next test down

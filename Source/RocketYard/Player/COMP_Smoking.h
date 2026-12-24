@@ -1,0 +1,275 @@
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "Core/RY_PersistTypes.h"
+#include "COMP_Smoking.generated.h"
+
+class ACH_Prisoner;
+class UAnimSequence;
+class UAudioComponent;
+class USkeletalMesh;
+class USoundAttenuation;
+class USoundBase;
+class UStaticMesh;
+class UStaticMeshComponent;
+struct FRYCanteenRow;
+
+/** What the owner wants; what comes of it is the server's */
+UENUM()
+enum class ERYSmokeWish : uint8
+{
+	/** The key: takes one out of the pack, puts an unlit one back, throws a lit one away */
+	Key,
+	Light,
+	DrawOn,
+	DrawOff,
+	/** Lets the smoke out as a ring */
+	Ring,
+	/** An unlit one: the next brand in his pocket */
+	NextBrand
+};
+
+/** A short thing everybody sees and hears */
+UENUM(BlueprintType)
+enum class ERYSmokeFx : uint8
+{
+	None,
+	TakeOut,
+	Light,
+	Blow,
+	Ring,
+	Cough,
+	Flick
+};
+
+/** The cigarette in his hand */
+USTRUCT()
+struct FRYSmokeState
+{
+	GENERATED_BODY()
+
+	static constexpr uint8 NoProduct = 255;
+	/** The paper burns down in so many steps */
+	static constexpr uint8 Steps = 60;
+
+	/** Row of DT_Canteen, counted from the top; NoProduct = nothing in his hand */
+	UPROPERTY()
+	uint8 Product = NoProduct;
+
+	UPROPERTY()
+	uint8 Left = Steps;
+
+	UPROPERTY()
+	bool bLit = false;
+
+	UPROPERTY()
+	bool bDrawing = false;
+};
+
+/**
+ * G-126: smoking. The canteen sells packs, they stay in his pocket (nobody else is told). [7] takes a cigarette out, a click lights
+ * it, and holding the button draws on it: the longer, the bigger the cloud when he lets go, but too long and he coughs. The right
+ * button lets the smoke out as a ring. It burns away by itself, faster while he draws; then the butt flies off.
+ *
+ * The client only says what he wants (Server_Wish). How long he drew, how much is left and whether he coughs the server works out from
+ * its own clock. The hand on the own screen does not wait for it.
+ */
+UCLASS(ClassGroup = (RocketYard), meta = (BlueprintSpawnableComponent))
+class ROCKETYARD_API UCOMP_Smoking : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UCOMP_Smoking();
+
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
+	virtual void GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeProps) const override;
+	virtual void BeginPlay() override;
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
+	// ---- every machine
+	bool IsOut() const { return State.Product != FRYSmokeState::NoProduct; }
+	bool IsLit() const { return IsOut() && State.bLit; }
+	/** As this machine knows it; his own does not wait for the server */
+	bool IsDrawing() const;
+	/** He has a cigarette in his hand (null: no) */
+	static bool Smokes(const ACH_Prisoner* Prisoner);
+
+	// ---- owning client
+	void HandleKey();
+	/** Left and right button; true = it was for the cigarette */
+	bool HandlePress();
+	void HandleRelease();
+	bool HandleAltPress();
+	/** Cigarettes in his pocket, all brands */
+	int32 CountInPocket() const;
+	/** The line for what he holds, empty when there is nothing to say */
+	FText GetPrompt() const;
+
+	// ---- server
+	/** Into his pocket; false = there is no more room for this brand */
+	bool ServerAdd(FName Brand, int32 Count);
+	bool HasRoomFor(FName Brand, int32 Count) const;
+	/** The drop key: a lit one flies off, with an unlit one its whole pack lies on the ground. False = there is no room */
+	bool ServerDrop();
+	/** What is saved of him: with the unlit one in his hand */
+	TArray<FRYPocketPack> GetPacks() const;
+	void RestorePacks(const TArray<FRYPocketPack>& Saved);
+
+	/** Pictures in the editor (never in a game): Seconds after Fx began, drawn on for Drawn seconds before it. Left: share of the paper */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Debug")
+	FString Debug_Picture(USkeletalMesh* Look, int32 Product, ERYSmokeFx Fx, float Drawn, float Seconds, float Left, bool bLit, bool bOwnView, float Pitch, FVector SeenFrom);
+
+	// ---- settings
+	/** So many of one brand fit into the pocket */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "1", ClampMax = "200"))
+	int32 PocketRoom = 40;
+
+	/** It burns so much faster while he draws */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "1"))
+	float DrawBurnScale = 6.f;
+
+	/** A cough costs so much energy; 100 is a full bar */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "0"))
+	float CoughEnergy = 10.f;
+
+	/** A ring needs a draw of at least so long (s) */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "0"))
+	float RingDraw = 0.6f;
+
+	/** The server takes at most one wish in so long (s); letting go of the button always counts */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking", meta = (ClampMin = "0.02"))
+	float WishCooldown = 0.12f;
+
+protected:
+	UPROPERTY(ReplicatedUsing = OnRep_State)
+	FRYSmokeState State;
+
+	/** Only his own machine knows it */
+	UPROPERTY(Replicated)
+	TArray<FRYPocketPack> Packs;
+
+	UFUNCTION()
+	void OnRep_State();
+
+	UFUNCTION(Server, Reliable)
+	void Server_Wish(ERYSmokeWish Wish);
+
+	/** Looks and sounds only. Unreliable: what matters is replicated above. Amount: 0..255, how big the cloud is */
+	UFUNCTION(NetMulticast, Unreliable)
+	void Multicast_Fx(ERYSmokeFx Fx, uint8 Amount);
+
+	// ---- looks
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TObjectPtr<UStaticMesh> CigaretteMesh;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TObjectPtr<UStaticMesh> ButtMesh;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TObjectPtr<UStaticMesh> LighterMesh;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TObjectPtr<UStaticMesh> FlameMesh;
+
+	/** One-shots by ERYSmokeFx */
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Looks")
+	TArray<TObjectPtr<UAnimSequence>> Clips;
+
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundBase> PackSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundBase> LighterOpenSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TArray<TObjectPtr<USoundBase>> LighterStrikeSounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundBase> LighterCloseSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundBase> DrawLoop;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TArray<TObjectPtr<USoundBase>> BlowSounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TArray<TObjectPtr<USoundBase>> CoughSounds;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundBase> FlickSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundBase> OutSound;
+	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Smoking|Sounds")
+	TObjectPtr<USoundAttenuation> CloseSounds;
+
+private:
+	ACH_Prisoner* Prisoner() const;
+	const FRYCanteenRow* Row() const;
+	/** His hands are free for it: as for a drink, no tool, nothing else from a counter, not in the water */
+	bool CanSmoke() const;
+	void Changed();
+	void Wake() { SetComponentTickEnabled(true); }
+
+	// ---- server
+	double Now() const;
+	void TakeOut();
+	void PutBack();
+	void EndDraw(bool bRing);
+	void Cough();
+	void Flick();
+	void ServerTick(float DeltaTime);
+	FRYPocketPack* PackOf(FName Brand);
+
+	double NextWish = 0.0;
+	/** The hands are busy until then */
+	double BusyUntil = 0.0;
+	/** The flame has got it then; 0 = he is not lighting it */
+	double LitAt = 0.0;
+	double DrawnSince = 0.0;
+	/** Burnt down: it flies off then; 0 = not yet */
+	double FlickAt = 0.0;
+	/** Share of the paper that is left, finer than what is replicated */
+	float PaperLeft = 1.f;
+	/** The brand he takes next */
+	FName Brand;
+
+	// ---- looks (this machine)
+	void Begin(ERYSmokeFx Fx, float Amount);
+	void ShowTick(float DeltaTime);
+	/** Shows the thing in the hand; bOwnView: it hangs on the eyes, at InView, otherwise on the body's bone, at InHand */
+	void Hang(TObjectPtr<UStaticMeshComponent>& Thing, UStaticMesh* Mesh, bool bShown, bool bOwnView, FName Bone, const FTransform& InView, const FTransform& InHand);
+	void HideAll();
+	void PlayAtMouth(USoundBase* Sound, float Volume = 1.f) const;
+	USoundBase* AnyOf(const TArray<TObjectPtr<USoundBase>>& Sounds) const;
+	/** Where the smoke comes out of him, and which way */
+	void MouthNow(bool bOwnView, FVector& OutAt, FVector& OutWay) const;
+	void SmokeTick(float DeltaTime, bool bOwnView, const FLinearColor& Tint);
+	bool WasOnScreen() const;
+
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Cigarette;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Lighter;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Flame;
+	UPROPERTY(Transient)
+	TObjectPtr<UStaticMeshComponent> Pack;
+	UPROPERTY(Transient)
+	TObjectPtr<UAudioComponent> DrawSound;
+
+	/** Owner: the button is down */
+	bool bHeld = false;
+	double HeldSince = 0.0;
+	/** What he sees of himself keeps his hands busy until then */
+	double LocalBusyUntil = 0.0;
+	/** So often he has drawn since the game began: the hint goes when he knows it */
+	int32 TimesDrawn = 0;
+
+	ERYSmokeFx Act = ERYSmokeFx::None;
+	float ActAge = 0.f;
+	float ActAmount = 0.f;
+	int32 ActStep = 0;
+	/** The brand it was, for what is still seen after it has left his hand */
+	uint8 ShownProduct = FRYSmokeState::NoProduct;
+	float ShownLeft = 1.f;
+	float Mouth = 0.f;
+	float Glow = 0.f;
+	float ThreadClock = 0.f;
+	float PuffDebt = 0.f;
+	/** Where the filter was while he drew, seen from the head bone: there the smoke comes out */
+	FVector LipsInHead = FVector::ZeroVector;
+	bool bLipsKnown = false;
+};

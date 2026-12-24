@@ -9,6 +9,7 @@
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_ChainSaw.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Smoking.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/BrakeCart.h"
@@ -89,6 +90,8 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawCut)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Cut");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Drink_Hold");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Hold");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Smoke_Draw");
 }
 
 void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
@@ -145,6 +148,10 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	else if (AClubStage::DrinkOf(Prisoner) || ADormCanteen::TreatOf(Prisoner)) // G-100, G-115
 	{
 		Out.Overlay = ERYAnimOverlay::DrinkHold;
+	}
+	else if (UCOMP_Smoking::Smokes(Prisoner)) // G-126
+	{
+		Out.Overlay = Prisoner->GetSmokingComponent()->IsDrawing() ? ERYAnimOverlay::SmokeDraw : ERYAnimOverlay::SmokeHold;
 	}
 	else if (Slot == 4)
 	{

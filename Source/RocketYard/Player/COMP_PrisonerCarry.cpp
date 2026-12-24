@@ -3,6 +3,7 @@
 #include "Player/CH_Prisoner.h"
 #include "Player/ItemPickupActor.h"
 #include "Player/COMP_FishingNet.h"
+#include "Player/COMP_Smoking.h"
 #include "Player/COMP_PowerTool.h"
 #include "Player/COMP_PrisonerTools.h"
 #include "Activities/ClubStage.h"
@@ -188,6 +189,10 @@ ERYInHands UCOMP_PrisonerCarry::WhatIsInHands() const
 	{
 		return ERYInHands::Treat;
 	}
+	if (UCOMP_Smoking::Smokes(P))
+	{
+		return ERYInHands::Cigarette; // G-126
+	}
 	const FClubDrink* Drink = AClubStage::DrinkOf(P);
 	return Drink && Drink->SipsLeft > 0 ? ERYInHands::Drink : ERYInHands::Nothing;
 }
@@ -205,6 +210,11 @@ FString UCOMP_PrisonerCarry::GetDropHint(bool bAlone) const
 		// The other lines are about what he looks at, not about the tool; and nothing covers the view while it runs
 		const int32 Slot = Prisoner()->GetEquippedToolSlot();
 		return bAlone && !Prisoner()->GetPowerTool(Slot)->IsOn() ? FString::Printf(TEXT("%s Yere At: %s"), *Key, *ACaveOddity::GetToolName(Slot)) : FString();
+	}
+	if (What == ERYInHands::Cigarette)
+	{
+		// A burning one is known to be thrown away by its own key; the view stays free
+		return Prisoner()->GetSmokingComponent()->IsLit() ? FString() : Key + TEXT(" Paketi Yere At");
 	}
 	return Key + TEXT(" Yere At");
 }
@@ -276,6 +286,10 @@ void UCOMP_PrisonerCarry::Server_DropHeld_Implementation()
 	else if (What == ERYInHands::Treat)
 	{
 		bDone = ADormCanteen::Get(P)->ServerDrop(P); // WhatIsInHands found it there
+	}
+	else if (What == ERYInHands::Cigarette)
+	{
+		bDone = P->GetSmokingComponent()->ServerDrop();
 	}
 	else if (AClubStage* Club = AClubStage::Get(P))
 	{

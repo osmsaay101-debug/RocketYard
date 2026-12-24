@@ -14,6 +14,7 @@
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Player/COMP_PrisonerCarry.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/COMP_Smoking.h"
 #include "Tactile/RYTactileComponent.h"
 
 void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime)
@@ -220,6 +221,10 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			if (!bShowPrompt && !bIsInventoryOpen && !bWorkingStation)
 			{
 				RawPrompt = ADormCanteen::HandsPrompt(TactilePrisoner);
+				if (RawPrompt.IsEmpty() && TactilePrisoner)
+				{
+					RawPrompt = TactilePrisoner->GetSmokingComponent()->GetPrompt(); // G-126
+				}
 				bShowPrompt = !RawPrompt.IsEmpty();
 			}
 
@@ -422,8 +427,17 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 			const bool bSoilVacuum = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasSoilVacuum();
 			const bool bChainSaw = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasChainSaw();
 			const bool bFishingNet = Prisoner->GetStashComponent() && Prisoner->GetStashComponent()->HasFishingNet();
-			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bFishingNet != CachedFishingNet)
+			// G-126: 7 is there while he has cigarettes, and lit while one is in his hand
+			const UCOMP_Smoking* Smoking = Prisoner->GetSmokingComponent();
+			const uint8 SmokeSlot = Smoking->IsOut() ? 2 : Smoking->CountInPocket() > 0 ? 1 : 0;
+			if (ToolSlot != CachedEquippedSlot || bHeadlampOn != CachedFlashlightOn || bSoilVacuum != CachedSoilVacuum || bChainSaw != CachedChainSaw || bFishingNet != CachedFishingNet
+				|| SmokeSlot != CachedSmokeSlot)
 			{
+				CachedSmokeSlot = SmokeSlot;
+				if (UWidget* SmokeCol = WidgetTree->FindWidget(TEXT("HotbarCol_7")))
+				{
+					SmokeCol->SetVisibility(SmokeSlot > 0 ? ESlateVisibility::SelfHitTestInvisible : ESlateVisibility::Collapsed);
+				}
 				CachedEquippedSlot = ToolSlot;
 				CachedFlashlightOn = bHeadlampOn;
 				CachedSoilVacuum = bSoilVacuum;
@@ -449,7 +463,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 						// Show icon automatically when the player's tool component exists in-game
 						DynIcon->SetVisibility(Prisoner->FindComponentByClass<UCOMP_PrisonerTools>() ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 					}
-					const bool bActive = (Idx == 3) ? bHeadlampOn : (ToolSlot == (Idx + 1));
+					const bool bActive = Idx == 3 ? bHeadlampOn : Idx == 6 ? SmokeSlot == 2 : ToolSlot == Idx + 1;
 					if (UImage* BgImg = HotbarSlotBgs[Idx])
 					{
 						BgImg->SetBrush(MakeSlotBrush(bActive));

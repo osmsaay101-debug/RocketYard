@@ -81,6 +81,9 @@ public:
 	 *  view (x forward, z up), its origin where the fist closes, its z towards the thumb */
 	void HoldInFist(const FTransform& InView);
 
+	/** G-126, the same for something small in either hand (FRYHandRig::Left, Right) with a finger pose of its own: a cigarette, a lighter */
+	void HoldSmall(int32 Side, ERYHandPose Pose, const FTransform& InView);
+
 	/** One short movement towards a point in the world (clamped to the arm's reach). Starts at once, only on this screen;
 	 *  it never delays or decides anything. */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Hands")
@@ -244,6 +247,7 @@ private:
 	FGoal ToolGoal(int32 Side, const FRYToolHold& Tool) const;
 	FGoal BetweenGoal(int32 Side, const FVector& Middle, const FVector& Half) const;
 	FGoal PropGoal(const FTransform& InView) const;
+	FGoal SmallGoal(int32 Side) const;
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
 	FGoal CardsGoal() const;
@@ -268,6 +272,13 @@ private:
 	uint64 CardsFrame = 0;
 	FTransform FistInView; // G-100
 	uint64 FistFrame = 0;
+	struct FSmall
+	{
+		FTransform InView;
+		ERYHandPose Pose = static_cast<ERYHandPose>(0);
+		uint64 Frame = 0;
+	};
+	FSmall Small[2]; // G-126
 
 	FRYHandRig Rig;
 	TArray<FTransform> Bones; // component space, kept to spare an allocation per frame

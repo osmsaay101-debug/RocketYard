@@ -70,4 +70,6 @@ struct ROCKETYARD_API FRYHandRig
 	/** The grip frame of a hand of a body, relative to its bone RightHand / LeftHand (+Z towards the thumb, +X along the fingers).
 	 *  false: this body still has the old finger bones. */
 	static bool BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip, int32 Side = Right);
+	/** G-126: the same for a thing held in another pose: its place between the fingers, +Z along its axis */
+	static bool BodyHold(const USkeletalMesh* Mesh, int32 Side, ERYHandPose Pose, FTransform& OutHold);
 };

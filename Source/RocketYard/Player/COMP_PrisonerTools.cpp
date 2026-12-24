@@ -51,6 +51,7 @@
 #include "Player/RYImpactCameraShake.h"
 #include "Player/COMP_ChainSaw.h"
 #include "Player/COMP_FishingNet.h"
+#include "Player/COMP_Smoking.h"
 #include "WorkStations/FishingNet.h"
 #include "Player/COMP_SoilVacuum.h"
 #include "Tactile/RYTactileFX.h"
@@ -738,8 +739,12 @@ void UCOMP_PrisonerTools::HandleSecondaryUse()
 {
 	if (URYTactileComponent* Tactile = Prisoner()->GetTactileComponent(); Tactile && !Prisoner()->bIsTased)
 	{
-		Tactile->LocalHandleInput(ERYTactileAction::AltPress);
+		if (Tactile->LocalHandleInput(ERYTactileAction::AltPress))
+		{
+			return;
+		}
 	}
+	Prisoner()->GetSmokingComponent()->HandleAltPress(); // G-126: a ring, another brand
 }
 
 void UCOMP_PrisonerTools::HandleSecondaryUseRelease()
@@ -775,7 +780,11 @@ void UCOMP_PrisonerTools::HandlePrimaryUse()
 	}
 	if (ADormCanteen::HandleClick(Prisoner()))
 	{
-		return; // G-115: a sip or a puff
+		return; // G-115: a sip
+	}
+	if (Prisoner()->GetSmokingComponent()->HandlePress())
+	{
+		return; // G-126: lights it, draws on it
 	}
 	if (EquippedToolSlot == 0)
 	{
@@ -831,6 +840,7 @@ void UCOMP_PrisonerTools::HandlePrimaryUseRelease()
 {
 	Prisoner()->GetInteractionComponent()->HandleOddityRelease(); // G-52
 	Prisoner()->GetInteractionComponent()->HandleBallRelease(); // G-113
+	Prisoner()->GetSmokingComponent()->HandleRelease(); // G-126
 	if (UCOMP_PowerTool* Power = Prisoner()->GetPowerTool(EquippedToolSlot))
 	{
 		Power->SetHeld(false);

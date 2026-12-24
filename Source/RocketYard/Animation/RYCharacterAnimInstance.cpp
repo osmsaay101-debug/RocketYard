@@ -1005,7 +1005,8 @@ void FAnimNode_RYCharacter::Update_AnyThread(const FAnimationUpdateContext& Cont
 	{
 		// stays under it, so the arms never dip on the way
 		const bool bUnder = (O == static_cast<int32>(ERYAnimOverlay::VacuumHold) && In.Overlay == ERYAnimOverlay::VacuumSuck)
-			|| (O == static_cast<int32>(ERYAnimOverlay::SawHold) && In.Overlay == ERYAnimOverlay::SawCut);
+			|| (O == static_cast<int32>(ERYAnimOverlay::SawHold) && In.Overlay == ERYAnimOverlay::SawCut)
+			|| (O == static_cast<int32>(ERYAnimOverlay::SmokeHold) && In.Overlay == ERYAnimOverlay::SmokeDraw);
 		const float Target = (bOverlayAllowed && (static_cast<int32>(In.Overlay) == O || bUnder) && Config.Overlays[O]) ? 1.f : 0.f;
 		OverlayWeights[O] = FMath::FInterpConstantTo(OverlayWeights[O], Target, DeltaTime, 5.f);
 	}
@@ -1844,6 +1845,8 @@ URYCharacterAnimInstance::URYCharacterAnimInstance()
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawHold)] = TEXT("Spine1"); // the back leans with the saw's weight
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SawCut)] = TEXT("Spine");
 	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = TEXT("RightShoulder");
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SmokeHold)] = TEXT("RightShoulder"); // G-126
+	OverlayRootBones[static_cast<int32>(ERYAnimOverlay::SmokeDraw)] = TEXT("RightShoulder");
 	UpperBodyRootBones = { TEXT("Spine") };
 	SpineBones = { TEXT("Spine"), TEXT("Spine1"), TEXT("Spine2") };
 	FootIKBones = { TEXT("LeftFoot"), TEXT("RightFoot") };
