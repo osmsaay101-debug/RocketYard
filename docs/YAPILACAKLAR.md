@@ -3167,6 +3167,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok.
     - [ ] Oyunda denendi (host ve misafir).
 
+- [ ] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-106-gardiyan-director
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PC_PrisonerController.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_FishingNet.cpp`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.cpp`, yeni `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.*`, yeni `Tools/Tests/test_g106_guard_director.py`.
+  - **Sorun / Amaç (kullanıcı):**
+    - Kaçak mal bulunduğunda açılan 2D "Gardiyana Ver / Cebe At" penceresi (`WBP_ChoicePrompt`) yapay; mal doğrudan cebe atılsın ve gardiyan yakınlığı/görüş açısına göre 3 kademeli tepki versin (uzakta 0 şüphe / tam görmedi ama yakında şüphe+üst araması / tam gördü suçüstü).
+    - Balıkçılık sadece balıkçılık iskelesi çevresinde yapılabilsin; madenin içinde de gardiyan devriye gezsin.
+    - Hafif Alien-tarzı yönetmen (`URYGuardDirectorSubsystem`): gündüz 4 iş alanına (tarla, orman, balıkçılık iskelesi, maden girişi) aralıklı gözetim; gece koğuş–köprü–ada yollarında Menace Gauge + 1.5 sn dur-dinle-yaklaş + sigorta sabote sayacı; gece koğuş iskelesi & gemiler %100 güvenli bölge.
+  - **Yapılacak:**
+    1. `AGM_PrisonIsland::IsOnDormPier` ve `IsNearFishingPier` bölge yardımcıları (`Map_Island_Main.umap`'e dokunmadan C++).
+    2. `COMP_PrisonerTools` ve `COMP_FishingNet` olta/ağ atımını balıkçılık iskelesi çevresiyle sınırla.
+    3. `OfferContrabandFind` 2D pencere açmak yerine direkt gizli zulaya ekleyip `URYGuardDirectorSubsystem::EvaluateContrabandPocket` çalıştırsın.
+    4. `ADailyCave` sunucuda 1 `EGuardPost::Mine` gardiyanı spawn etsin; `AAI_GuardPatrol` gece iskele güvenli bölgesi, 1.5 sn ses dinleme ve şüpheli yaklaşım desteği alsın.
+    5. `URYGuardDirectorSubsystem` gündüz iş alanı gözetimi, gece Menace Gauge ve sigorta kutusu sabote sayacını yönetsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme 0 hata ile geçiyor.
+    - [ ] 2 oyunculu PIE (`test_g106_guard_director.py`, normal ve `-PktLag=150`): 3 kademeli kaçak mal tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan, gece iskele güvenli bölgesi, Menace Gauge & `FuseSabotageCount` geçiyor.
+    - [ ] Etkilenen mevcut testler ve F0-08 duman testi (14/14) geçiyor.
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
