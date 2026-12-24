@@ -1,5 +1,6 @@
 #include "AI_And_Events/BridgeDetectorGate.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/GuardRules.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
 #include "WorkStations/Tuktuk.h"
@@ -76,6 +77,7 @@ void ABridgeDetectorGate::DisablePowerForSeconds(float Duration)
 	}
 	bIsPowerDisabled = true;
 	PowerRestoreTimer = FMath::Max(PowerRestoreTimer, Duration);
+	AAI_GuardPatrol::CallToGate(GetWorld(), GetActorLocation(), PowerRestoreTimer);
 }
 
 void ABridgeDetectorGate::Tick(float DeltaSeconds)
@@ -204,14 +206,24 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		}
 	}
 
-	// 1) Sabotaged Fuse Box -> X-Ray is dead, walk straight through undetected!
+	// 1) Sabotaged fuse box: the X-ray is dead, but a guard at the gate searches by hand (G-143). He has two hands: while he is
+	// at one prisoner the next one slips by, and that leaves only suspicion
 	if (bIsPowerDisabled)
 	{
 		PlayerCooldownEndTime.FindOrAdd(PS) = Now + 8.f;
-		PC->Client_ShowStatusMessage(FText::FromString(
-			Stash->HasContraband()
-				? TEXT("X-Ray kapali! Kacak mallarla fark edilmeden gectin!")
-				: TEXT("X-Ray kapali — hizlica gec!")), ENotifySeverity::Success);
+		if (AAI_GuardPatrol::SearchAtGate(GetWorld(), GetActorLocation(), Prisoner))
+		{
+			return; // he says so himself
+		}
+		if (Stash->HasContraband() && !Stash->bHasXRayProofBag)
+		{
+			const float Cost = FGuardRulesRow::Get().UnsearchedPass;
+			Stash->AddSuspicion(Cost);
+			PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
+				TEXT("X-Ray kapali, arayan olmadi: kacakla gectin! (+%%%.0f suphe)"), Cost)), ENotifySeverity::Warning);
+			return;
+		}
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray kapali, arayan yok.")), ENotifySeverity::Success);
 		return;
 	}
 
@@ -231,7 +243,7 @@ void ABridgeDetectorGate::ScanPrisoner(ACH_Prisoner* Prisoner)
 		}
 
 		PC->Client_ShowStatusMessage(FText::FromString(bGuardAlerted
-			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Korkuluktan at veya sigortayi indir!)"), Confiscated)
+			? FString::Printf(TEXT("X-RAY ALARMI! %d acik kacak esyaya el konuldu! (Kutuya teslim etsen suphen duserdi.)"), Confiscated)
 			: FString::Printf(TEXT("X-RAY ALARMI! %d kacak esyaya el konuldu (+25%% Suphe)!"), Confiscated)), ENotifySeverity::Danger);
 		return;
 	}

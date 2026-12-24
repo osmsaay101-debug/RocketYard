@@ -1,5 +1,6 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
+#include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/XRayFuseBox.h"
 #include "Core/GM_PrisonIsland.h"
 #include "Core/GS_IslandState.h"
@@ -182,6 +183,7 @@ void URYGuardDirectorSubsystem::TickDirector()
 	{
 		MenaceGauge = FMath::Max(0.f, MenaceGauge - 10.f * DirectorTickInterval);
 		MenaceHighDuration = 0.f;
+		TickFollowers();
 		TickDayWatch(DirectorTickInterval);
 	}
 	else if (Phase == EDayPhase::Night)
@@ -191,7 +193,21 @@ void URYGuardDirectorSubsystem::TickDirector()
 	}
 	else if (Phase == EDayPhase::EveningBridgeCheck)
 	{
+		TickFollowers();
 		TickFuseHabit(DirectorTickInterval);
+	}
+}
+
+void URYGuardDirectorSubsystem::TickFollowers()
+{
+	const float From = FGuardRulesRow::Get().FollowFrom;
+	for (TActorIterator<ACH_Prisoner> It(GetWorld()); It; ++It)
+	{
+		const UCOMP_PrisonerStash* Stash = It->GetStashComponent();
+		if (Stash && Stash->SuspicionLevel >= From - 0.5f)
+		{
+			AAI_GuardPatrol::CallToFollow(GetWorld(), *It);
+		}
 	}
 }
 

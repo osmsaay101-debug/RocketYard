@@ -39,6 +39,8 @@ enum class EGuardPost : uint8
  * Day: patrol, and pat down prisoners with high suspicion. Evening: man the checkpoints and send everyone to the dorm.
  * Night: curfew patrol with a lamp. Runners and attackers are chased and tased; whoever is caught red-handed goes to solitary.
  * G-127: the dorm's guard keeps watch in the yard only on a night after a missed quota; on the others he spends it across the bridge.
+ * G-143: outside the night the suspicious are looked at, the longer and the more often the more suspicious they are, and a guard
+ * walks at the side of whoever is at 100 until that is down again. All the numbers are in DT_GuardRules.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AAI_GuardPatrol : public ACharacter, public IInteractableInterface
@@ -127,6 +129,18 @@ public:
 	/** G-106, server: guard heard something suspicious (e.g., contraband pocketed nearby without LoS); walks over and frisks if still close. */
 	void InvestigateSuspiciousPrisoner(ACH_Prisoner* Target);
 
+	/** G-143, server: the X-ray has lost its power; the nearest guard with nothing better to do runs there for this long and a little more */
+	static void CallToGate(UWorld* World, const FVector& Gate, float Seconds);
+
+	/** G-143, server: this prisoner walks through the dead X-ray. True when a guard at the gate has his hands free and stops him */
+	static bool SearchAtGate(UWorld* World, const FVector& Gate, ACH_Prisoner* Prisoner);
+
+	/** G-143, server: a prisoner at 100 gets a guard at his side; asked every few seconds */
+	static void CallToFollow(UWorld* World, ACH_Prisoner* Prisoner);
+
+	/** G-143: what this prisoner would have to pay him now */
+	int32 GetBribePrice(const ACH_Prisoner* Prisoner) const;
+
 	/** G-106: true if the director may send this guard to watch a work zone or inspect a fuse box. */
 	bool CanAcceptDirectorWatch() const;
 
@@ -150,6 +164,10 @@ public:
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<class UDataTable> LooksTable;
+
+	/** Kept in memory for FGuardRulesRow::Get */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<class UDataTable> RulesTable;
 
 	UFUNCTION()
 	void OnRep_Look();
@@ -198,20 +216,35 @@ private:
 	float DirectedTravelTimer = 0.f;
 	/** G-52: on the way to a noise: the next noise may send him on */
 	bool bDirectedByNoise = false;
+	/** G-143: he runs there */
+	bool bDirectedInHaste = false;
 	/** G-106: brief pause to turn chest lamp toward a noise before walking over */
 	float NoiseListenTimer = 0.f;
 	/** G-106: prisoner this guard heard pocketing contraband and is walking over to frisk */
 	UPROPERTY(Transient)
 	TWeakObjectPtr<ACH_Prisoner> SuspiciousTarget;
 
-	// Pat-down
-	UPROPERTY(Transient)
+	// Pat-down. Known everywhere: the price of the bribe hangs on it
+	UPROPERTY(Transient, Replicated)
 	TWeakObjectPtr<ACH_Prisoner> FriskTarget;
 	bool bSearching = false;
+	/** G-143: at the dead X-ray, not because of the prisoner's suspicion */
+	bool bGateSearch = false;
 	float FriskTimer = 0.f;
 	float FriskCooldown = 0.f;
 	float ShoutCooldown = 0.f;
 	FVector FriskSpot = FVector::ZeroVector;
+
+	// G-143: a look at somebody suspicious, or (WatchTarget empty) the time until the next one
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> WatchTarget;
+	float WatchTimer = 0.f;
+
+	// G-143: the prisoner whose side he does not leave
+	UPROPERTY(Transient)
+	TWeakObjectPtr<ACH_Prisoner> FollowTarget;
+	float FollowStuckTimer = 0.f;
+	float FollowRestTimer = 0.f;
 
 	// Walking
 	FVector MoveGoal = FVector::ZeroVector;
@@ -231,6 +264,16 @@ private:
 	void TickDirected(float DeltaSeconds);
 	void TickDuty(float DeltaSeconds);
 	void LookForPrisoners(float DeltaSeconds);
+	/** G-143: true while he stands and looks at somebody suspicious */
+	bool TickWatch(float DeltaSeconds);
+	ACH_Prisoner* PickSuspect() const;
+	/** G-143: true while he is at the side of FollowTarget, or on the way there */
+	bool TickFollow(float DeltaSeconds);
+	bool CanFollow(const ACH_Prisoner* Prisoner) const;
+	void StopFollowing(float Rest);
+	/** Neither in the cell, nor tased, nor an invisible admin, nor in a place where he is left alone */
+	bool IsFairGame(const ACH_Prisoner* Prisoner) const;
+	bool HasLineTo(const ACH_Prisoner* Prisoner) const;
 	void BeginFrisk(ACH_Prisoner* Prisoner);
 	void EndFrisk(float Cooldown);
 	void StopChase();

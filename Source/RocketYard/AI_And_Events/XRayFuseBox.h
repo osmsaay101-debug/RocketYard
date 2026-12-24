@@ -13,8 +13,9 @@ class USoundBase;
 
 /**
  * Wall-mounted X-Ray electrical breaker box outside the bridge Guard Checkpoint.
- * Flipping it disables the X-Ray detector gate for 6.5s and draws the nearest guard
- * over to inspect/reset it (enabling solo dash or co-op distraction smuggling).
+ * Flipping it disables the X-Ray detector gate for 6.5s. G-143: that alone gets nobody through any more. The nearest guard
+ * runs to the gate and searches by hand, one prisoner at a time, so somebody has to keep him busy; and after a few pulls
+ * a day the guards put a padlock on the box.
  */
 UCLASS(Blueprintable)
 class ROCKETYARD_API AXRayFuseBox : public AActor, public IInteractableInterface
@@ -31,7 +32,15 @@ public:
 	float PowerDisableDuration = 6.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
-	float SabotageCooldownDuration = 22.f;
+	float SabotageCooldownDuration = 90.f;
+
+	/** G-143: after this many pulls the box is shut until the next day (0 = never) */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
+	int32 PullsPerDay = 2;
+
+	/** G-143: the last pull this day allows was made; read on every machine */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Security")
+	bool IsShutForToday() const;
 
 	/** F5-10: suspicion the saboteur always gets */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Security")
@@ -96,5 +105,13 @@ protected:
 
 private:
 	void RefreshVisuals();
+	int32 GetDay() const;
 	float PowerRestoreTimer = 0.f;
+
+	/** The day PullsMade counts for */
+	UPROPERTY(Replicated)
+	int32 PullDay = 0;
+
+	UPROPERTY(Replicated)
+	int32 PullsMade = 0;
 };

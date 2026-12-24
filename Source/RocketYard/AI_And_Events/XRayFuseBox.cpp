@@ -2,6 +2,7 @@
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
+#include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerStash.h"
@@ -54,6 +55,8 @@ void AXRayFuseBox::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(AXRayFuseBox, bIsSabotaged);
 	DOREPLIFETIME(AXRayFuseBox, CooldownEndServerTime);
+	DOREPLIFETIME(AXRayFuseBox, PullDay);
+	DOREPLIFETIME(AXRayFuseBox, PullsMade);
 }
 
 void AXRayFuseBox::OnRep_FuseState()
@@ -94,6 +97,17 @@ void AXRayFuseBox::SetCooldownRemaining(float Seconds)
 	const AGameStateBase* GS = World ? World->GetGameState() : nullptr;
 	const double ServerNow = GS ? GS->GetServerWorldTimeSeconds() : (World ? World->GetTimeSeconds() : 0.0);
 	CooldownEndServerTime = ServerNow + static_cast<double>(Clamped);
+}
+
+int32 AXRayFuseBox::GetDay() const
+{
+	const AGS_IslandState* GS = GetWorld() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr;
+	return GS ? GS->CurrentDay : 0;
+}
+
+bool AXRayFuseBox::IsShutForToday() const
+{
+	return PullsPerDay > 0 && PullDay == GetDay() && PullsMade >= PullsPerDay;
 }
 
 void AXRayFuseBox::RefreshVisuals()
@@ -170,7 +184,12 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 
 	if (bIsSabotaged)
 	{
-		if (PC) { PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray zaten kapali! Hemen gec!"))); }
+		if (PC) { PC->Client_ShowStatusMessage(FText::FromString(TEXT("X-Ray zaten kapali. Kapiya bakan gardiyana dikkat!"))); }
+		return;
+	}
+	if (IsShutForToday())
+	{
+		PC->Client_ShowStatusMessage(FText::FromString(TEXT("Gardiyanlar sigorta kutusunu kilitlemis. Yarina kadar acilmaz.")), ENotifySeverity::Warning);
 		return;
 	}
 
@@ -186,6 +205,8 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	}
 
 	bIsSabotaged = true;
+	PullsMade = PullDay == GetDay() ? PullsMade + 1 : 1;
+	PullDay = GetDay();
 	PowerRestoreTimer = PowerDisableDuration;
 	SetCooldownRemaining(SabotageCooldownDuration);
 	RefreshVisuals();
@@ -196,24 +217,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 		URYGuardDirectorSubsystem::NotifyFuseBoxSabotaged(World);
 		for (TActorIterator<ABridgeDetectorGate> It(World); It; ++It)
 		{
-			It->DisablePowerForSeconds(PowerDisableDuration);
-		}
-
-		// Draw the nearest guard over to inspect & reset the fuse box!
-		AAI_GuardPatrol* NearestGuard = nullptr;
-		float BestDistSq = FMath::Square(3500.f);
-		for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
-		{
-			const float DSq = FVector::DistSquared(GetActorLocation(), It->GetActorLocation());
-			if (DSq < BestDistSq)
-			{
-				BestDistSq = DSq;
-				NearestGuard = *It;
-			}
-		}
-		if (NearestGuard)
-		{
-			NearestGuard->DirectToLocation(GetActorLocation() + GetActorForwardVector() * 110.f, PowerDisableDuration * 0.7f, GetActorLocation());
+			It->DisablePowerForSeconds(PowerDisableDuration); // G-143: which also calls a guard to the gate
 		}
 	}
 
@@ -229,7 +233,7 @@ void AXRayFuseBox::Interact_Implementation(AController* Interactor)
 	if (PC)
 	{
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(
-			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali — Gardiyan kutuya bakiyor, hemen gec!"), PowerDisableDuration)), ENotifySeverity::Success);
+			TEXT("SIGORTA INDIRILDI! X-Ray %.0f sn kapali. Gardiyan kapiya kosuyor, geceni elle arayacak!"), PowerDisableDuration)), ENotifySeverity::Success);
 		PC->Client_ShowStatusMessage(FText::FromString(FString::Printf(TEXT("Supheyi cektin: +%.0f%s"), Suspicion,
 			bSeen ? TEXT(" (gardiyan seni gordu!)") : (bGuardNear ? TEXT(" (yakinda gardiyan vardi)") : TEXT("")))),
 			bGuardNear ? ENotifySeverity::Danger : ENotifySeverity::Warning);
@@ -259,7 +263,11 @@ FText AXRayFuseBox::GetInteractPrompt_Implementation() const
 {
 	if (bIsSabotaged)
 	{
-		return FText::FromString(TEXT("X-Ray Kapali (Gec!)"));
+		return FText::FromString(TEXT("X-Ray Kapali"));
+	}
+	if (IsShutForToday())
+	{
+		return FText::FromString(TEXT("Sigorta Kutusu Kilitli (yarina kadar)"));
 	}
 	const float RemainingCooldown = GetCooldownRemaining();
 	if (RemainingCooldown > 0.f)

@@ -8,6 +8,7 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "AI_And_Events/BridgeDetectorGate.h"
+#include "AI_And_Events/GuardRules.h"
 #include "AI_And_Events/COMP_Trader.h"
 #include "AI_And_Events/BlackMarketShipBase.h"
 #include "EngineUtils.h"
@@ -70,7 +71,7 @@ void APC_PrisonerController::ResolveContrabandFindInternal(const FInventoryItemD
 
 	if (bHandOverToGuard)
 	{
-		Prisoner->GetStashComponent()->ReduceSuspicion(20.f);
+		Prisoner->GetStashComponent()->ReduceSuspicion(FGuardRulesRow::Get().FindRelief);
 		if (AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>())
 		{
 			GM->AddResourceToQuota(Item.ItemId, FMath::Max(1, Item.QuotaValue));

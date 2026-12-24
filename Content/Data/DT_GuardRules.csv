@@ -1,0 +1,2 @@
+---,BoxRelief,FindRelief,BribeRelief,BribePrice,BribePerPiece,BribeFrom,HandSearchRange,GateCallRange,GateStaySeconds,UnsearchedPass,WatchFrom,WatchDistance,LookSeconds,RestSeconds,FollowFrom,FollowUntil,FollowRange,FollowDistance
+Default,30,20,15,75,60,20,900,3500,6,20,15,"(X=900,Y=2800)","(X=1.5,Y=9)","(X=14,Y=1.5)",100,70,9000,230

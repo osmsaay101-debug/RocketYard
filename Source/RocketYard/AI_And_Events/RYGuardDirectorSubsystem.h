@@ -70,6 +70,8 @@ private:
 	void TickDayWatch(float DeltaSeconds);
 	void TickNightMenace(float DeltaSeconds);
 	void TickFuseHabit(float DeltaSeconds);
+	/** G-143: whoever is at 100 has a guard at his side */
+	void TickFollowers();
 
 	FTimerHandle DirectorTimerHandle;
 
