@@ -23,7 +23,7 @@ namespace RocketRig
 	// Rig space (cm): the boards face +X (toward the player), Y runs sideways, Z up from the ground. Seen by a player in front
 	// of the rig +Y is on the left: the bolts left, the seam in the middle, the gauge right.
 	// The models are made in the same places (Tools/Blender/build_tactile_props_g120.py).
-	const FVector Boards[RYRocket::TasksInStage] = { FVector(3.f, 62.f, 112.f), FVector(3.4f, 0.f, 115.f), FVector(5.f, -64.f, 113.f) };
+	const FVector Boards[RYRocket::TasksInStage] = { FVector(3.f, 62.f, 112.f), FVector(3.4f, 0.f, 115.f), FVector(5.f, -64.f, 114.f) };
 	constexpr float BoltOut = 5.4f;     // under the head, from the board: out and screwed in
 	constexpr float BoltIn = 0.6f;
 	constexpr float HeadMiddle = 1.7f;
@@ -31,12 +31,12 @@ namespace RocketRig
 	constexpr int32 Marks = 7;          // the green band of the gauge
 	const FVector DialCenter(5.6f, -64.f, 128.f);
 	constexpr float NeedleSweep = 240.f; // degrees, half of it to either side of straight up
-	const FVector PumpTop(16.f, -64.f, 86.f);
+	const FVector PumpTop(16.f, -64.f, 98.f);
 	constexpr float PumpStroke = 8.f;
-	const FVector Valve(16.f, -52.f, 90.f);
+	const FVector Valve(16.f, -50.f, 112.f);
 
 	// where the view stands for each board and what it looks at
-	const FVector ViewFrom[RYRocket::TasksInStage] = { FVector(68.f, 54.f, 121.f), FVector(62.f, -7.f, 124.f), FVector(84.f, -55.f, 121.f) };
+	const FVector ViewFrom[RYRocket::TasksInStage] = { FVector(68.f, 54.f, 121.f), FVector(62.f, -7.f, 124.f), FVector(98.f, -55.f, 122.f) };
 	constexpr float ViewFov = 60.f;
 	constexpr float ViewFollows = 0.12f; // the view leans after the hand by this much
 
