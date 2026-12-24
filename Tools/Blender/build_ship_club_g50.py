@@ -6,7 +6,9 @@ G-50: the club, a neon disco yacht (SM_Boat_StripClub_Hull, SM_Boat_StripClub_In
 Frame in metres, x forward, y left (Unreal y = -y); the pier is on +y, pier edge y = 6.35, pier top z = 2.13, sea z = 1.23.
   main deck z 2.74, x -8.7..10.9 | saloon x -3.0..6.9, inside y +-3.40, ceiling 5.97 | door in its +y wall x 1.02..2.42 with a sill for the map's gangplank
   gangplank of the map: x 1.10..2.34, crest y 3.22..3.86 at z 3.37, one step 3.05 to y 2.86
-  bar man's feet (-2.12, 0), bar x -1.85..-1.15 | podium (2.55, 0) r 1.35, top z 3.07, pole to z 5.90 | the map's disco ball hangs at (1.15, 0), z 4.90..5.74
+  bar man's feet (-2.12, 0), bar x -1.85..-1.15 | podium (2.55, 0) r 1.35, top z 3.07 | the map's disco ball hangs at (1.15, 0), z 4.90..5.74
+  G-100: soft drinks only; the dancer's stage has steps towards the curtain of the backstage corner x 5.60..6.85, y 1.95..3.2; Club.json also holds
+  seats, stage, stage_path, drinks (their places on the counter) and stage_lights for AClubStage
   aft door x -3.0, y 1.72..2.96 | stairs on the aft deck, y -2.9..-1.7, x -7.3 up to -3.3 | front door x 6.9, y -2.95..-1.75
   upper deck z 6.15, x -3.3..7.9 | wheelhouse x 3.9..6.4, y +-1.5 | hard top x -2.9..2.6
 """
@@ -15,13 +17,14 @@ import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from build_ship_casino_g50 import *  # noqa: E402,F403
-from build_ship_casino_g50 import at, bulb_row, fence, half_at, out, rect, shade, sweep, transom, glass_cup, bottles, stool, plant, sofa, life_ring  # noqa: E402
+from build_ship_casino_g50 import at, bulb_row, half_at, out, rect, shade, sweep, transom, plant, sofa, life_ring  # noqa: E402
 
 DZ, UZ, CE = 2.74, 6.15, 5.97
 PLUM, PEARL, NIGHT, VIOLET, SILVER, BLK = lin("#33184A", 1.5), (1.0, 0.50, 0.56), lin("#1B1730", 1.5), lin("#6A3A9C", 1.4), lin("#D4D8E2", 1.2), lin("#1E1C24", 1.3)
 PINK, CYAN, PURP, YEL, LIME, ORNG = "#FF2E96", "#20D8FF", "#9040FF", "#FFC830", "#60FF60", "#FF7A28"
 NEON = [PINK, CYAN, PURP, YEL, LIME, ORNG]
 CHR = (BRASS, SILVER)
+SODA, SALGAM, LEMON, COPPER, FOAM, TEA, CUP = lin("#1F8A48", 1.3), lin("#5A0E3A", 1.35), lin("#F6D02A", 1.2), lin("#C8713C", 1.35), (0.93, 0.91, 0.86), lin("#9A3410", 1.4), lin("#C8622E", 1.25)
 
 
 def neon(k, pts, tint, r=0.018, closed=False, seg=5, power=0.55):
@@ -38,12 +41,17 @@ def on_wall(c, n):
 def neon_sign(k, kind, c, n, s=1.0):
     p = on_wall(c, n)
     arc = lambda cx, cy, r, a0, a1, m=10: [p(cx + r * math.cos(a0 + (a1 - a0) * q / m), cy + r * math.sin(a0 + (a1 - a0) * q / m)) for q in range(m + 1)]
-    if kind == "glass":                                                 # cocktail glass with a straw
-        neon(k, [p(-0.28 * s, 0.30 * s), p(0.28 * s, 0.30 * s), p(0, -0.02 * s)], CYAN, closed=True)
-        neon(k, [p(0, -0.02 * s), p(0, -0.34 * s)], CYAN)
-        neon(k, [p(-0.15 * s, -0.34 * s), p(0.15 * s, -0.34 * s)], CYAN)
-        neon(k, [p(-0.02 * s, 0.12 * s, 0.05), p(0.20 * s, 0.50 * s, 0.05)], YEL)
-        neon(k, arc(0.12 * s, 0.31 * s, 0.09 * s, 0, 2 * PI)[:-1], PINK, closed=True)
+    if kind == "soda":                                                  # a bottle with bubbles
+        neon(k, [p(q[0] * s, q[1] * s) for q in ((-0.14, -0.40), (0.14, -0.40), (0.14, 0.06), (0.05, 0.22), (0.05, 0.38), (-0.05, 0.38), (-0.05, 0.22), (-0.14, 0.06))], LIME, closed=True)
+        neon(k, [p(-0.14 * s, -0.24 * s), p(0.14 * s, -0.24 * s)], CYAN)
+        neon(k, [p(-0.14 * s, -0.04 * s), p(0.14 * s, -0.04 * s)], CYAN)
+        for x, y, r in ((0.20, 0.36, 0.05), (0.30, 0.18, 0.035), (0.26, 0.52, 0.03)):
+            neon(k, arc(x * s, y * s, r * s, 0, 2 * PI, 7)[:-1], CYAN, 0.013, closed=True, seg=4)
+    elif kind == "lemon":                                               # a slice of lemon
+        neon(k, arc(0, 0, 0.36 * s, 0, 2 * PI, 18)[:-1], YEL, closed=True)
+        for q in range(6):
+            a, g = q * PI / 3 + 0.26, 0.40
+            neon(k, [p((0.07 * math.cos(a)) * s, (0.07 * math.sin(a)) * s), p(0.28 * math.cos(a - g) * s, 0.28 * math.sin(a - g) * s), p(0.28 * math.cos(a + g) * s, 0.28 * math.sin(a + g) * s)], LIME if q % 2 else YEL, 0.013, closed=True, seg=4)
     elif kind == "note":
         neon(k, [p(-0.18 * s, -0.22 * s), p(-0.18 * s, 0.32 * s), p(0.24 * s, 0.40 * s), p(0.24 * s, -0.14 * s)], PINK)
         for x, y in ((-0.26, -0.24), (0.16, -0.16)):
@@ -71,9 +79,11 @@ def speaker(k, x, y, z, yaw, w=0.62, h=1.35, solid=True):
         k.box((0.262, 0, h / 2), (0.01, w - 0.07, h - 0.08), FABRIC, shade(BLK, 1.6), bevel=0)
         R = (0, PI / 2, 0)
         for zz, r in ((0.36, min(0.24, w * 0.4)), (h - 0.52, min(0.20, w * 0.34)), (h - 0.19, 0.08)):
-            k.lathe([(r, 0), (r + 0.025, 0.0), (r + 0.025, 0.02), (r, 0.024)], (0.268, 0, zz), BRASS, SILVER, 16, rot=R)
-            k.lathe([(0, 0.018), (r * 0.35, 0.006), (r * 0.36, -0.03 + 0.032), (r, 0.018)], (0.268, 0, zz), FABRIC, shade(BLK, 0.8), 16, rot=R)
-            k.lathe([(r * 0.62, 0.012), (r * 0.70, 0.016)], (0.272, 0, zz), GLOW, shade(lin(PINK if zz < 0.5 else CYAN), 0.35), 16, rot=R)
+            if h < 1.0 and zz == h - 0.52:
+                continue                                                # no room for it in the small box
+            k.lathe([(r, 0), (r + 0.025, 0.0), (r + 0.025, 0.02), (r, 0.024)], (0.268, 0, zz), BRASS, SILVER, 13, rot=R)
+            k.lathe([(0, 0.018), (r * 0.35, 0.006), (r * 0.36, -0.03 + 0.032), (r, 0.018)], (0.268, 0, zz), FABRIC, shade(BLK, 0.8), 13, rot=R)
+            k.lathe([(r * 0.62, 0.012), (r * 0.70, 0.016)], (0.272, 0, zz), GLOW, shade(lin(PINK if zz < 0.5 else CYAN), 0.35), 13, rot=R)
         if solid:
             k.solid((0, 0, h / 2), (0.52, w, h))
 
@@ -91,17 +101,148 @@ def moving_head(k, c, aim, light):
     k.lathe([(0.0, 0.135), (0.085, 0.135)], h, GLOW, shade(lin(light), 0.9), 10, rot=R)
 
 
+# ---------------------------------------------------------------- soft drinks. The ships' glass is opaque in the game: the colour is what is inside
+def soda_bottle(k, c, h=0.20, r=0.030):
+    k.lathe([(r, 0), (r, h * 0.52), (r * 0.42, h * 0.80), (r * 0.42, h * 0.94)], c, GLASS, SODA, 6)
+    k.lathe([(r + 0.002, h * 0.12), (r + 0.002, h * 0.42)], c, FABRIC, IVORY, 6)
+    k.lathe([(r * 0.58, h * 0.92), (r * 0.52, h), (0, h * 1.005)], c, BRASS, SILVER, 5)
+
+
+def salgam_bottle(k, c, h=0.165, r=0.052):
+    """Short and flat-shouldered with a wide mouth, a metal lid and a carrot stick inside: nobody takes it for wine."""
+    k.lathe([(r, 0), (r, h * 0.70), (r * 0.70, h * 0.78), (r * 0.70, h * 0.86)], c, GLASS, SALGAM, 7)
+    k.lathe([(r * 0.80, h * 0.84), (r * 0.80, h), (0, h * 1.01)], c, STEEL, lin("#D8DCE2", 1.1), 7)
+    for a, b in ((-PI / 2 - 0.42, 0.30), (-PI / 2 + 0.52, -0.22)):
+        k.pipe([V(c) + V((r * 0.93 * math.cos(a), r * 0.93 * math.sin(a), h * 0.08)), V(c) + V((r * 0.93 * math.cos(a + b), r * 0.93 * math.sin(a + b), h * 0.62))], 0.009, FABRIC, lin("#E0701E", 1.3), 3)
+
+
+def lemonade_jar(k, c, h=0.17, r=0.056, yaw=0.0):
+    """Short and plump with a wide mouth, a domed glass lid and a slice of lemon on it: nobody takes it for champagne."""
+    k.lathe([(r * 0.80, 0), (r, h * 0.20), (r, h * 0.55), (r * 0.74, h * 0.76)], c, GLASS, LEMON, 7)
+    k.lathe([(r * 0.88, h * 0.76), (r * 0.74, h * 0.87), (0, h * 0.95)], c, GLASS, lin("#E0F0FF"), 7)
+    k.lathe([(r * 0.24, h * 0.92), (0, h * 1.07)], c, BRASS, GOLD, 4)
+    k.lathe([(0.036, -0.002), (0.029, 0.004), (0, 0.0045)], V(c) + V((r * 0.20 * math.sin(yaw), -r * 1.0, h * 0.38)), GLASS, W1, 8, rot=(PI / 2, 0, yaw * 0.3), tints=lambda j: (lin("#7FA81E", 1.2), (1.0, 0.95, 0.45), (1.0, 0.98, 0.70))[j])
+
+
+def salgam_jar(k, c, h=0.19, r=0.062):
+    """Pickling jar: purple turnip juice with carrot sticks at the glass."""
+    k.lathe([(r, 0), (r, h * 0.74), (r * 0.78, h * 0.86)], c, GLASS, SALGAM, 9)
+    k.lathe([(r * 0.86, h * 0.85), (r * 0.86, h), (0, h * 1.01)], c, BRASS, GOLD, 8)
+    for q in range(3):                                                  # only where somebody looks: the front half
+        a = -PI / 2 + (q - 1) * 0.85
+        k.pipe([V(c) + V((r * 0.955 * math.cos(a), r * 0.955 * math.sin(a), h * 0.16)), V(c) + V((r * 0.955 * math.cos(a + 0.35), r * 0.955 * math.sin(a + 0.35), h * 0.66))], 0.010, FABRIC, lin("#E0701E", 1.3), 3)
+
+
+def lemonade(k, c, h=0.14, r=0.033):
+    k.lathe([(r * 0.82, 0), (r, h * 0.86)], c, GLASS, LEMON, 7)
+    k.lathe([(r * 1.01, h * 0.86), (r * 1.05, h), (0, h * 0.93)], c, GLASS, lin("#E8EFE2"), 7)
+    lemon_slice(k, V(c) + V((r * 0.9, 0, h * 1.02)), 0.026, (0, PI / 2, 0.6))
+    k.pipe([V(c) + V((0, 0, h * 0.8)), V(c) + V((-r * 0.9, 0.01, h * 1.55))], 0.004, PAINT, RED, 3)
+
+
+def lemon_slice(k, c, r, rot):
+    k.lathe([(r, -0.002), (r * 0.98, 0.003), (r * 0.80, 0.003), (0, 0.0035)], c, FABRIC, LEMON, 8, rot=rot, tints=lambda j: (LEMON, LEMON, (1.0, 0.92, 0.50), LEMON)[j])
+
+
+def lemon_fruit(k, c, r=0.034, yaw=0.0):
+    k.lathe([(0, -r * 1.35), (r * 0.62, -r * 0.9), (r, 0), (r * 0.62, r * 0.9), (0, r * 1.35)], V(c) + V((0, 0, r)), FABRIC, LEMON, 7, rot=(PI / 2, 0, yaw))
+
+
+def tea_glass(k, c, h=0.085):
+    """Slim-waisted tea glass on its saucer."""
+    k.lathe([(0.030, 0), (0.048, 0.010), (0, 0.006)], c, PAINT, IVORY, 7)
+    b = V(c) + V((0, 0, 0.008))
+    k.lathe([(0.021, 0), (0.024, h * 0.18), (0.016, h * 0.52), (0.0235, h)], b, GLASS, TEA, 6)
+    k.lathe([(0.0245, h * 0.86), (0.0245, h), (0, h * 0.90)], b, GLASS, lin("#E6E2D8"), 6)
+
+
+def ayran_mug(k, c, h=0.085, r=0.042):
+    """Flared copper cup, the foam low and level with the rim."""
+    k.lathe([(r * 0.62, 0), (r * 0.94, h * 0.38), (r * 0.94, h * 0.78), (r * 1.10, h)], c, STEEL, CUP, 8)
+    k.lathe([(r * 1.05, h * 0.99), (r * 0.62, h * 1.10), (0, h * 1.13)], c, FABRIC, FOAM, 8)
+    k.pipe([V(c) + V((0, r * 0.92 + d, z * h)) for d, z in ((0, 0.80), (0.028, 0.76), (0.028, 0.36), (0, 0.26))], 0.006, STEEL, CUP, 3)
+
+
+def copper_jug(k, c, h=0.26, yaw=0.0):
+    r = h * 0.32
+    k.lathe([(r * 0.72, 0), (r, h * 0.20), (r * 0.98, h * 0.42), (r * 0.50, h * 0.74), (r * 0.56, h * 0.94), (r * 0.66, h)], c, BRASS, COPPER, 11)
+    k.lathe([(r * 0.60, h * 0.93), (r * 0.40, h * 1.02), (0, h * 1.04)], c, FABRIC, FOAM, 9)
+    e = V((math.cos(yaw), math.sin(yaw), 0))
+    k.pipe([V(c) + e * r * a + V((0, 0, h * z)) for a, z in ((0.55, 0.90), (1.15, 0.86), (1.30, 0.55), (0.95, 0.30))], 0.009, BRASS, COPPER, 4)
+
+
+def ayran_fountain(k, c):
+    """Copper basin in which the ayran foams: a spout in the middle throws it up."""
+    c = V(c)
+    k.lathe([(0.115, 0), (0.125, 0.02), (0.085, 0.05), (0.075, 0.13), (0.150, 0.18), (0.172, 0.24), (0.172, 0.33), (0.182, 0.345), (0.160, 0.335)], c, BRASS, COPPER, 14)
+    k.lathe([(0.174, 0.255), (0.183, 0.27), (0.174, 0.285)], c, BRASS, GOLD, 14)
+    k.lathe([(0.165, 0.310), (0.13, 0.325), (0.10, 0.330)], c, FABRIC, FOAM, 14)
+    for q in range(6):                                                  # foam bubbles
+        a, d = q * 1.05 + 0.3, 0.125 + 0.014 * (q % 2)
+        k.lathe([(0.026 - 0.002 * q, 0), (0.019 - 0.0015 * q, 0.016), (0, 0.024)], c + V((d * math.cos(a), d * math.sin(a), 0.322)), FABRIC, FOAM, 6)
+    k.lathe([(0.112, 0.325), (0.106, 0.40), (0.080, 0.462), (0.045, 0.482), (0.020, 0.470)], c, FABRIC, FOAM, 12)
+    k.lathe([(0.020, 0.462), (0.024, 0.490), (0, 0.505)], c, BRASS, COPPER, 7)
+    k.pipe([c + V((0.07, 0, 0.10)), c + V((0.135, 0, 0.10)), c + V((0.145, 0, 0.065))], 0.010, BRASS, GOLD, 5)
+    k.pipe([c + V((0.115, 0, 0.10)), c + V((0.115, 0, 0.135))], 0.006, BRASS, GOLD, 4)
+
+
+def lemonade_tank(k, c):
+    """Drinks dispenser; +x is its front."""
+    c = V(c)
+    k.lathe([(0.105, 0), (0.115, 0.015), (0.070, 0.035), (0.060, 0.115), (0.124, 0.135), (0.128, 0.15)], c, *CHR, 13)
+    k.lathe([(0.122, 0.15), (0.122, 0.41)], c, GLASS, LEMON, 16)
+    k.lathe([(0.1225, 0.405), (0.1225, 0.440)], c, GLASS, lin("#E8EFE2"), 16)
+    k.lathe([(0.130, 0.438), (0.130, 0.458), (0.075, 0.480), (0, 0.486)], c, *CHR, 13)
+    k.lathe([(0.012, 0.48), (0.020, 0.505), (0, 0.512)], c, *CHR, 6)
+    for q in range(7):                                                  # slices pressed against the glass, on the front half
+        a, z = (q - 3) * 0.44, (0.21, 0.33, 0.25, 0.36, 0.20, 0.31, 0.24)[q]
+        lemon_slice(k, c + V((0.1215 * math.cos(a), 0.1215 * math.sin(a), z)), 0.036, (0, PI / 2, a))
+    for a, z in ((-0.22, 0.285), (0.66, 0.27), (-1.05, 0.29)):          # mint
+        k.poly([c + V((0.1275 * math.cos(a + u), 0.1275 * math.sin(a + u), z + w)) for u, w in ((-0.12, 0), (0.03, 0.022), (0.16, 0.0), (0.03, -0.018))], FABRIC, lin("#3F8F3A", 1.3), (math.cos(a), math.sin(a), 0))
+    k.pipe([c + V((0.055, 0, 0.085)), c + V((0.135, 0, 0.085)), c + V((0.145, 0, 0.05))], 0.010, *CHR, 6)
+    k.box(c + V((0.125, 0, 0.108)), (0.014, 0.045, 0.012), PAINT, RED, bevel=0)
+
+
+def velvet(k, side, mid, z0, z1, tie, x, tint, slot=FABRIC, pleats=5, rows=8):
+    """One half of a stage curtain in the plane x = const: hangs from side to mid at the top and is gathered to the side at height tie (None: hangs straight)."""
+    w, n, R = mid - side, pleats * (4 if tie else 2), []
+    for j in range(rows + 1):
+        v = j / rows
+        z = lerp(z1, z0, v)
+        if tie is None:
+            g = 1.0
+        elif z >= tie:
+            g = lerp(0.17, 1.0, ((z - tie) / (z1 - tie)) ** 1.25)
+        else:
+            g = lerp(0.17, 0.30, ((tie - z) / (tie - z0)) ** 0.7)
+        d = 0.030 + 0.030 * (1 - g)
+        R.append([V((x + d * (math.sin(2 * PI * pleats * i / n) if tie else (-1) ** i), side + w * g * i / n, z + (0.05 * (i / n) * (1 - g) if tie and z > tie else 0))) for i in range(n + 1)])
+    k.sheet_of(R, slot, tint, n=(-1, 0, 0), two=False)
+
+
+def bar_stool(k, x, y, z, top, seat):
+    """Measured by the clip Sit_Bar: the seat ends exactly `top` over z, the soles hang at 39 cm, just over the foot ring."""
+    h = top - 0.05
+    k.lathe([(0.17, 0), (0.17, 0.02), (0.05, 0.045), (0.028, 0.09), (0.028, h - 0.05)], (x, y, z), *CHR, 8)
+    k.pipe([(x + 0.14 * math.cos(q * PI / 4), y + 0.14 * math.sin(q * PI / 4), z + 0.36) for q in range(8)], 0.011, *CHR, 4, closed=True)
+    for a, b in ((0.14, 0), (0, 0.14)):
+        k.pipe([(x - a, y - b, z + 0.36), (x + a, y + b, z + 0.36)], 0.008, *CHR, 3)
+    k.lathe([(0.0, h - 0.06), (0.17, h - 0.06), (0.19, h - 0.03), (0.18, h + 0.025), (0.12, h + 0.046), (0, h + 0.05)], (x, y, z), FABRIC, seat, 10)
+
+
 def booth(k, w, d, tint, glow):
     """U-shaped seat round a table: opening to -y, back at y = 0, w along x."""
     t2 = shade(tint, 1.25)
-    k.box((0, -d / 2 + 0.02, 0.09), (w, d - 0.1, 0.16), VARNISH, BLK, bevel=0.01)
+    k.box((0, -0.36, 0.09), (w, 0.60, 0.16), VARNISH, BLK, bevel=0.01, skip="z")          # the plinth is only under the seats: the feet stand on the floor
+    for s in (-1, 1):
+        k.box((s * (w / 2 - 0.23), -(0.66 + d - 0.03) / 2, 0.09), (0.46, d - 0.69, 0.16), VARNISH, BLK, bevel=0.01, skip="zY")
     n = max(2, round(w / 0.55))
     for q in range(n):
         x = (q + 0.5) * w / n - w / 2
         k.cushion((x, -0.42, 0.32), (w / n - 0.012, 0.52, 0.26), tint=shade(tint, k.r.uniform(0.9, 1.15)), seg=3)
         k.cushion((x, -0.12, 0.78), (w / n - 0.012, 0.22, 0.74), tint=t2, seg=3)
     for s in (-1, 1):
-        k.cushion((s * (w / 2 - 0.24), -d / 2 - 0.18, 0.32), (0.48, d - 0.55, 0.26), tint=tint, seg=3)
+        k.cushion((s * (w / 2 - 0.27), -d / 2 - 0.18, 0.32), (0.54, d - 0.55, 0.26), tint=tint, seg=3)
         k.cushion((s * (w / 2 - 0.05), -d / 2 - 0.05, 0.66), (0.17, d - 0.1, 0.52), tint=t2, seg=3)
         k.solid((s * (w / 2 - 0.22), -d / 2, 0.45), (0.46, d, 0.9))
     neon(k, [(-w / 2, -d, 0.16), (-w / 2 + 0.47, -d, 0.16)], glow, 0.012)
@@ -112,11 +253,12 @@ def booth(k, w, d, tint, glow):
 def club_table(k, x, y, z, r, glow, h=0.62):
     k.lathe([(r * 0.62, 0), (r * 0.62, 0.02), (0.05, 0.05), (0.045, h - 0.05)], (x, y, z), BRASS, SILVER, 14)
     k.lathe([(0.06, h - 0.05), (r, h - 0.05), (r, h), (0, h)], (x, y, z), VARNISH, BLK, 20)
-    k.pipe([(x + (r + 0.004) * math.cos(a), y + (r + 0.004) * math.sin(a), z + h - 0.025) for a in [q * PI / 10 for q in range(20)]], 0.014, GLOW, shade(lin(glow), 0.55), 5, closed=True)
-    for q in range(3):
-        a = q * 2.1 + x
-        glass_cup(k, (x + r * 0.55 * math.cos(a), y + r * 0.55 * math.sin(a), z + h), 0.13, 0.034, lin(k.r.choice([PINK, YEL, CYAN, LIME]), 1.0))
-    k.lathe([(0.05, 0), (0.06, 0.05), (0.045, 0.05), (0, 0.02)], (x + 0.03, y, z + h), GLASS, lin(glow), 8)
+    k.pipe([(x + (r + 0.004) * math.cos(a), y + (r + 0.004) * math.sin(a), z + h - 0.025) for a in [q * PI / 10 for q in range(20)]], 0.014, GLOW, shade(lin(glow), 0.55), 4, closed=True)
+    for q in range(2):
+        a = q * 2.6 + x
+        c = (x + r * 0.58 * math.cos(a), y + r * 0.58 * math.sin(a), z + h)
+        (tea_glass, soda_bottle, lemonade)[(q + int(abs(x) * 7)) % 3](k, c)
+    k.lathe([(0.05, 0), (0.06, 0.05), (0, 0.02)], (x + 0.03, y, z + h), GLASS, lin(glow), 8)
     k.lathe([(0, 0.02), (0.03, 0.03), (0, 0.06)], (x + 0.03, y, z + h), GLOW, lin("#FFB050"), 6)
 
 
@@ -182,7 +324,7 @@ def club():
     kw = dict(inner=in_, frame=fr, step=0.7)
     TXW, YF = 4.6, 3.02                                                 # the walls draw in towards the bow
     h.wall_panel((S0, SW), (TXW, SW), DZ, CE, 0.10, *out_, doors=[(1.02 - S0, 2.42 - S0, 5.60)], windows=[(0.55, 1.75, *zw), (2.35, 3.55, *zw), (5.75, 7.15, *zw)], **kw)
-    h.wall_panel((TXW, SW), (S1, YF), DZ, CE, 0.10, *out_, windows=[(0.45, 1.85, *zw)], **kw)
+    h.wall_panel((TXW, SW), (S1, YF), DZ, CE, 0.10, *out_, windows=[(0.22, 0.88, *zw)], **kw)      # the rest is the backstage corner
     h.wall_panel((TXW, -SW), (S0, -SW), DZ, CE, 0.10, *out_, windows=[(0.45, 1.85, *zw), (2.6, 4.0, *zw), (4.7, 5.9, *zw), (6.2, 7.2, *zw)], **kw)
     h.wall_panel((S1, -YF), (TXW, -SW), DZ, CE, 0.10, *out_, windows=[(0.45, 1.85, *zw)], **kw)
     h.wall_panel((S0, -SW), (S0, SW), DZ, CE, 0.10, *out_, doors=[(SW + 1.72, SW + 2.96, DZ + 2.25)], windows=[(0.35, 1.45, *zw)], **kw)
@@ -281,7 +423,7 @@ def club():
     B = [(T0, -TY), (T1, -TY), (T1, TY), (T0, TY)]
     neon(h, [(x * 1.0 + (0.03 if x > 0 else -0.03), y * 1.01, TZ + 0.08) for x, y in B], PURP, 0.026, closed=True, power=0.7)
     for t, q in ((PINK, 0.55), (CYAN, 1.05), (PURP, 1.55)):              # neon rings under the roof
-        neon(i, [((T0 + T1) / 2 + (2.75 - q) * math.cos(a), (TY - q) * math.sin(a), TZ - 0.045) for a in [w * PI / 14 for w in range(28)]], t, 0.018, closed=True)
+        neon(i, [((T0 + T1) / 2 + (2.75 - q) * math.cos(a), (TY - q) * math.sin(a), TZ - 0.045) for a in [w * PI / 14 for w in range(28)]], t, 0.018, closed=True, seg=4)
     # sign on the roof, read from both sides
     for sg in (1, -1):
         h.box((-0.15, sg * 0.06, TZ + 0.86), (4.7, 0.12, 1.25), PAINT, BLK, bevel=0.03)
@@ -296,7 +438,7 @@ def club():
     for sg in (1, -1):
         h.pipe([(4.4, sg * 1.2, WT + 0.16), (4.2, sg * 1.25, WT + 1.6)], 0.012, STEEL, BLK, 4, r2=0.005)
 
-    # ================================================ saloon: floor, podium, pole
+    # ================================================ saloon: floor, stage
     F = DZ + 0.004
     pal = [lin(q) for q in (PINK, CYAN, PURP, YEL, LIME, ORNG, "#3060FF")]
     N0, N1, NY, ce = 0.0, 4.8, 1.95, 0.6
@@ -316,17 +458,37 @@ def club():
         h.grid((x0, y0, F), (x1 - x0, 0, 0), (0, y1 - y0, 0), FABRIC, lin("#4A2C70", 1.4), (0, 0, 1), 0.6)
     pc = (2.55, 0, DZ)
     h.lathe([(1.35, 0), (1.35, 0.05), (1.30, 0.07), (1.30, 0.25), (1.35, 0.27), (1.35, 0.33), (0, 0.33)], pc, VARNISH, BLK, 36)
-    h.lathe([(1.26, 0.332), (1.20, 0.332)], pc, BRASS, SILVER, 36)
-    for r_, t in ((1.0, PURP), (0.62, PINK)):
+    h.lathe([(1.352, 0.262), (1.385, 0.272), (1.392, 0.30), (1.385, 0.330), (1.352, 0.338), (1.20, 0.334)], pc, BRASS, GOLD, 40)
+    for r_, tt in ((1.08, PURP), (0.72, PINK)):
         P = [(pc[0] + r_ * math.cos(a), r_ * math.sin(a), DZ + 0.330) for a in [w * PI / 16 for w in range(32)]]
-        neon(h, P, t, 0.012, closed=True, seg=4)
-    neon(h, [(pc[0] + 1.325 * math.cos(a), 1.325 * math.sin(a), DZ + 0.16) for a in [w * PI / 18 for w in range(36)]], PINK, 0.030, closed=True, power=0.7)
-    bulb_row(h, [(pc[0] + 1.36 * math.cos(a), 1.36 * math.sin(a), DZ + 0.30) for a in [w * PI / 18 for w in range(37)]], every=0.24, r=0.020, tints=["#FFE8C0"])
+        neon(h, P, tt, 0.012, closed=True, seg=4)
+    star = lambda r0, r1, z: [(pc[0] + (r0 if q % 2 == 0 else r1) * math.cos(PI + q * PI / 5), (r0 if q % 2 == 0 else r1) * math.sin(PI + q * PI / 5), DZ + z) for q in range(10)]
+    for r0, r1, z, tt in ((0.66, 0.27, 0.334, GOLD), (0.54, 0.22, 0.337, lin("#8A1F5A", 1.3))):
+        P = star(r0, r1, z)
+        for q in range(10):
+            h.poly([(pc[0], 0, DZ + z), P[q], P[(q + 1) % 10]], BRASS if tt is GOLD else VARNISH, tt, (0, 0, 1))
+    # the way to the curtain: two lit steps on the podium's edge
+    SA = math.radians(39.0)
+    ca, sa = math.cos(SA), math.sin(SA)
+    SR = Matrix.Rotation(SA, 3, "Z")
+    gap = 0.36                                                          # half the angle the steps take from the podium's edge
+    ring = lambda r, z, m=34: [(pc[0] + r * math.cos(a), r * math.sin(a), DZ + z) for a in [SA + gap + (2 * PI - 2 * gap) * w / m for w in range(m + 1)]]
+    neon(h, ring(1.325, 0.16), PINK, 0.030, power=0.7)
+    bulb_row(h, ring(1.395, 0.301), every=0.20, r=0.024, tints=["#FFE8C0", "#FFB860"])
+    for q, (r0, r1, z) in enumerate(((1.28, 1.60, 0.22), (1.58, 1.86, 0.11))):
+        h.box((pc[0] + (r0 + r1) / 2 * ca, (r0 + r1) / 2 * sa, DZ + z / 2), (r1 - r0, 0.86, z), VARNISH, BLK, rot=SR, bevel=0.012, skip="z")
+        h.box((pc[0] + (r1 - 0.02) * ca, (r1 - 0.02) * sa, DZ + z + 0.002), (0.05, 0.87, 0.016), BRASS, GOLD, rot=SR, bevel=0.004)
+        h.box((pc[0] + (r1 + 0.004) * ca, (r1 + 0.004) * sa, DZ + z - 0.045), (0.010, 0.78, 0.022), GLOW, shade(lin("#FFD890"), 0.55), rot=SR, bevel=0)
+        h.solid((pc[0] + (r0 + r1) / 2 * ca, (r0 + r1) / 2 * sa, DZ + z / 2), (r1 - r0, 0.86, z), SA)
+    for a in (150, 180, 210):                                           # shell footlights on the bar's side
+        w = math.radians(a)
+        c, N = V((pc[0] + 1.23 * math.cos(w), 1.23 * math.sin(w), DZ + 0.336)), V((math.cos(w), math.sin(w), 0))
+        e = V((-N.y, N.x, 0))
+        h.sheet_of([[c + N * (0.055 - 0.05 * u) + e * 0.075 * u * math.cos(PI * q / 6) + V((0, 0, 0.085 * u * math.sin(PI * q / 6))) for q in range(7)] for u in (0.02, 0.6, 1.0)], BRASS, GOLD, n=N, two=True)
+        h.box(c - N * 0.012 + V((0, 0, 0.018)), (0.04, 0.07, 0.03), GLOW, shade(lin("#FFE0A0"), 0.9), rot=(0, 0, w), bevel=0)
     for yaw in (0, 30, 60):
         h.solid((pc[0], 0, DZ + 0.165), (1.35 * 2 * 0.966, 1.35 * 2 * 0.259 * 1.95, 0.33), math.radians(yaw))
         h.solid((pc[0], 0, DZ + 0.165), (1.35 * 2 * 0.966, 1.35 * 2 * 0.259 * 1.95, 0.33), math.radians(yaw + 90))
-    h.lathe([(0.10, 0.33), (0.10, 0.35), (0.045, 0.37), (0.025, 0.40), (0.025, 3.10), (0.05, 3.12), (0.05, 3.16)], pc, BRASS, GOLD, 12)
-    h.solid((pc[0], 0, DZ + 1.75), (0.07, 0.07, 2.8))
 
     # ================================================ truss with lamps, hook for the ball
     ZT = 5.78
@@ -338,18 +500,24 @@ def club():
     i.box((1.15, 0, ZT + 0.07), (0.16, 0.22, 0.05), STEEL, BLK, bevel=0.01)
     i.pipe([(1.15, 0, CE - 0.01), (1.15, 0, ZT - 0.02)], 0.022, BRASS, SILVER, 8, caps=True)
     i.lathe([(0.045, -0.02), (0.05, 0.0), (0.03, 0.03), (0, 0.03)], (1.15, 0, ZT - 0.03), BRASS, SILVER, 10)
-    for q, (x, y, ax, ay) in enumerate(((0.9, 1.7, 2.2, -0.5), (3.6, 1.7, 2.0, 0.3), (0.9, -1.7, 2.6, 0.6), (3.6, -1.7, 1.4, 0.2), (4.65, 0.8, 2.6, 0.0), (0.45, -0.8, -0.8, 0.0))):
-        moving_head(i, (x, y, ZT - 0.13), (ax, ay, DZ), (PINK, CYAN, YEL, PURP, LIME, ORNG)[q])
+    spots = []
+    for q, (x, y, ax, ay, az) in enumerate(((0.9, 1.7, 2.55, 0, 1.35), (3.6, 1.7, 2.0, 0.3, 0), (0.9, -1.7, 2.55, 0, 1.35), (3.6, -1.7, 1.4, 0.2, 0), (4.65, 0.8, 2.55, 0, 1.35), (0.45, -0.8, -0.8, 0.0, 0))):
+        moving_head(i, (x, y, ZT - 0.13), (ax, ay, DZ + az), (PINK, CYAN, "#FFE6B0", PURP, CYAN, ORNG)[q])
+        if az:                                                          # the lens, a hand's breadth before it
+            o, g = V((x, y, ZT - 0.37)), V((ax, ay, DZ + az))
+            spots.append((o + (g - o).normalized() * 0.20, g))
     for q in range(6):                                                  # coloured tubes on the ceiling
         x = -2.4 + q * 0.42
         neon(i, [(x, -3.2, CE - 0.04), (x, 3.2, CE - 0.04)], (PURP, PINK, CYAN)[q % 3], 0.014)
     for x in (5.35, 5.85, 6.35):
-        neon(i, [(x, -2.8, CE - 0.04), (x, 2.8, CE - 0.04)], (CYAN, PINK, PURP)[round(x * 2) % 3], 0.014)
+        neon(i, [(x, -2.8, CE - 0.04), (x, 2.8 if x < 5.5 else 1.90, CE - 0.04)], (CYAN, PINK, PURP)[round(x * 2) % 3], 0.014)
     for sg in (1, -1):                                                  # tubes along the walls, top and bottom
         for z, t in ((CE - 0.14, PINK), (DZ + 0.12, PURP)):
             if sg > 0 and z < 4:
                 neon(i, [(S0 + 0.1, 3.36, z), (0.92, 3.36, z)], t, 0.016)
-                neon(i, [(2.52, 3.36, z), (TXW, 3.36, z), (S1 - 0.1, YF - 0.09, z)], t, 0.016)
+                neon(i, [(2.52, 3.36, z), (TXW, 3.36, z), (5.56, 3.19, z)], t, 0.016)
+            elif sg > 0:
+                neon(i, [(S0 + 0.1, 3.36, z), (TXW, 3.36, z), (5.56, 3.19, z)], t, 0.016)
             else:
                 neon(i, [(S0 + 0.1, sg * 3.36, z), (TXW, sg * 3.36, z), (S1 - 0.1, sg * (YF - 0.09), z)], t, 0.016)
 
@@ -363,15 +531,21 @@ def club():
         neon(i, [(-L / 2, -0.03, 0.87), (L / 2, -0.03, 0.87)], CYAN, 0.022, power=0.7)
         i.box((0, 0.34, 0.945), (L + 0.08, 0.72, 0.05), VARNISH, lin("#3A2050", 1.4), bevel=0.016)
         i.pipe([(-L / 2, -0.09, 0.22), (L / 2, -0.09, 0.22)], 0.022, *CHR, 7, caps=True)
-        for q, x in enumerate((-1.0, -0.62, 0.70, 1.05)):
-            glass_cup(i, (x, 0.12 + 0.05 * (q % 2), 0.97), 0.15, 0.036, lin((PINK, YEL, CYAN, LIME)[q]))
-        i.lathe([(0.05, 0), (0.055, 0.16), (0.035, 0.22), (0.028, 0.26), (0, 0.27)], (0.95, 0.40, 0.97), *CHR, 10)      # shaker
-        i.lathe([(0.10, 0), (0.13, 0.17), (0.14, 0.18), (0.125, 0.17), (0.09, 0.02)], (-0.95, 0.45, 0.97), *CHR, 12)
-        for q in range(5):
-            i.box((-0.95 + 0.05 * math.cos(q * 2.1), 0.45 + 0.05 * math.sin(q * 2.1), 1.12 + 0.02 * (q % 2)), (0.05, 0.05, 0.05), GLASS, lin("#D8F0FF"), rot=(q, q * 0.7, 0), bevel=0)
-        for x in (0.32, 0.42, 0.52):                                    # taps
-            i.pipe([(x, 0.34, 0.97), (x, 0.34, 1.22), (x, 0.24, 1.24), (x, 0.22, 1.18)], 0.012, *CHR, 5)
-            i.pipe([(x, 0.33, 1.24), (x, 0.33, 1.36)], 0.014, VARNISH, (RED, GREEN, NAVY)[round(x * 10) % 3], 6)
+        T = 0.97                                                        # the counter; guests look along +y here, x = the ship's y
+        for q, x in enumerate(DRINK_Y):                                 # the four drinks for sale stand on these mats, each with its name
+            i.lathe([(0.066, T), (0.066, T + 0.006), (0.056, T + 0.007), (0, T + 0.006)], (x, 0.18, 0), BRASS, GOLD, 16)
+            i.box((x, 0.045, T + 0.026), (0.21 if q > 0 else 0.15, 0.010, 0.056), GLOW, shade(NIGHT, 0.5), rot=(-0.30, 0, 0), bevel=0)  # the paint has scratches, they ran through the names
+            i.text(DRINKS[q][1], 0.036, (x, 0.038, T + 0.027), (1, 0, 0), (0, 0.2955, 0.9553), (0, -0.9553, 0.2955), 0.002, GLOW, shade(lin(DRINKS[q][2]), 0.75), 0.0)
+        with at(i, 0.74, 0.50, T, -90):
+            ayran_fountain(i, (0, 0, 0))
+        with at(i, -0.74, 0.50, T, -90):
+            lemonade_tank(i, (0, 0, 0))
+        salgam_jar(i, (-1.08, 0.46, T), 0.30, 0.095)                    # the big jar on the counter
+        for q, (x, y) in enumerate(((-1.02, 0.63), (-0.94, 0.645), (-0.98, 0.56))):
+            lemon_fruit(i, (x + 0.02, y - 0.02, T), 0.033, q * 1.1)
+        i.box((1.10, 0.47, T + 0.008), (0.24, 0.30, 0.014), BRASS, SILVER, bevel=0)                                    # tray of tea
+        for x, y in ((1.05, 0.40), (1.15, 0.42), (1.05, 0.53), (1.15, 0.55)):
+            tea_glass(i, (x, y, T + 0.015))
         i.solid((0, 0.35, 0.48), (L, 0.70, 0.97))
         for sg in (1, -1):                                              # its short sides, a flap closes the way to the bar man
             i.box((sg * (L / 2 - 0.03), 1.10, 0.46), (0.06, 0.86, 0.92), VARNISH, BLK, bevel=0.01)
@@ -384,22 +558,39 @@ def club():
         for q, z in enumerate((1.22, 1.62, 2.02, 2.42)):
             i.box((0, 1.68, z), (2.8, 0.22, 0.02), GLASS, lin("#E0F0FF"), bevel=0)
             neon(i, [(-1.4, 1.575, z), (1.4, 1.575, z)], (PINK, CYAN, PURP, YEL)[q], 0.010, seg=4)
-            if z < 2.4:
-                bottles(i, -1.36, 1.36, 1.68, z + 0.012, every=0.11, tints=["#E03A8A", "#2AB0D8", "#8A3AE0", "#E0B02A", "#4AC05A", "#E06A2A", "#E8E8F0", "#30407A"])
+        z = 1.232                                                       # the lowest shelf: soda, then turnip juice, then lemonade and ayran
+        for q in range(18):
+            soda_bottle(i, (-1.32 + q * 0.155, 1.68 + 0.02 * (q % 2), z), i.r.uniform(0.215, 0.225), 0.036)
+        z = 1.632
+        for q in range(8):
+            salgam_jar(i, (-1.29 + q * 0.17, 1.68, z), 0.21, 0.068)
+        for q, tall in enumerate([i.r.uniform(0.165, 0.175) for _ in range(9)][:8]):
+            salgam_bottle(i, (0.17 + q * 0.160, 1.68 + 0.02 * (q % 2), z), tall, 0.052)
+        z = 2.032
+        for q in range(4):
+            copper_jug(i, (-1.24 + q * 0.23, 1.68, z), 0.27, PI if q < 2 else 0)
+        for q in range(6):
+            ayran_mug(i, (-0.36 + q * 0.105, 1.66 + 0.02 * (q % 2), z))
+        for q in range(6):                                              # lemonade in lidded jars
+            lemonade_jar(i, (0.40 + q * 0.172, 1.68, z), 0.20, 0.064, (-1) ** q * 0.8)
+        for q in range(9):                                              # a pyramid of lemons beside the till
+            lemon_fruit(i, (-1.12 + 0.075 * (q % 3) + 0.03 * (q // 6), 1.60 + 0.06 * ((q // 3) % 2), 0.942 + 0.055 * (q // 6)), 0.034, q * 0.8)
+        for q in range(5):
+            tea_glass(i, (0.62 + 0.11 * (q % 3) + 0.05 * (q // 3), 1.57 + 0.10 * (q // 3), 0.942))
         for x in (-1.45, 1.45):
             i.box((x, 1.64, 1.45), (0.10, 0.28, 2.9), VARNISH, BLK, bevel=0.015)
             neon(i, [(x, 1.48, 0.1), (x, 1.48, 2.85)], PINK, 0.020, power=0.7)
         i.box((0, 1.64, 2.82), (2.9, 0.28, 0.30), VARNISH, BLK, bevel=0.015)
-        i.text("BAR", 0.26, (0, 1.49, 2.80), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0.02, GLOW, shade(lin(YEL), 0.8), 0.008)
+        i.text("MEŞRUBAT", 0.24, (0, 1.49, 2.80), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0.02, GLOW, shade(lin(YEL), 0.8), 0.008)
         i.solid((0, 1.65, 1.45), (3.0, 0.32, 2.9))
         for x in (-0.95, 0.95):
-            stool(i, x, -0.42, 0, 0.72, lin("#C02A7A", 1.3), SILVER)
+            bar_stool(i, x, -0.52, 0, 0.72 + RUG, lin("#C02A7A", 1.3))
     # ================================================ booths, tables, neon pictures
     with at(i, -0.12, 3.38, DZ, 0):
         sofa(i, 1.72, lin("#5A2A8C", 1.5), BLK, 0.72)
     with at(i, -0.12, -3.38, DZ, 180):
         booth(i, 1.72, 1.35, lin("#A0246A", 1.4), CYAN)
-    club_table(i, -0.12, -2.42, DZ, 0.30, PINK)
+    club_table(i, -0.12, -2.42, DZ, 0.30, PINK, 0.66)
     i.solid((-0.12, -2.42, DZ + 0.3), (0.42, 0.42, 0.6))
     with at(i, 3.75, 3.38, DZ, 0):
         sofa(i, 1.45, lin("#1F7A8C", 1.4), BLK, 0.72)
@@ -408,19 +599,19 @@ def club():
     with at(i, 4.0, -3.38, DZ, 180):
         sofa(i, 1.45, lin("#1F7A8C", 1.4), BLK, 0.72)
     WN = CE - 0.62
-    neon_sign(i, "glass", (-2.15, 3.39, WN + 0.02), (0, -1), 0.8)
+    neon_sign(i, "soda", (-2.15, 3.39, WN - 0.02), (0, -1), 0.8)
     neon_sign(i, "note", (-0.1, 3.39, WN), (0, -1), 0.9)
     neon_sign(i, "shades", (3.45, 3.39, WN), (0, -1), 1.0)
     neon_sign(i, "bolt", (-0.9, -3.39, WN), (0, 1), 0.9)
     neon_sign(i, "palm", (1.3, -3.39, WN), (0, 1), 0.95)
-    neon_sign(i, "glass", (3.45, -3.39, WN), (0, 1), 0.85)
+    neon_sign(i, "lemon", (3.45, -3.39, WN), (0, 1), 0.85)
     # ================================================ DJ booth on +x, screen of light behind him
     with at(i, 5.35, 0, DZ, 180):                                       # local +x looks to the dancers
         i.box((0, 0, 0.55), (0.5, 2.1, 1.10), VARNISH, BLK, bevel=0.04)
         for q in range(16):                                             # equaliser
             hh = 0.12 + 0.62 * abs(math.sin(q * 1.3) * math.cos(q * 0.45))
             for z in range(int(hh / 0.09) + 1):
-                i.box((0.256, -0.93 + q * 0.124, 0.20 + z * 0.09), (0.012, 0.095, 0.065), GLOW, shade(lin((LIME, LIME, LIME, YEL, YEL, ORNG, PINK, PINK, PINK)[min(z, 8)]), 0.5), bevel=0)
+                i.box((0.256, -0.93 + q * 0.124, 0.20 + z * 0.09), (0.012, 0.095, 0.065), GLOW, shade(lin((LIME, LIME, LIME, YEL, YEL, ORNG, PINK, PINK, PINK)[min(z, 8)]), 0.5), bevel=0, skip="xz")
         neon(i, [(0.27, -1.05, 0.08), (0.27, 1.05, 0.08), (0.27, 1.05, 1.06), (0.27, -1.05, 1.06)], PINK, 0.018, closed=True, power=0.7)
         i.box((-0.18, 0, 1.12), (0.75, 2.2, 0.05), VARNISH, lin("#3A2050", 1.4), bevel=0.012)
         for sg in (1, -1):                                              # two turntables
@@ -431,7 +622,7 @@ def club():
         i.box((-0.20, 0, 1.19), (0.40, 0.52, 0.10), VARNISH, BLK, bevel=0.01)
         for q in range(5):
             for w in range(4):
-                i.box((-0.33 + w * 0.085, -0.19 + q * 0.095, 1.245), (0.03, 0.03, 0.015), GLOW, shade(lin(NEON[(q + w * 2) % 6]), 0.4), bevel=0)
+                i.box((-0.33 + w * 0.085, -0.19 + q * 0.095, 1.245), (0.03, 0.03, 0.015), GLOW, shade(lin(NEON[(q + w * 2) % 6]), 0.4), bevel=0, skip="z")
         P = [(-0.45, 0.08 + 0.10 * math.cos(a), 1.32 + 0.10 * math.sin(a)) for a in [w * PI / 8 for w in range(9)]]
         i.pipe(P, 0.012, VARNISH, BLK, 5)
         for sg in (1, -1):
@@ -440,7 +631,7 @@ def club():
     for a in range(5):                                                  # wall of light panels
         for b in range(14):
             v = 0.5 + 0.5 * math.sin(b * 0.9 + a * 0.7)
-            i.box((6.83, -1.62 + b * 0.25, DZ + 1.05 + a * 0.34), (0.03, 0.225, 0.31), GLOW, shade(lin((PURP, PINK, CYAN)[(a + b // 2) % 3]), 0.04 + 0.22 * v), bevel=0) if -1.7 + b * 0.25 < 1.3 else None
+            i.box((6.83, -1.62 + b * 0.25, DZ + 1.05 + a * 0.34), (0.03, 0.225, 0.31), GLOW, shade(lin((PURP, PINK, CYAN)[(a + b // 2) % 3]), 0.04 + 0.22 * v), bevel=0, skip="XZ") if -1.7 + b * 0.25 < 1.3 else None
     i.box((6.84, -0.12, DZ + 1.75), (0.02, 3.2, 1.85), VARNISH, BLK, bevel=0)
     i.text("DANS!", 0.36, (6.80, -0.12, CE - 0.36), (0, -1, 0), (0, 0, 1), (-1, 0, 0), 0.02, GLOW, shade(lin(YEL), 0.8), 0.010)
     speaker(i, 5.45, 1.62, DZ, 180, 0.66, 1.55)
@@ -453,26 +644,62 @@ def club():
         i.box((-2.72, -2.50 + q * 0.062, DZ + 1.20), (0.30, 0.012, 0.31), FABRIC, i.r.choice([lin(w) for w in NEON] + [IVORY, BLK]), rot=(i.r.uniform(-0.08, 0.08), 0, 0), bevel=0)
     i.solid((-2.72, -2.15, DZ + 0.6), (0.42, 0.85, 1.2))
 
+    # ================================================ backstage corner: tied velvet in front, a dark curtain behind it
+    KX, KY0, KY1, KZ = 5.60, 1.95, 3.215, DZ + 2.38
+    km = (KY0 + KY1) / 2
+    RUBY, RUBY2 = lin("#A0123A", 1.35), lin("#C22A50", 1.35)
+    i.box((KX + 0.62, KY0 + 0.02, (DZ + CE) / 2), (1.28, 0.04, CE - DZ), FABRIC, lin("#3A2458", 1.5), bevel=0, skip="zZ")                              # the side towards the DJ
+    i.box((KX, km, (KZ + CE) / 2), (0.08, KY1 - KY0 + 0.02, CE - KZ), VARNISH, BLK, bevel=0, skip="Z")
+    for z in (KZ + 0.02, CE - 0.03):
+        i.box((KX - 0.045, km, z), (0.03, KY1 - KY0 + 0.02, 0.045), BRASS, GOLD, bevel=0.008)
+    for y in (KY0 + 0.035, KY1 - 0.045):
+        i.box((KX - 0.01, y, (DZ + KZ) / 2), (0.10, 0.07, KZ - DZ), VARNISH, BLK, bevel=0.012, skip="zZ")
+        i.pipe([(KX - 0.066, y, DZ + 0.02), (KX - 0.066, y, KZ)], 0.010, BRASS, GOLD, 5)
+    for sd, y in ((1, KY0 + 0.05), (-1, KY1 - 0.06)):
+        velvet(i, y, km + sd * 0.01, DZ + 0.015, KZ + 0.02, DZ + 1.12, KX + 0.075, RUBY)
+        velvet(i, y - sd * 0.03, km - sd * 0.45, DZ + 0.01, KZ + 0.02, None, KX + 0.30, lin("#2A1238", 1.4), pleats=2, rows=2)          # 90 cm between the two wings: the dancer's way
+        i.pipe([(KX + 0.075 - 0.095 * math.sin(PI * q / 6), y + sd * (0.115 - 0.115 * math.cos(PI * q / 6)), DZ + 1.13 - 0.05 * math.sin(PI * q / 6)) for q in range(7)], 0.014, FABRIC, GOLD, 6)
+        i.lathe([(0.012, 0), (0.030, -0.03), (0.034, -0.16), (0, -0.165)], (KX - 0.03, y + sd * 0.12, DZ + 1.07), FABRIC, GOLD, 7)
+    dark, y0, y1, zc = lin("#07050A"), KY0 + 0.045, KY1 - 0.01, KZ + 0.03                    # behind the way: black on all sides
+    velvet(i, y0, y1, DZ + 0.006, zc, None, 6.76, dark, pleats=4, rows=1)
+    for a, b, n in (((KX + 0.32, y0), (6.80, y0), (0, 1, 0)), ((KX + 0.32, y1), (6.80, y1), (0, -1, 0))):
+        i.sheet_of([[V((*a, z)), V((*b, z))] for z in (DZ + 0.006, zc)], FABRIC, dark, n=n)
+    for z, n in ((DZ + 0.006, (0, 0, 1)), (zc, (0, 0, -1))):
+        i.sheet_of([[V((x, y0, z)), V((x, y1, z))] for x in (KX + 0.32 if n[2] > 0 else KX + 0.03, 6.80)], FABRIC, dark, n=n)
+    n = 4                                                               # swags above, with a gold edge
+    for q in range(n):
+        y0, y1 = lerp(KY0 + 0.03, KY1 - 0.03, q / n), lerp(KY0 + 0.03, KY1 - 0.03, (q + 1) / n)
+        low = lambda u, v: V((KX - 0.05 - 0.05 * math.sin(PI * v) * math.sin(PI * u) - 0.008 * (v > 0.9), lerp(y0, y1, u), KZ + 0.03 - v * (0.11 + 0.15 * math.sin(PI * u))))
+        i.sheet_of([[low(u / 6, v / 3) for u in range(7)] for v in range(4)], FABRIC, RUBY2 if q % 2 else RUBY, n=(-1, 0, 0), two=False)
+        i.pipe([low(u / 6, 1.0) for u in range(7)], 0.013, FABRIC, GOLD, 3)
+        i.lathe([(0.010, 0), (0.024, -0.02), (0.026, -0.09), (0, -0.095)], (KX - 0.06, y0, KZ - 0.07), FABRIC, GOLD, 6)
+    neon_sign(i, "star", (KX - 0.042, km, (KZ + CE) / 2 + 0.01), (-1, 0), 0.72)
+    P = [(KX - 0.07, KY0 + 0.035, DZ + 0.12), (KX - 0.07, KY0 + 0.035, KZ + 0.075), (KX - 0.07, KY1 - 0.045, KZ + 0.075), (KX - 0.07, KY1 - 0.045, DZ + 0.12)]
+    bulb_row(i, P, every=0.19, r=0.022, tints=["#FFE8C0", "#FFB860"])
+    i.solid(((KX + 6.88) / 2, (KY0 + 3.3) / 2, (DZ + CE) / 2), (6.88 - KX, 3.3 - KY0, CE - DZ))          # nobody but the dancers gets in, so nobody gets stuck
+
     # ================================================ aft deck: curved seat, table, crates of drinks
     AX = -8.45
     with at(i, AX, 1.25, DZ, 90):
         sofa(i, 3.4, lin("#C02A7A", 1.3), BLK, 0.74)
-    with at(i, -7.35, 3.40, DZ, 0):
+    with at(i, -7.05, 3.40, DZ, 0):
         sofa(i, 1.25, lin("#C02A7A", 1.3), BLK, 0.72)
-    club_table(i, -7.15, 1.15, DZ, 0.42, YEL, 0.5)
-    i.solid((-7.15, 1.15, DZ + 0.28), (0.66, 0.66, 0.56))
-    plant(i, -3.45, 1.22, DZ, 1.6, pot=lin("#C02A7A", 1.3))
+    club_table(i, -6.98, 1.10, DZ, 0.42, YEL, 0.5)
+    i.solid((-6.98, 1.10, DZ + 0.28), (0.66, 0.66, 0.56))
+    plant(i, -3.88, 1.12, DZ, 1.6, pot=lin("#C02A7A", 1.3))                 # its leaves stay clear of the bar behind the wall
     plant(i, -8.3, -2.95, DZ, 1.3, pot=lin("#1F7A8C", 1.4))
     h.text("GİRİŞ", 0.22, (S0 - 0.07, 2.34, DZ + 2.52), (0, -1, 0), (0, 0, 1), (-1, 0, 0), 0.02, GLOW, shade(lin(CYAN), 0.7), 0.006)
     neon(h, [(S0 - 0.09, 1.60, DZ + 0.05), (S0 - 0.09, 1.60, DZ + 2.36), (S0 - 0.09, 3.08, DZ + 2.36), (S0 - 0.09, 3.08, DZ + 0.05)], CYAN, 0.018)
     neon_sign(h, "palm", (S0 - 0.06, 0.62, DZ + 2.25), (-1, 0), 1.5)
     neon_sign(h, "shades", (S0 - 0.06, -0.62, DZ + 2.45), (-1, 0), 0.9)
     for q, (x, y, w) in enumerate(((-4.0, -2.55, 0.05), (-4.0, -2.0, -0.1), (-4.65, -2.3, 0.1))):                                  # crates under the stairs
-        t = shade((RED, NAVY, OCHRE_)[q], 1.0)
+        t = shade((SODA, SALGAM, OCHRE_)[q], 1.0)                       # soda, turnip juice, lemonade
         i.box((x, y, DZ + 0.15), (0.50, 0.42, 0.28), PAINT, t, rot=(0, 0, w), bevel=0.02)
         for a in range(3):
             for b in range(2):
-                i.lathe([(0.032, 0.28), (0.032, 0.34), (0.013, 0.42), (0.013, 0.47), (0, 0.47)], (x - 0.15 + a * 0.15, y - 0.09 + b * 0.18, DZ), GLASS, lin("#6A3A1A", 1.4), 6)
+                c = (x - 0.15 + a * 0.15, y - 0.09 + b * 0.18, DZ)
+                i.lathe([(0.036, 0.28), (0.036, 0.33), (0.015, 0.39), (0.015, 0.44)], c, GLASS, (SODA, SALGAM, LEMON)[q], 5)
+                i.lathe([(0.021, 0.435), (0.019, 0.458), (0, 0.459)], c, BRASS, SILVER, 5)
     i.solid((-4.3, -2.3, DZ + 0.25), (1.2, 1.0, 0.5))
     # ================================================ foredeck: sun beds, a big neon star, capstan
     for sg in (1, -1):
@@ -554,28 +781,26 @@ def club():
         for q in range(4):
             i.box((0.33, 0, 0.30 + q * 0.34), (0.03, 0.68, 0.02), *CHR, bevel=0)
             for w in range(6):
-                i.lathe([(0.036, 0), (0.036, 0.13), (0.014, 0.20), (0.014, 0.24), (0, 0.24)], (0.345, -0.27 + w * 0.108, 0.31 + q * 0.34), PAINT, shade(lin(NEON[(q * 2 + w // 2) % 6]), 0.9), 7)
+                c = (0.345, -0.27 + w * 0.108, 0.31 + q * 0.34)
+                i.lathe([(0.036, 0), (0.036, 0.13), (0.014, 0.20), (0.014, 0.24), (0, 0.24)], c, PAINT, (LEMON, SODA, SALGAM, SODA)[q], 5)
+                i.lathe([(0.0385, 0.03), (0.0385, 0.095)], c, FABRIC, IVORY, 5)
         i.text("SODA", 0.20, (0.325, 0, 1.80), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.02, GLOW, shade(lin(CYAN), 0.7), 0.006)
         i.pipe([(0.33, 0.37, 0.6), (0.40, 0.37, 0.66), (0.40, 0.37, 1.2), (0.33, 0.37, 1.26)], 0.014, *CHR, 5)
         i.solid((0, 0, 1.0), (0.66, 0.82, 2.0))
     poster(i, (S0 - 0.08, 0.30, DZ + 1.05), (-1, 0), 0.62, 0.86, lin("#20302A"), [(0.30, 0.10, "BUGÜN", lin(YEL)), (0.10, 0.075, "LİMONATA", IVORY), (-0.06, 0.075, "ŞALGAM", lin(PINK)), (-0.22, 0.075, "AYRAN", lin(CYAN))])
-    # fog machine, cable, ice bucket on the lounge table
-    i.box((5.75, 2.55, DZ + 0.13), (0.42, 0.26, 0.22), VARNISH, BLK, rot=(0, 0, -2.5), bevel=0.02)
-    i.lathe([(0.03, 0), (0.045, 0.10)], (5.58, 2.42, DZ + 0.14), *CHR, 8, rot=(0, -PI / 2, 0.64))
-    i.pipe([(5.9, 2.65, DZ + 0.05), (6.3, 2.5, DZ + 0.02), (6.4, 1.9, DZ + 0.02), (5.9, 1.7, DZ + 0.02)], 0.012, FABRIC, BLK, 4)
-    for q in range(3):                                                  # record crates
-        i.box((6.45, 2.55 - q * 0.44, DZ + 0.16), (0.38, 0.40, 0.32), VARNISH, OAK, bevel=0.012)
-        for w in range(9):
-            i.box((6.30 + w * 0.036, 2.55 - q * 0.44, DZ + 0.27), (0.010, 0.33, 0.31), FABRIC, lin(i.r.choice(NEON), 0.8), rot=(0, i.r.uniform(-0.1, 0.1), 0), bevel=0)
-    i.solid((6.45, 2.11, DZ + 0.22), (0.40, 1.3, 0.44))
+    # fog machine before the loudspeaker, blows over the dance floor
+    i.box((5.00, 1.47, DZ + 0.13), (0.30, 0.40, 0.22), VARNISH, BLK, bevel=0.02)
+    i.lathe([(0.03, 0), (0.045, 0.10)], (4.85, 1.47, DZ + 0.14), *CHR, 8, rot=(0, -PI / 2, 0))
+    i.pipe([(5.00, 1.38, DZ + 0.245), (5.00, 1.38, DZ + 0.29), (5.00, 1.56, DZ + 0.29), (5.00, 1.56, DZ + 0.245)], 0.012, *CHR, 5)
+    i.pipe([(5.14, 1.40, DZ + 0.05), (5.24, 1.27, DZ + 0.02), (5.60, 1.24, DZ + 0.02), (5.9, 1.35, DZ + 0.02)], 0.010, FABRIC, BLK, 4)
 
     # ================================================ upper lounge
-    with at(i, -0.25, 3.36, UZ, 0):
-        sofa(i, 3.2, VIOLET, BLK, 0.80)
-    with at(i, 2.35, 3.36, UZ, 0):
-        sofa(i, 0.9, lin("#C02A7A", 1.3), BLK, 0.80)
+    with at(i, -0.75, 3.36, UZ, 0):
+        sofa(i, 3.2, VIOLET, BLK, 0.74)
+    with at(i, 1.65, 3.36, UZ, 0):                                      # clear of the roof's leg
+        sofa(i, 0.9, lin("#C02A7A", 1.3), BLK, 0.74)
     with at(i, -0.6, -3.36, UZ, 180):
-        sofa(i, 2.4, lin("#1F7A8C", 1.4), BLK, 0.80)
+        sofa(i, 2.4, lin("#1F7A8C", 1.4), BLK, 0.74)
     for x, y, t in ((-1.05, 1.95, PINK), (0.55, 1.95, CYAN), (-0.6, -1.95, PURP)):
         club_table(i, x, y, UZ, 0.36, t, 0.45)
         i.solid((x, y, UZ + 0.25), (0.56, 0.56, 0.5))
@@ -587,8 +812,12 @@ def club():
             i.cushion((-0.49 + q * 0.325, -0.235, 0.52), (0.31, 0.07, 0.68), tint=shade(lin("#8A2A9C", 1.4), i.r.uniform(0.85, 1.15)), seg=3)
         neon(i, [(-0.65, -0.26, 0.08), (0.65, -0.26, 0.08)], CYAN, 0.018)
         i.box((0, -0.02, 1.02), (1.42, 0.58, 0.05), VARNISH, lin("#3A2050", 1.4), bevel=0.012)
-        bottles(i, -0.6, 0.35, 0.08, 1.045, every=0.13)
-        i.lathe([(0.09, 0), (0.12, 0.16), (0.13, 0.17)], (0.48, -0.02, 1.045), *CHR, 12)
+        for q in range(4):
+            soda_bottle(i, (-0.58 + q * 0.085, 0.06 + 0.05 * (q % 2), 1.045), 0.21, 0.032)
+        lemonade_tank(i, (0.0, 0.02, 1.045))
+        salgam_jar(i, (0.27, 0.05, 1.045), 0.24, 0.075)
+        for q in range(3):
+            ayran_mug(i, (0.42 + q * 0.09, -0.04 + 0.07 * (q % 2), 1.045))
         i.solid((0, 0, 0.52), (1.35, 0.55, 1.05))
     for x, sg in ((-2.9, 1), (3.2, -1), (3.2, 1)):
         plant(i, x, sg * 3.0, UZ, 1.5, pot=(lin("#C02A7A", 1.3), lin("#1F7A8C", 1.4), VIOLET)[round(x + sg) % 3])
@@ -621,8 +850,8 @@ def club():
     neon(i, [(4.1, -1.44, WT - 0.05), (6.3, -1.44, WT - 0.05), (6.3, 1.44, WT - 0.05), (4.1, 1.44, WT - 0.05)], PURP, 0.014)
 
     # ================================================ data
-    s.trader((-2.12, 0, DZ), 0, (-1.75, 0, DZ + 0.95), (1.9, 1.8, 1.84))
-    s.light("dance", (2.0, 0.0, DZ + 2.35), "#FF4FB0", 2400, 800)
+    s.trader((-2.12, 0, DZ), 0, (-2.12, 0, DZ + 0.95), (0.90, 0.90, 1.90))      # the man only: the drinks on the counter have their own [E]
+    s.light("dance", (1.2, 0.0, DZ + 2.94), "#FF4FB0", 3200, 800)          # not over the podium: it burned the dancer's face
     s.light("bar", (-0.95, 0, DZ + 2.4), "#B070FF", 1300, 480)
     s.light("lounge", (0.2, 0, UZ + 2.05), "#70A0FF", 1500, 750)
     g = [(1.72, 6.8), (1.72, 2.35)]
@@ -634,15 +863,71 @@ def club():
     s.walk("upper_bow", g + [(1.05, 1.75), (0.5, 1.4), (-1.0, 1.95), (-2.0, 2.32), (-4.0, 2.32), (-6.0, 1.2), (-6.4, -0.8), (-7.85, -1.2), (-7.85, SY), (-7.2, SY), (-2.6, SY), (-2.45, 0.0), (3.3, 0.0), (3.4, 2.3), (6.0, 2.45), (7.1, 1.75), (7.15, 0.0)])
     s.walk("shut_side", [(3.2, -2.0), (3.2, -5.0)], must_fail=True)
     s.walk("shut_aft", [(-5.0, 1.0), (-5.0, 5.0)], must_fail=True)
-    s.extra(deck_z=274, opening=dict(x=172, side=-1, width=140), decks=[274, 615], stage=dict(at=[255, 0, 307], radius=135), ball_hook=[115, 0, 574])
+    # ---- G-100, all in the hull's space of the game (cm, y to the right)
+    ue = lambda p: [round(p[0] * 100, 1), round(-p[1] * 100, 1) + 0.0, round(p[2] * 100, 1)]
+    seats = []
+
+    def seat(x, y, z, yaw, surface, pose):
+        """surface: height of the real cushion over the floor z; the clips sit 42 / 72 cm high. yaw: where he looks, in this frame."""
+        w = -yaw % 360
+        seats.append(dict(at=ue((x, y, z + surface - (0.72 if pose == "Bar" else 0.42))), yaw=w if w <= 180 else w - 360, pose=pose))
+
+    def on_sofa(x, y, z, yaw, places, back=0.50, surface=0.44):
+        c_, s_ = math.cos(math.radians(yaw)), math.sin(math.radians(yaw))
+        for q in places:
+            seat(x + q * c_ + back * s_, y + q * s_ - back * c_, z, yaw - 90, surface, "Sofa")
+    for y in (-0.95, 0.95):
+        seat(-1.15 + 0.52, y, DZ, 180, 0.72 + RUG, "Bar")
+    on_sofa(-0.12, 3.38, DZ, 0, (-0.42, 0.42))
+    on_sofa(3.75, 3.38, DZ, 0, (-0.36, 0.36))
+    on_sofa(2.0, -3.38, DZ, 180, (0.6, 0, -0.6))
+    on_sofa(4.0, -3.38, DZ, 180, (0.36, -0.36))
+    seat(-0.12, -3.38 + 0.50, DZ, 90, 0.45, "Sofa")                     # the booth: one at the back, one on each side
+    seat(-0.12 - 0.455, -2.45, DZ, 0, 0.45, "Sofa")
+    seat(-0.12 + 0.455, -2.45, DZ, 180, 0.45, "Sofa")
+    on_sofa(-8.45, 1.25, DZ, 90, (-1.36, -0.68, 0, 0.68))               # not in the corner: there the legs would meet the next sofa
+    on_sofa(-7.05, 3.40, DZ, 0, (-0.3125, 0.3125))
+    on_sofa(-0.75, 3.36, UZ, 0, (-1.28, -0.64, 0, 0.64, 1.28))
+    on_sofa(1.65, 3.36, UZ, 0, (0,))
+    on_sofa(-0.6, -3.36, UZ, 180, (0.9, 0.3, -0.3, -0.9))
+    for x, y, yaw in ((-0.25, 1.35, 90), (1.35, 1.75, 180), (0.4, -1.7, 180)):                                                                  # pouffes
+        seat(x, y, UZ, yaw, 0.40, "Sofa")
+    for q, a in enumerate(seats):
+        for b in seats[:q]:
+            if (V(a["at"]) - V(b["at"])).length < 59.9:
+                print("[SEAT] FAIL closer than 60 cm:", a, b)
+    way = [(pc[0], 0, DZ + 0.33)] + [(pc[0] + r * ca, r * sa, DZ + z) for r, z in ((1.26, 0.33), (1.46, 0.22), (1.72, 0.11), (2.02, 0.01))]
+    way += [(4.72, 1.98, DZ + 0.01), (5.12, 2.42, DZ), (5.60, km, DZ), (6.32, km, DZ)]
+    s.extra(deck_z=274, opening=dict(x=172, side=-1, width=140), decks=[274, 615], stage=dict(at=[255, 0, 307], radius=135, yaw=180), ball_hook=[115, 0, 574],
+            seats=seats, stage_path=[ue(p) for p in way], drinks=[dict(kind=DRINKS[q][0], at=ue((-1.15 - 0.18, y, DZ + 0.976)), yaw=0) for q, y in enumerate(DRINK_Y)],
+            stage_lights=[dict(at=ue(a), aim=ue(b)) for a, b in spots])
+    s.walk("steps", g + [(3.4, 2.1), (4.72, 1.98), (pc[0] + 2.02 * ca, 2.02 * sa), (pc[0], 0)])
+    s.walk("shut_backstage", g + [(3.4, 2.1), (4.8, 2.2), (5.2, km), (6.3, km)], must_fail=True)
     s.boxes["_plank"] = [[[172, -354, 332], [124, 64, 10], 0, 0], [[172, -304, 300], [124, 36, 10], 0, 0], [[172, -538, 271.5], [329, 124, 10], 90, 21.5]]
     return s
 
 
 OCHRE_ = lin("#C98A2A", 1.3)
+DRINKS = (("Soda", "SODA", LIME), ("Salgam", "ŞALGAM", PINK), ("Ayran", "AYRAN", CYAN), ("Limonata", "LİMONATA", YEL))
+RUG = 0.004                                                             # the saloon's floor lies this much over DZ
+DRINK_Y = (-0.95, -0.55, 0.55, 0.95)                                    # the ship's y; on the counter 18 cm behind its front edge
 VIEWS = [("out", (15, 15, 9.0), (0.6, 0, 4.4), 36), ("out2", (-17, -12, 9.5), (-0.5, 0, 4.6), 36), ("side", (1, 24, 5.2), (1, 0, 4.9), 36), ("hall", (1.72, 3.0, DZ + 1.95), (2.9, -3, DZ + 1.0), 17), ("dance", (-0.6, 1.5, DZ + 1.62), (4.6, -0.5, DZ + 1.35), 18),
-         ("bar", (0.1, 0.35, DZ + 1.62), (-2.6, 0, DZ + 1.25), 19), ("lounge", (-2.8, -1.5, UZ + 1.62), (2.5, 1.0, UZ + 0.8), 18), ("aft", (-8.2, 3.2, DZ + 1.62), (-3.4, -1.6, DZ + 1.6), 18), ("wheel", (4.05, 0.3, UZ + 1.62), (6.2, -0.1, UZ + 1.05), 17), ("fore", (10.2, 1.0, DZ + 2.0), (6.5, -0.6, DZ + 1.3), 20)]
+         ("bar", (0.1, 0.35, DZ + 1.62), (-2.6, 0, DZ + 1.25), 19), ("lounge", (-2.8, -1.5, UZ + 1.62), (2.5, 1.0, UZ + 0.8), 18), ("stage", (0.2, -1.9, DZ + 1.62), (4.4, 1.5, DZ + 0.9), 18), ("kulis", (3.3, 2.05, DZ + 1.62), (5.8, 2.60, DZ + 1.22), 20), ("counter", (-0.35, 0.55, DZ + 1.55), (-1.6, -0.35, DZ + 1.0), 24), ("shelf", (-1.2, 0.0, DZ + 1.7), (-2.9, 0.0, DZ + 1.65), 20),
+         ("upbar", (1.4, -1.2, UZ + 1.6), (2.2, -2.6, UZ + 1.0), 24), ("fridge", (-5.6, 0.9, DZ + 1.62), (-3.4, -0.6, DZ + 1.0), 20), ("crates", (-5.7, -1.2, DZ + 1.3), (-4.2, -2.4, DZ + 0.3), 22), ("aft", (-8.2, 3.2, DZ + 1.62), (-3.4, -1.6, DZ + 1.6), 18), ("wheel", (4.05, 0.3, UZ + 1.62), (6.2, -0.1, UZ + 1.05), 17), ("fore", (10.2, 1.0, DZ + 2.0), (6.5, -0.6, DZ + 1.3), 20)]
 MAN = [(-2.12, 0, DZ), (0.75, -1.2, DZ), (4.4, 1.3, DZ), (6.15, 0.0, DZ), (3.2, 0.7, UZ)]
+if "alone" in sys.argv:                                                 # pictures without the dummies
+    MAN = []
+
+
+def as_in_game(m):
+    """The ships' glass is opaque in the game, only white panes turn dark: the pictures shall not flatter."""
+    look(m)
+    if m.name == GLASS:
+        b = next(x for x in m.node_tree.nodes if x.type == "BSDF_PRINCIPLED")
+        b.inputs["Alpha"].default_value = 1.0
+
+
+look, kit._look = kit._look, as_in_game
 
 
 if __name__ == "__main__":

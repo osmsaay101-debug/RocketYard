@@ -192,6 +192,20 @@ void UCOMP_Stamina::RefillFull()
 	SyncOwnerMirror();
 }
 
+void UCOMP_Stamina::AddStamina(float Amount)
+{
+	if (Amount <= 0.f || !GetOwner() || !GetOwner()->HasAuthority())
+	{
+		return;
+	}
+	CurrentStamina = FMath::Min(MaxStamina, CurrentStamina + Amount);
+	if (CurrentStamina >= MaxStamina * ExhaustionRecoveryFraction)
+	{
+		bStaminaExhausted = false;
+	}
+	SyncOwnerMirror();
+}
+
 void UCOMP_Stamina::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);

@@ -580,15 +580,15 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, const TAr
 
 	// One node more on every side, for the normals. Everything that does not depend on the height is worked out once per column.
 	constexpr int32 Side = ChunkCells + 3;
-	TArray<FCaveColumn> Columns;
-	Columns.SetNum(Side * Side);
+	TArray<FCaveColumn> NodeColumns;
+	NodeColumns.SetNum(Side * Side);
 	float Low = TNumericLimits<float>::Max();
 	float High = TNumericLimits<float>::Lowest();
 	for (int32 Y = 0; Y < Side; ++Y)
 	{
 		for (int32 X = 0; X < Side; ++X)
 		{
-			FCaveColumn& C = Columns[Y * Side + X];
+			FCaveColumn& C = NodeColumns[Y * Side + X];
 			Plan.MakeColumn(FVector2D(FromX + X - 1, FromY + Y - 1) * CaveStep, Segments, Rooms, Digs, C);
 			if (C.Open.Num() > 0 || C.Dig < 120.f)
 			{
@@ -624,7 +624,7 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, const TAr
 	{
 		for (int32 X = 0; X < Size.X; ++X)
 		{
-			const FCaveColumn& C = Columns[Y * Side + X];
+			const FCaveColumn& C = NodeColumns[Y * Side + X];
 			const bool bSolid = C.IsSolid();
 			for (int32 Z = 0; Z < Size.Z; ++Z)
 			{
@@ -688,7 +688,7 @@ void ADailyCave::ShapeChunk(const FDailyCaveLayout& Plan, int32 Chunk, const TAr
 			Out.Normals.Add(E.N);
 			// Red: soil (1) or black rock (0). Green: the pick was here. Blue: height over the floor / 4 m.
 			{
-				const FCaveColumn& C = Columns[E.Column];
+				const FCaveColumn& C = NodeColumns[E.Column];
 				bool bCut = false;
 				Plan.RockIn(C, static_cast<float>(E.P.Z), &bCut);
 				Out.Colors.Add(FLinearColor(Plan.SoilPart(C, static_cast<float>(E.P.Z)), bCut ? 1.f : 0.f, FMath::Clamp((static_cast<float>(E.P.Z) - C.Floor) / 400.f, 0.f, 1.f)).ToFColor(false));

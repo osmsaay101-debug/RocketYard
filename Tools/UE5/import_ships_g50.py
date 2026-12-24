@@ -173,6 +173,17 @@ def trader_row(d):
     return dict(TraderFeet=v(f, d["scale"]), TraderYaw=t["yaw"], BoxCenter=v(t["box_center"]), BoxExtent=v(t["box_extent"]))
 
 
+def show_rows(d, v, k):
+    """G-100: the seats, the stage and the bar of a ship that has them (AClubStage)."""
+    out = dict(Seats=[dict(At=v(s["at"], k), Yaw=s["yaw"], bBarStool=s["pose"] == "Bar") for s in d.get("seats", [])])
+    if d.get("stage_path"):
+        out.update(StagePath=[v(p, k) for p in d["stage_path"]], StageYaw=d["stage"].get("yaw", 180.0), StageRadius=d["stage"]["radius"] / k,
+                   StageLights=[v(q["at"], k) for q in d.get("stage_lights", [])])
+    if d.get("drinks"):
+        out.update(DrinkKinds=[q["kind"] for q in d["drinks"]], DrinkPlaces=[dict(X=q["at"][0] / k, Y=q["at"][1] / k, Z=q["at"][2] / k, W=q["yaw"]) for q in d["drinks"]])
+    return out
+
+
 def do_table(_):
     path = "/Game/Data/DT_ShipFits"
     dt = unreal.load_asset(path) if EAL.does_asset_exist(path) else None
@@ -195,6 +206,7 @@ def do_table(_):
                    MooringShift=v(extra.get("mooring_shift", {}).get(n, (0, 0, 0)), 1.0),
                    Ladder=ref(INNER + "/SM_Ship_Guard_Boarding") if n == "GuardShip" else "None")
         row.update(trader_row(d))
+        row.update(show_rows(d, v, k))
         rows.append(row)
     ok = unreal.DataTableFunctionLibrary.fill_data_table_from_json_string(dt, json.dumps(rows))
     EAL.save_loaded_asset(dt, only_if_is_dirty=False)

@@ -215,6 +215,12 @@ void URYFirstPersonHands::HoldCards(const FTransform& Fan, float Up, const FVect
 	CardsFrame = GFrameCounter;
 }
 
+void URYFirstPersonHands::HoldInFist(const FTransform& InView)
+{
+	FistInView = InView;
+	FistFrame = GFrameCounter;
+}
+
 void URYFirstPersonHands::PlayGesture(ERYHandGesture Gesture, FVector WorldTarget)
 {
 	const ACH_Prisoner* P = Prisoner();
@@ -298,13 +304,12 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::BetweenGoal(int32 Side, const FV
 	return Goal;
 }
 
-URYFirstPersonHands::FGoal URYFirstPersonHands::PropGoal(const USceneComponent* Prop) const
+URYFirstPersonHands::FGoal URYFirstPersonHands::PropGoal(const FTransform& Rel) const
 {
 	FGoal Goal;
 	Goal.Mode = EMode::Prop;
 	Goal.Pose = ERYHandPose::Grip;
 	Goal.Anchor = ShoulderAnchor;
-	const FTransform Rel = Prop->GetRelativeTransform(); // it hangs on the camera
 	const FVector At = Rel.GetLocation();
 	Goal.Turn = Rig.TurnOnShaft(FRYHandRig::Right, Goal.Pose, Rel.GetUnitAxis(EAxis::Z), (At - Goal.Anchor).GetSafeNormal());
 	Goal.Wrist = At - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(FRYHandRig::Right, Goal.Pose));
@@ -521,7 +526,8 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 	const UStaticMeshComponent* Prop = Tactile && Tactile->IsHoldingProp() ? Tactile->GetHeldProp() : nullptr;
 	// A tool that is drawn is always held; everything else ends with a seat, a knockdown, a search or a station's own hands
 	const bool bCards = CardsFrame != 0 && GFrameCounter - CardsFrame <= 1;
-	const bool bNoHands = (P->IsSeated() && !bCards) || P->IsTased() || P->IsGettingUp() || P->IsHandsUp() || P->IsAdminSpectating()
+	const bool bFist = !bCards && FistFrame != 0 && GFrameCounter - FistFrame <= 1; // G-100
+	const bool bNoHands = (P->IsSeated() && !bCards && !bFist) || P->IsTased() || P->IsGettingUp() || P->IsHandsUp() || P->IsAdminSpectating()
 		|| (Tactile && Tactile->GetActiveStation() && !Prop && !bCards);
 	FVector Middle, Half;
 	FGoal Goals[2];
@@ -552,6 +558,12 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			Goals[FRYHandRig::Right] = EmptyGoal(FRYHandRig::Right);
 			Scale = 1.f; // the real size: it touches them
 		}
+		else if (bFist)
+		{
+			Goals[FRYHandRig::Left] = EmptyGoal(FRYHandRig::Left);
+			Goals[FRYHandRig::Right] = PropGoal(FistInView);
+			Scale = 1.f;
+		}
 		else if (FindHeldThing(Middle, Half))
 		{
 			Goals[0] = BetweenGoal(0, Middle, Half);
@@ -574,7 +586,7 @@ void URYFirstPersonHands::UpdateHands(float DeltaSeconds, bool bOwnView, const F
 			}
 			if (Prop)
 			{
-				Goals[FRYHandRig::Right] = PropGoal(Prop);
+				Goals[FRYHandRig::Right] = PropGoal(Prop->GetRelativeTransform()); // it hangs on the camera
 				Scale = 1.f;
 			}
 		}

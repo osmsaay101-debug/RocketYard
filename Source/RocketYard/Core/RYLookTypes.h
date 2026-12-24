@@ -105,6 +105,25 @@ struct ROCKETYARD_API FRYShipLight
 	float Radius = 600.f;
 };
 
+/** G-100: a place on a ship where one prisoner can sit, in the hull's space */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FRYShipSeat
+{
+	GENERATED_BODY()
+
+	/** The floor straight below the sitting pelvis */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	FVector At = FVector::ZeroVector;
+
+	/** The way he looks */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float Yaw = 0.f;
+
+	/** A bar stool (seat 72 cm over the floor), else a sofa (42 cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	bool bBarStool = false;
+};
+
 /** G-50: one row of DT_ShipFits: what is inside a ship and who trades there. The numbers come from the models
  *  (SourceArt/Art/Ships/G50/<Ship>.json through Tools/UE5/import_ships_g50.py). */
 USTRUCT(BlueprintType)
@@ -154,6 +173,32 @@ struct ROCKETYARD_API FRYShipFitRow : public FTableRowBase
 	 *  invisible wall, which nobody noticed while it could not be entered) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
 	FVector MooringShift = FVector::ZeroVector;
+
+	/** G-100: where prisoners can sit on this ship (AClubStage) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FRYShipSeat> Seats;
+
+	/** G-100: the stage: from the middle of the podium over the floor to the hidden place behind the curtain. Empty: no stage */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FVector> StagePath;
+
+	/** G-100: the way who dances there looks, and the podium's radius (cm) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float StageYaw = 180.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	float StageRadius = 135.f;
+
+	/** G-100: the drinks on the counter: rows of DT_ClubDrinks, and where each stands (W: its yaw) */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FName> DrinkKinds;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FVector4> DrinkPlaces;
+
+	/** G-100: the stage's own two or three spot lights; they look at the podium */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")
+	TArray<FVector> StageLights;
 
 	/** Its ladder down to the water (the ships at the pier have their gangplanks from their own classes) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|Ship")

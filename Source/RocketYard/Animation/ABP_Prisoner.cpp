@@ -1,5 +1,6 @@
 #include "Animation/ABP_Prisoner.h"
 
+#include "Activities/ClubStage.h"
 #include "Animation/AnimSequence.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Player/CH_Prisoner.h"
@@ -68,6 +69,8 @@ UABP_Prisoner::UABP_Prisoner()
 	SitToilet = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Toilet"), 0.f, -1.f, true); // G-47
 	LieBed = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Lie_Bed"), 0.f, -1.f, true);
 	SitCards = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Cards"), 0.f, -1.f, true); // G-08
+	SitSofa = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Sofa"), 0.f, -1.f, true); // G-100
+	SitBar = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Bar"), 0.f, -1.f, true);
 
 	// G-73
 	PushWalk = RY_PRISONER_CLIP("Anim_Prisoner_V3_Push_Walk");
@@ -82,6 +85,7 @@ UABP_Prisoner::UABP_Prisoner()
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Hold");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SawCut)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Saw_Cut");
 	OverlayAnims[static_cast<int32>(ERYAnimOverlay::SickleHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Sickle_Hold");
+	OverlayAnims[static_cast<int32>(ERYAnimOverlay::DrinkHold)] = RY_PRISONER_CLIP("Anim_Prisoner_V3_Drink_Hold");
 }
 
 void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
@@ -120,6 +124,10 @@ void UABP_Prisoner::GatherInputs(FRYAnimInputs& Out) const
 	if (bHold || (Prisoner->GetCarriedActor() && !ACaveOddity::OnBackOf(Prisoner)))
 	{
 		Out.Overlay = ERYAnimOverlay::Carry;
+	}
+	else if (AClubStage::DrinkOf(Prisoner)) // G-100
+	{
+		Out.Overlay = ERYAnimOverlay::DrinkHold;
 	}
 	else if (Slot == 4)
 	{
