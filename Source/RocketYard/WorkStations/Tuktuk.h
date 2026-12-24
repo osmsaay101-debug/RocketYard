@@ -43,9 +43,9 @@ struct ROCKETYARD_API FTuktukRow : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float SteerFast = 14.f;
 	/** Part of the top speed that is left with a full bed */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drive") float FullLoadPace = 0.75f;
-	/** G-90: sideways pull of a bend (cm/s2) that lifts the inner wheel: empty, with a full bed */
+	/** G-90: sideways pull of a bend (cm/s2) that lifts the inner wheel: empty, with a full bed. G-146: the load holds it down */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimit = 625.f;
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimitFull = 470.f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipLimitFull = 1100.f;
 	/** How quickly it goes over then (degrees/s2 for every cm/s2 above the limit) */
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Tip") float TipQuick = 0.17f;
 	/** Pieces the bed holds */
