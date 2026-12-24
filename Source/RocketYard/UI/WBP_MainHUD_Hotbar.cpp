@@ -94,6 +94,7 @@ void UWBP_MainHUDBase::BuildLayout_HotbarAndStamina(UCanvasPanel* Canvas)
 
 	// 1C. BOTTOM-CENTER: HOTBAR SLOTS (1-3, T, 5 once the soil vacuum is bought + TAB BACKPACK)
 	UHorizontalBox* HotbarRow = WidgetTree->ConstructWidget<UHorizontalBox>(UHorizontalBox::StaticClass(), TEXT("HotbarDockRow"));
+	ToolDockRow = HotbarRow;
 	if (UCanvasPanelSlot* DockSlot = Canvas->AddChildToCanvas(HotbarRow))
 	{
 		DockSlot->SetAnchors(FAnchors(0.5f, 1.f, 0.5f, 1.f));

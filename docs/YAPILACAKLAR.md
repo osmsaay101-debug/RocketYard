@@ -3107,7 +3107,9 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kalan fazlayı yakın ışıkları birleştirerek azalt; yerlerin görünüşü değişmesin.
   - **Bitti sayılır:**
     - [ ] `test_f7_07_lights` 4/4, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` geçiyor.
-    - [ ] Işığı değişen yerlerin önce ve sonra resimlerine bakıldı.
+    - [x] Işığı değişen yerlerin önce ve sonra resimlerine bakıldı.
+  - **Yapılan (2026-12-24, PR #169):** Haritanın kendisinde 20 ışık vardı (listedeki 22 eski sayıydı). Oyunda hiç görünmeyen `Dorm_Boat_Casino_Lamp_2` ile `Dorm_Boat_StripClub_Light_StagePink` çıktı; iki geminin gece resimleri önce ve sonra aynı. G-122'nin üç direği eski iki lambanın yerine geçti: şimdi **19 ışık** (`Tools/UE5/lights_g101.py`). Ana adanın iki küçük lambası (`WorkFish_Light_ArchL`, `Farm_Detailed_SecretLight`) 160 metreden sonra çizilmiyor.
+  - ⚠️ Kısmen: `test_f7_07_lights`, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` çalıştırılmadı (oyun testlerini kullanıcı yapıyor). Aynı anda çizilen ışık sayısı bu yüzden yeniden ölçülmedi.
 
 - [ ] **G-102** Tuktuk baştan: 4 kişilik, daha büyük ve ayrıntılı; direksiyonu tutan sürücü, açılan arka kapak, düzgün istiflenen kasa — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-102-tuktuk
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/Tuktuk*`, `WorkStations/CaveOddity*`, `Animation/RYCharacterAnimInstance.*`, `Player/CH_Prisoner.*`, `Content/Art/Props/Tuktuk`, `Content/Data/DT_Tuktuk`.
@@ -3395,13 +3397,14 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yapılan:** A: hücre kilidi kesilmiş gerçek kilitte, roket montajı tezgâhtaki cıvata, dikiş ve göstergede oynanıyor. B: maden zaten kayada oynanıyordu; açılmayan iki eski 2D pencere silindi. C: zar masada sallanıp atılıyor; pişti elde yelpazeyle, masanın üstünde. `UWBP_TaskScreen` tamamen silindi, yani 2D ekran açılamaz. Ekransız `RocketYard.HandGames`: kilit ve montaj iki tarafta da bitiyor.
   - Resim: `docs/img/g120/kilit.jpg`, `docs/img/g120/montaj.jpg`, `docs/img/g120/zar.jpg`
   - ⚠️ Kısmen: Oyunda denenmedi (host ve misafir). `[Esc]` ve şokla çıkış yalnız kodda duruyor, denenmedi. Madendeki parlayan çatlağın yeni resmi yok; yalnız oyun içinde çiziliyor.
-- [ ] **G-121** 16:10 ekranda kota paneli alet çubuğunun TAB yuvasıyla çakışıyor — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
+- [x] **G-121** 16:10 ekranda kota paneli alet çubuğunun TAB yuvasıyla çakışıyor — ✅ 2026-12-24 · Kişi 3 · e064ccad · PR #169
   - **Sahip rolü:** Kişi 2 · **Boyut:** XS · **Dosyalar:** `UI/WBP_MainHUD_Hotbar.cpp`, `UI/WBP_MainHUD_Status.cpp`.
   - **Sorun:** G-114'ün ekran resimlerine bakarken görüldü: bütün ek alet yuvaları açıkken 16:10 oranında çubuğun ucu kota panelinin altına giriyor. G-114'ten önce de vardı.
   - **Yapılacak:** Dar ekranda çubuk ya da panel biraz küçülsün.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] 16:9 ve 16:10 ekran resminde çubuk ile panel çakışmıyor.
+    - [x] Derleme geçiyor.
+    - [x] 16:9 ve 16:10 ekran resminde çubuk ile panel çakışmıyor.
+  - **Yapılan:** Panelin genişliği çubuğun sağında kalan yere göre 400 ile 528 arasında değişiyor. Resim: `docs/img/g121` (üstte önce, altta sonra).
 - [ ] **G-122** Koğuş avlusu: yüksekten aydınlatan, ışığı lambanın içinden çıkan ayrıntılı lambalar — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-101-g-121-isik-panel
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Map_Island_Main`, `Content/Art/DormIsland`, `Tools/Blender/build_dorm_gym_g27.py` (eski direk) ve yeni G-122 betikleri.
   - **Sorun:** (2026-12-24, kullanıcı) "ışıkları düzeltirken koğuşun ışıkları da düzelt, yüksekten avluyu aydınlatsın, detaylı olsun ve ışıklar lambanın içinden çıkıyormuş gibi görünsün."
@@ -3410,10 +3413,12 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Işık lambanın camından çıksın: cam parlasın, camdan aşağı ışık huzmesi insin.
     3. Haritadaki ışık sayısı 20'nin altında kalsın (G-101).
   - **Bitti sayılır:**
-    - [ ] Gece resimlerinde avlu yukarıdan aydınlık, ışık lambanın camından çıkıyor.
-    - [ ] Direkler yere oturuyor, yürüyüş ve gardiyan yolunu kapatmıyor.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Gece resimlerinde avlu yukarıdan aydınlık, ışık lambanın camından çıkıyor.
+    - [x] Direkler yere oturuyor, yürüyüş ve gardiyan yolunu kapatmıyor.
+    - [x] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (kullanıcı).
+  - **Yapılan (2026-12-24, PR #169):** 10,5 metrelik üç direk: avlunun kuzeydoğu ve güneybatı köşesi, sahaların batı duvarı. Model `Tools/Blender/build_dorm_yardmast_g122.py`, haritaya koyan `Tools/UE5/place_dorm_yardmast_g122.py`. Lambalar gündüz sönük, akşam yavaşça yanıyor (`IslandAtmosphereController`, etiket `NightLamp`). Gece avluda 7 bakışın ortalaması 5,10 ms'den yaklaşık 6,0 ms'ye çıktı; farkın çoğu üç lambanın gölgesi, gölge olmazsa ışık duvardan koğuşun içine giriyor. Resimler: `docs/img/g122`.
+  - ⚠️ Kısmen: Oyunda deneme kullanıcıda. Akşamdan geceye yanış oyunda izlenmedi.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

@@ -23,6 +23,7 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 
 	TickNotifications(InDeltaTime);
 	TickFeedback(InDeltaTime);
+	FitQuotaBar(MyGeometry.GetLocalSize().X);
 
 	if (bIsInventoryOpen && bIsDraggingItem && bDragIsClickHoldMode && FSlateApplication::IsInitialized())
 	{

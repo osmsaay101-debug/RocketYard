@@ -5,6 +5,15 @@
 #include "Engine/DataTable.h"
 #include "Escape/RocketSiteBase.h"
 
+namespace
+{
+	// G-121: the quota bar, in the HUD's own units (the screen is 1080 of them high)
+	constexpr float QuotaBarWidth = 528.f;
+	constexpr float QuotaBarMinWidth = 400.f; // four times an icon and "99 / 99"
+	constexpr float QuotaBarMargin = 26.f;    // to the right edge
+	constexpr float QuotaBarGap = 16.f;       // to the tool dock
+}
+
 void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 {
 	auto LoadCHUD = [](const TCHAR* Name) -> UTexture2D*
@@ -115,13 +124,14 @@ void UWBP_MainHUDBase::BuildLayout_StatusTop(UCanvasPanel* Canvas)
 	// 2C. BOTTOM-RIGHT: 4-SLOT SEGMENTED GREY QUOTA BAR (528x57), one slot for each row of DT_DailyQuotas (G-88)
 	// =========================================================================
 	USizeBox* QuotaBarSize = WidgetTree->ConstructWidget<USizeBox>(USizeBox::StaticClass(), TEXT("HudQuotaBarSize"));
-	QuotaBarSize->SetWidthOverride(528.f);
+	QuotaBarBox = QuotaBarSize;
+	QuotaBarSize->SetWidthOverride(QuotaBarWidth); // FitQuotaBar makes it narrower where the tools need the room
 	QuotaBarSize->SetHeightOverride(57.f);
 	if (UCanvasPanelSlot* QS = Canvas->AddChildToCanvas(QuotaBarSize))
 	{
 		QS->SetAnchors(FAnchors(1.f, 1.f, 1.f, 1.f));
 		QS->SetAlignment(FVector2D(1.f, 1.f));
-		QS->SetPosition(FVector2D(-26.f, -39.f));
+		QS->SetPosition(FVector2D(-QuotaBarMargin, -39.f));
 		QS->SetAutoSize(true);
 	}
 	UOverlay* QuotaOv = WidgetTree->ConstructWidget<UOverlay>(UOverlay::StaticClass(), TEXT("HudQuotaOv"));
@@ -460,6 +470,21 @@ void UWBP_MainHUDBase::HandlePhaseChanged(EDayPhase NewPhase)
 	}
 	Txt_PhaseName->SetText(FText::FromString(PhaseLabel));
 	Txt_PhaseName->SetColorAndOpacity(FSlateColor(PhaseColor));
+}
+
+void UWBP_MainHUDBase::FitQuotaBar(float ScreenWidth)
+{
+	if (!ToolDockRow || !QuotaBarBox || ScreenWidth <= 0.f)
+	{
+		return;
+	}
+	// what the dock leaves free between itself and the right edge; the dock grows with every tool that is bought
+	const float Room = (ScreenWidth - ToolDockRow->GetDesiredSize().X) * 0.5f - QuotaBarMargin - QuotaBarGap;
+	const float Width = FMath::Clamp(FMath::FloorToFloat(Room), QuotaBarMinWidth, QuotaBarWidth);
+	if (Width != QuotaBarBox->GetWidthOverride())
+	{
+		QuotaBarBox->SetWidthOverride(Width);
+	}
 }
 
 void UWBP_MainHUDBase::RebuildQuotaRows(const TArray<FResourceQuotaEntry>& Quotas)

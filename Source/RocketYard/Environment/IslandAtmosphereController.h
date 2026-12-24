@@ -11,6 +11,8 @@ class AExponentialHeightFog;
 class ASpotLight;
 class APointLight;
 class AStaticMeshActor;
+class ULightComponent;
+class UStaticMeshComponent;
 
 UENUM(BlueprintType)
 enum class EIslandAtmospherePreset : uint8
@@ -61,6 +63,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Searchlights")
 	float SearchlightNightIntensity = 24000.0f;
 
+	/** The night alpha (0 noon .. 1 night) at which the lamps with the tag "NightLamp" start to glow and burn fully */
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|NightLamps")
+	FVector2D NightLampRange = FVector2D(0.40f, 0.80f);
+
 	/** Level references (auto-wired by setup_day_night_atmosphere.py) */
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|Atmosphere|Refs")
 	TObjectPtr<ADirectionalLight> SunLight;
@@ -109,6 +115,7 @@ private:
 	FAtmosphereTarget ComputeTargetForPreset(EIslandAtmospherePreset Preset) const;
 	void ApplyAtmosphere(const FAtmosphereTarget& Target, float DeltaTime, bool bInstant);
 	void UpdateSearchlights(float DeltaTime, float NightAlpha);
+	void UpdateNightLamps(float NightAlpha);
 
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<ASpotLight>> WatchtowerSpotLights;
@@ -117,6 +124,16 @@ private:
 	UPROPERTY(Transient)
 	TArray<TObjectPtr<APointLight>> NightPointLights;
 	TArray<float> NightLightBaseIntensities;
+
+	/** G-122: lamps that are off by day, tag "NightLamp": the light, the glass (custom primitive data 0 = brightness) and the beams under it ("NightLampBeam" too) */
+	struct FNightLampLight
+	{
+		TWeakObjectPtr<ULightComponent> Light;
+		float BaseIntensity = 0.0f;
+	};
+	TArray<FNightLampLight> NightLampLights;
+	TArray<TWeakObjectPtr<UStaticMeshComponent>> NightLampMeshes;
+	float NightLampPower = -1.0f;
 
 	FAtmosphereTarget CurrentState;
 	bool bStateInitialized = false;

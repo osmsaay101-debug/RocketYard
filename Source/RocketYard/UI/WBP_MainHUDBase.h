@@ -496,6 +496,15 @@ private:
 
 	TArray<FName> QuotaRowIds;
 
+	// G-121: the tool dock (middle) and the quota bar (right) share the bottom row; the bar gets narrower where the screen is
+	UPROPERTY(Transient)
+	TObjectPtr<class UHorizontalBox> ToolDockRow;
+
+	UPROPERTY(Transient)
+	TObjectPtr<class USizeBox> QuotaBarBox;
+
+	void FitQuotaBar(float ScreenWidth);
+
 	UPROPERTY(Transient)
 	TObjectPtr<UTextBlock> Txt_RocketStage;
 
