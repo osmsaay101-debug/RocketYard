@@ -59,6 +59,10 @@ public:
 	UPROPERTY()
 	int32 NightsSinceCasino = 1000;
 
+	/** G-119: what that morning's quota was multiplied by for the team's tools (old saves: 1) */
+	UPROPERTY()
+	float QuotaToolMultiplier = 1.f;
+
 	/** Missing amounts carried into this day's targets */
 	UPROPERTY()
 	TMap<FName, int32> CarriedDeficit;

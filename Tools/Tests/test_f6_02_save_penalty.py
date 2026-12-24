@@ -42,9 +42,10 @@ def base_targets(day):
     col = lambda c: list(unreal.DataTableFunctionLibrary.get_data_table_column_as_string(dt, c))
     mult = f32(unreal.RocketYardScalingLibrary.get_quota_multiplier(2))
     out = {}
-    for rid, base, inc in zip(col("ResourceId"), col("BaseTargetAmount"), col("PerDayIncrease")):
-        # the game rounds in float32: FMath::RoundToInt(float(raw) * QuotaScale)
-        out[rid] = max(1, int(math.floor(f32(f32(f32(int(base) + (day - 1) * int(inc)) * mult) + 0.5))))
+    mult = f32(mult * f32(unreal.RocketYardScalingLibrary.get_day_quota_multiplier(T.gm().get_quota_day_scaling(), day)))  # G-119; tools at level 1 add nothing
+    for rid, base in zip(col("ResourceId"), col("BaseTargetAmount")):
+        # the game rounds in float32: FMath::RoundToInt(float(base) * QuotaScale)
+        out[rid] = max(1, int(math.floor(f32(f32(int(base) * mult) + 0.5))))
     return out
 
 
@@ -106,7 +107,7 @@ def s_start():
         g.set_actor_location(g.get_actor_location() + unreal.Vector(0, 40000, 0), False, True)
     S["susp0"] = {k: spawn(k).get_stash_component().get_editor_property("suspicion_level") for k in (0, 1)}
     S["d1"] = quotas()
-    T.log("table day 1: %s, rows %s" % (base_targets(1), [list(unreal.DataTableFunctionLibrary.get_data_table_column_as_string(unreal.load_asset("/Game/Data/DT_DailyQuotas"), c)) for c in ("ResourceId", "BaseTargetAmount", "PerDayIncrease")]))
+    T.log("table day 1: %s, rows %s" % (base_targets(1), [list(unreal.DataTableFunctionLibrary.get_data_table_column_as_string(unreal.load_asset("/Game/Data/DT_DailyQuotas"), c)) for c in ("ResourceId", "BaseTargetAmount")]))
     T.check("day 1 targets are the plain table targets %s" % {r: v[1] for r, v in S["d1"].items()}, {r: v[1] for r, v in S["d1"].items()} == base_targets(1))
     T.check("no save before the first morning", not saves(0).has_save())
 

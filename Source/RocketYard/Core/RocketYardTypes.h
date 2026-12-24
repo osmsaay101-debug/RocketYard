@@ -121,9 +121,31 @@ struct ROCKETYARD_API FDailyQuotaRow : public FTableRowBase
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
 	int32 BaseTargetAmount = 20;
+};
 
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "RocketYard|DataTable")
-	int32 PerDayIncrease = 5;
+/** G-119: the row "Default" of DT_QuotaDayScaling: how much more the quota asks for as the days go by */
+USTRUCT(BlueprintType)
+struct ROCKETYARD_API FQuotaDayScalingRow : public FTableRowBase
+{
+	GENERATED_BODY()
+
+	/** What the base amounts are multiplied by on day 1, 2, 3 ... */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
+	TArray<float> FirstDays = { 1.f, 1.2f, 1.45f, 1.75f, 2.05f };
+
+	/** Added for every day after those */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
+	float LaterDayStep = 0.25f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
+	float MaxMultiplier = 3.5f;
+
+	/** A team whose tools are at this level on average gets ToolLevelStep more to do, and once more for each level above it */
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
+	float ToolsFromLevel = 3.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "RocketYard|DataTable")
+	float ToolLevelStep = 0.05f;
 };
 
 USTRUCT(BlueprintType)

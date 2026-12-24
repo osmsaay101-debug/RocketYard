@@ -70,6 +70,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
 	TObjectPtr<UDataTable> QuotaPenaltyTable;
 
+	/** G-119: how the quota grows from day to day (row "Default", FQuotaDayScalingRow) */
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "RocketYard|DataTables")
+	TObjectPtr<UDataTable> QuotaDayScalingTable;
+
 	/** F6-01: a player coming back to the island gets what they had (called when their new pawn is possessed) */
 	void RestorePrisoner(ACH_Prisoner* Prisoner);
 
@@ -92,6 +96,10 @@ public:
 	/** F6-02: the penalty values in use */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Quota")
 	FQuotaPenaltyRow GetQuotaPenalty() const;
+
+	/** G-119: the growth values in use */
+	UFUNCTION(BlueprintPure, Category = "RocketYard|Quota")
+	FQuotaDayScalingRow GetQuotaDayScaling() const;
 
 	/** F6-02 test: the missing amounts that today's targets carry from yesterday */
 	UFUNCTION(BlueprintPure, Category = "RocketYard|Test")
@@ -198,6 +206,10 @@ private:
 
 	/** F6-02: missing amounts from the last missed day, added to the next day's targets */
 	TMap<FName, int32> CarriedDeficit;
+
+	/** G-119: what today's quota is multiplied by for the team's tools. Taken in the morning, so an upgrade counts from the next day */
+	float QuotaToolMultiplier = 1.f;
+	float MeasureToolQuota() const;
 
 	void AttachRecord(APS_Prisoner* PS);
 	int32 PickFreePrisonerNumber() const;
