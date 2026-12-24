@@ -246,7 +246,7 @@ ACasinoTable::ACasinoTable()
 	TableLight->SetupAttachment(RootComponent);
 	TableLight->SetRelativeLocation(FVector(60.f, 40.f, 200.f));
 	TableLight->SetIntensityUnits(ELightUnits::Lumens);
-	TableLight->SetIntensity(700.f);
+	TableLight->SetIntensity(300.f); // it hangs close over cards and faces
 	TableLight->SetAttenuationRadius(450.f);
 	TableLight->SetLightColor(FLinearColor(1.f, 0.78f, 0.42f));
 	TableLight->SetCastShadows(false);

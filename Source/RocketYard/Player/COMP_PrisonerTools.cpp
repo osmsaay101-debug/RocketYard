@@ -1516,9 +1516,11 @@ void UCOMP_PrisonerTools::UpdatePush(float DeltaSeconds)
 	bPushHold = bHolds;
 	bPushHands = bHands;
 
-	const float Stowed = bHands ? 1.f : 0.f;
-	ToolStow = bToolOnBody ? Stowed : FMath::FInterpConstantTo(ToolStow, Stowed, DeltaSeconds, bHands ? 7.f : (bStrikes ? 10.f : 4.5f));
-	const bool bAway = bHands && ToolStow >= 1.f;
+	const IRYTactileStation* Station = Tactile ? Cast<IRYTactileStation>(Tactile->GetActiveStation()) : nullptr;
+	const bool bStow = bHands || (Station && Station->TactilePutsToolAway());
+	const float Stowed = bStow ? 1.f : 0.f;
+	ToolStow = bToolOnBody ? Stowed : FMath::FInterpConstantTo(ToolStow, Stowed, DeltaSeconds, bStow ? 7.f : (bStrikes ? 10.f : 4.5f));
+	const bool bAway = bStow && ToolStow >= 1.f;
 	if (bAway != bToolAway)
 	{
 		bToolAway = bAway;

@@ -20,7 +20,7 @@
  },
  "lamp_scale": {
   "default": 0.25,
-  "Casino": 0.7,
+  "Casino": 0.45,
   "Club": 0.55
  },
  "shore_spot": {

@@ -94,11 +94,16 @@ def leave(k):
 
 # ------------------------------------------------------------------------------------------------- the ship
 
+def others():
+    return list(T.actors(0, unreal.PirateBoatBase)) + list(T.actors(0, unreal.BlackMarketShipBase))
+
+
 def s_start():
     for k in (0, 1):
         srv(k).admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
-    for what in ("arrive_seconds", "leave_seconds"):
-        ship().voyage.set_editor_property(what, 6.0)
+    for boat in [ship()] + others():
+        for what in ("arrive_seconds", "leave_seconds"):
+            boat.voyage.set_editor_property(what, 6.0)
     T.gm().set_editor_property("phase_timer_frozen", True)
     for _ in range(4):
         if "NIGHT" not in str(T.gs(0).get_editor_property("current_phase")).upper():
@@ -107,12 +112,11 @@ def s_start():
 
 def s_ship():
     T.check("it is night", "NIGHT" in str(T.gs(0).get_editor_property("current_phase")).upper())
-    if ship().voyage.get_voyage_state() == unreal.BoatVoyageState.AWAY:
-        ship().voyage.start_arrive()
+    L.call_boats_for_test(T.gm(), ["Casino"])  # it alone: the game gives no second ship its berth either
 
 
 def moored():
-    return ship().voyage.is_docked()
+    return ship().voyage.is_docked() and all(b.voyage.get_voyage_state() == unreal.BoatVoyageState.AWAY for b in others())
 
 
 def c_there():
@@ -168,6 +172,7 @@ def c_stake():
     for k in (0, 1):
         s = st(games(0, unreal.SlotMachine)[k])
         T.check("%s: the stake is gone, the reels turn, nothing paid yet" % WHO[k], s[0] == S["count"][k] + 1 and s[6] == 1 and coins(k) == S["slot"][k] - s[4], "%s $%d" % (s, coins(k)))
+        T.check("%s: his tool is out of the way" % WHO[k], not T.pawn(k).equipped_tool_mesh.is_visible())
 
 
 def c_paid():

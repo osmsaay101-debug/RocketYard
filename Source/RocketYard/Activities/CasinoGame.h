@@ -86,6 +86,7 @@ public:
 	virtual void TactileLocalBegin(ACH_Prisoner* Prisoner) override;
 	virtual void TactileLocalEnd(ACH_Prisoner* Prisoner) override;
 	virtual float TactileRange() const override { return PlayRange; }
+	virtual bool TactilePutsToolAway() const override { return true; }
 
 	/** The croupier's own body and idle (tables only) */
 	virtual void DressDealer(USkeletalMesh* Body, UAnimSequence* Idle) {}
