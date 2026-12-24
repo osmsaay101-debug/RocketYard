@@ -28,7 +28,7 @@ body { display: grid; grid-template-columns: minmax(0, 1fr) 320px; background: v
 .stem { stroke: var(--pick); vector-effect: non-scaling-stroke; stroke-width: 2; pointer-events: none; }
 .grip { fill: var(--pick); stroke: #171a1c; vector-effect: non-scaling-stroke; stroke-width: 1.5; }
 .thing { fill: rgba(255, 255, 255, .10); stroke: rgba(255, 255, 255, .35); vector-effect: non-scaling-stroke; stroke-width: 1; pointer-events: none; }
-.route { fill: none; stroke: #8fc7ff; vector-effect: non-scaling-stroke; stroke-width: 1.5; stroke-dasharray: 3 7; opacity: .75; pointer-events: none; }
+.route { fill: none; stroke: #1769b8; vector-effect: non-scaling-stroke; stroke-width: 2.5; stroke-dasharray: 3 6; stroke-linecap: round; opacity: .9; pointer-events: none; }
 #zoom { position: absolute; left: 14px; bottom: 14px; display: flex; gap: 6px; }
 aside { background: var(--panel); border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; overflow: auto; }
 aside > div { padding: 14px 16px; border-bottom: 1px solid var(--line); }
@@ -311,7 +311,7 @@ const DAB = { bank: "#7a5735", direk: "#5a6064", çeşme: "#8b9296", pano: "#7a5
 function loose(g, t) {
   el("title", {}, g).textContent = t.name;
   const look = base.looks && base.looks[t.mesh], b = look ? look.box : t.top;
-  if (look) el("image", { href: look.file, x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1], preserveAspectRatio: "none", transform: `rotate(${t.yaw}) scale(${t.scale[0]} ${t.scale[1]})` }, g);
+  if (look) el("image", { href: look.file, x: b[0], y: b[1], width: b[2] - b[0], height: b[3] - b[1], preserveAspectRatio: "none", transform: `translate(${t.look[0]} ${t.look[1]}) rotate(${t.look[2]}) scale(${t.look[3]} ${t.look[4]})` }, g);
   else if (["ağaç", "palmiye", "çalı"].includes(t.kind)) el("ellipse", { cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, rx: (b[2] - b[0]) / 2, ry: (b[3] - b[1]) / 2, fill: DAB[t.kind], "fill-opacity": .8 }, g);
   else rect(t.box, { rx: 8, fill: DAB[t.kind] || "#7a5735" }, g);
 }

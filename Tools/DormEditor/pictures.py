@@ -15,13 +15,16 @@ RAW, IMG = os.path.join(HERE, "..", "..", "Saved", "DormEditor", "raw"), os.path
 
 
 def load(path):
-    b = oiio.ImageBuf(path)
+    raw = oiio.ImageSpec()
+    raw.attribute("oiio:UnassociatedAlpha", 1)                              # else the colours of what has no alpha are lost
+    b = oiio.ImageBuf(path, 0, 0, raw)
     return b.get_pixels(oiio.UINT8).astype(np.float32)[..., :3]
 
 
 def save(path, a, quality=None):
     a = np.ascontiguousarray(np.clip(a + 0.5, 0, 255).astype(np.uint8))
     spec = oiio.ImageSpec(a.shape[1], a.shape[0], a.shape[2], oiio.UINT8)
+    spec.attribute("oiio:UnassociatedAlpha", 1)
     if quality:
         spec.attribute("Compression", "jpeg:%d" % quality)
     out = oiio.ImageOutput.create(path)

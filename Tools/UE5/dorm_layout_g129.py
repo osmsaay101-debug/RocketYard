@@ -413,8 +413,15 @@ def do_apply():
 
 
 # -- the map into the editor ------------------------------------------------------------------------------------------
+def seen(a):
+    """x, y, yaw and scale of the actor's mesh in the world"""
+    c = a.get_component_by_class(unreal.StaticMeshComponent)
+    p = c.get_world_location()
+    return p.x, p.y, c.get_world_rotation().yaw, c.get_world_scale()
+
+
 def things(yard, keep, afresh):
-    """What else can be moved: [{id, name, kind, box and top round its point as it stood at first, mesh, yaw and scale of its picture}] and where it stood"""
+    """What else can be moved: [{id, kind, no, box and top round its point as it stood at first, mesh, look = where its picture lies: x, y, yaw, scale}] and where it stood"""
     old = {} if afresh or not keep else {t["id"]: t for t in keep["things"]}
     first = {} if afresh or not keep else keep["home"].get("things", {})
     lay = read("layout.json").get("things", {})
@@ -426,10 +433,12 @@ def things(yard, keep, afresh):
     in_yard = {k: YARD[0] < q["x"] < YARD[2] and YARD[1] < q["y"] < YARD[3] for k, q in home.items()}
     for key, group in sorted(own.items(), key=lambda q: (not in_yard[q[0]], kind_of(yard.mesh[q[1][0]]), q[0])):
         a, kind = group[0], kind_of(yard.mesh[group[0]])
-        r, s = a.get_actor_rotation(), a.get_actor_scale3d()
-        yaw = old[key]["yaw"] if key in old else round(way(r.yaw - lay.get(key, {}).get("turn", 0.0)), 1)
+        now = lay.get(key, {}).get("turn", 0.0)
+        yaw = old[key]["yaw"] if key in old else round(way(a.get_actor_rotation().yaw - now), 1)
+        (x, y, r, s), p = seen(a), a.get_actor_location()                    # the mesh may be turned inside its actor
+        look = old[key]["look"] if key in old else [round(v, 3) for v in spin(x - p.x, y - p.y, -now) + (way(r - now), s.x, s.y)]
         count[kind] = count.get(kind, 0) + 1
-        t = {"id": key, "kind": kind, "no": count[kind], "yaw": yaw, "mesh": yard.mesh[a], "scale": [round(s.x, 3), round(s.y, 3)], "top": own_box(a, yaw)}
+        t = {"id": key, "kind": kind, "no": count[kind], "yaw": yaw, "mesh": yard.mesh[a], "look": look, "top": own_box(a, yaw)}
         t["box"] = [-45, -45, 45, 45] if kind in TRUNKS else t["top"]       # the trunk, not the crown; the pole, not the lamps
         if in_yard[key]:
             t["yard"] = True
@@ -437,7 +446,7 @@ def things(yard, keep, afresh):
             t["with"] = "dorm"                                              # stands before the building and goes along with it
         out.append(t)
     box = old.get("ArmWrestleTable", {}).get("box", [-90, -90, 90, 90])     # GM_PrisonIsland spawns it; pictures() measures it
-    out.append({"id": "ArmWrestleTable", "kind": "bilek güreşi masası", "no": 1, "yaw": 0, "mesh": "ArmWrestleTable", "scale": [1, 1], "top": box, "box": box, "yard": True})
+    out.append({"id": "ArmWrestleTable", "kind": "bilek güreşi masası", "no": 1, "yaw": 0, "mesh": "ArmWrestleTable", "look": [0, 0, 0, 1, 1], "top": box, "box": box, "yard": True})
     home["ArmWrestleTable"] = first.get("ArmWrestleTable") or {"x": 12650, "y": -15350, "turn": 0}
     return out, home
 
@@ -500,6 +509,8 @@ def pictures(yard, base, lay):
     for a in sub.get_all_level_actors():
         if isinstance(a, unreal.IslandAtmosphereController):
             a.set_editor_property("preview_preset", unreal.IslandAtmospherePreset.DAY_NOON)
+        if isinstance(a, unreal.DirectionalLight):                          # a shadow would lie wrong as soon as something is moved
+            a.get_component_by_class(unreal.DirectionalLightComponent).set_cast_shadows(False)
     spawned = {}
     for key, cls in (("canteen", "DormCanteen"), ("pisti", "PistiTable"), ("okey", "OkeyTable"), ("ArmWrestleTable", "ArmWrestleTable")):
         q = lay[key] if key in lay else lay.get("things", {}).get(key, base["home"]["things"][key])
@@ -512,7 +523,7 @@ def pictures(yard, base, lay):
     groups["dorm"] = yard.parts["dorm"]
     groups["gym"] = [yard.parts["gym"]["mat"]]
     groups.update({"gym." + n: [yard.parts["gym"][n]] for n in GYM})
-    parts = [a for g in groups.values() for a in g] + [a for k in ("football", "basketball") for a, _ in yard.parts[k]] + [a for g in yard.things.values() for a in g] + [arm]
+    parts = [a for g in groups.values() for a in g] + [a for k in ("football", "basketball") for a, _ in yard.parts[k]] + [a for g in yard.things.values() for a in g] + [arm] + [a for a in yard.all if "GuardPatrol" in a.get_class().get_name()]
     cap = sub.spawn_actor_from_class(unreal.SceneCapture2D, V(0, 0, 0), R(0, 0, 0))
     c = cap.capture_component2d
     c.capture_every_frame = c.capture_on_movement = False
@@ -560,9 +571,14 @@ def pictures(yard, base, lay):
             continue
         group = [arm] if t["id"] == "ArmWrestleTable" else [a for a in yard.things[t["id"]] if "Beam" not in yard.mesh[a]]
         a = group[0]
-        p, w, s = a.get_actor_location(), a.get_actor_scale3d(), own_box(a, 0.0)
+        if a == arm:
+            p, w, s = a.get_actor_location(), V(1, 1, 1), own_box(a, 0.0)
+            at = {"x": p.x, "y": p.y, "turn": a.get_actor_rotation().yaw}
+        else:
+            x, y, yaw, w = seen(a)
+            b = a.get_component_by_class(unreal.StaticMeshComponent).get_editor_property("static_mesh").get_bounding_box()
+            at, s = {"x": x, "y": y, "turn": yaw}, [b.min.x * w.x, b.min.y * w.y, b.max.x * w.x, b.max.y * w.y]
         box, n = [s[0] - 20, s[1] - 20, s[2] + 20, s[3] + 20], "thing_" + t["mesh"].replace("SM_Dorm_", "")
-        at = {"x": p.x, "y": p.y, "turn": a.get_actor_rotation().yaw}
         shoot(n, box, 0.5, group, at=at)
         shoot(n + "_cut", box, 0.5, group, True, 4, at)
         looks[t["mesh"]] = {"file": "img/%s.png" % n, "box": [round(v / w_, 1) for v, w_ in zip(box, (w.x, w.y, w.x, w.y))]}
