@@ -1147,8 +1147,8 @@ void ATuktuk::ShowGate(float Dt)
 	auto Turn = [this]()
 	{
 		Gate->SetRelativeRotation(FRotator(GateAngle, 0.f, 0.f));
-		// The chain's end follows the ear of the tailgate, which runs on a circle about the hinge
-		Chain->SetRelativeRotation(FRotator(ChainWide * GateAngle / GateWide, 0.f, 0.f));
+		// The chain's end follows the ear of the tailgate, which runs on a circle about the hinge. It hangs, so it turns the other way
+		Chain->SetRelativeRotation(FRotator(-ChainWide * GateAngle / GateWide, 0.f, 0.f));
 	};
 	if (!bGateShown)
 	{

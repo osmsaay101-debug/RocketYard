@@ -12,7 +12,7 @@ namespace RYSeatGrips
 	/** Steering of the wheel at which the shoulders have gone along as far as they do */
 	constexpr double FullTurn = 75.0;
 	/** The two hands on the rail, from the middle of the seat; the same as in Anim_Prisoner_V3_Sit_RideBack */
-	constexpr double OnRail[2] = { -17.5, 17.0 };
+	constexpr double OnRail[2] = { -16.5, 16.0 };
 }
 
 bool FRYSeatGrips::Find(const ACH_Prisoner* Who, FRYSeatGrips& Out)
