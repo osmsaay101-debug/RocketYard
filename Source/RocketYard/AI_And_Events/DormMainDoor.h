@@ -96,7 +96,7 @@ private:
 
 	/** The lock turns by itself after this long, when the guard was held up on the way (a chase, a fall). */
 	UPROPERTY(EditDefaultsOnly, Category = "RocketYard|Door")
-	float GuardPatience = 25.f;
+	float GuardPatience = 45.f;
 
 	UPROPERTY(ReplicatedUsing = OnRep_Locked)
 	bool bLocked = false;

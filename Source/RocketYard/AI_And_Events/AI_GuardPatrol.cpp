@@ -42,6 +42,7 @@ namespace
 	const FVector DormGateSpot(8960.f, -14270.f, 490.f);
 	const FVector FreeNightSpot(4600.f, -14520.f, 490.f); // G-127: the far end of the bridge, where the dorm's guard spends a night without a watch
 	constexpr float GatePatience = 90.f;
+	constexpr float GateReach = 100.f; // wide enough that a prisoner on the spot does not keep him from it
 
 	// RightHand bone in the aiming pose of Anim_Guard_V3_Tase (component space, the skeleton carries a x100 scale)
 	const FTransform AimingHand(FQuat(-0.15959f, -0.01785f, -0.985f, -0.06308f), FVector(-29.8f, 48.5f, 100.5f), FVector(100.f));
@@ -618,7 +619,8 @@ bool AAI_GuardPatrol::TickGate(float DeltaSeconds)
 	{
 		bInGate = false; // called away on the way through
 	}
-	if (!bInGate && Gate->IsInside(GetActorLocation()) == bInside)
+	const bool bSentOut = !Gate->bIsLocked && DirectedTravelTimer > 0.f; // by day: he comes home once he has seen to it
+	if (!bInGate && (bSentOut || Gate->IsInside(GetActorLocation()) == bInside))
 	{
 		GateTimer = 0.f;
 		return false;
@@ -627,14 +629,18 @@ bool AAI_GuardPatrol::TickGate(float DeltaSeconds)
 	GateTimer += DeltaSeconds;
 	if (!bInGate)
 	{
-		if (WalkAround(Near, PatrolMoveSpeed * 1.2f, 60.f, DeltaSeconds))
+		if (WalkAround(Near, PatrolMoveSpeed * 1.2f, GateReach, DeltaSeconds))
 		{
 			bInGate = true;
 			GateTimer = 0.f;
+			return true;
 		}
-		else if (GateTimer > GatePatience && (GateTimer > GatePatience * 1.5f || !IsWatched(Far)))
+		// Fell down somewhere, or stuck behind a wall: he still has to be gone, or there
+		const bool bLost = GetActorLocation().Z < -100.f || GateTimer > GatePatience
+			|| (NoProgressTimer > 5.f && FVector::Dist2D(GetActorLocation(), Gate->GetActorLocation()) > 700.0);
+		if (bLost && (GateTimer > GatePatience * 1.5f || !IsWatched(Far)))
 		{
-			Reappear(Far); // stuck somewhere: he still has to be gone, or there
+			Reappear(Far);
 			GateTimer = 0.f;
 		}
 		return true;
@@ -645,7 +651,7 @@ bool AAI_GuardPatrol::TickGate(float DeltaSeconds)
 		GateTimer = 0.f;
 		return true;
 	}
-	const bool bThrough = WalkTo(Far, PatrolMoveSpeed, 60.f, DeltaSeconds);
+	const bool bThrough = WalkTo(Far, PatrolMoveSpeed, GateReach, DeltaSeconds);
 	if (bThrough || GateTimer > 8.f)
 	{
 		if (!bThrough)
@@ -667,7 +673,8 @@ bool AAI_GuardPatrol::WalkAround(const FVector& Goal, float Speed, float AcceptR
 	{
 		WayTimer = 1.5f;
 		WayGoal = Goal;
-		WayNext = FindNextOnWay(Goal);
+		const FVector Here = GetActorLocation();
+		WayNext = FindNextOnWay(FVector::Dist2D(Here, WayNext) < 70.f ? WayNext : Here, Goal);
 	}
 	if (FVector::DistSquared2D(WayNext, Goal) > 1.f)
 	{
@@ -677,12 +684,12 @@ bool AAI_GuardPatrol::WalkAround(const FVector& Goal, float Speed, float AcceptR
 	return WalkTo(Goal, Speed, AcceptRadius, DeltaSeconds);
 }
 
-FVector AAI_GuardPatrol::FindNextOnWay(const FVector& Goal) const
+FVector AAI_GuardPatrol::FindNextOnWay(const FVector& From, const FVector& Goal) const
 {
 	// The shortest way over the points of his round, from each to every other that can be reached in a straight line
 	const double Z = GetActorLocation().Z + 25.0;
 	TArray<FVector, TInlineAllocator<16>> At;
-	At.Add(FVector(GetActorLocation().X, GetActorLocation().Y, Z));
+	At.Add(FVector(From.X, From.Y, Z));
 	At.Add(FVector(Goal.X, Goal.Y, Z));
 	for (const FVector& P : PatrolWaypoints)
 	{
@@ -696,16 +703,16 @@ FVector AAI_GuardPatrol::FindNextOnWay(const FVector& Goal) const
 	FCollisionResponseParams Solid(ECR_Block);
 	Solid.CollisionResponse.SetResponse(ECC_Pawn, ECR_Ignore);
 	Solid.CollisionResponse.SetResponse(ECC_PhysicsBody, ECR_Ignore);
-	const FCollisionShape Body = FCollisionShape::MakeCapsule(46.f, 60.f); // what is lower than his knees he steps over
+	const FCollisionShape Body = FCollisionShape::MakeCapsule(42.f, 60.f); // what is lower than his knees he steps over
 	auto IsOpen = [&](int32 A, int32 B)
 	{
 		return !GetWorld()->SweepTestByChannel(At[A], At[B], FQuat::Identity, ECC_Pawn, Body, Params, Solid);
 	};
 	TArray<double, TInlineAllocator<16>> Far;
-	TArray<int32, TInlineAllocator<16>> From;
+	TArray<int32, TInlineAllocator<16>> Before;
 	TArray<bool, TInlineAllocator<16>> Done;
 	Far.Init(TNumericLimits<double>::Max(), At.Num());
-	From.Init(INDEX_NONE, At.Num());
+	Before.Init(INDEX_NONE, At.Num());
 	Done.Init(false, At.Num());
 	Far[0] = 0.0;
 	for (;;)
@@ -733,14 +740,14 @@ FVector AAI_GuardPatrol::FindNextOnWay(const FVector& Goal) const
 			if (!Done[i] && Way < Far[i] && IsOpen(Here, i))
 			{
 				Far[i] = Way;
-				From[i] = Here;
+				Before[i] = Here;
 			}
 		}
 	}
 	int32 Next = 1;
-	while (From[Next] != 0)
+	while (Before[Next] != 0)
 	{
-		Next = From[Next];
+		Next = Before[Next];
 	}
 	return Next == 1 ? Goal : At[Next];
 }
@@ -998,6 +1005,13 @@ void AAI_GuardPatrol::TickFrisk(float DeltaSeconds)
 
 void AAI_GuardPatrol::TickDirected(float DeltaSeconds)
 {
+	if (IsShutOff(DirectedTargetLocation))
+	{
+		DirectedTravelTimer = 0.f; // G-127: the gate was locked meanwhile
+		SuspiciousTarget.Reset();
+		return;
+	}
+
 	// G-106: pause briefly and turn chest lamp toward the noise/suspicion before walking over.
 	if (NoiseListenTimer > 0.f)
 	{

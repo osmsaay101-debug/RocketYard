@@ -82,11 +82,12 @@ EContrabandPocketResult URYGuardDirectorSubsystem::EvaluateContrabandPocket(UWor
 	AAI_GuardPatrol* NearbyGuard = nullptr;
 	float BestNearbyDistSq = FMath::Square(ContrabandHearRadius);
 	float BestWitnessDistSq = MAX_flt;
+	const bool bFreeYard = AGM_PrisonIsland::IsInFreeYard(World, Prisoner->GetActorLocation()); // G-127: nobody cares tonight
 
 	for (TActorIterator<AAI_GuardPatrol> It(World); It; ++It)
 	{
 		AAI_GuardPatrol* Guard = *It;
-		if (!IsValid(Guard) || Guard->GetDownPhase() != 0)
+		if (bFreeYard || !IsValid(Guard) || Guard->GetDownPhase() != 0)
 		{
 			continue;
 		}
@@ -294,7 +295,7 @@ void URYGuardDirectorSubsystem::TickNightMenace(float DeltaSeconds)
 		if (MenaceHighDuration >= MenaceHighHoldSeconds && !ClosestGuard->bIsAlerted)
 		{
 			FVector Retreat = NightRetreatSpots[MenaceRetreatCount % UE_ARRAY_COUNT(NightRetreatSpots)];
-			if (ClosestGuard->GetPost() == EGuardPost::Dorm)
+			if (ClosestGuard->GetPost() == EGuardPost::Dorm && AGM_PrisonIsland::IsOnDormIsland(ClosestGuard->GetActorLocation()))
 			{
 				// G-127: he keeps the watch in the yard and only goes to its other end
 				for (const FVector& P : ClosestGuard->PatrolWaypoints)

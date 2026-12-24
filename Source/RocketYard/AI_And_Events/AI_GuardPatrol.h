@@ -241,7 +241,7 @@ private:
 	bool TickGate(float DeltaSeconds);
 	/** G-127: like WalkTo, around the dorm building and whatever stands in its yard */
 	bool WalkAround(const FVector& Goal, float Speed, float AcceptRadius, float DeltaSeconds);
-	FVector FindNextOnWay(const FVector& Goal) const;
+	FVector FindNextOnWay(const FVector& From, const FVector& Goal) const;
 	bool IsWatched(const FVector& Where) const;
 	void Reappear(const FVector& Where);
 	static void Tell(const ACH_Prisoner* Prisoner, const TCHAR* Message, ENotifySeverity Severity = ENotifySeverity::Info);

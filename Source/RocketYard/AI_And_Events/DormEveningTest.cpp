@@ -9,6 +9,7 @@
 #include "AI_And_Events/AI_GuardPatrol.h"
 #include "AI_And_Events/DormBridgeGate.h"
 #include "AI_And_Events/DormMainDoor.h"
+#include "AI_And_Events/RYGuardDirectorSubsystem.h"
 #include "Components/BoxComponent.h"
 #include "Components/InstancedStaticMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
@@ -195,6 +196,13 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 			Inmate = Yard.World->SpawnActor<ACH_Prisoner>(FVector(11300.0, -15300.0, 545.0), FRotator::ZeroRotator, Always);
 			Yard.Wait(0.1f);
 			const float Before = Troubled();
+			if (bEnough)
+			{
+				// Something forbidden goes into a pocket right beside him
+				Inmate->SetActorLocation(Yard.Gate->GetSpot(true) + FVector(300.0, 0.0, 0.0));
+				TestTrue(Name + TEXT("pockets are nobody's business in the yard"), URYGuardDirectorSubsystem::EvaluateContrabandPocket(Yard.World, Inmate, FInventoryItemData()) == EContrabandPocketResult::Clean);
+				Inmate->SetActorLocation(FVector(11300.0, -15300.0, 545.0));
+			}
 			bool bEverOpen = false;
 			const auto Watching = [&](bool bHolds)
 			{
@@ -257,6 +265,28 @@ bool FRYDormEveningTest::RunTest(const FString& Parameters)
 				Yard.Wait(Evening == 0 ? 45.f : 5.f);
 			}
 		}
+
+		// By day he is sent over the bridge: once out, once back
+		Yard.Guard->DirectToLocation(FVector(6000.0, -14400.0, 490.0), 3.f, FVector(5000.0, -14400.0, 490.0));
+		int32 Crossed = 0;
+		double West = TNumericLimits<double>::Max();
+		bool bWasIn = Yard.IsGuardInYard();
+		Yard.Until(90.f, [&]
+		{
+			Crossed += Yard.IsGuardInYard() != bWasIn ? 1 : 0;
+			bWasIn = Yard.IsGuardInYard();
+			West = FMath::Min(West, Yard.Guard->GetActorLocation().X);
+			return false;
+		});
+		AddInfo(FString::Printf(TEXT("sent over the bridge by day: he came as far as x %.0f and went through the gate %d times"), West, Crossed));
+		TestTrue(TEXT("by day he goes where he is sent"), West < 6300.0);
+		TestTrue(TEXT("and comes home without pacing in the gate"), Crossed == 2 && Yard.IsGuardInYard());
+
+		// He falls into the sea beyond the bridge
+		Yard.Guard->TeleportTo(FVector(6000.0, -19000.0, -150.0), FRotator::ZeroRotator, false, true);
+		const float Found = Yard.Until(60.f, [&] { return Yard.IsGuardInYard() && Yard.Guard->GetActorLocation().Z > 300.0; });
+		AddInfo(FString::Printf(TEXT("fallen into the sea: back in the yard after %.1f s"), Found));
+		TestTrue(TEXT("a lost guard is soon back"), Found >= 0.f && Found < 10.f);
 	}
 	FRYTestIsland::Clean(Prefix);
 	return true;

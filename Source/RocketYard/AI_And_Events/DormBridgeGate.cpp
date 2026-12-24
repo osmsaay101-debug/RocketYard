@@ -107,7 +107,10 @@ void ADormBridgeGate::ShutBehind(const AAI_GuardPatrol* Who)
 	if (HasAuthority() && Passing && Passing == Who)
 	{
 		SetPassing(nullptr);
-		Multicast_PlayGateSound(bIsLocked);
+		if (bIsLocked)
+		{
+			Multicast_PlayGateSound(true);
+		}
 	}
 }
 
@@ -185,6 +188,7 @@ void ADormBridgeGate::HandlePhaseChanged(EDayPhase NewPhase)
 	else if (NewPhase == EDayPhase::EveningBridgeCheck)
 	{
 		bDispatchedEveningGuard = false;
+		ShutBehind(Passing);
 	}
 	else if (NewPhase == EDayPhase::Night)
 	{
