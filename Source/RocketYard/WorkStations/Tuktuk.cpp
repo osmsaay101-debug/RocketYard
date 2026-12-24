@@ -9,6 +9,7 @@
 #include "Core/PC_PrisonerController.h"
 #include "Core/RYUseKeys.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/StaticMeshActor.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "Environment/SeaWaterVolume.h"
@@ -154,6 +155,8 @@ ATuktuk::ATuktuk()
 	static ConstructorHelpers::FObjectFinder<USoundAttenuation> NearFinder(TEXT("/Game/Audio/Environment/ATT_ToolHits.ATT_ToolHits"));
 	Engine->AttenuationSettings = NearFinder.Object;
 
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> BushFinder(TEXT("/Game/Art/MainIsland/Nature/SM_Nature_Bush.SM_Nature_Bush"));
+	Bush = BushFinder.Object;
 	static ConstructorHelpers::FObjectFinder<UDataTable> TableFinder(TEXT("/Game/Data/DT_Tuktuk.DT_Tuktuk"));
 	Table = TableFinder.Object;
 }
@@ -193,6 +196,15 @@ void ATuktuk::SpawnParked(UWorld* World)
 void ATuktuk::BeginPlay()
 {
 	Super::BeginPlay();
+	// G-135: on every machine, as the driver's own one works out the same way ahead of the server
+	for (TActorIterator<AStaticMeshActor> It(GetWorld()); It; ++It)
+	{
+		const UStaticMeshComponent* Mesh = It->GetStaticMeshComponent();
+		if (Mesh && Mesh->GetStaticMesh() && Mesh->GetStaticMesh() == Bush)
+		{
+			Bushes.Add(*It);
+		}
+	}
 	if (HasAuthority())
 	{
 		DebugPut(GetActorLocation(), GetActorRotation().Yaw);
@@ -579,6 +591,10 @@ FCollisionQueryParams ATuktuk::QueryParams() const
 	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
 	{
 		Params.AddIgnoredActor(*It); // people and guards are pushed aside, not driven against
+	}
+	for (const AActor* Plant : Bushes)
+	{
+		Params.AddIgnoredActor(Plant);
 	}
 	return Params;
 }

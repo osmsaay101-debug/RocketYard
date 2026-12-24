@@ -711,7 +711,7 @@ void AGM_PrisonIsland::RunNightRollCall()
 
 bool AGM_PrisonIsland::IsInsideCellblock(const FVector& Location)
 {
-	return FMath::Abs(Location.X - 12150.f) < 620.f && FMath::Abs(Location.Y + 17440.f) < 1010.f;
+	return RYDormLayout::IsInsideDorm(Location); // G-138: goes along when the building is moved
 }
 
 bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
