@@ -59,6 +59,7 @@ bool FRYTuktukSeatTest::RunTest(const FString& Parameters)
 		ATuktuk* Tuktuk = World->SpawnActor<ATuktuk>(At, FRotator::ZeroRotator, Always);
 		APC_PrisonerController* PC = World->SpawnActor<APC_PrisonerController>(At, FRotator::ZeroRotator, Always);
 		ACH_Prisoner* P = World->SpawnActor<ACH_Prisoner>(At + FVector(0.0, 500.0, 100.0), FRotator::ZeroRotator, Always);
+		PC->SetAsLocalPlayerController(); // else nobody moves his body
 		PC->Possess(P);
 		Tuktuk->DebugPut(At, 0.f);
 		Wait(0.5f);

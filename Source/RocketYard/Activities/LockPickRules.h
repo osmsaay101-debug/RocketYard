@@ -1,15 +1,15 @@
-// Rocket Yard - G-22: picking the cell lock (concept MG03 "Kilit açma"). The rules; the drawing is in RYTaskLockPick.cpp.
+// Rocket Yard - G-22 / G-120: picking the cell lock. The rules; the lock itself is drawn by ASolitaryLockView.
 // Five pins. Hold the tension (right button), push a pin up (left button) and let go while it trembles at the shear line.
 // Pushing without tension, or past the line, is a force; the third force breaks the pick.
 #pragma once
 
-#include "UI/TaskScreen/RYTaskGame.h"
+#include "Tactile/RYTaskRules.h"
 
 namespace RYLockPick
 {
 	constexpr int NumPins = 5;
 	constexpr int MaxMiss = 3;
-	// canvas heights the rules and the picture share
+	// The rules measure in steps of the first drawing, downwards; ASolitaryLockView::UnitCm turns them into cm
 	constexpr double Shear = 318;   // the shear line
 	constexpr double Rest = 406;    // the bottom of a key pin at rest
 	constexpr double Near = 4.5;    // this close to the line the pin trembles (and sets when let go)
@@ -32,9 +32,6 @@ namespace RYLockPick
 		EvBreak = 3,  // A: pin, B: pins set so far, C: how high the pin was
 		EvOpen = 4    // B: forces
 	};
-
-	/** Param 0: seconds left of the sentence (only shown on the screen) */
-	enum EParam { ParamSecondsLeft = 0 };
 
 	struct FPin
 	{
@@ -60,9 +57,6 @@ namespace RYLockPick
 		bool IsPushed(int I) const { return bHold && !bLock && Active == I && Outcome == 0; }
 		/** The pushed pin is at the line and trembles */
 		bool IsNear(int I) const { return std::fabs(Pins[I].L - Pins[I].Ok) <= Near && Ten > 0.5; }
-
-		/** After the end only: the closing picture's own hit-stop */
-		void HoldPicture(double Seconds) { if (Outcome != 0) { Freeze(Seconds); } }
 
 		virtual void Bot(std::vector<FRYTaskInput>& Out) override;
 

@@ -89,8 +89,8 @@ def s_install_interact():
     unreal.RYTestLibrary.call_later(site(0), "Interact %s" % S["copy"].get_controller().get_path_name(), 0.0)
 
 
-def screen():
-    return T.pawn(1).get_tactile_component().get_task_screen()
+def tactile():
+    return T.pawn(1).get_tactile_component()
 
 
 def stage_up():
@@ -100,7 +100,7 @@ def stage_up():
 def check_installed():
     p = S["parts"][0]
     st = int(site(0).get_editor_property("current_stage").value)
-    T.check("client's prisoner installed %s on the assembly screen (stage %d -> %d)" % (p, S["stage_before"], st), st == S["stage_before"] + 1)
+    T.check("client's prisoner installed %s at the rig (stage %d -> %d)" % (p, S["stage_before"], st), st == S["stage_before"] + 1)
     T.check("installed part left the team's rocket parts", p not in owned(0), str(owned(0)))
     T.check("client sees the new stage", int(site(1).get_editor_property("current_stage").value) == st)
     v = gs(0).get_editor_property("shared_vault_coins")
@@ -132,8 +132,8 @@ def check_all_stages():
 
 
 steps = [(3.0, s_setup), (0.3, s_buy), (1.0, check_bought), (0.2, s_install), (1.0, s_install_interact),
-         ("until", 5.0, lambda: screen() is not None, "assembly screen up on the client"),
-         (0.5, lambda: screen().debug_set_bot(True)),
+         ("until", 5.0, lambda: bool(str(tactile().debug_local_task_state())), "the client works at the rig"),
+         (0.5, lambda: tactile().debug_set_task_bot(True)),
          ("until", 240.0, stage_up, "the bot's three tasks build the part in"),
          (1.5, check_installed), (0.2, check_all_stages)]
 T.run("f5_04_rocket_parts", steps)

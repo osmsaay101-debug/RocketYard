@@ -1,23 +1,29 @@
 #include "Tactile/RYTactileComponent.h"
 
 #include "Camera/CameraComponent.h"
+#include "Camera/PlayerCameraManager.h"
 #include "Components/StaticMeshComponent.h"
 #include "Core/PC_PrisonerController.h"
 #include "Engine/StaticMesh.h"
 #include "Engine/World.h"
+#include "EngineUtils.h"
+#include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
 #include "Materials/MaterialInterface.h"
 #include "Net/UnrealNetwork.h"
 #include "Player/CH_Prisoner.h"
 #include "Player/COMP_PrisonerTools.h"
+#include "Player/RYCameraManager.h"
 #include "UI/PC_PrisonerController_K2.h"
-#include "UI/WBP_TaskScreen.h"
 #include "UObject/ConstructorHelpers.h"
 
 namespace
 {
-	/** The clock of the 2D task screens. Not the world's time: that one is cut short in a long hitch while the player's
-	 *  screen runs on, and every later input would be judged too early */
+	constexpr float HandSendSeconds = 0.05f; // a hand game's inputs go to the server this often
+	constexpr float HandStuckSeconds = 6.f;  // his copy ended but the server says nothing: step back
+
+	/** The clock of the hand games. Not the world's time: that one is cut short in a long hitch while the player's
+	 *  copy runs on, and every later input would be judged too early */
 	double TaskClock()
 	{
 		return FPlatformTime::Seconds();
@@ -378,11 +384,17 @@ void URYTactileComponent::TickComponent(float DeltaTime, ELevelTick TickType, FA
 		{
 			HitStopRemaining = FMath::Max(0.f, HitStopRemaining - DeltaTime);
 		}
+		LocalRunTask(DeltaTime);
+		LocalHideBystanders(DeltaTime);
 		if (AActor* S = LocalStation.Get())
 		{
 			if (IRYTactileStation* TS = Cast<IRYTactileStation>(S))
 			{
 				TS->TactileLocalTick(P, DeltaTime, GetAim());
+			}
+			if (!ActiveStation && !LocalWaitsForEnding())
+			{
+				LocalBeginOrEnd(); // the ending has been seen
 			}
 		}
 		else if (bLocalSessionOpen)
@@ -401,6 +413,8 @@ void URYTactileComponent::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	}
 	bEndingPlay = true; // close the local side for good: its cosmetics, the held prop, the movement lock
 	LocalBeginOrEnd();
+	LocalDropTask();
+	LocalShowBystanders();
 	Super::EndPlay(EndPlayReason);
 }
 
@@ -420,16 +434,13 @@ void URYTactileComponent::LocalBeginOrEnd()
 	ACH_Prisoner* P = Prisoner();
 	AActor* Want = (!bEndingPlay && P && P->IsLocallyControlled() && IsValid(ActiveStation)) ? ActiveStation.Get() : nullptr;
 	// (a station destroyed mid-session leaves LocalStation null while the local session is still open)
-	if (bEndingPlay && TaskScreen)
-	{
-		UWBP_TaskScreen* Old = TaskScreen;
-		TaskScreen = nullptr;
-		Old->SessionEnded();
-		Old->CloseWindow(ERYWindowCloseReason::Forced);
-	}
 	if (LocalStation.Get() == Want && (Want || !bLocalSessionOpen))
 	{
 		return;
+	}
+	if (!Want && LocalWaitsForEnding())
+	{
+		return; // the tick asks again
 	}
 
 	// End the old one
@@ -442,6 +453,10 @@ void URYTactileComponent::LocalBeginOrEnd()
 	}
 	LocalStation = nullptr;
 	bLocalSessionOpen = false;
+	if (LocalTask && LocalTaskStation.Get() != Want)
+	{
+		LocalDropTask();
+	}
 	bLocalPrimaryHeld = bLocalAltHeld = false;
 	LocalHideHeldProp();
 	APlayerController* PC = P ? Cast<APlayerController>(P->GetController()) : nullptr;
@@ -473,7 +488,7 @@ void URYTactileComponent::LocalBeginOrEnd()
 			LastViewRot = GetAim().ViewRot;
 			TS->TactileLocalBegin(P);
 			// G-18: the mini-game HUD shows the hint as key caps; the toast only where there is no such HUD
-			const FText Hint = TS->TaskGame() == ERYTask::None ? TS->TactileHint() : FText::GetEmpty();
+			const FText Hint = TS->TactileHint();
 			const APC_PrisonerController_K2* HudPC = Cast<APC_PrisonerController_K2>(PC);
 			if (!Hint.IsEmpty() && !(HudPC && HudPC->IsTactileHudOnScreen()))
 			{
@@ -511,7 +526,10 @@ bool URYTactileComponent::LocalHandleInput(ERYTactileAction Action)
 	{
 		TS->TactileLocalInput(P, Action, GetAim());
 	}
-	Server_TactileInput(S, Action);
+	if (!LocalTask) // the rules of a hand game get their own inputs
+	{
+		Server_TactileInput(S, Action);
+	}
 	return true;
 }
 
@@ -519,6 +537,13 @@ void URYTactileComponent::LocalRequestEnd()
 {
 	if (AActor* S = LocalStation.Get())
 	{
+		if (!ActiveStation)
+		{
+			LocalDropTask(); // only the ending was still playing
+			LocalBeginOrEnd();
+			return;
+		}
+		LocalFlushTask(); // what the hand did before it let go
 		Server_TactileEnd(S);
 	}
 }
@@ -632,25 +657,23 @@ void URYTactileComponent::UpdateHeldProp(float DeltaTime)
 	HeldProp->SetRelativeLocationAndRotation(Loc, Rot);
 }
 
-// ---------------------------------------------------------------------------------------------------------- G-22: 2D task screens
+// ---------------------------------------------------------------------------------------------------------- G-22: rules on both machines
 
 void URYTactileComponent::ServerBeginTask()
 {
 	IRYTactileStation* S = Station();
-	const ERYTask Game = S ? S->TaskGame() : ERYTask::None;
-	if (Game == ERYTask::None)
+	if (!S)
+	{
+		return;
+	}
+	const TSharedPtr<FRYTaskLogic> Rules = S->MakeHandGame();
+	if (!Rules)
 	{
 		return;
 	}
 	TArray<float> Params;
 	S->TaskParams(ServerController(), Params);
-	const TSharedPtr<FRYTaskLogic> Rules = MakeShareable(RYMakeTaskLogic(Game).release());
-	if (!Rules || Station() != S)
-	{
-		return;
-	}
 	ServerTask = Rules;
-	ServerTaskGame = Game;
 	const int32 Seed = FMath::RandRange(1, MAX_int32 - 1);
 	ServerTaskSeed = Seed;
 	ServerTask->Start(static_cast<uint32>(Seed), std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
@@ -658,7 +681,7 @@ void URYTactileComponent::ServerBeginTask()
 	TaskBudgetTime = ServerTaskStart;
 	TaskLastInputTime = ServerTaskStart;
 	TaskInputBudget = 12.0;
-	Client_TaskBegin(ActiveStation, static_cast<uint8>(Game), Seed, Params);
+	Client_TaskBegin(ActiveStation, Seed, Params);
 }
 
 void URYTactileComponent::ServerDropTask()
@@ -666,7 +689,6 @@ void URYTactileComponent::ServerDropTask()
 	if (ServerTask)
 	{
 		ServerTask.Reset();
-		Client_TaskEnd(ServerTaskSeed);
 	}
 }
 
@@ -693,7 +715,6 @@ void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
 		{
 			const int32 Outcome = Task->Outcome;
 			const int32 Grade = Task->Grade;
-			const int32 Seed = ServerTaskSeed;
 			FString Reward;
 			LastTaskOutcome = Outcome;
 			LastTaskGrade = Grade;
@@ -701,7 +722,6 @@ void URYTactileComponent::ServerAdvanceTask(int32 ToStep)
 			{
 				S->TaskServerFinished(ServerController(), Outcome, Grade, *Task, Reward);
 			}
-			Client_TaskResult(Seed, Outcome, Grade, Reward);
 			if (ServerTask == Task)
 			{
 				ServerEndSession(ERYTactileEndReason::Finished);
@@ -789,72 +809,9 @@ void URYTactileComponent::Server_TaskInputs_Implementation(AActor* InStation, co
 	}
 }
 
-void URYTactileComponent::Server_TaskMessage_Implementation(AActor* InStation, int32 Id, int32 Value)
-{
-	if (!ServerTask || !ServerTaskAllowed(InStation) || TaskInputBudget < 5.0)
-	{
-		return;
-	}
-	TaskInputBudget -= 5.0;
-	Station()->TaskServerMessage(ServerController(), Id, Value);
-}
-
-void URYTactileComponent::ServerSendTaskData(const TArray<int32>& Data)
-{
-	if (GetOwner() && GetOwner()->HasAuthority() && ActiveStation)
-	{
-		Client_TaskData(ActiveStation, Data);
-	}
-}
-
 FString URYTactileComponent::Debug_ServerTaskState() const
 {
-	return ServerTask ? FString::Printf(TEXT("%d %d %d %d"), static_cast<int32>(ServerTaskGame), ServerTask->StepIndex, ServerTask->Outcome, ServerTask->Grade) : FString();
-}
-
-void URYTactileComponent::Client_TaskBegin_Implementation(AActor* InStation, uint8 Game, int32 Seed, const TArray<float>& Params)
-{
-	ACH_Prisoner* P = Prisoner();
-	APC_PrisonerController_K2* PC = P ? Cast<APC_PrisonerController_K2>(P->GetController()) : nullptr;
-	if (TaskScreen)
-	{
-		UWBP_TaskScreen* Old = TaskScreen;
-		TaskScreen = nullptr;
-		Old->SessionEnded();
-		Old->CloseWindow(ERYWindowCloseReason::Forced);
-	}
-	UWBP_TaskScreen* Screen = InStation && PC && PC->IsLocalController() ? CreateWidget<UWBP_TaskScreen>(PC, UWBP_TaskScreen::StaticClass()) : nullptr;
-	if (!Screen || !Screen->SetupTask(this, InStation, static_cast<ERYTask>(Game), Seed, Params) || !PC->OpenWindow(Screen, 20))
-	{
-		Server_TaskRefused(Seed); // another window is up, or the station is not known here yet
-		return;
-	}
-	TaskScreen = Screen;
-	LocalTaskSeed = Seed;
-}
-
-void URYTactileComponent::Client_TaskData_Implementation(AActor* InStation, const TArray<int32>& Data)
-{
-	if (TaskScreen && TaskScreen->GetStation() == InStation)
-	{
-		TaskScreen->TaskData(Data);
-	}
-}
-
-void URYTactileComponent::Client_TaskResult_Implementation(int32 Seed, int32 Outcome, int32 Grade, const FString& Reward)
-{
-	if (TaskScreen && LocalTaskSeed == Seed)
-	{
-		TaskScreen->TaskResult(Outcome, Grade, Reward);
-	}
-}
-
-void URYTactileComponent::Client_TaskEnd_Implementation(int32 Seed)
-{
-	if (TaskScreen && LocalTaskSeed == Seed)
-	{
-		TaskScreen->SessionEnded(); // closes by itself unless it has a result to show
-	}
+	return ServerTask ? FString::Printf(TEXT("%d %d %d"), ServerTask->StepIndex, ServerTask->Outcome, ServerTask->Grade) : FString();
 }
 
 void URYTactileComponent::Server_TaskRefused_Implementation(int32 Seed)
@@ -884,22 +841,213 @@ void URYTactileComponent::LocalSendTaskInputs(AActor* InStation, const std::vect
 	Server_TaskInputs(InStation, Out);
 }
 
-void URYTactileComponent::LocalSendTaskMessage(AActor* InStation, int32 Id, int32 Value)
+// ---------------------------------------------------------------------------------------------------------- G-120: hand games
+
+void URYTactileComponent::Client_TaskBegin_Implementation(AActor* InStation, int32 Seed, const TArray<float>& Params)
 {
-	if (InStation)
+	const ACH_Prisoner* P = Prisoner();
+	const APC_PrisonerController_K2* PC = P ? Cast<APC_PrisonerController_K2>(P->GetController()) : nullptr;
+	const IRYTactileStation* TS = Cast<IRYTactileStation>(InStation);
+	const TSharedPtr<FRYTaskLogic> Rules = TS && P && P->IsLocallyControlled() ? TS->MakeHandGame() : nullptr;
+	if (!Rules || (PC && PC->IsWindowOpen()))
 	{
-		Server_TaskMessage(InStation, Id, Value);
+		Server_TaskRefused(Seed); // another window is up, or the station is not known here yet
+		return;
+	}
+	LocalDropTask();
+	LocalTask = Rules;
+	LocalTaskStation = InStation;
+	LocalTaskClock = TaskClock();
+	LocalTask->Start(static_cast<uint32>(Seed), std::vector<float>(Params.GetData(), Params.GetData() + Params.Num()));
+}
+
+void URYTactileComponent::LocalDropTask()
+{
+	LocalTask.Reset();
+	LocalTaskStation.Reset();
+	LocalOutbox.clear();
+	LastTaskAim = FRYTaskInput();
+	LocalTaskAcc = 0.0;
+	LocalTaskEndSeconds = LocalSendTimer = 0.f;
+}
+
+bool URYTactileComponent::LocalWaitsForEnding() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	const IRYTactileStation* TS = Cast<IRYTactileStation>(LocalStation.Get());
+	return !bEndingPlay && TS && LocalTask && LocalTask->Outcome != 0 && LocalTaskStation == LocalStation && P && !P->IsTased()
+		&& LocalTaskEndSeconds < TS->HandGameEnding(LocalTask->Outcome);
+}
+
+void URYTactileComponent::LocalDrainTask()
+{
+	// an event's effect may cause another one
+	for (int32 Guard = 0; Guard < 8 && LocalTask && !LocalTask->Events.empty(); ++Guard)
+	{
+		const TSharedPtr<FRYTaskLogic> Task = LocalTask;
+		std::vector<FRYTaskEvent> Now;
+		Now.swap(Task->Events);
+		IRYTactileStation* TS = Cast<IRYTactileStation>(LocalTaskStation.Get());
+		for (const FRYTaskEvent& E : Now)
+		{
+			if (TS)
+			{
+				TS->HandGameEvent(Prisoner(), E, *Task);
+			}
+		}
 	}
 }
 
-void URYTactileComponent::LocalTaskScreenClosed(UWBP_TaskScreen* Screen, bool bLeave)
+void URYTactileComponent::LocalRunTask(float DeltaTime)
 {
-	if (TaskScreen == Screen)
+	if (!LocalTask)
 	{
-		TaskScreen = nullptr;
+		return;
 	}
-	if (bLeave && Screen && Screen->GetStation())
+	// the rules follow the real clock (the server's copy does too); after a long hitch they catch up over a few frames
+	const double Now = TaskClock();
+	LocalTaskAcc = FMath::Min(LocalTaskAcc + Now - LocalTaskClock, 20.0);
+	LocalTaskClock = Now;
+	for (int32 Steps = 0; LocalTask && LocalTaskAcc >= FRYTaskLogic::Dt && Steps < 30; ++Steps)
 	{
-		Server_TactileEnd(Screen->GetStation());
+		LocalTaskAcc -= FRYTaskLogic::Dt;
+		LocalTask->Step();
+		LocalDrainTask();
+		if (bLocalTaskBot && LocalTask && LocalTask->Outcome == 0)
+		{
+			std::vector<FRYTaskInput> Moves;
+			LocalTask->Bot(Moves);
+			for (const FRYTaskInput& In : Moves)
+			{
+				LocalTaskInput(In.Id, In.A, In.B);
+			}
+		}
+	}
+	if (!LocalTask)
+	{
+		return;
+	}
+	LocalSendTimer -= DeltaTime;
+	if (LocalSendTimer <= 0.f)
+	{
+		LocalSendTimer = HandSendSeconds;
+		LocalFlushTask();
+	}
+	if (LocalTask->Outcome != 0)
+	{
+		LocalTaskEndSeconds += DeltaTime;
+		if (LocalTaskEndSeconds > HandStuckSeconds && ActiveStation && ActiveStation == LocalTaskStation.Get())
+		{
+			LocalTaskEndSeconds = 0.f;
+			LocalRequestEnd();
+		}
+	}
+}
+
+void URYTactileComponent::LocalFlushTask()
+{
+	if (!LocalOutbox.empty())
+	{
+		std::vector<FRYTaskInput> Out;
+		Out.swap(LocalOutbox);
+		LocalSendTaskInputs(LocalTaskStation.Get(), Out);
+	}
+}
+
+void URYTactileComponent::LocalTaskInput(int32 Id, int32 A, int32 B)
+{
+	if (!LocalTask || LocalTask->Outcome != 0)
+	{
+		return;
+	}
+	FRYTaskInput In;
+	In.Step = LocalTask->StepIndex;
+	In.Id = static_cast<uint8>(Id);
+	In.A = static_cast<int16>(FMath::Clamp(A, -32768, 32767));
+	In.B = static_cast<int16>(FMath::Clamp(B, -32768, 32767));
+	LocalOutbox.push_back(In);
+	LocalTask->Input(In);
+	LocalDrainTask();
+}
+
+void URYTactileComponent::LocalTaskAim(int32 Id, int32 A, int32 B, int32 MinSteps, int32 MinMove)
+{
+	if (!LocalTask || bLocalTaskBot || (LastTaskAim.Id == Id && ((FMath::Abs(A - LastTaskAim.A) < MinMove && FMath::Abs(B - LastTaskAim.B) < MinMove)
+		|| LocalTask->StepIndex - LastTaskAim.Step < MinSteps)))
+	{
+		return;
+	}
+	LastTaskAim.Step = LocalTask->StepIndex;
+	LastTaskAim.Id = static_cast<uint8>(Id);
+	LastTaskAim.A = static_cast<int16>(FMath::Clamp(A, -32768, 32767));
+	LastTaskAim.B = static_cast<int16>(FMath::Clamp(B, -32768, 32767));
+	LocalTaskInput(Id, A, B);
+}
+
+bool URYTactileComponent::LocalTakeLook(const FVector2D& Move)
+{
+	IRYTactileStation* TS = Cast<IRYTactileStation>(LocalStation.Get());
+	return TS && TS->TactileLocalLook(Prisoner(), Move);
+}
+
+FString URYTactileComponent::Debug_LocalTaskState() const
+{
+	return LocalTask ? FString::Printf(TEXT("%d %d %d"), LocalTask->StepIndex, LocalTask->Outcome, LocalTask->Grade) : FString();
+}
+
+ARYCameraManager* URYTactileComponent::LocalCamera() const
+{
+	const ACH_Prisoner* P = Prisoner();
+	const APlayerController* PC = P && P->IsLocallyControlled() ? Cast<APlayerController>(P->GetController()) : nullptr;
+	return PC ? Cast<ARYCameraManager>(PC->PlayerCameraManager) : nullptr;
+}
+
+void URYTactileComponent::LocalHoldCloseUp(const FVector& Location, const FRotator& Rotation, float Fov)
+{
+	if (ARYCameraManager* Camera = LocalCamera())
+	{
+		Camera->HoldCloseUp(Location, Rotation, Fov);
+	}
+}
+
+void URYTactileComponent::LocalShowBystanders()
+{
+	for (const TWeakObjectPtr<AActor>& Old : LocalHidden)
+	{
+		if (APlayerController* PC = LocalHiddenFor.Get())
+		{
+			PC->HiddenActors.Remove(Old.Get());
+		}
+	}
+	LocalHidden.Reset();
+}
+
+void URYTactileComponent::LocalHideBystanders(float DeltaTime)
+{
+	const ARYCameraManager* Camera = LocalTask ? LocalCamera() : nullptr;
+	if (!Camera || Camera->GetCloseUpAlpha() < 0.05f)
+	{
+		LocalShowBystanders();
+		return;
+	}
+	LocalHideTimer -= DeltaTime;
+	if (LocalHideTimer > 0.f)
+	{
+		return;
+	}
+	LocalHideTimer = 0.15f;
+	LocalShowBystanders();
+	APlayerController* PC = Camera->GetOwningPlayerController();
+	LocalHiddenFor = PC;
+	// the view stands about an arm's length from the work: whoever reaches into it
+	const FVector From = Camera->GetCloseUpLocation();
+	const FVector To = From + Camera->GetCloseUpRotation().Vector() * 70.f;
+	for (TActorIterator<ACharacter> It(GetWorld()); PC && It; ++It)
+	{
+		if (*It != GetOwner() && !PC->HiddenActors.Contains(*It) && FMath::PointDistToSegment(It->GetActorLocation(), From, To) < 110.f)
+		{
+			PC->HiddenActors.Add(*It);
+			LocalHidden.Add(*It);
+		}
 	}
 }

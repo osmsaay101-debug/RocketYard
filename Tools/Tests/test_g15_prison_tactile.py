@@ -1,6 +1,6 @@
 # Rocket Yard - G-15: prison activities in first person. 2 player PIE (listen server + 1 client).
 # Dice:
-# - At night the client opens the table's 2D task screen (G-22) and its bot bets $25: four 3D dice tumble onto the
+# - At night the client sits down at the table (G-120), holds LMB to shake and lets go: four 3D dice tumble onto the
 #   table on both machines and come to rest showing exactly the faces the server rolled (read from each die's real rotation, not from the server's numbers).
 # Arm wrestling:
 # - G-17: the host and the client take the two sides of the platform ([E]): tactile sessions, the two forearms and
@@ -95,10 +95,12 @@ def s_dice():
 
 
 def s_roll():
-    screen = tactile(1).get_task_screen()
-    T.check("[E] at the dice table opens the 2D screen on the client", screen is not None and station(1) == dealer(1))
-    if screen:
-        screen.debug_set_bot(True)  # bets $25 and throws
+    T.check("[E] at the dice table: the client is at it", station(1) == dealer(1))
+    tactile(1).debug_local_input(0)  # shakes the dice
+
+
+def s_throw():
+    tactile(1).debug_local_input(1)  # lets go
 
 
 def rolled():
@@ -244,7 +246,7 @@ ARM_TICKS = [(0.15, arm_tick)] * 60
 
 steps = [
     (3.0, s_start),
-    (0.5, s_night), (1.0, s_night2), (1.0, s_dice), (1.0, s_roll),
+    (0.5, s_night), (1.0, s_night2), (1.0, s_dice), (1.0, s_roll), (0.8, s_throw),
     ("until", 10.0, rolled, "the client's throw reached the server"), (1.8, c_dice_landed), (0.0, s_dice_leave), (0.0, lambda: look_at(0, sum((d.get_world_location() for d in dice_meshes(0)), V(0, 0, 0)) / 4.0, 55.0, 40.0)),
     (0.3, lambda: T.shot(0, "dice_landed_host")),
     (0.5, s_arm), (1.0, c_arm_seated), (0.3, lambda: None),

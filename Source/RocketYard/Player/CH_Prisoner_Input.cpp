@@ -284,8 +284,13 @@ void ACH_Prisoner::HandleLook(const FInputActionValue& Value)
 	const FVector2D LookAxisVector = Value.Get<FVector2D>();
 	if (Controller)
 	{
-		AddControllerYawInput(LookAxisVector.X * MouseSensitivity);
-		AddControllerPitchInput(LookAxisVector.Y * MouseSensitivity * (bInvertMouseY ? -1.f : 1.f));
+		const FVector2D Look(LookAxisVector.X * MouseSensitivity, LookAxisVector.Y * MouseSensitivity * (bInvertMouseY ? -1.f : 1.f));
+		if (TactileComponent && TactileComponent->LocalTakeLook(FVector2D(Look.X, -Look.Y)))
+		{
+			return; // G-120: the mouse moves the hand at the work, not the view (the mapping's Y points down)
+		}
+		AddControllerYawInput(Look.X);
+		AddControllerPitchInput(Look.Y);
 	}
 }
 

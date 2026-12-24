@@ -182,16 +182,16 @@ def c_locked():
 
 
 def pick():
-    screen = T.pawn(0).get_tactile_component().get_task_screen()
-    T.check("the lock pick screen is open on the host", screen is not None)
-    screen.debug_set_bot(True)
+    tactile = T.pawn(0).get_tactile_component()
+    T.check("the host is at the lock", bool(str(tactile.debug_local_task_state())))
+    tactile.debug_set_task_bot(True)
 
 
 def c_picked():
     host = [a - b for a, b in zip(cell_counts(0), S["cell"][0])]
     client = [a - b for a, b in zip(cell_counts(1), S["cell"][1])]
     T.log("host %s, client %s (lock up, pin clicks, door open)" % (host, client))
-    T.check("no doubled pin clicks on the host (its own screen plays them)", host[1] == 0, "+%d" % host[1])
+    T.check("no doubled pin clicks on the host (his own lock plays them)", host[1] == 0, "+%d" % host[1])
     T.check("the 5 pin clicks are heard on the client (>= 4: two clicks may come in one update)", client[1] >= 4, "+%d" % client[1])
     for k, who, d in ((0, "host", host), (1, "client", client)):
         T.check("the lock opens: the door-open sound plays once on the %s" % who, d[2] == 1, "+%d" % d[2])
@@ -203,6 +203,6 @@ steps = [
     (0.5, s_lock_host), (1.0, c_locked),
     (1.0, pick),
     ("until", 20.0, lambda: not spawn(0).get_stash_component().get_editor_property("is_in_solitary_cell"), "the lock is picked"),
-    (1.0, c_picked),
+    (2.6, c_picked),  # the host hears the door once the lock has turned
 ]
 T.run("g07_sounds", steps)
