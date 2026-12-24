@@ -358,7 +358,7 @@ def die(k, body, pip):
 
 
 PARTS = {"SlotReel": slot_reel, "SlotLever": slot_lever, "SlotSiren": slot_siren, "WheelRotor": wheel_rotor, "WheelFlap": wheel_flap, "RouletteRotor": roulette_rotor, "Ball": ball,
-         "Dolly": dolly, "Die": lambda k: die(k, lin("#F6EBD0", 1.2), lin("#1A1512")), "DieHouse": lambda k: die(k, lin("#B3161C", 1.2), lin("#FBF4E2", 1.2)), **{"Chip_%d" % v: (lambda k, v=v: chip(k, v)) for v in CHIPS}}
+         "Dolly": dolly, "Die": lambda k: die(k, lin("#F6EBD0", 0.3), lin("#1A1512", 0.5)), "DieHouse": lambda k: die(k, lin("#B3161C", 0.9), lin("#FBF4E2", 0.3)), **{"Chip_%d" % v: (lambda k, v=v: chip(k, v)) for v in CHIPS}}
 
 
 def places():

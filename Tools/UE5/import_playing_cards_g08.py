@@ -9,7 +9,7 @@ G-08: the deck of cards into /Game/Art/Props/Cards and its sounds into /Game/Aud
 
   UnrealEditor-Cmd.exe RocketYard.uproject -run=pythonscript -script="Tools/UE5/import_playing_cards_g08.py [tex mat mesh snd]"
 
-A material that is there already only gets the new code and SPECULAR. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
+A material that is there already only gets the new code, SPECULAR and BRIGHTNESS. For new nodes or defaults delete Content/Art/Props/Cards/M_PlayingCard.uasset first and run `mat mesh`.
 """
 import glob
 import os
@@ -67,6 +67,7 @@ Glow = H * Warm * Rim * min(RimGlow, 0.2);                                      
 return Pic * Brightness * lerp(1, Warm * 1.6, Rim * H);
 """
 SPECULAR = 0.12
+BRIGHTNESS = 0.18                                                               # the ship's eye is wide open at night: at 0.24 the paper is nearly white, at 0.6 it glows
 
 
 def material():
@@ -78,6 +79,9 @@ def material():
         look.set_editor_property("code", LOOK.strip())
         MEL.get_inputs_for_material_expression(m, pic)[0].set_editor_property("code", ATLAS_UV.strip())
         MEL.get_material_property_input_node(m, P.MP_SPECULAR).set_editor_property("default_value", SPECULAR)
+        for n in MEL.get_inputs_for_material_expression(m, look):
+            if isinstance(n, unreal.MaterialExpressionScalarParameter) and str(n.get_editor_property("parameter_name")) == "Brightness":
+                n.set_editor_property("default_value", BRIGHTNESS)
         MEL.recompile_material(m)
         EAL.save_asset(path, only_if_is_dirty=False)
         log("M_PlayingCard: new code")
@@ -119,7 +123,7 @@ def material():
     pic = node("TextureSample", ("UVs", at, ""), texture=unreal.load_asset(DEST + "/T_PlayingCards"), sampler_type=unreal.MaterialSamplerType.SAMPLERTYPE_COLOR)
     look = custom(LOOK, 3, (("Rough", 1), ("Glow", 3)), ("Pic", pic, "RGB"), ("UV", uv, ""), ("Vc", vc, ""), ("Highlight", data(1, "Highlight", 0.0), ""),
                   ("Warm", node("VectorParameter", parameter_name="GlowColor", default_value=unreal.LinearColor(1.0, 0.42, 0.06, 1.0)), ""), ("RimGlow", par("RimGlow", 0.2), ""), ("FaceGlow", par("FaceGlow", 0.06), ""),
-                  ("Brightness", par("Brightness", 0.6), ""))
+                  ("Brightness", par("Brightness", BRIGHTNESS), ""))
     # the same on the screen by day and by night
     glow = node("EyeAdaptationInverse", ("LightValueInput", look, "Glow"))
     for n, out, prop in ((look, "return", "BASE_COLOR"), (look, "Rough", "ROUGHNESS"), (par("Specular", SPECULAR), "", "SPECULAR"), (glow, "", "EMISSIVE_COLOR")):

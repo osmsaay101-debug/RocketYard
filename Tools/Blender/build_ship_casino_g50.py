@@ -486,6 +486,9 @@ def slot_machine(k, tint, light, name="777"):
     k.solid((0, 0.29, 0.88), (0.68, 0.58, 1.76))
 
 
+FELT_WHITE = shade(IVORY, 0.25)                                     # white print under the table lamps: full ivory burns out in the game
+
+
 def dice_table(k, shortest=0.0):
     """In the dealer's own space: he stands at 0 and looks to +x. Felt exactly 0.95 high, 1.35 deep, 1.70 long. shortest: no panels on sides shorter than this."""
     x0, x1, y0, y1, h = 0.255, 1.605, -0.85, 0.85, 0.95
@@ -520,7 +523,7 @@ def dice_table(k, shortest=0.0):
         for y in (-0.31, 0.31):
             k.box((0.92, y, z), (1.0, 0.010, 0.002), FABRIC, t, bevel=0)
     for y, t in ((-0.465, "7+"), (0.465, "7-")):
-        k.text(t, 0.24, (0.95, y, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, IVORY, 0.004)
+        k.text(t, 0.24, (0.95, y, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, FELT_WHITE, 0.004)
     for a in range(24):
         p, q = a * PI / 12, (a + 1) * PI / 12
         k.poly([(0.92 + g * math.cos(w), g * math.sin(w), z) for g, w in ((0.24, p), (0.25, p), (0.25, q), (0.24, q))], FABRIC, RED, (0, 0, 1))
@@ -840,12 +843,12 @@ def blackjack_table(k):
         f = V((-e.y, e.x, 0))
         for s in (-1, 1):
             for m, u, v, l, b in ((c + f * s * 0.063, e, f, 0.088, 0.002), (c + e * s * 0.086, f, e, 0.065, 0.002)):
-                k.poly([m + u * l * i + v * b * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], FABRIC, IVORY, (0, 0, 1))
+                k.poly([m + u * l * i + v * b * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], FABRIC, FELT_WHITE, (0, 0, 1))
     P = [[(0.27 + a * math.cos(t), b * math.sin(t), z) for t in [math.radians(-37 + 74 * i / 24) for i in range(25)]] for a, b in ((0.348, 0.715), (0.355, 0.722), (0.365, 0.732), (0.368, 0.735))]
     for a, b in ((0, 1), (2, 3)):
         for i in range(24):
             k.poly([P[a][i], P[b][i], P[b][i + 1], P[a][i + 1]], FABRIC, GOLD, (0, 0, 1))
-    k.text("21", 0.105, (0.712, 0, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, IVORY, 0.004)
+    k.text("21", 0.105, (0.712, 0, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, FELT_WHITE, 0.004)
     chip_tray(k, 0.335, 0, h, 0.60, 9)
     with at(k, 0.42, 0.62, h, -62):                                  # shoe for four decks, its mouth to the middle of the table
         sweep(k, [(0, -0.056, 0), (0, 0.056, 0)], [(0.13, 0), (-0.17, 0), (-0.17, 0.020), (-0.07, 0.085), (0.13, 0.118)], VARNISH, shade(DARK, 1.5))
