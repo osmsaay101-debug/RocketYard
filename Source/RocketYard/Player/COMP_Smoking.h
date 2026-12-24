@@ -111,6 +111,8 @@ public:
 	/** Into his pocket; false = there is no more room for this brand */
 	bool ServerAdd(FName Brand, int32 Count);
 	bool HasRoomFor(FName Brand, int32 Count) const;
+	/** So many more of it */
+	int32 RoomFor(FName Brand) const;
 	/** The drop key: a lit one flies off, with an unlit one its whole pack lies on the ground. False = there is no room */
 	bool ServerDrop();
 	/** What is saved of him: with the unlit one in his hand */
@@ -253,6 +255,7 @@ private:
 	/** Owner: the button is down */
 	bool bHeld = false;
 	double HeldSince = 0.0;
+	bool bWasDrawing = false;
 	/** What he sees of himself keeps his hands busy until then */
 	double LocalBusyUntil = 0.0;
 	/** So often he has drawn since the game began: the hint goes when he knows it */
@@ -272,4 +275,8 @@ private:
 	/** Where the filter was while he drew, seen from the head bone: there the smoke comes out */
 	FVector LipsInHead = FVector::ZeroVector;
 	bool bLipsKnown = false;
+	bool bDrawSounds = false;
+	/** Where the cigarette, the lighter and the pack lie in the hands of this body */
+	TWeakObjectPtr<const USkeletalMesh> HoldsOf;
+	FTransform Holds[3];
 };

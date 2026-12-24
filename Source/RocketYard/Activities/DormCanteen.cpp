@@ -468,13 +468,22 @@ void ADormCanteen::ServerTake(ACH_Prisoner* Prisoner, ACanteenItem* Item)
 	const FRYCanteenRow* Row = RowOf(Product);
 	if (Row && Row->Kind == ECanteenKind::Cigarette)
 	{
-		if (!Prisoner->GetSmokingComponent()->ServerAdd(Ids[Product], Uses))
+		// As many as fit, the rest stays there
+		const int32 Takes = FMath::Min<int32>(Uses, Prisoner->GetSmokingComponent()->RoomFor(Ids[Product]));
+		if (!Prisoner->GetSmokingComponent()->ServerAdd(Ids[Product], Takes))
 		{
 			CanteenLocal::Tell(Prisoner, TEXT("Cebinde bu markadan daha fazlasina yer yok."));
 			return;
 		}
-		Item->Destroy();
-		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%d sigara cebinde. [7] ile bir tane cikar."), static_cast<int32>(Uses)), ENotifySeverity::Success);
+		if (Takes < Uses)
+		{
+			Item->UsesLeft = static_cast<uint8>(Uses - Takes);
+		}
+		else
+		{
+			Item->Destroy();
+		}
+		CanteenLocal::Tell(Prisoner, FString::Printf(TEXT("%d sigara cebinde. [7] ile bir tane cikar."), Takes), ENotifySeverity::Success);
 		return;
 	}
 	if (!CanHold(Prisoner) || HasFullHand(Prisoner))

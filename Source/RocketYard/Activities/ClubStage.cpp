@@ -969,7 +969,7 @@ bool AClubStage::HandleUseKey(ACH_Prisoner* Prisoner)
 		{
 			Stage->Thrower = Prisoner;
 			Stage->ThrowAge = 0.f;
-			if ((Prisoner->GetEquippedToolSlot() != 0 || DrinkOf(Prisoner)) && Hands)
+			if ((Prisoner->GetEquippedToolSlot() != 0 || DrinkOf(Prisoner) || UCOMP_Smoking::Smokes(Prisoner)) && Hands)
 			{
 				Hands->PlayGesture(ERYHandGesture::Throw, Look.At); // the other hand
 			}
@@ -1479,7 +1479,7 @@ void AClubStage::UpdateDrinks(float DeltaSeconds)
 
 	// The notes in the own fist until they fly
 	const ACH_Prisoner* Throws = Thrower.Get();
-	if (Throws && ThrowAge < ClubLocal::ThrowSeconds && Throws->FirstPersonHands && !Throws->IsThirdPerson() && !DrinkOf(Throws) && Throws->GetEquippedToolSlot() == 0)
+	if (Throws && ThrowAge < ClubLocal::ThrowSeconds && Throws->FirstPersonHands && !Throws->IsThirdPerson() && !DrinkOf(Throws) && !UCOMP_Smoking::Smokes(Throws) && Throws->GetEquippedToolSlot() == 0)
 	{
 		const float Back = FMath::SmoothStep(0.f, ClubLocal::LetGo * 0.55f, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge));
 		const float Out = FMath::SmoothStep(ClubLocal::LetGo * 0.55f, ClubLocal::LetGo, ThrowAge) * (1.f - FMath::SmoothStep(ClubLocal::LetGo * 1.4f, ClubLocal::ThrowSeconds, ThrowAge));

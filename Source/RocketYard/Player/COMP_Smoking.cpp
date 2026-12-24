@@ -154,12 +154,18 @@ bool UCOMP_Smoking::CanSmoke() const
 {
 	const ACH_Prisoner* P = Prisoner();
 	const UCharacterMovementComponent* Move = P->GetCharacterMovement();
-	return ADormCanteen::CanHold(P) && !ADormCanteen::TreatOf(P) && !AClubStage::DrinkOf(P) && !(Move && Move->IsSwimming());
+	return ADormCanteen::CanHold(P) && P->GetEquippedToolSlot() == 0 && !ADormCanteen::TreatOf(P) && !AClubStage::DrinkOf(P) && !(Move && Move->IsSwimming());
 }
 
 bool UCOMP_Smoking::IsDrawing() const
 {
-	return IsLit() && (State.bDrawing || (bHeld && Prisoner()->IsLocallyControlled()));
+	if (!IsLit() || !Prisoner()->IsLocallyControlled())
+	{
+		return IsLit() && State.bDrawing;
+	}
+	// He has let go: the server's answer is still under way
+	const bool bLetGo = Act == ERYSmokeFx::Blow || Act == ERYSmokeFx::Ring;
+	return bHeld || (State.bDrawing && !bLetGo);
 }
 
 int32 UCOMP_Smoking::CountInPocket() const
@@ -174,6 +180,12 @@ int32 UCOMP_Smoking::CountInPocket() const
 
 void UCOMP_Smoking::OnRep_State()
 {
+	// The cough came, but not the packet with its looks. Only an old draw: a new one may have begun meanwhile
+	if (bWasDrawing && !State.bDrawing && Now() - HeldSince > 1.2)
+	{
+		bHeld = false;
+	}
+	bWasDrawing = State.bDrawing;
 	if (IsOut())
 	{
 		ShownProduct = State.Product;
@@ -208,8 +220,20 @@ FRYPocketPack* UCOMP_Smoking::PackOf(FName InBrand)
 
 bool UCOMP_Smoking::HasRoomFor(FName InBrand, int32 Count) const
 {
-	const FRYPocketPack* Mine = Packs.FindByPredicate([InBrand](const FRYPocketPack& P) { return P.Brand == InBrand; });
-	return (Mine ? Mine->Count : 0) + Count <= PocketRoom;
+	return Count <= RoomFor(InBrand);
+}
+
+int32 UCOMP_Smoking::RoomFor(FName InBrand) const
+{
+	int32 Room = PocketRoom;
+	for (const FRYPocketPack& P : GetPacks()) // with the unlit one in his hand: it goes back there
+	{
+		if (P.Brand == InBrand)
+		{
+			Room -= P.Count;
+		}
+	}
+	return FMath::Max(0, Room);
 }
 
 bool UCOMP_Smoking::ServerAdd(FName InBrand, int32 Count)
@@ -750,8 +774,9 @@ void UCOMP_Smoking::HideAll()
 	}
 	if (DrawSound)
 	{
-		DrawSound->Stop();
+		DrawSound->DestroyComponent();
 		DrawSound = nullptr;
+		bDrawSounds = false;
 	}
 }
 
@@ -903,16 +928,19 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 	FVector FlameInLeft = FVector::ZeroVector;
 	if (!bOwnView && Body)
 	{
-		FTransform Grip;
-		if (FRYHandRig::BodyHold(Body, FRYHandRig::Right, ERYHandPose::Smoke, Grip))
+		if (HoldsOf.Get() != Body)
 		{
-			InRight = FTransform(Grip.GetRotation(), Grip.TransformPosition(FVector(0.0, 0.0, -GripAt))); // the bone's scale is in Grip
+			// Looks up the whole hand by name: once for every body
+			HoldsOf = Body;
+			FRYHandRig::BodyHold(Body, FRYHandRig::Right, ERYHandPose::Smoke, Holds[0]);
+			FRYHandRig::BodyHold(Body, FRYHandRig::Left, ERYHandPose::Lighter, Holds[1]);
+			FRYHandRig::BodyHold(Body, FRYHandRig::Left, ERYHandPose::PackHold, Holds[2]);
 		}
-		if (FRYHandRig::BodyHold(Body, FRYHandRig::Left, bPackOut ? ERYHandPose::PackHold : ERYHandPose::Lighter, Grip))
-		{
-			InLeft = FTransform(Grip.GetRotation(), Grip.GetLocation());
-			FlameInLeft = Grip.TransformPosition(LighterFlameAt);
-		}
+		// The bone's scale is in them
+		InRight = FTransform(Holds[0].GetRotation(), Holds[0].TransformPosition(FVector(0.0, 0.0, -GripAt)));
+		const FTransform& Grip = Holds[bPackOut ? 2 : 1];
+		InLeft = FTransform(Grip.GetRotation(), Grip.GetLocation());
+		FlameInLeft = Grip.TransformPosition(LighterFlameAt);
 	}
 	Hang(Cigarette, CigaretteMesh, bInFingers, bOwnView, RightHand, CigaretteInView, InRight);
 	Hang(Lighter, LighterMesh, bLighterOut, bOwnView, LeftHand, LighterInView, InLeft);
@@ -998,15 +1026,17 @@ void UCOMP_Smoking::ShowTick(float DeltaTime)
 		{
 			// It gets sharper towards the cough
 			DrawSound->SetPitchMultiplier(1.f + 0.25f * Glow);
-			if (!DrawSound->IsPlaying())
+			if (!bDrawSounds)
 			{
-				DrawSound->Play();
+				DrawSound->FadeIn(0.05f);
+				bDrawSounds = true;
 			}
 		}
 	}
-	else if (DrawSound && DrawSound->IsPlaying())
+	else if (DrawSound && bDrawSounds)
 	{
 		DrawSound->FadeOut(0.12f, 0.f);
+		bDrawSounds = false;
 	}
 
 	SmokeTick(DeltaTime, bOwnView, Tint);
