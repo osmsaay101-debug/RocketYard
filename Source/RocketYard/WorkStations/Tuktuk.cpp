@@ -1,6 +1,5 @@
 #include "WorkStations/Tuktuk.h"
 
-#include "Algo/Reverse.h"
 #include "Components/AudioComponent.h"
 #include "Components/BoxComponent.h"
 #include "Components/SpotLightComponent.h"
@@ -25,26 +24,22 @@
 #include "Tactile/RYTactileFX.h"
 #include "UObject/ConstructorHelpers.h"
 #include "WorkStations/CaveOddity.h"
+#include "WorkStations/TuktukShape.h"
+
+using namespace TuktukShape;
 
 namespace
 {
-	// Tools/Blender/build_tuktuk_g79.py, in cm; the origin is on the ground between the axles
-	constexpr double FrontX = 110.0, RearX = -95.0, HalfTrack = 56.0, WheelR = 25.5;
-	constexpr double WheelBase = FrontX - RearX;
-	const FVector HeadAt(98.0, 0.0, 62.0);
-	const FVector HeadAxis = FVector(-0.34, 0.0, 1.0).GetSafeNormal();
-	const FVector HingeAt(-172.0, 0.0, 66.0);
-	constexpr double BedFloor = 66.0;
-	/** Behind this the bed begins */
-	constexpr double BedFrom = -14.0;
 	/** G-90: it rests on its side boards and the edge of the roof */
 	constexpr float OnSide = 82.f;
 	/** From here on the load slides off, and nobody holds on any more */
 	constexpr float LoadGoes = 38.f, RidersGo = 48.f;
 	constexpr float Gravity = 980.f;
-	/** The box that must not run into anything: above kerbs and roots, below the roof */
-	const FVector HullAt(-12.0, 0.0, 98.0);
-	const FVector HullHalf(158.0, 70.0, 44.0);
+	/** The box that must not run into anything: above kerbs and roots, below the roof. The open tailgate makes it longer */
+	constexpr double HullNose = Nose - 4.0, HullTail = Tail + 2.0, HullSide = HalfWide - 2.0, HullLow = 54.0, HullHigh = 142.0;
+	constexpr double GateLong = BoardTop - BedFloor;
+	/** The tailgate falls open into its chains, and is swung shut by hand (degrees, seconds) */
+	constexpr float GateWide = 90.f, GateFall = 640.f, GateLift = 230.f;
 
 	void Tell(const APawn* Who, const FString& Text, ENotifySeverity Severity = ENotifySeverity::Info)
 	{
@@ -101,14 +96,17 @@ ATuktuk::ATuktuk()
 	};
 	Cab = Part(TEXT("Cab"), Mesh(TEXT("Cab")), RootScene, FVector::ZeroVector, true);
 	Bed = Part(TEXT("Bed"), Mesh(TEXT("Bed")), RootScene, FVector::ZeroVector, true);
-	Gate = Part(TEXT("Gate"), Mesh(TEXT("Gate")), Bed, HingeAt);
+	Gate = Part(TEXT("Gate"), Mesh(TEXT("Gate")), Bed, HingeAt, true);
+	Chain = Part(TEXT("Chain"), Mesh(TEXT("Chain")), Bed, ChainAt);
+	Helm = Part(TEXT("Helm"), Mesh(TEXT("Helm")), RootScene, HelmAt);
+	Helm->SetRelativeRotation(FRotationMatrix::MakeFromZX(HelmAxis, FVector::ForwardVector).ToQuat());
 	Bar = Part(TEXT("Bar"), Mesh(TEXT("Steer")), RootScene, HeadAt);
 	UStaticMesh* WheelMesh = Mesh(TEXT("Wheel"));
 	Wheels.Add(Part(TEXT("WheelFront"), WheelMesh, Bar, FVector(FrontX, 0.0, WheelR) - HeadAt));
 	Wheels.Add(Part(TEXT("WheelLeft"), WheelMesh, RootScene, FVector(RearX, -HalfTrack, WheelR)));
 	Wheels.Add(Part(TEXT("WheelRight"), WheelMesh, RootScene, FVector(RearX, HalfTrack, WheelR)));
 
-	static const FVector SeatAt[NumSeats] = { FVector(31.0, -24.0, 43.0), FVector(31.0, 24.0, 43.0) };
+	static_assert(UE_ARRAY_COUNT(SeatAt) == NumSeats);
 	for (int32 i = 0; i < NumSeats; ++i)
 	{
 		USceneComponent* C = CreateDefaultSubobject<USceneComponent>(*FString::Printf(TEXT("Seat_%d"), i));
@@ -119,7 +117,7 @@ ATuktuk::ATuktuk()
 
 	HeadLight = CreateDefaultSubobject<USpotLightComponent>(TEXT("HeadLight"));
 	HeadLight->SetupAttachment(RootScene);
-	HeadLight->SetRelativeLocationAndRotation(FVector(148.0, 0.0, 88.0), FRotator(-7.f, 0.f, 0.f));
+	HeadLight->SetRelativeLocationAndRotation(FVector(168.0, 0.0, 85.0), FRotator(-7.f, 0.f, 0.f));
 	HeadLight->SetIntensityUnits(ELightUnits::Candelas);
 	HeadLight->SetIntensity(130.f);
 	HeadLight->SetLightColor(FLinearColor(1.f, 0.86f, 0.62f));
@@ -131,8 +129,8 @@ ATuktuk::ATuktuk()
 
 	Sensor = CreateDefaultSubobject<UBoxComponent>(TEXT("Sensor"));
 	Sensor->SetupAttachment(RootScene);
-	Sensor->SetRelativeLocation(FVector(25.0, 0.0, 110.0));
-	Sensor->SetBoxExtent(FVector(40.0, 50.0, 50.0));
+	Sensor->SetRelativeLocation(FVector(14.0, 0.0, 110.0));
+	Sensor->SetBoxExtent(FVector(66.0, 58.0, 50.0));
 	Sensor->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
 	Sensor->SetCollisionObjectType(ECC_Pawn);
 	Sensor->SetCollisionResponseToAllChannels(ECR_Ignore);
@@ -143,7 +141,7 @@ ATuktuk::ATuktuk()
 
 	Engine = CreateDefaultSubobject<UAudioComponent>(TEXT("Engine"));
 	Engine->SetupAttachment(RootScene);
-	Engine->SetRelativeLocation(FVector(-22.0, 0.0, 40.0));
+	Engine->SetRelativeLocation(FVector(-60.0, 0.0, 42.0));
 	Engine->bAutoActivate = false;
 	static ConstructorHelpers::FObjectFinder<USoundBase> EngineFinder(TEXT("/Game/Audio/Environment/SFX_Tuktuk_Engine_Loop.SFX_Tuktuk_Engine_Loop"));
 	Engine->SetSound(EngineFinder.Object);
@@ -162,6 +160,7 @@ void ATuktuk::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLifetimeP
 {
 	Super::GetLifetimeReplicatedProps(OutLifetimeProps);
 	DOREPLIFETIME(ATuktuk, Motion);
+	DOREPLIFETIME(ATuktuk, bGateOpen);
 }
 
 const FTuktukRow& ATuktuk::Settings() const
@@ -258,6 +257,34 @@ bool ATuktuk::IsDriver(const ACH_Prisoner* Prisoner) const
 	return Prisoner && Prisoner->IsSeated() && Prisoner->GetSeat() == Seats[0];
 }
 
+int32 ATuktuk::SeatOf(const ACH_Prisoner* Prisoner) const
+{
+	return Prisoner && Prisoner->IsSeated() ? Seats.IndexOfByKey(Prisoner->GetSeat()) : INDEX_NONE;
+}
+
+int32 ATuktuk::FreeSeatNear(const FVector& Point) const
+{
+	const FVector At = GetActorTransform().InverseTransformPosition(Point);
+	int32 Best = INDEX_NONE;
+	double Near = BIG_NUMBER;
+	for (int32 i = 0; i < NumSeats; ++i)
+	{
+		// The hips, not the feet: that is what he sees of a seat
+		const double Far = FVector::DistSquared2D(At, SeatAt[i] - FVector(26.0, 0.0, 0.0));
+		if (Far < Near && !InSeat(i))
+		{
+			Near = Far;
+			Best = i;
+		}
+	}
+	return Best;
+}
+
+const USceneComponent* ATuktuk::GetHelm() const
+{
+	return Helm;
+}
+
 bool ATuktuk::WasUsedNow(AController* Who)
 {
 	const double Time = GetWorld()->GetTimeSeconds();
@@ -270,7 +297,7 @@ bool ATuktuk::WasUsedNow(AController* Who)
 	return false;
 }
 
-bool ATuktuk::LooksAtBed(const ACH_Prisoner* Who, bool& bOutBed) const
+bool ATuktuk::LooksAt(const ACH_Prisoner* Who, FHitResult& Out) const
 {
 	if (!Who)
 	{
@@ -278,22 +305,89 @@ bool ATuktuk::LooksAtBed(const ACH_Prisoner* Who, bool& bOutBed) const
 	}
 	FVector Start, End;
 	Who->GetInteractionTrace(Start, End);
-	FHitResult Hit;
 	const FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukAim), false, Who);
-	if (!GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params) || Hit.GetActor() != this)
+	return GetWorld()->LineTraceSingleByChannel(Out, Start, End, ECC_Visibility, Params) && Out.GetActor() == this;
+}
+
+bool ATuktuk::IsBehindCab(const FVector& Point) const
+{
+	return GetActorTransform().InverseTransformPosition(Point).X < BedFrom;
+}
+
+ATuktuk* ATuktuk::GateInFront(const ACH_Prisoner* Who)
+{
+	if (!Who || Who->IsTased() || Who->IsGettingUp() || Who->IsSeated() || Who->IsAdminSpectating() || Who->GetHeldFloppingFish())
 	{
-		return false;
+		return nullptr;
 	}
-	bOutBed = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).X < BedFrom;
-	return true;
+	// One hand is enough for the latch, so a log on the arm is no hindrance; the corn basket needs the same key itself
+	const ACaveOddity* Held = ACaveOddity::CarriedBy(Who);
+	if (Held ? Held->IsBasket() : Who->GetCarriedActor() != nullptr)
+	{
+		return nullptr;
+	}
+	FVector Start, End;
+	Who->GetInteractionTrace(Start, End);
+	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukGate), false, Who);
+	if (Held)
+	{
+		Params.AddIgnoredActor(Held);
+	}
+	FHitResult Hit;
+	if (!Who->GetWorld()->LineTraceSingleByChannel(Hit, Start, End, ECC_Visibility, Params))
+	{
+		return nullptr;
+	}
+	ATuktuk* Tuktuk = Cast<ATuktuk>(Hit.GetActor());
+	return Tuktuk && Hit.GetComponent() == Tuktuk->Gate && Tuktuk->Now_.Stand == ETuktukStand::Wheels && FMath::Abs(Tuktuk->Now_.Speed) < 60.f ? Tuktuk : nullptr;
+}
+
+void ATuktuk::UseGate(ACH_Prisoner* Who)
+{
+	// Who and how far: GateInFront, with the server's own trace from his eyes. How often: WasUsedNow.
+	if (HasAuthority() && GateInFront(Who) == this && !WasUsedNow(Who->GetController()))
+	{
+		ToggleGate(Who);
+	}
+}
+
+void ATuktuk::ToggleGate(ACH_Prisoner* Who)
+{
+	// Two who hold their keys down do not make it flutter; and it is shut and opened standing
+	const double Time = GetWorld()->GetTimeSeconds();
+	if (Time < NextGate || FMath::Abs(Now_.Speed) >= 60.f)
+	{
+		return;
+	}
+	NextGate = Time + 0.5;
+	if (!bGateOpen)
+	{
+		// The same space that it must have to itself on the way (Blocked)
+		FCollisionQueryParams Params = QueryParams();
+		TArray<ACaveOddity*> On;
+		ACaveOddity::GoodsOn(this, On);
+		for (const ACaveOddity* Piece : On)
+		{
+			Params.AddIgnoredActor(Piece);
+		}
+		const FTransform At = GetActorTransform();
+		const FVector Half(GateLong * 0.5 + 2.0, HullSide + 1.0, (HullHigh - HullLow) * 0.5 + 1.0);
+		if (GetWorld()->OverlapBlockingTestByChannel(At.TransformPosition(FVector(HullTail - GateLong * 0.5, 0.0, (HullLow + HullHigh) * 0.5)), At.GetRotation(), ECC_Pawn, FCollisionShape::MakeBox(Half), Params))
+		{
+			Tell(Who, TEXT("Kapağın açılacağı yer yok, tuktuku biraz ileri al."), ENotifySeverity::Info);
+			return;
+		}
+	}
+	bGateOpen = !bGateOpen;
+	ForceNetUpdate();
 }
 
 void ATuktuk::Interact_Implementation(AController* Interactor)
 {
 	// Who: the pawn's own controller, with free hands. How far: the server's own trace. How often: WasUsedNow.
 	ACH_Prisoner* Who = Interactor ? Cast<ACH_Prisoner>(Interactor->GetPawn()) : nullptr;
-	bool bBed = false;
-	if (!HasAuthority() || !HandsAreFree(Who) || !LooksAtBed(Who, bBed) || WasUsedNow(Interactor))
+	FHitResult Hit;
+	if (!HasAuthority() || !HandsAreFree(Who) || !LooksAt(Who, Hit) || WasUsedNow(Interactor))
 	{
 		return;
 	}
@@ -305,34 +399,37 @@ void ATuktuk::Interact_Implementation(AController* Interactor)
 			Now_.Stand = ETuktukStand::Raising;
 			Now_.TipSpeed = 0.f;
 			StillFor = 0.f;
-			Tell(Who, TEXT("Tuktuku kaldirdin. Virajda yavasla!"), ENotifySeverity::Success);
+			Tell(Who, TEXT("Tuktuku kaldırdın. Virajda yavaşla!"), ENotifySeverity::Success);
 		}
 		return;
-	}
-	if (bBed)
-	{
-		return; // the pieces on it are taken one by one
 	}
 	if (FMath::Abs(Now_.Speed) > 200.f)
 	{
 		return;
 	}
-	for (int32 i = 0; i < NumSeats; ++i)
+	if (Hit.GetComponent() == Gate)
 	{
-		if (!InSeat(i))
-		{
-			Who->SitInSeat(Seats[i], ERYSeatPose::Boat);
-			Who->GetToolsComponent()->Server_EquipToolSlot(0); // the hands are on the bar
-			if (i == 0)
-			{
-				Wish = FVector2D::ZeroVector;
-				WishAt = -100.0;
-				Tell(Who, FString::Printf(TEXT("W gaz, S fren ve geri, A / D direksiyon. %s korna, %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
-			}
-			return;
-		}
+		ToggleGate(Who);
+		return;
 	}
-	Tell(Who, TEXT("Iki koltuk da dolu. Kasaya atlayabilirsin."), ENotifySeverity::Info);
+	if (IsBehindCab(Hit.ImpactPoint))
+	{
+		return; // the pieces on it are taken one by one
+	}
+	const int32 Seat = FreeSeatNear(Hit.ImpactPoint);
+	if (Seat == INDEX_NONE)
+	{
+		Tell(Who, TEXT("Dört koltuk da dolu. Kasaya atlayabilirsin."), ENotifySeverity::Info);
+		return;
+	}
+	Who->SitInSeat(Seats[Seat], Seat == 0 ? ERYSeatPose::Drive : Seat == 1 ? ERYSeatPose::RideFront : ERYSeatPose::RideBack);
+	Who->GetToolsComponent()->Server_EquipToolSlot(0); // the hands are on the wheel, or hold on
+	if (Seat == 0)
+	{
+		Wish = FVector2D::ZeroVector;
+		WishAt = -100.0;
+		Tell(Who, FString::Printf(TEXT("W gaz, S fren ve geri, A / D direksiyon. %s korna, %s iner."), *RYUseKeys::Tag(ERYUse::Use), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Info);
+	}
 }
 
 void ATuktuk::SeatKey(ACH_Prisoner* Rider)
@@ -354,13 +451,18 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 	{
 		return;
 	}
-	const bool bDriver = IsDriver(Rider);
+	const int32 Seat = FMath::Max(0, SeatOf(Rider));
+	const bool bDriver = Seat == 0;
 	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukOff), false, Rider);
+	const FCollisionQueryParams Way = QueryParams();
 	const FTransform Level(Now_.Rot, Now_.At); // without the lean of G-90
-	FVector Best = Level.TransformPosition(FVector(31.0, 0.0, 310.0)); // on the roof if it is walled in
+	FVector Best = Level.TransformPosition(FVector(20.0, 0.0, RoofTop + 98.0)); // on the roof if it is walled in
 	const bool bFalling = Now_.Stand == ETuktukStand::Down;
-	const double First = bFalling ? (Now_.Tip > 0.f ? 1.0 : -1.0) : bDriver ? -1.0 : 1.0; // never where it comes down
-	const FVector Spots[] = { FVector(40.0, First * 125.0, 0.0), FVector(40.0, -First * 125.0, 0.0), FVector(-235.0, 0.0, 0.0), FVector(215.0, 0.0, 0.0) };
+	const double First = bFalling ? (Now_.Tip > 0.f ? 1.0 : -1.0) : FMath::Sign(SeatAt[Seat].Y); // never where it comes down
+	// Beside his own seat, else beside the other row; four who fall out at once find four places
+	const double Out = HalfWide + 50.0, Row = SeatAt[Seat].X - 8.0, Other = SeatAt[(Seat + 2) % NumSeats].X - 8.0;
+	const FVector Spots[] = { FVector(Row, First * Out, 0.0), FVector(Other, First * Out, 0.0), FVector(Row, First * (Out + 85.0), 0.0), FVector(Other, First * (Out + 85.0), 0.0),
+		FVector(Row, -First * Out, 0.0), FVector(Other, -First * Out, 0.0), FVector(Tail - (bGateOpen || GateAngle > 0.f ? GateLong : 0.0) - 55.0, 0.0, 0.0), FVector(Nose + 55.0, 0.0, 0.0) };
 	for (const FVector& Spot : Spots)
 	{
 		if (bFalling && Spot.Y * First < 0.0)
@@ -374,6 +476,11 @@ void ATuktuk::GetOff(ACH_Prisoner* Rider)
 			continue;
 		}
 		const FVector Stand = Ground.ImpactPoint + FVector(0.0, 0.0, 96.0);
+		FHitResult Wall;
+		if (GetWorld()->LineTraceSingleByChannel(Wall, Level.TransformPosition(FVector(Spot.X, 0.0, 120.0)), Stand, ECC_Pawn, Way))
+		{
+			continue; // never to the other side of a wall
+		}
 		if (!GetWorld()->OverlapBlockingTestByChannel(Stand, FQuat::Identity, ECC_Pawn, FCollisionShape::MakeCapsule(38.f, 86.f), Params))
 		{
 			Best = Stand;
@@ -439,8 +546,9 @@ FCollisionQueryParams ATuktuk::QueryParams() const
 
 bool ATuktuk::Blocked(const FVector& From, const FVector& To, const FQuat& Rot, FHitResult& Out) const
 {
-	const FVector Up = Rot.RotateVector(HullAt);
-	return GetWorld()->SweepSingleByChannel(Out, From + Up, To + Up, Rot, ECC_Pawn, FCollisionShape::MakeBox(HullHalf), QueryParams());
+	const double Back = HullTail - (bGateOpen ? GateLong : 0.0);
+	const FVector Up = Rot.RotateVector(FVector((HullNose + Back) * 0.5, 0.0, (HullLow + HullHigh) * 0.5));
+	return GetWorld()->SweepSingleByChannel(Out, From + Up, To + Up, Rot, ECC_Pawn, FCollisionShape::MakeBox(FVector((HullNose - Back) * 0.5, HullSide, (HullHigh - HullLow) * 0.5)), QueryParams());
 }
 
 void ATuktuk::Settle(FTuktukSim& S, float Dt, bool bAtOnce) const
@@ -700,13 +808,13 @@ void ATuktuk::ServerTip()
 		if (ACH_Prisoner* Rider = InSeat(i))
 		{
 			GetOff(Rider);
-			Tell(Rider, FString::Printf(TEXT("Cok sert dondun, tuktuk devrildi! %s ile kaldir."), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Danger);
+			Tell(Rider, FString::Printf(TEXT("Çok sert döndün, tuktuk devrildi! %s ile kaldır."), *RYUseKeys::Tag(ERYUse::Ride)), ENotifySeverity::Danger);
 		}
 	}
 	if (!bLanded && Far >= OnSide)
 	{
 		bLanded = true;
-		Multicast_Bump(Now_.At + Now_.Rot.RotateVector(FVector(0.0, Now_.Tip > 0.f ? -120.0 : 120.0, 20.0)), 1.f);
+		Multicast_Bump(Now_.At + Now_.Rot.RotateVector(FVector(-60.0, Now_.Tip > 0.f ? -130.0 : 130.0, 20.0)), 1.f);
 	}
 }
 
@@ -739,11 +847,12 @@ void ATuktuk::ServerTick(float Dt)
 		return; // parked: costs nothing
 	}
 	Full = LoadShare();
+	const double HitX = Now_.Speed < 0.f ? Tail : Nose; // the end it goes ahead with
 	const float Bang = Step(Now_, Wish.Y, Wish.X, !Driver, Dt);
 	ServerTip();
 	if (Bang > 220.f)
 	{
-		Multicast_Bump(Now_.At + Now_.Rot.RotateVector(FVector(140.0, 0.0, 70.0)), FMath::Clamp(Bang / 800.f, 0.2f, 1.f));
+		Multicast_Bump(Now_.At + Now_.Rot.RotateVector(FVector(HitX, 0.0, 70.0)), FMath::Clamp(Bang / 800.f, 0.2f, 1.f));
 	}
 	ServerHits();
 	ServerSea();
@@ -766,9 +875,14 @@ void ATuktuk::ServerHits()
 		const ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(*It);
 		const FVector Off = Here.InverseTransformPosition(It->GetActorLocation());
 		const double Ahead = Off.X * Sign;
-		const double Nose = Sign > 0.0 ? 147.0 : 175.0;
-		// Whoever sits in it or stands on the bed rides along
-		if ((Prisoner && (Prisoner->IsSeated() || Prisoner->IsAdminSpectating())) || Off.Z < -30.0 || Off.Z > 145.0 || Ahead < Nose - 90.0 || Ahead > Nose + 45.0 + Fast * 0.05 || FMath::Abs(Off.Y) > 98.0)
+		const double End = Sign > 0.0 ? Nose - 2.0 : (bGateOpen ? GateLong : 0.0) - Tail + 2.0;
+		// Whoever sits in it or stands (or crouches) on the bed rides along
+		const UActorComponent* Floor = Cast<UActorComponent>(It->GetMovementBaseObject());
+		if (Floor && Floor->GetOwner() == this)
+		{
+			continue;
+		}
+		if ((Prisoner && (Prisoner->IsSeated() || Prisoner->IsAdminSpectating())) || Off.Z < -30.0 || Off.Z > 145.0 || Ahead < End - 90.0 || Ahead > End + 45.0 + Fast * 0.05 || FMath::Abs(Off.Y) > HalfWide + 28.0)
 		{
 			continue;
 		}
@@ -788,7 +902,7 @@ void ATuktuk::ServerHits()
 		// As fast ahead as the tuktuk itself: he flies out to the side before it reaches him, and does not land on its roof
 		It->LaunchCharacter(Across * 460.0 * Hard + Way * (Fast + 60.0) + FVector(0.0, 0.0, 200.0), true, true);
 		Multicast_Bump(It->GetActorLocation(), 0.5f * Hard);
-		Tell(Prisoner, TEXT("Tuktuk carpti! Yoldan cekil."), ENotifySeverity::Danger);
+		Tell(Prisoner, TEXT("Tuktuk çarptı! Yoldan çekil."), ENotifySeverity::Danger);
 	}
 }
 
@@ -824,7 +938,7 @@ void ATuktuk::ServerSea()
 			const FVector From = Rider->GetActorLocation();
 			Rider->LeaveSeat();
 			Rider->SetActorLocation(FVector(From.X, From.Y, FMath::Max<double>(From.Z, SeaZ + 20.0)), false, nullptr, ETeleportType::TeleportPhysics);
-			Tell(Rider, TEXT("Tuktuk denize dustu! Dustugu yerin yakinina cekildi."), ENotifySeverity::Warning);
+			Tell(Rider, TEXT("Tuktuk denize düştü! Düştüğü yerin yakınına çekildi."), ENotifySeverity::Warning);
 		}
 	}
 	// Not to the parking place beside the quota box: the sea would be the fastest delivery on the island
@@ -969,6 +1083,7 @@ void ATuktuk::Show(float Dt)
 	{
 		SetActorTransform(At);
 	}
+	ShowGate(Dt);
 	if (GetNetMode() == NM_DedicatedServer)
 	{
 		return;
@@ -987,6 +1102,7 @@ void ATuktuk::Show(float Dt)
 	LastYaw = Yaw;
 
 	Bar->SetRelativeRotation(FQuat(HeadAxis, FMath::DegreesToRadians(Now_.Steer)));
+	Helm->SetRelativeRotation(FRotationMatrix::MakeFromZX(HelmAxis, FVector::ForwardVector).ToQuat() * FQuat(FVector::UpVector, FMath::DegreesToRadians(Now_.Steer * HelmRatio)));
 	Rolled = FMath::Fmod(Rolled + FMath::RadiansToDegrees(Now_.Speed * Dt / static_cast<float>(WheelR)), 360.f);
 	// The wheel's good side is its left one: the right wheel is turned round, so it rolls the other way in its own eyes
 	Wheels[0]->SetRelativeRotation(FRotator(-Rolled, 0.f, 0.f));
@@ -994,12 +1110,6 @@ void ATuktuk::Show(float Dt)
 	Wheels[2]->SetRelativeRotation(FQuat(FVector::UpVector, UE_PI) * FRotator(Rolled, 0.f, 0.f).Quaternion());
 
 	const bool bDriven = InSeat(0) != nullptr;
-	const float WantOpen = bDriven || FMath::Abs(Now_.Speed) > 5.f ? 0.f : 1.f;
-	if (GateOpen != WantOpen)
-	{
-		GateOpen = FMath::FInterpConstantTo(GateOpen, WantOpen, FMath::Max(Dt, 0.001f), 2.2f);
-		Gate->SetRelativeRotation(FRotator(86.f * FMath::InterpEaseInOut(0.f, 1.f, GateOpen, 2.f), 0.f, 0.f));
-	}
 
 	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
 	HeadLight->SetVisibility(bDriven && GS && GS->CurrentPhase == EDayPhase::Night);
@@ -1024,7 +1134,7 @@ void ATuktuk::Show(float Dt)
 		if (Time >= NextSmoke && URYTactileFX::ShowsCosmetics(this))
 		{
 			NextSmoke = Time + FMath::Lerp(0.9f, 0.35f, Fast);
-			URYTactileFX::Burst(this, At.TransformPosition(FVector(-64.0, -68.0, 27.0)), -At.GetUnitAxis(EAxis::Y), FRYBurstParams::Smoke(FLinearColor(0.22f, 0.22f, 0.23f), 1));
+			URYTactileFX::Burst(this, At.TransformPosition(FVector(-109.0, -76.0, 27.0)), -At.GetUnitAxis(EAxis::Y), FRYBurstParams::Smoke(FLinearColor(0.22f, 0.22f, 0.23f), 1));
 		}
 		if (bMine && Fast > 0.05f)
 		{
@@ -1033,11 +1143,94 @@ void ATuktuk::Show(float Dt)
 	}
 }
 
+void ATuktuk::ShowGate(float Dt)
+{
+	auto Turn = [this]()
+	{
+		Gate->SetRelativeRotation(FRotator(GateAngle, 0.f, 0.f));
+		// The chain's end follows the ear of the tailgate, which runs on a circle about the hinge. It hangs, so it turns the other way
+		Chain->SetRelativeRotation(FRotator(-ChainWide * GateAngle / GateWide, 0.f, 0.f));
+	};
+	if (!bGateShown)
+	{
+		bGateShown = true; // somebody who joins later finds it as it is
+		bGateWasOpen = bGateOpen;
+		GateAngle = bGateOpen ? GateWide : 0.f;
+		Turn();
+		return;
+	}
+	if (bGateWasOpen != bGateOpen)
+	{
+		bGateWasOpen = bGateOpen;
+		GateSpeed = 0.f;
+		GateKnocks = 0;
+	}
+	const bool bMoves = bGateOpen ? GateAngle < GateWide || GateSpeed != 0.f : GateAngle > 0.f;
+	if (bMoves && !bGateSoft)
+	{
+		bGateSoft = true; // nobody is caught by it while it swings
+		Gate->SetCollisionResponseToChannel(ECC_Pawn, ECR_Ignore);
+	}
+	else if (!bMoves && bGateSoft)
+	{
+		// Still, it is a wall or a step again, as soon as nobody stands in it
+		const FTransform At = Gate->GetComponentTransform();
+		FCollisionObjectQueryParams People(ECC_Pawn);
+		FCollisionQueryParams NotMe(SCENE_QUERY_STAT(TuktukGateClear), false, this);
+		if (!GetWorld()->OverlapAnyTestByObjectType(At.TransformPosition(FVector(0.0, 0.0, GateLong * 0.5)), At.GetRotation(), People, FCollisionShape::MakeBox(FVector(4.0, BedSide, GateLong * 0.5)), NotMe))
+		{
+			bGateSoft = false;
+			Gate->SetCollisionResponseToChannel(ECC_Pawn, ECR_Block);
+		}
+	}
+	if (!bMoves || Dt <= 0.f)
+	{
+		return;
+	}
+	Dt = FMath::Min(Dt, 0.05f);
+	auto Knock = [this](ERYProcSfx Sound, float Volume, float Pitch)
+	{
+		if (URYTactileFX::ShowsCosmetics(this))
+		{
+			URYTactileFX::Sound(this, nullptr, Sound, Gate->GetComponentLocation(), Volume, Pitch);
+		}
+	};
+	if (bGateOpen)
+	{
+		if (GateAngle <= 0.f)
+		{
+			Knock(ERYProcSfx::Click, 0.6f, 0.8f); // the latch
+		}
+		GateSpeed = GateSpeed == 0.f ? 70.f : GateSpeed + GateFall * FMath::Max(0.1f, FMath::Sin(FMath::DegreesToRadians(GateAngle))) * Dt;
+		GateAngle += GateSpeed * Dt;
+		if (GateAngle >= GateWide)
+		{
+			// The chains catch it, it springs back once or twice
+			GateAngle = GateWide;
+			Knock(ERYProcSfx::Thud, FMath::Clamp(GateSpeed / 300.f, 0.1f, 0.8f), 1.15f);
+			GateSpeed = GateSpeed > 60.f && ++GateKnocks < 3 ? GateSpeed * -0.28f : 0.f;
+		}
+	}
+	else
+	{
+		// Heaved up, then it falls against the posts
+		GateSpeed = -GateLift * FMath::Lerp(1.25f, 0.6f, GateAngle / GateWide);
+		GateAngle += GateSpeed * Dt;
+		if (GateAngle <= 0.f)
+		{
+			GateAngle = GateSpeed = 0.f;
+			Knock(ERYProcSfx::Thud, 0.5f, 1.35f);
+			Knock(ERYProcSfx::Click, 0.6f, 0.75f);
+		}
+	}
+	Turn();
+}
+
 void ATuktuk::Multicast_Horn_Implementation()
 {
 	if (HornSound && GetNetMode() != NM_DedicatedServer)
 	{
-		UGameplayStatics::PlaySoundAtLocation(this, HornSound, GetActorTransform().TransformPosition(FVector(90.0, 0.0, 110.0)), 0.9f, FMath::FRandRange(0.97f, 1.03f), 0.f, FarSound);
+		UGameplayStatics::PlaySoundAtLocation(this, HornSound, GetActorTransform().TransformPosition(FVector(Nose - 20.0, 0.0, 90.0)), 0.9f, FMath::FRandRange(0.97f, 1.03f), 0.f, FarSound);
 	}
 }
 
@@ -1056,154 +1249,50 @@ void ATuktuk::Multicast_Bump_Implementation(FVector_NetQuantize Loc, float Stren
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
-// The bed
-// ---------------------------------------------------------------------------------------------------------------------
-
-int32 ATuktuk::CountLoad() const
-{
-	TArray<ACaveOddity*> On;
-	ACaveOddity::GoodsOn(this, On);
-	return On.Num();
-}
-
-float ATuktuk::LoadShare() const
-{
-	return FMath::Clamp(static_cast<float>(CountLoad()) / FMath::Max(1, Settings().Capacity), 0.f, 1.f);
-}
-
-bool ATuktuk::IsBedAt(const FVector& Point) const
-{
-	return Now_.Stand == ETuktukStand::Wheels && GetActorTransform().InverseTransformPosition(Point).X < BedFrom;
-}
-
-bool ATuktuk::FindRoom(const FVector& Half, const AActor* Ignore, FTransform& Out) const
-{
-	// Inside the boards: from the front wall to the gate, up to an arm's length above the floor
-	constexpr double Front = -26.0, Back = -168.0, Side = 65.0, High = 105.0, Gap = 1.0;
-	const FTransform Here = Bed->GetComponentTransform();
-	FCollisionQueryParams Params(SCENE_QUERY_STAT(TuktukRoom), false, Ignore);
-	for (TActorIterator<ACharacter> It(GetWorld()); It; ++It)
-	{
-		Params.AddIgnoredActor(*It);
-	}
-	double Lowest = High;
-	for (const bool bTurned : { false, true })
-	{
-		const double A = (bTurned ? Half.Y : Half.X) + Gap, B = (bTurned ? Half.X : Half.Y) + Gap;
-		if (2.0 * A > Front - Back || B > Side)
-		{
-			continue;
-		}
-		const int32 Rows = FMath::FloorToInt((Front - Back) / (2.0 * A)), Files = FMath::Max(1, FMath::FloorToInt(Side / B));
-		const FQuat Rot = Here.GetRotation() * FRotator(0.f, bTurned ? 90.f : 0.f, 0.f).Quaternion();
-		for (int32 Row = 0; Row < Rows; ++Row)
-		{
-			for (int32 File = 0; File < Files; ++File)
-			{
-				const FVector Over(Front - A * (2 * Row + 1), (File - (Files - 1) * 0.5) * 2.0 * B, BedFloor + High + Half.Z);
-				const FVector From = Here.TransformPosition(Over), To = Here.TransformPosition(FVector(Over.X, Over.Y, BedFloor + Half.Z - 2.0));
-				FHitResult Down, Under;
-				if (!GetWorld()->SweepSingleByChannel(Down, From, To, Rot, ECC_WorldStatic, FCollisionShape::MakeBox(Half - FVector(0.4)), Params) || Down.bStartPenetrating)
-				{
-					continue;
-				}
-				const double Height = Here.InverseTransformPosition(Down.Location).Z - Half.Z - BedFloor;
-				// A little lower is no reason to leave the front
-				if (Height < Lowest - 3.0 && GetWorld()->LineTraceSingleByChannel(Under, Down.Location, Down.Location - Here.GetUnitAxis(EAxis::Z) * (Half.Z + 7.0), ECC_WorldStatic, Params))
-				{
-					Lowest = Height;
-					Out = FTransform(Rot, Down.Location);
-				}
-			}
-		}
-	}
-	return Lowest < High;
-}
-
-void ATuktuk::BringTo(const AActor* Box, TArray<ACaveOddity*>& Out)
-{
-	if (HasAuthority() && Box && FMath::Abs(Now_.Speed) <= 60.f && FVector::Dist2D(Box->GetActorLocation(), GetActorLocation()) <= Settings().DeliverRange)
-	{
-		TArray<ACaveOddity*> On;
-		ACaveOddity::GoodsOn(this, On);
-		Algo::Reverse(On); // the last one put on lies on top
-		Out.Append(On);
-	}
-}
-
-void ATuktuk::SetLoad(const TArray<FInventoryItemData>& InLoad)
-{
-	if (!HasAuthority())
-	{
-		return;
-	}
-	int32 Room = Settings().Capacity - CountLoad();
-	for (const FInventoryItemData& Item : InLoad)
-	{
-		// One by one as long as there is room; the rest of it comes in one crate, so that nothing is lost
-		int32 Left = ACaveOddity::IsGoods(Item) ? FMath::Max(1, Item.Quantity) : 0;
-		while (Left > 0)
-		{
-			FInventoryItemData Part = Item;
-			Part.Quantity = Room > 6 ? 1 : Left;
-			ACaveOddity* Piece = ACaveOddity::PopGoods(GetWorld(), Part, GetActorTransform().TransformPosition(FVector(-96.0, 0.0, 220.0)), FVector::ZeroVector);
-			if (!Piece)
-			{
-				break;
-			}
-			Left -= Part.Quantity;
-			--Room;
-			FTransform At;
-			if (FindRoom(Piece->GetHalfSize(), Piece, At))
-			{
-				Piece->LayDown(At, Bed);
-			}
-		}
-	}
-}
-
-void ATuktuk::DebugLoad(FName ItemId, int32 Count)
-{
-	FInventoryItemData Item;
-	Item.ItemId = ItemId;
-	Item.DisplayName = FText::FromName(ItemId);
-	Item.QuotaValue = 1;
-	Item.Quantity = Count;
-	SetLoad({ Item });
-}
-
-// ---------------------------------------------------------------------------------------------------------------------
 // Words
 // ---------------------------------------------------------------------------------------------------------------------
 
 ERYHandGesture ATuktuk::GetHandGesture_Implementation(APawn* Who, const FHitResult& Hit) const
 {
-	return Now_.Stand == ETuktukStand::Down ? ERYHandGesture::Push : ERYHandGesture::None;
+	return Now_.Stand == ETuktukStand::Down || Hit.GetComponent() == Gate ? ERYHandGesture::Push : ERYHandGesture::None;
 }
 
 ERYUse ATuktuk::GetUseKind_Implementation(APawn* Who, const FHitResult& Hit) const
 {
-	const bool bBed = GetActorTransform().InverseTransformPosition(Hit.ImpactPoint).X < BedFrom;
-	return bBed && Now_.Stand == ETuktukStand::Wheels ? ERYUse::Use : ERYUse::Ride; // the bed is no seat; one that lies on its side is heaved up
+	// The bed is no seat; the tailgate has the key of the tuktuk, because [E] loads over it; one that lies on its side is heaved up
+	return IsBehindCab(Hit.ImpactPoint) && Hit.GetComponent() != Gate && Now_.Stand == ETuktukStand::Wheels ? ERYUse::Use : ERYUse::Ride;
 }
 
 FText ATuktuk::GetInteractPrompt_Implementation() const
 {
 	const ACH_Prisoner* Me = LocalPrisoner(this);
-	bool bBed = false;
-	if (!LooksAtBed(Me, bBed))
+	FHitResult Hit;
+	if (!LooksAt(Me, Hit))
 	{
 		return FText::GetEmpty();
 	}
 	if (Now_.Stand != ETuktukStand::Wheels)
 	{
-		return FMath::Abs(Now_.Tip) >= OnSide ? RYUseKeys::Line(ERYUse::Ride, TEXT("Tuktuku Kaldir")) : FText::GetEmpty();
+		return FMath::Abs(Now_.Tip) >= OnSide ? RYUseKeys::Line(ERYUse::Ride, TEXT("TUKTUKU KALDIR")) : FText::GetEmpty();
 	}
-	if (bBed)
+	// In capitals here already: the HUD's own ToUpper knows only A..Z
+	if (Hit.GetComponent() == Gate)
 	{
-		return FText::FromString(FString::Printf(TEXT("Kasa (%d / %d)"), CountLoad(), Settings().Capacity));
+		return RYUseKeys::Line(ERYUse::Ride, bGateOpen ? TEXT("KAPAĞI KAPAT") : TEXT("KAPAĞI AÇ"));
 	}
-	return InSeat(0) && InSeat(1) ? FText::FromString(TEXT("Koltuklar Dolu")) : RYUseKeys::Line(ERYUse::Ride, InSeat(0) ? TEXT("Yanina Otur") : TEXT("Tuktuku Sur"));
+	if (IsBehindCab(Hit.ImpactPoint))
+	{
+		return FText::FromString(FString::Printf(TEXT("KASA (%d / %d)"), CountLoad(), Settings().Capacity));
+	}
+	const int32 Seat = FreeSeatNear(Hit.ImpactPoint);
+	return Seat == INDEX_NONE ? FText::FromString(TEXT("KOLTUKLAR DOLU"))
+		: RYUseKeys::Line(ERYUse::Ride, Seat == 0 ? TEXT("DİREKSİYONA GEÇ") : Seat == 1 ? TEXT("ÖNE OTUR") : TEXT("ARKAYA OTUR"));
+}
+
+FString ATuktuk::GateHint(const ACH_Prisoner* Who)
+{
+	const ATuktuk* Tuktuk = GateInFront(Who);
+	return Tuktuk ? TEXT("   ") + RYUseKeys::Tag(ERYUse::Ride) + (Tuktuk->bGateOpen ? TEXT(" KAPAĞI KAPAT") : TEXT(" KAPAĞI AÇ")) : FString();
 }
 
 FText ATuktuk::HandsPrompt(const ACH_Prisoner* Prisoner)
@@ -1213,5 +1302,5 @@ FText ATuktuk::HandsPrompt(const ACH_Prisoner* Prisoner)
 	{
 		return FText::GetEmpty(); // the middle of the view stays free on the way
 	}
-	return Tuktuk->IsDriver(Prisoner) ? RYUseKeys::Line(ERYUse::Use, TEXT("Korna   -   ") + RYUseKeys::Tag(ERYUse::Ride) + TEXT(" In")) : RYUseKeys::Line(ERYUse::Ride, TEXT("Tuktuktan In"));
+	return Tuktuk->IsDriver(Prisoner) ? RYUseKeys::Line(ERYUse::Use, TEXT("KORNA   -   ") + RYUseKeys::Tag(ERYUse::Ride) + TEXT(" İN")) : RYUseKeys::Line(ERYUse::Ride, TEXT("TUKTUKTAN İN"));
 }

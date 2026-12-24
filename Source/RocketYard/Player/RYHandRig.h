@@ -67,7 +67,7 @@ struct ROCKETYARD_API FRYHandRig
 	 *  long, and always below the lower edge of the view so that the cut end of the sleeve is never seen */
 	static FVector PlaceShoulder(const FVector& Anchor, const FVector& Wrist, double ArmLength, double ViewTan, double Margin);
 
-	/** The grip frame of the right hand of a body, relative to the bone RightHand (+Z towards the thumb, +X along the fingers).
+	/** The grip frame of a hand of a body, relative to its bone RightHand / LeftHand (+Z towards the thumb, +X along the fingers).
 	 *  false: this body still has the old finger bones. */
-	static bool BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip);
+	static bool BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip, int32 Side = Right);
 };

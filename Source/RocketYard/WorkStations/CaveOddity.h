@@ -140,6 +140,8 @@ public:
 	bool IsLoot() const { return LootStone > 0 || LootLuck != NoLuck; }
 	int32 GetLootStone() const { return LootStone; }
 	uint8 GetLootLuck() const { return LootLuck; }
+	/** More stones are a bigger piece: 1 = as big as the row says */
+	static float SizeOfStone(int32 Stone);
 	/** G-75: pieces that lie about do not stop a blow of the pick */
 	static void IgnoreLoot(const UWorld* World, FCollisionQueryParams& Params);
 
@@ -167,6 +169,8 @@ public:
 	static void GoodsNear(const UWorld* World, const FVector& Where, float Reach, TArray<ACaveOddity*>& Out);
 	/** Server: thrown off whatever it lies on */
 	void Spill(const FVector& Velocity);
+	/** G-102, server: lies at this place of the tuktuk's bed from now on; the model slides there (ATuktuk::Stow finds the place) */
+	void StowAt(USceneComponent* Bed, const FTransform& OnBed);
 	/** Server: lies there from now on; Floor = what it lies on, null = the ground */
 	void LayDown(const FTransform& Where, UPrimitiveComponent* Floor);
 	static void SaveGoods(const UWorld* World, TArray<FRYSavedGoods>& Out);
@@ -175,6 +179,9 @@ public:
 	// ---- G-78: the corn basket. A piece of goods whose Quantity is the corn inside; 0 = an empty basket, which is no goods for anybody ----
 	bool IsBasket() const { return Info.Capacity > 0; }
 	int32 GetCorn() const { return IsBasket() ? FMath::Max(0, Goods.Quantity) : 0; }
+	/** So many cobs are seen in it, and how much higher they lie (G-82) */
+	int32 GetCobsShown() const;
+	float GetCobsLift() const { return BasketLevel >= 3 ? 5.f : 0.f; }
 	int32 GetBasketRoom() const { return IsBasket() ? FMath::Max(0, GetBasketMost() - Goods.Quantity) : 0; }
 	/** G-82: the row's Capacity and what its level adds (DT_ToolUpgrades.BasketMore) */
 	int32 GetBasketMost() const;
@@ -359,7 +366,7 @@ private:
 	/** Fill: corn for the basket, from a stalk or the ground; Rack: where the empty basket goes back to */
 	enum class EGoal : uint8 { None, QuotaBox, Station, Bed, Fill, Rack };
 	/** What he aims at with this piece in his hands */
-	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor) const;
+	EGoal GoalOf(const ACH_Prisoner* Holder, AActor*& OutActor, FVector* OutPoint = nullptr) const;
 	/** Where the held piece comes to lie when he puts it down now: on what he aims at, on top of what lies there already. Floor stays null when it would tip over there.
 	 *  G-103: bAtFeet = one step before him, whatever he aims at */
 	bool AimedSpot(const ACH_Prisoner* Holder, FTransform& OutAt, UPrimitiveComponent*& OutFloor, bool bAtFeet = false) const;
@@ -367,6 +374,8 @@ private:
 	static UPrimitiveComponent* CarrierOf(UPrimitiveComponent* Floor);
 	/** Whatever lies on this piece looks for its floor again */
 	void WakeAbove() const;
+	/** G-102: it is taken off the tuktuk's bed: what lay on it comes down */
+	void LeaveBed() const;
 	FText GoodsPrompt(const ACH_Prisoner* Holder) const;
 	/** [E] with goods in the hands; false = the thing he aims at takes them itself */
 	bool UseGoods(ACH_Prisoner* Holder);
@@ -389,6 +398,12 @@ private:
 	/** The mesh on the body's centre */
 	FTransform VisualRest;
 	bool bVisualMoved = false;
+	/** G-102, every machine: the model slides from where it was seen to its new place on the bed; from the bed */
+	FTransform GlideFrom;
+	double GlideSince = -1.0;
+	bool bGlideDown = false;
+	FTransform SeenAt() const;
+	void Glide(const FTransform& SeenBefore, bool bDown);
 
 	TWeakObjectPtr<ACH_Prisoner> LastHolder;
 	bool bHadHolder = false;

@@ -4,6 +4,7 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
+#include "WorkStations/Tuktuk.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "Kismet/GameplayStatics.h"
@@ -504,6 +505,12 @@ bool ACaughtSeaActor::DropFromHolder(ACH_Prisoner* Holder, bool bOnPurpose)
 	else
 	{
 		Drop = Holder->GetActorLocation() - FVector(0.0, 0.0, Holder->GetSimpleCollisionHalfHeight() - 8.0);
+	}
+	// G-102: alive it does not lie still on the load of a tuktuk, and would stay in the air when that drives off: it jumps off beside it
+	FVector Beside;
+	if (ATuktuk::FindGroundBeside(GetWorld(), Drop, this, Beside))
+	{
+		Drop = Beside + FVector(0.0, 0.0, 8.0);
 	}
 	DetachFromActor(FDetachmentTransformRules::KeepWorldTransform);
 	SetActorLocation(Drop);

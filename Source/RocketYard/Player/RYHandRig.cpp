@@ -213,7 +213,7 @@ FVector FRYHandRig::PlaceShoulder(const FVector& Anchor, const FVector& Wrist, d
 	return At;
 }
 
-bool FRYHandRig::BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip)
+bool FRYHandRig::BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip, int32 Side)
 {
 	FRYHandRig Rig;
 	if (!Mesh || !Rig.Init(Mesh->GetRefSkeleton()))
@@ -225,9 +225,9 @@ bool FRYHandRig::BodyGrip(const USkeletalMesh* Mesh, FTransform& OutGrip)
 	{
 		return false;
 	}
-	const FSide& S = Rig.Sides[Right];
+	const FSide& S = Rig.Sides[Side];
 	const FTransform Hand = Rig.Ref[S.Hand];
-	const FTransform Grip(BasisZX(HoldAxis(Right, ERYHandPose::Grip), S.Fingers), Hand.GetLocation() + HoldCentre(Right, ERYHandPose::Grip));
+	const FTransform Grip(BasisZX(HoldAxis(Side, ERYHandPose::Grip), S.Fingers), Hand.GetLocation() + HoldCentre(Side, ERYHandPose::Grip));
 	OutGrip = Grip.GetRelativeTransform(Hand); // the bone's scale of 100 comes out as a scale of 0.01
 	return true;
 }

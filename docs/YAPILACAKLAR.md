@@ -3118,13 +3118,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. Arka kapak oyuncunun tuşuyla açılıp kapansın.
     4. Kasadaki eşyalar kasaya ya da birbirinin üstüne otursun, havada kalmasın; kasa düzgün istiflenecek ölçüde olsun.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Dört oyuncu oturabiliyor; direksiyon sürücünün önünde ve elleri direksiyonda.
     - [ ] Arka kapak açılıp kapanıyor, herkes aynı hâlini görüyor.
-    - [ ] Kasadaki hiçbir eşya havada durmuyor; alttaki alınınca üstteki iniyor.
-    - [ ] Tuktuk adadaki yollardan ve köprüden geçebiliyor.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Kasadaki hiçbir eşya havada durmuyor; alttaki alınınca üstteki iniyor.
+    - [x] Tuktuk adadaki yollardan ve köprüden geçebiliyor.
+    - [x] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: Oyunun içinde denenmedi (host ve misafir). Oturuş ve eller editörde, duran araçta görüldü; binme, inme, sürüş, kapağın açılışı ve [Q] ile kasaya bırakma elle denenmedi. Yollar ve köprü, aracın kutusu harita üzerinde yürütülerek ölçüldü, üstünden sürülmedi.
+  - **Araç:** 4,4 m uzun, 1,62 m geniş; önde iki, arkada iki koltuk. [F] bakılan yere en yakın boş koltuğa oturtur. Direksiyon sürücünün önünde; sürücünün iki eli onunla döner, yan yolcu tutamağı, arkadakiler boruyu tutar. Tutma noktaları `Animation/SeatGrips`; ağdan ek veri gitmez.
+  - **Kapak:** arkasına bakıp [F]; elde eşya varken de çalışır. Arkada yer yoksa açılmaz. Nasıl bırakılırsa öyle kalır, araç giderken de. Araç giderken açılıp kapanmaz.
+  - **İstif:** eskiden eşya, modeline değil tablodaki kutusuna göre konuyordu; bu yüzden 3 - 6 cm (sepette 29 cm) havada kalıyordu. Şimdi model gerçekten değene kadar iner (`WorkStations/TuktukStow`). En kötü boşluk odunda 0,25, balıkta 0,22, taşta 1,72 cm. 40 odunun hepsi sığar (eskiden 16); sandıktan 36, sepetten 18 sığar. Hesap en kötü durumda 2,75 ms, yalnız bir şey konunca ya da alınınca yapılır.
+  - Eşya modeli ya da `DT_CaveOddities` boyutu değişirse `Tools/UE5/bake_goods_shapes_g102.py` yeniden çalıştırılır (`GoodsShapes.h` dosyasını yazar).
+  - **Köprü girişi:** dedektör kemeri 1,84 m'den 2,20 m'ye genişledi (`build_roadside_g36_checkpoint.py`); tuktukun orada toplam 55 cm payı var (eski araçla 40 cm idi).
+  - **Yük:** 34 840 üçgen (eskisi 45 233), parça başına tek malzeme. Boş araç, açık arazi, 1920x1080, editörde: yakından (4 m) kare 6,49 ms'den 6,43 ms'ye, uzaktan (12 m) 6,37 ms'de kaldı; ölçülebilir fark yok (en iyi süreler; yakın çekimde turlar dalgalıydı). Dolu araç ve yolcularla kare süresi ölçülmedi.
+  - **Bilinen:** iki Koca yan yana oturunca omuzları birbirine değiyor. Canlı balık kasaya bırakılırsa aracın yanına atlar.
+  - Araçlar: model `Tools/Blender/build_tuktuk_g102.py` + `Tools/UE5/import_tuktuk_g102.py`, oturuşlar `build_tuktuk_anims_g102.py` + `import_tuktuk_anims_g102.py`, ölçülerin tek kaynağı `WorkStations/TuktukShape.h`.
+  - Resim: `docs/img/g102/tuktuk.jpg`
 
 - [ ] **G-103** [Q] ile elindekini yere bırakma — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-103-q-birakma
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Player/COMP_PrisonerCarry.*`, `Player/COMP_PrisonerInteraction.*`, `Player/CH_Prisoner_Input.cpp`, `Core/RYUseKeys.h`, `UI/WBP_MainHUD_Tick.cpp`, yeni bırakma testi.

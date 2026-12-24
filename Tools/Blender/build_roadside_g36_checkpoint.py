@@ -287,9 +287,11 @@ def things(q, cold):
         s.tube([(X0 - 0.14 + 0.085 * c, 1.35 + 0.085 * n, 2.46), (X0 - 0.14 + 0.088 * c, 1.35 + 0.088 * n, 2.33), (X0 - 0.14, 1.35, 2.245)], 0.004, "rust_bar", segs=4)
     s.tube([(X0 - 0.02, 1.35, 2.50), (X0 - 0.10, 1.35, 2.53), (X0 - 0.14, 1.35, 2.51)], 0.012, "rusty", segs=6, smooth_path=2)
 
-    ax, ay = 0.35, -0.55                                                           # detector arch: passage 1.84 wide, 2.44 high
+    ax, ay = 0.35, -0.55                                                           # detector arch, 2.44 high; the lamps on it stay about ay
+    post = {1: 0.85, -1: -1.60}                                                    # G-102: 2.20 wide instead of 1.84, for the bigger tuktuk
+    mid, wide = (post[1] + post[-1]) / 2, post[1] - post[-1]
     for sg in (1, -1):
-        y = ay + sg * 1.05
+        y = post[sg]
         s.box((0.76, 0.25, 2.46), (ax, y, 1.23), "arch_grey", bevel=0.022, segs=2)
         s.box((0.84, 0.33, 0.12), (ax, y, 0.06), "arch_dark", bevel=0.012)
         s.box((0.52, 0.03, 1.95), (ax, y - sg * 0.125, 1.30), "arch_dark", bevel=0.006)      # sensor panel towards the passage
@@ -300,12 +302,12 @@ def things(q, cold):
             s.box((0.012, 0.17, 2.02), (ax + f * 0.384, y, 1.28), "hazard", bevel=0.003)
             for z in (0.34, 2.22):
                 s.rivet((ax + f * 0.390, y, z), (f, 0, 0), 0.012)
-        s.tube([(ax - 0.30, y + sg * 0.11, 0.10), (ax - 0.46, y + sg * 0.14, 0.03), (ax - 0.9, y + sg * 0.10, 0.015), (ax - 1.5, y + sg * 0.28, 0.015)], 0.014, "black_rubber", segs=5, smooth_path=2)
-    s.box((0.86, 2.55, 0.42), (ax, ay, 2.67), "arch_grey", bevel=0.025, segs=2)
+        s.tube([(ax - 0.30, y + sg * 0.11, 0.10), (ax - 0.46, y + sg * 0.14, 0.03), (ax - 0.9, y + sg * 0.10, 0.015), (ax - 1.5, y + (0.16 if sg > 0 else -0.28), 0.015)], 0.014, "black_rubber", segs=5, smooth_path=2)
+    s.box((0.86, wide + 0.45, 0.42), (ax, mid, 2.67), "arch_grey", bevel=0.025, segs=2)
     for f in (1, -1):
-        s.box((0.014, 2.02, 0.26), (ax + f * 0.432, ay, 2.68), "arch_dark", bevel=0.004)
-        for y in (-0.95, 0.95):
-            s.rivet((ax + f * 0.439, ay + y, 2.68), (f, 0, 0), 0.012)
+        s.box((0.014, wide - 0.08, 0.26), (ax + f * 0.432, mid, 2.68), "arch_dark", bevel=0.004)
+        for y in (0.10 - wide / 2, wide / 2 - 0.10):
+            s.rivet((ax + f * 0.439, mid + y, 2.68), (f, 0, 0), 0.012)
     for dy in (-0.72, 0.72):                                                       # two signal lamps, clear glass: the code lights them
         s.cyl(0.105, 0.04, (ax, ay + dy, 2.90), "arch_dark", segs=16, bevel=0.005)
         s.lathe([(0.0, 0.17), (0.05, 0.16), (0.08, 0.12), (0.088, 0.0), (0.0, 0.0)], (ax, ay + dy, 2.92), "lens", segs=16)
@@ -456,8 +458,8 @@ def things(q, cold):
         s.solid(M, (0, y, top(y) + 0.14), (7.5, 2.07, 0.22))
     s.solid(M, (-4.12, -0.4, 2.95), (1.45, 3.3, 0.22))
     for sg in (1, -1):
-        s.solid(M, (ax, ay + sg * 1.05, 1.23), (0.78, 0.28, 2.46))
-    s.solid(M, (ax, ay, 2.67), (0.86, 2.55, 0.42))
+        s.solid(M, (ax, post[sg], 1.23), (0.78, 0.28, 2.46))
+    s.solid(M, (ax, mid, 2.67), (0.86, wide + 0.45, 0.42))
     s.solid(M, (tx, ty, 0.45), (1.86, 0.94, 0.90))
     s.solid(M, (0.50, 1.75, 0.42), (2.40, 0.72, 0.84))
     s.solid(M, (0.20, 1.72, 1.05), (0.48, 0.5, 0.45))
