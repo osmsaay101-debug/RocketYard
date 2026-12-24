@@ -3475,6 +3475,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Derleme geçiyor.
     - [ ] Motor resminde iki görünüşte de (Koca, Zargana) sigara parmaklarda ve ağızda düzgün; kendi gözünden de el yerinde.
     - [ ] Oyunda denendi (host ve misafir).
+- [ ] **G-127** Akşam düzeni kotaya bağlansın: kota dolduysa avlu serbest, dolmadıysa koğuş kilitli ve avluda bir gardiyan — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-127-aksam-duzeni
+  - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/DormMainDoor.*`, `AI_And_Events/DormBridgeGate.*`, `AI_And_Events/RYGuardDirectorSubsystem.cpp`, `Core/GM_PrisonIsland.cpp`, `Core/GS_IslandState.h`.
+  - **Sorun:** (2026-12-24, kullanıcı) "günlük kota dolarsa akşamları sadece köprü kapısı kapanacak, mahkumlar avluda serbestçe gezebilecek, gardiyan nöbet tutmayacak. kota dolmazsa o akşam koğuşun kapısı da kapanacak ve avluda bir tane gardiyan nöbet tutacak." Şimdi her gece iki kapı da kilitleniyor ve gardiyan her gece avluda geziyor.
+  - **Yapılacak:**
+    1. Köprü kapısı her akşam kapanır.
+    2. Kota dolduysa koğuş kapısı açık kalır, avludaki gardiyan köprünün öbür tarafına geçer. Avluda kimse şüphelenilmez, kovalanmaz.
+    3. Kota dolmadıysa gardiyan koğuş kapısını kilitler ve gece boyunca avluda tek başına nöbet tutar.
+    4. Karar gece başlarken, kota sayılırken sunucuda verilir. Sabah her şey eski hâline döner.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekransız deneme: iki durumda da kapılar ve gardiyan doğru yerde; ertesi sabah kapılar açık, gardiyan avluda.
+    - [ ] Oyunda denendi (host ve misafir).
 
 - [ ] **G-128** Pişti ve okey masaları avluda: küllük, çay, daha güzel bakış açısı ve ayrıntılı oyun — 🚧 Kişi 3 · 2026-12-24 · feat/k3-g-128-avlu-masalari
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/SeatedGameTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/DormFixture.cpp` (yerleştirme), `Content/Art/Props/Cards`, `Content/Art/Props/Okey`, yeni G-128 betikleri. `Map_Island_Main` değişmez; masaları sunucu maç başında koyar.
