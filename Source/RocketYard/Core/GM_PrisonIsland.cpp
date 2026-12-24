@@ -619,7 +619,7 @@ void AGM_PrisonIsland::TellEveryone(const FString& Message, ENotifySeverity Seve
 void AGM_PrisonIsland::EvaluateDailyQuota()
 {
 	AGS_IslandState* IslandState = GetGameState<AGS_IslandState>();
-	const bool bComplete = IslandState->DailyQuotaCurrent >= IslandState->DailyQuotaTarget;
+	const bool bComplete = IslandState->IsQuotaComplete();
 
 	// F6-02: the penalties of a missed quota (GDD section 2, K3); one completed day ends the streak
 	const FQuotaPenaltyRow Pen = GetQuotaPenalty();
@@ -661,7 +661,7 @@ void AGM_PrisonIsland::EvaluateDailyQuota()
 		}
 	}
 	TellEveryone(bComplete
-		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe."), QuotaRewardCash)
+		? FString::Printf(TEXT("Gunluk kota TAMAM! Herkese $%d ve -%%20 suphe. Bu gece kogusun kapisi acik, avlu serbest."), QuotaRewardCash)
 		: FString::Printf(TEXT("Kota tutmadi (%d/%d). Mudur kizgin: herkese +%%15 suphe. Eksik kalan yarina eklenecek."), IslandState->DailyQuotaCurrent, IslandState->DailyQuotaTarget),
 		bComplete ? ENotifySeverity::Success : ENotifySeverity::Danger);
 
@@ -714,6 +714,12 @@ bool AGM_PrisonIsland::IsInsideCellblock(const FVector& Location)
 bool AGM_PrisonIsland::IsOnDormIsland(const FVector& Location)
 {
 	return Location.X > 8780.f;
+}
+
+bool AGM_PrisonIsland::IsInFreeYard(const UWorld* World, const FVector& Location)
+{
+	const AGS_IslandState* GS = World ? World->GetGameState<AGS_IslandState>() : nullptr;
+	return GS && GS->bYardFree && IsOnDormIsland(Location);
 }
 
 bool AGM_PrisonIsland::IsOnDormPier(const FVector& Location)
@@ -1342,6 +1348,7 @@ void AGM_PrisonIsland::ApplyPhaseState(EDayPhase NewPhase)
 		// G-02: the black market comes only on the nights it is one of the boats
 		IslandState->bBlackMarketShipDocked = NewPhase == EDayPhase::Night && IslandState->IsBoatTonight(AGS_IslandState::BlackMarketBoatId());
 		RefreshTraders(NewPhase);
+		IslandState->bYardFree = NewPhase == EDayPhase::Night && IslandState->IsQuotaComplete(); // G-127: the doors and the guard go by it
 		IslandState->OnPhaseChanged.Broadcast(NewPhase);
 
 		if (NewPhase == EDayPhase::Night)

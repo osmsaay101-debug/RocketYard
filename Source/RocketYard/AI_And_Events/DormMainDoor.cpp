@@ -84,7 +84,7 @@ void ADormMainDoor::BeginPlay()
 	if (AGS_IslandState* GS = HasAuthority() ? GetWorld()->GetGameState<AGS_IslandState>() : nullptr)
 	{
 		GS->OnPhaseChanged.AddUniqueDynamic(this, &ADormMainDoor::HandlePhaseChanged);
-		bLocked = GS->CurrentPhase == EDayPhase::Night;
+		bLocked = GS->CurrentPhase == EDayPhase::Night && !GS->bYardFree;
 	}
 	// Whoever joins now sees it as it is, without the swing
 	Open = bLocked ? 0.f : 1.f;
@@ -103,7 +103,8 @@ void ADormMainDoor::EndPlay(const EEndPlayReason::Type EndPlayReason)
 
 void ADormMainDoor::HandlePhaseChanged(EDayPhase NewPhase)
 {
-	if (NewPhase == EDayPhase::Night)
+	const AGS_IslandState* GS = GetWorld()->GetGameState<AGS_IslandState>();
+	if (NewPhase == EDayPhase::Night && !(GS && GS->bYardFree))
 	{
 		SendGuard();
 	}
@@ -120,24 +121,9 @@ void ADormMainDoor::SendGuard()
 	{
 		return;
 	}
-	const FVector Spot = GetActorTransform().TransformPosition(GuardSpot);
-	AAI_GuardPatrol* Best = nullptr;
-	double BestSq = TNumericLimits<double>::Max();
-	for (TActorIterator<AAI_GuardPatrol> It(GetWorld()); It; ++It)
-	{
-		const double Sq = FVector::DistSquared(It->GetActorLocation(), Spot);
-		if (Sq < BestSq && !It->bIsAlerted && It->GetDownPhase() == 0)
-		{
-			BestSq = Sq;
-			Best = *It;
-		}
-	}
-	Guard = Best;
-	if (Best)
-	{
-		Best->DirectToLocation(Spot, 4.f, GetActorTransform().TransformPosition(FVector(DoorX, 0.f, 120.f)));
-	}
-	GuardTimeLeft = Best ? GuardPatience : 0.f;
+	Guard = AAI_GuardPatrol::FindDormGuard(GetWorld());
+	GuardTimeLeft = Guard.IsValid() ? GuardPatience : 0.f;
+	NextCallIn = 0.f;
 	ClearTimeLeft = 4.f;
 	NextPushIn = 0.f;
 	SetActorTickEnabled(true);
@@ -150,11 +136,17 @@ bool ADormMainDoor::TickGuard(float DeltaSeconds)
 		return false;
 	}
 	GuardTimeLeft = FMath::Max(0.f, GuardTimeLeft - DeltaSeconds);
-	const AAI_GuardPatrol* Who = Guard.Get();
+	AAI_GuardPatrol* Who = Guard.Get();
 	const FVector Spot = GetActorTransform().TransformPosition(GuardSpot);
 	const bool bThere = Who && !Who->bIsAlerted && Who->GetDownPhase() == 0 && FVector::Dist2D(Who->GetActorLocation(), Spot) < GuardReach;
 	if (!bThere && GuardTimeLeft > 0.f)
 	{
+		NextCallIn -= DeltaSeconds;
+		if (Who && NextCallIn <= 0.f)
+		{
+			NextCallIn = 2.f;
+			Who->DirectToLocation(Spot, 4.f, GetActorTransform().TransformPosition(FVector(DoorX, 0.f, 120.f)));
+		}
 		return true;
 	}
 	NextPushIn -= DeltaSeconds;

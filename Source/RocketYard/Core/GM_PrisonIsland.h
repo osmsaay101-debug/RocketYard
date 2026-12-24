@@ -152,6 +152,9 @@ public:
 	/** The whole dorm island with its yard and pier */
 	static bool IsOnDormIsland(const FVector& Location);
 
+	/** G-127, server: a place in the yard on a night when it is free (AGS_IslandState::bYardFree) */
+	static bool IsInFreeYard(const UWorld* World, const FVector& Location);
+
 	/** G-106: the dorm pier and moored boats area (safe zone at night) */
 	static bool IsOnDormPier(const FVector& Location);
 
