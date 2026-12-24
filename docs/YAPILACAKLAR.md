@@ -1890,11 +1890,23 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     3. `UCOMP_BoatVoyage::StartLeave()` kalkış anında gemi içindeki tüm oyuncuları güvenle iskeleye (`EvacuateToPier`) taşısın ve açık gemi UI'larını kapatsın; `Docked` iken dalga bob genliğini yürüme konforu için düşük tut.
     4. Casino gemisinde ayrı ayrı kumar makineleri/masaları (`Blackjack`, `Slot`, `Rulet` vb.) bağımsız server-authoritative istasyonlar olarak çalışsın ki oyuncular dağılıp aynı anda oynayabilsin; diğer gemilerde tüccar/tezgâh iç mekanda konumlandırılsın (yeni harita `PointLight` eklemeden).
   - **Bitti sayılır:**
-    - [ ] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
-    - [ ] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
+    - [x] Oyuncular yanaşan gemilerin rampasından içeri girip iç istasyon/tüccarlarla etkileşime geçebiliyor; Casino gemisinde 2+ oyuncu aynı anda farklı makinelerde oynayabiliyor.
+    - [x] Gemi şafakta ayrılırken güvertedeki oyuncular güvenle iskeleye tahliye ediliyor; seyirde rampa/ışık çakışması yok.
     - [ ] `test_f5_01_boat_voyage`, `test_f5_03_boat_patience`, `test_f5_12_boat_routes`, `test_f7_07_lights`, `test_f7_09_eight_players`, yeni `test_g09_boat_interiors` ve F0-08 duman testi geçiyor.
   - **2026-12-20 kararı (kullanıcı):** İskelede satıcı ya da etkileşim yok; hepsi yanaşan geminin içinde. Kumar gemisi bazı geceler gelir, içindeki iki masa aynı anda oynanır.
-  - ⚠️ Kısmen: kod ve modeller yazıldı, derlendi, yürüme yolları editörde ölçüldü (26 yol). Oyunda ve iki oyuncuyla denenmedi. Blackjack, slot ve rulet yok; iki zar masası var.
+  - **2026-12-24, kumar oyunları (kullanıcı isteği: "tüm oyunları aktif hale getirip gemiyi son haline getir"):**
+    - Alt salon: 2 zar masası, 6 slot makinesi, şans çarkı, 21 masası (4 kişilik); veznede 1 slot. Üst güverte: rulet masası.
+    - Hepsi ayrı istasyon: oyuncular aynı anda farklı oyunlarda oynar. Rulet ve 21 masasında birlikte de oynanır.
+    - Sonucu ve parayı sunucu hesaplar; istemci yalnızca "fişi şuraya koydum", "kolu çektim" gibi niyetini yollar. 21'de krupiyenin kapalı kartı açılana kadar istemciye hiç gitmez.
+    - Gemi kalkarken oynanmamış bahisler geri verilir.
+    - **Ayar:** `DT_CasinoRules.csv` (bahisler, süreler, çark), `DT_SlotPays.csv` (ihtimaller ve ödemeler), `DT_CasinoGames.csv` (oyunların yeri; `Casino.json`'dan yazılır).
+    - Yeniden üretmek için: `build_ship_casino_g50.py`, `build_casino_games_g09.py`, `import_casino_games_g09.py`, `import_casino_tables_sounds_g09.py`, sesler `Tools/Audio/make_casino_sounds_g09.py`.
+    - Oynarken eldeki alet indirilir (`TactilePutsToolAway`); salonun ve masaların lambaları kısıldı, yüzler ve kartlar beyaza yanmıyor.
+    - **Oranlar:** slot uzun vadede bahsin yaklaşık %93'ünü, çark %96'sını geri verir.
+    - **Kare süresi** (iskeledeki gemi, üç kamera, önce / sonra): ortalama 6,49 / 6,57 ms. Oyunların hareketli parçaları (makaralar, çark, fişler) bu ölçümde yok.
+    - **Testler (birleşik sürüm, 2 otomatik oyuncu):** `test_g09_casino_games` 44/44, `test_g09_boat_interiors` 87/87, `test_g22_dice` 41/41, `test_f5_01_boat_voyage` 32/32, `test_f5_03_boat_patience` 29/29, `test_f5_12_boat_routes` 30/30, `test_f7_09_eight_players` 7/7, duman testi 14/14; `RocketYard.Casino` kural testleri 3/3; kumar gemisindeki 23 yürüme yolu doğru.
+    - Resimler: `docs/img/g09/salon.jpg`, `docs/img/g09/oyunlar.jpg`
+  - ⚠️ Kısmen: Kod, modeller, sesler ve otomatik testler tamam. Oyunda elle ve iki bilgisayarla denenmedi; sesleri kimse dinlemedi. `test_f7_07_lights` 3/4: aynı anda çizilen ışık sınırın altında (en çok 19), ama haritaya konmuş ışık 22, sınır 20'den az; bu daha önceden böyleydi, G-101'de.
 - [x] **G-10** Fener üçüncü şahıs pozu: fener kalça hizasında, ışın baştan çıkıyor — ✅ 2026-12-17 · Kişi 1 · 729b30a · PR #63
   - **Sahip:** Kişi 1 · **Boyut:** M
   - **Dosyalar:** `Tools/Blender/build_prisoner_v3_tool_hold.py` (`Flash` pozu), `Anim_Prisoner_V3_*_Flash`, `Tools/UE5/import_prisoner_v3_tool_hold.py`, `Player/COMP_PrisonerTools.cpp` (ışının yeri)
@@ -3085,6 +3097,16 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
   - **Yan düzeltmeler:** `UseKeys` ve `QuotaSurplus` testleri dünyayı kapatmadan siliyordu, bütün testler tek seferde çalışınca Water eklentisinde çöküyordu; düzeltildi. Geminin pembe lambası sahnenin tam üstündeydi ve dansçıları beyaza yakıyordu; salonun ortasına, tavana alındı. `COMP_ChainSaw` ve `DailyCave` içindeki iki yerel ad, birleşik derlemede çakıştığı için değişti; davranış aynı.
   - **Yeniden üretme:** modeller `Tools/Blender/build_dancer_g100.py`, `build_dayi_g100.py`, `build_ship_club_g50.py`, bardaklar ve banknot `build_club_props_g100.py`, klipler `build_club_anims_g100.py`, sesler `generate_club_sounds_g100.py`; içe aktarma `Tools/UE5/import_club_g100.py`, `import_club_clips_sounds_g100.py`, `import_club_table_g100.py`. Gösterinin resimleri: `RocketYard.ClubStage` testi `-RenderOffScreen -RYClubPictures=<klasör>` ile.
   - Resim: `docs/img/g100/gemi.jpg`
+
+- [ ] **G-101** Haritadaki ışık sayısı sınırın üstünde: 22 ışık var, hedef 20'den az
+  - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Content/Maps/Main/Map_Island_Main.umap`, `Tools/UE5/ships_g50.json`
+  - **Sorun:** (2026-12-24, G-09 sırasında bulundu) `test_f7_07_lights` haritaya konmuş 22 ışık sayıyor. Koğuş adasının dört ışığı sonradan eklenmiş; `Dorm_Boat_Casino_Lamp_2` ise yeni kumar gemisinde hiç görünmüyor, eski güverteden kalma. Aynı anda çizilen ışık sayısı sınırın altında (en çok 19), oyunu yavaşlatmıyor.
+  - **Yapılacak:**
+    1. Artık hiç görünmeyen eski gemi lambalarını haritadan kaldır (dansöz gemisinin `StagePink` ışığı kullanılıyor mu diye önce bak).
+    2. Kalan fazlayı yakın ışıkları birleştirerek azalt; yerlerin görünüşü değişmesin.
+  - **Bitti sayılır:**
+    - [ ] `test_f7_07_lights` 4/4, `test_g09_boat_interiors` ve `test_f5_12_boat_routes` geçiyor.
+    - [ ] Işığı değişen yerlerin önce ve sonra resimlerine bakıldı.
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->

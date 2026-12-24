@@ -17,7 +17,7 @@ DOOR_SHUT = V(12000, -16840, 556)
 INSIDE = V(11850, -16890, 536)
 OUTSIDE = V(12135, -16840, 540)
 PIN_X = [240 + i * 78 for i in range(5)]
-LOCKPICK = "2"  # ERYTask::LockPick
+LOCKPICK = "1"  # ERYTask::LockPick
 
 
 def spc(k):

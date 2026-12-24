@@ -2,7 +2,7 @@
 # Sailing times are cut to 6 s for the test (they replicate). Phases are advanced with the game mode's AdvancePhase.
 # 1) Day: every night boat is out at sea (model hidden); the guard ship is on its way in or moored.
 # 2) Night: one boat sails in from the open sea; trade stays shut while it sails; once moored trade opens, a sale
-#    goes through, and the boat bobs on the waves (client) without leaving its mooring.
+#    goes through, and the boat lies still (client): since G-09 people walk on it and over its plank.
 # 3) Towards dawn it casts off: trade shuts, it sails out and disappears. The guard ship left at nightfall.
 # 4) Next morning the guard ship sails in and moors again.
 import os, sys, unreal
@@ -60,6 +60,8 @@ def s_day():
         t.voyage.set_editor_property("leave_seconds", FAST)
     gm = unreal.GameplayStatics.get_game_mode(T.world(0))
     gm.set_editor_property("phase_timer_frozen", True)
+    for who in T.actors(0, unreal.CH_Prisoner):
+        who.admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)  # no guard takes the seller away with his diamonds
     gm.advance_phase()
     gm.advance_phase()
 
@@ -121,8 +123,8 @@ def bob_sample():
 def check_bob():
     zs = [p.z for p, m in S["bob"]]
     xyd = max(xy(p, m) for p, m in S["bob"])
-    T.check("client: moored boat bobs on the waves (%.1f cm up and down) and stays at its mooring (%.0f cm)" % (max(zs) - min(zs), xyd),
-            max(zs) - min(zs) > 3 and xyd < 40)
+    T.check("client: the moored boat lies still under the feet (%.1f cm up and down) at its mooring (%.0f cm)" % (max(zs) - min(zs), xyd),
+            max(zs) - min(zs) < 1 and xyd < 40)
 
 
 def s_toward_dawn():

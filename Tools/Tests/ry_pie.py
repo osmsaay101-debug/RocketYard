@@ -100,6 +100,19 @@ def text(k, name, user_widget=None):
     return str(w.get_text()) if w else None
 
 
+def casino_in(seconds=0.5):
+    """Server, at night: the casino ship sails in, whichever boats are tonight's. Its games are open once casino_moored()."""
+    voyage = actors(0, unreal.CasinoShipBase)[0].voyage
+    for what in ("arrive_seconds", "leave_seconds"):
+        voyage.set_editor_property(what, seconds)
+    if voyage.get_voyage_state() == unreal.BoatVoyageState.AWAY:
+        voyage.start_arrive()
+
+
+def casino_moored():
+    return actors(0, unreal.CasinoShipBase)[0].voyage.is_docked()
+
+
 def shown(k, name, user_widget=None):
     w = widget(k, name, user_widget)
     return bool(w) and ename(w.get_visibility()) in VISIBLE

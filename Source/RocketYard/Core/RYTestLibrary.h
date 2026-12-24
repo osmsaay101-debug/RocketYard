@@ -60,6 +60,10 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
 	static AActor* SpawnActorForTest(UObject* WorldContext, TSubclassOf<AActor> Class, FVector Location, FRotator Rotation);
 
+	/** Server: these boats (GetBoatId; BlackMarket, Casino) are tonight's, all others leave. Their berths are set beforehand (Voyage.SetBerth). */
+	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test", meta = (WorldContext = "WorldContext"))
+	static void CallBoatsForTest(UObject* WorldContext, const TArray<FName>& BoatIds);
+
 	/** Presses (true) or releases (false) the left mouse button for this locally controlled prisoner on the next tick,
 	 *  through the same tool input path as the player (fishing cast/reel, swings). */
 	UFUNCTION(BlueprintCallable, Category = "RocketYard|Test")

@@ -81,6 +81,9 @@ def s_night():
     # trade is aboard only (G-09): tonight's boat has to come in
     gm = T.gm()
     gm.set_editor_property("phase_timer_frozen", True)
+    # outside at night they are tased before they get aboard, and once they are up again they are locked up without their diamonds
+    for who in (T.pawn(0), server_copy_of_client()):
+        who.admin_set_cheat(unreal.AdminCheat.TASER_IMMUNITY, True)
     for b in T.actors(0, unreal.PirateBoatBase):
         b.voyage.set_editor_property("arrive_seconds", 2.0)
     gm.advance_phase()

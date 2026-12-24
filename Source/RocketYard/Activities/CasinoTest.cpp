@@ -1,0 +1,158 @@
+// G-09: the rules of the casino ship's games without starting the game.
+//   UnrealEditor-Cmd RocketYard.uproject -ExecCmds="Automation RunTests RocketYard.Casino; Quit" -unattended -nosplash -nullrhi
+#include "Misc/AutomationTest.h"
+
+#if WITH_DEV_AUTOMATION_TESTS
+
+#include "Activities/CasinoGame.h"
+#include "Activities/CasinoRules.h"
+#include "Activities/PistiRules.h"
+#include "Activities/SlotMachine.h"
+#include "Math/RandomStream.h"
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoRouletteTest, "RocketYard.Casino.Roulette", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoSlotTest, "RocketYard.Casino.Slot", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FRYCasinoBlackjackTest, "RocketYard.Casino.Blackjack", EAutomationTestFlags::EditorContext | EAutomationTestFlags::EngineFilter)
+
+bool FRYCasinoRouletteTest::RunTest(const FString& Parameters)
+{
+	using namespace RYCasino;
+	TSet<int32> Numbers;
+	int32 Reds = 0;
+	for (int32 i = 0; i < NumPockets; ++i)
+	{
+		Numbers.Add(NumberInPocket(i));
+		TestEqual(TEXT("pocket and number belong together"), PocketOf(NumberInPocket(i)), i);
+		Reds += IsRed(i) ? 1 : 0;
+		if (i > 1)
+		{
+			TestTrue(TEXT("red and black take turns round the wheel"), IsRed(NumberInPocket(i)) != IsRed(NumberInPocket(i - 1)));
+		}
+	}
+	TestTrue(TEXT("37 numbers, 18 of them red"), Numbers.Num() == 37 && Reds == 18);
+	for (int32 Field = 0; Field < NumFields; ++Field)
+	{
+		int32 Back = 0;
+		for (int32 Number = 0; Number < NumPockets; ++Number)
+		{
+			Back += FieldPays(Field, Number);
+		}
+		TestEqual(FString::Printf(TEXT("%s: 36 come back for 37 stakes"), *FieldName(Field)), Back, 36);
+		TestEqual(FString::Printf(TEXT("%s: its place on the cloth"), *FieldName(Field)), FieldAt(FieldMiddle(Field)), Field);
+	}
+	TestTrue(TEXT("beside the cloth is no field"), FieldAt(FVector2D(100, 0)) == INDEX_NONE && FieldAt(FVector2D(290, 0)) == INDEX_NONE && FieldAt(FVector2D(110, 15)) == INDEX_NONE && FieldAt(FVector2D(150, 40)) == INDEX_NONE);
+	return true;
+}
+
+bool FRYCasinoSlotTest::RunTest(const FString& Parameters)
+{
+	const TArray<const FSlotPayRow*> Table = ASlotMachine::Pays();
+	if (!TestTrue(TEXT("DT_SlotPays has rows"), Table.Num() >= 5))
+	{
+		return false;
+	}
+	float Chance = 0.f, Back = 0.f;
+	for (const FSlotPayRow* Row : Table)
+	{
+		Chance += Row->Chance;
+		Back += Row->Chance * Row->Pays;
+	}
+	AddInfo(FString::Printf(TEXT("a win in %.1f %% of the spins, %.1f %% of the stakes come back"), Chance * 100.f, Back * 100.f));
+	TestTrue(TEXT("the house keeps a little, not too much"), Back > 0.85f && Back < 0.98f && Chance < 0.5f);
+	FRandomStream Random(4711);
+	constexpr int32 Spins = 200000;
+	int64 Won = 0;
+	int32 Wins = 0;
+	for (int32 i = 0; i < Spins; ++i)
+	{
+		uint8 Stops[3];
+		RYCasino::DrawSlot(Table, [&Random] { return Random.FRand(); }, Stops);
+		const int32 Pays = RYCasino::SlotPays(Table, Stops);
+		Won += Pays;
+		Wins += Pays > 0 ? 1 : 0;
+	}
+	const float Real = static_cast<float>(Won) / Spins, RealWins = static_cast<float>(Wins) / Spins;
+	TestTrue(FString::Printf(TEXT("drawn: %.3f back, %.3f wins"), Real, RealWins), FMath::Abs(Real - Back) < 0.04f && FMath::Abs(RealWins - Chance) < 0.01f);
+	return true;
+}
+
+bool FRYCasinoBlackjackTest::RunTest(const FString& Parameters)
+{
+	using RYPisti::Make;
+	using EStage = FRYBlackjack::EStage;
+	const auto DeckOf = [](std::initializer_list<uint8> First)
+	{
+		TArray<uint8> Order(First);
+		for (uint8 Card = 0; Card < RYPisti::NumCards; ++Card)
+		{
+			Order.AddUnique(Card);
+		}
+		Algo::Reverse(Order);
+		return Order;
+	};
+	const auto Run = [](FRYBlackjack& G) { while (G.Step()) {} };
+	bool bSoft = false;
+	TestTrue(TEXT("aces"), RYCasino::HandValue({ Make(0, 0), Make(1, 0) }, &bSoft) == 12 && bSoft && RYCasino::HandValue({ Make(0, 0), Make(1, 12), Make(2, 5) }, &bSoft) == 17 && !bSoft);
+
+	const int32 One[4] = { 0, 20, 0, 0 };
+	FRYBlackjack G;
+	// player ace king, house nine seven
+	TestTrue(TEXT("starts"), G.StartWith(One, DeckOf({ Make(0, 0), Make(1, 8), Make(0, 12), Make(1, 6) })));
+	Run(G);
+	TestTrue(TEXT("blackjack pays three to two"), G.GetStage() == EStage::Done && G.GetState(1) == ERYBlackjackHand::Blackjack && G.GetReturn(1) == 50);
+	// both have it
+	G.StartWith(One, DeckOf({ Make(0, 0), Make(1, 0), Make(0, 12), Make(1, 12) }));
+	Run(G);
+	TestTrue(TEXT("against a blackjack of the house the stake comes back"), G.GetStage() == EStage::Done && G.GetReturn(1) == 20);
+	// ten six against ten six: hits a five = 21, house draws a king
+	G.StartWith(One, DeckOf({ Make(0, 9), Make(1, 9), Make(0, 5), Make(1, 5), Make(2, 4), Make(3, 12) }));
+	Run(G);
+	TestTrue(TEXT("the player's turn; the hole card is closed"), G.GetStage() == EStage::Players && G.GetTurn() == 1 && G.IsHoleClosed() && !G.Hit(0));
+	TestTrue(TEXT("21 stands by itself"), G.Hit(1) && G.GetState(1) == ERYBlackjackHand::Stands && !G.Hit(1));
+	Run(G);
+	TestTrue(TEXT("the house draws to 16 and goes bust"), G.GetHouse().Num() == 3 && RYCasino::HandValue(G.GetHouse()) == 26 && G.GetReturn(1) == 40);
+	// double: five six + ten = 21 against 17
+	G.StartWith(One, DeckOf({ Make(0, 4), Make(1, 9), Make(0, 5), Make(1, 6), Make(2, 9) }));
+	Run(G);
+	TestTrue(TEXT("twice the stake for one card"), G.Double(1) && G.GetBet(1) == 40 && G.GetStage() == EStage::House);
+	Run(G);
+	TestEqual(TEXT("and twice the win"), G.GetReturn(1), 80);
+	// everybody bust: the house shows its card and draws nothing
+	const int32 Two[4] = { 10, 0, 0, 10 };
+	G.StartWith(Two, DeckOf({ Make(0, 9), Make(1, 9), Make(2, 9), Make(0, 5), Make(1, 5), Make(2, 1), Make(3, 9), Make(3, 12) }));
+	Run(G);
+	TestTrue(TEXT("one after the other"), G.GetTurn() == 0 && G.Hit(0) && G.GetState(0) == ERYBlackjackHand::Bust && G.GetTurn() == 3 && G.Hit(3) && G.GetStage() == EStage::House);
+	Run(G);
+	TestTrue(TEXT("no card for a won round"), G.GetHouse().Num() == 2 && !G.IsHoleClosed() && G.GetReturn(0) == 0 && G.GetReturn(3) == 0);
+
+	// Many rounds with a plain player (stands on 17 like the house): the house wins a little
+	FRandomStream Random(99);
+	int64 In = 0, Out = 0;
+	for (int32 i = 0; i < 40000; ++i)
+	{
+		const int32 All[4] = { 10, 10, 10, 10 };
+		G.Start(All, [&Random] { return Random.GetUnsignedInt(); });
+		Run(G);
+		int32 Guard = 0;
+		while (G.GetStage() == EStage::Players && ++Guard < 100)
+		{
+			const int32 Me = G.GetTurn();
+			RYCasino::HandValue(G.GetCards(Me)) < 17 ? G.Hit(Me) : G.Stand(Me);
+		}
+		Run(G);
+		if (!TestTrue(TEXT("every round comes to its end"), G.GetStage() == EStage::Done))
+		{
+			return false;
+		}
+		for (int32 h = 0; h < 4; ++h)
+		{
+			In += 10;
+			Out += G.GetReturn(h);
+		}
+	}
+	const float Back = static_cast<float>(Out) / In;
+	TestTrue(FString::Printf(TEXT("%.1f %% of the stakes come back to a plain player"), Back * 100.f), Back > 0.90f && Back < 0.98f);
+	return true;
+}
+
+#endif

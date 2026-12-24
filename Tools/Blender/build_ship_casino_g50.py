@@ -42,8 +42,9 @@ def _box(self, c, s, slot=PAINT, tint=W1, rot=None, bevel=0.012, skip="", ao=1.0
     return _box0(self, c, s, slot, tint, rot, 0.0 if min(s) < 0.026 and max(s) < 1.0 else bevel, skip, ao, segs)
 
 
-def _lathe(self, prof, c, slot, tint=W1, seg=16, rot=None, tints=None):
-    """The kit's turned body, but with a hard edge where the outline bends sharply (the kit runs the light round every corner)."""
+def _lathe(self, prof, c, slot, tint=W1, seg=16, rot=None, tints=None, inside=False):
+    """The kit's turned body, but with a hard edge where the outline bends sharply (the kit runs the light round every corner).
+    inside: its inner face. A kit with true_sides also gets bodies right that are open at an end (else some of them are inside out)."""
     m = (rot if isinstance(rot, Matrix) else Euler(rot, "XYZ").to_matrix()) if rot else Matrix.Identity(3)
     c, off, SL = V(c), self.some(), SLOTS.index(slot)
     zs = [q[1] for q in prof]
@@ -57,6 +58,9 @@ def _lathe(self, prof, c, slot, tint=W1, seg=16, rot=None, tints=None):
             er, ez = prof[i + 2][0] - r1, prof[i + 2][1] - z1
             if (dr * er + dz * ez) < 0.6 * math.hypot(dr, dz) * math.hypot(er, ez):
                 parts.append([i + 1])
+    if self.true_sides:                                             # the lids that close the outline count too
+        score += prof[-1][0] ** 2 * (zs[-1] - zc) - prof[0][0] ** 2 * (zs[0] - zc)
+    score = -abs(score) if inside and score >= 0 else abs(score) if inside else score
     cs = [(math.cos(2 * PI * i / seg), math.sin(2 * PI * i / seg)) for i in range(seg + 1)]
     rm, run = max(q[0] for q in prof), 0.0
     for part in parts:
@@ -86,6 +90,7 @@ def _lathe(self, prof, c, slot, tint=W1, seg=16, rot=None, tints=None):
 
 ShipKit.text = _word
 ShipKit.lathe = _lathe
+ShipKit.true_sides = False
 _box0, ShipKit.box = ShipKit.box, _box
 
 
@@ -279,10 +284,10 @@ def chair(k, x, y, z, yaw, wood=MAHOG, seat=RED, arms=False):
                 k.pipe([(-0.24, s * 0.20, 0.68), (0.0, s * 0.25, 0.66), (0.17, s * 0.23, 0.6), (0.18, s * 0.21, 0.42)], 0.015, VARNISH, wood, 5)
 
 
-def stool(k, x, y, z, h=0.72, seat=RED, metal=BRASSY):
+def stool(k, x, y, z, h=0.72, seat=RED, metal=BRASSY, seg=10):
     k.lathe([(0.17, 0), (0.17, 0.02), (0.05, 0.045), (0.028, 0.09), (0.028, h - 0.05)], (x, y, z), BRASS, metal, 8)
     k.pipe([(x + 0.13 * math.cos(i * PI / 4), y + 0.13 * math.sin(i * PI / 4), z + h * 0.35) for i in range(8)], 0.010, BRASS, metal, 4, closed=True)
-    k.lathe([(0.0, h - 0.06), (0.17, h - 0.06), (0.19, h - 0.03), (0.18, h + 0.02), (0.12, h + 0.045), (0, h + 0.05)], (x, y, z), FABRIC, seat, 10)
+    k.lathe([(0.0, h - 0.06), (0.17, h - 0.06), (0.19, h - 0.03), (0.18, h + 0.02), (0.12, h + 0.045), (0, h + 0.05)], (x, y, z), FABRIC, seat, seg)
 
 
 def round_table(k, x, y, z, r=0.4, h=0.74, top=(VARNISH, MAHOG), cloth=None, metal=BRASSY, solid=True):
@@ -462,8 +467,8 @@ def slot_machine(k, tint, light, name="777"):
     k.solid((0, 0.29, 0.88), (0.68, 0.58, 1.76))
 
 
-def dice_table(k):
-    """In the dealer's own space: he stands at 0 and looks to +x. Felt exactly 0.95 high, 1.35 deep, 1.70 long."""
+def dice_table(k, shortest=0.0):
+    """In the dealer's own space: he stands at 0 and looks to +x. Felt exactly 0.95 high, 1.35 deep, 1.70 long. shortest: no panels on sides shorter than this."""
     x0, x1, y0, y1, h = 0.255, 1.605, -0.85, 0.85, 0.95
     c = ((x0 + x1) / 2, 0)
     ch = 0.22
@@ -479,6 +484,8 @@ def dice_table(k):
     for p, q in zip(body, body[1:] + body[:1]):                    # raised panels
         a, b = V(p), V(q)
         L = (b - a).length
+        if L < shortest:
+            continue
         e = (b - a) / L
         N = V((e.y, -e.x, 0))
         for i in range(max(1, round(L / 0.4))):
@@ -506,11 +513,11 @@ def dice_table(k):
     k.solid((c[0], 0, h / 2), (x1 - x0, y1 - y0, h))
 
 
-def fortune_wheel(k, r=0.78):
-    """Looks to -y, stands on z = 0, back at y = 0. Use inside at()."""
-    c, n = V((0, -0.24, 1.42)), 16
+def fortune_wheel(k, r=0.78, moving=True):
+    """Looks to -y, stands on z = 0, back at y = 0. Use inside at(). moving=False: without disc, hub and pointer (SM_Casino_Wheel*)."""
+    c, n = V(WHEEL_HUB), 16
     pal = [COLS[i] for i in (0, 2, 3, 1, 4, 5, 6, 8)]
-    for i in range(n):
+    for i in range(n if moving else 0):
         a, b = 2 * PI * i / n, 2 * PI * (i + 1) / n
         P = lambda q, w: c + V((q * math.cos(w), 0, q * math.sin(w)))
         m = (a + b) / 2
@@ -523,15 +530,399 @@ def fortune_wheel(k, r=0.78):
     ring = [c + V((math.cos(2 * PI * i / 32), 0, math.sin(2 * PI * i / 32))) * r for i in range(32)]
     k.pipe(ring, 0.075, VARNISH, MAHOG, 8, closed=True)
     bulb_row(k, [p - V((0, 0.075, 0)) for p in ring + ring[:1]], every=0.153, r=0.022, tints=["#FFE8B0", "#FF8040"])
-    k.lathe([(0, 0), (0.15, 0.0), (0.13, 0.04), (0.05, 0.06), (0.03, 0.11), (0, 0.12)], c, BRASS, GOLD, 14, rot=(PI / 2, 0, 0))
+    if moving:
+        k.lathe([(0, 0), (0.15, 0.0), (0.13, 0.04), (0.05, 0.06), (0.03, 0.11), (0, 0.12)], c, BRASS, GOLD, 14, rot=(PI / 2, 0, 0))
     k.box(c + V((0, 0.08, 0)), (0.16, 0.10, 0.16), VARNISH, WALNUT)
-    k.poly([c + V((p, -0.09, q)) for p, q in ((-0.05, r + 0.10), (0.05, r + 0.10), (0, r - 0.10))], BRASS, RED, (0, -1, 0))
+    if moving:
+        k.poly([c + V((p, -0.09, q)) for p, q in ((-0.05, r + 0.10), (0.05, r + 0.10), (0, r - 0.10))], BRASS, RED, (0, -1, 0))
+    else:                                                           # board behind the disc, bracket of the pointer (it swings sideways)
+        k.poly([p + (c - p) * 0.05 + V((0, 0.01, 0)) for p in ring], VARNISH, WALNUT, (0, -1, 0))
+        h = V(WHEEL_HINGE)
+        k.box(h + V((0, 0.005, 0.045)), (0.040, 0.070, 0.014), BRASS, GOLD, bevel=0.003)
+        k.box(h + V((0, -0.024, 0.014)), (0.040, 0.012, 0.076), BRASS, GOLD, bevel=0.003)
+        k.lathe([(0.013, 0), (0.013, 0.005), (0, 0.010)], h + V((0, -0.030, 0)), BRASS, CHROME, 8, rot=(PI / 2, 0, 0))
+        k.lathe([(0.022, 0), (0.016, 0.016), (0, 0.016)], h + V((0, 0.032, 0)), BRASS, GOLD, 8, rot=(PI / 2, 0, 0))
     k.box(c + V((0, 0.02, r + 0.13)), (0.30, 0.20, 0.10), VARNISH, WALNUT, bevel=0.02)
     for s in (-1, 1):
         k.box((s * 0.34, -0.16, 0.74), (0.10, 0.09, 1.45), VARNISH, WALNUT, bevel=0.015, rot=(0, -s * 0.16, 0))
         k.box((s * 0.46, -0.26, 0.06), (0.14, 0.50, 0.12), VARNISH, WALNUT, bevel=0.02)
     k.box((0, -0.18, 0.30), (0.75, 0.06, 0.10), VARNISH, WALNUT, bevel=0.012)
     k.solid((0, -0.24, 1.15), (1.6, 0.48, 2.3))
+
+
+# ---------------------------------------------------------------- the games that are played (G-09). What turns are meshes of their own:
+# build_casino_games_g09.py. Their places in the at() space of the machine, metres:
+SLOT_REELS, SLOT_LEVER, SLOT_SIREN = [(x, 0.335, 1.08) for x in (-0.16, 0.0, 0.16)], (-0.365, 0.25, 0.95), (0.0, 0.21, 1.836)
+WHEEL_HUB, WHEEL_HINGE = (0.0, -0.24, 1.42), (0.0, -0.35, 2.30)
+ROULETTE_HUB, BOWL = (0.72, 0.0, 0.92), 0.38
+SIREN_DOME = [(0.052, 0), (0.052, 0.028), (0.045, 0.052), (0.026, 0.068), (0, 0.073)]
+REDS = {1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36}
+CHIP_TINTS = [lin("#C22A2A", 1.3), lin("#2458A8", 1.4), lin("#1F7A3E", 1.4), lin("#1E1C22", 1.3), lin("#7A2F92", 1.4)]
+
+
+def pad(k, pts, z, slot=FABRIC, tint=WALNUT, r=0.04, closed=False, studs=0.07):
+    """Upholstered rim along pts (x, y), stuffed round and nailed down on its outer side; z: the felt."""
+    prof = [(-r, -0.11), (-r * 1.05, 0.0), (-r * 0.9, 0.026), (-r * 0.45, 0.043), (r * 0.1, 0.047), (r * 0.6, 0.039), (r * 0.95, 0.018), (r, -0.01)]
+    P = [V((*p, z)) for p in pts]
+    n, rows = len(P), []
+    for i in range(n + closed):
+        d = (P[(i + 1) % n] if closed or i < n - 1 else P[i]) - (P[i - 1] if closed or i else P[i])
+        w = V((-d.y, d.x, 0)).normalized()
+        rows.append([P[i % n] + w * a + V((0, 0, b)) for a, b in prof])
+    c = sum(P, V((0, 0, 0))) / n
+    k.sheet_of(rows, slot, tint, outward=c)
+    if not closed:
+        for q, o in ((rows[0], P[0] - P[1]), (rows[-1], P[-1] - P[-2])):
+            k.poly(q, slot, tint, o)
+    for a, b in zip(rows, rows[1:]):
+        a, b = a[0].lerp(a[1], 0.25), b[0].lerp(b[1], 0.25)
+        m = round((b - a).length / studs) if studs else 0
+        N = V((a.y - b.y, b.x - a.x, 0)).normalized() * -1.0
+        for i in range(m):
+            k.lathe([(0.008, 0), (0, 0.006)], a.lerp(b, (i + 0.5) / m) + N * 0.001, BRASS, GOLD, 5, rot=N.to_track_quat("Z", "Y").to_matrix())
+
+
+def panelled(k, ring, h, every=0.42, deep=0.20, rail=0.07):
+    """Wooden body of a gaming table under a rim: apron, panels, plinth and foot rail. ring(q) = its outline (x, y) moved q inwards, anticlockwise."""
+    up = lambda P, z: [(p[0], p[1], z) for p in P]
+    sweep(k, up(ring(0.03), h - 0.24), rect(0.05, 0.14), VARNISH, MAHOG, closed=True)
+    sweep(k, up(ring(0.012), h - 0.20), rect(0.02, 0.025), BRASS, GOLD, closed=True)
+    body = ring(deep)
+    sweep(k, up(body, 0.09), rect(0.03, h - 0.33), VARNISH, shade(MAHOG, 0.9), closed=True)
+    sweep(k, up(ring(deep - 0.04), 0.0), rect(0.08, 0.10), VARNISH, WALNUT, closed=True)
+    for p, q in zip(body, body[1:] + body[:1]):
+        a, b = V((*p, 0)), V((*q, 0))
+        L = (b - a).length
+        if L < 0.12:
+            continue
+        e, n = (b - a) / L, max(1, round(L / every))
+        N, R = V((e.y, -e.x, 0)), Matrix((e, V((-e.y, e.x, 0)), V((0, 0, 1)))).transposed()
+        for i in range(n):
+            m = a + e * L * (i + 0.5) / n + N * 0.02 + V((0, 0, h / 2 - 0.07))
+            k.box(m, (L / n - 0.08, 0.02, h - 0.51), VARNISH, shade(MAHOG, 1.35), rot=R, bevel=0.008, skip="Y")
+            k.box(m + N * 0.012, ((L / n - 0.08) * 0.68, 0.012, h - 0.63), VARNISH, shade(MAHOG, 1.05), rot=R, bevel=0, skip="Y")
+        for t in ([0.0] if L < 0.3 else [0.0, 1.0]):                   # turned half columns
+            k.lathe([(0.030, 0.10), (0.030, 0.17), (0.017, 0.20), (0.026, h * 0.38), (0.018, h - 0.33), (0.030, h - 0.30), (0.030, h - 0.24)], a.lerp(b, t) + N * 0.012, VARNISH, WALNUT, 6)
+    foot = up(ring(rail), 0.16)
+    k.pipe(foot, 0.018, BRASS, GOLD, 6, closed=True)
+
+
+def chip_tray(k, x, y, z, L, rows=7, along="y"):
+    """Low tray with lying rolls of chips, the middle of its underside at (x, y, z)."""
+    arc = [V((0, math.cos(a), math.sin(a))) * 0.0195 for a in [PI * q / 4 for q in range(5)]]       # the upper half is all one sees
+    with at(k, x, y, z, 0 if along == "y" else 90):
+        k.box((0, 0, 0.010), (0.092, L, 0.020), VARNISH, WALNUT, bevel=0.004, skip="z")
+        for s in (-1, 1):
+            k.box((0, s * (L / 2 - 0.004), 0.016), (0.092, 0.008, 0.032), BRASS, GOLD, bevel=0, skip="z")
+        w = (L - 0.02) / rows
+        for i in range(rows):
+            t, c = CHIP_TINTS[i * 3 % 5], V((0, -L / 2 + 0.01 + (i + 0.5) * w, 0.021))
+            for q in range(4):                                       # a light chip after every three coloured ones
+                x0 = -0.042 + 0.021 * q
+                for a, b, tint in ((x0, x0 + 0.0155, t), (x0 + 0.0155, x0 + 0.021, IVORY)):
+                    k.sheet_of([[c + p + V((e, 0, 0)) for p in arc] for e in (a, b)], FABRIC, tint, outward=c)
+            for e in (-1, 1):
+                k.poly([c + p + V((e * 0.042, 0, 0)) for p in arc], FABRIC, IVORY if e > 0 else t, (e, 0, 0))
+
+
+def drape(k, a, b, z0, z1, n, tint=RED, folds=4):
+    """Heavy curtain at the wall, gathered towards a by a golden cord. a, b: (x, y) of its upper edge; n: the way it looks."""
+    a, b, N, m = V((*a, 0)), V((*b, 0)), V((*n, 0)), folds * 2
+    rows = []
+    for t, w in ((0, 1.0), (0.3, 0.92), (0.52, 0.62), (0.62, 0.42), (0.72, 0.50), (1.0, 0.62)):
+        rows.append([a.lerp(b, i / m * w) + N * (0.03 + 0.022 * (i % 2)) + V((0, 0, lerp(z1, z0, t))) for i in range(m + 1)])
+    k.sheet_of(rows, FABRIC, tint, n=N)
+    k.pipe([p + N * 0.012 for p in rows[3]][::2], 0.012, BRASS, GOLD, 5)
+    k.lathe([(0, -0.13), (0.022, -0.10), (0.014, -0.02), (0, 0)], rows[3][2] + N * 0.03, FABRIC, GOLD, 5)
+
+
+def rosette(k, c, r=0.36):
+    """Plaster under the ceiling where a lamp hangs."""
+    k.lathe([(r, 0), (r * 0.96, -0.022), (r * 0.70, -0.026), (r * 0.66, -0.042), (r * 0.36, -0.046), (r * 0.30, -0.030)], c, PAINT, IVORY, 20)
+    for q in range(10):
+        a = q * PI / 5
+        k.lathe([(0.030, 0), (0, -0.014)], V(c) + V((r * 0.51 * math.cos(a), r * 0.51 * math.sin(a), -0.042)), BRASS, GOLD, 5)
+
+
+def borne(k, x, y, z, r=0.60, tint=WINE):
+    """Round settee with a palm in its back."""
+    k.lathe([(r - 0.10, 0), (r - 0.10, 0.10), (r - 0.04, 0.12), (r - 0.04, 0.16)], (x, y, z), VARNISH, MAHOG, 16)
+    k.lathe([(r - 0.05, 0.15), (r, 0.22), (r, 0.36), (r - 0.05, 0.43), (r - 0.20, 0.45), (0.27, 0.42)], (x, y, z), FABRIC, tint, 16)
+    k.lathe([(0.31, 0.41), (0.29, 0.60), (0.24, 0.86), (0.20, 0.92), (0.13, 0.92)], (x, y, z), FABRIC, shade(tint, 1.15), 16)
+    k.lathe([(0.23, 0.905), (0.25, 0.92), (0.23, 0.94), (0.14, 0.94)], (x, y, z), VARNISH, MAHOG, 16)
+    for q in range(10):
+        a = q * PI / 5
+        k.lathe([(0.014, 0), (0, 0.010)], (x + 0.272 * math.cos(a), y + 0.272 * math.sin(a), z + 0.70), BRASS, GOLD, 5, rot=V((math.cos(a), math.sin(a), 0.18)).to_track_quat("Z", "Y").to_matrix())
+    plant(k, x, y, z + 0.86, 0.95, pot=GOLD, leaves=9, r=0.11)
+    k.solid((x, y, z + 0.45), (r * 1.7, r * 1.7, 0.9))
+
+
+def bank_lamp(k, x, y, z):
+    """Green desk lamp, its light falls to -y. Use inside at()."""
+    k.lathe([(0.055, 0), (0.05, 0.012), (0.012, 0.02), (0.010, 0.27), (0, 0.28)], (x, y, z), BRASS, GOLD, 8)
+    k.pipe([(x, y, z + 0.27), (x, y - 0.06, z + 0.30)], 0.007, BRASS, GOLD, 4)
+    prof = [(-0.055, -0.045), (-0.045, 0.0), (0.0, 0.028), (0.045, 0.0), (0.055, -0.045)]
+    k.sheet_of([[V((x + e, y - 0.06 + a, z + 0.30 + b)) for a, b in prof] for e in (-0.11, 0.11)], GLASS, lin("#1F7A46", 1.3), outward=(x, y - 0.06, z + 0.27), two=True)
+    k.pipe([(x - 0.09, y - 0.06, z + 0.29), (x + 0.09, y - 0.06, z + 0.29)], 0.012, GLOW, shade(lin("#FFE2A8"), 0.8), 5, caps=True)
+
+
+def deck_chair(k, tints=(IVORY, RED)):
+    """Folding canvas chair, looks to +x. Use inside at()."""
+    for s in (-1, 1):
+        k.pipe([(0.62, s * 0.29, 0.03), (-0.50, s * 0.29, 0.92)], 0.018, VARNISH, OAK, 4, caps=True)
+        k.pipe([(-0.42, s * 0.25, 0.03), (0.50, s * 0.25, 0.36)], 0.018, VARNISH, OAK, 4, caps=True)
+        k.pipe([(-0.18, s * 0.33, 0.56), (0.32, s * 0.33, 0.50)], 0.020, VARNISH, OAK, 4, caps=True)
+        k.pipe([(0.28, s * 0.32, 0.50), (0.30, s * 0.30, 0.22)], 0.013, VARNISH, OAK, 4)
+    for x, z in ((0.50, 0.36), (-0.50, 0.92), (-0.42, 0.04)):
+        k.pipe([(x, -0.29, z), (x, 0.29, z)], 0.016, VARNISH, OAK, 4, caps=True)
+    line = [(0.50, 0.375), (0.30, 0.28), (0.05, 0.27), (-0.18, 0.40), (-0.36, 0.66), (-0.50, 0.935)]
+    for q in range(4):
+        k.sheet_of([[(x, -0.24 + 0.12 * (q + e), z) for x, z in line] for e in (0, 1)], FABRIC, tints[q % 2], n=(0.4, 0, 1), two=True)
+    k.solid((0.05, 0, 0.45), (1.15, 0.7, 0.9))
+
+
+def flower_box(k, x, y, z, L):
+    """Geraniums at the rail, L long."""
+    k.box((x, y, z + 0.13), (L, 0.24, 0.26), VARNISH, MAHOG, bevel=0.015, skip="z")
+    k.box((x, y, z + 0.235), (L + 0.03, 0.27, 0.03), BRASS, GOLD, bevel=0)
+    n = max(3, round(L / 0.20))
+    for i in range(n):
+        p = V((x + ((i + 0.5) / n - 0.5) * (L - 0.06), y + (0.04 if i % 2 else -0.04), z + 0.25))
+        k.lathe([(0.02, 0), (0.12, 0.07), (0.08, 0.14), (0, 0.16)], p, FABRIC, shade(lin("#2F7A36", 1.2), k.r.uniform(0.75, 1.15)), 6)
+        for q in range(2):
+            a = i * 1.3 + q * 2.6
+            k.lathe([(0, -0.03), (0.052, 0), (0, 0.038)], p + V((0.055 * math.cos(a), 0.055 * math.sin(a), 0.165 + 0.03 * (q % 2))), FABRIC, k.r.choice([RED, RED, lin("#E2567A", 1.3), IVORY]), 5)
+
+
+def billiard_lamp(k, x, y, z, top):
+    """Green lamp over a table, its lower edge at z, hung from top."""
+    k.pipe([(x, y, top), (x, y, z + 0.16)], 0.008, BRASS, GOLD, 4)
+    k.lathe([(0.03, 0.16), (0.07, 0.14), (0.20, 0.0), (0.21, -0.01)], (x, y, z), PAINT, GREEN, 14)
+    k.lathe([(0.21, -0.01), (0.06, 0.12)], (x, y, z), FABRIC, IVORY, 14, inside=True)
+    k.ball((x, y, z + 0.01), 0.05, GLOW, lin("#FFE2A8"), 8)
+
+
+def slot_cabinet(k, tint, light, name="777"):
+    """One-armed bandit without its drums, lever and win light. Looks to +y, back at y = 0, 0.66 wide. Use inside at()."""
+    d, hot, night, slope = 0.56, lin(light), shade(DARK, 0.3), 0.416
+    X = lambda prof, x0, x1, slot, t: sweep(k, [(x0, 0, 0), (x1, 0, 0)], prof, slot, t)       # an outline (y, z) drawn from x0 to x1
+    B = lambda c, s, slot=BRASS, t=GOLD, **q: k.box(c, s, slot, t, **{"bevel": 0, **q})
+    # lower half: door with a medal, tray for the winnings
+    B((0, 0.27, 0.04), (0.58, 0.50, 0.08), VARNISH, DARK, skip="zZy")
+    k.box((0, d / 2, 0.40), (0.64, d, 0.64), VARNISH, tint, bevel=0.03, skip="zy")
+    k.box((0, d + 0.004, 0.50), (0.50, 0.02, 0.36), VARNISH, shade(tint, 1.5), bevel=0.012, skip="y")
+    for q in (-1, 1):
+        B((q * 0.235, d + 0.016, 0.50), (0.010, 0.008, 0.33), skip="y")
+        B((0, d + 0.016, 0.50 + q * 0.165), (0.48, 0.008, 0.010), skip="y")
+    k.lathe([(0.135, 0), (0.135, 0.008), (0.118, 0.016), (0.110, 0.009), (0, 0.011)], (0, d + 0.013, 0.50), BRASS, GOLD, 16, rot=(-PI / 2, 0, 0))
+    k.text("$", 0.20, (0, d + 0.0225, 0.50), (-1, 0, 0), (0, 0, 1), (0, 1, 0), 0.006, PAINT, RED, 0.012)
+    B((0, d + 0.004, 0.235), (0.30, 0.012, 0.10), FABRIC, night, skip="y")
+    X([(d, 0.285), (d + 0.030, 0.279), (d + 0.030, 0.291), (d, 0.302)], -0.17, 0.17, BRASS, GOLD)
+    X([(d, 0.120), (0.700, 0.120), (0.700, 0.136), (d, 0.150)], -0.21, 0.21, BRASS, BRASSY)
+    X([(0.692, 0.116), (0.706, 0.116), (0.730, 0.190), (0.724, 0.200), (0.712, 0.196)], -0.225, 0.225, BRASS, GOLD)
+    for q in (-1, 1):
+        k.poly([(q * 0.225, y, z) for y, z in ((d, 0.118), (0.706, 0.118), (0.730, 0.193), (d, 0.232))], BRASS, GOLD, (q, 0, 0))
+        k.poly([(q * 0.212, y, z) for y, z in ((d, 0.118), (0.700, 0.118), (0.718, 0.193), (d, 0.232))], BRASS, BRASSY, (-q, 0, 0))
+        X([(d, 0.222), (0.718, 0.187), (0.730, 0.194), (d, 0.236)], q * 0.2185 - 0.0085, q * 0.2185 + 0.0085, BRASS, GOLD)
+        B((q * 0.165, d + 0.012, 0.225), (0.020, 0.024, 0.12), skip="y")
+    for x, y, z in ((-0.09, 0.66, 0.140), (-0.06, 0.645, 0.143), (0.05, 0.655, 0.141), (0.12, 0.62, 0.144), (0.085, 0.63, 0.1445)):
+        k.lathe([(0.016, 0), (0.016, 0.004), (0, 0.004)], (x, y, z), BRASS, GOLD, 8, rot=(k.r.uniform(-0.12, 0.12), k.r.uniform(-0.12, 0.12), 0))
+    # sloping desk with the buttons
+    X([(0.40, 0.70), (0.640, 0.70), (0.665, 0.725), (0.665, 0.750), (0.450, 0.845), (0.40, 0.845)], -0.330, 0.330, VARNISH, shade(tint, 0.55))
+    X([(0.655, 0.712), (0.676, 0.718), (0.680, 0.752), (0.660, 0.764)], -0.335, 0.335, BRASS, GOLD)
+    for i, x in enumerate((0.22, 0.13, 0.04, -0.05, -0.19)):
+        g, c = (1.0 if i < 4 else 1.6), (x, 0.560, 0.7985)
+        k.lathe([(0.034 * g, -0.002), (0.034 * g, 0.007), (0.026 * g, 0.010)], c, BRASS, GOLD, 10, rot=(-slope, 0, 0))
+        k.lathe([(0.026 * g, 0.004), (0.025 * g, 0.018), (0.016 * g, 0.023), (0, 0.024)], c, GLOW, shade(lin(("#3080FF", "#30D860", "#FFB820", "#F4F0E0", "#FF2010")[i]), 0.25), 10, rot=(-slope, 0, 0))
+    # upper half: a real hollow for the drums
+    for q in (-1, 1):
+        k.box((q * 0.277, 0.245, 1.075), (0.054, 0.45, 0.67), VARNISH, tint, bevel=0.012, skip="yz")
+        k.grid((q * 0.25, 0.17, 0.935), (0, 0.275, 0), (0, 0, 0.29), FABRIC, night, (-q, 0, 0), 9)
+        k.pipe([(q * 0.303, 0.474, 0.79), (q * 0.303, 0.474, 1.385)], 0.007, GLOW, shade(hot, 0.30), 5)
+        for z in (0.79, 1.385):
+            k.lathe([(0.011, -0.012), (0.011, 0.012), (0, 0.014)], (q * 0.303, 0.474, z), BRASS, GOLD, 6)
+        B((q * 0.2535, 0.478, 1.08), (0.017, 0.022, 0.236), skip="y")
+        B((q * 0.08, 0.468, 1.08), (0.018, 0.024, 0.200), skip="zZ")
+        sweep(k, [(q * 0.278, 0.468, 1.08), (q * 0.278, 0.486, 1.08)], [(-0.014 * q, 0.018), (-0.014 * q, -0.018), (0.015 * q, 0)], GLOW, shade(lin("#FF2A18"), 0.35))      # the line that counts
+    k.grid((-0.25, 0.17, 0.935), (0.50, 0, 0), (0, 0, 0.29), FABRIC, night, (0, 1, 0), 9)
+    k.grid((-0.25, 0.17, 0.935), (0.50, 0, 0), (0, 0.275, 0), FABRIC, night, (0, 0, 1), 9)
+    k.grid((-0.25, 0.17, 1.225), (0.50, 0, 0), (0, 0.275, 0), FABRIC, night, (0, 0, -1), 9)
+    for z0, z1 in ((0.80, 0.98), (1.18, 1.41)):
+        B((0, 0.4575, (z0 + z1) / 2), (0.512, 0.025, z1 - z0), VARNISH, shade(tint, 1.25), skip="y")
+        B((0, 0.478, 1.188 if z0 > 1 else 0.972), (0.524, 0.022, 0.018), skip="y")
+    B((0.03, 0.473, 0.905), (0.40, 0.008, 0.070), FABRIC, DARK, skip="y")
+    for i in range(5):
+        x = 0.19 - i * 0.08
+        k.poly([(x + a, 0.4785, 0.905 + b) for a, b in ((-0.022, 0), (0, -0.026), (0.022, 0), (0, 0.026))], FABRIC, (RED, GOLD)[i % 2], (0, 1, 0))
+    B((-0.215, 0.474, 0.905), (0.052, 0.010, 0.074), t=CHROME, skip="y")                  # coin slot
+    B((-0.215, 0.480, 0.905), (0.007, 0.002, 0.044), FABRIC, night, skip="y")
+    k.lathe([(0.040, 0), (0.034, 0.012), (0.020, 0.014), (0, 0.020)], (0, 0.470, 1.240), BRASS, GOLD, 12, rot=(-PI / 2, 0, 0))
+    for i in range(-3, 4):                                          # rising sun
+        a = i * 0.43
+        L = min(0.150 / max(0.05, math.cos(a)), 0.225 / max(0.05, abs(math.sin(a))))
+        m = 0.052 + (L - 0.052) / 2
+        k.box((m * math.sin(a), 0.473, 1.240 + m * math.cos(a)), (0.016, 0.008, L - 0.052), BRASS, (GOLD, BRASSY)[i % 2], rot=(0, a, 0), bevel=0, skip="y")
+    # the lit head
+    X([(0.02, 1.405), (0.482, 1.405), (0.482, 1.425), (0.02, 1.425)], -0.322, 0.322, BRASS, GOLD)
+    arc = [(-0.31, 1.42), (-0.31, 1.56), (-0.24, 1.70), (-0.12, 1.78), (0, 1.81), (0.12, 1.78), (0.24, 1.70), (0.31, 1.56), (0.31, 1.42)]
+    for y, n in ((0.36, 1), (0.06, -1)):
+        k.poly([(x, y, z) for x, z in arc], GLOW if n > 0 else VARNISH, shade(hot, 0.30) if n > 0 else tint, (0, n, 0))
+    sweep(k, [(x, 0.21, z) for x, z in arc], [(-0.02, -0.16), (0.012, -0.16), (0.012, 0.16), (-0.02, 0.16)], VARNISH, tint, up=V((0, 1, 0)))
+    sweep(k, [(x * 0.89, 0.364, 1.42 + (z - 1.42) * 0.89) for x, z in arc], rect(0.008, 0.012, -0.004), BRASS, GOLD, up=V((0, 1, 0)))
+    bulb_row(k, [(x, 0.375, z) for x, z in arc], every=0.14, r=0.018, tints=["#FFE0A0", light])
+    k.text(name, 0.20, (0, 0.365, 1.58), (-1, 0, 0), (0, 0, 1), (0, 1, 0), 0.012, GLOW, lin("#FFF0C0"), 0.008)
+    k.lathe([(0.078, -0.01), (0.078, 0.004), (0.060, 0.014), (0.050, 0.014)], (0, SLOT_SIREN[1], SLOT_SIREN[2] - 0.014), BRASS, GOLD, 12)
+    k.lathe(SIREN_DOME, SLOT_SIREN, GLASS, lin("#6A0A10", 1.0), 12)
+    # socket of the lever
+    k.lathe([(0.062, 0), (0.062, 0.010), (0.045, 0.016), (0.036, 0.020), (0.036, 0.042), (0, 0.042)], (-0.304, SLOT_LEVER[1], SLOT_LEVER[2]), BRASS, GOLD, 14, rot=(0, -PI / 2, 0))
+    for a in range(4):
+        k.lathe([(0.007, 0), (0, 0.006)], (-0.314, SLOT_LEVER[1] + 0.053 * math.cos(a * PI / 2 + 0.8), SLOT_LEVER[2] + 0.053 * math.sin(a * PI / 2 + 0.8)), BRASS, CHROME, 5, rot=(0, -PI / 2, 0))
+    k.solid((0, 0.29, 0.88), (0.68, 0.58, 1.76))
+
+
+BJ_SPOTS = [(0.27 + 0.62 * math.cos(math.radians(a)), 0.80 * math.sin(math.radians(a))) for a in (-54, -18, 18, 54)]
+
+
+def blackjack_table(k):
+    """In the dealer's own space: he stands at 0 and looks to +x. Straight edge at x 0.27, half round to x 1.13, felt exactly 0.95 high."""
+    x0, h = 0.27, 0.95
+    cx, R = 0.1753, 0.9547                                          # the circle through (0.27, +-0.95) and (1.13, 0)
+
+    def bow(q, n=20, s=0.0):
+        """The round edge moved q inwards, from -y to +y; it ends at x0 + s."""
+        w = math.acos((x0 + s - cx) / (R - q))
+        return [(cx + (R - q) * math.cos(-w + 2 * w * i / n), (R - q) * math.sin(-w + 2 * w * i / n)) for i in range(n + 1)]
+    k.poly([(*p, h) for p in bow(0.07)], FABRIC, GREEN, (0, 0, 1))
+    pad(k, bow(0.04), h)
+    w = bow(0.0)[-1][1]
+    k.box((x0 + 0.010, 0, h - 0.045), (0.024, 2 * w - 0.02, 0.112), VARNISH, WALNUT, bevel=0.006)
+    k.box((x0 + 0.012, 0, h + 0.013), (0.012, 2 * w - 0.17, 0.008), BRASS, GOLD, bevel=0)
+
+    def base(q):                                                    # two more points on the straight edge keep the mouldings whole at the corners
+        P = bow(q, 10, q * 0.55)
+        return P + [(P[-1][0], P[-1][1] - 0.25), (P[0][0], P[0][1] + 0.25)]
+    panelled(k, base, h, deep=0.22, rail=0.10)
+    z = h + 0.002                                                   # the print
+    ring = lambda c, a, b, t, n=20: [k.poly([(c[0] + g * math.cos(v), c[1] + g * math.sin(v), z) for g, v in ((a, i * 2 * PI / n), (b, i * 2 * PI / n), (b, (i + 1) * 2 * PI / n), (a, (i + 1) * 2 * PI / n))], FABRIC, t, (0, 0, 1)) for i in range(n)]
+    for (px, py), a in zip(BJ_SPOTS, (-54, -18, 18, 54)):
+        ring((px, py), 0.047, 0.055, GOLD)
+        ring((px, py), 0.0, 0.012, GOLD, 6)
+        c = V((0.27 + 0.38 * math.cos(math.radians(a)), 0.52 * math.sin(math.radians(a)), z))
+        e = (V((px, py, z)) - c).normalized()
+        f = V((-e.y, e.x, 0))
+        for s in (-1, 1):
+            for m, u, v, l, b in ((c + f * s * 0.048, e, f, 0.070, 0.002), (c + e * s * 0.068, f, e, 0.050, 0.002)):
+                k.poly([m + u * l * i + v * b * j for i, j in ((-1, -1), (1, -1), (1, 1), (-1, 1))], FABRIC, IVORY, (0, 0, 1))
+    P = [[(0.27 + a * math.cos(t), b * math.sin(t), z) for t in [math.radians(-80 + 160 * i / 24) for i in range(25)]] for a, b in ((0.268, 0.395), (0.275, 0.402), (0.285, 0.412), (0.288, 0.415))]
+    for a, b in ((0, 1), (2, 3)):
+        for i in range(24):
+            k.poly([P[a][i], P[b][i], P[b][i + 1], P[a][i + 1]], FABRIC, GOLD, (0, 0, 1))
+    k.text("21", 0.155, (0.462, 0, z), (0, 1, 0), (-1, 0, 0), (0, 0, 1), 0.001, FABRIC, IVORY, 0.004)
+    chip_tray(k, 0.335, 0, h, 0.44)
+    with at(k, 0.42, 0.62, h, -62):                                  # card shoe, its mouth to the middle of the table
+        sweep(k, [(0, -0.044, 0), (0, 0.044, 0)], [(0.11, 0), (-0.12, 0), (-0.12, 0.018), (-0.05, 0.075), (0.11, 0.100)], VARNISH, shade(DARK, 1.5))
+        for s in (-1, 1):
+            k.box((0, s * 0.047, 0.004), (0.235, 0.008, 0.010), BRASS, GOLD, bevel=0)
+        k.box((0.128, 0, 0.004), (0.050, 0.062, 0.003), FABRIC, RED, bevel=0)
+        k.box((0.128, 0, 0.0058), (0.040, 0.050, 0.0006), FABRIC, IVORY, bevel=0)
+    with at(k, 0.42, -0.62, h, 62):                                  # used cards
+        k.box((0, 0, 0.004), (0.125, 0.092, 0.008), VARNISH, shade(DARK, 1.5), bevel=0.002)
+        for s in (-1, 1):
+            k.box((0, s * 0.044, 0.018), (0.125, 0.005, 0.030), VARNISH, shade(DARK, 1.5), bevel=0)
+        k.box((0.060, 0, 0.018), (0.005, 0.088, 0.030), VARNISH, shade(DARK, 1.5), bevel=0)
+        k.box((-0.003, 0, 0.016), (0.090, 0.063, 0.016), FABRIC, IVORY, rot=(0, 0, 0.06), bevel=0)
+        k.box((-0.003, 0, 0.0245), (0.080, 0.053, 0.001), FABRIC, RED, rot=(0, 0, 0.06), bevel=0)
+    k.solid((0.56, 0, h / 2), (0.58, 1.24, h))
+    for a in (-66, -40, -13.5, 13.5, 40, 66):                       # the round edge in short boxes
+        t = math.radians(a)
+        r0, r1 = 0.62, R * 0.97
+        k.solid((cx + (r0 + r1) / 2 * math.cos(t), (r0 + r1) / 2 * math.sin(t), h / 2), (r1 - r0, 0.44, h), t)
+
+
+def roulette_table(k):
+    """In the croupier's own space: he stands at 0 and looks to +x. Felt exactly 0.92 high. The wheel's rotor is SM_Casino_RouletteRotor.
+    The print is what the code reads as well: numbers 1..36 from x 1.18 in steps of 0.13, written here with Unreal's y (to the right)."""
+    x0, x1, w, h, cr = 0.30, 3.00, 0.62, 0.92, 0.24
+
+    def ring(q, n=5):
+        c = [(x1 - cr, w - cr, 0), (x0 + cr, w - cr, 90), (x0 + cr, cr - w, 180), (x1 - cr, cr - w, 270)]
+        return [(x + (cr - q) * math.cos(math.radians(a + 90 * i / n)), y + (cr - q) * math.sin(math.radians(a + 90 * i / n))) for x, y, a in c for i in range(n + 1)]
+    k.poly([(*p, h) for p in ring(0.07)], FABRIC, GREEN, (0, 0, 1))
+    pad(k, ring(0.04), h, closed=True)
+    panelled(k, lambda q: ring(q, 2), h, every=0.46, deep=0.17, rail=0.075)
+    # ---- the print
+    U = lambda x, y, z=0.0015: V((x, -y, h + z))
+    quad = lambda xa, xb, ya, yb, t, z=0.0015: k.poly([U(xa, ya, z), U(xb, ya, z), U(xb, yb, z), U(xa, yb, z)], FABRIC, t, (0, 0, 1))
+    word = lambda t, size, x, y, tint=IVORY, thick=0.002: flat_text(k, t, size, U(x, y, 0.0035), (1, 0, 0), (0, 1, 0), (0, 0, 1), FABRIC, tint, thick)
+    g = 0.0028
+    quad(1.06, 1.18, -0.305, 0.085, lin("#2C8A4C", 1.35), 0.0008)
+    for c in range(13):
+        quad(1.18 + 0.13 * c - g, 1.18 + 0.13 * c + g, -0.305, 0.085, GOLD)
+    for y in (-0.305, 0.085):
+        quad(1.06, 2.87, y - g, y + g, GOLD)
+    for y in (-0.175, -0.045):
+        quad(1.18, 2.87, y - g, y + g, GOLD)
+    for y in (0.195, 0.305):
+        quad(1.18, 2.74, y - g, y + g, GOLD)
+    quad(2.87 - g, 2.87 + g, -0.305 - g, 0.085 + g, GOLD)
+    for d in range(4):
+        quad(1.18 + 0.52 * d - g, 1.18 + 0.52 * d + g, 0.085, 0.195, GOLD)
+    for q in range(7):
+        quad(1.18 + 0.26 * q - g, 1.18 + 0.26 * q + g, 0.195, 0.305, GOLD)
+    red, black = lin("#B3201F", 1.4), shade(DARK, 0.8)
+    for c in range(12):
+        for r in range(3):
+            n, x, y = 3 * c + 1 + r, 1.245 + 0.13 * c, -0.24 + 0.13 * r
+            k.poly([U(x + 0.050 * math.cos(a * PI / 8), y + 0.058 * math.sin(a * PI / 8), 0.0022) for a in range(16)], FABRIC, red if n in REDS else black, (0, 0, 1))
+            word(str(n), 0.088, x, y)
+    word("0", 0.105, 1.138, -0.11)
+    for r in range(3):
+        word("2:1", 0.066, 2.805, -0.24 + 0.13 * r)
+    for d, t in enumerate(("1-12", "13-24", "25-36")):
+        word(t, 0.092, 1.44 + 0.52 * d, 0.14)
+    for q, t in enumerate(("1-18", "ÇİFT", None, "", "TEK", "19-36")):
+        x, y = 1.31 + 0.26 * q, 0.25
+        if t:
+            word(t, 0.078, x, y)
+        else:
+            k.poly([U(x + a, y + b, 0.0022) for a, b in ((-0.092, 0), (0, -0.040), (0.092, 0), (0, 0.040))], FABRIC, GOLD, (0, 0, 1))
+            k.poly([U(x + a, y + b, 0.0032) for a, b in ((-0.080, 0), (0, -0.035), (0.080, 0), (0, 0.035))], FABRIC, red if t is None else black, (0, 0, 1))
+    chip_tray(k, 1.56, 0.43, h, 0.62, 10, along="x")
+    # ---- the bowl: outer rim, track of the ball, slope, a flat well for the rotor
+    c = V(ROULETTE_HUB)
+    k.lathe([(BOWL, 0), (BOWL, 0.074), (BOWL - 0.006, 0.086), (BOWL - 0.016, 0.090), (BOWL - 0.024, 0.087), (BOWL - 0.028, 0.078), (BOWL - 0.028, 0.066), (BOWL - 0.036, 0.059), (BOWL - 0.052, 0.055),
+             (0.273, 0.033), (0.270, 0.029), (0.270, 0.005), (0, 0.005)], c, VARNISH, shade(MAHOG, 1.25), 40)
+    k.lathe([(BOWL - 0.012, 0.0905), (BOWL - 0.019, 0.0905)], c, BRASS, GOLD, 40)                      # inlaid rings
+    k.lathe([(0.279, 0.0362), (0.2735, 0.0340)], c, BRASS, GOLD, 40, inside=True)
+    k.lathe([(BOWL + 0.001, 0.022), (BOWL + 0.004, 0.028), (BOWL + 0.001, 0.034)], c, BRASS, GOLD, 40)
+    for q in range(8):                                              # deflectors, lying and standing by turns
+        a = (q + 0.5) * PI / 4
+        e, t = V((math.cos(a), math.sin(a), 0.40)).normalized(), V((-math.sin(a), math.cos(a), 0))
+        m, N = c + V((0.301 * math.cos(a), 0.301 * math.sin(a), 0.0445)), e.cross(t)
+        L, B = ((0.020, 0.007), (0.009, 0.019))[q % 2]
+        P = [m + e * L, m + t * B, m - e * L, m - t * B]
+        for i in range(4):
+            k.poly([P[i], P[(i + 1) % 4], m + N * 0.007], BRASS, GOLD, N + (P[i] + P[(i + 1) % 4] - m * 2).normalized())
+    k.solid(((x0 + x1) / 2, 0, h / 2), (x1 - x0, 2 * w, h))
+
+
+def flat_text(k, body, size, c, right, up, n, slot, tint, thick=0.0, res=3, wide=None):
+    """Print: letters without sides. res: points in each curve. wide: made smaller until they are no wider than this."""
+    cu = bpy.data.curves.new("t", "FONT")
+    cu.body, cu.size, cu.resolution_u, cu.offset, cu.space_character = body, size, res, thick, 1.05
+    ob = bpy.data.objects.new("t", cu)
+    bpy.context.scene.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    co = [v.co for v in me.vertices]
+    m = [(min(p[a] for p in co) + max(p[a] for p in co)) / 2 for a in (0, 1)]
+    g = min(1.0, wide / 2 / (max(p.x for p in co) - m[0])) if wide else 1.0
+    P, off = [V(c) + (V(right) * (p.x - m[0]) + V(up) * (p.y - m[1])) * g for p in co], k.some()
+    for f in me.polygons:
+        k.poly([P[i] for i in f.vertices], slot, tint, n, off=off)
+    bpy.data.objects.remove(ob)
+    bpy.data.meshes.remove(me)
+    bpy.data.curves.remove(cu)
 
 
 def bar_front(k, L, h=1.05, depth=0.55, body=MAHOG, top=WALNUT, pad=RED, solid=True):
@@ -639,6 +1030,7 @@ def casino():
     s = Ship("Casino", 3.2)
     h = s.mesh("SM_Boat_Casino")
     i = s.mesh("SM_Boat_Casino_Games", cull=9000)
+    h.true_sides = i.true_sides = True
     HULLC, STRIPE, BOOT = lin("#1E1A1E", 1.3), WINE, lin("#5B1B18", 1.2)
 
     # ------------------------------------------------ hull
@@ -902,32 +1294,38 @@ def casino():
         sweep(i, [(x, y, CEIL - 0.03) for x, y in P], rect(0.05, 0.03), BRASS, GOLD, closed=True)
     for sg in (1, -1):
         i.box(((H0 + H1) / 2, sg * 2.95, CEIL - 0.05), (H1 - H0, 0.10, 0.10), VARNISH, WALNUT, bevel=0.03)
+    for x in (2.1, -2.2):
+        rosette(i, (x, 0, CEIL))
+    for sg in (1, -1):                                                  # portieres at the door of the cash room
+        drape(i, (H0 + 0.02, sg * 1.16), (H0 + 0.02, sg * 0.66), D0 + 0.03, D0 + 2.36, (1, 0), shade(RED, 0.9))
+    i.pipe([(H0 + 0.06, -1.24, D0 + 2.36), (H0 + 0.06, 1.24, D0 + 2.36)], 0.018, BRASS, GOLD, 6, caps=True)
+    borne(i, 4.72, 2.20, D0)
     chandelier(i, (2.1, 0, CEIL), 0.52, 8, drop=0.10)
     chandelier(i, (-2.2, 0, CEIL), 0.52, 8, drop=0.10)
     rug(i, -5.2, 5.35, -0.95, 0.95, D0, WINE, GOLD, 0.44)
     DEAL = [((2.55, 2.62), -90), ((-1.70, -2.62), 90)]
     for q, ((x, y), yaw) in enumerate(DEAL):
         with at(i, x, y, D0, yaw):
-            dice_table(i)
+            dice_table(i, shortest=0.12)
             i.box((-0.02, 0, 0.012), (0.55, 0.9, 0.024), FABRIC, DARK, bevel=0.01)
         a = math.radians(yaw)
         s.trader((x, y, D0), yaw, (x + 0.9 * math.cos(a), y + 0.9 * math.sin(a), D0 + 0.95), (1.94, 1.6, 1.9), name="dealer%d" % q)
-        ty = y + 0.93 * math.sin(a)                                    # green billiard lamp
+        ty = y + 0.93 * math.sin(a)
         for dx in (-0.45, 0.45):
-            i.pipe([(x + dx, ty, CEIL), (x + dx, ty, D0 + 2.18)], 0.008, BRASS, GOLD, 4)
-            i.lathe([(0.03, 0.16), (0.07, 0.14), (0.20, 0.0), (0.21, -0.01)], (x + dx, ty, D0 + 2.02), PAINT, GREEN, 14)
-            i.lathe([(0.195, 0.0), (0.06, 0.12)], (x + dx, ty, D0 + 2.02), FABRIC, IVORY, 14)
-            i.ball((x + dx, ty, D0 + 2.03), 0.05, GLOW, lin("#FFE2A8"), 8)
-        i.pipe([(x - 0.5, ty, D0 + 2.19), (x + 0.5, ty, D0 + 2.19)], 0.012, BRASS, GOLD, 5)
+            billiard_lamp(i, x + dx, ty, D0 + 2.02, CEIL)
+        i.pipe([(x - 0.5, ty, D0 + 2.19), (x + 0.5, ty, D0 + 2.19)], 0.012, BRASS, GOLD, 5, caps=True)
         i.text("ZAR", 0.24, (x, y - (0.0 if y < 0 else 0.0) + (0.33 if y > 0 else -0.33), D0 + 2.32), (1 if y > 0 else -1, 0, 0), (0, 0, 1), (0, -1 if y > 0 else 1, 0), 0.02, GLOW, lin("#FFB03A"), 0.012)
     pal = [(RED, "#FF7040", "777"), (GREEN, "#60E080", "BAR"), (NAVY, "#60A0FF", "$$$"), (lin("#6B2A78", 1.3), "#D070FF", "777"), (lin("#B8781E", 1.3), "#FFD040", "ŞANS"), (WINE, "#FF5060", "BAR")]
+    GAMES = []                                                         # name, kind, origin, the way it looks (degrees round z in this frame)
     for q, (t, l, w) in enumerate(pal):
         x = 0.72 + q * 0.80
         with at(i, x, -2.93, D0, 0):
-            slot_machine(i, t, l, w)
-        stool(i, x, -2.02, D0, 0.60, pal[(q + 2) % 6][0])
+            slot_cabinet(i, t, l, w)
+        stool(i, x, -2.02, D0, 0.60, pal[(q + 2) % 6][0], seg=14)
+        GAMES.append(("slot_%d" % q, "slot", (x, -2.93, D0), 90))
     with at(i, -0.35, 2.92, D0, 0):
-        fortune_wheel(i)
+        fortune_wheel(i, moving=False)
+    GAMES.append(("wheel", "wheel", (-0.35, 2.92, D0), -90))
     # bar in the aft corner on +y
     with at(i, -3.75, 1.78, D0, 0):
         bar_front(i, 2.6)
@@ -943,7 +1341,7 @@ def casino():
         for z in (0.92, 1.28, 1.64):                                     # shelves before the windows
             i.box((-0.1, 1.06, z), (2.6, 0.26, 0.03), VARNISH, MAHOG, bevel=0.006)
             if z < 1.9:
-                bottles(i, -1.35, 1.15, 1.06, z + 0.015)
+                bottles(i, -1.35, 1.15, 1.06, z + 0.015, every=0.14)
         i.box((-0.1, 1.17, 1.32), (2.6, 0.02, 0.85), GLASS, lin("#C8D8DC"), bevel=0)
         for x in (-1.42, 1.22):
             i.box((x, 1.07, 1.40), (0.07, 0.28, 1.05), VARNISH, WALNUT, bevel=0.012)
@@ -951,24 +1349,20 @@ def casino():
         i.text("BAR", 0.24, (-0.1, 0.94, 2.20), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0.02, GLOW, lin("#FF6A4A"), 0.010)
         i.solid((-0.1, 1.05, 1.0), (2.9, 0.36, 2.0))
         i.solid((-1.45, 0.75, 0.5), (0.2, 0.7, 1.0))
-    # card table in the aft corner on -y
-    with at(i, -4.35, -1.95, D0, 0):
-        round_table(i, 0, 0, 0, 0.62, 0.76, top=(VARNISH, MAHOG))
-        i.lathe([(0, 0.763), (0.55, 0.763)], (0, 0, 0), FABRIC, GREEN, 20)
-        for q in range(4):
-            a = PI / 4 + q * PI / 2
-            chair(i, 0.88 * math.cos(a), 0.88 * math.sin(a), 0, math.degrees(a) + 180 + i.r.uniform(-14, 14), MAHOG, (RED, GREEN)[q % 2])
-            chips(i, (0.38 * math.cos(a + .3), 0.38 * math.sin(a + .3), 0.766), 3)
-            for w in range(2):
-                card(i, (0.42 * math.cos(a) + w * 0.03, 0.42 * math.sin(a) + w * 0.02, 0.767 + w * 0.002), a + w * 0.3, q % 2 == 0)
-        for w in range(5):
-            card(i, (-0.16 + w * 0.075, 0.02, 0.767), PI / 2 + i.r.uniform(-0.1, 0.1))
-        glass_cup(i, (0.1, 0.3, 0.765))
-        i.lathe([(0.06, 0), (0.065, 0.02), (0.045, 0.02), (0, 0.012)], (-0.2, -0.28, 0.765), GLASS, lin("#7A5A3A"), 8)
+    # blackjack in the aft corner on -y
+    x, y = -4.05, -2.62
+    with at(i, x, y, D0, 90):
+        blackjack_table(i)
+        i.box((-0.02, 0, 0.012), (0.55, 0.9, 0.024), FABRIC, DARK, bevel=0.01)
+    s.trader((x, y, D0), 90, (x, y + 0.9, D0 + 0.95), (1.94, 1.6, 1.9), name="dealer2")
+    GAMES.append(("blackjack", "blackjack", (x, y, D0), 90))
+    for dx in (-0.45, 0.45):
+        billiard_lamp(i, x + dx, y + 0.72, D0 + 2.02, CEIL)
+    i.pipe([(x - 0.5, y + 0.72, D0 + 2.19), (x + 0.5, y + 0.72, D0 + 2.19)], 0.012, BRASS, GOLD, 5, caps=True)
+    i.text("21", 0.26, (x, y - 0.33, D0 + 2.32), (-1, 0, 0), (0, 0, 1), (0, 1, 0), 0.02, GLOW, lin("#FFB03A"), 0.012)
     frame(i, (-5.43, -2.1, D0 + 1.65), 0.9, 0.65, (1, 0))
     frame(i, (-5.43, 1.55, D0 + 1.65), 0.65, 0.85, (1, 0))
     i.text("KASA", 0.20, (-5.42, 0, D0 + 2.40), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.02, GLOW, lin("#FFC24A"), 0.010)
-    plant(i, 5.2, 2.55, D0, 1.5, pot=lin("#2E5E66", 1.3))
     plant(i, 5.25, -1.55, D0, 1.2, pot=lin("#2E5E66", 1.3)) if False else None
     for sg in (1, -1):                                                 # curtains at the windows
         for x0, x1 in ((-9.3, -8.1), (-7.3, -6.1), (-2.9, -1.6), (-0.6, 0.7), (1.4, 2.7), (3.6, 4.9)) + (((-4.9, -3.6),) if sg < 0 else ()):
@@ -997,6 +1391,7 @@ def casino():
             i.box((x, 0.05, 1.86), (0.62, 0.04, 0.20), PAINT, DARK, bevel=0.01)
             i.text(w, 0.13, (x, 0.028, 1.86), (1, 0, 0), (0, 0, 1), (0, -1, 0), 0.004, PAINT, GOLD, 0.003)
             chips(i, (x, 0.12, 1.05), 7, 0.022, 0.14)
+            bank_lamp(i, x - 0.40, 0.30, 1.05)
             for z in range(3):
                 i.box((x + 0.42, 0.2, 1.075 + z * 0.035), (0.16, 0.08, 0.03), FABRIC, lin("#7FA070", 1.15), bevel=0.003, rot=(0, 0, 0.1 * z))
         i.solid((0, 0.2, 1.2), (5.9, 0.5, 2.4))
@@ -1013,20 +1408,27 @@ def casino():
         a = q * 2 * PI / 5
         i.pipe([(vx + 0.26, 0, D0 + 1.12), (vx + 0.34, 0.27 * math.cos(a), D0 + 1.12 + 0.27 * math.sin(a))], 0.014, BRASS, GOLD, 5)
     for q in range(5):                                                 # money bags and bars
-        p = (-9.45 + (q % 2) * 0.34, 1.55 + q * 0.30, D0)
-        i.lathe([(0.0, 0), (0.15, 0.01), (0.19, 0.12), (0.15, 0.28), (0.05, 0.36), (0.09, 0.43), (0.03, 0.42)], p, FABRIC, shade(STRAW, i.r.uniform(0.8, 1.05)), 10)
-        i.text("₺" if False else "$", 0.16, (p[0] + 0.185, p[1], D0 + 0.15), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.006, FABRIC, DARK, 0.006)
+        p = (-9.32 + (q % 2) * 0.34, 1.35 + q * 0.30, D0)
+        i.lathe([(0.0, 0), (0.15, 0.01), (0.19, 0.12), (0.15, 0.28), (0.05, 0.36), (0.09, 0.43), (0, 0.41)], p, FABRIC, shade(STRAW, i.r.uniform(0.8, 1.05)), 10)
+        i.text("$", 0.12, (p[0] + 0.184, p[1], D0 + 0.13), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.006, FABRIC, DARK, 0.006)
     for z in range(3):
         for q in range(4 - z):
             for w in range(2):
                 i.box((-9.5 + w * 0.24, -1.7 - (q + z * 0.5) * 0.12, D0 + 0.04 + z * 0.065), (0.21, 0.10, 0.06), BRASS, GOLD, bevel=0.012)
+    i.box((-9.72, 2.56, D0 + 0.95), (0.36, 0.78, 1.90), STEEL, lin("#5E676B", 1.2), bevel=0.012)                      # deposit boxes
+    for z in range(7):
+        for q in range(3):
+            p = V((-9.535, 2.56 + (q - 1) * 0.24, D0 + 0.22 + z * 0.245))
+            i.box(p, (0.012, 0.225, 0.23), STEEL, shade(lin("#A9AEB2", 1.2), i.r.uniform(0.8, 1.1)), bevel=0, skip="x")
+            i.lathe([(0.014, 0), (0, 0.012)], p + V((0.006, 0.05, 0)), BRASS, GOLD, 5, rot=(0, PI / 2, 0))
     i.box((-9.55, -2.6, D0 + 0.55), (0.55, 0.62, 1.10), STEEL, lin("#31483C", 1.3), bevel=0.02)                      # small safe
     i.lathe([(0, 0), (0.06, 0), (0.05, 0.04), (0, 0.045)], (-9.27, -2.6, D0 + 0.62), BRASS, GOLD, 10, rot=R)
     with at(i, -6.62, 2.93, D0, 0):
         sofa(i, 1.7, WINE)
     with at(i, -6.6, -2.93, D0, 0):
-        slot_machine(i, GOLD, "#FFE070", "777")
+        slot_cabinet(i, GOLD, "#FFE070", "777")
         i.text("BÜYÜK ÖDÜL", 0.16, (0, 0.10, 2.02), (-1, 0, 0), (0, 0, 1), (0, 1, 0), 0.02, GLOW, lin("#FF5A3A"), 0.008)
+    GAMES.append(("slot_cash", "slot", (-6.6, -2.93, D0), 90))
     plant(i, -5.95, -2.55, D0, 1.2, pot=lin("#7A1E28", 1.3))
     rug(i, -7.75, -5.65, -1.5, 1.5, D0, GREEN, GOLD, 0.34, IVORY)
     chandelier(i, (-6.65, 0, CEIL), 0.38, 6, drop=0.06)
@@ -1064,9 +1466,31 @@ def casino():
         i.box((3.55, sg * (PY - 0.07), PH - 0.10), (2.2, 0.03, 0.03), GLOW, shade(lin("#FFD9A0"), 0.7), bevel=0)
 
     # ------------------------------------------------ upper lounge
-    for q, (x, y) in enumerate(((-1.75, -2.15), (-4.0, -2.15), (-6.25, -2.15), (-3.0, 2.2))):
+    with at(i, -7.10, 0, D1, 0):
+        roulette_table(i)
+        i.box((-0.02, 0, 0.022), (0.55, 0.9, 0.024), FABRIC, DARK, bevel=0.01)
+    s.trader((-7.10, 0, D1), 0, (-5.45, 0, D1 + 0.95), (3.0, 1.6, 1.9), name="dealer3")
+    GAMES.append(("roulette", "roulette", (-7.10, 0, D1), 0))
+    bows = [lerp(A0 + 0.1, A1 - 0.1, q / 4) for q in range(5)]
+    i.pipe([(bows[1], 0, AZ - 0.02), (bows[3], 0, AZ - 0.02)], 0.018, BRASS, GOLD, 6)      # lamps over it on a bar between two bows
+    for x in (-6.38, -5.40, -4.42):
+        billiard_lamp(i, x, 0, D1 + 2.02, AZ - 0.02)
+    # the sign hangs across the way from the stairs, on the pilot house
+    x, y, z = 2.34, -2.16, D1 + 2.31
+    i.box((x, y, z), (0.05, 1.56, 0.38), VARNISH, lin("#7A1620", 1.5), bevel=0.012)
+    for sg in (1, -1):
+        sweep(i, [(x, y - 0.78, z + sg * 0.19), (x, y + 0.78, z + sg * 0.19)], rect(0.07, 0.022, -0.011), BRASS, GOLD)
+        i.box((x, y + sg * 0.78, z), (0.07, 0.022, 0.40), BRASS, GOLD, bevel=0)
+        i.pipe([(x, y + 0.88, z + sg * 0.13), (x, y + 0.77, z + sg * 0.13)], 0.014, BRASS, GOLD, 5)
+        for side in (1, -1):
+            for a in range(12):                                        # a little wheel on both ends
+                for g0, g1, t in ((0.03, 0.105, (RED, shade(DARK, 0.8))[a % 2]), (0.105, 0.120, GOLD)):
+                    i.poly([(x + side * 0.0275, y + sg * 0.63 + g * math.cos(w * PI / 6), z + g * math.sin(w * PI / 6)) for g, w in ((g0, a), (g1, a), (g1, a + 1), (g0, a + 1))], FABRIC, t, (side, 0, 0))
+        i.lathe([(0.03, 0), (0.02, 0.01), (0, 0.012)], (x + 0.027, y + sg * 0.63, z), BRASS, GOLD, 8, rot=(0, PI / 2, 0))
+    i.text("RULET", 0.31, (x + 0.026, y, z), (0, 1, 0), (0, 0, 1), (1, 0, 0), 0.012, GLOW, lin("#FFB03A"), 0.012)
+    for q, (x, y) in enumerate(((-1.75, -2.45), (-4.0, -2.45), (-6.25, -2.45), (-2.3, 2.35))):
         round_table(i, x, y, D1, 0.40, 0.74, cloth=(IVORY, lin("#C23A34", 1.2))[q % 2])
-        for a in (20, 200) if q < 3 else (0, 180):
+        for a in (0, 180):
             w = math.radians(a + 0)
             chair(i, x + 0.72 * math.cos(w), y + 0.72 * math.sin(w), D1, a + 180 + i.r.uniform(-12, 12), OAK, (RED, GREEN, NAVY, WINE)[(q + a // 180) % 4])
         glass_cup(i, (x + 0.12, y - 0.1, D1 + 0.745))
@@ -1097,6 +1521,7 @@ def casino():
         i.box((0, -0.25, 0.86), (0.9, 0.5, 0.04), VARNISH, WALNUT, bevel=0.012)
         bottles(i, -0.38, 0.38, -0.2, 0.88)
         i.lathe([(0.10, 0), (0.13, 0.17), (0.14, 0.18)], (0.22, -0.38, 0.88), BRASS, CHROME, 12)
+        i.lathe([(0.134, 0.16), (0.06, 0.175), (0, 0.165)], (0.22, -0.38, 0.88), GLASS, lin("#BFE0EA"), 8)
         i.solid((0, -0.25, 0.45), (0.9, 0.5, 0.9))
     for x in (-0.9, -9.6):
         plant(i, x, 2.75, D1, 1.4, pot=lin("#C99A48", 1.2))
@@ -1105,11 +1530,16 @@ def casino():
     for sg in (1, -1):
         for a, b in zip([lerp(A0 + 0.1, A1 - 0.1, q / 4) for q in range(4)], [lerp(A0 + 0.1, A1 - 0.1, q / 4) for q in range(1, 5)]):
             i.bulbs([(a, sg * 3.2, AZ - 0.05), (b, sg * 3.2, AZ - 0.05)], every=0.48, sag=0.10, r=0.03)
-    for x in (-7.4, -5.0, -2.6):
+    for x in (-8.6, -2.9, -1.2):
         i.lantern((x, 0, arch(0) - 0.05), GOLD, "#FFC46B", 1.5)
     for sg in (1, -1):
         life_ring(i, (-0.1 - 8.0 * 0, sg * 3.40, D1 + 0.55), (0, sg, 0))
         life_ring(i, (-6.0, sg * 3.40, D1 + 0.55), (0, sg, 0))
+    for x, yaw, t in ((2.8, 3, RED), (4.3, -4, NAVY)):                 # in the sun at the rail beside the pilot house
+        with at(i, x, 2.78, D1, yaw):
+            deck_chair(i, (IVORY, t))
+    for x in (2.9, 4.4):
+        flower_box(i, x, -3.03, D1, 1.0)
     with at(i, 5.72, 1.6, D1, 0):                                      # telescope at the front rail
         i.lathe([(0.13, 0), (0.05, 0.05), (0.035, 1.1)], (0, 0, 0), BRASS, GOLD, 8)
         i.pipe([(-0.22, 0, 1.12), (0.1, 0, 1.20)], 0.05, BRASS, GOLD, 9, caps=True)
@@ -1118,14 +1548,28 @@ def casino():
     # ------------------------------------------------ data
     s.light("hall", (0.3, 0, D0 + 2.0), "#FFCB8A", 3200, 900)
     s.light("cash", (-6.7, 0, D0 + 2.0), "#FFC070", 1500, 480)
-    s.light("lounge", (-4.5, 0, D1 + 2.2), "#FFC98A", 1800, 850)
+    s.light("lounge", (-4.9, 0, D1 + 2.2), "#FFC98A", 1800, 850)
     g = [(8.3, 5.9), (8.3, 1.2)]
     s.walk("table0", g + [(7.4, 0.5), (5.0, 0), (3.6, -0.3), (2.55, 0.50)])
     s.walk("table1", g + [(7.4, 0.5), (5.0, 0), (0.0, -0.3), (-0.6, 0.3), (-1.70, -0.48)])
     s.walk("cash", g + [(7.4, 0.5), (5.0, 0), (3.5, -0.4), (-0.5, 0.3), (-4.8, -0.05), (-6.3, -0.05), (-6.9, 1.0)])
     s.walk("upper", g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (2.9, 0.1)])
-    s.walk("lounge", g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (-1.0, 0), (-7.9, 0)])
+    s.walk("lounge", g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (-1.0, 0), (-3.7, 0), (-3.7, 1.4), (-7.9, 1.4), (-7.9, 0)])
+    aft = g + [(7.4, 0.5), (5.0, 0), (0.0, -0.3), (-0.6, 0.3), (-2.9, 0.1)]
+    for q in range(6):
+        s.walk("slot_%d" % q, g + [(7.4, 0.5), (5.0, 0), (0.72 + q * 0.80, -0.5), (0.72 + q * 0.80, -1.98)])
+    s.walk("wheel", g + [(7.4, 0.5), (5.0, 0), (0.0, -0.3), (-0.35, 0.3), (-0.35, 2.05)])
+    for q, p in enumerate(((-3.02, -1.58), (-3.72, -1.10), (-4.38, -1.10), (-5.08, -1.58))):          # behind the four betting circles
+        s.walk("blackjack_%d" % q, aft + [(p[0], -0.9), p])
+    s.walk("slot_cash", g + [(7.4, 0.5), (5.0, 0), (3.5, -0.4), (-0.5, 0.3), (-4.8, -0.05), (-6.3, -0.05), (-6.6, -1.0), (-6.6, -1.98)])
+    deck = g + [(9.0, 0.5), (10.3, -0.5), (10.35, SY), (9.7, SY), (6.0, SY), (5.65, -2.2), (1.75, -2.2), (1.55, 0), (-1.0, 0), (-3.7, 0)]
+    s.walk("sun_side", deck[:-2] + [(1.55, 1.85), (5.5, 1.85)])          # past the deck chairs to the telescope
+    s.walk("roulette_end", deck)
+    s.walk("roulette_left", deck + [(-3.7, 1.0), (-7.0, 1.0)])
+    s.walk("roulette_right", deck + [(-3.7, -1.0), (-7.0, -1.0)])
+    s.walk("piano", deck + [(-3.7, 1.35), (-5.2, 1.5), (-5.2, 2.25), (-5.2, 1.75), (-8.2, 1.3), (-8.55, 0.0)])          # past the players, by the bar chest
     s.walk("shut_side", [(10.3, 0.8), (10.3, -4.0)], must_fail=True)
+    s.extra(games=[dict(name=n, kind=t, pos=[round(p[0] * 100, 1), round(-p[1] * 100, 1), round(p[2] * 100, 1)], yaw=-yaw) for n, t, p, yaw in GAMES])
     s.extra(deck_z=163, opening=dict(x=830, side=-1, width=144), decks=[163, 430])
     s.boxes["_plank"] = [[[830, -267, 192], [124, 90, 12], 0, 0], [[830, -206, 174], [124, 32, 12], 0, 0], [[830, -456, 156], [124, 298, 10], 90, 0]]
     s.boxes["_plank"][2] = [[830, -456, 154.5], [298, 124, 10], 90, 14.6]

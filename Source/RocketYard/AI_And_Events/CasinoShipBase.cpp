@@ -1,5 +1,6 @@
 #include "AI_And_Events/CasinoShipBase.h"
 #include "AI_And_Events/COMP_BoatVoyage.h"
+#include "Activities/CasinoGame.h"
 #include "Activities/DiceDealer.h"
 #include "Core/RYLookTypes.h"
 #include "EngineUtils.h"
@@ -38,6 +39,14 @@ void ACasinoShipBase::BeginPlay()
 	Voyage->SetBoatActors({ FName(TEXT("SM_Boat_Casino")), FName(TEXT("SM_Boat_Casino_Games")), FName(TEXT("SM_Boat_Gangplank")) }, NAME_None, true);
 	Fit = Voyage->FitOut(TEXT("Casino"));
 	TakeTablesAboard();
+	for (TActorIterator<ACasinoGame> It(GetWorld()); It; ++It)
+	{
+		TakeAboard(*It); // it came here before the ship did
+	}
+	if (HasAuthority() && HasShip())
+	{
+		ACasinoGame::SpawnAll(*this);
+	}
 }
 
 bool ACasinoShipBase::HasShip() const
@@ -66,6 +75,20 @@ void ACasinoShipBase::TakeTablesAboard()
 			Voyage->AddPassenger(*It, Place);
 		}
 	}
+}
+
+void ACasinoShipBase::TakeAboard(ACasinoGame* Game)
+{
+	const FCasinoGameRow* Row = Game ? Game->GetRow() : nullptr;
+	if (!Row || !HasShip())
+	{
+		return;
+	}
+	if (Fit)
+	{
+		Game->DressDealer(Fit->TraderMesh, Fit->TraderIdle);
+	}
+	Voyage->AddPassenger(Game, FTransform(FRotator(0.f, Row->Yaw, 0.f), Row->Place));
 }
 
 void ACasinoShipBase::SetTonight(bool bTonight)

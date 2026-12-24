@@ -189,6 +189,9 @@ public:
 	/** Whether walking is switched off while working (aim with the mouse only) */
 	virtual bool TactileLocksMovement() const { return true; }
 
+	/** G-09: the tool in his hands is lowered out of view while he works here (a game table: he needs to see it) */
+	virtual bool TactilePutsToolAway() const { return false; }
+
 	/** One line under the crosshair while working, e.g. "[LMB] Sik  [E] Birak" */
 	virtual FText TactileHint() const { return FText::GetEmpty(); }
 
