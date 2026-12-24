@@ -3,7 +3,7 @@
 #   2 every step costs what DT_ToolUpgrades says, the last level cannot be bought again
 #   3 the upgrade window shows one price; there is no fish window any more
 #   (a full fish in an old save: test_g77_belt_bag.py)
-#   4 G-91: tools are upgraded only at the bench in the cave
+#   4 G-91, G-105: tools are upgraded only at the bench before the x-ray building
 #   Tools/Tests/run_pie_test.sh Tools/Tests/test_g77_money_fish.py
 import os, sys, unreal
 sys.path.insert(0, os.path.join(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()), "Tools", "Tests"))
@@ -56,10 +56,10 @@ def s_far():
 
 
 def c_far():
-    cave = T.actors(0, unreal.DailyCave)[0]
+    bench = T.actors(0, unreal.ToolBench)[0]
     for k in (0, 1):
         T.check("%s: nothing is sold away from the bench" % ("host", "guest")[k], levels(k) == [1, 1, 1, 1] and money(k) == 5000, "%s $%d" % (levels(k), money(k)))
-        at = unreal.MathLibrary.transform_location(cave.get_actor_transform(), unreal.Vector(-190.0 + 70.0 * k, 270.0, 95.0))  # before the bench (ADailyCave: BenchMesh)
+        at = unreal.MathLibrary.transform_location(bench.get_actor_transform(), unreal.Vector(70.0, -35.0 + 70.0 * k, 110.0))  # before the bench, on its planks
         unreal.RYTestLibrary.move_later(server_pawn(k), at, 0.0)
 
 

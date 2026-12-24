@@ -37,6 +37,7 @@
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/Tuktuk.h"
 #include "WorkStations/DailyCave.h" // G-43
+#include "WorkStations/ToolBench.h"
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "AI_And_Events/MineCreature.h"
 #include "WorkStations/RYWorkCoopSubsystem.h"
@@ -652,7 +653,7 @@ void UCOMP_PrisonerTools::Server_UpgradeTool_Implementation(int32 ToolIndex)
 		return;
 	}
 	// Who: the owner, for himself. How far: the server measures his way to the bench (G-91). How often: each of the four steps costs money
-	if (Prisoner()->bIsTased || !ADailyCave::IsAtBench(Prisoner()))
+	if (Prisoner()->bIsTased || !AToolBench::IsAtBench(Prisoner()))
 	{
 		return;
 	}

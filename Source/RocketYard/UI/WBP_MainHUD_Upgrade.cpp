@@ -7,6 +7,7 @@
 #include "WorkStations/FishingBobber.h"
 #include "WorkStations/ChoppableTree.h"
 #include "WorkStations/DailyCave.h"
+#include "WorkStations/ToolBench.h"
 
 namespace
 {
@@ -640,7 +641,7 @@ void UWBP_MainHUDBase::HandleUpgradeActionClicked()
 	{
 		if (ACH_Prisoner* Prisoner = Cast<ACH_Prisoner>(PC->GetPawn()))
 		{
-			if (!ADailyCave::IsAtBench(Prisoner)) // G-91: pushed away from it; the server would refuse
+			if (!AToolBench::IsAtBench(Prisoner)) // G-91: pushed away from it; the server would refuse
 			{
 				CloseUpgradeMenu();
 				return;

@@ -3168,12 +3168,17 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Kota teslim yeri yeniden modellenir: dört ürünün (odun, taş, mısır, balık) yeri belli olan, ayrıntılı bir teslim yeri.
     3. Yol, köprü kapısı ve tuktuk'un park yeri açık kalır; teslim ve tuktuk'tan boşaltma eskisi gibi çalışır.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde tezgâh ve teslim yeri binanın önünde düzgün duruyor; havada ya da zemine gömülü parça yok.
-    - [ ] Tezgâhtan uzaktayken alet geliştirilemiyor, yanında geliştirilebiliyor.
-    - [ ] Kota tesliminin otomatik denemesi (`RocketYard.QuotaSurplus`) geçiyor.
-    - [ ] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde tezgâh ve teslim yeri binanın önünde düzgün duruyor; havada ya da zemine gömülü parça yok (`docs/img/g105/`; döşemelerin altındaki 55'er noktada zemin ölçüldü).
+    - [x] Tezgâhtan uzaktayken alet geliştirilemiyor, yanında geliştirilebiliyor (sunucuda, otomatik deneme `RocketYard.ToolBench`: mağarada, 10 m ve 4,5 m uzakta olmuyor; yanında oluyor).
+    - [x] Kota tesliminin otomatik denemesi (`RocketYard.QuotaSurplus`) geçiyor.
+    - [x] Kare süresi öncesiyle sonrası ölçüldü, belirgin artış yok (1080p, eski / yeni: yoldan 8,09 / 7,74 ms, köprüden 7,59 / 7,62 ms, önünde 6,94 / 5,69 ms).
     - [ ] Oyunda denendi (host ve misafir).
+  - **Yapılan:**
+    - Kota yeri girişin güneyinde (`K1_QuotaDropoff_Main`, haritada taşındı), tezgâh girişin kuzeyinde (`AToolBench`, oyun modu koyar). Aradaki yol ve giriş boş.
+    - Odun rafı, taş kasası, mısır kasası, buzlu balık leğeni ve kantar. Her ürünün yığını, o günkü kotaya göre üç adımda dolar; bütün oyuncular aynısını görür.
+    - Tuktuk'tan boşaltma mesafesi ve teslim kuralları değişmedi.
+  - ⚠️ Kısmen: oyunda (host ve misafir) denenmedi, o kutu kullanıcının onayını bekliyor.
 
 - [x] **G-106** Fiziksel kaçak mal cebe atma, 3 kademeli gardiyan tepkisi, balıkçılık iskelesi sınırı, maden içi gardiyan ve hafif gardiyan yönetmeni — ✅ 2026-12-24 · Kişi 3 · main (PR'sız)
   - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Core/GM_PrisonIsland.*`, `Core/PC_PrisonerController.cpp`, `Player/COMP_PrisonerTools.cpp`, `Player/COMP_FishingNet.cpp`, `AI_And_Events/AI_GuardPatrol.*`, `AI_And_Events/XRayFuseBox.cpp`, yeni `AI_And_Events/RYGuardDirectorSubsystem.*`, `WorkStations/DailyCave.*`, yeni `Tools/Tests/test_g106_guard_director.py`.

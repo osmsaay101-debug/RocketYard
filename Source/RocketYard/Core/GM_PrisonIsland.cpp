@@ -1,6 +1,7 @@
 #include "Core/GM_PrisonIsland.h"
 #include "WorkStations/TunnelMine.h"
 #include "WorkStations/DailyCave.h" // G-43
+#include "WorkStations/ToolBench.h" // G-105
 #include "WorkStations/DailyLabyrinthMine.h" // G-42
 #include "Core/GS_IslandState.h"
 #include "Core/PC_PrisonerController.h"
@@ -459,6 +460,7 @@ void AGM_PrisonIsland::SetupIslandActivities()
 		}
 	}
 	ATuktuk::SpawnParked(World); // G-79
+	SpawnAt<AToolBench>(World, AToolBench::Spot, AToolBench::SpotYaw);    // G-105
 	SpawnAt<AGuardShipBase>(World, FVector(5650.f, -6800.f, 600.f), 0.f); // F5-01: sails the map's GuardShip
 	SpawnWashedBarrel();
 }
