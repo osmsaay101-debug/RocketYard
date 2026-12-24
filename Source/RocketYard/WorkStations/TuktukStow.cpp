@@ -12,13 +12,29 @@ namespace TuktukStow
 	{
 		constexpr float NoModel = 1.e6f;
 		/** Of the footprint, and how deep (cm) */
-		constexpr float TipShare = 0.03f, TipsDeep = 3.5f;
+		constexpr float TipShare = 0.03f, StoneShare = 0.065f, TipsDeep = 3.5f;
 		/** Straw and corn give way: what lies on a basket stands this far above its middle */
 		constexpr float RimHigh = 38.5f, CollarHigh = 5.f;
 
 		struct FBoth
 		{
 			FShape Way[2];
+		};
+
+		/** How far what it touches reaches from its middle: along, across and between (half cells). Its middle is held when nothing of this is negative */
+		struct FReach
+		{
+			int32 To[8] = { -10000, -10000, -10000, -10000, -10000, -10000, -10000, -10000 };
+
+			void Touch(const FShape& S, int32 X, int32 Y)
+			{
+				const int32 U = 2 * X - S.X + 1, V = 2 * Y - S.Y + 1;
+				const int32 At[8] = { U, -U, V, -V, U + V, -U - V, U - V, V - U };
+				for (int32 i = 0; i < 8; ++i)
+				{
+					To[i] = FMath::Max(To[i], At[i]);
+				}
+			}
 		};
 
 		void Finish(FShape& S)
@@ -35,21 +51,24 @@ namespace TuktukStow
 			}
 			Sorted.Sort();
 			S.Tips = FMath::Max(1, FMath::FloorToInt(TipShare * S.Low.Num()));
+			S.Settle = S.Tips;
+			S.Lowest = Sorted.Num() > 0 ? Sorted[0] : 0.f;
 			S.SoleLow = Sorted.Num() > 0 ? Sorted[FMath::Min(S.Tips, Sorted.Num() - 1)] : 0.f;
-			int32 X0 = S.X, X1 = 0, Y0 = S.Y, Y1 = 0;
+			FReach Reach;
 			for (int32 i = 0; i < S.Low.Num(); ++i)
 			{
 				if (S.Low[i] <= S.SoleLow + 1.5f)
 				{
 					S.Sole.Add(static_cast<uint16>(i));
-					X0 = FMath::Min(X0, i / S.Y);
-					X1 = FMath::Max(X1, i / S.Y);
-					Y0 = FMath::Min(Y0, i % S.Y);
-					Y1 = FMath::Max(Y1, i % S.Y);
+					Reach.Touch(S, i / S.Y, i % S.Y);
 				}
 			}
-			S.SoleX = X1 - X0;
-			S.SoleY = Y1 - Y0;
+			S.SoleX = (Reach.To[0] + Reach.To[1]) / 2;
+			S.SoleY = (Reach.To[2] + Reach.To[3]) / 2;
+			for (int32 i = 0; i < 8; ++i)
+			{
+				S.Lean[i] = FMath::Max(0, -Reach.To[i]) + (i < 4 ? 2 : 3);
+			}
 			S.PerLayer = (Rows / S.X) * (Files / S.Y);
 		}
 
@@ -144,6 +163,10 @@ namespace TuktukStow
 			Turn(S, Out.Way[1]);
 			Finish(Out.Way[0]);
 			Finish(Out.Way[1]);
+			if (Baked && Baked->Low == GoodsShapes::StoneLow)
+			{
+				Out.Way[0].Settle = Out.Way[1].Settle = FMath::Max(1, FMath::FloorToInt(StoneShare * S.Low.Num()));
+			}
 		}
 
 		/** The highest cell under a footprint of X x Y cells whose lower corner lies here */
@@ -280,12 +303,23 @@ namespace TuktukStow
 		const FShape& S = *Thing.Way[Put.bTurned];
 		constexpr int32 Steps = static_cast<int32>(TipsDeep * 4.f);
 		int32 Count[Steps] = {};
+		// Most cells are far from touching: four at a time are passed over, the rest is looked at exactly
+		auto NoneAbove = [](const float* Line, const float* Low, const VectorRegister4Float& Limit)
+		{
+			return !VectorAnyGreaterThan(VectorSubtract(VectorLoad(Line), VectorLoad(Low)), Limit);
+		};
+		const VectorRegister4Float TipLimit = VectorSetFloat1(First - TipsDeep - 0.01f);
 		for (int32 i = 0; i < S.X; ++i)
 		{
 			const float* RESTRICT Line = &Top[(Put.X + i) * Files + Put.Y];
 			const float* RESTRICT Low = &S.Low[i * S.Y];
 			for (int32 j = 0; j < S.Y; ++j)
 			{
+				if (j + 4 <= S.Y && NoneAbove(Line + j, Low + j, TipLimit))
+				{
+					j += 3;
+					continue;
+				}
 				if (const float Under = First - Line[j] + Low[j]; Under < TipsDeep)
 				{
 					++Count[FMath::Min(Steps - 1, static_cast<int32>(Under * 4.f))];
@@ -293,11 +327,47 @@ namespace TuktukStow
 			}
 		}
 		int32 Deep = 0;
-		for (int32 In = Count[0]; In <= S.Tips && Deep < Steps; In += Deep < Steps ? Count[Deep] : 0)
+		const int32 May = First > 0.1f - S.Lowest ? S.Settle : S.Tips; // into the boards of the floor goes a tip at most
+		for (int32 In = Count[0]; In <= May && Deep < Steps; In += Deep < Steps ? Count[Deep] : 0)
 		{
 			++Deep;
 		}
 		Put.Z = First - Deep * 0.25f;
+
+		// Its middle lies within what it touches
+		FReach Reach;
+		const VectorRegister4Float TouchLimit = VectorSetFloat1(Put.Z - 1.51f);
+		for (int32 i = 0; i < S.X; ++i)
+		{
+			const float* RESTRICT Line = &Top[(Put.X + i) * Files + Put.Y];
+			const float* RESTRICT Low = &S.Low[i * S.Y];
+			int32 From = -1, To = -1;
+			for (int32 j = 0; j < S.Y; ++j)
+			{
+				if (j + 4 <= S.Y && NoneAbove(Line + j, Low + j, TouchLimit))
+				{
+					j += 3;
+					continue;
+				}
+				if (Put.Z + Low[j] - Line[j] <= 1.5f)
+				{
+					From = From < 0 ? j : From;
+					To = j;
+				}
+			}
+			if (From >= 0)
+			{
+				Reach.Touch(S, i, From);
+				Reach.Touch(S, i, To);
+			}
+		}
+		for (int32 i = 0; i < 8; ++i)
+		{
+			if (Reach.To[i] < -S.Lean[i])
+			{
+				return EHold::None;
+			}
+		}
 
 		int32 Held[3] = {};
 		for (const uint16 K : S.Sole)
@@ -312,34 +382,9 @@ namespace TuktukStow
 		{
 			*OutHeld = Held[0] / All;
 		}
-
-		// It touches on both sides of its middle, along and across
-		int32 X0 = S.X, X1 = -1, Y0 = S.Y, Y1 = -1;
-		for (int32 i = 0; i < S.X; ++i)
-		{
-			const float* RESTRICT Line = &Top[(Put.X + i) * Files + Put.Y];
-			const float* RESTRICT Low = &S.Low[i * S.Y];
-			if (X1 >= 0 && 2 * Y0 <= S.Y + 1 && 2 * Y1 >= S.Y - 3 && i + 2 < S.X && 2 * i < S.X - 3)
-			{
-				continue; // the middle of it decides nothing any more
-			}
-			for (int32 j = 0; j < S.Y; ++j)
-			{
-				if (Put.Z + Low[j] - Line[j] <= 1.5f)
-				{
-					X0 = FMath::Min(X0, i);
-					X1 = i;
-					Y0 = FMath::Min(Y0, j);
-					Y1 = FMath::Max(Y1, j);
-				}
-			}
-		}
-		if (X1 < 0 || 2 * X0 > S.X + 1 || 2 * X1 < S.X - 3 || 2 * Y0 > S.Y + 1 || 2 * Y1 < S.Y - 3)
-		{
-			return EHold::None;
-		}
-		return Held[0] >= 0.7f * All ? EHold::Firm : Held[1] >= 0.65f * All ? EHold::Good : Held[2] >= 0.5f * All ? EHold::Fair
-			: 2 * (X1 - X0) >= S.SoleX && 2 * (Y1 - Y0) >= S.SoleY ? EHold::Balanced : EHold::None;
+		// A heap or a single back under the middle of it is not enough: around it one sees through
+		const bool bWide = Reach.To[0] + Reach.To[1] >= S.SoleX && Reach.To[2] + Reach.To[3] >= S.SoleY;
+		return Held[0] >= 0.7f * All ? EHold::Firm : Held[1] >= 0.65f * All ? EHold::Good : !bWide ? EHold::None : Held[2] >= 0.5f * All ? EHold::Fair : EHold::Balanced;
 	}
 
 	bool FLoad::Fits(const FThing& Thing, const FPut& Put, bool bAimed, float& OutCost) const
@@ -358,7 +403,7 @@ namespace TuktukStow
 			}
 			const float OZ = FMath::Min(L.Z1, Z1) - FMath::Max(L.Z0, Put.Z);
 			const bool bKin = L.Kind == Thing.Kind, bOver = OX > 0 && OY > 0, bSame = bKin && L.bTurned == Put.bTurned && L.X0 == X0 && L.Y0 == Y0;
-			if (bOver && OZ > 6.f && !(bSame && Thing.bNests))
+			if (bOver && OZ > (S.Settle > S.Tips ? 8.f : 6.f) && !(bSame && Thing.bNests))
 			{
 				return false;
 			}
@@ -461,6 +506,11 @@ namespace TuktukStow
 			}
 			++Done;
 			float Held = 0.f, Cost = 0.f;
+			Put.Z = First;
+			if (!Fits(Thing, Put, Aim != nullptr, Cost))
+			{
+				continue; // it already stands in another one, and it only comes down further
+			}
 			const EHold Hold = Land(Thing, Put, First, &Held);
 			if (Hold == EHold::None || Put.Z + S.Tall > Most || !Fits(Thing, Put, Aim != nullptr, Cost))
 			{
@@ -473,6 +523,6 @@ namespace TuktukStow
 				Out = Put;
 			}
 		}
-		return Best < MAX_flt;
+		return Best < MAX_flt || (Aim && FindPlace(Thing, nullptr, Out)); // nothing near it: anywhere
 	}
 }

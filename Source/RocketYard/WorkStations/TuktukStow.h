@@ -27,8 +27,13 @@ namespace TuktukStow
 		float SoleLow = 0.f, Tall = 0.f;
 		/** Knots, fins and tips: so many cells may sink into what is below */
 		int32 Tips = 0;
+		/** The same on other pieces: rough stones settle into each other */
+		int32 Settle = 0;
+		float Lowest = 0.f;
 		/** How far the sole reaches (cells) */
 		int32 SoleX = 0, SoleY = 0;
+		/** How far its middle may lie outside of what it touches (half cells, 8 directions): as much as on a flat floor and one cell */
+		int32 Lean[8] = {};
 		/** So many of it cover the floor this way round */
 		int32 PerLayer = 0;
 	};
@@ -51,7 +56,7 @@ namespace TuktukStow
 		float Z = 0.f;
 	};
 
-	/** How well it lies: most of its sole is held; held with small hollows; with larger ones; only balanced; not at all */
+	/** How well it lies: most of its sole is held; held with small hollows; with larger ones; only here and there. None = it would tip or seem to hang */
 	enum class EHold : uint8 { Firm, Good, Fair, Balanced, None };
 
 	FThing ThingOf(const ACaveOddity* Piece);

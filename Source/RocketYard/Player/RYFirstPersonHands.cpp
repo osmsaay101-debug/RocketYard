@@ -366,7 +366,7 @@ URYFirstPersonHands::FGoal URYFirstPersonHands::SeatGoal(int32 Side, const FRYSe
 	{
 		Goal.Pose = ERYHandPose::Relaxed;
 		Goal.Turn = Rig.TurnByFingers(Side, Way(FVector(0.95, -S * 0.2, -0.22)), Way(FVector(-0.2, 0.0, -0.97)));
-		Goal.Wrist = Eye.InverseTransformPosition(Grips.Knee) + Way(FVector(0.0, 0.0, 0.3 * Breath)) - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, ERYHandPose::Flat));
+		Goal.Wrist = Eye.InverseTransformPosition(Grips.Free) + Way(FVector(0.0, 0.0, 0.3 * Breath)) - Goal.Turn.RotateVector(FRYHandRig::HoldCentre(Side, ERYHandPose::Flat));
 		return Goal;
 	}
 	Goal.Pose = ERYHandPose::Grip;

@@ -19,8 +19,9 @@ struct FRYSeatGrips
 	float Steer = 0.f;
 	/** The hands may lie this far along the bar from At (cm), as the clip has them */
 	float Slide = 0.f;
-	/** A hand without a grip lies here, on the knee */
-	FVector Knee = FVector::ZeroVector;
+	/** Own view: a hand without a grip rests here, beside the hip. The others see it on his knee, but he does not see his own legs:
+	 *  over them it would hang in the air */
+	FVector Free = FVector::ZeroVector;
 
 	static bool Find(const ACH_Prisoner* Who, FRYSeatGrips& Out);
 };

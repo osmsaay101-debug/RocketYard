@@ -26,7 +26,7 @@ bool FRYSeatGrips::Find(const ACH_Prisoner* Who, FRYSeatGrips& Out)
 	const FTransform Frame = Tuktuk->GetRootComponent()->GetComponentTransform();
 	Out = FRYSeatGrips();
 	Out.Seat = FTransform(Frame.GetRotation(), Frame.TransformPosition(TuktukShape::SeatAt[Seat]));
-	Out.Knee = Out.Seat.TransformPosition(FVector(-1.0, -17.0, 54.0));
+	Out.Free = Out.Seat.TransformPosition(FVector(-20.0, -19.0, 50.0));
 	if (Seat == 0)
 	{
 		const USceneComponent* Helm = Tuktuk->GetHelm();
@@ -35,8 +35,8 @@ bool FRYSeatGrips::Find(const ACH_Prisoner* Who, FRYSeatGrips& Out)
 			return false;
 		}
 		const FTransform Wheel = Helm->GetComponentTransform();
-		const FQuat Straight = FRotationMatrix::MakeFromZX(TuktukShape::HelmAxis, FVector::ForwardVector).ToQuat();
-		const FQuat Turned = (Frame.GetRotation() * Straight).Inverse() * Wheel.GetRotation();
+		const FQuat HelmAhead = FRotationMatrix::MakeFromZX(TuktukShape::HelmAxis, FVector::ForwardVector).ToQuat();
+		const FQuat Turned = (Frame.GetRotation() * HelmAhead).Inverse() * Wheel.GetRotation();
 		Out.Steer = FMath::Clamp(static_cast<float>(FMath::UnwindRadians(2.0 * FMath::Atan2(Turned.Z, Turned.W)) / FMath::DegreesToRadians(RYSeatGrips::FullTurn)), -1.f, 1.f);
 		for (int32 H = 0; H < 2; ++H)
 		{

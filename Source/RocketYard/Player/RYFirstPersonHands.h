@@ -248,7 +248,7 @@ private:
 	FGoal EmptyGoal(int32 Side) const;
 	FGoal SwimGoal(int32 Side) const;
 	FGoal CardsGoal() const;
-	/** G-102: on the steering wheel, the handle or the rail, at their real place; without one the hand lies on the knee */
+	/** G-102: on the steering wheel, the handle or the rail, at their real place; without one the hand rests beside the hip */
 	FGoal SeatGoal(int32 Side, const FRYSeatGrips& Grips, const FTransform& Eye) const;
 	/** G-73: the palm against the outer side of the edge, the fingers over it. Fixed to the cart, not to the view. */
 	FGoal PushGoal(int32 Side, const FRYPushGrip& Push, const FTransform& Eye, float DeltaSeconds);

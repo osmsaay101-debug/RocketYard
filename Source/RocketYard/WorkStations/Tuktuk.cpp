@@ -877,7 +877,8 @@ void ATuktuk::ServerHits()
 		const double Ahead = Off.X * Sign;
 		const double End = Sign > 0.0 ? Nose - 2.0 : (bGateOpen ? GateLong : 0.0) - Tail + 2.0;
 		// Whoever sits in it or stands (or crouches) on the bed rides along
-		if (It->GetMovementBase() && It->GetMovementBase()->GetOwner() == this)
+		const UActorComponent* Floor = Cast<UActorComponent>(It->GetMovementBaseObject());
+		if (Floor && Floor->GetOwner() == this)
 		{
 			continue;
 		}

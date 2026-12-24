@@ -1711,7 +1711,7 @@ FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Second
 		{
 			const FVector Knuckle = Me->FirstPersonHands->GetBoneLocation(H == 0 ? TEXT("LeftHandMiddle1") : TEXT("RightHandMiddle1"));
 			Out += FString::Printf(TEXT("%s knuckle at %s, %.1f cm from its hold; "), H == 0 ? TEXT("left") : TEXT("right"), *Grips.Seat.InverseTransformPosition(Knuckle).ToCompactString(),
-				FVector::Dist(Knuckle, Grips.bOn[H] ? Grips.At[H] : Grips.Knee));
+				FVector::Dist(Knuckle, Grips.bOn[H] ? Grips.At[H] : Grips.Free));
 		}
 		return Out + FString::Printf(TEXT("eye %s hands shown %d, on the body %d, scale %s"), *Me->FirstPersonCamera->GetComponentLocation().ToCompactString(), Me->FirstPersonHands->IsVisible(),
 			bToolOnBody, *Me->FirstPersonHands->GetComponentScale().ToCompactString());
@@ -1742,10 +1742,10 @@ FString UCOMP_PrisonerTools::Debug_SeatPicture(USkeletalMesh* Look, float Second
 		const FTransform Hand = Body->GetSocketTransform(FName(*(Side + TEXT("Hand"))));
 		const FVector Shoulder = Body->GetBoneLocation(FName(*(Side + TEXT("Arm")))), Elbow = Body->GetBoneLocation(FName(*(Side + TEXT("ForeArm"))));
 		const FTransform Now2 = Fist * Hand;
-		const double Straight = FVector::Dist(Shoulder, Hand.GetLocation()) / FMath::Max(1.0, FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Hand.GetLocation()));
+		const double Stretch = FVector::Dist(Shoulder, Hand.GetLocation()) / FMath::Max(1.0, FVector::Dist(Shoulder, Elbow) + FVector::Dist(Elbow, Hand.GetLocation()));
 		const FVector Off = Now2.GetLocation() - Grips.At[H];
 		Out += Grips.bOn[H] ? FString::Printf(TEXT("%s off %.2f cm (along %.2f), %.1f deg, arm %.2f; "), *Side, Off.Size(), Off | Grips.Thumb[H],
-			FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Now2.GetUnitAxis(EAxis::Z) | Grips.Thumb[H], -1.0, 1.0))), Straight)
+			FMath::RadiansToDegrees(FMath::Acos(FMath::Clamp(Now2.GetUnitAxis(EAxis::Z) | Grips.Thumb[H], -1.0, 1.0))), Stretch)
 			: FString::Printf(TEXT("%s free at %s; "), *Side, *Grips.Seat.InverseTransformPosition(Now2.GetLocation()).ToCompactString());
 	}
 	const FVector Top = Grips.Seat.InverseTransformPosition(Body->GetBoneLocation(TEXT("Head")));
