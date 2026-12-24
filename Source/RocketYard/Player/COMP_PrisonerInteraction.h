@@ -73,6 +73,10 @@ public:
 	UFUNCTION(Server, Unreliable)
 	void Server_TuktukWish(uint8 Id, float Gas, float Turn);
 
+	/** G-110: where a sitting guest looks, turned from his seat; at most ten times a second and only when it changes */
+	UFUNCTION(Server, Unreliable)
+	void Server_SeatLook(uint16 Pitch, uint16 Yaw);
+
 	/** G-79: [E] in the tuktuk: the driver honks */
 	UFUNCTION(Server, Reliable)
 	void Server_TuktukKey();
@@ -89,11 +93,11 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_LeaveDormSeat();
 
-	/** G-56: uses the paper roll beside the dorm toilet. A sitting guest's view does not reach the server, so the client says what he looks at */
+	/** G-56: uses the paper roll beside the dorm toilet. A sitting guest's view reaches the server only ten times a second (G-110), so the client says what he looks at */
 	UFUNCTION(Server, Reliable)
 	void Server_UseSeatPaper();
 
-	/** G-100: throws money at who dances on the club ship. The client says only that he throws: a sitting guest's view does not reach the server */
+	/** G-100: throws money at who dances on the club ship. The client says only that he throws, not where he looks */
 	UFUNCTION(Server, Reliable)
 	void Server_ClubToss();
 
@@ -109,7 +113,7 @@ public:
 	UFUNCTION(Server, Reliable)
 	void Server_UseOddity(float Charge);
 
-	/** G-53: the red button from a rocket chair. A sitting guest's view does not reach the server, so the client says what he looks at */
+	/** G-53: the red button from a rocket chair. A sitting guest's view reaches the server only ten times a second (G-110), so the client says what he looks at */
 	UFUNCTION(Server, Reliable)
 	void Server_UseRocketButton();
 

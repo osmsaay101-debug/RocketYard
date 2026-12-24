@@ -335,6 +335,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 			SetActorRelativeLocation(SeatSpot);
 			SetActorRelativeRotation(FRotator::ZeroRotator);
 		}
+		TickSeatLook();
 		// G-47: lying / sitting low, the eyes go down with the head (on the server too: [E] looks along this camera)
 		const ADormFixture* Fixture = ADormFixture::SatOn(this);
 		const bool bInTuktuk = ATuktuk::RiddenBy(this) != nullptr; // G-79: below its roof
@@ -350,7 +351,14 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	else if (bSeatApplied)
 	{
 		// G-21: the seat went away without a replicated "stand up" yet (its actor destroyed first): stand up here
-		ApplySeatState();
+		if (HasAuthority())
+		{
+			LeaveSeat(); // G-110: a guest is told where that is
+		}
+		else
+		{
+			ApplySeatState();
+		}
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
@@ -655,6 +663,18 @@ void ACH_Prisoner::GetLifetimeReplicatedProps(TArray<FLifetimeProperty>& OutLife
 	DOREPLIFETIME(ACH_Prisoner, LookIndex);
 }
 
+void ACH_Prisoner::PreReplication(IRepChangedPropertyTracker& ChangedPropertyTracker)
+{
+	Super::PreReplication(ChangedPropertyTracker);
+	if (bStoodNow)
+	{
+		// Whoever got him up has put him on his feet by now, each seat in its own way
+		bStoodNow = false;
+		SeatState.StoodAt = GetActorLocation();
+		SeatState.StoodPush = GetCharacterMovement() ? GetCharacterMovement()->PendingLaunchVelocity : FVector::ZeroVector;
+	}
+}
+
 void ACH_Prisoner::WakeUpInDorm()
 {
 	const AGM_PrisonIsland* GM = GetWorld()->GetAuthGameMode<AGM_PrisonIsland>();
@@ -779,6 +799,10 @@ void ACH_Prisoner::ApplyAdminState()
 
 void ACH_Prisoner::RestoreMovementMode()
 {
+	if (IsSeated())
+	{
+		return; // G-110: stunned in a seat that he keeps: he walks again when he gets up (ApplySeatState)
+	}
 	if (UCharacterMovementComponent* MoveComp = GetCharacterMovement())
 	{
 		MoveComp->SetMovementMode(IsAdminFlying() ? MOVE_Flying : MOVE_Walking);
@@ -912,6 +936,7 @@ void ACH_Prisoner::SitInSeat(USceneComponent* Seat, ERYSeatPose Pose)
 	}
 	SeatState.Seat = Seat;
 	SeatState.Pose = Pose == ERYSeatPose::None ? ERYSeatPose::Rocket : Pose;
+	bStoodNow = false;
 	ApplySeatState();
 	ForceNetUpdate();
 }
@@ -922,7 +947,10 @@ void ACH_Prisoner::LeaveSeat()
 	{
 		return;
 	}
-	SeatState = FRYSeatState();
+	SeatState.Seat = nullptr;
+	SeatState.Pose = ERYSeatPose::None;
+	++SeatState.Stood;
+	bStoodNow = true;
 	ApplySeatState();
 	ForceNetUpdate();
 }
@@ -939,6 +967,67 @@ bool ACH_Prisoner::TeleportTo(const FVector& DestLocation, const FRotator& DestR
 void ACH_Prisoner::OnRep_SeatState()
 {
 	ApplySeatState();
+	const bool bGotUp = !SeatState.Seat && bSatHere && SeatState.Stood != SeenStood;
+	SeenStood = SeatState.Stood;
+	if (!SeatState.Seat)
+	{
+		bSatHere = false;
+	}
+	if (bGotUp && GetLocalRole() == ROLE_AutonomousProxy)
+	{
+		// G-110: to the same place and with the same push as on the server, so the first step from there is the same on both
+		SetActorLocation(SeatState.StoodAt, false, nullptr, ETeleportType::TeleportPhysics);
+		if (UCharacterMovementComponent* Move = GetCharacterMovement())
+		{
+			Move->StopMovementImmediately();
+			if (!FVector(SeatState.StoodPush).IsNearlyZero())
+			{
+				Move->Launch(SeatState.StoodPush);
+			}
+		}
+	}
+}
+
+void ACH_Prisoner::SetSeatLook(const FRotator& FromSeat)
+{
+	if (HasAuthority() && IsSeated())
+	{
+		SeatLook = FRotator(FMath::ClampAngle(FromSeat.Pitch, -89.f, 89.f), FRotator::NormalizeAxis(FromSeat.Yaw), 0.f);
+		bSeatLook = true;
+	}
+}
+
+void ACH_Prisoner::TickSeatLook()
+{
+	AController* C = GetController();
+	if (!C || !SeatState.Seat)
+	{
+		return;
+	}
+	const float SeatYaw = static_cast<float>(SeatState.Seat->GetComponentRotation().Yaw);
+	if (HasAuthority())
+	{
+		if (bSeatLook && !IsLocallyControlled())
+		{
+			C->SetControlRotation(FRotator(SeatLook.Pitch, SeatYaw + SeatLook.Yaw, 0.f)); // the seat may be driving
+		}
+		return;
+	}
+	const double Now = GetWorld()->GetTimeSeconds();
+	if (GetLocalRole() != ROLE_AutonomousProxy || Now < NextSeatLook)
+	{
+		return;
+	}
+	const FRotator View = C->GetControlRotation();
+	const FRotator Look(FRotator::NormalizeAxis(View.Pitch), FRotator::NormalizeAxis(View.Yaw - SeatYaw), 0.f);
+	if (!bSeatLook || !Look.Equals(SeatLook, 1.f) || Now >= SeatLookAgain) // again now and then: one may get lost
+	{
+		bSeatLook = true;
+		SeatLook = Look;
+		NextSeatLook = Now + 0.1;
+		SeatLookAgain = Now + 1.5;
+		InteractionComponent->Server_SeatLook(FRotator::CompressAxisToShort(Look.Pitch), FRotator::CompressAxisToShort(Look.Yaw));
+	}
 }
 
 void ACH_Prisoner::ApplySeatState()
@@ -952,6 +1041,11 @@ void ACH_Prisoner::ApplySeatState()
 	{
 		const bool bFirst = !bSeatApplied;
 		bSeatApplied = true;
+		bSatHere = true;
+		if (bFirst)
+		{
+			bSeatLook = false;
+		}
 		if (bFirst && GetMesh())
 		{
 			bSeatSavedAutonomousTickPose = GetMesh()->bOnlyAllowAutonomousTickPose;
@@ -986,6 +1080,10 @@ void ACH_Prisoner::ApplySeatState()
 		{
 			// G-99: with its tick off the walk would never finish the glide: the others would see him sit askew for good
 			Walk->EndGlide();
+			if (bFirst)
+			{
+				Walk->ForgetMoves(); // G-110
+			}
 		}
 		if (bFirst)
 		{
@@ -1030,6 +1128,10 @@ void ACH_Prisoner::ApplySeatState()
 		{
 			Move->SetComponentTickEnabled(true);
 			Move->SetMovementMode(MOVE_Falling);
+			if (URYPrisonerMovementComponent* Walk = Cast<URYPrisonerMovementComponent>(Move))
+			{
+				Walk->ResumeMoves(); // G-110
+			}
 		}
 	}
 }
