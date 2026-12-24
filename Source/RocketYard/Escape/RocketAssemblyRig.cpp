@@ -23,7 +23,7 @@ namespace RocketRig
 	// Rig space (cm): the boards face +X (toward the player), Y runs sideways, Z up from the ground. Seen by a player in front
 	// of the rig +Y is on the left: the bolts left, the seam in the middle, the gauge right.
 	// The models are made in the same places (Tools/Blender/build_tactile_props_g120.py).
-	const FVector Boards[RYRocket::TasksInStage] = { FVector(3.f, 62.f, 112.f), FVector(3.4f, 0.f, 115.f), FVector(5.f, -64.f, 113.f) };
+	const FVector Boards[RYRocket::TasksInStage] = { FVector(3.f, 62.f, 112.f), FVector(3.4f, 0.f, 115.f), FVector(5.f, -64.f, 114.f) };
 	constexpr float BoltOut = 5.4f;     // under the head, from the board: out and screwed in
 	constexpr float BoltIn = 0.6f;
 	constexpr float HeadMiddle = 1.7f;
@@ -31,12 +31,12 @@ namespace RocketRig
 	constexpr int32 Marks = 7;          // the green band of the gauge
 	const FVector DialCenter(5.6f, -64.f, 128.f);
 	constexpr float NeedleSweep = 240.f; // degrees, half of it to either side of straight up
-	const FVector PumpTop(16.f, -64.f, 86.f);
+	const FVector PumpTop(16.f, -64.f, 98.f);
 	constexpr float PumpStroke = 8.f;
-	const FVector Valve(16.f, -52.f, 90.f);
+	const FVector Valve(16.f, -50.f, 112.f);
 
 	// where the view stands for each board and what it looks at
-	const FVector ViewFrom[RYRocket::TasksInStage] = { FVector(68.f, 54.f, 121.f), FVector(62.f, -7.f, 124.f), FVector(84.f, -55.f, 121.f) };
+	const FVector ViewFrom[RYRocket::TasksInStage] = { FVector(68.f, 54.f, 121.f), FVector(62.f, -7.f, 124.f), FVector(98.f, -55.f, 122.f) };
 	constexpr float ViewFov = 60.f;
 	constexpr float ViewFollows = 0.12f; // the view leans after the hand by this much
 
@@ -212,7 +212,7 @@ void ARocketSiteBase::BuildRig()
 		C->SetGenerateOverlapEvents(false);
 		return C;
 	};
-	RigFrame = Part(TEXT("RigBench"), TEXT("SM_Rig_Frame"), true); // new names: the map still knows the old grey boxes
+	RigBench = Part(TEXT("RigBench"), TEXT("SM_Rig_Frame"), true); // new names: the map still knows the old grey boxes
 
 	// [E] on the rig itself (the console's own box is the other way in)
 	RigInteractBox = CreateDefaultSubobject<UBoxComponent>(TEXT("RigInteractBox"));
@@ -229,8 +229,8 @@ void ARocketSiteBase::BuildRig()
 		BoltSeats.Add(Part(FString::Printf(TEXT("BoltSeat_%d"), i), TEXT("SM_Rig_BoltSeat")));
 		RigBolts.Add(Part(FString::Printf(TEXT("RigBolt_%d"), i), TEXT("SM_Rig_Bolt")));
 	}
-	WeldPlates = Part(TEXT("WeldPlates"), TEXT("SM_Rig_WeldPlates"));
-	WeldPlates->SetRelativeLocation(Boards[RYRocket::TaskSeam]);
+	SeamPlates = Part(TEXT("WeldPlates"), TEXT("SM_Rig_WeldPlates"));
+	SeamPlates->SetRelativeLocation(Boards[RYRocket::TaskSeam]);
 	for (int32 i = 0; i < Beads; ++i)
 	{
 		UStaticMeshComponent* Bead = Part(FString::Printf(TEXT("SeamBead_%d"), i), TEXT("SM_Rig_Bead"));
@@ -243,10 +243,10 @@ void ARocketSiteBase::BuildRig()
 		UStaticMeshComponent* Mark = Part(FString::Printf(TEXT("BandMark_%d"), i), TEXT("SM_Rig_GaugeMark"));
 		Mark->SetRelativeLocation(DialCenter);
 		Mark->SetCastShadow(false);
-		GaugeMarks.Add(Mark);
+		BandMarks.Add(Mark);
 	}
-	GaugeNeedle = Part(TEXT("DialNeedle"), TEXT("SM_Rig_Needle"));
-	GaugeNeedle->SetRelativeLocation(DialCenter + FVector(0.8f, 0.f, 0.f));
+	DialNeedle = Part(TEXT("DialNeedle"), TEXT("SM_Rig_Needle"));
+	DialNeedle->SetRelativeLocation(DialCenter + FVector(0.8f, 0.f, 0.f));
 	PumpHandle = Part(TEXT("PumpHandle"), TEXT("SM_Rig_PumpHandle"));
 	PumpHandle->SetRelativeLocation(PumpTop);
 
@@ -291,7 +291,7 @@ void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 		RigBolts[i]->SetRelativeLocationAndRotation(OnBoard(RYRocket::TaskBolts, X, Y, FMath::Lerp(BoltOut, BoltIn, static_cast<float>(Bolt.Share()))),
 			FRotator(0.f, 0.f, Turned));
 	}
-	WeldPlates->SetRelativeRotation(FRotator(0.f, 0.f, Work.Stage % 2 ? 180.f : 0.f)); // the same curve upside down (RYRocket::SeamY)
+	SeamPlates->SetRelativeRotation(FRotator(0.f, 0.f, Work.Stage % 2 ? 180.f : 0.f)); // the same curve upside down (RYRocket::SeamY)
 	for (int32 i = 0; i < WeldBeads.Num(); ++i)
 	{
 		const RYRocket::FSeamPoint& P = Work.Seam[i * (RYRocket::NumSeam - 1) / (Beads - 1)];
@@ -310,12 +310,12 @@ void ARocketSiteBase::DrawRig(const RYRocket::FLogic& Work)
 		Bead->SetRelativeScale3D(FVector(Size));
 		ShowBeadHeat(i, RigHand.Heat[i]);
 	}
-	for (int32 i = 0; i < GaugeMarks.Num(); ++i)
+	for (int32 i = 0; i < BandMarks.Num(); ++i)
 	{
-		const double At = FMath::Lerp(Work.Lo, Work.Hi, (i + 0.5) / GaugeMarks.Num());
-		GaugeMarks[i]->SetRelativeRotation(FRotator(0.f, 0.f, -DialAngle(At)));
+		const double At = FMath::Lerp(Work.Lo, Work.Hi, (i + 0.5) / BandMarks.Num());
+		BandMarks[i]->SetRelativeRotation(FRotator(0.f, 0.f, -DialAngle(At)));
 	}
-	GaugeNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -DialAngle(RigHand.Needle.Value)));
+	DialNeedle->SetRelativeRotation(FRotator(0.f, 0.f, -DialAngle(RigHand.Needle.Value)));
 	PumpHandle->SetRelativeLocation(PumpTop - FVector(0.f, 0.f, RigHand.Pump * PumpStroke));
 }
 

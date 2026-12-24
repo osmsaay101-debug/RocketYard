@@ -24,7 +24,7 @@ namespace
 	constexpr float SentenceSeconds = 60.f;
 	constexpr float OpenDoorSlide = 130.f; // Slid aside, in front of the fixed bars; there it goes out of sight (G-62: only bars while nobody is locked up)
 	constexpr float EscapedDistance = 600.f;
-	const FVector LockSpot(-21.f, -120.f, 108.f); // the keyway's face on the inside of the door
+	const FVector LockSpot(-21.f, -110.f, 108.f); // the keyway's face on the inside of the door; farther out the post of the fixed bars hides it
 }
 
 ASolitaryCell::ASolitaryCell()
