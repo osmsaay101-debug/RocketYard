@@ -3583,16 +3583,18 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Yan duvarların üstü açılsın, içerisi gündüz aydınlık olsun. Yeni ışık eklenmez.
     3. Sepet sırası, tezgâh ve aletler yerinde kalsın; çarpışma yeni şekle uysun.
   - **Bitti sayılır:**
-    - [ ] Motor resminde kapılar kasaya bağlı; havada ya da gömülü parça yok.
-    - [ ] Motor resminde içerisi öncekinden belirgin aydınlık.
+    - [x] Motor resminde kapılar kasaya bağlı; havada ya da gömülü parça yok.
+    - [x] Motor resminde içerisi öncekinden belirgin aydınlık.
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek. Önce ve sonra: `docs/img/g134`.
 - [ ] **G-135** Tuktuk küçük çalılara çarpmasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `WorkStations/Tuktuk.*`
   - **Sorun:** (2026-12-25, kullanıcı) "tuktuk küçük çalılara çarpıyo onu düzelt". Adadaki 37 çalı (`SM_Nature_Bush`) duvar gibi durduruyor; öbür küçük bitkilerin çarpışması yok.
   - **Yapılacak:** Tuktuk çalıların içinden geçsin, üstlerine tırmanmasın. Ağaç, kaya ve çit durdurmaya devam etsin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
+    - [x] Derleme geçiyor.
     - [ ] Oyunda denendi (sürücü host ve misafir).
+  - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek.
 - [ ] **G-136** Deniz altı masmavi görünsün, en fazla 2 karakter boyu inilebilsin — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** M · **Dosyalar:** `Environment/` (yeni su altı görünümü), `Player/RYPrisonerMovementComponent.*`, `Content/Art/VFX`, yeni G-136 betiği. `Map_Island_Main` değişmez.
   - **Sorun:** (2026-12-25, kullanıcı) "denizin altına girince masmavi gözükmesi lazım adanın çıplak hali gözüküyo onu düzelt. ve max 2 karakter boyu falan inilebilsin suyun altına dahası olmasın."
@@ -3601,26 +3603,29 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     2. Yüzeyden en fazla 2 karakter boyu (yaklaşık 3,6 m) inilebilsin; sunucu ve istemci aynı hesabı yapsın.
     3. Maden, mağara ve gemiler etkilenmesin.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Motor resminde su altı mavi; adanın altı ve gökyüzü görünmüyor.
-    - [ ] Kare süresi önce ve sonra ölçüldü.
+    - [x] Derleme geçiyor.
+    - [x] Motor resminde su altı mavi; adanın altı ve gökyüzü görünmüyor.
+    - [x] Kare süresi önce ve sonra ölçüldü.
     - [ ] Oyunda denendi (host ve misafir).
+  - ⚠️ Kısmen: oyunda ve misafirle denenmedi, kullanıcı görecek. Kare süresi yalnız su altındayken artıyor (1080p): iskele 6,20 → 6,43 ms, açık deniz 6,9 → 7,2 ms. Yüzerken aşağı dalma tuşu yok; sınır suya düşünce batmayı durduruyor. Resimler: `docs/img/g136`.
 - [ ] **G-137** Hücre kilidinde ekran flaşı kalksın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** XS · **Dosyalar:** `Activities/SolitaryLockView.*`
   - **Sorun:** (2026-12-25, kullanıcı) "kilit açma kısmında flash yiyoz o olmasın tutturunca minik bi animasyon yeter". Her pimde ve her hatada kilidin içinde parlak bir ışık çakıyor.
   - **Yapılacak:** Işık çakması kalksın. Tutturunca yalnız o pim yerine otururken küçük bir hareket yapsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Kilit ekranında hiçbir olay ışık çakmıyor (kodda).
+    - [x] Derleme geçiyor.
+    - [x] Kilit ekranında hiçbir olay ışık çakmıyor (kodda).
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek.
 - [ ] **G-138** Koğuşun önündeki tente "koğuş içi" sayılmasın — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-134-hatalar
   - **Sahip rolü:** Kişi 3 · **Boyut:** S · **Dosyalar:** `Core/GM_PrisonIsland.cpp`, `Core/DormLayout.*`
   - **Sorun:** (2026-12-25, kullanıcı) "koğuşun kapısının üstündeki tentenin altına gelince koğuş içinde sayıyo gardiyan kovalamıyo koğuşun içine girince kovalamasın sadece". G-129 ile koğuş 5,4 m kaydı, "içerisi" sayılan alan eski yerinde kaldı: avlunun bir kısmı içerisi, koğuşun bir kısmı dışarısı sayılıyor.
   - **Yapılacak:** "İçerisi" koğuşun kendi duvarlarından hesaplansın ve koğuşla birlikte taşınsın.
   - **Bitti sayılır:**
-    - [ ] Derleme geçiyor.
-    - [ ] Tente altı ve avlu dışarısı, bütün hücreler ve koridor içerisi sayılıyor (haritada ölçüldü).
+    - [x] Derleme geçiyor.
+    - [x] Tente altı ve avlu dışarısı, bütün hücreler ve koridor içerisi sayılıyor (haritada ölçüldü).
     - [ ] Oyunda denendi.
+  - ⚠️ Kısmen: oyunda denenmedi, kullanıcı görecek. Ölçüm: `Tools/UE5/check_dorm_inside_g138.py` (sekiz hücre içeride, kapının dışı dışarıda).
 
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
