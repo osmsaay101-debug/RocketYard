@@ -3784,6 +3784,112 @@ Oyun henüz çıkmayacak. Bu sürede mevcut sistemlere sürekli yenilik ve düze
     - [ ] Ekran resminde sayfa 1920×1080 ve 1280×720'de taşmıyor, okunuyor.
     - [ ] Oyunda denendi.
 
+- [ ] **G-153** Mini oyunlarda hata temizliği: kumarhane, masalar, bilek güreşi, hücre — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Activities/CasinoGame.*`, `Activities/BlackjackTable.*`, `Activities/RouletteTable.*`, `Activities/PrizeWheel.*`, `Activities/DiceDealer.*`, `Activities/SlotMachine.*`, `Activities/ArmWrestleTable.*`, `Activities/PistiTable.*`, `Activities/OkeyTable.*`, `Activities/SolitaryCell.*`, `Tactile/RYTactileComponent.cpp`
+  - **Sorun:** (2026-12-25, kullanıcı) "okey masası pişti masası bilek güreşi bunlar mekanik olarak iyiler ama hata temizliği ve arayüz düzeltmesi gerekiyor", "hatalar çok fazla". Kodda bulunanlar:
+    1. Kumarda oyundan düşenin kazancı ve ortadaki parası kayboluyor; kurucu menüden çıkınca da ortadaki bahisler kayda geçmiyor.
+    2. Gemi kalkarken bitmemiş 21 eli iadesiz kapanıyor. Dağıtım, oturan ve bahis değiştiren yüzünden sonsuza kadar ertelenebiliyor.
+    3. Ruletin kazanma sesi ve görüntüsü yok. Slotta düğmeye uzaktan basınca hiçbir şey olmuyor.
+    4. Bilek güreşinde geri sayım boş, savunma (sağ tık) hep kaybettiriyor, rövanş yok.
+    5. Kart ve okey masasında biri oturup kalkınca herkesin puanı ve eli siliniyor; sağ tık herkesin oyununu değiştiriyor; başında olmayan oyuncu masayı kilitliyor.
+    6. İkinci mahkûm hücreye girince ilkinin cezası baştan başlıyor.
+    7. Mini oyunlar kayda (log) neredeyse hiçbir şey yazmıyor.
+  - **Yapılacak:** Yukarıdaki yedi madde düzeltilsin; ekrandaki yazılar Türkçe harflerle yazılsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Yedi maddenin her biri kodda düzeltildi.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-154** Mini oyun arayüzü oyunun kendi temasıyla — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `UI/WBP_TactileHud.*`, `UI/RYScrapStyle.*` (yeni), `UI/WBP_MainHUD_Status.cpp`, `UI/RocketYardUIShot.*`, `Content/UI/Theme/Scrap` (yeni), `Tools/Blender/`
+  - **Sorun:** (2026-12-25, kullanıcı) "güncel bütün minigamelerin arayüzü tamamen yapayzeka olduğu çok belli özgün bir tema yok". Hepsi aynı lacivert yuvarlak kutu ve ince çubuk.
+  - **Yapılacak:**
+    1. Mahkûmun eline geçenle yapılmış bir görünüm: yırtık koli kartonu, kâğıt bant, basılmış etiket, duvara atılmış çentik. Yazılar oyunun kendi yazı tipleriyle ve Türkçe harflerle.
+    2. Bir iş yapılırken ekranda en fazla bir şerit kalsın. Bilgi mümkünse eşyanın üstünde görünsün (misina, çatlak, dikiş); çubuk yalnız başka yolu yoksa çizilsin.
+    3. Balıktaki kadran kalksın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekran resminde 1920×1080 ve 1280×720'de okunuyor, taşma yok.
+    - [ ] Oyunda denendi.
+
+- [ ] **G-155** Şüphe: ses, saklanma ve uslu çalışma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Player/COMP_PrisonerWatch.*` (yeni), `AI_And_Events/WatchRules.*` (yeni), `Content/Data/DT_Watch` (yeni), `AI_And_Events/AI_GuardPatrol.cpp`, `UI/WBP_MainHUD_Status.cpp`
+  - **Sorun:** (2026-12-25, kullanıcı) "şüphe barı mekaniği kısımlarında oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Bar yalnız birkaç olayda oynuyor; yaptığın iş, çıkardığın ses ve saklanmak hiç etkilemiyor.
+  - **Yapılacak:**
+    1. Ses: hatalı ve gürültülü iş (yanlış vuruş, kopan misina, delinen kaynak) bölgede ses biriktirsin; taşınca en yakın boş gardiyan gelip baksın.
+    2. Uslu mahkûm: gardiyanın gözü önünde dürüst iş yapmak şüpheyi azar azar düşürsün, dakikada sınırı olsun. Kimse görmezken şüphe çok yavaş insin.
+    3. Saklanma: mısırın içinde çömelen uzaktan görünmesin; koşarsa hışırtı ele versin.
+    4. Barın yerinde gardiyan gözü olsun: şüphe arttıkça açılsın, gardiyan gerçekten görürken oyuncuya baksın.
+    5. Sayılar tabloda dursun, karar sunucuda olsun.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Ekran resminde göz dört hâliyle doğru.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-156** Eşya toplama: kırılgan mal, elden ele atma — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/CaveOddity*`, `WorkStations/BrakeCart.*`, `Content/Data/DT_CaveOddities`
+  - **Sorun:** (2026-12-25, kullanıcı) "eşya toplama ... oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Taşımak yalnız yürümek; malın başına hiçbir şey gelmiyor, arkadaşın işe yaramıyor. Madende cebe atılan kaçağı gardiyan görse de tepki vermiyor.
+  - **Yapılacak:**
+    1. Değerli buluntular sert çarpınca çatlasın: her çatlak fiyatı düşürsün, çatlak modelin üstünde ve bakınca yazıda görünsün.
+    2. `[Q]` basılı tutunca eldeki eşya fırlatılsın; arkadaş havada yakalayabilsin. Yakalanan kırılmasın.
+    3. Madende kaçağı cebe atmak ve arabadan aşırmak da gardiyan görürse tepki doğursun.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Çatlak sayısı kayıtta ve maden arabasında kaybolmuyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-157** Maden: kayayı oku — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/DailyCave*`, `Content/Data/DT_DailyCave`, `Content/Art/`
+  - **Sorun:** (2026-12-25, kullanıcı) "Maden ... kısımlarında oyuna özgü ... eğlenceli bir sistem". Orta ve büyük taşta aynı yere 4–10 kez vurmaktan başka bir şey yok.
+  - **Yapılacak:**
+    1. Orta ve büyük taşın üstünde bir damar olsun: vurdukça çatlak damara doğru yürüsün, damara gelen vuruş üç vuruş saysın ve tok ses çıkarsın; yeni damar başka yerde açılsın.
+    2. Boşa vuruş az iş görsün, tiz ses çıkarsın ve ses biriktirsin.
+    3. İki kişi aynı taşa sırayla vurunca vuruş güçlensin.
+    4. Temiz kırılan taşın buluntusu sağlam, hoyrat kırılanınki çatlak çıksın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde çatlak ve damar taşın üstünde görünüyor.
+    - [ ] Sonradan katılan yarım kırılmış taşı doğru görüyor (kodda).
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-158** Balık: misina dövüşü — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/FishingBobber.*`, `WorkStations/CaughtSeaActor.*`, `WorkStations/FishingNet.cpp`, `Player/COMP_PrisonerTools.*`, `Content/Data/`
+  - **Sorun:** (2026-12-25, kullanıcı) "balıkçılık ... 2D tarayıcı oyunu gibi olmasın". Şimdi ekrandaki kadranda iğneyi ortada tutuyorsun; olta bükülmüyor, misinanın gerginliği görünmüyor, uzun süren balık 60. saniyede yok oluyor.
+  - **Yapılacak:**
+    1. Kadran yok. Balık sağa, sola ya da derine kaçar; oltayı tersine yatırınca yorulur, kaçarken sarınca misina gerilir. Yorulunca sarılır.
+    2. Bunların hepsi sudan okunsun: olta bükülsün, misina gerilince düzleşip renk değiştirsin ve ses versin, balık suyu yarsın.
+    3. Kıyıda balığı bir hamleyle çek; arkadaşın `[E]` ile kepçe gibi tutarsa kaçma riski olmasın.
+    4. 60 saniye sınırı, düşen oyuncunun elindeki balık ve ağın habersiz kaybolması düzelsin.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Motor resminde olta bükülüyor, misina gerginliği görünüyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-159** Mısır tarlası: çekip kopar, içinde saklan — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `WorkStations/FarmCropPlot.*`, `WorkStations/FarmMole.*`, `Player/COMP_PrisonerInteraction.*`, `Content/Data/`
+  - **Sorun:** (2026-12-25, kullanıcı) "mısır tarlası mekaniği ... bağlayıcılığı az". Tek tuşla koparılıyor, tarla yalnız dekor.
+  - **Yapılacak:**
+    1. `[E]` basılı tutunca koçanı tut, fareyi kendine çek: sap sana doğru eğilir, eşikte kopar. Yavaş çekince sessiz, asılınca hızlı ama hışırtılı.
+    2. Arada bir altın koçan çıksın: görünür, kısa süre durur, daha değerlidir.
+    3. Mısırın içinde çömelmek gardiyandan saklasın, koşmak ele versin (G-155 ile).
+    4. Enerji ve bekleme (G-145) aynı kalsın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] Oyunda denendi (host ve misafir).
+
+- [ ] **G-160** Roket montajı ekip işi olsun — 🚧 Kişi 3 · 2026-12-25 · feat/k3-g-153-ada-isleri
+  - **Sahip rolü:** Kişi 3 · **Boyut:** L · **Dosyalar:** `Escape/RocketAssembly*`, `Escape/RocketSiteBase.*`, `Escape/RocketRigHelper.*` (yeni), `Tactile/HandGamesTest.cpp`, `Content/Art/`
+  - **Sorun:** (2026-12-25, kullanıcı) "roketin birleştirilmesi ... oyuna özgü stabil çalışan hatasız ve eğlenceli bir sistem". Bir kişi çalışıyor, öteki bekliyor; hatanın bedeli yok; kaynak bitmiş görünüp bitmiyor; bırakınca iş siliniyor.
+  - **Yapılacak:**
+    1. İkinci kişi tezgâhın yanındaki kola asılsın: parça sabit durur, iş kolaylaşır ve ses azalır. Tek başına da yapılabilsin, ama daha gürültülü olsun.
+    2. Hata ses çıkarsın; ses birikince gardiyan bakmaya gelsin. Ekip brandayı çekip tezgâhı örtebilsin. Açıkta yakalanan şüphe alsın ve o anki işi yarı yarıya geri gitsin.
+    3. Kaynak dikişi yalnız gerçekten dolunca dolu görünsün. Yarım kalan iş saklansın.
+  - **Bitti sayılır:**
+    - [ ] Derleme geçiyor.
+    - [ ] `RocketYard.HandGames` kuralları iki makinede aynı sonucu veriyor (test yazıldı).
+    - [ ] Motor resminde branda ve kol yerinde, havada duran parça yok.
+    - [ ] Oyunda denendi (host ve misafir).
+
 ### Acil düzeltmeler
 <!-- G-Hm biçiminde eklenir -->
 - [x] **G-H1** 2D mini oyun ekranları (`UWBP_TaskScreen`: hücre kilidi, zar, roket montajı) fare girdisi almıyor ve ekranda takılı kalıyor — ✅ 2026-12-20 · Kişi 2 · 1dbe67f · PR #99
