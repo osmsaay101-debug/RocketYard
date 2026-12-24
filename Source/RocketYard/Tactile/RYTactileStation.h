@@ -171,6 +171,10 @@ public:
 	 *  Owner, range and rate are already checked; whether he has it and may use it now is the station's own check. */
 	virtual void TactileServerChoice(APC_PrisonerController* PC, int32 Choice) {}
 
+	/** G-109, server: several of them at once in an order of his (the groups he lays on the okey table: URYTactileComponent::LocalSendLayout).
+	 *  Owner, range, rate and size (LayoutMax) are already checked; the numbers themselves are a client's and mean nothing yet. */
+	virtual void TactileServerLayout(APC_PrisonerController* PC, const TArray<uint8>& Layout) {}
+
 	/** Server: the session of PC ended (finished, cancelled, walked off, tased...) */
 	virtual void TactileServerEnded(APC_PrisonerController* PC, ERYTactileEndReason Reason) {}
 

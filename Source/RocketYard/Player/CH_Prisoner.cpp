@@ -3,7 +3,7 @@
 #include "WorkStations/Tuktuk.h"
 #include "Activities/ClubStage.h"
 #include "Activities/DormFixture.h"
-#include "Activities/PistiTable.h"
+#include "Activities/SeatedGameTable.h"
 #include "Escape/RocketChair.h"
 #include "Player/RYPrisonerMovementComponent.h"
 #include "UI/ItemUpgradePreviewStage.h"
@@ -339,12 +339,12 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 		// G-47: lying / sitting low, the eyes go down with the head (on the server too: [E] looks along this camera)
 		const ADormFixture* Fixture = ADormFixture::SatOn(this);
 		const bool bInTuktuk = ATuktuk::RiddenBy(this) != nullptr; // G-79: below its roof
-		const bool bAtCards = APistiTable::SatOn(this) != nullptr; // G-08
+		const ASeatedGameTable* GameTable = ASeatedGameTable::SatOn(this); // G-08, G-109
 		const bool bAtClub = AClubStage::SatOn(this) != nullptr; // G-100
-		if ((Fixture || bInTuktuk || bAtCards || bAtClub) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
+		if ((Fixture || bInTuktuk || GameTable || bAtClub) && FirstPersonCamera && TaseCameraAlpha < 0.01f)
 		{
 			bDormEye = true;
-			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : bAtCards ? APistiTable::GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
+			const FVector Eye = (Fixture ? Fixture->GetSeatEye() : bAtClub ? AClubStage::GetSeatEye(this) : GameTable ? GameTable->GetSeatEye() : ATuktuk::GetSeatEye()) - SeatSpot;
 			FirstPersonCamera->SetRelativeLocation(FMath::VInterpTo(FirstPersonCamera->GetRelativeLocation(), Eye, DeltaSeconds, 7.f));
 		}
 	}
@@ -362,7 +362,7 @@ void ACH_Prisoner::Tick(float DeltaSeconds)
 	}
 
 	// G-47: up from the dorm bed / toilet: the eyes are back at standing height (a knockdown ends there by itself)
-	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !APistiTable::SatOn(this) && !AClubStage::SatOn(this) && TaseCameraAlpha < 0.01f)
+	if (bDormEye && !ADormFixture::SatOn(this) && !ATuktuk::RiddenBy(this) && !ASeatedGameTable::SatOn(this) && !AClubStage::SatOn(this) && TaseCameraAlpha < 0.01f)
 	{
 		bDormEye = false;
 		if (FirstPersonCamera)
@@ -1094,9 +1094,9 @@ void ACH_Prisoner::ApplySeatState()
 				{
 					View.Pitch += Fixture->GetSeatViewPitch(); // G-47
 				}
-				else if (Seat->GetOwner() && Seat->GetOwner()->IsA<APistiTable>())
+				else if (const ASeatedGameTable* GameTable = Cast<ASeatedGameTable>(Seat->GetOwner()))
 				{
-					View.Pitch += APistiTable::GetSeatViewPitch(); // G-08: down to the table
+					View.Pitch += GameTable->GetSeatViewPitch(); // G-08, G-109: down to the table
 				}
 				View.Roll = 0.f; // G-90: nothing ever takes it out again: a seat that stands askew would tilt the view for good
 				C->SetControlRotation(View);

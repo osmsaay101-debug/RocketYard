@@ -75,6 +75,7 @@ UABP_Prisoner::UABP_Prisoner()
 	SitDrive = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Drive"), 0.f, -1.f, true); // G-102
 	SitRideFront = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_RideFront"), 0.f, -1.f, true);
 	SitRideBack = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_RideBack"), 0.f, -1.f, true);
+	SitOkey = MakeClip(RY_PRISONER_CLIP("Anim_Prisoner_V3_Sit_Okey"), 0.f, -1.f, true); // G-109
 
 	// G-73
 	PushWalk = RY_PRISONER_CLIP("Anim_Prisoner_V3_Push_Walk");

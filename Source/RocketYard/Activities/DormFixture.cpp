@@ -1,4 +1,5 @@
 #include "Activities/DormFixture.h"
+#include "Activities/OkeyTable.h"
 #include "Activities/PistiTable.h"
 #include "Activities/DormMirror.h"
 #include "AI_And_Events/DormEscapePoster.h"
@@ -180,6 +181,8 @@ void ADormFixture::SpawnForCellblock(UWorld* World)
 
 	// G-08: the card table in cell 3
 	World->SpawnActor<APistiTable>(APistiTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(APistiTable::HouseSpot)));
+	// G-109: the okey table in cell 4
+	World->SpawnActor<AOkeyTable>(AOkeyTable::StaticClass(), FTransform(House.GetRotation(), House.TransformPosition(AOkeyTable::HouseSpot)));
 
 	// G-70: the sheets that hide the hole in the wall round the island
 	if (const FPiece* Gap = Pieces.FindByPredicate([](const FPiece& P) { return P.Mesh == FName(TEXT("SM_Dorm_Wall_Hole")); }))
