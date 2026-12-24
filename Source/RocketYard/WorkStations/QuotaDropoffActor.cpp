@@ -3,12 +3,26 @@
 #include "Player/COMP_PrisonerStash.h"
 #include "Core/PC_PrisonerController.h"
 #include "Core/GM_PrisonIsland.h"
+#include "Core/GS_IslandState.h"
 #include "WorkStations/CaveOddity.h"
 #include "WorkStations/Tuktuk.h"
+#include "Components/PointLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "EngineUtils.h"
 #include "Engine/StaticMesh.h"
+#include "TimerManager.h"
 #include "UObject/ConstructorHelpers.h"
+
+namespace QuotaHeaps
+{
+	struct FHeap
+	{
+		const TCHAR* Name;
+		FName ItemId;
+	};
+	const FHeap All[] = { { TEXT("Wood"), TEXT("Wood") }, { TEXT("Stone"), TEXT("Stone") }, { TEXT("Corn"), TEXT("Hay") }, { TEXT("Fish"), TEXT("Fish") } };
+	constexpr int32 Steps = 3;
+}
 
 AQuotaDropoffActor::AQuotaDropoffActor()
 {
@@ -17,11 +31,33 @@ AQuotaDropoffActor::AQuotaDropoffActor()
 	DropoffMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("DropoffMesh"));
 	RootComponent = DropoffMesh;
 
-	static ConstructorHelpers::FObjectFinder<UStaticMesh> BinFinder(TEXT("/Game/Art/Props/Gameplay/SM_QuotaBin.SM_QuotaBin"));
-	if (BinFinder.Succeeded())
+	// G-105: built by Tools/Blender/build_quota_station_g105.py; the heaps have the stand's own origin
+	static ConstructorHelpers::FObjectFinder<UStaticMesh> Stand(TEXT("/Game/Art/Props/Gameplay/SM_QuotaStation.SM_QuotaStation"));
+	StandMesh = Stand.Object;
+	DropoffMesh->SetStaticMesh(StandMesh);
+	LampLight = CreateDefaultSubobject<UPointLightComponent>(TEXT("Lamp"));
+	LampLight->SetupAttachment(DropoffMesh);
+	LampLight->SetRelativeLocation(FVector(34.f, -11.f, 198.f)); // just under the bulb (LAMP in the model's script)
+	LampLight->SetIntensityUnits(ELightUnits::Candelas);
+	LampLight->SetIntensity(7.f);
+	LampLight->SetAttenuationRadius(520.f);
+	LampLight->SetLightColor(FLinearColor(1.f, 0.72f, 0.42f));
+	LampLight->SetCastShadows(false);
+	LampLight->MaxDrawDistance = 6000.f;
+	LampLight->MaxDistanceFadeRange = 1500.f;
+	for (const QuotaHeaps::FHeap& Heap : QuotaHeaps::All)
 	{
-		BinMesh = BinFinder.Object;
-		DropoffMesh->SetStaticMesh(BinMesh);
+		UStaticMeshComponent* Mesh = CreateDefaultSubobject<UStaticMeshComponent>(*FString::Printf(TEXT("Heap%s"), Heap.Name));
+		Mesh->SetupAttachment(DropoffMesh);
+		Mesh->SetCollisionEnabled(ECollisionEnabled::NoCollision); // the bins have it
+		Mesh->SetVisibility(false);
+		HeapMeshes.Add(Mesh);
+		for (int32 Step = 1; Step <= QuotaHeaps::Steps; ++Step)
+		{
+			const FString Path = FString::Printf(TEXT("/Game/Art/Props/Gameplay/SM_QuotaPile_%s_%d.SM_QuotaPile_%s_%d"), Heap.Name, Step, Heap.Name, Step);
+			ConstructorHelpers::FObjectFinder<UStaticMesh> Finder(*Path);
+			HeapSteps.Add(Finder.Object);
+		}
 	}
 }
 
@@ -29,17 +65,38 @@ void AQuotaDropoffActor::BeginPlay()
 {
 	Super::BeginPlay();
 
-	// The map instance still carries the grey placeholder cube, centred on its origin and stretched
-	const UStaticMesh* Current = DropoffMesh->GetStaticMesh();
-	const bool bIsPlaceholder = !Current || Current->GetFName() == FName(TEXT("Cube"));
-	if (BinMesh && bIsPlaceholder)
+	// A map that was saved before G-105 still carries the old crate
+	if (StandMesh && DropoffMesh->GetStaticMesh() != StandMesh)
 	{
-		const float CubeHalfHeight = Current ? DropoffMesh->Bounds.BoxExtent.Z : 0.f;
 		DropoffMesh->SetMobility(EComponentMobility::Movable);
-		DropoffMesh->SetStaticMesh(BinMesh);
+		DropoffMesh->SetStaticMesh(StandMesh);
 		DropoffMesh->EmptyOverrideMaterials();
-		DropoffMesh->SetWorldScale3D(FVector::OneVector);
-		DropoffMesh->AddWorldOffset(FVector(0.f, 0.f, -CubeHalfHeight));
+	}
+	if (GetNetMode() != NM_DedicatedServer)
+	{
+		GetWorldTimerManager().SetTimer(HeapTimer, this, &AQuotaDropoffActor::ShowHeaps, 0.5f, true, 0.1f);
+	}
+}
+
+void AQuotaDropoffActor::ShowHeaps()
+{
+	const AGS_IslandState* Island = GetWorld()->GetGameState<AGS_IslandState>();
+	if (!Island)
+	{
+		return; // not here yet on a guest's machine
+	}
+	for (int32 i = 0; i < HeapMeshes.Num(); ++i)
+	{
+		const FName Id = QuotaHeaps::All[i].ItemId;
+		const FResourceQuotaEntry* Quota = Island->DailyQuotas.FindByPredicate([Id](const FResourceQuotaEntry& E) { return E.ResourceId == Id; });
+		const int32 Done = Quota ? Quota->CurrentAmount : 0;
+		const int32 Step = Done <= 0 ? 0 : Done >= Quota->TargetAmount ? 3 : Done * 2 >= Quota->TargetAmount ? 2 : 1;
+		if (Step != ShownSteps[i])
+		{
+			ShownSteps[i] = Step;
+			HeapMeshes[i]->SetStaticMesh(Step > 0 ? HeapSteps[i * QuotaHeaps::Steps + Step - 1] : nullptr);
+			HeapMeshes[i]->SetVisibility(Step > 0);
+		}
 	}
 }
 

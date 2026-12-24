@@ -5,6 +5,8 @@
 #include "Core/InteractableInterface.h"
 #include "QuotaDropoffActor.generated.h"
 
+class AGS_IslandState;
+class UPointLightComponent;
 class UStaticMesh;
 class UStaticMeshComponent;
 
@@ -25,6 +27,27 @@ protected:
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "RocketYard|Components")
 	TObjectPtr<UStaticMeshComponent> DropoffMesh;
 
+	/** G-105: the stand with a place for each of the four products */
 	UPROPERTY(Transient)
-	TObjectPtr<UStaticMesh> BinMesh;
+	TObjectPtr<UStaticMesh> StandMesh;
+
+	/** G-105: what lies in the four places (wood, stone, corn, fish), as much of it as of today's quota has been handed in */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TArray<TObjectPtr<UStaticMeshComponent>> HeapMeshes;
+
+	/** G-105: the lamp under the roof */
+	UPROPERTY(VisibleAnywhere, Category = "RocketYard|Components")
+	TObjectPtr<UPointLightComponent> LampLight;
+
+	/** The three sizes of each heap, one after the other */
+	UPROPERTY(Transient)
+	TArray<TObjectPtr<UStaticMesh>> HeapSteps;
+
+private:
+	/** Looks only, on every machine: the counts come with the replicated island state */
+	void ShowHeaps();
+
+	/** 0 = nothing, 3 = all that today's quota asks for */
+	int32 ShownSteps[4] = { 0, 0, 0, 0 };
+	FTimerHandle HeapTimer;
 };

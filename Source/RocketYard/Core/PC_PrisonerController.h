@@ -38,7 +38,7 @@ public:
 	UFUNCTION(Client, Reliable, Category = "RocketYard|Escape")
 	void Client_OpenRocketLaunchConfirm(ARocketSiteBase* RocketSite);
 
-	/** G-72: [E] on the bench in the mine opens the upgrade screen at the pick */
+	/** G-72: [E] on the tool bench opens the upgrade screen at the pick */
 	UFUNCTION(Client, Reliable, Category = "RocketYard|UI")
 	void Client_OpenPickBench();
 
