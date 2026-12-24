@@ -259,7 +259,8 @@ void UWBP_MainHUDBase::NativeTick(const FGeometry& MyGeometry, float InDeltaTime
 				Bar_InteractProgress->SetPercent(MatProgress);
 				Bar_InteractProgress->SetVisibility((bShowMatRow || bForceBarOnly) ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 			}
-			InteractCardRoot->SetVisibility(bShowPrompt ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
+			// G-114: at a station and with the bag open its place belongs to their panel
+			InteractCardRoot->SetVisibility(bShowPrompt && !bWorkingStation && !bIsInventoryOpen ? ESlateVisibility::Visible : ESlateVisibility::Collapsed);
 		}
 
 		// Fishing Tension Dial while pulling a catch

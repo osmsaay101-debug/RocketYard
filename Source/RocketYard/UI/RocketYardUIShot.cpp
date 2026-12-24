@@ -170,7 +170,7 @@ bool URocketYardUIShot::CaptureQuotas(UObject* WorldContextObject, TArray<FResou
 }
 
 bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FString& ClassPath, const TArray<FName>& Show, const TArray<FName>& Hide,
-	const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName)
+	const TMap<FName, FString>& Texts, const TArray<FString>& Notices, const FString& OutDir, const FString& FileName, int32 Width)
 {
 	UWorld* World = GEngine ? GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull) : nullptr;
 	UClass* Class = LoadClass<UUserWidget>(nullptr, *ClassPath);
@@ -218,7 +218,7 @@ bool URocketYardUIShot::CaptureWidgetState(UObject* WorldContextObject, const FS
 			T->SetText(FText::FromString(Text.Value));
 		}
 	}
-	return CaptureWidget(World, Widget, OutDir, FileName, 1920, 1080);
+	return CaptureWidget(World, Widget, OutDir, FileName, Width, 1080);
 }
 
 void URocketYardUIShot::SampleSaves(bool bWrite)
