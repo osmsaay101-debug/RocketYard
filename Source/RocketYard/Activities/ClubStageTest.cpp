@@ -27,6 +27,7 @@
 #include "Engine/TextureRenderTarget2D.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
+#include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/WorldSettings.h"
 #include "ImageUtils.h"
 #include "Misc/CommandLine.h"
@@ -466,8 +467,11 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 		Wait(0.6f);
 		Stage->ServerSip(P[0]);
 		const int32 Full = AClubStage::DrinkOf(P[0]) ? AClubStage::DrinkOf(P[0])->SipsLeft : 0;
-		StandAt(0, InFrontOf(Front, 85.f));
-		Wait(0.2f);
+		// Nobody's own moves in this world: the server is told that they walk
+		auto WalkTo = [&](int32 i, const FVector& Feet) { StandAt(i, Feet); P[i]->GetCharacterMovement()->SetMovementMode(MOVE_Walking); Wait(0.1f); };
+		StandAt(1, Pier);
+		WalkTo(0, InFrontOf(Front, 85.f));
+		AddInfo(FString::Printf(TEXT("the hall's floor is %.0f above the sea"), InFrontOf(Front, 85.f).Z - 65.f));
 		TestEqual(TEXT("the hint for a glass"), P[0]->GetCarryComponent()->GetDropHint(false), FString(TEXT("[Q] Yere At")));
 		P[0]->GetCarryComponent()->HandleDropKey();
 		P[0]->GetCarryComponent()->HandleDropKey();
@@ -482,7 +486,8 @@ bool FRYClubStageTest::RunTest(const FString& Parameters)
 			StandAt(1, Pier);
 			IInteractableInterface::Execute_Interact(Stands, PC[1]);
 			TestTrue(TEXT("nobody takes it from the pier"), !AClubStage::DrinkOf(P[1]) && Glasses(Stands) == 1);
-			StandAt(1, P[0]->GetActorLocation() - FVector(0.f, 0.f, P[0]->GetDefaultHalfHeight()));
+			StandAt(0, Pier);
+			WalkTo(1, InFrontOf(Front, 85.f));
 			Wait(0.6f);
 			LookAt(1, Stands->GetActorLocation() + FVector(0.f, 0.f, 8.f));
 			P[1]->GetInteractionComponent()->Server_TryInteract(false);
